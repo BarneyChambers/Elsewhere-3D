@@ -10,7 +10,7 @@ import {GRID,SIZE,HALF,TAU,tile,at,add,sub,unit,dist,dist2,clamp,facing,heading,
 import {Meadow,patchBounds} from './meadow.js'
 import {Fleet} from './vehicles.js'
 import {tower} from './sites.js'
-import {crate} from './streets.js'
+import {Gear} from './gear.js'
 import * as GLSL from './shaders.js'
 
 const V3=THREE.Vector3,V2=THREE.Vector2,V4=THREE.Vector4,M4=THREE.Matrix4
@@ -69,15 +69,6 @@ function objectGeometry(obj){
     m.box(p,.02,1.94,.11,.83,0x655b3c,T.cloth,u,true)
     m.box([.69,0],.126,.42,.097,.6,0xbaad96,T.cloth,u)
     m.box([-.27,0],.135,1.37,.036,.86,0x926f52,T.plaid,u,true)
-  }
-  if(obj.type==='stash')crate(m,p,u,0,0x5c6751)
-  if(obj.type==='dropped')m.box(p,.015,.44,.28,.33,0x696746,T.cloth,u)
-  if(obj.type==='fire'){
-    for(let i=0;i<8;i++){
-      m.pole(dir(i*.785).map(k=>k*.46),0,.18,.158,0x79736b,T.concrete,6,.104)
-      m.beam(at(dir(i*.785).map(k=>k*.34),.08),[0,.51,0],.067,0x594633,T.wood)
-    }
-    m.pole(p,.041,.36,.21,0xf88429,T.light,8,.031)
   }
   if(obj.type==='collector'){
     m.pole(p,0,.89,.39,0x385453,T.metal,13,.414)
@@ -143,7 +134,8 @@ export class View {
     quad.frustumCulled=false;this.effect.add(quad)
     this.crowd=new Crowd()
     this.fleet=new Fleet()
-    this.pulse=new PulseFX(this.scene)
+    this.gear=new Gear()
+    this.pulse=new PulseFX(this)
     this.doorGeo=[makeDoor(false,0x7e6853),makeDoor(false,0x435751),makeDoor(true,0x576061)]
     this.interiors=new Map()
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
@@ -156,6 +148,7 @@ export class View {
     const surface=this.uniforms.book.value||loadTextures()
     const crowd=this.crowd.init(this)
     const fleet=this.fleet.init(this)
+    const gear=this.gear.init(this)
     if(this.player?.name!==name){
       const player=await Survivor.create(this,name)
       this.player?.dispose()
@@ -163,7 +156,7 @@ export class View {
       this.scene.add(player.root)
     }
     this.uniforms.book.value=await surface
-    await Promise.all([crowd,fleet])
+    await Promise.all([crowd,fleet,gear])
   }
   material(extra={},terrain=false){
     return new THREE.ShaderMaterial({uniforms:{...this.uniforms,...extra},defines:terrain?{TERRAIN:1}:{},
@@ -359,12 +352,13 @@ export class View {
       let a=this.objects.get(o.id)
       if(!a||a.userData.ripe!==o.ripe){
         if(a){a.removeFromParent();a.geometry.dispose()}
-        a=visibleMesh(objectGeometry(o),this.mat);a.userData.ripe=o.ripe
+        a=this.gear.object(o.type)||visibleMesh(objectGeometry(o),this.mat);a.userData.ripe=o.ripe
         this.objects.set(o.id,a);this.scene.add(a)
       }
       this.pos(o.p,o.y,a.position)
       a.rotation.y=-Math.atan2(o.u[1],o.u[0])
-      if(o.type==='fire'||o.type==='tower')lights.push({...o,y:o.y+1.26,kind:'fire'})
+      if(o.type==='fire')a.children[0].visible=o.until>g.clock&&dist2(o.p,p)<62**2
+      if((o.type==='fire'&&o.until>g.clock)||o.type==='tower')lights.push({...o,y:o.y+(o.type==='fire'?.58:1.26),kind:o.type==='fire'?'fire':'beacon'})
     }
     for(const [id,a] of this.objects)if(!keep.has(id)){
       a.removeFromParent();a.geometry.dispose();this.objects.delete(id)
@@ -373,7 +367,7 @@ export class View {
     lights.sort((a,b)=>dist2(p,a.p)-dist2(p,b.p))
     for(let i=0;i<6;i++){
       const l=lights[i],v=u.pools.value[i]
-      if(l)v.set(l.p[0]-origin[0],l.y,l.p[1]-origin[1],l.kind==='room'?.21:l.kind==='fire'?1.68+.16*Math.sin(g.time*16):1.45-u.day.value)
+      if(l)v.set(l.p[0]-origin[0],l.y,l.p[1]-origin[1],l.kind==='room'?.21:l.kind==='fire'?(.91-.653*u.day.value)*(.96+.105*Math.sin(g.time*16)):l.kind==='beacon'?.65:1.22-u.day.value)
       else v.w=0
     }
   }
@@ -414,7 +408,7 @@ export class View {
     this.uniforms.lampOrigin.value.copy(cam.position)
     const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
     g.aim={p:loc,y:cam.position.y,axis:axis.toArray()}
-    this.uniforms.lightOn.value=g.torch?1:0
+    this.uniforms.lightOn.value=g.torch&&!g.photo?.hide?1:0
     this.particles.visible=!room
   }
   atmosphere(g){
@@ -444,8 +438,10 @@ export class View {
     this.count++;gl.info.reset()
     this.sync(g,dt)
     this.camera(g,dt)
+    this.gear.sync(this,g)
     this.pulse.update(this,g)
     this.atmosphere(g)
+    if(g.photo&&g.torch&&g.photo.game.aim)u.lampAxis.value.fromArray(g.photo.game.aim.axis)
     if(q>0&&u.day.value>.036){
       const anchor=this.pos(g.p,g.y)
       const l=this.lightCam

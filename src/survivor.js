@@ -21,6 +21,31 @@ export async function loadRig(name){
   return {root:gltf.scene,mesh,meshes,animations:gltf.animations}
 }
 
+// Derive clothing boundaries once from anatomical weights on the imported
+// skeleton. The patterns stay in the rest pose while the body moves.
+export function clothingMasks(name,mesh){
+  const {position:p,skinIndex,skinWeight}=mesh.geometry.attributes
+  const bones=mesh.skeleton.bones,css=new Float32Array(4*p.count)
+  const mechanic=name==='female-mechanic',hiker=name==='hiker'
+  const top=hiker?1.466:mechanic?1.35:1.39
+  const waist=hiker?1.028:mechanic?.993:.946
+  const parts=bones.map(b=>/Hand|Finger|Thumb|Index|Pinky/.test(b.name)?0:/Foot|Toe/.test(b.name)?1:/Spine|Hips|Shoulder/.test(b.name)?2:/Arm/.test(b.name)?3:-1)
+  for(let i=0;i<p.count;i++){
+    const x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i)
+    const coverage=[0,0,0,0]
+    for(let k=0;k<4;k++){
+      const part=parts[skinIndex.getComponent(i,k)]
+      if(part!==-1)coverage[part]+=skinWeight.getComponent(i,k)
+    }
+    const hand=smooth((coverage[0]-.17)/.37)
+    const foot=smooth((coverage[1]-.18)/.51)
+    const back=hiker?smooth((z+.095)/.05):1
+    const vest=smooth((coverage[2]-.4)/.5)*smooth((y-waist)/.022)*smooth((top-y+.042*smooth((x-.078)/.044))/.025)
+    const torso=Math.max(vest,smooth((coverage[2]-.3)/.4)*smooth((y-waist+.105)/.084)*smooth((top+.043-y)/.048))
+    css.set([hand,foot,vest*back,Math.max(torso*back,smooth((coverage[3]-.15)/.5))*(1-hand)],i*4)
+  }
+  return new THREE.BufferAttribute(css,4)
+}
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const mod=x=>x-Math.floor(x)
 // All movement is in place. Share a left-foot contact phase between different
@@ -33,7 +58,9 @@ export class Survivor{
     this.name=name;this.root=root;this.mesh=mesh
     const base=mesh.material
     mesh.layers.enable(1)
-    mesh.material=view.material({clothColor:{value:base.map},clothNormals:{value:base.normalMap},jacket:{value:name==='hiker'?1:0}})
+    mesh.geometry.setAttribute('wearRegion',clothingMasks(name,mesh))
+    this.worn=new THREE.Vector4()
+    mesh.material=view.material({worn:{value:this.worn},clothColor:{value:base.map},clothNormals:{value:base.normalMap},jacket:{value:name==='hiker'?1:0}})
     mesh.material.defines.SURVIVOR=1
     base.dispose()
     this.clips=Object.fromEntries(animations.map(a=>[a.name,a]))
@@ -68,6 +95,9 @@ export class Survivor{
     this.previousHit=0;this.strike='Punch_Jab';this.lastInteraction=null
   }
   pose(g,t,dt){
+    const outfit=g.equip
+    this.worn.set(outfit.hands?1:0,outfit.feet==='boots'?1:outfit.feet==='trainers'?2:0,
+      outfit.body==='vest'?1:outfit.body==='coat'?2:0,g.swimming?1:g.room?0:g.rain||0)
     this.feet.restore()
     this.root.rotation.y=Math.PI-g.yaw
     const speed=g.speed

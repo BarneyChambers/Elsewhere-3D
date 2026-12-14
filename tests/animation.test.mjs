@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {cuffSocket} from '../src/pulse.js'
 import {Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Survivor,outfits} from '../src/survivor.js'
@@ -34,6 +35,27 @@ function pose(actor,g,input,frame){
   actor.pose(g,g.time,1/60)
 }
 for(const name of Object.keys(outfits)){
+  test(name+' keeps the equipment fitted to the same joints across movement and rebases',async()=>{
+    const actor=await rig(name)
+    const g=world({mode:'explore'})
+    const skin=actor.mesh.geometry.getAttribute('wearRegion')
+    assert.equal(skin.count,actor.mesh.geometry.getAttribute('position').count)
+    assert(skin.array.every(n=>Number.isFinite(n)&&n>=0&&n<=1))
+    for(let part=0;part<4;part++)assert(skin.array.some((v,i)=>i%4===part&&v>.8))
+    const local=cuffSocket(actor)
+    g.equip={body:'vest',hands:'gloves',feet:'boots',back:'pack',pulse:'pulse'}
+    assert(actor.mesh.skeleton.bones.some(b=>b.name==='Spine01'))
+    for(let i=0;i<149;i++){
+      g.focus=i>84
+      pose(actor,g,{w:i<85,run:true,a:i>85},i)
+      actor.root.updateMatrixWorld(true)
+      const wrist=actor.hand.getWorldPosition(new Vector3())
+      const p=new Vector3().applyMatrix4(local).applyMatrix4(actor.elbow.matrixWorld)
+      const distance=wrist.distanceTo(p)
+      assert(distance>.047&&distance<.08,'cuff fitted at '+distance)
+      assert.deepEqual(actor.worn.toArray().slice(0,3),[1,1,1])
+    }
+  })
   test(name+' anchors boots on grades and alternates footfalls in each direction',async()=>{
     const actor=await rig(name)
     const g=world({mode:'explore'})

@@ -72,6 +72,12 @@ void main(){
 `
 export const vertex=`
 attribute vec2 surfaceData;
+#ifdef SURVIVOR
+ attribute vec4 wearRegion;
+ varying vec4 clothing;
+ varying vec3 weave;
+ uniform vec4 worn;
+#endif
 varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
@@ -101,6 +107,13 @@ uniform float time;
 void main(){
  vec3 transformed=position;
  vec3 objectNormal=normal;
+ #ifdef SURVIVOR
+   weave=position;
+   clothing=wearRegion;
+   float coat=worn.z>1.5?clothing.w:clothing.z;
+   float thick=worn.z>.5?coat*.014:0.;
+   transformed+=normal*(thick+.0067*clothing.x*worn.x+.0084*clothing.y*step(.5,worn.y));
+ #endif
  #include <skinbase_vertex>
  #include <skinnormal_vertex>
  #include <skinning_vertex>
@@ -142,6 +155,9 @@ void main(){
      vc=vec3(1.);
    #endif
  #endif
+ #ifdef GEAR
+   matID=46;
+ #endif
  #ifdef USE_INSTANCING_COLOR
    vc*=instanceColor;
  #endif
@@ -179,10 +195,17 @@ uniform sampler2D signs;
  uniform sampler2D sickCloth;
  uniform vec3 headBase;
 #endif
+#ifdef GEAR
+ uniform sampler2D gearTex;
+ uniform float gearKind;
+#endif
 #ifdef SURVIVOR
  uniform sampler2D clothColor;
  uniform sampler2D clothNormals;
  uniform float jacket;
+ uniform vec4 worn;
+ varying vec4 clothing;
+ varying vec3 weave;
  // Screen derivatives form a cotangent frame even at UV island boundaries.
  vec3 wovenNormal(vec3 n,vec3 dp,vec2 uv){
    vec3 a=dFdx(dp),b=dFdy(dp);
@@ -446,15 +469,53 @@ void main(){
    #endif
    albedo*=.7+.3*smoothstep(.0,.58,rest.y);
  #endif
+ #ifdef GEAR
+   albedo=texture(gearTex,st).rgb;
+   if(gearKind==1.){
+     float accent=smoothstep(.07,.36,albedo.r-albedo.g);
+     float grey=dot(albedo,vec3(.36,.53,.11));
+     albedo=mix(albedo,mix(vec3(.78,.82,.63)*grey,albedo,.32),accent*.81);
+   }
+   if(gearKind==3.){
+     vec3 weave=tex(9,st*6.5);
+     albedo*=mix(vec3(1.),vec3(.59,1.29,1.01),smoothstep(.1,.39,albedo.r-albedo.g))*(.81+.62*weave);
+   }
+   spec=gearKind==2.?.25:.07;
+   shine=gearKind==2.?.13:.014;
+ #endif
  #ifdef SURVIVOR
    n=wovenNormal(n,vp,st);
    vec3 dye=texture(clothColor,st).rgb;
    float red=jacket*smoothstep(.19,.45,dye.r-dye.g)*smoothstep(.24,.49,dye.r-dye.b);
    // An ochre shell like the title art, with the original fleece weave.
    dye=mix(dye,vec3(dye.r*.91,dye.r*.43+dye.g*.59,dye.b*.58+dye.r*.085),red);
-   albedo=dye*1.037;
-   spec=.044;
-   shine=.013;
+   vec2 coord=vec2(weave.x+.48*weave.z,weave.y);
+   float tone=dot(dye,vec3(.29,.61,.1));
+   float thread=tex(9,coord*4.7).r;
+   float fabric=.62+.58*tone+.27*thread;
+   if(worn.z>.5){
+     bool coat=worn.z>1.5;
+     vec3 base=coat?vec3(.205,.311,.276):vec3(.237,.241,.185);
+     float seam=abs(fract(weave.y*(coat?9.:15.))-.5);
+     float stitch=smoothstep(.406,.469,seam);
+     float zip=1.-smoothstep(.004,.011,abs(weave.x));
+     float front=smoothstep(.045,.115,weave.z);
+     base*=fabric*(1.-stitch*.25);
+     base=mix(base,vec3(.49,.44,.33),zip*front);
+     dye=mix(dye,base,smoothstep(.21,.69,coat?clothing.w:clothing.z)*.92);
+   }
+   vec3 suede=vec3(.156,.123,.103)*fabric;
+   dye=mix(dye,suede,worn.x*smoothstep(.17,.56,clothing.x));
+   if(worn.y>.5){
+     vec3 boot=worn.y>1.5?vec3(.165,.209,.224):vec3(.29,.192,.123);
+     if(weave.y<.038)boot=worn.y>1.5?vec3(.53,.51,.436):vec3(.107,.094,.08);
+     dye=mix(dye,boot*(.47+tone*1.28+.39*thread),clothing.y*.84);
+   }
+   float splash=(1.-smoothstep(.029,.31,weave.y))*smoothstep(.35,.69,fbm(coord*14.7)+thread*.27);
+   dye=mix(dye,vec3(.24,.169,.104),splash*.44);
+   albedo=dye*1.037*(1.-worn.w*.112);
+   spec=.044+.166*worn.w;
+   shine=.013+.065*worn.w;
  #endif
 #endif
  vec3 reflected=reflect(ray,n);
@@ -479,6 +540,10 @@ void main(){
      }
    #endif
  }
+ #ifdef SURVIVOR
+   // Keep warm rims while preserving the albedo of skin in direct light.
+   incident*=mix(vec3(.76,.81,.91),vec3(.54,.645,.69),smoothstep(1.42,1.58,weave.y));
+ #endif
  if(foliage)incident+=tintSun*shadow*pow(sat(dot(ray,sun)),3.)*day*.4;
  vec3 col=albedo*(light+incident)*ao;
  col+=tintSun*pow(sat(dot(reflected,sun)),mix(22.,94.,spec))*shadow*spec*day;

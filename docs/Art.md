@@ -37,6 +37,16 @@ CC0 vehicle models from [Mint](https://mint.gg/free-3d-models/collection/wrecked
 - [compact-cargo-van.glb](https://mint.gg/free-3d-models/compact-cargo-van)
 - [compact-pickup-truck.glb](https://mint.gg/free-3d-models/compact-pickup-truck)
 
+## Equipment
+
+These CC0 models from [Mint](https://mint.gg/free-3d-models) have reduced triangle counts, resized colour maps and real-world dimensions in game. The pack, roll and torch attach to the animated survivor. Webbing is generated to fit the survivor's build.
+
+- [hiking-backpack.glb](https://mint.gg/free-3d-models/hiking-backpack)
+- [rolled-sleeping-bag.glb](https://mint.gg/free-3d-models/rolled-sleeping-bag)
+- [rugged-camping-flashlight.glb](https://mint.gg/free-3d-models/rugged-camping-flashlight)
+- [unlit-campfire-log-pile.glb](https://mint.gg/free-3d-models/unlit-campfire-log-pile)
+- [wooden-camp-chuck-box.glb](https://mint.gg/free-3d-models/wooden-camp-chuck-box)
+
 ### Rebuilding models
 
 Place the unprocessed GLBs listed above, including the motion libraries, in a single separate directory. From the repository root, after `pnpm install`, run the following with that directory as the argument.
@@ -45,6 +55,7 @@ Place the unprocessed GLBs listed above, including the motion libraries, in a si
 node tools/characters.mjs /path/to/sources players
 node tools/characters.mjs /path/to/sources crowd
 node tools/vehicles.mjs /path/to/sources
+node tools/gear.mjs /path/to/sources
 pnpm test
 pnpm build
 ```

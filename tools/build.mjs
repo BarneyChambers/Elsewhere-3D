@@ -42,7 +42,9 @@ export async function compile(){
     .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/characters/'+n)))]))
   const cars=Object.fromEntries(readdirSync(resolve(root,'assets/vehicles')).filter(n=>n.endsWith('.glb'))
     .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/vehicles/'+n)))]))
-  const data='window.GAME_FILES='+JSON.stringify({images,rigs,cars,worker:pack(worker),atlas:pack(atlas)})+';'
+  const gear=Object.fromEntries(readdirSync(resolve(root,'assets/gear')).filter(n=>n.endsWith('.glb'))
+    .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/gear/'+n)))]))
+  const data='window.GAME_FILES='+JSON.stringify({images,rigs,cars,gear,worker:pack(worker),atlas:pack(atlas)})+';'
   const html=read('src/shell.html')
     .replace('/*STYLE*/',()=>css).replace('/*GAME*/',()=>data+game.replaceAll('</script','<\\/script'))
     .replace('<!--THIRD_PARTY-->',()=>'<!--\n'+licenses.replaceAll('--','–')+'\n-->')
