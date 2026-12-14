@@ -15,6 +15,7 @@ import {finishTrip,canTravel} from './transit.js'
 import {randomSeed} from './spawn.js'
 import {readWorldSave} from '../Elsewhere/src/saves.js'
 import {toggleFlight,changeFlightSpeed,recall} from './flight.js'
+import {benchmarkCamera,takeCamera} from './benchmark-camera.js'
 import {partnerRig,speak} from './company.js'
 import {tile,tileKey,SIZE,TAU,clamp,dist,dist2,pad2,add,facing,heading,sub} from './geo.js'
 const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,sensitivity:1,hints:true,fps:false,music:true,volume:.52,mute:false}
@@ -144,7 +145,9 @@ class App{
     this.view.draw(g,.035)
     await new Promise(r=>requestAnimationFrame(r))
     this.loading=false;this.started=performance.now()
-    this.benchmark=g.benchmark?{frames:[],sim:[],t0:this.started+2600,previous:0,peak:0}:null
+    this.benchmark=g.benchmark?{frames:[],sim:[],t0:this.started+2600,previous:0,peak:0,manualLook:false}:null
+    if(g.benchmark&&this.settings.hints&&document.pointerLockElement!==canvas)
+      g.message('Click or drag to look around · Arrow keys also turn',4)
     this.metrics.fps=0;this.frames=this.elapsed=0;this.adaptAt=g.time+4
     g.introAt=g.time
     update('intro',`<small>${esc(g.mode==='horde'?'Horde  /  250':g.street||g.seed)}</small><h2>${esc(start.town)}</h2>`)
@@ -339,7 +342,7 @@ class App{
     this.game.focus=false
     this.last=performance.now()
     $('hud').hidden=false;$('panel').hidden=true;$('home').hidden=true
-    if(lock&&!this.game.benchmark)this.lock()
+    if(lock)this.lock()
     canvas.focus({preventScroll:true})
   }
   release(){
@@ -373,7 +376,12 @@ class App{
     }else if(cmd==='mode'){this.mode=k;panel(this)}
     else if(cmd==='unpin'){this.point=null;panel(this)}
     else if(cmd==='roll'){this.point=null;this.seed=randomSeed();panel(this)}
-    else if(cmd==='bench')await this.start({seed:'Ember-Field',mode:'horde',nonce:47,benchmark:true})
+    else if(cmd==='bench'){
+      // Settings and Run again have a user gesture. A direct URL can
+      // request pointer lock on the first click once the canvas is ready.
+      this.lock()
+      await this.start({seed:'Ember-Field',mode:'horde',nonce:47,benchmark:true})
+    }
     else if(cmd==='close')this.close()
     else if(cmd==='resume')this.resume()
     else if(cmd==='flight'){toggleFlight(g);this.resume()}
@@ -559,6 +567,7 @@ class App{
       if(!locked){this.lock();this.dragging=true;this.dragDistance=0}
       if(e.button===0){
         if(locked)this.input.primary=this.input.tap=true
+        else if(this.benchmark&&!this.benchmark.clicked)this.benchmark.clicked=true
         else this.input.maybeTap=true
       }
       if(e.button===2&&!this.game.flight)this.game.focus=true
@@ -574,6 +583,7 @@ class App{
     addEventListener('mousemove',e=>{
       if(!this.playing||(!this.dragging&&document.pointerLockElement!==canvas))return
       if(Math.abs(e.movementX)>520||Math.abs(e.movementY)>520)return
+      takeCamera(this.benchmark,e.movementX,e.movementY)
       if(this.dragging)this.dragDistance+=Math.abs(e.movementX)+Math.abs(e.movementY)
       const g=this.game,k=.0024*this.settings.sensitivity*(g.focus?.59:1)
       g.camYaw+=e.movementX*k
@@ -589,18 +599,22 @@ class App{
     i.sink=down('KeyC')||down('KeyQ')
     if(g.driving)i.jump=down('Space')
     i.hit=!!(i.tap||i.primary||down('KeyT'))
-    if(down('ArrowRight')||down('ArrowLeft')||down('ArrowUp')||down('ArrowDown'))this.lookAt=performance.now()
-    i.looking=performance.now()-this.lookAt<840
-    g.camYaw+=(Number(down('ArrowRight'))-Number(down('ArrowLeft')))*dt*2.11
-    g.pitch=clamp(g.pitch+(Number(down('ArrowDown'))-Number(down('ArrowUp')))*dt*1.39,g.flight?-1.566:-1.08,g.flight?1.566:1.27)
+    const x=Number(down('ArrowRight'))-Number(down('ArrowLeft'))
+    const y=Number(down('ArrowDown'))-Number(down('ArrowUp'))
+    if(x||y){
+      takeCamera(this.benchmark,x,y)
+      this.lookAt=performance.now()
+    }
+    i.looking=this.benchmark?.manualLook||performance.now()-this.lookAt<840
+    g.camYaw+=x*dt*2.11
+    g.pitch=clamp(g.pitch+y*dt*1.39,g.flight?-1.566:-1.08,g.flight?1.566:1.27)
   }
   test(t,ms){
     const b=this.benchmark,g=this.game
     if(!b)return
     const elapsed=(t-b.t0)/1000
     if(elapsed<0)return
-    g.camYaw=g.skyYaw+.39+Math.sin(elapsed*.78)*.33
-    g.pitch=.235+Math.sin(elapsed*.35)*.064
+    benchmarkCamera(g,b,elapsed)
     if(b.previous)b.frames.push(t-b.previous)
     b.previous=t;b.sim.push(ms);b.peak=Math.max(b.peak,g.horde.count)
     g.benchSeconds=Math.ceil(Math.max(0,20-elapsed))
