@@ -23,6 +23,68 @@ function profile(t,r){
 function cornice(mesh,p,u,y,w,h,d,c,tex=T.solid){
   mesh.box(p,y,w,h,d,c,tex,u,true)
 }
+// Decoration uses its own sequence, so a new trim style never changes
+// a parcel's openings, room contents, or safety along the pavement.
+function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color){
+  const n=tile.near,m=tile.base,t=f.tags,rr=random(hash(f.id+'/front',tile.seed))
+  const name=business?.tags.name||t.name
+  const number=t['addr:housenumber'],street=t['addr:street']
+  const address=[number,street].filter(Boolean).join(' ')
+  const family=rr.int(1,4),gilt=family===1||family===3
+  const paint=gilt?0xbf9f68:scale(color,1.31),iron=0x393b38
+  const canopy=r()<.56
+  const width=Math.min(len-.26,name?Math.max(4.4,Math.min(10,name.length*.46+1.6)):number?rr(3.2,5.8):3.8)
+  const x=clamp(mid,width*.5+.08,len-width*.5-.08)
+  const title=name||(number&&family!==1?number:address)
+  const w=Math.min(len-.14,canopy?Math.max(width,7.38):width+.44)
+  const z=canopy?2.57:2.52
+  if(title){
+    cornice(m,q(x,.129),u,y+z-.05,width,.69,.274,color)
+    tile.label(q(x,.278),u,y+z,width-.14,.57,title,color,flip,family)
+    for(const h of [z-.066,z+.578])cornice(n,q(x,.178),u,y+h,width+.088,.056,.291,paint,T.metal)
+    for(const s of [-1,1])cornice(n,q(x+s*(width*.5-.027),.23),u,y+z-.012,.069,.603,.13,paint,T.metal)
+    if(width>4.3&&family!==3){
+      for(const a of [-.33,.33]){
+        const xx=x+a*width
+        n.beam(at(q(xx,.26),y+z+.62),at(q(xx,.63),y+z+.81),.023,iron,T.metal)
+        n.pole(q(xx,.63),y+z+.732,.091,.127,iron,T.metal,8,.061)
+        n.pole(q(xx,.63),y+z+.723,.012,.106,0xe2bd78,T.light,7)
+      }
+    }
+  }
+  const start=clamp(x-w*.5,.066,len-w-.066)
+  if(canopy){
+    const count=Math.floor(w/rr(.35,.52))|1,deep=rr(.74,1.41)
+    const light=family===1||family===2?0xd9c8ac:scale(color,1.17)
+    for(let j=0;j<count;j++){
+      const px=start+w*j/count,dx=w/count,col=j%2===0?color:light
+      n.quad(at(q(px,.17),y+2.477),at(q(px+dx,.17),y+2.477),at(q(px+dx,deep),y+2.197),at(q(px,deep),y+2.197),col,T.cloth,1,2)
+      n.wall(q(px,deep),q(px+dx,deep),y+2.054,.15,col,T.cloth)
+      n.wall(q(px,deep+.004),q(px+dx,deep+.004),y+2.062,.014,0xd6bf95)
+    }
+    for(const px of [start,start+w]){
+      n.beam(at(q(px,.12),y+1.79),at(q(px,deep),y+2.18),.021,iron,T.metal)
+      n.beam(at(q(px,.13),y+2.45),at(q(px,deep),y+2.18),.024,iron,T.metal)
+    }
+    n.wall(q(start,deep-.063),q(start+w,deep-.063),y+2.108,.028,iron,T.metal)
+  }
+  for(const s of [-1,1]){
+    const px=mid+s*(dw*.5+.129)
+    n.box(q(px,.173),y,.171,2.49,.132,color,T.wood,u)
+    n.box(q(px,.189),y+.011,.23,.235,.17,iron,T.metal,u)
+    n.box(q(px,.185),y+2.313,.246,.094,.185,paint,T.wood,u)
+  }
+  if(len>5.6&&(name||number)&&rr()<.61){
+    // Project a small two-sided blade sign perpendicular to the facade.
+    const pos=mid>len/2?.65:len-.65,axis=normal(u)
+    const mark=name?name.split(/\\s+/u).slice(-2).map(a=>Array.from(a)[0]).join(''):number
+    n.beam(at(q(pos,.01),y+3.14),at(q(pos,1.18),y+3.14),.034,iron,T.metal)
+    for(const d of [.46,1.02])n.pole(q(pos,d),y+2.92,.22,.018,iron,T.metal,5)
+    n.box(q(pos,.74),y+2.207,.824,.782,.098,color,T.metal,axis,true)
+    for(const side of [-1,1])tile.label(q(pos-side*.055,.74),axis,y+2.23,.79,.73,mark,color,side,2)
+  }
+  if(number&&title!==number)tile.label(q(mid+.5*dw+.37,.078),u,y+1.78,.33,.211,number,color,flip)
+}
 function entry(tile,f){
   const ps=f.p
   const door=tile.ids.get(f.id+'/door')||tile.entrances.find(g=>g.id.startsWith(f.id+'/'))
@@ -113,7 +175,7 @@ export function building(tile,f){
   const c=style.c,trimColor=style.trim,storeColor=r.pick(shopColors)
   const frame=style.noble?0xd0c1a7:trimColor
   const dw=store?1.83:1.42
-  const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u}
+  const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
   tile.rooms.push(room)
   if(accessible){
     const a=add(e.p,e.u,-dw/2),b=add(e.p,e.u,dw/2)
@@ -160,18 +222,7 @@ export function building(tile,f){
         cornice(m,q(mid,.06),u,y+2.37,dw+.39,.18,.36,frame,T.concrete)
         n.box(q(mid,.24),y-.13,dw+.32,.14,.54,0x948b7e,T.slab,u)
         if(store){
-          const w=Math.min(len-.16,10)
-          cornice(m,q(len*.5,.13),u,y+2.46,w,.75,.29,storeColor)
-          tile.label(q(len*.5,.29),u,y+2.51,w-.12,.64,business?.tags.name||t.name||t['addr:street']||'MARKET',storeColor,flip)
-          if(r()<.56){
-            const width=Math.max(2,Math.floor(w/.43))
-            for(let j=0;j<width;j++){
-              const x=len*.5-w/2+w*j/width,dx=w/width
-              const col=j%2===0?storeColor:0xc8b99e
-              n.quad(at(q(x,.2),y+2.45),at(q(x+dx,.2),y+2.45),at(q(x+dx,1.06),y+2.15),at(q(x,1.06),y+2.15),col,T.cloth)
-              n.wall(q(x,1.06),q(x+dx,1.06),y+2.02,.14,col,T.cloth)
-            }
-          }
+          storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,storeColor)
         }else{
           cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
           if(t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)
@@ -200,8 +251,22 @@ export function building(tile,f){
           if(interior&&level===0){
             interior.holes.push({x,w,b:base-y,h})
             // The glass faces out. From inside, look through the real opening.
-            m.panel(q(x,.056),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,retail?T.marketGlass:T.homeGlass)
+            tile.glass.panel(q(x,.056),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,retail?T.marketGlass:T.homeGlass)
           }else m.panel(q(x,.056),u,base,w,h,glassColor,retail?T.store:T.pane)
+          if(level===0){
+            const casing=retail?storeColor:frame
+            for(const s of [-1,1]){
+              n.box(q(x+s*(w*.5+.031),.046),base-.013,.092,h+.065,.132,casing,T.wood,u)
+              if(retail)n.box(q(x+s*(w*.5+.031),.045),y,.127,base-y,.133,casing,T.wood,u)
+            }
+            if(retail){
+              n.box(q(x,.029),y+.015,w,.364,.085,casing,T.wood,u)
+              n.box(q(x,.094),y+.059,w-.13,.243,.057,scale(casing,1.29),T.wood,u)
+              n.box(q(x,.142),y+.085,w-.227,.188,.045,scale(casing,.81),T.wood,u)
+            }
+          }else if(level<5){
+            for(const s of [-1,1])n.panel(q(x+s*(w/2+.024),.064),u,base-.02,.101,h+.028,scale(frame,.79),T.wood,.08,.58)
+          }
           if(level<3){
             n.box(q(x,.086),base-.099,w+.19,.105,.24,frame,T.slab,u,true)
             if(level===0||style.noble)n.box(q(x,.063),base+h,w+.15,.13,.17,frame,T.slab,u,true)
@@ -225,7 +290,12 @@ export function building(tile,f){
           m.wall(q(l),q(h),y+base,top-base,c,style.tex,(h-l)/2.55,(top-base)/2.55,l/2.55,(y+base-low)/2.55)
         })
       }
-      if(len>3.4&&r()<.73)n.pole(q(.24,.119),y-.3,height+.23,.066,0x434440,T.metal,6)
+      if(len>3.4&&r()<.73){
+        n.pole(q(.24,.119),y-.3,height+.23,.066,0x434440,T.metal,7)
+        for(let j=0;j<Math.min(levels,7);j++)n.pole(q(.24,.119),y+j*dy+.336,.077,.084,0x313532,T.metal,7)
+        n.beam(at(q(.24,.119),y+.13),at(q(.24,.269),y+.036),.075,0x343630,T.metal)
+        n.pole(q(.24,.119),top-.43,.29,.07,0x333634,T.metal,7,.153)
+      }
       if(len>3&&r()<.57){
         const x=r(.15,len-.15)
         for(let k=0;k<4;k++){

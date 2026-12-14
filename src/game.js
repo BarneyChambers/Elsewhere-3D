@@ -71,6 +71,7 @@ export class Game extends Survival{
   }
   readyAtSpawn(resuming=false,travelling=false){
     const a=this.space,p=this.p.slice()
+    if(resuming&&!this.driving)this.p=a.resolveFurnishings(this.p)
     if(!resuming){
       const q=a.safeSpot(p,.86,true,travelling?11:35)
       if(q)this.p=q

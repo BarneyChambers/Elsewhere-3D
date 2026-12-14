@@ -1,3 +1,4 @@
+import {furniture} from '../src/furnishings.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readdirSync} from 'node:fs'
@@ -56,17 +57,17 @@ test('the eight car types have textured geometry and distant meshes',async()=>{
     assert(a.getAttribute('POSITION').getArray().every(Number.isFinite))
   }
 })
-test('street props share the atlas and fit their metre-sized collision shapes',async()=>{
+test('room and street props share the atlas and fit their metre-sized collision shapes',async()=>{
   const root=(await new NodeIO().read('assets/scenery.glb')).getRoot()
-  assert.equal(root.listMeshes().length,12)
+  assert.equal(root.listMeshes().length,28)
   assert.equal(root.listTextures().length,1)
   const sizes={bin:[.71,1.17,.76],box:[.84,.65,.67],bench:[1.84,1.08,.653],service:[.827,1.27,.594]}
   for(const mesh of root.listMeshes()){
     const prim=mesh.listPrimitives()[0],p=prim.getAttribute('POSITION')
-    assert(prim.getIndices().getCount()<5400*3)
+    assert(prim.getIndices().getCount()<(mesh.getName()==='market'?7450:5400)*3)
     const bounds=p.getMax([]),lo=p.getMin([])
     assert(Math.abs(lo[1])<.04)
-    const dims=sizes[mesh.getName()]
+    const dims=sizes[mesh.getName()]||furniture[mesh.getName()]
     if(dims)assert(dims.every((size,k)=>Math.abs(bounds[k]-lo[k]-size)<.025))
     assert(prim.getAttribute('TEXCOORD_0').getArray().every(t=>t>=0&&t<=1))
   }

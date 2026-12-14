@@ -164,6 +164,22 @@ export class Space{
     })
     return hit/len
   }
+  // A patch can add a cabinet to a room in a previous save. An object
+  // centre can be clear of its four edge segments and still be inside it.
+  resolveFurnishings(p){
+    const room=this.room(p)
+    if(!room?.fittings)return p
+    const overlaps=q=>room.fittings.some(f=>{
+      const dx=q[0]-f.p[0],dz=q[1]-f.p[1]
+      return Math.abs(dx*f.u[0]+dz*f.u[1])<f.w/2+.32&&Math.abs(dz*f.u[0]-dx*f.u[1])<f.d/2+.32
+    })
+    if(!overlaps(p))return p
+    for(let i=1;i<260;i++){
+      const q=add(p,dir(i*2.39996),.32+.025*i)
+      if(!overlaps(q)&&inShape(q,room)&&!this.solid(q,room.y,.35))return q
+    }
+    return p
+  }
   safeSpot(p,r=.45,dry=true,max=38){
     for(let i=0;i<450;i++){
       const q=add(p,dir(i*2.39996),i===0?0:max*i/450)

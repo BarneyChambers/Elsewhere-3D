@@ -1,11 +1,12 @@
 // Offline conversion only. Centre static objects on their ground pivots,
 // fit their colliders and pack all colour maps into one GPU atlas.
-import {EXTTextureWebP} from '@gltf-transform/extensions'
+import {EXTTextureWebP,KHRTextureTransform} from '@gltf-transform/extensions'
 import {NodeIO,Document} from '@gltf-transform/core'
 import {MeshoptSimplifier as meshopt} from 'meshoptimizer'
 import {resolve} from 'node:path'
 import {Vector3,Matrix4} from 'three'
 import sharp from 'sharp'
+import {furniture} from '../src/furnishings.js'
 
 const models=[
   ['wheeled-trash-bin','bin',1800,[.71,1.17,.76]],
@@ -19,9 +20,25 @@ const models=[
   ['newspaper-vending-box','papers',1680,[.637,1.103,.618]],
   ['street-electrical-box','service',1750,[.827,1.27,.594]],
   ['city-commuter-bicycle','bike',3490,[.543,1.101,1.734]],
-  ['street-fire-hydrant','hydrant',2210,[.546,.963,.52]]
+  ['street-fire-hydrant','hydrant',2210,[.546,.963,.52]],
+  ['supermarket-shelf-unit','market',1850,furniture.market],
+  ['checkout-counter','till',1520,furniture.till],
+  ['industrial-metal-shelving-unit','industrial',1720,furniture.industrial],
+  ['chest-of-drawers','cabinet',1380,furniture.cabinet],
+  ['double-bed-with-headboard','bed',2350,furniture.bed,1],
+  ['beige-three-seat-sofa','couch',2840,furniture.couch],
+  ['dining-table-set','dining',3220,furniture.dining],
+  ['bedroom-wardrobe','wardrobe',1580,furniture.wardrobe],
+  ['reception-desk','counter',2100,furniture.counter],
+  ['leather-armchair','armchair',2130,furniture.armchair],
+  ['wooden-bookshelf','bookcase',1760,furniture.bookcase],
+  ['barber-chair','barber',2360,furniture.barber],
+  ['modern-floor-lamp','lamp',840,furniture.lamp],
+  ['metal-filing-cabinet','files',1290,furniture.files],
+  ['rolling-garment-rack','clothing',2140,furniture.clothing],
+  ['tufted-leather-sofa','sofa',2220,furniture.sofa]
 ]
-const io=new NodeIO().registerExtensions([EXTTextureWebP]),dest=new Document()
+const io=new NodeIO().registerExtensions([EXTTextureWebP,KHRTextureTransform]),dest=new Document()
 const dir=process.argv[2]
 if(!dir)throw Error('Supply the source GLB directory')
 const grid=512,pad=5,cols=4,rows=Math.ceil(models.length/cols)
@@ -32,8 +49,10 @@ dest.getRoot().setDefaultScene(scene)
 const atlas=[]
 const acc=(type,data)=>dest.createAccessor().setType(type).setArray(data).setBuffer(buffer)
 await meshopt.ready
-for(const [k,[file,key,budget,dims]] of models.entries()){
-  const doc=await io.read(resolve(dir,file+'.glb')),root=doc.getRoot()
+for(const [k,[file,key,budget,dims,turns=0]] of models.entries()){
+  const path=furniture[key]?process.argv[3]||dir:dir
+  const doc=await io.read(resolve(path,file+'.glb')),root=doc.getRoot()
+  if(root.listMaterials().length!==1)throw Error('Expected a single colour map in '+file)
   const img=root.listMaterials()[0].getBaseColorTexture().getImage()
   const size=grid-2*pad,x=grid*(k%cols),y=grid*Math.floor(k/cols)
   const tile=await sharp(img).removeAlpha().resize(size,size,{fit:'fill'}).extend({top:pad,bottom:pad,left:pad,right:pad,extendWith:'copy'}).png().toBuffer()
@@ -42,7 +61,7 @@ for(const [k,[file,key,budget,dims]] of models.entries()){
   const lo=[Infinity,Infinity,Infinity],hi=lo.map(n=>-n)
   for(const node of root.listNodes()){
     if(!node.getMesh())continue
-    const matrix=new Matrix4().fromArray(node.getWorldMatrix())
+    const matrix=new Matrix4().makeRotationY(turns*Math.PI*.5).multiply(new Matrix4().fromArray(node.getWorldMatrix()))
     for(const prim of node.getMesh().listPrimitives()){
       const p=prim.getAttribute('POSITION'),n=prim.getAttribute('NORMAL'),t=prim.getAttribute('TEXCOORD_0')
       const offset=vertices.length/3
@@ -67,7 +86,9 @@ for(const [k,[file,key,budget,dims]] of models.entries()){
     for(let j=0;j<3;j++)normals[i+j]*=scale
   }
   const raw=new Uint32Array(indices),p=new Float32Array(vertices),t=new Float32Array(uv)
-  const [idx]=meshopt.simplifyWithAttributes(raw,p,3,t,2,[.38,.38],null,budget*3,.017,['RegularizeLight','Prune'])
+  const room=!!furniture[key]
+  const flags=['RegularizeLight','Prune']
+  const [idx]=raw.length>budget*3?meshopt.simplifyWithAttributes(raw,p,3,t,2,[.38,.38],null,budget*3,room?.024:.017,flags):[raw]
   const [remap,count]=meshopt.compactMesh(idx)
   const prim=dest.createPrimitive().setMaterial(mat).setIndices(acc('SCALAR',Uint16Array.from(idx)))
   for(const [sem,data,stride] of [['POSITION',p,3],['NORMAL',normals,3],['TEXCOORD_0',t,2]]){

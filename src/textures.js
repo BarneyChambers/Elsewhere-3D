@@ -149,18 +149,49 @@ export function noiseTexture(){
   t.needsUpdate=true
   return t
 }
+// Keep labels in one draw call. Trim unused rows (most sectors have
+// only a few signs), rasterise with the aspect ratio of the actual board.
 export function makeLabels(labels){
-  const c=document.createElement('canvas');c.width=1024;c.height=1024
+  const c=document.createElement('canvas')
+  c.width=1536;c.height=48*Math.ceil(labels.length/4)
   const ctx=c.getContext('2d')
   for(let j=0;j<labels.length;j++){
-    const {text,c:color}=labels[j],x=j%4*256,y=(j>>2)*32
+    const {text,c:color,aspect,style}=labels[j],x=j%4*384,y=(j>>2)*48
+    const width=48*aspect,r=random(3871+j*95)
+    ctx.save()
+    ctx.translate(x,y);ctx.scale(384/width,1)
+    ctx.beginPath();ctx.rect(0,0,width,48);ctx.clip()
     ctx.fillStyle='#'+color.toString(16).padStart(6,'0')
-    ctx.fillRect(x,y,256,32)
-    ctx.fillStyle='#f0e6cd'
-    ctx.font='600 24px Barlow, sans-serif';ctx.textAlign='center'
-    ctx.fillText(text.toUpperCase(),x+128,y+24,237)
+    ctx.fillRect(0,0,width,48)
+    const accent=style===1||style===3?'#e3c891':'#efe6cd'
+    const face=style===1?'bold 32px Georgia, serif':style===3?'italic bold 33px Georgia, serif':style===4?'900 32px Impact, sans-serif':'bold 30px Arial, sans-serif'
+    const title=style===3||style===1?text:text.toUpperCase()
+    ctx.font=face;ctx.textAlign='center';ctx.textBaseline='middle'
+    const padding=style?Math.min(17,width*.12):3
+    const span=Math.min(width-2*padding,ctx.measureText(title).width)
+    if(style){
+      ctx.strokeStyle=accent
+      if(style<=2){
+        ctx.lineWidth=1.25;ctx.strokeRect(4,3,width-8,42)
+        if(style===1){ctx.lineWidth=.65;ctx.strokeRect(7,6,width-14,36)}
+      }
+      if(span+90<width){
+        const length=(width-span)*.5-44
+        for(const side of [-1,1]){
+          ctx.save();ctx.translate(width*.5,24);ctx.scale(side,1)
+          ctx.fillStyle=accent
+          ctx.fillRect(span*.5+23,0,length,1.5)
+          ctx.translate(span*.5+14,0);ctx.rotate(Math.PI*.25)
+          ctx.fillRect(-3,-3,6,6)
+          ctx.restore()
+        }
+      }
+    }
+    ctx.fillStyle='#0f120c77';ctx.fillText(title,width*.5+1.6,27.1,span)
+    ctx.fillStyle=accent;ctx.fillText(title,width*.5,25.6,span)
     ctx.fillStyle='#16221539'
-    for(let k=0;k<45;k++)ctx.fillRect(x+k*43%255,y+(k*13)%31,(k%8)+1,1)
+    for(let k=0;k<Math.floor(width*.61);k++)ctx.fillRect(r(1,width),r(0,47),r(.5,5),r(.4,1.35))
+    ctx.restore()
   }
   const t=new THREE.CanvasTexture(c)
   t.anisotropy=4;return t

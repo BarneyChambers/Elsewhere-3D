@@ -1,15 +1,16 @@
 import {Batch,T} from './mesh.js'
+import {furniture} from './furnishings.js'
 import {add,sub,normal,dot,unit,dist,dist2,centroid,rect,area,inShape,basis,scale,at,random,hash,clamp,TAU} from './geo.js'
 
 // Rooms are planned once in the generation worker. Only lightweight footprints,
 // interactions and wall openings cross the worker boundary. Expensive fittings
 // are built on approach, in a single batch per room.
 const sizes={
-  shelf:[1.62,.47,1.92],cabinet:[1.24,.56,.98],bed:[2.22,1.23,.73],
-  couch:[2.48,.95,.91],kitchen:[2.85,.73,1.04],table:[1.83,1.22,.8],
+  shelf:[1.62,.47,1.92],
+  kitchen:[2.85,.73,1.04],table:[1.83,1.22,.8],
   bench:[2.46,.74,.91],fridge:[.81,.76,1.93],plant:[.48,.48,.72],
-  wardrobe:[1.57,.72,2.12],desk:[1.92,.82,1.12],pallet:[1.41,1.21,1.16],
-  lamp:[.39,.39,1.61],rack:[2.08,.67,1.86]
+  desk:[1.92,.82,1.12],pallet:[1.41,1.21,1.16],
+  rack:[2.08,.67,1.86],...Object.fromEntries(Object.entries(furniture).map(([key,[w,h,d]])=>[key,[w,d,h]]))
 }
 const weights={
   home:['bed','kitchen','couch','table','cabinet','fridge','wardrobe','desk','lamp','plant'],
@@ -23,10 +24,29 @@ const weights={
 }
 const wood=[0x8a674c,0x876d56,0x754e3d,0x705747,0x664c36],cloth=[0x8e5744,0x6d7974,0x6f7655,0x596976,0x636d5f,0x9d865f]
 const jars=[0x6d866c,0xbb935f,0x793d35,0xcac4af,0x516661,0x927347,0xa75938]
+function layoutTheme(room,r){
+  const shop=room.business
+  if(shop==='hairdresser'||shop==='beauty')return ['barber','barber','cabinet','plant']
+  if(['restaurant','cafe','pub','bar','fast_food'].includes(shop))return ['dining','dining','table','armchair']
+  if(shop==='hospital'||shop==='doctors'||shop==='clinic')return ['bed','bed','cabinet','files']
+  if(shop==='school'||room.type==='library')return ['bookcase','table','bookcase','desk']
+  if(room.type==='clothes')return ['clothing','clothing','clothing','cabinet','armchair']
+  if(room.type==='medical'||room.type==='food')return ['market','market','rack','market']
+  if(room.type==='tools')return ['industrial','pallet','industrial','bench']
+  if(room.store)return r.pick([
+    ['market','market','pallet','industrial','rack'],
+    ['desk','files','desk','armchair','bookcase'],
+    ['industrial','pallet','industrial','rack','bench']
+  ])
+  return ['dining','armchair','bookcase','cabinet','plant','sofa']
+}
+const tones=[0xe7d9c7,0xddd5cc,0xb6bdc1,0xc3c59e,0xf1debb,0xe1e6e8]
 export function planRoom(tile,f,room,e){
   const id=f.id,seed=hash(id+'/layout',tile.seed),r=random(seed),floor=room.y
   const ps=f.p,flip=area(ps)>0?1:-1
   const pieces=room.fittings=[],walls=room.walls=[],door=e.p
+  const style=random(hash('furniture',seed)),theme=layoutTheme(room,style)
+  room.bays=[];room.lamps=[]
   room.salt=seed
   const center=centroid(ps)
   room.center=inShape(center,f)?center:add(door,e.out,-1.52)
@@ -50,6 +70,11 @@ export function planRoom(tile,f,room,e){
       if(x<r*a+s*b+w*.5+.24&&z<r*b+s*a+d*.5+.24)return false
     }
     const piece={type,p,u,w,d,h}
+    if(furniture[type]){
+      piece.model=type==='couch'&&style()<.52?'sofa':type
+      piece.theta=-Math.atan2(u[1],u[0])
+      piece.tone=type==='market'?0xb5ae9e:style.pick(tones)
+    }
     pieces.push(piece)
     tile.obstacle(p,u,w,d,floor,h)
     return piece
@@ -89,6 +114,43 @@ export function planRoom(tile,f,room,e){
       if(shapeOK(p,u,sizes[type][0]+1.7,sizes[type][1]+1.72))place(type,p,u)
     }
   }
+  // Add free-standing bays only after the legacy layout. Existing loot
+  // identifiers stay tied to the original furniture in returning games.
+  const space=Math.abs(area(ps))
+  if(space>=85){
+    const u=e.u,v=e.out.map(a=>-a)
+    const depth=Math.max(...ps.map(q=>dot(sub(q,door),v)))
+    const breadth=Math.max(...ps.map(q=>Math.abs(dot(sub(q,door),u))))
+    const pt=(x,z)=>add(add(door,u,x),v,z)
+    const cols=clamp(Math.floor((breadth-1.27)/3.26),1,7)
+    const rows=clamp(Math.floor((depth-2.12)/3.85),1,12)
+    const count=clamp(Math.round(space/(room.store?14:24)),2,40)
+    const limit=pieces.length+count
+    const cash=theme.includes('market')||theme.includes('clothing')
+    // Keep a broad route along the entrance axis with cross aisles.
+    for(let j=0;j<rows&&pieces.length<limit;j++){
+      const z=(j+.85)*(depth-.83)/(rows+.37)
+      for(let i=1;i<=cols&&pieces.length<limit;i++)for(const side of [-1,1]){
+        const x=i*side*(room.store?3.19:3.66)
+        const front=room.store&&j===0&&i===1
+        const type=front?(side===1?(cash?'till':'counter'):'plant'):style.pick(theme)
+        const axis=front?u.map(k=>k*-flip):v.map(k=>k*side*flip)
+        const p=pt(x,z),[w,d]=sizes[type]
+        if(!shapeOK(p,axis,w+1.52,d+1.76))continue
+        const ok=place(type,p,axis)
+        if(ok&&room.store&&type!=='plant')room.bays.push(p)
+      }
+    }
+    if(room.store||space>178){
+      // Overhead strips break up the ceiling and mark navigable aisles.
+      for(let j=0;j<rows;j+=2){
+        for(let i=-cols;i<=cols;i+=2){
+          const p=pt(i*3.19,(j+1.24)*(depth-.83)/(rows+.37))
+          if(dist2(p,room.center)>7&&shapeOK(p,u,3.45,1.14))room.lamps.push(p)
+        }
+      }
+    }
+  }
   let i=0
   for(const piece of pieces){
     const {type,p,h}=piece,key=id+'/interior/'+i++
@@ -97,6 +159,10 @@ export function planRoom(tile,f,room,e){
       tile.fixtures.push({id:key,p,y:floor+h,type:'bed',name:'Rest in bed'})
     }else if(type==='kitchen'){
       tile.fixtures.push({id:key,p,y:floor+h,type:'water',name:'Fill a bottle at the sink'})
+    }else if(['market','till','industrial','files','counter','clothing','bookcase'].includes(type)){
+      const kind=({market:room.type==='medical'?'medical':'food',till:'parts',industrial:'tools',files:'library',counter:'parts',clothing:'clothes',bookcase:'library'})[type]
+      const label=({market:'Shop shelf',till:'Till',industrial:'Stock rack',files:'Filing cabinet',counter:'Counter',clothing:'Clothing rail',bookcase:'Bookcase'})[type]
+      tile.loot(key,p,floor+Math.min(h,1.29),kind,label,id)
     }else if(['cabinet','fridge','pallet','desk','rack','wardrobe','bench'].includes(type)){
       const kind=({wardrobe:'clothes',fridge:'food',desk:'library',pallet:'crate',bench:'tools'})[type]||room.type
       const name=({wardrobe:'Wardrobe',fridge:'Refrigerator',desk:'Desk drawers',pallet:'Cargo',bench:'Workbench',rack:'Shelves',cabinet:'Drawers'})[type]
@@ -159,7 +225,7 @@ function lining(m,room,r){
   }
 }
 function fitting(m,f,y,r,kind,store){
-  const {u,w,d,h,type}=f,pt=basis(f.p,u),timber=r.pick(wood),hue=r.pick(cloth),iron=0x414444
+  const {u,w,d,h,type}=f,pt=basis(f.p,u),timber=r.pick(wood),iron=0x414444
   const box=(x,z,a,b,c,e,color,tex=T.wood)=>m.box(pt(x,z),y+a,b,c,e,color,tex,u,true)
   const pot=(x,z,base,size)=>{
     const p=pt(x,z)
@@ -179,10 +245,26 @@ function fitting(m,f,y,r,kind,store){
   // Furniture contact shadows are baked into the same small room batch.
   m.flat(f.p,u,y+.006,w+.48,d+.48,store?0x968d7d:0x806951,store?T.shopShadow:T.shadow)
   if(type==='plant'){pot(0,0,0,1.13);return}
-  if(type==='lamp'){
-    m.pole(f.p,y,.045,.172,iron,T.metal,10)
-    m.pole(f.p,y,.18+h*.77,.024,iron,T.metal)
-    m.pole(f.p,y+1.31,.31,.204,0xe7c58f,T.cloth,12,.137)
+  if(f.model){
+    if(type==='bookcase'||type==='industrial'){
+      const metal=type==='industrial',step=metal?.446:.42
+      for(let j=0;j<4;j++){
+        const base=(metal?.135:.121)+j*step
+        if(metal){
+          for(const side of [-1,1])if(r()<.78){
+            const x=side*r(.334,.624)
+            const ht=r(.213,.361)
+            box(x,.037,base,.551,ht,.501,r.pick([0x977753,0x8d795f,0x827361]),T.slab)
+            box(x,.037,base,.075,ht+.005,.51,0x655340)
+          }
+        }else for(let x=-.39;x<.43;x+=.08)if(r()<.86){
+          const h=r(.234,.34)
+          box(x,.066,base,.077,h,.232,r.pick(jars),T.cloth)
+          box(x,.183,base+.041,.07,.012,.01,0xc5af82,T.metal)
+        }
+      }
+    }
+    if(type==='till'||type==='counter'||type==='cabinet')m.flat(pt(.17,.019),u,y+h+.005,.23,.27,0xceb98e,T.paper)
     return
   }
   if(type==='shelf'||type==='rack'){
@@ -217,25 +299,6 @@ function fitting(m,f,y,r,kind,store){
     }
     return
   }
-  if(type==='bed'){
-    legs(.4);box(0,0,.17,w,.24,d,timber)
-    box(-w*.47,0,.16,.09,.88,d+.04,timber)
-    box(0,0,.41,w-.13,.18,d-.03,0xd3c9b2,T.cloth)
-    box(-.76,0,.59,.44,.12,d-.29,0xcfc7ad,T.cloth)
-    box(.314,0,.51,1.42,.152,d+.03,hue,T.plaid)
-    box(-.31,0,.658,.24,.046,d+.053,0xbcae95,T.cloth)
-    return
-  }
-  if(type==='couch'){
-    legs(.29);box(0,0,.14,w,.24,d,hue,T.cloth)
-    box(0,-d*.41,.31,w,.55,.19,hue,T.cloth)
-    for(const side of [-1,1])box(side*1.148,0,.326,.19,.33,d,scale(hue,.88),T.cloth)
-    for(let i=-1;i<=1;i++){
-      box(.69*i,.074,.35,.678,.158,.72,scale(hue,1.17),T.cloth)
-      box(.69*i,-.236,.5,.678,.371,.175,scale(hue,1.08),T.cloth)
-    }
-    box(.735,.01,.51,.39,.29,.19,r.pick(cloth),T.plaid);return
-  }
   if(type==='table'||type==='desk'||type==='bench'){
     legs(.77,type==='bench'?iron:timber)
     box(0,0,.731,w,.074,d,timber)
@@ -254,17 +317,11 @@ function fitting(m,f,y,r,kind,store){
     }
     return
   }
-  if(type==='fridge'||type==='wardrobe'){
-    const c=type==='fridge'?0xb9bfb9:timber,tex=type==='fridge'?T.metal:T.wood
-    box(0,-.033,.065,w,h-.065,d-.052,c,tex)
+  if(type==='fridge'){
+    box(0,-.033,.065,w,h-.065,d-.052,0xb9bfb9,T.metal)
     for(const k of [0,1]){
-      if(type==='fridge'){
-        box(0,d/2-.011,k?1.39:.086,w-.015,k?.51:1.26,.073,c,tex)
-        box(-.331,d/2+.059,k?1.49:.99,.027,.29,.048,iron,T.metal)
-      }else{
-        box(k?.39:-.39,d/2-.011,.12,.764,h-.15,.075,scale(c,1.18),tex)
-        box(k?.064:-.064,d/2+.037,.92,.04,.22,.051,iron,T.metal)
-      }
+      box(0,d/2-.011,k?1.39:.086,w-.015,k?.51:1.26,.073,0xb9bfb9,T.metal)
+      box(-.331,d/2+.059,k?1.49:.99,.027,.29,.048,iron,T.metal)
     }
     return
   }
@@ -291,14 +348,23 @@ export function roomBatch(room){
   m.pole(light,y+2.52,.39,.013,0x332d29,T.metal,6)
   m.pole(light,y+2.417,.172,.24,0x795b37,T.metal,14,.082)
   m.pole(light,y+2.412,.015,.223,0xffcf79,T.light,14)
-  if(rect(light,room.u,2.38,3.12).every(p=>inShape(p,room))){
+  for(const [i,p] of room.lamps.entries()){
+    const u=room.u,pt=basis(p,u)
+    m.box(p,y+2.719,2.34,.081,.343,0x444542,T.metal,u,true)
+    for(const side of [-1,1]){
+      m.pole(pt(.94*side,0),y+2.789,.133,.017,0x393939,T.metal)
+      m.box(pt(0,side*.077),y+2.678,2.18,.055,.079,i%3?0xffe7b4:0x959a92,i%3?T.light:T.metal,u,true)
+    }
+    m.beam(at(pt(-1.56,0),y+2.89),at(pt(1.56,0),y+2.89),.041,0x515453,T.metal)
+  }
+  if(!room.store&&rect(light,room.u,2.38,3.12).every(p=>inShape(p,room))){
     m.flat(light,room.u,y+.012,2.34,3.08,0x574035,T.cloth)
     m.flat(light,room.u,y+.014,2.21,2.97,r.pick(cloth),T.plaid,3,4)
   }
   for(const f of room.fittings)fitting(m,f,y,r,room.type,room.store)
   if(room.satchel)m.box(room.satchel,y+.025,.38,.28,.26,0x716245,T.cloth,room.u)
-  for(let j=0;j<11;j++){
-    const p=add(light,[r(-3.7,3.7),r(-2.71,2.71)])
+  for(let j=0;j<11+room.bays.length*2;j++){
+    const p=add(j<11?light:room.bays[(j-11)>>1],[r(-3.7,3.7),r(-2.71,2.71)])
     if(inShape(p,room))m.flat(p,[Math.cos(j),Math.sin(j)],y+.019,r(.14,.34),r(.21,.43),0xc0ad86,T.paper)
   }
   return m.bake()

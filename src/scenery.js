@@ -5,7 +5,7 @@ import {dist2,HALF} from './geo.js'
 
 const limit=256
 // Distance-cull small props individually and submit a single instance buffer
-// per model. All twelve materials are packed into one texture atlas.
+// per model. Street and room materials share one texture atlas.
 export class Scenery{
   async init(view){
     if(this.groups)return
@@ -46,6 +46,20 @@ export class Scenery{
         m.makeRotationFromEuler(e.set(0,theta,tilt,'YXZ'))
         if(scale!==1)m.multiplyScalar(scale)
         m.setPosition(p[0]-view.origin[0],y,p[1]-view.origin[1])
+        m.elements[15]=2
+        mesh.setColorAt(mesh.count,this.color.setRGB((tone>>16)/255,((tone>>8)&255)/255,(tone&255)/255))
+        mesh.setMatrixAt(mesh.count++,m)
+      }
+    }
+    for(const [room,t] of view.interiors){
+      if(!t.mesh.visible)continue
+      for(const prop of room.fittings){
+        if(!prop.model)continue
+        const mesh=this.groups.get(prop.model)
+        if(!mesh||mesh.count>=limit)continue
+        const {theta,p,tone}=prop
+        m.makeRotationY(theta)
+        m.setPosition(p[0]-view.origin[0],room.y+.013,p[1]-view.origin[1])
         m.elements[15]=2
         mesh.setColorAt(mesh.count,this.color.setRGB((tone>>16)/255,((tone>>8)&255)/255,(tone&255)/255))
         mesh.setMatrixAt(mesh.count++,m)

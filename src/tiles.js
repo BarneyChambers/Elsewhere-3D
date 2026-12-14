@@ -75,7 +75,7 @@ class Sector {
     this.seed=w.s
     this.env=w.terrainAt(...this.origin)
     this.relief=relief
-    this.base=new Batch(this.origin);this.near=new Batch(this.origin)
+    this.base=new Batch(this.origin);this.near=new Batch(this.origin);this.glass=new Batch(this.origin)
     const sample=pad(this.box,48)
     this.fs=fs.filter(f=>hits(f.box,sample))
     this.heights=relief.grid(this.origin,this.fs)
@@ -101,10 +101,10 @@ class Sector {
       if(h<=1.25)this.solids.at(-1).shape=ps
     }
   }
-  label(p,u,y,w,h,text,c,side=-1){
+  label(p,u,y,w,h,text,c,side=-1,style=null){
     if(!text||this.labels.length>=128)return
     const index=this.labels.length
-    this.labels.push({text:String(text),c})
+    this.labels.push({text:String(text),c,aspect:w/h,style})
     const v=side===1?u:[-u[0],-u[1]]
     this.base.panel(p,v,y,w,h,0xffffff,T.sign,.25,1/32,(index%4)*.25,1-(1+Math.floor(index/4))/32)
   }
@@ -135,7 +135,7 @@ class Sector {
       if(!this.blocks.some(f=>inShape(p,f))&&!this.env.ocean)this.spawn(p,this.key+'/wild/'+k)
     }
     const mask=paint(this,detail)
-    const out={base:this.base.bake(),near:this.near.bake(),mask,features:mapRecords(this.fs,this.box)}
+    const out={base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box)}
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     out.shore=shoreMask(out)
     out.cluster=gathering({...out,seed:this.seed})
@@ -160,7 +160,7 @@ export class Land {
   }
 }
 export function transferList(d){
-  const result=[d.heights.buffer,d.base.data.buffer,d.base.indices.buffer,d.near.data.buffer,d.near.indices.buffer]
+  const result=[d.heights.buffer,d.base.data.buffer,d.base.indices.buffer,d.near.data.buffer,d.near.indices.buffer,d.glass.data.buffer,d.glass.indices.buffer]
   if(d.shore)result.push(d.shore.buffer)
   if(d.mask)result.push(d.mask)
   return result

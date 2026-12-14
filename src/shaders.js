@@ -281,7 +281,7 @@ void main(){
  vec3 n=normalize(vn);
  if(dot(n,ray)>0.)n=-n;
  vec3 albedo=vc;
- float spec=0.,shine=0.,emissive=0.,ao=1.;
+ float spec=0.,shine=0.,emissive=0.,ao=1.,opacity=1.;
  bool foliage=false;
  vec2 worldXZ=vp.xz+shift;
  float shadow=visShadow(n);
@@ -372,14 +372,36 @@ void main(){
    float avg=m==0?.562:m==2?.38:m==5?.272:m==6?.387:m==7?.48:m==8?.526:m==9?.692:m==12?.69:m==13?.45:.41;
    albedo*=mix(vec3(v),base,.49)/avg;
    if(m==0||m==2||m==13||m==12||m==6){
-     float w=fbm(vec2(worldXZ.x+worldXZ.y,vp.y*.35)*.49);
-     albedo*=.66+w*.61;
+     vec2 wall=vec2(dot(vec2(abs(n.z),abs(n.x)),worldXZ),vp.y);
+     float w=fbm(wall*vec2(.175,.29));
+     float stain=tex(12,wall*vec2(.185,.083)).r;
+     float runoff=tex(2,wall*vec2(.36,.087)).g;
+     if(m==0){
+       // Lose some of the mortar contrast at distance. Add relief to the
+       // illuminated edge of each course without changing the silhouette.
+       albedo=mix(vc,albedo,.62-smoothstep(13.,94.,d)*.23);
+       if(d<37.&&quality>0){
+         float stepUV=1./768.;
+         vec2 slope=vec2(tex(0,st+vec2(stepUV,0.)).g-v,tex(0,st+vec2(0.,stepUV)).g-v);
+         n=normalize(n+(vec3(vn.z,0.,-vn.x)*slope.x+vec3(0.,slope.y,0.))*(1.-smoothstep(19.,37.,d))*.76);
+       }
+     }
+     if(m==13){
+       float peel=smoothstep(.395,.69,1.06-stain*.62-w*.58);
+       albedo=vc*(.71+stain*.37)*mix(vec3(1.),vec3(.89,.82,.72)*albedo/max(vc,vec3(.12)),peel*.45);
+     }
+     albedo*=.59+w*.38+stain*.198+runoff*.24;
    }
    if(m==5)spec=.11;
  }else if(m==14||m==16||m==17||m==18||m==24){
    vec4 a=texture(book,vec3(st,float(m)));
    if(a.a<.38)discard;
-   if(m==24)albedo*=tex(12,st*2.)*1.58;
+   if(m==24){
+     vec2 uv=worldXZ*vec2(1.4,.96)+vp.y;
+     float moss=fbm(uv*5.3)*.63+noise2(uv*32.)*.37;
+     if(st.y>moss*.93||moss<.48)discard;
+     albedo=vec3(.25,.256,.175)*(.54+moss);
+   }
    albedo*=m==14?(.27+a.r*.89):(.38+a.g*.85);
    if(m==14||m==16||m==17){
      foliage=true;
@@ -408,12 +430,40 @@ void main(){
    }
    spec=.08;
  }else if(m==15||m==23||m==38||m==39){
-   if((m==38||m==39)&&!gl_FrontFacing)discard;
-   float x=step(.44,hash2(floor(vc.xy*255.)));
-   vec2 z=vec2(x,(m==15||m==38)?1.:0.);
-   albedo*=tex(15,clamp(st,.01,.99)*.5+z*.5)*1.31;
-   spec=.27;
-   shine=.079+st.y*.123;
+   bool openRoom=m==38||m==39;
+   bool shop=m==23||m==39;
+   float edge=min(min(st.x,1.-st.x),min(st.y,1.-st.y));
+   float seed=hash2(floor(vc.xy*255.));
+   vec2 z=vec2(step(.44,seed),shop?0.:1.);
+   vec3 old=tex(15,clamp(st,.01,.99)*.5+z*.5);
+   float glancing=1.-sat(-dot(n,ray));
+   vec3 rr=reflect(ray,n);
+   vec2 away=vec2(dot(rr,vec3(n.z,0.,-n.x)),rr.y);
+   vec2 interior=st-(.19+seed*.17)*away;
+   float blinds=1.-smoothstep(.006,.038,abs(fract(interior.y*18.)-.5)*.095);
+   float fill=step(.6,seed)*step(.4+seed*.23,interior.y);
+   vec3 room=vec3(.17,.203,.203)*(.34+interior.y*.52+seed*.45);
+   room+=vec3(.28,.242,.183)*fill*(.51+blinds*.38);
+   vec3 glass=mix(room,old,.47);
+   float dirt=tex(2,st*vec2(1.86,.4)+seed).r;
+   float tint=clamp(.12+glancing*.57+st.y*.13+wet*.06,.08,.77);
+   vec3 glow=mix(horizon*.54,skyBase(rr),smoothstep(-.12,.36,rr.y));
+   glow*=.54+.56*smoothstep(-.11,.07,rr.y+noise2(away*vec2(19.,3.))*.14);
+   float crossbar=min(abs(st.x-.5),abs(st.y-.61));
+   float sash=shop?.012:.018;
+   float clear=smoothstep(.016,.027,edge)*smoothstep(sash*.47,sash,crossbar);
+   float dirtEdge=(1.-smoothstep(.0,.14,edge))*.28+dirt*.21;
+   if(openRoom){
+     float fade=quality==0?smoothstep(7.,12.,d):smoothstep(12.,19.5,d);
+     opacity=mix(.12+dirtEdge+tint*.83,1.,fade);
+     opacity=mix(1.,min(opacity,1.),clear);
+     glass=mix(vec3(.183,.24,.243)+dirt*.12,glass,fade);
+   }
+   albedo=vc*mix(vec3(.196,.19,.166)*(.56+dirt),glass,clear);
+   reflectivity=clear*tint;
+   reflections=glow;
+   spec=.49*clear;
+   shine=.17+st.y*.23;
  }else if(m==19){
    albedo*=tex(m,gl_FrontFacing?st:vec2(1.-st.x,st.y));
  }else if(m==22||m==21||m==20){
@@ -429,7 +479,11 @@ void main(){
  }else if(m==29){albedo*=.28;}
  else if(m==30){emissive=.4+.96*smoothstep(.23,.5,sin(time*3.6));}
  else if(m==31){shine=.45;spec=.38;}
- else if(m==33){albedo=texture(signs,st).rgb;}
+ else if(m==33){
+   float rows=float(textureSize(signs,0).y);
+   vec2 uv=vec2(st.x,1.-(1.-st.y)*(1536./rows));
+   albedo=texture(signs,uv).rgb;
+ }
  else if(m==34){albedo*=tex(9,st)*1.27;}
  #ifdef VEHICLE
    float vehicle=vehicleInfo.x;
@@ -601,7 +655,7 @@ void main(){
  float haze=smoothstep(drawLimit*.53,drawLimit*.96,d);
  col=mix(col,air,max(depthFog,haze));
  col+=tintSun*pow(sat(dot(ray,sun)),33.)*.089*(.54+depthFog)*day;
- gl_FragColor=vec4(col,1.);
+ gl_FragColor=vec4(col,opacity);
 }
 `
 export const screenVertex=`

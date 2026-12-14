@@ -124,6 +124,9 @@ export class View {
     }))
     this.sky.renderOrder=100;this.sky.layers.enable(2);this.sky.frustumCulled=false;this.scene.add(this.sky)
     this.mat=this.material()
+    this.windowMat=this.material()
+    this.windowMat.transparent=true
+    this.windowMat.side=THREE.FrontSide
     this.depthMat=new THREE.ShaderMaterial({vertexShader:GLSL.vertex,fragmentShader:GLSL.shadowFragment,uniforms:this.uniforms,side:THREE.DoubleSide,colorWrite:false})
     this.effect=new THREE.Scene()
     this.ortho=new THREE.Camera()
@@ -232,10 +235,12 @@ export class View {
       const inward=f.u[0]*f.out[1]-f.u[1]*f.out[0]
       group.add(door);return {mesh:door,f,yaw,inward,open:0}
     })
+    const glass=d.glass.indices.length?visibleMesh(geometry(d.glass),this.windowMat,false):null
+    if(glass)group.add(glass)
     group.add(floor,base,near)
     this.scene.add(group)
-    d.base=null;d.near=null
-    this.tiles.set(d.key,{group,d,signs,mat,base,near,floor,doors,texture})
+    d.base=null;d.near=null;d.glass=null
+    this.tiles.set(d.key,{group,d,signs,mat,base,near,floor,doors,texture,glass})
   }
   removeTile(key){
     const t=this.tiles.get(key)
@@ -244,7 +249,7 @@ export class View {
     t.group.removeFromParent()
     for(const mesh of [t.floor,t.base,t.near])mesh.geometry.dispose()
     if(t.mat!==this.mat)t.mat.dispose()
-    t.floor.material.dispose();t.signs?.dispose();t.texture.dispose();t.d.mask?.close()
+    t.glass?.geometry.dispose();t.floor.material.dispose();t.signs?.dispose();t.texture.dispose();t.d.mask?.close()
     this.tiles.delete(key)
   }
   reset(){
@@ -280,17 +285,25 @@ export class View {
       t.seen=g.time
     }
     show(g.room)
-    // An open entrance may be visible from the street. No rooms on the far
-    // side of town need GPU resources or a draw call.
-    for(const d of g.space.nearby(g.p,'doors',23)){
-      if(!g.space.open.has(d.id))continue
-      const sector=g.space.get(d.p)
-      let room=sector?.rooms.find(room=>room.id===d.id)
-      if(!room)for(const s of g.space.sectors.values()){
-        room=s.rooms.find(room=>room.id===d.id)
-        if(room)break
+    // Find rooms by their footprint, including rooms whose doors are on
+    // the opposite side of the building. Prewarm beyond the glass fade.
+    const radius=(this.quality===0?18:26)+(g.photo?10:g.driving?6:0)
+    const [x,z]=g.p
+    for(const {d,group} of this.tiles.values()){
+      if(!group.visible)continue
+      for(const room of d.rooms){
+        if(!room.fittings)continue
+        const b=room.box,dx=Math.max(b[0]-x,x-b[2],0),dz=Math.max(b[1]-z,z-b[3],0)
+        if(dx*dx+dz*dz>radius*radius)continue
+        show(room)
+        if(room!==g.room&&dx*dx+dz*dz<235)lights.push({p:room.center,y:room.y+2.32,kind:'room'})
+        if(room===g.room||dx*dx+dz*dz<120){
+          for(let i=0;i<room.lamps.length;i++){
+            const p=room.lamps[i]
+            if(i%3&&dist2(p,g.p)<126)lights.push({p,y:room.y+2.526,kind:'strip'})
+          }
+        }
       }
-      show(room)
     }
     for(const [room,t] of near){
       if(g.time-t.seen>2.7||!g.space.get(room.center)){
@@ -348,7 +361,6 @@ export class View {
     const keep=new Set()
     this.crowd.sync(this,g)
     this.fleet.sync(this,g)
-    this.scenery.sync(this,g)
     keep.clear()
     for(const o of g.renderObjects()){
       if(dist2(o.p,p)>230**2&&o.type!=='tower')continue
@@ -368,10 +380,11 @@ export class View {
       a.removeFromParent();a.geometry.dispose();this.objects.delete(id)
     }
     this.roomDetails(g,lights)
+    this.scenery.sync(this,g)
     lights.sort((a,b)=>dist2(p,a.p)-dist2(p,b.p))
     for(let i=0;i<6;i++){
       const l=lights[i],v=u.pools.value[i]
-      if(l)v.set(l.p[0]-origin[0],l.y,l.p[1]-origin[1],l.kind==='room'?.21:l.kind==='fire'?(.91-.653*u.day.value)*(.96+.105*Math.sin(g.time*16)):l.kind==='beacon'?.65:1.22-u.day.value)
+      if(l)v.set(l.p[0]-origin[0],l.y,l.p[1]-origin[1],l.kind==='room'?.21:l.kind==='strip'?.315:l.kind==='fire'?(.91-.653*u.day.value)*(.96+.105*Math.sin(g.time*16)):l.kind==='beacon'?.65:1.22-u.day.value)
       else v.w=0
     }
   }

@@ -11,6 +11,30 @@ import {Space} from '../src/space.js'
 import {Game} from '../src/game.js'
 import {GRID,SIZE,HALF,tile,tileAt,centerBox,centroid,dist2,dist,add,segDist2,inside,inShape} from '../src/geo.js'
 
+test('the shop sign, windows, furniture and save recovery use the actual parcel',()=>{
+  const w=new World('Hollow-18PWFT0'),p=[-3721058.57574,8773134.6031]
+  const d=new Land(w).generate(...p.map(tile),0),space=new Space()
+  space.add(d)
+  const room=space.room(p)
+  assert.equal(room.name,'35 Kirkbridge Close')
+  assert(d.labels.some(a=>a.text===room.name))
+  assert(!d.labels.some(a=>a.text==='Kirkbridge Close'))
+  assert(d.glass.indices.length>120)
+  assert(d.glass.data.every(Number.isFinite))
+  assert(room.bays.length>14)
+  assert(room.lamps.length>3)
+  const shelf=room.fittings.find(f=>f.model==='bookcase')
+  assert(shelf)
+  const recovered=space.resolveFurnishings(shelf.p)
+  assert(dist(shelf.p,recovered)>.5)
+  assert.equal(space.room(recovered),room)
+  assert(!space.solid(recovered,room.y,.32))
+  assert.deepEqual(space.resolveFurnishings(recovered),recovered)
+  const door=d.doors.find(t=>t.id===room.id)
+  space.open.add(room.id)
+  for(let k=1;k<12;k++)assert(!space.solid(add(door.p,door.out,-k*.24),room.y,.32))
+})
+
 test('survivor nonce changes the starting settlement independently of world seed',()=>{
   const w=new World('Hollow-18PWFT0')
   const a=chooseSpawn(w,47),b=chooseSpawn(w,33)

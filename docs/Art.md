@@ -64,6 +64,27 @@ These [Mint street props](https://mint.gg/free-3d-models/category/street-props) 
 - [city-commuter-bicycle.glb](https://mint.gg/free-3d-models/city-commuter-bicycle)
 - [street-fire-hydrant.glb](https://mint.gg/free-3d-models/street-fire-hydrant)
 
+## Furniture
+
+The [Mint furniture collection](https://mint.gg/free-3d-models/category/furniture) supplies CC0 furnishings. The worker uses [the same width, height and depth](../src/furnishings.js) as the model converter. Nearby rooms share the street atlas. Books, parcels, cans, shelving contents and interior lighting are assembled in code.
+
+- [supermarket-shelf-unit.glb](https://mint.gg/free-3d-models/supermarket-shelf-unit)
+- [checkout-counter.glb](https://mint.gg/free-3d-models/checkout-counter)
+- [industrial-metal-shelving-unit.glb](https://mint.gg/free-3d-models/industrial-metal-shelving-unit)
+- [chest-of-drawers.glb](https://mint.gg/free-3d-models/chest-of-drawers)
+- [double-bed-with-headboard.glb](https://mint.gg/free-3d-models/double-bed-with-headboard)
+- [beige-three-seat-sofa.glb](https://mint.gg/free-3d-models/beige-three-seat-sofa)
+- [dining-table-set.glb](https://mint.gg/free-3d-models/dining-table-set)
+- [bedroom-wardrobe.glb](https://mint.gg/free-3d-models/bedroom-wardrobe)
+- [reception-desk.glb](https://mint.gg/free-3d-models/reception-desk)
+- [leather-armchair.glb](https://mint.gg/free-3d-models/leather-armchair)
+- [wooden-bookshelf.glb](https://mint.gg/free-3d-models/wooden-bookshelf)
+- [barber-chair.glb](https://mint.gg/free-3d-models/barber-chair)
+- [modern-floor-lamp.glb](https://mint.gg/free-3d-models/modern-floor-lamp)
+- [metal-filing-cabinet.glb](https://mint.gg/free-3d-models/metal-filing-cabinet)
+- [rolling-garment-rack.glb](https://mint.gg/free-3d-models/rolling-garment-rack)
+- [tufted-leather-sofa.glb](https://mint.gg/free-3d-models/tufted-leather-sofa)
+
 ### Rebuilding models
 
 Place the unprocessed GLBs listed above, including the motion libraries, in a single separate directory. From the repository root, after `pnpm install`, run the following with that directory as the argument.
