@@ -59,7 +59,7 @@ export class Survival {
       this.water=clamp(this.water+(it.water||0),0,100)
       this.illness=clamp(this.illness+(it.risk||0),0,100)
       if(it.returns)this.give(it.returns,1)
-      this.sound(it.water>it.food?'drink':'eat');this.gesture={name:'Consume',length:1.11}
+      this.sound(it.water>it.food?'drink':'eat');this.gesture={name:'Consume',length:1.53,item:id,drink:it.water>it.food}
     }else if(it.group==='Care'){
       this.health=clamp(this.health+(it.heal||0)*(1+this.skill('care')*.035),0,100)
       this.pain=Math.max(0,this.pain-(it.pain||0));this.infection=Math.max(0,this.infection-(it.infection||0))

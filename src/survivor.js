@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {Grip} from './grip.js'
 import {Footing} from './footing.js'
 import {compressed} from './files.js'
-import {clamp,decay,turn,TAU} from './geo.js'
+import {clamp,decay,turn,heading,sub,TAU} from './geo.js'
 
 export const outfits={hiker:'Hiker', 'female-mechanic':'Mechanic',fisherman:'Fisherman'}
 export async function loadRig(name){
@@ -57,10 +58,11 @@ export class Survivor{
   constructor(view,name,{root,mesh,animations}){
     this.name=name;this.root=root;this.mesh=mesh
     const base=mesh.material
-    mesh.layers.enable(1)
+    mesh.layers.enable(1);mesh.layers.enable(3)
     mesh.geometry.setAttribute('wearRegion',clothingMasks(name,mesh))
     this.worn=new THREE.Vector4()
-    mesh.material=view.material({worn:{value:this.worn},clothColor:{value:base.map},clothNormals:{value:base.normalMap},jacket:{value:name==='hiker'?1:0}})
+    this.gripWeight={value:0}
+    mesh.material=view.material({gripStrength:this.gripWeight,worn:{value:this.worn},clothColor:{value:base.map},clothNormals:{value:base.normalMap},jacket:{value:name==='hiker'?1:0}})
     mesh.material.defines.SURVIVOR=1
     base.dispose()
     this.clips=Object.fromEntries(animations.map(a=>[a.name,a]))
@@ -83,22 +85,41 @@ export class Survivor{
       return {duration:clip.duration,hips:rotation(clip.tracks.find(t=>t.name==='Hips.quaternion')),
         rotations:clip.tracks.filter(t=>t.name.endsWith('.quaternion')&&!/Hips|Leg|Foot|Toe/.test(t.name)).map(rotation)}
     })
+    this.grip=new Grip(this)
+    this.guard=this.clips.Punch_Jab.tracks.filter(t=>/Arm|Hand|Shoulder/.test(t.name)).map(track=>({
+      bone:root.getObjectByName(track.name.split('.')[0]),
+      rest:new THREE.Quaternion().fromArray(track.values)
+    }))
     this.feet=new Footing(root,mesh)
+    // Three skips writes for constant animation tracks. Preserve the sampled
+    // pose so secondary motion never accumulates on a held keyframe.
+    this.restorable=mesh.skeleton.bones.map(b=>[b,b.quaternion.clone()])
+    this.rootSample=this.hips.position.clone()
+    this.poseSaved=false
     this.reset()
   }
   reset(){
-    this.feet.restore();this.feet.reset()
+    this.restore();this.feet.reset()
+    this.drive=0;this.exertion=0;this.breath=0;this.rest=0;this.lastSpeed=0
     this.phase=this.move=this.jog=this.sprint=this.crouch=this.swim=0
     this.time=0;this.speed=0;this.jump=0;this.land=0;this.air=false
     this.lastYaw=null;this.lean=0;this.look=0;this.tilt=0;this.motion=null
+    this.brace=0;this.grip.enabled=false
     this.arcMix=0;this.back=0;this.goLeft=0;this.goRight=0
     this.previousHit=0;this.strike='Punch_Jab';this.lastInteraction=null
+  }
+  restore(){
+    this.feet.restore()
+    if(!this.poseSaved)return
+    for(const [bone,q] of this.restorable)bone.quaternion.copy(q)
+    this.hips.position.copy(this.rootSample)
+    this.poseSaved=false
   }
   pose(g,t,dt){
     const outfit=g.equip
     this.worn.set(outfit.hands?1:0,outfit.feet==='boots'?1:outfit.feet==='trainers'?2:0,
       outfit.body==='vest'?1:outfit.body==='coat'?2:0,g.swimming?1:g.room?0:g.rain||0)
-    this.feet.restore()
+    this.restore()
     this.root.rotation.y=Math.PI-g.yaw
     const speed=g.speed
     this.speed=decay(this.speed,speed,speed>this.speed?15:18,dt)
@@ -148,14 +169,15 @@ export class Survivor{
     this.air=g.air
     if(this.air){
       this.jump+=dt
-      overlay('Jump_Loop',smooth(this.jump/.145),.08+this.jump*.32)
+      overlay('Jump_Start',smooth(this.jump/.049),.35+.61*clamp(this.jump/.118))
+      overlay('Jump_Loop',smooth((this.jump-.045)/.107),.08+this.jump*.32)
     }else if(this.land>0){
       this.land=Math.max(0,this.land-dt)
       overlay('Jump_Land',smooth(this.land/.26),.018+(.34-this.land)*.78)
     }
     if(g.gesture&&g.gesture!==this.lastInteraction){
       this.lastInteraction=g.gesture
-      this.motion={name:g.gesture.name,start:this.time,length:g.gesture.length}
+      this.motion={...g.gesture,start:this.time}
     }
     if(this.motion){
       const {name,start,length}=this.motion,f=(this.time-start)/length
@@ -195,6 +217,9 @@ export class Survivor{
       this.used.push(action)
     }
     this.mixer.update(0)
+    this.rootSample.copy(this.hips.position)
+    for(const [bone,q] of this.restorable)q.copy(bone.quaternion)
+    this.poseSaved=true
     const emitting=!g.dead&&!g.vault&&g.equip.pulse&&(g.focus||g.cooldown>0)&&!g.evading
     this.arcMix=decay(this.arcMix,emitting&&!g.swimming&&!g.stagger?1:0,emitting?22:11,dt)
     if(this.arcMix>.001){
@@ -215,18 +240,43 @@ export class Survivor{
     }
     // Small grounded offsets, reactive torso and gaze. Actions remain on the
     // same skeleton, so changing direction never swaps out a rendered model.
+    this.grip.enabled=false;this.gripWeight.value=0
     if(g.dead)return
+    const ready=!g.air&&!g.swimming&&!g.evading&&!g.vault&&!this.motion&&g.attack<=0&&g.stagger<=0&&!emitting
+    const nearby=clamp((4.54-(g.horde.nearest??Infinity))/3.52)
+    this.brace=decay(this.brace,ready?Math.max(g.focus?.82:0,nearby*.9)*(1-.78*this.sprint):0,ready?9:21,dt)
+    if(this.brace>.001)for(const {bone,rest} of this.guard)bone.quaternion.slerp(rest,this.brace)
     const yawRate=turn(this.lastYaw??g.yaw,g.yaw)/Math.max(dt,.0001)
     this.lastYaw=g.yaw
-    this.lean=decay(this.lean,clamp(-yawRate*.046,-.21,.21)*this.jog,7,dt)
-    this.look=decay(this.look,clamp(turn(g.yaw,g.camYaw),-.81,.81),10,dt)
-    this.tilt=decay(this.tilt,clamp(g.pitch-.12,-.54,.52),10,dt)
-    this.chest.rotateZ(this.lean)
-    this.chest.rotateY(-this.look*.29)
+    const active=g.air||g.vault||g.evading||g.swimming||g.stagger>0||g.attack>0
+    const free=!active&&!this.motion&&!g.focus
+    const accel=(this.speed-this.lastSpeed)/Math.max(dt,.0001)
+    this.lastSpeed=this.speed
+    this.drive=decay(this.drive,free?clamp(accel*.0091,-.096,.18):0,11,dt)
+    this.lean=decay(this.lean,free?clamp(yawRate*.049,-.24,.24)*this.jog:0,9,dt)
+    this.exertion=decay(this.exertion,Math.max(clamp(1-g.stamina/81),this.sprint*.83),1.71,dt)
+    this.breath+=dt*TAU*(.253+this.exertion*.337)
+    this.rest=free&&this.speed<.18?this.rest+dt:0
+    const winded=Math.sin(this.breath)*(.008+this.exertion*.031)
+    const gazeTarget=g.prompt?.item?.p
+    const lookAt=gazeTarget&&this.rest>.23?turn(g.yaw,heading(sub(gazeTarget,g.p))):null
+    const aim=turn(g.yaw,g.camYaw)
+    const browsing=lookAt!==null&&Math.abs(lookAt)<1.15&&Math.abs(aim)<.83
+    const glance=smooth((this.rest-2)/1.6)*Math.sin(t*1.17)*Math.sin(t*.53)*.18
+    this.look=decay(this.look,clamp(browsing?lookAt*.67+aim*.33:aim+glance,-.81,.81),10,dt)
+    this.tilt=decay(this.tilt,clamp(g.pitch-.12+(browsing?.154:0),-.54,.52),10,dt)
+    this.lowerBack.rotateX(this.drive+this.exertion*.069+(free?winded:0))
+    this.lowerBack.rotateZ(this.lean*.74)
+    this.chest.rotateZ(this.lean*.3)
+    this.chest.rotateY(-this.look*.31)
+    this.head.rotateZ(-this.lean*.52)
     this.head.rotateY(-this.look*.68)
-    this.head.rotateX(this.tilt*.81)
+    this.head.rotateX(this.tilt*.81-this.drive*.74-(free?winded*.64:0))
     this.hips.position.y+=this.swim*(1.21-.86*this.move)-walk*forward*((1-this.jog)*.034+this.jog*(1-this.sprint)*.019)
     this.feet.step(g,this,dt)
+    if(this.motion?.name==='Consume'&&!active&&!emitting){
+      this.grip.update(this,this.motion,(this.time-this.motion.start)/this.motion.length)
+    }
   }
   dispose(){
     this.root.removeFromParent()

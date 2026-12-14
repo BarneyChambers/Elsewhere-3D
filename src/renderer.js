@@ -108,6 +108,7 @@ export class View {
     this.roomDepth=target(768,768,true)
     this.openLeaves=[]
     this.frame=target(4,4,true)
+    this.bodyPass=target(4,4,true)
     this.reflect=target(4,4)
     this.uniforms={
       book:U(null),poses:U(null),cloud:U(noiseTexture()),time:U(0),day:U(1),rain:U(0),wet:U(.8),fog:U(.008),
@@ -115,6 +116,7 @@ export class View {
       roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.roomDepth.depthTexture),
       lightMatrix:U(new M4()),shadowDepth:U(this.depth.depthTexture),shadowStep:U(new V2(1/2048,1/2048)),
       lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),quality:U(1),signs:U(null),drawLimit:U(230),
+      actorDepth:U(this.bodyPass.depthTexture),actorColor:U(this.bodyPass.texture),reveal:U(new V3()),
       mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),dusk:U(.64),
       tyres:U(Array.from({length:8},()=>new V4())),
       soles:U(Array.from({length:12},()=>new V4(0,0,0,0))),pools:U(Array.from({length:6},()=>new V4(0,0,0,0)))
@@ -175,6 +177,8 @@ export class View {
     const width=Math.max(2,Math.round(w*scale)),height=Math.max(2,Math.round(h*scale))
     this.gl.setSize(width,height,false)
     this.frame.setSize(width,height)
+    this.bodyPass.setSize(Math.ceil(width*.55),Math.ceil(height*.55))
+    this.uniforms.reveal.value.set(1/width,1/height,0)
     this.reflect.setSize(Math.max(2,Math.floor(width*.39)),Math.max(2,Math.floor(height*.39)))
     this.cam.aspect=w/h;this.cam.updateProjectionMatrix()
     this.screen.pixel.value.set(1/width,1/height)
@@ -486,6 +490,7 @@ export class View {
         this.scene.overrideMaterial=null
       }
     }
+    u.reveal.value.z=0
     if(q===2&&!g.room&&(g.photo||this.count%2===1)){
       const c=this.refCam
       c.position.copy(cam.position);c.position.y=2*(g.space.height(g.p)+.004)-cam.position.y
@@ -495,6 +500,17 @@ export class View {
       gl.setRenderTarget(this.reflect);gl.render(this.scene,c)
     }
     u.mirrorOn.value=q===2&&!g.room?1:0
+    // A cheap survivor-only colour and depth pass on dense approaches.
+    // Only nearer infected sample it. Walls, vehicles and the landscape
+    // never receive the effect, and photo mode always shows the raw scene.
+    const mask=this.pressure
+    if(mask>.015&&this.player.root.visible&&!g.dead&&!g.photo){
+      const layers=cam.layers.mask
+      cam.layers.set(3)
+      gl.setRenderTarget(this.bodyPass);gl.render(this.scene,cam)
+      cam.layers.mask=layers
+      u.reveal.value.z=mask
+    }
     gl.setRenderTarget(this.frame);gl.render(this.scene,cam)
     gl.setRenderTarget(null);gl.render(this.effect,this.ortho)
   }

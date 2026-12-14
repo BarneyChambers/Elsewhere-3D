@@ -37,6 +37,63 @@ function pose(actor,g,input,frame){
   actor.pose(g,g.time,1/60)
 }
 for(const name of Object.keys(outfits)){
+  test(name+' brings a bottle rim to the moving face using a fixed arm length',async()=>{
+    const actor=await rig(name),g=world({mode:'explore'})
+    g.water=10
+    assert(g.use('water'));assert(g.gesture.drink)
+    let near=0,last=null
+    for(let i=0;i<102;i++){
+      g.camYaw=i*.008
+      pose(actor,g,{},i)
+      const grip=actor.grip
+      if(!grip.enabled)continue
+      assert(grip.position.toArray().every(Number.isFinite))
+      if(grip.contact>.999){
+        const rim=new Vector3(0,.129,0).applyQuaternion(grip.rotation).add(grip.position)
+        const distance=rim.distanceTo(grip.lipPosition)
+        assert(distance<.015,'lip clearance '+distance)
+        near++
+      }
+      const arm=actor.hand.getWorldPosition(new Vector3()).distanceTo(actor.elbow.getWorldPosition(new Vector3()))
+      if(last!==null)assert(Math.abs(arm-last)<.0001)
+      last=arm
+    }
+    assert(near>19&&!actor.grip.enabled)
+    const {position,gripDelta}=actor.mesh.geometry.attributes
+    const ids=actor.mesh.geometry.index.array,x=new Vector3(),y=new Vector3(),d=new Vector3()
+    assert(gripDelta.array.some(n=>Math.abs(n)>.032))
+    for(let i=0;i<ids.length;i++){
+      const a=ids[i],b=ids[i-i%3+(i+1)%3]
+      x.fromBufferAttribute(position,a);y.fromBufferAttribute(position,b)
+      const length=x.distanceTo(y)
+      if(length<.001)continue
+      x.add(d.fromBufferAttribute(gripDelta,a));y.add(d.fromBufferAttribute(gripDelta,b))
+      assert(x.distanceTo(y)<length*2.1,'deformation at vertex '+a)
+    }
+  })
+  test(name+' shifts weight one boot at a time and holds a still pose without drift',async()=>{
+    const actor=await rig(name),g=world({mode:'explore'})
+    g.focus=true
+    const stepped=new Set()
+    for(let i=0;i<148;i++){
+      if(i>=12&&i<=54)g.camYaw+=.047
+      pose(actor,g,{},i)
+      const legs=actor.feet.legs
+      for(const leg of legs)if(leg.lift>.051)stepped.add(leg)
+      assert(Math.min(...legs.map(l=>l.lift))<.026)
+      assert(legs.every(l=>Math.abs(l.twist)<.82))
+    }
+    assert.equal(stepped.size,2)
+    assert(clearance(actor,g).every(d=>Math.abs(d)<.025))
+    const bones=actor.mesh.skeleton.bones
+    const held=bones.map(b=>b.quaternion.clone())
+    const pelvis=actor.hips.position.clone()
+    for(let i=0;i<80;i++)actor.pose(g,g.time,0)
+    assert(pelvis.distanceTo(actor.hips.position)<1e-5)
+    for(const [i,b] of bones.entries()){
+      assert(Math.abs(held[i].dot(b.quaternion))>.99999,'changed '+b.name)
+    }
+  })
   test(name+' keeps the equipment fitted to the same joints across movement and rebases',async()=>{
     const actor=await rig(name)
     const g=world({mode:'explore'})

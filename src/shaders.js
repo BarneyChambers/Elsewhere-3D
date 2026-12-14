@@ -74,6 +74,8 @@ export const vertex=`
 attribute vec2 surfaceData;
 #ifdef SURVIVOR
  attribute vec4 wearRegion;
+ attribute vec3 gripDelta,gripNormal;
+ uniform float gripStrength;
  varying vec4 clothing;
  varying vec3 weave;
  uniform vec4 worn;
@@ -112,6 +114,8 @@ void main(){
  vec3 transformed=position;
  vec3 objectNormal=normal;
  #ifdef SURVIVOR
+   transformed+=gripDelta*gripStrength;
+   objectNormal=normalize(objectNormal+gripNormal*gripStrength);
    weave=position;
    clothing=wearRegion;
    float coat=worn.z>1.5?clothing.w:clothing.z;
@@ -200,7 +204,8 @@ uniform sampler2D signs;
 #endif
 #ifdef INFECTED
  varying vec3 rest;
- uniform sampler2D sickCloth;
+ uniform sampler2D sickCloth,actorDepth,actorColor;
+ uniform vec3 reveal;
  uniform vec3 headBase;
  uniform vec4 anatomy;
  varying float identity;
@@ -655,6 +660,21 @@ void main(){
  float haze=smoothstep(drawLimit*.53,drawLimit*.96,d);
  col=mix(col,air,max(depthFog,haze));
  col+=tintSun*pow(sat(dot(ray,sun)),33.)*.089*(.54+depthFog)*day;
+ #ifdef INFECTED
+ if(d<6.&&reveal.z>.001){
+   vec2 uv=gl_FragCoord.xy*reveal.xy;
+   float z=texture(actorDepth,uv).r;
+   if(z<.9998&&z>gl_FragCoord.z){
+     vec2 px=2.25*reveal.xy;
+     float border=max(max(texture(actorDepth,uv+vec2(px.x,0.)).r,texture(actorDepth,uv-vec2(px.x,0.)).r),
+                      max(texture(actorDepth,uv+vec2(0.,px.y)).r,texture(actorDepth,uv-vec2(0.,px.y)).r));
+     vec3 body=texture(actorColor,uv).rgb;
+     vec3 hot=vec3(.98,.72,.4);
+     body+=hot*(.051+.51*step(.9998,border));
+     col=mix(col,body,reveal.z*.79);
+   }
+ }
+ #endif
  gl_FragColor=vec4(col,opacity);
 }
 `

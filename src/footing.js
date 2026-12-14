@@ -1,5 +1,5 @@
 import {Quaternion,Vector3} from 'three'
-import {clamp,decay,TAU} from './geo.js'
+import {clamp,decay,turn,TAU} from './geo.js'
 
 const point=b=>new Vector3().setFromMatrixPosition(b.matrixWorld)
 const rotation=b=>new Quaternion().setFromRotationMatrix(b.matrixWorld)
@@ -34,6 +34,7 @@ function solve(leg){
   const {upper,lower,boot,target}=leg
   const h=point(upper),k=point(lower),a=point(boot)
   const footOrientation=rotation(boot)
+  if(leg.twist)footOrientation.premultiply(new Quaternion().setFromAxisAngle(new Vector3(0,1,0),leg.twist))
   const x=k.distanceTo(h),y=a.distanceTo(k)
   const axis=target.clone().sub(h),d=clamp(axis.length(),Math.abs(x-y)+.0002,x+y-.00015)
   axis.normalize()
@@ -65,8 +66,8 @@ export class Footing{
     this.reset()
   }
   reset(){
-    this.sink=0;this.lastStep=-1
-    for(const leg of this.legs){leg.anchor=null;leg.blend=0;leg.standing=false;leg.shadow=null}
+    this.sink=0;this.lastStep=-1;this.pivot=null;this.lastTurn=null
+    for(const leg of this.legs){leg.anchor=null;leg.blend=0;leg.standing=false;leg.shadow=null;leg.plantedYaw=null;leg.twist=0;leg.lift=0}
   }
   restore(){
     // AnimationMixer may skip rewriting a channel that did not change.
@@ -75,11 +76,45 @@ export class Footing{
     for(const [bone,q] of this.previous.rotations)bone.quaternion.copy(q)
     this.previous=null
   }
+  // With feet relatively still the upper body can turn first. Let one
+  // foot at a time catch up instead of spinning both soles on the ground.
+  plantTurn(g,actor,dt){
+    const stable=actor.move<.16&&g.speed<.18&&!actor.motion&&!g.attack&&!g.stagger&&actor.land<.04
+    const yaw=g.yaw
+    if(!stable)this.pivot=this.lastTurn=null
+    let which=-1,largest=.286
+    for(let i=0;i<2;i++){
+      const leg=this.legs[i]
+      if(!stable||leg.plantedYaw===null)leg.plantedYaw=yaw
+      const delta=turn(leg.plantedYaw,yaw)
+      const demand=Math.abs(delta)+(this.lastTurn===1-i?.112:0)
+      if(demand>largest){which=i;largest=demand}
+    }
+    if(stable&&!this.pivot&&which>=0){
+      const leg=this.legs[which]
+      this.pivot={leg,from:leg.plantedYaw,length:clamp(.2-.053*largest,.118,.197),t:0}
+      this.lastTurn=which
+    }
+    const step=this.pivot
+    if(step){
+      step.t=Math.min(1,step.t+dt/step.length)
+      step.leg.plantedYaw=step.from+turn(step.from,yaw)*smooth(step.t)
+      if(step.t===1)this.pivot=null
+    }
+    for(const leg of this.legs){
+      const error=turn(leg.plantedYaw,yaw)
+      leg.plantedYaw=yaw-clamp(error,-.81,.81)
+      leg.twist=decay(leg.twist,stable?yaw-leg.plantedYaw:0,stable?29:17,dt)
+      const lifting=step?.leg===leg?Math.sin(step.t*Math.PI)*.079:0
+      leg.lift=decay(leg.lift,lifting,51,dt)
+    }
+  }
   step(g,actor,dt){
     if(g.driving||g.swimming||g.air||g.vault||g.evading||g.dead||actor.swim>.03){
       this.reset()
       return
     }
+    this.plantTurn(g,actor,dt)
     const {mesh,root,hips}=this
     root.updateMatrixWorld(true)
     const ox=g.p[0]-root.position.x,oz=g.p[1]-root.position.z
@@ -116,6 +151,15 @@ export class Footing{
       }
       leg.blend=decay(leg.blend,contact?1:0,contact?47:24,dt)
       const target=leg.target=point(leg.boot)
+      if(Math.abs(leg.twist)>.0001){
+        const dx=target.x-root.position.x,dz=target.z-root.position.z
+        const c=Math.cos(leg.twist),s=Math.sin(leg.twist)
+        const x=dx*(c-1)+dz*s,z=dz*(c-1)-dx*s
+        target.x+=x;target.z+=z
+        leg.shadow.x+=x;leg.shadow.z+=z
+      }
+      target.y+=leg.lift
+      leg.shadow.opacity*=1-clamp(leg.lift/.146)
       if(leg.anchor){
         const pivot=sample(leg.anchor.index)
         const dx=leg.anchor.x-pivot.x-ox,dz=leg.anchor.z-pivot.z-oz

@@ -58,12 +58,38 @@ async function loadProp(view,key){
   return m
 }
 
+function ration(name,view){
+  const m=new Batch(),o=[0,0]
+  const tube=(h,l,r,c,t=surface.metal,r2=r)=>m.pole(o,h,l,r,c,t,14,r2)
+  if(name==='flask'){
+    tube(-.113,.178,.043,0x466973)
+    tube(.065,.032,.043,0x52777e,surface.metal,.024)
+    tube(.096,.034,.019,0x809a96)
+    tube(.12,.009,.022,0xd2dad1)
+    tube(-.116,.011,.044,0x434744)
+    tube(-.028,.057,.044,0xbdc1a0,surface.cloth)
+    tube(.011,.008,.0446,0x91743a)
+  }else if(name==='soda'||name==='tin'){
+    const h=name==='tin'?.092:.13,r=name==='tin'?.044:.035
+    tube(-h/2,h,r,name==='tin'?0xa86542:0xd68832)
+    for(const sign of [-1,1])tube(sign*h/2-.004,.008,r+.001,0xa3a69f)
+    tube(-.017,.029,r+.0006,0xdacc9c,surface.cloth)
+  }else{
+    m.box(o,-.041,.067,.104,.044,0xb27e45,surface.slab,[1,0],true)
+    m.box(o,-.046,.072,.06,.052,0xc2b58d,surface.cloth,[1,0],true)
+  }
+  const obj=new T.Mesh(geometry(m.bake()),view.mat)
+  obj.layers.enable(1);obj.layers.enable(3)
+  view.scene.add(obj)
+  return obj
+}
 export class Gear{
   async init(view){
     if(this.ready)return this.ready
     this.plume=firePlume(view)
     this.props={}
     this.slots={}
+    this.rations=new Map()
     this.root=new T.Group()
     view.scene.add(this.root)
     this.root.matrixAutoUpdate=false
@@ -72,6 +98,7 @@ export class Gear{
       this.props[key]=model
       if(['pack','lamp','roll'].includes(key)){
         this.slots[key]=model.clone()
+        this.slots[key].layers.enable(3)
         this.root.add(this.slots[key])
       }
     }))
@@ -98,6 +125,17 @@ export class Gear{
   sync(view,g){
     const actor=view.player
     const visible=actor.root.visible
+    const grip=actor.grip
+    for(const m of this.rations.values())m.visible=false
+    if(visible&&grip.enabled&&grip.scale>.001){
+      const item=grip.item
+      const key=item==='soda'?'soda':['water','dirty','tea'].includes(item)?'flask':['beans','fish','stew','jam'].includes(item)?'tin':'snack'
+      if(!this.rations.has(key))this.rations.set(key,ration(key,view))
+      const prop=this.rations.get(key)
+      prop.visible=true;prop.position.copy(grip.position)
+      prop.quaternion.copy(grip.rotation)
+      prop.scale.setScalar(grip.scale)
+    }
     const wearing=g.equip.back==='pack'
     this.root.visible=visible&&(wearing||g.torch)
     if(!this.root.visible)return
@@ -111,7 +149,7 @@ export class Gear{
       if(this.straps){this.straps.removeFromParent();this.straps.geometry.dispose();this.straps=null}
       if(parts.strap){
         this.straps=new T.Mesh(harness(parts),view.mat)
-        this.straps.layers.enable(1);this.root.add(this.straps)
+        this.straps.layers.enable(1);this.straps.layers.enable(3);this.root.add(this.straps)
       }
       const s=actor.mesh.skeleton
       this.joint=s.bones.findIndex(b=>b.name==='Spine01')
