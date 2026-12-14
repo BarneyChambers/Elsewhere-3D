@@ -144,7 +144,7 @@ export class View {
     this.depthMat=new THREE.ShaderMaterial({vertexShader:GLSL.vertex,fragmentShader:GLSL.shadowFragment,uniforms:this.uniforms,side:THREE.DoubleSide,colorWrite:false})
     this.effect=new THREE.Scene()
     this.ortho=new THREE.Camera()
-    this.screen={time:this.uniforms.time,quality:this.uniforms.quality,frame:U(this.frame.texture),zBuffer:U(this.frame.depthTexture),
+    this.screen={time:this.uniforms.time,pigment:this.uniforms.cloud,quality:this.uniforms.quality,frame:U(this.frame.texture),zBuffer:U(this.frame.depthTexture),
       pixel:U(new V2()),portraitLens:U(new V2()),sunScreen:U(new V2()),sunFacing:U(1),boost:U(1),damage:U(0),lowLife:U(0),wetLens:U(0),focus:U(0)}
     const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
       uniforms:this.screen,vertexShader:GLSL.screenVertex,fragmentShader:GLSL.screenFragment,depthTest:false,depthWrite:false
@@ -164,6 +164,8 @@ export class View {
   }
   async init(name,companion){
     if(!Object.hasOwn(outfits,name))name='hiker'
+    const plate=this.uniforms.plate??=U(null)
+    const sky=plate.value||new THREE.TextureLoader().loadAsync(GAME_FILES.images.sky)
     const surface=this.uniforms.book.value||loadTextures()
     const crowd=this.crowd.init(this)
     const fleet=this.fleet.init(this)
@@ -184,6 +186,8 @@ export class View {
       }
     }
     this.uniforms.book.value=await surface
+    plate.value=await sky
+    this.sky.material.uniforms.plate=plate
     await Promise.all([crowd,fleet,gear,scenery])
   }
   material(extra={},terrain=false){
@@ -590,11 +594,12 @@ export class View {
     const storm=Math.min(1,g.rain+g.snow)
     u.snow.value=g.snow;u.powder.value=g.packSnow
     u.wet.value=g.wet;u.rain.value=storm;u.time.value=g.time
-    u.horizon.value.copy(rgb(0x263747)).lerp(rgb(0xf1d2aa),day).lerp(rgb(0xc6cbc4),clamp(elev*.87+storm*.66)*day)
-    u.zenith.value.copy(rgb(0x071424)).lerp(rgb(0x627d89),day).lerp(rgb(0x414e56),storm*.78*day)
-    u.tintSun.value.copy(rgb(0xfba15c)).lerp(rgb(0xffedc7),clamp(elev*.98+storm*.41))
-    if(day<.16)u.tintSun.value.copy(rgb(0x56687f))
-    u.fog.value=.0054+storm*.0068+(1-day)*.0055+(g.weather==='Mist'?.0052:0)
+    const noon=clamp((elev-.4)*2.38)
+    u.horizon.value.copy(rgb(0x394c69)).lerp(rgb(0xffac60),day).lerp(rgb(0xf9d9a7),noon).lerp(rgb(0xafb4ba),storm*.74*day)
+    u.zenith.value.copy(rgb(0x07152b)).lerp(rgb(0x084871),day).lerp(rgb(0x294468),storm*.76*day)
+    u.tintSun.value.copy(rgb(0xff8d39)).lerp(rgb(0xffe4a0),clamp(elev*.96+storm*.34))
+    if(day<.16)u.tintSun.value.copy(rgb(0x6b92b3))
+    u.fog.value=.0041+storm*.0048+(1-day)*.0047+(g.weather==='Mist'?.0052:0)
     const frost=clamp(g.snow+g.packSnow*.23)
     if(frost>.02){
       u.horizon.value.lerp(rgb(0xbcc9d4),frost*day)

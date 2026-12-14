@@ -5,32 +5,6 @@ export const hotkeys=['water','beans','bandage','lure','torch']
 export const update=(id,s)=>{const el=$(id);if(el.last!==s){el.innerHTML=s;el.last=s}}
 export const square=(id,ico,title)=>`<button class="square" data-do="${id}" aria-label="${title}" title="${title}">${icon(ico,20)}</button>`
 
-export async function drawTitle(){
-  const el=$('logo'),c=el.getContext('2d'),r=random(733831)
-  await document.fonts.load('300px Anton')
-  c.clearRect(0,0,el.width,el.height)
-  c.fillStyle='#eee9db';c.font='300px Anton';c.textBaseline='top'
-  const a=c.measureText('ELSEWHERE')
-  c.save();c.scale(1270/a.width,292/(a.actualBoundingBoxDescent+a.actualBoundingBoxAscent))
-  c.fillText('ELSEWHERE',-6,a.actualBoundingBoxAscent+4);c.restore()
-  c.fillStyle='#ee8745';c.font='166px Anton'
-  const b=c.measureText('3D')
-  c.fillText('3D',1295,b.actualBoundingBoxAscent+6,196)
-  c.globalCompositeOperation='destination-out'
-  for(let i=0;i<13750;i++){
-    const x=r(0,1500),y=r(0,305),k=r(.4,2.5)
-    c.fillStyle='rgba(0,0,0,'+r(.13,.95)+')'
-    c.fillRect(x,y,k,k*r(.5,1.21))
-  }
-  for(let i=0;i<195;i++){
-    const x=r(0,1498),y=r(0,303),s=r(.34,2.6)
-    for(let j=0;j<r(14,64);j++){
-      c.fillStyle='rgba(0,0,0,'+r(.22,.99)+')'
-      c.fillRect(x+r(-6,6)*s,y+r(-3,3)*s,s*r(.5,2.1),s*r(.5,1.72))
-    }
-  }
-  c.globalCompositeOperation='source-over'
-}
 let motes,last=0
 export function embers(t){
   const el=$('embers')
@@ -53,7 +27,7 @@ export function mainMenu(saved,settings){
     (saved?button('continue','Continue','play','primary',icon('arrow')):'')+
     button('new','New game','compass',!saved?'primary':'',saved?'':icon('arrow'))+
     button('saves','Saved games','save')+button('atlas','World atlas','map')+button('guide','Field guide','book')+button('settings','Settings','settings'))
-  update('home-footer',`<div class="version">V 0.1.0<i></i>Single player</div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
+  update('home-footer',`<div class="version">Single player<i></i>V 0.2.0</div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
 }
 export function loading(text,fraction,detail){
   $('loading').hidden=false
@@ -67,14 +41,14 @@ function compass(g){
   for(let k=Math.floor(degrees/5)*5-65;k<=degrees+65;k+=5){
     const d=(k+360)%360,x=480+(k-degrees)*7.15
     c.globalAlpha=clamp(1-Math.abs(x-480)/490)*.89+.11
-    c.fillStyle='#f2eee2'
+    c.fillStyle='#ffeece';c.shadowBlur=5;c.shadowColor='#09121b';c.shadowOffsetY=3
     c.fillRect(x,4,2,k%15===0?18:9)
     if(d%15!==0)continue
     if(d%45===0){
-      c.font='600 33px Barlow';c.fillText(['N','NE','E','SE','S','SW','W','NW'][d/45],x,58)
+      c.font='39px Bill';c.fillText(['N','NE','E','SE','S','SW','W','NW'][d/45],x,58)
     }else{c.font='500 19px Mono';c.fillText(d,x,51)}
   }
-  c.globalAlpha=1;c.fillStyle='#f4995a'
+  c.globalAlpha=1;c.fillStyle='#ffb732'
   c.beginPath();c.moveTo(473,75);c.lineTo(480,65);c.lineTo(487,75);c.fill()
   const destination=g.directions?.next||g.marker||g.objective().p
   if(destination){

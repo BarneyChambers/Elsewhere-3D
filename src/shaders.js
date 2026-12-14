@@ -166,20 +166,37 @@ void main(){
 `
 export const skyFragment=globals+`
 varying vec3 vRay;
+uniform sampler2D plate;
 void main(){
  vec3 r=normalize(vRay);
  float h=max(.003,r.y);
  float s=sat(dot(r,sun));
  vec3 col=skyBase(r);
+ // The painted sky wraps a full hemisphere. Opposite azimuths share
+ // the same edge at each join, and only the sun's bearing sets the UV.
+ vec2 a0=normalize(sun.xz);
+ float bearing=atan(a0.x*r.z-a0.y*r.x,dot(a0,r.xz))*.31830989;
+ float u=1.-abs(mod(bearing+.5,2.)-1.);
+ float v=asin(sat(h))*1.13;
+ vec3 painting=texture(plate,vec2(u,clamp(v+.036,.01,.99))).rgb;
+ float blueHour=dot(painting,vec3(.27,.64,.09));
+ vec3 night=vec3(.021,.041,.109)+vec3(.197,.328,.49)*pow(blueHour,1.64);
+ float noon=smoothstep(.51,.82,sun.y);
+ vec3 midday=vec3(.056,.319,.48)+vec3(.93,.77,.55)*blueHour;
+ vec3 sky=mix(painting,midday,noon*.62);
+ sky=mix(sky,vec3(.151,.223,.336)+vec3(.56,.539,.393)*blueHour,rain*.58);
+ col=mix(col,mix(night,sky,day),smoothstep(.0,.118,h)*(1.-smoothstep(.84,1.24,v)));
  vec2 p=r.xz/(h+.115)*1.72+vec2(time*.005,time*.003);
  float cloudiness=fbm(p)*.82+.18*fbm(p*3.55);
  float size=.52-.095*rain;
  float a=smoothstep(size-.12,size+.12,cloudiness)*smoothstep(-.05,.16,r.y);
  float lining=(1.-smoothstep(-.08,.1,cloudiness-size))*.36;
  vec3 vapor=mix(horizon,zenith,.36)*(.78+lining+pow(s,15.)*.31);
- col=mix(col,vapor,a*.91);
- float sunHalo=pow(s,450.)*.58+pow(s,28.)*.23;
- col+=tintSun*(sunHalo+smoothstep(.99981,.99995,s)*2.)*day*(1.-.65*a);
+ col=mix(col,vapor,a*(.087+.325*rain));
+ float sunHalo=pow(s,66.)*.22+pow(s,12.)*.105;
+ float disk=smoothstep(.99762,.99798,s);
+ col=mix(col,vec3(1.,.974,.689),disk*day*(1.-rain*a*.77));
+ col+=tintSun*(sunHalo+.36*pow(s,276.))*day*(1.-.75*a);
  float stars=step(.99905,hash2(floor(r.xz/(h+.45)*910.)));
  col+=vec3(stars*.64*sat(1.-day*2.)*h*(1.-a));
  col+=vec3(.81,.86,.9)*(smoothstep(.99979,.99986,s)+.21*pow(s,340.))*(1.-day)*(1.-a);
@@ -819,10 +836,10 @@ void main(){
    float l=dot(albedo,vec3(.3,.59,.11));
    float skin=smoothstep(.012,.13,albedo.r-albedo.b)*smoothstep(.23,.53,albedo.r);
    float head=smoothstep(-.09,.005,face.y);
-   albedo=mix(albedo,vec3(l*.83,l*.9,l*.81),max(.26,skin*.88));
+   albedo=mix(albedo,vec3(l*.64,l*.872,l*.876),max(.17,skin*.89));
    // Separate cloth palettes and stains per individual, stable across LODs.
-   vec3 accent=mix(vec3(.59,.78,.81),vec3(1.18,.76,.52),fract(identity*127.4));
-   accent=mix(accent,vec3(.76,.94,.63),.26*fract(identity*851.));
+   vec3 accent=mix(vec3(.373,.85,.897),vec3(1.404,.533,.36),fract(identity*127.4));
+   accent=mix(accent,vec3(1.29,.965,.389),.64*fract(identity*851.));
    float torso=smoothstep(.72,.83,rest.y)*(1.-head)*(1.-skin*.73);
    albedo=mix(albedo,mix(vec3(l),albedo,.63)*accent*(.79+fract(identity*8.9)*.68),torso*.86);
    albedo*=.89+head*.23;
@@ -844,7 +861,8 @@ void main(){
     float ring=length(iris);
     albedo*=1.-faceFront*.69*(1.-smoothstep(.007,.031,ring));
     float reflectEye=1.-smoothstep(.003,.008,ring);
-    albedo+=vec3(.71,.72,.58)*reflectEye*faceFront*(.86+.14*fract(identity*73.));
+    albedo+=vec3(1.,.92,.45)*reflectEye*faceFront;
+    emissive=reflectEye*faceFront*2.32;
     albedo*=.77+grime*.42;
    #endif
    albedo*=.7+.3*smoothstep(.0,.58,rest.y);
@@ -861,7 +879,7 @@ void main(){
      vec2 pattern=(rest.xy+vec2(rest.z*.42,-rest.z*.55))*7.6;
      float dust=fbm(pattern)*.77+noise2(pattern*6.3)*.23;
      float stain=smoothstep(.395,.773,dust+.14*(1.-smoothstep(0.,.29,rest.y)));
-     albedo=mix(albedo,vec3(dot(albedo,vec3(.32,.56,.12))),.23);
+     albedo=mix(albedo,vec3(dot(albedo,vec3(.32,.56,.12))),.037);
      albedo=mix(albedo*vc,albedo*vec3(.46,.39,.31)+vec3(.073,.051,.031),stain*.68);
      ao=.58+.42*smoothstep(.0,.38,rest.y);
    #endif
@@ -878,14 +896,14 @@ void main(){
    float fabricZone=shellZone(weave);
    float red=jacket*fabricZone*smoothstep(.19,.45,dye.r-dye.g)*smoothstep(.24,.49,dye.r-dye.b);
    // An ochre shell like the title art, with the original fleece weave.
-   dye=mix(dye,vec3(dye.r*.91,dye.r*.43+dye.g*.59,dye.b*.58+dye.r*.085),red);
+   dye=mix(dye,vec3(dye.r*1.032,dye.r*.46+dye.g*.72,dye.b*.45+dye.r*.048),red);
    vec2 coord=vec2(weave.x+.48*weave.z,weave.y);
    float tone=dot(dye,vec3(.29,.61,.1));
    float thread=tex(9,coord*4.7).r;
    float fabric=.62+.58*tone+.27*thread;
    if(worn.z>.5){
      bool coat=worn.z>1.5;
-     vec3 base=coat?vec3(.205,.311,.276):vec3(.237,.241,.185);
+     vec3 base=coat?vec3(.112,.349,.392):vec3(.334,.252,.129);
      float seam=abs(fract(weave.y*(coat?9.:15.))-.5);
      float stitch=smoothstep(.406,.469,seam);
      float zip=1.-smoothstep(.004,.011,abs(weave.x));
@@ -932,9 +950,12 @@ void main(){
  float fresnel=pow(1.-sat(dot(-ray,n)),3.);
  float diffuse=sat(dot(n,sun));
  float hemi=sat(n.y*.46+.55);
- vec3 shade=mix(vec3(.49,.446,.393),vec3(.79,.855,.881),hemi);
- vec3 light=mix(vec3(.156,.225,.301)*(.7+.43*hemi),shade,day);
- vec3 incident=tintSun*diffuse*shadow*(.84-rain*.615)*day;
+ vec3 shade=mix(vec3(.424,.366,.411),vec3(.69,.803,.92),hemi);
+ vec3 light=mix(vec3(.138,.238,.362)*(.72+.44*hemi),shade,day);
+ // Broad shapes of warm key light over a blue fill, with a narrower
+ // painted transition on a turning cheek or fold of fabric.
+ float keyLight=mix(diffuse,smoothstep(.03,.59,diffuse)*(.61+.39*diffuse),.39);
+ vec3 incident=tintSun*keyLight*shadow*(1.054-rain*.528)*day;
  if(roomLamp.w>.5&&abs(vp.y-roomLamp.y+.925)<1.55){
    vec2 inside=min(vp.xz-roomExtent.xy,roomExtent.zw-vp.xz);
    float room=smoothstep(-.35,.13,min(inside.x,inside.y));
@@ -954,14 +975,19 @@ void main(){
    // Keep warm rims while preserving the albedo of skin in direct light.
    incident*=mix(vec3(.76,.81,.91),vec3(.54,.645,.69),smoothstep(1.42,1.58,weave.y));
  #endif
- if(foliage)incident+=tintSun*shadow*pow(sat(dot(ray,sun)),3.)*day*.4;
+ if(foliage)incident+=tintSun*shadow*pow(sat(dot(ray,sun)),3.)*day*.581;
  vec3 col=albedo*(light+incident)*ao;
  col+=tintSun*pow(sat(dot(reflected,sun)),mix(22.,94.,spec))*shadow*spec*day;
  col+=skyBase(reflected)*shine*(.24+fresnel*.7)*sat(reflected.y+.46);
  col=mix(col,reflections,clamp(reflectivity,.0,.94));
  if(emissive>0.)col=albedo*emissive;
+ #if defined(SURVIVOR) || defined(INFECTED) || defined(GEAR)
+ float grazing=pow(1.-sat(dot(n,-ray)),3.05);
+ vec3 edgeLight=mix(vec3(.056,.194,.227),tintSun*.602,day*sat(dot(n,sun)+.42));
+ col+=grazing*edgeLight;
  #ifdef SURVIVOR
- col+=tintSun*pow(1.-sat(dot(n,-ray)),3.7)*(.035+.19*day)*sat(dot(n,sun)+.4);
+ col+=vec3(.162,.058,.018)*smoothstep(.44,.8,grazing)*day;
+ #endif
  #endif
  if(beams.w>.5&&d<46.){
    vec3 ahead=vp-beams.xyz;
@@ -1040,6 +1066,7 @@ void main(){
 export const screenFragment=`
 uniform sampler2D frame;
 uniform sampler2D zBuffer;
+uniform sampler2D pigment;
 uniform vec2 pixel;
 uniform vec2 sunScreen,portraitLens;
 uniform float sunFacing,boost,damage,time,lowLife,wetLens,focus;
@@ -1125,15 +1152,39 @@ void main(){
  float vignette=dot(offset,offset);
  if(portraitLens.y>.001)c=lens(c,center,j);
  float mono=luma(c);
- c=mix(vec3(mono),c,.94);
- c=mix(c,c*vec3(.92,1.026,1.047)+vec3(.009,.014,.011),1.-smoothstep(.0,.58,mono));
- c=mix(c,c*vec3(1.065,1.018,.955),smoothstep(.45,.95,mono));
- c=(c-.33)*1.093+.326;
- c+=.024;
- c*=1.-vignette*(.51+focus*.72);
+ // Short, directional bristle marks. Use a depth rejection at the edge
+ // of objects, so foliage, lettering and eye highlights remain distinct.
+ vec2 paper=gl_FragCoord.xy;
+ vec2 brush=mat2(.907,.422,-.422,.907)*paper;
+ vec3 bristle=texture(pigment,brush*vec2(.00051,.00218)).rgb-.5;
+ float edgeInk=0.;
+ if(quality>0&&portraitLens.y<.23){
+   vec2 dir=vec2(.774+bristle.x,.554+bristle.y);
+   vec2 v=pixel*dir*(1.54+bristle.z*.73);
+   vec3 front=texture(frame,st+v).rgb;
+   vec3 back=texture(frame,st-v).rgb;
+   vec3 edge=abs(front-back);
+   float gap=dot(edge,vec3(.29,.58,.13));
+   float preserve=1.-smoothstep(.084,.21,gap);
+   c=mix(c,(front+back)*.5,preserve*.4);
+   edgeInk=smoothstep(.114,.453,gap)*smoothstep(.04,.34,luma(front+back)-mono*2.+.028);
+ }
+ float dark=1.-smoothstep(.09,.46,mono);
+ float bright=smoothstep(.43,.91,mono);
+ // Deep blue ink, warm paper and a vivid three-colour print curve.
+ c=mix(vec3(mono),c,1.337-.21*bright);
+ vec3 shadowColor=c*vec3(.823,1.03,1.19)+vec3(.004,.024,.047);
+ c=mix(c,shadowColor,dark);
+ c=mix(c,c*vec3(1.05,1.005,.926)+vec3(.032,.007,.0),bright);
+ c=(c-.37)*1.167+.397;
+ c=max(c,vec3(.026,.046,.094)+vec3(dark*.012));
+ c=mix(c,vec3(.033,.058,.107),edgeInk*.38);
+ float strokes=bristle.x*.58+bristle.y*.27+bristle.z*.15;
+ c*=1.+strokes*.083;
+ c*=1.-vignette*(.47+focus*.72);
  c=clamp(c*boost,0.,1.);
  c+=vec3(.58,.039,.014)*vignette*(damage*2.+lowLife*.62);
- c+=(hash(gl_FragCoord.xy+mod(floor(time*21.),511.))-.5)*.026;
+ c+=(j-.5)*.037+(hash(gl_FragCoord.xy+mod(floor(time*12.),511.))-.5)*.008;
  gl_FragColor=vec4(c,1.);
 }
 `

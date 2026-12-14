@@ -6,7 +6,7 @@ import {Game,gameFormat} from './game.js'
 import {Atlas} from './map.js'
 import {panel} from './panels.js'
 import {Sound} from './audio.js'
-import {drawTitle,embers,mainMenu,drawHud,hotkeys,loading,$,update} from './hud.js'
+import {embers,mainMenu,drawHud,hotkeys,loading,$,update} from './hud.js'
 import {esc,icon} from './icons.js'
 import {inspectionPoint} from './inspection.js'
 import {readLocation} from './location.js'
@@ -39,7 +39,6 @@ class App{
     this.metrics={fps:0};this.last=0;this.frames=0;this.elapsed=0;this.prev=0;this.frame=0;this.lockTime=0
     this.fitting=new Fitting()
     this.events();this.home()
-    drawTitle().catch(console.error)
     requestAnimationFrame(t=>this.loop(t))
     const params=new URLSearchParams(location.search)
     const linked=()=>{

@@ -85,6 +85,27 @@ The [Mint furniture collection](https://mint.gg/free-3d-models/category/furnitur
 - [rolling-garment-rack.glb](https://mint.gg/free-3d-models/rolling-garment-rack)
 - [tufted-leather-sofa.glb](https://mint.gg/free-3d-models/tufted-leather-sofa)
 
+## Gardens and roadside scenes
+
+These licensed CC0 models from [Mint](https://mint.gg/free-3d-models) share the street atlas. The [dimensions](../src/garden-props.js) control the game footprint and the rescaling of each compact mesh. [Source hashes](source-models.sha256) identify the original GLBs.
+
+- [weathered-wooden-picnic-table.glb](https://mint.gg/free-3d-models/weathered-wooden-picnic-table)
+- [backyard-tool-shed.glb](https://mint.gg/free-3d-models/backyard-tool-shed)
+- [metal-wheelbarrow.glb](https://mint.gg/free-3d-models/metal-wheelbarrow)
+- [red-push-lawn-mower.glb](https://mint.gg/free-3d-models/red-push-lawn-mower)
+- [wooden-swing-set.glb](https://mint.gg/free-3d-models/wooden-swing-set)
+- [wooden-window-box-planter.glb](https://mint.gg/free-3d-models/wooden-window-box-planter)
+- [potted-rose-bush.glb](https://mint.gg/free-3d-models/potted-rose-bush)
+- [charcoal-kettle-grill.glb](https://mint.gg/free-3d-models/charcoal-kettle-grill)
+- [vintage-travel-suitcase.glb](https://mint.gg/free-3d-models/vintage-travel-suitcase)
+- [green-hiking-backpack.glb](https://mint.gg/free-3d-models/green-hiking-backpack)
+- [shopping-cart.glb](https://mint.gg/free-3d-models/shopping-cart)
+- [dome-camping-tent.glb](https://mint.gg/free-3d-models/dome-camping-tent)
+- [garden-hose-reel-cart.glb](https://mint.gg/free-3d-models/garden-hose-reel-cart)
+- [wooden-compost-bin.glb](https://mint.gg/free-3d-models/wooden-compost-bin)
+- [wooden-garden-trellis.glb](https://mint.gg/free-3d-models/wooden-garden-trellis)
+- [wooden-deck-storage-box.glb](https://mint.gg/free-3d-models/wooden-deck-storage-box)
+
 ### Rebuilding models
 
 Place the unprocessed GLBs listed above, including the motion libraries, in a single separate directory. From the repository root, after `pnpm install`, run the following with that directory as the argument.
@@ -124,7 +145,32 @@ Compare original downloads against [SHA-256 checksums](source-models.sha256). Th
 
 ## Illustration and texture generation
 
-The OpenAI ImageGen tool generated three images. The menu uses an illustration. The window and branch sheets are materials applied to meshes. The game renders the characters and environment live in WebGL. The exact generation prompts follow.
+OpenAI ImageGen supplied the original one-sheet, title lettering, painted sky, in-world poster sheet and window and branch textures. The game renders geometry, characters, weather and lighting live in WebGL. The prompts below also document the archived first title background.
+
+### [Main menu artwork](../assets/epic.webp)
+
+> Create a spectacular original hand-painted wraparound adventure movie poster picture, horizontal very wide 16:9 landscape 2304x1296. Full-bleed art, no words or letters. This is the art plate for the video game Elsewhere 3D, a pulp zombie epic. Absolutely no famous faces or film characters. Authentic illustrated 1950s/1970s theatrical one-sheet painting, not a photograph or a render. Visible energetic oil and gouache brush marks, graphic shape design, tactile hand drawn faces with expressive eyes, boldly lit against darkness. Beautiful saturated scarlet vermilion, luminous marigold yellow and glowing warm ivory paint flaring into a rich midnight Prussian blue and peacock teal. Fine printed ink dots and softly worn paper grain, expensive collectible art.
+> 
+> Asymmetric composition. IMPORTANT: Keep the left 40 percent of this wide image as very dark petrol blue negative space for a later title and menu, very little detail, just subtle hand-brushed moody shadows of bare tree limbs creeping in from far left corners. No border or frame. Let blue darkness feather organically into the painting. Put ALL the exciting action and faces on the RIGHT 60 percent. A giant painted heroic head and shoulder of a rugged, short auburn-haired bearded hiker in his thirties with a golden ochre mountain jacket and dark backpack strap dominates around x=67%, y=32%, looking back over his shoulder to the left with a furrowed brow and sweat on his face. To his right, slightly smaller, back to back, is a determined young adult female mechanic with short swept-up dark hair in a black tank top, grease on her cheek, orange coveralls tied at waist, looking up towards the right. Red-gold raking light and intense blue shadows sculpt warm faces. Behind them a huge radiating yellow setting sun, silhouetted birds, roaring scarlet storm clouds and a rusted radio tower. At extreme right in deep inky shadows, a looming sinister undead grey face with staring dead eyes. No gore.
+> 
+> Below the big portraits blend a brilliantly detailed miniature adventure scene like the bottom third of a vintage painted film poster. A battered turquoise 1970s pickup truck with two glowing headlamps races at us from a little deserted hillside town, kicking up golden dust. A swarm of crooked ragged undead figures stagger in silhouette through amber fog between weathered clapboard shops, red tile roofs, a water tower and leaning power poles. One larger blue zombie hand reaching up in extreme foreground from bottom right. Add a few dark silhouettes of maple leaves at corners. This is a single dramatic composition painted together on paper. Keep the main faces fully inside, highest head starts about 10% from top. Use hand-painted cinematic realism and deliberate broad painterly strokes. No type or lettering anywhere, no signatures, no watermarks, no photographs, no split panels.
+
+### [Lettering](../assets/word.webp)
+
+> A single bespoke, hand-lettered vintage adventure cinema title logo on a fully transparent alpha background. It must read exactly "ELSEWHERE 3D", spelled E L S E W H E R E then 3 D, once. Horizontal, very wide 3.8:1 wordmark. All on one line. Make the whole title rise diagonally just slightly toward the right, gently arched, like the dynamic show cards in hand painted old midcentury jungle adventure and horror serial posters. Particularly beautiful, weighty display lettering with sculptural flaring wedge serifs and slightly slanted, strongly condensed all-capitals and a huge initial E. Thick hand-painted letters, face in vivid warm marigold yellow grading to pale parchment at the top, vermilion orange at the bottom, sharp hand-painted cream bevel glints along edges, slim dark wine keyline, deep crimson red perfectly drawn 3D extrusion diagonally down and right, subtle deep black blue outer drop shadow contour. The 3D should be memorable and very legible, superscripted a little at the end in the same color. Distinctive whimsical period paintwork, little irregular flecks of distressed ink, bold clean silhouette at small sizes. High-end authentic illustrated film title. Original design. ONLY lettering. NO box behind letters, no crest or backdrop, no surrounding background, no other text, no banner, no illustrations, no scenery, no flourishes obscuring letters. Full wordmark in frame with a small safe margin. Transparent background, very wide horizontal canvas.
+
+### [Sky](../assets/sky.webp)
+
+> An original spectacular painted sky panorama texture used as an environment map in a vintage hand-painted adventure movie. Ultra wide landscape 2:1 canvas. The only content of this plate is painterly sky, dramatically raked cinematic golden sunset light on towering billowing layers of fat cumulus clouds. 1950s oil and gouache movie poster backdrop with decisive expressive bristle marks, directional strokes of a loaded paintbrush, richness of impasto touched with gouache scumbling. Great sweeping shapes on a GRAND scale. Deep stormy indigo Prussian blue shadows against brilliant cerulean and deep peacock teal summer sky, glowing ivory cloud edges with streaks of rich vermilion, orange and yellow-gold along the gently graded warm horizon at bottom. Elegant dark and light pattern, billowing shapes rising to the sides. Sun itself NOT visible. Center fifth should have radiant light in bottom half with a large gap in the clouds for an in-game sun which will be drawn by the engine. Top 15 percent is gradually fading to mostly plain deep blue zenith. Bottom 15 percent is bright golden peach mist. In between is a dramatic expanse of incredible atmospheric painted clouds, blue sky gaps and golden light. No land or buildings, no treetops, mountains, stars, objects, birds, moons, lightning or figures. Absolutely no text, no watermarks, no borders. This panorama should be seamlessly horizontally tileable with the far left and far right edges having similar colors. Paint on canvas, delicate paper texture, not photoreal.
+
+### [Illustrated street posters](../assets/poster.webp)
+
+> An asset sheet for texturing a 3D video game, consisting of exactly four different original portrait posters arranged in a strict regular 2 by 2 grid that fills the entire image edge to edge. Portrait canvas 2:3 ratio, 1536 by 2304. The vertical dividing line is exactly halfway across the picture and the horizontal dividing line is exactly halfway down the picture. No gutter. All four panels have an identical narrow warm aged ivory paper border around the edge inside each quadrant, matching aged paper grain, tiny worn print scuffs and a faint paper fold. Straight-on flat high-resolution print scans ready for use as textures. No perspective, no frame, no wall. Distinctly beautiful vintage 1950s painted adventure cinema and advertisement posters, dynamic diagonals, energetic foreshortening, bold theatrical hand-painted typography, exciting pulp art, saturated vermilion and midnight blue black, sea turquoise, buttercream, orange and golden yellow. Realistic anatomy, lush hand-painted gouache. Original unknown adult characters only, no famous people or existing characters. No credits, no signatures, no modern objects. Each panel has only one legible title with exactly the words specified. 
+> Top left: A retro adventure film poster with the title "THE SCARLET DEEP" in big slanted red and gold shadowed letters. A vintage brass diving helmet shines from beams of turquoise sunlight deep underwater, a crimson giant octopus curls around a lost sunken ocean liner. Bottom left corner cameo portrait of a brave dark-haired female sea captain in a blue coat. 
+> Top right: A vintage advertisement for a fictional soda pop called "SUNBURST" in bright cream script with a red shadow. A heroic tall wet gleaming glass bottle of orange soda with a blank red star label backed by radiating brilliant red and yellow sun rays and slices of fresh orange. 
+> Bottom left: Dramatic horror movie poster titled "DEAD AIR" in hand painted yellow capitals. An ominous huge cobalt sickly zombie face with shining eyes looms behind a radio broadcast tower rising from golden hills in a turbulent red sky. A tiny couple in silhouette flees through a pine forest below. 
+> Bottom right: A nostalgic illustrated railway travel advertisement titled "NIGHT EXPRESS" in condensed golden yellow art deco lettering. A huge black and red streamliner train rushes diagonally past us, a plume of ivory steam billows into a starry night over blue snowy mountain peaks. 
+> Ensure all four posters are full, equally sized, each perfectly aligned within its respective exact quadrant.
 
 ### [assets/dusk.webp](../assets/dusk.webp)
 
@@ -140,5 +186,5 @@ The OpenAI ImageGen tool generated three images. The menu uses an illustration. 
 
 ## Audio and type
 
-[Web Audio](../src/audio.js) generates the soundscape and effects locally. There are no streamed samples. The title face is Anton, the interface uses Barlow Condensed, and small numeric text uses IBM Plex Mono. Fontsource supplies the WOFF2 files. The built HTML contains the font licences and the licence texts for Three.js and Earcut. See [Elsewhere](../Elsewhere/) for the underlying atlas and its credits.
+[Web Audio](../src/audio.js) generates the soundscape and effects locally. There are no streamed samples. The title uses hand-painted lettering. Printed headings use Alfa Slab One and Bebas Neue. Supporting type uses Special Elite, Barlow Condensed, Anton and IBM Plex Mono. Fontsource supplies the WOFF2 files. The built HTML contains the font licences and the licence texts for Three.js and Earcut. See [Elsewhere](../Elsewhere/) for the underlying atlas and its credits.
 
