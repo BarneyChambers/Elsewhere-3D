@@ -167,6 +167,18 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 #reticle.pulse.hit::after{width:32px;height:32px;border-color:#8efbfd;border-width:2px}
 #reticle{position:absolute;transform:translate(-50%,-50%);left:50%;top:50%;width:4px;height:4px;border-radius:50%;background:#eeeaddcc;box-shadow:0 1px 3px #0007}
 #prompts{position:absolute;top:58%;left:50%;transform:translateX(-50%);font-size:18px;white-space:nowrap}
+.departure{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:14px;padding:14px 12px;text-align:left;border:1px solid var(--line);background:#04090644}
+.departure:hover,.departure:focus-visible{background:#71867c40;border-color:#8fbdb3}
+.departure strong,.departure small{display:block;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.departure strong{font-size:19px}
+.departure small{font-size:15px;color:#abb3ab;margin-top:3px}
+.departure b,.station b{white-space:nowrap;font-size:18px;font-weight:500}
+.routeTag{font-size:17px;color:#d1f1ea;background:#254a49;border:1px solid #77b7b099;min-width:3em;text-align:center;padding:8px}
+.journey{background:#060c0b55;padding:22px;margin-bottom:19px}
+.journey .eyebrow{margin-bottom:23px}
+.station{display:flex;align-items:center;gap:18px;font-size:20px}
+.station:before{content:"";flex:0 0 10px;height:10px;border-radius:50%;background:#90c9c2}
+.segment{margin-left:4px;padding:17px 25px;color:#acb7ae;font-size:17px;border-left:2px solid #78ada6}
 #prompts.seated{top:77%}
 #prompts .action{display:flex;align-items:center;gap:9px;border-bottom:1px solid #f2ba8577;background:linear-gradient(90deg,#0b141100,#0b1411d6 18%,#0b1411cb 82%,#0b141100);padding:8px 31px 10px}
 #prompts kbd{color:#121715;background:var(--paper);font-size:14px;text-shadow:none;min-width:25px}

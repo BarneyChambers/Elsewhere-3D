@@ -115,6 +115,7 @@ export function vegetation(tile){
   for(let z=z0;z<z0+SIZE;z+=spacing)for(let x=x0;x<x0+SIZE;x+=spacing){
     const h=gridHash(seed+3757,x/spacing,z/spacing), r=random(h)
     const p=[x+r(.22,3.78),z+r(.22,3.78)]
+    if(tile.stations.some(f=>dist2(f.p[0],p)<4.1**2))continue
     if(occupied.some(f=>inShape(p,f))||paths.some(([a,b,rr])=>segDist2(p,a,b)<rr))continue
     let kind=env.biome
     for(const f of layers)if(inShape(p,f))kind=f.tags.leisure||f.tags.landuse||f.tags.natural

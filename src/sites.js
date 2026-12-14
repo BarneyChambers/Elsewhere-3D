@@ -1,3 +1,4 @@
+import {terminal} from './terminus.js'
 import {T} from './mesh.js'
 import {at,add,sub,dir,dist,dist2,unit,normal,scale,clamp,hash,random,TAU,centroid,middle,rect,inside,inShape,segments,segDist2,width,water,street,lane,basis,pad,centerBox,lerp} from './geo.js'
 import {tree,bush,rock} from './flora.js'
@@ -58,18 +59,6 @@ function plane(tile,p,u,r){
   tile.obstacle(p,u,19,2.7,y,4.4)
   tile.shadows.push([p,12,3,Math.atan2(...u.slice().reverse())])
 }
-function subway(tile,f,p,u){
-  const y=tile.h(p),m=tile.base
-  for(let i of [-1,1]){
-    const a=add(p,u,i*1.34)
-    m.pole(a,y,2.67,.064,0x34413e,T.metal)
-    m.box(add(a,normal(u),1.73),y,.23,1.1,3.54,0x6a6f64,T.concrete,u)
-  }
-  m.box(p,y+2.41,3,.71,.26,0x33505b,T.metal,u)
-  tile.label(add(p,normal(u),-.14),u,y+2.45,2.8,.64,f.tags.name||f.tags.ref||'METRO',0x30484d,-1)
-  m.flat(add(p,normal(u),1.73),u,y+.035,2.62,3.51,0x2f3032,T.concrete)
-  tile.loot(f.id+'/cache',p,y+.25,'parts','Station locker')
-}
 function fountain(tile,p,id){
   const y=tile.h(p),m=tile.base
   m.pole(p,y,.52,2.39,0xada794,T.slab,16)
@@ -103,7 +92,7 @@ export function pointFeature(tile,f) {
     m.box(add(p,u,7),y+h+3,31,1.42,1.42,0xbd8132,T.metal,u,true)
     m.pole(add(p,u,21),y+h-11,15,.06,0x423d36,T.metal)
   }
-  else if(t.railway==='station'||t.railway==='subway_entrance'||t.amenity==='ferry_terminal')subway(tile,f,p,u)
+  else if(t.railway==='station'||t.railway==='subway_entrance'||t.railway==='platform'||t.amenity==='ferry_terminal')terminal(tile,f,p,u,v)
   else if(t.waterway==='waterfall'){
     const h=+t.height||4
     for(let j=0;j<10;j++)m.pole(add(p,u,j*.6-2.7),y,h*r(.55,1),.57,0xacbdbb,T.water,5,.43)

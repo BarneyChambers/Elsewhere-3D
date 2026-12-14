@@ -2,6 +2,7 @@ import {icon,button,esc} from './icons.js'
 import {$,square} from './hud.js'
 import {items,recipes,skills,weight,canMake,level} from './items.js'
 import {pad2,readableDistance,clamp} from './geo.js'
+import {canTravel} from './transit.js'
 import {FieldMap} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {outfits} from './survivor.js'
@@ -81,7 +82,7 @@ function journal(app,g){
     return `<div><div class="split"><span>${skills[k]}</span><small>Level ${level}</small></div><span class="track"><i style="width:${pct}%"></i></span></div>`
   }).join('')+'</div>'
   else if(group==='Log')html='<div class="list">'+[...g.records].reverse().map(e=>`<p><small class="orange">Day ${e.day} / ${esc(e.time)}</small> &nbsp; ${esc(e.text)}</p>`).join('')+'</div>'
-  else html=Object.entries({Infected:g.stats.kills,Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+esc(b)+'</span>')).join('')
+  else html=Object.entries({Infected:g.stats.kills,Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+esc(b)+'</span>')).join('')
   return groupTabs(group,['Condition','Skills','Log','Statistics'])+html+hr+`<h3>${esc(obj.title)}</h3><p>${esc(obj.hint)}</p>`+actions(button('map','Map','map'),button('pack','Backpack','pack'))
 }
 function survey(a){
@@ -167,6 +168,33 @@ export function panel(app){
     case 'pack':title='Backpack';tag=g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg';body=renderPack(app,g);size='wide';break
     case 'craft':title='Crafting';body=renderCraft(app,g);size='wide';break
     case 'journal':title='Survivor journal';body=journal(app,g);size='medium';break
+    case 'departures':{
+      const {fixture,kind,ref,trips,selected,error}=app.data
+      title=app.data.name||fixture.ref||fixture.service
+      tag=[kind||fixture.service,ref,'Departures'].filter(Boolean).join('  /  ')
+      if(app.data.loading){body='<p>Checking connections…</p>';break}
+      if(!trips?.length){
+        body='<p>'+esc(error||'No services leave this stop. Check the world atlas for another route.')+'</p>'+actions(close,button('atlas','World atlas','globe'))
+        break
+      }
+      const duration=t=>t.minutes<60?t.minutes+' min':Math.floor(t.minutes/60)+' h '+pad2(t.minutes%60)+' min'
+      if(selected){
+        const to=selected,issue=canTravel(g,to)
+        const when=Math.floor(g.clock+to.minutes)
+        const arr=pad2(Math.floor((when%1440)/60))+':'+pad2(when%60)
+        body='<div class="journey"><div class="eyebrow">'+esc(to.via)+'</div><div class="station"><b>'+g.date+'</b>'+esc(title)+'</div>'+
+          '<div class="segment">'+[duration(to),readableDistance(to.metres),to.kind==='Ferry'?'Foot passengers':to.stops+' stop'+(to.stops===1?'':'s')].join('  ·  ')+'</div>'+
+          '<div class="station"><b>'+arr+'</b>'+esc(to.name)+'</div></div>'+
+          '<p class="note">'+esc(issue||'Take your backpack with you. Your parked vehicle will stay here. Time passes during the journey.')+'</p>'+
+          actions(button('trip:back','All stops','back'),issue?'':button('board','Board '+to.kind.toLowerCase(),'arrow','primary'))
+      }else{
+        const list=trips.map((t,i)=>'<button class="departure" data-do="trip:'+i+'"><span class="routeTag">'+esc(t.ref||kind)+'</span><span><strong>'+esc(t.name)+'</strong>'+
+          '<small>'+esc(t.direction?'Towards '+t.direction:t.via)+'  ·  '+readableDistance(t.metres)+'</small></span><b>'+duration(t)+'</b>'+icon('arrow',17)+'</button>').join('')
+        body='<div class="split"><span class="tiny muted">'+trips.length+' destination'+(trips.length===1?'':'s')+'</span><b>'+g.date+'</b></div>'+hr+
+          '<div class="list">'+list+'</div>'+actions(close,button('atlas','World atlas','globe'))
+      }
+      break
+    }
     case 'inspect':
       title=app.data.features?.[0]?.name||app.data.terrain?.name||'Inspect location';tag='Elsewhere / Field survey'
       size='wide';body=survey(app.data);break

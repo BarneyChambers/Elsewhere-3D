@@ -127,6 +127,9 @@ export function placeCar(tile,p,u,id,r,drivable=false){
   if(r()<.34)bush(tile,add(p,u,2),r,.88)
 }
 function clear(tile,p,r=0,path=false){
+  if(tile.stations.some(f=>dist2(f.p[0],p)<(3.6+r)**2))return false
+  for(const line of tile.tracks)for(let i=1;i<line.p.length;i++)
+    if(segDist2(p,line.p[i-1],line.p[i])<(1.96+r)**2)return false
   for(const f of tile.blocks)if(inShape(p,f))return false
   if(path)for(const f of tile.paths){
     if(!lane(f.tags))continue

@@ -145,7 +145,15 @@ export class FieldMap{
       const [x,y]=point(p)
       c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=c1;c.fill();c.lineWidth=1.5;c.strokeStyle='#11221d';c.stroke()
     }
-    for(const f of fs)if(f.kind==='point'&&(f.tags.shop||f.tags.amenity&&f.tags.name)){
+    for(const f of fs)if(f.kind==='point'&&(
+      ['subway_entrance','platform','station'].includes(f.tags.railway)||f.tags.amenity==='ferry_terminal')){
+      const t=f.tags,p=f.p[0],ferry=t.amenity==='ferry_terminal'
+      const name=ferry?'Ferry':t.railway==='subway_entrance'||t.station==='subway'?'Metro':'Rail'
+      if(t.station==='subway'&&this.zoom>1.6)continue
+      dot(p,'#73d5df',5)
+      label(p,[t.ref||name,t.name].filter(Boolean).join(' · '),'#a8ebee',true)
+    }
+    for(const f of fs)if(f.kind==='point'&&f.tags.amenity!=='ferry_terminal'&&(f.tags.shop||f.tags.amenity&&f.tags.name)){
       const p=f.p[0],color=['pharmacy','doctors','dentist'].includes(f.tags.amenity)?'#df8776':'#cfbd88'
       dot(p,color,3)
       if(this.zoom>1.31)label(p,f.tags.name,color)

@@ -61,6 +61,8 @@ Buildings have furnished ground floors. Close doors, board them up and build wal
 
 The [map integration](docs/Geography.md) uses the pinned [Elsewhere submodule](Elsewhere) in both the 3D world worker and the bundled 2D viewer. The local map and atlas use the survivor's coordinates. Use **Saved games** to resume a different survivor. **Export save** in the pause menu makes a portable Elsewhere world file with a 3D progress record. **New game → Load file** accepts that file or an Elsewhere save without a survivor. Death ends the current run.
 
+At a rail platform, metro entrance or ferry terminal, press **E** for departures. Choose a destination to see distance, travel time and arrival time. [Try the ferry crossing](http://localhost:4173/#seed=Ember-Field&x=212480.5938464&y=-146300.2535077&z=17). Passenger journeys advance the world clock and load the corresponding destination. Vehicles stay where they are parked.
+
 ## Performance
 
 Run [the 20-second horde benchmark](http://localhost:4173/?benchmark=Ember-Field) at a fixed window size. It reports average FPS, 1% low, frame timings, peak active infected and mean simulation time. The active count includes off-screen actors. Results depend on display refresh rate, renderer, resolution and settings. Adaptive resolution is suspended for the test. For slower machines, select **Balanced** or **Performance** in Settings.

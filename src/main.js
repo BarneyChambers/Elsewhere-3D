@@ -10,6 +10,7 @@ import {drawTitle,embers,mainMenu,drawHud,hotkeys,loading,$,update} from './hud.
 import {esc,icon} from './icons.js'
 import {inspectionPoint} from './inspection.js'
 import {readLocation} from './location.js'
+import {finishTrip,canTravel} from './transit.js'
 import {randomSeed} from './spawn.js'
 import {readWorldSave} from '../Elsewhere/src/saves.js'
 import {tile,tileKey,SIZE,TAU,clamp,dist,dist2,pad2,add,facing,heading,sub} from './geo.js'
@@ -108,7 +109,7 @@ class App{
     }catch(e){this.error(e)}
   }
   configure(g){
-    g.onPanel=(...a)=>this.show(...a)
+    g.onPanel=(id,obj)=>id==='departures'?this.connections(obj):this.show(id,obj)
     g.onSave=()=>this.save()
     g.sound=(ev,p,amp)=>this.audio.play(ev,g,p,amp)
     g.onDead=()=>{
@@ -166,6 +167,38 @@ class App{
       if(this.game!==g||g.space!==space){d.mask?.close();return}
       g.integrate(d);this.view.addTile(d)
     }).catch(e=>{if(this.world===world&&g.space===space)this.error(e)}).finally(()=>{if(this.world===world)this.busy=false})
+  }
+  async connections(fixture){
+    const request={fixture,loading:true}
+    this.show('departures',request)
+    try{
+      const info=await this.world.ask('departures',{fixture})
+      if(this.panelId!=='departures'||this.data!==request)return
+      Object.assign(request,info,{loading:false})
+      panel(this)
+    }catch(e){
+      if(this.panelId==='departures'&&this.data===request){
+        request.loading=false;request.error=e.message;panel(this)
+      }
+    }
+  }
+  async board(){
+    const g=this.game,to=this.data?.selected
+    if(this.loading||!g||this.panelId!=='departures'||!to||canTravel(g,to))return
+    this.save();this.lock()
+    this.loading=true;this.playing=false;this.panelId=''
+    $('hud').hidden=$('panel').hidden=true
+    loading(to.name,.12,to.kind+' · '+to.minutes+' min')
+    try{
+      const start=await this.world.ask('board',{nonce:g.nonce,trip:to})
+      const marker=g.marker
+      this.point=start.p.slice()
+      this.view.reset();g.relocate(start);g.marker=marker
+      finishTrip(g,to)
+      g.town=start.town||to.name
+      this.data=null
+      await this.populate(g,start,false,true)
+    }catch(e){this.error(e)}
   }
   async travel(){
     const q=this.atlas.view,g=this.game
@@ -308,6 +341,10 @@ class App{
       if(document.fullscreenElement)await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
     }else if(cmd==='travel')await this.travel()
+    else if(cmd==='trip'&&this.panelId==='departures'){
+      this.data.selected=this.data.trips?.[+k]
+      panel(this)
+    }else if(cmd==='board')await this.board()
     else if(cmd==='inspect'){
       const p=this.panelId==='map'?(g.marker||g.p).slice():inspectionPoint(g)
       const request={p}

@@ -16,7 +16,7 @@ The Git submodule pins the generator and the viewer together. [Land.generate](..
 | --- | --- |
 | Buildings, addresses, entrances and businesses | Extruded footprints, roofs, storey bands, street numbers, signage, ground-floor doors and furnishings selected from building and business tags. Upper windows are architectural detail. |
 | Roads, footpaths, junctions, tracks and bridges | Source alignments, road masks, lane markings, crossings and roadside furniture. Bridge corridors allow passage across water. |
-| Rail, transit and ferries | Rails, stop and station details, source lines on the map and station loot. |
+| Rail, transit and ferries | Rails, station lockers, shelters, signed metro entrances and boats at served ferry terminals. Travel follows the generated line and station identities. |
 | Aerodromes | Runways, taxiways, aprons, terminal buildings, gates and parked aircraft at selected stands. |
 | Water, rivers, coast and wetland | Water masks, shores, swimming, fishing and water collection. Bridge and pier footprints override swimming. |
 | Natural cover, farms, gardens and woodland | Ground materials, grasses, trees, scrub, rocks, planted rows and foraging. |
@@ -24,6 +24,14 @@ The Git submodule pins the generator and the viewer together. [Land.generate](..
 | Place names, boundaries, tenure, access, language and route metadata | Map labels, local inspection, atlas layers and searches. Many attributes describe the geography and have no separate mesh. |
 
 The [upstream inventory](../Elsewhere/docs/feature-inventory.json) is a set of sampled key and value pairs. A feature may have several tags. The [worker](../src/worker.js) and [inspector](../src/inspection.js) use the generator directly so metadata can be inspected even if a tag has no bespoke 3D object. The game does not simulate every transport service or access restriction. Terrain and water use a heightfield, so stacked tunnels and elevated decks are approximations. Building interiors are generated additions.
+
+## Transit
+
+The [departures worker](../src/transit.js) resolves a metro station from its street entrance, finds the actual line in Elsewhere's city network and measures distances along its polyline. Coastal and regional rail follow their generated links. A ferry is available only if a passenger route terminates at that exact terminal. Tickets use simulated journey times. Passenger travel advances time and loads the destination sector at the mapped platform, entrance or terminal. Boats are moored scenery. There is no continuous train or ferry ride.
+
+Try an [M2 street entrance](http://localhost:4173/#seed=Ember-Field&x=2114.5511822&y=15334.3021332&z=17), [regional platform](http://localhost:4173/#seed=Ember-Field&x=-61810.7529003&y=-120320.8400035&z=17) or [ferry terminal](http://localhost:4173/#seed=Ember-Field&x=212480.5938464&y=-146300.2535077&z=17). Use **E** to see departures. On the local map, cyan markers indicate the stations.
+
+![Hiker on the ferry pier on the Ember-Field seed](screens/ferry.jpg)
 
 ## Checking a seed
 

@@ -226,7 +226,8 @@ export class Game extends Survival{
     }
     for(const f of a.nearby(p,'fixtures',3.75)){
       if(f.room&&f.room!==this.room?.id)continue
-      push(f,'fixture',f.name,f.type==='water'?3.61:2.47,.24)
+      if(f.type==='transit')push(f,'transit',f.name,3.47,-.66)
+      else push(f,'fixture',f.name,f.type==='water'?3.61:2.47,.24)
     }
     for(const s of this.structures){
       const label={wall:'Recover barricade',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',plot:s.ripe?'Harvest greens':'Tend garden',snare:'Recover mat',board:'Unseal door'}[s.type]
@@ -262,6 +263,7 @@ export class Game extends Survival{
       this.openLoot(obj)
     }
     if(f.action==='relay')this.activateRelay()
+    if(f.action==='transit')this.onPanel('departures',obj)
     if(f.action==='fixture'){
       if(obj.type==='seat')sit(this,obj)
       else if(obj.type==='water')this.use('empty')

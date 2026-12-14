@@ -58,7 +58,8 @@ function townSpawn(w,town,r){
 export function chooseSpawn(world,nonce,point) {
   const r=random(hash(String(nonce),world.s))
   if(point){
-    const towns=findSites(world,centerBox(point,4000),2).sort((a,b)=>dist2(point,a.p)-dist2(point,b.p))
+    const towns=findSites(world,centerBox(point,7100),2).concat(findSites(world,centerBox(point,43500),0))
+      .sort((a,b)=>dist2(point,a.p)-dist2(point,b.p))
     const terrain=world.terrainAt(...point)
     const town=towns.find(t=>dist(point,t.p)<Math.max(t.extent||t.r,850))
     return {p:point.slice(),yaw:0,town:town?.name||terrain.name,centre:town?.p||point,terrain}
