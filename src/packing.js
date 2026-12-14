@@ -32,29 +32,53 @@ export function packing(g){
     const id=g.equip[key],size=slotBonus(id)
     if(size)groups.push({name:items[id].name,id,size})
   }
-  const rows=[]
-  const order=new Set([...(g.order||[]),...Object.keys(g.bag)])
-  for(const id of order){
-    if(!items[id])continue
+  // Keys describe placement only. Quantities always come from the bag,
+  // so a missing, repeated or stale key in an old layout creates no loot.
+  const stacks=new Map()
+  for(const id of Object.keys(g.bag)){
+    if(!Object.hasOwn(items,id))continue
     const size=stackSize(id)
-    for(let n=storedCount(id,g.bag,g.equip);n>0;n-=size)rows.push({id,n:Math.min(n,size)})
+    let i=0
+    for(let n=storedCount(id,g.bag,g.equip);n>0;n-=size){
+      const key=i?id+':'+i:id
+      stacks.set(key,{id,n:Math.min(n,size),key})
+      i++
+    }
   }
-  const limit=slotLimit(g.equip),used=rows.length
-  // Saves from builds with only a mass limit may legitimately exceed
-  // capacity. Preserve and display every stack until the excess is cleared.
+  const limit=slotLimit(g.equip),used=stacks.size
+  // A survivor can outlive a change to inventory rules. Keep every stack
+  // visible, including anything above the new limit.
   if(used>limit)groups.push({name:'Overflow',id:'overflow',size:used-limit})
+  const cells=Array(Math.max(used,limit)).fill(null)
+  for(let i=0;i<cells.length;i++){
+    const key=g.order?.[i]
+    if(stacks.has(key)){
+      cells[i]=stacks.get(key)
+      stacks.delete(key)
+    }
+  }
+  const pending=stacks.values()
+  for(let i=0;i<cells.length;i++)if(!cells[i])cells[i]=pending.next().value||null
   let start=0
   for(const group of groups){
-    group.cells=Array.from({length:group.size},()=>rows[start++])
+    group.start=start
+    group.cells=cells.slice(start,start+group.size)
+    start+=group.size
   }
-  return {groups,limit,used}
+  return {groups,limit,used,order:cells.map(row=>row?.key??null)}
 }
-export function reorder(g,id,before){
-  if(!g.bag[id]||id===before)return
-  const list=Array.from(new Set([...(g.order||[]),...Object.keys(g.bag)])).filter(k=>k!==id&&g.bag[k])
-  const i=list.indexOf(before)
-  list.splice(i<0?list.length:i,0,id)
-  g.order=list
+export function placeStack(g,id,destination,source){
+  const {order}=packing(g)
+  // For loot coming from outside, move the new stack. When all the loot
+  // fitted into an existing stack, keep that stack in its previous place.
+  const from=source??order.findIndex((key,i)=>key?.split(':')[0]===id&&key!==g.order?.[i])
+  if(!Number.isInteger(from)||order[from]?.split(':')[0]!==id)return false
+  if(!Number.isInteger(destination)||destination<0||destination>=order.length)return false
+  const previous=order[destination]
+  order[destination]=order[from]
+  order[from]=previous
+  g.order=order
+  return true
 }
 // Evaluate a complete transaction, including the item being removed.
 // Returning an empty string means both slot and weight constraints passed.

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {flat,world} from './fixture.mjs'
 import {items,contents} from '../src/items.js'
-import {packing,roomFor,slotLimit,storedCount,reorder} from '../src/packing.js'
+import {packing,roomFor,slotLimit,storedCount,placeStack} from '../src/packing.js'
 import {withinReach,vicinity,takeNearby,collectNearby} from '../src/vicinity.js'
 import {stamp} from '../src/inventory-art.js'
 
@@ -112,7 +112,8 @@ test('spare clothing leaves the worn item in place and reordering survives a sav
   g.give('vest');g.use('vest');g.give('coat')
   g.drop('coat')
   assert.equal(g.equip.body,'vest')
-  reorder(g,'radio','water')
+  const slots=packing(g).order
+  assert(placeStack(g,'radio',slots.indexOf('water'),slots.indexOf('radio')))
   const h=world({saved:structuredClone(g.snapshot())})
   assert.equal(packing(h).groups[0].cells[0].id,'radio')
   assert.equal(h.equip.body,'vest')
@@ -202,4 +203,29 @@ test('Exploration keeps camping materials by the start once and leaves the bag s
   assert(camp&&g.cache[camp.id].bedroll)
   g.readyAtSpawn(false,true)
   assert.equal(g.drops.filter(f=>f.id===camp.id).length,1)
+})
+
+test('stacks keep exact cells across empty spaces and saves, reflow after closing a bag and never duplicate',()=>{
+  const g=world()
+  g.bag={satchel:1,water:4,radio:1}
+  g.equip={back:'satchel'}
+  g.order=packing(g).order
+  assert(placeStack(g,'water',17,1))
+  assert.equal(packing(g).groups[1].cells[5].n,1)
+  assert.equal(packing(g).groups[0].cells[1],null)
+  assert(g.give('scrap'))
+  assert(placeStack(g,'scrap',9))
+  assert(g.give('scrap'))
+  assert(!placeStack(g,'scrap',11))
+  assert(!placeStack(g,'water',18,0))
+  const h=world({saved:structuredClone(g.snapshot())})
+  assert.equal(packing(h).groups[0].cells[9].n,2)
+  assert.equal(packing(h).groups[1].cells[5].key,'water:1')
+  assert(h.use('satchel'))
+  assert.equal(packing(h).groups.length,1)
+  assert.equal(packing(h).used,5)
+  h.order=Array(12).fill('water')
+  const cells=packing(h).groups[0].cells.filter(Boolean)
+  assert.equal(cells.filter(s=>s.id==='water').reduce((a,s)=>a+s.n,0),4)
+  assert.equal(new Set(cells.map(s=>s.key)).size,5)
 })

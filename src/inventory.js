@@ -2,7 +2,7 @@ import {esc,icon} from './icons.js'
 import {stamp} from './inventory-art.js'
 import {items,weight} from './items.js'
 import {gunIds} from './field-kit.js'
-import {fits,packing,reorder,slotBonus,shoulder,stackSize,storedCount} from './packing.js'
+import {fits,packing,placeStack,slotBonus,shoulder,stackSize,storedCount} from './packing.js'
 import {canWear,collectNearby,takeNearby,vicinity} from './vicinity.js'
 import {showPackStage} from './pack-stage.js'
 
@@ -54,11 +54,12 @@ function slots(g,selection,groups){
     const count=group.cells.filter(Boolean).length
     return `<section class="pockets ${group.id==='overflow'?'excess':''}">
       <div class="invSub"><strong>${group.name}</strong><small>${count} / ${group.size}</small></div>
-      <div class="itemGrid">${group.cells.map(stack=>{
-        if(!stack)return '<span class="packSlot free"></span>'
+      <div class="itemGrid">${group.cells.map((stack,index)=>{
+        const cell=group.start+index
+        if(!stack)return '<span class="packSlot free" data-cell="'+cell+'"></span>'
         const {id,n}=stack,i=items[id]
         const hint=i.name+amount(n),eq=i.slot&&g.equip[i.slot]===id
-        return `<button class="packSlot${flag(id===selection,'selected')}${flag(eq,'worn')}" title="${esc(hint)}" draggable="false" data-inv="pick:${id}" data-held="${id}" aria-label="${esc(hint)}">
+        return `<button class="packSlot${flag(id===selection,'selected')}${flag(eq,'worn')}" title="${esc(hint)}" data-cell="${cell}" draggable="false" data-inv="pick:${id}" data-held="${id}" aria-label="${esc(hint)}">
           ${stamp(id,i.icon)}${n>1?'<b>'+n+'</b>':''}${slotBonus(id)?'<em>+'+slotBonus(id)+'</em>':''}
         </button>`
       }).join('')}</div></section>`
@@ -138,7 +139,8 @@ export function inventory(app){
   for(const [i,id] of ['nearList','pocketList'].entries())document.getElementById(id).scrollTop=scroll[i]
   if(focus)Array.from(root.querySelectorAll('[data-inv]')).find(el=>el.dataset.inv===focus)?.focus({preventScroll:true})
   const notify=message=>{document.getElementById('packNote').textContent=message}
-  const perform=(key,one=false)=>{
+  const perform=(key,one=false,cell,count)=>{
+    g.order=layout.order
     const [cmd,k,id]=key.split(':'),before=g.messages.at(-1)
     const f=sources[Number(k)]?.f
     if(cmd==='pick')app.selected=k
@@ -147,18 +149,21 @@ export function inventory(app){
       const result=g.use(k)
       if(result&&items[k].place){app.resume();return}
     }
-    if(cmd==='drop'||cmd==='stack')g.drop(k,cmd==='stack'?Math.min(stackSize(k),g.bag[k]):1)
+    if(cmd==='drop'||cmd==='stack')g.drop(k,cmd==='stack'?count??Math.min(stackSize(k),g.bag[k]):1)
     if(cmd==='all')collectNearby(g)
     if((cmd==='take'||cmd==='wear')&&f){
       const n=one?1:sources[k].bag[id]
-      if(takeNearby(g,f.id,id,n,cmd==='wear'))app.selected=id
+      if(takeNearby(g,f.id,id,n,cmd==='wear')){
+        app.selected=id
+        if(cmd==='take'&&cell!==undefined)placeStack(g,id,cell)
+      }
     }
     if(cmd==='deposit'&&f?.storage&&selected){
       g.reveal(f)
       g.transfer(f,selected,1,true)
     }
     if(app.panelId!=='pack')return
-    if(cmd!=='pick')app.packChanged=true
+    if(cmd!=='pick'){app.packChanged=true;g.order=packing(g).order}
     inventory(app)
     if(g.messages.at(-1)!==before)notify(g.messages.at(-1)?.text||'')
   }
@@ -176,7 +181,7 @@ export function inventory(app){
   // Explicit pointer capture also works in the embedded browser, where
   // dragging an HTML element can be intercepted by the application shell.
   let drag
-  const clear=()=>root.querySelectorAll('.target').forEach(el=>el.classList.remove('target'))
+  const clear=()=>root.querySelectorAll('.invTarget').forEach(el=>el.classList.remove('invTarget'))
   const cancel=()=>{clear();drag?.ghost?.remove();drag=null}
   root.onpointerdown=e=>{
     suppress=false
@@ -185,7 +190,7 @@ export function inventory(app){
     if(!origin)return
     cancel()
     const {held,loot}=origin.dataset
-    drag={held,loot,x:e.clientX,y:e.clientY,pointer:e.pointerId}
+    drag={held,loot,source:origin.dataset.cell===undefined?undefined:Number(origin.dataset.cell),count:layout.groups.flatMap(group=>group.cells)[origin.dataset.cell]?.n,x:e.clientX,y:e.clientY,pointer:e.pointerId}
     // Capture on the originating control so a quick drag can leave the
     // panel and return. A tap still reaches the nested Take/Equip button.
     const control=e.target.closest('button')||origin
@@ -204,34 +209,35 @@ export function inventory(app){
       root.append(ghost)
     }
     drag.ghost.style.transform='translate('+(e.clientX+10)+'px,'+(e.clientY+9)+'px)'
-    const cell=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-held],[data-zone]')
-    if(!cell?.classList.contains('target')){clear();cell?.classList.add('target')}
+    const cell=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-cell],[data-held],[data-zone]')
+    if(!cell?.classList.contains('invTarget')){clear();cell?.classList.add('invTarget')}
   }
   root.onpointerup=e=>{
     if(!drag||e.pointerId!==drag.pointer)return
     if(!drag.ghost){cancel();return}
-    const {held,loot}=drag
-    const at=document.elementFromPoint(e.clientX,e.clientY)
-    const target=at?.closest('[data-zone]')?.dataset
+    const {held,loot,source,count}=drag
     suppress=true
     cancel()
+    const at=document.elementFromPoint(e.clientX,e.clientY)
+    const target=at?.closest('[data-zone]')?.dataset
+    const cell=Number(at?.closest('[data-cell]')?.dataset.cell)
     if(!target)return
     if(loot){
-      if(target.zone==='pack')perform('take:'+loot,e.shiftKey)
+      if(target.zone==='pack')perform('take:'+loot,e.shiftKey,cell)
       if(target.zone==='wear')perform('wear:'+loot)
     }else if(held){
-      if(target.zone==='drop')perform(e.shiftKey?'drop:'+held:'stack:'+held)
+      if(target.zone==='drop')perform(e.shiftKey?'drop:'+held:'stack:'+held,false,undefined,count)
       if(target.zone==='store'){
         const f=sources[target.source]?.f
-        if(f?.storage){g.reveal(f);g.transfer(f,held,e.shiftKey?1:Math.min(g.bag[held],stackSize(held)),true);app.packChanged=true;inventory(app);notify(g.messages.at(-1)?.text||'')}
+        if(f?.storage){g.reveal(f);g.transfer(f,held,e.shiftKey?1:count??Math.min(g.bag[held],stackSize(held)),true);app.packChanged=true;inventory(app);notify(g.messages.at(-1)?.text||'')}
       }
       if(target.zone==='wear'&&items[held]?.slot&&g.equip[items[held].slot]!==held)perform('use:'+held)
       if(target.zone==='pack'){
         const slot=items[held]?.slot
         if(slot&&g.equip[slot]===held&&storedCount(held,g.bag,g.equip)===0)perform('use:'+held)
         else{
-          reorder(g,held,at.closest('[data-held]')?.dataset.held)
-          app.packChanged=true;perform('pick:'+held)
+          if(placeStack(g,held,cell,source))app.packChanged=true
+          app.selected=held;inventory(app)
         }
       }
     }

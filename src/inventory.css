@@ -29,7 +29,7 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .invColumns{display:grid;grid-template-columns:minmax(250px,1fr) minmax(280px,1.07fr) minmax(358px,1.26fr);gap:var(--gap);min-height:0}
 .invPane{min-height:0;position:relative;background:linear-gradient(140deg,#163541e3 0%,#0a2533eb 35%,#081c29f5);border:1px solid #d9b77b99;box-shadow:inset 0 0 0 4px #061a24aa,0 10px 25px #0003;padding:var(--pad);display:flex;flex-direction:column}
 .invPane:before{content:"";position:absolute;left:var(--pad);top:-1px;width:52px;height:3px;background:#eaae4e}
-.invPane.target,.locker .target{outline:2px solid var(--warm);outline-offset:-2px;background-color:#254444}
+.locker .invTarget,.locker .packSlot.invTarget{outline:2px solid var(--warm);outline-offset:-2px;background-color:#254444}
 .invHead{padding-bottom:clamp(6px,1.4vh,17px)}
 .invHead h2{font:400 clamp(30px,2.92vw,50px)/1.1 var(--credit);text-transform:uppercase;letter-spacing:.04em;color:#fff0cd;text-shadow:1px 2px #111920}
 .invButton{font:400 clamp(16px,1.25vw,22px)/1.1 var(--credit);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;padding:9px 15px;background:#29434d73;border:1px solid #d4c69d63;justify-content:center}
