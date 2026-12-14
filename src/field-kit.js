@@ -1,11 +1,11 @@
 // Game balance and silhouettes for a fictional set of vintage props.
 // Shared ammo is an inventory currency. It has no real-world equivalents.
 export const guns={
-  courier:{name:'Courier pistol',mass:.65,period:.29,power:78,weight:.74,limit:1,
+  courier:{name:'Courier pistol',mass:.65,period:.29,power:78,weight:.74,limit:1,size:10,reload:1.36,kick:.056,
     note:'A worn blue finish, a little brass bird and a folded note from the last postman. Quick single hits.'},
-  warden:{name:'Warden rifle',mass:1.15,period:.64,power:148,weight:1,limit:1,
+  warden:{name:'Warden rifle',mass:1.15,period:.64,power:148,weight:1,limit:1,size:6,reload:1.78,kick:.086,
     note:'Walnut and sun-bleached canvas. The district crest is almost worn away. Heavy single hits.'},
-  grouse:{name:'Grouse shotgun',mass:1.21,period:.91,power:115,weight:1.28,limit:3,
+  grouse:{name:'Grouse shotgun',mass:1.21,period:.91,power:115,weight:1.28,limit:3,size:4,reload:2.12,kick:.116,
     note:'Two stripes of ivory paint mark this piece from the hunting lodge. Can hit a group in one beat.'}
 }
 export const gunIds=Object.keys(guns)

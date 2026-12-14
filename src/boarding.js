@@ -44,7 +44,7 @@ export function tickBoard(g,input,dt){
   b.elapsed+=dt
   if(b.elapsed>=b.duration+b.travel){
     g.board=null
-    g.sound('door')
+    g.sound('carClose')
   }else updateBoard(b,v)
 }
 export function exitPoint(v){

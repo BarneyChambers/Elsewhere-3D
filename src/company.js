@@ -80,7 +80,7 @@ export function arriveTogether(g){
   delete a.travel
   const q=g.space.safeSpot(add(g.p,facing(g.camYaw+1.76),1.68),.41,true,7)
   a.p=q||g.p.slice();a.y=g.space.ground(a.p);a.trail=[];a.speed=0
-  a.approach=a.board=null;a.ride=null;a.yaw=g.camYaw;a.attack=a.stagger=0
+  a.approach=a.board=null;a.ride=a.vault=a.support=a.descent=null;a.air=false;a.yaw=g.camYaw;a.attack=a.stagger=0
 }
 export function companionGoal(g){
   const a=g.partner

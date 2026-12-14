@@ -4,14 +4,8 @@ import {geometry} from './actors.js'
 import {T,Batch} from './mesh.js'
 import {TAU,hash,random} from './geo.js'
 
-// Measured in the converted meshes, +x forward, +z to the driver's right.
-// The face of each wheel sits just beyond the original baked wheel centres.
-export const vehicleFit=[
-  {axle:[-1.26,1.25],hub:.306,radius:.212,z:.842,lamp:[-2.135,.817,.609,.306,.144],plate:[-2.221,.517],nose:[2.142,.656,.59]},
-  {axle:[-1.22,1.34],hub:.308,radius:.213,z:.82,lamp:[-2.169,.723,.733,.134,.25],plate:[-2.179,.668],nose:[2.122,.683,.584]},
-  {axle:[-1.49,1.38],hub:.321,radius:.189,z:.787,lamp:[-2.10,1.013,.626,.133,.319],plate:[-2.202,.811],nose:[2.122,.824,.589]},
-  {axle:[-1.24,1.28],hub:.301,radius:.248,z:.81,lamp:[-2.209,.727,.672,.187,.133],plate:[-2.218,.755],nose:[2.188,.876,.61]}
-]
+import {vehicleFit} from './vehicle-surface.js'
+export {vehicleFit}
 const rubber=0x252826,iron=0x454745,chrome=0x9b9c96
 const across=[0,1],front=[0,-1]
 function wheel(m,fit,x,side){

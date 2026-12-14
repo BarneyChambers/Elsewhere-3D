@@ -60,12 +60,13 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | --- | --- |
 | WASD, mouse or arrow keys | Move and look around. Drag to look when pointer lock is unavailable. |
 | Shift, Z, C | Sprint, slow walk, toggle crouch |
-| Space, double-tap a direction | Jump or vault a low obstacle, dodge |
-| Right mouse or Y, V | Focus, change camera shoulder |
+| Space, double-tap a direction | Jump, vault a fence, climb a parked vehicle or dodge |
+| Right mouse or Y, V | Tap to toggle first person with a ranged item, hold for shoulder view or guard with empty hands, V changes shoulders |
 | E, F in a container | Interact, take all |
 | Left mouse or T | Attack |
 | 6, 7, 8 · X | Courier, Warden, Grouse · return to hands or last selection |
-| F, Q, G, R | Torch, call out, use lure, dress a wound |
+| R, Shift+R or 3 | Reload the equipped item, dress a wound |
+| F, Q, G | Torch, call out, use lure |
 | 1 to 5 | Water, beans, bandage, lure, torch |
 | Tab or I, B, J | Vicinity and inventory, crafting and construction, journal |
 | M, N, L | Local map and route planning, full Elsewhere atlas, location details |
@@ -74,6 +75,12 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | K, H, P | Photo mode, toggle HUD, show performance |
 | U | Toggle noclip flight or land |
 | Esc | Back or pause |
+
+Beds and bedrolls allow up to four hours of sleep. A seated rest lasts up to 30 minutes. Low water, food or warmth and dangerous illness or infection wake you early. The journal records why you woke. Drinking, eating or warming up gives you time to rest again. Unattended survival needs can still kill you in ordinary play.
+
+Try [climbing a pickup](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3720931.498&y=8773088.138&z=17) or [looking down on the Briar pass](http://127.0.0.1:4173/#seed=Briar-T5MRB6&x=1356352.6&y=3167378.3&z=17&alt=1418.3&yaw=2&pitch=-23&sky=Cloudy&clock=536&level=1). The same movement checks let infected and companions clamber after you.
+
+The [visual review](docs/Visual-review.md) compares the original Wrenwall routes against the reference. Local terrain now samples a 16 m lattice, with a finer 2 m mesh. Village grading tapers inside the extent, rural detours cut across slopes and exposed bends have steel rails. Map coordinates and road paths are unchanged.
 
 Local temperature and moisture affect rainfall, snow, thirst and cold exposure. Wear a coat, rest by a fire or find shelter to regain warmth. [Walk through snow on an alpine plateau](http://localhost:4173/#seed=Ember-Field&x=136000&y=1576000&z=17). The temperature in degrees Celsius is a game estimate from the map’s climate, time of day and weather.
 

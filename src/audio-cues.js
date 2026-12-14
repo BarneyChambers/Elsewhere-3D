@@ -1,0 +1,120 @@
+import {clamp} from './geo.js'
+
+// Family, dry gain, admission priority, minimum spacing in seconds,
+// base speed and relative pitch variation. Levels refer to the edited banks.
+// A cue that cannot get a voice is skipped rather than played late.
+const effects={
+  step:['pave',.291,4,.062,1,.044],floor:['floor',.292,4,.063,1,.058],
+  grass:['grass',.217,4,.062,1,.075],splash:['wet',.265,4,.069,1,.075],
+  snow:['snow',.25,4,.062,1,.062],roof:['roof',.284,4,.064,1,.056],
+  swim:['swim',.338,4,.129,1,.067],climb:['climb',.288,4,.102,1,.077],
+  jump:['grass',.25,4,.2,1.086,.063],
+  landing:['fall',.364,5,.152,.95,.069],dodge:['cloth',.249,4,.14,.785,.047],
+  swing:['swing',.41,6,.109,1,.109],strike:['strike',.698,8,.061,1,.062],
+  heavy:['heavy',.78,8,.061,.947,.051],shove:['shove',.644,8,.067,1,.061],
+  guard:['guard',.527,8,.083,.979,.073],parry:['guard',.679,9,.105,1.114,.051],
+  groan:['groan',.412,3,.186,.924,.119],warning:['warning',.542,9,.211,.936,.091],
+  hit:['hit',.498,6,.064,.947,.069],hurt:['hurt',.541,10,.116,1,.029],
+  bodyFall:['fall',.429,4,.102,1,.074],bash:['boards',.526,6,.127,.878,.056],
+  windowKnock:['knock',.451,6,.079,1,.065],shatter:['glass',.598,8,.123,1,.047],
+  crash:['crash',.688,8,.284,.877,.046],runover:['body',.806,7,.099,1,.108],
+  courier:['courier',.71,8,.11,1,.031],warden:['warden',.797,8,.159,1,.026],
+  burst:['burst',.483,7,.039,1,.037],falcon:['falcon',.605,8,.058,1,.043],
+  comet:['comet',.603,7,.164,1,.039],throw:['throw',.37,6,.163,1,.097],
+  boom:['boom',.916,9,.107,1,.046],sword:['sword',.463,7,.118,1,.085],
+  clang:['clang',.592,8,.082,1,.063],
+  grouse:['grouse',.849,8,.166,1,.029],aimIn:['cloth',.183,5,.143,.981,.064],
+  aimOut:['cloth',.163,5,.151,.828,.081],reload:['draw',.328,6,.246,.942,.044],
+  refill:['rack',.391,6,.162,1,.026],reloadDone:['snap',.363,6,.182,.92,.039],
+  empty:['deny',.295,6,.306,.91,.036],radio:['radio',.334,7,.398,1,.009],
+  lure:['lure',.534,5,.422,1,.051],call:['call',.351,6,.726,1,.042],
+  craft:['craft',.407,5,.217,1,.062],build:['build',.481,5,.432,.972,.071],
+  horn:['horn',.517,7,.571,1,.009],door:['open',.38,5,.089,1,.073],
+  doorShut:['close',.392,5,.096,1,.073],carOpen:['carOpen',.39,5,.119,1,.058],
+  carClose:['carClose',.461,6,.105,1,.057],boot:['carOpen',.347,5,.148,.859,.064],
+  death:['loss',.691,10,1.6,1,0],drink:['drink',.329,5,.24,1,.073],
+  eat:['eat',.279,5,.268,.937,.062],bandage:['bandage',.311,5,.291,1,.043],
+  sleep:['breath',.194,5,.42,.784,.058],light:['switch',.193,5,.063,.883,.088],
+  equip:['draw',.272,5,.107,.937,.059],wear:['buckle',.236,5,.109,.869,.067],
+  drop:['drop',.312,5,.089,1,.087],pour:['pour',.312,5,.23,1,.054],
+  kindle:['kindle',.391,5,.253,1,.035],
+  // Additional events emitted by the sound director, never by the simulation.
+  engineStart:['engineStart',.432,6,.575,.963,.031],engineStop:['engineStop',.366,6,.258,1,.061],
+  skid:['skid',.288,5,.674,1,.079],breath:['breath',.181,5,.358,1,.071],
+  heart:['pulse',.392,8,.418,1,.023],pursuit:['pave',.241,2,.113,.918,.129],
+  swarm:['groan',.388,2,.394,.912,.104]
+}
+const interfaceCues={
+  ui:['ui',.172,6,.062,1,.064],back:['back',.158,6,.062,1,.054],
+  page:['paper',.205,6,.128,1,.078],shutter:['shutter',.218,6,.122,1,.043],
+  take:['take',.241,6,.083,1,.098],stow:['stow',.247,6,.083,1,.066],
+  pack:['unzip',.233,6,.139,1,.074],packClose:['unzip',.182,6,.124,1.26,.053],
+  deny:['deny',.192,7,.161,1,.032],moveItem:['drop',.145,6,.076,1.23,.079]
+}
+const world={
+  bird:['bird',.116,1,1,.932,.129],wood:['wood',.086,1,1,.811,.142],
+  thunder:['thunder',.626,7,.894,.941,.069]
+}
+export const cues={...effects,...interfaceCues,...world}
+export const contactEvents=new Set(['step','roof','grass','splash','snow','floor'])
+export const channelOf=id=>Object.hasOwn(interfaceCues,id)?'interface':Object.hasOwn(world,id)?'ambience':'effects'
+
+// Secondary contacts, including pursuit and landings, use the same thresholds
+// as the foot plant. Probe only a sounding actor, never the entire crowd.
+export function material(g,actor){
+  const source=actor||g
+  if(source?.support)return 'roof'
+  const p=source?.p
+  if(!p)return g?.packSnow>.54?'snow':g?.room?'floor':g?.wet>.61?'wet':'pave'
+  if(actor?g?.space?.room?.(p):g.room)return 'floor'
+  const road=g?.space?.road?.(p)
+  const paved=road&&road.d<6.2
+  if(g?.packSnow>(paved?.78:.32))return 'snow'
+  return paved?(g?.wet>.61?'wet':'pave'):'grass'
+}
+
+// Prioritise feedback from the player's feet and hands over a nearby
+// companion using the same surface, including in first-person view.
+export function planCue(event,g,relative,amplitude,random=Math.random,actor){
+  if(!Object.hasOwn(cues,event))return null
+  if(event==='splash'&&g?.swimming)event='swim'
+  const [base,level,priority,spacing,rate,variation]=cues[event]
+  let family=base,speed=rate,levelScale=amplitude
+  const contact=contactEvents.has(event),localFoot=contact&&!actor&&relative.distance<.94
+  if(contact){
+    if(localFoot){
+      speed*=g?.crouch?.944:g?.speed>4?1.067:1
+      levelScale*=g?.equip?.feet==='trainers'?.813:g?.equip?.feet==='boots'?1.075:1
+    }
+    if(event==='splash'&&g?.wet<.49)family='pave'
+  }
+  if(event==='hurt'&&g?.outfit==='female-mechanic')family='hurtF'
+  if(event==='breath')speed*=g?.outfit==='female-mechanic'?1.199:g?.outfit==='fisherman'?.946:1.04
+  if(event==='jump'||event==='pursuit')family=material(g,actor)
+  const channel=channelOf(event)
+  const rank=contact&&!localFoot?2:priority
+  return {event,channel,family,priority:rank,spacing,localFoot,
+    key:contact?(localFoot?'foot':'follower'):event,
+    gain:clamp(levelScale,0,1.75)*level,rate:speed*(1+variation*(random()*2-1))}
+}
+
+export function variation(count,previous,random=Math.random){
+  if(count<2)return 0
+  if(previous==null)return Math.floor(random()*count)
+  return (previous+1+Math.floor(random()*(count-1)))%count
+}
+
+export const actionLimit=20
+export const loopLimit=11
+
+// The score for a source is stable within a mix tick. Reserve high priority
+// admission for warnings, damage, death, and direct player inputs.
+export function victim(active,rank){
+  let lowest=rank,oldest=Infinity,result=null
+  for(const v of active){
+    if(v.priority<lowest||v.priority===lowest&&v.start<oldest){
+      lowest=v.priority;oldest=v.start;result=v
+    }
+  }
+  return result
+}

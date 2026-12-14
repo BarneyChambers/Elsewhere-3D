@@ -102,14 +102,16 @@ export class FieldProps{
     prop.position.copy(pose.position);prop.quaternion.copy(pose.rotation)
     const fx=g.shotFX,age=fx?g.time-fx.time:Infinity
     if(!fx||fx.id!==id||age>.55)return
+    const near=view.eyeView?.active
     if(this.fx!==fx){
       this.fx=fx
-      this.anchor.set(0,.053,id==='courier'?.144:id==='warden'?.619:.518).applyQuaternion(pose.rotation).add(pose.position)
+      const at=near?view.eyeView.prop:prop
+      this.anchor.set(0,.053,id==='courier'?.144:id==='warden'?.619:.518).applyQuaternion(at.quaternion).add(at.position)
       this.anchor.x+=view.origin[0];this.anchor.z+=view.origin[1]
     }
     const p=this.flash.position.copy(this.anchor)
     p.x-=view.origin[0];p.z-=view.origin[1]
-    const k=mode.weight
+    const k=mode.weight*(near?.585:1)
     this.flash.visible=age<.066&&view.settings.motion!==false
     this.flash.scale.setScalar((.25+age)*k)
     this.flash.material.opacity=clamp(1-age*15)
@@ -117,7 +119,7 @@ export class FieldProps{
     this.smoke.visible=true
     this.smoke.position.copy(p);this.smoke.position.y+=age*.36
     this.smoke.scale.setScalar(k*(.17+age*.69))
-    this.smoke.material.opacity=.58*clamp(1-age/.55)
+    this.smoke.material.opacity=(near?.36:.58)*clamp(1-age/.55)
     this.smoke.material.rotation=fx.time*13+age
     if(!fx.hit){
       this.dust.visible=age<.36

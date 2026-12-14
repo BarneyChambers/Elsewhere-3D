@@ -1,4 +1,4 @@
-import {add,sub,dot,dist2,centerBox,unit,clamp,hash,random,pad,hits,inside,inShape,segDist2,segments,width,lane,street,water} from './geo.js'
+import {add,sub,dot,dist2,centerBox,unit,clamp,hash,random,pad,hits,inside,inShape,segDist2,segments,width,lane,street,water,vergeWalk} from './geo.js'
 
 export const domestic=new Set(['house','detached','semidetached_house','residential','bungalow','terrace','farm','apartments','cabin','dormitory'])
 const restricted=t=>t.building||t.aeroway||t.railway||t.amenity==='parking'||water(t)||t['area:highway']||t.leisure==='pitch'
@@ -13,7 +13,7 @@ function boundaryDistance(p,ps){
 function roadMargin(t){
   if(t.barrier)return .48
   if(t.railway)return 2.65
-  return width(t)*.5+(lane(t)&&!t.bridge?2.15:.12)
+  return width(t)*.5+(vergeWalk(t)?2.15:lane(t)?.94:.12)
 }
 
 // Infer the front garden from the generator's actual entrance and access

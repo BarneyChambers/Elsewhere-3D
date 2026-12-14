@@ -81,6 +81,7 @@ varying vec3 groundColor;
 varying vec3 worldPos;
 varying vec2 coverage;
 varying vec2 chartUV;
+varying vec4 treeUV;
 uniform float sheetSpan,detailFade,drawLimit;
 void main(){
   worldPos=(modelMatrix*vec4(position,1.)).xyz;
@@ -88,11 +89,26 @@ void main(){
   float k=floor(tone.a*255.+.5);
   coverage=vec2(k==1.?1.:0.,max(0.,k-1.));
   chartUV=position.xz/sheetSpan+.5;
+  treeUV=vec4(0.);
+  if(k>=8.){
+    int kind=int(k)-8,corner=kind&3;
+    float height=round(tone.r*255.)*.125;
+    int rgb=int(round(tone.g*255.))*256+int(round(tone.b*255.));
+    groundColor=vec3(float(rgb>>11)/31.,float((rgb>>5)&63)/63.,float(rgb&31)/31.);
+    vec2 uv=vec2(corner==1||corner==2?1.:0.,corner>=2?1.:0.);
+    vec3 center=worldPos+vec3(0.,height*.5,0.);
+    vec3 toward=normalize(cameraPosition-center);
+    vec3 right=normalize(vec3(toward.z+.00001,0.,-toward.x));
+    vec3 up=cross(toward,right);
+    worldPos=center+(right*(uv.x-.5)+up*(uv.y-.5))*height*1.25;
+    if(kind>=16)uv.x=1.-uv.x;
+    treeUV=vec4(uv,float((kind>>2)&3),asin(clamp(toward.y,0.,1.))*1.9098593);
+    coverage=vec2(0.,2.);
+  }
   gl_Position=projectionMatrix*viewMatrix*vec4(worldPos,1.);
   if(detailFade>.0&&k<1.5&&gl_Position.w>0.){
-    // Keep the coarse landscape as a fallback for streamed sectors. Push
-    // only its depth behind nearby graded yards and roads. A fragment cut
-    // in XZ would expose sky where the two slopes project differently.
+    // Retain depth overlap through the transition between the two meshes.
+    // Removing overlap there can expose sky where their slopes diverge.
     float bias=clamp(drawLimit-length(worldPos.xz-cameraPosition.xz),0.,38.);
     gl_Position.z+=(-projectionMatrix[3][2])*bias/(bias+gl_Position.w);
   }
@@ -102,6 +118,7 @@ export const horizonFragment=globals+`
 uniform float backdrop;
 uniform sampler2D chart;
 varying vec2 chartUV;
+varying vec4 treeUV;
 varying vec3 groundColor,worldPos;
 varying vec2 coverage;
 void main(){
@@ -113,7 +130,11 @@ void main(){
  bool roof=coverage.y>2.5;
  bool built=coverage.y>.5&&!canopy;
  if(detailFade>.0){
-   if((built||canopy)&&fullDetail(worldPos))discard;
+   // A coarse triangle can straddle the eye after a large foundation
+   // lowered the playable ground. Its rear vertices have negative W, so
+   // interpolating a depth offset alone leaves a band across the camera.
+   // In the fully resolved inner area, trust only the loaded fine surface.
+   if((built||canopy||d<drawLimit*.46)&&fullDetail(worldPos))discard;
  }else if(range<drawLimit*(built?.88:.68)&&(flight<.5||built))discard;
  vec3 air=airColor(ray);
  vec2 p=worldPos.xz+shift;
@@ -121,13 +142,21 @@ void main(){
  vec3 base=groundColor;
  float water=coverage.x;
  if(canopy){
-   vec2 detail=p+vec2(.31,1.28)*worldPos.y;
-   float leaves=noise2(detail*1.3)*.6+noise2(detail*3.7)*.4;
-   float fringe=pow(1.-abs(dot(n,ray)),3.);
-   if(leaves<.26+fringe*.24)discard;
-   base*=.58+.77*leaves;
-   brightness=brightness*.49+.32;
-   if(powder>.023)base=mix(base,vec3(.719,.774,.824),settled(powder,snowDrift(p),0.)*(.52+.32*max(n.y,0.)));
+   // Blend neighbouring elevation bakes rather than turning a flat
+   // side-on silhouette edge-on in a flyover. Read coverage separately.
+   float row=min(2.,floor(treeUV.w));
+   vec2 uv=(treeUV.xy+vec2(treeUV.z,row))*.25;
+   vec4 a=texture(book,vec3(uv,29.));
+   vec4 b=texture(book,vec3(uv+vec2(0.,.25),29.));
+   vec4 crown=mix(a,b,smoothstep(.06,.94,treeUV.w-row));
+   if(crown.a<.31)discard;
+   vec3 leaf=crown.rgb/max(.32,crown.a);
+   float light=sat(leaf.r);
+   float foliage=smoothstep(.26,.75,leaf.g);
+   base=mix(vec3(.24,.193,.143),base,foliage)*(.39+light*.94);
+   float side=dot(normalize(vec3(-ray.z,.001,ray.x)),sun);
+   brightness=sat(.068+light*.47+.24*sun.y+side*(treeUV.x-.5)*.85);
+   if(powder>.023)base=mix(base,vec3(.719,.774,.824)*(.48+.67*light),settled(powder,snowDrift(p),0.)*foliage*sat(.47+.57*leaf.b));
  }else if(roof){
    base*=.82+.34*noise2(p*.38);
    if(powder>.023)base=mix(base,vec3(.8,.83,.85),settled(powder,snowDrift(p),0.)*.93);
@@ -510,7 +539,9 @@ void main(){
  float reflectivity=0.;
 #ifdef TERRAIN
  vec3 mask=texture(splat,st).rgb;
- int m=int(floor(mask.r*255./12.));
+ ivec2 size=textureSize(splat,0);
+ ivec2 cell=clamp(ivec2(st*vec2(size)),ivec2(0),size-1);
+ int m=int(floor(texelFetch(splat,cell,0).r*255./12.));
  vec2 uv=worldXZ;
  float occl=clamp(mask.g*1.31,.12,1.28);
  float broad=noise2(uv*.086)*.3+noise2(uv*.39)*.16;
@@ -1126,7 +1157,18 @@ void main(){
  col=mix(col,reflections,clamp(reflectivity,.0,.94));
  if(emissive>0.)col=albedo*emissive;
  #if defined(SURVIVOR) || defined(INFECTED) || defined(GEAR)
- float grazing=pow(1.-sat(dot(n,-ray)),3.05);
+ // A cloth normal map can face away from the camera inside a fold.
+ // Only real silhouette edges should have the warm backlight.
+ float grazing=pow(1.-abs(clamp(dot(n,-ray),-1.,1.)),3.05);
+ #ifdef SURVIVOR
+   float edge=abs(dot(normalize(cross(dFdx(vp),dFdy(vp))),ray));
+   grazing*=mix(.16,1.,1.-smoothstep(.06,.49,edge))*(1.-.89*replaceBack);
+ #endif
+ #ifdef SURVIVOR
+ // The bright silhouette that reads well at a distance can wash out
+ // knuckles and cuffs when the hands fill the foreground.
+ grazing*=mix(.135,1.,smoothstep(.48,1.51,d));
+ #endif
  vec3 edgeLight=mix(vec3(.056,.194,.227),tintSun*.51,day*sat(dot(n,sun)+.42));
  col+=grazing*edgeLight;
  #ifdef SURVIVOR
@@ -1146,7 +1188,7 @@ void main(){
  }
  if(lightOn>0.&&d<32.){
    vec3 v=lampOrigin-vp;
-   col+=albedo*vec3(1.,.93,.74)*lightCone(n,normalize(v),length(v));
+   col+=albedo*vec3(1.,.93,.74)*lightCone(n,normalize(v),length(v))*smoothstep(.11,.81,d);
  }
  if(d<67.){
    for(int j=0;j<6;j++){

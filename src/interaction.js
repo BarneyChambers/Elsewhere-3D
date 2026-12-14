@@ -24,7 +24,7 @@ function useDoor(g,f){
   }else g.space.open.add(f.id)
   const length=g.speed>1?.185:.409
   g.doorTimers[f.id]={from:before,to:open?0:1,until:g.time+length,length}
-  g.sound('door');g.navVersion++
+  g.sound(open?'doorShut':'door',f.p,1,f.y);g.navVersion++
   return true
 }
 function finish(g,f){

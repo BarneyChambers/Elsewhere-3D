@@ -2,6 +2,7 @@ import {Quaternion,Vector3} from 'three'
 import {soleProfile,matchTread} from './treads.js'
 import {inWell,stairHeight} from './stairs.js'
 import {stepUnder} from './space.js'
+import {roofAt} from './vehicle-surface.js'
 import {clamp,decay,turn,TAU} from './geo.js'
 
 const point=b=>new Vector3().setFromMatrixPosition(b.matrixWorld)
@@ -117,9 +118,39 @@ export class Footing{
       leg.lift=decay(leg.lift,lifting,51,dt)
     }
   }
+  // On a windscreen the highest point under a boot can be the toe
+  // rather than the heel. Correct each leg independently, including the
+  // last part of a mantle while the other boot is still over the edge.
+  deckLift(g,leg,deck,vertex){
+    const {root,mesh}=this
+    let lift=-Infinity
+    for(const j of leg.indices){
+      mesh.applyBoneTransform(j,vertex.fromBufferAttribute(mesh.geometry.attributes.position,j)).applyMatrix4(mesh.matrixWorld)
+      const p=[g.p[0]+vertex.x-root.position.x,g.p[1]+vertex.z-root.position.z]
+      const loc=roofAt(g.space,deck,p)
+      if(Math.abs(loc.x)>2.114||Math.abs(loc.z)>.816)continue
+      lift=Math.max(lift,loc.y-vertex.y)
+    }
+    return lift
+  }
+  plantLanding(g){
+    const deck=g.space.decks.get(g.vault.support)
+    if(!deck)return
+    this.root.updateMatrixWorld(true)
+    const vertex=new Vector3()
+    for(const leg of this.legs){
+      const lift=this.deckLift(g,leg,deck,vertex)
+      if(lift<.001)continue
+      leg.tread=null
+      leg.target=point(leg.boot)
+      leg.target.y+=Math.min(.34,lift+.007)
+      solve(leg)
+    }
+  }
   step(g,actor,dt){
     if(g.driving||g.swimming||g.air||g.vault||g.evading||g.dead||actor.swim>.03){
       this.reset()
+      if(g.vault?.support&&g.vault.progress>.435&&!g.dead)this.plantLanding(g)
       return
     }
     this.plantTurn(g,actor,dt)
@@ -150,7 +181,10 @@ export class Footing{
       }
       if(pick===undefined)return
       const a=sample(pick).clone()
-      const ground=stair?Math.max(g.y-.277,floor+stepCorrection):Math.max(floor+stepCorrection,g.room?g.room.y:g.space.height([ox+a.x,oz+a.z]))
+      const foot=[ox+a.x,oz+a.z]
+      const deck=g.support&&g.space.decks.get(g.support)
+      const ground=deck?clamp(floor+this.deckLift(g,leg,deck,vertex),g.y-.22,g.y+.31):
+        stair?Math.max(g.y-.277,floor+stepCorrection):Math.max(floor+stepCorrection,g.room?g.room.y:g.space.height(foot))
       const gap=floor-g.y
       const phase=Math.abs((actor.phase/TAU+leg.offset+.5)%1-.5)
       const width=.12-.063*actor.sprint-.041*(actor.goLeft+actor.goRight)
@@ -193,7 +227,7 @@ export class Footing{
         if(!contact&&leg.blend<.07)leg.anchor=null
       }
       const correction=ground+.004-floor
-      target.y+=clamp(correction*(correction>0?1:follow),g.seat?-.228:stair?-.227:-.108,stair?.364:.122)
+      target.y+=clamp(correction*(correction>0?1:follow),g.seat?-.228:stair?-.227:-.108,stair?.364:deck?.318:.122)
       if(actor.treads){
         const toe=leg.profile.toe
         if(toe)rotations.push([toe,toe.quaternion.clone()])

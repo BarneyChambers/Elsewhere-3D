@@ -16,7 +16,10 @@ const features=[
 ]
 // Three locomotion styles per body. Sharing idle, hits and falls keeps
 // all four palettes below WebGL 2's minimum texture height of 2048.
-export const rows=(clips.length+6)*(FRAMES+1)
+// The last slot is interpolated over half as many keys. Leave space
+// in the same texture for live ragdolls even on minimum-spec hardware.
+const climb=clips.length+6,climbFrames=18
+export const rows=climb*(FRAMES+1)+climbFrames+1
 const V=THREE.Vector3,Q=THREE.Quaternion
 function turnBone(bone,rotation){
   const parent=bone.parent.getWorldQuaternion(new Q())
@@ -109,16 +112,17 @@ export function bake(rig,model,data){
   const grab=animations.find(a=>a.name===clips[1]).clone()
   grab.tracks=grab.tracks.filter(t=>arm(t.name))
   const reach=mixer.clipAction(grab)
-  for(let slot=0;slot<clips.length+6;slot++){
-    const i=slot<7?slot:(slot-7)%3+1
+  for(let slot=0;slot<=climb;slot++){
+    const i=slot<7||slot===climb?slot:(slot-7)%3+1
+    const samples=i===climb?climbFrames:FRAMES
     const style=slot<7?0:1+Math.floor((slot-7)/3)
-    const clip=animations.find(a=>a.name===clips[i])
+    const clip=animations.find(a=>a.name===(i===climb?'ClimbUp_1m':clips[i]))
     const action=mixer.clipAction(clip)
     action.reset().play();action.paused=true
     const pursuing=i===2||i===3
     if(pursuing){reach.reset().play();reach.paused=true;reach.weight=[1.22,4.39,2.62][style]}
-    for(let j=0;j<=FRAMES;j++){
-      const phase=i<4?j%FRAMES/FRAMES:j/FRAMES
+    for(let j=0;j<=samples;j++){
+      const phase=i<4?j%samples/samples:j/samples
       const f=i===6?phase*.84:phase
       // The first and last keys of the scratch share the resting pose. Use
       // the smaller weight shift at the start as a planted base for the reach.
@@ -178,7 +182,7 @@ export class Crowd{
     if(this.bands)return
     const rigs=await Promise.all(library.map(loadRig))
     const joints=rigs[0].mesh.skeleton.bones.length
-    // At the WebGL 2 minimum this leaves 124 live rows after the 1,924
+    // At the WebGL 2 minimum this leaves 48 live rows after the 2,000
     // baked ones. Higher limits can fit every one of the 250 actors.
     const height=Math.min(view.gl.capabilities.maxTextureSize,rows*rigs.length+MAX_INFECTED)
     const data=new Float32Array(joints*16*height)
@@ -231,13 +235,16 @@ export class Crowd{
       if(clip===0)f+=g.time*.26
       if(z.attack>0){clip=4;f=1-z.attack}
       if(z.stagger>.02){clip=5;f=1-clamp(z.stagger/.63)}
+      if(z.vault){clip=climb;f=z.vault.progress}
+      else if(z.descent){clip=climb;f=.58+.42*z.descent.progress}
       if(z.hp<=0){clip=6;f=z.fall}
       let track=this.blends.get(z)
       const reaction=z.reaction,age=reaction?g.time-reaction.at-reaction.pause:Infinity
       const hold=age<=0&&track
       if(hold){clip=track.clip;f=track.f}
       else if(reaction&&(z.hp>0||age<.127)){clip=5;f=clamp(age/reaction.length)}
-      const frame=clamp((clip<4?f%1:f)*FRAMES,0,FRAMES-.0001)
+      const samples=clip===climb?climbFrames:FRAMES
+      const frame=clamp((clip<4?f%1:f)*samples,0,samples-.0001)
       if(!track){
         const seed=hash(z.id)
         track={style:seed%3,seed:(seed>>>8)/16777216,clip,from:0,since:-1}

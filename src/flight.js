@@ -1,5 +1,6 @@
 import {add,clamp,dist,dist2,facing,right,tileAt,unit} from './geo.js'
 import {inWell} from './stairs.js'
+import {cancelField} from './field-state.js'
 import {immersion} from './swim.js'
 import {together} from './company.js'
 import {seedClimate,setWeather} from './climate.js'
@@ -19,6 +20,8 @@ export function recall(g){
   g.message('Returned to takeoff',2)
 }
 function resetMovement(g){
+  g.support=g.descent=null
+  cancelField(g)
   g.interaction=g.seat=g.board=g.evading=g.climbing=g.vault=g.shotFX=g.gesture=null
   g.melee.reset(g)
   g.crouch=g.air=g.swimming=g.focus=g.sprint=g.vaultHint=false

@@ -61,6 +61,7 @@ function section(tile,a,b,y,z,style,u,v,r){
   tile.shadows.push([mid,len*.83,kind==='hedge'?.95:.56,Math.atan2(u[1],u[0])])
   tile.solid(a,b,Math.min(y,z)-.036,h+Math.abs(y-z)+.036,null,kind==='hedge'?.266:kind==='brick'||kind==='stone'?.14:.066)
   tile.solids.at(-1).garden=true
+  tile.solids.at(-1).fence=h
 }
 // Use a continuous, terrain-following line of posts. Preserve cut-outs at
 // a path or at the entrance, and leave occasional visibly broken returns.

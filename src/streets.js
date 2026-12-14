@@ -1,8 +1,8 @@
-import {kerbs,travellers,roadSign,wreckModel} from './roadside.js'
+import {guardRails,kerbs,travellers,roadSign,wreckModel} from './roadside.js'
 import {poster} from './frontage.js'
 import { T } from './mesh.js'
 import { tree,bush,weeds,rock } from './flora.js'
-import { at,add,sub,unit,dir,dist,dist2,normal,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading } from './geo.js'
+import { at,add,sub,unit,dir,dist,dist2,normal,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,vergeWalk,linedRoute,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading } from './geo.js'
 
 export function align(tile,p) {
   let best=1e9,u=[1,0],v=[0,1]
@@ -129,7 +129,7 @@ export function placeCar(tile,p,u,id,r,drivable=false,wreck){
   }
   const model=wreck??r.int(0,3)
   tile.wrecks.push({id,p,y,u,model})
-  tile.obstacle(p,u,4.41,1.87,y,[1.46,1.72,1.74,2.04][model])
+  tile.obstacle(p,u,4.41,1.87,y,[1.46,1.72,1.74,2.04][model],id)
   tile.shadows.push([p,3.42,1.49,Math.atan2(u[1],u[0])])
   tile.loot(id,add(p,u,-2.02),y+.9,'car','Car boot')
   if(r()<.6)weeds(tile,add(p,normal(u),.93),r,.54,1.4)
@@ -158,20 +158,25 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       fn(z,r,id+'/'+pitch+'/'+j,j)
     }
   }
+  const urban=vergeWalk(t),rural=!urban&&linedRoute(t)
   if(!t.bridge&&!t.tunnel){
-    kerbs(tile,f,u,q,s,e,len,k)
+    if(urban)kerbs(tile,f,u,q,s,e,len,k)
+    else if(rural&&f.detour)guardRails(tile,f,u,v,q,s,e,len,k)
     each(22,7,(x,r,ref,j)=>{
       const side=r()<.5?-1:1
       const p=q(x,side*(w/2-1.16)+r(-.24,.27))
-      if(!tile.owns(p)||w<5.2||r()<.26||!clear(tile,p))return
+      if(!tile.owns(p)||w<5.2||!clear(tile,p))return
+      const occupied=r()
+      if(occupied<.26)return
       const d=r()<.83?r(-.102,.102):r(-.7,.7)
       const ax=dir(Math.atan2(u[1],u[0])+d+(side===1?Math.PI:0))
       if(!rect(p,ax,4.7,2.1).every(p=>clear(tile,p)))return
       const drive=r()<.115
+      if(!drive&&rural&&occupied<.76)return
       placeCar(tile,p,ax,ref,r,drive,wreckModel(id,j,tile.seed))
       if(!drive)travellers(tile,f,q,x,side,u,ref)
     })
-    each(14,4,(x,r,ref)=>{
+    if(!rural)each(14,4,(x,r,ref)=>{
       const side=r()<.5?-1:1,ax=side===1?u:[-u[0],-u[1]]
       const p=q(x,side*(w/2+r(.78,1.71)))
       if(!tile.owns(p)||!clear(tile,p,.18,true))return
@@ -185,7 +190,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       else if(a<.78)tree(tile,p,ref,r(6.4,12.2),tile.env.biome==='taiga'?'pine':'broad',true)
       else bush(tile,p,r,r(.44,1.23))
     })
-    each(29,5,(x,r,ref)=>{
+    if(!rural)each(29,5,(x,r,ref)=>{
       if(r()>.7||!tile.blocks.length)return
       const side=r()<.5?-1:1,ax=side===1?u:[-u[0],-u[1]]
       const p=q(x,side*(w/2+1.13))
@@ -227,19 +232,20 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       if(r()<.48)n.drape(tile,p,dir(r()*TAU),.017,.872,.872,0x665846,T.hatch)
       else n.drape(tile,p,u,.013,r(1.04,3.21),r(.875,1.453),0x4c4949,T.patch)
     })
-    each(34,4,(x,r,ref)=>{
+    if(!rural)each(34,4,(x,r,ref)=>{
       if(hash(f.id)%4===1)return
       const p=q(x,w/2+1.7)
       if(!tile.owns(p)||!clear(tile,p,.55,true))return
       const next=q(x+34,w/2+1.7)
       telegraph(tile,p,v,x+34<len-4&&clear(tile,next,.55,true)?next:null)
     })
-    each(39,9,(x,r,ref)=>{
+    if(urban)each(39,9,(x,r,ref)=>{
       const p=q(x,-w/2-.82)
       if(tile.owns(p)&&clear(tile,p,.21,true)&&!tile.lampPoints.some(g=>dist2(g.p[0],p)<16**2))lamp(tile,p,v,ref)
     })
   }
   each(2.26,1,(x,r,ref)=>{
+    if(hash(ref+'/cover',tile.seed)%10<(urban?3:rural?7:5))return
     const side=r()<.5?-1:1,edge=side*(w/2+r(-.54,.84))
     const p=q(x,edge)
     if(!tile.owns(p))return
@@ -286,7 +292,11 @@ export function ways(tile,f){
             for(let j=0;j<3;j++)m.beam(at(p,y+.46+j*.72),at(end,hy+.46+j*.72),.039,0x55594f,T.metal)
             for(let j=0;j<8;j++)n.pole(lerp(p,end,j/8),y+(hy-y)*j/8,1.98,.015,0x545b57,T.metal,4)
           }
-          if(d>0)tile.solid(p,end,y,1.91)
+          if(d>0){
+            const height=t.barrier==='hedge'?1.31:1.98
+            tile.solid(p,end,Math.min(y,hy),height+Math.abs(hy-y))
+            tile.solids.at(-1).fence=height
+          }
         }
         if(t.bridge||t.man_made==='pier'){
           for(const z of [-w/2,w/2]){

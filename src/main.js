@@ -1,5 +1,6 @@
 import {showPackStage} from './pack-stage.js'
 import {switchGun} from './field-kit.js'
+import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField} from './field-state.js'
 import {Fitting} from './fitting.js'
 import {Photo} from './photo.js'
 import {View} from './renderer.js'
@@ -8,6 +9,7 @@ import {Game,gameFormat} from './game.js'
 import {Atlas} from './map.js'
 import {panel} from './panels.js'
 import {Sound} from './audio.js'
+import {mixDefaults} from './audio-mixer.js'
 import {embers,mainMenu,drawHud,hotkeys,loading,$,update} from './hud.js'
 import {esc,icon} from './icons.js'
 import {inspectionPoint} from './inspection.js'
@@ -20,7 +22,7 @@ import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from '.
 import {benchmarkCamera,takeCamera} from './benchmark-camera.js'
 import {partnerRig,speak} from './company.js'
 import {tile,tileKey,SIZE,TAU,clamp,dist,dist2,pad2,add,facing,heading,sub} from './geo.js'
-const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,sensitivity:1,hints:true,fps:false,music:true,volume:.52,mute:false}
+const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,sensitivity:1,hints:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {Records,runId,saveKey,summary} from './saves.js'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
@@ -120,7 +122,7 @@ class App{
   configure(g){
     g.onPanel=(id,obj)=>id==='departures'?this.connections(obj):this.show(id,obj)
     g.onSave=()=>this.save()
-    g.sound=(ev,p,amp)=>this.audio.play(ev,g,p,amp)
+    g.sound=(ev,p,amp,y,follow)=>this.audio.play(ev,g,p,amp,y,follow)
     g.onDead=()=>{
       if(!g.benchmark){
         if(this.saved&&runId(this.saved)===runId(g)){
@@ -230,7 +232,7 @@ class App{
     }
     this.busy=true
     world.ask('tile',{i:pair[0],j:pair[1],detail:g.flight&&g.speed>68?512:this.settings.quality===0?512:1024}).then(d=>{
-      if(this.game!==g||g.space!==space){d.mask?.close();return}
+      if(this.game!==g||g.space!==space)return
       g.integrate(d);this.view.addTile(d)
     }).catch(e=>{if(this.world===world&&g.space===space)this.error(e)}).finally(()=>{if(this.world===world)this.busy=false})
   }
@@ -307,6 +309,11 @@ class App{
   }
   show(id,data){
     if(this.loading||this.game?.dead&&id!=='death'&&id!=='error')return
+    this.audio.panel(id)
+    if(this.game){
+      releaseFocus(this.game)
+      if(id!=='photo'&&id!=='pause'&&id!=='settings'&&id!=='guide')this.game.reload=null
+    }
     this.playing=false;this.release()
     this.photo?.dispose();this.photo=null
     if(this.panelId==='new'&&id!=='new')this.fitting.clear()
@@ -342,11 +349,13 @@ class App{
   }
   resume(lock=true){
     if(!this.game)return
+    if(this.panelId==='pack'||this.panelId==='loot')this.audio.play('packClose')
+    else if(['map','atlas','journal','inspect','craft'].includes(this.panelId))this.audio.play('page')
     this.game.talking=false
     if(this.packChanged){this.save();this.packChanged=false}
     this.atlas.hide();this.playing=true;this.panelId='';this.parentPanel=null
     this.input=input();this.keys.clear()
-    this.game.focus=false
+    releaseFocus(this.game)
     this.last=performance.now()
     $('hud').hidden=false;$('panel').hidden=true;$('home').hidden=true
     if(lock)this.lock()
@@ -369,7 +378,9 @@ class App{
   }
   async cmd(raw){
     const [cmd,k]=raw.split(':'),g=this.game
-    this.audio.unlock();this.audio.play('ui')
+    this.audio.unlock()
+    if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
+      this.audio.play(cmd==='close'||cmd==='resume'?'back':'ui')
     if(cmd==='new'){
       this.seed=randomSeed();this.point=null;this.mode='survival';this.show('new')
     }else if(cmd==='begin'||cmd==='retry'){
@@ -419,7 +430,7 @@ class App{
       if(!Object.keys(g.cache[c.id]||{}).length&&!c.storage){g.cleanDrop(c);this.resume()}
       else panel(this)
     }else if(cmd==='defaults'){Object.assign(this.settings,defaults);this.options();panel(this)}
-    else if(cmd==='mute'){this.settings.mute=!this.settings.mute;this.options()}
+    else if(cmd==='mute'){this.settings.mute=!this.settings.mute;this.options('mute')}
     else if(cmd==='fullscreen'){
       if(document.fullscreenElement)await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
@@ -462,19 +473,26 @@ class App{
     }else this.show(cmd)
     if(g&&!this.playing&&this.game===g&&g.messages.at(-1)?.until>g.time)update('messages',g.messages.slice(-1).map(x=>'<span>'+esc(x.text)+'</span>').join(''))
   }
-  options(){
+  options(key){
     write(optionKey,this.settings);this.audio.volume()
+    if(key==='volume'||key==='music'||Object.hasOwn(mixDefaults,key))return
     mainMenu(this.saved,this.settings)
-    if(this.view){this.view.scale=1;this.view.resize()}
+    if(this.view&&key!=='mute'){this.view.scale=1;this.view.resize()}
   }
   events(){
+    // A direct link, keyboard-only navigation and the first settings
+    // change are all valid first gestures. Never start sound on page load.
+    document.addEventListener('pointerdown',()=>this.audio.unlock(),{capture:true,passive:true})
+    addEventListener('focus',()=>this.audio.active(!document.hidden))
+    addEventListener('pageshow',()=>this.audio.active(!document.hidden))
+    document.addEventListener('change',e=>this.audio.preview(e.target.dataset?.option))
     document.addEventListener('click',e=>{
       const b=e.target.closest('[data-do]')
       if(b){e.preventDefault();this.cmd(b.dataset.do).catch(err=>this.error(err))}
     })
     document.addEventListener('input',e=>{
       const el=e.target,k=el.dataset.option
-      if(k){this.settings[k]=el.type==='checkbox'?el.checked:Number(el.value);this.options();if($('n-'+k))$('n-'+k).textContent=el.value}
+      if(k){this.settings[k]=el.type==='checkbox'?el.checked:Number(el.value);this.options(k);if($('n-'+k))$('n-'+k).textContent=el.value}
       if(el.id==='testKit')this.testKit=el.checked
       if(el.id==='seed'){
         const link=readLocation(el.value)
@@ -502,7 +520,10 @@ class App{
     }
     addEventListener('resize',()=>{this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this)})
     document.addEventListener('fullscreenchange',()=>mainMenu(this.saved,this.settings))
-    document.addEventListener('visibilitychange',()=>{if(document.hidden&&this.playing&&!this.game.benchmark)this.show('pause')})
+    document.addEventListener('visibilitychange',()=>{
+      this.audio.active(!document.hidden)
+      if(document.hidden&&this.playing&&!this.game.benchmark)this.show('pause')
+    })
     document.addEventListener('pointerlockchange',()=>{
       // Continue a held press as soon as capture succeeds. In drag mode the
       // existing mouse-up threshold still separates a tap from a camera pan.
@@ -512,12 +533,14 @@ class App{
       }
       if(!document.pointerLockElement&&this.playing&&performance.now()-this.lockTime>380&&!this.game.benchmark)this.show('pause')
     })
-    addEventListener('pagehide',()=>this.save())
+    addEventListener('pagehide',()=>{this.audio.active(false);this.save()})
     addEventListener('blur',()=>{
+      this.audio.active(false)
       this.keys.clear();this.input=input();this.dragging=false
-      if(this.game){this.game.focus=false;this.game.melee.queue=null}
+      if(this.game){releaseFocus(this.game);this.game.melee.queue=null}
     })
     addEventListener('keydown',e=>{
+      if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)this.audio.unlock()
       const g=this.game,key=e.code
       if(this.loading)return
       if(!this.playing){
@@ -578,7 +601,7 @@ class App{
       if(key==='KeyE')g.interact()
       if(key==='KeyK'&&!g.benchmark)this.show('photo')
       if(key==='KeyC'&&!g.seat&&!g.vault&&!g.evading&&!g.driving&&!g.swimming)g.crouch=!g.crouch
-      if(key==='KeyY'&&!g.seat)g.focus=!g.focus
+      if(key==='KeyY')pressFocus(g,'key',e.timeStamp)
       if(['KeyA','KeyW','KeyS','KeyD'].includes(key)){
         const now=performance.now(),previous=this.input.taps[key]
         if(previous&&now-previous<245&&now-previous>47){
@@ -592,7 +615,10 @@ class App{
       if(key==='KeyG')g.use('lure')
       if(key==='KeyT')this.input.tap=true
       if(key==='KeyX'||/^Digit[6-8]$/.test(key))switchGun(g,key)
-      if(key==='KeyR')g.use(g.bag.bandage?'bandage':g.bag.wrap?'wrap':'kit')
+      if(key==='KeyR'){
+        if(g.equip.gun&&!e.shiftKey&&!g.driving)reloadField(g)
+        else g.use(g.bag.bandage?'bandage':g.bag.wrap?'wrap':'kit')
+      }
       if(/^Digit[1-4]$/.test(key))g.use(hotkeys[+key.slice(-1)-1])
       if(key==='KeyL')this.cmd('inspect').catch(e=>this.error(e))
       if(key==='KeyH')$('hud').hidden=!$('hud').hidden
@@ -601,7 +627,10 @@ class App{
       const id=({Tab:'pack',KeyI:'pack',KeyB:'craft',KeyM:'map',KeyN:'atlas',KeyJ:'journal'})[key]
       if(id)this.show(id)
     })
-    addEventListener('keyup',e=>this.keys.delete(e.code))
+    addEventListener('keyup',e=>{
+      this.keys.delete(e.code)
+      if(e.code==='KeyY'&&this.playing)liftFocus(this.game,'key',e.timeStamp)
+    })
     canvas.oncontextmenu=e=>e.preventDefault()
     canvas.addEventListener('wheel',e=>{
       if(this.playing&&this.game?.flight&&!e.ctrlKey){
@@ -619,28 +648,29 @@ class App{
         else this.input.maybeTap=true
       }
       if(e.button===1&&!this.game.flight&&!this.game.equip.gun){e.preventDefault();this.input.shove=true}
-      if(e.button===2&&!this.game.flight)this.game.focus=true
+      if(e.button===2)pressFocus(this.game,'mouse',e.timeStamp)
     }
     addEventListener('mouseup',e=>{
-      this.dragging=false
+      this.dragging=this.dragging&&!!e.buttons
       if(e.button===0){
         if(this.input.maybeTap&&this.dragDistance<6)this.input.tap=true
         this.input.maybeTap=this.input.primary=false
       }
-      if(e.button===2&&this.game)this.game.focus=false
+      if(e.button===2&&this.playing)liftFocus(this.game,'mouse',e.timeStamp)
     })
     addEventListener('mousemove',e=>{
       if(!this.playing||(!this.dragging&&document.pointerLockElement!==canvas))return
       if(Math.abs(e.movementX)>520||Math.abs(e.movementY)>520)return
       takeCamera(this.benchmark,e.movementX,e.movementY)
       if(this.dragging)this.dragDistance+=Math.abs(e.movementX)+Math.abs(e.movementY)
-      const g=this.game,k=.0024*this.settings.sensitivity*(g.focus?.59:1)
+      const g=this.game,k=.0024*this.settings.sensitivity*(g.firstPerson?.49:g.focus?.59:1)
       g.camYaw+=e.movementX*k
       g.pitch=clamp(g.pitch+e.movementY*k,g.flight?-1.566:-1.03,g.flight?1.566:1.25);this.lookAt=performance.now()
     })
   }
   controls(dt){
     const g=this.game,down=k=>this.keys.has(k),i=this.input
+    holdFocus(g,performance.now())
     i.w=down('KeyW');i.a=down('KeyA');i.s=down('KeyS');i.d=down('KeyD')
     i.run=down('ShiftLeft')||down('ShiftRight')
     i.slow=down('KeyZ')
@@ -655,8 +685,9 @@ class App{
       this.lookAt=performance.now()
     }
     i.looking=this.benchmark?.manualLook||performance.now()-this.lookAt<840
-    g.camYaw+=x*dt*2.11
-    g.pitch=clamp(g.pitch+y*dt*1.39,g.flight?-1.566:-1.08,g.flight?1.566:1.27)
+    const turnRate=g.firstPerson?.56:g.equip.gun&&g.focus?.72:1
+    g.camYaw+=x*dt*2.11*turnRate
+    g.pitch=clamp(g.pitch+y*dt*1.39*turnRate,g.flight?-1.566:-1.08,g.flight?1.566:1.27)
   }
   test(t,ms){
     const b=this.benchmark,g=this.game

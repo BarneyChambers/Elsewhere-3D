@@ -250,7 +250,9 @@ The prompt for [field.webp](../assets/field.webp) was
 
 ## Audio and type
 
-[Web Audio](../src/audio.js) generates the soundscape and effects locally. There are no streamed samples. The title uses hand-painted lettering. Printed headings use Alfa Slab One and Bebas Neue. Supporting type uses Special Elite, Barlow Condensed, Anton and IBM Plex Mono. Fontsource supplies the WOFF2 files. The built HTML contains the font licences and the licence texts for Three.js and Earcut. See [Elsewhere](../Elsewhere/) for the underlying atlas and its credits.
+[Web Audio](../src/audio.js) mixes edited field recordings, physical sound effects and original instrumental layers from two embedded banks. See the [sound guide and listening tour](Audio.md) and [recording credits](../assets/audio/credits.txt). Audio playback works offline.
+
+The title uses hand-painted lettering. Printed headings use Alfa Slab One and Bebas Neue. Supporting type uses Special Elite, Barlow Condensed, Anton and IBM Plex Mono. Fontsource supplies the WOFF2 files. The built HTML contains the font licences and the licence texts for Three.js and Earcut. See [Elsewhere](../Elsewhere/) for the underlying atlas and its credits.
 
 ### Wearable storage
 

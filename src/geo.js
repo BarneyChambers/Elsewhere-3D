@@ -37,6 +37,12 @@ export function width(t) {
 }
 export const street = t => !!t.highway && !['steps','footway','cycleway','path','track'].includes(t.highway)
 export const lane = t => street(t) && t.highway!=='service'
+// Mapped sidewalks are separate Elsewhere ways. Do not assume an urban
+// pavement on every residential street, pass and intercity link.
+export const pavedRoute=t=>lane(t)&&!['unpaved','gravel','ground','dirt','compacted','paving_stones'].includes(t.surface)
+export const linedRoute=t=>pavedRoute(t)&&!['residential','living_street'].includes(t.highway)
+export const vergeWalk=t=>lane(t)&&!t.bridge&&!t.tunnel&&t.sidewalk!=='no'&&
+  (['yes','both','left','right'].includes(t.sidewalk)||linedRoute(t)&&+t.maxspeed<=50)
 export const water = t => !!(t.water || t.natural==='water' || t.waterway && t.waterway!=='waterfall')
 // Clip long intercity ways before placing individual objects at metre intervals.
 export function clip(a,b,box) {

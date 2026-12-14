@@ -17,10 +17,14 @@ test('flight extends streets, roads and windows using the same zoom 16 geometry'
     let crowns=0,roofs=0
     for(let i=0;i<m.colour.length/4;i++){
       const k=m.colour[i*4+3],v=m.position.subarray(i*3,i*3+3)
-      if(k===3&&crowns++===0)assert.deepEqual([v[0]+x,v[2]],p)
+      if(k>=8){
+        assert.deepEqual([v[0]+x,v[2]],p)
+        assert.equal(k%4,crowns++)
+        assert.equal(m.colour[i*4]/8,9)
+      }
       if(k===4)assert.deepEqual([v[0]+x,v[2]],building.p[roofs++])
     }
-    assert.equal(crowns,6);assert.equal(roofs,4)
+    assert.equal(crowns,4);assert.equal(roofs,4)
     assert.ok(m.indices.every(i=>i<m.position.length/3))
     assert.ok(m.position.every(Number.isFinite))
   }

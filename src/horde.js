@@ -1,7 +1,10 @@
 import {guns} from './field-kit.js'
+import {spendField} from './field-state.js'
 import {PURSUIT_SPEED} from './pace.js'
 import {recoilDistance} from './combat.js'
 import {VehicleContacts} from './vehicle-contact.js'
+import {Climbers,clearClimb} from './pursuit-climb.js'
+import {deckFloor,deckMove} from './mantle.js'
 import {wound} from './partner.js'
 import {streetGoal,visitBuilding,floorDestination} from './floor-path.js'
 import {dist,dist2,add,dir,sub,unit,normal,turn,heading,facing,dot,lerp,nearest,random,hash,roll,TAU,clamp,mix,segDist2,decay,tileAt,SIZE,HALF as SECTOR_HALF} from './geo.js'
@@ -58,7 +61,10 @@ export class Flow{
       }
       for(const s of d.solids){
         if(s.door&&space.open.has(s.door)&&!space.blocked.has(s.door))continue
-        if(s.h<.57||s.y>space.height(s.a)+1.86)continue
+        // The shared field can cross a fence. The local controller still
+        // requires physical clearance along the actual climbing route.
+        if(s.fence||s.entity&&s.entity===g.support||s.h<.57||s.y>space.height(s.a)+1.86)continue
+        if(!s.door&&!s.entity&&!s.shape&&s.h<=1.215&&s.r<=.26)continue
         stamp(s)
       }
     }
@@ -70,9 +76,9 @@ export class Flow{
         if(k>0)a[k]=0
       }
     }
-    for(const s of space.dynamic)if(s.entity!==g.driving&&s.h>.51&&s.y<space.height(s.a)+2.04)stamp(s)
+    for(const s of space.dynamic)if(s.entity!==g.driving&&s.entity!==g.support&&s.h>.51&&s.y<space.height(s.a)+2.04)stamp(s)
     if(this.hasWater)for(let i=0;i<AREA;i++)a[i]|=this.water[i]
-    this.version=g.navVersion;this.target=-1
+    this.version=g.navVersion;this.support=g.support;this.target=-1
   }
   crossesWater(p,q){
     if(!this.hasWater)return false
@@ -84,7 +90,7 @@ export class Flow{
     return false
   }
   update(g,force=false){
-    if(Math.abs(g.p[0]-this.ox-HALF)>11||Math.abs(g.p[1]-this.oz-HALF)>11||g.navVersion!==this.version)this.raster(g)
+    if(Math.abs(g.p[0]-this.ox-HALF)>11||Math.abs(g.p[1]-this.oz-HALF)>11||g.navVersion!==this.version||this.support!==g.support)this.raster(g)
     const target=this.index(streetGoal(g))
     if(target<0||(!force&&(g.time<this.updated||target===this.target)))return
     this.updated=g.time+.17;this.target=target
@@ -118,7 +124,7 @@ export class Flow{
     const origin=index
     // A capsule may stand against a wall while rounding to the blocked
     // cell itself. Find a reachable neighbour on the SAME side of that wall.
-    const clear=q=>!this.crossesWater(p,q)&&(!g||g.space.cast(p,g.space.height(p)+.61,q,g.space.height(q)+.61,.276,g.driving)>.993)
+    const clear=q=>!this.crossesWater(p,q)&&(!g||g.space.cast(p,g.space.height(p)+.61,q,g.space.height(q)+.61,.276,g.driving,true)>.993)
     if(a[index]){
       let score=Infinity
       for(const offset of offsets){
@@ -165,6 +171,7 @@ export class Horde{
   constructor(g){
     this.g=g;this.flow=new Flow();this.bins=new Map();this.pool=[];this.tick=0
     this.contacts=new VehicleContacts()
+    this.climbs=new Climbers()
     this.groups=new Map();this.tangle=0
     this.attackWait=0;this.groan=0;this.noise=null;this.cooldown=0;this.count=0
   }
@@ -243,7 +250,7 @@ export class Horde{
       const k=flow.index(p)
       if(k<0||flow.cost[k]===INF||!g.space.get(p)||g.space.water(p)||g.space.room(p)||g.space.solid(p,g.space.height(p),.41))continue
       if(g.enemies.some(other=>other!==z&&dist2(other.p,p)<1.05))continue
-      delete z.floorY;delete z.flight
+      delete z.floorY;delete z.flight;clearClimb(z)
       z.p=p;z.home=p.slice();z.yaw=heading(sub(g.p,p))
       z.sight=0;z.stuck=0;z.attack=0;z.see=false;z.reroute=false;z.decoy=false
       return true
@@ -275,10 +282,12 @@ export class Horde{
   }
   organize(){
     const g=this.g
+    this.climbs.begin()
     for(const bucket of this.bins.values()){bucket.length=0;this.pool.push(bucket)}
     this.bins.clear()
     for(const z of g.enemies){
       if(z.hp<=0||z.ragdoll)continue
+      if(z.vault||z.support)this.climbs.reserve(z)
       const i=Math.floor((z.p[0]-g.p[0])/CELL),j=Math.floor((z.p[1]-g.p[1])/CELL),k=key(i,j)
       let bucket=this.bins.get(k)
       if(!bucket)this.bins.set(k,bucket=this.pool.pop()||[])
@@ -292,7 +301,8 @@ export class Horde{
       if(!b)continue
       for(let k=0;k<b.length;k++){
         const v=b[k]
-        if(z===v||z.floorY!==undefined&&v.floorY!==undefined&&Math.abs(z.floorY-v.floorY)>1.44)continue
+        if(z===v||v.vault||v.descent||z.floorY!==undefined&&v.floorY!==undefined&&Math.abs(z.floorY-v.floorY)>1.44)continue
+        if((z.support||v.support)&&z.support!==v.support)continue
         const dx=z.p[0]-v.p[0],dy=z.p[1]-v.p[1],d2=dx*dx+dy*dy
         if(d2>=1.04||d2<.000001)continue
         const d=Math.sqrt(d2),w=((1.02-d)**2*8.2+Math.max(0,.68-d)*16)/d
@@ -317,7 +327,7 @@ export class Horde{
       z.memory=(noisy&&this.noise.decoy&&d>3.6?this.noise.p:g.p).slice()
       z.decoy=noisy&&this.noise.decoy&&d>3.6
       if(z.see&&d<12&&g.time>this.groan){
-        this.groan=g.time+1.3+roll(hash(z.id),this.tick)*1.7;g.sound('groan',z.p)
+        this.groan=g.time+1.3+roll(hash(z.id),this.tick)*1.7;g.sound('groan',z.p,1,z.floorY,z)
       }
     }else if(d<3){z.alert=3.6;z.memory=g.p.slice();z.decoy=false}
     else if(z.decoy&&!noisy){z.decoy=false;z.alert=0;z.wander=0}
@@ -343,8 +353,9 @@ export class Horde{
     z.hp-=power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0
     z.push=unit(sub(z.p,helper?.p||g.p))
     z.reaction=null
-    if(!melee)g.sound('hit',z.p)
+    if(!melee)g.sound('hit',z.p,1,z.floorY)
     if(z.hp<=0){
+      if(!g.driving)g.sound('bodyFall',z.p,1,z.floorY,z)
       z.deadTime=g.time;g.killed[z.id]=g.clock;if(helper){
         g.stats.assists=(g.stats.assists||0)+1
         g.message(helper.name+' downed an infected',1.37)
@@ -360,12 +371,8 @@ export class Horde{
   // survivor need a clear view, even at a doorway with the shoulder offset.
   shoot(){
     const g=this.g,id=g.equip.gun,style=guns[id]
-    if(!style||!g.bag[id]||g.attack>0||g.cooldown>0||g.dead||g.driving||g.swimming||g.board||g.flight||g.evading||g.seat||g.vault)return
-    if(!g.bag.ammo){
-      g.message('Out of ammo · returning to hands');delete g.equip.gun
-      return
-    }
-    g.give('ammo',-1);g.cooldown=style.period;g.yaw=g.camYaw
+    if(!style||!spendField(g))return
+    g.cooldown=style.period;g.yaw=g.camYaw
     const height=g.y+(g.crouch?.97:1.37)
     const aim=g.aim||{p:g.p,y:height,axis:[Math.sin(g.camYaw),0,-Math.cos(g.camYaw)]}
     const [ax,ay,az]=aim.axis
@@ -404,7 +411,7 @@ export class Horde{
       const fraction=world.cast(g.p,height,to,y,.04)
       point={p:lerp(g.p,to,fraction),y:mix(height,y,fraction)}
     }
-    g.shotFX={time:g.time,point,hit:!!hits.length,id}
+    g.shotFX={time:g.time,point,hit:!!hits.length,id,focused:g.focus}
     g.sound(id);this.hear(g.p,62,1.18)
   }
   strike(){this.g.melee.start(this.g)}
@@ -432,6 +439,13 @@ export class Horde{
     let count=0,near=Infinity,alerted=0,pressureCount=0,contact=0
     for(const z of g.enemies){
       const tumbling=this.contacts.update(this,z,dt)
+      if(z.vault||z.support||z.descent){
+        if(tumbling)clearClimb(z)
+        else if(this.climbs.step(g,z,dt)){
+          if(z.hp>0){count++;alerted++}
+          continue
+        }
+      }
       if(z.hp<=0){
         if(z.reaction){
           const r=z.reaction
@@ -446,14 +460,15 @@ export class Horde{
         if(!tumbling)z.fall=clamp(z.fall+dt*.78)
         z.speed=0
         if(z.fall===1&&!z.dropped){
-          z.dropped=true;g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p))
+          z.dropped=true;g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p),z.support)
         }
         continue
       }
       count++
       if(tumbling)continue
-      const base=building||z.floorY!==undefined?visitBuilding(g,z,building):null
-      const dz=base||building?g.y-(z.floorY??g.space.height(z.p)):0
+      const base=!z.support&&(building||z.floorY!==undefined)?visitBuilding(g,z,building):null
+      const elevated=g.support||z.support||g.vault
+      const dz=base||building||elevated?g.y-(z.floorY??g.space.height(z.p)):0
       const distance=Math.sqrt(dist2(z.p,g.p)+dz*dz)
       if(distance<5)pressureCount++
       if(distance<1.05&&z.see&&z.stagger<=0)contact+=1
@@ -489,7 +504,7 @@ export class Horde{
         if(indoor)u=unit(sub(indoor,z.p))
         else if(!base&&waypoint&&distance<18&&!z.decoy&&
           g.space.cast(z.p,g.space.height(z.p)+.88,waypoint,building.y+.88,.303)>.994)u=unit(sub(waypoint,z.p))
-        else if(!z.see&&!z.decoy||z.reroute||z.stuck>.32){
+        else if(!z.support&&!(g.support&&distance<5)&&(!z.see&&!z.decoy||z.reroute||z.stuck>.32)){
           const steer=this.flow.toward(z.p,g)
           if(steer&&dist2(g.p,aim)<19**2)u=steer
         }
@@ -497,7 +512,7 @@ export class Horde{
         // speeds when investigating noises or searching the last known spot.
         if(!z.decoy||dist2(z.p,aim)>.9)speed=aim===g.p?PURSUIT_SPEED:Math.min(PURSUIT_SPEED,z.pace*(g.dark?1.14:1))
         if(z.flight&&z.flight.i>=3&&z.flight.i<=6)speed=Math.min(3.06,speed)
-        if(!z.decoy&&distance<1.01)speed=0
+        if(!z.decoy&&distance<1.01&&z.see)speed=0
       }
       const other=friend&&dist2(z.p,friend.p)<1.67**2&&
         Math.abs(friend.y-(z.floorY??g.space.height(z.p)))<1.08&&
@@ -517,11 +532,11 @@ export class Horde{
           if(g.driving)g.damageCar(6)
           else g.bite(z)
         }
-      }else if(z.wait<=0&&z.stagger<=0&&(chase&&distance<1.46&&Math.abs(dz)<1.04||other&&dist2(z.p,friend.p)<1.46**2)){
+      }else if(z.wait<=0&&z.stagger<=0&&(chase&&distance<1.46&&Math.abs(dz)<1.04&&(z.see||g.driving)||other&&dist2(z.p,friend.p)<1.46**2)){
         z.onFriend=!!(other&&distance>dist(z.p,friend.p))
         z.attack=1;z.wait=1.32+roll(hash(z.id),this.tick)*.92
         if(!z.onFriend&&z.see&&g.time>=(this.nextWarning||0)){
-          g.sound('warning',z.p);this.nextWarning=g.time+.381
+          g.sound('warning',z.p,1,z.floorY,z);this.nextWarning=g.time+.381
         }
       }
       z.yaw+=clamp(turn(z.yaw,heading(u)),-5.8*dt,5.8*dt)
@@ -540,9 +555,11 @@ export class Horde{
         const repel=(.885-dist(z.p,friend.p))*8.85
         if(repel>0){const away=unit(sub(z.p,friend.p));side[0]+=repel*away[0];side[1]+=repel*away[1]}
       }
-      if(distance<.91){
+      const sharing=z.support&&z.support===g.support
+      const personal=sharing?.678:.91
+      if(distance<personal){
         const away=unit(sub(z.p,g.p))
-        side[0]+=away[0]*(.91-distance)*9;side[1]+=away[1]*(.91-distance)*9
+        side[0]+=away[0]*(personal-distance)*9;side[1]+=away[1]*(personal-distance)*9
       }
       const pressure=Math.max(0,-(u[0]*side[0]+u[1]*side[1]))
       const drive=speed>0?speed*clamp(1-pressure*.31,.12,1):speed
@@ -556,7 +573,13 @@ export class Horde{
       }
       // The occupied car has already been swept at its current transform.
       // Its coarse navigation proxy refreshes only every fifth tick.
-      let p=g.space.move(z.p,delta,(z.floorY??g.space.height(z.p)),.291,1.6,g.speed>.21?g.driving:null)
+      let p=z.support?deckMove(g.space,z,delta,z.floorY,.291,1.6,sharing&&z.stagger<=0?g.p:null):
+        g.space.move(z.p,delta,(z.floorY??g.space.height(z.p)),.291,1.6,g.speed>.21?g.driving:null)
+      if(chase&&!base&&!z.flight&&!other&&!z.decoy&&speed>0&&distance<35&&!z.descent){
+        const expected=delta[0]*delta[0]+delta[1]*delta[1]
+        const actual=(p[0]-z.p[0])*delta[0]+(p[1]-z.p[1])*delta[1]
+        if(actual<expected*.66&&this.climbs.try(g,z,u,aim))continue
+      }
       if(this.flow.hasWater&&g.space.water(p)){
         const dry=[p[0],z.p[1]],along=[z.p[0],p[1]]
         p=[dry,along].find(q=>!g.space.water(q)&&!g.space.solid(q,g.space.height(q),.291))||z.p
@@ -569,6 +592,7 @@ export class Horde{
         if(z.stuck>.56&&z.wait<=0&&chase){g.bash(z);z.wait=1.02}
       }else z.stuck=Math.max(0,z.stuck-2*dt)
       z.p=p
+      if(z.support)z.floorY=deckFloor(g.space,z)
     }
     this.tangle=decay(this.tangle,clamp((contact-1)*.22,0,.61),8,dt)
     this.count=count;this.nearest=near;this.alerted=alerted;this.pressure=pressureCount

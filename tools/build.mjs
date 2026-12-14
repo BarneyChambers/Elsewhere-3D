@@ -49,10 +49,11 @@ export async function compile(){
   const gear=Object.fromEntries(readdirSync(resolve(root,'assets/gear')).filter(n=>n.endsWith('.glb'))
     .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/gear/'+n)))]))
   const scenery=pack(readFileSync(resolve(root,'assets/scenery.glb')))
-  const data='window.GAME_FILES='+JSON.stringify({images,rigs,cars,gear,scenery,worker:pack(worker),atlas:pack(atlas)})+';'
+  const audio={index:JSON.parse(read('assets/audio/index.json')),action:file('assets/audio/action.mp3'),place:file('assets/audio/place.mp3')}
+  const data='window.GAME_FILES='+JSON.stringify({images,rigs,cars,gear,scenery,audio,worker:pack(worker),atlas:pack(atlas)})+';'
   const html=read('src/shell.html')
     .replace('/*STYLE*/',()=>css).replace('/*GAME*/',()=>data+game.replaceAll('</script','<\\/script'))
-    .replace('<!--THIRD_PARTY-->',()=>'<!--\n'+licenses.replaceAll('--','–')+'\n-->')
+    .replace('<!--THIRD_PARTY-->',()=>'<!--\n'+(licenses+'\n\n'+read('assets/audio/credits.txt')).replaceAll('--','–')+'\n-->')
   mkdirSync(resolve(root,'dist'),{recursive:true})
   const target=resolve(root,process.env.PREVIEW?'dist/preview.html':'dist/Elsewhere 3D.html')
   writeFileSync(target+'.new',html)

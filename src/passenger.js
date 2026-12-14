@@ -61,7 +61,7 @@ export function boardingPartner(g,a,dt){
   }
   if(!a.ride){
     if(!together(g,9.4)||Math.abs(a.y-v.y)>1.61||g.space.cast(a.p,a.y+1,v.p,v.y+1,.129,v.id)<.985)return false
-    a.ride=v.id;a.trail=[];a.attack=0;a.vault=null;a.foe=null;a.board=null
+    a.ride=v.id;a.trail=[];a.attack=0;a.vault=a.support=a.descent=null;a.air=false;a.foe=null;a.board=null
     a.approach=g.horde.pressure<2&&doorRoute(g,a,v)
   }
   if(Math.abs(v.v)>.54){a.approach=null;a.board=null}

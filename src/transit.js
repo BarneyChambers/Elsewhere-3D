@@ -115,7 +115,7 @@ export function canTravel(g,to){
 }
 
 export function finishTrip(g,to){
-  g.advance(to.minutes)
+  g.advance(to.minutes,true)
   g.stamina=clamp(g.stamina+to.minutes*1.4,0,g.staminaLimit)
   g.stats.transit=(g.stats.transit||0)+to.metres
   g.stats.journeys=(g.stats.journeys||0)+1

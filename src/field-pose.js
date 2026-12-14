@@ -2,11 +2,13 @@ import {Vector3 as V,Quaternion as Q,Euler} from 'three'
 import {clamp,decay,mix} from './geo.js'
 import {guns} from './field-kit.js'
 import {reach} from './grip.js'
+import {heldProp} from './field-state.js'
+import {dryResponse,recoil,reloadMotion} from './field-motion.js'
 
 const pos=joint=>new V().setFromMatrixPosition(joint.matrixWorld)
 const rot=joint=>new Q().setFromRotationMatrix(joint.matrixWorld)
 const q=(x,y,z)=>new Q().setFromEuler(new Euler(x,y,z,'YXZ'))
-export const visibleProp=g=>!!g.equip.gun&&!g.dead&&!g.flight&&!g.driving&&!g.board&&!g.swimming&&!g.vault&&!g.seat&&!g.evading&&!g.attack
+export const visibleProp=g=>heldProp(g)&&!g.air&&!g.climbing
 
 // A locomotion-independent upper-body layer from the same retargeted
 // library as the walk cycle. Sample once per frame, after restoring the
@@ -24,18 +26,21 @@ export class FieldPose{
     this.position=new V();this.rotation=new Q()
     this.reset()
   }
-  reset(){this.raise=0;this.blend=0;this.show=false;this.lift=0}
+  reset(){this.raise=0;this.blend=0;this.show=false;this.lift=0;this.cycle=reloadMotion()}
   layer(actor,g,dt){
     const held=visibleProp(g)&&!actor.motion&&!g.interaction
     const age=g.shotFX?g.time-g.shotFX.time:Infinity
     const style=guns[g.shotFX?.id]
-    const hit=held&&age<(style?.period??0)
+    const kick=recoil(g),busy=held&&g.reload
+    const hit=held&&age<(style?.period??0)&&!busy
     this.show=!!held
     this.blend=decay(this.blend,held?1:0,held?22:23,dt)
-    this.raise=decay(this.raise,held&&(g.focus||age<.57)?1:0,hit?60:14,dt)
-    this.lift=hit?Math.sin(clamp(age/.16)*Math.PI)*Math.exp(-age*7)*(style?.weight||1):0
+    this.raise=decay(this.raise,held&&(g.focus||age<.57||busy)?1:0,hit?60:15,dt)
+    this.lift=(kick?.hand||0)+.17*dryResponse(g)
+    this.sway=(kick?.yaw||0)
+    this.cycle=reloadMotion(busy?busy.progress:0)
     if(this.blend<.001)return false
-    const clip=this.clips[hit?2:g.focus?1:0]
+    const clip=this.clips[hit?2:g.focus||busy?1:0]
     const at=hit?age/style.period*clip.duration:actor.time%clip.duration
     const sample=new Q()
     const base=actor.hips.quaternion.clone().invert().multiply(sample.fromArray(clip.hips.sample.evaluate(at)))
@@ -45,7 +50,10 @@ export class FieldPose{
       if(joint===actor.lowerBack)sample.premultiply(base)
       joint.quaternion.slerp(sample,this.blend)
     }
-    actor.chest.rotateX((clamp(g.pitch,-.68,.78)*this.raise*.54+.12*(1-this.raise))*this.blend)
+    const cycle=this.cycle
+    actor.chest.rotateX((clamp(g.pitch,-.68,.78)*this.raise*.54*(1-.73*cycle.lower)+.12*(1-this.raise)-.1*(kick?.body||0)+.086*cycle.travel)*this.blend)
+    actor.chest.rotateY((.14*cycle.sweep-this.sway)*this.blend)
+    actor.head.rotateX(.242*cycle.lower*this.blend)
     return held
   }
   // Pin the painted prop between the two animated palms. Use the same
@@ -56,18 +64,19 @@ export class FieldPose{
     root.updateMatrixWorld(true)
     const [left,right]=driver.arms
     const local=(x,y,z)=>new V(x,y,z).applyQuaternion(root.quaternion)
-    const action=this.raise,rest=1-action,t=this.lift
+    const action=this.raise,rest=1-action,t=this.lift,r=this.cycle
     const sway=Math.sin(actor.phase)*actor.move
-    const pitch=rest*(small?.92:.51)+action*clamp(g.pitch,-.85,.94)-t*.18
-    this.rotation.copy(root.quaternion).multiply(q(pitch,rest*(small?-.04:.61)+sway*.016,rest*.08))
+    const pitch=mix(rest*(small?.92:.51)+action*clamp(g.pitch,-.95,1.08),.034,r.lower)-t*(small?.33:.225)-r.bounce*.124
+    this.rotation.copy(root.quaternion).multiply(q(pitch,rest*(small?-.04:.61)+sway*.016+r.turn*.55-this.sway,rest*.08+r.turn*.44+this.sway))
     const mid=pos(right.upper).lerp(pos(left.upper),.5)
     const reachZ=small?.466:.285
-    const forward=new V(0,0,reachZ-.054*t).applyQuaternion(this.rotation)
-    const at=this.position.copy(mid).add(local(small?-.095:-.142,.034*action-.039*rest+.009*sway,rest*(small?.057:.078))).add(forward)
+    const forward=new V(0,0,reachZ-.099*t-(small?.18:.053)*r.lower).applyQuaternion(this.rotation)
+    const at=this.position.copy(mid).add(local((small?-.095:-.142)-.056*r.turn,
+      .034*action-.039*rest+.009*sway-.123*r.lower-.033*r.bounce,rest*(small?.057:.078)+.09*r.turn)).add(forward)
     const point=at.clone()
     const set=(hand,center,support)=>{
       const side=hand.side
-      const swing=support?q(.064,.142,.482):q(-.08,.201,.084)
+      const swing=support?q(.064+.49*r.travel,.142+.58*r.clasp,.482-.86*r.sweep):q(-.08,.201,.084)
       const orientation=this.rotation.clone().multiply(swing).multiply(q(0,-Math.PI/2,0)).multiply(hand.offset)
       const target=center.clone().sub(hand.palm.clone().applyQuaternion(orientation))
       if(this.blend<.995)target.lerp(pos(hand.hand),1-this.blend)
@@ -80,8 +89,13 @@ export class FieldPose{
     // If the requested pose exceeds the arm length, the prop follows the
     // hand. This also handles entering and leaving a pose mid-stride.
     at.copy(set(right,point,false))
-    const other=(small?new V(.04,-.015,.002):new V(.008,.002,g.equip.gun==='grouse'?.192:.188)).applyQuaternion(this.rotation).add(at)
+    const other=(small?new V(.015,-.024,.015):new V(.002,-.004,g.equip.gun==='grouse'?.192:.188)).applyQuaternion(this.rotation).add(at)
+    if(r.lower>0){
+      other.lerp(mid.clone().add(local(.235,-.427,.127)),r.travel)
+      other.add(local(.079*r.sweep,-.046*r.sweep+.034*r.bounce,.052*r.sweep))
+      other.lerp(at.clone().add(local(.058,-.033+.055*r.bounce,.045)),r.clasp)
+    }
     set(left,other,true)
-    actor.bend.set(mix(actor.bend.x,.81,this.blend),mix(actor.bend.y,.89,this.blend))
+    actor.bend.set(mix(actor.bend.x,.81-r.travel*.48-r.sweep*.16,this.blend),mix(actor.bend.y,.89,this.blend))
   }
 }

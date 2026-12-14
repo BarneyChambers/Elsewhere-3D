@@ -1,5 +1,6 @@
 import {tile,tileKey,tileAt,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir} from './geo.js'
 import {upperRoom} from './interior.js'
+import {platform} from './vehicle-surface.js'
 import {stairHeight,storey,inWell} from './stairs.js'
 import {shoreMask} from './shore.js'
 const cellSize=8
@@ -16,6 +17,8 @@ export class Space{
     this.sectors=new Map()
     this.cells=new Map()
     this.dynamic=[]
+    this.decks=new Map()
+    this.dynamicDecks=[]
     this.floors=new WeakMap()
     this.open=new Set()
     this.blocked=new Set()
@@ -25,6 +28,7 @@ export class Space{
   add(d){
     if(this.sectors.has(d.key))this.remove(d.key)
     this.sectors.set(d.key,d)
+    for(const v of d.wrecks)this.decks.set(v.id,platform(v,true))
     d.cells=new Set()
     for(const base of d.rooms)base.owner=d.key
     this.index(d,d.solids)
@@ -60,6 +64,7 @@ export class Space{
       if(keep.length)this.cells.set(id,keep)
       else this.cells.delete(id)
     }
+    for(const v of old.wrecks)this.decks.delete(v.id)
     this.sectors.delete(k)
   }
   height(p){
@@ -146,11 +151,25 @@ export class Space{
         if(fn(s))return true
       }
     }
-    for(let k=0;k<this.dynamic.length;k++)if(fn(this.dynamic[k]))return true
+    for(let k=0;k<this.dynamic.length;k++){
+      const s=this.dynamic[k]
+      if(s.x0>p[0]+r||s.x1<p[0]-r||s.z0>p[1]+r||s.z1<p[1]-r)continue
+      if(fn(s))return true
+    }
     return false
   }
   solid(p,y,r=.32,h=1.68,ignore){
-    return this.each(p,r,s=>(!ignore||s.entity!==ignore)&&s.y<y+h&&s.y+s.h>y+.02&&segDist2(p,s.a,s.b)<(r+s.r)**2)
+    // Four thin sides enclose a car. A spawn, noclip landing or save
+    // recovery can lie inside the box without touching any of its sides.
+    const search=this.decks.size?Math.max(1,r):r
+    return this.each(p,search,s=>{
+      if(ignore&&s.entity===ignore||s.y>=y+h||s.y+s.h<=y+.02)return false
+      if(segDist2(p,s.a,s.b)<(r+s.r)**2)return true
+      const deck=s.entity&&this.decks.get(s.entity)
+      if(!deck)return false
+      const {v}=deck,dx=p[0]-v.p[0],dz=p[1]-v.p[1]
+      return Math.abs(dx*v.u[0]+dz*v.u[1])<2.23&&Math.abs(dz*v.u[0]-dx*v.u[1])<.965
+    })
   }
   // Discrete sweeps with a step smaller than the radius prevent tunnelling
   // at low FPS. Resolve against closest points, retaining tangential velocity.
@@ -176,7 +195,7 @@ export class Space{
     }
     return q
   }
-  cast(p,y,q,z,r=.11,ignore){
+  cast(p,y,q,z,r=.11,ignore,acrossFences=false){
     // Segment vs a capsule, with vertical interpolation of sight line height.
     const dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
     let slab=1
@@ -201,7 +220,7 @@ export class Space{
       if(h>s.y-r&&h<s.y+s.h+r)hit=t
     }
     this.each(lerp(p,q,.5),len*.5+r+.02,s=>{
-      if(ignore&&s.entity===ignore)return
+      if(ignore&&s.entity===ignore||acrossFences&&s.fence)return
       if(Math.max(y,z)<s.y-r||Math.min(y,z)>s.y+s.h+r)return
       const radius=s.r+r
       const ax=s.a[0]-p[0],az=s.a[1]-p[1],bx=s.b[0]-p[0],bz=s.b[1]-p[1]
@@ -244,10 +263,21 @@ export class Space{
   }
   setDynamic(list){
     this.dynamic=[]
+    for(const id of this.dynamicDecks)this.decks.delete(id)
+    this.dynamicDecks.length=0
     for(const item of list){
+      if(item.vehicle){
+        this.decks.set(item.id,platform(item.vehicle))
+        this.dynamicDecks.push(item.id)
+      }
       const {p,u,w,d,y,h}=item
       const ps=rect(p,u,w,d)
-      for(let j=0;j<4;j++)this.dynamic.push({a:ps[j],b:ps[(j+1)%4],r:.05,y,h,entity:item.id})
+      for(let j=0;j<4;j++){
+        const a=ps[j],b=ps[(j+1)%4]
+        this.dynamic.push({a,b,r:.05,y,h,entity:item.id,
+          x0:Math.min(a[0],b[0])-.05,x1:Math.max(a[0],b[0])+.05,
+          z0:Math.min(a[1],b[1])-.05,z1:Math.max(a[1],b[1])+.05})
+      }
     }
   }
 }

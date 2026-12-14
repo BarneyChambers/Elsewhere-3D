@@ -171,6 +171,8 @@ test('expiry survives container, ground and save transfers, including spoilage w
 test('rest never heals a lethal depletion and spending a relay item returns the mission to collection',()=>{
   const g=world()
   g.health=1;g.food=g.water=0;g.sleep(240)
+  assert.equal(g.health,1)
+  g.advance(3);g.sleep(240)
   assert.equal(g.health,0)
   const h=world()
   h.readyAtSpawn()

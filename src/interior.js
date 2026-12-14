@@ -162,7 +162,7 @@ export function planRoom(tile,f,room,e){
     const {type,p,h}=piece,key=id+'/interior/'+i++
     if(piece===shelf)continue
     if(type==='bed'){
-      tile.fixtures.push({id:key,p,y:floor+h,type:'bed',name:'Rest in bed'})
+      tile.fixtures.push({id:key,p,y:floor+h,type:'bed',name:'Sleep 4 hours'})
     }else if(type==='couch'||type==='sofa'||type==='armchair'){
       const arm=type==='armchair'
       tile.fixtures.push({id:key,p,y:floor+(arm?.44:.546),floor,type:'seat',

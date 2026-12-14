@@ -1,4 +1,6 @@
 import {gunIds,guns} from './field-kit.js'
+import {reserve} from './field-state.js'
+import {recoil} from './field-motion.js'
 import {stamp} from './inventory-art.js'
 import {icon,esc,button} from './icons.js'
 import {dist,sub,turn,heading,clamp,add,random,pad2,readableDistance,hash} from './geo.js'
@@ -63,7 +65,8 @@ const needs=[['food','food'],['water','drop'],['energy','energy'],['warmth','war
 const pct=n=>Math.round(clamp(n,0,100))
 function combatSight(g){
   if(g.driving||g.seat)return 'hide'
-  if(g.equip.gun)return 'range '+g.equip.gun+(g.shotFX?.hit&&g.time-g.shotFX.time<.17?' hit':'')
+  if(g.equip.gun)return 'range '+g.equip.gun+(g.firstPerson?' eye':g.focus?' shoulder':'')+
+    (g.reload?' refilling':g.shotFX?.hit&&g.time-g.shotFX.time<.17?' hit':!g.loaded[g.equip.gun]?' spent':'')
   if(g.melee?.counter?.until>g.time)return 'counter'
   const hit=g.melee?.event
   if(hit&&g.time-hit.at<.145)return hit.kind==='guard'?'guarded':hit.down?'struck down':'struck'
@@ -73,15 +76,19 @@ function kitBar(g){
   const active=g.equip.gun
   let html=''
   for(const [i,id] of gunIds.entries())if(g.bag[id]){
-    html+='<span class="slot fieldItem '+(id===active?'active':'')+'"><b>'+(i+6)+'</b>'+stamp(id)+'</span>'
+    html+='<span class="slot fieldItem '+(id===active?'active':'')+'"><b>'+(i+6)+'</b>'+stamp(id)+'<em>'+g.loaded[id]+'</em></span>'
   }
   if(!html)return ''
-  return '<div class="kitRow">'+html+'<span class="kitCount '+(!g.bag.ammo?'bad':'')+'">'+stamp('ammo')+(g.bag.ammo||0)+'</span>'+
-    (active?'<div class="kitTitle">'+guns[active].name+' &nbsp; <kbd>X</kbd></div>':'')+'</div>'
+  const spare=reserve(g),ready=g.loaded[active]
+  const count=active?'<strong>'+ready+'</strong><span> / '+spare+'</span>':(g.bag.ammo||0)
+  const state=g.reload?'Reloading':!ready&&spare?'Reload <kbd>R</kbd>':!ready?'Empty':g.firstPerson?'First person':g.focus?'Shoulder':''
+  return '<div class="kitRow">'+html+'<span class="kitCount '+(!g.bag.ammo?'bad':'')+'">'+(active?'':stamp('ammo'))+
+    '<span>'+count+(active?'<small>Ready / Spare</small>':'')+'</span></span>'+
+    (active?'<div class="kitTitle">'+guns[active].name+(state?' &nbsp; · &nbsp; <b>'+state+'</b>':'')+'</div>':'')+'</div>'
 }
 function helpKeys(g){
   if(g.driving)return '<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake <kbd>Space</kbd></div><div>Get out <kbd>E</kbd></div>'
-  if(g.equip.gun)return '<div>Hands <kbd>X</kbd></div><div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div>'
+  if(g.equip.gun)return '<div>'+(g.firstPerson?'Leave view':'First person')+' <kbd>Tap RMB</kbd></div><div>Shoulder <kbd>Hold RMB</kbd></div><div>Reload <kbd>R</kbd></div><div>Hands <kbd>X</kbd></div>'
   if(!g.equip.gun&&(g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){
     const dodge=g.focus?'Dodge <kbd>Space</kbd>':'Guard <kbd>Y</kbd>'
     return '<div>Strike <kbd>T</kbd></div><div>Shove <kbd>Shift T</kbd></div><div>'+dodge+'</div>'
@@ -108,13 +115,16 @@ export function drawHud(g,view,settings,metrics){
       needs.map(([k,i])=>`<div class="need ${g[k]<26?'bad':''}">${icon(i,20)}<i><b style="width:${pct(g[k])}%"></b></i></div>`).join(''))
     update('hotbar',g.driving?`<div class="action">${icon('car')} ${Math.round(g.speed*3.6)} km/h &nbsp; ${icon('fuel')} ${pct(g.vehicles[g.driving].fuel)}% &nbsp; ${icon('craft')} ${pct(g.vehicles[g.driving].hp)}%</div>`:
       hotkeys.map((k,i)=>`<span class="slot ${i===4&&g.torch?'active':''}" style="opacity:${i!==4&&!g.bag[k]?'.48':'1'}"><b>${i+1}</b>${stamp(k)}<em>${i===4?pct(g.charge)+'%':g.bag[k]||'0'}</em></span>`).join('')+kitBar(g))
-    $('reticle').className=combatSight(g)
+    const mark=$('reticle')
+    mark.className=combatSight(g)
+    mark.style.setProperty('--rise',Math.round((recoil(g)?.spread||0)*17)+'px')
+    if(g.reload)mark.style.setProperty('--progress',pct(g.reload.progress*100)+'%')
     update('hints',settings.hints?helpKeys(g):'')
-    update('context',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?'Crouched':'',g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · R to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
+    update('context',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?'Crouched':'',g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun?'Shift R':'R')+' to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
     const interact=g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
     const riposte=g.melee?.counter?.until>g.time&&settings.hints
     const boot=g.prompt?.action==='car'?'<kbd>O</kbd> Boot':''
-    const vault=g.seat?.phase==='idle'?'<kbd>Space</kbd> Rest 30 min':g.vaultHint?'<kbd>Space</kbd> Vault':''
+    const vault=g.seat?.phase==='idle'?'<kbd>Space</kbd> Rest 30 min':g.vaultHint?'<kbd>Space</kbd> '+g.vaultLabel:''
     $('prompts').classList.toggle('seated',!!g.seat)
     update('prompts',riposte?'<div class="action parry">Counter <kbd>Click</kbd> / <kbd>T</kbd></div>':g.interaction||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
   }
@@ -134,12 +144,12 @@ export function drawHud(g,view,settings,metrics){
   else if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
   else if(obj.p)mark(obj.p,g.space.height(obj.p)+(obj.p===g.mission?.tower?5:2.22),'','signal',true)
   if(g.lure&&g.lure.until>g.time)mark(g.lure.p,g.space.height(g.lure.p)+1.1,'','sound')
-  if(!g.flight&&!g.driving)for(const car of Object.values(g.vehicles)){
+  if(!g.flight&&!g.driving&&!g.firstPerson)for(const car of Object.values(g.vehicles)){
     const d=dist(g.p,car.p)
     if(d>3.3&&d<(g.focus?44:15)&&g.space.cast(g.p,g.y+1.42,car.p,car.y+1.74,.03,car.id)>.98)
       mark(car.p,car.y+2.17,'waypoint','car')
   }
-  if(!g.flight&&!g.driving)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
+  if(!g.flight&&!g.driving&&!g.firstPerson)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
     if(f.room&&g.room?.id!==f.room||g.cache[f.id]&&!Object.keys(g.cache[f.id]).length)continue
     const v=view.project(f.p,f.y+.19)
     if(v&&v.x>.02&&v.x<.98&&v.y>.1&&v.y<.87&&g.space.cast(g.p,g.y+1.25,f.p,f.y+.32,.025)>1-.59/v.d)

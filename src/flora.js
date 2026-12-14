@@ -1,6 +1,6 @@
 import {rock} from './talus.js'
 import { T,plus,norm,cross3,minus } from './mesh.js'
-import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,TAU,noise,inShape,inside,segments,segDist2,width,water,street,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
+import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,TAU,noise,inShape,inside,segments,segDist2,width,water,street,vergeWalk,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
 
 // Trim foliage to neighbouring footprints while retaining the mapped trunk.
 function clearance(tile,p,max){
@@ -23,7 +23,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
   const m=tile.base,n=tile.near
   const r=random(hash(id,tile.seed))
   const y=tile.h(p),h=size||r(6,13),rad=clamp(h*r(.012,.026),.079,.46)
-  const white=r()<.36,ever=mode==='pine',bare=!ever&&(mode==='bare'||r()<.105)
+  const white=r()<.18&&mode!=='pine',ever=mode==='pine',bare=!ever&&(mode==='bare'||r()<.105)
   const bark=white?0xb4ada0:r.pick([0x655240,0x5e5747,0x716358,0x544539,0x4e463c])
   const tint=ever?0x525c40:tile.env.biome==='rainforest'?0x628043:r.pick([0xab5830,0xcc762d,0x976038,0xcb8d3d,0xb59841,0x797830,0xb28137,0x9e8041,0x7c7736])
   const gap=clearance(tile,p,h*.81)
@@ -98,7 +98,7 @@ export function vegetation(tile,treesOnly=null){
   const layers=fs.filter(f=>f.kind==='area'&&(f.tags.landuse||f.tags.natural||f.tags.leisure))
   const paths=[]
   for(const f of fs)if(f.kind==='line'&&(f.tags.highway||f.tags.railway||f.tags.waterway||f.tags.aeroway)){
-    const gap=width(f.tags)/2+(street(f.tags)?2.31:.56)
+    const gap=width(f.tags)/2+(vergeWalk(f.tags)?2.31:street(f.tags)?1.26:.56)
     segments(f,pad(tile.box,gap+4),(a,b,u,v,s,e)=>paths.push([add(a,u,s),add(a,u,e),gap*gap]))
   }
   const needles=['taiga','tundra','upland','alpine'].includes(env.biome)

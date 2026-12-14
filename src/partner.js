@@ -4,7 +4,8 @@ import {inWell} from './stairs.js'
 import {boardingPartner} from './passenger.js'
 import {settle} from './company.js'
 import {depthAt} from './swim.js'
-import {planVault,vaultStep} from './traversal.js'
+import {planVault,travelFrame} from './traversal.js'
+import {deckMove,deckFloor,dropFrame} from './mantle.js'
 
 // Keep short, height-aware breadcrumbs on the survivor's *actual* trail.
 // This makes a sharp turn through a doorway or a stair landing replayable
@@ -28,7 +29,8 @@ function record(g,a){
 function pursue(g,a,d,room){
   const trail=a.trail
   const inside=room||g.room
-  const direct=d<11&&visible(g,a,g.p,g.y)
+  if(a.support&&a.support!==g.support&&!g.vault)return {p:g.p,stop:.03}
+  const direct=(!a.support&&!g.support||a.support===g.support)&&d<11&&visible(g,a,g.p,g.y)
   if(direct){
     if(trail.length>12)trail.splice(0,trail.length-12)
     if(!inside&&!g.swimming&&g.speed>.44&&!g.seat&&!a.immersion){
@@ -51,7 +53,7 @@ function pursue(g,a,d,room){
     if(i>0)trail.splice(0,i)
     if(dist2(t.p,a.p)<.14**2){
       if(t.over){
-        const vault=planVault(g.space,a.p,a.y,t.over)
+        const vault=planVault(g.space,a.p,a.y,t.over,a.support,g.support&&g.p)
         if(vault){a.vault=vault;trail.shift();return}
       }else if(trail.length>1)trail.shift()
       else return
@@ -113,10 +115,10 @@ export function updatePartner(g,dt){
     a.speed=0;return
   }
   if(a.follow&&!g.driving)record(g,a)
-  if(a.vault){
-    a.stats={distance:0};a.footfall=()=>{}
-    vaultStep(a,dt)
-    delete a.footfall;delete a.stats
+  if(a.vault||a.descent){
+    const {distance,y}=a.vault?travelFrame(a,dt):dropFrame(a,dt)
+    a.y=y;a.speed=distance/dt;a.velocity=[0,0]
+    if(!a.vault&&!a.descent)g.sound(a.support?'roof':'step',a.p,.38,a.y)
     return
   }
   if(g.tick%7===0)settle(g)
@@ -138,7 +140,9 @@ export function updatePartner(g,dt){
     a.yaw+=clamp(turn(a.yaw,yaw),-8*dt,8*dt)
   }
   const movement=speed?unit(sub(next.p,a.p)):[0,0]
-  const dest=g.space.move(a.p,add([0,0],movement,speed*dt),a.y,.29,g.crouch?1.26:1.65)
+  const delta=add([0,0],movement,speed*dt),h=g.crouch?1.26:1.65
+  const dest=a.support?deckMove(g.space,a,delta,a.y,.29,h,a.support===g.support?g.p:null):
+    g.space.move(a.p,delta,a.y,.29,h)
   a.velocity=sub(dest,a.p).map(k=>k/dt)
   a.speed=Math.hypot(...a.velocity)
   const waiting=a.follow&&!guard&&!a.attack&&d>3.64&&a.speed<.09&&a.stagger<=0
@@ -150,7 +154,7 @@ export function updatePartner(g,dt){
     if(a.immersion<.002)a.immersion=0
     a.damp=Math.min(1,Math.max(a.damp,a.immersion*1.62))
   }
-  a.y=decay(a.y,g.space.ground(a.p,a.y)-a.immersion*.89,27,dt)
+  a.y=a.support?deckFloor(g.space,a):decay(a.y,g.space.ground(a.p,a.y)-a.immersion*.89,27,dt)
   a.damp=decay(a.damp,0,.069,dt)
 }
 
@@ -164,7 +168,7 @@ export function companionPose(g,a){
     horde:{alerted:a.foe?1:0,nearest:a.foe?dist(a.p,a.foe):Infinity},
     rain:g.rain,degrees:g.degrees,equip:{},swimming:a.immersion>.28,crouch:down||a.follow&&g.crouch,
     talking:talking&&!down,down,prompt:{action:a.foe?'guard':'partner',item:{p:a.foe||g.p}},
-    footfall:(p,side)=>g.footfall.call({room:g.space.room(p,a.y),space:g.space,time:g.time,yaw:a.yaw,
+    footfall:(p,side)=>g.footfall.call({support:a.support,y:a.y,room:g.space.room(p,a.y),space:g.space,time:g.time,yaw:a.yaw,
       wet:g.wet,packSnow:g.packSnow,tracks:g.tracks,speed:a.speed,sound:(kind,q)=>g.sound(kind,q,.38)},p,side)
   }
 }

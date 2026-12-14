@@ -170,7 +170,7 @@ export class Land {
 export function transferList(d){
   const result=[d.heights.buffer,d.base.data.buffer,d.base.indices.buffer,d.near.data.buffer,d.near.indices.buffer,d.glass.data.buffer,d.glass.indices.buffer]
   if(d.shore)result.push(d.shore.buffer)
-  if(d.mask)result.push(d.mask)
+  if(d.mask)result.push(d.mask.buffer)
   return result
 }
 

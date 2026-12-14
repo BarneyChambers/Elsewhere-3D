@@ -143,24 +143,25 @@ export function inventory(app){
     g.order=layout.order
     const [cmd,k,id]=key.split(':'),before=g.messages.at(-1)
     const f=sources[Number(k)]?.f
-    if(cmd==='pick')app.selected=k
+    if(cmd==='pick'){app.selected=k;g.sound('ui',null,.76)}
     if(cmd==='use'){
-      if(!canUse(items[k])){notify(items[k].note);return}
+      if(!canUse(items[k])){notify(items[k].note);g.sound('deny');return}
       const result=g.use(k)
+      if(!result)g.sound('deny')
       if(result&&items[k].place){app.resume();return}
     }
     if(cmd==='drop'||cmd==='stack')g.drop(k,cmd==='stack'?count??Math.min(stackSize(k),g.bag[k]):1)
-    if(cmd==='all')collectNearby(g)
+    if(cmd==='all'&&!collectNearby(g))g.sound('deny')
     if((cmd==='take'||cmd==='wear')&&f){
       const n=one?1:sources[k].bag[id]
       if(takeNearby(g,f.id,id,n,cmd==='wear')){
         app.selected=id
         if(cmd==='take'&&cell!==undefined)placeStack(g,id,cell)
-      }
+      }else g.sound('deny')
     }
     if(cmd==='deposit'&&f?.storage&&selected){
       g.reveal(f)
-      g.transfer(f,selected,1,true)
+      if(!g.transfer(f,selected,1,true))g.sound('deny')
     }
     if(app.panelId!=='pack')return
     if(cmd!=='pick'){app.packChanged=true;g.order=packing(g).order}
@@ -229,14 +230,18 @@ export function inventory(app){
       if(target.zone==='drop')perform(e.shiftKey?'drop:'+held:'stack:'+held,false,undefined,count)
       if(target.zone==='store'){
         const f=sources[target.source]?.f
-        if(f?.storage){g.reveal(f);g.transfer(f,held,e.shiftKey?1:count??Math.min(g.bag[held],stackSize(held)),true);app.packChanged=true;inventory(app);notify(g.messages.at(-1)?.text||'')}
+        if(f?.storage){
+          g.reveal(f)
+          if(!g.transfer(f,held,e.shiftKey?1:count??Math.min(g.bag[held],stackSize(held)),true))g.sound('deny')
+          app.packChanged=true;inventory(app);notify(g.messages.at(-1)?.text||'')
+        }
       }
       if(target.zone==='wear'&&items[held]?.slot&&g.equip[items[held].slot]!==held)perform('use:'+held)
       if(target.zone==='pack'){
         const slot=items[held]?.slot
         if(slot&&g.equip[slot]===held&&storedCount(held,g.bag,g.equip)===0)perform('use:'+held)
         else{
-          if(placeStack(g,held,cell,source))app.packChanged=true
+          if(placeStack(g,held,cell,source)){app.packChanged=true;g.sound('moveItem')}
           app.selected=held;inventory(app)
         }
       }

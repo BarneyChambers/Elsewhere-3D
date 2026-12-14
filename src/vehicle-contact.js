@@ -117,7 +117,7 @@ export class VehicleContacts{
         v.v*=.967
         g.speed=Math.abs(v.v)
         if(g.time>=(this.soundAt||0)){
-          g.sound('crash',z.p,clamp(.19+hit.speed*.029,.26,.69))
+          g.sound('runover',z.p,clamp(.31+hit.speed*.041,.37,.96))
           this.soundAt=g.time+.126
         }
         dt*=Math.max(.12,1-hit.t)

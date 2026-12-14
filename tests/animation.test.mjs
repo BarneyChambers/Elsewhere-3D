@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {bake,rows,library} from '../src/crowd.js'
+import {roofAt} from '../src/vehicle-surface.js'
 import {Matrix4,Quaternion} from 'three'
 import {cabins} from '../src/cabin.js'
 import {onStair,stairHeight} from '../src/stairs.js'
@@ -411,6 +412,39 @@ for(const name of Object.keys(outfits)){
     }
   })
 }
+test('each survivor plants a hand on the van lip and both boots clear it after a coordinate rebase',async()=>{
+  const dt=1/60
+  for(const name of Object.keys(outfits)){
+    const actor=await rig(name),t=flat()
+    t.vehicles.push({id:'van',p:[0,-1.62],yaw:Math.PI/2,model:2,y:0})
+    const g=world({mode:'explore',outfit:name},t)
+    for(let i=0;i<31;i++)pose(actor,g,{},i)
+    advance(g,dt,{jump:true})
+    const plan=g.vault,deck=g.space.decks.get(plan.support)
+    let closest=Infinity,lowest=Infinity
+    for(let i=0;i<100&&g.vault;i++){
+      const shift=i<10?0:128
+      actor.root.position.set(g.p[0]+shift,g.y,g.p[1])
+      actor.pose(g,g.time,dt);actor.root.updateMatrixWorld(true)
+      for(const arm of actor.driver.arms){
+        const point=arm.palm.clone().applyMatrix4(arm.hand.matrixWorld)
+        const goal=new Vector3(plan.ledge[0]+shift+.203*arm.side,plan.top+.022,plan.ledge[1])
+        closest=Math.min(closest,point.distanceTo(goal))
+      }
+      for(const leg of actor.feet.legs)for(const j of leg.indices){
+        const m=actor.mesh,v=new Vector3().fromBufferAttribute(m.geometry.attributes.position,j)
+        m.applyBoneTransform(j,v).applyMatrix4(m.matrixWorld)
+        const q=roofAt(g.space,deck,[v.x-shift,v.z])
+        if(Math.abs(q.z)<.79)lowest=Math.min(lowest,v.y-q.y)
+      }
+      advance(g,dt)
+    }
+    assert.equal(g.support,'van')
+    assert(closest<.094,name+' hand missed the lip by '+closest)
+    assert(lowest>-.031&&lowest<.045,name+' boot clearance was '+lowest)
+  }
+})
+
 test('three pursuit styles use directed gaze and seamless foot cycles on every crowd rig',async()=>{
   const samples=37
   assert(rows*library.length<=2048)
@@ -423,6 +457,13 @@ test('three pursuit styles use directed gaze and seamless foot cycles on every c
     bake({root,mesh,animations},i,atlas)
     const frame=(clip,j)=>((i*rows+clip*samples+j)*joints.length)*16
     assert(atlas.every(Number.isFinite))
+    assert(animations.some(a=>a.name==='ClimbUp_1m'))
+    const stride=joints.length*16
+    const takeoff=((i+1)*rows-19)*stride
+    const knee=joints.findIndex(b=>b.name==='LeftLeg')*16
+    const start=new Matrix4().fromArray(atlas,takeoff+knee)
+    const lift=new Matrix4().fromArray(atlas,takeoff+knee+stride*8)
+    assert(start.elements.some((value,index)=>Math.abs(value-lift.elements[index])>.19))
     for(const clip of [1,2,3,7,8,9,10,11,12]){
       const initial=frame(clip,0),end=frame(clip,samples-1)
       for(let n=0;n<16*joints.length;n++)assert(Math.abs(atlas[initial+n]-atlas[end+n])<.00005)

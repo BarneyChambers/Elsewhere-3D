@@ -5,7 +5,9 @@ import {carDoors} from './boarding.js'
 import {carRotation} from './driver.js'
 import {cabins} from './cabin.js'
 import {compressed} from './files.js'
-import {dist2,hash,add,normal,clamp} from './geo.js'
+import {dist2,hash} from './geo.js'
+import {suspension} from './vehicle-surface.js'
+export {suspension}
 
 const names=['rusty-abandoned-car','rusty-abandoned-suv','rusty-old-pickup-truck','rusty-old-van',
   '1990s-family-sedan','1980s-boxy-station-wagon','compact-cargo-van','compact-pickup-truck']
@@ -67,22 +69,6 @@ async function vehicleType(name,view){
     view.scene.add(mesh)
     return mesh
   })
-}
-// Plane of best fit through the four tyre contact points, correcting for
-// asymmetric wheelbase. A hub can straddle a still-streaming neighbour.
-export function suspension(space,v,fit){
-  const [rear,front]=fit.axle,width=fit.z-.11
-  const side=normal(v.u)
-  const elevation=(x,z)=>{
-    const p=add(add(v.p,v.u,x),side,z)
-    return space.get(p)?space.height(p):v.y
-  }
-  const a=elevation(rear,-width),b=elevation(rear,width)
-  const c=elevation(front,-width),d=elevation(front,width)
-  const rise=(c+d-a-b)*.5/(front-rear)
-  v.pitch=clamp(Math.atan(rise),-.43,.43)
-  v.bank=clamp(Math.atan((a-b+c-d)*.25/width*Math.cos(v.pitch)),-.32,.32)
-  v.ride=clamp((a+b+c+d)*.25-rise*(front+rear)*.5-v.y,-.36,.36)-.013
 }
 export class Fleet{
   async init(view){

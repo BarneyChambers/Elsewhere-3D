@@ -1,11 +1,12 @@
 import {clamp,mix,GRID,HALF,SIZE,centroid,dist,centerBox,contains,segDist2,pad} from './geo.js'
 import {waterHeight,waterProfiles,localProfiles} from './basins.js'
 import {findSites} from '../Elsewhere/src/network.js'
+import {cutRoadbeds} from './roadbed.js'
 
 // Elsewhere samples local highland relief at scales down to eleven metres.
 // Evaluate it on a global lattice, grade streets around actual settlements and
 // level the pads of individual plots. All computations use world metres.
-const step=32,field=512,region=4096
+const step=16,field=512,region=4096
 const stride=SIZE/GRID
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
 function smooth(a,b,c,d,t){
@@ -29,7 +30,7 @@ export class Relief{
     this.w=w
     this.sites=new Map();this.broad=new Map();this.samples=new Map()
     this.coarse=(x,z)=>cached(this.broad,x+':'+z,768,()=>w.terrainAt(x*field,z*field).elevation)
-    this.fine=(x,z)=>cached(this.samples,x+':'+z,8192,()=>this.sample(x*step,z*step))
+    this.fine=(x,z)=>cached(this.samples,x+':'+z,16384,()=>this.sample(x*step,z*step))
   }
   towns(x,z){
     const i=Math.floor(x/region),j=Math.floor(z/region)
@@ -49,7 +50,11 @@ export class Relief{
     let weight=0,value=0
     for(const s of this.towns(x,z)){
       const d=Math.hypot(x-s.p[0],z-s.p[1])
-      const k=ease(1-(d-s.r)/(s.r<600?720:1680))
+      // The boundary is an extent, not the last flat street. Ease off
+      // inside it. A hamlet should not flatten the next mountain road.
+      // Keep the longer coastal ramp to meet low quays without a cliff.
+      const apron=s.port?(s.r<600?720:1680):clamp(s.r*.41,165,1380)
+      const k=ease((s.r+apron-d)/(apron+(s.port?0:s.r*.39)))
       if(!k)continue
       const local=spline(this.coarse,x,z,field)
       // Anchor a town at its actual altitude, retaining broad contours and
@@ -96,6 +101,7 @@ export class Relief{
       const h=smooth(rows[i],rows[i+r],rows[i+2*r],rows[i+3*r],s-k)
       heights[x+z*r]=plans.length?waterHeight(plans,x0+x*stride,z0+z*stride,h):h
     }
+    cutRoadbeds(this,p,heights,fs,plans)
     // Every vertex of a triangle touching a building must be below its
     // finished floor. Adjacent buildings can share a grid point. The lower
     // foundation wins regardless of source order or which sector owns it.

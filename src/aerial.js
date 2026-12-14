@@ -1,6 +1,6 @@
 import {vegetation} from './flora.js'
 import {groundType,layer,mats,path} from './ground.js'
-import {SIZE,HALF,tile,tileKey,centerBox,pad,hits,inside,hash,scale,dist2,width,street,lane} from './geo.js'
+import {SIZE,HALF,tile,tileKey,centerBox,pad,hits,inside,hash,gridHash,scale,dist2,width,street,lane} from './geo.js'
 
 // A small colour map draped over the distant relief. Road widths, parcels,
 // shorelines, bridges and flight paths all use the same unscaled metre space.
@@ -76,7 +76,7 @@ export function survey(land,fs,o,res,trees){
   c.fillStyle='rgba(27,26,19,.32)'
   for(const [p,h] of trees){
     const x=p[0]-o[0],z=p[1]-o[1],r=h*.26
-    c.fillRect(x-r,z-r,2*r,2*r)
+    c.beginPath();c.ellipse(x,z,r*1.18,r*.95,.43,0,Math.PI*2);c.fill()
   }
   return canvas.transferToImageBitmap()
 }
@@ -115,19 +115,20 @@ export function canopy(land,fs,origin,radius=704){
   }
   return list
 }
+// Eight views share each row of tree geometry (four silhouettes and
+// their mirrors). The material atlas supplies four elevations per view.
+// Store RGB565 and height in the normal colour bytes. The corner and
+// species ride in the existing kind byte, so the survey uses no extra draw.
 export function addCrowns(trees,origin,vertex,indices,elevation){
   for(const [p,h,pine,c] of trees){
     const x=p[0]-origin[0],z=p[1]-origin[1],floor=elevation(p)
-    const radius=h*(pine?.21:.265),y=floor+h*(pine?.32:.64)
-    const a=vertex(x,floor+h,z,scale(c,1.25),3)
-    vertex(x,floor+.2*h,z,scale(c,.27),3)
-    const trunk=scale(c,.76)
-    vertex(x+radius,y,z,trunk,3);vertex(x,y,z+radius,trunk,3)
-    vertex(x-radius,y,z,trunk,3);vertex(x,y,z-radius,trunk,3)
-    for(let i=0;i<4;i++){
-      const b=a+2+i,d=a+2+(i+1)%4
-      indices.push(a,d,b,a+1,b,d)
-    }
+    const id=gridHash(677,Math.floor(p[0]*8),Math.floor(p[1]*8))
+    const kind=8+4*((pine?2:0)+(id&1)+((id>>>4)&4))
+    const tint=(c>>8&0xf800)|(c>>5&0x7e0)|(c>>3&0x1f)
+    const encoded=(Math.min(255,Math.max(1,Math.round(h*8)))<<16)|tint
+    const a=vertex(x,floor,z,encoded,kind)
+    for(let i=1;i<4;i++)vertex(x,floor,z,encoded,kind+i)
+    indices.push(a,a+1,a+2,a,a+2,a+3)
   }
 }
 

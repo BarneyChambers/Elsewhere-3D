@@ -1,5 +1,5 @@
 import {T} from './mesh.js'
-import {add,at,basis,dist2,dir,normal,random,hash,rect,pad,segments,width,segDist2,inShape,street,scale,TAU} from './geo.js'
+import {add,at,basis,dist2,sub,unit,dot,lerp,dir,normal,random,hash,rect,pad,segments,width,segDist2,inShape,street,scale,TAU} from './geo.js'
 import {poster} from './frontage.js'
 
 // Keep a consistent selection while streaming either end of the same
@@ -43,6 +43,43 @@ function available(tile,p,r){
   for(const f of tile.blocks)if(inShape(p,f))return false
   for(const t of tile.solids)if(segDist2(p,t.a,t.b)<(r+t.r)**2)return false
   return true
+}
+
+// Fold a continuous steel ribbon along the downhill verge. Use the
+// bisector at bends so adjoining sections share the same pair of ends.
+export function guardRails(tile,f,u,v,q,s,e,len,k){
+  const offset=width(f.tags)*.5+.7
+  const count=Math.max(1,Math.ceil(len/3.3)),pitch=len/count
+  const valid=roadSpace(tile),m=tile.base,n=tile.near
+  function verge(j,side){
+    const prev=f.p[k-2],next=f.p[k+1]
+    const tangent=j===0&&prev?unit(sub(f.p[k-1],prev)):j===count&&next?unit(sub(next,f.p[k])):null
+    if(!tangent)return q(j*pitch,side*offset)
+    const other=normal(tangent)
+    return add(q(j*pitch,0),add(other,v),side*offset/Math.max(.81,1+dot(other,v)))
+  }
+  for(let i=Math.max(0,Math.floor(s/pitch));i<count&&i*pitch<e;i++){
+    const x=(i+.5)*pitch
+    const h=tile.h(q(x,0))
+    for(const side of [-1,1]){
+      const mid=q(x,side*offset)
+      if(!tile.owns(mid)||h-tile.h(q(x,side*(offset+6)))<.7||!valid(mid,.35,f.id,k))continue
+      const a=verge(i,side),b=verge(i+1,side),y=tile.h(a),z=tile.h(b)
+      if(Math.abs(y-z)>1.75||tile.blocks.some(f=>inShape(mid,f)))continue
+      const post=lerp(a,b,.5),base=(y+z)*.5
+      const c=hash(f.id+'/'+k+'/'+i,tile.seed)%19===1?0xa68567:0x9b9f93
+      m.box(post,base-.24,.153,1.068,.169,0x68655d,T.metal,u)
+      const strip=(d1,t1,d2,t2,color)=>m.quad(at(add(a,v,d1*side),y+t1),at(add(b,v,d1*side),z+t1),
+        at(add(b,v,d2*side),z+t2),at(add(a,v,d2*side),y+t2),color,T.metal,pitch*.55,.19)
+      strip(-.124,.48,-.17,.55,c);strip(-.17,.55,-.106,.64,0x585a55)
+      strip(-.106,.64,-.17,.74,c);strip(-.17,.74,-.122,.81,0xc5bca2)
+      const mark=add(post,v,-side*.187)
+      n.box(mark,base+.611,.086,.095,.035,0x753b23,T.metal,u)
+      n.box(add(mark,v,-side*.024),base+.623,.06,.067,.023,0xff9936,T.solid,u)
+      tile.solid(a,b,Math.min(y,z)-.06,.88+Math.abs(y-z),null,.106)
+      tile.solids.at(-1).fence=.82
+    }
+  }
 }
 
 export function kerbs(tile,f,u,q,s,e,len,k){

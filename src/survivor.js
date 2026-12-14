@@ -11,6 +11,7 @@ import {fistShape} from './fist.js'
 import {sprintClip} from './stride.js'
 import {stairGait} from './treads.js'
 import {Footing} from './footing.js'
+import {braceLedge} from './climb-pose.js'
 import {Expression} from './expression.js'
 import {compressed} from './files.js'
 import {clamp,decay,turn,heading,sub,TAU} from './geo.js'
@@ -378,6 +379,7 @@ export class Survivor{
     this.swing.fit(this,arms,dt)
     this.fight.hands(this,g)
     this.fieldPose.fit(this,g)
+    if(g.vault)braceLedge(this,g)
     if(g.interaction?.weight>.0001&&!active&&!carrying)this.grip.touch(this,g)
     if(this.motion?.name==='Consume'&&!active&&!carrying){
       this.grip.update(this,this.motion,(this.time-this.motion.start)/this.motion.length)

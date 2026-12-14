@@ -1,0 +1,66 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {World} from '../Elsewhere/src/world.js'
+import {Land} from '../src/tiles.js'
+import {tile,surface,centerBox,dist,sub,unit,normal,add,GRID,linedRoute,vergeWalk} from '../src/geo.js'
+import {mats,resolveSurface} from '../src/ground.js'
+
+test('Briar pass keeps its source climb without tilting the road across the hill',()=>{
+  const w=new World('Briar-T5MRB6'),land=new Land(w),p=[1356352.6,3167378.3]
+  const f=w.query(centerBox(p,265),19).find(f=>f.id==='p2/324/758~p2/325/758/limit/1')
+  const path=f.p.filter(q=>dist(p,q)<85)
+  assert.equal(path.length,16)
+  const [x,z]=p.map(tile)
+  const parts=[land.generate(x-1,z,0),land.generate(x,z,0),land.generate(x+1,z,0)]
+  const mesh=q=>{
+    const t=parts[tile(q[0])-x+1]
+    assert.equal(tile(q[1]),z)
+    return surface(t.heights,t.origin,...q)
+  }
+  const range=a=>Math.max(...a)-Math.min(...a)
+  const source=path.map(q=>w.terrainAt(...q).elevation)
+  assert.equal(range(source),12)
+  assert(range(path.map(mesh))>10)
+  assert(range(path.map(mesh))<13)
+  assert(parts.some(t=>t.solids.some(s=>s.fence===.82)))
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i],v=normal(unit(sub(b,a)))
+    assert(Math.abs(mesh(a)-source[i-1])<2)
+    assert(Math.abs(mesh(add(a,v,3))-mesh(add(a,v,-3)))/6<.04)
+  }
+  for(let i=1;i<parts.length;i++)for(let j=0;j<=GRID;j++){
+    const n=j*(GRID+1)
+    assert.equal(parts[i-1].heights[n+GRID],parts[i].heights[n])
+  }
+})
+
+test('road furniture and markings follow the road classification',()=>{
+  for(const highway of ['track','residential','service','living_street','footway']){
+    const t={highway}
+    assert(!linedRoute(t)&&!vergeWalk(t))
+  }
+  const arterial={highway:'tertiary',maxspeed:'50'}
+  assert(linedRoute(arterial)&&vergeWalk(arterial))
+  assert(!vergeWalk({...arterial,maxspeed:'60'}))
+  assert(!vergeWalk({...arterial,sidewalk:'no'}))
+  assert(vergeWalk({highway:'residential',sidewalk:'both'}))
+})
+
+test('blended road boundaries cannot turn into water or snow',()=>{
+  const res=8,ink=m=>12*m+6
+  for(const middle of [mats.snow,mats.water,3.4]){
+    for(const vertical of [false,true]){
+      const data=new Uint8Array(res*res*4)
+      for(let i=0;i<res*res;i++){
+        const k=vertical?i%res:Math.floor(i/res)
+        data.set([ink(k<4?mats.grass:k===4?middle:mats.mud),198,44,255],i*4)
+      }
+      resolveSurface(data,res)
+      for(let k=0;k<data.length;k+=4){
+        assert([ink(mats.grass),ink(mats.mud)].includes(data[k]))
+        assert.equal(data[k+1],198)
+        assert.equal(data[k+2],44)
+      }
+    }
+  }
+})

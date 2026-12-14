@@ -4,6 +4,8 @@ import {inWell,stairCamera} from './stairs.js'
 import {roomBatch} from './interior.js'
 import {geometry} from './actors.js'
 import {FieldProps} from './field-props.js'
+import {EyeView} from './eye-view.js'
+import {recoil} from './field-motion.js'
 import {Impact,contactKick} from './impact.js'
 import {companionPose} from './partner.js'
 import {Survivor,outfits} from './survivor.js'
@@ -12,6 +14,7 @@ import {loadTextures,noiseTexture,makeLabels} from './textures.js'
 import {GRID,SIZE,HALF,TAU,tile,at,add,sub,unit,dist,dist2,clamp,facing,heading,right,turn,random,hash,lerp,mix,decay,dir,normal,segDist2} from './geo.js'
 import {Meadow,patchBounds} from './meadow.js'
 import {Fleet} from './vehicles.js'
+import {roofCamera} from './vehicle-surface.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
 import {openAmount} from './interaction.js'
@@ -159,6 +162,8 @@ export class View {
     this.gear=new Gear()
     this.scenery=new Scenery()
     this.props=new FieldProps(this)
+    this.eyeView=new EyeView()
+    this.eyeBlend=0
     this.impact=new Impact(this)
     this.doorGeo=[makeDoor(false,0x7e6853),makeDoor(false,0x435751),makeDoor(true,0x576061)]
     this.interiors=new Map()
@@ -259,7 +264,8 @@ export class View {
     const group=new THREE.Group(),signs=d.labels.length?makeLabels(d.labels):null
     const mat=signs?this.material({signs:U(signs)}):this.mat
     const base=visibleMesh(geometry(d.base),mat),near=visibleMesh(geometry(d.near),mat)
-    const texture=new THREE.Texture(d.mask)
+    const size=Math.sqrt(d.mask.length/4)
+    const texture=new THREE.DataTexture(d.mask,size,size,THREE.RGBAFormat)
     texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter
     texture.generateMipmaps=false;texture.flipY=false;texture.needsUpdate=true
     const floor=new THREE.Mesh(ground(d),this.material({splat:U(texture)},true))
@@ -287,7 +293,7 @@ export class View {
     t.group.removeFromParent()
     for(const mesh of [t.floor,t.base,t.near])mesh.geometry.dispose()
     if(t.mat!==this.mat)t.mat.dispose()
-    t.glass?.geometry.dispose();t.floor.material.dispose();t.signs?.dispose();t.texture.dispose();t.d.mask?.close()
+    t.glass?.geometry.dispose();t.floor.material.dispose();t.signs?.dispose();t.texture.dispose()
     this.tiles.delete(key)
   }
   clearPanorama(){
@@ -498,6 +504,7 @@ export class View {
   camera(g,dt){
     if(g.flight){
       const cam=this.cam
+      this.eyeBlend=0
       this.lastHeight=undefined;this.pressure=this.screen.focus.value=0
       this.screen.portraitLens.value.set(4,0)
       this.camDistance=3.38
@@ -513,22 +520,28 @@ export class View {
       return
     }
     const moving=g.speed>.1,driving=!!g.driving,room=g.room
+    const entering=g.firstPerson&&g.focus&&g.equip.gun&&!g.photo&&!g.dead&&!driving&&!g.board&&!g.talking
+    const first=this.eyeBlend=g.photo||g.dead||g.talking||!g.equip.gun||g.board||driving?0:
+      clamp((this.eyeBlend||0)+(entering?1:-1)*(this.settings.motion===false?1:dt/.166))
+    const front=first*first*(3-2*first)
+    const response=!g.photo&&this.settings.motion!==false&&recoil(g)
     const closeGuard=!g.equip.gun&&(g.horde.nearest<4.7||g.melee.readyUntil>g.time)
     const focus=this.screen.focus.value=g.photo?0:decay(this.screen.focus.value,g.focus?(closeGuard?.476:1):0,13,dt)
     const close=driving||room||g.focus?0:clamp(((g.horde.pressure||0)-3)/14)
     this.pressure=decay(this.pressure,close,close>this.pressure?3.3:1.87,dt)
     const lift=this.pressure*(1-focus)
     const fall=g.dead?clamp((g.time-g.deathTime)/1.55):0
-    let pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46)+fall*(.82-g.pitch),-1.1,1.27)
+    let pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46)+fall*(.82-g.pitch)+(response?.pitch||0),-1.2,1.27)
     const stair=room?.stairs&&inWell(room.stairs,g.p,.56)
     const transfer=g.photo?null:g.board
     const carMix=transfer?transfer.cam:driving?1:0
-    let h=g.camYaw
+    let h=g.camYaw+(response?.yaw||0)
     if(transfer&&!transfer.exit)h+=turn(h,transfer.camYaw)*(1-carMix)
     const s=facing(h)
     const offset=g.photo?0:g.shoulder*(stair?.141:room?.31:.46+focus*.135)*(1-carMix)
     const seated=g.seat?.weight||0
-    const y=g.y+mix(g.crouch?.91:1.23+.19*focus,1.56,carMix)-.69*fall-.337*seated
+    const onFoot=mix(g.crouch?.91:1.23+.19*focus,g.crouch?1.072:1.569,front)
+    const y=g.y+mix(onFoot,1.56,carMix)-.69*fall-.337*seated
     const smoothY=this.lastHeight=g.photo?g.photo.base+g.photo.lift:this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
     const length=g.photo?g.photo.distance:mix(stair?1.681:room?1.96:3.38+.72*lift,6.64,carMix)
     let reach=length*(1-.53*focus)
@@ -542,7 +555,8 @@ export class View {
       h=solution.h;pitch=solution.pitch;reach=solution.reach
       desired=solution.desired;high=solution.high
     }else{
-      const bound=g.space.cast(center,smoothY,desired,smoothY+high,.21,g.driving||transfer?.id)
+      let bound=g.space.cast(center,smoothY,desired,smoothY+high,.21,g.driving||transfer?.id)
+      if(g.support||g.vault?.support)bound=roofCamera(g,center,smoothY,desired,high,bound)
       const ratio=stairCamera(room?.stairs,center,smoothY,desired,high,g.y,bound)
       reach*=Math.max(.016,ratio)
       const low=g.space.ground(lerp(center,desired,ratio),room?.stairs?g.y:undefined)+.23
@@ -551,15 +565,16 @@ export class View {
       reach=Math.max(.036,reach)
     }
     this.camDistance=g.photo?reach:Math.min(reach,decay(this.camDistance,reach,9,dt))
-    const k=this.camDistance/length/(1-.53*focus)
+    const k=this.camDistance/length/(1-.53*focus)*(1-front)
     const loc=lerp(g.photo?.center||center,desired,k)
     for(const door of this.openLeaves)if(doorInView(door,g.p,loc))door.mesh.visible=false
     const bob=!g.photo&&this.settings.motion&&moving&&!driving?.021*Math.sin(this.player.phase*2)*this.player.move:0
     const cam=this.cam
-    this.pos(loc,smoothY+high*k+bob,cam.position)
-    cam.rotation.set(-pitch,-h,0,'YXZ')
+    this.pos(loc,smoothY+high*k+bob*(1-.714*front),cam.position)
+    cam.rotation.set(-pitch,-h,response?.roll||0,'YXZ')
     if(this.settings.motion)contactKick(g,cam)
-    cam.fov=g.photo?g.photo.fov:decay(cam.fov,this.settings.fov+(driving?6:g.speed>4?3:0)-15*focus,12,dt)
+    const zoom=g.equip.gun?Math.min(15,this.settings.fov*.264)+front*6:15
+    cam.fov=g.photo?g.photo.fov:decay(cam.fov,this.settings.fov+(driving?6:g.speed>4?3:0)-zoom*focus,12,dt)
     const lensParams=this.screen.portraitLens.value
     lensParams.set(Math.max(.41,this.camDistance-.135),g.photo?g.photo.blur*.01:0)
     if(g.talking){
@@ -579,7 +594,7 @@ export class View {
       cam.rotation.set(narrow?-.392:-.116,-heading(sub(a.p,nearby))-pan,0,'YXZ')
     }
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
-    this.player.root.visible=!g.talking&&!g.photo?.hide&&this.camDistance>.8
+    this.player.root.visible=!g.talking&&!g.photo?.hide&&this.camDistance*(1-front)>(g.equip.gun&&g.focus?.632:.8)
     if(!g.talking&&!g.photo&&this.friend?.root.visible&&!g.partner?.ride){
       const r=this.friend.root.position
       const gap=Math.hypot(cam.position.x-r.x,cam.position.z-r.z)
@@ -615,6 +630,7 @@ export class View {
     this.count++;gl.info.reset()
     this.sync(g,dt)
     this.camera(g,dt)
+    this.eyeView.sync(this,g,dt)
     this.gear.sync(this,g)
     this.props.update(this,g)
     this.impact.update(this,g)
@@ -658,6 +674,7 @@ export class View {
       gl.setRenderTarget(this.reflect);gl.render(this.scene,c)
     }
     u.mirrorOn.value=q===2&&!g.room&&!g.flight?1:0
+    this.eyeView.hideBody(this)
     // Reuse the same reduced-resolution silhouette and depth for crowd
     // visibility and refraction at the waterline. Opaque terrain never
     // reveals the hero. Photo mode retains only the water refraction.
@@ -672,6 +689,7 @@ export class View {
       u.inWater.value=water?1:0
     }
     gl.setRenderTarget(this.frame);gl.render(this.scene,cam)
+    this.eyeView.draw(gl)
     gl.setRenderTarget(null);gl.render(this.effect,this.ortho)
   }
 }

@@ -48,7 +48,8 @@ void main(){
  float range=length(delta);
  gl_Position=vec4(2.,2.,2.,1.);
  if(range>reach)return;
- vec3 cover=textureLod(splat,root/128.+.5,0.).rgb;
+ ivec2 size=textureSize(splat,0);
+ vec3 cover=texelFetch(splat,clamp(ivec2((root/128.+.5)*vec2(size)),ivec2(0),size-1),0).rgb;
  int kind=int(floor(cover.r*255./12.));
  if(cover.g<.43 || !(kind==1||kind==2||kind==10||kind==12||kind==17||kind==18))return;
  vec2 xz=root+salt;

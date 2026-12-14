@@ -1,4 +1,4 @@
-import {SIZE,HALF,width,street,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect} from './geo.js'
+import {SIZE,HALF,width,street,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,vergeWalk} from './geo.js'
 
 // Splat field. Red selects a material, green is occlusion and blue is painted
 // markings. The shader samples full resolution repeating textures in metres.
@@ -80,13 +80,17 @@ function curve(ctx,f,p,stage){
     t.man_made==='breakwater'?rock:t.waterway?sea:track?mud:!street(t)||t.surface==='paving_stones'?paving:asphalt
   if(!t.aeroway&&!t.highway&&!t.railway&&!t.waterway&&!t.man_made)return
   if(stage===0){
-    if(lane(t)&&!t.bridge){
+    if(vergeWalk(t)){
       stroke(ctx,p,soil,w+4.7,118)
       stroke(ctx,p,paving,w+4.15,202)
       // Keep adjacent material codes at this edge. Otherwise bilinear sampling
       // can decode intermediate IDs as snow, water or a sports pitch.
       stroke(ctx,p,paving,w+.65,247)
       stroke(ctx,p,paving,w+.25,103)
+    }else if(lane(t)&&!t.bridge){
+      stroke(ctx,p,soil,w+1.57,169)
+      stroke(ctx,p,mud,w+.92,181)
+      stroke(ctx,p,mud,w+.26,117)
     }
     return
   }
@@ -94,7 +98,7 @@ function curve(ctx,f,p,stage){
     stroke(ctx,p,m,w,t.waterway?185:t.railway?157:174)
     if(lane(t)){
       stroke(ctx,p,m,w-.54,202)
-      if(w>5.8&&t.highway!=='living_street') {
+      if(w>5.8&&linedRoute(t)) {
         stroke(ctx,p,m,w-.95,193,138)
         stroke(ctx,p,m,w-1.31,195)
       }
@@ -106,7 +110,7 @@ function curve(ctx,f,p,stage){
   }
   ctx.lineCap='butt'
   if(t.aeroway)stroke(ctx,p,m,t.aeroway==='runway'?.8:.26,203,t.aeroway==='runway'?244:128,[12,7])
-  else if(lane(t)&&w>=6.3&&t.highway!=='living_street'&&m===asphalt){
+  else if(linedRoute(t)&&w>=6.3&&m===asphalt){
     // Keep crossings and shoulder marks ivory on two-way roads.
     const major=w>=8&&t.oneway!=='yes'
     if(major){
@@ -138,10 +142,34 @@ function markCrossings(ctx,fs,o){
     }
   }
 }
+// Canvas blends the numeric material channel too. Halfway between a dirt
+// drive and a lawn is code 5 (water), even if neither was ever painted.
+// Snap edge texels to a locally present ink. Continuous AO and road paint
+// stay untouched. Run this once in the generation worker, never per frame.
+export function resolveSurface(data,res){
+  const row=res*4,stencil=[-4,4,-row,row,-row-4,row+4,row-4,4-row]
+  for(let k=0;k<data.length;k+=4){
+    const v=data[k]
+    if(v===data[k+4]&&v===data[k+row])continue
+    if(v%12===6&&(v===data[k+4]||v===data[k-4])&&(v===data[k+row]||v===data[k-row]))continue
+    let best=256,next=v
+    const x=k%row
+    for(const shift of stencil){
+      const a=k+shift
+      if(Math.abs(a%row-x)>4)continue
+      const r=data[a]
+      if(r===v||r%12!==6)continue
+      const delta=Math.abs(v-r)
+      if(delta<best){best=delta;next=r}
+    }
+    data[k]=next
+  }
+  return data
+}
 export function paint(tile,res=1024) {
   if(typeof OffscreenCanvas==='undefined')return null
   const canvas=new OffscreenCanvas(res,res)
-  const ctx=canvas.getContext('2d',{alpha:false})
+  const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
   const {origin:o,fs}=tile
   ctx.setTransform(res/SIZE,0,0,res/SIZE,res/2,res/2)
   const surface=biome[tile.env.biome]??grass
@@ -188,6 +216,6 @@ export function paint(tile,res=1024) {
     g.addColorStop(0,'#ff45ff');g.addColorStop(.64,'#ff9aff');g.addColorStop(1,'#ffffff')
     ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore()
   }
-  return canvas.transferToImageBitmap()
+  return resolveSurface(new Uint8Array(ctx.getImageData(0,0,res,res).data.buffer),res)
 }
 

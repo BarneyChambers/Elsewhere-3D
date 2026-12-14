@@ -63,7 +63,7 @@ for(const [id,name,w,slot,note] of [
 }
 for(const [id,name,w,note] of [
   ['wall','Barricade',2.1,'Block a path. Infected can break through.'],['board','Door boards',1.26,'Seal a closed doorway against infected.'],
-  ['fire','Campfire',1.25,'Cook, boil water and keep warm.'],['bedroll','Bedroll',.94,'Sleep when the area is quiet.'],
+  ['fire','Campfire',1.25,'Cook, boil water and keep warm.'],['bedroll','Bedroll',.94,'Sleep up to 4 hours. Hunger, thirst or cold wake you early.'],
   ['stash','Storage crate',1.45,'Leave supplies in a persistent container.'],['collector','Rain barrel',1.72,'Collect fresh water in rain.'],
   ['plot','Vegetable plot',.83,'Grow food and harvest seeds.'],['snare','Hindrance mat',1.13,'Slows the infected and wears down.']
 ])item(id,name,'Camp',w,'camp',{note,place:true})

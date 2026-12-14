@@ -25,9 +25,9 @@ const close=button('close','Back','back')
 const displayBag=(bag,code)=>Object.keys(bag).filter(k=>items[k]).map(k=>
   `<button class="item" data-do="${code}:${k}">${stamp(k)}<span>${esc(items[k].name)}</span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>`).join('')||'<p class="note">Empty</p>'
 const guideEntries=[
- ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Sprint','Shift'],['Crouch','C'],['Jump / vault a low barrier','Space'],['Interact / enter car','E'],
+ ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Sprint','Shift'],['Crouch','C'],['Jump, vault or climb a vehicle','Space'],['Interact / enter car','E'],
  ['Attack','Click / T'],['Chain strikes','Tap or hold T'],['Shove','Shift + click / Middle'],['Guard / focus','Right mouse / Y'],['Dodge while guarding','Direction + Space'],['Dodge','Double-tap direction'],['Hands / last gun','X'],['Courier / Warden / Grouse','6 / 7 / 8'],['Change shoulder','V'],['Torch / headlights','F'],['Call out / horn','Q'],['Vehicle boot','O'],
- ['Use lure','G'],['Bandage','R'],['Quick use','1 – 5'],['Backpack','Tab / I'],['Craft / build','B'],['Journal','J'],
+ ['First person on / off','Tap right mouse / Y'],['Shoulder aim','Hold right mouse / Y'],['Reload','R'],['Use lure','G'],['Bandage','Shift + R / 3'],['Quick use','1 – 5'],['Vicinity and inventory','Tab / I'],['Craft / build','B'],['Journal','J'],
  ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Noclip / land','U'],['Fly up / down','Space / C'],['Fly fast / slow','Shift / Z'],['Flight speed','Scroll or + / −'],['Level flight','R'],['Return to takeoff','Home'],['Copy flight link','V'],['Toggle HUD','H'],['Show FPS','P'],['Brake','Space in car']
 ]
 export function settingsContent(s){
@@ -35,7 +35,13 @@ export function settingsContent(s){
     row('Adaptive resolution',check('adaptive',s.adaptive))+row('Field of view',range('fov',44,86,1,s.fov))+
     row('Brightness',range('brightness',.72,1.6,.02,s.brightness))+row('Mouse sensitivity',range('sensitivity',.25,3,.05,s.sensitivity))+
     row('Camera movement',check('motion',s.motion))+row('Show controls',check('hints',s.hints))+row('Performance display',check('fps',s.fps))+
-    row('Master volume',range('volume',0,1,.01,s.volume))+row('Ambient score',check('music',s.music))+row('Mute sound',check('mute',s.mute))
+    row('Master volume',range('volume',0,1,.01,s.volume))+
+    row('Ambient score',check('music',s.music))+row('Mute sound',check('mute',s.mute))+
+    '<details class="audioMix"><summary>Sound mix</summary>'+
+    row('Action and voices',range('effects',0,1,.01,s.effects))+
+    row('Weather and wildlife',range('ambience',0,1,.01,s.ambience))+
+    row('Menus and inventory',range('interface',0,1,.01,s.interface))+
+    row('Music level',range('score',0,1,.01,s.score))+'</details>'
 }
 function renderCraft(app,g){
   const groups=['All','Available','Camp','Equipment','Care','Cooking','Supplies']
@@ -125,6 +131,7 @@ export function panel(app){
       title='Field guide';size='wide'
       body=`<p style="margin-bottom:12px">Find the marked supplies, take a fuse and a battery to the mast and keep the signal alive. Infected follow sight and sound. Break their line of sight or throw a lure to slip away.</p>
         <p style="margin-bottom:12px">With empty hands, face the infected and raise your guard just before contact. Strike when the counter prompt appears. A shove makes space at the cost of stamina.</p>
+        <p style="margin-bottom:12px">While equipped, tap the right mouse button or Y to enter or leave first person. Hold instead to aim over a shoulder. The pouch total includes every ready slot. R refills the current slot from the spare pool. Sprinting, dodging or switching gear interrupts the refill.</p>
         <div class="guide">${guideEntries.map(([name,key])=>row(name,`<kbd>${key}</kbd>`)).join('')}</div>${hr}
         <p class="note">Search wrecks with E. Stop beside or inside a working car and press O to store supplies, refuel or use a vehicle repair kit. Loot matches the building, so look for food at cafés and medicine at pharmacies. Use camp items from your backpack to place them in front of you. Rest in a bed when the area is quiet.</p>
         ${actions(button('credits','Credits','book'),close)}`
@@ -201,7 +208,8 @@ export function panel(app){
         actions(button('resume','Stay here','compass'),button('nextRound','Next horde','skull','primary'));break
     case 'death':
       title='You died';tag='Day '+pad2(g.day)+'  /  '+g.town
-      body=`<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(g.seed)}</p>`+
+      body=(g.deathCause?`<h3>${esc(g.deathCause)} · ${g.date}</h3>`:'')+
+        `<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(g.seed)}</p>`+
         actions(button('quit','Main menu','back'),button('retry','New survivor','arrow','primary'));break
     case 'results':{
       title='Horde test';tag='250 infected  /  20 seconds';const r=app.result
