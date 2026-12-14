@@ -1,0 +1,140 @@
+import * as THREE from 'three'
+import {GRID,HALF,SIZE,clamp} from './geo.js'
+
+// Each sector owns a compact grass patch. gl_InstanceID identifies a square on
+// the world grid, so walking past a tile edge only changes submitted bounds.
+// Height, cover and shadow coordinates are exactly those of the underlying tile.
+const vertex=`
+uniform sampler2D splat,heights,cloud,shadowDepth;
+uniform vec4 patchGrid;
+uniform vec3 observer;
+uniform vec2 salt;
+uniform float time,rain,day,reach;
+uniform mat4 lightMatrix;
+uniform vec3 sun,tintSun;
+varying vec3 blade;
+varying vec2 leaf;
+vec3 hash(vec2 p){
+ vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+ q+=dot(q,q.yzx+33.33);
+ return fract((q.xxy+q.yzz)*q.zyx);
+}
+float ground(vec2 p){
+ vec2 f=clamp((p+64.)*.5,0.,63.99999);
+ ivec2 ij=ivec2(f);
+ f=fract(f);
+ float b=texelFetch(heights,ij+ivec2(1,0),0).r;
+ float c=texelFetch(heights,ij+ivec2(0,1),0).r;
+ float a=texelFetch(heights,ij,0).r;
+ float d=texelFetch(heights,ij+ivec2(1),0).r;
+ float nearCorner=a+(b-a)*f.x+(c-a)*f.y;
+ float farCorner=d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y);
+ return f.x+f.y<1.?nearCorner:farCorner;
+}
+void main(){
+ blade=vec3(0.);leaf=vec2(0.);
+ int cols=int(patchGrid.z);
+ vec2 cell=patchGrid.xy+vec2(gl_InstanceID%cols,gl_InstanceID/cols);
+ vec3 r=hash(cell+salt);
+ vec2 root=(cell+r.xy)*patchGrid.w-64.;
+ vec2 delta=root-observer.xz;
+ float range=length(delta);
+ gl_Position=vec4(2.,2.,2.,1.);
+ if(range>reach)return;
+ vec3 cover=textureLod(splat,root/128.+.5,0.).rgb;
+ int kind=int(floor(cover.r*255./12.));
+ if(cover.g<.43 || !(kind==1||kind==2||kind==10||kind==12||kind==17||kind==18))return;
+ vec2 xz=root+salt;
+ float patchy=textureLod(cloud,xz*.00096,0.).r*.69+textureLod(cloud,xz*.005,0.).g*.31;
+ if(r.z>patchy+.31)return;
+ float id=position.z,h=position.y;
+ leaf=vec2(position.x*.5+.5,h);
+ float lean=r.y*6.283+id*2.4;
+ vec2 across=vec2(cos(lean),sin(lean)),perp=vec2(-across.y,across.x);
+ vec2 sway=vec2(sin(time*1.7+xz.x*.84+xz.y*.691),cos(time*2.3-xz.x*.49));
+ float scale=mix(1.,.0,smoothstep(reach*.58,reach,range));
+ float height=(.089+.32*patchy+.105*r.x)*(.77+.35*sin(id*7.1+r.z*4.));
+ if(kind==10||kind==18)height*=1.66;
+ if(kind==12)height*=.35;
+ float pressure=1.-smoothstep(.12,.66,range);
+ height*=scale*(1.-.78*pressure);
+ vec2 site=root+across*.071;
+ float y=ground(site)-.019-.025*r.z-.011*position.x*sin(7.*id+cell.x);
+ vec2 offset=across*(.149+r.z*.121)*position.x;
+ offset+=h*h*height*(perp*(.19+.32*r.y)+sway*(.091+.102*rain));
+ offset+=.087*h*pressure*delta/max(.05,range);
+ vec3 p=(modelMatrix*vec4(site.x+offset.x,y+h*height,site.y+offset.y,1.)).xyz;
+ float light=1.;
+ vec4 s=lightMatrix*vec4(p+vec3(0.,.075,0.),1.);
+ vec3 uv=s.xyz*.5+.5;
+ if(day>.04)light=smoothstep(-.00045,.00045,textureLod(shadowDepth,uv.xy,0.).r-uv.z+.00031);
+ vec3 green=mix(vec3(.241,.286,.152),vec3(.505,.535,.284),patchy);
+ vec3 straw=mix(vec3(.39,.345,.218),vec3(.51,.459,.285),r.y);
+ float wilt=smoothstep(.52,1.04,r.x*.41+r.y*.24+patchy*.43);
+ if(kind==2||kind==10)wilt=.76+.21*r.z;
+ vec3 dye=mix(green,straw,wilt);
+ if(kind==17&&r.x>.74&&h>.81)dye=vec3(.71,.48,.16);
+ float ao=mix(.73,1.135,h)*cover.g*1.29;
+ vec3 ambient=mix(vec3(.137,.186,.25),vec3(.76,.776,.707),day);
+ float scatter=.47+.14*dot(across,sun.xz)+h*.16;
+ blade=dye*ao*(ambient+tintSun*day*scatter*light*(.93-rain*.55));
+ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+}
+`
+const fragment=`uniform highp sampler2DArray book;
+varying vec3 blade;
+varying vec2 leaf;
+void main(){
+ vec4 tuft=texture(book,vec3(leaf,16.));
+ float end=fract(sin(floor(leaf.x*196.)*43.73)*881.327)*.27;
+ if(tuft.a<.32 || leaf.y<end)discard;
+ vec3 color=blade*(.64+.71*tuft.g);
+ gl_FragColor=vec4(mix(color.g*vec3(.806,.91,.703),color,smoothstep(.04,.42,leaf.y)),1.);
+}`
+
+export function patchBounds(x,z,quality){
+  if(quality<1)return null
+  const reach=quality===2?23:15
+  if(Math.hypot(Math.max(0,Math.abs(x)-HALF),Math.max(0,Math.abs(z)-HALF))>reach)return null
+  const step=quality===2?SIZE/546:SIZE/340
+  const bounds=c=>[Math.floor(clamp(c+HALF-reach,0,SIZE)/step),Math.ceil(clamp(c+HALF+reach,0,SIZE)/step)]
+  const [l,r]=bounds(x),[b,t]=bounds(z)
+  if(l>=r||b>=t)return null
+  return {l,b,cols:r-l,rows:t-b,step,reach}
+}
+
+export class Meadow{
+  constructor(view,tile){
+    const geo=new THREE.InstancedBufferGeometry()
+    const v=[],idx=[]
+    for(let i=0;i<3;i++){
+      const j=i*6
+      v.push(-1,0,i,1,0,i,-1,.47,i,1,.47,i,-1,1,i,1,1,i)
+      idx.push(j,j+1,j+2,j+1,j+3,j+2,j+2,j+3,j+4,j+4,j+3,j+5)
+    }
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3))
+    geo.setIndex(idx)
+    const d=tile.d,map=this.map=new THREE.DataTexture(d.heights,GRID+1,GRID+1,THREE.RedFormat,THREE.FloatType)
+    map.needsUpdate=true
+    const salt=new THREE.Vector2((d.origin[0]+d.seed)%1781,(d.origin[1]+d.seed)%2091)
+    this.u={...view.uniforms,splat:{value:tile.texture},heights:{value:map},patchGrid:{value:new THREE.Vector4()},
+      observer:{value:new THREE.Vector3()},salt:{value:salt},reach:{value:1}}
+    const material=new THREE.ShaderMaterial({uniforms:this.u,vertexShader:vertex,fragmentShader:fragment,side:THREE.DoubleSide})
+    this.mesh=new THREE.Mesh(geo,material)
+    this.mesh.renderOrder=2;this.mesh.frustumCulled=false
+    tile.group.add(this.mesh)
+  }
+  update(bounds,x,y,z){
+    this.mesh.visible=!!bounds
+    if(!bounds)return
+    const {l,b,cols,rows,step,reach}=bounds
+    this.mesh.geometry.instanceCount=cols*rows
+    this.u.patchGrid.value.set(l,b,cols,step)
+    this.u.observer.value.set(x,y,z)
+    this.u.reach.value=reach
+  }
+  dispose(){
+    this.map.dispose();this.mesh.geometry.dispose();this.mesh.material.dispose();this.mesh.removeFromParent()
+  }
+}
+

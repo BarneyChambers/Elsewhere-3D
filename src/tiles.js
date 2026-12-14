@@ -129,7 +129,7 @@ class Sector {
     }
     const mask=paint(this,detail)
     const out={base:this.base.bake(),near:this.near.bake(),mask,features:mapRecords(this.fs,this.box)}
-    for(const name of ['key','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','spawns','vehicles','wrecks'])out[name]=this[name]
+    for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','spawns','vehicles','wrecks'])out[name]=this[name]
     out.shore=shoreMask(out)
     out.cluster=gathering({...out,seed:this.seed})
     return out

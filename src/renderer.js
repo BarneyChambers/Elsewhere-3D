@@ -7,6 +7,7 @@ import {Survivor,outfits} from './survivor.js'
 import {Crowd} from './crowd.js'
 import {loadTextures,noiseTexture,makeLabels} from './textures.js'
 import {GRID,SIZE,HALF,TAU,tile,at,add,sub,unit,dist,dist2,clamp,facing,heading,right,turn,random,hash,lerp,mix,decay,dir,normal,segDist2} from './geo.js'
+import {Meadow,patchBounds} from './meadow.js'
 import {Fleet} from './vehicles.js'
 import {tower} from './sites.js'
 import {crate} from './streets.js'
@@ -242,6 +243,7 @@ export class View {
   removeTile(key){
     const t=this.tiles.get(key)
     if(!t)return
+    t.grass?.dispose()
     t.group.removeFromParent()
     for(const mesh of [t.floor,t.base,t.near])mesh.geometry.dispose()
     if(t.mat!==this.mat)t.mat.dispose()
@@ -318,6 +320,10 @@ export class View {
       t.near.visible=d2<[48**2,76**2,108**2][q]
       if(!t.group.visible)continue
       if(d2<35**2)lights.push(...d.lights)
+      const px=p[0]-d.origin[0],pz=p[1]-d.origin[1]
+      const patch=patchBounds(px,pz,q)
+      if(patch&&!t.grass)t.grass=new Meadow(this,t)
+      t.grass?.update(patch,px,g.y,pz)
       for(const door of t.doors){
         const near=dist2(p,door.f.p)<(q===0?34:59)**2
         door.mesh.visible=near
