@@ -156,7 +156,7 @@ uniform highp sampler2DArray book;
 flat varying int matID;
 varying vec2 st;
 void main(){
- if(matID==24||matID==18||matID==29||matID==32)discard;
+ if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44)discard;
  if((matID==14||matID==16||matID==17)&&texture(book,vec3(st,float(matID))).a<.44)discard;
  gl_FragColor=vec4(1.);
 }
@@ -307,15 +307,38 @@ void main(){
  }else if(m==14||m==16||m==17||m==18||m==24){
    vec4 a=texture(book,vec3(st,float(m)));
    if(a.a<.38)discard;
+   if(m==24)albedo*=tex(12,st*2.)*1.58;
    albedo*=m==14?(.27+a.r*.89):(.38+a.g*.85);
    if(m==14||m==16||m==17){
      foliage=true;
      n=normalize(vec3(n.x,abs(n.y)+.26,n.z));
      ao=.68+.38*st.y;
    }
- }else if(m==15||m==23){
+ }else if(m==40){
+   vec3 paper=tex(13,st);
+   float band=abs(fract(st.x*16.)-.5);
+   float trim=smoothstep(.273,.284,st.y);
+   float stain=fbm(vec2(st.x*3.,st.y*1.4)+worldXZ*.17);
+   albedo*=(.55+.28*paper)*(.99-.081*step(.388,band))*mix(vec3(.39,.47,.43),vec3(1.),trim);
+   albedo*=.72+.36*smoothstep(.15,.66,stain);
+   ao*=.48+.52*smoothstep(0.,.147,min(st.y,1.-st.y));
+ }else if(m==45){
+   float wear=fbm(worldXZ*.45);
+   albedo*=.76+.147*wear+.104*tex(2,worldXZ*.25);
+ }else if(m==41||m==42||m==43||m==44){
+   bool shop=m==43||m==44;
+   vec3 tile=shop?tex(3,worldXZ*.25)*1.45:tex(6,worldXZ*.25)*1.89;
+   albedo*=.24+tile;
+   if(m==41||m==44){
+     vec2 end=min(st,1.-st);
+     float zone=smoothstep(.0,.19,min(end.x,end.y));
+     ao*=1.-zone*.52;
+   }
+   spec=.08;
+ }else if(m==15||m==23||m==38||m==39){
+   if((m==38||m==39)&&!gl_FrontFacing)discard;
    float x=step(.44,hash2(floor(vc.xy*255.)));
-   vec2 z=vec2(x,m==15?1.:0.);
+   vec2 z=vec2(x,(m==15||m==38)?1.:0.);
    albedo*=tex(15,clamp(st,.01,.99)*.5+z*.5)*1.31;
    spec=.27;
    shine=.079+st.y*.123;

@@ -1,3 +1,4 @@
+import {planRoom,wallPanels} from './interior.js'
 import {T,plus} from './mesh.js'
 import {add,dist,scale,at,unit,normal,sub,dot,area,centroid,rect,contains,inShape,clamp,segDist2,nearest,random,hash,middle,roofHeight,basis,dir,TAU} from './geo.js'
 
@@ -95,52 +96,6 @@ function roof(tile,f,y,center,u,w,r,style){
     m.pole(center,y+6.5,3,.075,0xcdac68,T.metal,5)
   }
 }
-function furnish(tile,f,e,y,r,kind,name,store){
-  const m=tile.near,q=basis(e.p,e.u),sign=dot(normal(e.u),e.out)>0?-1:1
-  const pt=(x,z)=>q(x,z*sign)
-  const room=p=>inShape(p,f)
-  const fits=(p,w,d)=>rect(p,e.u,w,d).every(room)
-  const u=e.u
-  const furnishBox=(p,w,d,h)=>tile.obstacle(p,u,w,d,y,h)
-  // Keep a clear path behind the door. Loot is always inside the footprint.
-  let shelf=pt(-Math.min(1.95,e.w*.3),2.85)
-  if(!fits(shelf,1.55,.52))shelf=pt(Math.min(1.7,e.w*.25),1.86)
-  if(!fits(shelf,1.55,.52))shelf=pt(0,3.2)
-  if(fits(shelf,1.55,.52)){
-    const shelves=store?4:2
-    for(let i=0;i<shelves;i++){
-      m.box(shelf,y+.12+i*.45,1.45,.066,.49,0x72553b,T.wood,u)
-      for(let k=0;k<(store?6:3);k++)if(r()<.65){
-        const p=add(shelf,u,r(-.61,.61))
-        m.box(p,y+.19+i*.45,r(.1,.27),r(.12,.29),.21,r.pick([0xb7885a,0xb8b197,0x694533,0x833b26,0x7b8b83]),T.solid,u)
-      }
-    }
-    for(const s of [-1,1])m.box(add(shelf,u,s*.72),y,.07,shelves*.45,.52,0x594839,T.wood,u)
-    furnishBox(shelf,1.5,.52,shelves*.45)
-    tile.loot(f.id+'/shelf',shelf,y+.45*shelves,kind,name,f.id)
-  }else tile.loot(f.id+'/shelf',pt(0,.85),y+.7,kind,name,f.id)
-  const desk=pt(Math.min(1.9,e.w*.32),5)
-  if(fits(desk,2.4,1.12)){
-    if(store||r()<.4){
-      m.box(desk,y,2.1,.88,.78,0x655647,T.wood,u)
-      m.box(desk,y+.88,2.25,.09,.92,0xaba495,T.slab,u)
-      m.box(add(desk,u,.6),y+.97,.41,.27,.32,0x302f2c,T.solid,u)
-    }else{
-      m.box(desk,y,2.24,.39,.98,0x5e483a,T.wood,u)
-      m.box(desk,y+.39,2.2,.16,.98,0xbab5a7,T.cloth,u)
-      m.box(add(desk,u,-.79),y+.55,.41,.13,.74,0xc5c0ae,T.cloth,u)
-      m.box(add(desk,u,.41),y+.55,1.36,.08,1.03,0x736b4d,T.plaid,u)
-      tile.fixtures.push({id:f.id+'/bed',p:desk,y:y+.58,type:'bed',name:'Rest in bed'})
-    }
-    furnishBox(desk,2.2,.98,.93)
-  }
-  const p=pt(0,4)
-  if(room(p)){
-    m.box(p,y+2.74,.45,.08,.45,0xada280,T.solid,u)
-    m.box(p,y+2.69,.32,.06,.32,0xf7ce8b,T.light,u,true)
-    m.flat(p,u,y+.016,1.5,2,0x5d4236,T.plaid,2,2)
-  }
-}
 export function building(tile,f){
   const ps=f.p,t=f.tags
   if(ps.length<3)return
@@ -158,16 +113,17 @@ export function building(tile,f){
   const c=style.c,trimColor=style.trim,storeColor=r.pick(shopColors)
   const frame=style.noble?0xd0c1a7:trimColor
   const dw=store?1.83:1.42
-  tile.rooms.push({id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p})
+  const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u}
+  tile.rooms.push(room)
   if(accessible){
     const a=add(e.p,e.u,-dw/2),b=add(e.p,e.u,dw/2)
     tile.doors.push({id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t})
     tile.solid(a,b,y,2.37,f.id)
     tile.solid(a,b,y+2.37,height-2.37)
     // The ground floor is a continuous walkable room, with a ceiling under upper storeys.
-    m.poly(ps,y,store?0x968d7d:0x8c7259,store?T.paving:T.wood,f.holes)
-    m.poly(ps,y+2.92,0x79766b,T.plaster,f.holes)
-    furnish(tile,f,e,y,r,kind,name,store)
+    m.poly(ps,y,store?0x968d7d:0x806951,store?T.tiles:T.boards,f.holes)
+    m.poly(ps,y+2.92,0xbcb9af,T.ceiling,f.holes)
+    planRoom(tile,f,room,e)
   }
   const low=Math.min(y-.47,...ps.map(q=>tile.h(q)-.3))
   for(const ring of [ps,...(f.holes||[])]){
@@ -179,19 +135,26 @@ export function building(tile,f){
       const q=(x,d=0)=>add(add(a,u,x),out,d)
       const front=ring===ps&&i===e.wall&&accessible
       const mid=front?dist(a,e.p):0
+      const interior=ring===ps&&accessible?room.walls[i]:null
+      if(interior&&front)interior.holes.push({x:mid,w:dw,b:0,h:2.37,door:true})
       const face=(l,h)=>{
         if(h-l<.01)return
-        m.wall(q(l),q(h),low,top-low,c,style.tex,(h-l)/2.55,(top-low)/2.55,l/2.55)
+        if(interior){
+          m.wall(q(l),q(h),low,y-low,c,style.tex,(h-l)/2.55,(y-low)/2.55,l/2.55)
+          m.wall(q(l),q(h),y+2.92,top-y-2.92,c,style.tex,(h-l)/2.55,(top-y-2.92)/2.55,l/2.55,(y+2.92-low)/2.55)
+        }else m.wall(q(l),q(h),low,top-low,c,style.tex,(h-l)/2.55,(top-low)/2.55,l/2.55)
         m.wall(q(l,.024),q(h,.024),low,y-low+.39,0x68645c,T.concrete)
         tile.solid(q(l),q(h),low,top-low)
         if(h-l>2&&r()<.63){
           const w=Math.min(h-l, r(1.3,4.2))
-          n.panel(q((l+h)*.5,.038),u,y-.1,w,r(1,2.9),0x756854,T.grime)
+          // Keep decal fragments below the lowest window sill.
+          const fade=r(1,2.9)
+          n.panel(q((l+h)*.5,.039),u,y-.06,w,Math.min(.44,fade*.21),scale(c,.57),T.grime)
         }
       }
       if(front){
         face(0,mid-dw/2);face(mid+dw/2,len)
-        m.wall(q(mid-dw/2),q(mid+dw/2),y+2.37,height-2.37,c,style.tex,dw/2.55,(height-2.37)/2.55,0,.01)
+        m.wall(q(mid-dw/2),q(mid+dw/2),y+2.92,height-2.92,c,style.tex,dw/2.55,(height-2.92)/2.55,0,.01)
         m.wall(q(mid-dw/2),q(mid+dw/2),low,y-low,0x746d62,T.concrete)
         for(const s of [-1,1])m.box(q(mid+s*(dw/2+.073),.06),y,.16,2.52,.29,frame,T.concrete,u)
         cornice(m,q(mid,.06),u,y+2.37,dw+.39,.18,.36,frame,T.concrete)
@@ -215,7 +178,10 @@ export function building(tile,f){
         }
         if(r()<.55)n.panel(q(mid-dw*.5-.53,.069),u,y+1.1,.53,.77,0xffffff,T.paper)
       }else face(0,len)
-      if(len<1.5)continue
+      if(len<1.5){
+        if(interior)m.wall(a,b,y,2.92,c,style.tex)
+        continue
+      }
       cornice(m,add(p,out,.022),u,top-.21,len+.03,.23,.32,0x64605a,T.concrete)
       if(levels>1)n.wall(q(0,.047),q(len,.047),y+dy-.085,.14,frame,T.concrete)
       const cols=clamp(Math.floor(len/(style.industrial?4.5:2.7)),1,28)
@@ -231,7 +197,11 @@ export function building(tile,f){
           if(front&&level===0&&Math.abs(x-mid)<w*.5+dw*.5+.24)continue
           if(w<.66||base+h>top-.1)continue
           const glassColor=r.pick([0xbdbebb,0x989b99,0xe2e1db,0xcbc3ba,0xa4b0af,0x909392])
-          m.panel(q(x,.056),u,base,w,h,glassColor,retail?T.store:T.pane)
+          if(interior&&level===0){
+            interior.holes.push({x,w,b:base-y,h})
+            // The glass faces out. From inside, look through the real opening.
+            m.panel(q(x,.056),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,retail?T.marketGlass:T.homeGlass)
+          }else m.panel(q(x,.056),u,base,w,h,glassColor,retail?T.store:T.pane)
           if(level<3){
             n.box(q(x,.086),base-.099,w+.19,.105,.24,frame,T.slab,u,true)
             if(level===0||style.noble)n.box(q(x,.063),base+h,w+.15,.13,.17,frame,T.slab,u,true)
@@ -248,6 +218,12 @@ export function building(tile,f){
             }
           }
         }
+      }
+      if(interior){
+        interior.holes.sort((a,b)=>a.x-b.x)
+        wallPanels(interior,(l,h,base,top)=>{
+          m.wall(q(l),q(h),y+base,top-base,c,style.tex,(h-l)/2.55,(top-base)/2.55,l/2.55,(y+base-low)/2.55)
+        })
       }
       if(len>3.4&&r()<.73)n.pole(q(.24,.119),y-.3,height+.23,.066,0x434440,T.metal,6)
       if(len>3&&r()<.57){

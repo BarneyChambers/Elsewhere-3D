@@ -1,6 +1,16 @@
 import { T,plus,norm,cross3,minus } from './mesh.js'
 import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,TAU,noise,inShape,inside,segments,segDist2,width,water,street,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
 
+// Trim foliage to neighbouring footprints while retaining the mapped trunk.
+function clearance(tile,p,max){
+  let d=max*max
+  for(const block of tile.blocks){
+    const b=block.box
+    if(!block.tags.building||p[0]<b[0]-max||p[1]<b[1]-max||p[0]>b[2]+max||p[1]>b[3]+max)continue
+    for(let i=0;i<block.p.length;i++)d=Math.min(d,segDist2(p,block.p[i],block.p[(i+1)%block.p.length]))
+  }
+  return Math.sqrt(d)
+}
 function leafFan(mesh,a,b,w,c,twist=0,tex=T.leaf) {
   const v=norm(minus(b,a))
   const h=norm(cross3(v,Math.abs(v[1])>.98?[1,0,0]:[0,1,0]))
@@ -15,7 +25,8 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
   const white=r()<.36,ever=mode==='pine',bare=!ever&&(mode==='bare'||r()<.105)
   const bark=white?0xb4ada0:r.pick([0x655240,0x5e5747,0x716358,0x544539,0x4e463c])
   const tint=ever?0x525c40:tile.env.biome==='rainforest'?0x628043:r.pick([0xab5830,0xcc762d,0x976038,0xcb8d3d,0xb59841,0x797830,0xb28137,0x9e8041,0x7c7736])
-  const axis=dir(r(0,TAU)),lean=r(-.105,.105)
+  const gap=clearance(tile,p,h*.81)
+  const axis=dir(r(0,TAU)),lean=r(-.105,.105)*Math.min(1,gap/h*1.49)
   const trunk=t=>at(add(p,axis,h*lean*t*t),y+t*h)
   m.beam(trunk(-.024),trunk(.34),rad*1.32,bark,T.bark,7,rad*.8)
   m.beam(trunk(.34),trunk(.7),rad*.84,bark,T.bark,6,rad*.42)
@@ -30,7 +41,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
     const phase=(i+.25)/count
     const d=dir(i*2.399+r(-.35,.35)),v=normal(d)
     const t=(ever?.18:.24)+(ever?.78:.65)*phase
-    const spread=h*(ever?.23*(1-phase)+.04:r(.16,.34)*(1-.57*phase))
+    const spread=Math.min(gap*.365,h*(ever?.23*(1-phase)+.04:r(.16,.34)*(1-.57*phase)))
     const a=trunk(t)
     const b=plus(a,[spread*d[0],ever?h*.008:h*r(.08,.22),spread*d[1]])
     const mid=plus(a,minus(b,a),.56)
@@ -46,11 +57,11 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
       }else{
         const start=plus(mid,minus(c,mid),ever?-.3:.06)
         leafFan(m,start,end,(ever?1.45:1.36)*spread,scale(tint,r(.7,1.14)),r(-1.6,1.6))
-        if(!decor&&j)narrowLeaves(n,c,end,spread,r,tint)
+        if(!decor&&j&&gap>1.16)narrowLeaves(n,c,end,spread,r,tint)
       }
     }
   }
-  if(!bare)leafFan(m,trunk(.77),trunk(1.1),h*.23,tint,r(-1,1))
+  if(!bare)leafFan(m,trunk(.77),trunk(1.1),Math.min(h*.23,gap*1.19),tint,r(-1,1))
   if(!decor&&r()<.44)tile.loot(id+'/wood',add(p,axis,.42),y+.21,'woodland','Forage',null)
   weeds(tile,p,r,.36,.9,3)
 }
@@ -67,6 +78,8 @@ export function weeds(tile,p,r,h=.48,w=.87,count=2){
 }
 export function bush(tile,p,r,h,solid=false){
   const y=tile.h(p),m=tile.base
+  h=Math.min(h,clearance(tile,p,h*1.72)*.581)
+  if(h<.18)return
   const c=r.pick([0x777438,0x625b2e,0x7e4828,0x535e32,0x5b663c])
   for(let i=0;i<7;i++){
     const d=dir(i*2.399),end=at(add(p,d,h*r(.18,.76)),y+h*r(.68,1.26))

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import {T,Batch} from './mesh.js'
+import {roomBatch} from './interior.js'
 import {geometry} from './actors.js'
 import {PulseFX} from './pulse.js'
 import {Survivor,outfits} from './survivor.js'
@@ -127,6 +128,7 @@ export class View {
     this.fleet=new Fleet()
     this.pulse=new PulseFX(this.scene)
     this.doorGeo=[makeDoor(false,0x7e6853),makeDoor(false,0x435751),makeDoor(true,0x576061)]
+    this.interiors=new Map()
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
     this.start=performance.now();this.particles=this.makeWeather()
@@ -233,6 +235,10 @@ export class View {
   }
   reset(){
     this.player?.reset()
+    for(const {mesh} of this.interiors.values()){
+      mesh.removeFromParent();mesh.geometry.dispose()
+    }
+    this.interiors.clear()
     for(const k of [...this.tiles.keys()])this.removeTile(k)
     for(const a of this.people.values())a.dispose()
     for(const a of this.objects.values()){a.removeFromParent();a.geometry.dispose()}
@@ -246,6 +252,42 @@ export class View {
     if(depth<.1)return null
     v.project(this.cam)
     return {x:(v.x+1)*.5,y:(1-v.y)*.5,d:depth}
+  }
+  roomDetails(g,lights){
+    const near=this.interiors
+    const show=room=>{
+      if(!room?.fittings)return
+      let t=near.get(room)
+      if(!t){
+        const mesh=visibleMesh(geometry(roomBatch(room)),this.mat,true)
+        this.scene.add(mesh)
+        near.set(room,t={mesh,seen:g.time})
+      }
+      t.seen=g.time
+    }
+    show(g.room)
+    // An open entrance may be visible from the street. No rooms on the far
+    // side of town need GPU resources or a draw call.
+    for(const d of g.space.nearby(g.p,'doors',23)){
+      if(!g.space.open.has(d.id))continue
+      const sector=g.space.get(d.p)
+      let room=sector?.rooms.find(room=>room.id===d.id)
+      if(!room)for(const s of g.space.sectors.values()){
+        room=s.rooms.find(room=>room.id===d.id)
+        if(room)break
+      }
+      show(room)
+    }
+    for(const [room,t] of near){
+      if(g.time-t.seen>2.7||!g.space.get(room.center)){
+        near.delete(room);t.mesh.removeFromParent();t.mesh.geometry.dispose()
+        continue
+      }
+      t.mesh.visible=t.seen===g.time
+      if(!t.mesh.visible)continue
+      this.pos(room.center,0,t.mesh.position)
+      if(g.room===room)lights.push({p:room.center,y:room.y+2.25,kind:'room'})
+    }
   }
   sync(g,dt){
     const p=g.p,q=this.quality,origin=this.origin=[tile(p[0])*SIZE,tile(p[1])*SIZE],u=this.uniforms
@@ -300,10 +342,11 @@ export class View {
     for(const [id,a] of this.objects)if(!keep.has(id)){
       a.removeFromParent();a.geometry.dispose();this.objects.delete(id)
     }
+    this.roomDetails(g,lights)
     lights.sort((a,b)=>dist2(p,a.p)-dist2(p,b.p))
     for(let i=0;i<6;i++){
       const l=lights[i],v=u.pools.value[i]
-      if(l)v.set(l.p[0]-origin[0],l.y,l.p[1]-origin[1],l.kind==='fire'?1.68+.16*Math.sin(g.time*16):1.45-u.day.value)
+      if(l)v.set(l.p[0]-origin[0],l.y,l.p[1]-origin[1],l.kind==='room'?.21:l.kind==='fire'?1.68+.16*Math.sin(g.time*16):1.45-u.day.value)
       else v.w=0
     }
   }
