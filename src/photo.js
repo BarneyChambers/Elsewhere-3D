@@ -1,4 +1,4 @@
-import {clamp} from './geo.js'
+import {clamp,dist,middle,heading,sub} from './geo.js'
 import {$} from './hud.js'
 import {esc,icon} from './icons.js'
 
@@ -13,15 +13,23 @@ export class Photo{
     this.previous={distance:view.camDistance,fov:view.cam.fov,height:view.lastHeight,focus:view.screen.focus.value}
     const el=this.el=$('photo')
     const slider=(label,key,min,max,step)=>`<label>${label}<input aria-label="${label}" type="range" id="photo-${key}" min="${min}" max="${max}" step="${step}"></label>`
+    const partner=game.partner
+    const close=partner&&!partner.ride&&dist(partner.p,game.p)<18
+    const frames=[['free','Free orbit']]
+    if(!game.driving&&!game.board)frames.push(['portrait','My portrait'])
+    if(close)frames.push(['companion',partner.name+'’s portrait'],['pair','Both survivors'])
+    const options=frames.map(([k,text])=>'<option value="'+k+'">'+esc(text)+'</option>').join('')
     el.hidden=false
     el.innerHTML=`<div class="photoTitle"><b>${icon('camera')} Photo mode</b><div class="tiny">${esc(game.town)} &nbsp; / &nbsp; ${game.date}</div>
       <span>Drag to orbit &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; H to hide controls</span></div>
+      <div class="photoFocus">${frames.length>1?'<select aria-label="Frame" id="photoFrame">'+options+'</select>':''}${slider('Depth blur','blur',0,100,1)}</div>
       <div class="photoTools">${slider('Lens','fov',27,89,1)}${slider('Distance','distance',1.1,13,.1)}${slider('Height','lift',.24,3.5,.02)}
       <button class="button" id="photoSubject">${icon('run')}<span>Hide survivor</span></button>
       <button class="button" id="photoReset">Reset</button>
       <a id="photoDownload" class="button primary" download="Elsewhere-3D-${esc(game.seed.replace(/[^a-z0-9_-]/gi,'_'))}-${Math.round(game.time*1000)}.jpg">${icon('load')} Save photo</a>
       <button class="square" aria-label="Leave photo mode" data-do="close">${icon('x')}</button></div>`
-    this.controls=['distance','lift','fov']
+    this.controls=['distance','lift','fov','blur']
+    if($('photoFrame'))$('photoFrame').onchange=e=>this.frame(e.target.value)
     for(const key of this.controls)$('photo-'+key).oninput=e=>{this[key]=+e.target.value;this.change()}
     $('photoSubject').onclick=()=>{this.hide=!this.hide;this.update()}
     $('photoReset').onclick=()=>this.reset()
@@ -44,7 +52,30 @@ export class Photo{
     this.ticket=0
     this.reset()
   }
+  frame(kind){
+    if(kind==='free'){this.reset();return}
+    const g=this.game,companion=kind==='companion'
+    const pair=kind==='pair',a=companion?g.partner:g
+    this.subject=kind
+    this.hide=companion
+    this.blur=pair?46:79
+    if(pair){
+      this.center=middle(g.p,g.partner.p);this.base=(g.y+g.partner.y)*.5
+      this.scene.camYaw=heading(sub(g.partner.p,g.p))+Math.PI/2
+      this.scene.pitch=.108;this.distance=clamp(dist(g.p,g.partner.p)*1.018+2.4,2.9,13)
+      this.fov=42;this.lift=1.19
+    }else{
+      const actor=companion?this.view.friend:this.view.player
+      const z=actor.head.matrixWorld.elements[13]-a.y
+      this.center=a.p;this.base=a.y
+      this.scene.camYaw=a.yaw+Math.PI+.186;this.scene.pitch=.034
+      this.distance=1.4;this.fov=31;this.lift=clamp(z-.052,.24,3.5)
+    }
+    this.update()
+  }
   reset(){
+    this.subject='free';this.center=null;this.base=this.game.y;this.blur=0
+    if($('photoFrame'))$('photoFrame').value='free'
     this.scene.camYaw=this.game.camYaw;this.scene.pitch=this.game.pitch
     this.fov=Math.round(this.previous.fov);this.lift=this.game.driving?1.6:1.16
     this.distance=this.game.driving?7.3:this.game.room?2.3:3.85

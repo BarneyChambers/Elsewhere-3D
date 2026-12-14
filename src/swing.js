@@ -39,6 +39,24 @@ export class ArmSwing{
     this.from=v();this.to=v();this.pivot=v();this.side=v();this.hip=v()
   }
   reset(){for(const arm of this.arms)arm.range=0}
+  // The source idle keeps the elbows flared in anticipation of a run.
+  // Bring both wrists towards the side seams when the survivor slows down.
+  // Rotate in the body frame. The two clavicle bind axes are different.
+  relax(actor,amount){
+    if(amount<.001)return
+    for(const {upper,hand,s} of this.arms){
+      const inward=actor.name==='fisherman'?.129:.166
+      const vector=this.offset.set(s>0?-.035:-.137,0,-s*inward)
+      const arc=vector.length()*amount
+      upper.parent.getWorldQuaternion(this.q).invert().multiply(actor.root.quaternion)
+      vector.normalize().applyQuaternion(this.q)
+      upper.quaternion.premultiply(this.q.setFromAxisAngle(vector,arc))
+      const align=actor.name==='female-mechanic'?.22:.303
+      hand.parent.getWorldQuaternion(this.q).invert().multiply(actor.root.quaternion)
+      vector.set(0,0,1).applyQuaternion(this.q)
+      hand.quaternion.premultiply(this.q.setFromAxisAngle(vector,s*align*amount))
+    }
+  }
   fit(actor,weight,dt){
     const {skin,sample,hip,leg,guide,offset,pivot,from,to,side,q}=this
     if(weight<.001){this.reset();return}
@@ -82,7 +100,8 @@ export class ArmSwing{
       // elbow bend, including the inertial follow-through at toe-off.
       push=clamp(push,0,.165)
       arm.range=decay(arm.range,push,push>arm.range?42:19,dt)
-      const amount=Math.max(push*.97,arm.range)*weight
+      const allowance=actor.name==='fisherman'?.181:.112
+      const amount=Math.max(push*.97,arm.range)*weight*(1-allowance*actor.relaxed)
       if(amount<.0002)continue
       pos(pivot,arm.upper)
       pos(from,arm.hand).sub(pivot)

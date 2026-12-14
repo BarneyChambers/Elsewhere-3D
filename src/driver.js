@@ -43,7 +43,7 @@ export class Driver{
     const glance=clamp(turn(v.yaw,g.camYaw),-1,1)
     this.look=decay(this.look,glance*.65+steer*.37,9,dt)
     const seated=b?b.seated:1
-    actor.head.rotateY(-this.look*seated)
+    actor.head.rotateY((-this.look-(g.passenger?.061:.164))*seated)
     actor.head.rotateX((-.042+this.brake*.046)*seated)
     actor.lowerBack.rotateX((.119+this.brake*.101)*seated)
     actor.chest.rotateZ(-steer*.048)

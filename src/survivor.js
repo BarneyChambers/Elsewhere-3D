@@ -7,6 +7,7 @@ import {ArmSwing} from './swing.js'
 import {sprintClip} from './stride.js'
 import {stairGait} from './treads.js'
 import {Footing} from './footing.js'
+import {Expression} from './expression.js'
 import {compressed} from './files.js'
 import {clamp,decay,turn,heading,sub,TAU} from './geo.js'
 
@@ -24,7 +25,12 @@ export async function loadRig(name){
   for(const t of [mesh.material.map,mesh.material.normalMap])if(t){
     t.colorSpace=THREE.NoColorSpace;t.anisotropy=4;t.needsUpdate=true
   }
-  return {root:gltf.scene,mesh,meshes,animations:gltf.animations}
+  let patch
+  if(Object.hasOwn(outfits,name)){
+    patch=await new THREE.TextureLoader().loadAsync(GAME_FILES.images['face-'+name])
+    patch.flipY=false;patch.colorSpace=THREE.NoColorSpace
+  }
+  return {root:gltf.scene,mesh,meshes,animations:gltf.animations,patch}
 }
 
 // Derive clothing boundaries once from anatomical weights on the imported
@@ -60,7 +66,7 @@ export class Survivor{
   static async create(view,name){
     return new Survivor(view,name,await loadRig(name))
   }
-  constructor(view,name,{root,mesh,animations}){
+  constructor(view,name,{root,mesh,animations,patch}){
     this.name=name;this.root=root;this.mesh=mesh
     const base=mesh.material
     mesh.layers.enable(1);mesh.layers.enable(3)
@@ -70,7 +76,8 @@ export class Survivor{
     this.bend=new THREE.Vector2()
     const palmAxis=fingerArcs(mesh,name)
     this.swing=new ArmSwing(this,palmAxis)
-    mesh.material=view.material({gripStrength:this.gripWeight,worn:{value:this.worn},clothColor:{value:base.map},
+    this.face=new Expression(name,patch)
+    mesh.material=view.material({...this.face.uniforms,gripStrength:this.gripWeight,worn:{value:this.worn},clothColor:{value:base.map},
       clothNormals:{value:base.normalMap},jacket:{value:name==='hiker'?1:0},
       palmAxis:{value:palmAxis},fingerBend:{value:this.bend}})
     mesh.material.defines.SURVIVOR=1
@@ -111,12 +118,12 @@ export class Survivor{
     this.reset()
   }
   reset(){
-    this.restore();this.feet.reset()
+    this.restore();this.feet.reset();this.face.reset()
     this.drive=0;this.exertion=0;this.breath=0;this.rest=0;this.lastSpeed=0
     this.phase=this.move=this.jog=this.sprint=this.crouch=this.swim=0
     this.time=0;this.speed=0;this.jump=0;this.land=0;this.air=false
-    this.lastYaw=null;this.lean=0;this.look=0;this.tilt=0;this.motion=null
-    this.talk=this.fold=this.foldTime=this.brace=0;this.grip.enabled=false
+    this.lastYaw=null;this.raise=0;this.lean=0;this.look=0;this.tilt=0;this.motion=null
+    this.relaxed=this.talk=this.fold=this.foldTime=this.brace=0;this.grip.enabled=false
     this.bend.set(.34,.36);this.swing.reset()
     this.arcMix=0;this.back=0;this.goLeft=0;this.goRight=0
     this.previousHit=0;this.strike='Punch_Jab';this.lastInteraction=null
@@ -142,6 +149,7 @@ export class Survivor{
     this.crouch=decay(this.crouch,g.crouch?1:0,13,dt)
     this.swim=decay(this.swim,g.air?0:smooth(((g.immersion||0)-.36)/.59),12,dt)
     this.time+=dt
+    this.face.animate(this.time,dt,g,this)
     // Camera-relative locomotion uses actual directional clips. Square the
     // direction cosines so diagonal travel blends to unit total weight.
     const [vx,vz]=g.velocity,k=1/Math.max(.18,Math.hypot(vx,vz))
@@ -305,8 +313,10 @@ export class Survivor{
     const free=!active&&!this.motion&&!g.focus
     // Curl as the forearm swings forward and relax at extension. Bracing
     // and actions override this, and a carried bottle has its own hand pose.
+    const settle=free&&!g.seat&&!g.down&&!this.treads?(1-this.move)*(1-this.talk)*(1-this.fold)*(1-this.brace)*(1-this.crouch):0
+    this.relaxed=decay(this.relaxed,settle,settle>this.relaxed?7.6:20,dt)
     const curl=g.attack>0?.99:g.vault||g.swimming||this.motion?.095:
-      .326+.32*this.jog+.139*this.sprint+.07*this.crouch
+      .326+.116*this.relaxed+.32*this.jog+.139*this.sprint+.07*this.crouch
     const fist=Math.max(curl,this.brace,clamp((6-g.degrees)/16)*.43)
     const swing=Math.sin(this.phase)*this.move*.081
     this.bend.set(decay(this.bend.x,clamp(fist+swing-this.arcMix*.26),18,dt),
@@ -325,7 +335,9 @@ export class Survivor{
     const browsing=lookAt!==null&&Math.abs(lookAt)<1.15&&Math.abs(aim)<.83
     const glance=smooth((this.rest-2)/1.6)*Math.sin(t*1.17)*Math.sin(t*.53)*.18
     this.look=decay(this.look,clamp(browsing?lookAt*.67+aim*.33:aim+glance,-.81,.81),10,dt)
-    this.tilt=decay(this.tilt,clamp(g.pitch-.12+(browsing?.154:0),-.54,.52),10,dt)
+    const conversation=!!g.talking||g.prompt?.action==='partner'
+    const high=conversation?(g.talking?-.139:-.079):browsing?.154:0
+    this.tilt=decay(this.tilt,clamp(g.pitch-.12+high,-.54,.52),10,dt)
     if(g.interaction){
       const v=g.interaction.target
       const h=Math.hypot(v.p[0]-g.p[0],v.p[1]-g.p[1])
@@ -338,7 +350,8 @@ export class Survivor{
       this.head.rotateX(w*(travel>0?.036:.19))
       this.hips.position.y+=w*(g.crouch?.021:.046)
     }
-    this.lowerBack.rotateX(this.drive+this.exertion*.069+(free?winded:0))
+    const upright=.078*this.relaxed
+    this.lowerBack.rotateX(upright+this.drive+this.exertion*.069+(free?winded:0))
     this.lowerBack.rotateZ(this.lean*.74)
     this.chest.rotateZ(this.lean*.3)
     this.chest.rotateY(-this.look*.31)
@@ -354,7 +367,9 @@ export class Survivor{
     }
     this.head.rotateZ(-this.lean*.52)
     this.head.rotateY(-this.look*.68)
-    this.head.rotateX(this.tilt*.81-this.drive*.74-(free?winded*.64:0))
+    const headUp=this.raise=decay(this.raise,free&&!g.seat&&!browsing&&!g.down?.123:0,21,dt)
+    this.head.rotateX(-upright*.91+this.tilt*.81-this.drive*.74-(free?winded*.64:0)-headUp-.115*this.talk)
+    if(this.talk>.001)this.head.rotateY(-this.talk*.083)
     this.hips.position.y+=this.swim*(.64+.182*this.move)-walk*forward*((1-this.jog)*.034+this.jog*(1-this.sprint)*.019)
     if(this.swim>.08){
       // The three imported necks differ in length. Anchor the head above
@@ -365,6 +380,7 @@ export class Survivor{
       this.hips.position.y+=clamp((line-air)*.83,-.343,.49)*smooth((this.swim-.08)/.77)
     }
     seatedPose(g,this)
+    this.swing.relax(this,this.relaxed)
     this.feet.step(g,this,dt)
     const arms=ready?(1-this.talk)*(1-this.fold)*(1-this.brace)*(1-this.arcMix)*(1-this.crouch):0
     this.swing.fit(this,arms,dt)
@@ -379,6 +395,7 @@ export class Survivor{
     this.mesh.skeleton.dispose()
     this.mesh.geometry.dispose()
     const m=this.mesh.material
+    m.uniforms.facePatch.value?.dispose()
     m.uniforms.clothColor.value.dispose();m.uniforms.clothNormals.value.dispose();m.dispose()
   }
 }

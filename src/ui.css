@@ -57,6 +57,11 @@ h1{margin:clamp(13px,2.2vh,28px) 0 0 -2px}
 .photoTitle{display:grid;gap:5px;position:absolute;top:5%;left:4%;text-shadow:0 2px 6px #000;pointer-events:none}
 .photoTitle b{display:flex;align-items:center;gap:10px;font-size:23px}
 .photoTitle span{font-size:16px}
+.photoFocus{position:absolute;display:flex;align-items:center;gap:18px;background:#111916e6;right:4%;top:5%;padding:11px 15px;border:1px solid var(--line);cursor:auto}
+.photoFocus label{display:grid;gap:4px;font-size:15px}
+.photoFocus input{width:min(13vw,138px);margin:0}
+.photoFocus select{color:var(--paper);background:var(--ink);font-size:17px;border:1px solid var(--line);width:155px;padding:9px}
+@media(max-width:760px){.photoFocus{top:auto;bottom:32%;right:2%;padding:8px}.photoFocus select{width:121px}}
 .photoTools{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;align-items:center;background:#111916ef;padding:14px 17px;border:1px solid #ffffff27;cursor:auto}
 .photoTools label{display:grid;gap:4px;font-size:16px;padding-right:10px}
 .photoTools input[type=range]{width:min(12vw,160px);margin:0}

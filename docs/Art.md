@@ -14,7 +14,7 @@ The character sources are the CC0 rigged versions from [Grab3D](https://grab3d.c
 - [female-mechanic.glb](https://grab3d.com/models/characters/female-mechanic/)
 - [fisherman.glb](https://grab3d.com/models/characters/fisherman/)
 
-The hiker, female mechanic and fisherman are playable. A companion uses one of the other two rigs, including the imported talking and seated clips. The other four meshes share infected animation sets. Their materials, clothes, scale and animation timing vary in game.
+The hiker, female mechanic and fisherman are playable. A companion uses one of the other two rigs, including the imported talking and seated clips. [Portrait preparation](../tools/portraits.mjs) projects the front of each rig onto a small continuous texture. The runtime animates the eyelids, gaze, jaw and lips in bind space, including during conversations. Dialogue is text with animated gestures, without recorded voices. The other four meshes share infected animation sets. Their materials, clothes, scale and animation timing vary in game.
 
 ### Motion
 

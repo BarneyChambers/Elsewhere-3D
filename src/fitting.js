@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {Expression,deformFace,facialDetail,jacketMask} from './expression.js'
 import {fingers} from './shaders.js'
 import {fingerArcs} from './grip.js'
 import {sprintClip} from './stride.js'
@@ -22,6 +23,7 @@ export function fittingHTML(app){
 }
 function discard(rig){
   if(!rig)return
+  rig.patch?.dispose()
   rig.root.removeFromParent()
   for(const m of rig.meshes){
     m.geometry.dispose();m.skeleton.dispose()
@@ -112,18 +114,24 @@ export class Fitting{
       mesh.material.map.colorSpace=THREE.SRGBColorSpace
       mesh.material.map.needsUpdate=true
       mesh.material.metalness=0;mesh.material.roughness=.72
+      this.face=new Expression(name,rig.patch)
       const bend=this.bend=new THREE.Vector2(.34,.36)
       const palmAxis=fingerArcs(mesh,name)
       mesh.material.customProgramCacheKey=()=>name
       mesh.material.onBeforeCompile=shader=>{
-        Object.assign(shader.uniforms,{palmAxis:{value:palmAxis},fingerBend:{value:bend},gripStrength:{value:0}})
-        shader.vertexShader=fingers+shader.vertexShader.replace('#include <beginnormal_vertex>',
-          '#include <beginnormal_vertex>\nvec3 handPosition=position;\nbendFingers(handPosition,objectNormal);')
+        Object.assign(shader.uniforms,{...this.face.uniforms,palmAxis:{value:palmAxis},fingerBend:{value:bend},gripStrength:{value:0}})
+        const marker='varying vec3 restSkin;\n'
+        shader.vertexShader=marker+deformFace+fingers+shader.vertexShader.replace('#include <beginnormal_vertex>',
+          '#include <beginnormal_vertex>\nrestSkin=position;vec3 handPosition=position;\nexpressions(handPosition);bendFingers(handPosition,objectNormal);')
           .replace('#include <begin_vertex>','vec3 transformed=handPosition;')
+        shader.fragmentShader=marker+facialDetail+jacketMask+shader.fragmentShader.replace('#include <map_fragment>',`
+           #include <map_fragment>
+           vec3 paint=pow(max(diffuseColor.rgb,vec3(0.)),vec3(.45455));
+           diffuseColor.rgb=pow(max(vec3(0.),expressionColor(paint,restSkin,3.)),vec3(2.2));`)
         if(name==='hiker')shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
             #include <map_fragment>
             vec3 r=diffuseColor.rgb;
-            float orange=smoothstep(.076,.256,r.r-r.g)*smoothstep(.13,.33,r.r-r.b);
+            float orange=shellZone(restSkin)*smoothstep(.076,.256,r.r-r.g)*smoothstep(.13,.33,r.r-r.b);
             diffuseColor.rgb=mix(r,vec3(r.r*.81,r.r*.169+r.g*.67,r.b*.61+r.r*.01),orange);
           `)
       }
@@ -161,7 +169,7 @@ export class Fitting{
     }
     this.rig.root.rotation.y=this.yaw
     const dt=Math.min(.08,(t-(this.last||t-16))*.001)
-    this.mixer.update(dt)
+    this.mixer.update(dt);this.face.animate(this.mixer.time,dt)
     const bend=this.pose===2?.78:.34
     this.bend.lerp(new THREE.Vector2(bend,bend+.019),1-Math.exp(-dt*14))
     this.gl.render(this.scene,this.cam)

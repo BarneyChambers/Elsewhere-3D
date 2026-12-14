@@ -1,3 +1,4 @@
+import {deformFace,facialDetail,jacketMask} from './expression.js'
 // Everything up to the display pass is in a shared, art-directed colour space.
 // Unlit albedos, film response, twilight and fog are tuned together.
 const globals=`
@@ -165,6 +166,7 @@ attribute vec2 surfaceData;
  varying vec3 fittings;
 #endif
 #ifdef SURVIVOR
+ ${deformFace}
  attribute vec4 wearRegion;
  attribute vec3 gripDelta,gripNormal;
  ${fingers}
@@ -206,6 +208,7 @@ void main(){
  vec3 transformed=position;
  vec3 objectNormal=normal;
  #ifdef SURVIVOR
+   expressions(transformed);
    bendFingers(transformed,objectNormal);
    transformed+=gripDelta*gripStrength;
    objectNormal=normalize(objectNormal+gripNormal*gripStrength);
@@ -365,6 +368,8 @@ uniform sampler2D signs;
  uniform float gearKind;
 #endif
 #ifdef SURVIVOR
+ ${facialDetail}
+ ${jacketMask}
  uniform sampler2D clothColor;
  uniform sampler2D clothNormals;
  uniform float jacket;
@@ -818,8 +823,9 @@ void main(){
  #endif
  #ifdef SURVIVOR
    n=wovenNormal(n,vp,st);
-   vec3 dye=texture(clothColor,st).rgb;
-   float red=jacket*smoothstep(.19,.45,dye.r-dye.g)*smoothstep(.24,.49,dye.r-dye.b);
+   vec3 dye=expressionColor(texture(clothColor,st).rgb,weave,d);
+   float fabricZone=shellZone(weave);
+   float red=jacket*fabricZone*smoothstep(.19,.45,dye.r-dye.g)*smoothstep(.24,.49,dye.r-dye.b);
    // An ochre shell like the title art, with the original fleece weave.
    dye=mix(dye,vec3(dye.r*.91,dye.r*.43+dye.g*.59,dye.b*.58+dye.r*.085),red);
    vec2 coord=vec2(weave.x+.48*weave.z,weave.y);
@@ -983,7 +989,7 @@ export const screenFragment=`
 uniform sampler2D frame;
 uniform sampler2D zBuffer;
 uniform vec2 pixel;
-uniform vec2 sunScreen;
+uniform vec2 sunScreen,portraitLens;
 uniform float sunFacing,boost,damage,time,lowLife,wetLens,focus;
 uniform int quality;
 varying vec2 st;
@@ -1011,6 +1017,31 @@ vec3 smoothEdge(vec3 c){
  vec3 wide=inner*.5+.25*(textureLod(frame,st+slope*.5,0.).rgb+textureLod(frame,st-slope*.5,0.).rgb);
  float light=luma(wide);
  return mix(c,light>hi||light<lo?inner:wide,.86);
+}
+// Depth-aware lens blur is restricted to dialogue and the still camera.
+// Reject foreground taps behind a silhouette to keep the subject in focus.
+vec3 lens(vec3 c,float center,float turn){
+ float focusZ=portraitLens.x;
+ float defocus=max(0.,abs(1.-focusZ/max(.12,center))-.086);
+ float radius=min(16.,defocus*portraitLens.y*16.);
+ if(radius<.65)return c;
+ vec2 scale=pixel*radius*(.64+.36/1080./pixel.y);
+ vec2 v=vec2(cos(turn*6.283),sin(turn*6.283));
+ vec3 sum=c;
+ float weight=1.;
+ for(int i=0;i<28;i++){
+   v=mat2(-.73737,.67549,-.67549,-.73737)*v;
+   vec2 uv=st+v*sqrt((float(i)+.5)/28.)*scale;
+   vec3 color=textureLod(frame,uv,0.).rgb;
+   float depth=.065/(1.0000079-textureLod(zBuffer,uv,0.).x);
+   float contribution=smoothstep(.071,.22,abs(1.-focusZ/max(.1,depth)));
+   if(center>focusZ)contribution*=smoothstep(focusZ,focusZ+.15,depth);
+   if(center<focusZ)contribution*=1.-smoothstep(focusZ-.17,focusZ,depth);
+   contribution*=1.+smoothstep(.56,.94,luma(color))*1.83;
+   sum+=color*contribution;
+   weight+=contribution;
+ }
+ return mix(c,sum/weight,smoothstep(.65,1.81,radius));
 }
 void main(){
  vec3 c=texture(frame,st).rgb;
@@ -1040,6 +1071,7 @@ void main(){
  }
  vec2 offset=st-.5;
  float vignette=dot(offset,offset);
+ if(portraitLens.y>.001)c=lens(c,center,j);
  float mono=luma(c);
  c=mix(vec3(mono),c,.94);
  c=mix(c,c*vec3(.92,1.026,1.047)+vec3(.009,.014,.011),1.-smoothstep(.0,.58,mono));

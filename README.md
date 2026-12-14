@@ -38,6 +38,10 @@ A companion can travel with you, wait, carry 12 kg, fight nearby infected and ri
 
 ![Two survivors in the pickup on Prince Road](docs/screens/passenger.jpg)
 
+Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630661837&y=-10468819.43841956&z=17). Walk forward, press **E** to talk and **K** after the conversation. In Photo mode, the **Frame** menu can centre a portrait on either survivor or frame both of you. Adjust **Depth blur** to soften the background.
+
+![Ari outside a shop in the Rye world](docs/screens/ari.jpg)
+
 ## Controls
 
 | Input | Action |

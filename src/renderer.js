@@ -145,7 +145,7 @@ export class View {
     this.effect=new THREE.Scene()
     this.ortho=new THREE.Camera()
     this.screen={time:this.uniforms.time,quality:this.uniforms.quality,frame:U(this.frame.texture),zBuffer:U(this.frame.depthTexture),
-      pixel:U(new V2()),sunScreen:U(new V2()),sunFacing:U(1),boost:U(1),damage:U(0),lowLife:U(0),wetLens:U(0),focus:U(0)}
+      pixel:U(new V2()),portraitLens:U(new V2()),sunScreen:U(new V2()),sunFacing:U(1),boost:U(1),damage:U(0),lowLife:U(0),wetLens:U(0),focus:U(0)}
     const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
       uniforms:this.screen,vertexShader:GLSL.screenVertex,fragmentShader:GLSL.screenFragment,depthTest:false,depthWrite:false
     }))
@@ -425,7 +425,7 @@ export class View {
       if(!near)this.friend.root.visible=false
       else{
         const state=companionPose(g,a)
-        body(this.friend,state,a.y,!g.photo?.hide)
+        body(this.friend,state,a.y,!(g.photo?.hide&&g.photo.subject==='free'))
       }
     }
     for(let i=0;i<2;i++){
@@ -478,12 +478,12 @@ export class View {
     const offset=g.photo?0:g.shoulder*(stair?.141:room?.31:.46+focus*.135)*(1-carMix)
     const seated=g.seat?.weight||0
     const y=g.y+mix(g.crouch?.91:1.23+.19*focus,1.56,carMix)-.69*fall-.337*seated
-    const smoothY=this.lastHeight=g.photo?g.y+g.photo.lift:this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
+    const smoothY=this.lastHeight=g.photo?g.photo.base+g.photo.lift:this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
     const length=g.photo?g.photo.distance:mix(stair?1.681:room?1.96:3.38+.72*lift,6.64,carMix)
     let reach=length*(1-.53*focus)
     let high=Math.sin(pitch)*reach
     const center=transfer?.target||g.p
-    const target=seated?add(g.p,g.seat.seat.front,-seated*(g.seat.depth-.23)):center
+    const target=g.photo?.center||(seated?add(g.p,g.seat.seat.front,-seated*(g.seat.depth-.23)):center)
     const aim=add(target,right(h),offset*(1-.71*seated))
     let desired=add(aim,s,-reach*Math.cos(pitch))
     if(g.photo){
@@ -501,13 +501,15 @@ export class View {
     }
     this.camDistance=g.photo?reach:Math.min(reach,decay(this.camDistance,reach,9,dt))
     const k=this.camDistance/length/(1-.53*focus)
-    const loc=lerp(center,desired,k)
+    const loc=lerp(g.photo?.center||center,desired,k)
     for(const door of this.openLeaves)if(doorInView(door,g.p,loc))door.mesh.visible=false
     const bob=!g.photo&&this.settings.motion&&moving&&!driving?.021*Math.sin(this.player.phase*2)*this.player.move:0
     const cam=this.cam
     this.pos(loc,smoothY+high*k+bob,cam.position)
     cam.rotation.set(-pitch,-h,0,'YXZ')
     cam.fov=g.photo?g.photo.fov:decay(cam.fov,this.settings.fov+(driving?6:g.speed>4?3:0)-15*focus,12,dt)
+    const lensParams=this.screen.portraitLens.value
+    lensParams.set(Math.max(.41,this.camDistance-.135),g.photo?g.photo.blur*.01:0)
     if(g.talking){
       // Frame the actual survivor on the street. Move the lens inside the
       // first obstruction so a wall cannot cut through a conversation.
@@ -518,6 +520,7 @@ export class View {
       const limit=g.space.cast(a.p,y,lens,y+.214,.146)
       const nearby=lerp(a.p,lens,Math.max(.29,limit))
       this.pos(nearby,y+.214*limit,cam.position)
+      lensParams.set(Math.max(.351,dist(nearby,a.p)-.157),.741)
       const narrow=cam.aspect<1.04
       cam.fov=clamp(41/Math.max(.45,limit),39,81)
       const pan=narrow?0:Math.atan(Math.min(.45,cam.aspect*.27)*Math.tan(cam.fov*.008727))

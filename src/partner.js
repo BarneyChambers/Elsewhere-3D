@@ -162,7 +162,7 @@ export function companionPose(g,a){
     camYaw:passenger?g.camYaw:a.yaw,pitch:down?.52:.12,stamina:100,
     horde:{alerted:a.foe?1:0,nearest:a.foe?dist(a.p,a.foe):Infinity},
     rain:g.rain,degrees:g.degrees,equip:{},swimming:a.immersion>.28,crouch:down||a.follow&&g.crouch,
-    talking:talking&&!down,down,prompt:{item:{p:a.foe||g.p}},
+    talking:talking&&!down,down,prompt:{action:a.foe?'guard':'partner',item:{p:a.foe||g.p}},
     footfall:(p,side)=>g.footfall.call({room:g.space.room(p,a.y),space:g.space,time:g.time,yaw:a.yaw,
       wet:g.wet,packSnow:g.packSnow,tracks:g.tracks,speed:a.speed,sound:(kind,q)=>g.sound(kind,q,.38)},p,side)
   }

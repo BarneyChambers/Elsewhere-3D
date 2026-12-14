@@ -98,4 +98,5 @@ for(const name of [...survivors,...crowd]){
   root.getAsset().copyright='CC0 · Grab3D / Quaternius · Elsewhere 3D adaptation'
   await io.write(dst+name+'.glb',doc)
 }
+if(process.argv[3]!=='crowd')await import('./portraits.mjs')
 
