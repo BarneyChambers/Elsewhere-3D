@@ -11,6 +11,7 @@ import {Meadow,patchBounds} from './meadow.js'
 import {Fleet} from './vehicles.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
+import {Traces} from './traces.js'
 import {Gear} from './gear.js'
 import * as GLSL from './shaders.js'
 
@@ -111,7 +112,7 @@ export class View {
     this.bodyPass=target(4,4,true)
     this.reflect=target(4,4)
     this.uniforms={
-      book:U(null),poses:U(null),cloud:U(noiseTexture()),time:U(0),day:U(1),rain:U(0),wet:U(.8),fog:U(.008),
+      book:U(null),poses:U(null),cloud:U(noiseTexture()),time:U(0),day:U(1),rain:U(0),snow:U(0),powder:U(0),screenHeight:U(0),wet:U(.8),fog:U(.008),
       sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
       roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.roomDepth.depthTexture),
       lightMatrix:U(new M4()),shadowDepth:U(this.depth.depthTexture),shadowStep:U(new V2(1/2048,1/2048)),
@@ -153,7 +154,7 @@ export class View {
     this.interiors=new Map()
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
-    this.start=performance.now();this.particles=this.makeWeather()
+    this.start=performance.now();this.particles=this.makeWeather();this.traces=new Traces(this)
     this.resize()
   }
   async init(name){
@@ -189,7 +190,7 @@ export class View {
     this.cam.aspect=w/h;this.cam.updateProjectionMatrix()
     this.screen.pixel.value.set(1/width,1/height)
     this.lastQ=q;this.quality=q
-    this.uniforms.quality.value=q
+    this.uniforms.quality.value=q;this.uniforms.screenHeight.value=height
     this.uniforms.drawLimit.value=[146,216,258][q]
     this.uniforms.mirrorOn.value=q===2?1:0
     this.canvas.dataset.resolution=width+' × '+height
@@ -207,7 +208,8 @@ export class View {
     g.setAttribute('drop',new THREE.Float32BufferAttribute(meta,3))
     const m=new THREE.ShaderMaterial({uniforms:{...this.uniforms},transparent:true,depthWrite:false,
       vertexShader:`
-      uniform float time,rain;
+      uniform float time,rain,snow;
+      uniform vec2 shift;
       attribute vec3 drop;
       varying vec4 color;
       void main(){
@@ -217,11 +219,12 @@ export class View {
         p.y-=time*(leaf?.74+h*.62:13.+h*4.);
         p.x+=time*(leaf?.96:2.21);
         if(leaf){p.z+=cos(h*73.+time*2.)*.72;p.x+=sin(time*1.4+h*23.)*.83;}
+        p.xz-=shift;
         p=mod(p-cameraPosition,vec3(32.,16.,32.))-vec3(16.,5.,16.)+cameraPosition;
         p.y+=a*(leaf?.047:.35);
         p.x-=a*(leaf?sin(time*7.+h)*.067:.058);
         float near=1.-smoothstep(10.,16.,distance(p,cameraPosition));
-        color=leaf?vec4(1.,.69,.31,near*.75*(1.-rain)):vec4(.78,.86,.91,.36*near*rain);
+        color=leaf?vec4(1.,.69,.31,near*.75*(1.-rain)):vec4(.78,.86,.91,.36*near*max(.0,rain-snow));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,fragmentShader:`varying vec4 color;void main(){gl_FragColor=color;}`})
     const particles=new THREE.LineSegments(g,m);particles.frustumCulled=false
@@ -479,13 +482,21 @@ export class View {
     const yaw=g.skyYaw+(minutes-494)*.0038
     const dir3=u.sun.value
     dir3.set(Math.sin(yaw),Math.max(.11,Math.abs(elev)),-Math.cos(yaw)).normalize()
-    const storm=g.rain
+    const storm=Math.min(1,g.rain+g.snow)
+    u.snow.value=g.snow;u.powder.value=g.packSnow
     u.wet.value=g.wet;u.rain.value=storm;u.time.value=g.time
     u.horizon.value.copy(rgb(0x263747)).lerp(rgb(0xf1d2aa),day).lerp(rgb(0xc6cbc4),clamp(elev*.87+storm*.66)*day)
     u.zenith.value.copy(rgb(0x071424)).lerp(rgb(0x627d89),day).lerp(rgb(0x414e56),storm*.78*day)
     u.tintSun.value.copy(rgb(0xfba15c)).lerp(rgb(0xffedc7),clamp(elev*.98+storm*.41))
     if(day<.16)u.tintSun.value.copy(rgb(0x56687f))
     u.fog.value=.0054+storm*.0068+(1-day)*.0055+(g.weather==='Mist'?.0052:0)
+    const frost=clamp(g.snow+g.packSnow*.23)
+    if(frost>.02){
+      u.horizon.value.lerp(rgb(0xbcc9d4),frost*day)
+      u.tintSun.value.lerp(rgb(0xdfe9f6),frost*.69*day)
+      u.zenith.value.lerp(rgb(0x657d95),frost*.94*day)
+      u.fog.value-=.0017*g.snow
+    }
     const sun=dir3.clone().multiplyScalar(130).add(this.cam.position).project(this.cam)
     this.screen.sunScreen.value.set(sun.x*.5+.5,sun.y*.5+.5)
     this.screen.sunFacing.value=day*(1-storm)*clamp(this.uniforms.lampAxis.value.dot(dir3))
@@ -501,6 +512,7 @@ export class View {
     this.gear.sync(this,g)
     this.pulse.update(this,g)
     this.atmosphere(g)
+    this.traces.draw(this,g)
     if(g.photo&&g.torch&&g.photo.game.aim)u.lampAxis.value.fromArray(g.photo.game.aim.axis)
     if(q>0&&u.day.value>.036){
       const anchor=this.pos(g.p,g.y)

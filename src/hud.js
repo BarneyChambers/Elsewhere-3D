@@ -91,7 +91,7 @@ export function drawHud(g,view,settings,metrics){
   compass(g)
   update('objective',`<b>${esc(obj.title)}</b><small>${esc(obj.hint)}${obj.p?' · '+readableDistance(dist(g.p,obj.p)):''}</small>`)
   update('directions',g.directions?`<b>${g.directions.arrow}</b> ${g.directions.text}<small>${readableDistance(g.directions.remaining)} remaining</small>`:'')
-  update('time',`${icon(g.dark?'energy':g.weather.toLowerCase(),18)}${g.date}<div class="tiny">Day ${pad2(g.day)}  /  ${esc(g.weather)}</div>`)
+  update('time',`${icon(g.dark?'energy':g.weather.toLowerCase(),18)}${g.date}<div class="tiny">Day ${pad2(g.day)}  /  ${esc(g.weather)} · ${Math.round(g.degrees)}°C</div>`)
   const stat=n=>`<span><b style="width:${pct(n)}%"></b></span>`
   update('needs',`<div id="health" class="${g.health<38?'bad':''}">${icon('health',22)}<strong>${pct(g.health)}</strong>${stat(g.health)}${stat(g.stamina/g.staminaLimit*100)}</div>`+
     needs.map(([k,i])=>`<div class="need ${g[k]<26?'bad':''}">${icon(i,20)}<i><b style="width:${pct(g[k])}%"></b></i></div>`).join(''))
@@ -119,7 +119,7 @@ export function drawHud(g,view,settings,metrics){
   }
   if(g.directions)mark(g.directions.next,g.space.ground(g.directions.next)+1.25,'waypoint','pin',true)
   else if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
-  else if(obj.p)mark(obj.p,g.space.height(obj.p)+(obj.p===g.mission.tower?5:2.22),'','signal',true)
+  else if(obj.p)mark(obj.p,g.space.height(obj.p)+(obj.p===g.mission?.tower?5:2.22),'','signal',true)
   if(g.lure&&g.lure.until>g.time)mark(g.lure.p,g.space.height(g.lure.p)+1.1,'','sound')
   if(!g.driving)for(const car of Object.values(g.vehicles)){
     const d=dist(g.p,car.p)

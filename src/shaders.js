@@ -3,7 +3,7 @@
 const globals=`
 uniform highp sampler2DArray book;
 uniform sampler2D cloud;
-uniform float time, day, rain, wet, fog, lightOn, drawLimit, dusk;
+uniform float time, day, rain, wet, fog, lightOn, drawLimit, dusk, powder;
 uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
 uniform vec2 shift;
 uniform vec4 pools[6];
@@ -508,6 +508,32 @@ void main(){
      n=normalize(vec3(n.x,abs(n.y)+.26,n.z));
      ao=.68+.38*st.y;
    }
+ }else if(m==50){
+   vec3 a=abs(n);
+   vec3 blend=pow(a,vec3(3.2));
+   blend/=dot(blend,vec3(1.));
+   vec3 q=vec3(worldXZ.x,vp.y,worldXZ.y);
+   vec2 planeUV=vec2(q.x*.716+q.z*.548,q.y+q.z*.035-q.x*.132);
+   vec3 pat=tex(2,q.yz*.46)*blend.x+tex(2,q.xz*.46)*blend.y+tex(2,q.xy*.46)*blend.z;
+   float gravel=tex(4,planeUV*vec2(.63,1.91)).r;
+   float strata=fbm(planeUV*vec2(.85,4.21)+pat.g*.31);
+   float vein=smoothstep(.68,.78,strata);
+   float crack=1.-smoothstep(.009,.033,abs(strata-.295));
+   float detail=pat.g*.81+gravel*.56;
+   float lichen=smoothstep(.43,.76,noise2(q.xz*3.6)+gravel*.65-.3)*sat(n.y-.16);
+   albedo*=.29+detail*1.24+strata*.46+vein*.33-crack*.31;
+   albedo=mix(albedo,vec3(.46,.435,.222)*(.47+detail),lichen*.74);
+   ao=.49+.51*smoothstep(-.052,.78,st.y);
+   spec=wet*.13;
+   if(quality>0&&d<42.){
+     // Screen derivatives of the rock height are projected onto its tangent plane.
+     vec3 dx=dFdx(vp),dy=dFdy(vp);
+     vec3 r1=cross(dy,n),r2=cross(n,dx);
+     float signDet=dot(dx,r1);
+     float dz=detail*.006+strata*.011-crack*.002;
+     vec3 slope=sign(signDet)*(r1*dFdx(dz)+r2*dFdy(dz));
+     n=normalize(max(abs(signDet),.0000007)*n-slope*(1.-smoothstep(14.,42.,d)));
+   }
  }else if(m==40){
    vec3 paper=tex(13,st);
    float band=abs(fract(st.x*16.)-.5);
@@ -713,6 +739,26 @@ void main(){
    shine=.013+.065*worn.w;
  #endif
 #endif
+ #ifdef TERRAIN
+  bool canSettle=m!=5;
+  float icy=m==8?1.:powder;
+  float gritCleared=m==4||m==14||m==15||m==3?.42:0.;
+ #else
+  bool canSettle=m==50||m==7||m==14||m==16||m==8;
+  float icy=powder;
+  float gritCleared=0.;
+ #endif
+ if(icy>.045&&canSettle){
+   vec2 sUV=worldXZ+vp.y*.041;
+   float drift=fbm(sUV*.15)*.62+noise2(sUV*2.)*.18+tex(12,sUV*.47).g*.2;
+   float dust=icy*1.04+drift-.62-gritCleared;
+   float coverage=smoothstep(-.135,.22,dust)*smoothstep(.35,.91,n.y);
+   vec3 frost=vec3(.78,.841,.903)*(.763+.39*drift);
+   albedo=mix(albedo,frost,coverage);
+   spec=mix(spec,.05,coverage);
+   reflectivity*=1.-coverage;
+   ao=mix(ao,min(1.,ao*1.13),coverage);
+ }
  vec3 reflected=reflect(ray,n);
  float fresnel=pow(1.-sat(dot(-ray,n)),3.);
  float diffuse=sat(dot(n,sun));

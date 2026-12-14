@@ -143,7 +143,7 @@ export class Footing{
       leg.shadow={x:a.x,y:ground,z:a.z,opacity:Math.max(g.seat?.weight||0,1-smooth(gap/.21))}
       if(contact&&!leg.standing&&g.time-this.lastStep>.158){
         this.lastStep=g.time
-        g.footfall([ox+a.x,oz+a.z])
+        g.footfall([ox+a.x,oz+a.z],leg.offset?1:-1)
       }
       leg.standing=contact
       if(contact&&!leg.anchor){

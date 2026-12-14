@@ -1,3 +1,4 @@
+import {seedClimate,evolveClimate} from './climate.js'
 import {sit,stand,restStep} from './seating.js'
 import {planVault,startVault,vaultStep} from './traversal.js'
 import {Navigation} from './navigation.js'
@@ -9,7 +10,7 @@ import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDis
 
 const models=['Sedan','Estate','Cargo van','Pickup']
 const bootLimit=[28,47,86,72]
-const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain equip skills perishable bag stats records notes cache killed structures drops serial crashed mission wave marker vehicles driving doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills perishable bag stats records notes cache killed structures drops serial crashed mission wave marker vehicles driving doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker'}={}){
@@ -20,7 +21,7 @@ export class Game extends Survival{
     this.town=start.town;this.centre=start.centre;this.street=start.street||''
     this.p=start.p.slice();this.yaw=this.camYaw=start.yaw;this.pitch=.147
     this.skyYaw=start.yaw-.39;this.shoulder=1;this.y=0
-    this.sprint=false;this.crouch=false;this.focus=false;this.driving=null;this.speed=0
+    this.tracks=[];this.sprint=false;this.crouch=false;this.focus=false;this.driving=null;this.speed=0
     this.swimming=false;this.velocity=[0,0];this.vertical=0;this.air=false
     this.attack=0;this.stagger=0;this.stepPhase=0;this.foot=0;this.dead=false
     this.evading=this.vault=null;this.evadeAgain=0
@@ -35,17 +36,13 @@ export class Game extends Survival{
       this.enemies=(saved.enemies||[]).slice(0,MAX_INFECTED)
       for(const b of this.structures)if(b.door)this.space.blocked.add(b.door)
     }else{
-      this.log('Arrived in '+this.town+'. The radio is picking up a weak signal.')
+      this.log('Arrived in '+this.town+'.'+(mode==='survival'?' The radio is picking up a weak signal.':''))
       if(mode==='horde')Object.assign(this.bag,{pulse:1,spark:180,gloves:1,vest:1,bandage:5,lure:6,boots:1,soda:2})
       if(mode==='explore')Object.assign(this.bag,{pulse:1,spark:80,pack:1,boots:1,wall:1,bedroll:1,fire:1,collector:1,wood:2,seed:1})
       if(mode==='horde')this.equip={body:'vest',hands:'gloves',feet:'boots',...(!benchmark&&{pulse:'pulse'})}
       this.clock=460+Math.floor(roll(this.seedInt,nonce)*66)
-      this.seedWeather()
+      seedClimate(this)
     }
-  }
-  seedWeather(){
-    // First light gives new survivors time to get their bearings.
-    this.rain=this.weather==='Rain'?.4:0
   }
   integrate(d){
     this.space.add(d)
@@ -81,7 +78,8 @@ export class Game extends Survival{
     }
     this.y=a.ground(this.p);this.room=a.room(this.p)
     this.swimming=a.water(this.p);this.navVersion++
-    if(!this.mission){
+    if(!resuming||travelling)seedClimate(this)
+    if(!this.mission&&this.mode!=='explore'){
       const r=random(hash(this.seed,this.nonce))
       const fwd=facing(this.camYaw)
       const score=f=>dist(f.p,this.p)+(1-dot(fwd,unit(sub(f.p,this.p))))*28
@@ -127,7 +125,7 @@ export class Game extends Survival{
   }
   relocate(start){
     if(this.driving)this.vehicles[this.driving].v=0
-    this.foot=0
+    this.foot=0;this.tracks.length=0
     this.seat=this.evading=this.vault=null;this.air=false;this.vertical=0;this.focus=false;this.pulseEffect=this.gesture=this.pendingTargets=null
     this.pendingStrike=false;this.attack=this.cooldown=0
     this.town=start.town;this.street='';this.centre=start.centre
@@ -418,9 +416,17 @@ export class Game extends Survival{
     f.progress=next
     if(next===1||this.swimming)this.evading=null
   }
-  footfall(p){
+  footfall(p,side=1){
     const road=this.room?null:this.space.road(p)
-    const type=this.room?'floor':road&&road.d<6.2?(this.wet>.61?'splash':'step'):'grass'
+    const pavement=road&&road.d<6.2
+    const type=this.room?'floor':this.packSnow>(pavement?.78:.32)?'snow':pavement?(this.wet>.61?'splash':'step'):'grass'
+    if(type==='splash'||type==='snow'){
+      const angle=this.yaw+side*.075
+      const y=this.space.height(p)
+      this.tracks.push({p,side,y,angle,type,t:this.time,
+        sx:this.space.height(add(p,right(angle),.079))-y,sz:this.space.height(add(p,facing(angle),.182))-y})
+      if(this.tracks.length>42)this.tracks.shift()
+    }
     this.sound(type,p,this.crouch?.33:this.speed>4?1.12:.83)
   }
   walk(input,dt){
@@ -509,8 +515,7 @@ export class Game extends Survival{
     }
     this.time+=dt;this.tick++
     this.advance(dt*1.19)
-    this.rain=decay(this.rain,this.weather==='Rain'?1:0,.055,dt)
-    this.wet=decay(this.wet,this.weather==='Rain'?1:this.weather==='Clear'?.28:.62,.006,dt)
+    evolveClimate(this,dt)
     this.damage=Math.max(0,this.damage-dt*1.9);this.stagger=Math.max(0,this.stagger-dt*2.3)
     this.attack=Math.max(0,this.attack-dt*1.85)
     this.cooldown=Math.max(0,this.cooldown-dt)

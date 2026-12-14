@@ -41,7 +41,7 @@ for(const [id,name,w,note,icon='box'] of [
   ['empty','Empty bottle',.06,'Refill near water or a collector.','drop'],['fuel','Fuel can',1.4,'Refuel a vehicle beside its door.','fuel'],
   ['seed','Vegetable seeds',.02,'Sow in a garden plot.','tree'],['herbs','Wild herbs',.05,'For tea and salve.','tree'],
   ['thread','Twine',.09,'A strong binding.'],['soap','Soap',.13,'For clean bandages.'],['book','Field manual',.29,'Read to train a survival skill.','book'],
-  ['service','Vehicle repair kit',1.12,'craft','Restore 45% condition beside a stopped vehicle.'],
+  ['service','Vehicle repair kit',1.12,'Restore 45% condition beside a stopped vehicle.','craft'],
   ['parts','Electronic parts',.21,'Components for a radio or an emergency fuse.','bolt'],
   ['lure','Noise lure',.25,'Throw to distract the infected.','sound'],['worms','Bait',.04,'Attracts fish.','food'],
   ['line','Fishing line',.12,'Fish at a river, lake or coast with bait.','drop'],['compost','Compost',.25,'Speeds up a growing plot.','tree'],

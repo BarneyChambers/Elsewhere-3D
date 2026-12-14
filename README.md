@@ -49,6 +49,8 @@ Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, 
 | K, H, P | Photo mode, toggle HUD, show performance |
 | Esc | Back or pause |
 
+Local temperature and moisture affect rainfall, snow, thirst and cold exposure. Wear a coat, rest by a fire or find shelter to regain warmth. [Walk through snow on an alpine plateau](http://localhost:4173/#seed=Ember-Field&x=136000&y=1576000&z=17). The temperature in degrees Celsius is a game estimate from the map’s climate, time of day and weather.
+
 Buildings have furnished ground floors. Close doors, board them up and build walls, stashes, bedrolls, campfires, rain collectors, garden plots and snares. Food can spoil. Improve eight skills through use. At a bench, chair or sofa, press **E** to sit, **Space** to rest for 30 minutes and **E** to stand. A vehicle's boot keeps cargo when you park. Stop beside the car to access it on foot.
 
 | [The Mechanic](docs/screens/mechanic.jpg) | [The Fisherman](docs/screens/fisherman.jpg) |

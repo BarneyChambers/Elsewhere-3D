@@ -1,3 +1,4 @@
+import {climateAt,exposure} from './climate.js'
 import {clamp,random,hash,roll,dist2,dist,add,sub,dir,normal,at,unit,lerp,facing,heading,pad2} from './geo.js'
 import {items,skills,recipes,level,weight,canMake,change,contents} from './items.js'
 
@@ -5,7 +6,7 @@ export class Survival {
   constructor(){
     this.clock=475;this.time=0;this.health=100;this.stamina=100;this.food=83;this.water=81
     this.energy=90;this.warmth=87;this.mood=78;this.bleed=0;this.pain=0;this.infection=0
-    this.illness=0;this.charge=86;this.torch=false;this.rain=0;this.wet=.84;this.damage=0
+    this.illness=0;this.charge=86;this.torch=false;this.rain=0;this.snow=0;this.packSnow=0;this.wet=.84;this.damage=0
     this.equip={};this.skills={};this.perishable={};this.bag={water:2,beans:1,bandage:2,cloth:2,matches:1,radio:1,lure:1}
     this.stats={kills:0,distance:0,searched:0,crafted:0,built:0,driven:0}
     this.records=[];this.notes=0;this.cache={};this.killed={}
@@ -17,10 +18,8 @@ export class Survival {
   get dark(){const m=this.clock%1440;return m<337||m>1140}
   get load(){return weight(this.bag)}
   get capacity(){return 17+(this.equip.back?8:0)+this.skill('fitness')*.6}
-  get weather(){
-    const w=roll(this.seedInt+6484,Math.floor(this.clock/227))
-    return w<.24?'Rain':w<.4?'Mist':w<.7?'Cloudy':'Clear'
-  }
+  get weather(){return climateAt(this).sky}
+  get degrees(){return climateAt(this).degrees}
   message(text,duration=3.35){
     if(this.messages.at(-1)?.text===text)this.messages.pop()
     this.messages.push({text,until:this.time+duration})
@@ -255,8 +254,7 @@ export class Survival {
     this.water=Math.max(0,this.water-minutes*(.101+(this.speed>3?.065:0)))
     this.energy=Math.max(0,this.energy-minutes*(.054+(this.speed>3?.041:0)))
     this.mood=clamp(this.mood+minutes*(this.room?.015:this.dark?-.038:-.006),0,100)
-    const warm=this.atFire||this.room
-    this.warmth=clamp(this.warmth+(warm?.27:this.swimming?-.65:(this.rain>.55||this.dark)&&!this.equip.body?-.14:.077)*minutes,0,100)
+    this.warmth=clamp(this.warmth+exposure(this,minutes)*minutes,0,100)
     this.pain=Math.max(0,this.pain-.076*minutes)
     this.illness=Math.max(0,this.illness-.12*minutes)
     if(this.infection>0)this.infection=Math.min(100,this.infection+minutes*.031)
