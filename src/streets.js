@@ -60,7 +60,7 @@ export function bench(tile,p,u,id){
   tile.prop('bench',p,u,y,0xb6a69e)
   tile.obstacle(p,u,1.84,.58,y,1.08)
   tile.shadows.push([p,1.32,.61,Math.atan2(u[1],u[0])])
-  tile.fixtures.push({id,p,y:y+.6,type:'bench',name:'Catch your breath'})
+  tile.fixtures.push({id,p,y:y+.492,floor:y,type:'seat',name:'Sit on bench',front:normal(u).map(n=>-n),depth:.653,span:.49})
 }
 export function stop(tile,p,u,f){
   const y=tile.h(p),m=tile.base,v=normal(u)
@@ -74,8 +74,14 @@ export function stop(tile,p,u,f){
   for(const s of [-1,1])m.pole(add(add(b,u,s*1.31),v,.53),y,2.36,.065,0x364840,T.metal)
   m.box(b,y+2.35,3.01,.134,1.62,0x384639,T.metal,u,true)
   m.panel(add(b,v,.54),u,y+.16,2.64,2.14,0x465e5d,T.glass)
-  tile.loot(f.id+'/lost',b,y+.59,'bag','Abandoned bag')
-  tile.near.box(b,y+.55,.61,.31,.39,0x5f6047,T.cloth,u)
+  const bag=add(b,u,1.253),base=tile.h(bag)
+  tile.loot(f.id+'/lost',bag,base+.23,'bag','Abandoned bag')
+  tile.near.box(bag,base+.015,.524,.319,.374,0x5f6047,T.cloth,u)
+  for(const sign of [-1,1]){
+    tile.near.box(add(bag,u,sign*.143),base+.009,.043,.337,.391,0x393a33,T.cloth,u)
+    tile.near.box(add(bag,u,sign*.091),base+.319,.023,.098,.027,0x393a33,T.cloth,u)
+  }
+  tile.near.box(bag,base+.411,.203,.031,.029,0x34322f,T.cloth,u)
 }
 function bin(tile,p,u,id,r){
   const y=tile.h(p)

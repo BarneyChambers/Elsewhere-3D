@@ -9,8 +9,23 @@ import {Land,mapRecords} from '../src/tiles.js'
 import {roomBatch} from '../src/interior.js'
 import {Space} from '../src/space.js'
 import {Game} from '../src/game.js'
+import {suspension} from '../src/vehicles.js'
+import {vehicleFit} from '../src/coachwork.js'
 import {GRID,SIZE,HALF,tile,tileAt,centerBox,centroid,dist2,dist,add,segDist2,inside,inShape} from '../src/geo.js'
 
+test('hillside foundation grading keeps the Prince Road parking lane driveable',()=>{
+  const w=new World('Hollow-18PWFT0'),p=[-3721060.746,8772977.891]
+  const g=new Game(chooseSpawn(w,1,p),{mode:'explore'})
+  g.integrate(new Land(w).generate(...p.map(tile),0))
+  const v=Object.values(g.vehicles).find(v=>dist(v.p,p)<.01)
+  assert(v)
+  suspension(g.space,v,vehicleFit[v.model])
+  assert(Math.abs(v.bank)<.065)
+  assert(Math.abs(v.ride)<.028)
+  const f=g.space.nearby(p,'fixtures',25).find(f=>f.type==='seat'&&!f.room)
+  const bag=g.space.nearby(p,'containers',25).find(obj=>obj.id===f.id+'/lost')
+  assert(f&&bag&&dist(bag.p,f.p)>1.12)
+})
 test('the shop sign, windows, furniture and save recovery use the actual parcel',()=>{
   const w=new World('Hollow-18PWFT0'),p=[-3721058.57574,8773134.6031]
   const d=new Land(w).generate(...p.map(tile),0),space=new Space()

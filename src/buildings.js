@@ -169,7 +169,7 @@ export function building(tile,f){
   const store=!!business||['retail','commercial'].includes(t.building)
   const kind=lootType({...t,...business?.tags})
   const accessible=e.w>2.48&&Math.abs(area(ps))>8
-  const y=tile.relief.floor(f)+.085,height=Math.max(3.12,roofHeight(t)),levels=clamp(+t['building:levels']||Math.floor(height/3.1),1,34)
+  const y=tile.relief.floor(f,tile.ids)+.085,height=Math.max(3.12,roofHeight(t)),levels=clamp(+t['building:levels']||Math.floor(height/3.1),1,34)
   const top=y+height,dy=height/levels
   const m=tile.base,n=tile.near
   const c=style.c,trimColor=style.trim,storeColor=r.pick(shopColors)

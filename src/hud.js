@@ -97,12 +97,13 @@ export function drawHud(g,view,settings,metrics){
     needs.map(([k,i])=>`<div class="need ${g[k]<26?'bad':''}">${icon(i,20)}<i><b style="width:${pct(g[k])}%"></b></i></div>`).join(''))
   update('hotbar',g.driving?`<div class="action">${icon('car')} ${Math.round(g.speed*3.6)} km/h &nbsp; ${icon('fuel')} ${pct(g.vehicles[g.driving].fuel)}% &nbsp; ${icon('craft')} ${pct(g.vehicles[g.driving].hp)}%</div>`:
     hotkeys.map((k,i)=>`<span class="slot ${i===4&&g.torch?'active':''}" style="opacity:${i!==4&&!g.bag[k]?'.48':'1'}"><b>${i+1}</b>${icon(hotIcons[i],23)}<em>${i===4?pct(g.charge)+'%':g.bag[k]||'0'}</em></span>`).join('')+(g.bag.pulse?`<span class="slot ${g.equip.pulse?'active':''}"><b>X</b>${icon('bolt',23)}<em>${g.bag.spark||0}</em></span>`:''))
-  $('reticle').className=g.driving?'hide':g.equip.pulse?(g.pulseEffect?.hit&&g.time-g.pulseEffect.time<.22?'pulse hit':'pulse'):''
+  $('reticle').className=g.driving||g.seat?'hide':g.equip.pulse?(g.pulseEffect?.hit&&g.time-g.pulseEffect.time<.22?'pulse hit':'pulse'):''
   update('hints',settings.hints?(g.driving?'<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake <kbd>Space</kbd></div><div>Get out <kbd>E</kbd></div>':'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'):'')
   update('context',[g.crouch?'Crouched':'',g.sprint?'Running':'',g.swimming?'Swimming':'',g.bleed?'Bleeding · R to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
   const interact=g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
   const boot=g.prompt?.action==='car'?'<kbd>O</kbd> Boot':''
-  const vault=g.vaultHint?'<kbd>Space</kbd> Vault':''
+  const vault=g.seat?.phase==='idle'?'<kbd>Space</kbd> Rest 30 min':g.vaultHint?'<kbd>Space</kbd> Vault':''
+  $('prompts').classList.toggle('seated',!!g.seat)
   update('prompts',g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
   let markers=''
   function mark(p,y,cls,type,showOff=false){

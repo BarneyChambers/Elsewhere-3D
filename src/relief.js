@@ -62,8 +62,19 @@ export class Relief{
     return h<18?mix(h,grade,ease(h/18)):grade
   }
   height(x,z){return spline(this.fine,x,z,step)}
-  floor(f){return this.height(...centroid(f.p))}
-  grid(p,fs=[]){
+  floor(f,ids){
+    const c=centroid(f.p),h=this.height(...c)
+    const door=ids?.get(f.id+'/door')?.p[0]
+    // Grade a street house from the front pavement. Opposite rows then
+    // agree on the road height, even on steep hillsides. With a 48 m
+    // query halo and 19 m maximum influence every owner sees this door.
+    if(!door||Math.max(f.box[2]-f.box[0],f.box[3]-f.box[1])>28)return h
+    const d=dist(c,door)
+    if(d<.01)return h
+    const target=this.height(door[0]+(door[0]-c[0])*3.25/d,door[1]+(door[1]-c[1])*3.25/d)
+    return h+clamp((target-h)*.87,-.94,.94)
+  }
+  grid(p,fs=[],ids){
     const heights=new Float32Array((GRID+1)**2)
     const x0=p[0]-HALF,z0=p[1]-HALF
     const knots=SIZE/step+4,rows=new Float64Array((GRID+1)*knots)
@@ -83,14 +94,15 @@ export class Relief{
     // Every vertex of a triangle touching a building must be below its
     // finished floor. Adjacent buildings can share a grid point. The lower
     // foundation wins regardless of source order or which sector owns it.
-    const influence=stride*Math.SQRT2,margin=influence+3.4
-    const raw=heights.slice()
-    const fixed=new Uint8Array(raw.length)
+    const influence=stride*Math.SQRT2,margin=influence+16
+    const fixed=new Uint8Array(heights.length)
+    const low=new Float32Array(heights.length).fill(-Infinity)
+    const high=new Float32Array(heights.length).fill(Infinity)
     for(const f of fs){
       if(f.kind!=='area'||!f.tags.building||f.p.length<3)continue
       const [a,b,c,d]=pad(f.box,margin)
       if(c<x0||a>x0+SIZE||d<z0||b>z0+SIZE)continue
-      const floor=this.floor(f)
+      const floor=this.floor(f,ids)
       const left=Math.max(0,Math.ceil((a-x0)/stride)),right=Math.min(GRID,Math.floor((c-x0)/stride))
       const top=Math.max(0,Math.ceil((b-z0)/stride)),bottom=Math.min(GRID,Math.floor((d-z0)/stride))
       const ps=f.p
@@ -107,11 +119,23 @@ export class Relief{
           heights[key]=fixed[key]===2?Math.min(floor,heights[key]):floor
           fixed[key]=2
         }else if(fixed[key]!==2){
-          const blend=mix(raw[key],floor,ease((margin-distance)/(margin-influence)))
-          heights[key]=fixed[key]?Math.min(heights[key],blend):blend
+          // A short falloff makes a flat foundation bulge into an angled
+          // road. Bound the rate of change from each foundation, then fade
+          // that bound into the unmodified relief beyond the street.
+          const t=distance-influence
+          const allowance=t*(.037+.0035*t)
+          const k=ease((margin-distance)/6)
+          const lower=mix(heights[key],floor-allowance,k)
+          const upper=mix(heights[key],floor+allowance,k)
+          if(lower>heights[key])low[key]=Math.max(low[key],lower)
+          if(upper<heights[key])high[key]=Math.min(high[key],upper)
           fixed[key]=1
         }
       }
+    }
+    for(let i=0;i<heights.length;i++)if(fixed[i]===1){
+      if(low[i]<=high[i])heights[i]=clamp(heights[i],low[i],high[i])
+      else heights[i]=(low[i]+high[i])*.5
     }
     return heights
   }

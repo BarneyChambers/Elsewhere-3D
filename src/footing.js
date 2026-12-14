@@ -79,7 +79,7 @@ export class Footing{
   // With feet relatively still the upper body can turn first. Let one
   // foot at a time catch up instead of spinning both soles on the ground.
   plantTurn(g,actor,dt){
-    const stable=actor.move<.16&&g.speed<.18&&!actor.motion&&!g.attack&&!g.stagger&&actor.land<.04
+    const stable=!g.seat&&actor.move<.16&&g.speed<.18&&!actor.motion&&!g.attack&&!g.stagger&&actor.land<.04
     const yaw=g.yaw
     if(!stable)this.pivot=this.lastTurn=null
     let which=-1,largest=.286
@@ -138,9 +138,9 @@ export class Footing{
       const support=1-smooth((phase-width)/.14)
       const idle=1-actor.move
       const planted=idle+(1-idle)*support
-      const follow=(1-smooth((gap-.028)/.098))*planted
+      const follow=Math.max(g.seat?.weight||0,(1-smooth((gap-.028)/.098))*planted)
       const contact=gap<.056&&planted>.82&&g.speed>.33&&actor.move>.55&&!actor.motion
-      leg.shadow={x:a.x,y:ground,z:a.z,opacity:1-smooth(gap/.21)}
+      leg.shadow={x:a.x,y:ground,z:a.z,opacity:Math.max(g.seat?.weight||0,1-smooth(gap/.21))}
       if(contact&&!leg.standing&&g.time-this.lastStep>.158){
         this.lastStep=g.time
         g.footfall([ox+a.x,oz+a.z])
@@ -174,7 +174,7 @@ export class Footing{
         if(!contact&&leg.blend<.07)leg.anchor=null
       }
       const correction=ground+.004-floor
-      target.y+=clamp(correction*(correction>0?1:follow),-.108,.122)
+      target.y+=clamp(correction*(correction>0?1:follow),g.seat?-.228:-.108,.122)
       const h=point(leg.upper),k=point(leg.lower)
       const stretch=h.distanceTo(k)+k.distanceTo(point(leg.boot))-.001
       const extent=stretch*stretch-(h.x-target.x)**2-(h.z-target.z)**2

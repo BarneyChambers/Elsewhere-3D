@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {seatedPose} from './seating.js'
 import {Grip} from './grip.js'
 import {Footing} from './footing.js'
 import {compressed} from './files.js'
@@ -104,7 +105,7 @@ export class Survivor{
     this.phase=this.move=this.jog=this.sprint=this.crouch=this.swim=0
     this.time=0;this.speed=0;this.jump=0;this.land=0;this.air=false
     this.lastYaw=null;this.lean=0;this.look=0;this.tilt=0;this.motion=null
-    this.brace=0;this.grip.enabled=false
+    this.fold=this.foldTime=this.brace=0;this.grip.enabled=false
     this.arcMix=0;this.back=0;this.goLeft=0;this.goRight=0
     this.previousHit=0;this.strike='Punch_Jab';this.lastInteraction=null
   }
@@ -175,6 +176,13 @@ export class Survivor{
       this.land=Math.max(0,this.land-dt)
       overlay('Jump_Land',smooth(this.land/.26),.018+(.34-this.land)*.78)
     }
+    const seated=g.seat&&g.seat.phase!=='approach'
+    const still=!g.seat&&this.rest>7&&!g.focus&&!g.crouch&&!g.swimming&&!g.attack&&!g.stagger&&!g.horde.alerted&&!this.motion
+    const restTime=(this.rest-7)%22
+    const fold=still?smooth(restTime/.92)*smooth((6.44-restTime)/.92):0
+    this.fold=decay(this.fold,fold,still?9:17,dt)
+    this.foldTime+=dt
+    if(this.fold>.001)overlay('Idle_FoldArms_Loop',this.fold,mod(this.foldTime/this.clips.Idle_FoldArms_Loop.duration))
     if(g.gesture&&g.gesture!==this.lastInteraction){
       this.lastInteraction=g.gesture
       this.motion={...g.gesture,start:this.time}
@@ -183,6 +191,12 @@ export class Survivor{
       const {name,start,length}=this.motion,f=(this.time-start)/length
       overlay(name,smooth(f*6)*smooth((1-f)*3)*(1-.62*this.move),f)
       if(f>=1)this.motion=null
+    }
+    if(seated){
+      const {phase,time}=g.seat
+      if(phase==='enter')overlay('Sitting_Enter',smooth(time/.185),time)
+      if(phase==='idle')overlay('Sitting_Idle_Loop',1,mod(time/this.clips.Sitting_Idle_Loop.duration))
+      if(phase==='exit')overlay('Sitting_Exit',smooth((.84-time)/.22),time/.84)
     }
     if(g.attack>this.previousHit)this.strike=this.strike==='Punch_Jab'?'Punch_Cross':'Punch_Jab'
     this.previousHit=g.attack
@@ -242,13 +256,13 @@ export class Survivor{
     // same skeleton, so changing direction never swaps out a rendered model.
     this.grip.enabled=false;this.gripWeight.value=0
     if(g.dead)return
-    const ready=!g.air&&!g.swimming&&!g.evading&&!g.vault&&!this.motion&&g.attack<=0&&g.stagger<=0&&!emitting
+    const ready=!g.seat&&!g.air&&!g.swimming&&!g.evading&&!g.vault&&!this.motion&&g.attack<=0&&g.stagger<=0&&!emitting
     const nearby=clamp((4.54-(g.horde.nearest??Infinity))/3.52)
     this.brace=decay(this.brace,ready?Math.max(g.focus?.82:0,nearby*.9)*(1-.78*this.sprint):0,ready?9:21,dt)
     if(this.brace>.001)for(const {bone,rest} of this.guard)bone.quaternion.slerp(rest,this.brace)
     const yawRate=turn(this.lastYaw??g.yaw,g.yaw)/Math.max(dt,.0001)
     this.lastYaw=g.yaw
-    const active=g.air||g.vault||g.evading||g.swimming||g.stagger>0||g.attack>0
+    const active=!!g.seat&&g.seat.phase!=='idle'||g.air||g.vault||g.evading||g.swimming||g.stagger>0||g.attack>0
     const free=!active&&!this.motion&&!g.focus
     const accel=(this.speed-this.lastSpeed)/Math.max(dt,.0001)
     this.lastSpeed=this.speed
@@ -256,11 +270,11 @@ export class Survivor{
     this.lean=decay(this.lean,free?clamp(yawRate*.049,-.24,.24)*this.jog:0,9,dt)
     this.exertion=decay(this.exertion,Math.max(clamp(1-g.stamina/81),this.sprint*.83),1.71,dt)
     this.breath+=dt*TAU*(.253+this.exertion*.337)
-    this.rest=free&&this.speed<.18?this.rest+dt:0
+    this.rest=free&&!g.seat&&this.speed<.18?this.rest+dt:0
     const winded=Math.sin(this.breath)*(.008+this.exertion*.031)
     const gazeTarget=g.prompt?.item?.p
     const lookAt=gazeTarget&&this.rest>.23?turn(g.yaw,heading(sub(gazeTarget,g.p))):null
-    const aim=turn(g.yaw,g.camYaw)
+    const aim=g.seat?.weight>.2?.25*Math.sin(t*.74):turn(g.yaw,g.camYaw)
     const browsing=lookAt!==null&&Math.abs(lookAt)<1.15&&Math.abs(aim)<.83
     const glance=smooth((this.rest-2)/1.6)*Math.sin(t*1.17)*Math.sin(t*.53)*.18
     this.look=decay(this.look,clamp(browsing?lookAt*.67+aim*.33:aim+glance,-.81,.81),10,dt)
@@ -273,6 +287,7 @@ export class Survivor{
     this.head.rotateY(-this.look*.68)
     this.head.rotateX(this.tilt*.81-this.drive*.74-(free?winded*.64:0))
     this.hips.position.y+=this.swim*(1.21-.86*this.move)-walk*forward*((1-this.jog)*.034+this.jog*(1-this.sprint)*.019)
+    seatedPose(g,this)
     this.feet.step(g,this,dt)
     if(this.motion?.name==='Consume'&&!active&&!emitting){
       this.grip.update(this,this.motion,(this.time-this.motion.start)/this.motion.length)

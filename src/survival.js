@@ -179,6 +179,7 @@ export class Survival {
     this.checkMission();return n
   }
   build(id){
+    if(this.seat){this.message('Stand up to build');return false}
     if(this.driving||this.swimming){this.message('Find solid ground');return false}
     const v=facing(this.camYaw),p=add(this.p,v,2.11),u=normal(v)
     const size={wall:[2.31,.26,1.85],fire:[1.06,1.06,.44],plot:[1.92,1.32,.25],bedroll:[1.94,.84,.18],stash:[.88,.68,.66],collector:[.87,.87,.92],snare:[1.16,1.23,.16]}

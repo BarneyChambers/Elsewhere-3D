@@ -157,6 +157,10 @@ export function planRoom(tile,f,room,e){
     if(piece===shelf)continue
     if(type==='bed'){
       tile.fixtures.push({id:key,p,y:floor+h,type:'bed',name:'Rest in bed'})
+    }else if(type==='couch'||type==='sofa'||type==='armchair'){
+      const arm=type==='armchair'
+      tile.fixtures.push({id:key,p,y:floor+(arm?.44:.546),floor,type:'seat',
+        name:arm?'Sit in chair':'Sit on sofa',front:normal(piece.u),depth:piece.d,span:arm?0:.62,room:id})
     }else if(type==='kitchen'){
       tile.fixtures.push({id:key,p,y:floor+h,type:'water',name:'Fill a bottle at the sink'})
     }else if(['market','till','industrial','files','counter','clothing','bookcase'].includes(type)){

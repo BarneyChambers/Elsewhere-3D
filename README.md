@@ -49,11 +49,12 @@ Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, 
 | K, H, P | Photo mode, toggle HUD, show performance |
 | Esc | Back or pause |
 
-Buildings have furnished ground floors. Close doors, board them up and build walls, stashes, bedrolls, campfires, rain collectors, garden plots and snares. Food can spoil. Improve eight skills through use. A vehicle's boot keeps cargo when you park. Stop beside the car to access it on foot.
+Buildings have furnished ground floors. Close doors, board them up and build walls, stashes, bedrolls, campfires, rain collectors, garden plots and snares. Food can spoil. Improve eight skills through use. At a bench, chair or sofa, press **E** to sit, **Space** to rest for 30 minutes and **E** to stand. A vehicle's boot keeps cargo when you park. Stop beside the car to access it on foot.
 
 | [The Mechanic](docs/screens/mechanic.jpg) | [The Fisherman](docs/screens/fisherman.jpg) |
 | --- | --- |
 | ![Mechanic](docs/screens/mechanic.jpg) | ![Fisherman](docs/screens/fisherman.jpg) |
+| ![Sitting at a bus stop](docs/screens/rest.jpg) | ![Drinking water](docs/screens/drink.jpg) |
 | ![Vault](docs/screens/vault.jpg) | ![Travel cases in the pickup](docs/screens/pickup.jpg) |
 
 ## Worlds and saves

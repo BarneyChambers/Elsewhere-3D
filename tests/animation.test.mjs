@@ -37,6 +37,30 @@ function pose(actor,g,input,frame){
   actor.pose(g,g.time,1/60)
 }
 for(const name of Object.keys(outfits)){
+  test(name+' reaches a bench, plants both feet and stands without intersecting the seat',async()=>{
+    const actor=await rig(name),t=flat()
+    t.solids.push({a:[-.92,-1.28],b:[.92,-1.28],h:1.08,y:0,r:.055})
+    t.fixtures.push({p:[0,-1.57],type:'seat',id:'bench',name:'Bench',front:[0,1],span:.49,depth:.653,floor:0,y:.492})
+    const g=world({mode:'explore'},t)
+    g.energy=52
+    g.interact()
+    assert.equal(g.seat.phase,'approach')
+    for(let i=0;i<122;i++)pose(actor,g,{},i)
+    assert.equal(g.seat.phase,'idle')
+    assert(!g.space.solid(g.p,g.y,.33))
+    const hip=actor.hips.getWorldPosition(new Vector3())
+    assert(Math.abs(hip.z+1.37)<.04,'hip z '+hip.z)
+    assert(hip.y>.64&&hip.y<.76,'hip y '+hip.y)
+    assert(clearance(actor,g).every(d=>Math.abs(d)<.029),'boot gap '+clearance(actor,g))
+    const energy=g.energy,clock=g.clock
+    pose(actor,g,{jump:true},132)
+    assert(g.clock>clock+29&&g.energy>energy)
+    const reloaded=world({saved:structuredClone(g.snapshot())},t)
+    assert(!reloaded.seat&&!reloaded.space.solid(reloaded.p,reloaded.y,.33))
+    g.interact()
+    for(let i=0;i<61;i++)pose(actor,g,{},141+i)
+    assert(!g.seat&&actor.hips.position.y>.86)
+  })
   test(name+' brings a bottle rim to the moving face using a fixed arm length',async()=>{
     const actor=await rig(name),g=world({mode:'explore'})
     g.water=10
