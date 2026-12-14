@@ -227,12 +227,15 @@ export class Horde{
       g.enemies=g.enemies.filter(z=>dist2(z.p,g.p)<141**2&&(z.hp>0||g.time-z.deadTime<45))
       for(const d of g.space.sectors.values())this.seedArea(d)
     }
+    if(!g.enemies.length){
+      this.count=this.alerted=this.pressure=0;this.nearest=Infinity;return
+    }
     this.flow.update(g)
     this.organize()
-    let count=0,near=Infinity,alerted=0
+    let count=0,near=Infinity,alerted=0,pressureCount=0
     for(const z of g.enemies){
       if(z.hp<=0){
-        z.fall=clamp(z.fall+dt*1.86);z.speed=0
+        z.fall=clamp(z.fall+dt*.78);z.speed=0
         if(z.fall===1&&!z.dropped){
           z.dropped=true;g.addDrop(z.p,'infected',z.id)
         }
@@ -240,6 +243,7 @@ export class Horde{
       }
       count++
       const distance=dist(z.p,g.p)
+      if(distance<5)pressureCount++
       near=Math.min(near,distance)
       z.sight-=dt
       if(z.sight<=0){
@@ -287,24 +291,25 @@ export class Horde{
       }
       if(distance>78&&!chase){z.speed=0;continue}
       if(z.slowUntil>g.time)speed*=.18
-      z.speed=decay(z.speed,Math.abs(speed),8,dt)
-      z.phase=(z.phase+dt*Math.max(.65,z.speed*4.87))%TAU
       const side=this.separation(z)
       if(distance<.91){
         const away=unit(sub(z.p,g.p))
         side[0]+=away[0]*(.91-distance)*9;side[1]+=away[1]*(.91-distance)*9
       }
       const pressure=Math.max(0,-(u[0]*side[0]+u[1]*side[1]))
-      const drive=speed>0?speed*clamp(1-pressure*.31,.16,1):speed
+      const drive=speed>0?speed*clamp(1-pressure*.31,.12,1):speed
       const delta=[(u[0]*drive+side[0])*dt,(u[1]*drive+side[1])*dt]
       const p=g.space.move(z.p,delta,g.space.height(z.p),.291,1.6)
+      // Agents pinned by their neighbours should shuffle rather than sprint in place.
+      z.speed=decay(z.speed,Math.min(Math.abs(speed)+.56,dist(p,z.p)/dt),9,dt)
+      z.phase=(z.phase+dt*Math.max(.5,z.speed*(z.speed>3.4?1.93:z.speed>1.45?2.42:4.71)))%TAU
       if(speed>1&&dist2(p,z.p)<dt*dt*.18){
         z.stuck+=dt
         if(z.stuck>.56&&z.wait<=0&&chase){g.bash(z);z.wait=1.02}
       }else z.stuck=Math.max(0,z.stuck-2*dt)
       z.p=p
     }
-    this.count=count;this.nearest=near;this.alerted=alerted
+    this.count=count;this.nearest=near;this.alerted=alerted;this.pressure=pressureCount
   }
 }
 

@@ -31,7 +31,8 @@ export async function compile(){
     read('src/ui.css').replaceAll('@dusk@','data:image/webp;base64,'+file('assets/dusk.webp'))
   const licenses=['three','earcut','@fontsource/anton','@fontsource/barlow-condensed','@fontsource/ibm-plex-mono']
     .map(n=>n+'\n'+read('node_modules/'+n+'/LICENSE')).join('\n\n')
-  const rigs=Object.fromEntries(['hiker','female-mechanic','fisherman'].map(n=>[n,pack(readFileSync(resolve(root,'assets/characters/'+n+'.glb')))]))
+  const rigs=Object.fromEntries(readdirSync(resolve(root,'assets/characters')).filter(n=>n.endsWith('.glb'))
+    .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/characters/'+n)))]))
   const data='window.GAME_FILES='+JSON.stringify({images,rigs,worker:pack(worker),atlas:pack(atlas)})+';'
   const html=read('src/shell.html')
     .replace('/*STYLE*/',()=>css).replace('/*GAME*/',()=>data+game.replaceAll('</script','<\\/script'))

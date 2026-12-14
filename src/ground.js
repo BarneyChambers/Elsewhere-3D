@@ -81,8 +81,10 @@ function curve(ctx,f,p,stage){
     if(lane(t)&&!t.bridge){
       stroke(ctx,p,soil,w+4.7,118)
       stroke(ctx,p,paving,w+4.15,202)
-      stroke(ctx,p,concrete,w+.65,226)
-      stroke(ctx,p,concrete,w+.25,119)
+      // Keep adjacent material codes at this edge. Otherwise bilinear sampling
+      // can decode intermediate IDs as snow, water or a sports pitch.
+      stroke(ctx,p,paving,w+.65,247)
+      stroke(ctx,p,paving,w+.25,103)
     }
     return
   }

@@ -120,7 +120,7 @@ export class View {
       uniforms:this.screen,vertexShader:GLSL.screenVertex,fragmentShader:GLSL.screenFragment,depthTest:false,depthWrite:false
     }))
     quad.frustumCulled=false;this.effect.add(quad)
-    this.crowd=new Crowd(this)
+    this.crowd=new Crowd()
     this.doorGeo=[makeDoor(false,0x7e6853),makeDoor(false,0x435751),makeDoor(true,0x576061)]
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
@@ -130,6 +130,7 @@ export class View {
   async init(name){
     if(!Object.hasOwn(outfits,name))name='hiker'
     const surface=this.uniforms.book.value||loadTextures()
+    const crowd=this.crowd.init(this)
     if(this.player?.name!==name){
       const player=await Survivor.create(this,name)
       this.player?.dispose()
@@ -137,6 +138,7 @@ export class View {
       this.scene.add(player.root)
     }
     this.uniforms.book.value=await surface
+    await crowd
   }
   material(extra={},terrain=false){
     return new THREE.ShaderMaterial({uniforms:{...this.uniforms,...extra},defines:terrain?{TERRAIN:1}:{},
@@ -229,7 +231,7 @@ export class View {
     for(const a of this.people.values())a.dispose()
     for(const a of this.objects.values()){a.removeFromParent();a.geometry.dispose()}
     this.people.clear();this.objects.clear()
-    this.origin=[0,0];this.lastHeight=undefined;this.camDistance=3.1;this.scale=1;this.resize()
+    this.origin=[0,0];this.lastHeight=undefined;this.camDistance=3.1;this.pressure=0;this.scale=1;this.resize()
   }
   pos(p,y,v=new V3()){return v.set(p[0]-this.origin[0],y,p[1]-this.origin[1])}
   project(p,y){
@@ -301,12 +303,15 @@ export class View {
   camera(g,dt){
     const moving=g.speed>.1,driving=!!g.driving,room=g.room
     const focus=this.screen.focus.value=decay(this.screen.focus.value,g.focus?1:0,13,dt)
-    const pitch=clamp(g.pitch,-1.1,1.27)
+    const close=driving||room||g.focus?0:clamp(((g.horde.pressure||0)-3)/14)
+    this.pressure=decay(this.pressure,close,close>this.pressure?3.3:1.87,dt)
+    const lift=this.pressure*(1-focus)
+    const pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46),-1.1,1.27)
     const h=g.camYaw,s=facing(h)
     const offset=driving?0:g.shoulder*(room?.31:.46+focus*.135)
     const y=g.y+(driving?1.56:g.crouch?.91:1.23+.19*focus)
     const smoothY=this.lastHeight=this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
-    const length=driving?6.64:room?1.96:3.38
+    const length=driving?6.64:room?1.96:3.38+.72*lift
     let reach=length*(1-.53*focus)
     const high=Math.sin(pitch)*reach
     const aim=add(g.p,right(h),offset)

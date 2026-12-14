@@ -7,15 +7,17 @@ export const outfits={hiker:'Hiker', 'female-mechanic':'Mechanic',fisherman:'Fis
 export async function loadRig(name){
   const data=await compressed(GAME_FILES.rigs[name]).arrayBuffer()
   const gltf=await new GLTFLoader().parseAsync(data,'')
-  let mesh
-  gltf.scene.traverse(o=>{if(o.isSkinnedMesh)mesh=o})
+  const meshes=[]
+  gltf.scene.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)})
+  meshes.sort((a,b)=>b.geometry.index.count-a.geometry.index.count)
+  const mesh=meshes[0]
   if(!mesh)throw Error('Missing character skin in '+name)
   mesh.frustumCulled=false
   // The custom world shader does lighting in display RGB.
   for(const t of [mesh.material.map,mesh.material.normalMap])if(t){
     t.colorSpace=THREE.NoColorSpace;t.anisotropy=4;t.needsUpdate=true
   }
-  return {root:gltf.scene,mesh,animations:gltf.animations}
+  return {root:gltf.scene,mesh,meshes,animations:gltf.animations}
 }
 
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))

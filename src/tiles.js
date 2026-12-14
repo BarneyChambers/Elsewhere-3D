@@ -95,7 +95,7 @@ class Sector {
     if(!text||this.labels.length>=128)return
     const index=this.labels.length
     this.labels.push({text:String(text),c})
-    const v=side===1?[-u[0],-u[1]]:u
+    const v=side===1?u:[-u[0],-u[1]]
     this.base.panel(p,v,y,w,h,0xffffff,T.sign,.25,1/32,(index%4)*.25,1-(1+Math.floor(index/4))/32)
   }
   loot(id,p,y,kind,name,room){

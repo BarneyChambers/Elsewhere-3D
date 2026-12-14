@@ -359,7 +359,7 @@ class App{
     g.pitch=.235+Math.sin(elapsed*.35)*.064
     if(b.previous)b.frames.push(t-b.previous)
     b.previous=t;b.sim.push(ms);b.peak=Math.max(b.peak,g.horde.count)
-    g.message('Horde test   /   '+Math.ceil(Math.max(0,20-elapsed))+' s',.3)
+    g.benchSeconds=Math.ceil(Math.max(0,20-elapsed))
     if(elapsed>=20){
       const frames=b.frames.sort((a,b)=>a-b),n=frames.length
       const mean=a=>a.reduce((sum,x)=>sum+x,0)/a.length
@@ -368,7 +368,7 @@ class App{
         'Median frame':frames[Math.floor(n/2)].toFixed(2)+' ms','95th percentile':frames[Math.floor(n*.95)].toFixed(2)+' ms',
         'Mean simulation':mean(b.sim).toFixed(2)+' ms','Frames':n
       }}
-      this.benchmark=null;this.show('results')
+      this.benchmark=null;this.show('results');update('messages','')
     }
   }
   loop(t){

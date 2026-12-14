@@ -105,6 +105,7 @@ export class Game extends Survival{
     this.log('Travelled to '+this.town)
   }
   objective(){
+    if(this.benchmark)return {title:'Horde test',hint:this.benchSeconds===undefined?'Warming up…':this.benchSeconds+' seconds remaining'}
     if(this.mode==='horde')return {title:'Outlast the horde',hint:this.stats.kills+' down  ·  '+this.horde.count+' active'}
     if(this.mode==='explore')return {title:'Explore the world',hint:'Open the atlas to travel'}
     const m=this.mission

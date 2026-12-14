@@ -75,10 +75,20 @@ uniform float time;
 #include <skinning_pars_vertex>
 #ifdef USE_INSTANCING
  uniform highp sampler2D poses;
- attribute float boneId;
+ attribute vec3 rigJoints;
+ #ifdef DISTANT
+  attribute vec3 dyed;
+ #endif
+ varying vec3 rest;
  mat4 poseOf(int joint,int frame){
    int x=4*joint;
    return mat4(texelFetch(poses,ivec2(x,frame),0),texelFetch(poses,ivec2(x+1,frame),0),texelFetch(poses,ivec2(x+2,frame),0),texelFetch(poses,ivec2(x+3,frame),0));
+ }
+ mat4 rig(int frame){
+   mat4 a=poseOf(int(rigJoints.x),frame);
+   float w=rigJoints.z;
+   if(w>.003)a=a*(1.-w)+poseOf(int(rigJoints.y),frame)*w;
+   return a;
  }
 #endif
 void main(){
@@ -88,7 +98,11 @@ void main(){
  #include <skinnormal_vertex>
  #include <skinning_vertex>
  #ifdef USE_INSTANCING
-   mat4 bone=poseOf(int(boneId),int(instanceMatrix[0].w+.5));
+   int frame=int(instanceMatrix[0].w+.5);
+   mat4 bone=rig(frame);
+   float f=instanceMatrix[1].w;
+   if(f>.001)bone=bone*(1.-f)+rig(frame+1)*f;
+   rest=position;
    transformed=mat3(instanceMatrix)*(bone*vec4(position,1.)).xyz+instanceMatrix[3].xyz;
    objectNormal=mat3(instanceMatrix)*mat3(bone)*normal;
  #endif
@@ -101,6 +115,14 @@ void main(){
  #endif
  uint v=uint(surfaceData.y);
  vc=vec3(float((v>>16u)&255u),float((v>>8u)&255u),float(v&255u))*(1./255.);
+ #ifdef USE_INSTANCING
+   matID=37;
+   #ifdef DISTANT
+     vc=dyed;
+   #else
+     vc=vec3(1.);
+   #endif
+ #endif
  #ifdef USE_INSTANCING_COLOR
    vc*=instanceColor;
  #endif
@@ -129,6 +151,11 @@ varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
 uniform sampler2D signs;
+#ifdef INFECTED
+ varying vec3 rest;
+ uniform sampler2D sickCloth;
+ uniform vec3 headBase;
+#endif
 #ifdef SURVIVOR
  uniform sampler2D clothColor;
  uniform sampler2D clothNormals;
@@ -290,6 +317,36 @@ void main(){
  else if(m==31){shine=.45;spec=.38;}
  else if(m==33){albedo=texture(signs,st).rgb;}
  else if(m==34){albedo*=tex(9,st)*1.27;}
+ #ifdef INFECTED
+   if(d<.66)discard;
+   #ifndef DISTANT
+     albedo*=texture(sickCloth,st).rgb;
+   #endif
+   vec3 face=rest-headBase;
+   float l=dot(albedo,vec3(.3,.59,.11));
+   float skin=smoothstep(.012,.13,albedo.r-albedo.b)*smoothstep(.23,.53,albedo.r);
+   float head=smoothstep(-.09,.005,face.y);
+   albedo=mix(albedo,vec3(l*.83,l*.9,l*.81),max(.26,skin*.88));
+   albedo*=.86+head*.12;
+   #ifdef DISTANT
+    albedo*=.79;
+   #endif
+   #ifndef DISTANT
+    vec2 sx=vec2(rest.x+rest.z*.69,rest.y-rest.z*.19);
+    float grime=fbm(sx*9.)*.51+noise2(sx*49.)*.31+noise2(sx*139.)*.18;
+    float drip=noise2(sx*vec2(145.,14.))*.09;
+    float stain=smoothstep(.54,.69,grime+drip+.082*head-.031);
+    float faceFront=smoothstep(.044,.088,face.z);
+    float mouth=length((face.xy-vec2(.0,.018))*vec2(1.,.82));
+    stain=max(stain,faceFront*(1.-smoothstep(.024,.054,mouth+drip*.11)));
+    albedo=mix(albedo,vec3(.21,.061,.037)*(.61+l*.88),stain*.89);
+    float ring=length((vec2(abs(face.x),face.y)-vec2(.032,.087))*vec2(.89,1.3));
+    albedo*=1.-faceFront*.72*(1.-smoothstep(.007,.032,ring));
+    albedo+=vec3(.79,.74,.51)*(1.-smoothstep(.004,.009,ring))*faceFront;
+    albedo*=.77+grime*.42;
+   #endif
+   albedo*=.7+.3*smoothstep(.0,.58,rest.y);
+ #endif
  #ifdef SURVIVOR
    n=wovenNormal(n,vp,st);
    vec3 dye=texture(clothColor,st).rgb;
