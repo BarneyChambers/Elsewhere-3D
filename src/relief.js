@@ -42,8 +42,8 @@ export class Relief{
           mean:spline(this.coarse,...s.p,field),port:!!s.coast}))
     })
   }
-  sample(x,z){
-    const t=this.w.terrainAt(x,z),h=t.elevation
+  sample(x,z,t=this.w.terrainAt(x,z)){
+    const h=t.elevation
     if(t.ocean||h<=0)return 0
     let weight=0,value=0
     for(const s of this.towns(x,z)){

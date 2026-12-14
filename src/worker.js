@@ -4,6 +4,7 @@ import {route} from '../Elsewhere/src/path.js'
 import {chooseSpawn} from './spawn.js'
 import {Land,mapRecords,transferList} from './tiles.js'
 import {dist} from './geo.js'
+import {panorama} from './panorama.js'
 import {departures,arrival} from './transit.js'
 import {inspect} from './inspection.js'
 let land,world
@@ -15,6 +16,9 @@ self.onmessage=async ({data:q})=>{
       world=createWorld(q.seed,{cacheScale:.42})
       land=new Land(world)
       data={...chooseSpawn(world,q.nonce,q.point),seed:world.seed,generator:world.generatorId}
+    }else if(op==='panorama'){
+      data=panorama(land,q.origin)
+      files=[data.position.buffer,data.colour.buffer,data.indices.buffer]
     }else if(op==='departures'){
       data=departures(world,q.fixture)
     }else if(op==='board'){

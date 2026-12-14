@@ -97,7 +97,7 @@ export class View {
     this.gl.setPixelRatio(1)
     this.gl.info.autoReset=false
     this.scene=new THREE.Scene()
-    this.cam=new THREE.PerspectiveCamera(59,1,.065,530)
+    this.cam=new THREE.PerspectiveCamera(59,1,.065,8200)
     this.refCam=this.cam.clone();this.refCam.layers.set(2)
     this.lightCam=new THREE.OrthographicCamera(-40,40,40,-40,1,321)
     this.lightCam.layers.set(1)
@@ -125,6 +125,11 @@ export class View {
     this.sky=new THREE.Mesh(new THREE.SphereGeometry(410,32,18),new THREE.ShaderMaterial({
       vertexShader:GLSL.skyVertex,fragmentShader:GLSL.skyFragment,uniforms:this.uniforms,side:THREE.BackSide,depthWrite:false
     }))
+    this.backdrop=U(0)
+    this.skylineMaterial=new THREE.ShaderMaterial({
+      uniforms:{...this.uniforms,backdrop:this.backdrop},vertexShader:GLSL.horizonVertex,
+      fragmentShader:GLSL.horizonFragment,side:THREE.DoubleSide
+    })
     this.sky.renderOrder=100;this.sky.layers.enable(2);this.sky.frustumCulled=false;this.scene.add(this.sky)
     this.mat=this.material()
     this.windowMat=this.material()
@@ -257,7 +262,26 @@ export class View {
     t.glass?.geometry.dispose();t.floor.material.dispose();t.signs?.dispose();t.texture.dispose();t.d.mask?.close()
     this.tiles.delete(key)
   }
+  clearPanorama(){
+    if(!this.skyline)return
+    this.skyline.removeFromParent()
+    this.skyline.geometry.dispose()
+    this.skyline=null
+    this.panoramaOrigin=null
+  }
+  setPanorama(d){
+    this.clearPanorama()
+    const geo=new THREE.BufferGeometry()
+    geo.setIndex(new THREE.BufferAttribute(d.indices,1))
+    geo.setAttribute('position',new THREE.BufferAttribute(d.position,3))
+    geo.setAttribute('tone',new THREE.BufferAttribute(d.colour,4,true))
+    const mesh=this.skyline=new THREE.Mesh(geo,this.skylineMaterial)
+    mesh.frustumCulled=false;mesh.renderOrder=89;mesh.layers.enable(2)
+    this.panoramaOrigin=d.origin
+    this.scene.add(mesh)
+  }
   reset(){
+    this.clearPanorama();this.backdrop.value=0
     this.player?.reset()
     for(const {mesh} of this.interiors.values()){
       mesh.removeFromParent();mesh.geometry.dispose()
@@ -324,6 +348,11 @@ export class View {
   sync(g,dt){
     const p=g.p,q=this.quality,origin=this.origin=[tile(p[0])*SIZE,tile(p[1])*SIZE],u=this.uniforms
     u.shift.value.set(origin[0]%1024,origin[1]%1024)
+    if(this.skyline){
+      this.skyline.visible=q>0
+      this.skyline.position.set(this.panoramaOrigin[0]-origin[0],0,this.panoramaOrigin[1]-origin[1])
+      this.backdrop.value=Math.min(1,this.backdrop.value+dt*1.23)
+    }
     const lights=[]
     this.openLeaves.length=0
     for(const t of this.tiles.values()){

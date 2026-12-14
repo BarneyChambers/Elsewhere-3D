@@ -10,6 +10,7 @@ import {drawTitle,embers,mainMenu,drawHud,hotkeys,loading,$,update} from './hud.
 import {esc,icon} from './icons.js'
 import {inspectionPoint} from './inspection.js'
 import {readLocation} from './location.js'
+import {panoramaOrigin,needsPanorama} from './panorama.js'
 import {finishTrip,canTravel} from './transit.js'
 import {randomSeed} from './spawn.js'
 import {readWorldSave} from '../Elsewhere/src/saves.js'
@@ -160,8 +161,21 @@ class App{
       this.view.removeTile(k);g.unload(k)
     }
     const pair=this.order(g,radius).find(([x,z])=>!g.space.sectors.has(tileKey(x,z)))
-    if(!pair)return
     const world=this.world,space=g.space
+    if(!pair){
+      if(!this.settings.quality||this.panoramaTask||!needsPanorama(this.view.panoramaOrigin,g.p))return
+      // Fill the playable sector ring before spending worker time on the horizon.
+      const here=panoramaOrigin(g.p)
+      if(this.skippedHorizon===here.join(','))return
+      this.panoramaTask=world.ask('panorama',{origin:here}).then(d=>{
+        if(this.game===g&&space===g.space)this.view.setPanorama(d)
+      }).catch(err=>{
+        if(space!==g.space||world!==this.world)return
+        this.skippedHorizon=here.join(',')
+        console.warn('Distant scenery unavailable',err.message)
+      }).finally(()=>{this.panoramaTask=null})
+      return
+    }
     this.busy=true
     world.ask('tile',{i:pair[0],j:pair[1],detail:this.settings.quality===0?512:1024}).then(d=>{
       if(this.game!==g||g.space!==space){d.mask?.close();return}

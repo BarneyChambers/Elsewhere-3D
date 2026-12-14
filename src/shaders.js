@@ -43,6 +43,69 @@ vec3 skyBase(vec3 r){
  return mix(horizon,zenith,h)+tintSun*(pow(s,8.)*.13+pow(s,65.)*.22)*day;
 }
 `
+export const horizonVertex=`
+attribute vec4 tone;
+varying vec3 groundColor;
+varying vec3 worldPos;
+varying vec2 coverage;
+void main(){
+  worldPos=(modelMatrix*vec4(position,1.)).xyz;
+  groundColor=tone.rgb;
+  float k=floor(tone.a*255.+.5);
+  coverage=vec2(k==1.?1.:0.,k==2.?1.:0.);
+  gl_Position=projectionMatrix*viewMatrix*vec4(worldPos,1.);
+}
+`
+export const horizonFragment=globals+`
+uniform float backdrop;
+varying vec3 groundColor,worldPos;
+varying vec2 coverage;
+void main(){
+ vec3 v=worldPos-cameraPosition;
+ float d=length(v),range=length(v.xz);
+ vec3 ray=v/max(.001,d);
+ vec3 n=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
+ bool built=coverage.y>.5;
+ if(range<drawLimit*(built?.88:.68))discard;
+ float facing=pow(sat(dot(ray,sun)),9.);
+ vec3 air=horizon*.94+tintSun*facing*(.236*day);
+ vec2 p=worldPos.xz+shift;
+ float brightness=sat(dot(n,sun));
+ vec3 base=groundColor;
+ if(built){
+   if(abs(n.y)>.66)base*=vec3(.61,.547,.435);
+   else{
+     float row=fract(worldPos.y*.338);
+     float column=fract(dot(p,vec2(n.z,-n.x))*.32);
+     float openings=smoothstep(.1,.2,row)*(1.-smoothstep(.65,.77,row))*smoothstep(.12,.25,column)*(1.-smoothstep(.62,.73,column));
+     base*=1.-openings*.56;
+   }
+ }else{
+   float high=smoothstep(2640.,3460.,worldPos.y);
+   float stone=smoothstep(.14,.5,1.-n.y);
+   float field=fbm(p*.008);
+   base=mix(base,vec3(.472,.428,.386),stone);
+   base=mix(base,vec3(.78,.81,.826),high*(1.-stone*.77));
+   base*=.53+field*.94;
+ }
+ float cloudShade=smoothstep(.33,.67,fbm(p*.00094+time*.0021));
+ float sunlit=brightness*(1.-cloudShade*.5);
+ vec3 col=base*(vec3(.17,.261,.34)+day*(vec3(.401,.409,.4)+sunlit*tintSun*.79));
+ if(coverage.x>.32&&!built){
+   vec3 rd=reflect(ray,vec3(0.,1.,0.));
+   float glitter=pow(sat(dot(rd,sun)),97.);
+   col=mix(col,skyBase(rd)*.81,sat(.77-abs(rd.y)))+glitter*day*vec3(.52,.37,.18);
+ }
+ float weather=clamp(.0054/fog,.23,1.);
+ float visibility=(.49*exp(-range*.00094)+.061)*weather*weather;
+ visibility*=1.-smoothstep(3600.,5000.,range);
+ if(built)visibility*=1.-smoothstep(829.,1180.,range);
+ visibility*=smoothstep(drawLimit*.68,drawLimit*1.32,range);
+ col=mix(air,col,visibility*backdrop);
+ col+=tintSun*pow(sat(dot(ray,sun)),33.)*.136*day;
+ gl_FragColor=vec4(col,1.);
+}
+`
 export const skyVertex=`
 varying vec3 vRay;
 void main(){
@@ -61,7 +124,7 @@ void main(){
  float cloudiness=fbm(p)*.82+.18*fbm(p*3.55);
  float size=.52-.095*rain;
  float a=smoothstep(size-.12,size+.12,cloudiness)*smoothstep(-.05,.16,r.y);
- float lining=smoothstep(.1,-.08,cloudiness-size)*.36;
+ float lining=(1.-smoothstep(-.08,.1,cloudiness-size))*.36;
  vec3 vapor=mix(horizon,zenith,.36)*(.78+lining+pow(s,15.)*.31);
  col=mix(col,vapor,a*.91);
  float sunHalo=pow(s,450.)*.58+pow(s,28.)*.23;
@@ -710,7 +773,7 @@ void main(){
  float depthFog=1.-exp(-d*fog*(.78+.0033*d));
  float facing=pow(sat(dot(ray,sun)),9.);
  vec3 air=horizon*.94+tintSun*(facing*.236*day);
- float haze=smoothstep(drawLimit*.53,drawLimit*.96,d);
+ float haze=smoothstep(drawLimit*.67,drawLimit,d);
  col=mix(col,air,max(depthFog,haze));
  col+=tintSun*pow(sat(dot(ray,sun)),33.)*.089*(.54+depthFog)*day;
  #ifdef INFECTED
@@ -751,7 +814,7 @@ float hash(vec2 p){
  q+=dot(q,q.yzx+33.33);
  return fract((q.x+q.y)*q.z);
 }
-float z(vec2 uv){return .065/(1.000122-texture(zBuffer,uv).x);}
+float z(vec2 uv){return .065/(1.0000079-texture(zBuffer,uv).x);}
 float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
 // Filter only high-contrast edges. Samples parallel to the edge retain
 // detail in textured surfaces and lettering at oblique angles.
