@@ -23,7 +23,7 @@ class App{
     if(this.saved?.format!==gameFormat)this.saved=null
     this.panelId='';this.game=null;this.playing=false;this.loading=false
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
-    this.input=input();this.keys=new Set();this.mode='survival';this.seed=randomSeed()
+    this.input=input();this.keys=new Set();this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
     this.metrics={fps:0};this.last=0;this.frames=0;this.elapsed=0;this.prev=0;this.frame=0;this.lockTime=0
     this.events();this.home()
     drawTitle().catch(console.error)
@@ -39,10 +39,9 @@ class App{
     mainMenu(this.saved,this.settings);update('messages','')
     document.title='Elsewhere 3D'
   }
-  async initView(){
-    if(this.view)return
-    this.view=new View(canvas,this.settings)
-    await this.view.init()
+  async initView(outfit){
+    this.view??=new View(canvas,this.settings)
+    await this.view.init(outfit)
   }
   async start({seed,nonce,mode='survival',point=null,saved,benchmark=false}){
     if(this.loading)return
@@ -53,13 +52,14 @@ class App{
     try{
       this.world?.close()
       this.world=new Generator()
-      const setup=this.initView()
+      const outfit=benchmark?'hiker':saved?.outfit||this.outfit
+      const setup=this.initView(outfit)
       await this.world.init()
       const start=await this.world.ask('start',{seed,nonce,point:saved?.p||point})
       loading(start.town,.21,'Building streets and terrain…')
       await setup
       this.view.reset()
-      const g=this.game=new Game(start,{mode,nonce,saved,benchmark})
+      const g=this.game=new Game(start,{mode,nonce,saved,benchmark,outfit})
       this.configure(g)
       await this.populate(g,start,!!saved,!!point)
     }catch(e){this.error(e)}
@@ -269,6 +269,7 @@ class App{
       const el=e.target,k=el.dataset.option
       if(k){this.settings[k]=el.type==='checkbox'?el.checked:Number(el.value);this.options();if($('n-'+k))$('n-'+k).textContent=el.value}
       if(el.id==='seed'){this.seed=el.value;this.point=null}
+      if(el.id==='outfit')this.outfit=el.value
     })
     $('file').onchange=async e=>{
       const file=e.target.files[0]
@@ -343,6 +344,7 @@ class App{
     const g=this.game,down=k=>this.keys.has(k),i=this.input
     i.w=down('KeyW');i.a=down('KeyA');i.s=down('KeyS');i.d=down('KeyD')
     i.run=down('ShiftLeft')||down('ShiftRight')
+    i.slow=down('KeyZ')
     if(g.driving)i.jump=down('Space')
     i.looking=performance.now()-this.lookAt<840
     g.camYaw+=(Number(down('ArrowRight'))-Number(down('ArrowLeft')))*dt*2.11

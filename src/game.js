@@ -2,15 +2,16 @@ import {Space} from './space.js'
 import {Survival} from './survival.js'
 import {Horde,MAX_INFECTED,infected} from './horde.js'
 import {items,change} from './items.js'
-import {SIZE,tile,tileAt,add,sub,dir,dist,dist2,hash,random,roll,TAU,clamp,unit,dot,turn,facing,right,heading,decay,lerp,scale,rect,readableDistance} from './geo.js'
+import {add,sub,dist,dist2,hash,random,roll,normal,clamp,unit,dot,turn,facing,right,heading,decay} from './geo.js'
 
 const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain equip skills perishable bag stats records notes cache killed structures drops serial crashed mission wave marker vehicles driving doorDamage route lineMode').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
-  constructor(start,{mode='survival',nonce=0,saved,benchmark=false}={}){
+  constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker'}={}){
     super()
     this.space=new Space();this.enemies=[];this.horde=new Horde(this)
     this.seed=start.seed;this.nonce=nonce;this.seedInt=hash(this.seed);this.mode=mode
+    this.outfit=saved?.outfit||outfit
     this.town=start.town;this.centre=start.centre;this.street=start.street||''
     this.p=start.p.slice();this.yaw=this.camYaw=start.yaw;this.pitch=.147
     this.skyYaw=start.yaw-.39;this.shoulder=1;this.y=0
@@ -91,7 +92,7 @@ export class Game extends Survival{
     this.checkMission();this.updateContext()
   }
   snapshot(){
-    const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies}
+    const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies,outfit:this.outfit}
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
     return state
   }
@@ -189,9 +190,9 @@ export class Game extends Survival{
         if(dist(this.p,obj.p)<.81){this.message('Step clear of the door');return}
         this.space.open.delete(obj.id)
       }else this.space.open.add(obj.id)
-      this.sound('door');this.navVersion++
+      this.sound('door');this.navVersion++;this.gesture={name:'Interact',length:.64}
     }
-    if(f.action==='search')this.openLoot(obj)
+    if(f.action==='search'){this.gesture={name:'PickUp_Table',length:.64};this.openLoot(obj)}
     if(f.action==='relay')this.activateRelay()
     if(f.action==='fixture'){
       if(obj.type==='water')this.use('empty')
@@ -262,7 +263,7 @@ export class Game extends Survival{
     if(this.stamina>21)this.exhausted=false
     const run=this.sprint=input.run&&!this.crouch&&!this.exhausted&&!this.swimming&&!this.focus&&(a||b)
     if(a||b){
-      vel=this.swimming?1.62:this.crouch?1.58:run?5.69:3.03
+      vel=this.swimming?1.62:this.crouch?1.22:run?5.69:input.slow?1.48:3.03
       vel*=clamp(1-this.pain*.0032-(this.water<7?.17:0)-(this.load>this.capacity?.39:0),.52,1)
       if(this.focus)vel*=.62
       if(this.attack>.46)vel*=.39

@@ -3,7 +3,7 @@ import {existsSync,readFileSync,watch} from 'node:fs'
 import {compile} from './build.mjs'
 const dev=process.argv.includes('--watch')
 const port=Number(process.env.PORT||4173)
-const page=new URL('../dist/Elsewhere 3D.html',import.meta.url)
+const page=new URL(process.env.PREVIEW?'../dist/preview.html':'../dist/Elsewhere 3D.html',import.meta.url)
 if(dev||!existsSync(page))await compile()
 if(dev){
   let pending

@@ -1,0 +1,148 @@
+import * as THREE from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {compressed} from './files.js'
+import {clamp,decay,turn,TAU} from './geo.js'
+
+export const outfits={hiker:'Hiker', 'female-mechanic':'Mechanic',fisherman:'Fisherman'}
+export async function loadRig(name){
+  const data=await compressed(GAME_FILES.rigs[name]).arrayBuffer()
+  const gltf=await new GLTFLoader().parseAsync(data,'')
+  let mesh
+  gltf.scene.traverse(o=>{if(o.isSkinnedMesh)mesh=o})
+  if(!mesh)throw Error('Missing character skin in '+name)
+  mesh.frustumCulled=false
+  // The custom world shader does lighting in display RGB.
+  for(const t of [mesh.material.map,mesh.material.normalMap])if(t){
+    t.colorSpace=THREE.NoColorSpace;t.anisotropy=4;t.needsUpdate=true
+  }
+  return {root:gltf.scene,mesh,animations:gltf.animations}
+}
+
+const smooth=x=>clamp(x)**2*(3-2*clamp(x))
+const mod=x=>x-Math.floor(x)
+// All movement is in place. Share a left-foot contact phase between different
+// gait periods, advancing it by actual movement after collision resolution.
+export class Survivor{
+  static async create(view,name){
+    return new Survivor(view,name,await loadRig(name))
+  }
+  constructor(view,name,{root,mesh,animations}){
+    this.name=name;this.root=root;this.mesh=mesh
+    const base=mesh.material
+    mesh.layers.enable(1)
+    mesh.material=view.material({clothColor:{value:base.map},clothNormals:{value:base.normalMap},jacket:{value:name==='hiker'?1:0}})
+    mesh.material.defines.SURVIVOR=1
+    base.dispose()
+    this.clips=Object.fromEntries(animations.map(a=>[a.name,a]))
+    this.mixer=new THREE.AnimationMixer(root)
+    this.actions={}
+    for(const a of animations){
+      const act=this.actions[a.name]=this.mixer.clipAction(a)
+      act.setEffectiveWeight(0).play()
+      act.paused=true
+    }
+    this.head=root.getObjectByName('Head')
+    this.chest=root.getObjectByName('Spine')
+    this.hips=root.getObjectByName('Hips')
+    this.reset()
+  }
+  reset(){
+    this.phase=this.move=this.jog=this.sprint=this.crouch=this.swim=0
+    this.time=0;this.speed=0;this.jump=0;this.land=0;this.air=false
+    this.lastYaw=null;this.lean=0;this.look=0;this.tilt=0;this.motion=null
+    this.previousHit=0;this.strike='Punch_Jab';this.lastInteraction=null
+  }
+  pose(g,t,dt){
+    this.root.rotation.y=Math.PI-g.yaw
+    const speed=g.speed
+    this.speed=decay(this.speed,speed,speed>this.speed?15:18,dt)
+    this.move=decay(this.move,smooth(this.speed/1.09),18,dt)
+    this.jog=decay(this.jog,smooth((this.speed-1.75)/1.07),17,dt)
+    this.sprint=decay(this.sprint,smooth((this.speed-3.69)/1.51),12,dt)
+    this.crouch=decay(this.crouch,g.crouch?1:0,13,dt)
+    this.swim=decay(this.swim,g.swimming?1:0,7,dt)
+    this.time+=dt
+    const stride=this.crouch*1.69+(1-this.crouch)*((1-this.jog)*1.42+this.jog*(2.57+this.sprint*1.14))
+    const direction=g.focus&&Math.cos(g.camYaw)*g.velocity[1]-Math.sin(g.camYaw)*g.velocity[0]>.2?-1:1
+    this.phase=mod(this.phase/TAU+Math.max(.42,speed)*direction*dt/stride)*TAU
+    const phase=this.phase/TAU
+    const layers=[]
+    const loop=(name,weight,at=this.time/this.clips[name].duration)=>{
+      if(weight>.00001)layers.push({name,weight,f:mod(at)})
+    }
+    const overlay=(name,weight,f)=>{
+      if(weight<=0)return
+      weight=clamp(weight)
+      for(const l of layers)l.weight*=1-weight
+      layers.push({name,weight,f:clamp(f,0,.99998)})
+    }
+    const walk=(1-this.crouch)*this.move
+    loop('Idle_Loop',(1-this.crouch)*(1-this.move))
+    loop('walk',walk*(1-this.jog),phase+.446)
+    loop('run',walk*this.jog*(1-this.sprint),phase+.366)
+    loop('Sprint_Loop',walk*this.jog*this.sprint,phase+.071)
+    loop('Crouch_Idle_Loop',this.crouch*(1-this.move))
+    loop('Crouch_Fwd_Loop',this.crouch*this.move,phase+.25)
+    if(g.air&&!this.air){this.jump=0;this.land=0}
+    if(!g.air&&this.air)this.land=.34
+    this.air=g.air
+    if(this.air){
+      this.jump+=dt
+      overlay('Jump_Loop',smooth(this.jump/.145),.08+this.jump*.32)
+    }else if(this.land>0){
+      this.land=Math.max(0,this.land-dt)
+      overlay('Jump_Land',smooth(this.land/.26),.018+(.34-this.land)*.78)
+    }
+    if(g.gesture&&g.gesture!==this.lastInteraction){
+      this.lastInteraction=g.gesture
+      this.motion={name:g.gesture.name,start:this.time,length:g.gesture.length}
+    }
+    if(this.motion){
+      const {name,start,length}=this.motion,f=(this.time-start)/length
+      overlay(name,smooth(f*6)*smooth((1-f)*3)*(1-.62*this.move),f)
+      if(f>=1)this.motion=null
+    }
+    if(g.attack>this.previousHit)this.strike=this.strike==='Punch_Jab'?'Punch_Cross':'Punch_Jab'
+    this.previousHit=g.attack
+    if(g.attack>0){
+      const f=1-g.attack
+      overlay(this.strike,smooth(f*6)*smooth((1-f)*3.6),.08+.89*f)
+    }
+    if(g.stagger>0)overlay('Hit_Chest',smooth(g.stagger*4)*.82,1-g.stagger/.46)
+    if(this.swim>.001){
+      for(const l of layers)l.weight*=1-this.swim
+      loop('Swim_Idle_Loop',this.swim*(1-this.move))
+      loop('Swim_Fwd_Loop',this.swim*this.move)
+    }
+    for(const action of this.used||[])action.setEffectiveWeight(0)
+    this.used=[]
+    for(const {name,weight,f} of layers){
+      const action=this.actions[name]
+      action.time=f*this.clips[name].duration
+      action.setEffectiveWeight(weight)
+      this.used.push(action)
+    }
+    this.mixer.update(0)
+    // Small grounded offsets, reactive torso and gaze. Actions remain on the
+    // same skeleton, so changing direction never swaps out a rendered model.
+    const yawRate=turn(this.lastYaw??g.yaw,g.yaw)/Math.max(dt,.0001)
+    this.lastYaw=g.yaw
+    this.lean=decay(this.lean,clamp(-yawRate*.046,-.21,.21)*this.jog,7,dt)
+    this.look=decay(this.look,clamp(turn(g.yaw,g.camYaw),-.81,.81),10,dt)
+    this.tilt=decay(this.tilt,clamp(g.pitch-.12,-.54,.52),10,dt)
+    this.chest.rotateZ(this.lean)
+    this.chest.rotateY(-this.look*.29)
+    this.head.rotateY(-this.look*.68)
+    this.head.rotateX(this.tilt*.81)
+    this.hips.position.y+=this.swim*(1.21-.86*this.move)-walk*((1-this.jog)*.034+this.jog*(1-this.sprint)*.019)
+  }
+  dispose(){
+    this.root.removeFromParent()
+    this.mixer.stopAllAction()
+    this.mesh.skeleton.dispose()
+    this.mesh.geometry.dispose()
+    const m=this.mesh.material
+    m.uniforms.clothColor.value.dispose();m.uniforms.clothNormals.value.dispose();m.dispose()
+  }
+}
+

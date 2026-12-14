@@ -1,5 +1,5 @@
 import {build} from 'esbuild'
-import {readFileSync,writeFileSync,mkdirSync,readdirSync,existsSync} from 'node:fs'
+import {readFileSync,writeFileSync,mkdirSync,readdirSync,existsSync,renameSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {execFileSync} from 'node:child_process'
 import {gzipSync} from 'node:zlib'
@@ -31,13 +31,16 @@ export async function compile(){
     read('src/ui.css').replaceAll('@dusk@','data:image/webp;base64,'+file('assets/dusk.webp'))
   const licenses=['three','earcut','@fontsource/anton','@fontsource/barlow-condensed','@fontsource/ibm-plex-mono']
     .map(n=>n+'\n'+read('node_modules/'+n+'/LICENSE')).join('\n\n')
-  const data='window.GAME_FILES='+JSON.stringify({images,worker:pack(worker),atlas:pack(atlas)})+';'
+  const rigs=Object.fromEntries(['hiker','female-mechanic','fisherman'].map(n=>[n,pack(readFileSync(resolve(root,'assets/characters/'+n+'.glb')))]))
+  const data='window.GAME_FILES='+JSON.stringify({images,rigs,worker:pack(worker),atlas:pack(atlas)})+';'
   const html=read('src/shell.html')
     .replace('/*STYLE*/',()=>css).replace('/*GAME*/',()=>data+game.replaceAll('</script','<\\/script'))
     .replace('<!--THIRD_PARTY-->',()=>'<!--\n'+licenses.replaceAll('--','–')+'\n-->')
   mkdirSync(resolve(root,'dist'),{recursive:true})
-  writeFileSync(resolve(root,'dist/Elsewhere 3D.html'),html)
-  console.log('Built dist/Elsewhere 3D.html · '+(Buffer.byteLength(html)/1048576).toFixed(2)+' MiB · inline WebGL game + atlas')
+  const target=resolve(root,process.env.PREVIEW?'dist/preview.html':'dist/Elsewhere 3D.html')
+  writeFileSync(target+'.new',html)
+  renameSync(target+'.new',target)
+  console.log('Built '+target+' · '+(Buffer.byteLength(html)/1048576).toFixed(2)+' MiB · inline WebGL game + atlas')
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))await compile()
 

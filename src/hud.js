@@ -95,7 +95,7 @@ export function drawHud(g,view,settings,metrics){
   update('needs',`<div id="health" class="${g.health<38?'bad':''}">${icon('health',22)}<strong>${pct(g.health)}</strong>${stat(g.health)}${stat(g.stamina/g.staminaLimit*100)}</div>`+
     needs.map(([k,i])=>`<div class="need ${g[k]<26?'bad':''}">${icon(i,20)}<i><b style="width:${pct(g[k])}%"></b></i></div>`).join(''))
   update('hotbar',g.driving?`<div class="action">${icon('car')} ${Math.round(g.speed*3.6)} km/h &nbsp; ${icon('fuel')} ${pct(g.vehicles[g.driving].fuel)}% &nbsp; ${icon('craft')} ${pct(g.vehicles[g.driving].hp)}%</div>`:
-    hotkeys.map((k,i)=>`<span class="slot ${i===4&&g.torch?'active':''}" style="opacity:${i!==4&&!g.bag[k]?.valueOf()?.toString()?'.48':'1'}"><b>${i+1}</b>${icon(hotIcons[i],23)}<em>${i===4?pct(g.charge)+'%':g.bag[k]||'0'}</em></span>`).join(''))
+    hotkeys.map((k,i)=>`<span class="slot ${i===4&&g.torch?'active':''}" style="opacity:${i!==4&&!g.bag[k]?'.48':'1'}"><b>${i+1}</b>${icon(hotIcons[i],23)}<em>${i===4?pct(g.charge)+'%':g.bag[k]||'0'}</em></span>`).join(''))
   update('hints',settings.hints?(g.driving?'<div>Brake <kbd>Space</kbd></div><div>Get out <kbd>E</kbd></div>':'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'):'')
   update('context',[g.crouch?'Crouched':'',g.sprint?'Running':'',g.swimming?'Swimming':'',g.bleed?'Bleeding · R to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
   update('prompts',g.prompt?`<div class="action"><kbd>E</kbd> ${esc(g.prompt.label)}</div>`:'')

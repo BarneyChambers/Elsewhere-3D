@@ -3,6 +3,7 @@ import {$,square} from './hud.js'
 import {items,recipes,skills,weight,canMake,level} from './items.js'
 import {pad2,readableDistance,clamp} from './geo.js'
 import {FieldMap} from './map.js'
+import {outfits} from './survivor.js'
 export const modes={
   survival:['Survival','Scavenge a random settlement. Restore the radio relay and build a home.','camp'],
   horde:['Horde','Start with 250 infected in pursuit. See how long you can last.','skull'],
@@ -18,7 +19,7 @@ const close=button('close','Back','back')
 const displayBag=(bag,code)=>Object.keys(bag).filter(k=>items[k]).map(k=>
   `<button class="item" data-do="${code}:${k}">${icon(items[k].icon)}<span>${esc(items[k].name)}</span><b>× ${bag[k]}</b>${icon('arrow',17)}</button>`).join('')||'<p class="note">Empty</p>'
 const guideEntries=[
- ['Move','W A S D'],['Look','Mouse / arrows'],['Sprint','Shift'],['Crouch','C'],['Jump','Space'],['Interact / enter car','E'],
+ ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Sprint','Shift'],['Crouch','C'],['Jump','Space'],['Interact / enter car','E'],
  ['Strike / pulse','Click'],['Focus','Right mouse'],['Switch hands / pulse gun','X'],['Change shoulder','V'],['Toggle torch','F'],['Call out','Q'],
  ['Use lure','G'],['Bandage','R'],['Quick use','1 – 5'],['Backpack','Tab / I'],['Craft / build','B'],['Journal','J'],
  ['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Toggle HUD','H'],['Show FPS','P'],['Brake','Space in car']
@@ -85,12 +86,13 @@ function journal(app,g){
 export function panel(app){
   const g=app.game,id=app.panelId,settings=app.settings
   const loc=g?g.town+'   /   Day '+pad2(g.day):'Elsewhere 3D'
-  let title,tag=loc,body='',size=''
+  let title,tag=loc,body,size=''
   switch(id){
     case 'new':
       title='New game';tag='Choose a world'
       body=`<div class="stack">${Object.entries(modes).map(([k,[name,desc,ico]])=>`<button class="choice ${app.mode===k?'selected':''}" data-do="mode:${k}">${icon(ico,25)}<div><strong>${name}</strong><small>${desc}</small></div></button>`).join('')}</div>
-        ${hr}<label for="seed" class="tiny muted">World seed</label><div class="row" style="margin:8px 0"><input id="seed" type="text" maxlength="80" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
+        ${hr}${row('Survivor',`<select id="outfit" aria-label="Survivor">${Object.entries(outfits).map(([k,v])=>`<option value="${k}" ${k===app.outfit?'selected':''}>${v}</option>`).join('')}</select>`)}
+        <label for="seed" class="tiny muted">World seed</label><div class="row" style="margin:8px 0"><input id="seed" type="text" maxlength="80" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
         <p class="note">${app.point?'Atlas position · '+app.point.map(n=>n.toFixed(1)).join(', '):'Start on a random street in a settlement generated from this seed.'}</p>
         ${app.saved?'<p class="note" style="margin-top:10px">Starting replaces the current autosave. Export it first to keep a copy.</p>':''}
         ${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}`

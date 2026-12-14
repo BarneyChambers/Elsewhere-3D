@@ -56,7 +56,7 @@ export class Survival {
       this.water=clamp(this.water+(it.water||0),0,100)
       this.illness=clamp(this.illness+(it.risk||0),0,100)
       if(it.returns)this.give(it.returns,1)
-      this.sound(it.water>it.food?'drink':'eat')
+      this.sound(it.water>it.food?'drink':'eat');this.gesture={name:'Consume',length:1.11}
     }else if(it.group==='Care'){
       this.health=clamp(this.health+(it.heal||0)*(1+this.skill('care')*.035),0,100)
       this.pain=Math.max(0,this.pain-(it.pain||0));this.infection=Math.max(0,this.infection-(it.infection||0))
@@ -88,6 +88,7 @@ export class Survival {
       const r=this.space.cast(this.p,this.y+1.12,end,this.y+.55,.08)
       const p=add(this.p,d,Math.max(1,16*r-.51))
       this.horde.hear(p,47,8,true);this.sound('lure',p);this.lure={p,until:this.time+8}
+      this.gesture={name:'OverhandThrow',length:.76}
     }else if(id==='fuel'){
       const car=this.closestCar()
       if(!car||dist2(this.p,car.p)>16){this.message('Stand next to a usable car');return false}

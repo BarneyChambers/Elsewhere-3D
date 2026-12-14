@@ -94,7 +94,11 @@ void main(){
  #endif
  vec4 p=modelMatrix*vec4(transformed,1.);
  st=uv;
- matID=int(surfaceData.x+.001);
+ #ifdef USE_SKINNING
+  matID=36;
+ #else
+  matID=int(surfaceData.x+.001);
+ #endif
  uint v=uint(surfaceData.y);
  vc=vec3(float((v>>16u)&255u),float((v>>8u)&255u),float(v&255u))*(1./255.);
  #ifdef USE_INSTANCING_COLOR
@@ -125,6 +129,21 @@ varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
 uniform sampler2D signs;
+#ifdef SURVIVOR
+ uniform sampler2D clothColor;
+ uniform sampler2D clothNormals;
+ uniform float jacket;
+ // Screen derivatives form a cotangent frame even at UV island boundaries.
+ vec3 wovenNormal(vec3 n,vec3 dp,vec2 uv){
+   vec3 a=dFdx(dp),b=dFdy(dp);
+   vec2 du=dFdx(uv),dv=dFdy(uv);
+   vec3 r=cross(b,n),s=cross(n,a);
+   vec3 t=r*du.x+s*dv.x,v=r*du.y+s*dv.y;
+   float inv=inversesqrt(max(1e-14,max(dot(t,t),dot(v,v))));
+   vec3 nm=texture(clothNormals,uv).xyz*2.-1.;
+   return normalize(mat3(t*inv,v*inv,n)*vec3(nm.xy*.82,max(.38,nm.z)));
+ }
+#endif
 #ifdef TERRAIN
  uniform sampler2D splat;
  uniform sampler2D mirror;
@@ -142,7 +161,7 @@ float visShadow(vec3 n) {
  vec2 stepUV=shadowStep;
  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
    vec2 offset=vec2(float(x),float(y))*stepUV;
-   s+=smoothstep(-.00008,.00008,texture(shadowDepth,p.xy+offset).r-depth);
+   s+=smoothstep(-.00008,.00008,textureLod(shadowDepth,p.xy+offset,0.).r-depth);
  }
  return mix(s/9.,.9,smoothstep(.72,.997,band));
 }
@@ -271,11 +290,15 @@ void main(){
  else if(m==31){shine=.45;spec=.38;}
  else if(m==33){albedo=texture(signs,st).rgb;}
  else if(m==34){albedo*=tex(9,st)*1.27;}
- #ifdef USE_SKINNING
-   // Worn surfaces, cloth seams and bounced light on the survivor.
-   float wear=tex(2,st*.34).r;
-   if(m!=28)albedo*=.86+wear*.39;
-   ao*=clamp(.66+vc.g*1.19,.7,1.);
+ #ifdef SURVIVOR
+   n=wovenNormal(n,vp,st);
+   vec3 dye=texture(clothColor,st).rgb;
+   float red=jacket*smoothstep(.19,.45,dye.r-dye.g)*smoothstep(.24,.49,dye.r-dye.b);
+   // An ochre shell like the title art, with the original fleece weave.
+   dye=mix(dye,vec3(dye.r*.91,dye.r*.43+dye.g*.59,dye.b*.58+dye.r*.085),red);
+   albedo=dye*1.09;
+   spec=.055;
+   shine=.013;
  #endif
 #endif
  vec3 reflected=reflect(ray,n);
@@ -291,7 +314,7 @@ void main(){
  col+=skyBase(reflected)*shine*(.24+fresnel*.7)*sat(reflected.y+.46);
  col=mix(col,reflections,clamp(reflectivity,.0,.94));
  if(emissive>0.)col=albedo*emissive;
- #ifdef USE_SKINNING
+ #ifdef SURVIVOR
  col+=tintSun*pow(1.-sat(dot(n,-ray)),3.7)*(.035+.19*day)*sat(dot(n,sun)+.4);
  #endif
  if(lightOn>0.&&d<32.){
@@ -356,7 +379,7 @@ void main(){
    float shaft=0.;
    for(int k=0;k<12;k++){
      vec2 uv=st+delta*.044*(float(k)+j);
-     shaft+=step(.99991,texture(zBuffer,uv).r);
+     shaft+=step(.99991,textureLod(zBuffer,uv,0.).r);
    }
    c+=vec3(1.,.726,.402)*shaft*.009*sunFacing*max(0.,1.-length(delta)*1.27);
  }

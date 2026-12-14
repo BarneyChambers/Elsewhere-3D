@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {T,Batch} from './mesh.js'
-import {Actor,geometry} from './actors.js'
+import {geometry} from './actors.js'
+import {Survivor,outfits} from './survivor.js'
 import {Crowd} from './crowd.js'
 import {loadTextures,noiseTexture,makeLabels} from './textures.js'
 import {GRID,SIZE,HALF,TAU,tile,at,add,sub,unit,dist,dist2,clamp,facing,heading,right,turn,random,hash,lerp,mix,decay,dir,normal} from './geo.js'
@@ -119,17 +120,24 @@ export class View {
       uniforms:this.screen,vertexShader:GLSL.screenVertex,fragmentShader:GLSL.screenFragment,depthTest:false,depthWrite:false
     }))
     quad.frustumCulled=false;this.effect.add(quad)
-    this.player=new Actor(0,this.mat)
     this.crowd=new Crowd(this)
-    this.player.root.layers.enable(1)
-    this.scene.add(this.player.root)
     this.doorGeo=[makeDoor(false,0x7e6853),makeDoor(false,0x435751),makeDoor(true,0x576061)]
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
     this.start=performance.now();this.particles=this.makeWeather()
     this.resize()
   }
-  async init(){this.uniforms.book.value=await loadTextures()}
+  async init(name){
+    if(!Object.hasOwn(outfits,name))name='hiker'
+    const surface=this.uniforms.book.value||loadTextures()
+    if(this.player?.name!==name){
+      const player=await Survivor.create(this,name)
+      this.player?.dispose()
+      this.player=player
+      this.scene.add(player.root)
+    }
+    this.uniforms.book.value=await surface
+  }
   material(extra={},terrain=false){
     return new THREE.ShaderMaterial({uniforms:{...this.uniforms,...extra},defines:terrain?{TERRAIN:1}:{},
       vertexShader:GLSL.vertex,fragmentShader:GLSL.fragment,side:THREE.DoubleSide})
@@ -216,6 +224,7 @@ export class View {
     this.tiles.delete(key)
   }
   reset(){
+    this.player?.reset()
     for(const k of [...this.tiles.keys()])this.removeTile(k)
     for(const a of this.people.values())a.dispose()
     for(const a of this.objects.values()){a.removeFromParent();a.geometry.dispose()}
@@ -295,9 +304,9 @@ export class View {
     const pitch=clamp(g.pitch,-1.1,1.27)
     const h=g.camYaw,s=facing(h)
     const offset=driving?0:g.shoulder*(room?.31:.46+focus*.135)
-    const y=g.y+(driving?1.56:g.crouch?.99:1.415)
+    const y=g.y+(driving?1.56:g.crouch?.91:1.23+.19*focus)
     const smoothY=this.lastHeight=this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
-    const length=driving?6.64:room?1.96:3.17
+    const length=driving?6.64:room?1.96:3.38
     let reach=length*(1-.53*focus)
     const high=Math.sin(pitch)*reach
     const aim=add(g.p,right(h),offset)
