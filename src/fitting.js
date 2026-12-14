@@ -1,4 +1,7 @@
 import * as THREE from 'three'
+import {fingers} from './shaders.js'
+import {fingerArcs} from './grip.js'
+import {sprintClip} from './stride.js'
 import {loadRig,outfits} from './survivor.js'
 import {esc,icon} from './icons.js'
 
@@ -109,19 +112,26 @@ export class Fitting{
       mesh.material.map.colorSpace=THREE.SRGBColorSpace
       mesh.material.map.needsUpdate=true
       mesh.material.metalness=0;mesh.material.roughness=.72
-      if(name==='hiker'){
-        mesh.material.onBeforeCompile=shader=>{
-          shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      const bend=this.bend=new THREE.Vector2(.34,.36)
+      const palmAxis=fingerArcs(mesh,name)
+      mesh.material.customProgramCacheKey=()=>name
+      mesh.material.onBeforeCompile=shader=>{
+        Object.assign(shader.uniforms,{palmAxis:{value:palmAxis},fingerBend:{value:bend},gripStrength:{value:0}})
+        shader.vertexShader=fingers+shader.vertexShader.replace('#include <beginnormal_vertex>',
+          '#include <beginnormal_vertex>\nvec3 handPosition=position;\nbendFingers(handPosition,objectNormal);')
+          .replace('#include <begin_vertex>','vec3 transformed=handPosition;')
+        if(name==='hiker')shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
             #include <map_fragment>
             vec3 r=diffuseColor.rgb;
             float orange=smoothstep(.076,.256,r.r-r.g)*smoothstep(.13,.33,r.r-r.b);
             diffuseColor.rgb=mix(r,vec3(r.r*.81,r.r*.169+r.g*.67,r.b*.61+r.r*.01),orange);
           `)
-        }
       }
       this.scene.add(root)
       this.mixer=new THREE.AnimationMixer(root)
-      this.actions=options.map(name=>this.mixer.clipAction(animations.find(a=>a.name===name)))
+      const clip=key=>animations.find(a=>a.name===key)
+      const sprint=sprintClip(clip('Sprint_Loop'),clip('run'))
+      this.actions=options.map(key=>this.mixer.clipAction(key==='Sprint_Loop'?sprint:clip(key)))
       this.active=null;this.transition()
     }catch(err){
       if(ticket===this.ticket&&$('stageStatus'))$('stageStatus').textContent='Preview unavailable'
@@ -152,6 +162,8 @@ export class Fitting{
     this.rig.root.rotation.y=this.yaw
     const dt=Math.min(.08,(t-(this.last||t-16))*.001)
     this.mixer.update(dt)
+    const bend=this.pose===2?.78:.34
+    this.bend.lerp(new THREE.Vector2(bend,bend+.019),1-Math.exp(-dt*14))
     this.gl.render(this.scene,this.cam)
     this.last=t;this.force=false
   }

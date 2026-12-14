@@ -11,6 +11,41 @@ const sockets={
 const world=b=>new V().setFromMatrixPosition(b.matrixWorld)
 const rotation=b=>new Q().setFromRotationMatrix(b.matrixWorld)
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
+// These small rigs have no distal finger bones. Store the longitudinal
+// coordinate from the knuckles and signed palm depth at each finger vertex.
+// The vertex shader bends around an arc instead of shrinking the fingertips
+// on a straight line from the resting pose to the closed pose.
+export function fingerArcs(mesh,name){
+  const {position,skinWeight,skinIndex}=mesh.geometry.attributes
+  const sk=mesh.skeleton
+  const axis=new V(...sockets[name].along).normalize()
+  const short=name==='female-mechanic'
+  const values=new Float32Array(position.count*4)
+  for(const side of [1,-1]){
+    const bone=sk.bones.findIndex(b=>b.name===(side>0?'LeftHand':'RightHand'))
+    const wrist=new V().setFromMatrixPosition(sk.boneInverses[bone].clone().invert())
+    const a=axis.clone();a.x*=side
+    const c=new V().crossVectors(a,new V(0,0,1)).normalize().multiplyScalar(side)
+    const b=new V().crossVectors(c,a).multiplyScalar(side)
+    const length=(short?.091:.111)+(side===-1?-.012:0)
+    const center=(name==='fisherman'?-.021:-.008)+(side===-1?.009:0)
+    const p=new V()
+    for(let i=0;i<position.count;i++){
+      if(skinIndex.getX(i)!==bone)continue
+      p.fromBufferAttribute(position,i).sub(wrist)
+      const v=p.dot(b)
+      const u=p.dot(a)-length+Math.max(0,-v)*.25
+      if(u<=0)continue
+      const thumb=smooth((v-(short?.021:.023))/.064)
+      const z=clamp(p.dot(c)-center,-.033,.029)
+      const amount=smooth((skinWeight.getX(i)-.61)/.35)*(1-.59*thumb)
+      const curvature=(short?31.6:24.7)*(1-clamp(v*2,-.115,.21))
+      values.set([u,z,amount*curvature,side],4*i)
+    }
+  }
+  mesh.geometry.setAttribute('fingerArc',new BufferAttribute(values,4))
+  return axis
+}
 function swing(bone,from,to){
   const rotation=new Q().setFromUnitVectors(from.normalize(),to.normalize())
   const parent=new Q().setFromRotationMatrix(bone.parent.matrixWorld)

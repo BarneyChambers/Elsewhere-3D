@@ -2,6 +2,27 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {patchBounds} from '../src/meadow.js'
 import {doorInView} from '../src/renderer.js'
+import {photoOrbit} from '../src/orbit.js'
+import {world,flat} from './fixture.mjs'
+
+test('the photo orbit keeps the subject in view against a wall, rock or slope',()=>{
+  for(const s of [
+    {a:[-.83,.55],b:[.83,.55],y:0,h:3,r:.061},
+    {a:[0,1.72],b:[0,1.72],y:0,h:1.58,r:1.29}
+  ]){
+    const g=world({},flat(0,0,[s]))
+    g.photo={}
+    const lens=photoOrbit(g,g.p,1.15,0,.1,3.88)
+    assert(lens.reach>1,'obstructed distance '+lens.reach)
+    const clear=photoOrbit(g,g.p,1.15,Math.PI,.12,4.37)
+    assert.equal(clear.reach,4.37)
+    assert.equal(clear.h,Math.PI)
+    assert.equal(clear.pitch,.12)
+    g.space.ground=p=>Math.exp(-((p[1]+2)**2)*7)*2.1
+    const hill=photoOrbit(g,g.p,1.15,Math.PI,.12,4.37)
+    assert(hill.reach<4.37||hill.pitch>.12||hill.h!==Math.PI)
+  }
+})
 
 test('grass patches meet on tile edges and have a constant area budget',()=>{
   assert.equal(patchBounds(0,0,0),null)

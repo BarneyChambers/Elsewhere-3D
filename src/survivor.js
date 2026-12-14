@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {seatedPose} from './seating.js'
-import {Grip} from './grip.js'
+import {Grip,fingerArcs} from './grip.js'
+import {ArmSwing} from './swing.js'
+import {sprintClip} from './stride.js'
 import {Footing} from './footing.js'
 import {compressed} from './files.js'
 import {clamp,decay,turn,heading,sub,TAU} from './geo.js'
@@ -63,13 +65,19 @@ export class Survivor{
     mesh.geometry.setAttribute('wearRegion',clothingMasks(name,mesh))
     this.worn=new THREE.Vector4()
     this.gripWeight={value:0}
-    mesh.material=view.material({gripStrength:this.gripWeight,worn:{value:this.worn},clothColor:{value:base.map},clothNormals:{value:base.normalMap},jacket:{value:name==='hiker'?1:0}})
+    this.bend=new THREE.Vector2()
+    const palmAxis=fingerArcs(mesh,name)
+    this.swing=new ArmSwing(this,palmAxis)
+    mesh.material=view.material({gripStrength:this.gripWeight,worn:{value:this.worn},clothColor:{value:base.map},
+      clothNormals:{value:base.normalMap},jacket:{value:name==='hiker'?1:0},
+      palmAxis:{value:palmAxis},fingerBend:{value:this.bend}})
     mesh.material.defines.SURVIVOR=1
     base.dispose()
     this.clips=Object.fromEntries(animations.map(a=>[a.name,a]))
+    this.clips.Sprint_Loop=sprintClip(this.clips.Sprint_Loop,this.clips.run)
     this.mixer=new THREE.AnimationMixer(root)
     this.actions={}
-    for(const a of animations){
+    for(const a of Object.values(this.clips)){
       const act=this.actions[a.name]=this.mixer.clipAction(a)
       act.setEffectiveWeight(0).play()
       act.paused=true
@@ -106,6 +114,7 @@ export class Survivor{
     this.time=0;this.speed=0;this.jump=0;this.land=0;this.air=false
     this.lastYaw=null;this.lean=0;this.look=0;this.tilt=0;this.motion=null
     this.fold=this.foldTime=this.brace=0;this.grip.enabled=false
+    this.bend.set(.34,.36);this.swing.reset()
     this.arcMix=0;this.back=0;this.goLeft=0;this.goRight=0
     this.previousHit=0;this.strike='Punch_Jab';this.lastInteraction=null
   }
@@ -264,6 +273,14 @@ export class Survivor{
     this.lastYaw=g.yaw
     const active=!!g.seat&&g.seat.phase!=='idle'||g.air||g.vault||g.evading||g.swimming||g.stagger>0||g.attack>0
     const free=!active&&!this.motion&&!g.focus
+    // Curl as the forearm swings forward and relax at extension. Bracing
+    // and actions override this, and a carried bottle has its own hand pose.
+    const curl=g.attack>0?.99:g.vault||g.swimming||this.motion?.095:
+      .326+.32*this.jog+.139*this.sprint+.07*this.crouch
+    const fist=Math.max(curl,this.brace,clamp((6-g.degrees)/16)*.43)
+    const swing=Math.sin(this.phase)*this.move*.081
+    this.bend.set(decay(this.bend.x,clamp(fist+swing-this.arcMix*.26),18,dt),
+      decay(this.bend.y,clamp(fist-swing),18,dt))
     const accel=(this.speed-this.lastSpeed)/Math.max(dt,.0001)
     this.lastSpeed=this.speed
     this.drive=decay(this.drive,free?clamp(accel*.0091,-.096,.18):0,11,dt)
@@ -289,6 +306,8 @@ export class Survivor{
     this.hips.position.y+=this.swim*(1.21-.86*this.move)-walk*forward*((1-this.jog)*.034+this.jog*(1-this.sprint)*.019)
     seatedPose(g,this)
     this.feet.step(g,this,dt)
+    const arms=ready?(1-this.fold)*(1-this.brace)*(1-this.arcMix)*(1-this.crouch):0
+    this.swing.fit(this,arms,dt)
     if(this.motion?.name==='Consume'&&!active&&!emitting){
       this.grip.update(this,this.motion,(this.time-this.motion.start)/this.motion.length)
     }

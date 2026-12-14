@@ -37,6 +37,42 @@ function pose(actor,g,input,frame){
   actor.pose(g,g.time,1/60)
 }
 for(const name of Object.keys(outfits)){
+  test(name+' keeps a compact arm swing and a continuous finger curve at full speed',async()=>{
+    const actor=await rig(name),g=world({mode:'explore'})
+    g.speed=5.69;g.velocity=[0,-g.speed]
+    let low=Infinity,high=-Infinity
+    for(let i=0;i<192;i++){
+      g.time+=1/120
+      actor.pose(g,g.time,1/120)
+      if(i<102)continue
+      for(const arm of actor.swing.arms){
+        const p=arm.hand.getWorldPosition(new Vector3())
+        low=Math.min(low,p.y);high=Math.max(high,p.y)
+        assert(p.x*arm.s<0&&Math.abs(p.x)<.386,'shoulder spread '+p.x)
+        assert(arm.points.length>16)
+        assert(arm.range<.132)
+      }
+      assert(Math.min(actor.bend.x,actor.bend.y)>.61)
+    }
+    assert(high-low>.29)
+    const {position,fingerArc}=actor.mesh.geometry.attributes
+    const ids=actor.mesh.geometry.index.array
+    const bent=i=>{
+      const arm=actor.swing.arms[fingerArc.getW(i)>0?0:1]
+      const p=new Vector3().fromBufferAttribute(position,i)
+      const u=fingerArc.getX(i),k=fingerArc.getZ(i)
+      if(k<=.001)return p
+      const r=1/k-fingerArc.getY(i)
+      return p.addScaledVector(arm.a,r*Math.sin(k*u)-u).addScaledVector(arm.c,r*(1-Math.cos(k*u)))
+    }
+    const p=new Vector3(),q=new Vector3()
+    for(let i=0;i<ids.length;i++){
+      const x=ids[i],y=ids[i-i%3+(i+1)%3]
+      if(!fingerArc.getW(x)&&!fingerArc.getW(y))continue
+      const length=p.fromBufferAttribute(position,x).distanceTo(q.fromBufferAttribute(position,y))
+      if(length>.00065)assert(bent(x).distanceTo(bent(y))<length*2.3)
+    }
+  })
   test(name+' reaches a bench, plants both feet and stands without intersecting the seat',async()=>{
     const actor=await rig(name),t=flat()
     t.solids.push({a:[-.92,-1.28],b:[.92,-1.28],h:1.08,y:0,r:.055})

@@ -109,7 +109,8 @@ export class Traces{
     let k=0,n=0
     // Emit from the animated mouth, retaining world-space positions. A puff
     // hangs in the air when the survivor turns away or sprints through it.
-    if(this.last!==g||this.now>g.time){this.breath.length=0;this.last=g;this.emission=-1}
+    const scene=g.photo?.game||g
+    if(this.last!==scene||this.now>g.time){this.breath.length=0;this.last=scene;this.emission=-1}
     this.now=g.time
     const chill=clamp((6-g.degrees)/8)
     if(chill&&outdoor&&player.root.visible&&!g.photo&&!g.swimming&&!g.dead&&!player.grip.enabled&&g.time-this.emission>.033){

@@ -135,6 +135,28 @@ void main(){
  gl_FragColor=vec4(mix(horizon,col,smoothstep(-.11,.05,r.y)),1.);
 }
 `
+
+export const fingers=`
+ attribute vec4 fingerArc;
+ uniform vec3 palmAxis;
+ uniform vec2 fingerBend;
+ uniform float gripStrength;
+ void bendFingers(inout vec3 transformed,inout vec3 objectNormal){
+   float side=fingerArc.w;
+   float bend=side>0.?fingerBend.x*(1.-gripStrength):fingerBend.y;
+   float curve=bend*fingerArc.z;
+   if(curve>.001){
+     float arc=curve*fingerArc.x;
+     float r=1./curve-fingerArc.y;
+     vec3 a=palmAxis*vec3(side,1.,1.);
+     vec3 c=normalize(cross(a,vec3(0.,0.,1.)))*side;
+     float sn=sin(arc),cs=cos(arc);
+     transformed+=a*(sn*r-fingerArc.x)+c*((1.-cs)*r);
+     float i=dot(objectNormal,a),j=dot(objectNormal,c);
+     objectNormal+=a*((cs-1.)*i-sn*j)+c*((cs-1.)*j+sn*i);
+   }
+ }
+`
 export const vertex=`
 attribute vec2 surfaceData;
 #ifdef COACH
@@ -145,7 +167,7 @@ attribute vec2 surfaceData;
 #ifdef SURVIVOR
  attribute vec4 wearRegion;
  attribute vec3 gripDelta,gripNormal;
- uniform float gripStrength;
+ ${fingers}
  varying vec4 clothing;
  varying vec3 weave;
  uniform vec4 worn;
@@ -184,6 +206,7 @@ void main(){
  vec3 transformed=position;
  vec3 objectNormal=normal;
  #ifdef SURVIVOR
+   bendFingers(transformed,objectNormal);
    transformed+=gripDelta*gripStrength;
    objectNormal=normalize(objectNormal+gripNormal*gripStrength);
    weave=position;

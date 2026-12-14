@@ -11,6 +11,7 @@ import {Meadow,patchBounds} from './meadow.js'
 import {Fleet} from './vehicles.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
+import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
 import {Gear} from './gear.js'
 import * as GLSL from './shaders.js'
@@ -432,24 +433,31 @@ export class View {
     this.pressure=decay(this.pressure,close,close>this.pressure?3.3:1.87,dt)
     const lift=this.pressure*(1-focus)
     const fall=g.dead?clamp((g.time-g.deathTime)/1.55):0
-    const pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46)+fall*(.82-g.pitch),-1.1,1.27)
-    const h=g.camYaw,s=facing(h)
+    let pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46)+fall*(.82-g.pitch),-1.1,1.27)
+    let h=g.camYaw
+    const s=facing(h)
     const offset=driving||g.photo?0:g.shoulder*(room?.31:.46+focus*.135)
     const seated=g.seat?.weight||0
     const y=g.y+(driving?1.56:g.crouch?.91:1.23+.19*focus)-.69*fall-.337*seated
     const smoothY=this.lastHeight=g.photo?g.y+g.photo.lift:this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
     const length=g.photo?g.photo.distance:driving?6.64:room?1.96:3.38+.72*lift
     let reach=length*(1-.53*focus)
-    const high=Math.sin(pitch)*reach
+    let high=Math.sin(pitch)*reach
     const target=seated?add(g.p,g.seat.seat.front,-seated*(g.seat.depth-.23)):g.p
     const aim=add(target,right(h),offset*(1-.71*seated))
-    const desired=add(aim,s,-reach*Math.cos(pitch))
-    const ratio=g.space.cast(g.p,smoothY,desired,smoothY+high,.21,g.driving)
-    reach*=Math.max(.016,ratio)
-    const low=g.space.ground(desired)+.23
-    if(high<0&&smoothY+high<low)reach=Math.min(reach,(smoothY-low)/Math.max(.001,-Math.sin(pitch)))
-    if(room&&high>0)reach=Math.min(reach,(room.y+2.71-smoothY)/Math.sin(pitch))
-    reach=Math.max(.036,reach)
+    let desired=add(aim,s,-reach*Math.cos(pitch))
+    if(g.photo){
+      const solution=photoOrbit(g,target,smoothY,h,pitch,reach)
+      h=solution.h;pitch=solution.pitch;reach=solution.reach
+      desired=solution.desired;high=solution.high
+    }else{
+      const ratio=g.space.cast(g.p,smoothY,desired,smoothY+high,.21,g.driving)
+      reach*=Math.max(.016,ratio)
+      const low=g.space.ground(lerp(g.p,desired,ratio))+.23
+      if(high<0&&smoothY+high*ratio<low)reach=Math.min(reach,(smoothY-low)/Math.max(.001,-Math.sin(pitch)))
+      if(room&&high>0)reach=Math.min(reach,(room.y+2.71-smoothY)/Math.sin(pitch))
+      reach=Math.max(.036,reach)
+    }
     this.camDistance=g.photo?reach:Math.min(reach,decay(this.camDistance,reach,9,dt))
     const k=this.camDistance/length/(1-.53*focus)
     const loc=lerp(g.p,desired,k)
