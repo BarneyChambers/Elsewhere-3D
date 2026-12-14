@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {loadRig} from './survivor.js'
 import {reach} from './grip.js'
+import {RagdollAtlas} from './ragdoll-pose.js'
 import {MAX_INFECTED} from './horde.js'
 import {TAU,clamp,dist2,facing,hash} from './geo.js'
 
@@ -177,12 +178,15 @@ export class Crowd{
     if(this.bands)return
     const rigs=await Promise.all(library.map(loadRig))
     const joints=rigs[0].mesh.skeleton.bones.length
-    const data=new Float32Array(joints*16*rows*rigs.length)
+    // At the WebGL 2 minimum this leaves 124 live rows after the 1,924
+    // baked ones. Higher limits can fit every one of the 250 actors.
+    const height=Math.min(view.gl.capabilities.maxTextureSize,rows*rigs.length+MAX_INFECTED)
+    const data=new Float32Array(joints*16*height)
     for(const [i,rig] of rigs.entries()){
       if(rig.mesh.skeleton.bones.length!==joints)throw Error('Mismatched crowd bones')
       bake(rig,i,data)
     }
-    const poses=new THREE.DataTexture(data,joints*4,rows*rigs.length,THREE.RGBAFormat,THREE.FloatType)
+    const poses=new THREE.DataTexture(data,joints*4,height,THREE.RGBAFormat,THREE.FloatType)
     poses.needsUpdate=true
     view.uniforms.poses.value=poses
     this.bands=rigs.flatMap((rig,index)=>{
@@ -195,9 +199,11 @@ export class Crowd{
     this.tint=[new THREE.Color(.94,.89,.81),new THREE.Color(.88,.82,.86),new THREE.Color(.81,.82,.8),new THREE.Color(.88,.89,.8),
       new THREE.Color(.59,.79,.77),new THREE.Color(.53,.58,.63),new THREE.Color(.81,.61,.53),new THREE.Color(.92,.66,.48)]
     this.m=new THREE.Matrix4();this.lean=new THREE.Matrix4();this.visible=[];this.blends=new WeakMap()
+    this.live=new RagdollAtlas(poses,rigs,rows,this.blends)
   }
   sync(view,g){
     const q=view.quality,origin=view.origin
+    g.horde.contacts.palette=this.live
     for(const m of this.bands)m.count=0
     const near=[8,12,18][q]**2,mid=[21,35,50][q]**2,limit=[74,94,118][q]**2
     const ahead=facing(g.camYaw),buffer=this.visible
@@ -246,20 +252,28 @@ export class Crowd{
       if(!hold)track.reaction=reaction
       track.last=row;track.f=f
       const transition=lod===0&&track.since>=0?clamp(1-(g.time-track.since)/track.duration):0
-      b.geometry.attributes.crossPose.setXY(i,track.from,transition*transition*(3-2*transition))
-      const scale=z.scale,y=z.floorY??g.space.ground(z.p),m=this.m
+      track.blend=transition*transition*(3-2*transition)
+      track.fraction=lod===0?frame%1:0
+      const live=z.ragdoll?this.live.write(z):-1
+      if(live>=0){
+        const recovery=z.ragdoll.gettingUp
+        const rise=recovery?clamp((z.ragdoll.age-recovery.at-.719)/.263):0
+        b.geometry.attributes.crossPose.setXY(i,row,rise*rise*(3-2*rise))
+      }else b.geometry.attributes.crossPose.setXY(i,track.from,track.blend)
+      const scale=z.scale,y=z.ragdoll?.origin.y??z.floorY??g.space.ground(z.p),m=this.m
       const roll=reaction?(reaction.side||.36)*.116*Math.sin(Math.PI*clamp(age/.248)):0
       m.makeRotationY(Math.PI-z.yaw+roll*1.83)
       const a=m.elements
       a[0]*=scale;a[2]*=scale;a[5]*=scale;a[8]*=scale;a[10]*=scale
       if(roll)m.multiply(this.lean.makeRotationZ(roll))
       // Two otherwise unused homogeneous matrix elements carry the pose.
-      a[3]=row;a[7]=lod===0?frame%1:0;a[11]=track.seed
+      a[3]=live>=0?live:row;a[7]=live>=0?0:track.fraction;a[11]=track.seed
       a[12]=z.p[0]-origin[0];a[13]=y;a[14]=z.p[1]-origin[1]
       b.setMatrixAt(i,m)
       b.setColorAt(i,this.tint[z.model-1])
       if(d<144&&hits<10)view.uniforms.soles.value[hits++].set(a[12],y,a[14],1)
     }
+    this.live.flush()
     for(const b of this.bands){
       b.visible=b.count>0
       if(!b.count)continue

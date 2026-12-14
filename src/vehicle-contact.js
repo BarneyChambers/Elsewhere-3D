@@ -1,0 +1,153 @@
+import {Vector3 as V,Euler} from 'three'
+import {add,clamp,dist2,hash,turn} from './geo.js'
+import {Ragdoll} from './ragdoll.js'
+
+// Longitudinal sections through the four drivable meshes, in metres.
+// Local +X points toward the bonnet, +Z toward the passenger side.
+const sections=[
+  [[-2.23,1.03],[-1.77,1.1],[-.97,1.415],[.33,1.415],[1.04,1.008],[1.78,.887],[2.23,.735]],
+  [[-2.23,.916],[-1.61,1.493],[.323,1.498],[1.06,.99],[1.86,.898],[2.23,.767]],
+  [[-2.23,1.394],[-2.02,1.92],[.496,1.964],[1.314,1.312],[1.968,1.121],[2.23,.881]],
+  [[-2.23,1.14],[.11,1.14],[.241,1.871],[1.29,1.873],[2.23,1.09]]
+]
+const halfLength=2.23
+const widths=[.869,.889,.799,.868]
+const radius=.291
+const reach=halfLength+radius
+const startSpeed=2.64
+const axisY=new V(0,1,0)
+
+// Sweep the moving box in the frame of a standing actor. Looking only at
+// distance to the driver's seat misses the bumper and hits passing actors.
+function slab(a,b,r){
+  if(a>r&&b>r||a< -r&&b< -r)return null
+  if(Math.abs(a-b)<1e-8)return [0,1]
+  const left=(-r-a)/(b-a),right=(r-a)/(b-a)
+  return [Math.max(0,Math.min(left,right)),Math.min(1,Math.max(left,right))]
+}
+export class VehicleHull{
+  constructor(v,previous,dt){
+    this.id=v.id;this.v=v.v||0;this.model=v.model%4
+    this.width=widths[this.model]
+    this.p=v.p.slice();this.y=v.y;this.yaw=v.yaw
+    this.u=v.u
+    const continuous=previous?.id===v.id&&dist2(v.p,previous.p)<(1+Math.abs(this.v)*dt)**2
+    this.from=continuous?previous.p:add(this.p,this.u,-this.v*dt)
+    this.axis=continuous?previous.u:this.u
+    this.spin=continuous?turn(previous.yaw,v.yaw)/dt:0
+    const e=new Euler(v.bank||0,-Math.atan2(v.u[1],v.u[0]),v.pitch||0,'YZX')
+    this.front=new V(1,0,0).applyEuler(e)
+    this.up=axisY.clone().applyEuler(e)
+    this.side=new V(0,0,1).applyEuler(e)
+    this.origin=new V(this.p[0],v.y+(v.ride||0),this.p[1])
+    this.travel=new V(this.p[0]-this.from[0],continuous?v.y-previous.y:0,this.p[1]-this.from[1])
+    this.delta=new V()
+  }
+  sweep(z,floor){
+    const p=z.p
+    const a=p[0]-this.p[0],b=p[1]-this.p[1]
+    const c=p[0]-this.from[0],d=p[1]-this.from[1]
+    const x=a*this.u[0]+b*this.u[1],y=b*this.u[0]-a*this.u[1]
+    const x0=c*this.axis[0]+d*this.axis[1],y0=d*this.axis[0]-c*this.axis[1]
+    if(Math.abs(floor-this.y-x*this.front.y-y*this.side.y)>.616)return
+    const w=this.width+radius
+    const sx=slab(x0,x,reach),sy=slab(y0,y,w)
+    if(!sx||!sy)return
+    const t=Math.max(sx[0],sy[0])
+    if(t>Math.min(sx[1],sy[1]))return
+    const u=x0+t*(x-x0),v=y0+t*(y-y0)
+    const front=reach-Math.abs(u)<w-Math.abs(v)
+    const sign=Math.sign(front?u:v)||1
+    const side=Math.abs(v)>.034?Math.sign(v):(hash(z.id)&1?1:-1)
+    const closing=front?(this.v-this.spin*v)*sign:this.spin*u*sign
+    const squeeze=front?reach-x*sign:w-y*sign
+    const lateral=clamp(Math.abs(v)/w)
+    const speed=Math.max(0,closing)*(front?1-.273*clamp((lateral-.59)/.41):1)
+    return {front,sign,side,speed,t,squeeze,lateral}
+  }
+  // Project a sphere onto the closest face of the body, side or sloped
+  // roof. Interpolate the car's translation for each physics substep.
+  project(p,r,fraction,resolve=true){
+    const d=this.delta.copy(p).sub(this.origin).addScaledVector(this.travel,1-fraction)
+    const x=d.dot(this.front),z=d.dot(this.side),y=d.dot(this.up)
+    const dx=halfLength+r-Math.abs(x),dz=this.width+r-Math.abs(z)
+    if(dx<=0||dz<=0||y<-.14)return false
+    const profile=sections[this.model]
+    let i=1
+    while(i<profile.length-1&&x>profile[i][0])i++
+    const a=profile[i-1],b=profile[i]
+    const slope=(b[1]-a[1])/(b[0]-a[0])
+    const dy=a[1]+slope*(x-a[0])+r*Math.sqrt(1+slope*slope)-y
+    if(dy<=0)return false
+    if(!resolve)return true
+    if(dy*dy<Math.min(dx*dx,dz*dz)*(1+slope*slope)){
+      const h=dy/(1+slope*slope)
+      p.addScaledVector(this.up,h).addScaledVector(this.front,-slope*h)
+    }else if(dx<dz)p.addScaledVector(this.front,Math.sign(x||1)*dx)
+    else p.addScaledVector(this.side,Math.sign(z||1)*dz)
+    return true
+  }
+}
+
+export class VehicleContacts{
+  begin(g,dt){
+    const v=g.vehicles[g.driving]
+    this.car=v?new VehicleHull(v,this.car,dt):null
+    this.stride=Math.max(1,Math.ceil((this.active||0)/24))
+    this.active=0
+  }
+  update(horde,z,dt){
+    const g=horde.g,car=this.car
+    let body=z.ragdoll
+    const nearby=car&&dist2(car.p,z.p)<(4.68+Math.abs(car.v)*dt)**2
+    if(!body&&nearby){
+      const floor=z.floorY??g.space.height(z.p)
+      const hit=car.sweep(z,floor)
+      if(hit&&hit.speed>=startSpeed&&g.space.cast(car.p,car.y+.769,z.p,floor+.873,.041,car.id)>.994){
+        const source=this.palette?.capture(z)
+        body=new Ragdoll(z,floor,source,car,hit)
+        // A snapshot stores the position, health and fall state. Transient
+        // physics buffers and renderer references never enter a save file.
+        Object.defineProperty(z,'ragdoll',{value:body,writable:true,configurable:true})
+        horde.hurt(z,(hit.speed-1.2)*14,1,null,true)
+        z.speed=z.stagger=0;z.wait=.75;z.stuck=0;z.reaction=null
+        delete z.flight;delete z.floorY
+        g.damageCar(.39+hit.speed*.041)
+        const v=g.vehicles[car.id]
+        v.v*=.967
+        g.speed=Math.abs(v.v)
+        if(g.time>=(this.soundAt||0)){
+          g.sound('crash',z.p,clamp(.19+hit.speed*.029,.26,.69))
+          this.soundAt=g.time+.126
+        }
+        dt*=Math.max(.12,1-hit.t)
+      }else if(z.hp>0&&hit&&hit.squeeze>0){
+        const n=hit.front?car.front:car.side
+        const dx=hit.sign*(hit.squeeze+.001)
+        z.p=g.space.move(z.p,[n.x*dx,n.z*dx],floor,radius,1.6,car.id)
+      }
+    }
+    if(!body)return false
+    if(body.sleeping){
+      if(!nearby||!body.wake(car))return true
+    }
+    this.active++
+    // Prioritise bodies against the moving vehicle. Stagger distant work
+    // when an unusually dense wave is airborne at the same time.
+    body.elapsed+=dt
+    if(!nearby&&this.stride>1&&(horde.tick+body.seed)%this.stride)return true
+    let support=nearby?car:null
+    const parked=g.vehicles[body.carId]
+    if(!support&&parked&&dist2(parked.p,z.p)<4.68**2)support=new VehicleHull(parked,null,dt)
+    body.step(g,z,support,Math.min(body.elapsed,.097),this.stride>1&&!nearby)
+    body.elapsed=0
+    if(body.recovered){
+      delete z.ragdoll
+      z.wait=.57;z.sight=0;z.alert=12
+    }else if(z.dropped){
+      const loot=g.drops.find(d=>d.id==='drop/'+z.id)
+      if(loot){loot.p=z.p.slice();loot.y=body.origin.y+.12}
+    }
+    return true
+  }
+}

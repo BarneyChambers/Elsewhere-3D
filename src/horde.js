@@ -1,5 +1,6 @@
 import {PURSUIT_SPEED} from './pace.js'
 import {recoilDistance} from './combat.js'
+import {VehicleContacts} from './vehicle-contact.js'
 import {wound} from './partner.js'
 import {streetGoal,visitBuilding,floorDestination} from './floor-path.js'
 import {dist,dist2,add,dir,sub,unit,normal,turn,heading,facing,dot,lerp,nearest,random,hash,roll,TAU,clamp,mix,segDist2,decay,tileAt,SIZE,HALF as SECTOR_HALF} from './geo.js'
@@ -162,6 +163,7 @@ const CELL=1.52, key=(x,z)=>x*1024+z
 export class Horde{
   constructor(g){
     this.g=g;this.flow=new Flow();this.bins=new Map();this.pool=[];this.tick=0
+    this.contacts=new VehicleContacts()
     this.groups=new Map();this.tangle=0
     this.attackWait=0;this.groan=0;this.noise=null;this.cooldown=0;this.count=0
   }
@@ -275,7 +277,7 @@ export class Horde{
     for(const bucket of this.bins.values()){bucket.length=0;this.pool.push(bucket)}
     this.bins.clear()
     for(const z of g.enemies){
-      if(z.hp<=0)continue
+      if(z.hp<=0||z.ragdoll)continue
       const i=Math.floor((z.p[0]-g.p[0])/CELL),j=Math.floor((z.p[1]-g.p[1])/CELL),k=key(i,j)
       let bucket=this.bins.get(k)
       if(!bucket)this.bins.set(k,bucket=this.pool.pop()||[])
@@ -346,7 +348,9 @@ export class Horde{
         g.stats.assists=(g.stats.assists||0)+1
         g.message(helper.name+' downed an infected',1.37)
       }else{
-        g.stats.kills++;g.train('fight',2)
+        g.stats.kills++
+        if(g.driving)g.train('drive',.5)
+        else if(melee)g.train('fight',2)
         g.message('Infected down',1.37)
       }
     }
@@ -432,12 +436,14 @@ export class Horde{
       this.tangle=this.count=this.alerted=this.pressure=0;this.nearest=Infinity;return
     }
     this.flow.update(g)
+    this.contacts.begin(g,dt)
     this.organize()
     const friend=g.partner?.joined&&g.partner.health>0&&!g.partner.ride?g.partner:null
     const building=g.room?.stairs?g.space.room(g.p):null
     const waypoint=building?streetGoal(g):null
     let count=0,near=Infinity,alerted=0,pressureCount=0,contact=0
     for(const z of g.enemies){
+      const tumbling=this.contacts.update(this,z,dt)
       if(z.hp<=0){
         if(z.reaction){
           const r=z.reaction
@@ -449,13 +455,15 @@ export class Horde{
           }
           if(g.time>r.at+r.pause+r.length)z.reaction=null
         }
-        z.fall=clamp(z.fall+dt*.78);z.speed=0
+        if(!tumbling)z.fall=clamp(z.fall+dt*.78)
+        z.speed=0
         if(z.fall===1&&!z.dropped){
           z.dropped=true;g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p))
         }
         continue
       }
       count++
+      if(tumbling)continue
       const base=building||z.floorY!==undefined?visitBuilding(g,z,building):null
       const dz=base||building?g.y-(z.floorY??g.space.height(z.p)):0
       const distance=Math.sqrt(dist2(z.p,g.p)+dz*dz)
@@ -528,7 +536,6 @@ export class Horde{
           g.sound('warning',z.p);this.nextWarning=g.time+.381
         }
       }
-      if(g.driving&&distance<2.16&&g.speed>4){this.hurt(z,g.speed*17,2);g.damageCar(.55);continue}
       z.yaw+=clamp(turn(z.yaw,heading(u)),-5.8*dt,5.8*dt)
       if(z.stagger>0){
         speed=z.reaction?-recoilDistance(z.reaction,g.time,dt)/dt:-3.6*z.stagger
@@ -559,7 +566,9 @@ export class Horde{
         const ratio=limit/Math.sqrt(travel2)
         delta[0]*=ratio;delta[1]*=ratio
       }
-      let p=g.space.move(z.p,delta,(z.floorY??g.space.height(z.p)),.291,1.6)
+      // The occupied car has already been swept at its current transform.
+      // Its coarse navigation proxy refreshes only every fifth tick.
+      let p=g.space.move(z.p,delta,(z.floorY??g.space.height(z.p)),.291,1.6,g.speed>.21?g.driving:null)
       if(this.flow.hasWater&&g.space.water(p)){
         const dry=[p[0],z.p[1]],along=[z.p[0],p[1]]
         p=[dry,along].find(q=>!g.space.water(q)&&!g.space.solid(q,g.space.height(q),.291))||z.p
