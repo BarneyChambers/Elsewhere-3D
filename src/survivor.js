@@ -46,12 +46,22 @@ export class Survivor{
     this.head=root.getObjectByName('Head')
     this.chest=root.getObjectByName('Spine')
     this.hips=root.getObjectByName('Hips')
+    this.hand=root.getObjectByName('LeftHand')
+    this.elbow=root.getObjectByName('LeftForeArm')
+    this.lowerBack=root.getObjectByName('Spine02')
+    this.arc=['Spell_Simple_Idle_Loop','Spell_Simple_Shoot'].map(name=>{
+      const clip=this.clips[name]
+      const rotation=t=>({bone:root.getObjectByName(t.name.split('.')[0]),sample:t.createInterpolant()})
+      return {duration:clip.duration,hips:rotation(clip.tracks.find(t=>t.name==='Hips.quaternion')),
+        rotations:clip.tracks.filter(t=>t.name.endsWith('.quaternion')&&!/Hips|Leg|Foot|Toe/.test(t.name)).map(rotation)}
+    })
     this.reset()
   }
   reset(){
     this.phase=this.move=this.jog=this.sprint=this.crouch=this.swim=0
     this.time=0;this.speed=0;this.jump=0;this.land=0;this.air=false
     this.lastYaw=null;this.lean=0;this.look=0;this.tilt=0;this.motion=null
+    this.arcMix=0
     this.previousHit=0;this.strike='Punch_Jab';this.lastInteraction=null
   }
   pose(g,t,dt){
@@ -125,6 +135,24 @@ export class Survivor{
       this.used.push(action)
     }
     this.mixer.update(0)
+    const emitting=g.equip.pulse&&(g.focus||g.cooldown>0)
+    this.arcMix=decay(this.arcMix,emitting&&!g.swimming&&!g.stagger?1:0,emitting?22:11,dt)
+    if(this.arcMix>.001){
+      const shot=g.cooldown>0
+      const clip=this.arc[shot?1:0]
+      const at=shot?(1-g.cooldown/.43)*clip.duration:this.time%clip.duration
+      const sample=new THREE.Quaternion()
+      const base=this.hips.quaternion.clone().invert().multiply(sample.fromArray(clip.hips.sample.evaluate(at)))
+      // Apply the source hip rotation to the lower spine instead of the
+      // animated legs, preserving foot contacts during an upper-body action.
+      for(const {bone,sample:curve} of clip.rotations){
+        if(!bone)continue
+        sample.fromArray(curve.evaluate(at))
+        if(bone===this.lowerBack)sample.premultiply(base)
+        bone.quaternion.slerp(sample,this.arcMix)
+      }
+      this.chest.rotateX(clamp(g.pitch,-.64,.8)*this.arcMix*.61)
+    }
     // Small grounded offsets, reactive torso and gaze. Actions remain on the
     // same skeleton, so changing direction never swaps out a rendered model.
     const yawRate=turn(this.lastYaw??g.yaw,g.yaw)/Math.max(dt,.0001)

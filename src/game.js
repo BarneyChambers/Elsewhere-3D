@@ -18,7 +18,7 @@ export class Game extends Survival{
     this.sprint=false;this.crouch=false;this.focus=false;this.driving=null;this.speed=0
     this.swimming=false;this.velocity=[0,0];this.vertical=0;this.air=false
     this.attack=0;this.stagger=0;this.stepPhase=0;this.foot=0;this.dead=false
-    this.cooldown=0;this.tick=0;this.wave=0;this.benchmark=benchmark;this.navVersion=0
+    this.cooldown=0;this.pulseEffect=null;this.tick=0;this.wave=0;this.benchmark=benchmark;this.navVersion=0
     this.saveClock=0;this.vehicles={};this.doorDamage={};this.doorTimers={};this.marker=null
     this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
     if(saved){
@@ -28,9 +28,9 @@ export class Game extends Survival{
       for(const b of this.structures)if(b.door)this.space.blocked.add(b.door)
     }else{
       this.log('Arrived in '+this.town+'. The radio is picking up a weak signal.')
-      if(mode==='horde')Object.assign(this.bag,{gloves:1,vest:1,bandage:5,lure:6,boots:1,soda:2})
-      if(mode==='explore')Object.assign(this.bag,{pack:1,boots:1,wall:1,bedroll:1,fire:1,collector:1,wood:2,seed:1})
-      if(mode==='horde')this.equip={body:'vest',hands:'gloves',feet:'boots'}
+      if(mode==='horde')Object.assign(this.bag,{pulse:1,spark:180,gloves:1,vest:1,bandage:5,lure:6,boots:1,soda:2})
+      if(mode==='explore')Object.assign(this.bag,{pulse:1,spark:80,pack:1,boots:1,wall:1,bedroll:1,fire:1,collector:1,wood:2,seed:1})
+      if(mode==='horde')this.equip={body:'vest',hands:'gloves',feet:'boots',...(!benchmark&&{pulse:'pulse'})}
       this.clock=460+Math.floor(roll(this.seedInt,nonce)*66)
       this.seedWeather()
     }
@@ -97,9 +97,14 @@ export class Game extends Survival{
     return state
   }
   relocate(start){
+    if(this.driving)this.vehicles[this.driving].v=0
+    this.air=false;this.vertical=0;this.focus=false;this.pulseEffect=this.gesture=this.pendingTargets=null
+    this.pendingStrike=false;this.attack=this.cooldown=0
     this.town=start.town;this.street='';this.centre=start.centre
     this.p=start.p;this.driving=null;this.enemies.length=0;this.velocity=[0,0];this.speed=0
-    this.marker=this.route=null;this.ready=false;this.space=new Space()
+    this.marker=this.route=null;this.ready=false
+    const opened=this.space.open
+    this.space=new Space();this.space.open=opened
     for(const b of this.structures)if(b.door)this.space.blocked.add(b.door)
     this.horde=new Horde(this)
     this.log('Travelled to '+this.town)
@@ -269,13 +274,13 @@ export class Game extends Survival{
       vel*=clamp(1-this.pain*.0032-(this.water<7?.17:0)-(this.load>this.capacity?.39:0),.52,1)
       if(this.focus)vel*=.62
       if(this.attack>.46)vel*=.39
-      const turnTo=this.focus||this.attack>0?this.camYaw:heading(motion)
+      const turnTo=this.focus||this.attack>0||this.cooldown>0?this.camYaw:heading(motion)
       this.yaw+=turn(this.yaw,turnTo)*Math.min(1,dt*14)
       if(run){this.stamina=Math.max(0,this.stamina-dt*(this.equip.feet==='boots'?5.7:8.39)/(1+.035*this.skill('fitness')));this.train('fitness',dt*.49)}
       else if(this.crouch)this.train('stealth',dt*.19)
     }
     if(!run&&this.attack<=0&&!this.air)this.stamina=Math.min(this.staminaLimit,this.stamina+dt*(vel?7.3:15))
-    if(this.focus)this.yaw+=turn(this.yaw,this.camYaw)*Math.min(1,dt*14)
+    if(this.focus||this.cooldown>0)this.yaw+=turn(this.yaw,this.camYaw)*Math.min(1,dt*14)
     const friction=this.air?4:vel?12:19
     for(let k=0;k<2;k++)this.velocity[k]=decay(this.velocity[k],motion[k]*vel,friction,dt)
     const previous=this.p
@@ -296,7 +301,10 @@ export class Game extends Survival{
       this.foot+=path
       if(this.foot>(run?1.46:1.16)){this.foot=0;this.sound(this.swimming?'drink':'step',null,this.crouch?.36:1)}
     }
-    if(input.hit)this.horde.strike()
+    if(input.hit){
+      if(this.equip.pulse)this.horde.pulse()
+      else this.horde.strike()
+    }
   }
   bite(z){
     if(this.benchmark||this.mode==='explore')return
@@ -329,6 +337,7 @@ export class Game extends Survival{
     this.wet=decay(this.wet,this.weather==='Rain'?1:this.weather==='Clear'?.28:.62,.006,dt)
     this.damage=Math.max(0,this.damage-dt*1.9);this.stagger=Math.max(0,this.stagger-dt*2.3)
     this.attack=Math.max(0,this.attack-dt*1.85)
+    this.cooldown=Math.max(0,this.cooldown-dt)
     if(this.driving)this.motor(input,dt)
     else this.walk(input,dt)
     this.horde.update(dt)

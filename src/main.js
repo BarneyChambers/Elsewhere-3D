@@ -289,7 +289,7 @@ class App{
       if(!document.pointerLockElement&&this.playing&&performance.now()-this.lockTime>380&&!this.game.benchmark)this.show('pause')
     })
     addEventListener('pagehide',()=>this.save())
-    addEventListener('blur',()=>{this.keys.clear();this.input=input()})
+    addEventListener('blur',()=>{this.keys.clear();this.input=input();this.dragging=false;if(this.game)this.game.focus=false})
     addEventListener('keydown',e=>{
       const g=this.game,key=e.code
       if(this.loading)return
@@ -297,7 +297,7 @@ class App{
         if(key==='Escape'&&this.panelId){e.preventDefault();this.close();return}
         if(e.target.matches('input,select,textarea'))return
         if(key==='KeyF'&&this.panelId==='loot'){this.cmd('all');return}
-        if(this.panelId&&({Tab:'pack',KeyI:'pack',KeyM:'map',KeyB:'craft',KeyJ:'journal'})[key]===this.panelId){e.preventDefault();if(!e.repeat)this.close()}
+        if(this.panelId&&({Tab:'pack',KeyI:'pack',KeyM:'map',KeyN:'atlas',KeyB:'craft',KeyJ:'journal'})[key]===this.panelId){e.preventDefault();if(!e.repeat)this.close()}
         return
       }
       if(e.ctrlKey||e.metaKey||e.altKey)return
@@ -311,6 +311,8 @@ class App{
       if(key==='KeyF'||key==='Digit5'){g.torch=g.charge>0&&!g.torch;this.audio.play('ui')}
       if(key==='KeyQ'){g.horde.hear(g.p,74,2);g.sound('radio');g.message('Called out')}
       if(key==='KeyG')g.use('lure')
+      if(key==='KeyT')this.input.tap=true
+      if(key==='KeyX'&&!g.driving&&!g.use('pulse'))g.message('Find a pulse gun in the relay supplies')
       if(key==='KeyR')g.use(g.bag.bandage?'bandage':g.bag.wrap?'wrap':'kit')
       if(/^Digit[1-4]$/.test(key))g.use(hotkeys[+key.slice(-1)-1])
       if(key==='KeyH')$('hud').hidden=!$('hud').hidden
@@ -324,18 +326,26 @@ class App{
     canvas.onmousedown=e=>{
       if(!this.playing)return
       this.audio.unlock()
-      if(!document.pointerLockElement){this.lock();this.dragging=true;return}
-      if(e.button===0)this.input.hit=true
+      const locked=document.pointerLockElement===canvas
+      if(!locked){this.lock();this.dragging=true;this.dragDistance=0}
+      if(e.button===0){
+        if(locked)this.input.primary=this.input.tap=true
+        else this.input.maybeTap=true
+      }
       if(e.button===2)this.game.focus=true
     }
     addEventListener('mouseup',e=>{
       this.dragging=false
-      if(e.button===0)this.input.hit=false
+      if(e.button===0){
+        if(this.input.maybeTap&&this.dragDistance<6)this.input.tap=true
+        this.input.maybeTap=this.input.primary=false
+      }
       if(e.button===2&&this.game)this.game.focus=false
     })
     addEventListener('mousemove',e=>{
       if(!this.playing||(!this.dragging&&document.pointerLockElement!==canvas))return
       if(Math.abs(e.movementX)>520||Math.abs(e.movementY)>520)return
+      if(this.dragging)this.dragDistance+=Math.abs(e.movementX)+Math.abs(e.movementY)
       const g=this.game,k=.0024*this.settings.sensitivity*(g.focus?.59:1)
       g.camYaw+=e.movementX*k
       g.pitch=clamp(g.pitch+e.movementY*k,-1.03,1.25);this.lookAt=performance.now()
@@ -347,6 +357,8 @@ class App{
     i.run=down('ShiftLeft')||down('ShiftRight')
     i.slow=down('KeyZ')
     if(g.driving)i.jump=down('Space')
+    i.hit=!!(i.tap||i.primary||down('KeyT'))
+    if(down('ArrowRight')||down('ArrowLeft')||down('ArrowUp')||down('ArrowDown'))this.lookAt=performance.now()
     i.looking=performance.now()-this.lookAt<840
     g.camYaw+=(Number(down('ArrowRight'))-Number(down('ArrowLeft')))*dt*2.11
     g.pitch=clamp(g.pitch+(Number(down('ArrowDown'))-Number(down('ArrowUp')))*dt*1.39,-1.08,1.27)
@@ -396,7 +408,7 @@ class App{
         this.controls(dt)
         const steps=Math.ceil(dt/(1/35))
         for(let i=0;i<steps&&this.playing;i++){
-          g.update(dt/steps,this.input);this.input.jump=false
+          g.update(dt/steps,this.input);this.input.jump=this.input.tap=false
         }
         const spent=performance.now()-start
         view.draw(g,dt)

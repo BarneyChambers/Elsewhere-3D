@@ -95,6 +95,8 @@ export function change(bag,k,n){
   if(a<=0)delete bag[k]
   else bag[k]=a
 }
+item('pulse','Pulse gun','Equipment',1.15,'bolt',{slot:'pulse',note:'A relic of the relay network. A pulse chains between nearby infected. Press X to switch.'})
+item('spark','Lumen shard','Supplies',.009,'bolt',{note:'Trapped light for the pulse gun. Each pulse uses one shard.'})
 const pools={
   woodland:'wood wood wood herbs thread worms seed',
   crops:'greens greens seed worms',berry:'berries berries herbs seed',
@@ -123,6 +125,10 @@ export function contents(id,kind,seed,skill=0){
   if(kind==='parts')change(bag,'parts',1)
   if(kind==='garden')change(bag,'seed',1)
   if(kind==='medical'&&r()<.55)change(bag,'serum',1)
+  if(['crate','parts','car','tools','infected'].includes(kind)&&r()<(kind==='infected'?.2:.61)){
+    if(kind!=='infected'&&r()<.19)change(bag,'pulse',1)
+    change(bag,'spark',kind==='infected'?r.int(1,4):r.int(4,13))
+  }
   return bag
 }
 

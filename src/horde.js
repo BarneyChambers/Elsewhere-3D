@@ -196,6 +196,70 @@ export class Horde{
       g.message('Infected down',1.37)
     }
   }
+  // The fictional relay relic uses a generous screen-space selection cone.
+  // Check occlusion from both the third-person camera and the survivor.
+  pulse(){
+    const g=this.g
+    if(g.attack>0||g.cooldown>0||g.driving||g.swimming)return
+    if(!g.bag.spark){
+      g.message('No lumen shards · returning to hands');delete g.equip.pulse
+      return
+    }
+    g.give('spark',-1);g.cooldown=.43;g.yaw=g.camYaw
+    const height=g.y+(g.crouch?.97:1.37)
+    const aim=g.aim||{p:g.p,y:height,axis:[Math.sin(g.camYaw),0,-Math.cos(g.camYaw)]}
+    const [ax,ay,az]=aim.axis
+    let depth=46
+    const origin=aim.p
+    const at=d=>[origin[0]+ax*d,origin[1]+az*d]
+    const world=g.space
+    depth*=world.cast(origin,aim.y,at(depth),aim.y+ay*depth,.026)
+    for(let d=.48;d<depth;d+=.48){
+      if(world.height(at(d))>aim.y+d*ay){depth=d;break}
+    }
+    const target=z=>({p:z.p.slice(),y:world.height(z.p)+1.12*z.scale})
+    const canReach=(from,to)=>world.cast(from.p,from.y,to.p,to.y,.044)>.994
+    const self={p:g.p,y:height}
+    let best=Infinity,first
+    for(const z of g.enemies){
+      if(z.hp<=0||dist2(z.p,origin)>(depth+1)**2)continue
+      const [x,y]=sub(z.p,origin),h=target(z).y-aim.y
+      const d=x*ax+y*az+h*ay
+      if(d<.12||d>depth+.34)continue
+      const side=Math.abs(x*az-y*ax)
+      const rise=Math.abs(h-d*ay)
+      const a=.53+Math.min(.7,d*(g.focus?.018:.038))
+      const score=(side*side+Math.max(0,rise-.58)**2)/a**2
+      if(score>1||score+d*.031>=best||!canReach(self,target(z)))continue
+      first=z;best=score+d*.031
+    }
+    const nodes=[]
+    if(first){
+      // The pulse leaps to up to three other visible infected.
+      const visited=new Set()
+      let current=first
+      for(const power of [117,76,55,36]){
+        visited.add(current)
+        const a=target(current)
+        nodes.push(a);this.hurt(current,power,1.52)
+        let next,best=3.75**2
+        for(const z of g.enemies){
+          if(z.hp<=0||visited.has(z))continue
+          const d=dist2(a.p,z.p)
+          if(d>=best||!canReach(a,target(z)))continue
+          next=z;best=d
+        }
+        if(!next)break
+        current=next
+      }
+    }else{
+      const to=at(depth),y=aim.y+ay*depth
+      const fraction=world.cast(g.p,height,to,y,.04)
+      nodes.push({p:lerp(g.p,to,fraction),y:mix(height,y,fraction)})
+    }
+    g.pulseEffect={time:g.time,nodes,hit:!!first}
+    g.sound('pulse');this.hear(g.p,62,1.18)
+  }
   strike(){
     const g=this.g
     if(g.attack>0||g.stamina<9||g.driving||g.swimming)return

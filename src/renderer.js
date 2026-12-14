@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {T,Batch} from './mesh.js'
 import {geometry} from './actors.js'
+import {PulseFX} from './pulse.js'
 import {Survivor,outfits} from './survivor.js'
 import {Crowd} from './crowd.js'
 import {loadTextures,noiseTexture,makeLabels} from './textures.js'
@@ -121,6 +122,7 @@ export class View {
     quad.frustumCulled=false;this.effect.add(quad)
     this.crowd=new Crowd()
     this.fleet=new Fleet()
+    this.pulse=new PulseFX(this.scene)
     this.doorGeo=[makeDoor(false,0x7e6853),makeDoor(false,0x435751),makeDoor(true,0x576061)]
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
@@ -335,7 +337,8 @@ export class View {
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
     this.player.root.visible=!driving&&this.camDistance>.8
     this.uniforms.lampOrigin.value.copy(cam.position)
-    cam.getWorldDirection(this.uniforms.lampAxis.value)
+    const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
+    g.aim={p:loc,y:cam.position.y,axis:axis.toArray()}
     this.uniforms.lightOn.value=g.torch?1:0
     this.particles.visible=!room
   }
@@ -366,6 +369,7 @@ export class View {
     this.count++;gl.info.reset()
     this.sync(g,dt)
     this.camera(g,dt)
+    this.pulse.update(this,g)
     this.atmosphere(g)
     if(q>0&&u.day.value>.036){
       const anchor=this.pos(g.p,g.y)

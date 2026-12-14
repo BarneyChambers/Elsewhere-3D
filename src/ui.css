@@ -122,7 +122,10 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 #objective b{display:block;font-size:clamp(17px,1.4vw,26px);font-weight:600}
 #objective small{display:block;margin-top:6px;color:#e8e2d6;letter-spacing:.08em;font-size:clamp(10px,.76vw,14px)}
 #compass{position:absolute;left:50%;top:-5px;width:min(34vw,540px);height:auto;transform:translateX(-50%);filter:drop-shadow(0 2px 3px #050605)}
-#reticle{position:absolute;left:50%;top:50%;width:4px;height:4px;border-radius:50%;background:#eeeaddcc;box-shadow:0 1px 3px #0007}
+#reticle.hide{display:none}
+#reticle.pulse::after{content:"";position:absolute;left:50%;top:50%;width:21px;height:21px;transform:translate(-50%,-50%);border:1px solid #ffe9cbcc;border-radius:50%;box-shadow:0 0 2px #0004;transition:width .08s,height .08s}
+#reticle.pulse.hit::after{width:32px;height:32px;border-color:#8efbfd;border-width:2px}
+#reticle{position:absolute;transform:translate(-50%,-50%);left:50%;top:50%;width:4px;height:4px;border-radius:50%;background:#eeeaddcc;box-shadow:0 1px 3px #0007}
 #prompts{position:absolute;top:58%;left:50%;transform:translateX(-50%);font-size:18px;white-space:nowrap}
 #prompts .action{display:flex;align-items:center;gap:9px;border-bottom:1px solid #f2ba8577;background:linear-gradient(90deg,#0b141100,#0b1411d6 18%,#0b1411cb 82%,#0b141100);padding:8px 31px 10px}
 #prompts kbd{color:#121715;background:var(--paper);font-size:14px;text-shadow:none;min-width:25px}

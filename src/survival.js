@@ -148,6 +148,7 @@ export class Survival {
       this.cache[f.id]=contents(f.id,f.kind,this.seedInt,this.skill('forage'))
       if(f.id===this.mission.cache){
         change(this.cache[f.id],'fuse',1);change(this.cache[f.id],'cell',1)
+        this.cache[f.id].pulse=1;change(this.cache[f.id],'spark',28)
       }
       this.stats.searched++
       if(['woodland','berry','crops'].includes(f.kind))this.train('forage',2)
@@ -166,6 +167,7 @@ export class Survival {
     change(container,id,deposit?n:-n)
     this.sound('take')
     this.message((deposit?'Stowed ':'+ ')+n+' '+items[id].name)
+    if(id==='pulse'&&!deposit&&!this.equip.pulse)this.use(id)
     this.checkMission();return n
   }
   build(id){
