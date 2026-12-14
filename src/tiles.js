@@ -1,4 +1,6 @@
 import {Batch,T} from './mesh.js'
+import {shoreMask} from './shore.js'
+import {gathering} from './outbreak.js'
 import {Relief} from './relief.js'
 import {building} from './buildings.js'
 import {paint} from './ground.js'
@@ -128,6 +130,8 @@ class Sector {
     const mask=paint(this,detail)
     const out={base:this.base.bake(),near:this.near.bake(),mask,features:mapRecords(this.fs,this.box)}
     for(const name of ['key','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','spawns','vehicles','wrecks'])out[name]=this[name]
+    out.shore=shoreMask(out)
+    out.cluster=gathering({...out,seed:this.seed})
     return out
   }
 }
@@ -150,6 +154,7 @@ export class Land {
 }
 export function transferList(d){
   const result=[d.heights.buffer,d.base.data.buffer,d.base.indices.buffer,d.near.data.buffer,d.near.indices.buffer]
+  if(d.shore)result.push(d.shore.buffer)
   if(d.mask)result.push(d.mask)
   return result
 }

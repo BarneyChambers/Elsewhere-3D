@@ -144,6 +144,10 @@ export class Survivor{
       loop('Swim_Idle_Loop',this.swim*(1-this.move))
       loop('Swim_Fwd_Loop',this.swim*this.move)
     }
+    if(g.dead){
+      const elapsed=g.time-g.deathTime
+      overlay('Death01',smooth(elapsed/.13),elapsed/Math.min(1.58,this.clips.Death01.duration))
+    }
     for(const action of this.used||[])action.setEffectiveWeight(0)
     this.used=[]
     for(const {name,weight,f} of layers){
@@ -153,7 +157,7 @@ export class Survivor{
       this.used.push(action)
     }
     this.mixer.update(0)
-    const emitting=g.equip.pulse&&(g.focus||g.cooldown>0)&&!g.evading
+    const emitting=!g.dead&&g.equip.pulse&&(g.focus||g.cooldown>0)&&!g.evading
     this.arcMix=decay(this.arcMix,emitting&&!g.swimming&&!g.stagger?1:0,emitting?22:11,dt)
     if(this.arcMix>.001){
       const shot=g.cooldown>0
@@ -173,6 +177,7 @@ export class Survivor{
     }
     // Small grounded offsets, reactive torso and gaze. Actions remain on the
     // same skeleton, so changing direction never swaps out a rendered model.
+    if(g.dead)return
     const yawRate=turn(this.lastYaw??g.yaw,g.yaw)/Math.max(dt,.0001)
     this.lastYaw=g.yaw
     this.lean=decay(this.lean,clamp(-yawRate*.046,-.21,.21)*this.jog,7,dt)

@@ -124,12 +124,22 @@ export class FieldMap{
     c.lineWidth=.61;c.strokeStyle='#afb59d19'
     for(let x=0;x<w;x+=50*k){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke()}
     for(let z=0;z<h;z+=50*k){c.beginPath();c.moveTo(0,z);c.lineTo(w,z);c.stroke()}
-    const texts=[],label=(p,text,color='#eee8d8',force=false)=>{
-      const [x,y]=point(p)
-      if(!force&&texts.some(q=>Math.abs(x-q[0])<137&&Math.abs(y-q[1])<23))return
-      if(x<0||x>w||y<0||y>h)return
-      texts.push([x,y]);c.textAlign='center';c.font='600 15px Barlow,sans-serif';c.fillStyle=color
-      c.strokeStyle='#152020';c.lineWidth=3;c.strokeText(text,x,y-9);c.fillText(text,x,y-9)
+    const labels=[]
+    const label=(p,text,color='#eee8d8',priority=0)=>{if(text)labels.push({p,text,color,priority})}
+    const drawLabels=()=>{
+      const boxes=[]
+      c.textAlign='center';c.font='600 15px Barlow,sans-serif';c.strokeStyle='#152020';c.lineWidth=3
+      for(const {p,text,color,priority} of labels.sort((a,b)=>b.priority-a.priority)){
+        const [x,y]=point(p),half=c.measureText(text).width*.5+7
+        if(x<0||x>w||y<0||y>h||2*half>w)continue
+        const left=clamp(x,half,w-half)
+        for(const offset of priority?[-11,22,-32,43,-53]:[-9]){
+          const top=y+offset
+          if(top<16||top>h-5||boxes.some(q=>Math.abs(left-q[0])<half+q[2]&&Math.abs(top-q[1])<20))continue
+          boxes.push([left,top,half]);c.fillStyle=color
+          c.strokeText(text,left,top);c.fillText(text,left,top);break
+        }
+      }
     }
     const dot=(p,c1,r=4)=>{
       const [x,y]=point(p)
@@ -144,15 +154,27 @@ export class FieldMap{
       const p=f.p[0],q=f.p.at(-1)
       if(dist(p,q)>69)label([(p[0]+q[0])/2,(p[1]+q[1])/2],f.tags.name,'#eee5ce')
     }
+    for(const report of g.horde.reports()){
+      const [x,y]=point(report.p)
+      c.beginPath();c.arc(x,y,Math.max(9,Math.sqrt(report.size)*k*1.94),0,TAU)
+      c.fillStyle='#a3373363';c.fill();c.strokeStyle='#d58375';c.lineWidth=1;c.stroke()
+      label(report.p,report.size+' infected','#ffa18f',true)
+    }
     for(const b of g.structures)dot(b.p,'#bbe1b4')
     for(const b of Object.values(g.vehicles))dot(b.p,'#a4c7d5')
     const objective=g.objective()
-    if(objective.p){dot(objective.p,'#f29756',6);label(objective.p,objective.title,'#ffae72',true)}
+    const atGoal=g.marker&&objective.p&&dist(g.marker,objective.p)*k<15
+    if(objective.p){
+      dot(objective.p,'#f29756',6)
+      label(objective.p,objective.title+(atGoal?' · '+readableDistance(dist(g.p,g.marker)):''),'#ffae72',3)
+    }
     if(g.marker){
       c.setLineDash(g.route?[]:[4,4]);c.strokeStyle='#b1e1de';c.lineWidth=2.5
       c.stroke(shape(g.route||[g.p,g.marker]));c.setLineDash([])
-      dot(g.marker,'#d3fffb',6);label(g.marker,readableDistance(dist(g.p,g.marker)),'#d3fffb',true)
+      dot(g.marker,'#d3fffb',6)
+      if(!atGoal)label(g.marker,readableDistance(dist(g.p,g.marker)),'#d3fffb',2)
     }
+    drawLabels()
     const [x,y]=point(g.p)
     c.save();c.translate(x,y);c.rotate(g.camYaw)
     c.beginPath();c.moveTo(0,-12);c.lineTo(8,9);c.lineTo(0,5);c.lineTo(-8,9);c.closePath()

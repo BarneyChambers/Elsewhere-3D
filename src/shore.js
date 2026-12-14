@@ -1,0 +1,51 @@
+import {HALF,SIZE,water,width,segDist2} from './geo.js'
+
+// The metre grid uses the same centres as the horde flood. Build each tile
+// once, on the generation worker. Skip dry sectors and leave bridge decks open.
+export function shoreMask(d){
+  const areas=[],channels=[],bridges=[]
+  for(const f of d.features){
+    if(f.kind==='area'&&water(f.tags))areas.push(f)
+    if(f.kind!=='line')continue
+    if(water(f.tags)&&!f.tags.tunnel&&!f.tags.covered)channels.push(f)
+    if((f.tags.highway||f.tags.aeroway||f.tags.man_made==='pier')&&(f.tags.bridge||f.tags.man_made==='pier'))bridges.push(f)
+  }
+  if(!areas.length&&!channels.length)return null
+  const data=new Uint8Array(SIZE*SIZE)
+  const x0=d.origin[0]-HALF,z0=d.origin[1]-HALF
+  const spans=[]
+  const cross=(ring,z)=>{
+    let a=ring.at(-1)
+    for(const b of ring){
+      if((a[1]>z)!==(b[1]>z))spans.push(a[0]+(b[0]-a[0])*(z-a[1])/(b[1]-a[1]))
+      a=b
+    }
+  }
+  for(const f of areas){
+    for(let z=0;z<SIZE;z++){
+      spans.length=0
+      cross(f.p,z+z0)
+      for(const ring of f.holes||[])cross(ring,z+z0)
+      spans.sort((a,b)=>a-b)
+      for(let i=1;i<spans.length;i+=2){
+        const x=Math.max(0,Math.ceil(spans[i-1]-x0)),end=Math.min(SIZE,Math.ceil(spans[i]-x0))
+        if(x<end)data.fill(1,x+z*SIZE,end+z*SIZE)
+      }
+    }
+  }
+  const draw=(f,value)=>{
+    const radius=width(f.tags)/2
+    for(let i=1;i<f.p.length;i++){
+      const a=f.p[i-1],b=f.p[i]
+      const left=Math.max(x0,Math.ceil(Math.min(a[0],b[0])-radius)),right=Math.min(x0+SIZE-1,Math.max(a[0],b[0])+radius)
+      const top=Math.max(z0,Math.ceil(Math.min(a[1],b[1])-radius)),bottom=Math.min(z0+SIZE-1,Math.max(a[1],b[1])+radius)
+      for(let z=top;z<=bottom;z++)for(let x=left;x<=right;x++){
+        if(segDist2([x,z],a,b)<radius*radius)data[x-x0+(z-z0)*SIZE]=value
+      }
+    }
+  }
+  for(const f of channels)draw(f,1)
+  for(const f of bridges)draw(f,0)
+  return data
+}
+

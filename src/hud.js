@@ -113,7 +113,7 @@ export function drawHud(g,view,settings,metrics){
     }
     markers+=`<span class="target ${cls}" style="left:${x*100}%;top:${y0*100}%">${icon(type,19)}${readableDistance(dist(g.p,p))}</span>`
   }
-  if(g.directions)mark(g.directions.next,g.space.ground(g.directions.next)+1.25,'waypoint','arrow',true)
+  if(g.directions)mark(g.directions.next,g.space.ground(g.directions.next)+1.25,'waypoint','pin',true)
   else if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
   else if(obj.p)mark(obj.p,g.space.height(obj.p)+(obj.p===g.mission.tower?5:2.22),'','signal',true)
   if(g.lure&&g.lure.until>g.time)mark(g.lure.p,g.space.height(g.lure.p)+1.1,'','sound')

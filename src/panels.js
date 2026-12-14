@@ -164,6 +164,10 @@ export function panel(app){
     case 'success':
       title='Signal established';tag='Emergency channel 88.4'
       body='<p>A voice answers through the static. A supply pack is waiting near the mast. The frequency is yours to keep.</p>'+actions(button('resume','Keep surviving','arrow','primary'));break
+    case 'victory':
+      title='Horde cleared';tag='Round '+g.round.number+'  /  '+g.town
+      body='<p>'+g.round.size+' infected in '+Math.ceil(g.round.duration)+' seconds. You can stay here or call in another horde with fresh supplies.</p>'+
+        actions(button('resume','Stay here','compass'),button('nextRound','Next horde','skull','primary'));break
     case 'death':
       title='You died';tag='Day '+pad2(g.day)+'  /  '+g.town
       body=`<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(g.seed)}</p>`+

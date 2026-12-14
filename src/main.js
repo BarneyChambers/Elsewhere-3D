@@ -50,7 +50,7 @@ class App{
       if(previous&&!entries.some(s=>s.id===runId(previous)))await this.records.put(previous)
       else if(!previous&&entries.length){
         const last=await this.records.get(entries[0].id)
-        if(!this.game&&!this.loading&&!this.saved&&last?.format===gameFormat){
+        if((!this.game||this.game.dead)&&!this.loading&&!this.saved&&last?.format===gameFormat){
           this.saved=last;mainMenu(last,this.settings)
         }
       }
@@ -115,7 +115,7 @@ class App{
         }
         this.records.died(runId(g)).then(()=>this.prepareSaves(null)).catch(()=>{this.saveWarning=true})
       }
-      this.show('death')
+      $('hud').hidden=true
     }
   }
   async populate(g,start,resume=false,travel=false){
@@ -202,7 +202,7 @@ class App{
     }finally{if(world!==this.world)world?.close()}
   }
   show(id,data){
-    if(this.loading)return
+    if(this.loading||this.game?.dead&&id!=='death'&&id!=='error')return
     this.playing=false;this.release()
     this.input=input();this.keys.clear()
     if(this.panelId==='pause'&&['guide','settings','atlas'].includes(id))this.parentPanel='pause'
@@ -269,6 +269,7 @@ class App{
     else if(cmd==='bench')await this.start({seed:'Ember-Field',mode:'horde',nonce:47,benchmark:true})
     else if(cmd==='close')this.close()
     else if(cmd==='resume')this.resume()
+    else if(cmd==='nextRound'){g.nextRound();this.resume()}
     else if(cmd==='quit'||cmd==='home'){if(cmd==='home')this.save();this.home()}
     else if(cmd==='export')await this.export()
     else if(cmd==='import')$('file').click()
@@ -374,7 +375,7 @@ class App{
         if(this.panelId&&({Tab:'pack',KeyI:'pack',KeyM:'map',KeyN:'atlas',KeyL:'inspect',KeyB:'craft',KeyJ:'journal'})[key]===this.panelId){e.preventDefault();if(!e.repeat)this.close()}
         return
       }
-      if(e.ctrlKey||e.metaKey||e.altKey)return
+      if(!g||g.dead||e.ctrlKey||e.metaKey||e.altKey)return
       if(key==='Tab'||key==='Space'||key.startsWith('Arrow'))e.preventDefault()
       this.keys.add(key)
       if(e.repeat)return
@@ -487,7 +488,7 @@ class App{
         }
         if(this.frame%3===0)this.stream()
         const start=performance.now()
-        this.controls(dt)
+        if(!g.dead)this.controls(dt)
         const steps=Math.ceil(dt/(1/35))
         for(let i=0;i<steps&&this.playing;i++){
           g.update(dt/steps,this.input);this.input.jump=this.input.tap=false

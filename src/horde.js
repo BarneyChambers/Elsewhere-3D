@@ -1,4 +1,4 @@
-import {dist,dist2,add,dir,sub,unit,normal,turn,heading,facing,dot,lerp,nearest,random,hash,roll,TAU,clamp,mix,segDist2,decay,tileAt} from './geo.js'
+import {dist,dist2,add,dir,sub,unit,normal,turn,heading,facing,dot,lerp,nearest,random,hash,roll,TAU,clamp,mix,segDist2,decay,tileAt,SIZE,HALF as SECTOR_HALF} from './geo.js'
 
 // A single reverse flood supplies short paths for the entire horde. Static
 // walls are rasterised only when crossing a 12 m boundary or changing a door.
@@ -9,6 +9,7 @@ const offsets=[1,-1,N,-N,N+1,N-1,-N+1,-N-1]
 export class Flow{
   constructor(){
     this.wall=new Uint8Array(AREA)
+    this.water=new Uint8Array(AREA)
     this.cost=new Uint16Array(AREA)
     this.queue=new Int32Array(AREA)
     this.ox=Infinity;this.oz=Infinity
@@ -24,7 +25,7 @@ export class Flow{
     this.ox=Math.floor(p[0]/12)*12-HALF+6
     this.oz=Math.floor(p[1]/12)*12-HALF+6
     const a=this.wall
-    a.fill(0)
+    a.fill(0);this.water.fill(0);this.hasWater=false
     for(let i=0;i<N;i++)a[i]=a[(N-1)*N+i]=a[i*N]=a[i*N+N-1]=1
     const stamp=s=>{
       const ax=s.a[0]-this.ox,bx=s.b[0]-this.ox,az=s.a[1]-this.oz,bz=s.b[1]-this.oz
@@ -40,6 +41,15 @@ export class Flow{
     }
     for(const d of space.sectors.values()){
       if(Math.abs(d.origin[0]-p[0])>223||Math.abs(d.origin[1]-p[1])>223)continue
+      if(d.shore){
+        const x=d.origin[0]-SECTOR_HALF-this.ox,z=d.origin[1]-SECTOR_HALF-this.oz
+        const span=Math.min(x+SIZE,N-1)-Math.max(x,1)
+        if(span>0)for(let j=Math.max(z,1);j<Math.min(z+SIZE,N-1);j++){
+          const from=(j-z)*SIZE+Math.max(0,1-x),start=j*N+Math.max(1,x)
+          this.water.set(d.shore.subarray(from,from+span),start)
+          this.hasWater=true
+        }
+      }
       for(const s of d.solids){
         if(s.door&&space.open.has(s.door)&&!space.blocked.has(s.door))continue
         if(s.h<.57||s.y>space.height(s.a)+1.86)continue
@@ -55,7 +65,17 @@ export class Flow{
       }
     }
     for(const s of space.dynamic)if(s.entity!==g.driving&&s.h>.51)stamp(s)
+    if(this.hasWater)for(let i=0;i<AREA;i++)a[i]|=this.water[i]
     this.version=g.navVersion;this.target=-1
+  }
+  crossesWater(p,q){
+    if(!this.hasWater)return false
+    const dx=q[0]-p[0],dz=q[1]-p[1],steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz)))
+    for(let i=0;i<=steps&&steps>0;i++){
+      const x=Math.round(p[0]+i*dx/steps)-this.ox,z=Math.round(p[1]+i*dz/steps)-this.oz
+      if(x>=0&&x<N&&z>=0&&z<N&&this.water[x+z*N])return true
+    }
+    return false
   }
   update(g,force=false){
     if(Math.abs(g.p[0]-this.ox-HALF)>11||Math.abs(g.p[1]-this.oz-HALF)>11||g.navVersion!==this.version)this.raster(g)
@@ -63,7 +83,18 @@ export class Flow{
     if(target<0||(!force&&(g.time<this.updated||target===this.target)))return
     this.updated=g.time+.17;this.target=target
     const a=this.wall,d=this.cost,queue=this.queue
-    d.fill(INF);d[target]=0;queue[0]=target
+    let goal=target
+    if(this.water[target]){
+      // Pursuers stop on shore while the survivor is swimming.
+      let nearest=Infinity
+      for(let i=N;i<AREA-N;i++){
+        if(a[i])continue
+        const dx=i%N-target%N,dz=Math.floor(i/N)-Math.floor(target/N)
+        const score=dx*dx+dz*dz
+        if(score<nearest){goal=i;nearest=score}
+      }
+    }
+    d.fill(INF);d[goal]=0;queue[0]=goal
     let head=0,tail=1
     while(head<tail){
       const k=queue[head++],next=d[k]+1
@@ -81,7 +112,7 @@ export class Flow{
     const origin=index
     // A capsule may stand against a wall while rounding to the blocked
     // cell itself. Find a reachable neighbour on the SAME side of that wall.
-    const clear=q=>!g||g.space.cast(p,g.space.height(p)+.61,q,g.space.height(q)+.61,.276,g.driving)>.993
+    const clear=q=>!this.crossesWater(p,q)&&(!g||g.space.cast(p,g.space.height(p)+.61,q,g.space.height(q)+.61,.276,g.driving)>.993)
     if(a[index]){
       let score=Infinity
       for(const offset of offsets){
@@ -127,6 +158,7 @@ const CELL=1.52, key=(x,z)=>x*1024+z
 export class Horde{
   constructor(g){
     this.g=g;this.flow=new Flow();this.bins=new Map();this.pool=[];this.tick=0
+    this.groups=new Map();this.tangle=0
     this.attackWait=0;this.groan=0;this.noise=null;this.cooldown=0;this.count=0
   }
   hear(p,r,seconds=1,decoy=false){
@@ -136,12 +168,43 @@ export class Horde{
   seedArea(d){
     const g=this.g
     if(g.mode==='horde'||g.mode==='explore')return
-    for(const f of d.spawns){
-      if(g.enemies.length>=MAX_INFECTED)break
-      if(g.killed[f.id]||g.enemies.some(z=>z.id===f.id)||dist2(f.p,g.p)<15**2||dist2(f.p,g.p)>119**2)continue
-      if(g.space.solid(f.p,g.space.height(f.p))||g.space.water(f.p))continue
-      g.enemies.push(infected(f.id,f.p,g.seedInt))
+    const spawned=d.spawned??=new Set()
+    const addOne=(f,group)=>{
+      if(g.enemies.length>=MAX_INFECTED||spawned.has(f.id))return
+      const distance=dist2(f.p,g.p)
+      if(distance>119**2||!g.space.get(f.p))return
+      spawned.add(f.id)
+      if(g.killed[f.id]||g.enemies.some(z=>z.id===f.id)||distance<(group?26:16)**2)return
+      const clear=q=>g.space.get(q)&&!g.space.solid(q,g.space.height(q),.36)&&!g.space.water(q)&&!g.space.room(q)&&!g.enemies.some(z=>z.hp>0&&dist2(q,z.p)<.88)
+      let q=f.p
+      if(!clear(q)){
+        if(!group)return
+        q=null
+        for(let i=1;i<=9;i++){
+          const sample=add(f.p,dir(f.angle+i*2.4),i*.92)
+          if(dist2(sample,g.p)>26**2&&clear(sample)){q=sample;break}
+        }
+        if(!q)return
+      }
+      const z=infected(f.id,q,g.seedInt)
+      if(group)z.group=group.id
+      g.enemies.push(z)
     }
+    for(const f of d.spawns)addOne(f)
+    if(d.cluster){
+      for(const f of d.cluster.spots)addOne(f,d.cluster)
+      if(g.enemies.some(z=>z.group===d.cluster.id))this.groups.set(d.cluster.id,d.cluster)
+    }
+  }
+  reports(){
+    const groups=[]
+    for(const [id,site] of this.groups){
+      const living=this.g.enemies.filter(z=>z.group===id&&z.hp>0)
+      if(living.length<4)continue
+      const p=living.reduce((sum,z)=>add(sum,z.p,1/living.length),[0,0])
+      groups.push({p,name:site.name,size:living.length})
+    }
+    return groups
   }
   wave(total=MAX_INFECTED,forced=true){
     const g=this.g,flow=this.flow
@@ -161,6 +224,46 @@ export class Horde{
       g.enemies.push(infected(id,p,g.seedInt,forced))
     }
     return g.enemies.length
+  }
+  returnPursuer(z){
+    // Once a chase leaves the simulation ring, re-enter the same actor well
+    // outside close view. Preserve injuries, identity and the total remaining.
+    const g=this.g,flow=this.flow
+    const r=random(hash(z.id,Math.floor(g.time)))
+    for(let i=0;i<52;i++){
+      const angle=g.camYaw+Math.PI+r(-1.35,1.35)
+      const p=add(g.p,facing(angle),r(52,90))
+      const k=flow.index(p)
+      if(k<0||flow.cost[k]===INF||!g.space.get(p)||g.space.water(p)||g.space.room(p)||g.space.solid(p,g.space.height(p),.41))continue
+      if(g.enemies.some(other=>other!==z&&dist2(other.p,p)<1.05))continue
+      z.p=p;z.home=p.slice();z.yaw=heading(sub(g.p,p))
+      z.sight=0;z.stuck=0;z.attack=0;z.see=false;z.reroute=false;z.decoy=false
+      return true
+    }
+    return false
+  }
+  prune(){
+    const g=this.g
+    if(g.mode==='horde'&&g.enemies.length)this.flow.update(g)
+    const removed=new Set()
+    g.enemies=g.enemies.filter(z=>{
+      const far=dist2(z.p,g.p)>141**2
+      if(z.hp>0){
+        if(g.mode!=='horde')return !far
+        if(far)this.returnPursuer(z)
+        return true
+      }
+      if(!far&&g.time-z.deadTime<45)return true
+      removed.add('drop/'+z.id)
+      return false
+    })
+    // Keep scavengable items visible after the fallen model leaves the pool.
+    g.drops=g.drops.filter(d=>{
+      if(d.kind!=='infected'&&!d.id.startsWith('drop/'))return true
+      if(g.cache[d.id]&&!Object.keys(g.cache[d.id]).length){delete g.cache[d.id];return false}
+      if(removed.has(d.id)){d.kind='dropped';d.name='Abandoned belongings'}
+      return true
+    })
   }
   organize(){
     const g=this.g
@@ -197,7 +300,10 @@ export class Horde{
     const visibleRange=(g.torch?43:g.dark?15:31)*(g.crouch?.49:1)*(g.rain>.6?.81:1)
     const check=d<visibleRange*(arc>-.23?1:.52)||z.force&&d<32||d<6
     const toward=check?g.space.cast(z.p,g.space.height(z.p)+1.34,g.p,g.y+1.16,.069,g.driving):0
+    const fresh=!z.see&&z.alert<=0
     z.see=toward>=.999
+    z.reroute=z.see&&this.flow.crossesWater(z.p,g.p)
+    if(fresh&&z.see&&!z.force&&!(noisy&&this.noise.decoy))this.warn(z)
     if(z.see||noisy||d<g.volume){
       z.alert=z.see?11:Math.max(z.alert,5.8)
       z.memory=(noisy&&this.noise.decoy&&d>3.6?this.noise.p:g.p).slice()
@@ -205,7 +311,23 @@ export class Horde{
       if(z.see&&d<12&&g.time>this.groan){
         this.groan=g.time+1.3+roll(hash(z.id),this.tick)*1.7;g.sound('groan',z.p)
       }
-    }else if(d<3){z.alert=3.6;z.memory=g.p.slice()}
+    }else if(d<3){z.alert=3.6;z.memory=g.p.slice();z.decoy=false}
+    else if(z.decoy&&!noisy){z.decoy=false;z.alert=0;z.wander=0}
+  }
+  warn(z){
+    // A sighting can attract neighbours. The second group knows the last
+    // reported position only and cannot pass the report on without seeing.
+    const g=this.g
+    const reach=z.group?11:7.7,steps=Math.ceil(reach/CELL)
+    for(let x=z.i-steps;x<=z.i+steps;x++)for(let y=z.j-steps;y<=z.j+steps;y++){
+      const nearby=this.bins.get(key(x,y))
+      if(!nearby)continue
+      for(const other of nearby){
+        if(other===z||other.alert>0||other.force||dist2(other.p,z.p)>reach**2)continue
+        if(g.space.cast(z.p,g.space.height(z.p)+1.3,other.p,g.space.height(other.p)+1.3,.03)<.99)continue
+        other.alert=4.2;other.memory=g.p.slice();other.decoy=false
+      }
+    }
   }
   hurt(z,power,force=1){
     const g=this.g
@@ -310,15 +432,15 @@ export class Horde{
     this.cooldown-=dt
     if(this.cooldown<=0){
       this.cooldown=2.1
-      g.enemies=g.enemies.filter(z=>dist2(z.p,g.p)<141**2&&(z.hp>0||g.time-z.deadTime<45))
+      this.prune()
       for(const d of g.space.sectors.values())this.seedArea(d)
     }
     if(!g.enemies.length){
-      this.count=this.alerted=this.pressure=0;this.nearest=Infinity;return
+      this.tangle=this.count=this.alerted=this.pressure=0;this.nearest=Infinity;return
     }
     this.flow.update(g)
     this.organize()
-    let count=0,near=Infinity,alerted=0,pressureCount=0
+    let count=0,near=Infinity,alerted=0,pressureCount=0,contact=0
     for(const z of g.enemies){
       if(z.hp<=0){
         z.fall=clamp(z.fall+dt*.78);z.speed=0
@@ -330,6 +452,7 @@ export class Horde{
       count++
       const distance=dist(z.p,g.p)
       if(distance<5)pressureCount++
+      if(distance<1.05&&z.see&&z.stagger<=0)contact+=1
       near=Math.min(near,distance)
       z.sight-=dt
       if(z.sight<=0){
@@ -351,7 +474,7 @@ export class Horde{
         }
         if(z.wander>1.8&&distance<72&&dist2(z.p,aim)>1)speed=.47
       }else{
-        if(!z.see&&!z.decoy||z.stuck>.32){
+        if(!z.see&&!z.decoy||z.reroute||z.stuck>.32){
           const steer=this.flow.toward(z.p,g)
           if(steer&&dist2(g.p,aim)<19**2)u=steer
         }
@@ -385,7 +508,11 @@ export class Horde{
       const pressure=Math.max(0,-(u[0]*side[0]+u[1]*side[1]))
       const drive=speed>0?speed*clamp(1-pressure*.31,.12,1):speed
       const delta=[(u[0]*drive+side[0])*dt,(u[1]*drive+side[1])*dt]
-      const p=g.space.move(z.p,delta,g.space.height(z.p),.291,1.6)
+      let p=g.space.move(z.p,delta,g.space.height(z.p),.291,1.6)
+      if(this.flow.hasWater&&g.space.water(p)){
+        const dry=[p[0],z.p[1]],along=[z.p[0],p[1]]
+        p=[dry,along].find(q=>!g.space.water(q)&&!g.space.solid(q,g.space.height(q),.291))||z.p
+      }
       // Agents pinned by their neighbours should shuffle rather than sprint in place.
       z.speed=decay(z.speed,Math.min(Math.abs(speed)+.56,dist(p,z.p)/dt),9,dt)
       z.phase=(z.phase+dt*Math.max(.5,z.speed*(z.speed>3.4?1.93:z.speed>1.45?2.42:4.71)))%TAU
@@ -395,6 +522,7 @@ export class Horde{
       }else z.stuck=Math.max(0,z.stuck-2*dt)
       z.p=p
     }
+    this.tangle=decay(this.tangle,clamp((contact-1)*.22,0,.61),8,dt)
     this.count=count;this.nearest=near;this.alerted=alerted;this.pressure=pressureCount
   }
 }

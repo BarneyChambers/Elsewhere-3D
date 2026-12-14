@@ -356,10 +356,11 @@ export class View {
     const close=driving||room||g.focus?0:clamp(((g.horde.pressure||0)-3)/14)
     this.pressure=decay(this.pressure,close,close>this.pressure?3.3:1.87,dt)
     const lift=this.pressure*(1-focus)
-    const pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46),-1.1,1.27)
+    const fall=g.dead?clamp((g.time-g.deathTime)/1.55):0
+    const pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46)+fall*(.82-g.pitch),-1.1,1.27)
     const h=g.camYaw,s=facing(h)
     const offset=driving?0:g.shoulder*(room?.31:.46+focus*.135)
-    const y=g.y+(driving?1.56:g.crouch?.91:1.23+.19*focus)
+    const y=g.y+(driving?1.56:g.crouch?.91:1.23+.19*focus)-.69*fall
     const smoothY=this.lastHeight=this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
     const length=driving?6.64:room?1.96:3.38+.72*lift
     let reach=length*(1-.53*focus)

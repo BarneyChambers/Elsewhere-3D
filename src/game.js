@@ -5,7 +5,7 @@ import {Horde,MAX_INFECTED,infected} from './horde.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
 
-const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain equip skills perishable bag stats records notes cache killed structures drops serial crashed mission wave marker vehicles driving doorDamage route lineMode').split(' ')
+const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain equip skills perishable bag stats records notes cache killed structures drops serial crashed mission wave marker vehicles driving doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker'}={}){
@@ -21,6 +21,8 @@ export class Game extends Survival{
     this.attack=0;this.stagger=0;this.stepPhase=0;this.foot=0;this.dead=false
     this.evading=null;this.evadeAgain=0
     this.cooldown=0;this.pulseEffect=null;this.tick=0;this.wave=0;this.benchmark=benchmark;this.navVersion=0
+    this.round={size:0,cleared:false,start:0,number:1}
+    this.deathTime=0
     this.saveClock=0;this.vehicles={};this.doorDamage={};this.doorTimers={};this.marker=null
     this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
     if(saved){
@@ -55,6 +57,7 @@ export class Game extends Survival{
     if(this.ready)this.horde.seedArea(d)
   }
   unload(key){
+    this.horde.groups.delete(this.space.sectors.get(key)?.cluster?.id)
     this.space.remove(key)
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified&&id!==this.driving&&tileAt(v.p)===key)delete this.vehicles[id]
     this.reindex()
@@ -97,7 +100,10 @@ export class Game extends Survival{
       }
     }
     this.ready=true;this.reindex()
-    if(this.mode==='horde'&&!resuming)this.horde.wave()
+    if(this.mode==='horde'){
+      if(!resuming&&!this.round.cleared)this.horde.wave(this.round.remaining||MAX_INFECTED)
+      this.round.size||=this.enemies.filter(z=>z.hp>0).length+this.stats.kills
+    }
     else if(this.mode==='survival'){
       for(const d of a.sectors.values())this.horde.seedArea(d)
       if(this.enemies.length<5)this.horde.wave(8,false)
@@ -118,6 +124,7 @@ export class Game extends Survival{
     this.pendingStrike=false;this.attack=this.cooldown=0
     this.town=start.town;this.street='';this.centre=start.centre
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified)delete this.vehicles[id]
+    if(this.mode==='horde')this.round.remaining=this.enemies.filter(z=>z.hp>0).length
     this.p=start.p;this.driving=null;this.enemies.length=0;this.velocity=[0,0];this.speed=0
     this.marker=this.route=null;this.ready=false
     const opened=this.space.open
@@ -126,9 +133,20 @@ export class Game extends Survival{
     this.horde=new Horde(this)
     this.log('Travelled to '+this.town)
   }
+  nextRound(){
+    if(this.mode!=='horde'||!this.round.cleared)return
+    for(const z of this.enemies)z.deadTime=this.time-46
+    this.horde.prune()
+    this.round={size:this.horde.wave(),cleared:false,start:this.time,number:this.round.number+1}
+    this.horde.count=this.round.size
+    this.health=this.stamina=100;this.bleed=this.pain=this.infection=0
+    this.bag.spark=Math.max(180,this.bag.spark||0)
+    this.bag.pulse=1;this.equip.pulse='pulse'
+    this.sound('radio');this.onSave()
+  }
   objective(){
     if(this.benchmark)return {title:'Horde test',hint:this.benchSeconds===undefined?'Warming up…':this.benchSeconds+' seconds remaining'}
-    if(this.mode==='horde')return {title:'Outlast the horde',hint:this.stats.kills+' down  ·  '+this.horde.count+' active'}
+    if(this.mode==='horde')return this.round.cleared?{title:'Horde cleared',hint:'Area secure  ·  Round '+this.round.number}:{title:'Outlast the horde',hint:this.stats.kills+' down  ·  '+this.horde.count+' active'}
     if(this.mode==='explore')return {title:'Explore the world',hint:'Open the atlas to travel'}
     const m=this.mission
     if(!m)return {title:'Find a signal',hint:'Check your radio'}
@@ -322,6 +340,7 @@ export class Game extends Survival{
       vel=this.swimming?1.62:this.crouch?1.22:run?5.69:input.slow?1.48:3.03
       vel*=clamp(1-this.pain*.0032-(this.water<7?.17:0)-(this.load>this.capacity?.39:0),.52,1)
       if(this.focus)vel*=.62
+      vel*=1-this.horde.tangle
       if(this.attack>.46)vel*=.39
       const turnTo=this.focus||this.attack>0||this.cooldown>0?this.camYaw:heading(motion)
       this.yaw+=turn(this.yaw,turnTo)*Math.min(1,dt*14)
@@ -379,7 +398,13 @@ export class Game extends Survival{
     }
   }
   update(dt,input){
-    if(this.dead)return
+    if(this.dead){
+      this.time+=dt
+      if(this.time-this.deathTime>=1.83&&!this.debriefed){
+        this.debriefed=true;this.onPanel('death')
+      }
+      return
+    }
     this.time+=dt;this.tick++
     this.advance(dt*1.19)
     this.rain=decay(this.rain,this.weather==='Rain'?1:0,.055,dt)
@@ -416,7 +441,11 @@ export class Game extends Survival{
     }else this.navigator=this.directions=null
     if(this.marker&&dist2(this.p,this.marker)<3**2){this.message('Waypoint reached');this.marker=null;this.route=null}
     if(this.health<=0){
-      this.dead=true;this.sound('death');this.onDead()
+      this.dead=true;this.deathTime=this.time;this.evading=null;this.speed=0
+      this.focus=false;this.stagger=this.attack=0;this.sound('death');this.onDead()
+    }else if(this.mode==='horde'&&!this.benchmark&&this.ready&&this.round.size>0&&!this.round.cleared&&!this.horde.count){
+      this.round.cleared=true;this.round.duration=this.time-this.round.start
+      this.sound('radio');this.onSave();this.onPanel('victory')
     }else if(this.time>this.saveClock+17){this.saveClock=this.time;this.onSave()}
   }
   renderObjects(){
