@@ -1,3 +1,4 @@
+import {RUN_SPEED} from './pace.js'
 import {add,clamp,decay,dist,dist2,dot,facing,heading,right,sub,turn,unit} from './geo.js'
 import {inWell} from './stairs.js'
 import {boardingPartner} from './passenger.js'
@@ -128,7 +129,7 @@ export function updatePartner(g,dt){
   a.stagger=Math.max(0,a.stagger-dt*2.3)
   let speed=0
   if(next&&gap>.003&&a.stagger<=0&&!a.attack){
-    const max=guard?3.8:well?1.71:g.crouch?2.42:a.immersion>.62?2.56:7.57
+    const max=guard?3.8:well?RUN_SPEED:g.crouch?2.42:a.immersion>.62?2.56:7.57
     const gain=guard?9:well?6.5:7.35
     speed=Math.min(max,gap*gain,gap/dt)
   }

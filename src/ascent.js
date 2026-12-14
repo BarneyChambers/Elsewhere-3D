@@ -1,7 +1,8 @@
+import {RUN_SPEED,WALK_SPEED,mobility,exert} from './pace.js'
 import {local,onStair,storey,stairHeight} from './stairs.js'
 import {dist,heading,sub,turn,decay,clamp} from './geo.js'
 
-// Follow two flights and the landing at walking speed. Both the manual and
+// Follow two flights and the landing at street speed. Both the manual and
 // assisted routes use the same clearance, collision and height functions.
 export function stairRoute(s,sign){
   const w=s.half*.5*sign,R=s.run
@@ -31,33 +32,47 @@ export function climb(g,sign){
 }
 export function climbStep(g,input,dt){
   const a=g.climbing
-  if(input.w||input.s||input.a||input.d||input.jump||input.hit||g.stagger||g.evading||g.air){
-    g.climbing=null
+  // Enter at a run without having to release W first. A fresh direction,
+  // jump, attack or E still hands control back immediately.
+  a.forwardHeld??=input.w
+  if(!input.w)a.forwardHeld=false
+  if(input.w&&!a.forwardHeld||input.s||input.a||input.d||input.jump||input.hit||g.stagger||g.evading||g.air){
+    g.climbing=null;g.sprint=false
     return false
   }
   const {s,sign,points}=a
-  while(a.i<points.length&&dist(g.p,points[a.i])<.051)a.i++
-  if(a.i>=points.length){
-    g.climbing=null;g.speed=0;g.volume=1.24;g.updateContext()
-    return true
+  if(g.stamina<2)g.exhausted=true
+  if(g.stamina>21)g.exhausted=false
+  const run=g.sprint=!g.exhausted&&!input.slow
+  const speed=(run?RUN_SPEED:WALK_SPEED)*mobility(g)*(1-g.horde.tangle)
+  // Carry residual travel across corners. Rounding down to one waypoint a
+  // frame makes the same landing take far longer at low frame rates.
+  let budget=speed*dt,path=0
+  while(a.i<points.length&&budget>1e-6){
+    const target=points[a.i],v=sub(target,g.p),d=dist(g.p,target)
+    if(d<.002){a.i++;continue}
+    const travel=Math.min(d,budget),k=travel/d,old=g.p
+    g.p=g.space.move(old,[v[0]*k,v[1]*k],g.y,.33,1.74)
+    const actual=dist(old,g.p)
+    path+=actual;budget-=travel
+    g.y=decay(g.y,stairHeight(s,g.p,g.y),37,travel/speed)
+    const yaw=heading(v),step=travel/speed
+    g.yaw+=turn(g.yaw,yaw)*clamp(step*19)
+    if(!input.looking){
+      g.camYaw+=turn(g.camYaw,yaw)*clamp(step*10.4)
+      const flat=a.i>=3&&a.i<=6
+      g.pitch=decay(g.pitch,flat?.317:sign>0?.127:.493,6,step)
+    }
+    if(dist(g.p,target)>.002)break
+    a.i++
   }
-  const target=points[a.i]
-  const v=sub(target,g.p),d=dist(g.p,target)
-  const speed=a.i===2||a.i===7?1.087:1.846
-  const old=g.p,move=Math.min(1,speed*dt/Math.max(.01,d))
-  g.p=g.space.move(old,[v[0]*move,v[1]*move],g.y,.33,1.74)
-  g.y=decay(g.y,stairHeight(s,g.p,g.y),26,dt)
-  const path=dist(old,g.p)
-  g.speed=path/dt;g.stats.distance+=path;g.volume=9.6
-  const yaw=heading(v)
-  g.yaw+=turn(g.yaw,yaw)*clamp(dt*15)
-  if(!input.looking){
-    g.camYaw+=turn(g.camYaw,yaw)*clamp(dt*8.67)
-    const flat=a.i>=3&&a.i<=6
-    g.pitch=decay(g.pitch,flat?.317:sign>0?.127:.493,6,dt)
-  }
+  g.speed=path/dt;g.stats.distance+=path
+  g.volume=path<.003?1.24:(run?25:10)*(g.equip.feet==='trainers'?.64:1)
+  if(run)exert(g,path/speed)
+  else g.stamina=Math.min(g.staminaLimit,g.stamina+dt*7.3)
   a.stuck=g.speed<.16?a.stuck+dt:0
-  if(a.stuck>.19)g.climbing=null
+  if(a.i===points.length||a.stuck>.19){
+    g.climbing=null;g.sprint=false;g.speed=0;g.volume=1.24;g.updateContext()
+  }
   return true
 }
-

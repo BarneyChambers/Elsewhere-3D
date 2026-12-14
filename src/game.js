@@ -1,6 +1,7 @@
 import {fly,eye} from './flight.js'
 import {arriveTogether,canTalk,companionGoal,findCompany,together} from './company.js'
 import {updatePartner} from './partner.js'
+import {RUN_SPEED,WALK_SPEED,mobility,exert} from './pace.js'
 import {climb,climbStep,stairsNear} from './ascent.js'
 import {inWell} from './stairs.js'
 import {boarding,tickBoard,exitPoint} from './boarding.js'
@@ -484,15 +485,14 @@ export class Game extends Survival{
     if(this.stamina>21)this.exhausted=false
     const run=this.sprint=input.run&&!this.crouch&&!this.exhausted&&!this.swimming&&!this.focus&&(a||b)
     if(a||b){
-      vel=this.swimming?2.03-.41*this.immersion:this.crouch?1.22:run?5.69:input.slow?1.48:3.03
-      vel*=clamp(1-this.pain*.0032-(this.water<7?.17:0)-(this.load>this.capacity?.39:0),.52,1)
+      vel=this.swimming?2.03-.41*this.immersion:this.crouch?1.22:run?RUN_SPEED:input.slow?1.48:WALK_SPEED
+      vel*=mobility(this)
       if(this.focus)vel*=.62
-      if(this.room?.stairs&&inWell(this.room.stairs,this.p,.448))vel=Math.min(vel,run?1.872:1.087)
       vel*=1-this.horde.tangle
       if(this.attack>.46)vel*=.39
       const turnTo=this.focus||this.attack>0||this.cooldown>0?this.camYaw:heading(motion)
       this.yaw+=turn(this.yaw,turnTo)*Math.min(1,dt*14)
-      if(run){this.stamina=Math.max(0,this.stamina-dt*(this.equip.feet==='boots'?5.7:8.39)/(1+.035*this.skill('fitness')));this.train('fitness',dt*.49)}
+      if(run)exert(this,dt)
       else if(this.crouch)this.train('stealth',dt*.19)
     }
     if(!run&&this.attack<=0&&!this.air)this.stamina=Math.min(this.staminaLimit,this.stamina+dt*(vel?7.3:15))

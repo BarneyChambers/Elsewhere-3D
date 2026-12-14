@@ -9,6 +9,8 @@ import {Land} from '../src/tiles.js'
 import {onStair,stairCamera,stairHeight,reserved,wellOpening} from '../src/stairs.js'
 import {add,dist,inShape,heading,tile} from '../src/geo.js'
 import {advance} from './fixture.mjs'
+import {RUN_SPEED} from '../src/pace.js'
+import {stairRoute} from '../src/ascent.js'
 
 const start={seed:'Hollow-18PWFT0',town:'Wrenwall',p:[-3720890.76,8773177.25],yaw:0}
 const land=new Land(new World(start.seed))
@@ -68,7 +70,7 @@ test('the assisted climb clears both landings, can be cancelled and saves the co
   const {g,s}=create()
   enter(g,s)
   assert.equal(g.prompt.action,'stairs')
-  g.interact();advance(g,1.85)
+  g.interact();advance(g,.4)
   assert(g.climbing&&g.y>s.y+.31&&g.y<s.y+s.rise*.5)
   const mid=create(structuredClone(g.snapshot())).g
   assert(Math.abs(mid.y-g.y)<.098&&dist(mid.p,g.p)<.02)
@@ -93,11 +95,35 @@ test('the assisted climb clears both landings, can be cancelled and saves the co
 test('stairs support ordinary manual movement and the stair camera clears the slab edge',()=>{
   const {g,s}=create()
   enter(g,s)
-  advance(g,1.62,{w:true})
+  advance(g,.79,{w:true})
   assert(g.y>s.y+.32&&g.y<s.y+1.64)
   const p=onStair(s,1.58,.7),q=onStair(s,-.68,.7),ref=stairHeight(s,p,s.y)
   const t=stairCamera(s,p,ref+1.27,q,1.121,ref)
   assert(t>.35&&t<.77)
+})
+test('running is equally fast up and down, even across turns at lower frame rates',()=>{
+  const {g,s}=create()
+  for(const rate of [24,60,144]){
+    for(const [l,sign] of [[0,1],[1,-1]]){
+      enter(g,s,l,sign)
+      g.stamina=100
+      const points=[g.p,...stairRoute(s,sign)]
+      let length=0
+      for(let i=1;i<points.length;i++)length+=dist(points[i],points[i-1])
+      const steps=Math.ceil(length/RUN_SPEED*rate)
+      g.interact()
+      advance(g,(steps-1)/rate,{w:true,run:true},rate)
+      assert(g.climbing&&Math.abs(g.speed-RUN_SPEED)<.001)
+      assert(g.stamina<100)
+      advance(g,1/rate,{w:true,run:true},rate)
+      assert(!g.climbing)
+      assert(dist(g.p,points.at(-1))<.003)
+      assert(Math.abs(g.y-s.y-(l+sign)*s.rise)<.014)
+    }
+  }
+  enter(g,s)
+  advance(g,.51,{w:true,run:true})
+  assert(g.y>s.y+.38&&g.speed>RUN_SPEED-.02)
 })
 test('a solid slab blocks attacks, sight and vertical overlap',()=>{
   const {g,s}=create()

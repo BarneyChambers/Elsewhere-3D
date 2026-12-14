@@ -1,3 +1,4 @@
+import {PURSUIT_SPEED} from './pace.js'
 import {wound} from './partner.js'
 import {streetGoal,visitBuilding,floorDestination} from './floor-path.js'
 import {dist,dist2,add,dir,sub,unit,normal,turn,heading,facing,dot,lerp,nearest,random,hash,roll,TAU,clamp,mix,segDist2,decay,tileAt,SIZE,HALF as SECTOR_HALF} from './geo.js'
@@ -497,8 +498,10 @@ export class Horde{
           const steer=this.flow.toward(z.p,g)
           if(steer&&dist2(g.p,aim)<19**2)u=steer
         }
-        if(!z.decoy||dist2(z.p,aim)>.9)speed=z.pace*(g.dark?1.14:1)
-        if(z.flight)speed=Math.min(1.49,speed)
+        // Direct pursuit uses the same limit day and night. Keep individual
+        // speeds when investigating noises or searching the last known spot.
+        if(!z.decoy||dist2(z.p,aim)>.9)speed=aim===g.p?PURSUIT_SPEED:Math.min(PURSUIT_SPEED,z.pace*(g.dark?1.14:1))
+        if(z.flight&&z.flight.i>=3&&z.flight.i<=6)speed=Math.min(3.06,speed)
         if(!z.decoy&&distance<1.01)speed=0
       }
       const other=friend&&dist2(z.p,friend.p)<1.67**2&&
@@ -546,13 +549,20 @@ export class Horde{
       const pressure=Math.max(0,-(u[0]*side[0]+u[1]*side[1]))
       const drive=speed>0?speed*clamp(1-pressure*.31,.12,1):speed
       const delta=[(u[0]*drive+side[0])*dt,(u[1]*drive+side[1])*dt]
+      // Resolve crowd steering inside the speed budget. Otherwise the
+      // separation vector can launch the front row past a running player.
+      const travel2=delta[0]*delta[0]+delta[1]*delta[1],limit=PURSUIT_SPEED*dt
+      if(travel2>limit*limit){
+        const ratio=limit/Math.sqrt(travel2)
+        delta[0]*=ratio;delta[1]*=ratio
+      }
       let p=g.space.move(z.p,delta,(z.floorY??g.space.height(z.p)),.291,1.6)
       if(this.flow.hasWater&&g.space.water(p)){
         const dry=[p[0],z.p[1]],along=[z.p[0],p[1]]
         p=[dry,along].find(q=>!g.space.water(q)&&!g.space.solid(q,g.space.height(q),.291))||z.p
       }
       // Agents pinned by their neighbours should shuffle rather than sprint in place.
-      z.speed=decay(z.speed,Math.min(Math.abs(speed)+.56,dist(p,z.p)/dt),9,dt)
+      z.speed=decay(z.speed,Math.min(PURSUIT_SPEED,Math.abs(speed)+.56,dist(p,z.p)/dt),9,dt)
       z.phase=(z.phase+dt*Math.max(.5,z.speed*(z.speed>3.4?1.93:z.speed>1.45?2.42:4.71)/z.scale))%TAU
       if(speed>1&&dist2(p,z.p)<dt*dt*.18){
         z.stuck+=dt

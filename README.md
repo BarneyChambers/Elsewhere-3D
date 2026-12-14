@@ -25,7 +25,7 @@ If you already cloned the repository, run `git submodule update --init --recursi
 Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, leave it random or paste an Elsewhere view link to request a particular start. Share a seed for the same geography. Share a link for the same location. Export a save for the same survivor.
 
 - **Survival** follows a supply trail to a damaged radio relay. Pick up the marked supplies, restore the signal, defend the relay and follow the voice on the other end. Search buildings for equipment and materials. Carrying weight, exposure, thirst, hunger, energy, bleeding and infection affect the journey.
-- **Horde** starts with up to 250 infected in pursuit and equipment ready. Clear the streets and start the next round.
+- **Horde** starts with up to 250 infected in pursuit and equipment ready. A clear chase tops out at 95% of your healthy sprint speed (5.41 vs 5.69 m/s), even after dark. Fatigue and injuries can cost you the lead. Clear the streets and start the next round.
 - **Exploration** lets you walk, swim and drive without infected or lethal survival needs. Open the world atlas to travel. Try [the pickup in Wrenwall](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3721091.5&y=8773036.3&z=17) or [the vault beside Kirkbridge Close](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3721037.3055&y=8773145.3245&z=17) on a running local server.
 
 ![Infected converging on a city street](docs/screens/horde.jpg)
@@ -66,7 +66,7 @@ Local temperature and moisture affect rainfall, snow, thirst and cold exposure. 
 
 Press **E** while standing to approach the latch and open the door. On the run, doors respond immediately. A stationary search brings your survivor to the container. Move to interrupt it.
 
-Explore furnished rooms, including upper floors where a staircase fits. Walk up the steps or press **E** for an assisted climb. Movement keys give you back control at any point. Infected can follow you up and down.
+Explore furnished rooms, including upper floors where a staircase fits. Running up or down keeps your normal pace. Press **E** for an assisted run that turns on the landing. Press a direction key to take back control. Infected can follow you up and down.
 
 Try [18 Ash Street in Wrenwall](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3720890.754694446&y=8773177.246682482&z=17). Start the game, open the door, walk to the right-hand flight and choose **Climb to floor 2**.
 
