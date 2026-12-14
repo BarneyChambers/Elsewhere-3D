@@ -100,7 +100,9 @@ export function drawHud(g,view,settings,metrics){
   $('reticle').className=g.driving?'hide':g.equip.pulse?(g.pulseEffect?.hit&&g.time-g.pulseEffect.time<.22?'pulse hit':'pulse'):''
   update('hints',settings.hints?(g.driving?'<div>Brake <kbd>Space</kbd></div><div>Get out <kbd>E</kbd></div>':'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'):'')
   update('context',[g.crouch?'Crouched':'',g.sprint?'Running':'',g.swimming?'Swimming':'',g.bleed?'Bleeding · R to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
-  update('prompts',g.prompt&&!g.driving?`<div class="action"><kbd>E</kbd> ${esc(g.prompt.label)}</div>`:'')
+  const interact=g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
+  const vault=g.vaultHint?'<kbd>Space</kbd> Vault':''
+  update('prompts',g.vault||!interact&&!vault?'':`<div class="action">${[interact,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
   let markers=''
   function mark(p,y,cls,type,showOff=false){
     const projected=view.project(p,y)

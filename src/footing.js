@@ -76,7 +76,7 @@ export class Footing{
     this.previous=null
   }
   step(g,actor,dt){
-    if(g.driving||g.swimming||g.air||g.evading||g.dead||actor.swim>.03){
+    if(g.driving||g.swimming||g.air||g.vault||g.evading||g.dead||actor.swim>.03){
       this.reset()
       return
     }

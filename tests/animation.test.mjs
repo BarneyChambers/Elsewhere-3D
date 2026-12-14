@@ -7,7 +7,7 @@ import {cuffSocket} from '../src/pulse.js'
 import {Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Survivor,outfits} from '../src/survivor.js'
-import {world,advance} from './fixture.mjs'
+import {world,advance,flat} from './fixture.mjs'
 
 // Decode the real bones, curves and geometry in Node. Only the images and
 // material compilation need a browser. No renderer is used in this test.
@@ -57,6 +57,28 @@ for(const name of Object.keys(outfits)){
       assert(distance>.047&&distance<.08,'cuff fitted at '+distance)
       assert.deepEqual(actor.worn.toArray().slice(0,3),[1,1,1])
     }
+  })
+  test(name+' clears both edges of a low bench during a vault',async()=>{
+    const actor=await rig(name)
+    const solids=[-.58,-1.22].map(z=>({a:[-1,z],b:[1,z],y:0,h:1.08,r:.055}))
+    const g=world({mode:'explore'},flat(0,0,solids))
+    const p=actor.mesh.geometry.attributes.position,v=new Vector3()
+    const indices=[]
+    for(let i=0;i<p.count;i++)if(p.getY(i)<.255)indices.push(i)
+    for(let i=0;i<19;i++)pose(actor,g,{},i)
+    let air=false
+    for(let i=0;i<66;i++){
+      pose(actor,g,{w:true,jump:i===0},i)
+      actor.root.updateMatrixWorld(true)
+      if(!g.vault)break
+      air=true
+      for(const j of indices){
+        v.fromBufferAttribute(p,j)
+        actor.mesh.applyBoneTransform(j,v).applyMatrix4(actor.mesh.matrixWorld)
+        if(v.z<=-.58&&v.z>=-1.22)assert(v.y>=1.08,'collision at '+g.vault.progress)
+      }
+    }
+    assert(air&&!g.vault&&g.p[1]<-1.7)
   })
   test(name+' anchors boots on grades and alternates footfalls in each direction',async()=>{
     const actor=await rig(name)

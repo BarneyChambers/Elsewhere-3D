@@ -1,3 +1,4 @@
+import {planVault,startVault,vaultStep} from './traversal.js'
 import {Navigation} from './navigation.js'
 import {Space} from './space.js'
 import {Survival} from './survival.js'
@@ -19,7 +20,7 @@ export class Game extends Survival{
     this.sprint=false;this.crouch=false;this.focus=false;this.driving=null;this.speed=0
     this.swimming=false;this.velocity=[0,0];this.vertical=0;this.air=false
     this.attack=0;this.stagger=0;this.stepPhase=0;this.foot=0;this.dead=false
-    this.evading=null;this.evadeAgain=0
+    this.evading=this.vault=null;this.evadeAgain=0
     this.cooldown=0;this.pulseEffect=null;this.tick=0;this.wave=0;this.benchmark=benchmark;this.navVersion=0
     this.round={size:0,cleared:false,start:0,number:1}
     this.deathTime=0
@@ -114,6 +115,8 @@ export class Game extends Survival{
   snapshot(){
     const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies,outfit:this.outfit}
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
+    // Mid-animation saves resume on solid ground, clear of the obstacle.
+    if(this.vault)state.p=(this.vault.progress>.56?this.vault.land:this.vault.start).slice()
     // Untouched vehicles have stable IDs and regenerate with the same fuel.
     state.vehicles=Object.fromEntries(Object.entries(this.vehicles).filter(([id,v])=>v.modified||!v.generated||id===this.driving))
     return state
@@ -121,7 +124,7 @@ export class Game extends Survival{
   relocate(start){
     if(this.driving)this.vehicles[this.driving].v=0
     this.foot=0
-    this.evading=null;this.air=false;this.vertical=0;this.focus=false;this.pulseEffect=this.gesture=this.pendingTargets=null
+    this.evading=this.vault=null;this.air=false;this.vertical=0;this.focus=false;this.pulseEffect=this.gesture=this.pendingTargets=null
     this.pendingStrike=false;this.attack=this.cooldown=0
     this.town=start.town;this.street='';this.centre=start.centre
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified)delete this.vehicles[id]
@@ -183,6 +186,8 @@ export class Game extends Survival{
     this.room=a.room(p)
     const road=a.road(p)
     this.street=road&&road.d<28?road.name||'':this.room?.name||''
+    this.vaultHint=!this.driving&&!this.vault&&!this.focus&&!this.swimming&&!this.crouch&&!this.air&&!this.room&&this.stamina>=18&&
+      !!planVault(a,p,this.y,facing(this.camYaw))
     const candidates=[]
     const push=(item,action,label,range=2.66,priority=0)=>{
       const d=dist(p,item.p)
@@ -223,6 +228,7 @@ export class Game extends Survival{
     this.prompt=candidates[0]||null
   }
   interact(){
+    if(this.vault)return
     this.updateContext()
     const f=this.prompt
     if(!f){this.message('Move closer to a door or supplies',1.8);return}
@@ -303,7 +309,7 @@ export class Game extends Survival{
   }
   get staminaLimit(){return 54+this.energy*.46}
   evade(code){
-    if(this.air||this.swimming||this.driving||this.stamina<18||this.evading||this.time<this.evadeAgain)return false
+    if(this.vault||this.air||this.swimming||this.driving||this.stamina<18||this.evading||this.time<this.evadeAgain)return false
     const v={KeyW:[0,'Forward'],KeyS:[Math.PI,'Backward'],KeyD:[Math.PI/2,'Right'],KeyA:[-Math.PI/2,'Left']}[code]
     if(!v)return false
     this.evading={u:facing(this.camYaw+v[0]),clip:'Dodge_'+v[1],progress:0}
@@ -334,10 +340,15 @@ export class Game extends Survival{
     this.sound(type,p,this.crouch?.33:this.speed>4?1.12:.83)
   }
   walk(input,dt){
+    if(this.vault){vaultStep(this,dt);return}
     if(input.jump&&this.focus)this.evade(input.a?'KeyA':input.d?'KeyD':input.w?'KeyW':'KeyS')
     if(this.evading){this.dodge(dt);return}
     const a=Number(input.w)-Number(input.s),b=Number(input.d)-Number(input.a)
     const motion=unit(add(facing(this.camYaw).map(x=>a*x),right(this.camYaw),b))
+    if(input.jump&&!this.air&&!this.crouch&&!this.swimming&&!this.focus&&!this.room&&this.stamina>=18){
+      const plan=planVault(this.space,this.p,this.y,a||b?motion:facing(this.camYaw))
+      if(plan){startVault(this,plan);vaultStep(this,dt);return}
+    }
     let vel=0
     if(this.stamina<2)this.exhausted=true
     if(this.stamina>21)this.exhausted=false

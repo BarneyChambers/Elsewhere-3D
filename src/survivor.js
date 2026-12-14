@@ -111,7 +111,7 @@ export class Survivor{
     // Camera-relative locomotion uses actual directional clips. Square the
     // direction cosines so diagonal travel blends to unit total weight.
     const [vx,vz]=g.velocity,k=1/Math.max(.18,Math.hypot(vx,vz))
-    const pinned=(g.focus||g.cooldown>0)&&!g.evading&&!g.swimming
+    const pinned=(g.focus||g.cooldown>0)&&!g.vault&&!g.evading&&!g.swimming
     const lateral=pinned?(vx*Math.cos(g.camYaw)+vz*Math.sin(g.camYaw))*k:0
     const backward=pinned?(vz*Math.cos(g.camYaw)-vx*Math.sin(g.camYaw))*k:0
     this.goLeft=decay(this.goLeft,Math.min(0,lateral)**2,15,dt)
@@ -172,6 +172,10 @@ export class Survivor{
       const f=g.evading.progress
       overlay(g.evading.clip,smooth(f*7)*smooth((1-f)*5),f)
     }
+    if(g.vault){
+      const f=g.vault.progress
+      overlay('ClimbUp_1m',smooth(f*7.5)*smooth((1-f)*7),f)
+    }
     if(g.stagger>0)overlay('Hit_Chest',smooth(g.stagger*4)*.82,1-g.stagger/.46)
     if(this.swim>.001){
       for(const l of layers)l.weight*=1-this.swim
@@ -191,7 +195,7 @@ export class Survivor{
       this.used.push(action)
     }
     this.mixer.update(0)
-    const emitting=!g.dead&&g.equip.pulse&&(g.focus||g.cooldown>0)&&!g.evading
+    const emitting=!g.dead&&!g.vault&&g.equip.pulse&&(g.focus||g.cooldown>0)&&!g.evading
     this.arcMix=decay(this.arcMix,emitting&&!g.swimming&&!g.stagger?1:0,emitting?22:11,dt)
     if(this.arcMix>.001){
       const shot=g.cooldown>0

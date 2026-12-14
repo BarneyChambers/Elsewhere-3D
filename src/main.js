@@ -401,7 +401,7 @@ class App{
       if(key==='Escape')this.show('pause')
       if(key==='KeyE')g.interact()
       if(key==='KeyK'&&!g.benchmark)this.show('photo')
-      if(key==='KeyC'&&!g.evading&&!g.driving&&!g.swimming)g.crouch=!g.crouch
+      if(key==='KeyC'&&!g.vault&&!g.evading&&!g.driving&&!g.swimming)g.crouch=!g.crouch
       if(key==='KeyY')g.focus=!g.focus
       if(['KeyA','KeyW','KeyS','KeyD'].includes(key)){
         const now=performance.now(),previous=this.input.taps[key]

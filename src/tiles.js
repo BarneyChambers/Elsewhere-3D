@@ -96,7 +96,10 @@ class Sector {
   }
   obstacle(p,u,w,d,y,h){
     const ps=rect(p,u,w,d)
-    for(let i=0;i<4;i++)this.solid(ps[i],ps[(i+1)%4],y,h)
+    for(let i=0;i<4;i++){
+      this.solid(ps[i],ps[(i+1)%4],y,h)
+      if(h<=1.25)this.solids.at(-1).shape=ps
+    }
   }
   label(p,u,y,w,h,text,c,side=-1){
     if(!text||this.labels.length>=128)return

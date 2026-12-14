@@ -20,7 +20,7 @@ const close=button('close','Back','back')
 const displayBag=(bag,code)=>Object.keys(bag).filter(k=>items[k]).map(k=>
   `<button class="item" data-do="${code}:${k}">${icon(items[k].icon)}<span>${esc(items[k].name)}</span><b>× ${bag[k]}</b>${icon('arrow',17)}</button>`).join('')||'<p class="note">Empty</p>'
 const guideEntries=[
- ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Sprint','Shift'],['Crouch','C'],['Jump','Space'],['Interact / enter car','E'],
+ ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Sprint','Shift'],['Crouch','C'],['Jump / vault a low barrier','Space'],['Interact / enter car','E'],
  ['Strike / pulse','Click / T'],['Focus','Right mouse / Y'],['Dodge','Double-tap direction'],['Switch hands / pulse gun','X'],['Change shoulder','V'],['Toggle torch','F'],['Call out','Q'],
  ['Use lure','G'],['Bandage','R'],['Quick use','1 – 5'],['Backpack','Tab / I'],['Craft / build','B'],['Journal','J'],
  ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Toggle HUD','H'],['Show FPS','P'],['Brake','Space in car']
