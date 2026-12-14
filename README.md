@@ -1,0 +1,69 @@
+# Elsewhere 3D
+
+Single-player, third-person survival in [Elsewhere](https://github.com/BarneyChambers/Elsewhere). A seed generates the world. A new survivor gets a fresh start on a street in one of its settlements. Follow a weak radio signal through the town, set up camp, or take a vehicle out beyond the last houses.
+
+![The Hiker sprinting past a pizzeria](docs/screens/sprint.jpg)
+
+## Run locally
+
+Use a desktop browser with hardware-accelerated WebGL 2, a mouse and keyboard. The build uses Node.js 22 or newer and pnpm. The processed game assets are in Git.
+
+```sh
+git clone --recurse-submodules --shallow-submodules https://github.com/BarneyChambers/Elsewhere-3D.git
+cd Elsewhere-3D
+pnpm install --frozen-lockfile
+pnpm build
+pnpm start
+```
+
+Open [localhost:4173](http://localhost:4173/). The build also writes a self-contained `dist/Elsewhere 3D.html`. For reliable local saves, play on the same browser and origin each time. A different hostname, port or local file may have separate storage.
+
+If you already cloned the repository, run `git submodule update --init --recursive` to fetch the pinned world generator. `pnpm dev` watches the game source. Refresh the page after a rebuild. `pnpm lint` and `pnpm test` check the code and simulations.
+
+## First expedition
+
+Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, leave it random or paste an Elsewhere view link to request a particular start. Share a seed for the same geography. Share a link for the same location. Export a save for the same survivor.
+
+- **Survival** follows a supply trail to a damaged radio relay. Pick up the marked supplies, restore the signal, defend the relay and collect the reward. Search buildings for equipment and materials. Carrying weight, exposure, thirst, hunger, energy, bleeding and infection affect the journey.
+- **Horde** starts with up to 250 infected in pursuit and equipment ready. Clear the streets and start the next round.
+- **Exploration** lets you walk, swim and drive without infected or lethal survival needs. Open the world atlas to travel. Try [the pickup in Wrenwall](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3721091.5&y=8773036.3&z=17) or [the vault beside Kirkbridge Close](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3721037.3055&y=8773145.3245&z=17) on a running local server.
+
+![Infected converging on a city street](docs/screens/horde.jpg)
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| WASD, mouse or arrow keys | Move and look around. Drag to look when pointer lock is unavailable. |
+| Shift, Z, C | Sprint, slow walk, toggle crouch |
+| Space, double-tap a direction | Jump or vault a low obstacle, dodge |
+| Right mouse or Y, V | Focus, change camera shoulder |
+| E, F in a container | Interact, take all |
+| Left mouse or T, X | Strike or emit a pulse, switch between hands and the fictional pulse gun |
+| F, Q, G, R | Torch, call out, use lure, dress a wound |
+| 1 to 5 | Water, beans, bandage, lure, torch |
+| I or Tab, B, J | Backpack, crafting and construction, journal |
+| M, N, L | Local map and route planning, full Elsewhere atlas, location details |
+| E, O, Space in a car | Enter or get out, open the boot when stopped, brake |
+| WASD, F, Q in a car | Drive, headlights, horn |
+| K, H, P | Photo mode, toggle HUD, show performance |
+| Esc | Back or pause |
+
+Buildings have furnished ground floors. Close doors, board them up and build walls, stashes, bedrolls, campfires, rain collectors, garden plots and snares. Food can spoil. Improve eight skills through use. A vehicle's boot keeps cargo when you park. Stop beside the car to access it on foot.
+
+| [The Mechanic](docs/screens/mechanic.jpg) | [The Fisherman](docs/screens/fisherman.jpg) |
+| --- | --- |
+| ![Mechanic](docs/screens/mechanic.jpg) | ![Fisherman](docs/screens/fisherman.jpg) |
+| ![Vault](docs/screens/vault.jpg) | ![Travel cases in the pickup](docs/screens/pickup.jpg) |
+
+## Worlds and saves
+
+The [map integration](docs/Geography.md) uses the pinned [Elsewhere submodule](Elsewhere) in both the 3D world worker and the bundled 2D viewer. The local map and atlas use the survivor's coordinates. Use **Saved games** to resume a different survivor. **Export save** in the pause menu makes a portable Elsewhere world file with a 3D progress record. **New game → Load file** accepts that file or an Elsewhere save without a survivor. Death ends the current run.
+
+## Performance
+
+Run [the 20-second horde benchmark](http://localhost:4173/?benchmark=Ember-Field) at a fixed window size. It reports average FPS, 1% low, frame timings, peak active infected and mean simulation time. The active count includes off-screen actors. Results depend on display refresh rate, renderer, resolution and settings. Adaptive resolution is suspended for the test. For slower machines, select **Balanced** or **Performance** in Settings.
+
+The terrain worker streams 128 m sectors. Instanced cars, scenery and infected share meshes. The survivor uses blended skeletal animation with foot placement and hand adjustments. The crowd samples precomputed bone transforms on the GPU and shares navigation work. See the [art, motion and sound sources](docs/Art.md).
+
+This is a playable single-player prototype. The animation, interior and survival systems are works in progress. Its scope is smaller than a full commercial survival simulation.
