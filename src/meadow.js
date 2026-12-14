@@ -5,10 +5,13 @@ import {GRID,HALF,SIZE,clamp} from './geo.js'
 // the world grid, so walking past a tile edge only changes submitted bounds.
 // Height, cover and shadow coordinates are exactly those of the underlying tile.
 const vertex=`
-uniform sampler2D splat,heights,cloud,shadowDepth;
+uniform sampler2D splat,heights,cloud,shadowDepth,weatherField;
 uniform vec4 patchGrid;
 uniform vec3 observer;
 uniform vec2 salt;
+uniform vec2 windVelocity,deck;
+uniform vec4 cloudUV;
+uniform float flash,skyCover,directSun;
 uniform float time,rain,day,reach,stepWeight;
 uniform mat4 lightMatrix;
 uniform vec3 sun,tintSun;
@@ -62,12 +65,18 @@ void main(){
  float y=ground(site)-.019-.025*r.z-.011*position.x*sin(7.*id+cell.x);
  vec2 offset=across*(.149+r.z*.121)*position.x;
  offset+=h*h*height*(perp*(.19+.32*r.y)+sway*(.091+.102*rain));
+ offset+=h*h*height*windVelocity*(.023+.009*sway.x);
  offset+=.087*h*pressure*delta/max(.05,range);
  vec3 p=(modelMatrix*vec4(site.x+offset.x,y+h*height,site.y+offset.y,1.)).xyz;
  float light=1.;
  vec4 s=lightMatrix*vec4(p+vec3(0.,.075,0.),1.);
  vec3 uv=s.xyz*.5+.5;
- if(day>.04)light=smoothstep(-.00045,.00045,textureLod(shadowDepth,uv.xy,0.).r-uv.z+.00031);
+ if(directSun>.012){
+   light=smoothstep(-.00045,.00045,textureLod(shadowDepth,uv.xy,0.).r-uv.z+.00031);
+   vec2 q=p.xz+sun.xz*((deck.x-p.y)/max(.071,sun.y+.071));
+   float density=textureLod(weatherField,q/8192.+cloudUV.xy,1.25).r;
+   light*=1.-.67*smoothstep(-.137,.113,density*.682+.196-mix(.708,.242,skyCover));
+ }
  vec3 green=mix(vec3(.241,.286,.152),vec3(.505,.535,.284),patchy);
  vec3 straw=mix(vec3(.39,.345,.218),vec3(.51,.459,.285),r.y);
  float wilt=smoothstep(.52,1.04,r.x*.41+r.y*.24+patchy*.43);
@@ -77,7 +86,7 @@ void main(){
  float ao=mix(.73,1.135,h)*cover.g*1.29;
  vec3 ambient=mix(vec3(.137,.186,.25),vec3(.76,.776,.707),day);
  float scatter=.47+.14*dot(across,sun.xz)+h*.16;
- blade=dye*ao*(ambient+tintSun*day*scatter*light*(.93-rain*.55));
+ blade=dye*ao*(ambient+tintSun*directSun*scatter*light*.93+vec3(.264,.398,.579)*flash);
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }
 `

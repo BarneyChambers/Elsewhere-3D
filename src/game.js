@@ -1,4 +1,5 @@
 import {fly,eye} from './flight.js'
+import {Melee} from './combat.js'
 import {arriveTogether,canTalk,companionGoal,findCompany,together} from './company.js'
 import {updatePartner} from './partner.js'
 import {RUN_SPEED,WALK_SPEED,mobility,exert} from './pace.js'
@@ -7,7 +8,7 @@ import {inWell} from './stairs.js'
 import {boarding,tickBoard,exitPoint} from './boarding.js'
 import {interactionStep,startInteraction} from './interaction.js'
 import {immersion} from './swim.js'
-import {seedClimate,evolveClimate} from './climate.js'
+import {seedClimate,tickWeather} from './climate.js'
 import {sit,stand,restStep} from './seating.js'
 import {planVault,startVault,vaultStep} from './traversal.js'
 import {Navigation} from './navigation.js'
@@ -19,7 +20,7 @@ import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDis
 
 const models=['Sedan','Estate','Cargo van','Pickup']
 const bootLimit=[28,47,86,72]
-const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills perishable bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles driving doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills perishable bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles driving doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker'}={}){
@@ -32,7 +33,7 @@ export class Game extends Survival{
     this.skyYaw=start.yaw-.39;this.shoulder=1;this.y=0
     this.tracks=[];this.sprint=false;this.crouch=false;this.focus=false;this.driving=null;this.board=null;this.speed=0
     this.swimming=false;this.immersion=this.damp=0;this.velocity=[0,0];this.vertical=0;this.air=false
-    this.attack=0;this.stagger=0;this.stepPhase=0;this.foot=0;this.dead=false
+    this.melee=new Melee();this.attack=0;this.stagger=0;this.stepPhase=0;this.foot=0;this.dead=false
     this.evading=this.vault=null;this.evadeAgain=0
     this.cooldown=0;this.pulseEffect=null;this.tick=0;this.wave=0;this.benchmark=benchmark;this.navVersion=0
     this.round={size:0,cleared:false,start:0,number:1}
@@ -149,8 +150,8 @@ export class Game extends Survival{
     else if(this.partner){this.partner.trail=[];this.partner.follow=false}
     if(this.driving)this.vehicles[this.driving].v=0
     this.foot=0;this.tracks.length=0
-    this.interaction=this.seat=this.evading=this.vault=null;this.air=false;this.vertical=0;this.focus=false;this.pulseEffect=this.gesture=this.pendingTargets=null
-    this.pendingStrike=false;this.attack=this.cooldown=0
+    this.interaction=this.seat=this.evading=this.vault=null;this.air=false;this.vertical=0;this.focus=false;this.pulseEffect=this.gesture=null
+    this.melee.reset(this);this.cooldown=0
     this.town=start.town;this.street='';this.centre=start.centre
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified)delete this.vehicles[id]
     if(this.mode==='horde')this.round.remaining=this.enemies.filter(z=>z.hp>0).length
@@ -435,7 +436,7 @@ export class Game extends Survival{
     if(!v)return false
     this.evading={u:facing(this.camYaw+v[0]),clip:'Dodge_'+v[1],progress:0}
     this.stamina-=18;this.evadeAgain=this.time+.94;this.crouch=false;this.sprint=false
-    this.attack=0;this.pendingStrike=false;this.cooldown=0
+    this.melee.reset(this);this.cooldown=0
     this.sound('step')
     return true
   }
@@ -483,24 +484,26 @@ export class Game extends Survival{
     let vel=0
     if(this.stamina<2)this.exhausted=true
     if(this.stamina>21)this.exhausted=false
-    const run=this.sprint=input.run&&!this.crouch&&!this.exhausted&&!this.swimming&&!this.focus&&(a||b)
+    const run=this.sprint=input.run&&!this.attack&&!this.crouch&&!this.exhausted&&!this.swimming&&!this.focus&&(a||b)
     if(a||b){
       vel=this.swimming?2.03-.41*this.immersion:this.crouch?1.22:run?RUN_SPEED:input.slow?1.48:WALK_SPEED
       vel*=mobility(this)
       if(this.focus)vel*=.62
       vel*=1-this.horde.tangle
-      if(this.attack>.46)vel*=.39
-      const turnTo=this.focus||this.attack>0||this.cooldown>0?this.camYaw:heading(motion)
-      this.yaw+=turn(this.yaw,turnTo)*Math.min(1,dt*14)
+      if(this.attack>.35)vel*=a<0?.59:.311
+      const turnTo=this.focus||this.cooldown>0?this.camYaw:heading(motion)
+      if(!this.attack)this.yaw+=turn(this.yaw,turnTo)*Math.min(1,dt*14)
       if(run)exert(this,dt)
       else if(this.crouch)this.train('stealth',dt*.19)
     }
-    if(!run&&this.attack<=0&&!this.air)this.stamina=Math.min(this.staminaLimit,this.stamina+dt*(vel?7.3:15))
-    if(this.focus||this.cooldown>0)this.yaw+=turn(this.yaw,this.camYaw)*Math.min(1,dt*14)
-    const friction=this.air?4:vel?12:19
+    const regen=this.focus&&!this.equip.pulse?.328:1
+    if(!run&&this.attack<=0&&!this.air)this.stamina=Math.min(this.staminaLimit,this.stamina+dt*(vel?7.3:15)*regen)
+    if(!this.attack&&(this.focus||this.cooldown>0))this.yaw+=turn(this.yaw,this.camYaw)*Math.min(1,dt*14)
+    const friction=this.air?4:this.attack?24:vel?12:19
     for(let k=0;k<2;k++)this.velocity[k]=decay(this.velocity[k],motion[k]*vel,friction,dt)
     const previous=this.p
-    this.p=this.space.move(previous,this.velocity.map(x=>x*dt),this.y,.33,this.crouch?1.24:1.74)
+    const delta=this.melee.motion(this,this.velocity.map(x=>x*dt),input)
+    this.p=this.space.move(previous,delta,this.y,.33,this.crouch?1.24:1.74)
     const path=dist(previous,this.p)
     this.speed=path/dt;this.stats.distance+=path
     this.volume=this.speed<.36?1.34:(run?25:this.crouch?2.7:10)*(this.equip.feet==='trainers'?.64:1)
@@ -516,12 +519,11 @@ export class Game extends Survival{
       this.foot+=path
       if(this.foot>1.12){this.foot=0;this.sound('splash')}
     }
-    if(input.hit){
-      if(this.equip.pulse)this.horde.pulse()
-      else this.horde.strike()
-    }
+    if(this.swimming&&this.attack)this.melee.reset(this)
+    if(input.hit&&this.equip.pulse)this.horde.pulse()
   }
   bite(z){
+    if(this.melee.block(this,z))return
     if(this.benchmark||this.mode==='explore'||this.evading&&this.evading.progress>.13&&this.evading.progress<.8)return
     const r=random(hash(z.id,++this.serial))
     const armored=this.equip.body==='vest'
@@ -545,7 +547,7 @@ export class Game extends Survival{
     }
   }
   update(dt,input){
-    if(this.flight){fly(this,dt,input);return}
+    if(this.flight){tickWeather(this,dt);fly(this,dt,input);return}
     if(this.dead){
       this.time+=dt
       if(this.time-this.deathTime>=1.83&&!this.debriefed){
@@ -554,11 +556,10 @@ export class Game extends Survival{
       return
     }
     this.time+=dt;this.tick++
-    this.advance(dt*1.19)
-    evolveClimate(this,dt)
+    tickWeather(this,dt)
     this.damage=Math.max(0,this.damage-dt*1.9);this.stagger=Math.max(0,this.stagger-dt*2.3)
-    this.attack=Math.max(0,this.attack-dt*1.85)
     this.cooldown=Math.max(0,this.cooldown-dt)
+    this.melee.update(this,input,dt)
     if(this.driving)this.motor(input,dt)
     else this.walk(input,dt)
     if(this.partner)updatePartner(this,dt)
@@ -592,7 +593,7 @@ export class Game extends Survival{
     if(this.marker&&dist2(this.p,this.marker)<3**2){this.message('Waypoint reached');this.marker=null;this.route=null}
     if(this.health<=0){
       this.dead=true;this.deathTime=this.time;this.climbing=this.board=this.interaction=this.seat=this.evading=null;this.speed=0
-      this.focus=false;this.stagger=this.attack=0;this.sound('death');this.onDead()
+      this.focus=false;this.stagger=0;this.melee.reset(this);this.sound('death');this.onDead()
     }else if(this.mode==='horde'&&!this.benchmark&&this.ready&&this.round.size>0&&!this.round.cleared&&!this.horde.count){
       this.round.cleared=true;this.round.duration=this.time-this.round.start
       this.sound('radio');this.onSave();this.onPanel('victory')

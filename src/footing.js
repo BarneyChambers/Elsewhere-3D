@@ -199,6 +199,7 @@ export class Footing{
         if(toe)rotations.push([toe,toe.quaternion.clone()])
         matchTread(g,actor,leg,actor.treads,target)
       }
+      actor.fight.sole(leg,actor,target)
       const h=point(leg.upper),k=point(leg.lower)
       const stretch=h.distanceTo(k)+k.distanceTo(point(leg.boot))-.001
       const extent=stretch*stretch-(h.x-target.x)**2-(h.z-target.z)**2

@@ -1,0 +1,147 @@
+import {T} from './mesh.js'
+import {add,at,basis,dist2,dir,normal,random,hash,rect,pad,segments,width,segDist2,inShape,street,scale,TAU} from './geo.js'
+import {poster} from './frontage.js'
+
+// Keep a consistent selection while streaming either end of the same
+// road. Within a group of four pitches every wreck is a different model.
+export function wreckModel(road,pitch,seed){
+  const base=hash(road+'/fleet',seed)
+  return (base+pitch*((base&8)?1:3))&3
+}
+
+// The generated pavement is already on the ground mask. Model the narrow
+// bevel at its inside edge, dropping it at accesses and junctions. Compute
+// the clearance table once per sector, including cross-boundary features.
+export function roadSpace(tile){
+  if(tile.roadSpace)return tile.roadSpace
+  const gaps=[],box=pad(tile.box,12)
+  for(const f of [...tile.paths,...tile.tracks]){
+    if(f.tags.tunnel)continue
+    const margin=width(f.tags)/2+(street(f.tags)?.366:.119)
+    segments(f,box,(a,b,v,n,start,end,k,i)=>{
+      const p=add(a,v,start),q=add(a,v,end)
+      gaps.push({a:p,b:q,margin,id:f.id,k:i,lo:Math.min(p[0],q[0])-margin,hi:Math.max(p[0],q[0])+margin})
+    })
+  }
+  const crossings=tile.fs.filter(f=>f.kind==='point'&&['crossing','traffic_signals','turning_circle'].includes(f.tags.highway))
+  return tile.roadSpace=(p,margin=0,id,k=0)=>{
+    for(const x of gaps){
+      if(p[0]+margin<x.lo||p[0]-margin>x.hi||id===x.id&&x.k===k)continue
+      if(segDist2(p,x.a,x.b)<(margin+x.margin)**2)return false
+    }
+    for(const f of crossings){
+      const r=f.tags.highway==='turning_circle'?+f.tags.diameter*.5||7.5:3.21
+      if(dist2(p,f.p[0])<(r+margin)**2)return false
+    }
+    return true
+  }
+}
+function available(tile,p,r){
+  if(!roadSpace(tile)(p,r))return false
+  if(tile.stations.some(t=>dist2(t.p[0],p)<(3.5+r)**2)||tile.lampPoints.some(t=>dist2(t.p[0],p)<(.44+r)**2))return false
+  if(tile.scenery.some(t=>dist2(t.p,p)<(.745+r)**2))return false
+  for(const f of tile.blocks)if(inShape(p,f))return false
+  for(const t of tile.solids)if(segDist2(p,t.a,t.b)<(r+t.r)**2)return false
+  return true
+}
+
+export function kerbs(tile,f,u,q,s,e,len,k){
+  const t=f.tags,w=width(t),n=tile.near
+  if(t.bridge||t.tunnel||w<5||['motorway','trunk'].includes(t.highway)||['unpaved','dirt','gravel','ground'].includes(t.surface))return
+  const valid=roadSpace(tile)
+  const count=Math.max(1,Math.ceil(len/1.74)),pitch=len/count
+  const start=Math.max(0,Math.floor(s/pitch)-1)
+  for(const side of [-1,1]){
+    const v=w*.5*side
+    const clear=j=>j>=0&&j<count&&valid(q((j+.5)*pitch,v),pitch*.46,f.id,k)
+    let previous=clear(start-1),current=clear(start)
+    for(let j=start;j<count&&j*pitch<e+1.74;j++){
+      const x=(j+.5)*pitch,point=q(x,v)
+      const left=previous,draw=current
+      previous=current
+      current=clear(j+1)
+      if(!draw||!tile.owns(point))continue
+      const a=q(j*pitch,v),b=q((j+1)*pitch-.012,v)
+      const y=tile.h(a),z=tile.h(b),transverse=normal(u)
+      if(Math.abs(z-y)>.404)continue
+      const r=random(hash(f.id+'/kerb/'+k+'/'+j+'/'+side,tile.seed))
+      const low=r()<.047,h=low?.045:.106
+      // Roll down into each opening. Clip the bottom deep enough that the
+      // lip never hangs over the pavement across a change of grade.
+      const ha=left?h:.016,hb=current?h:.016
+      const joint=r(.869,1.043),top=scale(0xbbad94,joint),lip=scale(0x867c72,joint)
+      const pt=(p,b,h)=>at(add(p,transverse,side*b),h)
+      const strip=(offset,lower,offset2,upper,c)=>n.quad(
+        pt(a,offset,y+lower(ha)),pt(b,offset,z+lower(hb)),pt(b,offset2,z+upper(hb)),pt(a,offset2,y+upper(ha)),
+        c,T.slab,pitch*.48,Math.hypot(offset-offset2,upper(h)-lower(h))*.51)
+      const bottom=()=>-.168,edge=t=>t*.72,level=t=>t
+      strip(-.055,bottom,-.055,edge,lip)
+      strip(-.055,edge,-.016,level,top)
+      strip(-.016,level,.214,level,top)
+      strip(.214,level,.252,bottom,lip)
+      for(const [p,base,rise] of [[a,y,ha],[b,z,hb]])n.quad(pt(p,-.055,base-.112),pt(p,.241,base-.112),
+        pt(p,.214,base+rise),pt(p,-.028,base+rise),0x57504b,T.concrete,.122,.063)
+      if(j%13===5&&!low){
+        const c=q(x,v-.28*side),drain=0x504841
+        n.drape(tile,c,u,.019,.758,.372,drain,T.drain)
+      }
+    }
+  }
+}
+
+// Place clusters at the side of the wreck that faces the safer pavement.
+// The opening down the middle and the original driveways remain clear.
+export function travellers(tile,f,q,x,side,u,ref){
+  const r=random(hash(ref+'/travel',tile.seed))
+  if(r()>.448)return
+  const p=q(x,side*(width(f.tags)/2+1.169))
+  if(!tile.owns(p)||!available(tile,p,.694)||!rect(p,u,1.444,1.133).every(q=>available(tile,q,.17)))return
+  const ax=side>0?u:[-u[0],-u[1]],phi=Math.atan2(ax[1],ax[0]),y=tile.h(p)
+  const kind=r.int(0,4)
+  if(kind===0){
+    tile.prop('cart',p,dir(phi+1.269),y,0xdbc4b4)
+    tile.obstacle(p,ax,1.147,.684,y,1)
+    tile.prop('case',p,ax,y+.536,0x9c493a)
+    tile.loot(ref+'/cart',p,y+.825,'food','Shopping trolley')
+  }else if(kind===1){
+    tile.prop('trunk',p,dir(phi+.13),y,0xbba892)
+    tile.obstacle(p,ax,1.288,.716,y,.637)
+    tile.loot(ref+'/chest',p,y+.574,'clothes','Travelling trunk')
+  }else{
+    const q=basis(p,ax)
+    const a=q(-.315,.077),b=q(.383,-.102)
+    tile.prop('case',a,dir(phi+r(-.63,.54)),tile.h(a),r.pick([0xba7953,0x81322b,0x65827b,0xa67943]))
+    tile.prop('rucksack',b,dir(phi+r(-1.43,.93)),tile.h(b),0xc5a175)
+    tile.loot(ref+'/bag',p,y+.487,'bag','Abandoned luggage')
+    for(let j=0;j<4;j++){
+      const page=q(r(-.77,.79),r(-.91,-.37))
+      tile.near.drape(tile,page,dir(r()*TAU),.021,.207,.307,0xe8d2ac,T.paper)
+    }
+  }
+  tile.shadows.push([p,1.151,.744,phi])
+}
+
+export function roadSign(tile,f,q,x,u,ref,r){
+  if(!tile.blocks.length||['motorway','trunk'].includes(f.tags.highway)||r()>.694)return
+  const side=r()<.5?1:-1,p=q(x,side*(width(f.tags)*.5+1.748))
+  if(!tile.owns(p)||!available(tile,p,.963))return
+  const w=r(1.31,1.86),h=w*1.5,axis=dir(Math.atan2(u[1],u[0])+.327*side)
+  if(!rect(p,axis,w+.156,.364).every(q=>available(tile,q,.188)))return
+  const m=tile.base,n=tile.near,y=tile.h(p),iron=0x24363c,v=normal(axis),back=0x323b3e
+  const paint=r.pick([0x97412a,0x954928,0x3d655e,0x30414f])
+  const ink=hash(ref,tile.seed)%4,height=h+.8
+  for(const s of [-1,1]){
+    const c=add(p,axis,s*(w*.5-.162)),ground=tile.h(c)
+    m.pole(c,ground-.14,y-ground+height+.257,.061,iron,T.metal,6)
+    tile.solid(c,c,ground,height,null,.069)
+  }
+  m.box(p,y+.743,w+.142,h+.117,.091,back,T.wood,axis,true)
+  for(const z of [.71,height+.024])m.box(p,y+z,w+.225,.079,.214,paint,T.metal,axis,true)
+  for(const s of [-1,1]){
+    poster(m,add(p,v,.049*s),axis,y+.8,w,(ink+(s===1?1:0))%4,s)
+    n.box(add(p,v,.16*s),y+height+.034,w*.65,.035,.137,0xcdaa6f,T.metal,axis,true)
+    n.box(add(p,v,.191*s),y+height+.013,w*.57,.022,.09,0xffd67c,T.light,axis,true)
+  }
+  tile.solid(add(p,axis,-w*.5),add(p,axis,w*.5),y+.705,h+.147,null,.072)
+  tile.shadows.push([p,w*.81,.52,Math.atan2(axis[1],axis[0])])
+}

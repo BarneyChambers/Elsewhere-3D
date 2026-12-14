@@ -20,9 +20,10 @@ export function recall(g){
 }
 function resetMovement(g){
   g.interaction=g.seat=g.board=g.evading=g.climbing=g.vault=g.pulseEffect=g.gesture=null
-  g.crouch=g.air=g.swimming=g.focus=g.sprint=g.pendingStrike=g.vaultHint=false
+  g.melee.reset(g)
+  g.crouch=g.air=g.swimming=g.focus=g.sprint=g.vaultHint=false
   g.velocity=[0,0];g.immersion=g.attack=g.cooldown=g.vertical=g.speed=g.stagger=0
-  g.pendingTargets=g.room=g.prompt=g.directions=null
+  g.room=g.prompt=g.directions=null
 }
 export function toggleFlight(g){
   if(!g?.ready||g.dead||g.benchmark)return

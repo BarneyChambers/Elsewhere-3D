@@ -11,7 +11,9 @@ const biome={
 }
 const landuse={residential:grass,commercial:concrete,retail:paving,industrial:concrete,religious:paving,meadow:grass,grass,forest:leaves,farmland:field,farmyard:soil,orchard:grass,vineyard:field,allotments:field,recreation_ground:grass,flowerbed:flowers,military:soil}
 const natural={wood:leaves,scrub:soil,heath:grass,grassland:grass,beach:sand,sand,bare_rock:rock,scree:rock,glacier:snow,wetland,water:sea}
-const groundColor=(m,a=195,line=0)=>'rgb('+((m*12)+6)+','+Math.round(a)+','+line+')'
+// Signed coverage keeps antialiased yellow edges yellow. 128 is unpainted,
+// dark blue values represent ivory and light blue values represent gold.
+const groundColor=(m,a=195,line=0)=>'rgb('+((m*12)+6)+','+Math.round(a)+','+Math.round(128-line*.497)+')'
 export function groundType(t){
   if(t.water||t.natural==='water')return sea
   if(t.aeroway)return t.aeroway==='aerodrome'?grass:t.aeroway==='runway'?runway:concrete
@@ -93,8 +95,8 @@ function curve(ctx,f,p,stage){
     if(lane(t)){
       stroke(ctx,p,m,w-.54,202)
       if(w>5.8&&t.highway!=='living_street') {
-        stroke(ctx,p,m,w-.95,193,96)
-        stroke(ctx,p,m,w-1.23,195)
+        stroke(ctx,p,m,w-.95,193,138)
+        stroke(ctx,p,m,w-1.31,195)
       }
     }
     if(t.aeroway==='runway'){
@@ -104,7 +106,14 @@ function curve(ctx,f,p,stage){
   }
   ctx.lineCap='butt'
   if(t.aeroway)stroke(ctx,p,m,t.aeroway==='runway'?.8:.26,203,t.aeroway==='runway'?244:128,[12,7])
-  else if(lane(t)&&w>=6.3&&t.highway!=='living_street')stroke(ctx,p,m,.19,193,179,[3.5,5.5])
+  else if(lane(t)&&w>=6.3&&t.highway!=='living_street'&&m===asphalt){
+    // Keep crossings and shoulder marks ivory on two-way roads.
+    const major=w>=8&&t.oneway!=='yes'
+    if(major){
+      stroke(ctx,p,m,.52,195,-251)
+      stroke(ctx,p,m,.149,188)
+    }else stroke(ctx,p,m,.202,195,t.oneway==='yes'?179:-247,[3.13,5.263])
+  }
   else if(t.railway)stroke(ctx,p,m,2.7,101,0,[.22,.49])
   ctx.lineCap='round'
 }

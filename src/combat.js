@@ -1,0 +1,199 @@
+import {add,sub,unit,dot,dist,dist2,facing,heading,turn,clamp} from './geo.js'
+
+const smooth=x=>clamp(x)**2*(3-2*clamp(x))
+// Each time is measured in simulation seconds. The contact hold affects the
+// two actors, never the camera, player input or the rest of the horde.
+const moves={
+  jab:    {hand: 1,hit:.116,end:.302,hold:.034,cost: 8,damage:28,push:.117,stun:.301},
+  cross:  {hand:-1,hit:.143,end:.365,hold:.041,cost:10,damage:36,push:.182,stun:.375},
+  hook:   {hand: 1,hit:.185,end:.478,hold:.059,cost:13,damage:49,push:.794,stun:.547},
+  shove:  {hand: 0,hit:.168,end:.513,hold:.041,cost:17,damage: 7,push:1.43,stun:.769},
+  counter:{hand:-1,hit:.123,end:.411,hold:.062,cost: 6,damage:83,push:.829,stun:.604}
+}
+const chain=['jab','cross','hook']
+const floor=(g,z)=>z.floorY??g.space.height(z.p)
+// The mechanic has a shorter arm span and a different hip origin. These
+// distances include the depth of the infected's animated upper body.
+const range=g=>g.outfit==='female-mechanic'?.878:g.outfit==='fisherman'?.937:.981
+function mark(g,z){
+  const y=floor(g,z)+(z.model%4===2?1.13:1.23)*z.scale
+  return {p:add(z.p,unit(sub(g.p,z.p)),.079*z.scale),y:clamp(y,g.y+.96,g.y+1.474)}
+}
+function candidates(g,yaw,r,cone,preferred){
+  const u=facing(yaw),out=[]
+  for(const z of g.enemies){
+    if(z.hp<=0||dist2(g.p,z.p)>r*r)continue
+    const dy=floor(g,z)-g.y
+    if(Math.abs(dy)>.598)continue
+    const delta=sub(z.p,g.p),d=Math.hypot(...delta),front=dot(delta,u)/(d||1)
+    if(front<cone)continue
+    if(g.space.cast(g.p,g.y+(g.crouch?.94:1.26),z.p,mark(g,z).y,.069)<.997)continue
+    const score=d+.91*(1-front)+Math.abs(dy)*.57-(z.attack>.46?.19:0)-(z===preferred?.17:0)
+    out.push({z,d,score})
+  }
+  return out.sort((a,b)=>a.score-b.score)
+}
+
+function recoil(g,z,move,side,power){
+  const at=g.time,pause=move.hold,length=move.stun
+  z.reaction={at,pause,length,side,push:move.push*power}
+  z.push=unit(sub(z.p,g.p))
+  z.stagger=pause+length;z.wait=z.stagger+.14;z.attack=0;z.stuck=0
+}
+// The integral of an ease-out curve, fed into the normal collision sweep.
+// A slow frame spanning the end of contact must not double its impulse.
+export function recoilDistance(reaction,t,dt){
+  const age=t-reaction.at-reaction.pause
+  const span=reaction.length*.793
+  const left=s=>(1-clamp(s/span))**2
+  return reaction.push*(left(age-dt)-left(age))
+}
+
+export class Melee{
+  constructor(){this.reset()}
+  reset(g){
+    this.active=this.queue=this.counter=this.event=null
+    this.held=false;this.guardSince=null;this.nextParry=0
+    this.index=this.readyUntil=this.linkUntil=0
+    if(g)g.attack=0
+  }
+  // A click in recovery is kept for one follow-up only. A continuously held
+  // key is polled at the next hand-off and never enqueues a phantom swing.
+  update(g,input,dt){
+    if(g.dead||g.flight||g.swimming||g.air||g.evading||g.vault||g.seat||g.driving||g.board||
+       g.equip.pulse||g.cooldown>0||input.jump||((g.climbing||g.interaction)&&!input.hit)){
+      if(this.active||this.readyUntil||this.queue||this.guardSince!==null||this.held)this.reset(g)
+      return
+    }
+    if(g.focus)this.guardSince??=g.time-dt
+    else this.guardSince=null
+    if(this.counter&&(g.time>this.counter.until||this.counter.foe.hp<=0))this.counter=null
+    if(input.tap||input.shove||input.hit&&!this.held)
+      this.queue={shove:!!(input.shove||input.run),until:g.time+.246}
+    this.held=!!input.hit
+    if(this.queue&&g.time>this.queue.until)this.queue=null
+
+    let start=g.time-dt
+    if(this.active){
+      const a=this.active
+      const next=a.start+a.move.end+a.pause
+      if(g.time>=next){
+        start=next
+        this.active=null;g.attack=0
+      }
+    }
+    if(!this.active&&(this.queue||input.hit)&&g.stagger<=.194){
+      this.start(g,this.queue?.shove??input.run,start)
+    }
+    const a=this.active
+    if(!a)return
+    a.previous=a.age
+    a.age=g.time-a.start-Math.min(a.pause,Math.max(0,g.time-a.start-a.move.hit))
+    g.attack=clamp(1-a.age/a.move.end)
+    // Steer the body only. Moving the mouse stays one-to-one and the next
+    // swing can address a different target without dragging the camera.
+    if(!a.checked){
+      if(a.foe&&a.foe.hp>0){
+        const yaw=heading(sub(a.foe.p,g.p))
+        a.yaw+=clamp(turn(a.yaw,yaw),-dt*4,dt*4)
+        a.point=mark(g,a.foe)
+      }
+      g.yaw=a.from+turn(a.from,a.yaw)*smooth(a.age/(a.move.hit*.81))
+    }else{
+      const f=smooth((a.age-a.move.hit)/(a.move.end-a.move.hit))
+      g.yaw+=turn(g.yaw,g.camYaw)*Math.min(1,dt*12*f)
+    }
+  }
+  start(g,shove=false,start=g.time){
+    if(this.active||g.attack>0||g.stagger>.194||g.equip.pulse||g.cooldown>0||
+       g.dead||g.flight||g.air||g.swimming||g.evading||g.vault||g.seat||g.driving||g.board)return
+    if(g.time>this.linkUntil)this.index=0
+    const kind=shove?'shove':this.counter?'counter':chain[this.index]
+    const move=moves[kind]
+    const cost=move.cost*(g.equip.hands?.8:1)
+    if(g.stamina<cost){
+      if(this.queue)g.message('Catch your breath',1.22)
+      this.queue=null
+      return
+    }
+    this.queue=null
+    const reach=range(g)-(shove?.03:0)
+    const target=candidates(g,g.camYaw,reach+.555,shove?.31:.547,this.counter?.foe)[0]
+    const foe=target?.z
+    const yaw=foe?heading(sub(foe.p,g.p)):g.camYaw
+    this.active={kind,move,foe,reach,from:g.yaw,yaw,start,age:0,previous:0,pause:0,
+      step:0,budget:clamp((target?.d||0)-reach,0,.532),point:foe&&mark(g,foe)}
+    this.index=shove||this.counter?0:(this.index+1)%chain.length
+    this.linkUntil=start+move.end+.37
+    this.readyUntil=start+move.end+1.22
+    this.counter=null
+    g.attack=1;g.stamina-=cost
+    g.sound('swing',null,kind==='jab'?.81:kind==='cross'?1:1.24)
+    g.horde.hear(g.p,shove?13:8)
+  }
+  // Self-propelled motion uses the same swept capsule as walking. No step
+  // on a miss, across a ledge, into water or against an explicit retreat.
+  motion(g,delta,input){
+    const a=this.active,z=a?.foe
+    if(!z||z.hp<=0)return delta
+    const u=unit(sub(z.p,g.p)),d=dist(g.p,z.p)
+    const front=dot(delta,u)
+    if(!a.checked&&!input.s&&a.budget>0){
+      const reach=t=>smooth(t/a.move.hit)
+      const step=Math.min(a.budget*(reach(a.age)-reach(a.previous)),d-a.reach-front)
+      if(step>0){
+        const q=add(g.p,u,step)
+        if(!g.space.water(q)&&Math.abs(g.space.ground(q,g.y)-g.y)<.318){
+          delta=add(delta,u,step)
+          a.step+=step
+        }
+      }
+    }
+    const excess=dot(delta,u)-Math.max(0,d-a.reach+.076)
+    return excess>0?add(delta,u,-excess):delta
+  }
+  impact(g){
+    const a=this.active
+    if(!a||a.checked||a.age<a.move.hit)return
+    a.checked=true
+    const {kind,move}=a,shove=kind==='shove',sweep=kind==='hook'
+    // Test again at the contact frame. A doorway can close, another infected
+    // can step in front, or the original target can already be down.
+    const targets=candidates(g,g.yaw,a.reach+(shove?.238:.126),shove?.273:sweep?.459:.726,a.foe)
+    if(!targets.length)return
+    const z=targets[0].z
+    a.point=mark(g,z);a.pause=move.hold;a.age=move.hit;a.foe=z
+    g.attack=1-a.age/move.end
+    const damage=(move.damage+g.skill('fight')*(shove?.4:1.87))*(g.equip.hands?1.17:1)
+    const hits=Math.min(targets.length,shove?4:sweep?2:1)
+    for(let i=0;i<hits;i++){
+      const target=targets[i].z
+      g.horde.hurt(target,damage*(i===0?1:shove?.76:.48),1,null,true)
+      recoil(g,target,move,move.hand,i===0?1:shove?.81:.48)
+    }
+    this.event={...a.point,at:g.time,kind,side:move.hand,hits,down:z.hp<=0}
+    g.sound(shove?'shove':sweep||kind==='counter'?'heavy':'strike',z.p,kind==='jab'?.87:1)
+    g.horde.hear(g.p,shove||sweep?16:11)
+  }
+  block(g,z){
+    if(!g.focus||this.guardSince===null||g.stagger||g.equip.pulse||g.attack>.18||
+       dot(unit(sub(z.p,g.p)),facing(g.camYaw))<.352)return false
+    const age=g.time-this.guardSince
+    if(age<.044)return false
+    const timed=age<.255&&g.time>=this.nextParry
+    const cost=timed?4:14
+    if(g.stamina<cost)return false
+    g.stamina-=cost
+    const side=turn(g.camYaw,heading(sub(z.p,g.p)))<0?1:-1
+    if(timed){
+      this.nextParry=g.time+.618
+      this.counter={foe:z,until:g.time+.617}
+      g.train('fight',.33)
+    }
+    const kind=timed?'parry':'guard'
+    recoil(g,z,{hold:.027,stun:timed?.49:.271,push:timed?.19:.117},side,1)
+    this.event={kind,side,p:add(g.p,unit(sub(z.p,g.p)),.363),y:g.y+(g.crouch?1.02:1.39),at:g.time}
+    g.sound(kind,z.p)
+    return true
+  }
+}

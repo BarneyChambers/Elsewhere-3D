@@ -415,6 +415,10 @@ class App{
     else if(cmd==='fullscreen'){
       if(document.fullscreenElement)await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
+    }else if(cmd==='photo'&&k==='sky'&&g.mode==='explore'){
+      this.show('photo');this.photo.sky.show(true)
+    }else if(cmd==='use-sky'&&this.photo?.sky.apply()){
+      this.parentPanel=null;this.close();this.save()
     }else if(cmd==='travel')await this.travel()
     else if(cmd==='trip'&&this.panelId==='departures'){
       this.data.selected=this.data.trips?.[+k]
@@ -489,10 +493,19 @@ class App{
     document.addEventListener('fullscreenchange',()=>mainMenu(this.saved,this.settings))
     document.addEventListener('visibilitychange',()=>{if(document.hidden&&this.playing&&!this.game.benchmark)this.show('pause')})
     document.addEventListener('pointerlockchange',()=>{
+      // Continue a held press as soon as capture succeeds. In drag mode the
+      // existing mouse-up threshold still separates a tap from a camera pan.
+      if(this.playing&&document.pointerLockElement===canvas&&this.input.maybeTap&&this.dragDistance<6){
+        this.input.primary=this.input.tap=true
+        this.input.maybeTap=false
+      }
       if(!document.pointerLockElement&&this.playing&&performance.now()-this.lockTime>380&&!this.game.benchmark)this.show('pause')
     })
     addEventListener('pagehide',()=>this.save())
-    addEventListener('blur',()=>{this.keys.clear();this.input=input();this.dragging=false;if(this.game)this.game.focus=false})
+    addEventListener('blur',()=>{
+      this.keys.clear();this.input=input();this.dragging=false
+      if(this.game){this.game.focus=false;this.game.melee.queue=null}
+    })
     addEventListener('keydown',e=>{
       const g=this.game,key=e.code
       if(this.loading)return
@@ -500,7 +513,7 @@ class App{
         if(key==='Escape'&&this.panelId){e.preventDefault();this.close();return}
         if(this.photo){
           if(key==='KeyK'&&!e.repeat)this.close()
-          else if(!e.target.matches('input'))this.photo.key(key)
+          else if(key==='KeyH'||!e.target.matches('input,select'))this.photo.key(key)
           return
         }
         if(e.target.matches('input,select,textarea'))return
@@ -569,6 +582,7 @@ class App{
         else if(this.benchmark&&!this.benchmark.clicked)this.benchmark.clicked=true
         else this.input.maybeTap=true
       }
+      if(e.button===1&&!this.game.flight&&!this.game.equip.pulse){e.preventDefault();this.input.shove=true}
       if(e.button===2&&!this.game.flight)this.game.focus=true
     }
     addEventListener('mouseup',e=>{
@@ -597,7 +611,7 @@ class App{
     i.rise=down('Space')||down('KeyE')
     i.sink=down('KeyC')||down('KeyQ')
     if(g.driving)i.jump=down('Space')
-    i.hit=!!(i.tap||i.primary||down('KeyT'))
+    i.hit=!!(i.tap||i.primary||i.shove||down('KeyT'))
     const x=Number(down('ArrowRight'))-Number(down('ArrowLeft'))
     const y=Number(down('ArrowDown'))-Number(down('ArrowUp'))
     if(x||y){
@@ -652,7 +666,7 @@ class App{
         if(!g.dead)this.controls(dt)
         const steps=Math.ceil(dt/(1/35))
         for(let i=0;i<steps&&this.playing;i++){
-          g.update(dt/steps,this.input);this.input.jump=this.input.tap=false
+          g.update(dt/steps,this.input);this.input.jump=this.input.tap=this.input.shove=false
         }
         const spent=performance.now()-start
         view.draw(g,dt)

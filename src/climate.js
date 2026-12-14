@@ -1,55 +1,228 @@
-import {clamp,noise,roll,TAU,decay} from './geo.js'
+import {clamp,mix,noise,roll,TAU,decay,SIZE,tileKey} from './geo.js'
 
-// Elsewhere's normalized temperature already includes its elevation effect.
-// Convert it to a game temperature and add a local day/night cycle. The same
-// front passes over adjacent sectors with different humidity and snow lines.
+export const skies=['Clear','Cloudy','Mist','Rain','Storm','Snow']
+export const MINUTES_PER_SECOND=1.19
+const smooth=(a,b,v)=>{
+  const t=clamp((v-a)/(b-a))
+  return t*t*(3-2*t)
+}
+const period=227,dayLength=1440
+const phase=t=>t-Math.floor(t)
+
+// Ground is [east, south] in Elsewhere metres. A bounded latitude keeps a
+// sunrise and sunset at every playable coordinate, even on faraway seeds.
+export function celestial(seed,clock,south=0){
+  const date=clock/dayLength,hour=(phase(date)-.5)*TAU
+  const lat=clamp(-south/7500000,-1.065,1.065)
+  const c=Math.cos(lat),s=Math.sin(lat)
+  const declination=.278*Math.sin(TAU*(roll(seed+1291)+date/96))
+  const direction=(angle,tilt)=>{
+    const meridian=Math.cos(angle)*Math.cos(tilt),pole=Math.sin(tilt)
+    return [-Math.sin(angle)*Math.cos(tilt),c*meridian+s*pole,s*meridian-c*pole]
+  }
+  const sun=direction(hour,declination)
+  const cycle=phase(.477+roll(seed,944)*.087+date/29.53)
+  const moon=direction(hour-cycle*TAU,Math.cos(cycle*TAU)*declination+.088*Math.sin(date*TAU/27))
+  const half=dayLength*Math.acos(-Math.tan(lat)*Math.tan(declination))/TAU
+  return {sun,moon,phase:cycle,day:smooth(-.141,.21,sun[1]),sunrise:720-half,sunset:720+half,
+    tilt:lat,sidereal:phase(date*1.00273791+roll(seed+482))*TAU}
+}
+
+// Neighbouring fronts overlap. First interpolate moisture, cloud depth
+// and wind velocity, then classify the local precipitation. A cold ridge
+// under a shared rain system can be snowing while the port gets rain.
+function front(seed,index,x,z,humidity){
+  const pressure=roll(seed+6484,index)+noise(seed+index,x-index*.4,z)*.083
+  const wet=.055+humidity*.34
+  const rain=1-smooth(wet-.087,wet+.047,pressure)
+  const squall=roll(seed+326,index)
+  const charge=rain*smooth(.568,.945,squall)
+  const haze=smooth(wet-.01,wet+.125,pressure)*(1-smooth(.156+humidity*.39,.247+humidity*.39,pressure))
+  const cover=1-smooth(.38+humidity*.19,.83+humidity*.14,pressure)
+  const clouds=mix(.127+roll(seed+3,index)*.118,.666+rain*.214+charge*.101,cover)
+  const speed=1.62+roll(seed+761,index)*3.97+rain*3.44+charge*6.31-haze*1.45
+  const angle=TAU*roll(seed,6371)+(roll(seed+96,index)-.5)*2.07
+  return {clouds,haze,rain,charge,east:speed*Math.cos(angle),south:speed*Math.sin(angle)}
+}
 export function forecast(seed,clock,p,env={}){
-  const front=Math.floor(clock/227)
+  const x=p[0]/62000,z=p[1]/62000
   const ice=env.biome==='ice'||env.biome==='glacier'
   const mountain=ice||env.biome==='alpine'
   const warm=env.temperature??.53,moisture=env.moisture??.54
-  const weather=roll(seed+6484,front)+noise(seed+front,p[0]/62000-front*.4,p[1]/62000)*.071
-  const wet=weather<.055+moisture*.34
-  const cycle=Math.cos(TAU*(clock/1440-.633))
-  const ambient=warm*56-14.5+cycle*(7.4-moisture*4.1)-(wet?1.2:0)-(mountain?2.7:0)
+  const t=clock/period+noise(seed+7617,x,z)*.051
+  const i=Math.floor(t-.5)
+  const a=front(seed,i,x,z,moisture),b=front(seed,i+1,x,z,moisture)
+  const f=smooth(.265,.735,t-i-.5)
+  const blend=k=>mix(a[k],b[k],f)
+  const clouds=blend('clouds')
+  const local=phase(clock/dayLength)
+  const sun=Math.cos(TAU*(local-.633))
+  const ambient=warm*56-14.5+sun*(7.4-moisture*4.1)-blend('rain')*1.2-(mountain?2.7:0)
   const degrees=Math.round((ice?Math.min(-3,ambient):ambient)*10)/10
-  const sky=wet?(degrees<.4?'Snow':'Rain'):weather<.17+.39*moisture?'Mist':weather<.51+moisture*.34?'Cloudy':'Clear'
   const frozen=ice?1:clamp((-degrees+1.9)/9)*(mountain?.78:.46)
-  return {degrees,sky,frozen,ice,arid:moisture<.22}
+  const gust=.77+.23*noise(seed+66,x*8+clock*.045,z*8-clock*.021)
+  const precipitation=clamp(blend('rain')*(gust+.094))
+  const liquid=smooth(-.58,1.32,degrees)
+  const rain=precipitation*liquid,snow=precipitation-rain
+  const storm=blend('charge')*smooth(6.5,15.2,degrees)
+  const valley=Math.max(0,1-Math.abs(local-.261)*8.4)*moisture
+  const mist=clamp(blend('haze')*.766+valley*.312+precipitation*.119)
+  const sky=precipitation>.151?(snow>=rain?'Snow':storm>.427?'Storm':'Rain'):
+    mist>.35?'Mist':clouds>.433?'Cloudy':'Clear'
+  return {sky,degrees,frozen,ice,arid:moisture<.22,clouds,mist,rain,snow,storm,wind:[blend('east'),blend('south')]}
+}
+
+// Exploration controls and the still camera use the normal render path.
+// In particular a photograph never writes to its source game or save.
+const presets={
+  Clear:[.17,.0,0,0,0,3.1],Cloudy:[.64,.082,0,0,0,5.9],Mist:[.45,1,0,0,0,1.4],
+  Rain:[.83,.19,.81,0,0,8.3],Storm:[.987,.314,.994,0,1,15.3],Snow:[.873,.301,0,.94,0,5.44]
+}
+function override(f,sky){
+  if(!Object.hasOwn(presets,sky))return f
+  const [clouds,mist,rain,snow,storm,strength]=presets[sky]
+  const gain=strength/(Math.hypot(...f.wind)||1)
+  const degrees=snow?Math.min(-2.7,f.degrees):rain?Math.max(4,f.degrees):f.degrees
+  return {...f,sky,clouds,mist,rain,snow,storm,degrees,frozen:rain?0:f.frozen,wind:f.wind.map(v=>v*gain)}
+}
+function environment(g,sector,p){
+  if(!sector?.env)return g.localWeather?.env
+  const base=sector.env
+  if(!g.space.sectors)return base
+  const x=p[0]/SIZE,z=p[1]/SIZE,i=Math.floor(x),j=Math.floor(z)
+  let temperature=0,moisture=0,elevation=0
+  for(let a=0;a<2;a++)for(let b=0;b<2;b++){
+    const env=g.space.sectors.get(tileKey(i+a,j+b))?.env||base
+    const w=(a?x-i:1-x+i)*(b?z-j:1-z+j)
+    temperature+=(env.temperature??.53)*w
+    moisture+=(env.moisture??.54)*w
+    elevation+=(env.elevation??0)*w
+  }
+  return {temperature,moisture,elevation,biome:base.biome}
 }
 export function climateAt(g){
-  const minute=Math.floor(g.clock),sector=g.space?.get(g.p)
-  if(g.localWeather?.minute!==minute||g.localWeather?.sector!==sector){
-    g.localWeather={...forecast(g.seedInt,minute,g.p||[0,0],sector?.env),minute,sector}
+  const p=g.p||[0,0],sector=g.space?.get(p)
+  const sample=Math.floor(g.clock*8),prev=g.localWeather
+  const sky=g.photo||g.mode==='explore'?g.climateControl?.sky:''
+  // Sample sub-minute weather only a few times per second, including while
+  // paused in noclip. Movement through unloaded cells retains the last biome.
+  if(prev?.sample!==sample||prev.sector!==sector||prev.manual!==sky||
+    Math.abs(prev.x-p[0])+Math.abs(prev.z-p[1])>12){
+    const env=environment(g,sector,p)
+    const f=override(forecast(g.seedInt,sample*.125,p,env),sky)
+    g.localWeather={...f,env,sample,sector,manual:sky,x:p[0],z:p[1],
+      dark:celestial(g.seedInt,sample*.125,p[1]).sun[1]<-.061}
   }
   return g.localWeather
 }
-export function seedClimate(g){
+export function seedClimate(g,relocate=true){
   const f=climateAt(g)
-  g.snow=f.sky==='Snow'?.68:0
-  g.rain=f.sky==='Rain'?.4:0
+  if(relocate&&g.weatherMotion)g.weatherMotion.altitude=f.env?.elevation??0
+  g.snow=f.snow;g.rain=f.rain
   g.packSnow=Math.max(f.frozen,g.snow*.88)
-  g.wet=g.snow||f.ice?.06:f.arid?.08:g.rain?.84:f.sky==='Mist'?.68:f.sky==='Cloudy'?.49:.32
+  g.wet=g.snow||f.ice?.06:f.rain?.66+f.rain*.32:f.arid?.071:f.mist>.35?.61:f.clouds>.44?.34:.117
+  g.weatherFlow??=[roll(g.seedInt+18)*8192,roll(g.seedInt+19)*8192]
+}
+export function setWeather(g,{minute,sky,rate}={}){
+  if(!g.photo&&g.mode!=='explore')return false
+  const source=g.photo?.game||g
+  const from=source.clock
+  const prev=g.climateControl
+  g.climateControl={sky:sky===undefined?prev?.sky||'':skies.includes(sky)?sky:'',
+    rate:Number.isFinite(rate)?clamp(rate,0,60):prev?.rate??1}
+  if(Number.isFinite(minute))g.clock=Math.floor(g.clock/dayLength)*dayLength+clamp(minute,0,1439.999999)
+  if(Number.isFinite(minute)||sky!==undefined){
+    g.localWeather=null
+    seedClimate(g,false)
+    // Integrate from the original live clock on every slider edit. Moving
+    // backwards and forwards gives the same picture. Applying the preview
+    // to Exploration computes the same wind displacement and never jumps.
+    const flow=g.weatherFlow=[...(source.weatherFlow||g.weatherFlow)]
+    const steps=Math.ceil(Math.abs(g.clock-from)/3)
+    if(steps){
+      const minutes=(g.clock-from)/steps
+      const env=climateAt(g).env,p=g.p||[0,0]
+      for(let i=0;i<steps;i++){
+        const f=forecast(g.seedInt,from+(i+.5)*minutes,p,env)
+        advect(flow,override(f,g.climateControl.sky).wind,minutes/MINUTES_PER_SECOND)
+      }
+    }
+  }
+  return true
+}
+function advect(flow,wind,dt){
+  for(let i=0;i<2;i++)flow[i]=(flow[i]+wind[i]*dt)%65536
 }
 export function evolveClimate(g,dt){
-  const {sky,arid}=climateAt(g)
-  g.rain=decay(g.rain,sky==='Rain'?1:0,.055,dt)
-  g.snow=decay(g.snow,sky==='Snow'?1:0,.067,dt)
-  const moisture=sky==='Rain'?1:arid||sky==='Snow'?.081:sky==='Clear'?.19:.59
-  g.wet=decay(g.wet,moisture,sky==='Rain'?.023:.006,dt)
+  const f=climateAt(g)
+  advect(g.weatherFlow??=[0,0],f.wind,dt)
+  g.rain=decay(g.rain,f.rain,g.rain>f.rain?.028:.137,dt)
+  g.snow=decay(g.snow,f.snow,g.snow>f.snow?.055:.119,dt)
+  const moisture=f.rain>.157?.701+.299*f.rain:f.arid||f.snow>.2?.073:.113+.18*f.clouds+.289*f.mist
+  g.wet=decay(g.wet,moisture,f.rain>.16?.042:.0068,dt)
+  const thaw=clamp((f.degrees+.5)*.073)
+  g.packSnow=clamp(g.packSnow+dt*MINUTES_PER_SECOND*(g.snow*.0058-thaw*.012),f.frozen,1)
+}
+export function tickWeather(g,dt){
+  const control=g.mode==='explore'&&g.climateControl
+  if(!g.flight&&(!control||control.rate===1)){
+    g.advance(dt*MINUTES_PER_SECOND)
+  }else{
+    // Flight and accelerated exploration don't drain needs, age supplies or
+    // starve a survivor who is scouting with the game clock stopped.
+    const rate=control?.rate??0
+    g.clock+=dt*MINUTES_PER_SECOND*rate
+    evolveClimate(g,dt*Math.max(1,rate))
+  }
+  // Near-eye particles always move in physical seconds, even in a time
+  // lapse. Approach the local cloud datum gradually over uneven terrain.
+  const f=climateAt(g),altitude=f.env?.elevation??0
+  const motion=g.weatherMotion??={drift:[0,0],altitude}
+  advect(motion.drift,f.wind,dt)
+  motion.altitude=decay(motion.altitude,altitude,.18,dt)
+}
+
+export function lightning(g,storm=climateAt(g).storm){
+  if(storm<=.28)return null
+  // One brief, soft-edged bolt followed by distant rolling thunder.
+  // Key the sequence to simulation seconds so a time lapse never strobes.
+  const t=g.time??0,id=Math.floor(t/21),key=g.seedInt+id
+  const age=t-id*21-1.52-11.41*roll(key,12)
+  if(age<0||age>6.62)return null
+  const flash=smooth(0,.053,age)*(1-smooth(.054,.89,age))
+  const bearing=TAU*roll(key,41)
+  return {id,age,flash:flash*storm,bearing,delay:1.63+roll(key,68)*3.84}
+}
+export function weatherNow(g){
+  const f=climateAt(g)
+  if(g.snow>.151&&g.snow>=g.rain)return 'Snow'
+  if(g.rain>.151)return f.storm>.427?'Storm':'Rain'
+  return f.sky
+}
+export function sampleAtmosphere(g){
+  const f=climateAt(g)
+  const celestialState=celestial(g.seedInt,g.clock,g.p?.[1])
+  const t=g.time??0,gust=.92+.14*Math.sin(t*1.729)+.094*Math.sin(t*.497)
+  const wind=[f.wind[0]*gust,f.wind[1]*gust]
+  const rain=g.rain??f.rain,snow=g.snow??f.snow
+  const clouds=Math.max(f.clouds,smooth(.048,.476,rain+snow)*.77)
+  const elevation=g.weatherMotion?.altitude??f.env?.elevation??0
+  const deck=elevation+mix(1590,679,clouds)
+  const above=g.flight?smooth(deck+113,deck+540,g.flight.y):0
+  return {...celestialState,sky:weatherNow(g),clouds,rain,snow,mist:f.mist,storm:f.storm,
+    wind,degrees:f.degrees,elevation,deck,above,bolt:lightning(g,f.storm)}
 }
 export function exposure(g,minutes){
-  const {degrees,frozen}=climateAt(g)
-  const thaw=clamp((degrees+.5)*.073)
-  g.packSnow=clamp(g.packSnow+minutes*(g.snow*.0058-thaw*.012),frozen,1)
+  const {degrees,wind}=climateAt(g)
   if(g.atFire||g.room)return .27
   if(g.swimming)return degrees<5?-.86:-.51
   if(g.driving)return .068
   const coat=g.equip.body==='coat'
   const heat=(coat?15:g.equip.body?4:0)+(g.speed>3?3:0)
   const cold=clamp((10-degrees-heat)/21)
+  const chill=coat?0:clamp((Math.hypot(...wind)-5)*.094)*cold*.113
   const damp=coat?0:g.rain*.104+g.snow*.056
   if(degrees>26)g.water=Math.max(0,g.water-(degrees-26)*.0038*minutes)
-  return .102-cold*.36-damp
+  return .102-cold*.36-damp-chill
 }
 

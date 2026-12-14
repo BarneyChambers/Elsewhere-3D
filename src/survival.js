@@ -1,5 +1,5 @@
 import {reserved,inWell} from './stairs.js'
-import {climateAt,exposure} from './climate.js'
+import {climateAt,weatherNow,exposure,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
 import {clamp,random,hash,roll,dist2,dist,add,sub,dir,normal,at,unit,lerp,facing,heading,pad2} from './geo.js'
 import {items,skills,recipes,level,weight,canMake,change,contents} from './items.js'
 
@@ -16,10 +16,10 @@ export class Survival {
   }
   get day(){return 1+Math.floor(this.clock/1440)}
   get date(){const m=Math.floor(this.clock)%1440;return pad2(Math.floor(m/60))+':'+pad2(m%60)}
-  get dark(){const m=this.clock%1440;return m<337||m>1140}
+  get dark(){return climateAt(this).dark}
   get load(){return weight(this.bag)}
   get capacity(){return 17+(this.equip.back?8:0)+this.skill('fitness')*.6}
-  get weather(){return climateAt(this).sky}
+  get weather(){return weatherNow(this)}
   get degrees(){return climateAt(this).degrees}
   message(text,duration=3.35){
     if(this.messages.at(-1)?.text===text)this.messages.pop()
@@ -258,7 +258,15 @@ export class Survival {
     this.message('Rested until '+this.date);this.sound('sleep')
   }
   advance(minutes){
+    // A rest, long journey or recipe can span several fronts. Integrate
+    // them in small slices, preserving the requested arrival time exactly.
+    if(minutes>3){
+      const end=this.clock+minutes
+      while(end-this.clock>3)this.advance(3)
+      minutes=end-this.clock
+    }
     this.clock+=minutes
+    evolveClimate(this,minutes/MINUTES_PER_SECOND)
     this.food=Math.max(0,this.food-minutes*(.076+(this.speed>3?.033:0)))
     this.water=Math.max(0,this.water-minutes*(.101+(this.speed>3?.065:0)))
     this.energy=Math.max(0,this.energy-minutes*(.054+(this.speed>3?.041:0)))

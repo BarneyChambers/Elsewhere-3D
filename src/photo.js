@@ -1,3 +1,4 @@
+import {experimentHTML,SkyControls} from './sky-controls.js'
 import {clamp,dist,middle,heading,sub} from './geo.js'
 import {$} from './hud.js'
 import {esc,icon} from './icons.js'
@@ -20,8 +21,9 @@ export class Photo{
     if(close)frames.push(['companion',partner.name+'’s portrait'],['pair','Both survivors'])
     const options=frames.map(([k,text])=>'<option value="'+k+'">'+esc(text)+'</option>').join('')
     el.hidden=false
-    el.innerHTML=`<div class="photoTitle"><b>${icon('camera')} Photo mode</b><div class="tiny">${esc(game.town)} &nbsp; / &nbsp; ${game.date}</div>
+    el.innerHTML=`<div class="photoTitle"><b>${icon('camera')} Photo mode</b><div class="tiny">${esc(game.town)} &nbsp; / &nbsp; <span id="shotTime">${game.date}</span></div>
       <span>Drag to ${game.flight?'look':'orbit'} &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; H to hide controls</span></div>
+      ${experimentHTML(game)}
       <div class="photoFocus">${frames.length>1?'<select aria-label="Frame" id="photoFrame">'+options+'</select>':''}${slider('Depth blur','blur',0,100,1)}</div>
       <div class="photoTools">${slider('Lens','fov',27,89,1)}${slider('Distance','distance',1.1,13,.1)}${slider('Height','lift',.24,3.5,.02)}
       <button class="button" id="photoSubject">${icon('run')}<span>Hide survivor</span></button>
@@ -35,7 +37,7 @@ export class Photo{
     if($('photoFrame'))$('photoFrame').onchange=e=>this.frame(e.target.value)
     for(const key of this.controls)$('photo-'+key).oninput=e=>{this[key]=+e.target.value;this.change()}
     $('photoSubject').onclick=()=>{this.hide=!this.hide;this.update()}
-    $('photoReset').onclick=()=>this.reset()
+    $('photoReset').onclick=()=>{this.sky.reset();this.reset()}
     let drag
     el.onpointerdown=e=>{
       if(e.target!==el)return
@@ -53,6 +55,7 @@ export class Photo{
       e.preventDefault();this.fov=clamp(this.fov+Math.sign(e.deltaY)*3,27,89);this.update()
     }
     this.ticket=0
+    this.sky=new SkyControls(this)
     this.reset()
   }
   frame(kind){

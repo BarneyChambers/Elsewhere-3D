@@ -1,4 +1,5 @@
 import {PURSUIT_SPEED} from './pace.js'
+import {recoilDistance} from './combat.js'
 import {wound} from './partner.js'
 import {streetGoal,visitBuilding,floorDestination} from './floor-path.js'
 import {dist,dist2,add,dir,sub,unit,normal,turn,heading,facing,dot,lerp,nearest,random,hash,roll,TAU,clamp,mix,segDist2,decay,tileAt,SIZE,HALF as SECTOR_HALF} from './geo.js'
@@ -333,12 +334,13 @@ export class Horde{
       }
     }
   }
-  hurt(z,power,force=1,helper=null){
+  hurt(z,power,force=1,helper=null,melee=false){
     const g=this.g
     if(z.hp<=0)return
     z.hp-=power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0
     z.push=unit(sub(z.p,helper?.p||g.p))
-    g.sound('hit',z.p)
+    z.reaction=null
+    if(!melee)g.sound('hit',z.p)
     if(z.hp<=0){
       z.deadTime=g.time;g.killed[z.id]=g.clock;if(helper){
         g.stats.assists=(g.stats.assists||0)+1
@@ -413,30 +415,12 @@ export class Horde{
     g.pulseEffect={time:g.time,nodes,hit:!!first}
     g.sound('pulse');this.hear(g.p,62,1.18)
   }
-  strike(){
-    const g=this.g
-    if(g.attack>0||g.stamina<9||g.driving||g.swimming)return
-    g.attack=1;g.stamina-=g.equip.hands?9:13;g.pendingStrike=true;g.sound('swing')
-    const u=facing(g.camYaw)
-    g.yaw=g.camYaw
-    const targets=g.enemies.filter(z=>z.hp>0&&dist2(z.p,g.p)<2.46**2&&dot(unit(sub(z.p,g.p)),u)>.3)
-    targets.sort((a,b)=>dist2(a.p,g.p)-dist2(b.p,g.p))
-    g.pendingTargets=targets.slice(0,3)
-    this.hear(g.p,10)
-  }
-  impact(){
-    const g=this.g
-    g.pendingStrike=false
-    let j=0
-    for(const z of g.pendingTargets||[]){
-      if(z.hp<=0||dist2(z.p,g.p)>2.63**2||g.space.cast(g.p,g.y+1.21,z.p,(z.floorY??g.space.height(z.p))+1.22,.04)<.99)continue
-      this.hurt(z,((g.equip.hands?48:36)+g.skill('fight')*2)*(j++===0?1:.68),1.37)
-    }
-  }
+  strike(){this.g.melee.start(this.g)}
+  impact(){this.g.melee.impact(this.g)}
   update(dt){
     const g=this.g
     this.tick++
-    if(g.pendingStrike&&g.attack<.76)this.impact()
+    if(g.attack>0)this.impact()
     this.attackWait=Math.max(0,this.attackWait-dt)
     this.cooldown-=dt
     if(this.cooldown<=0){
@@ -455,6 +439,16 @@ export class Horde{
     let count=0,near=Infinity,alerted=0,pressureCount=0,contact=0
     for(const z of g.enemies){
       if(z.hp<=0){
+        if(z.reaction){
+          const r=z.reaction
+          if(g.time<r.at+r.pause)continue
+          const delta=recoilDistance(r,g.time,dt)*.49
+          if(delta>0){
+            const next=g.space.move(z.p,z.push.map(x=>x*delta),z.floorY??g.space.height(z.p),.291,1.31)
+            if(!g.space.water(next))z.p=next
+          }
+          if(g.time>r.at+r.pause+r.length)z.reaction=null
+        }
         z.fall=clamp(z.fall+dt*.78);z.speed=0
         if(z.fall===1&&!z.dropped){
           z.dropped=true;g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p))
@@ -475,7 +469,12 @@ export class Horde{
       }
       z.alert=Math.max(0,z.alert-dt)
       z.wait-=dt;z.wander-=dt
-      z.stagger=Math.max(0,z.stagger-dt)
+      if(z.reaction){
+        const r=z.reaction
+        if(g.time<r.at+r.pause)continue
+        z.stagger=Math.max(0,r.at+r.pause+r.length-g.time)
+        if(!z.stagger)z.reaction=null
+      }else z.stagger=Math.max(0,z.stagger-dt)
       const chase=z.alert>0||z.force||!!z.flight
       if(chase)alerted++
       const aim=chase&&(z.see||z.force)&&!z.decoy?g.p:z.memory||z.home
@@ -514,10 +513,10 @@ export class Horde{
       if(z.attack>0){
         const swing=z.attack
         z.attack=Math.max(0,z.attack-dt*1.37)
-        speed*=.12
+        speed*=.16
         if(swing>.46&&z.attack<=.46&&z.onFriend){
-          if(other)wound(g,friend)
-        }else if(swing>.46&&z.attack<=.46&&Math.abs(dz)<1.04&&distance<1.68&&this.attackWait<=0&&g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.24,g.p,g.y+1,.065,g.driving)>.99){
+          if(other&&dist2(z.p,friend.p)<1.285**2)wound(g,friend)
+        }else if(swing>.46&&z.attack<=.46&&Math.abs(dz)<1.04&&distance<(g.driving?1.68:1.247)&&this.attackWait<=0&&g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.24,g.p,g.y+1,.065,g.driving)>.99){
           this.attackWait=.421
           if(g.driving)g.damageCar(6)
           else g.bite(z)
@@ -525,11 +524,15 @@ export class Horde{
       }else if(z.wait<=0&&z.stagger<=0&&(chase&&distance<1.46&&Math.abs(dz)<1.04||other&&dist2(z.p,friend.p)<1.46**2)){
         z.onFriend=!!(other&&distance>dist(z.p,friend.p))
         z.attack=1;z.wait=1.32+roll(hash(z.id),this.tick)*.92
+        if(!z.onFriend&&z.see&&g.time>=(this.nextWarning||0)){
+          g.sound('warning',z.p);this.nextWarning=g.time+.381
+        }
       }
       if(g.driving&&distance<2.16&&g.speed>4){this.hurt(z,g.speed*17,2);g.damageCar(.55);continue}
       z.yaw+=clamp(turn(z.yaw,heading(u)),-5.8*dt,5.8*dt)
       if(z.stagger>0){
-        speed=-3.6*z.stagger;u=z.push?[-z.push[0],-z.push[1]]:u
+        speed=z.reaction?-recoilDistance(z.reaction,g.time,dt)/dt:-3.6*z.stagger
+        u=z.push?[-z.push[0],-z.push[1]]:u
       }
       if(distance>78&&!chase){z.speed=0;continue}
       if(z.slowUntil>g.time)speed*=.18

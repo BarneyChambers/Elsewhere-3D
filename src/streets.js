@@ -1,3 +1,4 @@
+import {kerbs,travellers,roadSign,wreckModel} from './roadside.js'
 import {poster} from './frontage.js'
 import { T } from './mesh.js'
 import { tree,bush,weeds,rock } from './flora.js'
@@ -120,13 +121,13 @@ export function barrier(tile,p,u,id){
   tile.prop('cone',add(p,u,1.66),dir(hash(id)))
   tile.obstacle(p,u,2.55,.39,y,1.08)
 }
-export function placeCar(tile,p,u,id,r,drivable=false){
+export function placeCar(tile,p,u,id,r,drivable=false,wreck){
   const y=tile.h(p)
   if(drivable){
     tile.vehicles.push({id,p,y,yaw:heading(u),model:r.int(0,3),paint:r.pick([0x59665e,0x984d35,0xb8a488,0x456171])})
     return
   }
-  const model=r.int(0,3)
+  const model=wreck??r.int(0,3)
   tile.wrecks.push({id,p,y,u,model})
   tile.obstacle(p,u,4.41,1.87,y,[1.46,1.72,1.74,2.04][model])
   tile.shadows.push([p,3.42,1.49,Math.atan2(u[1],u[0])])
@@ -154,18 +155,21 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
     const offset=margin+pitch*random(hash(id+'/'+pitch,tile.seed))()*.78
     for(let j=Math.max(0,Math.floor((s-offset)/pitch));offset+j*pitch<Math.min(e,len-margin);j++){
       const z=offset+j*pitch,r=random(hash(id+'/'+pitch+'/'+j,tile.seed))
-      fn(z,r,id+'/'+pitch+'/'+j)
+      fn(z,r,id+'/'+pitch+'/'+j,j)
     }
   }
   if(!t.bridge&&!t.tunnel){
-    each(22,7,(x,r,ref)=>{
+    kerbs(tile,f,u,q,s,e,len,k)
+    each(22,7,(x,r,ref,j)=>{
       const side=r()<.5?-1:1
       const p=q(x,side*(w/2-1.16)+r(-.24,.27))
       if(!tile.owns(p)||w<5.2||r()<.26||!clear(tile,p))return
       const d=r()<.83?r(-.102,.102):r(-.7,.7)
       const ax=dir(Math.atan2(u[1],u[0])+d+(side===1?Math.PI:0))
       if(!rect(p,ax,4.7,2.1).every(p=>clear(tile,p)))return
-      placeCar(tile,p,ax,ref,r,r()<.115)
+      const drive=r()<.115
+      placeCar(tile,p,ax,ref,r,drive,wreckModel(id,j,tile.seed))
+      if(!drive)travellers(tile,f,q,x,side,u,ref)
     })
     each(14,4,(x,r,ref)=>{
       const side=r()<.5?-1:1,ax=side===1?u:[-u[0],-u[1]]
@@ -214,6 +218,14 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
         if(k==='dumpster')tile.prop('sack',add(p,ax,1.15),dir(r(0,6.28)))
       }
       tile.shadows.push([p,k==='bike'||k==='dumpster'?1.37:.75,.61,angle])
+    })
+    each(89,10,(x,r,ref)=>roadSign(tile,f,q,x,u,ref,r))
+    each(26,4,(x,r)=>{
+      if(w<4.8||r()>.745)return
+      const d=r()<.5?-1:1,p=q(x,d*r(.598,w*.33))
+      if(!tile.owns(p))return
+      if(r()<.48)n.drape(tile,p,dir(r()*TAU),.017,.872,.872,0x665846,T.hatch)
+      else n.drape(tile,p,u,.013,r(1.04,3.21),r(.875,1.453),0x4c4949,T.patch)
     })
     each(34,4,(x,r,ref)=>{
       if(hash(f.id)%4===1)return

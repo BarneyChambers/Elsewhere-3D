@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import {loadRig} from './survivor.js'
+import {reach} from './grip.js'
 import {MAX_INFECTED} from './horde.js'
 import {TAU,clamp,dist2,facing,hash} from './geo.js'
 
@@ -54,6 +55,45 @@ function chasePose(rig,style,model,clip,f){
     if(style===2)reachOut(upper,hand,new V(sign*.26,-.18+.32*wave,1),lead?.92:.68)
   }
 }
+const smooth=x=>clamp(x)**2*(3-2*clamp(x))
+// The stock scratch drops the hand below the waist before gameplay contact.
+// Pose the warning, reach and follow-through on the same 36-frame palette as
+// locomotion. No per-frame IK or extra texture rows for the 250 agents.
+function swipePose(rig,model,f){
+  const {lower,back,head,arms,inverse}=rig
+  const wind=smooth((f-.04)/.259)*(1-smooth((f-.317)/.223))
+  const drive=smooth((f-.317)/.223)*(1-smooth((f-.564)/.238))
+  const active=smooth((f-.04)/.251)*(1-smooth((f-.638)/.326))
+  const side=model%2?-1:1
+  lower.rotateX(.351*drive-.132*wind)
+  back.rotateX(.147*drive)
+  back.rotateY(side*(.539*drive-.293*wind))
+  lower.updateWorldMatrix(true,true)
+  const frame=head.matrixWorld.clone().multiply(inverse)
+  const forward=new V(0,0,1).transformDirection(frame)
+  const look=forward.clone().lerp(new V(0,-.087,1),active).normalize()
+  turnBone(head,new Q().setFromUnitVectors(forward,look))
+  for(const [i,{upper,elbow,hand}] of arms.entries()){
+    const s=i?-1:1,leading=s!==side
+    const pose=leading?new V(s*(.537-.494*drive),1.529-.39*drive,.113+.81*drive):
+      new V(s*(.321+.124*drive),.921-.245*drive,.343-.388*drive)
+    const goal=hand.getWorldPosition(new V()).lerp(pose,active)
+    reach(upper,elbow,hand,goal,new V(s*.154,-.281,-.273),active)
+  }
+}
+function recoilPose(rig,model,f){
+  const force=smooth(f/.193)*(1-smooth((f-.193)/.781))
+  const lag=smooth(f/.292)*(1-smooth((f-.293)/.647))
+  const side=model%2?1:-1
+  rig.lower.rotateX(-.279*force)
+  rig.back.rotateZ(.116*side*force)
+  rig.head.rotateX(-.294*lag)
+  rig.head.rotateY(.195*side*lag)
+  rig.lower.updateWorldMatrix(true,true)
+  for(const [i,{upper,hand}] of rig.arms.entries()){
+    reachOut(upper,hand,new V(i?-.47:.47,-.21,.358),lag*(i===model%2?.826:.538))
+  }
+}
 // A compact palette of joint matrices per model. Only four rigs are sampled,
 // once at load time. Up to 250 independent phases use a single GPU texture.
 export function bake(rig,model,data){
@@ -61,8 +101,10 @@ export function bake(rig,model,data){
   const offsets=sk.bones.length*16
   const arm=n=>/Arm|Shoulder|Hand|Neck|Head/.test(n)
   const spine=root.getObjectByName('Spine01'),head=root.getObjectByName('Head')
-  const body={head,back:spine,inverse:sk.boneInverses[sk.bones.indexOf(head)],
-    arms:['Left','Right'].map(side=>({upper:root.getObjectByName(side+'Arm'),hand:root.getObjectByName(side+'Hand')}))}
+  const body={head,back:spine,lower:root.getObjectByName('Spine02'),inverse:sk.boneInverses[sk.bones.indexOf(head)],
+    arms:['Left','Right'].map(side=>({upper:root.getObjectByName(side+'Arm'),
+      elbow:root.getObjectByName(side+'ForeArm'),hand:root.getObjectByName(side+'Hand')}))}
+  const posed=[body.lower,spine,head,...body.arms.flatMap(a=>[a.upper,a.elbow])]
   const grab=animations.find(a=>a.name===clips[1]).clone()
   grab.tracks=grab.tracks.filter(t=>arm(t.name))
   const reach=mixer.clipAction(grab)
@@ -77,11 +119,15 @@ export function bake(rig,model,data){
     for(let j=0;j<=FRAMES;j++){
       const phase=i<4?j%FRAMES/FRAMES:j/FRAMES
       const f=i===6?phase*.84:phase
-      action.time=f*clip.duration
+      // The first and last keys of the scratch share the resting pose. Use
+      // the smaller weight shift at the start as a planted base for the reach.
+      action.time=(i===4?Math.sin(Math.PI*f)*.086:f)*clip.duration
       if(pursuing)reach.time=(f+style*.178)%1*grab.duration
       mixer.update(0)
-      const saved=i>=1&&i<=3?[spine,head,...body.arms.map(a=>a.upper)].map(b=>[b,b.quaternion.clone()]):null
-      if(saved)chasePose(body,style,model,i,f)
+      const saved=i>=1&&i<=5?posed.map(b=>[b,b.quaternion.clone()]):null
+      if(i===4)swipePose(body,model,f)
+      else if(i===5)recoilPose(body,model,f)
+      else if(saved)chasePose(body,style,model,i,f)
       root.updateMatrixWorld(true);sk.update()
       data.set(sk.boneMatrices,(model*rows+slot*(FRAMES+1)+j)*offsets)
       if(saved)for(const [b,q] of saved)b.quaternion.copy(q)
@@ -148,7 +194,7 @@ export class Crowd{
     })
     this.tint=[new THREE.Color(.94,.89,.81),new THREE.Color(.88,.82,.86),new THREE.Color(.81,.82,.8),new THREE.Color(.88,.89,.8),
       new THREE.Color(.59,.79,.77),new THREE.Color(.53,.58,.63),new THREE.Color(.81,.61,.53),new THREE.Color(.92,.66,.48)]
-    this.m=new THREE.Matrix4();this.visible=[];this.blends=new WeakMap()
+    this.m=new THREE.Matrix4();this.lean=new THREE.Matrix4();this.visible=[];this.blends=new WeakMap()
   }
   sync(view,g){
     const q=view.quality,origin=view.origin
@@ -180,8 +226,12 @@ export class Crowd{
       if(z.attack>0){clip=4;f=1-z.attack}
       if(z.stagger>.02){clip=5;f=1-clamp(z.stagger/.63)}
       if(z.hp<=0){clip=6;f=z.fall}
-      const frame=clamp((clip<4?f%1:f)*FRAMES,0,FRAMES-.0001)
       let track=this.blends.get(z)
+      const reaction=z.reaction,age=reaction?g.time-reaction.at-reaction.pause:Infinity
+      const hold=age<=0&&track
+      if(hold){clip=track.clip;f=track.f}
+      else if(reaction&&(z.hp>0||age<.127)){clip=5;f=clamp(age/reaction.length)}
+      const frame=clamp((clip<4?f%1:f)*FRAMES,0,FRAMES-.0001)
       if(!track){
         const seed=hash(z.id)
         track={style:seed%3,seed:(seed>>>8)/16777216,clip,from:0,since:-1}
@@ -189,17 +239,20 @@ export class Crowd{
       }
       const slot=track.style&&clip>=1&&clip<=3?7+3*(track.style-1)+clip-1:clip
       const row=model*rows+slot*(FRAMES+1)+Math.floor(frame)
-      if(track.clip!==clip){
+      if(track.clip!==clip||track.last!==undefined&&reaction&&!hold&&track.reaction!==reaction){
         track.clip=clip;track.from=track.last
-        track.since=g.time;track.duration=clip>=4?.104:.159
+        track.since=g.time;track.duration=clip===5?.047:clip>=4?.104:.159
       }
-      track.last=row
+      if(!hold)track.reaction=reaction
+      track.last=row;track.f=f
       const transition=lod===0&&track.since>=0?clamp(1-(g.time-track.since)/track.duration):0
       b.geometry.attributes.crossPose.setXY(i,track.from,transition*transition*(3-2*transition))
       const scale=z.scale,y=z.floorY??g.space.ground(z.p),m=this.m
-      m.makeRotationY(Math.PI-z.yaw)
+      const roll=reaction?(reaction.side||.36)*.116*Math.sin(Math.PI*clamp(age/.248)):0
+      m.makeRotationY(Math.PI-z.yaw+roll*1.83)
       const a=m.elements
       a[0]*=scale;a[2]*=scale;a[5]*=scale;a[8]*=scale;a[10]*=scale
+      if(roll)m.multiply(this.lean.makeRotationZ(roll))
       // Two otherwise unused homogeneous matrix elements carry the pose.
       a[3]=row;a[7]=lod===0?frame%1:0;a[11]=track.seed
       a[12]=z.p[0]-origin[0];a[13]=y;a[14]=z.p[1]-origin[1]

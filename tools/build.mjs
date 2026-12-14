@@ -32,11 +32,13 @@ export async function compile(){
     ? window.frameElement.dataset.link+'#'+new URLSearchParams({seed:state.seed,x:state.x.toFixed(2),y:state.y.toFixed(2),z:state.z.toFixed(2)})
     : location.href;`).replace(anchor,()=>read('src/atlas-bridge.js')+'\n'+anchor)
     .replace(link,'new URLSearchParams(cameraHash.slice(1) || window.frameElement?.dataset?.viewport || "")')
-  const images=Object.fromEntries(readdirSync(resolve(root,'assets')).filter(x=>x.endsWith('.webp')&&!['epic.webp','word.webp','dusk.webp','kit.webp'].includes(x)).map(n=>[n.slice(0,-5),'data:image/webp;base64,'+file('assets/'+n)]))
+  const art={picture:'epic',title:'word',kit:'kit',pantry:'pantry',camp:'camp',aid:'aid',supply:'supply'}
+  const uiImages=new Set(['dusk.webp','sky.webp',...Object.values(art).map(n=>n+'.webp')])
+  const images=Object.fromEntries(readdirSync(resolve(root,'assets')).filter(x=>x.endsWith('.webp')&&!uiImages.has(x)).map(n=>[n.slice(0,-5),'data:image/webp;base64,'+file('assets/'+n)]))
   const fonts=[['Anton','anton',400],['Barlow','barlow-condensed',500],['Barlow','barlow-condensed',600],['Barlow','barlow-condensed',700],['Mono','ibm-plex-mono',500],
     ['Slab','alfa-slab-one',400],['Bill','bebas-neue',400],['Type','special-elite',400]]
   const css=fonts.map(([family,name,weight])=>'@font-face{font-family:'+family+';font-weight:'+weight+';font-display:swap;src:url(data:font/woff2;base64,'+file('node_modules/@fontsource/'+name+'/files/'+name+'-latin-'+weight+'-normal.woff2')+') format("woff2")}').join('\n')+
-    ':root{--picture:url(data:image/webp;base64,'+file('assets/epic.webp')+');--title:url(data:image/webp;base64,'+file('assets/word.webp')+');--kit:url(data:image/webp;base64,'+file('assets/kit.webp')+')}' +
+    ':root{'+Object.entries(art).map(([key,n])=>'--'+key+':url(data:image/webp;base64,'+file('assets/'+n+'.webp')+')').join(';')+'}' +
     read('src/ui.css')+read('src/marquee.css')
   const licenses=['three','earcut',...new Set(fonts.map(([,name])=>'@fontsource/'+name))]
     .map(n=>n+'\n'+read('node_modules/'+n+'/LICENSE')).join('\n\n')

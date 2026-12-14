@@ -56,7 +56,7 @@ export function planVault(space,p,y,direction){
 }
 export function startVault(g,plan){
   g.vault=plan;g.stamina-=18
-  g.evading=null;g.attack=0;g.pendingStrike=false;g.focus=false
+  g.evading=null;g.attack=0;g.melee?.reset(g);g.focus=false
   g.sound('step',g.p,.93);g.train('fitness',.35)
 }
 export function vaultStep(g,dt){

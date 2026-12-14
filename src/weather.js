@@ -1,0 +1,184 @@
+import {Vector2,Vector3,Vector4,BufferAttribute,BufferGeometry,DynamicDrawUsage,ShaderMaterial,Points,AdditiveBlending} from 'three'
+import {sampleAtmosphere} from './climate.js'
+import {weatherTexture} from './density.js'
+import {clamp,dist2,mix} from './geo.js'
+
+const U=value=>({value})
+const rgb=n=>new Vector3((n>>16)/255,(n>>8&255)/255,(n&255)/255)
+const smooth=(l,h,x)=>{
+  const t=clamp((x-l)/(h-l))
+  return t*t*(3-2*t)
+}
+// The same palette drives the visible dome, horizon extinction, reflected
+// sky, cumulus shadows, rim light and sun on the ground. Keyframes are keyed
+// to solar height, so the colour never jumps at midnight or a day boundary.
+const stops=[
+  // height     sky rim   zenith    direct    cloud base  lit edges
+  [-1,         0x203857,0x051027,0x5d91be,0x152742,0x475e86],
+  [-.241,      0x2c4362,0x091432,0x659acd,0x213250,0x576e99],
+  [-.121,      0xa05d62,0x101f49,0xec764c,0x402f54,0xae655d],
+  [-.032,      0xf87940,0x102950,0xff7131,0x543452,0xff7c39],
+  [.106,       0xff9347,0x123d62,0xff983f,0x763c4c,0xffb546],
+  [.311,       0xf9bc7e,0x084867,0xffbf75,0x725266,0xffd473],
+  [.557,       0xe1d7b1,0x05577a,0xffe3b4,0x536982,0xffe5b6],
+  [.808,       0x86ccdf,0x095980,0xf6ecdd,0x536f8f,0xf9f1df],
+  [1,          0x7ac8df,0x085981,0xf5f0e8,0x507391,0xf7f1e1]
+].map(([altitude,...colors])=>[altitude,...colors.map(rgb)])
+const cover=[0xb3bfc2,0x30495c,0xc9d7e0,0x394756,0xc1cacc].map(rgb)
+const storm=[0x77838e,0x182837,0x9daebf,0x202934,0x7d8c99].map(rgb)
+const frost=[0xc4d4da,0x5e788c,0xe2ecfa,0x506883,0xe6e8f2].map(rgb)
+const names=['horizon','zenith','tintSun','cloudBase','cloudEdge']
+const roofLimit=16
+
+// Clip precipitation to the actual footprint of the occupied building.
+// Rain and snow outside remain visible through windows and open doors.
+export const shelterMask=`
+uniform int roofCount;
+uniform vec4 roofBounds,roofEdges[${roofLimit}];
+uniform float roofHeight;
+float exposed(vec3 p){
+ if(roofCount==0||p.y>=roofHeight)return 1.;
+ vec2 inset=min(p.xz-roofBounds.xy,roofBounds.zw-p.xz);
+ if(min(inset.x,inset.y)<.0)return 1.;
+ if(roofCount<0)return 0.;
+ bool inside=false;
+ for(int i=0;i<${roofLimit};i++){
+   if(i>=roofCount)break;
+   vec4 edge=roofEdges[i];
+   if((edge.y>p.z)!=(edge.w>p.z)){
+     if(p.x<edge.x+(edge.z-edge.x)*(p.z-edge.y)/(edge.w-edge.y))inside=!inside;
+   }
+ }
+ return inside?0.:1.;
+}`
+
+function setShelter(u,g,origin){
+  u.roofCount.value=0
+  const room=g.room||(g.flight&&u.rain.value>.01?g.space?.room(g.p):null)
+  if(!room?.box||!room.p||g.y>room.top+6)return
+  const [x,z]=origin,b=room.box,ring=room.p
+  u.roofBounds.value.set(b[0]-x,b[1]-z,b[2]-x,b[3]-z)
+  u.roofHeight.value=room.top
+  // Very complex footprints fall back to their bounds, keeping an upper
+  // limit on the work per visible drop.
+  u.roofCount.value=ring.length>roofLimit?-1:ring.length
+  for(let i=0;i<u.roofCount.value;i++){
+    const a=ring[i],b=ring[(i+1)%ring.length]
+    u.roofEdges.value[i].set(a[0]-x,a[1]-z,b[0]-x,b[1]-z)
+  }
+}
+
+export function weatherUniforms(){
+  return {weatherField:U(weatherTexture()),cloudUV:U(new Vector4()),windVelocity:U(new Vector2()),windOffset:U(new Vector2()),
+    roofCount:U(0),roofBounds:U(new Vector4()),roofHeight:U(0),roofEdges:U(Array.from({length:roofLimit},()=>new Vector4())),
+    cloudBase:U(new Vector3()),cloudEdge:U(new Vector3()),skyCover:U(0),mistLevel:U(0),storm:U(0),deck:U(new Vector2()),
+    moon:U(new Vector3()),moonlight:U(0),twilight:U(0),directSun:U(0),sidereal:U(new Vector2()),
+    lightning:U(new Vector4()),flash:U(0)}
+}
+
+export function applyWeather(u,g,origin,settings){
+  const f=sampleAtmosphere(g)
+  const h=f.sun[1],sunrise=f.sun[0]>0
+  const {deck:height,above}=f
+  const rain=clamp(f.rain+f.snow)*(1-above)
+  const snow=f.snow*(1-above)
+  const overcast=smooth(.457,.918,f.clouds)*(1-above)
+  const haze=f.mist*(1-above)
+  const squall=f.storm*(1-above)
+  const sunlight=smooth(-.043,.155,h)
+  const moonlight=clamp(.5-.5*Math.cos(f.phase*Math.PI*2))*smooth(-.05,.38,f.moon[1])*
+    (1-.88*overcast)*(1-f.day)
+  const daylight=1-Math.abs(g.clock%1440-720)/(720-f.sunrise)
+  const midday=smooth(.172,.829,daylight)
+  const twilight=smooth(-.181,.035,h)*(1-smooth(.246,.676,h))*(1-midday)*(1-.73*overcast)
+  const solarTint=sunrise?.78:1
+  const day=f.day*(1-overcast*.086-squall*.122)
+  const flash=settings.motion===false?0:(f.bolt?.flash||0)*(1-above)
+  const flow=g.weatherFlow||[0,0]
+  const drift=g.weatherMotion?.drift||[0,0]
+  u.sun.value.fromArray(f.sun);u.moon.value.fromArray(f.moon)
+  u.sidereal.value.set(f.sidereal,f.tilt)
+  u.skyCover.value=f.clouds;u.storm.value=squall
+  u.deck.value.set(height,height+2360)
+  u.moonlight.value=moonlight
+  u.twilight.value=twilight*solarTint
+  u.directSun.value=sunlight*(1-.79*overcast)*(1-.72*squall)*(1-.6*haze)
+  u.flash.value=flash
+  if(f.bolt)u.lightning.value.set(Math.sin(f.bolt.bearing),-Math.cos(f.bolt.bearing),f.bolt.age,f.bolt.id%971)
+  u.mistLevel.value=haze
+  u.windVelocity.value.fromArray(f.wind)
+  u.windOffset.value.set(drift[0]%512,drift[1]%512)
+  // Reduce in JS double precision before converting to GPU floats. The
+  // cloud field, wind offsets and rebase all repeat on compatible periods.
+  u.cloudUV.value.set((origin[0]-flow[0]*2.5)%8192/8192,(origin[1]-flow[1]*2.5)%8192/8192,
+    (origin[0]-flow[0]*5.5)%16384/16384,(origin[1]-flow[1]*5.5)%16384/16384)
+  u.day.value=day;u.snow.value=snow;u.powder.value=g.packSnow
+  u.wet.value=g.wet;u.rain.value=rain;u.time.value=g.time
+  setShelter(u,g,origin)
+  // Even a high-latitude town with a low noon sun sees clear cyan daylight.
+  const key=mix(h,.961,midday)
+  const index=stops.findIndex(([altitude])=>key<=altitude)
+  const end=stops[Math.max(index,1)],start=stops[Math.max(index-1,0)]
+  const blend=clamp((key-start[0])/(end[0]-start[0]))
+  for(let j=0;j<names.length;j++){
+    const color=u[names[j]].value
+    color.copy(start[j+1]).lerp(end[j+1],blend)
+    color.lerp(cover[j],f.day*clamp(overcast*.88+.151*haze))
+    color.lerp(storm[j],f.day*squall)
+    color.lerp(frost[j],f.day*clamp(snow+.126*g.packSnow))
+    color.multiplyScalar(1+(1-f.day)*(.138*moonlight-.14*squall))
+  }
+  u.fog.value=.00396+rain*.0057+(1-day)*.00372+haze*.0137+squall*.00355
+  return f
+}
+
+// Only the few lamps still receiving power scatter light in the mist.
+// A single, depth-tested batch also draws in the reflection camera.
+export class LampHalos extends Points{
+  constructor(uniforms){
+    const geometry=new BufferGeometry()
+    geometry.setAttribute('position',new BufferAttribute(new Float32Array(64*3),3).setUsage(DynamicDrawUsage))
+    super(geometry,new ShaderMaterial({uniforms,transparent:true,blending:AdditiveBlending,depthWrite:false,
+      vertexShader:`
+      uniform float day,screenHeight,mistLevel,rain,fog;
+      varying float intensity;
+      void main(){
+        vec4 p=viewMatrix*vec4(position,1.);
+        float d=length(p.xyz);
+        float damp=.54*rain+.72*mistLevel;
+        float fade=1.-smoothstep(88.,138.,d);
+        intensity=fade*(1.-smoothstep(.14,.69,day))*exp(-d*fog*.39)*(.67+damp);
+        gl_Position=projectionMatrix*p;
+        gl_PointSize=clamp(screenHeight*projectionMatrix[1][1]*(1.67+damp)/max(1.,-p.z),9.,192.);
+      }`,
+      fragmentShader:`
+      varying float intensity;
+      void main(){
+        float r=length(gl_PointCoord-.5);
+        float amber=exp(-r*9.2)*(1.-smoothstep(.3,.49,r));
+        float hot=1.-smoothstep(.019,.081,r);
+        vec3 glow=vec3(1.,.469,.151)*amber*.51+vec3(1.,.86,.532)*hot;
+        gl_FragColor=vec4(glow,intensity);
+      }`}))
+    this.frustumCulled=false
+    this.layers.enable(2)
+  }
+  sync(tiles,p,origin){
+    const pos=this.geometry.attributes.position
+    let count=0
+    if(this.material.uniforms.day.value<.69){
+      for(const {d,group} of tiles.values()){
+        if(!group.visible)continue
+        for(const l of d.lights){
+          if(l.kind!=='lamp'||dist2(l.p,p)>138**2)continue
+          pos.setXYZ(count++,l.p[0]-origin[0],l.y-.046,l.p[1]-origin[1])
+          if(count===pos.count)break
+        }
+        if(count===pos.count)break
+      }
+    }
+    this.visible=count>0
+    if(this.visible)pos.needsUpdate=true
+    this.geometry.setDrawRange(0,count)
+  }
+}

@@ -1,15 +1,18 @@
 import {BufferGeometry,BufferAttribute,DoubleSide,DynamicDrawUsage,Points,Mesh,ShaderMaterial,Quaternion,Vector3} from 'three'
 import {random,facing,right,add,clamp,dist2} from './geo.js'
+import {shelterMask} from './weather.js'
 
 const flakesShader=`
 uniform float time,snow,screenHeight;
-uniform vec2 shift;
+uniform vec2 shift,windOffset,windVelocity;
+${shelterMask}
 varying float opacity;
 void main(){
   float seed=position.y*.15;
   vec3 p=position;
   p.y-=time*(1.31+.43*cos(seed*17.));
-  p.x+=time*1.16+sin(time*1.27+seed*213.)*.65;
+  p.xz+=windOffset*.25+windVelocity*.075*sin(seed*27.+time);
+  p.x+=sin(time*1.27+seed*213.)*.65;
   p.z+=sin(time*1.5-seed*21.)*.38;
   p.xz-=shift;
   p=mod(p-cameraPosition,vec3(16.,12.,16.))-vec3(8.,4.,8.)+cameraPosition;
@@ -17,7 +20,7 @@ void main(){
   float d=length(pos.xyz);
   gl_Position=projectionMatrix*pos;
   gl_PointSize=clamp((.007+.002*cos(147.*seed))*screenHeight*projectionMatrix[1][1]/max(.3,-pos.z),1.45,23.);
-  opacity=snow*(1.-smoothstep(4.,8.,d))*smoothstep(.27,1.,d)*(.61+.23*sin(6.*time+seed*217.));
+  opacity=snow*exposed(p)*(1.-smoothstep(4.,8.,d))*smoothstep(.27,1.,d)*(.61+.23*sin(6.*time+seed*217.));
 }`
 const snowFragment=`
 varying float opacity;
@@ -102,7 +105,7 @@ export class Traces{
   draw(view,g){
     const {player,quality}=view,[ox,oz]=view.origin
     const outdoor=!g.room&&!g.driving
-    this.flakes.visible=outdoor&&g.snow>.011
+    this.flakes.visible=view.uniforms.snow.value>.011
     this.flakes.geometry.setDrawRange(0,[980,2480,3560][quality])
     const wake=this.wake.geometry,marks=this.marks.geometry
     const {position,life}=wake.attributes

@@ -10,7 +10,7 @@ import {dist2,hash,add,normal,clamp} from './geo.js'
 const names=['rusty-abandoned-car','rusty-abandoned-suv','rusty-old-pickup-truck','rusty-old-van',
   '1990s-family-sedan','1980s-boxy-station-wagon','compact-cargo-van','compact-pickup-truck']
 const limit=400
-const paint=[0xd3d2c8,0x96a9af,0xb5806b,0x778a87,0xa49e92,0x896450,0xacadb4,0x879284]
+const paint=[0xe4d8a5,0x639da5,0xb4654c,0x578b78,0xd69c50,0xb34e3c,0xcad6c8,0x557b9d]
 const tint=paint.map(n=>new THREE.Color((n>>16)/200,((n>>8)&255)/200,(n&255)/200))
 
 // Reuse the solid body's vertex and instance buffers. Only draw triangles

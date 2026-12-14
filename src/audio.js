@@ -1,4 +1,5 @@
 import {dist,sub,dot,right,unit,clamp} from './geo.js'
+import {sampleAtmosphere} from './climate.js'
 // All audio is generated locally. Short filtered noise envelopes for contact,
 // a low detuned drone, wind, wildlife, rain, vehicle engine and positional voices.
 export class Sound{
@@ -73,7 +74,35 @@ export class Sound{
       n(2610,191,.14,.26);n(5870,800,.076,.21,.071);o(98,43,.08,.14)
     }else if(event==='floor'){
       o(90,61,.14,.29);o(196,141,.047,.25,.037);n(1170,165,.22,.19)
-    }else if(event==='swing')n(230,2250,.22,.23)
+    }else if(event==='swing'){
+      // A sleeve rustle on the input edge, followed by air at extension.
+      const pitch=.881+.229*Math.random()
+      n(1290,290,.214,.129)
+      n(352*pitch,2740*pitch,.263,.178,.038)
+      n(1810*pitch,369,.236,.172,.071)
+    }else if(event==='warning'){
+      const pitch=.921+.14*Math.random()
+      n(2430,585,.194,.328)
+      o(161*pitch,91*pitch,.134,.302,.031,'sawtooth')
+      o(321*pitch,187*pitch,.071,.346,.035,'triangle')
+    }else if(event==='strike'||event==='heavy'||event==='shove'){
+      // Keep the first transient above the bass for small laptop speakers.
+      const heavy=event==='heavy',push=event==='shove'
+      const pitch=(.926+.144*Math.random())*(heavy?.82:1)
+      n((push?1820:5740)*pitch,263,push?.325:.473,.088)
+      o(193*pitch,46*pitch,heavy?.556:.389,.181,0,'triangle')
+      n(1126*pitch,124,.604,heavy?.393:.254,.008)
+      o(81*pitch,32,heavy?.386:.243,.266,.024)
+      n(3128*pitch,280,.158,.312,.042)
+      if(heavy||push)n(978,154,.367,.324,.068)
+    }else if(event==='guard'||event==='parry'){
+      o(171,57,.281,.143,0,'triangle')
+      n(1780,207,.464,.181);n(3490,1150,.171,.104,.016)
+      if(event==='parry'){
+        o(666,553,.085,.151,.018)
+        o(1002,944,.091,.274,.052)
+      }
+    }
     else if(event==='hit'||event==='hurt'||event==='bash'||event==='crash'){
       o(136,31,.52,.32);n(1200,180,.77,.39);n(3300,220,.31,.27,.037)
       if(event==='hurt')o(166,61,.18,.51,.05,'sawtooth')
@@ -108,10 +137,25 @@ export class Sound{
     if(this.last!=null&&t-this.last<.12)return
     this.last=t
     const target=(param,val)=>param.setTargetAtTime(val,t,.21)
-    const rain=playing?g.rain:0
-    target(this.wind.gain,playing&&g.room?.022:.064)
-    target(this.wind.filter,461+Math.sin(t*.48)*164+Math.cos(t*.18)*80)
-    target(this.rain.gain,(g?.room?.024:.081)*rain)
+    const air=playing?sampleAtmosphere(g):null,bolt=air?.bolt
+    const shelter=g?.room?.28:g?.driving?.46:1
+    const breeze=air?Math.hypot(...air.wind):3
+    target(this.wind.gain,(.029+.0082*breeze)*shelter)
+    target(this.wind.filter,235+Math.sin(t*.48)*81+Math.cos(t*.18)*48+breeze*36)
+    const above=air?.above||0
+    target(this.rain.gain,.107*shelter*(air?.rain||0)*(1-above))
+    target(this.rain.filter,1850+shelter*2860)
+    // The flash and delayed thunder share a seed and simulation timestamp.
+    if(bolt&&bolt.age>=bolt.delay&&bolt.age<bolt.delay+.59&&
+      (this.thunderId!==bolt.id||this.thunderSeed!==g.seedInt)){
+      this.thunderId=bolt.id;this.thunderSeed=g.seedInt
+      const pan=Math.sin(bolt.bearing-g.camYaw)*.79
+      const amp=(1.12-bolt.delay*.085)*air.storm*(.28+.72*shelter)*(1-.83*above)
+      this.tone(1300,106,.53*amp,.52,'noise',0,pan)
+      this.tone(349,67,1.43*amp,3.91,'noise',.1,pan*.5)
+      this.tone(72,38,.205*amp,2.56,'sine',.087,pan*.26)
+      this.tone(269,83,.727*amp,3.33,'noise',.71,-pan*.46)
+    }
     target(this.engine.gain,playing&&g.driving?.084:0)
     target(this.engine.osc.frequency,44+(g?.speed||0)*4.8)
     target(this.engine.filter,144+(g?.speed||0)*24)
@@ -124,9 +168,13 @@ export class Sound{
     if(playing&&g.health<34&&t>this.pulse){
       this.pulse=t+.87;this.tone(88,41,.28,.23);this.tone(77,38,.21,.28,'sine',.16)
     }
-    if(t>this.bird&&playing&&!g.room&&!g.dark){
+    const nearGround=!g?.flight||g.flight.y<(air?.elevation??0)+163
+    if(t>this.bird&&playing&&nearGround&&!g.room&&!g.dark&&air.rain+air.snow<.17){
       this.bird=t+13+Math.random()*17
       for(let i=0;i<2;i++)this.tone(630,291,.029,.43,'triangle',i*.54,.71)
+    }else if(t>this.bird&&playing&&nearGround&&!g.room&&g.dark&&air.degrees>12&&air.rain<.08){
+      this.bird=t+5+Math.random()*9
+      for(let i=0;i<5;i++)this.tone(3130,2872,.0051,.105,'sine',i*.139,-.6)
     }
   }
 }

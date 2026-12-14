@@ -4,6 +4,7 @@ import {inWell,stairCamera} from './stairs.js'
 import {roomBatch} from './interior.js'
 import {geometry} from './actors.js'
 import {PulseFX} from './pulse.js'
+import {Impact,contactKick} from './impact.js'
 import {companionPose} from './partner.js'
 import {Survivor,outfits} from './survivor.js'
 import {Crowd} from './crowd.js'
@@ -18,6 +19,7 @@ import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
 import {Gear} from './gear.js'
 import * as GLSL from './shaders.js'
+import {weatherUniforms,applyWeather,LampHalos,shelterMask} from './weather.js'
 
 const V3=THREE.Vector3,V2=THREE.Vector2,V4=THREE.Vector4,M4=THREE.Matrix4
 const U=value=>({value})
@@ -116,6 +118,7 @@ export class View {
     this.bodyPass=target(4,4,true)
     this.reflect=target(4,4)
     this.uniforms={
+      ...weatherUniforms(),
       book:U(null),poses:U(null),cloud:U(noiseTexture()),flight:U(0),loadedSectors:U(0),time:U(0),day:U(1),rain:U(0),snow:U(0),powder:U(0),screenHeight:U(0),wet:U(.8),fog:U(.008),
       sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
       roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.roomDepth.depthTexture),
@@ -123,7 +126,7 @@ export class View {
       beams:U(new V4()),beamDirection:U(new V3()),
       lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),quality:U(1),signs:U(null),drawLimit:U(230),
       inWater:U(0),actorDepth:U(this.bodyPass.depthTexture),actorColor:U(this.bodyPass.texture),reveal:U(new V3()),
-      mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),dusk:U(.64),
+      mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),
       wakes:U(Array.from({length:9},()=>new V4())),
       tyres:U(Array.from({length:8},()=>new V4())),
       soles:U(Array.from({length:12},()=>new V4(0,0,0,0))),pools:U(Array.from({length:6},()=>new V4(0,0,0,0)))
@@ -155,17 +158,18 @@ export class View {
     this.gear=new Gear()
     this.scenery=new Scenery()
     this.pulse=new PulseFX(this)
+    this.impact=new Impact(this)
     this.doorGeo=[makeDoor(false,0x7e6853),makeDoor(false,0x435751),makeDoor(true,0x576061)]
     this.interiors=new Map()
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
     this.start=performance.now();this.particles=this.makeWeather();this.traces=new Traces(this)
+    this.halos=new LampHalos(this.uniforms)
+    this.scene.add(this.halos)
     this.resize()
   }
   async init(name,companion){
     if(!Object.hasOwn(outfits,name))name='hiker'
-    const plate=this.uniforms.plate??=U(null)
-    const sky=plate.value||new THREE.TextureLoader().loadAsync(GAME_FILES.images.sky)
     const surface=this.uniforms.book.value||loadTextures()
     const crowd=this.crowd.init(this)
     const fleet=this.fleet.init(this)
@@ -186,8 +190,6 @@ export class View {
       }
     }
     this.uniforms.book.value=await surface
-    plate.value=await sky
-    this.sky.material.uniforms.plate=plate
     await Promise.all([crowd,fleet,gear,scenery])
   }
   material(extra={},terrain=false){
@@ -215,7 +217,7 @@ export class View {
   makeWeather(){
     const r=random(53716)
     const g=new THREE.BufferGeometry(),pos=[],meta=[]
-    for(let i=0;i<1600;i++){
+    for(let i=0;i<3456;i++){
       const x=r(-16,16),z=r(-16,16),y=r(0,16),v=r()
       for(let j=0;j<2;j++){
         pos.push(x,y,z);meta.push(v,j,i<216?1:0)
@@ -225,8 +227,9 @@ export class View {
     g.setAttribute('drop',new THREE.Float32BufferAttribute(meta,3))
     const m=new THREE.ShaderMaterial({uniforms:{...this.uniforms},transparent:true,depthWrite:false,
       vertexShader:`
-      uniform float time,rain,snow;
-      uniform vec2 shift;
+      uniform float time,rain,snow,day,flash,storm,flight;
+      uniform vec2 shift,windVelocity,windOffset;
+      ${shelterMask}
       attribute vec3 drop;
       varying vec4 color;
       void main(){
@@ -234,14 +237,18 @@ export class View {
         vec3 p=position;
         bool leaf=drop.z>.5;
         p.y-=time*(leaf?.74+h*.62:13.+h*4.);
-        p.x+=time*(leaf?.96:2.21);
+        p.xz+=windOffset*(leaf?.25:.5);
         if(leaf){p.z+=cos(h*73.+time*2.)*.72;p.x+=sin(time*1.4+h*23.)*.83;}
         p.xz-=shift;
         p=mod(p-cameraPosition,vec3(32.,16.,32.))-vec3(16.,5.,16.)+cameraPosition;
+        float outside=exposed(p);
         p.y+=a*(leaf?.047:.35);
-        p.x-=a*(leaf?sin(time*7.+h)*.067:.058);
-        float near=1.-smoothstep(10.,16.,distance(p,cameraPosition));
-        color=leaf?vec4(1.,.69,.31,near*.75*(1.-rain)):vec4(.78,.86,.91,.36*near*max(.0,rain-snow));
+        p.xz-=a*windVelocity*(leaf?.008:.0121);
+        p.x-=a*(leaf?sin(time*7.+h)*.067:.0);
+        float near=outside*(1.-smoothstep(9.,16.,distance(p,cameraPosition)));
+        float lit=.42+.58*day+.43*flash;
+        color=leaf?vec4(vec3(1.,.69,.31)*lit,near*.75*(1.-rain)*step(flight,.1)):
+          vec4(vec3(.793,.88,.93)*lit,(.421+.126*storm)*near*max(.0,rain-snow));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,fragmentShader:`varying vec4 color;void main(){gl_FragColor=color;}`})
     const particles=new THREE.LineSegments(g,m);particles.frustumCulled=false
@@ -389,6 +396,9 @@ export class View {
   }
   sync(g,dt){
     const p=g.p,q=this.quality,origin=this.origin=[tile(p[0])*SIZE,tile(p[1])*SIZE],u=this.uniforms
+    applyWeather(u,g,origin,this.settings)
+    const showers=Math.max(0,u.rain.value-u.snow.value)
+    this.particles.geometry.setDrawRange(0,2*(216+Math.ceil(showers*[953,2185,3240][q])))
     u.flight.value=g.flight?(this.skylineMaterial.uniforms.chart.value?2:1):0
     u.loadedSectors.value=0
     u.shift.value.set(origin[0]%1024,origin[1]%1024)
@@ -473,6 +483,7 @@ export class View {
     for(const [id,a] of this.objects)if(!keep.has(id)){
       a.removeFromParent();a.geometry.dispose();this.objects.delete(id)
     }
+    this.halos.sync(this.tiles,p,origin)
     this.roomDetails(g,lights)
     this.scenery.sync(this,g)
     lights.sort((a,b)=>dist2(p,a.p)-dist2(p,b.p))
@@ -496,11 +507,12 @@ export class View {
       const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
       g.aim={p:g.p,y:g.flight.y,axis:axis.toArray()}
       this.uniforms.lightOn.value=g.torch?1:0
-      this.particles.visible=false
+      this.particles.visible=this.uniforms.rain.value-this.uniforms.snow.value>.033
       return
     }
     const moving=g.speed>.1,driving=!!g.driving,room=g.room
-    const focus=this.screen.focus.value=g.photo?0:decay(this.screen.focus.value,g.focus?1:0,13,dt)
+    const closeGuard=!g.equip.pulse&&(g.horde.nearest<4.7||g.melee.readyUntil>g.time)
+    const focus=this.screen.focus.value=g.photo?0:decay(this.screen.focus.value,g.focus?(closeGuard?.476:1):0,13,dt)
     const close=driving||room||g.focus?0:clamp(((g.horde.pressure||0)-3)/14)
     this.pressure=decay(this.pressure,close,close>this.pressure?3.3:1.87,dt)
     const lift=this.pressure*(1-focus)
@@ -544,6 +556,7 @@ export class View {
     const cam=this.cam
     this.pos(loc,smoothY+high*k+bob,cam.position)
     cam.rotation.set(-pitch,-h,0,'YXZ')
+    if(this.settings.motion)contactKick(g,cam)
     cam.fov=g.photo?g.photo.fov:decay(cam.fov,this.settings.fov+(driving?6:g.speed>4?3:0)-15*focus,12,dt)
     const lensParams=this.screen.portraitLens.value
     lensParams.set(Math.max(.41,this.camDistance-.135),g.photo?g.photo.blur*.01:0)
@@ -581,35 +594,16 @@ export class View {
         vehicle.p[1]-this.origin[1]+2.07*vehicle.u[1],1)
       this.uniforms.beamDirection.value.set(vehicle.u[0],vehicle.pitch-.047,vehicle.u[1]).normalize()
     }
-    this.particles.visible=!room
+    this.particles.visible=!room||this.uniforms.rain.value-this.uniforms.snow.value>.033
   }
   atmosphere(g){
-    const u=this.uniforms,minutes=g.clock%1440
-    const arc=(minutes-365)*Math.PI/730
-    const elev=Math.sin(arc)*.81
-    const day=u.day.value=clamp((elev+.123)*3.46)
-    const yaw=g.skyYaw+(minutes-494)*.0038
-    const dir3=u.sun.value
-    dir3.set(Math.sin(yaw),Math.max(.11,Math.abs(elev)),-Math.cos(yaw)).normalize()
-    const storm=Math.min(1,g.rain+g.snow)
-    u.snow.value=g.snow;u.powder.value=g.packSnow
-    u.wet.value=g.wet;u.rain.value=storm;u.time.value=g.time
-    const noon=clamp((elev-.4)*2.38)
-    u.horizon.value.copy(rgb(0x394c69)).lerp(rgb(0xffac60),day).lerp(rgb(0xf9d9a7),noon).lerp(rgb(0xafb4ba),storm*.74*day)
-    u.zenith.value.copy(rgb(0x07152b)).lerp(rgb(0x084871),day).lerp(rgb(0x294468),storm*.76*day)
-    u.tintSun.value.copy(rgb(0xff8d39)).lerp(rgb(0xffe4a0),clamp(elev*.96+storm*.34))
-    if(day<.16)u.tintSun.value.copy(rgb(0x6b92b3))
-    u.fog.value=.0041+storm*.0048+(1-day)*.0047+(g.weather==='Mist'?.0052:0)
-    const frost=clamp(g.snow+g.packSnow*.23)
-    if(frost>.02){
-      u.horizon.value.lerp(rgb(0xbcc9d4),frost*day)
-      u.tintSun.value.lerp(rgb(0xdfe9f6),frost*.69*day)
-      u.zenith.value.lerp(rgb(0x657d95),frost*.94*day)
-      u.fog.value-=.0017*g.snow
+    const u=this.uniforms
+    const visibility=clamp(this.uniforms.lampAxis.value.dot(u.sun.value))*u.directSun.value
+    if(visibility>.001){
+      const sun=u.sun.value.clone().multiplyScalar(130).add(this.cam.position).project(this.cam)
+      this.screen.sunScreen.value.set(sun.x*.5+.5,sun.y*.5+.5)
     }
-    const sun=dir3.clone().multiplyScalar(130).add(this.cam.position).project(this.cam)
-    this.screen.sunScreen.value.set(sun.x*.5+.5,sun.y*.5+.5)
-    this.screen.sunFacing.value=day*(1-storm)*clamp(this.uniforms.lampAxis.value.dot(dir3))
+    this.screen.sunFacing.value=visibility
     this.screen.boost.value=this.settings.brightness
     this.screen.damage.value=g.damage||0;this.screen.lowLife.value=clamp(1-g.health/39)
   }
@@ -621,10 +615,11 @@ export class View {
     this.camera(g,dt)
     this.gear.sync(this,g)
     this.pulse.update(this,g)
+    this.impact.update(this,g)
     this.atmosphere(g)
     this.traces.draw(this,g)
     if(g.photo&&g.torch&&g.photo.game.aim)u.lampAxis.value.fromArray(g.photo.game.aim.axis)
-    if(q>0&&u.day.value>.036){
+    if(q>0&&u.directSun.value>.012){
       const anchor=this.pos(g.p,g.flight&&g.space.get(g.p)?g.space.height(g.p):g.y)
       const l=this.lightCam
       l.position.copy(anchor).addScaledVector(u.sun.value,145)

@@ -104,4 +104,58 @@ kbd{background:#071c2ad6;color:#ffda90;border:1px solid #e7a45f99;border-radius:
 }
 @media(max-width:820px){#objective{padding:4px 7px}#time .tiny{font-size:11px}}
 @media(max-width:620px){#intro h2{font-size:28px}#objective b{font-size:18px}}
+.painted{display:inline-block;width:34px;aspect-ratio:1;flex:none;background-repeat:no-repeat;vertical-align:middle;pointer-events:none}
+.slot .painted{width:69%;transform:skew(3deg);filter:drop-shadow(1px 2px 1px #0a121b)}
+.slot em,.slot b{z-index:1;color:#ffde92;text-shadow:-1px -1px #0d171e,1px 1px #0d171e,-1px 1px #0d171e,1px -1px #0d171e}
+.item .painted{filter:drop-shadow(1px 1px 1px #020f14)}
+.itemInfo{background:linear-gradient(120deg,#153647c9,#07212e8c);border-color:#fac57433}
+.itemInfo .painted{width:clamp(70px,13vh,139px);margin-bottom:12px;filter:drop-shadow(2px 3px 5px #061420a6)}
+.item b,.item small{color:var(--warm)}
+.item{min-height:51px;padding-block:7px}
+.item.chosen{background:linear-gradient(90deg,#9c311dbe,#ae3f15a8);border-color:var(--warm)}
+@media(max-height:610px){.itemInfo .painted{width:61px;margin-bottom:8px}}
+.skyTools{position:absolute;right:4%;top:calc(5% + 79px);display:grid;justify-items:end;gap:6px;z-index:1;cursor:auto}
+#skyToggle{font:20px var(--credit);letter-spacing:.05em;min-height:39px;background:#061e2be8;padding:6px 13px;border:1px solid #f6b65080}
+#skyToggle:hover,#skyToggle[aria-expanded="true"]{color:#fff1ca;background:#93291e}
+.skyForm{width:min(333px,92vw);padding:15px;background:linear-gradient(155deg,#0e3347f2,#041420f5 87%);border:1px solid #f6b65096;display:grid;gap:12px;max-height:calc(90vh - 218px);overflow:auto;box-shadow:0 4px 18px #0003}
+.skyForm output{font:400 24px/1 var(--credit);color:#ffe2a4;letter-spacing:.052em}
+.skyForm .square{height:29px;width:29px}
+.skyForm .split{align-items:center}
+.clockDial input{width:100%;margin:0;accent-color:#ffca69;display:block}
+.clockDial{background:linear-gradient(90deg,#162036,#56849b 18%,#ff8e43 26%,#e8b05f 31%,#4399c0 45%,#4088aa 57%,#f3b261 70%,#df4528 79%,#233554 88%,#162036);padding:3px}
+.sunPresets{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.sunPresets button{font:500 16px/1 Barlow;color:#ffe4b8;background:#051721dd;padding:8px 3px;border:1px solid #fbc5743a;display:grid;justify-items:center;gap:5px;cursor:pointer}
+.sunPresets button:hover,.sunPresets [aria-pressed="true"]{border-color:var(--warm);background:#a93822;color:var(--paper)}
+.skyList{grid-template-columns:repeat(4,1fr)}
+.skyList button:first-child{grid-column:span 2}
+.rateSelect{display:flex;justify-content:space-between;align-items:center}
+.rateSelect select{font:500 17px Barlow;background:#071e2b;color:#ffe6bb;padding:5px 13px;border:1px solid #ffdfb84d}
+.skyForm .primary{justify-content:center;font-size:21px;min-height:39px}
+#photo:has(.photoFocus[hidden]) .skyTools{top:5%}
+@media(max-width:760px),(max-height:622px){
+  .skyTools{top:3%;right:2%}
+  .skyForm{max-height:calc(92vh - 120px);gap:7px}
+  .photoFocus{top:auto;bottom:26%}
+  .photoTitle span:not(#shotTime){display:none}
+  #photo:has(#skyForm:not([hidden])) .photoFocus{visibility:hidden}
+}
+@media(max-width:480px){
+ .photoTitle .tiny{font-size:11px}
+ #skyToggle{width:132px;font-size:17px;letter-spacing:.01em;padding:4px 9px;gap:7px}
+}
+.rateBadge{font:400 16px var(--credit);margin-right:11px;color:#ffce70;letter-spacing:.08em;vertical-align:middle}
+#reticle.guard:after,#reticle.guarded:after,#reticle.counter:after{content:"";position:absolute;top:50%;left:50%;width:23px;height:22px;border:2px solid transparent;border-inline-color:#ffdfa3;transform:translate(-50%,-50%);border-radius:50%;filter:drop-shadow(1px 1px 2px #0c161b)}
+#reticle.guarded:after{border-color:white;border-bottom-color:transparent}
+#reticle.counter:after{border-inline-color:#99f6f3;width:32px;height:28px}
+#reticle.struck:after,#reticle.struck:before{content:"";background:linear-gradient(90deg,currentColor 27%,transparent 28%, transparent 72%,currentColor 73%);width:25px;height:2px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(45deg);filter:drop-shadow(1px 1px 1px #0c161b)}
+#reticle.struck:before{transform:translate(-50%,-50%) rotate(-45deg)}
+#reticle.down{color:#ff8548}
+#prompts .parry{letter-spacing:.08em;font:400 24px var(--credit);color:#bafcfe;border-color:#77dce1}
+#prompts .parry kbd{background:#c9f3ee}
 
+/* A screenshot in flight has the seed, atlas metres and true eye altitude. */
+#objective:has(.flightFix){max-width:min(42vw,525px);background:linear-gradient(97deg,#041626d9,#06172299 64%,transparent);padding-right:clamp(16px,2vw,45px)}
+.flightFix{margin-top:7px;display:grid;grid-template-columns:repeat(2,max-content);gap:3px 16px;font:500 clamp(11px,.88vw,17px)/1.24 Mono,monospace;letter-spacing:0;text-transform:none;color:#fffbec;font-variant-numeric:tabular-nums}
+.flightFix i{font:600 1em Barlow,sans-serif;letter-spacing:.055em;color:#ffcb72}
+.flightFix span:last-child{grid-column:1/-1;max-width:min(36vw,470px);overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:780px){.flightFix{gap:2px 9px;font-size:10px}#objective:has(.flightFix){max-width:62vw}.flightFix span:last-child{max-width:50vw}#hud:has(.flightFix) #compass{top:116px}}

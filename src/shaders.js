@@ -1,10 +1,11 @@
 import {deformFace,facialDetail,jacketMask} from './expression.js'
+import {atmosphere,dome} from './sky.js'
 // Everything up to the display pass is in a shared, art-directed colour space.
 // Unlit albedos, film response, twilight and fog are tuned together.
 const globals=`
 uniform highp sampler2DArray book;
 uniform sampler2D cloud;
-uniform float time, day, rain, wet, fog, lightOn, drawLimit, dusk, powder, flight;
+uniform float time, day, rain, snow, wet, fog, lightOn, drawLimit, powder, flight;
 uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
 uniform vec2 shift;
 uniform int loadedSectors;
@@ -21,10 +22,6 @@ uniform vec4 roomLamp,roomExtent;
 uniform vec2 shadowStep;
 uniform int quality;
 float sat(float v){return clamp(v,0.,1.);}
-// Ground detail and the distant mesh share an atmosphere in flight.
-float airVisibility(float range,float d){
- return exp(-range*(.00072+rain*.0004)-min(d,8000.)*.000094);
-}
 // Both flight passes use the same screen-door pattern. Keep one coverage
 // bit per 128 m sector, so the distance mesh also covers worker latency.
 bool fullDetail(vec3 p){
@@ -55,11 +52,7 @@ float fbm(vec2 p){
  n+=noise2(p*2.17)*.0625;
  return n;
 }
-vec3 skyBase(vec3 r){
- float s=sat(dot(r,sun));
- float h=pow(sat(r.y+.015),.51);
- return mix(horizon,zenith,h)+tintSun*(pow(s,8.)*.13+pow(s,65.)*.22)*day;
-}
+${atmosphere}
 `
 export const horizonVertex=`
 attribute vec4 tone;
@@ -94,8 +87,7 @@ void main(){
  if(flight>1.5){
    if((built||canopy)&&fullDetail(worldPos))discard;
  }else if(range<drawLimit*(built?.88:.68)&&(flight<.5||built))discard;
- float facing=pow(sat(dot(ray,sun)),9.);
- vec3 air=horizon*.94+tintSun*facing*(.236*day);
+ vec3 air=airColor(ray);
  vec2 p=worldPos.xz+shift;
  float brightness=sat(dot(n,sun));
  vec3 base=groundColor;
@@ -138,13 +130,12 @@ void main(){
    }
    base*=.6+field*.86;
  }
- float cloudShade=smoothstep(.33,.67,fbm(p*.00094+time*.0021));
- float sunlit=brightness*(1.-cloudShade*.5);
- vec3 col=base*(vec3(.17,.261,.34)+day*(vec3(.401,.409,.4)+sunlit*tintSun*.79));
+ float sunlit=brightness*cloudShadow(worldPos)*directSun;
+ vec3 col=base*(vec3(.17,.261,.34)+day*vec3(.401,.409,.4)+sunlit*tintSun*.79+vec3(.19,.36,.53)*flash);
  if(water>.32&&!built&&!canopy){
    vec3 rd=reflect(ray,vec3(0.,1.,0.));
    float glitter=pow(sat(dot(rd,sun)),97.);
-   col=mix(col,skyBase(rd)*.81,sat(.77-abs(rd.y)))+glitter*day*vec3(.52,.37,.18);
+   col=mix(col,skyBase(rd)*.81,sat(.77-abs(rd.y)))+glitter*directSun*vec3(.52,.37,.18);
  }
  float weather=clamp(.0054/fog,.23,1.);
  float visibility=(.49*exp(-range*.00094)+.061)*weather*weather;
@@ -153,8 +144,7 @@ void main(){
  visibility*=smoothstep(drawLimit*.68,drawLimit*1.32,range);
  if(flight>.5)visibility=airVisibility(range,d)*(1.-smoothstep(3750.,5000.,range));
  col=mix(air,col,visibility*backdrop);
- col+=tintSun*pow(sat(dot(ray,sun)),33.)*.136*day;
- gl_FragColor=vec4(col,1.);
+ gl_FragColor=vec4(aerialClouds(col,worldPos),1.);
 }
 `
 export const skyVertex=`
@@ -164,45 +154,7 @@ void main(){
  gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww;
 }
 `
-export const skyFragment=globals+`
-varying vec3 vRay;
-uniform sampler2D plate;
-void main(){
- vec3 r=normalize(vRay);
- float h=max(.003,r.y);
- float s=sat(dot(r,sun));
- vec3 col=skyBase(r);
- // The painted sky wraps a full hemisphere. Opposite azimuths share
- // the same edge at each join, and only the sun's bearing sets the UV.
- vec2 a0=normalize(sun.xz);
- float bearing=atan(a0.x*r.z-a0.y*r.x,dot(a0,r.xz))*.31830989;
- float u=1.-abs(mod(bearing+.5,2.)-1.);
- float v=asin(sat(h))*1.13;
- vec3 painting=texture(plate,vec2(u,clamp(v+.036,.01,.99))).rgb;
- float blueHour=dot(painting,vec3(.27,.64,.09));
- vec3 night=vec3(.021,.041,.109)+vec3(.197,.328,.49)*pow(blueHour,1.64);
- float noon=smoothstep(.51,.82,sun.y);
- vec3 midday=vec3(.056,.319,.48)+vec3(.93,.77,.55)*blueHour;
- vec3 sky=mix(painting,midday,noon*.62);
- sky=mix(sky,vec3(.151,.223,.336)+vec3(.56,.539,.393)*blueHour,rain*.58);
- col=mix(col,mix(night,sky,day),smoothstep(.0,.118,h)*(1.-smoothstep(.84,1.24,v)));
- vec2 p=r.xz/(h+.115)*1.72+vec2(time*.005,time*.003);
- float cloudiness=fbm(p)*.82+.18*fbm(p*3.55);
- float size=.52-.095*rain;
- float a=smoothstep(size-.12,size+.12,cloudiness)*smoothstep(-.05,.16,r.y);
- float lining=(1.-smoothstep(-.08,.1,cloudiness-size))*.36;
- vec3 vapor=mix(horizon,zenith,.36)*(.78+lining+pow(s,15.)*.31);
- col=mix(col,vapor,a*(.087+.325*rain));
- float sunHalo=pow(s,66.)*.22+pow(s,12.)*.105;
- float disk=smoothstep(.99762,.99798,s);
- col=mix(col,vec3(1.,.974,.689),disk*day*(1.-rain*a*.77));
- col+=tintSun*(sunHalo+.36*pow(s,276.))*day*(1.-.75*a);
- float stars=step(.99905,hash2(floor(r.xz/(h+.45)*910.)));
- col+=vec3(stars*.64*sat(1.-day*2.)*h*(1.-a));
- col+=vec3(.81,.86,.9)*(smoothstep(.99979,.99986,s)+.21*pow(s,340.))*(1.-day)*(1.-a);
- gl_FragColor=vec4(mix(horizon,col,smoothstep(-.11,.05,r.y)),1.);
-}
-`
+export const skyFragment=globals+dome
 
 export const fingers=`
  attribute vec4 fingerArc;
@@ -236,6 +188,9 @@ attribute vec2 surfaceData;
  ${deformFace}
  attribute vec4 wearRegion;
  attribute vec3 gripDelta,gripNormal;
+ attribute vec3 fistDelta;
+ attribute vec4 fistNormal;
+ uniform float fist;
  ${fingers}
  varying vec4 clothing;
  varying vec3 weave;
@@ -245,6 +200,7 @@ varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
 uniform float time;
+uniform vec2 windVelocity;
 #include <skinning_pars_vertex>
 #ifdef USE_INSTANCING
  uniform highp sampler2D poses;
@@ -277,6 +233,11 @@ void main(){
  #ifdef SURVIVOR
    expressions(transformed);
    bendFingers(transformed,objectNormal);
+   float closed=fist*fistNormal.w;
+   if(closed>.001){
+     transformed=mix(transformed,position+fistDelta,closed);
+     objectNormal=normalize(mix(objectNormal,fistNormal.xyz,closed));
+   }
    transformed+=gripDelta*gripStrength;
    objectNormal=normalize(objectNormal+gripNormal*gripStrength);
    weave=position;
@@ -369,8 +330,8 @@ void main(){
  vn=mat3(modelMatrix)*objectNormal;
  if(matID==14||matID==16){
    float h=st.y*(matID==14?.089:.041);
-   p.x+=h*(sin(p.x*.45+p.z*.38+time*1.64)+.63*sin(p.y*2.7+time*2.31));
-   p.z+=h*.65*cos(time*1.35+p.z*.59);
+   float sway=sin(p.x*.45+p.z*.38+time*1.64)+.63*sin(p.y*2.7+time*2.31);
+   p.xz+=h*(vec2(sway,.65*cos(time*1.35+p.z*.59))+windVelocity*(.106+.045*sway));
  }
  vp=p.xyz;
  gl_Position=projectionMatrix*viewMatrix*p;
@@ -384,6 +345,7 @@ void main(){
  if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44)discard;
  if((matID==14||matID==16||matID==17)&&texture(book,vec3(st,float(matID))).a<.44)discard;
  if(matID==51&&abs(fract(st.x)-.5)>.36)discard;
+ if(matID==58||matID==59||matID==60)discard;
  gl_FragColor=vec4(1.);
 }
 `
@@ -464,7 +426,7 @@ uniform sampler2D signs;
  uniform float mirrorOn;
 #endif
 float visShadow(vec3 n) {
- if(quality<1||day<.04)return 1.;
+ if(quality<1||directSun<.012)return 1.;
  vec4 l=lightMatrix*vec4(vp+n*.048,1.);
  vec3 p=l.xyz*.5+.5;
  float band=max(abs(p.x-.5),abs(p.y-.5))*2.;
@@ -512,7 +474,7 @@ void main(){
  float spec=0.,shine=0.,emissive=0.,ao=1.,opacity=1.;
  bool foliage=false;
  vec2 worldXZ=vp.xz+shift;
- float shadow=visShadow(n);
+ float shadow=visShadow(n)*cloudShadow(vp);
  vec3 reflections=vec3(0.);
  float reflectivity=0.;
 #ifdef TERRAIN
@@ -581,9 +543,28 @@ void main(){
    if(m==10)albedo*=.97+.21*sin(uv.x*4.1);
    if(m==9)albedo*=.79;
  }
- float paint=mask.b*smoothstep(.1,.46,noise2(uv*5.8)+.15);
- albedo=mix(albedo,vec3(.74,.71,.58),paint);
+ float marking=(mask.b-128./255.)*2.;
+ if(abs(marking)>.012){
+   float chip=noise2(uv*7.8)*.673+noise2(uv*32.)*.327;
+   float paint=abs(marking)*(.267+.733*smoothstep(.234,.5,chip));
+   vec3 ink=marking>0.?vec3(1.,.694,.193):vec3(.934,.904,.762);
+   albedo=mix(albedo,ink,paint);
+   reflectivity*=1.-paint*.39;
+ }
  if(reflectivity>.006){
+   // Impact rings only disturb puddles and open water. The field is
+   // world-locked, even when the renderer origin moves by a sector.
+   if(quality>0&&d<32.&&rain>snow+.028){
+     vec2 cell=uv*3.;
+     float id=hash2(floor(cell));
+     float phase=fract(time*1.53+id);
+     vec2 local=fract(cell)-.5;
+     float radius=length(local);
+     float ring=1.-smoothstep(.0,.104,abs(radius-.457*phase));
+     float amplitude=ring*(1.-phase)*(rain-snow)*(1.-smoothstep(17.,32.,d))*step(.156,id);
+     n=normalize(n+vec3(local.x,.0,local.y)*amplitude*.389);
+     albedo+=vec3(.136,.178,.194)*amplitude;
+   }
    vec3 rr=reflect(ray,n);
    reflections=skyBase(rr)*.84;
    if(mirrorOn>.5){
@@ -704,6 +685,30 @@ void main(){
    float streak=tex(12,st*vec2(1.62,.211)).g;
    albedo*=.451+.743*oil+streak*.514+fold*.47-rib*.33;
    spec=.139+.18*wet;shine=.092;
+ }else if(m==58||m==59||m==60){
+   vec2 q=st-.5;
+   float grit=tex(5,st).r;
+   if(m==58){
+     vec2 uv=abs(q);
+     float frame=max(uv.x,uv.y);
+     float slots=abs(fract(st.x*10.)-.5);
+     float gap=(1.-smoothstep(.274,.326,slots))*step(frame,.429)*step(.054,uv.y);
+     albedo*=mix(.51+grit*1.52,.14,gap);
+     albedo+=vec3(.113)*step(.139,slots)*step(slots,.226);
+   }else if(m==59){
+     float len=length(q);
+     if(len>.496)discard;
+     vec2 s=vec2(q.x+q.y,q.x-q.y)*13.;
+     vec2 diamond=abs(fract(s)-.5);
+     float dimple=smoothstep(.302,.488,max(diamond.x,diamond.y));
+     float rings=step(.351,len)*(1.-step(.366,len))+step(.439,len)*(1.-step(.46,len));
+     albedo*=.736+grit*1.02-.45*dimple*step(len,.406)-rings*.704;
+     albedo+=vec3(.069)*step(.4,len)*step(len,.417);
+   }else{
+     if(max(abs(q.x),abs(q.y))>.453+grit*.14)discard;
+     albedo*=.409+.89*tex(28,st).g+.367*grit;
+   }
+   spec=.23+.22*wet;shine=.064+.15*wet;
  }else if(m==54){
    float edge=min(st.x,1.-st.x);
    float board=smoothstep(.074,.093,edge)*smoothstep(.044,.052,min(st.y,1.-st.y));
@@ -867,7 +872,11 @@ void main(){
    #endif
    #ifndef DISTANT
     vec3 body=texture(vehiclePaint,st).rgb;
-    albedo=body*mix(vec3(1.),vc,.46+vehicle*.34);
+    // Leave glass and chrome highlights intact. Preserve rust while
+    // making faded enamel and intact paint distinct between cars.
+    float enamel=smoothstep(.158,.49,max(body.g,body.r))*(1.-smoothstep(.68,.9,min(body.b,body.r)));
+    vec3 lacquer=mix(body,vec3(dot(body,vec3(.34,.51,.15))),enamel*.36);
+    albedo=lacquer*mix(vec3(1.),vc,.39+enamel*(.493+vehicle*.096));
    #endif
    float glass=smoothstep(.82,1.07,rest.y)*(1.-smoothstep(.23,.49,albedo.r))*step(.7,1.-abs(n.y)*.5);
    spec=.08+.31*glass+.13*vehicle;
@@ -1025,10 +1034,12 @@ void main(){
  float hemi=sat(n.y*.46+.55);
  vec3 shade=mix(vec3(.424,.366,.411),vec3(.69,.803,.92),hemi);
  vec3 light=mix(vec3(.138,.238,.362)*(.72+.44*hemi),shade,day);
+ light+=vec3(.083,.126,.191)*moonlight*(.38+.62*sat(dot(n,moon)));
+ light+=vec3(.318,.492,.642)*flash*(.28+.72*hemi);
  // Broad shapes of warm key light over a blue fill, with a narrower
  // painted transition on a turning cheek or fold of fabric.
  float keyLight=mix(diffuse,smoothstep(.03,.59,diffuse)*(.61+.39*diffuse),.39);
- vec3 incident=tintSun*keyLight*shadow*(1.054-rain*.528)*day;
+ vec3 incident=tintSun*keyLight*shadow*.967*directSun;
  if(roomLamp.w>.5&&abs(vp.y-roomLamp.y+.925)<1.55){
    vec2 inside=min(vp.xz-roomExtent.xy,roomExtent.zw-vp.xz);
    float room=smoothstep(-.35,.13,min(inside.x,inside.y));
@@ -1046,17 +1057,19 @@ void main(){
  }
  #ifdef SURVIVOR
    // Keep warm rims while preserving the albedo of skin in direct light.
-   incident*=mix(vec3(.76,.81,.91),vec3(.54,.645,.69),smoothstep(1.42,1.58,weave.y));
+   incident*=mix(vec3(.748,.802,.876),vec3(.493,.627,.73),smoothstep(1.42,1.58,weave.y));
+   light+=vec3(.069,.081,.092)*(.52+.48*moonlight)*(1.-diffuse*directSun);
  #endif
- if(foliage)incident+=tintSun*shadow*pow(sat(dot(ray,sun)),3.)*day*.581;
+ if(foliage)incident+=tintSun*shadow*pow(sat(dot(ray,sun)),3.)*directSun*.581;
  vec3 col=albedo*(light+incident)*ao;
- col+=tintSun*pow(sat(dot(reflected,sun)),mix(22.,94.,spec))*shadow*spec*day;
+ col+=tintSun*pow(sat(dot(reflected,sun)),mix(22.,94.,spec))*shadow*spec*directSun;
+ col+=vec3(.271,.414,.62)*pow(sat(dot(reflected,moon)),44.)*spec*moonlight;
  col+=skyBase(reflected)*shine*(.24+fresnel*.7)*sat(reflected.y+.46);
  col=mix(col,reflections,clamp(reflectivity,.0,.94));
  if(emissive>0.)col=albedo*emissive;
  #if defined(SURVIVOR) || defined(INFECTED) || defined(GEAR)
  float grazing=pow(1.-sat(dot(n,-ray)),3.05);
- vec3 edgeLight=mix(vec3(.056,.194,.227),tintSun*.602,day*sat(dot(n,sun)+.42));
+ vec3 edgeLight=mix(vec3(.056,.194,.227),tintSun*.51,day*sat(dot(n,sun)+.42));
  col+=grazing*edgeLight;
  #ifdef SURVIVOR
  col+=vec3(.162,.058,.018)*smoothstep(.44,.8,grazing)*day;
@@ -1081,16 +1094,22 @@ void main(){
    for(int j=0;j<6;j++){
      vec3 v=pools[j].xyz-vp;
      float fall=sat(1.-dot(v,v)*.0094);
-     col+=albedo*vec3(1.4,.79,.32)*(fall*fall*pools[j].w)*(.35+.65*sat(dot(n,normalize(v))));
+     if(fall>0.&&pools[j].w>.0){
+       vec3 dir=v*inversesqrt(max(.00001,dot(v,v)));
+       col+=albedo*vec3(1.4,.79,.32)*(fall*fall*pools[j].w)*(.35+.65*sat(dot(n,dir)));
+       #ifdef TERRAIN
+         float wetGlint=smoothstep(.893,.998,dot(reflected,dir));
+         col+=vec3(.867,.489,.189)*(fall*pools[j].w*wetGlint*wetGlint*reflectivity);
+       #endif
+     }
    }
  }
  float horizontal=length(vp.xz-cameraPosition.xz);
  float depthFog=flight>.5?1.-airVisibility(horizontal,d):1.-exp(-d*fog*(.78+.0033*d));
- float facing=pow(sat(dot(ray,sun)),9.);
- vec3 air=horizon*.94+tintSun*(facing*.236*day);
+ vec3 air=airColor(ray);
  float haze=flight>.5?0.:smoothstep(drawLimit*.67,drawLimit,d);
  col=mix(col,air,max(depthFog,haze));
- col+=tintSun*pow(sat(dot(ray,sun)),33.)*.089*(.54+depthFog)*day;
+ col=aerialClouds(col,vp);
  #ifdef TERRAIN
  if(inWater>.5&&m==5&&d<18.){
    vec2 xy=gl_FragCoord.xy*reveal.xy;

@@ -63,10 +63,11 @@ function swing(bone,from,to){
 }
 
 // Project the elbow onto the circle where the two limb segments meet.
-// Preserve the animation's elbow direction as the hand approaches a target.
-export function reach(upper,elbow,hand,goal,hint,amount=1){
+// A straight, closed hand adds the wrist-to-knuckle span to the second
+// segment. Other grip shapes target the wrist directly.
+export function reach(upper,elbow,hand,goal,hint,amount=1,extension=0){
   const s=world(upper),e=world(elbow),p=world(hand)
-  const a=e.distanceTo(s),b=p.distanceTo(e)
+  const a=e.distanceTo(s),b=p.distanceTo(e)+extension
   const axis=goal.clone().sub(s)
   const d=clamp(axis.length(),Math.abs(a-b)+.002,a+b-.002)
   axis.normalize()
