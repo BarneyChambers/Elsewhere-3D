@@ -92,19 +92,26 @@ export function drawHud(g,view,settings,metrics){
   update('objective',`<b>${esc(obj.title)}</b><small>${esc(obj.hint)}${obj.p?' · '+readableDistance(dist(g.p,obj.p)):''}</small>`)
   update('directions',g.directions?`<b>${g.directions.arrow}</b> ${g.directions.text}<small>${readableDistance(g.directions.remaining)} remaining</small>`:'')
   update('time',`${icon(g.dark?'energy':g.weather.toLowerCase(),18)}${g.date}<div class="tiny">Day ${pad2(g.day)}  /  ${esc(g.weather)} · ${Math.round(g.degrees)}°C</div>`)
-  const stat=n=>`<span><b style="width:${pct(n)}%"></b></span>`
-  update('needs',`<div id="health" class="${g.health<38?'bad':''}">${icon('health',22)}<strong>${pct(g.health)}</strong>${stat(g.health)}${stat(g.stamina/g.staminaLimit*100)}</div>`+
-    needs.map(([k,i])=>`<div class="need ${g[k]<26?'bad':''}">${icon(i,20)}<i><b style="width:${pct(g[k])}%"></b></i></div>`).join(''))
-  update('hotbar',g.driving?`<div class="action">${icon('car')} ${Math.round(g.speed*3.6)} km/h &nbsp; ${icon('fuel')} ${pct(g.vehicles[g.driving].fuel)}% &nbsp; ${icon('craft')} ${pct(g.vehicles[g.driving].hp)}%</div>`:
-    hotkeys.map((k,i)=>`<span class="slot ${i===4&&g.torch?'active':''}" style="opacity:${i!==4&&!g.bag[k]?'.48':'1'}"><b>${i+1}</b>${icon(hotIcons[i],23)}<em>${i===4?pct(g.charge)+'%':g.bag[k]||'0'}</em></span>`).join('')+(g.bag.pulse?`<span class="slot ${g.equip.pulse?'active':''}"><b>X</b>${icon('bolt',23)}<em>${g.bag.spark||0}</em></span>`:''))
-  $('reticle').className=g.driving||g.seat?'hide':g.equip.pulse?(g.pulseEffect?.hit&&g.time-g.pulseEffect.time<.22?'pulse hit':'pulse'):''
-  update('hints',settings.hints?(g.driving?'<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake <kbd>Space</kbd></div><div>Get out <kbd>E</kbd></div>':'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'):'')
-  update('context',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?'Crouched':'',g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · R to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
-  const interact=g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
-  const boot=g.prompt?.action==='car'?'<kbd>O</kbd> Boot':''
-  const vault=g.seat?.phase==='idle'?'<kbd>Space</kbd> Rest 30 min':g.vaultHint?'<kbd>Space</kbd> Vault':''
-  $('prompts').classList.toggle('seated',!!g.seat)
-  update('prompts',g.interaction||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
+  if(g.flight){
+    update('needs','');update('context','');update('directions','');update('prompts','')
+    update('hotbar','<div class="action"><kbd>Space</kbd> Up &nbsp; <kbd>C</kbd> Down &nbsp; <kbd>Shift</kbd> Fast &nbsp; <kbd>Z</kbd> Slow &nbsp; <kbd>U</kbd> Land</div>')
+    $('reticle').className=''
+    update('hints',settings.hints?'<div>Speed <kbd>Scroll</kbd></div><div>Level flight <kbd>R</kbd></div><div>Return <kbd>Home</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>':'')
+  }else{
+    const stat=n=>`<span><b style="width:${pct(n)}%"></b></span>`
+    update('needs',`<div id="health" class="${g.health<38?'bad':''}">${icon('health',22)}<strong>${pct(g.health)}</strong>${stat(g.health)}${stat(g.stamina/g.staminaLimit*100)}</div>`+
+      needs.map(([k,i])=>`<div class="need ${g[k]<26?'bad':''}">${icon(i,20)}<i><b style="width:${pct(g[k])}%"></b></i></div>`).join(''))
+    update('hotbar',g.driving?`<div class="action">${icon('car')} ${Math.round(g.speed*3.6)} km/h &nbsp; ${icon('fuel')} ${pct(g.vehicles[g.driving].fuel)}% &nbsp; ${icon('craft')} ${pct(g.vehicles[g.driving].hp)}%</div>`:
+      hotkeys.map((k,i)=>`<span class="slot ${i===4&&g.torch?'active':''}" style="opacity:${i!==4&&!g.bag[k]?'.48':'1'}"><b>${i+1}</b>${icon(hotIcons[i],23)}<em>${i===4?pct(g.charge)+'%':g.bag[k]||'0'}</em></span>`).join('')+(g.bag.pulse?`<span class="slot ${g.equip.pulse?'active':''}"><b>X</b>${icon('bolt',23)}<em>${g.bag.spark||0}</em></span>`:''))
+    $('reticle').className=g.driving||g.seat?'hide':g.equip.pulse?(g.pulseEffect?.hit&&g.time-g.pulseEffect.time<.22?'pulse hit':'pulse'):''
+    update('hints',settings.hints?(g.driving?'<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake <kbd>Space</kbd></div><div>Get out <kbd>E</kbd></div>':'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'):'')
+    update('context',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?'Crouched':'',g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · R to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
+    const interact=g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
+    const boot=g.prompt?.action==='car'?'<kbd>O</kbd> Boot':''
+    const vault=g.seat?.phase==='idle'?'<kbd>Space</kbd> Rest 30 min':g.vaultHint?'<kbd>Space</kbd> Vault':''
+    $('prompts').classList.toggle('seated',!!g.seat)
+    update('prompts',g.interaction||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
+  }
   let markers=''
   function mark(p,y,cls,type,showOff=false){
     const projected=view.project(p,y)
@@ -117,16 +124,16 @@ export function drawHud(g,view,settings,metrics){
     }
     markers+=`<span class="target ${cls}" style="left:${x*100}%;top:${y0*100}%">${icon(type,19)}${readableDistance(dist(g.p,p))}</span>`
   }
-  if(g.directions)mark(g.directions.next,g.space.ground(g.directions.next)+1.25,'waypoint','pin',true)
+  if(!g.flight&&g.directions)mark(g.directions.next,g.space.ground(g.directions.next)+1.25,'waypoint','pin',true)
   else if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
   else if(obj.p)mark(obj.p,g.space.height(obj.p)+(obj.p===g.mission?.tower?5:2.22),'','signal',true)
   if(g.lure&&g.lure.until>g.time)mark(g.lure.p,g.space.height(g.lure.p)+1.1,'','sound')
-  if(!g.driving)for(const car of Object.values(g.vehicles)){
+  if(!g.flight&&!g.driving)for(const car of Object.values(g.vehicles)){
     const d=dist(g.p,car.p)
     if(d>3.3&&d<(g.focus?44:15)&&g.space.cast(g.p,g.y+1.42,car.p,car.y+1.74,.03,car.id)>.98)
       mark(car.p,car.y+2.17,'waypoint','car')
   }
-  if(!g.driving)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
+  if(!g.flight&&!g.driving)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
     if(f.room&&g.room?.id!==f.room||g.cache[f.id]&&!Object.keys(g.cache[f.id]).length)continue
     const v=view.project(f.p,f.y+.19)
     if(v&&v.x>.02&&v.x<.98&&v.y>.1&&v.y<.87&&g.space.cast(g.p,g.y+1.25,f.p,f.y+.32,.025)>1-.59/v.d)

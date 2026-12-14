@@ -14,6 +14,7 @@ import {panoramaOrigin,needsPanorama} from './panorama.js'
 import {finishTrip,canTravel} from './transit.js'
 import {randomSeed} from './spawn.js'
 import {readWorldSave} from '../Elsewhere/src/saves.js'
+import {toggleFlight,changeFlightSpeed,recall} from './flight.js'
 import {partnerRig,speak} from './company.js'
 import {tile,tileKey,SIZE,TAU,clamp,dist,dist2,pad2,add,facing,heading,sub} from './geo.js'
 const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,sensitivity:1,hints:true,fps:false,music:true,volume:.52,mute:false}
@@ -161,10 +162,16 @@ class App{
     for(const [k,d] of g.space.sectors)if(Math.abs(d.origin[0]/SIZE-i)>radius||Math.abs(d.origin[1]/SIZE-j)>radius){
       this.view.removeTile(k);g.unload(k)
     }
-    const pair=this.order(g,radius).find(([x,z])=>!g.space.sectors.has(tileKey(x,z)))
+    const slots=this.order(g,radius)
+    if(g.flight&&g.speed){
+      const next=add(g.p,g.velocity,Math.min(.78,185/g.speed))
+      const cost=([x,z])=>x===i&&z===j?-1:dist2([x*SIZE,z*SIZE],next)*.53+dist2([x*SIZE,z*SIZE],g.p)*.47
+      slots.sort((a,b)=>cost(a)-cost(b))
+    }
+    const pair=slots.find(([x,z])=>!g.space.sectors.has(tileKey(x,z)))
     const world=this.world,space=g.space
     if(!pair){
-      if(!this.settings.quality||this.panoramaTask||!needsPanorama(this.view.panoramaOrigin,g.p))return
+      if(!this.settings.quality&&!g.flight||this.panoramaTask||!needsPanorama(this.view.panoramaOrigin,g.p))return
       // Fill the playable sector ring before spending worker time on the horizon.
       const here=panoramaOrigin(g.p)
       if(this.skippedHorizon===here.join(','))return
@@ -178,7 +185,7 @@ class App{
       return
     }
     this.busy=true
-    world.ask('tile',{i:pair[0],j:pair[1],detail:this.settings.quality===0?512:1024}).then(d=>{
+    world.ask('tile',{i:pair[0],j:pair[1],detail:g.flight&&g.speed>68?512:this.settings.quality===0?512:1024}).then(d=>{
       if(this.game!==g||g.space!==space){d.mask?.close();return}
       g.integrate(d);this.view.addTile(d)
     }).catch(e=>{if(this.world===world&&g.space===space)this.error(e)}).finally(()=>{if(this.world===world)this.busy=false})
@@ -333,6 +340,7 @@ class App{
     else if(cmd==='bench')await this.start({seed:'Ember-Field',mode:'horde',nonce:47,benchmark:true})
     else if(cmd==='close')this.close()
     else if(cmd==='resume')this.resume()
+    else if(cmd==='flight'){toggleFlight(g);this.resume()}
     else if(cmd==='nextRound'){g.nextRound();this.resume()}
     else if(cmd==='quit'||cmd==='home'){if(cmd==='home')this.save();this.home()}
     else if(cmd==='export')await this.export()
@@ -462,6 +470,18 @@ class App{
       if(key==='Tab'||key==='Space'||key.startsWith('Arrow'))e.preventDefault()
       this.keys.add(key)
       if(e.repeat)return
+      if(key==='KeyU'&&!g.benchmark){
+        e.preventDefault()
+        toggleFlight(g);this.input=input()
+        return
+      }
+      if(g.flight){
+        if(key==='KeyR')g.flight.level=!g.flight.level
+        if(key==='Home'){e.preventDefault();recall(g)}
+        if(key==='Equal'||key==='NumpadAdd')changeFlightSpeed(g,-1)
+        if(key==='Minus'||key==='NumpadSubtract')changeFlightSpeed(g,1)
+        if(!['Escape','KeyK','KeyM','KeyN','KeyP','KeyH','KeyL','KeyF'].includes(key))return
+      }
       if(key==='Escape')this.show('pause')
       if(key==='KeyE')g.interact()
       if(key==='KeyK'&&!g.benchmark)this.show('photo')
@@ -491,6 +511,11 @@ class App{
     })
     addEventListener('keyup',e=>this.keys.delete(e.code))
     canvas.oncontextmenu=e=>e.preventDefault()
+    canvas.addEventListener('wheel',e=>{
+      if(this.playing&&this.game?.flight&&!e.ctrlKey){
+        e.preventDefault();changeFlightSpeed(this.game,e.deltaY)
+      }
+    },{passive:false})
     canvas.onmousedown=e=>{
       if(!this.playing)return
       this.audio.unlock()
@@ -500,7 +525,7 @@ class App{
         if(locked)this.input.primary=this.input.tap=true
         else this.input.maybeTap=true
       }
-      if(e.button===2)this.game.focus=true
+      if(e.button===2&&!this.game.flight)this.game.focus=true
     }
     addEventListener('mouseup',e=>{
       this.dragging=false
@@ -516,7 +541,7 @@ class App{
       if(this.dragging)this.dragDistance+=Math.abs(e.movementX)+Math.abs(e.movementY)
       const g=this.game,k=.0024*this.settings.sensitivity*(g.focus?.59:1)
       g.camYaw+=e.movementX*k
-      g.pitch=clamp(g.pitch+e.movementY*k,-1.03,1.25);this.lookAt=performance.now()
+      g.pitch=clamp(g.pitch+e.movementY*k,g.flight?-1.566:-1.03,g.flight?1.566:1.25);this.lookAt=performance.now()
     })
   }
   controls(dt){
@@ -524,12 +549,14 @@ class App{
     i.w=down('KeyW');i.a=down('KeyA');i.s=down('KeyS');i.d=down('KeyD')
     i.run=down('ShiftLeft')||down('ShiftRight')
     i.slow=down('KeyZ')
+    i.rise=down('Space')||down('KeyE')
+    i.sink=down('KeyC')||down('KeyQ')
     if(g.driving)i.jump=down('Space')
     i.hit=!!(i.tap||i.primary||down('KeyT'))
     if(down('ArrowRight')||down('ArrowLeft')||down('ArrowUp')||down('ArrowDown'))this.lookAt=performance.now()
     i.looking=performance.now()-this.lookAt<840
     g.camYaw+=(Number(down('ArrowRight'))-Number(down('ArrowLeft')))*dt*2.11
-    g.pitch=clamp(g.pitch+(Number(down('ArrowDown'))-Number(down('ArrowUp')))*dt*1.39,-1.08,1.27)
+    g.pitch=clamp(g.pitch+(Number(down('ArrowDown'))-Number(down('ArrowUp')))*dt*1.39,g.flight?-1.566:-1.08,g.flight?1.566:1.27)
   }
   test(t,ms){
     const b=this.benchmark,g=this.game
@@ -571,7 +598,7 @@ class App{
           }
           this.frames=0;this.elapsed=0
         }
-        if(this.frame%3===0)this.stream()
+        if(this.frame%3===0||g.flight)this.stream()
         const start=performance.now()
         if(!g.dead)this.controls(dt)
         const steps=Math.ceil(dt/(1/35))

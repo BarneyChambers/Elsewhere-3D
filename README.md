@@ -59,6 +59,7 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | E, O, Space in a car | Enter or get out, open the boot when stopped, brake |
 | WASD, F, Q in a car | Drive, headlights, horn |
 | K, H, P | Photo mode, toggle HUD, show performance |
+| U | Toggle noclip flight or land |
 | Esc | Back or pause |
 
 Local temperature and moisture affect rainfall, snow, thirst and cold exposure. Wear a coat, rest by a fire or find shelter to regain warmth. [Walk through snow on an alpine plateau](http://localhost:4173/#seed=Ember-Field&x=136000&y=1576000&z=17). The temperature in degrees Celsius is a game estimate from the map’s climate, time of day and weather.
@@ -88,6 +89,15 @@ Close doors, board them up and build walls, stashes, bedrolls, campfires, rain c
 | [Wading into deep water](docs/screens/swim.jpg) | [A sprint back through the snow](docs/screens/alpine.jpg) |
 | --- | --- |
 | ![Hiker swimming](docs/screens/swim.jpg) | ![Boot tracks in the snow](docs/screens/alpine.jpg) |
+
+## Fly over your seed
+
+Press **U** in play or choose **Noclip** in the pause menu. The camera can move through walls, roofs and terrain. Survival needs, combat and the clock pause. Your save remembers where you are in the air.
+
+* Steer with the mouse or arrow keys. **WASD** flies in the direction you look. **R** toggles level flight so you can look down and fly forward without losing altitude.
+* **Space** or **E** climbs, **C** or **Q** descends. Hold **Shift** to boost from 38 to 192 m/s. Scroll or use **+ / −** to scale your speed up to 768 m/s with boost. Hold **Z** for precise movement at 5 m/s.
+* **Home** returns you to takeoff. **K** frames an aerial photo. **U** lands at the nearest clear spot below you, including upstairs and in water. If the landing area is still loading, press **U** again to cancel.
+* Vehicles stay parked where you took off. A travelling companion meets you when you land.
 
 ## Worlds and saves
 

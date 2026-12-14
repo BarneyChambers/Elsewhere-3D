@@ -14,14 +14,14 @@ export class Photo{
     const el=this.el=$('photo')
     const slider=(label,key,min,max,step)=>`<label>${label}<input aria-label="${label}" type="range" id="photo-${key}" min="${min}" max="${max}" step="${step}"></label>`
     const partner=game.partner
-    const close=partner&&!partner.ride&&dist(partner.p,game.p)<18
+    const close=!game.flight&&partner&&!partner.ride&&dist(partner.p,game.p)<18
     const frames=[['free','Free orbit']]
-    if(!game.driving&&!game.board)frames.push(['portrait','My portrait'])
+    if(!game.flight&&!game.driving&&!game.board)frames.push(['portrait','My portrait'])
     if(close)frames.push(['companion',partner.name+'’s portrait'],['pair','Both survivors'])
     const options=frames.map(([k,text])=>'<option value="'+k+'">'+esc(text)+'</option>').join('')
     el.hidden=false
     el.innerHTML=`<div class="photoTitle"><b>${icon('camera')} Photo mode</b><div class="tiny">${esc(game.town)} &nbsp; / &nbsp; ${game.date}</div>
-      <span>Drag to orbit &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; H to hide controls</span></div>
+      <span>Drag to ${game.flight?'look':'orbit'} &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; H to hide controls</span></div>
       <div class="photoFocus">${frames.length>1?'<select aria-label="Frame" id="photoFrame">'+options+'</select>':''}${slider('Depth blur','blur',0,100,1)}</div>
       <div class="photoTools">${slider('Lens','fov',27,89,1)}${slider('Distance','distance',1.1,13,.1)}${slider('Height','lift',.24,3.5,.02)}
       <button class="button" id="photoSubject">${icon('run')}<span>Hide survivor</span></button>
@@ -29,6 +29,9 @@ export class Photo{
       <a id="photoDownload" class="button primary" download="Elsewhere-3D-${esc(game.seed.replace(/[^a-z0-9_-]/gi,'_'))}-${Math.round(game.time*1000)}.jpg">${icon('load')} Save photo</a>
       <button class="square" aria-label="Leave photo mode" data-do="close">${icon('x')}</button></div>`
     this.controls=['distance','lift','fov','blur']
+    if(game.flight){
+      for(const el of [$('photo-distance').parentElement,$('photo-lift').parentElement,$('photoSubject'),$('photo-blur').parentElement.parentElement])el.hidden=true
+    }
     if($('photoFrame'))$('photoFrame').onchange=e=>this.frame(e.target.value)
     for(const key of this.controls)$('photo-'+key).oninput=e=>{this[key]=+e.target.value;this.change()}
     $('photoSubject').onclick=()=>{this.hide=!this.hide;this.update()}
@@ -42,7 +45,7 @@ export class Photo{
     el.onpointermove=e=>{
       if(!drag)return
       this.scene.camYaw=drag[2]-(e.clientX-drag[0])*.006
-      this.scene.pitch=clamp(drag[3]-(e.clientY-drag[1])*.005,-1,1.27)
+      this.scene.pitch=clamp(drag[3]-(e.clientY-drag[1])*.005,game.flight?-1.566:-1,game.flight?1.566:1.27)
       this.change()
     }
     el.onlostpointercapture=el.onpointerup=()=>{drag=null}

@@ -4,7 +4,7 @@ import {deformFace,facialDetail,jacketMask} from './expression.js'
 const globals=`
 uniform highp sampler2DArray book;
 uniform sampler2D cloud;
-uniform float time, day, rain, wet, fog, lightOn, drawLimit, dusk, powder;
+uniform float time, day, rain, wet, fog, lightOn, drawLimit, dusk, powder, flight;
 uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
 uniform vec2 shift;
 uniform vec4 pools[6];
@@ -20,6 +20,10 @@ uniform vec4 roomLamp,roomExtent;
 uniform vec2 shadowStep;
 uniform int quality;
 float sat(float v){return clamp(v,0.,1.);}
+// Ground detail and the distant mesh share an atmosphere in flight.
+float airVisibility(float range,float d){
+ return exp(-range*(.00064+rain*.00031)-min(d,8000.)*.000094);
+}
 float hash2(vec2 p){
  vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
  a+=dot(a,a.yzx+33.33);
@@ -67,7 +71,7 @@ void main(){
  vec3 ray=v/max(.001,d);
  vec3 n=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
  bool built=coverage.y>.5;
- if(range<drawLimit*(built?.88:.68))discard;
+ if(range<drawLimit*(built?.88:.68)&&(flight<.5||built))discard;
  float facing=pow(sat(dot(ray,sun)),9.);
  vec3 air=horizon*.94+tintSun*facing*(.236*day);
  vec2 p=worldPos.xz+shift;
@@ -102,6 +106,7 @@ void main(){
  visibility*=1.-smoothstep(3600.,5000.,range);
  if(built)visibility*=1.-smoothstep(829.,1180.,range);
  visibility*=smoothstep(drawLimit*.68,drawLimit*1.32,range);
+ if(flight>.5)visibility=airVisibility(range,d)*(1.-smoothstep(3750.,5000.,range));
  col=mix(air,col,visibility*backdrop);
  col+=tintSun*pow(sat(dot(ray,sun)),33.)*.136*day;
  gl_FragColor=vec4(col,1.);
@@ -934,10 +939,11 @@ void main(){
      col+=albedo*vec3(1.4,.79,.32)*(fall*fall*pools[j].w)*(.35+.65*sat(dot(n,normalize(v))));
    }
  }
- float depthFog=1.-exp(-d*fog*(.78+.0033*d));
+ float horizontal=length(vp.xz-cameraPosition.xz);
+ float depthFog=flight>.5?1.-airVisibility(horizontal,d):1.-exp(-d*fog*(.78+.0033*d));
  float facing=pow(sat(dot(ray,sun)),9.);
  vec3 air=horizon*.94+tintSun*(facing*.236*day);
- float haze=smoothstep(drawLimit*.67,drawLimit,d);
+ float haze=flight>.5?0.:smoothstep(drawLimit*.67,drawLimit,d);
  col=mix(col,air,max(depthFog,haze));
  col+=tintSun*pow(sat(dot(ray,sun)),33.)*.089*(.54+depthFog)*day;
  #ifdef TERRAIN

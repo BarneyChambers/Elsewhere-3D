@@ -116,7 +116,7 @@ export class View {
     this.bodyPass=target(4,4,true)
     this.reflect=target(4,4)
     this.uniforms={
-      book:U(null),poses:U(null),cloud:U(noiseTexture()),time:U(0),day:U(1),rain:U(0),snow:U(0),powder:U(0),screenHeight:U(0),wet:U(.8),fog:U(.008),
+      book:U(null),poses:U(null),cloud:U(noiseTexture()),flight:U(0),time:U(0),day:U(1),rain:U(0),snow:U(0),powder:U(0),screenHeight:U(0),wet:U(.8),fog:U(.008),
       sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
       roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.roomDepth.depthTexture),
       lightMatrix:U(new M4()),shadowDepth:U(this.depth.depthTexture),shadowStep:U(new V2(1/2048,1/2048)),
@@ -375,11 +375,12 @@ export class View {
   }
   sync(g,dt){
     const p=g.p,q=this.quality,origin=this.origin=[tile(p[0])*SIZE,tile(p[1])*SIZE],u=this.uniforms
+    u.flight.value=g.flight?1:0
     u.shift.value.set(origin[0]%1024,origin[1]%1024)
     if(this.skyline){
-      this.skyline.visible=q>0
+      this.skyline.visible=q>0||!!g.flight
       this.skyline.position.set(this.panoramaOrigin[0]-origin[0],0,this.panoramaOrigin[1]-origin[1])
-      this.backdrop.value=Math.min(1,this.backdrop.value+dt*1.23)
+      this.backdrop.value=g.flight?1:Math.min(1,this.backdrop.value+dt*1.23)
     }
     const lights=[]
     this.openLeaves.length=0
@@ -418,10 +419,11 @@ export class View {
       if(n<10&&show)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
     }
     this.fleet.sync(this,g)
-    body(this.player,g,g.y,!g.talking&&!g.photo?.hide&&!g.driving&&!g.board&&this.camDistance>.76)
+    if(g.flight)this.player.root.visible=false
+    else body(this.player,g,g.y,!g.talking&&!g.photo?.hide&&!g.driving&&!g.board&&this.camDistance>.76)
     if(this.friend){
       const a=g.partner
-      const near=a&&g.space.get(a.p)&&dist2(a.p,p)<68**2
+      const near=a&&!(g.flight&&g.flight.crew)&&g.space.get(a.p)&&dist2(a.p,p)<68**2
       if(!near)this.friend.root.visible=false
       else{
         const state=companionPose(g,a)
@@ -462,6 +464,22 @@ export class View {
     }
   }
   camera(g,dt){
+    if(g.flight){
+      const cam=this.cam
+      this.lastHeight=undefined;this.pressure=this.screen.focus.value=0
+      this.screen.portraitLens.value.set(4,0)
+      this.camDistance=3.38
+      this.pos(g.p,g.flight.y,cam.position)
+      cam.rotation.set(-g.pitch,-g.camYaw,0,'YXZ')
+      cam.fov=g.photo?g.photo.fov:this.settings.fov+10
+      cam.updateProjectionMatrix();cam.updateMatrixWorld()
+      this.uniforms.lampOrigin.value.copy(cam.position)
+      const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
+      g.aim={p:g.p,y:g.flight.y,axis:axis.toArray()}
+      this.uniforms.lightOn.value=g.torch?1:0
+      this.particles.visible=false
+      return
+    }
     const moving=g.speed>.1,driving=!!g.driving,room=g.room
     const focus=this.screen.focus.value=g.photo?0:decay(this.screen.focus.value,g.focus?1:0,13,dt)
     const close=driving||room||g.focus?0:clamp(((g.horde.pressure||0)-3)/14)
@@ -587,7 +605,7 @@ export class View {
     this.traces.draw(this,g)
     if(g.photo&&g.torch&&g.photo.game.aim)u.lampAxis.value.fromArray(g.photo.game.aim.axis)
     if(q>0&&u.day.value>.036){
-      const anchor=this.pos(g.p,g.y)
+      const anchor=this.pos(g.p,g.flight&&g.space.get(g.p)?g.space.height(g.p):g.y)
       const l=this.lightCam
       l.position.copy(anchor).addScaledVector(u.sun.value,145)
       l.lookAt(anchor)
@@ -614,7 +632,7 @@ export class View {
       }
     }
     u.reveal.value.z=u.inWater.value=0
-    if(q===2&&!g.room&&(g.photo||this.count%2===1)){
+    if(q===2&&!g.room&&!g.flight&&(g.photo||this.count%2===1)){
       const c=this.refCam
       c.position.copy(cam.position);c.position.y=2*(g.space.height(g.p)+.004)-cam.position.y
       c.rotation.set(-cam.rotation.x,cam.rotation.y,0,'YXZ')
@@ -622,7 +640,7 @@ export class View {
       u.mirrorPV.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
       gl.setRenderTarget(this.reflect);gl.render(this.scene,c)
     }
-    u.mirrorOn.value=q===2&&!g.room?1:0
+    u.mirrorOn.value=q===2&&!g.room&&!g.flight?1:0
     // Reuse the same reduced-resolution silhouette and depth for crowd
     // visibility and refraction at the waterline. Opaque terrain never
     // reveals the hero. Photo mode retains only the water refraction.

@@ -1,3 +1,4 @@
+import {fly,eye} from './flight.js'
 import {arriveTogether,canTalk,companionGoal,findCompany,together} from './company.js'
 import {updatePartner} from './partner.js'
 import {climb,climbStep,stairsNear} from './ascent.js'
@@ -17,7 +18,7 @@ import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDis
 
 const models=['Sedan','Estate','Cargo van','Pickup']
 const bootLimit=[28,47,86,72]
-const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills perishable bag stats records notes cache killed structures drops serial crashed mission partner wave marker vehicles driving doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills perishable bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles driving doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker'}={}){
@@ -63,7 +64,7 @@ export class Game extends Survival{
     }
     for(const v of d.vehicles)if(!this.vehicles[v.id])this.vehicles[v.id]={...v,generated:true,type:'car',u:facing(v.yaw),fuel:30+roll(hash(v.id),17)*41,hp:100,v:0}
     this.reindex()
-    if(this.ready)this.horde.seedArea(d)
+    if(this.ready&&!this.flight)this.horde.seedArea(d)
   }
   unload(key){
     this.horde.groups.delete(this.space.sectors.get(key)?.cluster?.id)
@@ -82,7 +83,7 @@ export class Game extends Survival{
     const base=a.room(this.p)
     const restore=resuming&&this.resumeFloor?.id===base?.stairs?.id&&base?.stairs&&Number.isFinite(this.resumeFloor?.above)
     this.y=restore?base.y+clamp(this.resumeFloor.above,0,base.top-base.y-.5):a.ground(p)
-    if(resuming&&!this.driving)this.p=a.resolveFurnishings(this.p,restore?this.y:undefined)
+    if(resuming&&!this.driving&&!this.flight)this.p=a.resolveFurnishings(this.p,restore?this.y:undefined)
     this.resumeFloor=null
     if(!resuming){
       const q=a.safeSpot(p,.86,true,travelling?11:35)
@@ -119,18 +120,21 @@ export class Game extends Survival{
       if(!resuming&&!this.round.cleared)this.horde.wave(this.round.remaining||MAX_INFECTED)
       this.round.size||=this.enemies.filter(z=>z.hp>0).length+this.stats.kills
     }
-    else if(this.mode==='survival'){
+    else if(this.mode==='survival'&&!this.flight){
       for(const d of a.sectors.values())this.horde.seedArea(d)
       if(this.enemies.length<5)this.horde.wave(8,false)
     }
     this.horde.count=this.enemies.filter(z=>z.hp>0).length
-    this.checkMission();this.updateContext()
+    if(this.flight){
+      this.y=this.flight.y-eye;this.room=this.prompt=null
+      this.flight.pending=false;this.flight.loaded=false
+    }else{this.checkMission();this.updateContext()}
   }
   snapshot(){
     const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies,outfit:this.outfit}
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
     const home=this.space.room(this.p)
-    if(home?.stairs)state.floor={id:home.id,above:this.y-home.y}
+    if(!this.flight&&home?.stairs)state.floor={id:home.id,above:this.y-home.y}
     // Mid-animation saves resume on solid ground, clear of the obstacle.
     if(this.vault)state.p=(this.vault.progress>.56?this.vault.land:this.vault.start).slice()
     // Untouched vehicles have stable IDs and regenerate with the same fuel.
@@ -138,6 +142,7 @@ export class Game extends Survival{
     return state
   }
   relocate(start){
+    this.flight=null
     if(together(this,15))this.partner.travel=true
     else if(this.mode==='explore'&&!this.partner?.joined)this.partner=null
     else if(this.partner){this.partner.trail=[];this.partner.follow=false}
@@ -168,6 +173,11 @@ export class Game extends Survival{
     this.sound('radio');this.onSave()
   }
   objective(){
+    if(this.flight){
+      const f=this.flight,terrain=this.space.get(this.p),rate=Math.round(f.rate||38*f.scale)
+      const h=terrain?Math.round(f.y-this.space.height(this.p))+' m AGL':'Loading ground…'
+      return {title:f.pending?'Landing…':f.level?'Noclip  /  Level':'Noclip',hint:rate+' m/s  ·  '+h}
+    }
     if(this.benchmark)return {title:'Horde test',hint:this.benchSeconds===undefined?'Warming up…':this.benchSeconds+' seconds remaining'}
     if(this.mode==='horde')return this.round.cleared?{title:'Horde cleared',hint:'Area secure  ·  Round '+this.round.number}:{title:'Outlast the horde',hint:this.stats.kills+' down  ·  '+this.horde.count+' active'}
     if(this.mode==='explore'){
@@ -535,6 +545,7 @@ export class Game extends Survival{
     }
   }
   update(dt,input){
+    if(this.flight){fly(this,dt,input);return}
     if(this.dead){
       this.time+=dt
       if(this.time-this.deathTime>=1.83&&!this.debriefed){
