@@ -59,6 +59,10 @@ export class Batch {
   panel(p,u,y,w,h,color,tex=T.solid,uw=1,uh=1,ox=0,oy=0){
     this.wall(add(p,u,-w/2),add(p,u,w/2),y,h,color,tex,uw,uh,ox,oy)
   }
+  drape(tile,p,u,lift,w,d,color,tex,uw=1,uh=1){
+    const corners=rect(p,u,w,d).map(q=>at(q,tile.h(q)+lift))
+    this.quad(...corners,color,tex,uw,uh,[0,1,0])
+  }
   flat(p,u,y,w,d,color,tex=T.solid,uw=1,uh=1,ox=0,oy=0){
     const [a,b,c,e]=rect(p,u,w,d)
     this.quad(at(a,y),at(b,y),at(c,y),at(e,y),color,tex,uw,uh,[0,1,0],ox,oy)

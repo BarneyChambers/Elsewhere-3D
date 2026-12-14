@@ -92,8 +92,8 @@ export function panel(app){
       title='New game';tag='Choose a world'
       body=`<div class="stack">${Object.entries(modes).map(([k,[name,desc,ico]])=>`<button class="choice ${app.mode===k?'selected':''}" data-do="mode:${k}">${icon(ico,25)}<div><strong>${name}</strong><small>${desc}</small></div></button>`).join('')}</div>
         ${hr}${row('Survivor',`<select id="outfit" aria-label="Survivor">${Object.entries(outfits).map(([k,v])=>`<option value="${k}" ${k===app.outfit?'selected':''}>${v}</option>`).join('')}</select>`)}
-        <label for="seed" class="tiny muted">World seed</label><div class="row" style="margin:8px 0"><input id="seed" type="text" maxlength="80" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
-        <p class="note">${app.point?'Atlas position · '+app.point.map(n=>n.toFixed(1)).join(', '):'Start on a random street in a settlement generated from this seed.'}</p>
+        <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
+        <p class="note" id="spawnNote">${app.point?'Atlas position · '+app.point.map(n=>n.toFixed(1)).join(', ')+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start on a random street in a settlement generated from this seed.'}</p>
         ${app.saved?'<p class="note" style="margin-top:10px">Starting replaces the current autosave. Export it first to keep a copy.</p>':''}
         ${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}`
       break

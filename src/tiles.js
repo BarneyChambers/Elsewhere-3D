@@ -68,10 +68,11 @@ class Sector {
     this.key=tileKey(i,j)
     this.seed=w.s
     this.env=w.terrainAt(...this.origin)
-    this.relief=relief;this.heights=relief.grid(this.origin)
+    this.relief=relief
     this.base=new Batch(this.origin);this.near=new Batch(this.origin)
     const sample=pad(this.box,48)
     this.fs=fs.filter(f=>hits(f.box,sample))
+    this.heights=relief.grid(this.origin,this.fs)
     this.ids=new Map(this.fs.map(f=>[f.id,f]))
     this.entrances=this.fs.filter(f=>f.tags.entrance)
     this.pois=this.fs.filter(f=>f.kind==='point'&&(f.tags.shop||f.tags.amenity||f.tags.tourism))

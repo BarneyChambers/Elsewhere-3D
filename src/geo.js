@@ -61,7 +61,7 @@ export function segments(f,box,fn) {
   }
 }
 export const roofHeight = t => clamp((parseFloat(t.height)||(+t['building:levels']||1)*3.18+.24),2.4,560)
-export const GRID = 32
+export const GRID = 64
 // The same triangular interpolation runs on both sides of the worker boundary.
 export function surface(heights,origin,x,z) {
   const f=clamp((x-origin[0]+HALF)*GRID/SIZE,0,GRID-.000001)

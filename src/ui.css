@@ -122,6 +122,7 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 #objective b{display:block;font-size:clamp(17px,1.4vw,26px);font-weight:600}
 #objective small{display:block;margin-top:6px;color:#e8e2d6;letter-spacing:.08em;font-size:clamp(10px,.76vw,14px)}
 #compass{position:absolute;left:50%;top:-5px;width:min(34vw,540px);height:auto;transform:translateX(-50%);filter:drop-shadow(0 2px 3px #050605)}
+.unpin{background:none;border:0;padding:0;text-decoration:underline;color:var(--warm);font:inherit}
 #reticle.hide{display:none}
 #reticle.pulse::after{content:"";position:absolute;left:50%;top:50%;width:21px;height:21px;transform:translate(-50%,-50%);border:1px solid #ffe9cbcc;border-radius:50%;box-shadow:0 0 2px #0004;transition:width .08s,height .08s}
 #reticle.pulse.hit::after{width:32px;height:32px;border-color:#8efbfd;border-width:2px}

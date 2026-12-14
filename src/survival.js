@@ -93,7 +93,7 @@ export class Survival {
       const car=this.closestCar()
       if(!car||dist2(this.p,car.p)>16){this.message('Stand next to a usable car');return false}
       if(car.fuel>=99){this.message('Tank already full');return false}
-      car.fuel=Math.min(100,car.fuel+44)
+      car.modified=true;car.fuel=Math.min(100,car.fuel+44)
     }else if(id==='line'){
       if(!this.nearWater()){this.message('Find a river, lake or coast');return false}
       if(!this.bag.worms){this.message('Find bait by foraging');return false}

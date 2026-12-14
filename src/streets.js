@@ -196,20 +196,19 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
     const side=r()<.5?-1:1,edge=side*(w/2+r(-.54,.84))
     const p=q(x,edge)
     if(!tile.owns(p))return
-    const h=tile.h(p)
-    n.flat(p,u,h+.021,r(1.54,3.51),r(.85,1.94),r.pick([0xaf6b3a,0xd2a160,0x98532c,0xe0b674]),T.litter,r()<.35?-1:1,1)
+    n.drape(tile,p,u,.017,r(1.54,3.51),r(.85,1.94),r.pick([0xaf6b3a,0xd2a160,0x98532c,0xe0b674]),T.litter,r()<.35?-1:1,1)
     if(r()<.7&&!t.bridge)weeds(tile,p,r,r(.18,.5),r(.48,1.41),2)
     for(let j=0;j<r.int(1,4);j++){
       const a=q(x+r(-1.18,1.18),side*r(.5,w/2+1.14)),l=r(.044,.16)
-      n.flat(a,dir(r(0,TAU)),tile.h(a)+.022,l,r(.048,.16),r.pick([0xbb7736,0xaf8036,0x80613f,0x6e4524,0x857950]),T.wood)
+      n.drape(tile,a,dir(r(0,TAU)),.022,l,r(.048,.16),r.pick([0xbb7736,0xaf8036,0x80613f,0x6e4524,0x857950]),T.wood)
     }
     if(r()<.29){
       const a=q(x,r(-w/2,w/2))
-      n.flat(a,dir(r()*TAU),tile.h(a)+.025,.29,.42,0xb6b19e,T.paper)
+      n.drape(tile,a,dir(r()*TAU),.025,.29,.42,0xb6b19e,T.paper)
     }
     if(r()<.21){
       const a=q(x,r(-w/2,w/2))
-      n.flat(a,dir(r()*TAU),tile.h(a)+.032,r(.61,1.3),r(.58,2.3),0x463b32,T.grime)
+      n.drape(tile,a,dir(r()*TAU),.025,r(.61,1.3),r(.58,2.3),0x463b32,T.grime)
     }
   })
   if(!t.bridge)each(53,9,(x,r,id)=>{

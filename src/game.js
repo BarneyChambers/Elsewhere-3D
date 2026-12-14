@@ -2,7 +2,7 @@ import {Space} from './space.js'
 import {Survival} from './survival.js'
 import {Horde,MAX_INFECTED,infected} from './horde.js'
 import {items,change} from './items.js'
-import {add,sub,dist,dist2,hash,random,roll,normal,clamp,unit,dot,turn,facing,right,heading,decay} from './geo.js'
+import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,dot,turn,facing,right,heading,decay} from './geo.js'
 
 const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain equip skills perishable bag stats records notes cache killed structures drops serial crashed mission wave marker vehicles driving doorDamage route lineMode').split(' ')
 export const gameFormat='elsewhere3d/2'
@@ -40,16 +40,28 @@ export class Game extends Survival{
     this.rain=this.weather==='Rain'?.4:0
   }
   integrate(d){
-    this.space.add(d);this.navVersion++
-    for(const v of d.vehicles)if(!this.vehicles[v.id])this.vehicles[v.id]={...v,type:'car',u:facing(v.yaw),fuel:30+roll(hash(v.id),17)*41,hp:100,v:0}
+    this.space.add(d)
+    // Align existing saves with regenerated geometry, including parked cars.
+    if(this.mission&&tileAt(this.mission.tower)===d.key)this.mission.y=this.space.height(this.mission.tower)
+    for(const obj of this.structures)if(tileAt(obj.p)===d.key)obj.y=this.space.ground(obj.p)
+    for(const drop of this.drops)if(tileAt(drop.p)===d.key)drop.y=this.space.ground(drop.p)+(drop.kind==='crate'?.4:.12)
+    for(const v of Object.values(this.vehicles))if(tileAt(v.p)===d.key){
+      v.y=this.space.height(v.p);delete v.bank;delete v.pitch
+    }
+    for(const v of d.vehicles)if(!this.vehicles[v.id])this.vehicles[v.id]={...v,generated:true,type:'car',u:facing(v.yaw),fuel:30+roll(hash(v.id),17)*41,hp:100,v:0}
     this.reindex()
     if(this.ready)this.horde.seedArea(d)
   }
-  reindex(){
-    const list=this.structures.filter(b=>b.w&&b.h>.33)
+  unload(key){
+    this.space.remove(key)
+    for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified&&id!==this.driving&&tileAt(v.p)===key)delete this.vehicles[id]
+    this.reindex()
+  }
+  reindex(changed=true){
+    const list=this.structures.filter(b=>b.w&&b.h>.33&&this.space.get(b.p))
     for(const v of Object.values(this.vehicles))if(this.space.get(v.p))list.push({...v,w:4.46,d:1.93,h:1.61})
-    if(this.mission?.tower)list.push({id:'relay',p:this.mission.tower,y:this.mission.y,u:[1,0],w:2.07,d:1.71,h:1.45})
-    this.space.setDynamic(list);this.navVersion++
+    if(this.mission?.tower&&this.space.get(this.mission.tower))list.push({id:'relay',p:this.mission.tower,y:this.mission.y,u:[1,0],w:2.07,d:1.71,h:1.45})
+    this.space.setDynamic(list);if(changed)this.navVersion++
   }
   readyAtSpawn(resuming=false,travelling=false){
     const a=this.space,p=this.p.slice()
@@ -94,6 +106,8 @@ export class Game extends Survival{
   snapshot(){
     const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies,outfit:this.outfit}
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
+    // Untouched vehicles have stable IDs and regenerate with the same fuel.
+    state.vehicles=Object.fromEntries(Object.entries(this.vehicles).filter(([id,v])=>v.modified||!v.generated||id===this.driving))
     return state
   }
   relocate(start){
@@ -101,6 +115,7 @@ export class Game extends Survival{
     this.air=false;this.vertical=0;this.focus=false;this.pulseEffect=this.gesture=this.pendingTargets=null
     this.pendingStrike=false;this.attack=this.cooldown=0
     this.town=start.town;this.street='';this.centre=start.centre
+    for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified)delete this.vehicles[id]
     this.p=start.p;this.driving=null;this.enemies.length=0;this.velocity=[0,0];this.speed=0
     this.marker=this.route=null;this.ready=false
     const opened=this.space.open
@@ -225,7 +240,7 @@ export class Game extends Survival{
       v.v=0;this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot)
     }else{
       if(v.hp<=0||v.fuel<=0){this.message(v.hp<=0?'Vehicle disabled':'Use a fuel can from your pack');return}
-      this.driving=v.id;this.p=v.p.slice();this.yaw=this.camYaw=v.yaw
+      v.modified=true;this.driving=v.id;this.p=v.p.slice();this.yaw=this.camYaw=v.yaw
       this.crouch=this.air=false;this.vertical=0;this.velocity=[0,0]
     }
     this.sound('door');this.reindex()
@@ -259,7 +274,7 @@ export class Game extends Survival{
     this.speed=Math.abs(v.v);this.volume=44+this.speed*1.4
     if(v.v!==0)v.fuel=Math.max(0,v.fuel-this.speed*dt*.031)
     if(!input.looking)this.camYaw+=turn(this.camYaw,yaw)*dt*2.33
-    if(this.tick%6===0)this.reindex()
+    if(this.tick%5===0)this.reindex(false)
   }
   get staminaLimit(){return 54+this.energy*.46}
   walk(input,dt){

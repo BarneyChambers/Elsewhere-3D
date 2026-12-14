@@ -26,7 +26,11 @@ export async function compile(){
   if(!original.includes(anchor))throw Error('Check the atlas viewport bridge against this version of Elsewhere')
   const link='new URLSearchParams(cameraHash.slice(1))'
   if(!original.includes(link))throw Error('Check the Elsewhere location reader')
-  const atlas=original.replace(anchor,()=>read('src/atlas-bridge.js')+'\n'+anchor)
+  const copy='const url = location.href;'
+  if(!original.includes(copy))throw Error('Check the Elsewhere view link integration')
+  const atlas=original.replace(copy,()=>`const url = window.frameElement?.dataset?.link
+    ? window.frameElement.dataset.link+'#'+new URLSearchParams({seed:state.seed,x:state.x.toFixed(2),y:state.y.toFixed(2),z:state.z.toFixed(2)})
+    : location.href;`).replace(anchor,()=>read('src/atlas-bridge.js')+'\n'+anchor)
     .replace(link,'new URLSearchParams(cameraHash.slice(1) || window.frameElement?.dataset?.viewport || "")')
   const images=Object.fromEntries(readdirSync(resolve(root,'assets')).filter(x=>x.endsWith('.webp')&&x!=='dusk.webp').map(n=>[n.slice(0,-5),'data:image/webp;base64,'+file('assets/'+n)]))
   const fonts=[['Anton','anton',400],['Barlow','barlow-condensed',500],['Barlow','barlow-condensed',600],['Barlow','barlow-condensed',700],['Mono','ibm-plex-mono',500]]

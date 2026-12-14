@@ -34,6 +34,7 @@ export class Atlas{
     // Keep seed text out of the HTML. srcdoc also works inside a local file
     // and in embedded browsers that suppress navigation to blob documents.
     frame.dataset.viewport=new URLSearchParams({seed,x:p[0],y:p[1],z:16.5})
+    frame.dataset.link=location.href.split('#')[0].split('?')[0]
     frame.srcdoc=viewerSource
   }
   hide(){
@@ -110,7 +111,7 @@ export class FieldMap{
       if(!building&&t.natural==='wood')continue
       const a=shape(f.p,true)
       for(const ring of f.holes||[])a.addPath(shape(ring,true))
-      c.fillStyle=building?(t.building==='retail'?'#867158':'#67695d'):t.water?'#345561':t.landuse==='industrial'?'#393b31':t.leisure?'#3a4f3c':'#343f37'
+      c.fillStyle=building?(t.building==='retail'?'#867158':'#67695d'):water(t)?'#345561':t.landuse==='industrial'?'#393b31':t.leisure?'#3a4f3c':'#343f37'
       c.fill(a,'evenodd')
       if(building){c.lineWidth=.7;c.strokeStyle='#99958188';c.stroke(a)}
     }

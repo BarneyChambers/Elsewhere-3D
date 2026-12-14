@@ -1,4 +1,4 @@
-import {tile,tileKey,tileAt,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir} from './geo.js'
+import {tile,tileKey,tileAt,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir} from './geo.js'
 const cellSize=8
 const key=(x,z)=>x+','+z
 // Nearby-walls lookup is independent of total map area. Segments are shared
@@ -29,7 +29,8 @@ export class Space{
         cell.push(s)
       }
     }
-    d.rivers=d.features.filter(f=>f.kind==='area'&&f.tags.water)
+    d.rivers=d.features.filter(f=>f.kind==='area'&&water(f.tags))
+    d.channels=d.features.filter(f=>f.kind==='line'&&water(f.tags)&&!f.tags.tunnel&&!f.tags.covered)
     d.roads=d.features.filter(f=>f.kind==='line'&&(f.tags.highway||f.tags.aeroway||f.tags.man_made==='pier'))
     d.waterAccess=d.roads.filter(f=>f.tags.bridge||f.tags.man_made==='pier')
   }
@@ -60,7 +61,8 @@ export class Space{
   water(p){
     const d=this.get(p)
     if(!d)return false
-    if(!d.rivers.some(f=>inShape(p,f)))return false
+    const within=f=>f.p.some((q,i)=>i>0&&segDist2(p,f.p[i-1],q)<(width(f.tags)*.5)**2)
+    if(!d.rivers.some(f=>inShape(p,f))&&!d.channels.some(within))return false
     for(const f of d.waterAccess){
       for(let k=1;k<f.p.length;k++)if(segDist2(p,f.p[k-1],f.p[k])<(width(f.tags)/2)**2)return false
     }

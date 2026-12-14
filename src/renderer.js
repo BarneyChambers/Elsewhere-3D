@@ -23,7 +23,10 @@ function ground(d) {
   const m=new Batch()
   for(let j=0;j<=GRID;j++)for(let i=0;i<=GRID;i++){
     const x=i/GRID,z=j/GRID,k=i+j*(GRID+1)
-    m.vertex([(x-.5)*SIZE,d.heights[k],(z-.5)*SIZE],[0,1,0],x,z,T.grass,0xffffff)
+    const a=d.heights,r=GRID+1
+    const dx=(a[i?k-1:k]-a[i<GRID?k+1:k])/(i&&i<GRID?2:1)
+    const dz=(a[j?k-r:k]-a[j<GRID?k+r:k])/(j&&j<GRID?2:1)
+    m.vertex([(x-.5)*SIZE,a[k],(z-.5)*SIZE],[dx,SIZE/GRID,dz],x,z,T.grass,0xffffff)
     if(i<GRID&&j<GRID)m.indices.push(k,k+GRID+1,k+1,k+1,k+GRID+1,k+GRID+2)
   }
   return geometry(m.bake())

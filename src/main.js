@@ -6,6 +6,7 @@ import {panel} from './panels.js'
 import {Sound} from './audio.js'
 import {drawTitle,embers,mainMenu,drawHud,hotkeys,loading,$,update} from './hud.js'
 import {esc,icon} from './icons.js'
+import {readLocation} from './location.js'
 import {randomSeed} from './spawn.js'
 import {readWorldSave} from '../Elsewhere/src/saves.js'
 import {tile,tileKey,SIZE,TAU,clamp,dist,dist2,pad2,add,facing,heading,sub} from './geo.js'
@@ -29,6 +30,14 @@ class App{
     drawTitle().catch(console.error)
     requestAnimationFrame(t=>this.loop(t))
     const params=new URLSearchParams(location.search)
+    const linked=()=>{
+      const link=readLocation(location.hash)
+      if(link&&!this.loading&&!this.game){
+        this.mode='explore';this.seed=link.seed;this.point=link.point;this.show('new')
+      }
+    }
+    addEventListener('hashchange',linked)
+    if(!params.has('benchmark'))linked()
     if(params.has('benchmark'))this.start({seed:params.get('benchmark')||'Ember-Field',mode:'horde',nonce:47,benchmark:true})
   }
   home(){
@@ -106,7 +115,7 @@ class App{
     if(!g||this.busy||this.loading)return
     const i=tile(g.p[0]),j=tile(g.p[1]),radius=2
     for(const [k,d] of g.space.sectors)if(Math.abs(d.origin[0]/SIZE-i)>radius||Math.abs(d.origin[1]/SIZE-j)>radius){
-      this.view.removeTile(k);g.space.remove(k);g.navVersion++
+      this.view.removeTile(k);g.unload(k)
     }
     const pair=this.order(g,radius).find(([x,z])=>!g.space.sectors.has(tileKey(x,z)))
     if(!pair)return
@@ -124,10 +133,9 @@ class App{
     if(!g||g.seed!==q.seed){this.atlas.hide();this.show('new');return}
     this.loading=true;this.playing=false;this.panelId='';this.atlas.hide();this.lock()
     $('hud').hidden=$('panel').hidden=true;loading(g.seed,.09,'Travelling to the selected location…')
-    const open=g.space.open
     try{
       const s=await this.world.ask('start',{seed:g.seed,point:this.point,nonce:g.nonce})
-      this.view.reset();g.relocate(s);g.space.open=open
+      this.view.reset();g.relocate(s)
       await this.populate(g,s,false,true)
     }catch(e){this.error(e)}
   }
@@ -212,6 +220,7 @@ class App{
       const saved=this.saved
       await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})
     }else if(cmd==='mode'){this.mode=k;panel(this)}
+    else if(cmd==='unpin'){this.point=null;panel(this)}
     else if(cmd==='roll'){this.point=null;this.seed=randomSeed();panel(this)}
     else if(cmd==='bench')await this.start({seed:'Ember-Field',mode:'horde',nonce:47,benchmark:true})
     else if(cmd==='close')this.close()
@@ -269,7 +278,16 @@ class App{
     document.addEventListener('input',e=>{
       const el=e.target,k=el.dataset.option
       if(k){this.settings[k]=el.type==='checkbox'?el.checked:Number(el.value);this.options();if($('n-'+k))$('n-'+k).textContent=el.value}
-      if(el.id==='seed'){this.seed=el.value;this.point=null}
+      if(el.id==='seed'){
+        const link=readLocation(el.value)
+        if(link){
+          this.seed=link.seed;this.point=link.point;panel(this)
+          $('seed').focus()
+        }else{
+          this.seed=el.value.slice(0,80);this.point=null
+          if($('spawnNote'))$('spawnNote').textContent='Start on a random street in a settlement generated from this seed.'
+        }
+      }
       if(el.id==='outfit')this.outfit=el.value
     })
     $('file').onchange=async e=>{
