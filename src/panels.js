@@ -1,0 +1,154 @@
+import {icon,button,esc} from './icons.js'
+import {$,square} from './hud.js'
+import {items,recipes,skills,weight,canMake,level} from './items.js'
+import {pad2,readableDistance,clamp} from './geo.js'
+import {FieldMap} from './map.js'
+export const modes={
+  survival:['Survival','Scavenge a random settlement. Restore the radio relay and build a home.','camp'],
+  horde:['Horde','Start with 250 infected in pursuit. See how long you can last.','skull'],
+  explore:['Exploration','Walk or drive through a generated world without infected or lethal needs.','compass']
+}
+const hr='<hr class="rule">'
+const actions=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>'
+const row=(k,v)=>`<div class="setting"><span>${esc(k)}</span>${v}</div>`
+const range=(key,a,b,step,val)=>`<div class="row"><b id="n-${key}">${val}</b><input aria-label="${key}" type="range" data-option="${key}" min="${a}" max="${b}" value="${val}" step="${step}"></div>`
+const check=(k,val)=>`<input type="checkbox" aria-label="${k}" data-option="${k}" ${val?'checked':''}>`
+const groupTabs=(group,values)=>`<div class="tabs">${values.map(n=>`<button class="${n===group?'active':''}" data-do="group:${n}">${n}</button>`).join('')}</div>`
+const close=button('close','Back','back')
+const displayBag=(bag,code)=>Object.keys(bag).filter(k=>items[k]).map(k=>
+  `<button class="item" data-do="${code}:${k}">${icon(items[k].icon)}<span>${esc(items[k].name)}</span><b>× ${bag[k]}</b>${icon('arrow',17)}</button>`).join('')||'<p class="note">Empty</p>'
+const guideEntries=[
+ ['Move','W A S D'],['Look','Mouse / arrows'],['Sprint','Shift'],['Crouch','C'],['Jump','Space'],['Interact / enter car','E'],
+ ['Strike / pulse','Click'],['Focus','Right mouse'],['Switch hands / pulse gun','X'],['Change shoulder','V'],['Toggle torch','F'],['Call out','Q'],
+ ['Use lure','G'],['Bandage','R'],['Quick use','1 – 5'],['Backpack','Tab / I'],['Craft / build','B'],['Journal','J'],
+ ['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Toggle HUD','H'],['Show FPS','P'],['Brake','Space in car']
+]
+export function settingsContent(s){
+  return row('Graphics',`<select data-option="quality" aria-label="Graphics">${['Performance','Balanced','High'].map((label,i)=>`<option value="${i}" ${i===s.quality?'selected':''}>${label}</option>`).join('')}</select>`)+
+    row('Adaptive resolution',check('adaptive',s.adaptive))+row('Field of view',range('fov',44,86,1,s.fov))+
+    row('Brightness',range('brightness',.72,1.6,.02,s.brightness))+row('Mouse sensitivity',range('sensitivity',.25,3,.05,s.sensitivity))+
+    row('Camera movement',check('motion',s.motion))+row('Show controls',check('hints',s.hints))+row('Performance display',check('fps',s.fps))+
+    row('Master volume',range('volume',0,1,.01,s.volume))+row('Ambient score',check('music',s.music))+row('Mute sound',check('mute',s.mute))
+}
+function renderPack(app,g){
+  const group=app.group||'All',keys=Object.keys(g.bag).filter(k=>items[k]&&(group==='All'||items[k].group===group))
+  const selected=keys.includes(app.selected)?app.selected:keys[0]
+  const it=items[selected]
+  const bag=keys.map(k=>{
+    const i=items[k],eq=i.slot&&g.equip[i.slot]===k
+    return `<button class="item ${k===selected?'chosen':''}" data-do="select:${k}">${icon(i.icon)}
+      <span>${esc(i.name)}${eq?'<small>Equipped</small>':''}</span><b>× ${g.bag[k]}</b></button>`
+  }).join('')
+  const cmd=it?.place?'Place ahead':it?.slot?(g.equip[it.slot]===selected?'Remove':'Equip'):it?.group==='Provisions'?(it.food>it.water?'Eat':'Drink'):'Use'
+  const usable=it&&(it.group!=='Supplies'||['cell','radio','book','token','lure','fuel','line','empty','rag'].includes(selected))
+  const info=it?`<div class="itemInfo">${icon(it.icon,40)}<h3>${esc(it.name)}</h3><p>${esc(it.note)}</p>
+    <div class="tiny muted" style="margin-top:16px">${(it.weight*g.bag[selected]).toFixed(2)} kg  /  ${it.group}</div>
+    ${it.food?row('Food','<b>+'+it.food+'</b>'):''}${it.water?row('Water','<b>'+(it.water>0?'+':'')+it.water+'</b>'):''}
+    ${it.perish?row('Spoils in','<b>'+Math.max(0,Math.ceil((g.perishable[selected]-g.clock)/60))+' h</b>'):''}
+    ${actions(usable?button('use:'+selected,cmd,'check','primary'):'',button('drop:'+selected,'Drop','load'))}</div>`:''
+  return groupTabs(group,['All','Provisions','Care','Supplies','Equipment','Camp'])+
+    `<div class="columns"><div class="list">${bag||'<p class="note">No items in this category</p>'}</div>${info}</div>`+
+    actions(button('journal','Condition','health'),button('craft','Crafting','craft'))
+}
+function renderCraft(app,g){
+  const groups=['All','Available','Camp','Equipment','Care','Cooking','Supplies']
+  const group=app.group||'All'
+  const valid=r=>canMake(g.bag,r)&&(!r.fire||g.atFire)
+  const list=recipes.filter(r=>group==='All'||group==='Available'&&valid(r)||group==='Cooking'&&r.fire||items[r.id].group===group).sort((a,b)=>Number(valid(b))-Number(valid(a)))
+  const selected=list.find(r=>r.id===app.selected)||list[0],it=items[selected?.id]
+  const left=list.map(r=>{
+    const i=items[r.id]
+    return `<button class="item ${r===selected?'chosen':''}" data-do="select:${r.id}">${icon(i.icon)}<span>${i.name}</span>${valid(r)?icon('check',16):''}</button>`
+  }).join('')
+  const info=it?`<div class="itemInfo">${icon(it.icon,35)}<h3>${it.name} ${selected.n>1?'× '+selected.n:''}</h3>
+    <p class="note">${esc(it.note)}</p>
+    ${Object.entries(selected.cost).map(([k,n])=>row(items[k].name,`<span class="tiny ${(g.bag[k]||0)>=n?'orange':'muted'}">${g.bag[k]||0} / ${n}</span>`)).join('')}
+    ${selected.fire?row('Lit campfire',icon(g.atFire?'check':'x')):''}
+    ${actions(button('make:'+it.id,'Make','craft','primary'),it.place&&g.bag[it.id]?button('use:'+it.id,'Place','camp'):'')}
+    </div>`:''
+  return groupTabs(group,groups)+`<div class="columns"><section class="list">${left||'Nothing available yet.'}</section>${info}</div>`+actions(button('pack','Backpack','pack'))
+}
+function journal(app,g){
+  const obj=g.objective(),group=app.group||'Condition'
+  let html
+  if(group==='Condition'){
+    const stats=['health','stamina','food','water','energy','warmth','mood','bleed','infection','illness','pain']
+    html='<div class="statGrid">'+stats.map(k=>`<div><div class="split"><span>${k==='bleed'?'Bleeding':k[0].toUpperCase()+k.slice(1)}</span><small>${Math.round(g[k])}</small></div><span class="track"><i style="width:${k==='bleed'?g[k]*25:g[k]}%"></i></span></div>`).join('')+'</div>'
+  }else if(group==='Skills')html='<div class="statGrid">'+Object.keys(skills).map(k=>{
+    const level=g.skill(k),base=8*level*level,pct=level===10?100:100*((g.skills[k]||0)-base)/(8*(level+1)**2-base)
+    return `<div><div class="split"><span>${skills[k]}</span><small>Level ${level}</small></div><span class="track"><i style="width:${pct}%"></i></span></div>`
+  }).join('')+'</div>'
+  else if(group==='Log')html='<div class="list">'+[...g.records].reverse().map(e=>`<p><small class="orange">Day ${e.day} / ${esc(e.time)}</small> &nbsp; ${esc(e.text)}</p>`).join('')+'</div>'
+  else html=Object.entries({Infected:g.stats.kills,Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+esc(b)+'</span>')).join('')
+  return groupTabs(group,['Condition','Skills','Log','Statistics'])+html+hr+`<h3>${esc(obj.title)}</h3><p>${esc(obj.hint)}</p>`+actions(button('map','Map','map'),button('pack','Backpack','pack'))
+}
+export function panel(app){
+  const g=app.game,id=app.panelId,settings=app.settings
+  const loc=g?g.town+'   /   Day '+pad2(g.day):'Elsewhere 3D'
+  let title,tag=loc,body='',size=''
+  switch(id){
+    case 'new':
+      title='New game';tag='Choose a world'
+      body=`<div class="stack">${Object.entries(modes).map(([k,[name,desc,ico]])=>`<button class="choice ${app.mode===k?'selected':''}" data-do="mode:${k}">${icon(ico,25)}<div><strong>${name}</strong><small>${desc}</small></div></button>`).join('')}</div>
+        ${hr}<label for="seed" class="tiny muted">World seed</label><div class="row" style="margin:8px 0"><input id="seed" type="text" maxlength="80" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
+        <p class="note">${app.point?'Atlas position · '+app.point.map(n=>n.toFixed(1)).join(', '):'Start on a random street in a settlement generated from this seed.'}</p>
+        ${app.saved?'<p class="note" style="margin-top:10px">Starting replaces the current autosave. Export it first to keep a copy.</p>':''}
+        ${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}`
+      break
+    case 'pause':
+      title='Paused'
+      body=`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+button('export','Export save','load')+button('home','Save and quit','back')}</div>`
+      break
+    case 'settings':
+      title='Settings';body=settingsContent(settings)+actions(button('defaults','Reset','settings'),!g?button('bench','Horde test','skull'):'',button('close','Done','check','primary'));break
+    case 'guide':
+      title='Field guide';size='wide'
+      body=`<p style="margin-bottom:12px">Find the marked supplies, take a fuse and a battery to the mast and keep the signal alive. Infected follow sight and sound. Break their line of sight or throw a lure to slip away.</p>
+        <div class="guide">${guideEntries.map(([name,key])=>row(name,`<kbd>${key}</kbd>`)).join('')}</div>${hr}
+        <p class="note">Search cars at the boot. Some can be driven. Loot matches the building, so look for food at cafés and medicine at pharmacies. Use camp items from your backpack to place them in front of you. Rest in a bed when the area is quiet.</p>
+        ${actions(button('credits','Credits','book'),close)}`
+      break
+    case 'credits':
+      title='Credits'
+      body=`<p>Elsewhere 3D runs on Barney Chambers’ Elsewhere atlas. Three.js draws the world. Earcut triangulates building footprints.</p>${hr}
+        <p>Surface textures from Poly Haven. Menu illustration, window sheet and birch foliage created with OpenAI image generation. Type set in Anton, Barlow Condensed and IBM Plex Mono.</p>
+        ${actions(button('guide','Back to field guide','back'))}`;break
+    case 'loot':{
+      const f=app.data,a=g.cache[f.id]
+      title=f.name;tag='Search   /   '+g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg';size=f.storage?'wide':''
+      body=`<div class="${f.storage?'columns':''}"><section><div class="list">${displayBag(a,'take')}</div></section>
+        ${f.storage?'<section><h3>Backpack</h3><div class="list">'+displayBag(g.bag,'stow')+'</div></section>':''}</div>`+
+        actions(close,button('all','Take all','pack','primary','<kbd>F</kbd>'))
+      break
+    }
+    case 'pack':title='Backpack';tag=g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg';body=renderPack(app,g);size='wide';break
+    case 'craft':title='Crafting';body=renderCraft(app,g);size='wide';break
+    case 'journal':title='Survivor journal';body=journal(app,g);size='medium';break
+    case 'map':
+      title=g.street||g.town;tag=g.town+'  /  '+g.seed;size='wide';app.map=new FieldMap(g);body=app.map.html();break
+    case 'success':
+      title='Signal established';tag='Emergency channel 88.4'
+      body='<p>A voice answers through the static. A supply pack is waiting near the mast. The frequency is yours to keep.</p>'+actions(button('resume','Keep surviving','arrow','primary'));break
+    case 'death':
+      title='You died';tag='Day '+pad2(g.day)+'  /  '+g.town
+      body=`<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(g.seed)}</p>`+
+        actions(button('quit','Main menu','back'),button('retry','New survivor','arrow','primary'));break
+    case 'results':{
+      title='Horde test';tag='250 infected  /  20 seconds';const r=app.result
+      body=`<div class="split"><h3>${r.mean} FPS average</h3><h3>${r.low} FPS 1% low</h3></div>${hr}${Object.entries(r.details).map(([k,v])=>row(k,'<b>'+esc(v)+'</b>')).join('')}`+
+        actions(button('quit','Main menu','back'),button('bench','Run again','arrow','primary'));break
+    }
+    case 'error':title='Could not continue';tag='Elsewhere 3D';body='<p>'+esc(app.data)+'</p>'+actions(button('quit','Main menu','back'));break
+    default:return
+  }
+  const panel=$('panel')
+  panel.hidden=false
+  const scroll=panel.querySelector('.list')?.scrollTop||0
+  panel.innerHTML=`<div class="sheet ${size}" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+    <header><div><div class="eyebrow">${esc(tag)}</div><h2 id="panelTitle">${esc(title)}</h2></div>
+    ${['results','death','error'].includes(id)?'':square('close','x','Close')}</header>${body}</div>`
+  if(id==='map')app.map.bind()
+  const list=panel.querySelector('.list')
+  if(list)list.scrollTop=scroll
+}
+

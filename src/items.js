@@ -1,0 +1,128 @@
+import {random,hash,clamp} from './geo.js'
+
+export const items={}
+function item(id,name,group,weight,icon,properties={}){
+  items[id]={id,name,group,weight,icon,...properties}
+}
+function provision(id,name,weight,food,water,note,extra={}){
+  item(id,name,'Provisions',weight,water>food?'drop':'food',{food,water,note,...extra})
+}
+provision('water','Spring water',.5,0,38,'Clean water in a sealed bottle.',{returns:'empty'})
+provision('dirty','Untreated water',.5,0,26,'May make you ill. Purify it at a fire.',{risk:44,returns:'empty'})
+provision('soda','Orange soda',.35,7,23,'Sugar and a little caffeine.',{energy:6})
+provision('beans','Tinned beans',.42,34,4,'Keeps indefinitely.')
+provision('fish','Tinned mackerel',.24,29,-4,'Salty, but filling.')
+provision('cereal','Dry oats',.27,24,-5,'Can be cooked as porridge.')
+provision('crackers','Oat biscuits',.16,16,-3,'A dry ration.')
+provision('chocolate','Chocolate',.1,15,0,'A quick boost.',{energy:14,mood:12})
+provision('berries','Wild berries',.12,9,6,'Fresh fruit. Spoils after two days.',{perish:2880,mood:3})
+provision('greens','Garden greens',.25,15,7,'Freshly harvested.',{perish:2880})
+provision('bread','Bread',.28,25,-2,'A little stale.',{perish:2160})
+provision('rice','Rice pouch',.3,17,0,'Makes a filling stew.')
+provision('tea','Herbal tea',.38,2,28,'Warms you up and eases fatigue.',{warmth:26,mood:15,energy:9})
+provision('stew','Camp stew',.63,67,17,'A hot meal for a long walk.',{warmth:20,mood:18,perish:1800})
+provision('jam','Berry preserve',.25,34,2,'Lasts for weeks.',{mood:7})
+provision('porridge','Porridge',.32,41,14,'A warming oat breakfast.',{warmth:13})
+provision('freshfish','River fish',.46,18,0,'Cook before eating.',{perish:1440,risk:72})
+provision('cookedfish','Grilled fish',.35,44,0,'Fresh from the fire.',{perish:2160,mood:8})
+provision('spoiled','Spoiled food',.23,4,-4,'Use as compost or risk illness.',{risk:92})
+const med=(id,name,w,note,fx)=>item(id,name,'Care',w,'cross',{note,...fx})
+med('wrap','Cloth wrap',.06,'Slows bleeding. Restores 6 health.',{heal:6,bleed:1})
+med('bandage','Sterile bandage',.09,'Stops bleeding. Restores 17 health.',{heal:17,bleed:5})
+med('kit','First aid kit',.46,'Stops bleeding and restores 45 health.',{heal:45,bleed:5,pain:42})
+med('tablets','Pain relief',.05,'Reduces pain and restores 4 health.',{heal:4,pain:60})
+med('salve','Herbal salve',.09,'Eases pain and reduces infection.',{infection:11,pain:18})
+med('serum','Inhibitor',.22,'Reduces the fever by 65 points.',{infection:65})
+med('tonic','Electrolyte salts',.11,'Helps with sickness and fatigue.',{illness:48,energy:12})
+for(const [id,name,w,note,icon='box'] of [
+  ['cloth','Spare cloth',.12,'A dry strip of cotton.'],['scrap','Scrap metal',.34,'Workshop salvage.'],['wood','Timber',.62,'Useful for shelter and storage.','tree'],
+  ['wire','Wire',.13,'Useful for repairs.'],['tape','Duct tape',.13,'Binds fragile materials.'],['cell','Battery',.18,'Recharges your torch or a radio.','bolt'],
+  ['fuse','Relay fuse',.08,'A spare part for the emergency relay.','bolt'],['radio','Handheld radio',.42,'Use it to check the emergency broadcast.','radio'],
+  ['empty','Empty bottle',.06,'Refill near water or a collector.','drop'],['fuel','Fuel can',1.4,'Refuel a vehicle beside its door.','fuel'],
+  ['seed','Vegetable seeds',.02,'Sow in a garden plot.','tree'],['herbs','Wild herbs',.05,'For tea and salve.','tree'],
+  ['thread','Twine',.09,'A strong binding.'],['soap','Soap',.13,'For clean bandages.'],['book','Field manual',.29,'Read to train a survival skill.','book'],
+  ['parts','Electronic parts',.21,'Components for a radio or an emergency fuse.','bolt'],
+  ['lure','Noise lure',.25,'Throw to distract the infected.','sound'],['worms','Bait',.04,'Attracts fish.','food'],
+  ['line','Fishing line',.12,'Fish at a river, lake or coast with bait.','drop'],['compost','Compost',.25,'Speeds up a growing plot.','tree'],
+  ['matches','Matches',.03,'For lighting a campfire.','fire'],['rag','Old shirt',.26,'Can be torn into cloth.'],
+  ['token','Station log',.03,'A page left by a radio operator.','book']
+])item(id,name,'Supplies',w,icon,{note})
+for(const [id,name,w,slot,note] of [
+  ['pack','Trail pack',1.14,'back','Carry 8 additional kilograms.'],['vest','Padded vest',1.26,'body','Reduces incoming damage.'],
+  ['coat','Insulated coat',.96,'body','Protects against cold and rain.'],['gloves','Work gloves',.31,'hands','Stronger strikes and less fatigue.'],
+  ['trainers','Quiet shoes',.43,'feet','Your footsteps carry less far.'],['boots','Walking boots',.78,'feet','Running costs less stamina.']
+])item(id,name,'Equipment',w,'pack',{slot,note})
+for(const [id,name,w,note] of [
+  ['wall','Barricade',2.1,'Block a path. Infected can break through.'],['board','Door boards',1.26,'Seal a closed doorway against infected.'],
+  ['fire','Campfire',1.25,'Cook, boil water and keep warm.'],['bedroll','Bedroll',.94,'Sleep when the area is quiet.'],
+  ['stash','Storage crate',1.45,'Leave supplies in a persistent container.'],['collector','Rain barrel',1.72,'Collect fresh water in rain.'],
+  ['plot','Vegetable plot',.83,'Grow food and harvest seeds.'],['snare','Hindrance mat',1.13,'Slows the infected and wears down.']
+])item(id,name,'Camp',w,'camp',{note,place:true})
+export const recipes=[]
+function make(id,cost,n=1,fire=false,skill='craft'){
+  recipes.push({id,cost,n,fire,skill})
+}
+make('cloth',{rag:1},3);make('thread',{cloth:2},2)
+make('wrap',{cloth:1},1,false,'care')
+make('bandage',{cloth:1,soap:1},2,false,'care')
+make('kit',{bandage:2,tablets:1,tape:1},1,false,'care')
+make('salve',{herbs:2,cloth:1},1,false,'care')
+make('tonic',{herbs:1,water:1},1,false,'care')
+make('lure',{scrap:1,empty:1},2)
+make('line',{thread:1,wire:1})
+make('fuse',{parts:1,wire:1})
+make('radio',{parts:2,wire:1,cell:1})
+make('pack',{cloth:4,thread:2,tape:1});make('vest',{cloth:3,scrap:2,tape:1})
+make('coat',{rag:1,cloth:2,thread:1});make('gloves',{cloth:2,tape:1})
+make('trainers',{cloth:2,thread:1,tape:1});make('boots',{trainers:1,scrap:1,tape:1})
+make('bedroll',{cloth:3,thread:1});make('fire',{wood:2,matches:1})
+make('wall',{wood:3,scrap:1});make('board',{wood:2,tape:1});make('stash',{wood:2,scrap:1})
+make('collector',{scrap:3,tape:1,empty:1});make('plot',{wood:1,seed:1})
+make('compost',{spoiled:1},2,false,'forage');make('snare',{wood:1,thread:1,wire:1})
+make('water',{dirty:1},1,true,'cook')
+make('stew',{beans:1,rice:1,water:1},2,true,'cook')
+make('porridge',{cereal:1,water:1},1,true,'cook')
+make('tea',{water:1,herbs:1},1,true,'cook')
+make('jam',{berries:3},1,true,'cook')
+make('cookedfish',{freshfish:1},1,true,'cook')
+export const skills={fitness:'Fitness',craft:'Crafting',care:'First aid',cook:'Cooking',forage:'Foraging',stealth:'Stealth',fight:'Close combat',drive:'Driving'}
+export const level=x=>Math.min(10,Math.floor(Math.sqrt((x||0)/8)))
+export const weight=bag=>Object.entries(bag).reduce((sum,[k,n])=>sum+(items[k]?.weight??0)*n,0)
+export const canMake=(bag,r)=>Object.entries(r.cost).every(([k,n])=>(bag[k]||0)>=n)
+export function change(bag,k,n){
+  if(!items[k]||!Number.isFinite(n))return
+  const a=(bag[k]||0)+n
+  if(a<=0)delete bag[k]
+  else bag[k]=a
+}
+const pools={
+  woodland:'wood wood wood herbs thread worms seed',
+  crops:'greens greens seed worms',berry:'berries berries herbs seed',
+  home:'cloth rag soap matches radio book water empty beans chocolate bread cell seed cereal bandage wire thread',
+  medical:'bandage bandage kit tablets soap serum tonic salve wrap cell cloth',
+  parts:'wire wire radio fuse cell cell parts parts scrap tape book',
+  tools:'tape wood wood scrap scrap wire gloves fuel matches cell parts boots',
+  food:'water soda soda fish beans rice chocolate cereal berries crackers bread matches empty',
+  garden:'seed seed herbs seed wood wood thread berries tape empty worms',
+  clothes:'cloth cloth rag gloves coat trainers boots thread pack vest',
+  library:'book book token tape cell cloth book wire',
+  scrap:'empty cloth scrap tape wood rag wire parts spoiled',
+  car:'fuel scrap cell tape fuse parts water bandage lure cloth matches',
+  bag:'book water berries bandage crackers radio matches cell lure thread',
+  crate:'beans water cell parts bandage wire fuse wood matches salve fuel tape radio',
+  infected:'rag cloth cell wrap coins empty crackers wire'
+}
+export function contents(id,kind,seed,skill=0){
+  const r=random(hash(id,seed)),pool=(pools[kind]||pools.home).split(' '),bag={}
+  const n=kind==='infected'?r.int(0,2):kind==='woodland'?r.int(2,4):r.int(2,4)+(r()<skill*.048?1:0)
+  for(let i=0;i<n;i++){
+    const k=r.pick(pool)
+    if(k!=='coins')change(bag,k,1)
+  }
+  if(kind==='woodland')change(bag,'wood',1)
+  if(kind==='parts')change(bag,'parts',1)
+  if(kind==='garden')change(bag,'seed',1)
+  if(kind==='medical'&&r()<.55)change(bag,'serum',1)
+  return bag
+}
+

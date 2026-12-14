@@ -1,0 +1,408 @@
+import {View} from './renderer.js'
+import {Generator} from './files.js'
+import {Game,gameFormat} from './game.js'
+import {Atlas} from './map.js'
+import {panel} from './panels.js'
+import {Sound} from './audio.js'
+import {drawTitle,embers,mainMenu,drawHud,hotkeys,loading,$,update} from './hud.js'
+import {esc,icon} from './icons.js'
+import {randomSeed} from './spawn.js'
+import {readWorldSave} from '../Elsewhere/src/saves.js'
+import {tile,tileKey,SIZE,TAU,clamp,dist,dist2,pad2,add,facing,heading,sub} from './geo.js'
+const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,sensitivity:1,hints:true,fps:false,music:true,volume:.52,mute:false}
+const saveKey='elsewhere-3d.survivor.2',optionKey='elsewhere-3d.options'
+const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
+const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
+function persist(k){try{localStorage.removeItem(k)}catch{}}
+const input=()=>({w:false,a:false,s:false,d:false,run:false,hit:false,jump:false,looking:false})
+const canvas=$('game')
+class App{
+  constructor(){
+    this.settings={...defaults,...read(optionKey,{})}
+    this.saved=read(saveKey,null)
+    if(this.saved?.format!==gameFormat)this.saved=null
+    this.panelId='';this.game=null;this.playing=false;this.loading=false
+    this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
+    this.input=input();this.keys=new Set();this.mode='survival';this.seed=randomSeed()
+    this.metrics={fps:0};this.last=0;this.frames=0;this.elapsed=0;this.prev=0;this.frame=0;this.lockTime=0
+    this.events();this.home()
+    drawTitle().catch(console.error)
+    requestAnimationFrame(t=>this.loop(t))
+    const params=new URLSearchParams(location.search)
+    if(params.has('benchmark'))this.start({seed:params.get('benchmark')||'Ember-Field',mode:'horde',nonce:47,benchmark:true})
+  }
+  home(){
+    this.playing=false;this.release()
+    this.atlas.hide();this.world?.close();this.world=null;this.view?.reset()
+    this.game=null;this.loading=false;this.panelId='';this.point=null
+    $('home').hidden=false;$('panel').hidden=$('hud').hidden=$('loading').hidden=true
+    mainMenu(this.saved,this.settings);update('messages','')
+    document.title='Elsewhere 3D'
+  }
+  async initView(){
+    if(this.view)return
+    this.view=new View(canvas,this.settings)
+    await this.view.init()
+  }
+  async start({seed,nonce,mode='survival',point=null,saved,benchmark=false}){
+    if(this.loading)return
+    this.playing=false;this.loading=true;this.atlas.hide()
+    this.panelId='';$('panel').hidden=$('home').hidden=$('hud').hidden=true
+    update('messages','');loading(seed,.06,'Finding a settlement…')
+    if(!benchmark)this.lock()
+    try{
+      this.world?.close()
+      this.world=new Generator()
+      const setup=this.initView()
+      await this.world.init()
+      const start=await this.world.ask('start',{seed,nonce,point:saved?.p||point})
+      loading(start.town,.21,'Building streets and terrain…')
+      await setup
+      this.view.reset()
+      const g=this.game=new Game(start,{mode,nonce,saved,benchmark})
+      this.configure(g)
+      await this.populate(g,start,!!saved,!!point)
+    }catch(e){this.error(e)}
+  }
+  configure(g){
+    g.onPanel=(...a)=>this.show(...a)
+    g.onSave=()=>this.save()
+    g.sound=(ev,p,amp)=>this.audio.play(ev,g,p,amp)
+    g.onDead=()=>{
+      if(!g.benchmark){persist(saveKey);this.saved=null}
+      this.show('death')
+    }
+  }
+  async populate(g,start,resume=false,travel=false){
+    const i=tile(g.p[0]),j=tile(g.p[1])
+    this.busy=false
+    const tiles=this.order(g,1)
+    let n=0
+    for(const [x,z] of tiles){
+      const d=await this.world.ask('tile',{i:x,j:z,detail:this.settings.quality===0?512:1024})
+      g.integrate(d);this.view.addTile(d)
+      loading(start.town,.21+.64*(++n/9),n<4?'Building streets and terrain…':'Placing supplies and survivors…')
+    }
+    g.readyAtSpawn(resume,travel)
+    loading(start.town,.92,'Preparing the first frame…')
+    this.view.draw(g,.035)
+    await new Promise(r=>requestAnimationFrame(r))
+    this.loading=false;this.started=performance.now()
+    this.benchmark=g.benchmark?{frames:[],sim:[],t0:this.started+2600,previous:0,peak:0}:null
+    this.metrics.fps=0;this.frames=this.elapsed=0;this.adaptAt=g.time+4
+    g.introAt=g.time
+    update('intro',`<small>${esc(g.mode==='horde'?'Horde  /  250':g.street||g.seed)}</small><h2>${esc(start.town)}</h2>`)
+    $('loading').hidden=true;this.resume(false)
+    this.save()
+  }
+  order(g,r){
+    const i=tile(g.p[0]),j=tile(g.p[1]),list=[]
+    for(let x=i-r;x<=i+r;x++)for(let z=j-r;z<=j+r;z++)list.push([x,z])
+    list.sort(([a,b],[x,z])=>dist2([a*SIZE,b*SIZE],g.p)-dist2([x*SIZE,z*SIZE],g.p))
+    return list
+  }
+  stream(){
+    const g=this.game
+    if(!g||this.busy||this.loading)return
+    const i=tile(g.p[0]),j=tile(g.p[1]),radius=2
+    for(const [k,d] of g.space.sectors)if(Math.abs(d.origin[0]/SIZE-i)>radius||Math.abs(d.origin[1]/SIZE-j)>radius){
+      this.view.removeTile(k);g.space.remove(k);g.navVersion++
+    }
+    const pair=this.order(g,radius).find(([x,z])=>!g.space.sectors.has(tileKey(x,z)))
+    if(!pair)return
+    const world=this.world,space=g.space
+    this.busy=true
+    world.ask('tile',{i:pair[0],j:pair[1],detail:this.settings.quality===0?512:1024}).then(d=>{
+      if(this.game!==g||g.space!==space){d.mask?.close();return}
+      g.integrate(d);this.view.addTile(d)
+    }).catch(e=>{if(this.world===world&&g.space===space)this.error(e)}).finally(()=>{if(this.world===world)this.busy=false})
+  }
+  async travel(){
+    const q=this.atlas.view,g=this.game
+    if(!q)return
+    this.seed=q.seed;this.point=[q.x,q.y]
+    if(!g||g.seed!==q.seed){this.atlas.hide();this.show('new');return}
+    this.loading=true;this.playing=false;this.panelId='';this.atlas.hide();this.lock()
+    $('hud').hidden=$('panel').hidden=true;loading(g.seed,.09,'Travelling to the selected location…')
+    const open=g.space.open
+    try{
+      const s=await this.world.ask('start',{seed:g.seed,point:this.point,nonce:g.nonce})
+      this.view.reset();g.relocate(s);g.space.open=open
+      await this.populate(g,s,false,true)
+    }catch(e){this.error(e)}
+  }
+  save(){
+    const g=this.game
+    if(!g||!g.ready||g.dead||g.benchmark||this.loading)return
+    this.saved=structuredClone(g.snapshot())
+    if(!write(saveKey,this.saved))g.message('Storage unavailable. Use Export save to keep this game.')
+  }
+  async export(){
+    let world=this.world
+    try{
+      const state=this.game?.snapshot()||this.saved
+      if(!state)return
+      if(!world){
+        world=new Generator();await world.init()
+        await world.ask('start',{seed:state.seed,nonce:state.nonce,point:state.p})
+      }
+      const data=await world.ask('save',{progress:state})
+      const a=document.createElement('a')
+      a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}))
+      a.download='Elsewhere-3D-'+state.seed.replace(/[^a-z0-9_-]/gi,'_')+'.json';a.click()
+      setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+    }finally{if(world!==this.world)world?.close()}
+  }
+  show(id,data){
+    if(this.loading)return
+    this.playing=false;this.release()
+    this.input=input();this.keys.clear()
+    if(this.panelId==='pause'&&['guide','settings','atlas'].includes(id))this.parentPanel='pause'
+    if(id==='pause'||id==='new')this.parentPanel=null
+    this.data=data;this.selected=null;this.group=data?.group;this.panelId=id
+    $('hud').hidden=true
+    if(id==='atlas'){
+      $('panel').hidden=true
+      this.atlas.show(this.game?.seed||this.seed,this.game?.p||this.point||[0,0]).catch(e=>this.error(e));return
+    }
+    if(id==='pause')this.save()
+    panel(this)
+  }
+  close(){
+    if(['results','death','error'].includes(this.panelId)){this.home();return}
+    this.atlas.hide()
+    if(this.parentPanel==='pause'&&this.game&&this.panelId!=='new'){this.show('pause');return}
+    if(this.game&&!this.game.dead){this.resume();return}
+    this.panelId='';$('panel').hidden=true;mainMenu(this.saved,this.settings)
+  }
+  resume(lock=true){
+    if(!this.game)return
+    this.atlas.hide();this.playing=true;this.panelId='';this.parentPanel=null
+    this.input=input();this.keys.clear()
+    this.game.focus=false
+    this.last=performance.now()
+    $('hud').hidden=false;$('panel').hidden=true;$('home').hidden=true
+    if(lock&&!this.game.benchmark)this.lock()
+    canvas.focus({preventScroll:true})
+  }
+  release(){
+    if(document.pointerLockElement===canvas)document.exitPointerLock()
+  }
+  lock(){
+    if(document.pointerLockElement===canvas)return
+    try{
+      this.lockTime=performance.now()
+      const p=canvas.requestPointerLock?.()
+      p?.catch(()=>{})
+    }catch{}
+  }
+  error(e){
+    console.error(e)
+    this.loading=false;$('loading').hidden=true;this.show('error',e.message||String(e))
+  }
+  async cmd(raw){
+    const [cmd,k]=raw.split(':'),g=this.game
+    this.audio.unlock();this.audio.play('ui')
+    if(cmd==='new'){
+      this.seed=randomSeed();this.point=null;this.mode='survival';this.show('new')
+    }else if(cmd==='begin'||cmd==='retry'){
+      const seed=cmd==='retry'?g.seed:$('seed').value.trim().slice(0,80)||randomSeed()
+      await this.start({seed,mode:cmd==='retry'?g.mode:this.mode,nonce:crypto.getRandomValues(new Uint32Array(1))[0],point:cmd==='retry'?null:this.point})
+    }else if(cmd==='continue'){
+      const saved=this.saved
+      await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})
+    }else if(cmd==='mode'){this.mode=k;panel(this)}
+    else if(cmd==='roll'){this.point=null;this.seed=randomSeed();panel(this)}
+    else if(cmd==='bench')await this.start({seed:'Ember-Field',mode:'horde',nonce:47,benchmark:true})
+    else if(cmd==='close')this.close()
+    else if(cmd==='resume')this.resume()
+    else if(cmd==='quit'||cmd==='home'){if(cmd==='home')this.save();this.home()}
+    else if(cmd==='export')await this.export()
+    else if(cmd==='import')$('file').click()
+    else if(cmd==='group'){this.group=k;this.selected=null;panel(this)}
+    else if(cmd==='select'){this.selected=k;panel(this)}
+    else if(cmd==='make'){g.craft(k);this.selected=k;panel(this)}
+    else if(cmd==='use'||cmd==='drop'){
+      const result=cmd==='use'?g.use(k):g.drop(k)
+      if(result&&g.structures.at(-1)?.type===k)this.resume()
+      else panel(this)
+    }else if(cmd==='take'||cmd==='stow'||cmd==='all'){
+      const c=this.data
+      if(cmd==='all')for(const [id,n] of Object.entries(g.cache[c.id]))g.transfer(c,id,n)
+      else g.transfer(c,k,1,cmd==='stow')
+      if(!Object.keys(g.cache[c.id]).length&&!c.storage)this.resume()
+      else panel(this)
+    }else if(cmd==='defaults'){Object.assign(this.settings,defaults);this.options();panel(this)}
+    else if(cmd==='mute'){this.settings.mute=!this.settings.mute;this.options()}
+    else if(cmd==='fullscreen'){
+      if(document.fullscreenElement)await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    }else if(cmd==='travel')await this.travel()
+    else if(cmd==='pinAtlas'){
+      const q=this.atlas.view
+      g.marker=q.journey?.at(-1)||[q.x,q.y];g.route=q.journey;this.resume()
+    }else if(cmd==='clearPin'){g.marker=g.route=null;this.map.draw()}
+    else if(cmd==='recenter'){this.map.center=g.p.slice();this.map.draw()}
+    else if(cmd==='navigate'){
+      if(!g.marker)g.marker=g.objective().p
+      if(!g.marker){update('routestatus','Select a point first');return}
+      update('routestatus','Calculating…')
+      try{
+        const route=await this.world.ask('route',{a:g.p,b:g.marker,mode:g.driving?'drive':'walk'})
+        g.route=route?.p
+        if($('routestatus')){this.map.draw();if(!g.route)update('routestatus','No route · waypoint retained')}
+      }catch(e){if($('routestatus'))update('routestatus',esc(e.message))}
+    }else this.show(cmd)
+    if(g&&!this.playing&&this.game===g&&g.messages.length)update('messages',g.messages.slice(-1).map(x=>'<span>'+esc(x.text)+'</span>').join(''))
+  }
+  options(){
+    write(optionKey,this.settings);this.audio.volume()
+    mainMenu(this.saved,this.settings)
+    if(this.view){this.view.scale=1;this.view.resize()}
+  }
+  events(){
+    document.addEventListener('click',e=>{
+      const b=e.target.closest('[data-do]')
+      if(b){e.preventDefault();this.cmd(b.dataset.do).catch(err=>this.error(err))}
+    })
+    document.addEventListener('input',e=>{
+      const el=e.target,k=el.dataset.option
+      if(k){this.settings[k]=el.type==='checkbox'?el.checked:Number(el.value);this.options();if($('n-'+k))$('n-'+k).textContent=el.value}
+      if(el.id==='seed'){this.seed=el.value;this.point=null}
+    })
+    $('file').onchange=async e=>{
+      const file=e.target.files[0]
+      if(!file)return
+      try{
+        const data=await readWorldSave(await file.text())
+        const saved=data.progress?.format===gameFormat?data.progress:null
+        if(saved&&(!Array.isArray(saved.p)||saved.seed!==data.seed||!saved.p.every(Number.isFinite)))throw Error('This is not a compatible survivor.')
+        await this.start({seed:data.seed,mode:saved?.mode||'explore',nonce:saved?.nonce||0,saved,point:[data.camera.x,data.camera.y]})
+      }catch(e){this.error(e)}finally{$('file').value=''}
+    }
+    addEventListener('resize',()=>{this.view?.resize();if(this.panelId==='map')this.map.draw()})
+    document.addEventListener('fullscreenchange',()=>mainMenu(this.saved,this.settings))
+    document.addEventListener('visibilitychange',()=>{if(document.hidden&&this.playing&&!this.game.benchmark)this.show('pause')})
+    document.addEventListener('pointerlockchange',()=>{
+      if(!document.pointerLockElement&&this.playing&&performance.now()-this.lockTime>380&&!this.game.benchmark)this.show('pause')
+    })
+    addEventListener('pagehide',()=>this.save())
+    addEventListener('blur',()=>{this.keys.clear();this.input=input()})
+    addEventListener('keydown',e=>{
+      const g=this.game,key=e.code
+      if(this.loading)return
+      if(!this.playing){
+        if(key==='Escape'&&this.panelId){e.preventDefault();this.close();return}
+        if(e.target.matches('input,select,textarea'))return
+        if(key==='KeyF'&&this.panelId==='loot'){this.cmd('all');return}
+        if(this.panelId&&({Tab:'pack',KeyI:'pack',KeyM:'map',KeyB:'craft',KeyJ:'journal'})[key]===this.panelId){e.preventDefault();if(!e.repeat)this.close()}
+        return
+      }
+      if(e.ctrlKey||e.metaKey||e.altKey)return
+      if(key==='Tab'||key==='Space'||key.startsWith('Arrow'))e.preventDefault()
+      this.keys.add(key)
+      if(e.repeat)return
+      if(key==='Escape')this.show('pause')
+      if(key==='KeyE')g.interact()
+      if(key==='KeyC')g.crouch=!g.crouch
+      if(key==='KeyV')g.shoulder*=-1
+      if(key==='KeyF'||key==='Digit5'){g.torch=g.charge>0&&!g.torch;this.audio.play('ui')}
+      if(key==='KeyQ'){g.horde.hear(g.p,74,2);g.sound('radio');g.message('Called out')}
+      if(key==='KeyG')g.use('lure')
+      if(key==='KeyR')g.use(g.bag.bandage?'bandage':g.bag.wrap?'wrap':'kit')
+      if(/^Digit[1-4]$/.test(key))g.use(hotkeys[+key.slice(-1)-1])
+      if(key==='KeyH')$('hud').hidden=!$('hud').hidden
+      if(key==='KeyP'){this.settings.fps=!this.settings.fps;write(optionKey,this.settings)}
+      if(key==='Space')this.input.jump=true
+      const id=({Tab:'pack',KeyI:'pack',KeyB:'craft',KeyM:'map',KeyN:'atlas',KeyJ:'journal'})[key]
+      if(id)this.show(id)
+    })
+    addEventListener('keyup',e=>this.keys.delete(e.code))
+    canvas.oncontextmenu=e=>e.preventDefault()
+    canvas.onmousedown=e=>{
+      if(!this.playing)return
+      this.audio.unlock()
+      if(!document.pointerLockElement){this.lock();this.dragging=true;return}
+      if(e.button===0)this.input.hit=true
+      if(e.button===2)this.game.focus=true
+    }
+    addEventListener('mouseup',e=>{
+      this.dragging=false
+      if(e.button===0)this.input.hit=false
+      if(e.button===2&&this.game)this.game.focus=false
+    })
+    addEventListener('mousemove',e=>{
+      if(!this.playing||(!this.dragging&&document.pointerLockElement!==canvas))return
+      if(Math.abs(e.movementX)>520||Math.abs(e.movementY)>520)return
+      const g=this.game,k=.0024*this.settings.sensitivity*(g.focus?.59:1)
+      g.camYaw+=e.movementX*k
+      g.pitch=clamp(g.pitch+e.movementY*k,-1.03,1.25);this.lookAt=performance.now()
+    })
+  }
+  controls(dt){
+    const g=this.game,down=k=>this.keys.has(k),i=this.input
+    i.w=down('KeyW');i.a=down('KeyA');i.s=down('KeyS');i.d=down('KeyD')
+    i.run=down('ShiftLeft')||down('ShiftRight')
+    if(g.driving)i.jump=down('Space')
+    i.looking=performance.now()-this.lookAt<840
+    g.camYaw+=(Number(down('ArrowRight'))-Number(down('ArrowLeft')))*dt*2.11
+    g.pitch=clamp(g.pitch+(Number(down('ArrowDown'))-Number(down('ArrowUp')))*dt*1.39,-1.08,1.27)
+  }
+  test(t,ms){
+    const b=this.benchmark,g=this.game
+    if(!b)return
+    const elapsed=(t-b.t0)/1000
+    if(elapsed<0)return
+    g.camYaw=g.skyYaw+.39+Math.sin(elapsed*.78)*.33
+    g.pitch=.235+Math.sin(elapsed*.35)*.064
+    if(b.previous)b.frames.push(t-b.previous)
+    b.previous=t;b.sim.push(ms);b.peak=Math.max(b.peak,g.horde.count)
+    g.message('Horde test   /   '+Math.ceil(Math.max(0,20-elapsed))+' s',.3)
+    if(elapsed>=20){
+      const frames=b.frames.sort((a,b)=>a-b),n=frames.length
+      const mean=a=>a.reduce((sum,x)=>sum+x,0)/a.length
+      this.result={mean:Math.round(1000/mean(frames)),low:Math.round(1000/mean(frames.slice(-Math.ceil(n*.01)))),details:{
+        'Active infected':b.peak,'Render size':canvas.dataset.resolution,'Quality':['Performance','Balanced','High'][this.view.quality],
+        'Median frame':frames[Math.floor(n/2)].toFixed(2)+' ms','95th percentile':frames[Math.floor(n*.95)].toFixed(2)+' ms',
+        'Mean simulation':mean(b.sim).toFixed(2)+' ms','Frames':n
+      }}
+      this.benchmark=null;this.show('results')
+    }
+  }
+  loop(t){
+    try{
+      const raw=Math.max(.00001,(t-this.last)*.001),dt=Math.min(raw,.082)
+      this.last=t
+      this.audio.update(this.game,this.playing)
+      if(this.playing){
+        const g=this.game,view=this.view
+        this.frame++;this.frames++;this.elapsed+=raw
+        if(this.elapsed>.73){
+          const fps=this.metrics.fps=Math.round(this.frames/this.elapsed)
+          if(g.time>this.adaptAt&&this.settings.adaptive&&!g.benchmark){
+            let scale=view.scale
+            if(fps<47)scale=Math.max(.67,scale-.08)
+            if(fps>58)scale=Math.min(1,scale+.04)
+            if(scale!==view.scale){view.scale=scale;view.resize()}
+            this.adaptAt=g.time+2.4
+          }
+          this.frames=0;this.elapsed=0
+        }
+        if(this.frame%3===0)this.stream()
+        const start=performance.now()
+        this.controls(dt)
+        const steps=Math.ceil(dt/(1/35))
+        for(let i=0;i<steps&&this.playing;i++){
+          g.update(dt/steps,this.input);this.input.jump=false
+        }
+        const spent=performance.now()-start
+        view.draw(g,dt)
+        if(t-this.prev>42&&this.playing){this.prev=t;drawHud(g,view,this.settings,this.metrics)}
+        if(this.benchmark)this.test(t,spent)
+      }else if(!this.loading&&this.settings.motion)embers(t)
+    }catch(e){this.error(e)}
+    requestAnimationFrame(t=>this.loop(t))
+  }
+}
+new App()
+

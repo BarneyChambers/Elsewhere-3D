@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111614">
+<meta name="color-scheme" content="dark">
+<title>Elsewhere 3D</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23e88b4b' d='M3 3h26v26H3z'/%3E%3Cpath fill='%23131a17' d='M9 8h15v4H13v3h8v3h-8v3h11v4H9z'/%3E%3C/svg%3E">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="Elsewhere 3D world"></canvas>
+<div id="hud" hidden>
+  <div class="hud-top">
+    <div id="objective"></div>
+    <canvas id="compass" width="960" height="125"></canvas>
+    <div id="time"></div>
+  </div>
+  <div id="markers"></div><span id="reticle"></span>
+  <div id="prompts"></div><div id="context"></div>
+  <div id="bottom"><div id="needs"></div><div id="hotbar"></div><div id="hints"></div></div>
+  <div id="intro"></div><div id="telemetry"></div>
+</div>
+<main id="home">
+  <div id="art"></div><canvas id="embers"></canvas>
+  <div class="home-content">
+    <header id="brand">
+      <div class="tag"><i></i>OPEN WORLD SURVIVAL</div>
+      <h1 aria-label="Elsewhere 3D"><canvas id="logo" width="1500" height="310"></canvas></h1>
+    </header>
+    <nav id="menu" aria-label="Main menu"></nav>
+  </div>
+  <div id="home-footer"></div>
+</main>
+<section id="panel" hidden aria-label="Game menu"></section>
+<section id="atlas" hidden></section>
+<section id="loading" hidden></section>
+<div id="messages" role="status"></div>
+<input type="file" id="file" accept="application/json,.json" hidden>
+<noscript>Please enable JavaScript to play Elsewhere 3D.</noscript>
+<script>/*GAME*/</script>
+<!--THIRD_PARTY-->
+</body></html>
+

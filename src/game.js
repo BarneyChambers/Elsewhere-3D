@@ -1,0 +1,360 @@
+import {Space} from './space.js'
+import {Survival} from './survival.js'
+import {Horde,MAX_INFECTED,infected} from './horde.js'
+import {items,change} from './items.js'
+import {SIZE,tile,tileAt,add,sub,dir,dist,dist2,hash,random,roll,TAU,clamp,unit,dot,turn,facing,right,heading,decay,lerp,scale,rect,readableDistance} from './geo.js'
+
+const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain equip skills perishable bag stats records notes cache killed structures drops serial crashed mission wave marker vehicles driving doorDamage route lineMode').split(' ')
+export const gameFormat='elsewhere3d/2'
+export class Game extends Survival{
+  constructor(start,{mode='survival',nonce=0,saved,benchmark=false}={}){
+    super()
+    this.space=new Space();this.enemies=[];this.horde=new Horde(this)
+    this.seed=start.seed;this.nonce=nonce;this.seedInt=hash(this.seed);this.mode=mode
+    this.town=start.town;this.centre=start.centre;this.street=start.street||''
+    this.p=start.p.slice();this.yaw=this.camYaw=start.yaw;this.pitch=.147
+    this.skyYaw=start.yaw-.39;this.shoulder=1;this.y=0
+    this.sprint=false;this.crouch=false;this.focus=false;this.driving=null;this.speed=0
+    this.swimming=false;this.velocity=[0,0];this.vertical=0;this.air=false
+    this.attack=0;this.stagger=0;this.stepPhase=0;this.foot=0;this.dead=false
+    this.cooldown=0;this.tick=0;this.wave=0;this.benchmark=benchmark;this.navVersion=0
+    this.saveClock=0;this.vehicles={};this.doorDamage={};this.doorTimers={};this.marker=null
+    this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
+    if(saved){
+      for(const k of fields)if(Object.hasOwn(saved,k))this[k]=saved[k]
+      this.space.open=new Set(saved.open||[])
+      this.enemies=(saved.enemies||[]).slice(0,MAX_INFECTED)
+      for(const b of this.structures)if(b.door)this.space.blocked.add(b.door)
+    }else{
+      this.log('Arrived in '+this.town+'. The radio is picking up a weak signal.')
+      if(mode==='horde')Object.assign(this.bag,{gloves:1,vest:1,bandage:5,lure:6,boots:1,soda:2})
+      if(mode==='explore')Object.assign(this.bag,{pack:1,boots:1,wall:1,bedroll:1,fire:1,collector:1,wood:2,seed:1})
+      if(mode==='horde')this.equip={body:'vest',hands:'gloves',feet:'boots'}
+      this.clock=460+Math.floor(roll(this.seedInt,nonce)*66)
+      this.seedWeather()
+    }
+  }
+  seedWeather(){
+    // First light gives new survivors time to get their bearings.
+    this.rain=this.weather==='Rain'?.4:0
+  }
+  integrate(d){
+    this.space.add(d);this.navVersion++
+    for(const v of d.vehicles)if(!this.vehicles[v.id])this.vehicles[v.id]={...v,type:'car',u:facing(v.yaw),fuel:30+roll(hash(v.id),17)*41,hp:100,v:0}
+    this.reindex()
+    if(this.ready)this.horde.seedArea(d)
+  }
+  reindex(){
+    const list=this.structures.filter(b=>b.w&&b.h>.33)
+    for(const v of Object.values(this.vehicles))if(this.space.get(v.p))list.push({...v,w:4.46,d:1.93,h:1.61})
+    if(this.mission?.tower)list.push({id:'relay',p:this.mission.tower,y:this.mission.y,u:[1,0],w:2.07,d:1.71,h:1.45})
+    this.space.setDynamic(list);this.navVersion++
+  }
+  readyAtSpawn(resuming=false,travelling=false){
+    const a=this.space,p=this.p.slice()
+    if(!resuming){
+      const q=a.safeSpot(p,.86,true,travelling?11:35)
+      if(q)this.p=q
+    }
+    this.y=a.ground(this.p);this.room=a.room(this.p)
+    this.swimming=a.water(this.p);this.navVersion++
+    if(!this.mission){
+      const r=random(hash(this.seed,this.nonce))
+      const fwd=facing(this.camYaw)
+      const score=f=>dist(f.p,this.p)+(1-dot(fwd,unit(sub(f.p,this.p))))*28
+      let cache=a.nearby(this.p,'containers',75).filter(f=>!f.room&&!['woodland','berry','crops'].includes(f.kind)&&dist2(f.p,this.p)>5**2)
+        .sort((u,v)=>score(u)-score(v))[0]
+      if(!cache){
+        const spot=a.safeSpot(add(this.p,fwd,11),.44,true,24)||this.p
+        cache={p:spot,kind:'crate',id:'signal/box',name:'Relay supplies',y:a.height(spot)+.4}
+        this.drops.push(cache)
+      }
+      let tower
+      for(let i=0;i<30&&!tower;i++){
+        const test=add(this.p,facing(this.camYaw+r(-.61,.61)),r(80,132))
+        tower=a.safeSpot(test,2.31,true,14)
+      }
+      if(!tower)tower=a.safeSpot(add(this.p,fwd,47),1.25,true,62)||add(this.p,fwd,28)
+      this.mission={phase:0,cache:cache.id,cachePos:cache.p,cacheName:cache.name,tower,y:a.height(tower),timer:60}
+      if(!Object.values(this.vehicles).some(v=>dist2(v.p,this.p)<100**2)){
+        const spot=a.safeSpot(add(this.p,fwd,34),2.53,true,28)
+        if(spot)this.vehicles['car/'+this.nonce]={id:'car/'+this.nonce,p:spot,y:a.height(spot),yaw:this.camYaw,u:fwd,type:'car',paint:0x765443,model:1,fuel:52,hp:100,v:0}
+      }
+    }
+    this.ready=true;this.reindex()
+    if(this.mode==='horde'&&!resuming)this.horde.wave()
+    else if(this.mode==='survival'){
+      for(const d of a.sectors.values())this.horde.seedArea(d)
+      if(this.enemies.length<5)this.horde.wave(8,false)
+    }
+    this.horde.count=this.enemies.filter(z=>z.hp>0).length
+    this.checkMission();this.updateContext()
+  }
+  snapshot(){
+    const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies}
+    for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
+    return state
+  }
+  relocate(start){
+    this.town=start.town;this.street='';this.centre=start.centre
+    this.p=start.p;this.driving=null;this.enemies.length=0;this.velocity=[0,0];this.speed=0
+    this.marker=this.route=null;this.ready=false;this.space=new Space()
+    for(const b of this.structures)if(b.door)this.space.blocked.add(b.door)
+    this.horde=new Horde(this)
+    this.log('Travelled to '+this.town)
+  }
+  objective(){
+    if(this.mode==='horde')return {title:'Outlast the horde',hint:this.stats.kills+' down  ·  '+this.horde.count+' active'}
+    if(this.mode==='explore')return {title:'Explore the world',hint:'Open the atlas to travel'}
+    const m=this.mission
+    if(!m)return {title:'Find a signal',hint:'Check your radio'}
+    if(m.phase===0)return {title:'Find the relay supplies',hint:m.cacheName,p:m.cachePos}
+    if(m.phase===1)return {title:'Restore the relay',hint:'Install the fuse and battery',p:m.tower}
+    if(m.phase===2)return {title:'Hold the signal',hint:(dist(this.p,m.tower)>41?'Move closer  ·  ':'')+Math.ceil(m.timer)+' seconds left',p:m.tower}
+    if(m.phase===3)return {title:'Answer the broadcast',hint:'Return to the radio mast',p:m.tower}
+    return {title:'Signal established',hint:'Keep surviving  ·  Day '+this.day}
+  }
+  checkMission(){
+    const m=this.mission
+    if(!m||this.mode!=='survival')return
+    if(m.phase===0&&this.bag.fuse&&this.bag.cell){m.phase=1;this.message('Relay supplies secured');this.log('Restore the relay at the red beacon.')}
+  }
+  activateRelay(){
+    const m=this.mission
+    if(this.mode!=='survival'){this.sound('radio');this.message('Emergency channel 88.4 FM');return}
+    if(m.phase<2){
+      if(!this.bag.fuse||!this.bag.cell){this.message('Requires a relay fuse and a battery');return}
+      this.give('fuse',-1);this.give('cell',-1);m.phase=2
+      this.log('The relay is live. Hold the area for one minute.')
+      this.message('Signal live · stay within 40 m',4);this.sound('radio')
+      this.horde.wave(Math.min(MAX_INFECTED,this.enemies.length+22))
+    }else if(m.phase===3){
+      m.phase=4;this.log('Someone answered. A survivor station is listening on 88.4 FM.')
+      this.message('Signal established · the line is open',5);this.sound('radio')
+      this.addDrop(add(this.p,facing(this.yaw),.72),'cache',null,{kit:2,water:2,serum:2,book:1})
+      this.mood=100;this.onPanel('success')
+    }else this.message(this.objective().hint)
+  }
+  updateContext(){
+    const a=this.space,p=this.p
+    this.room=a.room(p)
+    const road=a.road(p)
+    this.street=road&&road.d<28?road.name||'':this.room?.name||''
+    const candidates=[]
+    const push=(item,action,label,range=2.66,priority=0)=>{
+      const d=dist(p,item.p)
+      if(d>range)return
+      const facingCos=dot(facing(this.camYaw),unit(sub(item.p,p)))
+      if(facingCos<-.36&&d>1.16)return
+      const h=item.y??a.height(item.p)
+      if(action!=='door'&&action!=='car'&&action!=='build'&&d>.76){
+        const ratio=a.cast(p,this.y+1.2,item.p,h+.41,.026)
+        if(ratio<1-.69/d)return
+      }
+      candidates.push({item,action,label,score:d-.84*facingCos+priority,d})
+    }
+    if(this.driving){
+      const car=this.vehicles[this.driving]
+      this.prompt={item:car,action:'exit',label:'Leave vehicle'};return
+    }
+    for(const f of a.nearby(p,'doors',3.12)){
+      if(a.blocked.has(f.id))continue
+      push(f,'door',(a.open.has(f.id)?'Close':'Open')+'  ·  '+f.name,2.52,a.open.has(f.id)?.72:-.6)
+    }
+    for(const f of a.nearby(p,'containers',3.1).concat(this.drops)){
+      if(f.room&&this.room?.id!==f.room)continue
+      const cleared=this.cache[f.id]&&!Object.keys(this.cache[f.id]).length
+      if(cleared)continue
+      push(f,'search',(['woodland','berry','crops'].includes(f.kind)?'':'Search  ·  ')+f.name,2.73,-.19)
+    }
+    for(const f of a.nearby(p,'fixtures',3.75))push(f,'fixture',f.name,f.type==='water'?3.61:2.47,.24)
+    for(const s of this.structures){
+      const label={wall:'Recover barricade',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',plot:s.ripe?'Harvest greens':'Tend garden',snare:'Recover mat',board:'Unseal door'}[s.type]
+      push(s,'build',label,2.7,-.49)
+    }
+    if(this.mission)push({p:this.mission.tower,y:this.mission.y+1},'relay','Tune emergency radio',3.47,-1.5)
+    const car=this.closestCar()
+    if(car)push(car,'car','Drive  ·  '+Math.round(car.fuel)+'% fuel',3.53,-.6)
+    if(this.nearWater()&&this.bag.empty)push({p,y:this.y},'water','Fill bottle',1,3)
+    candidates.sort((a,b)=>a.score-b.score)
+    this.prompt=candidates[0]||null
+  }
+  interact(){
+    this.updateContext()
+    const f=this.prompt
+    if(!f){this.message('Move closer to a door or supplies',1.8);return}
+    const obj=f.item
+    if(f.action==='door'){
+      if(this.space.open.has(obj.id)){
+        if(dist(this.p,obj.p)<.81){this.message('Step clear of the door');return}
+        this.space.open.delete(obj.id)
+      }else this.space.open.add(obj.id)
+      this.sound('door');this.navVersion++
+    }
+    if(f.action==='search')this.openLoot(obj)
+    if(f.action==='relay')this.activateRelay()
+    if(f.action==='fixture'){
+      if(obj.type==='water')this.use('empty')
+      else this.sleep(obj.type==='bed'?240:30)
+    }
+    if(f.action==='water')this.use('empty')
+    if(f.action==='car'||f.action==='exit')this.drive(obj)
+    if(f.action==='build')this.useBuild(obj)
+    this.updateContext()
+  }
+  closestCar(){
+    let best=Infinity,result=null
+    for(const v of Object.values(this.vehicles)){
+      const d=dist2(this.p,v.p)
+      if(d<best){best=d;result=v}
+    }
+    return result
+  }
+  drive(v){
+    if(this.driving){
+      if(Math.abs(v.v)>1.48){this.message('Stop before getting out');return}
+      const spot=this.space.safeSpot(add(v.p,normal(v.u),1.86),.41,true,5)
+      if(!spot){this.message('No room beside the car');return}
+      v.v=0;this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot)
+    }else{
+      if(v.hp<=0||v.fuel<=0){this.message(v.hp<=0?'Vehicle disabled':'Use a fuel can from your pack');return}
+      this.driving=v.id;this.p=v.p.slice();this.yaw=this.camYaw=v.yaw
+      this.crouch=this.air=false;this.vertical=0;this.velocity=[0,0]
+    }
+    this.sound('door');this.reindex()
+  }
+  damageCar(n){
+    const v=this.vehicles[this.driving]
+    if(!v)return
+    v.hp=Math.max(0,v.hp-n)
+    if(!v.hp)v.v=0
+  }
+  motor(input,dt){
+    const v=this.vehicles[this.driving]
+    const a=Number(input.w)-Number(input.s)
+    v.v=decay(v.v,v.hp&&v.fuel&&!input.jump?(a<0?-5:16*a):0,input.jump?8:a?1.3:2.8,dt)
+    const yaw=v.yaw+(Number(input.d)-Number(input.a))*dt*clamp(v.v/4,-1,1)*1.72
+    const u=facing(yaw)
+    const p=add(v.p,u,v.v*dt)
+    const valid=[-1.36,0,1.36].every(k=>{
+      const q=add(p,u,k)
+      return this.space.get(q)&&!this.space.solid(q,this.y,.95,1.51,v.id)&&!this.space.water(q)
+    })
+    if(!valid){
+      if(Math.abs(v.v)>3){this.sound('crash');this.damageCar(Math.abs(v.v)*.68)}
+      v.v=0
+    }else{
+      v.yaw=this.yaw=yaw;v.u=u;v.p=p;v.y=this.y=this.space.height(v.p)
+      this.p=p.slice();this.stats.driven+=Math.abs(v.v)*dt
+      this.train('drive',.23*dt*Math.abs(v.v))
+    }
+    this.speed=Math.abs(v.v);this.volume=44+this.speed*1.4
+    if(v.v!==0)v.fuel=Math.max(0,v.fuel-this.speed*dt*.031)
+    if(!input.looking)this.camYaw+=turn(this.camYaw,yaw)*dt*2.33
+    if(this.tick%6===0)this.reindex()
+  }
+  get staminaLimit(){return 54+this.energy*.46}
+  walk(input,dt){
+    const a=Number(input.w)-Number(input.s),b=Number(input.d)-Number(input.a)
+    const motion=unit(add(facing(this.camYaw).map(x=>a*x),right(this.camYaw),b))
+    let vel=0
+    if(this.stamina<2)this.exhausted=true
+    if(this.stamina>21)this.exhausted=false
+    const run=this.sprint=input.run&&!this.crouch&&!this.exhausted&&!this.swimming&&!this.focus&&(a||b)
+    if(a||b){
+      vel=this.swimming?1.62:this.crouch?1.58:run?5.69:3.03
+      vel*=clamp(1-this.pain*.0032-(this.water<7?.17:0)-(this.load>this.capacity?.39:0),.52,1)
+      if(this.focus)vel*=.62
+      if(this.attack>.46)vel*=.39
+      const turnTo=this.focus||this.attack>0?this.camYaw:heading(motion)
+      this.yaw+=turn(this.yaw,turnTo)*Math.min(1,dt*14)
+      if(run){this.stamina=Math.max(0,this.stamina-dt*(this.equip.feet==='boots'?5.7:8.39)/(1+.035*this.skill('fitness')));this.train('fitness',dt*.49)}
+      else if(this.crouch)this.train('stealth',dt*.19)
+    }
+    if(!run&&this.attack<=0&&!this.air)this.stamina=Math.min(this.staminaLimit,this.stamina+dt*(vel?7.3:15))
+    if(this.focus)this.yaw+=turn(this.yaw,this.camYaw)*Math.min(1,dt*14)
+    const friction=this.air?4:vel?12:19
+    for(let k=0;k<2;k++)this.velocity[k]=decay(this.velocity[k],motion[k]*vel,friction,dt)
+    const previous=this.p
+    this.p=this.space.move(previous,this.velocity.map(x=>x*dt),this.y,.33,this.crouch?1.24:1.74)
+    const path=dist(previous,this.p)
+    this.speed=path/dt;this.stats.distance+=path
+    this.volume=this.speed<.36?1.34:(run?25:this.crouch?2.7:10)*(this.equip.feet==='trainers'?.64:1)
+    this.swimming=this.space.water(this.p)
+    if(input.jump&&!this.air&&!this.crouch&&!this.swimming&&this.stamina>17){
+      this.air=true;this.vertical=4.08;this.stamina-=14;this.sound('step')
+    }
+    const ground=this.space.ground(this.p)-(this.swimming?.81:0)
+    if(this.air){
+      this.vertical-=12.25*dt;this.y+=this.vertical*dt
+      if(this.y<=ground){this.air=false;this.y=ground;this.vertical=0;this.sound('step')}
+    }else this.y=decay(this.y,ground,26,dt)
+    if(!this.air){
+      this.foot+=path
+      if(this.foot>(run?1.46:1.16)){this.foot=0;this.sound(this.swimming?'drink':'step',null,this.crouch?.36:1)}
+    }
+    if(input.hit)this.horde.strike()
+  }
+  bite(z){
+    if(this.benchmark||this.mode==='explore')return
+    const r=random(hash(z.id,++this.serial))
+    const armored=this.equip.body==='vest'
+    this.health=Math.max(0,this.health-r(6.2,11.5)*(armored?.61:1))
+    this.pain=Math.min(100,this.pain+6);this.mood=Math.max(0,this.mood-4)
+    if(r()<(armored?.08:.22))this.bleed=Math.min(4,this.bleed+1)
+    if(r()<.15)this.infection=Math.min(100,this.infection+9)
+    this.damage=1;this.stagger=.46;this.sound('hurt')
+  }
+  bash(z){
+    const b=this.structures.find(o=>dist2(o.p,z.p)<3.41&&['board','wall'].includes(o.type))
+    if(b){
+      b.hp-=17
+      if(b.hp<=0){this.removeBuild(b,false);this.message('A barricade gave way')}
+      this.sound('bash',b.p);return
+    }
+    for(const d of this.space.nearby(z.p,'doors',1.76))if(!this.space.open.has(d.id)&&!this.space.blocked.has(d.id)){
+      this.doorDamage[d.id]=(this.doorDamage[d.id]||0)+1;this.sound('bash',d.p)
+      if(this.doorDamage[d.id]>=4){this.space.open.add(d.id);this.navVersion++}
+      return
+    }
+  }
+  update(dt,input){
+    if(this.dead)return
+    this.time+=dt;this.tick++
+    this.advance(dt*1.19)
+    this.rain=decay(this.rain,this.weather==='Rain'?1:0,.055,dt)
+    this.wet=decay(this.wet,this.weather==='Rain'?1:this.weather==='Clear'?.28:.62,.006,dt)
+    this.damage=Math.max(0,this.damage-dt*1.9);this.stagger=Math.max(0,this.stagger-dt*2.3)
+    this.attack=Math.max(0,this.attack-dt*1.85)
+    if(this.driving)this.motor(input,dt)
+    else this.walk(input,dt)
+    this.horde.update(dt)
+    const m=this.mission
+    if(m?.phase===2&&dist2(this.p,m.tower)<41**2){
+      m.timer-=dt
+      if(!m.half&&m.timer<30){m.half=true;this.horde.wave(Math.min(MAX_INFECTED,this.enemies.length+22));this.sound('radio')}
+      if(m.timer<=0){m.phase=3;this.message('Incoming broadcast');this.sound('radio')}
+    }
+    if(this.tick%4===0){
+      this.updateContext()
+      for(const s of this.structures)if(s.type==='snare'){
+        for(const z of this.enemies)if(dist2(z.p,s.p)<1.7&&!(z.slowUntil>this.time)){z.slowUntil=this.time+4;s.hp-=23}
+        if(s.hp<=0)this.removeBuild(s,false)
+      }
+    }
+    if(this.marker&&dist2(this.p,this.marker)<3**2){this.message('Waypoint reached');this.marker=null;this.route=null}
+    if(this.health<=0){
+      this.dead=true;this.sound('death');this.onDead()
+    }else if(this.time>this.saveClock+17){this.saveClock=this.time;this.onSave()}
+  }
+  renderObjects(){
+    const out=[]
+    if(this.mission&&dist2(this.mission.tower,this.p)<270**2)out.push({id:'relay',type:'tower',p:this.mission.tower,u:[1,0],y:this.mission.y})
+    for(const b of this.structures)out.push(b)
+    for(const d of this.drops)if((!this.cache[d.id]||Object.keys(this.cache[d.id]).length)&&d.kind!=='infected')
+      out.push({...d,y:d.y-.12,u:[1,0],type:'dropped'})
+    for(const v of Object.values(this.vehicles))if(this.space.get(v.p))out.push(v)
+    return out
+  }
+}
+

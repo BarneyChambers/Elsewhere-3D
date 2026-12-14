@@ -1,0 +1,378 @@
+// Everything up to the display pass is in a shared, art-directed colour space.
+// Unlit albedos, film response, twilight and fog are tuned together.
+const globals=`
+uniform highp sampler2DArray book;
+uniform sampler2D cloud;
+uniform float time, day, rain, wet, fog, lightOn, drawLimit, dusk;
+uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
+uniform vec2 shift;
+uniform vec4 pools[6];
+uniform vec4 soles[10];
+uniform mat4 lightMatrix;
+uniform sampler2D shadowDepth;
+uniform vec2 shadowStep;
+uniform int quality;
+float sat(float v){return clamp(v,0.,1.);}
+float hash2(vec2 p){
+ vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+ a+=dot(a,a.yzx+33.33);
+ return fract((a.x+a.y)*a.z);
+}
+float noise2(vec2 p){
+ vec2 f=fract(p);
+ return texture(cloud,(floor(p)+f*f*(3.-2.*f)+.5)/256.).r;
+}
+float fbm(vec2 p){
+ float n=noise2(p)*.5;
+ p=mat2(1.72,1.28,-1.28,1.72)*p;
+ n+=noise2(p)*.25;
+ p=mat2(1.72,1.28,-1.28,1.72)*p;
+ n+=noise2(p)*.125;
+ n+=noise2(p*2.17)*.0625;
+ return n;
+}
+vec3 skyBase(vec3 r){
+ float s=sat(dot(r,sun));
+ float h=pow(sat(r.y+.015),.51);
+ return mix(horizon,zenith,h)+tintSun*(pow(s,8.)*.13+pow(s,65.)*.22)*day;
+}
+`
+export const skyVertex=`
+varying vec3 vRay;
+void main(){
+ vRay=position;
+ gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww;
+}
+`
+export const skyFragment=globals+`
+varying vec3 vRay;
+void main(){
+ vec3 r=normalize(vRay);
+ float h=max(.003,r.y);
+ float s=sat(dot(r,sun));
+ vec3 col=skyBase(r);
+ vec2 p=r.xz/(h+.115)*1.72+vec2(time*.005,time*.003);
+ float cloudiness=fbm(p)*.82+.18*fbm(p*3.55);
+ float size=.52-.095*rain;
+ float a=smoothstep(size-.12,size+.12,cloudiness)*smoothstep(-.05,.16,r.y);
+ float lining=smoothstep(.1,-.08,cloudiness-size)*.36;
+ vec3 vapor=mix(horizon,zenith,.36)*(.78+lining+pow(s,15.)*.31);
+ col=mix(col,vapor,a*.91);
+ float sunHalo=pow(s,450.)*.58+pow(s,28.)*.23;
+ col+=tintSun*(sunHalo+smoothstep(.99981,.99995,s)*2.)*day*(1.-.65*a);
+ float stars=step(.99905,hash2(floor(r.xz/(h+.45)*910.)));
+ col+=vec3(stars*.64*sat(1.-day*2.)*h*(1.-a));
+ col+=vec3(.81,.86,.9)*(smoothstep(.99979,.99986,s)+.21*pow(s,340.))*(1.-day)*(1.-a);
+ gl_FragColor=vec4(mix(horizon,col,smoothstep(-.11,.05,r.y)),1.);
+}
+`
+export const vertex=`
+attribute vec2 surfaceData;
+varying vec3 vp, vn, vc;
+varying vec2 st;
+flat varying int matID;
+uniform float time;
+#include <skinning_pars_vertex>
+#ifdef USE_INSTANCING
+ uniform highp sampler2D poses;
+ attribute float boneId;
+ mat4 poseOf(int joint,int frame){
+   int x=4*joint;
+   return mat4(texelFetch(poses,ivec2(x,frame),0),texelFetch(poses,ivec2(x+1,frame),0),texelFetch(poses,ivec2(x+2,frame),0),texelFetch(poses,ivec2(x+3,frame),0));
+ }
+#endif
+void main(){
+ vec3 transformed=position;
+ vec3 objectNormal=normal;
+ #include <skinbase_vertex>
+ #include <skinnormal_vertex>
+ #include <skinning_vertex>
+ #ifdef USE_INSTANCING
+   mat4 bone=poseOf(int(boneId),int(instanceMatrix[0].w+.5));
+   transformed=mat3(instanceMatrix)*(bone*vec4(position,1.)).xyz+instanceMatrix[3].xyz;
+   objectNormal=mat3(instanceMatrix)*mat3(bone)*normal;
+ #endif
+ vec4 p=modelMatrix*vec4(transformed,1.);
+ st=uv;
+ matID=int(surfaceData.x+.001);
+ uint v=uint(surfaceData.y);
+ vc=vec3(float((v>>16u)&255u),float((v>>8u)&255u),float(v&255u))*(1./255.);
+ #ifdef USE_INSTANCING_COLOR
+   vc*=instanceColor;
+ #endif
+ vn=mat3(modelMatrix)*objectNormal;
+ if(matID==14||matID==16){
+   float h=st.y*(matID==14?.089:.041);
+   p.x+=h*(sin(p.x*.45+p.z*.38+time*1.64)+.63*sin(p.y*2.7+time*2.31));
+   p.z+=h*.65*cos(time*1.35+p.z*.59);
+ }
+ vp=p.xyz;
+ gl_Position=projectionMatrix*viewMatrix*p;
+}
+`
+export const shadowFragment=`
+uniform highp sampler2DArray book;
+flat varying int matID;
+varying vec2 st;
+void main(){
+ if(matID==24||matID==18||matID==29||matID==32)discard;
+ if((matID==14||matID==16||matID==17)&&texture(book,vec3(st,float(matID))).a<.44)discard;
+ gl_FragColor=vec4(1.);
+}
+`
+export const fragment=globals+`
+varying vec3 vp, vn, vc;
+varying vec2 st;
+flat varying int matID;
+uniform sampler2D signs;
+#ifdef TERRAIN
+ uniform sampler2D splat;
+ uniform sampler2D mirror;
+ uniform mat4 mirrorPV;
+ uniform float mirrorOn;
+#endif
+float visShadow(vec3 n) {
+ if(quality<1||day<.04)return 1.;
+ vec4 l=lightMatrix*vec4(vp+n*.048,1.);
+ vec3 p=l.xyz*.5+.5;
+ float band=max(abs(p.x-.5),abs(p.y-.5))*2.;
+ if(band>.999||p.z<=0.||p.z>=1.)return .92;
+ float depth=p.z-.00019-.00018*(1.-sat(dot(n,sun)));
+ float s=0.;
+ vec2 stepUV=shadowStep;
+ for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
+   vec2 offset=vec2(float(x),float(y))*stepUV;
+   s+=smoothstep(-.00008,.00008,texture(shadowDepth,p.xy+offset).r-depth);
+ }
+ return mix(s/9.,.9,smoothstep(.72,.997,band));
+}
+vec3 tex(int id,vec2 uv){return texture(book,vec3(uv,float(id))).rgb;}
+float lightCone(vec3 n,vec3 dv,float d){
+ float k=smoothstep(.829,.968,dot(lampAxis,-dv));
+ return lightOn*k*(.25+.75*sat(dot(n,dv)))*min(1.8,21./(2.+d*d*.42));
+}
+void main(){
+ vec3 ray=vp-cameraPosition;
+ float d=length(ray);
+ ray/=max(d,.001);
+ vec3 n=normalize(vn);
+ if(dot(n,ray)>0.)n=-n;
+ vec3 albedo=vc;
+ float spec=0.,shine=0.,emissive=0.,ao=1.;
+ bool foliage=false;
+ vec2 worldXZ=vp.xz+shift;
+ float shadow=visShadow(n);
+ vec3 reflections=vec3(0.);
+ float reflectivity=0.;
+#ifdef TERRAIN
+ vec3 mask=texture(splat,st).rgb;
+ int m=int(floor(mask.r*255./12.));
+ vec2 uv=worldXZ;
+ float occl=clamp(mask.g*1.31,.12,1.28);
+ float broad=noise2(uv*.086)*.3+noise2(uv*.39)*.16;
+ float grit=noise2(uv*3.2)*.14;
+ ao=(.735+broad+grit*.63)*occl;
+ if(m==4||m==15||m==14){
+   vec3 coarse=tex(11,uv*.051);
+   vec3 fine=tex(1,uv*.39);
+   albedo=vec3(.26,.267,.255)*(.31+1.21*coarse.r+fine.g*1.03);
+   if(m==15)albedo*=1.15;
+   if(m==14)albedo=tex(4,uv*.64)*.76;
+   float pool=noise2(uv*.23)*.49+noise2(uv*.69)*.21+noise2(uv*1.85)*.17+grit*.5+fine.g*.12;
+   float film=smoothstep(.57-wet*.11,.62-wet*.118,pool);
+   float spots=m==14?.0:(film*.71+.055+.15*wet);
+   spec=(.1+spots)*wet;
+   albedo*=1.-spots*.33;
+   vec2 warp=(fine.rg-vec2(.25,.208))*.025+(texture(cloud,uv*.048).xy-.5)*(.005+.009*rain);
+   n=normalize(n+vec3(warp.x*6.,0.,warp.y*6.));
+   reflectivity=spots*(.08+.92*pow(1.-sat(dot(-ray,n)),3.1))*wet;
+ }else if(m==3||m==13||m==11){
+   albedo=m==3?tex(3,uv*.34)*vec3(.94,.989,1.05):m==11?tex(2,uv*.41)*vec3(1.3,.64,.43):tex(12,uv*.22)*.55;
+   spec=wet*.12;
+   reflectivity=wet*.07;
+ }else if(m==5){
+   vec2 drift=uv*vec2(.62,1.13)+vec2(time*.12,-time*.39);
+   float w=noise2(drift)+noise2(uv*vec2(3.,7.)+time*.93);
+   n=normalize(n+vec3(sin(w*3.14)*.057,0.,cos(w*4.1)*.072));
+   albedo=vec3(.095,.191,.198)*(.84+w*.14);
+   reflectivity=.21+.75*pow(1.-sat(dot(-ray,n)),2.35);
+   spec=.72;
+ }else if(m==1||m==2||m==12||m==17||m==18){
+   vec3 lawn=tex(10,uv*.33)*vec3(.71,.87,.74),leaf=tex(4,uv*.31);
+   albedo=m==2?mix(leaf,lawn,.22):m==12?lawn*vec3(.72,1.,1.):mix(lawn,leaf,smoothstep(.21,.36,broad));
+   if(m==18)albedo*=vec3(.62,.75,.75);
+   if(m==17)albedo=mix(albedo,vec3(.52,.22,.07),grit*3.);
+ }else if(m==6||m==8||m==7){
+   albedo=m==8?tex(12,uv*.13)*vec3(1.14,1.24,1.36):m==7?tex(13,uv*.24)*vec3(1.32,1.38,1.47):tex(2,uv*.18)*.77;
+ }else if(m==16)albedo=tex(6,uv*.34);
+ else {
+   albedo=tex(4,uv*.28);
+   if(m==10)albedo*=.97+.21*sin(uv.x*4.1);
+   if(m==9)albedo*=.79;
+ }
+ float paint=mask.b*smoothstep(.1,.46,noise2(uv*5.8)+.15);
+ albedo=mix(albedo,vec3(.74,.71,.58),paint);
+ if(reflectivity>.006){
+   vec3 rr=reflect(ray,n);
+   reflections=skyBase(rr)*.84;
+   if(mirrorOn>.5){
+     vec4 p=mirrorPV*vec4(vp,1.);
+     vec2 ru=p.xy/p.w*.5+.5+n.xz*(m==5?.54:.82);
+     float inImage=smoothstep(.0,.075,min(min(ru.x,ru.y),min(1.-ru.x,1.-ru.y)));
+     reflections=mix(reflections,texture(mirror,clamp(ru,0.,1.)).rgb,inImage*.92);
+   }
+ }
+ for(int i=0;i<10;i++){
+   vec4 s=soles[i];
+   vec3 dd=vp-s.xyz;
+   ao*=1.-s.w*.69*exp(-dot(dd,dd)*3.3);
+ }
+#else
+ int m=matID;
+ if(m<14){
+   vec3 base=tex(m,st);
+   float v=dot(base,vec3(.3,.59,.11));
+   float avg=m==0?.562:m==2?.38:m==5?.272:m==6?.387:m==7?.48:m==8?.526:m==9?.692:m==12?.69:m==13?.45:.41;
+   albedo*=mix(vec3(v),base,.49)/avg;
+   if(m==0||m==2||m==13||m==12||m==6){
+     float w=fbm(vec2(worldXZ.x+worldXZ.y,vp.y*.35)*.49);
+     albedo*=.66+w*.61;
+   }
+   if(m==5)spec=.11;
+ }else if(m==14||m==16||m==17||m==18||m==24){
+   vec4 a=texture(book,vec3(st,float(m)));
+   if(a.a<.38)discard;
+   albedo*=m==14?(.27+a.r*.89):(.38+a.g*.85);
+   if(m==14||m==16||m==17){
+     foliage=true;
+     n=normalize(vec3(n.x,abs(n.y)+.26,n.z));
+     ao=.68+.38*st.y;
+   }
+ }else if(m==15||m==23){
+   float x=step(.44,hash2(floor(vc.xy*255.)));
+   vec2 z=vec2(x,m==15?1.:0.);
+   albedo*=tex(15,clamp(st,.01,.99)*.5+z*.5)*1.31;
+   spec=.27;
+   shine=.079+st.y*.123;
+ }else if(m==19){
+   albedo*=tex(m,st);
+ }else if(m==22||m==21||m==20){
+   albedo*=tex(m,st)*(m==22?1.8:1.96);
+ }else if(m==26){
+   spec=.6;shine=.22;
+   albedo*=.56+tex(2,st*.65).r;
+ }else if(m==27)emissive=1.15;
+ else if(m==28){
+   spec=.36;
+   albedo*=.7+.64*tex(2,st*.41).r;
+   shine=.055;
+ }else if(m==29){albedo*=.28;}
+ else if(m==30){emissive=.4+.96*smoothstep(.23,.5,sin(time*3.6));}
+ else if(m==31){shine=.45;spec=.38;}
+ else if(m==33){albedo=texture(signs,st).rgb;}
+ else if(m==34){albedo*=tex(9,st)*1.27;}
+ #ifdef USE_SKINNING
+   // Worn surfaces, cloth seams and bounced light on the survivor.
+   float wear=tex(2,st*.34).r;
+   if(m!=28)albedo*=.86+wear*.39;
+   ao*=clamp(.66+vc.g*1.19,.7,1.);
+ #endif
+#endif
+ vec3 reflected=reflect(ray,n);
+ float fresnel=pow(1.-sat(dot(-ray,n)),3.);
+ float diffuse=sat(dot(n,sun));
+ float hemi=sat(n.y*.46+.55);
+ vec3 shade=mix(vec3(.49,.446,.393),vec3(.79,.855,.881),hemi);
+ vec3 light=mix(vec3(.156,.225,.301)*(.7+.43*hemi),shade,day);
+ vec3 incident=tintSun*diffuse*shadow*(.85-rain*.32)*day;
+ if(foliage)incident+=tintSun*shadow*pow(sat(dot(ray,sun)),3.)*day*.4;
+ vec3 col=albedo*(light+incident)*ao;
+ col+=tintSun*pow(sat(dot(reflected,sun)),mix(22.,94.,spec))*shadow*spec*day;
+ col+=skyBase(reflected)*shine*(.24+fresnel*.7)*sat(reflected.y+.46);
+ col=mix(col,reflections,clamp(reflectivity,.0,.94));
+ if(emissive>0.)col=albedo*emissive;
+ #ifdef USE_SKINNING
+ col+=tintSun*pow(1.-sat(dot(n,-ray)),3.7)*(.035+.19*day)*sat(dot(n,sun)+.4);
+ #endif
+ if(lightOn>0.&&d<32.){
+   vec3 v=lampOrigin-vp;
+   col+=albedo*vec3(1.,.93,.74)*lightCone(n,normalize(v),length(v));
+ }
+ if(d<67.){
+   for(int j=0;j<6;j++){
+     vec3 v=pools[j].xyz-vp;
+     float fall=sat(1.-dot(v,v)*.0094);
+     col+=albedo*vec3(1.4,.79,.32)*(fall*fall*pools[j].w)*(.35+.65*sat(dot(n,normalize(v))));
+   }
+ }
+ float depthFog=1.-exp(-d*fog*(.78+.0033*d));
+ float facing=pow(sat(dot(ray,sun)),9.);
+ vec3 air=horizon*.94+tintSun*(facing*.236*day);
+ float haze=smoothstep(drawLimit*.53,drawLimit*.96,d);
+ col=mix(col,air,max(depthFog,haze));
+ col+=tintSun*pow(sat(dot(ray,sun)),33.)*.089*(.54+depthFog)*day;
+ gl_FragColor=vec4(col,1.);
+}
+`
+export const screenVertex=`
+varying vec2 st;
+void main(){
+ st=uv;
+ gl_Position=vec4(position.xy,0.,1.);
+}
+`
+export const screenFragment=`
+uniform sampler2D frame;
+uniform sampler2D zBuffer;
+uniform vec2 pixel;
+uniform vec2 sunScreen;
+uniform float sunFacing,boost,damage,time,lowLife,wetLens,focus;
+uniform int quality;
+varying vec2 st;
+float hash(vec2 p){
+ vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+ q+=dot(q,q.yzx+33.33);
+ return fract((q.x+q.y)*q.z);
+}
+float z(vec2 uv){return .065/(1.000122-texture(zBuffer,uv).x);}
+void main(){
+ vec3 c=texture(frame,st).rgb;
+ float center=z(st);
+ float j=hash(gl_FragCoord.xy);
+ if(quality>0&&center<58.){
+   float occlusion=0.;
+   float radius=clamp(92./center,2.2,23.);
+   float angle=j*6.283;
+   vec2 r=vec2(cos(angle),sin(angle));
+   for(int k=0;k<10;k++){
+     r=mat2(-.737,.676,-.676,-.737)*r;
+     float dz=center-z(st+r*pixel*radius*(.33+.068*float(k)));
+     occlusion+=smoothstep(.017,.23,dz)*(1.-smoothstep(.13,1.25,dz));
+   }
+   c*=1.-.043*occlusion;
+ }
+ if(quality>0&&sunFacing>.01){
+   vec2 delta=sunScreen-st;
+   float shaft=0.;
+   for(int k=0;k<12;k++){
+     vec2 uv=st+delta*.044*(float(k)+j);
+     shaft+=step(.99991,texture(zBuffer,uv).r);
+   }
+   c+=vec3(1.,.726,.402)*shaft*.009*sunFacing*max(0.,1.-length(delta)*1.27);
+ }
+ vec2 offset=st-.5;
+ float vignette=dot(offset,offset);
+ float mono=dot(c,vec3(.299,.587,.114));
+ c=mix(vec3(mono),c,.94);
+ c=mix(c,c*vec3(.92,1.026,1.047)+vec3(.009,.014,.011),1.-smoothstep(.0,.58,mono));
+ c=mix(c,c*vec3(1.065,1.018,.955),smoothstep(.45,.95,mono));
+ c=(c-.33)*1.093+.326;
+ c+=.024;
+ c*=1.-vignette*(.51+focus*.72);
+ c=clamp(c*boost,0.,1.);
+ c+=vec3(.58,.039,.014)*vignette*(damage*2.+lowLife*.62);
+ c+=(hash(gl_FragCoord.xy+mod(floor(time*21.),511.))-.5)*.026;
+ gl_FragColor=vec4(c,1.);
+}
+`
+

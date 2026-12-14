@@ -1,0 +1,128 @@
+import {icon,esc,button} from './icons.js'
+import {dist,sub,turn,heading,clamp,add,random,pad2,readableDistance,hash} from './geo.js'
+export const $=id=>document.getElementById(id)
+export const hotkeys=['water','beans','bandage','lure','torch']
+export const update=(id,s)=>{const el=$(id);if(el.last!==s){el.innerHTML=s;el.last=s}}
+export const square=(id,ico,title)=>`<button class="square" data-do="${id}" aria-label="${title}" title="${title}">${icon(ico,20)}</button>`
+
+export async function drawTitle(){
+  const el=$('logo'),c=el.getContext('2d'),r=random(733831)
+  await document.fonts.load('300px Anton')
+  c.clearRect(0,0,el.width,el.height)
+  c.fillStyle='#eee9db';c.font='300px Anton';c.textBaseline='top'
+  const a=c.measureText('ELSEWHERE')
+  c.save();c.scale(1270/a.width,292/(a.actualBoundingBoxDescent+a.actualBoundingBoxAscent))
+  c.fillText('ELSEWHERE',-6,a.actualBoundingBoxAscent+4);c.restore()
+  c.fillStyle='#ee8745';c.font='166px Anton'
+  const b=c.measureText('3D')
+  c.fillText('3D',1295,b.actualBoundingBoxAscent+6,196)
+  c.globalCompositeOperation='destination-out'
+  for(let i=0;i<13750;i++){
+    const x=r(0,1500),y=r(0,305),k=r(.4,2.5)
+    c.fillStyle='rgba(0,0,0,'+r(.13,.95)+')'
+    c.fillRect(x,y,k,k*r(.5,1.21))
+  }
+  for(let i=0;i<195;i++){
+    const x=r(0,1498),y=r(0,303),s=r(.34,2.6)
+    for(let j=0;j<r(14,64);j++){
+      c.fillStyle='rgba(0,0,0,'+r(.22,.99)+')'
+      c.fillRect(x+r(-6,6)*s,y+r(-3,3)*s,s*r(.5,2.1),s*r(.5,1.72))
+    }
+  }
+  c.globalCompositeOperation='source-over'
+}
+let motes,last=0
+export function embers(t){
+  const el=$('embers')
+  if(t-last<35||$('home').hidden)return
+  last=t
+  if(!motes||el.width!==innerWidth||el.height!==innerHeight){
+    el.width=innerWidth;el.height=innerHeight
+    const r=random(714);motes=[]
+    for(let i=0;i<87;i++)motes.push([r(),r(),r(.3,1.83),r(0,13)])
+  }
+  const c=el.getContext('2d'),k=t*.001
+  c.clearRect(0,0,el.width,el.height)
+  for(const [x,y,r,a] of motes){
+    c.fillStyle='rgba(255,195,117,'+(.29+.26*Math.sin(a+k*.59))+')'
+    c.beginPath();c.ellipse((x*el.width+k*7.6*r+Math.sin(k+a)*4)%el.width,(y*el.height+k*3*r+Math.cos(k+a)*6)%el.height,r*1.25,r*.69,a+k,0,Math.PI*2);c.fill()
+  }
+}
+export function mainMenu(saved,settings){
+  update('menu',
+    (saved?button('continue','Continue','play','primary',icon('arrow')):'')+
+    button('new','New game','compass',!saved?'primary':'',saved?'':icon('arrow'))+
+    button('atlas','World atlas','map')+button('guide','Field guide','book')+button('settings','Settings','settings'))
+  update('home-footer',`<div class="version">V 0.1.0<i></i>Single player</div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
+}
+export function loading(text,fraction,detail){
+  $('loading').hidden=false
+  update('loading',`<div class="eyebrow">Generating world</div><h2>${esc(text)}</h2><p>${esc(detail)}</p><span class="track"><i style="width:${fraction*100}%"></i></span>`)
+}
+function compass(g){
+  const c=$('compass').getContext('2d')
+  c.clearRect(0,0,960,125)
+  c.textAlign='center'
+  const degrees=(g.camYaw*180/Math.PI%360+360)%360
+  for(let k=Math.floor(degrees/5)*5-65;k<=degrees+65;k+=5){
+    const d=(k+360)%360,x=480+(k-degrees)*7.15
+    c.globalAlpha=clamp(1-Math.abs(x-480)/490)*.89+.11
+    c.fillStyle='#f2eee2'
+    c.fillRect(x,4,2,k%15===0?18:9)
+    if(d%15!==0)continue
+    if(d%45===0){
+      c.font='600 33px Barlow';c.fillText(['N','NE','E','SE','S','SW','W','NW'][d/45],x,58)
+    }else{c.font='500 19px Mono';c.fillText(d,x,51)}
+  }
+  c.globalAlpha=1;c.fillStyle='#f4995a'
+  c.beginPath();c.moveTo(473,75);c.lineTo(480,65);c.lineTo(487,75);c.fill()
+  const destination=g.marker||g.objective().p
+  if(destination){
+    const dx=turn(g.camYaw,heading(sub(destination,g.p)))*180/Math.PI*7.15
+    c.fillStyle=g.marker?'#b3eeee':'#ffb575'
+    c.save();c.translate(480+clamp(dx,-462,462),14);c.rotate(Math.PI/4);c.fillRect(-6,-6,12,12);c.restore()
+  }
+}
+const needs=[['food','food'],['water','drop'],['energy','energy'],['warmth','warm']]
+const hotIcons=['drop','food','cross','sound','torch']
+const pct=n=>Math.round(clamp(n,0,100))
+export function drawHud(g,view,settings,metrics){
+  const obj=g.objective()
+  compass(g)
+  update('objective',`<b>${esc(obj.title)}</b><small>${esc(obj.hint)}${obj.p?' · '+readableDistance(dist(g.p,obj.p)):''}</small>`)
+  update('time',`${icon(g.dark?'energy':g.weather.toLowerCase(),18)}${g.date}<div class="tiny">Day ${pad2(g.day)}  /  ${esc(g.weather)}</div>`)
+  const stat=n=>`<span><b style="width:${pct(n)}%"></b></span>`
+  update('needs',`<div id="health" class="${g.health<38?'bad':''}">${icon('health',22)}<strong>${pct(g.health)}</strong>${stat(g.health)}${stat(g.stamina/g.staminaLimit*100)}</div>`+
+    needs.map(([k,i])=>`<div class="need ${g[k]<26?'bad':''}">${icon(i,20)}<i><b style="width:${pct(g[k])}%"></b></i></div>`).join(''))
+  update('hotbar',g.driving?`<div class="action">${icon('car')} ${Math.round(g.speed*3.6)} km/h &nbsp; ${icon('fuel')} ${pct(g.vehicles[g.driving].fuel)}% &nbsp; ${icon('craft')} ${pct(g.vehicles[g.driving].hp)}%</div>`:
+    hotkeys.map((k,i)=>`<span class="slot ${i===4&&g.torch?'active':''}" style="opacity:${i!==4&&!g.bag[k]?.valueOf()?.toString()?'.48':'1'}"><b>${i+1}</b>${icon(hotIcons[i],23)}<em>${i===4?pct(g.charge)+'%':g.bag[k]||'0'}</em></span>`).join(''))
+  update('hints',settings.hints?(g.driving?'<div>Brake <kbd>Space</kbd></div><div>Get out <kbd>E</kbd></div>':'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'):'')
+  update('context',[g.crouch?'Crouched':'',g.sprint?'Running':'',g.swimming?'Swimming':'',g.bleed?'Bleeding · R to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
+  update('prompts',g.prompt?`<div class="action"><kbd>E</kbd> ${esc(g.prompt.label)}</div>`:'')
+  let markers=''
+  function mark(p,y,cls,type,showOff=false){
+    const projected=view.project(p,y)
+    let x=projected?.x,y0=projected?.y
+    const off=!projected||x<.04||x>.96||y0<.16||y0>.77
+    if(off&&!showOff)return
+    if(off){
+      x=turn(g.camYaw,heading(sub(p,g.p)))<0?.055:.935
+      y0=.46
+    }
+    markers+=`<span class="target ${cls}" style="left:${x*100}%;top:${y0*100}%">${icon(type,19)}${readableDistance(dist(g.p,p))}</span>`
+  }
+  if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
+  else if(obj.p)mark(obj.p,g.space.height(obj.p)+(obj.p===g.mission.tower?5:2.22),'','signal',true)
+  if(g.lure&&g.lure.until>g.time)mark(g.lure.p,g.space.height(g.lure.p)+1.1,'','sound')
+  if(!g.driving)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5)){
+    if(f.room&&g.room?.id!==f.room||g.cache[f.id]&&!Object.keys(g.cache[f.id]).length)continue
+    const v=view.project(f.p,f.y+.19)
+    if(v&&v.x>.02&&v.x<.98&&v.y>.1&&v.y<.87&&g.space.cast(g.p,g.y+1.25,f.p,f.y+.32,.025)>1-.59/v.d)
+      markers+=`<i class="spark" style="left:${v.x*100}%;top:${v.y*100}%"></i>`
+  }
+  update('markers',markers)
+  update('messages',g.messages.filter(m=>m.until>g.time).map(m=>'<span>'+esc(m.text)+'</span>').join(''))
+  update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${['Low','Balanced','High'][view.quality]}`:'')
+  $('intro').style.opacity=g.time-(g.introAt||0)<3.5?'1':'0'
+}
+

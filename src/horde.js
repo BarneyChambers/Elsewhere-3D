@@ -1,0 +1,310 @@
+import {dist,dist2,add,dir,sub,unit,normal,turn,heading,facing,dot,lerp,nearest,random,hash,roll,TAU,clamp,mix,segDist2,decay,tileAt} from './geo.js'
+
+// A single reverse flood supplies short paths for the entire horde. Static
+// walls are rasterised only when crossing a 12 m boundary or changing a door.
+// The last metre uses exact capsule sweeps against the original geometry.
+export const MAX_INFECTED=250
+const N=213, HALF=(N-1)/2, AREA=N*N, INF=65535
+const offsets=[1,-1,N,-N,N+1,N-1,-N+1,-N-1]
+export class Flow{
+  constructor(){
+    this.wall=new Uint8Array(AREA)
+    this.cost=new Uint16Array(AREA)
+    this.queue=new Int32Array(AREA)
+    this.ox=Infinity;this.oz=Infinity
+    this.updated=0;this.version=-1;this.target=-1
+  }
+  index(p){
+    const x=Math.round(p[0])-this.ox,z=Math.round(p[1])-this.oz
+    return x<1||x>=N-1||z<1||z>=N-1?-1:x+N*z
+  }
+  position(i){return [this.ox+i%N,this.oz+Math.floor(i/N)]}
+  raster(g){
+    const {space,p}=g
+    this.ox=Math.floor(p[0]/12)*12-HALF+6
+    this.oz=Math.floor(p[1]/12)*12-HALF+6
+    const a=this.wall
+    a.fill(0)
+    for(let i=0;i<N;i++)a[i]=a[(N-1)*N+i]=a[i*N]=a[i*N+N-1]=1
+    const stamp=s=>{
+      const ax=s.a[0]-this.ox,bx=s.b[0]-this.ox,az=s.a[1]-this.oz,bz=s.b[1]-this.oz
+      const r=.545+s.r
+      const x0=Math.max(1,Math.ceil(Math.min(ax,bx)-r)),x1=Math.min(N-2,Math.floor(Math.max(ax,bx)+r))
+      const z0=Math.max(1,Math.ceil(Math.min(az,bz)-r)),z1=Math.min(N-2,Math.floor(Math.max(az,bz)+r))
+      if(x1<x0||z1<z0)return
+      const dx=bx-ax,dz=bz-az,len=dx*dx+dz*dz||1
+      for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+        const t=clamp(((x-ax)*dx+(z-az)*dz)/len)
+        if((x-ax-t*dx)**2+(z-az-t*dz)**2<r*r)a[x+z*N]=1
+      }
+    }
+    for(const d of space.sectors.values()){
+      if(Math.abs(d.origin[0]-p[0])>223||Math.abs(d.origin[1]-p[1])>223)continue
+      for(const s of d.solids){
+        if(s.door&&space.open.has(s.door)&&!space.blocked.has(s.door))continue
+        if(s.h<.57||s.y>space.height(s.a)+1.86)continue
+        stamp(s)
+      }
+    }
+    // Deliberately leave an open doorway a traversable cell even at oblique angles.
+    for(const d of space.nearby(p,'doors',146)){
+      if(!space.open.has(d.id)||space.blocked.has(d.id))continue
+      for(let i=-5;i<=5;i++){
+        const k=this.index(add(d.p,d.out,i*.22))
+        if(k>0)a[k]=0
+      }
+    }
+    for(const s of space.dynamic)if(s.entity!==g.driving&&s.h>.51)stamp(s)
+    this.version=g.navVersion;this.target=-1
+  }
+  update(g,force=false){
+    if(Math.abs(g.p[0]-this.ox-HALF)>11||Math.abs(g.p[1]-this.oz-HALF)>11||g.navVersion!==this.version)this.raster(g)
+    const target=this.index(g.p)
+    if(target<0||(!force&&(g.time<this.updated||target===this.target)))return
+    this.updated=g.time+.17;this.target=target
+    const a=this.wall,d=this.cost,queue=this.queue
+    d.fill(INF);d[target]=0;queue[0]=target
+    let head=0,tail=1
+    while(head<tail){
+      const k=queue[head++],next=d[k]+1
+      for(let j=0;j<4;j++){
+        const n=k+offsets[j]
+        if(!a[n]&&d[n]===INF){d[n]=next;queue[tail++]=n}
+      }
+    }
+    this.reachable=tail
+  }
+  toward(p){
+    let index=this.index(p)
+    if(index<0)return null
+    const d=this.cost,a=this.wall
+    const origin=index
+    for(let s=0;s<3;s++){
+      let best=index
+      for(let j=0;j<8;j++){
+        const q=index+offsets[j]
+        if(d[q]>=d[best])continue
+        if(j>=4&&(a[index+(j%2===0?1:-1)]||a[index+(j<6?N:-N)]))continue
+        best=q
+      }
+      if(index===best)break
+      index=best
+    }
+    return index===origin?null:unit(sub(this.position(index),p))
+  }
+}
+
+export function infected(id,p,seed,aggressive=false){
+  const r=random(hash(id,seed))
+  const swift=r()<.23
+  return {id,p:p.slice(),home:p.slice(),scale:r(.91,1.095),model:r.int(1,8),yaw:r(-Math.PI,Math.PI),
+    hp:swift?69:98,speed:0,stagger:0,attack:0,fall:0,wind:0,phase:r()*TAU,pace:swift?r(3.87,4.75):r(2.18,3.53),
+    wander:r(0,8),sight:r(0,.18),alert:aggressive?60:0,wait:r(0,.8),see:false,stuck:0,force:aggressive}
+}
+const CELL=1.52, key=(x,z)=>x*1024+z
+export class Horde{
+  constructor(g){
+    this.g=g;this.flow=new Flow();this.bins=new Map();this.pool=[];this.tick=0
+    this.attackWait=0;this.groan=0;this.noise=null;this.cooldown=0;this.count=0
+  }
+  hear(p,r,seconds=1,decoy=false){
+    if(this.noise&&this.noise.decoy&&!decoy&&this.noise.until>this.g.time&&r<26)return
+    this.noise={p:p.slice(),radius:r,until:this.g.time+seconds,decoy}
+  }
+  seedArea(d){
+    const g=this.g
+    if(g.mode==='horde'||g.mode==='explore')return
+    for(const f of d.spawns){
+      if(g.enemies.length>=MAX_INFECTED)break
+      if(g.killed[f.id]||g.enemies.some(z=>z.id===f.id)||dist2(f.p,g.p)<15**2||dist2(f.p,g.p)>119**2)continue
+      if(g.space.solid(f.p,g.space.height(f.p))||g.space.water(f.p))continue
+      g.enemies.push(infected(f.id,f.p,g.seedInt))
+    }
+  }
+  wave(total=MAX_INFECTED,forced=true){
+    const g=this.g,flow=this.flow
+    flow.update(g,true)
+    const r=random(hash('wave'+g.wave++,g.seedInt))
+    let attempts=0
+    total=Math.min(MAX_INFECTED,total)
+    while(g.enemies.length<total&&attempts++<total*49){
+      // Spawn on the player's connected component, outside immediate reach.
+      const d=r(20,60)
+      const a=g.camYaw+(r()<.66?r(-.81,.81):r(-Math.PI,Math.PI))
+      const p=add(g.p,facing(a),d)
+      const i=flow.index(p)
+      if(i<0||flow.cost[i]===INF||!g.space.get(p)||g.space.room(p)||g.space.water(p)||g.space.solid(p,g.space.height(p),.43))continue
+      if(g.enemies.some(z=>dist2(z.p,p)<.91))continue
+      const id='wave/'+g.wave+'/'+g.enemies.length
+      g.enemies.push(infected(id,p,g.seedInt,forced))
+    }
+    return g.enemies.length
+  }
+  organize(){
+    const g=this.g
+    for(const bucket of this.bins.values()){bucket.length=0;this.pool.push(bucket)}
+    this.bins.clear()
+    for(const z of g.enemies){
+      if(z.hp<=0)continue
+      const i=Math.floor((z.p[0]-g.p[0])/CELL),j=Math.floor((z.p[1]-g.p[1])/CELL),k=key(i,j)
+      let bucket=this.bins.get(k)
+      if(!bucket)this.bins.set(k,bucket=this.pool.pop()||[])
+      bucket.push(z);z.i=i;z.j=j
+    }
+  }
+  separation(z){
+    let x=0,y=0
+    for(let i=z.i-1;i<=z.i+1;i++)for(let j=z.j-1;j<=z.j+1;j++){
+      const b=this.bins.get(key(i,j))
+      if(!b)continue
+      for(let k=0;k<b.length;k++){
+        const v=b[k]
+        if(z===v)continue
+        const dx=z.p[0]-v.p[0],dy=z.p[1]-v.p[1],d2=dx*dx+dy*dy
+        if(d2>=1.04||d2<.000001)continue
+        const d=Math.sqrt(d2),w=((1.02-d)**2*8.2+Math.max(0,.68-d)*16)/d
+        x+=dx*w;y+=dy*w
+      }
+    }
+    return [x,y]
+  }
+  sense(z,d,g){
+    const noisy=this.noise&&g.time<this.noise.until&&dist2(z.p,this.noise.p)<this.noise.radius**2
+    const dirP=unit(sub(g.p,z.p))
+    const arc=dot(dirP,facing(z.yaw))
+    const visibleRange=(g.torch?43:g.dark?15:31)*(g.crouch?.49:1)*(g.rain>.6?.81:1)
+    const check=d<visibleRange*(arc>-.23?1:.52)||z.force&&d<32||d<6
+    const toward=check?g.space.cast(z.p,g.space.height(z.p)+1.34,g.p,g.y+1.16,.069,g.driving):0
+    z.see=toward>=.999
+    if(z.see||noisy||d<g.volume){
+      z.alert=z.see?11:Math.max(z.alert,5.8)
+      z.memory=(noisy&&this.noise.decoy&&d>3.6?this.noise.p:g.p).slice()
+      z.decoy=noisy&&this.noise.decoy&&d>3.6
+      if(z.see&&d<12&&g.time>this.groan){
+        this.groan=g.time+1.3+roll(hash(z.id),this.tick)*1.7;g.sound('groan',z.p)
+      }
+    }else if(d<3){z.alert=3.6;z.memory=g.p.slice()}
+  }
+  hurt(z,power,force=1){
+    const g=this.g
+    if(z.hp<=0)return
+    z.hp-=power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0
+    z.push=unit(sub(z.p,g.p))
+    g.sound('hit',z.p)
+    if(z.hp<=0){
+      z.deadTime=g.time;g.killed[z.id]=g.clock;g.stats.kills++;g.train('fight',2)
+      g.message('Infected down',1.37)
+    }
+  }
+  strike(){
+    const g=this.g
+    if(g.attack>0||g.stamina<9||g.driving||g.swimming)return
+    g.attack=1;g.stamina-=g.equip.hands?9:13;g.pendingStrike=true;g.sound('swing')
+    const u=facing(g.camYaw)
+    g.yaw=g.camYaw
+    const targets=g.enemies.filter(z=>z.hp>0&&dist2(z.p,g.p)<2.46**2&&dot(unit(sub(z.p,g.p)),u)>.3)
+    targets.sort((a,b)=>dist2(a.p,g.p)-dist2(b.p,g.p))
+    g.pendingTargets=targets.slice(0,3)
+    this.hear(g.p,10)
+  }
+  impact(){
+    const g=this.g
+    g.pendingStrike=false
+    let j=0
+    for(const z of g.pendingTargets||[]){
+      if(z.hp<=0||dist2(z.p,g.p)>2.63**2||g.space.cast(g.p,g.y+1.21,z.p,g.space.height(z.p)+1.22,.04)<.99)continue
+      this.hurt(z,((g.equip.hands?48:36)+g.skill('fight')*2)*(j++===0?1:.68),1.37)
+    }
+  }
+  update(dt){
+    const g=this.g
+    this.tick++
+    if(g.pendingStrike&&g.attack<.76)this.impact()
+    this.attackWait=Math.max(0,this.attackWait-dt)
+    this.cooldown-=dt
+    if(this.cooldown<=0){
+      this.cooldown=2.1
+      g.enemies=g.enemies.filter(z=>dist2(z.p,g.p)<141**2&&(z.hp>0||g.time-z.deadTime<45))
+      for(const d of g.space.sectors.values())this.seedArea(d)
+    }
+    this.flow.update(g)
+    this.organize()
+    let count=0,near=Infinity,alerted=0
+    for(const z of g.enemies){
+      if(z.hp<=0){
+        z.fall=clamp(z.fall+dt*1.86);z.speed=0
+        if(z.fall===1&&!z.dropped){
+          z.dropped=true;g.addDrop(z.p,'infected',z.id)
+        }
+        continue
+      }
+      count++
+      const distance=dist(z.p,g.p)
+      near=Math.min(near,distance)
+      z.sight-=dt
+      if(z.sight<=0){
+        z.sight=distance<9?.106:distance<32?.26:.69
+        this.sense(z,distance,g)
+      }
+      z.alert=Math.max(0,z.alert-dt)
+      z.wait-=dt;z.wander-=dt
+      z.stagger=Math.max(0,z.stagger-dt)
+      const chase=z.alert>0||z.force
+      if(chase)alerted++
+      const aim=chase&&(z.see||z.force)&&!z.decoy?g.p:z.memory||z.home
+      let u=unit(sub(aim,z.p)),speed=0
+      if(!chase){
+        if(z.wander<=0){
+          const r=random(hash(z.id,Math.floor(g.time)))
+          z.wander=r(4,9)
+          z.memory=add(z.home,dir(r()*TAU),r(2,9))
+        }
+        if(z.wander>1.8&&distance<72&&dist2(z.p,aim)>1)speed=.47
+      }else{
+        if(!z.see&&!z.decoy||z.stuck>.32){
+          const steer=this.flow.toward(z.p)
+          if(steer&&dist2(g.p,aim)<19**2)u=steer
+        }
+        if(!z.decoy||dist2(z.p,aim)>.9)speed=z.pace*(g.dark?1.14:1)
+        if(!z.decoy&&distance<1.01)speed=0
+      }
+      if(z.attack>0){
+        const swing=z.attack
+        z.attack=Math.max(0,z.attack-dt*1.37)
+        speed*=.12
+        if(swing>.46&&z.attack<=.46&&distance<1.68&&this.attackWait<=0&&g.space.cast(z.p,g.space.height(z.p)+1.24,g.p,g.y+1,.065,g.driving)>.99){
+          this.attackWait=.421
+          if(g.driving)g.damageCar(6)
+          else g.bite(z)
+        }
+      }else if(chase&&distance<1.46&&z.wait<=0&&z.stagger<=0){
+        z.attack=1;z.wait=1.32+roll(hash(z.id),this.tick)*.92
+      }
+      if(g.driving&&distance<2.16&&g.speed>4){this.hurt(z,g.speed*17,2);g.damageCar(.55);continue}
+      z.yaw+=clamp(turn(z.yaw,heading(u)),-5.8*dt,5.8*dt)
+      if(z.stagger>0){
+        speed=-3.6*z.stagger;u=z.push?[-z.push[0],-z.push[1]]:u
+      }
+      if(distance>78&&!chase){z.speed=0;continue}
+      if(z.slowUntil>g.time)speed*=.18
+      z.speed=decay(z.speed,Math.abs(speed),8,dt)
+      z.phase=(z.phase+dt*Math.max(.65,z.speed*4.87))%TAU
+      const side=this.separation(z)
+      if(distance<.91){
+        const away=unit(sub(z.p,g.p))
+        side[0]+=away[0]*(.91-distance)*9;side[1]+=away[1]*(.91-distance)*9
+      }
+      const pressure=Math.max(0,-(u[0]*side[0]+u[1]*side[1]))
+      const drive=speed>0?speed*clamp(1-pressure*.31,.16,1):speed
+      const delta=[(u[0]*drive+side[0])*dt,(u[1]*drive+side[1])*dt]
+      const p=g.space.move(z.p,delta,g.space.height(z.p),.291,1.6)
+      if(speed>1&&dist2(p,z.p)<dt*dt*.18){
+        z.stuck+=dt
+        if(z.stuck>.56&&z.wait<=0&&chase){g.bash(z);z.wait=1.02}
+      }else z.stuck=Math.max(0,z.stuck-2*dt)
+      z.p=p
+    }
+    this.count=count;this.nearest=near;this.alerted=alerted
+  }
+}
+

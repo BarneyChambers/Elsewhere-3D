@@ -1,0 +1,180 @@
+import {tile,tileKey,tileAt,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir} from './geo.js'
+const cellSize=8
+const key=(x,z)=>x+','+z
+// Nearby-walls lookup is independent of total map area. Segments are shared
+// by locomotion, interaction reach, camera obstruction and infected sight.
+export class Space{
+  constructor(){
+    this.sectors=new Map()
+    this.cells=new Map()
+    this.dynamic=[]
+    this.open=new Set()
+    this.blocked=new Set()
+    this.serial=0
+  }
+  get(p){return this.sectors.get(tileAt(p))}
+  add(d){
+    if(this.sectors.has(d.key))this.remove(d.key)
+    this.sectors.set(d.key,d)
+    d.cells=new Set()
+    for(const s of d.solids){
+      s.owner=d.key
+      const m=s.r+.1
+      for(let x=Math.floor((Math.min(s.a[0],s.b[0])-m)/cellSize);x<=Math.floor((Math.max(s.a[0],s.b[0])+m)/cellSize);x++)
+      for(let z=Math.floor((Math.min(s.a[1],s.b[1])-m)/cellSize);z<=Math.floor((Math.max(s.a[1],s.b[1])+m)/cellSize);z++){
+        const k=key(x,z)
+        d.cells.add(k)
+        let cell=this.cells.get(k)
+        if(!cell)this.cells.set(k,cell=[])
+        cell.push(s)
+      }
+    }
+    d.rivers=d.features.filter(f=>f.kind==='area'&&f.tags.water)
+    d.roads=d.features.filter(f=>f.kind==='line'&&(f.tags.highway||f.tags.aeroway||f.tags.man_made==='pier'))
+    d.waterAccess=d.roads.filter(f=>f.tags.bridge||f.tags.man_made==='pier')
+  }
+  remove(k){
+    const old=this.sectors.get(k)
+    if(!old)return
+    for(const id of old.cells){
+      const keep=this.cells.get(id).filter(s=>s.owner!==k)
+      if(keep.length)this.cells.set(id,keep)
+      else this.cells.delete(id)
+    }
+    this.sectors.delete(k)
+  }
+  height(p){
+    const d=this.get(p)
+    return d?surface(d.heights,d.origin,p[0],p[1]):0
+  }
+  room(p){
+    const i=tile(p[0]),j=tile(p[1])
+    for(let x=i-1;x<=i+1;x++)for(let z=j-1;z<=j+1;z++){
+      const d=this.sectors.get(tileKey(x,z))
+      if(!d)continue
+      for(const f of d.rooms)if(inShape(p,f))return f
+    }
+    return null
+  }
+  ground(p){return this.room(p)?.y??this.height(p)}
+  water(p){
+    const d=this.get(p)
+    if(!d)return false
+    if(!d.rivers.some(f=>inShape(p,f)))return false
+    for(const f of d.waterAccess){
+      for(let k=1;k<f.p.length;k++)if(segDist2(p,f.p[k-1],f.p[k])<(width(f.tags)/2)**2)return false
+    }
+    return true
+  }
+  road(p){
+    const d=this.get(p)
+    if(!d)return null
+    let best=1e8,road=null
+    for(const f of d.roads){
+      if(!street(f.tags)&&!f.tags.aeroway)continue
+      for(let i=1;i<f.p.length;i++){
+        const q=segDist2(p,f.p[i-1],f.p[i])
+        if(q<best){road=f;best=q}
+      }
+    }
+    return road?{feature:road,d:Math.sqrt(best),name:road.tags.name||road.tags.ref}:null
+  }
+  nearby(p,field,radius=100){
+    const result=[]
+    for(let i=tile(p[0]-radius-55);i<=tile(p[0]+radius+55);i++)
+    for(let j=tile(p[1]-radius-55);j<=tile(p[1]+radius+55);j++){
+      const d=this.sectors.get(tileKey(i,j))
+      if(!d)continue
+      for(const f of d[field])if(dist2(f.p,p)<=radius*radius)result.push(f)
+    }
+    return result
+  }
+  each(p,r,fn){
+    const a=Math.floor((p[0]-r)/cellSize),b=Math.floor((p[0]+r)/cellSize)
+    const c=Math.floor((p[1]-r)/cellSize),d=Math.floor((p[1]+r)/cellSize),id=++this.serial
+    for(let i=a;i<=b;i++)for(let j=c;j<=d;j++){
+      const list=this.cells.get(key(i,j))
+      if(list)for(let k=0;k<list.length;k++){
+        const s=list[k]
+        if(s.pass===id||s.door&&this.open.has(s.door)&&!this.blocked.has(s.door))continue
+        s.pass=id
+        if(fn(s))return true
+      }
+    }
+    for(let k=0;k<this.dynamic.length;k++)if(fn(this.dynamic[k]))return true
+    return false
+  }
+  solid(p,y,r=.32,h=1.68,ignore){
+    return this.each(p,r,s=>(!ignore||s.entity!==ignore)&&s.y<y+h&&s.y+s.h>y+.02&&segDist2(p,s.a,s.b)<(r+s.r)**2)
+  }
+  // Discrete sweeps with a step smaller than the radius prevent tunnelling
+  // at low FPS. Resolve against closest points, retaining tangential velocity.
+  move(p,delta,y,r=.32,h=1.66,ignore){
+    const steps=Math.max(1,Math.ceil(Math.hypot(...delta)/(r*.59)))
+    let q=p.slice()
+    for(let i=0;i<steps;i++){
+      const old=q
+      q=add(q,delta,1/steps)
+      if(!this.get(q))return old
+      for(let k=0;k<3;k++){
+        let changed=false
+        this.each(q,r+.08,s=>{
+          if(ignore&&s.entity===ignore||s.y>=y+h||s.y+s.h<=y+.024)return
+          const rr=r+s.r
+          if(segDist2(q,s.a,s.b)>=rr*rr)return
+          const c=nearest(q,s.a,s.b),d=dist(q,c)
+          const dir=d>.00001?[(q[0]-c[0])/d,(q[1]-c[1])/d]:unit(sub(old,c))
+          q=add(c,dir,rr+.0005);changed=true
+        })
+        if(!changed)break
+      }
+    }
+    return q
+  }
+  cast(p,y,q,z,r=.11,ignore){
+    // Segment vs a capsule, with vertical interpolation of sight line height.
+    const dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
+    if(len<.001)return 1
+    const ux=dx/len,uz=dz/len
+    let hit=len
+    const test=(s,t)=>{
+      if(t<0||t>=hit)return
+      const h=y+(z-y)*t/len
+      if(h>s.y-r&&h<s.y+s.h+r)hit=t
+    }
+    this.each(lerp(p,q,.5),len*.5+r+.02,s=>{
+      if(ignore&&s.entity===ignore)return
+      if(Math.max(y,z)<s.y-r||Math.min(y,z)>s.y+s.h+r)return
+      const radius=s.r+r
+      const ax=s.a[0]-p[0],az=s.a[1]-p[1],bx=s.b[0]-p[0],bz=s.b[1]-p[1]
+      const va=ax*uz-az*ux,vb=bx*uz-bz*ux
+      if(Math.min(va,vb)>radius||Math.max(va,vb)<-radius)return
+      const ta=ax*ux+az*uz,tb=bx*ux+bz*uz
+      if(Math.max(ta,tb)<-radius||Math.min(ta,tb)>hit+radius)return
+      if(va*vb<=0&&Math.abs(va-vb)>1e-7){
+        const k=va/(va-vb),t=ta+(tb-ta)*k
+        if(t>=0)test(s,Math.max(0,t-radius))
+      }
+      if(Math.abs(va)<radius&&ta>-radius)test(s,Math.max(0,ta-Math.sqrt(radius*radius-va*va)))
+      if(Math.abs(vb)<radius&&tb>-radius)test(s,Math.max(0,tb-Math.sqrt(radius*radius-vb*vb)))
+    })
+    return hit/len
+  }
+  safeSpot(p,r=.45,dry=true,max=38){
+    for(let i=0;i<450;i++){
+      const q=add(p,dir(i*2.39996),i===0?0:max*i/450)
+      if(!this.get(q)||this.room(q)||dry&&this.water(q))continue
+      if(!this.solid(q,this.height(q),r,1.84))return q
+    }
+    return null
+  }
+  setDynamic(list){
+    this.dynamic=[]
+    for(const item of list){
+      const {p,u,w,d,y,h}=item
+      const ps=rect(p,u,w,d)
+      for(let j=0;j<4;j++)this.dynamic.push({a:ps[j],b:ps[(j+1)%4],r:.05,y,h,entity:item.id})
+    }
+  }
+}
+

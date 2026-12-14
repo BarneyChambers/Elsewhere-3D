@@ -1,0 +1,379 @@
+import * as THREE from 'three'
+import {T,Batch} from './mesh.js'
+import {Actor,geometry} from './actors.js'
+import {Crowd} from './crowd.js'
+import {loadTextures,noiseTexture,makeLabels} from './textures.js'
+import {GRID,SIZE,HALF,TAU,tile,at,add,sub,unit,dist,dist2,clamp,facing,heading,right,turn,random,hash,lerp,mix,decay,dir,normal} from './geo.js'
+import {car} from './vehicles.js'
+import {tower} from './sites.js'
+import {crate} from './streets.js'
+import * as GLSL from './shaders.js'
+
+const V3=THREE.Vector3,V2=THREE.Vector2,V4=THREE.Vector4,M4=THREE.Matrix4
+const U=value=>({value})
+const rgb=a=>new V3((a>>16)/255,((a>>8)&255)/255,(a&255)/255)
+function target(w,h,depth=false){
+  const t=new THREE.WebGLRenderTarget(w,h,{depthBuffer:true,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter})
+  if(depth)t.depthTexture=new THREE.DepthTexture(w,h,THREE.UnsignedIntType)
+  return t
+}
+function ground(d) {
+  const m=new Batch()
+  for(let j=0;j<=GRID;j++)for(let i=0;i<=GRID;i++){
+    const x=i/GRID,z=j/GRID,k=i+j*(GRID+1)
+    m.vertex([(x-.5)*SIZE,d.heights[k],(z-.5)*SIZE],[0,1,0],x,z,T.grass,0xffffff)
+    if(i<GRID&&j<GRID)m.indices.push(k,k+GRID+1,k+1,k+1,k+GRID+1,k+GRID+2)
+  }
+  return geometry(m.bake())
+}
+function visibleMesh(geo,material,casts=true){
+  const mesh=new THREE.Mesh(geo,material)
+  if(casts)mesh.layers.enable(1)
+  mesh.layers.enable(2)
+  return mesh
+}
+function makeDoor(store,wood){
+  const m=new Batch(),w=store?1.83:1.42,center=[w/2,0]
+  m.box(center,0,w,2.36,.079,wood,T.solid,[1,0],true)
+  for(let s of [-1,1]){
+    m.panel([w/2,s*.044],[1,0],0,w,2.36,wood,T.door)
+    m.box([w-.145,s*.064],1.028,.062,.19,.042,0x403c37,T.metal,[1,0],true)
+    m.box([w-.199,s*.115],1.141,.16,.037,.078,0xb8a779,T.metal,[1,0],true)
+  }
+  return geometry(m.bake())
+}
+function objectGeometry(obj){
+  const m=new Batch(),p=[0,0],u=[1,0]
+  if(obj.type==='tower')tower(m,p,0,29,u,true)
+  if(obj.type==='car')car(m,p,u,0,obj.id,obj.model,obj.paint)
+  if(obj.type==='wall'){
+    for(let j=0;j<7;j++)m.box(p,.017+j*.235,2.31,.21,.14,0x865f3d,T.wood,u,true)
+    for(const x of [-1,1])m.box([x,.09],0,.14,1.85,.19,0x543e2b,T.wood)
+  }
+  if(obj.type==='bedroll'){
+    m.box(p,.02,1.94,.11,.83,0x655b3c,T.cloth,u,true)
+    m.box([.69,0],.126,.42,.097,.6,0xbaad96,T.cloth,u)
+    m.box([-.27,0],.135,1.37,.036,.86,0x926f52,T.plaid,u,true)
+  }
+  if(obj.type==='stash')crate(m,p,u,0,0x5c6751)
+  if(obj.type==='dropped')m.box(p,.015,.44,.28,.33,0x696746,T.cloth,u)
+  if(obj.type==='fire'){
+    for(let i=0;i<8;i++){
+      m.pole(dir(i*.785).map(k=>k*.46),0,.18,.158,0x79736b,T.concrete,6,.104)
+      m.beam(at(dir(i*.785).map(k=>k*.34),.08),[0,.51,0],.067,0x594633,T.wood)
+    }
+    m.pole(p,.041,.36,.21,0xf88429,T.light,8,.031)
+  }
+  if(obj.type==='collector'){
+    m.pole(p,0,.89,.39,0x385453,T.metal,13,.414)
+    m.pole(p,.906,.025,.377,0x68868a,T.water,13)
+    for(let y of [.07,.48,.89])m.pole(p,y,.05,.42,0x68645e,T.metal,13)
+  }
+  if(obj.type==='plot'){
+    m.box(p,0,1.83,.14,1.2,0x614231,T.gravel,u)
+    for(let side of [-1,1])m.box([0,side*.62],0,1.89,.23,.066,0x82593c,T.wood)
+    for(let j=-1;j<2;j++)for(let side of [-1,1])
+      m.panel([j*.58,side*.28],u,.14,.48,obj.ripe?.62:.23,0x5f8738,T.leaf)
+  }
+  if(obj.type==='board'){
+    for(let j=0;j<4;j++)m.box([0,.131],.46+j*.39,1.86,.267,.07,0x895d38,T.wood,u,true)
+  }
+  if(obj.type==='snare'){
+    for(let j=0;j<6;j++)m.box([-.5+.2*j,0],0,.15,.14,1.21,0x85603f,T.wood)
+  }
+  return geometry(m.bake())
+}
+export class View {
+  constructor(canvas,settings){
+    this.settings=settings;this.canvas=canvas
+    this.gl=new THREE.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false,alpha:false,depth:true,stencil:false})
+    this.gl.setPixelRatio(1)
+    this.gl.info.autoReset=false
+    this.scene=new THREE.Scene()
+    this.cam=new THREE.PerspectiveCamera(59,1,.065,530)
+    this.refCam=this.cam.clone();this.refCam.layers.set(2)
+    this.lightCam=new THREE.OrthographicCamera(-40,40,40,-40,1,321)
+    this.lightCam.layers.set(1)
+    this.depth=target(2048,2048,true)
+    this.frame=target(4,4,true)
+    this.reflect=target(4,4)
+    this.uniforms={
+      book:U(null),cloud:U(noiseTexture()),time:U(0),day:U(1),rain:U(0),wet:U(.8),fog:U(.008),
+      sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
+      lightMatrix:U(new M4()),shadowDepth:U(this.depth.depthTexture),shadowStep:U(new V2(1/2048,1/2048)),
+      lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),quality:U(1),signs:U(null),drawLimit:U(230),
+      mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),dusk:U(.64),
+      soles:U(Array.from({length:10},()=>new V4(0,0,0,0))),pools:U(Array.from({length:6},()=>new V4(0,0,0,0)))
+    }
+    this.sky=new THREE.Mesh(new THREE.SphereGeometry(410,32,18),new THREE.ShaderMaterial({
+      vertexShader:GLSL.skyVertex,fragmentShader:GLSL.skyFragment,uniforms:this.uniforms,side:THREE.BackSide,depthWrite:false
+    }))
+    this.sky.renderOrder=100;this.sky.layers.enable(2);this.sky.frustumCulled=false;this.scene.add(this.sky)
+    this.mat=this.material()
+    this.depthMat=new THREE.ShaderMaterial({vertexShader:GLSL.vertex,fragmentShader:GLSL.shadowFragment,uniforms:this.uniforms,side:THREE.DoubleSide,colorWrite:false})
+    this.effect=new THREE.Scene()
+    this.ortho=new THREE.Camera()
+    this.screen={time:this.uniforms.time,quality:this.uniforms.quality,frame:U(this.frame.texture),zBuffer:U(this.frame.depthTexture),
+      pixel:U(new V2()),sunScreen:U(new V2()),sunFacing:U(1),boost:U(1),damage:U(0),lowLife:U(0),wetLens:U(0),focus:U(0)}
+    const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
+      uniforms:this.screen,vertexShader:GLSL.screenVertex,fragmentShader:GLSL.screenFragment,depthTest:false,depthWrite:false
+    }))
+    quad.frustumCulled=false;this.effect.add(quad)
+    this.player=new Actor(0,this.mat)
+    this.crowd=new Crowd(this)
+    this.player.root.layers.enable(1)
+    this.scene.add(this.player.root)
+    this.doorGeo=[makeDoor(false,0x7e6853),makeDoor(false,0x435751),makeDoor(true,0x576061)]
+    this.tiles=new Map();this.people=new Map();this.objects=new Map()
+    this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
+    this.start=performance.now();this.particles=this.makeWeather()
+    this.resize()
+  }
+  async init(){this.uniforms.book.value=await loadTextures()}
+  material(extra={},terrain=false){
+    return new THREE.ShaderMaterial({uniforms:{...this.uniforms,...extra},defines:terrain?{TERRAIN:1}:{},
+      vertexShader:GLSL.vertex,fragmentShader:GLSL.fragment,side:THREE.DoubleSide})
+  }
+  resize(){
+    const w=this.canvas.clientWidth||innerWidth,h=this.canvas.clientHeight||innerHeight
+    const q=this.settings.quality
+    const scale=Math.min(devicePixelRatio||1,1.45,Math.sqrt([1152000,2073600,3686400][q]/(w*h)))*this.scale
+    const width=Math.max(2,Math.round(w*scale)),height=Math.max(2,Math.round(h*scale))
+    this.gl.setSize(width,height,false)
+    this.frame.setSize(width,height)
+    this.reflect.setSize(Math.max(2,Math.floor(width*.39)),Math.max(2,Math.floor(height*.39)))
+    this.cam.aspect=w/h;this.cam.updateProjectionMatrix()
+    this.screen.pixel.value.set(1/width,1/height)
+    this.lastQ=q;this.quality=q
+    this.uniforms.quality.value=q
+    this.uniforms.drawLimit.value=[146,216,258][q]
+    this.uniforms.mirrorOn.value=q===2?1:0
+    this.canvas.dataset.resolution=width+' × '+height
+  }
+  makeWeather(){
+    const r=random(53716)
+    const g=new THREE.BufferGeometry(),pos=[],meta=[]
+    for(let i=0;i<1600;i++){
+      const x=r(-16,16),z=r(-16,16),y=r(0,16),v=r()
+      for(let j=0;j<2;j++){
+        pos.push(x,y,z);meta.push(v,j,i<216?1:0)
+      }
+    }
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3))
+    g.setAttribute('drop',new THREE.Float32BufferAttribute(meta,3))
+    const m=new THREE.ShaderMaterial({uniforms:{...this.uniforms},transparent:true,depthWrite:false,
+      vertexShader:`
+      uniform float time,rain;
+      attribute vec3 drop;
+      varying vec4 color;
+      void main(){
+        float h=drop.x,a=drop.y;
+        vec3 p=position;
+        bool leaf=drop.z>.5;
+        p.y-=time*(leaf?.74+h*.62:13.+h*4.);
+        p.x+=time*(leaf?.96:2.21);
+        if(leaf){p.z+=cos(h*73.+time*2.)*.72;p.x+=sin(time*1.4+h*23.)*.83;}
+        p=mod(p-cameraPosition,vec3(32.,16.,32.))-vec3(16.,5.,16.)+cameraPosition;
+        p.y+=a*(leaf?.047:.35);
+        p.x-=a*(leaf?sin(time*7.+h)*.067:.058);
+        float near=1.-smoothstep(10.,16.,distance(p,cameraPosition));
+        color=leaf?vec4(1.,.69,.31,near*.75*(1.-rain)):vec4(.78,.86,.91,.36*near*rain);
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }`,fragmentShader:`varying vec4 color;void main(){gl_FragColor=color;}`})
+    const particles=new THREE.LineSegments(g,m);particles.frustumCulled=false
+    this.scene.add(particles);return particles
+  }
+  addTile(d){
+    const group=new THREE.Group(),signs=d.labels.length?makeLabels(d.labels):null
+    const mat=signs?this.material({signs:U(signs)}):this.mat
+    const base=visibleMesh(geometry(d.base),mat),near=visibleMesh(geometry(d.near),mat)
+    const texture=new THREE.Texture(d.mask)
+    texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter
+    texture.generateMipmaps=false;texture.flipY=false;texture.needsUpdate=true
+    const floor=new THREE.Mesh(ground(d),this.material({splat:U(texture)},true))
+    // Terrain never draws into its own reflected texture.
+    floor.renderOrder=-2
+    const doors=d.doors.map(f=>{
+      const door=visibleMesh(this.doorGeo[f.store?2:hash(f.id)%2],this.mat)
+      door.position.set(f.a[0]-d.origin[0],f.y,f.a[1]-d.origin[1])
+      const yaw=-Math.atan2(f.u[1],f.u[0])
+      door.rotation.y=yaw
+      const inward=f.u[0]*f.out[1]-f.u[1]*f.out[0]
+      group.add(door);return {mesh:door,f,yaw,inward,open:0}
+    })
+    group.add(floor,base,near)
+    this.scene.add(group)
+    d.base=null;d.near=null
+    this.tiles.set(d.key,{group,d,signs,mat,base,near,floor,doors,texture})
+  }
+  removeTile(key){
+    const t=this.tiles.get(key)
+    if(!t)return
+    t.group.removeFromParent()
+    for(const mesh of [t.floor,t.base,t.near])mesh.geometry.dispose()
+    if(t.mat!==this.mat)t.mat.dispose()
+    t.floor.material.dispose();t.signs?.dispose();t.texture.dispose();t.d.mask?.close()
+    this.tiles.delete(key)
+  }
+  reset(){
+    for(const k of [...this.tiles.keys()])this.removeTile(k)
+    for(const a of this.people.values())a.dispose()
+    for(const a of this.objects.values()){a.removeFromParent();a.geometry.dispose()}
+    this.people.clear();this.objects.clear()
+    this.origin=[0,0];this.lastHeight=undefined;this.camDistance=3.1;this.scale=1;this.resize()
+  }
+  pos(p,y,v=new V3()){return v.set(p[0]-this.origin[0],y,p[1]-this.origin[1])}
+  project(p,y){
+    const v=this.pos(p,y)
+    const depth=-v.clone().applyMatrix4(this.cam.matrixWorldInverse).z
+    if(depth<.1)return null
+    v.project(this.cam)
+    return {x:(v.x+1)*.5,y:(1-v.y)*.5,d:depth}
+  }
+  sync(g,dt){
+    const p=g.p,q=this.quality,origin=this.origin=[tile(p[0])*SIZE,tile(p[1])*SIZE],u=this.uniforms
+    u.shift.value.set(origin[0]%1024,origin[1]%1024)
+    const lights=[]
+    for(const t of this.tiles.values()){
+      const d=t.d,[x,z]=sub(d.origin,origin)
+      const distX=Math.max(0,Math.abs(p[0]-d.origin[0])-HALF),distZ=Math.max(0,Math.abs(p[1]-d.origin[1])-HALF)
+      const d2=distX*distX+distZ*distZ
+      t.group.position.set(x,0,z)
+      t.group.visible=d2<(u.drawLimit.value+19)**2
+      t.near.visible=d2<[48**2,76**2,108**2][q]
+      if(!t.group.visible)continue
+      if(d2<35**2)lights.push(...d.lights)
+      for(const door of t.doors){
+        const near=dist2(p,door.f.p)<(q===0?34:59)**2
+        door.mesh.visible=near
+        if(near){
+          door.open=decay(door.open,g.space.open.has(door.f.id)?1:0,13,dt)
+          door.mesh.rotation.y=door.yaw+door.inward*1.54*door.open
+        }
+      }
+    }
+    let n=0
+    for(const v of u.soles.value)v.w=0
+    const body=(actor,state,h,show=true)=>{
+      const root=actor.root
+      root.visible=show
+      this.pos(state.p,h,root.position)
+      root.rotation.y=-state.yaw
+      actor.pose(state,g.time,dt)
+      if(n<10&&show)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
+    }
+    body(this.player,g,g.y,!g.driving&&this.camDistance>.76)
+    const keep=new Set()
+    this.crowd.sync(this,g)
+    keep.clear()
+    for(const o of g.renderObjects()){
+      if(dist2(o.p,p)>230**2&&o.type!=='tower')continue
+      keep.add(o.id)
+      let a=this.objects.get(o.id)
+      if(!a||a.userData.ripe!==o.ripe){
+        if(a){a.removeFromParent();a.geometry.dispose()}
+        a=visibleMesh(objectGeometry(o),this.mat);a.userData.ripe=o.ripe
+        this.objects.set(o.id,a);this.scene.add(a)
+      }
+      this.pos(o.p,o.y,a.position)
+      a.rotation.y=-Math.atan2(o.u[1],o.u[0])
+      if(o.type==='fire'||o.type==='tower')lights.push({...o,y:o.y+1.26,kind:'fire'})
+    }
+    for(const [id,a] of this.objects)if(!keep.has(id)){
+      a.removeFromParent();a.geometry.dispose();this.objects.delete(id)
+    }
+    lights.sort((a,b)=>dist2(p,a.p)-dist2(p,b.p))
+    for(let i=0;i<6;i++){
+      const l=lights[i],v=u.pools.value[i]
+      if(l)v.set(l.p[0]-origin[0],l.y,l.p[1]-origin[1],l.kind==='fire'?1.68+.16*Math.sin(g.time*16):1.45-u.day.value)
+      else v.w=0
+    }
+  }
+  camera(g,dt){
+    const moving=g.speed>.1,driving=!!g.driving,room=g.room
+    const focus=this.screen.focus.value=decay(this.screen.focus.value,g.focus?1:0,13,dt)
+    const pitch=clamp(g.pitch,-1.1,1.27)
+    const h=g.camYaw,s=facing(h)
+    const offset=driving?0:g.shoulder*(room?.31:.46+focus*.135)
+    const y=g.y+(driving?1.56:g.crouch?.99:1.415)
+    const smoothY=this.lastHeight=this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
+    const length=driving?6.64:room?1.96:3.17
+    let reach=length*(1-.53*focus)
+    const high=Math.sin(pitch)*reach
+    const aim=add(g.p,right(h),offset)
+    const desired=add(aim,s,-reach*Math.cos(pitch))
+    const ratio=g.space.cast(g.p,smoothY,desired,smoothY+high,.21,g.driving)
+    reach*=Math.max(.016,ratio)
+    const low=g.space.ground(desired)+.23
+    if(high<0&&smoothY+high<low)reach=Math.min(reach,(smoothY-low)/Math.max(.001,-Math.sin(pitch)))
+    if(room&&high>0)reach=Math.min(reach,(room.y+2.71-smoothY)/Math.sin(pitch))
+    reach=Math.max(.036,reach)
+    this.camDistance=Math.min(reach,decay(this.camDistance,reach,9,dt))
+    const k=this.camDistance/length/(1-.53*focus)
+    const loc=lerp(g.p,desired,k)
+    const bob=this.settings.motion&&moving&&!driving?.021*Math.sin(this.player.phase*2)*this.player.move:0
+    const cam=this.cam
+    this.pos(loc,smoothY+high*k+bob,cam.position)
+    cam.rotation.set(-pitch,-h,0,'YXZ')
+    cam.fov=decay(cam.fov,this.settings.fov+(driving?6:g.speed>4?3:0)-15*focus,12,dt)
+    cam.updateProjectionMatrix();cam.updateMatrixWorld()
+    this.player.root.visible=!driving&&this.camDistance>.8
+    this.uniforms.lampOrigin.value.copy(cam.position)
+    cam.getWorldDirection(this.uniforms.lampAxis.value)
+    this.uniforms.lightOn.value=g.torch?1:0
+    this.particles.visible=!room
+  }
+  atmosphere(g){
+    const u=this.uniforms,minutes=g.clock%1440
+    const arc=(minutes-365)*Math.PI/730
+    const elev=Math.sin(arc)*.81
+    const day=u.day.value=clamp((elev+.123)*3.46)
+    const yaw=g.skyYaw+(minutes-494)*.0038
+    const dir3=u.sun.value
+    dir3.set(Math.sin(yaw),Math.max(.11,Math.abs(elev)),-Math.cos(yaw)).normalize()
+    const storm=g.rain
+    u.wet.value=g.wet;u.rain.value=storm;u.time.value=g.time
+    u.horizon.value.copy(rgb(0x263747)).lerp(rgb(0xf1d2aa),day).lerp(rgb(0xc6cbc4),clamp(elev*.87+storm*.66)*day)
+    u.zenith.value.copy(rgb(0x071424)).lerp(rgb(0x627d89),day).lerp(rgb(0x414e56),storm*.78*day)
+    u.tintSun.value.copy(rgb(0xfba15c)).lerp(rgb(0xffedc7),clamp(elev*.98+storm*.41))
+    if(day<.16)u.tintSun.value.copy(rgb(0x56687f))
+    u.fog.value=.0054+storm*.0068+(1-day)*.0055+(g.weather==='Mist'?.0052:0)
+    const sun=dir3.clone().multiplyScalar(130).add(this.cam.position).project(this.cam)
+    this.screen.sunScreen.value.set(sun.x*.5+.5,sun.y*.5+.5)
+    this.screen.sunFacing.value=day*(1-storm)*clamp(this.uniforms.lampAxis.value.dot(dir3))
+    this.screen.boost.value=this.settings.brightness
+    this.screen.damage.value=g.damage||0;this.screen.lowLife.value=clamp(1-g.health/39)
+  }
+  draw(g,dt){
+    if(this.lastQ!==this.settings.quality)this.resize()
+    const gl=this.gl,cam=this.cam,u=this.uniforms,q=this.quality
+    this.count++;gl.info.reset()
+    this.sync(g,dt)
+    this.camera(g,dt)
+    this.atmosphere(g)
+    if(q>0&&u.day.value>.036){
+      const anchor=this.pos(g.p,g.y)
+      const l=this.lightCam
+      l.position.copy(anchor).addScaledVector(u.sun.value,145)
+      l.lookAt(anchor)
+      l.updateMatrixWorld()
+      u.lightMatrix.value.multiplyMatrices(l.projectionMatrix,l.matrixWorldInverse)
+      this.scene.overrideMaterial=this.depthMat
+      gl.setRenderTarget(this.depth)
+      gl.render(this.scene,l)
+      this.scene.overrideMaterial=null
+    }
+    if(q===2&&!g.room&&this.count%2===1){
+      const c=this.refCam
+      c.position.copy(cam.position);c.position.y=2*(g.space.height(g.p)+.004)-cam.position.y
+      c.rotation.set(-cam.rotation.x,cam.rotation.y,0,'YXZ')
+      c.aspect=cam.aspect;c.fov=cam.fov;c.updateProjectionMatrix();c.updateMatrixWorld()
+      u.mirrorPV.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
+      gl.setRenderTarget(this.reflect);gl.render(this.scene,c)
+    }
+    u.mirrorOn.value=q===2&&!g.room?1:0
+    gl.setRenderTarget(this.frame);gl.render(this.scene,cam)
+    gl.setRenderTarget(null);gl.render(this.effect,this.ortho)
+  }
+}
+
