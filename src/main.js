@@ -1,3 +1,4 @@
+import {Fitting} from './fitting.js'
 import {Photo} from './photo.js'
 import {View} from './renderer.js'
 import {Generator} from './files.js'
@@ -31,6 +32,7 @@ class App{
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
     this.input=input();this.keys=new Set();this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
     this.metrics={fps:0};this.last=0;this.frames=0;this.elapsed=0;this.prev=0;this.frame=0;this.lockTime=0
+    this.fitting=new Fitting()
     this.events();this.home()
     drawTitle().catch(console.error)
     requestAnimationFrame(t=>this.loop(t))
@@ -71,6 +73,7 @@ class App{
     return state
   }
   home(){
+    this.fitting.clear()
     this.playing=false;this.release()
     this.atlas.hide();this.world?.close();this.world=null;this.view?.reset()
     this.game=null;this.loading=false;this.panelId='';this.point=null
@@ -84,6 +87,7 @@ class App{
   }
   async start({seed,nonce,mode='survival',point=null,saved,benchmark=false}){
     if(this.loading)return
+    this.fitting.clear()
     this.playing=false;this.loading=true;this.atlas.hide()
     this.panelId='';$('panel').hidden=$('home').hidden=$('hud').hidden=true
     update('messages','');loading(seed,.06,'Finding a settlement…')
@@ -206,6 +210,7 @@ class App{
     if(this.loading||this.game?.dead&&id!=='death'&&id!=='error')return
     this.playing=false;this.release()
     this.photo?.dispose();this.photo=null
+    if(this.panelId==='new'&&id!=='new')this.fitting.clear()
     this.input=input();this.keys.clear()
     if(this.panelId==='pause'&&['guide','settings','atlas','photo'].includes(id))this.parentPanel='pause'
     if(this.panelId==='map'&&id==='inspect')this.parentPanel='map'
@@ -225,6 +230,7 @@ class App{
     panel(this)
   }
   close(){
+    if(this.panelId==='new')this.fitting.clear()
     this.photo?.dispose();this.photo=null
     if(['results','death','error'].includes(this.panelId)){this.home();return}
     this.atlas.hide()
@@ -353,7 +359,7 @@ class App{
           if($('spawnNote'))$('spawnNote').textContent='Start on a random street in a settlement generated from this seed.'
         }
       }
-      if(el.id==='outfit')this.outfit=el.value
+      if(el.id==='outfit'){this.outfit=el.value;this.fitting.load(el.value)}
     })
     $('file').onchange=async e=>{
       const file=e.target.files[0]
@@ -365,7 +371,7 @@ class App{
         await this.start({seed:data.seed,mode:saved?.mode||'explore',nonce:saved?.nonce||0,saved,point:[data.camera.x,data.camera.y]})
       }catch(e){this.error(e)}finally{$('file').value=''}
     }
-    addEventListener('resize',()=>{this.view?.resize();this.photo?.change();if(this.panelId==='map')this.map.draw()})
+    addEventListener('resize',()=>{this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw()})
     document.addEventListener('fullscreenchange',()=>mainMenu(this.saved,this.settings))
     document.addEventListener('visibilitychange',()=>{if(document.hidden&&this.playing&&!this.game.benchmark)this.show('pause')})
     document.addEventListener('pointerlockchange',()=>{
@@ -512,6 +518,7 @@ class App{
         if(t-this.prev>42&&this.playing){this.prev=t;drawHud(g,view,this.settings,this.metrics)}
         if(this.benchmark)this.test(t,spent)
       }else if(this.photo)this.photo.render()
+      else if(this.panelId==='new')this.fitting.draw(t,this.settings.motion)
       else if(!this.loading&&this.settings.motion)embers(t)
     }catch(e){this.error(e)}
     requestAnimationFrame(t=>this.loop(t))

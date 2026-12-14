@@ -1,0 +1,167 @@
+import * as THREE from 'three'
+import {loadRig,outfits} from './survivor.js'
+import {esc,icon} from './icons.js'
+
+const options=['Idle_Loop','walk','Sprint_Loop']
+const labels=['Idle','Walk','Sprint']
+const $=id=>document.getElementById(id)
+export function fittingHTML(app){
+  return `<aside class="fitting">
+    <div id="stand" role="img" aria-label="Draggable 3D survivor preview">
+      <span class="turnHint">${icon('rotate',15)} Drag to turn</span><span id="stageStatus"></span>
+    </div>
+    <nav class="poses" aria-label="Preview animation">${labels.map((name,i)=>`<button data-pose="${i}">${name}</button>`).join('')}</nav>
+    <div class="changeOutfit"><button id="previousRig" aria-label="Previous survivor">${icon('back')}</button>
+      <select id="outfit" aria-label="Survivor">${Object.entries(outfits).map(([k,v])=>`<option value="${k}" ${k===app.outfit?'selected':''}>${esc(v)}</option>`).join('')}</select>
+      <button id="nextRig" aria-label="Next survivor">${icon('arrow')}</button>
+    </div>
+  </aside>`
+}
+function discard(rig){
+  if(!rig)return
+  rig.root.removeFromParent()
+  for(const m of rig.meshes){
+    m.geometry.dispose();m.skeleton.dispose()
+    for(const t of Object.values(m.material))if(t?.isTexture)t.dispose()
+    m.material.dispose()
+  }
+}
+
+// Only the chosen survivor and three clips are drawn here. The terrain,
+// worker, vehicle textures and crowd poses are left unloaded until Start.
+export class Fitting{
+  constructor(){
+    this.yaw=-.43
+    this.pose=0;this.ticket=0
+  }
+  create(){
+    const gl=this.gl=new THREE.WebGLRenderer({alpha:true,antialias:true})
+    gl.shadowMap.enabled=true
+    gl.shadowMap.type=THREE.PCFSoftShadowMap
+    gl.setPixelRatio(Math.min(2,devicePixelRatio||1))
+    gl.domElement.setAttribute('aria-hidden','true')
+    this.scene=new THREE.Scene()
+    this.cam=new THREE.PerspectiveCamera(31,1,.06,16)
+    this.cam.position.set(0,1.09,3.97);this.cam.lookAt(0,.874,0)
+    this.scene.add(new THREE.HemisphereLight(0xe2eeff,0x855f46,1.81))
+    for(const [color,power,x,y,z] of [[0xffdfbd,2.45,4,5,2.9],[0xffa060,4.3,3,2,-3],[0xcdeeff,2.69,-4,3,-5]]){
+      const l=new THREE.DirectionalLight(color,power)
+      l.position.set(x,y,z);this.scene.add(l)
+      if(z>0){
+        l.castShadow=true
+        l.shadow.mapSize.set(1024,1024)
+        l.shadow.normalBias=.012;l.shadow.bias=-.00031
+        Object.assign(l.shadow.camera,{left:-1.8,right:1.8,top:2.2,bottom:-1.1,near:3,far:12})
+        l.shadow.camera.updateProjectionMatrix()
+      }
+    }
+    const plane=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.ShadowMaterial({opacity:.42}))
+    plane.rotation.x=-Math.PI/2;plane.position.y=-.006;plane.receiveShadow=true;this.scene.add(plane)
+    let drag
+    const c=gl.domElement
+    c.onpointerdown=e=>{drag=[this.yaw,e.clientX];c.setPointerCapture(e.pointerId)}
+    c.onpointermove=e=>{if(drag){this.yaw=drag[0]+(e.clientX-drag[1])*.014;this.force=true}}
+    c.onlostpointercapture=c.onpointerup=()=>{drag=null}
+  }
+  mount(app){
+    const stand=$('stand')
+    const choose=i=>{
+      const names=Object.keys(outfits)
+      app.outfit=names[(names.indexOf(app.outfit)+names.length+i)%names.length]
+      $('outfit').value=app.outfit
+      this.load(app.outfit)
+    }
+    $('previousRig').onclick=()=>choose(-1)
+    $('nextRig').onclick=()=>choose(1)
+    for(const b of stand.parentElement.querySelectorAll('[data-pose]')){
+      b.onclick=()=>{
+        this.pose=Number(b.dataset.pose)
+        this.transition()
+      }
+    }
+    try{
+      if(!this.gl)this.create()
+      stand.append(this.gl.domElement)
+      this.load(app.outfit);this.refresh()
+    }catch{
+      $('stageStatus').textContent='WebGL 2 is required for 3D.'
+    }
+  }
+  refresh(){
+    for(const b of document.querySelectorAll('[data-pose]')){
+      b.setAttribute('aria-pressed',String(Number(b.dataset.pose)===this.pose))
+    }
+    this.force=true
+  }
+  async load(name){
+    if(this.rig?.name===name&&this.pending===name){this.refresh();return}
+    const ticket=++this.ticket
+    this.pending=name
+    $('stageStatus').textContent='Loading…'
+    try{
+      const rig=await loadRig(name)
+      if(ticket!==this.ticket||!$('stand')){discard(rig);return}
+      $('stageStatus').textContent=''
+      discard(this.rig)
+      this.rig={name,...rig}
+      const {root,mesh,animations}=rig
+      mesh.castShadow=mesh.receiveShadow=true
+      mesh.material.map.colorSpace=THREE.SRGBColorSpace
+      mesh.material.map.needsUpdate=true
+      mesh.material.metalness=0;mesh.material.roughness=.72
+      if(name==='hiker'){
+        mesh.material.onBeforeCompile=shader=>{
+          shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+            #include <map_fragment>
+            vec3 r=diffuseColor.rgb;
+            float orange=smoothstep(.076,.256,r.r-r.g)*smoothstep(.13,.33,r.r-r.b);
+            diffuseColor.rgb=mix(r,vec3(r.r*.81,r.r*.169+r.g*.67,r.b*.61+r.r*.01),orange);
+          `)
+        }
+      }
+      this.scene.add(root)
+      this.mixer=new THREE.AnimationMixer(root)
+      this.actions=options.map(name=>this.mixer.clipAction(animations.find(a=>a.name===name)))
+      this.active=null;this.transition()
+    }catch(err){
+      if(ticket===this.ticket&&$('stageStatus'))$('stageStatus').textContent='Preview unavailable'
+      console.error(err)
+    }
+  }
+  transition(){
+    this.refresh()
+    if(!this.actions)return
+    const old=this.active
+    this.active=this.actions[this.pose]
+    if(old===this.active)return
+    old?.fadeOut(.22)
+    this.active.reset().play()
+    if(old){this.active.fadeIn(.22);this.blendingUntil=performance.now()+260}
+  }
+  draw(t,motion){
+    if(!this.rig||!this.gl?.domElement.isConnected)return
+    if(!this.force&&(!motion&&this.pose===0&&!(this.blendingUntil>t)||t-this.last<1000/45))return
+    const el=this.gl.domElement.parentElement
+    const h=el.clientHeight,w=el.clientWidth
+    if(!w||!h)return
+    if(this.width!==w||this.height!==h){
+      this.gl.setSize(w,h,false);this.cam.aspect=w/h
+      this.cam.position.z=Math.max(3.97,3.19/this.cam.aspect);this.cam.updateProjectionMatrix()
+      this.width=w;this.height=h
+    }
+    this.rig.root.rotation.y=this.yaw
+    const dt=Math.min(.08,(t-(this.last||t-16))*.001)
+    this.mixer.update(dt)
+    this.gl.render(this.scene,this.cam)
+    this.last=t;this.force=false
+  }
+  clear(){
+    this.ticket++
+    this.mixer?.stopAllAction()
+    discard(this.rig)
+    this.gl?.domElement.remove()
+    this.gl?.renderLists.dispose()
+    this.rig=this.mixer=this.actions=this.active=this.pending=null
+  }
+}
+

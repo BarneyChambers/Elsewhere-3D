@@ -1,5 +1,6 @@
 export const glyphs={
   play:'M7 4l13 8-13 8z',
+  rotate:'M20 7v5h-5 M4 17v-5h5 M20 12a8 8 0 0 0-14-5 M4 12a8 8 0 0 0 14 5',
   arrow:'M4 12h16m-6-6 6 6-6 6',
   back:'M20 12H4m6 6-6-6 6-6',
   cross:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z',
