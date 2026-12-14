@@ -8,7 +8,7 @@ uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
 uniform vec2 shift;
 uniform vec4 pools[6];
 uniform vec4 soles[12];
-uniform vec4 tyres[8];
+uniform vec4 tyres[8],wakes[9];
 uniform vec4 beams;
 uniform vec3 beamDirection;
 uniform mat4 lightMatrix;
@@ -351,7 +351,9 @@ uniform sampler2D signs;
  }
 #endif
 #ifdef TERRAIN
- uniform sampler2D splat;
+ uniform sampler2D splat,actorDepth,actorColor;
+ uniform vec3 reveal;
+ uniform float inWater;
  uniform sampler2D mirror;
  uniform mat4 mirrorPV;
  uniform float mirrorOn;
@@ -438,7 +440,25 @@ void main(){
    float w=noise2(drift)+noise2(uv*vec2(3.,7.)+time*.93);
    n=normalize(n+vec3(sin(w*3.14)*.057,0.,cos(w*4.1)*.072));
    albedo=vec3(.095,.191,.198)*(.84+w*.14);
-   reflectivity=.21+.75*pow(1.-sat(dot(-ray,n)),2.35);
+   float wake=0.;
+   if(d<21.&&wakes[0].w>.01){
+     vec2 ripple=vec2(.0);
+     for(int j=0;j<9;j++){
+       vec4 ring=wakes[j];
+       if(ring.w<.01)break;
+       vec2 delta=vp.xz-ring.xy;
+       float r=length(delta);
+       float dist=r-.129-ring.z*.86+.019*w;
+       float fade=ring.w*(1.-smoothstep(.1,2.1,ring.z));
+       float bump=exp(-dist*dist*43.)*fade;
+       ripple+=delta/max(.013,r)*sin(dist*28.)*bump*.143;
+       wake+=bump*(.31+.23*cos(30.*dist));
+     }
+     wake=sat(wake*(.23+noise2(uv*12.+time*.33)));
+     n=normalize(n+vec3(ripple.x,0.,ripple.y));
+     albedo=mix(albedo,vec3(.75,.87,.89),wake);
+   }
+   reflectivity=(.21+.75*pow(1.-sat(dot(-ray,n)),2.35))*(1.-wake);
    spec=.72;
  }else if(m==1||m==2||m==12||m==17||m==18){
    vec3 lawn=tex(10,uv*.33)*vec3(.71,.87,.74),leaf=tex(4,uv*.31);
@@ -845,6 +865,26 @@ void main(){
  float haze=smoothstep(drawLimit*.67,drawLimit,d);
  col=mix(col,air,max(depthFog,haze));
  col+=tintSun*pow(sat(dot(ray,sun)),33.)*.089*(.54+depthFog)*day;
+ #ifdef TERRAIN
+ if(inWater>.5&&m==5&&d<18.){
+   vec2 xy=gl_FragCoord.xy*reveal.xy;
+   float surface=.065/(1.0000079-gl_FragCoord.z);
+   vec2 wobble=(n.xz*.027+vec2(wakes[0].w*.00046*sin(21.*time+vp.z),.0011));
+   xy+=wobble*clamp(4.32/d,.12,2.2);
+   float z=texture(actorDepth,xy).r;
+   float path=.065/(1.0000079-z)-surface;
+   if(z<.9996&&path>-.025){
+     vec3 submerged=texture(actorColor,xy).rgb;
+     float depth=abs(ray.y)*max(.0,path);
+     vec3 absorption=exp(-vec3(3.1,1.84,1.28)*depth);
+     float clarity=1.-smoothstep(.055,.94,depth+.21*max(path,0.));
+     float meniscus=1.-smoothstep(.0,.044,abs(path));
+     vec3 tint=submerged*absorption+vec3(.075,.145,.162)*(1.-absorption);
+     col=mix(col,tint,.88*clarity*(1.-fresnel*.57));
+     col+=vec3(.64,.794,.84)*meniscus*(.079+day*.12);
+   }
+ }
+ #endif
  #ifdef INFECTED
  if(d<6.&&reveal.z>.001){
    vec2 uv=gl_FragCoord.xy*reveal.xy;

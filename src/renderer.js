@@ -119,8 +119,9 @@ export class View {
       lightMatrix:U(new M4()),shadowDepth:U(this.depth.depthTexture),shadowStep:U(new V2(1/2048,1/2048)),
       beams:U(new V4()),beamDirection:U(new V3()),
       lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),quality:U(1),signs:U(null),drawLimit:U(230),
-      actorDepth:U(this.bodyPass.depthTexture),actorColor:U(this.bodyPass.texture),reveal:U(new V3()),
+      inWater:U(0),actorDepth:U(this.bodyPass.depthTexture),actorColor:U(this.bodyPass.texture),reveal:U(new V3()),
       mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),dusk:U(.64),
+      wakes:U(Array.from({length:9},()=>new V4())),
       tyres:U(Array.from({length:8},()=>new V4())),
       soles:U(Array.from({length:12},()=>new V4(0,0,0,0))),pools:U(Array.from({length:6},()=>new V4(0,0,0,0)))
     }
@@ -549,7 +550,7 @@ export class View {
         this.scene.overrideMaterial=null
       }
     }
-    u.reveal.value.z=0
+    u.reveal.value.z=u.inWater.value=0
     if(q===2&&!g.room&&(g.photo||this.count%2===1)){
       const c=this.refCam
       c.position.copy(cam.position);c.position.y=2*(g.space.height(g.p)+.004)-cam.position.y
@@ -559,16 +560,18 @@ export class View {
       gl.setRenderTarget(this.reflect);gl.render(this.scene,c)
     }
     u.mirrorOn.value=q===2&&!g.room?1:0
-    // A cheap survivor-only colour and depth pass on dense approaches.
-    // Only nearer infected sample it. Walls, vehicles and the landscape
-    // never receive the effect, and photo mode always shows the raw scene.
-    const mask=this.pressure
-    if(mask>.015&&this.player.root.visible&&!g.dead&&!g.photo){
+    // Reuse the same reduced-resolution silhouette and depth for crowd
+    // visibility and refraction at the waterline. Opaque terrain never
+    // reveals the hero. Photo mode retains only the water refraction.
+    const mask=g.photo?0:this.pressure
+    const water=g.immersion>.008&&q>0
+    if((water||mask>.015)&&this.player.root.visible&&!g.dead){
       const layers=cam.layers.mask
       cam.layers.set(3)
       gl.setRenderTarget(this.bodyPass);gl.render(this.scene,cam)
       cam.layers.mask=layers
       u.reveal.value.z=mask
+      u.inWater.value=water?1:0
     }
     gl.setRenderTarget(this.frame);gl.render(this.scene,cam)
     gl.setRenderTarget(null);gl.render(this.effect,this.ortho)

@@ -37,6 +37,26 @@ function pose(actor,g,input,frame){
   actor.pose(g,g.time,1/60)
 }
 for(const name of Object.keys(outfits)){
+  test(name+' enters water gradually and breathes while swimming or treading',async()=>{
+    const actor=await rig(name),t=flat()
+    t.features.push({kind:'line',p:[[-64,-10],[64,-10]],tags:{waterway:'river',width:10}})
+    const g=world({mode:'explore'},t)
+    let wading=0,swim=0,still=0,exited=false
+    for(let i=0;i<620;i++){
+      const moving=i<242||i>353,previous=g.y
+      pose(actor,g,{w:moving,run:i<95},i)
+      assert(Math.abs(g.y-previous)<.057,'sudden step '+(g.y-previous))
+      if(g.immersion>.94){
+        const h=actor.head.getWorldPosition(new Vector3()).y
+        assert(h>.073&&h<.18,'neck at '+h)
+        if(moving)swim++
+        else still++
+      }else if(g.swimming)wading++
+      if(swim&&!g.swimming)exited=true
+    }
+    assert(wading>40&&still>80&&swim>120&&exited)
+    assert(g.immersion===0&&actor.swim<.001&&Math.abs(g.y)<.001)
+  })
   test(name+' keeps a compact arm swing and a continuous finger curve at full speed',async()=>{
     const actor=await rig(name),g=world({mode:'explore'})
     g.speed=5.69;g.velocity=[0,-g.speed]

@@ -128,7 +128,7 @@ export class Survivor{
   pose(g,t,dt){
     const outfit=g.equip
     this.worn.set(outfit.hands?1:0,outfit.feet==='boots'?1:outfit.feet==='trainers'?2:0,
-      outfit.body==='vest'?1:outfit.body==='coat'?2:0,g.swimming?1:g.room?0:g.rain||0)
+      outfit.body==='vest'?1:outfit.body==='coat'?2:0,Math.max(g.damp||0,g.room?0:g.rain||0))
     this.restore()
     this.root.rotation.y=Math.PI-g.yaw
     const speed=g.speed
@@ -137,7 +137,7 @@ export class Survivor{
     this.jog=decay(this.jog,smooth((this.speed-1.75)/1.07),17,dt)
     this.sprint=decay(this.sprint,smooth((this.speed-3.69)/1.51),12,dt)
     this.crouch=decay(this.crouch,g.crouch?1:0,13,dt)
-    this.swim=decay(this.swim,g.swimming?1:0,7,dt)
+    this.swim=decay(this.swim,g.air?0:smooth(((g.immersion||0)-.36)/.59),12,dt)
     this.time+=dt
     // Camera-relative locomotion uses actual directional clips. Square the
     // direction cosines so diagonal travel blends to unit total weight.
@@ -303,7 +303,15 @@ export class Survivor{
     this.head.rotateZ(-this.lean*.52)
     this.head.rotateY(-this.look*.68)
     this.head.rotateX(this.tilt*.81-this.drive*.74-(free?winded*.64:0))
-    this.hips.position.y+=this.swim*(1.21-.86*this.move)-walk*forward*((1-this.jog)*.034+this.jog*(1-this.sprint)*.019)
+    this.hips.position.y+=this.swim*(.64+.182*this.move)-walk*forward*((1-this.jog)*.034+this.jog*(1-this.sprint)*.019)
+    if(this.swim>.08){
+      // The three imported necks differ in length. Anchor the head above
+      // the actual surface throughout a moving-to-treading crossfade.
+      this.head.updateWorldMatrix(true,false)
+      const air=this.head.matrixWorld.elements[13]-g.space.height(g.p)
+      const line=.124+Math.sin(t*5.1)*.017
+      this.hips.position.y+=clamp((line-air)*.83,-.343,.49)*smooth((this.swim-.08)/.77)
+    }
     seatedPose(g,this)
     this.feet.step(g,this,dt)
     const arms=ready?(1-this.fold)*(1-this.brace)*(1-this.arcMix)*(1-this.crouch):0

@@ -97,7 +97,7 @@ export class Traces{
     this.marks=pass(stamped,footprintVertex,footprintShader,false)
     this.marks.material.polygonOffset=true;this.marks.material.polygonOffsetFactor=-1
     this.marks.material.polygonOffsetUnits=-2
-    this.breath=[];this.q=new Quaternion();this.lips=new Vector3()
+    this.breath=[];this.ripples=[];this.q=new Quaternion();this.lips=new Vector3()
   }
   draw(view,g){
     const {player,quality}=view,[ox,oz]=view.origin
@@ -110,8 +110,23 @@ export class Traces{
     // Emit from the animated mouth, retaining world-space positions. A puff
     // hangs in the air when the survivor turns away or sprints through it.
     const scene=g.photo?.game||g
-    if(this.last!==scene||this.now>g.time){this.breath.length=0;this.last=scene;this.emission=-1}
+    if(this.last!==scene||this.now>g.time){this.breath.length=this.ripples.length=0;this.last=scene;this.emission=-1}
     this.now=g.time
+    const last=this.ripples.at(-1)
+    if(!g.photo&&g.swimming&&!g.air&&(!last||g.time-last.t>(g.speed>.31?.237:.55))){
+      const side=this.ripples.length?last.side*-1:1
+      const strength=clamp(.48+g.speed*.42)
+      const p=add(g.p,right(g.yaw),side*(g.immersion>.58?.282:.113))
+      this.ripples.push({p: add(p,facing(g.yaw),.25*g.immersion),strength,t:g.time,side})
+      if(this.ripples.length>9)this.ripples.shift()
+    }
+    while(this.ripples.length&&g.time-this.ripples[0].t>2.1)this.ripples.shift()
+    const rings=view.uniforms.wakes.value
+    let index=0
+    for(const r of this.ripples){
+      rings[index++].set(r.p[0]-ox,r.p[1]-oz,g.time-r.t,g.photo?.hide?0:r.strength)
+    }
+    if(index<rings.length)rings[index].w=0
     const chill=clamp((6-g.degrees)/8)
     if(chill&&outdoor&&player.root.visible&&!g.photo&&!g.swimming&&!g.dead&&!player.grip.enabled&&g.time-this.emission>.033){
       const amount=-Math.cos(player.breath)

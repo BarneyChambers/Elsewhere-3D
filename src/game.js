@@ -1,3 +1,4 @@
+import {immersion} from './swim.js'
 import {seedClimate,evolveClimate} from './climate.js'
 import {sit,stand,restStep} from './seating.js'
 import {planVault,startVault,vaultStep} from './traversal.js'
@@ -22,7 +23,7 @@ export class Game extends Survival{
     this.p=start.p.slice();this.yaw=this.camYaw=start.yaw;this.pitch=.147
     this.skyYaw=start.yaw-.39;this.shoulder=1;this.y=0
     this.tracks=[];this.sprint=false;this.crouch=false;this.focus=false;this.driving=null;this.speed=0
-    this.swimming=false;this.velocity=[0,0];this.vertical=0;this.air=false
+    this.swimming=false;this.immersion=this.damp=0;this.velocity=[0,0];this.vertical=0;this.air=false
     this.attack=0;this.stagger=0;this.stepPhase=0;this.foot=0;this.dead=false
     this.evading=this.vault=null;this.evadeAgain=0
     this.cooldown=0;this.pulseEffect=null;this.tick=0;this.wave=0;this.benchmark=benchmark;this.navVersion=0
@@ -76,8 +77,7 @@ export class Game extends Survival{
       const q=a.safeSpot(p,.86,true,travelling?11:35)
       if(q)this.p=q
     }
-    this.y=a.ground(this.p);this.room=a.room(this.p)
-    this.swimming=a.water(this.p);this.navVersion++
+    this.y=immersion(this,0);this.room=a.room(this.p);this.navVersion++
     if(!resuming||travelling)seedClimate(this)
     if(!this.mission&&this.mode!=='explore'){
       const r=random(hash(this.seed,this.nonce))
@@ -411,8 +411,7 @@ export class Game extends Survival{
     const path=dist(p,this.p)
     this.p=p;this.stats.distance+=path
     this.speed=path/dt;this.volume=18;this.velocity=[0,0]
-    this.swimming=this.space.water(p)
-    this.y=decay(this.y,this.space.ground(p),24,dt)
+    this.y=decay(this.y,immersion(this,dt),24,dt)
     f.progress=next
     if(next===1||this.swimming)this.evading=null
   }
@@ -445,7 +444,7 @@ export class Game extends Survival{
     if(this.stamina>21)this.exhausted=false
     const run=this.sprint=input.run&&!this.crouch&&!this.exhausted&&!this.swimming&&!this.focus&&(a||b)
     if(a||b){
-      vel=this.swimming?1.62:this.crouch?1.22:run?5.69:input.slow?1.48:3.03
+      vel=this.swimming?2.03-.41*this.immersion:this.crouch?1.22:run?5.69:input.slow?1.48:3.03
       vel*=clamp(1-this.pain*.0032-(this.water<7?.17:0)-(this.load>this.capacity?.39:0),.52,1)
       if(this.focus)vel*=.62
       vel*=1-this.horde.tangle
@@ -464,14 +463,13 @@ export class Game extends Survival{
     const path=dist(previous,this.p)
     this.speed=path/dt;this.stats.distance+=path
     this.volume=this.speed<.36?1.34:(run?25:this.crouch?2.7:10)*(this.equip.feet==='trainers'?.64:1)
-    this.swimming=this.space.water(this.p)
+    const ground=immersion(this,dt)
     if(input.jump&&!this.air&&!this.crouch&&!this.swimming&&this.stamina>17){
       this.air=true;this.vertical=4.08;this.stamina-=14;this.sound('step')
     }
-    const ground=this.space.ground(this.p)-(this.swimming?.81:0)
     if(this.air){
       this.vertical-=12.25*dt;this.y+=this.vertical*dt
-      if(this.y<=ground){this.air=false;this.y=ground;this.vertical=0;this.sound('step')}
+      if(this.y<=ground){this.air=false;this.y=ground;this.vertical=0;this.sound(this.swimming?'splash':'step')}
     }else this.y=decay(this.y,ground,26,dt)
     if(this.swimming){
       this.foot+=path

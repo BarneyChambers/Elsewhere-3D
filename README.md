@@ -59,6 +59,12 @@ Buildings have furnished ground floors. Close doors, board them up and build wal
 | ![Sitting at a bus stop](docs/screens/rest.jpg) | ![Drinking water](docs/screens/drink.jpg) |
 | ![Vault](docs/screens/vault.jpg) | ![Travel cases in the pickup](docs/screens/pickup.jpg) |
 
+[Start at the water’s edge](http://localhost:4173/#seed=Ember-Field&x=136035&y=1576004&z=17) and hold W to wade and then swim.
+
+| [Wading into deep water](docs/screens/swim.jpg) | [A sprint back through the snow](docs/screens/alpine.jpg) |
+| --- | --- |
+| ![Hiker swimming](docs/screens/swim.jpg) | ![Boot tracks in the snow](docs/screens/alpine.jpg) |
+
 ## Worlds and saves
 
 The [map integration](docs/Geography.md) uses the pinned [Elsewhere submodule](Elsewhere) in both the 3D world worker and the bundled 2D viewer. The local map and atlas use the survivor's coordinates. Use **Saved games** to resume a different survivor. **Export save** in the pause menu makes a portable Elsewhere world file with a 3D progress record. **New game → Load file** accepts that file or an Elsewhere save without a survivor. Death ends the current run.
