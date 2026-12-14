@@ -116,7 +116,7 @@ export class View {
     this.bodyPass=target(4,4,true)
     this.reflect=target(4,4)
     this.uniforms={
-      book:U(null),poses:U(null),cloud:U(noiseTexture()),flight:U(0),time:U(0),day:U(1),rain:U(0),snow:U(0),powder:U(0),screenHeight:U(0),wet:U(.8),fog:U(.008),
+      book:U(null),poses:U(null),cloud:U(noiseTexture()),flight:U(0),loadedSectors:U(0),time:U(0),day:U(1),rain:U(0),snow:U(0),powder:U(0),screenHeight:U(0),wet:U(.8),fog:U(.008),
       sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
       roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.roomDepth.depthTexture),
       lightMatrix:U(new M4()),shadowDepth:U(this.depth.depthTexture),shadowStep:U(new V2(1/2048,1/2048)),
@@ -133,7 +133,7 @@ export class View {
     }))
     this.backdrop=U(0)
     this.skylineMaterial=new THREE.ShaderMaterial({
-      uniforms:{...this.uniforms,backdrop:this.backdrop},vertexShader:GLSL.horizonVertex,
+      uniforms:{...this.uniforms,backdrop:this.backdrop,chart:U(null),sheetSpan:U(1)},vertexShader:GLSL.horizonVertex,
       fragmentShader:GLSL.horizonFragment,side:THREE.DoubleSide
     })
     this.sky.renderOrder=100;this.sky.layers.enable(2);this.sky.frustumCulled=false;this.scene.add(this.sky)
@@ -280,6 +280,10 @@ export class View {
   }
   clearPanorama(){
     if(!this.skyline)return
+    const u=this.skylineMaterial.uniforms
+    u.chart.value?.image?.close()
+    u.chart.value?.dispose()
+    u.chart.value=null
     this.skyline.removeFromParent()
     this.skyline.geometry.dispose()
     this.skyline=null
@@ -287,6 +291,12 @@ export class View {
   }
   setPanorama(d){
     this.clearPanorama()
+    if(d.sheet){
+      const t=new THREE.Texture(d.sheet)
+      t.flipY=false;t.needsUpdate=true
+      const u=this.skylineMaterial.uniforms
+      u.chart.value=t;u.sheetSpan.value=d.span
+    }
     const geo=new THREE.BufferGeometry()
     geo.setIndex(new THREE.BufferAttribute(d.indices,1))
     geo.setAttribute('position',new THREE.BufferAttribute(d.position,3))
@@ -375,7 +385,8 @@ export class View {
   }
   sync(g,dt){
     const p=g.p,q=this.quality,origin=this.origin=[tile(p[0])*SIZE,tile(p[1])*SIZE],u=this.uniforms
-    u.flight.value=g.flight?1:0
+    u.flight.value=g.flight?(this.skylineMaterial.uniforms.chart.value?2:1):0
+    u.loadedSectors.value=0
     u.shift.value.set(origin[0]%1024,origin[1]%1024)
     if(this.skyline){
       this.skyline.visible=q>0||!!g.flight
@@ -390,6 +401,10 @@ export class View {
       const d2=distX*distX+distZ*distZ
       t.group.position.set(x,0,z)
       t.group.visible=d2<(u.drawLimit.value+19)**2
+      if(g.flight&&t.group.visible){
+        const i=x/SIZE+2,j=z/SIZE+2
+        if(i>=0&&i<=4&&j>=0&&j<=4)u.loadedSectors.value|=1<<(i+5*j)
+      }
       t.near.visible=d2<[48**2,76**2,108**2][q]
       if(!t.group.visible)continue
       if(d2<35**2)lights.push(...d.lights)

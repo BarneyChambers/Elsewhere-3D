@@ -1,0 +1,34 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {panorama} from '../src/panorama.js'
+import {lineColour} from '../src/aerial.js'
+import {centerBox} from '../src/geo.js'
+
+test('flight extends streets, roads and windows using the same zoom 16 geometry',()=>{
+  const building={kind:'area',id:'a',tags:{building:'house','roof:material':'roof_tiles'},
+    p:[[95,22],[108,22],[108,30],[95,30]],box:[95,22,108,30]}
+  const p=[5,23]
+  const birch={kind:'point',id:'b',box:centerBox(p,0),p:[p],tags:{natural:'tree',height:'9'}}
+  const land={w:{s:13,terrainAt(){return {elevation:29,biome:'ice'}},
+    query(box,level){assert.equal(level,16);return [building,birch]}},relief:{sample:()=>29,height:()=>29}}
+  for(const x of [0,256]){
+    const m=panorama(land,[x,0],1024)
+    assert.equal(m.treeCount,1);assert.equal(m.buildings,1)
+    let crowns=0,roofs=0
+    for(let i=0;i<m.colour.length/4;i++){
+      const k=m.colour[i*4+3],v=m.position.subarray(i*3,i*3+3)
+      if(k===3&&crowns++===0)assert.deepEqual([v[0]+x,v[2]],p)
+      if(k===4)assert.deepEqual([v[0]+x,v[2]],building.p[roofs++])
+    }
+    assert.equal(crowns,6);assert.equal(roofs,4)
+    assert.ok(m.indices.every(i=>i<m.position.length/3))
+    assert.ok(m.position.every(Number.isFinite))
+  }
+})
+test('aerial routes retain surface distinctions and hide underground travel',()=>{
+  assert.notEqual(lineColour({highway:'residential'}),lineColour({highway:'footway'}))
+  assert.notEqual(lineColour({highway:'residential'}),lineColour({waterway:'river'}))
+  for(const t of [{highway:'primary',tunnel:'yes'},{railway:'subway'},{route:'ferry'},{barrier:'wall'}])
+    assert.equal(lineColour(t),undefined)
+})
+

@@ -1,0 +1,133 @@
+import {vegetation} from './flora.js'
+import {groundType,layer,mats,path} from './ground.js'
+import {SIZE,HALF,tile,tileKey,centerBox,pad,hits,inside,hash,scale,dist2,width,street,lane} from './geo.js'
+
+// A small colour map draped over the distant relief. Road widths, parcels,
+// shorelines, bridges and flight paths all use the same unscaled metre space.
+export const halfSpan=1536
+const tones=['#917958','#818149','#877547','#aaa391','#46494a','#456b79','#888780','#d1ba93','#dbe3e6',
+  '#846749','#a79157','#ac7153','#527046','#948979','#635749','#545860','#826451','#817442','#6b7749']
+const district=['#888a53','#737b48','#7e8246','#91894f','#82844a']
+const farmland=['#988346','#b2a064','#82853e','#b9934d','#a4975c']
+const roofs=[0x93533c,0x854731,0x854435]
+const slates=[0x4a5154,0x52595b,0x434a4f,0x57534e,0x61544b]
+export function roofTone(f){
+  const list=f.tags['roof:material']==='roof_tiles'?roofs:slates
+  return list[hash(f.id)%list.length]
+}
+function colour(f){
+  const t=f.tags,m=groundType(t)
+  if(m===mats.grass)return district[hash(f.id)%district.length]
+  if(m===mats.field)return farmland[hash(f.id)%farmland.length]
+  if(m===mats.leaves)return '#5e6240'
+  return tones[m]
+}
+export function lineColour(t){
+  if(t.tunnel||t.boundary||t.power||t.route==='ferry'||t.railway==='subway'||t.barrier)return
+  if(t.waterway)return tones[mats.water]
+  if(t.railway)return tones[mats.rail]
+  if(t.aeroway)return tones[mats.runway]
+  if(t.man_made==='pier')return tones[mats.timber]
+  if(!t.highway)return
+  if(t.highway==='track'||['ground','gravel','compacted'].includes(t.surface))return tones[mats.mud]
+  return !street(t)||t.surface==='paving_stones'?tones[mats.paving]:tones[mats.asphalt]
+}
+export function survey(land,fs,o,res,trees){
+  if(typeof OffscreenCanvas==='undefined')return null
+  const canvas=land.sheet?.width===res?land.sheet:land.sheet=new OffscreenCanvas(res,res)
+  const c=canvas.getContext('2d')
+  c.resetTransform();c.clearRect(0,0,res,res)
+  const k=res/(2*halfSpan)
+  c.setTransform(k,0,0,k,res*.5,res*.5)
+  c.lineCap='round';c.lineJoin='round'
+  function stroke(p,w,col){c.strokeStyle=col;c.lineWidth=w;c.stroke(p)}
+  const ordered=fs.filter(f=>f.kind!=='point').sort((a,b)=>layer(a)-layer(b))
+  const structures=[]
+  const roads=[],bridges=[]
+  for(const f of ordered){
+    const t=f.tags
+    if(f.kind==='area'){
+      if(t.building){structures.push(path(f,o));continue}
+      const fill=colour(f)
+      if(fill&&t.aeroway!=='aerodrome'){
+        c.fillStyle=fill;c.fill(path(f,o),'evenodd')
+      }
+    }else{
+      const col=lineColour(t)
+      if(!col)continue
+      const w=width(t),p=path(f,o)
+      if(t.bridge||lane(t))(t.bridge?bridges:roads).push([p,w,col,t])
+      else stroke(p,w,col)
+    }
+  }
+  for(const set of [roads,bridges]){
+    for(const [p,w] of set)stroke(p,w+4.1,'#9a9688')
+    for(const [p,w,col,t] of set){
+      stroke(p,w,col)
+      if(t.railway)stroke(p,w*.5,'#999281')
+      if(t.highway&&w>7.2)stroke(p,.38,'#9d9884')
+    }
+  }
+  c.fillStyle='rgba(24,26,23,.30)'
+  for(const p of structures){
+    stroke(p,4.8,'rgba(26,27,22,.18)')
+    c.fill(p,'evenodd')
+  }
+  c.fillStyle='rgba(27,26,19,.32)'
+  for(const [p,h] of trees){
+    const x=p[0]-o[0],z=p[1]-o[1],r=h*.26
+    c.fillRect(x-r,z-r,2*r,2*r)
+  }
+  return canvas.transferToImageBitmap()
+}
+
+// Distant trees keep the jitter and height of their full-size counterparts.
+// Cache the world-space trunk list, never a previous camera's projection.
+const broad=[0x995b39,0xb27634,0x965330,0xb68846,0x727037,0x927935,0xb48b38]
+export function canopy(land,fs,origin,radius=704){
+  const list=[],cache=land.crowns??=new Map(),w=land.w
+  for(let i=tile(origin[0]-radius);i<=tile(origin[0]+radius);i++){
+    for(let j=tile(origin[1]-radius);j<=tile(origin[1]+radius);j++){
+      const center=[i*SIZE,j*SIZE],key=tileKey(i,j)
+      if(dist2(center,origin)>(radius+93)**2)continue
+      let trees=cache.get(key)
+      if(!trees){
+        const box=centerBox(center,HALF),halo=pad(box,48)
+        const sector=fs.filter(f=>hits(f.box,halo))
+        const env=w.terrainAt(...center)
+        const stations=sector.filter(f=>f.kind==='point'&&(f.tags.railway||f.tags.amenity==='ferry_terminal'))
+        trees=[]
+        const emit=(p,h,style,id)=>{
+          if(style==='bare')return
+          const pine=style==='pine',color=pine?0x48553b:env.biome==='rainforest'?0x618043:broad[(id>>>0)%broad.length]
+          trees.push([p,h,pine,scale(color,.8+((id>>>8)%40)*.01)])
+        }
+        for(const f of sector)if(f.kind==='point'&&f.tags.natural==='tree'&&inside(f.p[0],box)){
+          const h=hash(f.id,w.s)
+          emit(f.p[0],parseFloat(f.tags.height)||6+h%5,f.tags.leaf_type==='needleleaved'?'pine':'broad',h)
+        }
+        vegetation({fs:sector,origin:center,env,stations,seed:w.s,box},emit)
+        if(cache.size>=420)cache.delete(cache.keys().next().value)
+        cache.set(key,trees)
+      }
+      for(const crown of trees)if(dist2(crown[0],origin)<=radius*radius)list.push(crown)
+    }
+  }
+  return list
+}
+export function addCrowns(trees,origin,vertex,indices,elevation){
+  for(const [p,h,pine,c] of trees){
+    const x=p[0]-origin[0],z=p[1]-origin[1],floor=elevation(p)
+    const radius=h*(pine?.21:.265),y=floor+h*(pine?.32:.64)
+    const a=vertex(x,floor+h,z,scale(c,1.25),3)
+    vertex(x,floor+.2*h,z,scale(c,.27),3)
+    const trunk=scale(c,.76)
+    vertex(x+radius,y,z,trunk,3);vertex(x,y,z+radius,trunk,3)
+    vertex(x-radius,y,z,trunk,3);vertex(x,y,z-radius,trunk,3)
+    for(let i=0;i<4;i++){
+      const b=a+2+i,d=a+2+(i+1)%4
+      indices.push(a,d,b,a+1,b,d)
+    }
+  }
+}
+

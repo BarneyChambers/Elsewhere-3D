@@ -16,9 +16,14 @@ self.onmessage=async ({data:q})=>{
       world=createWorld(q.seed,{cacheScale:.42})
       land=new Land(world)
       data={...chooseSpawn(world,q.nonce,q.point),seed:world.seed,generator:world.generatorId}
-    }else if(op==='panorama'){
-      data=panorama(land,q.origin)
+    }else if(op==='panorama'||op==='survey'){
+      if(op==='survey'&&(!world||world.seed!==q.seed)){
+        world=createWorld(q.seed,{cacheScale:.26})
+        land=new Land(world)
+      }
+      data=panorama(land,q.origin,q.res)
       files=[data.position.buffer,data.colour.buffer,data.indices.buffer]
+      if(data.sheet)files.push(data.sheet)
     }else if(op==='departures'){
       data=departures(world,q.fixture)
     }else if(op==='board'){

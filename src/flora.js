@@ -92,7 +92,7 @@ export function bush(tile,p,r,h,solid=false){
 export {rock} from './talus.js'
 // Sample a seed-stable jittered lattice. Every test is against actual land cover,
 // rights of way, water and building polygons, including across the tile margin.
-export function vegetation(tile){
+export function vegetation(tile,treesOnly=null){
   const {fs,origin,seed,env}=tile
   const occupied=fs.filter(f=>f.kind==='area'&&(f.tags.building||f.tags.amenity==='parking'||f.tags.aeroway||water(f.tags)||f.tags.leisure==='pitch'||f.tags['area:highway']))
   const layers=fs.filter(f=>f.kind==='area'&&(f.tags.landuse||f.tags.natural||f.tags.leisure))
@@ -108,6 +108,10 @@ export function vegetation(tile){
   for(let z=z0;z<z0+SIZE;z+=spacing)for(let x=x0;x<x0+SIZE;x+=spacing){
     const h=gridHash(seed+3757,x/spacing,z/spacing), r=random(h)
     const p=[x+r(.22,3.78),z+r(.22,3.78)]
+    // When building distant crowns, reject random draws that could never
+    // select a tree before doing the footprint and segment tests.
+    const v=treesOnly?r():undefined
+    if(treesOnly&&v>=.22)continue
     if(tile.stations.some(f=>dist2(f.p[0],p)<4.1**2))continue
     if(occupied.some(f=>inShape(p,f))||paths.some(([a,b,rr])=>segDist2(p,a,b)<rr))continue
     let kind=env.biome
@@ -115,23 +119,28 @@ export function vegetation(tile){
     const woods=['wood','forest','taiga','rainforest'].includes(kind)
     const park=['garden','park','recreation_ground','grass','meadow','orchard','vineyard','grassland','heath','scrub'].includes(kind)
     const hard=['ocean','water','lake','pond','glacier','ice','military','pitch','flowerbed','sand','beach','farmyard','retail','commercial','industrial','farmland','allotments'].includes(kind)
-    if(hard&&r()>(kind==='ice'||kind==='glacier'?.21:.06))continue
+    if(hard&&(treesOnly||r()>(kind==='ice'||kind==='glacier'?.21:.06)))continue
     const boulders=['bare_rock','scree','alpine','desert','dunes','glacier','sand','beach','ice'].includes(kind)
+    const density=(woods?.22:park?.071:kind==='residential'?.026:.013)*(arid?.35:1)
+    if(treesOnly){
+      if(!boulders&&v<density)treesOnly(p,r(5.3,woods?16:11),needles?'pine':arid?'bare':'broad',h)
+      continue
+    }
     const brush=noise(seed+551,p[0]/21,p[1]/21)*.35+.52
-    const v=r()
+    const roll=r()
     if(boulders){
       const cluster=noise(seed+8389,p[0]/25,p[1]/19)
       const shore=kind==='sand'||kind==='beach'||kind==='dunes'
-      if(v<(shore?.024:.018+cluster*cluster*.29)){
+      if(roll<(shore?.024:.018+cluster*cluster*.29)){
         const limit=Math.min(shore?.56:2.08,clearance(tile,p,3.6)*.71)
         if(limit>.16)rock(tile,p,r,.119+Math.pow(r(),1.55)*(limit-.119))
-      }else if(!hard&&v<.14&&kind!=='alpine')weeds(tile,p,r,.28)
-    }else if(!hard&&v<(woods?.22:park?.071:kind==='residential'?.026:.013)*(arid?.35:1)){
+      }else if(!hard&&roll<.14&&kind!=='alpine')weeds(tile,p,r,.28)
+    }else if(!hard&&roll<density){
       tree(tile,p,'oak/'+x+'/'+z,r(5.3,woods?16:11),needles?'pine':arid?'bare':'broad',true)
-    }else if(!hard&&v<(woods?.31:park?.144:.084)){
+    }else if(!hard&&roll<(woods?.31:park?.144:.084)){
       bush(tile,p,r,r(.45,1.54))
       if(r()<.12)tile.loot('bush/'+x+'/'+z,p,tile.h(p)+.45,'berry','Gather wild fruit')
-    }else if(v<.16+brush)weeds(tile,p,r,r(.22,.81),r(.6,1.62),2)
+    }else if(roll<.16+brush)weeds(tile,p,r,r(.22,.81),r(.6,1.62),2)
     if(!boulders&&r()<.14&&kind!=='ice')tile.near.flat(p,dir(r()*TAU),tile.h(p)+.035,r(.85,2.2),r(.6,2.4),0xcd9656,T.litter)
   }
 }

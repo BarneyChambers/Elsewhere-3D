@@ -42,7 +42,7 @@ export function layer(f){
   return lane(t)?10:7
 }
 
-function path(f,o){
+export function path(f,o){
   const p=new Path2D()
   for(const ring of [f.p,...(f.holes||[])]){
     if(!ring.length)continue

@@ -7,6 +7,7 @@ uniform sampler2D cloud;
 uniform float time, day, rain, wet, fog, lightOn, drawLimit, dusk, powder, flight;
 uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
 uniform vec2 shift;
+uniform int loadedSectors;
 uniform vec4 pools[6];
 uniform vec4 soles[12];
 uniform vec4 tyres[8],wakes[9];
@@ -22,7 +23,19 @@ uniform int quality;
 float sat(float v){return clamp(v,0.,1.);}
 // Ground detail and the distant mesh share an atmosphere in flight.
 float airVisibility(float range,float d){
- return exp(-range*(.00064+rain*.00031)-min(d,8000.)*.000094);
+ return exp(-range*(.00072+rain*.0004)-min(d,8000.)*.000094);
+}
+// Both flight passes use the same screen-door pattern. Keep one coverage
+// bit per 128 m sector, so the distance mesh also covers worker latency.
+bool fullDetail(vec3 p){
+ ivec2 c=ivec2(floor(p.xz/128.+.5))+ivec2(2);
+ if(any(lessThan(c,ivec2(0)))||any(greaterThan(c,ivec2(4))))return false;
+ if((loadedSectors&(1<<(c.x+c.y*5)))==0)return false;
+ vec3 rel=p-cameraPosition;
+ float range=length(vec3(rel.x,rel.y*.36,rel.z));
+ float coverage=1.-smoothstep(drawLimit*.68,drawLimit*.98,range);
+ float threshold=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ return coverage>threshold;
 }
 float hash2(vec2 p){
  vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -53,16 +66,21 @@ attribute vec4 tone;
 varying vec3 groundColor;
 varying vec3 worldPos;
 varying vec2 coverage;
+varying vec2 chartUV;
+uniform float sheetSpan;
 void main(){
   worldPos=(modelMatrix*vec4(position,1.)).xyz;
   groundColor=tone.rgb;
   float k=floor(tone.a*255.+.5);
-  coverage=vec2(k==1.?1.:0.,k==2.?1.:0.);
+  coverage=vec2(k==1.?1.:0.,max(0.,k-1.));
+  chartUV=position.xz/sheetSpan+.5;
   gl_Position=projectionMatrix*viewMatrix*vec4(worldPos,1.);
 }
 `
 export const horizonFragment=globals+`
 uniform float backdrop;
+uniform sampler2D chart;
+varying vec2 chartUV;
 varying vec3 groundColor,worldPos;
 varying vec2 coverage;
 void main(){
@@ -70,14 +88,30 @@ void main(){
  float d=length(v),range=length(v.xz);
  vec3 ray=v/max(.001,d);
  vec3 n=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
- bool built=coverage.y>.5;
- if(range<drawLimit*(built?.88:.68)&&(flight<.5||built))discard;
+ bool canopy=coverage.y>1.5&&coverage.y<2.5;
+ bool roof=coverage.y>2.5;
+ bool built=coverage.y>.5&&!canopy;
+ if(flight>1.5){
+   if((built||canopy)&&fullDetail(worldPos))discard;
+ }else if(range<drawLimit*(built?.88:.68)&&(flight<.5||built))discard;
  float facing=pow(sat(dot(ray,sun)),9.);
  vec3 air=horizon*.94+tintSun*facing*(.236*day);
  vec2 p=worldPos.xz+shift;
  float brightness=sat(dot(n,sun));
  vec3 base=groundColor;
- if(built){
+ float water=coverage.x;
+ if(canopy){
+   vec2 detail=p+vec2(.31,1.28)*worldPos.y;
+   float leaves=noise2(detail*1.3)*.6+noise2(detail*3.7)*.4;
+   float fringe=pow(1.-abs(dot(n,ray)),3.);
+   if(leaves<.26+fringe*.24)discard;
+   base*=.58+.77*leaves;
+   brightness=brightness*.49+.32;
+   base=mix(base,vec3(.75,.793,.79),powder*.47*max(n.y,0.));
+ }else if(roof){
+   base*=.82+.34*noise2(p*.38);
+   base=mix(base,vec3(.8,.83,.85),powder*.59);
+ }else if(built){
    if(abs(n.y)>.66)base*=vec3(.61,.547,.435);
    else{
      float row=fract(worldPos.y*.338);
@@ -91,12 +125,23 @@ void main(){
    float field=fbm(p*.008);
    base=mix(base,vec3(.472,.428,.386),stone);
    base=mix(base,vec3(.78,.81,.826),high*(1.-stone*.77));
-   base*=.53+field*.94;
+   if(flight>1.5){
+     vec4 ink=texture(chart,chartUV);
+     float amount=ink.a*(1.-smoothstep(.395,.495,max(abs(chartUV.x-.5),abs(chartUV.y-.5))));
+     float conifers=smoothstep(.015,.058,base.g-base.r);
+     base=mix(base,vec3(.48,.406,.305),conifers*(1.-water)*.94);
+     base=mix(base,ink.rgb*.84,amount);
+     water=mix(water,step(ink.r+.096,ink.b),amount);
+     float patchwork=noise2(p*.119)*.32+noise2(p*.051)*.29+noise2(p*.31)*.17;
+     base*=.506+patchwork;
+     base=mix(base,vec3(.77,.809,.84),powder*(1.-water)*(.43+.47*field));
+   }
+   base*=.6+field*.86;
  }
  float cloudShade=smoothstep(.33,.67,fbm(p*.00094+time*.0021));
  float sunlit=brightness*(1.-cloudShade*.5);
  vec3 col=base*(vec3(.17,.261,.34)+day*(vec3(.401,.409,.4)+sunlit*tintSun*.79));
- if(coverage.x>.32&&!built){
+ if(water>.32&&!built&&!canopy){
    vec3 rd=reflect(ray,vec3(0.,1.,0.));
    float glitter=pow(sat(dot(rd,sun)),97.);
    col=mix(col,skyBase(rd)*.81,sat(.77-abs(rd.y)))+glitter*day*vec3(.52,.37,.18);
@@ -441,6 +486,7 @@ float lightCone(vec3 n,vec3 dv,float d){
 void main(){
  vec3 ray=vp-cameraPosition;
  float d=length(ray);
+ if(flight>1.5&&!fullDetail(vp))discard;
  ray/=max(d,.001);
  vec3 n=normalize(vn);
  if(dot(n,ray)>0.)n=-n;

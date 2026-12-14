@@ -77,6 +77,7 @@ class App{
     return state
   }
   home(){
+    this.endSurvey()
     this.fitting.clear()
     this.playing=false;this.release()
     this.atlas.hide();this.world?.close();this.world=null;this.view?.reset()
@@ -91,6 +92,7 @@ class App{
   }
   async start({seed,nonce,mode='survival',point=null,saved,benchmark=false}){
     if(this.loading)return
+    this.endSurvey()
     this.fitting.clear()
     this.playing=false;this.loading=true;this.atlas.hide()
     this.panelId='';$('panel').hidden=$('home').hidden=$('hud').hidden=true
@@ -155,9 +157,42 @@ class App{
     list.sort(([a,b],[x,z])=>dist2([a*SIZE,b*SIZE],g.p)-dist2([x*SIZE,z*SIZE],g.p))
     return list
   }
+  endSurvey(){
+    this.survey?.worker.close()
+    this.survey=null
+  }
+  // A separate worker keeps motion responsive while dense city blocks,
+  // distant vegetation and the map texture rebuild. At most one request
+  // is in flight. A change of heading replaces the next desired location.
+  surveyFlight(g){
+    if(!this.survey){
+      const worker=new Generator()
+      this.survey={worker,init:worker.init(),last:null}
+    }
+    const job=this.survey,space=g.space
+    if(job.busy||job.failed||!needsPanorama(job.last,g.p))return
+    const ahead=add(g.p,g.velocity,Math.min(.29,144/Math.max(g.speed,1)))
+    const origin=panoramaOrigin(ahead)
+    if(job.last&&dist2(job.last,origin)===0)return
+    job.busy=true
+    const res=this.settings.quality?2048:1024
+    job.init.then(()=>job.worker.ask('survey',{origin,seed:g.seed,res})).then(d=>{
+      if(this.survey!==job||g.space!==space||!g.flight){d.sheet?.close();return}
+      job.last=origin;this.view.setPanorama(d)
+      this.photo?.change()
+    }).catch(e=>{
+      if(this.survey===job){
+        console.warn('Aerial detail unavailable',e.message)
+        job.failed=true
+      }
+    }).finally(()=>{job.busy=false})
+  }
   stream(){
     const g=this.game
-    if(!g||this.busy||this.loading)return
+    if(!g||this.loading)return
+    if(g.flight)this.surveyFlight(g)
+    else if(this.survey)this.endSurvey()
+    if(this.busy)return
     const i=tile(g.p[0]),j=tile(g.p[1]),radius=2
     for(const [k,d] of g.space.sectors)if(Math.abs(d.origin[0]/SIZE-i)>radius||Math.abs(d.origin[1]/SIZE-j)>radius){
       this.view.removeTile(k);g.unload(k)
@@ -171,12 +206,13 @@ class App{
     const pair=slots.find(([x,z])=>!g.space.sectors.has(tileKey(x,z)))
     const world=this.world,space=g.space
     if(!pair){
+      if(this.survey?.last)return
       if(!this.settings.quality&&!g.flight||this.panoramaTask||!needsPanorama(this.view.panoramaOrigin,g.p))return
       // Fill the playable sector ring before spending worker time on the horizon.
       const here=panoramaOrigin(g.p)
       if(this.skippedHorizon===here.join(','))return
       this.panoramaTask=world.ask('panorama',{origin:here}).then(d=>{
-        if(this.game===g&&space===g.space)this.view.setPanorama(d)
+        if(this.game===g&&space===g.space&&!this.survey?.last)this.view.setPanorama(d)
       }).catch(err=>{
         if(space!==g.space||world!==this.world)return
         this.skippedHorizon=here.join(',')

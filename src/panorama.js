@@ -1,4 +1,5 @@
 import earcut from 'earcut'
+import {halfSpan,canopy,addCrowns,roofTone,survey} from './aerial.js'
 import {centerBox,hash,roofHeight,dist2,centroid,clamp,mix,scale} from './geo.js'
 
 // The horizon uses a much coarser view of the same generator. Coordinates
@@ -32,7 +33,7 @@ function cell(v){
   }
   return [lo,clamp((v-axis[lo])/(axis[hi]-axis[lo]))]
 }
-export function panorama(land,origin){
+export function panorama(land,origin,res=0){
   const pos=[],colour=[],indices=[]
   const [x0,z0]=origin,r=land.relief
   const cache=land.horizonSamples??=new Map()
@@ -53,7 +54,9 @@ export function panorama(land,origin){
       if(cache.size>=31000)cache.delete(cache.keys().next().value)
       cache.set(key,sample)
     }
-    const a=vertex(axis[i],sample.h-.65,axis[j],sample.c,sample.water?1:0)
+    // Match the street surface where detailed sectors meet this mesh.
+    const close=res&&Math.max(Math.abs(axis[i]),Math.abs(axis[j]))<=608
+    const a=vertex(axis[i],(close?r.height(x,z):sample.h)-.65,axis[j],sample.c,sample.water?1:0)
     if(i&&j)indices.push(a-size-1,a-1,a-size,a-1,a,a-size)
   }
   function elevation(p){
@@ -61,12 +64,16 @@ export function panorama(land,origin){
     const k=(i+j*size)*3+1,u=k+3*size
     return mix(mix(pos[k],pos[k+3],a),mix(pos[u],pos[u+3],a),b)
   }
+  const fs=land.w.query(centerBox(origin,res?halfSpan:1190),res?16:14)
+  const trees=res?canopy(land,fs,origin,res>1024?768:544):[]
+  const sheet=res?survey(land,fs,origin,res,trees):null
+  if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)
   let buildings=0
-  for(const f of land.w.query(centerBox(origin,1190),14)){
+  for(const f of fs){
     if(!f.tags.building||f.kind!=='area'||f.p.length<3)continue
     const p=centroid(f.p),d=dist2(p,origin)
     const height=roofHeight(f.tags)
-    if(d>1180**2||d>746**2&&height<6.1)continue
+    if(res?d>1480**2:d>1180**2||d>746**2&&height<6.1)continue
     const base=elevation(p),h=base+height,c=side(f)
     const points=[],holes=[]
     const start=pos.length/3
@@ -82,10 +89,15 @@ export function panorama(land,origin){
         indices.push(k,k+1,next,next,k+1,next+1)
       }
     }
-    for(const i of earcut(points,holes))indices.push(start+2*i)
+    const roof=pos.length/3
+    if(res){
+      const tone=roofTone(f)
+      for(let i=0;i<points.length;i+=2)vertex(points[i],h,points[i+1],tone,4)
+    }
+    for(const i of earcut(points,holes))indices.push(res?roof+i:start+2*i)
     buildings++
   }
-  return {origin,position:Float32Array.from(pos),colour:Uint8Array.from(colour),
+  return {origin,res,sheet,span:halfSpan*2,treeCount:trees.length,position:Float32Array.from(pos),colour:Uint8Array.from(colour),
     indices:pos.length/3>65534?Uint32Array.from(indices):Uint16Array.from(indices),buildings}
 }
 
