@@ -20,7 +20,7 @@ const displayBag=(bag,code)=>Object.keys(bag).filter(k=>items[k]).map(k=>
   `<button class="item" data-do="${code}:${k}">${icon(items[k].icon)}<span>${esc(items[k].name)}</span><b>× ${bag[k]}</b>${icon('arrow',17)}</button>`).join('')||'<p class="note">Empty</p>'
 const guideEntries=[
  ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Sprint','Shift'],['Crouch','C'],['Jump','Space'],['Interact / enter car','E'],
- ['Strike / pulse','Click / T'],['Focus','Right mouse'],['Switch hands / pulse gun','X'],['Change shoulder','V'],['Toggle torch','F'],['Call out','Q'],
+ ['Strike / pulse','Click / T'],['Focus','Right mouse / Y'],['Dodge','Double-tap direction'],['Switch hands / pulse gun','X'],['Change shoulder','V'],['Toggle torch','F'],['Call out','Q'],
  ['Use lure','G'],['Bandage','R'],['Quick use','1 – 5'],['Backpack','Tab / I'],['Craft / build','B'],['Journal','J'],
  ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Toggle HUD','H'],['Show FPS','P'],['Brake','Space in car']
 ]
@@ -142,7 +142,7 @@ export function panel(app){
       break
     case 'credits':
       title='Credits'
-      body=`<p>Elsewhere 3D runs on Barney Chambers’ Elsewhere atlas. Three.js draws the world. Earcut triangulates building footprints. Character models by Grab3D use motion from Quaternius’ Universal Animation Libraries. Vehicles by Mint.</p>${hr}
+      body=`<p>Elsewhere 3D runs on Barney Chambers’ Elsewhere atlas. Three.js draws the world. Earcut triangulates building footprints. Character models by Grab3D use motion from Quaternius’ Universal Animation Libraries and Kay Lousberg’s KayKit Character Animations. Vehicles by Mint.</p>${hr}
         <p>Surface textures from Poly Haven. Menu illustration, window sheet and birch foliage created with OpenAI image generation. Type set in Anton, Barlow Condensed and IBM Plex Mono.</p>
         ${actions(button('guide','Back to field guide','back'))}`;break
     case 'loot':{

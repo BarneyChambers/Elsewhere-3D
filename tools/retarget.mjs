@@ -12,6 +12,14 @@ for(const [prefix,side] of [['Left','l'],['Right','r']]){
   for(const [dst,src] of Object.entries({Shoulder:'clavicle',Arm:'upperarm',ForeArm:'lowerarm',Hand:'hand',
     UpLeg:'thigh',Leg:'calf',Foot:'foot',ToeBase:'ball'}))names[prefix+dst]=src+'_'+side
 }
+// The KayKit medium rig has a shared upper chest and no clavicle or neck
+// bones. Reusing chest's world rotation for those bind offsets preserves
+// the full target hierarchy without multiplying its rotation twice.
+const kayNames={Hips:'hips',Spine02:'spine',Spine01:'chest',Spine:'chest',neck:'chest',Head:'head'}
+for(const [prefix,side] of [['Left','l'],['Right','r']]){
+  kayNames[prefix+'Shoulder']='chest'
+  for(const [dst,src] of Object.entries({Arm:'upperarm',ForeArm:'lowerarm',Hand:'hand',UpLeg:'upperleg',Leg:'lowerleg',Foot:'foot',ToeBase:'toes'}))kayNames[prefix+dst]=src+'.'+side
+}
 const worldP=n=>new V().fromArray(n.getWorldTranslation())
 const worldQ=n=>new Q().fromArray(n.getWorldRotation()).normalize()
 const nodeMap=root=>Object.fromEntries(root.listNodes().map(n=>[n.getName(),n]))
@@ -89,7 +97,8 @@ function floorProbe(doc){
 }
 export function retarget(dest,source,include){
   const root=dest.getRoot(),from=nodeMap(source.getRoot()),to=nodeMap(root),list=Object.keys(names)
-  const src=k=>from[names[k]]
+  const kay=!!from['upperleg.l']
+  const src=k=>from[(kay?kayNames:names)[k]]
   const probe=floorProbe(dest)
   const bind={},correction={}
   for(const k of list){
@@ -116,7 +125,16 @@ export function retarget(dest,source,include){
     const rotations=Object.fromEntries(list.map(k=>[k,[]])),offsets=[],floors=[]
     for(const t of times){
       track.set(t)
-      const p=worldP(src('Hips')).sub(baseFrom).multiplyScalar(legScale).add(baseTo)
+      const p=worldP(src('Hips')).sub(baseFrom)
+      if(kay){
+        // The physics controller owns displacement. Preserve pelvis bob but
+        // remove the clip's global translation to keep a continuous sweep.
+        p.sub(worldP(from.root))
+        p.x=Math.max(-.042,Math.min(.042,p.x))
+        p.z=Math.max(-.043,Math.min(.043,p.z))
+        p.y*=.71
+      }
+      p.multiplyScalar(legScale).add(baseTo)
       to.Hips.setTranslation(p.toArray());offsets.push(p)
       // Order follows the parent chain, starting at the pelvis.
       for(const k of list){

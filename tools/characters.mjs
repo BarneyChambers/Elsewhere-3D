@@ -15,8 +15,10 @@ const source=name=>resolve(dir,name+'.glb')
 const dst='assets/characters/'
 mkdirSync(dst,{recursive:true})
 const clips=await Promise.all(['UAL1','UAL2_Standard'].map(name=>io.read(source(name))))
+const movement=process.argv[3]==='crowd'?null:await io.read(source('Rig_Medium_MovementAdvanced'))
+const sidesteps=['Running_Strafe_Left','Running_Strafe_Right','Walking_Backwards','Dodge_Forward','Dodge_Backward','Dodge_Left','Dodge_Right']
 const player=['Idle_Loop','Jog_Fwd_Loop','Sprint_Loop','Walk_Loop','Crouch_Idle_Loop','Crouch_Fwd_Loop','Jump_Start','Jump_Loop','Jump_Land','Swim_Fwd_Loop','Swim_Idle_Loop',
-  'Interact','PickUp_Table','Punch_Cross','Punch_Jab','Hit_Chest','Death01','Driving_Loop','Consume','OverhandThrow','Fixing_Kneeling','Spell_Simple_Shoot','Spell_Simple_Idle_Loop']
+  'Interact','PickUp_Table','Punch_Cross','Punch_Jab','Hit_Chest','Death01','Driving_Loop','Consume','OverhandThrow','Fixing_Kneeling','Farm_PlantSeed','Farm_Harvest','Farm_Watering','Idle_Lantern_Loop','ClimbUp_1m','Spell_Simple_Shoot','Spell_Simple_Idle_Loop']
 const zombie=['Zombie_Idle_Loop','Zombie_Scratch','Zombie_Walk_Fwd_Loop','Jog_Fwd_Loop','Sprint_Loop','Death01','Hit_Chest','Hit_Knockback']
 // Keep the boot silhouette and UV boundaries. A triangle always retains the
 // source vertex's complete four-joint skin, normal and UV during reduction.
@@ -77,7 +79,7 @@ async function makeLods(doc){
 }
 for(const name of [...survivors,...crowd]){
   const hero=survivors.includes(name)
-  if(process.argv[3]&&process.argv[3]!==name&&!(process.argv[3]==='crowd'&&!hero))continue
+  if(process.argv[3]&&process.argv[3]!==name&&!(process.argv[3]==='crowd'&&!hero)&&!(process.argv[3]==='players'&&hero))continue
   console.log(name,createHash('sha256').update(readFileSync(source(name))).digest('hex'))
   const doc=await io.read(source(name))
   const root=doc.getRoot()
@@ -85,6 +87,7 @@ for(const name of [...survivors,...crowd]){
   normalizeRig(doc)
   if(!hero)for(const clip of root.listAnimations())clip.dispose()
   for(const library of clips)retarget(doc,library,hero?player:zombie)
+  if(hero)retarget(doc,movement,sidesteps)
   for(const mat of root.listMaterials()){
     mat.setMetallicRoughnessTexture(null).setMetallicFactor(0).setRoughnessFactor(.78)
     if(!hero)mat.setNormalTexture(null)

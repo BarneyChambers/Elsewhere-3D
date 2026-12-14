@@ -193,6 +193,7 @@ export class Survival {
     }
     this.structures.push(obj);this.stats.built++;this.train('craft',3)
     this.log('Placed '+obj.name);this.message('Placed '+obj.name)
+    this.gesture={name:id==='plot'?'Farm_PlantSeed':'Fixing_Kneeling',length:1.07}
     this.sound('craft');this.reindex()
     return true
   }

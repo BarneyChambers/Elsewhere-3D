@@ -17,7 +17,7 @@ const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 function persist(k){try{localStorage.removeItem(k)}catch{}}
-const input=()=>({w:false,a:false,s:false,d:false,run:false,hit:false,jump:false,looking:false})
+const input=()=>({taps:{},w:false,a:false,s:false,d:false,run:false,hit:false,jump:false,looking:false})
 const canvas=$('game')
 class App{
   constructor(){
@@ -380,7 +380,14 @@ class App{
       if(e.repeat)return
       if(key==='Escape')this.show('pause')
       if(key==='KeyE')g.interact()
-      if(key==='KeyC')g.crouch=!g.crouch
+      if(key==='KeyC'&&!g.evading&&!g.driving&&!g.swimming)g.crouch=!g.crouch
+      if(key==='KeyY')g.focus=!g.focus
+      if(['KeyA','KeyW','KeyS','KeyD'].includes(key)){
+        const now=performance.now(),previous=this.input.taps[key]
+        if(previous&&now-previous<245&&now-previous>47){
+          g.evade(key);delete this.input.taps[key]
+        }else this.input.taps[key]=now
+      }
       if(key==='KeyV')g.shoulder*=-1
       if(key==='KeyF'||key==='Digit5'){g.torch=g.charge>0&&!g.torch;this.audio.play('ui')}
       if(key==='KeyQ'){g.horde.hear(g.p,74,2);g.sound('radio');g.message('Called out')}

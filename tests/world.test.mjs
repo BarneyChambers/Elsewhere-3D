@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {route} from '../Elsewhere/src/path.js'
+import {inspect} from '../src/inspection.js'
+import {Navigation} from '../src/navigation.js'
 import {chooseSpawn,validLand} from '../src/spawn.js'
 import {Land,mapRecords} from '../src/tiles.js'
 import {roomBatch} from '../src/interior.js'
@@ -114,6 +116,21 @@ test('the Elsewhere atlas and the playable junction at Green Lane agree',()=>{
   assert(native);assert(dist(native.p[0],door.p)<.01)
   const r=route(w,p,door.p,{mode:'walk',buffer:500,maxSnap:160})
   assert(r.p.length>=2)
+  const details=inspect(w,[-3720927.22,8773068.84])
+  assert.equal(details.features[0].name,door.name)
+  assert.equal(details.lot.area,667)
+  assert.equal(details.country,'Eastland')
+  assert.equal(details.region,'Southern terraces')
+  assert.equal(details.language,'English')
+})
+test('navigation uses forward bends and recovers off-route users',()=>{
+  const path=[[0,0],[0,-46],[-30,-46],[-30,-84]]
+  const ahead=new Navigation(path)
+  const a=ahead.guide([0,-1])
+  assert.equal(a.title,'Left');assert.equal(a.metres,45);assert.equal(a.remaining,113)
+  assert.equal(ahead.guide([-10,-46]).title,'Right')
+  assert.equal(ahead.guide([-30,-65]).title,'Destination')
+  assert.equal(ahead.guide([30,-36]).title,'Rejoin route')
 })
 test('the open ocean is swimmable, with bridges kept walkable',()=>{
   const w=new World('Harbour'),p=[-220384,5900000],a=new Space()

@@ -5,7 +5,7 @@ import {Horde,MAX_INFECTED,infected} from './horde.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
 
-const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain equip skills perishable bag stats records notes cache killed structures drops serial crashed mission wave marker vehicles driving doorDamage route lineMode').split(' ')
+const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain equip skills perishable bag stats records notes cache killed structures drops serial crashed mission wave marker vehicles driving doorDamage route lineMode').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker'}={}){
@@ -19,6 +19,7 @@ export class Game extends Survival{
     this.sprint=false;this.crouch=false;this.focus=false;this.driving=null;this.speed=0
     this.swimming=false;this.velocity=[0,0];this.vertical=0;this.air=false
     this.attack=0;this.stagger=0;this.stepPhase=0;this.foot=0;this.dead=false
+    this.evading=null;this.evadeAgain=0
     this.cooldown=0;this.pulseEffect=null;this.tick=0;this.wave=0;this.benchmark=benchmark;this.navVersion=0
     this.saveClock=0;this.vehicles={};this.doorDamage={};this.doorTimers={};this.marker=null
     this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
@@ -113,7 +114,7 @@ export class Game extends Survival{
   }
   relocate(start){
     if(this.driving)this.vehicles[this.driving].v=0
-    this.air=false;this.vertical=0;this.focus=false;this.pulseEffect=this.gesture=this.pendingTargets=null
+    this.evading=null;this.air=false;this.vertical=0;this.focus=false;this.pulseEffect=this.gesture=this.pendingTargets=null
     this.pendingStrike=false;this.attack=this.cooldown=0
     this.town=start.town;this.street='';this.centre=start.centre
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified)delete this.vehicles[id]
@@ -222,7 +223,11 @@ export class Game extends Survival{
     }
     if(f.action==='water')this.use('empty')
     if(f.action==='car'||f.action==='exit')this.drive(obj)
-    if(f.action==='build')this.useBuild(obj)
+    if(f.action==='build'){
+      const action=obj.type==='plot'?(obj.ripe?'Farm_Harvest':'Farm_Watering'):'Interact'
+      this.gesture={name:action,length:obj.type==='plot'?1.42:.73}
+      this.useBuild(obj)
+    }
     this.updateContext()
   }
   closestCar(){
@@ -242,7 +247,7 @@ export class Game extends Survival{
     }else{
       if(v.hp<=0||v.fuel<=0){this.message(v.hp<=0?'Vehicle disabled':'Use a fuel can from your pack');return}
       v.modified=true;this.driving=v.id;this.p=v.p.slice();this.yaw=this.camYaw=v.yaw
-      this.crouch=this.air=false;this.vertical=0;this.velocity=[0,0]
+      this.crouch=this.air=false;this.evading=null;this.vertical=0;this.velocity=[0,0]
     }
     this.sound('door');this.reindex()
   }
@@ -278,7 +283,35 @@ export class Game extends Survival{
     if(this.tick%5===0)this.reindex(false)
   }
   get staminaLimit(){return 54+this.energy*.46}
+  evade(code){
+    if(this.air||this.swimming||this.driving||this.stamina<18||this.evading||this.time<this.evadeAgain)return false
+    const v={KeyW:[0,'Forward'],KeyS:[Math.PI,'Backward'],KeyD:[Math.PI/2,'Right'],KeyA:[-Math.PI/2,'Left']}[code]
+    if(!v)return false
+    this.evading={u:facing(this.camYaw+v[0]),clip:'Dodge_'+v[1],progress:0}
+    this.stamina-=18;this.evadeAgain=this.time+.94;this.crouch=false;this.sprint=false
+    this.attack=0;this.pendingStrike=false;this.cooldown=0
+    this.sound('step')
+    return true
+  }
+  dodge(dt){
+    const f=this.evading
+    const next=Math.min(1,f.progress+dt/.43)
+    // Integrate the easing curve over this frame. Collision resolution is
+    // identical to running, including when a frame arrives late.
+    const delta=2.27*(Math.cos(Math.PI*f.progress)-Math.cos(Math.PI*next))*.5
+    this.yaw+=turn(this.yaw,this.camYaw)*Math.min(1,dt*16)
+    const p=this.space.move(this.p,f.u.map(x=>x*delta),this.y,.334,1.54)
+    const path=dist(p,this.p)
+    this.p=p;this.stats.distance+=path
+    this.speed=path/dt;this.volume=18;this.velocity=[0,0]
+    this.swimming=this.space.water(p)
+    this.y=decay(this.y,this.space.ground(p),24,dt)
+    f.progress=next
+    if(next===1||this.swimming)this.evading=null
+  }
   walk(input,dt){
+    if(input.jump&&this.focus)this.evade(input.a?'KeyA':input.d?'KeyD':input.w?'KeyW':'KeyS')
+    if(this.evading){this.dodge(dt);return}
     const a=Number(input.w)-Number(input.s),b=Number(input.d)-Number(input.a)
     const motion=unit(add(facing(this.camYaw).map(x=>a*x),right(this.camYaw),b))
     let vel=0
@@ -323,7 +356,7 @@ export class Game extends Survival{
     }
   }
   bite(z){
-    if(this.benchmark||this.mode==='explore')return
+    if(this.benchmark||this.mode==='explore'||this.evading&&this.evading.progress>.13&&this.evading.progress<.8)return
     const r=random(hash(z.id,++this.serial))
     const armored=this.equip.body==='vest'
     this.health=Math.max(0,this.health-r(6.2,11.5)*(armored?.61:1))

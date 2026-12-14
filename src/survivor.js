@@ -61,7 +61,7 @@ export class Survivor{
     this.phase=this.move=this.jog=this.sprint=this.crouch=this.swim=0
     this.time=0;this.speed=0;this.jump=0;this.land=0;this.air=false
     this.lastYaw=null;this.lean=0;this.look=0;this.tilt=0;this.motion=null
-    this.arcMix=0
+    this.arcMix=0;this.back=0;this.goLeft=0;this.goRight=0
     this.previousHit=0;this.strike='Punch_Jab';this.lastInteraction=null
   }
   pose(g,t,dt){
@@ -74,9 +74,20 @@ export class Survivor{
     this.crouch=decay(this.crouch,g.crouch?1:0,13,dt)
     this.swim=decay(this.swim,g.swimming?1:0,7,dt)
     this.time+=dt
-    const stride=this.crouch*1.69+(1-this.crouch)*((1-this.jog)*1.42+this.jog*(2.57+this.sprint*1.14))
-    const direction=g.focus&&Math.cos(g.camYaw)*g.velocity[1]-Math.sin(g.camYaw)*g.velocity[0]>.2?-1:1
-    this.phase=mod(this.phase/TAU+Math.max(.42,speed)*direction*dt/stride)*TAU
+    // Camera-relative locomotion uses actual directional clips. Square the
+    // direction cosines so diagonal travel blends to unit total weight.
+    const [vx,vz]=g.velocity,k=1/Math.max(.18,Math.hypot(vx,vz))
+    const pinned=(g.focus||g.cooldown>0)&&!g.evading&&!g.swimming
+    const lateral=pinned?(vx*Math.cos(g.camYaw)+vz*Math.sin(g.camYaw))*k:0
+    const backward=pinned?(vz*Math.cos(g.camYaw)-vx*Math.sin(g.camYaw))*k:0
+    this.goLeft=decay(this.goLeft,Math.min(0,lateral)**2,15,dt)
+    this.goRight=decay(this.goRight,Math.max(0,lateral)**2,15,dt)
+    this.back=decay(this.back,Math.max(0,backward)**2,15,dt)
+    const side=this.goLeft+this.goRight
+    const forward=Math.max(0,1-this.back-side)
+    const runStride=(1-this.jog)*1.42+this.jog*(2.57+this.sprint*1.14)
+    const stride=this.crouch*1.69+(1-this.crouch)*(forward*runStride+side*2.22+this.back*1.34)
+    this.phase=mod(this.phase/TAU+Math.max(.42,speed)*dt/stride)*TAU
     const phase=this.phase/TAU
     const layers=[]
     const loop=(name,weight,at=this.time/this.clips[name].duration)=>{
@@ -90,9 +101,12 @@ export class Survivor{
     }
     const walk=(1-this.crouch)*this.move
     loop('Idle_Loop',(1-this.crouch)*(1-this.move))
-    loop('walk',walk*(1-this.jog),phase+.446)
-    loop('run',walk*this.jog*(1-this.sprint),phase+.366)
-    loop('Sprint_Loop',walk*this.jog*this.sprint,phase+.071)
+    loop('walk',walk*forward*(1-this.jog),phase+.446)
+    loop('Walking_Backwards',walk*this.back,phase+.56)
+    loop('Running_Strafe_Left',walk*this.goLeft,phase+.09)
+    loop('Running_Strafe_Right',walk*this.goRight,phase+.59)
+    loop('run',walk*forward*this.jog*(1-this.sprint),phase+.366)
+    loop('Sprint_Loop',walk*forward*this.jog*this.sprint,phase+.071)
     loop('Crouch_Idle_Loop',this.crouch*(1-this.move))
     loop('Crouch_Fwd_Loop',this.crouch*this.move,phase+.25)
     if(g.air&&!this.air){this.jump=0;this.land=0}
@@ -120,6 +134,10 @@ export class Survivor{
       const f=1-g.attack
       overlay(this.strike,smooth(f*6)*smooth((1-f)*3.6),.08+.89*f)
     }
+    if(g.evading){
+      const f=g.evading.progress
+      overlay(g.evading.clip,smooth(f*7)*smooth((1-f)*5),f)
+    }
     if(g.stagger>0)overlay('Hit_Chest',smooth(g.stagger*4)*.82,1-g.stagger/.46)
     if(this.swim>.001){
       for(const l of layers)l.weight*=1-this.swim
@@ -135,7 +153,7 @@ export class Survivor{
       this.used.push(action)
     }
     this.mixer.update(0)
-    const emitting=g.equip.pulse&&(g.focus||g.cooldown>0)
+    const emitting=g.equip.pulse&&(g.focus||g.cooldown>0)&&!g.evading
     this.arcMix=decay(this.arcMix,emitting&&!g.swimming&&!g.stagger?1:0,emitting?22:11,dt)
     if(this.arcMix>.001){
       const shot=g.cooldown>0
@@ -164,7 +182,7 @@ export class Survivor{
     this.chest.rotateY(-this.look*.29)
     this.head.rotateY(-this.look*.68)
     this.head.rotateX(this.tilt*.81)
-    this.hips.position.y+=this.swim*(1.21-.86*this.move)-walk*((1-this.jog)*.034+this.jog*(1-this.sprint)*.019)
+    this.hips.position.y+=this.swim*(1.21-.86*this.move)-walk*forward*((1-this.jog)*.034+this.jog*(1-this.sprint)*.019)
   }
   dispose(){
     this.root.removeFromParent()

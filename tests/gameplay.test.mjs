@@ -24,6 +24,24 @@ test('walking, sprinting and crouching are frame-rate independent',()=>{
   })
   assert(Math.max(...runs)-Math.min(...runs)<.1)
 })
+test('directional dodges spend stamina, respect closed gates and travel equally at 30 and 120 Hz',()=>{
+  for(const fps of [30,60,120]){
+    const open=world()
+    assert(open.evade('KeyA'))
+    assert.equal(open.stamina,82);assert(!open.evade('KeyW'))
+    advance(open,.55,{},fps)
+    assert(Math.abs(open.p[0]+2.27)<.004)
+    const d=flat()
+    d.solids.push({a:[-2,-1.46],b:[2,-1.46],y:0,h:2.8,r:.06,door:'front'})
+    const g=world({},d)
+    g.evade('KeyW')
+    advance(g,.55,{},fps)
+    assert(g.p[1]>-1.08&&g.p[1]<-1)
+    assert(!g.evading);assert(!g.evade('KeyS'))
+    advance(g,.5,{},fps)
+    assert(g.evade('KeyS'))
+  }
+})
 test('doorway collision, jump, storage, board and unseal',()=>{
   const d=flat(),id='lobby'
   d.solids.push({a:[-2,-2],b:[2,-2],h:3,y:0,r:.055,door:id})
