@@ -1,3 +1,4 @@
+import {Photo} from './photo.js'
 import {View} from './renderer.js'
 import {Generator} from './files.js'
 import {Game,gameFormat} from './game.js'
@@ -204,12 +205,18 @@ class App{
   show(id,data){
     if(this.loading||this.game?.dead&&id!=='death'&&id!=='error')return
     this.playing=false;this.release()
+    this.photo?.dispose();this.photo=null
     this.input=input();this.keys.clear()
-    if(this.panelId==='pause'&&['guide','settings','atlas'].includes(id))this.parentPanel='pause'
+    if(this.panelId==='pause'&&['guide','settings','atlas','photo'].includes(id))this.parentPanel='pause'
     if(this.panelId==='map'&&id==='inspect')this.parentPanel='map'
     if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
     this.data=data;this.selected=null;this.group=data?.group;this.panelId=id
     $('hud').hidden=true
+    if(id==='photo'){
+      $('panel').hidden=true;update('messages','')
+      this.photo=new Photo(this.game,this.view)
+      return
+    }
     if(id==='atlas'){
       $('panel').hidden=true
       this.atlas.show(this.game?.seed||this.seed,data?.p||this.game?.p||this.point||[0,0]).catch(e=>this.error(e));return
@@ -218,6 +225,7 @@ class App{
     panel(this)
   }
   close(){
+    this.photo?.dispose();this.photo=null
     if(['results','death','error'].includes(this.panelId)){this.home();return}
     this.atlas.hide()
     if(this.parentPanel==='map'&&this.game){this.show('map');return}
@@ -357,7 +365,7 @@ class App{
         await this.start({seed:data.seed,mode:saved?.mode||'explore',nonce:saved?.nonce||0,saved,point:[data.camera.x,data.camera.y]})
       }catch(e){this.error(e)}finally{$('file').value=''}
     }
-    addEventListener('resize',()=>{this.view?.resize();if(this.panelId==='map')this.map.draw()})
+    addEventListener('resize',()=>{this.view?.resize();this.photo?.change();if(this.panelId==='map')this.map.draw()})
     document.addEventListener('fullscreenchange',()=>mainMenu(this.saved,this.settings))
     document.addEventListener('visibilitychange',()=>{if(document.hidden&&this.playing&&!this.game.benchmark)this.show('pause')})
     document.addEventListener('pointerlockchange',()=>{
@@ -370,6 +378,11 @@ class App{
       if(this.loading)return
       if(!this.playing){
         if(key==='Escape'&&this.panelId){e.preventDefault();this.close();return}
+        if(this.photo){
+          if(key==='KeyK'&&!e.repeat)this.close()
+          else if(!e.target.matches('input'))this.photo.key(key)
+          return
+        }
         if(e.target.matches('input,select,textarea'))return
         if(key==='KeyF'&&this.panelId==='loot'){this.cmd('all');return}
         if(this.panelId&&({Tab:'pack',KeyI:'pack',KeyM:'map',KeyN:'atlas',KeyL:'inspect',KeyB:'craft',KeyJ:'journal'})[key]===this.panelId){e.preventDefault();if(!e.repeat)this.close()}
@@ -381,6 +394,7 @@ class App{
       if(e.repeat)return
       if(key==='Escape')this.show('pause')
       if(key==='KeyE')g.interact()
+      if(key==='KeyK'&&!g.benchmark)this.show('photo')
       if(key==='KeyC'&&!g.evading&&!g.driving&&!g.swimming)g.crouch=!g.crouch
       if(key==='KeyY')g.focus=!g.focus
       if(['KeyA','KeyW','KeyS','KeyD'].includes(key)){
@@ -497,7 +511,8 @@ class App{
         view.draw(g,dt)
         if(t-this.prev>42&&this.playing){this.prev=t;drawHud(g,view,this.settings,this.metrics)}
         if(this.benchmark)this.test(t,spent)
-      }else if(!this.loading&&this.settings.motion)embers(t)
+      }else if(this.photo)this.photo.render()
+      else if(!this.loading&&this.settings.motion)embers(t)
     }catch(e){this.error(e)}
     requestAnimationFrame(t=>this.loop(t))
   }

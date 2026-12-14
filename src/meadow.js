@@ -9,7 +9,7 @@ uniform sampler2D splat,heights,cloud,shadowDepth;
 uniform vec4 patchGrid;
 uniform vec3 observer;
 uniform vec2 salt;
-uniform float time,rain,day,reach;
+uniform float time,rain,day,reach,stepWeight;
 uniform mat4 lightMatrix;
 uniform vec3 sun,tintSun;
 varying vec3 blade;
@@ -56,7 +56,7 @@ void main(){
  float height=(.089+.32*patchy+.105*r.x)*(.77+.35*sin(id*7.1+r.z*4.));
  if(kind==10||kind==18)height*=1.66;
  if(kind==12)height*=.35;
- float pressure=1.-smoothstep(.12,.66,range);
+ float pressure=(1.-smoothstep(.12,.66,range))*stepWeight;
  height*=scale*(1.-.78*pressure);
  vec2 site=root+across*.071;
  float y=ground(site)-.019-.025*r.z-.011*position.x*sin(7.*id+cell.x);
@@ -118,13 +118,14 @@ export class Meadow{
     map.needsUpdate=true
     const salt=new THREE.Vector2((d.origin[0]+d.seed)%1781,(d.origin[1]+d.seed)%2091)
     this.u={...view.uniforms,splat:{value:tile.texture},heights:{value:map},patchGrid:{value:new THREE.Vector4()},
-      observer:{value:new THREE.Vector3()},salt:{value:salt},reach:{value:1}}
+      stepWeight:{value:1},observer:{value:new THREE.Vector3()},salt:{value:salt},reach:{value:1}}
     const material=new THREE.ShaderMaterial({uniforms:this.u,vertexShader:vertex,fragmentShader:fragment,side:THREE.DoubleSide})
     this.mesh=new THREE.Mesh(geo,material)
     this.mesh.renderOrder=2;this.mesh.frustumCulled=false
     tile.group.add(this.mesh)
   }
-  update(bounds,x,y,z){
+  update(bounds,x,y,z,hide){
+    this.u.stepWeight.value=hide?0:1
     this.mesh.visible=!!bounds
     if(!bounds)return
     const {l,b,cols,rows,step,reach}=bounds

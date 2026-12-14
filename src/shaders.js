@@ -8,6 +8,7 @@ uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
 uniform vec2 shift;
 uniform vec4 pools[6];
 uniform vec4 soles[12];
+uniform vec4 tyres[8];
 uniform mat4 lightMatrix;
 uniform sampler2D shadowDepth;
 uniform mat4 roomMatrix;
@@ -308,6 +309,20 @@ void main(){
      reflections=mix(reflections,texture(mirror,clamp(ru,0.,1.)).rgb,inImage*.92);
    }
  }
+ if(d<54.){
+   float shade=0.;
+   for(int i=0;i<8;i++){
+     vec4 car=tyres[i];
+     if(dot(car.zw,car.zw)<.5)break;
+     vec2 delta=vp.xz-car.xy;
+     if(dot(delta,delta)>13.)continue;
+     vec2 pos=abs(vec2(dot(delta,car.zw),dot(delta,vec2(-car.w,car.z))));
+     vec2 edge=max(pos-vec2(1.44,.54),vec2(0.));
+     vec2 wheel=pos-vec2(1.38,.77);
+     shade=max(shade,.56*exp(-dot(edge,edge)*2.3)+.32*exp(-dot(wheel,wheel)*15.));
+   }
+   ao*=1.-shade*(1.-smoothstep(34.,54.,d));
+ }
  for(int i=0;i<12;i++){
    vec4 s=soles[i];
    vec3 dd=vp-s.xyz;
@@ -364,7 +379,7 @@ void main(){
    spec=.27;
    shine=.079+st.y*.123;
  }else if(m==19){
-   albedo*=tex(m,st);
+   albedo*=tex(m,gl_FrontFacing?st:vec2(1.-st.x,st.y));
  }else if(m==22||m==21||m==20){
    albedo*=tex(m,st)*(m==22?1.8:1.96);
  }else if(m==26){
@@ -514,8 +529,28 @@ float hash(vec2 p){
  return fract((q.x+q.y)*q.z);
 }
 float z(vec2 uv){return .065/(1.000122-texture(zBuffer,uv).x);}
+float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
+// Filter only high-contrast edges. Samples parallel to the edge retain
+// detail in textured surfaces and lettering at oblique angles.
+vec3 smoothEdge(vec3 c){
+ float a=luma(textureLod(frame,st+pixel*vec2(-1.,1.),0.).rgb);
+ float b=luma(textureLod(frame,st+pixel,0.).rgb);
+ float e=luma(textureLod(frame,st-pixel,0.).rgb);
+ float f=luma(textureLod(frame,st+pixel*vec2(1.,-1.),0.).rgb);
+ float lo=min(luma(c),min(min(a,b),min(e,f)));
+ float hi=max(luma(c),max(max(a,b),max(e,f)));
+ if(hi-lo<max(.055,hi*.119))return c;
+ vec2 edge=vec2(e+f-a-b,b+f-a-e);
+ float bias=max(.011,(a+b+e+f)*.03125);
+ vec2 slope=clamp(edge/(min(abs(edge.x),abs(edge.y))+bias),-6.,6.)*pixel;
+ vec3 inner=.5*(textureLod(frame,st+slope/6.,0.).rgb+textureLod(frame,st-slope/6.,0.).rgb);
+ vec3 wide=inner*.5+.25*(textureLod(frame,st+slope*.5,0.).rgb+textureLod(frame,st-slope*.5,0.).rgb);
+ float light=luma(wide);
+ return mix(c,light>hi||light<lo?inner:wide,.86);
+}
 void main(){
  vec3 c=texture(frame,st).rgb;
+ if(quality>0)c=smoothEdge(c);
  float center=z(st);
  float j=hash(gl_FragCoord.xy);
  if(quality>0&&center<58.){
@@ -541,7 +576,7 @@ void main(){
  }
  vec2 offset=st-.5;
  float vignette=dot(offset,offset);
- float mono=dot(c,vec3(.299,.587,.114));
+ float mono=luma(c);
  c=mix(vec3(mono),c,.94);
  c=mix(c,c*vec3(.92,1.026,1.047)+vec3(.009,.014,.011),1.-smoothstep(.0,.58,mono));
  c=mix(c,c*vec3(1.065,1.018,.955),smoothstep(.45,.95,mono));

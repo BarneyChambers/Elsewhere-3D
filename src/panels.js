@@ -22,7 +22,7 @@ const guideEntries=[
  ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Sprint','Shift'],['Crouch','C'],['Jump','Space'],['Interact / enter car','E'],
  ['Strike / pulse','Click / T'],['Focus','Right mouse / Y'],['Dodge','Double-tap direction'],['Switch hands / pulse gun','X'],['Change shoulder','V'],['Toggle torch','F'],['Call out','Q'],
  ['Use lure','G'],['Bandage','R'],['Quick use','1 – 5'],['Backpack','Tab / I'],['Craft / build','B'],['Journal','J'],
- ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Toggle HUD','H'],['Show FPS','P'],['Brake','Space in car']
+ ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Toggle HUD','H'],['Show FPS','P'],['Brake','Space in car']
 ]
 export function settingsContent(s){
   return row('Graphics',`<select data-option="quality" aria-label="Graphics">${['Performance','Balanced','High'].map((label,i)=>`<option value="${i}" ${i===s.quality?'selected':''}>${label}</option>`).join('')}</select>`)+
@@ -129,7 +129,7 @@ export function panel(app){
       break
     case 'pause':
       title='Paused'
-      body=`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+button('export','Export save','load')+button('home','Save and quit','back')}</div>`
+      body=`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+button('photo','Photo mode','camera')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+button('export','Export save','load')+button('home','Save and quit','back')}</div>`
       break
     case 'settings':
       title='Settings';body=settingsContent(settings)+actions(button('defaults','Reset','settings'),!g?button('bench','Horde test','skull'):'',button('close','Done','check','primary'));break

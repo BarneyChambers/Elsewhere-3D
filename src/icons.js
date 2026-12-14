@@ -45,6 +45,7 @@ export const glyphs={
   mist:'M3 6h15M5 10h16M2 14h16M7 18h14',
   clear:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
   cloudy:'M6 18a4.5 4.5 0 0 1 .4-9A6 6 0 0 1 18 10a4 4 0 0 1 0 8Z',
+  camera:'M3 7h4l2-3h6l2 3h4v13H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   check:'M4 12l6 6L20 6',
   car:'M3 10l3-6h12l3 6M2 10h20v8H2Zm2 8v3h3v-3m10 0v3h3v-3M5 14h3m8 0h3'
 }

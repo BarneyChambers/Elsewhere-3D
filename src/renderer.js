@@ -124,6 +124,7 @@ export class View {
       lightMatrix:U(new M4()),shadowDepth:U(this.depth.depthTexture),shadowStep:U(new V2(1/2048,1/2048)),
       lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),quality:U(1),signs:U(null),drawLimit:U(230),
       mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),dusk:U(.64),
+      tyres:U(Array.from({length:8},()=>new V4())),
       soles:U(Array.from({length:12},()=>new V4(0,0,0,0))),pools:U(Array.from({length:6},()=>new V4(0,0,0,0)))
     }
     this.sky=new THREE.Mesh(new THREE.SphereGeometry(410,32,18),new THREE.ShaderMaterial({
@@ -323,7 +324,7 @@ export class View {
       const px=p[0]-d.origin[0],pz=p[1]-d.origin[1]
       const patch=patchBounds(px,pz,q)
       if(patch&&!t.grass)t.grass=new Meadow(this,t)
-      t.grass?.update(patch,px,g.y,pz)
+      t.grass?.update(patch,px,g.y,pz,g.photo?.hide)
       for(const door of t.doors){
         const near=dist2(p,door.f.p)<(q===0?34:59)**2
         door.mesh.visible=near
@@ -340,11 +341,10 @@ export class View {
       const root=actor.root
       root.visible=show
       this.pos(state.p,h,root.position)
-      root.rotation.y=-state.yaw
-      actor.pose(state,g.time,dt)
+      if(!g.photo)actor.pose(state,g.time,dt)
       if(n<10&&show)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
     }
-    body(this.player,g,g.y,!g.driving&&this.camDistance>.76)
+    body(this.player,g,g.y,!g.photo?.hide&&!g.driving&&this.camDistance>.76)
     for(let i=0;i<2;i++){
       const shadow=this.player.feet.legs[i].shadow
       if(shadow&&this.player.root.visible)u.soles.value[10+i].set(shadow.x,shadow.y,shadow.z,shadow.opacity)
@@ -379,17 +379,17 @@ export class View {
   }
   camera(g,dt){
     const moving=g.speed>.1,driving=!!g.driving,room=g.room
-    const focus=this.screen.focus.value=decay(this.screen.focus.value,g.focus?1:0,13,dt)
+    const focus=this.screen.focus.value=g.photo?0:decay(this.screen.focus.value,g.focus?1:0,13,dt)
     const close=driving||room||g.focus?0:clamp(((g.horde.pressure||0)-3)/14)
     this.pressure=decay(this.pressure,close,close>this.pressure?3.3:1.87,dt)
     const lift=this.pressure*(1-focus)
     const fall=g.dead?clamp((g.time-g.deathTime)/1.55):0
     const pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46)+fall*(.82-g.pitch),-1.1,1.27)
     const h=g.camYaw,s=facing(h)
-    const offset=driving?0:g.shoulder*(room?.31:.46+focus*.135)
+    const offset=driving||g.photo?0:g.shoulder*(room?.31:.46+focus*.135)
     const y=g.y+(driving?1.56:g.crouch?.91:1.23+.19*focus)-.69*fall
-    const smoothY=this.lastHeight=this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
-    const length=driving?6.64:room?1.96:3.38+.72*lift
+    const smoothY=this.lastHeight=g.photo?g.y+g.photo.lift:this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
+    const length=g.photo?g.photo.distance:driving?6.64:room?1.96:3.38+.72*lift
     let reach=length*(1-.53*focus)
     const high=Math.sin(pitch)*reach
     const aim=add(g.p,right(h),offset)
@@ -400,17 +400,17 @@ export class View {
     if(high<0&&smoothY+high<low)reach=Math.min(reach,(smoothY-low)/Math.max(.001,-Math.sin(pitch)))
     if(room&&high>0)reach=Math.min(reach,(room.y+2.71-smoothY)/Math.sin(pitch))
     reach=Math.max(.036,reach)
-    this.camDistance=Math.min(reach,decay(this.camDistance,reach,9,dt))
+    this.camDistance=g.photo?reach:Math.min(reach,decay(this.camDistance,reach,9,dt))
     const k=this.camDistance/length/(1-.53*focus)
     const loc=lerp(g.p,desired,k)
     for(const door of this.openLeaves)if(doorInView(door,g.p,loc))door.mesh.visible=false
-    const bob=this.settings.motion&&moving&&!driving?.021*Math.sin(this.player.phase*2)*this.player.move:0
+    const bob=!g.photo&&this.settings.motion&&moving&&!driving?.021*Math.sin(this.player.phase*2)*this.player.move:0
     const cam=this.cam
     this.pos(loc,smoothY+high*k+bob,cam.position)
     cam.rotation.set(-pitch,-h,0,'YXZ')
-    cam.fov=decay(cam.fov,this.settings.fov+(driving?6:g.speed>4?3:0)-15*focus,12,dt)
+    cam.fov=g.photo?g.photo.fov:decay(cam.fov,this.settings.fov+(driving?6:g.speed>4?3:0)-15*focus,12,dt)
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
-    this.player.root.visible=!driving&&this.camDistance>.8
+    this.player.root.visible=!g.photo?.hide&&!driving&&this.camDistance>.8
     this.uniforms.lampOrigin.value.copy(cam.position)
     const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
     g.aim={p:loc,y:cam.position.y,axis:axis.toArray()}
@@ -473,7 +473,7 @@ export class View {
         this.scene.overrideMaterial=null
       }
     }
-    if(q===2&&!g.room&&this.count%2===1){
+    if(q===2&&!g.room&&(g.photo||this.count%2===1)){
       const c=this.refCam
       c.position.copy(cam.position);c.position.y=2*(g.space.height(g.p)+.004)-cam.position.y
       c.rotation.set(-cam.rotation.x,cam.rotation.y,0,'YXZ')
