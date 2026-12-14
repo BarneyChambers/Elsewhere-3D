@@ -1,0 +1,202 @@
+import {T} from './mesh.js'
+import {at,add,sub,dir,dist,dist2,unit,normal,scale,clamp,hash,random,TAU,centroid,middle,rect,inside,inShape,segments,segDist2,width,water,street,lane,basis,pad,centerBox,lerp} from './geo.js'
+import {tree,bush,rock} from './flora.js'
+import {align,lamp,bench,stop,crate,barrier,placeCar} from './streets.js'
+
+export function tower(m,p,y,h,u=[1,0],radio=false){
+  const q=basis(p,u),count=radio?10:23
+  const radius=t=>radio?1.53-t*1.23:h*(.052*(1-t)**3+.014)
+  const c=radio?0x6a6254:0x534d42
+  const post=(i,j)=>at(q((i<2?1:-1)*radius(j/count),(i%4===1||i%4===2?1:-1)*radius(j/count)),y+j*h/count)
+  for(let j=0;j<count;j++){
+    const col=radio?(j%3===0?0xc04d33:0xd3c9ac):c
+    for(let i=0;i<4;i++){
+      const a=post(i,j),b=post((i+1)%4,j),d=post(i,j+1),e=post((i+1)%4,j+1)
+      m.beam(a,d,radio?.068:h*.0025,col,T.metal)
+      m.beam(a,b,radio?.05:h*.0016,col,T.metal,4)
+      m.beam(a,e,radio?.04:h*.0012,col,T.metal,4)
+      m.beam(b,d,radio?.04:h*.0012,col,T.metal,4)
+    }
+  }
+  if(!radio)for(const t of [.28,.68,.918]){
+    const w=radius(t)*3.24
+    m.box(p,y+h*t,w,3,w,0x595752,T.metal,u,true)
+    m.box(p,y+h*t+3,w*.85,3.4,w*.85,0x405456,T.glass,u)
+    m.box(p,y+h*t+6,w,1,w,0x524936,T.metal,u,true)
+  }
+  m.pole(p,y+h,h*.13,.116,0xb3aba2,T.metal)
+  m.pole(p,y+h*1.13,.47,.23,0xff442a,T.red)
+  if(radio){
+    m.box(p,y,1.92,1.35,1.53,0x4e5e51,T.metal,u)
+    m.box(p,y+1.35,2,.16,1.64,0x293a33,T.metal,u)
+    for(let j=0;j<3;j++)m.box(q(.3*j-.35,.78),y+.91,.11,.12,.06,0xff7130,T.red,u)
+    m.pole(add(p,u,1.2),y,2,.044,0x42453b)
+    m.pole(add(p,u,1.2),y+2,.34,.124,0xf0a251,T.light)
+  }
+}
+function beacon(tile,f,u){
+  const p=f.p[0],y=tile.h(p),h=+f.tags.height||22,m=tile.base
+  for(let i=0;i<5;i++)m.pole(p,y+h*.18*i,h*.18,3.5-i*.31,i%2?0xa74c3a:0xd0c9b6,T.plaster,14,3.5-(i+1)*.31)
+  m.pole(p,y+h*.9,.62,3.2,0x31393b,T.metal,14)
+  m.pole(p,y+h*.9+.62,h*.1,1.58,0xfce0a1,T.light,14)
+  m.pole(p,y+h+.62,1.56,2.23,0x434742,T.metal,14,.14)
+  tile.solid(p,p,y,h,null,3.41)
+  tile.lights.push({p,y:y+h,kind:'lamp'})
+}
+function plane(tile,p,u,r){
+  const q=basis(p,u),y=tile.h(p),m=tile.base,v=normal(u)
+  m.beam(at(q(-10,0),y+3.3),at(q(7,0),y+2.97),1.37,0xc5c4b8,T.slab,13,1.4,true)
+  m.beam(at(q(7,0),y+2.97),at(q(10,0),y+2.81),1.39,0xbfbdb2,T.slab,13,.42,true)
+  m.beam(at(q(-10,0),y+3.3),at(q(-14,0),y+4.36),1.37,0x5b746e,T.metal,12,.33,true)
+  for(let i=-1;i<=1;i+=2){
+    for(let j=-8;j<7;j++)m.box(q(j,i*1.39),y+3.24,.31,.46,.059,0x2a383c,T.glass,u)
+    m.quad(at(q(2,i),y+2.53),at(q(-1,i*12),y+2.65),at(q(-2.44,i*12),y+2.61),at(q(-3.51,i),y+2.42),0xd5d1c1,T.slab)
+    m.beam(at(q(2,i*4.13),y+1.56),at(q(-1,i*4.13),y+1.56),.89,0x536c68,T.metal,10,.74,true)
+    m.pole(q(-2,i*1.34),y,2.23,.19,0x474946,T.metal)
+  }
+  m.tri(at(q(-9,0),y+4),at(q(-14,0),y+8.35),at(q(-14,0),y+4),0x56746c,T.metal)
+  tile.obstacle(p,u,19,2.7,y,4.4)
+  tile.shadows.push([p,12,3,Math.atan2(...u.slice().reverse())])
+}
+function subway(tile,f,p,u){
+  const y=tile.h(p),m=tile.base
+  for(let i of [-1,1]){
+    const a=add(p,u,i*1.34)
+    m.pole(a,y,2.67,.064,0x34413e,T.metal)
+    m.box(add(a,normal(u),1.73),y,.23,1.1,3.54,0x6a6f64,T.concrete,u)
+  }
+  m.box(p,y+2.41,3,.71,.26,0x33505b,T.metal,u)
+  tile.label(add(p,normal(u),-.14),u,y+2.45,2.8,.64,f.tags.name||f.tags.ref||'METRO',0x30484d,-1)
+  m.flat(add(p,normal(u),1.73),u,y+.035,2.62,3.51,0x2f3032,T.concrete)
+  tile.loot(f.id+'/cache',p,y+.25,'parts','Station locker')
+}
+function fountain(tile,p,id){
+  const y=tile.h(p),m=tile.base
+  m.pole(p,y,.52,2.39,0xada794,T.slab,16)
+  m.pole(p,y+.47,.066,2.08,0x6b888c,T.water,16)
+  m.pole(p,y+.52,1.12,.62,0x9d9889,T.slab,9,.27)
+  m.pole(p,y+1.64,.43,.48,0xb7ab96,T.slab,11,1.27)
+  tile.solid(p,p,y,.54,null,2.28)
+  tile.fixtures.push({id,p,y:y+1.05,type:'water',name:'Collect water'})
+}
+export function pointFeature(tile,f) {
+  const p=f.p[0],t=f.tags,id=f.id
+  if(!tile.owns(p))return
+  const m=tile.base,n=tile.near,y=tile.h(p),r=random(hash(id,tile.seed))
+  if(t.natural==='tree'){
+    tree(tile,p,id,parseFloat(t.height)||r(6,11),t.leaf_type==='needleleaved'?'pine':'broad')
+    return
+  }
+  if(t.entrance||t.shop||t.highway==='crossing'||t.highway==='turning_circle')return
+  const {u,v}=align(tile,p)
+  if(t.highway==='street_lamp')lamp(tile,p,[-v[0],-v[1]],id)
+  else if(t.highway==='traffic_signals')lamp(tile,p,v,id,true)
+  else if(t.highway==='bus_stop')stop(tile,p,u,f)
+  else if(t.amenity==='bench')bench(tile,p,u,id)
+  else if(t.amenity==='fountain')fountain(tile,p,id)
+  else if(t.man_made==='lighthouse')beacon(tile,f,u)
+  else if(t.man_made==='tower')tower(m,p,y,+t.height||60,u)
+  else if(t.man_made==='crane'){
+    const h=+t.height||31
+    m.pole(p,y,h,.95,0x9d7036,T.rust)
+    m.box(p,y+h,3,3,3,0x8c622f,T.rust,u)
+    m.box(add(p,u,7),y+h+3,31,1.42,1.42,0xbd8132,T.metal,u,true)
+    m.pole(add(p,u,21),y+h-11,15,.06,0x423d36,T.metal)
+  }
+  else if(t.railway==='station'||t.railway==='subway_entrance'||t.amenity==='ferry_terminal')subway(tile,f,p,u)
+  else if(t.waterway==='waterfall'){
+    const h=+t.height||4
+    for(let j=0;j<10;j++)m.pole(add(p,u,j*.6-2.7),y,h*r(.55,1),.57,0xacbdbb,T.water,5,.43)
+  }
+  else if(t.barrier){
+    const d=(+t.width||3)*.5
+    for(const s of [-1,1])m.box(add(p,u,s*d),y,.5,2.36,.5,0x898376,T.brick,u)
+  }
+  else if(t.aeroway==='gate'||t.highway==='motorway_junction'||t.highway==='stop'||t.natural==='peak'||t.place&&t.place!=='country'){
+    m.pole(p,y,2.71,.053,0x4f5450,T.metal)
+    m.box(p,y+1.89,2.79,.78,.15,0x3d5042,T.metal,u,true)
+    for(const s of [-1,1])tile.label(add(p,v,s*.084),u,y+1.93,2.71,.71,t.name||t.ref||'STOP',0x2d453e,s)
+  }
+  else if(t.tourism==='artwork'){
+    m.pole(p,y,1.36,.87,0xa79e88,T.slab,6)
+    for(let i=0;i<3;i++)m.beam(at(p,y+1),at(add(p,dir(i*2),1),y+4.1),.38,0x547065,T.metal,5,.17)
+  }
+  else if(!tile.blocks.some(f=>f.tags.building&&inShape(p,f))&&(t.name||t.amenity)){
+    crate(n,p,u,y);tile.loot(id,p,y+.7,'crate',t.name||'Supply crate')
+  }
+}
+function sport(tile,f,p,u){
+  const m=tile.base,y=tile.h(p),t=f.tags
+  if(t.leisure==='playground'){
+    for(const i of [-1,1])for(const j of [-1,1])m.beam(at(basis(p,u)(i*2.5,j),y),at(add(p,u,i*2.5),y+3),.077,0xb65e37,T.metal)
+    m.beam(at(add(p,u,-2.5),y+3),at(add(p,u,2.5),y+3),.091,0x365f60,T.metal)
+    for(const i of [-1,1]){
+      const q=add(p,u,i)
+      m.box(q,y+.54,.72,.086,.38,0x395451,T.metal,u,true)
+      for(const j of [-1,1])m.pole(add(q,u,.3*j),y+.59,2.4,.016,0x575a52,T.metal)
+    }
+    return
+  }
+  for(const i of [0,2]){
+    const c=middle(f.p[i],f.p[(i+1)%f.p.length]),h=tile.h(c)
+    if(t.sport==='basketball'){
+      m.pole(c,h,3.6,.076,0x4f5552,T.metal)
+      m.box(c,h+3.2,1.7,1,.11,0xeae2ca,T.slab,u,true)
+    }else if(t.sport==='tennis'){
+      const a=middle(f.p[0],f.p[3]),b=middle(f.p[1],f.p[2])
+      m.wall(a,b,y,.95,0x5e6053,T.metal)
+    }else{
+      for(let j of [-1,1])m.pole(add(c,u,j*3.6),h,2.4,.066,0xd4d2c2,T.metal)
+      m.box(c,h+2.4,7.28,.13,.13,0xd4d2c2,T.metal,u,true)
+    }
+  }
+}
+export function siteFeature(tile,f){
+  const t=f.tags,m=tile.base,id=f.id
+  if(f.kind==='line'){
+    if(t.aeroway==='parking_position'&&tile.owns(f.p[0])&&hash(id)%4===0)plane(tile,f.p[0],unit(sub(f.p[1],f.p[0])))
+    return
+  }
+  if(f.p.length<3)return
+  const p=centroid(f.p),u=unit(sub(f.p[1],f.p[0])),r=random(hash(id,tile.seed))
+  if(t.landuse==='military'){
+    const ring={...f,p:[...f.p,f.p[0]]}
+    segments(ring,pad(tile.box,6),(a,b,u,v,s,e)=>{
+      for(let k=Math.ceil(s/6)*6;k<e;k+=6){
+        const x=add(a,u,k)
+        if(!tile.owns(x))continue
+        m.pole(x,tile.h(x),2.4,.094,0x575b4c,T.metal)
+        if(k%54===0)barrier(tile,x,u,id)
+      }
+    })
+  }
+  if(t.landuse==='farmland'||t.landuse==='vineyard'||t.landuse==='orchard'||t.landuse==='allotments'){
+    const d=t.landuse==='orchard'?10:5
+    for(let x=Math.ceil(tile.box[0]/d)*d;x<tile.box[2];x+=d)for(let z=Math.ceil(tile.box[1]/d)*d;z<tile.box[3];z+=d){
+      const a=[x,z]
+      if(!inShape(a,f)||tile.blocks.some(g=>inShape(a,g)))continue
+      if(d===10)tree(tile,a,id+x+'/'+z,4.1,'broad',true)
+      else if(t.landuse!=='farmland')bush(tile,a,r,1.16)
+      if(r()<.044)tile.loot(id+'/'+x+'/'+z,a,tile.h(a)+.36,'crops','Gather crops')
+    }
+  }
+  if(!tile.owns(p))return
+  const y=tile.h(p)
+  if(t.amenity==='fountain')fountain(tile,p,id)
+  if(t.leisure==='playground'||t.leisure==='pitch'&&f.p.length>=4)sport(tile,f,p,u)
+  if(t.historic==='monument'||t.man_made==='column'){
+    const height=+t.height||8
+    m.poly(f.p,y+.13,0x978777,T.slab)
+    m.pole(p,y,height*.21,3.6,0x958b75,T.slab,8,3)
+    m.pole(p,y+height*.2,height*.8,2.21,0xabb0a3,T.slab,8,1.18)
+    tile.solid(p,p,y,height,null,2.83)
+  }
+  if(t.amenity==='parking'){
+    const q=basis(p,u)
+    for(let i=-4;i<=4;i++){
+      const a=q(i*3.3,0)
+      if(r()<.67&&rect(a,u,3.1,5.4).every(pt=>inShape(pt,f)))placeCar(tile,a,normal(u),id+i,r,r()<.24)
+    }
+  }
+}
+

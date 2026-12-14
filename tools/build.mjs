@@ -1,0 +1,43 @@
+import {build} from 'esbuild'
+import {readFileSync,writeFileSync,mkdirSync,readdirSync,existsSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {execFileSync} from 'node:child_process'
+import {gzipSync} from 'node:zlib'
+import {resolve} from 'node:path'
+const root=fileURLToPath(new URL('..',import.meta.url))
+const read=name=>readFileSync(resolve(root,name),'utf8').replace(/\r\n/g,'\n')
+const file=name=>readFileSync(resolve(root,name)).toString('base64')
+const pack=str=>gzipSync(str,{level:8}).toString('base64')
+function bundle(entry){
+  return build({absWorkingDir:root,entryPoints:[entry],write:false,format:'iife',target:'es2022',bundle:true,
+    minify:true,legalComments:'inline',charset:'utf8',logLevel:'error',plugins:[{
+      name:'atlas-global',
+      setup(b){b.onLoad({filter:/delaunator\.min\.js$/},({path})=>({
+        contents:read(path).replace('"object"==typeof exports','false').replace('"undefined"!=typeof module','false').replace('module.exports=i()','globalThis.Delaunator=i()')
+      }))}
+    }]}).then(out=>out.outputFiles[0].text)
+}
+export async function compile(){
+  if(!existsSync(resolve(root,'Elsewhere/src/world.js')))throw Error('Missing Elsewhere. Run git submodule update --init --recursive first.')
+  execFileSync(process.execPath,['Elsewhere/tools/build.mjs'],{cwd:root})
+  const [worker,game]=await Promise.all([bundle('src/worker.js'),bundle('src/main.js')])
+  const original=read('Elsewhere/Elsewhere.html')
+  const anchor='const defaultLayers = {'
+  if(!original.includes(anchor))throw Error('Check the atlas viewport bridge against this version of Elsewhere')
+  const atlas=original.replace(anchor,()=>read('src/atlas-bridge.js')+'\n'+anchor)
+  const images=Object.fromEntries(readdirSync(resolve(root,'assets')).filter(x=>x.endsWith('.webp')&&x!=='dusk.webp').map(n=>[n.slice(0,-5),'data:image/webp;base64,'+file('assets/'+n)]))
+  const fonts=[['Anton','anton',400],['Barlow','barlow-condensed',500],['Barlow','barlow-condensed',600],['Barlow','barlow-condensed',700],['Mono','ibm-plex-mono',500]]
+  const css=fonts.map(([family,name,weight])=>'@font-face{font-family:'+family+';font-weight:'+weight+';font-display:swap;src:url(data:font/woff2;base64,'+file('node_modules/@fontsource/'+name+'/files/'+name+'-latin-'+weight+'-normal.woff2')+') format("woff2")}').join('\n')+
+    read('src/ui.css').replaceAll('@dusk@','data:image/webp;base64,'+file('assets/dusk.webp'))
+  const licenses=['three','earcut','@fontsource/anton','@fontsource/barlow-condensed','@fontsource/ibm-plex-mono']
+    .map(n=>n+'\n'+read('node_modules/'+n+'/LICENSE')).join('\n\n')
+  const data='window.GAME_FILES='+JSON.stringify({images,worker:pack(worker),atlas:pack(atlas)})+';'
+  const html=read('src/shell.html')
+    .replace('/*STYLE*/',()=>css).replace('/*GAME*/',()=>data+game.replaceAll('</script','<\\/script'))
+    .replace('<!--THIRD_PARTY-->',()=>'<!--\n'+licenses.replaceAll('--','–')+'\n-->')
+  mkdirSync(resolve(root,'dist'),{recursive:true})
+  writeFileSync(resolve(root,'dist/Elsewhere 3D.html'),html)
+  console.log('Built dist/Elsewhere 3D.html · '+(Buffer.byteLength(html)/1048576).toFixed(2)+' MiB · inline WebGL game + atlas')
+}
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))await compile()
+

@@ -1,0 +1,74 @@
+// Horizontal coordinates are always Elsewhere metres [east, south]. Rebase only on the GPU.
+export * from '../Elsewhere/src/math.js'
+import { clamp, mix, contains, inside, dist, add, sub, unit, normal } from '../Elsewhere/src/math.js'
+export const SIZE = 128
+export const HALF = SIZE / 2
+export const tile = x => Math.floor((x + HALF) / SIZE)
+export const tileKey = (i, j) => i + ':' + j
+export const tileAt = p => tileKey(tile(p[0]), tile(p[1]))
+export const at = (p, y) => [p[0], y, p[1]]
+export const facing = a => [Math.sin(a), -Math.cos(a)]
+export const right = a => [Math.cos(a), Math.sin(a)]
+export const heading = v => Math.atan2(v[0], -v[1])
+export const turn = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a))
+export const decay = (a,b,k,dt) => mix(a,b,1-Math.exp(-k*dt))
+export const inShape = (p,f) => inside(p,f.box) && contains(p,f.p) && !f.holes?.some(h=>contains(p,h))
+export const middle = (a,b) => [(a[0]+b[0])/2,(a[1]+b[1])/2]
+export const pad2 = n => String(n).padStart(2,'0')
+export const scale = (color,f) => (clamp((color>>16)*f,0,255)<<16) |
+ (clamp(((color>>8)&255)*f,0,255)<<8) | (clamp((color&255)*f,0,255)|0)
+export function basis(p,u) {
+  const v=normal(u)
+  return (x,y)=>[p[0]+u[0]*x+v[0]*y,p[1]+u[1]*x+v[1]*y]
+}
+export function rect(p,u,w,d){
+  const q=basis(p,u)
+  return [q(-w/2,-d/2),q(w/2,-d/2),q(w/2,d/2),q(-w/2,d/2)]
+}
+export function width(t) {
+  if (+t.width>0) return +t.width
+  if (t.aeroway) return t.aeroway==='runway'?38:16
+  if (t.railway) return 3.4
+  if (t.man_made) return t.man_made==='pier'?5:3
+  if (t.waterway) return t.waterway==='river'?16:2
+  if (t.lanes) return Math.max(5,3.25*(+t.lanes||2)+.6)
+  return ({motorway:11,trunk:10,primary:9,secondary:8,tertiary:7.6,residential:6.6,
+    living_street:5.7,service:t.service==='driveway'?2.8:4,track:3.4,cycleway:2,footway:1.65,steps:2})[t.highway]||6.2
+}
+export const street = t => !!t.highway && !['steps','footway','cycleway','path','track'].includes(t.highway)
+export const lane = t => street(t) && t.highway!=='service'
+export const water = t => !!(t.water || t.natural==='water' || t.waterway && t.waterway!=='waterfall')
+// Clip long intercity ways before placing individual objects at metre intervals.
+export function clip(a,b,box) {
+  let lo=0,hi=1
+  for(let k=0;k<2;k++){
+    const d=b[k]-a[k]
+    if(Math.abs(d)<1e-9){ if(a[k]<box[k]||a[k]>box[k+2]) return; continue }
+    const p=(box[k]-a[k])/d, q=(box[k+2]-a[k])/d
+    lo=Math.max(lo,Math.min(p,q)); hi=Math.min(hi,Math.max(p,q))
+    if(lo>=hi) return
+  }
+  return [lo,hi]
+}
+export function segments(f,box,fn) {
+  for(let i=1;i<f.p.length;i++){
+    const a=f.p[i-1], b=f.p[i], span=clip(a,b,box)
+    if(!span) continue
+    const len=dist(a,b)
+    if(len<.02) continue
+    const u=unit(sub(b,a))
+    fn(a,b,u,normal(u),len*span[0],len*span[1],len,i)
+  }
+}
+export const roofHeight = t => clamp((parseFloat(t.height)||(+t['building:levels']||1)*3.18+.24),2.4,560)
+export const GRID = 32
+// The same triangular interpolation runs on both sides of the worker boundary.
+export function surface(heights,origin,x,z) {
+  const f=clamp((x-origin[0]+HALF)*GRID/SIZE,0,GRID-.000001)
+  const g=clamp((z-origin[1]+HALF)*GRID/SIZE,0,GRID-.000001)
+  const i=Math.floor(f), j=Math.floor(g), k=i+j*(GRID+1), dx=f-i,dz=g-j
+  const a=heights[k],b=heights[k+1],c=heights[k+GRID+1],d=heights[k+GRID+2]
+  return dx+dz<=1 ? a+(b-a)*dx+(c-a)*dz : d+(b-d)*(1-dz)+(c-d)*(1-dx)
+}
+export function readableDistance(m){return m>=1000?(m/1000).toFixed(m>50000?0:1)+' km':Math.round(m)+' m'}
+

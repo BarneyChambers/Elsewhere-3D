@@ -1,0 +1,178 @@
+import {SIZE,HALF,width,street,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect} from './geo.js'
+
+// Splat field. Red selects a material, green is occlusion and blue is painted
+// markings. The shader samples full resolution repeating textures in metres.
+export const mats={soil:0,grass:1,leaves:2,paving:3,asphalt:4,water:5,rock:6,sand:7,snow:8,
+  mud:9,field:10,court:11,pitch:12,concrete:13,rail:14,runway:15,timber:16,flowers:17,wetland:18}
+const {soil,grass,leaves,paving,asphalt,water:sea,rock,sand,snow,mud,field,court,pitch,concrete,rail,runway,timber,flowers,wetland}=mats
+const biome={
+  ice:snow,alpine:rock,tundra:soil,taiga:leaves,forest:grass,grass,steppe:soil,desert:sand,dunes:sand,savanna:soil,
+  rainforest:grass,scrub:soil,upland:grass,wetland,pond:sea,lake:sea,ocean:sea
+}
+const landuse={residential:grass,commercial:concrete,retail:paving,industrial:concrete,religious:paving,meadow:grass,grass,forest:leaves,farmland:field,farmyard:soil,orchard:grass,vineyard:field,allotments:field,recreation_ground:grass,flowerbed:flowers,military:soil}
+const natural={wood:leaves,scrub:soil,heath:grass,grassland:grass,beach:sand,sand,bare_rock:rock,scree:rock,glacier:snow,wetland,water:sea}
+const groundColor=(m,a=195,line=0)=>'rgb('+((m*12)+6)+','+Math.round(a)+','+line+')'
+export function groundType(t){
+  if(t.water||t.natural==='water')return sea
+  if(t.aeroway)return t.aeroway==='aerodrome'?grass:t.aeroway==='runway'?runway:concrete
+  if(t.amenity==='parking')return asphalt
+  if(t.amenity==='fountain'||t.leisure==='marina')return sea
+  if(t.leisure==='pitch')return t.sport==='soccer'?pitch:court
+  if(t.leisure==='playground')return sand
+  if(t.leisure)return grass
+  if(t['area:highway']||t.highway)return paving
+  if(t.man_made==='pier')return timber
+  if(t.railway)return concrete
+  return landuse[t.landuse]??natural[t.natural]??(t.amenity?grass:undefined)
+}
+export function layer(f){
+  const t=f.tags
+  if(t.bridge || t.man_made==='pier'||t.man_made==='breakwater')return 12
+  if(f.kind==='area'){
+    if(water(t)) return 5
+    if(t.building)return 14
+    if(t.aeroway && t.aeroway!=='aerodrome')return 9
+    if(t.leisure||t.amenity||t['area:highway'])return 4
+    if(t.natural)return 1
+    return t.landuse==='flowerbed'?4:2
+  }
+  if(t.waterway)return 3
+  if(t.railway)return 8
+  if(!street(t))return 6
+  return lane(t)?10:7
+}
+
+function path(f,o){
+  const p=new Path2D()
+  for(const ring of [f.p,...(f.holes||[])]){
+    if(!ring.length)continue
+    p.moveTo(ring[0][0]-o[0],ring[0][1]-o[1])
+    for(let i=1;i<ring.length;i++)p.lineTo(ring[i][0]-o[0],ring[i][1]-o[1])
+    if(f.kind==='area')p.closePath()
+  }
+  return p
+}
+function stroke(ctx,p,m,w,a=195,line=0,dash=[]){
+  ctx.lineWidth=w;ctx.strokeStyle=groundColor(m,a,line);ctx.setLineDash(dash);ctx.stroke(p)
+}
+function strip(ctx,p,w,len,m,a,line=0,angle=0){
+  ctx.save();ctx.translate(...p);ctx.rotate(angle);ctx.fillStyle=groundColor(m,a,line);ctx.fillRect(-w/2,-len/2,w,len);ctx.restore()
+}
+function courtLines(ctx,f,o,m){
+  const ps=f.p
+  if(ps.length<4)return
+  const points=ps.map(q=>sub(q,o)),v=sub(points[1],points[0]),w=Math.hypot(...v),d=Math.hypot(...sub(points[2],points[1]))
+  if(w<2||d<2)return
+  const c=points.reduce((a,b)=>[a[0]+b[0]/points.length,a[1]+b[1]/points.length],[0,0])
+  ctx.save();ctx.translate(...c);ctx.rotate(Math.atan2(v[1],v[0]))
+  const p=new Path2D();p.rect(-w*.47,-d*.47,w*.94,d*.94)
+  p.moveTo(-w*.47,0);p.lineTo(w*.47,0);p.moveTo(w*.14,0);p.arc(0,0,Math.min(w,d)*.14,0,Math.PI*2)
+  for(const j of [-1,1])p.rect(-w*.23,j*d*.47,w*.46,-j*d*.18)
+  stroke(ctx,p,m,.17,202,198);ctx.restore()
+}
+function curve(ctx,f,p,stage){
+  const t=f.tags,w=width(t)
+  if(t.route==='ferry'||t.barrier||t.boundary||t.power||t.railway==='subway'||t.tunnel)return
+  const track=t.highway==='track'||['gravel','ground','compacted'].includes(t.surface)
+  const m=t.aeroway?(t.aeroway==='runway'?runway:concrete):t.railway?rail:t.man_made==='pier'?timber:
+    t.man_made==='breakwater'?rock:t.waterway?sea:track?mud:!street(t)||t.surface==='paving_stones'?paving:asphalt
+  if(!t.aeroway&&!t.highway&&!t.railway&&!t.waterway&&!t.man_made)return
+  if(stage===0){
+    if(lane(t)&&!t.bridge){
+      stroke(ctx,p,soil,w+4.7,118)
+      stroke(ctx,p,paving,w+4.15,202)
+      stroke(ctx,p,concrete,w+.65,226)
+      stroke(ctx,p,concrete,w+.25,119)
+    }
+    return
+  }
+  if(stage===1){
+    stroke(ctx,p,m,w,t.waterway?185:t.railway?157:174)
+    if(lane(t)){
+      stroke(ctx,p,m,w-.54,202)
+      if(w>5.8&&t.highway!=='living_street') {
+        stroke(ctx,p,m,w-.95,193,96)
+        stroke(ctx,p,m,w-1.23,195)
+      }
+    }
+    if(t.aeroway==='runway'){
+      stroke(ctx,p,m,w-2,207,172);stroke(ctx,p,m,w-2.8,187)
+    }
+    return
+  }
+  ctx.lineCap='butt'
+  if(t.aeroway)stroke(ctx,p,m,t.aeroway==='runway'?.8:.26,203,t.aeroway==='runway'?244:128,[12,7])
+  else if(lane(t)&&w>=6.3&&t.highway!=='living_street')stroke(ctx,p,m,.19,193,179,[3.5,5.5])
+  else if(t.railway)stroke(ctx,p,m,2.7,101,0,[.22,.49])
+  ctx.lineCap='round'
+}
+function markCrossings(ctx,fs,o){
+  for(const f of fs){
+    if(f.kind!=='point')continue
+    const t=f.tags,p=f.p[0]
+    if(!inside(p,centerBox(o,HALF+15)))continue
+    if(t.highway==='turning_circle'){
+      ctx.fillStyle=groundColor(asphalt);ctx.beginPath();ctx.arc(...sub(p,o),+t.diameter/2||7.5,0,Math.PI*2);ctx.fill()
+    } else if(t.highway==='crossing'){
+      let best=1e5,a,w
+      for(const r of fs)if(r.kind==='line'&&lane(r.tags))segments(r,centerBox(p,9),(q,b,u)=>{
+        const d=segDist2(p,q,b)
+        if(d<best){best=d;a=Math.atan2(u[1],u[0]);w=width(r.tags)}
+      })
+      if(a!=null){
+        ctx.save();ctx.translate(...sub(p,o));ctx.rotate(a)
+        for(let y=-w/2+.6;y<w/2-.25;y+=.97)strip(ctx,[0,y],3.4,.49,asphalt,189,181)
+        ctx.restore()
+      }
+    }
+  }
+}
+export function paint(tile,res=1024) {
+  if(typeof OffscreenCanvas==='undefined')return null
+  const canvas=new OffscreenCanvas(res,res)
+  const ctx=canvas.getContext('2d',{alpha:false})
+  const {origin:o,fs}=tile
+  ctx.setTransform(res/SIZE,0,0,res/SIZE,res/2,res/2)
+  ctx.fillStyle=groundColor(biome[tile.env.biome]??grass)
+  ctx.fillRect(-HALF-1,-HALF-1,SIZE+2,SIZE+2)
+  ctx.lineCap='round';ctx.lineJoin='round'
+  const sorted=fs.filter(f=>f.kind!=='point'&&!f.tags.building).sort((a,b)=>layer(a)-layer(b))
+  const roads=[],bridges=[]
+  for(const f of sorted){
+    const t=f.tags,p=path(f,o)
+    if(f.kind==='area'){
+      const m=groundType(t)
+      if(m===undefined)continue
+      if(t.aeroway==='aerodrome')continue
+      ctx.fillStyle=groundColor(m,178+(hash(f.id)%31));ctx.fill(p,'evenodd')
+      if(t.leisure==='pitch')courtLines(ctx,f,o,m)
+      if(t.amenity==='parking'){
+        ctx.save();ctx.clip(p,'evenodd')
+        const x=f.box[0]-o[0]+1,z=f.box[1]-o[1]+1
+        for(let i=Math.max(0,Math.floor((-HALF-x)/2.8));x+i*2.8<Math.min(f.box[2]-o[0],HALF);i++)
+          strip(ctx,[x+i*2.8,z+2.5],.14,5,m,212,147)
+        ctx.restore()
+      }
+    } else if(lane(t)||t.bridge) (t.bridge?bridges:roads).push([f,p])
+    else {curve(ctx,f,p,1);curve(ctx,f,p,2)}
+  }
+  for(const group of [roads,bridges])for(let stage=0;stage<=2;stage++)for(const [f,p] of group)curve(ctx,f,p,stage)
+  markCrossings(ctx,fs,o)
+  // Contact darkening stays attached to the exact footprint, including its inner rings.
+  ctx.globalCompositeOperation='multiply'
+  for(const f of fs)if(f.kind==='area'&&f.tags.building){
+    const p=path(f,o);ctx.setLineDash([])
+    for(const [size,c] of [[3.8,231],[1.9,201],[.62,147]]){
+      ctx.strokeStyle='rgb(255,'+c+',255)';ctx.lineWidth=size;ctx.stroke(p)
+    }
+    ctx.fillStyle='rgb(255,120,255)';ctx.fill(p,'evenodd')
+  }
+  for(const [pt,w,d,angle] of tile.shadows){
+    ctx.save();ctx.translate(...sub(pt,o));ctx.rotate(angle);ctx.scale(w,d)
+    const g=ctx.createRadialGradient(0,0,.1,0,0,1)
+    g.addColorStop(0,'#ff45ff');g.addColorStop(.64,'#ff9aff');g.addColorStop(1,'#ffffff')
+    ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore()
+  }
+  return canvas.transferToImageBitmap()
+}
+

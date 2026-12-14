@@ -1,0 +1,151 @@
+import {Batch,T} from './mesh.js'
+import {Relief} from './relief.js'
+import {building} from './buildings.js'
+import {paint} from './ground.js'
+import {ways} from './streets.js'
+import {pointFeature,siteFeature} from './sites.js'
+import {vegetation} from './flora.js'
+import {SIZE,HALF,GRID,dist,dist2,at,add,rect,normal,random,hash,dir,width,tileKey,tileAt,tile,centerBox,pad,hits,inside,contains,inShape,water,surface,segments,street,lerp,clamp,noise,nearest,segDist2} from './geo.js'
+
+function representation(f) {
+  const t=f.tags
+  if(t.building)return 'structure'
+  if(t.place||t.boundary)return 'geography'
+  if(t.aeroway)return 'airfield'
+  if(t.man_made||t.historic||t.tourism==='artwork')return 'landmark'
+  if(t.entrance)return 'entrance'
+  if(t.shop||t.amenity||t.office||t.tourism)return 'site'
+  if(t.highway||t.railway||t.route||t.public_transport||t['area:highway'])return 'transport'
+  if(water(t))return 'water'
+  if(t.barrier)return 'barrier'
+  if(t.natural||t.landuse||t.leisure||t.sport||t.surface)return 'landscape'
+  return 'map'
+}
+// Big areas (oceans, basins, whole forests) are clipped in metre space for
+// collision and the local map. The source geometry remains in the atlas.
+function crop(points,box){
+  for(let side=0;side<4;side++){
+    const axis=side%2,limit=box[side],test=p=>side<2?p[axis]>=limit:p[axis]<=limit
+    if(!points.length)break
+    const next=[]
+    let last=points.at(-1),inLast=test(last)
+    for(const p of points){
+      const cur=test(p)
+      if(cur!==inLast)next.push(lerp(last,p,(limit-last[axis])/(p[axis]-last[axis])))
+      if(cur)next.push(p)
+      last=p;inLast=cur
+    }
+    points=next
+  }
+  return points
+}
+export function mapRecords(fs,box){
+  const items=[]
+  for(const f of fs){
+    if(!hits(box,f.box))continue
+    const t=f.tags
+    const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
+    if(f.kind==='point')items.push({...entry,p:f.p})
+    else if(f.kind==='line'){
+      let prev
+      segments(f,box,(a,b,u,v,s,e)=>{
+        const c=add(a,u,s),d=add(a,u,e)
+        if(prev&&dist2(prev.p.at(-1),c)<.00001)prev.p.push(d)
+        else {prev={...entry,p:[c,d]};items.push(prev)}
+      })
+    }else{
+      const p=crop(f.p,box)
+      if(p.length<3)continue
+      const holes=f.holes?.map(h=>crop(h,box)).filter(h=>h.length>=3)
+      items.push({...entry,p,holes,box:f.box})
+    }
+  }
+  return items
+}
+class Sector {
+  constructor(w,relief,i,j,fs){
+    this.origin=[i*SIZE,j*SIZE];this.box=centerBox(this.origin,HALF)
+    this.key=tileKey(i,j)
+    this.seed=w.s
+    this.env=w.terrainAt(...this.origin)
+    this.relief=relief;this.heights=relief.grid(this.origin)
+    this.base=new Batch(this.origin);this.near=new Batch(this.origin)
+    const sample=pad(this.box,48)
+    this.fs=fs.filter(f=>hits(f.box,sample))
+    this.ids=new Map(this.fs.map(f=>[f.id,f]))
+    this.entrances=this.fs.filter(f=>f.tags.entrance)
+    this.pois=this.fs.filter(f=>f.kind==='point'&&(f.tags.shop||f.tags.amenity||f.tags.tourism))
+    this.lampPoints=this.fs.filter(f=>f.tags.highway==='street_lamp')
+    this.paths=this.fs.filter(f=>f.kind==='line'&&f.tags.highway)
+    this.blocks=this.fs.filter(f=>f.kind==='area'&&(f.tags.building||water(f.tags)))
+    for(const name of ['solids','rooms','doors','containers','fixtures','labels','lights','shadows','spawns','vehicles'])this[name]=[]
+  }
+  h(p){
+    return inside(p,this.box)?surface(this.heights,this.origin,...p):this.relief.height(...p)
+  }
+  owns(p){return tileAt(p)===this.key}
+  solid(a,b,y,h,door=null,r=.055){
+    this.solids.push({a,b,y,h,door,r})
+  }
+  obstacle(p,u,w,d,y,h){
+    const ps=rect(p,u,w,d)
+    for(let i=0;i<4;i++)this.solid(ps[i],ps[(i+1)%4],y,h)
+  }
+  label(p,u,y,w,h,text,c,side=-1){
+    if(!text||this.labels.length>=128)return
+    const index=this.labels.length
+    this.labels.push({text:String(text),c})
+    const v=side===1?[-u[0],-u[1]]:u
+    this.base.panel(p,v,y,w,h,0xffffff,T.sign,.25,1/32,(index%4)*.25,1-(1+Math.floor(index/4))/32)
+  }
+  loot(id,p,y,kind,name,room){
+    this.containers.push({p,y,kind,name,id,room})
+  }
+  spawn(p,id){this.spawns.push({p,id})}
+  build(detail){
+    const box=pad(this.box,35)
+    for(const f of this.fs){
+      if(!hits(box,f.box))continue
+      if(f.kind==='point')pointFeature(this,f)
+      else if(f.kind==='area'&&f.tags.building)building(this,f)
+      else{
+        if(f.kind==='line')ways(this,f)
+        siteFeature(this,f)
+      }
+    }
+    vegetation(this)
+    const r=random(hash(this.key,this.seed))
+    const population=this.rooms.length
+    for(let k=0;k<(population>0?Math.min(9,Math.ceil(population*.47)):2);k++){
+      const p=add(this.origin,[r(-60,60),r(-60,60)])
+      if(!this.blocks.some(f=>inShape(p,f))&&!this.env.ocean)this.spawn(p,this.key+'/wild/'+k)
+    }
+    const mask=paint(this,detail)
+    const out={base:this.base.bake(),near:this.near.bake(),mask,features:mapRecords(this.fs,this.box)}
+    for(const name of ['key','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','spawns','vehicles'])out[name]=this[name]
+    return out
+  }
+}
+export class Land {
+  constructor(w){
+    this.w=w;this.relief=new Relief(w)
+    this.regions=new Map()
+  }
+  generate(i,j,detail=1024){
+    // Nearby tiles share a zoom-19 query with a 56 m halo. Main-thread work is
+    // limited to buffer upload and indexing, independent of settlement planning.
+    const a=Math.floor((i+1)/3),b=Math.floor((j+1)/3),key=tileKey(a,b)
+    if(!this.regions.has(key)){
+      if(this.regions.size>=9)this.regions.delete(this.regions.keys().next().value)
+      const bounds=centerBox([a*3*SIZE,b*3*SIZE],SIZE*1.5+56)
+      this.regions.set(key,this.w.query(bounds,19))
+    }
+    return new Sector(this.w,this.relief,i,j,this.regions.get(key)).build(detail)
+  }
+}
+export function transferList(d){
+  const result=[d.heights.buffer,d.base.data.buffer,d.base.indices.buffer,d.near.data.buffer,d.near.indices.buffer]
+  if(d.mask)result.push(d.mask)
+  return result
+}
+

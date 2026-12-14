@@ -1,0 +1,267 @@
+import { T } from './mesh.js'
+import { car } from './vehicles.js'
+import { tree,bush,weeds,rock } from './flora.js'
+import { at,add,sub,unit,dir,dist,dist2,normal,scale,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading } from './geo.js'
+
+export function align(tile,p) {
+  let best=1e9,u=[1,0],v=[0,1]
+  for(const f of tile.paths){
+    if(!street(f.tags))continue
+    segments(f,centerBox(p,25),(a,b,d,n)=>{
+      const s=segDist2(p,a,b)
+      if(s<best){
+        best=s;u=d;v=n
+        if((p[0]-a[0])*n[0]+(p[1]-a[1])*n[1]<0)v=[-n[0],-n[1]]
+      }
+    })
+  }
+  return {u,v,d:Math.sqrt(best)}
+}
+export function lamp(tile,p,u,id,signal=false){
+  const m=tile.base,n=tile.near,y=tile.h(p),r=random(hash(id,tile.seed))
+  const metal=r.pick([0x373e3b,0x40413c,0x434744]),h=signal?3.6:r(5.4,6.35)
+  m.pole(p,y,h,.094,metal,T.metal,7,.047)
+  n.pole(p,y,.77,.168,metal,T.metal,8,.133)
+  for(const z of [.09,.72,.88,h-.2])n.pole(p,y+z,.068,.153,metal,T.metal,8)
+  if(signal){
+    m.box(p,y+2.41,.48,1.28,.29,0x252a28,T.metal,u,true)
+    for(let i=0;i<3;i++)m.beam(at(add(p,normal(u),-.16),y+3.43-i*.37),at(add(p,normal(u),-.22),y+3.43-i*.37),.143,i===0?0xe53c24:0x22261e,i===0?T.red:T.solid,9,.14,true)
+    return
+  }
+  const end=add(p,u,1.21)
+  m.beam(at(p,y+h-.13),at(end,y+h+.23),.052,metal,T.metal)
+  n.beam(at(p,y+h-.82),at(end,y+h+.21),.026,metal,T.metal)
+  m.box(end,y+h+.17,.92,.19,.39,metal,T.metal,u,true)
+  const lit=r()<.29
+  m.box(end,y+h+.12,.82,.07,.31,lit?0xffce81:0xc2bfa7,lit?T.light:T.metal,u,true)
+  if(lit)tile.lights.push({p:end,y:y+h+.07,kind:'lamp'})
+  tile.solid(p,p,y,h,null,.12)
+}
+function cable(m,a,b,dip,c=0x272924,r=.021){
+  let prev=a
+  for(let n=1;n<=8;n++){
+    const t=n/8,v=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-dip*4*t*(1-t),a[2]+(b[2]-a[2])*t]
+    m.beam(prev,v,r,c,T.solid,3)
+    prev=v
+  }
+}
+function telegraph(tile,p,v,next){
+  const m=tile.base,n=tile.near,y=tile.h(p)
+  m.pole(p,y,8.13,.136,0x66513d,T.wood,7,.088)
+  for(let i=0;i<2;i++)m.box(p,y+7.22+i*.52,1.65,.13,.13,0x64533f,T.wood,v)
+  for(const k of [-.72,-.4,.4,.72]){
+    const a=add(p,v,k)
+    n.pole(a,y+7.79,.23,.072,0x969580,T.slab,6,.049)
+    if(next)cable(m,at(a,y+7.98),at(add(next,v,k),tile.h(next)+7.98),.6+Math.abs(k)*.8)
+  }
+  tile.solid(p,p,y,8,null,.135)
+}
+export function bench(tile,p,u,id){
+  const y=tile.h(p),m=tile.near,q=basis(p,u)
+  for(let i=0;i<4;i++){
+    m.box(q(0,-.229+.15*i),y+.48,1.86,.065,.124,0x765234,T.wood,u,true)
+    if(i<3)m.box(q(0,.24+i*.023),y+.69+i*.166,1.85,.127,.06,0x77593c,T.wood,u,true)
+  }
+  for(const s of [-.73,.73]){
+    m.box(q(s,0),y,.083,.48,.49,0x343e38,T.metal,u)
+    m.box(q(s,.31),y+.45,.077,.64,.087,0x343e38,T.metal,u)
+  }
+  tile.obstacle(p,u,1.84,.58,y,1.08)
+  tile.shadows.push([p,1.32,.61,Math.atan2(u[1],u[0])])
+  tile.fixtures.push({id,p,y:y+.6,type:'bench',name:'Catch your breath'})
+}
+export function stop(tile,p,u,f){
+  const y=tile.h(p),m=tile.base,v=normal(u)
+  m.pole(p,y,3.08,.05,0x383d3c,T.metal)
+  m.box(p,y+2.23,.83,.85,.1,0x99452f,T.metal,u,true)
+  tile.label(add(p,v,-.061),u,y+2.36,.8,.54,'BUS',0x883e28,-1)
+  m.panel(add(p,v,-.065),u,y+1.12,.48,.77,0xd4d0b8,T.paper)
+  if(f.tags.name)tile.label(add(p,v,-.061),u,y+2.14,1.26,.24,f.tags.name,0x293635,-1)
+  const b=add(p,u,1.83)
+  bench(tile,b,u,f.id)
+  for(const s of [-1,1])m.pole(add(add(b,u,s*1.31),v,.53),y,2.36,.065,0x364840,T.metal)
+  m.box(b,y+2.35,3.01,.134,1.62,0x384639,T.metal,u,true)
+  m.panel(add(b,v,.54),u,y+.16,2.64,2.14,0x465e5d,T.glass)
+  tile.loot(f.id+'/lost',b,y+.59,'bag','Abandoned bag')
+  tile.near.box(b,y+.55,.61,.31,.39,0x5f6047,T.cloth,u)
+}
+function bin(tile,p,u,id,r){
+  const m=tile.near,y=tile.h(p),c=r.pick([0x355245,0x31444b,0x535846,0x443f39])
+  m.box(p,y+.13,.72,.97,.76,c,T.metal,u)
+  m.box(p,y+1.095,.79,.097,.82,scale(c,1.24),T.metal,u,true)
+  m.box(p,y+.86,.76,.065,.79,c,T.metal,u)
+  m.box(p,y,.65,.18,.69,0x222623,T.solid,u)
+  m.panel(add(p,normal(u),-.39),u,y+.44,.26,.29,0xcdc8b0,T.paper)
+  for(let i=0;i<2;i++){
+    const a=add(p,u,r(.64,1.1)*(i===0?-1:1))
+    m.pole(a,y,.34,.233,0x252a2b,T.metal,7,.281)
+    m.pole(a,y+.33,.17,.289,0x2e3130,T.metal,7,.066)
+  }
+  tile.shadows.push([p,1.36,.71,Math.atan2(u[1],u[0])])
+  tile.loot(id,p,y+.99,'scrap','Salvage bin')
+  tile.obstacle(p,u,.71,.76,y,1.17)
+}
+function notice(tile,p,u,id,r,text){
+  const y=tile.h(p),m=tile.base
+  m.pole(p,y,2.66,.042,0x4c5250,T.metal,6)
+  const w=clamp(text.length*.123,1.55,3.3)
+  m.box(p,y+2.13,w,.461,.067,0x293a35,T.metal,u,true)
+  for(const s of [-1,1])tile.label(add(p,normal(u),.04*s),u,y+2.154,w-.045,.412,text,0x243c37,s)
+  tile.solid(p,p,y,2.5,null,.063)
+}
+export function crate(m,p,u,y,c=0x796042){
+  m.box(p,y,.87,.58,.64,c,T.wood,u)
+  m.box(p,y+.565,.93,.081,.7,scale(c,1.3),T.wood,u,true)
+  for(const k of [-.31,.31])m.box(add(p,u,k),y,.071,.66,.716,0x383932,T.metal,u)
+  m.panel(add(p,normal(u),-.334),u,y+.15,.32,.27,0xf0d69c,T.paper)
+}
+export function barrier(tile,p,u,id){
+  const y=tile.h(p),n=tile.near
+  n.box(p,y+.25,2.52,.32,.24,0xc3914e,T.wood,u,true)
+  n.box(p,y+.77,2.58,.23,.21,0xc6c2ad,T.slab,u,true)
+  for(let i=-4;i<=4;i+=2)n.box(add(p,u,i*.26),y+.764,.26,.242,.227,0x984725,T.metal,u)
+  for(let i of [-1,1])n.box(add(p,u,i*.93),y,.144,1.06,.46,0x4c4b3f,T.metal,u)
+  tile.obstacle(p,u,2.55,.39,y,1.08)
+}
+export function placeCar(tile,p,u,id,r,drivable=false){
+  const y=tile.h(p)
+  if(drivable){
+    tile.vehicles.push({id,p,y,yaw:heading(u),model:r.int(0,1),paint:r.pick([0x59665e,0x984d35,0xb8a488,0x456171])})
+    return
+  }
+  car(tile.near,p,u,y,id,r.int(0,5),-1,true)
+  tile.obstacle(p,u,4.41,1.87,y,1.43)
+  tile.shadows.push([p,3.42,1.49,Math.atan2(u[1],u[0])])
+  tile.loot(id,add(p,u,-2.02),y+.9,'car','Car boot')
+  if(r()<.6)weeds(tile,add(p,normal(u),.93),r,.54,1.4)
+  if(r()<.34)bush(tile,add(p,u,2),r,.88)
+}
+function clear(tile,p,r=0,path=false){
+  for(const f of tile.blocks)if(inShape(p,f))return false
+  if(path)for(const f of tile.paths){
+    if(!lane(f.tags))continue
+    const w=width(f.tags)/2+r
+    for(let i=1;i<f.p.length;i++)if(segDist2(p,f.p[i-1],f.p[i])<w*w)return false
+  }
+  return true
+}
+function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
+  const t=f.tags,w=width(t),id=f.id+'/'+k
+  const q=basis(a,u),n=tile.near
+  // Anchor object intervals to the original feature, never to the clipping window.
+  const each=(pitch,margin,fn)=>{
+    const offset=margin+pitch*random(hash(id+'/'+pitch,tile.seed))()*.78
+    for(let j=Math.max(0,Math.floor((s-offset)/pitch));offset+j*pitch<Math.min(e,len-margin);j++){
+      const z=offset+j*pitch,r=random(hash(id+'/'+pitch+'/'+j,tile.seed))
+      fn(z,r,id+'/'+pitch+'/'+j)
+    }
+  }
+  if(!t.bridge&&!t.tunnel){
+    each(22,7,(x,r,ref)=>{
+      const side=r()<.5?-1:1
+      const p=q(x,side*(w/2-1.16)+r(-.24,.27))
+      if(!tile.owns(p)||w<5.2||r()<.26||!clear(tile,p))return
+      const d=r()<.83?r(-.102,.102):r(-.7,.7)
+      const ax=dir(Math.atan2(u[1],u[0])+d+(side===1?Math.PI:0))
+      if(!rect(p,ax,4.7,2.1).every(p=>clear(tile,p)))return
+      placeCar(tile,p,ax,ref,r,r()<.115)
+    })
+    each(14,4,(x,r,ref)=>{
+      const side=r()<.5?-1:1,ax=side===1?u:[-u[0],-u[1]]
+      const p=q(x,side*(w/2+r(.78,1.71)))
+      if(!tile.owns(p)||!clear(tile,p,.18,true))return
+      const a=r()
+      if(a<.19)bin(tile,p,ax,ref,r)
+      else if(a<.34){
+        crate(n,p,ax,tile.h(p)); tile.loot(ref,p,tile.h(p)+.7,'crate','Supply crate')
+        tile.obstacle(p,ax,.84,.67,tile.h(p),.65)
+      }
+      else if(a<.4&&t.name)notice(tile,p,ax,ref,r,t.name)
+      else if(a<.78)tree(tile,p,ref,r(6.4,12.2),tile.env.biome==='taiga'?'pine':'broad',true)
+      else bush(tile,p,r,r(.44,1.23))
+    })
+    each(34,4,(x,r,ref)=>{
+      if(hash(f.id)%4===1)return
+      const p=q(x,w/2+1.7)
+      if(!tile.owns(p)||!clear(tile,p,.55,true))return
+      const next=q(x+34,w/2+1.7)
+      telegraph(tile,p,v,x+34<len-4&&clear(tile,next,.55,true)?next:null)
+    })
+    each(39,9,(x,r,ref)=>{
+      const p=q(x,-w/2-.82)
+      if(tile.owns(p)&&clear(tile,p,.21,true)&&!tile.lampPoints.some(g=>dist2(g.p[0],p)<16**2))lamp(tile,p,v,ref)
+    })
+  }
+  each(2.26,1,(x,r,ref)=>{
+    const side=r()<.5?-1:1,edge=side*(w/2+r(-.54,.84))
+    const p=q(x,edge)
+    if(!tile.owns(p))return
+    const h=tile.h(p)
+    n.flat(p,u,h+.021,r(1.54,3.51),r(.85,1.94),r.pick([0xaf6b3a,0xd2a160,0x98532c,0xe0b674]),T.litter,r()<.35?-1:1,1)
+    if(r()<.7&&!t.bridge)weeds(tile,p,r,r(.18,.5),r(.48,1.41),2)
+    for(let j=0;j<r.int(1,4);j++){
+      const a=q(x+r(-1.18,1.18),side*r(.5,w/2+1.14)),l=r(.044,.16)
+      n.flat(a,dir(r(0,TAU)),tile.h(a)+.022,l,r(.048,.16),r.pick([0xbb7736,0xaf8036,0x80613f,0x6e4524,0x857950]),T.wood)
+    }
+    if(r()<.29){
+      const a=q(x,r(-w/2,w/2))
+      n.flat(a,dir(r()*TAU),tile.h(a)+.025,.29,.42,0xb6b19e,T.paper)
+    }
+    if(r()<.21){
+      const a=q(x,r(-w/2,w/2))
+      n.flat(a,dir(r()*TAU),tile.h(a)+.032,r(.61,1.3),r(.58,2.3),0x463b32,T.grime)
+    }
+  })
+  if(!t.bridge)each(53,9,(x,r,id)=>{
+    const p=q(x,r(-w*.26,w*.26))
+    if(tile.owns(p))tile.spawn(p,id)
+  })
+}
+export function ways(tile,f){
+  const t=f.tags,w=width(t),m=tile.base,n=tile.near
+  segments(f,pad(tile.box,w/2+5),(a,b,u,v,s,e,len,k)=>{
+    const q=basis(a,u),id=f.id+'/'+k
+    if(lane(t)&&!t.tunnel)occupyRoad(tile,f,a,b,u,v,s,e,len,k)
+    if(t.barrier||t.bridge||t.man_made==='pier'||t.man_made==='breakwater'||t.railway==='rail'&&!t.tunnel||t.highway==='steps'||t.aeroway==='runway'||t.tunnel&&t.highway){
+      const size=t.barrier?2.6:4
+      for(let x=Math.floor(s/size)*size;x<e;x+=size){
+        const p=q(x,0),end=q(Math.min(len,x+size),0)
+        if(!tile.owns(p))continue
+        const y=tile.h(p),hy=tile.h(end),r=random(hash(id+'/'+x,tile.seed))
+        if(t.railway==='rail'&&!t.tunnel){
+          for(const z of [-.73,.73])m.beam(at(q(x,z),y+.084),at(add(end,v,z),hy+.084),.075,0x676562,T.metal,5)
+          if(x%36===0&&t.electrified)n.pole(q(x,2.09),y,6,.115,0x666466,T.metal)
+        }
+        if(t.barrier){
+          const d=dist(p,end),c=lerp(p,end,.5)
+          if(t.barrier==='hedge'){bush(tile,p,r,1.37);bush(tile,c,r,1.29)}
+          else{
+            m.pole(p,y,2.18,.066,0x444f47,T.metal)
+            for(let j=0;j<3;j++)m.beam(at(p,y+.46+j*.72),at(end,hy+.46+j*.72),.039,0x55594f,T.metal)
+            for(let j=0;j<8;j++)n.pole(lerp(p,end,j/8),y+(hy-y)*j/8,1.98,.015,0x545b57,T.metal,4)
+          }
+          if(d>0)tile.solid(p,end,y,1.91)
+        }
+        if(t.bridge||t.man_made==='pier'){
+          for(const z of [-w/2,w/2]){
+            const vv=q(x,z),qq=add(end,v,z)
+            m.pole(vv,y-.29,1.32,.083,0x737b79,T.metal)
+            for(const h of [.46,.99])m.beam(at(vv,y+h),at(qq,hy+h),.061,0x6f7877,T.metal,5)
+            tile.solid(vv,qq,y,1.04)
+          }
+        }
+        if(t.man_made==='breakwater')rock(tile,p,r,r(.65,1.52))
+        if(t.tunnel&&t.highway){
+          for(const z of [-w/2,w/2])m.wall(q(x,z),add(end,v,z),y,5,0x716f66,T.concrete)
+          m.box(lerp(p,end,.5),y+4.86,dist(p,end)+.1,.48,w+.3,0x655f58,T.concrete,u,true)
+        }
+        if(t.highway==='steps')for(let j=0;j<10;j++){
+          const a=lerp(p,end,j*.1)
+          n.box(a,tile.h(a),.39,.085,w,0x827c70,T.concrete,u)
+        }
+        if(t.aeroway==='runway'&&x%16===0)for(const z of [-w/2,w/2])m.pole(q(x,z),y,.42,.092,0xe8cc95,T.light)
+      }
+    }
+  })
+}
+

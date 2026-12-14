@@ -1,0 +1,127 @@
+import { T,plus,norm,cross3,minus } from './mesh.js'
+import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,TAU,noise,inShape,inside,segments,segDist2,width,water,street,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
+
+function leafFan(mesh,a,b,w,c,twist=0,tex=T.leaf) {
+  const v=norm(minus(b,a))
+  const h=norm(cross3(v,Math.abs(v[1])>.98?[1,0,0]:[0,1,0]))
+  const e=cross3(h,v)
+  const u=plus(h.map(x=>x*Math.cos(twist)*w*.5),e,Math.sin(twist)*w*.5)
+  mesh.quad(plus(a,u,-1),plus(a,u),plus(b,u),plus(b,u,-1),c,tex,1,1,[0,.94,.35])
+}
+export function tree(tile,p,id,size,mode='broad',decor=false){
+  const m=tile.base,n=tile.near
+  const r=random(hash(id,tile.seed))
+  const y=tile.h(p),h=size||r(6,13),rad=clamp(h*r(.012,.026),.079,.46)
+  const white=r()<.36,ever=mode==='pine',bare=!ever&&(mode==='bare'||r()<.105)
+  const bark=white?0xb4ada0:r.pick([0x655240,0x5e5747,0x716358,0x544539,0x4e463c])
+  const tint=ever?0x525c40:tile.env.biome==='rainforest'?0x628043:r.pick([0xab5830,0xcc762d,0x976038,0xcb8d3d,0xb59841,0x797830,0xb28137,0x9e8041,0x7c7736])
+  const axis=dir(r(0,TAU)),lean=r(-.105,.105)
+  const trunk=t=>at(add(p,axis,h*lean*t*t),y+t*h)
+  m.beam(trunk(-.024),trunk(.34),rad*1.32,bark,T.bark,7,rad*.8)
+  m.beam(trunk(.34),trunk(.7),rad*.84,bark,T.bark,6,rad*.42)
+  m.beam(trunk(.7),trunk(1),rad*.46,bark,T.bark,5,.021)
+  tile.solid(p,p,y,h*.62,null,rad)
+  tile.shadows.push([p,rad*6+.5,rad*6,0])
+  for(let i=0;i<4;i++){
+    n.beam(trunk(.09),at(add(p,dir(i*1.57+r()),rad*2.9),y-.011),rad*.57,bark,T.bark,4,.044)
+  }
+  const count=ever?16:(decor?8:12)
+  for(let i=0;i<count;i++){
+    const phase=(i+.25)/count
+    const d=dir(i*2.399+r(-.35,.35)),v=normal(d)
+    const t=(ever?.18:.24)+(ever?.78:.65)*phase
+    const spread=h*(ever?.23*(1-phase)+.04:r(.16,.34)*(1-.57*phase))
+    const a=trunk(t)
+    const b=plus(a,[spread*d[0],ever?h*.008:h*r(.08,.22),spread*d[1]])
+    const mid=plus(a,minus(b,a),.56)
+    mid[1]-=spread*.11
+    m.beam(a,mid,rad*(1-t)*.64,bark,T.bark,4,rad*.22)
+    n.beam(mid,b,rad*.25,bark,T.bark,4,.015)
+    for(let j=-1;j<=1;j++){
+      const c=plus(b,[v[0]*spread*j*.49,r(.019,.15)*h,v[1]*spread*j*.49])
+      const end=plus(c,[d[0]*spread*.35,ever?-spread*.42:spread*r(.04,.46),d[1]*spread*.35])
+      if(bare||j!==0)n.beam(mid,c,Math.max(.012,rad*.17),bark,T.bark,3,.009)
+      if(bare){
+        for(let k=-1;k<=1;k+=2)n.beam(c,plus(end,[v[0]*.47*k,.52,v[1]*.47*k]),.013,bark,T.bark,3,.003)
+      }else{
+        const start=plus(mid,minus(c,mid),ever?-.3:.06)
+        leafFan(m,start,end,(ever?1.45:1.36)*spread,scale(tint,r(.7,1.14)),r(-1.6,1.6))
+        if(!decor&&j)narrowLeaves(n,c,end,spread,r,tint)
+      }
+    }
+  }
+  if(!bare)leafFan(m,trunk(.77),trunk(1.1),h*.23,tint,r(-1,1))
+  if(!decor&&r()<.44)tile.loot(id+'/wood',add(p,axis,.42),y+.21,'woodland','Forage',null)
+  weeds(tile,p,r,.36,.9,3)
+}
+function narrowLeaves(n,c,end,w,r,tint){
+  const d=plus(end,[r(-.55,.55),r(-.22,.51),r(-.55,.55)])
+  leafFan(n,plus(c,minus(c,d),.8),d,w*.84,scale(tint,r(.86,1.2)),r(-2,2))
+}
+export function weeds(tile,p,r,h=.48,w=.87,count=2){
+  const y=tile.h(p)
+  for(let i=0;i<count;i++){
+    const u=dir(r(0,TAU))
+    tile.near.panel(p,u,y-.08,w*r(.84,1.3),h*r(.8,1.34),r.pick([0x8a844a,0x797744,0x828747,0xc1a266,0x9c9153]),T.weeds)
+  }
+}
+export function bush(tile,p,r,h,solid=false){
+  const y=tile.h(p),m=tile.base
+  const c=r.pick([0x777438,0x625b2e,0x7e4828,0x535e32,0x5b663c])
+  for(let i=0;i<7;i++){
+    const d=dir(i*2.399),end=at(add(p,d,h*r(.18,.76)),y+h*r(.68,1.26))
+    leafFan(m,at(add(p,d,-.12),y-.13),end,h*1.32,scale(c,r(.75,1.2)),i*.7)
+  }
+  tile.shadows.push([p,h,h,0])
+  if(solid)tile.solid(p,p,y,h,null,h*.56)
+}
+export function rock(tile,p,r,size){
+  const y=tile.h(p),m=tile.base
+  const c=r.pick([0x63625a,0x797867,0x665d4c])
+  const h=size*r(.62,1.2),d=dir(r()*TAU),b=add(p,d,size*.18)
+  m.beam(at(p,y-size*.3),at(b,y+h*.65),size,c,T.concrete,6,size*.82)
+  m.beam(at(b,y+h*.65),at(add(b,d,-.2*size),y+h),size*.82,c,T.concrete,6,size*.39,true)
+  tile.shadows.push([p,size*1.42,size*1.38,0])
+  if(size>.43)tile.solid(p,p,y,h,null,size*.86)
+}
+// Sample a seed-stable jittered lattice. Every test is against actual land cover,
+// rights of way, water and building polygons, including across the tile margin.
+export function vegetation(tile){
+  const {fs,origin,seed,env}=tile
+  const occupied=fs.filter(f=>f.kind==='area'&&(f.tags.building||f.tags.amenity==='parking'||f.tags.aeroway||water(f.tags)||f.tags.leisure==='pitch'||f.tags['area:highway']))
+  const layers=fs.filter(f=>f.kind==='area'&&(f.tags.landuse||f.tags.natural||f.tags.leisure))
+  const paths=[]
+  for(const f of fs)if(f.kind==='line'&&(f.tags.highway||f.tags.railway||f.tags.waterway||f.tags.aeroway)){
+    const gap=width(f.tags)/2+(street(f.tags)?2.31:.56)
+    segments(f,pad(tile.box,gap+4),(a,b,u,v,s,e)=>paths.push([add(a,u,s),add(a,u,e),gap*gap]))
+  }
+  const needles=['taiga','tundra','upland','alpine'].includes(env.biome)
+  const arid=['desert','dunes','steppe','savanna','scrub'].includes(env.biome)
+  const spacing=4
+  const x0=origin[0]-HALF,z0=origin[1]-HALF
+  for(let z=z0;z<z0+SIZE;z+=spacing)for(let x=x0;x<x0+SIZE;x+=spacing){
+    const h=gridHash(seed+3757,x/spacing,z/spacing), r=random(h)
+    const p=[x+r(.22,3.78),z+r(.22,3.78)]
+    if(occupied.some(f=>inShape(p,f))||paths.some(([a,b,rr])=>segDist2(p,a,b)<rr))continue
+    let kind=env.biome
+    for(const f of layers)if(inShape(p,f))kind=f.tags.leisure||f.tags.landuse||f.tags.natural
+    const woods=['wood','forest','taiga','rainforest'].includes(kind)
+    const park=['garden','park','recreation_ground','grass','meadow','orchard','vineyard','grassland','heath','scrub'].includes(kind)
+    const hard=['ocean','water','lake','pond','glacier','ice','military','pitch','flowerbed','sand','beach','farmyard','retail','commercial','industrial','farmland','allotments'].includes(kind)
+    if(hard&&r()>.06)continue
+    const boulders=['bare_rock','scree','alpine','desert','dunes','glacier','sand','beach','ice'].includes(kind)
+    const brush=noise(seed+551,p[0]/21,p[1]/21)*.35+.52
+    const v=r()
+    if(boulders){
+      if(v<.19)rock(tile,p,r,r(.26,2.2))
+      else if(v<.24)weeds(tile,p,r,.28)
+    }else if(!hard&&v<(woods?.22:park?.071:kind==='residential'?.026:.013)*(arid?.35:1)){
+      tree(tile,p,'oak/'+x+'/'+z,r(5.3,woods?16:11),needles?'pine':arid?'bare':'broad',true)
+    }else if(!hard&&v<(woods?.31:park?.144:.084)){
+      bush(tile,p,r,r(.45,1.54))
+      if(r()<.12)tile.loot('bush/'+x+'/'+z,p,tile.h(p)+.45,'berry','Gather wild fruit')
+    }else if(v<.16+brush)weeds(tile,p,r,r(.22,.81),r(.6,1.62),2)
+    if(r()<.14&&kind!=='ice')tile.near.flat(p,dir(r()*TAU),tile.h(p)+.035,r(.85,2.2),r(.6,2.4),0xcd9656,T.litter)
+  }
+}
+
