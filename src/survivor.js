@@ -196,8 +196,9 @@ export class Survivor{
       this.lastInteraction=g.gesture
       this.motion={...g.gesture,start:this.time}
     }
+    if(this.motion?.reach&&!g.interaction)this.motion=null
     if(this.motion){
-      const {name,start,length}=this.motion,f=(this.time-start)/length
+      const {name,start,length}=this.motion,f=this.motion.reach?g.interaction.progress:(this.time-start)/length
       overlay(name,smooth(f*6)*smooth((1-f)*3)*(1-.62*this.move),f)
       if(f>=1)this.motion=null
     }
@@ -289,17 +290,33 @@ export class Survivor{
     this.breath+=dt*TAU*(.253+this.exertion*.337)
     this.rest=free&&!g.seat&&this.speed<.18?this.rest+dt:0
     const winded=Math.sin(this.breath)*(.008+this.exertion*.031)
-    const gazeTarget=g.prompt?.item?.p
+    const gazeTarget=g.interaction?.target.p||g.prompt?.item?.p
     const lookAt=gazeTarget&&this.rest>.23?turn(g.yaw,heading(sub(gazeTarget,g.p))):null
     const aim=g.seat?.weight>.2?.25*Math.sin(t*.74):turn(g.yaw,g.camYaw)
     const browsing=lookAt!==null&&Math.abs(lookAt)<1.15&&Math.abs(aim)<.83
     const glance=smooth((this.rest-2)/1.6)*Math.sin(t*1.17)*Math.sin(t*.53)*.18
     this.look=decay(this.look,clamp(browsing?lookAt*.67+aim*.33:aim+glance,-.81,.81),10,dt)
     this.tilt=decay(this.tilt,clamp(g.pitch-.12+(browsing?.154:0),-.54,.52),10,dt)
+    if(g.interaction){
+      const v=g.interaction.target
+      const h=Math.hypot(v.p[0]-g.p[0],v.p[1]-g.p[1])
+      this.look=decay(this.look,clamp(turn(g.yaw,heading(sub(v.p,g.p))),-.7,.7),23,dt)
+      this.tilt=decay(this.tilt,clamp(Math.atan2(g.y+1.43-v.y,h)*.67,-.26,.55),21,dt)
+    }
     this.lowerBack.rotateX(this.drive+this.exertion*.069+(free?winded:0))
     this.lowerBack.rotateZ(this.lean*.74)
     this.chest.rotateZ(this.lean*.3)
     this.chest.rotateY(-this.look*.31)
+    if(g.interaction?.weight>.001&&!g.interaction.door){
+      const {name,weight:w}=g.interaction
+      const low=name==='Fixing_Kneeling'
+      if(low||name==='Chest_Open'){
+        const bend=w*(this.name==='female-mechanic'?(low?.486:.341):low?.266:.205)
+        this.lowerBack.rotateX(bend)
+        this.chest.rotateX(bend*.24)
+        if(!low)this.hips.position.y-=w*.039
+      }
+    }
     this.head.rotateZ(-this.lean*.52)
     this.head.rotateY(-this.look*.68)
     this.head.rotateX(this.tilt*.81-this.drive*.74-(free?winded*.64:0))
@@ -316,6 +333,7 @@ export class Survivor{
     this.feet.step(g,this,dt)
     const arms=ready?(1-this.fold)*(1-this.brace)*(1-this.arcMix)*(1-this.crouch):0
     this.swing.fit(this,arms,dt)
+    if(g.interaction?.weight>.0001&&!active&&!emitting)this.grip.touch(this,g)
     if(this.motion?.name==='Consume'&&!active&&!emitting){
       this.grip.update(this,this.motion,(this.time-this.motion.start)/this.motion.length)
     }

@@ -1,4 +1,5 @@
 import {Quaternion,Vector3} from 'three'
+import {stepUnder} from './space.js'
 import {clamp,decay,turn,TAU} from './geo.js'
 
 const point=b=>new Vector3().setFromMatrixPosition(b.matrixWorld)
@@ -119,19 +120,23 @@ export class Footing{
     root.updateMatrixWorld(true)
     const ox=g.p[0]-root.position.x,oz=g.p[1]-root.position.z
     const vertex=new Vector3()
+    const doorstep=g.space.stepAt(g.p,.83)
     const sample=i=>mesh.applyBoneTransform(i,vertex.fromBufferAttribute(mesh.geometry.attributes.position,i)).applyMatrix4(mesh.matrixWorld)
     const rotations=[]
     this.previous={rotations,y:hips.position.y}
     let sink=0
     for(const leg of this.legs){
-      let floor=Infinity,pick
+      let floor=Infinity,pick,stepCorrection=-Infinity
       for(const index of leg.indices){
-        const y=sample(index).y
+        const pointOnBoot=sample(index),y=pointOnBoot.y
+        if(doorstep&&stepUnder(doorstep,ox+pointOnBoot.x,oz+pointOnBoot.z)){
+          stepCorrection=Math.max(stepCorrection,doorstep.y+.01-y)
+        }
         if(y<floor){floor=y;pick=index}
       }
       if(pick===undefined)return
       const a=sample(pick).clone()
-      const ground=g.room?g.room.y:g.space.height([ox+a.x,oz+a.z])
+      const ground=Math.max(floor+stepCorrection,g.room?g.room.y:g.space.height([ox+a.x,oz+a.z]))
       const gap=floor-g.y
       const phase=Math.abs((actor.phase/TAU+leg.offset+.5)%1-.5)
       const width=.12-.063*actor.sprint-.041*(actor.goLeft+actor.goRight)

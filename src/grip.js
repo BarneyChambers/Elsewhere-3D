@@ -1,4 +1,4 @@
-import {Vector3 as V,Quaternion as Q,Matrix4,BufferAttribute} from 'three'
+import {Vector3 as V,Quaternion as Q,Euler,Matrix4,BufferAttribute} from 'three'
 import {clamp} from './geo.js'
 
 // Offsets in the individual model's rest geometry. Move a real point on
@@ -122,6 +122,25 @@ export class Grip{
     this.weight=actor.gripWeight
     this.position=new V();this.rotation=new Q()
     this.enabled=false
+  }
+  touch(actor,g){
+    const {hand,root,elbow}=actor
+    const {target,weight:w,door}=g.interaction
+    root.updateMatrixWorld(true)
+    const goal=new V(target.p[0]-g.p[0],target.y-g.y,target.p[1]-g.p[1]).add(root.position)
+    const torso=rotation(root)
+    const down=clamp((g.y+1.14-target.y)*1.03,-.25,.89)
+    const desired=torso.clone().multiply(new Q().setFromEuler(
+      new Euler(down,0,Math.PI*.5,'XYZ'))).multiply(this.facing).multiply(this.handRest)
+    const aim=goal.clone().sub(this.palm.clone().applyQuaternion(desired))
+    const wrist=world(hand).lerp(aim,w)
+    const q=rotation(hand).slerp(desired,w)
+    reach(this.bone,elbow,hand,wrist,new V(.16,-.32,-.018).applyQuaternion(torso),w)
+    hand.quaternion.copy(rotation(elbow).invert().multiply(q)).normalize()
+    hand.updateMatrixWorld(true)
+    this.weight.value=door?w*.85:w*.32
+    this.touchPosition=this.palm.clone().applyQuaternion(rotation(hand)).add(world(hand))
+    this.touchDistance=this.touchPosition.distanceTo(goal)
   }
   update(actor,gesture,f){
     const {root,head,hand,elbow}=actor

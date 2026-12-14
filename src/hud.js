@@ -104,7 +104,7 @@ export function drawHud(g,view,settings,metrics){
   const boot=g.prompt?.action==='car'?'<kbd>O</kbd> Boot':''
   const vault=g.seat?.phase==='idle'?'<kbd>Space</kbd> Rest 30 min':g.vaultHint?'<kbd>Space</kbd> Vault':''
   $('prompts').classList.toggle('seated',!!g.seat)
-  update('prompts',g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
+  update('prompts',g.interaction||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
   let markers=''
   function mark(p,y,cls,type,showOff=false){
     const projected=view.project(p,y)

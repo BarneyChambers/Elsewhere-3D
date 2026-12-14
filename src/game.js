@@ -1,3 +1,4 @@
+import {interactionStep,startInteraction} from './interaction.js'
 import {immersion} from './swim.js'
 import {seedClimate,evolveClimate} from './climate.js'
 import {sit,stand,restStep} from './seating.js'
@@ -126,7 +127,7 @@ export class Game extends Survival{
   relocate(start){
     if(this.driving)this.vehicles[this.driving].v=0
     this.foot=0;this.tracks.length=0
-    this.seat=this.evading=this.vault=null;this.air=false;this.vertical=0;this.focus=false;this.pulseEffect=this.gesture=this.pendingTargets=null
+    this.interaction=this.seat=this.evading=this.vault=null;this.air=false;this.vertical=0;this.focus=false;this.pulseEffect=this.gesture=this.pendingTargets=null
     this.pendingStrike=false;this.attack=this.cooldown=0
     this.town=start.town;this.street='';this.centre=start.centre
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified)delete this.vehicles[id]
@@ -242,24 +243,13 @@ export class Game extends Survival{
     this.prompt=candidates[0]||null
   }
   interact(){
-    if(this.vault)return
+    if(this.vault||this.interaction)return
     if(this.seat){stand(this);return}
     this.updateContext()
     const f=this.prompt
     if(!f){this.message('Move closer to a door or supplies',1.8);return}
     const obj=f.item
-    if(f.action==='door'){
-      if(this.space.open.has(obj.id)){
-        if(dist(this.p,obj.p)<.81){this.message('Step clear of the door');return}
-        this.space.open.delete(obj.id)
-      }else this.space.open.add(obj.id)
-      this.sound('door');this.navVersion++;this.gesture={name:'Interact',length:.64}
-    }
-    if(f.action==='search'){
-      const low=obj.y-this.y<.63
-      this.gesture={name:low?'Chest_Open':'PickUp_Table',length:low?1.01:.71,target:obj.p}
-      this.openLoot(obj)
-    }
+    if(f.action==='door'||f.action==='search')startInteraction(this,obj,f.action==='door')
     if(f.action==='relay')this.activateRelay()
     if(f.action==='transit')this.onPanel('departures',obj)
     if(f.action==='fixture'){
@@ -429,6 +419,7 @@ export class Game extends Survival{
     this.sound(type,p,this.crouch?.33:this.speed>4?1.12:.83)
   }
   walk(input,dt){
+    if(this.interaction&&interactionStep(this,input,dt))return
     if(this.seat){restStep(this,input,dt);if(!this.seat)this.updateContext();return}
     if(this.vault){vaultStep(this,dt);return}
     if(input.jump&&this.focus)this.evade(input.a?'KeyA':input.d?'KeyD':input.w?'KeyW':'KeyS')
@@ -526,6 +517,7 @@ export class Game extends Survival{
       if(!m.half&&m.timer<30){m.half=true;this.horde.wave(Math.min(MAX_INFECTED,this.enemies.length+22));this.sound('radio')}
       if(m.timer<=0){m.phase=3;this.message('Incoming broadcast');this.sound('radio')}
     }
+    if(this.tick%61===0)for(const id in this.doorTimers)if(this.doorTimers[id].until<this.time)delete this.doorTimers[id]
     if(this.tick%4===0){
       this.updateContext()
       for(const s of this.structures)if(s.type==='snare'){
@@ -546,7 +538,7 @@ export class Game extends Survival{
     }else this.navigator=this.directions=null
     if(this.marker&&dist2(this.p,this.marker)<3**2){this.message('Waypoint reached');this.marker=null;this.route=null}
     if(this.health<=0){
-      this.dead=true;this.deathTime=this.time;this.seat=this.evading=null;this.speed=0
+      this.dead=true;this.deathTime=this.time;this.interaction=this.seat=this.evading=null;this.speed=0
       this.focus=false;this.stagger=this.attack=0;this.sound('death');this.onDead()
     }else if(this.mode==='horde'&&!this.benchmark&&this.ready&&this.round.size>0&&!this.round.cleared&&!this.horde.count){
       this.round.cleared=true;this.round.duration=this.time-this.round.start

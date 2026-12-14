@@ -37,6 +37,51 @@ function pose(actor,g,input,frame){
   actor.pose(g,g.time,1/60)
 }
 for(const name of Object.keys(outfits)){
+  test(name+' operates the latch then crosses the frame without hitting a jamb',async()=>{
+    const actor=await rig(name)
+    for(const sign of [1,-1])for(const w of [1.42,1.83]){
+      const t=flat(),a=[-sign*w/2,-1.52],b=[-a[0],a[1]]
+      const f={id:'entry',p:[0,-1.52],a,b,u:[sign,0],out:[0,1],w,y:.08,name:'Shop'}
+      t.doors.push(f)
+      t.solids.push({a,b,y:.08,h:2.37,r:.055,door:f.id})
+      for(const p of [a,b])t.solids.push({a:p,b:[p[0]*6,p[1]],y:0,h:3,r:.055})
+      const g=world({mode:'explore',outfit:name},t)
+      g.interact()
+      assert(g.interaction&&!g.space.open.has(f.id))
+      let error
+      for(let i=0;i<114;i++){
+        pose(actor,g,{},i)
+        if(g.interaction?.done&&error===undefined)error=actor.grip.touchDistance
+      }
+      assert(error<.018,'latch clearance '+error)
+      assert(g.space.open.has(f.id))
+      assert(!g.interaction)
+      advance(g,.74,{w:true})
+      assert(g.p[1]<-2.28,'stuck at '+g.p)
+    }
+  })
+  test(name+' reaches each container before its contents appear',async()=>{
+    const actor=await rig(name)
+    for(const [y,kind,r] of [[.18,'bag',.22],[.7,'crate',.42],[.99,'scrap',.44],[1.36,'food',.3]]){
+      const t=flat(),p=[0,-1.74]
+      t.containers.push({id:kind,p,y,kind,name:'Storage'})
+      t.solids.push({a:p,b:p,y:0,h:y,r})
+      const g=world({mode:'explore',outfit:name},t)
+      let calls=0
+      g.onPanel=(id,f)=>{assert.equal(id,'loot');assert.equal(f.kind,kind);calls++}
+      g.interact()
+      assert(g.interaction)
+      assert.equal(calls,0)
+      let error
+      for(let i=0;i<142;i++){
+        pose(actor,g,{},i)
+        if(calls&&error===undefined)error=actor.grip.touchDistance
+      }
+      assert(error<.022,kind+' grip clearance '+error)
+      assert.equal(calls,1)
+      assert(!g.interaction)
+    }
+  })
   test(name+' enters water gradually and breathes while swimming or treading',async()=>{
     const actor=await rig(name),t=flat()
     t.features.push({kind:'line',p:[[-64,-10],[64,-10]],tags:{waterway:'river',width:10}})

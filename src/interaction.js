@@ -1,0 +1,143 @@
+import {add,sub,clamp,dist,dist2,dot,facing,right,unit,heading,turn,lerp} from './geo.js'
+
+const ease=x=>clamp(x)**2*(3-2*clamp(x))
+const swing=1.54
+export function doorHandle(f,openness=0,side=1){
+  // The handle on both faces of the leaf is 199 mm from its free end.
+  const a=swing*openness,x=(f.w-.199)*Math.cos(a)+side*.115*Math.sin(a)
+  const z=side*.115*Math.cos(a)-(f.w-.199)*Math.sin(a)
+  return {p:add(add(f.a||add(f.p,f.u,-f.w/2),f.u,x),f.out,z),y:f.y+1.141}
+}
+export function openAmount(g,f){
+  const m=g.doorTimers[f.id],state=g.space.open.has(f.id)?1:0
+  if(!m||state!==m.to||g.time>=m.until)return state
+  const t=1-(m.until-g.time)/m.length
+  return m.from+(m.to-m.from)*ease(t)
+}
+function useDoor(g,f){
+  const before=openAmount(g,f)
+  const open=g.space.open.has(f.id)
+  if(g.space.blocked.has(f.id))return false
+  if(open){
+    if(dist(g.p,f.p)<.81){g.message('Step clear of the door');return false}
+    g.space.open.delete(f.id)
+  }else g.space.open.add(f.id)
+  const length=g.speed>1?.185:.409
+  g.doorTimers[f.id]={from:before,to:open?0:1,until:g.time+length,length}
+  g.sound('door');g.navVersion++
+  return true
+}
+function finish(g,f){
+  if(f.done)return
+  f.done=true
+  if(f.door)useDoor(g,f.obj)
+  else g.openLoot(f.obj)
+}
+function handleSide(g,f,open){
+  const p=sub(g.p,open?f.a:f.p)
+  return dot(p,open?f.u:f.out)<0?-1:1
+}
+function findApproach(g,obj,door,side,wasOpen,contact,clip){
+  const space=g.space
+  const inward=door?heading((wasOpen?obj.u:obj.out).map(x=>-side*x)):heading(unit(sub(contact.p,g.p)))
+  const reach=g.outfit==='female-mechanic'?.422:.496
+  const short=g.outfit==='female-mechanic'
+  const distance=clip==='Fixing_Kneeling'?(short?.456:.535):clip==='PickUp_Table'?.62:
+    clip==='Chest_Open'?(short?.498:.584):reach
+  const shift=clip==='PickUp_Table'?.058:.188
+  let spot,score=Infinity
+  for(const angle of [0,.28,-.28,.61,-.61,.88,-.88,1.03,-1.03,1.18,-1.18,1.36,-1.36,2,-2,Math.PI]){
+    if(door&&(wasOpen&&Math.abs(angle)>.75||Math.abs(angle)>1.2))continue
+    const yaw=inward+angle
+    const pos=add(add(contact.p,facing(yaw),-distance),right(yaw),shift)
+    if(dist2(g.p,pos)>2.67**2)continue
+    const point=space.move(g.p,sub(pos,g.p),g.y,.337)
+    const error=dist(point,pos)
+    if(error>(door?.16:.94)||space.water(point)||!space.get(point))continue
+    const y=space.ground(point)
+    if(Math.abs(y-g.y)>.45||space.cast(g.p,g.y+.49,point,y+.49,.269)<.993)continue
+    if(!door&&g.room?.id!==space.room(point)?.id)continue
+    const travel=dist(g.p,point),outside=Math.abs(dot(sub(point,obj.p),obj.u||[1,0]))
+    // Leave space between the survivor and the jamb so W crosses the
+    // threshold after the latch motion, including on wide shop entrances.
+    const clearance=door&&!wasOpen?Math.max(0,outside-obj.w/2+.464)*7.68:0
+    const cost=travel+Math.abs(angle)*.75+error*1.41+clearance
+    if(cost<score){score=cost;spot={point,yaw,distance,travel}}
+  }
+  return spot
+}
+export function startInteraction(g,obj,door){
+  if(g.interaction||g.driving||g.vault||g.evading)return
+  const wasOpen=door&&g.space.open.has(obj.id)
+  if(wasOpen&&dist(g.p,obj.p)<.81){g.message('Step clear of the door');return}
+  const height=obj.y-g.y
+  const name=door?'Interact':height<.43?'Fixing_Kneeling':height<.79?'Chest_Open':height<1.16?'PickUp_Table':'Interact'
+  const length=name==='Interact'?.656:name==='Fixing_Kneeling'?1.18:name==='Chest_Open'?.91:.746
+  const f={obj,door,name,length,wasOpen,time:0,contactAt:name==='Chest_Open'?.511:name==='Fixing_Kneeling'?.345:.322}
+  // A door used on the run must not stop the survivor in a crowd.
+  if(g.air||g.swimming||g.stagger||g.speed>1.2||g.attack||g.horde.nearest<2.16||door&&!obj.a){
+    finish(g,f)
+    if(door&&!g.swimming&&!g.attack)g.gesture={name,length}
+    return
+  }
+  const side=door?handleSide(g,obj,wasOpen):1
+  const target=door?doorHandle(obj,wasOpen?1:0,side):{p:obj.p,y:Math.max(obj.y,g.y+.328)}
+  const spot=findApproach(g,obj,door,side,wasOpen,target,name)
+  if(!spot){
+    finish(g,f)
+    if(door)g.gesture={name,length}
+    return
+  }
+  if(!door){
+    // Bring the selected point onto the near edge of a counter or wide bin.
+    const arm=add(spot.point,right(spot.yaw),-.165)
+    const delta=sub(target.p,arm),d=dist(arm,target.p)
+    if(d>spot.distance)target.p=add(arm,unit(delta),spot.distance)
+  }
+  const step=spot.travel>.18?heading(sub(spot.point,g.p)):spot.yaw
+  const duration=Math.max(.03,spot.travel/2.13,Math.abs(turn(g.yaw,spot.yaw))*.112)
+  g.interaction=Object.assign(f,{from:g.p.slice(),to:spot.point,duration,step,startYaw:g.yaw,yaw:spot.yaw,
+    progress:0,weight:0,side,target})
+  g.velocity=[0,0];g.sprint=g.focus=g.crouch=false
+  g.gesture=null
+  g.vaultHint=false
+}
+export function interactionStep(g,input,dt){
+  const f=g.interaction
+  if(!f)return false
+  const moving=input.w||input.s||input.a||input.d
+  const danger=g.stagger>0||input.hit||input.jump||g.dead
+  if(moving||danger||g.evading){
+    if(!danger&&!f.done&&f.door)finish(g,f)
+    if(g.gesture===f.gesture)g.gesture=null
+    g.interaction=null
+    return false
+  }
+  f.time+=dt
+  if(f.time<f.duration){
+    const t=f.time/f.duration
+    const q=lerp(f.from,f.to,t)
+    const next=g.space.move(g.p,sub(q,g.p),g.y,.33)
+    if(dist2(next,q)>.01){g.interaction=null;g.speed=0;return false}
+    g.speed=dist(g.p,next)/dt;g.p=next;g.y=g.space.ground(next)
+    const step=f.startYaw+turn(f.startYaw,f.step)*ease(t*2.7)
+    g.yaw=step+turn(step,f.yaw)*ease((t-.41)/.59)
+    return true
+  }
+  if(!f.gesture){
+    g.p=f.to.slice();g.y=g.space.ground(g.p);g.yaw=f.yaw;g.speed=0;g.volume=.32
+    f.gesture=g.gesture={name:f.name,length:f.length,reach:true}
+  }
+  const t=f.progress=clamp((f.time-f.duration)/f.length)
+  if(t>=f.contactAt&&!f.done)finish(g,f)
+  const after=t-f.contactAt
+  f.weight=ease((t-.047)/(f.contactAt-.063))*ease((.247-after)/.148)
+  if(f.door){
+    const edge=openAmount(g,f.obj)
+    f.target=doorHandle(f.obj,edge,f.side)
+    f.weight*=1-ease(Math.abs(edge-(f.wasOpen?1:0))/.19)
+  }
+  if(t>=1)g.interaction=null
+  return true
+}
+

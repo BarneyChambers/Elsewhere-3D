@@ -11,6 +11,7 @@ import {Meadow,patchBounds} from './meadow.js'
 import {Fleet} from './vehicles.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
+import {openAmount} from './interaction.js'
 import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
 import {Gear} from './gear.js'
@@ -377,7 +378,7 @@ export class View {
         const near=dist2(p,door.f.p)<(q===0?34:59)**2
         door.mesh.visible=near
         if(near){
-          door.open=decay(door.open,g.space.open.has(door.f.id)?1:0,13,dt)
+          door.open=openAmount(g,door.f)
           door.mesh.rotation.y=door.yaw+door.inward*1.54*door.open
           if(door.open>.31&&dist2(p,door.f.p)<32)this.openLeaves.push(door)
         }

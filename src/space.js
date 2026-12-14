@@ -2,6 +2,11 @@ import {tile,tileKey,tileAt,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDi
 import {shoreMask} from './shore.js'
 const cellSize=8
 const key=(x,z)=>x+','+z
+export function stepUnder(f,x,z,pad=0){
+  const dx=x-f.p[0],dz=z-f.p[1]
+  const along=dx*f.u[0]+dz*f.u[1],out=dx*f.out[0]+dz*f.out[1]
+  return Math.abs(along)<f.w*.5+.16+pad&&out>-.03-pad&&out<.51+pad
+}
 // Nearby-walls lookup is independent of total map area. Segments are shared
 // by locomotion, interaction reach, camera obstruction and infected sight.
 export class Space{
@@ -20,7 +25,8 @@ export class Space{
     d.cells=new Set()
     for(const s of d.solids){
       s.owner=d.key
-      const m=s.r+.1
+      if(s.door)s.step=d.doors.find(f=>f.id===s.door)
+      const m=s.step?1.72:s.r+.1
       for(let x=Math.floor((Math.min(s.a[0],s.b[0])-m)/cellSize);x<=Math.floor((Math.max(s.a[0],s.b[0])+m)/cellSize);x++)
       for(let z=Math.floor((Math.min(s.a[1],s.b[1])-m)/cellSize);z<=Math.floor((Math.max(s.a[1],s.b[1])+m)/cellSize);z++){
         const k=key(x,z)
@@ -59,7 +65,15 @@ export class Space{
     }
     return null
   }
-  ground(p){return this.room(p)?.y??this.height(p)}
+  stepAt(p,pad=0){
+    const list=this.cells.get(key(Math.floor(p[0]/cellSize),Math.floor(p[1]/cellSize)))
+    if(list)for(const s of list)if(s.step&&stepUnder(s.step,p[0],p[1],pad))return s.step
+  }
+  ground(p){
+    const step=this.stepAt(p)
+    if(step)return Math.max(this.height(p),step.y+.01)
+    return this.room(p)?.y??this.height(p)
+  }
   water(p){
     const d=this.get(p)
     if(!d?.shore)return false
