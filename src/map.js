@@ -51,7 +51,7 @@ export class FieldMap{
     return `<div class="split" style="margin-bottom:14px"><div class="note">Select a point to navigate. Drag to pan or scroll to zoom.</div>
       <div class="tools">${square('recenter','crosshair','Centre on survivor')}${button('atlas','World atlas','map')}</div></div>
       <canvas id="fieldmap" aria-label="Local street map"></canvas>
-      <div class="split" style="margin-top:14px;flex-wrap:wrap"><div class="tiny" id="routestatus"></div><div class="tools">${button('clearPin','Clear','x')}${button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
+      <div class="split" style="margin-top:14px;flex-wrap:wrap"><div class="tiny" id="routestatus"></div><div class="tools">${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
   }
   bind(){
     const canvas=$('fieldmap')
@@ -159,7 +159,7 @@ export class FieldMap{
     c.fillStyle='#f3f1e4';c.strokeStyle='#122824';c.lineWidth=2;c.stroke();c.fill();c.restore()
     c.fillStyle='#d9dacb';c.font='500 12px Mono';c.textAlign='left';c.fillText('N ↑',16,26)
     c.fillRect(18,h-18,50*k,2);c.fillText('50 m',18,h-27)
-    update('routestatus',g.route?'Following route':g.marker?'Waypoint  ·  '+readableDistance(dist(g.p,g.marker)):esc(g.street||g.town))
+    update('routestatus',g.route?'Following route'+(g.directions?'  ·  '+readableDistance(g.directions.remaining):''):g.marker?'Waypoint  ·  '+readableDistance(dist(g.p,g.marker)):esc(g.street||g.town))
   }
 }
 

@@ -6,12 +6,14 @@ import {panel} from './panels.js'
 import {Sound} from './audio.js'
 import {drawTitle,embers,mainMenu,drawHud,hotkeys,loading,$,update} from './hud.js'
 import {esc,icon} from './icons.js'
+import {inspectionPoint} from './inspection.js'
 import {readLocation} from './location.js'
 import {randomSeed} from './spawn.js'
 import {readWorldSave} from '../Elsewhere/src/saves.js'
 import {tile,tileKey,SIZE,TAU,clamp,dist,dist2,pad2,add,facing,heading,sub} from './geo.js'
 const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,sensitivity:1,hints:true,fps:false,music:true,volume:.52,mute:false}
-const saveKey='elsewhere-3d.survivor.2',optionKey='elsewhere-3d.options'
+import {Records,runId,saveKey,summary} from './saves.js'
+const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 function persist(k){try{localStorage.removeItem(k)}catch{}}
@@ -22,6 +24,8 @@ class App{
     this.settings={...defaults,...read(optionKey,{})}
     this.saved=read(saveKey,null)
     if(this.saved?.format!==gameFormat)this.saved=null
+    this.records=new Records()
+    this.prepareSaves(this.saved)
     this.panelId='';this.game=null;this.playing=false;this.loading=false
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
     this.input=input();this.keys=new Set();this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
@@ -39,6 +43,31 @@ class App{
     addEventListener('hashchange',linked)
     if(!params.has('benchmark'))linked()
     if(params.has('benchmark'))this.start({seed:params.get('benchmark')||'Ember-Field',mode:'horde',nonce:47,benchmark:true})
+  }
+  async prepareSaves(previous){
+    try{
+      const entries=await this.records.list()
+      if(previous&&!entries.some(s=>s.id===runId(previous)))await this.records.put(previous)
+      else if(!previous&&entries.length){
+        const last=await this.records.get(entries[0].id)
+        if(!this.game&&!this.loading&&!this.saved&&last?.format===gameFormat){
+          this.saved=last;mainMenu(last,this.settings)
+        }
+      }
+    }catch{this.saveWarning=true}
+  }
+  async showSaves(){
+    let entries=[]
+    try{entries=await this.records.list()}catch{this.saveWarning=true}
+    if(this.saved&&!entries.some(s=>s.id===runId(this.saved)))entries.unshift(summary(this.saved))
+    this.show('saves',entries)
+  }
+  async savedRun(index){
+    const item=this.data[index]
+    if(this.saved&&runId(this.saved)===item.id)return this.saved
+    const state=await this.records.get(item.id)
+    if(state?.format!==gameFormat)throw Error('This survivor is unavailable.')
+    return state
   }
   home(){
     this.playing=false;this.release()
@@ -78,7 +107,14 @@ class App{
     g.onSave=()=>this.save()
     g.sound=(ev,p,amp)=>this.audio.play(ev,g,p,amp)
     g.onDead=()=>{
-      if(!g.benchmark){persist(saveKey);this.saved=null}
+      if(!g.benchmark){
+        if(this.saved&&runId(this.saved)===runId(g)){
+          const copy=read(saveKey,null)
+          if(copy&&runId(copy)===runId(g))persist(saveKey)
+          this.saved=null
+        }
+        this.records.died(runId(g)).then(()=>this.prepareSaves(null)).catch(()=>{this.saveWarning=true})
+      }
       this.show('death')
     }
   }
@@ -143,12 +179,16 @@ class App{
     const g=this.game
     if(!g||!g.ready||g.dead||g.benchmark||this.loading)return
     this.saved=structuredClone(g.snapshot())
-    if(!write(saveKey,this.saved))g.message('Storage unavailable. Use Export save to keep this game.')
+    const checkpoint=write(saveKey,this.saved)
+    this.records.put(this.saved).catch(()=>{
+      this.saveWarning=true
+      g.message(checkpoint?'Separate saves unavailable. Export this survivor to keep a copy.':'Storage full. Export this survivor to keep a copy.',6)
+    })
   }
-  async export(){
-    let world=this.world
+  async export(selected){
+    let world=selected?null:this.world
     try{
-      const state=this.game?.snapshot()||this.saved
+      const state=selected||this.game?.snapshot()||this.saved
       if(!state)return
       if(!world){
         world=new Generator();await world.init()
@@ -166,12 +206,13 @@ class App{
     this.playing=false;this.release()
     this.input=input();this.keys.clear()
     if(this.panelId==='pause'&&['guide','settings','atlas'].includes(id))this.parentPanel='pause'
-    if(id==='pause'||id==='new')this.parentPanel=null
+    if(this.panelId==='map'&&id==='inspect')this.parentPanel='map'
+    if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
     this.data=data;this.selected=null;this.group=data?.group;this.panelId=id
     $('hud').hidden=true
     if(id==='atlas'){
       $('panel').hidden=true
-      this.atlas.show(this.game?.seed||this.seed,this.game?.p||this.point||[0,0]).catch(e=>this.error(e));return
+      this.atlas.show(this.game?.seed||this.seed,data?.p||this.game?.p||this.point||[0,0]).catch(e=>this.error(e));return
     }
     if(id==='pause')this.save()
     panel(this)
@@ -179,6 +220,7 @@ class App{
   close(){
     if(['results','death','error'].includes(this.panelId)){this.home();return}
     this.atlas.hide()
+    if(this.parentPanel==='map'&&this.game){this.show('map');return}
     if(this.parentPanel==='pause'&&this.game&&this.panelId!=='new'){this.show('pause');return}
     if(this.game&&!this.game.dead){this.resume();return}
     this.panelId='';$('panel').hidden=true;mainMenu(this.saved,this.settings)
@@ -216,8 +258,10 @@ class App{
     }else if(cmd==='begin'||cmd==='retry'){
       const seed=cmd==='retry'?g.seed:$('seed').value.trim().slice(0,80)||randomSeed()
       await this.start({seed,mode:cmd==='retry'?g.mode:this.mode,nonce:crypto.getRandomValues(new Uint32Array(1))[0],point:cmd==='retry'?null:this.point})
-    }else if(cmd==='continue'){
-      const saved=this.saved
+    }else if(cmd==='saves')await this.showSaves()
+    else if(cmd==='archive')await this.export(await this.savedRun(+k))
+    else if(cmd==='continue'||cmd==='loadRun'){
+      const saved=cmd==='continue'?this.saved:await this.savedRun(+k)
       await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})
     }else if(cmd==='mode'){this.mode=k;panel(this)}
     else if(cmd==='unpin'){this.point=null;panel(this)}
@@ -247,6 +291,18 @@ class App{
       if(document.fullscreenElement)await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
     }else if(cmd==='travel')await this.travel()
+    else if(cmd==='inspect'){
+      const p=this.panelId==='map'?(g.marker||g.p).slice():inspectionPoint(g)
+      const request={p}
+      this.show('inspect',request)
+      try{
+        const result=await this.world.ask('details',{p})
+        if(this.panelId==='inspect'&&this.data===request){this.data=result;panel(this)}
+      }catch(e){
+        if(this.panelId==='inspect'&&this.data===request){request.error=e.message;panel(this)}
+      }
+    }else if(cmd==='showPlace')this.show('atlas',{p:this.data.p})
+    else if(cmd==='markPlace'){g.marker=this.data.p;g.route=null;this.show('map')}
     else if(cmd==='locateAtlas')this.atlas.send('focus',{x:g.p[0],y:g.p[1]})
     else if(cmd==='pinAtlas'){
       const q=this.atlas.view
@@ -315,7 +371,7 @@ class App{
         if(key==='Escape'&&this.panelId){e.preventDefault();this.close();return}
         if(e.target.matches('input,select,textarea'))return
         if(key==='KeyF'&&this.panelId==='loot'){this.cmd('all');return}
-        if(this.panelId&&({Tab:'pack',KeyI:'pack',KeyM:'map',KeyN:'atlas',KeyB:'craft',KeyJ:'journal'})[key]===this.panelId){e.preventDefault();if(!e.repeat)this.close()}
+        if(this.panelId&&({Tab:'pack',KeyI:'pack',KeyM:'map',KeyN:'atlas',KeyL:'inspect',KeyB:'craft',KeyJ:'journal'})[key]===this.panelId){e.preventDefault();if(!e.repeat)this.close()}
         return
       }
       if(e.ctrlKey||e.metaKey||e.altKey)return
@@ -333,6 +389,7 @@ class App{
       if(key==='KeyX'&&!g.driving&&!g.use('pulse'))g.message('Find a pulse gun in the relay supplies')
       if(key==='KeyR')g.use(g.bag.bandage?'bandage':g.bag.wrap?'wrap':'kit')
       if(/^Digit[1-4]$/.test(key))g.use(hotkeys[+key.slice(-1)-1])
+      if(key==='KeyL')this.cmd('inspect').catch(e=>this.error(e))
       if(key==='KeyH')$('hud').hidden=!$('hud').hidden
       if(key==='KeyP'){this.settings.fps=!this.settings.fps;write(optionKey,this.settings)}
       if(key==='Space')this.input.jump=true

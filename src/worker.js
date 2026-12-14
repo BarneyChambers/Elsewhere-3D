@@ -3,7 +3,8 @@ import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {route} from '../Elsewhere/src/path.js'
 import {chooseSpawn} from './spawn.js'
 import {Land,mapRecords,transferList} from './tiles.js'
-import {dist,centerBox} from './geo.js'
+import {dist} from './geo.js'
+import {inspect} from './inspection.js'
 let land,world
 self.onmessage=async ({data:q})=>{
   const {id,op}=q
@@ -26,9 +27,7 @@ self.onmessage=async ({data:q})=>{
     }else if(op==='open'){
       data=await readWorldSave(q.text)
     }else if(op==='details'){
-      const area=centerBox(q.p,3)
-      data={terrain:world.terrainAt(...q.p),country:world.countryAt(...q.p)?.name,language:world.languageAt(...q.p).name,
-        parcels:world.parcelsIn(area).slice(0,3),water:world.watercourseAt(...q.p)}
+      data=inspect(world,q.p)
     }else throw Error('Unknown world request')
     self.postMessage({id,data},files)
   }catch(err){self.postMessage({id,error:err.message,trace:err.stack})}

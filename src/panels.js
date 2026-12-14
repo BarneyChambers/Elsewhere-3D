@@ -22,7 +22,7 @@ const guideEntries=[
  ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Sprint','Shift'],['Crouch','C'],['Jump','Space'],['Interact / enter car','E'],
  ['Strike / pulse','Click / T'],['Focus','Right mouse'],['Switch hands / pulse gun','X'],['Change shoulder','V'],['Toggle torch','F'],['Call out','Q'],
  ['Use lure','G'],['Bandage','R'],['Quick use','1 – 5'],['Backpack','Tab / I'],['Craft / build','B'],['Journal','J'],
- ['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Toggle HUD','H'],['Show FPS','P'],['Brake','Space in car']
+ ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Toggle HUD','H'],['Show FPS','P'],['Brake','Space in car']
 ]
 export function settingsContent(s){
   return row('Graphics',`<select data-option="quality" aria-label="Graphics">${['Performance','Balanced','High'].map((label,i)=>`<option value="${i}" ${i===s.quality?'selected':''}>${label}</option>`).join('')}</select>`)+
@@ -83,18 +83,48 @@ function journal(app,g){
   else html=Object.entries({Infected:g.stats.kills,Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+esc(b)+'</span>')).join('')
   return groupTabs(group,['Condition','Skills','Log','Statistics'])+html+hr+`<h3>${esc(obj.title)}</h3><p>${esc(obj.hint)}</p>`+actions(button('map','Map','map'),button('pack','Backpack','pack'))
 }
+function survey(a){
+  if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
+  const {terrain:t,lot,water}=a
+  const fact=(k,v)=>v==null||v===''?'':row(k,'<b>'+esc(v)+'</b>')
+  const features=a.features.map((f,i)=>
+    '<details '+(i===0?'open':'')+'><summary>'+esc(f.name)+' <small>'+readableDistance(f.d)+'</small></summary>'+
+    '<div class="attrs">'+Object.entries(f.tags).map(([k,v])=>fact(k,v)).join('')+'</div>'+
+    '<p class="note">'+esc(f.id)+'</p></details>').join('')
+  return '<div class="survey"><div><h3>Location</h3>'+
+    fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
+    fact('Atlas elevation',t.elevation+' m')+fact('Cover',a.habitat)+fact('Water',water?.name)+
+    (lot?hr+'<h3>Parcel</h3>'+fact('Use',lot.use)+fact('Tenure',lot.tenure)+fact('Area',lot.area+' m²')+
+      (Number.isFinite(lot.frontage)?fact('Frontage',lot.frontage.toFixed(1)+' m'):''):'')+
+    hr+'<p class="note">'+esc(a.seed)+'<br>'+a.p[0].toFixed(2)+' E · '+a.p[1].toFixed(2)+' S</p></div>'+
+    '<div><h3>Map features</h3><div class="list">'+(features||'<p class="note">No mapped objects within 21 m.</p>')+'</div></div></div>'+
+    actions(close,button('showPlace','World atlas','map'),button('markPlace','Set waypoint','pin','primary'))
+}
 export function panel(app){
   const g=app.game,id=app.panelId,settings=app.settings
   const loc=g?g.town+'   /   Day '+pad2(g.day):'Elsewhere 3D'
   let title,tag=loc,body,size=''
   switch(id){
+    case 'saves':{
+      title='Saved games';tag='Local survivors';size='medium'
+      const entries=app.data.map((e,k)=>{
+        const d=new Date(e.at).toLocaleDateString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
+        return '<div class="save-row"><button class="choice" data-do="loadRun:'+k+'">'+icon(modes[e.mode]?.[2]||'camp',27)+
+          '<div><strong>'+esc(e.town)+' · '+esc(modes[e.mode]?.[0])+'</strong><small>'+esc(outfits[e.outfit]||'Hiker')+' · Day '+(1+Math.floor(e.clock/1440))+
+          ' · '+Math.round(e.health)+' HP · '+e.kills+' down</small><small>'+esc(e.seed)+' / '+esc(d)+'</small></div></button>'+
+          square('archive:'+k,'load','Export '+e.town+' save')+'</div>'
+      }).join('')
+      body='<p class="note">Select a survivor to continue, or download a copy. Survival and Horde runs end on death.</p>'+hr+
+        '<div class="list">'+(entries||'<p>No survivors yet.</p>')+'</div>'+actions(close,button('import','Load file','import','primary'))
+      break
+    }
     case 'new':
       title='New game';tag='Choose a world'
       body=`<div class="stack">${Object.entries(modes).map(([k,[name,desc,ico]])=>`<button class="choice ${app.mode===k?'selected':''}" data-do="mode:${k}">${icon(ico,25)}<div><strong>${name}</strong><small>${desc}</small></div></button>`).join('')}</div>
         ${hr}${row('Survivor',`<select id="outfit" aria-label="Survivor">${Object.entries(outfits).map(([k,v])=>`<option value="${k}" ${k===app.outfit?'selected':''}>${v}</option>`).join('')}</select>`)}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
         <p class="note" id="spawnNote">${app.point?'Atlas position · '+app.point.map(n=>n.toFixed(1)).join(', ')+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start on a random street in a settlement generated from this seed.'}</p>
-        ${app.saved?'<p class="note" style="margin-top:10px">Starting replaces the current autosave. Export it first to keep a copy.</p>':''}
+        ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':'Each survivor has a separate autosave under Saved games.')+'</p>':''}
         ${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}`
       break
     case 'pause':
@@ -112,7 +142,7 @@ export function panel(app){
       break
     case 'credits':
       title='Credits'
-      body=`<p>Elsewhere 3D runs on Barney Chambers’ Elsewhere atlas. Three.js draws the world. Earcut triangulates building footprints.</p>${hr}
+      body=`<p>Elsewhere 3D runs on Barney Chambers’ Elsewhere atlas. Three.js draws the world. Earcut triangulates building footprints. Character models by Grab3D use motion from Quaternius’ Universal Animation Libraries. Vehicles by Mint.</p>${hr}
         <p>Surface textures from Poly Haven. Menu illustration, window sheet and birch foliage created with OpenAI image generation. Type set in Anton, Barlow Condensed and IBM Plex Mono.</p>
         ${actions(button('guide','Back to field guide','back'))}`;break
     case 'loot':{
@@ -126,6 +156,9 @@ export function panel(app){
     case 'pack':title='Backpack';tag=g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg';body=renderPack(app,g);size='wide';break
     case 'craft':title='Crafting';body=renderCraft(app,g);size='wide';break
     case 'journal':title='Survivor journal';body=journal(app,g);size='medium';break
+    case 'inspect':
+      title=app.data.features?.[0]?.name||app.data.terrain?.name||'Inspect location';tag='Elsewhere / Field survey'
+      size='wide';body=survey(app.data);break
     case 'map':
       title=g.street||g.town;tag=g.town+'  /  '+g.seed;size='wide';app.map=new FieldMap(app);body=app.map.html();break
     case 'success':

@@ -1,8 +1,9 @@
+import {Navigation} from './navigation.js'
 import {Space} from './space.js'
 import {Survival} from './survival.js'
 import {Horde,MAX_INFECTED,infected} from './horde.js'
 import {items,change} from './items.js'
-import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,dot,turn,facing,right,heading,decay} from './geo.js'
+import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
 
 const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain equip skills perishable bag stats records notes cache killed structures drops serial crashed mission wave marker vehicles driving doorDamage route lineMode').split(' ')
 export const gameFormat='elsewhere3d/2'
@@ -369,6 +370,17 @@ export class Game extends Survival{
         if(s.hp<=0)this.removeBuild(s,false)
       }
     }
+    if(this.route?.length>=2&&this.marker){
+      const changed=this.navigator?.path!==this.route
+      if(changed)this.navigator=new Navigation(this.route)
+      if(changed||this.tick%9===0){
+        this.directions=this.navigator.guide(this.p,this.driving)
+        if(this.room?.door&&this.space.room(this.marker)?.id!==this.room.id){
+          this.directions.next=this.room.door;this.directions.arrow='↥'
+          this.directions.text='Exit · '+readableDistance(dist(this.p,this.room.door))
+        }
+      }
+    }else this.navigator=this.directions=null
     if(this.marker&&dist2(this.p,this.marker)<3**2){this.message('Waypoint reached');this.marker=null;this.route=null}
     if(this.health<=0){
       this.dead=true;this.sound('death');this.onDead()

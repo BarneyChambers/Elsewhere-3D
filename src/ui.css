@@ -113,11 +113,36 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 #aimcenter{position:absolute;left:50%;top:calc(50% + 32px);transform:translate(-50%,-50%);pointer-events:none;border-radius:100%;color:#dc582f;filter:drop-shadow(0 1px 2px #fff)}
 #fieldmap{width:100%;height:min(49vh,580px);background:#202c29;cursor:crosshair;touch-action:none}
 #messages{position:absolute;z-index:9;right:3.1%;top:19%;pointer-events:none;text-align:right;display:grid;gap:6px;max-width:min(380px,67vw);font-size:18px}
+#hud:not([hidden]):has(#telemetry:not(:empty)) ~ #messages{top:max(22%,calc(4vh + 128px))}
 #messages span{padding:7px 13px 8px;background:linear-gradient(90deg,#131c19ad,#111817de);border-right:2px solid var(--warm);justify-self:end}
 .hud-top{position:absolute;top:3.65vh;left:2.8vw;right:2.8vw;display:flex;align-items:start;justify-content:space-between}
 #time{text-align:right;font-size:24px;line-height:1.12;font-weight:600}
 #time .tiny{margin-top:6px;font-size:11px}
 #time svg{margin-right:8px;vertical-align:0}
+#directions{color:#c0f1eb;font:600 18px Barlow;text-shadow:0 1px 3px #000a;margin-top:12px}
+#directions b{margin-right:6px;font:24px sans-serif}
+#directions small{display:block;font:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin:3px 0 0 29px}
+.save-row{display:flex;align-items:center;gap:10px}
+.save-row .choice{flex:1;min-width:0;overflow-wrap:anywhere}
+.save-row small{margin-top:4px}
+.sheet:has(.survey){padding-block:clamp(18px,3vh,36px)}
+.sheet:has(.survey) header{margin-bottom:14px}
+.sheet:has(.survey) .actions{margin-top:14px}
+.survey .rule{margin:10px 0}
+.survey>div:first-child{max-height:55vh;overflow:auto;scrollbar-width:thin;padding-right:8px}
+.survey{display:grid;grid-template-columns:.9fr 1.1fr;gap:26px;align-items:start}
+.survey details{padding:9px 10px 11px;border-bottom:1px solid #d1dbc324}
+.survey details[open]{background:#10151391}
+.survey summary{cursor:pointer;color:#e5ded1;font:600 19px Barlow}
+.survey summary small{float:right;color:#bbb6ab;font-size:14px;margin-top:3px}
+.survey .setting{align-items:start;font-size:16px;padding:4px 0;min-height:auto}
+.survey .setting>span:first-child{color:#a1b0a4}
+.survey .setting>b{font-weight:500;text-align:right}
+.survey .attrs{margin-top:8px}
+.survey .attrs .setting{border:none;padding:3px 0}
+.survey .note,.survey b{overflow-wrap:anywhere}
+.survey .list{max-height:51vh}
+@media(max-width:650px){.survey{grid-template-columns:auto}.survey .list{max-height:31vh}}
 #objective{padding:0 0 2px 14px;border-left:2px solid var(--warm);max-width:29vw;line-height:1.18}
 #objective b{display:block;font-size:clamp(17px,1.4vw,26px);font-weight:600}
 #objective small{display:block;margin-top:6px;color:#e8e2d6;letter-spacing:.08em;font-size:clamp(10px,.76vw,14px)}

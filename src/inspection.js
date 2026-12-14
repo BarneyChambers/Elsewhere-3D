@@ -1,0 +1,49 @@
+import {centerBox,dist,inShape,segDist2,width,sub,add,clamp} from './geo.js'
+
+const address=t=>[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')
+const kind=t=>t.building||t.shop||t.amenity||t.office||t.tourism||t.highway||t.public_transport||t.railway||t.aeroway||t.man_made||t.historic||t.place||t.water||t.waterway||t.leisure||t.landuse||t.natural||t.route||t.boundary||t.barrier||'feature'
+const label=t=>t.name||address(t)||t.ref||String(kind(t)).replaceAll('_',' ')
+function distance(f,p){
+  if(f.kind==='point')return dist(p,f.p[0])
+  if(f.kind==='area'&&inShape(p,f))return 0
+  let d=Infinity
+  for(let i=f.kind==='area'?0:1;i<f.p.length;i++)d=Math.min(d,segDist2(p,f.p[i],f.p[i-1]||f.p.at(-1)))
+  return Math.sqrt(d)
+}
+
+// A read-only view over the source features, including keys that need no 3D
+// geometry (language variants, parcel tenure, access, governance, etc.).
+export function inspect(world,p){
+  const box=centerBox(p,23),fs=world.query(box,19)
+  const features=[]
+  for(const f of fs){
+    const d=distance(f,p),t=f.tags
+    if(d>21)continue
+    const offset=f.kind==='line'?width(t)*.5:0,near=Math.max(0,d-offset)
+    const weight=(t.building?.1:t.shop||t.amenity?.3:t.highway||t.railway||t.aeroway?1:t.place?2:t.landuse?9:5)
+    features.push({id:f.id,name:label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t})
+  }
+  features.sort((a,b)=>a.rank-b.rank||a.d-b.d)
+  const parcels=world.parcelsIn(centerBox(p,1.8))
+  const lot=parcels.find(f=>inShape(p,f))||parcels.find(f=>f.buildingId===features[0]?.id)
+  const c=world.countryAt(...p),l=world.languageAt(...p),h=world.habitatAt(...p),w=world.watercourseAt(...p)
+  return {
+    p,seed:world.seed,region:world.region(...p),terrain:world.terrainAt(...p),habitat:h.natural,
+    country:c?.name,capital:c?.capital?.name,language:l.native===l.name?l.name:l.name+' · '+l.native,
+    water:w&&{name:w.name||w.water,width:w.width,elevation:w.elevation},
+    lot:lot&&{area:Math.round(lot.area),tenure:lot.ownership,use:lot.landuse,frontage:lot.frontage,id:lot.id},
+    features:features.slice(0,42)
+  }
+}
+export function inspectionPoint(g){
+  if(g.room||!g.aim)return g.p.slice()
+  const {p,axis,y}=g.aim
+  const dir=[axis[0],axis[2]]
+  const reach=42*g.space.cast(p,y,add(p,dir,42),y+axis[1]*42,.03,g.driving)
+  for(let d=.24;d<reach;d+=.21){
+    const q=add(p,dir,d)
+    if(g.space.height(q)>=y+axis[1]*d)return q
+  }
+  return add(p,dir,reach+.045)
+}
+
