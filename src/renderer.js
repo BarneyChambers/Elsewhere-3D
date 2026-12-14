@@ -423,7 +423,7 @@ export class View {
       if(!t.group.visible)continue
       if(d2<35**2)lights.push(...d.lights)
       const px=p[0]-d.origin[0],pz=p[1]-d.origin[1]
-      const patch=patchBounds(px,pz,q)
+      const patch=patchBounds(px,pz,q,u.powder.value)
       if(patch&&!t.grass)t.grass=new Meadow(this,t)
       t.grass?.update(patch,px,g.y,pz,g.photo?.hide)
       for(const door of t.doors){

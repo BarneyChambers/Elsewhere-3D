@@ -27,7 +27,7 @@ const guideEntries=[
  ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Sprint','Shift'],['Crouch','C'],['Jump / vault a low barrier','Space'],['Interact / enter car','E'],
  ['Strike / pulse','Click / T'],['Chain strikes','Tap or hold T'],['Shove','Shift + click / Middle'],['Guard / focus','Right mouse / Y'],['Dodge while guarding','Direction + Space'],['Dodge','Double-tap direction'],['Switch hands / pulse gun','X'],['Change shoulder','V'],['Torch / headlights','F'],['Call out / horn','Q'],['Vehicle boot','O'],
  ['Use lure','G'],['Bandage','R'],['Quick use','1 – 5'],['Backpack','Tab / I'],['Craft / build','B'],['Journal','J'],
- ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Noclip / land','U'],['Fly up / down','Space / C'],['Fly fast / slow','Shift / Z'],['Flight speed','Scroll or + / −'],['Level flight','R'],['Return to takeoff','Home'],['Toggle HUD','H'],['Show FPS','P'],['Brake','Space in car']
+ ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Noclip / land','U'],['Fly up / down','Space / C'],['Fly fast / slow','Shift / Z'],['Flight speed','Scroll or + / −'],['Level flight','R'],['Return to takeoff','Home'],['Copy flight link','V'],['Toggle HUD','H'],['Show FPS','P'],['Brake','Space in car']
 ]
 export function settingsContent(s){
   return row('Graphics',`<select data-option="quality" aria-label="Graphics">${['Performance','Balanced','High'].map((label,i)=>`<option value="${i}" ${i===s.quality?'selected':''}>${label}</option>`).join('')}</select>`)+
@@ -129,7 +129,7 @@ export function panel(app){
       body=`<div class="createGrid">${fittingHTML(app)}<div class="worldPick"><div class="stack">${Object.entries(modes).map(([k,[name,desc,ico]])=>`<button class="choice ${app.mode===k?'selected':''}" data-do="mode:${k}">${icon(ico,25)}<div><strong>${name}</strong><small>${desc}</small></div></button>`).join('')}</div>
         ${hr}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
-        <p class="note" id="spawnNote">${app.point?'Atlas position · '+app.point.map(n=>n.toFixed(1)).join(', ')+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start on a random street in a settlement generated from this seed.'}</p>
+        <p class="note" id="spawnNote">${app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+app.point.map(n=>n.toFixed(1)).join(', ')+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start on a random street in a settlement generated from this seed.'}</p>
         ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':'Each survivor has a separate autosave under Saved games.')+'</p>':''}
         ${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}</div></div>`
       break

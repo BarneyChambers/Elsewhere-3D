@@ -1,4 +1,5 @@
 import {deformFace,facialDetail,jacketMask} from './expression.js'
+import {frostField} from './frost.js'
 import {atmosphere,dome} from './sky.js'
 // Everything up to the display pass is in a shared, art-directed colour space.
 // Unlit albedos, film response, twilight and fog are tuned together.
@@ -52,6 +53,7 @@ float fbm(vec2 p){
  n+=noise2(p*2.17)*.0625;
  return n;
 }
+${frostField}
 ${atmosphere}
 `
 export const horizonVertex=`
@@ -99,10 +101,10 @@ void main(){
    if(leaves<.26+fringe*.24)discard;
    base*=.58+.77*leaves;
    brightness=brightness*.49+.32;
-   base=mix(base,vec3(.75,.793,.79),powder*.47*max(n.y,0.));
+   if(powder>.023)base=mix(base,vec3(.719,.774,.824),settled(powder,snowDrift(p),0.)*(.52+.32*max(n.y,0.)));
  }else if(roof){
    base*=.82+.34*noise2(p*.38);
-   base=mix(base,vec3(.8,.83,.85),powder*.59);
+   if(powder>.023)base=mix(base,vec3(.8,.83,.85),settled(powder,snowDrift(p),0.)*.93);
  }else if(built){
    if(abs(n.y)>.66)base*=vec3(.61,.547,.435);
    else{
@@ -126,7 +128,10 @@ void main(){
      water=mix(water,step(ink.r+.096,ink.b),amount);
      float patchwork=noise2(p*.119)*.32+noise2(p*.051)*.29+noise2(p*.31)*.17;
      base*=.506+patchwork;
-     base=mix(base,vec3(.77,.809,.84),powder*(1.-water)*(.43+.47*field));
+     if(powder>.023){
+       float clear=(1.-smoothstep(.028,.091,max(abs(ink.r-ink.b),abs(ink.g-ink.b))))*ink.a;
+       base=mix(base,vec3(.77,.809,.852),settled(powder,snowDrift(p),clear*.39)*(1.-water));
+     }
    }
    base*=.6+field*.86;
  }
@@ -1013,15 +1018,19 @@ void main(){
   float icy=m==8?1.:powder;
   float gritCleared=m==4||m==14||m==15||m==3?.42:0.;
  #else
-  bool canSettle=m==50||m==55||m==57||m==7||m==14||m==16||m==8;
+  bool canSettle=m==50||m==55||m==57||m==7||m==14||m==16||m==8||m==18||m==52||m==58||m==59||m==60;
   float icy=powder;
-  float gritCleared=0.;
+  float gritCleared=m==58||m==59||m==60?.42:0.;
  #endif
- if(icy>.045&&canSettle){
-   vec2 sUV=worldXZ+vp.y*.041;
-   float drift=fbm(sUV*.15)*.62+noise2(sUV*2.)*.18+tex(12,sUV*.47).g*.2;
-   float dust=icy*1.04+drift-.62-gritCleared;
-   float coverage=smoothstep(-.135,.22,dust)*smoothstep(.35,.91,n.y);
+ if(icy>.023&&canSettle){
+   float drift=snowDrift(worldXZ);
+   float coverage=settled(icy,drift,gritCleared)*smoothstep(.35,.91,n.y);
+   #ifndef TERRAIN
+    if(m==16||m==14){
+      float cap=m==16?.69+.28*st.y:.61+.34*st.y;
+      coverage=settled(icy,drift,0.)*cap;
+    }
+   #endif
    vec3 frost=vec3(.78,.841,.903)*(.763+.39*drift);
    albedo=mix(albedo,frost,coverage);
    spec=mix(spec,.05,coverage);

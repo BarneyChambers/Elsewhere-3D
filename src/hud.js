@@ -89,7 +89,7 @@ export function drawHud(g,view,settings,metrics){
     update('needs','');update('context','');update('directions','');update('prompts','')
     update('hotbar','<div class="action"><kbd>Space</kbd> Up &nbsp; <kbd>C</kbd> Down &nbsp; <kbd>Shift</kbd> Fast &nbsp; <kbd>Z</kbd> Slow &nbsp; <kbd>U</kbd> Land</div>')
     $('reticle').className=''
-    update('hints',settings.hints?'<div>Speed <kbd>Scroll</kbd></div><div>Level flight <kbd>R</kbd></div><div>Return <kbd>Home</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>':'')
+    update('hints',settings.hints?'<div>Speed <kbd>Scroll</kbd></div><div>Level flight <kbd>R</kbd></div><div>Return <kbd>Home</kbd></div><div>Copy view <kbd>V</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>':'')
   }else{
     const stat=n=>`<span><b style="width:${pct(n)}%"></b></span>`
     update('needs',`<div id="health" class="${g.health<38?'bad':''}">${icon('health',22)}<strong>${pct(g.health)}</strong>${stat(g.health)}${stat(g.stamina/g.staminaLimit*100)}</div>`+

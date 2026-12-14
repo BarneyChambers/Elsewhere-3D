@@ -14,7 +14,7 @@ import {panoramaOrigin,needsPanorama} from './panorama.js'
 import {finishTrip,canTravel} from './transit.js'
 import {randomSeed} from './spawn.js'
 import {readWorldSave} from '../Elsewhere/src/saves.js'
-import {toggleFlight,changeFlightSpeed,recall} from './flight.js'
+import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
 import {benchmarkCamera,takeCamera} from './benchmark-camera.js'
 import {partnerRig,speak} from './company.js'
 import {tile,tileKey,SIZE,TAU,clamp,dist,dist2,pad2,add,facing,heading,sub} from './geo.js'
@@ -44,7 +44,7 @@ class App{
     const linked=()=>{
       const link=readLocation(location.hash)
       if(link&&!this.loading&&!this.game){
-        this.mode='explore';this.seed=link.seed;this.point=link.point;this.show('new')
+        this.link=link;this.mode='explore';this.seed=link.seed;this.point=link.point;this.show('new')
       }
     }
     addEventListener('hashchange',linked)
@@ -110,7 +110,9 @@ class App{
       this.view.reset()
       const g=this.game=new Game(start,{mode,nonce,saved,benchmark,outfit})
       this.configure(g)
-      await this.populate(g,start,!!saved,!!point)
+      const flyTo=!saved&&point&&point===this.link?.point&&seed===this.link.seed?this.link.view:null
+      this.link=null
+      await this.populate(g,start,!!saved,!!point,flyTo)
     }catch(e){this.error(e)}
   }
   configure(g){
@@ -129,7 +131,7 @@ class App{
       $('hud').hidden=true
     }
   }
-  async populate(g,start,resume=false,travel=false){
+  async populate(g,start,resume=false,travel=false,flyTo=null){
     const i=tile(g.p[0]),j=tile(g.p[1])
     this.busy=false
     const tiles=this.order(g,1)
@@ -140,6 +142,7 @@ class App{
       loading(start.town,.21+.64*(++n/9),n<4?'Building streets and terrain…':'Placing supplies and survivors…')
     }
     g.readyAtSpawn(resume,travel)
+    if(flyTo)beginFlightView(g,start.p,flyTo)
     loading(start.town,.92,'Preparing the first frame…')
     this.view.draw(g,.035)
     await new Promise(r=>requestAnimationFrame(r))
@@ -148,7 +151,7 @@ class App{
     if(g.benchmark&&this.settings.hints&&document.pointerLockElement!==canvas)
       g.message('Click or drag to look around · Arrow keys also turn',4)
     this.metrics.fps=0;this.frames=this.elapsed=0;this.adaptAt=g.time+4
-    g.introAt=g.time
+    g.introAt=g.flight?g.time-5:g.time
     update('intro',`<small>${esc(g.mode==='horde'?'Horde  /  250':g.street||g.seed)}</small><h2>${esc(start.town)}</h2>`)
     $('loading').hidden=true;this.resume(false)
     this.save()
@@ -470,7 +473,9 @@ class App{
       if(el.id==='seed'){
         const link=readLocation(el.value)
         if(link){
-          this.seed=link.seed;this.point=link.point;panel(this)
+          this.link=link;this.seed=link.seed;this.point=link.point
+          if(link.view)this.mode='explore'
+          panel(this)
           $('seed').focus()
         }else{
           this.seed=el.value.slice(0,80);this.point=null
@@ -532,6 +537,25 @@ class App{
         return
       }
       if(g.flight){
+        if(key==='KeyV'){
+          const link=flightURL(g,location.href)
+          // Copy only when explicitly requested. A local file exports a fragment
+          // that can be pasted into New game without exposing a local path.
+          const text='View pinned · copy the address bar'
+          try{
+            history.replaceState(null,'',link)
+            g.message(text,4)
+          }catch{
+            this.show('pause')
+            window.prompt('Copy your flight link',link)
+            return
+          }
+          navigator.clipboard?.writeText(link).then(()=>{
+            if(this.game!==g||!g.flight)return
+            if(g.messages.at(-1)?.text===text)g.messages.pop()
+            g.message('Flight link copied · paste it into New game',3)
+          },()=>{})
+        }
         if(key==='KeyR')g.flight.level=!g.flight.level
         if(key==='Home'){e.preventDefault();recall(g)}
         if(key==='Equal'||key==='NumpadAdd')changeFlightSpeed(g,-1)

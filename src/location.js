@@ -9,6 +9,16 @@ export function readLocation(input){
   if(!seed)return null
   const coords=['x','y'].map(k=>params.get(k)?.trim())
   const point=coords.every(v=>v&&Number.isFinite(+v)&&Math.abs(+v)<=2**39)?coords.map(Number):null
-  return {seed,point}
+  const result={seed,point}
+  const read=(key,min,max)=>{
+    const raw=params.get(key)?.trim(),n=Number(raw)
+    return raw&&Number.isFinite(n)&&n>=min&&n<=max?n:undefined
+  }
+  const alt=read('alt',-12000,32000),agl=read('agl',-20000,32000)
+  if(point&&(alt!==undefined||agl!==undefined)){
+    result.view={alt,agl,yaw:read('yaw',-360,360)??0,pitch:read('pitch',-90,90)??0,
+      clock:read('clock',0,144000000),sky:params.get('sky')||'',level:params.get('level')==='1'}
+  }
+  return result
 }
 

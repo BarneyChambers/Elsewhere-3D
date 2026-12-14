@@ -251,3 +251,18 @@ test('wind field stays phase-locked across rebases and every light palette remai
   }
   u.weatherField.value.dispose()
 })
+
+test('a deep snowpack stops drawing short grass on either side of a streaming seam',async()=>{
+  const {patchBounds}=await import('../src/meadow.js')
+  const {buriedAt}=await import('../src/frost.js')
+  for(const quality of [1,2])for(const x of [-64,0,64]){
+    assert(patchBounds(x,0,quality,0))
+    assert(patchBounds(x,0,quality,buriedAt-.01))
+    assert.equal(patchBounds(x,0,quality,buriedAt),null)
+    const g=world({mode:'explore'})
+    setWeather(g,{sky:'Snow'})
+    assert.equal(patchBounds(x,0,quality,g.packSnow),null)
+    setWeather(g,{sky:'Rain'})
+    assert(patchBounds(x,0,quality,g.packSnow))
+  }
+})

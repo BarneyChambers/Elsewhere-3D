@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {frostField,buriedAt} from './frost.js'
 import {GRID,HALF,SIZE,clamp} from './geo.js'
 
 // Each sector owns a compact grass patch. gl_InstanceID identifies a square on
@@ -12,11 +13,14 @@ uniform vec2 salt;
 uniform vec2 windVelocity,deck;
 uniform vec4 cloudUV;
 uniform float flash,skyCover,directSun;
-uniform float time,rain,day,reach,stepWeight;
+uniform float time,rain,day,reach,stepWeight,powder;
+uniform vec2 shift;
+${frostField}
 uniform mat4 lightMatrix;
 uniform vec3 sun,tintSun;
 varying vec3 blade;
 varying vec2 leaf;
+varying float ice;
 vec3 hash(vec2 p){
  vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
  q+=dot(q,q.yzx+33.33);
@@ -35,7 +39,7 @@ float ground(vec2 p){
  return f.x+f.y<1.?nearCorner:farCorner;
 }
 void main(){
- blade=vec3(0.);leaf=vec2(0.);
+ blade=vec3(0.);leaf=vec2(0.);ice=0.;
  int cols=int(patchGrid.z);
  vec2 cell=patchGrid.xy+vec2(gl_InstanceID%cols,gl_InstanceID/cols);
  vec3 r=hash(cell+salt);
@@ -50,6 +54,13 @@ void main(){
  vec2 xz=root+salt;
  float patchy=textureLod(cloud,xz*.00096,0.).r*.69+textureLod(cloud,xz*.005,0.).g*.31;
  if(r.z>patchy+.31)return;
+ if(powder>.023){
+   vec2 mapXZ=root+modelMatrix[3].xz+shift;
+   ice=settled(powder,snowDrift(mapXZ),0.);
+   // Compress first and then hide buried blades. Use the root's stable
+   // random number so no new patch follows the player or the car.
+   if(r.z>1.-ice*.967||r.x<smoothstep(.41,${buriedAt},powder))return;
+ }
  float id=position.z,h=position.y;
  leaf=vec2(position.x*.5+.5,h);
  float lean=r.y*6.283+id*2.4;
@@ -60,10 +71,10 @@ void main(){
  if(kind==10||kind==18)height*=1.66;
  if(kind==12)height*=.35;
  float pressure=(1.-smoothstep(.12,.66,range))*stepWeight;
- height*=scale*(1.-.78*pressure);
+ height*=scale*(1.-.78*pressure)*(1.-.803*ice);
  vec2 site=root+across*.071;
  float y=ground(site)-.019-.025*r.z-.011*position.x*sin(7.*id+cell.x);
- vec2 offset=across*(.149+r.z*.121)*position.x;
+ vec2 offset=across*(.149+r.z*.121)*position.x*(1.-ice*.38);
  offset+=h*h*height*(perp*(.19+.32*r.y)+sway*(.091+.102*rain));
  offset+=h*h*height*windVelocity*(.023+.009*sway.x);
  offset+=.087*h*pressure*delta/max(.05,range);
@@ -83,6 +94,7 @@ void main(){
  if(kind==2||kind==10)wilt=.76+.21*r.z;
  vec3 dye=mix(green,straw,wilt);
  if(kind==17&&r.x>.74&&h>.81)dye=vec3(.71,.48,.16);
+ dye=mix(dye,vec3(.73,.807,.881),ice*.96);
  float ao=mix(.73,1.135,h)*cover.g*1.29;
  vec3 ambient=mix(vec3(.137,.186,.25),vec3(.76,.776,.707),day);
  float scatter=.47+.14*dot(across,sun.xz)+h*.16;
@@ -93,16 +105,17 @@ void main(){
 const fragment=`uniform highp sampler2DArray book;
 varying vec3 blade;
 varying vec2 leaf;
+varying float ice;
 void main(){
  vec4 tuft=texture(book,vec3(leaf,16.));
  float end=fract(sin(floor(leaf.x*196.)*43.73)*881.327)*.27;
  if(tuft.a<.32 || leaf.y<end)discard;
  vec3 color=blade*(.64+.71*tuft.g);
- gl_FragColor=vec4(mix(color.g*vec3(.806,.91,.703),color,smoothstep(.04,.42,leaf.y)),1.);
+ gl_FragColor=vec4(mix(color.g*vec3(.806,.91,.703),color,max(ice,smoothstep(.04,.42,leaf.y))),1.);
 }`
 
-export function patchBounds(x,z,quality){
-  if(quality<1)return null
+export function patchBounds(x,z,quality,powder=0){
+  if(quality<1||powder>=buriedAt)return null
   const reach=quality===2?23:15
   if(Math.hypot(Math.max(0,Math.abs(x)-HALF),Math.max(0,Math.abs(z)-HALF))>reach)return null
   const step=quality===2?SIZE/546:SIZE/340

@@ -2,7 +2,7 @@ import {add,clamp,dist,dist2,facing,right,tileAt,unit} from './geo.js'
 import {inWell} from './stairs.js'
 import {immersion} from './swim.js'
 import {together} from './company.js'
-import {seedClimate} from './climate.js'
+import {seedClimate,setWeather} from './climate.js'
 
 export const eye=1.59
 export const speedFor=(f,i)=>i.slow?5:i.run?192*f.scale:38*f.scale
@@ -118,5 +118,36 @@ export function fly(g,dt,i){
     g.street=f.loaded?g.space.road(g.p)?.name||'':''
   }
   if(f.clock>12){f.clock=0;g.onSave()}
+}
+
+export function flightURL(g,source){
+  const f=g.flight,addr=new URL(source)
+  const yaw=((g.camYaw*180/Math.PI)%360+360)%360
+  const params=new URLSearchParams({
+    seed:g.seed,x:g.p[0].toFixed(3),y:g.p[1].toFixed(3),z:'17',
+    alt:f.y.toFixed(3),yaw:yaw.toFixed(3),pitch:(-g.pitch*180/Math.PI).toFixed(3),
+    clock:g.clock.toFixed(3)
+  })
+  if(f.level)params.set('level','1')
+  if(g.mode==='explore'&&g.climateControl?.sky)params.set('sky',g.climateControl.sky)
+  const base=['https:','http:'].includes(addr.protocol)?addr.origin+addr.pathname:''
+  return base+'#'+params.toString()
+}
+export function beginFlightView(g,p,view){
+  if(g.mode!=='explore'||g.flight||!g.ready)return false
+  toggleFlight(g)
+  const f=g.flight
+  if(!f)return false
+  // Use the requested point, not the dry-ground spawn found by readyAtSpawn.
+  g.p=f.origin=p.slice()
+  g.yaw=g.camYaw=f.heading=view.yaw*Math.PI/180
+  g.pitch=view.pitch?clamp(-view.pitch*Math.PI/180,-1.566,1.566):0
+  f.y=f.takeoff=clamp(view.alt??g.space.height(p)+view.agl,-12000,32000)
+  f.level=!!view.level
+  g.y=f.y-eye
+  g.clock=view.clock??g.clock
+  seedClimate(g)
+  if(view.sky)setWeather(g,{sky:view.sky,rate:0})
+  return true
 }
 
