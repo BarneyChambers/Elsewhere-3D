@@ -7,6 +7,7 @@ import {paint} from './ground.js'
 import {ways} from './streets.js'
 import {pointFeature,siteFeature} from './sites.js'
 import {vegetation} from './flora.js'
+import {gardens} from './gardens.js'
 import {SIZE,HALF,GRID,dist,dist2,at,add,rect,normal,random,hash,dir,width,tileKey,tileAt,tile,centerBox,pad,hits,inside,contains,inShape,water,surface,segments,street,lerp,clamp,noise,nearest,segDist2} from './geo.js'
 
 function representation(f) {
@@ -129,6 +130,7 @@ class Sector {
         siteFeature(this,f)
       }
     }
+    gardens(this)
     vegetation(this)
     const r=random(hash(this.key,this.seed))
     const population=this.rooms.length

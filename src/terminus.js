@@ -1,3 +1,4 @@
+import {poster} from './frontage.js'
 import {T} from './mesh.js'
 import {at,add,sub,unit,normal,dot,dist2,nearest,TAU,basis,inShape,rect} from './geo.js'
 
@@ -169,6 +170,10 @@ function metro(tile,p,u,y,f){
     box(.82*s,.8,1.087,.275,.112,.75,steel)
     box(.82*s,.68,1.201,.16,.024,.158,0x93e7bc,T.light,n)
     tile.solid(q(.82*s,.81),q(.82*s,.81),y,1.17,null,.186)
+  }
+  for(const s of [-1,1]){
+    poster(m,q(s*.612,2.325),u,y+.705,.913,s===1?2:3,-1)
+    poster(m,q(s*.612,3.371),u,y+.705,.913,s===1?1:0)
   }
   tile.obstacle(q(0,1.68),u,w,3.15,y,3.13)
   tile.lights.push({p:q(0,.12),y:y+2.07,kind:'lamp'})

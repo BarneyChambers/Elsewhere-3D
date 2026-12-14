@@ -1,3 +1,4 @@
+import {poster} from './frontage.js'
 import {Batch,T} from './mesh.js'
 import {onStair,stairMesh,reserved,inWell} from './stairs.js'
 import {furniture} from './furnishings.js'
@@ -227,8 +228,15 @@ function lining(m,room,r){
     }
     if(len>1.7&&wall.holes.length===0){
       const point=p(len*.5,.162)
-      m.box(point,y+1.08,1.12,.82,.09,0x584330,T.wood,u)
-      m.panel(p(len*.5,.212),u,y+1.13,1.02,.72,0xe1cfaa,T.paper)
+      const theme=hash(room.id+'/'+a.join('/'))%9
+      if(theme<4){
+        m.box(point,y+.831,.92,1.335,.09,0x532d1d,T.wood,u)
+        m.box(point,y+.863,.856,1.266,.103,0xd59250,T.metal,u)
+        poster(m,p(len*.5,.22),u,y+.893,.804,theme,dot(inward,normal(u))>0?1:-1,0xead0b4)
+      }else{
+        m.box(point,y+1.08,1.12,.82,.09,0x584330,T.wood,u)
+        m.panel(p(len*.5,.212),u,y+1.13,1.02,.72,0xe1cfaa,T.paper)
+      }
     }
   }
 }

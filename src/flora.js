@@ -112,6 +112,10 @@ export function vegetation(tile,treesOnly=null){
     // select a tree before doing the footprint and segment tests.
     const v=treesOnly?r():undefined
     if(treesOnly&&v>=.22)continue
+    if(tile.yardSpace?.some(([c,w,d,u])=>{
+      const dx=p[0]-c[0],dz=p[1]-c[1]
+      return Math.abs(dx*u[0]+dz*u[1])<=w+.3&&Math.abs(dz*u[0]-dx*u[1])<=d+.3
+    }))continue
     if(tile.stations.some(f=>dist2(f.p[0],p)<4.1**2))continue
     if(occupied.some(f=>inShape(p,f))||paths.some(([a,b,rr])=>segDist2(p,a,b)<rr))continue
     let kind=env.biome

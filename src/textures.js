@@ -108,13 +108,16 @@ function grime(c,r){
     c.beginPath();c.ellipse(256+Math.cos(angle)*rad,256+Math.sin(angle)*rad,s,s*r(.3,1.45),angle,0,TAU);c.fill()
   }
 }
-const layers=['brick','tarmac','concrete','paving','gravel','metal','wood','roof','bark','cloth','grass','road','slab','plaster','branch','windows',weedPatch,ivy,litter,notice,knit,plaid,door,'windows',grime]
+const layers=['brick','tarmac','concrete','paving','gravel','metal','wood','roof','bark','cloth','grass','road','slab','plaster','branch','windows',weedPatch,ivy,litter,notice,knit,plaid,door,'windows',grime,'poster','clay','siding','tar']
 export async function loadTextures(){
   const size=768,bytes=size*size*4,r=random(16476)
   const data=new Uint8Array(bytes*layers.length)
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=size
   const c=canvas.getContext('2d',{willReadFrequently:true})
+  // Also preload the sign faces on a direct benchmark or shared link,
+  // where the front page may not have used these typefaces yet.
+  const fonts=Promise.allSettled(['32px Bill','28px Slab'].map(f=>document.fonts.load(f)))
   const images=new Map()
   await Promise.all([...new Set(layers.filter(n=>typeof n==='string'))].map(async n=>{
     const img=new Image()
@@ -122,6 +125,7 @@ export async function loadTextures(){
     await img.decode();images.set(n,img)
   }))
   c.imageSmoothingQuality='high'
+  await fonts
   for(let index=0;index<layers.length;index++){
     const f=layers[index]
     // Canvas draws downwards, WebGL UVs run upwards.
@@ -163,8 +167,8 @@ export function makeLabels(labels){
     ctx.beginPath();ctx.rect(0,0,width,48);ctx.clip()
     ctx.fillStyle='#'+color.toString(16).padStart(6,'0')
     ctx.fillRect(0,0,width,48)
-    const accent=style===1||style===3?'#e3c891':'#efe6cd'
-    const face=style===1?'bold 32px Georgia, serif':style===3?'italic bold 33px Georgia, serif':style===4?'900 32px Impact, sans-serif':'bold 30px Arial, sans-serif'
+    const accent=style===1||style===3?'#ffcb65':'#fff0c9'
+    const face=style===1?'27px Slab, Georgia, serif':style===3?'italic bold 33px Georgia, serif':style===4?'43px Bill, Impact, sans-serif':style===2?'38px Bill, Impact, sans-serif':'bold 30px Arial, sans-serif'
     const title=style===3||style===1?text:text.toUpperCase()
     ctx.font=face;ctx.textAlign='center';ctx.textBaseline='middle'
     const padding=style?Math.min(17,width*.12):3

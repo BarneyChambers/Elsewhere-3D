@@ -1,3 +1,4 @@
+import {poster} from './frontage.js'
 import { T } from './mesh.js'
 import { tree,bush,weeds,rock } from './flora.js'
 import { at,add,sub,unit,dir,dist,dist2,normal,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading } from './geo.js'
@@ -74,6 +75,13 @@ export function stop(tile,p,u,f){
   for(const s of [-1,1])m.pole(add(add(b,u,s*1.31),v,.53),y,2.36,.065,0x364840,T.metal)
   m.box(b,y+2.35,3.01,.134,1.62,0x384639,T.metal,u,true)
   m.panel(add(b,v,.54),u,y+.16,2.64,2.14,0x465e5d,T.glass)
+  const fare=hash(f.id+'/ticket',tile.seed)%4
+  for(const sign of [-1,1]){
+    const side=add(add(b,v,.54),u,sign*.642)
+    m.box(side,y+.263,1.092,1.597,.047,0x142929,T.metal,u,true)
+    for(const s of [-1,1])poster(m,add(side,v,s*.029),u,y+.291,1.023,(fare+(sign===1?1:0))%4,s)
+  }
+  tile.near.box(b,y+2.307,1.74,.045,.121,0xffcf84,T.light,u,true)
   const bag=add(b,u,1.253),base=tile.h(bag)
   tile.loot(f.id+'/lost',bag,base+.23,'bag','Abandoned bag')
   tile.near.box(bag,base+.015,.524,.319,.374,0x5f6047,T.cloth,u)

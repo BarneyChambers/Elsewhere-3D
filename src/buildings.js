@@ -1,16 +1,18 @@
+import {decoration,dressWindow,poster} from './frontage.js'
+import {domestic} from './plots.js'
 import {fitStairs,stairBarriers,wellOpening} from './stairs.js'
 import {planRoom,wallPanels} from './interior.js'
-import {T,plus} from './mesh.js'
+import {T,faceNormal} from './mesh.js'
 import {add,dist,scale,at,unit,normal,sub,dot,area,centroid,rect,contains,inShape,clamp,segDist2,nearest,random,hash,middle,roofHeight,basis,dir,TAU} from './geo.js'
 
-const trim=[0xd7c7a8,0x86928a,0xc3bbb0,0x686e68,0x8c8074,0xddd9c3]
-const shopColors=[0x68382d,0x364d46,0x3c515a,0x49382c,0x50503a,0x783731,0x293b3e]
+const trim=[0xeac697,0xb6c5af,0xe4dbbf,0x688080,0xceb793,0xe3ddc2]
+const shopColors=[0x8e241b,0x19555b,0x183b5a,0x7c3824,0x40613c,0xb0391c,0x1d3645]
 const wallTypes={
   brick:[T.brick,[0xae766a,0x9c5743,0xc28965,0x906455,0xb4a58b,0x825850]],
   stone:[T.brick,[0xa59d8d,0x847f75,0xb4aa98]],
-  wood:[T.wood,[0x6f7d72,0x827365,0x92716a,0x587178,0xb3ad98]],
+  wood:[T.siding,[0xa23f2a,0x4d7674,0xc4873d,0xcbb698,0x477980,0x968063,0xbb6346,0xd5ba85,0xe2d4ad,0x68948a,0x617284,0x4d614a]],
   concrete:[T.slab,[0x858883,0x9b9c91,0x9a8d76,0xb9ae99,0x807b73]],
-  plaster:[T.plaster,[0xaca496,0xcaab85,0xbb977e,0xb2b2a7,0xb2ad90,0xaaa596,0x9c7662]],
+  plaster:[T.plaster,[0xe3c69e,0xd89c51,0xc7765a,0x9bbdb5,0xb7b481,0xc5ad9b,0xbf6441]],
   metal:[T.rust,[0x636968,0x8a8a83,0x586067]]
 }
 function profile(t,r){
@@ -115,8 +117,8 @@ export function lootType(t){
 }
 function roof(tile,f,y,center,u,w,r,style){
   const m=tile.base, t=f.tags,ps=f.p,shape=t['roof:shape']||'flat',kind=t['roof:material']
-  const c=kind==='roof_tiles'?r.pick([0x914f37,0x80442d,0x874737]):r.pick([0x484e53,0x4c5152,0x363f45,0x514a45])
-  const tex=kind==='metal'?T.rust:T.roof
+  const c=kind==='roof_tiles'?r.pick([0xd8824c,0xe5885b,0xc86832,0xa95d46]):r.pick([0x3f5b65,0x76493d,0x2c434c,0x6e6255,0x3c6866,0x76332a])
+  const tex=kind==='metal'?T.seam:kind==='roof_tiles'?T.clay:T.roof
   if(shape==='flat'||f.holes?.length||style.industrial||!contains(center,ps)){
     m.poly(ps,y,c,T.concrete,f.holes)
     if(w>6&&r()<.65&&contains(center,ps)){
@@ -126,13 +128,37 @@ function roof(tile,f,y,center,u,w,r,style){
   }else{
     const rise=clamp(w*.25,1.12,3.25)
     if(ps.length===4&&['gabled','half-hipped','hipped'].includes(shape)){
-      const a=ps[0],b=ps[1],c0=ps[2],d=ps[3],v=unit(sub(b,a)),inset=shape==='gabled'?0:shape==='hipped'?w*.25:w*.12
+      const a=ps[0],b=ps[1],c0=ps[2],d=ps[3],v=unit(sub(b,a))
+      const span=dist(a,b),depth=dist(a,d)
+      const inset=shape==='gabled'?0:span*(shape==='hipped'?.25:.12)
       const l=at(add(middle(a,d),v,inset),y+rise),h=at(add(middle(b,c0),v,-inset),y+rise)
-      m.quad(at(a,y),at(b,y),h,l,c,tex,w/3,dist(a,d)/5)
-      m.quad(at(c0,y),at(d,y),l,h,c,tex,w/3,dist(a,d)/5)
-      m.tri(at(d,y),at(a,y),l,inset?c:style.c,inset?tex:style.tex,dist(a,d)/3,1)
-      m.tri(at(b,y),at(c0,y),h,inset?c:style.c,inset?tex:style.tex,dist(b,c0)/3,1)
-      m.beam(l,h,.1,c,tex,5)
+      const tw=tex===T.clay?3.69:3.18,th=tex===T.clay?2.81:2.56
+      const slope=Math.hypot(rise,depth*.5)/th
+      // Shorten the UVs on the ridge of a hip. Every course then keeps
+      // its true size as the roof narrows towards the top.
+      const facet=(a,b,p,q)=>{
+        const i=m.n,n=faceNormal(at(a,y),at(b,y),p)
+        m.vertex(at(a,y),n,0,0,tex,c);m.vertex(at(b,y),n,span/tw,0,tex,c)
+        m.vertex(p,n,(span-inset)/tw,slope,tex,c);m.vertex(q,n,inset/tw,slope,tex,c)
+        m.indices.push(i,i+1,i+2,i,i+2,i+3)
+      }
+      facet(a,b,h,l);facet(c0,d,l,h)
+      const sh=inset?Math.hypot(rise,inset)/th:rise/2.55
+      m.tri(at(d,y),at(a,y),l,inset?c:style.c,inset?tex:style.tex,depth/(inset?tw:2.55),sh)
+      m.tri(at(b,y),at(c0,y),h,inset?c:style.c,inset?tex:style.tex,dist(b,c0)/(inset?tw:2.55),sh)
+      for(const [p,q] of [[at(d,y),l],[at(a,y),l],[at(b,y),h],[at(c0,y),h]]){
+        m.beam(p,q,inset?.081:.122,inset?scale(c,1.21):style.trim,inset?T.metal:T.wood,4)
+      }
+      m.beam(l,h,.121,scale(c,1.24),T.metal,5)
+      if(!inset&&depth>4&&rise>1.35){
+        for(const [side,side2] of [[a,d],[c0,b]]){
+          const axis=unit(sub(side2,side)),p=middle(side,side2)
+          const out=unit(sub(p,center))
+          const base=y+rise*.27
+          tile.near.panel(add(p,out,.064),axis,base,.941,.546,style.trim,T.wood)
+          tile.near.panel(add(p,out,.075),axis,base+.07,.817,.406,0x434841,T.louver)
+        }
+      }
     }else{
       for(let i=0;i<ps.length;i++){
         const a=ps[i],b=ps[(i+1)%ps.length]
@@ -174,7 +200,8 @@ export function building(tile,f){
   const top=y+height,dy=height/levels
   const m=tile.base,n=tile.near
   const c=style.c,trimColor=style.trim,storeColor=r.pick(shopColors)
-  const frame=style.noble?0xd0c1a7:trimColor
+  const decor=decoration(f,tile.seed),home=!store&&domestic.has(t.building)
+  const frame=style.noble?0xe4cfa3:home?decor.paint:trimColor
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
   tile.rooms.push(room)
@@ -233,16 +260,24 @@ export function building(tile,f){
         if(store){
           storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,storeColor)
         }else{
-          cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
+          if(!home)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
           if(t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)
         }
-        if(r()<.55)n.panel(q(mid-dw*.5-.53,.069),u,y+1.1,.53,.77,0xffffff,T.paper)
+        if(r()<.55&&mid>dw*.5+.85){
+          if(store)poster(n,q(mid-dw*.5-.53,.177),u,y+1.1,.51,decor.ink,flip)
+          else if(!home||decor.stock)n.panel(q(mid-dw*.5-.61,.093),u,y+.844,.395,.55,0xffffff,T.paper)
+        }
       }else face(0,len)
       if(len<1.5){
         if(interior)m.wall(a,b,y,stairs?height:2.92,c,style.tex)
         continue
       }
-      cornice(m,add(p,out,.022),u,top-.21,len+.03,.23,.32,0x64605a,T.concrete)
+      cornice(m,add(p,out,.022),u,top-.226,len+.11,.249,.368,home?scale(frame,.72):0x645a4a,T.concrete)
+      if(home){
+        cornice(n,add(p,out,.133),u,top-.068,len+.272,.083,.205,frame,T.wood)
+        n.box(q(.056,.022),y+.024,.127,height-.194,.114,frame,T.wood,u)
+        n.box(q(len-.056,.022),y+.024,.127,height-.194,.114,frame,T.wood,u)
+      }
       if(levels>1)n.wall(q(0,.047),q(len,.047),y+dy-.085,.14,frame,T.concrete)
       const cols=clamp(Math.floor(len/(style.industrial?4.5:2.7)),1,28)
       for(let level=0;level<levels;level++){
@@ -256,7 +291,7 @@ export function building(tile,f){
           const base=y+level*dy+(retail?.45:.81)
           if(front&&level===0&&Math.abs(x-mid)<w*.5+dw*.5+.24)continue
           if(w<.66||base+h>top-.1)continue
-          const glassColor=r.pick([0xbdbebb,0x989b99,0xe2e1db,0xcbc3ba,0xa4b0af,0x909392])
+          const glassColor=(r.pick([0xbdbebb,0x989b99,0xe2e1db,0xcbc3ba,0xa4b0af,0x909392])&0xffff00)|decor.r.int(0,255)
           if(interior&&level===0){
             interior.holes.push({x,w,b:base-y,h})
             // The glass faces out. From inside, look through the real opening.
@@ -284,11 +319,18 @@ export function building(tile,f){
           if(level<3){
             n.box(q(x,.086),base-.099,w+.19,.105,.24,frame,T.slab,u,true)
             if(level===0||style.noble)n.box(q(x,.063),base+h,w+.15,.13,.17,frame,T.slab,u,true)
+            if(home)dressWindow(tile,decor,q,u,flip,x,dx,w,h,base,level,front,store,mid)
             if(level===0&&r()<(retail?.31:.19)){
               for(let j=0;j<r.int(2,5);j++){
                 const yy=base+.26+j*.33,tilt=r(-.26,.26)
                 n.quad(at(q(x-w*.58,.11),yy),at(q(x+w*.58,.11),yy+tilt),at(q(x+w*.58,.11),yy+tilt+.19),at(q(x-w*.58,.11),yy+.19),r.pick([0x8d7050,0x71593d,0x95755d]),T.wood,1,.13)
               }
+            }
+            else if(retail&&(decor.r()<.59||!decor.displayed)){
+              const idx=(decor.ink+(decor.displayed||0))%4
+              const wide=Math.min(.892,w*.46)
+              poster(n,q(x,.131),u,base+.71-wide*.75,wide,idx,flip,0xf7dab9)
+              decor.displayed=(decor.displayed||0)+1
             }
             if(level>0&&t.building==='apartments'&&r()<.27){
               n.box(q(x,.48),base-.64,w+.65,.15,1,0x86837b,T.concrete,u,true)

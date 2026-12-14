@@ -383,6 +383,7 @@ varying vec2 st;
 void main(){
  if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44)discard;
  if((matID==14||matID==16||matID==17)&&texture(book,vec3(st,float(matID))).a<.44)discard;
+ if(matID==51&&abs(fract(st.x)-.5)>.36)discard;
  gl_FragColor=vec4(1.);
 }
 `
@@ -525,7 +526,9 @@ void main(){
  if(m==4||m==15||m==14){
    vec3 coarse=tex(11,uv*.051);
    vec3 fine=tex(1,uv*.39);
-   albedo=vec3(.26,.267,.255)*(.31+1.21*coarse.r+fine.g*1.03);
+   vec3 tar=tex(28,uv*.194+coarse.gb*.057);
+   albedo=mix(vec3(.23,.241,.259),tar,.64)*(.30+1.39*coarse.r+fine.g*.85);
+   albedo*=.844+.265*noise2(uv*.58);
    if(m==15)albedo*=1.15;
    if(m==14)albedo=tex(4,uv*.64)*.76;
    float pool=noise2(uv*.23)*.49+noise2(uv*.69)*.21+noise2(uv*1.85)*.17+grit*.5+fine.g*.12;
@@ -656,6 +659,56 @@ void main(){
      n=normalize(vec3(n.x,abs(n.y)+.26,n.z));
      ao=.68+.38*st.y;
    }
+ }else if(m==51){
+   float x=abs(fract(st.x)-.5);
+   float slat=hash2(vec2(floor(st.x),floor(vp.y*.14)));
+   float point=1.-abs(fract(st.x)-.5)*.22;
+   if(x>.357||st.y>point-slat*.034)discard;
+   float chip=tex(13,st*vec2(.27,1.3)).g;
+   vec3 timber=tex(6,vec2(st.y,st.x*.19));
+   float flake=smoothstep(.35,.61,chip+slat*.24);
+   albedo=mix(timber*vec3(.83,.692,.48),albedo*(.92+slat*.15),flake)*(.59+timber.g*.78);
+   albedo*=.74+.25*smoothstep(-.23,.03,fract(st.x)-.39);
+   ao*=.58+.42*smoothstep(.05,.49,st.y);
+ }else if(m==52){
+   vec2 coords=vec2(worldXZ.x+worldXZ.y*.57,vp.y-worldXZ.x*.13+worldXZ.y*.23);
+   vec3 hedge=texture(book,vec3(st*vec2(.92,1.41),14.)).rgb;
+   float leaf=noise2(coords*11.)*.46+noise2(coords*24.)*.28+.26*hedge.g;
+   if(n.y<.65&&leaf<.163)discard;
+   albedo*=.37+leaf*1.09;
+   ao*=.71+max(n.y,0.)*.33;
+   foliage=true;
+ }else if(m==53){
+   // Portrait sheets share a single 2x2 print plate, including the posters
+   // inside rooms. Keep the letters readable even in shadow.
+   vec3 ink=tex(25,st);
+   albedo*=ink;
+   emissive=.62+.51*day+.131*shadow;
+ }else if(m==55){
+   vec3 tile=tex(26,st);
+   float shade=tex(12,worldXZ*.061).g;
+   albedo*=mix(tile,vec3(tile.r*.917),.078)*vec3(1.28,2.52,3.43)*(.697+shade*.43);
+   spec=.069+wet*.29;
+ }else if(m==56){
+   vec3 plank=tex(27,st*.786);
+   float wear=tex(13,st*vec2(.263,.518)).r;
+   float knots=smoothstep(.143,.36,plank.r-plank.b);
+   albedo=mix(albedo,vec3(.732,.457,.271),knots*.55);
+   albedo*=(.72+.506*wear)*(.135+plank.g*1.03);
+ }else if(m==57){
+   float t=st.x*7.7,seam=abs(fract(t)-.5);
+   float w=min(.237,fwidth(t)*.33);
+   float fold=1.-smoothstep(.014-w,.042+w,seam);
+   float rib=(1.-smoothstep(.084-w,.091+w,seam))*(1.-fold);
+   float oil=tex(5,st*vec2(.828,.176)).r;
+   float streak=tex(12,st*vec2(1.62,.211)).g;
+   albedo*=.451+.743*oil+streak*.514+fold*.47-rib*.33;
+   spec=.139+.18*wet;shine=.092;
+ }else if(m==54){
+   float edge=min(st.x,1.-st.x);
+   float board=smoothstep(.074,.093,edge)*smoothstep(.044,.052,min(st.y,1.-st.y));
+   float lip=smoothstep(.1,.98,fract(st.y*22.));
+   albedo*=mix(1.,.41+lip*.61,board)*(.73+.68*tex(6,st).g);
  }else if(m==50){
    vec3 a=abs(n);
    vec3 blend=pow(a,vec3(3.2));
@@ -707,37 +760,57 @@ void main(){
    bool openRoom=m==38||m==39;
    bool shop=m==23||m==39;
    float edge=min(min(st.x,1.-st.x),min(st.y,1.-st.y));
-   float seed=hash2(floor(vc.xy*255.));
-   vec2 z=vec2(step(.44,seed),shop?0.:1.);
-   vec3 old=tex(15,clamp(st,.01,.99)*.5+z*.5);
-   float glancing=1.-sat(-dot(n,ray));
+   // Each frame has a constant tint. A second layer slides behind the
+   // glazing, so the curtains and reflections move at different depths.
+   float seed=hash2(floor(vc.xy*255.+.5))+vc.b*3.239;
+   seed=fract(seed);
+   vec2 quadrant=vec2(step(.44,seed),shop?0.:1.);
+   vec3 old=tex(15,clamp(st,.013,.987)*.5+quadrant*.5);
    vec3 rr=reflect(ray,n);
    vec2 away=vec2(dot(rr,vec3(n.z,0.,-n.x)),rr.y);
-   vec2 interior=st-(.19+seed*.17)*away;
-   float blinds=1.-smoothstep(.006,.038,abs(fract(interior.y*18.)-.5)*.095);
-   float fill=step(.6,seed)*step(.4+seed*.23,interior.y);
-   vec3 room=vec3(.17,.203,.203)*(.34+interior.y*.52+seed*.45);
-   room+=vec3(.28,.242,.183)*fill*(.51+blinds*.38);
-   vec3 glass=mix(room,old,.47);
+   vec2 roomUV=st-(.096+seed*.091)*away;
    float dirt=tex(2,st*vec2(1.86,.4)+seed).r;
-   float tint=clamp(.12+glancing*.57+st.y*.13+wet*.06,.08,.77);
-   vec3 glow=mix(horizon*.54,skyBase(rr),smoothstep(-.12,.36,rr.y));
-   glow*=.54+.56*smoothstep(-.11,.07,rr.y+noise2(away*vec2(19.,3.))*.14);
+   float aa=min(.025,.45*fwidth(st.x));
+   float frame=1.-smoothstep(.02-aa,.032+aa,edge);
+   float sash=shop?.009:.016;
    float crossbar=min(abs(st.x-.5),abs(st.y-.61));
-   float sash=shop?.012:.018;
-   float clear=smoothstep(.016,.027,edge)*smoothstep(sash*.47,sash,crossbar);
-   float dirtEdge=(1.-smoothstep(.0,.14,edge))*.28+dirt*.21;
-   if(openRoom){
-     float fade=quality==0?smoothstep(7.,12.,d):smoothstep(12.,19.5,d);
-     opacity=mix(.12+dirtEdge+tint*.83,1.,fade);
-     opacity=mix(1.,min(opacity,1.),clear);
-     glass=mix(vec3(.183,.24,.243)+dirt*.12,glass,fade);
+   if(!shop&&seed<.42)crossbar=min(crossbar,abs(abs(st.x-.5)-.25)*1.64);
+   float clear=(1.-frame)*smoothstep(sash*.64-aa,sash+aa,crossbar);
+   float value=roomUV.y;
+   vec3 room=mix(vec3(.064,.123,.161),vec3(.317,.364,.329),sat(value*.75+seed*.29));
+   if(seed<.67&&!shop){
+     float w=.147+seed*.29+.255*pow(abs(value-.362),1.52);
+     float x=min(roomUV.x,1.-roomUV.x);
+     float fold=.78+.225*sin(51.*roomUV.x+seed*9.+value*.94);
+     vec3 silk=mix(vec3(.988,.71,.409),vec3(.978,.897,.742),step(.22,seed));
+     room=mix(room,silk*fold,.88*(1.-smoothstep(w-.014,w+.018,x)));
+   }else if(seed>.61){
+     float blinds=smoothstep(.073,.935,fract(value*19.24));
+     room=mix(room,vec3(.853,.707,.479)*(.62+blinds*.44),smoothstep(.247+.31*seed,.277+.31*seed,value));
    }
-   albedo=vc*mix(vec3(.196,.19,.166)*(.56+dirt),glass,clear);
+   vec3 glass=mix(room,old,.33);
+   float glancing=1.-sat(-dot(n,ray));
+   float tint=clamp(.15+glancing*.39+st.y*.19+wet*.06,.14,.72);
+   vec3 glow=mix(vec3(.155,.278,.315)*(.41+.59*day),skyBase(rr),smoothstep(-.17,.34,rr.y));
+   glow*=.55+.52*smoothstep(-.12,.28,rr.y+noise2(away*vec2(15.,4.))*.21);
+   float dirtEdge=(1.-smoothstep(.0,.14,edge))*.28+dirt*.169;
+   float fade=1.;
+   if(openRoom){
+     fade=quality==0?smoothstep(7.,12.,d):smoothstep(12.,19.5,d);
+     opacity=mix(.085+dirtEdge+tint*.63,1.,fade);
+     opacity=mix(1.,min(opacity,1.),clear);
+     glass=mix(vec3(.192,.263,.283)+dirt*.12,glass,fade);
+   }
+   vec3 casing=mix(vec3(.884,.739,.532),vec3(.95,.898,.79),seed)*(.59+dirt*.63);
+   albedo=mix(casing,glass*(.78+vc.r*.354),clear);
    reflectivity=clear*tint;
    reflections=glow;
-   spec=.49*clear;
-   shine=.17+st.y*.23;
+   spec=.49*clear;shine=(.19+st.y*.28)*clear;
+   if(seed>.882&&clear>.01){
+     float lamp=(1.-day)*fade*clear;
+     reflectivity+=lamp*.422;
+     reflections=mix(reflections,vec3(1.,.471,.124)*(.51+room.r),lamp);
+   }
  }else if(m==19){
    albedo*=tex(m,gl_FrontFacing?st:vec2(1.-st.x,st.y));
  }else if(m==22||m==21||m==20){
@@ -862,7 +935,7 @@ void main(){
     albedo*=1.-faceFront*.69*(1.-smoothstep(.007,.031,ring));
     float reflectEye=1.-smoothstep(.003,.008,ring);
     albedo+=vec3(1.,.92,.45)*reflectEye*faceFront;
-    emissive=reflectEye*faceFront*2.32;
+    if(reflectEye*faceFront>.41)emissive=1.32+reflectEye*faceFront;
     albedo*=.77+grime*.42;
    #endif
    albedo*=.7+.3*smoothstep(.0,.58,rest.y);
@@ -931,7 +1004,7 @@ void main(){
   float icy=m==8?1.:powder;
   float gritCleared=m==4||m==14||m==15||m==3?.42:0.;
  #else
-  bool canSettle=m==50||m==7||m==14||m==16||m==8;
+  bool canSettle=m==50||m==55||m==57||m==7||m==14||m==16||m==8;
   float icy=powder;
   float gritCleared=0.;
  #endif
@@ -1152,7 +1225,7 @@ void main(){
  float vignette=dot(offset,offset);
  if(portraitLens.y>.001)c=lens(c,center,j);
  float mono=luma(c);
- // Short, directional bristle marks. Use a depth rejection at the edge
+ // Short, directional bristle marks. Use a contrast test at the edge
  // of objects, so foliage, lettering and eye highlights remain distinct.
  vec2 paper=gl_FragCoord.xy;
  vec2 brush=mat2(.907,.422,-.422,.907)*paper;

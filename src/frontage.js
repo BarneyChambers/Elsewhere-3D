@@ -1,0 +1,114 @@
+import {T} from './mesh.js'
+import {at,hash,random,scale,clamp} from './geo.js'
+
+// Printed sheets are on one atlas. The axis always reads left to right
+// from the public side, even on a footprint wound the other way round.
+export function poster(mesh,p,u,y,w,index,face=1,color=0xffffff){
+  const v=face===1?u:[-u[0],-u[1]]
+  mesh.panel(p,v,y,w,w*1.5,color,T.bill,.496,.496,.002+(index%2)*.5,index<2?.502:.002)
+}
+
+const shutters=[0x185454,0x893028,0x25444f,0x335865,0x546343,0xb93625,0xc28d3c,0x2c473e]
+const plinth=[0xe3c799,0xf2dfb8,0xe3d8bb,0xc8cfb7,0xd9bf92]
+export function decoration(f,seed){
+  const r=random(hash(f.id+'/colour',seed))
+  return {stain:r.pick(shutters),paint:r.pick(plinth),shutters:r()<.699,box:r()<.194,ink:r.int(0,3),
+    stock:r()<.37,r:random(hash(f.id+'/trim',seed))}
+}
+
+// Flat slats are resolved in the material, with full-depth projecting
+// boards at close range. A separate random stream preserves all openings.
+export function dressWindow(tile,o,q,u,flip,x,dx,w,h,base,level,front,store,mid){
+  const {paint,stain,r}=o,n=tile.near,m=tile.base
+  const clearance=(dx-w)/2-.124
+  if(level<4&&o.shutters&&clearance>.258){
+    const board=Math.min(w*.36,clearance)
+    for(const s of [-1,1]){
+      const edge=x+s*(w*.5+.102),cx=edge+s*board*.5
+      if(front&&!level&&Math.abs(cx-mid)<1.109+board*.5)continue
+      const lost=r()<.048
+      if(lost)continue
+      m.panel(q(cx,.082),u,base,board,h,scale(stain,r(.873,1.177)),T.louver)
+      if(!level){
+        n.wall(q(edge,.004),q(edge,.082),base,h,scale(stain,.64),T.wood)
+        n.wall(q(edge+s*board,.082),q(edge+s*board,.009),base,h,scale(stain,.91),T.wood)
+        for(const z of [.128,h-.155])n.box(q(edge+s*.039,.099),base+z,.125,.033,.027,0x293331,T.metal,u)
+      }
+    }
+  }
+  if(level<3)n.panel(q(x,.13),u,base+h-.01,w+.19,.081,paint,T.wood,.57,.033)
+  if(o.box&&level<2&&!store&&w>1.18&&r()<.49&&(!front||level||Math.abs(mid-x)>w+1.5)){
+    const p=q(x,.327)
+    tile.prop('planter',p,flip===1?[-u[0],-u[1]]:u,base-.344,0xc5b79a)
+    for(const s of [-.41,.41])n.box(q(x+s,.21),base-.408,.07,.078,.457,scale(stain,.73),T.metal,u)
+  }
+}
+
+export function portico(tile,g,d){
+  const {f,q,u,front,aim,corridor}=g,y=d.y
+  const {stain,paint}=decoration(f,tile.seed)
+  const r=random(hash(f.id+'/portico',tile.seed)),n=tile.near,m=tile.base
+  const clearance=Math.min(g.right,-g.left)
+  if(clearance<1.18)return
+  const long=r()<.49&&clearance>2.45
+  const half=long?Math.min(clearance-.27,r(2.2,4.29)):Math.min(clearance-.079,r(1.33,2.24))
+  const depth=Math.min(r(1.21,2.21),front-.48)
+  const point=(x,z,h)=>at(q(x,z),y+h)
+  const corner=half-.224
+  const posts=depth>=1.04&&corner>corridor+.06&&[-1,1].every(s=>{
+    const p=q(s*corner,depth-.174)
+    return g.clear(p,.22)&&Math.abs(tile.h(p)-y)<.32&&Math.abs(s*corner-aim*depth)>corridor
+  })
+  const tall=posts&&!long&&r()<.68
+  const deep=posts?depth:clamp(depth,.52,.945)
+  const timber=scale(stain,.75)
+  const roof=r.pick([0x37494c,0x665449,0x95372a,0x3b686c,0x323e53])
+  const h=2.532
+  if(posts){
+    // Keep the walkable top level with the floor, with a low stone lip.
+    m.box(q(0,deep*.5),y-.271,half*2-.12,.274,deep,0xad9275,T.wood,u)
+    n.box(q(0,deep),y-.17,half*2-.1,.157,.154,timber,T.wood,u)
+    for(const s of [-1,1]){
+      const x=s*corner,z=deep-.174,p=q(x,z)
+      m.box(p,y-.06,.133,h+.106,.137,paint,T.wood,u)
+      m.box(p,y-.117,.257,.832,.256,stain,T.wood,u)
+      for(const lift of [.047,.72,h-.176,h-.104])n.box(p,y+lift,.286,.068,.297,paint,T.wood,u)
+      n.beam(point(x,z,h-.573),point(x-s*.46,z,h-.042),.062,paint,T.wood,4)
+      n.beam(point(x,z,h-.573),point(x,z-.498,h-.042),.062,paint,T.wood,4)
+      tile.solid(p,p,y-.1,h+.1,null,.135)
+      tile.solids.at(-1).garden=true
+      tile.yardSpace.push([p,.19,.19,u])
+    }
+    tile.shadows.push([q(0,deep*.53),half+.37,deep*.84,Math.atan2(u[1],u[0])])
+  }else{
+    for(const s of [-1,1])n.beam(point(s*corner,.05,h-.41),point(s*corner,deep-.04,h-.05),.042,stain,T.wood,4)
+  }
+  m.box(q(0,deep*.51),y+h-.098,half*2,.124,deep*1.016,paint,T.wood,u,true)
+  n.box(q(0,deep+.016),y+h-.071,half*2+.036,.033,.071,stain,T.wood,u)
+  if(tall){
+    const crest=2.99,a=point(-half,deep,h),b=point(half,deep,h),c=point(0,deep,crest)
+    m.tri(a,b,c,stain,T.siding,half*.8,.16)
+    for(const s of [-1,1]){
+      const side=s*(half+.073)
+      m.quad(point(side,0,h),point(side,deep+.096,h),point(0,deep+.096,crest),point(0,0,crest),roof,T.seam,deep/3,half/3)
+      m.beam(point(side,deep+.089,h),point(0,deep+.089,crest),.067,paint,T.wood,4)
+    }
+    n.panel(q(0,deep+.006),u,y+h+.084,.64,.179,paint,T.louver)
+  }else{
+    m.quad(point(-half-.07,deep+.088,h),point(half+.07,deep+.088,h),point(half+.07,.0,h+.341),
+      point(-half-.07,0,h+.341),roof,T.seam,half*.733,deep/2)
+    for(const s of [-1,1]){
+      const x=s*half
+      m.tri(point(x,deep,h),point(x,0,h),point(x,0,h+.341),stain,T.wood)
+      m.beam(point(x,deep+.044,h),point(x,0,h+.341),.049,paint,T.wood,4)
+    }
+  }
+  if(clearance>1.175){
+    const v=r()<.5?-1.038:1.038,p=q(v,.281)
+    n.box(q(v,.097),y+1.719,.088,.317,.179,timber,T.metal,u)
+    n.box(q(v,.185),y+2.011,.064,.054,.262,0x534333,T.metal,u)
+    n.pole(p,y+1.677,.274,.079,r()<.59?0xffca70:0xa2764c,T.light,6,.103)
+    n.pole(p,y+1.928,.093,.148,timber,T.metal,6,.043)
+    n.pole(p,y+1.626,.063,.038,timber,T.metal,6,.111)
+  }
+}
