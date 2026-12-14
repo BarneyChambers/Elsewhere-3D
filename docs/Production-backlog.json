@@ -1,0 +1,3692 @@
+[
+  {
+    "id": "PRD-01",
+    "category": "Product & scope",
+    "title": "Define the paid game's promise",
+    "status": "Decision",
+    "priority": "P0",
+    "phase": "Foundation",
+    "owner": "Game direction",
+    "evidence": "README.md describes a single-player prototype and src/panels.js#modes lists three modes.",
+    "gap": "The depth of a premium survival sandbox, the role of the atlas and what counts as a complete run have no approved launch brief in this tree.",
+    "acceptance": "Approve a player-facing one-page proposition, intended audience, three differentiators, exclusions and one observable success test per retained mode.",
+    "dependencies": [],
+    "scope": "Core"
+  },
+  {
+    "id": "PRD-02",
+    "category": "Product & scope",
+    "title": "Choose launch channel and supported platforms",
+    "status": "Decision",
+    "priority": "P0",
+    "phase": "Foundation",
+    "owner": "Publishing",
+    "evidence": "README.md requires desktop WebGL 2, keyboard and mouse. tools/serve.mjs binds a loopback server.",
+    "gap": "Which product a buyer gets, where it runs, whether it works offline and how access survives updates remain unconfirmed.",
+    "acceptance": "Record the sales channel, territories, languages, launch URLs or package types, offline expectations, browser families, input devices and explicit unsupported cases.",
+    "dependencies": [
+      "PRD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PRD-03",
+    "category": "Product & scope",
+    "title": "Confirm delivery capacity and authority",
+    "status": "Verify",
+    "priority": "P0",
+    "phase": "Foundation",
+    "owner": "Production",
+    "evidence": "package.json labels a private 0.2.0 package. The checkout contains no staffed production schedule.",
+    "gap": "Actual staffing, funding, external providers, contingency and decision rights are private unknowns.",
+    "acceptance": "Assign one accountable lead per discipline, agree milestones and resources, identify critical vacancies and reserve time for testing, rework, launch and support. Record the scope reduction if capacity is short.",
+    "dependencies": [
+      "PRD-01",
+      "PRD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PRD-04",
+    "category": "Product & scope",
+    "title": "Set gates and change control",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Foundation",
+    "owner": "Production",
+    "evidence": "README.md names development commands. No release gate matrix accompanies them.",
+    "gap": "Unbounded feature work can displace performance, content completion and compatibility fixes.",
+    "acceptance": "Name a gate owner and entry criteria for each phase. Track risks, dependencies, test evidence, deferred items and the person empowered to stop a release.",
+    "dependencies": [
+      "PRD-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PRD-05",
+    "category": "Product & scope",
+    "title": "Prove a representative paid-quality expedition",
+    "status": "Gap",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "Game direction",
+    "evidence": "src/game.js#activateRelay and src/company.js#settle support the signal and companion loop. docs/screens/horde.jpg shows a separate encounter.",
+    "gap": "Isolated features have no recorded end-to-end quality verdict from fresh players on representative hardware.",
+    "acceptance": "Play from a clean install through a settlement search, pursuit, shelter, broadcast, escort, journey and restored save. Pair it with a 250-actor stress run. Attach captures, timings, tester findings and an explicit go or rework decision.",
+    "dependencies": [
+      "PRD-04",
+      "SAV-01",
+      "MOD-01",
+      "PRF-02",
+      "ART-01",
+      "QA-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PRD-06",
+    "category": "Product & scope",
+    "title": "Budget content by meaningful choices",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Game design",
+    "evidence": "src/items.js#recipes and src/survival.js#use contain fixed catalogs and a short note loop.",
+    "gap": "Geographic size alone cannot establish sustained variety, pacing or value.",
+    "acceptance": "Define launch targets for time to agency, days survived, viable play styles, encounter variety and repeat play. Count decisions and repetition in blind sessions across urban and wilderness starts.",
+    "dependencies": [
+      "PRD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PRD-07",
+    "category": "Product & scope",
+    "title": "Keep connected features separately scoped",
+    "status": "Decision",
+    "priority": "P3",
+    "phase": "Foundation",
+    "owner": "Production",
+    "evidence": "README.md promises single-player and src/saves.js#Records stores local runs.",
+    "gap": "Co-op, public leaderboards, shared servers, monetized extras and social moderation would change the product and operating model.",
+    "acceptance": "Either explicitly exclude connected features or commission a separate design covering authority, synchronization, privacy, service costs, moderation, save compatibility and support. Do not block local play on it.",
+    "dependencies": [
+      "PRD-01"
+    ],
+    "scope": "Optional"
+  },
+  {
+    "id": "PRD-08",
+    "category": "Product & scope",
+    "title": "Bound early access or demo obligations",
+    "status": "Decision",
+    "priority": "P2",
+    "phase": "Foundation",
+    "owner": "Production",
+    "evidence": "package.json and README.md identify a prototype, with no public roadmap or demo commitment in this checkout.",
+    "gap": "A preview, festival build or paid early access requires distinct expectations if selected.",
+    "acceptance": "Before offering a preview, document feature limits, known issues, save transfer, expiry or ownership, feedback intake, update expectations and a tested route to the full product.",
+    "dependencies": [
+      "PRD-02"
+    ],
+    "scope": "Conditional"
+  },
+  {
+    "id": "CLR-01",
+    "category": "Rights & provenance",
+    "title": "Confirm ownership of both codebases",
+    "status": "Verify",
+    "priority": "P0",
+    "phase": "Foundation",
+    "owner": "Rights management",
+    "evidence": ".gitmodules pins Elsewhere and src/worker.js#createWorld embeds it. No top-level distribution licence was found in either tracked root.",
+    "gap": "Repository access and authorship alone do not document all permissions to sell, adapt or redistribute both codebases. Agreements outside Git are unknown.",
+    "acceptance": "Have the rights owner reconcile contributors and contracts for the game, pinned generator, viewer, tooling and branding. Retain a signed scope decision and resolve or replace contested components.",
+    "dependencies": [
+      "PRD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "CLR-02",
+    "category": "Rights & provenance",
+    "title": "Reconcile model and motion provenance",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "Rights management",
+    "evidence": "docs/Art.md documents Grab3D, Mint, Quaternius and KayKit sources including mirrors. docs/source-models.sha256 records source hashes.",
+    "gap": "The tracked links and hashes do not establish that review copies, upstream terms at acquisition and derivative mappings are retained externally.",
+    "acceptance": "Map every processed GLB and animation clip to its source file, creator, download record, dated terms, transformations and reviewer. Resolve mismatches and approve the final inventory.",
+    "dependencies": [
+      "CLR-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "CLR-03",
+    "category": "Rights & provenance",
+    "title": "Record illustrated and generated material history",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Production",
+    "evidence": "docs/Art.md records image-generation prompts, retired assets and Poly Haven references. tools/build.mjs#uiImages separates title and inventory art.",
+    "gap": "Final image versions, edits, provider records, external texture evidence and artwork used in marketing need one accountable inventory.",
+    "acceptance": "Trace all shipped textures, posters, portraits and promotional variants to dated inputs and processed hashes. Review visual similarities, retire rejected assets and record any applicable channel disclosures.",
+    "dependencies": [
+      "CLR-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "CLR-04",
+    "category": "Rights & provenance",
+    "title": "Audit dependency notices in the delivered artifact",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Beta",
+    "owner": "Release engineering",
+    "evidence": "tools/build.mjs#licenses includes fonts, Three.js and Earcut. Elsewhere/vendor and Elsewhere/tools/build.mjs contain separate notices.",
+    "gap": "The final embedded viewer, scripts, fonts and any release wrapper need a complete notice audit after bundling.",
+    "acceptance": "Generate a shipped-component inventory, compare each notice with the approved source text, review any transformations and verify credits and required notices remain accessible in each distributed artifact.",
+    "dependencies": [
+      "CLR-01",
+      "REL-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "CLR-05",
+    "category": "Rights & provenance",
+    "title": "Clear the name, likenesses and regional presentation",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Publishing",
+    "evidence": "assets/word.webp and docs/Art.md define the mark and cast. src/buildings.js#storefront uses generated names.",
+    "gap": "Product-name checks, likeness or voice releases and review of generated signs, brands and sensitive place types are not evidenced here.",
+    "acceptance": "Log reviewer decisions for the title, logos, portraits, trailer, representative shop names and regional sensitivities. Replace or approve flagged elements before public marketing.",
+    "dependencies": [
+      "PRD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "CLR-06",
+    "category": "Rights & provenance",
+    "title": "Reconcile player credits and contributors",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "Production",
+    "evidence": "src/panels.js#credits lists core sources. docs/Art.md gives more detailed asset credits.",
+    "gap": "Final departments, collaborators, language partners and any outsourced works may differ from the development credits.",
+    "acceptance": "Reconcile the approved contributor register with the in-game credits and storefront, confirm requested names and review the complete list in the shipping package offline.",
+    "dependencies": [
+      "CLR-02",
+      "CLR-03",
+      "CLR-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "REL-01",
+    "category": "Build & distribution",
+    "title": "Make clean builds repeatable",
+    "status": "Gap",
+    "priority": "P0",
+    "phase": "Foundation",
+    "owner": "Release engineering",
+    "evidence": "package.json defines Node 22 or newer, pnpm-lock.yaml pins packages and tools/build.mjs#compile invokes the submodule builder.",
+    "gap": "A supported toolchain, checkout recipe and reproducibility check have no automated evidence in the tracked tree.",
+    "acceptance": "Record exact Node and pnpm versions, restore both pinned revisions on two clean machines, install from the frozen lock and compare build hashes. Explain any variance and verify both trees stay clean.",
+    "dependencies": [
+      "PRD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "REL-02",
+    "category": "Build & distribution",
+    "title": "Identify every release artifact",
+    "status": "Gap",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "Release engineering",
+    "evidence": "src/hud.js#mainMenu hardcodes V 0.2.0. tools/build.mjs#compile chooses preview or release HTML and overwrites the target.",
+    "gap": "A filename and display version cannot uniquely identify a candidate, the generator or its assets.",
+    "acceptance": "Derive version, channel, game commit, generator ID, compatibility version, inventory digest and artifact hash from the build. Surface a copyable build ID and reconcile it against an archived manifest.",
+    "dependencies": [
+      "REL-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "REL-03",
+    "category": "Build & distribution",
+    "title": "Give buyers a tested first launch",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "Release engineering",
+    "evidence": "README.md documents development setup and a portable HTML file. tools/serve.mjs serves a developer origin.",
+    "gap": "Requiring the source checkout for normal use or changing origins between plays risks failed starts and missing saves.",
+    "acceptance": "On a fresh supported computer, start the purchased artifact without installing development tools, create a survivor, close it, reopen after an update and resume from the same documented storage location.",
+    "dependencies": [
+      "PRD-02",
+      "REL-02",
+      "SAV-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "REL-04",
+    "category": "Build & distribution",
+    "title": "Prepare hosted delivery and cache transitions",
+    "status": "Decision",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Release engineering",
+    "evidence": "tools/serve.mjs reads the full HTML per request and sets no-store. tools/build.mjs embeds the atlas, worker and assets.",
+    "gap": "Production hosting, version changes, embedded play permissions and network load are unverified if a web host is chosen.",
+    "acceptance": "On staging, exercise slow and interrupted transfers, stale cached pages, iframe restrictions, revalidation and rollback. Check origin stability, successful boot, response size and save continuity on the target host.",
+    "dependencies": [
+      "REL-03"
+    ],
+    "scope": "Conditional"
+  },
+  {
+    "id": "REL-05",
+    "category": "Build & distribution",
+    "title": "Prepare a packaged desktop build if selected",
+    "status": "Decision",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Platform engineering",
+    "evidence": "package.json scripts cover browser build, development, lint and tests. No installer project is tracked.",
+    "gap": "Native packaging introduces windowing, identity, updates, signing, removal and offline launch decisions.",
+    "acceptance": "For each selected platform, test a clean install, first run, display changes, offline restart, update, failure recovery and uninstall with save retention. Obtain the channel's required package approvals.",
+    "dependencies": [
+      "REL-03"
+    ],
+    "scope": "Conditional"
+  },
+  {
+    "id": "REL-06",
+    "category": "Build & distribution",
+    "title": "Rehearse promotion and rollback",
+    "status": "Gap",
+    "priority": "P0",
+    "phase": "Release",
+    "owner": "Release engineering",
+    "evidence": "tools/build.mjs writes through a .new file. No tracked release history or deployment runbook accompanies it.",
+    "gap": "Local atomic file replacement does not establish that a failed public update is recoverable.",
+    "acceptance": "Promote a hashed candidate to a private staging channel, publish a successor there, exercise rollback with old and upgraded saves and record timings, owner and recovery steps. Preserve all approved artifacts.",
+    "dependencies": [
+      "REL-03",
+      "SAV-04",
+      "QA-07"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "REL-07",
+    "category": "Build & distribution",
+    "title": "Verify offline and embedded behavior",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "src/files.js#compressed uses gzip streams and blob workers. src/map.js#Atlas uses an embedded document. README.md describes local saves.",
+    "gap": "Availability of workers, graphics, downloads, storage and full screen varies by supported launch surface.",
+    "acceptance": "Exercise each claimed surface with networking unavailable after acquisition, blocked pointer lock and denied full screen. Confirm a complete local run, map and save export or communicate the documented limitation before purchase.",
+    "dependencies": [
+      "REL-03",
+      "ENG-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "DAT-01",
+    "category": "Privacy & data",
+    "title": "Map the data actually handled",
+    "status": "Verify",
+    "priority": "P0",
+    "phase": "Foundation",
+    "owner": "Privacy lead",
+    "evidence": "src/saves.js#Records and src/main.js#optionKey store local state. src/map.js#Atlas transfers a progress snapshot to the embedded viewer.",
+    "gap": "The game, chosen host, storefront and support provider may each handle different data. No end-to-end inventory is present.",
+    "acceptance": "Trace local records, preferences, generated links, files, diagnostics, support submissions and any host logs. Record recipient, purpose, retention, disposal, operator and whether each leaves the device.",
+    "dependencies": [
+      "PRD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "DAT-02",
+    "category": "Privacy & data",
+    "title": "Align player notices with real behavior",
+    "status": "Gap",
+    "priority": "P0",
+    "phase": "Beta",
+    "owner": "Privacy lead",
+    "evidence": "README.md describes origin-specific saves. src/panels.js#settingsContent offers game options without a data explanation.",
+    "gap": "The notice, age audience, regional review and contact process for the chosen distribution are external unknowns.",
+    "acceptance": "Have the responsible reviewer compare the inventory to staging behavior and approve the relevant in-game and store notices. Test access to instructions for export, removal, questions and complaints.",
+    "dependencies": [
+      "DAT-01",
+      "SAV-08"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "DAT-03",
+    "category": "Privacy & data",
+    "title": "Make shared output predictable",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "UI engineering",
+    "evidence": "src/location.js#readLocation parses links. src/photo.js#Photo saves a seed-based name. src/main.js#export writes complete progress.",
+    "gap": "Players can mistake a shareable location for a full run or expose a seed they entered as personal text.",
+    "acceptance": "Preview the fields each share action includes. Verify a location contains only approved map or view state, no local path or unrelated query. Explain that exports contain progress and allow a neutral filename.",
+    "dependencies": [
+      "DAT-01",
+      "GEO-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "DAT-04",
+    "category": "Privacy & data",
+    "title": "Constrain optional crash and play analytics",
+    "status": "Decision",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Platform engineering",
+    "evidence": "src/main.js#test reports local benchmark statistics. No remote reporting configuration is tracked.",
+    "gap": "Remote analytics are not assumed. If adopted, event content, choice, reliability and deletion require review.",
+    "acceptance": "With collection disabled, test that play remains functional and no analytics events leave the device. For enabled builds verify approved fields, bounded offline queues, retention and removal on a test account.",
+    "dependencies": [
+      "DAT-01"
+    ],
+    "scope": "Conditional"
+  },
+  {
+    "id": "DAT-05",
+    "category": "Privacy & data",
+    "title": "Protect player-submitted reproductions",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "Support operations",
+    "evidence": "src/game.js#snapshot includes locations, log entries and a full survivor record. src/main.js#export downloads JSON.",
+    "gap": "Debugging a report need not expose a player's full save, personal seed or local paths to the support team.",
+    "acceptance": "Trial a minimal report using a synthetic seed, request a save only when needed, verify restricted internal access and removal after the documented period. Demonstrate a redacted public bug report.",
+    "dependencies": [
+      "DAT-01",
+      "OPS-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SAV-01",
+    "category": "Saves & continuity",
+    "title": "Restore export after recruiting a companion",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Foundation",
+    "owner": "Persistence engineering",
+    "evidence": "Reproduced at ac66084 and 0b28c92 with tests/company.test.mjs recruitment. src/partner.js#updatePartner writes an undefined foe and Elsewhere/src/saves.js#checkProgress rejects it.",
+    "gap": "A joined companion with no target prevents native export. The existing companion test converts through JSON before restoring, masking this difference.",
+    "acceptance": "Recruit, idle for 0.3 seconds, pass a structured clone of the raw snapshot through saveWorld and readWorldSave, then resume. Repeat with an active target, ride, downed partner and no companion. All exports must reopen.",
+    "dependencies": [],
+    "scope": "Core"
+  },
+  {
+    "id": "SAV-02",
+    "category": "Saves & continuity",
+    "title": "Validate survivor data before replacing an active run",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "Persistence engineering",
+    "evidence": "src/main.js#readWorldSave checks format, seed and finite coordinates. src/game.js#fields restores numerous nested records. Elsewhere/src/saves.js validates the outer envelope.",
+    "gap": "The inner 3D schema, reference integrity, range checks and unsupported-version behavior remain incomplete. An unrecognized progress version can open as Exploration.",
+    "acceptance": "Round-trip approved fixtures and reject malformed inventory, missing vehicles, invalid modes, bad dimensions and future formats with actionable feedback. Preserve existing slots and offer an explicit world-only option separately.",
+    "dependencies": [
+      "SAV-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SAV-03",
+    "category": "Saves & continuity",
+    "title": "Reconcile local checkpoints and the run catalogue",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "Persistence engineering",
+    "evidence": "src/main.js#save writes a synchronous checkpoint and independently calls src/saves.js#put. src/main.js#savedRun prefers the in-memory checkpoint for matching IDs.",
+    "gap": "A previously successful checkpoint can outrank newer IndexedDB data if later local writes fail. Save and quit has no durable completion indication.",
+    "acceptance": "Force each store to fail separately, then both. Reload after each attempt and select the newest confirmed revision. Show a durable warning and permit export before leaving when neither store succeeds.",
+    "dependencies": [
+      "SAV-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SAV-04",
+    "category": "Saves & continuity",
+    "title": "Define upgrade and downgrade compatibility",
+    "status": "Gap",
+    "priority": "P0",
+    "phase": "Alpha",
+    "owner": "Persistence engineering",
+    "evidence": "src/game.js#gameFormat uses elsewhere3d/2. Elsewhere/src/saves.js#GENERATOR_ID and VERSION enforce generator compatibility.",
+    "gap": "Local snapshots and portable world files need consistent generator pinning and a recoverable migration policy across releases.",
+    "acceptance": "Keep immutable fixtures for every supported format and generator. Upgrade fixtures through each step, compare IDs, locations and state, preserve originals and provide a tested recovery path for unsupported downgrades.",
+    "dependencies": [
+      "SAV-02",
+      "REL-02",
+      "GEO-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SAV-05",
+    "category": "Saves & continuity",
+    "title": "Prevent silent replacement and concurrent run conflicts",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Alpha",
+    "owner": "Persistence engineering",
+    "evidence": "src/saves.js#runId derives the key from seed, mode and nonce. src/main.js#populate saves at startup, including after an import.",
+    "gap": "Importing an older copy under the same identity or opening two tabs can overwrite newer progress. No revision prompt was found.",
+    "acceptance": "Import an older file beside its newer local counterpart and edit one run from two tabs. Verify explicit replace, fork or cancel behavior and prevention of stale background writes.",
+    "dependencies": [
+      "SAV-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SAV-06",
+    "category": "Saves & continuity",
+    "title": "Verify death, interrupted writes and recovery",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Beta",
+    "owner": "Persistence engineering",
+    "evidence": "src/main.js#onDead removes the checkpoint and requests catalogue deletion. tests/outbreak.test.mjs checks simulation death.",
+    "gap": "Browser shutdown, failed deletion and queued writes could violate the selected death rules or affect another run.",
+    "acceptance": "Interrupt death, autosave, manual exit and page hide at each storage step. Reopen with two survivors and verify the intended run alone ends. Explain whether a previously exported copy can be restored.",
+    "dependencies": [
+      "SAV-05",
+      "MOD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SAV-07",
+    "category": "Saves & continuity",
+    "title": "Keep long campaigns exportable",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Alpha",
+    "owner": "Persistence engineering",
+    "evidence": "Elsewhere/src/saves.js#MAX_SAVE_BYTES caps files at 8 MiB. At 0b28c92, a synthetic 250-actor round loop using tests/fixture.mjs and src/game.js#nextRound exported 8,349,800 bytes after 218 rounds and failed at 219.",
+    "gap": "Uncollected drops, caches and kill records can outgrow native export. This accelerated stress case proves a finite limit, without estimating how quickly a typical campaign reaches it.",
+    "acceptance": "Grow a seeded campaign to the approved maximum and test just below, at and above the file boundary. Preserve every meaningful change through compaction or migration and warn before backup capacity is exhausted.",
+    "dependencies": [
+      "SAV-02",
+      "PRD-06"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SAV-08",
+    "category": "Saves & continuity",
+    "title": "Give players control over local survivors",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "UI engineering",
+    "evidence": "src/panels.js lists Saved games with continue and export. src/saves.js#died is the available record deletion path.",
+    "gap": "Long catalogues, unwanted runs, backup status and data removal lack an explicit management flow.",
+    "acceptance": "With 30 mixed-mode slots, identify a survivor, export it, delete the chosen slot with confirmation, cancel another deletion, restart and verify unchanged neighbors. Explain origin-specific storage and recovery limits.",
+    "dependencies": [
+      "SAV-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SAV-09",
+    "category": "Saves & continuity",
+    "title": "Test cross-system save boundaries",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "tests/gameplay.test.mjs, tests/stairs.test.mjs and tests/flight.test.mjs cover selected snapshots and restores.",
+    "gap": "Coverage is sparse at board, travel, vault, construction, changing weather, companion and timed mission transitions in a real browser.",
+    "acceptance": "At each transition capture before, middle and after snapshots in local and portable formats. Reopen twice, compare sanctioned normalized state and rule out duplicate effects, lost cargo, trapped players and reset timers.",
+    "dependencies": [
+      "SAV-04",
+      "SAV-06",
+      "SAV-07"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SAV-10",
+    "category": "Saves & continuity",
+    "title": "Scope cloud or cross-device continuity",
+    "status": "Decision",
+    "priority": "P2",
+    "phase": "Alpha",
+    "owner": "Platform engineering",
+    "evidence": "README.md distinguishes a portable file from a local survivor. src/saves.js#Records has local stores.",
+    "gap": "Cloud synchronization and cross-device ownership are separate commitments if selected by publishing.",
+    "acceptance": "For each promised synchronization surface test offline divergence, account change, conflict resolution, death, migration, failed upload and restore. Maintain a documented local fallback.",
+    "dependencies": [
+      "SAV-04",
+      "SAV-05",
+      "DAT-01"
+    ],
+    "scope": "Conditional"
+  },
+  {
+    "id": "ENG-01",
+    "category": "Runtime & reliability",
+    "title": "Detect an unsupported runtime before play",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "Platform engineering",
+    "evidence": "src/renderer.js#WebGLRenderer, src/files.js#compressed, src/ground.js#paint and Elsewhere/src/saves.js#saveChecksum depend on different runtime capabilities.",
+    "gap": "A partial environment can reach a menu yet fail during generation, rendering or export. Ground painting returns null without OffscreenCanvas.",
+    "acceptance": "Run a supported-browser capability matrix covering WebGL 2, graphics limits, worker canvas, decompression, structured clone, storage and checksums. For each missing capability show an early diagnostic or tested fallback and preserve export access where possible.",
+    "dependencies": [
+      "PRD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ENG-02",
+    "category": "Runtime & reliability",
+    "title": "Recover from world-worker stalls",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "Engine engineering",
+    "evidence": "src/files.js#Generator rejects pending work on a worker error. src/main.js#populate awaits nine initial tiles and loading blocks input.",
+    "gap": "A worker that never replies has no observed request deadline, progress timeout or cancellation path.",
+    "acceptance": "Simulate a stalled startup, tile, route and boarding response. Show a bounded timeout with cancel, retry or return to menu. Recreate the worker and prove that stale responses cannot modify a replacement session.",
+    "dependencies": [
+      "ENG-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ENG-03",
+    "category": "Runtime & reliability",
+    "title": "Verify graphics loss and recovery",
+    "status": "Verify",
+    "priority": "P0",
+    "phase": "Beta",
+    "owner": "Graphics engineering",
+    "evidence": "src/renderer.js#View creates custom targets, material uniforms and geometry. src/fitting.js#Fitting has a separate preview renderer.",
+    "gap": "No application-level recovery test establishes what survives a lost or recreated graphics context.",
+    "acceptance": "During preview, travel, Horde and photo mode interrupt the graphics context and restore it. Require a correct resumed scene or a recovery screen with a usable checkpoint, without a blank canvas or duplicate input.",
+    "dependencies": [
+      "ENG-01",
+      "SAV-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ENG-04",
+    "category": "Runtime & reliability",
+    "title": "Handle rapid session changes safely",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Engine engineering",
+    "evidence": "src/main.js#travel, connections and stream use asynchronous requests and identity checks. src/map.js#requestMap discards some obsolete replies.",
+    "gap": "Repeated close, switch, retry and route operations need consistent session ownership and cancellation across UI and workers.",
+    "acceptance": "Delay each request in turn, then switch seeds, change marker, close the panel or return home. Assert only the latest intent commits, resources are released and the previous survivor remains loadable.",
+    "dependencies": [
+      "ENG-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ENG-05",
+    "category": "Runtime & reliability",
+    "title": "Standardize suspension and time-step policy",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Engine engineering",
+    "evidence": "src/main.js#loop caps delta at 82 ms and subdivides it. Visibility pauses normal play while blur clears input.",
+    "gap": "Backgrounding, multi-monitor focus, laptop sleep and slow frames can diverge from the intended simulation clock or leave stale action states.",
+    "acceptance": "Replay the same minute at 30, 60, 120 Hz, a 500 ms stall, blur and resume. Verify an approved time policy, no surprise actions or deaths while paused and correct audio, pointer and control state.",
+    "dependencies": [
+      "PRD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ENG-06",
+    "category": "Runtime & reliability",
+    "title": "Bound lifetime of rendering and worker resources",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Engine engineering",
+    "evidence": "src/main.js#home resets a view and closes workers. src/renderer.js#removeTile and src/meadow.js#dispose free tile resources.",
+    "gap": "Travel, survivor swaps, atlas use, preview reloads and photo downloads need measured resource ownership beyond nominal cleanup.",
+    "acceptance": "Run 50 new-game, travel, photo and quit cycles after warm-up. Record open workers, object URLs, listeners, image bitmaps, textures and heap. Investigate any continuing growth beyond the agreed steady-state allowance.",
+    "dependencies": [
+      "ENG-01",
+      "PRF-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ENG-07",
+    "category": "Runtime & reliability",
+    "title": "Recover from failures without losing the session",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Platform engineering",
+    "evidence": "src/main.js#error and src/panels.js show a generic error with a route to the main menu.",
+    "gap": "Optional failures such as export, download or full screen should not force players to abandon an active run.",
+    "acceptance": "Fail export, clipboard, image decoding, audio and full-screen requests independently. Keep recoverable cases in context with retry or fallback. Confirm fatal cases retain the last valid save and a copyable diagnostic code.",
+    "dependencies": [
+      "SAV-03",
+      "ENG-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ENG-08",
+    "category": "Runtime & reliability",
+    "title": "Separate durable state from frame-specific objects",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Engine engineering",
+    "evidence": "src/game.js#snapshot includes whole nested enemy and companion records. src/main.js and src/game.js coordinate multiple UI and simulation states.",
+    "gap": "Mutable render or navigation state can enter persistence accidentally. Mode transitions are distributed across several handlers.",
+    "acceptance": "Define typed or validated contracts for persisted actors, worker messages and state transitions. Reject unknown transient fields in tests, cover every legal transition and show one new field can be introduced compatibly.",
+    "dependencies": [
+      "SAV-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PRF-01",
+    "category": "Performance & scale",
+    "title": "Set a falsifiable high-FPS target",
+    "status": "Decision",
+    "priority": "P0",
+    "phase": "Foundation",
+    "owner": "Performance engineering",
+    "evidence": "README.md describes a hardware-dependent test. src/renderer.js#resize caps render pixels by preset.",
+    "gap": "The performance promise lacks named minimum and recommended devices, browser versions, output and internal resolutions, load and frame-time limits.",
+    "acceptance": "Approve a device table with refresh rate, power mode, preset, resolution floor, average, 1% low, tail latency, memory, input and load budgets. Include one integrated and one discrete GPU or explain omissions.",
+    "dependencies": [
+      "PRD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PRF-02",
+    "category": "Performance & scale",
+    "title": "Measure sustained 250-actor play",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "Performance engineering",
+    "evidence": "src/main.js#test records a 20-second peak. src/crowd.js#sync selects detail. tests/horde.test.mjs and two additional generated-site probes support 250 simulation actors.",
+    "gap": "Peak living actors, pursuing actors, submitted meshes and actors visible on screen measure different things. No release-hardware traces are included.",
+    "acceptance": "Record five unattended trials per target for a fixed seed, nonce, camera and settings. Log living, pursuing, submitted and in-frustum counts per frame plus raw timings and resolution. Require sustained 250 living pursuers on the agreed pursuit fixture and meet the approved frame budget.",
+    "dependencies": [
+      "PRF-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PRF-03",
+    "category": "Performance & scale",
+    "title": "Attribute frame stalls to subsystems",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Performance engineering",
+    "evidence": "src/main.js#loop times controls and simulation separately from drawing. src/renderer.js#draw runs multiple rendering passes.",
+    "gap": "The benchmark cannot isolate worker generation, upload, shader compile, garbage collection, navigation, UI or GPU stalls.",
+    "acceptance": "Capture a trace during first light, a crowd bottleneck and settlement entry. Account for the ten longest frames by subsystem, set budgets and verify the cost of instrumentation against uninstrumented runs.",
+    "dependencies": [
+      "PRF-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PRF-04",
+    "category": "Performance & scale",
+    "title": "Keep movement responsive at streaming boundaries",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Alpha",
+    "owner": "Engine engineering",
+    "evidence": "src/main.js#stream fills a 5 by 5 sector ring and requests panoramas. src/space.js#move stops at missing sectors.",
+    "gap": "Sustained driving and flight may outpace generation. Waiting at an invisible edge, missing ground or indefinite landing is unacceptable.",
+    "acceptance": "Follow a fixed urban drive, wilderness crossing and boosted flight at each tier with delayed workers. Measure ready distance and stalls, require safe collision and landing, and display a bounded recoverable loading state if terrain is late.",
+    "dependencies": [
+      "PRF-03",
+      "ENG-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PRF-05",
+    "category": "Performance & scale",
+    "title": "Verify quality changes and adaptive resolution",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Graphics engineering",
+    "evidence": "src/main.js#loop adjusts resolution between 0.67 and 1. src/renderer.js#resize sets pixel caps and src/meadow.js#patchBounds omits grass on Performance.",
+    "gap": "Changing tiers mid-run can leave existing and new tiles with different detail. Adaptive scaling also needs a visible quality floor.",
+    "acceptance": "Switch presets while moving through the same junction. Report actual pixels, tile quality, graphics memory and frame variance. Confirm stable transitions, readable HUD, unchanged collision and no unlabelled resolution below the approved floor.",
+    "dependencies": [
+      "PRF-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PRF-06",
+    "category": "Performance & scale",
+    "title": "Measure startup and distribution footprint",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "Performance QA",
+    "evidence": "tools/build.mjs#compile inlines encoded assets, code, atlas and fonts. src/main.js#start initializes the view and generator.",
+    "gap": "Download bytes, parsing, decompression, first input and peak decode memory are unbenchmarked for a paid first launch.",
+    "acceptance": "On each tier record transfer bytes, cold and warm start to interactive menu, first playable frame and first input response under agreed network and offline conditions. Gate against the approved budgets.",
+    "dependencies": [
+      "REL-03",
+      "PRF-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PRF-07",
+    "category": "Performance & scale",
+    "title": "Prove long-session stability",
+    "status": "Verify",
+    "priority": "P0",
+    "phase": "Beta",
+    "owner": "Performance QA",
+    "evidence": "src/tiles.js#Land limits region caches. src/game.js#renderObjects traverses persistent changes. src/saves.js#Records persists complete records.",
+    "gap": "Resource stability across campaign growth, repeated crowds, changed weather and distant travel has no target-machine soak evidence.",
+    "acceptance": "Run an eight-hour alternating route with large saves, storms, atlas, repeated hordes and settlements. Record initial and final heap, graphics allocations, long frames, save time and errors. Require no crash, progressive leak or budget violation.",
+    "dependencies": [
+      "ENG-06",
+      "PRF-04",
+      "SAV-07"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PRF-08",
+    "category": "Performance & scale",
+    "title": "Bound worst-case scene costs and overflow",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "Performance engineering",
+    "evidence": "src/scenery.js#limit caps instances per model, src/vehicles.js#limit bounds the fleet and src/tiles.js#label caps labels at 128.",
+    "gap": "Silent detail drops can hide interactive objects or labels in dense markets, congested roads and stacked interiors.",
+    "acceptance": "Instrument each cap. Stress the densest observed seeds and count omitted items. Prioritize nearby interactables and prove there are no invisible collision hazards, unreadable critical signs or exceeded frame budgets.",
+    "dependencies": [
+      "PRF-03",
+      "WLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PRF-09",
+    "category": "Performance & scale",
+    "title": "Prevent invalid benchmark results",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "Performance QA",
+    "evidence": "src/benchmark-camera.js#takeCamera permits manual takeover. src/main.js#test uses wall-clock samples and exempts benchmarks from visibility pause.",
+    "gap": "User motion, tab suspension, resizing and sparse samples can contaminate a result presented as repeatable.",
+    "acceptance": "Mark a trial invalid or interactive after input, resize, hidden tab, insufficient samples or early termination. Export all valid trials with environment and build metadata and compare only matched runs.",
+    "dependencies": [
+      "PRF-02",
+      "REL-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "GEO-01",
+    "category": "Elsewhere parity",
+    "title": "Define measurable one-to-one map fidelity",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Foundation",
+    "owner": "World engineering",
+    "evidence": "docs/Geography.md defines east and south metres, generated heights and derived detail. src/worker.js imports the pinned generator.",
+    "gap": "The one-to-one ambition needs an explicit boundary between preserved source geometry, inferred detail, metadata and unsupported stacked structures.",
+    "acceptance": "Approve coordinate, ID, polygon, hole, height and route tolerances. For every source class identify what is physical, visually approximated, inspectable only or unsupported. Record exceptions with examples.",
+    "dependencies": [
+      "PRD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "GEO-02",
+    "category": "Elsewhere parity",
+    "title": "Audit feature coverage against the actual generator",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "QA",
+    "evidence": "Elsewhere/docs/feature-inventory.json contains 114 sampled keys and 194 key-value pairs from 201 windows and 87 seeds. src/tiles.js#representation groups records.",
+    "gap": "An upstream sample and a category label do not establish physical or interaction coverage of the currently pinned generator.",
+    "acceptance": "Regenerate a versioned sample on the pinned commit, diff it against the archived inventory and classify every observed feature. Make any new unclassified key or silently omitted promised class a review failure.",
+    "dependencies": [
+      "GEO-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "GEO-03",
+    "category": "Elsewhere parity",
+    "title": "Check geometry, clipping and persistent identity at scale",
+    "status": "Verify",
+    "priority": "P0",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "src/tiles.js#mapRecords clips geometry. tests/world.test.mjs verifies selected junctions and doors. src/geo.js#tileAt defines ownership.",
+    "gap": "Random starts, negative coordinates, courtyards and large features need a broad differential test against original zoom-19 data.",
+    "acceptance": "Across the fixed and rotating corpus, normalize clipped records, compare source IDs and metric coordinates, vary sector load order and cross all four edges. Require no unexplained missing, doubled or moved promised features.",
+    "dependencies": [
+      "GEO-02",
+      "WLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "GEO-04",
+    "category": "Elsewhere parity",
+    "title": "Round-trip map and flight links",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "World engineering",
+    "evidence": "src/flight.js#flightURL and beginFlightView preserve camera state. tests/flight-view.test.mjs checks Unicode, location, orientation, time and invalid heights. src/atlas-bridge.js serves atlas links.",
+    "gap": "The pinned-camera implementation needs browser-level clipboard, fallback, full-link and cross-view verification across the selected launch surfaces.",
+    "acceptance": "Copy, paste and reopen ground, atlas and aerial views with Unicode seeds, negative coordinates, blocked targets and local files. Match valid positions within 0.1 m and angles within 0.1 degrees or report the intentional safe offset.",
+    "dependencies": [
+      "GEO-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "GEO-05",
+    "category": "Elsewhere parity",
+    "title": "Make atlas integration resilient to upstream changes",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "World engineering",
+    "evidence": "tools/build.mjs#compile checks and rewrites literal strings in the generated viewer. src/atlas-bridge.js consumes viewer globals.",
+    "gap": "An upstream refactor can leave matching text while changing behavior. Regenerating the world can also change persistent feature identities.",
+    "acceptance": "Require an integration test on each pin update for search, inspection, layers, marker, route, link, travel, native save and independent viewer operation. Reject a changed generator ID without a compatibility decision.",
+    "dependencies": [
+      "GEO-01",
+      "REL-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "GEO-06",
+    "category": "Elsewhere parity",
+    "title": "Make route instructions agree with traversal",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "World engineering",
+    "evidence": "src/worker.js limits local routes to 6200 m. src/navigation.js#Navigation gives bends and rejoin advice. src/map.js transfers atlas journeys.",
+    "gap": "A valid 2D path may be blocked by a gate, grade, new barricade, missing deck or vehicle clearance in 3D.",
+    "acceptance": "Walk and drive representative routes, including wrong turns, buildings, narrow bridges and a distant destination. Show actionable failure or replan guidance, preserve the marker and verify no instruction requires an impossible crossing.",
+    "dependencies": [
+      "GEO-01",
+      "WLD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "GEO-07",
+    "category": "Elsewhere parity",
+    "title": "Resolve layered roads, tunnels and access tags",
+    "status": "Decision",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "World design",
+    "evidence": "docs/Geography.md explicitly qualifies elevated decks, tunnels and access. src/inspection.js#inspect exposes metadata.",
+    "gap": "Passage beneath a bridge, above a tunnel or across restricted land is ambiguous on a single heightfield.",
+    "acceptance": "Approve physical and routing policies for each layered class. Test overpass, underpass, rail crossing, covered water and access-specific examples with camera and AI. Mark unsupported routes consistently on both maps.",
+    "dependencies": [
+      "GEO-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "GEO-08",
+    "category": "Elsewhere parity",
+    "title": "Protect precision far from the origin",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "src/geo.js#SIZE uses 128 m sectors. src/renderer.js#sync rebases positions. tests/panorama.test.mjs checks a distant case.",
+    "gap": "Coordinate limits for links exceed typical sampled starts. Rendering, audio, particles and collision need a shared supported range.",
+    "acceptance": "At the approved positive and negative limits, traverse sector diagonals on foot, by car and in flight. Compare marker, labels, feet, lights, landmarks, saved coordinates and camera before and after rebase to the parity tolerance.",
+    "dependencies": [
+      "GEO-03",
+      "GEO-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "WLD-01",
+    "category": "World & traversal",
+    "title": "Create a representative world corpus",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "QA",
+    "evidence": "tests/world.test.mjs, tests/plots.test.mjs and README.md provide named streets, water and hillside fixtures.",
+    "gap": "A small showcase can hide failures concentrated in a biome, plot shape, language, altitude or population tier.",
+    "acceptance": "Version at least 32 fixed locations spanning dense city, suburb, village, farm, forest, desert, ice, coast, wetland, mountain and transit hubs. Add rotating seeds, source IDs, repro coordinates and expected interactions.",
+    "dependencies": [
+      "GEO-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "WLD-02",
+    "category": "World & traversal",
+    "title": "Guarantee safe starts and reachable critical objectives",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "World engineering",
+    "evidence": "src/spawn.js#chooseSpawn accepts explicit coordinates and src/game.js#readyAtSpawn falls back to the original position or an unchecked tower point.",
+    "gap": "Dry ground and proximity alone do not prove a path to the supplies, mast, companion and return route. Water-only starts can strand objectives.",
+    "acceptance": "Test 100 random starts plus pinned ocean, cliff, courtyard and dense-city cases. Verify navigable objectives in the selected mode or clearly offer an alternate landing or new start before saving.",
+    "dependencies": [
+      "WLD-01",
+      "MOD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "WLD-03",
+    "category": "World & traversal",
+    "title": "Grade hillsides and foundations consistently",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "World engineering",
+    "evidence": "src/relief.js#grid samples a smoothed field and grades pads. tests/world.test.mjs includes the Prince Road parking lane.",
+    "gap": "Roads, stairs, gardens and large foundations may require different grading. Extreme slopes and sector edges need visual and physical proof.",
+    "acceptance": "Traverse uphill and downhill segments on foot and by vehicle. Compare neighboring height samples and collision surfaces, log maximum slope and step, and review every entrance exceeding the approved tolerance.",
+    "dependencies": [
+      "WLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "WLD-04",
+    "category": "World & traversal",
+    "title": "Give settlements recognizable local identities",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "World design",
+    "evidence": "src/buildings.js#profile, src/frontage.js and src/gardens.js vary facades, shop signs, roofs and yards.",
+    "gap": "The same material, facade and prop grammar can recur across culturally and geographically distinct towns.",
+    "acceptance": "Approve regional examples for at least a port, inland town, suburb and rural village. In blind captures reviewers should distinguish them without map labels while addresses and parcel boundaries remain unchanged.",
+    "dependencies": [
+      "ART-01",
+      "GEO-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "WLD-05",
+    "category": "World & traversal",
+    "title": "Expand usable interiors and room logic",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "World design",
+    "evidence": "src/buildings.js#building gates entries by width and area. src/interior.js#upperRoom builds higher rooms when src/stairs.js#fitStairs succeeds.",
+    "gap": "Footprints and dressing exist. Repeated rooms need believable circulation, purpose, loot placement, visual storytelling and legible inaccessible areas.",
+    "acceptance": "Audit at least 100 eligible buildings across home, shop, clinic, industrial and public types. Report accessible-storey coverage and require paths between every advertised entrance, objective, usable fixture and exit.",
+    "dependencies": [
+      "WLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "WLD-06",
+    "category": "World & traversal",
+    "title": "Create reasons to leave the road",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "World design",
+    "evidence": "src/flora.js#vegetation scatters vegetation and forage. src/sites.js#siteFeature and src/roadside.js place mapped and incidental features.",
+    "gap": "Wilderness travel needs a varied sequence of resources, landmarks, shelter and risks independent of settlement density.",
+    "acceptance": "Play three instrumented day-long routes through contrasting biomes without atlas jumps. Record decisions, resupply gaps and landmarks. Meet the approved navigation and wilderness survival targets.",
+    "dependencies": [
+      "PRD-06",
+      "WLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "WLD-07",
+    "category": "World & traversal",
+    "title": "Eliminate blocked paths and invisible obstacles",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "QA",
+    "evidence": "src/boundaries.js#boundary, src/plots.js and src/space.js#solid model barriers and clearance. tests/plots.test.mjs checks selected paths.",
+    "gap": "Door swings, parked cars, narrow paths, utility clutter and differently culled meshes can disagree with physical access.",
+    "acceptance": "Traverse every fixed gate and a randomized sample of approaches with player, companion and pursuing infected. Flag a solid without visible geometry, traversable closed obstacle or inaccessible objective and preserve a minimal seed fixture.",
+    "dependencies": [
+      "WLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "WLD-08",
+    "category": "World & traversal",
+    "title": "Connect landmark variety to play",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "World design",
+    "evidence": "docs/Geography.md lists aerodromes, recreation, rail and coastal landmarks. src/sites.js#pointFeature and src/terminus.js#terminal implement representative props.",
+    "gap": "Scenic representation does not establish a distinct gameplay reason to visit, revisit or avoid each promoted site.",
+    "acceptance": "For each promoted destination type, document and play a distinguishing risk, reward, service or discovery. Keep purely scenic features visually honest and align map icons with affordances.",
+    "dependencies": [
+      "PRD-06",
+      "GEO-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "WLD-09",
+    "category": "World & traversal",
+    "title": "Prototype persistent regional change",
+    "status": "Decision",
+    "priority": "P3",
+    "phase": "Alpha",
+    "owner": "Systems design",
+    "evidence": "src/game.js#unload removes untouched vehicles and src/horde.js#prune removes distant survival agents. Player changes persist separately.",
+    "gap": "Large-scale migration, changing services, vegetation regrowth and seasonal transformation are possible extensions with persistence and performance costs.",
+    "acceptance": "If selected, prototype one region with a bounded time-skip model. Compare a continuous visit to leave-and-return, protect player property and measure save growth and CPU cost before expansion.",
+    "dependencies": [
+      "SAV-07",
+      "ENV-04"
+    ],
+    "scope": "Optional"
+  },
+  {
+    "id": "ENV-01",
+    "category": "Weather & ecology",
+    "title": "Match grass and snow to the ground",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Technical art",
+    "evidence": "Commit cb90cb9 shares src/frost.js#frostField across src/meadow.js and src/shaders.js, compresses and hides buried blades and adds climate tests.",
+    "gap": "The new snow fix needs visual regression coverage for the full progression from bare ground through burial and thaw, especially near camera, car and tile edges.",
+    "acceptance": "Capture the same roadside, meadow, courtyard and alpine patch at bare, partial, deep snow and thaw. Verify coherent burial and color, no indoor grass or clipped road tufts, and smooth transitions across sectors on all presets.",
+    "dependencies": [
+      "WLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ENV-02",
+    "category": "Weather & ecology",
+    "title": "Align rural lakes, rivers and crossings",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "World engineering",
+    "evidence": "At 0b28c92 src/ground.js#paint, src/shore.js#shoreMask, src/space.js#water and src/swim.js#depthAt combine several representations. Basin work beyond this revision requires separate verification.",
+    "gap": "An apparent lake must agree with collision, fishing, swimming, car access, map and pursuit. Different source masks create a parity risk near sparse shorelines.",
+    "acceptance": "Walk transects across a small rural lake, river bend, island, pier, bridge, ocean and sector seam. Log visual water, underlying source polygons and actor states at 0.5 m steps. Resolve every unexplained discrepancy outside bank tolerances.",
+    "dependencies": [
+      "WLD-01",
+      "GEO-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ENV-03",
+    "category": "Weather & ecology",
+    "title": "Keep woodland coherent through distance changes",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Technical art",
+    "evidence": "src/flora.js#vegetation includes a trees-only path. src/aerial.js#canopy and src/panorama.js add distant crowns in survey mode.",
+    "gap": "Ground and distant views need consistent trunks, sizes, species, silhouettes and fade thresholds during walk, drive, takeoff and descent.",
+    "acceptance": "Track fixed woodland and street-tree coordinates through all LOD transitions in repeated passes. Compare near and far identity, canopy coverage, frame times and shadow continuity. Reject distracting popping, doubled crowns or missing collision cues.",
+    "dependencies": [
+      "WLD-01",
+      "PRF-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ENV-04",
+    "category": "Weather & ecology",
+    "title": "Validate climate and elapsed-time interactions",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "QA",
+    "evidence": "src/climate.js#forecast models six skies, sun, moon and wind. tests/climate-cycle.test.mjs covers fronts, time controls and precipitation.",
+    "gap": "Extended travel, full weather cycles, sector changes, time-lapse and save restoration can integrate environmental effects differently.",
+    "acceptance": "Compare identical seed and clock traces over a 48-hour walk, segmented skips and a save boundary. Record temperature, wetness, snow, catchment, spoilage and exposure. Document permitted divergence and retain failures as fixtures.",
+    "dependencies": [
+      "WLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ENV-05",
+    "category": "Weather & ecology",
+    "title": "Review shelter, precipitation and readability",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "src/weather.js#shelterMask clips weather to an occupied footprint. src/audio.js#update attenuates ambience in rooms and cars.",
+    "gap": "Courtyards, multi-storey thresholds, awnings, wide structures and moving vehicles need consistent audiovisual shelter cues.",
+    "acceptance": "Capture storms from each side of a doorway, under an awning, upstairs, in a cabin and inside a courtyard. Verify approved exposure, particle occlusion, audible transition, dry surfaces and visibility of gameplay cues.",
+    "dependencies": [
+      "ENV-04",
+      "VFX-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ENV-06",
+    "category": "Weather & ecology",
+    "title": "Distinguish biomes through resources and ambient life",
+    "status": "Partial",
+    "priority": "P2",
+    "phase": "Alpha",
+    "owner": "Systems design",
+    "evidence": "src/items.js#contents uses shared woodland and berry pools. src/audio.js#update synthesizes bird and insect cues.",
+    "gap": "Terrain and climate vary more than many local food, shelter and ambient encounters.",
+    "acceptance": "Create approved differences for three contrasting biomes. Play a resource route in each and verify distinct seasonal or habitat cues, a viable recovery route and no unmet dependency on simulated animals.",
+    "dependencies": [
+      "WLD-06"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ENV-07",
+    "category": "Weather & ecology",
+    "title": "Evaluate wildlife and seasonal ecosystems",
+    "status": "Decision",
+    "priority": "P3",
+    "phase": "Alpha",
+    "owner": "World design",
+    "evidence": "src/climate.js#celestial already varies solar declination. src/survival.js#use handles fishing as an item interaction.",
+    "gap": "Wildlife populations, multi-season ecology and animal tracking are separate expansions beyond current weather and foraging.",
+    "acceptance": "If selected, trial one habitat and seasonal change. Demonstrate observable behavior, stable populations after a skip and a defined frame and save budget before committing to broad coverage.",
+    "dependencies": [
+      "ENV-04"
+    ],
+    "scope": "Optional"
+  },
+  {
+    "id": "MOV-01",
+    "category": "Movement & camera",
+    "title": "Tune movement across input rates and conditions",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Gameplay engineering",
+    "evidence": "src/game.js#walk mixes stance, fatigue, dodge, focus and pressure. tests/gameplay.test.mjs checks several frame rates.",
+    "gap": "Predictability at turns, slopes, contact, exhausted sprint and abrupt input release needs player and instrumented validation.",
+    "acceptance": "Replay starts, stops, reversals, diagonals and exhausted escapes at 30, 60 and 120 Hz. Compare distance, energy, facing and response against approved tolerances, then test with fresh players.",
+    "dependencies": [
+      "ENG-05"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "MOV-02",
+    "category": "Movement & camera",
+    "title": "Maintain sight of the survivor and threats",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Game design",
+    "evidence": "src/renderer.js#camera blends shoulder, focus, crowd lift, stairs, vehicle and death framing. src/orbit.js handles still shots.",
+    "gap": "Fast transitions around corners, stair slabs, narrow rooms and crowds may obscure the player or disorient viewers.",
+    "acceptance": "Record both shoulders at minimum and maximum field of view on a standard route. Reject sustained obstruction, geometry clipping, uncontrolled flips or an unaimed shift after focus and photo exit.",
+    "dependencies": [
+      "WLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "MOV-03",
+    "category": "Movement & camera",
+    "title": "Verify traversal and interruption combinations",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "QA",
+    "evidence": "tests/traversal.test.mjs, tests/stairs.test.mjs and tests/swim.test.mjs exercise distinct movement systems.",
+    "gap": "Cancellation, recovery and clearance where those systems meet are less well covered than isolated actions.",
+    "acceptance": "At each supported transition between vault, jump, climb, seat, swimming, knockback and boarding, cancel with movement, pause and reload. Require one valid locomotion state, solid grounding and no double stamina cost.",
+    "dependencies": [
+      "MOV-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "MOV-04",
+    "category": "Movement & camera",
+    "title": "Resolve overlapping interaction prompts",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "UX design",
+    "evidence": "src/game.js#updateContext sorts candidates by distance, facing and priority. src/interaction.js#startInteraction can move the survivor into reach.",
+    "gap": "Doors, companion, seats, loot, stairs and vehicle controls can compete for one action. Some target classes bypass normal sight checks.",
+    "acceptance": "Use fixed crowded doorways and camp layouts to select each nearby target intentionally. Ensure the visible prompt matches the action, a fallback selection is available and cancellation consumes nothing.",
+    "dependencies": [
+      "WLD-07"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "MOV-05",
+    "category": "Movement & camera",
+    "title": "Provide recovery for trapped characters",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Gameplay engineering",
+    "evidence": "src/space.js#resolveFurnishings handles some save overlaps. src/flight.js#safeGround supports free-camera landing.",
+    "gap": "The general response to a changed building, stuck vehicle or sealed room is unclear when free travel is restricted by mode.",
+    "acceptance": "Reproduce blocked spawn, sealed interior, missing ground and inaccessible car door. Provide a bounded, explained recovery consistent with mode rules that preserves cargo, mission progress and nearby threats.",
+    "dependencies": [
+      "WLD-02",
+      "MOD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "MOV-06",
+    "category": "Movement & camera",
+    "title": "Clarify slope, water and fall consequences",
+    "status": "Decision",
+    "priority": "P2",
+    "phase": "Alpha",
+    "owner": "Game design",
+    "evidence": "src/game.js#walk integrates jumps and eases toward terrain. src/swim.js#immersion uses shallow bank sampling.",
+    "gap": "Steep ground, deep water, fall recovery and carried weight need coherent expectations. Additional punishment is a design choice.",
+    "acceptance": "Specify permitted slopes, jump and drop transitions, swim endurance and recovery for each mode. Verify visible cues match the approved cases and no movement state causes a permanent trap.",
+    "dependencies": [
+      "WLD-03",
+      "ENV-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "VEH-01",
+    "category": "Vehicles & transit",
+    "title": "Differentiate handling and surface response",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Game design",
+    "evidence": "src/game.js#motor shares steering, target speed and collision samples. src/vehicles.js#suspension aligns the visible body to slopes.",
+    "gap": "Four usable body types offer different storage and styling but limited handling differentiation. Grip and terrain responses need a defined arcade or simulation model.",
+    "acceptance": "Measure turn circles, reverse, braking, slope access and stopping distances on a fixed road and field for each model. Verify consistent response across frame rates and explain intentional shared behavior.",
+    "dependencies": [
+      "WLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "VEH-02",
+    "category": "Vehicles & transit",
+    "title": "Validate collision and impact outcomes",
+    "status": "Verify",
+    "priority": "P0",
+    "phase": "Alpha",
+    "owner": "Gameplay engineering",
+    "evidence": "Commit 0b28c92 adds src/vehicle-contact.js#VehicleHull and tests/vehicle-contact.test.mjs for oriented sweeps, nudges, obstacles, reverse contact and full crowds. src/game.js#motor still uses three environmental samples.",
+    "gap": "Vehicle contact with infected is implemented. Combined cases involving terrain, moving actors, multiple nearby cars, dense play and frame-time variability need validation in the complete build.",
+    "acceptance": "Replay front, rear, corner, near-miss, stationary, wall-adjacent and multi-actor cases at 30, 60 and 120 Hz. Require one outcome per contact, no hits through cover, valid resting positions and a bounded stress cost.",
+    "dependencies": [
+      "VEH-01",
+      "PRF-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "VEH-03",
+    "category": "Vehicles & transit",
+    "title": "Secure entry, exit and passenger continuity",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "QA",
+    "evidence": "src/boarding.js#boarding can skip the pose when clearance or speed disallows it. src/passenger.js and tests/company.test.mjs cover passenger travel.",
+    "gap": "Partial entry, immediate acceleration, blocked doors and closely parked vehicles combine animation and persistent-state risks.",
+    "acceptance": "For both sides of all four drivable bodies, start, abort, accelerate and exit with a passenger beside walls, water and slopes. Save during transitions and require one occupant per seat and a recoverable exit.",
+    "dependencies": [
+      "MOV-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "VEH-04",
+    "category": "Vehicles & transit",
+    "title": "Balance fuel, wear, storage and recovery",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Systems design",
+    "evidence": "src/game.js#serviceVehicle and bootLimit track supplies and per-model cargo. tests/gameplay.test.mjs checks reach and capacity.",
+    "gap": "Players need a viable recovery from immobilization and a predictable trade between vehicle access, distance, noise and supplies.",
+    "acceptance": "Run urban, rural and mixed trips from full, nearly empty and disabled states. Verify stated capacities, cargo after unload and restoration, costs, marker recovery and a viable on-foot alternative.",
+    "dependencies": [
+      "VEH-01",
+      "SRV-05"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "VEH-05",
+    "category": "Vehicles & transit",
+    "title": "Preserve world state through passenger trips",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Gameplay engineering",
+    "evidence": "src/transit.js#canTravel and finishTrip evaluate restrictions and advance time. src/main.js#board relocates before populating the destination.",
+    "gap": "Trip failures, elapsed environmental effects and separation of a companion or car require explicit expectations before boarding.",
+    "acceptance": "Travel each served route type and return with nearby, distant and downed crew. Verify elapsed time, supplies, health, parked car and cargo. Interrupt a destination load and restore the last complete location without a duplicate fare or time skip.",
+    "dependencies": [
+      "ENG-02",
+      "ENV-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "VEH-06",
+    "category": "Vehicles & transit",
+    "title": "Verify timetable coverage and arrivals",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "src/transit.js#departures resolves metro, regional, coastal and ferry services. tests/transit.test.mjs covers named journeys.",
+    "gap": "Unserved stops, duplicate town names, route endpoints and destination clearance need wider seed coverage.",
+    "acceptance": "Enumerate sampled services, compare each source line and terminal ID, verify arrival on a usable platform or documented fallback and confirm empty services give accurate guidance. Record unsupported journey types.",
+    "dependencies": [
+      "GEO-02",
+      "VEH-05"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "VEH-07",
+    "category": "Vehicles & transit",
+    "title": "Scope additional transport simulation",
+    "status": "Decision",
+    "priority": "P3",
+    "phase": "Alpha",
+    "owner": "World design",
+    "evidence": "docs/Geography.md describes moored ferries and time-skipped travel. src/terminus.js#boat is scene geometry.",
+    "gap": "Rideable trains, boats, aircraft, bicycles and moving traffic would add simulation, route and maintenance costs beyond the current promise.",
+    "acceptance": "If selected, prove one new transport loop with boarding, motion, disembarkation, invalid routes, save restoration and frame budgets. Otherwise keep descriptions and prompts consistent with scenery or time skips.",
+    "dependencies": [
+      "VEH-05"
+    ],
+    "scope": "Optional"
+  },
+  {
+    "id": "INF-01",
+    "category": "Infected & AI",
+    "title": "Prove intelligent pursuit across representative routes",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "AI engineering",
+    "evidence": "src/horde.js#Flow supplies a shared 213 by 213 grid. tests/horde.test.mjs checks 250 on a flat fixture and tests/stairs.test.mjs checks 20 pursuers.",
+    "gap": "A large active count does not guarantee navigation, purposeful search or fair pressure in generated neighborhoods.",
+    "acceptance": "Run 250 tracked IDs through a street bend, open gate, bridge and stair approach. Record goal distance, stuck duration, pursuit, contact and legal detours. Require no impossible shortcuts and no permanently lost reachable agents after the route clears.",
+    "dependencies": [
+      "WLD-01",
+      "PRF-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INF-02",
+    "category": "Infected & AI",
+    "title": "Make perception and memory understandable",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Combat design",
+    "evidence": "src/horde.js#sense combines facing, range, light, rain, noise, last location and forced pursuit. warn shares a first-hand alert.",
+    "gap": "Non-decoy noise can record the player's current location. Forced Horde behavior and Survival search need distinct, legible rules.",
+    "acceptance": "Use visible, occluded, stationary, moving-noise, decoy, dark, torch and rain scenarios. Log state changes and verify AI investigates the agreed point, loses contact on schedule and communicates reacquisition without unexplained tracking.",
+    "dependencies": [
+      "MOD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INF-03",
+    "category": "Infected & AI",
+    "title": "Handle narrow passages and dynamic barriers",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "AI engineering",
+    "evidence": "src/floor-path.js#floorDestination and src/game.js#bash support stairs and damaged obstructions. src/horde.js#separation resolves crowd pressure.",
+    "gap": "Multiple entrances, reopened doors, stacked floors and camp construction can invalidate the shared route while many agents are moving.",
+    "acceptance": "Reconfigure gates and barricades during pursuit on each fixed bottleneck. Require path refresh, correct floor separation, visible obstruction response and no endless queue after a clear alternative opens.",
+    "dependencies": [
+      "INF-01",
+      "WLD-07"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INF-04",
+    "category": "Infected & AI",
+    "title": "Keep populations credible after leaving a district",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Combat design",
+    "evidence": "src/outbreak.js#gathering weights busy locations. src/horde.js#prune removes distant Survival agents and returnPursuer can reinsert Horde actors.",
+    "gap": "Persistent kills, damaged survivors, returning pursuers and cleared streets need explicit mode-specific rules and visual continuity.",
+    "acceptance": "Record identities, condition and population before and after a 200 m escape, tile unload, travel, sleep and reload. Verify the approved respawn policy, no visible teleport into the play space and no duplicated reward.",
+    "dependencies": [
+      "INF-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INF-05",
+    "category": "Infected & AI",
+    "title": "Create varied, readable threat behaviors",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Combat design",
+    "evidence": "src/horde.js#infected varies durability and pace. src/pace.js caps clear pursuit at 95% of healthy sprint. src/crowd.js#chasePose supplies visual variation.",
+    "gap": "Cosmetic diversity and speed variation alone may offer repetitive encounters. More choices should preserve the current escape promise.",
+    "acceptance": "Prototype distinguishable investigation, obstacle and group behaviors. Test that players can identify cues and choose different responses without breaking the direct pursuit cap, floor rules or the frame budget.",
+    "dependencies": [
+      "INF-01",
+      "INF-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INF-06",
+    "category": "Infected & AI",
+    "title": "Balance spawn safety and escalation",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Combat design",
+    "evidence": "src/horde.js#seedArea and wave test local placement. src/outbreak.js#gathering weights hospitals, transport and shops.",
+    "gap": "Safe distances do not account for every line of sight, locked exit or new player's reaction time. Rural and urban intensity can vary sharply.",
+    "acceptance": "Measure first contact, reaction time, nearby exits and local density across the spawn corpus. Reject spawns in visible empty space during play or unavoidable initial damage in standard Survival.",
+    "dependencies": [
+      "WLD-02",
+      "INF-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INF-07",
+    "category": "Infected & AI",
+    "title": "Test crowds with crew and changing targets",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "src/horde.js#update can choose a companion and uses shared attack spacing. src/partner.js#wound applies a temporary shield.",
+    "gap": "Mixed targets, fallen companions, crossings and moving cars could produce unfair targeting or hits through floors.",
+    "acceptance": "Replay crowds surrounding the player, a companion, a boarded vehicle and separated floors. Trace each contact to a living reachable target and verify downed or seated crew follow the approved rules.",
+    "dependencies": [
+      "INF-03",
+      "VEH-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INF-08",
+    "category": "Infected & AI",
+    "title": "Expose navigation and behavior traces",
+    "status": "Gap",
+    "priority": "P2",
+    "phase": "Alpha",
+    "owner": "AI engineering",
+    "evidence": "src/hud.js#drawHud shows aggregate actor counts. src/horde.js stores flow, memory, alerts and stuck state.",
+    "gap": "A general FPS display cannot explain an individual pathing or sensing failure.",
+    "acceptance": "Provide a development-only trace for a selected actor with ID, target history, visibility, path cost, blocked cells, time stalled and seed. Reproduce one reported stall from the captured trace.",
+    "dependencies": [
+      "INF-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "CMB-01",
+    "category": "Combat & feedback",
+    "title": "Calibrate timing and control responsiveness",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Combat design",
+    "evidence": "src/combat.js#Melee implements a three-step chain, queued input, shove, guard, counter and stamina. tests/combat.test.mjs covers simulation timing.",
+    "gap": "Frame-independent simulation does not measure perceived input lag, missed actions or clarity under pressure.",
+    "acceptance": "Measure input-to-visible-action timing across supported refresh rates and retained input devices. Test taps, holds, buffered transitions and cancellation. Meet the agreed latency limit and record first-time player comprehension.",
+    "dependencies": [
+      "MOV-01",
+      "PRF-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "CMB-02",
+    "category": "Combat & feedback",
+    "title": "Validate contact, camera and target fairness",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "QA",
+    "evidence": "src/combat.js#candidates filters by angle, height, distance and sight. tests/combat-animation.test.mjs checks contact after rebasing.",
+    "gap": "Crowded contacts, rig-specific reach and near-wall views require consistent feedback across actors and camera settings.",
+    "acceptance": "Record every pairing of three survivor rigs and four infected rigs on slopes, stairs and beside closing gates. Confirm each accepted contact matches the visible animation, floor and obstruction rule and applies only once.",
+    "dependencies": [
+      "MOV-02",
+      "CMB-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "CMB-03",
+    "category": "Combat & feedback",
+    "title": "Balance the fictional relay ability with close encounters",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Combat design",
+    "evidence": "src/horde.js#pulse chains through visible infected. src/pulse.js depicts a wrist relic and src/items.js defines the resource and name.",
+    "gap": "The relic's presentation, resource use, automatic switch to hands and role beside stealth and avoidance need clearer teaching and balance.",
+    "acceptance": "Test the initial unlock, empty resource, switch, blocked target and clustered encounter. Require clear audiovisual states and viable non-relic routes through the signal mission across all starting characters.",
+    "dependencies": [
+      "CMB-01",
+      "PRD-06"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "CMB-04",
+    "category": "Combat & feedback",
+    "title": "Make incoming danger and damage legible",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Combat design",
+    "evidence": "src/game.js#bite models pain, bleeding and infection. src/hud.js#drawHud presents warnings. src/audio.js#play emits warning and contact sounds.",
+    "gap": "Overlapping threats and intermittent status prompts can obscure why damage occurred or how to recover.",
+    "acceptance": "Compare front, side, off-screen, blocked and delayed damage with sound, motion or color cues individually reduced. In blind tests players should identify the cause, affected condition and an available response.",
+    "dependencies": [
+      "CMB-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "CMB-05",
+    "category": "Combat & feedback",
+    "title": "Test viable alternatives and crowd pressure",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Combat design",
+    "evidence": "src/horde.js#update limits attacks and applies crowd slowdown. src/pace.js#mobility accounts for load, pain and thirst.",
+    "gap": "Direct escape, evasion, stealth, distraction, defensive play and companion support need balance across fatigue and skill levels.",
+    "acceptance": "Record standardized encounters at low and high condition with small, medium and large groups. Demonstrate more than one viable resolution per required encounter and investigate dominant loops, chain-locks or unreadable unavoidable failures.",
+    "dependencies": [
+      "INF-05",
+      "CMB-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "CMB-06",
+    "category": "Combat & feedback",
+    "title": "Offer reduced-intensity presentation where selected",
+    "status": "Decision",
+    "priority": "P2",
+    "phase": "Alpha",
+    "owner": "Game design",
+    "evidence": "src/shaders.js varies infected appearance. docs/screens/horde.jpg shows visible stains and threatening imagery.",
+    "gap": "Intensity options may be needed for a chosen audience or regional edition. Exact presentation and review scope are undecided.",
+    "acceptance": "If selected, verify the reduced setting across gameplay, photo mode, death, screenshots and trailers. Preserve essential hit confirmation and record reviewer approval for the chosen edition.",
+    "dependencies": [
+      "PRD-02"
+    ],
+    "scope": "Conditional"
+  },
+  {
+    "id": "SRV-01",
+    "category": "Survival & economy",
+    "title": "Make lethal time skips and rest consistent",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "Gameplay engineering",
+    "evidence": "Reproduced with tests/fixture.mjs and src/survival.js#sleep. At 1 health with food and water at zero, advancing 240 minutes ends at 0 while sleeping ends at 9.36.",
+    "gap": "Healing is applied after the skipped interval even if health already reached zero. The normal death branch runs later in src/game.js.",
+    "acceptance": "Define the lethal-skip policy. Compare sleep, seating, fishing and travel with equivalent simulated intervals. Warn or interrupt at the fatal boundary and verify no unapproved revival or delayed duplicate death.",
+    "dependencies": [
+      "MOD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SRV-02",
+    "category": "Survival & economy",
+    "title": "Preserve the equipped item when moving a spare",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Gameplay engineering",
+    "evidence": "Reproduced at ac66084 and 0b28c92 in src/survival.js#drop. Equip a vest, acquire a coat and drop the coat. The vest stays in the bag but the body slot clears.",
+    "gap": "Dropping, stowing or crafting with the last item of a type can clear a slot occupied by a different item.",
+    "acceptance": "Cover every pair sharing a slot. Drop, stow and consume the spare, then move the equipped item. Verify the correct slot, appearance, movement and capacity after every action and reload.",
+    "dependencies": [],
+    "scope": "Core"
+  },
+  {
+    "id": "SRV-03",
+    "category": "Survival & economy",
+    "title": "Make inventory exchanges atomic at capacity",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Gameplay engineering",
+    "evidence": "Reproduced in src/survival.js#use with 25 timber and three waters at 17 kg. Drinking consumes one water but the returned empty bottle is lost.",
+    "gap": "Some output items are granted before inputs are removed, and secondary outputs can fail silently.",
+    "acceptance": "Test each exchange one unit below, at and above capacity. Apply the complete net transaction, reject it unchanged or explicitly place overflow. Include drinking, filling, harvest, crafting and companion rewards.",
+    "dependencies": [
+      "SRV-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SRV-04",
+    "category": "Survival & economy",
+    "title": "Carry food age through storage and stack changes",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Gameplay engineering",
+    "evidence": "Reproduced in src/survival.js#transfer. Berries expiring at minute 3395 were stored for 3000 minutes, retrieved at 3515 and reset to 6395.",
+    "gap": "Perishable state is tracked per item type in the backpack. Storage, drops, split stacks and mixed ages need defined behavior.",
+    "acceptance": "Move old and fresh portions through drops, stashes, vehicle and crew storage, save and skip beyond the original deadline. Verify the chosen aging rule and a consistent remaining-time display in every container.",
+    "dependencies": [
+      "SRV-03",
+      "SAV-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SRV-05",
+    "category": "Survival & economy",
+    "title": "Model supply, demand and recovery across seeds",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Systems design",
+    "evidence": "src/items.js#contents supplies tagged loot pools. src/buildings.js#lootType maps businesses and homes to them.",
+    "gap": "The 66 registered items and 33 recipes lack a documented scarcity curve for different settlements and travel paths.",
+    "acceptance": "Simulate and play representative first-day, first-week and extended campaigns. Track calories or food points, water, care, materials, fuel, resources found and waste. Compare recovery options and adjust outliers against agreed targets.",
+    "dependencies": [
+      "PRD-06",
+      "WLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SRV-06",
+    "category": "Survival & economy",
+    "title": "Give all eight skills a clear purpose",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Systems design",
+    "evidence": "src/items.js#skills lists eight skills. src/panels.js#journal shows levels. Direct skill reads were found for fitness, care, foraging and close combat.",
+    "gap": "Crafting, cooking, stealth and driving can gain experience without comparable level benefits identified in this revision.",
+    "acceptance": "For each retained skill, document a visible level effect or explicitly label it as a record. Compare levels 0, 5 and 10 on the same action, verify the UI explanation and preserve progression in a save.",
+    "dependencies": [
+      "SRV-05"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SRV-07",
+    "category": "Survival & economy",
+    "title": "Explain health, infection, exposure and morale",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Systems design",
+    "evidence": "src/survival.js#advance updates many conditions. src/pace.js#mobility uses pain and thirst. Mood changes and is displayed in the journal.",
+    "gap": "Players need to distinguish active penalties, thresholds, time pressure, recovery and purely descriptive values.",
+    "acceptance": "For each condition, reproduce onset, warning, effect and recovery using only the game UI. Display consequences before irreversible actions and either implement the approved role of mood or explain its descriptive nature.",
+    "dependencies": [
+      "SRV-05"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SRV-08",
+    "category": "Survival & economy",
+    "title": "Make gathering, fishing and food production sustainable",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Systems design",
+    "evidence": "src/survival.js#use trades bait for fish near water and advances twelve minutes. src/survival.js#useBuild handles crops, compost and collection.",
+    "gap": "Fishing, repeated harvest, weather and one-time forage need varied rewards, replenishment and time costs that support a long campaign.",
+    "acceptance": "Run a seven-day settled and nomadic comparison with the same seed. Track profitable loops, dry spells, catchment, bait and crop output. Require a viable recovery after depletion without a single unlimited dominant strategy.",
+    "dependencies": [
+      "SRV-05",
+      "ENV-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SRV-09",
+    "category": "Survival & economy",
+    "title": "Clarify the survival simulation boundary",
+    "status": "Decision",
+    "priority": "P2",
+    "phase": "Alpha",
+    "owner": "Systems design",
+    "evidence": "src/survival.js and src/items.js implement abstract conditions, supplies and equipment. The README.md explicitly calls the simulation a prototype.",
+    "gap": "Durability, repair, tailoring, hygiene and detailed injuries are possible sources of depth. Each adds repeated work and UI cost.",
+    "acceptance": "Select additions only where they create a distinct decision in playtests. Document excluded systems. For each selected loop verify acquisition, consequence, recovery, persistence and an understandable explanation.",
+    "dependencies": [
+      "PRD-06"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "SRV-10",
+    "category": "Survival & economy",
+    "title": "Evaluate trade and utility networks",
+    "status": "Decision",
+    "priority": "P3",
+    "phase": "Alpha",
+    "owner": "Systems design",
+    "evidence": "src/company.js#speak provides daily role supplies. src/items.js#contents filters a coins entry from a loot pool.",
+    "gap": "A currency economy, traders, electricity, plumbing and fuel distribution are uncommitted expansion paths.",
+    "acceptance": "Prototype one selected network with a resource source, consumption, feedback and a non-network fallback. Measure whether it improves an extended campaign enough to justify ongoing simulation and balancing costs.",
+    "dependencies": [
+      "SRV-05"
+    ],
+    "scope": "Optional"
+  },
+  {
+    "id": "BLD-01",
+    "category": "Crafting & shelter",
+    "title": "Preview construction before spending materials",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "UX design",
+    "evidence": "src/survival.js#build chooses a point 2.11 m ahead and checks terrain, stairs, water and collision. src/panels.js#renderPack offers Place ahead.",
+    "gap": "The final footprint and reason for rejection are hard to predict before placement. Precise rotation, cancellation and recovery are limited.",
+    "acceptance": "Preview the actual footprint, orientation and validity on a slope, near walls and beside a door. Confirm and cancel with supported controls. Require one item spent only on a valid placement and no blocked critical entrance.",
+    "dependencies": [
+      "WLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "BLD-02",
+    "category": "Crafting & shelter",
+    "title": "Complete the lifecycle of placed camp objects",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Gameplay engineering",
+    "evidence": "src/survival.js#useBuild offers recovery for boards, barricades and mats. Other objects use their primary action instead.",
+    "gap": "Players have no equivalent packing, moving or removal flow for several placed items. A misplaced structure can occupy a site indefinitely.",
+    "acceptance": "For all eight camp types, test placement, standard interaction, recovery or clearly explained permanence, relocation where allowed and saving. Preserve contents, prevent duplication and forbid silent loss of a filled stash.",
+    "dependencies": [
+      "BLD-01",
+      "SRV-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "BLD-03",
+    "category": "Crafting & shelter",
+    "title": "Connect recipes to planning and progression",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Systems design",
+    "evidence": "src/items.js#recipes defines 33 recipes. src/panels.js#renderCraft groups them and checks inputs and a nearby fire.",
+    "gap": "Available recipes can still fail a capacity check. Recipe discovery, dependencies, batch costs and the impact of skill levels need clearer presentation.",
+    "acceptance": "Validate every recipe against actual costs, resulting mass, station requirements and effects. Show a reason when unavailable, let a player trace missing ingredients and test repeated crafting with no hidden losses.",
+    "dependencies": [
+      "SRV-03",
+      "SRV-06"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "BLD-04",
+    "category": "Crafting & shelter",
+    "title": "Align camping effects with physical reach",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Gameplay engineering",
+    "evidence": "src/survival.js#atFire uses horizontal proximity. src/game.js#bash and mat checks also use horizontal distances for some structures.",
+    "gap": "A camp below a floor or behind a wall may apply effects, support crafting or take damage across inaccessible space.",
+    "acceptance": "Build a two-storey and divided-wall fixture with items vertically aligned. Verify heat, cooking, interaction, slowing and damage follow explicit height and obstruction rules and do not cross solid slabs unintentionally.",
+    "dependencies": [
+      "WLD-05"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "BLD-05",
+    "category": "Crafting & shelter",
+    "title": "Stress persistent camps and defensive states",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "src/game.js#reindex adds local dynamic collisions. src/survival.js#build and removeBuild update blocked doors. tests/gameplay.test.mjs checks a simple board and unseal.",
+    "gap": "Large camps combine navigation, weather, storage and repeated sector unloads in ways a single-door test misses.",
+    "acceptance": "Build a mixed camp, fortify it, attract a crowd, repair or recover pieces and leave by vehicle or transit. Reopen after several days and compare inventory, occupied footprint, damage, crops, catchment and AI routing to the saved state.",
+    "dependencies": [
+      "BLD-02",
+      "BLD-04",
+      "INF-03",
+      "SAV-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "BLD-06",
+    "category": "Crafting & shelter",
+    "title": "Set the scope of home building",
+    "status": "Decision",
+    "priority": "P2",
+    "phase": "Alpha",
+    "owner": "Systems design",
+    "evidence": "src/panels.js#modes describes building a home. src/items.js offers eight camp items including barricades and storage.",
+    "gap": "A maintained campsite, a converted house and fully free-form construction are different promises. The intended level is unresolved.",
+    "acceptance": "Approve a playthrough showing exactly how a player establishes, maintains, marks and recovers a home. Align onboarding and store copy to that extent. If expansion is chosen, require tested shelter, navigation and persistence.",
+    "dependencies": [
+      "PRD-06",
+      "BLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "BLD-07",
+    "category": "Crafting & shelter",
+    "title": "Explore modular shelters separately",
+    "status": "Decision",
+    "priority": "P3",
+    "phase": "Alpha",
+    "owner": "Systems design",
+    "evidence": "src/survival.js#build currently uses individual fixed-size placements and a stair reservation check.",
+    "gap": "Structural snapping, roofs, multi-floor additions, utilities and shared construction are beyond the existing camp loop.",
+    "acceptance": "If commissioned, build a complete small shelter on uneven terrain, test interior weather, entrance access and AI routing, dismantle and reload it, and measure the cost before wider production.",
+    "dependencies": [
+      "BLD-06"
+    ],
+    "scope": "Optional"
+  },
+  {
+    "id": "NPC-01",
+    "category": "Companions & story",
+    "title": "Recover when relay supplies are spent or moved",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "Narrative design",
+    "evidence": "Reproduced with src/game.js#checkMission and src/survival.js#use. After obtaining a fuse and cell, spending the last cell on the torch leaves the relay objective at phase 1.",
+    "gap": "The marker continues to direct the survivor to install missing items. Failure, replacement and guidance paths are incomplete.",
+    "acceptance": "At phases 0 and 1 consume, drop, store and reacquire each supply, including during save and travel. Show accurate missing-item guidance and a reachable recovery option. Never award progress twice.",
+    "dependencies": [
+      "WLD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "NPC-02",
+    "category": "Companions & story",
+    "title": "Develop a sustained broadcast and companion arc",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Narrative design",
+    "evidence": "src/game.js#objective tracks supply, relay, timed defense and answer phases. src/company.js#companionGoal adds a rendezvous and pack recovery.",
+    "gap": "After settlement the default objective returns to continued survival. Players need longer-term reasons to move, commit or start over.",
+    "acceptance": "Deliver the approved post-relay goals with clear motives, prerequisites, outcome, failure recovery and a satisfying point to stop. Test at least two materially different routes through the content across seeds.",
+    "dependencies": [
+      "PRD-06",
+      "NPC-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "NPC-03",
+    "category": "Companions & story",
+    "title": "Recover separated followers without losing their identity",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "AI engineering",
+    "evidence": "src/partner.js#record caps breadcrumbs at 320 and updatePartner stops beyond 100 m or unloaded sectors. src/company.js#together checks distance.",
+    "gap": "A following survivor can be cut off by closed doors, stairs, water, a vehicle or travel. The current remedy may require backtracking with little direction.",
+    "acceptance": "Separate a follower at a locked gate, on a staircase, in water and before transit. Verify the status explains the obstacle, the map points to a reachable location and reunion preserves inventory, injuries and role.",
+    "dependencies": [
+      "INF-03",
+      "GEO-06"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "NPC-04",
+    "category": "Companions & story",
+    "title": "Give the cast distinct, reactive personalities",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Narrative design",
+    "evidence": "src/company.js#profile has three professions, names and daily supplies. src/contact.js#conversation branches on recruitment, health and recovery.",
+    "gap": "Dialogue repeats across runs with limited memory of the player's choices and the local world.",
+    "acceptance": "Prepare a dialogue and behavior matrix for each profession, recruitment, waiting, injury, travel, settlement and aftermath. Verify personal history, place names and previous outcomes survive reload without contradictory repetition.",
+    "dependencies": [
+      "NPC-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "NPC-05",
+    "category": "Companions & story",
+    "title": "Protect companion economy and rescue states",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "src/company.js#settle can spill excess rewards. speak handles transfer, aid and supplies once per day. tests/company.test.mjs exercises common paths.",
+    "gap": "Full packs, day changes, multiple requests and travel while downed need atomic outcomes and recovery testing.",
+    "acceptance": "Fill the 12 kg pack, resolve the rendezvous twice, advance through midnight, request supplies, help a downed companion and reload. Require one entitlement per eligible day, no lost spill and a reachable aid path.",
+    "dependencies": [
+      "SAV-09",
+      "SRV-03",
+      "NPC-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "NPC-06",
+    "category": "Companions & story",
+    "title": "Broaden environmental storytelling",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Narrative design",
+    "evidence": "src/survival.js#use cycles five station logs. src/textures.js and docs/Art.md include signage and four illustrated posters.",
+    "gap": "Repeated notes and artwork provide little local history across different districts or later play sessions.",
+    "acceptance": "Author a location-aware set of discoveries tied to the approved themes and environments. Test discovery order, duplication limits, place-name substitution, journal retrieval and resolution across at least three seeds.",
+    "dependencies": [
+      "PRD-06",
+      "ART-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "NPC-07",
+    "category": "Companions & story",
+    "title": "Evaluate factions and larger crews",
+    "status": "Decision",
+    "priority": "P3",
+    "phase": "Alpha",
+    "owner": "Narrative design",
+    "evidence": "src/game.js represents one partner and src/company.js#findCompany selects a different survivor rig.",
+    "gap": "Settlements of survivors, reputations, factions, relationship systems and multiple simultaneous followers would expand content and simulation considerably.",
+    "acceptance": "If selected, prototype a second persistent relationship with a consequence, independent inventory, conflict resolution, travel and save compatibility. Proceed only after reviewing comprehension and performance.",
+    "dependencies": [
+      "NPC-03",
+      "NPC-04"
+    ],
+    "scope": "Optional"
+  },
+  {
+    "id": "MOD-01",
+    "category": "Modes & progression",
+    "title": "Specify the rules of each mode",
+    "status": "Decision",
+    "priority": "P0",
+    "phase": "Foundation",
+    "owner": "Game direction",
+    "evidence": "src/flight.js#toggleFlight permits ordinary runs to fly. src/map.js#Atlas offers travel and src/transit.js#canTravel applies separate restrictions. README.md describes different stakes.",
+    "gap": "Free travel, scouting, local saves, death, optional assists and benchmark behavior need deliberate boundaries. Free camera may be a valued feature.",
+    "acceptance": "Approve a matrix covering travel, flight, sky editing, time, needs, challenge labeling, death and restoration in each mode. Verify the same rules through menu, key, link, file and atlas paths.",
+    "dependencies": [
+      "PRD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "MOD-02",
+    "category": "Modes & progression",
+    "title": "Prevent unwinnable empty Horde rounds",
+    "status": "Partial",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "Gameplay engineering",
+    "evidence": "Reproduced using tests/world.test.mjs ocean coordinates on Harbour at -220384 east, 5900000 south and nonce 47. src/horde.js#wave returned zero. src/game.js#update requires a positive round size for victory.",
+    "gap": "The mode loads a round with no living opponents and no route to victory. src/panels.js promises 250 while actual capacity depends on location.",
+    "acceptance": "Start on that ocean point, a confined island, Prince Road and the Ember-Field benchmark. Reject unsuitable starts or offer a safe relocation before play. Require a playable, accurately counted round and a reachable round-end state.",
+    "dependencies": [
+      "WLD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "MOD-03",
+    "category": "Modes & progression",
+    "title": "Give repeated Horde rounds a reason to continue",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Combat design",
+    "evidence": "src/game.js#nextRound starts another wave, restores selected needs and supplies and increments a round counter.",
+    "gap": "The next-round loop has limited variation, performance history or stated escalation. Long sessions can also accumulate unrelated survival costs.",
+    "acceptance": "Play ten successive rounds and compare pressure, objectives, resources, time, body cleanup and scoring. Provide the approved variety, a clear stopping point and consistent save, resume and retry behavior.",
+    "dependencies": [
+      "MOD-02",
+      "INF-05"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "MOD-04",
+    "category": "Modes & progression",
+    "title": "Create a repeatable survival progression curve",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Game design",
+    "evidence": "src/game.js#objective ends on continued survival after the companion arc. src/panels.js#journal exposes levels, statistics and records.",
+    "gap": "Early, middle and late play need distinct decisions and reasons to plan beyond the next supply search.",
+    "acceptance": "Run campaigns through the agreed duration with a mobile survivor and a settled survivor. Record emerging goals, setbacks, recoveries, progression plateaus and a legible ending or intentionally endless continuation.",
+    "dependencies": [
+      "PRD-06",
+      "SRV-05",
+      "NPC-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "MOD-05",
+    "category": "Modes & progression",
+    "title": "Support learning and challenge preferences",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Game design",
+    "evidence": "src/panels.js#modes offers three modes and settingsContent has hints and display options. Difficulty tuning within Survival is limited.",
+    "gap": "A player who wants pressure with more forgiving timing has little choice between normal risk and Exploration.",
+    "acceptance": "Define presets or assists for encounter pressure, survival demands and control timing. Explain changes before starting, retain them in saves, and test progression and clear conditions on every supported combination.",
+    "dependencies": [
+      "MOD-01",
+      "SRV-05"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "MOD-06",
+    "category": "Modes & progression",
+    "title": "Make discovery and free-camera play complete",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Game design",
+    "evidence": "src/flight.js#recall, src/photo.js#Photo and src/sky-controls.js#SkyControls support flight, stills and weather edits. src/game.js stores one marker.",
+    "gap": "A large procedural world benefits from persistent discoveries, clear return points, reproducible photos and separation from high-stakes runs.",
+    "acceptance": "Find, label and revisit a landmark after travel and reload. Exercise flight recall, a canceled landing, a paired portrait, JPEG export and a shared view. Confirm no unexpected change to another mode or survivor.",
+    "dependencies": [
+      "GEO-04",
+      "MOD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "MOD-07",
+    "category": "Modes & progression",
+    "title": "Make death, victory and retry informative",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "Game design",
+    "evidence": "src/panels.js presents kills, distance and searches at death and a clear time at victory. src/main.js#cmd rolls a new nonce on retry.",
+    "gap": "Cause of failure, consequences of ending a slot and the difference between a new survivor and a repeated challenge need explanation.",
+    "acceptance": "Complete each ending, identify cause or result, review the seed and chosen mode, then retry or return home. Test that players correctly predict whether the next run keeps the map, start, outfit and progression.",
+    "dependencies": [
+      "SAV-06",
+      "MOD-03",
+      "MOD-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "MOD-08",
+    "category": "Modes & progression",
+    "title": "Evaluate challenges and cross-run rewards",
+    "status": "Decision",
+    "priority": "P3",
+    "phase": "Alpha",
+    "owner": "Game design",
+    "evidence": "src/game.js#nextRound and survivor statistics are local run state. No account-level progression is tracked.",
+    "gap": "Daily seeds, badges, persistent unlocks or challenge modifiers are optional retention tools and may change balance.",
+    "acceptance": "If adopted, define fair eligibility, offline behavior, versioning and assist disclosure. Test equal seeds, clock changes, duplicate rewards, interrupted saves and deletion without requiring an online service by default.",
+    "dependencies": [
+      "MOD-01"
+    ],
+    "scope": "Optional"
+  },
+  {
+    "id": "ART-01",
+    "category": "Art direction & assets",
+    "title": "Set a visual standard from poster to play",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Art direction",
+    "evidence": "assets/epic.webp, assets/word.webp, src/marquee.css and docs/Art.md establish a painted vintage adventure identity. docs/screens/sprint.jpg shows the real-time street.",
+    "gap": "Key art, interface, models, scenery and weather need an agreed visual relationship and a repeatable review method.",
+    "acceptance": "Approve reference frames for title, daylight market, storm, alpine route, interior, companion close-up and Horde. Specify palette, silhouette, value hierarchy, material wear, readability and which details change with quality tier.",
+    "dependencies": [
+      "PRD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ART-02",
+    "category": "Art direction & assets",
+    "title": "Unify the three survivor models and equipment",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Character art",
+    "evidence": "src/survivor.js#outfits, clothingMasks and src/gear.js#Gear expose three rigs, shader-based clothing states, fitted accessories and rations.",
+    "gap": "Body proportions, surface finish, hair, fingers, garment fit and equipment silhouettes must survive portrait and gameplay distances.",
+    "acceptance": "Produce contact sheets for each survivor, body, hands, footwear, wetness, pack and torch combination in daylight and torchlight. Resolve visible intersections, invisible state changes and distracting pose-dependent artifacts.",
+    "dependencies": [
+      "ART-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ART-03",
+    "category": "Art direction & assets",
+    "title": "Reduce visible repetition in infected crowds",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Character art",
+    "evidence": "src/crowd.js#library has four base rigs, tint and animation variants. docs/screens/horde.jpg shows repeated faces and silhouettes at street distance.",
+    "gap": "Near-identical foreground groups weaken the illusion of a large local population.",
+    "acceptance": "Compare fixed 25-, 100- and 250-actor shots. Approve silhouette, head, age, clothing, scale and damage variation across neighborhoods and require consistent identity through LOD changes within the GPU budget.",
+    "dependencies": [
+      "ART-01",
+      "PRF-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ART-04",
+    "category": "Art direction & assets",
+    "title": "Improve material scale, joins and aging",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Environment art",
+    "evidence": "src/textures.js#loadTextures builds a 768-pixel texture array from supplied and procedural layers. docs/screens/upstairs.jpg shows repeated interior surfaces.",
+    "gap": "Street corners, walls, floors, bridges and large roofs need consistent world scale, edge detail and localized weathering under close inspection.",
+    "acceptance": "Review tiled and irregular surfaces at arm's length and across a block at noon, rain and dusk. Correct obvious seams, stretching, lighting discontinuity and repeated damage patterns on the approved reference route.",
+    "dependencies": [
+      "ART-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ART-05",
+    "category": "Art direction & assets",
+    "title": "Make camp, loot and interactive states recognizable",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Environment art",
+    "evidence": "src/renderer.js#objectGeometry builds several camp objects procedurally. src/gear.js#object reuses a reduced pack for drops. assets/scenery.glb contains shared props.",
+    "gap": "Placed objects, loot and usable fixtures need silhouettes and state changes that agree with inventory illustrations at gameplay distance.",
+    "acceptance": "Show each camp object, searchable prop and supply state in the world, backpack and journal. Test recognition without prompts, including spent, full, lit, unlit, ripe and damaged states where applicable.",
+    "dependencies": [
+      "ART-01",
+      "BLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ART-06",
+    "category": "Art direction & assets",
+    "title": "Finish interiors, wear and landmarks for close shots",
+    "status": "Partial",
+    "priority": "P2",
+    "phase": "Alpha",
+    "owner": "Environment art",
+    "evidence": "src/coachwork.js#vehicleFit and src/cabin.js#cabins fit four working vehicles. tests/models.test.mjs checks eight vehicle meshes and detail levels.",
+    "gap": "Working and abandoned vehicles need clear distinction, coherent cabin materials, door seams and visual state changes during use.",
+    "acceptance": "Review all models at night, in rain and from near, middle and distant views. Verify working vehicles read correctly and cabin detail, lamps, windows and wheel positions remain coherent in photo mode.",
+    "dependencies": [
+      "ART-01",
+      "VEH-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ART-07",
+    "category": "Art direction & assets",
+    "title": "Check painted icon and typographic consistency",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "Art direction",
+    "evidence": "src/inventory-art.js#stamp maps five sheets. All 66 registered item IDs resolved to painted entries in the audit. src/icons.js also supplies symbolic marks.",
+    "gap": "A lookup match does not verify the right image, readable crop, accessibility or consistency between illustrated and symbolic UI.",
+    "acceptance": "Generate a labeled contact sheet at HUD and menu sizes. Inspect every item plus hotkeys and fallback states. Approve legibility, distinct silhouettes, consistent padding, text overflow and equivalent names.",
+    "dependencies": [
+      "ART-01",
+      "INP-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ART-08",
+    "category": "Art direction & assets",
+    "title": "Assess deeper appearance customization",
+    "status": "Decision",
+    "priority": "P3",
+    "phase": "Alpha",
+    "owner": "Character art",
+    "evidence": "src/fitting.js#Fitting previews three named survivors with selectable poses. Custom body or wardrobe editing is outside the tracked selection.",
+    "gap": "A broader avatar creator would require more rig, expression, collision, gear and save combinations.",
+    "acceptance": "If commissioned, prototype a constrained set of compatible choices, round-trip their identities and test movement, conversation, seating, vehicles and clothing before scaling the library.",
+    "dependencies": [
+      "ART-02"
+    ],
+    "scope": "Optional"
+  },
+  {
+    "id": "ANM-01",
+    "category": "Animation & physics",
+    "title": "Set a motion and contact review standard",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Animation",
+    "evidence": "tools/retarget.mjs and src/survivor.js#pose blend imported clips. tests/animation.test.mjs verifies numerical constraints for several interactions.",
+    "gap": "Measured joints can pass while transitions still look weightless or abrupt. No approved motion reference reel is tracked.",
+    "acceptance": "Review all three survivors at normal speed and slow motion across a common route. Set tolerances for planted-foot drift, contact offsets, limb stretching and abrupt transitions, and attach accepted clips and counterexamples.",
+    "dependencies": [
+      "ART-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ANM-02",
+    "category": "Animation & physics",
+    "title": "Polish transitions and foot planting",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Animation",
+    "evidence": "src/footing.js#Footing, src/treads.js#matchTread and src/survivor.js#pose support stride blending, stair gait and terrain.",
+    "gap": "Changes between strafing, crouch, turning, sprint, stepping and abrupt stops can surface sliding and pelvis snaps.",
+    "acceptance": "Measure foot drift through slope, stair, pivot, diagonal and stop sequences at 30, 60 and 120 Hz on every rig. Meet approved contact tolerances and remove visible gait discontinuities.",
+    "dependencies": [
+      "ANM-01",
+      "MOV-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ANM-03",
+    "category": "Animation & physics",
+    "title": "Match hands and props to consequential actions",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Animation",
+    "evidence": "src/grip.js#Grip, src/interaction.js#doorHandle and src/gear.js#sync implement fitted interactions and grouped food props.",
+    "gap": "Recovery, crafting, tending, looting at varied heights and canceled interactions need the same physical specificity as tested latch and drink actions.",
+    "acceptance": "Capture low, high and obstructed interactions with every avatar. Match decisive animation frames to state changes, prevent floating props or stretched arms and verify clean cancellation and controls recovery.",
+    "dependencies": [
+      "ANM-01",
+      "MOV-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ANM-04",
+    "category": "Animation & physics",
+    "title": "Improve speech, emotional state and attention",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Animation",
+    "evidence": "src/expression.js#Expression animates gaze, blinking and timed phrases. tests/expression.test.mjs covers projections and pose continuity.",
+    "gap": "Generic speech envelopes and gestures provide limited variation for fear, relief, injury and repeated encounters.",
+    "acceptance": "Review paired and solo portraits through recruitment, aid, travel and reward. Require plausible eye lines, varied stillness, facial continuity and intentional gesture timing without requiring recorded dialogue.",
+    "dependencies": [
+      "ANM-01",
+      "NPC-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ANM-05",
+    "category": "Animation & physics",
+    "title": "Vary close infected movement and reactions",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Animation",
+    "evidence": "src/crowd.js#bake precomputes 36-frame animation samples, pursuit variants and reactions. tests/animation.test.mjs checks pursuit cycles.",
+    "gap": "Dense groups, obstacles and sudden direction changes can reveal synchronized motion, sliding and abrupt switches between clips.",
+    "acceptance": "Capture mixed speeds, stalls, turns, landings, stagger and falls within one crowded scene. Approve phase diversity, body-to-velocity agreement, floor contact and LOD continuity at the target actor count.",
+    "dependencies": [
+      "ANM-01",
+      "INF-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ANM-06",
+    "category": "Animation & physics",
+    "title": "Qualify vehicle knockdowns and body settling",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "Animation",
+    "evidence": "Commit 0b28c92 adds src/ragdoll.js#Ragdoll, src/ragdoll-pose.js and tests/vehicle-contact.test.mjs for joint tracking, recovery, settling and drop identity.",
+    "gap": "The articulated solver and targeted tests exist. Visual continuity, many simultaneous impacts, restoration during motion and high load across target GPUs still need release evidence.",
+    "acceptance": "Record front, side and glancing impacts into walls, curbs and crowds. Verify stable joints, plausible momentum, finite poses, sleep and cleanup, one drop per eligible actor and safe restoration during the transition.",
+    "dependencies": [
+      "VEH-02",
+      "ANM-05",
+      "SAV-07"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "ANM-07",
+    "category": "Animation & physics",
+    "title": "Review full-body occupancy and transitions",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "src/driver.js, src/passenger.js, src/seating.js and tests/animation.test.mjs cover wheel grip, seating and door reach.",
+    "gap": "Actual clothing, scenery and camera framing can reveal collision during pose blends that isolated joint tests miss.",
+    "acceptance": "Review all four working bodies with driver and passenger, interrupted entry, rapid steering, bench, sofa and assisted stairs. Require no prolonged head, hand, foot or equipment intersections in accepted cameras.",
+    "dependencies": [
+      "ANM-02",
+      "ANM-03",
+      "VEH-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "VFX-01",
+    "category": "Rendering & effects",
+    "title": "Keep critical play readable across lighting states",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Environment art",
+    "evidence": "src/weather.js#applyWeather uses solar, storm and frost palettes. src/sky.js#dome and src/renderer.js#draw include sky, lamps and shadows.",
+    "gap": "A full day cycle and storm front can conceal doors, threats, footing and prompts on some displays.",
+    "acceptance": "Capture reference scenes at dawn, noon, sunset, midnight and in each of the six skies. Evaluate exits, threats and routes at default brightness on target displays. Document and fix states that violate the readability standard.",
+    "dependencies": [
+      "ART-01",
+      "WLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "VFX-02",
+    "category": "Rendering & effects",
+    "title": "Stabilize moving shadows and local lighting",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Graphics engineering",
+    "evidence": "src/renderer.js#draw updates sun and room shadow targets. sync selects six nearby light pools and src/weather.js#LampHalos handles fixtures.",
+    "gap": "Moving through markets, interiors and camp lights can reveal popping, swimming shadows, missing sources and light leaking.",
+    "acceptance": "Orbit and cross a dusk street, stairwell and busy camp. Compare lights, occlusion and shadow continuity before and after rebasing and quality changes. Review clips for unmotivated lighting jumps within budget.",
+    "dependencies": [
+      "VFX-01",
+      "PRF-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "VFX-03",
+    "category": "Rendering & effects",
+    "title": "Improve water reflections and surface transitions",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Graphics engineering",
+    "evidence": "src/renderer.js#draw updates a planar reflection on alternate frames at High and includes an immersion pass. src/shaders.js handles water and ripples.",
+    "gap": "A reflection plane tied to nearby terrain is an approximation at slopes and lake edges. Transitions require in-motion review.",
+    "acceptance": "Capture shoreline entry, shallow water, rain, bridge crossing, elevation changes and photo freeze. Match geometry, reflection, refraction and wake cues within accepted tolerances without a gameplay change on lower presets.",
+    "dependencies": [
+      "ENV-02",
+      "PRF-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "VFX-04",
+    "category": "Rendering & effects",
+    "title": "Coordinate weather, movement and interaction effects",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Environment art",
+    "evidence": "src/traces.js#Traces, src/fire.js#firePlume and src/impact.js#Impact support snow, fire and contact effects. src/game.js#footfall caps wet or snow tracks at 42.",
+    "gap": "Particle scale, lifetimes and surfaces must support crowded legibility and physical continuity during travel, impacts and pauses.",
+    "acceptance": "Replay water, snow, dry streets, a fire and a crowded contact sequence. Verify effect origin, wind, occlusion, lifetime, pause behavior, quality fallback and peak live count. Reject orphan effects after travel.",
+    "dependencies": [
+      "VFX-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "VFX-05",
+    "category": "Rendering & effects",
+    "title": "Qualify shaders and depth effects on target GPUs",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "src/shaders.js defines custom material and screen passes. src/renderer.js#draw uses separate shadow, reflection, silhouette and depth buffers.",
+    "gap": "Node tests do not compile every WebGL shader permutation or reveal browser-specific precision, depth and blending errors.",
+    "acceptance": "On every supported GPU family compile all active variants and capture high-contrast edges, foliage, glass, fine signs, crowd silhouettes and distant terrain in motion. Require no compile failures, opaque-wall reveals or material corruption.",
+    "dependencies": [
+      "PRF-05",
+      "QA-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "VFX-06",
+    "category": "Rendering & effects",
+    "title": "Protect photo mode and exported image fidelity",
+    "status": "Verify",
+    "priority": "P2",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "src/photo.js#Photo creates an ephemeral view, portrait modes and JPEG download. src/sky-controls.js separates preview edits from Exploration changes.",
+    "gap": "UI-free export, correct framing, hidden characters, frozen timing and return to play need visual verification on all retained surfaces.",
+    "acceptance": "Save each frame type under distinct weather with and without the survivor. Decode each JPEG, compare preview composition and expected dimensions, check no UI contamination and verify no unapproved change to play state.",
+    "dependencies": [
+      "MOD-06"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "AUD-01",
+    "category": "Audio & music",
+    "title": "Define the sonic identity and event coverage",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Audio",
+    "evidence": "src/audio.js#Sound synthesizes positional effects, weather, wildlife, engine and a tonal score locally. docs/Art.md describes the sound approach.",
+    "gap": "An intentional sound palette, reference mix and event inventory for a premium survival adventure are not documented.",
+    "acceptance": "Approve an audible reference sequence from title to storm, pursuit, shelter and companion. Inventory every gameplay event, its cue, acceptable variants, priority, mix group and silent-play equivalent.",
+    "dependencies": [
+      "PRD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "AUD-02",
+    "category": "Audio & music",
+    "title": "Give consequential actions distinct sound cues",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Audio",
+    "evidence": "src/audio.js#play gives several events bespoke envelopes while unhandled names share a generic fallback. src/survival.js triggers eating, care, sleep and pack actions.",
+    "gap": "Identical cues obscure whether an item worked, an action failed or a nearby threat moved. Repeated playback also needs variation.",
+    "acceptance": "Log runtime event names on a full expedition. Resolve every unintentional fallback, test random variation and blind-identify key danger, consumption, crafting, vehicle and UI cues in the approved mix.",
+    "dependencies": [
+      "AUD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "AUD-03",
+    "category": "Audio & music",
+    "title": "Improve positioning and environmental acoustics",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Audio",
+    "evidence": "src/audio.js#play uses stereo panning and horizontal attenuation. update attenuates weather inside rooms and vehicles.",
+    "gap": "Behind-wall, upstairs, behind-camera and outdoor sounds need a clearer spatial relationship to the simulation.",
+    "acceptance": "Run fixed front, rear, side, above-floor, closing-door and in-car tests with speakers and headphones. Evaluate obstruction, vertical distinction, distance and source movement without masking critical cues.",
+    "dependencies": [
+      "AUD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "AUD-04",
+    "category": "Audio & music",
+    "title": "Mix dense scenes without losing critical cues",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Audio",
+    "evidence": "src/audio.js#tone creates per-event audio nodes and play applies a short cooldown by event type. settings in src/panels.js cover master volume, music and mute.",
+    "gap": "Voice priority, dynamic range, clipping, loudness and separate environmental, effect and interface controls lack a measured mix contract.",
+    "acceptance": "Capture overlapping storms, a full crowd, engine and low-health cues. Measure peaks and active voices against approved targets. Verify priority audibility, adjustable groups, mute and saved mix settings on headphones and laptop speakers.",
+    "dependencies": [
+      "AUD-01",
+      "PRF-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "AUD-05",
+    "category": "Audio & music",
+    "title": "Shape the score around tension and relief",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Audio",
+    "evidence": "src/audio.js#update produces timed low tones from a five-frequency sequence and a low-health pulse.",
+    "gap": "A short repeating bed provides limited transitions between solitude, pursuit, discovery, loss and recovery.",
+    "acceptance": "Approve a music or deliberate-silence plan for every major state. Play a 30-minute route, review repetition, transition timing, pauses and mix priority and verify the music control suppresses the intended layers.",
+    "dependencies": [
+      "AUD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "AUD-06",
+    "category": "Audio & music",
+    "title": "Handle platform audio interruptions",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "src/audio.js#unlock creates or resumes an AudioContext after a gesture. src/main.js reacts to visibility and pointer changes.",
+    "gap": "First use via keyboard, focus changes, browser suspension and device changes need end-to-end testing.",
+    "acceptance": "Start from keyboard, direct link and pointer, change output device, minimize, pause, restore and toggle mute. Verify no uninvited playback, stuck silence, doubled loops or loud return and ensure play works without audio.",
+    "dependencies": [
+      "ENG-05",
+      "AUD-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "AUD-07",
+    "category": "Audio & music",
+    "title": "Evaluate voiced dialogue and radio performances",
+    "status": "Decision",
+    "priority": "P3",
+    "phase": "Alpha",
+    "owner": "Audio",
+    "evidence": "docs/Art.md describes text conversations with animated gestures and src/expression.js#speech has no recorded synchronization.",
+    "gap": "Recorded voices and extensive localized performances are optional production choices with rights, direction and subtitle costs.",
+    "acceptance": "If selected, clear a test performance, localize and caption one radio and companion sequence, test timing, interruption and fallback text, and approve the cost and style before recording the rest.",
+    "dependencies": [
+      "AUD-01",
+      "CLR-05"
+    ],
+    "scope": "Optional"
+  },
+  {
+    "id": "UX-01",
+    "category": "Interface & onboarding",
+    "title": "Teach the first expedition in context",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "UX design",
+    "evidence": "src/panels.js#guideEntries and src/hud.js#helpKeys present a field guide, action prompts and objectives. README.md supplies external walkthroughs.",
+    "gap": "A new buyer should be able to start, orient, scavenge, escape, save and return without relying on repository instructions.",
+    "acceptance": "Observe at least ten unfamiliar players. Require at least eight to choose a mode, find supplies, manage a need and resume the same survivor without coaching. Log confusion, revise and rerun the failed steps.",
+    "dependencies": [
+      "PRD-01",
+      "MOD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "UX-02",
+    "category": "Interface & onboarding",
+    "title": "Make run consequences clear before starting",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "UX design",
+    "evidence": "src/panels.js#modes describes the three modes. src/hud.js#mainMenu shows Continue without a survivor summary. src/main.js#cmd generates a fresh nonce.",
+    "gap": "A seed, view link, exported survivor, new nonce and current save are easy to confuse, especially under permanent death rules.",
+    "acceptance": "From a profile with two saves, ask players to reproduce geography, revisit an exact point and resume an existing survivor. Require correct outcomes without accidental replacement. Explain mode consequences before creation.",
+    "dependencies": [
+      "MOD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "UX-03",
+    "category": "Interface & onboarding",
+    "title": "Prioritize the HUD in busy scenes",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "UX design",
+    "evidence": "src/hud.js#drawHud combines objectives, route, needs, combat state, markers and messages. src/ui.css sets responsive breakpoints.",
+    "gap": "Competing warnings and overlapping markers can obscure vital prompts in crowds, high-speed travel, stairs or bad weather.",
+    "acceptance": "Replay a doorway encounter with low supplies, a route, companion and status changes. Check minimum and maximum display scales. Ensure critical status, interaction and escape cues remain readable and do not overlap.",
+    "dependencies": [
+      "INP-04",
+      "CMB-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "UX-04",
+    "category": "Interface & onboarding",
+    "title": "Improve inventory, transfer and crafting flow",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "UX design",
+    "evidence": "src/panels.js#renderPack and renderCraft support categories and details. Container commands move one item or take all.",
+    "gap": "Comparing equipment, selecting quantities, managing a full bag and moving supplies between car, crew and stash require repeated navigation.",
+    "acceptance": "With a large inventory, compare items, transfer a chosen quantity, inspect capacity, recover from partial take-all and craft a needed item. Retain focus, selection and scroll position and explain every refused transfer.",
+    "dependencies": [
+      "SRV-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "UX-05",
+    "category": "Interface & onboarding",
+    "title": "Unify map, atlas, inspection and journal workflows",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "UX design",
+    "evidence": "src/map.js#FieldMap, src/inspection.js#inspect and src/panels.js#journal provide separate views. The marker and objective share HUD space.",
+    "gap": "Finding a home, vehicle, lost crew or prior discovery is harder when replacing a single marker or switching between local and global navigation.",
+    "acceptance": "Have testers locate a saved camp and companion, inspect an address, change route type, clear a marker and return to their original objective. Preserve map context and distinguish route, player, mission and destination visually.",
+    "dependencies": [
+      "GEO-04",
+      "GEO-06"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "UX-06",
+    "category": "Interface & onboarding",
+    "title": "Improve loading, errors and confirmations",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "UI engineering",
+    "evidence": "src/hud.js#loading reports staged progress and src/panels.js has generic error and completion panels.",
+    "gap": "Stalls, unavailable saves, travel interruption and partial failures need context, alternatives and concise language consistent with the poster style.",
+    "acceptance": "Inject representative generation, storage, photo and travel failures. For each verify understandable cause, next action, safe cancellation and preserved prior work. Show which save succeeded and when.",
+    "dependencies": [
+      "ENG-02",
+      "SAV-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "UX-07",
+    "category": "Interface & onboarding",
+    "title": "Validate layouts, resizing and long content",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "src/ui.css and src/marquee.css include compact-height, narrow-width and wide-aspect rules. src/photo.js provides a panel-rich camera UI.",
+    "gap": "Responsive styles alone do not establish readable layouts at high DPI, unusual aspect ratios, long names or enlarged text.",
+    "acceptance": "Capture each menu, atlas, HUD, photo and error state at approved minimum size, 16:9, 16:10, ultrawide and large text settings. Verify no obscured actions, cropped text or unreachable scroll regions.",
+    "dependencies": [
+      "INP-04",
+      "LOC-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "UX-08",
+    "category": "Interface & onboarding",
+    "title": "Reconcile control names, labels and guide text",
+    "status": "Partial",
+    "priority": "P2",
+    "phase": "Beta",
+    "owner": "UX design",
+    "evidence": "src/hud.js labels the first quality tier Low while src/panels.js calls it Performance. README.md says up to 250 infected while the mode panel promises 250.",
+    "gap": "Different labels and outdated prompts undermine troubleshooting and teach inconsistent expectations.",
+    "acceptance": "Build an action, item, setting and mode glossary. Compare the in-game guide, prompts, menu, documentation and public descriptions against actual behavior. Resolve every contradiction before launch.",
+    "dependencies": [
+      "INP-01",
+      "MOD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INP-01",
+    "category": "Controls & accessibility",
+    "title": "Support rebinding and accurate prompts",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Input engineering",
+    "evidence": "src/main.js#events and controls hardcode physical key codes. src/panels.js#guideEntries and src/hud.js#hotkeys duplicate labels.",
+    "gap": "Alternate layouts, left-handed use, key conflicts and context-specific actions lack a shared configurable binding model.",
+    "acceptance": "Rebind every gameplay and menu action, detect conflicts by context, reset and restart. Confirm prompts and guide update immediately, keep one recovery binding and test at least two keyboard layouts.",
+    "dependencies": [
+      "PRD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INP-02",
+    "category": "Controls & accessibility",
+    "title": "Offer lower-effort alternatives to timed inputs",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Input engineering",
+    "evidence": "src/main.js handles double taps, press-and-hold sprint, alternate focus and middle-button shove. src/game.js#evade also allows a guarded alternative.",
+    "gap": "Motor access is limited by timed double taps, chords, repeated presses and sustained holds.",
+    "acceptance": "Provide single-action alternatives and adjustable hold or toggle behavior for critical actions, including dodge and focus. Complete a pursuit, map interaction, drive and inventory transfer without required rapid tapping or simultaneous mouse buttons.",
+    "dependencies": [
+      "INP-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INP-03",
+    "category": "Controls & accessibility",
+    "title": "Make keyboard focus predictable",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Accessibility",
+    "evidence": "src/panels.js creates labeled modal dialogs and replaces inner HTML. src/ui.css defines focus indicators. src/main.js uses Tab to close the open pack.",
+    "gap": "Re-rendering can lose the focused item. A standard navigation key also closes an inventory view. Focus entry, containment and return require a complete design.",
+    "acceptance": "Using only a keyboard, traverse home, settings, saves, loot, pack, craft, conversation and back. Verify visible focus, forward and reverse traversal, explicit close and restoration after rerender without accidental game actions.",
+    "dependencies": [
+      "INP-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INP-04",
+    "category": "Controls & accessibility",
+    "title": "Provide scalable text and high-contrast UI",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Accessibility",
+    "evidence": "src/ui.css and src/marquee.css mix fixed and responsive sizes. src/shell.html sets maximum-scale=1 and src/panels.js#settingsContent has no UI scale.",
+    "gap": "Small condition bars, labels, silhouettes, marker colors and map details may be hard to distinguish under low vision or color differences.",
+    "acceptance": "Support enlarged text and HUD presets, stronger contrast and redundant shape or text indicators. Validate reference screens at default and largest scale, in grayscale and with affected players, including long labels and bad weather.",
+    "dependencies": [
+      "PRD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INP-05",
+    "category": "Controls & accessibility",
+    "title": "Expand motion and flash controls",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Gameplay engineering",
+    "evidence": "src/ui.css respects reduced-motion for transitions. src/renderer.js#camera gates bob and contact kick while field of view varies. tests/climate-cycle.test.mjs checks lightning suppression.",
+    "gap": "Camera acceleration, dynamic zoom, shake, flashes, weather particles and menu motion need a consistent preference and review policy.",
+    "acceptance": "Starting from a new profile, compare system motion preference, in-game settings and explicit overrides. Verify reduced effects across sprint, car, flight, storm, relic, impact, menu and photo modes and preserve essential signals.",
+    "dependencies": [
+      "MOV-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INP-06",
+    "category": "Controls & accessibility",
+    "title": "Provide visual equivalents for critical sound",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Accessibility",
+    "evidence": "src/contact.js#conversation presents written dialogue. src/audio.js#play supplies spatial warnings, lure and environment cues. src/hud.js shows some markers.",
+    "gap": "Dialogue text exists, but sound-only warnings and off-screen context need equivalent non-audio signals.",
+    "acceptance": "Audit key events with sound muted. Provide configurable visual or caption cues including source or direction when relevant, test simultaneous events and measure successful warning recognition against the audible route.",
+    "dependencies": [
+      "AUD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INP-07",
+    "category": "Controls & accessibility",
+    "title": "Expose meaningful text and non-pointer map actions",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Accessibility",
+    "evidence": "src/shell.html labels the canvas and messages. src/map.js#bind uses pointer selection and wheel zoom. src/hud.js draws the compass on a canvas.",
+    "gap": "A labeled canvas alone cannot communicate live bearings, selection, route status, item controls or nearby interactive destinations.",
+    "acceptance": "With keyboard and an assistive reader, identify focused controls, status, direction and distance, set a destination without dragging and recover from errors. Avoid repeated announcements every frame and document remaining gameplay limits.",
+    "dependencies": [
+      "INP-03",
+      "GEO-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INP-08",
+    "category": "Controls & accessibility",
+    "title": "Test pointer lock, drag look and device changes",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "src/main.js#lock falls back to drag, accounts for pointer lock changes and resets input on blur. tests/benchmark-camera.test.mjs checks camera ownership.",
+    "gap": "A click can acquire capture, start a drag or trigger an action. Real browsers and embedded play surfaces differ.",
+    "acceptance": "Test lock granted, denied and released, mouse-up outside the window, alt-tab, full-screen change and reconnect. Require no missed release, stuck motion, unrequested strike or duplicate press and a discoverable drag fallback.",
+    "dependencies": [
+      "ENG-05",
+      "INP-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "INP-09",
+    "category": "Controls & accessibility",
+    "title": "Qualify controller support if promised",
+    "status": "Decision",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Input engineering",
+    "evidence": "README.md targets mouse and keyboard. src/main.js#controls polls key state and no gamepad implementation was found in this revision.",
+    "gap": "Controller support includes menus, atlas, inventories, prompts and remapping as well as movement. It depends on the launch promise.",
+    "acceptance": "If supported, finish an expedition without mouse or keyboard using target controller families. Test reconnection, prompt switching, dead zones, sensitivity, inversion, remapping, text entry and optional vibration.",
+    "dependencies": [
+      "INP-01"
+    ],
+    "scope": "Conditional"
+  },
+  {
+    "id": "INP-10",
+    "category": "Controls & accessibility",
+    "title": "Scope touch or handheld interaction separately",
+    "status": "Decision",
+    "priority": "P2",
+    "phase": "Alpha",
+    "owner": "UX design",
+    "evidence": "src/ui.css disables default touch gestures in play. src/fitting.js supports pointer preview but src/main.js reads movement from keys.",
+    "gap": "A responsive browser layout does not demonstrate a viable phone, tablet or handheld game.",
+    "acceptance": "Only if selected, test a complete route on target hardware with safe areas, legible prompts, simultaneous look and movement, keyboard entry, sleep, rotation and thermal performance. Otherwise state desktop requirements.",
+    "dependencies": [
+      "PRD-02",
+      "PRF-01"
+    ],
+    "scope": "Conditional"
+  },
+  {
+    "id": "INP-11",
+    "category": "Controls & accessibility",
+    "title": "Validate with players and publish accurate options",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "Accessibility",
+    "evidence": "src/panels.js#settingsContent includes sensitivity, hints, motion, brightness and sound settings. No accessibility research findings accompany them.",
+    "gap": "Implementation alone cannot verify comfortable use or determine what accessibility claims are justified.",
+    "acceptance": "Run compensated sessions or an equivalent approved research plan with affected players spanning vision, hearing, motor and cognitive needs. Resolve critical blockers, retest and publish an accurate options and limitations list.",
+    "dependencies": [
+      "INP-02",
+      "INP-04",
+      "INP-05",
+      "INP-06",
+      "INP-07"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "LOC-01",
+    "category": "Localization",
+    "title": "Choose language and script coverage",
+    "status": "Decision",
+    "priority": "P1",
+    "phase": "Foundation",
+    "owner": "Localization",
+    "evidence": "src/shell.html specifies English. README.md uses English instructions. Elsewhere generates place names in multiple scripts.",
+    "gap": "Generated local names and translated game interfaces are separate commitments. Supported language, date, unit and voice scope is undecided.",
+    "acceptance": "Approve a language matrix for interface, dialogue, key prompts, credits, notices, storefront, support and generated geography. Identify reviewers, fallback language, regional formats and excluded editions.",
+    "dependencies": [
+      "PRD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "LOC-02",
+    "category": "Localization",
+    "title": "Render native place names throughout the game",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Localization",
+    "evidence": "tools/build.mjs uses Latin font subsets for the 3D interface. src/textures.js#makeLabels uses canvas fonts. Elsewhere/vendor includes additional scripts.",
+    "gap": "Atlas glyph coverage can differ from street signs, objectives, transit and save menus, even in an English-only release.",
+    "acceptance": "Test accented Latin, Cyrillic, Arabic, Indic, CJK and mixed-direction examples from the generator in signs, atlas, travel, journal and saves across clean operating systems. Verify shaping, order, fallback fonts and fit offline.",
+    "dependencies": [
+      "LOC-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "LOC-03",
+    "category": "Localization",
+    "title": "Extract translatable text for selected editions",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Localization",
+    "evidence": "src/panels.js, src/game.js, src/contact.js and src/items.js embed English strings and concatenate dynamic values.",
+    "gap": "Additional interface languages require stable keys, grammatical placeholders, pluralization and translated art handling.",
+    "acceptance": "For each selected edition, extract all player-facing strings with context, pseudo-localize with expansion and variable order changes and reject missing keys, invalid placeholders and untranslated required art.",
+    "dependencies": [
+      "LOC-01"
+    ],
+    "scope": "Conditional"
+  },
+  {
+    "id": "LOC-04",
+    "category": "Localization",
+    "title": "Review localized builds in context",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "Localization",
+    "evidence": "src/transit.js#departures supplies generated names. src/panels.js#journal and conversations interpolate player and place details.",
+    "gap": "A translated string table would not establish correct gameplay instructions, culturally appropriate terminology or suitable layout.",
+    "acceptance": "Have native reviewers complete each mode, purchase-to-launch instructions, settings, support and save recovery in each marketed language. Resolve blocking terminology, overflow and direction errors before claiming support.",
+    "dependencies": [
+      "LOC-02",
+      "LOC-03"
+    ],
+    "scope": "Conditional"
+  },
+  {
+    "id": "LOC-05",
+    "category": "Localization",
+    "title": "Unify units, dates, names and reading order",
+    "status": "Partial",
+    "priority": "P2",
+    "phase": "Beta",
+    "owner": "UX design",
+    "evidence": "src/panels.js uses locale-dependent save dates and fixed gameplay clocks. src/hud.js and src/geo.js use metric directions and distances.",
+    "gap": "Mixed date and number formats and generated proper names can be ambiguous across regions.",
+    "acceptance": "Document displayed coordinate axes, units, time format and date conventions. Verify negative values, midnight, long names, non-Latin seeds and round-trip copy without accidentally translating or rounding identifiers.",
+    "dependencies": [
+      "LOC-01",
+      "GEO-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "TOL-01",
+    "category": "Content pipeline",
+    "title": "Rebuild all assets from approved sources",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Technical art",
+    "evidence": "docs/Art.md documents separate source GLBs and converters. tools/characters.mjs invokes tools/portraits.mjs. docs/source-models.sha256 has 69 source records.",
+    "gap": "External source archive availability and end-to-end repeatability of all conversions are unknown. A normal game build only proves processed assets exist.",
+    "acceptance": "On a clean workstation restore the approved raw archive and exact converter versions, verify every source hash, regenerate models and portraits and compare processed hashes or approved metric differences.",
+    "dependencies": [
+      "CLR-02",
+      "REL-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "TOL-02",
+    "category": "Content pipeline",
+    "title": "Enforce import and content budgets",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Technical art",
+    "evidence": "tests/models.test.mjs checks seven 24-joint rigs, LOD geometry, vehicles and prop dimensions. tools/scenery.mjs packs an atlas.",
+    "gap": "Coverage is uneven for gear, world textures, illustrated sheets, fonts, missing references and visual regressions.",
+    "acceptance": "Validate every tracked runtime asset for provenance ID, pivot, scale, orientation, supported encoding, required metadata and size budgets. Fail the import of a deliberately broken fixture and show a useful diagnostic.",
+    "dependencies": [
+      "TOL-01",
+      "PRF-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "TOL-03",
+    "category": "Content pipeline",
+    "title": "Make design data reviewable and safe to change",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Tools engineering",
+    "evidence": "src/items.js, src/company.js, src/game.js and src/outbreak.js mix data tables with executable logic.",
+    "gap": "Balancing and writing at scale risk duplicate IDs, unreachable objectives and silent references to removed content.",
+    "acceptance": "Provide versioned, validated authoring conventions for loot, recipes, dialogue, missions and encounter rules. Demonstrate adding a content variant without changing unrelated systems and reject invalid references automatically.",
+    "dependencies": [
+      "PRD-06"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "TOL-04",
+    "category": "Content pipeline",
+    "title": "Build a procedural inspection and reproduction workflow",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Tools engineering",
+    "evidence": "src/inspection.js#inspect returns source metadata. src/hud.js supports telemetry and coordinates. src/space.js provides collision and water queries.",
+    "gap": "Diagnosing a bad parcel, lake, slope or stuck actor requires linking world IDs, generator data, tile ownership, rendering and collision.",
+    "acceptance": "From a captured report restore the exact seed, nonce, camera, clock and generator. Inspect source outlines, tile boundaries, heights, water, collider and AI state together. Export a compact synthetic reproduction for a regression test.",
+    "dependencies": [
+      "GEO-04",
+      "WLD-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "TOL-05",
+    "category": "Content pipeline",
+    "title": "Track asset reviews, versions and handoff",
+    "status": "Gap",
+    "priority": "P2",
+    "phase": "Alpha",
+    "owner": "Production",
+    "evidence": "docs/Art.md lists sources and tools. .gitattributes marks binary files. The checkout contains no review history for individual deliverables.",
+    "gap": "Large binary updates, outsourced work and replacement assets need clear ownership, review and retirement rules.",
+    "acceptance": "Maintain an inventory with working source, processed destination, responsible artist, review state and revision. Demonstrate a rejected change, recovery of the previous version and removal of unused release assets.",
+    "dependencies": [
+      "TOL-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "TOL-06",
+    "category": "Content pipeline",
+    "title": "Prevent development artifacts entering releases",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Release engineering",
+    "evidence": "tools/build.mjs#compile enumerates files from asset directories, excludes selected retired images and supports preview mode. .gitignore excludes dist and captures.",
+    "gap": "An unintended matching file can enter the bundle. Source and generated inventories need a controlled boundary.",
+    "acceptance": "Compare the final build to an approved allowlist for assets, debug flags, capture hooks and notices. Insert an unapproved test asset in an isolated build and require a diagnostic before distribution.",
+    "dependencies": [
+      "REL-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "TOL-07",
+    "category": "Content pipeline",
+    "title": "Assess mod support as a separate product decision",
+    "status": "Decision",
+    "priority": "P3",
+    "phase": "Alpha",
+    "owner": "Tools engineering",
+    "evidence": "src/items.js and src/tiles.js are maintained in source. README.md describes seeds, links and saves as portable formats.",
+    "gap": "A public editor, content import or community distribution is beyond the current world-sharing promise.",
+    "acceptance": "If selected, define supported data-only formats, content review, authorship, version compatibility, disable and recovery paths. Verify an incompatible add-on cannot strand a supported save.",
+    "dependencies": [
+      "TOL-03",
+      "SAV-04"
+    ],
+    "scope": "Optional"
+  },
+  {
+    "id": "QA-01",
+    "category": "Validation & testing",
+    "title": "Establish continuous integration for both revisions",
+    "status": "Gap",
+    "priority": "P0",
+    "phase": "Foundation",
+    "owner": "QA",
+    "evidence": "package.json exposes lint and Node tests. No tracked CI configuration was found in the game root. Elsewhere/package.json defines its own test command.",
+    "gap": "The existence and enforcement of external checks are unknown. Manual success on one checkout cannot qualify future changes.",
+    "acceptance": "Require a clean nested checkout, locked install, lint, game and appropriate upstream tests, build and artifact checks on every proposed release change. Prove a failed test blocks promotion and archives useful diagnostics.",
+    "dependencies": [
+      "REL-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "QA-02",
+    "category": "Validation & testing",
+    "title": "Exercise the actual built game end to end",
+    "status": "Gap",
+    "priority": "P0",
+    "phase": "Vertical slice",
+    "owner": "QA",
+    "evidence": "tests/gameplay.test.mjs and tests/world.test.mjs cover simulation. src/ground.js#paint returns null without OffscreenCanvas. No browser runner is declared in package.json.",
+    "gap": "Node tests bypass important DOM, graphics, worker, audio, storage and permission paths in the delivered HTML.",
+    "acceptance": "Through the actual candidate start each mode, operate UI and atlas, play the critical route, save, export, reload, pause and return home. Capture browser errors, steps, screenshots and build ID. Add a real GPU smoke run.",
+    "dependencies": [
+      "QA-01",
+      "REL-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "QA-03",
+    "category": "Validation & testing",
+    "title": "Own the device and browser matrix",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "QA",
+    "evidence": "README.md states a desktop WebGL 2 target. src/renderer.js and src/files.js use advanced graphics and compression APIs.",
+    "gap": "The supported operating systems, browser channels, GPUs, display settings and embedded surfaces have no checked-in pass matrix.",
+    "acceptance": "Record tested OS, browser, GPU and driver versions, power mode, resolution and input per supported tier. Run common smoke tests on minimum, recommended and representative integrated hardware and track deviations.",
+    "dependencies": [
+      "ENG-01",
+      "PRF-01",
+      "QA-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "QA-04",
+    "category": "Validation & testing",
+    "title": "Expand integration and invariant tests",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "QA",
+    "evidence": "tests/fixture.mjs supplies synthetic tiles. tests/company.test.mjs restores a JSON-normalized snapshot while tests/gameplay.test.mjs covers native Horde export.",
+    "gap": "Interacting systems can fail despite isolated passing tests, as shown by companion export and inventory probes.",
+    "acceptance": "Add deterministic regression cases for every reproduced defect, raw native serialization for all modes, inventory conservation, mode legality and valid actor coordinates. Preserve random seeds and a reduced failing trace for each new failure.",
+    "dependencies": [
+      "QA-01",
+      "SAV-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "QA-05",
+    "category": "Validation & testing",
+    "title": "Detect art and motion regressions on repeatable views",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "docs/screens contains curated stills and tests/render.test.mjs checks geometric helpers. No stable browser image or motion comparison is tracked.",
+    "gap": "Selected screenshots do not catch temporal flicker, typography, LOD changes, shader errors or broken weather masks automatically.",
+    "acceptance": "Capture fixed camera, seed, time and weather baselines on designated hardware, compare approved regions with per-scene tolerances and manually review motion clips. Prove the suite detects an intentionally shifted prop or missing effect.",
+    "dependencies": [
+      "ART-01",
+      "QA-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "QA-06",
+    "category": "Validation & testing",
+    "title": "Verify comprehension, perceived quality and replay value",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "Player research",
+    "evidence": "README.md explains a first expedition, escort and benchmark. No structured blind-play outcomes are tracked.",
+    "gap": "Developer familiarity can hide poor pacing, confusing controls, unfair deaths, content exhaustion and inflated quality impressions.",
+    "acceptance": "Run at least two rounds with first-time and experienced survival players plus multi-session returners. Record unassisted progress, drop-off reason, mode preference and repetition. Retest priority issues against predeclared thresholds.",
+    "dependencies": [
+      "PRD-05",
+      "UX-01",
+      "MOD-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "QA-07",
+    "category": "Validation & testing",
+    "title": "Define candidate exit criteria and defect triage",
+    "status": "Gap",
+    "priority": "P0",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "README.md labels development status. package.json has no candidate acceptance or issue workflow.",
+    "gap": "The production backlog is a planning inventory. A release still needs an accountable decision on failures, evidence and exceptions.",
+    "acceptance": "For one frozen candidate reconcile all launch gates against build-specific evidence. Require zero unresolved applicable P0 items, recorded P1 decisions, no unrecovered progress loss and a signed regression, compatibility and performance verdict.",
+    "dependencies": [
+      "QA-03",
+      "PRF-07",
+      "SAV-09",
+      "GEO-03",
+      "QA-06"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "QA-08",
+    "category": "Validation & testing",
+    "title": "Verify the actual fulfillment copy",
+    "status": "Verify",
+    "priority": "P0",
+    "phase": "Release",
+    "owner": "QA",
+    "evidence": "tools/build.mjs creates a local artifact. README.md runs it locally. Buyer delivery is a separate path.",
+    "gap": "The version approved by QA may differ from the storefront, hosted or installed copy received by a customer.",
+    "acceptance": "Acquire the staged customer package using a clean non-developer profile, compare exact build ID and hash, start all modes, restore an older save, replay the critical route and verify support links and rollback readiness.",
+    "dependencies": [
+      "QA-07",
+      "REL-06",
+      "PUB-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "QA-09",
+    "category": "Validation & testing",
+    "title": "Add recovery, boundary and endurance fault cases",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "QA",
+    "evidence": "src/files.js#Generator, src/saves.js#execute and src/main.js#events handle failure and browser lifecycle differently.",
+    "gap": "A recovery policy needs repeatable failure cases for denied browser features, full storage, damaged files, interrupted loading and sleep.",
+    "acceptance": "Create a controlled test matrix that fails each optional and required subsystem in isolation. Record the expected player message, recovery time, preserved data and retry result, and rerun it for each candidate.",
+    "dependencies": [
+      "ENG-02",
+      "SAV-03",
+      "QA-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "QA-10",
+    "category": "Validation & testing",
+    "title": "Check deterministic identity across machines",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "QA",
+    "evidence": "src/spawn.js#chooseSpawn separates nonce from seed. src/company.js uses a locale comparison for ties. src/audio.js deliberately varies some cues.",
+    "gap": "The deterministic contract covers geography and persistent IDs while ambient variation may be intentional. Locale and load order differences need evidence.",
+    "acceptance": "Replay a fixed expedition on two supported browsers and locales, permute sector completion order and compare geometry IDs, loot state, objectives and restored records. Document permitted cosmetic differences and reject lost persistence.",
+    "dependencies": [
+      "GEO-03",
+      "QA-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PUB-01",
+    "category": "Store & launch",
+    "title": "Define the offer and seller responsibilities",
+    "status": "Decision",
+    "priority": "P0",
+    "phase": "Foundation",
+    "owner": "Publishing",
+    "evidence": "package.json is marked private. README.md describes a playable prototype. No commercial offer is confirmed in this checkout.",
+    "gap": "Seller identity, channel access, territories, price, editions, entitlements, refunds, support and release timing are external decisions.",
+    "acceptance": "Have the publisher approve an offer sheet, support owner, sales and cancellation path, pricing and regional availability. Record how buyers acquire updates and what happens if hosting changes.",
+    "dependencies": [
+      "PRD-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PUB-02",
+    "category": "Store & launch",
+    "title": "Obtain relevant release and content reviews",
+    "status": "Verify",
+    "priority": "P0",
+    "phase": "Beta",
+    "owner": "Publishing",
+    "evidence": "docs/screens/horde.jpg, src/game.js#bite and docs/Art.md establish threatening imagery, survival harm and generated illustration.",
+    "gap": "Age classification, warnings, regional editions, applicable disclosures and channel approvals cannot be determined from source alone.",
+    "acceptance": "Have qualified reviewers inspect the final content and channel requirements for every proposed territory. Record accepted ratings or exclusions, warnings, generated-content declarations where applicable and unresolved blockers with owners.",
+    "dependencies": [
+      "PUB-01",
+      "CLR-03",
+      "DAT-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PUB-03",
+    "category": "Store & launch",
+    "title": "Test acquisition, redelivery and cancellation",
+    "status": "Verify",
+    "priority": "P0",
+    "phase": "Beta",
+    "owner": "Publishing",
+    "evidence": "tools/serve.mjs is a development server. No storefront integration or commercial fulfillment record is in the game tree.",
+    "gap": "Purchase, download or access, redelivery, update entitlement, failed fulfillment and support handoff are unverified external paths.",
+    "acceptance": "Using approved staging accounts and test orders, verify acquisition, receipt, redelivery, update, failure, cancellation or refund and support escalation. Compare the delivered artifact to its manifest without charging a real customer.",
+    "dependencies": [
+      "PUB-01",
+      "REL-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PUB-04",
+    "category": "Store & launch",
+    "title": "Prepare credible store assets and trailer",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "Publishing",
+    "evidence": "assets/epic.webp and assets/word.webp provide key art. docs/screens includes gameplay stills. No release-specific store package is tracked.",
+    "gap": "A store needs approved formats, accurate gameplay evidence, legible crops and an understandable product description for the selected dimensions and languages.",
+    "acceptance": "Prepare the chosen channel's image set, representative real-time footage, captions, description and feature checklist. Verify crops at thumbnail size, legibility, rights review, actual gameplay and separation between illustrated key art and play.",
+    "dependencies": [
+      "ART-01",
+      "CLR-05",
+      "PRD-05"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PUB-05",
+    "category": "Store & launch",
+    "title": "Substantiate every public feature claim",
+    "status": "Gap",
+    "priority": "P0",
+    "phase": "Release",
+    "owner": "Publishing",
+    "evidence": "README.md qualifies active actor counts, hardware dependence, generated geography and save origin. src/panels.js contains some stronger wording.",
+    "gap": "Claims about 250 infected, frame rate, one-to-one geography, capabilities or platform support must match a tested build and documented limitations.",
+    "acceptance": "Map every material claim to a scenario, platform, result, build ID and reviewer. Remove unsupported guarantees, state input, storage and offline requirements and verify the final listing, trailer and game agree.",
+    "dependencies": [
+      "QA-07",
+      "PUB-04",
+      "INP-11"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PUB-06",
+    "category": "Store & launch",
+    "title": "Confirm publication authority and go or no-go",
+    "status": "Verify",
+    "priority": "P0",
+    "phase": "Release",
+    "owner": "Production",
+    "evidence": "tools/build.mjs produces the game. No external submission record, release roster or final authorization is available in this checkout.",
+    "gap": "Release timing, approval roles, contingencies, communications and the authority to pause sales need confirmation outside development.",
+    "acceptance": "Hold a candidate review with production, rights, QA, support and publishing. Record approvals, exceptions, contacts and rollback trigger against exact artifacts. Do not publish until the authorized owner approves the release.",
+    "dependencies": [
+      "PUB-02",
+      "PUB-05",
+      "CLR-06",
+      "QA-08",
+      "OPS-03"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "PUB-07",
+    "category": "Store & launch",
+    "title": "Complete optional storefront integrations",
+    "status": "Decision",
+    "priority": "P2",
+    "phase": "Beta",
+    "owner": "Publishing",
+    "evidence": "src/game.js tracks outcomes locally, and package.json contains no store SDK.",
+    "gap": "Platform achievements, overlays, presence, cloud saves and ownership checks are conditional on the channel and offer.",
+    "acceptance": "For each selected integration test offline startup, overlay focus, duplicate events, account change and orderly service failure. Verify only the correct achievements or entitlements appear and that landing-page claims match.",
+    "dependencies": [
+      "PUB-01",
+      "REL-03"
+    ],
+    "scope": "Conditional"
+  },
+  {
+    "id": "PUB-08",
+    "category": "Store & launch",
+    "title": "Prepare a player-facing manual and known issues",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "Support operations",
+    "evidence": "README.md mixes developer build commands and gameplay instructions. src/panels.js provides the field guide.",
+    "gap": "Buyers need a concise guide to installation, storage, modes, performance, accessibility and troubleshooting without access to source.",
+    "acceptance": "Give a clean-profile tester only the customer documentation. Verify first launch, export and import, recovering a missing origin, reduced graphics settings, remapping and finding help. Link dated limitations to affected versions.",
+    "dependencies": [
+      "UX-01",
+      "SAV-08",
+      "ENG-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "OPS-01",
+    "category": "Support & updates",
+    "title": "Establish a staffed support route",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Vertical slice",
+    "owner": "Support operations",
+    "evidence": "src/panels.js provides guide and credits. No support queue, public contact or response policy is evidenced here.",
+    "gap": "External support arrangements are unknown. Players reporting lost saves or blocked progress need a clear route and accountable owner.",
+    "acceptance": "Approve contact channels, coverage, severity and escalation targets. Route a synthetic lost-save, unsupported-browser and purchase ticket to the correct owner and close each with an understandable resolution.",
+    "dependencies": [
+      "PRD-03",
+      "PUB-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "OPS-02",
+    "category": "Support & updates",
+    "title": "Create opt-in diagnostic reports",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "Platform engineering",
+    "evidence": "src/hud.js exposes FPS and scene state. src/main.js#error writes the console. The benchmark has no portable incident report.",
+    "gap": "Support lacks a consistent minimal build and environment record that can be shared locally without a mandatory analytics service.",
+    "acceptance": "Generate a previewable local report with build, browser family, graphics preset, symptoms and optional seed or metrics. Exclude unrelated paths and progress, test redaction and reproduce one issue from a report.",
+    "dependencies": [
+      "DAT-01",
+      "REL-02",
+      "OPS-01"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "OPS-03",
+    "category": "Support & updates",
+    "title": "Rehearse incident response before opening sales",
+    "status": "Gap",
+    "priority": "P0",
+    "phase": "Release",
+    "owner": "Release engineering",
+    "evidence": "src/saves.js manages local survivor state. tools/build.mjs emits a single game artifact. No incident drill is evidenced.",
+    "gap": "A bad patch, failed download, startup crash or rejected save needs a response that protects players and their existing progress.",
+    "acceptance": "Simulate a launch failure and a migration regression. Record detection, on-call ownership, pause or rollback, recovery steps, support message and a verified restored session within the approved service targets.",
+    "dependencies": [
+      "REL-06",
+      "OPS-01",
+      "DAT-05"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "OPS-04",
+    "category": "Support & updates",
+    "title": "Triage launch and post-launch issues",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Support",
+    "owner": "Support operations",
+    "evidence": "src/main.js#test supplies local performance information. External sales, support and incident dashboards are unknown.",
+    "gap": "After launch, repeated complaints and performance regressions need systematic ownership even when the game itself remains offline.",
+    "acceptance": "For the first release window review support cases, test results and permitted channel signals at the agreed cadence. Group by build and impact, escalate save-loss or startup failures and communicate status through the approved channel.",
+    "dependencies": [
+      "PUB-06",
+      "OPS-02"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "OPS-05",
+    "category": "Support & updates",
+    "title": "Make maintenance patches reversible",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Support",
+    "owner": "Release engineering",
+    "evidence": "Elsewhere/src/saves.js enforces generator compatibility. tools/build.mjs combines many components in one HTML artifact.",
+    "gap": "Changing a generator, prop or balance rule can affect old survivors and the downloaded artifact size long after launch.",
+    "acceptance": "For every patch archive the prior build, diff content and compatibility IDs, rerun migration and performance tests, publish accurate notes through the authorized process and verify rollback before broad rollout.",
+    "dependencies": [
+      "PUB-06",
+      "SAV-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "OPS-06",
+    "category": "Support & updates",
+    "title": "Define support duration and end-of-service continuity",
+    "status": "Decision",
+    "priority": "P1",
+    "phase": "Beta",
+    "owner": "Support operations",
+    "evidence": "README.md describes a portable build and origin-local records. Elsewhere/src/saves.js requires matching generator identity.",
+    "gap": "Changing a host, ending support or removing a build can strand local data or earlier world versions.",
+    "acceptance": "Agree an update lifetime, customer communication plan and a supported path for backing up, restoring or retaining a compatible offline copy. Test a simulated domain change and discontinued version with an existing survivor.",
+    "dependencies": [
+      "PUB-01",
+      "SAV-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "OPS-07",
+    "category": "Support & updates",
+    "title": "Track quality after the first release window",
+    "status": "Verify",
+    "priority": "P1",
+    "phase": "Support",
+    "owner": "Production",
+    "evidence": "tests/world.test.mjs captures selected procedural regressions. No longitudinal player or incident data is available from this source audit.",
+    "gap": "The team needs evidence for which defects and content shortages actually affect continued play.",
+    "acceptance": "At the agreed post-release review compare reported save failures, blocked runs, hardware regressions and qualitative return reasons with launch targets. Assign remediation owners, release tests and a public status for accepted changes.",
+    "dependencies": [
+      "OPS-04"
+    ],
+    "scope": "Core"
+  },
+  {
+    "id": "OPS-08",
+    "category": "Support & updates",
+    "title": "Assess optional community and ongoing content services",
+    "status": "Decision",
+    "priority": "P3",
+    "phase": "Support",
+    "owner": "Support operations",
+    "evidence": "README.md supports seeds, links and portable files. No centrally hosted sharing service is required for local play.",
+    "gap": "Community galleries, scheduled events, creator programs and frequent seasons create additional moderation and operating commitments.",
+    "acceptance": "If commissioned, approve staffing, creator terms, moderation and takedown paths, event expiry, offline continuity and archival policy. Rehearse a flagged submission and outage before enabling public uploads.",
+    "dependencies": [
+      "DAT-01",
+      "PUB-06"
+    ],
+    "scope": "Optional"
+  }
+]
