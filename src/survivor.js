@@ -116,7 +116,7 @@ export class Survivor{
     this.phase=this.move=this.jog=this.sprint=this.crouch=this.swim=0
     this.time=0;this.speed=0;this.jump=0;this.land=0;this.air=false
     this.lastYaw=null;this.lean=0;this.look=0;this.tilt=0;this.motion=null
-    this.fold=this.foldTime=this.brace=0;this.grip.enabled=false
+    this.talk=this.fold=this.foldTime=this.brace=0;this.grip.enabled=false
     this.bend.set(.34,.36);this.swing.reset()
     this.arcMix=0;this.back=0;this.goLeft=0;this.goRight=0
     this.previousHit=0;this.strike='Punch_Jab';this.lastInteraction=null
@@ -202,6 +202,8 @@ export class Survivor{
     this.fold=decay(this.fold,fold,still?9:17,dt)
     this.foldTime+=dt
     if(this.fold>.001)overlay('Idle_FoldArms_Loop',this.fold,mod(this.foldTime/this.clips.Idle_FoldArms_Loop.duration))
+    this.talk=decay(this.talk,g.talking?1:0,g.talking?9:6,dt)
+    if(this.talk>.002)overlay('Idle_Talking_Loop',this.talk,mod(this.time/this.clips.Idle_Talking_Loop.duration))
     if(g.gesture&&g.gesture!==this.lastInteraction){
       this.lastInteraction=g.gesture
       this.motion={...g.gesture,start:this.time}
@@ -244,8 +246,12 @@ export class Survivor{
       const weight=smooth(f/.128)
       const seated=smooth((f-.167)/.646)
       overlay(exit?'Sitting_Exit':'Sitting_Enter',weight,exit?1-seated:seated)
-      overlay('Driving_Loop',smooth((f-.566)/.399),mod(t/this.clips.Driving_Loop.duration))
-    }else if(g.driving)overlay('Driving_Loop',1,mod(t/this.clips.Driving_Loop.duration))
+      const stance=g.passenger?'Sitting_Idle_Loop':'Driving_Loop'
+      overlay(stance,smooth((f-.566)/.399),mod(t/this.clips[stance].duration))
+    }else if(g.driving){
+      const name=g.passenger?'Sitting_Idle_Loop':'Driving_Loop'
+      overlay(name,1,mod(t/this.clips[name].duration))
+    }
     else if(g.dead){
       const elapsed=g.time-g.deathTime
       overlay('Death01',smooth(elapsed/.13),elapsed/Math.min(1.58,this.clips.Death01.duration))
@@ -360,7 +366,7 @@ export class Survivor{
     }
     seatedPose(g,this)
     this.feet.step(g,this,dt)
-    const arms=ready?(1-this.fold)*(1-this.brace)*(1-this.arcMix)*(1-this.crouch):0
+    const arms=ready?(1-this.talk)*(1-this.fold)*(1-this.brace)*(1-this.arcMix)*(1-this.crouch):0
     this.swing.fit(this,arms,dt)
     if(g.interaction?.weight>.0001&&!active&&!emitting)this.grip.touch(this,g)
     if(this.motion?.name==='Consume'&&!active&&!emitting){

@@ -170,7 +170,7 @@ export class Survival {
     n=Math.min(n,bag[id])
     if(deposit&&f.capacity)n=Math.min(n,Math.floor((f.capacity+.00001-weight(container))/items[id].weight))
     if(!deposit)n=Math.min(n,Math.floor((this.capacity+.00001-this.load)/items[id].weight))
-    if(n<=0){this.message(deposit?'Vehicle storage full':'Backpack full');return 0}
+    if(n<=0){this.message(deposit?(f.companion?'Their pack is full':'Vehicle storage full'):'Backpack full');return 0}
     if(deposit&&n===this.bag[id]&&items[id].slot)delete this.equip[items[id].slot]
     if(!this.give(id,deposit?-n:n))return 0
     change(container,id,deposit?n:-n)

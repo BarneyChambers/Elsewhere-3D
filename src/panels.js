@@ -1,3 +1,5 @@
+import {conversation,crewTab} from './contact.js'
+import {profile} from './company.js'
 import {icon,button,esc} from './icons.js'
 import {$,square} from './hud.js'
 import {items,recipes,skills,weight,canMake,level} from './items.js'
@@ -81,9 +83,10 @@ function journal(app,g){
     const level=g.skill(k),base=8*level*level,pct=level===10?100:100*((g.skills[k]||0)-base)/(8*(level+1)**2-base)
     return `<div><div class="split"><span>${skills[k]}</span><small>Level ${level}</small></div><span class="track"><i style="width:${pct}%"></i></span></div>`
   }).join('')+'</div>'
+  else if(group==='Crew'&&g.partner)html=crewTab(g)
   else if(group==='Log')html='<div class="list">'+[...g.records].reverse().map(e=>`<p><small class="orange">Day ${e.day} / ${esc(e.time)}</small> &nbsp; ${esc(e.text)}</p>`).join('')+'</div>'
   else html=Object.entries({Infected:g.stats.kills,Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+esc(b)+'</span>')).join('')
-  return groupTabs(group,['Condition','Skills','Log','Statistics'])+html+hr+`<h3>${esc(obj.title)}</h3><p>${esc(obj.hint)}</p>`+actions(button('map','Map','map'),button('pack','Backpack','pack'))
+  return groupTabs(group,['Condition','Skills',...(g.partner?['Crew']:[]),'Log','Statistics'])+html+hr+`<h3>${esc(obj.title)}</h3><p>${esc(obj.hint)}</p>`+actions(button('map','Map','map'),button('pack','Backpack','pack'))
 }
 function survey(a){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
@@ -147,11 +150,14 @@ export function panel(app){
       body=`<p>Elsewhere 3D runs on Barney Chambers’ Elsewhere atlas. Three.js draws the world. Earcut triangulates building footprints. Character models by Grab3D use motion from Quaternius’ Universal Animation Libraries and Kay Lousberg’s KayKit Character Animations. Vehicles, equipment and furniture by Mint.</p>${hr}
         <p>Surface textures from Poly Haven. Menu illustration, window sheet and birch foliage created with OpenAI image generation. Type set in Anton, Barlow Condensed and IBM Plex Mono.</p>
         ${actions(button('guide','Back to field guide','back'))}`;break
+    case 'contact':
+      title=g.partner.name;tag=profile(g.partner).trade+'  /  '+(g.partner.joined?'Companion':'88.4 FM')
+      body=conversation(g);size='talk';break
     case 'loot':{
       const f=app.data,a=g.cache[f.id]
       title=f.name;tag='Search   /   '+g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg';size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
-      const storage=car?'Boot · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
+      const storage=f.capacity?(car?'Boot':'Pack')+' · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
       const action=(id,label,ico,amount)=>{
         const enough=g.bag[id]||a[id]
         const info=id==='service'?'Requires a repair kit':'Requires a fuel can'
@@ -202,7 +208,9 @@ export function panel(app){
       title=g.street||g.town;tag=g.town+'  /  '+g.seed;size='wide';app.map=new FieldMap(app);body=app.map.html();break
     case 'success':
       title='Signal established';tag='Emergency channel 88.4'
-      body='<p>A voice answers through the static. A supply pack is waiting near the mast. The frequency is yours to keep.</p>'+actions(button('resume','Keep surviving','arrow','primary'));break
+      body='<p>A voice answers through the static. A supply pack is waiting near the mast.</p>'+
+        (g.partner?'<p>“'+esc(g.partner.name)+' here. I’m at '+esc(g.partner.post.name)+'. If you can hear me, bring water.”</p>':'')+
+        actions(button('resume',g.partner?'Follow the signal':'Keep surviving','arrow','primary'));break
     case 'victory':
       title='Horde cleared';tag='Round '+g.round.number+'  /  '+g.town
       body='<p>'+g.round.size+' infected in '+Math.ceil(g.round.duration)+' seconds. You can stay here or call in another horde with fresh supplies.</p>'+

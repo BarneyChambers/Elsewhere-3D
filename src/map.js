@@ -174,6 +174,11 @@ export class FieldMap{
       if(b.parked)label(b.p,'Parked vehicle','#bde5ff',3)
     }
     const objective=g.objective()
+    if(g.partner&&!g.partner.ride&&(!objective.p||dist(g.partner.p,objective.p)>2)){
+      const a=g.partner
+      dot(a.p,'#9be2ae',5)
+      label(a.p,a.name+(a.health?'':' · Needs help'),'#adf2c6',3)
+    }
     const atGoal=g.marker&&objective.p&&dist(g.marker,objective.p)*k<15
     if(objective.p){
       dot(objective.p,'#f29756',6)

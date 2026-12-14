@@ -105,6 +105,27 @@ for(const name of Object.keys(outfits)){
       }
     }
   })
+  test(name+' fits the passenger seat without reaching across to the driver',async()=>{
+    const actor=await rig(name),g=world({mode:'explore',outfit:name})
+    const car=g.vehicles.test={id:'test',p:g.p.slice(),model:0,u:[.6,-.8],yaw:Math.atan2(.6,.8),bank:-.11,pitch:.17,y:g.y,ride:.014,steer:0}
+    g.passenger=car;g.driving='test';g.yaw=g.camYaw=car.yaw
+    const {mesh,root}=actor,v=new Vector3(),q=new Quaternion().setFromEuler(carRotation(car)).invert()
+    const p=mesh.geometry.attributes.position
+    for(let k=0;k<4;k++){
+      car.model=k
+      for(let i=0;i<=6;i++){
+        car.steer=(i-3)/3
+        root.position.set(0,0,0)
+        actor.pose(g,i*.273,.18)
+        root.updateMatrixWorld(true)
+        for(let j=0;j<p.count;j+=i?12:1){
+          mesh.applyBoneTransform(j,v.fromBufferAttribute(p,j)).applyMatrix4(mesh.matrixWorld)
+          v.y-=car.ride;v.applyQuaternion(q)
+          assert(v.y<cabins[k].roof&&v.y>.05&&v.z<.02&&v.z>-.74,'seat clearance at '+k)
+        }
+      }
+    }
+  })
   test(name+' steers all four cars without losing the rim, clipping the roof or retaining the bank on exit',async()=>{
     const actor=await rig(name)
     const g=world({mode:'explore',outfit:name})

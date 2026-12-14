@@ -1,3 +1,4 @@
+import {wound} from './partner.js'
 import {streetGoal,visitBuilding,floorDestination} from './floor-path.js'
 import {dist,dist2,add,dir,sub,unit,normal,turn,heading,facing,dot,lerp,nearest,random,hash,roll,TAU,clamp,mix,segDist2,decay,tileAt,SIZE,HALF as SECTOR_HALF} from './geo.js'
 
@@ -331,15 +332,20 @@ export class Horde{
       }
     }
   }
-  hurt(z,power,force=1){
+  hurt(z,power,force=1,helper=null){
     const g=this.g
     if(z.hp<=0)return
     z.hp-=power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0
-    z.push=unit(sub(z.p,g.p))
+    z.push=unit(sub(z.p,helper?.p||g.p))
     g.sound('hit',z.p)
     if(z.hp<=0){
-      z.deadTime=g.time;g.killed[z.id]=g.clock;g.stats.kills++;g.train('fight',2)
-      g.message('Infected down',1.37)
+      z.deadTime=g.time;g.killed[z.id]=g.clock;if(helper){
+        g.stats.assists=(g.stats.assists||0)+1
+        g.message(helper.name+' downed an infected',1.37)
+      }else{
+        g.stats.kills++;g.train('fight',2)
+        g.message('Infected down',1.37)
+      }
     }
   }
   // The fictional relay relic uses a generous screen-space selection cone.
@@ -442,6 +448,7 @@ export class Horde{
     }
     this.flow.update(g)
     this.organize()
+    const friend=g.partner?.joined&&g.partner.health>0&&!g.partner.ride?g.partner:null
     const building=g.room?.stairs?g.space.room(g.p):null
     const waypoint=building?streetGoal(g):null
     let count=0,near=Infinity,alerted=0,pressureCount=0,contact=0
@@ -494,16 +501,26 @@ export class Horde{
         if(z.flight)speed=Math.min(1.49,speed)
         if(!z.decoy&&distance<1.01)speed=0
       }
+      const other=friend&&dist2(z.p,friend.p)<1.67**2&&
+        Math.abs(friend.y-(z.floorY??g.space.height(z.p)))<1.08&&
+        g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.24,friend.p,friend.y+1,.065)>.99
+      if(other&&distance>dist(z.p,friend.p)){
+        u=unit(sub(friend.p,z.p))
+        if(dist2(friend.p,z.p)<1.08**2)speed=0
+      }
       if(z.attack>0){
         const swing=z.attack
         z.attack=Math.max(0,z.attack-dt*1.37)
         speed*=.12
-        if(swing>.46&&z.attack<=.46&&Math.abs(dz)<1.04&&distance<1.68&&this.attackWait<=0&&g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.24,g.p,g.y+1,.065,g.driving)>.99){
+        if(swing>.46&&z.attack<=.46&&z.onFriend){
+          if(other)wound(g,friend)
+        }else if(swing>.46&&z.attack<=.46&&Math.abs(dz)<1.04&&distance<1.68&&this.attackWait<=0&&g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.24,g.p,g.y+1,.065,g.driving)>.99){
           this.attackWait=.421
           if(g.driving)g.damageCar(6)
           else g.bite(z)
         }
-      }else if(chase&&distance<1.46&&z.wait<=0&&z.stagger<=0&&Math.abs(dz)<1.04){
+      }else if(z.wait<=0&&z.stagger<=0&&(chase&&distance<1.46&&Math.abs(dz)<1.04||other&&dist2(z.p,friend.p)<1.46**2)){
+        z.onFriend=!!(other&&distance>dist(z.p,friend.p))
         z.attack=1;z.wait=1.32+roll(hash(z.id),this.tick)*.92
       }
       if(g.driving&&distance<2.16&&g.speed>4){this.hurt(z,g.speed*17,2);g.damageCar(.55);continue}
@@ -517,6 +534,10 @@ export class Horde{
       if(z.flight){
         const reduction=Math.min(.628,1.07/(Math.hypot(...side)||1))
         side[0]*=reduction;side[1]*=reduction
+      }
+      if(other){
+        const repel=(.885-dist(z.p,friend.p))*8.85
+        if(repel>0){const away=unit(sub(z.p,friend.p));side[0]+=repel*away[0];side[1]+=repel*away[1]}
       }
       if(distance<.91){
         const away=unit(sub(z.p,g.p))

@@ -35,7 +35,8 @@ export class Driver{
   }
   fit(actor,g,dt){
     const {root,hips}=actor,b=g.board,v=g.vehicles[g.driving||b.id]
-    const {hip}=cabins[v.model%4]
+    const cushion=cabins[v.model%4].hip
+    const hip=g.passenger?[cushion[0],cushion[1],-cushion[2]]:cushion
     const [forward,height]=adjust[actor.name]
     const steer=(v.steer||0)*turnRange
     this.brake=decay(this.brake,v.brake?1:0,10,dt)
@@ -127,6 +128,11 @@ export class Driver{
       }
     }
     for(const hand of this.arms){
+      if(g.passenger&&(!b||b.progress>.577)){
+        const target=at(new V(hip[0]+.35,hip[1]+.172,hip[2]+hand.side*.16))
+        reach(hand.upper,hand.wrist,hand.hand,target,new V(-.097,-.25,hand.side*.121).applyQuaternion(q),b?ease((b.progress-.577)/.291):1)
+        continue
+      }
       const {side}=hand,angle=steer+side*1.476
       const target=hand.goal.copy(at(new V(...ringPoint(rim,angle)).add(wheel)))
       let orientation=q.clone().multiply(new Q().setFromEuler(new Euler(steer-side*.0948,0,-wheelTilt,'ZXY'))).multiply(hand.offset)
@@ -148,7 +154,7 @@ export class Driver{
       reach(hand.upper,hand.wrist,hand.hand,goal,hint,weight)
       place(hand.hand,orientation)
     }
-    actor.bend.setScalar(b?mix(.265,.879,b.hold):.879)
+    actor.bend.setScalar(g.passenger?.281:b?mix(.265,.879,b.hold):.879)
     actor.feet.reset()
     actor.swing.reset()
     actor.phase=actor.lastSpeed=actor.speed=actor.move=actor.jog=actor.sprint=0

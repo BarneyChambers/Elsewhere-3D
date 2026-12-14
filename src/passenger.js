@@ -1,0 +1,90 @@
+import {add,dist,dot,facing,heading,normal,sub,turn,unit,clamp} from './geo.js'
+import {boarding,carDoors,tickBoard} from './boarding.js'
+import {together} from './company.js'
+import {cabins} from './cabin.js'
+
+function doorRoute(g,a,v){
+  const route=(x,z)=>add(add(v.p,v.u,x),normal(v.u),z)
+  const [tail]=carDoors[v.model%4]
+  const goal=route(tail-.129,-1.49)
+  if(g.space.water(goal)||g.space.solid(goal,g.space.ground(goal),.36))return
+  const options=[[goal]]
+  for(const x of [-2.81,2.81]){
+    const far=route(x,-1.62),near=route(x,1.59)
+    options.push([near,far,goal],[far,goal])
+  }
+  let path,best=Infinity
+  for(const points of options){
+    let p=a.p,cost=0
+    for(const q of points){
+      if(g.space.cast(p,g.space.ground(p)+.54,q,g.space.ground(q)+.54,.323)<.995||
+        g.space.cast(p,g.space.ground(p)+1.21,q,g.space.ground(q)+1.21,.323)<.995){cost=Infinity;break}
+      cost+=dist(p,q);p=q
+    }
+    if(cost<best){path=points;best=cost}
+  }
+  return path
+}
+function begin(g,a,v,exit){
+  const proxy={...a,space:g.space,speed:0,camYaw:v.yaw,horde:g.horde}
+  return boarding(proxy,v,exit)
+}
+function tick(g,a,v,dt){
+  const proxy={board:a.board,vehicles:g.vehicles,sound:g.sound}
+  tickBoard(proxy,{},dt)
+  a.board=proxy.board
+  if(!a.board&&!a.ride)a.yaw=v.yaw-Math.PI*.5
+}
+
+// Don't force the player to wait for a companion before accelerating.
+// With a parked car and a clear route, go round to the passenger side,
+// use that door independently, then anchor both feet in the other well.
+export function boardingPartner(g,a,dt){
+  const v=g.vehicles[g.driving]
+  if(!v){
+    if(a.ride){
+      const car=g.vehicles[a.ride]
+      const seat=car&&cabins[car.model%4].hip[0]
+      const near=car?add(add(car.p,normal(car.u),-1.76),car.u,seat-.361):a.p
+      a.p=g.space.safeSpot(near,.39,true,5)||g.p.slice()
+      a.y=g.space.ground(a.p);a.ride=null;a.trail=[];a.speed=0
+      a.velocity=[0,0];a.approach=null
+      const free=car&&dot(sub(a.p,car.p),normal(car.u))<-1.19
+      a.board=free?begin(g,a,car,true):null
+    }
+    if(a.board){
+      const car=g.vehicles[a.board.id]
+      if(!car||dist(car.p,g.p)>5.5||g.partner.health<=0)a.board=null
+      else{tick(g,a,car,dt);return true}
+    }
+    return false
+  }
+  if(!a.ride){
+    if(!together(g,9.4)||Math.abs(a.y-v.y)>1.61||g.space.cast(a.p,a.y+1,v.p,v.y+1,.129,v.id)<.985)return false
+    a.ride=v.id;a.trail=[];a.attack=0;a.vault=null;a.foe=null;a.board=null
+    a.approach=g.horde.pressure<2&&doorRoute(g,a,v)
+  }
+  if(Math.abs(v.v)>.54){a.approach=null;a.board=null}
+  if(a.approach){
+    const to=a.approach[0],d=dist(a.p,to)
+    if(d>.047){
+      const pace=Math.min(3.06,d/dt)
+      const delta=add([0,0],unit(sub(to,a.p)),pace*dt)
+      a.p=add(a.p,delta);a.velocity=delta.map(n=>n/dt)
+      a.speed=pace;a.y=g.space.ground(a.p)
+      a.yaw+=clamp(turn(a.yaw,heading(delta)),-dt*10,dt*10)
+      return true
+    }
+    a.approach.shift()
+    if(a.approach.length)return true
+    if(g.board?.side===-1){
+      a.approach.push(to);a.speed=0;a.velocity=[0,0];return true
+    }
+    a.approach=null;a.yaw=heading(facing(v.yaw+1.56))
+    a.board=begin(g,a,v,false)
+  }
+  if(a.board)tick(g,a,v,dt)
+  a.p=v.p.slice();a.y=v.y;a.yaw=v.yaw;a.speed=0;a.immersion=0;a.velocity=[0,0]
+  return true
+}
+

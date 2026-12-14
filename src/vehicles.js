@@ -127,8 +127,10 @@ export class Fleet{
       // Bottom row is reserved by the vertex shader, outside the affine part.
       const detailed=drivable&&d<[15,26,39][q]**2&&this.detail.parts[v.model%4].count<24
       a[15]=2;a[3]=detailed?2:drivable?1:0;a[7]=v.id===g.driving?(v.headlights?2:1):0;a[11]=v.brake&&v.id===g.driving?1:0
-      const door=g.board,color=tint[hash(v.id)%tint.length]
-      if(door?.id===v.id&&door.door>0&&detailed&&mesh.count<limit){
+      const color=tint[hash(v.id)%tint.length]
+      let cuts=0
+      for(const door of [g.board,g.partner?.board]){
+        if(door?.id!==v.id||!door.door||!detailed||mesh.count>=limit)continue
         const [,x,,w]=carDoors[v.model%4],z=w*door.side
         const rot=this.hinge.makeRotationY(door.angle)
         rot.setPosition(x-x*Math.cos(door.angle)-z*Math.sin(door.angle),0,z+x*Math.sin(door.angle)-z*Math.cos(door.angle))
@@ -136,8 +138,9 @@ export class Fleet{
         c[3]=2;c[7]=a[7];c[11]=3*door.side;c[15]=3
         mesh.setMatrixAt(mesh.count,leaf)
         mesh.setColorAt(mesh.count++,color)
-        a[11]=2*door.side
+        cuts=cuts&&cuts!==2*door.side?4:2*door.side
       }
+      if(cuts)a[11]=cuts
       mesh.setMatrixAt(i,m)
       mesh.setColorAt(i,color)
       a[11]=v.brake&&v.id===g.driving?1:0

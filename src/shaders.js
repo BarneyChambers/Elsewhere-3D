@@ -708,8 +708,9 @@ void main(){
       float leading=mix(carDoor.y,sideWindows.w+.047,t);
       float trailing=mix(carDoor.x,max(sideWindows.y-.057,carDoor.x-.062),t);
       float edge=min(min(rest.y-carDoor.z,rails.y+.035-rest.y),min(rest.x-trailing,leading-rest.x));
-      bool door=rest.z*sign(vehicleInfo.z)>.54&&edge>0.;
-      if(door!=(abs(vehicleInfo.z)>2.5))discard;
+      bool both=vehicleInfo.z>3.5;
+      bool door=(both?abs(rest.z):rest.z*sign(vehicleInfo.z))>.54&&edge>0.;
+      if(door!=(!both&&abs(vehicleInfo.z)>2.5))discard;
     }
     float opening=vehicleInfo.x>1.5?windowOpening(rest):-1.;
     #ifdef GLAZING
@@ -741,7 +742,7 @@ void main(){
        opacity=.135+grazing*.49+grime*.44+edge*.095;
      #else
        albedo=mix(albedo,vec3(.087,.088,.091),smoothstep(-.029,-.018,opening));
-       if(abs(vehicleInfo.z)>2.5&&rest.y<rails.x&&dot(vn,ray)>0.){
+       if(abs(vehicleInfo.z)>2.5&&vehicleInfo.z<3.5&&rest.y<rails.x&&dot(vn,ray)>0.){
          float line=rails.x-rest.y;
          float trim=smoothstep(.084,.095,line)*(1.-smoothstep(.253,.268,line));
          float grab=smoothstep(.124,.131,line)*(1.-smoothstep(.171,.178,line))

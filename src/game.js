@@ -1,3 +1,5 @@
+import {arriveTogether,canTalk,companionGoal,findCompany,together} from './company.js'
+import {updatePartner} from './partner.js'
 import {climb,climbStep,stairsNear} from './ascent.js'
 import {inWell} from './stairs.js'
 import {boarding,tickBoard,exitPoint} from './boarding.js'
@@ -15,7 +17,7 @@ import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDis
 
 const models=['Sedan','Estate','Cargo van','Pickup']
 const bootLimit=[28,47,86,72]
-const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills perishable bag stats records notes cache killed structures drops serial crashed mission wave marker vehicles driving doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills perishable bag stats records notes cache killed structures drops serial crashed mission partner wave marker vehicles driving doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker'}={}){
@@ -112,6 +114,7 @@ export class Game extends Survival{
       }
     }
     this.ready=true;this.reindex()
+    arriveTogether(this);findCompany(this)
     if(this.mode==='horde'){
       if(!resuming&&!this.round.cleared)this.horde.wave(this.round.remaining||MAX_INFECTED)
       this.round.size||=this.enemies.filter(z=>z.hp>0).length+this.stats.kills
@@ -135,6 +138,9 @@ export class Game extends Survival{
     return state
   }
   relocate(start){
+    if(together(this,15))this.partner.travel=true
+    else if(this.mode==='explore'&&!this.partner?.joined)this.partner=null
+    else if(this.partner){this.partner.trail=[];this.partner.follow=false}
     if(this.driving)this.vehicles[this.driving].v=0
     this.foot=0;this.tracks.length=0
     this.interaction=this.seat=this.evading=this.vault=null;this.air=false;this.vertical=0;this.focus=false;this.pulseEffect=this.gesture=this.pendingTargets=null
@@ -164,14 +170,17 @@ export class Game extends Survival{
   objective(){
     if(this.benchmark)return {title:'Horde test',hint:this.benchSeconds===undefined?'Warming up…':this.benchSeconds+' seconds remaining'}
     if(this.mode==='horde')return this.round.cleared?{title:'Horde cleared',hint:'Area secure  ·  Round '+this.round.number}:{title:'Outlast the horde',hint:this.stats.kills+' down  ·  '+this.horde.count+' active'}
-    if(this.mode==='explore')return {title:'Explore the world',hint:'Open the atlas to travel'}
+    if(this.mode==='explore'){
+      const goal=this.partner?.joined&&companionGoal(this)
+      return goal||{title:'Explore the world',hint:this.partner&&!this.partner.joined?'J  ·  Signal from '+this.partner.name:'Open the atlas to travel'}
+    }
     const m=this.mission
     if(!m)return {title:'Find a signal',hint:'Check your radio'}
     if(m.phase===0)return {title:'Find the relay supplies',hint:m.cacheName,p:m.cachePos}
     if(m.phase===1)return {title:'Restore the relay',hint:'Install the fuse and battery',p:m.tower}
     if(m.phase===2)return {title:'Hold the signal',hint:(dist(this.p,m.tower)>41?'Move closer  ·  ':'')+Math.ceil(m.timer)+' seconds left',p:m.tower}
     if(m.phase===3)return {title:'Answer the broadcast',hint:'Return to the radio mast',p:m.tower}
-    return {title:'Signal established',hint:'Keep surviving  ·  Day '+this.day}
+    return companionGoal(this)||{title:'Signal established',hint:'Keep surviving  ·  Day '+this.day}
   }
   checkMission(){
     const m=this.mission
@@ -188,7 +197,7 @@ export class Game extends Survival{
       this.message('Signal live · stay within 40 m',4);this.sound('radio')
       this.horde.wave(Math.min(MAX_INFECTED,this.enemies.length+22))
     }else if(m.phase===3){
-      m.phase=4;this.log('Someone answered. A survivor station is listening on 88.4 FM.')
+      m.phase=4;findCompany(this);this.log('Someone answered. A survivor station is listening on 88.4 FM.')
       this.message('Signal established · the line is open',5);this.sound('radio')
       this.addDrop(add(this.p,facing(this.yaw),.72),'cache',null,{kit:2,water:2,serum:2,book:1})
       this.mood=100;this.onPanel('success')
@@ -247,6 +256,10 @@ export class Game extends Survival{
       const label={wall:'Recover barricade',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',plot:s.ripe?'Harvest greens':'Tend garden',snare:'Recover mat',board:'Unseal door'}[s.type]
       push(s,'build',label,2.7,-.49)
     }
+    if(canTalk(this,this.partner)){
+      const a=this.partner
+      push(a,'partner',(a.health<=0?'Help ':'Talk to ')+a.name,3.24,a.follow?1.13:-.64)
+    }
     if(this.mission)push({p:this.mission.tower,y:this.mission.y+1},'relay','Tune emergency radio',3.47,-1.5)
     const car=this.closestCar()
     if(this.canReachCar(car)){
@@ -267,6 +280,10 @@ export class Game extends Survival{
     if(!f){this.message('Move closer to a door or supplies',1.8);return}
     const obj=f.item
     if(f.action==='door'||f.action==='search')startInteraction(this,obj,f.action==='door')
+    if(f.action==='partner'){
+      obj.yaw=heading(sub(this.p,obj.p));obj.speed=0
+      this.onPanel('contact',obj)
+    }
     if(f.action==='relay')this.activateRelay()
     if(f.action==='stairs')climb(this,obj.sign)
     if(f.action==='stop')this.climbing=null
@@ -533,6 +550,7 @@ export class Game extends Survival{
     this.cooldown=Math.max(0,this.cooldown-dt)
     if(this.driving)this.motor(input,dt)
     else this.walk(input,dt)
+    if(this.partner)updatePartner(this,dt)
     this.horde.update(dt)
     if(this.board)tickBoard(this,input,dt)
     const m=this.mission

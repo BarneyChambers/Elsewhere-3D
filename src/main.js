@@ -14,6 +14,7 @@ import {panoramaOrigin,needsPanorama} from './panorama.js'
 import {finishTrip,canTravel} from './transit.js'
 import {randomSeed} from './spawn.js'
 import {readWorldSave} from '../Elsewhere/src/saves.js'
+import {partnerRig,speak} from './company.js'
 import {tile,tileKey,SIZE,TAU,clamp,dist,dist2,pad2,add,facing,heading,sub} from './geo.js'
 const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,sensitivity:1,hints:true,fps:false,music:true,volume:.52,mute:false}
 import {Records,runId,saveKey,summary} from './saves.js'
@@ -83,9 +84,9 @@ class App{
     mainMenu(this.saved,this.settings);update('messages','')
     document.title='Elsewhere 3D'
   }
-  async initView(outfit){
+  async initView(outfit,companion){
     this.view??=new View(canvas,this.settings)
-    await this.view.init(outfit)
+    await this.view.init(outfit,companion)
   }
   async start({seed,nonce,mode='survival',point=null,saved,benchmark=false}){
     if(this.loading)return
@@ -98,7 +99,7 @@ class App{
       this.world?.close()
       this.world=new Generator()
       const outfit=benchmark?'hiker':saved?.outfit||this.outfit
-      const setup=this.initView(outfit)
+      const setup=this.initView(outfit,mode==='horde'?null:saved?.partner?.outfit||partnerRig(seed,outfit))
       await this.world.init()
       const start=await this.world.ask('start',{seed,nonce,point:saved?.p||point})
       loading(start.town,.21,'Building streets and terrain…')
@@ -262,6 +263,7 @@ class App{
     if(this.panelId==='pause'&&['guide','settings','atlas','photo'].includes(id))this.parentPanel='pause'
     if(this.panelId==='map'&&id==='inspect')this.parentPanel='map'
     if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
+    if(this.game)this.game.talking=id==='contact'
     this.data=data;this.selected=null;this.group=data?.group;this.panelId=id
     $('hud').hidden=true
     if(id==='photo'){
@@ -288,6 +290,7 @@ class App{
   }
   resume(lock=true){
     if(!this.game)return
+    this.game.talking=false
     this.atlas.hide();this.playing=true;this.panelId='';this.parentPanel=null
     this.input=input();this.keys.clear()
     this.game.focus=false
@@ -334,6 +337,13 @@ class App{
     else if(cmd==='quit'||cmd==='home'){if(cmd==='home')this.save();this.home()}
     else if(cmd==='export')await this.export()
     else if(cmd==='import')$('file').click()
+    else if(cmd==='contactAction'){
+      if(speak(g,k)){this.save();this.resume()}
+    }else if(cmd==='crewMap'){
+      const a=g.partner
+      g.marker=(k==='home'?a.home.p:a.p).slice();g.route=null
+      this.show('map')
+    }
     else if(cmd==='group'){this.group=k;this.selected=null;panel(this)}
     else if(cmd==='select'){this.selected=k;panel(this)}
     else if(cmd==='make'){g.craft(k);this.selected=k;panel(this)}
@@ -387,7 +397,7 @@ class App{
         if($('routestatus')){this.map.draw();if(!g.route)update('routestatus','No route · waypoint retained')}
       }catch(e){if($('routestatus'))update('routestatus',esc(e.message))}
     }else this.show(cmd)
-    if(g&&!this.playing&&this.game===g&&g.messages.length)update('messages',g.messages.slice(-1).map(x=>'<span>'+esc(x.text)+'</span>').join(''))
+    if(g&&!this.playing&&this.game===g&&g.messages.at(-1)?.until>g.time)update('messages',g.messages.slice(-1).map(x=>'<span>'+esc(x.text)+'</span>').join(''))
   }
   options(){
     write(optionKey,this.settings);this.audio.volume()
@@ -572,6 +582,11 @@ class App{
         view.draw(g,dt)
         if(t-this.prev>42&&this.playing){this.prev=t;drawHud(g,view,this.settings,this.metrics)}
         if(this.benchmark)this.test(t,spent)
+      }else if(this.panelId==='contact'&&this.game&&this.game.talking){
+        if(t-(this.lastDialogue||0)>30){
+          this.view.draw(this.game,Math.max(.002,Math.min(.045,(t-(this.lastDialogue||0))*.001)))
+          this.lastDialogue=t
+        }
       }else if(this.photo)this.photo.render()
       else if(this.panelId==='new')this.fitting.draw(t,this.settings.motion)
       else if(!this.loading&&this.settings.motion)embers(t)

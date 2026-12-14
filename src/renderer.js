@@ -4,6 +4,7 @@ import {inWell,stairCamera} from './stairs.js'
 import {roomBatch} from './interior.js'
 import {geometry} from './actors.js'
 import {PulseFX} from './pulse.js'
+import {companionPose} from './partner.js'
 import {Survivor,outfits} from './survivor.js'
 import {Crowd} from './crowd.js'
 import {loadTextures,noiseTexture,makeLabels} from './textures.js'
@@ -161,7 +162,7 @@ export class View {
     this.start=performance.now();this.particles=this.makeWeather();this.traces=new Traces(this)
     this.resize()
   }
-  async init(name){
+  async init(name,companion){
     if(!Object.hasOwn(outfits,name))name='hiker'
     const surface=this.uniforms.book.value||loadTextures()
     const crowd=this.crowd.init(this)
@@ -173,6 +174,14 @@ export class View {
       this.player?.dispose()
       this.player=player
       this.scene.add(player.root)
+    }
+    if(this.friend?.name!==companion){
+      this.friend?.dispose();this.friend=null
+      if(companion&&Object.hasOwn(outfits,companion)){
+        this.friend=await Survivor.create(this,companion)
+        this.friend.mesh.layers.disable(3)
+        this.scene.add(this.friend.root)
+      }
     }
     this.uniforms.book.value=await surface
     await Promise.all([crowd,fleet,gear,scenery])
@@ -290,6 +299,7 @@ export class View {
   reset(){
     this.clearPanorama();this.backdrop.value=0
     this.player?.reset()
+    this.friend?.reset()
     for(const {mesh} of this.interiors.values()){
       mesh.removeFromParent();mesh.geometry.dispose()
     }
@@ -408,7 +418,16 @@ export class View {
       if(n<10&&show)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
     }
     this.fleet.sync(this,g)
-    body(this.player,g,g.y,!g.photo?.hide&&!g.driving&&!g.board&&this.camDistance>.76)
+    body(this.player,g,g.y,!g.talking&&!g.photo?.hide&&!g.driving&&!g.board&&this.camDistance>.76)
+    if(this.friend){
+      const a=g.partner
+      const near=a&&g.space.get(a.p)&&dist2(a.p,p)<68**2
+      if(!near)this.friend.root.visible=false
+      else{
+        const state=companionPose(g,a)
+        body(this.friend,state,a.y,!g.photo?.hide)
+      }
+    }
     for(let i=0;i<2;i++){
       const shadow=this.player.feet.legs[i].shadow
       if(shadow&&this.player.root.visible)u.soles.value[10+i].set(shadow.x,shadow.y,shadow.z,shadow.opacity)
@@ -489,8 +508,28 @@ export class View {
     this.pos(loc,smoothY+high*k+bob,cam.position)
     cam.rotation.set(-pitch,-h,0,'YXZ')
     cam.fov=g.photo?g.photo.fov:decay(cam.fov,this.settings.fov+(driving?6:g.speed>4?3:0)-15*focus,12,dt)
+    if(g.talking){
+      // Frame the actual survivor on the street. Move the lens inside the
+      // first obstruction so a wall cannot cut through a conversation.
+      const a=g.partner
+      const y=a.y+(a.outfit==='hiker'?1.41:1.33)-(a.health<=0?.49:0)
+      const front=facing(a.yaw+.185)
+      const lens=add(a.p,front,1.831)
+      const limit=g.space.cast(a.p,y,lens,y+.214,.146)
+      const nearby=lerp(a.p,lens,Math.max(.29,limit))
+      this.pos(nearby,y+.214*limit,cam.position)
+      const narrow=cam.aspect<1.04
+      cam.fov=clamp(41/Math.max(.45,limit),39,81)
+      const pan=narrow?0:Math.atan(Math.min(.45,cam.aspect*.27)*Math.tan(cam.fov*.008727))
+      cam.rotation.set(narrow?-.392:-.116,-heading(sub(a.p,nearby))-pan,0,'YXZ')
+    }
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
-    this.player.root.visible=!g.photo?.hide&&this.camDistance>.8
+    this.player.root.visible=!g.talking&&!g.photo?.hide&&this.camDistance>.8
+    if(!g.talking&&!g.photo&&this.friend?.root.visible&&!g.partner?.ride){
+      const r=this.friend.root.position
+      const gap=Math.hypot(cam.position.x-r.x,cam.position.z-r.z)
+      if(gap<.586&&cam.position.y<r.y+2.04)this.friend.root.visible=false
+    }
     this.uniforms.lampOrigin.value.copy(cam.position)
     const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
     g.aim={p:loc,y:cam.position.y,axis:axis.toArray()}

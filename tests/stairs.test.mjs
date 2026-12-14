@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
+import {speak} from '../src/company.js'
 import {Game} from '../src/game.js'
 import {infected} from '../src/horde.js'
 import {roomBatch} from '../src/interior.js'
@@ -25,6 +26,21 @@ function enter(g,s,l=0,side=1){
   g.y=s.y+l*s.rise
   g.velocity=[0,0];g.yaw=g.camYaw=heading(s.u);g.updateContext()
 }
+test('a companion remembers the landing even after losing sight of the player',()=>{
+  const {g,s}=create()
+  enter(g,s)
+  const a=g.partner
+  a.p=onStair(s,-1.7,-.36);a.y=s.y;a.yaw=g.yaw
+  assert(speak(g,'join'))
+  for(const [l,side] of [[0,1],[1,-1]]){
+    enter(g,s,l,side)
+    assert.equal(g.prompt.action,'stairs')
+    g.interact()
+    advance(g,8)
+    assert(Math.abs(g.y-a.y)<.25&&dist(g.p,a.p)<1.7)
+    assert(Math.abs(a.y-(s.y+(1-l)*s.rise))<.25)
+  }
+})
 test('stairs clear the actual parcel, entrance and fittings on both floors',()=>{
   const {g,base,s}=create()
   assert.equal(s.levels,2)
