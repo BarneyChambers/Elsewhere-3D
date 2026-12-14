@@ -82,7 +82,7 @@ function fountain(tile,p,id){
 export function pointFeature(tile,f) {
   const p=f.p[0],t=f.tags,id=f.id
   if(!tile.owns(p))return
-  const m=tile.base,n=tile.near,y=tile.h(p),r=random(hash(id,tile.seed))
+  const m=tile.base,y=tile.h(p),r=random(hash(id,tile.seed))
   if(t.natural==='tree'){
     tree(tile,p,id,parseFloat(t.height)||r(6,11),t.leaf_type==='needleleaved'?'pine':'broad')
     return
@@ -122,7 +122,7 @@ export function pointFeature(tile,f) {
     for(let i=0;i<3;i++)m.beam(at(p,y+1),at(add(p,dir(i*2),1),y+4.1),.38,0x547065,T.metal,5,.17)
   }
   else if(!tile.blocks.some(f=>f.tags.building&&inShape(p,f))&&(t.name||t.amenity)){
-    crate(n,p,u,y);tile.loot(id,p,y+.7,'crate',t.name||'Supply crate')
+    crate(tile,p,u,y);tile.loot(id,p,y+.7,'crate',t.name||'Supply crate')
   }
 }
 function sport(tile,f,p,u){

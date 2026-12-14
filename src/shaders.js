@@ -205,6 +205,9 @@ uniform sampler2D signs;
  uniform vec4 anatomy;
  varying float identity;
 #endif
+#ifdef STREET
+ varying vec3 rest;
+#endif
 #ifdef GEAR
  uniform sampler2D gearTex;
  uniform float gearKind;
@@ -496,6 +499,14 @@ void main(){
      float grey=dot(albedo,vec3(.36,.53,.11));
      albedo=mix(albedo,mix(vec3(.78,.82,.63)*grey,albedo,.32),accent*.81);
    }
+   #ifdef STREET
+     vec2 pattern=(rest.xy+vec2(rest.z*.42,-rest.z*.55))*7.6;
+     float dust=fbm(pattern)*.77+noise2(pattern*6.3)*.23;
+     float stain=smoothstep(.395,.773,dust+.14*(1.-smoothstep(0.,.29,rest.y)));
+     albedo=mix(albedo,vec3(dot(albedo,vec3(.32,.56,.12))),.23);
+     albedo=mix(albedo*vc,albedo*vec3(.46,.39,.31)+vec3(.073,.051,.031),stain*.68);
+     ao=.58+.42*smoothstep(.0,.38,rest.y);
+   #endif
    if(gearKind==3.){
      vec3 weave=tex(9,st*6.5);
      albedo*=mix(vec3(1.),vec3(.59,1.29,1.01),smoothstep(.1,.39,albedo.r-albedo.g))*(.81+.62*weave);

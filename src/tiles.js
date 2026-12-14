@@ -85,7 +85,7 @@ class Sector {
     this.lampPoints=this.fs.filter(f=>f.tags.highway==='street_lamp')
     this.paths=this.fs.filter(f=>f.kind==='line'&&f.tags.highway)
     this.blocks=this.fs.filter(f=>f.kind==='area'&&(f.tags.building||water(f.tags)))
-    for(const name of ['solids','rooms','doors','containers','fixtures','labels','lights','shadows','spawns','vehicles','wrecks'])this[name]=[]
+    for(const name of ['solids','rooms','doors','containers','fixtures','labels','lights','shadows','spawns','vehicles','wrecks','scenery'])this[name]=[]
   }
   h(p){
     return inside(p,this.box)?surface(this.heights,this.origin,...p):this.relief.height(...p)
@@ -111,6 +111,10 @@ class Sector {
   loot(id,p,y,kind,name,room){
     this.containers.push({p,y,kind,name,id,room})
   }
+  prop(key,p,u,y=this.h(p),tone=0xffffff,tilt=0,scale=1){
+    const theta=Math.PI-Math.atan2(u[1],u[0])
+    this.scenery.push({key,p,y,theta,scale,tone,tilt})
+  }
   spawn(p,id){this.spawns.push({p,id})}
   build(detail){
     const box=pad(this.box,35)
@@ -132,7 +136,7 @@ class Sector {
     }
     const mask=paint(this,detail)
     const out={base:this.base.bake(),near:this.near.bake(),mask,features:mapRecords(this.fs,this.box)}
-    for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','spawns','vehicles','wrecks'])out[name]=this[name]
+    for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     out.shore=shoreMask(out)
     out.cluster=gathering({...out,seed:this.seed})
     return out

@@ -47,6 +47,23 @@ These CC0 models from [Mint](https://mint.gg/free-3d-models) have reduced triang
 - [unlit-campfire-log-pile.glb](https://mint.gg/free-3d-models/unlit-campfire-log-pile)
 - [wooden-camp-chuck-box.glb](https://mint.gg/free-3d-models/wooden-camp-chuck-box)
 
+## Street objects
+
+These [Mint street props](https://mint.gg/free-3d-models/category/street-props) use CC0. The conversion packs a shared atlas, retains UV boundaries and adjusts each mesh to match its footprint. The models are placed along the generated streets or at map features such as benches and crossings.
+
+- [wheeled-trash-bin.glb](https://mint.gg/free-3d-models/wheeled-trash-bin)
+- [trash-bag.glb](https://mint.gg/free-3d-models/trash-bag)
+- [wooden-crate.glb](https://mint.gg/free-3d-models/wooden-crate)
+- [wooden-park-bench.glb](https://mint.gg/free-3d-models/wooden-park-bench)
+- [orange-traffic-cone.glb](https://mint.gg/free-3d-models/orange-traffic-cone)
+- [striped-road-barricade.glb](https://mint.gg/free-3d-models/striped-road-barricade)
+- [wooden-pallet.glb](https://mint.gg/free-3d-models/wooden-pallet)
+- [green-metal-dumpster.glb](https://mint.gg/free-3d-models/green-metal-dumpster)
+- [newspaper-vending-box.glb](https://mint.gg/free-3d-models/newspaper-vending-box)
+- [street-electrical-box.glb](https://mint.gg/free-3d-models/street-electrical-box)
+- [city-commuter-bicycle.glb](https://mint.gg/free-3d-models/city-commuter-bicycle)
+- [street-fire-hydrant.glb](https://mint.gg/free-3d-models/street-fire-hydrant)
+
 ### Rebuilding models
 
 Place the unprocessed GLBs listed above, including the motion libraries, in a single separate directory. From the repository root, after `pnpm install`, run the following with that directory as the argument.
@@ -56,6 +73,7 @@ node tools/characters.mjs /path/to/sources players
 node tools/characters.mjs /path/to/sources crowd
 node tools/vehicles.mjs /path/to/sources
 node tools/gear.mjs /path/to/sources
+node tools/scenery.mjs /path/to/sources
 pnpm test
 pnpm build
 ```

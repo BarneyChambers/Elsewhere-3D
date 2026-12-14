@@ -1,6 +1,6 @@
 import { T } from './mesh.js'
 import { tree,bush,weeds,rock } from './flora.js'
-import { at,add,sub,unit,dir,dist,dist2,normal,scale,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading } from './geo.js'
+import { at,add,sub,unit,dir,dist,dist2,normal,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading } from './geo.js'
 
 export function align(tile,p) {
   let best=1e9,u=[1,0],v=[0,1]
@@ -56,15 +56,8 @@ function telegraph(tile,p,v,next){
   tile.solid(p,p,y,8,null,.135)
 }
 export function bench(tile,p,u,id){
-  const y=tile.h(p),m=tile.near,q=basis(p,u)
-  for(let i=0;i<4;i++){
-    m.box(q(0,-.229+.15*i),y+.48,1.86,.065,.124,0x765234,T.wood,u,true)
-    if(i<3)m.box(q(0,.24+i*.023),y+.69+i*.166,1.85,.127,.06,0x77593c,T.wood,u,true)
-  }
-  for(const s of [-.73,.73]){
-    m.box(q(s,0),y,.083,.48,.49,0x343e38,T.metal,u)
-    m.box(q(s,.31),y+.45,.077,.64,.087,0x343e38,T.metal,u)
-  }
+  const y=tile.h(p)
+  tile.prop('bench',p,u,y,0xb6a69e)
   tile.obstacle(p,u,1.84,.58,y,1.08)
   tile.shadows.push([p,1.32,.61,Math.atan2(u[1],u[0])])
   tile.fixtures.push({id,p,y:y+.6,type:'bench',name:'Catch your breath'})
@@ -85,16 +78,11 @@ export function stop(tile,p,u,f){
   tile.near.box(b,y+.55,.61,.31,.39,0x5f6047,T.cloth,u)
 }
 function bin(tile,p,u,id,r){
-  const m=tile.near,y=tile.h(p),c=r.pick([0x355245,0x31444b,0x535846,0x443f39])
-  m.box(p,y+.13,.72,.97,.76,c,T.metal,u)
-  m.box(p,y+1.095,.79,.097,.82,scale(c,1.24),T.metal,u,true)
-  m.box(p,y+.86,.76,.065,.79,c,T.metal,u)
-  m.box(p,y,.65,.18,.69,0x222623,T.solid,u)
-  m.panel(add(p,normal(u),-.39),u,y+.44,.26,.29,0xcdc8b0,T.paper)
+  const y=tile.h(p)
+  tile.prop('bin',p,u,y,r.pick([0xd4cac3,0x90a4fe,0xfdb699,0xb4aa88]))
   for(let i=0;i<2;i++){
     const a=add(p,u,r(.64,1.1)*(i===0?-1:1))
-    m.pole(a,y,.34,.233,0x252a2b,T.metal,7,.281)
-    m.pole(a,y+.33,.17,.289,0x2e3130,T.metal,7,.066)
+    tile.prop('sack',a,dir(hash(id+'/'+i)),tile.h(a),0xffffff,i?.096:-.05,i?.95:.8)
   }
   tile.shadows.push([p,1.36,.71,Math.atan2(u[1],u[0])])
   tile.loot(id,p,y+.99,'scrap','Salvage bin')
@@ -108,18 +96,14 @@ function notice(tile,p,u,id,r,text){
   for(const s of [-1,1])tile.label(add(p,normal(u),.04*s),u,y+2.154,w-.045,.412,text,0x243c37,s)
   tile.solid(p,p,y,2.5,null,.063)
 }
-export function crate(m,p,u,y,c=0x796042){
-  m.box(p,y,.87,.58,.64,c,T.wood,u)
-  m.box(p,y+.565,.93,.081,.7,scale(c,1.3),T.wood,u,true)
-  for(const k of [-.31,.31])m.box(add(p,u,k),y,.071,.66,.716,0x383932,T.metal,u)
-  m.panel(add(p,normal(u),-.334),u,y+.15,.32,.27,0xf0d69c,T.paper)
+export function crate(tile,p,u,y){
+  tile.prop('box',p,u,y,0xac9585)
+  tile.shadows.push([p,.7,.57,Math.atan2(u[1],u[0])])
 }
 export function barrier(tile,p,u,id){
-  const y=tile.h(p),n=tile.near
-  n.box(p,y+.25,2.52,.32,.24,0xc3914e,T.wood,u,true)
-  n.box(p,y+.77,2.58,.23,.21,0xc6c2ad,T.slab,u,true)
-  for(let i=-4;i<=4;i+=2)n.box(add(p,u,i*.26),y+.764,.26,.242,.227,0x984725,T.metal,u)
-  for(let i of [-1,1])n.box(add(p,u,i*.93),y,.144,1.06,.46,0x4c4b3f,T.metal,u)
+  const y=tile.h(p)
+  tile.prop('rail',p,u,y,0xc6bfb7)
+  tile.prop('cone',add(p,u,1.66),dir(hash(id)))
   tile.obstacle(p,u,2.55,.39,y,1.08)
 }
 export function placeCar(tile,p,u,id,r,drivable=false){
@@ -173,12 +157,46 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       const a=r()
       if(a<.19)bin(tile,p,ax,ref,r)
       else if(a<.34){
-        crate(n,p,ax,tile.h(p)); tile.loot(ref,p,tile.h(p)+.7,'crate','Supply crate')
+        crate(tile,p,ax,tile.h(p)); tile.loot(ref,p,tile.h(p)+.7,'crate','Supply crate')
         tile.obstacle(p,ax,.84,.67,tile.h(p),.65)
       }
       else if(a<.4&&t.name)notice(tile,p,ax,ref,r,t.name)
       else if(a<.78)tree(tile,p,ref,r(6.4,12.2),tile.env.biome==='taiga'?'pine':'broad',true)
       else bush(tile,p,r,r(.44,1.23))
+    })
+    each(29,5,(x,r,ref)=>{
+      if(r()>.7||!tile.blocks.length)return
+      const side=r()<.5?-1:1,ax=side===1?u:[-u[0],-u[1]]
+      const p=q(x,side*(w/2+1.13))
+      if(!tile.owns(p)||!clear(tile,p,.42,true))return
+      if(tile.entrances.some(f=>dist2(f.p[0],p)<3.8**2))return
+      if(tile.scenery.some(f=>dist2(f.p,p)<2.1**2)||tile.lampPoints.some(f=>dist2(f.p[0],p)<2**2))return
+      if(!rect(p,ax,2.23,1.48).every(q=>clear(tile,q)))return
+      const k=r.pick(['service','papers','hydrant','pallet','bike','dumpster','cone'])
+      const y=tile.h(p),angle=Math.atan2(ax[1],ax[0])
+      if(k==='bike'){
+        tile.prop('bike',p,normal(ax),y+.256,0xc2c6bc,1.41)
+        tile.loot(ref,p,y+.28,'bag','Bicycle basket')
+      }else if(k==='pallet'){
+        tile.prop(k,p,dir(angle+r(-.14,.14)),y,0xc8b9a2)
+        if(r()<.61)tile.prop(k,p,dir(angle+r(-.32,.32)),y+.147,0xc1b097)
+        tile.loot(ref,p,y+.24,'woodland','Abandoned pallet')
+      }else if(k==='cone'){
+        tile.prop(k,p,ax,y,0xc6c2b9)
+        tile.prop(k,add(p,ax,.63),ax,y+.197,0xd2cabd,Math.PI*.5)
+      }else {
+        const [width,depth,height,kind,label]={
+          service:[.827,.594,1.27,'parts','Street cabinet'],
+          papers:[.637,.618,1.103,'library','Newspaper box'],
+          dumpster:[1.854,1.17,1.33,'scrap','Refuse skip'],
+          hydrant:[.475,.49,.963]
+        }[k]
+        tile.prop(k,p,ax,y,0xd0c6bc)
+        tile.obstacle(p,ax,width,depth,y,height)
+        if(kind)tile.loot(ref,add(p,normal(ax),-depth*.45),y+height*.72,kind,label)
+        if(k==='dumpster')tile.prop('sack',add(p,ax,1.15),dir(r(0,6.28)))
+      }
+      tile.shadows.push([p,k==='bike'||k==='dumpster'?1.37:.75,.61,angle])
     })
     each(34,4,(x,r,ref)=>{
       if(hash(f.id)%4===1)return

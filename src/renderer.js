@@ -10,6 +10,7 @@ import {GRID,SIZE,HALF,TAU,tile,at,add,sub,unit,dist,dist2,clamp,facing,heading,
 import {Meadow,patchBounds} from './meadow.js'
 import {Fleet} from './vehicles.js'
 import {tower} from './sites.js'
+import {Scenery} from './scenery.js'
 import {Gear} from './gear.js'
 import * as GLSL from './shaders.js'
 
@@ -135,6 +136,7 @@ export class View {
     this.crowd=new Crowd()
     this.fleet=new Fleet()
     this.gear=new Gear()
+    this.scenery=new Scenery()
     this.pulse=new PulseFX(this)
     this.doorGeo=[makeDoor(false,0x7e6853),makeDoor(false,0x435751),makeDoor(true,0x576061)]
     this.interiors=new Map()
@@ -149,6 +151,7 @@ export class View {
     const crowd=this.crowd.init(this)
     const fleet=this.fleet.init(this)
     const gear=this.gear.init(this)
+    const scenery=this.scenery.init(this)
     if(this.player?.name!==name){
       const player=await Survivor.create(this,name)
       this.player?.dispose()
@@ -156,7 +159,7 @@ export class View {
       this.scene.add(player.root)
     }
     this.uniforms.book.value=await surface
-    await Promise.all([crowd,fleet,gear])
+    await Promise.all([crowd,fleet,gear,scenery])
   }
   material(extra={},terrain=false){
     return new THREE.ShaderMaterial({uniforms:{...this.uniforms,...extra},defines:terrain?{TERRAIN:1}:{},
@@ -345,6 +348,7 @@ export class View {
     const keep=new Set()
     this.crowd.sync(this,g)
     this.fleet.sync(this,g)
+    this.scenery.sync(this,g)
     keep.clear()
     for(const o of g.renderObjects()){
       if(dist2(o.p,p)>230**2&&o.type!=='tower')continue
