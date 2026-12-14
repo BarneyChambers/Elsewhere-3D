@@ -1,0 +1,4 @@
+[submodule "Elsewhere"]
+	path = Elsewhere
+	url = https://github.com/BarneyChambers/Elsewhere.git
+	shallow = true
