@@ -122,7 +122,7 @@ export function updatePartner(g,dt){
   if(g.tick%7===0)settle(g)
   const room=g.space.room(a.p,a.y),well=room?.stairs&&inWell(room.stairs,a.p,.26)
   const z=!g.driving&&a.immersion<.48&&!well&&enemy(g,a)
-  a.foe=z?.p
+  a.foe=z?.p??null
   const guard=defend(g,a,z,dt)
   const next=guard||(a.follow&&!g.driving&&pursue(g,a,d,room))
   const gap=next?dist(a.p,next.p)-next.stop:0

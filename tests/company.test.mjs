@@ -1,3 +1,5 @@
+import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
+import {World} from '../Elsewhere/src/world.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {partnerRig,canTalk,findCompany,speak,settle} from '../src/company.js'
@@ -21,6 +23,15 @@ function recruit(){
   assert(speak(g,'join'))
   return [g,g.partner]
 }
+
+test('recruitment and idle companion AI preserve the native Elsewhere export format',async()=>{
+  const [g]=recruit()
+  advance(g,.3)
+  const data=await saveWorld(new World(g.seed),{progress:structuredClone(g.snapshot())})
+  const result=await readWorldSave(data)
+  assert(result.progress.partner.joined)
+  assert.equal(result.progress.partner.foe,null)
+})
 
 test('the broadcast picks a different rig and an actual address, including in an older save',()=>{
   const g=start(),a=g.partner

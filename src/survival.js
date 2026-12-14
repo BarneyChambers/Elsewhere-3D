@@ -1,3 +1,4 @@
+import {roomFor,kgLimit,fits} from './packing.js'
 import {reserved,inWell} from './stairs.js'
 import {climateAt,weatherNow,exposure,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
 import {clamp,random,hash,roll,dist2,dist,add,sub,dir,normal,at,unit,lerp,facing,heading,pad2} from './geo.js'
@@ -8,7 +9,7 @@ export class Survival {
     this.clock=475;this.time=0;this.health=100;this.stamina=100;this.food=83;this.water=81
     this.energy=90;this.warmth=87;this.mood=78;this.bleed=0;this.pain=0;this.infection=0
     this.illness=0;this.charge=86;this.torch=false;this.rain=0;this.snow=0;this.packSnow=0;this.wet=.84;this.damage=0
-    this.equip={};this.skills={};this.perishable={};this.bag={water:2,beans:1,bandage:2,cloth:2,matches:1,radio:1,lure:1}
+    this.equip={};this.skills={};this.order=[];this.perishable={};this.storedExpiry={};this.bag={water:2,beans:1,bandage:2,cloth:2,matches:1,radio:1,lure:1}
     this.stats={kills:0,distance:0,searched:0,crafted:0,built:0,driven:0}
     this.records=[];this.notes=0;this.cache={};this.killed={}
     this.structures=[];this.drops=[];this.serial=0;this.crashed={}
@@ -18,7 +19,7 @@ export class Survival {
   get date(){const m=Math.floor(this.clock)%1440;return pad2(Math.floor(m/60))+':'+pad2(m%60)}
   get dark(){return climateAt(this).dark}
   get load(){return weight(this.bag)}
-  get capacity(){return 17+(this.equip.back?8:0)+this.skill('fitness')*.6}
+  get capacity(){return kgLimit(this)}
   get weather(){return weatherNow(this)}
   get degrees(){return climateAt(this).degrees}
   message(text,duration=3.35){
@@ -37,15 +38,15 @@ export class Survival {
     if(this.skill(key)>a)this.message(skills[key]+'  ·  Level '+this.skill(key))
   }
   give(id,n=1,start=this.clock){
-    if(!items[id])return false
-    if(n>0&&this.load+items[id].weight*n>this.capacity+.00001)return false
+    if(!Object.hasOwn(items,id)||!Number.isSafeInteger(n)||!n)return false
+    if(roomFor(this,{[id]:n}))return false
     change(this.bag,id,n)
     if(!this.bag[id]){
       delete this.perishable[id]
       const slot=items[id].slot
       if(slot&&this.equip[slot]===id)delete this.equip[slot]
     }
-    else if(items[id].perish&&!this.perishable[id])this.perishable[id]=start+items[id].perish
+    else if(items[id].perish)this.perishable[id]=Math.min(this.perishable[id]??Infinity,start+items[id].perish)
     return true
   }
   get activeFires(){return this.structures.filter(b=>b.type==='fire'&&b.until>this.clock)}
@@ -62,7 +63,6 @@ export class Survival {
       this.food=clamp(this.food+(it.food||0),0,100)
       this.water=clamp(this.water+(it.water||0),0,100)
       this.illness=clamp(this.illness+(it.risk||0),0,100)
-      if(it.returns)this.give(it.returns,1)
       this.sound(it.water>it.food?'drink':'eat');this.gesture={name:'Consume',length:1.53,item:id,drink:it.water>it.food}
     }else if(it.group==='Care'){
       this.health=clamp(this.health+(it.heal||0)*(1+this.skill('care')*.035),0,100)
@@ -70,6 +70,11 @@ export class Survival {
       this.bleed=Math.max(0,this.bleed-(it.bleed||0));this.illness=Math.max(0,this.illness-(it.illness||0))
       this.train('care',2);this.sound('bandage')
     }else if(it.slot){
+      const next={...this.equip}
+      if(next[it.slot]===id)delete next[it.slot]
+      else next[it.slot]=id
+      const problem=roomFor(this,{},next)
+      if(problem){this.message(problem);return false}
       if(it.slot==='gun'){this.lastGun=id;this.shotFX=null}
       if(this.equip[it.slot]===id){delete this.equip[it.slot];this.message('Removed '+it.name)}
       else{this.equip[it.slot]=id;this.message('Equipped '+it.name)}
@@ -102,15 +107,15 @@ export class Survival {
     }else if(id==='line'){
       if(!this.nearWater()){this.message('Find a river, lake or coast');return false}
       if(!this.bag.worms){this.message('Find bait by foraging');return false}
-      if(!this.give('freshfish')){this.message('Backpack full');return false}
-      this.give('worms',-1);this.train('forage',3);this.advance(12);this.message('Caught a river fish')
+      if(roomFor(this,{worms:-1,freshfish:1})){this.message('Backpack full');return false}
+      this.give('worms',-1);this.give('freshfish');this.train('forage',3);this.advance(12);this.message('Caught a river fish')
       return true
     }else if(id==='empty'){
       const tap=this.space.nearby(this.p,'fixtures',3.61,this.room).find(f=>f.type==='water'&&
         this.space.cast(this.p,this.y+1.2,f.p,f.y+.26,.025)>1-.71/Math.max(.8,dist(this.p,f.p)))
       if(!tap&&!this.nearWater()){this.message('Move closer to water');return false}
       const kind=tap?'water':'dirty'
-      if(this.load-items.empty.weight+items[kind].weight>this.capacity+.00001){this.message('Backpack full');return false}
+      if(roomFor(this,{empty:-1,[kind]:1})){this.message('Backpack full');return false}
       this.give('empty',-1);this.give(kind)
       this.gesture={name:'Interact',length:.76}
       this.message(tap?'Filled a bottle':'Collected untreated water')
@@ -121,6 +126,10 @@ export class Survival {
     this.warmth=clamp(this.warmth+(it.warmth||0),0,100)
     this.mood=clamp(this.mood+(it.mood||0),0,100)
     if(consume)this.give(id,-1)
+    if(it.returns&&!this.give(it.returns)){
+      this.addDrop(this.p,'dropped',null,{[it.returns]:1})
+      this.message(items[it.returns].name+' left at your feet')
+    }
     if(!it.place&&id!=='token'&&id!=='book')this.message('Used '+it.name)
     this.checkMission()
     return true
@@ -129,7 +138,10 @@ export class Survival {
     const r=recipes.find(o=>o.id===id)
     if(!r||!canMake(this.bag,r)){this.message('Missing materials');return false}
     if(r.fire&&!this.atFire){this.message('A lit campfire is required');return false}
-    if(this.load-weight(r.cost)+items[r.id].weight*r.n>this.capacity+.0001){this.message('Make room in your pack');return false}
+    const plan=Object.fromEntries(Object.entries(r.cost).map(([k,n])=>[k,-n]))
+    plan[r.id]=(plan[r.id]||0)+r.n
+    const problem=roomFor(this,plan)
+    if(problem){this.message(problem);return false}
     for(const [k,n] of Object.entries(r.cost)){
       this.give(k,-n)
     }
@@ -146,36 +158,109 @@ export class Survival {
     const id=ref?'drop/'+ref:'drop/'+(++this.serial)
     const f={id,p:p.slice(),kind,name:kind==='infected'?'Fallen infected':'Dropped supplies',y:this.space.ground(p,refY)+.12}
     if(this.space.room(p)?.stairs)f.story=this.space.room(p,refY)?.level||0
-    this.cache[id]=bag||contents(id,kind,this.seedInt)
-    if(Object.keys(this.cache[id]).length)this.drops.push(f)
+    const loot=bag||contents(id,kind,this.seedInt)
+    if(!Object.keys(loot).length)return
+    this.cache[id]=loot;this.drops.push(f)
+    for(const k in loot)if(items[k]?.perish)this.storeUntil(id,k,this.clock+items[k].perish)
+    return f
+  }
+  storeUntil(key,id,expiry){
+    const times=this.storedExpiry[key]??={}
+    times[id]=Math.min(times[id]??Infinity,expiry)
+  }
+  checkStorage(key){
+    const times=this.storedExpiry[key],bag=this.cache[key]
+    if(!times||!bag)return
+    for(const [id,expiry] of Object.entries(times)){
+      if(!bag[id])delete times[id]
+      else if(expiry<=this.clock){
+        change(bag,'spoiled',bag[id]);delete bag[id];delete times[id]
+      }
+    }
+    if(!Object.keys(times).length)delete this.storedExpiry[key]
   }
   drop(id,n=1){
-    if((this.bag[id]||0)<n)return
-    this.give(id,-n);this.addDrop(this.p,'dropped',null,{[id]:n})
-    this.message('Dropped '+items[id].name)
+    if(!items[id]||n<=0||(this.bag[id]||0)<n)return false
+    const expires=this.perishable[id]
+    if(!this.give(id,-n)){this.message('Empty some pockets before dropping '+items[id].name);return false}
+    const f=this.addDrop(this.p,'dropped',null,{[id]:n})
+    if(expires)this.storeUntil(f.id,id,expires)
+    this.message('Dropped '+items[id].name+(n>1?' × '+n:''))
+    this.checkMission()
+    return true
   }
-  openLoot(f){
+  // A glance into Vicinity previews deterministic loot. Award search credit
+  // and retain the cache only on interaction, never when opening a menu.
+  peekLoot(f){
+    if(Object.hasOwn(this.cache,f.id)){
+      this.checkStorage(f.id)
+      return this.cache[f.id]
+    }
+    const bag=contents(f.id,f.kind,this.seedInt,this.skill('forage'))
+    if(f.id===this.mission?.cache){
+      change(bag,'fuse',1);change(bag,'cell',1);bag.warden=1;change(bag,'ammo',28)
+      // Collect both essentials first, even with only a couple of slots left.
+      return {fuse:bag.fuse,cell:bag.cell,...bag}
+    }
+    return bag
+  }
+  reveal(f){
+    if(f.vehicle&&this.vehicles[f.vehicle])this.vehicles[f.vehicle].modified=true
     if(!Object.hasOwn(this.cache,f.id)){
-      this.cache[f.id]=contents(f.id,f.kind,this.seedInt,this.skill('forage'))
-      if(f.id===this.mission?.cache){
-        change(this.cache[f.id],'fuse',1);change(this.cache[f.id],'cell',1)
-        this.cache[f.id].warden=1;change(this.cache[f.id],'ammo',28)
-      }
+      const bag=this.cache[f.id]=this.peekLoot(f)
+      for(const id in bag)if(items[id]?.perish)this.storeUntil(f.id,id,this.clock+items[id].perish)
       this.stats.searched++
       if(['woodland','berry','crops'].includes(f.kind))this.train('forage',2)
       this.checkMission()
-    }
+    }else this.checkStorage(f.id)
+  }
+  openLoot(f){
+    this.reveal(f)
     this.sound('pack');this.onPanel('loot',f)
   }
+  wearFrom(f,id){
+    const slot=items[id]?.slot,container=this.cache[f.id]
+    if(!slot||!container?.[id])return 0
+    const next={...this.equip,[slot]:id}
+    const problem=roomFor(this,{[id]:1},next)
+    if(problem){this.message(problem);return 0}
+    change(container,id,-1)
+    change(this.bag,id,1)
+    this.equip=next
+    if(slot==='gun'){this.lastGun=id;this.shotFX=null}
+    this.sound('pack');this.message('Equipped '+items[id].name)
+    this.cleanDrop(f)
+    return 1
+  }
+  cleanDrop(f){
+    if(!f.storage&&!Object.keys(this.cache[f.id]||{}).length){
+      const i=this.drops.findIndex(d=>d.id===f.id)
+      if(i!==-1){
+        this.drops.splice(i,1)
+        if(f.id!==this.mission?.cache)delete this.cache[f.id]
+        delete this.storedExpiry[f.id]
+      }
+    }
+  }
   transfer(f,id,n=1,deposit=false){
+    this.checkStorage(f.id)
     const container=this.cache[f.id],bag=deposit?this.bag:container
-    if(!container||!bag[id]||!items[id]||deposit&&!f.storage)return 0
+    if(!container||!bag[id]||!items[id]||deposit&&!f.storage||!Number.isSafeInteger(n)||n<=0)return 0
     n=Math.min(n,bag[id])
     if(deposit&&f.capacity)n=Math.min(n,Math.floor((f.capacity+.00001-weight(container))/items[id].weight))
-    if(!deposit)n=Math.min(n,Math.floor((this.capacity+.00001-this.load)/items[id].weight))
-    if(n<=0){this.message(deposit?(f.companion?'Their pack is full':'Vehicle storage full'):'Backpack full');return 0}
-    if(!this.give(id,deposit?-n:n))return 0
+    if(!deposit)n=fits(this,id,n)
+    if(n<=0){
+      this.message(deposit?(f.companion?'Their pack is full':'Storage full'):roomFor(this,{[id]:1})||'Backpack full')
+      return 0
+    }
+    const expiry=deposit?this.perishable[id]:this.storedExpiry[f.id]?.[id]
+    if(!this.give(id,deposit?-n:n,expiry?expiry-items[id].perish:this.clock)){
+      this.message('Empty some pockets before stowing '+items[id].name)
+      return 0
+    }
     change(container,id,deposit?n:-n)
+    if(deposit&&expiry)this.storeUntil(f.id,id,expiry)
+    this.checkStorage(f.id)
     this.sound('take')
     this.message((deposit?'Stowed ':'+ ')+n+' '+items[id].name)
     if(items[id].slot==='gun'&&!deposit&&!this.equip.gun)this.use(id)
@@ -246,7 +331,8 @@ export class Survival {
       case 'collector':
         if(s.litres<1)this.message('Waiting for rain')
         else if(!this.bag.empty)this.message('Bring an empty bottle')
-        else if(this.give('water')){s.litres--;this.give('empty',-1);this.message('Filled a water bottle')}
+        else if(roomFor(this,{water:1,empty:-1}))this.message('Backpack full')
+        else{s.litres--;this.give('empty',-1);this.give('water');this.message('Filled a water bottle')}
         break
     }
   }
@@ -254,6 +340,7 @@ export class Survival {
     if(this.enemies.some(z=>z.hp>0&&dist2(z.p,this.p)<15**2)){this.message('Too dangerous to rest here');return}
     if(this.bleed){this.message('Stop the bleeding first');return}
     this.advance(minutes)
+    if(this.health<=0)return
     this.energy=Math.min(100,this.energy+minutes*.24)
     this.health=Math.min(100,this.health+minutes*.039)
     this.stamina=100;this.pain=Math.max(0,this.pain-minutes*.114)
@@ -290,7 +377,7 @@ export class Survival {
     const harm=Number(!this.food)+Number(!this.water)*1.8+Number(!this.warmth)+Number(this.illness>45)*.71+Number(this.infection>=99.9)*3
     if(this.mode!=='explore'&&!this.benchmark){
       if(harm||this.bleed)this.health=Math.max(0,this.health-minutes*(harm*.37+this.bleed*.48))
-      else if(this.food>49&&this.water>42&&this.infection<55)this.health=Math.min(100,this.health+.023*minutes)
+      else if(this.health>0&&this.food>49&&this.water>42&&this.infection<55)this.health=Math.min(100,this.health+.023*minutes)
     }
     if(this.torch){
       this.charge=Math.max(0,this.charge-minutes*.31)

@@ -1,4 +1,4 @@
-import {gunIds} from './field-kit.js'
+import {inventory} from './inventory.js'
 import {stamp} from './inventory-art.js'
 import {conversation,crewTab} from './contact.js'
 import {profile} from './company.js'
@@ -36,27 +36,6 @@ export function settingsContent(s){
     row('Brightness',range('brightness',.72,1.6,.02,s.brightness))+row('Mouse sensitivity',range('sensitivity',.25,3,.05,s.sensitivity))+
     row('Camera movement',check('motion',s.motion))+row('Show controls',check('hints',s.hints))+row('Performance display',check('fps',s.fps))+
     row('Master volume',range('volume',0,1,.01,s.volume))+row('Ambient score',check('music',s.music))+row('Mute sound',check('mute',s.mute))
-}
-function renderPack(app,g){
-  const group=app.group||'All',keys=Object.keys(g.bag).filter(k=>items[k]&&(group==='All'||items[k].group===group))
-  const selected=keys.includes(app.selected)?app.selected:keys[0]
-  const it=items[selected]
-  const bag=keys.map(k=>{
-    const i=items[k],eq=i.slot&&g.equip[i.slot]===k
-    return `<button class="item ${k===selected?'chosen':''}" data-do="select:${k}">${stamp(i.id,i.icon)}
-      <span>${esc(i.name)}${eq?'<small>Equipped</small>':''}</span><b>× ${g.bag[k]}</b></button>`
-  }).join('')
-  const cmd=it?.place?'Place ahead':it?.slot?(g.equip[it.slot]===selected?'Remove':'Equip'):it?.group==='Provisions'?(it.food>it.water?'Eat':'Drink'):'Use'
-  const usable=it&&(it.group!=='Supplies'||['cell','radio','book','token','lure','fuel','line','empty','rag'].includes(selected))
-  const info=it?`<div class="itemInfo">${stamp(it.id,it.icon)}<h3>${esc(it.name)}</h3><p>${esc(it.note)}</p>
-    <div class="tiny muted" style="margin-top:16px">${(it.weight*g.bag[selected]).toFixed(2)} kg  /  ${it.group}</div>
-    ${it.slot==='gun'?row('Quick slot','<b>'+(gunIds.indexOf(selected)+6)+'</b>')+row('Ammo','<b>'+(g.bag.ammo||0)+'</b>'):''}
-    ${it.food?row('Food','<b>+'+it.food+'</b>'):''}${it.water?row('Water','<b>'+(it.water>0?'+':'')+it.water+'</b>'):''}
-    ${it.perish?row('Spoils in','<b>'+Math.max(0,Math.ceil((g.perishable[selected]-g.clock)/60))+' h</b>'):''}
-    ${actions(usable?button('use:'+selected,cmd,'check','primary'):'',button('drop:'+selected,'Drop','load'))}</div>`:''
-  return groupTabs(group,['All','Provisions','Care','Supplies','Equipment','Camp'])+
-    `<div class="columns"><div class="list">${bag||'<p class="note">No items in this category</p>'}</div>${info}</div>`+
-    actions(button('journal','Condition','health'),button('craft','Crafting','craft'))
 }
 function renderCraft(app,g){
   const groups=['All','Available','Camp','Equipment','Care','Cooking','Supplies']
@@ -176,7 +155,7 @@ export function panel(app){
         actions(close,button('all','Take all','pack','primary','<kbd>F</kbd>'))
       break
     }
-    case 'pack':title='Backpack';tag=g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg';body=renderPack(app,g);size='wide';break
+    case 'pack':return inventory(app)
     case 'craft':title='Crafting';body=renderCraft(app,g);size='wide';break
     case 'journal':title='Survivor journal';body=journal(app,g);size='medium';break
     case 'departures':{

@@ -30,6 +30,14 @@ Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, 
 
 ![Infected converging on a city street](docs/screens/horde.jpg)
 
+## Pockets and looting
+
+Start [next to two travel cases](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3721048.69&y=8773204.64&z=17), choose Survival or Exploration and press **Tab**. Vicinity in the upper left shows reachable items grouped by source. Click to take a stack, Shift-click for one, or press **F** to collect what fits. A closed door or a different floor can put items out of reach. Look for bags, cupboards, parked cars and supplies left on the ground.
+
+New survivors get 12 pocket slots and a 17 kg initial limit. The optional test kit leaves three slots free in Survival. Wear the canvas satchel straight from Vicinity to gain six slots, even when every pocket is full. Cargo trousers, a field jacket and an expedition pack together bring the total to 54 slots. Horde starts with a vest. Exploration leaves camping supplies near the starting point.
+
+Drag between a nearby source, worn gear and pockets. Drag to the bottom of Vicinity to drop an item. Select a stack for details, or right-click to use it. Storage pieces can only come off when the remaining load fits. Older saves retain excess items in an overflow section.
+
 ## Travelling together
 
 After you answer the broadcast in Survival, look for the person at the address they give you. In Exploration you can meet someone immediately in town. Try [Prince Road in Wrenwall](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3721091.5&y=8773036.3&z=17) as the Hiker. Walk straight ahead for about four seconds and turn slightly right. Press **E** to talk to Vik, give him water and escort him to his pack. Open **J → Crew** to locate him or plan a route. Try the [shorter walk from Green Lane](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3720925.46&y=8773078.94&z=17) for a different destination.
@@ -55,7 +63,7 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | 6, 7, 8 · X | Courier, Warden, Grouse · return to hands or last selection |
 | F, Q, G, R | Torch, call out, use lure, dress a wound |
 | 1 to 5 | Water, beans, bandage, lure, torch |
-| I or Tab, B, J | Backpack, crafting and construction, journal |
+| Tab or I, B, J | Vicinity and inventory, crafting and construction, journal |
 | M, N, L | Local map and route planning, full Elsewhere atlas, location details |
 | E, O, Space in a car | Enter or get out, open the boot when stopped, brake |
 | WASD, F, Q in a car | Drive, headlights, horn |

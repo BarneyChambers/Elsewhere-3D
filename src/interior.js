@@ -82,7 +82,7 @@ export function planRoom(tile,f,room,e){
       piece.tone=type==='market'?0xb5ae9e:style.pick(tones)
     }
     pieces.push(piece)
-    tile.obstacle(p,u,w,d,floor,h)
+    tile.obstacle(p,u,w,d,floor,h,type==='shelf'?id+'/shelf':id+'/interior/'+(pieces.length-1))
     return piece
   }
   const tag=room.type==='home'&&room.store?'shop':room.type
@@ -368,9 +368,9 @@ export function upperRoom(base,level){
     type:shop?base.type:'home',business:shop?base.business:'apartment',satchel:null,
     fixtures:[],containers:[],solids:[]}
   const tile={seed:s.seed,fixtures:room.fixtures,
-    obstacle(p,u,w,d,y,h){
+    obstacle(p,u,w,d,y,h,entity){
       const ps=rect(p,u,w,d)
-      for(let i=0;i<4;i++)room.solids.push({a:ps[i],b:ps[(i+1)%4],y,h,r:.055,level})
+      for(let i=0;i<4;i++)room.solids.push({a:ps[i],b:ps[(i+1)%4],y,h,r:.055,level,entity})
     },
     loot(id,p,y,kind,name,roomId){room.containers.push({id,p,y,kind,name,room:roomId})}
   }

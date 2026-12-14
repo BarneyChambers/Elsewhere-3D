@@ -1,0 +1,72 @@
+import {dist2} from './geo.js'
+import {items} from './items.js'
+import {fits,roomFor} from './packing.js'
+
+export const reachRadius=2.75
+export function withinReach(g,f,room=g.space.room(g.p,g.y)){
+  if(!f||g.flight||g.driving||g.board||g.dead||f.room&&f.room!==room?.id)return false
+  if(dist2(g.p,f.p)>reachRadius**2)return false
+  const y=f.y??g.space.height(f.p)
+  if(Math.abs(y-g.y)>2.1)return false
+  if(f.story!==undefined&&f.story!==(room?.level||0))return false
+  // A short ray to the item itself, regardless of which way the camera
+  // faces. Ignore the storage box being inspected, never walls or doors.
+  return g.space.cast(g.p,g.y+(g.crouch?.94:1.36),f.p,y+.28,.012,f.id)>.985
+}
+
+export function vicinity(g){
+  const {space,p}=g,room=space.room(p,g.y)
+  const sources=new Map()
+  const add=f=>{
+    if(!f||sources.has(f.id))return
+    const bag=g.peekLoot(f)
+    if(!f.storage&&!Object.keys(bag).length)return
+    sources.set(f.id,{f,bag,distance:Math.sqrt(dist2(p,f.p))})
+  }
+  if(!g.driving&&!g.dead&&!g.flight&&!g.board){
+    for(const list of [space.nearby(p,'containers',reachRadius,room),g.drops,g.structures.filter(b=>b.storage)]){
+      for(const f of list)if(withinReach(g,f,room))add(f)
+    }
+  }
+  const boot=g.bootSource()
+  if(boot&&!g.flight&&!g.board&&!g.dead)add(boot)
+  return [...sources.values()].sort((a,b)=>a.distance-b.distance||a.f.id.localeCompare(b.f.id))
+}
+
+export function takeNearby(g,sourceId,id,amount=1,equip=false){
+  // Re-query the real source. A menu refresh, empty drop or a different
+  // floor must never duplicate loot or pick up a different row.
+  const source=vicinity(g).find(s=>s.f.id===sourceId)
+  if(!source||!Object.hasOwn(items,id)||!source.bag[id])return 0
+  const {f}=source
+  g.reveal(f)
+  if(equip)return g.wearFrom(f,id)
+  const n=g.transfer(f,id,amount)
+  if(n)g.cleanDrop(f)
+  return n
+}
+
+export function collectNearby(g,sourceId){
+  let count=0,remaining=0
+  const nearby=vicinity(g)
+  const mission=s=>s.f.id===g.mission?.cache?1:0
+  nearby.sort((a,b)=>mission(b)-mission(a))
+  for(const {f,bag} of nearby){
+    if(sourceId&&sourceId!==f.id)continue
+    g.reveal(f)
+    for(const [id,n] of Object.entries(bag)){
+      if(!items[id])continue
+      const fit=fits(g,id,n),accepted=fit?g.transfer(f,id,fit):0
+      count+=accepted;remaining+=n-accepted
+    }
+    g.cleanDrop(f)
+  }
+  if(!count&&!remaining)g.message('No supplies in reach')
+  else g.message('Took '+count+(remaining?' · '+remaining+' left behind · storage full':' items'))
+  return count
+}
+
+export function canWear(g,id){
+  const slot=items[id]?.slot
+  return !!slot&&!roomFor(g,{[id]:1},{...g.equip,[slot]:id})
+}

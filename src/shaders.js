@@ -6,7 +6,7 @@ import {atmosphere,dome} from './sky.js'
 const globals=`
 uniform highp sampler2DArray book;
 uniform sampler2D cloud;
-uniform float time, day, rain, snow, wet, fog, lightOn, drawLimit, powder, flight;
+uniform float time, day, rain, snow, wet, fog, lightOn, drawLimit, powder, flight, inPack;
 uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
 uniform vec2 shift;
 uniform int loadedSectors;
@@ -433,6 +433,7 @@ uniform sampler2D signs;
  uniform sampler2D clothColor;
  uniform sampler2D clothNormals;
  uniform float jacket;
+ uniform vec2 carry;
  uniform vec4 worn;
  varying vec4 clothing;
  varying vec3 weave;
@@ -1017,16 +1018,35 @@ void main(){
    float tone=dot(dye,vec3(.29,.61,.1));
    float thread=tex(9,coord*4.7).r;
    float fabric=.62+.58*tone+.27*thread;
+   float replaceBack=0.;
+   if(jacket>.5){
+     float rear=(1.-smoothstep(-.021,.008,weave.z))*(1.-smoothstep(.179,.208,abs(weave.x)));
+     float region=rear*smoothstep(.994,1.032,weave.y)*(1.-smoothstep(1.544,1.59,weave.y));
+     if(carry.x<1.5){
+       float pock=sin(weave.x*25.+weave.y*4.)*.041+sin(weave.y*58.)*.024;
+       float seam=1.-smoothstep(.001,.004,abs(weave.y-1.315+weave.x*weave.x*.88));
+       vec3 shell=vec3(.924,.55,.149)*(.86+thread*.27+pock-seam*.29);
+       float strap=(1.-smoothstep(.21,.45,tone))*step(1.069,weave.y)*(1.-smoothstep(1.423,1.466,weave.y))*(1.-smoothstep(.149,.192,abs(weave.x)))*smoothstep(.062,.098,abs(weave.x));
+       dye=mix(dye,shell,max(region,strap*(1.-smoothstep(.207,.235,abs(weave.z)))));
+       n=normalize(mix(n,normalize(vn),region*.93));
+       replaceBack=region;
+     }else if(carry.x>2.5)dye=mix(dye,vec3(.37,.394,.181)*(.42+tone*2.72),region*.88);
+   }
+   if(carry.y>.5){
+     float leg=smoothstep(.235,.38,weave.y)*(1.-smoothstep(.888,.978,weave.y))*(1.-smoothstep(.216,.269,abs(weave.x)))*(1.-clothing.x);
+     float line=1.-smoothstep(.002,.008,abs(.751-weave.y));
+     dye=mix(dye,vec3(.207,.329,.416)*(.38+1.58*tone+.26*thread-line*.2),leg);
+   }
    if(worn.z>.5){
      bool coat=worn.z>1.5;
-     vec3 base=coat?vec3(.112,.349,.392):vec3(.334,.252,.129);
+     vec3 base=worn.z>2.5?vec3(.752,.243,.109):coat?vec3(.112,.349,.392):vec3(.334,.252,.129);
      float seam=abs(fract(weave.y*(coat?9.:15.))-.5);
      float stitch=smoothstep(.406,.469,seam);
      float zip=1.-smoothstep(.004,.011,abs(weave.x));
      float front=smoothstep(.045,.115,weave.z);
      base*=fabric*(1.-stitch*.25);
      base=mix(base,vec3(.49,.44,.33),zip*front);
-     dye=mix(dye,base,smoothstep(.21,.69,coat?clothing.w:clothing.z)*.92);
+     dye=mix(dye,base,smoothstep(.21,.69,max(replaceBack,coat?clothing.w:clothing.z))*.92);
    }
    vec3 suede=vec3(.156,.123,.103)*fabric;
    dye=mix(dye,suede,worn.x*smoothstep(.17,.56,clothing.x));
@@ -1183,6 +1203,12 @@ void main(){
    }
  }
  #endif
+ if(inPack>.5){
+   vec3 studio=normalize(mat3(viewMatrix)*n);
+   float key=max(0.,dot(studio,normalize(vec3(-.74,1.,.66))));
+   float rim=pow(1.-max(0.,studio.z),3.)*max(0.,studio.x);
+   col=albedo*(vec3(.57,.65,.71)+key*vec3(.87,.77,.58))+rim*vec3(.71,.46,.23);
+ }
  gl_FragColor=vec4(col,opacity);
 }
 `

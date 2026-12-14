@@ -1,0 +1,205 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {flat,world} from './fixture.mjs'
+import {items,contents} from '../src/items.js'
+import {packing,roomFor,slotLimit,storedCount,reorder} from '../src/packing.js'
+import {withinReach,vicinity,takeNearby,collectNearby} from '../src/vicinity.js'
+import {stamp} from '../src/inventory-art.js'
+
+function place(g,id,p,loot){
+  const f={id,p,kind:'bag',y:.2,name:'Travel bag'}
+  g.addDrop(p,'bag',id,loot)
+  return {...f,id:'drop/'+id}
+}
+test('new Survival starts with pockets and a separate shoulder position per long prop',()=>{
+  const g=world(),layout=packing(g)
+  assert.equal(layout.limit,12)
+  assert.equal(layout.used,9)
+  assert.equal(g.equip.back,undefined)
+  assert(g.bag.warden&&g.bag.grouse)
+  assert.equal(storedCount('warden',g.bag,g.equip),0)
+  assert.equal(packing(world({testKit:false})).used,7)
+  for(const id of Object.keys(items))assert(stamp(id).includes('painted'),id)
+})
+test('each wearable storage tier is obtainable in ordinary generated loot',()=>{
+  const seen=new Set()
+  for(let i=0;i<180;i++){
+    const a=contents(String(i),'clothes',342)
+    assert.deepEqual(a,contents(String(i),'clothes',342))
+    Object.keys(a).forEach(id=>seen.add(id))
+  }
+  const g=world()
+  for(const id of ['satchel','pack','ruck','cargo','coat','jacket','vest']){
+    assert(seen.has(id))
+    assert(g.give(id));assert(g.use(id))
+    assert.equal(packing(g).limit,12+items[id].slots)
+    assert(g.drop(id))
+  }
+  assert(g.give('jacket'));assert(g.use('jacket'))
+  assert(g.give('cargo'));assert(g.use('cargo'))
+  assert(g.give('ruck'));assert(g.use('ruck'))
+  assert.equal(slotLimit(g.equip),54)
+  assert.equal(g.capacity,29)
+})
+test('equip directly from Vicinity when full, never lose contents on downgrade, stow or drop',()=>{
+  const g=world()
+  g.give('radio',3)
+  const f=place(g,'south',[0,1],{satchel:1,berries:2,vest:1})
+  assert.equal(packing(g).used,12)
+  assert.equal(takeNearby(g,f.id,'satchel'),0)
+  assert.equal(takeNearby(g,f.id,'satchel',1,true),1)
+  assert.equal(packing(g).limit,18)
+  assert.equal(takeNearby(g,f.id,'berries',2),2)
+  assert.equal(g.use('satchel'),false)
+  const store={id:'locker',storage:true}
+  g.cache.locker={}
+  assert.equal(g.transfer(store,'satchel',1,true),0)
+  assert(!g.drop('satchel'))
+  assert.equal(g.equip.back,'satchel')
+  assert.equal(g.bag.berries,2)
+  assert(g.drop('berries',2));assert(g.transfer(store,'satchel',1,true))
+  assert(!g.equip.back)
+  assert.equal(g.cache.locker.satchel,1)
+})
+test('taking from a visible source is not directional or repeatable, and previews do not award search credit',()=>{
+  const d=flat(),f={id:'closet',name:'Closet',p:[0,1.7],y:1.3,kind:'clothes'}
+  d.containers.push(f)
+  const g=world({},d)
+  const preview=vicinity(g)
+  assert.equal(preview.length,1)
+  assert.deepEqual(vicinity(g)[0].bag,preview[0].bag)
+  assert.equal(g.stats.searched,0)
+  const [id,n]=Object.entries(preview[0].bag)[0]
+  const had=g.bag[id]||0
+  assert.equal(takeNearby(g,'closet',id,n),n)
+  assert.equal(g.stats.searched,1)
+  assert.equal(takeNearby(g,'closet',id,n),0)
+  assert.equal(g.bag[id],had+n)
+  g.p=[44,5]
+  assert.equal(takeNearby(g,'closet',id),0)
+  assert.equal(vicinity(g).length,0)
+})
+test('nearby items respect walls, open and boarded doors, floors, elevation and interaction distance',()=>{
+  const d=flat(0,0,[{a:[-.81,-.4],b:[.81,-.4],r:.052,h:2.6,y:0,door:'front'}])
+  const g=world({},d)
+  const f=place(g,'a',[0,-.67],{soda:1})
+  assert(!withinReach(g,f));assert.equal(vicinity(g).length,0)
+  g.space.open.add('front')
+  assert(withinReach(g,f))
+  g.space.blocked.add('front')
+  assert(!withinReach(g,f));g.space.blocked.clear()
+  assert(!withinReach(g,{...f,story:1}))
+  assert(!withinReach(g,{...f,y:2.7}))
+  assert(!withinReach(g,{...f,room:'outside'}))
+  assert(!withinReach(g,{...f,p:[2.8,0]}))
+  assert.equal(takeNearby(g,f.id,'soda'),1)
+  assert.equal(g.drops.length,0)
+  assert.equal(takeNearby(g,f.id,'soda'),0)
+})
+test('Take all fills partial stacks without overfilling or destroying the remainder',()=>{
+  const g=world()
+  g.give('radio',3)
+  const f=place(g,'x',[0,0],{water:5,beans:8,book:2})
+  assert.equal(collectNearby(g),4)
+  assert.equal(g.bag.water,3)
+  assert.equal(g.bag.beans,4)
+  assert.deepEqual(g.cache[f.id],{water:4,beans:5,book:2})
+  assert.equal(collectNearby(g),0)
+  assert.equal(packing(g).used,12)
+})
+test('spare clothing leaves the worn item in place and reordering survives a save',()=>{
+  const g=world()
+  g.give('vest');g.use('vest');g.give('coat')
+  g.drop('coat')
+  assert.equal(g.equip.body,'vest')
+  reorder(g,'radio','water')
+  const h=world({saved:structuredClone(g.snapshot())})
+  assert.equal(packing(h).groups[0].cells[0].id,'radio')
+  assert.equal(h.equip.body,'vest')
+  assert.equal(vicinity(h)[0].bag.coat,1)
+})
+test('old weight-only saves expose overflow and can be repaired without losing any stack',()=>{
+  const g=world()
+  g.bag={radio:15}
+  const before=structuredClone(g.snapshot())
+  const h=world({saved:before})
+  assert.equal(packing(h).groups.at(-1).id,'overflow')
+  assert.equal(h.bag.radio,15)
+  assert(!h.give('water'))
+  assert(h.drop('radio',4))
+  assert(h.give('water'))
+  assert.equal(packing(h).limit,packing(h).used)
+})
+test('crafting checks the entire exchange, including slot capacity',()=>{
+  const g=world()
+  g.bag={cloth:8,radio:11}
+  assert(!g.craft('thread'))
+  assert.deepEqual(g.bag,{cloth:8,radio:11})
+  g.bag.cloth=2
+  assert(g.craft('thread'))
+  assert.deepEqual(g.bag,{thread:2,radio:11})
+  assert(roomFor(g,{thread:-111}))
+})
+test('a full load keeps the empty bottle on drink, or places it at the feet when slots are exhausted',()=>{
+  const g=world()
+  g.bag={water:3,wood:25}
+  assert.equal(g.load,17)
+  assert(g.use('water'));assert.equal(g.bag.empty,1)
+  g.water=40;g.bag={water:2,radio:11}
+  assert(g.use('water'))
+  assert.equal(vicinity(g)[0].bag.empty,1)
+})
+test('expiry survives container, ground and save transfers, including spoilage while away',()=>{
+  const g=world({mode:'explore'})
+  const s={id:'crate',storage:true}
+  g.cache.crate={};g.give('berries',3)
+  const expiry=g.perishable.berries
+  g.transfer(s,'berries',2,true)
+  g.drop('berries');g.advance(150)
+  const h=world({saved:structuredClone(g.snapshot())})
+  const f=vicinity(h)[0].f
+  takeNearby(h,f.id,'berries')
+  assert.equal(h.perishable.berries,expiry)
+  assert.equal(h.transfer(s,'berries'),1)
+  assert.equal(h.perishable.berries,expiry)
+  h.advance(expiry-h.clock+1)
+  assert.equal(h.transfer(s,'berries'),0)
+  assert.equal(h.cache.crate.spoiled,1)
+  assert.equal(h.bag.spoiled,2)
+})
+test('rest never heals a lethal depletion and spending a relay item returns the mission to collection',()=>{
+  const g=world()
+  g.health=1;g.food=g.water=0;g.sleep(240)
+  assert.equal(g.health,0)
+  const h=world()
+  h.readyAtSpawn()
+  h.give('cell');h.give('fuse');h.checkMission()
+  assert.equal(h.mission.phase,1)
+  assert(h.use('cell'))
+  assert.equal(h.mission.phase,0)
+})
+
+test('collecting with two slots left takes relay parts before mundane loot, even beside a closer case',()=>{
+  const tile=flat()
+  const caseFile={id:'supplies/4',p:[1.9,0],kind:'clothes',y:.4,name:'Relay supplies'}
+  tile.containers.push(caseFile)
+  const g=world({},tile)
+  g.mission={cache:caseFile.id,phase:0}
+  const nearer=place(g,'near',[.2,0],{soap:3})
+  assert(g.give('rag'))
+  assert.equal(packing(g).used,10)
+  collectNearby(g)
+  assert(g.bag.fuse&&g.bag.cell)
+  assert.equal(g.cache[nearer.id].soap,3)
+  assert.equal(packing(g).used,12)
+})
+test('Exploration keeps camping materials by the start once and leaves the bag slot free',()=>{
+  const g=world({mode:'explore'})
+  g.readyAtSpawn()
+  assert(!g.equip.back)
+  assert.equal(slotLimit(g.equip),12)
+  const camp=g.drops.find(f=>f.name==='Camping supplies')
+  assert(camp&&g.cache[camp.id].bedroll)
+  g.readyAtSpawn(false,true)
+  assert.equal(g.drops.filter(f=>f.id===camp.id).length,1)
+})

@@ -1,3 +1,4 @@
+import {withinReach} from './vicinity.js'
 import {grantKit,upgradeKit} from './field-kit.js'
 import {fly,eye} from './flight.js'
 import {Melee} from './combat.js'
@@ -21,7 +22,7 @@ import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDis
 
 const models=['Sedan','Estate','Cargo van','Pickup']
 const bootLimit=[28,47,86,72]
-const fields=('seed nonce mode testKit lastGun town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills perishable bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles driving doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles driving doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true}={}){
@@ -52,7 +53,10 @@ export class Game extends Survival{
     }else{
       this.log('Arrived in '+this.town+'.'+(mode==='survival'?' The radio is picking up a weak signal.':''))
       if(mode==='horde')Object.assign(this.bag,{warden:1,ammo:180,gloves:1,vest:1,bandage:5,lure:6,boots:1,soda:2})
-      if(mode==='explore')Object.assign(this.bag,{warden:1,ammo:80,pack:1,boots:1,wall:1,bedroll:1,fire:1,collector:1,wood:2,seed:1})
+      if(mode==='explore'){
+        Object.assign(this.bag,{warden:1,ammo:80,boots:1})
+        this.equip.feet='boots'
+      }
       if(mode==='horde')this.equip={body:'vest',hands:'gloves',feet:'boots',...(!benchmark&&{gun:'warden'})}
       if(this.testKit)grantKit(this)
       this.clock=460+Math.floor(roll(this.seedInt,nonce)*66)
@@ -119,6 +123,16 @@ export class Game extends Survival{
         const spot=a.safeSpot(add(this.p,fwd,34),2.53,true,28)
         if(spot)this.vehicles['car/'+this.nonce]={id:'car/'+this.nonce,p:spot,y:a.height(spot),yaw:this.camYaw,u:fwd,type:'car',paint:0x765443,model:1,fuel:52,hp:100,v:0}
       }
+    }
+    if(this.mode==='explore'&&!resuming&&!this.ready&&!this.flight&&!this.issuedCamp){
+      // Camping supplies from the original exploration loadout remain
+      // accessible. Taking them is optional and doesn't grant a free bag.
+      const spot=a.safeSpot(add(this.p,facing(this.camYaw+.83),4.6),.57,true,4)
+      if(spot){
+        const f=this.addDrop(spot,'cache','camp-kit',{wall:1,bedroll:1,fire:1,collector:1,wood:2,seed:1})
+        if(f)f.name='Camping supplies'
+      }
+      this.issuedCamp=true
     }
     this.ready=true;this.reindex()
     arriveTogether(this);findCompany(this)
@@ -192,7 +206,14 @@ export class Game extends Survival{
     }
     const m=this.mission
     if(!m)return {title:'Find a signal',hint:'Check your radio'}
-    if(m.phase===0)return {title:'Find the relay supplies',hint:m.cacheName,p:m.cachePos}
+    if(m.phase===0){
+      const stash=this.cache[m.cache]
+      if(stash&&(!(this.bag.cell||stash.cell)||!(this.bag.fuse||stash.fuse))){
+        const needed=[!this.bag.fuse?'a fuse':'',!this.bag.cell?'a battery':''].filter(Boolean).join(' and ')
+        return {title:'Find '+needed,hint:'Search workshops or craft supplies · B'}
+      }
+      return {title:'Find the relay supplies',hint:m.cacheName,p:m.cachePos}
+    }
     if(m.phase===1)return {title:'Restore the relay',hint:'Install the fuse and battery',p:m.tower}
     if(m.phase===2)return {title:'Hold the signal',hint:(dist(this.p,m.tower)>41?'Move closer  ·  ':'')+Math.ceil(m.timer)+' seconds left',p:m.tower}
     if(m.phase===3)return {title:'Answer the broadcast',hint:'Return to the radio mast',p:m.tower}
@@ -201,6 +222,10 @@ export class Game extends Survival{
   checkMission(){
     const m=this.mission
     if(!m||this.mode!=='survival')return
+    if(m.phase===1&&(!this.bag.fuse||!this.bag.cell)){
+      m.phase=0
+      this.message('Relay still needs '+(!this.bag.fuse?'a fuse':'a battery'))
+    }
     if(m.phase===0&&this.bag.fuse&&this.bag.cell){m.phase=1;this.message('Relay supplies secured');this.log('Restore the relay at the red beacon.')}
   }
   activateRelay(){
@@ -242,7 +267,7 @@ export class Game extends Survival{
       const facingCos=dot(facing(this.camYaw),unit(sub(item.p,p)))
       if(facingCos<-.36&&d>1.16)return
       const h=item.y??a.height(item.p)
-      if(action!=='door'&&action!=='car'&&action!=='build'&&d>.76){
+      if(action!=='door'&&action!=='car'&&action!=='build'&&action!=='search'&&d>.76){
         const ratio=a.cast(p,this.y+1.2,item.p,h+.41,.026)
         if(ratio<1-.69/d)return
       }
@@ -257,7 +282,7 @@ export class Game extends Survival{
       push(f,'door',(a.open.has(f.id)?'Close':'Open')+'  ·  '+f.name,2.52,a.open.has(f.id)?.72:-.6)
     }
     for(const f of a.nearby(p,'containers',3.1,this.room).concat(this.drops)){
-      if(f.room&&this.room?.id!==f.room||Math.abs(f.y-this.y)>2.57)continue
+      if(!withinReach(this,f,this.room))continue
       const cleared=this.cache[f.id]&&!Object.keys(this.cache[f.id]).length
       if(cleared)continue
       push(f,'search',(['woodland','berry','crops'].includes(f.kind)?'':'Search  ·  ')+f.name,2.73,-.19)
@@ -332,13 +357,17 @@ export class Game extends Survival{
     if(this.room||dist2(this.p,car.p)>3.74**2)return false
     return this.space.cast(this.p,this.y+1.18,car.p,car.y+1.19,.055,car.id)>.976
   }
+  bootSource(){
+    const car=this.driving?this.vehicles[this.driving]:this.closestCar()
+    if(!car||!this.canReachCar(car)||Math.abs(car.v)>.35)return
+    return {id:'boot/'+car.id,vehicle:car.id,capacity:bootLimit[car.model%4],
+      name:models[car.model%4]+' · Boot',p:add(car.p,car.u,-2.04),kind:'car',storage:true}
+  }
   boot(){
     const car=this.driving?this.vehicles[this.driving]:this.closestCar()
     if(!this.canReachCar(car)){this.message('Move closer to a drivable vehicle');return}
     if(Math.abs(car.v)>.35){this.message('Stop to access the boot');return}
-    car.modified=true
-    const f={id:'boot/'+car.id,vehicle:car.id,capacity:bootLimit[car.model%4],
-      name:models[car.model%4]+' · Boot',p:add(car.p,car.u,-2.04),kind:'car',storage:true}
+    const f=this.bootSource()
     this.sound('door');this.openLoot(f)
     return f
   }

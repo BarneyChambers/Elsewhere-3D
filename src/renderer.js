@@ -124,7 +124,7 @@ export class View {
       roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.roomDepth.depthTexture),
       lightMatrix:U(new M4()),shadowDepth:U(this.depth.depthTexture),shadowStep:U(new V2(1/2048,1/2048)),
       beams:U(new V4()),beamDirection:U(new V3()),
-      lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),quality:U(1),signs:U(null),drawLimit:U(230),
+      lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),quality:U(1),inPack:U(0),signs:U(null),drawLimit:U(230),
       inWater:U(0),actorDepth:U(this.bodyPass.depthTexture),actorColor:U(this.bodyPass.texture),reveal:U(new V3()),
       mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),
       wakes:U(Array.from({length:9},()=>new V4())),

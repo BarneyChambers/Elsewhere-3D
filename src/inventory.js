@@ -1,0 +1,239 @@
+import {esc,icon} from './icons.js'
+import {stamp} from './inventory-art.js'
+import {items,weight} from './items.js'
+import {gunIds} from './field-kit.js'
+import {fits,packing,reorder,slotBonus,shoulder,stackSize,storedCount} from './packing.js'
+import {canWear,collectNearby,takeNearby,vicinity} from './vicinity.js'
+import {showPackStage} from './pack-stage.js'
+
+const titleOf={back:'Bag',body:'Outerwear',legs:'Trousers',hands:'Hands',feet:'Footwear',gun:'In hand'}
+const equipSlots=['body','back','legs','hands','feet','gun']
+const canUse=i=>i.group!=='Supplies'||['cell','radio','book','token','lure','fuel','line','empty','rag'].includes(i.id)
+const meta=id=>slotBonus(id)?'+'+slotBonus(id)+' slots':items[id].group
+const flag=(v,attr)=>v?' '+attr:''
+const clickable=(text,code,label=text,style='')=>`<button class="invButton ${style}" data-inv="${code}" aria-label="${esc(label)}">${text}</button>`
+const amount=n=>n>1?' × '+n:''
+function gear(g,selection){
+  return equipSlots.map(slot=>{
+    const id=g.equip[slot]
+    const filled=!!(id&&g.bag[id]&&items[id])
+    const name=filled?items[id].name:'Empty'
+    const label=titleOf[slot]
+    const state=filled?`data-held="${id}" data-inv="pick:${id}" draggable="false"`:''
+    return `<button class="wearSlot ${filled?'filled':''} ${filled&&id===selection?'selected':''}" data-zone="wear" data-slot="${slot}" ${state}
+      aria-label="${label} · ${name}" title="${label} · ${name}" ${filled?'':'aria-disabled="true" tabindex="-1"'}>
+      ${filled?stamp(id):'<span class="seam">+</span>'}<span><small>${label}${slotBonus(id)?' +'+slotBonus(id):''}</small>${name}</span></button>`
+  }).join('')
+}
+function nearby(g,sources){
+  const sections=sources.map(({f,bag,distance},index)=>{
+    const ids=Object.keys(bag).filter(k=>items[k])
+    const storage=f.capacity?weight(bag).toFixed(1)+' / '+f.capacity+' kg':null
+    const rows=ids.map(id=>{
+      const i=items[id],count=bag[id],n=fits(g,id,count)
+      const fit=i.slot&&g.equip[i.slot]!==id&&canWear(g,id)
+      const text=slotBonus(id)?'+'+slotBonus(id)+' slots':(count*i.weight).toFixed(2)+' kg'
+      const label=i.name+amount(count)
+      return `<div class="vicRow" data-loot="${index}:${id}" draggable="false">
+        <button data-inv="take:${index}:${id}" aria-label="Take ${esc(label)}" title="${esc(i.note)}" class="vicTake">
+          ${stamp(id)}<span>${esc(i.name)}<b>${amount(count)}</b><small>${text}${n<count?' · '+(n?n+' fit':'Full'):''}</small></span>${icon('arrow',16)}
+        </button>
+        ${fit?clickable('Equip','wear:'+index+':'+id,'Equip '+i.name+' from '+f.name,'smallGold'):''}
+      </div>`
+    }).join('')
+    return `<section class="vicSource" ${f.storage?'data-zone="store" data-source="'+index+'"':''}>
+      <div class="invSub"><strong>${esc(f.name||'Supplies')}</strong><small>${storage||distance.toFixed(1)+' m'}</small></div>
+      ${rows}
+      ${f.storage?`<button class="deposit" data-inv="deposit:${index}">${icon('pack',15)} Stow selected item</button>`:''}
+    </section>`
+  }).join('')
+  return sections||`<div class="noVic">${icon('compass',32)}<strong>Nothing in reach</strong><span>Move closer to supplies, furniture or a parked vehicle.</span></div>`
+}
+function slots(g,selection,groups){
+  const grids=groups.map(group=>{
+    const count=group.cells.filter(Boolean).length
+    return `<section class="pockets ${group.id==='overflow'?'excess':''}">
+      <div class="invSub"><strong>${group.name}</strong><small>${count} / ${group.size}</small></div>
+      <div class="itemGrid">${group.cells.map(stack=>{
+        if(!stack)return '<span class="packSlot free"></span>'
+        const {id,n}=stack,i=items[id]
+        const hint=i.name+amount(n),eq=i.slot&&g.equip[i.slot]===id
+        return `<button class="packSlot${flag(id===selection,'selected')}${flag(eq,'worn')}" title="${esc(hint)}" draggable="false" data-inv="pick:${id}" data-held="${id}" aria-label="${esc(hint)}">
+          ${stamp(id,i.icon)}${n>1?'<b>'+n+'</b>':''}${slotBonus(id)?'<em>+'+slotBonus(id)+'</em>':''}
+        </button>`
+      }).join('')}</div></section>`
+  }).join('')
+  return grids+`<section><div class="invSub"><strong>Shoulders</strong><small>${shoulder.filter(k=>g.bag[k]).length} / 2</small></div>
+    <div class="shoulders">${shoulder.map(id=>g.bag[id]?
+      `<button class="shoulderSlot${flag(id===selection,'selected')}${flag(g.equip.gun===id,'worn')}" data-inv="pick:${id}" data-held="${id}" draggable="false">
+      ${stamp(id)}<span>${items[id].name}</span><kbd>${gunIds.indexOf(id)+6}</kbd></button>`:'<div class="shoulderSlot empty">Empty</div>').join('')}</div></section>`
+}
+function detail(g,id){
+  const i=items[id]
+  if(!i)return '<div class="noVic">Select an item to inspect it.</div>'
+  const n=g.bag[id],worn=i.slot&&g.equip[i.slot]===id
+  const cmd=i.place?'Place':i.slot?(worn?'Remove':'Equip'):i.group==='Provisions'?(i.food>i.water?'Eat':'Drink'):'Use'
+  const freshness=i.perish&&g.perishable[id]?' · '+Math.max(0,Math.ceil((g.perishable[id]-g.clock)/60))+' h left':''
+  const supply=i.slot==='gun'?' · '+(g.bag.ammo||0)+' ammo':''
+  return `<div class="invInspect">
+    <div class="invIdentity">${stamp(id,i.icon)}<div><h3>${esc(i.name)}${amount(n)}</h3>
+      <small>${meta(id)} · ${(n*i.weight).toFixed(2)} kg${freshness}${supply}</small></div></div>
+    <p>${esc(i.note)}</p>
+    <div class="invActions">${canUse(i)?clickable(cmd,'use:'+id,cmd+' '+i.name,'gold'):''}
+    ${clickable('Drop','drop:'+id,'Drop '+i.name)}
+    ${n>1?clickable('Drop stack','stack:'+id,'Drop stack of '+i.name):''}</div>
+  </div>`
+}
+function inventoryHTML(g,state,near,selected){
+  const {used,limit}=state
+  const region=g.street||g.town
+  const available=near.some(({bag})=>Object.keys(bag).length>0)
+  const free=limit-used
+  const label=free<0?(-free)+' over':free?free+' free':'Full'
+  return `<div class="locker" role="dialog" aria-modal="true" aria-label="Inventory">
+    <div class="invBar"><div><span class="invInlay">${icon('compass',20)} DAY ${String(g.day).padStart(2,'0')}</span><span>${esc(region)}</span></div>
+      <nav><button data-do="craft">${icon('craft',16)} Crafting <kbd>B</kbd></button><button data-do="journal">${icon('book',16)} Journal <kbd>J</kbd></button>
+      <button data-do="close" aria-label="Close inventory">Close <kbd>Tab</kbd> ${icon('x',19)}</button></nav></div>
+    <div class="invColumns">
+      <section class="vicinity invPane" data-zone="drop">
+        <div class="invHead"><h2>Vicinity</h2>${available?clickable('Take all <kbd>F</kbd>','all','Take all nearby','gold'):'<small>Within 2.75 m</small>'}</div>
+        <div class="invScroll" id="nearList">${nearby(g,near)}</div>
+        <div class="floorTarget" data-zone="drop">${icon('load',18)} Drag here to drop</div>
+      </section>
+      <section class="mannequin">
+        <div class="turntable"><div class="dialBackdrop"></div><canvas id="packActor" tabindex="0" aria-label="Equipped survivor. Drag or use left and right arrows to rotate."></canvas>
+        <small>↔ &nbsp; Drag to rotate</small></div>
+        <section class="wornGrid invPane" data-zone="wear"><div class="invSub"><strong>Equipped</strong></div>
+          <div class="wearGrid">${gear(g,selected)}</div></section>
+      </section>
+      <section class="invPane carried" data-zone="pack">
+        <div class="invHead"><h2>Inventory</h2><span class="spaceFlag${free<=0?' atLimit':''}">${label}</span></div>
+        <div class="invGauge"><span>${used} / ${limit} slots</span><span>${g.load.toFixed(1)} / ${g.capacity.toFixed(1)} kg</span></div>
+        <div class="invGaugeTrack"><i style="width:${Math.min(100,100*used/limit)}%"></i></div>
+        <div class="invScroll" id="pocketList">${slots(g,selected,state.groups)}</div>
+        ${detail(g,selected)}
+      </section>
+    </div>
+    <div class="invBar invBottom"><span role="status">${icon('pack',17)}<span id="packNote">Click nearby items to take them. Shift-click takes one.</span></span><span>Right-click to use &nbsp; · &nbsp; Drag to move</span></div>
+  </div>`
+}
+
+export function inventory(app){
+  const host=document.getElementById('panel'),g=app.game
+  host.hidden=false
+  const old=host.querySelector('.locker')
+  const scroll=['nearList','pocketList'].map(id=>old?.querySelector('#'+id)?.scrollTop||0)
+  const focus=document.activeElement?.dataset.inv
+  const sources=vicinity(g),layout=packing(g)
+  const selected=app.selected=g.bag[app.selected]?app.selected:Object.keys(g.bag).find(k=>items[k])
+  const oldCanvas=old?.querySelector('#packActor')
+  const stampKey=JSON.stringify([g.outfit,g.equip,g.torch])
+  host.innerHTML=inventoryHTML(g,layout,sources,selected)
+  const root=host.querySelector('.locker')
+  if(oldCanvas&&oldCanvas.dataset.gear===stampKey)root.querySelector('#packActor').replaceWith(oldCanvas)
+  else{
+    root.querySelector('#packActor').dataset.gear=stampKey
+    showPackStage(app)
+  }
+  for(const [i,id] of ['nearList','pocketList'].entries())document.getElementById(id).scrollTop=scroll[i]
+  if(focus)Array.from(root.querySelectorAll('[data-inv]')).find(el=>el.dataset.inv===focus)?.focus({preventScroll:true})
+  const notify=message=>{document.getElementById('packNote').textContent=message}
+  const perform=(key,one=false)=>{
+    const [cmd,k,id]=key.split(':'),before=g.messages.at(-1)
+    const f=sources[Number(k)]?.f
+    if(cmd==='pick')app.selected=k
+    if(cmd==='use'){
+      if(!canUse(items[k])){notify(items[k].note);return}
+      const result=g.use(k)
+      if(result&&items[k].place){app.resume();return}
+    }
+    if(cmd==='drop'||cmd==='stack')g.drop(k,cmd==='stack'?Math.min(stackSize(k),g.bag[k]):1)
+    if(cmd==='all')collectNearby(g)
+    if((cmd==='take'||cmd==='wear')&&f){
+      const n=one?1:sources[k].bag[id]
+      if(takeNearby(g,f.id,id,n,cmd==='wear'))app.selected=id
+    }
+    if(cmd==='deposit'&&f?.storage&&selected){
+      g.reveal(f)
+      g.transfer(f,selected,1,true)
+    }
+    if(app.panelId!=='pack')return
+    if(cmd!=='pick')app.packChanged=true
+    inventory(app)
+    if(g.messages.at(-1)!==before)notify(g.messages.at(-1)?.text||'')
+  }
+  let suppress=false
+  root.onclick=e=>{
+    if(suppress){e.preventDefault();suppress=false;return}
+    const action=e.target.closest('[data-inv]')
+    if(action){e.preventDefault();perform(action.dataset.inv,e.shiftKey)}
+  }
+  root.oncontextmenu=e=>{
+    e.preventDefault()
+    const id=e.target.closest('[data-held]')?.dataset.held
+    if(id)perform('use:'+id)
+  }
+  // Explicit pointer capture also works in the embedded browser, where
+  // dragging an HTML element can be intercepted by the application shell.
+  let drag
+  const clear=()=>root.querySelectorAll('.target').forEach(el=>el.classList.remove('target'))
+  const cancel=()=>{clear();drag?.ghost?.remove();drag=null}
+  root.onpointerdown=e=>{
+    suppress=false
+    if(e.button!==0||!e.isPrimary)return
+    const origin=e.target.closest('[data-held],[data-loot]')
+    if(!origin)return
+    cancel()
+    const {held,loot}=origin.dataset
+    drag={held,loot,x:e.clientX,y:e.clientY,pointer:e.pointerId}
+    // Capture on the originating control so a quick drag can leave the
+    // panel and return. A tap still reaches the nested Take/Equip button.
+    const control=e.target.closest('button')||origin
+    control.setPointerCapture(e.pointerId)
+  }
+  root.onpointercancel=root.onlostpointercapture=e=>{if(e.pointerId===drag?.pointer)cancel()}
+  root.onpointermove=e=>{
+    if(!drag||drag.pointer!==e.pointerId)return
+    if(!e.buttons){cancel();return}
+    if(!drag.ghost){
+      if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return
+      const ghost=drag.ghost=document.createElement('div')
+      ghost.className='invGhost'
+      const id=drag.held||drag.loot.split(':')[1]
+      ghost.innerHTML=stamp(id)+esc(items[id].name)
+      root.append(ghost)
+    }
+    drag.ghost.style.transform='translate('+(e.clientX+10)+'px,'+(e.clientY+9)+'px)'
+    const cell=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-held],[data-zone]')
+    if(!cell?.classList.contains('target')){clear();cell?.classList.add('target')}
+  }
+  root.onpointerup=e=>{
+    if(!drag||e.pointerId!==drag.pointer)return
+    if(!drag.ghost){cancel();return}
+    const {held,loot}=drag
+    const at=document.elementFromPoint(e.clientX,e.clientY)
+    const target=at?.closest('[data-zone]')?.dataset
+    suppress=true
+    cancel()
+    if(!target)return
+    if(loot){
+      if(target.zone==='pack')perform('take:'+loot,e.shiftKey)
+      if(target.zone==='wear')perform('wear:'+loot)
+    }else if(held){
+      if(target.zone==='drop')perform(e.shiftKey?'drop:'+held:'stack:'+held)
+      if(target.zone==='store'){
+        const f=sources[target.source]?.f
+        if(f?.storage){g.reveal(f);g.transfer(f,held,e.shiftKey?1:Math.min(g.bag[held],stackSize(held)),true);app.packChanged=true;inventory(app);notify(g.messages.at(-1)?.text||'')}
+      }
+      if(target.zone==='wear'&&items[held]?.slot&&g.equip[items[held].slot]!==held)perform('use:'+held)
+      if(target.zone==='pack'){
+        const slot=items[held]?.slot
+        if(slot&&g.equip[slot]===held&&storedCount(held,g.bag,g.equip)===0)perform('use:'+held)
+        else{
+          reorder(g,held,at.closest('[data-held]')?.dataset.held)
+          app.packChanged=true;perform('pick:'+held)
+        }
+      }
+    }
+  }
+}

@@ -50,10 +50,17 @@ for(const [id,name,w,note,icon='box'] of [
   ['token','Station log',.03,'A page left by a radio operator.','book']
 ])item(id,name,'Supplies',w,icon,{note})
 for(const [id,name,w,slot,note] of [
-  ['pack','Trail pack',1.14,'back','Carry 8 additional kilograms.'],['vest','Padded vest',1.26,'body','Reduces incoming damage.'],
+  ['satchel','Canvas satchel',.47,'back','An extra row of pockets. Easy to carry.'],
+  ['pack','Trail pack',1.14,'back','A sturdy walking pack with three rows of storage.'],
+  ['ruck','Expedition pack',1.68,'back','A large framed pack for the long road.'],
+  ['cargo','Cargo trousers',.61,'legs','Room for tools in the thigh pockets.'],
+  ['jacket','Field jacket',.81,'body','Four patch pockets and a windproof lining.'],['vest','Padded vest',1.26,'body','Reduces incoming damage.'],
   ['coat','Insulated coat',.96,'body','Protects against cold and rain.'],['gloves','Work gloves',.31,'hands','Stronger strikes and less fatigue.'],
   ['trainers','Quiet shoes',.43,'feet','Your footsteps carry less far.'],['boots','Walking boots',.78,'feet','Running costs less stamina.']
-])item(id,name,'Equipment',w,'pack',{slot,note})
+]){
+  const [slots,carry]=({satchel:[6,3],pack:[18,8],ruck:[24,12],coat:[6,0],vest:[6,0],cargo:[6,0],jacket:[12,0]})[id]||[0,0]
+  item(id,name,'Equipment',w,'pack',{slot,note,slots,carry})
+}
 for(const [id,name,w,note] of [
   ['wall','Barricade',2.1,'Block a path. Infected can break through.'],['board','Door boards',1.26,'Seal a closed doorway against infected.'],
   ['fire','Campfire',1.25,'Cook, boil water and keep warm.'],['bedroll','Bedroll',.94,'Sleep when the area is quiet.'],
@@ -75,6 +82,7 @@ make('lure',{scrap:1,empty:1},2)
 make('line',{thread:1,wire:1})
 make('fuse',{parts:1,wire:1})
 make('radio',{parts:2,wire:1,cell:1})
+make('satchel',{cloth:2,thread:1});make('cargo',{rag:2,thread:2})
 make('pack',{cloth:4,thread:2,tape:1});make('vest',{cloth:3,scrap:2,tape:1})
 make('coat',{rag:1,cloth:2,thread:1});make('gloves',{cloth:2,tape:1})
 make('trainers',{cloth:2,thread:1,tape:1});make('boots',{trainers:1,scrap:1,tape:1})
@@ -126,6 +134,11 @@ export function contents(id,kind,seed,skill=0){
   for(let i=0;i<n;i++){
     const k=r.pick(pool)
     if(k!=='coins')change(bag,k,1)
+  }
+  // Independent stream keeps the rest of a generated stash stable.
+  const supply=random(hash(id,seed+4033))
+  if(kind==='clothes'&&supply()<.76||kind==='bag'&&supply()<.45||kind==='home'&&supply()<.16||kind==='crate'&&supply()<.16){
+    change(bag,supply.pick(['satchel','satchel','jacket','cargo','cargo','coat','vest','pack','ruck']),1)
   }
   if(kind==='woodland')change(bag,'wood',1)
   if(kind==='parts')change(bag,'parts',1)

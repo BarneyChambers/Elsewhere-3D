@@ -99,10 +99,11 @@ class Sector {
   solid(a,b,y,h,door=null,r=.055){
     this.solids.push({a,b,y,h,door,r})
   }
-  obstacle(p,u,w,d,y,h){
+  obstacle(p,u,w,d,y,h,entity){
     const ps=rect(p,u,w,d)
     for(let i=0;i<4;i++){
       this.solid(ps[i],ps[(i+1)%4],y,h)
+      if(entity)this.solids.at(-1).entity=entity
       if(h<=1.25)this.solids.at(-1).shape=ps
     }
   }

@@ -1,3 +1,4 @@
+import {showPackStage} from './pack-stage.js'
 import {switchGun} from './field-kit.js'
 import {Fitting} from './fitting.js'
 import {Photo} from './photo.js'
@@ -325,7 +326,8 @@ class App{
       $('panel').hidden=true
       this.atlas.show(this.game?.seed||this.seed,data?.p||this.game?.p||this.point||[0,0]).catch(e=>this.error(e));return
     }
-    if(id==='pause')this.save()
+    if(id==='pack')update('messages','')
+    if(id==='pause'||this.packChanged){this.save();this.packChanged=false}
     panel(this)
   }
   close(){
@@ -341,6 +343,7 @@ class App{
   resume(lock=true){
     if(!this.game)return
     this.game.talking=false
+    if(this.packChanged){this.save();this.packChanged=false}
     this.atlas.hide();this.playing=true;this.panelId='';this.parentPanel=null
     this.input=input();this.keys.clear()
     this.game.focus=false
@@ -413,7 +416,7 @@ class App{
       const c=this.data
       if(cmd==='all')for(const [id,n] of Object.entries(g.cache[c.id]))g.transfer(c,id,n)
       else g.transfer(c,k,1,cmd==='stow')
-      if(!Object.keys(g.cache[c.id]).length&&!c.storage)this.resume()
+      if(!Object.keys(g.cache[c.id]||{}).length&&!c.storage){g.cleanDrop(c);this.resume()}
       else panel(this)
     }else if(cmd==='defaults'){Object.assign(this.settings,defaults);this.options();panel(this)}
     else if(cmd==='mute'){this.settings.mute=!this.settings.mute;this.options()}
@@ -497,7 +500,7 @@ class App{
         await this.start({seed:data.seed,mode:saved?.mode||'explore',nonce:saved?.nonce||0,saved,point:[data.camera.x,data.camera.y]})
       }catch(e){this.error(e)}finally{$('file').value=''}
     }
-    addEventListener('resize',()=>{this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw()})
+    addEventListener('resize',()=>{this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this)})
     document.addEventListener('fullscreenchange',()=>mainMenu(this.saved,this.settings))
     document.addEventListener('visibilitychange',()=>{if(document.hidden&&this.playing&&!this.game.benchmark)this.show('pause')})
     document.addEventListener('pointerlockchange',()=>{
@@ -525,6 +528,12 @@ class App{
           return
         }
         if(e.target.matches('input,select,textarea'))return
+        if(this.panelId==='pack'&&!e.repeat&&!e.altKey&&!e.metaKey&&!e.ctrlKey){
+          if(key==='KeyF')$('panel').querySelector('[data-inv="all"]')?.click()
+          if(key==='KeyB'||key==='KeyJ'){this.show(key==='KeyB'?'craft':'journal');return}
+          if(key==='KeyX'||/^Digit[6-8]$/.test(key)){switchGun(g,key);this.packChanged=true;panel(this);return}
+        }
+        if(this.panelId==='loot'&&key==='Tab'){e.preventDefault();if(!e.repeat)this.show('pack');return}
         if(key==='KeyO'&&this.panelId==='loot'&&this.data?.vehicle){this.close();return}
         if(key==='KeyF'&&this.panelId==='loot'){this.cmd('all');return}
         if(this.panelId&&({Tab:'pack',KeyI:'pack',KeyM:'map',KeyN:'atlas',KeyL:'inspect',KeyB:'craft',KeyJ:'journal'})[key]===this.panelId){e.preventDefault();if(!e.repeat)this.close()}

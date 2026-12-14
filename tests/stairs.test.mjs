@@ -81,12 +81,16 @@ test('the assisted climb clears both landings, can be cancelled and saves the co
   assert(!g.climbing)
   assert.equal(g.room.level,1)
   const bin=g.room.containers[0]
-  g.openLoot(bin);g.cache[bin.id]={cloth:1};g.drop('water')
+  g.openLoot(bin);g.cache[bin.id]={cloth:1};assert(g.drop('water'))
+  const dropId=g.drops.at(-1).id
   const copy=create(structuredClone(g.snapshot())).g
   assert.equal(copy.room.id,g.room.id)
   assert.deepEqual(copy.cache[bin.id],{cloth:1})
   assert.equal(copy.room.containers[0].id,bin.id)
-  assert(Math.abs(copy.drops[0].y-copy.y-.12)<.02)
+  const bottle=copy.drops.find(d=>d.id===dropId)
+  assert.equal(copy.cache[dropId].water,1)
+  assert.equal(bottle.story,1)
+  assert(Math.abs(bottle.y-copy.y-.12)<.02)
   assert.equal(copy.prompt.action,'stairs')
   copy.interact();advance(copy,8.7,{},30)
   assert(!copy.room.level&&Math.abs(copy.y-s.y)<.004)

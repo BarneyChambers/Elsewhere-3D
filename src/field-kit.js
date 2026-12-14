@@ -13,7 +13,6 @@ export const gunIds=Object.keys(guns)
 export function grantKit(g){
   for(const id of gunIds)g.bag[id]=1
   g.bag.ammo=Math.max(g.bag.ammo||0,120)
-  if(g.bag.pack)g.equip.back='pack'
 }
 // Upgrade inventory in place when loading older saves, including companion,
 // car and dropped loot. Never refill ammo or reset a player's chosen kit.

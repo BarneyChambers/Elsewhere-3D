@@ -1,3 +1,4 @@
+import {shellFit} from './outerwear.js'
 import {FieldPose} from './field-pose.js'
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -76,6 +77,8 @@ export class Survivor{
     if(name==='hiker')fitSleeves(mesh)
     mesh.geometry.setAttribute('wearRegion',clothingMasks(name,mesh))
     this.worn=new THREE.Vector4()
+    this.carry=new THREE.Vector2()
+    if(name==='hiker')this.fitCoat=shellFit(mesh)
     this.gripWeight={value:0}
     this.bend=new THREE.Vector2()
     const palmAxis=fingerArcs(mesh,name)
@@ -83,7 +86,7 @@ export class Survivor{
     this.fist={value:0}
     this.swing=new ArmSwing(this,palmAxis)
     this.face=new Expression(name,patch)
-    mesh.material=view.material({...this.face.uniforms,gripStrength:this.gripWeight,worn:{value:this.worn},clothColor:{value:base.map},
+    mesh.material=view.material({...this.face.uniforms,gripStrength:this.gripWeight,worn:{value:this.worn},carry:{value:this.carry},clothColor:{value:base.map},
       clothNormals:{value:base.normalMap},jacket:{value:name==='hiker'?1:0},
       palmAxis:{value:palmAxis},fingerBend:{value:this.bend},fist:this.fist})
     mesh.material.defines.SURVIVOR=1
@@ -135,8 +138,10 @@ export class Survivor{
   }
   pose(g,t,dt){
     const outfit=g.equip
+    this.carry.set(({satchel:1,pack:2,ruck:3})[outfit.back]||0,outfit.legs==='cargo'?1:0)
+    this.fitCoat?.(this.carry.x<2)
     this.worn.set(outfit.hands?1:0,outfit.feet==='boots'?1:outfit.feet==='trainers'?2:0,
-      outfit.body==='vest'?1:outfit.body==='coat'?2:0,Math.max(g.damp||0,g.room?0:g.rain||0))
+      outfit.body==='vest'?1:outfit.body==='coat'?2:outfit.body==='jacket'?3:0,Math.max(g.damp||0,g.room?0:g.rain||0))
     this.restore()
     this.fist.value=0
     this.root.rotation.set(0,Math.PI-g.yaw,0)
