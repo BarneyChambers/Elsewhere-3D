@@ -78,7 +78,7 @@ class Sector {
     this.lampPoints=this.fs.filter(f=>f.tags.highway==='street_lamp')
     this.paths=this.fs.filter(f=>f.kind==='line'&&f.tags.highway)
     this.blocks=this.fs.filter(f=>f.kind==='area'&&(f.tags.building||water(f.tags)))
-    for(const name of ['solids','rooms','doors','containers','fixtures','labels','lights','shadows','spawns','vehicles'])this[name]=[]
+    for(const name of ['solids','rooms','doors','containers','fixtures','labels','lights','shadows','spawns','vehicles','wrecks'])this[name]=[]
   }
   h(p){
     return inside(p,this.box)?surface(this.heights,this.origin,...p):this.relief.height(...p)
@@ -122,7 +122,7 @@ class Sector {
     }
     const mask=paint(this,detail)
     const out={base:this.base.bake(),near:this.near.bake(),mask,features:mapRecords(this.fs,this.box)}
-    for(const name of ['key','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','spawns','vehicles'])out[name]=this[name]
+    for(const name of ['key','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','spawns','vehicles','wrecks'])out[name]=this[name]
     return out
   }
 }

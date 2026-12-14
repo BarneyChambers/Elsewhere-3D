@@ -24,7 +24,10 @@ export async function compile(){
   const original=read('Elsewhere/Elsewhere.html')
   const anchor='const defaultLayers = {'
   if(!original.includes(anchor))throw Error('Check the atlas viewport bridge against this version of Elsewhere')
+  const link='new URLSearchParams(cameraHash.slice(1))'
+  if(!original.includes(link))throw Error('Check the Elsewhere location reader')
   const atlas=original.replace(anchor,()=>read('src/atlas-bridge.js')+'\n'+anchor)
+    .replace(link,'new URLSearchParams(cameraHash.slice(1) || window.frameElement?.dataset?.viewport || "")')
   const images=Object.fromEntries(readdirSync(resolve(root,'assets')).filter(x=>x.endsWith('.webp')&&x!=='dusk.webp').map(n=>[n.slice(0,-5),'data:image/webp;base64,'+file('assets/'+n)]))
   const fonts=[['Anton','anton',400],['Barlow','barlow-condensed',500],['Barlow','barlow-condensed',600],['Barlow','barlow-condensed',700],['Mono','ibm-plex-mono',500]]
   const css=fonts.map(([family,name,weight])=>'@font-face{font-family:'+family+';font-weight:'+weight+';font-display:swap;src:url(data:font/woff2;base64,'+file('node_modules/@fontsource/'+name+'/files/'+name+'-latin-'+weight+'-normal.woff2')+') format("woff2")}').join('\n')+
@@ -33,7 +36,9 @@ export async function compile(){
     .map(n=>n+'\n'+read('node_modules/'+n+'/LICENSE')).join('\n\n')
   const rigs=Object.fromEntries(readdirSync(resolve(root,'assets/characters')).filter(n=>n.endsWith('.glb'))
     .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/characters/'+n)))]))
-  const data='window.GAME_FILES='+JSON.stringify({images,rigs,worker:pack(worker),atlas:pack(atlas)})+';'
+  const cars=Object.fromEntries(readdirSync(resolve(root,'assets/vehicles')).filter(n=>n.endsWith('.glb'))
+    .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/vehicles/'+n)))]))
+  const data='window.GAME_FILES='+JSON.stringify({images,rigs,cars,worker:pack(worker),atlas:pack(atlas)})+';'
   const html=read('src/shell.html')
     .replace('/*STYLE*/',()=>css).replace('/*GAME*/',()=>data+game.replaceAll('</script','<\\/script'))
     .replace('<!--THIRD_PARTY-->',()=>'<!--\n'+licenses.replaceAll('--','–')+'\n-->')

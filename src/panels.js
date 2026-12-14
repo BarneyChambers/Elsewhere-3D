@@ -127,7 +127,7 @@ export function panel(app){
     case 'craft':title='Crafting';body=renderCraft(app,g);size='wide';break
     case 'journal':title='Survivor journal';body=journal(app,g);size='medium';break
     case 'map':
-      title=g.street||g.town;tag=g.town+'  /  '+g.seed;size='wide';app.map=new FieldMap(g);body=app.map.html();break
+      title=g.street||g.town;tag=g.town+'  /  '+g.seed;size='wide';app.map=new FieldMap(app);body=app.map.html();break
     case 'success':
       title='Signal established';tag='Emergency channel 88.4'
       body='<p>A voice answers through the static. A supply pack is waiting near the mast. The frequency is yours to keep.</p>'+actions(button('resume','Keep surviving','arrow','primary'));break

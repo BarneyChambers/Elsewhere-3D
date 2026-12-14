@@ -3,7 +3,7 @@ import {$,square,update} from './hud.js'
 import {unpack} from './files.js'
 import {TAU,clamp,dist,street,water,width,readableDistance,tileAt,sub,add,facing,heading,turn,dir} from './geo.js'
 
-let viewerURL
+let viewerSource
 export class Atlas{
   constructor(app){
     this.app=app
@@ -17,7 +17,7 @@ export class Atlas{
       const same=g&&g.seed===q.seed
       const route=same&&q.journey?.length>1
       update('where3d',esc(q.seed)+'<small>'+q.x.toFixed(1)+' E  /  '+q.y.toFixed(1)+' S</small>')
-      update('atlasActions',(same?button('pinAtlas',route?'Follow route':'Set waypoint',route?'map':'pin'):'')+
+      update('atlasActions',(same?square('locateAtlas','crosshair','Centre on survivor')+button('pinAtlas',route?'Follow route':'Set waypoint',route?'map':'pin'):'')+
         button('travel',same?'Travel here':'Play here','compass','primary'))
       if(same&&!this.sent){this.send('progress',{seed:g.seed,progress:g.snapshot()});this.sent=true}
     })
@@ -27,11 +27,14 @@ export class Atlas{
     const el=$('atlas')
     this.view=null;this.sent=false
     el.hidden=false
-    el.innerHTML=`<div class="atlasbar">${button('close','Back','back')}<div id="where3d">Loading atlas…</div><div id="atlasActions" class="row"></div></div><iframe title="Elsewhere world atlas"></iframe><div id="aimcenter">${icon('crosshair',27)}</div>`
-    this.frame=el.querySelector('iframe')
-    if(!viewerURL)viewerURL=URL.createObjectURL(new Blob([await unpack('atlas')],{type:'text/html'}))
-    if(!this.frame)return
-    this.frame.src=viewerURL+'#'+new URLSearchParams({seed,x:p[0],y:p[1],z:16.5})
+    el.innerHTML=`<div class="atlasbar">${button('close','Back','back')}<div id="where3d">Loading atlas…</div><div id="atlasActions" class="row"></div></div><iframe title="Elsewhere world atlas"></iframe>`
+    const frame=this.frame=el.querySelector('iframe')
+    viewerSource??=await unpack('atlas')
+    if(this.frame!==frame)return
+    // Keep seed text out of the HTML. srcdoc also works inside a local file
+    // and in embedded browsers that suppress navigation to blob documents.
+    frame.dataset.viewport=new URLSearchParams({seed,x:p[0],y:p[1],z:16.5})
+    frame.srcdoc=viewerSource
   }
   hide(){
     this.frame?.remove()
@@ -39,14 +42,15 @@ export class Atlas{
   }
 }
 export class FieldMap{
-  constructor(game){
-    this.g=game;this.zoom=1.1;this.center=game.p.slice()
+  constructor(app){
+    this.g=app.game;this.app=app;this.zoom=1.28;this.center=this.g.p.slice()
+    this.rect=null;this.pending=false;this.extent=null
   }
   html(){
     return `<div class="split" style="margin-bottom:14px"><div class="note">Select a point to navigate. Drag to pan or scroll to zoom.</div>
       <div class="tools">${square('recenter','crosshair','Centre on survivor')}${button('atlas','World atlas','map')}</div></div>
       <canvas id="fieldmap" aria-label="Local street map"></canvas>
-      <div class="split" style="margin-top:14px;flex-wrap:wrap"><div class="tiny" id="routestatus"></div><div class="tools">${button('clearPin','Clear','x')}${button('navigate','Walk route','run','primary')}</div></div>`
+      <div class="split" style="margin-top:14px;flex-wrap:wrap"><div class="tiny" id="routestatus"></div><div class="tools">${button('clearPin','Clear','x')}${button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
   }
   bind(){
     const canvas=$('fieldmap')
@@ -69,11 +73,26 @@ export class FieldMap{
     canvas.onwheel=e=>{e.preventDefault();this.zoom=clamp(this.zoom*Math.exp(-e.deltaY*.0013),.46,4);this.draw()}
     this.draw()
   }
+  requestMap(w,h,k){
+    if(this.pending||this.app.map!==this)return
+    const [x,y]=this.center,hw=Math.ceil(w/(2*k)),hh=Math.ceil(h/(2*k))
+    const a=this.rect
+    if(a&&a[0]<=x-hw&&a[1]<=y-hh&&a[2]>=x+hw&&a[3]>=y+hh)return
+    this.pending=true
+    const box=[x-hw-120,y-hh-108,x+hw+120,y+hh+108]
+    this.app.world.ask('field',{box}).then(features=>{
+      this.pending=false
+      if(this.app.map!==this||this.app.panelId!=='map')return
+      this.rect=box;this.extent=features;this.draw()
+    }).catch(e=>{this.pending=false;if($('routestatus'))update('routestatus',esc(e.message))})
+  }
   draw(){
     const el=$('fieldmap')
     if(!el)return
     const w=this.w=el.clientWidth,h=this.h=el.clientHeight,g=this.g
-    const c=el.getContext('2d'),k=this.k=h/294*this.zoom
+    if(!w||!h)return
+    const c=el.getContext('2d'),k=this.k=Math.max(w/1800,h/900,h/294*this.zoom)
+    this.requestMap(w,h,k)
     el.width=Math.round(w*2);el.height=Math.round(h*2)
     c.scale(2,2);c.fillStyle='#101917';c.fillRect(0,0,w,h)
     const point=p=>[(p[0]-this.center[0])*k+w/2,(p[1]-this.center[1])*k+h/2]
@@ -84,12 +103,8 @@ export class FieldMap{
       if(closed)path.closePath()
       return path
     }
-    const fs=[]
-    for(const d of g.space.sectors.values()){
-      const [x,z]=point(d.origin)
-      c.fillStyle='#28332d';c.fillRect(x-64*k,z-64*k,128*k+.6,128*k+.6)
-      fs.push(...d.features)
-    }
+    c.fillStyle='#28332d';c.fillRect(0,0,w,h)
+    const fs=this.extent||[...g.space.sectors.values()].flatMap(d=>d.features)
     for(const building of [false,true])for(const f of fs)if(f.kind==='area'&&!!f.tags.building===building){
       const t=f.tags
       if(!building&&t.natural==='wood')continue

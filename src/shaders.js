@@ -80,6 +80,9 @@ uniform float time;
   attribute vec3 dyed;
  #endif
  varying vec3 rest;
+ #ifdef VEHICLE
+  varying vec3 vehicleInfo;
+ #endif
  mat4 poseOf(int joint,int frame){
    int x=4*joint;
    return mat4(texelFetch(poses,ivec2(x,frame),0),texelFetch(poses,ivec2(x+1,frame),0),texelFetch(poses,ivec2(x+2,frame),0),texelFetch(poses,ivec2(x+3,frame),0));
@@ -98,13 +101,25 @@ void main(){
  #include <skinnormal_vertex>
  #include <skinning_vertex>
  #ifdef USE_INSTANCING
-   int frame=int(instanceMatrix[0].w+.5);
-   mat4 bone=rig(frame);
-   float f=instanceMatrix[1].w;
-   if(f>.001)bone=bone*(1.-f)+rig(frame+1)*f;
    rest=position;
-   transformed=mat3(instanceMatrix)*(bone*vec4(position,1.)).xyz+instanceMatrix[3].xyz;
-   objectNormal=mat3(instanceMatrix)*mat3(bone)*normal;
+   #ifndef VEHICLE
+   if(instanceMatrix[3].w>1.5){
+   #endif
+     transformed=mat3(instanceMatrix)*position+instanceMatrix[3].xyz;
+     objectNormal=mat3(instanceMatrix)*normal;
+     #ifdef VEHICLE
+      vehicleInfo=vec3(instanceMatrix[0].w,instanceMatrix[1].w,instanceMatrix[2].w);
+     #endif
+   #ifndef VEHICLE
+   }else{
+     int frame=int(instanceMatrix[0].w+.5);
+     mat4 bone=rig(frame);
+     float f=instanceMatrix[1].w;
+     if(f>.001)bone=bone*(1.-f)+rig(frame+1)*f;
+     transformed=mat3(instanceMatrix)*(bone*vec4(position,1.)).xyz+instanceMatrix[3].xyz;
+     objectNormal=mat3(instanceMatrix)*mat3(bone)*normal;
+   }
+   #endif
  #endif
  vec4 p=modelMatrix*vec4(transformed,1.);
  st=uv;
@@ -151,6 +166,10 @@ varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
 uniform sampler2D signs;
+#ifdef VEHICLE
+ varying vec3 rest,vehicleInfo;
+ uniform sampler2D vehiclePaint;
+#endif
 #ifdef INFECTED
  varying vec3 rest;
  uniform sampler2D sickCloth;
@@ -317,6 +336,27 @@ void main(){
  else if(m==31){shine=.45;spec=.38;}
  else if(m==33){albedo=texture(signs,st).rgb;}
  else if(m==34){albedo*=tex(9,st)*1.27;}
+ #ifdef VEHICLE
+   float vehicle=vehicleInfo.x;
+   #ifndef DISTANT
+    vec3 body=texture(vehiclePaint,st).rgb;
+    albedo=body*mix(vec3(1.),vc,.46+vehicle*.34);
+   #endif
+   float glass=smoothstep(.82,1.07,rest.y)*(1.-smoothstep(.23,.49,albedo.r))*step(.7,1.-abs(n.y)*.5);
+   spec=.08+.31*glass+.13*vehicle;
+   shine=.042+.26*glass+.061*vehicle;
+   ao=.56+.46*smoothstep(.0,.62,rest.y);
+   #ifndef DISTANT
+    vec2 plane=vec2(rest.x*.49+rest.z*.54,rest.y);
+    float mud=fbm(plane*6.)*.72+noise2(plane*75.)*.28;
+    float dust=(1.-smoothstep(.16,.87,rest.y))*.49;
+    albedo=mix(albedo,vec3(.31,.218,.152),smoothstep(.55,.92,mud+.28*dust)*.58+dust*.26);
+    float lens=smoothstep(1.93,2.19,abs(rest.x))*smoothstep(.31,.56,abs(rest.z))*
+       (1.-smoothstep(.074,.137,abs(rest.y-.697)))*vehicleInfo.y;
+    if(rest.x<0.)albedo+=vec3(1.,.047,.015)*lens*(.31+vehicleInfo.z*1.3);
+    else albedo+=vec3(1.,.92,.63)*lens*(1.-day*.64);
+   #endif
+ #endif
  #ifdef INFECTED
    if(d<.66)discard;
    #ifndef DISTANT

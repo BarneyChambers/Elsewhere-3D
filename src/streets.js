@@ -1,5 +1,4 @@
 import { T } from './mesh.js'
-import { car } from './vehicles.js'
 import { tree,bush,weeds,rock } from './flora.js'
 import { at,add,sub,unit,dir,dist,dist2,normal,scale,clamp,hash,random,TAU,inside,inShape,segments,segDist2,width,water,street,lane,rect,centerBox,hits,pad,SIZE,HALF,basis,lerp,nearest,heading } from './geo.js'
 
@@ -126,11 +125,12 @@ export function barrier(tile,p,u,id){
 export function placeCar(tile,p,u,id,r,drivable=false){
   const y=tile.h(p)
   if(drivable){
-    tile.vehicles.push({id,p,y,yaw:heading(u),model:r.int(0,1),paint:r.pick([0x59665e,0x984d35,0xb8a488,0x456171])})
+    tile.vehicles.push({id,p,y,yaw:heading(u),model:r.int(0,3),paint:r.pick([0x59665e,0x984d35,0xb8a488,0x456171])})
     return
   }
-  car(tile.near,p,u,y,id,r.int(0,5),-1,true)
-  tile.obstacle(p,u,4.41,1.87,y,1.43)
+  const model=r.int(0,3)
+  tile.wrecks.push({id,p,y,u,model})
+  tile.obstacle(p,u,4.41,1.87,y,[1.46,1.72,1.74,2.04][model])
   tile.shadows.push([p,3.42,1.49,Math.atan2(u[1],u[0])])
   tile.loot(id,add(p,u,-2.02),y+.9,'car','Car boot')
   if(r()<.6)weeds(tile,add(p,normal(u),.93),r,.54,1.4)

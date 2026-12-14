@@ -5,7 +5,7 @@ import {Survivor,outfits} from './survivor.js'
 import {Crowd} from './crowd.js'
 import {loadTextures,noiseTexture,makeLabels} from './textures.js'
 import {GRID,SIZE,HALF,TAU,tile,at,add,sub,unit,dist,dist2,clamp,facing,heading,right,turn,random,hash,lerp,mix,decay,dir,normal} from './geo.js'
-import {car} from './vehicles.js'
+import {Fleet} from './vehicles.js'
 import {tower} from './sites.js'
 import {crate} from './streets.js'
 import * as GLSL from './shaders.js'
@@ -46,7 +46,6 @@ function makeDoor(store,wood){
 function objectGeometry(obj){
   const m=new Batch(),p=[0,0],u=[1,0]
   if(obj.type==='tower')tower(m,p,0,29,u,true)
-  if(obj.type==='car')car(m,p,u,0,obj.id,obj.model,obj.paint)
   if(obj.type==='wall'){
     for(let j=0;j<7;j++)m.box(p,.017+j*.235,2.31,.21,.14,0x865f3d,T.wood,u,true)
     for(const x of [-1,1])m.box([x,.09],0,.14,1.85,.19,0x543e2b,T.wood)
@@ -99,7 +98,7 @@ export class View {
     this.frame=target(4,4,true)
     this.reflect=target(4,4)
     this.uniforms={
-      book:U(null),cloud:U(noiseTexture()),time:U(0),day:U(1),rain:U(0),wet:U(.8),fog:U(.008),
+      book:U(null),poses:U(null),cloud:U(noiseTexture()),time:U(0),day:U(1),rain:U(0),wet:U(.8),fog:U(.008),
       sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
       lightMatrix:U(new M4()),shadowDepth:U(this.depth.depthTexture),shadowStep:U(new V2(1/2048,1/2048)),
       lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),quality:U(1),signs:U(null),drawLimit:U(230),
@@ -121,6 +120,7 @@ export class View {
     }))
     quad.frustumCulled=false;this.effect.add(quad)
     this.crowd=new Crowd()
+    this.fleet=new Fleet()
     this.doorGeo=[makeDoor(false,0x7e6853),makeDoor(false,0x435751),makeDoor(true,0x576061)]
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
@@ -131,6 +131,7 @@ export class View {
     if(!Object.hasOwn(outfits,name))name='hiker'
     const surface=this.uniforms.book.value||loadTextures()
     const crowd=this.crowd.init(this)
+    const fleet=this.fleet.init(this)
     if(this.player?.name!==name){
       const player=await Survivor.create(this,name)
       this.player?.dispose()
@@ -138,7 +139,7 @@ export class View {
       this.scene.add(player.root)
     }
     this.uniforms.book.value=await surface
-    await crowd
+    await Promise.all([crowd,fleet])
   }
   material(extra={},terrain=false){
     return new THREE.ShaderMaterial({uniforms:{...this.uniforms,...extra},defines:terrain?{TERRAIN:1}:{},
@@ -276,6 +277,7 @@ export class View {
     body(this.player,g,g.y,!g.driving&&this.camDistance>.76)
     const keep=new Set()
     this.crowd.sync(this,g)
+    this.fleet.sync(this,g)
     keep.clear()
     for(const o of g.renderObjects()){
       if(dist2(o.p,p)>230**2&&o.type!=='tower')continue

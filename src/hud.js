@@ -98,7 +98,7 @@ export function drawHud(g,view,settings,metrics){
     hotkeys.map((k,i)=>`<span class="slot ${i===4&&g.torch?'active':''}" style="opacity:${i!==4&&!g.bag[k]?'.48':'1'}"><b>${i+1}</b>${icon(hotIcons[i],23)}<em>${i===4?pct(g.charge)+'%':g.bag[k]||'0'}</em></span>`).join(''))
   update('hints',settings.hints?(g.driving?'<div>Brake <kbd>Space</kbd></div><div>Get out <kbd>E</kbd></div>':'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'):'')
   update('context',[g.crouch?'Crouched':'',g.sprint?'Running':'',g.swimming?'Swimming':'',g.bleed?'Bleeding · R to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
-  update('prompts',g.prompt?`<div class="action"><kbd>E</kbd> ${esc(g.prompt.label)}</div>`:'')
+  update('prompts',g.prompt&&!g.driving?`<div class="action"><kbd>E</kbd> ${esc(g.prompt.label)}</div>`:'')
   let markers=''
   function mark(p,y,cls,type,showOff=false){
     const projected=view.project(p,y)
@@ -114,6 +114,11 @@ export function drawHud(g,view,settings,metrics){
   if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
   else if(obj.p)mark(obj.p,g.space.height(obj.p)+(obj.p===g.mission.tower?5:2.22),'','signal',true)
   if(g.lure&&g.lure.until>g.time)mark(g.lure.p,g.space.height(g.lure.p)+1.1,'','sound')
+  if(!g.driving)for(const car of Object.values(g.vehicles)){
+    const d=dist(g.p,car.p)
+    if(d>3.3&&d<(g.focus?44:15)&&g.space.cast(g.p,g.y+1.42,car.p,car.y+1.74,.03,car.id)>.98)
+      mark(car.p,car.y+2.17,'waypoint','car')
+  }
   if(!g.driving)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5)){
     if(f.room&&g.room?.id!==f.room||g.cache[f.id]&&!Object.keys(g.cache[f.id]).length)continue
     const v=view.project(f.p,f.y+.19)

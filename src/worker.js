@@ -2,7 +2,7 @@ import {createWorld} from '../Elsewhere/src/world.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {route} from '../Elsewhere/src/path.js'
 import {chooseSpawn} from './spawn.js'
-import {Land,transferList} from './tiles.js'
+import {Land,mapRecords,transferList} from './tiles.js'
 import {dist,centerBox} from './geo.js'
 let land,world
 self.onmessage=async ({data:q})=>{
@@ -16,6 +16,8 @@ self.onmessage=async ({data:q})=>{
     }else if(op==='tile'){
       data=land.generate(q.i,q.j,q.detail)
       files=transferList(data)
+    }else if(op==='field'){
+      data=mapRecords(world.query(q.box,19),q.box)
     }else if(op==='route'){
       if(dist(q.a,q.b)>6200)throw Error('For longer journeys, plan a route in World Atlas.')
       data=route(world,q.a,q.b,{mode:q.mode||'walk',buffer:500,maxSnap:160})

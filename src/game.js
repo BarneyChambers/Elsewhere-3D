@@ -234,6 +234,7 @@ export class Game extends Survival{
   motor(input,dt){
     const v=this.vehicles[this.driving]
     const a=Number(input.w)-Number(input.s)
+    v.brake=!!(input.jump||a<0&&v.v>.4)
     v.v=decay(v.v,v.hp&&v.fuel&&!input.jump?(a<0?-5:16*a):0,input.jump?8:a?1.3:2.8,dt)
     const yaw=v.yaw+(Number(input.d)-Number(input.a))*dt*clamp(v.v/4,-1,1)*1.72
     const u=facing(yaw)
@@ -355,7 +356,6 @@ export class Game extends Survival{
     for(const b of this.structures)out.push(b)
     for(const d of this.drops)if((!this.cache[d.id]||Object.keys(this.cache[d.id]).length)&&d.kind!=='infected')
       out.push({...d,y:d.y-.12,u:[1,0],type:'dropped'})
-    for(const v of Object.values(this.vehicles))if(this.space.get(v.p))out.push(v)
     return out
   }
 }

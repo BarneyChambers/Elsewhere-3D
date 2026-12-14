@@ -85,8 +85,7 @@ export class Crowd{
     }
     const poses=new THREE.DataTexture(data,joints*4,rows*rigs.length,THREE.RGBAFormat,THREE.FloatType)
     poses.needsUpdate=true
-    view.uniforms.poses={value:poses}
-    view.depthMat.uniforms.poses=view.uniforms.poses
+    view.uniforms.poses.value=poses
     this.bands=rigs.flatMap(rig=>{
       const head=rig.root.getObjectByName('Head').getWorldPosition(new THREE.Vector3())
       return rig.meshes.map((m,i)=>group(m,view,rig.mesh.material.map,i,head))

@@ -238,6 +238,7 @@ class App{
       if(document.fullscreenElement)await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
     }else if(cmd==='travel')await this.travel()
+    else if(cmd==='locateAtlas')this.atlas.send('focus',{x:g.p[0],y:g.p[1]})
     else if(cmd==='pinAtlas'){
       const q=this.atlas.view
       g.marker=q.journey?.at(-1)||[q.x,q.y];g.route=q.journey;this.resume()
