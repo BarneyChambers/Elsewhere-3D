@@ -12,12 +12,14 @@ test('vehicle detail has four distinct rotating hubs and a bounded triangle budg
   for(let i=0;i<4;i++){
     const geo=detailing(i)
     const hubs=geo.attributes.axle
-    const seen=new Set()
+    const seen=new Set(),steering=new Set()
     for(let j=0;j<hubs.count;j++){
       assert(Number.isFinite(hubs.getX(j)+hubs.getY(j)+hubs.getZ(j)))
-      if(hubs.getX(j))seen.add([hubs.getX(j),hubs.getZ(j)].join('/'))
+      if(hubs.getZ(j)>2)steering.add(hubs.getZ(j))
+      else if(hubs.getX(j))seen.add([hubs.getX(j),hubs.getZ(j)].join('/'))
     }
     assert.equal(seen.size,4)
+    assert.equal(steering.size,1)
     const tris=(geo.index?.count||geo.attributes.position.count)/3
     assert(tris>2450&&tris<3550)
     geo.dispose()

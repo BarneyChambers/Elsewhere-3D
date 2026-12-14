@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {seatedPose} from './seating.js'
 import {Grip,fingerArcs} from './grip.js'
+import {Driver} from './driver.js'
 import {ArmSwing} from './swing.js'
 import {sprintClip} from './stride.js'
 import {Footing} from './footing.js'
@@ -95,6 +96,7 @@ export class Survivor{
         rotations:clip.tracks.filter(t=>t.name.endsWith('.quaternion')&&!/Hips|Leg|Foot|Toe/.test(t.name)).map(rotation)}
     })
     this.grip=new Grip(this)
+    this.driver=new Driver(this)
     this.guard=this.clips.Punch_Jab.tracks.filter(t=>/Arm|Hand|Shoulder/.test(t.name)).map(track=>({
       bone:root.getObjectByName(track.name.split('.')[0]),
       rest:new THREE.Quaternion().fromArray(track.values)
@@ -130,7 +132,7 @@ export class Survivor{
     this.worn.set(outfit.hands?1:0,outfit.feet==='boots'?1:outfit.feet==='trainers'?2:0,
       outfit.body==='vest'?1:outfit.body==='coat'?2:0,Math.max(g.damp||0,g.room?0:g.rain||0))
     this.restore()
-    this.root.rotation.y=Math.PI-g.yaw
+    this.root.rotation.set(0,Math.PI-g.yaw,0)
     const speed=g.speed
     this.speed=decay(this.speed,speed,speed>this.speed?15:18,dt)
     this.move=decay(this.move,smooth(this.speed/1.09),18,dt)
@@ -228,7 +230,8 @@ export class Survivor{
       loop('Swim_Idle_Loop',this.swim*(1-this.move))
       loop('Swim_Fwd_Loop',this.swim*this.move)
     }
-    if(g.dead){
+    if(g.driving)overlay('Driving_Loop',1,mod(t/this.clips.Driving_Loop.duration))
+    else if(g.dead){
       const elapsed=g.time-g.deathTime
       overlay('Death01',smooth(elapsed/.13),elapsed/Math.min(1.58,this.clips.Death01.duration))
     }
@@ -244,6 +247,11 @@ export class Survivor{
     this.rootSample.copy(this.hips.position)
     for(const [bone,q] of this.restorable)q.copy(bone.quaternion)
     this.poseSaved=true
+    if(g.driving){
+      this.grip.enabled=false;this.gripWeight.value=this.arcMix=0
+      this.driver.fit(this,g,dt)
+      return
+    }
     const emitting=!g.dead&&!g.vault&&g.equip.pulse&&(g.focus||g.cooldown>0)&&!g.evading
     this.arcMix=decay(this.arcMix,emitting&&!g.swimming&&!g.stagger?1:0,emitting?22:11,dt)
     if(this.arcMix>.001){

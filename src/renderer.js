@@ -389,10 +389,13 @@ export class View {
     const body=(actor,state,h,show=true)=>{
       const root=actor.root
       root.visible=show
-      this.pos(state.p,h,root.position)
-      if(!g.photo)actor.pose(state,g.time,dt)
+      if(!g.photo){
+        this.pos(state.p,h,root.position)
+        actor.pose(state,g.time,dt)
+      }
       if(n<10&&show)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
     }
+    this.fleet.sync(this,g)
     body(this.player,g,g.y,!g.photo?.hide&&!g.driving&&this.camDistance>.76)
     for(let i=0;i<2;i++){
       const shadow=this.player.feet.legs[i].shadow
@@ -400,7 +403,6 @@ export class View {
     }
     const keep=new Set()
     this.crowd.sync(this,g)
-    this.fleet.sync(this,g)
     keep.clear()
     for(const o of g.renderObjects()){
       if(dist2(o.p,p)>230**2&&o.type!=='tower')continue
@@ -470,7 +472,7 @@ export class View {
     cam.rotation.set(-pitch,-h,0,'YXZ')
     cam.fov=g.photo?g.photo.fov:decay(cam.fov,this.settings.fov+(driving?6:g.speed>4?3:0)-15*focus,12,dt)
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
-    this.player.root.visible=!g.photo?.hide&&!driving&&this.camDistance>.8
+    this.player.root.visible=!g.photo?.hide&&this.camDistance>.8
     this.uniforms.lampOrigin.value.copy(cam.position)
     const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
     g.aim={p:loc,y:cam.position.y,axis:axis.toArray()}

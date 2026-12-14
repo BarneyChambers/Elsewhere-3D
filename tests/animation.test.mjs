@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {bake,rows,library} from '../src/crowd.js'
-import {Matrix4} from 'three'
+import {Matrix4,Quaternion} from 'three'
+import {cabins} from '../src/cabin.js'
+import {carRotation} from '../src/driver.js'
 import {cuffSocket} from '../src/pulse.js'
 import {Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -37,6 +39,41 @@ function pose(actor,g,input,frame){
   actor.pose(g,g.time,1/60)
 }
 for(const name of Object.keys(outfits)){
+  test(name+' steers all four cars without losing the rim, clipping the roof or retaining the bank on exit',async()=>{
+    const actor=await rig(name)
+    const g=world({mode:'explore',outfit:name})
+    const v=g.vehicles.test={model:0,u:[.6,-.8],yaw:Math.atan2(.6,.8),bank:-.11,pitch:.17,y:g.y,ride:.014,steer:0}
+    g.driving='test';g.yaw=g.camYaw=v.yaw
+    const {mesh,root}=actor,point=new Vector3()
+    const q=new Quaternion().setFromEuler(carRotation(v)).invert()
+    const p=mesh.geometry.attributes.position
+    for(let k=0;k<4;k++){
+      v.model=k
+      let highest=0,lowest=Infinity
+      for(let i=0;i<=10;i++){
+        v.steer=(i-5)/5;v.brake=i>7
+        const origin=new Vector3(i%2?66:-62,g.y+v.ride,-26)
+        root.position.copy(origin);root.position.y=g.y
+        actor.pose(g,i*.21,.21)
+        root.updateMatrixWorld(true)
+        for(const grip of actor.driver.arms){
+          point.copy(grip.palm).applyMatrix4(grip.hand.matrixWorld)
+          assert(point.distanceTo(grip.goal)<.001,'hand came off wheel')
+        }
+        for(let j=0;j<p.count;j+=i?9:1){
+          mesh.applyBoneTransform(j,point.fromBufferAttribute(p,j)).applyMatrix4(mesh.matrixWorld)
+          point.sub(origin).applyQuaternion(q)
+          highest=Math.max(highest,point.y)
+          lowest=Math.min(lowest,point.y)
+        }
+      }
+      assert(highest<cabins[k].roof&&lowest>.05,'seated driver within car '+k)
+    }
+    g.driving=null
+    pose(actor,g,{w:true},1)
+    assert(Math.abs(root.rotation.x)<.001&&Math.abs(root.rotation.z)<.001)
+    assert(!actor.actions.Driving_Loop.getEffectiveWeight())
+  })
   test(name+' operates the latch then crosses the frame without hitting a jamb',async()=>{
     const actor=await rig(name)
     for(const sign of [1,-1])for(const w of [1.42,1.83]){

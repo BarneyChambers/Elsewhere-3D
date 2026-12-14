@@ -228,7 +228,18 @@ void main(){
        if(axle.x==0.&&axle.z<0.&&fittings.z<1.5){
          gl_Position=vec4(3.,3.,3.,1.);return;
        }
-       if(fittings.y>.5&&abs(axle.x)>.1){
+       if(axle.z>2.){
+         // Rotate the hub and spokes about the tilted steering column.
+         if(fittings.y>.5){
+           vec3 pivot=axle-vec3(0.,0.,4.);
+           vec3 axis=vec3(cos(.267),-sin(.267),0.);
+           float a=wheelTurn.y*.799;
+           float c=cos(a),s=sin(a);
+           vec3 p=transformed-pivot;
+           transformed=pivot+c*p+s*cross(axis,p)+(1.-c)*axis*dot(axis,p);
+           objectNormal=c*objectNormal+s*cross(axis,objectNormal)+(1.-c)*axis*dot(axis,objectNormal);
+         }
+       }else if(fittings.y>.5&&abs(axle.x)>.1){
          float c=cos(wheelTurn.x),s=sin(wheelTurn.x);
          mat2 rot=mat2(c,-s,s,c);
          vec3 delta=transformed-axle;
@@ -316,6 +327,26 @@ uniform sampler2D signs;
 #ifdef VEHICLE
  varying vec3 rest,vehicleInfo;
  uniform sampler2D vehiclePaint;
+ #ifdef CABIN
+ uniform vec2 rails;
+ uniform vec4 faceWindows,sideWindows,posts;
+ float windowOpening(vec3 p){
+   float h=(p.y-rails.x)/(rails.y-rails.x);
+   float z=abs(p.z);
+   vec2 face=mix(faceWindows.xz,faceWindows.yw,h);
+   vec2 side=mix(sideWindows.xz,sideWindows.yw,h);
+   vec2 post=mix(posts.xz,posts.yw,h);
+   float front=min(face.x-z,p.x-side.y+.042);
+   float back=min(face.y-z,side.x-p.x+.046);
+   float sidePane=min(min(p.x-side.x,side.y-p.x),min(abs(p.x-post.x)-.037,abs(p.x-post.y)-.048));
+   // Protect the wing mirrors, which touch the lower leading corner.
+   sidePane=min(sidePane,max(.776-z,min(p.y-rails.x-.123,side.y-p.x-.179)));
+   float edges=max(max(front,back),sidePane);
+   float vertical=min(p.y-rails.x,rails.y-p.y);
+   vec2 q=vec2(edges,vertical)-.036;
+   return min(max(-q.x,-q.y),0.)*-1.+.036-length(min(q,vec2(0.)));
+ }
+ #endif
 #endif
 #ifdef INFECTED
  varying vec3 rest;
@@ -669,7 +700,15 @@ void main(){
  }
  #endif
  #ifdef VEHICLE
-   float vehicle=vehicleInfo.x;
+   float vehicle=min(vehicleInfo.x,1.);
+   #ifdef CABIN
+    float opening=vehicleInfo.x>1.5?windowOpening(rest):-1.;
+    #ifdef GLAZING
+      if(opening<=0.)discard;
+    #else
+      if(opening>0.)discard;
+    #endif
+   #endif
    #ifndef DISTANT
     vec3 body=texture(vehiclePaint,st).rgb;
     albedo=body*mix(vec3(1.),vc,.46+vehicle*.34);
@@ -683,6 +722,18 @@ void main(){
     float mud=fbm(plane*6.)*.72+noise2(plane*75.)*.28;
     float dust=(1.-smoothstep(.16,.87,rest.y))*.49;
     albedo=mix(albedo,vec3(.31,.218,.152),smoothstep(.55,.92,mud+.28*dust)*.58+dust*.26);
+    #ifdef CABIN
+     #ifdef GLAZING
+       float edge=1.-smoothstep(0.,.055,opening);
+       float grazing=pow(1.-sat(dot(n,-ray)),3.);
+       float grime=smoothstep(.55,.88,mud+.21*edge);
+       albedo=mix(vec3(.144,.229,.258),vec3(.455,.401,.302),grime);
+       shine=.39;spec=.73;
+       opacity=.135+grazing*.49+grime*.44+edge*.095;
+     #else
+       albedo=mix(albedo,vec3(.087,.088,.091),smoothstep(-.029,-.018,opening));
+     #endif
+    #endif
    #endif
  #endif
  #ifdef INFECTED

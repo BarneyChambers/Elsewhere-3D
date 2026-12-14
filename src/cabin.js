@@ -1,0 +1,91 @@
+import {T} from './mesh.js'
+import {TAU} from './geo.js'
+
+// In vehicle metres. The waist of a window and the upper rail have separate
+// widths. Interpolate their coordinates in the original (unbent) body so
+// windows still match the paintwork on steep roads and while steering.
+export const cabins=[
+  {hip:[.091,.491,.33],roof:1.358,sill:.943,top:1.328,
+   sides:[-1.285,-.909,.733,.235],wind:[.678,.488,.663,.477],post:[-.22,-.287,-1.10,-.994]},
+  {hip:[.162,.536,.34],roof:1.406,sill:.958,top:1.341,
+   sides:[-1.795,-1.506,.733,.343],wind:[.731,.548,.642,.545],post:[-.035,-.047,-.917,-.708]},
+  {hip:[.237,.93,.339],roof:1.879,sill:1.223,top:1.806,
+   sides:[-.268,-.254,.861,.269],wind:[.639,.502,-1,-1],post:[-4,-4,-4,-4]},
+  {hip:[1.027,.911,.363],roof:1.821,sill:1.249,top:1.727,
+   sides:[.706,.71,1.764,1.306],wind:[.707,.577,.633,.609],post:[-4,-4,-4,-4]}
+]
+export const rim=.164
+export const wheelTilt=.267,turnRange=.799
+export function wheelCenter([x,y,z]){return [x+.384,y+.306,z]}
+// +x is forward, +z is right. Zero angle is the top spoke.
+export function ringPoint(radius,angle,depth=0){
+  const up=radius*Math.cos(angle),sin=Math.sin(wheelTilt),cos=Math.cos(wheelTilt)
+  return [up*sin+depth*cos,up*cos-depth*sin,radius*Math.sin(angle)]
+}
+function steering(m,ranges,seat){
+  const [x,y,z]=wheelCenter(seat)
+  const p=(r,a,d)=>ringPoint(r,a,d).map((v,i)=>v+[x,y,z][i])
+  m.beam(p(0,0,.035),p(0,0,.256),.043,0x272727,T.metal,7,.061,true)
+  const start=m.n
+  for(let i=0;i<24;i++){
+    const a=i*TAU/24,b=(i+1)*TAU/24
+    m.beam(p(rim,a-.009),p(rim,b+.009),.016,i===0||i===23?0x997955:0x1d2121,T.solid,6)
+  }
+  for(const a of [-1.71,1.71,Math.PI]){
+    m.beam(p(.019,a,.02),p(rim,a),.029,0x4a4f50,T.metal,6,.015)
+    m.beam(p(.03,a,-.002),p(.142,a,-.01),.007,0x969ea0,T.metal,5)
+  }
+  m.beam(p(0,0,-.009),p(0,0,.047),.061,0x313436,T.solid,8,.054,true)
+  m.beam(p(0,0,-.012),p(0,0,-.006),.021,0x9e9f9b,T.metal,7,.021,true)
+  ranges.push([start,m.n,x,y,z+4])
+}
+export function cabinGeometry(m,ranges,k){
+  const {hip,roof,sill}=cabins[k]
+  const [x,y,z]=hip
+  const frame=0x242626,fabric=k===1?0x564332:k===0?0x3d4642:0x3b4047
+  const box=(a,b,c,w,h,d,color,t=T.solid)=>m.box([a,c],b,w,h,d,color,t,[1,0],true)
+  for(const side of [-1,1]){
+    const sz=side*z
+    box(x+.074,y-.254,sz,.521,.126,.506,frame,T.cloth)
+    box(x+.082,y-.139,sz,.503,.05,.468,fabric,T.cloth)
+    for(const s of [-1,1]){
+      m.beam([x-.153,y-.118,sz+s*.217],[x-.254,y+.413,sz+s*.204],.069,frame,T.cloth,7,.048,true)
+      box(x-.255,y+.401,sz+s*.074,.013,.163,.014,0x929393,T.metal)
+    }
+    const a=[x-.119,y-.127,sz],b=[x-.215,y+.457,sz]
+    for(const dir of [-1,1]){
+      const corner=(p,u)=>[p[0]+dir*.027,p[1],p[2]+u]
+      m.quad(corner(a,-.226),corner(a,.226),corner(b,.202),corner(b,-.202),dir===1?fabric:frame,T.cloth,.54,.67)
+    }
+    box(x-.267,y+.476,sz,.108,.174,.285,frame,T.cloth)
+    box(x-.252,y+.498,sz,.112,.137,.261,fabric,T.cloth)
+    box(x-.128,y+.02,sz+side*.297,.028,.256,.046,0x15191a)
+    if(k<2){
+      box(x-.834,y-.204,sz,.493,.139,.58,frame,T.cloth)
+      box(x-1.034,y-.098,sz,.117,.571,.58,fabric,T.cloth)
+      box(x-1.069,y+.442,sz,.135,.145,.222,frame,T.cloth)
+    }
+  }
+  const dash=x+.668
+  box(dash,sill-.337,0,.324,.259,1.275,frame)
+  box(dash,sill-.091,0,.371,.068,1.319,0x393b3d,T.cloth)
+  box(dash-.162,sill-.084,z,.138,.103,.382,frame)
+  for(const s of [-1,1]){
+    const from=[dash-.233,sill-.037,z+s*.063]
+    m.beam(from,[from[0]-.007,from[1],from[2]],.041,0xb8b2a5,T.solid,12,.042,true)
+    m.beam([from[0]-.008,from[1],from[2]],[from[0]-.011,from[1]+.026,from[2]+.015*s],.004,0x8a2a22,T.solid,4)
+    box(dash-.173,sill-.191,s*.55,.018,.058,.12,0x16191a)
+  }
+  box(dash-.179,sill-.198,0,.066,.105,.189,0x202427)
+  box(dash-.214,sill-.163,0,.015,.034,.119,0x667c74)
+  box(x+.231,y-.274,0,.674,.301,.15,0x222627,T.cloth)
+  box(x+.226,y+.021,0,.179,.046,.15,fabric,T.cloth)
+  // Rear-view mirror and a sun visor tucked into the headliner.
+  const wind=x+(k===2?.24:.18)
+  box(wind,roof-.101,0,.017,.116,.016,frame)
+  box(wind,roof-.146,0,.043,.077,.235,frame)
+  box(wind-.023,roof-.139,0,.004,.061,.221,0x89918d,T.glass)
+  box(wind-.056,roof-.039,-.325,.185,.024,.347,0x565656,T.cloth)
+  steering(m,ranges,hip)
+}
+

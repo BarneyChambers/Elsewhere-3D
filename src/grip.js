@@ -8,6 +8,15 @@ const sockets={
   'female-mechanic':{along:[.367,-.922,.093],grip:[.091,.004,.053],mouth:[-.004,.044,.154]},
   fisherman:{along:[.269,-.947,.168],grip:[.106,.019,.057],mouth:[.003,.048,.127]}
 }
+export function palmSocket(name,side){
+  const {along,grip:[h,t,r]}=sockets[name]
+  const a=new V(...along).normalize()
+  a.x*=-side
+  const c=new V().crossVectors(a,new V(0,0,1)).normalize()
+  const b=new V().crossVectors(c,a)
+  const palm=a.clone().multiplyScalar(h).addScaledVector(b,t).addScaledVector(c,-side*r)
+  return {a,b,c,palm}
+}
 const world=b=>new V().setFromMatrixPosition(b.matrixWorld)
 const rotation=b=>new Q().setFromRotationMatrix(b.matrixWorld)
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))

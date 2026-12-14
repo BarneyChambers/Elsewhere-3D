@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {cabinGeometry} from './cabin.js'
 import {geometry} from './actors.js'
 import {T,Batch} from './mesh.js'
 import {TAU,hash,random} from './geo.js'
@@ -16,18 +17,28 @@ const across=[0,1],front=[0,-1]
 function wheel(m,fit,x,side){
   const {hub,radius,z}=fit
   const p=(a,b,out)=>[x+a,hub+b,(z+out)*side]
-  const disc=(lo,hi,r,col,steps=16,rend=r)=>m.beam(p(0,0,lo),p(0,0,hi),r,col,T.metal,steps,rend,true)
-  disc(-.061,.013,radius+.014,rubber,20)
-  disc(.012,.029,radius*.953,chrome,20,radius*.9)
-  disc(.027,.034,radius*.841,iron,20)
-  disc(.032,.052,radius*.739,0x8b8982,18)
-  disc(.047,.078,.069,iron,9,.057)
-  disc(.077,.082,.041,chrome,8)
+  // Lathe the visible face. Nested capped discs waste triangles behind
+  // each other, especially the eight inset holes around the hub.
+  const profile=[
+    [-.061,radius+.014],[.011,radius+.014,rubber],[.017,radius*.953,rubber],
+    [.028,radius*.90,chrome],[.033,radius*.838,chrome],[.034,radius*.757,iron],
+    [.052,radius*.727,0x777977],[.052,.069,0x8b8982],[.078,.057,iron],[.082,.041,chrome]
+  ]
+  const fan=(dx,dy,r,at,n,color)=>{
+    const point=j=>p(dx+r*Math.cos(j*TAU/n),dy+r*Math.sin(j*TAU/n),at)
+    for(let j=1;j<n-1;j++)m.tri(point(0),point(j),point(j+1),color,T.metal)
+  }
+  const point=(j,[at,r])=>p(r*Math.cos(j*TAU/18),r*Math.sin(j*TAU/18),at)
+  for(let i=1;i<profile.length;i++){
+    const a=profile[i-1],b=profile[i]
+    for(let j=0;j<18;j++)m.quad(point(j,a),point(j+1,a),point(j+1,b),point(j,b),b[2],T.metal)
+  }
+  fan(0,0,.041,.082,18,chrome)
   for(let j=0;j<8;j++){
     const a=j*TAU/8,dx=Math.cos(a),dy=Math.sin(a)
     const a1=radius*.561
-    m.beam(p(a1*dx,a1*dy,.051),p(a1*dx,a1*dy,.055),.027,rubber,T.solid,6,.021,true)
-    if(j%2===0)m.beam(p(.046*dx,.046*dy,.069),p(.046*dx,.046*dy,.081),.012,0xaaa99d,T.metal,5,.011,true)
+    fan(a1*dx,a1*dy,.024,.053,8,rubber)
+    if(j%2===0)fan(.046*dx,.046*dy,.011,.084,6,0xaaa99d)
   }
 }
 function rear(m,fit,k){
@@ -49,8 +60,7 @@ function rear(m,fit,k){
   }
   if(k===3){
     // Pickup rear screen and protective rack, tie-downs and tailgate catch.
-    box(.354,0,1.264,1.323,.483,.103,rubber)
-    box(.294,0,1.297,1.259,.411,.013,0x40504c,T.glass)
+    box(.299,0,1.22,1.323,.035,.046,rubber)
     for(const s of [-1,1]){
       box(.253,s*.218,1.271,.041,.476,.061,iron)
       box(.283,s*.642,1.07,.066,.736,.066,iron)
@@ -81,6 +91,7 @@ function rear(m,fit,k){
 export function detailing(k){
   const fit=vehicleFit[k],m=new Batch(),ranges=[]
   rear(m,fit,k)
+  cabinGeometry(m,ranges,k)
   if(k===3){
     const start=m.n
     // The boot inventory controls these travel cases in the truck bed.

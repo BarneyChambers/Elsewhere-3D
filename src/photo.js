@@ -23,7 +23,6 @@ export class Photo{
       <button class="square" aria-label="Leave photo mode" data-do="close">${icon('x')}</button></div>`
     this.controls=['distance','lift','fov']
     for(const key of this.controls)$('photo-'+key).oninput=e=>{this[key]=+e.target.value;this.change()}
-    $('photoSubject').hidden=!!game.driving
     $('photoSubject').onclick=()=>{this.hide=!this.hide;this.update()}
     $('photoReset').onclick=()=>this.reset()
     let drag

@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Coachwork,vehicleFit} from './coachwork.js'
+import {carRotation} from './driver.js'
+import {cabins} from './cabin.js'
 import {compressed} from './files.js'
 import {dist2,hash,add,normal,clamp} from './geo.js'
 
@@ -10,6 +12,27 @@ const limit=400
 const paint=[0xd3d2c8,0x96a9af,0xb5806b,0x778a87,0xa49e92,0x896450,0xacadb4,0x879284]
 const tint=paint.map(n=>new THREE.Color((n>>16)/200,((n>>8)&255)/200,(n&255)/200))
 
+// Reuse the solid body's vertex and instance buffers. Only draw triangles
+// around the windows a second time, after opaque seats and skin.
+function glazing(view,mesh,config){
+  const source=mesh.geometry,p=source.attributes.position
+  const geo=new THREE.BufferGeometry()
+  for(const [name,a] of Object.entries(source.attributes))geo.setAttribute(name,a)
+  const face=source.index.array,keep=[]
+  for(let i=0;i<face.length;i+=3){
+    const a=p.getY(face[i]),b=p.getY(face[i+1]),c=p.getY(face[i+2])
+    if(Math.max(a,b,c)>config.sill&&Math.min(a,b,c)<config.top)keep.push(face[i],face[i+1],face[i+2])
+  }
+  geo.setIndex(keep)
+  const material=view.material(mesh.material.uniforms)
+  material.defines={...mesh.material.defines,GLAZING:1}
+  material.transparent=true;material.depthWrite=false;material.forceSinglePass=true
+  const glass=new THREE.InstancedMesh(geo,material,1)
+  glass.instanceMatrix=mesh.instanceMatrix;glass.instanceColor=mesh.instanceColor
+  glass.count=0;glass.frustumCulled=false
+  mesh.add(glass)
+  mesh.glass=glass
+}
 async function vehicleType(name,view){
   const data=await compressed(GAME_FILES.cars[name]).arrayBuffer()
   const scene=(await new GLTFLoader().parseAsync(data,'')).scene
@@ -27,7 +50,18 @@ async function vehicleType(name,view){
     const mesh=new THREE.InstancedMesh(geo,material,limit)
     mesh.setColorAt(0,tint[0]);mesh.count=0;mesh.frustumCulled=false
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
-    if(lod===0){mesh.layers.enable(1);mesh.layers.enable(2)}
+    if(lod===0){
+      mesh.layers.enable(1);mesh.layers.enable(2)
+      const config=cabins[names.indexOf(name)-4]
+      if(config){
+        material.defines.CABIN=1
+        Object.assign(material.uniforms,{
+          faceWindows:{value:new THREE.Vector4(...config.wind)},sideWindows:{value:new THREE.Vector4(...config.sides)},
+          posts:{value:new THREE.Vector4(...config.post)},rails:{value:new THREE.Vector2(config.sill,config.top)}
+        })
+        glazing(view,mesh,config)
+      }
+    }
     view.scene.add(mesh)
     return mesh
   })
@@ -84,18 +118,20 @@ export class Fleet{
       if(v.ride===undefined||v.pitch===undefined||v.id===g.driving){
         suspension(g.space,v,vehicleFit[v.model%4])
       }
-      m.makeRotationFromEuler(this.euler.set(v.bank,-Math.atan2(v.u[1],v.u[0]),v.pitch,'YZX'))
+      m.makeRotationFromEuler(carRotation(v,this.euler))
       m.setPosition(v.p[0]-origin[0],v.y+v.ride,v.p[1]-origin[1])
       const a=m.elements
       // Bottom row is reserved by the vertex shader, outside the affine part.
-      a[15]=2;a[3]=drivable?1:0;a[7]=v.id===g.driving?(v.headlights?2:1):0;a[11]=v.brake&&v.id===g.driving?1:0
+      const detailed=drivable&&d<[15,26,39][q]**2&&this.detail.parts[v.model%4].count<24
+      a[15]=2;a[3]=detailed?2:drivable?1:0;a[7]=v.id===g.driving?(v.headlights?2:1):0;a[11]=v.brake&&v.id===g.driving?1:0
       mesh.setMatrixAt(i,m)
       mesh.setColorAt(i,tint[hash(v.id)%tint.length])
-      if(drivable&&d<[15,26,39][q]**2)this.detail.add(g,v,m)
+      if(detailed)this.detail.add(g,v,m)
     }
     this.detail.flush()
     for(const pair of this.bands)for(const b of pair){
       b.visible=b.count>0
+      if(b.glass)b.glass.count=b.count
       if(b.count){b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true}
     }
   }
