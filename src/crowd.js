@@ -1,40 +1,90 @@
 import * as THREE from 'three'
 import {loadRig} from './survivor.js'
 import {MAX_INFECTED} from './horde.js'
-import {TAU,clamp,dist2,facing} from './geo.js'
+import {TAU,clamp,dist2,facing,hash} from './geo.js'
 
 const FRAMES=36
 const clips=['Zombie_Idle_Loop','Zombie_Walk_Fwd_Loop','Jog_Fwd_Loop','Sprint_Loop','Zombie_Scratch','Hit_Chest','Death01']
-const library=['man-in-t-shirt','woman-in-sweater','construction-worker','mechanic']
-const rows=clips.length*(FRAMES+1)
+export const library=['man-in-t-shirt','woman-in-sweater','construction-worker','mechanic']
+// Bind-space measurements relative to each model's head joint. Eye-line
+// centre, half pupil spacing and distance down to the mouth in metres.
+const features=[
+  [0,.133,.034,.082],[.004,.10,.034,.056],
+  [0,.134,.034,.075],[-.002,.141,.033,.073]
+]
+// Three locomotion styles per body. Sharing idle, hits and falls keeps
+// all four palettes below WebGL 2's minimum texture height of 2048.
+export const rows=(clips.length+6)*(FRAMES+1)
+const V=THREE.Vector3,Q=THREE.Quaternion
+function turnBone(bone,rotation){
+  const parent=bone.parent.getWorldQuaternion(new Q())
+  const local=parent.clone().invert().multiply(rotation).multiply(parent)
+  bone.quaternion.premultiply(local).normalize()
+  bone.updateMatrixWorld(true)
+}
+function reachOut(upper,end,want,weight){
+  const current=end.getWorldPosition(new V()).sub(upper.getWorldPosition(new V())).normalize()
+  const target=current.clone().lerp(want.normalize(),weight).normalize()
+  turnBone(upper,new Q().setFromUnitVectors(current,target))
+}
+function chasePose(rig,style,model,clip,f){
+  const {head,back,arms,inverse}=rig
+  const beat=TAU*f,lean=Math.sin(beat*2+.4)
+  const side=model%2===1?-1:1
+  const fast=clip===3
+  if(clip>=2){
+    back.rotateX([.21,.36,.145][style]+.063*lean)
+    back.rotateZ(side*(style===1?.105:style===2?-.058:.022)*Math.cos(beat))
+  }
+  back.updateWorldMatrix(true,true)
+  // Preserve the animation's neck roll. Redirect the face in character
+  // space so the eyes track the run direction even on a hunched torso.
+  const frame=head.matrixWorld.clone().multiply(inverse)
+  const forward=new V(0,0,1).transformDirection(frame)
+  const tilt=clip===1?-.28:style===1?-.177:style===0?-.06:.025
+  const aim=new V(.079*Math.sin(beat+model),tilt+.09*lean,1).normalize()
+  turnBone(head,new Q().setFromUnitVectors(forward,aim))
+  head.rotateZ(side*([.117,-.175,.021][style]+.053*Math.sin(beat)))
+  for(let i=0;i<arms.length;i++){
+    const {upper,hand}=arms[i],sign=i?-1:1
+    const wave=sign*Math.sin(beat+.3)
+    const lead=sign===(model%2?1:-1)
+    if(style===0&&lead)reachOut(upper,hand,new V(sign*.29,-.42+.18*wave,1),fast?.68:.48)
+    if(style===1)reachOut(upper,hand,new V(sign*.45,-.85+.27*wave,lead?.24:-.33),.45)
+    if(style===2)reachOut(upper,hand,new V(sign*.26,-.18+.32*wave,1),lead?.92:.68)
+  }
+}
 // A compact palette of joint matrices per model. Only four rigs are sampled,
 // once at load time. Up to 250 independent phases use a single GPU texture.
-function bake(rig,model,data){
+export function bake(rig,model,data){
   const {mesh,root,animations}=rig,sk=mesh.skeleton,mixer=new THREE.AnimationMixer(root)
   const offsets=sk.bones.length*16
-  const arm=n=>/Arm|Shoulder|Hand|neck|Head/.test(n)
+  const arm=n=>/Arm|Shoulder|Hand|Neck|Head/.test(n)
   const spine=root.getObjectByName('Spine01'),head=root.getObjectByName('Head')
+  const body={head,back:spine,inverse:sk.boneInverses[sk.bones.indexOf(head)],
+    arms:['Left','Right'].map(side=>({upper:root.getObjectByName(side+'Arm'),hand:root.getObjectByName(side+'Hand')}))}
   const grab=animations.find(a=>a.name===clips[1]).clone()
   grab.tracks=grab.tracks.filter(t=>arm(t.name))
   const reach=mixer.clipAction(grab)
-  for(let i=0;i<clips.length;i++){
+  for(let slot=0;slot<clips.length+6;slot++){
+    const i=slot<7?slot:(slot-7)%3+1
+    const style=slot<7?0:1+Math.floor((slot-7)/3)
     const clip=animations.find(a=>a.name===clips[i])
     const action=mixer.clipAction(clip)
     action.reset().play();action.paused=true
     const pursuing=i===2||i===3
-    if(pursuing){reach.reset().play();reach.paused=true;reach.weight=3.6}
+    if(pursuing){reach.reset().play();reach.paused=true;reach.weight=[1.22,4.39,2.62][style]}
     for(let j=0;j<=FRAMES;j++){
       const phase=i<4?j%FRAMES/FRAMES:j/FRAMES
       const f=i===6?phase*.84:phase
       action.time=f*clip.duration
-      if(pursuing)reach.time=f*grab.duration
+      if(pursuing)reach.time=(f+style*.178)%1*grab.duration
       mixer.update(0)
-      if(pursuing){
-        spine.rotateX(.28+.077*Math.sin(Math.PI*4*f))
-        head.rotateX(-.24);head.rotateZ((model%2?.21:-.235)+.12*Math.sin(TAU*f))
-      }
+      const saved=i>=1&&i<=3?[spine,head,...body.arms.map(a=>a.upper)].map(b=>[b,b.quaternion.clone()]):null
+      if(saved)chasePose(body,style,model,i,f)
       root.updateMatrixWorld(true);sk.update()
-      data.set(sk.boneMatrices,(model*rows+i*(FRAMES+1)+j)*offsets)
+      data.set(sk.boneMatrices,(model*rows+slot*(FRAMES+1)+j)*offsets)
+      if(saved)for(const [b,q] of saved)b.quaternion.copy(q)
     }
     action.stop();reach.stop()
   }
@@ -42,7 +92,7 @@ function bake(rig,model,data){
 }
 // Two strongest weights are sufficient on ensemble models. Renormalise
 // after selection to avoid shrinking limbs at the elbow and knee.
-function group(source,view,map,lod,head){
+function group(source,view,map,lod,head,face){
   const geo=source.geometry,attributes=geo.attributes
   const j=attributes.skinIndex,w=attributes.skinWeight
   const weights=new Float32Array(j.count*3)
@@ -57,10 +107,13 @@ function group(source,view,map,lod,head){
     weights[3*i]=j.getComponent(i,a);weights[3*i+1]=j.getComponent(i,b)
     weights[3*i+2]=y/(x+y||1)
   }
+  const transitions=new THREE.InstancedBufferAttribute(new Float32Array(MAX_INFECTED*2),2)
+  transitions.setUsage(THREE.DynamicDrawUsage)
+  geo.setAttribute('crossPose',transitions)
   geo.setAttribute('rigJoints',new THREE.BufferAttribute(weights,3))
   geo.deleteAttribute('skinIndex');geo.deleteAttribute('skinWeight')
   if(attributes.color){geo.setAttribute('dyed',attributes.color);geo.deleteAttribute('color')}
-  const mat=view.material({sickCloth:{value:map},headBase:{value:head}})
+  const mat=view.material({sickCloth:{value:map},headBase:{value:head},anatomy:{value:face}})
   mat.defines.INFECTED=1
   if(lod>0)mat.defines.DISTANT=1
   const mesh=new THREE.InstancedMesh(geo,mat,MAX_INFECTED)
@@ -86,13 +139,16 @@ export class Crowd{
     const poses=new THREE.DataTexture(data,joints*4,rows*rigs.length,THREE.RGBAFormat,THREE.FloatType)
     poses.needsUpdate=true
     view.uniforms.poses.value=poses
-    this.bands=rigs.flatMap(rig=>{
-      const head=rig.root.getObjectByName('Head').getWorldPosition(new THREE.Vector3())
-      return rig.meshes.map((m,i)=>group(m,view,rig.mesh.material.map,i,head))
+    this.bands=rigs.flatMap((rig,index)=>{
+      const sk=rig.mesh.skeleton
+      const inverse=sk.boneInverses[sk.bones.findIndex(b=>b.name==='Head')]
+      const head=new THREE.Vector3().setFromMatrixPosition(inverse.clone().invert())
+      const face=new THREE.Vector4(...features[index])
+      return rig.meshes.map((m,i)=>group(m,view,rig.mesh.material.map,i,head,face))
     })
     this.tint=[new THREE.Color(.94,.89,.81),new THREE.Color(.88,.82,.86),new THREE.Color(.81,.82,.8),new THREE.Color(.88,.89,.8),
       new THREE.Color(.59,.79,.77),new THREE.Color(.53,.58,.63),new THREE.Color(.81,.61,.53),new THREE.Color(.92,.66,.48)]
-    this.m=new THREE.Matrix4();this.visible=[]
+    this.m=new THREE.Matrix4();this.visible=[];this.blends=new WeakMap()
   }
   sync(view,g){
     const q=view.quality,origin=view.origin
@@ -125,13 +181,27 @@ export class Crowd{
       if(z.stagger>.02){clip=5;f=1-clamp(z.stagger/.63)}
       if(z.hp<=0){clip=6;f=z.fall}
       const frame=clamp((clip<4?f%1:f)*FRAMES,0,FRAMES-.0001)
-      const row=model*rows+clip*(FRAMES+1)+Math.floor(frame)
+      let track=this.blends.get(z)
+      if(!track){
+        const seed=hash(z.id)
+        track={style:seed%3,seed:(seed>>>8)/16777216,clip,from:0,since:-1}
+        this.blends.set(z,track)
+      }
+      const slot=track.style&&clip>=1&&clip<=3?7+3*(track.style-1)+clip-1:clip
+      const row=model*rows+slot*(FRAMES+1)+Math.floor(frame)
+      if(track.clip!==clip){
+        track.clip=clip;track.from=track.last
+        track.since=g.time;track.duration=clip>=4?.104:.159
+      }
+      track.last=row
+      const transition=lod===0&&track.since>=0?clamp(1-(g.time-track.since)/track.duration):0
+      b.geometry.attributes.crossPose.setXY(i,track.from,transition*transition*(3-2*transition))
       const scale=z.scale,y=g.space.ground(z.p),m=this.m
       m.makeRotationY(Math.PI-z.yaw)
       const a=m.elements
       a[0]*=scale;a[2]*=scale;a[5]*=scale;a[8]*=scale;a[10]*=scale
       // Two otherwise unused homogeneous matrix elements carry the pose.
-      a[3]=row;a[7]=lod===0?frame%1:0
+      a[3]=row;a[7]=lod===0?frame%1:0;a[11]=track.seed
       a[12]=z.p[0]-origin[0];a[13]=y;a[14]=z.p[1]-origin[1]
       b.setMatrixAt(i,m)
       b.setColorAt(i,this.tint[z.model-1])
@@ -141,6 +211,7 @@ export class Crowd{
       b.visible=b.count>0
       if(!b.count)continue
       b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true
+      b.geometry.attributes.crossPose.needsUpdate=true
     }
   }
 }

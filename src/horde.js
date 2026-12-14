@@ -515,7 +515,7 @@ export class Horde{
       }
       // Agents pinned by their neighbours should shuffle rather than sprint in place.
       z.speed=decay(z.speed,Math.min(Math.abs(speed)+.56,dist(p,z.p)/dt),9,dt)
-      z.phase=(z.phase+dt*Math.max(.5,z.speed*(z.speed>3.4?1.93:z.speed>1.45?2.42:4.71)))%TAU
+      z.phase=(z.phase+dt*Math.max(.5,z.speed*(z.speed>3.4?1.93:z.speed>1.45?2.42:4.71)/z.scale))%TAU
       if(speed>1&&dist2(p,z.p)<dt*dt*.18){
         z.stuck+=dt
         if(z.stuck>.56&&z.wait<=0&&chase){g.bash(z);z.wait=1.02}

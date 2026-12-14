@@ -86,6 +86,10 @@ uniform float time;
 #ifdef USE_INSTANCING
  uniform highp sampler2D poses;
  attribute vec3 rigJoints;
+ attribute vec2 crossPose;
+ #ifdef INFECTED
+  varying float identity;
+ #endif
  #ifdef DISTANT
   attribute vec3 dyed;
  #endif
@@ -129,10 +133,14 @@ void main(){
      #endif
    #ifndef VEHICLE
    }else{
+     #ifdef INFECTED
+       identity=instanceMatrix[2].w;
+     #endif
      int frame=int(instanceMatrix[0].w+.5);
      mat4 bone=rig(frame);
      float f=instanceMatrix[1].w;
      if(f>.001)bone=bone*(1.-f)+rig(frame+1)*f;
+     if(crossPose.y>.001)bone=bone*(1.-crossPose.y)+rig(int(crossPose.x+.5))*crossPose.y;
      transformed=mat3(instanceMatrix)*(bone*vec4(position,1.)).xyz+instanceMatrix[3].xyz;
      objectNormal=mat3(instanceMatrix)*mat3(bone)*normal;
    }
@@ -194,6 +202,8 @@ uniform sampler2D signs;
  varying vec3 rest;
  uniform sampler2D sickCloth;
  uniform vec3 headBase;
+ uniform vec4 anatomy;
+ varying float identity;
 #endif
 #ifdef GEAR
  uniform sampler2D gearTex;
@@ -449,25 +459,35 @@ void main(){
    float skin=smoothstep(.012,.13,albedo.r-albedo.b)*smoothstep(.23,.53,albedo.r);
    float head=smoothstep(-.09,.005,face.y);
    albedo=mix(albedo,vec3(l*.83,l*.9,l*.81),max(.26,skin*.88));
-   albedo*=.86+head*.12;
+   // Separate cloth palettes and stains per individual, stable across LODs.
+   vec3 accent=mix(vec3(.59,.78,.81),vec3(1.18,.76,.52),fract(identity*127.4));
+   accent=mix(accent,vec3(.76,.94,.63),.26*fract(identity*851.));
+   float torso=smoothstep(.72,.83,rest.y)*(1.-head)*(1.-skin*.73);
+   albedo=mix(albedo,mix(vec3(l),albedo,.63)*accent*(.79+fract(identity*8.9)*.68),torso*.86);
+   albedo*=.89+head*.23;
    #ifdef DISTANT
     albedo*=.79;
    #endif
    #ifndef DISTANT
     vec2 sx=vec2(rest.x+rest.z*.69,rest.y-rest.z*.19);
+    sx+=vec2(identity*17.,fract(identity*31.7)*17.);
     float grime=fbm(sx*9.)*.51+noise2(sx*49.)*.31+noise2(sx*139.)*.18;
     float drip=noise2(sx*vec2(145.,14.))*.09;
-    float stain=smoothstep(.54,.69,grime+drip+.082*head-.031);
+    float stain=smoothstep(.54,.69,grime+drip+.079*head-.067+.053*fract(identity*76.));
     float faceFront=smoothstep(.044,.088,face.z);
-    float mouth=length((face.xy-vec2(.0,.018))*vec2(1.,.82));
-    stain=max(stain,faceFront*(1.-smoothstep(.024,.054,mouth+drip*.11)));
+    vec2 orbit=face.xy-anatomy.xy;
+    float mouth=length((orbit+vec2(0.,anatomy.w))*vec2(.77,1.14));
+    stain=max(stain,faceFront*(1.-smoothstep(.012,.037,mouth+drip*.055)));
     albedo=mix(albedo,vec3(.21,.061,.037)*(.61+l*.88),stain*.89);
-    float ring=length((vec2(abs(face.x),face.y)-vec2(.032,.087))*vec2(.89,1.3));
-    albedo*=1.-faceFront*.72*(1.-smoothstep(.007,.032,ring));
-    albedo+=vec3(.79,.74,.51)*(1.-smoothstep(.004,.009,ring))*faceFront;
+    vec2 iris=(vec2(abs(orbit.x),orbit.y)-vec2(anatomy.z,0.))*vec2(1.,1.31);
+    float ring=length(iris);
+    albedo*=1.-faceFront*.69*(1.-smoothstep(.007,.031,ring));
+    float reflectEye=1.-smoothstep(.003,.008,ring);
+    albedo+=vec3(.71,.72,.58)*reflectEye*faceFront*(.86+.14*fract(identity*73.));
     albedo*=.77+grime*.42;
    #endif
    albedo*=.7+.3*smoothstep(.0,.58,rest.y);
+   albedo+=vec3(.035,.045,.045)*head;
  #endif
  #ifdef GEAR
    albedo=texture(gearTex,st).rgb;

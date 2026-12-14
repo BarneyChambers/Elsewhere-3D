@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {bake,rows,library} from '../src/crowd.js'
+import {Matrix4} from 'three'
 import {cuffSocket} from '../src/pulse.js'
 import {Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -81,4 +83,29 @@ for(const name of Object.keys(outfits)){
     }
   })
 }
+test('three pursuit styles use directed gaze and seamless foot cycles on every crowd rig',async()=>{
+  const samples=37
+  assert(rows*library.length<=2048)
+  for(const [i,name] of library.entries()){
+    const bytes=new Uint8Array(readFileSync('assets/characters/'+name+'.glb'))
+    const {scene:root,animations}=await new GLTFLoader().parseAsync(bytes.buffer,'')
+    const mesh=root.getObjectByProperty('isSkinnedMesh',true)
+    const joints=mesh.skeleton.bones,head=joints.findIndex(b=>b.name==='Head')
+    const atlas=new Float32Array(joints.length*16*rows*library.length)
+    bake({root,mesh,animations},i,atlas)
+    const frame=(clip,j)=>((i*rows+clip*samples+j)*joints.length)*16
+    assert(atlas.every(Number.isFinite))
+    for(const clip of [1,2,3,7,8,9,10,11,12]){
+      const initial=frame(clip,0),end=frame(clip,samples-1)
+      for(let n=0;n<16*joints.length;n++)assert(Math.abs(atlas[initial+n]-atlas[end+n])<.00005)
+      if(clip%3===1)continue
+      for(let j=0;j<samples;j++){
+        const matrix=new Matrix4().fromArray(atlas,frame(clip,j)+head*16)
+        const forward=new Vector3(0,0,1).transformDirection(matrix)
+        assert(forward.z>.79&&forward.y>-.46,name+' must look toward the chase direction')
+      }
+    }
+  }
+})
+
 
