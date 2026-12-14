@@ -1,0 +1,57 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readdirSync} from 'node:fs'
+import {NodeIO} from '@gltf-transform/core'
+import {outfits} from '../src/survivor.js'
+
+const players=['Idle_Loop','walk','run','Sprint_Loop','Crouch_Idle_Loop','Crouch_Fwd_Loop','Jump_Loop','Jump_Land','Swim_Idle_Loop','Swim_Fwd_Loop','Interact','PickUp_Table','Punch_Cross','Punch_Jab','Hit_Chest','Consume','OverhandThrow','Spell_Simple_Shoot','Spell_Simple_Idle_Loop']
+const crowd=['Zombie_Idle_Loop','Zombie_Walk_Fwd_Loop','Zombie_Scratch','Jog_Fwd_Loop','Sprint_Loop','Hit_Chest','Death01']
+test('all animated GLBs contain matching metric skeletons, named clips and level-of-detail skins',async()=>{
+  const io=new NodeIO()
+  const models=readdirSync('assets/characters').filter(f=>f.endsWith('.glb'))
+  assert.equal(models.length,7)
+  for(const file of models){
+    const player=Object.hasOwn(outfits,file.slice(0,-4))
+    const root=(await io.read('assets/characters/'+file)).getRoot()
+    const skin=root.listSkins()[0]
+    assert(skin)
+    const bones=skin.listJoints()
+    assert.equal(bones.length,24)
+    for(const name of ['Hips','LeftFoot','RightFoot','Spine','Head','LeftHand','RightHand'])assert(bones.some(b=>b.getName()===name))
+    const height=bones.find(b=>b.getName()==='Head').getWorldTranslation()[1]
+    assert(height>1.25&&height<2.06)
+    const anims=root.listAnimations()
+    for(const key of player?players:crowd){
+      const clip=anims.find(a=>a.getName()===key)
+      assert(clip,key+' missing from '+file)
+      assert(clip.listChannels().length>10)
+      for(const channel of clip.listChannels()){
+        const sampler=channel.getSampler()
+        assert(sampler.getInput().getArray().every(Number.isFinite))
+        assert(sampler.getOutput().getArray().every(Number.isFinite))
+      }
+    }
+    const meshes=root.listMeshes()[0].listPrimitives()
+    assert.equal(meshes.length,player?1:3)
+    for(const [i,geo] of meshes.entries()){
+      const idx=geo.getIndices()
+      const pos=geo.getAttribute('POSITION')
+      assert(pos.getArray().every(Number.isFinite))
+      assert(idx.getArray().every(x=>x<pos.getCount()))
+      assert(geo.getAttribute('JOINTS_0').getArray().every(x=>x<bones.length))
+      if(i>0)assert(idx.getCount()<meshes[i-1].getIndices().getCount())
+    }
+  }
+})
+test('the eight car types have textured geometry and distant meshes',async()=>{
+  const io=new NodeIO(),models=readdirSync('assets/vehicles').filter(f=>f.endsWith('.glb'))
+  assert.equal(models.length,8)
+  for(const file of models){
+    const root=(await io.read('assets/vehicles/'+file)).getRoot(),[a,b]=root.listMeshes()[0].listPrimitives()
+    assert(root.listTextures()[0].getImage().length>1000)
+    assert(a.getIndices().getCount()>b.getIndices().getCount())
+    assert(b.getAttribute('COLOR_0'))
+    assert(a.getAttribute('POSITION').getArray().every(Number.isFinite))
+  }
+})
+

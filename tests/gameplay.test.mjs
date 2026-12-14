@@ -1,0 +1,151 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {flat,world,advance} from './fixture.mjs'
+import {dist,add} from '../src/geo.js'
+import {items,recipes,contents,weight} from '../src/items.js'
+import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
+import {World} from '../Elsewhere/src/world.js'
+import {readLocation} from '../src/location.js'
+
+test('walking, sprinting and crouching are frame-rate independent',()=>{
+  const runs=[30,60,120].map(fps=>{
+    const g=world()
+    advance(g,1,{w:true},fps)
+    const stop=g.p,energy=g.stamina
+    advance(g,1,{w:true,run:true},fps)
+    const path=dist(g.p,stop)
+    assert(path>5.25&&path<5.75)
+    assert(Math.abs(energy-g.stamina-8.39)<.01)
+    g.crouch=true
+    const s=g.p
+    advance(g,1,{w:true,run:true},fps)
+    assert(dist(g.p,s)<1.65)
+    return g.stats.distance
+  })
+  assert(Math.max(...runs)-Math.min(...runs)<.1)
+})
+test('doorway collision, jump, storage, board and unseal',()=>{
+  const d=flat(),id='lobby'
+  d.solids.push({a:[-2,-2],b:[2,-2],h:3,y:0,r:.055,door:id})
+  d.doors.push({id,p:[0,-2],u:[1,0],out:[0,1],w:1.51,y:0,name:'Hotel'})
+  const g=world({},d)
+  advance(g,1,{w:true,run:true})
+  assert(g.p[1]>-1.7)
+  g.give('board')
+  assert(g.use('board'));assert(g.space.blocked.has(id))
+  g.interact()
+  assert(!g.space.blocked.has(id))
+  g.interact()
+  assert(g.space.open.has(id))
+  advance(g,.42,{w:true})
+  assert(g.p[1]<-2.4)
+  advance(g,.25,{jump:true});assert(g.air&&g.y>.5)
+  advance(g,1);assert(!g.air&&g.y===0)
+  g.give('stash');assert(g.use('stash'))
+  const b=g.structures.at(-1)
+  g.openLoot(b)
+  const n=g.bag.water
+  assert.equal(g.transfer(b,'water',1,true),1)
+  assert.equal(g.bag.water,n-1)
+  assert.equal(g.transfer(b,'water',1),1)
+  assert.equal(g.bag.water,n)
+})
+test('crafting and equipment enforce capacity and consume exactly the recipe',()=>{
+  for(const r of recipes){
+    const g=world()
+    g.bag={...r.cost}
+    const copy={...g.bag}
+    if(r.fire){
+      assert.equal(g.craft(r.id),false)
+      assert.deepEqual(g.bag,copy)
+      g.structures.push({type:'fire',p:[0,0],until:g.clock+300})
+    }
+    assert(g.craft(r.id),r.id)
+    assert.deepEqual(g.bag,{[r.id]:r.n})
+    assert.equal(weight(g.bag),items[r.id].weight*r.n)
+  }
+  const g=world()
+  assert(!g.give('wood',90))
+  g.give('pack');g.use('pack')
+  assert.equal(g.capacity,25)
+  g.drop('pack')
+  assert.equal(g.capacity,17)
+})
+test('foraging, rain catchment, garden, spoilage, thirst and wounds',()=>{
+  const g=world()
+  assert.deepEqual(contents('a','woodland',91),contents('a','woodland',91))
+  assert(contents('a','woodland',91).wood)
+  g.bag={collector:1,plot:1,empty:2,bandage:1,berries:1}
+  g.perishable.berries=g.clock+1
+  g.bleed=2;g.health=52
+  assert(g.use('bandage'));assert.equal(g.bleed,0);assert(g.health>65)
+  assert(g.use('collector'));g.camYaw=1.7;assert(g.use('plot'))
+  const [barrel,garden]=g.structures
+  g.rain=1;g.advance(85)
+  assert.equal(g.bag.spoiled,1);assert(!g.bag.berries)
+  g.useBuild(barrel);assert(g.bag.water)
+  const thirst=g.water;g.use('water');assert(g.water>thirst)
+  g.advance(1081)
+  assert(garden.ripe)
+  g.useBuild(garden);assert.equal(g.bag.greens,3)
+})
+test('unmodified cars regenerate, used cars keep state and have a safe exit',()=>{
+  const t=flat()
+  t.vehicles=[{p:[0,-2.9],yaw:0,id:'veh',y:0,model:1}]
+  const g=world({},t)
+  assert.deepEqual(g.snapshot().vehicles,{})
+  g.interact();assert.equal(g.driving,'veh')
+  const v=g.vehicles.veh,fuel=v.fuel
+  advance(g,1.2,{w:true})
+  assert(v.fuel<fuel&&g.speed>8&&g.stats.driven>7)
+  g.interact();assert(g.driving)
+  advance(g,.76,{jump:true})
+  g.interact()
+  assert(!g.driving&&!g.space.solid(g.p,g.y))
+  const snapshot=structuredClone(g.snapshot())
+  const reloaded=world({saved:snapshot},t)
+  assert.deepEqual(reloaded.vehicles.veh.p,v.p);assert.equal(reloaded.vehicles.veh.fuel,v.fuel)
+})
+test('relay supplies lead to a defendable timed objective and an enduring reward',()=>{
+  const g=world({benchmark:true})
+  g.readyAtSpawn()
+  const box=g.drops.find(d=>d.id===g.mission.cache)
+  assert(box)
+  g.openLoot(box)
+  for(const [id,n] of Object.entries(g.cache[box.id]))g.transfer(box,id,n)
+  assert(g.bag.cell&&g.bag.fuse&&g.bag.spark&&g.equip.pulse)
+  assert.equal(g.mission.phase,1)
+  g.p=add(g.mission.tower,[1,0],1.6);g.camYaw=-Math.PI/2
+  g.activateRelay();assert.equal(g.mission.phase,2)
+  assert(g.enemies.length>=20)
+  g.mission.timer=30.1
+  advance(g,.2)
+  assert(g.mission.half)
+  g.mission.timer=.5
+  advance(g,.68)
+  assert.equal(g.mission.phase,3)
+  g.activateRelay()
+  assert.equal(g.mission.phase,4)
+  assert(g.drops.some(d=>g.cache[d.id]?.serum))
+})
+test('an active horde round-trips through Elsewhere native world saves',async()=>{
+  const g=world({mode:'horde',outfit:'female-mechanic'})
+  g.readyAtSpawn()
+  advance(g,.4,{w:true,hit:true})
+  const w=new World(g.seed)
+  const progress=g.snapshot()
+  const save=await saveWorld(w,{camera:{x:g.p[0],y:g.p[1],z:16},progress})
+  const parsed=await readWorldSave(save)
+  assert.deepEqual(parsed.progress,JSON.parse(JSON.stringify(progress)))
+  const copy=world({mode:'horde',saved:parsed.progress})
+  copy.readyAtSpawn(true)
+  assert.equal(copy.outfit,g.outfit);assert.deepEqual(copy.p,g.p)
+  assert.equal(copy.enemies.length,g.enemies.length)
+  assert.equal(copy.mission.cache,g.mission.cache)
+})
+test('native links support non-Latin seeds, negative coordinates and location-free starts',()=>{
+  assert.deepEqual(readLocation('https://example.org/#seed=%E5%B1%B1+Pass&x=-2.215&y=0&z=16'),{seed:'山 Pass',point:[-2.215,0]})
+  assert.deepEqual(readLocation('#seed=Autumn&x=NaN&y=12'),{seed:'Autumn',point:null})
+  assert.equal(readLocation('Bracken-Vale'),null)
+})
+

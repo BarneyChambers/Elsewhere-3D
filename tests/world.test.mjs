@@ -1,0 +1,127 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {World} from '../Elsewhere/src/world.js'
+import {route} from '../Elsewhere/src/path.js'
+import {chooseSpawn,validLand} from '../src/spawn.js'
+import {Land,mapRecords} from '../src/tiles.js'
+import {roomBatch} from '../src/interior.js'
+import {Space} from '../src/space.js'
+import {Game} from '../src/game.js'
+import {GRID,SIZE,HALF,tile,tileAt,centerBox,centroid,dist2,dist,add,segDist2,inside,inShape} from '../src/geo.js'
+
+test('survivor nonce changes the starting settlement independently of world seed',()=>{
+  const w=new World('Hollow-18PWFT0')
+  const a=chooseSpawn(w,47),b=chooseSpawn(w,33)
+  assert.notEqual(a.town,b.town)
+  assert(dist(a.p,b.p)>10000)
+  for(const s of [a,b]){
+    assert(!s.terrain.ocean&&!s.terrain.water)
+    assert(validLand(s.p,w.query(centerBox(s.p,20),19)))
+    assert(dist(s.p,w.home.p)>1000)
+  }
+  assert.deepEqual(chooseSpawn(w,47),a)
+})
+test('world coordinates remain in Elsewhere metres after clipping, including holes',()=>{
+  const ps=[[-16,-19],[17,-19],[17,18],[-16,18]]
+  const holes=[[[-2,-1],[2,-1],[2,1],[-2,1]]]
+  const fs=[{id:'land',kind:'area',box:[-16,-19,17,18],p:ps,holes,tags:{natural:'water'}},
+    {id:'way',kind:'line',box:[-20,-2,21,3],p:[[-20,-2],[0,0],[21,3]],tags:{highway:'footway'}}]
+  const [f,g]=mapRecords(fs,[-5,-5,5,5])
+  assert(f.p.every(q=>inside(q,[-5,-5,5,5])))
+  assert(inShape([3,0],f));assert(!inShape([0,0],f));assert.deepEqual(f.holes,holes)
+  assert(f.id==='land'&&g.id==='way')
+  assert.deepEqual(g.p[1],[0,0])
+  assert(segDist2(g.p[0],fs[1].p[0],fs[1].p[1])<1e-13)
+  assert(segDist2(g.p.at(-1),fs[1].p[1],fs[1].p[2])<1e-13)
+})
+test('tiles align to native zoom 19 features, streets, doorways and conditioned terrain',()=>{
+  for(const [seed,point] of [['Hollow-18PWFT0',[-3720922.7,8773095.3]],['Ember-Field'],['Wren-94']]){
+    const w=new World(seed),s=chooseSpawn(w,47,point),land=new Land(w),space=new Space()
+    const [i,j]=s.p.map(tile)
+    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+      const d=land.generate(i+dx,j+dz)
+      for(const band of [d.base,d.near]){
+        assert(band.data.every(Number.isFinite),seed+' non-finite mesh data')
+        assert(band.indices.every(k=>k<band.data.length/10))
+      }
+      delete d.base;delete d.near;space.add(d)
+    }
+    const d=space.get(s.p),east=space.sectors.get((i+1)+':'+j),south=space.sectors.get(i+':'+(j+1))
+    for(let k=0;k<=GRID;k++){
+      assert.equal(d.heights[GRID+k*(GRID+1)],east.heights[k*(GRID+1)])
+      assert.equal(d.heights[k+(GRID+1)*GRID],south.heights[k])
+    }
+    const fs=w.query(centerBox(d.origin,HALF+2),19)
+    const records=new Map(fs.map(f=>[f.id,f]))
+    const plots=fs.filter(f=>f.kind==='area'&&f.tags.building&&tileAt(centroid(f.p))===d.key)
+    assert(plots.length>2)
+    assert.deepEqual(d.rooms.map(o=>o.id).sort(),plots.map(f=>f.id).sort())
+    for(const f of plots){
+      const room=d.rooms.find(t=>t.id===f.id)
+      assert.deepEqual(room.p,f.p)
+      for(const p of [...f.p,room.door,centroid(f.p)])
+        assert(space.height(p)<room.y+.001,'ground above plot '+f.id)
+      if(room.fittings){
+        const batch=roomBatch(room)
+        assert(batch.data.every(Number.isFinite))
+        assert(room.fittings.every(b=>inShape(b.p,room)))
+      }
+    }
+    let samples=0
+    for(const rec of d.features){
+      const src=records.get(rec.id)
+      if(rec.kind==='point'){
+        assert(src);assert.deepEqual(src.p,rec.p);assert.deepEqual(rec.tags,src.tags)
+      }else if(rec.kind==='line'&&rec.tags.highway){
+        assert(src)
+        assert.deepEqual(src.tags,rec.tags)
+        for(const p of rec.p){
+          assert(src.p.some((a,k)=>k&&segDist2(p,src.p[k-1],a)<.000001))
+          samples++
+        }
+      }
+    }
+    assert(samples>2)
+    assert(!space.water(s.p))
+    assert(space.road(s.p).d<6.5)
+    assert(d.doors.length>0)
+    let entered=0
+    for(const door of d.doors){
+      const start=add(door.p,door.out,1),end=add(door.p,door.out,-1)
+      assert(space.cast(start,door.y+1,end,door.y+1,.04)<.95)
+      space.open.add(door.id)
+      if(space.solid(start,space.height(start),.32))continue
+      const pos=space.move(start,door.out.map(n=>-n*2),door.y)
+      if(space.room(pos)?.id===door.id)entered++
+    }
+    assert(entered/d.doors.length>.8,seed+' doors entered '+entered+'/'+d.doors.length)
+  }
+})
+test('the Elsewhere atlas and the playable junction at Green Lane agree',()=>{
+  const seed='Hollow-18PWFT0',p=[-3720922.7,8773095.3]
+  const w=new World(seed)
+  const s=chooseSpawn(w,1,p)
+  assert.equal(s.town,'Wrenwall')
+  const g=new Game({...s,seed},{mode:'explore'})
+  const land=new Land(w)
+  g.integrate(land.generate(...p.map(tile)))
+  g.readyAtSpawn(false,true)
+  assert.equal(g.street,'Green Lane')
+  assert(dist(g.p,p)<1)
+  const door=g.space.nearby(p,'doors',42).find(d=>d.name==='79 Glenstead Close')
+  assert(door)
+  const native=w.query(centerBox(door.p,2),19).find(f=>f.tags.entrance&&f.id.startsWith(door.id+'/'))
+  assert(native);assert(dist(native.p[0],door.p)<.01)
+  const r=route(w,p,door.p,{mode:'walk',buffer:500,maxSnap:160})
+  assert(r.p.length>=2)
+})
+test('the open ocean is swimmable, with bridges kept walkable',()=>{
+  const w=new World('Harbour'),p=[-220384,5900000],a=new Space()
+  const d=new Land(w).generate(...p.map(tile))
+  assert(w.terrainAt(...p).ocean)
+  a.add(d)
+  assert(a.water(p))
+  d.waterAccess.push({p:[add(p,[1,0],-4),add(p,[1,0],4)],tags:{highway:'residential',bridge:'yes'}})
+  assert(!a.water(p))
+})
+

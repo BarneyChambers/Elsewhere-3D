@@ -31,7 +31,11 @@ function crop(points,box){
     let last=points.at(-1),inLast=test(last)
     for(const p of points){
       const cur=test(p)
-      if(cur!==inLast)next.push(lerp(last,p,(limit-last[axis])/(p[axis]-last[axis])))
+      if(cur!==inLast){
+        const joint=lerp(last,p,(limit-last[axis])/(p[axis]-last[axis]))
+        joint[axis]=limit
+        next.push(joint)
+      }
       if(cur)next.push(p)
       last=p;inLast=cur
     }

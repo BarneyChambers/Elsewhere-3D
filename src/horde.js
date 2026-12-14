@@ -74,11 +74,26 @@ export class Flow{
     }
     this.reachable=tail
   }
-  toward(p){
+  toward(p,g){
     let index=this.index(p)
     if(index<0)return null
     const d=this.cost,a=this.wall
     const origin=index
+    // A capsule may stand against a wall while rounding to the blocked
+    // cell itself. Find a reachable neighbour on the SAME side of that wall.
+    const clear=q=>!g||g.space.cast(p,g.space.height(p)+.61,q,g.space.height(q)+.61,.276,g.driving)>.993
+    if(a[index]){
+      let score=Infinity
+      for(const offset of offsets){
+        const n=origin+offset
+        if(a[n]||d[n]===INF)continue
+        const q=this.position(n),v=d[n]+Math.sqrt(dist2(p,q))*.78
+        if(v<score&&clear(q)){index=n;score=v}
+      }
+      if(index===origin)return null
+      return unit(sub(this.position(index),p))
+    }
+    let direction
     for(let s=0;s<3;s++){
       let best=index
       for(let j=0;j<8;j++){
@@ -87,10 +102,17 @@ export class Flow{
         if(j>=4&&(a[index+(j%2===0?1:-1)]||a[index+(j<6?N:-N)]))continue
         best=q
       }
-      if(index===best)break
+      if(index===best||direction&&direction!==best-index)break
+      direction=best-index
       index=best
     }
-    return index===origin?null:unit(sub(this.position(index),p))
+    if(index===origin)return null
+    const q=this.position(index)
+    // Centre on the clear cell before turning a corner. Taking the diagonal
+    // directly can leave the capsule on the wrong side of the obstruction.
+    if(clear(q))return unit(sub(q,p))
+    const here=this.position(origin)
+    return dist2(here,p)>.007?unit(sub(here,p)):unit(sub(this.position(origin+direction),p))
   }
 }
 
@@ -330,7 +352,7 @@ export class Horde{
         if(z.wander>1.8&&distance<72&&dist2(z.p,aim)>1)speed=.47
       }else{
         if(!z.see&&!z.decoy||z.stuck>.32){
-          const steer=this.flow.toward(z.p)
+          const steer=this.flow.toward(z.p,g)
           if(steer&&dist2(g.p,aim)<19**2)u=steer
         }
         if(!z.decoy||dist2(z.p,aim)>.9)speed=z.pace*(g.dark?1.14:1)
