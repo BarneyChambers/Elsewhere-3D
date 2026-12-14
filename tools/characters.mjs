@@ -19,7 +19,7 @@ const movement=process.argv[3]==='crowd'?null:await io.read(source('Rig_Medium_M
 const sidesteps=['Running_Strafe_Left','Running_Strafe_Right','Walking_Backwards','Dodge_Forward','Dodge_Backward','Dodge_Left','Dodge_Right']
 const player=['Idle_Loop','Jog_Fwd_Loop','Sprint_Loop','Walk_Loop','Crouch_Idle_Loop','Crouch_Fwd_Loop','Jump_Start','Jump_Loop','Jump_Land','Swim_Fwd_Loop','Swim_Idle_Loop',
   'Idle_Talking_Loop','Sitting_Talking_Loop','Idle_No_Loop','LayToIdle','Idle_TalkingPhone_Loop',
-  'Interact','PickUp_Table','Punch_Cross','Punch_Jab','Hit_Chest','Death01','Sitting_Enter','Sitting_Idle_Loop','Sitting_Exit','Idle_FoldArms_Loop','Chest_Open','Driving_Loop','Consume','OverhandThrow','Fixing_Kneeling','Farm_PlantSeed','Farm_Harvest','Farm_Watering','Idle_Lantern_Loop','ClimbUp_1m','Spell_Simple_Shoot','Spell_Simple_Idle_Loop']
+  'Interact','PickUp_Table','Punch_Cross','Punch_Jab','Hit_Chest','Death01','Sitting_Enter','Sitting_Idle_Loop','Sitting_Exit','Idle_FoldArms_Loop','Chest_Open','Driving_Loop','Consume','OverhandThrow','Fixing_Kneeling','Farm_PlantSeed','Farm_Harvest','Farm_Watering','Idle_Lantern_Loop','ClimbUp_1m','Pistol_Idle_Loop','Pistol_Aim_Neutral','Pistol_Shoot']
 const zombie=['Zombie_Idle_Loop','Zombie_Scratch','Zombie_Walk_Fwd_Loop','Jog_Fwd_Loop','Sprint_Loop','Death01','Hit_Chest','Hit_Knockback']
 // Keep the boot silhouette and UV boundaries. A triangle always retains the
 // source vertex's complete four-joint skin, normal and UV during reduction.

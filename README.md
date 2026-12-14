@@ -51,7 +51,8 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | Space, double-tap a direction | Jump or vault a low obstacle, dodge |
 | Right mouse or Y, V | Focus, change camera shoulder |
 | E, F in a container | Interact, take all |
-| Left mouse or T, X | Strike or emit a pulse, switch between hands and the fictional pulse gun |
+| Left mouse or T | Attack |
+| 6, 7, 8 · X | Courier, Warden, Grouse · return to hands or last selection |
 | F, Q, G, R | Torch, call out, use lure, dress a wound |
 | 1 to 5 | Water, beans, bandage, lure, torch |
 | I or Tab, B, J | Backpack, crafting and construction, journal |

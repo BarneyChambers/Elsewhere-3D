@@ -1,13 +1,14 @@
 import {icon} from './icons.js'
 
 const sheets={
+  field:'courier warden grouse ammo',
   kit:'water beans bandage lure torch spark soda pack key',
   pantry:'dirty fish cereal crackers chocolate berries greens bread rice tea stew jam porridge freshfish cookedfish spoiled',
   aid:'wrap kit tablets salve serum tonic cloth cell seed herbs thread soap book rag token empty',
   supply:'wood scrap wire tape fuse radio fuel service parts worms line compost matches gloves trainers boots',
   camp:'vest coat wall board fire bedroll stash collector plot snare pulse story map car timetable clock'
 }
-// Each object is a position in one of five painted sheets. They load once
+// Each object is a position in one of six painted sheets. They load once
 // per document and the HUD only changes when the actual inventory changes.
 const illustrations=new Map()
 for(const [name,items] of Object.entries(sheets)){

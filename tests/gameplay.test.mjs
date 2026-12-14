@@ -202,7 +202,7 @@ test('relay supplies lead to a defendable timed objective and an enduring reward
   assert(box)
   g.openLoot(box)
   for(const [id,n] of Object.entries(g.cache[box.id]))g.transfer(box,id,n)
-  assert(g.bag.cell&&g.bag.fuse&&g.bag.spark&&g.equip.pulse)
+  assert(g.bag.cell&&g.bag.fuse&&g.bag.ammo&&g.equip.gun)
   assert.equal(g.mission.phase,1)
   g.p=add(g.mission.tower,[1,0],1.6);g.camYaw=-Math.PI/2
   g.activateRelay();assert.equal(g.mission.phase,2)

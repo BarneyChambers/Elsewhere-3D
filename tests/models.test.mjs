@@ -39,7 +39,7 @@ test('all four wheelbases conform to slopes, missing sectors keep finite poses',
   }
 })
 
-const players=['Idle_Loop','walk','run','Sprint_Loop','Crouch_Idle_Loop','Crouch_Fwd_Loop','Jump_Loop','Jump_Land','Swim_Idle_Loop','Swim_Fwd_Loop','Interact','PickUp_Table','Punch_Cross','Punch_Jab','Hit_Chest','Consume','OverhandThrow','Spell_Simple_Shoot','Spell_Simple_Idle_Loop',
+const players=['Idle_Loop','walk','run','Sprint_Loop','Crouch_Idle_Loop','Crouch_Fwd_Loop','Jump_Loop','Jump_Land','Swim_Idle_Loop','Swim_Fwd_Loop','Interact','PickUp_Table','Punch_Cross','Punch_Jab','Hit_Chest','Consume','OverhandThrow','Pistol_Idle_Loop','Pistol_Aim_Neutral','Pistol_Shoot',
  'Running_Strafe_Left','Running_Strafe_Right','Walking_Backwards','Dodge_Left','Dodge_Right','Dodge_Forward','Dodge_Backward',
  'Farm_Harvest','Farm_Watering','Farm_PlantSeed','Fixing_Kneeling','Sitting_Enter','Sitting_Idle_Loop','Sitting_Exit','Idle_FoldArms_Loop','Chest_Open']
 const crowd=['Zombie_Idle_Loop','Zombie_Walk_Fwd_Loop','Zombie_Scratch','Jog_Fwd_Loop','Sprint_Loop','Hit_Chest','Death01']

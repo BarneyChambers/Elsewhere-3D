@@ -194,13 +194,13 @@ test('the recoil integral is independent of step size and the contact pause',()=
 })
 
 test('a dodge, noclip, and a change of equipment each clear the pending attack',()=>{
-  for(const mode of ['dodge','flight','pulse']){
+  for(const mode of ['dodge','flight','equipped']){
     const g=world(),z=opponent(g)
     advance(g,.066,{hit:true})
     assert(g.attack>0)
     if(mode==='dodge')g.evade('KeyD')
     if(mode==='flight'){g.ready=true;toggleFlight(g)}
-    if(mode==='pulse')g.equip.pulse='pulse'
+    if(mode==='equipped')g.equip.gun='warden'
     advance(g,.32)
     assert.equal(g.attack,0)
     assert(!g.melee.active&&!g.melee.queue)

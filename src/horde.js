@@ -1,3 +1,4 @@
+import {guns} from './field-kit.js'
 import {PURSUIT_SPEED} from './pace.js'
 import {recoilDistance} from './combat.js'
 import {VehicleContacts} from './vehicle-contact.js'
@@ -355,16 +356,16 @@ export class Horde{
       }
     }
   }
-  // The fictional relay relic uses a generous screen-space selection cone.
-  // Check occlusion from both the third-person camera and the survivor.
-  pulse(){
-    const g=this.g
-    if(g.attack>0||g.cooldown>0||g.driving||g.swimming)return
-    if(!g.bag.spark){
-      g.message('No lumen shards · returning to hands');delete g.equip.pulse
+  // Resolve a crosshair event against game actors. Both the camera and
+  // survivor need a clear view, even at a doorway with the shoulder offset.
+  shoot(){
+    const g=this.g,id=g.equip.gun,style=guns[id]
+    if(!style||!g.bag[id]||g.attack>0||g.cooldown>0||g.dead||g.driving||g.swimming||g.board||g.flight||g.evading||g.seat||g.vault)return
+    if(!g.bag.ammo){
+      g.message('Out of ammo · returning to hands');delete g.equip.gun
       return
     }
-    g.give('spark',-1);g.cooldown=.43;g.yaw=g.camYaw
+    g.give('ammo',-1);g.cooldown=style.period;g.yaw=g.camYaw
     const height=g.y+(g.crouch?.97:1.37)
     const aim=g.aim||{p:g.p,y:height,axis:[Math.sin(g.camYaw),0,-Math.cos(g.camYaw)]}
     const [ax,ay,az]=aim.axis
@@ -379,7 +380,7 @@ export class Horde{
     const target=z=>({p:z.p.slice(),y:(z.floorY??world.height(z.p))+1.12*z.scale})
     const canReach=(from,to)=>world.cast(from.p,from.y,to.p,to.y,.044)>.994
     const self={p:g.p,y:height}
-    let best=Infinity,first
+    const hits=[]
     for(const z of g.enemies){
       if(z.hp<=0||dist2(z.p,origin)>(depth+1)**2)continue
       const [x,y]=sub(z.p,origin),h=target(z).y-aim.y
@@ -387,37 +388,24 @@ export class Horde{
       if(d<.12||d>depth+.34)continue
       const side=Math.abs(x*az-y*ax)
       const rise=Math.abs(h-d*ay)
-      const a=.53+Math.min(.7,d*(g.focus?.018:.038))
+      const a=.49+Math.min(style.limit>1?1.92:.66,d*(style.limit>1?.115:g.focus?.018:.033))
       const score=(side*side+Math.max(0,rise-.58)**2)/a**2
-      if(score>1||score+d*.031>=best||!canReach(self,target(z)))continue
-      first=z;best=score+d*.031
+      if(score>1||!canReach(self,target(z)))continue
+      hits.push({z,score:score+d*.031})
     }
-    const nodes=[]
-    if(first){
-      // The pulse leaps to up to three other visible infected.
-      const visited=new Set()
-      let current=first
-      for(const power of [117,76,55,36]){
-        visited.add(current)
-        const a=target(current)
-        nodes.push(a);this.hurt(current,power,1.52)
-        let next,best=3.75**2
-        for(const z of g.enemies){
-          if(z.hp<=0||visited.has(z))continue
-          const d=dist2(a.p,z.p)
-          if(d>=best||!canReach(a,target(z)))continue
-          next=z;best=d
-        }
-        if(!next)break
-        current=next
-      }
-    }else{
+    hits.sort((a,b)=>a.score-b.score)
+    let point
+    for(const {z} of hits.slice(0,style.limit)){
+      point??=target(z)
+      this.hurt(z,style.power,style.weight)
+    }
+    if(!point){
       const to=at(depth),y=aim.y+ay*depth
       const fraction=world.cast(g.p,height,to,y,.04)
-      nodes.push({p:lerp(g.p,to,fraction),y:mix(height,y,fraction)})
+      point={p:lerp(g.p,to,fraction),y:mix(height,y,fraction)}
     }
-    g.pulseEffect={time:g.time,nodes,hit:!!first}
-    g.sound('pulse');this.hear(g.p,62,1.18)
+    g.shotFX={time:g.time,point,hit:!!hits.length,id}
+    g.sound(id);this.hear(g.p,62,1.18)
   }
   strike(){this.g.melee.start(this.g)}
   impact(){this.g.melee.impact(this.g)}

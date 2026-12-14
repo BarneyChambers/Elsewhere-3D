@@ -10,6 +10,7 @@ uniform float time, day, rain, snow, wet, fog, lightOn, drawLimit, powder, fligh
 uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
 uniform vec2 shift;
 uniform int loadedSectors;
+uniform float detailFade;
 uniform vec4 pools[6];
 uniform vec4 soles[12];
 uniform vec4 tyres[8],wakes[9];
@@ -55,6 +56,24 @@ float fbm(vec2 p){
 }
 ${frostField}
 ${atmosphere}
+// Near and distant geometry share an extinction curve. If the foreground
+// reaches sky colour before the ridge, the ridge appears to float above it.
+float worldVisibility(float horizontal,float distance3D){
+ if(flight>.5)return airVisibility(horizontal,distance3D);
+ float haze=distance3D*fog;
+ return .77*exp(-haze*.94)+.23*exp(-haze*.31);
+}
+vec3 escarpment(vec3 p,vec3 n){
+ // Project across the wall of a cliff instead of stretching its topsoil.
+ vec2 wall=vec2(p.x+p.z*.798,p.y+.102*p.z-.063*p.x);
+ vec2 ledge=wall*vec2(.03125,.0625);
+ float rocks=noise2(ledge)*.48+noise2(wall*.192)*.27+noise2(p.xz*.777)*.16;
+ float crack=smoothstep(.41,.52,noise2(ledge*vec2(3.,12.)+rocks*.96));
+ float splinter=texture(book,vec3(wall*.085,2.)).g;
+ vec3 stone=mix(vec3(.207,.189,.198),vec3(.67,.563,.482),sat(rocks*.72+crack*.158+splinter*.37));
+ stone*=.774+.215*noise2(wall*vec2(.053,.998))+.21*noise2(p.yz*.246);
+ return stone*(.73+.31*abs(n.y)+.15*rocks);
+}
 `
 export const horizonVertex=`
 attribute vec4 tone;
@@ -62,7 +81,7 @@ varying vec3 groundColor;
 varying vec3 worldPos;
 varying vec2 coverage;
 varying vec2 chartUV;
-uniform float sheetSpan;
+uniform float sheetSpan,detailFade,drawLimit;
 void main(){
   worldPos=(modelMatrix*vec4(position,1.)).xyz;
   groundColor=tone.rgb;
@@ -70,6 +89,13 @@ void main(){
   coverage=vec2(k==1.?1.:0.,max(0.,k-1.));
   chartUV=position.xz/sheetSpan+.5;
   gl_Position=projectionMatrix*viewMatrix*vec4(worldPos,1.);
+  if(detailFade>.0&&k<1.5&&gl_Position.w>0.){
+    // Keep the coarse landscape as a fallback for streamed sectors. Push
+    // only its depth behind nearby graded yards and roads. A fragment cut
+    // in XZ would expose sky where the two slopes project differently.
+    float bias=clamp(drawLimit-length(worldPos.xz-cameraPosition.xz),0.,38.);
+    gl_Position.z+=(-projectionMatrix[3][2])*bias/(bias+gl_Position.w);
+  }
 }
 `
 export const horizonFragment=globals+`
@@ -86,7 +112,7 @@ void main(){
  bool canopy=coverage.y>1.5&&coverage.y<2.5;
  bool roof=coverage.y>2.5;
  bool built=coverage.y>.5&&!canopy;
- if(flight>1.5){
+ if(detailFade>.0){
    if((built||canopy)&&fullDetail(worldPos))discard;
  }else if(range<drawLimit*(built?.88:.68)&&(flight<.5||built))discard;
  vec3 air=airColor(ray);
@@ -119,7 +145,7 @@ void main(){
    float field=fbm(p*.008);
    base=mix(base,vec3(.472,.428,.386),stone);
    base=mix(base,vec3(.78,.81,.826),high*(1.-stone*.77));
-   if(flight>1.5){
+   if(detailFade>.0){
      vec4 ink=texture(chart,chartUV);
      float amount=ink.a*(1.-smoothstep(.395,.495,max(abs(chartUV.x-.5),abs(chartUV.y-.5))));
      float conifers=smoothstep(.015,.058,base.g-base.r);
@@ -133,7 +159,10 @@ void main(){
        base=mix(base,vec3(.77,.809,.852),settled(powder,snowDrift(p),clear*.39)*(1.-water));
      }
    }
-   base*=.6+field*.86;
+   base*=.664+field*.691;
+   float cliff=smoothstep(.094,.411,1.-abs(n.y))*(1.-water);
+   if(cliff>.01)base=mix(base,escarpment(vec3(p.x,worldPos.y,p.y),n),cliff);
+   if(water>.0)base=mix(base,vec3(.105,.268,.294)*(.82+.28*field),water);
  }
  float sunlit=brightness*cloudShadow(worldPos)*directSun;
  vec3 col=base*(vec3(.17,.261,.34)+day*vec3(.401,.409,.4)+sunlit*tintSun*.79+vec3(.19,.36,.53)*flash);
@@ -142,12 +171,8 @@ void main(){
    float glitter=pow(sat(dot(rd,sun)),97.);
    col=mix(col,skyBase(rd)*.81,sat(.77-abs(rd.y)))+glitter*directSun*vec3(.52,.37,.18);
  }
- float weather=clamp(.0054/fog,.23,1.);
- float visibility=(.49*exp(-range*.00094)+.061)*weather*weather;
- visibility*=1.-smoothstep(3600.,5000.,range);
- if(built)visibility*=1.-smoothstep(829.,1180.,range);
- visibility*=smoothstep(drawLimit*.68,drawLimit*1.32,range);
- if(flight>.5)visibility=airVisibility(range,d)*(1.-smoothstep(3750.,5000.,range));
+ float visibility=worldVisibility(range,d)*(1.-smoothstep(3750.,5000.,range));
+ if(built)visibility*=1.-smoothstep(958.,1435.,range);
  col=mix(air,col,visibility*backdrop);
  gl_FragColor=vec4(aerialClouds(col,worldPos),1.);
 }
@@ -471,7 +496,7 @@ float lightCone(vec3 n,vec3 dv,float d){
 void main(){
  vec3 ray=vp-cameraPosition;
  float d=length(ray);
- if(flight>1.5&&!fullDetail(vp))discard;
+ if(detailFade>.0&&!fullDetail(vp))discard;
  ray/=max(d,.001);
  vec3 n=normalize(vn);
  if(dot(n,ray)>0.)n=-n;
@@ -547,6 +572,10 @@ void main(){
    albedo=tex(4,uv*.28);
    if(m==10)albedo*=.97+.21*sin(uv.x*4.1);
    if(m==9)albedo*=.79;
+ }
+ if(m==0||m==1||m==2||m==6||m==7||m==10||m==18){
+   float cliff=smoothstep(.094,.411,1.-abs(n.y));
+   if(cliff>.01)albedo=mix(albedo,escarpment(vec3(uv.x,vp.y,uv.y),n),cliff);
  }
  float marking=(mask.b-128./255.)*2.;
  if(abs(marking)>.012){
@@ -1114,9 +1143,9 @@ void main(){
    }
  }
  float horizontal=length(vp.xz-cameraPosition.xz);
- float depthFog=flight>.5?1.-airVisibility(horizontal,d):1.-exp(-d*fog*(.78+.0033*d));
+ float depthFog=1.-worldVisibility(horizontal,d);
  vec3 air=airColor(ray);
- float haze=flight>.5?0.:smoothstep(drawLimit*.67,drawLimit,d);
+ float haze=flight>.5?0.:(1.-detailFade)*smoothstep(drawLimit*.67,drawLimit,d);
  col=mix(col,air,max(depthFog,haze));
  col=aerialClouds(col,vp);
  #ifdef TERRAIN

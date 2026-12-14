@@ -49,14 +49,14 @@ test('a lure redirects attention and expires, even for a forced chase',()=>{
   assert(!z.decoy)
   assert(z.p[0]<11)
 })
-test('closed and boarded doors block sight, melee and relay pulses',()=>{
+test('closed and boarded doors block sight, melee and ranged hits',()=>{
   const g=blocked({door:'gate'})
   const z=enemy([0,-4])
   g.p=[0,-2];g.enemies=[z]
   g.horde.sense(z,2,g)
   assert(!z.see)
   const hp=z.hp
-  g.horde.pulse()
+  g.horde.shoot()
   assert.equal(z.hp,hp)
   g.horde.strike();g.horde.impact()
   assert.equal(z.hp,hp)
@@ -64,18 +64,18 @@ test('closed and boarded doors block sight, melee and relay pulses',()=>{
   assert(g.space.cast(g.p,1,z.p,1)<1)
   g.space.blocked.clear()
   g.attack=g.cooldown=0
-  g.horde.pulse()
+  g.horde.shoot()
   assert(z.hp<=0);assert.equal(g.stats.kills,1)
 })
-test('pulses consume charges, chain only to nearby visible targets and cool down',()=>{
+test('the Warden consumes one ammo unit, respects recovery and has no chain effect',()=>{
   const g=world({mode:'horde'})
   g.enemies=[[0,-8],[1,-9],[2,-8],[2.5,-10],[11,-10]].map((p,i)=>enemy(p,String(i)))
-  const start=g.bag.spark
+  const start=g.bag.ammo
   const hp=g.enemies.map(z=>z.hp)
-  g.horde.pulse();g.horde.pulse()
-  assert.equal(start-g.bag.spark,1)
-  assert.equal(g.pulseEffect.nodes.length,4)
-  assert.equal(g.enemies.filter((z,i)=>z.hp<hp[i]).length,4)
+  g.horde.shoot();g.horde.shoot()
+  assert.equal(start-g.bag.ammo,1)
+  assert.equal(g.shotFX.id,'warden');assert.equal(g.shotFX.hit,true)
+  assert.equal(g.enemies.filter((z,i)=>z.hp<hp[i]).length,1)
   assert.equal(g.enemies.at(-1).hp,hp.at(-1))
   assert.equal(g.stats.kills,g.enemies.filter(z=>z.hp<=0).length)
 })

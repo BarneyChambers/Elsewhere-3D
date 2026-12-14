@@ -1,3 +1,4 @@
+import {gunIds,guns} from './field-kit.js'
 import {stamp} from './inventory-art.js'
 import {icon,esc,button} from './icons.js'
 import {dist,sub,turn,heading,clamp,add,random,pad2,readableDistance,hash} from './geo.js'
@@ -62,15 +63,26 @@ const needs=[['food','food'],['water','drop'],['energy','energy'],['warmth','war
 const pct=n=>Math.round(clamp(n,0,100))
 function combatSight(g){
   if(g.driving||g.seat)return 'hide'
-  if(g.equip.pulse)return g.pulseEffect?.hit&&g.time-g.pulseEffect.time<.22?'pulse hit':'pulse'
+  if(g.equip.gun)return 'range '+g.equip.gun+(g.shotFX?.hit&&g.time-g.shotFX.time<.17?' hit':'')
   if(g.melee?.counter?.until>g.time)return 'counter'
   const hit=g.melee?.event
   if(hit&&g.time-hit.at<.145)return hit.kind==='guard'?'guarded':hit.down?'struck down':'struck'
   return g.focus?'guard':''
 }
+function kitBar(g){
+  const active=g.equip.gun
+  let html=''
+  for(const [i,id] of gunIds.entries())if(g.bag[id]){
+    html+='<span class="slot fieldItem '+(id===active?'active':'')+'"><b>'+(i+6)+'</b>'+stamp(id)+'</span>'
+  }
+  if(!html)return ''
+  return '<div class="kitRow">'+html+'<span class="kitCount '+(!g.bag.ammo?'bad':'')+'">'+stamp('ammo')+(g.bag.ammo||0)+'</span>'+
+    (active?'<div class="kitTitle">'+guns[active].name+' &nbsp; <kbd>X</kbd></div>':'')+'</div>'
+}
 function helpKeys(g){
   if(g.driving)return '<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake <kbd>Space</kbd></div><div>Get out <kbd>E</kbd></div>'
-  if(!g.equip.pulse&&(g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){
+  if(g.equip.gun)return '<div>Hands <kbd>X</kbd></div><div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div>'
+  if(!g.equip.gun&&(g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){
     const dodge=g.focus?'Dodge <kbd>Space</kbd>':'Guard <kbd>Y</kbd>'
     return '<div>Strike <kbd>T</kbd></div><div>Shove <kbd>Shift T</kbd></div><div>'+dodge+'</div>'
   }
@@ -95,7 +107,7 @@ export function drawHud(g,view,settings,metrics){
     update('needs',`<div id="health" class="${g.health<38?'bad':''}">${icon('health',22)}<strong>${pct(g.health)}</strong>${stat(g.health)}${stat(g.stamina/g.staminaLimit*100)}</div>`+
       needs.map(([k,i])=>`<div class="need ${g[k]<26?'bad':''}">${icon(i,20)}<i><b style="width:${pct(g[k])}%"></b></i></div>`).join(''))
     update('hotbar',g.driving?`<div class="action">${icon('car')} ${Math.round(g.speed*3.6)} km/h &nbsp; ${icon('fuel')} ${pct(g.vehicles[g.driving].fuel)}% &nbsp; ${icon('craft')} ${pct(g.vehicles[g.driving].hp)}%</div>`:
-      hotkeys.map((k,i)=>`<span class="slot ${i===4&&g.torch?'active':''}" style="opacity:${i!==4&&!g.bag[k]?'.48':'1'}"><b>${i+1}</b>${stamp(k)}<em>${i===4?pct(g.charge)+'%':g.bag[k]||'0'}</em></span>`).join('')+(g.bag.pulse?`<span class="slot ${g.equip.pulse?'active':''}"><b>X</b>${stamp('spark')}<em>${g.bag.spark||0}</em></span>`:''))
+      hotkeys.map((k,i)=>`<span class="slot ${i===4&&g.torch?'active':''}" style="opacity:${i!==4&&!g.bag[k]?'.48':'1'}"><b>${i+1}</b>${stamp(k)}<em>${i===4?pct(g.charge)+'%':g.bag[k]||'0'}</em></span>`).join('')+kitBar(g))
     $('reticle').className=combatSight(g)
     update('hints',settings.hints?helpKeys(g):'')
     update('context',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?'Crouched':'',g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · R to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))

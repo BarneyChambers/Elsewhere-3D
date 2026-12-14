@@ -204,7 +204,7 @@ export class FightPose{
       const swing=b&&(b.shove||side===a.move.hand)
       const front=side>0
       const intensity=swing?b.drive:0
-      const raised=g.focus&&!g.equip.pulse
+      const raised=g.focus&&!g.equip.gun
       const rest=local(side*(raised?.136:.169),raised?-.021:front?-.071:-.103,front?.271:.173).add(head)
       const current=pos(hand),goal=current.clone()
       if(swing){

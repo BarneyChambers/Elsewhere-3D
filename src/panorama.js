@@ -1,4 +1,5 @@
 import earcut from 'earcut'
+import {waterHeight,waterProfiles} from './basins.js'
 import {halfSpan,canopy,addCrowns,roofTone,survey} from './aerial.js'
 import {centerBox,hash,roofHeight,dist2,centroid,clamp,mix,scale} from './geo.js'
 
@@ -24,8 +25,8 @@ export function panoramaOrigin(p){return p.map(v=>Math.round(v/256)*256)}
 export function needsPanorama(origin,p){
   return !origin||Math.abs(origin[0]-p[0])>222||Math.abs(origin[1]-p[1])>222
 }
-function cell(v){
-  let lo=0,hi=size-1
+function cell(v,axis){
+  let lo=0,hi=axis.length-1
   while(hi-lo>1){
     const mid=(lo+hi)>>1
     if(v<axis[mid])hi=mid
@@ -33,10 +34,34 @@ function cell(v){
   }
   return [lo,clamp((v-axis[lo])/(axis[hi]-axis[lo]))]
 }
+// Insert shore samples in both axes. Continuous rows avoid cracks, while
+// all extra samples interpolate the original lattice (no extra generator
+// calls for the distant slopes). A narrow bank can never tilt a lake.
+function shorelineAxis(plans,offset,k,res){
+  const knots=new Set(axis)
+  if(res)for(let x=-480;x<=480;x+=16)knots.add(x)
+  for(const {box,level} of plans){
+    const a=box[k]-offset-68,b=box[k+2]-offset+68
+    const stride=!res||level===0?32:b-a<330?4:b-a<960?8:16
+    const start=Math.max(-1664,Math.floor(a/stride)*stride)
+    const end=Math.min(1664,Math.ceil(b/stride)*stride)
+    for(let x=start;x<=end;x+=stride)knots.add(x)
+  }
+  const row=Array.from(knots).sort((a,b)=>a-b)
+  return {row,points:row.map((v,i)=>{
+    const [index,t]=cell(v,axis)
+    const span=Math.max(v-(row[i-1]??v),(row[i+1]??v)-v)
+    return {v,index,t,span}
+  })}
+}
 export function panorama(land,origin,res=0){
   const pos=[],colour=[],indices=[]
   const [x0,z0]=origin,r=land.relief
   const cache=land.horizonSamples??=new Map()
+  const fs=land.w.query(centerBox(origin,res?halfSpan:1190),res?16:14)
+  const profiles=waterProfiles(r,fs)
+  const xs=shorelineAxis(profiles,x0,0,res),zs=shorelineAxis(profiles,z0,1,res),stride=xs.row.length
+  const coarse=new Array(size*size)
   function vertex(x,y,z,c,kind){
     colour.push(c>>16,(c>>8)&255,c&255,kind)
     pos.push(x,y,z)
@@ -54,17 +79,25 @@ export function panorama(land,origin,res=0){
       if(cache.size>=31000)cache.delete(cache.keys().next().value)
       cache.set(key,sample)
     }
-    // Match the street surface where detailed sectors meet this mesh.
-    const close=res&&Math.max(Math.abs(axis[i]),Math.abs(axis[j]))<=608
-    const a=vertex(axis[i],(close?r.height(x,z):sample.h)-.65,axis[j],sample.c,sample.water?1:0)
-    if(i&&j)indices.push(a-size-1,a-1,a-size,a-1,a,a-size)
+    coarse[i+j*size]=sample
+  }
+  for(let j=0;j<zs.row.length;j++)for(let i=0;i<stride;i++){
+    const a=xs.points[i],b=zs.points[j],x=x0+a.v,z=z0+b.v
+    const u=a.index+b.index*size
+    const primary=coarse[u+(a.t>.5?1:0)+(b.t>.5?size:0)]
+    const close=res&&Math.max(Math.abs(a.v),Math.abs(b.v))<=608
+    const mid=close?r.height(x,z):mix(mix(coarse[u].h,coarse[u+1].h,a.t),
+      mix(coarse[u+size].h,coarse[u+size+1].h,a.t),b.t)
+    const h=profiles.length?waterHeight(profiles,x,z,mid,Math.hypot(a.span,b.span)+.17):mid
+    const k=vertex(a.v,h-(res?0:.65),b.v,primary.c,primary.water?1:0)
+    if(i&&j)indices.push(k-stride-1,k-1,k-stride,k-1,k,k-stride)
   }
   function elevation(p){
-    const [i,a]=cell(p[0]-x0),[j,b]=cell(p[1]-z0)
-    const k=(i+j*size)*3+1,u=k+3*size
-    return mix(mix(pos[k],pos[k+3],a),mix(pos[u],pos[u+3],a),b)
+    const [i,a]=cell(p[0]-x0,xs.row),[j,b]=cell(p[1]-z0,zs.row)
+    const k=(i+j*stride)*3+1,u=k+3*stride
+    return a+b<=1?pos[k]+a*(pos[k+3]-pos[k])+b*(pos[u]-pos[k]):
+      pos[u+3]+(1-a)*(pos[u]-pos[u+3])+(1-b)*(pos[k+3]-pos[u+3])
   }
-  const fs=land.w.query(centerBox(origin,res?halfSpan:1190),res?16:14)
   const trees=res?canopy(land,fs,origin,res>1024?768:544):[]
   const sheet=res?survey(land,fs,origin,res,trees):null
   if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)

@@ -61,7 +61,7 @@ export class Melee{
   // key is polled at the next hand-off and never enqueues a phantom swing.
   update(g,input,dt){
     if(g.dead||g.flight||g.swimming||g.air||g.evading||g.vault||g.seat||g.driving||g.board||
-       g.equip.pulse||g.cooldown>0||input.jump||((g.climbing||g.interaction)&&!input.hit)){
+       g.equip.gun||g.cooldown>0||input.jump||((g.climbing||g.interaction)&&!input.hit)){
       if(this.active||this.readyUntil||this.queue||this.guardSince!==null||this.held)this.reset(g)
       return
     }
@@ -105,7 +105,7 @@ export class Melee{
     }
   }
   start(g,shove=false,start=g.time){
-    if(this.active||g.attack>0||g.stagger>.194||g.equip.pulse||g.cooldown>0||
+    if(this.active||g.attack>0||g.stagger>.194||g.equip.gun||g.cooldown>0||
        g.dead||g.flight||g.air||g.swimming||g.evading||g.vault||g.seat||g.driving||g.board)return
     if(g.time>this.linkUntil)this.index=0
     const kind=shove?'shove':this.counter?'counter':chain[this.index]
@@ -176,7 +176,7 @@ export class Melee{
     g.horde.hear(g.p,shove||sweep?16:11)
   }
   block(g,z){
-    if(!g.focus||this.guardSince===null||g.stagger||g.equip.pulse||g.attack>.18||
+    if(!g.focus||this.guardSince===null||g.stagger||g.equip.gun||g.attack>.18||
        dot(unit(sub(z.p,g.p)),facing(g.camYaw))<.352)return false
     const age=g.time-this.guardSince
     if(age<.044)return false

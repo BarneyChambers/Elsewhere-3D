@@ -1,3 +1,4 @@
+import {gunIds} from './field-kit.js'
 import {stamp} from './inventory-art.js'
 import {conversation,crewTab} from './contact.js'
 import {profile} from './company.js'
@@ -25,7 +26,7 @@ const displayBag=(bag,code)=>Object.keys(bag).filter(k=>items[k]).map(k=>
   `<button class="item" data-do="${code}:${k}">${stamp(k)}<span>${esc(items[k].name)}</span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>`).join('')||'<p class="note">Empty</p>'
 const guideEntries=[
  ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Sprint','Shift'],['Crouch','C'],['Jump / vault a low barrier','Space'],['Interact / enter car','E'],
- ['Strike / pulse','Click / T'],['Chain strikes','Tap or hold T'],['Shove','Shift + click / Middle'],['Guard / focus','Right mouse / Y'],['Dodge while guarding','Direction + Space'],['Dodge','Double-tap direction'],['Switch hands / pulse gun','X'],['Change shoulder','V'],['Torch / headlights','F'],['Call out / horn','Q'],['Vehicle boot','O'],
+ ['Attack','Click / T'],['Chain strikes','Tap or hold T'],['Shove','Shift + click / Middle'],['Guard / focus','Right mouse / Y'],['Dodge while guarding','Direction + Space'],['Dodge','Double-tap direction'],['Hands / last gun','X'],['Courier / Warden / Grouse','6 / 7 / 8'],['Change shoulder','V'],['Torch / headlights','F'],['Call out / horn','Q'],['Vehicle boot','O'],
  ['Use lure','G'],['Bandage','R'],['Quick use','1 – 5'],['Backpack','Tab / I'],['Craft / build','B'],['Journal','J'],
  ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Noclip / land','U'],['Fly up / down','Space / C'],['Fly fast / slow','Shift / Z'],['Flight speed','Scroll or + / −'],['Level flight','R'],['Return to takeoff','Home'],['Copy flight link','V'],['Toggle HUD','H'],['Show FPS','P'],['Brake','Space in car']
 ]
@@ -49,6 +50,7 @@ function renderPack(app,g){
   const usable=it&&(it.group!=='Supplies'||['cell','radio','book','token','lure','fuel','line','empty','rag'].includes(selected))
   const info=it?`<div class="itemInfo">${stamp(it.id,it.icon)}<h3>${esc(it.name)}</h3><p>${esc(it.note)}</p>
     <div class="tiny muted" style="margin-top:16px">${(it.weight*g.bag[selected]).toFixed(2)} kg  /  ${it.group}</div>
+    ${it.slot==='gun'?row('Quick slot','<b>'+(gunIds.indexOf(selected)+6)+'</b>')+row('Ammo','<b>'+(g.bag.ammo||0)+'</b>'):''}
     ${it.food?row('Food','<b>+'+it.food+'</b>'):''}${it.water?row('Water','<b>'+(it.water>0?'+':'')+it.water+'</b>'):''}
     ${it.perish?row('Spoils in','<b>'+Math.max(0,Math.ceil((g.perishable[selected]-g.clock)/60))+' h</b>'):''}
     ${actions(usable?button('use:'+selected,cmd,'check','primary'):'',button('drop:'+selected,'Drop','load'))}</div>`:''
@@ -130,6 +132,7 @@ export function panel(app){
         ${hr}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
         <p class="note" id="spawnNote">${app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+app.point.map(n=>n.toFixed(1)).join(', ')+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start on a random street in a settlement generated from this seed.'}</p>
+        <label class="testKit"><input id="testKit" type="checkbox" ${app.testKit?'checked':''}> Start with all three guns <span>Playtest</span></label>
         ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':'Each survivor has a separate autosave under Saved games.')+'</p>':''}
         ${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}</div></div>`
       break

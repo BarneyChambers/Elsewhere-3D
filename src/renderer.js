@@ -3,7 +3,7 @@ import {T,Batch} from './mesh.js'
 import {inWell,stairCamera} from './stairs.js'
 import {roomBatch} from './interior.js'
 import {geometry} from './actors.js'
-import {PulseFX} from './pulse.js'
+import {FieldProps} from './field-props.js'
 import {Impact,contactKick} from './impact.js'
 import {companionPose} from './partner.js'
 import {Survivor,outfits} from './survivor.js'
@@ -135,6 +135,7 @@ export class View {
       vertexShader:GLSL.skyVertex,fragmentShader:GLSL.skyFragment,uniforms:this.uniforms,side:THREE.BackSide,depthWrite:false
     }))
     this.backdrop=U(0)
+    this.uniforms.detailFade=U(0)
     this.skylineMaterial=new THREE.ShaderMaterial({
       uniforms:{...this.uniforms,backdrop:this.backdrop,chart:U(null),sheetSpan:U(1)},vertexShader:GLSL.horizonVertex,
       fragmentShader:GLSL.horizonFragment,side:THREE.DoubleSide
@@ -157,7 +158,7 @@ export class View {
     this.fleet=new Fleet()
     this.gear=new Gear()
     this.scenery=new Scenery()
-    this.pulse=new PulseFX(this)
+    this.props=new FieldProps(this)
     this.impact=new Impact(this)
     this.doorGeo=[makeDoor(false,0x7e6853),makeDoor(false,0x435751),makeDoor(true,0x576061)]
     this.interiors=new Map()
@@ -401,6 +402,7 @@ export class View {
     this.particles.geometry.setDrawRange(0,2*(216+Math.ceil(showers*[953,2185,3240][q])))
     u.flight.value=g.flight?(this.skylineMaterial.uniforms.chart.value?2:1):0
     u.loadedSectors.value=0
+    u.detailFade.value=this.skylineMaterial.uniforms.chart.value&&(q>0||g.flight)?this.backdrop.value:0
     u.shift.value.set(origin[0]%1024,origin[1]%1024)
     if(this.skyline){
       this.skyline.visible=q>0||!!g.flight
@@ -415,7 +417,7 @@ export class View {
       const d2=distX*distX+distZ*distZ
       t.group.position.set(x,0,z)
       t.group.visible=d2<(u.drawLimit.value+19)**2
-      if(g.flight&&t.group.visible){
+      if(t.group.visible&&u.detailFade.value>0){
         const i=x/SIZE+2,j=z/SIZE+2
         if(i>=0&&i<=4&&j>=0&&j<=4)u.loadedSectors.value|=1<<(i+5*j)
       }
@@ -511,7 +513,7 @@ export class View {
       return
     }
     const moving=g.speed>.1,driving=!!g.driving,room=g.room
-    const closeGuard=!g.equip.pulse&&(g.horde.nearest<4.7||g.melee.readyUntil>g.time)
+    const closeGuard=!g.equip.gun&&(g.horde.nearest<4.7||g.melee.readyUntil>g.time)
     const focus=this.screen.focus.value=g.photo?0:decay(this.screen.focus.value,g.focus?(closeGuard?.476:1):0,13,dt)
     const close=driving||room||g.focus?0:clamp(((g.horde.pressure||0)-3)/14)
     this.pressure=decay(this.pressure,close,close>this.pressure?3.3:1.87,dt)
@@ -614,7 +616,7 @@ export class View {
     this.sync(g,dt)
     this.camera(g,dt)
     this.gear.sync(this,g)
-    this.pulse.update(this,g)
+    this.props.update(this,g)
     this.impact.update(this,g)
     this.atmosphere(g)
     this.traces.draw(this,g)

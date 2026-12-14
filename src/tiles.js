@@ -1,6 +1,7 @@
 import {Batch,T} from './mesh.js'
 import {shoreMask} from './shore.js'
 import {gathering} from './outbreak.js'
+import {localProfiles,waterProfiles,bankReach} from './basins.js'
 import {Relief} from './relief.js'
 import {building} from './buildings.js'
 import {paint} from './ground.js'
@@ -70,7 +71,7 @@ export function mapRecords(fs,box){
   return items
 }
 class Sector {
-  constructor(w,relief,i,j,fs){
+  constructor(w,relief,i,j,{fs,profiles}){
     this.origin=[i*SIZE,j*SIZE];this.box=centerBox(this.origin,HALF)
     this.key=tileKey(i,j)
     this.seed=w.s
@@ -80,7 +81,8 @@ class Sector {
     const sample=pad(this.box,48)
     this.fs=fs.filter(f=>hits(f.box,sample))
     this.ids=new Map(this.fs.map(f=>[f.id,f]))
-    this.heights=relief.grid(this.origin,this.fs,this.ids)
+    this.profiles=localProfiles(profiles,sample)
+    this.heights=relief.grid(this.origin,this.fs,this.ids,this.profiles)
     this.entrances=this.fs.filter(f=>f.tags.entrance)
     this.pois=this.fs.filter(f=>f.kind==='point'&&(f.tags.shop||f.tags.amenity||f.tags.tourism))
     this.tracks=this.fs.filter(f=>f.kind==='line'&&f.tags.railway==='rail'&&!f.tags.tunnel)
@@ -91,7 +93,7 @@ class Sector {
     for(const name of ['solids','rooms','doors','containers','fixtures','labels','lights','shadows','spawns','vehicles','wrecks','scenery'])this[name]=[]
   }
   h(p){
-    return inside(p,this.box)?surface(this.heights,this.origin,...p):this.relief.height(...p)
+    return inside(p,this.box)?surface(this.heights,this.origin,...p):this.relief.height(...p,this.profiles)
   }
   owns(p){return tileAt(p)===this.key}
   solid(a,b,y,h,door=null,r=.055){
@@ -152,13 +154,14 @@ export class Land {
     this.regions=new Map()
   }
   generate(i,j,detail=1024){
-    // Nearby tiles share a zoom-19 query with a 56 m halo. Main-thread work is
+    // Nearby tiles share a zoom-19 query with a halo for lake banks. Main-thread work is
     // limited to buffer upload and indexing, independent of settlement planning.
     const a=Math.floor((i+1)/3),b=Math.floor((j+1)/3),key=tileKey(a,b)
     if(!this.regions.has(key)){
       if(this.regions.size>=9)this.regions.delete(this.regions.keys().next().value)
-      const bounds=centerBox([a*3*SIZE,b*3*SIZE],SIZE*1.5+56)
-      this.regions.set(key,this.w.query(bounds,19))
+      const bounds=centerBox([a*3*SIZE,b*3*SIZE],SIZE*1.5+56+bankReach)
+      const fs=this.w.query(bounds,19)
+      this.regions.set(key,{fs,profiles:waterProfiles(this.relief,fs)})
     }
     return new Sector(this.w,this.relief,i,j,this.regions.get(key)).build(detail)
   }

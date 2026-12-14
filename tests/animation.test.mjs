@@ -7,7 +7,6 @@ import {cabins} from '../src/cabin.js'
 import {onStair,stairHeight} from '../src/stairs.js'
 import {carDoors} from '../src/boarding.js'
 import {carRotation} from '../src/driver.js'
-import {cuffSocket} from '../src/pulse.js'
 import {Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Survivor,outfits} from '../src/survivor.js'
@@ -350,17 +349,18 @@ for(const name of Object.keys(outfits)){
     assert.equal(skin.count,actor.mesh.geometry.getAttribute('position').count)
     assert(skin.array.every(n=>Number.isFinite(n)&&n>=0&&n<=1))
     for(let part=0;part<4;part++)assert(skin.array.some((v,i)=>i%4===part&&v>.8))
-    const local=cuffSocket(actor)
-    g.equip={body:'vest',hands:'gloves',feet:'boots',back:'pack',pulse:'pulse'}
+    g.equip={body:'vest',hands:'gloves',feet:'boots',back:'pack',gun:'warden'}
     assert(actor.mesh.skeleton.bones.some(b=>b.name==='Spine01'))
     for(let i=0;i<149;i++){
       g.focus=i>84
       pose(actor,g,{w:i<85,run:true,a:i>85},i)
       actor.root.updateMatrixWorld(true)
-      const wrist=actor.hand.getWorldPosition(new Vector3())
-      const p=new Vector3().applyMatrix4(local).applyMatrix4(actor.elbow.matrixWorld)
-      const distance=wrist.distanceTo(p)
-      assert(distance>.047&&distance<.08,'cuff fitted at '+distance)
+      const poseData=actor.fieldPose
+      assert(poseData.show)
+      const palm=actor.driver.arms[1],joint=palm.hand
+      const p=joint.getWorldPosition(new Vector3()).add(palm.palm.clone().applyQuaternion(joint.getWorldQuaternion(new Quaternion())))
+      const distance=p.distanceTo(poseData.position)
+      assert(distance<.002,'held prop lost contact with animated hand by '+distance)
       assert.deepEqual(actor.worn.toArray().slice(0,3),[1,1,1])
     }
   })

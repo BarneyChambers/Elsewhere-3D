@@ -9,7 +9,7 @@ const strength=e=>force[e.kind]*(e.down?1.14:1)
 // A miss, a paused photo and the reduced-motion option have no impulse.
 export function contactKick(g,cam){
   const hit=g.melee?.event
-  if(!hit||g.photo||g.dead||g.driving||g.equip.pulse)return
+  if(!hit||g.photo||g.dead||g.driving||g.equip.gun)return
   const t=g.time-hit.at
   if(t<0||t>.25)return
   const amp=strength(hit)*Math.exp(-20*t)*Math.sin(59*t)*(defense(hit)?-1:1)

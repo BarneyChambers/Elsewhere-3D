@@ -144,7 +144,11 @@ export function paint(tile,res=1024) {
   const ctx=canvas.getContext('2d',{alpha:false})
   const {origin:o,fs}=tile
   ctx.setTransform(res/SIZE,0,0,res/SIZE,res/2,res/2)
-  ctx.fillStyle=groundColor(biome[tile.env.biome]??grass)
+  const surface=biome[tile.env.biome]??grass
+  // A shore tile can have its centre on the water. Only its mapped rings
+  // are wet. Leave the adjacent bank and holes dry, even on this side.
+  const shoreline=surface===sea&&fs.some(f=>f.kind==='area'&&water(f.tags))
+  ctx.fillStyle=groundColor(shoreline?grass:surface)
   ctx.fillRect(-HALF-1,-HALF-1,SIZE+2,SIZE+2)
   ctx.lineCap='round';ctx.lineJoin='round'
   const sorted=fs.filter(f=>f.kind!=='point'&&!f.tags.building).sort((a,b)=>layer(a)-layer(b))

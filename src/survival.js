@@ -40,7 +40,11 @@ export class Survival {
     if(!items[id])return false
     if(n>0&&this.load+items[id].weight*n>this.capacity+.00001)return false
     change(this.bag,id,n)
-    if(!this.bag[id])delete this.perishable[id]
+    if(!this.bag[id]){
+      delete this.perishable[id]
+      const slot=items[id].slot
+      if(slot&&this.equip[slot]===id)delete this.equip[slot]
+    }
     else if(items[id].perish&&!this.perishable[id])this.perishable[id]=start+items[id].perish
     return true
   }
@@ -66,6 +70,7 @@ export class Survival {
       this.bleed=Math.max(0,this.bleed-(it.bleed||0));this.illness=Math.max(0,this.illness-(it.illness||0))
       this.train('care',2);this.sound('bandage')
     }else if(it.slot){
+      if(it.slot==='gun'){this.lastGun=id;this.shotFX=null}
       if(this.equip[it.slot]===id){delete this.equip[it.slot];this.message('Removed '+it.name)}
       else{this.equip[it.slot]=id;this.message('Equipped '+it.name)}
       this.sound('pack');return true
@@ -127,7 +132,6 @@ export class Survival {
     if(this.load-weight(r.cost)+items[r.id].weight*r.n>this.capacity+.0001){this.message('Make room in your pack');return false}
     for(const [k,n] of Object.entries(r.cost)){
       this.give(k,-n)
-      if(!this.bag[k]&&items[k].slot)delete this.equip[items[k].slot]
     }
     this.give(r.id,r.n)
     this.stats.crafted++;this.train(r.skill,4);this.sound('craft')
@@ -147,7 +151,6 @@ export class Survival {
   }
   drop(id,n=1){
     if((this.bag[id]||0)<n)return
-    if(this.bag[id]===n&&items[id].slot)delete this.equip[items[id].slot]
     this.give(id,-n);this.addDrop(this.p,'dropped',null,{[id]:n})
     this.message('Dropped '+items[id].name)
   }
@@ -156,7 +159,7 @@ export class Survival {
       this.cache[f.id]=contents(f.id,f.kind,this.seedInt,this.skill('forage'))
       if(f.id===this.mission?.cache){
         change(this.cache[f.id],'fuse',1);change(this.cache[f.id],'cell',1)
-        this.cache[f.id].pulse=1;change(this.cache[f.id],'spark',28)
+        this.cache[f.id].warden=1;change(this.cache[f.id],'ammo',28)
       }
       this.stats.searched++
       if(['woodland','berry','crops'].includes(f.kind))this.train('forage',2)
@@ -171,12 +174,11 @@ export class Survival {
     if(deposit&&f.capacity)n=Math.min(n,Math.floor((f.capacity+.00001-weight(container))/items[id].weight))
     if(!deposit)n=Math.min(n,Math.floor((this.capacity+.00001-this.load)/items[id].weight))
     if(n<=0){this.message(deposit?(f.companion?'Their pack is full':'Vehicle storage full'):'Backpack full');return 0}
-    if(deposit&&n===this.bag[id]&&items[id].slot)delete this.equip[items[id].slot]
     if(!this.give(id,deposit?-n:n))return 0
     change(container,id,deposit?n:-n)
     this.sound('take')
     this.message((deposit?'Stowed ':'+ ')+n+' '+items[id].name)
-    if(id==='pulse'&&!deposit&&!this.equip.pulse)this.use(id)
+    if(items[id].slot==='gun'&&!deposit&&!this.equip.gun)this.use(id)
     this.checkMission();return n
   }
   build(id){

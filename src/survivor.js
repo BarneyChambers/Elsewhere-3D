@@ -1,3 +1,4 @@
+import {FieldPose} from './field-pose.js'
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {seatedPose} from './seating.js'
@@ -102,12 +103,7 @@ export class Survivor{
     this.hand=root.getObjectByName('LeftHand')
     this.elbow=root.getObjectByName('LeftForeArm')
     this.lowerBack=root.getObjectByName('Spine02')
-    this.arc=['Spell_Simple_Idle_Loop','Spell_Simple_Shoot'].map(name=>{
-      const clip=this.clips[name]
-      const rotation=t=>({bone:root.getObjectByName(t.name.split('.')[0]),sample:t.createInterpolant()})
-      return {duration:clip.duration,hips:rotation(clip.tracks.find(t=>t.name==='Hips.quaternion')),
-        rotations:clip.tracks.filter(t=>t.name.endsWith('.quaternion')&&!/Hips|Leg|Foot|Toe/.test(t.name)).map(rotation)}
-    })
+    this.fieldPose=new FieldPose(this)
     this.grip=new Grip(this)
     this.driver=new Driver(this)
     this.fight=new FightPose(this)
@@ -127,7 +123,7 @@ export class Survivor{
     this.lastYaw=null;this.raise=0;this.lean=0;this.look=0;this.tilt=0;this.motion=null
     this.relaxed=this.talk=this.fold=this.foldTime=this.brace=0;this.grip.enabled=false
     this.bend.set(.34,.36);this.swing.reset();this.fight.reset()
-    this.arcMix=0;this.back=0;this.goLeft=0;this.goRight=0
+    this.fieldPose.reset();this.back=0;this.goLeft=0;this.goRight=0
     this.previousHit=0;this.strike='Punch_Jab';this.lastInteraction=null
   }
   restore(){
@@ -283,33 +279,16 @@ export class Survivor{
     for(const [bone,q] of this.restorable)q.copy(bone.quaternion)
     this.poseSaved=true
     if(g.driving||g.board){
-      this.grip.enabled=false;this.gripWeight.value=this.arcMix=0
+      this.grip.enabled=false;this.gripWeight.value=0;this.fieldPose.reset()
       this.driver.fit(this,g,dt)
       return
     }
-    const emitting=!g.dead&&!g.vault&&g.equip.pulse&&(g.focus||g.cooldown>0)&&!g.evading
-    this.arcMix=decay(this.arcMix,emitting&&!g.swimming&&!g.stagger?1:0,emitting?22:11,dt)
-    if(this.arcMix>.001){
-      const shot=g.cooldown>0
-      const clip=this.arc[shot?1:0]
-      const at=shot?(1-g.cooldown/.43)*clip.duration:this.time%clip.duration
-      const sample=new THREE.Quaternion()
-      const base=this.hips.quaternion.clone().invert().multiply(sample.fromArray(clip.hips.sample.evaluate(at)))
-      // Apply the source hip rotation to the lower spine instead of the
-      // animated legs, preserving foot contacts during an upper-body action.
-      for(const {bone,sample:curve} of clip.rotations){
-        if(!bone)continue
-        sample.fromArray(curve.evaluate(at))
-        if(bone===this.lowerBack)sample.premultiply(base)
-        bone.quaternion.slerp(sample,this.arcMix)
-      }
-      this.chest.rotateX(clamp(g.pitch,-.64,.8)*this.arcMix*.61)
-    }
+    const carrying=this.fieldPose.layer(this,g,dt)
     // Small grounded offsets, reactive torso and gaze. Actions remain on the
     // same skeleton, so changing direction never swaps out a rendered model.
     this.grip.enabled=false;this.gripWeight.value=0
     if(g.dead)return
-    const ready=!g.seat&&!g.air&&!g.swimming&&!g.evading&&!g.vault&&!this.motion&&g.attack<=0&&g.stagger<=0&&!emitting
+    const ready=!g.seat&&!g.air&&!g.swimming&&!g.evading&&!g.vault&&!this.motion&&g.attack<=0&&g.stagger<=0&&!carrying
     const nearby=clamp((4.54-(g.horde.nearest??Infinity))/3.52)
     const attacking=g.melee?.active,held=g.melee?smooth((g.melee.readyUntil-g.time)/.414):0
     const alert=ready?Math.max(g.focus?1:held,nearby*.898)*(1-.78*this.sprint):0
@@ -326,7 +305,7 @@ export class Survivor{
       .326+.116*this.relaxed+.32*this.jog+.139*this.sprint+.07*this.crouch
     const fist=attacking?.kind==='shove'?.13:Math.max(curl,this.brace,clamp((6-g.degrees)/16)*.43)
     const swing=attacking?0:Math.sin(this.phase)*this.move*.081
-    this.bend.set(decay(this.bend.x,clamp(fist+swing-this.arcMix*.26),attacking?34:18,dt),
+    this.bend.set(decay(this.bend.x,clamp(fist+swing),attacking?34:18,dt),
       decay(this.bend.y,clamp(fist-swing),attacking?34:18,dt))
     const accel=(this.speed-this.lastSpeed)/Math.max(dt,.0001)
     this.lastSpeed=this.speed
@@ -390,11 +369,12 @@ export class Survivor{
     this.swing.relax(this,this.relaxed)
     this.fight.fit(this,g)
     this.feet.step(g,this,dt)
-    const arms=ready?(1-this.talk)*(1-this.fold)*(1-this.brace)*(1-this.arcMix)*(1-this.crouch):0
+    const arms=ready?(1-this.talk)*(1-this.fold)*(1-this.brace)*(1-this.fieldPose.blend)*(1-this.crouch):0
     this.swing.fit(this,arms,dt)
     this.fight.hands(this,g)
-    if(g.interaction?.weight>.0001&&!active&&!emitting)this.grip.touch(this,g)
-    if(this.motion?.name==='Consume'&&!active&&!emitting){
+    this.fieldPose.fit(this,g)
+    if(g.interaction?.weight>.0001&&!active&&!carrying)this.grip.touch(this,g)
+    if(this.motion?.name==='Consume'&&!active&&!carrying){
       this.grip.update(this,this.motion,(this.time-this.motion.start)/this.motion.length)
     }
   }

@@ -1,3 +1,4 @@
+import {switchGun} from './field-kit.js'
 import {Fitting} from './fitting.js'
 import {Photo} from './photo.js'
 import {View} from './renderer.js'
@@ -35,7 +36,7 @@ class App{
     this.prepareSaves(this.saved)
     this.panelId='';this.game=null;this.playing=false;this.loading=false
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
-    this.input=input();this.keys=new Set();this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
+    this.input=input();this.keys=new Set();this.testKit=true;this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
     this.metrics={fps:0};this.last=0;this.frames=0;this.elapsed=0;this.prev=0;this.frame=0;this.lockTime=0
     this.fitting=new Fitting()
     this.events();this.home()
@@ -90,7 +91,7 @@ class App{
     this.view??=new View(canvas,this.settings)
     await this.view.init(outfit,companion)
   }
-  async start({seed,nonce,mode='survival',point=null,saved,benchmark=false}){
+  async start({seed,nonce,mode='survival',point=null,saved,benchmark=false,testKit=this.testKit}){
     if(this.loading)return
     this.endSurvey()
     this.fitting.clear()
@@ -108,7 +109,7 @@ class App{
       loading(start.town,.21,'Building streets and terrain…')
       await setup
       this.view.reset()
-      const g=this.game=new Game(start,{mode,nonce,saved,benchmark,outfit})
+      const g=this.game=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit})
       this.configure(g)
       const flyTo=!saved&&point&&point===this.link?.point&&seed===this.link.seed?this.link.view:null
       this.link=null
@@ -216,8 +217,9 @@ class App{
       // Fill the playable sector ring before spending worker time on the horizon.
       const here=panoramaOrigin(g.p)
       if(this.skippedHorizon===here.join(','))return
-      this.panoramaTask=world.ask('panorama',{origin:here}).then(d=>{
+      this.panoramaTask=world.ask('panorama',{origin:here,res:this.settings.quality>0?1024:0}).then(d=>{
         if(this.game===g&&space===g.space&&!this.survey?.last)this.view.setPanorama(d)
+        else d.sheet?.close()
       }).catch(err=>{
         if(space!==g.space||world!==this.world)return
         this.skippedHorizon=here.join(',')
@@ -369,7 +371,7 @@ class App{
       this.seed=randomSeed();this.point=null;this.mode='survival';this.show('new')
     }else if(cmd==='begin'||cmd==='retry'){
       const seed=cmd==='retry'?g.seed:$('seed').value.trim().slice(0,80)||randomSeed()
-      await this.start({seed,mode:cmd==='retry'?g.mode:this.mode,nonce:crypto.getRandomValues(new Uint32Array(1))[0],point:cmd==='retry'?null:this.point})
+      await this.start({seed,testKit:cmd==='retry'?g.testKit:this.testKit,mode:cmd==='retry'?g.mode:this.mode,nonce:crypto.getRandomValues(new Uint32Array(1))[0],point:cmd==='retry'?null:this.point})
     }else if(cmd==='saves')await this.showSaves()
     else if(cmd==='archive')await this.export(await this.savedRun(+k))
     else if(cmd==='continue'||cmd==='loadRun'){
@@ -470,6 +472,7 @@ class App{
     document.addEventListener('input',e=>{
       const el=e.target,k=el.dataset.option
       if(k){this.settings[k]=el.type==='checkbox'?el.checked:Number(el.value);this.options();if($('n-'+k))$('n-'+k).textContent=el.value}
+      if(el.id==='testKit')this.testKit=el.checked
       if(el.id==='seed'){
         const link=readLocation(el.value)
         if(link){
@@ -579,7 +582,7 @@ class App{
       if(key==='KeyO')g.boot()
       if(key==='KeyG')g.use('lure')
       if(key==='KeyT')this.input.tap=true
-      if(key==='KeyX'&&!g.driving&&!g.use('pulse'))g.message('Find a pulse gun in the relay supplies')
+      if(key==='KeyX'||/^Digit[6-8]$/.test(key))switchGun(g,key)
       if(key==='KeyR')g.use(g.bag.bandage?'bandage':g.bag.wrap?'wrap':'kit')
       if(/^Digit[1-4]$/.test(key))g.use(hotkeys[+key.slice(-1)-1])
       if(key==='KeyL')this.cmd('inspect').catch(e=>this.error(e))
@@ -606,7 +609,7 @@ class App{
         else if(this.benchmark&&!this.benchmark.clicked)this.benchmark.clicked=true
         else this.input.maybeTap=true
       }
-      if(e.button===1&&!this.game.flight&&!this.game.equip.pulse){e.preventDefault();this.input.shove=true}
+      if(e.button===1&&!this.game.flight&&!this.game.equip.gun){e.preventDefault();this.input.shove=true}
       if(e.button===2&&!this.game.flight)this.game.focus=true
     }
     addEventListener('mouseup',e=>{

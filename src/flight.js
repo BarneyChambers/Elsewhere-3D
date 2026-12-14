@@ -19,7 +19,7 @@ export function recall(g){
   g.message('Returned to takeoff',2)
 }
 function resetMovement(g){
-  g.interaction=g.seat=g.board=g.evading=g.climbing=g.vault=g.pulseEffect=g.gesture=null
+  g.interaction=g.seat=g.board=g.evading=g.climbing=g.vault=g.shotFX=g.gesture=null
   g.melee.reset(g)
   g.crouch=g.air=g.swimming=g.focus=g.sprint=g.vaultHint=false
   g.velocity=[0,0];g.immersion=g.attack=g.cooldown=g.vertical=g.speed=g.stagger=0

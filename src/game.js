@@ -1,3 +1,4 @@
+import {grantKit,upgradeKit} from './field-kit.js'
 import {fly,eye} from './flight.js'
 import {Melee} from './combat.js'
 import {arriveTogether,canTalk,companionGoal,findCompany,together} from './company.js'
@@ -20,14 +21,15 @@ import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDis
 
 const models=['Sedan','Estate','Cargo van','Pickup']
 const bootLimit=[28,47,86,72]
-const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills perishable bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles driving doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode testKit lastGun town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills perishable bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles driving doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
-  constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker'}={}){
+  constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true}={}){
     super()
     this.space=new Space();this.enemies=[];this.horde=new Horde(this)
     this.seed=start.seed;this.nonce=nonce;this.seedInt=hash(this.seed);this.mode=mode
     this.outfit=saved?.outfit||outfit
+    this.testKit=!saved&&!benchmark&&testKit
     this.town=start.town;this.centre=start.centre;this.street=start.street||''
     this.p=start.p.slice();this.yaw=this.camYaw=start.yaw;this.pitch=.147
     this.skyYaw=start.yaw-.39;this.shoulder=1;this.y=0
@@ -35,22 +37,24 @@ export class Game extends Survival{
     this.swimming=false;this.immersion=this.damp=0;this.velocity=[0,0];this.vertical=0;this.air=false
     this.melee=new Melee();this.attack=0;this.stagger=0;this.stepPhase=0;this.foot=0;this.dead=false
     this.evading=this.vault=null;this.evadeAgain=0
-    this.cooldown=0;this.pulseEffect=null;this.tick=0;this.wave=0;this.benchmark=benchmark;this.navVersion=0
+    this.cooldown=0;this.shotFX=null;this.tick=0;this.wave=0;this.benchmark=benchmark;this.navVersion=0
     this.round={size:0,cleared:false,start:0,number:1}
     this.deathTime=0
     this.saveClock=0;this.vehicles={};this.doorDamage={};this.doorTimers={};this.marker=null
     this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
     if(saved){
       for(const k of fields)if(Object.hasOwn(saved,k))this[k]=saved[k]
+      upgradeKit(this)
       this.resumeFloor=saved.floor
       this.space.open=new Set(saved.open||[])
       this.enemies=(saved.enemies||[]).slice(0,MAX_INFECTED)
       for(const b of this.structures)if(b.door)this.space.blocked.add(b.door)
     }else{
       this.log('Arrived in '+this.town+'.'+(mode==='survival'?' The radio is picking up a weak signal.':''))
-      if(mode==='horde')Object.assign(this.bag,{pulse:1,spark:180,gloves:1,vest:1,bandage:5,lure:6,boots:1,soda:2})
-      if(mode==='explore')Object.assign(this.bag,{pulse:1,spark:80,pack:1,boots:1,wall:1,bedroll:1,fire:1,collector:1,wood:2,seed:1})
-      if(mode==='horde')this.equip={body:'vest',hands:'gloves',feet:'boots',...(!benchmark&&{pulse:'pulse'})}
+      if(mode==='horde')Object.assign(this.bag,{warden:1,ammo:180,gloves:1,vest:1,bandage:5,lure:6,boots:1,soda:2})
+      if(mode==='explore')Object.assign(this.bag,{warden:1,ammo:80,pack:1,boots:1,wall:1,bedroll:1,fire:1,collector:1,wood:2,seed:1})
+      if(mode==='horde')this.equip={body:'vest',hands:'gloves',feet:'boots',...(!benchmark&&{gun:'warden'})}
+      if(this.testKit)grantKit(this)
       this.clock=460+Math.floor(roll(this.seedInt,nonce)*66)
       seedClimate(this)
     }
@@ -150,7 +154,7 @@ export class Game extends Survival{
     else if(this.partner){this.partner.trail=[];this.partner.follow=false}
     if(this.driving)this.vehicles[this.driving].v=0
     this.foot=0;this.tracks.length=0
-    this.interaction=this.seat=this.evading=this.vault=null;this.air=false;this.vertical=0;this.focus=false;this.pulseEffect=this.gesture=null
+    this.interaction=this.seat=this.evading=this.vault=null;this.air=false;this.vertical=0;this.focus=false;this.shotFX=this.gesture=null
     this.melee.reset(this);this.cooldown=0
     this.town=start.town;this.street='';this.centre=start.centre
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified)delete this.vehicles[id]
@@ -170,8 +174,8 @@ export class Game extends Survival{
     this.round={size:this.horde.wave(),cleared:false,start:this.time,number:this.round.number+1}
     this.horde.count=this.round.size
     this.health=this.stamina=100;this.bleed=this.pain=this.infection=0
-    this.bag.spark=Math.max(180,this.bag.spark||0)
-    this.bag.pulse=1;this.equip.pulse='pulse'
+    this.bag.ammo=Math.max(180,this.bag.ammo||0)
+    this.bag.warden||=1;this.equip.gun||='warden'
     this.sound('radio');this.onSave()
   }
   objective(){
@@ -496,7 +500,7 @@ export class Game extends Survival{
       if(run)exert(this,dt)
       else if(this.crouch)this.train('stealth',dt*.19)
     }
-    const regen=this.focus&&!this.equip.pulse?.328:1
+    const regen=this.focus&&!this.equip.gun?.328:1
     if(!run&&this.attack<=0&&!this.air)this.stamina=Math.min(this.staminaLimit,this.stamina+dt*(vel?7.3:15)*regen)
     if(!this.attack&&(this.focus||this.cooldown>0))this.yaw+=turn(this.yaw,this.camYaw)*Math.min(1,dt*14)
     const friction=this.air?4:this.attack?24:vel?12:19
@@ -520,7 +524,7 @@ export class Game extends Survival{
       if(this.foot>1.12){this.foot=0;this.sound('splash')}
     }
     if(this.swimming&&this.attack)this.melee.reset(this)
-    if(input.hit&&this.equip.pulse)this.horde.pulse()
+    if(input.hit&&this.equip.gun)this.horde.shoot()
   }
   bite(z){
     if(this.melee.block(this,z))return

@@ -106,8 +106,15 @@ export class Sound{
     else if(event==='hit'||event==='hurt'||event==='bash'||event==='crash'){
       o(136,31,.52,.32);n(1200,180,.77,.39);n(3300,220,.31,.27,.037)
       if(event==='hurt')o(166,61,.18,.51,.05,'sawtooth')
-    }else if(event==='pulse'){
-      o(610,62,.28,.26,0,'triangle');n(3800,170,.37,.46);o(940,112,.12,.27,.043)
+    }else if(event==='courier'||event==='warden'||event==='grouse'){
+      // Dry cut, chest, then a softer outdoor reflection in the distance.
+      const k=event==='warden'?1.19:event==='grouse'?1.52:.83
+      n(4160,588,.61,.087*k)
+      n(1570,163,.58,.21*k,.012)
+      o(146/k,38,.35,.24*k,.001,'triangle')
+      n(712,95,.28,.38*k,.062)
+      n(1140,320,.17,.56*k,.148)
+      n(2680,670,.066,.051,.16*k)
     }else if(event==='radio'||event==='lure'){
       for(let j=0;j<3;j++)o(658,655,.125,.23,.23*j)
       n(3000,780,.095,1,.2)
