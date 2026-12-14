@@ -1,4 +1,6 @@
 import {Quaternion,Vector3} from 'three'
+import {soleProfile,matchTread} from './treads.js'
+import {inWell,stairHeight} from './stairs.js'
 import {stepUnder} from './space.js'
 import {clamp,decay,turn,TAU} from './geo.js'
 
@@ -35,6 +37,7 @@ function solve(leg){
   const {upper,lower,boot,target}=leg
   const h=point(upper),k=point(lower),a=point(boot)
   const footOrientation=rotation(boot)
+  if(leg.tread)footOrientation.slerp(leg.tread.rotation,leg.tread.weight)
   if(leg.twist)footOrientation.premultiply(new Quaternion().setFromAxisAngle(new Vector3(0,1,0),leg.twist))
   const x=k.distanceTo(h),y=a.distanceTo(k)
   const axis=target.clone().sub(h),d=clamp(axis.length(),Math.abs(x-y)+.0002,x+y-.00015)
@@ -44,6 +47,9 @@ function solve(leg){
   const original=a.clone().sub(h).normalize()
   const knee=k.clone().sub(h)
   const bend=knee.clone().addScaledVector(original,-original.dot(knee))
+  if(leg.tread){
+    bend.normalize().lerp(leg.tread.forward,leg.tread.weight*.91)
+  }
   if(bend.lengthSq()<.000001)return
   bend.addScaledVector(axis,-axis.dot(bend)).normalize()
   const projected=(d*d+x*x-y*y)/(2*d)
@@ -64,11 +70,12 @@ export class Footing{
       boot:root.getObjectByName(side+'Foot'),indices:sole(mesh,!i),
       anchor:null,offset:i*.5,blend:0
     }))
+    for(const leg of this.legs)leg.profile=soleProfile(leg,mesh)
     this.reset()
   }
   reset(){
     this.sink=0;this.lastStep=-1;this.pivot=null;this.lastTurn=null
-    for(const leg of this.legs){leg.anchor=null;leg.blend=0;leg.standing=false;leg.shadow=null;leg.plantedYaw=null;leg.twist=0;leg.lift=0}
+    for(const leg of this.legs){leg.anchor=null;leg.blend=0;leg.standing=leg.onTread=false;leg.shadow=null;leg.plantedYaw=null;leg.twist=0;leg.lift=0}
   }
   restore(){
     // AnimationMixer may skip rewriting a channel that did not change.
@@ -120,15 +127,22 @@ export class Footing{
     root.updateMatrixWorld(true)
     const ox=g.p[0]-root.position.x,oz=g.p[1]-root.position.z
     const vertex=new Vector3()
-    const doorstep=g.space.stepAt(g.p,.83)
+    const stair=g.room?.stairs&&inWell(g.room.stairs,g.p,.931)?g.room.stairs:null
+    const doorstep=stair||g.room?.level?null:g.space.stepAt(g.p,.83)
     const sample=i=>mesh.applyBoneTransform(i,vertex.fromBufferAttribute(mesh.geometry.attributes.position,i)).applyMatrix4(mesh.matrixWorld)
     const rotations=[]
     this.previous={rotations,y:hips.position.y}
     let sink=0
     for(const leg of this.legs){
+      leg.tread=null
+      if(!actor.treads)leg.onTread=false
       let floor=Infinity,pick,stepCorrection=-Infinity
       for(const index of leg.indices){
         const pointOnBoot=sample(index),y=pointOnBoot.y
+        if(stair){
+          const base=stairHeight(stair,[ox+pointOnBoot.x,oz+pointOnBoot.z],g.y,true)
+          if(Math.abs(base-g.y)<.513)stepCorrection=Math.max(stepCorrection,base-y)
+        }
         if(doorstep&&stepUnder(doorstep,ox+pointOnBoot.x,oz+pointOnBoot.z)){
           stepCorrection=Math.max(stepCorrection,doorstep.y+.01-y)
         }
@@ -136,7 +150,7 @@ export class Footing{
       }
       if(pick===undefined)return
       const a=sample(pick).clone()
-      const ground=Math.max(floor+stepCorrection,g.room?g.room.y:g.space.height([ox+a.x,oz+a.z]))
+      const ground=stair?Math.max(g.y-.277,floor+stepCorrection):Math.max(floor+stepCorrection,g.room?g.room.y:g.space.height([ox+a.x,oz+a.z]))
       const gap=floor-g.y
       const phase=Math.abs((actor.phase/TAU+leg.offset+.5)%1-.5)
       const width=.12-.063*actor.sprint-.041*(actor.goLeft+actor.goRight)
@@ -146,7 +160,7 @@ export class Footing{
       const follow=Math.max(g.seat?.weight||0,(1-smooth((gap-.028)/.098))*planted)
       const contact=gap<.056&&planted>.82&&g.speed>.33&&actor.move>.55&&!actor.motion
       leg.shadow={x:a.x,y:ground,z:a.z,opacity:Math.max(g.seat?.weight||0,1-smooth(gap/.21))}
-      if(contact&&!leg.standing&&g.time-this.lastStep>.158){
+      if(!actor.treads&&contact&&!leg.standing&&g.time-this.lastStep>.158){
         this.lastStep=g.time
         g.footfall([ox+a.x,oz+a.z],leg.offset?1:-1)
       }
@@ -179,14 +193,19 @@ export class Footing{
         if(!contact&&leg.blend<.07)leg.anchor=null
       }
       const correction=ground+.004-floor
-      target.y+=clamp(correction*(correction>0?1:follow),g.seat?-.228:-.108,.122)
+      target.y+=clamp(correction*(correction>0?1:follow),g.seat?-.228:stair?-.227:-.108,stair?.364:.122)
+      if(actor.treads){
+        const toe=leg.profile.toe
+        if(toe)rotations.push([toe,toe.quaternion.clone()])
+        matchTread(g,actor,leg,actor.treads,target)
+      }
       const h=point(leg.upper),k=point(leg.lower)
       const stretch=h.distanceTo(k)+k.distanceTo(point(leg.boot))-.001
       const extent=stretch*stretch-(h.x-target.x)**2-(h.z-target.z)**2
       sink=Math.max(sink,h.y-target.y-Math.sqrt(Math.max(0,extent)))
       for(const b of [leg.upper,leg.lower,leg.boot])rotations.push([b,b.quaternion.clone()])
     }
-    this.sink=decay(this.sink,Math.min(.077,sink),sink>this.sink?31:13,dt)
+    this.sink=decay(this.sink,Math.min(stair?.15:.077,sink),sink>this.sink?31:13,dt)
     hips.position.y-=this.sink
     hips.updateMatrixWorld(true)
     for(const leg of this.legs)solve(leg)

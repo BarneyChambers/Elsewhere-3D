@@ -54,9 +54,9 @@ function findApproach(g,obj,door,side,wasOpen,contact,clip){
     const point=space.move(g.p,sub(pos,g.p),g.y,.337)
     const error=dist(point,pos)
     if(error>(door?.16:.94)||space.water(point)||!space.get(point))continue
-    const y=space.ground(point)
+    const y=space.ground(point,g.y)
     if(Math.abs(y-g.y)>.45||space.cast(g.p,g.y+.49,point,y+.49,.269)<.993)continue
-    if(!door&&g.room?.id!==space.room(point)?.id)continue
+    if(!door&&g.room?.id!==space.room(point,y)?.id)continue
     const travel=dist(g.p,point),outside=Math.abs(dot(sub(point,obj.p),obj.u||[1,0]))
     // Leave space between the survivor and the jamb so W crosses the
     // threshold after the latch motion, including on wide shop entrances.
@@ -119,13 +119,13 @@ export function interactionStep(g,input,dt){
     const q=lerp(f.from,f.to,t)
     const next=g.space.move(g.p,sub(q,g.p),g.y,.33)
     if(dist2(next,q)>.01){g.interaction=null;g.speed=0;return false}
-    g.speed=dist(g.p,next)/dt;g.p=next;g.y=g.space.ground(next)
+    g.speed=dist(g.p,next)/dt;g.p=next;g.y=g.space.ground(next,g.y)
     const step=f.startYaw+turn(f.startYaw,f.step)*ease(t*2.7)
     g.yaw=step+turn(step,f.yaw)*ease((t-.41)/.59)
     return true
   }
   if(!f.gesture){
-    g.p=f.to.slice();g.y=g.space.ground(g.p);g.yaw=f.yaw;g.speed=0;g.volume=.32
+    g.p=f.to.slice();g.y=g.space.ground(g.p,g.y);g.yaw=f.yaw;g.speed=0;g.volume=.32
     f.gesture=g.gesture={name:f.name,length:f.length,reach:true}
   }
   const t=f.progress=clamp((f.time-f.duration)/f.length)

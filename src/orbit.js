@@ -1,3 +1,4 @@
+import {inWell,stairCamera} from './stairs.js'
 import {add,facing,lerp,clamp} from './geo.js'
 
 // Only change the requested orbit if it would put the photo lens inside
@@ -9,16 +10,17 @@ export function photoOrbit(g,target,y,yaw,pitch,length){
     const dy=Math.sin(a)*length
     const q=add(target,facing(h),-Math.cos(a)*length)
     let t=g.space.cast(g.p,y,q,y+dy,.17,g.driving)
-    if(g.room&&dy>0)t=Math.min(t,(g.room.y+2.71-y)/dy)
+    if(g.room?.stairs)t=stairCamera(g.room.stairs,g.p,y,q,dy,g.y,t)
+    if(g.room&&dy>0)t=Math.min(t,((g.room.stairs&&inWell(g.room.stairs,g.p,.31)?g.y:g.room.y)+2.71-y)/dy)
     // A steep rise can intersect the line even with its endpoint clear.
     for(let i=1;i<=5;i++){
       const u=t*i*.2,p=lerp(g.p,q,u)
-      const ground=g.space.ground(p)+.146
+      const ground=g.space.ground(p,g.room?.stairs?g.y:undefined)+.146
       if(ground<y+dy*u)continue
       let low=u-t*.2,high=u
       for(let k=0;k<5;k++){
         const b=(low+high)*.5
-        if(g.space.ground(lerp(g.p,q,b))+.146>y+dy*b)high=b
+        if(g.space.ground(lerp(g.p,q,b),g.room?.stairs?g.y:undefined)+.146>y+dy*b)high=b
         else low=b
       }
       t=low;break

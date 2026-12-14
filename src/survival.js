@@ -1,3 +1,4 @@
+import {reserved,inWell} from './stairs.js'
 import {climateAt,exposure} from './climate.js'
 import {clamp,random,hash,roll,dist2,dist,add,sub,dir,normal,at,unit,lerp,facing,heading,pad2} from './geo.js'
 import {items,skills,recipes,level,weight,canMake,change,contents} from './items.js'
@@ -100,7 +101,7 @@ export class Survival {
       this.give('worms',-1);this.train('forage',3);this.advance(12);this.message('Caught a river fish')
       return true
     }else if(id==='empty'){
-      const tap=this.space.nearby(this.p,'fixtures',3.61).find(f=>f.type==='water'&&
+      const tap=this.space.nearby(this.p,'fixtures',3.61,this.room).find(f=>f.type==='water'&&
         this.space.cast(this.p,this.y+1.2,f.p,f.y+.26,.025)>1-.71/Math.max(.8,dist(this.p,f.p)))
       if(!tap&&!this.nearWater()){this.message('Move closer to water');return false}
       const kind=tap?'water':'dirty'
@@ -137,9 +138,10 @@ export class Survival {
     for(let n=0;n<8;n++)if(this.space.water(add(this.p,dir(n*Math.PI/4),2.7)))return true
     return false
   }
-  addDrop(p,kind,ref,bag){
+  addDrop(p,kind,ref,bag,refY=this.y){
     const id=ref?'drop/'+ref:'drop/'+(++this.serial)
-    const f={id,p:p.slice(),kind,name:kind==='infected'?'Fallen infected':'Dropped supplies',y:this.space.ground(p)+.12}
+    const f={id,p:p.slice(),kind,name:kind==='infected'?'Fallen infected':'Dropped supplies',y:this.space.ground(p,refY)+.12}
+    if(this.space.room(p)?.stairs)f.story=this.space.room(p,refY)?.level||0
     this.cache[id]=bag||contents(id,kind,this.seedInt)
     if(Object.keys(this.cache[id]).length)this.drops.push(f)
   }
@@ -182,7 +184,11 @@ export class Survival {
     if(this.driving||this.swimming){this.message('Find solid ground');return false}
     const v=facing(this.camYaw),p=add(this.p,v,2.11),u=normal(v)
     const size={wall:[2.31,.26,1.85],fire:[1.06,1.06,.44],plot:[1.92,1.32,.25],bedroll:[1.94,.84,.18],stash:[.88,.68,.66],collector:[.87,.87,.92],snare:[1.16,1.23,.16]}
-    let obj={id:'camp/'+ ++this.serial,type:id,p,u,y:this.space.ground(p),name:items[id].name,created:this.clock,hp:145}
+    if(this.room?.stairs&&(inWell(this.room.stairs,this.p)||this.room.level&&id==='board')){
+      this.message('Keep the stairs clear')
+      return false
+    }
+    let obj={id:'camp/'+ ++this.serial,type:id,p,u,y:this.space.ground(p,this.y),name:items[id].name,created:this.clock,hp:145}
     if(id==='board'){
       const door=this.space.nearby(this.p,'doors',2.7).find(d=>!this.space.open.has(d.id)&&!this.space.blocked.has(d.id))
       if(!door){this.message('Stand beside a closed door');return false}
@@ -190,7 +196,10 @@ export class Survival {
       this.space.blocked.add(door.id)
     }else{
       const [w,d,h]=size[id]
-      if(this.space.solid(p,obj.y,Math.max(w,d)*.55,h+.18)||this.space.water(p)||this.space.cast(this.p,this.y+.8,p,obj.y+.8)<.999||this.structures.some(b=>dist2(b.p,p)<1.64)){
+      const room=this.space.room(p,obj.y)
+      if(reserved(room?.stairs,p,u,w,d)||Math.abs(obj.y-this.y)>1.44){this.message('Choose a clear, level space');return false}
+      if(room?.level)obj.story=room.level
+      if(this.space.solid(p,obj.y,Math.max(w,d)*.55,h+.18)||this.space.water(p)||this.space.cast(this.p,this.y+.8,p,obj.y+.8)<.999||this.structures.some(b=>Math.abs(b.y-obj.y)<2&&dist2(b.p,p)<1.64)){
         this.message('Leave clear space two metres ahead');return false
       }
       if(['fire','plot','collector'].includes(id)&&this.space.room(p)){this.message('Place this outdoors');return false}

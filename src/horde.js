@@ -1,3 +1,4 @@
+import {streetGoal,visitBuilding,floorDestination} from './floor-path.js'
 import {dist,dist2,add,dir,sub,unit,normal,turn,heading,facing,dot,lerp,nearest,random,hash,roll,TAU,clamp,mix,segDist2,decay,tileAt,SIZE,HALF as SECTOR_HALF} from './geo.js'
 
 // A single reverse flood supplies short paths for the entire horde. Static
@@ -64,7 +65,7 @@ export class Flow{
         if(k>0)a[k]=0
       }
     }
-    for(const s of space.dynamic)if(s.entity!==g.driving&&s.h>.51)stamp(s)
+    for(const s of space.dynamic)if(s.entity!==g.driving&&s.h>.51&&s.y<space.height(s.a)+2.04)stamp(s)
     if(this.hasWater)for(let i=0;i<AREA;i++)a[i]|=this.water[i]
     this.version=g.navVersion;this.target=-1
   }
@@ -79,7 +80,7 @@ export class Flow{
   }
   update(g,force=false){
     if(Math.abs(g.p[0]-this.ox-HALF)>11||Math.abs(g.p[1]-this.oz-HALF)>11||g.navVersion!==this.version)this.raster(g)
-    const target=this.index(g.p)
+    const target=this.index(streetGoal(g))
     if(target<0||(!force&&(g.time<this.updated||target===this.target)))return
     this.updated=g.time+.17;this.target=target
     const a=this.wall,d=this.cost,queue=this.queue
@@ -236,6 +237,7 @@ export class Horde{
       const k=flow.index(p)
       if(k<0||flow.cost[k]===INF||!g.space.get(p)||g.space.water(p)||g.space.room(p)||g.space.solid(p,g.space.height(p),.41))continue
       if(g.enemies.some(other=>other!==z&&dist2(other.p,p)<1.05))continue
+      delete z.floorY;delete z.flight
       z.p=p;z.home=p.slice();z.yaw=heading(sub(g.p,p))
       z.sight=0;z.stuck=0;z.attack=0;z.see=false;z.reroute=false;z.decoy=false
       return true
@@ -284,7 +286,7 @@ export class Horde{
       if(!b)continue
       for(let k=0;k<b.length;k++){
         const v=b[k]
-        if(z===v)continue
+        if(z===v||z.floorY!==undefined&&v.floorY!==undefined&&Math.abs(z.floorY-v.floorY)>1.44)continue
         const dx=z.p[0]-v.p[0],dy=z.p[1]-v.p[1],d2=dx*dx+dy*dy
         if(d2>=1.04||d2<.000001)continue
         const d=Math.sqrt(d2),w=((1.02-d)**2*8.2+Math.max(0,.68-d)*16)/d
@@ -299,7 +301,7 @@ export class Horde{
     const arc=dot(dirP,facing(z.yaw))
     const visibleRange=(g.torch||g.vehicles[g.driving]?.headlights?43:g.dark?15:31)*(g.crouch?.49:1)*(g.rain>.6?.81:1)
     const check=d<visibleRange*(arc>-.23?1:.52)||z.force&&d<32||d<6
-    const toward=check?g.space.cast(z.p,g.space.height(z.p)+1.34,g.p,g.y+1.16,.069,g.driving):0
+    const toward=check?g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.34,g.p,g.y+1.16,.069,g.driving):0
     const fresh=!z.see&&z.alert<=0
     z.see=toward>=.999
     z.reroute=z.see&&this.flow.crossesWater(z.p,g.p)
@@ -324,7 +326,7 @@ export class Horde{
       if(!nearby)continue
       for(const other of nearby){
         if(other===z||other.alert>0||other.force||dist2(other.p,z.p)>reach**2)continue
-        if(g.space.cast(z.p,g.space.height(z.p)+1.3,other.p,g.space.height(other.p)+1.3,.03)<.99)continue
+        if(g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.3,other.p,(other.floorY??g.space.height(other.p))+1.3,.03)<.99)continue
         other.alert=4.2;other.memory=g.p.slice();other.decoy=false
       }
     }
@@ -361,7 +363,7 @@ export class Horde{
     for(let d=.48;d<depth;d+=.48){
       if(world.height(at(d))>aim.y+d*ay){depth=d;break}
     }
-    const target=z=>({p:z.p.slice(),y:world.height(z.p)+1.12*z.scale})
+    const target=z=>({p:z.p.slice(),y:(z.floorY??world.height(z.p))+1.12*z.scale})
     const canReach=(from,to)=>world.cast(from.p,from.y,to.p,to.y,.044)>.994
     const self={p:g.p,y:height}
     let best=Infinity,first
@@ -420,7 +422,7 @@ export class Horde{
     g.pendingStrike=false
     let j=0
     for(const z of g.pendingTargets||[]){
-      if(z.hp<=0||dist2(z.p,g.p)>2.63**2||g.space.cast(g.p,g.y+1.21,z.p,g.space.height(z.p)+1.22,.04)<.99)continue
+      if(z.hp<=0||dist2(z.p,g.p)>2.63**2||g.space.cast(g.p,g.y+1.21,z.p,(z.floorY??g.space.height(z.p))+1.22,.04)<.99)continue
       this.hurt(z,((g.equip.hands?48:36)+g.skill('fight')*2)*(j++===0?1:.68),1.37)
     }
   }
@@ -440,17 +442,21 @@ export class Horde{
     }
     this.flow.update(g)
     this.organize()
+    const building=g.room?.stairs?g.space.room(g.p):null
+    const waypoint=building?streetGoal(g):null
     let count=0,near=Infinity,alerted=0,pressureCount=0,contact=0
     for(const z of g.enemies){
       if(z.hp<=0){
         z.fall=clamp(z.fall+dt*.78);z.speed=0
         if(z.fall===1&&!z.dropped){
-          z.dropped=true;g.addDrop(z.p,'infected',z.id)
+          z.dropped=true;g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p))
         }
         continue
       }
       count++
-      const distance=dist(z.p,g.p)
+      const base=building||z.floorY!==undefined?visitBuilding(g,z,building):null
+      const dz=base||building?g.y-(z.floorY??g.space.height(z.p)):0
+      const distance=Math.sqrt(dist2(z.p,g.p)+dz*dz)
       if(distance<5)pressureCount++
       if(distance<1.05&&z.see&&z.stagger<=0)contact+=1
       near=Math.min(near,distance)
@@ -462,7 +468,7 @@ export class Horde{
       z.alert=Math.max(0,z.alert-dt)
       z.wait-=dt;z.wander-=dt
       z.stagger=Math.max(0,z.stagger-dt)
-      const chase=z.alert>0||z.force
+      const chase=z.alert>0||z.force||!!z.flight
       if(chase)alerted++
       const aim=chase&&(z.see||z.force)&&!z.decoy?g.p:z.memory||z.home
       let u=unit(sub(aim,z.p)),speed=0
@@ -474,23 +480,30 @@ export class Horde{
         }
         if(z.wander>1.8&&distance<72&&dist2(z.p,aim)>1)speed=.47
       }else{
-        if(!z.see&&!z.decoy||z.reroute||z.stuck>.32){
+        const indoor=base&&!z.decoy?floorDestination(g,z,base,building,aim):null
+        // Use the open entrance directly when a higher floor is hiding
+        // the survivor. The outdoor grid rounds door jambs to whole metres.
+        if(indoor)u=unit(sub(indoor,z.p))
+        else if(!base&&waypoint&&distance<18&&!z.decoy&&
+          g.space.cast(z.p,g.space.height(z.p)+.88,waypoint,building.y+.88,.303)>.994)u=unit(sub(waypoint,z.p))
+        else if(!z.see&&!z.decoy||z.reroute||z.stuck>.32){
           const steer=this.flow.toward(z.p,g)
           if(steer&&dist2(g.p,aim)<19**2)u=steer
         }
         if(!z.decoy||dist2(z.p,aim)>.9)speed=z.pace*(g.dark?1.14:1)
+        if(z.flight)speed=Math.min(1.49,speed)
         if(!z.decoy&&distance<1.01)speed=0
       }
       if(z.attack>0){
         const swing=z.attack
         z.attack=Math.max(0,z.attack-dt*1.37)
         speed*=.12
-        if(swing>.46&&z.attack<=.46&&distance<1.68&&this.attackWait<=0&&g.space.cast(z.p,g.space.height(z.p)+1.24,g.p,g.y+1,.065,g.driving)>.99){
+        if(swing>.46&&z.attack<=.46&&Math.abs(dz)<1.04&&distance<1.68&&this.attackWait<=0&&g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.24,g.p,g.y+1,.065,g.driving)>.99){
           this.attackWait=.421
           if(g.driving)g.damageCar(6)
           else g.bite(z)
         }
-      }else if(chase&&distance<1.46&&z.wait<=0&&z.stagger<=0){
+      }else if(chase&&distance<1.46&&z.wait<=0&&z.stagger<=0&&Math.abs(dz)<1.04){
         z.attack=1;z.wait=1.32+roll(hash(z.id),this.tick)*.92
       }
       if(g.driving&&distance<2.16&&g.speed>4){this.hurt(z,g.speed*17,2);g.damageCar(.55);continue}
@@ -501,6 +514,10 @@ export class Horde{
       if(distance>78&&!chase){z.speed=0;continue}
       if(z.slowUntil>g.time)speed*=.18
       const side=this.separation(z)
+      if(z.flight){
+        const reduction=Math.min(.628,1.07/(Math.hypot(...side)||1))
+        side[0]*=reduction;side[1]*=reduction
+      }
       if(distance<.91){
         const away=unit(sub(z.p,g.p))
         side[0]+=away[0]*(.91-distance)*9;side[1]+=away[1]*(.91-distance)*9
@@ -508,7 +525,7 @@ export class Horde{
       const pressure=Math.max(0,-(u[0]*side[0]+u[1]*side[1]))
       const drive=speed>0?speed*clamp(1-pressure*.31,.12,1):speed
       const delta=[(u[0]*drive+side[0])*dt,(u[1]*drive+side[1])*dt]
-      let p=g.space.move(z.p,delta,g.space.height(z.p),.291,1.6)
+      let p=g.space.move(z.p,delta,(z.floorY??g.space.height(z.p)),.291,1.6)
       if(this.flow.hasWater&&g.space.water(p)){
         const dry=[p[0],z.p[1]],along=[z.p[0],p[1]]
         p=[dry,along].find(q=>!g.space.water(q)&&!g.space.solid(q,g.space.height(q),.291))||z.p

@@ -1,4 +1,5 @@
 import {Batch,T} from './mesh.js'
+import {onStair,stairMesh,reserved,inWell} from './stairs.js'
 import {furniture} from './furnishings.js'
 import {add,sub,normal,dot,unit,dist,dist2,centroid,rect,area,inShape,basis,scale,at,random,hash,clamp,TAU} from './geo.js'
 
@@ -50,11 +51,15 @@ export function planRoom(tile,f,room,e){
   room.salt=seed
   const center=centroid(ps)
   room.center=inShape(center,f)?center:add(door,e.out,-1.52)
+  if(room.stairs&&reserved(room.stairs,room.center,e.u,.57,.57)){
+    const s=room.stairs
+    room.center=onStair(s,-1.14,0)
+  }
   for(let k=0;k<ps.length;k++){
     const a=ps[k],b=ps[(k+1)%ps.length],u=unit(sub(b,a))
     walls.push({a,u,inward:normal(u).map(n=>n*flip),len:dist(a,b),holes:[]})
   }
-  const shapeOK=(p,u,w,d)=>inShape(p,f)&&rect(p,u,w,d).every(q=>inShape(q,f))
+  const shapeOK=(p,u,w,d)=>inShape(p,f)&&!reserved(room.stairs,p,u,w,d)&&rect(p,u,w,d).every(q=>inShape(q,f))
   const place=(type,p,u)=>{
     const [w,d,h]=sizes[type]
     if(!shapeOK(p,u,w+.13,d+.14))return false
@@ -177,9 +182,8 @@ export function planRoom(tile,f,room,e){
 
 // Emit complete panels between sorted openings. UVs remain continuous from
 // one side of a window or door to the next, including the band above it.
-export function wallPanels(wall,emit){
+export function wallPanels(wall,emit,ceiling=2.92){
   let edge=0
-  const ceiling=2.92
   for(const cut of wall.holes){
     const l=cut.x-cut.w*.5,r=cut.x+cut.w*.5
     if(l-edge>.001)emit(edge,l,0,ceiling)
@@ -345,8 +349,30 @@ function fitting(m,f,y,r,kind,store){
     can(-.5,.051,.982);can(-.71,.118,.982);can(-.81,-.062,.982)
   }else pot(.273,0,.982,.62)
 }
+// Upstairs interiors are deterministic, but only allocate objects and
+// collision segments for visited buildings. Windows use the worker's cuts.
+export function upperRoom(base,level){
+  const s=base.stairs,y=s.y+level*s.rise
+  const id=base.id+'/level/'+level
+  const shop=base.store&&['medical','library','tools'].includes(base.type)
+  const p=onStair(s,-.955,0),out=s.u
+  const room={...base,id,level,y,store:shop,name:base.name+' · Floor '+(level+1),door:p,
+    type:shop?base.type:'home',business:shop?base.business:'apartment',satchel:null,
+    fixtures:[],containers:[],solids:[]}
+  const tile={seed:s.seed,fixtures:room.fixtures,
+    obstacle(p,u,w,d,y,h){
+      const ps=rect(p,u,w,d)
+      for(let i=0;i<4;i++)room.solids.push({a:ps[i],b:ps[(i+1)%4],y,h,r:.055,level})
+    },
+    loot(id,p,y,kind,name,roomId){room.containers.push({id,p,y,kind,name,room:roomId})}
+  }
+  planRoom(tile,room,room,{p,out,u:s.v,wall:s.wall})
+  room.walls.forEach((wall,i)=>{wall.holes=s.windows[level]?.[i]||[]})
+  return room
+}
 export function roomBatch(room){
   const m=new Batch(room.center),r=random(room.salt)
+  if(room.stairs)stairMesh(m,room)
   lining(m,room,r)
   const light=room.center,y=room.y
   m.pole(light,y+2.52,.39,.013,0x332d29,T.metal,6)
@@ -361,7 +387,7 @@ export function roomBatch(room){
     }
     m.beam(at(pt(-1.56,0),y+2.89),at(pt(1.56,0),y+2.89),.041,0x515453,T.metal)
   }
-  if(!room.store&&rect(light,room.u,2.38,3.12).every(p=>inShape(p,room))){
+  if(!room.store&&!reserved(room.stairs,light,room.u,2.38,3.12)&&rect(light,room.u,2.38,3.12).every(p=>inShape(p,room))){
     m.flat(light,room.u,y+.012,2.34,3.08,0x574035,T.cloth)
     m.flat(light,room.u,y+.014,2.21,2.97,r.pick(cloth),T.plaid,3,4)
   }
@@ -369,7 +395,7 @@ export function roomBatch(room){
   if(room.satchel)m.box(room.satchel,y+.025,.38,.28,.26,0x716245,T.cloth,room.u)
   for(let j=0;j<11+room.bays.length*2;j++){
     const p=add(j<11?light:room.bays[(j-11)>>1],[r(-3.7,3.7),r(-2.71,2.71)])
-    if(inShape(p,room))m.flat(p,[Math.cos(j),Math.sin(j)],y+.019,r(.14,.34),r(.21,.43),0xc0ad86,T.paper)
+    if(inShape(p,room)&&(!room.stairs||!inWell(room.stairs,p,.21)))m.flat(p,[Math.cos(j),Math.sin(j)],y+.019,r(.14,.34),r(.21,.43),0xc0ad86,T.paper)
   }
   return m.bake()
 }

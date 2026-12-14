@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {bake,rows,library} from '../src/crowd.js'
 import {Matrix4,Quaternion} from 'three'
 import {cabins} from '../src/cabin.js'
+import {onStair,stairHeight} from '../src/stairs.js'
 import {carDoors} from '../src/boarding.js'
 import {carRotation} from '../src/driver.js'
 import {cuffSocket} from '../src/pulse.js'
@@ -40,6 +41,35 @@ function pose(actor,g,input,frame){
   actor.pose(g,g.time,1/60)
 }
 for(const name of Object.keys(outfits)){
+  test(name+' places alternate boots on the actual steps of both flights in both directions',async()=>{
+    const actor=await rig(name),g=world({mode:'explore',outfit:name})
+    const s={id:'home',p:[0,0],u:[0,-1],v:[1,0],y:0,levels:3,rise:3.3,steps:9,half:1.383,run:9*.263,length:9*.263+1.42}
+    g.room={id:s.id,stairs:s,y:0}
+    const pos=actor.mesh.geometry.attributes.position,v=new Vector3()
+    const indices=[]
+    for(let j=0;j<pos.count;j+=6)if(pos.getY(j)<.177)indices.push(j)
+    for(const lane of [-1,1])for(const dir of [-1,1]){
+      actor.reset();g.yaw=g.camYaw=dir===1?0:Math.PI;g.speed=1.087
+      let steps=0
+      g.footfall=()=>steps++
+      for(let i=-39;i<=130;i++){
+        const x=dir===1?i*g.speed/60:s.run-i*g.speed/60
+        g.time=100+i/60
+        g.p=onStair(s,x,lane*.691)
+        g.y=stairHeight(s,g.p,lane>0?0:3.3)-dir*lane*.023
+        actor.root.position.set(g.p[0],g.y,g.p[1]);actor.pose(g,g.time,1/60)
+        actor.root.updateMatrixWorld(true)
+        if(i<0)continue
+        let error=Infinity
+        for(const j of indices){
+          actor.mesh.applyBoneTransform(j,v.fromBufferAttribute(pos,j)).applyMatrix4(actor.mesh.matrixWorld)
+          error=Math.min(error,v.y-stairHeight(s,[v.x,v.z],g.y,true))
+        }
+        assert(error>-.018&&error<.064,'support sole height '+error)
+      }
+      assert(steps>=8&&steps<=13)
+    }
+  })
   test(name+' steps through a moving vehicle door and stands back on the ground',async()=>{
     const actor=await rig(name)
     for(let k=0;k<4;k++){

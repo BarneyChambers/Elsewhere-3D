@@ -1,3 +1,4 @@
+import {fitStairs,stairBarriers,wellOpening} from './stairs.js'
 import {planRoom,wallPanels} from './interior.js'
 import {T,plus} from './mesh.js'
 import {add,dist,scale,at,unit,normal,sub,dot,area,centroid,rect,contains,inShape,clamp,segDist2,nearest,random,hash,middle,roofHeight,basis,dir,TAU} from './geo.js'
@@ -182,9 +183,15 @@ export function building(tile,f){
     tile.doors.push({id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t})
     tile.solid(a,b,y,2.37,f.id)
     tile.solid(a,b,y+2.37,height-2.37)
-    // The ground floor is a continuous walkable room, with a ceiling under upper storeys.
+    const s=room.stairs=fitStairs(f,e,y,levels,dy,tile.seed)
+    if(s){
+      stairBarriers(tile,s)
+      s.windows=Array.from({length:levels},()=>[])
+      s.wall=e.wall
+      s.out=e.out
+    }
     m.poly(ps,y,store?0x968d7d:0x806951,store?T.tiles:T.boards,f.holes)
-    m.poly(ps,y+2.92,0xbcb9af,T.ceiling,f.holes)
+    m.poly(ps,y+2.92,0xbcb9af,T.ceiling,s?[...(f.holes||[]),wellOpening(s)]:f.holes)
     planRoom(tile,f,room,e)
   }
   const low=Math.min(y-.47,...ps.map(q=>tile.h(q)-.3))
@@ -198,12 +205,14 @@ export function building(tile,f){
       const front=ring===ps&&i===e.wall&&accessible
       const mid=front?dist(a,e.p):0
       const interior=ring===ps&&accessible?room.walls[i]:null
+      const stairs=interior&&room.stairs
+      const upperBase=stairs?dy:height
       if(interior&&front)interior.holes.push({x:mid,w:dw,b:0,h:2.37,door:true})
       const face=(l,h)=>{
         if(h-l<.01)return
         if(interior){
           m.wall(q(l),q(h),low,y-low,c,style.tex,(h-l)/2.55,(y-low)/2.55,l/2.55)
-          m.wall(q(l),q(h),y+2.92,top-y-2.92,c,style.tex,(h-l)/2.55,(top-y-2.92)/2.55,l/2.55,(y+2.92-low)/2.55)
+          m.wall(q(l),q(h),y+2.92,upperBase-2.92,c,style.tex,(h-l)/2.55,(upperBase-2.92)/2.55,l/2.55,(y+2.92-low)/2.55)
         }else m.wall(q(l),q(h),low,top-low,c,style.tex,(h-l)/2.55,(top-low)/2.55,l/2.55)
         m.wall(q(l,.024),q(h,.024),low,y-low+.39,0x68645c,T.concrete)
         tile.solid(q(l),q(h),low,top-low)
@@ -216,7 +225,7 @@ export function building(tile,f){
       }
       if(front){
         face(0,mid-dw/2);face(mid+dw/2,len)
-        m.wall(q(mid-dw/2),q(mid+dw/2),y+2.92,height-2.92,c,style.tex,dw/2.55,(height-2.92)/2.55,0,.01)
+        m.wall(q(mid-dw/2),q(mid+dw/2),y+2.92,upperBase-2.92,c,style.tex,dw/2.55,(upperBase-2.92)/2.55,0,.01)
         m.wall(q(mid-dw/2),q(mid+dw/2),low,y-low,0x746d62,T.concrete)
         for(const s of [-1,1])m.box(q(mid+s*(dw/2+.073),.06),y,.16,2.52,.29,frame,T.concrete,u)
         cornice(m,q(mid,.06),u,y+2.37,dw+.39,.18,.36,frame,T.concrete)
@@ -230,7 +239,7 @@ export function building(tile,f){
         if(r()<.55)n.panel(q(mid-dw*.5-.53,.069),u,y+1.1,.53,.77,0xffffff,T.paper)
       }else face(0,len)
       if(len<1.5){
-        if(interior)m.wall(a,b,y,2.92,c,style.tex)
+        if(interior)m.wall(a,b,y,stairs?height:2.92,c,style.tex)
         continue
       }
       cornice(m,add(p,out,.022),u,top-.21,len+.03,.23,.32,0x64605a,T.concrete)
@@ -252,6 +261,11 @@ export function building(tile,f){
             interior.holes.push({x,w,b:base-y,h})
             // The glass faces out. From inside, look through the real opening.
             tile.glass.panel(q(x,.056),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,retail?T.marketGlass:T.homeGlass)
+          }else if(stairs){
+            const windows=stairs.windows[level]
+            ;(windows[i]??=[]).push({x,w,b:.81,h})
+            // Opaque from the street until occupied. Look out from the inside.
+            tile.glass.panel(q(x,.056),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,T.pane)
           }else m.panel(q(x,.056),u,base,w,h,glassColor,retail?T.store:T.pane)
           if(level===0){
             const casing=retail?storeColor:frame
@@ -285,6 +299,13 @@ export function building(tile,f){
         }
       }
       if(interior){
+        if(stairs)for(let level=1;level<levels;level++){
+          const holes=stairs.windows[level][i]||[]
+          wallPanels({len,holes},(l,h,base,top)=>{
+            const bottom=y+level*dy+base
+            m.wall(q(l),q(h),bottom,top-base,c,style.tex,(h-l)/2.55,(top-base)/2.55,l/2.55,(bottom-low)/2.55)
+          },dy)
+        }
         interior.holes.sort((a,b)=>a.x-b.x)
         wallPanels(interior,(l,h,base,top)=>{
           m.wall(q(l),q(h),y+base,top-base,c,style.tex,(h-l)/2.55,(top-base)/2.55,l/2.55,(y+base-low)/2.55)

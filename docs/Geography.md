@@ -15,7 +15,7 @@ The Git submodule pins the generator and the viewer together. [Land.generate](..
 
 | Source feature | In the playable scene |
 | --- | --- |
-| Buildings, addresses, entrances and businesses | Extruded footprints, roofs, storey bands, street numbers, signage, ground-floor doors and furnishings selected from building and business tags. Upper windows are architectural detail. |
+| Buildings, addresses, entrances and businesses | Extruded footprints, roofs, storeys, street numbers, signage, doors and furnishings selected from building and business tags. Where a stairwell fits, upper floors have windows, furniture, loot and collision. |
 | Roads, footpaths, junctions, tracks and bridges | Source alignments, road masks, lane markings, crossings and roadside furniture. Bridge corridors allow passage across water. |
 | Rail, transit and ferries | Rails, station lockers, shelters, signed metro entrances and boats at served ferry terminals. Travel follows the generated line and station identities. |
 | Aerodromes | Runways, taxiways, aprons, terminal buildings, gates and parked aircraft at selected stands. |
@@ -25,6 +25,12 @@ The Git submodule pins the generator and the viewer together. [Land.generate](..
 | Place names, boundaries, tenure, access, language and route metadata | Map labels, local inspection, atlas layers and searches. Many attributes describe the geography and have no separate mesh. |
 
 The [upstream inventory](../Elsewhere/docs/feature-inventory.json) is a set of sampled key and value pairs. A feature may have several tags. The [worker](../src/worker.js) and [inspector](../src/inspection.js) use the generator directly so metadata can be inspected even if a tag has no bespoke 3D object. The game does not simulate every transport service or access restriction. Terrain and water use a heightfield, so stacked tunnels and elevated decks are approximations. Building interiors are generated additions.
+
+## Entering buildings
+
+The [stairs generator](../src/stairs.js) tests both flights and the landing against the footprint, including holes, entrance clearance and room height. It preserves the building boundary. A single-storey building, an unusually tight footprint or a building outside the supported height range can have only a playable ground floor. Furnishings on each upper level are generated on demand with stable identifiers. The same desk stays empty after looting it, leaving and coming back.
+
+The [pursuit model](../src/floor-path.js) shares navigation across all infected heading to the same landing. Floors block line of sight and hits. The [stair tests](../tests/stairs.test.mjs) check interrupted climbs, saves, floor separation and pursuit.
 
 ## Transit
 

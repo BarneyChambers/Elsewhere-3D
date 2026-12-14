@@ -196,7 +196,7 @@ export class Crowd{
       track.last=row
       const transition=lod===0&&track.since>=0?clamp(1-(g.time-track.since)/track.duration):0
       b.geometry.attributes.crossPose.setXY(i,track.from,transition*transition*(3-2*transition))
-      const scale=z.scale,y=g.space.ground(z.p),m=this.m
+      const scale=z.scale,y=z.floorY??g.space.ground(z.p),m=this.m
       m.makeRotationY(Math.PI-z.yaw)
       const a=m.elements
       a[0]*=scale;a[2]*=scale;a[5]*=scale;a[8]*=scale;a[10]*=scale

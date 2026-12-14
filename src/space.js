@@ -1,4 +1,6 @@
 import {tile,tileKey,tileAt,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir} from './geo.js'
+import {upperRoom} from './interior.js'
+import {stairHeight,storey,inWell} from './stairs.js'
 import {shoreMask} from './shore.js'
 const cellSize=8
 const key=(x,z)=>x+','+z
@@ -14,6 +16,7 @@ export class Space{
     this.sectors=new Map()
     this.cells=new Map()
     this.dynamic=[]
+    this.floors=new WeakMap()
     this.open=new Set()
     this.blocked=new Set()
     this.serial=0
@@ -23,7 +26,12 @@ export class Space{
     if(this.sectors.has(d.key))this.remove(d.key)
     this.sectors.set(d.key,d)
     d.cells=new Set()
-    for(const s of d.solids){
+    for(const base of d.rooms)base.owner=d.key
+    this.index(d,d.solids)
+    this.hydrology(d)
+  }
+  index(d,solids){
+    for(const s of solids){
       s.owner=d.key
       if(s.door)s.step=d.doors.find(f=>f.id===s.door)
       const m=s.step?1.72:s.r+.1
@@ -36,6 +44,8 @@ export class Space{
         cell.push(s)
       }
     }
+  }
+  hydrology(d){
     if(d.shore===undefined)d.shore=shoreMask(d)
     d.rivers=d.features.filter(f=>f.kind==='area'&&water(f.tags))
     d.channels=d.features.filter(f=>f.kind==='line'&&water(f.tags)&&!f.tags.tunnel&&!f.tags.covered)
@@ -56,12 +66,23 @@ export class Space{
     const d=this.get(p)
     return d?surface(d.heights,d.origin,p[0],p[1]):0
   }
-  room(p){
+  level(base,index){
+    if(!base?.stairs||!index||index>=base.stairs.levels||index<0)return index===0?base:null
+    let floors=this.floors.get(base)
+    if(!floors)this.floors.set(base,floors=[])
+    if(!floors[index]){
+      const floor=floors[index]=upperRoom(base,index)
+      const sector=this.sectors.get(base.owner)
+      if(sector)this.index(sector,floor.solids)
+    }
+    return floors[index]
+  }
+  room(p,ref){
     const i=tile(p[0]),j=tile(p[1])
     for(let x=i-1;x<=i+1;x++)for(let z=j-1;z<=j+1;z++){
       const d=this.sectors.get(tileKey(x,z))
       if(!d)continue
-      for(const f of d.rooms)if(inShape(p,f))return f
+      for(const f of d.rooms)if(inShape(p,f))return !f.stairs||ref===undefined?f:this.level(f,storey(f.stairs,ref))
     }
     return null
   }
@@ -69,7 +90,12 @@ export class Space{
     const list=this.cells.get(key(Math.floor(p[0]/cellSize),Math.floor(p[1]/cellSize)))
     if(list)for(const s of list)if(s.step&&stepUnder(s.step,p[0],p[1],pad))return s.step
   }
-  ground(p){
+  ground(p,ref){
+    if(Number.isFinite(ref)){
+      const room=this.room(p)
+      if(room?.stairs)return stairHeight(room.stairs,p,ref)
+      if(room)return room.y
+    }
     const step=this.stepAt(p)
     if(step)return Math.max(this.height(p),step.y+.01)
     return this.room(p)?.y??this.height(p)
@@ -97,7 +123,8 @@ export class Space{
     }
     return road?{feature:road,d:Math.sqrt(best),name:road.tags.name||road.tags.ref}:null
   }
-  nearby(p,field,radius=100){
+  nearby(p,field,radius=100,room=null){
+    if(room?.level)return (room[field]||[]).filter(f=>dist2(f.p,p)<=radius*radius)
     const result=[]
     for(let i=tile(p[0]-radius-55);i<=tile(p[0]+radius+55);i++)
     for(let j=tile(p[1]-radius-55);j<=tile(p[1]+radius+55);j++){
@@ -152,9 +179,22 @@ export class Space{
   cast(p,y,q,z,r=.11,ignore){
     // Segment vs a capsule, with vertical interpolation of sight line height.
     const dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
-    if(len<.001)return 1
+    let slab=1
+    if(Math.abs(y-z)>1.36){
+      const room=this.room(p)||this.room(q)
+      const s=room?.stairs
+      if(s){
+        for(let i=1;i<s.levels;i++){
+          const t=(s.y+s.rise*i-.121-y)/(z-y)
+          if(t<=0||t>=slab)continue
+          const point=lerp(p,q,t)
+          if(inShape(point,room)&&!inWell(s,point))slab=t
+        }
+      }
+    }
+    if(len<.001)return slab
     const ux=dx/len,uz=dz/len
-    let hit=len
+    let hit=len*slab
     const test=(s,t)=>{
       if(t<0||t>=hit)return
       const h=y+(z-y)*t/len
@@ -180,17 +220,17 @@ export class Space{
   }
   // A patch can add a cabinet to a room in a previous save. An object
   // centre can be clear of its four edge segments and still be inside it.
-  resolveFurnishings(p){
-    const room=this.room(p)
+  resolveFurnishings(p,ref){
+    const room=this.room(p,ref)
     if(!room?.fittings)return p
     const overlaps=q=>room.fittings.some(f=>{
       const dx=q[0]-f.p[0],dz=q[1]-f.p[1]
       return Math.abs(dx*f.u[0]+dz*f.u[1])<f.w/2+.32&&Math.abs(dz*f.u[0]-dx*f.u[1])<f.d/2+.32
     })
-    if(!overlaps(p))return p
+    if(!overlaps(p)&&(!room.stairs||!inWell(room.stairs,p)||Number.isFinite(ref)&&!this.solid(p,ref,.32)))return p
     for(let i=1;i<260;i++){
       const q=add(p,dir(i*2.39996),.32+.025*i)
-      if(!overlaps(q)&&inShape(q,room)&&!this.solid(q,room.y,.35))return q
+      if(!overlaps(q)&&inShape(q,room)&&(!room.stairs||!inWell(room.stairs,q))&&!this.solid(q,room.y,.35))return q
     }
     return p
   }

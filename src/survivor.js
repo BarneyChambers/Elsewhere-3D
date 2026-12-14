@@ -5,6 +5,7 @@ import {Grip,fingerArcs} from './grip.js'
 import {Driver} from './driver.js'
 import {ArmSwing} from './swing.js'
 import {sprintClip} from './stride.js'
+import {stairGait} from './treads.js'
 import {Footing} from './footing.js'
 import {compressed} from './files.js'
 import {clamp,decay,turn,heading,sub,TAU} from './geo.js'
@@ -176,6 +177,13 @@ export class Survivor{
     loop('Sprint_Loop',walk*forward*this.jog*this.sprint,phase+.107)
     loop('Crouch_Idle_Loop',this.crouch*(1-this.move))
     loop('Crouch_Fwd_Loop',this.crouch*this.move,phase+.402)
+    this.treads=stairGait(g)
+    if(this.treads){
+      const a=this.treads
+      const weight=a.amount*this.move*(1-this.crouch*.57)
+      overlay('walk',weight,mod(a.dir*a.t*.5+.54))
+      overlay('Idle_Loop',weight*.26,mod(t/this.clips.Idle_Loop.duration))
+    }
     if(g.air&&!this.air){this.jump=0;this.land=0}
     if(!g.air&&this.air)this.land=.34
     this.air=g.air
@@ -317,6 +325,12 @@ export class Survivor{
       const h=Math.hypot(v.p[0]-g.p[0],v.p[1]-g.p[1])
       this.look=decay(this.look,clamp(turn(g.yaw,heading(sub(v.p,g.p))),-.7,.7),23,dt)
       this.tilt=decay(this.tilt,clamp(Math.atan2(g.y+1.43-v.y,h)*.67,-.26,.55),21,dt)
+    }
+    if(this.treads){
+      const {amount:w,travel}=this.treads
+      this.lowerBack.rotateX(w*(travel>0?.131:.053)*this.move)
+      this.head.rotateX(w*(travel>0?.036:.19))
+      this.hips.position.y+=w*(g.crouch?.021:.046)
     }
     this.lowerBack.rotateX(this.drive+this.exertion*.069+(free?winded:0))
     this.lowerBack.rotateZ(this.lean*.74)

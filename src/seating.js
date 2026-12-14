@@ -26,8 +26,8 @@ export function sit(g,f){
   let spot
   for(const lane of [shift,0,-f.span,f.span]){
     const q=add(middle,side,lane)
-    if(space.solid(q,space.ground(q),.34)||space.water(q)||Math.abs(space.ground(q)-f.floor)>.24)continue
-    if(space.cast(g.p,g.y+.32,q,space.ground(q)+.32,.278)<.998)continue
+    if(space.solid(q,space.ground(q,g.y),.34)||space.water(q)||Math.abs(space.ground(q,g.y)-f.floor)>.24)continue
+    if(space.cast(g.p,g.y+.32,q,space.ground(q,g.y)+.32,.278)<.998)continue
     if(dist2(space.move(g.p,sub(q,g.p),g.y,.33),q)<.004){spot=q;break}
   }
   if(!spot){g.message('Come around to the front of the seat');return false}
@@ -74,7 +74,7 @@ export function restStep(g,input,dt){
     const next=g.space.move(g.p,sub(q,g.p),g.y,.33)
     if(dist2(next,q)>.005){g.seat=null;g.speed=0;return}
     g.speed=dist(next,g.p)/dt
-    g.p=next;g.y=g.space.ground(g.p)
+    g.p=next;g.y=g.space.ground(g.p,g.y)
     const walking=s.heading+turn(s.heading,s.step)*ease(f*3.11)
     g.yaw=walking+turn(walking,s.yaw)*ease((f-.41)/.59)
     if(f>=1){s.phase='enter';s.time=0}
