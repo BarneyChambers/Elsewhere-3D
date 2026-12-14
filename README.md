@@ -53,7 +53,7 @@ Local temperature and moisture affect rainfall, snow, thirst and cold exposure. 
 
 [Try the entrance at 18 Ash Street](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3720890.754694446&y=8773177.246682482&z=17). Press **E** while standing to approach the latch and open the door. On the run, doors respond immediately. A stationary search brings your survivor to the container. Move to interrupt it.
 
-Buildings have furnished ground floors. Close doors, board them up and build walls, stashes, bedrolls, campfires, rain collectors, garden plots and snares. Food can spoil. Improve eight skills through use. At a bench, chair or sofa, press **E** to sit, **Space** to rest for 30 minutes and **E** to stand. Each vehicle has a fitted interior. The survivor's hands follow the steering wheel and the driver's head follows the turn. Press **K** to freeze a pose and orbit the cab. A vehicle's boot keeps cargo when you park. Stop beside the car to access it on foot.
+Buildings have furnished ground floors. Close doors, board them up and build walls, stashes, bedrolls, campfires, rain collectors, garden plots and snares. Food can spoil. Improve eight skills through use. At a bench, chair or sofa, press **E** to sit, **Space** to rest for 30 minutes and **E** to stand. Each vehicle has a fitted interior. Get in from beside the door to see the full animation. Accelerating or moving off on foot takes priority. The survivor's hands follow the steering wheel and the driver's head follows the turn. Press **K** to freeze a pose and orbit the cab. A vehicle's boot keeps cargo when you park. Stop beside the car to access it on foot.
 
 | [The Mechanic](docs/screens/mechanic.jpg) | [The Fisherman](docs/screens/fisherman.jpg) |
 | --- | --- |

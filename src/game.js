@@ -1,3 +1,4 @@
+import {boarding,tickBoard,exitPoint} from './boarding.js'
 import {interactionStep,startInteraction} from './interaction.js'
 import {immersion} from './swim.js'
 import {seedClimate,evolveClimate} from './climate.js'
@@ -23,7 +24,7 @@ export class Game extends Survival{
     this.town=start.town;this.centre=start.centre;this.street=start.street||''
     this.p=start.p.slice();this.yaw=this.camYaw=start.yaw;this.pitch=.147
     this.skyYaw=start.yaw-.39;this.shoulder=1;this.y=0
-    this.tracks=[];this.sprint=false;this.crouch=false;this.focus=false;this.driving=null;this.speed=0
+    this.tracks=[];this.sprint=false;this.crouch=false;this.focus=false;this.driving=null;this.board=null;this.speed=0
     this.swimming=false;this.immersion=this.damp=0;this.velocity=[0,0];this.vertical=0;this.air=false
     this.attack=0;this.stagger=0;this.stepPhase=0;this.foot=0;this.dead=false
     this.evading=this.vault=null;this.evadeAgain=0
@@ -132,7 +133,7 @@ export class Game extends Survival{
     this.town=start.town;this.street='';this.centre=start.centre
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified)delete this.vehicles[id]
     if(this.mode==='horde')this.round.remaining=this.enemies.filter(z=>z.hp>0).length
-    this.p=start.p;this.driving=null;this.enemies.length=0;this.velocity=[0,0];this.speed=0
+    this.p=start.p;this.driving=this.board=null;this.enemies.length=0;this.velocity=[0,0];this.speed=0
     this.marker=this.route=null;this.ready=false
     const opened=this.space.open
     this.space=new Space();this.space.open=opened
@@ -331,13 +332,15 @@ export class Game extends Survival{
   drive(v){
     if(this.driving){
       if(Math.abs(v.v)>1.48){this.message('Stop before getting out');return}
-      const spot=this.space.safeSpot(add(v.p,normal(v.u),1.86),.41,true,5)
+      const spot=this.space.safeSpot(exitPoint(v),.41,true,5)
       if(!spot){this.message('No room beside the car');return}
       v.v=0;v.headlights=false;v.parked=true
       this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot)
+      this.board=boarding(this,v,true)
     }else{
       if(!this.canReachCar(v))return
       if(v.hp<=0||v.fuel<=0){this.boot();return}
+      this.board=boarding(this,v)
       v.parked=false;v.headlights=this.dark||this.torch
       this.torch=false;this.focus=false;this.sprint=false
       v.modified=true;this.driving=v.id;this.p=v.p.slice();this.yaw=this.camYaw=v.yaw
@@ -511,6 +514,7 @@ export class Game extends Survival{
     if(this.driving)this.motor(input,dt)
     else this.walk(input,dt)
     this.horde.update(dt)
+    if(this.board)tickBoard(this,input,dt)
     const m=this.mission
     if(m?.phase===2&&dist2(this.p,m.tower)<41**2){
       m.timer-=dt
@@ -538,7 +542,7 @@ export class Game extends Survival{
     }else this.navigator=this.directions=null
     if(this.marker&&dist2(this.p,this.marker)<3**2){this.message('Waypoint reached');this.marker=null;this.route=null}
     if(this.health<=0){
-      this.dead=true;this.deathTime=this.time;this.interaction=this.seat=this.evading=null;this.speed=0
+      this.dead=true;this.deathTime=this.time;this.board=this.interaction=this.seat=this.evading=null;this.speed=0
       this.focus=false;this.stagger=this.attack=0;this.sound('death');this.onDead()
     }else if(this.mode==='horde'&&!this.benchmark&&this.ready&&this.round.size>0&&!this.round.cleared&&!this.horde.count){
       this.round.cleared=true;this.round.duration=this.time-this.round.start

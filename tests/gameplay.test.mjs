@@ -156,6 +156,21 @@ test('cargo follows the vehicle. Loading, repairs and refuelling require a reach
   reload.p=[0,12]
   assert(!reload.boot())
 })
+test('vehicle transitions yield to the controls and stay out of saved state',()=>{
+  const t=flat()
+  t.vehicles=[{p:[0,0],yaw:Math.PI*.5,id:'ride',y:0,model:0}]
+  const g=world({mode:'explore'},t)
+  g.p=[0,1.77];g.interact()
+  assert.equal(g.board.id,'ride')
+  assert.equal(g.snapshot().board,undefined)
+  advance(g,.12,{w:true})
+  assert(!g.board&&g.driving&&g.speed>0)
+  advance(g,.6,{jump:true})
+  g.interact()
+  assert(g.board.exit)
+  advance(g,.12,{s:true})
+  assert(!g.board&&!g.driving&&g.speed>0)
+})
 test('a wall blocks both the car door and the boot',()=>{
   const t=flat(0,0,[{a:[-3,-1],b:[3,-1],h:4,y:0,r:.08}])
   t.vehicles=[{p:[0,-2.96],yaw:0,id:'veh',y:0,model:2}]

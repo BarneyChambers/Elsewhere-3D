@@ -221,6 +221,7 @@ void main(){
  #ifdef USE_INSTANCING
    rest=position;
    #ifndef VEHICLE
+   if(instanceMatrix[3].w>2.5){gl_Position=vec4(3.,3.,3.,1.);return;}
    if(instanceMatrix[3].w>1.5){
    #endif
      #ifdef COACH
@@ -329,7 +330,7 @@ uniform sampler2D signs;
  uniform sampler2D vehiclePaint;
  #ifdef CABIN
  uniform vec2 rails;
- uniform vec4 faceWindows,sideWindows,posts;
+ uniform vec4 faceWindows,sideWindows,posts,carDoor;
  float windowOpening(vec3 p){
    float h=(p.y-rails.x)/(rails.y-rails.x);
    float z=abs(p.z);
@@ -702,6 +703,14 @@ void main(){
  #ifdef VEHICLE
    float vehicle=min(vehicleInfo.x,1.);
    #ifdef CABIN
+    if(abs(vehicleInfo.z)>1.5){
+      float t=sat((rest.y-rails.x)/(rails.y-rails.x));
+      float leading=mix(carDoor.y,sideWindows.w+.047,t);
+      float trailing=mix(carDoor.x,max(sideWindows.y-.057,carDoor.x-.062),t);
+      float edge=min(min(rest.y-carDoor.z,rails.y+.035-rest.y),min(rest.x-trailing,leading-rest.x));
+      bool door=rest.z*sign(vehicleInfo.z)>.54&&edge>0.;
+      if(door!=(abs(vehicleInfo.z)>2.5))discard;
+    }
     float opening=vehicleInfo.x>1.5?windowOpening(rest):-1.;
     #ifdef GLAZING
       if(opening<=0.)discard;
@@ -732,6 +741,14 @@ void main(){
        opacity=.135+grazing*.49+grime*.44+edge*.095;
      #else
        albedo=mix(albedo,vec3(.087,.088,.091),smoothstep(-.029,-.018,opening));
+       if(abs(vehicleInfo.z)>2.5&&rest.y<rails.x&&dot(vn,ray)>0.){
+         float line=rails.x-rest.y;
+         float trim=smoothstep(.084,.095,line)*(1.-smoothstep(.253,.268,line));
+         float grab=smoothstep(.124,.131,line)*(1.-smoothstep(.171,.178,line))
+                    *step(carDoor.x+.224,rest.x)*step(rest.x,carDoor.y-.147);
+         albedo=mix(vec3(.123,.132,.129)+vec3(.126*trim),vec3(.474,.467,.45),grab);
+         spec=.034+.21*grab;
+       }
      #endif
     #endif
    #endif

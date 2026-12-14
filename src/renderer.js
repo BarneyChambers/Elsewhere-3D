@@ -396,7 +396,7 @@ export class View {
       if(n<10&&show)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
     }
     this.fleet.sync(this,g)
-    body(this.player,g,g.y,!g.photo?.hide&&!g.driving&&this.camDistance>.76)
+    body(this.player,g,g.y,!g.photo?.hide&&!g.driving&&!g.board&&this.camDistance>.76)
     for(let i=0;i<2;i++){
       const shadow=this.player.feet.legs[i].shadow
       if(shadow&&this.player.root.visible)u.soles.value[10+i].set(shadow.x,shadow.y,shadow.z,shadow.opacity)
@@ -438,16 +438,20 @@ export class View {
     const lift=this.pressure*(1-focus)
     const fall=g.dead?clamp((g.time-g.deathTime)/1.55):0
     let pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46)+fall*(.82-g.pitch),-1.1,1.27)
+    const transfer=g.photo?null:g.board
+    const carMix=transfer?transfer.cam:driving?1:0
     let h=g.camYaw
+    if(transfer&&!transfer.exit)h+=turn(h,transfer.camYaw)*(1-carMix)
     const s=facing(h)
-    const offset=driving||g.photo?0:g.shoulder*(room?.31:.46+focus*.135)
+    const offset=g.photo?0:g.shoulder*(room?.31:.46+focus*.135)*(1-carMix)
     const seated=g.seat?.weight||0
-    const y=g.y+(driving?1.56:g.crouch?.91:1.23+.19*focus)-.69*fall-.337*seated
+    const y=g.y+mix(g.crouch?.91:1.23+.19*focus,1.56,carMix)-.69*fall-.337*seated
     const smoothY=this.lastHeight=g.photo?g.y+g.photo.lift:this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
-    const length=g.photo?g.photo.distance:driving?6.64:room?1.96:3.38+.72*lift
+    const length=g.photo?g.photo.distance:mix(room?1.96:3.38+.72*lift,6.64,carMix)
     let reach=length*(1-.53*focus)
     let high=Math.sin(pitch)*reach
-    const target=seated?add(g.p,g.seat.seat.front,-seated*(g.seat.depth-.23)):g.p
+    const center=transfer?.target||g.p
+    const target=seated?add(g.p,g.seat.seat.front,-seated*(g.seat.depth-.23)):center
     const aim=add(target,right(h),offset*(1-.71*seated))
     let desired=add(aim,s,-reach*Math.cos(pitch))
     if(g.photo){
@@ -455,16 +459,16 @@ export class View {
       h=solution.h;pitch=solution.pitch;reach=solution.reach
       desired=solution.desired;high=solution.high
     }else{
-      const ratio=g.space.cast(g.p,smoothY,desired,smoothY+high,.21,g.driving)
+      const ratio=g.space.cast(center,smoothY,desired,smoothY+high,.21,g.driving||transfer?.id)
       reach*=Math.max(.016,ratio)
-      const low=g.space.ground(lerp(g.p,desired,ratio))+.23
+      const low=g.space.ground(lerp(center,desired,ratio))+.23
       if(high<0&&smoothY+high*ratio<low)reach=Math.min(reach,(smoothY-low)/Math.max(.001,-Math.sin(pitch)))
       if(room&&high>0)reach=Math.min(reach,(room.y+2.71-smoothY)/Math.sin(pitch))
       reach=Math.max(.036,reach)
     }
     this.camDistance=g.photo?reach:Math.min(reach,decay(this.camDistance,reach,9,dt))
     const k=this.camDistance/length/(1-.53*focus)
-    const loc=lerp(g.p,desired,k)
+    const loc=lerp(center,desired,k)
     for(const door of this.openLeaves)if(doorInView(door,g.p,loc))door.mesh.visible=false
     const bob=!g.photo&&this.settings.motion&&moving&&!driving?.021*Math.sin(this.player.phase*2)*this.player.move:0
     const cam=this.cam

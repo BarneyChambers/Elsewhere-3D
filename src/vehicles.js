@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Coachwork,vehicleFit} from './coachwork.js'
+import {carDoors} from './boarding.js'
 import {carRotation} from './driver.js'
 import {cabins} from './cabin.js'
 import {compressed} from './files.js'
@@ -56,6 +57,7 @@ async function vehicleType(name,view){
       if(config){
         material.defines.CABIN=1
         Object.assign(material.uniforms,{
+          carDoor:{value:new THREE.Vector4(...carDoors[names.indexOf(name)-4])},
           faceWindows:{value:new THREE.Vector4(...config.wind)},sideWindows:{value:new THREE.Vector4(...config.sides)},
           posts:{value:new THREE.Vector4(...config.post)},rails:{value:new THREE.Vector2(config.sill,config.top)}
         })
@@ -88,6 +90,7 @@ export class Fleet{
     this.bands=await Promise.all(names.map(n=>vehicleType(n,view)))
     this.m=new THREE.Matrix4()
     this.detail=new Coachwork(view)
+    this.leaf=new THREE.Matrix4();this.hinge=new THREE.Matrix4()
     this.euler=new THREE.Euler()
     this.candidates=[]
   }
@@ -124,8 +127,20 @@ export class Fleet{
       // Bottom row is reserved by the vertex shader, outside the affine part.
       const detailed=drivable&&d<[15,26,39][q]**2&&this.detail.parts[v.model%4].count<24
       a[15]=2;a[3]=detailed?2:drivable?1:0;a[7]=v.id===g.driving?(v.headlights?2:1):0;a[11]=v.brake&&v.id===g.driving?1:0
+      const door=g.board,color=tint[hash(v.id)%tint.length]
+      if(door?.id===v.id&&door.door>0&&detailed&&mesh.count<limit){
+        const [,x,,w]=carDoors[v.model%4],z=w*door.side
+        const rot=this.hinge.makeRotationY(door.angle)
+        rot.setPosition(x-x*Math.cos(door.angle)-z*Math.sin(door.angle),0,z+x*Math.sin(door.angle)-z*Math.cos(door.angle))
+        const leaf=this.leaf.multiplyMatrices(m,rot),c=leaf.elements
+        c[3]=2;c[7]=a[7];c[11]=3*door.side;c[15]=3
+        mesh.setMatrixAt(mesh.count,leaf)
+        mesh.setColorAt(mesh.count++,color)
+        a[11]=2*door.side
+      }
       mesh.setMatrixAt(i,m)
-      mesh.setColorAt(i,tint[hash(v.id)%tint.length])
+      mesh.setColorAt(i,color)
+      a[11]=v.brake&&v.id===g.driving?1:0
       if(detailed)this.detail.add(g,v,m)
     }
     this.detail.flush()

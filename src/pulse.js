@@ -84,7 +84,7 @@ export class PulseFX{
   update(view,g){
     const player=view.player,glove=this.glove
     const age=g.time-(g.pulseEffect?.time??-20)
-    if(g.driving||g.swimming||!g.equip.pulse){this.hide();return}
+    if(g.driving||g.board||g.swimming||!g.equip.pulse){this.hide();return}
     glove.visible=player.root.visible
     if(this.actor!==player){this.actor=player;this.mount=cuffSocket(player)}
     player.elbow.updateWorldMatrix(true,false)

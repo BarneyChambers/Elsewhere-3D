@@ -230,7 +230,14 @@ export class Survivor{
       loop('Swim_Idle_Loop',this.swim*(1-this.move))
       loop('Swim_Fwd_Loop',this.swim*this.move)
     }
-    if(g.driving)overlay('Driving_Loop',1,mod(t/this.clips.Driving_Loop.duration))
+    if(g.board){
+      const {exit,stepping,travelled,progress:f}=g.board
+      if(stepping)overlay('walk',stepping,mod(travelled/1.43+.54))
+      const weight=smooth(f/.128)
+      const seated=smooth((f-.167)/.646)
+      overlay(exit?'Sitting_Exit':'Sitting_Enter',weight,exit?1-seated:seated)
+      overlay('Driving_Loop',smooth((f-.566)/.399),mod(t/this.clips.Driving_Loop.duration))
+    }else if(g.driving)overlay('Driving_Loop',1,mod(t/this.clips.Driving_Loop.duration))
     else if(g.dead){
       const elapsed=g.time-g.deathTime
       overlay('Death01',smooth(elapsed/.13),elapsed/Math.min(1.58,this.clips.Death01.duration))
@@ -247,7 +254,7 @@ export class Survivor{
     this.rootSample.copy(this.hips.position)
     for(const [bone,q] of this.restorable)q.copy(bone.quaternion)
     this.poseSaved=true
-    if(g.driving){
+    if(g.driving||g.board){
       this.grip.enabled=false;this.gripWeight.value=this.arcMix=0
       this.driver.fit(this,g,dt)
       return

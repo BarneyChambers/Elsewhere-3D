@@ -66,6 +66,9 @@ export function cabinGeometry(m,ranges,k){
       box(x-1.069,y+.442,sz,.135,.145,.222,frame,T.cloth)
     }
   }
+  const deck=k<2?.118:.412
+  box(x+.184,deck-.061,0,1.143,.064,1.36,frame,T.cloth)
+  box(x-.039,deck,0,.443,y-deck-.246,1.242,frame)
   const dash=x+.668
   box(dash,sill-.337,0,.324,.259,1.275,frame)
   box(dash,sill-.091,0,.371,.068,1.319,0x393b3d,T.cloth)

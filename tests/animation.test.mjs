@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {bake,rows,library} from '../src/crowd.js'
 import {Matrix4,Quaternion} from 'three'
 import {cabins} from '../src/cabin.js'
+import {carDoors} from '../src/boarding.js'
 import {carRotation} from '../src/driver.js'
 import {cuffSocket} from '../src/pulse.js'
 import {Vector3} from 'three'
@@ -39,10 +40,45 @@ function pose(actor,g,input,frame){
   actor.pose(g,g.time,1/60)
 }
 for(const name of Object.keys(outfits)){
+  test(name+' steps through a moving vehicle door and stands back on the ground',async()=>{
+    const actor=await rig(name)
+    for(let k=0;k<4;k++){
+      const t=flat()
+      t.vehicles=[{p:[0,0],yaw:Math.PI*.5,id:'ride',y:0,model:k}]
+      const g=world({mode:'explore',outfit:name},t)
+      g.p=[carDoors[k][0]-.39,1.839];g.yaw=g.camYaw=0
+      const v=g.vehicles.ride
+      for(const exit of [false,true]){
+        g.drive(v)
+        assert.equal(g.board.exit,exit)
+        let open=0,prev,accum=0
+        const {mesh}=actor,position=mesh.geometry.attributes.position
+        const pt=new Vector3()
+        for(let i=0;i<121&&g.board;i++){
+          pose(actor,g,{},i)
+          open=Math.max(open,g.board?.door||0)
+          actor.root.updateMatrixWorld(true)
+          const hip=actor.hips.getWorldPosition(new Vector3()).sub(actor.root.position)
+          assert(Number.isFinite(hip.length()))
+          if(prev)accum+=hip.distanceTo(prev)
+          prev=hip
+          if(i%5!==0)continue
+          for(let j=0;j<position.count;j+=19){
+            mesh.applyBoneTransform(j,pt.fromBufferAttribute(position,j)).applyMatrix4(mesh.matrixWorld)
+            assert(pt.y>-.026,'boot below pavement')
+            if(Math.abs(pt.z)<.623)assert(pt.y<cabins[k].roof,'head through roof')
+          }
+        }
+        assert.equal(open,1)
+        assert.equal(g.board,null)
+        assert(accum>.12&&accum<6)
+      }
+    }
+  })
   test(name+' steers all four cars without losing the rim, clipping the roof or retaining the bank on exit',async()=>{
     const actor=await rig(name)
     const g=world({mode:'explore',outfit:name})
-    const v=g.vehicles.test={model:0,u:[.6,-.8],yaw:Math.atan2(.6,.8),bank:-.11,pitch:.17,y:g.y,ride:.014,steer:0}
+    const v=g.vehicles.test={id:'test',p:g.p.slice(),model:0,u:[.6,-.8],yaw:Math.atan2(.6,.8),bank:-.11,pitch:.17,y:g.y,ride:.014,steer:0}
     g.driving='test';g.yaw=g.camYaw=v.yaw
     const {mesh,root}=actor,point=new Vector3()
     const q=new Quaternion().setFromEuler(carRotation(v)).invert()
