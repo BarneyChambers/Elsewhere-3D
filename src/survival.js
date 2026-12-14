@@ -47,7 +47,10 @@ export class Survival {
   get activeFires(){return this.structures.filter(b=>b.type==='fire'&&b.until>this.clock)}
   get atFire(){return this.activeFires.some(b=>dist2(b.p,this.p)<25)}
   use(id){
-    if(!this.bag[id])return false
+    if(!this.bag[id]){
+      if(id==='empty')this.message('Bring an empty bottle')
+      return false
+    }
     const it=items[id]
     let consume=true
     if(it.group==='Provisions'){
@@ -101,8 +104,15 @@ export class Survival {
       this.give('worms',-1);this.train('forage',3);this.advance(12);this.message('Caught a river fish')
       return true
     }else if(id==='empty'){
-      if(!this.nearWater()){this.message('Move closer to water');return false}
-      if(!this.give('dirty')){this.message('Backpack full');return false}
+      const tap=this.space.nearby(this.p,'fixtures',3.61).find(f=>f.type==='water'&&
+        this.space.cast(this.p,this.y+1.2,f.p,f.y+.26,.025)>1-.71/Math.max(.8,dist(this.p,f.p)))
+      if(!tap&&!this.nearWater()){this.message('Move closer to water');return false}
+      const kind=tap?'water':'dirty'
+      if(this.load-items.empty.weight+items[kind].weight>this.capacity+.00001){this.message('Backpack full');return false}
+      this.give('empty',-1);this.give(kind)
+      this.gesture={name:'Interact',length:.76}
+      this.message(tap?'Filled a bottle':'Collected untreated water')
+      this.sound('drink');return true
     }else if(id==='rag'){return this.craft('cloth')}
     else {this.message(it.note);return false}
     this.energy=clamp(this.energy+(it.energy||0),0,100)

@@ -107,6 +107,17 @@ test('foraging, rain catchment, garden, spoilage, thirst and wounds',()=>{
   assert(garden.ripe)
   g.useBuild(garden);assert.equal(g.bag.greens,3)
 })
+test('a tap fills a bottle without turning a kitchen into fishing water',()=>{
+  const t=flat()
+  t.fixtures.push({id:'sink',p:[0,-1],y:.9,type:'water',name:'Sink'})
+  const g=world({},t)
+  g.bag={empty:1}
+  g.interact()
+  assert.deepEqual(g.bag,{water:1})
+  assert(!g.nearWater())
+  g.interact()
+  assert.equal(g.messages.at(-1).text,'Bring an empty bottle')
+})
 test('unmodified cars regenerate, used cars keep state and have a safe exit',()=>{
   const t=flat()
   t.vehicles=[{p:[0,-2.9],yaw:0,id:'veh',y:0,model:1}]

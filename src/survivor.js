@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {Footing} from './footing.js'
 import {compressed} from './files.js'
 import {clamp,decay,turn,TAU} from './geo.js'
 
@@ -55,9 +56,11 @@ export class Survivor{
       return {duration:clip.duration,hips:rotation(clip.tracks.find(t=>t.name==='Hips.quaternion')),
         rotations:clip.tracks.filter(t=>t.name.endsWith('.quaternion')&&!/Hips|Leg|Foot|Toe/.test(t.name)).map(rotation)}
     })
+    this.feet=new Footing(root,mesh)
     this.reset()
   }
   reset(){
+    this.feet.restore();this.feet.reset()
     this.phase=this.move=this.jog=this.sprint=this.crouch=this.swim=0
     this.time=0;this.speed=0;this.jump=0;this.land=0;this.air=false
     this.lastYaw=null;this.lean=0;this.look=0;this.tilt=0;this.motion=null
@@ -65,6 +68,7 @@ export class Survivor{
     this.previousHit=0;this.strike='Punch_Jab';this.lastInteraction=null
   }
   pose(g,t,dt){
+    this.feet.restore()
     this.root.rotation.y=Math.PI-g.yaw
     const speed=g.speed
     this.speed=decay(this.speed,speed,speed>this.speed?15:18,dt)
@@ -85,8 +89,8 @@ export class Survivor{
     this.back=decay(this.back,Math.max(0,backward)**2,15,dt)
     const side=this.goLeft+this.goRight
     const forward=Math.max(0,1-this.back-side)
-    const runStride=(1-this.jog)*1.42+this.jog*(2.57+this.sprint*1.14)
-    const stride=this.crouch*1.69+(1-this.crouch)*(forward*runStride+side*2.22+this.back*1.34)
+    const runStride=(1-this.jog)*1.42+this.jog*(2.69+this.sprint*.74)
+    const stride=this.crouch*1.4+(1-this.crouch)*(forward*runStride+side*2.27+this.back*1.8)
     this.phase=mod(this.phase/TAU+Math.max(.42,speed)*dt/stride)*TAU
     const phase=this.phase/TAU
     const layers=[]
@@ -100,15 +104,15 @@ export class Survivor{
       layers.push({name,weight,f:clamp(f,0,.99998)})
     }
     const walk=(1-this.crouch)*this.move
-    loop('Idle_Loop',(1-this.crouch)*(1-this.move))
-    loop('walk',walk*forward*(1-this.jog),phase+.446)
-    loop('Walking_Backwards',walk*this.back,phase+.56)
-    loop('Running_Strafe_Left',walk*this.goLeft,phase+.09)
-    loop('Running_Strafe_Right',walk*this.goRight,phase+.59)
+    loop('Idle_Loop',(1-this.crouch)*(1-this.move)+walk*side*.29)
+    loop('walk',walk*forward*(1-this.jog),phase+.54)
+    loop('Walking_Backwards',walk*this.back,phase+.838)
+    loop('Running_Strafe_Left',walk*this.goLeft*.71,phase+.175)
+    loop('Running_Strafe_Right',walk*this.goRight*.71,phase+.175)
     loop('run',walk*forward*this.jog*(1-this.sprint),phase+.366)
-    loop('Sprint_Loop',walk*forward*this.jog*this.sprint,phase+.071)
+    loop('Sprint_Loop',walk*forward*this.jog*this.sprint,phase+.107)
     loop('Crouch_Idle_Loop',this.crouch*(1-this.move))
-    loop('Crouch_Fwd_Loop',this.crouch*this.move,phase+.25)
+    loop('Crouch_Fwd_Loop',this.crouch*this.move,phase+.402)
     if(g.air&&!this.air){this.jump=0;this.land=0}
     if(!g.air&&this.air)this.land=.34
     this.air=g.air
@@ -188,6 +192,7 @@ export class Survivor{
     this.head.rotateY(-this.look*.68)
     this.head.rotateX(this.tilt*.81)
     this.hips.position.y+=this.swim*(1.21-.86*this.move)-walk*forward*((1-this.jog)*.034+this.jog*(1-this.sprint)*.019)
+    this.feet.step(g,this,dt)
   }
   dispose(){
     this.root.removeFromParent()

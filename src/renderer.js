@@ -6,7 +6,7 @@ import {PulseFX} from './pulse.js'
 import {Survivor,outfits} from './survivor.js'
 import {Crowd} from './crowd.js'
 import {loadTextures,noiseTexture,makeLabels} from './textures.js'
-import {GRID,SIZE,HALF,TAU,tile,at,add,sub,unit,dist,dist2,clamp,facing,heading,right,turn,random,hash,lerp,mix,decay,dir,normal} from './geo.js'
+import {GRID,SIZE,HALF,TAU,tile,at,add,sub,unit,dist,dist2,clamp,facing,heading,right,turn,random,hash,lerp,mix,decay,dir,normal,segDist2} from './geo.js'
 import {Fleet} from './vehicles.js'
 import {tower} from './sites.js'
 import {crate} from './streets.js'
@@ -37,6 +37,15 @@ function visibleMesh(geo,material,casts=true){
   if(casts)mesh.layers.enable(1)
   mesh.layers.enable(2)
   return mesh
+}
+// A door no longer blocks movement when it is open. Its swinging leaf
+// can still fall between the shoulder camera and the survivor, though.
+export function doorInView(door,p,camera){
+  const a=door.f.a,yaw=door.mesh.rotation.y
+  const b=add(a,[Math.cos(yaw),-Math.sin(yaw)],door.f.w)
+  const side=(x,y,q)=>(y[0]-x[0])*(q[1]-x[1])-(y[1]-x[1])*(q[0]-x[0])
+  if(side(a,b,p)*side(a,b,camera)<0&&side(p,camera,a)*side(p,camera,b)<0)return true
+  return Math.min(segDist2(a,p,camera),segDist2(b,p,camera),segDist2(camera,a,b),segDist2(p,a,b))<.31**2
 }
 function makeDoor(store,wood){
   const m=new Batch(),w=store?1.83:1.42,center=[w/2,0]
@@ -100,15 +109,21 @@ export class View {
     this.lightCam=new THREE.OrthographicCamera(-40,40,40,-40,1,321)
     this.lightCam.layers.set(1)
     this.depth=target(2048,2048,true)
+    this.roomLight=new THREE.PerspectiveCamera(151,1,.145,22)
+    this.roomLight.rotation.x=-Math.PI/2
+    this.roomLight.layers.set(1)
+    this.roomDepth=target(768,768,true)
+    this.openLeaves=[]
     this.frame=target(4,4,true)
     this.reflect=target(4,4)
     this.uniforms={
       book:U(null),poses:U(null),cloud:U(noiseTexture()),time:U(0),day:U(1),rain:U(0),wet:U(.8),fog:U(.008),
       sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
+      roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.roomDepth.depthTexture),
       lightMatrix:U(new M4()),shadowDepth:U(this.depth.depthTexture),shadowStep:U(new V2(1/2048,1/2048)),
       lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),quality:U(1),signs:U(null),drawLimit:U(230),
       mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),dusk:U(.64),
-      soles:U(Array.from({length:10},()=>new V4(0,0,0,0))),pools:U(Array.from({length:6},()=>new V4(0,0,0,0)))
+      soles:U(Array.from({length:12},()=>new V4(0,0,0,0))),pools:U(Array.from({length:6},()=>new V4(0,0,0,0)))
     }
     this.sky=new THREE.Mesh(new THREE.SphereGeometry(410,32,18),new THREE.ShaderMaterial({
       vertexShader:GLSL.skyVertex,fragmentShader:GLSL.skyFragment,uniforms:this.uniforms,side:THREE.BackSide,depthWrite:false
@@ -286,13 +301,14 @@ export class View {
       t.mesh.visible=t.seen===g.time
       if(!t.mesh.visible)continue
       this.pos(room.center,0,t.mesh.position)
-      if(g.room===room)lights.push({p:room.center,y:room.y+2.25,kind:'room'})
+
     }
   }
   sync(g,dt){
     const p=g.p,q=this.quality,origin=this.origin=[tile(p[0])*SIZE,tile(p[1])*SIZE],u=this.uniforms
     u.shift.value.set(origin[0]%1024,origin[1]%1024)
     const lights=[]
+    this.openLeaves.length=0
     for(const t of this.tiles.values()){
       const d=t.d,[x,z]=sub(d.origin,origin)
       const distX=Math.max(0,Math.abs(p[0]-d.origin[0])-HALF),distZ=Math.max(0,Math.abs(p[1]-d.origin[1])-HALF)
@@ -308,6 +324,7 @@ export class View {
         if(near){
           door.open=decay(door.open,g.space.open.has(door.f.id)?1:0,13,dt)
           door.mesh.rotation.y=door.yaw+door.inward*1.54*door.open
+          if(door.open>.31&&dist2(p,door.f.p)<32)this.openLeaves.push(door)
         }
       }
     }
@@ -322,6 +339,10 @@ export class View {
       if(n<10&&show)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
     }
     body(this.player,g,g.y,!g.driving&&this.camDistance>.76)
+    for(let i=0;i<2;i++){
+      const shadow=this.player.feet.legs[i].shadow
+      if(shadow&&this.player.root.visible)u.soles.value[10+i].set(shadow.x,shadow.y,shadow.z,shadow.opacity)
+    }
     const keep=new Set()
     this.crowd.sync(this,g)
     this.fleet.sync(this,g)
@@ -376,6 +397,7 @@ export class View {
     this.camDistance=Math.min(reach,decay(this.camDistance,reach,9,dt))
     const k=this.camDistance/length/(1-.53*focus)
     const loc=lerp(g.p,desired,k)
+    for(const door of this.openLeaves)if(doorInView(door,g.p,loc))door.mesh.visible=false
     const bob=this.settings.motion&&moving&&!driving?.021*Math.sin(this.player.phase*2)*this.player.move:0
     const cam=this.cam
     this.pos(loc,smoothY+high*k+bob,cam.position)
@@ -429,6 +451,21 @@ export class View {
       gl.setRenderTarget(this.depth)
       gl.render(this.scene,l)
       this.scene.overrideMaterial=null
+    }
+    const room=g.room
+    u.roomLamp.value.w=0
+    if(room?.center&&room.fittings){
+      const l=this.roomLight,b=room.box
+      this.pos(room.center,room.y+2.33,l.position)
+      u.roomLamp.value.set(l.position.x,l.position.y,l.position.z,1)
+      u.roomExtent.value.set(b[0]-this.origin[0],b[1]-this.origin[1],b[2]-this.origin[0],b[3]-this.origin[1])
+      if(q>0){
+        l.updateMatrixWorld()
+        u.roomMatrix.value.multiplyMatrices(l.projectionMatrix,l.matrixWorldInverse)
+        this.scene.overrideMaterial=this.depthMat
+        gl.setRenderTarget(this.roomDepth);gl.render(this.scene,l)
+        this.scene.overrideMaterial=null
+      }
     }
     if(q===2&&!g.room&&this.count%2===1){
       const c=this.refCam

@@ -7,9 +7,12 @@ uniform float time, day, rain, wet, fog, lightOn, drawLimit, dusk;
 uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
 uniform vec2 shift;
 uniform vec4 pools[6];
-uniform vec4 soles[10];
+uniform vec4 soles[12];
 uniform mat4 lightMatrix;
 uniform sampler2D shadowDepth;
+uniform mat4 roomMatrix;
+uniform sampler2D roomDepth;
+uniform vec4 roomLamp,roomExtent;
 uniform vec2 shadowStep;
 uniform int quality;
 float sat(float v){return clamp(v,0.,1.);}
@@ -211,6 +214,24 @@ float visShadow(vec3 n) {
  }
  return mix(s/9.,.9,smoothstep(.72,.997,band));
 }
+float bulbLight(vec3 n){
+ vec3 delta=roomLamp.xyz-vp;
+ float d2=dot(delta,delta);
+ if(delta.y<0.||d2>120.)return 0.;
+ float visible=1.;
+ if(quality>0){
+   vec4 p=roomMatrix*vec4(vp+n*.022,1.);
+   vec3 uv=p.xyz/max(p.w,.001)*.5+.5;
+   if(any(greaterThan(abs(uv.xy-.5),vec2(.497))))return 0.;
+   visible=0.;
+   float depth=uv.z-.00076;
+   for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+     float z=textureLod(roomDepth,uv.xy+vec2(i,j)*.00192,0.).r;
+     visible+=smoothstep(-.00068,.00068,z-depth)/9.;
+   }
+ }
+ return (1.-smoothstep(49.,120.,d2))*(.15+visible*.85)*(.23+.77*sat(dot(n,normalize(delta))))*6.3/(d2+2.6);
+}
 vec3 tex(int id,vec2 uv){return texture(book,vec3(uv,float(id))).rgb;}
 float lightCone(vec3 n,vec3 dv,float d){
  float k=smoothstep(.829,.968,dot(lampAxis,-dv));
@@ -287,10 +308,10 @@ void main(){
      reflections=mix(reflections,texture(mirror,clamp(ru,0.,1.)).rgb,inImage*.92);
    }
  }
- for(int i=0;i<10;i++){
+ for(int i=0;i<12;i++){
    vec4 s=soles[i];
    vec3 dd=vp-s.xyz;
-   ao*=1.-s.w*.69*exp(-dot(dd,dd)*3.3);
+   ao*=1.-s.w*(i<10?.39:.43)*exp(-dot(dd,dd)*(i<10?4.75:63.));
  }
 #else
  int m=matID;
@@ -416,8 +437,8 @@ void main(){
    float red=jacket*smoothstep(.19,.45,dye.r-dye.g)*smoothstep(.24,.49,dye.r-dye.b);
    // An ochre shell like the title art, with the original fleece weave.
    dye=mix(dye,vec3(dye.r*.91,dye.r*.43+dye.g*.59,dye.b*.58+dye.r*.085),red);
-   albedo=dye*1.09;
-   spec=.055;
+   albedo=dye*1.037;
+   spec=.044;
    shine=.013;
  #endif
 #endif
@@ -427,7 +448,22 @@ void main(){
  float hemi=sat(n.y*.46+.55);
  vec3 shade=mix(vec3(.49,.446,.393),vec3(.79,.855,.881),hemi);
  vec3 light=mix(vec3(.156,.225,.301)*(.7+.43*hemi),shade,day);
- vec3 incident=tintSun*diffuse*shadow*(.85-rain*.32)*day;
+ vec3 incident=tintSun*diffuse*shadow*(.84-rain*.615)*day;
+ if(roomLamp.w>.5&&abs(vp.y-roomLamp.y+.925)<1.55){
+   vec2 inside=min(vp.xz-roomExtent.xy,roomExtent.zw-vp.xz);
+   float room=smoothstep(-.35,.13,min(inside.x,inside.y));
+   light*=1.-room*.44;
+   incident+=vec3(1.,.755,.446)*bulbLight(n)*(.92-day*.29);
+   #ifndef TERRAIN
+     if(matID==42||matID==43||matID==41||matID==44||matID==21){
+       for(int i=10;i<12;i++){
+         vec4 s=soles[i];
+         vec3 dd=vp-s.xyz;
+         ao*=1.-s.w*.51*exp(-dot(dd,dd)*39.);
+       }
+     }
+   #endif
+ }
  if(foliage)incident+=tintSun*shadow*pow(sat(dot(ray,sun)),3.)*day*.4;
  vec3 col=albedo*(light+incident)*ao;
  col+=tintSun*pow(sat(dot(reflected,sun)),mix(22.,94.,spec))*shadow*spec*day;

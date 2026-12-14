@@ -52,7 +52,7 @@ export class Sound{
     let pan=0
     if(g&&p){
       amp*=Math.min(1,8/(1+dist(g.p,p)))
-      pan=dot(unit(sub(p,g.p)),right(g.camYaw))*.86
+      pan=dot(unit(sub(p,g.p)),right(g.camYaw))*(dist(p,g.p)<.7?.17:.86)
     }
     const n=(a,b,c,d,e=0)=>this.tone(a,b,c*amp,d,'noise',e,pan)
     const o=(a,b,c,d,e=0,k='sine')=>this.tone(a,b,c*amp,d,k,e,pan)
@@ -62,6 +62,14 @@ export class Sound{
       n(890,186,.24,1.47,.16);o(f*.96,f*.72,.15,.95,.39,'sawtooth')
     }else if(event==='step'){
       o(124,44,.16,.14);n(1240+Math.random()*850,90,.24,.21);n(6400,420,.084,.22,.042)
+    }else if(event==='splash'){
+      o(113,37,.19,.16);n(1730,190,.27,.23)
+      n(5860,1760,.14,.19,.018);n(3350,820,.12,.28,.067)
+      o(377,656,.027,.09,.041)
+    }else if(event==='grass'){
+      n(2610,191,.14,.26);n(5870,800,.076,.21,.071);o(98,43,.08,.14)
+    }else if(event==='floor'){
+      o(90,61,.14,.29);o(196,141,.047,.25,.037);n(1170,165,.22,.19)
     }else if(event==='swing')n(230,2250,.22,.23)
     else if(event==='hit'||event==='hurt'||event==='bash'||event==='crash'){
       o(136,31,.52,.32);n(1200,180,.77,.39);n(3300,220,.31,.27,.037)

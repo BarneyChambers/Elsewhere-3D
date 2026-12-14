@@ -120,6 +120,7 @@ export class Game extends Survival{
   }
   relocate(start){
     if(this.driving)this.vehicles[this.driving].v=0
+    this.foot=0
     this.evading=null;this.air=false;this.vertical=0;this.focus=false;this.pulseEffect=this.gesture=this.pendingTargets=null
     this.pendingStrike=false;this.attack=this.cooldown=0
     this.town=start.town;this.street='';this.centre=start.centre
@@ -327,6 +328,11 @@ export class Game extends Survival{
     f.progress=next
     if(next===1||this.swimming)this.evading=null
   }
+  footfall(p){
+    const road=this.room?null:this.space.road(p)
+    const type=this.room?'floor':road&&road.d<6.2?(this.wet>.61?'splash':'step'):'grass'
+    this.sound(type,p,this.crouch?.33:this.speed>4?1.12:.83)
+  }
   walk(input,dt){
     if(input.jump&&this.focus)this.evade(input.a?'KeyA':input.d?'KeyD':input.w?'KeyW':'KeyS')
     if(this.evading){this.dodge(dt);return}
@@ -365,9 +371,9 @@ export class Game extends Survival{
       this.vertical-=12.25*dt;this.y+=this.vertical*dt
       if(this.y<=ground){this.air=false;this.y=ground;this.vertical=0;this.sound('step')}
     }else this.y=decay(this.y,ground,26,dt)
-    if(!this.air){
+    if(this.swimming){
       this.foot+=path
-      if(this.foot>(run?1.46:1.16)){this.foot=0;this.sound(this.swimming?'drink':'step',null,this.crouch?.36:1)}
+      if(this.foot>1.12){this.foot=0;this.sound('splash')}
     }
     if(input.hit){
       if(this.equip.pulse)this.horde.pulse()
