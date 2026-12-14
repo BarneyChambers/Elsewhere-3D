@@ -297,7 +297,7 @@ export class Horde{
     const noisy=this.noise&&g.time<this.noise.until&&dist2(z.p,this.noise.p)<this.noise.radius**2
     const dirP=unit(sub(g.p,z.p))
     const arc=dot(dirP,facing(z.yaw))
-    const visibleRange=(g.torch?43:g.dark?15:31)*(g.crouch?.49:1)*(g.rain>.6?.81:1)
+    const visibleRange=(g.torch||g.vehicles[g.driving]?.headlights?43:g.dark?15:31)*(g.crouch?.49:1)*(g.rain>.6?.81:1)
     const check=d<visibleRange*(arc>-.23?1:.52)||z.force&&d<32||d<6
     const toward=check?g.space.cast(z.p,g.space.height(z.p)+1.34,g.p,g.y+1.16,.069,g.driving):0
     const fresh=!z.see&&z.alert<=0

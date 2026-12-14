@@ -109,6 +109,9 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 .item.chosen svg{color:var(--warm)}
 .columns{display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(17px,2.5vw,46px)}
 .columns section{min-width:0}
+.vehicleService{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.vehicleService .button{min-height:36px}
+.vehicleService+.columns .list{max-height:clamp(110px,36vh,408px)}
 .columns h3{margin-bottom:10px}
 .itemInfo{padding:22px;background:#101615af;border:1px solid #dddaca1a;align-self:start}
 .itemInfo>svg{color:var(--warm);margin-bottom:16px}

@@ -118,6 +118,50 @@ test('a tap fills a bottle without turning a kitchen into fishing water',()=>{
   g.interact()
   assert.equal(g.messages.at(-1).text,'Bring an empty bottle')
 })
+test('cargo follows the vehicle. Loading, repairs and refuelling require a reachable stop',()=>{
+  const t=flat()
+  t.vehicles=[{p:[0,-2.96],yaw:0,id:'veh',y:0,model:2}]
+  const g=world({},t),v=g.vehicles.veh
+  const boot=g.boot()
+  assert.equal(boot.capacity,86)
+  assert(v.modified)
+  g.cache[boot.id]={fuel:1,service:1}
+  v.hp=0;v.fuel=0
+  g.interact();assert(!g.driving)
+  assert(g.serviceVehicle('service',boot));assert.equal(v.hp,45)
+  assert(g.serviceVehicle('fuel',boot));assert.equal(v.fuel,44)
+  assert.deepEqual(g.cache[boot.id],{})
+  g.bag.wood=200
+  const count=g.transfer(boot,'wood',200,true)
+  assert(count>0&&count<200);assert.equal(g.transfer(boot,'wood',1,true),0)
+  delete g.bag.wood
+  g.interact();assert.equal(g.driving,'veh')
+  g.toggleLight();assert.equal(v.headlights,true)
+  g.signal();assert.equal(g.horde.noise.radius,119)
+  advance(g,.94,{w:true})
+  assert(!g.boot());g.bag.service=1
+  assert(!g.use('service'));assert.equal(g.bag.service,1)
+  advance(g,1.4,{jump:true})
+  assert(g.use('service'));assert.equal(v.hp,90)
+  const p=v.p.slice()
+  assert.deepEqual(g.cache[g.boot().id],{wood:count})
+  g.interact();assert(!g.driving&&v.parked&&!v.headlights)
+  const snapshot=structuredClone(g.snapshot())
+  const reload=world({saved:snapshot},t)
+  assert.deepEqual(reload.vehicles.veh.p,p)
+  const next=reload.boot()
+  assert.equal(next.id,boot.id)
+  assert.equal(reload.transfer(next,'wood',1),1)
+  assert.equal(reload.cache[next.id].wood,count-1)
+  reload.p=[0,12]
+  assert(!reload.boot())
+})
+test('a wall blocks both the car door and the boot',()=>{
+  const t=flat(0,0,[{a:[-3,-1],b:[3,-1],h:4,y:0,r:.08}])
+  t.vehicles=[{p:[0,-2.96],yaw:0,id:'veh',y:0,model:2}]
+  const g=world({},t)
+  assert(!g.boot());g.interact();assert(!g.driving)
+})
 test('unmodified cars regenerate, used cars keep state and have a safe exit',()=>{
   const t=flat()
   t.vehicles=[{p:[0,-2.9],yaw:0,id:'veh',y:0,model:1}]
@@ -125,7 +169,8 @@ test('unmodified cars regenerate, used cars keep state and have a safe exit',()=
   assert.deepEqual(g.snapshot().vehicles,{})
   g.interact();assert.equal(g.driving,'veh')
   const v=g.vehicles.veh,fuel=v.fuel
-  advance(g,1.2,{w:true})
+  advance(g,1.2,{w:true,d:true})
+  assert(v.steer>.9&&v.travel>7)
   assert(v.fuel<fuel&&g.speed>8&&g.stats.driven>7)
   g.interact();assert(g.driving)
   advance(g,.76,{jump:true})

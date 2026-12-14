@@ -79,6 +79,18 @@ export class Sound{
     }else if(event==='radio'||event==='lure'){
       for(let j=0;j<3;j++)o(658,655,.125,.23,.23*j)
       n(3000,780,.095,1,.2)
+    }else if(event==='craft'){
+      for(let j=0;j<4;j++){
+        n(3800,846,.11,.163,.114*j)
+        o(464+8*j,307,.071,.107,.116*j,'triangle')
+      }
+    }else if(event==='horn'){
+      for(const frequency of [332,419]){
+        o(frequency,frequency*.988,.13,.52,0,'sawtooth')
+        o(frequency*2,frequency*1.991,.087,.57,.013,'triangle')
+        o(frequency*.986,frequency*.932,.043,.76,.087,'sine')
+      }
+      n(1250,190,.085,.47)
     }else if(event==='door'){
       o(91,46,.26,.33);n(640,92,.29,.25);o(379,208,.056,.28,.12,'triangle')
     }else if(event==='take'||event==='ui'){

@@ -92,11 +92,8 @@ export class Survival {
       const p=add(this.p,d,Math.max(1,16*r-.51))
       this.horde.hear(p,47,8,true);this.sound('lure',p);this.lure={p,until:this.time+8}
       this.gesture={name:'OverhandThrow',length:.76}
-    }else if(id==='fuel'){
-      const car=this.closestCar()
-      if(!car||dist2(this.p,car.p)>16){this.message('Stand next to a usable car');return false}
-      if(car.fuel>=99){this.message('Tank already full');return false}
-      car.modified=true;car.fuel=Math.min(100,car.fuel+44)
+    }else if(id==='fuel'||id==='service'){
+      return this.serviceVehicle(id)
     }else if(id==='line'){
       if(!this.nearWater()){this.message('Find a river, lake or coast');return false}
       if(!this.bag.worms){this.message('Find bait by foraging');return false}
@@ -156,7 +153,7 @@ export class Survival {
   openLoot(f){
     if(!Object.hasOwn(this.cache,f.id)){
       this.cache[f.id]=contents(f.id,f.kind,this.seedInt,this.skill('forage'))
-      if(f.id===this.mission.cache){
+      if(f.id===this.mission?.cache){
         change(this.cache[f.id],'fuse',1);change(this.cache[f.id],'cell',1)
         this.cache[f.id].pulse=1;change(this.cache[f.id],'spark',28)
       }
@@ -170,8 +167,9 @@ export class Survival {
     const container=this.cache[f.id],bag=deposit?this.bag:container
     if(!container||!bag[id]||!items[id]||deposit&&!f.storage)return 0
     n=Math.min(n,bag[id])
+    if(deposit&&f.capacity)n=Math.min(n,Math.floor((f.capacity+.00001-weight(container))/items[id].weight))
     if(!deposit)n=Math.min(n,Math.floor((this.capacity+.00001-this.load)/items[id].weight))
-    if(n<=0){this.message('Backpack full');return 0}
+    if(n<=0){this.message(deposit?'Vehicle storage full':'Backpack full');return 0}
     if(deposit&&n===this.bag[id]&&items[id].slot)delete this.equip[items[id].slot]
     if(!this.give(id,deposit?-n:n))return 0
     change(container,id,deposit?n:-n)

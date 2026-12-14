@@ -5,6 +5,37 @@ import {readdirSync} from 'node:fs'
 import {NodeIO} from '@gltf-transform/core'
 import {outfits} from '../src/survivor.js'
 
+import {detailing,vehicleFit} from '../src/coachwork.js'
+import {suspension} from '../src/vehicles.js'
+
+test('vehicle detail has four distinct rotating hubs and a bounded triangle budget',()=>{
+  for(let i=0;i<4;i++){
+    const geo=detailing(i)
+    const hubs=geo.attributes.axle
+    const seen=new Set()
+    for(let j=0;j<hubs.count;j++){
+      assert(Number.isFinite(hubs.getX(j)+hubs.getY(j)+hubs.getZ(j)))
+      if(hubs.getX(j))seen.add([hubs.getX(j),hubs.getZ(j)].join('/'))
+    }
+    assert.equal(seen.size,4)
+    const tris=(geo.index?.count||geo.attributes.position.count)/3
+    assert(tris>2450&&tris<3550)
+    geo.dispose()
+  }
+})
+test('all four wheelbases conform to slopes, missing sectors keep finite poses',()=>{
+  for(const fit of vehicleFit){
+    const v={p:[30,15],u:[0,-1],y:23}
+    suspension({get:()=>true,height:([x,z])=>23+.1*(x-30)-.2*(z-15)},v,fit)
+    assert(Math.abs(v.ride+.013)<1e-7)
+    assert(Math.abs(Math.tan(v.pitch)-.2)<1e-7)
+    assert(Math.abs(Math.tan(v.bank)/Math.cos(v.pitch)+.1)<1e-7)
+    suspension({get:()=>false},v,fit)
+    assert.equal(v.pitch,0)
+    assert.equal(v.bank,0)
+  }
+})
+
 const players=['Idle_Loop','walk','run','Sprint_Loop','Crouch_Idle_Loop','Crouch_Fwd_Loop','Jump_Loop','Jump_Land','Swim_Idle_Loop','Swim_Fwd_Loop','Interact','PickUp_Table','Punch_Cross','Punch_Jab','Hit_Chest','Consume','OverhandThrow','Spell_Simple_Shoot','Spell_Simple_Idle_Loop',
  'Running_Strafe_Left','Running_Strafe_Right','Walking_Backwards','Dodge_Left','Dodge_Right','Dodge_Forward','Dodge_Backward',
  'Farm_Harvest','Farm_Watering','Farm_PlantSeed','Fixing_Kneeling']

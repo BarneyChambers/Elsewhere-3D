@@ -115,6 +115,7 @@ export class View {
       sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
       roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.roomDepth.depthTexture),
       lightMatrix:U(new M4()),shadowDepth:U(this.depth.depthTexture),shadowStep:U(new V2(1/2048,1/2048)),
+      beams:U(new V4()),beamDirection:U(new V3()),
       lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),quality:U(1),signs:U(null),drawLimit:U(230),
       actorDepth:U(this.bodyPass.depthTexture),actorColor:U(this.bodyPass.texture),reveal:U(new V3()),
       mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),dusk:U(.64),
@@ -429,7 +430,14 @@ export class View {
     this.uniforms.lampOrigin.value.copy(cam.position)
     const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
     g.aim={p:loc,y:cam.position.y,axis:axis.toArray()}
-    this.uniforms.lightOn.value=g.torch&&!g.photo?.hide?1:0
+    this.uniforms.lightOn.value=g.torch&&!g.driving&&!g.photo?.hide?1:0
+    const vehicle=g.vehicles[g.driving],beams=this.uniforms.beams.value
+    beams.w=0
+    if(vehicle?.headlights){
+      beams.set(vehicle.p[0]-this.origin[0]+2.07*vehicle.u[0],vehicle.y+.715+2.07*vehicle.pitch,
+        vehicle.p[1]-this.origin[1]+2.07*vehicle.u[1],1)
+      this.uniforms.beamDirection.value.set(vehicle.u[0],vehicle.pitch-.047,vehicle.u[1]).normalize()
+    }
     this.particles.visible=!room
   }
   atmosphere(g){

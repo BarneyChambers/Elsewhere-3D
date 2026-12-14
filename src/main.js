@@ -294,6 +294,8 @@ class App{
       const result=cmd==='use'?g.use(k):g.drop(k)
       if(result&&g.structures.at(-1)?.type===k)this.resume()
       else panel(this)
+    }else if(cmd==='service'){
+      if(this.data?.vehicle&&g.serviceVehicle(k,this.data)){this.save();panel(this)}
     }else if(cmd==='take'||cmd==='stow'||cmd==='all'){
       const c=this.data
       if(cmd==='all')for(const [id,n] of Object.entries(g.cache[c.id]))g.transfer(c,id,n)
@@ -390,6 +392,7 @@ class App{
           return
         }
         if(e.target.matches('input,select,textarea'))return
+        if(key==='KeyO'&&this.panelId==='loot'&&this.data?.vehicle){this.close();return}
         if(key==='KeyF'&&this.panelId==='loot'){this.cmd('all');return}
         if(this.panelId&&({Tab:'pack',KeyI:'pack',KeyM:'map',KeyN:'atlas',KeyL:'inspect',KeyB:'craft',KeyJ:'journal'})[key]===this.panelId){e.preventDefault();if(!e.repeat)this.close()}
         return
@@ -410,8 +413,9 @@ class App{
         }else this.input.taps[key]=now
       }
       if(key==='KeyV')g.shoulder*=-1
-      if(key==='KeyF'||key==='Digit5'){g.torch=g.charge>0&&!g.torch;this.audio.play('ui')}
-      if(key==='KeyQ'){g.horde.hear(g.p,74,2);g.sound('radio');g.message('Called out')}
+      if(key==='KeyF'||key==='Digit5')g.toggleLight()
+      if(key==='KeyQ')g.signal()
+      if(key==='KeyO')g.boot()
       if(key==='KeyG')g.use('lure')
       if(key==='KeyT')this.input.tap=true
       if(key==='KeyX'&&!g.driving&&!g.use('pulse'))g.message('Find a pulse gun in the relay supplies')

@@ -18,10 +18,10 @@ const check=(k,val)=>`<input type="checkbox" aria-label="${k}" data-option="${k}
 const groupTabs=(group,values)=>`<div class="tabs">${values.map(n=>`<button class="${n===group?'active':''}" data-do="group:${n}">${n}</button>`).join('')}</div>`
 const close=button('close','Back','back')
 const displayBag=(bag,code)=>Object.keys(bag).filter(k=>items[k]).map(k=>
-  `<button class="item" data-do="${code}:${k}">${icon(items[k].icon)}<span>${esc(items[k].name)}</span><b>× ${bag[k]}</b>${icon('arrow',17)}</button>`).join('')||'<p class="note">Empty</p>'
+  `<button class="item" data-do="${code}:${k}">${icon(items[k].icon)}<span>${esc(items[k].name)}</span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>`).join('')||'<p class="note">Empty</p>'
 const guideEntries=[
  ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Sprint','Shift'],['Crouch','C'],['Jump / vault a low barrier','Space'],['Interact / enter car','E'],
- ['Strike / pulse','Click / T'],['Focus','Right mouse / Y'],['Dodge','Double-tap direction'],['Switch hands / pulse gun','X'],['Change shoulder','V'],['Toggle torch','F'],['Call out','Q'],
+ ['Strike / pulse','Click / T'],['Focus','Right mouse / Y'],['Dodge','Double-tap direction'],['Switch hands / pulse gun','X'],['Change shoulder','V'],['Torch / headlights','F'],['Call out / horn','Q'],['Vehicle boot','O'],
  ['Use lure','G'],['Bandage','R'],['Quick use','1 – 5'],['Backpack','Tab / I'],['Craft / build','B'],['Journal','J'],
  ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Toggle HUD','H'],['Show FPS','P'],['Brake','Space in car']
 ]
@@ -138,19 +138,29 @@ export function panel(app){
       title='Field guide';size='wide'
       body=`<p style="margin-bottom:12px">Find the marked supplies, take a fuse and a battery to the mast and keep the signal alive. Infected follow sight and sound. Break their line of sight or throw a lure to slip away.</p>
         <div class="guide">${guideEntries.map(([name,key])=>row(name,`<kbd>${key}</kbd>`)).join('')}</div>${hr}
-        <p class="note">Search cars at the boot. Some can be driven. Loot matches the building, so look for food at cafés and medicine at pharmacies. Use camp items from your backpack to place them in front of you. Rest in a bed when the area is quiet.</p>
+        <p class="note">Search wrecks with E. Stop beside or inside a working car and press O to store supplies, refuel or use a vehicle repair kit. Loot matches the building, so look for food at cafés and medicine at pharmacies. Use camp items from your backpack to place them in front of you. Rest in a bed when the area is quiet.</p>
         ${actions(button('credits','Credits','book'),close)}`
       break
     case 'credits':
       title='Credits'
-      body=`<p>Elsewhere 3D runs on Barney Chambers’ Elsewhere atlas. Three.js draws the world. Earcut triangulates building footprints. Character models by Grab3D use motion from Quaternius’ Universal Animation Libraries and Kay Lousberg’s KayKit Character Animations. Vehicles by Mint.</p>${hr}
+      body=`<p>Elsewhere 3D runs on Barney Chambers’ Elsewhere atlas. Three.js draws the world. Earcut triangulates building footprints. Character models by Grab3D use motion from Quaternius’ Universal Animation Libraries and Kay Lousberg’s KayKit Character Animations. Vehicles, equipment and furniture by Mint.</p>${hr}
         <p>Surface textures from Poly Haven. Menu illustration, window sheet and birch foliage created with OpenAI image generation. Type set in Anton, Barlow Condensed and IBM Plex Mono.</p>
         ${actions(button('guide','Back to field guide','back'))}`;break
     case 'loot':{
       const f=app.data,a=g.cache[f.id]
       title=f.name;tag='Search   /   '+g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg';size=f.storage?'wide':''
-      body=`<div class="${f.storage?'columns':''}"><section><div class="list">${displayBag(a,'take')}</div></section>
-        ${f.storage?'<section><h3>Backpack</h3><div class="list">'+displayBag(g.bag,'stow')+'</div></section>':''}</div>`+
+      const car=f.vehicle&&g.vehicles[f.vehicle]
+      const storage=car?'Boot · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
+      const action=(id,label,ico,amount)=>{
+        const enough=g.bag[id]||a[id]
+        const info=id==='service'?'Requires a repair kit':'Requires a fuel can'
+        return `<button type="button" class="button" data-do="service:${id}" ${!enough||amount>=99.5?'disabled':''}>${icon(ico)}<span>${amount>=99.5?(id==='fuel'?'Tank full':'Good condition'):enough?label:info}</span></button>`
+      }
+      if(car)tag='Vehicle  /  '+Math.round(car.fuel)+'% fuel   ·   '+Math.round(car.hp)+'% condition'
+      body=(car?`<div class="vehicleService">${action('fuel','Refuel +44%','fuel',car.fuel)}${action('service','Repair +45%','craft',car.hp)}</div>`:'')+
+        `<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}<div class="list">${displayBag(a,'take')}</div></section>
+        ${f.storage?'<section><h3>Backpack · '+g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg</h3><div class="list">'+displayBag(g.bag,'stow')+'</div></section>':''}</div>`+
+        (f.storage?'<p class="note">Select an item to move one between storage and your backpack.</p>':'')+
         actions(close,button('all','Take all','pack','primary','<kbd>F</kbd>'))
       break
     }
@@ -183,13 +193,12 @@ export function panel(app){
   }
   const panel=$('panel')
   panel.hidden=false
-  const scroll=panel.querySelector('.list')?.scrollTop||0
+  const scroll=[...panel.querySelectorAll('.list')].map(o=>o.scrollTop)
   panel.innerHTML=`<div class="sheet ${size}" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <header><div><div class="eyebrow">${esc(tag)}</div><h2 id="panelTitle">${esc(title)}</h2></div>
     ${['results','death','error'].includes(id)?'':square('close','x','Close')}</header>${body}</div>`
   if(id==='map')app.map.bind()
   if(id==='new')app.fitting.mount(app)
-  const list=panel.querySelector('.list')
-  if(list)list.scrollTop=scroll
+  panel.querySelectorAll('.list').forEach((o,i)=>{o.scrollTop=scroll[i]||0})
 }
 

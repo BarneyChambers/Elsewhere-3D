@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {Coachwork,vehicleFit} from './coachwork.js'
 import {compressed} from './files.js'
 import {dist2,hash,add,normal,clamp} from './geo.js'
 
@@ -31,17 +32,35 @@ async function vehicleType(name,view){
     return mesh
   })
 }
+// Plane of best fit through the four tyre contact points, correcting for
+// asymmetric wheelbase. A hub can straddle a still-streaming neighbour.
+export function suspension(space,v,fit){
+  const [rear,front]=fit.axle,width=fit.z-.11
+  const side=normal(v.u)
+  const elevation=(x,z)=>{
+    const p=add(add(v.p,v.u,x),side,z)
+    return space.get(p)?space.height(p):v.y
+  }
+  const a=elevation(rear,-width),b=elevation(rear,width)
+  const c=elevation(front,-width),d=elevation(front,width)
+  const rise=(c+d-a-b)*.5/(front-rear)
+  v.pitch=clamp(Math.atan(rise),-.43,.43)
+  v.bank=clamp(Math.atan((a-b+c-d)*.25/width*Math.cos(v.pitch)),-.32,.32)
+  v.ride=clamp((a+b+c+d)*.25-rise*(front+rear)*.5-v.y,-.36,.36)-.013
+}
 export class Fleet{
   async init(view){
     if(this.bands)return
     this.bands=await Promise.all(names.map(n=>vehicleType(n,view)))
     this.m=new THREE.Matrix4()
+    this.detail=new Coachwork(view)
     this.euler=new THREE.Euler()
     this.candidates=[]
   }
   sync(view,g){
     const origin=view.origin,q=view.quality,near=[23,37,58][q]**2,far=[88,126,169][q]**2
     for(const pair of this.bands)for(const m of pair)m.count=0
+    this.detail.clear()
     const list=this.candidates
     list.length=0
     const addCandidate=(v,drivable)=>{
@@ -62,20 +81,19 @@ export class Fleet{
       if(mesh.count>=limit)continue
       const m=this.m,i=mesh.count++
       // Tilt the body to the common terrain, including on graded mountain roads.
-      if(v.pitch===undefined||v.id===g.driving){
-        const h=(u,len)=>g.space.height(add(v.p,u,len))
-        v.pitch=clamp((h(v.u,1.46)-h(v.u,-1.46))/2.92,-.32,.32)
-        const side=normal(v.u)
-        v.bank=clamp((h(side,-.74)-h(side,.74))/1.48,-.22,.22)
+      if(v.ride===undefined||v.pitch===undefined||v.id===g.driving){
+        suspension(g.space,v,vehicleFit[v.model%4])
       }
       m.makeRotationFromEuler(this.euler.set(v.bank,-Math.atan2(v.u[1],v.u[0]),v.pitch,'YZX'))
-      m.setPosition(v.p[0]-origin[0],v.y,v.p[1]-origin[1])
+      m.setPosition(v.p[0]-origin[0],v.y+v.ride,v.p[1]-origin[1])
       const a=m.elements
       // Bottom row is reserved by the vertex shader, outside the affine part.
-      a[15]=2;a[3]=drivable?1:0;a[7]=v.id===g.driving?1:0;a[11]=v.brake&&v.id===g.driving?1:0
+      a[15]=2;a[3]=drivable?1:0;a[7]=v.id===g.driving?(v.headlights?2:1):0;a[11]=v.brake&&v.id===g.driving?1:0
       mesh.setMatrixAt(i,m)
       mesh.setColorAt(i,tint[hash(v.id)%tint.length])
+      if(drivable&&d<[15,26,39][q]**2)this.detail.add(g,v,m)
     }
+    this.detail.flush()
     for(const pair of this.bands)for(const b of pair){
       b.visible=b.count>0
       if(b.count){b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true}

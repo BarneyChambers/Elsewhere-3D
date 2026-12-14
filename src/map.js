@@ -161,7 +161,10 @@ export class FieldMap{
       label(report.p,report.size+' infected','#ffa18f',true)
     }
     for(const b of g.structures)dot(b.p,'#bbe1b4')
-    for(const b of Object.values(g.vehicles))dot(b.p,'#a4c7d5')
+    for(const b of Object.values(g.vehicles)){
+      dot(b.p,'#a4c7d5',b.parked?5:3)
+      if(b.parked)label(b.p,'Parked vehicle','#bde5ff',3)
+    }
     const objective=g.objective()
     const atGoal=g.marker&&objective.p&&dist(g.marker,objective.p)*k<15
     if(objective.p){

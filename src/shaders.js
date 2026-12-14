@@ -9,6 +9,8 @@ uniform vec2 shift;
 uniform vec4 pools[6];
 uniform vec4 soles[12];
 uniform vec4 tyres[8];
+uniform vec4 beams;
+uniform vec3 beamDirection;
 uniform mat4 lightMatrix;
 uniform sampler2D shadowDepth;
 uniform mat4 roomMatrix;
@@ -72,6 +74,11 @@ void main(){
 `
 export const vertex=`
 attribute vec2 surfaceData;
+#ifdef COACH
+ attribute vec3 axle;
+ uniform vec2 wheelTurn;
+ varying vec3 fittings;
+#endif
 #ifdef SURVIVOR
  attribute vec4 wearRegion;
  attribute vec3 gripDelta,gripNormal;
@@ -130,8 +137,26 @@ void main(){
    #ifndef VEHICLE
    if(instanceMatrix[3].w>1.5){
    #endif
-     transformed=mat3(instanceMatrix)*position+instanceMatrix[3].xyz;
-     objectNormal=mat3(instanceMatrix)*normal;
+     #ifdef COACH
+       fittings=vec3(instanceMatrix[0].w,instanceMatrix[1].w,instanceMatrix[2].w);
+       if(axle.x==0.&&axle.z<0.&&fittings.z<1.5){
+         gl_Position=vec4(3.,3.,3.,1.);return;
+       }
+       if(fittings.y>.5&&abs(axle.x)>.1){
+         float c=cos(wheelTurn.x),s=sin(wheelTurn.x);
+         mat2 rot=mat2(c,-s,s,c);
+         vec3 delta=transformed-axle;
+         delta.xy=rot*delta.xy;objectNormal.xy=rot*objectNormal.xy;
+         if(axle.x>0.){
+           float theta=wheelTurn.y*.155;
+           mat2 turn=mat2(cos(theta),sin(theta),-sin(theta),cos(theta));
+           delta.xz=turn*delta.xz;objectNormal.xz=turn*objectNormal.xz;
+         }
+         transformed=delta+axle;
+       }
+     #endif
+     transformed=mat3(instanceMatrix)*transformed+instanceMatrix[3].xyz;
+     objectNormal=mat3(instanceMatrix)*objectNormal;
      #ifdef VEHICLE
       vehicleInfo=vec3(instanceMatrix[0].w,instanceMatrix[1].w,instanceMatrix[2].w);
      #endif
@@ -159,7 +184,7 @@ void main(){
  #endif
  uint v=uint(surfaceData.y);
  vc=vec3(float((v>>16u)&255u),float((v>>8u)&255u),float(v&255u))*(1./255.);
- #ifdef USE_INSTANCING
+ #if defined(USE_INSTANCING) && !defined(COACH)
    matID=37;
    #ifdef DISTANT
      vc=dyed;
@@ -198,6 +223,10 @@ varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
 uniform sampler2D signs;
+#ifdef COACH
+ uniform sampler2D plates;
+ varying vec3 fittings;
+#endif
 #ifdef VEHICLE
  varying vec3 rest,vehicleInfo;
  uniform sampler2D vehiclePaint;
@@ -359,10 +388,13 @@ void main(){
      if(dot(delta,delta)>13.)continue;
      vec2 pos=abs(vec2(dot(delta,car.zw),dot(delta,vec2(-car.w,car.z))));
      vec2 edge=max(pos-vec2(1.44,.54),vec2(0.));
-     vec2 wheel=pos-vec2(1.38,.77);
-     shade=max(shade,.56*exp(-dot(edge,edge)*2.3)+.32*exp(-dot(wheel,wheel)*15.));
+     vec2 wheel=pos-vec2(1.31,.74);
+     shade=max(shade,.65*exp(-dot(edge,edge)*2.15)+.37*exp(-dot(wheel,wheel)*13.));
    }
-   ao*=1.-shade*(1.-smoothstep(34.,54.,d));
+   float cover=1.-min(.94,shade)*(1.-smoothstep(34.,54.,d));
+   ao*=cover;
+   reflections*=cover;
+   spec*=cover;
  }
  for(int i=0;i<12;i++){
    vec4 s=soles[i];
@@ -490,6 +522,20 @@ void main(){
    albedo=texture(signs,uv).rgb;
  }
  else if(m==34){albedo*=tex(9,st)*1.27;}
+ #ifdef COACH
+ if(m==47){
+   vec2 cell=vec2(mod(fittings.x,8.),15.-floor(fittings.x/8.));
+   albedo=texture(plates,(cell+clamp(st,.016,.984))/vec2(8.,16.)).rgb;
+   albedo*=.71+.64*tex(2,st*.53).r;
+ }else if(m==48){
+   float brake=mod(fittings.z,2.);
+   albedo=vec3(1.,.101,.045)*(.84+.16*step(.5,fract(st.y*8.)));
+   emissive=.31+.19*step(1.5,fittings.y)+brake*.81;
+ }else if(m==49){
+   if(fittings.y>1.5){albedo=vec3(1.,.94,.75);emissive=1.39;}
+   else spec=.39;
+ }
+ #endif
  #ifdef VEHICLE
    float vehicle=vehicleInfo.x;
    #ifndef DISTANT
@@ -505,10 +551,6 @@ void main(){
     float mud=fbm(plane*6.)*.72+noise2(plane*75.)*.28;
     float dust=(1.-smoothstep(.16,.87,rest.y))*.49;
     albedo=mix(albedo,vec3(.31,.218,.152),smoothstep(.55,.92,mud+.28*dust)*.58+dust*.26);
-    float lens=smoothstep(1.93,2.19,abs(rest.x))*smoothstep(.31,.56,abs(rest.z))*
-       (1.-smoothstep(.074,.137,abs(rest.y-.697)))*vehicleInfo.y;
-    if(rest.x<0.)albedo+=vec3(1.,.047,.015)*lens*(.31+vehicleInfo.z*1.3);
-    else albedo+=vec3(1.,.92,.63)*lens*(1.-day*.64);
    #endif
  #endif
  #ifdef INFECTED
@@ -643,6 +685,17 @@ void main(){
  #ifdef SURVIVOR
  col+=tintSun*pow(1.-sat(dot(n,-ray)),3.7)*(.035+.19*day)*sat(dot(n,sun)+.4);
  #endif
+ if(beams.w>.5&&d<46.){
+   vec3 ahead=vp-beams.xyz;
+   float range=dot(ahead,beamDirection);
+   if(range>.031&&range<38.){
+     float side=abs(dot(ahead.xz,vec2(-beamDirection.z,beamDirection.x)));
+     vec2 spread=vec2((side-.68)/(.33+range*.41),(ahead.y-range*beamDirection.y)/(.18+range*.24));
+     float cone=1.-smoothstep(.28,1.15,dot(spread,spread));
+     float ramp=cone*smoothstep(.0,1.45,range)*(1.-smoothstep(21.,38.,range));
+     col+=albedo*vec3(1.,.923,.715)*ramp*(.57+.46*sat(dot(n,-beamDirection)))*(.59+.75*(1.-day));
+   }
+ }
  if(lightOn>0.&&d<32.){
    vec3 v=lampOrigin-vp;
    col+=albedo*vec3(1.,.93,.74)*lightCone(n,normalize(v),length(v));

@@ -6,6 +6,8 @@ import {Horde,MAX_INFECTED,infected} from './horde.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
 
+const models=['Sedan','Estate','Cargo van','Pickup']
+const bootLimit=[28,47,86,72]
 const fields=('seed nonce mode town centre street p yaw camYaw pitch skyYaw shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain equip skills perishable bag stats records notes cache killed structures drops serial crashed mission wave marker vehicles driving doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
@@ -223,7 +225,10 @@ export class Game extends Survival{
     }
     if(this.mission)push({p:this.mission.tower,y:this.mission.y+1},'relay','Tune emergency radio',3.47,-1.5)
     const car=this.closestCar()
-    if(car)push(car,'car','Drive  ·  '+Math.round(car.fuel)+'% fuel',3.53,-.6)
+    if(this.canReachCar(car)){
+      const action=car.hp<=0?'Disabled':car.fuel<=0?'Out of fuel':'Drive'
+      push(car,'car',action+'  ·  '+models[car.model%4]+'  ·  '+Math.round(car.fuel)+'% fuel',3.74,-.6)
+    }
     if(this.nearWater()&&this.bag.empty)push({p,y:this.y},'water','Fill bottle',1,3)
     candidates.sort((a,b)=>a.score-b.score)
     this.prompt=candidates[0]||null
@@ -264,14 +269,72 @@ export class Game extends Survival{
     }
     return result
   }
+  canReachCar(car){
+    if(!car||this.vault||this.evading||this.swimming)return false
+    if(this.driving)return car.id===this.driving
+    if(this.room||dist2(this.p,car.p)>3.74**2)return false
+    return this.space.cast(this.p,this.y+1.18,car.p,car.y+1.19,.055,car.id)>.976
+  }
+  boot(){
+    const car=this.driving?this.vehicles[this.driving]:this.closestCar()
+    if(!this.canReachCar(car)){this.message('Move closer to a drivable vehicle');return}
+    if(Math.abs(car.v)>.35){this.message('Stop to access the boot');return}
+    car.modified=true
+    const f={id:'boot/'+car.id,vehicle:car.id,capacity:bootLimit[car.model%4],
+      name:models[car.model%4]+' · Boot',p:add(car.p,car.u,-2.04),kind:'car',storage:true}
+    this.sound('door');this.openLoot(f)
+    return f
+  }
+  serviceVehicle(item,fromBoot){
+    if(!['service','fuel'].includes(item))return false
+    const car=fromBoot?this.vehicles[fromBoot.vehicle]:this.driving?this.vehicles[this.driving]:this.closestCar()
+    if(!this.canReachCar(car)){this.message('Stand beside a usable vehicle');return false}
+    if(Math.abs(car.v)>.35){this.message('Stop before servicing the vehicle');return false}
+    const repair=item==='service',key=repair?'hp':'fuel'
+    if(car[key]>=99.5){this.message(repair?'Vehicle already in good condition':'Tank already full');return false}
+    const boot=this.cache['boot/'+car.id]
+    if(this.bag[item])this.give(item,-1)
+    else if(fromBoot&&boot?.[item])change(boot,item,-1)
+    else{this.message(repair?'Requires a vehicle repair kit':'Requires a fuel can');return false}
+    car.modified=true
+    car[key]=Math.min(100,car[key]+(repair?45:44))
+    this.train('drive',repair?3:1)
+    if(!this.driving)this.gesture={name:'Fixing_Kneeling',length:1.16}
+    this.sound('craft')
+    this.message((repair?'Condition  ·  ':'Fuel  ·  ')+Math.round(car[key])+'%')
+    this.updateContext()
+    return true
+  }
+  signal(){
+    if(this.driving){
+      if(this.hornUntil>this.time)return
+      this.hornUntil=this.time+.93
+      this.horde.hear(this.p,119,4)
+      this.sound('horn');this.message('Sounded horn',1.36)
+    }else{
+      this.horde.hear(this.p,74,2);this.sound('radio');this.message('Called out')
+    }
+  }
+  toggleLight(){
+    if(this.driving){
+      const car=this.vehicles[this.driving]
+      car.headlights=!car.headlights
+      this.message(car.headlights?'Headlights on':'Headlights off',1.45)
+    }else this.torch=this.charge>0&&!this.torch
+    this.sound('ui')
+  }
   drive(v){
     if(this.driving){
       if(Math.abs(v.v)>1.48){this.message('Stop before getting out');return}
       const spot=this.space.safeSpot(add(v.p,normal(v.u),1.86),.41,true,5)
       if(!spot){this.message('No room beside the car');return}
-      v.v=0;this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot)
+      v.v=0;v.headlights=false;v.parked=true
+      this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot)
     }else{
-      if(v.hp<=0||v.fuel<=0){this.message(v.hp<=0?'Vehicle disabled':'Use a fuel can from your pack');return}
+      if(!this.canReachCar(v))return
+      if(v.hp<=0||v.fuel<=0){this.boot();return}
+      v.parked=false;v.headlights=this.dark||this.torch
+      this.torch=false;this.focus=false;this.sprint=false
       v.modified=true;this.driving=v.id;this.p=v.p.slice();this.yaw=this.camYaw=v.yaw
       this.crouch=this.air=false;this.evading=null;this.vertical=0;this.velocity=[0,0]
     }
@@ -288,7 +351,9 @@ export class Game extends Survival{
     const a=Number(input.w)-Number(input.s)
     v.brake=!!(input.jump||a<0&&v.v>.4)
     v.v=decay(v.v,v.hp&&v.fuel&&!input.jump?(a<0?-5:16*a):0,input.jump?8:a?1.3:2.8,dt)
-    const yaw=v.yaw+(Number(input.d)-Number(input.a))*dt*clamp(v.v/4,-1,1)*1.72
+    const steer=Number(input.d)-Number(input.a)
+    v.steer=decay(v.steer||0,steer,11,dt)
+    const yaw=v.yaw+steer*dt*clamp(v.v/4,-1,1)*1.72
     const u=facing(yaw)
     const p=add(v.p,u,v.v*dt)
     const valid=[-1.36,0,1.36].every(k=>{
@@ -300,6 +365,7 @@ export class Game extends Survival{
       v.v=0
     }else{
       v.yaw=this.yaw=yaw;v.u=u;v.p=p;v.y=this.y=this.space.height(v.p)
+      v.travel=(v.travel||0)+v.v*dt
       this.p=p.slice();this.stats.driven+=Math.abs(v.v)*dt
       this.train('drive',.23*dt*Math.abs(v.v))
     }

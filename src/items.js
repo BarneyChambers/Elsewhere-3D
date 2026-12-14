@@ -41,6 +41,7 @@ for(const [id,name,w,note,icon='box'] of [
   ['empty','Empty bottle',.06,'Refill near water or a collector.','drop'],['fuel','Fuel can',1.4,'Refuel a vehicle beside its door.','fuel'],
   ['seed','Vegetable seeds',.02,'Sow in a garden plot.','tree'],['herbs','Wild herbs',.05,'For tea and salve.','tree'],
   ['thread','Twine',.09,'A strong binding.'],['soap','Soap',.13,'For clean bandages.'],['book','Field manual',.29,'Read to train a survival skill.','book'],
+  ['service','Vehicle repair kit',1.12,'craft','Restore 45% condition beside a stopped vehicle.'],
   ['parts','Electronic parts',.21,'Components for a radio or an emergency fuse.','bolt'],
   ['lure','Noise lure',.25,'Throw to distract the infected.','sound'],['worms','Bait',.04,'Attracts fish.','food'],
   ['line','Fishing line',.12,'Fish at a river, lake or coast with bait.','drop'],['compost','Compost',.25,'Speeds up a growing plot.','tree'],
@@ -68,6 +69,7 @@ make('bandage',{cloth:1,soap:1},2,false,'care')
 make('kit',{bandage:2,tablets:1,tape:1},1,false,'care')
 make('salve',{herbs:2,cloth:1},1,false,'care')
 make('tonic',{herbs:1,water:1},1,false,'care')
+make('service',{scrap:2,parts:1,tape:1},1,false,'drive')
 make('lure',{scrap:1,empty:1},2)
 make('line',{thread:1,wire:1})
 make('fuse',{parts:1,wire:1})
@@ -103,13 +105,13 @@ const pools={
   home:'cloth rag soap matches radio book water empty beans chocolate bread cell seed cereal bandage wire thread',
   medical:'bandage bandage kit tablets soap serum tonic salve wrap cell cloth',
   parts:'wire wire radio fuse cell cell parts parts scrap tape book',
-  tools:'tape wood wood scrap scrap wire gloves fuel matches cell parts boots',
+  tools:'tape wood wood scrap scrap wire gloves fuel matches cell parts boots service',
   food:'water soda soda fish beans rice chocolate cereal berries crackers bread matches empty',
   garden:'seed seed herbs seed wood wood thread berries tape empty worms',
   clothes:'cloth cloth rag gloves coat trainers boots thread pack vest',
   library:'book book token tape cell cloth book wire',
   scrap:'empty cloth scrap tape wood rag wire parts spoiled',
-  car:'fuel scrap cell tape fuse parts water bandage lure cloth matches',
+  car:'fuel scrap cell tape fuse parts water bandage lure cloth matches service',
   bag:'book water berries bandage crackers radio matches cell lure thread',
   crate:'beans water cell parts bandage wire fuse wood matches salve fuel tape radio',
   infected:'rag cloth cell wrap coins empty crackers wire'
