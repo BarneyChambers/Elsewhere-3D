@@ -1,0 +1,216 @@
+import {catalogue,csv,phases,groups,scopes,statuses,priorities,category} from './catalogue.mjs'
+
+const $=id=>document.getElementById(id)
+const {rows,changes}=JSON.parse($('data').textContent)
+const {select,categories,index,reverse}=catalogue(rows)
+const changed=new Set(Object.keys(changes))
+const key='elsewhere3d.review.0b28c92'
+const game='https://github.com/BarneyChambers/Elsewhere-3D'
+const source=game+'/blob/0b28c92/'
+const generator='https://github.com/BarneyChambers/Elsewhere/blob/0de78731029fcacacef134b6a356c0db43033056/'
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const total=fn=>rows.filter(fn).length
+const checked=new Set()
+try{
+  for(const id of JSON.parse(localStorage.getItem(key)||'[]'))if(index.has(id))checked.add(id)
+}catch{}
+const owners=[...new Set(rows.map(i=>i.owner))].sort()
+const summary=[
+  [rows.length,'Work items','all'],
+  [total(i=>i.priority==='P0'),'P0 blockers','urgent'],
+  [total(i=>i.scope==='Core'),'Core items','core'],
+  [checked.size,'Reviewed','checked']
+]
+const wrap=(text,href)=>`<a href="${esc(href)}" rel="noopener" target="_blank">${esc(text)} ↗</a>`
+const jump=(label,target)=>`<button class="jump" data-item="${target}">${esc(label)}<span>↗</span></button>`
+const phasePlan=[
+  'Agree on the paid game, target devices and mode rules. Prove a clean build, document asset sources and recover interrupted saves.',
+  'Run one polished expedition from a fresh install to a saved and resumed journey. Benchmark the 250-infected chase on a named machine.',
+  'Play every promised system together. Validate world generation at difficult addresses, close critical progression gaps and rehearse upgrades.',
+  'Freeze content. Test long sessions, controls, readability, hardware support and purchasing on the actual candidate.',
+  'Confirm delivery, recovery, public claims and support coverage. Record who can approve the release and who can stop it.',
+  'Triage issues, test patches against existing saves and track problems reported by players.'
+]
+const updates=i=>{
+  const update=changes[i.id]
+  return update?`<aside class="update"><span>Since the audit · ${wrap(update[0],game+'/commit/'+update[0])}</span><p>${esc(update[1])}</p></aside>`:''
+}
+const menu=(label,name,values)=>`<select id="${name}" aria-label="${label}" data-filter="${name}"><option value="">${label}</option>${values.map(([value,text])=>`<option value="${esc(value)}">${esc(text)}</option>`).join('')}</select>`
+const options=values=>values.map(v=>[v,v])
+const filters={}
+let current=[],opened=null,view='list'
+$('filters').innerHTML=menu('All categories','areaMenu',Array.from(categories))+menu('All priorities','priority',options(priorities))+menu('All evidence','status',options(statuses))+menu('All phases','phase',options(phases))+menu('All scopes','scope',options(scopes))
+$('extended').innerHTML=menu('All owners','owner',options(owners))+menu('Review state','review',options(['Reviewed','Unread']))
+const mark=(id,isChecked)=>`<input type="checkbox" aria-label="Reviewed ${id}" data-check="${id}" ${isChecked?'checked':''}>`
+const flag=i=>`<span class="priority ${i.priority}"><i></i>${i.priority}</span>`
+const state=i=>`<span class="status ${i.status}"><i></i>${i.status}</span>`
+function results(){
+  current=select(filters,checked,$('sort').value)
+  $('hits').textContent=current.length+' / '+rows.length
+  $('area').textContent=categories.get(filters.area)||'All categories'
+  $('clear').hidden=!Object.values(filters).some(Boolean)
+  $('changed').setAttribute('aria-pressed',String(!!filters.updates))
+  $('export').disabled=!current.length
+  const extra=['owner','review'].filter(k=>filters[k]).length
+  $('more').lastChild.textContent=extra?'Filters ('+extra+')':'Filters'
+  for(const b of document.querySelectorAll('[data-area]'))b.setAttribute('aria-pressed',String(b.dataset.area===(filters.area||'')))
+  for(const el of document.querySelectorAll('[data-filter]')){
+    el.value=filters[el.id==='areaMenu'?'area':el.id]||''
+    el.classList.toggle('active',!!el.value)
+  }
+  $('rows').innerHTML=current.length?current.map(i=>`<div class="row dataRow">
+    ${mark(i.id,checked.has(i.id))}
+    <button data-item="${i.id}">
+      <strong>${esc(i.title)}</strong>
+      <small><b>${i.id}</b> · ${esc(i.category)}${changed.has(i.id)?'<i class="dot" title="Has a follow-up"></i>':''}</small>
+    </button>${flag(i)}${state(i)}<span class="phase">${esc(i.phase)}</span><span class="chevron">›</span>
+  </div>`).join(''):'<div class="empty"><strong>No matching work items</strong><p>Try a different search or remove a filter.</p><button data-summary="all">Show all items</button></div>'
+}
+function countBar(){
+  summary[3][0]=checked.size
+  $('counts').innerHTML=summary.map(([n,label,k])=>`<button data-summary="${k}"><strong>${n}</strong>${label}</button>`).join('')
+  $('progress').textContent=checked.size+' of '+rows.length+' reviewed'
+}
+function categoryBar(){
+  const line=id=>`<button data-area="${id}"><span>${esc(categories.get(id)||'All categories')}</span><b>${id?total(i=>category(i)===id):rows.length}</b></button>`
+  $('categories').innerHTML=line('')+groups.map(([name,ids])=>`<h3>${esc(name)}</h3>${ids.split(' ').map(line).join('')}`).join('')
+}
+function brief(){
+  $('brief').innerHTML=`<div class="essay">
+    <div class="sectionTitle">Recommendation</div>
+    <h2>Prove one complete expedition.</h2>
+    <p>The atlas is the strongest reason to play. Pick an address on the map, enter the building, recover the relay supplies, take a vehicle across town with another survivor and return after saving. Test that journey under pressure, through a weather change and on the slowest supported device.</p>
+    <p>Keep the game in development until that loop holds up and the team can support a paying player. The highest risks are lost progress, blocked objectives, uneven performance, depth after the first mission, asset clearance and delivery.</p>
+    <div class="sectionTitle">What to resolve first</div>
+    <div class="actions">${['PRD-01','SAV-01','MOD-02','PRF-02','GEO-01','CLR-01'].map(k=>jump(k+'   '+index.get(k).title,k)).join('')}</div>
+    <h3>How to read this report</h3>
+    <p>This is a snapshot of game build ${wrap('0b28c92',game+'/tree/0b28c92')}. A dot <i class="dot"></i> marks later work to inspect. Review marks belong to this browser and do not certify any fix.</p>
+    <p><b>P0</b> blocks the relevant milestone. <b>P1</b> needs delivery or explicit acceptance of the risk. <b>P2</b> covers targeted improvements. <b>P3</b> covers possible expansions.</p>
+    <p><b>Core</b> is the proposed scope. <b>Conditional</b> depends on product commitments. <b>Optional</b> is a separate choice. The audit includes decisions and evidence requests alongside implementation work.</p>
+    <p>${wrap('Read the full assessment and reproductions',game+'/blob/34083dd/docs/Production-readiness.md')}</p>
+  </div><div class="timeline">
+    <div class="sectionTitle">Milestones</div>
+    ${phases.map((p,n)=>`<button data-phase="${p}"><span class="num">0${n+1}</span><span><b>${p} <small>${total(i=>i.phase===p)} items · ${total(i=>i.phase===p&&i.priority==='P0')} P0</small></b>${phasePlan[n]}</span><span class="chevron">›</span></button>`).join('')}
+    <div class="sectionTitle">Evidence at review</div>
+    ${statuses.map((s,n)=>`<button data-status="${s}">${state({status:s})}<span>${['Implemented with a limitation','Missing in the reviewed tree','Proof needed','Choice required'][n]}</span><b>${total(i=>i.status===s)}</b></button>`).join('')}
+  </div>`
+}
+function pickPage(name){
+  view=name
+  $('list').hidden=name!=='list'
+  $('brief').hidden=name!=='brief'
+  $('export').hidden=name!=='list'
+  for(const b of document.querySelectorAll('[data-page]'))b.setAttribute('aria-pressed',String(b.dataset.page===name))
+}
+function reset(params={}){
+  for(const k in filters)delete filters[k]
+  Object.assign(filters,params)
+  $('search').value=''
+  pickPage('list')
+  results()
+}
+function setChecked(id,value){
+  if(value)checked.add(id)
+  else checked.delete(id)
+  try{localStorage.setItem(key,JSON.stringify([...checked]))}
+  catch{$('retention').textContent='Browser storage is unavailable. Export a CSV before closing to retain review marks.'}
+  countBar()
+  if(filters.review)results()
+  else{
+    const box=document.querySelector('[data-check="'+id+'"]')
+    if(box)box.checked=value
+  }
+}
+function evidence(text){
+  return esc(text).replace(/\b(?:[a-zA-Z0-9_.-]+\/)*[a-zA-Z0-9_.-]+\.(?:js|mjs|md|css|json|yaml|html|webp|glb|txt)\b/g,path=>wrap(path,path.startsWith('Elsewhere/')?generator+path.slice(10):source+path))
+}
+function relations(label,ids){
+  if(!ids.length)return ''
+  return `<h3>${label} <small>${ids.length}</small></h3>${ids.map(id=>jump(id+'   '+index.get(id).title,id)).join('')}`
+}
+function details(id){
+  const i=index.get(id)
+  if(!i)return
+  opened=id
+  const n=current.indexOf(i)
+  $('position').textContent=n<0?'Linked item':(n+1)+' of '+current.length
+  $('back').disabled=n<=0
+  $('next').disabled=n<0||n+1>=current.length
+  $('reviewed').checked=checked.has(id)
+  $('item').innerHTML=`<div class="sectionTitle">${i.id} &nbsp; / &nbsp; ${esc(i.category)}</div>
+    <h2 id="itemTitle">${esc(i.title)}</h2>
+    <div class="facts">${flag(i)}${state(i)}<span>${i.scope}</span><span>${i.phase}</span></div>
+    <p class="owner">Proposed owner &nbsp; <strong>${esc(i.owner)}</strong></p>
+    ${updates(i)}
+    <h3>What is missing</h3><p>${esc(i.gap)}</p>
+    <h3>Acceptance criteria</h3><p>${esc(i.acceptance)}</p>
+    <h3>Evidence at 0b28c92</h3><p class="evidence">${evidence(i.evidence)}</p>
+    ${relations('Depends on',i.dependencies)}${relations('Needed by',reverse.get(id))}`
+  if(!$('details').open)$('details').showModal()
+  $('item').scrollTop=0
+  if(location.hash!=='#'+id)history.replaceState(null,'','#'+id)
+}
+function step(d){
+  const i=current.indexOf(index.get(opened))
+  if(i>=0&&current[i+d])details(current[i+d].id)
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'),d=b?.dataset
+  if(d?.item)return details(d.item)
+  if(d?.page)pickPage(d.page)
+  if(d?.area!==undefined){filters.area=d.area;results();$('searchbar').scrollIntoView({block:'nearest'})}
+  if(d?.summary)reset(({urgent:{priority:'P0'},core:{scope:'Core'},checked:{review:'Reviewed'}})[d.summary])
+  if(d?.phase)reset({phase:d.phase})
+  if(d?.status)reset({status:d.status})
+  if(d?.phase||d?.status||d?.summary)window.scrollTo(0,0)
+  if(!b&&!e.target.closest('input')){
+    const row=e.target.closest('.dataRow')
+    if(row)details(row.querySelector('button').dataset.item)
+  }
+})
+document.addEventListener('change',e=>{
+  const el=e.target
+  if(el.dataset.check)setChecked(el.dataset.check,el.checked)
+  if(el.dataset.filter)filters[el.id==='areaMenu'?'area':el.id]=el.value
+  if(el.dataset.filter||el.id==='sort')results()
+})
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest('select,input[type=search]'))return
+  if(opened){
+    if(e.key==='ArrowLeft')step(-1)
+    if(e.key==='ArrowRight')step(1)
+  }else if(e.key==='/'){
+    e.preventDefault()
+    if(view==='brief')pickPage('list')
+    $('search').focus()
+  }
+})
+$('changed').onclick=()=>{filters.updates=filters.updates?null:changed;results()}
+$('more').onclick=()=>{
+  $('extended').hidden=!$('extended').hidden
+  $('more').setAttribute('aria-expanded',String(!$('extended').hidden))
+}
+$('search').oninput=e=>{filters.search=e.target.value;results()}
+$('clear').onclick=()=>reset()
+$('back').onclick=()=>step(-1)
+$('next').onclick=()=>step(1)
+$('close').onclick=()=>$('details').close()
+$('details').onclick=e=>{if(e.target===$('details')&&e.clientX<$('details').getBoundingClientRect().left)$('details').close()}
+$('details').onclose=()=>{
+  opened=null
+  history.replaceState(null,'',location.href.split('#')[0])
+}
+$('reviewed').onchange=e=>setChecked(opened,e.target.checked)
+$('export').onclick=()=>{
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob(['\uFEFF',csv(current,checked,changes)],{type:'text/csv;charset=utf-8'}))
+  link.download='Elsewhere-3D-review-'+current.length+'.csv'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+}
+categoryBar()
+countBar()
+brief()
+results()
+details(location.hash.slice(1))
+window.addEventListener('hashchange',()=>details(location.hash.slice(1)))

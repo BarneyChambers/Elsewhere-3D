@@ -1,0 +1,38 @@
+{
+  "SAV-01": [
+    "ebf6217",
+    "A companion without a target now exports a defined value. The regression covers recruitment, idle time, native export and reopening. The other companion states still need release testing."
+  ],
+  "SRV-01": [
+    "ebf6217",
+    "Rest now preserves a lethal depletion. Other ways to skip time still need the same boundary tests."
+  ],
+  "SRV-02": [
+    "ebf6217",
+    "Moving a spare item leaves the worn copy in place. Check the remaining transfers to and from crew and vehicle storage."
+  ],
+  "SRV-03": [
+    "ebf6217",
+    "Slot and weight checks now account for consumed ingredients. Drinking keeps the empty bottle or puts it on the ground when pockets are full."
+  ],
+  "SRV-04": [
+    "ebf6217",
+    "Perishable supplies retain their earlier expiry in storage, on the ground and across saves. Mixed stacks keep the earliest expiry."
+  ],
+  "NPC-01": [
+    "ebf6217",
+    "Spending a required part puts the relay back into its collection phase. The player still needs a reliable way to find replacements."
+  ],
+  "UX-04": [
+    "e362744",
+    "Tab now shows nearby supplies, gear and a rotatable survivor. Quick transfers and precise drag targets are in the game. Quantity controls and a full usability assessment remain."
+  ],
+  "ENV-02": [
+    "54d2df8",
+    "Isolated lakes now share a surface elevation across terrain detail levels. The remaining test covers shorelines and actors on both sides of the waterline."
+  ],
+  "CMB-03": [
+    "54d2df8",
+    "The original pulse effect was retired. Reassess the new playtest kit and its effect on challenge before closing this item."
+  ]
+}

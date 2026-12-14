@@ -1,0 +1,68 @@
+export const phases=['Foundation','Vertical slice','Alpha','Beta','Release','Support']
+export const priorities=['P0','P1','P2','P3']
+export const statuses=['Partial','Gap','Verify','Decision']
+export const scopes=['Core','Conditional','Optional']
+export const groups=[
+  ['Direction & delivery','PRD CLR REL DAT'],
+  ['Engineering','SAV ENG PRF GEO'],
+  ['World & gameplay','WLD ENV MOV VEH INF CMB SRV BLD NPC MOD'],
+  ['Presentation','ART ANM VFX AUD UX INP LOC'],
+  ['Launch & operations','TOL QA PUB OPS']
+]
+export const category=i=>i.id.split('-')[0]
+const searchText=text=>text.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
+export function catalogue(items){
+  const index=new Map(items.map(i=>[i.id,i])),reverse=new Map(items.map(i=>[i.id,[]]))
+  if(index.size!==items.length)throw Error('Duplicate audit ID')
+  const categories=new Map(),references=new Map()
+  const stack=new Set(),resolved=new Set()
+  function check(i){
+    if(stack.has(i.id))throw Error('Circular dependency at '+i.id)
+    if(resolved.has(i.id))return
+    stack.add(i.id)
+    for(const k of i.dependencies){
+      if(!index.has(k))throw Error(i.id+' needs '+k)
+      reverse.get(k).push(i.id)
+      check(index.get(k))
+    }
+    stack.delete(i.id)
+    resolved.add(i.id)
+  }
+  for(const i of items){
+    check(i)
+    categories.set(category(i),i.category)
+    references.set(i.id,searchText(Object.values(i).join(' ')))
+  }
+  const bucket=new Set(groups.flatMap(g=>g[1].split(' ')))
+  for(const k of categories.keys())if(!bucket.has(k))throw Error('Missing category '+k)
+  function select(filters={},checked=new Set(),sort='priority'){
+    const words=searchText(filters.search||'').split(' ').filter(Boolean)
+    return items.filter(i=>{
+      if(filters.area&&category(i)!==filters.area)return false
+      for(const key of ['status','priority','phase','scope','owner'])if(filters[key]&&i[key]!==filters[key])return false
+      if(filters.review&&checked.has(i.id)!==(filters.review==='Reviewed'))return false
+      if(filters.updates&&!filters.updates.has(i.id))return false
+      return words.every(w=>references.get(i.id).includes(w))
+    }).sort((a,b)=>{
+      const phase=phases.indexOf(a.phase)-phases.indexOf(b.phase)
+      const priority=priorities.indexOf(a.priority)-priorities.indexOf(b.priority)
+      if(sort==='phase')return phase||priority
+      if(sort==='category')return a.category.localeCompare(b.category)||a.id.localeCompare(b.id)
+      if(sort==='unlocks')return reverse.get(b.id).length-reverse.get(a.id).length||priority
+      return priority||phase||a.dependencies.length-b.dependencies.length
+    })
+  }
+  return {items,index,categories,reverse,select}
+}
+export function csv(rows,checked,updates){
+  const cols=['id','category','title','priority','phase','owner','status','scope','evidence','gap','acceptance','dependencies','update','reviewed']
+  const field=value=>{
+    let s=Array.isArray(value)?value.join(' | '):String(value??'')
+    if(/^[\s]*[=+@-]/.test(s))s="'"+s
+    return '"'+s.replaceAll('"','""')+'"'
+  }
+  return [cols.join(','),...rows.map(item=>{
+    const record={...item,update:updates[item.id]?.[1],reviewed:checked.has(item.id)?'Yes':'No'}
+    return cols.map(key=>field(record[key])).join(',')
+  })].join('\r\n')
+}

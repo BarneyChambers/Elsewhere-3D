@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Elsewhere 3D · Production review</title>
+<style>REPORT_CSS</style>
+</head>
+<body>
+<header><div class="wide head">
+  <img class="logo" alt="Elsewhere 3D" src="GAME_LOGO">
+  <strong class="folio">Production review</strong>
+  <nav aria-label="Views">
+    <button data-page="list" aria-pressed="true">Worklist</button>
+    <button data-page="brief" aria-pressed="false">Release brief</button>
+  </nav>
+  <button class="export" id="export" title="Download the filtered worklist with your review marks">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Export CSV
+  </button>
+</div></header>
+<main class="wide">
+  <section class="cover" aria-labelledby="mast">
+    <div class="banner"><b>In development</b><span>14 Dec 2026</span><span>Build 0b28c92</span></div>
+    <h1 id="mast">Release readiness</h1>
+    <div id="counts" class="counts"></div>
+  </section>
+  <section id="brief" hidden aria-label="Release brief"></section>
+  <section id="list" class="list" aria-label="Audit worklist">
+    <aside aria-label="Categories">
+      <div class="sectionTitle">Categories</div>
+      <div id="categories"></div>
+    </aside>
+    <article>
+      <div class="firstLine">
+        <label id="searchbar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.6"/><path d="m15 15 6 6"/></svg>
+          <input type="search" id="search" aria-label="Search worklist" placeholder="Search issues, evidence or ID" autocomplete="off" spellcheck="false"><kbd>/</kbd>
+        </label>
+        <button id="changed" aria-pressed="false" title="Show items with changes since the original audit"><i class="dot"></i>Follow-ups</button>
+        <button id="more" aria-expanded="false" aria-controls="extended"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></svg>Filters</button>
+      </div>
+      <div class="filters" id="filters"></div>
+      <div class="filters" id="extended" hidden></div>
+      <div class="line">
+        <h2 id="area">All categories</h2><span id="hits" role="status"></span>
+        <button id="clear" hidden>Clear filters</button>
+        <label class="sort">Sort by
+          <select id="sort" aria-label="Sort worklist"><option value="priority">Priority</option><option value="phase">Phase</option><option value="category">Category</option><option value="unlocks">Most dependants</option></select>
+        </label>
+      </div>
+      <div class="data">
+        <div class="heading row"><span title="Reviewed">✓</span><span>Work item</span><span>Priority</span><span>Evidence</span><span>Phase</span><span></span></div>
+        <div id="rows"></div>
+      </div>
+      <p class="caption" id="retention">Check an item to record that you have reviewed it on this device. Each item keeps its original audit status.</p>
+    </article>
+  </section>
+  <footer><span>Elsewhere 3D &nbsp; / &nbsp; Independent production review</span>
+    <a href="https://github.com/BarneyChambers/Elsewhere-3D/blob/34083dd/docs/Production-readiness.md" target="_blank" rel="noopener">Full assessment ↗</a>
+    <a href="https://github.com/BarneyChambers/Elsewhere-3D/blob/34083dd/docs/Production-backlog.json" target="_blank" rel="noopener">Source records ↗</a>
+  </footer>
+</main>
+<dialog id="details" aria-labelledby="itemTitle">
+  <div class="top">
+    <button id="back" title="Previous work item" aria-label="Previous work item">←</button>
+    <button id="next" title="Next work item" aria-label="Next work item">→</button>
+    <span id="position"></span>
+    <button id="close" aria-label="Close details" autofocus>×</button>
+  </div>
+  <div id="item"></div>
+  <div class="bottom"><label><input type="checkbox" id="reviewed"> Reviewed</label><span id="progress"></span></div>
+</dialog>
+<script type="application/json" id="data">REPORT_DATA</script>
+<script>REPORT_SCRIPT</script>
+<!-- LICENSES -->
+</body>
+</html>

@@ -4,6 +4,10 @@ Single-player, third-person survival in [Elsewhere](https://github.com/BarneyCha
 
 ![The Hiker sprinting past a pizzeria](docs/screens/sprint.jpg)
 
+## Production review
+
+The [release assessment](docs/Production-readiness.md) and [worklist](docs/Production-backlog.json) capture 221 findings across 29 disciplines at game revision `0b28c92`. Run `pnpm review` after installing dependencies to build a self-contained, searchable review in `dist/Elsewhere 3D - Production Review.html`. Filter by milestone, evidence or owner, open a work item for linked dependencies, and export a filtered CSV. The **Follow-ups** button shows later work against the original findings. A check mark records a personal review on this browser.
+
 ## Run locally
 
 Use a desktop browser with hardware-accelerated WebGL 2, a mouse and keyboard. The build uses Node.js 22 or newer and pnpm. The processed game assets are in Git.
