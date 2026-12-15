@@ -83,7 +83,9 @@ test('Briar Pass still rolls on its actual guardrail, then saves in the new slot
   g.readyAtSpawn(true)
   advance(g,4)
   const v=g.vehicles[g.driving]
-  assert(g.enemies.length&&g.mission&&v.tumble?.rest)
+  // Survival no longer creates a guaranteed wave on a remote pass.
+  assert.equal(g.enemies.length,0)
+  assert(g.mission&&v.tumble?.rest)
   assert.equal(Math.abs(v.tumble.angle),Math.PI)
   assert(v.hp>0&&v.hp<100&&dist(g.p,[x,y])>1)
   const {progress}=await readWorldSave(await saveWorld(w,{camera:{x,y,z:17},progress:g.snapshot()}))
