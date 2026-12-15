@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Script} from 'node:vm'
 import {graph,analyseJS,localId} from '../tools/codemap/graph.mjs'
-import {checksFor,fileSearch,github,readState} from '../tools/codemap/map.js'
+import {affectedFiles,checksFor,fileSearch,github,readState} from '../tools/codemap/map.js'
 import {codeMap} from '../tools/codemap.mjs'
 
 test('real imports, delegates and declarations use source lines and ignore examples in comments',()=>{
@@ -20,6 +20,12 @@ test('real imports, delegates and declarations use source lines and ignore examp
   assert.equal(localId('atlas/src/world.js','./grade.js'),'atlas/src/grade.js')
 })
 
+test('impact paths take the shortest chain and stop at cycles',()=>{
+  const model={files:[[1,2],[0,2,3],[3,4],[],[3]].map(usedBy=>({usedBy}))}
+  assert.deepEqual(affectedFiles(model,0),[[0,1],[0,2],[0,1,3],[0,2,4]])
+  assert.deepEqual(affectedFiles(model,3),[])
+})
+
 test('the paired code map resolves the 3D gitlink, file inventory, routes, references and reciprocal imports',()=>{
   const result=graph(),{model,sources}=result
   const {files,trails}=model
@@ -27,11 +33,15 @@ test('the paired code map resolves the 3D gitlink, file inventory, routes, refer
   for(const [i,f] of files.entries()){
     for(const j of f.imports)assert.ok(files[j].usedBy.includes(i),f.path)
     for(const j of f.usedBy)assert.ok(files[j].imports.includes(i),f.path)
+    for(const j of f.refs)assert.ok(files[j].citedBy.includes(i),f.path)
     for(const [,line] of f.symbols)assert.ok(line>0&&line<=f.lines,f.path)
     assert.ok(f.kind&&model.groups[f.group].repo===f.repo)
   }
   assert.ok(files[id('game/src/worker.js')].imports.includes(id('atlas/src/world.js')))
   assert.ok(files[id('game/Elsewhere')].refs.includes(id('atlas/CODEMAP.md')))
+  assert.ok(files[id('game/assets/postcards/abbey.webp')].citedBy.includes(id('game/tools/build.mjs')))
+  assert.ok(files[id('atlas/app/heritage-panel.js')].citedBy.includes(id('atlas/tools/build.mjs')))
+  assert.ok(affectedFiles(model,id('atlas/src/grade.js')).some(chain=>chain.at(-1)===id('game/src/worker.js')))
   assert.ok(trails.every(t=>t.steps.length>=2&&t.steps.every(i=>files[i])))
   const boat=id('game/src/waterbus.js')
   assert.ok(checksFor(model,boat).direct.includes(id('game/tests/lowlands.test.mjs')))

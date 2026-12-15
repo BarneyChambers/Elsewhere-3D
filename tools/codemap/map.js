@@ -9,29 +9,50 @@ const number=n=>n.toLocaleString('en-GB')
 const blank=()=>({scope:'all',kind:'',system:'',term:''})
 
 export function fileSearch({files,groups}){
+  const featured=['atlas/src/world.js','game/src/main.js','game/src/game.js','game/src/tiles.js','atlas/src/index.js','atlas/app/viewer.js','game/src/worker.js','game/src/space.js','game/src/renderer.js','atlas/CODEMAP.md','game/CODEMAP.md']
+  const types=['Source','Tests','Tools','Project','Docs','Assets','Vendor']
   const rows=files.map((f,i)=>{
     const path=lower(f.path),name=lower(base(f))
     const symbols=f.symbols.map(([label])=>lower(label))
     const group=groups[f.group]
-    const body=[project[f.repo],path,f.kind,group.title,group.about,...symbols].join('\n').toLowerCase()
-    return {f,i,path,name,symbols,body}
+    const body=[project[f.repo],key(f),f.kind,group.title,group.about,...symbols].join('\n').toLowerCase()
+    const top=featured.indexOf(key(f))
+    const rank=top<0?featured.length+types.indexOf(f.kind):top
+    return {f,i,path,name,symbols,body,rank}
   })
   return filters=>{
     const {scope,kind,system,term}={...blank(),...filters}
     const q=lower(term.trim()),words=q.split(/\s+/)
     const hits=[]
-    for(const {f,i,path,name,symbols,body} of rows){
+    for(const {f,i,path,name,symbols,body,rank} of rows){
       if(scope!=='all' && scope!==f.repo || kind && kind!==f.kind || system!=='' && +system!==f.group)continue
       if(q && !words.every(word=>body.includes(word)))continue
       const pick=q?symbols.findIndex(s=>s===q):-1
       const match=pick!==-1?pick:q?symbols.findIndex(s=>s.includes(q)):-1
       const score=!q?0:path===q||name===q||name===q+'.js'?0:pick!==-1?1:
         name.startsWith(q)?2:name.includes(q)?3:path.includes(q)?4:match!==-1?5:6
-      hits.push({i,score,line:match===-1?0:f.symbols[match][1],symbol:match===-1?'':f.symbols[match][0]})
+      hits.push({i,score,rank,line:match===-1?0:f.symbols[match][1],symbol:match===-1?'':f.symbols[match][0]})
     }
-    if(q)hits.sort((a,b)=>a.score-b.score||a.i-b.i)
+    hits.sort((a,b)=>a.score-b.score||a.rank-b.rank||a.i-b.i)
     return hits
   }
+}
+
+// Return one shortest import chain per consumer. A file can be reached
+// through a cycle, so record it on enqueue and keep a single predecessor.
+export function affectedFiles({files},i){
+  const previous=new Map([[i,-1]]),order=[i]
+  for(const id of order){
+    for(const user of files[id].usedBy)if(!previous.has(user)){
+      previous.set(user,id)
+      order.push(user)
+    }
+  }
+  return order.slice(1).map(id=>{
+    const path=[]
+    for(let j=id;j!==-1;j=previous.get(j))path.push(j)
+    return path.reverse()
+  })
 }
 
 export function checksFor({files,trails},i){
@@ -54,14 +75,15 @@ export function github(model,i,line=0){
   return repo+root[f.repo]+'/blob/'+ref+'/'+path+(line>0&&!dirty?'#L'+line:'')
 }
 
-const views=['overview','links','tests','symbols','source','system']
+const views=['overview','links','tests','symbols','source','system','impact']
 export function readState(model,hash){
   const params=new URLSearchParams(hash.replace(/^#/,''))
   const i=model.files.findIndex(f=>key(f)===params.get('file'))
   const fallback=model.files.findIndex(f=>key(f)==='atlas/src/world.js')
   const id=i>=0?i:Math.max(0,fallback)
   const route=model.trails.findIndex(t=>t.name===params.get('via'))
-  const via=route>=0?route:Math.max(0,model.trails.findIndex(t=>t.steps.includes(id)))
+  const paired=model.trails.findIndex(t=>t.steps.includes(id)&&t.steps.some(j=>model.files[j].repo!==model.files[id].repo))
+  const via=route>=0?route:paired>=0?paired:Math.max(0,model.trails.findIndex(t=>t.steps.includes(id)))
   const n=Number(params.get('line'))
   const line=Number.isInteger(n)&&n>0&&n<=model.files[id].lines?n:0
   const tab=params.get('tab')
@@ -93,7 +115,8 @@ export function start(doc,win){
     return a
   }
   const addr=(id,tab='overview',line=0,via=current.via)=>{
-    const p=new URLSearchParams({file:key(files[id]),via:trails[via].name})
+    const p=new URLSearchParams({file:key(files[id])})
+    if(trails[via].steps.includes(id)||!trails.some(t=>t.steps.includes(id)))p.set('via',trails[via].name)
     if(tab!=='overview')p.set('tab',tab)
     if(line)p.set('line',line)
     return '#'+p.toString().replaceAll('%2F','/')
@@ -208,7 +231,12 @@ export function start(doc,win){
     middle.append(badge(f.repo),node('strong','',base(f)),span('eyebrow',f.kind))
     graph.append(middle)
     side('Imports',f.imports)
-    view.append(graph)
+    if(f.imports.length||f.usedBy.length)view.append(graph)
+    if(f.citedBy.length){
+      heading(view,'Referenced by',f.citedBy.length)
+      list(view,all?f.citedBy:f.citedBy.slice(0,4))
+      if(!all&&f.citedBy.length>4)view.append(jump('plain','Show all references →',i,'links'))
+    }
     if(all){
       if(f.refs.length){
         heading(view,'File references',f.refs.length)
@@ -220,8 +248,70 @@ export function start(doc,win){
         for(const name of f.packages)row.append(node('code','package',name))
         view.append(row)
       }
-      view.append(node('p','fine','Import edges include static imports, re-exports, literal dynamic imports and require calls. File references include resolvable URL literals, local Python modules and linked page resources. The atlas packer also joins scripts in one scope.'))
+      view.append(node('p','fine','Imports include re-exports, literal dynamic imports and require calls. File references include local documentation links, resolvable URL literals, Python modules, linked page resources and files collected by the offline packers.'))
     }
+  }
+  function impact(i){
+    const view=$('view'),paths=affectedFiles(model,i)
+    const endpoints=paths.map(p=>files[p.at(-1)])
+    const total=repo=>endpoints.filter(f=>f.repo===repo).length
+    const count=box('numbers')
+    for(const [k,n] of [['Atlas',total('atlas')],['3D',total('game')],['Including tests',endpoints.filter(f=>f.kind==='Tests').length]]){
+      const item=box('')
+      item.append(node('strong','',number(n)),span('',k))
+      count.append(item)
+    }
+    view.append(count,node('p','fine','Each route below follows imports from the selected file to a consumer. A dependency shows where to look for possible effects. It cannot predict a runtime change. Shared scripts and bundled assets appear under Links.'))
+    if(!paths.length){routes(i);return}
+    const form=box('impactFilters')
+    const filterProject=node('select'),filterKind=node('select'),text=node('input')
+    filterProject.setAttribute('aria-label','Affected project')
+    filterKind.setAttribute('aria-label','Affected file category')
+    text.setAttribute('aria-label','Find an affected file')
+    text.type='search';text.placeholder='Filter by file or system'
+    filterProject.append(option('Both projects',''),option('Atlas','atlas'),option('3D','game'))
+    filterKind.append(option('All files',''))
+    for(const kind of [...new Set(endpoints.map(f=>f.kind))].sort())filterKind.append(option(kind,kind))
+    form.append(filterProject,filterKind,text)
+    const choices=box('impactList')
+    view.append(form,choices)
+    function draw(){
+      const query=lower(text.value.trim())
+      const matches=paths.filter(p=>{
+        const f=files[p.at(-1)]
+        return (!filterProject.value||filterProject.value===f.repo)&&(!filterKind.value||filterKind.value===f.kind)&&
+          (!query||lower(f.path+' '+groups[f.group].title).includes(query))
+      })
+      choices.replaceChildren()
+      heading(choices,'Affected files',matches.length)
+      let shown=0
+      const more=()=>{
+        choices.querySelector('.more')?.remove()
+        const end=Math.min(shown+12,matches.length)
+        for(;shown<end;shown++){
+          const path=matches[shown],item=node('details','chain')
+          const head=node('summary','')
+          const target=files[path.at(-1)]
+          head.append(badge(target.repo),span('path',target.path),span('pill',path.length===2?'Direct':(path.length-1)+' imports'))
+          item.append(head)
+          const route=box('chainSteps')
+          for(const id of path){
+            if(id!==i)route.append(span('arrow','→'))
+            route.append(fileLink(id,'step'))
+          }
+          item.append(route)
+          choices.append(item)
+        }
+        if(shown<matches.length){
+          const b=node('button','more','Show '+Math.min(matches.length-shown,12)+' more')
+          b.onclick=more
+          choices.append(b)
+        }
+      }
+      more()
+    }
+    filterProject.onchange=filterKind.onchange=text.oninput=draw
+    draw()
   }
   function nearby(f,n){
     const pre=node('pre','preview')
@@ -310,8 +400,8 @@ export function start(doc,win){
     $('stats').textContent=traits.join('  ·  ')
     const tabs=$('tabs')
     tabs.replaceChildren()
-    const labels=['Overview','Links','Tests','Outline','Source','System']
-    const counts=[0,f.imports.length+f.usedBy.length+f.refs.length,checks.direct.length+checks.related.length,f.symbols.length]
+    const labels=['Overview','Links','Tests','Outline','Source','System','Impact']
+    const counts=[0,f.imports.length+f.usedBy.length+f.refs.length+f.citedBy.length,checks.direct.length+checks.related.length,f.symbols.length]
     views.forEach((v,n)=>{
       const a=jump('tab',labels[n],i,v)
       if(v===tab)a.setAttribute('aria-current','page')
@@ -344,10 +434,11 @@ export function start(doc,win){
       view.append(node('p','fine','These are code relationships. Test coverage and pass results come from running the suites.'))
     }else if(tab==='links')connections(i,true)
     else if(tab==='source')source(i,line)
+    else if(tab==='impact')impact(i)
     else outline(i,false)
   }
   function render(){
-    const {id,via}=current
+    const {via}=current
     const route=trails[via]
     $('trail').value=String(via)
     const stations=$('steps')
@@ -367,10 +458,9 @@ export function start(doc,win){
     filter()
     const panel=$('files')
     const active=panel.querySelector('[aria-current]')
-    if(active)panel.scrollTop=active.offsetTop-panel.offsetTop-panel.clientHeight/3
+    if(active)panel.scrollTop=active.offsetTop-panel.clientHeight/3
     $('main').scrollTop=0
-    if(win.innerWidth<=830)$('main').scrollIntoView?.({block:'start'})
-    return id
+    if(win.location.hash&&win.innerWidth<=830)$('main').scrollIntoView?.({block:'start'})
   }
   for(const [repo,{ref,dirty}] of Object.entries(revisions)){
     const a=external('https://github.com/BarneyChambers/'+root[repo]+'/tree/'+ref,

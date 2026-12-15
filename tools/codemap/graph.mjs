@@ -4,6 +4,7 @@ import {existsSync,readFileSync,statSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {scanMap,checkMaps} from '../../Elsewhere/tools/codemap.mjs'
 import {GENERATOR_ID} from '../../Elsewhere/src/revision.js'
+import {postcards} from '../../src/postcards.js'
 import {git,checkBuildPin} from '../pin.mjs'
 
 const here=fileURLToPath(new URL('../../',import.meta.url))
@@ -86,7 +87,12 @@ function ancillary(path,text){
       if(m)add(m[2],i+1,m[1])
       const sibling=line.match(/^(?:from|import)\s+(\w+)/)?.[1]
       if(sibling)references.add('./'+sibling+'.py')
-    }else if(ext==='.md')add(line.match(/^#{1,4} (.+)/)?.[1],i+1,'section')
+    }else if(ext==='.md'){
+      add(line.match(/^#{1,4} (.+)/)?.[1],i+1,'section')
+      for(const [,spec] of line.matchAll(/\]\(([^)#\s]+)/g)){
+        if(!spec.includes(':'))references.add(spec)
+      }
+    }
     else if(ext==='.css'){
       for(const [,name] of line.split('{')[0].matchAll(/([.#][a-zA-Z][\w-]*)/g))add(name,i+1,'selector')
     }else if(ext==='.html'){
@@ -122,7 +128,7 @@ export function graph(root=here){
     for(const {path,kind,group} of list){
       const key=repo+'/'+path
       index.set(key,files.length)
-      files.push({repo,path,kind,group:offset+group,imports:[],usedBy:[],refs:[],packages:[],symbols:[]})
+      files.push({repo,path,kind,group:offset+group,imports:[],usedBy:[],refs:[],citedBy:[],packages:[],symbols:[]})
     }
   }
   for(const map of maps)for(const {name,steps} of map.trails){
@@ -162,7 +168,28 @@ export function graph(root=here){
     }
     f.packages.sort(cmp)
   }
-  for(const f of files)for(const list of [f.imports,f.usedBy,f.refs]){
+  // The two offline packers concatenate viewer scripts and collect assets
+  // by directory. These are file references, never module import edges.
+  const packed=(parent,include)=>{
+    const f=files[index.get(parent)]
+    files.forEach((item,i)=>{
+      if(include(item)&&!f.refs.includes(i)&&!f.imports.includes(i))f.refs.push(i)
+    })
+  }
+  packed('atlas/tools/build.mjs',f=>f.repo==='atlas'&&(f.kind==='Source'||f.kind==='Vendor'))
+  packed('game/tools/build.mjs',({repo,path})=>repo==='game'&&(
+    /^(?:src\/(?:main|worker|textures-worker|atlas-bridge)\.js|src\/.*\.css|src\/shell\.html|Elsewhere)$/.test(path)||
+    /^assets\/(?:[^/]+\.webp|(?:vehicles|characters|gear)\/.*\.glb|scenery\.glb|wildlife\/.*\.bin|audio\/.*|postcards\/.*)$/.test(path)))
+  const visits=new Set(postcards.filter(p=>p.shelf>=4).map(p=>p.id))
+  packed('game/tools/field-guide.mjs',({repo,path})=>repo==='game'&&(
+    path==='tools/field-guide.css'||path.startsWith('assets/guide/')||
+    path.startsWith('assets/postcards/')&&visits.has(posix.parse(path).name)))
+  packed('game/tools/codemap.mjs',({repo,path})=>repo==='game'&&/^tools\/codemap\/(?:map\.js|map\.css|index\.html)$/.test(path))
+  for(const [i,f] of files.entries()){
+    f.refs=[...new Set(f.refs.filter(j=>j!==i))]
+    for(const j of f.refs)files[j].citedBy.push(i)
+  }
+  for(const f of files)for(const list of [f.imports,f.usedBy,f.refs,f.citedBy]){
     list.sort((a,b)=>cmp(files[a].path,files[b].path)||a-b)
   }
   return {model:{groups,files,trails,revisions,generator:GENERATOR_ID},sources}

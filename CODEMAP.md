@@ -6,6 +6,8 @@ Run `pnpm codemap` from a recursive checkout and open **dist/Code map.html**. Se
 
 Start with the [application](src/main.js) for input and screens, [Game](src/game.js) for simulation and saved state, [Land](src/tiles.js) for streamed sectors and [the renderer](src/renderer.js) for the scene. Geographic changes start upstream in [World](https://github.com/BarneyChambers/Elsewhere/blob/main/src/world.js).
 
+To review the effects of an atlas edit, find the source file and select **Impact → 3D**. Expand a row to see a shortest chain of imports. **Links** also lists the scripts and assets assembled by the offline packers. **Tests** separates direct imports from checks suggested by a shared route or system. The map indexes static paths and literal imports. Runtime dispatch between the app, worker and embedded viewer still needs a paired test.
+
 ```mermaid
 flowchart LR
   Pin["Elsewhere submodule"] --> Atlas["Embedded atlas"]
