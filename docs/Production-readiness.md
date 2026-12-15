@@ -6,7 +6,21 @@ The game already has a distinctive premise. An address in a generated atlas can 
 
 The most immediate risk is **trust in the player's progress**. A recruited companion can prevent export. A valid ocean location can create a Horde round with no opponents and no victory. Several inventory and time-skip interactions disagree with the player's apparent state. Strong simulation tests coexist with these findings. The other major unknowns are sustained performance on real hardware, depth after the first objective, consistency of generated locations and the arrangements needed to deliver and maintain a paid copy.
 
-The companion [production backlog](Production-backlog.json) contains **221 individually testable work items** across **29 categories**. Use it to assign and close work. This document explains why the work matters, what the audit actually established and which decisions should come first.
+The companion [production backlog](Production-backlog.json) contains **226 individually testable work items** across **29 categories**. Use it to assign and close work. This document explains why the work matters, what the audit actually established and which decisions should come first.
+
+## Building interiors · 15 December update
+
+The original 221 items include **WLD-05**, which checks access and usable routes. The five additions below address how places look and feel from inside. They are core P1 work for Alpha. The evidence comes from `aa07870`. The review counts include the new records. The original audit observations and release recommendation still refer to the builds noted below.
+
+| ID | What a player should notice | How to review it |
+| --- | --- | --- |
+| WLD-10 | A studio, shared house and family flat each have a usable plan. | Walk 30 homes. Compare ten similar footprints, ignoring mirrored plans and decoration. |
+| WLD-11 | The doorway tells you what a business did and where to look for supplies. | Identify 18 workplaces without signs, then walk both public and staff routes. |
+| ART-09 | The architecture continues indoors. | Compare homes and workplaces across ten city styles without looking outside. |
+| ART-10 | Objects tell a consistent story about the last occupants. | Walk 20 neighbouring addresses. Revisit after looting and saving. |
+| ART-11 | Furniture sits on the floor, fixtures fit the room and daylight comes from real openings. | Compare 24 interiors by day and night at standing and seated heights. |
+
+Search for **building interiors** in the interactive review to see the six linked records. Capture failures with the seed, camera coordinates, floor, address and build so the same room can be checked again.
 
 ## Decision at a glance
 
@@ -35,21 +49,21 @@ Each record has a stable ID, category, title, status, priority, target phase, ac
 
 | Classification | Count | How to use it |
 | --- | ---: | --- |
-| Core | 198 | Proposed work for the stated target, including 195 pre-launch records and three support activities. A decision can close by narrowing a promise and updating every affected surface. |
+| Core | 203 | Proposed work for the stated target, including 200 pre-launch records and three support activities. A decision can close by narrowing a promise and updating every affected surface. |
 | Conditional | 11 | Activate only if the selected platform, distribution method, regional edition or public promise triggers it. |
 | Optional | 12 | Separate expansion candidates. None is a prerequisite of core work. |
 
-**Status describes the evidence at review time.** Partial means an implementation exists and has an identified limitation or defect (116). Gap means a needed capability, artifact or process was absent from the reviewed tree (34). Verify means implementation or external activity may already be sufficient but requires proof (39). Decision means the team needs to choose and record an approach (32). A fresh verification result belongs against the relevant build. The counts do not express a completion percentage.
+**Status describes the evidence at review time.** Partial means an implementation exists and has an identified limitation or defect (120). Gap means a needed capability, artifact or process was absent from the reviewed tree (35). Verify means implementation or external activity may already be sufficient but requires proof (39). Decision means the team needs to choose and record an approach (32). A fresh verification result belongs against the relevant build. The counts do not express a completion percentage.
 
-**Priority governs escalation.** P0 covers release or milestone blockers (47), including five decisions, eleven verifications, eleven gaps and twenty partial implementations. P1 covers high-priority quality and production work (147). P2 covers targeted improvements or lower-risk decisions (15). P3 covers possible expansions (12). An unmet P0 blocks acceptance of the applicable milestone. A deferred P1 needs an accountable risk decision and a matching change to any customer promise. A defect capable of losing progress takes precedence over an enhancement regardless of the surrounding category.
+**Priority governs escalation.** P0 covers release or milestone blockers (47), including five decisions, eleven verifications, eleven gaps and twenty partial implementations. P1 covers high-priority quality and production work (152). P2 covers targeted improvements or lower-risk decisions (15). P3 covers possible expansions (12). An unmet P0 blocks acceptance of the applicable milestone. A deferred P1 needs an accountable risk decision and a matching change to any customer promise. A defect capable of losing progress takes precedence over an enhancement regardless of the surrounding category.
 
-**Phase is when evidence is due.** A late gate can require work to begin immediately. The 378 dependency links identify earlier results needed to finish particular items. They form an acyclic graph. There are no unknown IDs, later-phase prerequisites or conditional prerequisites for core work. The graph supports scheduling, while the gate review also checks every applicable commitment and unresolved defect.
+**Phase is when evidence is due.** A late gate can require work to begin immediately. The 387 dependency links identify earlier results needed to finish particular items. They form an acyclic graph. There are no unknown IDs, later-phase prerequisites or conditional prerequisites for core work. The graph supports scheduling, while the gate review also checks every applicable commitment and unresolved defect.
 
 | Target phase | Core | Conditional | Optional | P0 | Completion evidence |
 | --- | ---: | ---: | ---: | ---: | --- |
 | Foundation | 14 | 1 | 1 | 12 | Approved product and mode rules, target devices, rights inventory owner, reproducible build and initial save fix. |
 | Vertical slice | 46 | 0 | 0 | 16 | One representative expedition, one controlled horde benchmark and a buyer-style first launch showing the intended quality. |
-| Alpha | 89 | 8 | 10 | 5 | Committed systems and content playable together, compatible save state and no unsolved critical interactions. |
+| Alpha | 94 | 8 | 10 | 5 | Committed systems and content playable together, compatible save state and no unsolved critical interactions. |
 | Beta | 41 | 2 | 0 | 9 | Feature and content freeze, target-machine matrix, broad world coverage, endurance, access review and buyer operations exercised. |
 | Release | 5 | 0 | 0 | 5 | Verified fulfillment copy, rollback drill, supported public claims, incident coverage and authorization. |
 | Support | 3 | 0 | 1 | 0 | Triage, safe patches and post-launch quality review. Support preparation begins before release. |
@@ -192,7 +206,7 @@ The tables below cover the entire backlog by category. The linked evidence ident
 | Category | What is implemented at the reviewed revision | What production still needs |
 | --- | --- | --- |
 | Elsewhere parity · 8 | The [worker](../src/worker.js) and bundled atlas use a pinned generator. Zoom-19 records retain tags, holes and identity. The [inspector](../src/inspection.js) exposes geography. Flight URLs preserve camera and time. | Define spatial tolerances, handle complex layering and compare source, map, collision and navigation across seeds. **GEO-01, GEO-02, GEO-03, GEO-07.** |
-| World and traversal · 9 | Streets, graded foundations, [buildings](../src/buildings.js), conditional stairwells, furnished floors, yards, roads, aerodromes and mapped landmarks exist. | Prove critical routes are reachable, distinguish regions, vary rooms and land use, and sustain wilderness play beyond roads. **WLD-02, WLD-04, WLD-05, WLD-06.** |
+| World and traversal · 11 | Streets, graded foundations, [buildings](../src/buildings.js), conditional stairwells, furnished floors, yards, roads, aerodromes and mapped landmarks exist. | Prove critical routes are reachable, distinguish regions, vary rooms and land use, and sustain wilderness play beyond roads. **WLD-02, WLD-04, WLD-05, WLD-06.** |
 | Weather and ecology · 7 | [Climate](../src/climate.js) includes six sky states, moving fronts, solar and lunar cycles, wind, exposure, wetness and snow. [Ground and blades](../src/frost.js) now share a snow field. | Review the complete weather cycle in motion. Reconcile rural water, tree transitions, shelter, grade and the effects of skipping time. **ENV-01 through ENV-05.** |
 | Movement and camera · 6 | Directional movement, sprint, slow walk, crouch, jump, dodge, [vault](../src/traversal.js), stairs, wading, swimming, sitting, focus and shoulder switching exist. | Check responsiveness, path clearance, cancellation, occlusion, ambiguous interaction prompts and reliable recovery after a bad landing or regenerated room. **MOV-01 through MOV-05.** |
 | Vehicles and transit · 7 | Four drivable vehicle shapes, four abandoned meshes, fitted interiors, companion riding, cargo, fuel, service and [passenger journeys](../src/transit.js) exist. [Swept contact](../src/vehicle-contact.js) is implemented. | Test environmental collisions and dense impacts, distinguish handling, recover stranded cargo and verify boarding, elapsed needs and arrival under failure. **VEH-01 through VEH-06.** |
@@ -207,7 +221,7 @@ The tables below cover the entire backlog by category. The linked evidence ident
 
 | Category | What is implemented at the reviewed revision | What production still needs |
 | --- | --- | --- |
-| Art direction and assets · 8 | [Illustration and source records](Art.md), title art, five painted inventory sheets, 21 processed GLBs and 32 WebP files exist. The scenery GLB contains 44 meshes. | Approve lighting, silhouettes and a coherent material vocabulary. Address repeated faces and storefronts, scale, close-up props, equipment states and icon crops. **ART-01 through ART-07.** |
+| Art direction and assets · 11 | [Illustration and source records](Art.md), title art, five painted inventory sheets, 21 processed GLBs and 32 WebP files exist. The scenery GLB contains 44 meshes. | Approve lighting, silhouettes and a coherent material vocabulary. Address repeated faces and storefronts, scale, close-up props, equipment states and icon crops. **ART-01 through ART-07.** |
 | Animation and physics · 7 | Three playable rigs and four crowd rigs use 24-joint skeletons. Blending, reach, gaze, feet, steering, talk poses, GPU crowd animation and [vehicle ragdolls](../src/ragdoll.js) have dedicated source and tests. | Review a motion reel and measured contact thresholds across combinations. Test body settling, crowd overlap, interruptions and restored state under load. **ANM-01 through ANM-07.** |
 | Rendering and effects · 6 | [Custom render passes](../src/renderer.js) handle shadows, reflections, depth, silhouettes, room lighting, glow, rain, snow, contact effects, traces and still photography. | Establish stable night and storm readability, verify GPU shader permutations, resolve reflection and shadow discontinuities and protect captured framing. **VFX-01 through VFX-06.** |
 | Audio and music · 7 | [Local Web Audio synthesis](../src/audio.js) provides panning, footsteps, effects, engine, wildlife, weather, delayed thunder and a tonal bed. Dialogue is written and animated. | Define a recognizable mix, differentiate fallback cues, account for walls and floors, retain important warnings in dense scenes and give sound groups appropriate controls. Voice acting remains optional. **AUD-01 through AUD-06.** |

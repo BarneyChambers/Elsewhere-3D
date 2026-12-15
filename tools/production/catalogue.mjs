@@ -55,14 +55,14 @@ export function catalogue(items){
   return {items,index,categories,reverse,select}
 }
 export function csv(rows,checked,updates){
-  const cols=['id','category','title','priority','phase','owner','status','scope','evidence','gap','acceptance','dependencies','update','reviewed']
+  const cols=['id','category','title','priority','phase','owner','status','scope','track','revision','evidence','gap','acceptance','dependencies','update','reviewed']
   const field=value=>{
     let s=Array.isArray(value)?value.join(' | '):String(value??'')
     if(/^[\s]*[=+@-]/.test(s))s="'"+s
     return '"'+s.replaceAll('"','""')+'"'
   }
   return [cols.join(','),...rows.map(item=>{
-    const record={...item,update:updates[item.id]?.[1],reviewed:checked.has(item.id)?'Yes':'No'}
+    const record={revision:'0b28c92',...item,update:updates[item.id]?.[1],reviewed:checked.has(item.id)?'Yes':'No'}
     return cols.map(key=>field(record[key])).join(',')
   })].join('\r\n')
 }

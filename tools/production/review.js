@@ -6,7 +6,7 @@ const {select,categories,index,reverse}=catalogue(rows)
 const changed=new Set(Object.keys(changes))
 const key='elsewhere3d.review.0b28c92'
 const game='https://github.com/BarneyChambers/Elsewhere-3D'
-const source=game+'/blob/0b28c92/'
+const baseline='0b28c92'
 const generator='https://github.com/BarneyChambers/Elsewhere/blob/0de78731029fcacacef134b6a356c0db43033056/'
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const total=fn=>rows.filter(fn).length
@@ -84,10 +84,10 @@ function brief(){
     <div class="sectionTitle">What to resolve first</div>
     <div class="actions">${['PRD-01','SAV-01','MOD-02','PRF-02','GEO-01','CLR-01'].map(k=>jump(k+'   '+index.get(k).title,k)).join('')}</div>
     <h3>How to read this report</h3>
-    <p>This is a snapshot of game build ${wrap('0b28c92',game+'/tree/0b28c92')}. A dot <i class="dot"></i> marks later work to inspect. Review marks belong to this browser and do not certify any fix.</p>
+    <p>The initial audit covered build ${wrap(baseline,game+'/tree/'+baseline)}. Five later items cover <a href="#search=building+interiors">building interiors</a>. Each item links to its evidence build. A dot <i class="dot"></i> marks later work to inspect. Review marks belong to this browser and do not certify any fix.</p>
     <p><b>P0</b> blocks the relevant milestone. <b>P1</b> needs delivery or explicit acceptance of the risk. <b>P2</b> covers targeted improvements. <b>P3</b> covers possible expansions.</p>
     <p><b>Core</b> is the proposed scope. <b>Conditional</b> depends on product commitments. <b>Optional</b> is a separate choice. The audit includes decisions and evidence requests alongside implementation work.</p>
-    <p>${wrap('Read the full assessment and reproductions',game+'/blob/34083dd/docs/Production-readiness.md')}</p>
+    <p>${wrap('Read the full assessment and reproductions',game+'/blob/main/docs/Production-readiness.md')}</p>
   </div><div class="timeline">
     <div class="sectionTitle">Milestones</div>
     ${phases.map((p,n)=>`<button data-phase="${p}"><span class="num">0${n+1}</span><span><b>${p} <small>${total(i=>i.phase===p)} items · ${total(i=>i.phase===p&&i.priority==='P0')} P0</small></b>${phasePlan[n]}</span><span class="chevron">›</span></button>`).join('')}
@@ -105,7 +105,8 @@ function pickPage(name){
 function reset(params={}){
   for(const k in filters)delete filters[k]
   Object.assign(filters,params)
-  $('search').value=''
+  $('search').value=filters.search||''
+  updateLink()
   pickPage('list')
   results()
 }
@@ -121,7 +122,8 @@ function setChecked(id,value){
     if(box)box.checked=value
   }
 }
-function evidence(text){
+function evidence(text,revision){
+  const source=game+'/blob/'+revision+'/'
   return esc(text).replace(/\b(?:[a-zA-Z0-9_.-]+\/)*[a-zA-Z0-9_.-]+\.(?:js|mjs|md|css|json|yaml|html|webp|glb|txt)\b/g,path=>wrap(path,path.startsWith('Elsewhere/')?generator+path.slice(10):source+path))
 }
 function relations(label,ids){
@@ -144,11 +146,11 @@ function details(id){
     ${updates(i)}
     <h3>What is missing</h3><p>${esc(i.gap)}</p>
     <h3>Acceptance criteria</h3><p>${esc(i.acceptance)}</p>
-    <h3>Evidence at 0b28c92</h3><p class="evidence">${evidence(i.evidence)}</p>
+    <h3>Evidence at ${esc(i.revision||baseline)}</h3><p class="evidence">${evidence(i.evidence,i.revision||baseline)}</p>
     ${relations('Depends on',i.dependencies)}${relations('Needed by',reverse.get(id))}`
   if(!$('details').open)$('details').showModal()
   $('item').scrollTop=0
-  if(location.hash!=='#'+id)history.replaceState(null,'','#'+id)
+  updateLink(id)
 }
 function step(d){
   const i=current.indexOf(index.get(opened))
@@ -190,7 +192,7 @@ $('more').onclick=()=>{
   $('extended').hidden=!$('extended').hidden
   $('more').setAttribute('aria-expanded',String(!$('extended').hidden))
 }
-$('search').oninput=e=>{filters.search=e.target.value;results()}
+$('search').oninput=e=>{filters.search=e.target.value;updateLink();results()}
 $('clear').onclick=()=>reset()
 $('back').onclick=()=>step(-1)
 $('next').onclick=()=>step(1)
@@ -198,7 +200,7 @@ $('close').onclick=()=>$('details').close()
 $('details').onclick=e=>{if(e.target===$('details')&&e.clientX<$('details').getBoundingClientRect().left)$('details').close()}
 $('details').onclose=()=>{
   opened=null
-  history.replaceState(null,'',location.href.split('#')[0])
+  updateLink()
 }
 $('reviewed').onchange=e=>setChecked(opened,e.target.checked)
 $('export').onclick=()=>{
@@ -211,6 +213,23 @@ $('export').onclick=()=>{
 categoryBar()
 countBar()
 brief()
-results()
-details(location.hash.slice(1))
-window.addEventListener('hashchange',()=>details(location.hash.slice(1)))
+// Fragments work in the self-contained offline report as well as the local server.
+function updateLink(id){
+  const params=new URLSearchParams()
+  if(filters.search)params.set('search',filters.search)
+  if(id)params.set('item',id)
+  const hash=filters.search?params.toString():id||''
+  history.replaceState(null,'',location.href.split('#')[0]+(hash?'#'+hash:''))
+}
+function readLink(){
+  const hash=location.hash.slice(1),params=new URLSearchParams(hash)
+  const search=params.get('search')||''
+  const id=params.get('item')||hash
+  if(search||filters.search)reset({search})
+  else results()
+  if(index.has(id))details(id)
+  else if($('details').open)$('details').close()
+  if(search&&!index.has(id))$('searchbar').scrollIntoView({block:'nearest'})
+}
+readLink()
+window.addEventListener('hashchange',readLink)

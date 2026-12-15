@@ -23,7 +23,7 @@ A link such as `?postcard=gt` or `?postcard=market&survival` opens the correspon
 
 ## Production review
 
-The [release assessment](docs/Production-readiness.md) and [worklist](docs/Production-backlog.json) capture 221 findings across 29 disciplines at game revision `0b28c92`. Run `pnpm review` after installing dependencies to build a self-contained, searchable review in `dist/Elsewhere 3D - Production Review.html`. Filter by milestone, evidence or owner, open a work item for linked dependencies, and export a filtered CSV. The **Follow-ups** button shows later work against the original findings. A check mark records a personal review on this browser.
+The [release assessment](docs/Production-readiness.md) and [worklist](docs/Production-backlog.json) cover 226 items across 29 disciplines. The first 221 findings use game revision `0b28c92`. Search for **building interiors** to see the five new tasks from `aa07870` and the original access checks. Run `pnpm review` after installing dependencies to build a self-contained, searchable review in `dist/Elsewhere 3D - Production Review.html`. Filter by milestone, evidence or owner, open a work item for linked dependencies, and export a filtered CSV. The **Follow-ups** button shows later work against the original findings. A check mark records a personal review on this browser.
 
 ## Run locally
 

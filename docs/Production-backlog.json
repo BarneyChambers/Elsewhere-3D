@@ -1077,6 +1077,7 @@
   },
   {
     "id": "WLD-05",
+    "track": "Building interiors",
     "category": "World & traversal",
     "title": "Expand usable interiors and room logic",
     "status": "Partial",
@@ -1157,6 +1158,42 @@
       "ENV-04"
     ],
     "scope": "Optional"
+  },
+  {
+    "id": "WLD-10",
+    "category": "World & traversal",
+    "title": "Give homes believable floor plans",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "World design",
+    "evidence": "src/interior.js#planRoom lays out furniture around the footprint. In upperRoom, most upper floors use the apartment template.",
+    "gap": "Give residents somewhere to cook, wash, sleep and store things. Fit connected rooms to doors, windows, plumbing and stairs. A studio, a family flat and a shared house should have different routes and proportions.",
+    "acceptance": "Walk 30 homes across three cities, including narrow lots, courtyard buildings and upper floors. Identify the kitchen, bathroom and sleeping area without labels in at least 27. Compare ten similar footprints and find at least five distinct room arrangements after ignoring mirrors, colours and clutter. Verify every door, stair, bed and exit is reachable.",
+    "dependencies": [
+      "WLD-05"
+    ],
+    "scope": "Core",
+    "track": "Building interiors",
+    "revision": "aa07870"
+  },
+  {
+    "id": "WLD-11",
+    "category": "World & traversal",
+    "title": "Make workplaces recognisable from the doorway",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "World design",
+    "evidence": "src/interior.js#layoutTheme picks furniture by business type. Large rooms can repeat the same grid of freestanding fixtures in planRoom.",
+    "gap": "Model how people used each space. A bakery needs prep, display and storage. A clinic needs reception and treatment rooms. Workshops need benches and access for deliveries. Match upstairs uses, fixtures, loot and back rooms to the business.",
+    "acceptance": "Build three layouts apiece for a grocer, café, clinic, school, office and workshop. Hide signs and prompts. Have reviewers identify the use of at least 16 of 18 rooms from the doorway. Walk the customer and staff routes, check reachable stock and reject generic furniture grids.",
+    "dependencies": [
+      "WLD-05"
+    ],
+    "scope": "Core",
+    "track": "Building interiors",
+    "revision": "aa07870"
   },
   {
     "id": "ENV-01",
@@ -2383,6 +2420,64 @@
       "ART-02"
     ],
     "scope": "Optional"
+  },
+  {
+    "id": "ART-09",
+    "category": "Art direction & assets",
+    "title": "Carry the city’s architecture indoors",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Environment art",
+    "evidence": "src/interior-art.js#interiorStyle chooses from a shared palette by room seed and company. It has no regional finish selector.",
+    "gap": "Give each region its own floors, walls, window reveals, ceilings, fixtures and furniture. Keep the construction consistent with the exterior, local climate and language. Neighbouring flats can differ in decoration while sharing the building’s shell.",
+    "acceptance": "Compare five homes and two workplaces per region at eye level. Cover all ten city styles. Hide the HUD and exterior view. Identify three regional construction details per set and reject any two regions distinguished only by paint or text. Revisit after streaming and loading a save to check continuity.",
+    "dependencies": [
+      "ART-01"
+    ],
+    "scope": "Core",
+    "track": "Building interiors",
+    "revision": "aa07870"
+  },
+  {
+    "id": "ART-10",
+    "category": "Art direction & assets",
+    "title": "Make rooms tell different residents’ stories",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Environment art",
+    "evidence": "src/interior-art.js#interiorStyle assigns scenes. src/interior-props.js supplies table settings, books, correspondence and small objects.",
+    "gap": "Group belongings by activity, household and time since abandonment. Connect a child's homework to a chair and school bag, a half-packed suitcase to an open wardrobe, or a stripped shop to its empty shelves. Keep purposeful empty space and make visible supplies agree with loot.",
+    "acceptance": "Review a single block of 20 addresses. Include at least six different household or trade stories and occupied, hurriedly abandoned and looted states. Reject adjacent repeats of the same furniture and prop arrangement. Take supplies, leave, save and return. Taken items stay gone, unrelated belongings stay put and paths stay clear.",
+    "dependencies": [
+      "WLD-10",
+      "WLD-11",
+      "ART-09"
+    ],
+    "scope": "Core",
+    "track": "Building interiors",
+    "revision": "aa07870"
+  },
+  {
+    "id": "ART-11",
+    "category": "Art direction & assets",
+    "title": "Ground furniture and light rooms at human scale",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Environment art",
+    "evidence": "src/interior.js#lining and roomBatch draw inside surfaces and fittings. src/interior-art.js#furnishingHeight checks window clearance and furniture height.",
+    "gap": "Fix floating or intersecting furniture, outsized props, empty wall spans and uniformly lit rooms. Use plausible wear, fabric, fittings, contact shadows and daylight at openings. Place lamps and switches where a person could use them.",
+    "acceptance": "Capture matching daytime and nighttime walks through 12 homes and 12 workplaces on two quality presets. Check sitting and standing eye heights, floor contact, light leaks, seams, door swings and switches. Reject visible gaps, props through walls, blocked paths and light coming through solid floors. Compare frame times against the same unfurnished route.",
+    "dependencies": [
+      "WLD-10",
+      "WLD-11",
+      "ART-09"
+    ],
+    "scope": "Core",
+    "track": "Building interiors",
+    "revision": "aa07870"
   },
   {
     "id": "ANM-01",
