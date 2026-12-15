@@ -3,6 +3,7 @@ import {tree} from './flora.js'
 import {bench} from './streets.js'
 import {T} from './mesh.js'
 import {fountain} from './fountains.js'
+import {coveredStall} from './chinese-streets.js'
 
 const cream=0xe6cf9e,wood=0x955f38,brown=0x51392d,iron=0x274345,gold=0xd69e47,copper=0x378680,stone=0xc3ac85
 const palettes=[
@@ -303,17 +304,21 @@ function display(tile,node,r,h,c){
     }
   }
 }
+const stallNames={grocery:'晨光果品',bakery:'每日面包',florist:'山野花坊',books:'纸月书屋',
+  clothes:'新风服饰',electronics:'时光电器',hardware:'铜木五金',coffee:'夜猫咖啡'}
 function stall(tile,node,r,c){
   const {p,u,id,seller}=node,m=tile.base,n=tile.near,q=basis(p,u),y=tile.h(p),h=y+.973
   const [name,kind]=traders[seller]
+  const old=tile.district?.chinese&&tile.district.chinese!=='avenue'
   for(const sign of [-1,1]){
     for(const end of [-1,1]){
       const leg=q(end*2.03,sign*1.323)
       m.pole(leg,y-.21,2.97,.056,iron,T.metal,5)
       m.pole(leg,y-.18,.39,.186,stone,T.slab,6,.121)
       tile.solid(leg,leg,y,2.77,null,.09)
-      n.beam(at(leg,y+2.64),at(q(end*2.03,0),y+3.73),.053,brown,T.wood,4)
+      n.beam(at(leg,y+2.64),at(q(end*2.03,0),y+(old?3.193:3.73)),.053,brown,T.wood,4)
     }
+    if(old)continue
     const top=2.68,a=q(-2.42,sign*1.936),b=q(2.42,sign*1.936)
     m.quad(at(a,y+top),at(b,y+top),at(q(2.42,0),y+3.8),at(q(-2.42,0),y+3.8),c,T.awning,7,2.3)
     m.wall(a,b,y+2.39,.302,c,T.awning,7,.3)
@@ -325,15 +330,17 @@ function stall(tile,node,r,c){
       n.tri(at(q(a,sign*1.936),y+2.39),at(q(a+.345,sign*1.936),y+2.39),at(q(a+.17,sign*1.936),y+2.23),j%2?cream:c,T.cloth)
     }
   }
-  m.beam(at(q(-2.51,0),y+3.801),at(q(2.51,0),y+3.801),.045,brown,T.wood)
+  if(old)coveredStall(tile,q,u,y)
+  else m.beam(at(q(-2.51,0),y+3.801),at(q(2.51,0),y+3.801),.045,brown,T.wood)
   // A clear header leaves the lane visible from the stock side as well.
   m.box(q(0,-2.018),y+2.197,2.83,.542,.145,scale(c,.42),T.wood,u,true)
-  tile.label(q(0,-2.099),u,y+2.233,2.706,.469,name.toUpperCase(),scale(c,.51),-1,2)
+  const style=tile.district?.chinese?{local:stallNames[seller],ink:cream}:2
+  tile.label(q(0,-2.099),u,y+2.233,2.706,.469,name.toUpperCase(),scale(c,.51),-1,style)
   for(const s of [-1,1])n.box(q(1.29*s,-1.796),y+2.616,.123,.088,.423,iron,T.metal,u)
   const counter=q(0,-.986)
   m.box(counter,y-.156,3.68,1.074,.798,brown,T.wood,u)
   m.box(counter,y+.865,3.83,.108,.891,wood,T.wood,u,true)
-  m.panel(q(0,-1.392),u,y+.107,3.67,.731,c,T.awning,9,1.15)
+  m.panel(q(0,-1.392),u,y+.107,3.67,.731,old?0x812e21:c,old?T.wood:T.awning,9,1.15)
   for(const t of [-1,1])n.box(q(t*1.571,.93),y-.12,.761,.826,.714,wood,T.wood,u)
   tile.obstacle(counter,u,3.74,.861,y,.98,id)
   tile.shadows.push([p,3.31,2.8,Math.atan2(u[1],u[0])])

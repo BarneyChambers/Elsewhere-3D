@@ -1,4 +1,5 @@
 import {roofPlan} from './roofline.js'
+import {roofSection,heaterDetails} from './chinese-roofs.js'
 import {T} from './mesh.js'
 import {add,at,basis,clamp,contains,normal,scale,segDist2,TAU} from './geo.js'
 
@@ -171,6 +172,7 @@ function rooftop(f,a,p,plan,levels){
     return cap(k%2?12:8,[[0,w*.73],[.33,w*.73,T.slab,dark],[.475,w,T.metal,ink],
       [1.64,w,T.metal,ink],[1.75,w*1.08,T.metal,dark],[1.91,w*.821,T.metal,ink]],'cistern')
   }
+  if(a.chinese&&a.chinese!=='avenue')return roofSection(a,p,plan.u,r)
   if(g==='panel'||g==='lantern'||g==='glass'){
     const w=Math.min(r*.645,1.86+k*.22),z=k===4?4.43:2.17+k*.103
     return cap(4,[[0,w],[z-.38,w,a.tex,c],[z-.128,w,T.louver,dark],[z,w*1.048,T.slab,trim]],
@@ -194,7 +196,7 @@ export function cityRoof(f,p,a,levels){
   if(!f.tags['roof:material']){
     plan.colour=a.roof
     for(const part of plan.parts||[])part.colour=a.roof
-    if(plan.rise)plan.skin=a.family==='tile'?T.clay:['timber','stone','veranda'].includes(a.family)?T.seam:null
+    if(plan.rise)plan.skin=a.family==='tile'||a.chinese?T.clay:['timber','stone','veranda'].includes(a.family)?T.seam:null
   }
   plan.accent=rooftop(f,a,p,plan,levels)
   return plan
@@ -251,8 +253,9 @@ export function raisedRoof(tile,accent,base){
     prev=ring
   })
   const atTop=bands.at(-1),top=base+atTop[0]
-  for(let i=2;i<prev.length;i++)m.tri(prev[0],prev[i-1],prev[i],0x535b61,T.metal)
-  if(feature==='clock'){
+  for(let i=2;i<prev.length;i++)m.tri(prev[0],prev[i-1],prev[i],feature==='solar'?0x174569:0x535b61,T.metal)
+  if(feature==='solar')heaterDetails(tile,accent,base)
+  else if(feature==='clock'){
     clockDetails(tile,accent,base)
     for(const s of accent.spires)raisedRoof(tile,s,base)
   }else if(feature==='mast'||feature==='array'){

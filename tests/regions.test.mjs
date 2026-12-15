@@ -10,9 +10,11 @@ import {cityRoof,raisedRoof,distantRoof} from '../src/city-roofs.js'
 import {localTenant,storeType} from '../src/regional-signs.js'
 import {planting} from '../src/planting.js'
 import {Batch,STRIDE,T} from '../src/mesh.js'
-import {cityAt,architecture,districts,massing} from '../src/regions.js'
+import {cityAt,cityPlan,architecture,districts,massing} from '../src/regions.js'
 import {dressWall,regionalWindow} from '../src/regional-trim.js'
-import {centerBox,centroid,roofHeight} from '../src/geo.js'
+import {Land} from '../src/tiles.js'
+import {roofCorners} from '../src/chinese-roofs.js'
+import {centerBox,centroid,roofHeight,tile,middle,dist,segDist2,width,inShape,add,sub,unit} from '../src/geo.js'
 
 const locations={
   panel:'p0/74/-25',stone:'p0/0/0',lantern:'p0/70/-93',gallery:'p1/871/91',
@@ -87,6 +89,59 @@ test('each district generates hundreds of distinct meshes, even with fixed floor
   }
 })
 
+test('Chinese towns use local joinery in every climate and share a plan across streaming boundaries',()=>{
+  const samples=[
+    ['p1/2773/-709','lane'],    // alpine
+    ['p1/-954/375','lane'],   // inland
+    ['p1/-955/376','wharf'],  // coastal
+    ['p1/-980/289','wharf'],  // river
+    ['p0/70/-93','avenue']    // northern capital
+  ]
+  for(const [id,type] of samples){
+    const {p}=town(id),city=cityAt(world,id,p)
+    assert.equal(city.lang,'zh')
+    assert.equal(city.chinese,type)
+    assert.equal(city.family,'lantern')
+    const edge=[p[0]+1055,p[1]-988]
+    assert.equal(cityAt(world,id+'/block/lot26',edge),city)
+    const f={id:id+'/block/lot26',tags:{building:'retail','building:levels':'3'}}
+    const a=architecture(world,f,p)
+    assert.equal(a.chinese,type)
+    assert.deepEqual(architecture(new World('Salt-1XQQGTC'),f,p),a)
+  }
+  const cold={temperature:.128,elevation:2150,biome:'alpine'}
+  assert.equal(cityPlan('zh',cold,{t:1},6).chinese,'lane')
+  assert.equal(cityPlan('ja',{biome:'forest'},{t:1},6).chinese,undefined)
+  assert.equal(cityPlan('en',cold,{t:1},6).family,'timber')
+})
+
+test('limewashed lanes and timber galleries each have hundreds of distinct silhouettes',t=>{
+  for(const id of ['p1/-954/375','p1/-955/376']){
+    const [far,all]=facadeCount('lantern',id,1024)
+    t.diagnostic(town(id).name+' · '+far+' base, '+all+' close')
+    assert.ok(far>=600&&all>=800,id)
+  }
+})
+
+test('Chinese doors retain the shop name and advertise the right trade',()=>{
+  const trades=['laundry','beauty','florist','dentist','gift','bakery','pub','supermarket','optician','jewelry']
+  const signs=trades.map(type=>storeType('zh',type))
+  assert.equal(new Set(signs).size,trades.length)
+  assert.ok(signs.every(sign=>/^\p{Script=Han}+$/u.test(sign)))
+  const id='p1/-955/376',f={id:id+'/block/lot2',tags:{building:'retail'}}
+  const a=architecture(world,f,town(id).p)
+  const signsAtDoor=[]
+  const t={base:new Batch(),near:new Batch(),blocks:[],lights:[],label:(...args)=>signsAtDoor.push(args)}
+  const w={front:true,store:true,title:'南城便利店',type:'convenience',
+    q:(x,d=0)=>[x,d],u:[1,0],out:[0,1],flip:1,len:9,cols:3,dy:3.12,levels:3,
+    mid:4.5,dw:1.83,y:0,top:9.36,pitched:false}
+  dressWall(t,f,a,w)
+  const sign=signsAtDoor.find(args=>args[5]===w.title)
+  assert.ok(sign&&sign[2]>=2.37)
+  assert.ok(t.base.indices.every(i=>i<t.base.n))
+  assert.ok(t.near.indices.every(i=>i<t.near.n))
+})
+
 test('themed streets respect Elsewhere parcels, levels, materials and roof geometry',t=>{
   const mapped={brick:T.brick,stone:T.ashlar,wood:T.siding,concrete:T.slab,plaster:T.plaster,metal:T.rust}
   let count=0,reskinned=0,walls=0,roofs=0
@@ -132,6 +187,56 @@ function roofLot(family,building,levels){
   const f={p,tags,id:id+'/office/lot4'}
   return {f,c,a:architecture(world,f,c)}
 }
+
+test('riverside balustrades leave the bridges, paths and shop entrances clear in Futing',()=>{
+  const p=[-15385752,4537695],land=new Land(world)
+  const sector=land.generate(...p.map(tile),0)
+  const fences=sector.solids.filter(s=>s.fence===1.03)
+  assert.ok(fences.length>8)
+  const fs=world.query(centerBox(sector.origin,109),19)
+  const roads=fs.filter(f=>f.kind==='line'&&f.tags.highway&&!f.tags.tunnel)
+  const banks=fs.filter(f=>f.tags.water==='river')
+  assert.ok(roads.some(f=>f.tags.bridge)&&banks.length)
+  for(const fence of fences){
+    const p=middle(fence.a,fence.b),r=dist(fence.a,fence.b)*.5
+    assert.ok(!banks.some(f=>inShape(p,f)))
+    assert.ok(!sector.doors.some(door=>segDist2(door.p,fence.a,fence.b)<1))
+    for(const path of roads)for(let i=1;i<path.p.length;i++){
+      assert.ok(segDist2(p,path.p[i-1],path.p[i])>(width(path.tags)*.5+r+fence.r)**2,path.id)
+    }
+  }
+})
+
+test('the two swept eaves share one tip on a skew corner',()=>{
+  const ring=[[0,0],[5,0],[7,6],[0,6]]
+  const first={u:[1,0],out:[0,-1],index:0}
+  const axis=unit(sub(ring[2],ring[1]))
+  const next={u:axis,out:[axis[1],-axis[0]],index:1}
+  const a=roofCorners(first,ring)[1],b=roofCorners(next,ring)[0]
+  const left=add(first.out,first.u,a),right=add(next.out,next.u,-b)
+  assert.ok(dist(left,right)<1e-8)
+})
+
+test('flat-roof clerestories and solar collectors use one bounded profile at both distances',()=>{
+  const {f,c,a}=roofLot('lantern','house',4)
+  for(const [crown,feature] of [[2,'clerestory'],[3,'solar']]){
+    const style={...a,chinese:'lane',pattern:{...a.pattern,crown}}
+    const {accent}=cityRoof(f,c,style,4)
+    assert.equal(accent.feature,feature)
+    const tile={base:new Batch(c),near:new Batch(c)},vertices=[]
+    raisedRoof(tile,accent,25.5)
+    distantRoof(accent,25.5,c,(x,y,z)=>vertices.push([x,y,z])-1,[])
+    // Batch stores Float32 positions. Compare those exact stored values
+    // so a shared vertex just on a centimetre boundary cannot round apart.
+    const indices=new Set(),key=(x,y,z)=>[x,y,z].map(Math.fround).join('/')
+    for(const m of [tile.base,tile.near])for(let i=0;i<m.n*STRIDE;i+=STRIDE){
+      const [x,y,z]=m.data.subarray(i,i+3)
+      assert.ok(Math.hypot(x,z)<=9&&y>=25.5)
+      indices.add(key(x,y,z))
+    }
+    for(const v of vertices)assert.ok(indices.has(key(...v)))
+  }
+})
 
 test('clock faces and office crowns share a silhouette at street and atlas distances',()=>{
   for(const family of ['glass','tile']){

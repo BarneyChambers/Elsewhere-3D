@@ -1,4 +1,5 @@
 import {clearLamp} from './streetlights.js'
+import {stoneRail,riverside} from './chinese-rivers.js'
 import {signalHead} from './signals.js'
 import {socket} from './lamp-impact.js'
 import {roadSpace,guardRails,kerbs,travellers,roadSign,wreckModel} from './roadside.js'
@@ -365,6 +366,8 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
 }
 export function ways(tile,f){
   const t=f.tags,w=width(t),m=tile.base,n=tile.near
+  const period=tile.district?.chinese
+  if(period==='wharf'&&t.waterway)riverside(tile,f)
   segments(f,pad(tile.box,w/2+5),(a,b,u,v,s,e,len,k)=>{
     const q=basis(a,u),id=f.id+'/'+k
     if(lane(t)&&!t.tunnel)occupyRoad(tile,f,a,b,u,v,s,e,len,k)
@@ -395,8 +398,11 @@ export function ways(tile,f){
         if(t.bridge||t.man_made==='pier'){
           for(const z of [-w/2,w/2]){
             const vv=q(x,z),qq=add(end,v,z)
-            m.pole(vv,y-.29,1.32,.083,0x737b79,T.metal)
-            for(const h of [.46,.99])m.beam(at(vv,y+h),at(qq,hy+h),.061,0x6f7877,T.metal,5)
+            if(t.highway&&t.bridge&&w<=12&&(period==='wharf'||period==='lane'))stoneRail(tile,vv,qq,y,hy,true)
+            else{
+              m.pole(vv,y-.29,1.32,.083,0x737b79,T.metal)
+              for(const h of [.46,.99])m.beam(at(vv,y+h),at(qq,hy+h),.061,0x6f7877,T.metal,5)
+            }
             tile.solid(vv,qq,y,1.04)
           }
         }

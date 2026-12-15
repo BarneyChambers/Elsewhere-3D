@@ -6,7 +6,7 @@ import {T} from './mesh.js'
 // horizontal type for joined scripts and stacked glyphs in lantern streets.
 const categories=['shop','cafe','restaurant','pharmacy','books','clothes','electronics','art','greengrocer','bicycle','post_office','bank','station','car_repair','hotel','bakery']
 const lettering={
-  zh:'百貨商店|咖啡茶座|風味餐廳|大藥房|書店|服裝店|無線電|照相館|水果店|自行車行|郵政局|銀行|旅行社|汽車修理|大酒店|麵包店',
+  zh:'百货商店|咖啡茶座|风味餐厅|大药房|书店|服装店|电器行|照相馆|水果店|自行车行|邮政局|银行|旅行社|汽车修理|大酒店|面包店',
   ja:'商店街|喫茶店|食堂|くすり|書店|洋服店|電器店|写真館|青果店|自転車店|郵便局|銀行|旅行社|自動車修理|ホテル|パン屋',
   hi:'बाज़ार|चाय घर|भोजनालय|दवाइयाँ|किताबें|कपड़ा घर|बिजली का सामान|फ़ोटो स्टूडियो|फल भंडार|साइकिल|डाक घर|बैंक|यात्रा|गैराज|होटल|बेकरी',
   bn:'বাজার|চা ঘর|খাবার ঘর|ওষুধ|বইঘর|পোশাক|বেতার|ছবি ঘর|ফল ভাণ্ডার|সাইকেল|ডাকঘর|ব্যাংক|ভ্রমণ|গ্যারেজ|হোটেল|বেকারি',
@@ -26,7 +26,19 @@ const lettering={
 const words=Object.fromEntries(Object.entries(lettering).map(([lang,types])=>[lang,types.split('|')]))
 const aliases={doctors:'pharmacy',dentist:'pharmacy',fast_food:'restaurant',bar:'cafe',pub:'cafe',
   shoes:'clothes',camera:'art',food:'greengrocer',computer:'electronics',travel_agency:'station'}
-export function storeType(lang,type){
+// The map has many trades with no close match in the short category
+// list. Keep them legible on the vertical blades and smaller side boards.
+const trades={
+  florist:'鲜花店',beauty:'美容院',optician:'眼镜店',convenience:'便利店',butcher:'鲜肉店',shoes:'鞋店',
+  hairdresser:'理发店',jewelry:'珠宝店',deli:'熟食店',gift:'礼品店',supermarket:'超市',laundry:'洗衣店',
+  pub:'小酒馆',bar:'酒吧',doctors:'诊所',dentist:'口腔诊所',fast_food:'快餐店',ice_cream:'冰淇淋店'
+}
+const department=['日用百货','商贸中心','百货商店','生活超市','便民商店','百货批发']
+export function storeType(lang,type,seed=0){
+  if(lang==='zh'){
+    if(trades[type])return trades[type]
+    if(type==='retail'||type==='commercial')return department[(seed>>>6)%department.length]
+  }
   const index=categories.indexOf(aliases[type]||type)
   return (words[lang]||words.en)[Math.max(0,index)]
 }
@@ -51,7 +63,7 @@ const branches=Object.fromEntries(Object.entries({
   sv:'Solstrålens Bilverkstad|Stormfågelns Flygturer|Kometcyklar|Kopparkitteln|Starens Foto|Nordfrakt|Gryningens Frukt|Nattugglans Radio',
   tr:'Güneş Oto|Fırtına Kuşu Uçuşları|Kuyruklu Yıldız Bisiklet|Bakır Çaydanlık|Sığırcık Fotoğraf|Kuzey Nakliyat|Şafak Manavı|Baykuş Radyo',
   ur:'کرن موٹرز|پیٹرل فضائی سیر|دمدار تارا سائیکل|تانبے کی کیتلی|مینا فوٹو|شمالی باربرداری|سحر فروٹ|الو ریڈیو',
-  zh:'旭日汽車|海燕空中遊覽|彗星自行車|銅壺茶座|八哥照相館|北線貨運|晨光果品|夜貓無線電'
+  zh:'旭日汽车|海燕空中游览|彗星自行车|铜壶茶座|八哥照相馆|北线货运|晨光果品|夜猫电器'
 }).map(([k,v])=>[k,v.split('|')]))
 
 export function localTenant(a,shop){
@@ -69,7 +81,7 @@ const bracket=0x323638
 
 function projectingSign(tile,a,w,x,glow){
   const {q,u,y,out,top}=w,{seed,city}=a,m=tile.base,n=tile.near
-  const title=storeType(city.lang,w.type),vertical=glow&&['zh','ja'].includes(city.lang)
+  const title=storeType(city.lang,w.type,seed),vertical=glow&&['zh','ja'].includes(city.lang)
   const [field,ink]=glow?neon[(seed>>>5)%neon.length]:[a.ink,a.trim]
   const width=vertical?.68+((seed>>>12)%5)*.11:1.411+(seed%4)*.13
   const height=vertical?Math.min(top-y-2.997,width*(Array.from(title).length+.34)):width*(city.lang==='hi'?.42:.338)
@@ -127,13 +139,30 @@ function serviceLines(tile,a,w){
   }
 }
 
+// Freestanding fascia on the parapet of a larger shop. Keep the small
+// vertical blade down at street level and the main name above the eaves.
+function roofSign(tile,a,w){
+  const {q,u,len,top,flip}=w,{seed}=a,m=tile.base,n=tile.near
+  const title=w.title||storeType('zh',w.type,seed)
+  const span=Math.min(len-.86,1.39*Array.from(title).length+1.34)
+  const x=len*.5,h=Math.min(1.38,span*.264),bottom=top+.904
+  const paint=seed%2?0x83211c:0xd8cbb8,ink=seed%2?0xffdc86:0xb61f1a
+  m.box(q(x,-.28),bottom-.058,span+.104,h+.116,.132,paint,T.metal,u,true)
+  tile.label(q(x,-.196),u,bottom,span,h,title,paint,flip,{ink,glow:seed%2===1})
+  for(const side of [-1,1]){
+    const post=x+side*span*.327
+    m.panel(q(post,-.257),u,top,.121,.865,bracket,T.metal)
+    n.beam(at(q(post,-.334),bottom+h*.71),at(q(post,-.942),top+.038),.047,bracket,T.metal,4)
+  }
+}
+
 export function streetSigns(tile,a,w){
   const {family:g,pattern,seed}=a,{q,u,len,y,levels,store,front}=w
   if(levels<2||len<4.813)return
   const inset=g==='lantern'?Math.min(len*.27,.89+(seed%5)*.291):.382
   const left=pattern.columns%2===1,x=left?inset:len-inset
   if(g==='gallery'&&len>6.78&&(store||seed%3===2))serviceLines(tile,a,w)
-  if(!store)return
+  if(!store&&!(a.chinese==='avenue'&&a.publicHall&&w.title))return
   if(g==='stone'&&front&&seed%7===1&&levels>=3){
     hangingClock(tile,w,x)
     return
@@ -141,10 +170,14 @@ export function streetSigns(tile,a,w){
   if(g==='lantern'||(g==='gallery'||g==='panel'||g==='veranda')&&front&&seed%3!==0){
     projectingSign(tile,a,w,x,g==='lantern')
   }
+  if(a.chinese==='avenue'&&front){
+    if(!w.pitched&&levels>=3&&len>=6.8&&(seed%3===0||a.publicHall))roofSign(tile,a,w)
+    return
+  }
   if(g==='lantern'&&seed%3===0){
     const [c,ink]=neon[(seed>>>9)%neon.length]
     const h=y+w.dy+.156,span=Math.min(len-.36,7.427)
-    const text=w.title||storeType(a.city.lang,w.type)
+    const text=w.title||storeType(a.city.lang,w.type,seed)
     tile.base.box(q(len*.5,.178),h-.032,span+.109,.571,.356,c,T.metal,u,true)
     tile.label(q(len*.5,.188+.181),u,h,span,.509,text,c,w.flip,{ink,glow:true})
     tile.base.panel(q(len*.5,.377),u,h-.042,span,.035,ink,T.tube)

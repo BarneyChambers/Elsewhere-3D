@@ -1,4 +1,6 @@
 import {T} from './mesh.js'
+import {architecture,cityAt} from './regions.js'
+import {sweptEave} from './chinese-roofs.js'
 import {at,hash,random,scale,clamp} from './geo.js'
 
 // Printed sheets are on one atlas. The axis always reads left to right
@@ -53,7 +55,6 @@ export function dressWindow(tile,o,q,u,flip,x,dx,w,h,base,level,front,store,mid)
 
 export function portico(tile,g,d){
   const {f,q,u,front,aim,corridor}=g,y=d.y
-  const {stain,paint}=decoration(f,tile.seed)
   const r=random(hash(f.id+'/portico',tile.seed)),n=tile.near,m=tile.base
   const clearance=Math.min(g.right,-g.left)
   if(clearance<1.18)return
@@ -66,6 +67,12 @@ export function portico(tile,g,d){
     const p=q(s*corner,depth-.174)
     return g.clear(p,.22)&&Math.abs(tile.h(p)-y)<.32&&Math.abs(s*corner-aim*depth)>corridor
   })
+  const district=cityAt(tile.world,f.id,d.p)
+  // The entrance already has a local canopy. Keep the deeper porches
+  // (including their posts, shadows and clearances) on larger gardens.
+  if(district?.chinese&&!posts)return
+  const local=district?.chinese&&architecture(tile.world,f)
+  const {stain,paint}=local?{stain:0x70655d,paint:local.ink}:decoration(f,tile.seed)
   const tall=posts&&!long&&r()<.68
   const deep=posts?depth:clamp(depth,.52,.945)
   const timber=scale(stain,.75)
@@ -73,12 +80,12 @@ export function portico(tile,g,d){
   const h=2.532
   if(posts){
     // Keep the walkable top level with the floor, with a low stone lip.
-    m.box(q(0,deep*.5),y-.271,half*2-.12,.274,deep,0xad9275,T.wood,u)
+    m.box(q(0,deep*.5),y-.271,half*2-.12,.274,deep,local?0x948b7f:0xad9275,local?T.ashlar:T.wood,u)
     n.box(q(0,deep),y-.17,half*2-.1,.157,.154,timber,T.wood,u)
     for(const s of [-1,1]){
       const x=s*corner,z=deep-.174,p=q(x,z)
       m.box(p,y-.06,.133,h+.106,.137,paint,T.wood,u)
-      m.box(p,y-.117,.257,.832,.256,stain,T.wood,u)
+      m.box(p,y-.117,.257,.832,.256,stain,local?T.ashlar:T.wood,u)
       for(const lift of [.047,.72,h-.176,h-.104])n.box(p,y+lift,.286,.068,.297,paint,T.wood,u)
       n.beam(point(x,z,h-.573),point(x-s*.46,z,h-.042),.062,paint,T.wood,4)
       n.beam(point(x,z,h-.573),point(x,z-.498,h-.042),.062,paint,T.wood,4)
@@ -90,7 +97,13 @@ export function portico(tile,g,d){
   }else{
     for(const s of [-1,1])n.beam(point(s*corner,.05,h-.41),point(s*corner,deep-.04,h-.05),.042,stain,T.wood,4)
   }
+  if(local&&local.chinese!=='avenue'){
+    sweptEave(tile,g,0,half*2-.24,y+h+deep*.266,deep,.213,local.roof,local.ink)
+    n.panel(q(0,deep-.163),u,y+h-.289,corner*2,.217,paint,T.screen,Math.ceil(half*4),1)
+    return
+  }
   m.box(q(0,deep*.51),y+h-.098,half*2,.124,deep*1.016,paint,T.wood,u,true)
+  if(local)return
   n.box(q(0,deep+.016),y+h-.071,half*2+.036,.033,.071,stain,T.wood,u)
   if(tall){
     const crest=2.99,a=point(-half,deep,h),b=point(half,deep,h),c=point(0,deep,crest)

@@ -79,7 +79,7 @@ function loadingBay(tile,f,wall,design){
   m.box(q(x,.86),lower+h+.157,w+1.04,.162,1.794,iron,T.seam,u,true)
   m.box(q(x,1.762),lower+h+.023,w+1.055,.313,.116,ink,T.metal,u,true)
   m.box(q(x,1.79),lower+h+.012,w+1.064,.061,.083,rim,T.metal,u)
-  tile.label(q(x,1.827),u,lower+h+.048,Math.min(w,2.68),.252,'GOODS IN    /    0'+(design.h%8+1),iron,flip,2)
+  tile.label(q(x,1.827),u,lower+h+.048,Math.min(w,2.68),.252,(wall.chinese?'收货口  0':'GOODS IN    /    0')+(design.h%8+1),iron,flip,2)
   for(const j of [-1,1])n.box(q(x+j*w*.28,.596),lower+h+.101,.891,.059,.064,0xe8bf71,T.light,u,true)
 
   // The independent delivery container can be opened from the lane,
@@ -161,7 +161,7 @@ export function districtWall(tile,f,wall,design){
   const back=design.rear===i
   if(front&&shop)display(tile,f,wall,shop,corridor)
   const dock=back?loadingBay(tile,f,wall,design):undefined
-  if(levels>=2||design.industrial){
+  if(!wall.chinese&&(levels>=2||design.industrial)){
     // Raised string courses turn the corners. Uprights sit on solid piers,
     // never through a doorway or the centre of a pane.
     m.box(q(x,.143),top-.396,len+.08,.171,.332,course,T.slab,u,true)
@@ -189,7 +189,7 @@ export function districtWall(tile,f,wall,design){
       if(family===1&&top-stop>1)n.wall(q(xx-.042,.184),q(xx+.042,.184),stop+.501,top-stop-.961,rim,T.metal)
     }
   }
-  if(back&&shop&&safeBoard(tile,f,q,len))billboard(tile,wall,shop)
+  if(!wall.chinese&&back&&shop&&safeBoard(tile,f,q,len))billboard(tile,wall,shop)
   if(!front&&cols>=3&&(!dock||dock.first>1))utilities(tile,wall,design)
   if(!back)return
   if((h%2||!shop)&&!design.industrial&&!dock)escapeStairs(tile,f,wall,design)

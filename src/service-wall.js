@@ -57,7 +57,8 @@ export function serviceWall(tile,f,room,entry,plan){
   m.box(q(0,.216),y+.427,.846,1.258,.376,body,T.rust,u,true)
   m.box(q(0,.257),y+1.664,.937,.094,.537,steel,T.seam,u,true)
   m.box(q(0,.389),y+1.276,.843,.356,.132,colour,T.metal,u)
-  tile.label(q(0,.46),u,y+1.306,.783,.257,title,colour,flip)
+  const local=tile.district?.chinese&&{water:'水站',boiler:'食堂',charger:'电源',parts:'备件'}[type]
+  tile.label(q(0,.46),u,y+1.306,.783,.257,local||title,colour,flip)
   panel(.413,.516,.727,.683,iron)
   if(!cubby){
     const r=tap?.085:.061

@@ -1,6 +1,7 @@
 import {coastalPlaces} from '../Elsewhere/src/coast.js'
 import {languages} from '../Elsewhere/src/languages.js'
 import {site} from '../Elsewhere/src/network.js'
+import {riverProximity} from '../Elsewhere/src/drainage.js'
 import {hash,clamp,centroid,roofHeight,dist2,scale} from './geo.js'
 import {T} from './mesh.js'
 
@@ -28,7 +29,7 @@ export function climate(t){
   const hot=temp>.62||b==='savanna'||humid
   return {mountain,frozen,arid,humid,hot}
 }
-export function cityPlan(lang,terrain,town,key){
+export function cityPlan(lang,terrain,town,key,river=false){
   const {mountain,frozen,arid,humid,hot}=climate(terrain)
   const port=!!town?.port||!!town?.coast
   const large=town?.t===0,metro=!!town?.metro
@@ -36,7 +37,7 @@ export function cityPlan(lang,terrain,town,key){
   // Choose exactly once per city. Neighbourhoods share the architecture,
   // writing system and climate adaptations even across a biome boundary.
   let family=native
-  if(mountain)family='timber'
+  if(mountain&&lang!=='zh')family='timber'
   else if(native==='lantern'||native==='gallery')family=native
   else if(arid||lang==='ar')family=large?'glass':'court'
   else if(frozen)family=large&&native!=='timber'?'panel':'timber'
@@ -46,7 +47,10 @@ export function cityPlan(lang,terrain,town,key){
   else if(terrain.biome==='upland'||terrain.biome==='forest'&&town?.t===2)family='timber'
   else if(metro&&port&&hot)family='glass'
   else if(large&&native==='brick'&&key%3===0)family='stone'
-  return {key,lang,family,large,metro,port,hot,humid,arid,frozen,mountain,
+  // The two East Asian regions share a paving atlas. Chinese towns have
+  // their own roof, joinery and shopfront vocabulary, including in snow.
+  const chinese=lang==='zh'?(large||metro?'avenue':(port||river)&&!mountain?'wharf':'lane'):undefined
+  return {key,lang,family,large,metro,port,hot,humid,arid,frozen,mountain,chinese,
     name:town?.name,biome:terrain.biome,center:town?.p,radius:town?.r}
 }
 export function cityAt(w,id,p){
@@ -63,7 +67,9 @@ export function cityAt(w,id,p){
     const town=m&&w.places&&(m[2]?site(w,+m[2],+m[3],+m[4]):coastalPlaces(w).find(a=>a.id===key))
     const q=town?.p||[(i+.5)*1024,(j+.5)*1024]
     const lang=(languages[town?.l]||w.languageAt(...q))?.code||'en'
-    plan=cityPlan(lang,w.terrainAt(...q),town,hash(key,w.s))
+    // Sample drainage once at the market town, never at each doorway.
+    const river=lang==='zh'&&town?.t===1&&!town.port&&!town.coast&&riverProximity(w,q,'river')<=Math.min(300,town.r*.4)
+    plan=cityPlan(lang,w.terrainAt(...q),town,hash(key,w.s),river)
     if(cache.size>=1024)cache.delete(cache.keys().next().value)
     cache.set(key,plan)
   }
@@ -83,6 +89,12 @@ const books={
   veranda:[T.siding,[0xaea763,0xb67346,0x97af88,0xb4795b,0xe4c795,0x65a799,0xd0b266],[0xeddcb0,0xe4d5b3,0xd6af7c],[0x2a584e,0x663f32,0x275862,0x475036],[0x87432c,0x81412a,0x40605b]],
   timber:[T.siding,[0x954132,0x6c4233,0xb08750,0x495c56,0x84352a,0x47677a,0x90613c],[0xe7d9ba,0xf0e5ce,0xc6b88f],[0x442d25,0x304443,0x48382b,0x353c4a],[0x414953,0x5e514a,0x6c3731]],
   brick:[T.brick,[0x9d553f,0xae7753,0x8f4d3e,0xb68659,0x865244,0x84655a,0xa76c5c],[0xd5c6a8,0xe7d5b4,0xbdab93],[0x20433c,0x653126,0x354553,0x393731],[0x504b49,0x4d5259,0x863927]]
+}
+const streetscapes={
+  // Lime render between exposed posts, riverfront timber and municipal tile.
+  lane:[[0xf3efe4,0xece7db,0xece4d3,0xe9e9e3,0xf9f3e3,0xdcd5c7],[0x64534c,0x4c4544,0x413a33],[0x442923,0x48322a,0x382b28,0x4e2c24]],
+  wharf:[[0x713c30,0x7a4936,0x683c30,0x553c34,0x924431,0x754132],[0x442923,0x5c3022,0x54312c],[0x38221e,0x46251b,0x692a22,0x2e2321]],
+  avenue:[[0xb6b9ba,0xd6d3c8,0xcec1b3,0xdedaca,0x9b9b90,0xbbaba0],[0x344453,0x373c41,0x423f3c],[0x26353d,0x253449,0x37424c,0x2e4042]]
 }
 // Prefer the local address to a tile centre climate sample, including for
 // street furniture which has no address of its own.
@@ -129,8 +141,24 @@ export function architecture(w,f,p=centroid(f.p)){
   const pigment=(street%paint.length+((seed>>>11)%(seed%4?4:paint.length)))%paint.length
   const shade=.933+((seed>>>15)%14)*.01
   const ink=join[(seed>>>9)%join.length]
-  return {city,family,seed,block,variant,pattern,centre,office,retail,publicHall,tex,ink,
+  const style={city,family,seed,block,variant,pattern,centre,office,retail,publicHall,tex,ink,
     c:scale(paint[pigment],shade),trim:trim[(seed>>>4)%trim.length],roof:roofs[(seed>>>7)%roofs.length]}
+  if(city.chinese){
+    // A continuous block of older houses can survive on a city's edge.
+    // Do not roll the period or climate separately for each address.
+    const older=city.chinese==='avenue'&&!centre&&block%4===0
+    const type=+t['building:levels']>=8?'avenue':older?(city.port?'wharf':'lane'):city.chinese
+    const [fields,edges,posts]=streetscapes[type]
+    style.chinese=type
+    // Many timber galleries have plaster infill between exposed oak posts.
+    style.infill=type==='wharf'&&pattern.windows%3===1
+    const finishes=style.infill?[0xdcd0b8,0xbbb199,0xaba293,0xe3d9c4]:fields
+    style.c=scale(finishes[(street%finishes.length+(seed>>>14)%3)%finishes.length],shade)
+    style.trim=edges[(seed>>>5)%edges.length]
+    style.ink=posts[(seed>>>9)%posts.length]
+    style.roof=[0x333336,0x414343,0x414447,0x484745,0x504d4a][seed%5]
+  }
+  return style
 }
 
 // One envelope for the walkable building and the horizon. Elsewhere owns
