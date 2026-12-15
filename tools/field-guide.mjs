@@ -281,8 +281,8 @@ ${licences.replaceAll('--','–')}
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   if(process.env.PREVIEW)throw Error('Unset PREVIEW to build both offline applications.')
   await compile()
-  const html=fieldGuide()
+  const trip=fieldTrip(),html=fieldGuide(trip)
   copyFileSync(resolve(root,'Elsewhere/Elsewhere.html'),resolve(root,'dist/Elsewhere.html'))
   writeFileSync(resolve(root,'dist/Field guide.html'),html)
-  console.log('Built dist/Field guide.html and dist/Elsewhere.html with eighteen playable starts.')
+  console.log('Built dist/Field guide.html and dist/Elsewhere.html with '+Object.keys(trip.cards).length+' playable starts.')
 }
