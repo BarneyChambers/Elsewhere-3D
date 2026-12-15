@@ -83,6 +83,29 @@ export function planFor(room,story,area){
   return {name,entry,stock,variant:r.int(0,2)}
 }
 
+// Wall slots are regularly spaced and share one depth. Project occupied
+// furniture onto the wall once, then skip fully obstructed slots before
+// scoring them. Near a contact, leave the decision to the exact fit test.
+function coveredSlots(pieces,edge,start,w,d,len,n){
+  if(n<3||!pieces.length)return 0
+  // Match the 24 cm furniture clearance in planRoom. Leave a small
+  // tolerance for world-space rounding on rotated walls.
+  const clearance=.24,guard=.00001
+  const u=edge.u,v=edge.inward,scale=n/len,base=w*.5+clearance
+  let mask=0
+  for(const q of pieces){
+    const dx=q.p[0]-start[0],dz=q.p[1]-start[1]
+    const a=Math.abs(dot(q.u,u)),b=Math.abs(dot(q.u,v))
+    if(Math.abs(dx*v[0]+dz*v[1])>=q.w*.5*b+q.d*.5*a+d*.5+clearance-guard)continue
+    const x=dx*u[0]+dz*u[1]-base
+    const span=q.w*.5*a+q.d*.5*b+base-guard
+    const first=Math.max(0,Math.ceil((x-span)*scale))
+    const last=Math.min(n,Math.floor((x+span)*scale))
+    if(last>=first)mask|=((1<<(last-first+1))-1)<<first
+  }
+  return mask
+}
+
 function geometry(room,e,place,sizes){
   const r=random(hash('alignment',room.salt))
   const front=normal(e.out),into=normal(front)
@@ -93,6 +116,7 @@ function geometry(room,e,place,sizes){
   const target=([a,b])=>pos(x+width*(hand===1?a:1-a),z+depth*b)
   const wall=(type,anchor,near=null)=>{
     const [w,d,h]=sizes[type],options=[],goal=near?.p||target(anchor)
+    let best
     if(near){
       const axis=near.u,along=basis(near.p,axis)
       for(const side of [1,-1]){
@@ -106,16 +130,27 @@ function geometry(room,e,place,sizes){
       const n=clamp(Math.ceil(len/1.19),1,18)
       const u=[edge.inward[1],-edge.inward[0]]
       const start=add(edge.a,edge.inward,d*.5+.197)
+      const blocked=coveredSlots(room.fittings,edge,start,w,d,len,n)
       for(let k=0;k<=n;k++){
+        // Advance the seeded sequence even for a rejected position.
+        const jitter=r()*.46
+        if(blocked&(1<<k))continue
         const a=w*.5+.24+k*len/n
         const p=add(start,edge.u,a)
         const covered=h>1.23&&edge.holes.some(c=>!c.door&&Math.abs(c.x-a)<(c.w+w)*.5)
-        const score=dist2(p,goal)+(covered?9:0)+r()*.46
-        options.push({p,u,score})
+        const score=dist2(p,goal)+(covered?9:0)+jitter
+        const option={p,u,score}
+        if(!best||score<best.score)best=option
+        options.push(option)
       }
     }
+    if(!best)return
+    // Try the minimum before sorting. With ties the first one wins.
+    const opening=place(type,best.p,best.u)
+    if(opening)return opening
     options.sort((a,b)=>a.score-b.score)
-    for(const {p,u} of options){
+    for(let i=1;i<options.length;i++){
+      const {p,u}=options[i]
       const piece=place(type,p,u)
       if(piece)return piece
     }

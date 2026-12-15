@@ -7,16 +7,23 @@ import {fitStairs,reserved} from './stairs.js'
 import {livingSpace} from './garage-space.js'
 import {add,area,bounds,centroid,clip,dist,dot,hash,hits,inside,inShape,lane,line,normal,pad,sub,unit,water,width} from './geo.js'
 
+function outside(a,b,x0,z0,x1,z1){
+  return a[0]<x0&&b[0]<x0||a[0]>x1&&b[0]>x1||a[1]<z0&&b[1]<z0||a[1]>z1&&b[1]>z1
+}
+
 // Intersect the actual edge of the lane with the proposed garage centre.
 // A right of way, steps, a path or a motorway is not a drivable frontage.
 function roadEnd(tile,p,out){
   let best
+  const reach=22.001 // Include exact end points after projecting oblique segments.
   for(const f of tile.paths){
+    if(p[0]<f.box[0]-22||p[0]>f.box[2]+22||p[1]<f.box[1]-22||p[1]>f.box[3]+22)continue
     const t=f.tags
     if(!lane(t)||t.tunnel||t.bridge||t.access==='no'||['motorway','trunk','pedestrian'].includes(t.highway))continue
-    if(!inside(p,pad(f.box,22)))continue
     for(let j=1;j<f.p.length;j++){
-      const a=f.p[j-1],b=f.p[j],u=unit(sub(b,a)),v=normal(u)
+      const a=f.p[j-1],b=f.p[j]
+      if(outside(a,b,p[0]-reach,p[1]-reach,p[0]+reach,p[1]+reach))continue
+      const u=unit(sub(b,a)),v=normal(u)
       const cross=dot(out,v)
       if(Math.abs(cross)<.92)continue
       const d=dot(sub(a,p),v)/cross
@@ -30,16 +37,35 @@ function roadEnd(tile,p,out){
   return best
 }
 
+// A river bank may have thousands of edges. Cache conservative bounds
+// for short consecutive runs, including the return edge of closed rings.
+const runs=new WeakMap(),stride=32
+function boundaryRuns(f){
+  let chunks=runs.get(f)
+  if(!chunks){
+    chunks=[]
+    const limit=f.p.length-(f.kind==='line'?1:0)
+    for(let i=0;i<limit;i+=stride){
+      const points=f.p.slice(i,i+stride+1)
+      if(i+stride>=f.p.length&&limit===f.p.length)points.push(f.p[0])
+      chunks.push(bounds(points))
+    }
+    runs.set(f,chunks)
+  }
+  return chunks
+}
+
 function clearDrive(tile,f,g,road){
   const {u,out,door:p}=g
   const end=add(p,out,road.d)
   const box=pad(bounds([p,end]),5)
   const local=q=>{
-    const v=sub(q,p)
-    return [dot(v,u),dot(v,out)]
+    const x=q[0]-p[0],z=q[1]-p[1]
+    return [x*u[0]+z*u[1],x*out[0]+z*out[1]]
   }
+  const access=f.id+'/access'
   for(const o of tile.fs){
-    if(o===road.f||o.id===f.id+'/access'||!hits(box,o.box))continue
+    if(!hits(box,o.box)||o===road.f||o.id===access)continue
     const t=o.tags
     if(o.kind==='point'){
       if(!t.barrier&&!t.natural&&!t.highway&&!t.entrance&&!t.power)continue
@@ -55,14 +81,22 @@ function clearDrive(tile,f,g,road){
     }
     // A wing or courtyard wall of the same house can block its own drive.
     // Test every segment, including obstacles lying between sample points.
-    const line=o.kind==='line'
-    const half=g.w*.5+(line?(t.barrier?.29:width(t)*.5):.267)
+    const isLine=o.kind==='line'
+    const half=g.w*.5+(isLine?(t.barrier?.29:width(t)*.5):.267)
     const range=[-half,.03,half,road.end+.104]
-    let a=local(o.p[0])
-    for(let i=1;i<o.p.length+(line?0:1);i++){
-      const b=local(o.p[i%o.p.length])
-      if(clip(a,b,range))return false
-      a=b
+    // A winding road or long boundary can span an entire neighbourhood.
+    // Test its segments cheaply in world space before projecting to the bay.
+    const x0=Math.min(p[0],end[0])-half-.13,x1=Math.max(p[0],end[0])+half+.13
+    const z0=Math.min(p[1],end[1])-half-.13,z1=Math.max(p[1],end[1])+half+.13
+    const chunks=o.p.length>stride*2&&boundaryRuns(o)
+    for(let i=1;i<o.p.length+(isLine?0:1);i++){
+      if(chunks&&(i-1)%stride===0){
+        const b=chunks[(i-1)/stride]
+        if(b[2]<x0||b[0]>x1||b[3]<z0||b[1]>z1){i+=stride-1;continue}
+      }
+      const a=o.p[i-1],b=o.p[i%o.p.length]
+      if(outside(a,b,x0,z0,x1,z1))continue
+      if(clip(local(a),local(b),range))return false
     }
   }
   return true

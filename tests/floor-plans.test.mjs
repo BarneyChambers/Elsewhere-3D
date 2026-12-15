@@ -57,3 +57,12 @@ test('a cabinet cannot bridge a courtyard or an inside corner even with all four
   assert(!insideFloor(room,[6,2],[1,0],6,2))
   assert(insideFloor(room,[6,5],[1,0],6,2))
 })
+
+test('a furnishing touching an edge keeps the same boundary rules as the room',()=>{
+  const room={box:[0,0,8,8],p:[[0,0],[8,0],[8,8],[0,8]]}
+  assert(insideFloor(room,[1,1],[1,0],2,2))
+  assert(!insideFloor(room,[7,7],[1,0],2,2))
+  assert(insideFloor(room,[6.9999999,6.9999999],[1,0],2,2))
+  room.box[2]=7.6
+  assert(!insideFloor(room,[6.9,4],[1,0],2,2))
+})

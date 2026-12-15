@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
-import {tile,dist,add,area,heading} from '../src/geo.js'
+import {tile,dist,add,area,heading,line,point,polygon} from '../src/geo.js'
+import {residentialDrives} from '../src/garage-plans.js'
 import {garageDrop,inBay,inGarage,livingSpace} from '../src/garage-space.js'
 import {reserved} from '../src/stairs.js'
 import {Space} from '../src/space.js'
@@ -68,6 +69,25 @@ test('garages are inside the footprint, clear of stairs, furnishings, traffic la
     }
   }
   assert(count>=15)
+})
+
+test('long barriers and the closing edge of a water polygon still veto a driveway',()=>{
+  const f=polygon('villa',[[0,0],[16,0],[16,11],[0,11]],{building:'house','building:levels':1})
+  const door=point('villa/door',[2.13,0],{entrance:'yes'})
+  const path=line('villa/access',[[2.13,0],[2.13,-10]],{highway:'footway'})
+  const road=line('lane',[[-18,-10],[28,-10]],{highway:'residential',width:6})
+  const generate=obstacle=>{
+    const fs=[f,door,path,road,obstacle]
+    const tile={seed:147,box:[-40,-36,40,36],fs,blocks:[f],paths:[path,road],pois:[],
+      ids:new Map(fs.map(q=>[q.id,q]))}
+    residentialDrives(tile,{fs})
+    return tile.garages.get(f.id)
+  }
+  const bank=Array.from({length:65},(_,i)=>[16+i,-4])
+  assert(generate(line('bank',bank,{barrier:'wall'})))
+  assert(!generate(line('bank',[...bank,[9,-4]],{barrier:'wall'})))
+  const shore=[...bank.slice(0,61),[76,-50],[-12,-50],[-12,-4],[9,-4]]
+  assert(!generate(polygon('lake',shore,{natural:'water'})))
 })
 
 test('use the panel, park, step out, close from inside and drive again after reloading',()=>{

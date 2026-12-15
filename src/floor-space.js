@@ -1,23 +1,32 @@
-import {add,dist2,inShape,normal,rect,segDist2} from './geo.js'
+import {add,dist2,inShape,normal,rect} from './geo.js'
 import {onStair} from './stair-frame.js'
 
 // Corner tests alone can straddle a re-entrant corner, or enclose a small
 // courtyard. Clip every nearby boundary segment against the oriented box.
 export function insideFloor(room,p,u,w,d){
-  if(!inShape(p,room)||!rect(p,u,w,d).every(q=>inShape(q,room)))return false
-
+  if(!inShape(p,room))return false
   const half=w/2,side=d/2
+  const extentX=Math.abs(u[0])*half+Math.abs(u[1])*side,extentZ=Math.abs(u[1])*half+Math.abs(u[0])*side
+  const gap=.00001
+  let near=p[0]-extentX<=room.box[0]+gap||p[1]-extentZ<=room.box[1]+gap||
+    p[0]+extentX>=room.box[2]-gap||p[1]+extentZ>=room.box[3]-gap||Math.abs(u[0]**2+u[1]**2-1)>1e-10
   for(const ring of [room.p,...(room.holes||[])]){
     let x,z
     for(let i=0;i<=ring.length;i++){
       const a=ring[i%ring.length],dx=a[0]-p[0],dz=a[1]-p[1]
       const xx=dx*u[0]+dz*u[1],zz=dz*u[0]-dx*u[1]
-      if(i&&Math.max(x,xx)>-half&&Math.min(x,xx)<half&&Math.max(z,zz)>-side&&Math.min(z,zz)<side&&
-        Math.abs(x*zz-z*xx)<=Math.abs(zz-z)*half+Math.abs(xx-x)*side)return false
+      if(i&&Math.max(x,xx)>=-half-gap&&Math.min(x,xx)<=half+gap&&Math.max(z,zz)>=-side-gap&&Math.min(z,zz)<=side+gap){
+        if(Math.max(x,xx)>-half&&Math.min(x,xx)<half&&Math.max(z,zz)>-side&&Math.min(z,zz)<side&&
+          Math.abs(x*zz-z*xx)<=Math.abs(zz-z)*half+Math.abs(xx-x)*side)return false
+        near=true
+      }
       x=xx;z=zz
     }
   }
-  return true
+  // A connected rectangle with its centre inside and every edge strictly
+  // separated from the room boundary must be wholly inside. Keep exact
+  // corner tests for boundary contacts, irregular cuts and clipped bounds.
+  return !near||rect(p,u,w,d).every(q=>inShape(q,room))
 }
 
 // Fill spans between polygon edges, then check clearance in a narrow band
@@ -30,14 +39,18 @@ function raster(rings,cols,rows,ox,oz,step,radius){
     const ring=rings[k]
     for(let j=1;j<rows-1;j++){
       const z=oz+j*step
-      crossings.length=0
+      let count=0
       for(let n=0,m=ring.length-1;n<ring.length;m=n++){
         const a=ring[m],b=ring[n]
-        if((a[1]>z)!==(b[1]>z))crossings.push((b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])
+        if((a[1]>z)!==(b[1]>z))crossings[count++]=(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]
       }
-      if(crossings.length>2)crossings.sort((a,b)=>a-b)
-      else if(crossings[0]>crossings[1])crossings.reverse()
-      for(let n=0;n+1<crossings.length;n+=2){
+      // Convex floors need two crossings at most. Keep the scratch
+      // array between scan lines instead of rebuilding it for every row.
+      if(count>2){crossings.length=count;crossings.sort((a,b)=>a-b)}
+      else if(count===2&&crossings[0]>crossings[1]){
+        const t=crossings[0];crossings[0]=crossings[1];crossings[1]=t
+      }
+      for(let n=0;n+1<count;n+=2){
         const start=Math.max(1,Math.ceil((crossings[n]-ox)/step))
         const end=Math.min(cols-1,Math.ceil((crossings[n+1]-ox)/step))
         if(end>start)free.fill(k?0:1,j*cols+start,j*cols+end)
@@ -47,15 +60,14 @@ function raster(rings,cols,rows,ox,oz,step,radius){
   // Intersect each edge with the horizontal strip traversed by the body.
   // The square bound is conservative. The last test still uses the exact
   // circle/segment distance, including both ends of the wall.
-  const p=[0,0]
   for(const ring of rings)for(let k=0;k<ring.length;k++){
     let a=ring[k],b=ring[(k+1)%ring.length]
     if(a[1]>b[1]){const tmp=a;a=b;b=tmp}
-    const dz=b[1]-a[1],dx=b[0]-a[0]
+    const dz=b[1]-a[1],dx=b[0]-a[0],length2=dx*dx+dz*dz||1
     const from=Math.max(1,Math.floor((a[1]-radius-oz)/step))
     const to=Math.min(rows-2,Math.ceil((b[1]+radius-oz)/step))
     for(let j=from;j<=to;j++){
-      const z=p[1]=oz+j*step
+      const z=oz+j*step
       const x1=dz?a[0]+dx*Math.max(0,(z-a[1]-radius)/dz):a[0]
       const x2=dz?a[0]+dx*Math.min(1,(z-a[1]+radius)/dz):b[0]
       const start=Math.max(1,Math.floor((Math.min(x1,x2)-radius-ox)/step))
@@ -63,8 +75,9 @@ function raster(rings,cols,rows,ox,oz,step,radius){
       for(let i=start;i<=end;i++){
         const at=j*cols+i
         if(!free[at])continue
-        p[0]=ox+i*step
-        if(segDist2(p,a,b)<radius*radius)free[at]=0
+        const x=ox+i*step
+        const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/length2))
+        if((a[0]+dx*t-x)**2+(a[1]+dz*t-z)**2<radius*radius)free[at]=0
       }
     }
   }
@@ -96,17 +109,24 @@ export function walkingGrid(room,entry){
     const a=w/2+radius,c=d/2+radius
     const dx=(Math.abs(u[0])*a+Math.abs(u[1])*c)/step,dz=(Math.abs(u[1])*a+Math.abs(u[0])*c)/step
     const ix=(p[0]-ox)/step,iz=(p[1]-oz)/step
-    for(let j=Math.max(1,Math.ceil(iz-dz));j<=Math.min(rows-2,iz+dz);j++)for(let i=Math.max(1,Math.ceil(ix-dx));i<=Math.min(cols-2,ix+dx);i++){
-      const xx=(i-ix)*step,zz=(j-iz)*step
-      if(Math.abs(xx*u[0]+zz*u[1])<a&&Math.abs(zz*u[0]-xx*u[1])<c)open[i+cols*j]=0
+    const left=Math.max(1,Math.ceil(ix-dx)),right=Math.min(cols-2,ix+dx)
+    const last=Math.min(rows-2,iz+dz)
+    for(let j=Math.max(1,Math.ceil(iz-dz));j<=last;j++){
+      const zz=(j-iz)*step
+      for(let i=left;i<=right;i++){
+        const xx=(i-ix)*step
+        if(Math.abs(xx*u[0]+zz*u[1])<a&&Math.abs(zz*u[0]-xx*u[1])<c)open[i+cols*j]=0
+      }
     }
   }
   function closest(p,limit,state=2){
     let best=-1
     const ix=(p[0]-ox)/step,iz=(p[1]-oz)/step,l=limit/step
     let bestD=l*l
-    for(let j=Math.max(1,Math.ceil(iz-l));j<=Math.min(rows-2,iz+l);j++)
-      for(let i=Math.max(1,Math.ceil(ix-l));i<=Math.min(cols-2,ix+l);i++){
+    const left=Math.max(1,Math.ceil(ix-l)),right=Math.min(cols-2,ix+l)
+    const last=Math.min(rows-2,iz+l)
+    for(let j=Math.max(1,Math.ceil(iz-l));j<=last;j++)
+      for(let i=left;i<=right;i++){
         const at=i+cols*j,d=(ix-i)**2+(iz-j)**2
         if(open[at]===state&&d<=bestD){best=at;bestD=d}
       }
