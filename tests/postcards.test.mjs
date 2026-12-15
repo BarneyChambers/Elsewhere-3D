@@ -10,6 +10,8 @@ import {validateSurvivor} from '../src/survivor-save.js'
 import {worstTyre} from '../src/tyre-condition.js'
 import {districts,pavingTypes} from '../src/regions.js'
 import {Land} from '../src/tiles.js'
+import {FieldMap} from '../src/map.js'
+import {inspect} from '../src/inspection.js'
 import {dist,tile} from '../src/geo.js'
 import {advance} from './fixture.mjs'
 
@@ -149,6 +151,32 @@ test('Water & stone starts have dry footing, a live landing and the market door 
     if(id==='fish')assert.equal(g.prompt.item.id,l.market.id)
     if(id==='waterbus')assert.equal(g.prompt.item.id,l.stops[0].stop.id)
     if(id==='abbey')assert.equal(g.y,a.foot)
+  }
+})
+
+test('all six waterfall starts have dry footing, face their own stream and open its map and survey',()=>{
+  const w=new World('Halcyon'),land=new Land(w)
+  const rows=w.waterfallDestinations()
+  assert.deepEqual(rows.map(r=>r.feature.fall.type),postcards.filter(c=>c.shelf===7).map(c=>c.id))
+  for(const {feature:f} of rows){
+    const {type,lip,foot,pool,head,tail,width}=f.fall
+    const s=tripState(files,type,false,29),g=new Game(s,{mode:s.mode,nonce:s.nonce,saved:s})
+    g.integrate(land.generate(...s.p.map(tile),0))
+    g.readyAtSpawn(true)
+    assert.deepEqual(g.p,s.p)
+    assert.deepEqual(g.space.safeSpot(g.p,.4,true,2),g.p,type)
+    assert.equal(g.space.water(g.p,g.y),false,type)
+    const toward=(foot[0]-g.p[0])*Math.sin(g.yaw)-(foot[1]-g.p[1])*Math.cos(g.yaw)
+    assert.ok(toward>dist(foot,g.p)*.94,type)
+    const entry=inspect(w,g.p).waterfall
+    assert.equal(entry.id,f.id)
+    assert.equal(entry.head-entry.tail,head-tail)
+    assert.equal(entry.width,width)
+    assert.equal(inspect(w,pool).waterfall.name,f.tags.name)
+    const sector=land.generate(...lip.map(tile),0)
+    const sheet=FieldMap.prototype.layers.call({},sector.features)
+    assert.ok(sheet.falls.some(a=>a.id===f.id))
+    assert.ok(sheet.falls.some(a=>a.id===f.channel))
   }
 })
 

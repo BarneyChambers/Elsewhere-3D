@@ -475,6 +475,12 @@ void main(){
    vc*=instanceColor;
  #endif
  vn=mat3(modelMatrix)*objectNormal;
+ if(matID==105){
+   // Packet UVs hold the launch bearing and the apex above the pool.
+   float t=fract(time*sqrt(9.81/(8.*st.y))+st.x*17.);
+   p.y+=4.*st.y*t*(1.-t);
+   p.xz+=vec2(cos(st.x),sin(st.x))*st.y*t*1.35;
+ }
  if(matID==14||matID==16||matID==91){
    float h=st.y*(matID==14?.089:matID==91?.128:.041);
    // Fallen foliage keeps its atlas ID and a little wind near the ground.
@@ -525,7 +531,7 @@ void main(){
  if(matID==63&&ironGap(st))discard;
  if(matID>=76&&matID<=78&&trimGap(matID,st))discard;
  if(matID==51&&abs(fract(st.x)-.5)>.36)discard;
- if(matID==58||matID==59||matID==60)discard;
+ if(matID==58||matID==59||matID==60||matID==104||matID==105)discard;
  gl_FragColor=vec4(1.);
 }
 `
@@ -1287,6 +1293,23 @@ void main(){
    }
  }
  #endif
+ #ifdef WINDOW_PASS
+ if(m==104){
+   // The same spray resolves into a wake on the water and mist above it.
+   float r=length(st);
+   if(r>1.)discard;
+   bool mist=abs(n.y)<.5;
+   vec2 drift=mist?vec2(0.,time*.86):vec2(0.);
+   float plume=noise2(st*3.1-drift+time*.23);
+   float fleck=noise2(st*11.-drift*2.1+plume*2.2+time*.39);
+   float ring=sin(r*24.-time*4.7+plume*5.);
+   float edge=1.-smoothstep(.19,1.,r+.19*(.5-plume));
+   opacity=edge*(mist?.44:.86)*sat(.13+fleck*.87+plume*.41+.21*ring);
+   if(opacity<.026)discard;
+   albedo*=.84+.23*fleck;
+   spec=.18;
+ }
+ #endif
  #ifndef WINDOW_PASS
  if(m==19){
    albedo*=tex(m,gl_FrontFacing?st:vec2(1.-st.x,st.y));
@@ -1309,8 +1332,23 @@ void main(){
  ${signalGlass}
  if(m==30)emissive=.4+.96*smoothstep(.23,.5,sin(time*3.6));
  if(m==31){shine=.45;spec=.38;}
- if(m==62){
-   vec2 w=worldXZ*.74;
+ if(m==105){shine=.38;spec=.57;}
+ if(m==103){
+   // UVs run across the crest in metres and downhill in travel time.
+   // A parcel stretches into a streak as the sheet gathers speed.
+   vec2 flow=vec2(st.x,st.y-time);
+   float curl=noise2(flow*vec2(1.6,2.9));
+   float flute=noise2(vec2(flow.x*8.+curl,flow.y*4.5));
+   float spray=noise2(flow*vec2(17.,12.)+flute);
+   float froth=smoothstep(.31,.98,.63*flute+.24*curl+.35*spray);
+   albedo=mix(vc*.76,vec3(.93,.98,.98),froth);
+   n=normalize(n+vec3(curl-.5,spray-.5,flute-.5)*.25);
+   reflections=skyBase(reflect(ray,n));
+   reflectivity=.24*(1.-froth);
+   spec=.48;shine=.33;
+ }
+ if(m==62||m==106){
+   vec2 w=m==106?st*4.3:worldXZ*.74;
    vec2 ripple=vec2(noise2(w*3.7+time*.53),noise2(w.yx*4.12-time*.44))-.5;
    float wind=sin(19.36*w.x+7.4*w.y-time*1.64+ripple.y*3.4);
    n=normalize(n+vec3(ripple.x+.34*wind,0.,ripple.y)*(.14+.13*rain));
@@ -1318,6 +1356,20 @@ void main(){
    reflections=skyBase(reflect(ray,n));
    reflectivity=.19+.62*pow(1.-sat(dot(-ray,n)),2.4);
    shine=.56;spec=.56;
+   if(m==106){
+     // Refracted gravel at the bank. Spread broken rings from the
+     // impact point, which always maps to the upstream edge (0,-1).
+     vec2 bed=st+ripple*.041;
+     float rim=smoothstep(.49,1.07,length(bed));
+     vec3 gravel=tex(4,bed*2.45)*vec3(.64,.78,.67);
+     albedo=mix(albedo,gravel,rim*.69);
+     float radius=length(bed+vec2(0.,1.));
+     float eddy=sin(radius*42.-time*4.8+noise2(st*12.)*3.2);
+     float spray=noise2(st*27.+time*.59+ripple);
+     float foam=(1.-smoothstep(.02,.88,radius))*sat(.27+.24*eddy+.61*spray);
+     albedo=mix(albedo,vec3(.79,.91,.92),foam);
+     reflectivity*=1.-foam;
+   }
  }
  #endif
  #ifndef RIGID_TRIM

@@ -99,7 +99,7 @@ function journal(app,g){
 }
 function survey(a){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
-  const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro,polder,abbey,ghost}=a
+  const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro,polder,abbey,ghost,waterfall}=a
   const coastal={delta:'River mouth',branch:'Tidal distributary',lagoon:'Lagoon',marsh:'Salt marsh',
     levee:'Natural levee',dune:'Dune ridge',barrier:'Barrier island'}
   const fact=(k,v)=>v==null||v===''?'':row(k,'<b>'+esc(v)+'</b>')
@@ -110,6 +110,14 @@ function survey(a){
   return '<div class="survey"><div><h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Surface elevation',Number(t.elevation.toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    (waterfall?hr+'<h3><bdi>'+esc(waterfall.name)+'</bdi> · Waterfall</h3>'+
+      fact('Form',waterfall.form)+fact('Bedrock',waterfall.rock)+
+      fact('Drop',Math.round(waterfall.head-waterfall.tail)+' m')+
+      fact('Lip elevation',waterfall.head.toFixed(1)+' m')+
+      fact('Foot elevation',waterfall.tail.toFixed(1)+' m')+
+      fact('Width at lip',waterfall.width.toFixed(1)+' m')+
+      fact('Horizontal run',waterfall.run.toFixed(1)+' m')+
+      fact('Pool diameter',waterfall.diameter.toFixed(1)+' m'):'')+
     (ghost?hr+'<h3>'+esc(ghost.name)+' · Ghost town</h3>'+
       fact('Place',ghost.place)+
       (ghost.condition?fact('Built',ghost.year)+fact('Condition',

@@ -6,7 +6,8 @@ import {garageDrop,inGarage} from './garage-space.js'
 import {openPane} from './windows.js'
 import {platform} from './vehicle-surface.js'
 import {stairHeight,storey,inWell} from './stairs.js'
-import {shoreMask} from './shore.js'
+import {shoreMask,inBrook} from './shore.js'
+import {fallSection} from '../Elsewhere/src/falls.js'
 import {walkHeight,publicFloor,quayHeight} from './levels.js'
 function updateWall(s,a,b,y){
   s.a=a;s.b=b;s.y=y
@@ -135,6 +136,7 @@ export class Space{
     if(d.shore===undefined)d.shore=shoreMask(d)
     d.rivers=d.features.filter(f=>f.kind==='area'&&water(f.tags))
     d.channels=d.features.filter(f=>f.kind==='line'&&water(f.tags)&&!f.tags.tunnel&&!f.tags.covered)
+    d.falls=d.features.filter(f=>f.fall)
     d.roads=d.features.filter(f=>!f.transit&&f.kind==='line'&&(f.tags.highway||f.tags.aeroway||f.tags.man_made==='pier'))
     d.waterAccess=d.roads.filter(f=>f.tags.bridge||f.tags.man_made==='pier')
   }
@@ -164,6 +166,12 @@ export class Space{
     if(d&&ref!=null){
       const lane=publicFloor(d.surfaces,p,ref,true)
       if(lane)return lane.y
+    }
+    // The terrain triangles under a ledge are deliberately cut low.
+    // Wet contacts follow the surveyed step, not the spray above it.
+    if(d?.falls?.length)for(const {fall} of d.falls){
+      const s=fallSection(fall,...p)
+      if(s?.bankDistance<=0&&this.water(p,ref))return s.level
     }
     return d?quayHeight(d.quays,p,ref)??surface(d.heights,d.origin,p[0],p[1]):0
   }
@@ -226,8 +234,9 @@ export class Space{
     const d=this.get(p)
     if(!d?.shore)return false
     if(quayHeight(d.quays,p,ref)!==undefined)return false
-    const within=f=>f.p.some((q,i)=>i>0&&segDist2(p,f.p[i-1],q)<(width(f.tags)*.5)**2)
-    if(!d.rivers.some(f=>inShape(p,f))&&!d.channels.some(within))return false
+    const within=f=>f.p.some((q,i)=>i>0&&(f.widths?inBrook(f,p,i):segDist2(p,f.p[i-1],q)<(width(f.tags)*.5)**2))
+    if(!d.rivers.some(f=>inShape(p,f))&&!d.channels.some(within)&&
+      !d.falls.some(({fall})=>dist2(p,fall.pool)<fall.radius**2))return false
     for(const f of d.waterAccess){
       if(f.polder?.kind==='bridge'&&ref!=null&&ref<3.6)continue
       for(let k=1;k<f.p.length;k++)if(segDist2(p,f.p[k-1],f.p[k])<(width(f.tags)/2)**2)return false

@@ -1,4 +1,5 @@
 import {karstSurvey} from './karst.js'
+import {fallNames} from '../Elsewhere/src/falls.js'
 import {sedimentCoast} from '../Elsewhere/src/sediment.js'
 import {campusWalk} from '../Elsewhere/src/university.js'
 import {structureAt} from '../Elsewhere/src/grade.js'
@@ -21,9 +22,18 @@ function distance(f,p){
 export function inspect(world,p){
   const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
-  let levels,limestone,coast,freight,college,hydro,polder,abbey,ghost
+  let levels,limestone,coast,freight,college,hydro,polder,abbey,ghost,waterfall
   for(const f of fs){
-    const d=distance(f,p),t=f.tags
+    const t=f.tags
+    let d=distance(f,p)
+    if(f.fall){
+      const {type,lip,foot,pool,radius,steps,width,rock,head,tail}=f.fall
+      d=Math.max(0,Math.min(Math.sqrt(segDist2(p,lip,foot))-width/2,dist(p,pool)-radius))
+      if(d<=21&&d<(waterfall?.distance??Infinity)){
+        waterfall={id:f.id,name:t.name,form:fallNames[type],rock,head,tail,width,run:steps.at(-1)[0],
+          diameter:2*radius,distance:d}
+      }
+    }
     if(f.delta){
       const near=f.kind==='line'?Math.max(0,d-width(t)*.5):d
       const priority=near+(f.kind==='point'?0:f.kind==='line'?1:f.tags.name?3:2)
@@ -146,6 +156,7 @@ export function inspect(world,p){
     ...(polder&&{polder}),
     ...(abbey&&{abbey}),
     ...(ghost&&{ghost}),
+    ...(waterfall&&{waterfall}),
     ...(levels&&{levels}),features:features.slice(0,42)
   }
 }

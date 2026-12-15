@@ -4,22 +4,22 @@ import {fieldTrip,fieldGuide,mapLink} from '../tools/field-guide.mjs'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {postcards} from '../src/postcards.js'
 
-test('the offline guide connects all eighteen starts and every S1 and W1 stop to the atlas',()=>{
+test('the offline guide connects all twenty-four starts and every S1 and W1 stop to the atlas',()=>{
   const trip=fieldTrip(),html=fieldGuide(trip)
   const links=Array.from(html.matchAll(/href="([^"]+)"/g),m=>m[1].replaceAll('&amp;','&'))
   assert(html.includes(GENERATOR_ID.slice(0,12)))
   const text=html.split('<body>')[1].split('<!--')[0].replace(/<[^>]+>/g,' ')
   assert.doesNotMatch(text,/\b(?:undefined|NaN)\b/)
-  assert.equal(html.match(/src="data:image\/webp;base64,/g).length,26)
-  assert.equal(links.filter(href=>href.includes('?postcard=')).length,18)
-  assert.equal(new Set(links.filter(href=>href.includes('?postcard='))).size,18)
+  assert.equal(html.match(/src="data:image\/webp;base64,/g).length,32)
+  assert.equal(links.filter(href=>href.includes('?postcard=')).length,24)
+  assert.equal(new Set(links.filter(href=>href.includes('?postcard='))).size,24)
   for(const href of links){
     if(href.startsWith('#'))assert(html.includes('id="'+href.slice(1)+'"'))
     else assert.match(href,/^Elsewhere(%203D)?\.html([?#]|$)/)
   }
   assert.deepEqual(Object.keys(trip.cards),postcards.filter(c=>c.shelf>=4).map(c=>c.id))
   for(const {id,site} of Object.values(trip.cards)){
-    assert(links.includes('Elsewhere%203D.html?postcard='+id))
+    assert(links.includes('Elsewhere%203D.html?postcard='+id+'&capture=off'))
     assert(links.includes(mapLink(site)),site.name)
     const params=new URLSearchParams(mapLink(site).split('#')[1])
     assert.equal(params.get('seed'),'Halcyon')
@@ -33,6 +33,10 @@ test('the offline guide connects all eighteen starts and every S1 and W1 stop to
   for(const s of [...trip.stops,...trip.landings])assert(links.includes(mapLink(s)),s.name)
   assert.equal(trip.cards.abbey.site.tour,'heritage')
   assert.equal(trip.cards.hauty.site.tour,'heritage')
+  for(const {id} of postcards.filter(c=>c.shelf===7)){
+    assert.equal(trip.cards[id].site.tour,'landforms')
+    assert.equal(trip.cards[id].site.feature.fall.type,id)
+  }
   assert.equal(trip.cards.waterbus.site.feature.id,trip.landings[0].feature.id)
   for(const k of ['arcade','delta','lagoon','conduit','tower','spring','harbour','university',
     'pool','catwalk','hall','pump','fields','drain','quarter','circuit','beacon','church','cell','lookout','store','loading','pit'])

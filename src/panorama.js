@@ -148,7 +148,7 @@ export function panorama(land,origin,res=0,moved){
         h=0;c=0x4a7480;wet=true
       }
     }
-    if(h===undefined)h=profiles.length?waterHeight(profiles,x,z,height,Math.hypot(a.span,b.span)+.17):height
+    if(h===undefined)h=profiles.length?waterHeight(profiles,x,z,height,Math.hypot(a.span,b.span)+.17,close):height
     if(dams.length){
       if(!close)h=hydroGround(land.w,x,z,h)
       const channel=poolWater(land.w,x,z,0)

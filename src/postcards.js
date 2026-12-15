@@ -1,6 +1,6 @@
 import {button,esc,icon} from './icons.js'
 
-export const collections=['On the road','Local life','City walks','Side streets','High & low','Port & quad','Water & stone']
+export const collections=['On the road','Local life','City walks','Side streets','High & low','Port & quad','Water & stone','Waterfalls']
 export const postcards=[
   {id:'club',shelf:0,title:'Motor Club',
     body:'Six classics at the pub. The keys are still in them. Try the pink Finch or the Wildland 4×4.',
@@ -127,7 +127,25 @@ export const postcards=[
     hint:'Follow the stone steps all the way to the gate.'},
   {id:'hauty',shelf:6,title:'The last shift',
     body:'The kiln stacks are cold. Walk through the brickworks, then follow the old tram rails past the hopper to the clay pit.',
-    hint:'Turn back towards the water tower to find the old company store.'}
+    hint:'Turn back towards the water tower to find the old company store.'},
+  {id:'cascade',shelf:7,title:'Granite staircase',
+    body:'Count the short drops as the stream crosses the hillside. It spreads on each ledge, then gathers into a narrow chute again.',
+    hint:'Press L by the pool to see how far the water travels.'},
+  {id:'plunge',shelf:7,title:'Clear of the cliff',
+    body:'A narrow jet arcs out from the rock. Walk round the pool for a side view of the gap behind the falling water.',
+    hint:'Look up from the bank to see the lip 23 metres above the pool.'},
+  {id:'horsetail',shelf:7,title:'Through the trees',
+    body:'The stream starts in a notch in the granite. Follow the white fan down to the shaded pool where it is more than twice as wide.',
+    hint:'Try K for a photograph framed by the trees.'},
+  {id:'tiered',shelf:7,title:'Two flights',
+    body:'The first fall lands on a shelf halfway down the hillside. Cross to the side of the pool to see where the next drop begins.',
+    hint:'Open the atlas with N and select the falls to see both ledges.'},
+  {id:'curtain',shelf:7,title:'A wall of water',
+    body:'A broad lip stretches between two rocky banks. Watch how the water separates into strands before it reaches the pool.',
+    hint:'Press L to compare the width of the lip with the diameter of the pool.'},
+  {id:'drop',shelf:7,title:'Straight down',
+    body:'The stream loses 18 metres in a single drop. From the far bank you can see where the outflow threads between the rocks.',
+    hint:'Press M to locate the lip and the channel below it.'}
 ]
 
 export function tripState(files,id,survival,nonce){

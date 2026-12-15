@@ -1,6 +1,7 @@
-import {area,hits,dist,SIZE,HALF,width,street,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,vergeWalk} from './geo.js'
+import {area,hits,dist,SIZE,HALF,width,street,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,vergeWalk,basis} from './geo.js'
 
 import {paintAirfield} from './airfield-paint.js'
+import {riverEdge} from '../Elsewhere/src/drainage.js'
 import {softGround} from './ground-cover.js'
 import {motorSite,forecourtAxis} from './motor-sites.js'
 
@@ -141,6 +142,25 @@ function curve(ctx,f,p,stage){
   }
   else if(t.railway&&!f.ghost)stroke(ctx,p,m,2.7,101,0,[.22,.49])
   ctx.lineCap='round'
+}
+export function brookPath(f,o){
+  return path({kind:'area',p:riverEdge(f,-1).concat(riverEdge(f,1).reverse())},o)
+}
+// The sheet itself is a mesh. Expose the wet rock behind the spray,
+// leaving the ordinary stream above the lip and the pool at the foot.
+function fallBed(ctx,f,o){
+  const {lip,foot,steps}=f.cataract
+  const point=basis(sub(lip,o),unit(sub(foot,lip)))
+  const bed=new Path2D()
+  for(const side of [-1,1])for(let i=0;i<steps.length;i++){
+    const [along,,span]=steps[side===1?steps.length-1-i:i]
+    const q=point(along,side*(span/2+.72))
+    if(!i&&side===-1)bed.moveTo(...q)
+    else bed.lineTo(...q)
+  }
+  bed.closePath()
+  ctx.fillStyle=groundColor(rock,142)
+  ctx.fill(bed)
 }
 function markCrossings(ctx,fs,o){
   for(const f of fs){
@@ -373,6 +393,11 @@ export function paint(tile,res=1024) {
         ctx.restore()
       }
     } else if(lane(t)||t.bridge) (t.bridge?bridges:roads).push([f,p])
+    else if(f.cataract){
+      ctx.fillStyle=groundColor(sea,185)
+      ctx.fill(brookPath(f,o))
+      fallBed(ctx,f,o)
+    }
     else {curve(ctx,f,p,1);curve(ctx,f,p,2)}
   }
   loadingLines(ctx,tile,o)

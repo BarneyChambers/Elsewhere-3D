@@ -12,7 +12,7 @@ const stride=SIZE/GRID
 export class Relief extends BuiltGround{
   height(x,z,plans,fields){
     const h=super.height(x,z)
-    const base=plans?.length?waterHeight(plans,x,z,h):h
+    const base=plans?.length?waterHeight(plans,x,z,h,undefined,true):h
     return fields?.length?fieldHeight(fields,[x,z],base):base
   }
   grid(p,fs=[],ids,plans=localProfiles(waterProfiles(this,fs),centerBox(p,HALF+48)),fields=airfields(fs)){

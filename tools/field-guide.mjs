@@ -3,6 +3,7 @@ import {copyFileSync,readFileSync,writeFileSync} from 'node:fs'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 import {World} from '../Elsewhere/src/world.js'
+import {fallNames} from '../Elsewhere/src/falls.js'
 import {campusWalk} from '../Elsewhere/src/university.js'
 import {contains,dist,segDist2} from '../Elsewhere/src/math.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
@@ -69,6 +70,11 @@ export function fieldTrip(){
   add('fish',l.market,near(l.market,2))
   add('abbey',abbey.entry,near(abbey.entry,3))
   add('hauty',town.mill,near(town.mill,9))
+  for(const site of land.filter(a=>a.feature.fall)){
+    const f=site.feature,{type,pool,radius}=f.fall
+    places.set(f.id,{...site,tour:'landforms'})
+    add(type,f,p=>dist(p,pool)>radius&&dist(p,pool)-radius<21)
+  }
   const more={pool:dam.pool,catwalk:dam.catwalk,hall:dam.hall,pump:l.pump,fields:l.region,drain:l.reach,
     quarter:l.town,circuit:l.waterbus,beacon:l.beacon,church:abbey.church,cell:abbey.cell,lookout:abbey.lookout,
     store:town.store,loading:town.loading,pit:town.pit}
@@ -90,7 +96,7 @@ export function mapLink({tour,p,z,feature}){
   return map+'#'+new URLSearchParams({seed,x:p[0].toFixed(2),y:p[1].toFixed(2),z,tour,feature:feature.id})
 }
 const photo=(name,alt)=>`<img src="data:image/webp;base64,${data('assets/'+name+'.webp')}" alt="${esc(alt)}">`
-const play=(id,label='Open in 3D')=>`<a class="play" href="${game}?postcard=${id}"><svg aria-hidden="true" width="12" height="14" viewBox="0 0 12 14"><path d="M1 1L11 7 1 13Z" fill="currentColor"/></svg>${esc(label)}</a>`
+const play=(id,label='Open in 3D')=>`<a class="play" href="${game}?postcard=${id}&amp;capture=off"><svg aria-hidden="true" width="12" height="14" viewBox="0 0 12 14"><path d="M1 1L11 7 1 13Z" fill="currentColor"/></svg>${esc(label)}</a>`
 const locate=(site,label='See on map')=>`<a class="find" href="${esc(mapLink(site))}">${esc(label)} <span aria-hidden="true">↗</span></a>`
 const hint=(label,site,content)=>`<a class="inset" href="${esc(mapLink(site))}"><strong>${esc(label)} ↗</strong><span>${content}</span></a>`
 
@@ -106,6 +112,12 @@ export function fieldGuide(trip=fieldTrip()){
     <div class="notes"><p class="eyebrow">${esc(label)}</p><h3 id="title-${id}">${esc(card.title)}</h3><p>${body}</p>
     <div class="actions">${play(id)}${locate(card.site)}</div>${extra}</div></article>`
   }
+  const falls=Object.keys(fallNames).map((id,i)=>{
+    const {site,body}=cards[id],{head,tail,width,steps}=site.feature.fall
+    const measures=`${Math.round(head-tail)} m drop · ${steps.at(-1)[0].toFixed(1)} m run · ${width.toFixed(1)} m wide at the lip`
+    return chapter(id,String(19+i),fallNames[id],fallNames[id]+' at '+site.name+', illustrated with the terrain and water meshes from the game.',
+      `<bdi>${esc(site.name)}</bdi> · ${measures}<br>${esc(body)}`)
+  }).join('')
   const route=station.stops
   const stairs=sites.split.feature.split
   const road=sites.viaduct.feature.transit
@@ -118,14 +130,14 @@ export function fieldGuide(trip=fieldTrip()){
 ${read('tools/field-guide.css')}</style></head>
 <body><header>
   <div class="brand"><svg width="38" height="35" viewBox="0 0 40 36" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M2 29 15 6 23 20 29 10 38 29Z"/><path d="M9 29 17 17 23 26 29 20 35 29"/></g><circle cx="32" cy="4" r="3" fill="#cd6f35"/></svg>Elsewhere</div>
-  <nav aria-label="Applications"><a href="${map}">Atlas ↗</a><a href="${game}">Elsewhere 3D ↗</a></nav>
+  <nav aria-label="Applications"><a href="${map}">Atlas ↗</a><a href="${game}?capture=off">Elsewhere 3D ↗</a></nav>
 </header>
 <main>
   <section class="mast" aria-labelledby="title">
     <div class="intro">
       <p class="eyebrow">Field guide &nbsp; / &nbsp; ${seed}</p>
       <h1 id="title">High <em>&amp;</em> low</h1>
-      <p>Ride above Northwick, follow the canals below the bridges and climb the cliff at Brookfield. Eighteen places to start exploring.</p>
+      <p>Ride above Northwick, follow the canals below the bridges or walk to the foot of six waterfalls. Twenty-four places to start exploring.</p>
       <div class="actions">${play('wickhaven','Start at '+station.name)}${locate(sites.station,'Station map')}</div>
     </div>
     <figure>${photo('postcards/wickhaven','A suspended train passes the platform at Wickhaven.')}<figcaption>01 &nbsp; / &nbsp; The hanging train</figcaption></figure>
@@ -134,7 +146,7 @@ ${read('tools/field-guide.css')}</style></head>
     <a target="_self" href="#city">City levels</a><a target="_self" href="#land">Rock to sea</a>
     <a target="_self" href="#port">Millham port</a><a target="_self" href="#campus">University</a>
     <a target="_self" href="#works">Waterworks</a><a target="_self" href="#canals">Canals</a>
-    <a target="_self" href="#heritage">Heritage</a>
+    <a target="_self" href="#heritage">Heritage</a><a target="_self" href="#waterfalls">Waterfalls</a>
   </nav>
   <section class="line" aria-label="S1 station maps">
     <div class="roundel">S1</div><ol>${stopList(stops)}</ol>
@@ -251,6 +263,11 @@ ${read('tools/field-guide.css')}</style></head>
       ${hint('Company store',sites.store,'Walk back towards the water tower and step inside.')}</div>
     </div>
     </div>
+  </section>
+  <section aria-labelledby="waterfalls">
+    <div class="heading"><h2 id="waterfalls">Six ways down</h2><span>19 — 24</span></div>
+    <p>Start on the bank and drag to look around. Press <kbd>L</kbd> to inspect the waterfall. On the map, select the lip or the pool to see the slope in section. Compare the first and fourth falls below. Both drop 12 metres, but the fourth has a long shelf halfway down.</p>
+    <div class="pair">${falls}</div>
   </section>
 </main>
 <footer><div><b>Using the guide offline</b><p>Keep all three HTML files together in one folder. Open the guide in a desktop browser. The atlas and game open in separate tabs. In the game, press <kbd>N</kbd> for the atlas.</p></div>

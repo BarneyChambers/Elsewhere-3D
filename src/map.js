@@ -158,7 +158,7 @@ export class FieldMap{
   // ordered drawing lists once and keep live game markers separate.
   layers(fs){
     if(this.sheet?.fs===fs)return this.sheet
-    const sheet={fs,freight:[],hydro:[],lowlands:[],campus:[],abbey:[],ghosts:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
+    const sheet={fs,freight:[],hydro:[],lowlands:[],campus:[],abbey:[],ghosts:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],falls:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
     for(const f of fs){
       const t=f.tags
       if(f.hydro)sheet.hydro.push(f)
@@ -191,6 +191,7 @@ export class FieldMap{
       if(f.transit?.kind==='lift')sheet.lifts.push(f)
       if(f.delta)sheet.delta.push(f)
       if(f.karst)sheet.karst.push(f)
+      if(f.fall||f.cataract)sheet.falls.push(f)
       if(f.motor)sheet.fuel.push(f)
     }
     if(fs===this.extent)this.sheet=sheet
@@ -374,6 +375,20 @@ export class FieldMap{
           label(mid,f.tags.name+' · '+f.delta.percent+'%','#bdeefc')
         }
       }else label(f.p[0],f.tags.name,'#bdeefc',1)
+    }
+    for(const f of sheet.falls){
+      if(f.cataract){
+        c.strokeStyle='#528fa4';c.lineWidth=Math.max(2,width(f.tags)*k)
+        c.stroke(shape(f.p))
+        continue
+      }
+      const {lip,foot,pool,width:span}=f.fall
+      c.strokeStyle='#adf3ff';c.lineWidth=Math.max(3,span*k)
+      c.stroke(shape([lip,foot,pool]))
+      const [x,y]=point(lip)
+      c.beginPath();c.arc(x,y,4.5,0,TAU)
+      c.fillStyle='#153f58';c.fill();c.lineWidth=2;c.stroke()
+      label(lip,f.tags.name+' · '+f.tags.height+' m','#cefbff',2)
     }
     for(const f of sheet.karst){
       if(f.kind==='area'){

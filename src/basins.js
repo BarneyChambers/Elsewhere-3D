@@ -1,4 +1,5 @@
-import {clamp,centroid,pad,hits,mix} from './geo.js'
+import {fallExtent,fallSection,fallGrade} from '../Elsewhere/src/falls.js'
+import {clamp,centroid,pad,hits,mix,GRID,SIZE} from './geo.js'
 
 // Elsewhere supplies every shoreline. Its rural pond polygons are a separate
 // layer from the height field. A single surface must serve the whole ring,
@@ -47,6 +48,18 @@ function profile(relief,f){
 export function waterProfiles(relief,fs){
   const plans=[]
   for(const f of fs){
+    // The brook is present even in tiles where only the outer pool bank
+    // is visible. One profile grades both the rock step and the pool.
+    if(f.cataract){
+      const fall=f.cataract,reach=14,box=fallExtent(fall)
+      const length=fall.steps.at(-1)[0]
+      const x=fall.foot[0]-fall.lip[0],z=fall.foot[1]-fall.lip[1]
+      // The six grid neighbours project onto the stream axis at
+      // ±x, ±z and ±(x-z) times one grid interval.
+      const span=SIZE/GRID*Math.max(Math.abs(x),Math.abs(z),Math.abs(x-z))/length
+      plans.push({id:f.id,fall,span,box,area:pad(box,reach),reach,level:fall.tail})
+      continue
+    }
     if(f.hydro||f.kind!=='area'||!still(f.tags)||f.p.length<3||!f.box)continue
     const cache=relief.waterLevels??=new Map()
     let plan=cache.get(f.id)
@@ -66,7 +79,7 @@ export function localProfiles(plans,box){
   const result=[]
   for(const plan of plans){
     if(!hits(box,plan.area))continue
-    if(plan.edges.length<90){result.push(plan);continue}
+    if(plan.fall||plan.edges.length<90){result.push(plan);continue}
     const [l,t,,b]=pad(box,plan.reach+bankWidth)
     const edges=plan.edges.filter(e=>Math.max(e.x,e.x+e.dx)>=l&&Math.max(e.z,e.end)>=t&&Math.min(e.z,e.end)<=b)
     result.push({...plan,edges})
@@ -85,12 +98,42 @@ function shore(plan,x,z){
   return inside?0:Math.sqrt(nearest)
 }
 
-export function waterHeight(plans,x,z,h,radius=bankWidth){
+function fallBed({fall,span},{along,level}){
+  const steps=fall.steps
+  // Every triangle touching the pool must be level, including those
+  // reaching into the flared apron to either side of the outlet.
+  if(along+span>=steps.at(-1)[0])return fall.tail
+  let bed=level
+  for(let i=1;i<steps.length-1;i++){
+    const a=steps[i-1],b=steps[i],c=steps[i+1],d=along-b[0]
+    if(Math.abs(d)>span)continue
+    // A triangle bridging the end of a drop can bury the next ledge.
+    // Limit both sides to one plane passing beneath the water at the bend.
+    const before=(b[1]-a[1])/(b[0]-a[0]),after=(c[1]-b[1])/(c[0]-b[0])
+    if(before<after)bed=Math.min(bed,b[1]+d*(before+after)/2)
+  }
+  return Math.max(fall.tail,bed-clamp(along)*.22)
+}
+
+export function waterHeight(plans,x,z,h,radius=bankWidth,graded=false){
   let best=0,target=h
   for(const plan of plans){
     const {box,level,reach}=plan
     const margin=radius+reach
     if(x<box[0]-margin||x>box[2]+margin||z<box[1]-margin||z>box[3]+margin)continue
+    if(plan.fall){
+      const s=fallSection(plan.fall,x,z)
+      if(!s)continue
+      // BuiltGround already grades direct samples. Sector and horizon
+      // grids interpolate the raw spline and need the same atlas cut.
+      const ground=graded?h:fallGrade(s,h)
+      // Soften the bare ledge on each side, keeping a full diagonal
+      // around the pool so no triangle breaks its surface.
+      const dry=Math.min(s.bankDistance-1.6,s.poolDistance-bankWidth)
+      const blend=smooth(clamp(dry/5))
+      if(blend===1)return ground
+      return mix(fallBed(plan,s),ground,blend)
+    }
     const d=shore(plan,x,z)
     // A triangle can cross the shoreline with all three vertices on land.
     // Flatten a diagonal's width, not just vertices inside the polygon.

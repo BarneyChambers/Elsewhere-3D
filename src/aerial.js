@@ -3,7 +3,7 @@ import {streetDistrict} from './regions.js'
 import {vegetation,plantingSpace} from './flora.js'
 import {paintAirfield} from './airfield-paint.js'
 import {groundCover,softGround} from './ground-cover.js'
-import {groundType,layer,mats,path} from './ground.js'
+import {groundType,layer,mats,path,brookPath} from './ground.js'
 import {SIZE,HALF,tile,tileKey,centerBox,pad,hits,inside,hash,gridHash,scale,dist2,width,street,lane} from './geo.js'
 
 // A small colour map draped over the distant relief. Road widths, parcels,
@@ -71,6 +71,11 @@ export function survey(land,fs,o,res,trees,airports){
       if(t.aeroway)continue
       const col=lineColour(t)
       if(!col)continue
+      if(f.cataract){
+        c.fillStyle=col
+        c.fill(brookPath(f,o))
+        continue
+      }
       const w=width(t),p=path(f,o)
       if(t.bridge||lane(t))(t.bridge?bridges:roads).push([p,w,col,t])
       else stroke(p,w,col)

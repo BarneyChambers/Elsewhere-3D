@@ -1,10 +1,24 @@
-import {HALF,SIZE,water,width,segDist2} from './geo.js'
+import {HALF,SIZE,water,width,segDist2,clamp,mix} from './geo.js'
+
+// A curtain widens before the lip and a horsetail widens below it.
+// A wet bank on either adjoining reach counts, even if the centre of
+// the narrower one is closer. Use the same rule for the navigation mask.
+export function inBrook(f,p,i){
+  const a=f.p[i-1],b=f.p[i],dx=b[0]-a[0],dz=b[1]-a[1]
+  const x=p[0]-a[0],z=p[1]-a[1]
+  const t=clamp((x*dx+z*dz)/(dx*dx+dz*dz||1))
+  const radius=mix(f.widths[i-1],f.widths[i],t)/2
+  return (x-dx*t)**2+(z-dz*t)**2<=radius*radius
+}
 
 // The metre grid uses the same centres as the horde flood. Build each tile
 // once, on the generation worker. Skip dry sectors and leave bridge decks open.
 export function shoreMask(d){
   const areas=[],channels=[],bridges=[]
   for(const f of d.features){
+    // The atlas measures the pool as a circle. A point segment with
+    // a round cap includes the narrow slivers outside its display ring.
+    if(f.fall)channels.push({p:[f.fall.pool,f.fall.pool],r:f.fall.radius})
     if(f.kind==='area'&&water(f.tags))areas.push(f)
     if(f.kind!=='line')continue
     if(water(f.tags)&&!f.tags.tunnel&&!f.tags.covered)channels.push(f)
@@ -34,13 +48,13 @@ export function shoreMask(d){
     }
   }
   const draw=(f,value)=>{
-    const radius=f.r??width(f.tags)/2
     for(let i=1;i<f.p.length;i++){
       const a=f.p[i-1],b=f.p[i]
+      const radius=f.widths?Math.max(f.widths[i-1],f.widths[i])/2:f.r??width(f.tags)/2
       const left=Math.max(x0,Math.ceil(Math.min(a[0],b[0])-radius)),right=Math.min(x0+SIZE-1,Math.max(a[0],b[0])+radius)
       const top=Math.max(z0,Math.ceil(Math.min(a[1],b[1])-radius)),bottom=Math.min(z0+SIZE-1,Math.max(a[1],b[1])+radius)
       for(let z=top;z<=bottom;z++)for(let x=left;x<=right;x++){
-        if(segDist2([x,z],a,b)<radius*radius)data[x-x0+(z-z0)*SIZE]=value
+        if(f.widths?inBrook(f,[x,z],i):segDist2([x,z],a,b)<radius*radius)data[x-x0+(z-z0)*SIZE]=value
       }
     }
   }

@@ -2,6 +2,7 @@ import {vergeLamp} from './streetlights.js'
 import {signalPlan} from './signals.js'
 import {forecourt} from './forecourt.js'
 import {fountain} from './fountains.js'
+import {waterfall} from './falls.js'
 import {terminal} from './terminus.js'
 import {T} from './mesh.js'
 import {at,add,sub,dir,dist,dist2,unit,normal,scale,clamp,hash,random,TAU,centroid,middle,rect,inside,inShape,segments,segDist2,width,water,street,lane,basis,pad,centerBox,lerp} from './geo.js'
@@ -50,6 +51,10 @@ function beacon(tile,f,u){
 }
 export function pointFeature(tile,f) {
   const p=f.p[0],t=f.tags,id=f.id
+  if(t.waterway==='waterfall'){
+    if(f.fall)waterfall(tile,f)
+    return
+  }
   if(t.highway==='street_lamp'){
     // Both sectors resolve the same world-space placement before ownership.
     // Leave the original survey point intact for the map and signal planner.
@@ -88,10 +93,6 @@ export function pointFeature(tile,f) {
     m.pole(add(p,u,21),y+h-11,15,.06,0x423d36,T.metal)
   }
   else if(t.railway==='station'||t.railway==='subway_entrance'||t.railway==='platform'||t.amenity==='ferry_terminal')terminal(tile,f,p,u,v)
-  else if(t.waterway==='waterfall'){
-    const h=+t.height||4
-    for(let j=0;j<10;j++)m.pole(add(p,u,j*.6-2.7),y,h*r(.55,1),.57,0xacbdbb,T.water,5,.43)
-  }
   else if(t.barrier){
     const d=(+t.width||3)*.5
     for(const s of [-1,1])m.box(add(p,u,s*d),y,.5,2.36,.5,0x898376,T.brick,u)

@@ -3,7 +3,7 @@ import {T,norm,plus,faceNormal} from './mesh.js'
 
 // A broken slab has one dominant bedding plane, a few fractured faces and
 // scree that follows the same grain. All stones share the sector's draw call.
-function slab(m,p,y,r,axis,s,h,c,small){
+export function slab(m,p,y,r,axis,s,h,c,small){
   const center=m.origin,v=normal(axis),steps=small?5:7
   const aspect=r(.55,.94),cut=r(.53,.86),skew=r(-.27,.27)
   const tilt=r(-.3,.34),slope=r(-.23,.26),phase=r(.12,1.16)

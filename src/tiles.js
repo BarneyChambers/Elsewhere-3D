@@ -3,6 +3,7 @@ import {buildGhostTown} from './ghost.js'
 import {buildLowlands} from './lowlands.js'
 import {buildHydro} from './hydropower.js'
 import {karstMouth} from './karst.js'
+import {plungePool} from './falls.js'
 import {LabelAtlas,signWidth,signHeight} from './label-atlas.js'
 import {streetDistrict,pavingTypes} from './regions.js'
 import {holidayTraffic} from './caravan.js'
@@ -44,7 +45,7 @@ function representation(f) {
   if(t.entrance)return 'entrance'
   if(t.shop||t.amenity||t.office||t.tourism)return 'site'
   if(t.highway||t.railway||t.route||t.public_transport||t['area:highway'])return 'transport'
-  if(water(t))return 'water'
+  if(water(t)||f.fall)return 'water'
   if(t.barrier)return 'barrier'
   if(t.natural||t.landuse||t.leisure||t.sport||t.surface)return 'landscape'
   return 'map'
@@ -75,12 +76,16 @@ export function mapRecords(fs,box){
   const items=[]
   for(const f of fs){
     // Keep the far bank when just the channel edge crosses a seam.
-    const clip=f.karst?.kind==='stream'||f.delta?.kind==='branch'||f.polder&&f.tags.waterway?pad(box,width(f.tags)/2):box
+    const clip=f.cataract?pad(box,Math.max(width(f.tags),...f.cataract.steps.map(s=>s[2]))/2):
+      f.karst?.kind==='stream'||f.delta?.kind==='branch'||f.polder&&f.tags.waterway?pad(box,width(f.tags)/2):box
     if(f.localDrive||!hits(clip,f.box))continue
     const t=f.tags
     const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
     if(f.structure&&!f.karst)entry.structure=f.structure
     if(f.karst)entry.karst=f.karst
+    if(f.fall)entry.fall=f.fall
+    if(f.cataract)entry.cataract=f.cataract
+    if(t.water==='plunge_pool')entry.level=f.level
     if(f.delta)entry.delta=f.delta
     if(f.abbey){
       const {kind,centre,steps,index}=f.abbey
@@ -117,10 +122,15 @@ export function mapRecords(fs,box){
     if(f.kind==='point')items.push({...entry,p:f.p})
     else if(f.kind==='line'){
       let prev
-      segments(f,clip,(a,b,u,v,s,e)=>{
+      segments(f,clip,(a,b,u,v,s,e,len,i)=>{
         const c=add(a,u,s),d=add(a,u,e)
         if(prev&&dist2(prev.p.at(-1),c)<.00001)prev.p.push(d)
         else {prev={...entry,p:[c,d]};items.push(prev)}
+        if(f.cataract){
+          const w=f.widths[i-1],slope=(f.widths[i]-w)/len
+          prev.widths??=[w+s*slope]
+          prev.widths.push(w+e*slope)
+        }
       })
     }else{
       const p=crop(f.p,box)
@@ -225,6 +235,11 @@ class Sector {
       if(f.delta||(f.port||f.hydro||f.abbey||f.polder&&f.polder.kind!=='tree')&&!f.tags.building||!hits(box,f.box))continue
       if(f.karst){
         if(f.kind==='point')karstMouth(this,f)
+        continue
+      }
+      if(f.tags.water==='plunge_pool'){
+        // The same clipped shoreline sets the edge of the swim surface.
+        plungePool(this,f,crop(f.p,this.box))
         continue
       }
       if(f.split)hillsideDwelling(this,f)

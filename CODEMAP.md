@@ -2,7 +2,7 @@
 
 [File guide](#file-guide) · [Change routes](#routes) · [Build and verify](#build-and-verify) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md)
 
-The [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md) links 100 ideas to both projects. Choose **Visits** for the fifteen priority features with playable Postcards. **Plans** lists related modules and tests to extend. Use **Code** for the software routes alone.
+The [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md) links 100 ideas to both projects. Choose **Visits** for the sixteen features with playable Postcards. **Plans** lists related modules and tests to extend. Use **Code** for the software routes alone.
 
 Run `pnpm codemap` from a recursive checkout and open **dist/Code map.html**. Search by path, symbol, topic or test name. Choose a file to inspect its imports, users and related checks. The index works offline. Opening the exact source revision on GitHub requires a connection.
 
@@ -127,9 +127,9 @@ Build mesh batches, prepare texture and label atlases, shade the scene and cull 
 
 Sample the shared height and water surveys, bend road surfaces, blend banks and lay rocks and ground cover. Use the same support surface for walking and swimming.
 
-- **Source** [ground](src/ground.js) · [relief](src/relief.js) · [roadbed](src/roadbed.js) · [basins](src/basins.js) · [shore](src/shore.js) · [karst](src/karst.js) · [talus](src/talus.js) · [ground-cover](src/ground-cover.js)
+- **Source** [ground](src/ground.js) · [relief](src/relief.js) · [roadbed](src/roadbed.js) · [basins](src/basins.js) · [falls](src/falls.js) · [shore](src/shore.js) · [karst](src/karst.js) · [talus](src/talus.js) · [ground-cover](src/ground-cover.js)
 - **Source** [meadow](src/meadow.js)
-- **Tests** [ground-surface](tests/ground-surface.test.mjs) · [ground-cover](tests/ground-cover.test.mjs) · [roadbed](tests/roadbed.test.mjs) · [basins](tests/basins.test.mjs) · [karst](tests/karst.test.mjs) · [sediment](tests/sediment.test.mjs) · [meadow](tests/meadow.test.mjs)
+- **Tests** [ground-surface](tests/ground-surface.test.mjs) · [ground-cover](tests/ground-cover.test.mjs) · [roadbed](tests/roadbed.test.mjs) · [basins](tests/basins.test.mjs) · [falls](tests/falls.test.mjs) · [fall-ground](tests/fall-ground.test.mjs) · [karst](tests/karst.test.mjs) · [sediment](tests/sediment.test.mjs) · [meadow](tests/meadow.test.mjs)
 
 ### Seasons and light
 
