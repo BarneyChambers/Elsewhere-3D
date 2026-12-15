@@ -73,6 +73,25 @@ function ring(sides){
   return values
 }
 
+// Match the centre and furthest vertex used by BufferGeometry. The worker
+// already has the packed Float32 values, including any rounding at bake time.
+export function batchSphere(data){
+  if(!data.length)return [0,0,0,0]
+  let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
+  for(let i=0;i<data.length;i+=STRIDE){
+    const x=data[i],y=data[i+1],z=data[i+2]
+    x0=Math.min(x0,x);y0=Math.min(y0,y);z0=Math.min(z0,z)
+    x1=Math.max(x1,x);y1=Math.max(y1,y);z1=Math.max(z1,z)
+  }
+  const cx=(x0+x1)*.5,cy=(y0+y1)*.5,cz=(z0+z1)*.5
+  let radius2=0
+  for(let i=0;i<data.length;i+=STRIDE){
+    const x=data[i]-cx,y=data[i+1]-cy,z=data[i+2]-cz
+    radius2=Math.max(radius2,x*x+y*y+z*z)
+  }
+  return [cx,cy,cz,Math.sqrt(radius2)]
+}
+
 // One interleaved batch per detail band. Large sectors can contain
 // hundreds of thousands of vertices. Freeze each full page in place,
 // then pack once, at bake time, into the exact worker transfer size.

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import test from 'node:test'
-import {Batch,STRIDE,T} from '../src/mesh.js'
+import {Batch,STRIDE,T,batchSphere} from '../src/mesh.js'
+import {geometry} from '../src/actors.js'
 
 const hash=data=>createHash('sha256').update(data).digest('hex')
 
@@ -61,6 +62,20 @@ test('hand-authored triangles keep their offsets across the 16-bit boundary and 
     for(let i=0;i<copy.indices.length;i++)assert.equal(copy.indices[i],i%3===0?0:Math.floor(i/3)+i%3)
   }
   assert.equal(m.bake().indices.at(-1),65534)
+})
+
+test('streamed and local geometry match Three.js culling bounds including empty and single-point batches',()=>{
+  const pin=new Batch([34551,22014])
+  pin.vertex([34551.01,91.31,22013.71],[0,1,0],0,0,T.solid,0xffffff)
+  for(const m of [new Batch(),pin,streets()]){
+    const batch=m.bake(),local=geometry(batch)
+    batch.sphere=batchSphere(batch.data)
+    const packed=structuredClone(batch,{transfer:[batch.data.buffer,batch.indices.buffer]})
+    const streamed=geometry(packed),computed=streamed.boundingSphere.clone()
+    streamed.computeBoundingSphere()
+    assert.deepEqual(computed,streamed.boundingSphere)
+    assert.deepEqual(local.boundingSphere,streamed.boundingSphere)
+  }
 })
 
 test('live edits and batch reuse leave previous snapshots intact',()=>{
