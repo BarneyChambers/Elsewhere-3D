@@ -170,7 +170,7 @@ test('old, partial and sparse saves respect real totals through transfers and pa
   assert.equal(k.loaded.grouse,0)
   assert.equal(k.loaded.courier,0)
   checkCounts(k)
-  assert(g.drop('ammo',119))
+  assert(g.drop('ammo',g.bag.ammo-1))
   assert.equal(g.loaded.warden,1)
   assert.equal(g.loaded.grouse,0)
   assert.equal(g.loaded.courier,0)
@@ -188,7 +188,7 @@ test('a save midway through a refill restores the last committed state at differ
     assert(!copy.reload&&copy.loaded.courier===9)
     advance(g,.82,{},fps)
     assert.equal(g.loaded.courier,10)
-    assert.equal(g.bag.ammo,119)
+    assert.equal(g.bag.ammo,359)
     checkCounts(g);checkCounts(copy)
   }
 })

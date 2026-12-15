@@ -9,6 +9,6 @@ export function mobility(g){
   return clamp(1-g.pain*.0032-(g.water<7?.17:0)-(g.load>g.capacity?.39:0),.52,1)
 }
 export function exert(g,dt){
-  g.stamina=Math.max(0,g.stamina-dt*(g.equip.feet==='boots'?5.7:8.39)/(1+.035*g.skill('fitness')))
+  g.stamina=Math.max(0,g.stamina-dt*(g.equip.feet==='boots'?.57:.839)/(1+.035*g.skill('fitness')))
   g.train('fitness',dt*.49)
 }

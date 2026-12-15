@@ -10,7 +10,8 @@ test('a new test survivor owns the whole rack, opting out leaves Survival unchan
   for(const mode of ['survival','explore','horde']){
     const g=world({mode})
     assert(gunIds.every(id=>g.bag[id]===1))
-    assert(g.bag.ammo>=120&&g.load<=g.capacity)
+    assert(g.load<=g.capacity)
+    assert.equal(g.bag.ammo,mode==='horde'?540:360)
   }
   const normal=world({testKit:false})
   assert(!gunIds.some(id=>normal.bag[id]))
@@ -31,7 +32,7 @@ test('test gear is granted once, switching is reversible and older saves migrate
   switchGun(h,'KeyX')
   assert.equal(h.equip.gun,'grouse')
   assert(!h.bag.warden)
-  assert.equal(h.bag.ammo,73)
+  assert.equal(h.bag.ammo,313)
   const saved={...structuredClone(g.snapshot()),bag:{pulse:1,spark:5},equip:{pulse:'pulse'},cache:{cupboard:{pulse:1,spark:34}}}
   const k=world({saved})
   assert.deepEqual(k.bag,{warden:1,ammo:5})
@@ -60,10 +61,10 @@ test('arcade hits stay bounded in a crowd and never activate from vehicles, flig
     const hp=g.enemies.map(z=>z.hp)
     for(const flag of ['driving','flight','swimming','seat','vault','board']){
       g[flag]=true;g.horde.shoot();g[flag]=false
-      assert.equal(g.bag.ammo,120)
+      assert.equal(g.bag.ammo,360)
     }
     g.horde.shoot();g.horde.shoot()
-    assert.equal(g.bag.ammo,119)
+    assert.equal(g.bag.ammo,359)
     assert.equal(g.enemies.filter((z,j)=>z.hp<hp[j]).length,id==='grouse'?3:1)
     g.cooldown=0;delete g.bag.ammo;g.horde.shoot()
     assert(!g.equip.gun)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {world,advance} from './fixture.mjs'
 import {infected} from '../src/horde.js'
 import {dist} from '../src/geo.js'
-import {RUN_SPEED,PURSUIT_SPEED} from '../src/pace.js'
+import {exert,RUN_SPEED,PURSUIT_SPEED} from '../src/pace.js'
 
 test('a running survivor gains five percent of their speed on direct pursuers, day or night',()=>{
   for(const clock of [660,1260]){
@@ -32,5 +32,16 @@ test('crowd pressure, including the horde test, stays inside the pursuit limit',
       assert(dist(prev[k],z.p)*30<=PURSUIT_SPEED+.00001)
       assert(z.speed<=PURSUIT_SPEED+.00001)
     }
+  }
+})
+
+test('continuous sprint costs one tenth the old rate with footwear and fitness modifiers intact',()=>{
+  for(const hz of [24,60,144])for(const boots of [true,false])for(const level of [0,4]){
+    const g={stamina:100,equip:boots?{feet:'boots'}:{},skill:()=>level,train:()=>{}}
+    const seconds=98/(boots?5.7:8.39)*(1+.035*level)
+    for(let i=0;i<Math.floor(seconds*10*hz);i++)exert(g,1/hz)
+    assert(g.stamina>=1.9999&&g.stamina<2.04)
+    exert(g,1/hz)
+    assert(g.stamina<2.0001)
   }
 })

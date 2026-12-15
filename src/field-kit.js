@@ -28,9 +28,11 @@ function issueRack(g){
   for(const [id,n] of Object.entries(rack))g.bag[id]=Math.max(n,g.bag[id]||0)
 }
 
+export const startingAmmo=360
+export const hordeAmmo=540
 export function grantKit(g){
   for(const id of gunIds)g.bag[id]=1
-  g.bag.ammo=Math.max(g.bag.ammo||0,120)
+  g.bag.ammo=Math.max(g.bag.ammo||0,startingAmmo)
   issueRack(g)
 }
 // Upgrade inventory in place when loading older saves, including companion,

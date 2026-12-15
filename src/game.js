@@ -16,7 +16,7 @@ import {stampShop} from './shopbook.js'
 import {atPump,luggageLimit} from './garage.js'
 import {remoteSignal,siteRelay} from './relay.js'
 import {withinReach} from './vicinity.js'
-import {grantKit,upgradeKit} from './field-kit.js'
+import {grantKit,hordeAmmo,upgradeKit} from './field-kit.js'
 import {cancelField,restoreLoads,updateField} from './field-state.js'
 import {fly,eye} from './flight.js'
 import {Melee} from './combat.js'
@@ -102,9 +102,9 @@ export class Game extends Survival{
       for(const b of this.structures)if(b.door)this.space.blocked.add(b.door)
     }else{
       this.log('Arrived in '+this.town+'.'+(mode==='survival'?' The radio is picking up a weak signal.':''))
-      if(mode==='horde')Object.assign(this.bag,{warden:1,ammo:180,gloves:1,vest:1,bandage:5,lure:6,boots:1,soda:2})
+      if(mode==='horde')Object.assign(this.bag,{warden:1,ammo:hordeAmmo,gloves:1,vest:1,bandage:5,lure:6,boots:1,soda:2})
       if(mode==='explore'){
-        Object.assign(this.bag,{warden:1,ammo:80,boots:1})
+        Object.assign(this.bag,{warden:1,ammo:240,boots:1})
         this.equip.feet='boots'
       }
       if(mode==='horde')this.equip={body:'vest',hands:'gloves',feet:'boots',...(!benchmark&&{gun:'warden'})}
@@ -301,7 +301,7 @@ export class Game extends Survival{
     this.horde.count=this.round.size
     this.needsRally=!this.round.size
     this.health=this.stamina=100;this.bleed=this.pain=this.infection=0
-    this.bag.ammo=Math.max(180,this.bag.ammo||0)
+    this.bag.ammo=Math.max(hordeAmmo,this.bag.ammo||0)
     this.bag.warden||=1
     if(!this.equip.blade)this.equip.gun||='warden'
     if(this.testKit)this.bag.grenade=Math.max(this.bag.grenade||0,5)
