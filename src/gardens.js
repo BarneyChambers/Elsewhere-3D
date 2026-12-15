@@ -2,6 +2,7 @@ import {grounds} from './grounds.js'
 import {T} from './mesh.js'
 import {add,at,sub,dot,dir,dist2,normal,hash,scale,rect,TAU} from './geo.js'
 import {boundary,wallStyle,obstructed} from './boundaries.js'
+import {yardSale} from './yard-sale.js'
 import {plot} from './plots.js'
 import {portico} from './frontage.js'
 import {gardenProps} from './garden-props.js'
@@ -34,6 +35,23 @@ function prop(tile,g,key,p,u,loot=null){
   }
   return true
 }
+function blossom(n,p,y,axis,c){
+  // Shallow bowl of petals. Fold a pair of leaves around the stem so
+  // adjacent rows are distinct even when viewed along their length.
+  const u=normal(axis)
+  for(const s of [-1,1]){
+    const tip=add(p,axis,s*.111)
+    n.quad(at(p,y-.203),at(add(add(p,axis,s*.077),u,.042),y-.13),at(tip,y-.085),
+      at(add(add(p,axis,s*.066),u,-.029),y-.159),0x588339,T.cloth)
+  }
+  for(let k=0;k<7;k++){
+    const v=dir(Math.atan2(axis[1],axis[0])+k*TAU/7),r=normal(v),tip=add(p,v,.071)
+    const z=y+.044+.01*(k%3)
+    n.quad(at(add(p,r,-.011),y),at(add(tip,r,-.029),z),at(add(tip,r,.029),z+.01),
+      at(add(p,r,.011),y+.009),scale(c,1.12-.084*(k%4)),T.cloth)
+  }
+  n.pole(p,y+.003,.036,.024,0xc18826,T.clay,6,.016)
+}
 function gardenBed(tile,g,x,z,w){
   const {q,u,r,out}=g
   const p=q(x,z),y=tile.h(p),d=.827,n=tile.near
@@ -53,7 +71,7 @@ function gardenBed(tile,g,x,z,w){
     n.panel(a,normal(axis),y+.18,.65,h*1.26,0x668037,T.weeds)
     if(r()<.74){
       n.pole(a,y+.17,h,.012,0x717a32,T.solid,3)
-      n.pole(a,y+.174+h,.066,.064,scale(tint,r(.8,1.13)),T.solid,5,.087)
+      blossom(n,a,y+.169+h,axis,scale(tint,r(.8,1.13)))
     }
   }
   tile.loot(g.id+'/plot/'+(x<0?'left':'right'),p,y+.47,'crops','Overgrown vegetable bed')
@@ -155,5 +173,6 @@ export function gardens(tile){
     portico(tile,g,d)
     frontage(tile,g)
     backGarden(tile,g)
+    yardSale(tile,g,roomFor)
   }
 }

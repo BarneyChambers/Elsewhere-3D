@@ -34,11 +34,11 @@ function ivy(c,r){
   for(let i=0;i<21;i++){
     let x=r(48,464)
     const h=r(146,460)
-    for(let y=0;y<h;y+=r(6,18)){
+    for(let y=r(16,74);y<h;y+=r(6,18)){
       x=clamp(x+r(-13,13),40,470)
       c.fillStyle='#514c39';c.fillRect(x,y,3,19)
       const g=r(70,229)|0
-      leaf(c,x,y,r(12,39)*(1-y*.00087),r(1.9,4.52),'rgb('+g+','+g+','+(g*.91)+')')
+      leaf(c,x,y,Math.min(y*.9,r(12,39)*(1-y*.00087)),r(1.9,4.52),'rgb('+g+','+g+','+(g*.91)+')')
     }
   }
 }

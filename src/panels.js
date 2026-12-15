@@ -150,7 +150,7 @@ export function panel(app){
       const f=app.data,a=g.cache[f.id]
       title=f.name;tag='Search   /   '+g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg';size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
-      const storage=f.capacity?(car?'Boot':f.caravan?'Locker':'Pack')+' · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
+      const storage=f.capacity?(car?'Boot':f.caravan?'Locker':f.stall?'Storage':'Pack')+' · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
       const action=(id,label,ico,amount)=>{
         if(id==='wrench')return g.bag.wrench&&amount<65?
           '<button class="button" data-do="service:wrench" '+(g.bag.scrap||a.scrap?'':'disabled')+'>'+icon('craft')+'<span>'+(g.bag.scrap||a.scrap?'Patch +'+Math.min(14,Math.ceil(65-amount))+'% · 1 scrap':'Needs 1 scrap')+'</span></button>':''

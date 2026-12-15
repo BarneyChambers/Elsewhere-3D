@@ -413,6 +413,22 @@ void main(){
 }
 `
 const ironwork=`
+// The depth pass uses the same cutouts as the painted side. st.x runs
+// away from the corner for the staggered stonework on both ends.
+bool trimGap(int id,vec2 uv){
+  if(id==76){
+    float t=fract(uv.y);
+    return uv.x>.677+.32*step(.5,t)||fract(t*2.)<.037;
+  }
+  if(id==77){
+    vec2 q=abs(uv-.5);
+    return q.y<.414&&q.x>.018&&abs(q.x-q.y)>.052;
+  }
+  float x=abs(fract(uv.x)-.5);
+  float lift=(.5-x)*(.5-x);
+  float dotwork=length(vec2((x-.268)*2.,uv.y-.446));
+  return uv.y<.237-lift*.8||dotwork<.139;
+}
 bool ironGap(vec2 uv){
  float x=abs(fract(uv.x)-.5);
  float rail=min(abs(uv.y-.114),abs(uv.y-.789));
@@ -428,6 +444,7 @@ void main(){
  if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44)discard;
  if((matID==14||matID==16||matID==17)&&texture(book,vec3(st,float(matID))).a<.44)discard;
  if(matID==63&&ironGap(st))discard;
+ if(matID>=76&&matID<=78&&trimGap(matID,st))discard;
  if(matID==51&&abs(fract(st.x)-.5)>.36)discard;
  if(matID==58||matID==59||matID==60)discard;
  gl_FragColor=vec4(1.);
@@ -815,6 +832,19 @@ void main(){
    reflectivity=.028+.134*pow(1.-sat(dot(-ray,n)),3.)+.091*wet;
    reflections=skyBase(reflect(ray,n));
    spec=.267+wet*.314;shine=.133;
+ }else if(m>=76&&m<=78){
+   if(trimGap(m,st))discard;
+   if(m==76){
+     float edge=fract(st.y*2.);
+     float weather=tex(2,st*vec2(.251,.419)).g;
+     float variation=hash2(vec2(.217,floor(st.y*2.)));
+     albedo*=.539+.617*weather+.16*variation;
+     albedo*=.84+.16*smoothstep(.032,.069,edge)+.071*smoothstep(.969,.99,edge);
+   }else{
+     float patina=tex(6,st*vec2(.431,.21)).g;
+     albedo*=.721+.515*patina;
+     ao*=.718+.282*(1.-st.y);
+   }
  }else if(m==75){
    float a=abs(fract(st.x)-.5);
    float bleed=min(.229,fwidth(st.x)*.32);

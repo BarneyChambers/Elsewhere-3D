@@ -1,3 +1,4 @@
+import {standStock} from './yard-stock.js'
 import {hash,random} from './geo.js'
 import {deliveryStock} from './delivery.js'
 import {companies} from './companies.js'
@@ -74,6 +75,7 @@ export function identity(room){
   return place==='home'?homeStory(room):place
 }
 export function addStock(f,base,seed){
+  if(f.stall)return standStock(f,seed)
   if(f.storage&&!f.vehicle)return base
   if(f.pickup)return {[f.pickup]:1}
   const r=random(hash(f.id+'/stock',seed))

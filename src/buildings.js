@@ -1,3 +1,6 @@
+import {joinery,houseWindow,houseWall} from './house-trim.js'
+import {attic} from './attics.js'
+import {identity} from './local-stock.js'
 import {tenant,tradeDesign} from './companies.js'
 import {streetCanopy} from './shop-display.js'
 import {districtWall} from './worksite.js'
@@ -5,7 +8,7 @@ import {serviceWall} from './service-wall.js'
 import {worksRoof} from './roof-works.js'
 import {civic,religious,roofPlan,straightWalls} from './roofline.js'
 import {archedLight,civicWall,landmarkRoof} from './landmarks.js'
-import {decoration,dressWindow,poster} from './frontage.js'
+import {decoration,dressWindow,poster,trailingIvy} from './frontage.js'
 import {domestic} from './plots.js'
 import {fitStairs,stairBarriers,wellOpening} from './stairs.js'
 import {planRoom,wallPanels} from './interior.js'
@@ -128,7 +131,7 @@ export function lootType(t){
   if(['florist','gift','jewelry'].includes(tag))return 'garden'
   return 'home'
 }
-function roof(tile,f,y,center,u,w,r,style,plan){
+function roof(tile,f,y,center,u,w,r,style,plan,home){
   const m=tile.base,t=f.tags,kind=t['roof:material']
   const {colour:c,rise}=plan
   const tex=kind==='metal'||kind==='copper'?T.seam:kind==='roof_tiles'?T.clay:T.roof
@@ -186,7 +189,8 @@ function roof(tile,f,y,center,u,w,r,style,plan){
         }
       }
     }
-    if(!plan.main&&w>6&&r()<.74){
+    if(home&&!plan.main)attic(tile,f,plan,y,home.out,home.decor,home.scene,tex)
+    else if(!plan.main&&w>6&&r()<.74){
       const p=add(middle(plan.ps[0],plan.ps[2]),plan.u,plan.span*.24)
       m.box(p,y-.2,.84,rise+.94,.68,0x845245,T.brick,u)
       m.box(p,y+rise+.62,.98,.19,.82,0x999586,T.concrete,u)
@@ -227,6 +231,8 @@ export function building(tile,f){
   }
   const c=style.c,trimColor=style.trim,storeColor=r.pick(shopColors)
   const decor=decoration(f,tile.seed),home=!store&&domestic.has(t.building)
+  const join=home?joinery(f,tile.seed,decor):null
+  if(join){style.trim=join.trim;decor.stain=join.stain}
   const frame=style.noble?0xe4cfa3:home?decor.paint:trimColor
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
@@ -319,6 +325,8 @@ export function building(tile,f){
       }
       if(levels>1)n.wall(q(0,.047),q(len,.047),y+dy-.085,.14,frame,T.concrete)
       const cols=clamp(Math.floor(len/(style.industrial?4.5:2.7)),1,28)
+      const streetside=home&&ring===ps&&dot(out,e.out)>.961
+      if(home&&ring===ps)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
       const dock=design&&ring===ps&&!church&&!style.noble&&districtWall(tile,f,{i,q,u,flip,y,top,len,cols,dy,levels,front,mid,dw},design)
       for(let level=0;level<levels;level++){
         if(level>0&&style.industrial)break
@@ -363,7 +371,10 @@ export function building(tile,f){
             n.box(q(x,.086),base-.099,w+.19,.105,.24,frame,T.slab,u,true)
             if(level===0||style.noble)n.box(q(x,.063),base+h,w+.15,.13,.17,frame,T.slab,u,true)
             if(church)archedLight(n,q,x,base+h+.093,w,dy-h-.956)
-            if(home)dressWindow(tile,decor,q,u,flip,x,dx,w,h,base,level,front,store,mid)
+            if(home){
+              dressWindow(tile,decor,q,u,flip,x,dx,w,h,base,level,front,store,mid)
+              houseWindow(tile,join,q,u,x,dx,w,h,base,level,dy,streetside,t.building==='apartments')
+            }
             if(level===0&&r()<(retail?.31:.19)){
               for(let j=0;j<r.int(2,5);j++){
                 const yy=base+.26+j*.33,tilt=r(-.26,.26)
@@ -421,16 +432,12 @@ export function building(tile,f){
         n.pole(q(.24,.119),top-.43,.29,.07,0x333634,T.metal,7,.153)
       }
       if(len>3&&r()<.57){
-        const x=r(.15,len-.15)
-        for(let k=0;k<4;k++){
-          const size=r(1.2,3.7),d=r(.15,Math.min(height,6))
-          n.panel(q(x+r(-.55,.55),.15+k*.01),u,top-d,size,d+.47,r.pick([0x7d8a46,0x424c2a,0x8e532c,0x4a562d]),T.ivy)
-        }
+        trailingIvy(n,q,u,len,top,height,front?mid:null,r)
       }
       if((style.noble||church)&&ring===ps)civicWall(tile,f,{q,u,flip,y,top,len,cols,mid,front:front&&!store,dw,dy,church})
     }
   }
-  roof(tile,f,top,center,e.u,e.w,r,style,plan)
+  roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null)
   if(plan.utility)serviceWall(tile,f,room,e,plan.utility)
 }
 

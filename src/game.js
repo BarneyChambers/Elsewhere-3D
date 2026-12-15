@@ -364,11 +364,12 @@ export class Game extends Survival{
     for(const f of a.nearby(p,'containers',3.1,this.room).concat(this.drops)){
       if(!withinReach(this,f,this.room))continue
       const cleared=this.cache[f.id]&&!Object.keys(this.cache[f.id]).length
-      if(cleared){
+      if(cleared&&!f.storage){
         if(f.counter)push(f,'exchange','Trade  ·  '+f.name,2.73,-.27)
         continue
       }
       if(f.counter)push(f,'search','Search or trade  ·  '+f.name,2.73,-.23)
+      else if(cleared)push(f,'search','Store  ·  '+f.name,2.73,-.19)
       else if(f.pickup)push(f,'search','Take  ·  '+(this.cache[f.id]?.spoiled?'Spoiled food':f.name),2.73,-.56)
       else push(f,'search',(['woodland','berry','crops'].includes(f.kind)?'':'Search  ·  ')+f.name,2.73,-.19)
     }

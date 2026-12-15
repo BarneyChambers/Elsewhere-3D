@@ -119,3 +119,28 @@ export function portico(tile,g,d){
     n.pole(p,y+1.626,.063,.038,timber,T.metal,6,.111)
   }
 }
+
+// Use the original decoration stream so later windows keep their state.
+// Tops tuck behind the gutter. Stagger the centres and lean the hanging
+// stems away from the entrance, keeping both edges on the actual facade.
+export function trailingIvy(n,q,u,len,top,height,door,r){
+  let x=r(.15,len-.15)
+  const side=door==null||x<door?-1:1
+  if(door!=null&&Math.abs(x-door)<1.495)x=door+side*1.495
+  for(let k=0;k<4;k++){
+    const size=r(1.2,3.7),d=r(.15,Math.min(height,6))
+    const sway=r(-.55,.55),c=r.pick([0x7d8a46,0x424c2a,0x8e532c,0x4a562d])
+    if(d<.678||k>1&&size<1.749)continue
+    const root=top-.129-.022*k,z=.164+k*.017
+    const w=Math.min(len-.18,size*(k===0?.84:.526),.694+d*.52)
+    const half=w*.5
+    const shift=v=>clamp(v,half+.034,len-half-.034)
+    const hi=shift(x+sway)
+    if(door!=null&&Math.abs(door-hi)<.89)continue
+    const lo=shift(hi+sway*.611)
+    const base=top-Math.min(height-.182,d+.374)
+    n.quad(at(q(lo-half*.832,z+.047),base),at(q(lo+half*.832,z+.047),base),
+      at(q(hi+half,z),root),at(q(hi-half,z),root),c,T.ivy)
+    if(!k)n.panel(q(hi,.236),u,root-.476,Math.min(w,1.171),.495,scale(c,.89),T.leaf)
+  }
+}
