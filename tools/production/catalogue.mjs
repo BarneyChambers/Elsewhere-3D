@@ -54,15 +54,37 @@ export function catalogue(items){
   }
   return {items,index,categories,reverse,select}
 }
+function field(value){
+  let s=Array.isArray(value)?value.join(' | '):String(value??'')
+  if(/^\s*[=+@-]/.test(s))s="'"+s
+  return '"'+s.replaceAll('"','""')+'"'
+}
 export function csv(rows,checked,updates){
   const cols=['id','category','title','priority','phase','owner','status','scope','track','revision','evidence','gap','acceptance','dependencies','update','reviewed']
-  const field=value=>{
-    let s=Array.isArray(value)?value.join(' | '):String(value??'')
-    if(/^[\s]*[=+@-]/.test(s))s="'"+s
-    return '"'+s.replaceAll('"','""')+'"'
-  }
   return [cols.join(','),...rows.map(item=>{
     const record={revision:'0b28c92',...item,update:updates[item.id]?.[1],reviewed:checked.has(item.id)?'Yes':'No'}
     return cols.map(key=>field(record[key])).join(',')
   })].join('\r\n')
+}
+
+export function outfitRows(draft,items){
+  return draft.groups.flatMap(({name,near,outfits})=>outfits.map(o=>({
+    ...o,group:name,near,loot:o.loot.map(id=>items[id].name)
+  })))
+}
+export function outfitFilter(rows,filter,query){
+  const words=searchText(query).split(' ').filter(Boolean)
+  return rows.filter(o=>{
+    if(filter==='rare'&&!o.rare)return false
+    if(filter&&filter!=='rare'&&filter!==o.group)return false
+    if(!words.length)return true
+    const text=searchText([o.id,o.role,o.clothing,o.group,o.near,...o.loot,o.rare?.name,o.rare?.use].join(' '))
+    return words.every(w=>text.includes(w))
+  })
+}
+export function outfitCsv(rows,weights){
+  const columns=['ID','Role','Setting','Found near','Clothing','Rarity',...weights.map(p=>'Drop '+p+'%'),'Exclusive bonus','Effect']
+  return [columns.join(','),...rows.map(o=>[
+    o.id,o.role,o.group,o.near,o.clothing,o.rare?'Super rare':'Regular',...o.loot,o.rare?.name,o.rare?.use
+  ].map(field).join(','))].join('\r\n')
 }

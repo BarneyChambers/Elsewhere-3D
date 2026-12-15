@@ -1658,6 +1658,45 @@
     "scope": "Core"
   },
   {
+    "id": "INF-09",
+    "category": "Infected & AI",
+    "title": "Place outfits near workplaces and on plausible travel routes",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "World design",
+    "evidence": "src/outbreak.js#gathering weights busy sites. src/horde.js#infected seeds a model without a former job.",
+    "gap": "Use local buildings, routes, climate and regional dress to choose a job. Let a few workers commute or wander. Keep their outfit and identity when they leave the area. Provide ordinary neighbourhood choices where no workplace fits.",
+    "acceptance": "Sample ten city families and rural routes with fixed seeds. Find more clinical staff at hospitals than on residential streets and more mechanics at garages. Check mixed crowds, commuters and remote areas. Revisit after streaming and reloading and verify each survivor of the encounter keeps the same outfit.",
+    "dependencies": [
+      "ART-12",
+      "INF-04"
+    ],
+    "scope": "Core",
+    "track": "Zombie outfits & loot",
+    "revision": "014a598"
+  },
+  {
+    "id": "INF-10",
+    "category": "Infected & AI",
+    "title": "Make super-rare zombies recognisable and reward each one",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Gameplay engineering",
+    "evidence": "src/horde.js#infected assigns no rare job. The infected pool in src/items.js has no exclusive reward.",
+    "gap": "Reserve a small set within the 200 outfits for rare encounters. Show a distinctive uniform or accessory and always add the matching exclusive reward. The draft proposes eight roles and one shared chance of 1 in 1,000 eligible new spawns, followed by a local choice of role.",
+    "acceptance": "Force each special outfit and collect its unique bonus plus its ordinary drop exactly once. Check that ordinary tables cannot award the bonus, including after reload. For the proposed rate, expect 840 to 1,160 rare encounters in a fixed million eligible spawns. Count a returning zombie only once.",
+    "dependencies": [
+      "INF-09",
+      "SRV-11",
+      "INF-06"
+    ],
+    "scope": "Core",
+    "track": "Zombie outfits & loot",
+    "revision": "014a598"
+  },
+  {
     "id": "CMB-01",
     "category": "Combat & feedback",
     "title": "Calibrate timing and control responsiveness",
@@ -1917,6 +1956,27 @@
       "SRV-05"
     ],
     "scope": "Optional"
+  },
+  {
+    "id": "SRV-11",
+    "category": "Survival & economy",
+    "title": "Give every outfit a distinct, persistent loot table",
+    "status": "Partial",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Systems design",
+    "evidence": "src/horde.js creates one infected drop when a zombie falls. src/items.js#contents rolls zero to two times from one shared infected pool and skips coins. src/goods.js lists Old coins as a trade item.",
+    "gap": "Key one table to each of the 200 outfit IDs. Roll once per individual and save the result and remaining contents with the body. A chef might have herbs or cheese, a mechanic might have tools. Keep the rare bonus separate.",
+    "acceptance": "Validate 200 different item sets, ignoring order. Check the proposed 50%, 35%, 15% roll against fixed seeds. Force a parking warden to drop Old coins and verify they reach the bag. Via Tab, partially loot a rare body, fill the bag, leave, save and reload. Verify the body never rerolls, duplicates a reward or loses an unclaimed item.",
+    "dependencies": [
+      "ART-12",
+      "SRV-03",
+      "SRV-05",
+      "SAV-04"
+    ],
+    "scope": "Core",
+    "track": "Zombie outfits & loot",
+    "revision": "014a598"
   },
   {
     "id": "BLD-01",
@@ -2478,6 +2538,26 @@
     "scope": "Core",
     "track": "Building interiors",
     "revision": "aa07870"
+  },
+  {
+    "id": "ART-12",
+    "category": "Art direction & assets",
+    "title": "Create 200 distinct zombie outfits",
+    "status": "Gap",
+    "priority": "P1",
+    "phase": "Alpha",
+    "owner": "Character art",
+    "evidence": "src/horde.js#infected chooses one of eight model values. src/crowd.js reuses four base models and tints them.",
+    "gap": "Make a doctor, police officer, chef, office worker, mechanic and other former occupations recognisable by silhouette, layers, footwear and carried details. A change of colour alone does not count. Keep the same abilities and health across outfits.",
+    "acceptance": "Review all 200 full-body silhouettes and their distance models. In a 250-zombie crowd, check that outfits stay recognisable in motion, rain and low light. Exercise walking, climbing, crawling and missing limbs. Check accessories stay attached to the right body part and compare frame times with the current crowd.",
+    "dependencies": [
+      "ART-03",
+      "TOL-02",
+      "ANM-05"
+    ],
+    "scope": "Core",
+    "track": "Zombie outfits & loot",
+    "revision": "014a598"
   },
   {
     "id": "ANM-01",

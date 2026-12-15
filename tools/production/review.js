@@ -1,7 +1,7 @@
-import {catalogue,csv,phases,groups,scopes,statuses,priorities,category} from './catalogue.mjs'
+import {catalogue,csv,outfitCsv,outfitFilter,phases,groups,scopes,statuses,priorities,category} from './catalogue.mjs'
 
 const $=id=>document.getElementById(id)
-const {rows,changes,sample}=JSON.parse($('data').textContent)
+const {rows,changes,sample,wardrobe}=JSON.parse($('data').textContent)
 const {select,categories,index,reverse}=catalogue(rows)
 const changed=new Set(Object.keys(changes))
 const key='elsewhere3d.review.0b28c92'
@@ -84,7 +84,7 @@ function brief(){
     <div class="sectionTitle">What to resolve first</div>
     <div class="actions">${['PRD-01','SAV-01','MOD-02','PRF-02','GEO-01','CLR-01'].map(k=>jump(k+'   '+index.get(k).title,k)).join('')}</div>
     <h3>How to read this report</h3>
-    <p>The initial audit covered build ${wrap(baseline,game+'/tree/'+baseline)}. Five later items cover <a href="#search=building+interiors">building interiors</a>. Each item links to its evidence build. A dot <i class="dot"></i> marks later work to inspect. Review marks belong to this browser and do not certify any fix.</p>
+    <p>The initial audit covered build ${wrap(baseline,game+'/tree/'+baseline)}. Later items cover <a href="#search=building+interiors">building interiors</a> and <a href="#search=zombie+outfits&amp;item=ART-12">zombie outfits and loot</a>. Each item links to its evidence build. A dot <i class="dot"></i> marks later work to inspect. Review marks belong to this browser and do not certify any fix.</p>
     <p><b>P0</b> blocks the relevant milestone. <b>P1</b> needs delivery or explicit acceptance of the risk. <b>P2</b> covers targeted improvements. <b>P3</b> covers possible expansions.</p>
     <p><b>Core</b> is the proposed scope. <b>Conditional</b> depends on product commitments. <b>Optional</b> is a separate choice. The audit includes decisions and evidence requests alongside implementation work.</p>
     <p>${wrap('Read the full assessment and reproductions',game+'/blob/main/docs/Production-readiness.md')}</p>
@@ -143,6 +143,64 @@ function homeSample(){
     <p>We sampled one 128 m sector per stop in a single world and counted shared buildings once. Walk the rooms to judge how they look and check that every route is clear.</p>
   </details>`
 }
+function outfitPanel(expanded){
+  const {outfits,rareEvery}=wardrobe
+  const settings=[...new Set(outfits.map(o=>o.group))]
+  const rare=outfits.filter(o=>o.rare).length
+  return `<details class="homes outfits"${expanded?' open':''}>
+    <summary>Browse ${outfits.length} proposed outfits and loot tables</summary>
+    <p>Each zombie drops one of the three items shown. The ${rare} super-rare outfits share a proposed 1 in ${rareEvery.toLocaleString('en-GB')} chance per eligible spawn. Each adds a guaranteed exclusive bonus.</p>
+    <div class="outfitFilters">
+      <input type="search" id="outfitSearch" aria-label="Search outfits, settings and loot" placeholder="Search a job, place or item">
+      <select id="outfitSetting" aria-label="Filter proposed outfits">
+        <option value="">All settings</option><option value="rare">Super rare only</option>
+        ${settings.map(name=>`<option>${esc(name)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="outfitControls">
+      <span id="outfitCount" role="status"></span>
+      <button id="outfitPrev" aria-label="Previous outfits">Prev</button>
+      <button id="outfitNext" aria-label="Next outfits">Next</button>
+      <button id="outfitExport" aria-label="Export matching outfits as CSV">Export CSV</button>
+    </div>
+    <div id="outfitList"></div>
+  </details>`
+}
+function bindOutfits(){
+  const {outfits,weights}=wardrobe
+  const size=10
+  let matches,start
+  function show(offset){
+    start=offset
+    const end=Math.min(start+size,matches.length)
+    $('outfitPrev').disabled=start===0
+    $('outfitNext').disabled=end===matches.length
+    $('outfitExport').disabled=!end
+    $('outfitCount').textContent=end?`${start+1}–${end} of ${matches.length}`:'No matches'
+    let setting
+    $('outfitList').innerHTML=matches.slice(start,end).map(o=>{
+      const heading=setting!==o.group?`<h4>${esc(o.group)}</h4><div class="outfitNear">${esc(o.near)}</div>`:''
+      setting=o.group
+      return `${heading}<article>
+        <strong>${esc(o.role)}</strong> <span class="outfitId">${esc(o.id)}</span>
+        ${o.rare?'<span class="rareTag">Super rare</span>':''}
+        <div>${esc(o.clothing)}</div>
+        <ul>${o.loot.map((item,k)=>`<li><b>${weights[k]}%</b> ${esc(item)}</li>`).join('')}</ul>
+        ${o.rare?`<div class="bonus"><strong>${esc(o.rare.name)}</strong> &nbsp;${esc(o.rare.use)}</div>`:''}
+      </article>`
+    }).join('')||'<p>Try another search or choose All settings.</p>'
+  }
+  function filter(){
+    matches=outfitFilter(outfits,$('outfitSetting').value,$('outfitSearch').value)
+    show(0)
+  }
+  $('outfitSearch').oninput=filter
+  $('outfitSetting').onchange=filter
+  $('outfitPrev').onclick=()=>show(start-size)
+  $('outfitNext').onclick=()=>show(start+size)
+  $('outfitExport').onclick=()=>download(outfitCsv(matches,weights),'zombie-outfits-draft',matches.length)
+  filter()
+}
 function relations(label,ids){
   if(!ids.length)return ''
   return `<h3>${label} <small>${ids.length}</small></h3>${ids.map(id=>jump(id+'   '+index.get(id).title,id)).join('')}`
@@ -162,10 +220,12 @@ function details(id){
     <p class="owner">Proposed owner &nbsp; <strong>${esc(i.owner)}</strong></p>
     ${updates(i)}
     <h3>What is missing</h3><p>${esc(i.gap)}</p>
+    ${i.track===wardrobe.track?outfitPanel(id==='ART-12'):''}
     <h3>Acceptance criteria</h3><p>${esc(i.acceptance)}</p>
     <h3>Evidence at ${esc(i.revision||baseline)}</h3><p class="evidence">${evidence(i.evidence,i.revision||baseline)}</p>
     ${i.track==='Building interiors'?homeSample():''}
     ${relations('Depends on',i.dependencies)}${relations('Needed by',reverse.get(id))}`
+  if(i.track===wardrobe.track)bindOutfits()
   if(!$('details').open)$('details').showModal()
   $('item').scrollTop=0
   updateLink(id)
@@ -221,13 +281,14 @@ $('details').onclose=()=>{
   updateLink()
 }
 $('reviewed').onchange=e=>setChecked(opened,e.target.checked)
-$('export').onclick=()=>{
+function download(data,name,count){
   const link=document.createElement('a')
-  link.href=URL.createObjectURL(new Blob(['\uFEFF',csv(current,checked,changes)],{type:'text/csv;charset=utf-8'}))
-  link.download='Elsewhere-3D-review-'+current.length+'.csv'
+  link.href=URL.createObjectURL(new Blob(['\uFEFF',data],{type:'text/csv;charset=utf-8'}))
+  link.download='Elsewhere-3D-'+name+'-'+count+'.csv'
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),5000)
 }
+$('export').onclick=()=>download(csv(current,checked,changes),'review',current.length)
 categoryBar()
 countBar()
 brief()

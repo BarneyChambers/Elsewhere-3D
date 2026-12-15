@@ -1,19 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {catalogue,category,csv,priorities,phases,statuses,scopes} from '../tools/production/catalogue.mjs'
+import {catalogue,category,csv,outfitRows,outfitFilter,outfitCsv,priorities,phases,statuses,scopes} from '../tools/production/catalogue.mjs'
+import {items as supplies} from '../src/items.js'
 
 const items=JSON.parse(readFileSync('docs/Production-backlog.json','utf8'))
 const changes=JSON.parse(readFileSync('tools/production/changes.json','utf8'))
+const draft=JSON.parse(readFileSync('docs/Zombie-outfits.json','utf8'))
 const {select,reverse,index,categories}=catalogue(items)
 test('the production worklist reproduces the assessment and its dependency graph',()=>{
-  assert.equal(index.size,226)
+  assert.equal(index.size,230)
   assert.equal(categories.size,29)
-  assert.equal([...reverse.values()].flat().length,387)
+  assert.equal([...reverse.values()].flat().length,399)
   for(const [key,values,counts] of [
-    ['priority',priorities,[47,152,15,12]],['scope',scopes,[203,11,12]],
-    ['status',statuses,[120,35,39,32]],['phase',phases,[16,46,112,43,5,4]]
+    ['priority',priorities,[47,156,15,12]],['scope',scopes,[207,11,12]],
+    ['status',statuses,[122,37,39,32]],['phase',phases,[16,46,116,43,5,4]]
   ])assert.deepEqual(values.map(v=>select({[key]:v}).length),counts)
+  for(const row of items)for(const dep of row.dependencies){
+    const prerequisite=index.get(dep)
+    assert.ok(phases.indexOf(prerequisite.phase)<=phases.indexOf(row.phase),row.id+' needs '+dep)
+    if(row.scope==='Core')assert.equal(prerequisite.scope,'Core',row.id+' needs '+dep)
+  }
   for(const [id,change] of Object.entries(changes)){
     assert(index.has(id),id)
     assert(/^[0-9a-f]{7,40}$/.test(change[0]))
@@ -28,6 +35,56 @@ test('building interiors has a focused review list and traceable source revision
   const exportText=csv(work,new Set(),changes)
   assert.match(exportText,/"Building interiors","aa07870"/)
   assert.match(exportText,/"Building interiors","0b28c92"/)
+})
+
+test('the four outfit tasks cover 200 distinct roles and loot tables, including the rare roles',()=>{
+  const work=select({search:'zombie outfits'})
+  assert.deepEqual(work.map(i=>i.id).sort(),['ART-12','INF-09','INF-10','SRV-11'])
+  assert.ok(work.every(i=>i.track===draft.track&&i.revision===draft.revision&&i.scope==='Core'&&i.priority==='P1'))
+  assert.equal(new Set(draft.groups.map(g=>g.name)).size,20)
+  assert.ok(draft.groups.every(g=>g.near&&g.outfits.length===10))
+  const outfits=draft.groups.flatMap(g=>g.outfits)
+  assert.equal(outfits.length,200)
+  for(const key of ['id','role','clothing']){
+    assert.ok(outfits.every(o=>o[key].trim()))
+    assert.equal(new Set(outfits.map(o=>o[key].trim().toLowerCase())).size,200,key)
+  }
+  for(const job of ['doctor','police','chef','office worker','mechanic']){
+    assert.ok(outfits.some(o=>o.role.toLowerCase().includes(job)),job)
+  }
+  assert.equal(draft.weights.reduce((sum,w)=>sum+w,0),100)
+  assert.ok(draft.weights.every(w=>w>0))
+  const tables=new Set()
+  for(const o of outfits){
+    assert.equal(o.loot.length,draft.weights.length,o.id)
+    assert.equal(new Set(o.loot).size,o.loot.length,o.id)
+    for(const id of o.loot)assert.ok(supplies[id]?.name,o.id+' '+id)
+    const set=[...o.loot].sort().join('|')
+    assert.ok(!tables.has(set),o.id+' repeats '+set)
+    tables.add(set)
+  }
+  const bonuses=outfits.filter(o=>o.rare).map(o=>o.rare)
+  assert.equal(draft.rareEvery,1000)
+  assert.equal(bonuses.length,8)
+  assert.equal(new Set(bonuses.map(b=>b.name)).size,8)
+  const ordinary=new Set(outfits.flatMap(o=>o.loot.map(id=>supplies[id].name)))
+  assert.ok(bonuses.every(b=>b.name&&b.use&&!ordinary.has(b.name)))
+})
+
+test('outfit search and export cover locations, clothing, regular loot and exclusive rewards',()=>{
+  const rows=outfitRows(draft,supplies)
+  const rare=outfitFilter(rows,'rare','')
+  assert.equal(rare.length,8)
+  assert.equal(outfitFilter(rows,'rare','brass scope')[0].role,'Lighthouse keeper')
+  assert.equal(outfitFilter(rows,'rare','garage mechanic').length,0)
+  assert.equal(outfitFilter(rows,'Hospitals and clinics','stethoscope doctor')[0].id,'MED-01')
+  assert.ok(outfitFilter(rows,'','ambulance bays').length>=10)
+  assert.ok(outfitFilter(rows,'',supplies.wrench.name).some(o=>o.role==='Garage mechanic'))
+  for(const group of draft.groups)assert.equal(outfitFilter(rows,group.name,'').length,10)
+  const file=outfitCsv(rare,draft.weights)
+  assert.equal(file.split('\r\n').length,rare.length+1)
+  for(const o of rare)assert.ok(file.includes(o.rare.name)&&file.includes(o.rare.use))
+  assert.equal(outfitCsv(rows,draft.weights).split('\r\n').length,201)
 })
 
 test('the interiors baseline links to real stops and its totals reconcile',async()=>{
@@ -60,7 +117,7 @@ test('search, categories, review marks, and follow-ups filter the original evide
   assert(select({area:'WLD'}).every(i=>category(i)==='WLD'))
   const checked=new Set(['PRD-01'])
   assert.equal(select({review:'Reviewed'},checked).length,1)
-  assert.equal(select({review:'Unread'},checked).length,225)
+  assert.equal(select({review:'Unread'},checked).length,index.size-1)
   const data=csv([index.get('PRD-01'),index.get('SAV-01')],checked,changes)
   assert.match(data,/"Yes"\r\n"SAV-01"/)
   assert(data.includes(changes['SAV-01'][1]))

@@ -1,4 +1,8 @@
 {
+  "MOV-04": [
+    "014a598",
+    "Walk or sprint up and down stairs. E now uses the camera view to select a visible door panel, doorway or item. Tests cover both shoulders and turning on the steps. Crowded camp interactions still need review."
+  ],
   "SAV-01": [
     "ebf6217",
     "A companion without a target now exports a defined value. The regression covers recruitment, idle time, native export and reopening. The other companion states still need release testing."

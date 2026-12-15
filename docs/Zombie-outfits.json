@@ -1,0 +1,332 @@
+{
+  "revision": "014a598",
+  "track": "Zombie outfits & loot",
+  "rareEvery": 1000,
+  "weights": [
+    50,
+    35,
+    15
+  ],
+  "groups": [
+    {
+      "name": "Hospitals and clinics",
+      "near": "Ward entrances, pharmacies and ambulance bays",
+      "outfits": [
+        {"id":"MED-01","role":"Ward doctor","clothing":"Knee-length white coat over blue scrubs, stethoscope loop and clipped ID","loot":["wrap","tablets","firstbox"]},
+        {"id":"MED-02","role":"Emergency nurse","clothing":"Short-sleeved tunic, side pouch, strapped clogs and a fob watch","loot":["bandage","soap","tonic"]},
+        {"id":"MED-03","role":"Paramedic","clothing":"Reflective rescue overalls with bulky knee panels and a cross-body pouch","loot":["wrap","bandage","kit"]},
+        {"id":"MED-04","role":"Surgeon","clothing":"Tied surgical cap, loose theatre gown, mask at the neck and overshoes","loot":["cloth","soap","bandage"]},
+        {"id":"MED-05","role":"Pharmacist","clothing":"Buttoned short coat, prescription pouch and round reading glasses","loot":["tablets","letter","salve"]},
+        {"id":"MED-06","role":"Hospital porter","clothing":"Tabard over a polo shirt, key clip and a radio on the shoulder","loot":["water","cell","radio"]},
+        {"id":"MED-07","role":"Physiotherapist","clothing":"Piped sports tunic, taped wrists, tapered trousers and running shoes","loot":["wrap","tonic","trainers"]},
+        {"id":"MED-08","role":"Dental hygienist","clothing":"Crossover mint tunic, clear visor and a patterned hair wrap","loot":["soap","cloth","salve"]},
+        {"id":"MED-09","role":"Veterinary surgeon","clothing":"Paw-print scrub top, long canvas apron with broad straps and wellingtons","loot":["bandage","herbs","gloves"]},
+        {"id":"MED-10","role":"Flight doctor","clothing":"One-piece flight suit, orange rescue harness and a white helmet with a wing emblem","loot":["tonic","bandage","firstbox"],"rare":{"name":"Skylark medical roll","use":"Stores medical supplies in a dedicated belt pouch."}}
+      ]
+    },
+    {
+      "name": "Public safety",
+      "near": "Police stations, civic buildings, fire stations and roadside incidents",
+      "outfits": [
+        {"id":"CIV-01","role":"Patrol police officer","clothing":"Peaked cap, short-sleeved uniform, shoulder radio and checked cap band","loot":["cell","diary","radio"]},
+        {"id":"CIV-02","role":"Traffic police officer","clothing":"White gloves, reflective cross-belt and a long high-visibility coat","loot":["water","gloves","roadbook"]},
+        {"id":"CIV-03","role":"Police detective","clothing":"Creased trench coat, badge on a chain and narrow tie","loot":["letter","diary","watch"]},
+        {"id":"CIV-04","role":"Firefighter","clothing":"Heavy turnout coat, raised helmet visor, reflective cuffs and reinforced boots","loot":["water","wrap","boots"]},
+        {"id":"CIV-05","role":"Fire station dispatcher","clothing":"Service fleece, headset, braided cord and a station patch","loot":["coffee","diary","cell"]},
+        {"id":"CIV-06","role":"Parking warden","clothing":"Banded cap, weatherproof cape and a ticket printer slung at the hip","loot":["ticket","coins","cell"]},
+        {"id":"CIV-07","role":"Security guard","clothing":"Boxy uniform blazer, lanyard badge and a clipped torch","loot":["cell","crackers","gloves"]},
+        {"id":"CIV-08","role":"Crossing marshal","clothing":"Chevron sash, broad sun hat and oversized reflective gauntlets","loot":["water","apple","scarf"]},
+        {"id":"CIV-09","role":"Civil rescue volunteer","clothing":"Rescue helmet, rope coil, dusty orange bib and an open equipment vest","loot":["thread","bandage","compass"]},
+        {"id":"CIV-10","role":"Building inspector","clothing":"Hard hat over a shirt and tie, rolled plans in a shoulder tube","loot":["diary","tape","book"]}
+      ]
+    },
+    {
+      "name": "Kitchens and cafés",
+      "near": "Restaurant kitchens, bakeries, food stalls and hotel service doors",
+      "outfits": [
+        {"id":"KIT-01","role":"Head chef","clothing":"Tall pleated toque, double-breasted chef jacket and striped apron","loot":["herbs","onion","cheese"]},
+        {"id":"KIT-02","role":"Line cook","clothing":"Skull cap, rolled sleeves, short waist apron and a dish towel","loot":["onion","rice","cloth"]},
+        {"id":"KIT-03","role":"Pastry chef","clothing":"Soft fluted cap, flour-dusted bib apron and pink piping","loot":["sugar","flour","tart"]},
+        {"id":"KIT-04","role":"Baker","clothing":"Flour-streaked linen jacket, rolled kerchief and elbow-length mitts","loot":["bread","flour","pastry"]},
+        {"id":"KIT-05","role":"Butcher","clothing":"Striped bib, mesh glove, rubber boots and a shoulder-fastened apron","loot":["cloth","sausage","gloves"]},
+        {"id":"KIT-06","role":"Fishmonger","clothing":"Oilskin bib trousers, netted cap, rubber cuffs and scaled apron","loot":["line","fish","lemon"]},
+        {"id":"KIT-07","role":"Barista","clothing":"Bean-print apron, crossed leather straps, knit beanie and sleeve garters","loot":["sugar","coffee","milk"]},
+        {"id":"KIT-08","role":"Waiter","clothing":"White shirt, black waistcoat, bow tie and a folded serving cloth","loot":["coins","cloth","shortbread"]},
+        {"id":"KIT-09","role":"Dishwasher","clothing":"Vinyl apron over a hooded sweatshirt, long rubber gloves and slip-ons","loot":["soap","rag","gloves"]},
+        {"id":"KIT-10","role":"Street food vendor","clothing":"Visor, canvas coin apron, patterned oversleeves and a condiment sash","loot":["coins","onion","sandwich"]}
+      ]
+    },
+    {
+      "name": "Offices and banking",
+      "near": "Business districts, banks, civic offices and commuter stops",
+      "outfits": [
+        {"id":"OFC-01","role":"Office worker","clothing":"Rumpled business shirt, loose tie, ID lanyard and rolled cuffs","loot":["letter","coffee","diary"]},
+        {"id":"OFC-02","role":"Accountant","clothing":"Knitted waistcoat, striped shirt, pocket calculator and bifocals","loot":["coins","diary","cell"]},
+        {"id":"OFC-03","role":"Receptionist","clothing":"Fitted jacket, silk neck scarf, nameplate and headset","loot":["letter","scarf","perfume"]},
+        {"id":"OFC-04","role":"Bank teller","clothing":"Tailored vest, pinstripe trousers and chained pen at the lapel","loot":["coins","letter","watch"]},
+        {"id":"OFC-05","role":"Insurance assessor","clothing":"Rain mac, messenger bag with a document wallet and shoe covers","loot":["diary","roadbook","camera"]},
+        {"id":"OFC-06","role":"Executive","clothing":"Three-piece suit, pocket square, tie clip and long wool overcoat","loot":["coffee","watch","perfume"]},
+        {"id":"OFC-07","role":"IT technician","clothing":"Company polo, zip hoodie, cable loops and a compact tool pouch","loot":["wire","cell","parts"]},
+        {"id":"OFC-08","role":"Office cleaner","clothing":"Wraparound tabard, spray bottles on a belt and rubber gloves","loot":["rag","soap","cloth"]},
+        {"id":"OFC-09","role":"Architect","clothing":"Black turtleneck, suspenders, canvas folio and a ruler sleeve","loot":["diary","thread","roadbook"]},
+        {"id":"OFC-10","role":"Post room clerk","clothing":"Sleeve protectors, unbuttoned cardigan and strapped mail tray","loot":["letter","parcel","thread"]}
+      ]
+    },
+    {
+      "name": "Garages and service stations",
+      "near": "Repair ramps, forecourts, scrapyards and car dealerships",
+      "outfits": [
+        {"id":"GAR-01","role":"Garage mechanic","clothing":"Grease-marked overalls tied at the waist and a roll of spanners at the hip","loot":["rag","scrap","wrench"]},
+        {"id":"GAR-02","role":"Tyre fitter","clothing":"Rubber-streaked workshop bib, padded knees and a pressure gauge loop","loot":["gloves","tape","service"]},
+        {"id":"GAR-03","role":"Car painter","clothing":"Hooded paint suit, goggles, paint spatter and a mask at the chest","loot":["cloth","tape","wax"]},
+        {"id":"GAR-04","role":"Recovery driver","clothing":"Reflective work jacket, chain belt, hooked gloves and heavy boots","loot":["gloves","roadbook","wrench"]},
+        {"id":"GAR-05","role":"Petrol station cashier","clothing":"Branded visor, zip vest with receipt pockets and a belt purse","loot":["coins","soda","pine"]},
+        {"id":"GAR-06","role":"Vehicle electrician","clothing":"Split-colour boiler suit with cable clips and a multimeter pouch","loot":["wire","cell","fuse"]},
+        {"id":"GAR-07","role":"Classic car dealer","clothing":"Check blazer, driving gloves and a ring of numbered key tags","loot":["coffee","pine","dice"]},
+        {"id":"GAR-08","role":"Bicycle mechanic","clothing":"Short shop apron over a cycling jersey, tool loops and ankle straps","loot":["scrap","bell","toolroll"]},
+        {"id":"GAR-09","role":"Car wash attendant","clothing":"Rubber dungarees, splash hood and drying cloths on both shoulders","loot":["soap","cloth","wax"]},
+        {"id":"GAR-10","role":"Rally service chief","clothing":"Quilted pit suit, chequered shoulder panels, ear defenders and a timing board","loot":["tape","wrench","handbook"],"rare":{"name":"Redline service log","use":"Saves a second named tuning preset for a car."}}
+      ]
+    },
+    {
+      "name": "Construction and demolition",
+      "near": "Building sites, renovations, builders’ yards and civic works",
+      "outfits": [
+        {"id":"BLD-01","role":"Bricklayer","clothing":"Dusty bib overalls, mortar-stained boots and a low leather tool belt","loot":["scrap","gloves","thread"]},
+        {"id":"BLD-02","role":"Scaffolder","clothing":"Suspender harness over a hoodie, clipped lanyards and a narrow hard hat","loot":["wire","gloves","wrench"]},
+        {"id":"BLD-03","role":"Roofer","clothing":"Patched work trousers, thick knee pads and a safety belt worn over a vest","loot":["tape","scrap","boots"]},
+        {"id":"BLD-04","role":"Carpenter","clothing":"Canvas double apron, rolled flannel sleeves and a folding ruler pocket","loot":["wood","thread","toolroll"]},
+        {"id":"BLD-05","role":"Plasterer","clothing":"Splashed boiler suit, cloth cap and a brush hanging from the waistband","loot":["rag","cloth","tape"]},
+        {"id":"BLD-06","role":"Surveyor","clothing":"Orange marker vest, broad hard hat and a shoulder case for a tripod","loot":["diary","compass","binoculars"]},
+        {"id":"BLD-07","role":"Crane operator","clothing":"High-collar jacket, headset under a hard hat and padded work gloves","loot":["cell","gloves","flask"]},
+        {"id":"BLD-08","role":"Demolition foreman","clothing":"Reinforced shoulder yoke, safety goggles, red helmet and a worksite pass","loot":["tape","radio","handbook"]},
+        {"id":"BLD-09","role":"Tile setter","clothing":"Short dungarees, bulky gel knee pads, wrist ties and a grout sponge","loot":["scrap","soap","tape"]},
+        {"id":"BLD-10","role":"Site engineer","clothing":"Reflective waistcoat over a pressed shirt and tall rolled plan carrier","loot":["diary","tape","compass"]}
+      ]
+    },
+    {
+      "name": "Utilities and street services",
+      "near": "Power cabinets, substations, pumping stations, roads and depots",
+      "outfits": [
+        {"id":"UTL-01","role":"Line worker","clothing":"Climbing belt, insulated oversleeves, chinstrap helmet and coiled cable","loot":["wire","tape","gloves"]},
+        {"id":"UTL-02","role":"Plumber","clothing":"Heavy canvas trousers, pocket apron and a wrench loop over one thigh","loot":["tape","wrench","gloves"]},
+        {"id":"UTL-03","role":"Meter reader","clothing":"Logo windbreaker, belt terminal, short-brim cap and laminated route cards","loot":["cell","diary","roadbook"]},
+        {"id":"UTL-04","role":"Street sweeper","clothing":"Two-tone municipal tunic, dust mask, rubber gaiters and a slung brush bag","loot":["rag","soap","coins"]},
+        {"id":"UTL-05","role":"Refuse collector","clothing":"Reflective bib, thick gauntlets, reinforced cargo pockets and work boots","loot":["rag","gloves","scrap"]},
+        {"id":"UTL-06","role":"Water plant operator","clothing":"Long slicker, clear face shield, bib waders and a sample bottle rack","loot":["empty","soap","tonic"]},
+        {"id":"UTL-07","role":"Telecom installer","clothing":"Knee-length utility vest, bright wire loops, cable reel and padded helmet","loot":["wire","tape","parts"]},
+        {"id":"UTL-08","role":"Lift technician","clothing":"Navy work coat, zipped breast pockets, folded service chart and belt torch","loot":["cell","parts","wrench"]},
+        {"id":"UTL-09","role":"Road marking crew member","clothing":"Paint-flecked coverall, sun visor, striped gaiters and high-visibility braces","loot":["water","tape","rag"]},
+        {"id":"UTL-10","role":"Radio tower technician","clothing":"Harness over an insulated jacket, tool loops and a radio clipped to the collar","loot":["wire","valve","radio"]}
+      ]
+    },
+    {
+      "name": "Railways and buses",
+      "near": "Metro entrances, rail platforms, bus stops and coach depots",
+      "outfits": [
+        {"id":"TRN-01","role":"Train driver","clothing":"Short railway jacket, flat service cap, signal badge and a lunch satchel","loot":["ticket","coffee","flask"]},
+        {"id":"TRN-02","role":"Train conductor","clothing":"Peaked cap with metal badge, buttoned tunic and a ticket punch pouch","loot":["ticket","coins","watch"]},
+        {"id":"TRN-03","role":"Bus driver","clothing":"Rolled uniform sleeves, loose necktie, belt coin dispenser and a route patch","loot":["coins","ticket","sandwich"]},
+        {"id":"TRN-04","role":"Station porter","clothing":"Collarless service jacket, oval cap, luggage tags and a trolley strap","loot":["ticket","gloves","parcel"]},
+        {"id":"TRN-05","role":"Ticket clerk","clothing":"Striped waistcoat, protective oversleeves and a transparent pass wallet","loot":["ticket","letter","coins"]},
+        {"id":"TRN-06","role":"Platform cleaner","clothing":"Hooded reflective vest over rubber workwear and a big key loop","loot":["soap","rag","ticket"]},
+        {"id":"TRN-07","role":"Track worker","clothing":"Reflective coveralls, steel-toe boots, wide helmet brim and knee protectors","loot":["scrap","wire","wrench"]},
+        {"id":"TRN-08","role":"Tram inspector","clothing":"Long belted coat, peaked felt hat, route number patch and leather ticket wallet","loot":["ticket","diary","roadbook"]},
+        {"id":"TRN-09","role":"Sleeper attendant","clothing":"Piped service jacket, tiny cap, brass keys and folded linen over one arm","loot":["cloth","tea","ticket"]},
+        {"id":"TRN-10","role":"Station master","clothing":"Burgundy frock coat, gold cap braid and an enamel clock badge","loot":["ticket","watch","radio"],"rare":{"name":"Last departure watch","use":"Sounds a quiet reminder shortly before local sunset."}}
+      ]
+    },
+    {
+      "name": "Harbours and fishing",
+      "near": "Quays, ferry landings, fish markets and coastal paths",
+      "outfits": [
+        {"id":"SEA-01","role":"Ferry captain","clothing":"Double-breasted reefer coat, peaked white cap and braided cuffs","loot":["ticket","compass","binoculars"]},
+        {"id":"SEA-02","role":"Deckhand","clothing":"Flotation vest over canvas trousers, rope shoulder loop and cuffed boots","loot":["thread","line","gloves"]},
+        {"id":"SEA-03","role":"Trawler fisher","clothing":"Yellow sou’wester, patched rubber coat and high bib waders","loot":["line","worms","fish"]},
+        {"id":"SEA-04","role":"Dock checker","clothing":"Wool cap, manifest pouch, short quilted vest and reflective armbands","loot":["letter","diary","parcel"]},
+        {"id":"SEA-05","role":"Sailmaker","clothing":"Leather palm guard, patchwork apron and a spool belt over a linen shirt","loot":["thread","cloth","sewing"]},
+        {"id":"SEA-06","role":"Marine engineer","clothing":"Insulated boiler suit, stained neck rag and a tool roll across the back","loot":["rag","parts","toolroll"]},
+        {"id":"SEA-07","role":"Harbour pilot","clothing":"Orange immersion suit with a raised collar, shoulder light and waterproof map case","loot":["cell","compass","radio"]},
+        {"id":"SEA-08","role":"Diver","clothing":"Neoprene hood, half-open wetsuit, weight belt and mask hanging at the collar","loot":["line","gloves","watch"]},
+        {"id":"SEA-09","role":"Fish packer","clothing":"Hair net, insulated tabard, waterproof cuffs and white gumboots","loot":["cloth","soap","fish"]},
+        {"id":"SEA-10","role":"Lighthouse keeper","clothing":"Long pea coat, cable-knit jumper, brass lantern cage and ribbed watch cap","loot":["matches","cell","binoculars"],"rare":{"name":"Keeper’s brass scope","use":"Marks a sighted harbour on the map and saves its bearing."}}
+      ]
+    },
+    {
+      "name": "Airports and airfields",
+      "near": "Terminal lounges, hangars, airstrips and runway service roads",
+      "outfits": [
+        {"id":"AIR-01","role":"Airline pilot","clothing":"Striped epaulettes, white peaked cap, flight wings and a narrow travel case","loot":["coffee","watch","flightbag"]},
+        {"id":"AIR-02","role":"Cabin attendant","clothing":"Tailored tunic, pillbox hat, patterned neck scarf and cabin pin","loot":["water","scarf","perfume"]},
+        {"id":"AIR-03","role":"Baggage handler","clothing":"Padded belt, ear defenders, orange braces and a bundle of torn luggage tags","loot":["gloves","ticket","tape"]},
+        {"id":"AIR-04","role":"Ramp marshal","clothing":"Fluorescent crossed vest, red earmuffs and paired signalling batons at the belt","loot":["cell","tape","radio"]},
+        {"id":"AIR-05","role":"Check-in agent","clothing":"Short uniform blazer, long travel lanyard and a document sleeve","loot":["ticket","postcard","diary"]},
+        {"id":"AIR-06","role":"Aircraft mechanic","clothing":"Grey jumpsuit with a red tool shadow board patch and a zippered thigh pouch","loot":["parts","gloves","toolroll"]},
+        {"id":"AIR-07","role":"Air traffic controller","clothing":"Rolled shirt sleeves, tower pass, thick headset and spiral cable","loot":["coffee","cell","radio"]},
+        {"id":"AIR-08","role":"Flying instructor","clothing":"Leather bomber jacket, aviator glasses, chart pocket and shearling collar","loot":["diary","scarf","compass"]},
+        {"id":"AIR-09","role":"Parachute rigger","clothing":"Canvas packing apron, harness straps, stitched knee panels and a cloth satchel","loot":["thread","sewing","silk"]},
+        {"id":"AIR-10","role":"Airport rescue officer","clothing":"Silver reflective jacket, oversized heat hood and tall insulated boots","loot":["water","gloves","firstbox"]}
+      ]
+    },
+    {
+      "name": "Farms and orchards",
+      "near": "Farmyards, produce markets, barns, vineyards and allotments",
+      "outfits": [
+        {"id":"AGR-01","role":"Orchard picker","clothing":"Broad straw hat, open ladder pouch, padded harvest sling and canvas sleeves","loot":["apple","pear","gloves"]},
+        {"id":"AGR-02","role":"Dairy farmer","clothing":"Waterproof milking apron over checked workwear with tall muddy boots","loot":["milk","cheese","soap"]},
+        {"id":"AGR-03","role":"Beekeeper","clothing":"Hooped veil, white smock, cuffed gauntlets and smoker pouch","loot":["sugar","matches","salve"]},
+        {"id":"AGR-04","role":"Vineyard worker","clothing":"Wide hat with neck shade, pruner holster and a back basket","loot":["thread","greens","gloves"]},
+        {"id":"AGR-05","role":"Market gardener","clothing":"Patchwork bib, seed pockets, clogs and a rolled kneeling pad","loot":["seed","carrot","tomato"]},
+        {"id":"AGR-06","role":"Shepherd","clothing":"Heavy fleece gilet, long waterproof gaiters, whistle cord and wool cap","loot":["cheese","scarf","binoculars"]},
+        {"id":"AGR-07","role":"Poultry keeper","clothing":"Quilted vest, gingham apron and a slung wire egg basket","loot":["eggs","flour","bread"]},
+        {"id":"AGR-08","role":"Tractor driver","clothing":"Faded overalls, baseball cap, thick belt and a grease cloth in the back pocket","loot":["potato","rag","wrench"]},
+        {"id":"AGR-09","role":"Mushroom grower","clothing":"Hooded washing coat, headlamp strap, rubber shoes and perforated picking basket","loot":["mushroom","gloves","cell"]},
+        {"id":"AGR-10","role":"Seed bank curator","clothing":"Quilted botanical jacket, brass leaf pin and an accordion case of seed packets","loot":["seed","diary","herbs"],"rare":{"name":"Winter pear seeds","use":"Grows a frost-tolerant pear tree for a camp orchard."}}
+      ]
+    },
+    {
+      "name": "Woodland and mountain paths",
+      "near": "Forest tracks, ranger cabins, hill roads, camps and upland trails",
+      "outfits": [
+        {"id":"RNG-01","role":"Park ranger","clothing":"Wide felt hat, shoulder badge, olive field shirt and a binocular harness","loot":["water","compass","binoculars"]},
+        {"id":"RNG-02","role":"Forester","clothing":"Padded orange chaps, forestry helmet with folding mesh visor and heavy boots","loot":["wood","gloves","tape"]},
+        {"id":"RNG-03","role":"Trail guide","clothing":"Tall framed rucksack, coloured route ribbons and a rolled foam pad","loot":["water","berries","compass"]},
+        {"id":"RNG-04","role":"Wildlife photographer","clothing":"Long-lens chest harness, brimmed canvas cap and multi-pocket hide jacket","loot":["cell","camera","lens"]},
+        {"id":"RNG-05","role":"Climbing instructor","clothing":"Rope coil, chalk bag, harness and bright low-profile helmet","loot":["thread","wrap","boots"]},
+        {"id":"RNG-06","role":"Mountain medic","clothing":"White cross on a red insulated smock, strapped first aid pouch and gaiters","loot":["tonic","wrap","firstbox"]},
+        {"id":"RNG-07","role":"Camp host","clothing":"Wool cardigan, folded camp flag, enamel mug on a belt and neckerchief","loot":["matches","tea","flask"]},
+        {"id":"RNG-08","role":"Angler","clothing":"Pocketed fly vest, camouflage cap with lures and folded chest waders","loot":["worms","line","freshfish"]},
+        {"id":"RNG-09","role":"Trail maintenance worker","clothing":"Fluorescent rain shell, protective chaps, thick work belt and rolled sign cloth","loot":["gloves","wood","toolroll"]},
+        {"id":"RNG-10","role":"Alpine cartographer","clothing":"Snow goggles, folded tripod, long map tube and a jacket with a summit patch","loot":["compass","postcard","roadbook"],"rare":{"name":"Ridgeline contour atlas","use":"Shows an elevation profile for a selected walking route."}}
+      ]
+    },
+    {
+      "name": "Shops and markets",
+      "near": "Shopping streets, supermarkets, markets and neighbourhood shops",
+      "outfits": [
+        {"id":"RTL-01","role":"Grocer","clothing":"Striped store apron, pencil sleeve, cloth cap and fruit-print patch","loot":["apple","onion","potato"]},
+        {"id":"RTL-02","role":"Shop cashier","clothing":"Short tabard, round store badge, belted change pouch and rolled sleeves","loot":["coins","chocolate","soda"]},
+        {"id":"RTL-03","role":"Florist","clothing":"Green wrap apron, thorn guards, loose ribbon rolls and a flower brooch","loot":["thread","bouquet","seed"]},
+        {"id":"RTL-04","role":"Tailor","clothing":"Slim waistcoat, measuring tape at the neck and a pin cushion wristband","loot":["thread","scarf","sewing"]},
+        {"id":"RTL-05","role":"Bookseller","clothing":"Corduroy jacket, half-moon glasses and an illustrated book tote","loot":["letter","book","postcard"]},
+        {"id":"RTL-06","role":"Hardware clerk","clothing":"Canvas waist apron with small parts drawers and a broad belt","loot":["scrap","wire","tape"]},
+        {"id":"RTL-07","role":"Perfume counter assistant","clothing":"Glossy scarf collar, fitted black jacket and a sample vial case","loot":["cloth","perfume","soap"]},
+        {"id":"RTL-08","role":"Outdoor outfitter","clothing":"Fleece vest, belt pouches, rolled dry bag and a shop patch","loot":["water","scarf","pack"]},
+        {"id":"RTL-09","role":"Antiques dealer","clothing":"Velvet jacket, folded loupe, scarf and a brass watch chain","loot":["coins","watch","slides"]},
+        {"id":"RTL-10","role":"Record shop clerk","clothing":"Denim vest over a band shirt, chunky headphones and a square record bag","loot":["coins","cassette","cell"]}
+      ]
+    },
+    {
+      "name": "Hotels and guesthouses",
+      "near": "Hotels, inns, guesthouses and service entrances",
+      "outfits": [
+        {"id":"HTL-01","role":"Hotel concierge","clothing":"Long formal jacket, crossed keys on the lapel and a gold-trimmed waistcoat","loot":["letter","watch","roadbook"]},
+        {"id":"HTL-02","role":"Bellhop","clothing":"Pillbox cap, short braided jacket and luggage straps across the chest","loot":["coins","ticket","gloves"]},
+        {"id":"HTL-03","role":"Room attendant","clothing":"White-edged housekeeping dress, linen bag, cleaning belt and apron","loot":["cloth","soap","sewing"]},
+        {"id":"HTL-04","role":"Hotel night auditor","clothing":"Open-collar shirt, sleeveless knit, room key tags and a clipped desk torch","loot":["coffee","diary","watch"]},
+        {"id":"HTL-05","role":"Laundry worker","clothing":"Heat-proof apron, rolled white sleeves and a striped laundry sack","loot":["soap","cloth","scarf"]},
+        {"id":"HTL-06","role":"Doorman","clothing":"Top hat, double row of brass buttons, long coat and shoulder cape","loot":["coins","gloves","scarf"]},
+        {"id":"HTL-07","role":"Room service attendant","clothing":"Cream dinner jacket, slung tray strap and a folded linen napkin","loot":["cloth","juice","sandwich"]},
+        {"id":"HTL-08","role":"Pool attendant","clothing":"Polo shirt, towel bundle, waterproof pouch and sun visor","loot":["water","soap","juice"]},
+        {"id":"HTL-09","role":"Chalet caretaker","clothing":"Shearling vest, wool hat, key board pouch and snow gaiters","loot":["wood","matches","flask"]},
+        {"id":"HTL-10","role":"Hotel pianist","clothing":"White bow tie, satin lapels, long split tails and a music folio","loot":["letter","cassette","perfume"]}
+      ]
+    },
+    {
+      "name": "Libraries and education",
+      "near": "Libraries, colleges, museums and school staff areas",
+      "outfits": [
+        {"id":"EDU-01","role":"School teacher","clothing":"Chalky blazer, elbow patches, reading glasses and a canvas book bag","loot":["apple","diary","book"]},
+        {"id":"EDU-02","role":"Librarian","clothing":"Long cardigan, book return satchel and spectacles on a cord","loot":["letter","book","ticket"]},
+        {"id":"EDU-03","role":"Archivist","clothing":"Cotton dust coat, white gloves, file ties and a flat document case","loot":["letter","slides","gloves"]},
+        {"id":"EDU-04","role":"Art lecturer","clothing":"Paint-marked smock, brush pockets, beret and a sketch roll","loot":["cloth","diary","thread"]},
+        {"id":"EDU-05","role":"Laboratory instructor","clothing":"Fastened lab coat, clear goggles, red faculty lanyard and sample wallet","loot":["soap","cell","book"]},
+        {"id":"EDU-06","role":"Groundskeeper","clothing":"Mud-stained dungarees, rolled rain hat and a utility belt with garden ties","loot":["seed","gloves","compost"]},
+        {"id":"EDU-07","role":"Museum guide","clothing":"Lapel microphone, branded blazer, exhibition badge and folding guide flag","loot":["postcard","slides","diary"]},
+        {"id":"EDU-08","role":"Restoration specialist","clothing":"Unbleached linen apron, visor loupe, sleeve covers and pen-sized brush loops","loot":["cloth","gloves","wax"]},
+        {"id":"EDU-09","role":"Campus technician","clothing":"Rolled coverall sleeves, wide cable sling and a campus access pass","loot":["cell","tape","parts"]},
+        {"id":"EDU-10","role":"University dean","clothing":"Academic gown over a suit, velvet hood and ceremonial neck chain","loot":["letter","book","watch"]}
+      ]
+    },
+    {
+      "name": "Music, stage and film",
+      "near": "Theatres, cinemas, music venues, recording rooms and arts districts",
+      "outfits": [
+        {"id":"STG-01","role":"Stagehand","clothing":"Black workwear, headset, gaffer tape bracelet and coiled cable sling","loot":["tape","wire","cell"]},
+        {"id":"STG-02","role":"Cinema usher","clothing":"Braided cap, red waistcoat, ticket pouch and a short torch at the waist","loot":["ticket","cell","chocolate"]},
+        {"id":"STG-03","role":"Ballet instructor","clothing":"Wrap cardigan over warm-up tights, leg warmers and a soft holdall","loot":["water","wrap","scarf"]},
+        {"id":"STG-04","role":"Film projectionist","clothing":"Rolled sleeve shirt, metal film tin satchel and heavy tinted spectacles","loot":["cell","slides","parts"]},
+        {"id":"STG-05","role":"Street violinist","clothing":"Long patched coat, violin case worn high on the back and fingerless mittens","loot":["coins","scarf","cassette"]},
+        {"id":"STG-06","role":"Costume maker","clothing":"Layered cloth apron, pin wheel, pattern roll and draped measuring tape","loot":["sewing","silk","cloth"]},
+        {"id":"STG-07","role":"Camera operator","clothing":"Shoulder pad, focus cables, utility harness and weatherproof lens pouch","loot":["camera","cell","tape"]},
+        {"id":"STG-08","role":"Make-up artist","clothing":"Black salon tunic with brush belt, mirror case and headband","loot":["cloth","perfume","bouquet"]},
+        {"id":"STG-09","role":"Lighting designer","clothing":"Black coveralls, coloured filter wallet and an adjustable headlamp","loot":["cell","wire","valve"]},
+        {"id":"STG-10","role":"Touring sound engineer","clothing":"Gold headphones, backstage passes, band jacket and padded reel bag","loot":["cell","cassette","valve"],"rare":{"name":"Last Night at the Pier","use":"Adds an exclusive live recording to the dashboard tape deck."}}
+      ]
+    },
+    {
+      "name": "Sports and recreation",
+      "near": "Stadium gates, pools, gyms, beaches and recreation grounds",
+      "outfits": [
+        {"id":"REC-01","role":"Football player","clothing":"Numbered jersey, shin pads under long socks and studded boots","loot":["water","orange","trainers"]},
+        {"id":"REC-02","role":"Football referee","clothing":"Black collar, chest card pockets, whistle lanyard and striped socks","loot":["water","watch","tonic"]},
+        {"id":"REC-03","role":"Cyclist","clothing":"Fitted race jersey, vented helmet, padded shorts and wraparound glasses","loot":["tonic","bell","toolroll"]},
+        {"id":"REC-04","role":"Lifeguard","clothing":"Large sun visor, whistle cord, rescue float strap and beach shorts","loot":["water","tonic","bandage"]},
+        {"id":"REC-05","role":"Boxing coach","clothing":"Satin tracksuit, training pads slung over a shoulder and a timer cord","loot":["wrap","water","watch"]},
+        {"id":"REC-06","role":"Distance runner","clothing":"Race bib, mesh vest, calf sleeves and small hydration belt","loot":["tonic","sugar","trainers"]},
+        {"id":"REC-07","role":"Cricket player","clothing":"Sleeveless cable knit, white trousers and strapped batting pads","loot":["water","tea","gloves"]},
+        {"id":"REC-08","role":"Tennis instructor","clothing":"Pleated whites, terrycloth wristbands and a racket bag over one shoulder","loot":["water","lemon","wrap"]},
+        {"id":"REC-09","role":"Ski patrol worker","clothing":"Padded ski suit, goggles, red rescue vest and a folded splint pack","loot":["wrap","scarf","firstbox"]},
+        {"id":"REC-10","role":"Pool technician","clothing":"Splash goggles, rubber apron, short wellingtons and a test tube pouch","loot":["soap","empty","gloves"]}
+      ]
+    },
+    {
+      "name": "Post and freight",
+      "near": "Postal depots, sorting offices, delivery yards and loading bays",
+      "outfits": [
+        {"id":"PST-01","role":"Postal carrier","clothing":"Sack over one shoulder, peaked rain cap and numbered route vest","loot":["letter","postcard","postbag"]},
+        {"id":"PST-02","role":"Parcel courier","clothing":"Logo hoodie, scanner holster, address pouch and packing straps","loot":["tape","letter","parcel"]},
+        {"id":"PST-03","role":"Sorting clerk","clothing":"Elasticated sleeve bands, loose tie, ink-stained apron and a postmark stamp","loot":["letter","thread","postcard"]},
+        {"id":"PST-04","role":"Cycle messenger","clothing":"Asymmetric roll-top bag, vented road helmet and a single ankle strap","loot":["letter","bell","toolroll"]},
+        {"id":"PST-05","role":"Forklift operator","clothing":"Seat-belt style harness, key cord, low helmet and quilted waistcoat","loot":["gloves","cell","wrench"]},
+        {"id":"PST-06","role":"Long-haul driver","clothing":"Plaid overshirt, trucker cap, heavy wallet chain and a travel mug sling","loot":["coffee","roadbook","dice"]},
+        {"id":"PST-07","role":"Warehouse picker","clothing":"Hand scanner, bright mesh bib and waist basket with shelf numbers","loot":["tape","cell","gloves"]},
+        {"id":"PST-08","role":"Freight dispatcher","clothing":"Smart shirt under a safety vest, radio headset and waybill pouch","loot":["diary","ticket","radio"]},
+        {"id":"PST-09","role":"Removals worker","clothing":"Over-shoulder lifting straps, padded back brace and studded gloves","loot":["thread","cloth","gloves"]},
+        {"id":"PST-10","role":"Airmail courier","clothing":"Winged cap badge, split-tail riding coat and a sealed blue leather mailbag","loot":["letter","postcard","flightbag"],"rare":{"name":"Route Zero dispatch bag","use":"Holds letters, postcards and photographs in a separate keepsake pocket."}}
+      ]
+    },
+    {
+      "name": "Workshops and factories",
+      "near": "Factories, workshops, foundries, mills and staff gates",
+      "outfits": [
+        {"id":"MFG-01","role":"Welder","clothing":"Lifted welding shield, heat-blackened leather apron and gauntlets","loot":["scrap","gloves","wire"]},
+        {"id":"MFG-02","role":"Machinist","clothing":"Short shop coat, safety glasses and a row of metal gauges on the chest","loot":["scrap","parts","toolroll"]},
+        {"id":"MFG-03","role":"Textile worker","clothing":"Patterned head wrap, dust apron, bobbin holster and thread loops","loot":["thread","cloth","silk"]},
+        {"id":"MFG-04","role":"Furniture maker","clothing":"Brown canvas smock, wood shavings at the cuffs and a folding square loop","loot":["wood","cloth","wax"]},
+        {"id":"MFG-05","role":"Glassblower","clothing":"Heat apron, tinted round goggles and a single thick arm guard","loot":["empty","gloves","cloth"]},
+        {"id":"MFG-06","role":"Ceramicist","clothing":"Clay-crusted cross-back apron, forearm sleeves and a sponge belt","loot":["cloth","water","thread"]},
+        {"id":"MFG-07","role":"Print worker","clothing":"Ink-splashed boiler suit, paper visor and a typesetting apron","loot":["rag","postcard","letter"]},
+        {"id":"MFG-08","role":"Electronics assembler","clothing":"Striped work smock, wrist strap and clear component pouch","loot":["parts","wire","valve"]},
+        {"id":"MFG-09","role":"Watchmaker","clothing":"Pinstripe apron, eyepiece, cuff bands and a flat parts tin","loot":["parts","watch","cell"]},
+        {"id":"MFG-10","role":"Mill operator","clothing":"Dust hood tied at the neck, canvas grain sack and patched work trousers","loot":["flour","bread","gloves"]}
+      ]
+    },
+    {
+      "name": "Neighbourhoods and everyday life",
+      "near": "Residential courtyards, pavements, community centres and gardens",
+      "outfits": [
+        {"id":"NBR-01","role":"Dog walker","clothing":"Pocketed gilet, tangled leads, rolled bags and a whistle necklace","loot":["water","thread","crackers"]},
+        {"id":"NBR-02","role":"Allotment regular","clothing":"Sun hat with a flower pin, worn apron and wicker crop basket","loot":["seed","tomato","herbs"]},
+        {"id":"NBR-03","role":"Neighbourhood handyman","clothing":"Plaid work shirt, utility braces, patch kit and a pencil behind the ear","loot":["tape","wire","toolroll"]},
+        {"id":"NBR-04","role":"Dog groomer","clothing":"Waterproof salon jacket, clipper pocket, paw-print apron and rubber boots","loot":["soap","scarf","gloves"]},
+        {"id":"NBR-05","role":"Wedding photographer","clothing":"Suit waistcoat, twin camera harness and a white boutonnière","loot":["camera","bouquet","slides"]},
+        {"id":"NBR-06","role":"Wedding guest","clothing":"Linen suit, pocket flower, formal scarf and ribbon-tied gift bag","loot":["letter","bouquet","perfume"]},
+        {"id":"NBR-07","role":"Newspaper seller","clothing":"Flat cap, fingerless gloves and a bundled paper sling","loot":["coins","letter","coffee"]},
+        {"id":"NBR-08","role":"Street painter","clothing":"Broad sun hat, splashed apron, folding easel straps and brush tubes","loot":["postcard","cloth","diary"]},
+        {"id":"NBR-09","role":"Knitting circle member","clothing":"Shawl over a quilted skirt, wool bag and hooked yarn keeper","loot":["thread","sewing","shortbread"]},
+        {"id":"NBR-10","role":"Holiday traveller","clothing":"Patterned shirt, woven sun hat, luggage tags and a compact day pack","loot":["postcard","ticket","camera"]}
+      ]
+    }
+  ]
+}
