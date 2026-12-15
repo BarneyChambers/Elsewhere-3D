@@ -12,8 +12,8 @@ import {linked} from './caravan.js'
 import {towLoad,advanceTow} from './tow.js'
 import {weight} from './items.js'
 
-import {cars} from './car-models.js'
-export {cars}
+import {handling} from './tuning.js'
+export {cars} from './car-models.js'
 import {powertrain} from './gearbox.js'
 import {driveControls} from './drive-input.js'
 const approach=(a,b,n)=>a+clamp(b-a,-n,n)
@@ -62,10 +62,11 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const wanted=clamp(tune.front-cargo/kg*.47-(ax*(ax<0?.86:.63)+9.81*Math.sin(road.pitch))*tune.cg/(9.81*span),.241,.815)
   v.frontLoad=decay(front,wanted,10.7,dt)
   v.accel=decay(v.accel||0,ax,12,dt)
-  const rate=steer&&Math.sign(steer)===Math.sign(v.steer)?8.64:13.6
+  const rack=tune.rack??1,rotationBias=tune.rotation??0
+  const rate=(steer&&Math.sign(steer)===Math.sign(v.steer)?8.64:13.6)*rack
   v.steer=decay(v.steer,steer,rate,dt)
   const maxAngle=clamp(Math.atan(span*13.7/(speed**2+43))+.044,.062,.546)
-  const angle=v.steer*maxAngle*(1+rearLock*.38)
+  const angle=v.steer*maxAngle*(1+rearLock*.38)*mix(rack,1,clamp(speed/56)*.83)
   v.wheelAngle=angle
   const sn=Math.sin(angle),cs=Math.cos(angle)
   const vFront=v.lateral+v.spin*nose,vRear=v.lateral+v.spin*rear
@@ -74,8 +75,13 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const circle=1-.251*v.pedal**2*clamp(long/9)
   const total=grounded?(16.41-Math.min(3.78,speed*.206))*tune.grip*damper*circle:0
   const pull=clamp(Math.abs(pulling)/Math.max(available,1))
-  const frontForce=tyre(frontSlip,total*front*road.frontGrip*(1-.19*pull*tune.drive),9.36)*cs
-  const rearForce=tyre(rearSlip,total*(1-front)*road.rearGrip*(1-.21*pull*(1-tune.drive))*(1-rearLock*.909),11.64)
+  // Moving lateral load transfer towards the rear releases the tail.
+  // Under power the effect is strongest on rear-driven cars. Fade it in
+  // with steering demand so the car keeps its straight-line grip.
+  const balance=rotationBias*clamp(rolling*(Math.abs(angle)*4.3+Math.abs(rearSlip)*1.4))
+  const frontForce=tyre(frontSlip,total*front*road.frontGrip*(1-.19*pull*tune.drive)*(1+.048*balance),9.36)*cs
+  const rearForce=tyre(rearSlip,total*(1-front)*road.rearGrip*(1-.21*pull*(1-tune.drive))*
+    (1-rearLock*.909)*(1-balance*(.153+.091*pull*(1-tune.drive))),11.64*(1-balance*.138))
   const lat=frontForce+rearForce
   // More braking force on one side turns the body toward that side.
   // A dragging shoulder pulls the opposite way. Keep the self-aligning
@@ -89,7 +95,7 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const tug=tow?clamp(ax+Math.sign(v.v)*drag,-8,8)*tow.mass/kg*Math.sin(tow.t.bend||0):0
   const turnTorque=(nose*frontForce+rear*rearForce+scrub+tug*1.74)/tune.inertia
   // A small restoring moment keeps released keyboard steering stable.
-  const yawDamp=mix(1.54,.574,rearLock)+clamp(speed/34)*.44
+  const yawDamp=(mix(1.54,.574,rearLock)+clamp(speed/34)*.44)*(1-.184*rotationBias)
   const correcting=clamp((Math.abs(v.lateral)-1)/5)*clamp(speed/5)*(1-rearLock)
   const counter=correcting*clamp(v.lateral/Math.max(4,long),-1,1)*4.9
   v.spin=clamp((v.spin+(turnTorque+counter)*dt)*Math.exp(-yawDamp*dt),-2.79,2.79)
@@ -150,7 +156,7 @@ function suspensionStep(g,v,tune,fit,road,kg,cargo,dt){
   const offset=road.rideGround-v.springY-.039*shift
   const vy=clamp((road.rideGround-v.lastGround)/dt,-26,26)
   v.lastGround=road.rideGround
-  const spring=frequency*frequency,damping=1.27*frequency
+  const spring=frequency*frequency,damping=1.27*frequency*(tune.damping??1)
   const relaxed=offset<-.191
   const kick=vy-v.heaveSpeed
   if(!relaxed&&v.airborne&&kick>2.39&&g.time>=(g.thumpAt||0)){
@@ -168,8 +174,8 @@ function suspensionStep(g,v,tune,fit,road,kg,cargo,dt){
   if(v.springY<road.rideGround-.153){
     v.springY=road.rideGround-.153;v.heaveSpeed=Math.max(v.heaveSpeed,vy*.76)
   }
-  const targetPitch=relaxed?v.pitch-.023:road.ridePitch+clamp(v.accel*.00848*tune.cg+(.06*cargo/kg),-.094,.081)
-  const targetRoll=relaxed?v.bank:road.rideBank-clamp(v.corner*.0131*(tune.cg+(v.rack?.044:0)),-.162,.162)
+  const targetPitch=relaxed?v.pitch-.023:road.ridePitch+clamp((v.accel*.00848*tune.cg+(.06*cargo/kg))/(tune.stiffness??1),-.094,.081)
+  const targetRoll=relaxed?v.bank:road.rideBank-clamp(v.corner*.0131*(tune.cg+(v.rack?.044:0))/(tune.stiffness??1),-.162,.162)
   v.pitchRate+=((targetPitch-v.pitch)*spring-damping*v.pitchRate)*dt
   v.rollRate+=((targetRoll-v.bank)*spring*.94-damping*v.rollRate)*dt
   v.pitch=clamp(v.pitch+v.pitchRate*dt,-.69,.69)
@@ -212,7 +218,7 @@ function slideBody(g,v,tune,road,dt){
 // Fixed upper bound on contact travel at both 30 and 144 Hz. No frame
 // accumulator, random forces or third-party physics scene to serialise.
 export function driveStep(g,input,dt){
-  const v=g.vehicles[g.driving],tune=cars[v.model||0],fit=vehicleFit[v.model||0]
+  const v=g.vehicles[g.driving],tune=handling(v),fit=vehicleFit[v.model||0]
   const forwardYaw=v.yaw
   const controls=driveControls(input)
   const t=linked(g,v),tow=t&&towLoad(g,t)

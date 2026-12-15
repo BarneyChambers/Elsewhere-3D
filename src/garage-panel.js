@@ -1,3 +1,4 @@
+import {benchPanel} from './workshop.js'
 import {linked,camperName} from './caravan.js'
 import {companies} from './companies.js'
 import {cars} from './car-models.js'
@@ -40,15 +41,20 @@ export function garagePanel(app){
   if(!v)return header+'<div class="emptyBay">'+icon('car',56)+'<h3>Bay available</h3>'+
     '<p>Park between the pumps to refuel, make repairs or fit upgrades. On foot you can fill a can for the road.</p></div>'+
     can+'<div class="actions">'+close+'</div>'
+  const tune=!!data.tuning
+  const tabs='<nav class="bayTabs" aria-label="Workshop">'+
+    '<button data-do="setup:service" aria-pressed="'+!tune+'">'+icon('fuel',18)+'Service</button>'+
+    '<button data-do="setup:handling" aria-pressed="'+tune+'">'+icon('settings',18)+'Handling</button></nav>'
   const tour=linked(g,v)
   const rig=tour&&data.rig!==false
   const label=rig?camperName(tour):cars[v.model||0].name
   const swap=tour?'<button class="bayAngle" data-do="rigView">'+(rig?'Car only':'Show caravan')+'</button>':''
   const bay='<div class="bayPreview"><span>'+esc(label)+'</span><small>Drag to rotate</small>'+
     '<canvas id="bayCar" tabindex="0" aria-label="Vehicle preview. Drag or use left and right to rotate."></canvas>'+swap+'</div>'
+  if(tune)return benchPanel(data.tuning,v,bay,tabs,close)
   const info='<div class="bayReadout">'+gauge('Fuel',Math.round(v.fuel),'%')+gauge('Condition',Math.ceil(v.hp),'%')+
     gauge('Cargo',weight(boot).toFixed(1),' / '+luggageLimit(v)+' kg')+'</div>'
-  return header+'<div class="bayColumns"><section>'+bay+info+paintJob(data,job,g,v)+'</section><section class="workOrder">'+
+  return '<div class="bayTop">'+tabs+header+'</div><div class="bayColumns"><section>'+bay+info+paintJob(data,job,g,v)+'</section><section class="workOrder">'+
     job('fill','From this pump','fuel')+can+job('repair','Service the car','craft')+
     job('rack','Adds '+luggageGain(v)+' kg of storage','pack')+
     job('tyres',v.trail?'Recover speed on asphalt':'Extra grip on dirt and snow','car')+

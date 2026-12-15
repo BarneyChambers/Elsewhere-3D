@@ -1,3 +1,5 @@
+import {restoreRuns,trackDrive} from './road-tests.js'
+import {validSetup} from './tuning.js'
 import {careHistory,farmPrompt,offer} from './livestock.js'
 import {restoreSightings} from './observations.js'
 import {Wildlife} from './wildlife.js'
@@ -76,6 +78,8 @@ export class Game extends Survival{
       for(const v of Object.values(this.vehicles)){
         if(!Number.isInteger(v.model)||!cars[v.model])v.model=0
         restoreRoll(v)
+        restoreRuns(v)
+        if(!validSetup(v.setup))delete v.setup
         if(Object.hasOwn(v,'flats')){
           if(!Array.isArray(v.flats)||v.flats.length!==4||v.flats.some(x=>!Number.isFinite(x)||x<0||x>1)||!v.flats.some(Boolean))delete v.flats
         }
@@ -246,6 +250,7 @@ export class Game extends Survival{
     return state
   }
   relocate(start){
+    this.roadClock=null
     this.wildlife.reset()
     this.effects=new Effects()
     cancelField(this)
@@ -743,7 +748,10 @@ export class Game extends Survival{
     this.effects.update(this,dt)
     updateField(this,dt,input)
     this.melee.update(this,input,dt)
-    if(this.driving)this.motor(input,dt)
+    if(this.driving){
+      if(!this.roadClock)trackDrive(this,this.vehicles[this.driving],0)
+      this.motor(input,dt)
+    }
     else{
       this.walk(input,dt)
       if(this.rolling.size){
@@ -753,6 +761,7 @@ export class Game extends Survival{
     }
     if(this.partner)updatePartner(this,dt)
     this.horde.update(dt)
+    if(this.driving||this.roadClock)trackDrive(this,this.vehicles[this.driving],dt)
     this.wildlife.update(this,dt)
     if(this.board)tickBoard(this,input,dt)
     const m=this.mission

@@ -1,3 +1,5 @@
+import {events,runNames,runValue} from './road-tests.js'
+import {setupName} from './tuning.js'
 import {hasListings,advertAt,readClassifieds} from './classifieds.js'
 import {flatCount} from './tyre-condition.js'
 import {classics} from './classics.js'
@@ -35,11 +37,20 @@ function entry(action,title,extra,detail,active){
 function metrics(...options){
   return '<div class="motorFacts">'+options.map(([name,value])=>'<div><small>'+name+'</small>'+esc(value)+'</div>').join('')+'</div>'
 }
+function recordsPage(v){
+  const tips=['Start from rest and accelerate to 80.','Brake from above 80 to a standstill.','Slide sideways and straighten up on the move.']
+  return '<div class="runList">'+events.map((key,i)=>{
+    const r=v.runs?.[key],tag=runNames[i]
+    const title=r?'Day '+r.day+' · '+r.time+' · '+setupName(r)+' · '+r.surface+' · '+r.place:tips[i]
+    return '<button data-do="motors:trace'+i+'" '+(r?'':'disabled')+'>'+icon('clock',18)+
+      '<b>'+tag+'</b><span>'+esc(title)+'</span><strong>'+(r?runValue(key,r.value):'—')+'</strong>'+icon('map',19)+'</button>'
+  }).join('')+'</div><p class="note">Best runs for this car. Select a result to map the start. Shift + P shows live readings.</p>'
+}
 function personal(g,v){
   const here=g.driving===v.id
   const addr=here?[g.street,g.town]:[v.lastRoad,v.lastTown]
   const tow=linked(g,v)
-  const details=[v.tumble?'Overturned':'',v.flats?flatCount(v)+' low':'',v.trail?'Trail tyres':'Road tyres',v.chains?'Chains':'',
+  const details=[v.tumble?'Overturned':'',v.setup?setupName(v)+' setup':'',v.flats?flatCount(v)+' low':'',v.trail?'Trail tyres':'Road tyres',v.chains?'Chains':'',
     v.airhorn?'Twin horns':'',v.charm?items[v.charm]?.name:'',v.rack?'Roof rack':null,coats[v.finish]?.[0],
     v.livery?liveries[v.livery]:null,tow?camperName(tow):null].filter(Boolean).join(' · ')
   const bag=bootRecord(g,v)
@@ -113,9 +124,10 @@ export function motorPanel(app,g){
         <div class="motorHeading"><strong>${esc(carName(v))}</strong><small>${esc(info)}</small></div>
         ${catalog?'<b class="motorSeal">'+(seen.has(k)?'Driven':'To find')+'</b>':'<b class="motorPlate">'+registration(v)+'</b>'}
         <canvas id="bayCar" tabindex="0" aria-label="Preview ${esc(carName(v))}. Drag or use left and right to rotate."></canvas>
+        ${catalog?'':'<button class="recordKey" data-do="motors:runs">'+icon(book.runs?'car':'clock',16)+(book.runs?'Car details':'Road tests')+'</button>'}
         <span>Drag to rotate</span>
       </div>
-      ${catalog?standard(k,seen.has(k),book,g):personal(g,v)}
+      ${catalog?standard(k,seen.has(k),book,g):book.runs?recordsPage(v):personal(g,v)}
     </div></div>`
 }
 
@@ -143,6 +155,15 @@ export function motorAction(app,key,render){
     if(!vehicle)return
     select(vehicle);reset=true
   }else if(!b.catalog&&v){
+    if(key==='runs'){b.runs=!b.runs;render(app);return}
+    if(/^trace[0-2]$/.test(key)){
+      const i=+key.slice(5),run=v.runs?.[events[i]]
+      if(run){
+        g.marker=run.line[0].slice();g.route=null
+        app.show('map',{motor:v,motors:b,run,runTitle:runNames[i]+' · '+runValue(events[i],run.value)})
+      }
+      return
+    }
     if(key==='pin'){
       g.marker=v.p.slice();g.route=null;app.show('map',{motor:v,motors:b})
       return

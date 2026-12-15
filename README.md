@@ -212,6 +212,24 @@ The wheels carry different loads when cornering, braking and climbing. Braking a
 
 From the driver's seat you can turn your head with the mouse or arrow keys. Release to look forward again. Each cabin has live instruments. Their mirrors share one wide rear view updated at a lower frame rate. Rain and snow drive the wipers. Headlights cast shadows on medium and high settings. The indicators cancel when you straighten up, and a hard crash starts twelve seconds of hazard lights.
 
+### Tune a car and measure it
+
+![Mistral GT with a preview of the Drift setup](docs/screens/handling.jpg)
+
+Stop between the pumps and press **T**, or **Shift + T** with a caravan attached. Open **Handling** and try **Gravel**, **Sprint**, **Drift** or **Touring**. You can also move any of the five sliders. Short gearing improves launches at the expense of top speed. Firmer springs reduce roll while heavier damping slows rebound. Quicker steering and a looser rear make it easier to start a slide.
+
+An empty car on road tyres runs two simulations on dry asphalt. One measures acceleration to 80 km/h. The other measures roll and slide during a 60 km/h turn with a brief handbrake pull. The amber line previews your changes and the dashed blue line shows the fitted setup. **Revert** cancels your preview. **Fit** saves the changes to this car for free. To undo a change later, choose **Factory** and fit it.
+
+![The Motor Book keeps the best runs for each car](docs/screens/road-tests.jpg)
+
+On the road, **Shift + P** shows current measurements. **Shift + V → My cars → Road tests** shows each vehicle’s personal bests. Pick a result to see the path on the map and plan a route back to the start. Runs are recorded even when the instruments are hidden.
+
+* For a launch, accelerate from rest through 80 km/h.
+* For a braking distance, hold the service brake from above 80 km/h to a stop.
+* For a drift, start a slide and straighten up while moving. A collision, spin or jump interrupts the measurement.
+
+Courses, gradients, fuel, damage, loads and tyre choice vary during play. The Motor Book records actual runs and keeps the setup, date and location of each best result.
+
 ### Roadside repairs
 
 ![The Scout at Sunray with wheel instruments enabled and dice over the dashboard](docs/screens/roadside.jpg)

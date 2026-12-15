@@ -6,6 +6,7 @@ import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
 import {DriverInput} from './drive-input.js'
 import {campSource} from './caravan.js'
+import {benchCommand} from './workshop.js'
 import {atPump,serviceBay,depotCoats} from './garage.js'
 import {indicate} from './vehicle-electrics.js'
 import {remoteSignal,retune} from './relay.js'
@@ -594,7 +595,9 @@ class App{
       }
     }
     else if(cmd==='findFuel'&&this.panelId==='map')await this.map.findFuel()
-    else if(cmd==='rigView'&&this.panelId==='garage'){
+    else if(cmd==='setup'&&this.panelId==='garage'){
+      benchCommand(this,k,panel)
+    }else if(cmd==='rigView'&&this.panelId==='garage'){
       this.data.rig=this.data.rig===false
       panel(this)
     }else if(cmd==='bay'&&this.panelId==='garage'){

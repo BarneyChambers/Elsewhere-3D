@@ -5,6 +5,7 @@ import {motorPanel} from './motor-panel.js'
 import {deckPanel,shelf} from './tapes-panel.js'
 import {directoryPanel} from './directory-panel.js'
 import {findsPanel,album,alarmPanel} from './journal-panel.js'
+import {bindBench} from './workshop.js'
 import {garagePanel} from './garage-panel.js'
 import {showGarageStage} from './garage-stage.js'
 import {counterPanel} from './trade-panel.js'
@@ -231,10 +232,10 @@ export function panel(app){
       title=app.data.features?.[0]?.name||app.data.terrain?.name||'Inspect location';tag='Elsewhere / Field survey'
       size='wide';body=survey(app.data);break
     case 'map':{
-      const {ad,motor,shop}=app.data||{}
-      const at=ad?.p||motor?.p||shop?.p||g.p
+      const {ad,motor,shop,run}=app.data||{}
+      const at=run?.line[0]||ad?.p||motor?.p||shop?.p||g.p
       title=ad?cars[ad.model].name:motor?motor.nick||cars[motor.model].name:g.street||g.town
-      tag=(ad?.road||motor?.lastTown||g.town)+'  /  '+g.seed+'  /  X '+at[0].toFixed(1)+'  Y '+at[1].toFixed(1)
+      tag=(run?.place||ad?.road||motor?.lastTown||g.town)+'  /  '+g.seed+'  /  X '+at[0].toFixed(1)+'  Y '+at[1].toFixed(1)
       size='wide';app.map=new FieldMap(app);body=app.map.html();break
     }
     case 'success':
@@ -261,7 +262,7 @@ export function panel(app){
   }
   const panel=$('panel')
   panel.hidden=false
-  const focusGroup=id==='journal'&&({Tapes:'.tapeShelf',Cars:'.motorBook'})[app.group]
+  const focusGroup=id==='garage'?'.garage':id==='journal'&&({Tapes:'.tapeShelf',Cars:'.motorBook'})[app.group]
   const keepFocus=focusGroup?panel.querySelector(focusGroup):null
   const focus=keepFocus?.contains(document.activeElement)?document.activeElement:null
   const y=keepFocus?.closest('.sheet')?.scrollTop
@@ -276,6 +277,7 @@ export function panel(app){
     panel.querySelector('.sheet').scrollTop=y||0
   }
   if(id==='map')app.map.bind()
+  if(id==='garage'&&app.data.tuning)bindBench(app)
   if(id==='garage'||id==='journal'&&app.group==='Cars')showGarageStage(app)
   if(id==='new')app.fitting.mount(app)
   panel.querySelectorAll('.list').forEach((o,i)=>{o.scrollTop=scroll[i]||0})

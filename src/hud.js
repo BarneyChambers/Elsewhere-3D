@@ -151,7 +151,7 @@ export function drawHud(g,view,settings,metrics){
   const tape=g.driving&&!g.flight&&g.deck?.playing?recording(g.deck.id):null
   const now=tape?`<div class="nowPlaying"><span>♪</span> ${esc(tape.name)} <b>${runTime(g.deck.at)}</b></div>`:''
   update('time',`${speed?'<span class="rateBadge">'+speed+'</span>':''}${icon(g.dark&&g.weather==='Clear'?'energy':g.weather.toLowerCase(),18)}${g.date}<div class="tiny">Day ${pad2(g.day)}  /  ${esc(g.weather)} · ${Math.round(g.degrees)}°C</div>${now}`)
-  update('wheelLoad',g.telemetry&&g.driving&&!g.vehicles[g.driving]?.tumble&&!g.flight?wheelDisplay(g.vehicles[g.driving]):'')
+  update('wheelLoad',g.telemetry&&g.driving&&!g.vehicles[g.driving]?.tumble&&!g.flight?wheelDisplay(g.vehicles[g.driving],g.roadClock):'')
   const animal=throughGlasses(g)
   if(g.glasses){
     for(const id of ['needs','context','directions','prompts','hints'])update(id,'')

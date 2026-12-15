@@ -1,3 +1,5 @@
+import {driveReadout} from './road-tests.js'
+import {setupName} from './tuning.js'
 import {esc,button} from './icons.js'
 import {items} from './items.js'
 import {stamp} from './inventory-art.js'
@@ -18,7 +20,7 @@ export function tyreIndicator(v){
 
 // All four loads are fractions of the same supported weight. Deflection
 // is positive for a compressed spring and negative for extension.
-export function wheelDisplay(v){
+export function wheelDisplay(v,clock){
   if(!v?.supported)return ''
   const tyre=i=>{
     const travel=Math.round(v.flex[i]*1000),load=Math.round(v.supported[i]*100)
@@ -28,12 +30,13 @@ export function wheelDisplay(v){
   }
   const slip=Math.round(100*clamp(v.slip||0))
   const right=clamp(v.corner/9.81,-1.38,1.38),forward=clamp(v.accel/9.81,-1.38,1.38)
-  return '<header>Wheel loads <small>Shift P</small></header><article>'+tyre(2)+tyre(3)+tyre(0)+tyre(1)+
+  return '<header>'+(v.setup?setupName(v)+' · loads':'Wheel loads')+' <small>Shift P</small></header><article>'+tyre(2)+tyre(3)+tyre(0)+tyre(1)+
     '<svg viewBox="-38 -38 76 76" width="70" height="70" fill="none" stroke="#d6e1de77">'+
     '<circle r="34"/><circle r="24" stroke-dasharray="3 3"/><path d="M0 -34V34M-34 0H34"/>'+
     '<circle cx="'+Math.round(right*23)+'" cy="'+Math.round(-forward*23)+'" r="4.6" stroke="#210f04" fill="#ffb049"/></svg></article>'+
     '<footer><span>'+esc(v.surface||'Road')+'</span><span>'+Math.hypot(forward,right).toFixed(2)+' g</span>'+
-    '<span'+(slip>50?' class="soft"':'')+'>Slip '+slip+'%</span></footer>'
+    '<span'+(slip>50?' class="soft"':'')+'>Slip '+slip+'%</span></footer>'+
+    (clock?'<div class="roadClock">'+driveReadout(clock)+'</div>':'')
 }
 
 export function gearStrip(g,v,boot){

@@ -47,12 +47,14 @@ export class Atlas{
 export class FieldMap{
   constructor(app){
     this.g=app.game;this.app=app;this.zoom=1.28;this.source=app.data?.shop||app.data?.motor||app.data?.ad?app.data:undefined
-    this.center=(this.source?.motor?.p||this.source?.ad?.p||this.source?.shop?.p||this.g.p).slice()
+    const line=this.source?.run?.line
+    if(line)this.zoom=clamp(115/Math.max(1,...line.map(p=>dist(line[0],p))),.54,3.75)
+    this.center=(line?.[0]||this.source?.motor?.p||this.source?.ad?.p||this.source?.shop?.p||this.g.p).slice()
     this.rect=null;this.pending=false;this.extent=null
   }
   html(){
     const v=this.source?.motor,ad=this.source?.ad
-    return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+Math.ceil(v.fuel)+'% fuel · '+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':'Select a point to navigate. Drag to pan or scroll to zoom.'}</div>
+    return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${this.source?.run?esc(this.source.runTitle)+' · Start pinned':ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+Math.ceil(v.fuel)+'% fuel · '+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':'Select a point to navigate. Drag to pan or scroll to zoom.'}</div>
       <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('motorsPage','car','Motor book')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
       <canvas id="fieldmap" aria-label="Local street map"></canvas>
       <div class="split" style="margin-top:14px;flex-wrap:wrap"><div class="tiny" id="routestatus"></div><div class="tools">${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
@@ -223,6 +225,15 @@ export class FieldMap{
       dot(a.p,'#9be2ae',5)
       label(a.p,a.name+(a.health?'':' · Needs help'),'#adf2c6',3)
     }
+    const test=this.source?.run?.line
+    if(test){
+      const path=shape(test),last=test.at(-1)
+      c.lineCap='round'
+      c.strokeStyle='#4d1d12';c.lineWidth=6;c.stroke(path)
+      c.strokeStyle='#ffb348';c.lineWidth=3.4;c.stroke(path)
+      dot(last,'#ffb348',5)
+      label(last,'Finish','#ffe99c',3)
+    }
     const atGoal=g.marker&&objective.p&&dist(g.marker,objective.p)*k<15
     if(objective.p){
       dot(objective.p,'#f29756',6)
@@ -233,7 +244,7 @@ export class FieldMap{
       c.stroke(shape(g.route||[g.p,g.marker]));c.setLineDash([])
       dot(g.marker,'#d3fffb',6)
       const car=this.source?.ad||this.source?.motor
-      if(!atGoal)label(g.marker,(car?registration(car)+' · ':'')+readableDistance(dist(g.p,g.marker)),'#d3fffb',2)
+      if(!atGoal)label(g.marker,(test?'Start · ':car?registration(car)+' · ':'')+readableDistance(dist(g.p,g.marker)),'#d3fffb',2)
     }
     drawLabels()
     const [x,y]=point(g.p)

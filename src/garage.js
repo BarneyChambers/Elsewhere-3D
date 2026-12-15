@@ -1,3 +1,4 @@
+import {fitSetup,setupName} from './tuning.js'
 import {restoreTyres,flatCount} from './tyre-condition.js'
 import {classics} from './classics.js'
 import {vacantHitch,workshopTrailer} from './tow.js'
@@ -47,6 +48,17 @@ export function garageVisit(g,pump){
     .sort((a,b)=>dist2(a.p,pump.p)-dist2(b.p,pump.p))[0]
   const stock=g.garages[pump.station]||{fuel:pump.reserve,repairs:pump.limit,paint:1}
   return {pump,v,stock,boot:v&&g.cache['boot/'+v.id]||{}}
+}
+
+// Re-check both the active pump and the car. A preview is disposable and
+// can never fit a previous selection to the next car parked in this lane.
+export function fitHandling(g,pump,id,steps){
+  const v=garageVisit(g,pump)?.v
+  if(!v||v.id!==id||!fitSetup(v,steps))return false
+  g.sound('craft')
+  g.message(cars[v.model||0].name+' · '+setupName(v)+' setup fitted')
+  if(!g.driving)g.gesture={name:'Fixing_Kneeling',length:1.14}
+  return true
 }
 
 export const tankCount=amount=>(amount/100).toFixed(2)+' tanks'

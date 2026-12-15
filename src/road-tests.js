@@ -1,0 +1,122 @@
+import {dist,dist2,clamp} from './geo.js'
+import {factory,validSetup} from './tuning.js'
+
+const speed=80/3.6
+export const events=['launch','braking','drift']
+export const runNames=['0–80 km/h','80–0 km/h','Clean drift']
+export const runValue=(key,n)=>key==='launch'?n.toFixed(2)+' s':n.toFixed(1)+' m'
+
+export function restoreRuns(v){
+  const keep={}
+  for(const key of events){
+    const r=v.runs?.[key]
+    if(!r||!Number.isFinite(r.value)||r.value<=0||r.value>3000||
+      !validSetup(r.setup)||!Number.isSafeInteger(r.day)||r.day<1||
+      !Array.isArray(r.line)||r.line.length<2||r.line.length>64||
+      !r.line.every(p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<1e9))||
+      r.line.some(p=>dist2(p,r.line[0])>3200**2))continue
+    keep[key]={line:r.line,setup:r.setup,value:r.value,day:r.day,place:String(r.place||'').slice(0,90),
+      surface:String(r.surface||'').slice(0,20),time:String(r.time||'').slice(0,5)}
+  }
+  if(Object.keys(keep).length)v.runs=keep
+  else delete v.runs
+}
+
+function begin(g,v,p){
+  return {line:[p.slice()],spacing:1.36,elapsed:0,metres:0,day:g.day,time:g.date,
+    place:g.street||g.town,surface:v.surface,setup:(v.setup||factory).slice()}
+}
+function advance(r,p,dt){
+  r.elapsed+=dt
+  if(dist2(p,r.line.at(-1))>r.spacing**2){
+    r.line.push(p.slice())
+    // Decimate in place of letting a long slide grow the save indefinitely.
+    if(r.line.length>=62){r.line=r.line.filter((p,i)=>!(i%2));r.spacing*=2}
+  }
+}
+function finish(tracker,v,key,r,p,value){
+  const runs=v.runs??={}
+  const before=runs[key]?.value
+  const best=before==null||(key==='drift'?value>before:value<before)
+  if(best){
+    const {line,day,time,place,surface,setup}=r
+    if(dist2(line.at(-1),p)>1e-10)line.push(p.slice())
+    runs[key]={line,day,time,place,surface,setup,value}
+    v.modified=true
+  }
+  tracker.last={key,value,best,life:4}
+}
+
+// Active timers exist only during a continuous drive. Do not join a partial
+// stop or slide across saves, noclip, a change of vehicle or a collision.
+export function trackDrive(g,v,dt){
+  if(!v||g.board||g.dead||g.flight||v.tumble||!v.hp){g.roadClock=null;return}
+  const now=Math.hypot(v.v,v.lateral||0)
+  const t=g.roadClock
+  if(!t||v!==t.v){
+    g.roadClock={v,p:v.p,speed:now,hp:v.hp,armed:now<.15}
+    return
+  }
+  const was=t.speed,from=t.p,d=dist(from,v.p)
+  const angle=Math.atan2(Math.abs(v.lateral||0),Math.abs(v.v))*180/Math.PI
+  const impact=t.hp>v.hp||d>(Math.max(was,now)+12)*dt+.4||was-now>dt*34+.25
+  t.p=v.p;t.speed=now;t.hp=v.hp;t.angle=angle
+  if(t.last&&(t.last.life-=dt)<=0)t.last=null
+  if(impact||v.airborne||v.v<-.25||!v.fuel){
+    t.launch=t.braking=t.drift=null;t.armed=false;t.last=null
+    return
+  }
+  const fraction=clamp((speed-was)/(now-was||1))
+  const at=f=>[from[0]+(v.p[0]-from[0])*f,from[1]+(v.p[1]-from[1])*f]
+  if(angle>9&&now>2)t.launch=t.braking=null
+  if(t.armed&&now>.18){t.launch=begin(g,v,from);t.armed=false}
+  if(t.launch){
+    const r=t.launch
+    if(now>=speed){
+      finish(t,v,'launch',r,at(fraction),r.elapsed+dt*fraction)
+      t.launch=null
+    }else if(now<.08||v.brake||r.elapsed>=25)t.launch=null
+    else advance(r,v.p,dt)
+  }
+  if(v.brake&&!v.handbrake&&was>=speed&&now<speed&&angle<9){
+    t.braking=begin(g,v,at(fraction))
+    t.braking.metres=-d*fraction
+  }
+  if(t.braking){
+    const r=t.braking
+    r.metres+=d
+    if(now<.18){
+      if(r.metres>4)finish(t,v,'braking',r,v.p,r.metres)
+      t.braking=null
+    }else if(!v.brake||v.handbrake||r.elapsed>=15||now>was+.1)t.braking=null
+    else advance(r,v.p,dt)
+  }
+  if(angle>68||now<4)t.drift=null
+  else if(angle>9&&now>7.5){
+    const r=t.drift??=begin(g,v,from)
+    r.metres+=d
+    r.release=0;r.end=v.p
+    advance(r,v.p,dt)
+    if(r.metres>2990)t.drift=null
+  }else if(t.drift){
+    const r=t.drift
+    if(angle<6&&!v.handbrake)r.release+=dt
+    else r.release=0
+    if(r.release>.19){
+      if(r.metres>3.5&&r.elapsed>.18)finish(t,v,'drift',r,r.end,r.metres)
+      t.drift=null
+    }
+  }
+  if(now<.08)t.armed=true
+}
+
+
+export function driveReadout(t){
+  const value=(key,n)=>runNames[events.indexOf(key)]+' · '+runValue(key,n)
+  if(!t)return ''
+  if(t.drift)return 'Slide '+Math.round(t.angle)+'° · '+t.drift.metres.toFixed(1)+' m'
+  if(t.braking)return value('braking',t.braking.metres)
+  if(t.launch)return '0–80 km/h · '+t.launch.elapsed.toFixed(1)+' s'
+  if(t.last)return (t.last.best?'Best · ':'')+value(t.last.key,t.last.value)
+  return t.armed?'0–80 km/h · Ready':'Slide angle · '+Math.round(t.angle||0)+'°'
+}

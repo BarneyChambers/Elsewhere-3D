@@ -67,3 +67,73 @@
   .garage .paintChips button,.garage .trimChoice button{height:29px}
   .garage .bayFoot{padding-top:7px;margin-top:9px}
 }
+
+.bayTop,.bayTabs,.benchChoices,.benchCurrent,.benchCurrent button,.benchPlot header{display:flex;align-items:center}
+.bayTop{gap:17px;margin-bottom:15px}
+.bayTop .bayHead{flex:1;margin:0;flex-wrap:wrap;align-self:stretch}
+.bayTop .motorGauge{gap:5px}
+.bayTabs,.benchChoices{gap:4px}
+.bayTabs button,.benchChoices button,.benchCurrent button{background:#96becc0b;border:1px solid var(--line);color:var(--paper);text-transform:uppercase;font:18px var(--credit);letter-spacing:.035em}
+.bayTabs button{display:flex;align-items:center;justify-content:center;gap:9px;padding:9px 16px}
+.bayTop button:hover:not([aria-pressed=true]),.benchCurrent button:hover{border-color:var(--warm);color:var(--warm)}
+.bayTop [aria-pressed=true]{color:#372116;background:var(--warm);border-color:var(--warm)}
+.benchChoices{flex:1;align-self:stretch}
+.benchChoices button{flex:1;padding:7px 3px;text-align:center}
+.benchChoices button:focus-visible,.bayTabs button:focus-visible{outline:2px solid var(--paper);outline-offset:1px}
+.benchChoices button[aria-pressed=true]{box-shadow:inset 0 -3px 0 #bb461e}
+.bench .bayPreview{height:clamp(157px,23vh,223px)}
+.benchStats{display:flex;gap:9px;margin:12px 0}
+.benchStats>div{flex:1}
+.benchStats small,.benchPlot span{font:12px/1 Mono,monospace;text-transform:uppercase;letter-spacing:.04em}
+.benchStats small{color:#c2c6bc;display:block;margin:0 0 3px}
+.benchStats b,.benchStats s{font:24px/1.1 var(--credit);color:var(--warm)}
+.benchStats s{color:#a3e3f7;text-decoration:none;font-size:17px;margin-left:8px}
+.benchPlot{background:#02121d8a;padding:10px 12px;border:1px solid var(--line);color:#c2c6bc}
+.benchPlot header{gap:17px;margin:0}
+.benchPlot b,.benchCurrent,.benchDial b{font:20px var(--credit);letter-spacing:.051em;color:var(--paper);text-transform:uppercase}
+.benchPlot b{flex:1}
+.benchPlot span{color:#a3e3f7}
+.benchPlot span:last-child{color:var(--warm)}
+.benchPlot span:before{content:"";display:inline-block;width:14px;border-top:2px dashed currentColor;margin-right:7px;vertical-align:middle}
+.benchPlot span:last-child:before{border-top-style:solid}
+.benchPlot svg{display:block;width:100%;height:auto;max-height:119px}
+.benchPlot div{font:500 15px Barlow,sans-serif;text-align:center}
+.benchControls{display:flex;flex-direction:column}
+.benchCurrent{gap:10px;color:var(--warm);padding-bottom:6px}
+.benchCurrent button{margin-left:auto;gap:6px;font-size:16px;padding:6px 11px}
+.benchDial{display:grid;flex:1;grid-template-columns:55px 1fr 55px;border-block-start:1px solid var(--line);padding:9px 0;align-items:center}
+.benchDial input[type=range]{width:100%;margin:0;cursor:pointer;appearance:none;border:none;height:18px;background:transparent}
+.benchDial input[type=range]::-webkit-slider-runnable-track{height:5px;background:linear-gradient(90deg,var(--warm) var(--filled),#718181 var(--filled))}
+.benchDial input[type=range]::-webkit-slider-thumb{appearance:none;width:13px;height:17px;margin-top:-6px;border:1px solid #e8b35d;border-radius:1px;background:linear-gradient(#ffe39e,#f3a43b 80%,#a84829);box-shadow:0 1px 3px #271710ab}
+.benchDial input[type=range]::-moz-range-track{height:5px;background:linear-gradient(90deg,var(--warm) var(--filled),#718181 var(--filled))}
+.benchDial input[type=range]::-moz-range-thumb{width:13px;height:17px;background:var(--warm);border:none}
+.benchDial input[type=range]:focus-visible{outline:1px solid var(--paper);outline-offset:2px}
+.benchDial b{grid-column:1/3}
+.benchDial span:last-child,.benchDial output{text-align:right}
+.benchDial span{font:500 16px Barlow,sans-serif;color:#c2c6bc}
+.benchDial output{color:var(--warm);font:16px var(--credit);letter-spacing:.06em}
+.benchControls .note{min-height:2.6em;padding-top:5px}
+.bench .bayFoot span:first-child{flex:1}
+.bench .button:disabled{opacity:.59}
+@media (min-width:786px) and (max-height:760px){
+ .bayTop{margin-bottom:10px}
+ .benchDial{padding:5px 0}
+ .benchStats{margin:8px 0}
+ .benchPlot{padding:7px 11px}
+ .benchPlot svg{max-height:92px}
+}
+@media(max-width:926px){
+ .bayTop .bayHead .motorGauge{flex-direction:column;gap:2px}
+ .benchStats s{display:block;margin:1px 0 0}
+ .bayTabs button{padding:9px}
+}
+@media(max-width:785px){
+ .bayTop{flex-direction:column;align-items:stretch;gap:10px}
+ .bayTabs button{flex:1}
+ .benchChoices{flex-wrap:wrap}
+ .benchChoices button{min-width:58px}
+ .benchStats>div{text-align:center}
+ .benchStats s{display:inline;margin-left:6px}
+ .benchPlot span{font-size:10px}
+ .bench .bayFoot{gap:9px}
+}

@@ -43,7 +43,7 @@ export function toggleFlight(g){
     g.space.reposition(v)
     const t=linked(g,v)
     if(t)settleCaravan(g.space,t,v)
-    g.driving=null;f.y=v.y+2.59
+    g.roadClock=null;g.driving=null;f.y=v.y+2.59
   }
   if(g.partner?.ride){g.partner.ride=g.partner.board=g.partner.approach=null}
   resetMovement(g)
