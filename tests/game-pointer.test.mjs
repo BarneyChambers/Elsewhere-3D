@@ -23,6 +23,16 @@ test('no requests from a background window, hidden tab or expired gesture',()=>{
   activation.isActive=true;pointer.request()
   assert.equal(state.requests,1)
 })
+test('an automated foreground play session cannot capture the desktop pointer',()=>{
+  const {page,canvas,state,pointer}=fixture()
+  page.defaultView.navigator.webdriver=true
+  pointer.request()
+  assert.equal(state.requests,0)
+  assert.equal(pointer.requested,false)
+  page.pointerLockElement=canvas
+  assert.equal(pointer.accept(),false)
+  assert.equal(state.releases,1)
+})
 test('switching apps or opening a menu cancels pending capture, even after returning',()=>{
   for(const cancel of [true,false]){
     const {state,page,canvas,pointer}=fixture()
