@@ -6,15 +6,15 @@ const range=2.68
 // The generator specifies the horizontal water boundary. Turn distance from
 // dry ground into a shallow bank. Test across sector boundaries and treat
 // bridge decks and piers exactly as the movement and navigation systems do.
-export function depthAt(space,p){
-  if(!space.water(p))return 0
+export function depthAt(space,p,ref){
+  if(!space.water(p,ref))return 0
   let distance=range
   for(const u of rays){
-    if(space.water(add(p,u,distance)))continue
+    if(space.water(add(p,u,distance),ref))continue
     let left=0,right=distance
     for(let i=0;i<6;i++){
       const mid=(left+right)/2
-      if(space.water(add(p,u,mid)))left=mid
+      if(space.water(add(p,u,mid),ref))left=mid
       else right=mid
     }
     distance=right
@@ -23,7 +23,7 @@ export function depthAt(space,p){
 }
 export function immersion(g,dt){
   const enter=g.swimming
-  const depth=depthAt(g.space,g.p)
+  const depth=depthAt(g.space,g.p,g.y)
   g.swimming=depth>0
   if(g.swimming){
     g.crouch=false;g.sprint=false;g.focus=false

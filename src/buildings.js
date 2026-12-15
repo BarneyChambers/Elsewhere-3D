@@ -1,4 +1,5 @@
 import {layFloor} from './room-style.js'
+import {canalFront} from './lowlands.js'
 import {collegeUse,collegeEntrance} from './university.js'
 import {joinery,houseWindow,houseWall} from './house-trim.js'
 import {attic} from './attics.js'
@@ -264,6 +265,7 @@ export function building(tile,f){
   const local=style.chinese||style.medina
   const c=style.c,trimColor=style.trim,storeColor=r.pick(shopColors)
   const frame=style.noble?0xe4cfa3:home?decor.paint:trimColor
+  if(f.polder)canalFront(tile,f,plan,y,top,style)
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
   if(regional)room.architecture=regional.family
@@ -275,6 +277,14 @@ export function building(tile,f){
     room.machines=tile.fs.filter(g=>g.hydro?.id===f.hydro.id&&g.hydro.kind==='penstock').length
   }
   if(shop){room.company=shop.index;room.business=shop.business}
+  if(f.polder?.kind==='pump'){
+    room.hall='pumps'
+    room.business='pumping station'
+  }
+  if(f.polder?.kind==='market'){
+    room.hall='fishmarket'
+    room.business='fish market'
+  }
   if(college){
     room.campus=f.campus.role
     room.business=college.business

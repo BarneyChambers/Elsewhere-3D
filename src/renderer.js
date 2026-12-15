@@ -6,6 +6,7 @@ import {opticFov,eyeHeight} from './optics.js'
 import {roomBatch,upperRoom} from './interior.js'
 import {geometry} from './actors.js'
 import {monorailCar,monorailSchedule,trainPosition,carriagePose} from './monorail.js'
+import {waterbusHull,waterbusSchedule,waterbusPose} from './waterbus.js'
 import {FieldProps} from './field-props.js'
 import {EyeView} from './eye-view.js'
 import {recoil} from './field-motion.js'
@@ -566,24 +567,24 @@ export class View {
     return active
   }
   shuttles(g){
-    // One pair of articulated cars for the full route, even when the
-    // beam appears in several neighbouring sectors in the same frame.
+    // A whole route can appear in several sectors in the same frame.
     for(const {d} of this.tiles.values())for(const f of d.lines||[]){
       let train=this.trains.get(f.id)
       if(!train){
-        this.trainGeo??=geometry(monorailCar())
-        const cars=[-1,1].map(()=>{
-          const car=visibleMesh(this.trainGeo,this.mat)
+        const boat=f.tags.route==='ferry'
+        const body=boat?(this.boatGeo??=geometry(waterbusHull())):(this.trainGeo??=geometry(monorailCar()))
+        const cars=(boat?[0]:[-1,1]).map(()=>{
+          const car=visibleMesh(body,this.mat)
           this.scene.add(car);return car
         })
-        train={cars,schedule:monorailSchedule(f)}
+        train={cars,boat,schedule:boat?waterbusSchedule(f):monorailSchedule(f)}
         this.trains.set(f.id,train)
       }
       if(train.seen)continue
       train.seen=true
       const {at}=trainPosition(train.schedule,g.trainTrip?.route.id===f.id?g.trainTrip.phase:g.time)
       for(const [i,car] of train.cars.entries()){
-        const pose=carriagePose(f,at+(i?5:-5)),{p,y,u,pitch}=pose
+        const {p,y,u,pitch}=train.boat?waterbusPose(f,at):carriagePose(f,at+(i?5:-5))
         this.pos(p,y,car.position)
         car.rotation.set(0,-Math.atan2(u[1],u[0]),pitch,'YXZ')
         car.visible=Math.hypot(p[0]-g.p[0],p[1]-g.p[1])<this.uniforms.drawLimit.value+20

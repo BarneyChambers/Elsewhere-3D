@@ -1,7 +1,8 @@
 import {T} from './mesh.js'
 import {add,at,dir,normal,sub,dot,clamp,scale,basis,TAU} from './geo.js'
 
-export const hallSizes={pew:[2.76,.706,1.04],lectern:[.851,.635,1.232],exhibit:[1.82,1.242,2.03],alternator:[4.27,4.27,2.19]}
+export const hallSizes={pew:[2.76,.706,1.04],lectern:[.851,.635,1.232],exhibit:[1.82,1.242,2.03],
+  alternator:[4.27,4.27,2.19],pump:[4.75,2.26,2.24],fishstall:[3.4,1.53,1.27]}
 
 // A nave or exhibition gallery keeps its centre line clear even if a
 // side wing, a courtyard or the stair landing takes up one of the bays.
@@ -11,8 +12,27 @@ export function arrangeHall(room,e,place,shapeOK,along,r){
   const breadth=Math.max(...room.p.map(p=>Math.abs(dot(sub(p,e.p),u))))
   const nave=room.hall==='nave'&&!room.level,gallery=room.hall==='gallery'
   const lecture=room.hall==='lecture'
-  const hydro=room.hall==='turbines'
-  if(hydro){
+  const hydro=['turbines','pumps'].includes(room.hall)
+  if(room.hall==='fishmarket'){
+    for(const side of [-1,1])for(const x of [4.45,10.12]){
+      for(const z of [3.8,8.64,13.32]){
+        place(room.level?'desk':'fishstall',q(x*side,z),u)
+      }
+    }
+    for(const name of ['counter','rack','shelf','bench'])along(name)
+  }else if(room.hall==='pumps'){
+    for(const side of [-1,1]){
+      if(!room.level){
+        // Face the two intakes on the west wall from the south door.
+        for(const x of [7.53,4.5,10.15])
+          if(place('pump',q(x,depth/2+side*3.43),u))break
+      }
+      for(const z of [5.68,12.39,18.6]){
+        place(room.level?'desk':'console',q(side*4,z),u)
+        place(room.level?'files':'industrial',q(side*11.78,z),u)
+      }
+    }
+  }else if(hydro){
     // Leave a central maintenance aisle and the stair landing clear.
     if(!room.level){
       for(let i=0;i<room.machines;i++){
@@ -75,6 +95,37 @@ export function hallPiece(m,f,y){
   const {p,u,w,d,type}=f,pt=basis(p,u)
   const box=(x,z,b,width,h,depth,c,t=T.wood)=>m.box(pt(x,z),y+b,width,h,depth,c,t,u,true)
   const beam=(a,b,r,c)=>m.beam(a,b,r,c,T.metal,5)
+  if(type==='pump'){
+    const drum=(a,b,z,r,c,t=T.metal)=>m.beam(at(pt(a,0),y+z),at(pt(b,0),y+z),r,c,t,14,r,true)
+    box(0,0,0,4.73,.28,2.25,0x626968,T.slab)
+    box(.76,0,.28,2.13,.44,1.24,metal,T.iron)
+    drum(-2.26,2.24,1.19,.336,metal)
+    drum(-1.61,-.67,1.19,.897,0x177667)
+    drum(-.85,-.74,1.19,.921,gold)
+    drum(-.5,-.29,1.19,.496,gold)
+    drum(.03,1.81,1.19,.647,0x285964,T.louver)
+    for(let i=0;i<12;i++)drum(.05+i*.14,.11+i*.14,1.19,.699,0x317779)
+    for(const x of [-2.1,2.01])drum(x,x+.09,1.19,.46,0x343e3b)
+    m.pole(pt(-1.35,.22),y+1.63,.59,.238,metal,T.metal)
+    return
+  }
+  if(type==='fishstall'){
+    box(0,0,0,3.33,.83,1.42,0x47747c,T.siding)
+    box(0,0,.82,3.4,.097,1.51,0xc5c3b6,T.metal)
+    for(const j of [-1,0,1]){
+      const x=j*1.11
+      box(x,0,.91,1.04,.21,1.39,j?0x31596a:0x8a6143,T.boards)
+      box(x,0,1.107,.98,.025,1.31,0xd6e5e4,T.frosted)
+      for(const k of [-1,0,1]){
+        const fish=(z,h=1.17)=>at(pt(x+k*.29+z*.12,z),y+h)
+        const c=[0x93aab5,0xe49969,0x80968c][j+1]
+        m.beam(fish(-.45),fish(-.13),.038,c,T.metal,6,.114)
+        m.beam(fish(-.13),fish(.36),.114,c,T.metal,6,.031)
+        m.beam(fish(.36),fish(.49),.028,c,T.metal,5,.113,true)
+      }
+    }
+    return
+  }
   if(type==='alternator'){
     const drum=(b,h,r,c,t=T.metal)=>m.pole(p,y+b,h,r,c,t,24)
     drum(0,.22,2.13,0x545653,T.concrete)

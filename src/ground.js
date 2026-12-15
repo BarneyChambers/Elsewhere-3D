@@ -85,6 +85,7 @@ function courtLines(ctx,f,o,m){
 }
 function curve(ctx,f,p,stage){
   const t=f.tags,w=width(t)
+  if(f.polder&&['pipe','waterbus','bridge','gangway'].includes(f.polder.kind))return
   if(f.hydro&&['dam','crest','penstock','catwalk'].includes(f.hydro.kind))return
   if(t.route==='ferry'||t.barrier||t.boundary||t.power||t.railway==='subway'||t.tunnel)return
   const track=t.highway==='track'||['gravel','ground','compacted'].includes(t.surface)
@@ -312,7 +313,13 @@ export function paint(tile,res=1024) {
   for(const f of sorted){
     const t=f.tags,p=path(f,o)
     if(f.kind==='area'){
-      if(f.hydro?.kind==='platform')continue
+      if(f.hydro?.kind==='platform'||f.polder&&['boat','landing','quay'].includes(f.polder.kind))continue
+      if(f.polder?.kind==='isle'){
+        ctx.fillStyle=groundColor(paving,151)
+        ctx.fill(p)
+        ctx.strokeStyle=groundColor(paving,165);ctx.lineWidth=6;ctx.stroke(p)
+        continue
+      }
       const m=groundType(t)
       if(m===undefined)continue
       if(t.aeroway==='aerodrome')continue
@@ -320,6 +327,10 @@ export function paint(tile,res=1024) {
       // Keep hard edges on constructed surfaces and water. Natural parcels
       // share the underlying cover field and have no per-polygon tint seam.
       ctx.fillStyle=!plan&&softGround(t)!==undefined?groundColor(tile.cover?mats.blend:m):groundColor(plan?paving:m,178+(hash(f.id)%31))
+      if(f.polder?.kind==='crop'){
+        const shade={flax:121,sugar_beet:159,rapeseed:249,wheat:210,potato:184,barley:238}[f.tags.crop]
+        ctx.fillStyle=groundColor(f.tags.crop==='flax'||f.tags.crop==='sugar_beet'?grass:field,shade)
+      }
       ctx.fill(p,'evenodd')
       if(plan)squarePaving(ctx,plan,p,o)
       if(t.leisure==='pitch')courtLines(ctx,f,o,m)

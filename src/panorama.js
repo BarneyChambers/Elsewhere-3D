@@ -1,3 +1,5 @@
+import {polderGround,polderWater,lowlandFrame} from '../Elsewhere/src/lowlands.js'
+import {lowlandSkyline} from './lowlands.js'
 import {hydroGround,damsIn,poolWater} from '../Elsewhere/src/hydropower.js'
 import {hydroSkyline} from './hydropower.js'
 import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
@@ -93,10 +95,13 @@ export function panorama(land,origin,res=0,moved){
   const fs=streetFeatures(land.w,centerBox(origin,res?halfSpan:1190),res?16:14)
   const profiles=waterProfiles(r,fs),fields=airfields(fs)
   const dams=damsIn(land.w,centerBox(origin,3820))
+  const frame=lowlandFrame(land.w)
+  const reclaim=frame&&hits(frame.box,centerBox(origin,2800))?land.w.lowlands():null
   const sites=karstIn(land.w,centerBox(origin,3820))
   const shelf=sedimentCoast(land.w)
   const coast=shelf&&hits(shelf.box,centerBox(origin,4800))?shelf:null
-  const xs=shorelineAxis(profiles,x0,0,res,sites,coast),zs=shorelineAxis(profiles,z0,1,res,sites,coast),stride=xs.row.length
+  const outlines=reclaim?[...profiles,{box:reclaim.box,level:reclaim.crest}]:profiles
+  const xs=shorelineAxis(outlines,x0,0,res,sites,coast),zs=shorelineAxis(outlines,z0,1,res,sites,coast),stride=xs.row.length
   const coarse=new Array(size*size)
   function vertex(x,y,z,c,kind){
     colour.push(c>>16,(c>>8)&255,c&255,kind)
@@ -145,6 +150,12 @@ export function panorama(land,origin,res=0,moved){
       const channel=poolWater(land.w,x,z,0)
       if(channel){c=0x397182;wet=true}
     }
+    if(reclaim&&x>=reclaim.box[0]&&x<=reclaim.box[2]&&z>=reclaim.box[1]&&z<=reclaim.box[3]){
+      h=polderGround(land.w,x,z,h)
+      const flow=polderWater(land.w,x,z,0)
+      if(flow){c=0x407583;wet=true}
+      else if(h!==0){c=h<0?0x8fa34e:0xaab686;wet=false}
+    }
     const terrain=fields.length?fieldHeight(fields,[x,z],h):h
     const k=vertex(a.v,terrain-(res?0:.65),b.v,c,wet?1:0)
     if(i&&j)indices.push(k-stride-1,k-1,k-stride,k-1,k,k-stride)
@@ -161,6 +172,7 @@ export function panorama(land,origin,res=0,moved){
   for(const plan of airports)airportSkyline(plan,origin,vertex,indices,moved)
   if(fs.some(f=>f.port&&f.port.kind!=='bore'&&f.port.kind!=='junction'))
     portSkyline(land.w.containerPort(),origin,vertex,indices)
+  if(reclaim)lowlandSkyline(reclaim,origin,vertex,indices)
   for(const dam of dams)hydroSkyline(dam,origin,vertex,indices)
   if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)
   let buildings=0
@@ -174,7 +186,7 @@ export function panorama(land,origin,res=0,moved){
     const regional=architecture(land.w,f,p)
     const {height,levels}=massing(f)
     if(!res&&d>746**2&&height<6.1)continue
-    const base=f.port||f.campus||f.hydro?f.structure.start:elevation(p),h=base+height,c=regional?.c??side(f)
+    const base=f.port||f.campus||f.hydro||f.polder?f.structure.start:elevation(p),h=base+height,c=regional?.c??side(f)
     const wall=regional?.tex===T.curtain?5:regional?.tex===T.precast?6:regional?.family==='lantern'?7:2
     const points=[],holes=[]
     const start=pos.length/3

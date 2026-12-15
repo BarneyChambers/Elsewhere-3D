@@ -150,7 +150,7 @@ export class Space{
       const lane=publicFloor(d.surfaces,p,ref,true)
       if(lane)return lane.y
     }
-    return d?quayHeight(d.quays,p)??surface(d.heights,d.origin,p[0],p[1]):0
+    return d?quayHeight(d.quays,p,ref)??surface(d.heights,d.origin,p[0],p[1]):0
   }
   publicFloor(p,ref){
     return publicFloor(this.get(p)?.surfaces,p,ref)
@@ -205,15 +205,16 @@ export class Space{
     if(step&&!step.roller)return Math.max(this.height(p),step.y+.01)
     const room=this.room(p)
     if(room?.garage&&inGarage(room,p))return room.y-garageDrop
-    return room?.y??walkHeight(this.get(p)?.surfaces,p,ref,this.height(p))
+    return room?.y??walkHeight(this.get(p)?.surfaces,p,ref,this.height(p,ref))
   }
-  water(p){
+  water(p,ref){
     const d=this.get(p)
     if(!d?.shore)return false
-    if(quayHeight(d.quays,p)!==undefined)return false
+    if(quayHeight(d.quays,p,ref)!==undefined)return false
     const within=f=>f.p.some((q,i)=>i>0&&segDist2(p,f.p[i-1],q)<(width(f.tags)*.5)**2)
     if(!d.rivers.some(f=>inShape(p,f))&&!d.channels.some(within))return false
     for(const f of d.waterAccess){
+      if(f.polder?.kind==='bridge'&&ref!=null&&ref<3.6)continue
       for(let k=1;k<f.p.length;k++)if(segDist2(p,f.p[k-1],f.p[k])<(width(f.tags)/2)**2)return false
     }
     return true

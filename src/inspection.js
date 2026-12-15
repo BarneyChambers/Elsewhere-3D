@@ -20,7 +20,7 @@ function distance(f,p){
 export function inspect(world,p){
   const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
-  let levels,limestone,coast,freight,college,hydro
+  let levels,limestone,coast,freight,college,hydro,polder
   for(const f of fs){
     const d=distance(f,p),t=f.tags
     if(f.delta){
@@ -41,6 +41,13 @@ export function inspect(world,p){
     if(f.hydro){
       const a=f.hydro,priority=d+({dam:0,crest:1,hall:1,door:2,spillway:2,pool:9,yard:14,apron:15}[a.kind]??3)
       if(!hydro||priority<hydro.priority)hydro={...a,priority,place:f.tags.name}
+    }
+    if(f.polder){
+      const a=f.polder
+      const priority=d+({stop:0,bridge:1,pump:1,door:6,quay:9,isle:18,polder:34,quarter:35,waterbus:8}[a.kind]??3)
+      if(!polder||priority<polder.priority){
+        polder={...a,priority,place:t.name||t.ref,feature:f.id}
+      }
     }
     if(f.port){
       const priority=d+({deck:14,access:6,lane:4,bore:12}[f.port.kind]||0)
@@ -63,6 +70,16 @@ export function inspect(world,p){
   }
   features.sort((a,b)=>a.rank-b.rank||a.d-b.d)
   let campus,port
+  if(polder){
+    const site=world.lowlands()
+    const path=world.drainageRoute(polder.feature)
+    polder.lift=path?.lift
+    polder.ditch=path?.sections[0].tags.name
+    polder.pump=site.pump.tags.name
+    polder.circuit=site.waterbus.polder.metres
+    polder.stops=site.stops.map(f=>f.stop.tags.name)
+    polder.bridges=site.bridges.length
+  }
   if(college){
     const site=world.universityAt(college.f.campus.centre||college.f.p[0])
     if(site){
@@ -97,6 +114,7 @@ export function inspect(world,p){
     ...(port&&{port}),
     ...(campus&&{campus}),
     ...(hydro&&{hydro}),
+    ...(polder&&{polder}),
     ...(levels&&{levels}),features:features.slice(0,42)
   }
 }

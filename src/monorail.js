@@ -5,9 +5,11 @@ import {clamp,dist,lerp,mix,sub,unit} from './geo.js'
 // braking distances, a capped cruise speed and a dwell at either end.
 // Positions are evaluated from simulation time so that unloading and
 // reloading a station cannot spawn a second train or reset its journey.
-const dwell=12,acceleration=1.42,cruise=15
 export function monorailSchedule(route){
-  const {stops}=route.transit,legs=[]
+  return movementSchedule(route.transit.stops,{dwell:12,acceleration:1.42,cruise:15})
+}
+export function movementSchedule(stops,{dwell,acceleration,cruise,circuit}){
+  const legs=[]
   let period=0
   const leg=(a,b)=>{
     const metres=Math.abs(b.at-a.at)
@@ -17,11 +19,12 @@ export function monorailSchedule(route){
     legs.push({start,end:period,from:a,to:b,metres,velocity,ramp,duration,sign:Math.sign(b.at-a.at)})
   }
   for(let i=1;i<stops.length;i++)leg(stops[i-1],stops[i])
-  for(let i=stops.length-1;i>0;i--)leg(stops[i],stops[i-1])
-  return {period,legs}
+  if(circuit)leg(stops.at(-1),{...stops[0],at:stops[0].at+circuit})
+  else for(let i=stops.length-1;i>0;i--)leg(stops[i],stops[i-1])
+  return {period,legs,dwell,acceleration}
 }
 export function trainPosition(schedule,seconds){
-  const {period,legs}=schedule
+  const {period,legs,dwell,acceleration}=schedule
   const time=((seconds%period)+period)%period,leg=legs.find(l=>time<l.end)||legs[0]
   const {from,to,velocity,duration,ramp,sign,metres}=leg
   const t=clamp(time-leg.start-dwell,0,duration)

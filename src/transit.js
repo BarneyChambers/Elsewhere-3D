@@ -1,4 +1,5 @@
 import {consumption} from './climate.js'
+import {waterbusLine,waterbusSchedule} from './waterbus.js'
 import {metroLayout} from '../Elsewhere/src/metro.js'
 import {coastalPlaces,coastBelt} from '../Elsewhere/src/coast.js'
 import {transport,findSites} from '../Elsewhere/src/network.js'
@@ -77,6 +78,19 @@ export function departures(w,fixture){
   const id=entry.stationId||entry.id.replace(/\/platform$/,'')
   const st=fs.find(f=>f.id===id)||entry
   const t=st.tags,trips=[]
+  if(st.polder?.kind==='stop'){
+    const route=waterbusLine(w.lowlands()),{legs}=waterbusSchedule(route)
+    const start=legs.findIndex(l=>l.from.id===id)
+    let seconds=0,metres=0
+    if(start>=0)for(let i=0;i<legs.length-1;i++){
+      const leg=legs[(start+i)%legs.length],{to}=leg
+      seconds+=leg.end-leg.start
+      metres+=leg.metres
+      trips.push({id:to.id,p:to.p,name:to.name,kind:'Waterbus',line:route.id,ref:t.ref,
+        metres:Math.round(metres),minutes:Math.ceil(seconds/60),stops:i+1,via:route.tags.name})
+    }
+    return {id,name:t.name,kind:'Waterbus',ref:t.ref,trips}
+  }
   if(t.station==='monorail'){
     const route=fs.find(f=>f.id===st.transit.route)
     const stops=route?.transit.stops||[],from=stops.findIndex(f=>f.id===id)

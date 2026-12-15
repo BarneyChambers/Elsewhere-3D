@@ -16,6 +16,8 @@ const farmland=['#988346','#b2a064','#82853e','#b9934d','#a4975c']
 function colour(f){
   const t=f.tags,m=groundType(t)
   if(f.delta)return {marsh:'#6d844f',levee:'#9a9d5c',barrier:'#ddc697',dune:'#c7ae79'}[f.delta.kind]
+  if(f.polder?.kind==='crop')return {wheat:'#b99a58',rapeseed:'#c3af44',sugar_beet:'#6e8a48',flax:'#718777',potato:'#8c9041',barley:'#b19c58'}[t.crop]
+  if(f.polder?.kind==='isle'||f.polder?.kind==='quay')return '#9d927e'
   if(m===mats.grass)return district[hash(f.id)%district.length]
   if(m===mats.field)return farmland[hash(f.id)%farmland.length]
   if(m===mats.leaves)return '#5e6240'
@@ -50,12 +52,12 @@ export function survey(land,fs,o,res,trees,airports){
   const roads=[],bridges=[]
   for(const f of ordered){
     const t=f.tags
-    if(f.port||f.hydro?.kind==='dam')continue
+    if(f.port||f.hydro?.kind==='dam'||f.polder&&['waterbus','pipe','boat'].includes(f.polder.kind))continue
     if(f.kind==='area'){
       if(t.building){structures.push(path(f,o));continue}
       const fill=colour(f)
       if(fill&&t.aeroway!=='aerodrome'){
-        const natural=softGround(t)!==undefined
+        const natural=!f.polder&&softGround(t)!==undefined
         if(natural&&!soft){
           const layer=land.coverSheet??=new OffscreenCanvas(size,size)
           soft=layer.getContext('2d')

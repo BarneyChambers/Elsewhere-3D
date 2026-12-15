@@ -158,10 +158,11 @@ export class FieldMap{
   // ordered drawing lists once and keep live game markers separate.
   layers(fs){
     if(this.sheet?.fs===fs)return this.sheet
-    const sheet={fs,freight:[],hydro:[],campus:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
+    const sheet={fs,freight:[],hydro:[],lowlands:[],campus:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
     for(const f of fs){
       const t=f.tags
       if(f.hydro)sheet.hydro.push(f)
+      if(f.polder)sheet.lowlands.push(f)
       if(f.port)sheet.freight.push(f)
       if(f.campus&&['campus','building','gate','arcade','circuit'].includes(f.campus.kind))sheet.campus.push(f)
       if(f.kind==='area'){
@@ -171,7 +172,7 @@ export class FieldMap{
       }else if(f.kind==='line'){
         if(f.transit)sheet.tracks.push(f)
         else if(t.highway||t.railway){
-          const color=t.railway?'#191d19':street(t)?'#787764':'#9695845e'
+          const color=f.polder?.kind==='bridge'?'#ddb580':t.railway?'#191d19':street(t)?'#787764':'#9695845e'
           sheet.roads.push({p:f.p,box:bounds(f.p),width:width(t),color,bore:f.port?.kind==='bore'})
         }
         if(t.aeroway)sheet.airport.push(f)
@@ -236,6 +237,31 @@ export class FieldMap{
       c.beginPath();shape(f.p,true,c);c.fill()
     }
     c.lineCap=c.lineJoin='round'
+    for(const f of sheet.lowlands){
+      const t=f.tags,kind=f.polder.kind
+      if(t.waterway||kind==='dyke'){
+        c.strokeStyle=kind==='dyke'?'#69845f':kind==='canal'?'#437990':'#42878f'
+        c.lineWidth=Math.max(1.4,(kind==='dyke'?19:width(t))*k)
+        c.stroke(shape(f.p))
+      }
+      if(kind==='crop'){
+        c.fillStyle=({wheat:'#706744',flax:'#4e665a',potato:'#566841',rapeseed:'#8b7643',barley:'#736548'})[t.crop]||'#486644'
+        c.fill(shape(f.p,true))
+      }
+    }
+    for(const f of sheet.lowlands){
+      const {kind}=f.polder
+      if(kind==='waterbus'||kind==='pipe'){
+        c.strokeStyle=kind==='waterbus'?'#98edf3':'#63b7bf'
+        c.setLineDash(kind==='waterbus'?[7,4]:[3,3])
+        c.lineWidth=kind==='waterbus'?2.18:1.55
+        c.stroke(shape(f.p));c.setLineDash([])
+      }
+      if(['boat','landing','quay'].includes(kind)){
+        c.fillStyle=kind==='quay'?'#767267':kind==='boat'?'#dcca9c':'#fdc979'
+        c.fill(shape(f.p,true))
+      }
+    }
     for(const f of sheet.hydro){
       const kind=f.hydro.kind
       if(!['dam','penstock','spillway','outlet'].includes(kind))continue
@@ -275,6 +301,14 @@ export class FieldMap{
       label(f.p[0],f.port.code?'Berth '+f.port.code:f.tags.name,'#ffe8ac',1)
     }
     const dams=new Set()
+    const quayLabels=new Set()
+    for(const f of sheet.lowlands){
+      const {kind,centre}=f.polder
+      if(quayLabels.has(f.id)||!['pump','mill','town','beacon','market','isle','bridge'].includes(kind))continue
+      quayLabels.add(f.id)
+      if(kind==='bridge'&&this.zoom<1.6||kind==='isle'&&this.zoom<1.15)continue
+      label(centre||f.p[0],f.tags.name,kind==='bridge'?'#f5ce9a':'#ffebb6',kind==='town'?1:3)
+    }
     for(const f of sheet.hydro){
       if(dams.has(f.id)||!['dam','hall','grid','pool'].includes(f.hydro.kind))continue
       dams.add(f.id)

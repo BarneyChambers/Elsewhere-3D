@@ -1,5 +1,5 @@
 import {structureAt} from '../Elsewhere/src/grade.js'
-import {inShape,inside,segDist2,pad,width} from './geo.js'
+import {add,bounds,inShape,inside,segDist2,pad,width} from './geo.js'
 
 // Keep full source geometry in the small halo of each sector. The owner
 // draws a stair just once, but a neighbouring sector must also support feet.
@@ -38,17 +38,28 @@ export function walkHeight(surfaces,p,ref,ground){
 export function quaySurfaces(fs){
   const quays=[]
   for(const f of fs){
+    if(f.polder){
+      if(['landing','gangway','quay'].includes(f.polder.kind))quays.push(walkSurface(f))
+      if(f.polder.kind==='bridge'){
+        // Direct visits over a canal start on deck. On either bank the
+        // default is the towpath, which runs beneath the raised span.
+        const {centre,u,span}=f.polder
+        const p=[add(centre,u,12-span),add(centre,u,span-12)]
+        quays.push({...walkSurface({...f,p,box:bounds(p)}),overWater:true})
+      }
+      continue
+    }
     if(f.hydro&&['crest','platform','catwalk'].includes(f.hydro.kind)){quays.push(walkSurface(f));continue}
     if(!f.port||!['deck','access','walk'].includes(f.port.kind))continue
     quays.push(walkSurface(f))
   }
   return quays
 }
-export function quayHeight(quays,p){
+export function quayHeight(quays,p,ref){
   if(!quays?.length)return
   for(const s of quays){
     const h=supportPoint(s,p)
-    if(h!==undefined)return h
+    if(h!==undefined&&(!s.overWater||ref==null||Math.abs(h-ref)<=1))return h
   }
 }
 

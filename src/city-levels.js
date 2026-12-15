@@ -234,6 +234,7 @@ export function publicFloors(tile){
     const s=walkSurface(f,true)
     if(hits(tile.box,s.box))floors.push({...s,kind})
   }
+  for(const f of tile.fs)if(f.polder?.kind==='bridge')push(f,f.tags.highway==='footway'?'footbridge':'viaduct')
   for(const f of tile.vertical){
     const {kind,u,half}=f.transit
     if(kind==='platform'||kind==='viaduct')push(f,kind)

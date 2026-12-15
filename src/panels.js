@@ -95,7 +95,7 @@ function journal(app,g){
 }
 function survey(a){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
-  const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro}=a
+  const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro,polder}=a
   const coastal={delta:'River mouth',branch:'Tidal distributary',lagoon:'Lagoon',marsh:'Salt marsh',
     levee:'Natural levee',dune:'Dune ridge',barrier:'Barrier island'}
   const fact=(k,v)=>v==null||v===''?'':row(k,'<b>'+esc(v)+'</b>')
@@ -106,6 +106,16 @@ function survey(a){
   return '<div class="survey"><div><h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Surface elevation',Number(t.elevation.toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    (polder?hr+'<h3>'+esc(polder.name)+' · Reclaimed land</h3>'+
+      fact('Place',polder.place||polder.kind)+
+      fact('Ring dyke',polder.crest.toFixed(1)+' m')+fact('Fields',polder.field.toFixed(1)+' m')+
+      fact('Drain water',polder.sump.toFixed(2)+' m')+
+      (polder.crop?fact('Crop',polder.crop.replaceAll('_',' ')+' · '+polder.hectares.toFixed(2)+' ha'):'')+
+      (polder.lift?fact('Drainage',polder.ditch+' → '+polder.pump)+fact('Lift to sea level',polder.lift.toFixed(2)+' m'):'')+
+      fact('Tidal canals','0 m · '+polder.bridges+' bridges')+
+      (polder.clearance?fact('Headroom over water',polder.clearance.toFixed(2)+' m'):'')+
+      fact('Waterbus W1',readableDistance(polder.circuit)+' circuit')+
+      '<p class="note">'+esc(polder.stops.join(' → '))+'</p>':'')+
     (hydro?hr+'<h3>'+esc(hydro.name)+' · Hydroelectric power</h3>'+
       fact('Place',hydro.place||hydro.kind)+
       fact('Reservoir',hydro.high.toFixed(1)+' m · '+(hydro.surface/10000).toFixed(1)+' ha')+
@@ -247,7 +257,7 @@ export function panel(app){
       break
     }
     case 'train':
-      tag='S1  /  On board';title=g.trainTrip.ticket.name
+      tag=g.trainTrip.ticket.ref+'  /  On board';title=g.trainTrip.ticket.name
       body='<p>Journey paused. Your platform checkpoint is safe until you arrive.</p>'+
         actions(button('board','Finish journey','arrow'),button('resume','Continue ride','arrow','primary'))
       break
@@ -280,8 +290,8 @@ export function panel(app){
           '<div class="segment">'+[duration(to),readableDistance(to.metres),to.kind==='Ferry'?'Foot passengers':to.stops+' stop'+(to.stops===1?'':'s')].join('  ·  ')+'</div>'+
           '<div class="station"><b>'+arr+'</b>'+esc(to.name)+'</div></div>'+
           '<p class="note">'+esc(issue||'Take your backpack with you. Your parked vehicle will stay here. Time passes during the journey.')+'</p>'+
-          actions(button('trip:back','All stops','back'),issue?'':to.kind==='Monorail'&&g.mode==='explore'?
-            button('board','Fast travel','arrow')+button('ride','Ride S1','arrow','primary'):
+          actions(button('trip:back','All stops','back'),issue?'':['Monorail','Waterbus'].includes(to.kind)&&g.mode==='explore'?
+            button('board','Fast travel','arrow')+button('ride','Ride '+esc(to.ref),'arrow','primary'):
             button('board','Board '+to.kind.toLowerCase(),'arrow','primary'))
       }else{
         const list=trips.map((t,i)=>'<button class="departure" data-do="trip:'+i+'"><span class="routeTag">'+esc(t.ref||kind)+'</span><span><strong>'+esc(t.name)+'</strong>'+

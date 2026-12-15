@@ -8,6 +8,16 @@ In **Halcyon**, open **N → Places → Infrastructure → Yorkhead Dam**. From 
 
 The [valley survey](../Elsewhere/src/hydropower.js) supplies the reservoir outline and datum, spillway, return channel and station road. The [dam](../src/hydropower.js) carries the player and vehicles above the reservoir. The penstocks supply the same number of generator units inside the hall. Gates, turbines and water levels are fixed. The site has its own local access road and may be isolated from the main road network.
 
+## Brierwood and the W1 waterbus
+
+In **Halcyon**, open **N → Places → Infrastructure** and find the Brierwood polder. Walk from the drainage mill along the dyke and descend to the fields. The surface is 4.3 m below sea level. Use **L** over a plot to see the crop, the ditch that drains it and the lift to the ship canal. The pump house has two machines downstairs and an office floor above.
+
+The canal quarter has 13 bridges. Follow a sloping approach to cross the water, or follow the towpath beneath the span. **M** shows footways, the bridge crossings and the dashed W1 route. Look for stepped gables, shared garden paths and eight moored houseboats. At **Fish Market**, walk up the gangway and across the towpath to the covered stalls.
+
+Stand under a blue landing sign and press **E**. W1 calls at **West Gate → Fish Market → South Basin → Weavers Steps → West Gate**. In Exploration, choose a destination and **Ride W1**. Switch between the chase and bow cameras with **V**, change playback speed with **R**, pause with **Esc** or complete the journey with **Space**. The game keeps your departure checkpoint until arrival. Fast travel uses the same destination, travel time and distance.
+
+The [atlas survey](../Elsewhere/docs/Infrastructure.md) supplies the complete canal network and elevations. Water levels are fixed. The field drains are connected geometrically to the outfall. The pumps and windmill are scenery. The [route tests](../tests/lowlands.test.mjs) check both sides of the bridge decks, the pier approaches, the moving boat and travel across the end of the circuit.
+
 ## Freight quays
 
 In **Halcyon**, press **N**, open **Places → Explore → Infrastructure** and choose **Millham Container Port**. Follow the marked walk to customs or travel to **Millham Trader** to see the berth from the crane apron. The local map shows the quay codes. **L** reports the berth's stock, cranes and freight connection. Each berth also has a supply crate beside its sign.
@@ -125,7 +135,7 @@ The [pursuit model](../src/floor-path.js) shares navigation across all infected 
 
 ## Transit
 
-The [departures worker](../src/transit.js) resolves a metro station from its street entrance, finds the actual line in Elsewhere's city network and measures distances along its polyline. Coastal and regional rail follow their generated links. A ferry is available only if a passenger route terminates at that exact terminal. Tickets use simulated journey times. Passenger travel advances time and loads the destination sector at the mapped platform, entrance or terminal. Boats are moored scenery. In Exploration, **Ride S1** also offers a continuous journey aboard the suspended train.
+The [departures worker](../src/transit.js) resolves a metro station from its street entrance, finds the actual line in Elsewhere's city network and measures distances along its polyline. Coastal and regional rail follow their generated links. Conventional ferries run between their mapped terminals. Tickets use simulated journey times. Passenger travel advances time and loads the destination sector at the mapped platform, entrance or terminal. Exploration offers continuous journeys on the suspended train with **Ride S1** and around the canal quarter with **Ride W1**.
 
 Try an [M2 street entrance](http://localhost:4173/#seed=Ember-Field&x=2114.5511822&y=15334.3021332&z=17), [regional platform](http://localhost:4173/#seed=Ember-Field&x=-61810.7529003&y=-120320.8400035&z=17) or [ferry terminal](http://localhost:4173/#seed=Ember-Field&x=212480.5938464&y=-146300.2535077&z=17). Use **E** to see departures. On the local map, cyan markers indicate the stations.
 

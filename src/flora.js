@@ -206,7 +206,7 @@ export function vegetation(tile,treesOnly=null){
   const occupied=[],layers=[],paths=[]
   for(const f of fs)if(f.kind==='area'&&hits(tile.box,f.box)){
     const t=f.tags
-    if(t.building||f.hydro||t.amenity==='parking'||t.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(t.surface)
+    if(t.building||f.hydro||f.polder&&f.polder.kind!=='dunes'||t.amenity==='parking'||t.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(t.surface)
       ||t.aeroway||water(t)||t.leisure==='pitch'||t['area:highway'])occupied.push(plantingArea(f,tile.box))
     else if(t.landuse||t.natural||t.leisure)layers.push(plantingArea(f,tile.box))
   }

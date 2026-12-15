@@ -1,3 +1,4 @@
+import {buildLowlands} from './lowlands.js'
 import {buildHydro} from './hydropower.js'
 import {karstMouth} from './karst.js'
 import {LabelAtlas,signWidth,signHeight} from './label-atlas.js'
@@ -72,13 +73,17 @@ export function mapRecords(fs,box){
   const items=[]
   for(const f of fs){
     // Keep the far bank when just the channel edge crosses a seam.
-    const clip=f.karst?.kind==='stream'||f.delta?.kind==='branch'?pad(box,width(f.tags)/2):box
+    const clip=f.karst?.kind==='stream'||f.delta?.kind==='branch'||f.polder&&f.tags.waterway?pad(box,width(f.tags)/2):box
     if(f.localDrive||!hits(clip,f.box))continue
     const t=f.tags
     const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
     if(f.structure&&!f.karst)entry.structure=f.structure
     if(f.karst)entry.karst=f.karst
     if(f.delta)entry.delta=f.delta
+    if(f.polder){
+      const {kind,centre,code,index}=f.polder
+      entry.polder={kind,centre,code,index}
+    }
     if(f.hydro){
       const {kind,c,centre}=f.hydro
       entry.hydro={kind,anchor:c||centre||f.centre||f.p[0]}
@@ -200,10 +205,11 @@ class Sector {
     buildPort(this,crop)
     buildUniversity(this)
     buildHydro(this)
+    buildLowlands(this)
     airfield(this)
     const box=pad(this.box,35)
     for(const f of this.fs){
-      if(f.delta||(f.port||f.hydro)&&!f.tags.building||!hits(box,f.box))continue
+      if(f.delta||(f.port||f.hydro||f.polder&&f.polder.kind!=='tree')&&!f.tags.building||!hits(box,f.box))continue
       if(f.karst){
         if(f.kind==='point')karstMouth(this,f)
         continue

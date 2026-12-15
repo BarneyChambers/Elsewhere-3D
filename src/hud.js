@@ -139,11 +139,11 @@ function helpKeys(g){
 export function drawHud(g,view,settings,metrics){
   if(g.trainTrip){
     const {ticket,state,rate,view:front,waiting}=g.trainTrip
-    const next=waiting?'Loading track':state.stopped?state.from.name:'Next · '+state.to.name
+    const next=waiting?'Loading route':state.stopped?state.from.name:'Next · '+state.to.name
     compass(g)
     for(const id of ['needs','context','prompts','directions','markers','ammoHud','loadNotice','messages','wheelLoad'])update(id,'')
-    update('objective','<b>S1   '+esc(ticket.name)+'</b><small>'+esc(next)+'</small>')
-    update('time',Math.round(state.speed*3.6)+' km/h<div class="tiny">'+rate+'× · '+(front?'Cab view':'Chase view')+'</div>')
+    update('objective','<b>'+esc(ticket.ref)+'   '+esc(ticket.name)+'</b><small>'+esc(next)+'</small>')
+    update('time',Math.round(state.speed*3.6)+' km/h<div class="tiny">'+rate+'× · '+(front?g.trainTrip.boat?'Bow view':'Cab view':'Chase view')+'</div>')
     update('hotbar','<div class="action"><kbd>V</kbd> Camera &nbsp; <kbd>R</kbd> Speed &nbsp; <kbd>Space</kbd> Finish journey</div>')
     update('hints','<div>Pause <kbd>Esc</kbd></div>')
     $('reticle').className='hide'
