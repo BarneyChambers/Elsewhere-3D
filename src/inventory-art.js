@@ -20,3 +20,7 @@ for(const [name,items] of Object.entries(sheets)){
   }
 }
 export const stamp=(id,fallback='pack')=>illustrations.get(id)||icon(fallback)
+
+for(const [i,id] of ['burst','falcon','comet','sword','grenade','book'].entries()){
+  illustrations.set(id,`<i aria-hidden="true" class="painted" style="background-image:var(--depot);background-size:300% 200%;background-position:${i%3*50}% ${i>=3?100:0}%"></i>`)
+}

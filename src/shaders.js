@@ -14,7 +14,7 @@ uniform float detailFade;
 uniform vec4 pools[6];
 uniform vec4 soles[12];
 uniform vec4 tyres[8],wakes[9];
-uniform vec4 beams;
+uniform vec4 beams,blastLight;
 uniform vec3 beamDirection;
 uniform mat4 lightMatrix;
 uniform sampler2D shadowDepth;
@@ -1199,6 +1199,13 @@ void main(){
      float ramp=cone*smoothstep(.0,1.45,range)*(1.-smoothstep(21.,38.,range));
      col+=albedo*vec3(1.,.923,.715)*ramp*(.57+.46*sat(dot(n,-beamDirection)))*(.59+.75*(1.-day));
    }
+ }
+ if(blastLight.w>.001){
+   vec3 v=blastLight.xyz-vp;
+   float rr=dot(v,v);
+   float glow=blastLight.w*(1.-smoothstep(6.,115.,rr))/(1.+rr*.17);
+   float bounce=.32+.68*sat(dot(n,v*inversesqrt(max(.001,rr))));
+   col+=vec3(1.,.437,.119)*glow*bounce*(albedo+.16);
  }
  if(lightOn>0.&&d<32.){
    vec3 v=lampOrigin-vp;

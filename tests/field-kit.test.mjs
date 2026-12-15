@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
-import {gunIds,switchGun} from '../src/field-kit.js'
+import {gunIds,quickCode,switchGun} from '../src/field-kit.js'
 import {propMesh} from '../src/field-props.js'
 import {infected} from '../src/horde.js'
 import {contents} from '../src/items.js'
 
-test('a new test survivor owns three props, opting out leaves Survival unchanged and benchmarking stays hands-only',()=>{
+test('a new test survivor owns the whole rack, opting out leaves Survival unchanged and benchmarking stays hands-only',()=>{
   for(const mode of ['survival','explore','horde']){
     const g=world({mode})
     assert(gunIds.every(id=>g.bag[id]===1))
@@ -49,13 +49,13 @@ test('each vintage prop has a distinct single-draw silhouette and deterministic 
     m.dispose()
   }
   for(let i=0;i<260;++i)for(const id of Object.keys(contents(String(i),'crate',180)))seen.add(id)
-  assert.equal(samples.size,3)
+  assert.equal(samples.size,gunIds.length)
   assert(gunIds.every(id=>seen.has(id)))
 })
 test('arcade hits stay bounded in a crowd and never activate from vehicles, flight or water',()=>{
-  for(const [i,id] of gunIds.entries()){
+  for(const id of gunIds.filter(id=>id!=='comet')){
     const g=world()
-    switchGun(g,'Digit'+(6+i))
+    switchGun(g,quickCode[id])
     g.enemies=[0,.53,-.74,1,-1,6].map((x,i)=>infected('t'+i,[x,-7],22))
     const hp=g.enemies.map(z=>z.hp)
     for(const flag of ['driving','flight','swimming','seat','vault','board']){

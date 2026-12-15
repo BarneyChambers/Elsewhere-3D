@@ -21,6 +21,7 @@ import {openAmount} from './interaction.js'
 import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
 import {Splinters,syncGlass} from './glazing.js'
+import {Plumes,blastKick} from './plumes.js'
 import {Gear} from './gear.js'
 import * as GLSL from './shaders.js'
 import {weatherUniforms,applyWeather,LampHalos,shelterMask} from './weather.js'
@@ -127,7 +128,7 @@ export class View {
       sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
       roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.roomDepth.depthTexture),
       lightMatrix:U(new M4()),shadowDepth:U(this.depth.depthTexture),shadowStep:U(new V2(1/2048,1/2048)),
-      beams:U(new V4()),beamDirection:U(new V3()),
+      beams:U(new V4()),beamDirection:U(new V3()),blastLight:U(new V4()),
       lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),quality:U(1),inPack:U(0),signs:U(null),drawLimit:U(230),
       inWater:U(0),actorDepth:U(this.bodyPass.depthTexture),actorColor:U(this.bodyPass.texture),reveal:U(new V3()),
       mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),
@@ -151,6 +152,7 @@ export class View {
     this.windowMat.side=THREE.DoubleSide
     this.windowMat.forceSinglePass=true
     this.splinters=new Splinters(this.scene)
+    this.plumes=new Plumes(this)
     this.depthMat=new THREE.ShaderMaterial({vertexShader:GLSL.vertex,fragmentShader:GLSL.shadowFragment,uniforms:this.uniforms,side:THREE.DoubleSide,colorWrite:false})
     this.effect=new THREE.Scene()
     this.ortho=new THREE.Camera()
@@ -577,7 +579,7 @@ export class View {
     const cam=this.cam
     this.pos(loc,smoothY+high*k+bob*(1-.714*front),cam.position)
     cam.rotation.set(-pitch,-h,response?.roll||0,'YXZ')
-    if(this.settings.motion)contactKick(g,cam)
+    if(this.settings.motion){contactKick(g,cam);blastKick(g,cam)}
     const zoom=g.equip.gun?Math.min(15,this.settings.fov*.264)+front*6:15
     cam.fov=g.photo?g.photo.fov:decay(cam.fov,this.settings.fov+(driving?6:g.speed>4?3:0)-zoom*focus,12,dt)
     const lensParams=this.screen.portraitLens.value
@@ -638,6 +640,7 @@ export class View {
     this.eyeView.sync(this,g,dt)
     this.gear.sync(this,g)
     this.props.update(this,g)
+    this.plumes.update(this,g)
     this.impact.update(this,g)
     this.atmosphere(g)
     this.traces.draw(this,g)

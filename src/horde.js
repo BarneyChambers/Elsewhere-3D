@@ -348,15 +348,15 @@ export class Horde{
       }
     }
   }
-  hurt(z,power,force=1,helper=null,melee=false){
+  hurt(z,power,force=1,helper=null,melee=false,blast=false){
     const g=this.g
     if(z.hp<=0)return
     z.hp-=power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0;z.press=null
     z.push=unit(sub(z.p,helper?.p||g.p))
     z.reaction=null
-    if(!melee)g.sound('hit',z.p,1,z.floorY)
+    if(!melee&&!blast)g.sound('hit',z.p,1,z.floorY)
     if(z.hp<=0){
-      if(!g.driving)g.sound('bodyFall',z.p,1,z.floorY,z)
+      if(!g.driving&&!blast)g.sound('bodyFall',z.p,1,z.floorY,z)
       z.deadTime=g.time;g.killed[z.id]=g.clock;if(helper){
         g.stats.assists=(g.stats.assists||0)+1
         g.message(helper.name+' downed an infected',1.37)
@@ -364,7 +364,7 @@ export class Horde{
         g.stats.kills++
         if(g.driving)g.train('drive',.5)
         else if(melee)g.train('fight',2)
-        g.message('Infected down',1.37)
+        if(!blast)g.message('Infected down',1.37)
       }
     }
   }
@@ -372,7 +372,7 @@ export class Horde{
   // survivor need a clear view, even at a doorway with the shoulder offset.
   shoot(){
     const g=this.g,id=g.equip.gun,style=guns[id]
-    if(!style||!spendField(g))return
+    if(!style||id==='comet'&&g.effects.full||!spendField(g))return
     g.cooldown=style.period;g.yaw=g.camYaw
     const height=g.y+(g.crouch?.97:1.37)
     const aim=g.aim||{p:g.p,y:height,axis:[Math.sin(g.camYaw),0,-Math.cos(g.camYaw)]}
@@ -384,6 +384,12 @@ export class Horde{
     depth*=world.project(origin,aim.y,at(depth),aim.y+ay*depth,.026)
     for(let d=.48;d<depth;d+=.48){
       if(world.height(at(d))>aim.y+d*ay){depth=d;break}
+    }
+    if(id==='comet'){
+      g.effects.launch(g,{p:at(depth),y:aim.y+ay*depth},height)
+      g.shotFX={time:g.time,point:{p:at(depth),y:aim.y+ay*depth},hit:false,id,focused:g.focus}
+      g.sound(id);this.hear(g.p,62,1.18)
+      return
     }
     const target=z=>({p:z.p.slice(),y:(z.floorY??world.height(z.p))+1.12*z.scale})
     const canReach=(from,to)=>world.project(from.p,from.y,to.p,to.y,.031)>.994

@@ -222,6 +222,10 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 .slot.active{border-color:var(--warm);color:var(--warm);background:#413022a8}
 .slot b,.slot em{position:absolute;font:var(--mono);font-size:10px;color:var(--paper)}
 .slot b{top:2px;left:5px}.slot em{bottom:1px;right:4px}
+#hotbar.expanded .slot{width:clamp(31px,3.02vw,57px)}
+#hotbar.expanded{gap:3px}
+@media(max-width:1220px){#hotbar.expanded .supplyKey{display:none}}
+@media(max-width:660px){#hotbar.expanded .fieldItem:not(.active){display:none}}
 #hints{display:grid;gap:6px;font-size:16px;text-align:right;letter-spacing:.02em}
 #hints kbd{margin-left:7px}
 #needs{display:flex;gap:14px;align-items:end}

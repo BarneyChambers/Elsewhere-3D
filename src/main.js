@@ -1,5 +1,5 @@
 import {showPackStage} from './pack-stage.js'
-import {switchGun} from './field-kit.js'
+import {handKey,switchGun} from './field-kit.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField} from './field-state.js'
 import {Fitting} from './fitting.js'
 import {Photo} from './photo.js'
@@ -554,7 +554,7 @@ class App{
         if(this.panelId==='pack'&&!e.repeat&&!e.altKey&&!e.metaKey&&!e.ctrlKey){
           if(key==='KeyF')$('panel').querySelector('[data-inv="all"]')?.click()
           if(key==='KeyB'||key==='KeyJ'){this.show(key==='KeyB'?'craft':'journal');return}
-          if(key==='KeyX'||/^Digit[6-8]$/.test(key)){switchGun(g,key);this.packChanged=true;panel(this);return}
+          if(handKey(key)){switchGun(g,key);this.packChanged=true;panel(this);return}
         }
         if(this.panelId==='loot'&&key==='Tab'){e.preventDefault();if(!e.repeat)this.show('pack');return}
         if(key==='KeyO'&&this.panelId==='loot'&&this.data?.vehicle){this.close();return}
@@ -612,14 +612,17 @@ class App{
       if(key==='KeyF'||key==='Digit5')g.toggleLight()
       if(key==='KeyQ')g.signal()
       if(key==='KeyO')g.boot()
-      if(key==='KeyG')g.use('lure')
+      if(key==='KeyG'){
+        if(e.shiftKey)g.use('lure')
+        else g.effects.throw(g)
+      }
       if(key==='KeyT')this.input.tap=true
-      if(key==='KeyX'||/^Digit[6-8]$/.test(key))switchGun(g,key)
+      if(handKey(key))switchGun(g,key)
       if(key==='KeyR'){
         if(g.equip.gun&&!e.shiftKey&&!g.driving)reloadField(g)
         else g.use(g.bag.bandage?'bandage':g.bag.wrap?'wrap':'kit')
       }
-      if(/^Digit[1-4]$/.test(key))g.use(hotkeys[+key.slice(-1)-1])
+      if(/^Digit[1-4]$/.test(key)){g.use(hotkeys[+key.slice(-1)-1]);g.quickUntil=g.time+2.5}
       if(key==='KeyL')this.cmd('inspect').catch(e=>this.error(e))
       if(key==='KeyH')$('hud').hidden=!$('hud').hidden
       if(key==='KeyP'){this.settings.fps=!this.settings.fps;write(optionKey,this.settings)}

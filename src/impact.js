@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {clamp} from './geo.js'
 
-const force={jab:.74,cross:1,hook:1.27,counter:1.41,shove:.89,guard:.73,parry:1.12}
+const force={jab:.74,cross:1,hook:1.27,counter:1.41,shove:.89,guard:.73,parry:1.12,rising:1.18,return:1.24,turn:1.49,riposte:1.47}
 const defense=e=>e.kind==='guard'||e.kind==='parry'
-const strength=e=>force[e.kind]*(e.down?1.14:1)
+const strength=e=>(force[e.kind]??1)*(e.down?1.14:1)
 
 // A short, damped lens response with no writes to yaw, aim or input state.
 // A miss, a paused photo and the reduced-motion option have no impulse.

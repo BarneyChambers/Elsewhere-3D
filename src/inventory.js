@@ -1,8 +1,8 @@
 import {esc,icon} from './icons.js'
 import {stamp} from './inventory-art.js'
 import {items,weight} from './items.js'
-import {gunIds} from './field-kit.js'
-import {fits,packing,placeStack,slotBonus,shoulder,stackSize,storedCount} from './packing.js'
+import {rack,equipped,quickLabel} from './field-kit.js'
+import {fits,packing,placeStack,slotBonus,shoulder,stackSize,storedCount,onRack} from './packing.js'
 import {canWear,collectNearby,takeNearby,vicinity} from './vicinity.js'
 import {showPackStage} from './pack-stage.js'
 
@@ -15,7 +15,7 @@ const clickable=(text,code,label=text,style='')=>`<button class="invButton ${sty
 const amount=n=>n>1?' × '+n:''
 function gear(g,selection){
   return equipSlots.map(slot=>{
-    const id=g.equip[slot]
+    const id=slot==='gun'?equipped(g):g.equip[slot]
     const filled=!!(id&&g.bag[id]&&items[id])
     const name=filled?items[id].name:'Empty'
     const label=titleOf[slot]
@@ -64,10 +64,13 @@ function slots(g,selection,groups){
         </button>`
       }).join('')}</div></section>`
   }).join('')
-  return grids+`<section><div class="invSub"><strong>Shoulders</strong><small>${shoulder.filter(k=>g.bag[k]).length} / 2</small></div>
-    <div class="shoulders">${shoulder.map(id=>g.bag[id]?
-      `<button class="shoulderSlot${flag(id===selection,'selected')}${flag(g.equip.gun===id,'worn')}" data-inv="pick:${id}" data-held="${id}" draggable="false">
-      ${stamp(id)}<span>${items[id].name}</span><kbd>${gunIds.indexOf(id)+6}</kbd></button>`:'<div class="shoulderSlot empty">Empty</div>').join('')}</div></section>`
+  function section(title,ids,test=false){
+    return `<section><div class="invSub"><strong>${title}</strong><small>${test?'No pocket space used':ids.filter(k=>g.bag[k]).length+' / '+ids.length}</small></div>
+    <div class="shoulders">${ids.map(id=>g.bag[id]?
+      `<button class="shoulderSlot${flag(id===selection,'selected')}${flag(equipped(g)===id,'worn')}" data-inv="pick:${id}" data-held="${id}" draggable="false">
+      ${stamp(id)}<span>${items[id].name}${test?amount(onRack(id,g.bag,true)):''}</span><kbd>${quickLabel(id)}</kbd></button>`:'<div class="shoulderSlot empty">Empty</div>').join('')}</div></section>`
+  }
+  return grids+section('Shoulders',shoulder)+(g.testKit?section('Playtest rack',Object.keys(rack),true):'')
 }
 function detail(g,id){
   const i=items[id]
@@ -239,7 +242,7 @@ export function inventory(app){
       if(target.zone==='wear'&&items[held]?.slot&&g.equip[items[held].slot]!==held)perform('use:'+held)
       if(target.zone==='pack'){
         const slot=items[held]?.slot
-        if(slot&&g.equip[slot]===held&&storedCount(held,g.bag,g.equip)===0)perform('use:'+held)
+        if(slot&&g.equip[slot]===held&&storedCount(held,g.bag,g.equip,g.testKit)===0)perform('use:'+held)
         else{
           if(placeStack(g,held,cell,source)){app.packChanged=true;g.sound('moveItem')}
           app.selected=held;inventory(app)

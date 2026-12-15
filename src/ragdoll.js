@@ -116,11 +116,22 @@ export class Ragdoll{
     this.ground=new Float64Array(parts.length)
     this.walls=[];this.sample=[0,0]
     this.age=this.elapsed=this.quiet=this.rev=0
-    this.carId=car.id
+    this.carId=car?.id
     this.sleeping=false
     this.speed=hit.speed
     this.side=hit.side
     this.movingFor=1.19+Math.min(1.14,this.speed*.104)
+    if(hit.wave){
+      // Radial impacts move the torso first and tumble each rig about a
+      // different axis. No moving car shell participates in this impulse.
+      const [x,z]=hit.wave,spin=hit.side*(.66+(this.seed%43)/43)
+      this.velocity=this.joints.map((p,i)=>{
+        const rise=clamp((p.y-floor-.09)/1.38),k=hit.speed*(.39+rise*.73)
+        const curl=spin*(rise-.28)*1.5
+        return new V(x*k+z*curl,1.11+hit.speed*.39+Math.sin(i*4.16)*.62,z*k-x*curl)
+      })
+      return
+    }
     // The lower body receives the first impulse. Arms, head and shoulders
     // lag and rotate over the contact rather than translating as one mesh.
     const direction=(hit.front?car.front:car.side).clone().multiplyScalar(hit.sign)

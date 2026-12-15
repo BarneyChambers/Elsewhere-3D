@@ -74,7 +74,7 @@ export class EyeView {
     v[10]=v[10]*.29+.71;v[14]*=.29
 
     const {axis,p,y}=g.aim
-    const bound=g.space.cast(p,y,add(p,[axis[0],axis[2]],1.03),y+axis[1]*1.03,.059)
+    const bound=g.space.project(p,y,add(p,[axis[0],axis[2]],1.03),y+axis[1]*1.03,.059)
     this.obstructed=decay(this.obstructed,clamp((.88-bound)/.56),18,dt)
     const enter=clamp((1-view.eyeBlend)*1.74)
     const lower=Math.max(this.obstructed,g.firstPerson?enter:g.focus?.34:.84)
@@ -90,11 +90,12 @@ export class EyeView {
     const depth=small?.49:.509
     // This offset is composed in camera space before the anatomical pose
     // is remapped. A walk, a quick turn and the refill arc can all overlap.
-    prop.position.set((small?.009:.047)+x+.078*lower+.063*r.turn,
-      (small?-.118:-.141)+yBob+.034*kick-.074*lower+.017*r.lower-.017*r.bounce,
+    const bulky=id==='comet'
+    prop.position.set((small?.009:bulky?.171:.047)+x+.078*lower+.063*r.turn,
+      (small?-.118:bulky?-.186:-.141)+yBob+.034*kick-.074*lower+.017*r.lower-.017*r.bounce,
       -depth+.061*kick+.042*lower+.031*r.turn)
     prop.rotation.set((small?-.056:-.075)-(small?.242:.157)*kick+.243*lower-.131*r.lower-.081*r.bounce,
-      Math.PI+(small?.048:.077)+x*.51+.341*lower+.56*r.turn-lean,.024+.466*r.turn-.077*lower+lean,'YXZ')
+      Math.PI+(small?.048:bulky?.203:.077)+x*.51+.341*lower+.56*r.turn-lean,.024+.466*r.turn-.077*lower+lean,'YXZ')
     prop.position.applyQuaternion(cam.quaternion).add(cam.position)
     prop.quaternion.premultiply(cam.quaternion)
     prop.updateMatrix()

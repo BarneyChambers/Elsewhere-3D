@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {advance,world,input} from './fixture.mjs'
-import {gunIds,guns,switchGun} from '../src/field-kit.js'
+import {gunIds,guns,quickCode,switchGun} from '../src/field-kit.js'
 import {holdFocus,holdThreshold,liftFocus,pressFocus,releaseFocus,reloadField,reserve,updateField} from '../src/field-state.js'
 import {recoil,reloadMotion} from '../src/field-motion.js'
 
 function equip(id='courier'){
   const g=world({mode:'explore'})
-  switchGun(g,'Digit'+(6+gunIds.indexOf(id)))
+  switchGun(g,quickCode[id])
   return g
 }
 function checkCounts(g){

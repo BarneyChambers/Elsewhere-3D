@@ -26,8 +26,8 @@ const displayBag=(bag,code)=>Object.keys(bag).filter(k=>items[k]).map(k=>
   `<button class="item" data-do="${code}:${k}">${stamp(k)}<span>${esc(items[k].name)}</span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>`).join('')||'<p class="note">Empty</p>'
 const guideEntries=[
  ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Sprint','Shift'],['Crouch','C'],['Jump, vault or climb a vehicle','Space'],['Interact / enter car','E'],
- ['Attack','Click / T'],['Chain strikes','Tap or hold T'],['Shove','Shift + click / Middle'],['Guard / focus','Right mouse / Y'],['Dodge while guarding','Direction + Space'],['Dodge','Double-tap direction'],['Hands / last gun','X'],['Courier / Warden / Grouse','6 / 7 / 8'],['Change shoulder','V'],['Torch / headlights','F'],['Call out / horn','Q'],['Vehicle boot','O'],
- ['First person on / off','Tap right mouse / Y'],['Shoulder aim','Hold right mouse / Y'],['Reload','R'],['Use lure','G'],['Bandage','Shift + R / 3'],['Quick use','1 – 5'],['Vicinity and inventory','Tab / I'],['Craft / build','B'],['Journal','J'],
+ ['Attack','Click / T'],['Chain strikes','Tap or hold T'],['Shove','Shift + click / Middle'],['Guard / focus','Right mouse / Y'],['Dodge while guarding','Direction + Space'],['Dodge','Double-tap direction'],['Hands / last item','X'],['Courier / Warden / Grouse','6 / 7 / 8'],['Kestrel / Falcon','9 / 0'],['Comet / Sword','− / ='],['Throw grenade','G'],['Change shoulder','V'],['Torch / headlights','F'],['Call out / horn','Q'],['Vehicle boot','O'],
+ ['First person on / off','Tap right mouse / Y'],['Shoulder aim','Hold right mouse / Y'],['Reload','R'],['Use lure','4 / Shift G'],['Bandage','Shift + R / 3'],['Quick use','1 – 5'],['Vicinity and inventory','Tab / I'],['Craft / build','B'],['Journal','J'],
  ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Noclip / land','U'],['Fly up / down','Space / C'],['Fly fast / slow','Shift / Z'],['Flight speed','Scroll or + / −'],['Level flight','R'],['Return to takeoff','Home'],['Copy flight link','V'],['Toggle HUD','H'],['Show FPS','P'],['Brake','Space in car']
 ]
 export function settingsContent(s){
@@ -117,7 +117,7 @@ export function panel(app){
         ${hr}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
         <p class="note" id="spawnNote">${app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+app.point.map(n=>n.toFixed(1)).join(', ')+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start on a random street in a settlement generated from this seed.'}</p>
-        <label class="testKit"><input id="testKit" type="checkbox" ${app.testKit?'checked':''}> Start with all three guns <span>Playtest</span></label>
+        <label class="testKit"><input id="testKit" type="checkbox" ${app.testKit?'checked':''}> Start with the full combat kit <span>Playtest</span></label>
         ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':'Each survivor has a separate autosave under Saved games.')+'</p>':''}
         ${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}</div></div>`
       break
@@ -131,6 +131,7 @@ export function panel(app){
       title='Field guide';size='wide'
       body=`<p style="margin-bottom:12px">Find the marked supplies, take a fuse and a battery to the mast and keep the signal alive. Infected follow sight and sound. Break their line of sight or throw a lure to slip away.</p>
         <p style="margin-bottom:12px">With empty hands, face the infected and raise your guard just before contact. Strike when the counter prompt appears. A shove makes space at the cost of stamina.</p>
+        <p style="margin-bottom:12px">The playtest rack is below your pockets in Tab. Use 9, 0, minus and equals to switch gear. G throws an Orchard grenade. An explosion can hurt you and nearby infected. Use 4 for a noise lure.</p>
         <p style="margin-bottom:12px">While equipped, tap the right mouse button or Y to enter or leave first person. Hold instead to aim over a shoulder. The pouch total includes every ready slot. R refills the current slot from the spare pool. Sprinting, dodging or switching gear interrupts the refill.</p>
         <div class="guide">${guideEntries.map(([name,key])=>row(name,`<kbd>${key}</kbd>`)).join('')}</div>${hr}
         <p class="note">Search wrecks with E. Stop beside or inside a working car and press O to store supplies, refuel or use a vehicle repair kit. Loot matches the building, so look for food at cafés and medicine at pharmacies. Use camp items from your backpack to place them in front of you. Rest in a bed when the area is quiet.</p>

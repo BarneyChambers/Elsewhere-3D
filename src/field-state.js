@@ -1,13 +1,18 @@
-import {guns,gunIds} from './field-kit.js'
+import {guns,gunIds,quickLabel} from './field-kit.js'
 import {clamp} from './geo.js'
 
-// The pouch owns every unit, including the ones assigned to the three
+// The pouch owns every unit, including the ones assigned to the
 // quick slots. This keeps the existing weight, transfers, old saves and
 // stack counts consistent without a second copy of any item.
-export function restoreLoads(g,saved){
+export function restoreLoads(g,saved,expanded=false){
   g.loaded={}
   const defaults=Object.fromEntries(gunIds.map(id=>[id,guns[id].size]))
   reconcileLoads(g,saved===undefined?defaults:saved)
+  // Migrating the playtest kit may assign spare units to new slots only.
+  // Prior allocations and the inventory total belong to the existing save.
+  if(expanded&&saved)for(const id of gunIds){
+    if(g.bag[id]&&!Object.hasOwn(saved,id))g.loaded[id]=Math.min(defaults[id],reserve(g))
+  }
 }
 function allocation(g,id,available,previous){
   if(!g.bag[id])return 0
@@ -29,7 +34,7 @@ export function reconcileLoads(g,previous=g.loaded){
   return available
 }
 export const reserve=g=>Math.max(0,(g.bag.ammo||0)-gunIds.reduce((sum,id)=>sum+(g.loaded?.[id]||0),0))
-export const heldProp=g=>!!g.equip.gun&&!g.dead&&!g.flight&&!g.driving&&!g.board&&!g.swimming&&!g.vault&&!g.seat&&!g.evading&&!g.attack
+export const heldProp=g=>!!g.equip.gun&&!g.dead&&!g.flight&&!g.driving&&!g.board&&!g.swimming&&!g.vault&&!g.seat&&!g.evading&&!g.attack&&!g.effects?.toss
 export const fieldReady=g=>heldProp(g)&&!!g.bag[g.equip.gun]&&!g.interaction&&!g.climbing&&!g.air&&g.stagger<=0&&!(g.handBusy>g.time)
 export const holdThreshold=192
 
@@ -81,8 +86,8 @@ function empty(g,text){
   g.sound('empty');g.message(text,1.45)
 }
 function noReserve(g){
-  const alternate=gunIds.findIndex(id=>id!==g.equip.gun&&g.loaded[id]>0)
-  return alternate<0?'Out of ammo':'No spare ammo · switch with '+(6+alternate)
+  const alternate=gunIds.find(id=>id!==g.equip.gun&&g.loaded[id]>0)
+  return !alternate?'Out of ammo':'No spare ammo · switch with '+quickLabel(alternate)
 }
 export function reloadField(g){
   const id=g.equip.gun,style=guns[id]

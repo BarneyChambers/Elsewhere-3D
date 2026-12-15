@@ -110,7 +110,9 @@ for(const id of gunIds){
   const {name,mass,note}=guns[id]
   item(id,name,'Equipment',mass,'bolt',{slot:'gun',note})
 }
-item('ammo','Ammo pouch','Supplies',.009,'pack',{note:'A shared reserve for all three guns. The number in your pack shows how much is left.'})
+item('ammo','Ammo pouch','Supplies',.009,'pack',{note:'A shared reserve for ranged equipment. Your pack total includes the units already loaded.'})
+item('sword','Wayfarer sword','Equipment',.92,'bolt',{slot:'blade',note:'A chipped cavalry sword with a red silk knot. Chain sweeping cuts, guard and counter. Each swing costs stamina.'})
+item('grenade','Orchard grenade','Supplies',.19,'lure',{note:'A battered green souvenir from the orchard depot. Press G in play to throw one. It bounces, then explodes. Keep clear.'})
 const pools={
   woodland:'wood wood wood herbs thread worms seed',
   crops:'greens greens seed worms',berry:'berries berries herbs seed',
@@ -148,6 +150,9 @@ export function contents(id,kind,seed,skill=0){
     if(kind!=='infected'&&r()<.19)change(bag,gunIds[hash(id,seed+327)%gunIds.length],1)
     change(bag,'ammo',kind==='infected'?r.int(1,4):r.int(4,13))
   }
+  const extra=random(hash(id+'/depot',seed))
+  if(['crate','tools','parts','car'].includes(kind)&&extra()<(kind==='crate'?.22:.083))change(bag,'grenade',extra.int(1,3))
+  if(['tools','crate','home','bag'].includes(kind)&&extra()<(kind==='tools'?.103:.031))change(bag,'sword',1)
   return bag
 }
 

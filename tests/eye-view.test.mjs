@@ -5,7 +5,7 @@ import {Mesh,Object3D,PerspectiveCamera,ShaderMaterial,Vector2,Vector3 as V,Vect
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {world,input} from './fixture.mjs'
 import {View} from '../src/renderer.js'
-import {gunIds,guns,switchGun} from '../src/field-kit.js'
+import {gunIds,guns,quickCode,switchGun} from '../src/field-kit.js'
 import {pressFocus,liftFocus,reloadField,releaseFocus} from '../src/field-state.js'
 import {EyeView} from '../src/eye-view.js'
 import {outfits,Survivor} from '../src/survivor.js'
@@ -72,9 +72,9 @@ test('eye and shoulder move on distinct unobstructed camera paths without changi
   assert(start.distanceTo(v.cam.position)<.002)
 })
 test('every camera sees a prompt kick and a full recovery that preserves concurrent look input',()=>{
-  for(const type of ['free','shoulder','eye'])for(const [i,id] of gunIds.entries()){
+  for(const type of ['free','shoulder','eye'])for(const id of gunIds){
     const g=world({mode:'explore'}),v=fixture()
-    switchGun(g,'Digit'+(6+i))
+    switchGun(g,quickCode[id])
     if(type==='eye')tap(g)
     if(type==='shoulder')pressFocus(g,'mouse',0)
     cam(v,g)
@@ -130,10 +130,10 @@ for(const outfit of Object.keys(outfits)){
   test(outfit+' projects the original sleeves and held prop through the eye pose, arc and origin shift',async()=>{
     const player=await load(outfit)
     const v=fixture(player),e=v.eyeView
-    for(const [i,id] of gunIds.entries()){
+    for(const id of gunIds){
       const g=world({mode:'explore',outfit})
       player.reset()
-      switchGun(g,'Digit'+(6+i))
+      switchGun(g,quickCode[id])
       tap(g);render(v,g,45)
       assert(e.active&&!player.root.visible)
       assert.equal(e.arms.skeleton,player.mesh.skeleton)
@@ -142,7 +142,8 @@ for(const outfit of Object.keys(outfits)){
       const box=armBounds(e)
       assert(box.count>90&&box.top<.04,JSON.stringify({id,...box}))
       const tip=new V(0,.06,id==='courier'?.14:id==='warden'?.606:.5).applyMatrix4(e.prop.matrixWorld).project(e.cam)
-      assert(Math.abs(tip.x)<.04&&tip.y>-.2&&tip.y<.02,JSON.stringify({id,tip}))
+      // The larger Comet sits off the shoulder to leave the target visible.
+      assert(Math.abs(tip.x)<(id==='comet'?.19:.04)&&tip.y>-.2&&tip.y<.02,JSON.stringify({id,tip}))
       const hand=e.prop.position.clone().project(e.cam)
       g.horde.shoot();render(v,g,4)
       const kicked=e.prop.position.clone().project(e.cam)

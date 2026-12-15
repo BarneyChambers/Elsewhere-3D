@@ -227,6 +227,26 @@ export class Survivor{
       overlay(name,smooth(f*6)*smooth((1-f)*3)*(1-.62*this.move),f)
       if(f>=1)this.motion=null
     }
+    const toss=g.effects?.toss,cut=g.melee?.active
+    const blade=g.equip.blade&&!toss&&!seated&&!g.interaction&&!g.vault&&!g.swimming&&!g.air&&!g.evading&&
+      !g.driving&&!g.board&&!g.dead&&!this.motion&&cut?.kind!=='shove'
+    this.blade=!!blade
+    // Keep the pose on the same fractional key as the simulated impact.
+    // Frames spent in contact hold must not run on into the recovery clip.
+    if(toss){
+      const u=toss.progress
+      overlay('OverhandThrow',smooth(u*6)*smooth((1-u)*4),u<.427?.265*u/.427:.265+.735*(u-.427)/.573)
+    }else if(blade&&cut?.move.clip){
+      const {clip,peak,hit,end}=cut.move
+      const wind=clamp(cut.age/hit),recover=clamp((cut.age-hit)/(end-hit))
+      const t=wind<1?wind*peak:peak+(1-peak)*recover*(clip==='C'?1:1.94)
+      const weight=smooth(wind*3.72)*smooth((1-recover)*4.5)
+      const name='Sword_Regular_'+clip
+      overlay(t>=1&&clip!=='C'?name+'_Rec':name,weight,t>=1&&clip!=='C'?t-1:t)
+    }else if(blade){
+      if(g.focus)overlay('Sword_Block',.96-this.move*.49,.23+Math.sin(t*1.7)*.105)
+      else overlay('Sword_Idle',.85*(1-this.move),mod(t/1.67))
+    }
     if(seated){
       const {phase,time}=g.seat
       if(phase==='enter')overlay('Sitting_Enter',smooth(time/.185),time)
@@ -289,7 +309,7 @@ export class Survivor{
       this.driver.fit(this,g,dt)
       return
     }
-    const carrying=this.fieldPose.layer(this,g,dt)
+    const carrying=this.fieldPose.layer(this,g,dt)||toss||blade
     // Small grounded offsets, reactive torso and gaze. Actions remain on the
     // same skeleton, so changing direction never swaps out a rendered model.
     this.grip.enabled=false;this.gripWeight.value=0
@@ -373,12 +393,14 @@ export class Survivor{
     }
     seatedPose(g,this)
     this.swing.relax(this,this.relaxed)
-    this.fight.fit(this,g)
+    if(toss||blade)this.fight.reset()
+    else this.fight.fit(this,g)
     this.feet.step(g,this,dt)
     const arms=ready?(1-this.talk)*(1-this.fold)*(1-this.brace)*(1-this.fieldPose.blend)*(1-this.crouch):0
     this.swing.fit(this,arms,dt)
     this.fight.hands(this,g)
     this.fieldPose.fit(this,g)
+    if(blade||toss)this.bend.y=blade||!toss.released?.94:.08
     if(g.vault)braceLedge(this,g)
     if(g.interaction?.weight>.0001&&!active&&!carrying)this.grip.touch(this,g)
     if(this.motion?.name==='Consume'&&!active&&!carrying){

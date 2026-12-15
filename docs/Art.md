@@ -242,7 +242,9 @@ OpenAI ImageGen supplied the original one-sheet, title lettering, illustrated in
 
 ## Field kit
 
-The three fictional gun props in [field-props.js](../src/field-props.js) are original solid silhouettes. [FieldPose](../src/field-pose.js) blends three retargeted upper-body clips from the same Quaternius pack credited above with the survivor’s leg motion and fits the animated palms. [Gameplay photo](screens/field-kit.jpg)
+The fictional equipment models in [field-props.js](../src/field-props.js) are original solid silhouettes. [FieldPose](../src/field-pose.js) blends three retargeted upper-body clips from the same Quaternius pack credited above with the survivor’s leg motion and fits the animated palms. [Gameplay photo](screens/field-kit.jpg)
+
+The [depot icon sheet](../assets/depot.webp) is original generated art for the expanded playtest rack. Its two rows contain the Kestrel, Falcon, Comet, Wayfarer, Orchard and a clothbound book. The sword and throw motion comes from the retargeted Quaternius animations. [Plumes](../src/plumes.js) draws the transient flash, embers and smoke as a bounded batch of camera-facing particles.
 
 The prompt for [field.webp](../assets/field.webp) was
 

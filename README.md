@@ -44,6 +44,10 @@ Start [next to two travel cases](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3
 
 New survivors get 12 pocket slots and a 17 kg initial limit. The optional test kit leaves three slots free in Survival. Wear the canvas satchel straight from Vicinity to gain six slots, even when every pocket is full. Cargo trousers, a field jacket and an expedition pack together bring the total to 54 slots. Horde starts with a vest. Exploration leaves camping supplies near the starting point.
 
+In Tab, scroll below the pockets to reach the playtest rack. It holds the five additional test items separately. With the test kit off, the same items can turn up in ordinary supplies and use regular inventory space. Older test saves gain the rack once. Discarded items stay discarded on reload.
+
+Shots pass through windows in both directions. Glass breaks once, and the openings stay broken after leaving the area or reloading a save. Walls, sills and wooden planks provide cover. Infected pressed against the wall reach and batter at openings, then look for a door. An explosion can also hurt the survivor. The game tracks released objects across saves, including ones still in flight.
+
 Drag between a nearby source, worn gear and pockets. Drag to the bottom of Vicinity to drop an item. Select a stack for details, or right-click to use it. Storage pieces can only come off when the remaining load fits. Older saves retain excess items in an overflow section.
 
 ## Travelling together
@@ -68,9 +72,12 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | Right mouse or Y, V | Tap to toggle first person with a ranged item, hold for shoulder view or guard with empty hands, V changes shoulders |
 | E, F in a container | Interact, take all |
 | Left mouse or T | Attack |
-| 6, 7, 8 · X | Courier, Warden, Grouse · return to hands or last selection |
+| 6, 7, 8 | Courier, Warden, Grouse |
+| 9, 0 | Kestrel SMG, Falcon assault rifle |
+| −, =, G | Comet rocket launcher, Wayfarer sword, throw one Orchard grenade |
+| X | Empty hands or last selection |
 | R, Shift+R or 3 | Reload the equipped item, dress a wound |
-| F, Q, G | Torch, call out, use lure |
+| F, Q, Shift+G | Torch, call out, use lure |
 | 1 to 5 | Water, beans, bandage, lure, torch |
 | Tab or I, B, J | Vicinity and inventory, crafting and construction, journal |
 | M, N, L | Local map and route planning, full Elsewhere atlas, location details |

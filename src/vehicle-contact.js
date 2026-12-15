@@ -90,6 +90,17 @@ export class VehicleHull{
 }
 
 export class VehicleContacts{
+  scatter(g,z,wave,speed,side){
+    const floor=z.floorY??g.space.height(z.p)
+    // The vehicle solver follows terrain. Interior storeys have separate
+    // floor constraints, so keep their existing animated falls.
+    if(z.ragdoll||z.vault||z.support||z.flight||z.descent||Math.abs(g.space.height(z.p)-floor)>.31)return false
+    const body=new Ragdoll(z,floor,this.palette?.capture(z),null,{wave,speed,side})
+    Object.defineProperty(z,'ragdoll',{value:body,writable:true,configurable:true})
+    z.speed=z.stagger=z.stuck=0;z.wait=.79;z.reaction=null
+    delete z.floorY
+    return true
+  }
   begin(g,dt){
     const v=g.vehicles[g.driving]
     this.car=v?new VehicleHull(v,this.car,dt):null

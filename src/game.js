@@ -3,6 +3,7 @@ import {grantKit,upgradeKit} from './field-kit.js'
 import {cancelField,restoreLoads,updateField} from './field-state.js'
 import {fly,eye} from './flight.js'
 import {Melee} from './combat.js'
+import {Effects} from './effects.js'
 import {arriveTogether,canTalk,companionGoal,findCompany,together} from './company.js'
 import {updatePartner} from './partner.js'
 import {RUN_SPEED,WALK_SPEED,mobility,exert} from './pace.js'
@@ -33,6 +34,7 @@ export class Game extends Survival{
     this.seed=start.seed;this.nonce=nonce;this.seedInt=hash(this.seed);this.mode=mode
     this.outfit=saved?.outfit||outfit
     this.testKit=!saved&&!benchmark&&testKit
+    this.kitRevision=saved?.kitRevision||0
     this.town=start.town;this.centre=start.centre;this.street=start.street||''
     this.p=start.p.slice();this.yaw=this.camYaw=start.yaw;this.pitch=.147
     this.skyYaw=start.yaw-.39;this.shoulder=1;this.y=0
@@ -46,6 +48,7 @@ export class Game extends Survival{
     this.deathTime=0
     this.brokenPanes=saved?.brokenPanes||{}
     this.glassVersion=Object.keys(this.brokenPanes).length
+    this.effects=new Effects(saved?.flying)
     this.shards=[]
     this.saveClock=0;this.vehicles={};this.doorDamage={};this.doorTimers={};this.marker=null
     this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
@@ -69,7 +72,7 @@ export class Game extends Survival{
       this.clock=460+Math.floor(roll(this.seedInt,nonce)*66)
       seedClimate(this)
     }
-    restoreLoads(this,saved?.loaded)
+    restoreLoads(this,saved?.loaded,!!saved&&this.testKit&&!(saved.kitRevision>=2))
     cancelField(this)
   }
   integrate(d){
@@ -167,7 +170,9 @@ export class Game extends Survival{
     const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies,outfit:this.outfit}
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
     state.loaded={...this.loaded}
+    if(this.kitRevision)state.kitRevision=this.kitRevision
     if(this.glassVersion)state.brokenPanes={...this.brokenPanes}
+    if(this.effects.flying.length)state.flying=this.effects.snapshot()
     const home=this.space.room(this.p)
     if(!this.flight&&home?.stairs)state.floor={id:home.id,above:this.y-home.y}
     // Mid-animation saves resume on solid ground, clear of the obstacle.
@@ -183,6 +188,7 @@ export class Game extends Survival{
     return state
   }
   relocate(start){
+    this.effects=new Effects()
     cancelField(this)
     this.flight=null
     if(together(this,15))this.partner.travel=true
@@ -206,13 +212,16 @@ export class Game extends Survival{
   }
   nextRound(){
     if(this.mode!=='horde'||!this.round.cleared)return
+    this.effects=new Effects()
     for(const z of this.enemies)z.deadTime=this.time-46
     this.horde.prune()
     this.round={size:this.horde.wave(),cleared:false,start:this.time,number:this.round.number+1}
     this.horde.count=this.round.size
     this.health=this.stamina=100;this.bleed=this.pain=this.infection=0
     this.bag.ammo=Math.max(180,this.bag.ammo||0)
-    this.bag.warden||=1;this.equip.gun||='warden'
+    this.bag.warden||=1
+    if(!this.equip.blade)this.equip.gun||='warden'
+    if(this.testKit)this.bag.grenade=Math.max(this.bag.grenade||0,5)
     cancelField(this);restoreLoads(this)
     this.sound('radio');this.onSave()
   }
@@ -632,6 +641,7 @@ export class Game extends Survival{
     tickWeather(this,dt)
     this.damage=Math.max(0,this.damage-dt*1.9);this.stagger=Math.max(0,this.stagger-dt*2.3)
     this.cooldown=Math.max(0,this.cooldown-dt)
+    this.effects.update(this,dt)
     updateField(this,dt,input)
     this.melee.update(this,input,dt)
     if(this.driving)this.motor(input,dt)

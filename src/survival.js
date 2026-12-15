@@ -1,4 +1,4 @@
-import {roomFor,kgLimit,fits} from './packing.js'
+import {roomFor,kgLimit,fits,packMass} from './packing.js'
 import {cancelField,reconcileLoads} from './field-state.js'
 import {reserved,inWell} from './stairs.js'
 import {placeCargo} from './mantle.js'
@@ -20,7 +20,7 @@ export class Survival {
   get day(){return 1+Math.floor(this.clock/1440)}
   get date(){const m=Math.floor(this.clock)%1440;return pad2(Math.floor(m/60))+':'+pad2(m%60)}
   get dark(){return climateAt(this).dark}
-  get load(){return weight(this.bag)}
+  get load(){return packMass(this.bag,this.testKit)}
   get capacity(){return kgLimit(this)}
   get weather(){return weatherNow(this)}
   get degrees(){return climateAt(this).degrees}
@@ -47,6 +47,7 @@ export class Survival {
       delete this.perishable[id]
       const slot=items[id].slot
       if(slot==='gun'&&this.equip[slot]===id)cancelField(this)
+      if(slot==='blade'&&this.equip[slot]===id)this.melee?.reset(this)
       if(slot&&this.equip[slot]===id)delete this.equip[slot]
     }
     else if(items[id].perish)this.perishable[id]=Math.min(this.perishable[id]??Infinity,start+items[id].perish)
@@ -79,10 +80,10 @@ export class Survival {
       else next[it.slot]=id
       const problem=roomFor(this,{},next)
       if(problem){this.message(problem);return false}
-      if(it.slot==='gun'){this.lastGun=id;cancelField(this)}
+      if(it.slot==='gun'||it.slot==='blade')this.changeHand(id,it.slot)
       if(this.equip[it.slot]===id){delete this.equip[it.slot];this.message('Removed '+it.name)}
       else{this.equip[it.slot]=id;this.message('Equipped '+it.name)}
-      this.sound(it.slot==='gun'?'equip':'wear');return true
+      this.sound(it.slot==='gun'?'equip':it.slot==='blade'?'sword':'wear');return true
     }else if(it.place){
       if(!this.build(id))return false
     }else if(id==='cell'){
@@ -225,6 +226,13 @@ export class Survival {
     if(!f.vehicle)this.sound('pack')
     this.onPanel('loot',f)
   }
+  changeHand(id,slot){
+    this.lastGun=id
+    cancelField(this)
+    this.melee?.reset(this)
+    delete this.equip[slot==='gun'?'blade':'gun']
+    this.quickUntil=this.time+3.2
+  }
   wearFrom(f,id){
     const slot=items[id]?.slot,container=this.cache[f.id]
     if(!slot||!container?.[id])return 0
@@ -234,7 +242,7 @@ export class Survival {
     change(container,id,-1)
     change(this.bag,id,1)
     this.equip=next
-    if(slot==='gun'){this.lastGun=id;cancelField(this)}
+    if(slot==='gun'||slot==='blade')this.changeHand(id,slot)
     this.sound(slot==='gun'?'equip':'wear');this.message('Equipped '+items[id].name)
     this.cleanDrop(f)
     return 1
@@ -270,7 +278,7 @@ export class Survival {
     this.checkStorage(f.id)
     this.sound(deposit?'stow':'take')
     this.message((deposit?'Stowed ':'+ ')+n+' '+items[id].name)
-    if(items[id].slot==='gun'&&!deposit&&!this.equip.gun)this.use(id)
+    if(items[id].slot==='gun'&&!deposit&&!this.equip.gun&&!this.equip.blade)this.use(id)
     this.checkMission();return n
   }
   build(id){

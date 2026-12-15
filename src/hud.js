@@ -1,4 +1,4 @@
-import {gunIds,guns} from './field-kit.js'
+import {gunIds,guns,equipped,quickLabel} from './field-kit.js'
 import {reserve} from './field-state.js'
 import {recoil} from './field-motion.js'
 import {stamp} from './inventory-art.js'
@@ -66,19 +66,22 @@ const pct=n=>Math.round(clamp(n,0,100))
 function combatSight(g){
   if(g.driving||g.seat)return 'hide'
   if(g.equip.gun)return 'range '+g.equip.gun+(g.firstPerson?' eye':g.focus?' shoulder':'')+
-    (g.reload?' refilling':g.shotFX?.hit&&g.time-g.shotFX.time<.17?' hit':!g.loaded[g.equip.gun]?' spent':'')
+    (g.reload?' refilling':g.shotFX?.hit&&g.time-g.shotFX.time<.17||g.time-g.effects.lastHit<.17?' hit':!g.loaded[g.equip.gun]?' spent':'')
   if(g.melee?.counter?.until>g.time)return 'counter'
   const hit=g.melee?.event
   if(hit&&g.time-hit.at<.145)return hit.kind==='guard'?'guarded':hit.down?'struck down':'struck'
   return g.focus?'guard':''
 }
-function kitBar(g){
-  const active=g.equip.gun
+const quickItems=[...gunIds,'sword','grenade']
+function kitBar(g,expand){
+  const active=equipped(g)
   let html=''
-  for(const [i,id] of gunIds.entries())if(g.bag[id]){
-    html+='<span class="slot fieldItem '+(id===active?'active':'')+'"><b>'+(i+6)+'</b>'+stamp(id)+'<em>'+g.loaded[id]+'</em></span>'
+  for(const id of quickItems)if(g.bag[id]&&(expand||active===id||id==='grenade'||!active&&id===g.lastGun)){
+    const count=g.loaded[id]??(id==='grenade'?g.bag.grenade:'')
+    html+='<span class="slot fieldItem '+(id===active||id==='grenade'&&g.effects.toss?'active':'')+'"><b>'+quickLabel(id)+'</b>'+stamp(id)+'<em>'+count+'</em></span>'
   }
   if(!html)return ''
+  if(!g.equip.gun)return '<div class="kitRow">'+html+(active?'<div class="kitTitle">Wayfarer sword</div>':'')+'</div>'
   const spare=reserve(g),ready=g.loaded[active]
   const count=active?'<strong>'+ready+'</strong><span> / '+spare+'</span>':(g.bag.ammo||0)
   const state=g.reload?'Reloading':!ready&&spare?'Reload <kbd>R</kbd>':!ready?'Empty':g.firstPerson?'First person':g.focus?'Shoulder':''
@@ -89,9 +92,9 @@ function kitBar(g){
 function helpKeys(g){
   if(g.driving)return '<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake <kbd>Space</kbd></div><div>Get out <kbd>E</kbd></div>'
   if(g.equip.gun)return '<div>'+(g.firstPerson?'Leave view':'First person')+' <kbd>Tap RMB</kbd></div><div>Shoulder <kbd>Hold RMB</kbd></div><div>Reload <kbd>R</kbd></div><div>Hands <kbd>X</kbd></div>'
-  if(!g.equip.gun&&(g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){
+  if(!g.equip.gun&&(g.equip.blade||g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){
     const dodge=g.focus?'Dodge <kbd>Space</kbd>':'Guard <kbd>Y</kbd>'
-    return '<div>Strike <kbd>T</kbd></div><div>Shove <kbd>Shift T</kbd></div><div>'+dodge+'</div>'
+    return '<div>'+(g.equip.blade?'Slash':'Strike')+' <kbd>T</kbd></div><div>Shove <kbd>Shift T</kbd></div><div>'+dodge+'</div>'
   }
   return '<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'
 }
@@ -113,8 +116,10 @@ export function drawHud(g,view,settings,metrics){
     const stat=n=>`<span><b style="width:${pct(n)}%"></b></span>`
     update('needs',`<div id="health" class="${g.health<38?'bad':''}">${icon('health',22)}<strong>${pct(g.health)}</strong>${stat(g.health)}${stat(g.stamina/g.staminaLimit*100)}</div>`+
       needs.map(([k,i])=>`<div class="need ${g[k]<26?'bad':''}">${icon(i,20)}<i><b style="width:${pct(g[k])}%"></b></i></div>`).join(''))
+    const expand=!g.focus&&(g.time<6||g.quickUntil>g.time)
+    $('hotbar').classList.toggle('expanded',expand)
     update('hotbar',g.driving?`<div class="action">${icon('car')} ${Math.round(g.speed*3.6)} km/h &nbsp; ${icon('fuel')} ${pct(g.vehicles[g.driving].fuel)}% &nbsp; ${icon('craft')} ${pct(g.vehicles[g.driving].hp)}%</div>`:
-      hotkeys.map((k,i)=>`<span class="slot ${i===4&&g.torch?'active':''}" style="opacity:${i!==4&&!g.bag[k]?'.48':'1'}"><b>${i+1}</b>${stamp(k)}<em>${i===4?pct(g.charge)+'%':g.bag[k]||'0'}</em></span>`).join('')+kitBar(g))
+      (g.focus||!expand&&equipped(g)?'':hotkeys.map((k,i)=>`<span class="slot supplyKey ${i===4&&g.torch?'active':''}" style="opacity:${i!==4&&!g.bag[k]?'.48':'1'}"><b>${i+1}</b>${stamp(k)}<em>${i===4?pct(g.charge)+'%':g.bag[k]||'0'}</em></span>`).join(''))+kitBar(g,expand))
     const mark=$('reticle')
     mark.className=combatSight(g)
     mark.style.setProperty('--rise',Math.round((recoil(g)?.spread||0)*17)+'px')
@@ -158,6 +163,8 @@ export function drawHud(g,view,settings,metrics){
   update('markers',markers)
   update('messages',g.messages.filter(m=>m.until>g.time).map(m=>'<span>'+esc(m.text)+'</span>').join(''))
   update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${['Low','Balanced','High'][view.quality]}`:'')
+  // Once the action starts, keep the reticle and approaching actors visible.
+  if(g.focus||g.attack||g.effects?.toss||g.shotFX||g.damage>0)g.introAt=-5
   $('intro').style.opacity=g.time-(g.introAt||0)<3.5?'1':'0'
 }
 

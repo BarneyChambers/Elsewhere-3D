@@ -30,7 +30,8 @@ export function recoil(g){
   const duration=Math.min(.57,style.period*.61+.107)
   if(age<0||age>=duration)return null
   const f=age/duration
-  const power=(.41+.59*smooth(age/.048))*(1-ramp(f,.122,.83))**2
+  // Even the shortest repeat interval gets a full visible peak.
+  const power=(.41+.59*smooth(age/.048))*(1-ramp(f,Math.max(.122,.048/duration),.83))**2
   const settle=pulse(f,.46,.7,.742,1)
   const s=Math.sin((fx.time+.17)*31.377)
   const bias=(s<0?-1:1)*(.34+Math.abs(s)*.66)
