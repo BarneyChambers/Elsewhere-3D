@@ -101,7 +101,7 @@ export class Relief{
       const h=smooth(rows[i],rows[i+r],rows[i+2*r],rows[i+3*r],s-k)
       heights[x+z*r]=plans.length?waterHeight(plans,x0+x*stride,z0+z*stride,h):h
     }
-    cutRoadbeds(this,p,heights,fs,plans)
+    const roadway=cutRoadbeds(this,p,heights,fs,plans)
     // Every vertex touching a building or a raised fountain must sit below its
     // finished floor. Adjacent buildings can share a grid point. The lower
     // foundation wins regardless of source order or which sector owns it.
@@ -135,7 +135,9 @@ export class Relief{
           // that bound into the unmodified relief beyond the street.
           const t=distance-influence
           const allowance=t*(.037+.0035*t)
-          const k=ease((margin-distance)/6)
+          // Protect the driving surface from the sloping skirt of a
+          // neighbouring foundation. The pad under a house still wins.
+          const k=ease((margin-distance)/6)*(1-(roadway?.[key]||0))
           const lower=mix(heights[key],floor-allowance,k)
           const upper=mix(heights[key],floor+allowance,k)
           if(lower>heights[key])low[key]=Math.max(low[key],lower)

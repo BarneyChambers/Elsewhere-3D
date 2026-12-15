@@ -1,3 +1,5 @@
+import {cars} from './car-models.js'
+import {carPair,exchange} from './car-pair.js'
 import {indicate} from './vehicle-electrics.js'
 import {add,sub,dot,normal,clamp,dist2,facing} from './geo.js'
 
@@ -46,7 +48,9 @@ function impact(g,v,c,speed,sliding,attenuation){
     }
     return
   }
-  if(g.time<(g.carImpact?.time??-1)+.161&&g.carImpact.id===v.id&&speed<g.carImpact.speed*1.42)return
+  const driver=v.id===g.driving
+  const last=driver?g.carImpact:v.bump
+  if(last&&g.time<last.time+.161&&last.id===v.id&&speed<last.speed*1.42)return
   const intensity=clamp((speed-1.8)/21,.06,1)
   const side=normal(v.u),p=add(add(v.p,v.u,c.x),side,c.z)
   const loss=clamp((speed-2.15)**1.39*.472*attenuation,.16,97)
@@ -58,9 +62,14 @@ function impact(g,v,c,speed,sliding,attenuation){
     other.hp=Math.max(0,other.hp-loss*.73)
   }
   const out=[c.nx*v.u[0]+c.nz*side[0],c.nx*v.u[1]+c.nz*side[1]]
-  g.carImpact={id:v.id,time:g.time,speed,p,y:v.y+.59,out,x:c.x,z:c.z,intensity}
   g.sound('crash',p,.28+.72*intensity)
   g.horde.hear(p,51+73*intensity,1.86)
+  if(!driver){
+    if(!v.wreck)v.hp=Math.max(0,v.hp-loss)
+    v.bump={id:v.id,time:g.time,speed}
+    return
+  }
+  g.carImpact={id:v.id,time:g.time,speed,p,y:v.y+.59,out,x:c.x,z:c.z,intensity}
   if(loss>9.8)indicate(v,2,g.time,true)
   g.damageCar(loss)
   if(v.hp<=0)g.message('Vehicle disabled · use a repair kit',4.1)
@@ -73,15 +82,13 @@ function impact(g,v,c,speed,sliding,attenuation){
 
 function resolve(g,v,c,tune){
   const {nx,nz,arm}=c
-  const closing=-(v.v*nx+v.lateral*nz+v.spin*arm)
+  const close=-(v.v*nx+v.lateral*nz+v.spin*arm)
   const wx=nx*v.u[0]-nz*v.u[1],wz=nx*v.u[1]+nz*v.u[0]
   v.p[0]+=wx*(c.depth+.001)
   v.p[1]+=wz*(c.depth+.001)
-  if(closing<.001)return
-  const sliding=v.v*nz-v.lateral*nx
-  const rebound=clamp((closing-1.12)*.029,0,.176)
-  const impulse=closing*(1+rebound)/(1+arm*arm/tune.inertia)
-  const friction=clamp(sliding,-impulse*.216,impulse*.216)
+  const result=exchange(g,v,tune,c,close,v.v*nz-v.lateral*nx)
+  if(!result)return
+  const {closing,sliding,impulse,friction}=result
   v.v+=impulse*nx-friction*nz
   v.lateral+=impulse*nz+friction*nx
   v.spin=clamp(v.spin+impulse*arm/tune.inertia,-2.86,2.86)
@@ -98,7 +105,11 @@ export function moveCar(g,v,u,p,tune){
     const y=v.y+clamp(v.ride||0,-.17,1.9)
     space.each(v.p,2.61,s=>{
       if(s.entity===v.id||s.y>y+tune.roof||s.y+s.h<y+.142)return
-      const c=bodyContact(v.p,u,s,2.164,tune.halfWidth)
+      // The driven body solves this pair first. The secondary step still
+      // resolves walls and other parked bodies, including chain collisions.
+      if(v.rolling&&g.driving&&s.entity===g.driving)return
+      const deck=s.entity&&space.decks.get(s.entity)
+      const c=deck?carPair(v,deck,tune):bodyContact(v.p,u,s,2.164,tune.halfWidth)
       if(c&&(!best||c.depth>best.depth))best=c
     })
     if(!best)break
@@ -117,6 +128,39 @@ export function moveCar(g,v,u,p,tune){
   }
   v.y=space.height(v.p)
   return true
+}
+
+export function parkLoose(g,v){
+  v.v=v.lateral=v.spin=0
+  delete v.rolling;delete v.bump
+  g.rolling.delete(v.id)
+  g.navVersion++
+}
+
+// The brakes are set, so an unoccupied car dissipates momentum over a
+// short slide. No persistent physics work for the many untouched cars.
+export function looseStep(g,dt){
+  for(const v of g.rolling.values()){
+    if(!g.space.get(v.p)){parkLoose(g,v);continue}
+    const speed=Math.hypot(v.v,v.lateral)
+    const drag=(v.wreck?8.74:6.68)*(1-.26*clamp(g.wet||0)-.27*clamp(g.packSnow||0))
+    const fraction=speed>.015?Math.max(0,1-drag*dt/speed):0
+    const fwd=v.v*fraction,lat=v.lateral*fraction
+    v.spin=Math.sign(v.spin)*Math.max(0,Math.abs(v.spin)*Math.exp(-1.19*dt)-dt*.613)
+    const a=v.spin*dt,yaw=v.yaw+a,u=facing(yaw)
+    const p=add(add(v.p,v.u,fwd*dt),normal(v.u),lat*dt)
+    v.v=fwd*Math.cos(a)+lat*Math.sin(a)
+    v.lateral=lat*Math.cos(a)-fwd*Math.sin(a)
+    if(moveCar(g,v,u,p,cars[v.model%4]))v.yaw=yaw
+    delete v.ride;delete v.bank;delete v.pitch
+    g.space.reposition(v)
+    if(g.mission?.cache===v.id){
+      const marker=g.marker&&dist2(g.marker,g.mission.cachePos)<.04
+      g.mission.cachePos=add(v.p,v.u,-2.02)
+      if(marker)g.marker=g.mission.cachePos.slice()
+    }
+    if(Math.hypot(v.v,v.lateral)<.04&&Math.abs(v.spin)<.018)parkLoose(g,v)
+  }
 }
 
 export function resetCar(v){

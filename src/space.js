@@ -4,6 +4,18 @@ import {openPane} from './windows.js'
 import {platform} from './vehicle-surface.js'
 import {stairHeight,storey,inWell} from './stairs.js'
 import {shoreMask} from './shore.js'
+function updateWall(s,a,b,y){
+  s.a=a;s.b=b;s.y=y
+  s.x0=Math.min(a[0],b[0])-.05;s.x1=Math.max(a[0],b[0])+.05
+  s.z0=Math.min(a[1],b[1])-.05;s.z1=Math.max(a[1],b[1])+.05
+}
+export function suppressWrecks(d,moved){
+  if(!d.wrecks.some(v=>moved[v.id]))return
+  d.wrecks=d.wrecks.filter(v=>!moved[v.id])
+  d.solids=d.solids.filter(s=>!moved[s.entity])
+  d.containers=d.containers.filter(f=>!moved[f.id])
+}
+
 const cellSize=8
 const key=(x,z)=>x+','+z
 export function stepUnder(f,x,z,pad=0){
@@ -34,6 +46,19 @@ export class Space{
     for(const base of d.rooms)base.owner=d.key
     this.index(d,d.solids)
     this.hydrology(d)
+  }
+  // Remove the four generated sides from their original tile once. Later
+  // loads suppress these by stable ID before they reach the spatial grid.
+  detachWreck(v){
+    for(const d of this.sectors.values())if(d.wrecks.includes(v)){
+      const removed={[v.id]:true}
+      suppressWrecks(d,removed)
+      for(const k of d.cells){
+        const a=this.cells.get(k)
+        if(a.some(s=>s.entity===v.id))this.cells.set(k,a.filter(s=>s.entity!==v.id))
+      }
+      break
+    }
   }
   index(d,solids){
     for(const s of solids){
@@ -137,6 +162,10 @@ export class Space{
       const d=this.sectors.get(tileKey(i,j))
       if(!d)continue
       for(const f of d[field])if(dist2(f.p,p)<=radius*radius)result.push(f)
+    }
+    if(field==='containers')for(const id of this.dynamicDecks){
+      const boot=this.decks.get(id).boot
+      if(boot&&dist2(boot.p,p)<=radius*radius)result.push(boot)
     }
     return result
   }
@@ -269,24 +298,34 @@ export class Space{
     }
     return null
   }
+  // Only the four bounds that actually moved need rewriting. A parked
+  // fleet, base walls and the relay are untouched by the physics substeps.
+  reposition(v){
+    const deck=this.decks.get(v.id)
+    if(deck?.start===undefined)return
+    const ps=rect(v.p,v.u,deck.w,deck.d)
+    for(let j=0;j<4;j++)updateWall(this.dynamic[deck.start+j],ps[j],ps[(j+1)%4],v.y)
+    if(deck.boot){deck.boot.p=add(v.p,v.u,-2.02);deck.boot.y=v.y+.9}
+  }
   setDynamic(list){
     this.dynamic=[]
     for(const id of this.dynamicDecks)this.decks.delete(id)
     this.dynamicDecks.length=0
     for(const item of list){
+      const {p,u,w,d,y,h,id}=item
       if(item.vehicle){
-        this.decks.set(item.id,platform(item.vehicle))
-        this.dynamicDecks.push(item.id)
+        const deck=platform(item.vehicle,!!item.vehicle.wreck)
+        deck.start=this.dynamic.length;deck.w=w;deck.d=d
+        if(item.vehicle.wreck)deck.boot={id,p:add(p,u,-2.02),y:y+.9,kind:'car',name:'Car boot'}
+        this.decks.set(id,deck)
+        this.dynamicDecks.push(id)
       }
-      const {p,u,w,d,y,h}=item
       const ps=rect(p,u,w,d)
       for(let j=0;j<4;j++){
-        const a=ps[j],b=ps[(j+1)%4]
-        this.dynamic.push({a,b,r:.05,y,h,entity:item.id,
-          x0:Math.min(a[0],b[0])-.05,x1:Math.max(a[0],b[0])+.05,
-          z0:Math.min(a[1],b[1])-.05,z1:Math.max(a[1],b[1])+.05})
+        const s={r:.05,h,entity:id}
+        updateWall(s,ps[j],ps[(j+1)%4],y)
+        this.dynamic.push(s)
       }
     }
   }
 }
-

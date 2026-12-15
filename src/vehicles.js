@@ -98,12 +98,13 @@ export class Fleet{
     }
     for(const tile of g.space.sectors.values())for(const v of tile.wrecks)addCandidate(v,false)
     for(const v of Object.values(g.vehicles))addCandidate(v,true)
+    for(const v of Object.values(g.wreckage))addCandidate(v,false)
     list.sort((a,b)=>a.d-b.d)
     let n=0,shade=0
     const shadows=view.uniforms.tyres.value
     for(const s of shadows)s.set(0,0,0,0)
     for(const {v,d,drivable} of list){
-      if(drivable&&shade<shadows.length)shadows[shade++].set(v.p[0]-origin[0],v.p[1]-origin[1],v.u[0],v.u[1])
+      if(shade<shadows.length)shadows[shade++].set(v.p[0]-origin[0],v.p[1]-origin[1],v.u[0],v.u[1])
       const model=v.model%4+(drivable?4:0)
       const mesh=this.bands[model][d<near&&n++<[10,22,38][q]?0:1]
       if(mesh.count>=limit)continue

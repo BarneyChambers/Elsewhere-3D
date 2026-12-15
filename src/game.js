@@ -18,18 +18,18 @@ import {sit,stand,restStep} from './seating.js'
 import {planVault,startVault,vaultStep} from './traversal.js'
 import {deckFloor,deckMove,landStep,restoreSupport,placeCargo,shedCargo} from './mantle.js'
 import {Navigation} from './navigation.js'
-import {Space} from './space.js'
+import {Space,suppressWrecks} from './space.js'
 import {Survival} from './survival.js'
 import {Horde,MAX_INFECTED,infected} from './horde.js'
 import {findShelter} from './siege.js'
 import {driveStep,roadSpeed} from './chassis.js'
-import {resetCar} from './car-impact.js'
+import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
 
 const models=['Sedan','Estate','Cargo van','Pickup']
 const bootLimit=[28,47,86,72]
-const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints homePin trades alarm lastPlayed perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles driving cockpit doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints homePin trades alarm lastPlayed perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles wreckage driving cockpit doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false}={}){
@@ -55,10 +55,11 @@ export class Game extends Survival{
     this.glassVersion=Object.keys(this.brokenPanes).length
     this.effects=new Effects(saved?.flying)
     this.shards=[]
-    this.saveClock=0;this.vehicles={};this.doorDamage={};this.doorTimers={};this.marker=null
+    this.saveClock=0;this.vehicles={};this.wreckage={};this.rolling=new Map();this.doorDamage={};this.doorTimers={};this.marker=null
     this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
     if(saved){
       for(const k of fields)if(Object.hasOwn(saved,k))this[k]=saved[k]
+      for(const v of [...Object.values(this.vehicles),...Object.values(this.wreckage)])if(v.rolling&&v.id!==this.driving)this.rolling.set(v.id,v)
       upgradeKit(this)
       this.resumeFloor=saved.floor
       this.support=saved.support||null
@@ -81,11 +82,12 @@ export class Game extends Survival{
     cancelField(this)
   }
   integrate(d){
+    suppressWrecks(d,this.wreckage)
     this.space.add(d)
     // Align existing saves with regenerated geometry, including parked cars.
     if(this.mission&&tileAt(this.mission.tower)===d.key)this.mission.y=this.space.height(this.mission.tower)
     for(const obj of this.structures)if(tileAt(obj.p)===d.key&&!obj.story)obj.y=this.space.ground(obj.p)
-    for(const v of Object.values(this.vehicles))if(tileAt(v.p)===d.key){
+    for(const v of [...Object.values(this.vehicles),...Object.values(this.wreckage)])if(tileAt(v.p)===d.key){
       const ground=this.space.height(v.p)
       if(v.id===this.driving&&Number.isFinite(v.springY)&&Math.abs(v.y-ground)<.6){
         // Preserve the suspension phase on a rolling save, including a
@@ -114,6 +116,7 @@ export class Game extends Survival{
   reindex(changed=true){
     const list=this.structures.filter(b=>b.w&&b.h>.33&&this.space.get(b.p))
     for(const v of Object.values(this.vehicles))if(this.space.get(v.p))list.push({...v,vehicle:v,w:4.46,d:1.93,h:1.61})
+    for(const v of Object.values(this.wreckage))if(this.space.get(v.p))list.push({...v,vehicle:v,w:4.41,d:1.87,h:[1.46,1.72,1.74,2.04][v.model%4]})
     if(this.mission?.tower&&this.space.get(this.mission.tower))list.push({id:'relay',p:this.mission.tower,y:this.mission.y,u:[1,0],w:2.07,d:1.71,h:1.45})
     this.space.setDynamic(list);if(changed)this.navVersion++
   }
@@ -214,6 +217,7 @@ export class Game extends Survival{
     else if(this.mode==='explore'&&!this.partner?.joined)this.partner=null
     else if(this.partner){this.partner.trail=[];this.partner.follow=false}
     if(this.driving)resetCar(this.vehicles[this.driving])
+    for(const v of this.rolling.values())parkLoose(this,v)
     this.foot=0;this.tracks.length=0
     this.support=this.descent=null
     this.interaction=this.seat=this.evading=this.vault=null;this.air=false;this.vertical=0;this.focus=false;this.shotFX=this.gesture=null
@@ -420,7 +424,7 @@ export class Game extends Survival{
     return result
   }
   canReachCar(car){
-    if(!car||this.seat||this.vault||this.support||this.evading||this.swimming)return false
+    if(!car||car.rolling||this.seat||this.vault||this.support||this.evading||this.swimming)return false
     if(this.driving)return car.id===this.driving
     if(this.room||dist2(this.p,car.p)>3.74**2)return false
     return this.space.cast(this.p,this.y+1.18,car.p,car.y+1.19,.055,car.id)>.976
@@ -664,7 +668,13 @@ export class Game extends Survival{
     updateField(this,dt,input)
     this.melee.update(this,input,dt)
     if(this.driving)this.motor(input,dt)
-    else this.walk(input,dt)
+    else{
+      this.walk(input,dt)
+      if(this.rolling.size){
+        const n=Math.ceil(dt*120)
+        for(let i=0;i<n;i++)looseStep(this,dt/n)
+      }
+    }
     if(this.partner)updatePartner(this,dt)
     this.horde.update(dt)
     if(this.board)tickBoard(this,input,dt)

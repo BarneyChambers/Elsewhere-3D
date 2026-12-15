@@ -1,4 +1,5 @@
 import {add,clamp,dist,dist2,facing,right,tileAt,unit} from './geo.js'
+import {resetCar} from './car-impact.js'
 import {inWell} from './stairs.js'
 import {cancelField} from './field-state.js'
 import {immersion} from './swim.js'
@@ -37,7 +38,8 @@ export function toggleFlight(g){
   const f=g.flight={scale:1,origin:g.p.slice(),y:g.y+eye,clock:0,heading:g.camYaw,crew:!!together(g)}
   if(g.driving){
     const v=g.vehicles[g.driving]
-    v.v=0;v.parked=true;v.headlights=false
+    resetCar(v);v.parked=true;v.headlights=v.highBeam=false
+    g.space.reposition(v)
     g.driving=null;f.y=v.y+2.59
   }
   if(g.partner?.ride){g.partner.ride=g.partner.board=g.partner.approach=null}

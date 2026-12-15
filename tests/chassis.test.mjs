@@ -134,6 +134,16 @@ test('brake continues into reverse, parking stops all axes, a disabled engine ca
   assert.ok(v.v<10&&v.v>8)
 })
 
+test('road crown is held by the tyres but a steep bank still pulls the car downhill',()=>{
+  for(const grade of [.033,.26]){
+    const {v,go,g}=drive(0,18,[],true)
+    g.space.height=([x])=>-grade*x
+    go(4,{w:true})
+    if(grade<.05)assert.ok(Math.abs(v.p[0])<.01&&Math.abs(v.bank)>.02)
+    else assert.ok(v.p[0]>.28)
+  }
+})
+
 const barrier=(angle=Math.PI/2)=>{
   const x=16*Math.sin(angle),z=16*Math.cos(angle)
   return {a:[x,z-14],b:[-x,-14-z],r:.04,h:3,y:0}
@@ -157,12 +167,14 @@ test('a parked car takes a corresponding dent and a kit repairs only the selecte
   const other=g.vehicles.park={id:'park',p:[0,-10],yaw:0,u:facing(0),model:1,hp:100,y:0,v:0,fuel:85}
   g.reindex();go(.55)
   assert.ok(v.dents[0]>.32&&other.dents[2]>.25&&other.modified&&other.hp<95)
-  assert.deepEqual(other.p,[0,-10])
+  assert.ok(other.p[1]<-12&&other.v>6&&other.rolling&&g.rolling.has(other.id))
   g.bag.service=1
   assert.ok(!g.serviceVehicle('service')&&g.bag.service)
   go(1.8,{jump:true})
   const save=JSON.parse(JSON.stringify(g.snapshot())),restored=world({saved:save})
   assert.deepEqual(restored.vehicles.park.dents,other.dents)
+  assert.deepEqual(restored.vehicles.park.p,other.p)
+  assert.equal(restored.rolling.size,0)
   assert.ok(restored.serviceVehicle('service'))
   assert.equal(restored.vehicles.car.hp,100)
   assert.ok(restored.vehicles.car.dents.every(d=>!d)&&restored.vehicles.park.dents[2]>.25)

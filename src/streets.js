@@ -130,7 +130,6 @@ export function placeCar(tile,p,u,id,r,drivable=false,wreck){
   const model=wreck??r.int(0,3)
   tile.wrecks.push({id,p,y,u,model})
   tile.obstacle(p,u,4.41,1.87,y,[1.46,1.72,1.74,2.04][model],id)
-  tile.shadows.push([p,3.42,1.49,Math.atan2(u[1],u[0])])
   tile.loot(id,add(p,u,-2.02),y+.9,'car','Car boot')
   if(r()<.6)weeds(tile,add(p,normal(u),.93),r,.54,1.4)
   if(r()<.34)bush(tile,add(p,u,2),r,.88)

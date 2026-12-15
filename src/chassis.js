@@ -1,19 +1,12 @@
 import {add,normal,clamp,facing,dist,decay,turn,mix} from './geo.js'
 import {vehicleFit} from './vehicle-surface.js'
-import {moveCar} from './car-impact.js'
+import {moveCar,looseStep} from './car-impact.js'
 import {roadSamples} from './road-grip.js'
 import {electrics} from './vehicle-electrics.js'
 import {weight} from './items.js'
 
-// Tuning is in metres, seconds, radians and kg. A light saloon is quick to
-// settle. The van carries more weight over its front wheels, and a pickup
-// changes character when there is cargo over its rear axle.
-export const cars=[
-  {name:'Sedan',max:47,kg:1220,drive:.18,launch:13.4,power:5.87,inertia:1.86,cg:.51,front:.539,grip:1.04,roof:1.39,halfWidth:.877,spring:13.75},
-  {name:'Estate',max:42.5,kg:1450,drive:.79,launch:13.1,power:5.04,inertia:2.05,cg:.578,front:.579,grip:1,roof:1.44,halfWidth:.874,spring:12.2},
-  {name:'Cargo van',max:34.7,kg:2130,drive:.69,launch:8.72,power:3.22,inertia:2.58,cg:.843,front:.624,grip:.921,roof:1.92,halfWidth:.839,spring:10.13},
-  {name:'Pickup',max:39,kg:1840,drive:.14,launch:11.46,power:4.49,inertia:2.16,cg:.724,front:.562,grip:.979,roof:1.84,halfWidth:.851,spring:11.64}
-]
+import {cars} from './car-models.js'
+export {cars}
 const gearRatio=[0,.23,.408,.589,.741,.881,1.05]
 const approach=(a,b,n)=>a+clamp(b-a,-n,n)
 export const roadSpeed=v=>Math.hypot(v.v||0,v.lateral||0)
@@ -105,7 +98,12 @@ function planar(g,v,tune,road,kg,cargo,controls,dt){
   v.spin=clamp((v.spin+(turnTorque+counter)*dt)*Math.exp(-yawDamp*dt),-2.79,2.79)
   if(!steer&&grounded&&speed<3)v.spin*=Math.exp(-14*dt)
   if(grounded&&speed<.32&&!(gas&&!brake))v.spin=0
-  const coast=(lat+(grounded?sideSlope:0))*dt
+  // A tyre can support the crown of a paved road without continuously
+  // sliding downhill. Spend part of the remaining contact force on that
+  // static load, releasing it as the axle slips or the handbrake locks.
+  const reserve=clamp(1-Math.max(Math.abs(frontSlip),Math.abs(rearSlip))*7)*(1-rearLock)
+  const downhill=approach(sideSlope,0,grip*reserve*1.06)
+  const coast=(lat+(grounded?downhill:0))*dt
   const lateral=approach(v.lateral+coast,0,grounded?dt*(.11*road.drag+brakeForce*.29):0)
   v.corner=decay(v.corner||0,lat,11,dt)
   const loadShift=clamp(v.corner*tune.cg/17,-.441,.441)
@@ -197,6 +195,7 @@ export function driveStep(g,input,dt){
   const n=Math.max(1,Math.ceil(dt*120)),step=dt/n
   for(let i=0;i<n;i++){
     metres+=planar(g,v,tune,road,kg,cargo,controls,step)
+    if(g.rolling.size){g.space.reposition(v);looseStep(g,step)}
     road=roadSamples(g,v,fit)
     suspensionStep(g,v,tune,fit,road,kg,cargo,step)
   }
@@ -218,5 +217,5 @@ export function driveStep(g,input,dt){
     const to=v.yaw+lead*.49+v.spin*.094
     g.camYaw+=turn(g.camYaw,to)*(1-Math.exp(-(3.19+Math.min(2.44,g.speed*.089))*dt))
   }
-  if(g.tick%5===0||g.carImpact?.time===g.time)g.reindex(false)
+  g.space.reposition(v)
 }

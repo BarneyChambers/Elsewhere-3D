@@ -46,7 +46,7 @@ export function platform(v,wreck=false){
   return {v,k,cab:cab[k],bed:beds[k]}
 }
 export function parked(deck,driver){
-  return deck&&deck.v.id!==driver&&Math.abs(deck.v.v||0)<.05
+  return deck&&deck.v.id!==driver&&!deck.v.rolling&&Math.abs(deck.v.v||0)<.05
 }
 function shell(deck,x,z){
   if(deck.bed&&x<deck.cab)return deck.bed

@@ -105,11 +105,27 @@ export class VehicleContacts{
   begin(g,dt){
     const v=g.vehicles[g.driving]
     this.car=v?new VehicleHull(v,this.car,dt):null
+    if(g.rolling?.size){
+      const previous=this.loose
+      this.loose=[]
+      for(const other of g.rolling.values()){
+        this.loose.push(new VehicleHull(other,previous?.find(h=>h.id===other.id),dt))
+      }
+    }else this.loose=null
     this.stride=Math.max(1,Math.ceil((this.active||0)/24))
     this.active=0
   }
   update(horde,z,dt){
-    const g=horde.g,car=this.car
+    const g=horde.g
+    let car=this.car
+    if(this.loose){
+      // A displaced wreck can reach an actor before the driver does.
+      let best=car?dist2(car.p,z.p):Infinity
+      for(const hull of this.loose){
+        const d=dist2(hull.p,z.p)
+        if(d<best){best=d;car=hull}
+      }
+    }
     let body=z.ragdoll
     const nearby=car&&dist2(car.p,z.p)<(4.68+car.speed*dt)**2
     if(!body&&nearby){
@@ -124,11 +140,12 @@ export class VehicleContacts{
         horde.hurt(z,(hit.speed-1.2)*14,1,null,true)
         z.speed=z.stagger=0;z.wait=.75;z.stuck=0;z.reaction=null
         delete z.flight;delete z.floorY
-        g.damageCar(.39+hit.speed*.041)
-        const v=g.vehicles[car.id]
+        const v=g.vehicles[car.id]||g.wreckage[car.id],damage=.39+hit.speed*.041
+        if(v.id===g.driving)g.damageCar(damage)
+        else if(!v.wreck)v.hp=Math.max(0,v.hp-damage)
         v.v*=.967
         if(v.lateral)v.lateral*=.967
-        g.speed=Math.hypot(v.v,v.lateral||0)
+        if(v.id===g.driving)g.speed=Math.hypot(v.v,v.lateral||0)
         if(g.time>=(this.soundAt||0)){
           g.sound('runover',z.p,clamp(.31+hit.speed*.041,.37,.96))
           this.soundAt=g.time+.126
@@ -150,7 +167,7 @@ export class VehicleContacts{
     body.elapsed+=dt
     if(!nearby&&this.stride>1&&(horde.tick+body.seed)%this.stride)return true
     let support=nearby?car:null
-    const parked=g.vehicles[body.carId]
+    const parked=g.vehicles[body.carId]||g.wreckage?.[body.carId]
     if(!support&&parked&&dist2(parked.p,z.p)<4.68**2)support=new VehicleHull(parked,null,dt)
     body.step(g,z,support,Math.min(body.elapsed,.097),this.stride>1&&!nearby)
     body.elapsed=0

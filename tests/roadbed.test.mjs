@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
+import {Space} from '../src/space.js'
 import {tile,surface,centerBox,dist,sub,unit,normal,add,GRID,linedRoute,vergeWalk} from '../src/geo.js'
 import {mats,resolveSurface} from '../src/ground.js'
 
@@ -63,4 +64,20 @@ test('blended road boundaries cannot turn into water or snow',()=>{
       }
     }
   }
+})
+
+test('a workshop pad at the Green Road junction leaves the tyre track level across the grade',()=>{
+  const land=new Land(new World('Hollow-18PWFT0')),space=new Space()
+  const p=[-3730086.0991854747,8774031.640534034],u=[.4964854394,.8680450498],side=normal(u)
+  const i=tile(p[0]),j=tile(p[1])
+  const a=land.generate(i,j,0),b=land.generate(i,j+1,0)
+  space.add(a);space.add(b)
+  assert.ok(a.roads.some(f=>f.tags.name==='Green Road'))
+  for(let offset=-6;offset<22;offset+=.5){
+    const q=add(p,u,offset)
+    const across=space.height(add(q,side,-.72))-space.height(add(q,side,.72))
+    assert.ok(Math.abs(across)<.125,'abrupt camber at '+offset)
+  }
+  assert.ok(space.height(add(p,u,-5))-space.height(add(p,u,18))>.55)
+  for(let x=0;x<=GRID;x++)assert.equal(a.heights[(GRID+1)*GRID+x],b.heights[x])
 })
