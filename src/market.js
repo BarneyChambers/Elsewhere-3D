@@ -1,0 +1,342 @@
+import {add,at,basis,dir,dist,hash,lerp,normal,random,rect,scale,TAU} from './geo.js'
+import {tree} from './flora.js'
+import {bench} from './streets.js'
+import {T} from './mesh.js'
+import {fountain} from './fountains.js'
+
+const cream=0xe6cf9e,wood=0x955f38,brown=0x51392d,iron=0x274345,gold=0xd69e47,copper=0x378680,stone=0xc3ac85
+const palettes=[
+  [0xae3729,0x216763,0xcb802c,0x445a7b],
+  [0x2e617e,0x974545,0x818447,0xc77a30],
+  [0xc24127,0x1b817e,0xe99724,0x31546d],
+  [0x5d8053,0xb65433,0x27706d,0x983942]
+]
+const traders={
+  grocery:['Sun orchard','food'],bakery:['Daily bread','food'],florist:['Wild stems','garden'],
+  books:['Paper moon','library'],clothes:['Second wind','clothes'],electronics:['Radio days','parts'],
+  hardware:['Copper & oak','tools'],coffee:['Night owl','food']
+}
+
+function festoon(tile,a,b,y,h,r){
+  const m=tile.base,length=dist(a,b),count=Math.max(5,Math.round(length/.73))
+  const drop=length*.062
+  const point=t=>at(lerp(a,b,t),y+(h-y)*t-drop*4*t*(1-t))
+  for(let i=0;i<count;i++){
+    const x=point(i/count),z=point((i+1)/count)
+    m.beam(x,z,.019,brown,T.metal,3)
+    const mid=point((i+.5)/count)
+    if(i%3!==1){
+      const tip=[mid[0]+.08,mid[1]-r(.409,.62),mid[2]-.123]
+      m.tri(x,z,tip,r.pick([0xc63f2b,cream,gold,copper]),T.cloth)
+    }else{
+      const k=[mid[0],mid[2]]
+      m.pole(k,mid[1]-.21,.19,.084,0xffca77,T.light,6,.056)
+      m.pole(k,mid[1]-.078,.073,.054,iron,T.metal,6)
+    }
+  }
+}
+function lantern(tile,node){
+  const {p,u}=node,q=basis(p,u),m=tile.base,a=q(1.674,.48),y=tile.h(p)
+  m.pole(a,y+.43,3.45,.098,iron,T.metal,6,.058)
+  m.pole(a,y+3.73,.18,.11,gold,T.metal,6,.244)
+  m.pole(a,y+3.91,.49,.212,0xf9cd7a,T.light,6,.252)
+  m.pole(a,y+4.395,.25,.337,iron,T.metal,6,.062)
+  m.pole(a,y+4.64,.148,.061,gold,T.metal,6,.017)
+  for(let j=0;j<6;j++){
+    const k=dir(j*TAU/6)
+    m.beam(at(add(a,k,.213),y+3.91),at(add(a,k,.254),y+4.4),.022,iron,T.metal,3)
+  }
+  tile.lights.push({p:a,y:y+4.1,kind:'lamp'})
+}
+export function furnishCourts(tile){
+  for(const plan of tile.courts){
+    const {nodes,theme}=plan,colors=palettes[theme]
+    const banks=new Map()
+    let i=0
+    for(const o of nodes){
+      const {type,p,id}=o
+      if(type==='stall'||type==='cafe')i++
+      const previous=type==='stall'&&banks.get(o.row+'/'+o.group)
+      if(type==='stall')banks.set(o.row+'/'+o.group,o)
+      if(!tile.owns(p))continue
+      const r=random(hash(id,tile.seed)),c=colors[i%colors.length]
+      if(type==='clock'||type==='fountain')basin(tile,o)
+      if(type==='garden'||type==='island'){
+        planter(tile,o,r)
+        if(type==='garden'&&r()<.54)lantern(tile,o)
+      }
+      if(type==='pergola')pergola(tile,o,r)
+      if(type==='cafe')parasol(tile,o,r,c)
+      if(type==='stall'){
+        stall(tile,o,r,c)
+        if(previous&&dist(p,previous.p)<12)festoon(tile,p,previous.p,tile.h(p)+3.79,tile.h(previous.p)+3.79,r)
+      }
+    }
+  }
+}
+
+const rev=u=>[-u[0],-u[1]]
+function tower(u){
+  return (tile,p,y)=>{
+    const m=tile.base,q=basis(p,u),v=normal(u)
+    const tier=(h,d,w,c,t=T.slab)=>m.box(p,y+h,w,d,w,c,t,u,true)
+    const drum=(h,d,a,b,c)=>m.pole(p,y+h,d,a,c,T.metal,12,b)
+    drum(-.18,.68,2.13,1.95,stone)
+    drum(.49,.14,1.96,2.02,cream)
+    tier(.6,.38,2.84,stone)
+    tier(.97,.28,2.69,cream)
+    tier(1.21,4.6,2.22,0xb38555,T.brick)
+    tier(1.49,.15,2.46,cream)
+    tier(5.22,.21,2.49,cream)
+    tier(5.41,.35,2.71,stone)
+    tier(5.71,.22,3.12,iron,T.metal)
+    tier(5.91,.13,3.23,gold,T.metal)
+    tier(6.02,3.28,2.95,iron,T.metal)
+    for(const s of [-1,1])for(const t of [-1,1]){
+      m.box(q(s*1.06,t*1.06),y+1.17,.34,4.33,.34,cream,T.slab,u)
+      m.pole(q(s*1.414,t*1.414),y+6,3.42,.14,gold,T.metal,7,.094)
+      m.pole(q(s*1.62,t*1.62),y+9.47,.89,.11,gold,T.metal,6,.01)
+    }
+    for(const side of [u,v,rev(u),rev(v)]){
+      const k=basis(p,side)
+      m.panel(k(0,1.12),side,y+2.25,1.16,2.31,iron,T.metal)
+      m.panel(k(0,1.134),side,y+2.34,.99,2.15,0x0a2729,T.louver,1,2)
+      for(let i=-1;i<=1;i++)m.box(k(i*.36,1.16),y+2.36,.042,2.11,.05,gold,T.metal,side)
+      for(const h of [2.11,4.59])m.box(k(0,1.136),y+h,1.37,.14,.21,cream,T.slab,side,true)
+      m.beam(at(k(0,1.45),y+7.62),at(k(0,1.592),y+7.62),1.302,gold,T.metal,32,1.238,true)
+      m.panel(k(0,1.602),side,y+6.466,2.308,2.308,cream,T.clock)
+      m.box(k(0,1.496),y+9.094,2.95,.055,.067,gold,T.metal,side,true)
+      const a=at(k(-1.74,1.74),y+9.56),b=at(k(1.74,1.74),y+9.56)
+      m.quad(a,b,at(k(.64,.64),y+10.7),at(k(-.64,.64),y+10.7),copper,T.seam,3,2)
+      m.beam(a,at(k(-.64,.64),y+10.7),.055,gold,T.metal)
+    }
+    tier(9.25,.18,3.23,stone)
+    tier(9.42,.15,3.5,iron,T.metal)
+    drum(10.68,.22,.97,.89,iron)
+    drum(10.9,.73,.59,.59,0x1d3031)
+    drum(11.61,.26,.98,.71,copper)
+    drum(11.85,.82,.71,.218,copper)
+    drum(12.61,.32,.29,.22,gold)
+    drum(12.91,1.27,.079,.018,gold)
+    for(let i=0;i<8;i++){
+      const a=add(p,dir(TAU*i/8),.697)
+      m.pole(a,y+10.84,.84,.06,gold,T.metal,5)
+    }
+    const flag=at(p,y+13.97)
+    m.tri(flag,at(q(1.49,.22),y+13.52),at(p,y+13.24),0xb62d1b,T.cloth)
+    tile.solid(p,p,y,13.87,null,1.36)
+    tile.lights.push({p,y:y+7.45,kind:'room'})
+  }
+}
+function basin(tile,{p,u,id,type}){
+  const clock=type==='clock',radius=clock?4.35:2.75
+  const ring=Array.from({length:24},(_,i)=>add(p,dir(i*TAU/24),radius))
+  fountain(tile,p,{id,p:ring,kind:'area'},clock?tower(u):null)
+  if(!clock)return
+  for(let i=0;i<8;i++){
+    const d=dir(i*TAU/8+.18),m=tile.base,h=tile.h(p)
+    const point=t=>at(add(p,d,2.05+t*1.45),h+.47+.58*(1-t)+2.45*t*(1-t))
+    m.pole(add(p,d,1.92),h+.51,.54,.145,gold,T.metal,6,.071)
+    for(let k=0;k<8;k++)m.beam(point(k/8),point((k+1)/8),.042,0x86b8b4,T.pool,4,.047)
+    m.pole(add(p,d,3.5),h+.489,.12,.21,0xb4d2ce,T.pool,7,.1)
+  }
+}
+function flowers(m,a,h,r,c){
+  const stems=[0x365125,0x6d8124,0x365521]
+  for(let i=0;i<7;i++){
+    const b=add(a,dir(i*2.399),r(.046,.359)),top=h+r(.12,.35)
+    const u=dir(i*2.328)
+    const w=r(.1,.23)
+    m.tri(at(add(b,u,-.054),h),at(add(b,u,w),top-.064),at(add(b,u,.082),h),stems[i%3],T.grass)
+    m.tri(at(add(b,u,-.066),h),at(add(b,u,-w),top-.078),at(b,top-.032),stems[(i+2)%3],T.grass)
+    m.beam(at(b,h),at(b,top),.014,stems[i%3],T.solid,3)
+    m.pole(b,top-.04,.085,r(.039,.073),c,T.cloth,5,.045)
+  }
+}
+function planter(tile,node,r){
+  const {p,u,id,type}=node,q=basis(p,u),m=tile.base,n=tile.near,y=tile.h(p)
+  const small=type==='island',w=small?2.01:4.18,d=small?1.62:2.07
+  const wall=r.pick([0x985547,0x9e734f,0x86523e,0xb09772])
+  m.box(p,y-.24,w,.742,d,wall,T.brick,u)
+  m.box(p,y+.482,w+.14,.133,d+.14,stone,T.slab,u,true)
+  m.box(p,y+.611,w-.32,.035,d-.34,0x433524,T.grass,u)
+  tile.obstacle(p,u,w+.04,d+.04,y-.14,.76)
+  tile.shadows.push([p,w*.76,d*.95,Math.atan2(u[1],u[0])])
+  const shade=!node.low&&(r()<.71||small)
+  if(shade)tree(tile,p,id+'/tree',r(small?4.8:6.4,small?7.8:11.8),'garden',true)
+  const bloom=r.pick([0xdd3c2a,0xf0c131,0xdc746e,0xf0ead0,0xc25681])
+  for(let i=0;i<(small?2:5);i++){
+    const a=q(small?i-.5:(i-2)*.769,r(-.33,.33))
+    if(!shade){
+      for(let j=0;j<3;j++)m.panel(a,dir(i+1.047*j),y+.557,1.11,.54,0x5c7529,T.leaf)
+    }
+    flowers(n,a,y+.66,r,bloom)
+  }
+  if(small)return
+  if(r()<.57)bench(tile,q(0,-1.568),u,id+'/bench')
+  else{
+    for(const s of [-1,1]){
+      const k=q(s*1.41,-1.495)
+      n.box(k,y,.186,.396,.29,iron,T.metal,u)
+    }
+    m.box(q(0,-1.44),y+.357,3.42,.11,.58,wood,T.wood,u,true)
+    tile.obstacle(q(0,-1.44),u,3.36,.58,y,.47)
+    tile.fixtures.push({id:id+'/seat',p:q(0,-1.44),y:y+.47,floor:y,type:'seat',name:'Sit by the flowers',front:rev(normal(u)),depth:.664,span:.58})
+  }
+}
+function pergola(tile,{p,u,id},r){
+  const q=basis(p,u),m=tile.base,n=tile.near,y=tile.h(p)
+  for(const a of [-1,1]){
+    for(const b of [-1,1]){
+      const c=q(a*2.02,b*1.36)
+      m.box(c,y-.31,.18,3.34,.18,brown,T.wood,u)
+      m.box(c,y-.21,.34,.61,.34,stone,T.slab,u)
+      tile.solid(c,c,y,3.01,null,.145)
+      m.beam(at(q(a*1.39,b*1.36),y+2.83),at(c,y+2.123),.086,wood,T.wood,4)
+    }
+    m.box(q(0,a*1.36),y+2.801,4.97,.22,.167,wood,T.wood,u,true)
+    bench(tile,q(0,a*.94),a>0?u:rev(u),id+'/bench/'+a)
+  }
+  for(let i=-5;i<=5;i++)m.box(q(i*.436,0),y+2.993,.113,.131,3.66,wood,T.wood,u,true)
+  for(let j=0;j<10;j++){
+    const a=q(r(-1.8,1.8),r(-1.26,1.26))
+    m.flat(a,u,y+3.13+j*.011,1.22,1.16,0x597332,T.leaf)
+    if(!(j%3)){
+      const side=j%2?1:-1
+      n.panel(q(r(-1.85,1.85),side*1.74),u,y+r(1.75,2.41),1.23,1.21,0x699735,T.ivy)
+    }
+  }
+  tile.shadows.push([p,3.69,2.55,Math.atan2(u[1],u[0])])
+}
+
+function parasol(tile,{p,u,id},r,c){
+  const m=tile.base,n=tile.near,y=tile.h(p)
+  m.pole(p,y-.18,3.61,.067,wood,T.wood,7,.048)
+  m.pole(p,y+.017,.143,.46,iron,T.metal,9,.26)
+  m.pole(p,y+3.36,.16,.122,gold,T.metal,8,.068)
+  for(let i=0;i<12;i++){
+    const k=dir(i*TAU/12),j=dir((i+1)*TAU/12),a=add(p,k,2.32),b=add(p,j,2.32)
+    const tone=i%2?c:cream
+    m.tri(at(a,y+2.476),at(b,y+2.476),at(p,y+3.41),tone,T.cloth)
+    m.wall(a,b,y+2.26,.222,tone,T.cloth)
+    n.beam(at(a,y+2.46),at(p,y+3.31),.027,iron,T.metal,3)
+    n.beam(at(add(p,k,1.21),y+2.872),at(p,y+2.38),.021,iron,T.metal,3)
+  }
+  m.pole(p,y+.74,.124,.91,brown,T.wood,12)
+  m.pole(p,y+.856,.044,.94,cream,T.slab,12)
+  tile.solid(p,p,y,.914,null,.89)
+  tile.solid(p,p,y,3.38,null,.079)
+  tile.shadows.push([p,2.85,2.79,0])
+  const phase=r()*TAU
+  for(let i=0;i<4;i++){
+    const vector=dir(phase+i*TAU/4),axis=normal(vector),k=add(p,vector,r(1.35,1.7))
+    const a=add(p,vector,.707)
+    n.pole(a,y+.901,.019,.11,cream,T.slab,9)
+    n.pole(a,y+.92,.131,.056,i%2?c:cream,T.metal,7,.074)
+    if(i===3&&r()<.43)continue
+    m.box(k,y+.386,.487,.086,.476,c,T.wood,axis,true)
+    m.box(add(k,vector,.204),y+.68,.47,.226,.045,c,T.wood,axis,true)
+    for(const leg of rect(k,axis,.39,.393)){
+      const height=(leg[0]-k[0])*vector[0]+(leg[1]-k[1])*vector[1]>.1?.891:.39
+      n.pole(leg,y-.111,height+.111,.033,iron,T.metal,4)
+    }
+    tile.solid(k,k,y,.89,null,.275)
+    tile.fixtures.push({id:id+'/chair/'+i,p:k,y:y+.475,floor:y,type:'seat',name:'Sit under parasol',front:rev(vector),depth:.55,span:.27})
+  }
+  if(r()<.34)tile.loot(id+'/lunch',add(p,u,.56),y+.909,'food','Café table',null,{place:'coffee',fitting:'market'})
+}
+function display(tile,node,r,h,c){
+  const {p,u,seller}=node,n=tile.near,q=basis(p,u)
+  if(seller==='grocery'||seller==='bakery'){
+    const bread=seller==='bakery'
+    for(let i=-1;i<=1;i++){
+      const x=i*.981,a=q(x,-.964),color=bread?0xc3883f:[0xa7361b,0x90ab30,0xeea21a][i+1]
+      n.box(a,h,.891,.117,.653,wood,T.wood,u)
+      for(const side of [-1,1])n.box(q(x,-.958+side*.312),h+.088,.884,.084,.041,wood,T.wood,u)
+      for(let j=0;j<(bread?5:10);j++){
+        const a=q(x+((j%5)-2)*.158,-.96+(bread?0:j<5?-.119:.119)+r(-.044,.033))
+        const col=scale(color,r(.8,1.13))
+        if(bread){
+          n.beam(at(add(a,normal(u),-.22),h+.18),at(add(a,normal(u),.22),h+.285),.074,col,T.slab,6,.057,true)
+        }else{
+          n.pole(a,h+.089,.11,.043,col,T.solid,5,.1)
+          n.pole(a,h+.198,.072,.1,col,T.solid,5,.046)
+        }
+      }
+    }
+  }else if(seller==='florist'){
+    for(let i=-2;i<=2;i++){
+      const a=q(i*.603,-1.01)
+      n.pole(a,h,.37,.124,0xbb6536,T.clay,8,.194)
+      flowers(n,a,h+.33,r,[0xeeb629,0xca4640,0xecbdaf,cream,0xbb4b67][i+2])
+    }
+  }else if(seller==='books'){
+    for(let i=-3;i<=3;i++){
+      const x=i*.396,count=r.int(2,8)
+      for(let j=0;j<count;j++){
+        const k=q(x+r(-.044,.044),-.96+r(-.06,.06))
+        n.box(k,h+j*.057,.277,.064,.38,r.pick([c,iron,cream,wood,0x652722]),T.cloth,u)
+        n.panel(add(k,normal(u),-.193),u,h+j*.057+.007,.245,.039,cream,T.paper)
+      }
+    }
+  }else if(seller==='clothes'){
+    n.box(q(0,.91),h+1.13,3.64,.07,.094,iron,T.metal,u,true)
+    for(let i=-4;i<=4;i++){
+      const k=q(i*.37,.91),tone=scale(r.pick([iron,c,cream,brown]),r(.56,.96))
+      n.pole(k,h+.938,.22,.029,gold,T.metal,4)
+      n.box(k,h+.086,.319,.92,.49,tone,T.cloth,u)
+      n.box(q(i*.37,-.95),h,.316,r(.074,.27),.396,tone,T.knit,u)
+    }
+  }else{
+    for(let i=0;i<5;i++){
+      const a=q((i-2)*.574,-.92),k=add(a,normal(u),-.185)
+      const height=r(.22,.433)
+      if(seller==='coffee'){
+        n.pole(a,h,height,.126,i%2?iron:cream,T.metal,8,.133)
+        n.pole(a,h+height,.044,.131,gold,T.metal,8,.117)
+        n.pole(a,h+height+.04,.071,.04,brown,T.metal,6)
+      }else{
+        n.box(a,h,.449,height,.36,i%2?c:iron,T.metal,u)
+        n.panel(k,u,h+.035,.37,height*.67,0x252326,T.louver)
+        n.box(add(k,u,.08),h+height-.057,.134,.047,.046,gold,T.metal,u)
+      }
+    }
+  }
+}
+function stall(tile,node,r,c){
+  const {p,u,id,seller}=node,m=tile.base,n=tile.near,q=basis(p,u),y=tile.h(p),h=y+.973
+  const [name,kind]=traders[seller]
+  for(const sign of [-1,1]){
+    for(const end of [-1,1]){
+      const leg=q(end*2.03,sign*1.323)
+      m.pole(leg,y-.21,2.97,.056,iron,T.metal,5)
+      m.pole(leg,y-.18,.39,.186,stone,T.slab,6,.121)
+      tile.solid(leg,leg,y,2.77,null,.09)
+      n.beam(at(leg,y+2.64),at(q(end*2.03,0),y+3.73),.053,brown,T.wood,4)
+    }
+    const top=2.68,a=q(-2.42,sign*1.936),b=q(2.42,sign*1.936)
+    m.quad(at(a,y+top),at(b,y+top),at(q(2.42,0),y+3.8),at(q(-2.42,0),y+3.8),c,T.awning,7,2.3)
+    m.wall(a,b,y+2.39,.302,c,T.awning,7,.3)
+    m.beam(at(a,y+2.393),at(b,y+2.393),.034,gold,T.metal,4)
+    m.tri(at(q(sign*2.42,-1.936),y+top),at(q(sign*2.42,1.936),y+top),at(q(sign*2.42,0),y+3.8),c,T.cloth,2,1)
+    m.wall(q(sign*2.42,-1.935),q(sign*2.42,1.935),y+2.39,.299,c,T.cloth)
+    for(let j=0;j<14;j++){
+      const a=-2.416+j*.345
+      n.tri(at(q(a,sign*1.936),y+2.39),at(q(a+.345,sign*1.936),y+2.39),at(q(a+.17,sign*1.936),y+2.23),j%2?cream:c,T.cloth)
+    }
+  }
+  m.beam(at(q(-2.51,0),y+3.801),at(q(2.51,0),y+3.801),.045,brown,T.wood)
+  // A clear header leaves the lane visible from the stock side as well.
+  m.box(q(0,-2.018),y+2.197,2.83,.542,.145,scale(c,.42),T.wood,u,true)
+  tile.label(q(0,-2.099),u,y+2.233,2.706,.469,name.toUpperCase(),scale(c,.51),-1,2)
+  for(const s of [-1,1])n.box(q(1.29*s,-1.796),y+2.616,.123,.088,.423,iron,T.metal,u)
+  const counter=q(0,-.986)
+  m.box(counter,y-.156,3.68,1.074,.798,brown,T.wood,u)
+  m.box(counter,y+.865,3.83,.108,.891,wood,T.wood,u,true)
+  m.panel(q(0,-1.392),u,y+.107,3.67,.731,c,T.awning,9,1.15)
+  for(const t of [-1,1])n.box(q(t*1.571,.93),y-.12,.761,.826,.714,wood,T.wood,u)
+  tile.obstacle(counter,u,3.74,.861,y,.98,id)
+  tile.shadows.push([p,3.31,2.8,Math.atan2(u[1],u[0])])
+  display(tile,node,r,h,c)
+  tile.loot(id,counter,h,kind,name,null,{place:seller,fitting:'shelf',counter:true,court:true})
+}

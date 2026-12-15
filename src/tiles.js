@@ -12,6 +12,8 @@ import {ways} from './streets.js'
 import {motorSite} from './motor-sites.js'
 import {pointFeature,siteFeature} from './sites.js'
 import {vegetation} from './flora.js'
+import {courtyards} from './courtyards.js'
+import {furnishCourts} from './market.js'
 import {gardens} from './gardens.js'
 import {SIZE,HALF,GRID,dist,dist2,at,add,rect,normal,random,hash,dir,width,tileKey,tileAt,tile,centerBox,pad,hits,inside,contains,inShape,water,surface,segments,street,lerp,clamp,noise,nearest,segDist2} from './geo.js'
 
@@ -76,7 +78,8 @@ export function mapRecords(fs,box){
   return items
 }
 class Sector {
-  constructor(w,relief,i,j,{fs,profiles}){
+  constructor(w,relief,i,j,region){
+    const {fs,profiles}=region
     this.origin=[i*SIZE,j*SIZE];this.box=centerBox(this.origin,HALF)
     this.key=tileKey(i,j)
     this.seed=w.s
@@ -85,6 +88,7 @@ class Sector {
     this.base=new Batch(this.origin);this.near=new Batch(this.origin);this.glass=new Batch(this.origin)
     const sample=pad(this.box,48)
     this.fs=fs.filter(f=>hits(f.box,sample))
+    this.courts=courtyards(this.fs,region,this.seed,this.box)
     this.ids=new Map(this.fs.map(f=>[f.id,f]))
     this.profiles=localProfiles(profiles,sample)
     this.heights=relief.grid(this.origin,this.fs,this.ids,this.profiles)
@@ -128,6 +132,9 @@ class Sector {
   }
   spawn(p,id){this.spawns.push({p,id})}
   build(detail){
+    // Reserve a label for each market stall before filling the per-sector
+    // sign atlas with street numbers on the surrounding shops.
+    furnishCourts(this)
     const box=pad(this.box,35)
     for(const f of this.fs){
       if(!hits(box,f.box))continue
@@ -151,6 +158,9 @@ class Sector {
     const mask=paint(this,detail)
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box)}
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
+    out.squares=this.courts.filter(c=>this.owns(c.p)).map(({p,kind,nodes})=>({
+      p,kind,stalls:nodes.filter(n=>n.type==='stall').length
+    }))
     out.shore=shoreMask(out)
     out.cluster=gathering({...out,seed:this.seed})
     return out

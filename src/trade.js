@@ -31,8 +31,8 @@ export const costOf=k=>price[k]||(items[k].value?Math.max(2,Math.round(1.4*items
 export const bidFor=(ticket,k)=>Math.max(1,Math.floor(costOf(k)*.48))+(ticket.wanted===k?2:0)
 
 export function localCounter(g){
-  if(!g.room?.counter||g.room.level)return null
-  return g.space.nearby(g.p,'containers',2.75,g.room).find(f=>f.counter&&withinReach(g,f,g.room))||null
+  if(g.room&&(!g.room.counter||g.room.level))return null
+  return g.space.nearby(g.p,'containers',2.75,g.room).find(f=>f.counter&&(g.room||f.court)&&withinReach(g,f,g.room))||null
 }
 export function countersNearby(g){
   return g.space.nearby(g.p,'containers',580).filter(f=>f.counter).sort((a,b)=>dist2(g.p,a.p)-dist2(g.p,b.p)).slice(0,6)

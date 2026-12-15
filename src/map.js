@@ -177,6 +177,18 @@ export class FieldMap{
       const [x,y]=point(p)
       c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=c1;c.fill();c.lineWidth=1.5;c.strokeStyle='#11221d';c.stroke()
     }
+    for(const d of g.space.sectors.values())for(const court of d.squares||[]){
+      const {p,kind,stalls}=court
+      if(!stalls&&this.zoom<1.25)continue
+      const name=kind==='clock'?'Clock market':stalls?'Street market':kind==='garden'?'Courtyard garden':'Fountain court'
+      dot(p,stalls?'#e48145':'#91b491',5)
+      label(p,name+(stalls&&this.zoom>1.41?' · '+stalls+' stalls':''),'#ffdd94',true)
+    }
+    if(this.zoom>1.7)for(const sector of g.space.sectors.values())for(const f of sector.containers){
+      if(!f.court)continue
+      dot(f.p,'#ffae61',3)
+      label(f.p,f.name,'#ffdaac')
+    }
     const stations=new Set()
     for(const f of fs)if(f.motor&&!stations.has(f.id)){
       const {p,name}=f.motor

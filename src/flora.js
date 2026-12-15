@@ -23,9 +23,9 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
   const m=tile.base,n=tile.near
   const r=random(hash(id,tile.seed))
   const y=tile.h(p),h=size||r(6,13),rad=clamp(h*r(.012,.026),.079,.46)
-  const white=r()<.18&&mode!=='pine',ever=mode==='pine',bare=!ever&&(mode==='bare'||r()<.105)
+  const white=r()<.18&&mode!=='pine',ever=mode==='pine',bare=!ever&&(mode==='bare'||mode!=='garden'&&r()<.105)
   const bark=white?0xb4ada0:r.pick([0x655240,0x5e5747,0x716358,0x544539,0x4e463c])
-  const tint=ever?0x525c40:tile.env.biome==='rainforest'?0x628043:r.pick([0xab5830,0xcc762d,0x976038,0xcb8d3d,0xb59841,0x797830,0xb28137,0x9e8041,0x7c7736])
+  const tint=mode==='garden'?r.pick([0x747b35,0x879439,0x6f8935,0x4e723a,0xaf6a29]):ever?0x525c40:tile.env.biome==='rainforest'?0x628043:r.pick([0xab5830,0xcc762d,0x976038,0xcb8d3d,0xb59841,0x797830,0xb28137,0x9e8041,0x7c7736])
   const gap=clearance(tile,p,h*.81)
   const axis=dir(r(0,TAU)),lean=r(-.105,.105)*Math.min(1,gap/h*1.49)
   const trunk=t=>at(add(p,axis,h*lean*t*t),y+t*h)
@@ -112,6 +112,7 @@ export function vegetation(tile,treesOnly=null){
     // select a tree before doing the footprint and segment tests.
     const v=treesOnly?r():undefined
     if(treesOnly&&v>=.22)continue
+    if(tile.courts?.some(c=>inShape(p,c.area)))continue
     if(tile.yardSpace?.some(([c,w,d,u])=>{
       const dx=p[0]-c[0],dz=p[1]-c[1]
       return Math.abs(dx*u[0]+dz*u[1])<=w+.3&&Math.abs(dz*u[0]-dx*u[1])<=d+.3

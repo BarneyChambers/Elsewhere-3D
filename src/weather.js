@@ -113,6 +113,7 @@ export function applyWeather(u,g,origin,settings){
   u.cloudUV.value.set((origin[0]-flow[0]*2.5)%8192/8192,(origin[1]-flow[1]*2.5)%8192/8192,
     (origin[0]-flow[0]*5.5)%16384/16384,(origin[1]-flow[1]*5.5)%16384/16384)
   u.day.value=day;u.snow.value=snow;u.powder.value=g.packSnow
+  if(u.dialTime)u.dialTime.value=g.clock%720
   u.wet.value=g.wet;u.rain.value=rain;u.time.value=g.time
   setShelter(u,g,origin)
   // Even a high-latitude town with a low noon sun sees clear cyan daylight.

@@ -9,7 +9,7 @@ import {atmosphere,dome} from './sky.js'
 const globals=`
 uniform highp sampler2DArray book;
 uniform sampler2D cloud;
-uniform float time, day, rain, snow, wet, fog, lightOn, drawLimit, powder, flight, inPack;
+uniform float time, dialTime, day, rain, snow, wet, fog, lightOn, drawLimit, powder, flight, inPack;
 uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
 uniform vec2 shift;
 uniform int loadedSectors;
@@ -641,7 +641,12 @@ void main(){
      float slick=smoothstep(.39,.549,wear+.16*grain)*wet;
      albedo*=1.-.32*slick;
      spec+=.18*slick;reflectivity+=.25*slick;
-   }else albedo=m==3?tex(3,uv*.34)*vec3(.94,.989,1.05):tex(2,uv*.41)*vec3(1.3,.64,.43);
+   }else if(m==3){
+     float enamel=(mask.b-128./255.)*2.;
+     vec3 tint=enamel>0.?vec3(1.12,.684,.478):vec3(.443,.647,.626);
+     albedo=tex(3,uv*.34)*mix(vec3(.94,.989,1.05),tint,abs(enamel));
+     spec+=wet*.21*abs(enamel);
+   }else albedo=tex(2,uv*.41)*vec3(1.3,.64,.43);
  }else if(m==5){
    vec2 drift=uv*vec2(.62,1.13)+vec2(time*.12,-time*.39);
    float w=noise2(drift)+noise2(uv*vec2(3.,7.)+time*.93);
@@ -685,7 +690,7 @@ void main(){
    if(cliff>.01)albedo=mix(albedo,escarpment(vec3(uv.x,vp.y,uv.y),n),cliff);
  }
  float marking=(mask.b-128./255.)*2.;
- if(abs(marking)>.012){
+ if(m!=3&&abs(marking)>.012){
    float chip=noise2(uv*7.8)*.673+noise2(uv*32.)*.327;
    float paint=abs(marking)*(.267+.733*smoothstep(.234,.5,chip));
    vec3 ink=marking>0.?vec3(1.,.694,.193):vec3(.934,.904,.762);
@@ -1077,6 +1082,28 @@ void main(){
    reflections=skyBase(reflect(ray,n));
    reflectivity=.19+.62*pow(1.-sat(dot(-ray,n)),2.4);
    shine=.56;spec=.56;
+ }
+ else if(m==79){
+   // Enamel public clocks run on the same minutes as the sky and HUD.
+   vec2 q=(st-.5)*2.;
+   float r=length(q);
+   if(r>1.)discard;
+   float feather=clamp(.58*fwidth(r),.003,.12);
+   float angle=atan(q.x,q.y);
+   vec2 a=dialTime*vec2(.1047197551,.00872664626);
+   vec2 H=sin(a)*q.x+cos(a)*q.y;
+   vec2 W=cos(a)*q.x-sin(a)*q.y;
+   vec2 arm=max(abs(W)-vec2(.028,.047),max(-.14-H,H-vec2(.81,.55)));
+   float hands=min(min(arm.x,arm.y),r-.082);
+   vec2 phase=abs(fract(angle*vec2(1.909859,9.549297)+.5)-.5);
+   float numerals=max(phase.x-.074,.72-r);
+   float ticks=max(phase.y*.2-.021,.836-r);
+   float rim=min(abs(r-.936)-.018,abs(r-.665)-.007);
+   float detail=mix(min(ticks,numerals),.25,smoothstep(.012,.046,feather));
+   float ink=1.-smoothstep(-feather,feather,min(hands,min(rim,detail)));
+   albedo=mix(vec3(.997,.846,.601),vec3(.086,.145,.15),ink);
+   emissive=(1.-ink)*(.42+.36*(1.-day));
+   spec=.23;
  }
  else if(m==33){
    float rows=float(textureSize(signs,0).y);

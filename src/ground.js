@@ -207,6 +207,66 @@ function loadingLines(ctx,tile,o){
     ctx.restore()
   }
 }
+// The same compass rose is stamped underneath every intersecting sector.
+// Use the ground material channels so the stones follow slopes, rain and snow.
+function squarePaving(ctx,plan,outline,o){
+  const {p,u,room,nodes,theme}=plan
+  ctx.save()
+  ctx.clip(outline,'evenodd')
+  ctx.translate(...sub(p,o))
+  const turn=Math.atan2(u[1],u[0])
+  ctx.rotate(turn)
+  // Tint local paving in the continuous blue channel. Antialiased edges
+  // between the three stones can never become a different surface.
+  const red=groundColor(paving,182,-250),jade=groundColor(paving,184,250)
+  const warm=groundColor(paving,233),slate=groundColor(paving,152)
+  const field=theme%2?jade:red,trim=theme%2?red:jade,tau=2*Math.PI
+  const ring=(radius,fill)=>{
+    ctx.fillStyle=fill
+    ctx.beginPath();ctx.arc(0,0,radius,0,tau);ctx.fill()
+  }
+  const band=(x,y,w,d,c)=>{ctx.fillStyle=c;ctx.fillRect(x-w/2,y-d/2,w,d)}
+  const a=room*.958
+  for(let j=0;j<2;j++){
+    band(0,0,a*2,5.8,slate)
+    band(0,0,a*2,5.1,warm)
+    band(0,0,a*2,4.32,groundColor(paving,183))
+    for(let x=0;x<a-1.6;x+=2.1){
+      for(const s of [-1,1])band((x+.6)*s,0,.32,4.32,slate)
+    }
+    ctx.rotate(Math.PI/2)
+  }
+  const outer=Math.min(room*.6,room>=25?11.67:7.8)
+  ring(outer,trim);ring(outer-.48,warm);ring(outer-1.02,field);ring(outer-1.59,slate)
+  for(let i=0;i<16;i++){
+    const l=i*tau/16,a=l+tau/32,b=l+tau/16
+    const z=outer-1.61
+    ctx.beginPath();ctx.moveTo(0,0)
+    ctx.lineTo(Math.cos(l)*z,Math.sin(l)*z)
+    ctx.lineTo(Math.cos(a)*z*.765,Math.sin(a)*z*.765)
+    ctx.lineTo(Math.cos(b)*z,Math.sin(b)*z)
+    ctx.fillStyle=i%2?warm:field;ctx.fill()
+  }
+  ring(outer*.614,trim);ring(outer*.579,warm);ring(outer*.542,field);ring(outer*.466,slate)
+  ctx.rotate(-turn)
+  for(const node of nodes){
+    if(node===nodes[0])continue
+    const {type,u}=node
+    ctx.save();ctx.translate(...sub(node.p,p));ctx.rotate(Math.atan2(u[1],u[0]))
+    if(type==='stall'){
+      band(0,0,6.08,5.48,trim);band(0,0,5.62,5.01,warm);band(0,0,5.1,4.53,field)
+    }else if(type==='cafe'){
+      ring(3.15,trim);ring(2.87,warm);ring(2.57,field)
+    }else if(type==='pergola'){
+      band(0,0,5.68,4.03,field);band(0,0,5.16,3.56,slate)
+    }else{
+      const w=type==='garden'?5.24:2.96
+      band(0,0,w,2.98,trim);band(0,0,w-.62,2.42,slate)
+    }
+    ctx.restore()
+  }
+  ctx.restore()
+}
 export function paint(tile,res=1024) {
   if(typeof OffscreenCanvas==='undefined')return null
   const canvas=new OffscreenCanvas(res,res)
@@ -228,7 +288,9 @@ export function paint(tile,res=1024) {
       const m=groundType(t)
       if(m===undefined)continue
       if(t.aeroway==='aerodrome')continue
-      ctx.fillStyle=groundColor(m,178+(hash(f.id)%31));ctx.fill(p,'evenodd')
+      const plan=tile.courts?.find(c=>c.area.id===f.id)
+      ctx.fillStyle=groundColor(plan?paving:m,178+(hash(f.id)%31));ctx.fill(p,'evenodd')
+      if(plan)squarePaving(ctx,plan,p,o)
       if(t.leisure==='pitch')courtLines(ctx,f,o,m)
       if(t.amenity==='parking'){
         ctx.save();ctx.clip(p,'evenodd')
