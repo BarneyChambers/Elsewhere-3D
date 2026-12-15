@@ -87,6 +87,7 @@ test('inspecting the library returns the atlas walk from each gate',()=>{
   const library=site.buildings.find(f=>f.campus.role==='library')
   const details=inspect(w,library.campus.door).campus
   assert.equal(details.code,library.tags.ref)
+  assert.equal(details.ground,w.groundAt(...library.campus.door))
   assert.equal(details.circuit,length(site.track.p))
   assert.deepEqual(details.walks,site.gates.map(g=>({
     gate:g.feature.tags.name,metres:campusWalk(site,library,g).metres

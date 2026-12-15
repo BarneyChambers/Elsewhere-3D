@@ -51,7 +51,10 @@ export function inspect(world,p){
       if(platform||kind==='viaduct')levels={distance:d,name:name||f.tags.name,ground,platform,concourse,raise}
     }
     const offset=f.kind==='line'?width(t)*.5:0,near=Math.max(0,d-offset)
-    const weight=(t.building?.1:t.shop||t.amenity?.3:t.highway||t.railway||t.aeroway?1:t.place?2:t.landuse?9:5)
+    // A quay is drawn over a sea polygon. Keep the water in the feature
+    // list, below the things actually occupying the deck.
+    const weight=f.port?.kind==='deck'?1.5:f.port&&t.name?.05:
+      f.campus?.kind==='campus'?7:t.building?.1:t.shop||t.amenity?.3:t.highway||t.railway||t.aeroway?1:t.place?2:t.landuse?9:5
     features.push({id:f.id,name:label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t})
   }
   features.sort((a,b)=>a.rank-b.rank||a.d-b.d)
@@ -62,7 +65,7 @@ export function inspect(world,p){
       const building=site.buildings.find(f=>f.id===college.f.id)
       const walks=building?site.gates.map(g=>({gate:g.feature.tags.name,metres:campusWalk(site,building,g)?.metres}))
         .filter(g=>g.metres!=null).sort((a,b)=>a.metres-b.metres):[]
-      campus={name:site.name,buildings:site.buildings.length,gates:site.gates.length,
+      campus={name:site.name,buildings:site.buildings.length,gates:site.gates.length,ground:world.groundAt(...p),
         place:college.f.campus.kind==='campus'?undefined:college.f.tags.name,
         code:building?.tags.ref,levels:building?.tags['building:levels'],
         clock:building?.campus.clock?.top,circuit:site.track&&length(site.track.p),walks}
@@ -71,10 +74,10 @@ export function inspect(world,p){
   if(freight){
     const site=world.containerPort(),a=freight.f.port
     const berth=site.terminals.find(t=>t.deck.id===a.deck)
-    const vessel=a.kind==='ship',rail=site.rail?.bore.port
+    const vessel=berth&&site.ship?.port.deck===berth.deck.id?site.ship:null,rail=site.rail?.bore.port
     port={name:site.name,berth:a.code,berths:site.terminals.length,cranes:berth?.cranes.length,
       deck:berth?.deck.structure.start,containers:berth?.count??site.count,
-      aboard:vessel?a.count:undefined,stack:a.kind==='stack'?a.count:undefined,
+      aboard:vessel?.port.count,vessel:vessel?.tags.name,stack:a.kind==='stack'?a.count:undefined,
       line:rail?.line,spur:rail?.metres}
   }
   const parcels=world.parcelsIn(centerBox(p,1.8))

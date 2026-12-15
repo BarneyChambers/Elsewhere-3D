@@ -10,9 +10,12 @@ test('the offline guide connects each photographed start and every S1 stop to it
   assert(html.includes(GENERATOR_ID.slice(0,12)))
   const text=html.split('<body>')[1].split('<!--')[0].replace(/<[^>]+>/g,' ')
   assert.doesNotMatch(text,/\b(?:undefined|NaN)\b/)
-  assert.equal(html.match(/src="data:image\/webp;base64,/g).length,8)
-  assert(links.every(l=>/^Elsewhere(%203D)?\.html([?#]|$)/.test(l)))
-  assert.deepEqual(Object.keys(trip.cards),postcards.filter(c=>c.shelf===4).map(c=>c.id))
+  assert.equal(html.match(/src="data:image\/webp;base64,/g).length,16)
+  for(const href of links){
+    if(href.startsWith('#'))assert(html.includes('id="'+href.slice(1)+'"'))
+    else assert.match(href,/^Elsewhere(%203D)?\.html([?#]|$)/)
+  }
+  assert.deepEqual(Object.keys(trip.cards),postcards.filter(c=>c.shelf>=4).map(c=>c.id))
   for(const {id,site} of Object.values(trip.cards)){
     assert(links.includes('Elsewhere%203D.html?postcard='+id))
     assert(links.includes(mapLink(site)),site.name)
@@ -25,5 +28,5 @@ test('the offline guide connects each photographed start and every S1 stop to it
   }
   assert.equal(trip.stops.length,5)
   for(const s of trip.stops)assert(links.includes(mapLink(s)),s.name)
-  for(const k of ['arcade','delta','lagoon','conduit','tower','spring'])assert(links.includes(mapLink(trip.sites[k])),k)
+  for(const k of ['arcade','delta','lagoon','conduit','tower','spring','harbour','university'])assert(links.includes(mapLink(trip.sites[k])),k)
 })

@@ -34,6 +34,8 @@ The two city albums start on foot with a camera. Each photograph comes from the 
 
 **High & low** opens six places on the same seed, `Halcyon`. Start with **The hanging train** at Wickhaven. Press **E** at lift A for the underground arcade or the S1 platform. **The garden stair** starts at number 64 and **Chapel Way** at an elevated street. For a walk away from town, choose **The lost stream**, **Six channels** or **Beyond the lagoon**.
 
+**Port & quad** adds six more Halcyon visits. Walk along the quay beside **Millham Trader**, look up at the gantries and follow the wagons to the rail shed. At **Northwick University** head for the clock, follow the covered walk or explore the library. Use **L** inside to compare routes from four gates. In the atlas, choose **Places → Infrastructure** for the plans of the port and the campus.
+
 A link such as `?postcard=wickhaven`, `?postcard=gt` or `?postcard=market&survival` opens the corresponding picture. You can still change the selection before playing. Postcards use the same seeded geography and streamed tiles as any other survivor. The starting positions, vehicles and items are curated.
 
 ## Production review

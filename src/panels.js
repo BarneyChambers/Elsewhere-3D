@@ -105,9 +105,10 @@ function survey(a){
     '<p class="note">'+esc(f.id)+'</p></details>').join('')
   return '<div class="survey"><div><h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
-    fact('Atlas elevation',t.elevation+' m')+fact('Cover',a.habitat)+fact('Water',water?.name)+
+    fact('Natural elevation',t.elevation+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
     (campus?hr+'<h3>'+esc(campus.name)+'</h3>'+
       fact(campus.code?'Building '+campus.code:'Place',campus.place)+
+      fact('Ground elevation',campus.ground.toFixed(2)+' m')+
       (campus.levels?fact('Floors',campus.levels):fact('Buildings',campus.buildings)+fact('Gates',campus.gates))+
       (campus.clock?fact('Tower elevation',campus.clock.toFixed(1)+' m'):'')+
       (campus.circuit?fact('Running path',readableDistance(campus.circuit)):'')+
@@ -115,7 +116,7 @@ function survey(a){
     (port?hr+'<h3>'+esc(port.name)+'</h3>'+
       (port.berth?fact('Berth',port.berth)+fact('Quay elevation',port.deck.toFixed(2)+' m'):fact('Berths',port.berths))+
       fact('Cranes',port.cranes)+fact('Ashore',port.containers.toLocaleString('en-GB')+' containers')+
-      fact('In this stack',port.stack)+fact('On board',port.aboard)+
+      fact('In this stack',port.stack)+fact('Moored here',port.vessel)+fact('On board',port.aboard)+
       (port.spur?fact('Freight link',port.line+' · '+readableDistance(port.spur)):''):'')+
     (coast?hr+'<h3>'+esc(coast.name)+' Delta</h3>'+fact('Landform',coastal[coast.kind])+
       fact('Outlets',coast.arms)+fact('Barrier islands',coast.bars)+

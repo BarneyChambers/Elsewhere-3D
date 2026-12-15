@@ -94,6 +94,11 @@ test('the inspector distinguishes vessel cargo from land stock and the distant v
   assert.equal(ship.berth,port.main.deck.port.code)
   assert.equal(ship.aboard,cargoStacks(port.ship).reduce((n,c)=>n+c.tiers,0))
   assert.equal(ship.containers,port.main.count)
+  const pier=inspect(w,point(port.main.deck.port,278,74.8))
+  assert.equal(pier.features[0].id,port.main.deck.id)
+  assert.equal(pier.port.vessel,port.ship.tags.name)
+  assert.equal(pier.port.aboard,ship.aboard)
+  assert.equal(inspect(w,port.terminals.find(t=>t!==port.main).berth.p[0]).port.aboard,undefined)
   assert.equal(ship.spur,port.rail.bore.port.metres)
   const stack=port.yards[0]
   assert.equal(inspect(w,stack.port.centre).port.stack,stack.port.count)

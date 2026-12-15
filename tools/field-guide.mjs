@@ -3,6 +3,8 @@ import {copyFileSync,readFileSync,writeFileSync} from 'node:fs'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 import {World} from '../Elsewhere/src/world.js'
+import {campusWalk} from '../Elsewhere/src/university.js'
+import {contains,dist,segDist2} from '../Elsewhere/src/math.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {postcards} from '../src/postcards.js'
 import {esc} from '../src/icons.js'
@@ -38,10 +40,31 @@ export function fieldTrip(){
       throw Error('Review the '+id+' Postcard against the current atlas before shipping the guide.')
     cards[id]={...item,site}
   }
+  const port=w.containerPort(),campus=w.university(),berth=port.main
+  const library=campus.buildings.find(f=>f.campus.role==='library')
+  const covered=campus.paths.find(f=>f.tags.name==='Library Arcade')
+  const places=new Map(w.infrastructureDestinations().map(a=>[a.feature.id,{...a,tour:'infrastructure'}]))
+  const beside=(p,f,r)=>f.p.some((q,i)=>segDist2(p,q,f.p.at(i-1))<r*r&&(i||f.kind==='area'))
+  const yard=p=>contains(p,berth.deck.p)
+  const add=(id,f,inside)=>{
+    const site=places.get(f.id),item=postcards.find(c=>c.id===id)
+    const start=JSON.parse(read('assets/postcards/'+id+'.json'))
+    if(!site||!item||start.seed!==seed||!inside(start.p))throw Error('Check the '+id+' starting position and map link.')
+    cards[id]={...item,site}
+  }
+  add('trader',port.ship,p=>yard(p)&&beside(p,port.ship,55))
+  add('gantry',berth.berth,p=>yard(p)&&berth.cranes.some(f=>dist(p,f.p[0])<75))
+  add('siding',port.rail.bore,p=>yard(p)&&beside(p,port.rail.link,8))
+  add('quad',campus.courts[0],p=>contains(p,campus.courts[0].p))
+  add('colonnade',covered,p=>beside(p,covered,.1))
+  add('library',library,p=>dist(p,library.campus.door)<4)
+  sites.harbour=places.get(port.entry.id)
+  sites.university=places.get(campus.zone.id)
+  const mainWalk=Math.round(campusWalk(campus,library).metres)
   const stops=sites.station.feature.transit.stops.map(s=>({
     tour:'levels',name:s.name,p:s.entry,z:18.8,feature:{id:s.id},at:s.at
   }))
-  return {cards,sites,stops}
+  return {cards,sites,stops,mainWalk}
 }
 
 export function mapLink({tour,p,z,feature}){
@@ -83,11 +106,15 @@ ${read('tools/field-guide.css')}</style></head>
     <div class="intro">
       <p class="eyebrow">Field guide &nbsp; / &nbsp; ${seed}</p>
       <h1 id="title">High <em>&amp;</em> low</h1>
-      <p>Ride above the streets of Northwick, follow a stream under a mountain and cross the lagoon to the open sea.</p>
+      <p>Ride above Northwick, trace a stream beneath the limestone and follow the coast to the cranes at Millham.</p>
       <div class="actions">${play('wickhaven','Start at '+station.name)}${locate(sites.station,'Station map')}</div>
     </div>
     <figure>${photo('postcards/wickhaven','A suspended train passes the platform at Wickhaven.')}<figcaption>01 &nbsp; / &nbsp; The hanging train</figcaption></figure>
   </section>
+  <nav class="contents" aria-label="Field trips">
+    <a target="_self" href="#city">City levels</a><a target="_self" href="#land">Rock to sea</a>
+    <a target="_self" href="#port">Millham port</a><a target="_self" href="#campus">University</a>
+  </nav>
   <section class="line" aria-label="S1 station maps">
     <div class="roundel">S1</div><ol>${stopList}</ol>
   </section>
@@ -126,6 +153,40 @@ ${read('tools/field-guide.css')}</style></head>
       'Follow the dry dune crest to the beach. Look across the '+locate(sites.lagoon,'lagoon')+' to the salt marsh. Press <kbd>K</kbd> in Exploration to take a photograph.')}
     </div>
   </section>
+  <section aria-labelledby="port">
+    <div class="heading"><h2 id="port">A day on the docks</h2><span>07 — 09</span></div>
+    <div class="pair">
+    ${chapter('trader','07',cards.trader.site.name,'The white bridge and red gantries of a container ship alongside the quay.',
+      `Start on the quay beside the stern. Look at the hull and press <kbd>L</kbd> for the cargo aboard. The ${locate(sites.harbour,'port plan')} counts ${sites.harbour.feature.port.count.toLocaleString('en-GB')} containers ashore, separately from the ship.`)}
+    ${chapter('gantry','08','Berth B1','The truck lane runs under a line of orange gantries.',
+      'Walk underneath the cranes and read their berth signs. Press <kbd>M</kbd> to locate the other quays. To see the whole harbour, press <kbd>U</kbd> in Exploration and climb with <kbd>Space</kbd>.')}
+    ${chapter('siding','09','Millham freight yard','Wagons at the edge of the quay, below the stacks.',
+      `Follow the wagons back to the rail shed. The map traces the ${(cards.siding.site.feature.port.metres/1000).toFixed(1)} km freight line under the port to its junction. The tunnel is closed to passengers.`)}
+    <div class="valley">
+      <figure>${photo('guide/approach','A wide view along the container rows to the end of the berth.')}</figure>
+      <div>${hint('Millham Container Port',sites.harbour,'Compare the berths and find the customs walk.')}
+      ${hint('Ship manifest',cards.trader.site,'Check the cargo loaded on Millham Trader.')}
+      ${hint('Freight connection',cards.siding.site,'Inspect the rail junction and tunnel depth.')}</div>
+    </div>
+    </div>
+  </section>
+  <section aria-labelledby="campus">
+    <div class="heading"><h2 id="campus">Northwick University</h2><span>10 — 12</span></div>
+    <div class="pair">
+    ${chapter('quad','10','Senate House','A red clock tower and stone portico across the lawn.',
+      'Start on the grass facing the clock. Find the letter A on the portico and F on the lecture theatre next door. Open the '+locate(sites.university,'campus plan')+' to find the residences and sports grounds.')}
+    <div class="valley">
+      <figure>${photo('guide/gate','University Gate with the clock at the far end of the avenue.')}</figure>
+      <div>${hint('Campus plan',sites.university,'Explore the two quads and twelve buildings.')}
+      ${hint('Library Arcade',cards.colonnade.site,'Find the crossing halfway along the gallery.')}
+      ${hint('Four ways to the library',cards.library.site,'Change the starting gate under Walk from.')}</div>
+    </div>
+    ${chapter('colonnade','11','The covered walk','Sandstone columns and lanterns along Library Arcade.',
+      'Follow the lamps to the crossing under the middle arch. Turn towards the library or cross the grass to the matching arcade outside Earth Sciences.')}
+    ${chapter('library','12','Building B','Bookshelves, reading chairs and windows facing the quad.',
+      `Press <kbd>E</kbd> at the door and explore the reading rooms. Use <kbd>L</kbd> inside to compare walks from each gate. University Gate is ${trip.mainWalk} m from the door.`)}
+    </div>
+  </section>
 </main>
 <footer><div><b>Using the guide offline</b><p>Keep all three HTML files together in one folder. Open the guide in a desktop browser. The atlas and game open in separate tabs. In the game, press <kbd>N</kbd> for the atlas.</p></div>
  <div class="edition">Elsewhere &nbsp; / &nbsp; ${seed}<br>World &nbsp; ${GENERATOR_ID.slice(0,12)}</div></footer>
@@ -141,5 +202,5 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const html=fieldGuide()
   copyFileSync(resolve(root,'Elsewhere/Elsewhere.html'),resolve(root,'dist/Elsewhere.html'))
   writeFileSync(resolve(root,'dist/Field guide.html'),html)
-  console.log('Built dist/Field guide.html and dist/Elsewhere.html with six playable starts.')
+  console.log('Built dist/Field guide.html and dist/Elsewhere.html with twelve playable starts.')
 }

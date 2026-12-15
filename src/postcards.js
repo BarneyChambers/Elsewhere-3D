@@ -1,6 +1,6 @@
 import {button,esc,icon} from './icons.js'
 
-export const collections=['On the road','Local life','City walks','Side streets','High & low']
+export const collections=['On the road','Local life','City walks','Side streets','High & low','Port & quad']
 export const postcards=[
   {id:'club',shelf:0,title:'Motor Club',
     body:'Six classics at the pub. The keys are still in them. Try the pink Finch or the Wildland 4×4.',
@@ -91,7 +91,25 @@ export const postcards=[
     hint:'Press M to see the channels and their shares of river flow.'},
   {id:'sands',shelf:4,title:'Beyond the lagoon',
     body:'Walk the spine of a long sand island between the lagoon and open water. Look for driftwood where the grass gives way to beach.',
-    hint:'Use K in Exploration to set up a sunset photograph.'}
+    hint:'Use K in Exploration to set up a sunset photograph.'},
+  {id:'trader',shelf:5,title:'Millham Trader',
+    body:'Stand on the edge of berth B1 beside a loaded container ship. Walk towards the bow and look up at the cranes.',
+    hint:'Aim at the hull and press L for the ship’s cargo count.'},
+  {id:'gantry',shelf:5,title:'Under the cranes',
+    body:'Follow the loading lane between the sea and the container stacks. Look for the berth number high on each gantry.',
+    hint:'Press M for all six berths. Use U in Exploration to fly over the yard.'},
+  {id:'siding',shelf:5,title:'The freight siding',
+    body:'The loaded wagons stand beside a second track. Follow the line back to the shed where it disappears beneath the quay.',
+    hint:'In N, find the freight link under Places and Infrastructure.'},
+  {id:'quad',shelf:5,title:'The Great Quad',
+    body:'The clock tower marks Senate House. Cross the lawn to the portico, then look for the tier of windows at the lecture theatre next door.',
+    hint:'Open M for building letters. F is the lecture theatre.'},
+  {id:'colonnade',shelf:5,title:'Library Arcade',
+    body:'Follow the lanterns to the crossing halfway along the covered walk. Turn towards the brick library or cross the quad to Earth Sciences.',
+    hint:'Look for B on the library canopy and C across the lawn.'},
+  {id:'library',shelf:5,title:'The reading room',
+    body:'Four floors of bookcases face the Great Quad. Try a reading chair or take the stairs to the next floor.',
+    hint:'E opens the library door. Press L inside to compare four walks.'}
 ]
 
 export function tripState(files,id,survival,nonce){

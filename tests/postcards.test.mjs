@@ -101,6 +101,27 @@ test('High & low starts on foot beside each live survey, with a clear landing an
   }
 })
 
+test('port and university postcards put the player on the intended surface at a real feature',()=>{
+  const world=new World('Halcyon'),land=new Land(world),site=world.university()
+  for(const {id} of postcards.filter(c=>c.shelf===5)){
+    const s=tripState(files,id,false,25),g=new Game(s,{mode:s.mode,nonce:s.nonce,saved:s})
+    const d=land.generate(...s.p.map(tile),0)
+    g.integrate(d)
+    g.readyAtSpawn(true)
+    assert.equal(g.seed,world.seed)
+    assert.equal(g.space.water(g.p),false,id)
+    assert.ok(dist(s.p,g.p)<.01,id)
+    assert.deepEqual(g.space.safeSpot(g.p,.4,true,2),g.p,id)
+    if(['trader','gantry','siding'].includes(id)){
+      assert.ok(d.features.some(f=>f.id===world.containerPort().main.deck.id))
+      assert.equal(g.y,world.containerPort().main.deck.structure.start)
+    }else{
+      assert.equal(world.universityAt(g.p)?.id,site.id)
+      if(id==='library')assert.ok(dist(g.p,site.buildings.find(f=>f.campus.role==='library').campus.door)<4)
+    }
+  }
+})
+
 test('Briar Pass still rolls on its actual guardrail, then saves in the new slot',async()=>{
   const state=tripState(files,'pass',true,57)
   const w=new World(state.seed),land=new Land(w),[x,y]=state.p
