@@ -9,9 +9,51 @@ import {cancelField,reconcileLoads} from './field-state.js'
 import {reserved,inWell} from './stairs.js'
 import {doorTarget,interactionView} from './targeting.js'
 import {placeCargo} from './mantle.js'
-import {climateAt,weatherNow,exposure,consumption,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
+import {climateAt,weatherNow,exposureRates,consumption,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
 import {clamp,random,hash,roll,dist2,dist,add,sub,dir,normal,at,unit,lerp,facing,heading,pad2} from './geo.js'
 import {items,skills,recipes,level,weight,canMake,change,contents} from './items.js'
+
+const illnessRecovery=.12,infectionGrowth=.031
+const untilEmpty=(amount,rate)=>amount<=0?0:rate>0?amount/rate:Infinity
+
+// Needs change at fixed rates within one weather slice. Only charge damage
+// while a condition is active, even when it starts or clears mid-slice.
+// Return the time lived so every other timer stops at the same instant.
+function advanceHealth(g,minutes,food,water,warmth){
+  if(g.mode==='explore'||g.benchmark)return minutes
+  const hunger=untilEmpty(g.food,food),thirst=untilEmpty(g.water,water)
+  const cold=warmth>0?Infinity:untilEmpty(g.warmth,-warmth)
+  const recovery=(g.illness-45)/illnessRecovery
+  const fever=g.infection?(99.9-g.infection)/infectionGrowth:Infinity
+  const healing=Math.min(untilEmpty(g.food-49,food),untilEmpty(g.water-42,water),
+    g.infection?(55-g.infection)/infectionGrowth:Infinity)
+  // The common case needs no list of damage transitions per frame.
+  if(!g.bleed&&recovery<=0&&Math.min(hunger,thirst,cold,fever)>=minutes){
+    if(healing>0)g.health=Math.min(100,g.health+.023*Math.min(minutes,healing))
+    return minutes
+  }
+  let from=0
+  for(const end of [hunger,thirst,cold,recovery,fever,healing,minutes].sort((a,b)=>a-b)){
+    if(end<=from)continue
+    const harm=Number(from>=hunger)+Number(from>=thirst)*1.8+Number(from>=cold)+Number(from<recovery)*.71+Number(from>=fever)*3
+    const rate=harm*.37+g.bleed*.48
+    if(rate>0){
+      if(g.health<=rate*(end-from)+1e-12){
+        const lived=Math.min(end,from+g.health/rate)
+        g.health=0
+        g.deathCause||=[
+          g.bleed&&'Blood loss',from>=thirst&&'Dehydration',from>=hunger&&'Starvation',
+          from>=cold&&'Exposure',from<recovery&&'Illness',from>=fever&&'Infection'
+        ].filter(Boolean).join(' · ')
+        return lived
+      }
+      g.health-=rate*(end-from)
+    }else if(from<healing)g.health=Math.min(100,g.health+.023*(end-from))
+    if(end===minutes)break
+    from=end
+  }
+  return minutes
+}
 
 export class Survival {
   constructor(){
@@ -77,6 +119,7 @@ export class Survival {
   }
   get atFire(){return this.activeFires.some(b=>dist2(b.p,this.p)<25)||!!this.hob}
   use(id){
+    if(this.dead||this.health<=0)return false
     if(!this.bag[id]){
       if(id==='empty')this.message('Bring an empty bottle')
       return false
@@ -138,7 +181,15 @@ export class Survival {
       if(!this.nearWater()){this.message('Find a river, lake or coast');return false}
       if(!this.bag.worms){this.message('Find bait by foraging');return false}
       if(roomFor(this,{worms:-1,freshfish:1})){this.message('Backpack full');return false}
-      this.give('worms',-1);this.give('freshfish');this.train('forage',3);this.advance(12);this.message('Caught a river fish');this.sound('swim')
+      this.give('worms',-1)
+      if(!this.advance(12,'fishing'))return false
+      // An older stack can spoil during the cast, taking the last slot.
+      if(this.give('freshfish'))this.message('Caught a river fish')
+      else{
+        this.addDrop(this.p,'dropped',null,{freshfish:1})
+        this.message('Caught a river fish · Left at your feet')
+      }
+      this.train('forage',3);this.sound('swim')
       return true
     }else if(id==='empty'){
       const tap=this.space.nearby(this.p,'fixtures',3.61,this.room).find(f=>f.type==='water'&&(!f.site||this.canUseService(f))&&
@@ -423,10 +474,9 @@ export class Survival {
     // Stop time itself on waking. Weather, food spoilage, fires and growing
     // crops must only advance by the time actually slept.
     do{
-      this.advance(Math.min(3,end-this.clock),'sleep')
+      if(!this.advance(Math.min(3,end-this.clock),'sleep'))return this.clock-start
     }while(this.clock<end&&!this.restWarning)
     const slept=this.clock-start
-    if(this.health<=0)return slept
     this.energy=Math.min(100,this.energy+slept*.24)
     this.health=Math.min(100,this.health+slept*.039)
     this.stamina=Math.min(this.staminaLimit,this.stamina+slept*3.4)
@@ -439,25 +489,31 @@ export class Survival {
     return slept
   }
   advance(minutes,activity='awake'){
-    // A rest, long journey or recipe can span several fronts. Integrate
-    // them in small slices, preserving the requested arrival time exactly.
+    if(this.dead||this.health<=0||!Number.isFinite(minutes)||minutes<=0)return false
+    // A long skip can span several fronts. Stop at a fatality before
+    // granting rest, a catch, or arrival at the destination.
     if(minutes>3){
       const end=this.clock+minutes
-      while(end-this.clock>3)this.advance(3,activity)
+      while(end-this.clock>3)if(!this.advance(3,activity))return false
       minutes=end-this.clock
     }
+    const start=this.clock
     this.clock+=minutes
-    evolveClimate(this,minutes/MINUTES_PER_SECOND)
-    const awake=activity==='sleep'?0:minutes
     const running=activity==='awake'&&(this.speed>3||this.crouch&&this.sprint&&this.speed>.36)
-    this.food=Math.max(0,this.food-awake*(consumption.food+(running?.0033:0)))
-    this.water=Math.max(0,this.water-awake*(consumption.water+(running?.0065:0)))
+    const {warmth,thirst}=exposureRates(this,running)
+    const food=activity==='sleep'?0:consumption.food+(running?.0033:0)
+    const water=activity==='sleep'?0:consumption.water+thirst+(running?.0065:0)
+    minutes=advanceHealth(this,minutes,food,water,warmth)
+    this.clock=start+minutes
+    evolveClimate(this,minutes/MINUTES_PER_SECOND)
+    this.food=Math.max(0,this.food-minutes*food)
+    this.water=Math.max(0,this.water-minutes*water)
     this.energy=Math.max(0,this.energy-minutes*(.054+(running?.041:0)))
     this.mood=clamp(this.mood+minutes*(this.room?.015:this.dark?-.038:-.006),0,100)
-    this.warmth=clamp(this.warmth+exposure(this,awake,running)*minutes,0,100)
+    this.warmth=clamp(this.warmth+warmth*minutes,0,100)
     this.pain=Math.max(0,this.pain-.076*minutes)
-    this.illness=Math.max(0,this.illness-.12*minutes)
-    if(this.infection>0)this.infection=Math.min(100,this.infection+minutes*.031)
+    this.illness=Math.max(0,this.illness-illnessRecovery*minutes)
+    if(this.infection>0)this.infection=Math.min(100,this.infection+minutes*infectionGrowth)
     for(const [id,expiry] of Object.entries(this.perishable)){
       if(this.clock>=expiry){
         change(this.bag,'spoiled',this.bag[id]||0);delete this.bag[id];delete this.perishable[id]
@@ -468,21 +524,12 @@ export class Survival {
       if(b.type==='collector')b.litres=Math.min(7,b.litres+minutes*this.rain*.031)
       if(b.type==='plot')b.ripe=this.clock-b.created>=1080
     }
-    const harm=Number(!this.food)+Number(!this.water)*1.8+Number(!this.warmth)+Number(this.illness>45)*.71+Number(this.infection>=99.9)*3
-    if(this.mode!=='explore'&&!this.benchmark){
-      if(harm||this.bleed){
-        this.health=Math.max(0,this.health-minutes*(harm*.37+this.bleed*.48))
-        if(!this.health&&!this.deathCause)this.deathCause=[
-          this.bleed&&'Blood loss',!this.water&&'Dehydration',!this.food&&'Starvation',
-          !this.warmth&&'Exposure',this.illness>45&&'Illness',this.infection>=99.9&&'Infection'
-        ].filter(Boolean).join(' · ')
-      }
-      else if(this.health>0&&this.food>49&&this.water>42&&this.infection<55)this.health=Math.min(100,this.health+.023*minutes)
-    }
     if(this.torch){
       this.charge=Math.max(0,this.charge-minutes*.31)
       if(!this.charge){this.torch=false;this.message('Torch battery depleted')}
     }
+    if(this.health<=0){this.die?.();return false}
+    return true
   }
 }
 

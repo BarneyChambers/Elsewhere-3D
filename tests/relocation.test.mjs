@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createWorld} from '../Elsewhere/src/world.js'
-import {world,flat} from './fixture.mjs'
+import {world,flat,advance} from './fixture.mjs'
 import {Game} from '../src/game.js'
+import {MAX_INFECTED} from '../src/horde.js'
 import {Land} from '../src/tiles.js'
 import {chooseSpawn,rallyPoint} from '../src/spawn.js'
 import {remoteSignal,retune} from '../src/relay.js'
@@ -81,29 +82,71 @@ test('invalid sites leave the original objective and every existing pile alone',
   assert(!remoteSignal(world({mode:'explore'})))
 })
 
-test('a stranded Harbour pin stays exact for exploration and has a reproducible playable horde fallback',()=>{
+// Load the same nine sectors as a new game. Missing neighbours can leave
+// false routes off the edge of a confined island.
+function loadArena(g,land,pinned){
+  const [i,j]=g.p.map(tile)
+  for(let x=i-1;x<=i+1;x++)for(let z=j-1;z<=j+1;z++)g.integrate(land.generate(x,z,0))
+  g.readyAtSpawn(false,pinned)
+}
+function checkWave(g){
+  assert(g.ready&&!g.needsRally&&!g.space.water(g.p))
+  assert.equal(g.horde.count,MAX_INFECTED)
+  assert.equal(g.round.size,g.horde.count)
+  assert.equal(new Set(g.enemies.map(z=>z.id)).size,g.round.size)
+  assert(g.enemies.every(z=>z.hp>0&&!g.space.water(z.p)&&!g.space.room(z.p)&&dist(g.p,z.p)>=20))
+  const panels=[]
+  g.onPanel=id=>panels.push(id)
+  advance(g,.05)
+  assert.equal(g.horde.alerted,g.round.size)
+  for(const z of g.enemies.slice(1))g.horde.hurt(z,101)
+  advance(g,.05)
+  assert.equal(g.horde.count,1)
+  assert(!g.round.cleared)
+  g.horde.hurt(g.enemies[0],101)
+  advance(g,.05)
+  assert.equal(g.horde.count,0)
+  assert.equal(g.stats.kills,g.round.size)
+  assert.equal(g.round.cleared,!g.benchmark)
+  assert.deepEqual(panels,g.benchmark?[]:['victory'])
+}
+
+test('Harbour rejects the empty pin before play, then rallies the same survivor on a dry street',()=>{
   const seed='Harbour',nonce=47,p=[-220384,5900000]
   const map=createWorld(seed,{cacheScale:.42}),land=new Land(map)
-  const start=chooseSpawn(map,nonce,p)
-  assert.deepEqual(start.p,p)
-  const load=(point,mode)=>{
-    const g=new Game({...point,seed},{nonce,mode})
-    const [i,j]=point.p.map(tile)
-    g.integrate(land.generate(i,j,0))
-    g.readyAtSpawn()
-    return g
-  }
-  const swim=load(start,'explore')
+  const start={...chooseSpawn(map,nonce,p),seed}
+  const swim=new Game(start,{nonce,mode:'explore'})
+  swim.integrate(land.generate(...p.map(tile),0))
+  swim.readyAtSpawn(false,true)
   assert.deepEqual(swim.p,p)
-  assert(!swim.needsRally)
-  const empty=load(start,'horde')
-  assert(empty.needsRally)
-  assert.equal(empty.horde.count,0)
+  assert(swim.ready&&swim.swimming&&!swim.needsRally)
+  const g=new Game(start,{nonce,mode:'horde'})
+  loadArena(g,land,true)
+  assert(g.needsRally&&!g.ready)
+  assert.equal(g.horde.count,0)
+  assert.equal(g.wave,0)
+  advance(g,.1)
+  assert.equal(g.time,0)
+  assert(!g.round.cleared)
   const street=rallyPoint(map,nonce,p)
   assert.deepEqual(street.p,rallyPoint(map,nonce,p).p)
-  const arena=load(street,'horde')
-  assert(!arena.needsRally&&!arena.space.water(arena.p))
-  assert.equal(arena.horde.count,250)
+  g.relocate(street)
+  g.yaw=g.camYaw=street.yaw
+  loadArena(g,land,false)
+  assert.equal(g.seed,seed)
+  assert.equal(g.wave,1)
+  checkWave(g)
+})
+
+test('Prince Road can be cleared and the Ember-Field benchmark keeps its timed ending',()=>{
+  for(const [seed,p] of [['Hollow-18PWFT0',[-3721091.5,8773036.3]],['Ember-Field',null]]){
+    const nonce=47,map=createWorld(seed,{cacheScale:.42})
+    const start={...chooseSpawn(map,nonce,p),seed}
+    const g=new Game(start,{nonce,mode:'horde',benchmark:!p})
+    loadArena(g,new Land(map),!!p)
+    assert.deepEqual(g.p,start.p)
+    checkWave(g)
+  }
 })
 
 test('retiring old waves limits save growth while preserving scavenging and player belongings',()=>{

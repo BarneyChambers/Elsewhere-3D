@@ -1,0 +1,204 @@
+import {gameFormat} from './game.js'
+import {items} from './items.js'
+import {usedSlots} from './packing.js'
+import {guns} from './field-kit.js'
+import {MAX_INFECTED} from './horde.js'
+import {cars} from './car-models.js'
+import {validSetup} from './tuning.js'
+import {airframes,liveries} from './airframes.js'
+import {outfits} from './survivor.js'
+import {skies} from './climate.js'
+
+const record=v=>v!==null&&typeof v==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(v))
+const text=v=>typeof v==='string'&&!!v.trim()
+const id=v=>text(v)&&!['__proto__','prototype','constructor'].includes(v)
+const within=(v,min=0,max=100)=>Number.isFinite(v)&&v>=min&&v<=max
+const integer=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max
+const point=p=>Array.isArray(p)&&p.length===2&&within(p[0],-(2**39),2**39)&&within(p[1],-(2**39),2**39)
+const direction=u=>point(u)&&Math.abs(Math.hypot(...u)-1)<.01
+const finite=(v,...keys)=>keys.every(k=>Number.isFinite(v[k]))
+function check(ok,field){
+  if(!ok)throw Error('Invalid survivor data for '+field+'. Try an earlier save or a different copy.')
+}
+function entries(v,field){
+  check(record(v),field)
+  return Object.entries(v)
+}
+function list(v,field){
+  check(Array.isArray(v),field)
+  return v
+}
+
+// IndexedDB can contain values that would never pass through a JSON file.
+// Local snapshots can also have absent optional properties and shared points.
+function checkTree(v,path=new Set()){
+  if(v==null||typeof v==='boolean'||typeof v==='string'||Number.isFinite(v))return
+  check((record(v)||Array.isArray(v))&&path.size<=64&&!path.has(v),'saved values')
+  path.add(v)
+  if(Array.isArray(v))for(const item of v){
+    check(item!==undefined,'list entries')
+    checkTree(item,path)
+  }
+  else for(const key of Object.keys(v)){
+    check(id(key),'record names')
+    checkTree(v[key],path)
+  }
+  path.delete(v)
+}
+
+// These two retired items are still migrated by upgradeKit, including
+// copies stored in the companion's bag and unopened containers.
+function inventory(bag,field){
+  for(const [key,n] of entries(bag,field))
+    check((Object.hasOwn(items,key)||key==='pulse'||key==='spark')&&integer(n,1),field)
+}
+function checkInventory(s){
+  inventory(s.bag,'backpack inventory')
+  for(const [slot,key] of entries(s.equip,'equipment')){
+    const matches=slot==='pulse'?key==='pulse':typeof key==='string'&&Object.hasOwn(items,key)&&items[key].slot===slot
+    check(matches&&Object.hasOwn(s.bag,key),'equipped items')
+  }
+  check(!(s.equip.gun&&s.equip.blade),'equipped items')
+  // packing() builds one cell per stack. Allow old overfull bags, while
+  // bounding the work even when a tiny file claims billions of items.
+  check(usedSlots(s.bag,s.equip,s.testKit)<=4096,'backpack size')
+  for(const [,bag] of entries(s.cache,'stored inventory'))inventory(bag,'stored inventory')
+  if(s.order!==undefined)check(list(s.order,'pack layout').every(k=>k===null||text(k)),'pack layout')
+  // Older postcards carry unused allocations. restoreLoads reconciles
+  // those with the quantities in the bag without issuing extra items.
+  if(s.loaded!==undefined)for(const [key,n] of entries(s.loaded,'equipment slots'))
+    check(Object.hasOwn(guns,key)&&integer(n,0,guns[key].size),'equipment slots')
+  for(const dates of [s.perishable,...Object.values(s.storedExpiry||{})]){
+    if(dates===undefined)continue
+    for(const [key,n] of entries(dates,'expiry dates'))check(Object.hasOwn(items,key)&&Number.isFinite(n),'expiry dates')
+  }
+}
+
+function checkTransport(s){
+  const vehicles=s.vehicles,caravans=s.caravans||{}
+  const pose=v=>record(v)&&point(v.p)&&direction(v.u)&&finite(v,'yaw','y')
+  for(const [key,v] of entries(vehicles,'vehicles')){
+    check(pose(v)&&v.id===key&&integer(v.model,0,cars.length-1),'vehicle position or model')
+    check(within(v.hp)&&within(v.fuel)&&Number.isFinite(v.v),'vehicle condition')
+    for(const k of ['flats','dents','flex','supported','wheelPhases'])if(v[k]!==undefined){
+      const data=list(v[k],'vehicle wheels')
+      check(data.length===4&&data.every(n=>k==='flats'?within(n,0,1):Number.isFinite(n)),'vehicle wheels')
+    }
+    if(v.setup!==undefined)check(validSetup(v.setup),'vehicle setup')
+    if(v.tow!=null)check(id(v.tow)&&caravans[v.tow]?.puller===key,'hitched caravan')
+  }
+  for(const [key,v] of entries(caravans,'caravans')){
+    check(pose(v)&&v.id===key,'caravan position')
+    if(v.puller!=null)check(id(v.puller)&&vehicles[v.puller]?.tow===key,'tow vehicle')
+  }
+  for(const [key,v] of entries(s.wreckage||{},'wreckage'))check(pose(v)&&v.id===key,'wreck position')
+  if(s.driving!=null)check(id(s.driving)&&Object.hasOwn(vehicles,s.driving),'driven vehicle')
+  const planes=new Set()
+  for(const v of list(s.planes??[],'aircraft')){
+    check(record(v)&&id(v.id)&&!planes.has(v.id)&&typeof v.type==='string'&&Object.hasOwn(airframes,v.type)&&
+      integer(v.paint,0,liveries.length-1)&&point(v.p)&&finite(v,'yaw','y','v','bank','pitch','climb','throttle'),'aircraft')
+    if(v.taxi!=null)check(list(v.taxi,'taxi route').every(point),'taxi route')
+    planes.add(v.id)
+  }
+  if(s.pilot!=null)check(planes.has(s.pilot)&&!s.flight&&!s.driving,'piloted aircraft')
+  if(s.flight!=null){
+    const f=s.flight
+    check(record(f)&&!s.driving&&point(f.origin)&&within(f.y,-12000,32000)&&Number.isFinite(f.clock)&&within(f.scale,.125,4),'noclip position')
+  }
+}
+
+function checkActors(s){
+  const ids=new Set(),enemies=list(s.enemies,'infected')
+  check(enemies.length<=MAX_INFECTED,'infected count')
+  let living=0
+  for(const z of enemies){
+    check(record(z)&&id(z.id)&&!ids.has(z.id)&&point(z.p)&&point(z.home)&&finite(z,'hp','yaw','pace','scale')&&
+      integer(z.model,1,8)&&z.scale>0,'infected')
+    ids.add(z.id)
+    if(z.hp>0)living++
+  }
+  if(s.round!==undefined){
+    const r=s.round
+    check(record(r)&&integer(r.number,1)&&integer(r.size,0,MAX_INFECTED)&&typeof r.cleared==='boolean'&&
+      Number.isFinite(r.start)&&(r.remaining===undefined||integer(r.remaining,0,r.size)),'round')
+    if(s.mode==='horde')check(living<=r.size&&(!r.cleared||!living&&r.size>0)&&
+      (r.size>0||!enemies.length),'Horde count')
+  }
+  const a=s.partner
+  if(a!=null){
+    check(record(a)&&id(a.id)&&text(a.name)&&id(a.outfit)&&Object.hasOwn(outfits,a.outfit)&&
+      point(a.p)&&point(a.velocity)&&finite(a,'y','yaw')&&within(a.health)&&point(a.post?.p)&&point(a.home?.p),'companion')
+    if(a.ride!=null)check(id(a.ride)&&Object.hasOwn(s.vehicles,a.ride),'companion vehicle')
+    if(a.foe!=null)check(point(a.foe),'companion target')
+    if(a.bag!==undefined)inventory(a.bag,'companion inventory')
+    for(const step of list(a.trail,'companion trail'))check(point(step?.p)&&Number.isFinite(step.y),'companion trail')
+  }
+}
+
+function checkWorld(s){
+  if(s.marker!=null)check(point(s.marker),'waypoint')
+  if(s.route!=null)check(list(s.route,'route').every(point),'route')
+  if(s.floor!=null)check(id(s.floor.id)&&(Number.isFinite(s.floor.y)||Number.isFinite(s.floor.above)),'saved floor')
+  if(s.mission!=null){
+    const m=s.mission
+    // Once the broadcast has finished, older records may omit the clock.
+    check(integer(m.phase,0,4)&&point(m.tower)&&Number.isFinite(m.y)&&
+      (m.timer===undefined&&m.phase>=3||Number.isFinite(m.timer))&&
+      (m.cache==null||id(m.cache)&&point(m.cachePos)),'relay mission')
+    if(m.spares!==undefined)for(const [key,value] of entries(m.spares,'relay spares'))
+      check(['fuse','cell'].includes(key)&&value===true,'relay spares')
+  }
+  if(s.weatherFlow!==undefined)check(point(s.weatherFlow),'weather position')
+  if(s.weatherMotion!==undefined)check(point(s.weatherMotion?.drift)&&Number.isFinite(s.weatherMotion.altitude),'weather movement')
+  if(s.climateControl!=null)check(['',...skies].includes(s.climateControl.sky)&&within(s.climateControl.rate,0,60),'weather settings')
+  for(const b of list(s.structures,'camp structures')){
+    check(id(b?.id)&&point(b.p)&&direction(b.u)&&Number.isFinite(b.y),'camp position')
+    if(b.type==='patch')check(id(b.pane)&&within(b.span,.01,128)&&within(b.rise,.01,128),'window patch')
+    else if(b.type==='board')check(id(b.door),'door boards')
+    else check(id(b.type)&&items[b.type]?.place&&['w','d','h'].every(k=>within(b[k],.01,128)),'camp dimensions')
+  }
+  for(const d of list(s.drops,'dropped supplies'))check(id(d?.id)&&point(d.p)&&Number.isFinite(d.y),'dropped supplies')
+  for(const e of list(s.flying??[],'moving items'))check(point(e?.p)&&point(e.v)&&finite(e,'y','age','rise'),'moving items')
+  for(const entry of list(s.records,'journal'))check(text(entry?.text)&&text(entry.time)&&integer(entry.day,1),'journal')
+  if(s.homePin!=null)check(point(s.homePin.p),'home location')
+  for(const k of ['finds','prints'])for(const e of list(s[k]??[],k)){
+    check(point(e?.p)&&(e.target==null||point(e.target.p)),k)
+    if(e.target?.goods!==undefined)inventory(e.target.goods,'parcel contents')
+  }
+  check(list(s.open,'open doors').every(id),'open doors')
+}
+
+// Validate before Game restores references or upgrades any legacy objects.
+// Never edit a checkpoint, issue gear or create a replacement slot here.
+export function validateSurvivor(state,seed=state?.seed){
+  check(record(state),'the save file')
+  if(state.format!==gameFormat)throw Error('Unsupported survivor format. Use the version of Elsewhere 3D that created this save.')
+  checkTree(state)
+  check(text(seed)&&seed===state.seed&&seed===seed.trim()&&seed.length<=80&&!/[\r\n]/.test(seed),'world seed')
+  check(['survival','explore','horde'].includes(state.mode),'game mode')
+  check(integer(state.nonce)&&text(state.town),'survivor identity')
+  if(state.slot!==undefined)check(typeof state.slot==='string'&&/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(state.slot),'save slot')
+  if(state.savedAt!==undefined)check(integer(state.savedAt,1),'save date')
+  if(state.outfit!==undefined)check(id(state.outfit)&&Object.hasOwn(outfits,state.outfit),'outfit')
+  check(point(state.p)&&(state.centre===undefined||point(state.centre))&&finite(state,'yaw','camYaw','pitch'),'survivor position')
+  check(finite(state,'time','clock')&&state.time>=0&&state.clock>=0,'world time')
+  check(within(state.health)&&state.health>0,'health')
+  if(state.bleed!==undefined)check(within(state.bleed,0,4),'bleeding')
+  for(const k of ['wet','rain','snow','packSnow'])if(state[k]!==undefined)check(within(state[k],0,1),k)
+  for(const k of ['notes','serial','wave','kitRevision'])if(state[k]!==undefined)check(integer(state[k]),k)
+  for(const k of ['crouch','torch','testKit','issuedCamp','cockpit','telemetry','telemetryKnown'])
+    if(state[k]!==undefined)check(typeof state[k]==='boolean',k)
+  for(const k of ['stamina','food','water','energy','warmth','mood','pain','infection','illness','charge'])
+    if(state[k]!==undefined)check(within(state[k]),k)
+  for(const k of ['skills','killed','doorDamage','crashed','perishable','storedExpiry','brokenPanes','breaks','prepared',
+    'sightings','livestock','shopVisits','trades','garages','caravans','wreckage','deck','salvaged'])
+    if(state[k]!==undefined)check(record(state[k]),k)
+  const stats=state.stats
+  check(record(stats)&&['kills','searched','built','crafted'].every(k=>integer(stats[k]))&&
+    finite(stats,'distance','driven')&&stats.distance>=0&&stats.driven>=0,'statistics')
+  checkInventory(state)
+  checkTransport(state)
+  checkActors(state)
+  checkWorld(state)
+  return state
+}

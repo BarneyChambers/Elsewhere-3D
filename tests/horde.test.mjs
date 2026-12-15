@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {MAX_INFECTED,infected} from '../src/horde.js'
+import {toggleFlight} from '../src/flight.js'
 import {dist,heading,sub} from '../src/geo.js'
 import {world,flat,advance} from './fixture.mjs'
 
@@ -10,6 +11,95 @@ function blocked(solid){
   t.solids.push({a:[-3,-3],b:[3,-3],r:.07,y:0,h:2.8,...solid})
   return world({mode:'horde'},t)
 }
+function island(radius){
+  const t=flat(),ring=r=>[[-r,-r],[r,-r],[r,r],[-r,r]]
+  t.features.push({kind:'area',p:ring(50),box:[-50,-50,50,50],holes:radius?[ring(radius)]:[],tags:{natural:'water'}})
+  return t
+}
+test('a confined island needs a rally, while a larger island admits a smaller winnable wave',()=>{
+  const small=world({mode:'horde'},island(8))
+  small.readyAtSpawn()
+  assert(!small.space.water(small.p))
+  assert(small.needsRally&&!small.ready)
+  const g=world({mode:'horde'},island(17))
+  g.readyAtSpawn()
+  const n=g.round.size
+  assert(g.ready&&!g.needsRally&&n>0&&n<MAX_INFECTED)
+  assert.equal(g.horde.count,n)
+  assert(g.enemies.every(z=>Math.max(...z.p.map(Math.abs))<17))
+  for(const z of g.enemies)g.horde.hurt(z,101)
+  advance(g,.05)
+  assert(g.round.cleared)
+  assert.equal(g.stats.kills,n)
+  const saves=[]
+  g.onSave=()=>saves.push(g.round.size)
+  // Leave the island before requesting a new wave. The mainland is in
+  // spawn range but there is no dry route to this point in the water.
+  g.p=[28,0]
+  g.nextRound()
+  assert(g.needsRally&&!g.ready)
+  assert.deepEqual(saves,[])
+  assert.equal(g.wave,1)
+  const p=[0,0]
+  g.relocate({town:'Field',p,centre:p})
+  g.integrate(flat())
+  g.readyAtSpawn()
+  assert.equal(g.round.number,2)
+  assert.equal(g.wave,2)
+  assert.equal(g.round.size,MAX_INFECTED)
+  assert.match(g.objective().hint,/^0 down/)
+  assert.equal(g.stats.kills,n)
+})
+test('a relocation cannot discard pursuers on a small island or reuse the previous camera view',()=>{
+  const g=world({mode:'horde'})
+  g.readyAtSpawn()
+  for(const z of g.enemies.slice(0,10))g.horde.hurt(z,101)
+  const p=[0,0]
+  g.aim={p:[0,10000],axis:[0,0,-1]}
+  g.relocate({town:'Island',p,centre:p})
+  g.integrate(island(17))
+  g.readyAtSpawn(false,true)
+  assert(g.needsRally&&!g.ready)
+  assert.equal(g.enemies.length,0)
+  assert.equal(g.round.remaining,MAX_INFECTED-10)
+  g.relocate({town:'Field',p,centre:p})
+  g.integrate(flat())
+  g.readyAtSpawn()
+  assert(g.ready&&!g.needsRally)
+  assert.equal(g.round.remaining,undefined)
+  assert.equal(g.horde.count,MAX_INFECTED-10)
+  assert.equal(g.round.size,MAX_INFECTED)
+  assert.equal(g.wave,2)
+  assert.match(g.objective().hint,/^10 down/)
+  for(const z of g.enemies)g.horde.hurt(z,101)
+  g.relocate({town:'Field',p,centre:p})
+  g.integrate(flat())
+  g.readyAtSpawn(false,true)
+  advance(g,.05)
+  assert(g.round.cleared)
+  assert.equal(g.wave,2)
+})
+test('an empty Horde save in noclip stays airborne until a wave can start',()=>{
+  const saved=structuredClone(world({mode:'horde'}).snapshot())
+  saved.flight={scale:1,origin:[0,0],y:8,clock:0}
+  const g=world({saved},island(8))
+  g.readyAtSpawn(true)
+  let saves=0
+  g.onSave=()=>saves++
+  toggleFlight(g)
+  assert(g.flight&&!g.flight.pending)
+  assert.match(g.messages.at(-1).text,/move.*U/i)
+  assert.equal(saves,0)
+  assert.equal(g.wave,0)
+  const mainland=flat(1)
+  g.integrate(mainland)
+  g.p=mainland.origin.slice()
+  toggleFlight(g)
+  assert(!g.flight&&g.ready&&!g.needsRally)
+  assert.equal(g.round.size,MAX_INFECTED)
+  assert.equal(g.horde.count,g.round.size)
+  assert.equal(saves,1)
+})
 test('250 distinct actors pursue the survivor and share a navigation field',()=>{
   const g=world({mode:'horde',benchmark:true})
   g.readyAtSpawn()

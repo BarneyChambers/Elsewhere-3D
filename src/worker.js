@@ -19,6 +19,10 @@ self.onmessage=async ({data:q})=>{
   const {id,op}=q
   try{
     let data,files=[]
+    if(!world&&q.seed!==undefined&&op!=='start'&&op!=='survey'&&op!=='tile'){
+      world=createWorld(q.seed,{cacheScale:.42})
+      land=new Land(world)
+    }
     if(op==='start'){
       world=createWorld(q.seed,{cacheScale:.42})
       land=new Land(world)

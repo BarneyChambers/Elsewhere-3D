@@ -30,7 +30,7 @@ import {Photo} from './photo.js'
 import {View} from './renderer.js'
 import {Generator} from './files.js'
 import {loadRing,nextSector,pruneSectors,sectorWorkers} from './sector-stream.js'
-import {Game,gameFormat} from './game.js'
+import {Game} from './game.js'
 import {Atlas} from './map.js'
 import {panel} from './panels.js'
 import {Sound} from './audio.js'
@@ -51,11 +51,13 @@ import {partnerRig,speak} from './company.js'
 import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
 const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
-import {Records,runId,saveKey,summary} from './saves.js'
+import {Records,runId,mapChanged} from './saves.js'
+import {claimRun,copyRun,openRun,importOptions} from './run-session.js'
+import {validateSurvivor} from './survivor-save.js'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
-function persist(k){try{localStorage.removeItem(k)}catch{}}
+
 const input=()=>({yoke:new FlightYoke(),taps:{},w:false,a:false,s:false,d:false,run:false,hit:false,jump:false,looking:false})
 const canvas=$('game')
 import {decodeBytes} from './files.js'
@@ -75,10 +77,9 @@ class App{
     this.pointer=new GamePointer(canvas)
     this.dragOnly=params.get('capture')==='off'
     this.settings={...defaults,...read(optionKey,{})}
-    this.saved=read(saveKey,null)
-    if(this.saved?.format!==gameFormat)this.saved=null
+    this.saved=null
     this.records=new Records()
-    this.prepareSaves(this.saved)
+    this.prepareSaves()
     this.panelId='';this.game=null;this.playing=false;this.loading=false
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
     this.input=input();this.keys=new Set();this.testKit=true;this.siege=false;this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
@@ -102,32 +103,38 @@ class App{
     }
     if(params.has('benchmark'))this.start({seed:params.get('benchmark')||'Ember-Field',mode:'horde',nonce:47,benchmark:true})
   }
-  async prepareSaves(previous){
+  async prepareSaves(){
+    const previous=this.saved
     try{
-      const entries=await this.records.list()
-      if(previous&&!entries.some(s=>s.id===runId(previous)))await this.records.put(previous)
-      else if(!previous&&entries.length){
-        const last=await this.records.get(entries[0].id)
-        if((!this.game||this.game.dead)&&!this.loading&&!this.saved&&last?.format===gameFormat){
-          this.saved=last;mainMenu(last,this.settings)
-        }
+      for(const entry of await this.records.list()){
+        try{
+          const last=validateSurvivor(await this.records.get(entry),entry.seed)
+          if((!this.game||this.game.dead)&&!this.loading&&this.saved===previous){
+            this.saved=last;mainMenu(last,this.settings)
+          }
+          break
+        }catch{this.saveWarning=true}
       }
     }catch{this.saveWarning=true}
   }
   async showSaves(){
-    let entries=[]
-    try{entries=await this.records.list()}catch{this.saveWarning=true}
-    if(this.saved&&!entries.some(s=>s.id===runId(this.saved)))entries.unshift(summary(this.saved))
-    this.show('saves',entries)
+    this.show('saves',await this.records.list())
   }
-  async savedRun(index){
-    const item=this.data[index]
-    if(this.saved&&runId(this.saved)===item.id)return this.saved
-    const state=await this.records.get(item.id)
-    if(state?.format!==gameFormat)throw Error('This survivor is unavailable.')
-    return state
+  releaseRun(){
+    const release=this.releaseSlot
+    this.releaseSlot=null
+    if(release)Promise.resolve(this.lastWrite).then(release,release)
+  }
+  async continueRun(id){
+    const {saved,release,degraded,changed}=await openRun(this.records,id)
+    if(!release){
+      this.show('runCopy',{saved,seed:saved.seed,locked:true,degraded,changed})
+      return
+    }
+    await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,release})
   }
   home(){
+    this.releaseRun()
     this.endSurvey()
     this.fitting.clear()
     this.playing=false;this.release()
@@ -141,8 +148,17 @@ class App{
     this.view??=new View(canvas,this.settings)
     await this.view.init(outfit,companion)
   }
-  async start({seed,nonce,mode='survival',point=null,saved,benchmark=false,testKit=this.testKit,siege=false}){
-    if(this.loading)return
+  async start({seed,nonce,mode='survival',point=null,saved,benchmark=false,testKit=this.testKit,siege=false,release}){
+    if(this.loading){release?.();return}
+    const active=this.game
+    if(active?.ready&&!active.dead&&!active.benchmark){
+      this.show('saving')
+      if(!await this.save()){
+        release?.();this.show('saveFailed')
+        return
+      }
+    }
+    this.releaseRun()
     this.loadBegan=performance.now()
     this.endSurvey()
     this.fitting.clear()
@@ -151,6 +167,7 @@ class App{
     update('messages','');loading(seed,.06,'Finding a settlement…')
     if(!benchmark)this.lock()
     try{
+      this.releaseSlot=release||(!benchmark&&await claimRun(runId(saved||{seed,nonce,mode})))
       this.world?.close()
       const world=this.world=new Generator()
       const outfit=benchmark?'hiker':saved?.outfit||this.outfit
@@ -183,13 +200,12 @@ class App{
     g.onSave=()=>this.save()
     g.sound=(ev,p,amp,y,follow)=>this.audio.play(ev,g,p,amp,y,follow)
     g.onDead=()=>{
+      if(this.panelId)this.resume(false)
       if(!g.benchmark){
-        if(this.saved&&runId(this.saved)===runId(g)){
-          const copy=read(saveKey,null)
-          if(copy&&runId(copy)===runId(g))persist(saveKey)
-          this.saved=null
-        }
-        this.records.died(runId(g)).then(()=>this.prepareSaves(null)).catch(()=>{this.saveWarning=true})
+        if(this.saved&&runId(this.saved)===runId(g))this.saved=null
+        this.lastWrite=this.records.died(runId(g)).catch(()=>{this.saveWarning=true})
+        this.lastWrite.then(()=>this.prepareSaves())
+        this.releaseRun()
       }
       $('hud').hidden=true
     }
@@ -216,7 +232,7 @@ class App{
       if(attempt>=3)throw Error('No streets can hold this horde. Try another starting point.')
       return this.rally(g,attempt)
     }
-    if(attempt)g.message('No reachable horde at that point · moved to '+start.town,6)
+    if(attempt)g.message('The horde needed more space · moved to '+start.town,6)
     if(flyTo)beginFlightView(g,start.p,flyTo)
     loading(start.town,.96,'Preparing the first frame…')
     // A link can change both position and time of day. Resolve its wildlife
@@ -244,9 +260,7 @@ class App{
     loading(g.seed,.09,'Finding a connected street for the horde…')
     try{
       const start=await this.world.ask('rally',{point:g.p,nonce:g.nonce,attempt})
-      const remaining=g.round.remaining
       this.view.reset();g.relocate(start)
-      g.round.remaining=remaining
       g.yaw=g.camYaw=start.yaw
       g.street=start.street||''
       await this.populate(g,start,false,false,null,attempt+1)
@@ -297,9 +311,9 @@ class App{
     }
     this.busy=true
     world.ask('tile',{i:pair[0],j:pair[1],detail:(g.flight||g.pilot)&&g.speed>68?512:this.settings.quality===0?512:1024}).then(d=>{
-      if(this.game!==g||g.space!==space)return
+      if(this.world!==world||this.game!==g||g.space!==space)return
       g.integrate(d);this.view.addTile(d)
-    }).catch(e=>{if(this.world===world&&g.space===space)this.error(e)}).finally(()=>{if(this.world===world)this.busy=false})
+    }).catch(e=>{if(this.world===world&&g.space===space&&!this.loading)this.error(e)}).finally(()=>{if(this.world===world)this.busy=false})
   }
   async connections(fixture){
     const request={fixture,loading:true}
@@ -330,10 +344,14 @@ class App{
     loading(to.name,.12,to.kind+' · '+to.minutes+' min')
     try{
       const start=await this.world.ask('board',{nonce:g.nonce,trip:to})
+      if(!finishTrip(g,to)){
+        this.loading=false;$('loading').hidden=true
+        this.resume(false);$('hud').hidden=true
+        return
+      }
       const marker=g.marker
       this.point=start.p.slice()
       this.view.reset();g.relocate(start);g.marker=marker
-      finishTrip(g,to)
       g.town=start.town||to.name
       this.data=null
       await this.populate(g,start,false,true)
@@ -344,6 +362,7 @@ class App{
     if(!q)return
     this.seed=q.seed;this.point=[q.x,q.y]
     if(!g||g.seed!==q.seed){this.atlas.hide();this.show('new');return}
+    this.save()
     this.endSurvey()
     this.loading=true;this.playing=false;this.panelId='';this.atlas.hide();this.lock()
     $('hud').hidden=$('panel').hidden=true;loading(g.seed,.09,'Travelling to the selected location…')
@@ -359,19 +378,38 @@ class App{
   }
   save(){
     const g=this.game
-    if(!g||!g.ready||g.dead||g.benchmark||this.loading||g.trainTrip)return
-    this.saved=structuredClone(g.snapshot())
-    const checkpoint=write(saveKey,this.saved)
-    this.records.put(this.saved).catch(()=>{
-      this.saveWarning=true
-      g.message(checkpoint?'Separate saves unavailable. Export this survivor to keep a copy.':'Storage full. Export this survivor to keep a copy.',6)
+    if(!g?.ready||g.dead||g.benchmark||this.loading||g.trainTrip||this.panelId==='error')return
+    let state
+    this.saveProblem=''
+    try{state=validateSurvivor(structuredClone(g.snapshot()))}
+    catch(error){this.saveProblem=error.message}
+    const write=state?this.records.put(state):Promise.resolve({saved:false})
+    this.lastWrite=write
+    return write.then(result=>{
+      if(this.lastWrite!==write||this.game!==g||g.dead)return false
+      this.saveWarning=!result.saved
+      if(result.saved)this.saved=state
+      else g.message('Could not save. Pause and export a backup before leaving.',8)
+      if(this.panelId==='pause')this.saveStatus(result.saved?'Saved on this device':'Save failed · export a backup')
+      return result.saved
     })
+  }
+  saveStatus(text){
+    const status=$('saveStatus')
+    if(status)status.textContent=text
+  }
+  async saveAndQuit(){
+    if(this.game?.benchmark){this.home();return}
+    this.show('saving')
+    if(await this.save())this.home()
+    else this.show('saveFailed')
   }
   async export(selected){
     let world=selected?null:this.world
     try{
       const state=selected||this.game?.snapshot()||this.saved
       if(!state)return
+      if(mapChanged(state))throw Error('Export this survivor from the matching game version, or open a copy on the current map first.')
       if(!world){
         world=new Generator();await world.init()
         await world.ask('start',{seed:state.seed,nonce:state.nonce,point:state.p})
@@ -419,6 +457,7 @@ class App{
     if(id==='journal'&&this.group==='Shops'&&data?.roadbook)extendDirectory(this,panel)
   }
   close(){
+    if(this.opening||this.panelId==='saving')return
     if(this.panelId==='new')this.fitting.clear()
     this.photo?.dispose();this.photo=null
     if(['results','death','error'].includes(this.panelId)){this.home();return}
@@ -457,11 +496,16 @@ class App{
     if(!this.dragOnly&&this.settings.captureMouse)this.pointer.request()
   }
   error(e){
-    if(this.loading)this.endSurvey()
+    if(this.loading){
+      this.endSurvey()
+      // A partial arrival must never replace the last playable checkpoint.
+      if(this.game)this.game.ready=false
+    }
     console.error(e)
     this.loading=false;$('loading').hidden=true;this.show('error',e.message||String(e))
   }
   async cmd(raw){
+    if(this.opening||this.panelId==='saving')return
     const [cmd,k]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
     this.audio.unlock()
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
@@ -482,10 +526,17 @@ class App{
       const saved=tripState(GAME_FILES.trips,k,this.data.survival,crypto.getRandomValues(new Uint32Array(1))[0])
       if(saved)await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})
     }else if(cmd==='saves')await this.showSaves()
-    else if(cmd==='archive')await this.export(await this.savedRun(+k))
+    else if(cmd==='archive')await this.export(validateSurvivor(await this.records.get(this.data[+k])))
     else if(cmd==='continue'||cmd==='loadRun'){
-      const saved=cmd==='continue'?this.saved:await this.savedRun(+k)
+      this.opening=true
+      try{await this.continueRun(cmd==='continue'?runId(this.saved):this.data[+k].id)}
+      finally{this.opening=false}
+    }else if(cmd==='copyRun'&&this.panelId==='runCopy'){
+      const saved=copyRun(this.data.saved)
       await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})
+    }else if(cmd==='worldOnly'&&this.panelId==='runCopy'){
+      const {seed,point}=this.data
+      await this.start({seed,point,mode:'explore',nonce:crypto.getRandomValues(new Uint32Array(1))[0]})
     }else if(cmd==='mode'){this.mode=k;panel(this)}
     else if(cmd==='unpin'){this.point=null;panel(this)}
     else if(cmd==='roll'){this.point=null;this.seed=randomSeed();panel(this)}
@@ -505,8 +556,15 @@ class App{
       if(g.needsRally)await this.rally(g)
       else this.resume()
     }
-    else if(cmd==='quit'||cmd==='home'){if(cmd==='home')this.save();this.home()}
-    else if(cmd==='export')await this.export()
+    else if(cmd==='home')await this.saveAndQuit()
+    else if(cmd==='quit')this.home()
+    else if(cmd==='export'){
+      try{await this.export()}
+      catch(error){
+        if(!['saveFailed','pause'].includes(this.panelId))throw error
+        this.saveStatus('Export failed · '+error.message)
+      }
+    }
     else if(cmd==='import')$('file').click()
     else if(cmd==='contactAction'){
       if(speak(g,k)){this.save();this.resume()}
@@ -568,6 +626,7 @@ class App{
     else if(cmd==='make'){if(g.craft(k))this.save();this.selected=k;panel(this)}
     else if(cmd==='use'||cmd==='drop'){
       const result=cmd==='use'?g.use(k):g.drop(k)
+      if(g.dead)return
       if(result&&g.structures.at(-1)?.type===k)this.resume()
       else panel(this)
     }else if(cmd==='camp'){
@@ -670,11 +729,13 @@ class App{
       if(!g.marker)g.marker=g.objective().p
       if(!g.marker){update('routestatus','Select a point first');return}
       update('routestatus','Calculating…')
+      const destination=g.marker,world=this.world,map=this.map
       try{
-        const route=await this.world.ask('route',{a:g.p,b:g.marker,mode:g.driving?'drive':'walk'})
+        const route=await world.ask('route',{a:g.p,b:destination,mode:g.driving?'drive':'walk'})
+        if(this.world!==world||this.game!==g||destination!==g.marker||map!==this.map)return
         g.route=route?.p
         if($('routestatus')){this.map.draw();if(!g.route)update('routestatus','No route · waypoint retained')}
-      }catch(e){if($('routestatus'))update('routestatus',esc(e.message))}
+      }catch(e){if(this.world===world&&map===this.map&&destination===g.marker&&$('routestatus'))update('routestatus',esc(e.message))}
     }else this.show(cmd)
     const last=g?.messages.at(-1)
     if(g&&!this.playing&&this.game===g&&last!==prior&&last?.until>g.time){
@@ -726,10 +787,8 @@ class App{
       if(!file)return
       try{
         const data=await readWorldSave(await file.text())
-        const saved=data.progress?.format===gameFormat?data.progress:null
-        if(saved&&(!Array.isArray(saved.p)||saved.seed!==data.seed||!saved.p.every(Number.isFinite)))throw Error('This is not a compatible survivor.')
-        await this.start({seed:data.seed,mode:saved?.mode||'explore',nonce:saved?.nonce||0,saved,point:[data.camera.x,data.camera.y]})
-      }catch(e){this.error(e)}finally{$('file').value=''}
+        this.show('runCopy',importOptions(data))
+      }catch(e){this.show('importFailed',e.message)}finally{$('file').value=''}
     }
     addEventListener('resize',()=>{this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this);if(this.panelId==='garage'||this.panelId==='journal'&&this.group==='Cars')showGarageStage(this)})
     document.addEventListener('fullscreenchange',()=>mainMenu(this.saved,this.settings))
@@ -750,7 +809,7 @@ class App{
       }
       if(!document.pointerLockElement&&this.playing&&performance.now()-this.pointer.requestedAt>380&&!this.game.benchmark)this.show('pause')
     })
-    addEventListener('pagehide',()=>{this.audio.active(false);this.save()})
+    addEventListener('pagehide',()=>{this.audio.active(false);if(this.panelId!=='saving')this.save()})
     addEventListener('blur',()=>{
       this.release()
       if(this.playing&&!this.game.benchmark)this.show('pause')
@@ -761,7 +820,7 @@ class App{
     addEventListener('keydown',e=>{
       if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)this.audio.unlock()
       const g=this.game,key=e.code
-      if(this.loading)return
+      if(this.loading||this.opening||this.panelId==='saving')return
       if(g&&!e.repeat&&!g.dead&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&
         (this.playing&&!g.flight||this.panelId==='journal'&&this.group==='Tapes')&&
         ['Slash','Semicolon','Quote'].includes(key)){

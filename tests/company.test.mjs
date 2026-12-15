@@ -8,29 +8,144 @@ import {dist,add} from '../src/geo.js'
 import {infected} from '../src/horde.js'
 import {advance,world,flat} from './fixture.mjs'
 
-function start(){
+function street(){
   const d=flat()
   d.doors.push({id:'11',name:'Eleven',out:[0,1],kind:'home',p:[0,-9],y:0},
     {id:'12',name:'Twelve',out:[0,1],kind:'home',p:[37,-29],y:0})
-  const g=world({mode:'explore'},d)
+  return d
+}
+function parkingSpace(blocked=false){
+  const d=street()
+  d.vehicles.push({id:'wagon',p:[1.95,-5],yaw:Math.PI,model:1,y:0})
+  if(blocked)d.solids.push({a:[3.44,-9],b:[3.44,-1],y:0,h:3,r:.08})
+  return d
+}
+function start(tile=street()){
+  const g=world({mode:'explore'},tile)
   g.readyAtSpawn()
   return g
 }
-function recruit(){
-  const g=start()
+function recruit(tile){
+  const g=start(tile)
   advance(g,1.7,{w:true});advance(g,.28)
   assert.equal(g.prompt?.action,'partner')
   assert(speak(g,'join'))
   return [g,g.partner]
 }
 
+function afterBroadcast(){
+  const g=world({},street())
+  g.readyAtSpawn()
+  // Start at the end of the relay defence. Answer the call and recruit
+  // at the selected address before simulating a Survival encounter.
+  g.mission.phase=3
+  g.p=add(g.mission.tower,[1,0],1.8)
+  g.activateRelay()
+  g.p=add(g.partner.p,[0,1],1.6)
+  g.updateContext()
+  assert.equal(g.prompt?.action,'partner')
+  assert(speak(g,'join'))
+  return g
+}
+
+async function reopen(g,tile=street()){
+  // Like a worker message, structuredClone preserves invalid undefined
+  // fields that a preliminary JSON conversion would silently omit.
+  const data=await saveWorld(new World(g.seed),{progress:structuredClone(g.snapshot())})
+  const {progress}=await readWorldSave(data)
+  assert.equal(progress.partner?.id,g.partner?.id)
+  if(g.partner){
+    assert(progress.partner.joined)
+    assert.equal(progress.partner.health,g.partner.health)
+    assert.deepEqual(progress.partner.foe,g.partner.foe)
+    assert.deepEqual(progress.cache[g.partner.id],g.cache[g.partner.id])
+  }
+  const restored=world({mode:progress.mode,saved:progress},tile)
+  restored.readyAtSpawn(true)
+  advance(restored,.3)
+  assert(restored.ready&&restored.time>g.time)
+  assert.equal(restored.bag.water,g.bag.water)
+  return restored
+}
+
 test('recruitment and idle companion AI preserve the native Elsewhere export format',async()=>{
   const [g]=recruit()
   advance(g,.3)
-  const data=await saveWorld(new World(g.seed),{progress:structuredClone(g.snapshot())})
-  const result=await readWorldSave(data)
-  assert(result.progress.partner.joined)
-  assert.equal(result.progress.partner.foe,null)
+  const restored=await reopen(g)
+  assert.equal(restored.partner.foe,null)
+  assert(speak(restored,'wait'))
+  assert(!restored.partner.follow)
+})
+
+test('native export and resume keep a companion tracking a nearby infected',async()=>{
+  const g=afterBroadcast()
+  const z=infected('pursuer',add(g.partner.p,[0,-1],1.12),814,true)
+  g.enemies.push(z)
+  advance(g,.3)
+  assert(g.partner.foe&&dist(g.partner.foe,z.p)<.2)
+  const restored=await reopen(g)
+  const target=restored.enemies.find(f=>f.id===z.id)
+  assert(target?.hp>0)
+  assert(restored.partner.foe&&dist(restored.partner.foe,target.p)<.2)
+})
+
+test('native export while driving restores the passenger in the same car and allows exit',async()=>{
+  const [g,a]=recruit(parkingSpace())
+  g.drive(g.vehicles.wagon)
+  advance(g,6)
+  assert.equal(a.ride,'wagon')
+  assert(!a.board&&!a.approach)
+  advance(g,.5,{w:true})
+  assert(g.speed>0)
+  const restored=await reopen(g,parkingSpace())
+  assert.equal(restored.driving,'wagon')
+  assert.equal(restored.partner.ride,restored.driving)
+  assert.deepEqual(restored.partner.p,restored.vehicles.wagon.p)
+  advance(restored,2,{jump:true})
+  restored.drive(restored.vehicles.wagon)
+  advance(restored,3)
+  assert(!restored.driving&&!restored.partner.ride&&!restored.partner.board)
+})
+
+test('native export also works when a wall blocks the route to the passenger door',async()=>{
+  const [g,a]=recruit(parkingSpace(true))
+  g.drive(g.vehicles.wagon)
+  advance(g,2)
+  assert.equal(a.ride,'wagon')
+  const restored=await reopen(g,parkingSpace(true))
+  assert.equal(restored.partner.approach,null)
+  assert.equal(restored.partner.ride,'wagon')
+  advance(restored,.5,{w:true})
+  assert(restored.speed>0)
+  assert.deepEqual(restored.partner.p,restored.vehicles.wagon.p)
+})
+
+test('a downed companion still needs a bandage after native export and resume',async()=>{
+  const g=afterBroadcast()
+  for(let i=0;i<8;i++){
+    wound(g,g.partner)
+    advance(g,1.4)
+  }
+  assert.equal(g.partner.health,0)
+  const restored=await reopen(g)
+  assert.equal(restored.partner.health,0)
+  assert(!restored.partner.follow)
+  const before=restored.bag.bandage
+  assert(speak(restored,'aid'))
+  assert.equal(restored.partner.health,48)
+  assert.equal(restored.bag.bandage,before-1)
+})
+
+test('native export before the broadcast resumes without adding a companion',async()=>{
+  const g=world({},street())
+  g.readyAtSpawn()
+  advance(g,.3)
+  assert(!g.partner)
+  const restored=await reopen(g)
+  assert(!restored.partner)
+  assert.equal(restored.mission.phase,0)
+  advance(restored,.5,{w:true})
+  assert(dist(restored.p,g.p)>0)
 })
 
 test('the broadcast picks a different rig and an actual address, including in an older save',()=>{

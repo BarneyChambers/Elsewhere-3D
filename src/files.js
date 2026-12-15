@@ -15,15 +15,35 @@ export function compressed(text) {
 }
 export const unpack=key=>compressed(GAME_FILES[key]).text()
 let workerURL
+async function prepareWorker(){
+  if(!workerURL)workerURL=URL.createObjectURL(new Blob([await unpack('worker')],{type:'application/javascript'}))
+  return workerURL
+}
+const tasks={start:'Preparing the world',rally:'Finding a horde arena',tile:'Loading terrain',route:'Planning the route',
+  board:'Boarding',departures:'Checking departures',save:'Creating a backup',field:'Loading the map'}
+function timeout(op){
+  return Error((tasks[op]||'Loading the world')+' took too long. Try again or return to the main menu.')
+}
 export class Generator {
-  constructor(){this.waiting=new Map();this.next=0;this.stopped=false}
+  constructor({prepare=prepareWorker,create=url=>new Worker(url),deadline=30000}={}){
+    this.waiting=new Map();this.next=0;this.stopped=false
+    this.prepare=prepare;this.create=create;this.deadline=deadline
+  }
   async init(){
-    if(!workerURL)workerURL=URL.createObjectURL(new Blob([await unpack('worker')],{type:'application/javascript'}))
-    if(this.stopped)return
-    const w=this.worker=new Worker(workerURL)
+    let timer
+    try{
+      this.url=await Promise.race([this.prepare(),new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(timeout('start')),this.deadline)
+      })])
+      if(!this.stopped)this.connect()
+    }finally{clearTimeout(timer)}
+  }
+  connect(){
+    const w=this.worker=this.create(this.url)
     w.onmessage=({data:q})=>{
       const promise=this.waiting.get(q.id)
-      if(!promise)return
+      if(this.worker!==w||!promise){q.data?.sheet?.close();return}
+      clearTimeout(promise.timer)
       this.waiting.delete(q.id)
       if(q.error){console.error(q.trace);promise.reject(Error(q.error))}
       else try{
@@ -31,23 +51,37 @@ export class Generator {
         promise.resolve(q.data)
       }catch(err){promise.reject(err)}
     }
-    w.onerror=e=>{
-      for(const pending of this.waiting.values())pending.reject(Error(e.message||'The map generator failed to start.'))
-      this.waiting.clear()
+    w.onerror=w.onmessageerror=e=>{
+      if(this.worker===w)this.disconnect(Error(e.message||'The map generator failed. Try again.'))
     }
   }
   ask(op,params={}){
     if(this.stopped)return Promise.reject(Error('World closed'))
     return new Promise((resolve,reject)=>{
+      // A failed worker has no reusable state. Send the seed so the next
+      // request can rebuild the same world without replaying the failed job.
+      const restarting=!this.worker
+      if(restarting)this.connect()
+      if(op==='start')this.seed=params.seed
       const id=++this.next
-      this.waiting.set(id,{resolve,reject})
-      this.worker.postMessage({...params,op,id})
+      const timer=setTimeout(()=>this.disconnect(timeout(op)),this.deadline)
+      this.waiting.set(id,{resolve,reject,timer})
+      try{this.worker.postMessage({...(restarting&&{seed:this.seed}),...params,op,id})}
+      catch(err){clearTimeout(timer);this.waiting.delete(id);reject(err)}
     })
   }
-  close(){
-    this.stopped=true;this.worker?.terminate()
-    for(const pending of this.waiting.values())pending.reject(Error('World closed'))
+  disconnect(error){
+    const worker=this.worker
+    this.worker=null
+    worker?.terminate()
+    for(const pending of this.waiting.values()){
+      clearTimeout(pending.timer);pending.reject(error)
+    }
     this.waiting.clear()
+  }
+  close(){
+    this.stopped=true
+    this.disconnect(Error('World closed'))
   }
 }
 

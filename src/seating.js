@@ -87,6 +87,7 @@ export function restStep(g,input,dt){
     if(s.time>=1){s.phase='idle';s.time=0}
   }else if(s.phase==='idle'){
     if(input.jump)g.sleep(30)
+    if(g.dead)return
     g.stamina=Math.min(g.staminaLimit,g.stamina+dt*24)
     g.energy=Math.min(100,g.energy+dt*.29)
     if(g.mood<75)g.mood=Math.min(75,g.mood+dt*.14)

@@ -17,7 +17,7 @@ import {restoreDeck,noteTapes} from './recordings.js'
 import {manifest,loadCargo,shipment} from './delivery.js'
 import {stampShop} from './shopbook.js'
 import {atPump,luggageLimit} from './garage.js'
-import {remoteSignal,siteRelay} from './relay.js'
+import {checkSupplies,installRelay,relayGoal,relayPrompt,siteRelay} from './relay.js'
 import {withinReach} from './vicinity.js'
 import {grantKit,hordeAmmo,upgradeKit} from './field-kit.js'
 import {cancelField,restoreLoads,updateField} from './field-state.js'
@@ -51,7 +51,7 @@ import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
 
-const fields=('seed nonce mode postcard testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints sightings livestock shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode slot postcard testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints sightings livestock shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false}={}){
@@ -243,18 +243,13 @@ export class Game extends Survival{
     if(resuming)restoreSupport(this)
     arriveTogether(this);findCompany(this)
     if(this.mode==='horde'){
-      const starting=!resuming||(!this.enemies.length&&!this.round.size)
-      if(starting&&!this.round.cleared&&!this.flight){
-        const target=this.round.remaining||MAX_INFECTED
-        const count=this.horde.wave(target,true,shelter)
-        this.needsRally=!count
-        if(count){
-          if(!this.round.size&&this.round.siege){
-            if(shelter)this.log('Holding the windows at '+(shelter.name||this.town))
-            else this.message('No suitable windows nearby · starting outside',5)
-          }
-          this.round.size||=count
-          delete this.round.remaining
+      if(!this.flight&&this.horde.needsWave){
+        const siege=!this.round.size&&this.round.siege
+        this.needsRally=!this.horde.startRound(shelter)
+        if(this.needsRally){this.ready=false;return}
+        if(siege){
+          if(shelter)this.log('Holding the windows at '+(shelter.name||this.town))
+          else this.message('No suitable windows nearby · starting outside',5)
         }
       }else if(!this.flight)this.round.size||=this.enemies.filter(z=>z.hp>0).length+this.stats.kills
     }
@@ -318,7 +313,10 @@ export class Game extends Survival{
     this.town=start.town;this.street='';this.centre=start.centre
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified)delete this.vehicles[id]
     for(const [id,t] of Object.entries(this.caravans))if(t.generated&&!t.modified&&!this.vehicles[t.puller]?.modified)delete this.caravans[id]
-    if(this.mode==='horde')this.round.remaining=this.enemies.filter(z=>z.hp>0).length
+    if(this.mode==='horde'){
+      if(!this.needsRally&&!this.round.cleared)this.round.remaining=this.enemies.filter(z=>z.hp>0).length
+      this.aim=null
+    }
     this.p=start.p;this.room=this.driving=this.board=null;this.enemies.length=0;this.velocity=[0,0];this.speed=0
     noteTapes(this)
     this.marker=this.route=null;this.ready=false
@@ -329,20 +327,20 @@ export class Game extends Survival{
     this.log('Travelled to '+this.town)
   }
   nextRound(){
-    if(this.mode!=='horde'||!this.round.cleared)return
+    if(this.dead||this.health<=0||this.mode!=='horde'||!this.round.cleared)return
     this.effects=new Effects()
     for(const z of this.enemies)z.deadTime=this.time-46
     this.horde.prune()
     this.horde.retireWaves()
-    this.round={size:this.horde.wave(),cleared:false,start:this.time,number:this.round.number+1,...(this.round.siege&&{siege:true})}
-    this.horde.count=this.round.size
-    this.needsRally=!this.round.size
+    this.round={size:0,cleared:false,start:this.time,number:this.round.number+1,...(this.round.siege&&{siege:true})}
     this.health=this.stamina=100;this.bleed=this.pain=this.infection=0
     this.bag.ammo=Math.max(hordeAmmo,this.bag.ammo||0)
     this.bag.warden||=1
     if(!this.equip.blade)this.equip.gun||='warden'
     if(this.testKit)this.bag.grenade=Math.max(this.bag.grenade||0,5)
     cancelField(this);restoreLoads(this)
+    this.needsRally=!this.horde.startRound()
+    if(this.needsRally){this.ready=false;return}
     this.sound('radio');this.onSave()
   }
   objective(){
@@ -352,42 +350,23 @@ export class Game extends Survival{
       return {title:f.pending?'Landing…':f.level?'Noclip  /  Level':'Noclip',hint:rate+' m/s  ·  '+h}
     }
     if(this.benchmark)return {title:'Horde test',hint:this.benchSeconds===undefined?'Warming up…':this.benchSeconds+' seconds remaining'}
-    if(this.mode==='horde')return this.round.cleared?{title:'Horde cleared',hint:'Area secure  ·  Round '+this.round.number}:{title:'Outlast the horde',hint:this.stats.kills+' down  ·  '+this.horde.count+' active'}
+    if(this.mode==='horde')return this.round.cleared?{title:'Horde cleared',hint:'Area secure  ·  Round '+this.round.number}:{title:'Outlast the horde',hint:this.round.size-this.horde.count+' down  ·  '+this.horde.count+' active'}
     if(this.mode==='explore'){
       const goal=this.partner?.joined&&companionGoal(this)
       return goal||{title:'Explore the world',hint:this.partner&&!this.partner.joined?'J  ·  Signal from '+this.partner.name:'Open the atlas to travel'}
     }
-    const m=this.mission,remote=remoteSignal(this)
-    if(remote)return {title:m?'Relay out of range':'Find a signal',
-      hint:remote.retune?'J  ·  Tune a local relay':'J  ·  Locate the active relay'}
-    if(m.phase===0){
-      const stash=this.cache[m.cache]
-      if(!m.cache||stash&&(!(this.bag.cell||stash.cell)||!(this.bag.fuse||stash.fuse))){
-        const needed=[!this.bag.fuse?'a fuse':'',!this.bag.cell?'a battery':''].filter(Boolean).join(' and ')
-        return {title:'Find '+needed,hint:'Search workshops or craft supplies · B'}
-      }
-      return {title:'Find the relay supplies',hint:m.cacheName,p:m.cachePos}
-    }
-    if(m.phase===1)return {title:'Restore the relay',hint:'Install the fuse and battery',p:m.tower}
+    const m=this.mission,goal=relayGoal(this)
+    if(goal)return goal
     if(m.phase===2)return {title:'Hold the signal',hint:(dist(this.p,m.tower)>41?'Move closer  ·  ':'')+Math.ceil(m.timer)+' seconds left',p:m.tower}
     if(m.phase===3)return {title:'Answer the broadcast',hint:'Return to the radio mast',p:m.tower}
     return companionGoal(this)||{title:'Signal established',hint:'Keep surviving  ·  Day '+this.day}
   }
-  checkMission(){
-    const m=this.mission
-    if(!m||this.mode!=='survival')return
-    if(m.phase===1&&(!this.bag.fuse||!this.bag.cell)){
-      m.phase=0
-      this.message('Relay still needs '+(!this.bag.fuse?'a fuse':'a battery'))
-    }
-    if(m.phase===0&&this.bag.fuse&&this.bag.cell){m.phase=1;this.message('Relay supplies secured');this.log('Restore the relay at the red beacon.')}
-  }
+  checkMission(){checkSupplies(this)}
   activateRelay(){
     const m=this.mission
     if(this.mode!=='survival'){this.sound('radio');this.message('Emergency channel 88.4 FM');return}
     if(m.phase<2){
-      if(!this.bag.fuse||!this.bag.cell){this.message('Requires a relay fuse and a battery');return}
-      this.give('fuse',-1);this.give('cell',-1);m.phase=2
+      if(!installRelay(this))return
       this.log('The relay is live. Hold the area for one minute.')
       this.message('Signal live · stay within 40 m',4);this.sound('radio')
       this.horde.wave(Math.min(MAX_INFECTED,this.enemies.length+22))
@@ -468,7 +447,7 @@ export class Game extends Survival{
       const a=this.partner
       push(a,'partner',(a.health<=0?'Help ':'Talk to ')+a.name,3.24)
     }
-    if(this.mission)push({p:this.mission.tower,y:this.mission.y+1},'relay','Tune emergency radio',3.47)
+    if(this.mission)push({id:'relay',p:this.mission.tower,y:this.mission.y+1},'relay',relayPrompt(this),3.47)
     const camp=campSource(this)
     if(camp)push(camp,'camper',camp.name+'  ·  Make camp',2)
     if(!this.room||inGarage(this.room,this.p))for(const car of Object.values(this.vehicles)){
@@ -781,12 +760,18 @@ export class Game extends Survival{
       return
     }
   }
+  die(){
+    if(this.dead)return
+    this.dead=true;this.deathTime=this.time;this.board=this.interaction=this.seat=this.evading=null;this.speed=0
+    cancelField(this);this.stagger=0;this.melee.reset(this);this.sound('death');this.onDead()
+  }
   update(dt,input){
+    if(this.needsRally)return
     if(this.glasses&&(this.dead||this.flight||this.stagger>.01||this.air||!this.bag.binoculars))this.glasses=0
     if(this.tipping.size)settleBreaks(this)
     if(this.leaks.size)updateLeaks(this)
     if(this.tossing.size)landProps(this)
-    if(this.flight){tickWeather(this,dt);fly(this,dt,input);this.wildlife.update(this,dt);return}
+    if(this.health<=0&&!this.dead)this.die()
     if(this.dead){
       this.time+=dt
       if(this.time-this.deathTime>=1.83&&!this.debriefed){
@@ -794,8 +779,10 @@ export class Game extends Survival{
       }
       return
     }
+    if(this.flight){tickWeather(this,dt);fly(this,dt,input);this.wildlife.update(this,dt);return}
     this.time+=dt;this.tick++
     tickWeather(this,dt)
+    if(this.dead)return
     this.damage=Math.max(0,this.damage-dt*1.9);this.stagger=Math.max(0,this.stagger-dt*2.3)
     this.cooldown=Math.max(0,this.cooldown-dt)
     this.effects.update(this,dt)
@@ -810,6 +797,7 @@ export class Game extends Survival{
     else{
       if(this.pilot)aircraftStep(this,input,dt)
       else this.walk(input,dt)
+      if(this.dead)return
       if(this.rolling.size){
         const n=Math.ceil(dt*120)
         for(let i=0;i<n;i++)looseStep(this,dt/n)
@@ -846,10 +834,8 @@ export class Game extends Survival{
       }
     }else this.navigator=this.directions=null
     if(this.marker&&dist2(this.p,this.marker)<3**2){this.message('Waypoint reached');this.marker=null;this.route=null}
-    if(this.health<=0){
-      this.dead=true;this.deathTime=this.time;this.board=this.interaction=this.seat=this.evading=null;this.speed=0
-      cancelField(this);this.stagger=0;this.melee.reset(this);this.sound('death');this.onDead()
-    }else if(this.mode==='horde'&&!this.benchmark&&this.ready&&this.round.size>0&&!this.round.cleared&&!this.horde.count){
+    if(this.health<=0)this.die()
+    else if(this.mode==='horde'&&!this.benchmark&&this.ready&&this.round.size>0&&!this.round.cleared&&!this.horde.count){
       this.round.cleared=true;this.round.duration=this.time-this.round.start
       this.sound('radio');this.onSave();this.onPanel('victory')
     }else if(this.time>this.saveClock+17){this.saveClock=this.time;this.onSave()}

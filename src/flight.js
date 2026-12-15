@@ -82,6 +82,17 @@ function land(g){
   const at=g.p
   resetMovement(g)
   g.p=q.p;g.y=q.y;g.yaw=g.camYaw
+  // Older saves can be airborne before their first playable wave. Keep
+  // the camera aloft if this landing would strand the survivor.
+  if(g.mode==='horde'&&g.horde.needsWave){
+    g.room=g.space.room(g.p,g.y)
+    g.navVersion++
+    if(!g.horde.startRound()){
+      g.p=at;g.y=f.y-eye;g.room=null;f.pending=false
+      g.message('No room for the horde · move inland and press U to land',5)
+      return
+    }
+  }
   g.pitch=clamp(g.pitch,-.76,.75);g.flight=null
   g.y=immersion(g,0)
   if(f.crew&&g.partner){
@@ -93,11 +104,6 @@ function land(g){
   }
   g.navVersion++
   g.reindex();g.updateContext()
-  if(g.mode==='horde'&&!g.round.cleared&&!g.round.size&&!g.enemies.length){
-    g.round.size=g.horde.count=g.horde.wave()
-    g.needsRally=!g.horde.count
-    if(g.needsRally)g.message('No connected streets · move inland in noclip',5)
-  }
   if(g.mode==='survival'){
     g.horde.prune()
     for(const d of g.space.sectors.values())g.horde.seedArea(d)

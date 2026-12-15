@@ -1,14 +1,143 @@
-import {add,sub,unit,facing,dist,dist2,dot,random,hash} from './geo.js'
+import {add,sub,unit,facing,dist,dist2,dot,random,hash,heading,readableDistance} from './geo.js'
+import {withinReach} from './vicinity.js'
+
+const parts=['fuse','cell']
+const describe=ids=>ids.map(id=>id==='cell'?'a battery':'a fuse').join(' and ')
+
+// A spare stays in the mast's service panel. It can power this relay, but
+// cannot be taken away, sold, or used to refill the torch.
+function supplies(g){
+  const m=g.mission
+  const missing=parts.filter(id=>!g.bag[id]&&!m.spares?.[id])
+  const stash=g.cache[m.cache]
+  const cached=m.cache&&m.cachePos?missing.filter(id=>!stash||stash[id]):[]
+  return {missing,cached,p:cached.length?m.cachePos:m.tower}
+}
 
 // Walking distance in metres on the local map. Switching regions never
 // silently abandons the objective the player is working on.
 const radioRange=2000
-export function remoteSignal(g){
+export function remoteSignal(g,plan){
   if(g.mode!=='survival'||g.flight||g.mission?.phase>=4)return null
   const m=g.mission
-  const p=m?.phase===0&&m.cachePos?m.cachePos:m?.tower
+  const p=m?.phase<2?(plan||supplies(g)).p:m?.tower
   if(p&&dist2(g.p,p)<=radioRange**2)return null
   return {p,retune:!m||m.phase<2}
+}
+
+export function relayGoal(g){
+  const m=g.mission,plan=m?.phase<2&&supplies(g)
+  const remote=remoteSignal(g,plan)
+  if(remote)return {title:m?'Relay out of range':'Find a signal',
+    hint:remote.retune?'J  ·  Tune a local relay':'J  ·  Locate the active relay'}
+  if(!plan)return
+  const {missing,cached,p}=plan
+  if(!missing.length)return {title:'Restore the relay',hint:'Install the fuse and battery',p}
+  if(cached.length){
+    const rest=missing.filter(id=>!cached.includes(id))
+    return {title:'Collect '+describe(cached),hint:(m.cacheName||'Relay supplies')+
+      (rest.length?' · Mast has '+describe(rest):''),p}
+  }
+  return {title:'Recover '+describe(missing),hint:'E  ·  Mast service panel  ·  J for details',p}
+}
+
+// Only the journal needs this search. Keep the HUD focused on a guaranteed
+// source even when the player's own parts are locked away or out of reach.
+function storedPart(g,id){
+  let nearest=Infinity,location=''
+  function consider(f,name=f.name,key=f.id){
+    if(!g.cache[key]?.[id])return
+    const d=dist(g.p,f.p)
+    if(d>=nearest||d>radioRange)return
+    nearest=d
+    const octant=Math.round(heading(sub(f.p,g.p))*4/Math.PI)
+    const direction=['N','NE','E','SE','S','SW','W','NW'][(octant+8)%8]
+    location=name+' ('+(d<1?'here':readableDistance(d)+' '+direction)+')'
+  }
+  for(const f of g.drops)if(f.kind==='dropped')consider(f)
+  for(const f of g.structures)if(f.storage)consider(f)
+  for(const car of Object.values(g.vehicles))consider(car,'Car boot','boot/'+car.id)
+  for(const camper of Object.values(g.caravans))consider(camper,'Caravan')
+  if(g.partner?.joined)consider(g.partner,g.partner.name+'’s pack')
+  return location
+}
+
+export function relayNote(g){
+  if(g.mode!=='survival'||g.flight||g.mission?.phase!==0)return ''
+  const {missing,cached}=supplies(g)
+  const lines=[]
+  if(cached.length)lines.push('Collect '+describe(cached)+' from '+(g.mission.cacheName||'the marked supplies')+'.')
+  const rest=missing.filter(id=>!cached.includes(id))
+  if(rest.length){
+    for(const id of rest){
+      const source=storedPart(g,id)
+      if(source)lines.push((id==='cell'?'Battery':'Fuse')+' · '+source+'.')
+    }
+    lines.push('The mast has '+describe(rest)+'. Press E at the mast to open the service panel. Its spares stay there. Press E again to start the broadcast.')
+  }
+  return lines.join(' ')
+}
+
+export function checkSupplies(g){
+  const m=g.mission
+  if(g.mode!=='survival'||!m)return
+  // Older retuned saves could contain explicit undefined fields, which
+  // are invalid in native world files.
+  if(Object.hasOwn(m,'cache')&&!m.cache){delete m.cache;delete m.cachePos;delete m.cacheName}
+  if(m.phase>=2)return
+  const {missing,p}=supplies(g)
+  // Clear a route to the old objective only. Keep unrelated player pins.
+  const previous=p===m.tower?m.cachePos:m.phase===1&&m.tower
+  if(g.marker&&previous&&dist2(g.marker,previous)<.04){
+    g.marker=g.route=g.directions=null
+  }
+  if(m.phase===1){
+    m.secured=true
+    if(missing.length){
+      m.phase=0
+      g.message('Relay still needs '+describe(missing))
+    }
+  }else if(!missing.length){
+    m.phase=1
+    g.message('Relay supplies secured')
+    if(!m.secured)g.log('Restore the relay at the red beacon.')
+    m.secured=true
+  }
+}
+
+export function relayPrompt(g){
+  if(g.mode==='survival'&&g.mission.phase<2){
+    const {missing,cached}=supplies(g)
+    if(!missing.length)return 'Install parts and start broadcast'
+    if(!cached.length)return 'Open mast service panel'
+  }
+  return 'Tune emergency radio'
+}
+
+export function installRelay(g){
+  const m=g.mission,{missing,cached}=supplies(g)
+  if(cached.length){
+    g.message('Collect '+describe(cached)+' from '+(m.cacheName||'the marked supplies'))
+    return false
+  }
+  if(missing.length){
+    if(dist2(g.p,m.tower)>3.47**2){
+      g.message('Recover '+describe(missing)+' at the mast')
+      return false
+    }
+    // Opening the panel is a separate interaction so it never starts a
+    // defence unexpectedly. Always take the marked supplies first.
+    m.spares??={}
+    for(const id of missing)m.spares[id]=true
+    g.checkMission()
+    g.message('Found '+describe(missing)+' in the mast · E to start broadcast',5)
+    g.sound('radio')
+    return false
+  }
+  for(const id of parts)if(!m.spares?.[id])g.give(id,-1)
+  delete m.spares
+  m.phase=2
+  return true
 }
 
 function mastSite(g,r,forward){
@@ -31,6 +160,18 @@ function mastSite(g,r,forward){
   return reserve||s.safeSpot(add(g.p,forward,47),1.5,true,40)
 }
 
+// A street cabinet can be outdoors and dry but still hidden behind its
+// own geometry. Check the same standing-height reach used by E and Tab.
+function accessible(space,f){
+  for(let i=0;i<12;i++){
+    const p=add(f.p,facing(i*Math.PI/6),1.6)
+    if(!space.get(p)||space.water(p)||space.room(p))continue
+    const y=space.ground(p)
+    if(!space.solid(p,y,.36)&&withinReach({space,p,y},f))return true
+  }
+  return false
+}
+
 export function siteRelay(g){
   const s=g.space,previous=g.mission
   const forward=facing(g.camYaw),r=random(hash(g.seed,g.nonce))
@@ -43,9 +184,9 @@ export function siteRelay(g){
   let cache
   if(!claimed&&!equipped){
     const score=f=>dist(f.p,g.p)+(1-dot(forward,unit(sub(f.p,g.p))))*28
-    cache=s.nearby(g.p,'containers',75).filter(f=>!f.room&&!Object.hasOwn(g.cache,f.id)&&
+    cache=s.nearby(g.p,'containers',75).filter(f=>!f.room&&!f.pickup&&!Object.hasOwn(g.cache,f.id)&&
       !['woodland','berry','crops'].includes(f.kind)&&dist2(f.p,g.p)>5**2&&!s.water(f.p))
-      .sort((a,b)=>score(a)-score(b))[0]
+      .sort((a,b)=>score(a)-score(b)).find(f=>accessible(s,f))
     if(!cache){
       const p=s.safeSpot(add(g.p,forward,11),.44,true,24)||s.safeSpot(g.p,.44,true,70)
       if(!p)return false
@@ -61,8 +202,9 @@ export function siteRelay(g){
     }
   }
   if(cache?.id==='signal/box')g.drops.push(cache)
-  g.mission={phase:equipped?1:0,cache:cache?.id,cachePos:cache?.p,cacheName:cache?.name,
-    tower,y:s.height(tower),timer:60,claimed:!!claimed}
+  g.mission={phase:equipped?1:0,tower,y:s.height(tower),timer:60,claimed:!!claimed,
+    ...(cache&&{cache:cache.id,cachePos:cache.p,cacheName:cache.name||'Relay supplies'}),
+    ...((previous?.secured||equipped)&&{secured:true})}
   return true
 }
 

@@ -1,0 +1,214 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {world} from './fixture.mjs'
+import {Records,RunStore,runId,saveKey} from '../src/saves.js'
+import {claimRun,copyRun,openRun,importOptions} from '../src/run-session.js'
+import {validateSurvivor} from '../src/survivor-save.js'
+import {panel} from '../src/panels.js'
+import {createWorld} from '../Elsewhere/src/world.js'
+import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
+
+function state(nonce=1,clock=500){
+  const game=world({mode:'explore',nonce})
+  game.readyAtSpawn()
+  game.clock=clock
+  return structuredClone(game.snapshot())
+}
+class Local{
+  data=new Map()
+  get length(){return this.data.size}
+  key(i){return [...this.data.keys()][i]}
+  setItem(k,v){
+    if(this.full)throw Error('Quota exceeded')
+    this.data.set(k,v)
+  }
+  getItem(k){
+    if(this.blocked)throw Error('Access denied')
+    return this.data.get(k)??null
+  }
+  removeItem(k){this.data.delete(k)}
+}
+class Catalogue{
+  runs=new Map()
+  async put(info,state){
+    if(this.full)throw Error('Transaction aborted')
+    this.runs.set(info.id,structuredClone({info,state}))
+  }
+  async list(){
+    if(this.blocked)throw Error('Unavailable')
+    return [...this.runs.values()].map(e=>e.info)
+  }
+  async get(id){return structuredClone(this.runs.get(id)?.state)}
+  async died(id){this.runs.delete(id)}
+}
+function locks(){
+  const keys=new Set()
+  return {async request(key,options,callback){
+    assert.ok(options.ifAvailable)
+    if(keys.has(key))return callback(null)
+    keys.add(key)
+    try{return await callback({name:key})}finally{keys.delete(key)}
+  }}
+}
+async function last(records){
+  const [entry]=await records.list()
+  return validateSurvivor(await records.get(entry))
+}
+
+test('Continue uses the newest confirmed revision across quota and transaction failures',async()=>{
+  const store=new Catalogue(),local=new Local(),records=new Records(store,local)
+  await records.put(state())
+  for(const [full,blocked,clock,expected] of [[true,false,600,600],[false,true,700,700],[true,true,800,700],[true,false,900,900]]){
+    local.full=full;store.full=blocked
+    const result=await records.put(state(1,clock))
+    assert.deepEqual(result,{checkpoint:!full,catalogue:!blocked,saved:clock===expected})
+    const reopened=new Records(store,local)
+    assert.equal((await last(reopened)).clock,expected)
+    assert.equal((await reopened.list()).length,1)
+  }
+})
+test('a changed generator offers a separate copy and keeps the old slot and map version intact',async()=>{
+  const store=new Catalogue(),records=new Records(store,new Local()),manager=locks()
+  const original=state(),id=runId(original)
+  await records.put(original)
+  const current=original.savedGenerator
+  assert.match(current,/^[a-f0-9]{64}$/)
+  store.runs.get(id).state.savedGenerator='0'.repeat(64)
+  const prior=await openRun(records,id,manager)
+  assert.ok(prior.changed&&!prior.release)
+  const copy=copyRun(prior.saved)
+  await records.put(copy)
+  assert.equal(copy.savedGenerator,current)
+  assert.equal((await store.get(id)).savedGenerator,'0'.repeat(64))
+  assert.equal((await records.list()).length,2)
+})
+test('an undated legacy slot cannot eclipse newer indexed progress or poison the revision clock',async()=>{
+  const store=new Catalogue(),local=new Local()
+  const records=new Records(store,local)
+  local.setItem(saveKey,JSON.stringify(state(2)))
+  assert.equal((await last(records)).nonce,2)
+  local.setItem(saveKey,JSON.stringify(state()))
+  await store.put({...state(),id:runId(state()),at:999},state(1,650))
+  assert.equal((await last(records)).clock,650)
+  for(const savedAt of ['tomorrow',Number.MAX_SAFE_INTEGER]){
+    local.setItem(saveKey,JSON.stringify({...state(3),savedAt}))
+    await records.list()
+    await records.put(state(1,700))
+    assert.equal((await last(records)).clock,700)
+  }
+})
+test('two tabs can save separate survivors while the catalogue is down',async()=>{
+  const store=new Catalogue(),local=new Local()
+  store.full=true
+  const a=new Records(store,local),b=new Records(store,local)
+  await a.put(state(1))
+  await b.put(state(2))
+  await a.put(state(1,900))
+  const records=new Records(store,local),rows=await records.list()
+  assert.equal(rows.length,2)
+  const loaded=await Promise.all(rows.map(entry=>records.get(entry)))
+  assert.deepEqual(loaded.map(s=>[s.nonce,s.clock]).sort(),[[1,900],[2,500]])
+})
+test('a second editor may fork. A later Continue rereads the original after taking the lock',async()=>{
+  const records=new Records(new Catalogue(),new Local()),manager=locks()
+  const original=state(),id=runId(original)
+  await records.put(original)
+  const first=await openRun(records,id,manager)
+  const other=await openRun(records,id,manager)
+  assert.equal(other.release,null)
+  const copy=copyRun(other.saved)
+  assert.notEqual(runId(copy),id)
+  const game=world({saved:copy,mode:copy.mode,nonce:copy.nonce})
+  game.readyAtSpawn(true)
+  assert.equal(runId(game.snapshot()),runId(copy))
+  await records.put(copy)
+  await records.put(state(1,800))
+  await first.release()
+  const current=await openRun(records,id,manager)
+  assert.equal(current.saved.clock,800)
+  await current.release()
+  assert.equal((await records.list()).length,2)
+  assert.equal(await claimRun(id,null),null)
+})
+test('a partial catalogue read only offers a new copy, preserving unseen progress',async()=>{
+  const store=new Catalogue(),local=new Local(),records=new Records(store,local),manager=locks()
+  const id=runId(state())
+  for(const source of [local,store]){
+    await records.put(state())
+    const other=source===local?store:local
+    other.full=true
+    await records.put(state(1,750))
+    other.full=false;source.blocked=true
+    const stale=await openRun(records,id,manager)
+    assert.ok(stale.degraded&&!stale.release)
+    assert.equal(stale.saved.clock,500)
+    source.blocked=false
+    const latest=await openRun(records,id,manager)
+    assert.equal(latest.saved.clock,750)
+    await latest.release()
+  }
+})
+test('interrupted deletion hides only the deceased survivor and blocks delayed saves',async()=>{
+  const store=new Catalogue(),local=new Local(),records=new Records(store,local)
+  const id=runId(state())
+  await records.put(state())
+  await records.put(state(2))
+  local.setItem(saveKey,JSON.stringify(state()))
+  store.died=async()=>{throw Error('interrupted')}
+  await assert.rejects(records.died(id),/interrupted/)
+  assert.equal((await records.put(state())).saved,false)
+  const fresh=new Records(store,local)
+  assert.deepEqual((await fresh.list()).map(s=>s.nonce),[2])
+  assert.equal(local.getItem(saveKey),null)
+  await assert.rejects(openRun(fresh,id,locks()),/no longer available/)
+})
+test('transaction success waits for commit, while abort and stalls cannot report success',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const store=Object.create(RunStore.prototype)
+  let tx
+  store.db=Promise.resolve({transaction(){
+    return tx={objectStore:()=>({put(){}}),abort(){tx.onabort()}}
+  }})
+  const records=new Records(store,null)
+  const first=records.put(state())
+  await Promise.resolve()
+  tx.oncomplete()
+  assert.ok((await first).saved)
+  const second=records.put(state())
+  await Promise.resolve()
+  tx.abort()
+  assert.ok(!(await second).saved)
+  const third=records.put(state())
+  await Promise.resolve()
+  t.mock.timers.tick(8100)
+  assert.ok(!(await third).saved)
+})
+test('native imports preserve the original and never silently discard unsupported progress',async()=>{
+  const progress=state(),w=createWorld(progress.seed)
+  const read=async progress=>importOptions(await readWorldSave(await saveWorld(w,{progress})))
+  const file=await read(progress)
+  assert.deepEqual(file.saved,progress)
+  const separate=copyRun(file.saved)
+  assert.equal(separate.nonce,progress.nonce)
+  assert.notEqual(runId(separate),runId(progress))
+  assert.deepEqual(file.saved,progress)
+  const future=await read({...progress,format:'elsewhere3d/999'})
+  assert.match(future.problem,/Unsupported/)
+  assert.equal(future.saved,undefined)
+  assert.deepEqual(future.point,[0,-165])
+  assert.equal((await read(null)).problem,undefined)
+})
+test('save failure and import panels expose explicit choices without a running browser',t=>{
+  const element={querySelectorAll:()=>[]}
+  globalThis.document={getElementById:()=>element}
+  t.after(()=>{delete globalThis.document})
+  const actions=(panelId,data)=>{
+    panel({panelId,data})
+    return [...element.innerHTML.matchAll(/data-do="([^"]+)"/g)].map(m=>m[1])
+  }
+  assert.deepEqual(actions('saving'),[])
+  assert.deepEqual(actions('saveFailed'),['close','resume','quit','home','export'])
+  assert.deepEqual(actions('runCopy',{problem:'Unsupported'}),['close','close','worldOnly'])
+  assert.deepEqual(actions('runCopy',{saved:state(),locked:true}),['close','close','copyRun'])
+  assert.deepEqual(actions('runCopy',{saved:state()}),['close','close','worldOnly','copyRun'])
+})

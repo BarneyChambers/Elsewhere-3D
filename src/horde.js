@@ -310,7 +310,24 @@ export class Horde{
     }
     return groups
   }
-  wave(total=MAX_INFECTED,forced=true,shelter){
+  get needsWave(){
+    const {round,enemies}=this.g
+    // If the last pursuer fell just before travel, let the next update
+    // finish that round instead of replacing the defeated wave.
+    return !round.cleared&&!enemies.length&&(!round.size||round.remaining>0)
+  }
+  startRound(shelter){
+    const g=this.g,{space,p,round}=g
+    // The pursuit grid can target the nearest shore while swimming. That
+    // does not make the water a playable place to start a round.
+    const clear=space.get(p)&&!space.water(p)&&!space.solid(p,g.y,.32,1.68,g.driving||g.support)
+    this.count=clear?this.wave(round.remaining||MAX_INFECTED,true,shelter,round.remaining):0
+    if(!this.count)return false
+    round.size||=this.count
+    delete round.remaining
+    return true
+  }
+  wave(total=MAX_INFECTED,forced=true,shelter,minimum=0){
     const g=this.g,flow=this.flow
     // Seed the spawn flood from the street side of a closed building.
     // The movement flood still targets the survivor and respects the door.
@@ -320,7 +337,7 @@ export class Horde{
       if(door)street=add(door.p,door.out,1.85)
     }
     flow.update(g,true,street)
-    const r=random(hash('wave'+g.wave++,g.seedInt))
+    const initial=g.enemies.length,r=random(hash('wave'+g.wave,g.seedInt))
     let attempts=0
     total=Math.min(MAX_INFECTED,total)
     while(g.enemies.length<total&&attempts++<total*49){
@@ -335,10 +352,14 @@ export class Horde{
       const i=flow.index(p)
       if(i<0||flow.cost[i]===INF||!g.space.get(p)||g.space.room(p)||g.space.water(p)||g.space.solid(p,g.space.height(p),.43))continue
       if(spawnExposed(g,p)||g.enemies.some(z=>dist2(z.p,p)<.91))continue
-      const id='wave/'+g.wave+'/'+g.enemies.length
+      const id='wave/'+(g.wave+1)+'/'+g.enemies.length
       g.enemies.push(infected(id,p,g.seedInt,forced))
     }
     if(street)flow.update(g,true)
+    // A fresh wave may be small. A travelling survivor must keep every
+    // remaining pursuer, even if it takes another street to fit them.
+    if(g.enemies.length<minimum)g.enemies.length=initial
+    if(g.enemies.length>initial)g.wave++
     return g.enemies.length
   }
   returnPursuer(z){
