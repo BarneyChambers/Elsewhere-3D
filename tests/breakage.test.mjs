@@ -82,7 +82,8 @@ test('streamed fence damage updates only the matching triangles in the two share
   const land=new Land(new World('Hollow-18PWFT0'))
   const d=land.generate(...p.map(tile),0)
   const s=d.solids.find(s=>s.span&&dist2(middle(s.a,s.b),p)<.001)
-  assert.equal(s.span[0],'picket')
+  assert.equal(s.span[0],'rail')
+  assert(s.span[3]>0&&s.span[5]>0,'the real garden span has triangles in both batches')
   const t={d,base:{geometry:geometry(d.base)},near:{geometry:geometry(d.near)}}
   const indices=[d.base.indices.slice(),d.near.indices.slice()]
   const g=world({mode:'explore'},d)
