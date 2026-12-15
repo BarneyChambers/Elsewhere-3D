@@ -11,6 +11,8 @@ import {fistShape} from './fist.js'
 import {sprintClip} from './stride.js'
 import {stairGait} from './treads.js'
 import {Footing} from './footing.js'
+import {BodyMotion} from './body-motion.js'
+import {ShelterEyes} from './shelter-eyes.js'
 import {braceLedge} from './climb-pose.js'
 import {Expression} from './expression.js'
 import {compressed} from './files.js'
@@ -110,6 +112,8 @@ export class Survivor{
     this.fieldPose=new FieldPose(this)
     this.grip=new Grip(this)
     this.driver=new Driver(this)
+    this.balance=new BodyMotion(this)
+    this.shade=new ShelterEyes(this)
     this.fight=new FightPose(this)
     this.feet=new Footing(root,mesh)
     // Three skips writes for constant animation tracks. Preserve the sampled
@@ -120,7 +124,7 @@ export class Survivor{
     this.reset()
   }
   reset(){
-    this.restore();this.feet.reset();this.face.reset()
+    this.restore();this.feet.reset();this.face.reset();this.balance.reset()
     this.drive=0;this.exertion=0;this.breath=0;this.rest=0;this.lastSpeed=0
     this.phase=this.move=this.jog=this.sprint=this.crouch=this.swim=0
     this.time=0;this.speed=0;this.jump=0;this.land=0;this.air=false
@@ -145,13 +149,13 @@ export class Survivor{
       outfit.body==='vest'?1:outfit.body==='coat'?2:outfit.body==='jacket'?3:0,Math.max(g.damp||0,g.room?0:g.rain||0))
     this.restore()
     this.fist.value=0
-    this.root.rotation.set(0,Math.PI-g.yaw,0)
+    this.balance.prepare(this,g,dt)
+    this.root.rotation.set(0,Math.PI-this.poseYaw,0)
     const speed=g.melee?.active?Math.min(g.speed,Math.hypot(...g.velocity)):g.speed
     this.speed=decay(this.speed,speed,speed>this.speed?15:18,dt)
     this.move=decay(this.move,smooth(this.speed/1.09),18,dt)
     this.jog=decay(this.jog,smooth((this.speed-1.75)/1.07),17,dt)
     this.sprint=decay(this.sprint,smooth((this.speed-3.69)/1.51),12,dt)
-    this.crouch=decay(this.crouch,g.crouch?1:0,13,dt)
     this.swim=decay(this.swim,g.air?0:smooth(((g.immersion||0)-.36)/.59),12,dt)
     this.time+=dt
     this.face.animate(this.time,dt,g,this)
@@ -168,8 +172,8 @@ export class Survivor{
     const forward=Math.max(0,1-this.back-side)
     const runStride=(1-this.jog)*1.42+this.jog*(2.69+this.sprint*.74)
     const stride=this.crouch*1.4+(1-this.crouch)*(forward*runStride+side*2.27+this.back*1.8)
-    this.phase=mod(this.phase/TAU+Math.max(.42,speed)*dt/stride)*TAU
-    const phase=this.phase/TAU
+    const phase=this.balance.phase(this,speed,stride,dt)
+    this.phase=phase*TAU
     const layers=[]
     const loop=(name,weight,at=this.time/this.clips[name].duration)=>{
       if(weight>.00001)layers.push({name,weight,f:mod(at)})
@@ -197,22 +201,10 @@ export class Survivor{
       overlay('walk',weight,mod(a.dir*a.t*.5+.54))
       overlay('Idle_Loop',weight*.26,mod(t/this.clips.Idle_Loop.duration))
     }
-    if(g.air&&!this.air){this.jump=0;this.land=0}
-    if(!g.air&&this.air)this.land=.34
-    this.air=g.air
-    if(this.air){
-      this.jump+=dt
-      overlay('Jump_Start',smooth(this.jump/.049),.35+.61*clamp(this.jump/.118))
-      overlay('Jump_Loop',smooth((this.jump-.045)/.107),.08+this.jump*.32)
-    }else if(this.land>0){
-      this.land=Math.max(0,this.land-dt)
-      overlay('Jump_Land',smooth(this.land/.26),.018+(.34-this.land)*.78)
-    }
+    this.balance.jump(this,g,dt,overlay)
     const seated=g.seat&&g.seat.phase!=='approach'
-    const still=!g.seat&&this.rest>7&&!g.focus&&!g.crouch&&!g.swimming&&!g.attack&&!g.stagger&&!g.horde.alerted&&!this.motion
-    const restTime=(this.rest-7)%22
-    const fold=still?smooth(restTime/.92)*smooth((6.44-restTime)/.92):0
-    this.fold=decay(this.fold,fold,still?9:17,dt)
+    const fold=this.balance.ambient(this,g,dt)
+    this.fold=decay(this.fold,fold,fold>0?9:17,dt)
     this.foldTime+=dt
     if(this.fold>.001)overlay('Idle_FoldArms_Loop',this.fold,mod(this.foldTime/this.clips.Idle_FoldArms_Loop.duration))
     this.talk=decay(this.talk,g.talking?1:0,g.talking?9:6,dt)
@@ -306,6 +298,7 @@ export class Survivor{
     this.poseSaved=true
     if(g.driving||g.board){
       this.grip.enabled=false;this.gripWeight.value=0;this.fieldPose.reset()
+      this.feet.reset()
       this.driver.fit(this,g,dt)
       return
     }
@@ -342,11 +335,11 @@ export class Survivor{
     this.rest=free&&!g.seat&&this.speed<.18?this.rest+dt:0
     const winded=Math.sin(this.breath)*(.008+this.exertion*.031)
     const gazeTarget=g.interaction?.target.p||g.prompt?.item?.p
-    const lookAt=gazeTarget&&this.rest>.23?turn(g.yaw,heading(sub(gazeTarget,g.p))):null
-    const aim=g.seat?.weight>.2?.25*Math.sin(t*.74):turn(g.yaw,g.camYaw)
+    const lookAt=gazeTarget&&this.rest>.23?turn(this.poseYaw,heading(sub(gazeTarget,g.p))):null
+    const aim=g.seat?.weight>.2?.25*Math.sin(t*.74):turn(this.poseYaw,g.camYaw)
     const browsing=lookAt!==null&&Math.abs(lookAt)<1.15&&Math.abs(aim)<.83
-    const glance=smooth((this.rest-2)/1.6)*Math.sin(t*1.17)*Math.sin(t*.53)*.18
-    this.look=decay(this.look,clamp(browsing?lookAt*.67+aim*.33:aim+glance,-.81,.81),10,dt)
+    const glance=this.balance.scan+.063*smooth((this.rest-2)/1.6)*Math.sin(t*1.17)
+    this.look=decay(this.look,clamp(browsing?lookAt*.67+aim*.33+(g.talking?0:glance*.59):aim+glance,-.81,.81),10,dt)
     const conversation=!!g.talking||g.prompt?.action==='partner'
     const high=conversation?(g.talking?-.139:-.079):browsing?.154:0
     this.tilt=decay(this.tilt,clamp(g.pitch-.12+high,-.54,.52),10,dt)
@@ -391,6 +384,7 @@ export class Survivor{
       const line=.124+Math.sin(t*5.1)*.017
       this.hips.position.y+=clamp((line-air)*.83,-.343,.49)*smooth((this.swim-.08)/.77)
     }
+    this.balance.apply(this,g,free)
     seatedPose(g,this)
     this.swing.relax(this,this.relaxed)
     if(toss||blade)this.fight.reset()
@@ -402,6 +396,7 @@ export class Survivor{
     this.fieldPose.fit(this,g)
     if(blade||toss)this.bend.y=blade||!toss.released?.94:.08
     if(g.vault)braceLedge(this,g)
+    else if(arms>.1&&!g.interaction&&this.balance.shield>.001)this.shade.fit(this,this.balance.shield*arms)
     if(g.interaction?.weight>.0001&&!active&&!carrying)this.grip.touch(this,g)
     if(this.motion?.name==='Consume'&&!active&&!carrying){
       this.grip.update(this,this.motion,(this.time-this.motion.start)/this.motion.length)

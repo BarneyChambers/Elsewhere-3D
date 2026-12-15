@@ -75,8 +75,12 @@ export class Footing{
     this.reset()
   }
   reset(){
-    this.sink=0;this.lastStep=-1;this.pivot=null;this.lastTurn=null
-    for(const leg of this.legs){leg.anchor=null;leg.blend=0;leg.standing=leg.onTread=false;leg.shadow=null;leg.plantedYaw=null;leg.twist=0;leg.lift=0}
+    this.sink=0;this.lastStep=-1;this.pivot=null;this.lastTurn=null;this.transfer=0
+    for(const leg of this.legs){
+      leg.anchor=leg.stance=leg.shadow=leg.plantedYaw=null
+      leg.lastX=leg.lastZ=undefined;leg.height=Infinity
+      leg.blend=leg.twist=leg.lift=0;leg.standing=leg.onTread=false
+    }
   }
   restore(){
     // AnimationMixer may skip rewriting a channel that did not change.
@@ -88,15 +92,18 @@ export class Footing{
   // With feet relatively still the upper body can turn first. Let one
   // foot at a time catch up instead of spinning both soles on the ground.
   plantTurn(g,actor,dt){
-    const stable=!g.seat&&actor.move<.16&&g.speed<.18&&!actor.motion&&!g.attack&&!g.stagger&&actor.land<.04
-    const yaw=g.yaw
+    const planted=!actor.balance.brake&&!g.seat&&!g.down&&!actor.treads&&!g.melee?.active&&!g.attack&&!g.stagger&&
+      !actor.motion&&!g.interaction&&actor.move<.091&&g.speed<.097
+    const stable=planted&&actor.land<.04
+    const yaw=actor.poseYaw
     if(!stable)this.pivot=this.lastTurn=null
     let which=-1,largest=.286
     for(let i=0;i<2;i++){
       const leg=this.legs[i]
       if(!stable||leg.plantedYaw===null)leg.plantedYaw=yaw
       const delta=turn(leg.plantedYaw,yaw)
-      const demand=Math.abs(delta)+(this.lastTurn===1-i?.112:0)
+      const lead=(delta>0)===(i===1)
+      const demand=Math.abs(delta)+(this.lastTurn===1-i?.112:lead?.024:0)
       if(demand>largest){which=i;largest=demand}
     }
     if(stable&&!this.pivot&&which>=0){
@@ -107,31 +114,96 @@ export class Footing{
     const step=this.pivot
     if(step){
       step.t=Math.min(1,step.t+dt/step.length)
-      step.leg.plantedYaw=step.from+turn(step.from,yaw)*smooth(step.t)
+      const swing=smooth((step.t-.115)/.827)
+      step.leg.plantedYaw=step.from+turn(step.from,yaw)*swing
       if(step.t===1)this.pivot=null
     }
+    const pressure=step?Math.sin(step.t*Math.PI)*(step.leg.offset?1:-1):0
+    this.transfer=decay(this.transfer,pressure,41,dt)
+    if(stable){
+      const bias=this.transfer*.058
+      actor.hips.position.x+=bias
+      actor.hips.position.y-=Math.abs(bias)*.378
+      actor.chest.rotateZ(bias*.863)
+      actor.head.rotateZ(-bias*.42)
+    }
     for(const leg of this.legs){
+      if(!planted)leg.stance=null
       const error=turn(leg.plantedYaw,yaw)
       leg.plantedYaw=yaw-clamp(error,-.81,.81)
-      leg.twist=decay(leg.twist,stable?yaw-leg.plantedYaw:0,stable?29:17,dt)
-      const lifting=step?.leg===leg?Math.sin(step.t*Math.PI)*.079:0
+      leg.twist=stable?yaw-leg.plantedYaw:decay(leg.twist,0,21,dt)
+      const lifting=step?.leg===leg?Math.sin(Math.PI*clamp((step.t-.083)/.84))**2*.092:0
       leg.lift=decay(leg.lift,lifting,51,dt)
     }
+    return planted
+  }
+  // Store relaxed ankle positions in the local frame of each planted
+  // boot. Hip motion and a GPU origin rebase must not drag either sole.
+  stance(actor,leg,target){
+    const yaw=actor.poseYaw,p=this.root.position
+    const dx=target.x-p.x,dz=target.z-p.z
+    if(!leg.stance){
+      const c=Math.cos(yaw),s=Math.sin(yaw)
+      leg.stance={x:-c*dx-s*dz-actor.balance.shiftX-this.transfer*.058,
+        z:s*dx-c*dz-actor.balance.shiftZ}
+    }
+    const c=Math.cos(leg.plantedYaw),s=Math.sin(leg.plantedYaw)
+    const {x,z}=leg.stance
+    const moveX=-c*x+s*z-dx,moveZ=-s*x-c*z-dz
+    const w=Math.min(1,(.174+.183*Math.abs(leg.twist))/(Math.hypot(moveX,moveZ)||1))
+    target.x+=moveX*w;target.z+=moveZ*w
+    leg.shadow.x+=moveX*w;leg.shadow.z+=moveZ*w
   }
   // On a windscreen the highest point under a boot can be the toe
   // rather than the heel. Correct each leg independently, including the
   // last part of a mantle while the other boot is still over the edge.
-  deckLift(g,leg,deck,vertex){
+  deckLift(g,leg,deck,vertex,target){
     const {root,mesh}=this
+    const ankle=leg.boot.matrixWorld.elements
+    const c=Math.cos(leg.twist),s=Math.sin(leg.twist)
     let lift=-Infinity
     for(const j of leg.indices){
       mesh.applyBoneTransform(j,vertex.fromBufferAttribute(mesh.geometry.attributes.position,j)).applyMatrix4(mesh.matrixWorld)
-      const p=[g.p[0]+vertex.x-root.position.x,g.p[1]+vertex.z-root.position.z]
+      // Predict where this point of the sole will be after the ankle is
+      // planted. A small horizontal shift can be a large height change
+      // on the sloped glass between the bonnet and the roof.
+      const x=vertex.x-ankle[12],z=vertex.z-ankle[14]
+      const p=target?[g.p[0]+target.x-root.position.x+x*c+z*s,g.p[1]+target.z-root.position.z+z*c-x*s]:
+        [g.p[0]+vertex.x-root.position.x,g.p[1]+vertex.z-root.position.z]
       const loc=roofAt(g.space,deck,p)
       if(Math.abs(loc.x)>2.114||Math.abs(loc.z)>.816)continue
       lift=Math.max(lift,loc.y-vertex.y)
     }
     return lift
+  }
+  pushOff(g){
+    const {root,mesh}=this,v=new Vector3(),src=mesh.geometry.attributes.position
+    const deck=g.vault.support&&g.space.decks.get(g.vault.support)
+    for(const leg of this.legs){
+      let lift=0,back=0
+      for(const i of leg.indices){
+        mesh.applyBoneTransform(i,v.fromBufferAttribute(src,i)).applyMatrix4(mesh.matrixWorld)
+        const p=[g.p[0]+v.x-root.position.x,g.p[1]+v.z-root.position.z]
+        const ground=g.support?g.vault.y:g.space.height(p)
+        lift=Math.max(lift,ground+.004-v.y)
+        if(deck&&v.y<g.vault.top){
+          const loc=roofAt(g.space,deck,p)
+          if(Math.abs(loc.x)<2.225&&Math.abs(loc.z)<.919&&loc.y>v.y){
+            // Tuck the boot just behind a sloped bonnet before it rises
+            // clear, rather than swinging the toes through the metal.
+            const {u,ledge}=g.vault
+            const along=(p[0]-ledge[0])*u[0]+(p[1]-ledge[1])*u[1]
+            back=Math.max(back,Math.min(.153,along+.136))
+          }
+        }
+      }
+      if(lift>.001||back>.001){
+        leg.tread=null;leg.target=point(leg.boot)
+        leg.target.y+=lift
+        leg.target.x-=g.vault.u[0]*back;leg.target.z-=g.vault.u[1]*back
+        solve(leg)
+      }
+    }
   }
   plantLanding(g){
     const deck=g.space.decks.get(g.vault.support)
@@ -153,7 +225,7 @@ export class Footing{
       if(g.vault?.support&&g.vault.progress>.435&&!g.dead)this.plantLanding(g)
       return
     }
-    this.plantTurn(g,actor,dt)
+    const stationary=this.plantTurn(g,actor,dt)
     const {mesh,root,hips}=this
     root.updateMatrixWorld(true)
     const ox=g.p[0]-root.position.x,oz=g.p[1]-root.position.z
@@ -181,9 +253,12 @@ export class Footing{
       }
       if(pick===undefined)return
       const a=sample(pick).clone()
-      const foot=[ox+a.x,oz+a.z]
+      const target=leg.target=point(leg.boot)
+      leg.shadow={x:a.x,y:0,z:a.z,opacity:0}
+      if(stationary)this.stance(actor,leg,target)
+      const foot=[ox+leg.shadow.x,oz+leg.shadow.z]
       const deck=g.support&&g.space.decks.get(g.support)
-      const ground=deck?clamp(floor+this.deckLift(g,leg,deck,vertex),g.y-.22,g.y+.31):
+      const ground=deck?clamp(floor+this.deckLift(g,leg,deck,vertex,target),g.y-.22,g.y+.31):
         stair?Math.max(g.y-.277,floor+stepCorrection):Math.max(floor+stepCorrection,g.room?g.room.y:g.space.height(foot))
       const gap=floor-g.y
       const phase=Math.abs((actor.phase/TAU+leg.offset+.5)%1-.5)
@@ -192,8 +267,10 @@ export class Footing{
       const idle=1-actor.move
       const planted=idle+(1-idle)*support
       const follow=Math.max(g.seat?.weight||0,(1-smooth((gap-.028)/.098))*planted)
-      const contact=gap<.056&&planted>.82&&g.speed>.33&&actor.move>.55&&!actor.motion
-      leg.shadow={x:a.x,y:ground,z:a.z,opacity:Math.max(g.seat?.weight||0,1-smooth(gap/.21))}
+      const arc=actor.balance.stepLift(leg)
+      const contact=gap<.056&&arc<.019&&planted>.82&&g.speed>.33&&actor.move>.55&&!actor.motion
+      leg.shadow.y=ground
+      leg.shadow.opacity=Math.max(g.seat?.weight||0,1-smooth(gap/.21))
       if(!actor.treads&&contact&&!leg.standing&&g.time-this.lastStep>.158){
         this.lastStep=g.time
         g.footfall([ox+a.x,oz+a.z],leg.offset?1:-1)
@@ -203,8 +280,7 @@ export class Footing{
         leg.anchor={x:a.x+ox,z:a.z+oz,index:pick}
       }
       leg.blend=decay(leg.blend,contact?1:0,contact?47:24,dt)
-      const target=leg.target=point(leg.boot)
-      if(Math.abs(leg.twist)>.0001){
+      if(!stationary&&Math.abs(leg.twist)>.0001){
         const dx=target.x-root.position.x,dz=target.z-root.position.z
         const c=Math.cos(leg.twist),s=Math.sin(leg.twist)
         const x=dx*(c-1)+dz*s,z=dz*(c-1)-dx*s
@@ -234,6 +310,20 @@ export class Footing{
         matchTread(g,actor,leg,actor.treads,target)
       }
       actor.fight.sole(leg,actor,target)
+      const {brake,takeoff,launch}=actor.balance
+      const press=brake||takeoff
+      if(press?.lead===leg&&Number.isFinite(press.x)){
+        const x=press.x-ox-target.x,z=press.z-oz-target.z
+        const release=brake?(brake.age-.146)/.203:(launch-.206)/.318
+        const hold=(1-smooth(release))*Math.min(1,.387/(Math.hypot(x,z)||1))
+        target.x+=x*hold;target.z+=z*hold
+        leg.shadow.x+=x*hold;leg.shadow.z+=z*hold
+      }
+      const lift=Math.max(0,arc-Math.max(0,gap))
+      target.y+=lift
+      leg.height=Math.max(0,gap)+lift
+      leg.lastX=target.x+ox;leg.lastZ=target.z+oz
+      leg.shadow.opacity*=1-clamp(lift/.126)
       const h=point(leg.upper),k=point(leg.lower)
       const stretch=h.distanceTo(k)+k.distanceTo(point(leg.boot))-.001
       const extent=stretch*stretch-(h.x-target.x)**2-(h.z-target.z)**2

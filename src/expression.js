@@ -47,12 +47,15 @@ export class Expression{
     const calm=frame.focus?.12:frame.talking?.43:1
     const x=calm*(Math.sin(Math.floor(p*.81)*7.731)*1.29+.24*Math.cos(t*4.31))
     const y=calm*(Math.cos(Math.floor(p*1.26)*5.12)*.45+.091*Math.sin(t*3.2))
-    const look=frame.talking?-.61:(actor.look||0)*-1.85
+    const scan=actor.balance?.scan||0
+    const look=frame.talking?-.61:(actor.look||0)*-1.85-.42*scan
     const effort=frame.down?.6:stress*(.29+.15*Math.sin(actor.breath||0))
     const strike=frame.melee?.active
     const effortPeak=strike?Math.max(0,1-Math.abs(strike.age-strike.move.hit)*6):0
     const jaw=frame.talking?speech(this.chat):Math.max(effort,pain*.93,effortPeak*.7)
-    s.set(Math.max(blink(p),pain*.65,dead),
+    const wet=frame.room||frame.driving||frame.talking?0:clamp((frame.rain||0)*1.36)
+    const squint=wet*(.164+.043*Math.sin(t*3.67))*(1-(actor.balance?.shield||0))
+    s.set(Math.max(blink(p),pain*.65,dead,squint),
       decay(s.y,clamp(x+look,-2.21,2.21),35,dt),
       decay(s.z,y+(frame.talking?.28:0),34,dt),
       decay(s.w,jaw,28,dt))
