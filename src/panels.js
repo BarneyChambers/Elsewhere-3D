@@ -95,7 +95,7 @@ function journal(app,g){
 }
 function survey(a){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
-  const {terrain:t,lot,water,levels}=a
+  const {terrain:t,lot,water,levels,karst}=a
   const fact=(k,v)=>v==null||v===''?'':row(k,'<b>'+esc(v)+'</b>')
   const features=a.features.map((f,i)=>
     '<details '+(i===0?'open':'')+'><summary>'+esc(f.name)+' <small>'+readableDistance(f.d)+'</small></summary>'+
@@ -104,6 +104,10 @@ function survey(a){
   return '<div class="survey"><div><h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Atlas elevation',t.elevation+' m')+fact('Cover',a.habitat)+fact('Water',water?.name)+
+    (karst?hr+'<h3>'+esc(karst.name)+' · Karst</h3>'+fact('Landform',karst.kind)+fact('Rock','Limestone')+
+      (karst.rise?fact(karst.rise>0?'Relief':'Depth',Math.abs(karst.rise)+' m'):
+        fact('Stream',readableDistance(karst.length))+fact('Below ground',readableDistance(karst.cave))+
+        fact('Fall',karst.fall.toFixed(1)+' m')+(karst.depth?fact('Water below',karst.depth.toFixed(1)+' m'):'')):'')+
     (lot?hr+'<h3>Parcel</h3>'+fact('Use',lot.use)+fact('Tenure',lot.tenure)+fact('Area',lot.area+' m²')+
       (Number.isFinite(lot.frontage)?fact('Frontage',lot.frontage.toFixed(1)+' m'):''):'')+
     (lot?.split?hr+'<h3>Split-level home</h3>'+fact('Street entrance',lot.split.front.toFixed(2)+' m')+

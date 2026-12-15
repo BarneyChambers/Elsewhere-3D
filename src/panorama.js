@@ -82,7 +82,7 @@ export function panorama(land,origin,res=0,moved){
     if(!sample){
       const t=land.w.terrainAt(x,z)
       const h=r.sample(x,z,t)
-      const c=t.ocean?terrain.ocean:terrain[t.biome]||terrain.grass
+      const c=t.ocean?terrain.ocean:t.karst==='tower'?0x9e9b8c:terrain[t.biome]||terrain.grass
       sample={h,c,water:t.ocean||t.biome==='lake'}
       if(cache.size>=31000)cache.delete(cache.keys().next().value)
       cache.set(key,sample)

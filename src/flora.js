@@ -133,8 +133,9 @@ export function vegetation(tile,treesOnly=null){
   const {fs,origin,seed,env}=tile
   const occupied=fs.filter(f=>f.kind==='area'&&(f.tags.building||f.tags.amenity==='parking'||f.tags.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(f.tags.surface)||f.tags.aeroway||water(f.tags)||f.tags.leisure==='pitch'||f.tags['area:highway']))
   const layers=fs.filter(f=>f.kind==='area'&&(f.tags.landuse||f.tags.natural||f.tags.leisure))
+  const mouths=fs.filter(f=>f.karst?.stream||f.karst?.kind==='tower')
   const paths=[]
-  for(const f of fs)if(f.kind==='line'&&(f.tags.highway||f.tags.railway||f.tags.waterway||f.tags.aeroway)){
+  for(const f of fs)if(f.kind==='line'&&(f.tags.highway||f.tags.railway||f.tags.waterway&&!f.tags.tunnel||f.tags.aeroway)){
     const gap=width(f.tags)/2+(vergeWalk(f.tags)?2.31:street(f.tags)?1.26:.56)
     segments(f,pad(tile.box,gap+4),(a,b,u,v,s,e)=>paths.push([add(a,u,s),add(a,u,e),gap*gap]))
   }
@@ -157,6 +158,7 @@ export function vegetation(tile,treesOnly=null){
       return Math.abs(dx*u[0]+dz*u[1])<=w+.3&&Math.abs(dz*u[0]-dx*u[1])<=d+.3
     }))continue
     if(tile.stations.some(f=>dist2(f.p[0],p)<4.1**2))continue
+    if(mouths.some(f=>dist2(f.p[0],p)<(f.karst.stream?12:3.2)**2))continue
     if(occupied.some(f=>inShape(p,f))||paths.some(([a,b,rr])=>segDist2(p,a,b)<rr))continue
     let kind=env.biome,area
     for(const f of layers)if(inShape(p,f)){

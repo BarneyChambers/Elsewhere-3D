@@ -1,3 +1,4 @@
+import {karstBed,karstIn} from '../Elsewhere/src/karst.js'
 import {clamp,mix,GRID,HALF,SIZE,centerBox,contains,segDist2,pad} from './geo.js'
 import {waterHeight,waterProfiles,localProfiles} from './basins.js'
 import {airfields,fieldHeight} from './airfield-grade.js'
@@ -28,6 +29,10 @@ export class Relief extends BuiltGround{
       const s=z*stride/step,k=Math.floor(s),i=k*(GRID+1)+x,r=GRID+1
       const h=smooth(rows[i],rows[i+r],rows[i+2*r],rows[i+3*r],s-k)
       heights[x+z*r]=plans.length?waterHeight(plans,x0+x*stride,z0+z*stride,h):h
+    }
+    if(karstIn(this.w,centerBox(p,HALF)).length){
+      for(let z=0,k=0;z<=GRID;z++)for(let x=0;x<=GRID;x++,k++)
+        heights[k]=karstBed(this.w,x0+x*stride,z0+z*stride,heights[k])
     }
     const roadway=cutRoadbeds(this,p,heights,fs,plans)
     if(fields.length){

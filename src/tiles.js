@@ -1,3 +1,4 @@
+import {karstMouth} from './karst.js'
 import {LabelAtlas,signWidth,signHeight} from './label-atlas.js'
 import {streetDistrict,pavingTypes} from './regions.js'
 import {holidayTraffic} from './caravan.js'
@@ -66,10 +67,13 @@ function crop(points,box){
 export function mapRecords(fs,box){
   const items=[]
   for(const f of fs){
-    if(f.localDrive||!hits(box,f.box))continue
+    // Keep the far bank when just the channel edge crosses a seam.
+    const clip=f.karst?.kind==='stream'?pad(box,width(f.tags)/2):box
+    if(f.localDrive||!hits(clip,f.box))continue
     const t=f.tags
     const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
-    if(f.structure)entry.structure=f.structure
+    if(f.structure&&!f.karst)entry.structure=f.structure
+    if(f.karst)entry.karst=f.karst
     if(f.split)entry.split=f.split
     if(f.propertyId)entry.propertyId=f.propertyId
     if(f.transit){
@@ -81,7 +85,7 @@ export function mapRecords(fs,box){
     if(f.kind==='point')items.push({...entry,p:f.p})
     else if(f.kind==='line'){
       let prev
-      segments(f,box,(a,b,u,v,s,e)=>{
+      segments(f,clip,(a,b,u,v,s,e)=>{
         const c=add(a,u,s),d=add(a,u,e)
         if(prev&&dist2(prev.p.at(-1),c)<.00001)prev.p.push(d)
         else {prev={...entry,p:[c,d]};items.push(prev)}
@@ -175,6 +179,10 @@ class Sector {
     const box=pad(this.box,35)
     for(const f of this.fs){
       if(!hits(box,f.box))continue
+      if(f.karst){
+        if(f.kind==='point')karstMouth(this,f)
+        continue
+      }
       if(f.split)hillsideDwelling(this,f)
       else if(f.propertyId)continue
       else if(f.kind==='point')pointFeature(this,f)

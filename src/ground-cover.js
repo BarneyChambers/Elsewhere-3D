@@ -113,7 +113,7 @@ export function groundCover(tile){
   for(const f of tile.fs)if(f.kind==='area'){
     const value=softGround(f.tags)
     if(value===undefined)continue
-    areas.push({f,value,layer:f.tags.leisure?4:f.tags.landuse?2:1})
+    areas.push({f,value,layer:f.karst?5:f.tags.leisure?4:f.tags.landuse?2:1})
     if(value!==nodes[4])varies=true
     if(value>=rock)extra=true
   }

@@ -187,6 +187,23 @@ export class FieldMap{
     for(let z=0;z<h;z+=50*k){c.beginPath();c.moveTo(0,z);c.lineTo(w,z);c.stroke()}
     const labels=[]
     const label=(p,text,color='#eee8d8',priority=0)=>{if(text)labels.push({p,text,color,priority})}
+    for(const f of fs)if(f.karst){
+      if(f.kind==='area'){
+        c.fillStyle=f.karst.rise>0?'#847d68':'#414630'
+        c.fill(shape(f.p,true))
+      }else if(f.kind==='line'){
+        c.lineWidth=f.tags.tunnel?2:Math.max(2,width(f.tags)*k)
+        c.strokeStyle=f.tags.tunnel?'#a8cee7':'#55a6c5'
+        c.setLineDash(f.tags.tunnel?[5,5]:[])
+        c.stroke(shape(f.p))
+        c.setLineDash([])
+      }else{
+        const [x,y]=point(f.p[0])
+        c.fillStyle=f.karst.stream?'#89dffb':'#ebd299'
+        c.beginPath();c.arc(x,y,3.4,0,TAU);c.fill()
+        label(f.p[0],f.tags.name||f.karst.rise+' m',c.fillStyle,1)
+      }
+    }
     mapAirfield(c,fs,shape,k,label)
     const drawLabels=()=>{
       const boxes=[]

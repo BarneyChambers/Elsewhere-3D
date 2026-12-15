@@ -1,3 +1,4 @@
+import {karstSurvey} from './karst.js'
 import {streetFeatures} from './street-lots.js'
 import {centerBox,dist,inShape,segDist2,width,sub,add,clamp} from './geo.js'
 
@@ -17,10 +18,14 @@ function distance(f,p){
 export function inspect(world,p){
   const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
-  let levels
+  let levels,limestone
   for(const f of fs){
     const d=distance(f,p),t=f.tags
     if(d>21)continue
+    if(f.karst){
+      const priority=d+(f.karst.stream?0:f.kind==='line'?1:3)
+      if(!limestone||priority<limestone.priority)limestone={f,priority}
+    }
     if(f.transit&&d<(levels?.distance??15)){
       const {kind,platform,concourse,ground,name,raise}=f.transit
       if(platform||kind==='viaduct')levels={distance:d,name:name||f.tags.name,ground,platform,concourse,raise}
@@ -38,6 +43,7 @@ export function inspect(world,p){
     country:c?.name,capital:c?.capital?.name,language:l.native===l.name?l.name:l.name+' · '+l.native,
     water:w&&{name:w.name||w.water,width:w.width,elevation:w.elevation},
     lot:lot&&{area:Math.round(lot.area),tenure:lot.ownership,use:lot.landuse,frontage:lot.frontage,id:lot.id,split:lot.split},
+    ...(limestone&&{karst:karstSurvey(world,limestone.f,p)}),
     ...(levels&&{levels}),features:features.slice(0,42)
   }
 }
