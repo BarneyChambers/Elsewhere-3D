@@ -5,6 +5,7 @@ import {karstIn} from '../Elsewhere/src/karst.js'
 import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
 import {inspect} from '../src/inspection.js'
+import {panorama,panoramaOrigin} from '../src/panorama.js'
 import {tile,lerp,add} from '../src/geo.js'
 
 const world=new World('Halcyon'),land=new Land(world),space=new Space()
@@ -56,5 +57,27 @@ test('each spring and sink has an open mouth, a solid back and the same drainage
     assert.equal(survey.karst.cave,world.riverProfile(site.channels[1].id).metres)
     assert.equal(survey.water.name,channel.tags.name)
     assert.ok(space.get(p).base.data.every(Number.isFinite))
+  }
+})
+
+test('a distant summit retains its height and fluted silhouette across camera cells',()=>{
+  const p=site.shapes[0].p
+  const targets=new Map()
+  for(const dx of [1080,1344]){
+    const origin=panoramaOrigin(add(p,[1,0],dx))
+    const mesh=panorama(land,origin,256),v=mesh.position
+    assert.ok(mesh.indices.every(k=>k<v.length/3))
+    let highest=0,count=0
+    for(let j=0;j<v.length;j+=3){
+      const x=v[j]+origin[0],z=v[j+2]+origin[1],h=v[j+1]
+      if(Math.abs(x-p[0])>112||Math.abs(z-p[1])>112||x%16||z%16)continue
+      highest=Math.max(h,highest)
+      assert.ok(Math.abs(world.groundAt(x,z)-h)<.001)
+      if(dx===1080)targets.set(x+'/'+z,h)
+      else assert.equal(targets.get(x+'/'+z),h)
+      count++
+    }
+    assert.ok(count>=180)
+    assert.ok(Math.abs(highest-world.groundAt(...p))<2)
   }
 })

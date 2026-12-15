@@ -1,3 +1,4 @@
+import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
 import earcut from 'earcut'
 import {T} from './mesh.js'
 import {waterHeight,waterProfiles} from './basins.js'
@@ -45,8 +46,17 @@ function cell(v,axis){
 // Insert shore samples in both axes. Continuous rows avoid cracks, while
 // all extra samples interpolate the original lattice (no extra generator
 // calls for the distant slopes). A narrow bank can never tilt a lake.
-function shorelineAxis(plans,offset,k,res){
+function shorelineAxis(plans,offset,k,res,sites){
   const knots=new Set(axis)
+  // A single coarse vertex makes a distant tower look like a pyramid.
+  // Only refine axes crossed by the limestone formation. Align all added
+  // vertices to the same global lattice through panorama changes.
+  for(const site of sites){
+    const c=site.p[k]-offset
+    for(let x=Math.floor((c-1056)/16)*16;x<c+1056;x+=16){
+      if(Math.abs(x)<=4992&&x%(!res||Math.abs(x)>2080?32:16)===0)knots.add(x)
+    }
+  }
   if(res)for(let x=-480;x<=480;x+=16)knots.add(x)
   for(const {box,level} of plans){
     const a=box[k]-offset-68,b=box[k+2]-offset+68
@@ -68,7 +78,8 @@ export function panorama(land,origin,res=0,moved){
   const cache=land.horizonSamples??=new Map()
   const fs=streetFeatures(land.w,centerBox(origin,res?halfSpan:1190),res?16:14)
   const profiles=waterProfiles(r,fs),fields=airfields(fs)
-  const xs=shorelineAxis(profiles,x0,0,res),zs=shorelineAxis(profiles,z0,1,res),stride=xs.row.length
+  const sites=karstIn(land.w,centerBox(origin,3820))
+  const xs=shorelineAxis(profiles,x0,0,res,sites),zs=shorelineAxis(profiles,z0,1,res,sites),stride=xs.row.length
   const coarse=new Array(size*size)
   function vertex(x,y,z,c,kind){
     colour.push(c>>16,(c>>8)&255,c&255,kind)
@@ -82,7 +93,7 @@ export function panorama(land,origin,res=0,moved){
     if(!sample){
       const t=land.w.terrainAt(x,z)
       const h=r.sample(x,z,t)
-      const c=t.ocean?terrain.ocean:t.karst==='tower'?0x9e9b8c:terrain[t.biome]||terrain.grass
+      const c=t.ocean?terrain.ocean:t.exposed?0x9e9b8c:terrain[t.biome]||terrain.grass
       sample={h,c,water:t.ocean||t.biome==='lake'}
       if(cache.size>=31000)cache.delete(cache.keys().next().value)
       cache.set(key,sample)
@@ -96,7 +107,8 @@ export function panorama(land,origin,res=0,moved){
     const close=res&&Math.max(Math.abs(a.v),Math.abs(b.v))<=608
     const mid=close?r.height(x,z):mix(mix(coarse[u].h,coarse[u+1].h,a.t),
       mix(coarse[u+size].h,coarse[u+size+1].h,a.t),b.t)
-    const h=profiles.length?waterHeight(profiles,x,z,mid,Math.hypot(a.span,b.span)+.17):mid
+    const height=sites.length&&!close?karstDetail(land.w,x,z,mid):mid
+    const h=profiles.length?waterHeight(profiles,x,z,height,Math.hypot(a.span,b.span)+.17):height
     const terrain=fields.length?fieldHeight(fields,[x,z],h):h
     const k=vertex(a.v,terrain-(res?0:.65),b.v,primary.c,primary.water?1:0)
     if(i&&j)indices.push(k-stride-1,k-1,k-stride,k-1,k,k-stride)

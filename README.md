@@ -367,6 +367,8 @@ Press **U** in play or choose **Noclip** in the pause menu. The camera can move 
 
 ## Worlds and saves
 
+Explore **N → Places → Landforms** on `Halcyon` to visit [Brookfield Pinnacle and the disappearing stream](docs/Geography.md#limestone-karst).
+
 Try **N → Places → City levels** on `Halcyon`. Choose **64 Yorkbridge Road** and **Travel here**. Follow the two flights through the split-level house to the raised garden, or inspect the [shared elevation model](Elsewhere/docs/Elevations.md) and the map section.
 
 At **Wickhaven**, press **E** at lift A. Visit the underground shops or take the lift up to **S1 platform**. Press **E** again and pick a stop. In Exploration, **Ride S1** follows the moving train through Northwick. Switch cameras with **V**, cycle through 1×, 3× and 6× with **R**, pause with **Esc** or finish immediately with **Space**. **Fast travel** takes the same route in one jump. [Chapel Way and the four station lifts](docs/Geography.md#city-levels) share the atlas's surveyed street heights.

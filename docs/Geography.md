@@ -39,6 +39,14 @@ The [shuttle](../src/monorail.js) accelerates, cruises at up to 54 km/h and brak
 
 At the same XY position, the underground floor, street, upper lane or platform can each be valid. Use `space.ground(p, currentHeight)` for walking and `space.height(p, vehicleHeight)` for tyre contact. Unqualified surface queries remain at street level under a deck. The [interchange tests](../tests/interchange.test.mjs) exercise the platform and arcade paths, saves, both travel directions and a car crossing sector seams.
 
+## Limestone karst
+
+Open **N → Places → Landforms** on `Halcyon`. Select **Brookfield Pinnacle** for the river section, or **Swallow hole** to see Brookfield Beck enter the limestone. **Travel here** takes you to the selected spot. The mouths are in the water. Select a bank to approach on foot.
+
+The game uses the [atlas catchment](../Elsewhere/docs/Landforms.md) for both the near terrain and the horizon. Towers retain their fluted walls, scrub or woodland on top, and dry ground over the flooded reach. A fine mesh follows the open bed even where the water crosses between sectors. The dark recesses end at the rock face. The submerged passage is visible in section and on the map, with no traversable interior.
+
+Use the local map to distinguish open water from the dashed underground line. Inspect a spring or a sink for its stream length, total fall and distance underground. The [karst tests](../tests/karst.test.mjs) compare collision, water, the river survey and distant summit heights at the same coordinates.
+
 ## Recognising a city
 
 [Regions](../src/regions.js) uses the parent settlement that owns each address. Its language, climate, elevation, size and port status select one family for the city. Crossing a streaming tile or changing camera elevation cannot reroll it. Rural buildings outside settlement IDs use a stable local cell. Heritage structures, religious buildings, workshops and industrial yards keep their specialised geometry.
