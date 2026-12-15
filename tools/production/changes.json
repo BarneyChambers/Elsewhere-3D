@@ -52,8 +52,8 @@
     "Ten regional building styles and 12 playable streets now share stable city identities across streaming boundaries. The facade tests hold frontage and storeys fixed. Review rural and suburban transitions as well as how the interiors fit each city."
   ],
   "WLD-05": [
-    "72eefd7",
-    "The route grid reached stairs and fixtures on 1,311 floors. The 12 city stops also include 38 built-in garages. Walk an entrance, park, leave the car and close the shutter to check clearance at player height."
+    "ccda638",
+    "The route grid reached stairs and fixtures on all 1,311 sampled floors. There are now 691 framed doorways on 616 floors. Visit compact flats and built-in garages to check clearances in play."
   ],
   "WLD-07": [
     "5dbdb9c",
@@ -64,36 +64,36 @@
     "Large shopping blocks can now contain markets, fountains and planted courtyards. Visit Market square to trade or refill a bottle. Verify whether similar rewards remain worthwhile across repeat visits."
   ],
   "WLD-10": [
-    "72eefd7",
-    "The current sample has nine home layouts and 16 household themes. All 1,035 homes have a bed, kitchen and wash space. Of these, 701 have a shower. Check how cramped flats and larger households feel in person."
+    "ccda638",
+    "All 1,035 sampled homes have cooking, washing and sleeping facilities. There are 565 separate bedrooms across 490 homes, including 75 homes with two. Check the space around doors and beds at eye level."
   ],
   "WLD-11": [
-    "72eefd7",
-    "Of 403 floors over businesses, 306 hold homes and 97 continue other uses. The sample includes 13 workplace plans. Compare the work area, the customer route and the stock in two shops that share a footprint."
+    "ccda638",
+    "Seven workplace types now have three arrangements each. The route sample includes 126 workplace rooms. Check how easily players can identify the businesses from their entrances."
   ],
   "ART-09": [
     "ee68cad",
     "The city owns the exterior finish and each regional room carries its architectural family. The interior palette still follows the room seed and company. Compare construction details inside and outside at each postcard."
   ],
   "UX-03": [
-    "3b272e0",
-    "Survival meters now fill the icons, include percentages and warn as values drop. The active count and action prompts have larger type. The full stress scene with a companion and navigation still needs review."
+    "ccda638",
+    "The driving dashboard scales with large displays. The persistent action bar keeps all thirteen slots stable and can be edited in the inventory. Check crowded views with warning messages and a trailer."
   ],
   "ENV-07": [
-    "e8677e5",
-    "Ten animated species support feeding, observation and field photography. The population and seasonal ecosystem scope remains open."
+    "ccda638",
+    "The ten animated species now respond to moving vehicles and trailers as well as being available for feeding, observation and field photography. Seasonal behaviour remains open."
   ],
   "VEH-01": [
-    "ec54c62",
-    "Vehicle tuning, individual vehicle handling and recorded road tests support direct comparisons. Validate consistent results across frame rates, weather and vehicle loads."
+    "ccda638",
+    "Ten road widths and fourteen materials support different markings and surface response. Compare paved roads, cobbles, loose tracks and ruts with the same vehicle."
   ],
   "VEH-02": [
-    "e11de10",
-    "Side impacts, rollovers and recovery now have simulation coverage. The Briar Pass postcard reproduces a guardrail rollover. Test the full set of collision angles and crowded approaches before signing off."
+    "ccda638",
+    "Swept vehicle and trailer contact covers all ten wildlife species, from a nudge to damaging collisions. Retain the Briar Pass rollover test and check crowded approaches."
   ],
   "VEH-04": [
-    "32ef82b",
-    "Individual tyres can puncture and take repairs or chains. Review the cost, scarcity and recovery options across long trips."
+    "ccda638",
+    "The Motor book shows ratings and tank sizes for all 300 cars. The reference family car measured 34.99 UK mpg at 72 km/h. Try refuelling at a highway motel and resting in a parked car."
   ],
   "ART-06": [
     "b0dd7af",
@@ -134,5 +134,37 @@
   "MOD-02": [
     "3257ea3",
     "Horde checks for connected spawns on dry ground before saving a new round. The Harbour ocean pin moves the survivor to Kayalan. Tests cover small islands, round counts, travel with remaining opponents, noclip, victory and the timed benchmark."
+  ],
+  "INF-09": [
+    "ccda638",
+    "Occupations use nearby buildings and encounter sites. Existing saves keep prior loot. Check the mix of commuters and staff at each type of workplace."
+  ],
+  "INF-10": [
+    "ccda638",
+    "The eight rare occupations share a one in 1,000 roll per infected. Each has a distinctive outfit and an exclusive item. The wiki lists the rewards and effects."
+  ],
+  "SRV-11": [
+    "ccda638",
+    "All 200 occupations have weighted loot tables. Save and restore tests cover occupation identity and looted bodies. Check the value of the extra wearable drops over a full trip."
+  ],
+  "ART-12": [
+    "ccda638",
+    "200 occupation designs are integrated across four rigs and three detail levels. Review the silhouettes and costume details in motion and at dusk."
+  ],
+  "PRF-03": [
+    "ccda638",
+    "P displays a rolling frame p95, 1% low and mouse input to draw submission. It cannot measure presentation delay. Record live GPU timings before closing the issue."
+  ],
+  "PRF-04": [
+    "ccda638",
+    "Sector preparation now runs with up to two jobs and one new dispatch after each draw. In the CPU sample, median mesh preparation fell from 0.423 to 0.095 ms. Verify fast travel on target hardware."
+  ],
+  "MOV-03": [
+    "ccda638",
+    "Space can climb a clear, solid surface up to 1.25 m high. Tests cover jumping, walking off, overhead clearance and landing on props. Check adjacent props with different heights during play."
+  ],
+  "UX-08": [
+    "ccda638",
+    "The shared Elsewhere wiki links controls and game systems to implementation files and tests. The tracker and wiki link to each other online and offline. Review key changes alongside the guide."
   ]
 }
