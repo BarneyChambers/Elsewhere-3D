@@ -357,8 +357,11 @@ Open **M** and choose the plane symbol. Look for a **Lark 4** or **Tern Twin** o
 
 1. Approach the plane on foot. Aim at its body and press **E** to board.
 2. Press **T** to push back and taxi to the indicated runway. Press **T** again to pause or resume. Steer with **A** and **D** when driving manually. Use **Z** to reverse.
-3. On the runway, hold **W** and **Space**. Lift-off speed is shown on the flight display. Steer with **A** and **D**, climb with **Space** and descend with **C**. **V** switches views and **R** centres the camera.
-4. Line up with the runway, reduce speed with **S** and descend with **C**. Release **C** and tap **Space** to soften touchdown. Brake to a stop, then press **E** to exit.
+3. Hold **W** on the runway. Move the mouse up or hold **Space** to lift off at the displayed speed. Once airborne, move left or right to bank and up or down to pitch. The amber dot shows the stick position. **R** centres it and the camera.
+4. Scroll to set cruise power in flight. Hold **W** for full power or **S** to slow down. **V** changes between chase and nose views. Hold the right mouse button to look around without steering.
+5. Line up with the runway, reduce speed with **S** and move the mouse down or hold **C** to descend. Centre the stick and ease the nose up before touchdown. Brake to a stop, then press **E** to exit.
+
+**Settings → Aircraft controls** lets you reverse the pitch direction or keep the mouse for looking around. **A/D** bank in the air, and **Space/C** climb or descend. Pressing a keyboard control clears the mouse command on that axis.
 
 | Runway 30 at Foz do Monte | Taking off in the Prism 70 |
 | --- | --- |

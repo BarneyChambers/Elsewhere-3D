@@ -5,6 +5,8 @@ import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
 import {DriverInput} from './drive-input.js'
+import {FlightYoke} from './air-input.js'
+import {drawFlightStick} from './aircraft-hud.js'
 import {aircraftKey,movedPlanes} from './aircraft.js'
 import {campSource} from './caravan.js'
 import {benchCommand} from './workshop.js'
@@ -45,14 +47,14 @@ import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from '.
 import {benchmarkCamera,takeCamera} from './benchmark-camera.js'
 import {partnerRig,speak} from './company.js'
 import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
-const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,hints:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
+const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,flightMouse:1,hints:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {Records,runId,saveKey,summary} from './saves.js'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 function persist(k){try{localStorage.removeItem(k)}catch{}}
-const input=()=>({taps:{},w:false,a:false,s:false,d:false,run:false,hit:false,jump:false,looking:false})
+const input=()=>({yoke:new FlightYoke(),taps:{},w:false,a:false,s:false,d:false,run:false,hit:false,jump:false,looking:false})
 const canvas=$('game')
 import {decodeBytes} from './files.js'
 
@@ -819,7 +821,9 @@ class App{
         }
       }
       if(g.pilot&&!['Escape','KeyM','KeyN','KeyH','KeyP'].includes(key)){
-        aircraftKey(g,key)
+        aircraftKey(g,key,this.input.yoke)
+        if(!g.pilot)this.input=input()
+        if(key==='KeyR'||key==='KeyV')this.lookAt=-Infinity
         return
       }
       if(key==='KeyB'&&e.shiftKey&&g.bag.binoculars){
@@ -868,7 +872,10 @@ class App{
         if(key==='KeyR'&&!e.shiftKey){recoverVehicle(g,g.vehicles[g.driving]);return}
         if(['KeyV','KeyT','KeyX','BracketLeft','BracketRight'].includes(key))return
       }
-      if(key==='KeyE')g.interact()
+      if(key==='KeyE'){
+        g.interact()
+        if(g.pilot){this.input=input();this.lookAt=-Infinity}
+      }
       if(key==='KeyK'&&!g.benchmark)this.show('photo')
       if(key==='KeyC'&&!g.seat&&!g.vault&&!g.evading&&!g.driving&&!g.swimming)g.crouch=!g.crouch
       if(key==='KeyY')pressFocus(g,'key',e.timeStamp)
@@ -931,6 +938,11 @@ class App{
       if(this.playing&&this.game?.glasses&&!e.ctrlKey){
         e.preventDefault();zoomGlasses(this.game,-e.deltaY);return
       }
+      if(this.playing&&this.game?.pilot?.airborne&&!e.ctrlKey&&!e.metaKey){
+        e.preventDefault()
+        this.input.yoke.trimPower(this.wheel.notch(e))
+        return
+      }
       if(this.playing&&this.game?.driving&&!e.ctrlKey&&!e.metaKey){
         const g=this.game
         if(g.vehicles[g.driving]?.manual){
@@ -949,7 +961,11 @@ class App{
       this.audio.unlock()
       const locked=document.pointerLockElement===canvas
       if(!locked){this.lock();this.dragging=true;this.dragDistance=0}
-      if(this.game.pilot||this.game.trainTrip)return
+      if(this.game.pilot){
+        if(e.button===2)this.input.yoke.look=true
+        return
+      }
+      if(this.game.trainTrip)return
       if(this.game.glasses){
         if(e.button===2)this.game.glasses=0
         else if(locked&&e.button===0)markView(this.game)
@@ -969,7 +985,10 @@ class App{
         if(this.input.maybeTap&&this.dragDistance<6)this.input.tap=true
         this.input.maybeTap=this.input.primary=false
       }
-      if(e.button===2&&this.playing&&!this.game.pilot)liftFocus(this.game,'mouse',e.timeStamp)
+      if(e.button===2){
+        this.input.yoke.look=false
+        if(this.playing&&!this.game.pilot)liftFocus(this.game,'mouse',e.timeStamp)
+      }
     })
     addEventListener('mousemove',e=>{
       if(!this.playing||(!this.dragging&&document.pointerLockElement!==canvas))return
@@ -977,6 +996,7 @@ class App{
       takeCamera(this.benchmark,e.movementX,e.movementY)
       if(this.dragging)this.dragDistance+=Math.abs(e.movementX)+Math.abs(e.movementY)
       const g=this.game,k=.0024*this.settings.sensitivity*(g.glasses?1/g.glasses:g.firstPerson?.49:g.focus?.59:1)
+      if(g.pilot&&this.input.yoke.move(g.pilot,e.movementX,e.movementY,this.keys.has('KeyW'),this.settings))return
       g.camYaw+=e.movementX*k
       g.pitch=clamp(g.pitch+e.movementY*k,g.flight?-1.566:-1.03,g.flight?1.566:1.25);this.lookAt=performance.now()
     })
@@ -1013,6 +1033,10 @@ class App{
       this.lookAt=performance.now()
     }
     i.looking=this.benchmark?.manualLook||performance.now()-this.lookAt<840
+    if(g.pilot){
+      const steering=this.settings.flightMouse&&i.yoke.active(g.pilot,i.w)
+      i.looking=!!(i.yoke.look||x||y||(!steering&&i.looking))
+    }
     const turnRate=g.glasses?1/g.glasses:g.firstPerson?.56:g.equip.gun&&g.focus?.72:1
     g.camYaw+=x*dt*2.11*turnRate
     g.pitch=clamp(g.pitch+y*dt*1.39*turnRate,g.flight?-1.566:-1.08,g.flight?1.566:1.27)
@@ -1072,6 +1096,7 @@ class App{
         }
         const spent=performance.now()-start
         view.draw(g,dt)
+        drawFlightStick($('flightStick'),g.pilot,this.input,this.settings)
         if(t-this.prev>42&&this.playing){
           this.prev=t
           // Aim now reflects the frame the player sees, including the

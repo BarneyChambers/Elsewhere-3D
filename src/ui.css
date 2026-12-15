@@ -169,6 +169,9 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 #compass{position:absolute;left:50%;top:-5px;width:min(34vw,540px);height:auto;transform:translateX(-50%);filter:drop-shadow(0 2px 3px #050605)}
 .unpin{background:none;border:0;padding:0;text-decoration:underline;color:var(--warm);font:inherit}
 #reticle.hide{display:none}
+#flightStick{position:absolute;left:50%;top:38%;width:clamp(108px,14vh,212px);transform:translate(-50%,-50%);color:#fff1cf;filter:drop-shadow(0 1px 2px #101615)}
+#flightStick.nose{top:50%}
+#flightStick svg{display:block;width:100%}
 #reticle.range{--ring:19px}
 #reticle.warden{--ring:13px}
 #reticle.grouse{--ring:36px}
