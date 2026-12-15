@@ -146,6 +146,9 @@ test('both interior surveys cover the same playable stops and their totals recon
 
 test('search, categories, review marks, and follow-ups filter the original evidence independently',()=>{
   assert.deepEqual(select({search:'8 MiB'}).map(i=>i.id),['SAV-07'])
+  assert.deepEqual(select({search:'sav-01'}).map(i=>i.id),['SAV-01'])
+  assert.deepEqual(select({area:'SAV',priority:'P0',updates:new Set(Object.keys(changes))}).map(i=>i.id).sort(),
+    ['SAV-01','SAV-02','SAV-03','SAV-04','SAV-05','SAV-06'])
   assert.deepEqual(select({area:'SAV',search:'SAV 01',priority:'P0',updates:new Set(Object.keys(changes))}).map(i=>i.id),['SAV-01'])
   assert(select({area:'WLD'}).every(i=>category(i)==='WLD'))
   const checked=new Set(['PRD-01'])
