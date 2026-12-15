@@ -162,6 +162,9 @@ export class Fascia{
     this.instrument.update(g,v)
     mesh.rotation.copy(carRotation(v))
     mesh.position.set(v.p[0]-view.origin[0],v.y+(v.ride||0),v.p[1]-view.origin[1])
+    // The dashboard is fitted after the shared world pass, including
+    // frames when the rear-view camera keeps its previous texture.
+    mesh.updateMatrixWorld(true)
     const seconds=g.time-(this.at??-99)
     if(this.id!==v.id||seconds<0||seconds>=[.116,.077,.057][view.quality]){
       this.at=g.time;this.id=v.id

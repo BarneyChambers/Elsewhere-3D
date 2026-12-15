@@ -59,6 +59,7 @@ export class Cockpit{
     arms.frustumCulled=false
     arms.matrixAutoUpdate=arms.visible=false
     arms.matrix.copy(mesh.bindMatrix)
+    arms.matrixWorldNeedsUpdate=true
     view.scene.add(arms)
   }
   sit(view,g){

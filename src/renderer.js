@@ -140,6 +140,9 @@ export class View {
     this.gl.setPixelRatio(1)
     this.gl.info.autoReset=false
     this.scene=new THREE.Scene()
+    // The world root is always the identity. Update its children once after
+    // posing, then reuse those transforms for shadows, mirrors and colour.
+    this.scene.matrixAutoUpdate=this.scene.matrixWorldAutoUpdate=false
     this.cam=new THREE.PerspectiveCamera(59,1,.065,8200)
     this.refCam=this.cam.clone();this.refCam.layers.set(2)
     this.lightCam=new THREE.OrthographicCamera(-40,40,40,-40,1,321)
@@ -400,6 +403,13 @@ export class View {
     const glass=d.glass.indices.length?visibleMesh(geometry(d.glass),this.windowMat,false):null
     if(glass)group.add(glass)
     group.add(floor,base,near)
+    // Sector geometry stays in local coordinates. Only a change of origin
+    // moves the group, and only a moving door needs a new local transform.
+    group.matrixAutoUpdate=false
+    for(const mesh of group.children){
+      mesh.matrixAutoUpdate=false
+      mesh.updateMatrix()
+    }
     this.scene.add(group)
     d.base=null;d.near=null;d.glass=null
     this.tiles.set(d.key,{group,d,signs,mat,base,near,floor,doors,texture,glass})
@@ -585,29 +595,17 @@ export class View {
       this.trains.delete(id)
     }
   }
-  sync(g,dt){
-    const p=g.p,q=this.quality,origin=this.origin=[tile(p[0])*SIZE,tile(p[1])*SIZE],u=this.uniforms
-    applyWeather(u,g,origin,this.settings)
-    this.shuttles(g)
-    const showers=Math.max(0,u.rain.value-u.snow.value)
-    this.particles.geometry.setDrawRange(0,2*(216+Math.ceil(showers*[953,2185,3240][q])))
-    const flying=g.flight||g.pilot?.airborne
-    u.flight.value=flying?(this.skylineMaterial.uniforms.chart.value?2:1):0
-    u.loadedSectors.value=0
-    u.detailFade.value=this.skylineMaterial.uniforms.chart.value&&(q>0||flying)?this.backdrop.value:0
-    u.shift.value.set(origin[0]%1024,origin[1]%1024)
-    if(this.skyline){
-      this.skyline.visible=q>0||!!flying
-      this.skyline.position.set(this.panoramaOrigin[0]-origin[0],0,this.panoramaOrigin[1]-origin[1])
-      this.backdrop.value=flying?1:Math.min(1,this.backdrop.value+dt*1.23)
-    }
-    const lights=[]
+  syncTiles(g,lights){
+    const {origin,quality:q,uniforms:u}=this,p=g.p
     this.openLeaves.length=0
     for(const t of this.tiles.values()){
-      const d=t.d,[x,z]=sub(d.origin,origin)
+      const d=t.d,x=d.origin[0]-origin[0],z=d.origin[1]-origin[1]
       const distX=Math.max(0,Math.abs(p[0]-d.origin[0])-HALF),distZ=Math.max(0,Math.abs(p[1]-d.origin[1])-HALF)
       const d2=distX*distX+distZ*distZ
-      t.group.position.set(x,0,z)
+      if(t.group.position.x!==x||t.group.position.z!==z){
+        t.group.position.set(x,0,z)
+        t.group.updateMatrix()
+      }
       t.group.visible=d2<(u.drawLimit.value+19)**2
       if(t.group.visible&&u.detailFade.value>0){
         const i=x/SIZE+2,j=z/SIZE+2
@@ -625,20 +623,40 @@ export class View {
       if(patch&&!t.grass)t.grass=new Meadow(this,t)
       t.grass?.update(patch,px,g.y,pz,g.photo?.hide)
       for(const door of t.doors){
-        const near=dist2(p,door.f.p)<(door.f.roller?102:q===0?34:59)**2
-        door.mesh.visible=near
-        if(near){
-          door.open=openAmount(g,door.f)
-          if(door.f.roller){
-            door.mesh.scale.y=Math.max(.008,1-door.open)
-            door.mesh.position.y=door.f.y+shutterHeight*door.open
-            continue
-          }
-          door.mesh.rotation.y=door.yaw+door.inward*doorSwing*door.open
-          if(door.open>.31&&dist2(p,door.f.p)<32)this.openLeaves.push(door)
+        const {mesh,f}=door,distance=dist2(p,f.p)
+        mesh.visible=distance<(f.roller?102:q===0?34:59)**2
+        if(!mesh.visible)continue
+        const open=openAmount(g,f)
+        if(door.open!==open){
+          door.open=open
+          if(f.roller){
+            mesh.scale.y=Math.max(.008,1-open)
+            mesh.position.y=f.y+shutterHeight*open
+          }else mesh.rotation.y=door.yaw+door.inward*doorSwing*open
+          mesh.updateMatrix()
         }
+        if(!f.roller&&open>.31&&distance<32)this.openLeaves.push(door)
       }
     }
+  }
+  sync(g,dt){
+    const p=g.p,q=this.quality,origin=this.origin=[tile(p[0])*SIZE,tile(p[1])*SIZE],u=this.uniforms
+    applyWeather(u,g,origin,this.settings)
+    this.shuttles(g)
+    const showers=Math.max(0,u.rain.value-u.snow.value)
+    this.particles.geometry.setDrawRange(0,2*(216+Math.ceil(showers*[953,2185,3240][q])))
+    const flying=g.flight||g.pilot?.airborne
+    u.flight.value=flying?(this.skylineMaterial.uniforms.chart.value?2:1):0
+    u.loadedSectors.value=0
+    u.detailFade.value=this.skylineMaterial.uniforms.chart.value&&(q>0||flying)?this.backdrop.value:0
+    u.shift.value.set(origin[0]%1024,origin[1]%1024)
+    if(this.skyline){
+      this.skyline.visible=q>0||!!flying
+      this.skyline.position.set(this.panoramaOrigin[0]-origin[0],0,this.panoramaOrigin[1]-origin[1])
+      this.backdrop.value=flying?1:Math.min(1,this.backdrop.value+dt*1.23)
+    }
+    const lights=[]
+    this.syncTiles(g,lights)
     let n=0
     for(const v of u.soles.value)v.w=0
     const body=(actor,state,h,show=true)=>{
@@ -877,6 +895,7 @@ export class View {
     this.atmosphere(g)
     this.traces.draw(this,g)
     this.roadEffects.draw(this,g)
+    this.scene.updateMatrixWorld()
     if(g.photo&&g.torch&&g.photo.game.aim)u.lampAxis.value.fromArray(g.photo.game.aim.axis)
     if(q>0&&u.directSun.value>.012){
       const anchor=this.pos(g.p,g.flight&&g.space.get(g.p)?g.space.height(g.p):g.y)
