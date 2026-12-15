@@ -7,7 +7,7 @@ import {populateAt,lastVisible,spawnExposed} from './population.js'
 import {spendField} from './field-state.js'
 import {PURSUIT_SPEED,pursuitSpeed} from './pace.js'
 import {recoilDistance} from './combat.js'
-import {VehicleContacts} from './vehicle-contact.js'
+import {VehicleContacts,infectedWear} from './vehicle-contact.js'
 import {Climbers,clearClimb} from './pursuit-climb.js'
 import {deckFloor,deckMove} from './mantle.js'
 import {wound} from './partner.js'
@@ -601,7 +601,7 @@ export class Horde{
           if(other&&dist2(z.p,friend.p)<(close?1.055:1.285)**2)wound(g,friend)
         }else if(swing>.46&&z.attack<=.46&&Math.abs(dz)<heightLimit&&distance<(g.driving?1.68:contactRange)&&this.attackWait<=0&&g.space.cast(z.p,contactY,g.p,g.y+(low?.31:1),.065,g.driving)>.99){
           this.attackWait=.421
-          if(g.driving)g.damageCar(6)
+          if(g.driving)g.damageCar(infectedWear(g.vehicles[g.driving]))
           else g.bite(z)
         }
       }else if(z.wait<=0&&z.stagger<=0&&(chase&&distance<(close?1.18:1.46)&&Math.abs(dz)<heightLimit&&(z.see||g.driving)||other&&dist2(z.p,friend.p)<1.46**2)){

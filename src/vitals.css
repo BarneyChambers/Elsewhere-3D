@@ -1,3 +1,27 @@
+/* Leave room for both lower corners and all 13 keys. Desktop browser
+   scaling changes the CSS viewport even on the same physical screen. */
+@media(min-width:1780px) and (min-height:720px){
+  #hotbar{
+    --key-size:clamp(64px,min(6.1vw,16vh),236px);
+    --key-gap:clamp(4px,.21vw,9px);
+    gap:var(--key-gap)
+  }
+  #hotbar.expanded{
+    --key-size:clamp(57px,min(calc((100vw - 1010px)/13.55),14.5vh),222px);
+    gap:var(--key-gap)
+  }
+  #hotbar.expanded:has(.slot){left:calc(50% + min(112px,5vw))}
+  #hotbar .kitRow{gap:var(--key-gap);margin-left:var(--key-gap)}
+  #hotbar .slot,#hotbar.expanded .slot{width:var(--key-size);flex:none}
+  #hotbar .slot .painted{width:76%;height:76%}
+  #hotbar .slot b,#hotbar .slot em{
+    font-size:clamp(13px,calc(var(--key-size)*.186),40px);
+    text-shadow:0 1px 3px #000,0 1px 6px #000;
+    padding:1% 2%
+  }
+  #hotbar .slot.active{box-shadow:inset 0 0 0 max(2px,calc(var(--key-size)*.014)) #ffc063}
+  #hotbar .kitTitle{font-size:clamp(15px,calc(var(--key-size)*.155),32px)}
+}
 /* Keep the lower corners independent of the quick slot strip. */
 #needs{gap:clamp(8px,.81vw,17px);isolation:isolate;position:relative}
 #needs:not(:empty)::before{

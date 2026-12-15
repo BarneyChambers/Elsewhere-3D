@@ -34,11 +34,21 @@ export function driverEye(cam,g,view,kick){
 // Use the same skinned hands that grip the wheel in the outside view.
 // Draw them with cabin depth, so the wheel rim can occlude the fingers.
 export class Cockpit{
+  prepare(view){
+    this.fascia??=new Fascia(view)
+    return this.fascia.material
+  }
   sync(view,g){
     if(this.fascia?.mesh)this.fascia.mesh.visible=false
     this.active=atWheel(g)
     if(this.arms)this.arms.visible=false
-    if(!this.active||this.actor===view.player)return
+    // Boarding gives us time to fit the sleeves and trim before the
+    // driver presses V. Reuse them on every subsequent camera change.
+    const car=g.driving&&g.vehicles[g.driving]
+    if(!car)return
+    this.prepare(view)
+    this.fascia.fit(car.model||0)
+    if(this.actor===view.player)return
     this.arms?.removeFromParent()
     this.arms?.geometry.dispose()
     this.actor=view.player
@@ -53,7 +63,6 @@ export class Cockpit{
   }
   sit(view,g){
     if(!this.active)return
-    this.fascia??=new Fascia(view)
     this.fascia.update(view,g)
     this.arms.visible=true
     view.player.root.visible=view.gear.root.visible=false

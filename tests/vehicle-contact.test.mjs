@@ -35,6 +35,25 @@ function validJoints(body,car){
   }
 }
 
+test('a parked car resists repeated blows, while speed and body style affect a direct collision',()=>{
+  const {g,v,z}=scenario({speed:0,offset:0,side:1.26})
+  for(let i=0;i<12;i++){
+    z.p=[1.26,0];z.attack=.47;z.onFriend=false;g.horde.attackWait=0
+    g.horde.update(.016)
+  }
+  assert.ok(v.hp>96&&v.hp<99,'parked car condition '+v.hp)
+  function loss(model,speed){
+    const {g,v,z}=scenario({model,speed,offset:speed<0?2.86:3.12})
+    for(let i=0;i<45&&!z.ragdoll;i++)tick(g,60,{})
+    assert.ok(z.ragdoll)
+    return 100-v.hp
+  }
+  const sedan=loss(0,30),pickup=loss(3,30),sports=loss(5,30)
+  assert.ok(sports>sedan&&sedan>pickup&&pickup>2)
+  assert.ok(loss(0,11)<sedan*.3)
+  assert.ok(loss(0,-11)>0)
+})
+
 test('the oriented sweep catches either bumper between ticks, ignoring a pass, retreat and upper floor',()=>{
   for(const speed of [15,-5]){
     const {v,z}=scenario({speed,yaw:1.127,offset:3})

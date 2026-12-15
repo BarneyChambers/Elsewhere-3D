@@ -1,3 +1,4 @@
+import {cars} from './car-models.js'
 import {classics} from './classics.js'
 import {Vector3 as V,Euler} from 'three'
 import {add,clamp,dist2,hash,turn} from './geo.js'
@@ -18,6 +19,16 @@ const halfLength=2.23
 const widths=[.869,.889,.799,.868,...classics.map(v=>v.tune.halfWidth)]
 const radius=.291
 const startSpeed=2.64
+
+// A hand against a stationary door does little harm. A swept collision
+// uses only the velocity into the panel, so glancing contact stays cheap.
+// Heavy, high-clearance vehicles stand up better than a low, light coupé.
+export function infectedWear(v,closing=0){
+  const car=cars[v?.model]||cars[0]
+  const resistance=clamp(1320/car.kg,.66,1.25)*clamp(1.48/car.roof,.84,1.12)
+  if(closing<startSpeed)return .18*resistance
+  return (.2+.0059*closing*closing)*resistance
+}
 const axisY=new V(0,1,0)
 
 // Sweep the moving box in the frame of a standing actor. Looking only at
@@ -167,7 +178,7 @@ export class VehicleContacts{
         z.speed=z.stagger=0;z.wait=.75;z.stuck=0;z.reaction=null
         delete z.flight;delete z.floorY
         const v=car===this.trailer?g.vehicles[g.driving]:g.vehicles[car.id]||g.wreckage[car.id]
-        const damage=.39+hit.speed*.041
+        const damage=infectedWear(v,hit.speed)
         if(v.id===g.driving)g.damageCar(damage)
         else if(!v.wreck)v.hp=Math.max(0,v.hp-damage)
         v.v*=.967

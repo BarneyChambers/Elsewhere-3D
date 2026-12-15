@@ -252,7 +252,10 @@ export class View {
     // templates alive so a new species or the first wet road won't have to
     // compile a new program in the middle of a frame.
     const {gl,cam,depthMat}=this
-    if(!gl.extensions.has('KHR_parallel_shader_compile'))return
+    if(!gl.extensions.has('KHR_parallel_shader_compile')){
+      gl.compile(new THREE.Mesh(this.doorGeo[0],this.cockpit.prepare(this)),cam)
+      return
+    }
     const previous=gl.getRenderTarget(),geo=this.doorGeo[0]
     const group=new THREE.Group(),wild=this.material(),terrain=this.material({},true)
     wild.defines.WILDLIFE=1
@@ -261,7 +264,7 @@ export class View {
       if(colour)mesh.setColorAt(0,new THREE.Color())
       return mesh
     }
-    for(const material of [this.mat,terrain,this.windowMat,this.skylineMaterial,depthMat])group.add(new THREE.Mesh(geo,material))
+    for(const material of [this.mat,terrain,this.windowMat,this.skylineMaterial,depthMat,this.cockpit.prepare(this)])group.add(new THREE.Mesh(geo,material))
     group.add(instanced(wild,true),instanced(depthMat,false),instanced(depthMat,true),new THREE.SkinnedMesh(geo,depthMat))
     try{
       gl.setRenderTarget(this.frame)
@@ -274,16 +277,27 @@ export class View {
   }
   async preparePrograms(){
     const {gl,scene,cam}=this
-    if(this.programsReady||!gl.extensions.has('KHR_parallel_shader_compile'))return
+    if(this.programsReady)return
     const previous=gl.getRenderTarget()
     let jobs
     try{
       gl.setRenderTarget(this.frame)
-      jobs=gl.compileAsync(scene,cam)
+      jobs=gl.extensions.has('KHR_parallel_shader_compile')?gl.compileAsync(scene,cam):null
     }finally{
       gl.setRenderTarget(previous)
     }
     await jobs
+    // Some drivers defer attribute and uniform discovery until the first
+    // draw even after parallel linking. Exercise the dashboard once before
+    // the initial frame. Its actual car-specific trim is fitted on boarding.
+    const sample=new THREE.Mesh(this.doorGeo[0],this.cockpit.prepare(this))
+    sample.frustumCulled=false
+    try{
+      gl.setRenderTarget(this.frame)
+      gl.render(sample,cam)
+    }finally{
+      gl.setRenderTarget(previous)
+    }
     this.programsReady=true
   }
   material(extra={},terrain=false){

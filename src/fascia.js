@@ -148,12 +148,15 @@ export class Fascia{
     this.trim=[]
     this.charms=new MirrorCharms()
   }
+  fit(k){
+    return this.trim[k]??=new T.Mesh(trimGeometry(k),this.material)
+  }
   // Keep the full-resolution scene on the windscreen. Looking behind
   // samples the real road and actors at a reduced rate and pixel budget.
   update(view,g){
     const v=g.vehicles[g.driving],k=(v.model||0),hip=cabins[k].hip
     if(this.mesh)this.mesh.visible=false
-    const mesh=this.mesh=this.trim[k]??=new T.Mesh(trimGeometry(k),this.material)
+    const mesh=this.mesh=this.fit(k)
     if(!mesh.parent)view.scene.add(mesh)
     if(v.charm||this.charms.active)this.charms.mount(mesh,v,view.settings.motion!==false)
     this.instrument.update(g,v)

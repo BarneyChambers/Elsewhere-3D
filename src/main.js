@@ -851,6 +851,11 @@ class App{
         if(e.shiftKey)g.use('lure')
         else g.effects.throw(g)
       }
+      if(key==='Backspace'&&g.driving&&g.vehicles[g.driving]?.tow){
+        e.preventDefault()
+        if(couple(g))this.save()
+        return
+      }
       if(key==='KeyT'&&g.driving){
         const pump=atPump(g)
         if(e.shiftKey||!pump){if(couple(g))this.save()}

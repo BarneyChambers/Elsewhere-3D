@@ -817,7 +817,11 @@ void main(){
  #if defined(COACH) || defined(DEBRIS) || defined(CAB_DASH)
   #define RIGID_TRIM
  #endif
- #if !defined(WINDOW_PASS)
+ #if defined(CAB_DASH)
+ // The dashboard uses cloth for hanging ornaments. Its other finishes
+ // are metal, solid colours and the local channels in dashFragment.
+ if(m==9){vec3 base=tex(9,st);albedo*=mix(vec3(dot(base,vec3(.3,.59,.11))),base,.49)/.692;}
+ #elif !defined(WINDOW_PASS)
  if(m<14){
    vec3 base=tex(m,st);
    float v=dot(base,vec3(.3,.59,.11));
@@ -1159,6 +1163,9 @@ void main(){
    }
    spec=.08;
  }
+ #endif
+ #ifndef RIGID_TRIM
+ // Both ordinary and damaged panes use the transparent window pass.
  if(m==61){
    // Thin triangular splinters cling to the edges of the damaged sash.
    vec2 nearEdge=min(st,1.-st);
@@ -1173,8 +1180,6 @@ void main(){
    albedo=vec3(.263,.394,.439)+glint*vec3(.62,.7,.74);
    reflections=skyBase(ref);reflectivity=.37;spec=.62;shine=.54;opacity=.61+glint*.39;
  }
- #endif
- #ifndef RIGID_TRIM
  if(m==15||m==23||m==38||m==39){
    if(!gl_FrontFacing&&(m==38||m==39||m==15))discard;
    bool openRoom=m==38||m==39;
@@ -1258,7 +1263,7 @@ void main(){
  #ifndef RIGID_TRIM
  ${signalGlass}
  if(m==30)emissive=.4+.96*smoothstep(.23,.5,sin(time*3.6));
- if(m==31)shine=.45;spec=.38;
+ if(m==31){shine=.45;spec=.38;}
  if(m==62){
    vec2 w=worldXZ*.74;
    vec2 ripple=vec2(noise2(w*3.7+time*.53),noise2(w.yx*4.12-time*.44))-.5;
@@ -1270,7 +1275,7 @@ void main(){
    shine=.56;spec=.56;
  }
  #endif
- #if !defined(RIGID_TRIM) || defined(CAB_DASH)
+ #ifndef RIGID_TRIM
  if(m==79){
    // Enamel public clocks run on the same minutes as the sky and HUD.
    vec2 q=(st-.5)*2.;

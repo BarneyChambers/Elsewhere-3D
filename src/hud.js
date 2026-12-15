@@ -117,7 +117,7 @@ function instruments(g){
 function helpKeys(g){
   if(g.driving){
     if(g.vehicles[g.driving]?.tumble)return '<div>Map <kbd>M</kbd></div><div>Horn <kbd>Q</kbd></div>'
-    const unhitch=g.vehicles[g.driving]?.tow&&g.speed<=.35?'<div>Unhitch <kbd>'+(g.prompt?.pump?'Shift T':'T')+'</kbd></div>':''
+    const unhitch=g.vehicles[g.driving]?.tow?'<div>Detach trailer <kbd>Backspace</kbd></div>':''
     const manual=g.vehicles[g.driving]?.manual
     if(g.padHints)return '<div>Drive / Brake <kbd>RT LT</kbd></div><div>Handbrake <kbd>A</kbd></div><div>Creep <kbd>B</kbd></div><div>'+(manual?'Auto':'Manual')+' <kbd>X</kbd></div><div>Shift <kbd>LB RB</kbd></div><div>View <kbd>Y</kbd></div><div>Look back <kbd>RS</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
     const mode=manual?'<div>Shift <kbd>Scroll</kbd></div><div>Auto <kbd>X</kbd></div>':g.speed<2?'<div>Manual <kbd>X</kbd></div>':''
@@ -174,7 +174,9 @@ export function drawHud(g,view,settings,metrics){
     const rolled=g.vehicles[g.driving]?.tumble
     const pump=g.driving&&g.prompt?.pump
     const guide=g.driving&&g.speed<3.26&&hitchGuide(g,g.vehicles[g.driving])
-    const towHint=guide&&!guide.attached?(guide.ready?'<kbd>'+(pump?'Shift T':'T')+'</kbd> ':'')+esc(guide.label):''
+    const towHint=!guide?'':guide.attached
+      ?guide.ready?'<kbd>Backspace</kbd> Detach trailer':'Stop to detach trailer'
+      :(guide.ready?'<kbd>'+(pump?'Shift T':'T')+'</kbd> ':'')+esc(guide.label)
     const action=pump?(g.speed>.35?'Stop for service':'<kbd>T</kbd> '+esc(pump.name)):g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
     const interact=rolled?(rolled.rest&&g.speed<=.12?'<kbd>R</kbd> Right vehicle &nbsp; <kbd>E</kbd> Climb out':rolled.recover!=null?'Righting vehicle':'Wait for the vehicle to stop'):[action,towHint].filter(Boolean).join(' &nbsp; ')
     const riposte=g.melee?.counter?.until>g.time&&settings.hints
