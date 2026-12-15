@@ -113,6 +113,8 @@ If you have **Field glasses**, press **Shift+B** and zoom with the wheel. Centre
 
 Bring greens, carrots, apples or pears to a farm. Stand still near a calm cow, pig or sheep and use **E**. A cow fills an empty bottle with whole milk. A pig uncovers two mushrooms and loose sheep fleece gives two reels of thread. Each animal accepts one snack per game day. Your journal and feeding history travel with the save.
 
+An injured cow can scatter a herd. A fallen cow leaves two raw steaks in **Tab → Vicinity**. Cook them with potatoes and carrots for Sunday dinner. The herd remembers injuries for the day, and uncollected food can spoil while you're away.
+
 ## Road tapes
 
 Look in car boots, on Night Owl Radio shelves and at tape exchanges outside homes. Each painted sleeve holds one of nine instrumentals. Pick a tape in the inventory or open **Shift+J**. You can play it on foot. In a car, the stereo also plays any tapes stored in that particular boot. Carry a favourite in your pack if you want to keep listening when you get out.

@@ -29,6 +29,7 @@ export function inLens(g,p,y,axis,fov,photo=false){
   let best=Infinity,seen=null
   const lens=Math.tan(fov*Math.PI/360)
   for(const a of g.wildlife.animals){
+    if(a.down)continue
     const q=a.p,h=a.y+species[a.kind].focus*a.size
     const [x,z]=sub(q,p),dy=h-y
     const forward=x*axis[0]+dy*axis[1]+z*axis[2]

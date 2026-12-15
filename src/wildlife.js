@@ -1,4 +1,6 @@
 import {add,clamp,decay,dist2,facing,heading,normal,roll,sub,turn,unit} from './geo.js'
+import {cattleHealth,fallCow,restoreCattle} from './cattle.js'
+import {careHistory} from './livestock.js'
 import {celestial} from './climate.js'
 import {domestic,encounters,free,populate,species} from './habitats.js'
 
@@ -8,7 +10,7 @@ const call={sheep:'bleat',pig:'oink','dairy-cow':'moo','hooded-crow':'crow'}
 const nearby=(a,p,r)=>p&&dist2(a.p,p)<r*r
 
 export function startle(g,a,from){
-  if(a.kind==='bat')return
+  if(a.down||a.kind==='bat')return
   let yaw=heading(sub(a.p,from))
   if(g.driving&&g.speed>2){
     const u=unit(g.velocity),line=normal(u),gap=sub(a.p,g.p)
@@ -179,6 +181,18 @@ export class Wildlife{
   reset(){
     this.animals.length=0;this.visited.clear();this.refresh=0;this.cycle=''
   }
+  strike(g,a,damage,from=g.p){
+    if(a.down||a.kind!=='dairy-cow'||!(damage>0))return
+    if(g.livestock.day!==g.day)g.livestock=careHistory(g)
+    const hurt=g.livestock.hurt
+    hurt[a.id]=Math.min(cattleHealth,(hurt[a.id]||0)+damage)
+    g.sound('hit',a.p,.91,a.y+.85)
+    for(const b of this.animals){
+      if(b!==a&&b.group===a.group&&nearby(a,b.p,29))startle(g,b,from)
+    }
+    if(hurt[a.id]>=cattleHealth)fallCow(g,a,from)
+    else startle(g,a,from)
+  }
   stream(g){
     const night=celestial(g.seedInt,g.clock,g.p[1]).sun[1]<-.036
     const cycle=g.day+(night?'n':'d')
@@ -194,6 +208,7 @@ export class Wildlife{
     }
     this.animals=this.animals.filter(a=>g.space.get(a.p)&&dist2(a.p,g.p)<248**2&&
       (a.kind!=='bat'||night||nearby(a,g.p,32))&&(a.kind!==crow||!night||nearby(a,g.p,32)))
+    restoreCattle(g,this.animals,animalLimit)
     const queue=[]
     for(const d of sectors.values()){
       if(!d.features||!d.env||this.visited.has(d.key)||dist2(d.origin,g.p)>211**2)continue
@@ -206,7 +221,13 @@ export class Wildlife{
         const birds=plan.kind===crow||plan.kind==='bat'
         if(this.animals.some(a=>a.sector===d.key&&a.winged===birds&&
           (birds?a.kind===plan.kind:true)&&a.group!==plan.key))continue
+        const n=this.animals.length
         populate(g.space,d,plan,this.animals,animalLimit)
+        if(plan.kind==='dairy-cow'&&g.livestock.day===g.day){
+          for(let i=this.animals.length-1;i>=n;i--){
+            if(g.livestock.hurt[this.animals[i].id]>=cattleHealth)this.animals.splice(i,1)
+          }
+        }
       }
       this.visited.add(d.key)
     }
@@ -222,6 +243,12 @@ export class Wildlife{
     for(const a of this.animals){
       if(!g.space.get(a.p))continue
       const step=Math.min(.1,dt)
+      if(a.down){
+        if(a.phase<.57&&a.phase+step>=.57)g.sound('bodyFall',a.p,1,a.y,a)
+        a.phase=Math.min(2,a.phase+step)
+        a.blend=Math.max(0,a.blend-step*5.5)
+        continue
+      }
       a.timer-=step;a.scan-=step;a.alert=Math.max(0,a.alert-step)
       if((a.sense-=step)<=0){
         a.sense=a.r(.12,.23)

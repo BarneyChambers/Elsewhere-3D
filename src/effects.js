@@ -176,6 +176,13 @@ export class Effects{
       const k=probe(z.p,(z.floorY??g.space.height(z.p))+z.scale*.875)
       if(k>.001)hits.push({z,k})
     }
+    for(const a of g.wildlife?.animals||[]){
+      if(a.kind!=='dairy-cow'||a.down)continue
+      const k=probe(a.p,a.y+a.size)
+      if(k<=.001)continue
+      g.wildlife.strike(g,a,power*Math.pow(k,.724),p)
+      this.lastHit=g.time
+    }
     hits.sort((a,b)=>b.k-a.k)
     const before=g.stats.kills
     let bodies=0

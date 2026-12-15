@@ -1,3 +1,4 @@
+import {cattleHealth} from './cattle.js'
 import {domestic,species} from './habitats.js'
 import {add,dist,sub,unit} from './geo.js'
 import {roomFor} from './packing.js'
@@ -11,14 +12,20 @@ const product={
   'dairy-cow':{id:'milk',count:1,verb:'Collect milk',result:'Filled a bottle with milk'}
 }
 export function careHistory(g,raw){
-  const fed={}
+  const fed={},hurt={}
   if(raw?.day===g.day&&raw.ids&&typeof raw.ids==='object'){
     for(const key of Object.keys(raw.ids).slice(0,640))if(/^\d{1,10}$/.test(key)&&raw.ids[key]===true)fed[key]=true
   }
-  return {day:g.day,ids:fed}
+  if(raw?.day===g.day&&raw.hurt&&typeof raw.hurt==='object'){
+    for(const [key,damage] of Object.entries(raw.hurt).slice(0,640)){
+      if(/^\d{1,10}$/.test(key)&&Number.isFinite(damage)&&damage>0)hurt[key]=Math.min(cattleHealth,damage)
+    }
+  }
+  return {day:g.day,ids:fed,hurt}
 }
 
 function exchange(g,a){
+  if(a.down)return {reason:'Animal has fallen'}
   if(a.alert||a.speed>.81)return {reason:'Give the animal some space'}
   const productInfo=product[a.kind]
   if(g.livestock.day===g.day&&g.livestock.ids[a.id])return {reason:'Already fed today'}
@@ -32,7 +39,7 @@ function exchange(g,a){
 
 export function farmPrompt(g,push){
   for(const a of g.wildlife.animals){
-    if(!domestic(a.kind)||a.alert||dist(a.p,g.p)>3.16||Math.abs(a.y-g.y)>1.2)continue
+    if(a.down||!domestic(a.kind)||a.alert||dist(a.p,g.p)>3.16||Math.abs(a.y-g.y)>1.2)continue
     const t=exchange(g,a)
     const name=species[a.kind].label
     const label=t.reason?name+'  ·  '+t.reason:t.productInfo.verb+'  ·  Feed '+food[t.snack]
@@ -53,7 +60,7 @@ export function offer(g,a){
   return {feedTarget:a,p,y:a.y+species[a.kind].focus*a.size}
 }
 export function finishCare(g,a){
-  if(!g.wildlife.animals.includes(a)||dist(g.p,a.p)>3.05||a.alert||g.dead||g.stagger>0)return
+  if(a.down||!g.wildlife.animals.includes(a)||dist(g.p,a.p)>3.05||a.alert||g.dead||g.stagger>0)return
   const t=exchange(g,a)
   if(t.reason){g.message(t.reason);return}
   if(g.livestock.day!==g.day)g.livestock=careHistory(g)

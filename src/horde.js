@@ -1,3 +1,4 @@
+import {cattleInView} from './cattle.js'
 import {guns} from './field-kit.js'
 import {frontRow} from './siege.js'
 import {spendField} from './field-state.js'
@@ -434,14 +435,16 @@ export class Horde{
       const contact=target(z)
       contact.y+=clamp(aim.y+d*ay-contact.y,-.52,.47)
       if(!canReach(self,contact)||!canReach(aim,contact))continue
-      hits.push({z,contact,score:score+d*.031})
+      hits.push({z,contact,d,score:score+d*.031})
     }
+    cattleInView(g,aim,self,depth,canReach,hits)
     hits.sort((a,b)=>a.score-b.score)
     let point
-    for(const {z,contact} of hits.slice(0,style.limit)){
+    for(const {z,animal,contact} of hits.slice(0,style.limit)){
       point??=contact
       breakCrossed(g,self,contact)
-      this.hurt(z,style.power,style.weight)
+      if(animal)g.wildlife.strike(g,animal,style.power)
+      else this.hurt(z,style.power,style.weight)
     }
     if(!point){
       const to=at(depth),y=aim.y+ay*depth

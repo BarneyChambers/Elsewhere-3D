@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {dist2} from './geo.js'
 import {compressed} from './files.js'
+import {cowFalls} from './cattle-pose.js'
 import {animalLimit} from './wildlife.js'
 
 // Two levels share UVs, weights and vertices. Use views into the original
@@ -40,7 +41,9 @@ export function readAnimal(bytes){
 
 async function load(view,key){
   const data=await compressed(GAME_FILES.animals[key]).arrayBuffer()
-  const {clips,meshes,poses,jpeg}=readAnimal(data)
+  const model=readAnimal(data)
+  if(key==='dairy-cow')cowFalls(model)
+  const {clips,meshes,poses,jpeg}=model
   const url=URL.createObjectURL(new Blob([jpeg],{type:'image/jpeg'}))
   let coat
   try{coat=await new T.TextureLoader().loadAsync(url)}finally{URL.revokeObjectURL(url)}
@@ -61,6 +64,7 @@ async function load(view,key){
 }
 
 function frame(clip,age){
+  if(clip.once)return clip.start+Math.min(clip.frames-.001,age*clip.frames/clip.duration)
   return clip.start+age%clip.duration*clip.frames/clip.duration
 }
 const m=new T.Matrix4(),e=new T.Euler(),tint=new T.Color()
