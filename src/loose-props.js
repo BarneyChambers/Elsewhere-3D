@@ -100,6 +100,7 @@ export function spill(g,d,o,id,record,now=false){
     if(cache&&g.marker&&g.mission.cachePos&&dist2(g.marker,g.mission.cachePos)<.04)g.marker=end.slice()
     if(cache)g.mission.cachePos=end.slice()
     f.p=end;f.y=y+o.fall.rest
+    g.space.vicinity.delete(d.containers)
     g.tossing.add(o)
   }
   if(o.key==='hydrant'){

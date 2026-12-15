@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Space} from '../src/space.js'
-import {rect,random,dir} from '../src/geo.js'
+import {rect,random,dir,add,dist2} from '../src/geo.js'
+import {Horde} from '../src/horde.js'
 
 test('collision lookup keeps moving and parked vehicle sides in resolution order across cells',()=>{
   const space=new Space(),r=random(4711)
@@ -33,4 +34,78 @@ test('a room can reach into an adjacent sector loaded before its owner and disap
   for(const x of [60.1,63,64,67])assert.equal(space.room([x,0]),room)
   space.remove(b.key)
   assert.equal(space.room([63,0]),null)
+})
+
+function sector(solids=[]){
+  return {key:'0:0',origin:[0,0],solids,rooms:[],wrecks:[],features:[],shore:null,doors:[],containers:[]}
+}
+test('column sweeps and dense-cell bounds agree with unfiltered cells for movement and sight',()=>{
+  class Reference extends Space{
+    each(p,r,fn){return super.each(p,r,fn)}
+  }
+  const world=new Space(),reference=new Reference(),r=random(2345)
+  const at=()=>[r(-48,48),r(-48,48)]
+  const walls=Array.from({length:560},(_,i)=>{
+    const a=at()
+    return {a,b:i%3?add(a,dir(r(-3.15,3.15)),r(.02,8)):a,r:i%6?r(.02,.7):r(.7,2),
+      entity:i+3000,y:r(-1.9,1.8),h:r(.23,2.7),snapped:i%13===0,door:i%9?null:'gate',fence:i%30===1}
+  })
+  for(const w of [world,reference]){
+    w.add(sector(structuredClone(walls)))
+    w.open.add('gate')
+    w.setDynamic([{id:'truck',p:[-8,8],u:[1,0],w:5,d:2,y:.1,h:2.8}])
+  }
+  for(let k=0;k<2500;k++){
+    if(k===1250)for(const w of [world,reference])w.blocked.add('gate')
+    const p=at(),q=k%3?add(p,dir(r(-3.15,3.15)),r(.001,6)):at()
+    if(k%7===0)q[0]=p[0]
+    if(k%11===0)q[1]=p[1]
+    const args=[p,r(-1,2),q,r(-1,3),r(0,.51),k%2?'truck':null,k%3===0]
+    assert.equal(world.cast(...args),reference.cast(...args))
+    const step=[p,[r(-.33,.33),r(-.33,.33)],r(-1,1),r(.18,.55),r(.2,2)]
+    assert.deepEqual(world.move(...step),reference.move(...step))
+  }
+})
+test('a later floor and a replaced prop are visible after the cell was scanned',()=>{
+  const w=new Space(),wall=x=>({a:[x,1],b:[x,4],r:.1,y:0,h:2}),d=sector([wall(6),wall(5),wall(4)])
+  w.add(d)
+  const cast=()=>w.cast([1,2],1,[3,2],1,.1)
+  assert.equal(cast(),1)
+  const cell=Array.from(w.cells.values())[0]
+  cell.splice(1,1)
+  w.index(d,[wall(2)])
+  assert.ok(cast()<.5)
+  w.index(d,[wall(1.5)])
+  assert.ok(cast()<.25)
+  w.remove(d.key)
+  assert.equal(cast(),1)
+})
+test('local pickup queries preserve order and update after changes to a crowded sector',()=>{
+  const w=new Space(),d=sector(),r=random(255)
+  d.containers=Array.from({length:350},(_,id)=>({p:[r(-64,64),r(-64,64)],id}))
+  w.add(d)
+  const check=p=>{
+    for(const radius of [1,3,8,8.1,18,20,120]){
+      const scan=d.containers.filter(f=>dist2(p,f.p)<=radius**2)
+      assert.deepEqual(w.nearby(p,'containers',radius),scan)
+    }
+  }
+  for(const p of [[0,0],[-16,16],[-15,-32],[64,64],[-64,-64],[40,24]])check(p)
+  d.containers.push({p:[0,0],id:351});check([0,0])
+  d.containers=d.containers.slice(1);check([0,0])
+  d.containers[0].p=[0,0];w.vicinity.delete(d.containers);check([0,0])
+})
+test('crowd cells retain exact coordinates and forget neighbours after a move',()=>{
+  const z=(x,y)=>({p:[x,y],hp:10,alert:0,floorY:0})
+  const a=z(-.2,.2),b=z(.4,.2),far=z(.4+128*1.52,.2)
+  const g={p:[0,0],space:new Space(),enemies:[a,b,far]},horde=new Horde(g)
+  horde.organize()
+  assert.ok(horde.separation(a)[0]<0)
+  horde.warn(a)
+  assert.ok(b.alert>0)
+  assert.equal(far.alert,0)
+  b.p=[-40,-10];horde.organize()
+  assert.deepEqual(horde.separation(a),[0,0])
+  far.p=[.2,.2];far.floorY=3;horde.organize()
+  assert.deepEqual(horde.separation(a),[0,0])
 })

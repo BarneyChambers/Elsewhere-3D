@@ -1,4 +1,4 @@
-import {add,sub,dot,dist2,centerBox,unit,clamp,hash,random,pad,hits,inside,inShape,segDist2,segments,width,lane,street,water,vergeWalk} from './geo.js'
+import {add,sub,dot,dist2,unit,clamp,hash,random,pad,hits,inside,inShape,segDist2,segments,width,lane,street,water,vergeWalk} from './geo.js'
 
 export const domestic=new Set(['house','detached','semidetached_house','residential','bungalow','terrace','farm','apartments','cabin','dormitory'])
 const restricted=t=>t.building||t.aeroway||t.railway||t.amenity==='parking'||water(t)||t['area:highway']||t.leisure==='pitch'
@@ -45,7 +45,9 @@ export function plot(tile,door){
     }else if(!t.tunnel&&(t.highway||t.railway||t.waterway||t.barrier||t.aeroway)){
       const margin=roadMargin(t)
       segments(obj,bounds,(a,b,v,n,start,end)=>{
-        lines.push([add(a,v,start),add(a,v,end),margin])
+        const p=add(a,v,start),endPoint=add(a,v,end)
+        lines.push({a:p,b:endPoint,w:margin,x0:Math.min(p[0],endPoint[0])-margin,x1:Math.max(p[0],endPoint[0])+margin,
+          z0:Math.min(p[1],endPoint[1])-margin,z1:Math.max(p[1],endPoint[1])+margin})
         if(!street(t)||t.service==='driveway'||obj===access)return
         const k=dot(n,out)
         if(Math.abs(k)<.59)return
@@ -63,12 +65,19 @@ export function plot(tile,door){
   // Keep equally deep strips in a street of terraced homes, even if
   // side gardens do not fit. The gate is always left navigable.
   function clear(p,margin=.22,own=true){
-    const box=centerBox(p,margin)
+    // Short fence runs can sample the same frontage hundreds of times.
+    // Discard distant segments in the broad phase before any projection.
+    const x0=p[0]-margin,x1=p[0]+margin,z0=p[1]-margin,z1=p[1]+margin
     for(const v of points)if(dist2(p,v)<(margin+.35)**2)return false
-    for(const [a,b,w] of lines)if(segDist2(p,a,b)<(margin+w)**2)return false
+    for(const line of lines){
+      if(x1<line.x0||x0>line.x1||z1<line.z0||z0>line.z1)continue
+      if(segDist2(p,line.a,line.b)<(margin+line.w)**2)return false
+    }
     let mine
     for(const {obj:b,vicinity} of blocks){
-      if(hits(b.box,box)&&(inShape(p,b)||boundaryDistance(p,b.p)<margin*margin))return false
+      const box=b.box
+      if(x1>=box[0]&&z1>=box[1]&&x0<=box[2]&&z0<=box[3]&&
+         (inShape(p,b)||boundaryDistance(p,b.p)<margin*margin))return false
       if(!own||b===f||!b.tags.building||!inside(p,vicinity))continue
       mine??=boundaryDistance(p,f.p)
       const dx=Math.max(0,b.box[0]-p[0],p[0]-b.box[2])

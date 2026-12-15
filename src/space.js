@@ -23,6 +23,19 @@ const cellSize=8
 // Persisted sector IDs and the public sectors map still use atlas addresses.
 const key=(x,z)=>x*2**25+z
 const vehicleRange=2.75
+// Dense interiors put many small wall segments in the same 8 m cell.
+// Build a contiguous list of their extents only when the cell is visited.
+// The endpoint test in cast() admits a radius along both local axes.
+function extents(cell){
+  if(cell.boxes?.length===cell.length*4)return cell.boxes
+  const boxes=cell.boxes=new Float64Array(cell.length*4)
+  for(let i=0,k=0;i<cell.length;i++,k+=4){
+    const {a,b,r}=cell[i],pad=r*Math.SQRT2+.00001
+    boxes[k]=Math.min(a[0],b[0])-pad;boxes[k+2]=Math.max(a[0],b[0])+pad
+    boxes[k+1]=Math.min(a[1],b[1])-pad;boxes[k+3]=Math.max(a[1],b[1])+pad
+  }
+  return boxes
+}
 function cacheVehicleWall(index,s,move=false){
   const x0=Math.floor((s.x0-vehicleRange)/cellSize),x1=Math.floor((s.x1+vehicleRange)/cellSize)
   const z0=Math.floor((s.z0-vehicleRange)/cellSize),z1=Math.floor((s.z1+vehicleRange)/cellSize)
@@ -54,6 +67,7 @@ export class Space{
     this.sectors=new Map()
     this.slots=new Map()
     this.buildings=new Map()
+    this.vicinity=new WeakMap()
     this.vehicleCells=new Map()
     this.cells=new Map()
     this.dynamic=[]
@@ -64,7 +78,7 @@ export class Space{
     this.open=new Set()
     this.blocked=new Set()
     this.patches=new Map()
-    this.serial=0
+    this.serial=0;this.endPad=.00001
   }
   get(p){return this.slots.get(key(tile(p[0]),tile(p[1])))}
   add(d){
@@ -96,12 +110,14 @@ export class Space{
       s.owner=d.key
       if(s.door)s.step=d.doors.find(f=>f.id===s.door)
       const m=s.step?1.72:s.r+.1
+      this.endPad=Math.max(this.endPad,s.r*Math.SQRT2-m+.00001)
       for(let x=Math.floor((Math.min(s.a[0],s.b[0])-m)/cellSize);x<=Math.floor((Math.max(s.a[0],s.b[0])+m)/cellSize);x++)
       for(let z=Math.floor((Math.min(s.a[1],s.b[1])-m)/cellSize);z<=Math.floor((Math.max(s.a[1],s.b[1])+m)/cellSize);z++){
         const k=key(x,z)
         d.cells.add(k)
         let cell=this.cells.get(k)
         if(!cell)this.cells.set(k,cell=[])
+        else if(cell.boxes)cell.boxes=null
         cell.push(s)
       }
     }
@@ -200,6 +216,27 @@ export class Space{
     }
     return road?{feature:road,d:Math.sqrt(best),name:road.tags.name||road.tags.ref}:null
   }
+  // HUD, interactions and pursuit repeatedly look for the same few points.
+  // Keep a short list in sector order, then apply the exact radius every time.
+  // Replacing an array invalidates it automatically. In-place moves (e.g.
+  // a knocked-over bin) explicitly discard the list.
+  localItems(list,p,radius){
+    if(list.length<24||radius>20)return list
+    const x=Math.floor(p[0]/16),z=Math.floor(p[1]/16)
+    let cache=this.vicinity.get(list)
+    if(!cache||cache.length!==list.length){
+      cache={length:list.length,areas:new Map()}
+      this.vicinity.set(list,cache)
+    }
+    const small=radius<=8,k=key(x,z)*2+(small?1:0)
+    let subset=cache.areas.get(k)
+    if(!subset){
+      const midX=x*16+8,midZ=z*16+8,reach=small?16:28
+      subset=list.filter(f=>Math.abs(f.p[0]-midX)<=reach&&Math.abs(f.p[1]-midZ)<=reach)
+      cache.areas.set(k,subset)
+    }
+    return subset
+  }
   nearby(p,field,radius=100,room=null){
     if(room?.level)return (room[field]||[]).filter(f=>dist2(f.p,p)<=radius*radius)
     const result=[]
@@ -207,7 +244,7 @@ export class Space{
     for(let j=tile(p[1]-radius-55);j<=tile(p[1]+radius+55);j++){
       const d=this.slots.get(key(i,j))
       if(!d)continue
-      for(const f of d[field])if(dist2(f.p,p)<=radius*radius)result.push(f)
+      for(const f of this.localItems(d[field],p,radius))if(dist2(f.p,p)<=radius*radius)result.push(f)
     }
     if(field==='containers')for(const id of this.dynamicDecks){
       const boot=this.decks.get(id).boot
@@ -215,16 +252,41 @@ export class Space{
     }
     return result
   }
-  each(p,r,fn){
-    const a=Math.floor((p[0]-r)/cellSize),b=Math.floor((p[0]+r)/cellSize)
+  each(p,r,fn,query,ray){
+    let a=Math.floor((p[0]-r)/cellSize),b=Math.floor((p[0]+r)/cellSize)
     const c=Math.floor((p[1]-r)/cellSize),d=Math.floor((p[1]+r)/cellSize),id=++this.serial
-    for(let i=a;i<=b;i++)for(let j=c;j<=d;j++){
-      const list=this.cells.get(key(i,j))
-      if(list)for(let k=0;k<list.length;k++){
-        const s=list[k]
-        if(s.pass===id||s.snapped||s.door&&this.open.has(s.door)&&!this.blocked.has(s.door))continue
-        s.pass=id
-        if(fn(s))return true
+    const stamp=!query||a!==b||c!==d
+    // On long sight lines, skip cells outside the swept segment while
+    // retaining column order for windows and other interactive surfaces.
+    if(ray){
+      a=Math.max(a,Math.floor((query[0]-this.endPad)/cellSize))
+      b=Math.min(b,Math.floor((query[2]+this.endPad)/cellSize))
+    }
+    for(let i=a;i<=b;i++){
+      let first=c,last=d
+      if(ray){
+        const lo=ray.dx?clamp((i*cellSize-ray.pad-ray.x)/ray.dx):0
+        const hi=ray.dx?clamp(((i+1)*cellSize+ray.pad-ray.x)/ray.dx):1
+        const z0=ray.z+ray.dz*lo,z1=ray.z+ray.dz*hi
+        first=Math.max(first,Math.floor((Math.min(z0,z1)-ray.pad)/cellSize))
+        last=Math.min(last,Math.floor((Math.max(z0,z1)+ray.pad)/cellSize))
+      }
+      for(let j=first;j<=last;j++){
+        const list=this.cells.get(key(i,j))
+        if(!list)continue
+        const boxes=query&&list.length>2?extents(list):null
+        for(let k=0;k<list.length;k++){
+          const s=list[k]
+          // Movement can change the query after each contact. A segment on
+          // two cell lists must retain its original position in that order.
+          if(stamp){
+            if(s.pass===id)continue
+            s.pass=id
+          }
+          if(boxes&&(boxes[4*k]>query[2]||boxes[4*k+2]<query[0]||boxes[4*k+1]>query[3]||boxes[4*k+3]<query[1]))continue
+          if(s.snapped||s.door&&this.open.has(s.door)&&!this.blocked.has(s.door))continue
+          if(fn(s))return true
+        }
       }
     }
     const nearby=r<=vehicleRange?this.vehicleCells.get(key(Math.floor(p[0]/cellSize),Math.floor(p[1]/cellSize))):this.dynamic
@@ -261,6 +323,7 @@ export class Space{
       if(!this.get(q))return old
       for(let k=0;k<3;k++){
         let changed=false
+        const bounds=centerBox(q,r)
         this.each(q,r+.08,s=>{
           if(ignore&&s.entity===ignore||s.y>=y+h||s.y+s.h<=y+.024)return
           const rr=r+s.r
@@ -268,7 +331,8 @@ export class Space{
           const c=nearest(q,s.a,s.b),d=dist(q,c)
           const dir=d>.00001?[(q[0]-c[0])/d,(q[1]-c[1])/d]:unit(sub(old,c))
           q=add(c,dir,rr+.0005);changed=true
-        })
+          bounds[0]=q[0]-r;bounds[1]=q[1]-r;bounds[2]=q[0]+r;bounds[3]=q[1]+r
+        },bounds)
         if(!changed)break
       }
     }
@@ -297,6 +361,8 @@ export class Space{
     }
     if(len<.001)return slab
     const ux=dx/len,uz=dz/len
+    const pad=r*Math.SQRT2
+    const bounds=[Math.min(p[0],q[0])-pad,Math.min(p[1],q[1])-pad,Math.max(p[0],q[0])+pad,Math.max(p[1],q[1])+pad]
     let hit=len*slab
     const test=(s,t)=>{
       if(t<0||t>=hit)return
@@ -322,7 +388,8 @@ export class Space{
       }
       if(Math.abs(va)<radius&&ta>-radius)test(s,Math.max(0,ta-Math.sqrt(radius*radius-va*va)))
       if(Math.abs(vb)<radius&&tb>-radius)test(s,Math.max(0,tb-Math.sqrt(radius*radius-vb*vb)))
-    })
+      return !windows&&hit===0
+    },bounds,len>12?{x:p[0],z:p[1],dx,dz,pad:pad+this.endPad}:null)
     return hit/len
   }
   // A patch can add a cabinet to a room in a previous save. An object

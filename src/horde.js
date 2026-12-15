@@ -179,10 +179,15 @@ function dropBelongings(g,z){
   z.dropped=true
   g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p),z.support,z.gear)
 }
-const CELL=1.52, key=(x,z)=>x*1024+z
+// Reuse a small spatial hash. i,j remain the full cell coordinates, so a
+// distant pursuer carried over from a fast drive cannot alias a neighbour.
+const CELL=1.52, binsPerAxis=128, mask=binsPerAxis-1
+const key=(x,z)=>(x&mask)*binsPerAxis+(z&mask)
 export class Horde{
   constructor(g){
-    this.g=g;this.flow=new Flow();this.bins=new Map();this.pool=[];this.tick=0
+    this.g=g;this.flow=new Flow();this.tick=0
+    this.bins=new Array(binsPerAxis**2).fill(null)
+    this.used=[];this.pool=[]
     this.contacts=new VehicleContacts()
     this.climbs=new Climbers()
     this.groups=new Map();this.tangle=0
@@ -349,29 +354,33 @@ export class Horde{
     const g=this.g
     this.climbs.begin()
     this.windowQueue.clear()
-    for(const bucket of this.bins.values()){bucket.length=0;this.pool.push(bucket)}
-    this.bins.clear()
+    for(const k of this.used){
+      const bucket=this.bins[k]
+      bucket.length=0;this.pool.push(bucket);this.bins[k]=null
+    }
+    this.used.length=0
     for(const z of g.enemies){
       if(z.hp<=0||z.ragdoll)continue
       if(z.ingress)this.windowQueue.add(z.ingress.id)
       if(z.vault||z.support)this.climbs.reserve(z)
       const i=Math.floor((z.p[0]-g.p[0])/CELL),j=Math.floor((z.p[1]-g.p[1])/CELL),k=key(i,j)
-      let bucket=this.bins.get(k)
-      if(!bucket)this.bins.set(k,bucket=this.pool.pop()||[])
+      let bucket=this.bins[k]
+      if(!bucket){this.used.push(k);this.bins[k]=bucket=this.pool.pop()||[]}
       bucket.push(z);z.i=i;z.j=j
     }
   }
   separation(z){
     let x=0,y=0
     for(let i=z.i-1;i<=z.i+1;i++)for(let j=z.j-1;j<=z.j+1;j++){
-      const b=this.bins.get(key(i,j))
+      const b=this.bins[key(i,j)]
       if(!b)continue
       for(let k=0;k<b.length;k++){
         const v=b[k]
-        if(z===v||v.vault||v.descent||z.floorY!==undefined&&v.floorY!==undefined&&Math.abs(z.floorY-v.floorY)>1.44)continue
-        if((z.support||v.support)&&z.support!==v.support)continue
+        if(z===v||v.i!==i||v.j!==j)continue
         const dx=z.p[0]-v.p[0],dy=z.p[1]-v.p[1],d2=dx*dx+dy*dy
-        if(d2>=1.04||d2<.000001)continue
+        if(d2>=1.04||d2<.000001||v.vault||v.descent)continue
+        if(z.floorY!==undefined&&v.floorY!==undefined&&Math.abs(z.floorY-v.floorY)>1.44)continue
+        if((z.support||v.support)&&z.support!==v.support)continue
         const d=Math.sqrt(d2),w=((1.02-d)**2*8.2+Math.max(0,.68-d)*16)/d
         x+=dx*w;y+=dy*w
       }
@@ -405,10 +414,10 @@ export class Horde{
     const g=this.g
     const reach=z.group?11:7.7,steps=Math.ceil(reach/CELL)
     for(let x=z.i-steps;x<=z.i+steps;x++)for(let y=z.j-steps;y<=z.j+steps;y++){
-      const nearby=this.bins.get(key(x,y))
+      const nearby=this.bins[key(x,y)]
       if(!nearby)continue
       for(const other of nearby){
-        if(other===z||other.alert>0||other.force||dist2(other.p,z.p)>reach**2)continue
+        if(other===z||other.i!==x||other.j!==y||other.alert>0||other.force||dist2(other.p,z.p)>reach**2)continue
         if(g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.3,other.p,(other.floorY??g.space.height(other.p))+1.3,.03)<.99)continue
         other.alert=4.2;other.memory=g.p.slice();other.decoy=false
       }
@@ -542,11 +551,12 @@ export class Horde{
       if(tumbling)continue
       const base=!z.support&&(building||z.floorY!==undefined)?visitBuilding(g,z,building):null
       const elevated=g.support||z.support||g.vault
-      const dz=base||building||elevated?g.y-(z.floorY??g.space.height(z.p)):0
+      const ground=z.floorY??g.space.height(z.p)
+      const dz=base||building||elevated?g.y-ground:0
       const distance=Math.sqrt(dist2(z.p,g.p)+dz*dz)
       const low=crawling(z),close=disarmed(z)||low
       const contactRange=close?1.056:1.247
-      const contactY=(z.floorY??g.space.height(z.p))+heightOf(z)
+      const contactY=ground+heightOf(z)
       const heightLimit=low?.52:1.04
       if(distance<5)pressureCount++
       if(distance<1.05&&z.see&&z.stagger<=0)contact+=1
@@ -610,7 +620,7 @@ export class Horde{
         if(!z.decoy&&distance<(close?.817:1.01)&&z.see)speed=0
       }
       const other=friend&&dist2(z.p,friend.p)<1.67**2&&
-        Math.abs(friend.y-(z.floorY??g.space.height(z.p)))<1.08&&
+        Math.abs(friend.y-ground)<1.08&&
         g.space.cast(z.p,contactY,friend.p,friend.y+(low?.32:1),.065)>.99
       if(other&&distance>dist(z.p,friend.p)){
         u=unit(sub(friend.p,z.p))
@@ -685,7 +695,7 @@ export class Horde{
       // The occupied car has already been swept at its current transform.
       // Its coarse navigation proxy refreshes only every fifth tick.
       let p=z.support?deckMove(g.space,z,delta,z.floorY,.291,1.6,sharing&&z.stagger<=0?g.p:null):
-        g.space.move(z.p,delta,(z.floorY??g.space.height(z.p)),.291,1.6,g.speed>.21?g.driving:null)
+        g.space.move(z.p,delta,ground,.291,1.6,g.speed>.21?g.driving:null)
       if(!entry&&!impaired(z)&&chase&&!base&&!z.flight&&!other&&!z.decoy&&speed>0&&distance<35&&!z.descent){
         const expected=delta[0]*delta[0]+delta[1]*delta[1]
         const actual=(p[0]-z.p[0])*delta[0]+(p[1]-z.p[1])*delta[1]
