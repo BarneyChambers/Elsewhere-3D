@@ -9,7 +9,7 @@ const biome={
   ice:snow,alpine:rock,tundra:soil,taiga:leaves,forest:grass,grass,steppe:soil,desert:sand,dunes:sand,savanna:soil,
   rainforest:grass,scrub:soil,upland:grass,wetland,pond:sea,lake:sea,ocean:sea
 }
-const landuse={residential:grass,commercial:concrete,retail:paving,industrial:concrete,religious:paving,meadow:grass,grass,forest:leaves,farmland:field,farmyard:soil,orchard:grass,vineyard:field,allotments:field,recreation_ground:grass,flowerbed:flowers,military:soil}
+const landuse={residential:grass,commercial:concrete,retail:paving,industrial:concrete,religious:grass,meadow:grass,grass,forest:leaves,farmland:field,farmyard:soil,orchard:grass,vineyard:field,allotments:field,recreation_ground:grass,flowerbed:flowers,military:soil}
 const natural={wood:leaves,scrub:soil,heath:grass,grassland:grass,beach:sand,sand,bare_rock:rock,scree:rock,glacier:snow,wetland,water:sea}
 // Signed coverage keeps antialiased yellow edges yellow. 128 is unpainted,
 // dark blue values represent ivory and light blue values represent gold.
@@ -18,6 +18,7 @@ export function groundType(t){
   if(t.water||t.natural==='water')return sea
   if(t.aeroway)return t.aeroway==='aerodrome'?grass:t.aeroway==='runway'?runway:concrete
   if(t.amenity==='parking')return asphalt
+  if(t.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(t.surface))return paving
   if(t.amenity==='fountain'||t.leisure==='marina')return sea
   if(t.leisure==='pitch')return t.sport==='soccer'?pitch:court
   if(t.leisure==='playground')return sand

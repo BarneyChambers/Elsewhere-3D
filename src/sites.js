@@ -1,3 +1,4 @@
+import {fountain} from './fountains.js'
 import {terminal} from './terminus.js'
 import {T} from './mesh.js'
 import {at,add,sub,dir,dist,dist2,unit,normal,scale,clamp,hash,random,TAU,centroid,middle,rect,inside,inShape,segments,segDist2,width,water,street,lane,basis,pad,centerBox,lerp} from './geo.js'
@@ -59,15 +60,6 @@ function plane(tile,p,u,r){
   tile.obstacle(p,u,19,2.7,y,4.4)
   tile.shadows.push([p,12,3,Math.atan2(...u.slice().reverse())])
 }
-function fountain(tile,p,id){
-  const y=tile.h(p),m=tile.base
-  m.pole(p,y,.52,2.39,0xada794,T.slab,16)
-  m.pole(p,y+.47,.066,2.08,0x6b888c,T.water,16)
-  m.pole(p,y+.52,1.12,.62,0x9d9889,T.slab,9,.27)
-  m.pole(p,y+1.64,.43,.48,0xb7ab96,T.slab,11,1.27)
-  tile.solid(p,p,y,.54,null,2.28)
-  tile.fixtures.push({id,p,y:y+1.05,type:'water',name:'Collect water'})
-}
 export function pointFeature(tile,f) {
   const p=f.p[0],t=f.tags,id=f.id
   if(!tile.owns(p))return
@@ -82,7 +74,7 @@ export function pointFeature(tile,f) {
   else if(t.highway==='traffic_signals')lamp(tile,p,v,id,true)
   else if(t.highway==='bus_stop')stop(tile,p,u,f)
   else if(t.amenity==='bench')bench(tile,p,u,id)
-  else if(t.amenity==='fountain')fountain(tile,p,id)
+  else if(t.amenity==='fountain')fountain(tile,p,f)
   else if(t.man_made==='lighthouse')beacon(tile,f,u)
   else if(t.man_made==='tower')tower(m,p,y,+t.height||60,u)
   else if(t.man_made==='crane'){
@@ -171,7 +163,7 @@ export function siteFeature(tile,f){
   }
   if(!tile.owns(p))return
   const y=tile.h(p)
-  if(t.amenity==='fountain')fountain(tile,p,id)
+  if(t.amenity==='fountain')fountain(tile,p,f)
   if(t.leisure==='playground'||t.leisure==='pitch'&&f.p.length>=4)sport(tile,f,p,u)
   if(t.historic==='monument'||t.man_made==='column'){
     const height=+t.height||8

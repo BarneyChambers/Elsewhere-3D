@@ -102,7 +102,7 @@ export class Relief{
       heights[x+z*r]=plans.length?waterHeight(plans,x0+x*stride,z0+z*stride,h):h
     }
     cutRoadbeds(this,p,heights,fs,plans)
-    // Every vertex of a triangle touching a building must be below its
+    // Every vertex touching a building or a raised fountain must sit below its
     // finished floor. Adjacent buildings can share a grid point. The lower
     // foundation wins regardless of source order or which sector owns it.
     const influence=stride*Math.SQRT2,margin=influence+16
@@ -110,7 +110,7 @@ export class Relief{
     const low=new Float32Array(heights.length).fill(-Infinity)
     const high=new Float32Array(heights.length).fill(Infinity)
     for(const f of fs){
-      if(f.kind!=='area'||!f.tags.building||f.p.length<3)continue
+      if(f.kind!=='area'||(!f.tags.building&&f.tags.amenity!=='fountain')||f.p.length<3)continue
       const [a,b,c,d]=pad(f.box,margin)
       if(c<x0||a>x0+SIZE||d<z0||b>z0+SIZE)continue
       const floor=this.floor(f,ids,plans)

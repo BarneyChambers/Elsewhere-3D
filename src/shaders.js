@@ -396,19 +396,28 @@ void main(){
  gl_Position=projectionMatrix*viewMatrix*p;
 }
 `
-export const shadowFragment=`
+const ironwork=`
+bool ironGap(vec2 uv){
+ float x=abs(fract(uv.x)-.5);
+ float rail=min(abs(uv.y-.114),abs(uv.y-.789));
+ float tip=max(0.,1.-abs(uv.y-.918)*15.);
+ return rail>.023 && x>.058+.116*tip;
+}
+`
+export const shadowFragment=ironwork+`
 uniform highp sampler2DArray book;
 flat varying int matID;
 varying vec2 st;
 void main(){
  if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44)discard;
  if((matID==14||matID==16||matID==17)&&texture(book,vec3(st,float(matID))).a<.44)discard;
+ if(matID==63&&ironGap(st))discard;
  if(matID==51&&abs(fract(st.x)-.5)>.36)discard;
  if(matID==58||matID==59||matID==60)discard;
  gl_FragColor=vec4(1.);
 }
 `
-export const fragment=globals+`
+export const fragment=globals+ironwork+`
 varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
@@ -706,6 +715,12 @@ void main(){
      n=normalize(vec3(n.x,abs(n.y)+.26,n.z));
      ao=.68+.38*st.y;
    }
+ }else if(m==63){
+   if(ironGap(st))discard;
+   float rust=smoothstep(.55,.79,noise2(st*vec2(.29,3.3)));
+   albedo=mix(albedo,vec3(.429,.246,.159),rust);
+   ao*=.61+.39*st.y;
+   spec=.29;
  }else if(m==51){
    float x=abs(fract(st.x)-.5);
    float slat=hash2(vec2(floor(st.x),floor(vp.y*.14)));
@@ -911,6 +926,16 @@ void main(){
  }else if(m==29){albedo*=.28;}
  else if(m==30){emissive=.4+.96*smoothstep(.23,.5,sin(time*3.6));}
  else if(m==31){shine=.45;spec=.38;}
+ else if(m==62){
+   vec2 w=worldXZ*.74;
+   vec2 ripple=vec2(noise2(w*3.7+time*.53),noise2(w.yx*4.12-time*.44))-.5;
+   float wind=sin(19.36*w.x+7.4*w.y-time*1.64+ripple.y*3.4);
+   n=normalize(n+vec3(ripple.x+.34*wind,0.,ripple.y)*(.14+.13*rain));
+   albedo*=.72+.21*wind+.43*noise2(w*8.+ripple*.81);
+   reflections=skyBase(reflect(ray,n));
+   reflectivity=.19+.62*pow(1.-sat(dot(-ray,n)),2.4);
+   shine=.56;spec=.56;
+ }
  else if(m==33){
    float rows=float(textureSize(signs,0).y);
    vec2 uv=vec2(st.x,1.-(1.-st.y)*(1536./rows));

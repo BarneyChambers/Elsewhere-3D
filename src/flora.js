@@ -94,7 +94,7 @@ export {rock} from './talus.js'
 // rights of way, water and building polygons, including across the tile margin.
 export function vegetation(tile,treesOnly=null){
   const {fs,origin,seed,env}=tile
-  const occupied=fs.filter(f=>f.kind==='area'&&(f.tags.building||f.tags.amenity==='parking'||f.tags.aeroway||water(f.tags)||f.tags.leisure==='pitch'||f.tags['area:highway']))
+  const occupied=fs.filter(f=>f.kind==='area'&&(f.tags.building||f.tags.amenity==='parking'||f.tags.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(f.tags.surface)||f.tags.aeroway||water(f.tags)||f.tags.leisure==='pitch'||f.tags['area:highway']))
   const layers=fs.filter(f=>f.kind==='area'&&(f.tags.landuse||f.tags.natural||f.tags.leisure))
   const paths=[]
   for(const f of fs)if(f.kind==='line'&&(f.tags.highway||f.tags.railway||f.tags.waterway||f.tags.aeroway)){

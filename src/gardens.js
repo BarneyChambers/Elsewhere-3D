@@ -1,3 +1,4 @@
+import {grounds} from './grounds.js'
 import {T} from './mesh.js'
 import {add,at,sub,dot,dir,dist2,normal,hash,scale,rect,TAU} from './geo.js'
 import {boundary,wallStyle,obstructed} from './boundaries.js'
@@ -147,6 +148,7 @@ function frontage(tile,g){
 }
 export function gardens(tile){
   tile.yardSpace=[]
+  for(const f of tile.fs)if(f.kind==='area'&&f.tags.landuse==='religious')grounds(tile,f)
   for(const d of tile.doors){
     const g=plot(tile,d)
     if(!g)continue

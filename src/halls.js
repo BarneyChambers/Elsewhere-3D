@@ -1,0 +1,134 @@
+import {T} from './mesh.js'
+import {add,at,dir,normal,sub,dot,clamp,scale,basis,TAU} from './geo.js'
+
+export const hallSizes={pew:[2.76,.706,1.04],lectern:[.851,.635,1.232],exhibit:[1.82,1.242,2.03]}
+
+// A nave or exhibition gallery keeps its centre line clear even if a
+// side wing, a courtyard or the stair landing takes up one of the bays.
+export function arrangeHall(room,e,place,shapeOK,along,r){
+  const out=e.out,u=normal(out),v=out.map(x=>-x),q=basis(e.p,u)
+  const depth=Math.max(...room.p.map(p=>dot(sub(p,e.p),v)))
+  const breadth=Math.max(...room.p.map(p=>Math.abs(dot(sub(p,e.p),u))))
+  const nave=room.hall==='nave'&&!room.level,gallery=room.hall==='gallery'
+  if(nave){
+    // The service end faces the entrance. No sitting spot blocks an
+    // adjacent seat, the stair or the central strip back to the door.
+    if(depth>6.72)place('lectern',q(0,depth-1.34),u)
+    const cols=clamp(Math.floor((breadth-.8)/4.68),1,3)
+    for(let i=0;i<cols;i++)for(const s of [-1,1]){
+      const x=s*(3.08+i*4.82)
+      for(let z=3.31;z<Math.min(depth-2.8,26);z+=2.147){
+        if(Math.abs(z-depth*.5)<1.05&&depth>=14)continue
+        const p=q(x,z)
+        if(shapeOK(p,u,3.68,1.77))place('pew',p,u)
+      }
+    }
+    if(depth>6&&shapeOK(q(0,(depth-1.96)*.5),u,1.73,depth-2.22)){
+      room.runner={p:q(0,(depth-1.96)*.5),u,length:depth-2.22}
+    }
+  }else{
+    const cols=clamp(Math.floor((breadth-1)/5.89),1,9)
+    const rows=clamp(Math.floor((depth-.9)/5.31),1,15)
+    const offset=r.int(0,3)
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)for(const s of [-1,1]){
+      if(room.fittings.length>=43)break
+      const x=s*(3.526+i*5.89),z=3.84+j*5.31
+      const p=q(x,z)
+      if(!shapeOK(p,u,3.26,2.61))continue
+      if(gallery){
+        const piece=place('exhibit',p,u)
+        if(piece)piece.variant=(offset+i+j*3+(s<0?2:0))%4
+      }else place(r.pick(['table','bookcase','desk','plant']),p,u)
+    }
+  }
+  for(const name of gallery?['counter','files','bookcase','desk','cabinet','plant']:['bookcase','plant','cabinet','plant','desk'])along(name)
+  // Pendant locations are also used by the local light pool pass.
+  for(let j=0;j<Math.min(depth-1,56);j+=7.79){
+    for(const s of [-1,1])for(let i=3.52;i<Math.min(breadth,34);i+=11.78){
+      const p=q(i*s,j+2.39)
+      if(shapeOK(p,u,2.72,.86))room.lamps.push(p)
+    }
+  }
+}
+
+const dark=0x4c3324,walnut=0x785034,metal=0x425b57,gold=0xc19757,cream=0xd2ba91
+export function hallPiece(m,f,y){
+  const {p,u,w,d,type}=f,pt=basis(p,u)
+  const box=(x,z,b,width,h,depth,c,t=T.wood)=>m.box(pt(x,z),y+b,width,h,depth,c,t,u,true)
+  const beam=(a,b,r,c)=>m.beam(a,b,r,c,T.metal,5)
+  if(type==='pew'){
+    box(0,0,.384,w,.119,.518,walnut)
+    box(0,-.274,.456,w,.434,.069,dark)
+    box(0,-.265,.886,w+.01,.083,.103,walnut)
+    box(0,-.306,.571,w,.064,.095,walnut)
+    for(const s of [-1,1]){
+      const x=s*(w/2-.071)
+      box(x,0,0,.143,.746,d,dark)
+      box(x,.01,.728,.161,.081,d,walnut)
+      box(x,-.247,.762,.144,.271,.174,dark)
+    }
+    box(.582,0,.506,.31,.059,.234,0x543534,T.cloth)
+    box(.582,0,.512,.298,.043,.24,cream,T.paper)
+    return
+  }
+  if(type==='lectern'){
+    box(0,0,0,.78,.221,.58,dark)
+    box(0,0,.211,.489,.75,.421,walnut)
+    for(const s of [-1,1])box(.227*s,-.196,.211,.069,.748,.09,dark)
+    box(0,0,.961,.688,.154,.561,dark)
+    box(0,0,1.114,w,.073,d,walnut)
+    box(0,0,1.194,.461,.038,.298,cream,T.paper)
+    box(0,0,1.229,.008,.012,.301,0x962b22,T.cloth)
+    m.pole(pt(0,-.224),y+.713,.02,.11,gold,T.metal,10)
+    return
+  }
+  // Museum plinth, inlaid brass edge, caption card and a rotating set
+  // of local exhibits. All surfaces share the room's ordinary draw call.
+  box(0,0,0,w,.138,d,dark)
+  box(0,0,.115,w-.117,.643,d-.136,0xb7a68c,T.slab)
+  box(0,0,.748,w,.124,d,0x43332d)
+  box(0,0,.82,w+.01,.025,d+.016,gold,T.metal)
+  m.flat(pt(.46,-.477),u,y+.874,.483,.184,cream,T.paper)
+  if(f.variant===0){
+    // A mounted research launch with a bronze hull.
+    for(const x of [-.4,.4])box(x,0,.86,.038,.247,.132,gold,T.metal)
+    box(0,0,1.011,1.29,.143,.328,metal,T.metal)
+    for(const s of [-1,1])m.tri(at(pt(s*.635,-.166),y+1.015),at(pt(s*.86,0),y+1.203),at(pt(s*.635,.166),y+1.015),metal,T.metal)
+    box(0,0,1.148,1.46,.064,.387,walnut)
+    box(-.13,0,1.211,.55,.173,.298,cream,T.slab)
+    box(-.13,0,1.32,.565,.057,.321,0x273536,T.metal)
+    box(-.13,0,1.386,.62,.042,.335,dark)
+    m.pole(pt(-.281,0),y+1.39,.216,.064,0x943b31,T.metal)
+    m.pole(pt(.374,0),y+1.2,.726,.023,gold,T.metal)
+    for(const x of [-.67,.69])beam(at(pt(x,0),y+1.21),at(pt(.374,0),y+1.88),.009,dark)
+  }else if(f.variant===1){
+    // A small stone scale model.
+    box(0,0,.87,1.48,.112,.746,0x948270,T.slab)
+    for(let i=0;i<6;i++)for(const s of [-1,1]){
+      m.pole(pt((i-2.5)*.234,s*.243),y+.981,.483,.054,cream,T.slab,8,.047)
+    }
+    box(0,0,1.461,1.417,.136,.733,cream,T.slab)
+    for(const s of [-1,1])m.quad(at(pt(-.74,s*.409),y+1.6),at(pt(.74,s*.409),y+1.6),
+      at(pt(.74,0),y+1.91),at(pt(-.74,0),y+1.91),metal,T.seam)
+    for(const x of [-.712,.712])m.tri(at(pt(x,-.373),y+1.59),at(pt(x,.373),y+1.59),at(pt(x,0),y+1.91),cream,T.slab)
+  }else if(f.variant===2){
+    // Fragmentary patterned ceramics.
+    for(let i=0;i<3;i++){
+      const p=pt((i-1)*.558,(i%2)*.22-.126)
+      const c=[0x954c2d,0x486d6a,0xb06e42][i],k=i===1?1:.71
+      let r=.146,h=.877
+      for(const [b,rr,colour] of [[.42,.267,c],[.064,.265,gold],[.208,.245,c],[.176,.09,c],[.16,.09,c],[.035,.14,cream]]){
+        m.pole(p,y+h,k*b,r,colour,T.slab,13,rr)
+        r=rr;h+=k*b
+      }
+      m.pole(p,y+h,.003,.111,0x322820,T.solid,13)
+    }
+  }else{
+    const q=(a,i)=>at(add(p,dir(a),.51-i*.031),y+1.424+.41*Math.sin(a+i))
+    for(let j=0;j<3;j++)for(let i=0;i<18;i++){
+      beam(q(i*TAU/18,j),q((i+1)*TAU/18,j),.069,scale(j===2?gold:metal,.97+.16*Math.cos(i)))
+    }
+    m.pole(p,y+.87,1.096,.042,metal,T.metal,6)
+    m.pole(p,y+1.36,.19,.163,gold,T.metal,12)
+  }
+}

@@ -9,12 +9,6 @@ const tones=['#917958','#818149','#877547','#aaa391','#46494a','#456b79','#88878
   '#846749','#a79157','#ac7153','#527046','#948979','#635749','#545860','#826451','#817442','#6b7749']
 const district=['#888a53','#737b48','#7e8246','#91894f','#82844a']
 const farmland=['#988346','#b2a064','#82853e','#b9934d','#a4975c']
-const roofs=[0x93533c,0x854731,0x854435]
-const slates=[0x4a5154,0x52595b,0x434a4f,0x57534e,0x61544b]
-export function roofTone(f){
-  const list=f.tags['roof:material']==='roof_tiles'?roofs:slates
-  return list[hash(f.id)%list.length]
-}
 function colour(f){
   const t=f.tags,m=groundType(t)
   if(m===mats.grass)return district[hash(f.id)%district.length]

@@ -13,7 +13,7 @@ export function wallStyle(r){
 function pier(tile,p,u,style,y,gate){
   const {h,kind,color}=style
   if(kind==='hedge'&&!gate)return
-  const c=kind==='brick'||kind==='stone',w=c?gate?.383:.29:gate?.18:.119
+  const c=kind==='brick'||kind==='stone'||kind==='iron',w=c?gate?.383:.29:gate?.18:.119
   const m=tile.base,level=h+(gate?.19:.062)
   m.box(p,y-.106,w,level+.106,w,color,c?T.brick:T.wood,u)
   if(c||gate){
@@ -39,6 +39,14 @@ function section(tile,a,b,y,z,style,u,v,r){
     }
     if(!bars)ribbon(-.031,.064,h,c,T.fence,Math.round(len/.176))
     if(bars&&r()<.21)n.beam(at(a,y+.245),at(b,z+h-.148),.046,c0,T.wood,4)
+  }else if(kind==='iron'){
+    const foot=h*.373
+    for(const side of [-1,1]){
+      ribbon(.146*side,-.19,foot,c0,T.brick,len*.33,foot*.35)
+      ribbon(.169*side,foot-.032,foot+.074,0xc4b299,T.slab,len*.58,.07)
+    }
+    top(.17,foot+.074,0xaf9f86,T.slab,len*.58)
+    ribbon(0,foot+.054,h,0x323632,T.iron,Math.round(len/.153))
   }else if(kind==='hedge'){
     const w=.276
     for(const sign of [-1,1])ribbon(w*sign,-.05,h,c0,T.hedge,len,h)
@@ -59,7 +67,7 @@ function section(tile,a,b,y,z,style,u,v,r){
   if(r()<.38)weeds(tile,add(lerp(a,b,r(.2,.8)),v,-.233),r,r(.27,.55),.78)
   const mid=middle(a,b)
   tile.shadows.push([mid,len*.83,kind==='hedge'?.95:.56,Math.atan2(u[1],u[0])])
-  tile.solid(a,b,Math.min(y,z)-.036,h+Math.abs(y-z)+.036,null,kind==='hedge'?.266:kind==='brick'||kind==='stone'?.14:.066)
+  tile.solid(a,b,Math.min(y,z)-.036,h+Math.abs(y-z)+.036,null,kind==='hedge'?.266:kind==='brick'||kind==='stone'||kind==='iron'?.14:.066)
   tile.solids.at(-1).garden=true
   tile.solids.at(-1).fence=h
 }
@@ -69,7 +77,7 @@ export function boundary(tile,plan,start,end,style,gate=false){
   const total=dist(start,end)
   if(total<.83)return
   const r=random(hash(plan.id+'/edge/'+start.join('/'),tile.seed))
-  const count=Math.ceil(total/2.47),u=unit(sub(end,start)),v=normal(u)
+  const count=Math.ceil(total/(style.kind==='iron'?3.32:2.47)),u=unit(sub(end,start)),v=normal(u)
   let connected=false
   for(let i=0;i<count;i++){
     const a=lerp(start,end,i/count),b=lerp(start,end,(i+1)/count)

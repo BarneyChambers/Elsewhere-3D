@@ -1,6 +1,7 @@
 import earcut from 'earcut'
 import {waterHeight,waterProfiles} from './basins.js'
-import {halfSpan,canopy,addCrowns,roofTone,survey} from './aerial.js'
+import {roofPlan,skyline} from './roofline.js'
+import {halfSpan,canopy,addCrowns,survey} from './aerial.js'
 import {centerBox,hash,roofHeight,dist2,centroid,clamp,mix,scale} from './geo.js'
 
 // The horizon uses a much coarser view of the same generator. Coordinates
@@ -105,7 +106,7 @@ export function panorama(land,origin,res=0){
   for(const f of fs){
     if(!f.tags.building||f.kind!=='area'||f.p.length<3)continue
     const p=centroid(f.p),d=dist2(p,origin)
-    const height=roofHeight(f.tags)
+    const height=Math.max(3.12,roofHeight(f.tags))
     if(res?d>1480**2:d>1180**2||d>746**2&&height<6.1)continue
     const base=elevation(p),h=base+height,c=side(f)
     const points=[],holes=[]
@@ -122,12 +123,13 @@ export function panorama(land,origin,res=0){
         indices.push(k,k+1,next,next,k+1,next+1)
       }
     }
-    const roof=pos.length/3
-    if(res){
-      const tone=roofTone(f)
-      for(let i=0;i<points.length;i+=2)vertex(points[i],h,points[i+1],tone,4)
+    const plan=roofPlan(f,p)
+    if(!plan.rise){
+      const roof=pos.length/3
+      if(res)for(let i=0;i<points.length;i+=2)vertex(points[i],h,points[i+1],plan.colour,4)
+      for(const i of earcut(points,holes))indices.push(res?roof+i:start+2*i)
     }
-    for(const i of earcut(points,holes))indices.push(res?roof+i:start+2*i)
+    if(plan.main||plan.rise)skyline(plan,h,origin,vertex,indices)
     buildings++
   }
   return {origin,res,sheet,span:halfSpan*2,treeCount:trees.length,position:Float32Array.from(pos),colour:Uint8Array.from(colour),

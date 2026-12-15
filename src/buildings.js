@@ -1,9 +1,11 @@
+import {civic,religious,roofPlan,straightWalls} from './roofline.js'
+import {archedLight,civicWall,landmarkRoof} from './landmarks.js'
 import {decoration,dressWindow,poster} from './frontage.js'
 import {domestic} from './plots.js'
 import {fitStairs,stairBarriers,wellOpening} from './stairs.js'
 import {planRoom,wallPanels} from './interior.js'
 import {T,faceNormal} from './mesh.js'
-import {add,dist,scale,at,unit,normal,sub,dot,area,centroid,rect,contains,inShape,clamp,segDist2,nearest,random,hash,middle,roofHeight,basis,dir,TAU} from './geo.js'
+import {add,dist,scale,at,unit,normal,sub,dot,area,centroid,rect,inShape,clamp,segDist2,nearest,random,hash,middle,roofHeight,basis,dir,TAU} from './geo.js'
 
 const trim=[0xeac697,0xb6c5af,0xe4dbbf,0x688080,0xceb793,0xe3ddc2]
 const shopColors=[0x8e241b,0x19555b,0x183b5a,0x7c3824,0x40613c,0xb0391c,0x1d3645]
@@ -16,7 +18,7 @@ const wallTypes={
   metal:[T.rust,[0x636968,0x8a8a83,0x586067]]
 }
 function profile(t,r){
-  const noble=t.historic||t.tourism==='museum'||t.building==='theatre'||t.office==='government'
+  const noble=civic(t)
   const industrial=['barn','industrial','hangar','warehouse','shed'].includes(t.building)
   const modern=t.aeroway==='terminal'||t.building==='hospital'
   const material=t['building:material']||(noble?'stone':industrial?'metal':modern?'concrete':r.pick(['brick','brick','brick','concrete','plaster']))
@@ -116,22 +118,20 @@ export function lootType(t){
   return 'home'
 }
 function roof(tile,f,y,center,u,w,r,style){
-  const m=tile.base, t=f.tags,ps=f.p,shape=t['roof:shape']||'flat',kind=t['roof:material']
-  const c=kind==='roof_tiles'?r.pick([0xd8824c,0xe5885b,0xc86832,0xa95d46]):r.pick([0x3f5b65,0x76493d,0x2c434c,0x6e6255,0x3c6866,0x76332a])
-  const tex=kind==='metal'?T.seam:kind==='roof_tiles'?T.clay:T.roof
-  if(shape==='flat'||f.holes?.length||style.industrial||!contains(center,ps)){
-    m.poly(ps,y,c,T.concrete,f.holes)
-    if(w>6&&r()<.65&&contains(center,ps)){
+  const m=tile.base,t=f.tags,kind=t['roof:material'],plan=roofPlan(f,center)
+  const {colour:c,rise}=plan
+  const tex=kind==='metal'||kind==='copper'?T.seam:kind==='roof_tiles'?T.clay:T.roof
+  if(!rise){
+    m.poly(f.p,y,c,kind==='copper'?T.seam:T.concrete,f.holes)
+    if(!plan.main&&w>6&&r()<.65&&inShape(center,f)){
       m.box(center,y,2.2,.8,1.65,0x757973,T.rust,u)
       m.box(center,y+.71,2.35,.16,1.7,0x494c48,T.metal,u)
     }
   }else{
-    const rise=clamp(w*.25,1.12,3.25)
-    if(ps.length===4&&['gabled','half-hipped','hipped'].includes(shape)){
-      const a=ps[0],b=ps[1],c0=ps[2],d=ps[3],v=unit(sub(b,a))
-      const span=dist(a,b),depth=dist(a,d)
-      const inset=shape==='gabled'?0:span*(shape==='hipped'?.25:.12)
-      const l=at(add(middle(a,d),v,inset),y+rise),h=at(add(middle(b,c0),v,-inset),y+rise)
+    for(const part of plan.parts||[plan]){
+      const [a,b,c0,d]=part.ps
+      const {span,depth,inset,rise,pyramid}=part
+      const l=at(part.left,y+rise),h=at(part.right,y+rise)
       const tw=tex===T.clay?3.69:3.18,th=tex===T.clay?2.81:2.56
       const slope=Math.hypot(rise,depth*.5)/th
       // Shorten the UVs on the ridge of a hip. Every course then keeps
@@ -142,51 +142,40 @@ function roof(tile,f,y,center,u,w,r,style){
         m.vertex(p,n,(span-inset)/tw,slope,tex,c);m.vertex(q,n,inset/tw,slope,tex,c)
         m.indices.push(i,i+1,i+2,i,i+2,i+3)
       }
-      facet(a,b,h,l);facet(c0,d,l,h)
+      if(pyramid){
+        m.tri(at(a,y),at(b,y),l,c,tex,span/tw,slope)
+        m.tri(at(c0,y),at(d,y),l,c,tex,span/tw,slope)
+      }else{facet(a,b,h,l);facet(c0,d,l,h)}
       const sh=inset?Math.hypot(rise,inset)/th:rise/2.55
       m.tri(at(d,y),at(a,y),l,inset?c:style.c,inset?tex:style.tex,depth/(inset?tw:2.55),sh)
       m.tri(at(b,y),at(c0,y),h,inset?c:style.c,inset?tex:style.tex,dist(b,c0)/(inset?tw:2.55),sh)
       for(const [p,q] of [[at(d,y),l],[at(a,y),l],[at(b,y),h],[at(c0,y),h]]){
         m.beam(p,q,inset?.081:.122,inset?scale(c,1.21):style.trim,inset?T.metal:T.wood,4)
       }
-      m.beam(l,h,.121,scale(c,1.24),T.metal,5)
+      if(!pyramid)m.beam(l,h,.121,scale(c,1.24),T.metal,5)
       if(!inset&&depth>4&&rise>1.35){
         for(const [side,side2] of [[a,d],[c0,b]]){
           const axis=unit(sub(side2,side)),p=middle(side,side2)
-          const out=unit(sub(p,center))
+          const out=unit(sub(p,middle(a,c0)))
           const base=y+rise*.27
           tile.near.panel(add(p,out,.064),axis,base,.941,.546,style.trim,T.wood)
           tile.near.panel(add(p,out,.075),axis,base+.07,.817,.406,0x434841,T.louver)
         }
       }
-    }else{
-      for(let i=0;i<ps.length;i++){
-        const a=ps[i],b=ps[(i+1)%ps.length]
-        m.tri(at(a,y),at(b,y),at(center,y+rise),c,tex,dist(a,b)/3,dist(a,center)/3)
-      }
     }
-    if(w>6&&r()<.74){
-      const p=add(center,u,w*.24)
+    if(!plan.main&&w>6&&r()<.74){
+      const p=add(middle(plan.ps[0],plan.ps[2]),plan.u,plan.span*.24)
       m.box(p,y-.2,.84,rise+.94,.68,0x845245,T.brick,u)
       m.box(p,y+rise+.62,.98,.19,.82,0x999586,T.concrete,u)
       for(let i=-1;i<=1;i+=2)m.pole(add(p,u,i*.19),y+rise+.79,.36,.14,0x835041,T.brick,7)
     }
   }
-  if(['church','temple','mosque'].includes(t.building)){
-    const rad=clamp(w*.17,1.8,4)
-    m.box(center,y-.2,rad*1.9,6,rad*1.9,0x99877b,T.brick,u)
-    m.pole(center,y+5.8,6,rad*1.6,0x41494b,T.roof,t.building==='church'?4:14,.06)
-    m.pole(center,y+11,.2+2,.07,0x322f2a,T.metal)
-    if(t.building==='church')m.box(center,y+12.4,1,.12,.11,0x322f2a,T.metal,u)
-  }
-  if(style.noble){
-    m.pole(center,y,3,4.1,0x727f75,T.metal,18,3.7)
-    for(let j=0;j<6;j++)m.pole(center,y+3+j*.65,.68,3.7*Math.sqrt(1-(j/6)**2),0x55716a,T.metal,16,3.7*Math.sqrt(1-((j+1)/6)**2))
-    m.pole(center,y+6.5,3,.075,0xcdac68,T.metal,5)
-  }
+  landmarkRoof(tile,f,plan.main,y)
 }
 export function building(tile,f){
-  const ps=f.p,t=f.tags
+  const t=f.tags,church=religious(t)
+  if(church||civic(t))f={...f,p:straightWalls(f.p)}
+  const ps=f.p
   if(ps.length<3)return
   const center=centroid(ps)
   if(!tile.owns(center))return
@@ -199,28 +188,33 @@ export function building(tile,f){
   const y=tile.relief.floor(f,tile.ids,tile.profiles)+.085,height=Math.max(3.12,roofHeight(t)),levels=clamp(+t['building:levels']||Math.floor(height/3.1),1,34)
   const top=y+height,dy=height/levels
   const m=tile.base,n=tile.near
+  if(church){style.c=0xa0917a;style.tex=T.brick;style.trim=0xb9ae92}
   const c=style.c,trimColor=style.trim,storeColor=r.pick(shopColors)
   const decor=decoration(f,tile.seed),home=!store&&domestic.has(t.building)
   const frame=style.noble?0xe4cfa3:home?decor.paint:trimColor
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
+  if(t.tourism==='museum'||t.building==='museum')room.hall='gallery'
+  else if(church)room.hall=['church','chapel','cathedral'].includes(t.building)?'nave':'hall'
   tile.rooms.push(room)
-  let lintel
+  let lintel,ceiling=2.92
   if(accessible){
     const a=add(e.p,e.u,-dw/2),b=add(e.p,e.u,dw/2)
     tile.doors.push({id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t})
     tile.solid(a,b,y,2.37,f.id)
     tile.solid(a,b,y+2.37,height-2.37)
     lintel=tile.solids.at(-1)
-    const s=room.stairs=fitStairs(f,e,y,levels,dy,tile.seed)
+    const s=room.stairs=fitStairs(f,e,y,levels,dy,tile.seed,room.hall)
     if(s){
+      ceiling=s.ceiling
       stairBarriers(tile,s)
       s.windows=Array.from({length:levels},()=>[])
       s.wall=e.wall
       s.out=e.out
     }
-    m.poly(ps,y,store?0x968d7d:0x806951,store?T.tiles:T.boards,f.holes)
-    m.poly(ps,y+2.92,0xbcb9af,T.ceiling,s?[...(f.holes||[]),wellOpening(s)]:f.holes)
+    const tiles=store||room.hall==='gallery'
+    m.poly(ps,y,tiles?0x968d7d:0x806951,tiles?T.tiles:T.boards,f.holes)
+    m.poly(ps,y+ceiling,0xbcb9af,T.ceiling,s?[...(f.holes||[]),wellOpening(s)]:f.holes)
     planRoom(tile,f,room,e)
   }
   const low=Math.min(y-.47,...ps.map(q=>tile.h(q)-.3))
@@ -245,7 +239,7 @@ export function building(tile,f){
         if(h-l<.01)return
         if(interior){
           m.wall(q(l),q(h),low,y-low,c,style.tex,(h-l)/2.55,(y-low)/2.55,l/2.55)
-          m.wall(q(l),q(h),y+2.92,upperBase-2.92,c,style.tex,(h-l)/2.55,(upperBase-2.92)/2.55,l/2.55,(y+2.92-low)/2.55)
+          m.wall(q(l),q(h),y+ceiling,upperBase-ceiling,c,style.tex,(h-l)/2.55,(upperBase-ceiling)/2.55,l/2.55,(y+ceiling-low)/2.55)
         }else m.wall(q(l),q(h),low,top-low,c,style.tex,(h-l)/2.55,(top-low)/2.55,l/2.55)
         m.wall(q(l,.024),q(h,.024),low,y-low+.39,0x68645c,T.concrete)
         tile.solid(q(l),q(h),low,top-low)
@@ -260,7 +254,7 @@ export function building(tile,f){
       let notice=false
       if(front){
         face(0,mid-dw/2);face(mid+dw/2,len)
-        m.wall(q(mid-dw/2),q(mid+dw/2),y+2.92,upperBase-2.92,c,style.tex,dw/2.55,(upperBase-2.92)/2.55,0,.01)
+        m.wall(q(mid-dw/2),q(mid+dw/2),y+ceiling,upperBase-ceiling,c,style.tex,dw/2.55,(upperBase-ceiling)/2.55,0,.01)
         m.wall(q(mid-dw/2),q(mid+dw/2),low,y-low,0x746d62,T.concrete)
         for(const s of [-1,1])m.box(q(mid+s*(dw/2+.073),.06),y,.16,2.52,.29,frame,T.concrete,u)
         cornice(m,q(mid,.06),u,y+2.37,dw+.39,.18,.36,frame,T.concrete)
@@ -268,7 +262,7 @@ export function building(tile,f){
         if(store){
           storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,storeColor)
         }else{
-          if(!home)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
+          if(!home&&!church&&!style.noble)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
           if(t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)
         }
         if(r()<.55&&mid>dw*.5+.85){
@@ -329,6 +323,7 @@ export function building(tile,f){
           if(level<3){
             n.box(q(x,.086),base-.099,w+.19,.105,.24,frame,T.slab,u,true)
             if(level===0||style.noble)n.box(q(x,.063),base+h,w+.15,.13,.17,frame,T.slab,u,true)
+            if(church)archedLight(n,q,x,base+h+.093,w,dy-h-.956)
             if(home)dressWindow(tile,decor,q,u,flip,x,dx,w,h,base,level,front,store,mid)
             if(level===0&&r()<(retail?.31:.19)){
               for(let j=0;j<r.int(2,5);j++){
@@ -378,7 +373,7 @@ export function building(tile,f){
         }
         wallPanels(interior,(l,h,base,top)=>{
           m.wall(q(l),q(h),y+base,top-base,c,style.tex,(h-l)/2.55,(top-base)/2.55,l/2.55,(y+base-low)/2.55)
-        })
+        },ceiling)
       }
       if(len>3.4&&r()<.73){
         n.pole(q(.24,.119),y-.3,height+.23,.066,0x434440,T.metal,7)
@@ -393,11 +388,7 @@ export function building(tile,f){
           n.panel(q(x+r(-.55,.55),.15+k*.01),u,top-d,size,d+.47,r.pick([0x7d8a46,0x424c2a,0x8e532c,0x4a562d]),T.ivy)
         }
       }
-      if(style.noble&&len>8)for(let j=1;j<len;j+=3.6){
-        const p=q(j,.5)
-        m.pole(p,y,Math.min(8,height),.37,0xcabb96,T.slab,10,.29)
-        for(const a of [y,y+Math.min(8,height)-.43])m.box(p,a,.99,.43,.99,0xcabb96,T.slab,u)
-      }
+      if((style.noble||church)&&ring===ps)civicWall(tile,f,{q,u,flip,y,top,len,cols,mid,front:front&&!store,dw,dy,church})
     }
   }
   roof(tile,f,top,center,e.u,e.w,r,style)

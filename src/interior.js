@@ -1,3 +1,4 @@
+import {arrangeHall,hallPiece,hallSizes} from './halls.js'
 import {poster} from './frontage.js'
 import {Batch,T} from './mesh.js'
 import {onStair,stairMesh,reserved,inWell} from './stairs.js'
@@ -8,6 +9,7 @@ import {add,sub,normal,dot,unit,dist,dist2,centroid,rect,area,inShape,basis,scal
 // interactions and wall openings cross the worker boundary. Expensive fittings
 // are built on approach, in a single batch per room.
 const sizes={
+  ...hallSizes,
   shelf:[1.62,.47,1.92],
   kitchen:[2.85,.73,1.04],table:[1.83,1.22,.8],
   bench:[2.46,.74,.91],fridge:[.81,.76,1.93],plant:[.48,.48,.72],
@@ -60,6 +62,7 @@ export function planRoom(tile,f,room,e){
     const a=ps[k],b=ps[(k+1)%ps.length],u=unit(sub(b,a))
     walls.push({a,u,inward:normal(u).map(n=>n*flip),len:dist(a,b),holes:[]})
   }
+  const threshold=room.hall?1.41:e.w>5.2?1.06:.84
   const shapeOK=(p,u,w,d)=>inShape(p,f)&&!reserved(room.stairs,p,u,w,d)&&rect(p,u,w,d).every(q=>inShape(q,f))
   const place=(type,p,u)=>{
     const [w,d,h]=sizes[type]
@@ -68,7 +71,7 @@ export function planRoom(tile,f,room,e){
     // Leave the threshold, the first three metres and a central aisle clear.
     for(const q of [door,add(door,e.out,-1.25),add(door,e.out,-2.48),room.center]){
       const [x,z]=local(q)
-      if(x<w*.5+.84&&z<d*.5+.93)return false
+      if(x<w*.5+threshold&&z<d*.5+threshold+.09)return false
     }
     for(const other of pieces){
       const [x,z]=local(other.p),r=other.w*.5,s=other.d*.5
@@ -110,49 +113,52 @@ export function planRoom(tile,f,room,e){
   const first=shelf?.p||(inShape(atDoor,f)?atDoor:room.center)
   tile.loot(id+'/shelf',first,floor+(shelf?1.37:.54),room.type,room.name,id)
   if(!shelf)room.satchel=first
-  for(let i=0;i<plan.length&&pieces.length<limit;i++)along(plan[i])
-  if(limit>6){
-    const cx=room.center,unitX=e.u
-    const type=room.store?'rack':'table'
-    for(const sign of [-1,1]){
-      const p=add(cx,unitX,sign*2.31)
-      const u=normal(unitX).map(v=>v*sign)
-      if(shapeOK(p,u,sizes[type][0]+1.7,sizes[type][1]+1.72))place(type,p,u)
-    }
-  }
-  // Add free-standing bays only after the legacy layout. Existing loot
-  // identifiers stay tied to the original furniture in returning games.
-  const space=Math.abs(area(ps))
-  if(space>=85){
-    const u=e.u,v=e.out.map(a=>-a)
-    const depth=Math.max(...ps.map(q=>dot(sub(q,door),v)))
-    const breadth=Math.max(...ps.map(q=>Math.abs(dot(sub(q,door),u))))
-    const pt=(x,z)=>add(add(door,u,x),v,z)
-    const cols=clamp(Math.floor((breadth-1.27)/3.26),1,7)
-    const rows=clamp(Math.floor((depth-2.12)/3.85),1,12)
-    const count=clamp(Math.round(space/(room.store?14:24)),2,40)
-    const limit=pieces.length+count
-    const cash=theme.includes('market')||theme.includes('clothing')
-    // Keep a broad route along the entrance axis with cross aisles.
-    for(let j=0;j<rows&&pieces.length<limit;j++){
-      const z=(j+.85)*(depth-.83)/(rows+.37)
-      for(let i=1;i<=cols&&pieces.length<limit;i++)for(const side of [-1,1]){
-        const x=i*side*(room.store?3.19:3.66)
-        const front=room.store&&j===0&&i===1
-        const type=front?(side===1?(cash?'till':'counter'):'plant'):style.pick(theme)
-        const axis=front?u.map(k=>k*-flip):v.map(k=>k*side*flip)
-        const p=pt(x,z),[w,d]=sizes[type]
-        if(!shapeOK(p,axis,w+1.52,d+1.76))continue
-        const ok=place(type,p,axis)
-        if(ok&&room.store&&type!=='plant')room.bays.push(p)
+  if(room.hall)arrangeHall(room,e,place,shapeOK,along,style)
+  else{
+    for(let i=0;i<plan.length&&pieces.length<limit;i++)along(plan[i])
+    if(limit>6){
+      const cx=room.center,unitX=e.u
+      const type=room.store?'rack':'table'
+      for(const sign of [-1,1]){
+        const p=add(cx,unitX,sign*2.31)
+        const u=normal(unitX).map(v=>v*sign)
+        if(shapeOK(p,u,sizes[type][0]+1.7,sizes[type][1]+1.72))place(type,p,u)
       }
     }
-    if(room.store||space>178){
-      // Overhead strips break up the ceiling and mark navigable aisles.
-      for(let j=0;j<rows;j+=2){
-        for(let i=-cols;i<=cols;i+=2){
-          const p=pt(i*3.19,(j+1.24)*(depth-.83)/(rows+.37))
-          if(dist2(p,room.center)>7&&shapeOK(p,u,3.45,1.14))room.lamps.push(p)
+    // Add free-standing bays only after the legacy layout. Existing loot
+    // identifiers stay tied to the original furniture in returning games.
+    const space=Math.abs(area(ps))
+    if(space>=85){
+      const u=e.u,v=e.out.map(a=>-a)
+      const depth=Math.max(...ps.map(q=>dot(sub(q,door),v)))
+      const breadth=Math.max(...ps.map(q=>Math.abs(dot(sub(q,door),u))))
+      const pt=(x,z)=>add(add(door,u,x),v,z)
+      const cols=clamp(Math.floor((breadth-1.27)/3.26),1,7)
+      const rows=clamp(Math.floor((depth-2.12)/3.85),1,12)
+      const count=clamp(Math.round(space/(room.store?14:24)),2,40)
+      const limit=pieces.length+count
+      const cash=theme.includes('market')||theme.includes('clothing')
+      // Keep a broad route along the entrance axis with cross aisles.
+      for(let j=0;j<rows&&pieces.length<limit;j++){
+        const z=(j+.85)*(depth-.83)/(rows+.37)
+        for(let i=1;i<=cols&&pieces.length<limit;i++)for(const side of [-1,1]){
+          const x=i*side*(room.store?3.19:3.66)
+          const front=room.store&&j===0&&i===1
+          const type=front?(side===1?(cash?'till':'counter'):'plant'):style.pick(theme)
+          const axis=front?u.map(k=>k*-flip):v.map(k=>k*side*flip)
+          const p=pt(x,z),[w,d]=sizes[type]
+          if(!shapeOK(p,axis,w+1.52,d+1.76))continue
+          const ok=place(type,p,axis)
+          if(ok&&room.store&&type!=='plant')room.bays.push(p)
+        }
+      }
+      if(room.store||space>178){
+        // Overhead strips break up the ceiling and mark navigable aisles.
+        for(let j=0;j<rows;j+=2){
+          for(let i=-cols;i<=cols;i+=2){
+            const p=pt(i*3.19,(j+1.24)*(depth-.83)/(rows+.37))
+            if(dist2(p,room.center)>7&&shapeOK(p,u,3.45,1.14))room.lamps.push(p)
+          }
         }
       }
     }
@@ -161,7 +167,9 @@ export function planRoom(tile,f,room,e){
   for(const piece of pieces){
     const {type,p,h}=piece,key=id+'/interior/'+i++
     if(piece===shelf)continue
-    if(type==='bed'){
+    if(type==='pew'){
+      tile.fixtures.push({id:key,p,y:floor+.503,floor,type:'seat',name:'Sit on pew',front:normal(piece.u),depth:piece.d,span:1.01,room:id})
+    }else if(type==='bed'){
       tile.fixtures.push({id:key,p,y:floor+h,type:'bed',name:'Sleep 4 hours'})
     }else if(type==='couch'||type==='sofa'||type==='armchair'){
       const arm=type==='armchair'
@@ -195,6 +203,7 @@ export function wallPanels(wall,emit,ceiling=2.92){
   if(wall.len-edge>.001)emit(edge,wall.len,0,ceiling)
 }
 function lining(m,room,r){
+  const ceiling=room.stairs?.ceiling||2.92
   const y=room.y,paint=r.pick([0xc3b99f,0xa4b2a8,0xc5baab,0xc7b299,0xc5c1af,0xa6adaa,0x92a9a2])
   const trim=r.pick([0x634c3b,0x534838,0xcdc3aa,0x776353]),drape=r.pick(cloth)
   for(const wall of room.walls){
@@ -207,8 +216,8 @@ function lining(m,room,r){
         panel(.01,.14,.102,trim,T.wood,2)
         if(t>.96&&room.store)panel(.88,.94,.101,0x456964,T.metal,1)
       }
-      if(t===2.92)panel(2.8,2.92,.11,trim,T.wood,2)
-    })
+      if(t===ceiling)panel(ceiling-.12,ceiling,.11,trim,T.wood,2)
+    },ceiling)
     for(const cut of wall.holes){
       const {x,w,h,b,door}=cut,L=x-w*.5,R=x+w*.5
       m.box(p(x,.057),y+b+h,w+.185,.099,.171,trim,T.wood,u,true)
@@ -217,7 +226,7 @@ function lining(m,room,r){
       m.box(p(x,.082),y+b-.078,w+.194,.085,.33,trim,T.wood,u,true)
       m.box(p(x,.046),y+b,.04,h,.061,trim,T.wood,u)
       m.box(p(x,.042),y+b+h*.61,w,.044,.061,trim,T.wood,u,true)
-      if(!room.store&&r()<.64){
+      if(!room.store&&!room.hall&&r()<.64){
         m.beam(at(p(L-.18,.204),y+b+h+.14),at(p(R+.18,.204),y+b+h+.14),.021,0x534334,T.metal,6)
         for(const s of [-1,1]){
           const width=r(.13,.35)*w,lo=s>0?R-width+.09:L-.09
@@ -260,6 +269,7 @@ function fitting(m,f,y,r,kind,store){
   }
   // Furniture contact shadows are baked into the same small room batch.
   m.flat(f.p,u,y+.006,w+.48,d+.48,store?0x968d7d:0x806951,store?T.shopShadow:T.shadow)
+  if(hallSizes[type]){hallPiece(m,f,y);return}
   if(type==='plant'){pot(0,0,0,1.13);return}
   if(f.model){
     if(type==='bookcase'||type==='industrial'){
@@ -364,7 +374,7 @@ export function upperRoom(base,level){
   const id=base.id+'/level/'+level
   const shop=base.store&&['medical','library','tools'].includes(base.type)
   const p=onStair(s,-.955,0),out=s.u
-  const room={...base,id,level,y,store:shop,name:base.name+' · Floor '+(level+1),door:p,
+  const room={...base,runner:null,id,level,y,store:shop,name:base.name+' · Floor '+(level+1),door:p,
     type:shop?base.type:'home',business:shop?base.business:'apartment',satchel:null,
     fixtures:[],containers:[],solids:[]}
   const tile={seed:s.seed,fixtures:room.fixtures,
@@ -383,23 +393,29 @@ export function roomBatch(room){
   if(room.stairs)stairMesh(m,room)
   lining(m,room,r)
   const light=room.center,y=room.y
-  m.pole(light,y+2.52,.39,.013,0x332d29,T.metal,6)
+  const excess=(room.stairs?.ceiling||2.92)-2.92
+  m.pole(light,y+2.52,.39+excess,.013,0x332d29,T.metal,6)
   m.pole(light,y+2.417,.172,.24,0x795b37,T.metal,14,.082)
   m.pole(light,y+2.412,.015,.223,0xffcf79,T.light,14)
   for(const [i,p] of room.lamps.entries()){
     const u=room.u,pt=basis(p,u)
     m.box(p,y+2.719,2.34,.081,.343,0x444542,T.metal,u,true)
     for(const side of [-1,1]){
-      m.pole(pt(.94*side,0),y+2.789,.133,.017,0x393939,T.metal)
+      m.pole(pt(.94*side,0),y+2.789,.133+excess,.017,0x393939,T.metal)
       m.box(pt(0,side*.077),y+2.678,2.18,.055,.079,i%3?0xffe7b4:0x959a92,i%3?T.light:T.metal,u,true)
     }
     m.beam(at(pt(-1.56,0),y+2.89),at(pt(1.56,0),y+2.89),.041,0x515453,T.metal)
   }
-  if(!room.store&&!reserved(room.stairs,light,room.u,2.38,3.12)&&rect(light,room.u,2.38,3.12).every(p=>inShape(p,room))){
+  if(room.runner){
+    const {p,u,length}=room.runner
+    m.flat(p,u,y+.012,1.653,length,0xae8b4e,T.cloth)
+    m.flat(p,u,y+.014,1.57,length-.074,0x772b24,T.plaid,2,length*.7)
+  }
+  if(!room.store&&!room.hall&&!reserved(room.stairs,light,room.u,2.38,3.12)&&rect(light,room.u,2.38,3.12).every(p=>inShape(p,room))){
     m.flat(light,room.u,y+.012,2.34,3.08,0x574035,T.cloth)
     m.flat(light,room.u,y+.014,2.21,2.97,r.pick(cloth),T.plaid,3,4)
   }
-  for(const f of room.fittings)fitting(m,f,y,r,room.type,room.store)
+  for(const f of room.fittings)fitting(m,f,y,r,room.type,room.store||room.hall==='gallery')
   if(room.satchel)m.box(room.satchel,y+.025,.38,.28,.26,0x716245,T.cloth,room.u)
   for(let j=0;j<11+room.bays.length*2;j++){
     const p=add(j<11?light:room.bays[(j-11)>>1],[r(-3.7,3.7),r(-2.71,2.71)])

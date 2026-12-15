@@ -1,4 +1,4 @@
-import {guardRails,kerbs,travellers,roadSign,wreckModel} from './roadside.js'
+import {roadSpace,guardRails,kerbs,travellers,roadSign,wreckModel} from './roadside.js'
 import {poster} from './frontage.js'
 import { T } from './mesh.js'
 import { tree,bush,weeds,rock } from './flora.js'
@@ -147,6 +147,10 @@ function clear(tile,p,r=0,path=false){
   }
   return true
 }
+// Three equal rectangles cover the collision hull. A circle reaching
+// the corners of each third includes the .055 m shell used by Space.
+const third=4.41/3,parkingRadius=Math.hypot(third/2,1.87/2)+.055
+const probes=[-third,0,third]
 function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
   const t=f.tags,w=width(t),id=f.id+'/'+k
   const q=basis(a,u),n=tile.near
@@ -170,16 +174,26 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       if(occupied<.26)return
       const d=r()<.83?r(-.102,.102):r(-.7,.7)
       const ax=dir(Math.atan2(u[1],u[0])+d+(side===1?Math.PI:0))
-      if(!rect(p,ax,4.7,2.1).every(p=>clear(tile,p)))return
       const drive=r()<.115
       if(!drive&&rural&&occupied<.76)return
-      placeCar(tile,p,ax,ref,r,drive,wreckModel(id,j,tile.seed))
-      if(!drive)travellers(tile,f,q,x,side,u,ref)
+      // A parked car spans several metres. Keep its end caps and the
+      // centre clear of crossings, path mouths and other roads. Try
+      // nearby stations in the same pitch to preserve the car and loot ID.
+      const gap=roadSpace(tile)
+      for(const step of [0,3.13,-3.13,5.91,-5.91]){
+        const spot=add(p,u,step)
+        if(!tile.owns(spot)||x+step<3.76||x+step>len-3.76)continue
+        if(!probes.every(d=>gap(add(spot,ax,d),parkingRadius,f.id,k)))continue
+        if(!rect(spot,ax,4.7,2.1).every(q=>clear(tile,q)))continue
+        placeCar(tile,spot,ax,ref,r,drive,wreckModel(id,j,tile.seed))
+        if(!drive)travellers(tile,f,q,x+step,side,u,ref)
+        break
+      }
     })
     if(!rural)each(14,4,(x,r,ref)=>{
       const side=r()<.5?-1:1,ax=side===1?u:[-u[0],-u[1]]
       const p=q(x,side*(w/2+r(.78,1.71)))
-      if(!tile.owns(p)||!clear(tile,p,.18,true))return
+      if(!tile.owns(p)||!clear(tile,p,.18,true)||!roadSpace(tile)(p,.64,f.id,k))return
       const a=r()
       if(a<.19)bin(tile,p,ax,ref,r)
       else if(a<.34){

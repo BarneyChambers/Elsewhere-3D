@@ -41,10 +41,11 @@ function fits(s,f,e){
   }
   return true
 }
-export function fitStairs(f,e,y,levels,rise,seed){
-  if(!Number.isInteger(levels)||levels<2||rise<2.98||rise>4.28||Math.abs(area(f.p))<39)return null
+export function fitStairs(f,e,y,levels,rise,seed,hall=null){
+  if(!Number.isInteger(levels)||levels<2||rise<2.98||rise>(hall?8.2:4.28)||Math.abs(area(f.p))<39)return null
   const steps=Math.ceil(rise/.387)
-  const s={id:f.id,y,levels,rise,seed,steps,half:1.383,run:steps*.263}
+  const ceiling=hall?Math.max(2.92,rise-.265):2.92
+  const s={id:f.id,y,levels,rise,seed,steps,ceiling,half:1.383,run:steps*.263}
   s.length=s.run+1.42
   const offer=(p,u)=>{
     s.p=p;s.u=u;s.v=normal(u)
@@ -54,7 +55,9 @@ export function fitStairs(f,e,y,levels,rise,seed){
   const depth=Math.max(...f.p.map(p=>dot(sub(p,e.p),u)))
   const far=depth-s.length-.343
   // Keep the first flight in line with the entrance when the shape permits.
-  for(const lateral of [-.692,.692,-2.413,2.413,0]){
+  const offsets=[-.692,.692,-2.413,2.413,0]
+  if(hall&&e.w>17)offsets.unshift(.37*e.w,-.37*e.w)
+  for(const lateral of offsets){
     for(const x of [far,Math.min(far,4.416),2.889]){
       if(x>2.3&&offer(add(add(e.p,u,x),v,lateral),u))return s
     }
@@ -97,7 +100,11 @@ export function stairHeight(s,p,ref,stepped=false){
   let t=Math.min(x/s.run,1)
   if(stepped)t=Math.min(s.steps,Math.floor(t*s.steps)+(z>=0?1:0))/s.steps
   const fraction=z>=0?t*.5:1-t*.5
-  const start=clamp(Math.round(((ref??s.y)-s.y)/s.rise-fraction),0,s.levels-2)
+  // At a half-landing the two adjacent flights are equally far from
+  // a whole-floor reference. Resolve the tie by side, independently of
+  // rounding after subtracting the world altitude.
+  const target=((ref??s.y)-s.y)/s.rise-fraction
+  const start=clamp(Math.round(target+(z>=0?1:-1)*1e-9),0,s.levels-2)
   return s.y+(start+fraction)*s.rise
 }
 // A ceiling changes height at the lip of the opening. Constraining the
@@ -105,14 +112,14 @@ export function stairHeight(s,p,ref,stepped=false){
 export function stairCamera(s,p,y,q,dy,ref,limit=1){
   if(!s||!inWell(s,p,2.19))return limit
   const n=Math.max(5,Math.ceil(dist(p,q)*limit/.089))
-  const top=s.y+s.rise*(s.levels-1)+2.92
+  const ceiling=s.ceiling||2.92,top=s.y+s.rise*(s.levels-1)+ceiling
   let h=ref,t=0
   for(let i=1;i<=n;i++){
     const k=i*limit/n
     const a=[p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k]
     const inside=inWell(s,a)
     h=stairHeight(s,a,h)
-    const lens=y+k*dy,roof=inside?Math.min(top,h+s.rise-.239):h+2.92
+    const lens=y+k*dy,roof=inside?Math.min(top,h+s.rise-.239):h+ceiling
     if(lens>roof-.163||lens<h+.236)return Math.max(.02,t)
     t=k
   }
@@ -124,21 +131,22 @@ export function stairMesh(m,room){
   const iron=0x323a39,rail=0x594330,edge=0xbd9a61
   const p=(x,z)=>onStair(s,x,z),pt=(x,z,h)=>at(p(x,z),y+h)
   const wall=(x,z,X,Z,h,c)=>m.wall(p(x,z),p(X,Z),y,h,c,T.paperwall)
-  const W=s.half,L=s.length,R=s.run
+  const W=s.half,L=s.length,R=s.run,ceiling=s.ceiling||2.92
   for(const side of [-W,W]){
     wall(0,side,L,side,s.rise,paint)
     m.wall(p(0,side-.006*Math.sign(side)),p(L,side-.006*Math.sign(side)),y,.802,0x526662,T.wood)
   }
   wall(L,-W,L,W,s.rise,paint)
   if(!level)wall(0,-W,0,0,s.rise-.32,0x59635d)
-  if(top)wall(0,0,0,W,2.915,paint)
+  if(top)wall(0,0,0,W,ceiling-.005,paint)
   if(level){
-    m.poly(room.p,y,room.store?0x968d7d:0x806951,room.store?T.tiles:T.boards,[...(room.holes||[]),wellOpening(s)])
-    m.poly(room.p,y+2.92,0xc7c5b9,T.ceiling,[...(room.holes||[]),...(top?[]:[wellOpening(s)])])
-    if(top)m.flat(p(L/2,0),s.u,y+2.913,L,2*W,paint,T.ceiling)
+    const tiles=room.store||room.hall==='gallery'
+    m.poly(room.p,y,tiles?0x968d7d:0x806951,tiles?T.tiles:T.boards,[...(room.holes||[]),wellOpening(s)])
+    m.poly(room.p,y+ceiling,0xc7c5b9,T.ceiling,[...(room.holes||[]),...(top?[]:[wellOpening(s)])])
+    if(top)m.flat(p(L/2,0),s.u,y+ceiling-.007,L,2*W,paint,T.ceiling)
     for(let i=0;i<4;i++){
       const hole=wellOpening(s)
-      m.wall(hole[i],hole[(i+1)%4],y+2.92-s.rise,s.rise-2.92,iron,T.concrete)
+      m.wall(hole[i],hole[(i+1)%4],y+ceiling-s.rise,s.rise-ceiling,iron,T.concrete)
     }
   }
   if(top)return
