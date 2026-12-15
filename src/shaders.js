@@ -1,4 +1,5 @@
 import {deformFace,facialDetail,jacketMask} from './expression.js'
+import {signalGlass} from './signals.js'
 import {grimeFinish} from './road-dirt.js'
 import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish,tradePaint} from './vehicle-finish.js'
 import {dashFragment} from './fascia.js'
@@ -1071,6 +1072,7 @@ void main(){
    albedo*=.7+.64*tex(2,st*.41).r;
    shine=.055;
  }else if(m==29){albedo*=.28;}
+ ${signalGlass}
  else if(m==30){emissive=.4+.96*smoothstep(.23,.5,sin(time*3.6));}
  else if(m==31){shine=.45;spec=.38;}
  else if(m==62){

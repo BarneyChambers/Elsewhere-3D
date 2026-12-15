@@ -1,3 +1,4 @@
+import {signalHead} from './signals.js'
 import {socket} from './lamp-impact.js'
 import {roadSpace,guardRails,kerbs,travellers,roadSign,wreckModel} from './roadside.js'
 import {poster} from './frontage.js'
@@ -29,8 +30,9 @@ export function lamp(tile,p,u,id,signal=false){
   n.pole(p,y+socket,.77-socket,.168,metal,T.metal,8,.133)
   for(const z of [.72,.88,h-.2])n.pole(p,y+z,.068,.153,metal,T.metal,8)
   if(signal){
-    m.box(p,y+2.41,.48,1.28,.29,0x252a28,T.metal,u,true)
-    for(let i=0;i<3;i++)m.beam(at(add(p,normal(u),-.16),y+3.43-i*.37),at(add(p,normal(u),-.22),y+3.43-i*.37),.143,i===0?0xe53c24:0x22261e,i===0?T.red:T.solid,9,.14,true)
+    signalHead(tile,p,u,y,signal.timing)
+    tile.solid(p,p,y,h,null,.16)
+    tile.solids.at(-1).lamp={base,n:m.n-base,near,m:n.n-near,u,signal:id}
     return
   }
   const end=add(p,u,1.21)

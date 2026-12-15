@@ -2,6 +2,7 @@ import earcut from 'earcut'
 import {at,add,normal,dist,sub,unit,scale,rect,clamp,TAU} from './geo.js'
 
 export const T = Object.freeze({
+  signal:90,
   brick:0,tarmac:1,concrete:2,paving:3,gravel:4,rust:5,wood:6,roof:7,bark:8,cloth:9,grass:10,road:11,slab:12,plaster:13,
   leaf:14,pane:15,weeds:16,ivy:17,litter:18,paper:19,knit:20,plaid:21,door:22,store:23,grime:24,
   solid:25,glass:26,light:27,metal:28,dark:29,red:30,water:31,mark:32,sign:33,clothDark:34,asphalt:35,homeGlass:38,marketGlass:39,paperwall:40,shadow:41,boards:42,tiles:43,shopShadow:44,ceiling:45,plate:47,tail:48,headlamp:49,stone:50,

@@ -103,7 +103,7 @@ function deform(buf,start,count,backup,px,py,pz,u,c,s,c2,s2){
       ar[k+n+1]=dy*c-proj*s+(n?0:py)
       ar[k+n+2]=rz+z*shift+(n?0:pz)
     }
-    if(a[j+8]===T.light){ar[k+8]=T.metal;ar[k+9]=0x484238}
+    if(a[j+8]===T.light||a[j+8]===T.signal){ar[k+8]=T.metal;ar[k+9]=0x484238}
   }
   buf.addUpdateRange(first,len)
   buf.needsUpdate=true
