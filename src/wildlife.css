@@ -1,0 +1,55 @@
+/* Field plates sit alongside the survivor's own dated prints. */
+#panel .wildSheet{width:min(1060px,93vw);padding:clamp(17px,2.8vh,32px) clamp(22px,2.6vw,40px)}
+.wildSheet header{margin-bottom:10px}
+.wildSheet .tabs{margin-bottom:17px}
+.naturalist{display:grid;grid-template-columns:minmax(229px,31%) minmax(0,1fr);gap:clamp(16px,2.3vw,28px)}
+.wildArt{display:block;aspect-ratio:1;width:100%;background:var(--wildlife) no-repeat;background-size:400% 300%}
+.plate{background:linear-gradient(113deg,#f4daa6,#fff1d1 70%,#edc889);color:#2a241f;padding:10px;box-shadow:0 4px 14px #01050988;align-self:start;overflow:hidden}
+.plate>div,.specimen{overflow:hidden}
+.plate .wildArt,.specimen .wildArt{transform:scale(1.015)}
+.naturalist small,.wildHelp b,.specimen span{font:18px/1.07 var(--credit);letter-spacing:.04em}
+.plate small{display:block;margin:14px 7px 0;color:#9e381f}
+.plate h3{font:clamp(18px,2vw,25px)/1.1 var(--display);margin:4px 7px 8px;color:#14252c;text-transform:uppercase}
+.plate p{font:500 clamp(15px,1.32vw,18px)/1.21 Barlow,sans-serif;color:#2a261d;margin:0 7px 8px}
+.speciesCards{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.specimen{display:block;position:relative;background:#153743;padding:3px;box-shadow:0 0 0 1px #deb56f66}
+.specimen span{display:block;text-align:center;font-size:clamp(14px,1.34vw,18px);padding:7px 0 4px;white-space:nowrap}
+.specimen .wildArt{filter:saturate(.65) brightness(.82);transition:filter .2s}
+.specimen:is(:hover,.seen,[aria-pressed=true]) .wildArt{filter:none}
+.specimen:is(:hover,[aria-pressed=true]){background:#ffca6b;color:#142637;box-shadow:0 0 0 1px #ffcc6b}
+.specimen b{position:absolute;display:grid;place-items:center;right:3px;top:3px;width:24px;height:24px;color:#0a2833;background:#ffcd72}
+.wildNote,.wildHelp,.wildHelp>div{display:flex;align-items:center;gap:13px}
+.wildNote{min-height:87px;margin:18px 0 14px;padding:10px 14px;background:#06171e91;border-left:3px solid var(--warm)}
+.wildNote small,.wildHelp b{display:block;color:var(--warm)}
+.wildNote strong{display:block;font-size:21px;line-height:1.15;overflow-wrap:anywhere}
+.wildNote span,.wildHelp p{font-size:16px;color:#cdcfbf;line-height:1.13}
+.wildNote .button{margin-left:auto;flex:none}
+.wildPrint{padding:3px;background:var(--paper);transform:rotate(-3deg)}
+.wildPrint img{display:block;width:108px;height:62px;object-fit:cover}
+.wildHelp>div{flex:1;gap:10px}
+.wildHelp .wildArt{width:clamp(42px,5.2vw,64px);flex-shrink:0;box-shadow:0 0 0 1px var(--line)}
+.wildHelp p{margin:0}
+.wildHelp b{margin-bottom:4px}
+@media(max-height:760px) and (min-width:921px){
+ #panel .wildSheet{width:min(960px,93vw)}
+ .wildSheet h2{font-size:40px}
+ .plate{padding:8px}
+ .plate small{margin-top:10px}
+ .plate h3{font-size:21px}
+ .wildNote{margin:12px 0;min-height:76px}
+}
+@media(max-width:870px){
+ .naturalist{grid-template-columns:1fr;gap:15px}
+ .plate>div{width:min(29%,155px);float:left;margin-right:15px}
+ .plate{padding:7px}
+ .plate small{margin-top:3px}
+ .speciesCards{gap:6px}
+ .wildHelp{align-items:flex-start}
+}
+@media(max-width:590px){
+ .speciesCards{grid-template-columns:repeat(3,1fr)}
+ .wildHelp,.wildNote{flex-wrap:wrap}
+ .wildHelp>div{min-width:185px}
+ .wildHelp .wildArt{display:none}
+ .wildNote .button{margin-left:0}
+}

@@ -101,7 +101,8 @@ export class Mixer{
       try{decoder=new OfflineAudioContext(1,1,assets.index.rate)}catch{}
     }
     this.decoder=decoder
-    this.ready=Promise.all(['action','place'].map(id=>this.load(id,decoder)))
+    const banks=assets.wildlife?['action','place','wildlife']:['action','place']
+    this.ready=Promise.all(banks.map(id=>this.load(id,decoder)))
   }
   prepareEngine(){
     if(this.assets.engines&&!this.disposed)this.engines??=this.load('engines',this.decoder)

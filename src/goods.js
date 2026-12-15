@@ -2,7 +2,7 @@
 // Found papers are transcribed at pickup so the location survives a trade.
 export const goods=[
   ['camera','Rangefinder camera',.53,'camera',14,'Keep a print from Photo mode in the journal and revisit the spot later.','Frame photo'],
-  ['binoculars','Field glasses',.61,'compass',12,'Survey the area from a safe distance. Adjust zoom with the wheel.','Look'],
+  ['binoculars','Field glasses',.61,'compass',12,'Shift + B to look. Zoom with the wheel. E marks places and records wildlife in your journal.','Look'],
   ['diary','Pocket diary',.18,'journal',4,'Names and addresses in a stranger’s hand. A copy stays in your journal.','Read'],
   ['postcard','Picture postcard',.01,'map',2,'A message from before the roads closed. Keep the address in your journal.','Read'],
   ['letter','Sealed letter',.02,'book',2,'Folded twice, sealed with red wax. There may be a place to look for supplies.','Read'],

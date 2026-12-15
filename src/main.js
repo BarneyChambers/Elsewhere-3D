@@ -17,6 +17,7 @@ import {Fitting} from './fitting.js'
 import {deckCommand} from './recordings.js'
 import {turnDeck,tuneDeck} from './tapes-panel.js'
 import {alarmSetting,journalPoint} from './finds.js'
+import {animalPin} from './observations.js'
 import {zoomGlasses,lookThrough,markView} from './optics.js'
 import {countersNearby,exchange} from './trade.js'
 import {Photo} from './photo.js'
@@ -376,7 +377,7 @@ class App{
     $('hud').hidden=true
     if(id==='photo'){
       $('panel').hidden=true;update('messages','')
-      this.photo=new Photo(this.game,this.view,data?.telephoto)
+      this.photo=new Photo(this.game,this.view,data?.telephoto,data?.fieldLens)
       return
     }
     if(id==='atlas'){
@@ -482,6 +483,10 @@ class App{
       if(exchange(g,k,cmd==='sell'))this.save()
       else this.audio.play('deny')
       panel(this)
+    }
+    else if(cmd==='wildMap'){
+      const p=animalPin(g,k)
+      if(p){g.marker=p;g.route=null;this.show('map')}
     }
     else if(cmd==='journalMap'){
       const p=journalPoint(g,k)
@@ -740,6 +745,7 @@ class App{
       if(e.repeat)return
       if(g.glasses){
         if(key==='KeyE'){markView(g);return}
+        if(key==='KeyK'&&!g.benchmark){this.show('photo',{fieldLens:g.glasses});return}
         if(key==='Equal'||key==='Minus'){zoomGlasses(g,key==='Equal'?1:-1);return}
         if(key.startsWith('Arrow')||key==='KeyH'||key==='KeyP'||key==='ShiftLeft'||key==='ShiftRight'){
           if(key!=='KeyH'&&key!=='KeyP')return

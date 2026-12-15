@@ -1,6 +1,7 @@
 import {salvageWheel,studyHandbook} from './motor-service.js'
 import {recording,deckCommand} from './recordings.js'
 import {hash,random,dist2,pad2} from './geo.js'
+import {noteAnimal} from './observations.js'
 import {lookThrough} from './optics.js'
 import {roomFor} from './packing.js'
 import {items,change} from './items.js'
@@ -242,10 +243,11 @@ export const printLimit=12
 export function validPrint(jpeg){
   return typeof jpeg==='string'&&jpeg.length>60&&jpeg.length<=28000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/u.test(jpeg)
 }
-export function keepPrint(g,jpeg,scene=g){
+export function keepPrint(g,jpeg,scene=g,seen=null){
   if(!g.bag.camera||g.prints.length>=printLimit||!validPrint(jpeg))return false
   const p=g.flight?.p||g.p
-  g.prints.push({...stamp(g,p),jpeg,time:scene.date,weather:scene.weather,day:scene.day})
+  if(seen)noteAnimal(g,seen,true)
+  g.prints.push({...stamp(g,p),jpeg,time:scene.date,weather:scene.weather,day:scene.day,...(seen&&{subject:seen.a.kind})})
   g.sound('shutter');g.onSave()
   return true
 }

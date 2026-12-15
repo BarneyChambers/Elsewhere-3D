@@ -60,6 +60,8 @@ const interfaceCues={
   deny:['deny',.192,7,.161,1,.032],moveItem:['drop',.145,6,.076,1.23,.079]
 }
 const world={
+  crow:['crow',.279,3,2.9,.986,.107],bleat:['bleat',.368,3,3,.948,.089],
+  moo:['low',.433,3,5,.993,.077],oink:['oink',.311,3,.77,1,.119],
   bird:['bird',.116,1,1,.932,.129],wood:['wood',.086,1,1,.811,.142],
   answer:['answer',.091,1,1,.976,.137],wings:['wings',.154,3,3,.972,.108],
   waterbird:['waterbird',.121,1,8,.947,.075],reeds:['reeds',.081,1,1,.893,.083],

@@ -1,3 +1,4 @@
+import {wildlifePanel} from './wildlife-panel.js'
 import {cars} from './car-models.js'
 import {gearStrip,wreckStrip,conditionTag} from './motor-dash.js'
 import {motorPanel} from './motor-panel.js'
@@ -56,11 +57,12 @@ export function settingsContent(s){
 }
 function journal(app,g){
   const obj=g.objective(),group=app.group||'Condition'
-  const tabs=groupTabs(group,['Condition','Skills',...(g.partner?['Crew']:[]),'Finds','Shops','Cars','Tapes','Album','Log','Statistics'])
+  const tabs=groupTabs(group,['Condition','Skills',...(g.partner?['Crew']:[]),'Finds','Shops','Cars','Tapes','Wildlife','Album','Log','Statistics'])
   if(group==='Finds')return tabs+findsPanel(g,app.data)
   if(group==='Shops')return tabs+directoryPanel(app,g)
   if(group==='Cars')return tabs+motorPanel(app,g)
   if(group==='Tapes')return tabs+deckPanel(app,g)
+  if(group==='Wildlife')return tabs+wildlifePanel(app,g)
   if(group==='Album')return tabs+album(g,app.selected)
   let html
   if(group==='Condition'){
@@ -146,8 +148,9 @@ export function panel(app){
       break
     case 'credits':
       title='Credits'
-      body=`<p>Elsewhere 3D runs on Barney Chambers’ Elsewhere atlas. Three.js draws the world. Earcut triangulates building footprints. Character models by Grab3D use motion from Quaternius’ Universal Animation Libraries and Kay Lousberg’s KayKit Character Animations. Vehicles, equipment and furniture by Mint.</p>${hr}
+      body=`<p>Elsewhere 3D runs on Barney Chambers’ Elsewhere atlas. Three.js draws the world. Earcut triangulates building footprints. Character models by Grab3D use motion from Quaternius’ Universal Animation Libraries and Kay Lousberg’s KayKit Character Animations. Vehicles, equipment and furniture by Mint. Animated animals by Tevy.</p>${hr}
         <p>Surface textures from Poly Haven. Title painting, posters, inventory illustrations and selected surfaces created with OpenAI image generation. Type set in Alfa Slab One, Bebas Neue, Special Elite, Anton, Barlow Condensed and IBM Plex Mono.</p>
+        ${hr}<p>Animal calls by Oona Räisänen, mikewest, AntumDeluge and JarredGibb. <a href="https://commons.wikimedia.org/wiki/File:Domestic_pig_grunting.webm" target="_blank" rel="noopener">Domestic pig grunting</a> by NatalieMaynor, trimmed, filtered and levelled under <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>. Music uses Versilian Studios samples.</p>
         ${actions(button('guide','Back to field guide','back'))}`;break
     case 'contact':
       title=g.partner.name;tag=profile(g.partner).trade+'  /  '+(g.partner.joined?'Companion':'88.4 FM')
@@ -183,6 +186,10 @@ export function panel(app){
     case 'journal':{
       title='Survivor journal';body=journal(app,g)
       size=['Finds','Album','Shops'].includes(app.group)?'wide':'medium'
+      if(app.group==='Wildlife'){
+        title='Field guide';tag='Survivor journal   /   '+Object.keys(g.sightings).length+' of 10 seen'
+        size='wide wildSheet'
+      }
       if(app.group==='Cars'){
         title='Motor book';tag='Survivor journal   /   '+app.motorCount+' of 10 models driven'
         size='wide motorSheet'

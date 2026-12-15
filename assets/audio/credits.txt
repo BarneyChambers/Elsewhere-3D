@@ -1,5 +1,5 @@
 Elsewhere 3D · Sound recordings and effects
-Source recordings made available under CC0 1.0 by their creators.
+The main action and environment banks use CC0 1.0 recordings. See Wildlife below for additional licences.
 https://creativecommons.org/publicdomain/zero/1.0/
 Edited, layered and mixed for Elsewhere 3D. Original instruments, music and additional sound design by the project.
 
@@ -79,3 +79,16 @@ https://versilian-studios.com/vcsl/
 VSCO 2 Community Edition · Versilian Studios and contributors
 https://github.com/sgossner/VSCO-2-CE
 Sources and arrangements are in tools/audio/instruments.json and tools/audio/tapes.py.
+
+Wildlife
+These recordings have been trimmed, filtered, levelled, converted to mono
+and encoded as MP3. Each source retains its own license.
+Corvus cornix · Oona Räisänen (Mysid) · Public domain
+https://commons.wikimedia.org/wiki/File:Corvus_cornix.ogg
+Sheep Baa · mikewest, edited by AntumDeluge · CC0
+https://opengameart.org/content/sheep-baa
+Cow - Moo (distant) - 96kHz.wav · JarredGibb · CC0
+https://freesound.org/people/JarredGibb/sounds/233145/
+Domestic pig grunting · NatalieMaynor · Creative Commons Attribution 2.0 Generic
+https://commons.wikimedia.org/wiki/File:Domestic_pig_grunting.webm
+https://creativecommons.org/licenses/by/2.0/

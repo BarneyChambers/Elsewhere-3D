@@ -11,6 +11,7 @@ import {recoil} from './field-motion.js'
 import {Impact,contactKick} from './impact.js'
 import {companionPose} from './partner.js'
 import {Survivor,outfits} from './survivor.js'
+import {WildlifeView} from './wildlife-view.js'
 import {Crowd} from './crowd.js'
 import {loadTextures,noiseTexture,makeLabels} from './textures.js'
 import {GRID,SIZE,HALF,TAU,tile,at,add,sub,unit,dist,dist2,clamp,facing,heading,right,turn,random,hash,lerp,mix,decay,dir,normal,segDist2} from './geo.js'
@@ -162,6 +163,17 @@ export class View {
     this.splinters=new Splinters(this.scene)
     this.plumes=new Plumes(this)
     this.depthMat=new THREE.ShaderMaterial({vertexShader:GLSL.vertex,fragmentShader:GLSL.shadowFragment,uniforms:this.uniforms,side:THREE.DoubleSide,colorWrite:false})
+    // The shared depth pass normally uses the crowd palette. Wildlife
+    // carries a smaller species-specific palette and the same vertex rig.
+    const depth=this.depthMat
+    depth.uniforms={...depth.uniforms,poses:U(null)}
+    depth.onBeforeRender=(gl,scene,camera,geometry,object)=>{
+      const poses=object.material.uniforms?.poses?.value||this.uniforms.poses.value
+      if(depth.uniforms.poses.value!==poses){
+        depth.uniforms.poses.value=poses
+        depth.uniformsNeedUpdate=true
+      }
+    }
     this.effect=new THREE.Scene()
     this.ortho=new THREE.Camera()
     this.screen={time:this.uniforms.time,pigment:this.uniforms.cloud,quality:this.uniforms.quality,frame:U(this.frame.texture),zBuffer:U(this.frame.depthTexture),
@@ -171,6 +183,7 @@ export class View {
     }))
     quad.frustumCulled=false;this.effect.add(quad)
     this.crowd=new Crowd()
+    this.wildlife=new WildlifeView()
     this.fleet=new Fleet()
     this.gear=new Gear()
     this.scenery=new Scenery()
@@ -513,6 +526,7 @@ export class View {
     }
     const keep=new Set()
     this.crowd.sync(this,g)
+    this.wildlife.sync(this,g,n)
     this.splinters.sync(g,origin,u.day.value)
     keep.clear()
     for(const o of g.renderObjects()){

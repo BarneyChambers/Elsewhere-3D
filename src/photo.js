@@ -1,3 +1,4 @@
+import {inLens} from './observations.js'
 import {keepPrint,printLimit} from './finds.js'
 import {experimentHTML,SkyControls} from './sky-controls.js'
 import {clamp,dist,middle,heading,sub} from './geo.js'
@@ -7,24 +8,26 @@ import {esc,icon} from './icons.js'
 // The scene freezes at the current pose. Camera edits live in an ephemeral
 // object so leaving photo mode never changes the player's aim or game save.
 export class Photo{
-  constructor(game,view,telephoto=false){
+  constructor(game,view,telephoto=false,fieldLens=0){
     this.game=game;this.view=view
     this.scene=Object.create(game)
     this.scene.photo=this
     this.scene.focus=false
-    this.nearest=game.bag.camera&&game.bag.lens?12:27
+    this.scene.glasses=fieldLens
+    const fixed=game.flight||fieldLens
+    this.nearest=fieldLens?Math.min(12,Math.floor(view.cam.fov)):game.bag.camera&&game.bag.lens?12:27
     this.previous={distance:view.camDistance,fov:view.cam.fov,height:view.lastHeight,focus:view.screen.focus.value}
     const el=this.el=$('photo')
     const slider=(label,key,min,max,step)=>`<label>${label}<input aria-label="${label}" type="range" id="photo-${key}" min="${min}" max="${max}" step="${step}"></label>`
     const partner=game.partner
-    const close=!game.flight&&partner&&!partner.ride&&dist(partner.p,game.p)<18
+    const close=!fixed&&partner&&!partner.ride&&dist(partner.p,game.p)<18
     const frames=[['free','Free orbit']]
-    if(!game.flight&&!game.driving&&!game.board)frames.push(['portrait','My portrait'])
+    if(!fixed&&!game.driving&&!game.board)frames.push(['portrait','My portrait'])
     if(close)frames.push(['companion',partner.name+'’s portrait'],['pair','Both survivors'])
     const options=frames.map(([k,text])=>'<option value="'+k+'">'+esc(text)+'</option>').join('')
     el.hidden=false
     el.innerHTML=`<div class="photoTitle"><b>${icon('camera')} Photo mode</b><div class="tiny">${esc(game.town)} &nbsp; / &nbsp; <span id="shotTime">${game.date}</span></div>
-      <span>Drag to ${game.flight?'look':'orbit'} &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; H to hide controls</span></div>
+      <span>Drag to ${fixed?'look':'orbit'} &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; H to hide controls</span></div>
       ${experimentHTML(game)}
       <div class="photoFocus">${frames.length>1?'<select aria-label="Frame" id="photoFrame">'+options+'</select>':''}${slider('Depth blur','blur',0,100,1)}</div>
       <div class="photoTools">${slider(this.nearest===12?'Telephoto':'Lens','fov',this.nearest,89,1)}${slider('Distance','distance',1.1,13,.1)}${slider('Height','lift',.24,3.5,.02)}
@@ -34,7 +37,7 @@ export class Photo{
       <a id="photoDownload" class="button primary" download="Elsewhere-3D-${esc(game.seed.replace(/[^a-z0-9_-]/gi,'_'))}-${Math.round(game.time*1000)}.jpg">${icon('load')} Save photo</a>
       <button class="square" aria-label="Leave photo mode" data-do="close">${icon('x')}</button></div>`
     this.controls=['distance','lift','fov','blur']
-    if(game.flight){
+    if(fixed){
       for(const el of [$('photo-distance').parentElement,$('photo-lift').parentElement,$('photoSubject'),$('photo-blur').parentElement.parentElement])el.hidden=true
     }
     if($('photoFrame'))$('photoFrame').onchange=e=>this.frame(e.target.value)
@@ -53,8 +56,8 @@ export class Photo{
     }
     el.onpointermove=e=>{
       if(!drag)return
-      this.scene.camYaw=drag[2]-(e.clientX-drag[0])*.006
-      this.scene.pitch=clamp(drag[3]-(e.clientY-drag[1])*.005,game.flight?-1.566:-1,game.flight?1.566:1.27)
+      this.scene.camYaw=drag[2]-(e.clientX-drag[0])*.006/(this.scene.glasses||1)
+      this.scene.pitch=clamp(drag[3]-(e.clientY-drag[1])*.005/(this.scene.glasses||1),game.flight?-1.566:-1,game.flight?1.566:1.27)
       this.change()
     }
     el.onlostpointercapture=el.onpointerup=()=>{drag=null}
@@ -131,7 +134,12 @@ export class Photo{
     ctx.imageSmoothingQuality='high';ctx.drawImage(source,0,0,canvas.width,canvas.height)
     let jpeg=canvas.toDataURL('image/jpeg',.78)
     if(jpeg.length>28000)jpeg=canvas.toDataURL('image/jpeg',.48)
-    if(keepPrint(this.game,jpeg,this.scene))this.printState(true)
+    const {cam,origin}=this.view,v=cam.position,m=cam.matrixWorld.elements
+    const seen=inLens(this.game,[v.x+origin[0],v.z+origin[1]],v.y,[-m[8],-m[9],-m[10]],cam.fov,true)
+    if(keepPrint(this.game,jpeg,this.scene,seen)){
+      this.printState(true)
+      if(seen)$('print').querySelector('span').textContent='Saved · '+seen.label
+    }
     else $('print').querySelector('span').textContent='Could not save'
   }
   change(){

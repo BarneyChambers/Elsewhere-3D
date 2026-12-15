@@ -110,7 +110,7 @@ export function roomSource(room){
   return event?{event,p:focus.p}:null
 }
 
-const animal=new Set(['answer','bird','waterbird','reeds'])
+const animal=new Set(['answer','bird','waterbird','reeds','crow','bleat','moo','oink'])
 export class Field{
   constructor(sound){
     this.sound=sound

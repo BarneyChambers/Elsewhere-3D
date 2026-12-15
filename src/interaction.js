@@ -1,3 +1,4 @@
+import {finishCare} from './livestock.js'
 import {add,sub,clamp,dist,dist2,dot,facing,right,unit,heading,turn,lerp} from './geo.js'
 
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
@@ -31,6 +32,7 @@ function finish(g,f){
   if(f.done)return
   f.done=true
   if(f.door)useDoor(g,f.obj)
+  else if(f.obj.feedTarget)finishCare(g,f.obj.feedTarget)
   else g.openLoot(f.obj)
 }
 function handleSide(g,f,open){

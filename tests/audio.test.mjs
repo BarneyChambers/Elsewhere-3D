@@ -15,6 +15,7 @@ import {setWeather} from '../src/climate.js'
 const src=new URL('../src/',import.meta.url)
 const asset=name=>readFileSync(new URL('../assets/audio/'+name,import.meta.url))
 const index=JSON.parse(asset('index.json'))
+Object.assign(index.cues,JSON.parse(asset('wildlife.json')))
 const fakeSettings=()=>({...mixDefaults,volume:.5,mute:false,music:true})
 const random=()=>.48
 
@@ -44,7 +45,7 @@ test('banks have continuous guard bands, source credits and independently addres
   const sets=Object.values(index.cues).flat()
   assert(sets.length>=272)
   assert.equal(index.rate,32000)
-  for(const name of ['action','place']){
+  for(const name of ['action','place','wildlife']){
     const raw=asset(name+'.mp3')
     assert.equal(raw.subarray(0,3).toString(),'ID3')
     assert(raw.length<1500000)

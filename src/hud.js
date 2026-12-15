@@ -1,3 +1,4 @@
+import {throughGlasses} from './observations.js'
 import {tyreIndicator,wheelDisplay} from './motor-dash.js'
 import {recording,runTime} from './recordings.js'
 import {shiftHint} from './gearbox.js'
@@ -151,9 +152,10 @@ export function drawHud(g,view,settings,metrics){
   const now=tape?`<div class="nowPlaying"><span>♪</span> ${esc(tape.name)} <b>${runTime(g.deck.at)}</b></div>`:''
   update('time',`${speed?'<span class="rateBadge">'+speed+'</span>':''}${icon(g.dark&&g.weather==='Clear'?'energy':g.weather.toLowerCase(),18)}${g.date}<div class="tiny">Day ${pad2(g.day)}  /  ${esc(g.weather)} · ${Math.round(g.degrees)}°C</div>${now}`)
   update('wheelLoad',g.telemetry&&g.driving&&!g.vehicles[g.driving]?.tumble&&!g.flight?wheelDisplay(g.vehicles[g.driving]):'')
+  const animal=throughGlasses(g)
   if(g.glasses){
     for(const id of ['needs','context','directions','prompts','hints'])update(id,'')
-    update('hotbar','<div class="action"><kbd>Scroll</kbd> Zoom &nbsp; <kbd>E</kbd> Mark &nbsp; <kbd>X</kbd> Lower</div>')
+    update('hotbar','<div class="action"><kbd>Scroll</kbd> Zoom &nbsp; <kbd>E</kbd> '+(animal?'Log sighting':'Mark')+' &nbsp; <kbd>K</kbd> Photo &nbsp; <kbd>X</kbd> Lower</div>')
     $('reticle').className='hide'
   }else if(g.flight){
     update('needs','');update('context','');update('directions','');update('prompts','')
@@ -213,7 +215,7 @@ export function drawHud(g,view,settings,metrics){
     if(v&&v.x>.02&&v.x<.98&&v.y>.1&&v.y<.87&&g.space.cast(g.p,g.y+1.25,f.p,f.y+.32,.025)>1-.59/v.d)
       markers+=`<i class="spark" style="left:${v.x*100}%;top:${v.y*100}%"></i>`
   }
-  if(g.glasses)markers+='<div class="fieldGlass"><i></i><span>'+g.glasses+'× &nbsp; / &nbsp; '+((Math.round(g.camYaw*180/Math.PI)%360+360)%360)+'°</span></div>'
+  if(g.glasses)markers+='<div class="fieldGlass"><i></i><span>'+(animal?(g.sightings?.[animal.a.kind]?'✓ ':'')+animal.label+' &nbsp; · &nbsp; '+Math.round(animal.d)+' m &nbsp; / &nbsp; ':'')+g.glasses+'× &nbsp; / &nbsp; '+((Math.round(g.camYaw*180/Math.PI)%360+360)%360)+'°</span></div>'
   update('markers',markers)
   update('messages',g.messages.filter(m=>m.until>g.time).map(m=>'<span>'+esc(m.text)+'</span>').join(''))
   update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${['Low','Balanced','High'][view.quality]}`:'')

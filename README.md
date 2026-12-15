@@ -82,6 +82,18 @@ Walk up to a laid table. A camera beside a road map, a loaf by a set of scales o
 - **Comfort**. Carry a pocket watch and set an alarm to finish a rest early. Wear a wool scarf with a coat, use perfume or flowers for a lift, or play a cassette. A sewing tin can become twine or go into a scarf. A clinic tin unpacks into two bandages and pain relief.
 - **Breakdowns**. A workshop wrench and one scrap can recover up to 14 points of condition on a stationary vehicle, up to 65%. The wrench stays in the pack. A repair kit can restore the remaining condition.
 
+## Watching wildlife
+
+![Two roe deer in the grass at Briar Pass](docs/screens/deer.jpg)
+
+Look for crows on the roadside, foxes in gardens and roe deer in forest clearings. Reindeer favour cold uplands. Bats come out as the sun sets. Running, a passing car, nearby infected or a loud call can scatter a group. Crouch to get closer. The same seed, day and area determine which animals you can find. Their exact poses and paths are local to a visit.
+
+If you have **Field glasses**, press **Shift+B** and zoom with the wheel. Centre an animal and press **E** to record its behaviour, time and position. **K** opens Photo mode at that magnification. **Keep print** also records a sighting when an animal is in focus. Open **J → Wildlife** to browse ten illustrated plates and map the last sighting. The pin marks the spot where you saw it. Animals can move away.
+
+![Field guide with a sighting in the journal](docs/screens/field-guide.jpg)
+
+Bring greens, carrots, apples or pears to a farm. Stand still near a calm cow, pig or sheep and use **E**. A cow fills an empty bottle with whole milk. A pig uncovers two mushrooms and loose sheep fleece gives two reels of thread. Each animal accepts one snack per game day. Your journal and feeding history travel with the save.
+
 ## Road tapes
 
 Look in car boots, on Night Owl Radio shelves and at tape exchanges outside homes. Each painted sleeve holds one of nine instrumentals. Pick a tape in the inventory or open **Shift+J**. You can play it on foot. In a car, the stereo also plays any tapes stored in that particular boot. Carry a favourite in your pack if you want to keep listening when you get out.
@@ -120,6 +132,7 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | F, Q, Shift+G | Torch, call out, use lure |
 | 1 to 5 | Water, beans, bandage, lure, torch |
 | Tab or I, B, J | Vicinity and inventory, crafting and construction, journal |
+| Shift+B with field glasses, E, K | Look through the glasses, record a sighting, photograph it |
 | Shift+J, / | Open Road tapes, play or pause |
 | Semicolon, apostrophe | Previous or next tape |
 | M, N, L | Local map and route planning, full Elsewhere atlas, location details |

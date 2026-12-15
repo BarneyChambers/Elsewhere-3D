@@ -1,3 +1,4 @@
+import {species} from './habitats.js'
 import {icon,button,esc} from './icons.js'
 import {stamp} from './inventory-art.js'
 import {items} from './items.js'
@@ -37,7 +38,7 @@ export function album(g,selected){
     (!g.prints.length?'<p>A camera lets you keep the places you visit. Use it from your backpack or open Photo mode with K. Your prints stay in this save.</p>':
       '<div class="albumGrid">'+g.prints.map((e,i)=>!validPrint(e?.jpeg)?'':`<article class="fieldPrint">
         <img src="${e.jpeg}" alt="${esc(e.where)}" loading="lazy" />
-        <div>${byline(e)}<b>${esc(e.weather)}</b></div>
+        <div>${byline(e)}<b>${Object.hasOwn(species,e.subject)?species[e.subject].label+' · ':''}${esc(e.weather)}</b></div>
         <footer>${String(i)===selected?button('discardPrint:'+i,'Remove print','x','primary')+button('select:none','Cancel'):pin(g,'p'+i)+button('select:'+i,'Remove')}</footer>
       </article>`).reverse().join('')+'</div>')
 }

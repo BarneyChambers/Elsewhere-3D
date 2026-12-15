@@ -494,6 +494,9 @@ uniform sampler2D signs;
  }
  #endif
 #endif
+#ifdef WILDLIFE
+ uniform sampler2D coat;
+#endif
 #ifdef INFECTED
  varying vec3 rest;
  uniform sampler2D sickCloth,actorDepth,actorColor;
@@ -1163,6 +1166,10 @@ void main(){
      #endif
     #endif
    #endif
+ #endif
+ #ifdef WILDLIFE
+   albedo*=texture(coat,st).rgb;
+   spec=.021;
  #endif
  #ifdef INFECTED
    if(d<.66)discard;

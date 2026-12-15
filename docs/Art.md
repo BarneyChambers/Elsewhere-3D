@@ -334,3 +334,9 @@ The nine [motoring icons](../assets/motoring.webp) are original transparent inve
 > 8. Pine-green tree-shaped cardboard air freshener with a tiny gold star in its centre and a short string loop.
 > 9. Black shiny billiards 8-ball charm with a small white circle bearing the number 8 and a loop of golden beads.
 > No writing or text anywhere except that single numeral 8.
+
+## Animals in the world
+
+The ten rigged animals and their animation cycles come from [Tevy](https://tevy.dev/models/roe-deer) under CC0. The [manifest](../assets/wildlife/sources.json) pins each GLB URL and SHA-256 sum. To rebuild, put the sources in one directory as `<name>.glb` and run `node tools/wildlife.mjs path/to/sources`. The converter simplifies two sets of triangles, packs vertices and skin weights, bakes the motion into a joint texture and converts each coat into a single JPEG. The [renderer](../src/wildlife-view.js) loads only the species needed in a session and instances them by species and detail level. Closer models use the same directional shadow pass as the player.
+
+The [illustrated plates](../assets/wildlife.webp) in the journal use original OpenAI image generation. The album and sighting thumbnails use real captures from the running 3D scene. The [automated checks](../tests/wildlife.test.mjs) cover rig data, habitats, flock behaviour, camera sight lines and feeding.

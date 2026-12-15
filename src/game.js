@@ -1,3 +1,6 @@
+import {careHistory,farmPrompt,offer} from './livestock.js'
+import {restoreSightings} from './observations.js'
+import {Wildlife} from './wildlife.js'
 import {restoreRoll,recoverVehicle} from './rollover.js'
 import {cars} from './car-models.js'
 import {charms} from './motor-goods.js'
@@ -38,12 +41,13 @@ import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
 
-const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints sightings livestock shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false}={}){
     super()
     this.space=new Space();this.enemies=[];this.horde=new Horde(this)
+    this.wildlife=new Wildlife()
     this.seed=start.seed;this.nonce=nonce;this.seedInt=hash(this.seed);this.mode=mode
     this.outfit=saved?.outfit||outfit
     this.testKit=!saved&&!benchmark&&testKit
@@ -97,6 +101,8 @@ export class Game extends Survival{
       this.clock=460+Math.floor(roll(this.seedInt,nonce)*66)
       seedClimate(this)
     }
+    this.sightings=restoreSightings(saved?.sightings)
+    this.livestock=careHistory(this,saved?.livestock)
     this.deck=restoreDeck(saved?.deck)
     noteTapes(this)
     restoreLoads(this,saved?.loaded,!!saved&&this.testKit&&!(saved.kitRevision>=2))
@@ -240,6 +246,7 @@ export class Game extends Survival{
     return state
   }
   relocate(start){
+    this.wildlife.reset()
     this.effects=new Effects()
     cancelField(this)
     this.flight=null
@@ -404,6 +411,7 @@ export class Game extends Survival{
       const label={wall:'Recover barricade',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',plot:s.ripe?'Harvest greens':'Tend garden',snare:'Recover mat',board:'Unseal door'}[s.type]
       push(s,'build',label,2.7,-.49)
     }
+    if(!this.room&&!this.swimming)farmPrompt(this,push)
     if(canTalk(this,this.partner)){
       const a=this.partner
       push(a,'partner',(a.health<=0?'Help ':'Talk to ')+a.name,3.24,a.follow?1.13:-.64)
@@ -430,6 +438,11 @@ export class Game extends Survival{
     const f=this.prompt
     if(!f){this.message('Move closer to a door or supplies',1.8);return}
     const obj=f.item
+    if(f.action==='feed'){
+      const target=offer(this,obj)
+      if(target)startInteraction(this,target,false)
+      return
+    }
     if(f.action==='door'||f.action==='search')startInteraction(this,obj,f.action==='door')
     if(f.action==='camper')this.openLoot(obj)
     if(f.action==='exchange')this.onPanel('exchange')
@@ -715,7 +728,7 @@ export class Game extends Survival{
   }
   update(dt,input){
     if(this.glasses&&(this.dead||this.flight||this.stagger>.01||this.air||!this.bag.binoculars))this.glasses=0
-    if(this.flight){tickWeather(this,dt);fly(this,dt,input);return}
+    if(this.flight){tickWeather(this,dt);fly(this,dt,input);this.wildlife.update(this,dt);return}
     if(this.dead){
       this.time+=dt
       if(this.time-this.deathTime>=1.83&&!this.debriefed){
@@ -740,6 +753,7 @@ export class Game extends Survival{
     }
     if(this.partner)updatePartner(this,dt)
     this.horde.update(dt)
+    this.wildlife.update(this,dt)
     if(this.board)tickBoard(this,input,dt)
     const m=this.mission
     if(m?.phase===2&&dist2(this.p,m.tower)<41**2){

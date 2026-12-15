@@ -1,0 +1,52 @@
+[
+  {
+    "name": "hooded-crow",
+    "url": "https://tevy.dev/models/hooded-crow/v1/lod0.glb",
+    "sha256": "e675818525947cde35bbabaa5bfaeb037d84d5c8b11f8db2134cbd798a5f0cab"
+  },
+  {
+    "name": "bat",
+    "url": "https://tevy.dev/models/bat/v1/lod0.glb",
+    "sha256": "dc1c018a06650a50c112fbd431b91ff6693d2169c1f701e2bf45fbdedd15e6c4"
+  },
+  {
+    "name": "mountain-hare",
+    "url": "https://tevy.dev/models/mountain-hare/v1/lod0.glb",
+    "sha256": "acf4fda3777b4b7a7eb95c36e74f2d6e3e8ca5b38d30e549a6fc1fd06fff87bb"
+  },
+  {
+    "name": "red-fox",
+    "url": "https://tevy.dev/models/red-fox/v1/lod0.glb",
+    "sha256": "1eb74228b1669ef8a95dfc9d16fce22fb1bcad6c5df738583b33dfd6cfd2e304"
+  },
+  {
+    "name": "roe-deer",
+    "url": "https://tevy.dev/models/roe-deer/v1/lod0.glb",
+    "sha256": "f4feff979223fe7f24e666a9d8541600a3f65d15fb145eb68250d5f65b701136"
+  },
+  {
+    "name": "moose",
+    "url": "https://tevy.dev/models/moose/v1/lod0.glb",
+    "sha256": "76baecaaf8a3afdb22c1be29a6d2a21a495eff3e278e66dc062062ca05426318"
+  },
+  {
+    "name": "reindeer",
+    "url": "https://tevy.dev/models/reindeer/v1/lod0.glb",
+    "sha256": "790273bb5c7b9204bf9537013c201c2b233e90db2be15e337f2821f083338ce3"
+  },
+  {
+    "name": "pig",
+    "url": "https://tevy.dev/models/pig/v1/lod0.glb",
+    "sha256": "38030debd73aab864eb458ac70b4add4de776b76db84a44e539f63a2f80985ae"
+  },
+  {
+    "name": "dairy-cow",
+    "url": "https://tevy.dev/models/dairy-cow/v1/lod0.glb",
+    "sha256": "bbe4939cdccf523968347d06c44b549de65301ae01b77235c777a24e4ae228ef"
+  },
+  {
+    "name": "sheep",
+    "url": "https://tevy.dev/models/sheep/v1/lod0.glb",
+    "sha256": "876dae14723dffdbd28e35479604d90724f54f730d8e9872823b52a98851228c"
+  }
+]
