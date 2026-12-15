@@ -1,4 +1,4 @@
-import {catalogue,featureList,featureCsv,stages,csv,outfitCsv,outfitFilter,phases,groups,scopes,statuses,priorities,category} from './catalogue.mjs'
+import {catalogue,featureList,featureCsv,visitLink,stages,csv,outfitCsv,outfitFilter,phases,groups,scopes,statuses,priorities,category} from './catalogue.mjs'
 
 const $=id=>document.getElementById(id)
 const {rows,changes,sample,wardrobe,features}=JSON.parse($('data').textContent)
@@ -97,9 +97,11 @@ function brief(){
   </div>`
 }
 let stage='',visible=[]
-function places(links){
-  if(!links)return ''
-  return `<span class="visits"><small>Open in game</small>${Object.entries(links)
+function places(row){
+  const links=Object.entries(row.places||{})
+  if(row.postcard)links.unshift(['Start at Postcard',visitLink(row)])
+  if(!links.length)return ''
+  return `<span class="visits"><small>Open in game</small>${links
     .map(([label,hash])=>wrap(label,play+hash)).join('')}</span>`
 }
 function drawFeatures(sync=true){
@@ -110,7 +112,7 @@ function drawFeatures(sync=true){
   $('export').disabled=!visible.length
   $('featureRows').innerHTML=visible.map(row=>`<article class="logRow">
     <div><small>${esc(row.area)}</small><h2>${esc(row.title)}</h2></div>
-    <p>${esc(row.note)}${places(row.places)}</p>
+    <p>${esc(row.note)}${places(row)}</p>
     <div><span class="stage stage${stages.indexOf(row.state)}">${esc(row.state)}</span>
     ${row.commit?wrap(row.commit,game+'/commit/'+row.commit):''}</div>
   </article>`).join('')||'<p class="empty">No matching requests. Try another search or select All entries.</p>'

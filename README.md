@@ -48,6 +48,8 @@ A link such as `?postcard=wickhaven`, `?postcard=gt` or `?postcard=market&surviv
 
 The [release assessment](docs/Production-readiness.md) and [worklist](docs/Production-backlog.json) cover 230 items across 29 disciplines. The first 221 findings use game revision `0b28c92`. Run `pnpm review` after installing dependencies to build a self-contained, searchable review in `dist/Elsewhere 3D - Production Review.html`. Filter by milestone, evidence or owner, open a work item for linked dependencies, and export a filtered CSV. **Follow-ups** shows later work against the original findings. A check mark records a personal review on this browser.
 
+In **Feature log**, search for **Geography Halcyon** to see the fifteen priority features from the [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md). **Start at Postcard** opens a playable starting point with drag-to-look enabled for that visit.
+
 Search for **building interiors** to see the five tasks added against `aa07870` and the original access checks. Open any of these tasks and expand **Compare interiors** to see the [12-stop sample](docs/Interior-sample.json). Run `pnpm review:interiors` to measure the current generator without overwriting that baseline.
 
 To visit a street from the review, keep the two HTML files from `pnpm build` and `pnpm review` in the same folder. For local servers, start the game with `pnpm start` and run `pnpm review --serve` in a second terminal. The [interiors review](http://127.0.0.1:4175/#search=building+interiors&item=WLD-10) then opens postcards on port 4173.

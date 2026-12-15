@@ -1,14 +1,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {featureList,featureCsv,stages,catalogue,category,csv,outfitRows,outfitFilter,outfitCsv,priorities,phases,statuses,scopes} from '../tools/production/catalogue.mjs'
+import {featureList,featureCsv,visitLink,stages,catalogue,category,csv,outfitRows,outfitFilter,outfitCsv,priorities,phases,statuses,scopes} from '../tools/production/catalogue.mjs'
 import {items as supplies} from '../src/items.js'
 import {readLocation} from '../src/location.js'
+import {postcards} from '../src/postcards.js'
+import {scanMap} from '../Elsewhere/tools/codemap.mjs'
 
 const items=JSON.parse(readFileSync('docs/Production-backlog.json','utf8'))
 const changes=JSON.parse(readFileSync('tools/production/changes.json','utf8'))
 const draft=JSON.parse(readFileSync('docs/Zombie-outfits.json','utf8'))
 const {select,reverse,index,categories}=catalogue(items)
+test('the playable geography log opens the same Postcards as the paired atlas index',()=>{
+  const features=JSON.parse(readFileSync('docs/Features.json','utf8'))
+  const visits=scanMap().trails.filter(t=>t.status==='Visit')
+  const listed=featureList(features,'Playable','Geography Halcyon Postcard')
+  assert.equal(listed.length,visits.length)
+  for(const {number,card} of visits){
+    const row=listed.find(f=>f.geography===number)
+    assert.ok(row,card)
+    const href=visitLink(row),params=new URLSearchParams(href)
+    assert.equal(params.get('capture'),'off')
+    assert.equal(postcards.find(p=>p.id===params.get('postcard'))?.title,card)
+    assert.ok(featureCsv([row]).includes(href))
+  }
+})
 test('playtest feedback is independently searchable, exportable and tied to code',()=>{
   const features=JSON.parse(readFileSync('docs/Features.json','utf8'))
   assert.equal(new Set(features.map(f=>f.id)).size,features.length)

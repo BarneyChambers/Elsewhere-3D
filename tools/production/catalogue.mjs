@@ -65,12 +65,16 @@ function field(value){
   return '"'+s.replaceAll('"','""')+'"'
 }
 export const stages=['In progress','Queued','Playable']
+export function visitLink(row){
+  return row.postcard?'?postcard='+encodeURIComponent(row.postcard)+'&capture=off':''
+}
 export function featureList(rows,state='',search=''){
   const words=searchText(search).trim().split(/\s+/)
   return rows.filter(row=>{
     if(state&&state!==row.state)return false
     const {places,...fields}=row
     const names=Object.entries(places||{}).map(([name,hash])=>name+' '+new URLSearchParams(hash.slice(1)).get('seed'))
+    if(row.geography)names.push('Geography '+String(row.geography).padStart(3,'0')+' Halcyon Postcard')
     const text=searchText([...Object.values(fields),...names].join(' '))
     return words.every(word=>text.includes(word))
   })
@@ -79,6 +83,7 @@ export function featureCsv(rows){
   const cols=['id','area','title','state','note','commit','places']
   return [cols.join(','),...rows.map(row=>{
     const places=Object.entries(row.places||{}).map(([label,hash])=>label+' '+hash)
+    if(row.postcard)places.unshift('Postcard '+visitLink(row))
     return cols.map(key=>field(key==='places'?places:row[key])).join(',')
   })].join('\r\n')
 }
