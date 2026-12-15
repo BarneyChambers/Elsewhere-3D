@@ -1,6 +1,19 @@
 import {Generator} from './files.js'
 import {SIZE,add,tileKey} from './geo.js'
 
+// Crossing a corner drops as many as nine sectors at once. No simulation
+// step sees the intermediate states, so rebuild vehicle collision once.
+export function pruneSectors(g,view,i,j,r){
+  let changed=false
+  for(const [k,d] of g.space.sectors){
+    if(Math.abs(d.origin[0]/SIZE-i)<=r&&Math.abs(d.origin[1]/SIZE-j)<=r)continue
+    view.removeTile(k)
+    g.unload(k,false)
+    changed=true
+  }
+  if(changed)g.reindex()
+}
+
 // Called after eviction, so a full square has no holes. When there is a
 // hole, retain the same ties as sorting by distance and then travel cost.
 export function nextSector(g,i,j,r){

@@ -142,9 +142,17 @@ export class Space{
     const old=this.sectors.get(k)
     if(!old)return
     for(const id of old.cells){
-      const keep=this.cells.get(id).filter(s=>s.owner!==k)
-      if(keep.length)this.cells.set(id,keep)
-      else this.cells.delete(id)
+      const cell=this.cells.get(id)
+      if(!cell)continue
+      // Preserve the order of surviving walls at shared edges. Most cells
+      // are empty after this step and need no replacement array.
+      let n=0
+      for(const s of cell)if(s.owner!==k)cell[n++]=s
+      if(!n)this.cells.delete(id)
+      else if(n<cell.length){
+        cell.length=n
+        if(cell.boxes)cell.boxes=null
+      }
     }
     for(const v of old.wrecks)this.decks.delete(v.id)
     this.sectors.delete(k)
