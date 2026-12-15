@@ -150,45 +150,67 @@ function clear(tile,p,r=0,path=false){
 // the corners of each third includes the .055 m shell used by Space.
 const third=4.41/3,parkingRadius=Math.hypot(third/2,1.87/2)+.055
 const probes=[-third,0,third]
-function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
-  const t=f.tags,w=width(t),id=f.id+'/'+k
-  const q=basis(a,u),n=tile.near
+function intervals(tile,id,s,e,len){
   // Anchor object intervals to the original feature, never to the clipping window.
-  const each=(pitch,margin,fn)=>{
+  return (pitch,margin,fn)=>{
     const offset=margin+pitch*random(hash(id+'/'+pitch,tile.seed))()*.78
     for(let j=Math.max(0,Math.floor((s-offset)/pitch));offset+j*pitch<Math.min(e,len-margin);j++){
       const z=offset+j*pitch,r=random(hash(id+'/'+pitch+'/'+j,tile.seed))
       fn(z,r,id+'/'+pitch+'/'+j,j)
     }
   }
+}
+
+function parking(tile,f,u,q,len,k,each,record){
+  const t=f.tags,w=width(t),id=f.id+'/'+k
+  const rural=!vergeWalk(t)&&linedRoute(t)
+  each(22,7,(x,r,ref,j)=>{
+    const side=r()<.5?-1:1
+    const p=q(x,side*(w/2-1.16)+r(-.24,.27))
+    if(!tile.owns(p)||w<5.2||!clear(tile,p))return
+    const occupied=r()
+    if(occupied<.26)return
+    const d=r()<.83?r(-.102,.102):r(-.7,.7)
+    const ax=dir(Math.atan2(u[1],u[0])+d+(side===1?Math.PI:0))
+    const drive=r()<.115
+    if(!drive&&(record||rural&&occupied<.76))return
+    // A parked car spans several metres. Keep its end caps and the
+    // centre clear of crossings, path mouths and other roads. Try
+    // nearby stations in the same pitch to preserve the car and loot ID.
+    const gap=roadSpace(tile)
+    for(const step of [0,3.13,-3.13,5.91,-5.91]){
+      const spot=add(p,u,step)
+      if(!tile.owns(spot)||x+step<3.76||x+step>len-3.76)continue
+      if(!probes.every(d=>gap(add(spot,ax,d),parkingRadius,f.id,k)))continue
+      if(!rect(spot,ax,4.7,2.1).every(q=>clear(tile,q)))continue
+      if(record)record(ref,spot,r)
+      else{
+        placeCar(tile,spot,ax,ref,r,drive,wreckModel(id,j,tile.seed))
+        if(!drive)travellers(tile,f,q,x+step,side,u,ref)
+      }
+      break
+    }
+  })
+}
+
+// Classifieds replay only the private-car pitches of a segment. In a
+// streamed tile the same callback sequence also places the wrecks.
+export function parkedOn(tile,f,record){
+  if(!lane(f.tags)||f.tags.tunnel||f.tags.bridge)return
+  segments(f,pad(tile.box,width(f.tags)/2+5),(a,b,u,v,s,e,len,k)=>{
+    parking(tile,f,u,basis(a,u),len,k,intervals(tile,f.id+'/'+k,s,e,len),record)
+  })
+}
+
+function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
+  const t=f.tags,w=width(t),id=f.id+'/'+k
+  const q=basis(a,u),n=tile.near
+  const each=intervals(tile,id,s,e,len)
   const urban=vergeWalk(t),rural=!urban&&linedRoute(t)
   if(!t.bridge&&!t.tunnel){
     if(urban)kerbs(tile,f,u,q,s,e,len,k)
     else if(rural&&f.detour)guardRails(tile,f,u,v,q,s,e,len,k)
-    each(22,7,(x,r,ref,j)=>{
-      const side=r()<.5?-1:1
-      const p=q(x,side*(w/2-1.16)+r(-.24,.27))
-      if(!tile.owns(p)||w<5.2||!clear(tile,p))return
-      const occupied=r()
-      if(occupied<.26)return
-      const d=r()<.83?r(-.102,.102):r(-.7,.7)
-      const ax=dir(Math.atan2(u[1],u[0])+d+(side===1?Math.PI:0))
-      const drive=r()<.115
-      if(!drive&&rural&&occupied<.76)return
-      // A parked car spans several metres. Keep its end caps and the
-      // centre clear of crossings, path mouths and other roads. Try
-      // nearby stations in the same pitch to preserve the car and loot ID.
-      const gap=roadSpace(tile)
-      for(const step of [0,3.13,-3.13,5.91,-5.91]){
-        const spot=add(p,u,step)
-        if(!tile.owns(spot)||x+step<3.76||x+step>len-3.76)continue
-        if(!probes.every(d=>gap(add(spot,ax,d),parkingRadius,f.id,k)))continue
-        if(!rect(spot,ax,4.7,2.1).every(q=>clear(tile,q)))continue
-        placeCar(tile,spot,ax,ref,r,drive,wreckModel(id,j,tile.seed))
-        if(!drive)travellers(tile,f,q,x+step,side,u,ref)
-        break
-      }
-    })
+    parking(tile,f,u,q,len,k,each)
     if(!rural)each(14,4,(x,r,ref)=>{
       const side=r()<.5?-1:1,ax=side===1?u:[-u[0],-u[1]]
       const p=q(x,side*(w/2+r(.78,1.71)))

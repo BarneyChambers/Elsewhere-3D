@@ -3,7 +3,8 @@ import {lampBits} from './vehicle-electrics.js'
 import {cabinGeometry} from './cabin.js'
 import {geometry} from './actors.js'
 import {T,Batch} from './mesh.js'
-import {TAU,hash,random} from './geo.js'
+import {TAU,hash} from './geo.js'
+import {plates} from './motor-record.js'
 
 import {vehicleFit,carriers} from './vehicle-surface.js'
 import {springUniforms,springPose,installDamage,setDamage} from './vehicle-finish.js'
@@ -209,14 +210,13 @@ export function detailing(k){
 function plateTexture(){
   const c=document.createElement('canvas')
   c.width=1024;c.height=512
-  const ctx=c.getContext('2d'),r=random(91734),letters='ABCDEFGHJKLMNPRSTUWXYZ'
-  const letter=()=>letters[r.int(0,letters.length-1)]
+  const ctx=c.getContext('2d')
   ctx.textAlign='center';ctx.font='bold 24px Arial, sans-serif'
-  for(let i=0;i<128;i++){
+  for(let i=0;i<plates.length;i++){
     const x=(i%8)*128,y=(i>>3)*32
     ctx.fillStyle=i%3?'#d2b36c':'#d2cfb2';ctx.fillRect(x,y,128,32)
     ctx.fillStyle='#282924'
-    ctx.fillText(letter()+letter()+' '+r.int(10,99)+' '+letter()+r.int(1,9)+letter(),x+64,y+24,109)
+    ctx.fillText(plates[i],x+64,y+24,109)
   }
   const t=new THREE.CanvasTexture(c)
   t.anisotropy=4;return t
@@ -246,7 +246,7 @@ export class Coachwork{
     const k=(v.model||0),mesh=this.parts[k]
     if(mesh.count>=24)return
     const a=matrix.elements
-    a[3]=hash(v.id)%128
+    a[3]=hash(v.id)%plates.length
     a[11]=lampBits(v,g.time,v.id===g.driving,Object.keys(g.cache['boot/'+v.id]||{}).length)
     if(v.id===g.driving)springPose(mesh.material,v,vehicleFit[k])
     setDamage(mesh,mesh.count,v)

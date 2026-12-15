@@ -209,6 +209,7 @@ export function driveStep(g,input,dt){
   g.stats.driven+=metres;v.metres=(v.metres||0)+metres
   g.train('drive',.23*metres)
   g.speed=roadSpeed(v)
+  v.peakSpeed=Math.max(v.peakSpeed||0,g.speed)
   g.velocity=[v.u[0]*v.v-v.u[1]*v.lateral,v.u[1]*v.v+v.u[0]*v.lateral]
   g.volume=v.hp&&v.fuel?42+Math.min(60,g.speed*1.69)+v.slip*16:Math.min(74,g.speed*2)
   if(g.cockpit){

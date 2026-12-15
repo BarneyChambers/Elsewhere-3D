@@ -1,4 +1,5 @@
 import {cars} from './car-models.js'
+import {logDrive,carName} from './motor-record.js'
 import {campSource,integrateCaravans,linked,settleCaravan,trailerShape} from './caravan.js'
 import {restoreDeck,noteTapes} from './recordings.js'
 import {manifest,loadCargo,shipment} from './delivery.js'
@@ -33,7 +34,6 @@ import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
 
-const models=cars.map(v=>v.name)
 const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
@@ -404,7 +404,7 @@ export class Game extends Survival{
     const car=this.closestCar()
     if(this.canReachCar(car)){
       const action=car.hp<=0?'Disabled':car.fuel<=0?'Out of fuel':'Drive'
-      push(car,'car',action+'  ·  '+models[car.model||0]+'  ·  '+Math.round(car.fuel)+'% fuel',3.74,-.6)
+      push(car,'car',action+'  ·  '+carName(car)+'  ·  '+Math.round(car.fuel)+'% fuel',3.74,-.6)
     }
     if(!this.room&&this.nearWater()&&this.bag.empty)push({p,y:this.y},'water','Fill bottle',1,3)
     const stairs=stairsNear(this)
@@ -472,7 +472,7 @@ export class Game extends Survival{
     const car=this.driving?this.vehicles[this.driving]:this.closestCar()
     if(!car||!this.canReachCar(car)||roadSpeed(car)>.35)return
     return {...manifest(car),capacity:luggageLimit(car),p:add(car.p,car.u,-2.04),
-      ...shipment(car.operator,models[car.model||0]+' · Boot')}
+      ...shipment(car.operator,carName(car)+' · Boot')}
   }
   boot(){
     const car=this.driving?this.vehicles[this.driving]:this.closestCar()
@@ -552,6 +552,7 @@ export class Game extends Survival{
       v.modified=true;this.driving=v.id;this.p=v.p.slice();this.yaw=this.camYaw=v.yaw
       this.crouch=this.air=false;this.evading=null;this.vertical=0;this.velocity=[0,0]
     }
+    logDrive(this,v)
     const t=linked(this,v)
     if(t){t.modified=true;settleCaravan(this.space,t,v)}
     noteTapes(this)

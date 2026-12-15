@@ -1,3 +1,5 @@
+import {cars} from './car-models.js'
+import {motorPanel} from './motor-panel.js'
 import {deckPanel,shelf} from './tapes-panel.js'
 import {directoryPanel} from './directory-panel.js'
 import {findsPanel,album,alarmPanel} from './journal-panel.js'
@@ -36,7 +38,7 @@ const guideEntries=[
  ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Field glasses if carried','Shift B'],['Zoom / mark / lower','Scroll / E / X'],['Sprint','Shift'],['Crouch','C'],['Jump, vault or climb a vehicle','Space'],['Interact / enter car','E'],
  ['Attack','Click / T'],['Chain strikes','Tap or hold T'],['Shove','Shift + click / Middle'],['Guard / focus','Right mouse / Y'],['Dodge while guarding','Direction + Space'],['Dodge','Double-tap direction'],['Hands / last item','X'],['Courier / Warden / Grouse','6 / 7 / 8'],['Kestrel / Falcon','9 / 0'],['Comet / Sword','− / ='],['Throw grenade','G'],['Change shoulder','V'],['Torch / headlights','F'],['Call out / horn','Q'],['Vehicle boot','O'],
  ['First person on / off','Tap right mouse / Y'],['Shoulder aim','Hold right mouse / Y'],['Reload','R'],['Use lure','4 / Shift G'],['Bandage','Shift + R / 3'],['Quick use','1 – 5'],['Vicinity and inventory','Tab / I'],['Craft / build','B'],['Journal','J'],
- ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Noclip / land','U'],['Fly up / down','Space / C'],['Fly fast / slow','Shift / Z'],['Flight speed','Scroll or + / −'],['Level flight','R'],['Return to takeoff','Home'],['Copy flight link','V'],['Toggle HUD','H'],['Show FPS','P'],['Accelerate / steer','W / A D in car'],['Brake then reverse','S in car'],['Handbrake / slide','Space in car'],['Creep','Hold Z in car'],['Driver / chase view','V in car'],['Hazard lights','G in car'],['High beams','Shift + F in car'],['Indicators',', / . in car'],['Look back','Hold C in car'],['Manual / auto','X in car'],['Shift down / up','[ ] or scroll in manual'],['Hitch / unhitch','T at rest'],['Workshop','T at a pump'],['Hitch at pump','Shift + T']
+ ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Noclip / land','U'],['Fly up / down','Space / C'],['Fly fast / slow','Shift / Z'],['Flight speed','Scroll or + / −'],['Level flight','R'],['Return to takeoff','Home'],['Copy flight link','V'],['Toggle HUD','H'],['Show FPS','P'],['Accelerate / steer','W / A D in car'],['Brake then reverse','S in car'],['Handbrake / slide','Space in car'],['Creep','Hold Z in car'],['Driver / chase view','V in car'],['Motor book','Shift + V'],['Hazard lights','G in car'],['High beams','Shift + F in car'],['Indicators',', / . in car'],['Look back','Hold C in car'],['Manual / auto','X in car'],['Shift down / up','[ ] or scroll in manual'],['Hitch / unhitch','T at rest'],['Workshop','T at a pump'],['Hitch at pump','Shift + T']
 ]
 export function settingsContent(s){
   return row('Graphics',`<select data-option="quality" aria-label="Graphics">${['Performance','Balanced','High'].map((label,i)=>`<option value="${i}" ${i===s.quality?'selected':''}>${label}</option>`).join('')}</select>`)+
@@ -53,9 +55,10 @@ export function settingsContent(s){
 }
 function journal(app,g){
   const obj=g.objective(),group=app.group||'Condition'
-  const tabs=groupTabs(group,['Condition','Skills',...(g.partner?['Crew']:[]),'Finds','Shops','Tapes','Album','Log','Statistics'])
+  const tabs=groupTabs(group,['Condition','Skills',...(g.partner?['Crew']:[]),'Finds','Shops','Cars','Tapes','Album','Log','Statistics'])
   if(group==='Finds')return tabs+findsPanel(g,app.data)
   if(group==='Shops')return tabs+directoryPanel(app,g)
+  if(group==='Cars')return tabs+motorPanel(app,g)
   if(group==='Tapes')return tabs+deckPanel(app,g)
   if(group==='Album')return tabs+album(g,app.selected)
   let html
@@ -179,6 +182,10 @@ export function panel(app){
     case 'journal':{
       title='Survivor journal';body=journal(app,g)
       size=['Finds','Album','Shops'].includes(app.group)?'wide':'medium'
+      if(app.group==='Cars'){
+        title='Motor book';tag='Survivor journal   /   '+app.motorCount+' of 10 models driven'
+        size='wide motorSheet'
+      }
       if(app.group==='Tapes'){
         title='Road tapes';tag='Survivor journal   /   '+shelf(g).count+' of 9 collected'
         size='wide jukebox'
@@ -215,8 +222,13 @@ export function panel(app){
     case 'inspect':
       title=app.data.features?.[0]?.name||app.data.terrain?.name||'Inspect location';tag='Elsewhere / Field survey'
       size='wide';body=survey(app.data);break
-    case 'map':
-      title=g.street||g.town;tag=g.town+'  /  '+g.seed+'  /  X '+g.p[0].toFixed(1)+'  Y '+g.p[1].toFixed(1);size='wide';app.map=new FieldMap(app);body=app.map.html();break
+    case 'map':{
+      const {ad,motor,shop}=app.data||{}
+      const at=ad?.p||motor?.p||shop?.p||g.p
+      title=ad?cars[ad.model].name:motor?motor.nick||cars[motor.model].name:g.street||g.town
+      tag=(ad?.road||motor?.lastTown||g.town)+'  /  '+g.seed+'  /  X '+at[0].toFixed(1)+'  Y '+at[1].toFixed(1)
+      size='wide';app.map=new FieldMap(app);body=app.map.html();break
+    }
     case 'success':
       title='Signal established';tag='Emergency channel 88.4'
       body='<p>A voice answers through the static. A supply pack is waiting near the mast.</p>'+
@@ -241,7 +253,8 @@ export function panel(app){
   }
   const panel=$('panel')
   panel.hidden=false
-  const keepFocus=id==='journal'&&app.group==='Tapes'?panel.querySelector('.tapeShelf'):null
+  const focusGroup=id==='journal'&&({Tapes:'.tapeShelf',Cars:'.motorBook'})[app.group]
+  const keepFocus=focusGroup?panel.querySelector(focusGroup):null
   const focus=keepFocus?.contains(document.activeElement)?document.activeElement:null
   const y=keepFocus?.closest('.sheet')?.scrollTop
   const scroll=[...panel.querySelectorAll('.list')].map(o=>o.scrollTop)
@@ -255,8 +268,12 @@ export function panel(app){
     panel.querySelector('.sheet').scrollTop=y||0
   }
   if(id==='map')app.map.bind()
-  if(id==='garage')showGarageStage(app)
+  if(id==='garage'||id==='journal'&&app.group==='Cars')showGarageStage(app)
   if(id==='new')app.fitting.mount(app)
   panel.querySelectorAll('.list').forEach((o,i)=>{o.scrollTop=scroll[i]||0})
+  if(focusGroup==='.motorBook'&&!keepFocus){
+    const list=panel.querySelector('.motorList'),active=list.querySelector('[aria-pressed=true]')
+    if(active)list.scrollTop=Math.max(0,active.offsetTop-list.clientHeight/2+active.offsetHeight/2)
+  }
 }
 

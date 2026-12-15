@@ -129,6 +129,7 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | X in a car | Switch between automatic and manual |
 | [ and ] in a car | Shift down or up. In manual you can also scroll |
 | C, F, Q in a car | Hold to look back, toggle headlights, sound the horn |
+| Shift + V | Open the Motor Book from play. Use the Cars page of the journal on foot or in a car |
 | V, Shift + F in a car | Switch between the driver's seat and chase view, switch high beams |
 | Comma, period, G in a car | Indicate left or right, flash the hazards |
 | T between pumps, E on foot | Stop for workshop service or collect a fuel can |
@@ -140,6 +141,16 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 Beds and bedrolls allow up to four hours of sleep. A seated rest lasts up to 30 minutes. Low water, food or warmth and dangerous illness or infection wake you early. The journal records why you woke. Drinking, eating or warming up gives you time to rest again. Unattended survival needs can still kill you in ordinary play.
 
 Try [climbing a pickup](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3720931.498&y=8773088.138&z=17) or [looking down on the Briar pass](http://127.0.0.1:4173/#seed=Briar-T5MRB6&x=1356352.6&y=3167378.3&z=17&alt=1418.3&yaw=2&pitch=-23&sky=Cloudy&clock=536&level=1). The same movement checks let infected and companions clamber after you.
+
+## The Motor Book
+
+![Road guide and local listings](docs/screens/motor-book.jpg)
+
+Press **Shift + V**. Under **Model guide**, select a car, open **Classifieds** and pick **Locate**. Choose a walking or driving route on the map, then close it for directions. The car button brings you back to the same listing. Check the registration when you arrive. A second car can have the same plate elsewhere.
+
+The ads cover street parking within 1.5 km. The local edition skips cars you have driven, those already displaced by a crash and disabled vehicles. Explore includes the listings. In Survival, find a Sunray road atlas and carry it in your pack or the current car’s open boot.
+
+**My cars** keeps the exact cars you drive, even if you leave town. Drag the picture to turn the car, give it a nickname, star it and check condition, fuel, last location, your distance, peak speed and the contents of a boot you have opened. The odometer includes the previous owner’s mileage.
 
 ![Six classics in Monkhaven](docs/screens/motors.jpg)
 

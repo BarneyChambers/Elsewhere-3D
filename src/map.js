@@ -1,3 +1,4 @@
+import {carName,registration} from './motor-record.js'
 import {tankCount} from './garage.js'
 import {icon,esc,button} from './icons.js'
 import {$,square,update} from './hud.js'
@@ -45,13 +46,14 @@ export class Atlas{
 }
 export class FieldMap{
   constructor(app){
-    this.g=app.game;this.app=app;this.zoom=1.28;this.source=app.data?.shop?app.data:undefined
-    this.center=(this.source?.shop.p||this.g.p).slice()
+    this.g=app.game;this.app=app;this.zoom=1.28;this.source=app.data?.shop||app.data?.motor||app.data?.ad?app.data:undefined
+    this.center=(this.source?.motor?.p||this.source?.ad?.p||this.source?.shop?.p||this.g.p).slice()
     this.rect=null;this.pending=false;this.extent=null
   }
   html(){
-    return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':'Select a point to navigate. Drag to pan or scroll to zoom.'}</div>
-      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
+    const v=this.source?.motor,ad=this.source?.ad
+    return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+Math.ceil(v.fuel)+'% fuel · '+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':'Select a point to navigate. Drag to pan or scroll to zoom.'}</div>
+      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('motorsPage','car','Motor book')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
       <canvas id="fieldmap" aria-label="Local street map"></canvas>
       <div class="split" style="margin-top:14px;flex-wrap:wrap"><div class="tiny" id="routestatus"></div><div class="tools">${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
   }
@@ -78,6 +80,11 @@ export class FieldMap{
     this.draw()
   }
   clearAddress(){
+    if(this.source?.motor||this.source?.ad){
+      $('panelTitle').textContent=this.g.street||this.g.town
+      document.querySelector('.mapSeed').textContent=this.g.town+'  /  '+this.g.seed+
+        '  /  X '+this.g.p[0].toFixed(1)+'  Y '+this.g.p[1].toFixed(1)
+    }
     this.source=undefined
     update('mapNote','Select a point to navigate. Drag to pan or scroll to zoom.')
   }
@@ -89,7 +96,7 @@ export class FieldMap{
       const site=await this.app.world.ask('garage',{p:this.g.p})
       if(this.app.panelId!=='map'||this.app.map!==this)return
       if(!site){update('mapNote','No motor service within 2.1 km. Check the next town.');return}
-      this.source=undefined
+      this.clearAddress()
       this.g.marker=site.p.slice();this.g.route=null
       this.center=site.p.slice();this.draw()
       const fuel=this.g.garages[site.id]?.fuel??site.reserve
@@ -204,7 +211,7 @@ export class FieldMap{
     for(const b of g.structures)dot(b.p,'#bbe1b4')
     for(const b of Object.values(g.vehicles)){
       dot(b.p,'#a4c7d5',b.parked?5:3)
-      if(b.parked&&!b.tow)label(b.p,'Parked vehicle','#bde5ff',3)
+      if(b.parked&&!b.tow)label(b.p,carName(b),'#bde5ff',3)
     }
     for(const t of Object.values(g.caravans)){
       dot(t.p,'#f1bb6b',4)
@@ -225,7 +232,8 @@ export class FieldMap{
       c.setLineDash(g.route?[]:[4,4]);c.strokeStyle='#b1e1de';c.lineWidth=2.5
       c.stroke(shape(g.route||[g.p,g.marker]));c.setLineDash([])
       dot(g.marker,'#d3fffb',6)
-      if(!atGoal)label(g.marker,readableDistance(dist(g.p,g.marker)),'#d3fffb',2)
+      const car=this.source?.ad||this.source?.motor
+      if(!atGoal)label(g.marker,(car?registration(car)+' · ':'')+readableDistance(dist(g.p,g.marker)),'#d3fffb',2)
     }
     drawLabels()
     const [x,y]=point(g.p)

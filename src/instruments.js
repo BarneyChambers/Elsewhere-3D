@@ -3,7 +3,8 @@ import * as T from 'three'
 import {recording,runTime} from './recordings.js'
 import {shiftHint} from './gearbox.js'
 import {blink} from './vehicle-electrics.js'
-import {clamp,hash,random} from './geo.js'
+import {odometer} from './motor-record.js'
+import {clamp,random} from './geo.js'
 
 // A screen printed backplate is painted once per model. Only the needles,
 // tell-tales and counters move. The lower third of the same 640 × 288
@@ -95,7 +96,7 @@ export class Instruments{
     const pointer=needles(v,g.speed)
     const shift=shiftHint(v),gear=v.gear===-1?'R':v.manual?'M'+v.manual:v.gear||'N'
     const lamp=!!(v.handbrake||v.brake)
-    const code=String(k)+lit,trip=Math.round((v.metres||0)/100)
+    const code=String(k)+lit,trip=odometer(v)
     const signal=blink(v,g.time)
     const tape=g.deck?.playing?recording(g.deck.id):null
     const key=[code,tape?.id,tape?Math.floor(g.deck.at):0,signal,v.highBeam,shift,gear,trip,g.date,lamp,v.fuel<15,v.hp<30,...pointer.map(n=>Math.round(n*345))].join('/')
@@ -112,8 +113,7 @@ export class Instruments{
       if(signal!==1)label(c,322,65,'◀','#66ff8a',25)
       if(signal>0)label(c,322,124,'▶','#66ff8a',25)
     }
-    const mileage=2000+hash(v.id)%97000
-    label(c,225,133,('00000'+(mileage+Math.floor(trip/10))).slice(-5),tint,20,'monospace')
+    label(c,225,133,('00000'+trip).slice(-5),tint,20,'monospace')
     label(c,415,135,gear,shift?'#ffb13d':tint,v.manual?22:27)
     if(shift)label(c,322,94,shift==='Shift up'?'▲':'▼','#ffbb2e',29)
     label(c,550,34,g.date,tint,20,'monospace')

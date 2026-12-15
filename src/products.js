@@ -1,7 +1,7 @@
 // Special orders found in shop deliveries. Each partner carries one of its
 // two lines at a counter. Unpacking a crate must leave room for every part.
 export const specials=[
-  ['roadbook','Sunray road atlas',.19,'map',6,'The advertising pages list local suppliers. Pick a shop to mark the front door.','Find shops'],
+  ['roadbook','Sunray road atlas',.19,'map',6,'List local suppliers here or find cars in the classifieds under Journal → Cars.','Find shops'],
   ['toolbox','Enamel toolbox',2.12,'craft',14,'The heavy red case contains a repair kit, two sets of parts and scrap metal.','Open case'],
   ['silk','Parachute silk',.29,'craft',6,'Petrel training stock. Sew a flight bag or cut it up for cloth and twine.','Salvage'],
   ['bell','Comet cycle bell',.11,'sound',4,'Ring twice at your position. The infected will come to investigate.','Ring bell'],

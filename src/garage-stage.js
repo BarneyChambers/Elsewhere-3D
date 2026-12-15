@@ -42,7 +42,8 @@ class GarageStage{
     this.target=new WebGLRenderTarget(2,2)
   }
   paint(app,canvas,v){
-    const {view,game:g,data}=app,{camera,target}=this
+    const {view,game:g}=app,{camera,target}=this
+    const data=app.panelId==='journal'?app.motors:app.data
     const {uniforms,gl,scene,fleet}=view
     const h=Math.min(544,Math.round(canvas.clientHeight*1.65))
     const w=Math.round(canvas.clientWidth*h/canvas.clientHeight)
@@ -90,15 +91,17 @@ class GarageStage{
 export function showGarageStage(app){
   const canvas=document.getElementById('bayCar')
   if(!canvas||!app.view?.fleet?.bands)return
-  const {game:g,data}=app
-  const v=garageVisit(g,data.pump)?.v
+  const {game:g,panelId}=app
+  const journal=panelId==='journal'
+  const data=journal?app.motors:app.data
+  const v=journal?data.preview:garageVisit(g,data.pump)?.v
   if(!v)return
   const stage=app.garageStage??=new GarageStage()
   const draw=()=>{
     if(stage.frame)return
     stage.frame=requestAnimationFrame(()=>{
       stage.frame=0
-      if(canvas.isConnected&&app.panelId==='garage')stage.paint(app,canvas,v)
+      if(canvas.isConnected&&app.panelId===panelId)stage.paint(app,canvas,v)
     })
   }
   if(stage.frame){cancelAnimationFrame(stage.frame);stage.frame=0}

@@ -1,0 +1,104 @@
+/* A bound road guide with a printed sky behind the live showroom view. */
+#panel .motorSheet{width:min(1050px,93vw);padding:clamp(18px,2.7vh,32px) clamp(20px,2.5vw,38px)}
+.motorSheet header{margin-bottom:12px}
+.motorSheet .tabs{margin:0 0 17px}
+.sheet:has(.tabs [data-do="group:Cars"]) .tabs{gap:3px}
+.sheet:has(.tabs [data-do="group:Cars"]) .tabs button{flex:auto;justify-content:center;padding:9px 6px;font-size:clamp(15px,1.47vw,19px)}
+.motorBook{display:grid;grid-template-columns:minmax(228px,.5fr) minmax(0,1fr);gap:clamp(16px,2.2vw,32px)}
+.motorIndex{min-width:0}
+.bookKeys,.motorList button,.motorActions,.motorGuide,.motorNote,.motorPacking,.motorPacking span{display:flex;align-items:center;gap:10px}
+.bookKeys{gap:0;border:1px solid #dda95899;margin-bottom:9px}
+.bookKeys button{color:#f6d195;flex:1;padding:9px 6px;font:18px/1.05 var(--credit);letter-spacing:.03em;text-align:center;text-transform:uppercase}
+.bookKeys [aria-pressed=true],.bookKeys button:enabled:hover{background:#ffcc73;color:#251818}
+.motorList{max-height:clamp(257px,calc(91vh - 232px),548px);gap:2px;position:relative;scrollbar-color:#b88849 #112736;padding-right:4px}
+.motorList button{padding:10px 13px;justify-content:space-between;border-left:3px solid transparent;background:#15364386;color:#f5f0db;font:22px/1.06 var(--credit);text-transform:uppercase;letter-spacing:.03em;overflow-wrap:anywhere}
+.motorList button:hover{border-color:#d19144;background:#254555}
+.motorList [aria-pressed=true]{border-color:#ffb44b;background:linear-gradient(100deg,#983922,#67291e)}
+.motorList small,.carPrint small,.carPrint>span,.motorFacts small,.motorGuide>span{display:block;letter-spacing:.032em;text-transform:uppercase;font:var(--mono)}
+.motorList small{margin-top:4px;color:#d2d9cd}
+.motorList b{color:#ffca68;font:16px/1.2 var(--credit);white-space:nowrap;flex:none}
+.motorList [aria-pressed=true] small{color:#ffe4c0}
+.carPrint{height:clamp(195px,33.4vh,327px);position:relative;isolation:isolate;overflow:hidden;background:#edb86c;box-shadow:0 6px 11px #00101f70;border:3px solid #ffdca1;color:#3b191d}
+.carPrint:before{content:"";position:absolute;inset:-1%;background:var(--touring) 50% calc(var(--landscape) * 100% / 3)/100% 400% no-repeat}
+.carPrint:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px #5e271b9e,inset 0 0 36px #ac54243b;background:repeating-linear-gradient(45deg,#47170c08 0 1px,transparent 1px 3px);pointer-events:none}
+.carPrint #bayCar{top:12.5%;height:92%}
+.logSlip{margin-top:18px;padding:15px 13px;border-block:1px dashed #bd985d77;font:var(--mono);line-height:1.6;text-transform:uppercase;letter-spacing:.025em;color:#d7dcc7}
+.logSlip b,.logSlip button{display:flex;gap:8px;align-items:center;color:#f6c47a;font:18px/1 var(--credit);text-transform:uppercase;letter-spacing:.05em}
+.logSlip div{display:flex;gap:3px;margin:10px 0}
+.logSlip span{flex:1;text-align:center;border:1px solid #859ea658;color:#829b9f;font:15px/1.6 var(--credit)}
+.logSlip .on{background:#af4020;color:#ffe4ac;border-color:#e79049;transform:rotate(-5deg)}
+.logSlip button{margin-top:12px;padding:5px 0;font-size:16px}
+.logSlip button:hover{color:#fff2d3;text-decoration:underline}
+@media(max-width:760px),(max-height:680px){.logSlip{display:none}}
+.carPrint #bayCar:focus-visible{outline:2px dashed #8a3421;outline-offset:-8px}
+.motorHeading{position:absolute;top:6%;left:0;max-width:65%;padding:6px 17px 7px 3%;background:#ffebbcf5;box-shadow:1px 3px #4b231679;pointer-events:none;z-index:1}
+.motorHeading strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:uppercase;color:#882718;text-shadow:1px 1px #fffae3;font:400 clamp(18px,2vw,31px)/1.1 var(--display)}
+.motorHeading small{color:#54221f;margin-top:3px;font-weight:bold}
+.carPrint>span{position:absolute;bottom:4.5%;right:2.8%;color:#432418;pointer-events:none}
+.motorSeal,.motorPlate{position:absolute;right:3%;top:7%;font:20px/1 var(--credit);text-transform:uppercase;padding:4px 9px;letter-spacing:.06em;pointer-events:none}
+#panel .motorPlate{background:#ffcd67;border:2px solid #392b1e;color:#1d2425;box-shadow:0 3px #653a25b3}
+.motorSeal{background:#ffebbcf5;border:3px double currentColor;color:#963921;transform:rotate(4deg)}
+.motorFacts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0 10px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.motorFacts div{border-left:1px solid var(--line);text-align:center;font:24px/1 var(--credit);color:var(--warm);text-transform:uppercase}
+.motorFacts div:first-child{border:0}
+.motorFacts small{color:#c2d4ca;margin-bottom:4px}
+.motorPage p{font-size:18px;color:var(--paper);min-height:2.8em}
+.motorGuide{justify-content:space-between;flex-wrap:wrap;padding-top:14px;color:#ecc88a}
+.motorNote{color:#d5d5c8;font-size:16px;line-height:1.23;overflow-wrap:anywhere}
+.motorNote svg{color:#f7b950}
+.motorPacking{align-items:baseline;gap:15px;font-size:16px;line-height:1.2;margin:12px 0;color:#caddda}
+.motorPacking b{white-space:nowrap;letter-spacing:.035em;color:#f7be65;font:18px/1.15 var(--credit);text-transform:uppercase}
+.motorPacking>div{display:flex;flex-wrap:wrap;gap:3px 12px;max-height:82px;overflow:auto;scrollbar-width:thin}
+.motorPacking span{gap:5px}
+.motorPacking i.painted{width:24px;height:24px;flex:none}
+.motorActions{gap:7px;flex-wrap:wrap;margin-top:13px}
+.motorActions input{min-width:120px;flex:1;font:500 17px/1.22 Barlow,sans-serif;color:var(--paper);background:#091a21;border:1px solid #ecd3a45c;padding:9px 11px}
+.motorActions .button,.motorGuide .button{min-height:41px;padding:7px 13px;font-size:18px}
+.motorActions .starred svg{color:#ffbc4d;fill:#ffbc4d}
+@media(min-width:760px) and (max-height:766px){
+ .motorSheet header{margin-bottom:6px}
+ .motorSheet header h2{font-size:29px;margin-top:4px}
+ .motorSheet .tabs{margin-bottom:12px}
+ .motorFacts{margin-top:10px;padding-bottom:9px}
+ .motorPacking>div{max-height:54px}
+ .motorList{max-height:clamp(208px,calc(91vh - 210px),471px)}
+}
+@media(max-width:760px){
+ .motorBook{grid-template-columns:minmax(0,1fr);gap:13px}
+ .motorList{max-height:133px}
+ .motorList button{padding:6px 10px;font-size:19px}
+ .carPrint{height:clamp(168px,42vw,230px)}
+ .motorHeading strong{font-size:18px}
+ .motorSeal,.motorPlate{font-size:15px}
+ .motorActions input{flex-basis:100%}
+ .motorFacts div{font-size:19px}
+ .motorFacts small,.carPrint small,.carPrint>span{font-size:9px}
+ .motorPacking{flex-direction:column;gap:5px}
+}
+
+.adNotice,.adStub,.adPages,.adPages button{display:flex;gap:10px;align-items:center}
+.adNotice,.adStub{margin-top:11px;padding:7px 12px;min-height:68px;border:1px dashed #e3b26e70;color:#f8e1bd;font-size:17px;line-height:1.14}
+.adNotice .painted{width:41px;height:45px;flex:none}
+.adNotice .button,.adStub .button{min-height:40px;padding:7px 13px;flex:none;margin-left:auto;font-size:18px}
+.adStub{background:linear-gradient(112deg,#fff0bf,#dfb978);color:#371f1c;box-shadow:inset 0 0 0 3px #f6d295,inset 0 0 0 4px #6e301e77;gap:14px;border:0;padding:8px 13px}
+.adStub>div:first-child{min-width:0;flex:1}
+.adStub b,.adStub em,.adStub small{display:block}
+.adStub b{font:21px/1.04 var(--credit);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.018em}
+.adStub em,.adStub small{font:var(--mono);font-weight:bold}
+.adStub small{text-transform:uppercase;color:#94301f;letter-spacing:.06em}
+.adStub .button.primary,.adPages button:hover{background:#90341f;color:#ffde9f;border-color:#772418;box-shadow:none}
+.adStub .button.primary:hover{background:#682313;color:#fff4d2}
+.adPages{gap:6px;white-space:nowrap;font:var(--mono)}
+.adPages button{border:1px solid #7425138c;border-radius:50%;padding:6px;color:#76231b;justify-content:center}
+@media(max-height:780px){
+ .motorPage p{font-size:16px;margin:6px 0 0;min-height:2.3em;line-height:1.2}
+ .motorGuide{padding-top:5px;min-height:36px}
+ .motorGuide .button{min-height:34px;padding:5px 10px}
+ .adNotice,.adStub{margin-top:6px}
+}
+@media(max-width:920px){
+ .adStub{flex-wrap:wrap;gap:6px}
+ .adStub>div:first-child{min-width:120px}
+ .adNotice .button,.adStub .button{padding:5px 8px}
+ .adNotice{flex-wrap:wrap}
+}

@@ -3,6 +3,7 @@ import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {route} from '../Elsewhere/src/path.js'
 import {chooseSpawn,rallyPoint} from './spawn.js'
 import {Land,mapRecords,transferList} from './tiles.js'
+import {lookUpCars} from './classifieds-world.js'
 import {lookUpShops} from './directory-world.js'
 import {nearestMotor} from './motor-sites.js'
 import {dist} from './geo.js'
@@ -38,6 +39,8 @@ self.onmessage=async ({data:q})=>{
       files=transferList(data)
     }else if(op==='field'){
       data=mapRecords(world.query(q.box,19),q.box)
+    }else if(op==='classifieds'){
+      data=lookUpCars(world,q.p)
     }else if(op==='directory'){
       data=lookUpShops(world,q.p)
     }else if(op==='garage'){

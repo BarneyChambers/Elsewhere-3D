@@ -1,3 +1,4 @@
+import {motorAction} from './motor-panel.js'
 import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
@@ -367,7 +368,7 @@ class App{
     if(this.panelId==='map'&&(id==='inspect'||id==='journal'))this.parentPanel='map'
     if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
     if(this.game)this.game.talking=id==='contact'
-    this.shopBook=null
+    this.shopBook=null;this.motors=id==='journal'?data?.motors:null
     this.data=data;this.selected=null;this.group=data?.group;this.panelId=id
     $('hud').hidden=true
     if(id==='photo'){
@@ -489,6 +490,8 @@ class App{
       if(k!=='off'&&!el.reportValidity())return
       if(alarmSetting(g,k==='off'?-1:el.valueAsNumber/60000)){this.save();this.show('pack')}
     }
+    else if(cmd==='motors')await motorAction(this,k,panel)
+    else if(cmd==='motorsPage')this.show('journal',{group:'Cars',motors:this.data?.motors})
     else if(cmd==='shops')this.show('journal',{group:'Shops'})
     else if(cmd==='searchShops'&&this.panelId==='journal'&&this.group==='Shops')await extendDirectory(this,panel)
     else if(cmd==='shopNext'){
@@ -661,7 +664,7 @@ class App{
         await this.start({seed:data.seed,mode:saved?.mode||'explore',nonce:saved?.nonce||0,saved,point:[data.camera.x,data.camera.y]})
       }catch(e){this.error(e)}finally{$('file').value=''}
     }
-    addEventListener('resize',()=>{this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this);if(this.panelId==='garage')showGarageStage(this)})
+    addEventListener('resize',()=>{this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this);if(this.panelId==='garage'||this.panelId==='journal'&&this.group==='Cars')showGarageStage(this)})
     document.addEventListener('fullscreenchange',()=>mainMenu(this.saved,this.settings))
     document.addEventListener('visibilitychange',()=>{
       this.audio.active(!document.hidden)
@@ -704,6 +707,14 @@ class App{
         if(key==='KeyJ'&&this.panelId==='journal'&&this.group==='Tapes'){
           if(!e.repeat)this.close()
           return
+        }
+        if(this.panelId==='journal'&&this.group==='Cars'){
+          if(e.target.id==='motorName'&&key==='Enter'&&!e.isComposing){
+            e.preventDefault()
+            if(!e.repeat)this.cmd('motors:name')
+            return
+          }
+          if(key==='KeyV'&&e.shiftKey&&e.target.id!=='motorName'){if(!e.repeat)this.close();return}
         }
         if(e.target.matches('input,select,textarea'))return
         if(this.panelId==='pack'&&!e.repeat&&!e.altKey&&!e.metaKey&&!e.ctrlKey){
@@ -767,6 +778,7 @@ class App{
         if(key==='Minus'||key==='NumpadSubtract')changeFlightSpeed(g,1)
         if(!['Escape','KeyK','KeyM','KeyN','KeyP','KeyH','KeyL','KeyF'].includes(key))return
       }
+      if(key==='KeyV'&&e.shiftKey){this.show('journal',{group:'Cars'});return}
       if(key==='KeyJ'&&e.shiftKey){this.show('journal',{group:'Tapes'});return}
       if(key==='Escape')this.show('pause')
       if(key==='KeyE')g.interact()
