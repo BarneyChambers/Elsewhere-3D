@@ -194,7 +194,7 @@ class App{
     const tiles=this.order(g,1)
     let lighting
     const arrived=(d,n)=>{
-      g.integrate(d);this.view.addTile(d)
+      g.integrate(d);this.view.addTile(d,true)
       if(!n)lighting=this.view.preparePrograms().then(()=>null,error=>error)
       loading(start.town,.21+.64*((n+1)/tiles.length),n<3?'Building streets and terrain…':'Placing supplies and survivors…')
     }
