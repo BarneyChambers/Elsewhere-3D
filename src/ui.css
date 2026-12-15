@@ -133,7 +133,7 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 #aimcenter{position:absolute;left:50%;top:calc(50% + 32px);transform:translate(-50%,-50%);pointer-events:none;border-radius:100%;color:#dc582f;filter:drop-shadow(0 1px 2px #fff)}
 #fieldmap{width:100%;height:min(49vh,580px);background:#202c29;cursor:crosshair;touch-action:none}
 #messages{position:absolute;z-index:9;right:3.1%;top:19%;pointer-events:none;text-align:right;display:grid;gap:6px;max-width:min(380px,67vw);font-size:18px}
-#hud:not([hidden]):has(#telemetry:not(:empty)) ~ #messages{top:max(22%,calc(4vh + 128px))}
+#hud:not([hidden]):has(#telemetry:not(:empty)) ~ #messages{top:max(22%,calc(4vh + 144px))}
 #messages span{padding:7px 13px 8px;background:linear-gradient(90deg,#131c19ad,#111817de);border-right:2px solid var(--warm);justify-self:end}
 .hud-top{position:absolute;top:3.65vh;left:2.8vw;right:2.8vw;display:flex;align-items:start;justify-content:space-between}
 #time{text-align:right;font-size:24px;line-height:1.12;font-weight:600}

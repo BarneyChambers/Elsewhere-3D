@@ -9,6 +9,14 @@ import {nearbyWreck,installedPart} from './motor-service.js'
 import {clamp} from './geo.js'
 import {registration} from './motor-record.js'
 
+// Keep the moving fill a solid colour. A clipped, repeating gradient on
+// the first nonzero reading forced a long browser raster job on taxi.
+export function powerBar(fraction){
+  const value=Math.round(clamp(fraction)*100)
+  const band=value>=89?'redline':value>=72?'high':''
+  return '<div class="tach"><i class="'+band+'" style="width:'+value+'%"></i></div>'
+}
+
 export function tyreIndicator(v){
   const i=worstTyre(v)
   if(i<0)return v.chains?'<span class="winterGear">Chains</span>':''

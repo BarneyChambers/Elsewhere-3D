@@ -75,8 +75,9 @@ function ring(sides){
 
 // Match the centre and furthest vertex used by BufferGeometry. The worker
 // already has the packed Float32 values, including any rounding at bake time.
-export function batchSphere(data){
-  if(!data.length)return [0,0,0,0]
+// Static sector meshes also need the half-extents from this same scan.
+export function batchSphere(data,extents=false){
+  if(!data.length)return extents?[0,0,0,0,0,0,0]:[0,0,0,0]
   let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
   for(let i=0;i<data.length;i+=STRIDE){
     const x=data[i],y=data[i+1],z=data[i+2]
@@ -89,7 +90,8 @@ export function batchSphere(data){
     const x=data[i]-cx,y=data[i+1]-cy,z=data[i+2]-cz
     radius2=Math.max(radius2,x*x+y*y+z*z)
   }
-  return [cx,cy,cz,Math.sqrt(radius2)]
+  const r=Math.sqrt(radius2)
+  return extents?[cx,cy,cz,r,(x1-x0)*.5,(y1-y0)*.5,(z1-z0)*.5]:[cx,cy,cz,r]
 }
 
 // One interleaved batch per detail band. Large sectors can contain

@@ -7,6 +7,7 @@ import {shiftGear} from './gearbox.js'
 import {DriverInput} from './drive-input.js'
 import {FlightYoke} from './air-input.js'
 import {GamePointer} from './game-pointer.js'
+import {FrameTimes} from './frame-times.js'
 import {drawFlightStick} from './aircraft-hud.js'
 import {aircraftKey,movedPlanes} from './aircraft.js'
 import {campSource} from './caravan.js'
@@ -69,9 +70,10 @@ delete GAME_FILES.art
 document.documentElement.style.setProperty('--murals','url("'+GAME_FILES.images.murals+'")')
 class App{
   constructor(){
+    const params=new URLSearchParams(location.search)
     this.wheel=new DriverInput()
     this.pointer=new GamePointer(canvas)
-    this.dragOnly=new URLSearchParams(location.search).get('capture')==='off'
+    this.dragOnly=params.get('capture')==='off'
     this.settings={...defaults,...read(optionKey,{})}
     this.saved=read(saveKey,null)
     if(this.saved?.format!==gameFormat)this.saved=null
@@ -80,11 +82,11 @@ class App{
     this.panelId='';this.game=null;this.playing=false;this.loading=false
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
     this.input=input();this.keys=new Set();this.testKit=true;this.siege=false;this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
-    this.metrics={fps:0};this.last=0;this.frames=0;this.elapsed=0;this.prev=0;this.frame=0
+    this.metrics={fps:0};this.last=0;this.prev=0;this.frame=0
+    this.frameTimes=new FrameTimes()
     this.fitting=new Fitting()
     this.events();this.home()
     requestAnimationFrame(t=>this.loop(t))
-    const params=new URLSearchParams(location.search)
     const linked=()=>{
       const siege=params.has('siege')
       const link=readLocation(location.hash)||(siege&&{seed:params.get('siege').trim().slice(0,80)||this.seed,point:null})
@@ -229,7 +231,7 @@ class App{
     this.benchmark=g.benchmark?{frames:[],sim:[],t0:this.started+2600,previous:0,peak:0,manualLook:false}:null
     if(g.benchmark&&this.settings.hints&&document.pointerLockElement!==canvas)
       g.message('Click or drag to look around · Arrow keys also turn',4)
-    this.metrics.fps=0;this.frames=this.elapsed=0;this.adaptAt=g.time+4
+    this.metrics.fps=this.metrics.worst=0;this.metrics.input=null
     g.introAt=g.flight||g.pilot||start.airfield?g.time-5:g.time
     if(start.airfield)g.message(start.airfield.name+'  ·  Stand '+start.airfield.stand,2.5)
     update('intro',`<small>${esc(g.mode==='horde'?'Horde  /  '+g.horde.count:g.street||g.seed)}</small><h2>${esc(start.town)}</h2>`)
@@ -438,6 +440,7 @@ class App{
     this.atlas.hide();this.playing=true;this.panelId='';this.parentPanel=null
     this.input=input();this.keys.clear();this.wheel.reset()
     releaseFocus(this.game)
+    this.frameTimes.reset()
     this.last=performance.now()
     $('hud').hidden=false;$('panel').hidden=true;$('home').hidden=true
     // Loading can finish in the background. Never focus a canvas or
@@ -1004,6 +1007,7 @@ class App{
       if(!this.playing||(!this.dragging&&document.pointerLockElement!==canvas))return
       if(Math.abs(e.movementX)>520||Math.abs(e.movementY)>520)return
       takeCamera(this.benchmark,e.movementX,e.movementY)
+      if(this.settings.fps)this.input.mouseAt=e.timeStamp
       if(this.dragging)this.dragDistance+=Math.abs(e.movementX)+Math.abs(e.movementY)
       const g=this.game,k=.0024*this.settings.sensitivity*(g.glasses?1/g.glasses:g.firstPerson?.49:g.focus?.59:1)
       if(g.pilot&&this.input.yoke.move(g.pilot,e.movementX,e.movementY,this.keys.has('KeyW'),this.settings))return
@@ -1081,18 +1085,8 @@ class App{
       if(tapes)turnDeck(this,panel)
       if(this.playing){
         const g=this.game,view=this.view
-        this.frame++;this.frames++;this.elapsed+=raw
-        if(this.elapsed>.73){
-          const fps=this.metrics.fps=Math.round(this.frames/this.elapsed)
-          if(g.time>this.adaptAt&&this.settings.adaptive&&!g.benchmark){
-            let scale=view.scale
-            if(fps<47)scale=Math.max(.67,scale-.08)
-            if(fps>58)scale=Math.min(1,scale+.04)
-            if(scale!==view.scale){view.scale=scale;view.resize()}
-            this.adaptAt=g.time+2.4
-          }
-          this.frames=0;this.elapsed=0
-        }
+        this.frame++
+        this.frameTimes.measure(raw,this.metrics,view,this.settings.adaptive&&!g.benchmark)
         if(this.frame%3===0||g.flight||g.pilot||g.trainTrip)this.stream()
         const start=performance.now()
         if(!g.dead&&!g.trainTrip)this.controls(dt)
@@ -1106,6 +1100,10 @@ class App{
         }
         const spent=performance.now()-start
         view.draw(g,dt)
+        if(this.input.mouseAt){
+          this.frameTimes.submitted(this.input.mouseAt,performance.now())
+          this.input.mouseAt=0
+        }
         drawFlightStick($('flightStick'),g.pilot,this.input,this.settings)
         if(t-this.prev>42&&this.playing){
           this.prev=t

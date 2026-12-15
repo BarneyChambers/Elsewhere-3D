@@ -1,5 +1,5 @@
 import {throughGlasses} from './observations.js'
-import {tyreIndicator,wheelDisplay} from './motor-dash.js'
+import {powerBar,tyreIndicator,wheelDisplay} from './motor-dash.js'
 import {recording,runTime} from './recordings.js'
 import {shiftHint} from './gearbox.js'
 import {hitchGuide} from './tow.js'
@@ -46,11 +46,24 @@ export function loading(text,fraction,detail){
   $('loading').hidden=false
   update('loading',`<div class="eyebrow">Generating world</div><h2>${esc(text)}</h2><p>${esc(detail)}</p><span class="track"><i style="width:${fraction*100}%"></i></span>`)
 }
-function compass(g){
-  const c=$('compass').getContext('2d')
+// A parked car or straight taxi can spend hundreds of frames at the
+// same bearing. Reuse the ribbon only when every drawn value matches.
+const ribbons=new WeakMap()
+export function compass(g,canvas=$('compass')){
+  const degrees=(g.camYaw*180/Math.PI%360+360)%360
+  const destination=g.directions?.next||g.marker||g.objective().p
+  const x=destination?clamp(turn(g.camYaw,heading(sub(destination,g.p)))*180/Math.PI*7.15,-462,462):null
+  const tint=g.marker?'#b3eeee':'#ffb575'
+  let previous=ribbons.get(canvas)
+  if(!previous){
+    previous={}
+    ribbons.set(canvas,previous)
+    canvas.addEventListener('contextrestored',()=>{previous.ready=false})
+  }
+  if(previous.ready&&previous.degrees===degrees&&previous.x===x&&previous.tint===tint)return
+  const c=canvas.getContext('2d')
   c.clearRect(0,0,960,125)
   c.textAlign='center'
-  const degrees=(g.camYaw*180/Math.PI%360+360)%360
   for(let k=Math.floor(degrees/5)*5-65;k<=degrees+65;k+=5){
     const d=(k+360)%360,x=480+(k-degrees)*7.15
     c.globalAlpha=clamp(1-Math.abs(x-480)/490)*.89+.11
@@ -63,12 +76,12 @@ function compass(g){
   }
   c.globalAlpha=1;c.fillStyle='#ffb732'
   c.beginPath();c.moveTo(473,75);c.lineTo(480,65);c.lineTo(487,75);c.fill()
-  const destination=g.directions?.next||g.marker||g.objective().p
-  if(destination){
-    const dx=turn(g.camYaw,heading(sub(destination,g.p)))*180/Math.PI*7.15
-    c.fillStyle=g.marker?'#b3eeee':'#ffb575'
-    c.save();c.translate(480+clamp(dx,-462,462),14);c.rotate(Math.PI/4);c.fillRect(-6,-6,12,12);c.restore()
+  if(x!==null){
+    c.fillStyle=tint
+    c.save();c.translate(480+x,14);c.rotate(Math.PI/4);c.fillRect(-6,-6,12,12);c.restore()
   }
+  previous.degrees=degrees;previous.x=x;previous.tint=tint
+  previous.ready=canvas.ownerDocument.fonts?.status!=='loading'
 }
 const pct=n=>Math.round(clamp(n,0,100))
 function combatSight(g){
@@ -112,7 +125,7 @@ function instruments(g){
   const gauge=(id,name,value)=>`<span class="gauge ${value<20?'alert':''}" aria-label="${name} ${pct(value)}%">${icon(id,16)}${pct(value)}%</span>`
   return `<div class="dash${g.cockpit&&!v.tumble&&!g.rearView?' inCab':''}">
     <strong>${Math.round(g.speed*3.6)}</strong><small>km/h</small><b class="${shift?'change':''}">${gear}</b>
-    <section><label>${esc(shift||state)}</label><div class="tach"><i style="width:${pct((v.rpm||0)/67)}%"></i></div></section>
+    <section><label>${esc(shift||state)}</label>${powerBar((v.rpm||0)/6700)}</section>
     ${tyreIndicator(v)}<div class="dashHealth">${gauge('fuel','Fuel',v.fuel)}${gauge('craft','Condition',v.hp)}</div>${hitchDial(g,v)}
   </div>`
 }
@@ -247,7 +260,8 @@ export function drawHud(g,view,settings,metrics){
   if(g.glasses)markers+='<div class="fieldGlass"><i></i><span>'+(animal?(g.sightings?.[animal.a.kind]?'✓ ':'')+animal.label+' &nbsp; · &nbsp; '+Math.round(animal.d)+' m &nbsp; / &nbsp; ':'')+g.glasses+'× &nbsp; / &nbsp; '+((Math.round(g.camYaw*180/Math.PI)%360+360)%360)+'°</span></div>'
   update('markers',markers)
   update('messages',g.messages.filter(m=>m.until>g.time).map(m=>'<span>'+esc(m.text)+'</span>').join(''))
-  update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${['Low','Balanced','High'][view.quality]}`:'')
+  const timing=metrics.worst?'<br>Peak '+metrics.worst+' ms'+(metrics.input==null?'':' · Input → draw '+metrics.input+' ms'):''
+  update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${['Low','Balanced','High'][view.quality]}${timing}`:'')
   // Once the action starts, keep the reticle and approaching actors visible.
   if(g.focus||g.attack||g.effects?.toss||g.shotFX||g.damage>0)g.introAt=-5
   $('intro').style.opacity=g.time-(g.introAt||0)<3.5?'1':'0'

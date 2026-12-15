@@ -1,6 +1,6 @@
 import {airframes} from './airframes.js'
 import {esc} from './icons.js'
-import {clamp} from './geo.js'
+import {powerBar} from './motor-dash.js'
 
 // Draw the stick on every presented frame, even between HUD text updates.
 export function drawFlightStick(el,v,i,settings){
@@ -28,7 +28,7 @@ export function aircraftHud(v,mouse=1){
     (v.route?'Runway '+v.route.ref:'W + '+(mouse?lift:'Space'))+' · Lift at '+rotation+' km/h'
   const gauge='<div class="dash aircraftDash"><strong>'+speed+'</strong><small>km/h</small>'+
     '<section><label class="'+(warning?'alert':'')+'">'+state+'</label>'+
-    '<div class="tach"><i style="width:'+Math.round(clamp(v.throttle)*100)+'%"></i></div></section>'+
+    powerBar(v.throttle)+'</section>'+
     '<div class="dashHealth"><span class="gauge">'+height+' m AGL</span>'+
     '<span class="gauge">'+(climb>0?'+':'')+climb+' m/s</span></div></div>'
   const keys=[['Throttle','W'],['Brake','S'],[v.airborne?'Bank':'Steer','A / D'],['Climb / descend','Space / C'],

@@ -180,7 +180,9 @@ kbd{background:#071c2ad6;color:#ffda90;border:1px solid #e7a45f99;border-radius:
 .dash section{width:94px;line-height:1}
 .dash label{font-size:15px}
 .tach{position:relative;display:block;height:6px;margin-top:5px;background:#ffe0a435}
-.tach i{display:block;height:100%;background:linear-gradient(to right,#ffde94 20%,#ffae45 72%,#f04826 89%);background-size:94px 6px}
+.tach i{display:block;height:100%;background:#ffb848}
+.tach i.high{background:#ff8f38}
+.tach i.redline{background:#f04826}
 .tach:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 4px,#081b26 4px 5px)}
 .dashHealth{display:grid;gap:3px;padding-left:9px;margin-left:5px;border-left:1px solid #cba67585}
 .dash .gauge{font:600 15px/1 Barlow;display:flex;gap:6px;align-items:center;min-width:51px}
