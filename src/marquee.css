@@ -75,7 +75,6 @@ option{background:var(--ink)}
 #health svg{color:#ffc4a5}
 #health span b{background:#f45836}
 #health span:last-child b{background:#ffc957}
-.need i b{color:#ffd782}
 .slot{background:linear-gradient(145deg,#08263bd9,#031625bf);border-color:#ffd28294;box-shadow:inset 0 0 0 2px #08182877;transform:skew(-3deg)}
 .slot.active{background:#852419e3;color:#ffdb71;border-color:#ffcb70}
 .slot b,.slot em{font:400 13px/1 var(--credit);color:#ffce71}

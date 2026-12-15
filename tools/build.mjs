@@ -41,7 +41,7 @@ export async function compile(){
     ['Slab','alfa-slab-one',400],['Bill','bebas-neue',400],['Type','special-elite',400]]
   const css=fonts.map(([family,name,weight])=>'@font-face{font-family:'+family+';font-weight:'+weight+';font-display:swap;src:url(data:font/woff2;base64,'+file('node_modules/@fontsource/'+name+'/files/'+name+'-latin-'+weight+'-normal.woff2')+') format("woff2")}').join('\n')+
     ':root{'+Object.entries(art).map(([key,n])=>'--'+key+':url(data:image/webp;base64,'+file('assets/'+n+'.webp')+')').join(';')+'}' +
-    read('src/ui.css')+read('src/marquee.css')+read('src/inventory.css')+read('src/garage.css')+read('src/tapes.css')+read('src/motor-book.css')+read('src/wildlife.css')+read('src/postcards.css')
+    read('src/ui.css')+read('src/marquee.css')+read('src/inventory.css')+read('src/garage.css')+read('src/tapes.css')+read('src/motor-book.css')+read('src/wildlife.css')+read('src/postcards.css')+read('src/vitals.css')
   const licenses=['three','earcut',...new Set(fonts.map(([,name])=>'@fontsource/'+name))]
     .map(n=>n+'\n'+read('node_modules/'+n+'/LICENSE')).join('\n\n')
   const rigs=Object.fromEntries(readdirSync(resolve(root,'assets/characters')).filter(n=>n.endsWith('.glb'))

@@ -1,0 +1,72 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {condition,drawNeeds,ammoReadout} from '../src/vitals.js'
+
+const avatar=()=>({health:83,stamina:81,staminaLimit:90,food:50,water:13,energy:89,warmth:110,
+  equip:{gun:'courier'},loaded:{courier:8,warden:4},bag:{courier:1,warden:1,ammo:72}})
+
+test('survival warnings start at half and pulse only at a fifth or below',()=>{
+  assert.deepEqual([100,51,50,21,20,0].map(condition),['healthy','healthy','warning','warning','critical','critical'])
+})
+
+test('the fill, text and accessible meter value stay in sync while stamina changes',()=>{
+  const g=avatar(),panel={
+    classList:{toggle(key,n){panel[key]=n}},
+    set innerHTML(markup){
+      assert.equal((markup.match(/role="meter"/g)||[]).length,4)
+      const bar=()=>({firstElementChild:{style:{}}})
+      const health={children:[{},{},bar(),bar()],classList:{toggle(){}}}
+      health.lastElementChild=health.children[3]
+      this.firstElementChild=health
+      this.children=[health,...Array.from({length:4},()=>({
+        style:{setProperty(key,v){this[key]=v}},setAttribute(key,v){this[key]=v},lastElementChild:{}
+      }))]
+    }
+  }
+  drawNeeds(panel,g,true)
+  const [hp,food,water,energy,warmth]=panel.children
+  assert.equal(panel.pulse,true)
+  assert.equal(hp.children[1].textContent,83)
+  assert.equal(hp.lastElementChild.firstElementChild.style.width,'90%')
+  assert.equal(food.className,'need warning')
+  assert.equal(water.className,'need critical')
+  assert.equal(water['aria-valuenow'],13)
+  assert.equal(water.style['--empty'],'87%')
+  assert.equal(energy.lastElementChild.textContent,'89%')
+  assert.equal(warmth.style['--empty'],'0%')
+  g.stamina=36
+  g.food=-1
+  drawNeeds(panel,g,false)
+  assert.equal(panel.pulse,false)
+  assert.equal(panel.children[2],water)
+  assert.equal(hp.lastElementChild.firstElementChild.style.width,'40%')
+  assert.equal(food.style['--empty'],'100%')
+  assert.equal(food.lastElementChild.textContent,'0%')
+})
+
+test('large ammo display separates loaded from spare and shows the right next action',()=>{
+  const g=avatar()
+  const initial=ammoReadout(g)
+  assert.match(initial.bar,/<strong>8<\/strong>/)
+  assert.match(initial.bar,/<b>60<\/b> Reserve/)
+  assert.equal(initial.message,'')
+  g.loaded.courier=2
+  assert.match(ammoReadout(g).bar,/ammoDial low/)
+  g.loaded.courier=0
+  assert.match(ammoReadout(g).message,/<kbd>R<\/kbd> Reload/)
+  g.reload={id:'courier',progress:.4}
+  assert.match(ammoReadout(g).message,/Reloading/)
+  g.reload=null
+  g.bag.ammo=4
+  assert.match(ammoReadout(g).message,/<kbd>7<\/kbd> Switch/)
+  g.loaded.warden=0
+  g.bag.ammo=0
+  assert.match(ammoReadout(g).message,/Out of ammo/)
+})
+
+test('clear the whole readout when the prop is put away',()=>{
+  for(const key of ['driving','flight','glasses','dead','swimming','seat','vault']){
+    assert.equal(ammoReadout({...avatar(),[key]:true}),null)
+  }
+  assert.equal(ammoReadout({...avatar(),equip:{}}),null)
+})

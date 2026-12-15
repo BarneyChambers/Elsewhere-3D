@@ -5,8 +5,8 @@ import {shiftHint} from './gearbox.js'
 import {hitchGuide} from './tow.js'
 import {linked,camper} from './caravan.js'
 import {weight} from './items.js'
-import {gunIds,guns,equipped,quickLabel} from './field-kit.js'
-import {reserve} from './field-state.js'
+import {gunIds,equipped,quickLabel} from './field-kit.js'
+import {drawNeeds,ammoReadout} from './vitals.js'
 import {recoil} from './field-motion.js'
 import {stamp} from './inventory-art.js'
 import {icon,esc,button} from './icons.js'
@@ -68,7 +68,6 @@ function compass(g){
     c.save();c.translate(480+clamp(dx,-462,462),14);c.rotate(Math.PI/4);c.fillRect(-6,-6,12,12);c.restore()
   }
 }
-const needs=[['food','food'],['water','drop'],['energy','energy'],['warmth','warm']]
 const pct=n=>Math.round(clamp(n,0,100))
 function combatSight(g){
   if(g.driving||g.seat)return 'hide'
@@ -88,13 +87,7 @@ function kitBar(g,expand){
     html+='<span class="slot fieldItem '+(id===active||id==='grenade'&&g.effects.toss?'active':'')+'"><b>'+quickLabel(id)+'</b>'+stamp(id)+'<em>'+count+'</em></span>'
   }
   if(!html)return ''
-  if(!g.equip.gun)return '<div class="kitRow">'+html+(active?'<div class="kitTitle">Wayfarer sword</div>':'')+'</div>'
-  const spare=reserve(g),ready=g.loaded[active]
-  const count=active?'<strong>'+ready+'</strong><span> / '+spare+'</span>':(g.bag.ammo||0)
-  const state=g.reload?'Reloading':!ready&&spare?'Reload <kbd>R</kbd>':!ready?'Empty':g.firstPerson?'First person':g.focus?'Shoulder':''
-  return '<div class="kitRow">'+html+'<span class="kitCount '+(!g.bag.ammo?'bad':'')+'">'+(active?'':stamp('ammo'))+
-    '<span>'+count+(active?'<small>Ready / Spare</small>':'')+'</span></span>'+
-    (active?'<div class="kitTitle">'+guns[active].name+(state?' &nbsp; · &nbsp; <b>'+state+'</b>':'')+'</div>':'')+'</div>'
+  return '<div class="kitRow">'+html+(active==='sword'?'<div class="kitTitle">Wayfarer sword</div>':'')+'</div>'
 }
 function hitchDial(g,v){
   const t=linked(g,v)
@@ -133,7 +126,7 @@ function helpKeys(g){
     const load=g.speed<.35&&(g.telemetryKnown||g.mode==='explore')?'<div>Wheel loads <kbd>Shift P</kbd></div>':''
     return keys+mode+log+load+'<div>Tapes <kbd>Shift J</kbd></div><div>Look back <kbd>C</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
   }
-  if(g.equip.gun)return '<div>'+(g.firstPerson?'Leave view':'First person')+' <kbd>Tap RMB</kbd></div><div>Shoulder <kbd>Hold RMB</kbd></div><div>Reload <kbd>R</kbd></div><div>Hands <kbd>X</kbd></div>'
+  if(g.equip.gun)return '<div>'+(g.firstPerson?'Leave view':'First person')+' <kbd>Tap RMB</kbd></div><div>Shoulder <kbd>Hold RMB</kbd></div><div>Hands <kbd>X</kbd></div>'
   if(!g.equip.gun&&(g.equip.blade||g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){
     const dodge=g.focus?'Dodge <kbd>Space</kbd>':'Guard <kbd>Y</kbd>'
     return '<div>'+(g.equip.blade?'Slash':'Strike')+' <kbd>T</kbd></div><div>Shove <kbd>Shift T</kbd></div><div>'+dodge+'</div>'
@@ -152,6 +145,10 @@ export function drawHud(g,view,settings,metrics){
   const now=tape?`<div class="nowPlaying"><span>♪</span> ${esc(tape.name)} <b>${runTime(g.deck.at)}</b></div>`:''
   update('time',`${speed?'<span class="rateBadge">'+speed+'</span>':''}${icon(g.dark&&g.weather==='Clear'?'energy':g.weather.toLowerCase(),18)}${g.date}<div class="tiny">Day ${pad2(g.day)}  /  ${esc(g.weather)} · ${Math.round(g.degrees)}°C</div>${now}`)
   update('wheelLoad',g.telemetry&&g.driving&&!g.vehicles[g.driving]?.tumble&&!g.flight?wheelDisplay(g.vehicles[g.driving],g.roadClock):'')
+  const readout=ammoReadout(g)
+  update('ammoHud',readout?.bar||'')
+  update('loadNotice',readout?.message||'')
+  if(g.reload&&readout)$('bottom').parentElement.style.setProperty('--loadProgress',pct(g.reload.progress*100)+'%')
   const animal=throughGlasses(g)
   if(g.glasses){
     for(const id of ['needs','context','directions','prompts','hints'])update(id,'')
@@ -163,9 +160,7 @@ export function drawHud(g,view,settings,metrics){
     $('reticle').className=''
     update('hints',settings.hints?'<div>Speed <kbd>Scroll</kbd></div><div>Level flight <kbd>R</kbd></div><div>Return <kbd>Home</kbd></div><div>Copy view <kbd>V</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>':'')
   }else{
-    const stat=n=>`<span><b style="width:${pct(n)}%"></b></span>`
-    update('needs',`<div id="health" class="${g.health<38?'bad':''}">${icon('health',22)}<strong>${pct(g.health)}</strong>${stat(g.health)}${stat(g.stamina/g.staminaLimit*100)}</div>`+
-      needs.map(([k,i])=>`<div class="need ${g[k]<26?'bad':''}">${icon(i,20)}<i><b style="width:${pct(g[k])}%"></b></i></div>`).join(''))
+    drawNeeds($('needs'),g,settings.motion)
     const expand=!g.focus&&(g.time<6||g.quickUntil>g.time)
     $('hotbar').classList.toggle('expanded',expand)
     update('hotbar',g.driving?instruments(g):
