@@ -209,6 +209,8 @@ At low speed a garden fence can stop you. Hit a timber rail, a picket fence or a
 
 Cars can knock over bins, newspaper boxes, supply crates, striped work barriers and hydrants. Cargo tumbles and comes to rest on nearby ground. Look for it with **Tab** where it landed. Its contents travel with it across further impacts and saves. A broken hydrant leaves a temporary jet of water. Stand near the base with an empty bottle and press **E** while water is still flowing. Rest or fast travel can run out the clock.
 
+Metal streetlamps bend on impact and go dark. A harder strike can fold the column to the ground. The car loses speed, the lens breaks and the sound can attract infected. Posts without room to fall stay upright at an angle. Power lines, traffic signals and telegraph poles stay in place.
+
 ![Finch Rally through a garden fence on Meadow Way](docs/screens/fence.jpg)
 
 ![A van resting on its roof on Briar Pass](docs/screens/rollover.jpg)

@@ -1,3 +1,4 @@
+import {socket} from './lamp-impact.js'
 import {roadSpace,guardRails,kerbs,travellers,roadSign,wreckModel} from './roadside.js'
 import {poster} from './frontage.js'
 import { T } from './mesh.js'
@@ -21,9 +22,12 @@ export function align(tile,p) {
 export function lamp(tile,p,u,id,signal=false){
   const m=tile.base,n=tile.near,y=tile.h(p),r=random(hash(id,tile.seed))
   const metal=r.pick([0x373e3b,0x40413c,0x434744]),h=signal?3.6:r(5.4,6.35)
-  m.pole(p,y,h,.094,metal,T.metal,7,.047)
-  n.pole(p,y,.77,.168,metal,T.metal,8,.133)
-  for(const z of [.09,.72,.88,h-.2])n.pole(p,y+z,.068,.153,metal,T.metal,8)
+  m.pole(p,y,socket,.173,metal,T.metal,8)
+  n.pole(p,y+.09,.068,.182,metal,T.metal,8)
+  const base=m.n,near=n.n
+  m.pole(p,y+socket,h-socket,.094,metal,T.metal,7,.047)
+  n.pole(p,y+socket,.77-socket,.168,metal,T.metal,8,.133)
+  for(const z of [.72,.88,h-.2])n.pole(p,y+z,.068,.153,metal,T.metal,8)
   if(signal){
     m.box(p,y+2.41,.48,1.28,.29,0x252a28,T.metal,u,true)
     for(let i=0;i<3;i++)m.beam(at(add(p,normal(u),-.16),y+3.43-i*.37),at(add(p,normal(u),-.22),y+3.43-i*.37),.143,i===0?0xe53c24:0x22261e,i===0?T.red:T.solid,9,.14,true)
@@ -35,8 +39,10 @@ export function lamp(tile,p,u,id,signal=false){
   m.box(end,y+h+.17,.92,.19,.39,metal,T.metal,u,true)
   const lit=r()<.29
   m.box(end,y+h+.12,.82,.07,.31,lit?0xffce81:0xc2bfa7,lit?T.light:T.metal,u,true)
-  if(lit)tile.lights.push({p:end,y:y+h+.07,kind:'lamp'})
+  const source=lit?{p:end,y:y+h+.07,kind:'lamp'}:null
+  if(source)tile.lights.push(source)
   tile.solid(p,p,y,h,null,.12)
+  tile.solids.at(-1).lamp={base,n:m.n-base,near,m:n.n-near,u,source}
 }
 function cable(m,a,b,dip,c=0x272924,r=.021){
   let prev=a

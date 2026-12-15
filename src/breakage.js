@@ -1,5 +1,6 @@
 import {add,clamp,hash,normal,sub,unit} from './geo.js'
 import {resistance,damageFactor,dislodge,spill,streetKey} from './loose-props.js'
+import {buckle,restoreLamp} from './lamp-impact.js'
 import {weight} from './items.js'
 
 // Approximate work needed to tear one garden span free, in joules.
@@ -27,6 +28,7 @@ export function restoreBreaks(g,d){
     if(g.breaks.has(id))spill(g,d,o,id,g.breaks.get(id))
   }
   for(const s of d.solids){
+    if(s.lamp)restoreLamp(g,d,s)
     if(!s.span)continue
     const id=key(d,s),code=g.breaks.get(id)
     if(Number.isSafeInteger(code)&&code>=0&&code<=65535)open(d,s,id,code,-Infinity)
@@ -39,10 +41,13 @@ export function breakThrough(g,v,tune,c,speed,wx,wz){
   const prop=s.loose,kind=s.span?.[0],green=kind==='hedge',driver=g.driving===v.id
   const kg=tune.kg*(v.wreck?1.26:1)+(v.rack?24:0)+(driver?g.load:0)+weight(g.cache['boot/'+v.id]||{})
   const inverse=1+c.arm*c.arm/tune.inertia
-  const cost=2*(prop?resistance(prop):work[kind])*inverse/kg
+  const energy=s.lamp?buckle(g,d,s,v,kg,inverse,speed,[-wx,-wz]):prop?resistance(prop):work[kind]
+  if(!energy)return 0
+  const cost=2*energy*inverse/kg
   if(speed*speed<cost)return 0
   const code=(Math.round(Math.atan2(-wz,-wx)*128/Math.PI)&255)+(Math.round(Math.min(speed,60)*4)<<8)
-  if(prop)dislodge(g,d,prop,code,v)
+  if(s.lamp)g.sound('clang',s.a,.96)
+  else if(prop)dislodge(g,d,prop,code,v)
   else{
     const id=key(d,s)
     open(d,s,id,code,g.time,v.id)
@@ -52,14 +57,17 @@ export function breakThrough(g,v,tune,c,speed,wx,wz){
 
   // Withdraw fracture work and some momentum carried away by the debris.
   // Don't project the chassis out of an obstacle that no longer exists.
-  const impulse=(speed-Math.sqrt(speed*speed-cost)*(prop?1-.016*damageFactor(prop):green?.97:.979))/inverse
+  const impulse=(speed-Math.sqrt(speed*speed-cost)*(s.lamp?.897:prop?1-.016*damageFactor(prop):green?.97:.979))/inverse
   v.v+=impulse*c.nx
   v.lateral+=impulse*c.nz
   v.spin=clamp(v.spin+impulse*c.arm/tune.inertia,-2.86,2.86)
-  const hit=clamp(.087+impulse*.041+speed*.004,.1,.43)*(prop?damageFactor(prop):green?.61:1)
+  const hit=clamp(.087+impulse*.041+speed*.004,.1,.43)*(s.lamp?2.06:prop?damageFactor(prop):green?.61:1)
   const p=add(add(v.p,v.u,c.x),normal(v.u),c.z)
   const loss=hit*(kind==='rail'?9.6:green?3.4:6.8)*(1+speed*speed/625)
-  if(prop){
+  if(s.lamp){
+    g.sound('crash',p,.38+hit*.38)
+    if(driver)g.carImpact={id:v.id,time:g.time,speed,p,y:v.y+.56,out:[wx,wz],x:c.x,z:c.z,intensity:hit}
+  }else if(prop){
     g.sound(prop.key==='box'?'splinter':'tumbling',p,.71+hit)
     g.sound(prop.key==='hydrant'?'clang':'suspension',p,.53+hit)
   }else{
@@ -75,5 +83,5 @@ export function breakThrough(g,v,tune,c,speed,wx,wz){
     g.damageCar(loss)
     if(!v.hp)g.message('Vehicle disabled · use a repair kit',4.1)
   }else if(!v.wreck)v.hp=Math.max(0,v.hp-loss)
-  return hit*(green?.14:.35)
+  return hit*(s.lamp?.72:green?.14:.35)
 }

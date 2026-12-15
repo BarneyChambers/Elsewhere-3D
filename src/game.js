@@ -40,6 +40,7 @@ import {Horde,MAX_INFECTED,infected} from './horde.js'
 import {findShelter} from './siege.js'
 import {driveStep,roadSpeed} from './chassis.js'
 import {updateLeaks,landProps} from './loose-props.js'
+import {landLamps} from './lamp-impact.js'
 import {restoreBreaks} from './breakage.js'
 import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
@@ -72,6 +73,7 @@ export class Game extends Survival{
     this.brokenPanes=saved?.brokenPanes||{}
     this.leaks=new Set()
     this.tossing=new Set()
+    this.tipping=new Set()
     this.breaks=new Map(Object.entries(saved?.breaks||{}))
     this.glassVersion=Object.keys(this.brokenPanes).length
     this.effects=new Effects(saved?.flying)
@@ -153,6 +155,7 @@ export class Game extends Survival{
     this.horde.groups.delete(this.space.sectors.get(key)?.cluster?.id)
     this.space.remove(key)
     for(const tap of this.leaks)if(tap.owner===key)this.leaks.delete(tap)
+    for(const s of this.tipping)if(s.owner===key)this.tipping.delete(s)
     for(const prop of this.tossing)if(prop.fall.owner===key)this.tossing.delete(prop)
     for(const [id,t] of Object.entries(this.caravans))if(t.generated&&!t.modified&&!this.vehicles[t.puller]?.modified&&tileAt(t.p)===key&&t.puller!==this.driving)delete this.caravans[id]
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified&&id!==this.driving&&tileAt(v.p)===key)delete this.vehicles[id]
@@ -261,7 +264,7 @@ export class Game extends Survival{
   }
   relocate(start){
     this.roadClock=null
-    this.leaks.clear();this.tossing.clear()
+    this.leaks.clear();this.tossing.clear();this.tipping.clear()
     this.wildlife.reset()
     this.effects=new Effects()
     cancelField(this)
@@ -744,6 +747,7 @@ export class Game extends Survival{
   }
   update(dt,input){
     if(this.glasses&&(this.dead||this.flight||this.stagger>.01||this.air||!this.bag.binoculars))this.glasses=0
+    if(this.tipping.size)landLamps(this)
     if(this.leaks.size)updateLeaks(this)
     if(this.tossing.size)landProps(this)
     if(this.flight){tickWeather(this,dt);fly(this,dt,input);this.wildlife.update(this,dt);return}

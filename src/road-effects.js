@@ -278,6 +278,10 @@ export class RoadEffects{
       const v=g.vehicles[g.driving]
       if(v)this.emit(view,g,v)
       else this.last=null
+      if(g.lensImpact&&this.lens!==g.lensImpact&&now-g.lensImpact.time<.22){
+        this.lens=g.lensImpact
+        this.crash(g,this.lens)
+      }
       if(g.carImpact&&this.event!==g.carImpact&&now-g.carImpact.time<.22){
         this.event=g.carImpact
         this.crash(g,this.event)
