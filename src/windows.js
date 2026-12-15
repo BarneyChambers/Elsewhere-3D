@@ -47,12 +47,12 @@ export function breakCrossed(g,from,to,r=.031){
 // stays here in a weak table so it never serialises with an infected agent.
 const contacts=new WeakMap()
 export function windowSense(g,z,d){
-  if(!g.room||g.room.level>0||d>14||z.decoy||z.vault||z.stagger>.02||z.support||z.hp<=0){
+  if(!g.room||g.room.level>0||d>14||z.decoy||z.vault||z.support||z.hp<=0){
     contacts.delete(z);return false
   }
   const floor=z.floorY??g.space.height(z.p),room=g.room
-  let best=.99**2,next
-  g.space.each(z.p,1.1,s=>{
+  let best=1.152**2,next
+  g.space.each(z.p,1.16,s=>{
     const w=s.glazing
     if(!w||w.room!==(room.stairs?.id||room.id)||s.y>floor+1.7||s.y+s.h<floor+.6)return
     const q=nearest(z.p,s.a,s.b),d2=dist2(q,z.p)
@@ -67,21 +67,56 @@ export function windowSense(g,z,d){
       if(dx<offset&&dx<cut.w*.5-.156){pane=cut;offset=dx}
     }
     best=d2
-    const foot=add(q,w.out,pane?.554:.623)
-    const shift=pane?clamp(pane.x-x,-.041,.041):0
+    const step=pane&&!pane.boards?.614:.789
+    const foot=add(q,w.out,step*clamp(z.scale||1,.926,1.078))
+    const shift=pane?clamp(pane.x-x,-.068,.068):0
     next={w,foot:add(foot,w.u,shift),q,pane,level,floor}
   })
   if(!next){contacts.delete(z);return false}
   const prior=contacts.get(z)
   if(prior?.w===next.w&&prior.pane===next.pane){
-    next.start=prior.start;next.beat=prior.beat;next.phase=prior.phase
+    next.start=prior.start;next.beat=prior.beat;next.phase=prior.phase;next.id=prior.id
   }else{
     next.start=g.time
+    next.id=next.pane?paneKey(next.w,next.pane,next.level):''
     next.beat=.93+roll(hash(z.id),52)*.64
     next.phase=roll(hash(z.id),27)*.56
   }
   contacts.set(z,next)
-  return !!next.pane&&g.space.project(z.p,floor+1.36,g.p,g.y+1.16,.046)>.999
+  return !!next.pane&&z.stagger<=.02&&g.space.project(z.p,floor+1.36,g.p,g.y+1.16,.046)>.999
+}
+
+// A movement capsule protects the body. Animated forearms and fingers
+// extend further. Send the current facade in character-relative metres
+// to the instanced pose shader. This keeps the same buffers and draws
+// for a single infected and a packed window. No world-scale GPU floats.
+export function wallContact(g,z,y,plane,opening,index){
+  const c=contacts.get(z)
+  if(!c||z.vault||z.support||z.ragdoll||!g.room||(g.room.stairs?.id||g.room.id)!==c.w.room||
+     dist2(z.p,c.q)>1.54){
+    plane.setXYZW(index,0,0,0,0)
+    return
+  }
+  const {w,pane,level}=c,ox=w.out[0],oz=w.out[1]
+  const dx=z.p[0]-w.a[0],dz=z.p[1]-w.a[1]
+  const distance=dx*ox+dz*oz
+  if(distance<.004||distance>1.162){
+    plane.setXYZW(index,0,0,0,0)
+    return
+  }
+  const t=dx*w.u[0]+dz*w.u[1]
+  if(g.space.open.has(w.room)&&!g.space.blocked.has(w.room)&&
+     w.levels[level].some(c=>c.door&&Math.abs(c.x-t)<c.w*.5+.09)){
+    plane.setXYZW(index,0,0,0,0)
+    return
+  }
+  const free=pane&&!pane.boards
+  const reach=free&&g.brokenPanes[c.id]?-.318:.064
+  plane.setXYZW(index,ox,oz,distance,reach)
+  if(!free){opening.setXYZW(index,0,0,0,0);return}
+  const x=(pane.x-t)*(w.u[1]*ox-w.u[0]*oz)
+  const sill=w.y+level*w.rise+pane.b-y
+  opening.setXYZW(index,x,pane.w*.5-.085,sill+.097,sill+pane.h-.073)
 }
 
 export function leanOnWall(g,z,chase,dt){
@@ -96,14 +131,18 @@ export function leanOnWall(g,z,chase,dt){
   // several attempts, even the first row will peel off to find the door.
   const passage=g.space.open.has(c.w.room)&&!g.space.blocked.has(c.w.room)
   if(g.room.door&&dist2(z.p,g.room.door)<(passage?2.54:1.69)**2){z.press=null;return null}
-  const hold=c.pane&&cycle<(passage?1.05:3.2+c.phase*4)
-  if(!hold&&dist2(z.p,c.q)>.73**2){z.press=null;return null}
+  // If the search for a door strands the same agent in the crush, it
+  // tries the window again. Never pull it back from an available door.
+  const retry=g.time-c.start-11.5-c.phase*4
+  const again=!passage&&retry>0&&retry%(c.beat*6.7)<c.beat*2.34
+  const hold=c.pane&&(cycle<(passage?1.05:3.2+c.phase*4)||again)
+  if(!hold&&dist2(z.p,c.q)>.945**2){z.press=null;return null}
   const f=clamp((phase-.16)/.32),drive=f*f*(3-2*f)*(1-clamp((phase-.49)*2.15))
   const p=add(c.foot,c.w.out,.083*(1-drive))
-  const id=c.pane?paneKey(c.w,c.pane,c.level):''
+  const id=c.id
   const open=id&&g.brokenPanes[id]&&!c.pane.boards
-  const intensity=hold?1:.47
-  z.press={phase,drive:intensity*drive,reach:hold&&open?.19:0}
+  const intensity=hold?1:.54
+  z.press={phase,drive:intensity*drive,reach:open?(hold?.176:.086):0}
   if(hold&&phase>=.44&&phase-dt/c.beat<.44&&g.time>=(g.knockAt||0)){
     g.knockAt=g.time+.135
     const y=c.floor+1.34

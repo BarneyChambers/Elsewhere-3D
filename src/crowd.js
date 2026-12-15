@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import {loadRig} from './survivor.js'
+import {wallContact} from './windows.js'
 import {reach} from './grip.js'
 import {RagdollAtlas} from './ragdoll-pose.js'
 import {MAX_INFECTED} from './horde.js'
@@ -102,20 +103,36 @@ function recoilPose(rig,model,f){
 }
 // Plant one hand at the sash, pull the opposite shoulder back, knock,
 // then rake down the pane. The first and last keys are the same pose.
+// Keep the contact key at 3/7 for the knock sound. The two outer
+// poses match across the loop. Phase, stance and reach vary per actor.
 function pressPose(body,model,f){
   const {lower,back,head,arms}=body,side=model%2?1:-1
-  const drive=smooth((f-.156)/.272)*(1-smooth((f-.455)/.53))
-  const recoil=Math.sin(f*Math.PI*2)
-  lower.rotateX(.069+.147*drive)
-  back.rotateY(side*(.153*drive-.084*recoil))
-  head.rotateX(-.12+.163*recoil)
-  head.rotateZ(side*(.164-.258*drive))
+  const wind=smooth(f/.194)*(1-smooth((f-.196)/.216))
+  const drive=smooth((f-.21)/.215)*(1-smooth((f-.465)/.48))
+  const drag=smooth((f-.416)/.288)*(1-smooth((f-.719)/.281))
+  const breath=Math.sin(f*TAU)
+  const both=model===1, rake=model===2,heavy=model===3
+  lower.rotateX(.071+(heavy?.233:.168)*drive-.068*wind)
+  lower.rotateZ(side*(.041*breath-.076*drag))
+  back.rotateY(side*((both?.084:.195)*drive-.144*wind))
+  head.rotateX(-.132+.154*breath+.089*drag)
+  head.rotateZ(side*(.126-.224*drive-.042*wind))
+  head.rotateY(-side*(.138*drive-.091*drag))
   lower.updateWorldMatrix(true,true)
   for(const [i,{upper,elbow,hand}] of arms.entries()){
-    const s=i?-1:1,knock=s===side
-    const goal=knock?new V(s*(.192+.093*recoil),1.35+recoil*.265,.284+.235*drive):
-      new V(s*(.25-.06*drive),1.124+.18*drive-.07*recoil,.494+.024*drive)
-    reach(upper,elbow,hand,goal,new V(s*.264,-.415,-.216),1)
+    const s=i?-1:1,lead=s===side
+    let goal
+    if(lead||both){
+      const strike=both&&!lead?smooth((f-.32)/.247)*(1-smooth((f-.588)/.39)):drive
+      const high=rake?1.576:heavy?1.152:both&&!lead?1.308:1.454
+      const x=s*(.224+.107*wind-.104*drag+(both?.064:0))
+      const y=high+.241*wind+(rake?.125:.039)*strike-(rake?.413:.139)*drag
+      goal=new V(x,y,.362-.203*wind+.284*strike+.133*drag)
+    }else{
+      // Brace the free palm, then let it slip down the frame on recovery.
+      goal=new V(s*(.257-.074*drive),1.168+.192*drive-.12*drag+.079*breath,.506+.079*drive)
+    }
+    reach(upper,elbow,hand,goal,new V(s*(.324+wind*.19),-.393+.15*wind,-.217),1)
   }
 }
 // A compact palette of joint matrices per model. Only four rigs are sampled,
@@ -182,6 +199,10 @@ function group(source,view,map,lod,head,face){
   const transitions=new THREE.InstancedBufferAttribute(new Float32Array(MAX_INFECTED*2),2)
   transitions.setUsage(THREE.DynamicDrawUsage)
   geo.setAttribute('crossPose',transitions)
+  for(const name of ['facade','opening']){
+    const buffer=new THREE.InstancedBufferAttribute(new Float32Array(MAX_INFECTED*4),4)
+    geo.setAttribute(name,buffer.setUsage(THREE.DynamicDrawUsage))
+  }
   geo.setAttribute('rigJoints',new THREE.BufferAttribute(weights,3))
   geo.deleteAttribute('skinIndex');geo.deleteAttribute('skinWeight')
   if(attributes.color){geo.setAttribute('dyed',attributes.color);geo.deleteAttribute('color')}
@@ -303,6 +324,8 @@ export class Crowd{
       // Two otherwise unused homogeneous matrix elements carry the pose.
       a[3]=live>=0?live:row;a[7]=live>=0?0:track.fraction;a[11]=track.seed
       a[12]=z.p[0]-origin[0];a[13]=y;a[14]=z.p[1]-origin[1]
+      const {facade,opening}=b.geometry.attributes
+      wallContact(g,z,y,facade,opening,i)
       b.setMatrixAt(i,m)
       b.setColorAt(i,this.tint[z.model-1])
       if(d<144&&hits<10)view.uniforms.soles.value[hits++].set(a[12],y,a[14],1)
@@ -313,6 +336,8 @@ export class Crowd{
       if(!b.count)continue
       b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true
       b.geometry.attributes.crossPose.needsUpdate=true
+      b.geometry.attributes.facade.needsUpdate=true
+      b.geometry.attributes.opening.needsUpdate=true
     }
   }
 }

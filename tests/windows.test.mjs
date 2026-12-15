@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world,flat} from './fixture.mjs'
 import {infected} from '../src/horde.js'
-import {windowSense,leanOnWall,paneKey,breakCrossed} from '../src/windows.js'
+import {wallContact,windowSense,leanOnWall,paneKey,breakCrossed} from '../src/windows.js'
 
 function shop(extra=[]){
   const cut={x:4,w:1.5,b:.81,h:1.7,slot:0}
@@ -91,6 +91,44 @@ test('infected pound and reach in staggered phases, then look for a way around',
   g.room=null
   assert.equal(leanOnWall(g,z,true,1/60),null)
   assert(!z.press)
+})
+
+test('limb limits are relative to the live facade, including boarding and open doorways',()=>{
+  const {g,z,wall,cut}=shop()
+  let face,aperture
+  function capture(){
+    wallContact(g,z,0,{setXYZW:(i,...p)=>{face=p}},{setXYZW:(i,...p)=>{aperture=p}},0)
+  }
+  z.p[0]=.21
+  windowSense(g,z,1.63);capture()
+  assert.deepEqual(face.slice(0,2),wall.out)
+  assert(Math.abs(face[2]-.63)<.001&&face[3]>0)
+  assert(Math.abs(aperture[0]+.21)<.001)
+  assert(aperture[1]<cut.w/2&&aperture[2]>cut.b&&aperture[3]<cut.b+cut.h)
+  g.brokenPanes[paneKey(wall,cut,0)]=true
+  capture()
+  assert(face[3]<-.24,'reach through a broken pane')
+  cut.boards=[[.44,.1]]
+  capture()
+  assert.equal(aperture[1],0)
+  z.p[0]=1.04
+  windowSense(g,z,2);capture()
+  assert.equal(aperture[1],0)
+  z.p[0]=2
+  g.space.open.add(wall.room)
+  windowSense(g,z,2.61);capture()
+  assert.equal(face[2],0)
+})
+
+test('an infected still trapped at a broken pane tries again unless the door opens',()=>{
+  const {g,z}=shop()
+  windowSense(g,z,1.63)
+  g.time=9.85
+  assert(!leanOnWall(g,z,true,1/60).hold)
+  g.time=14.154
+  assert(leanOnWall(g,z,true,1/60).hold)
+  g.space.open.add(g.room.id)
+  assert(!leanOnWall(g,z,true,1/60).hold)
 })
 
 test('boards stay in place under a crowd and a different floor is out of sight',()=>{

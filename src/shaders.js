@@ -267,6 +267,7 @@ uniform vec2 windVelocity;
  attribute vec2 crossPose;
  #ifdef INFECTED
   varying float identity;
+  attribute vec4 facade, opening;
  #endif
  #ifdef DISTANT
   attribute vec3 dyed;
@@ -360,6 +361,22 @@ void main(){
      if(crossPose.y>.001)bone=bone*(1.-crossPose.y)+rig(int(crossPose.x+.5))*crossPose.y;
      transformed=mat3(instanceMatrix)*(bone*vec4(position,1.)).xyz+instanceMatrix[3].xyz;
      objectNormal=mat3(instanceMatrix)*mat3(bone)*normal;
+     #ifdef INFECTED
+       // Roll the last part of a reach into the wall smoothly. Reserve
+       // space for casing and diagonal boards. A broken opening admits
+       // a reach only within its own sill, jambs and head.
+       if(facade.z>.0){
+         vec3 local=transformed-instanceMatrix[3].xyz;
+         float free=facade.z+dot(local.xz,facade.xy);
+         if(free<.321){
+           float edge=opening.y-abs(dot(local.xz,vec2(-facade.y,facade.x))-opening.x);
+           float gap=min(edge,min(local.y-opening.z,opening.w-local.y));
+           float stopAt=mix(.149,facade.w,smoothstep(.0,.117,gap));
+           float bend=max(.172+stopAt-free,.0);
+           transformed.xz+=facade.xy*(bend*bend/(.172+bend));
+         }
+       }
+     #endif
    }
    #endif
  #endif

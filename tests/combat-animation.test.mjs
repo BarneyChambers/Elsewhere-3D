@@ -99,6 +99,11 @@ test('all infected palette rows warn before contact and recoil from impact',asyn
     const warning=joint(4,11,hand),reach=joint(4,19,hand)
     assert.ok(warning.y-reach.y>.24&&reach.z-warning.z>.33,name)
     assert.ok(joint(5,11,'Head').z<joint(5,19,'Head').z-.049,name)
+    const start=joint(13,0,hand),raised=joint(13,1,hand),contact=joint(13,3,hand)
+    assert.ok(contact.z-raised.z>.175&&raised.y-contact.y>.07,name+' stops short of the pane')
+    assert.ok(start.distanceTo(joint(13,7,hand))<1e-4,name+' discontinuous press loop')
+    if(i===1)assert.ok(joint(13,4,'RightHand').z-joint(13,1,'RightHand').z>.193)
+    if(i===2)assert.ok(contact.y-joint(13,5,hand).y>.25)
   }
 })
 
