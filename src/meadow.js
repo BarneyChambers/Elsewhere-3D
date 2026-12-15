@@ -3,12 +3,100 @@ import {frostField,buriedAt} from './frost.js'
 import {coverSize} from './ground-cover.js'
 import {GRID,HALF,SIZE,clamp} from './geo.js'
 
-// Each sector owns a compact grass patch. gl_InstanceID identifies a square on
-// the world grid, so walking past a tile edge only changes submitted bounds.
-// Height, cover and shadow coordinates are exactly those of the underlying tile.
+// A draw submits runs of eight adjacent blade cells. Only a whole block
+// known to be empty is removed. The vertex shader still decides the exact
+// roots, species, snow, range and wind for every retained cell.
+const block=8,highStep=SIZE/546,highReach=23
+const maxRows=1+Math.ceil(highReach*2/highStep)
+const maxRuns=Math.ceil((maxRows+block-1)/block)
+const kinds=[1,2,10,12,17,18,19],density=.43
+const minGreen=Math.floor(density*255)
+const plantable=new Uint8Array(256)
+// A normalized texture sample at a material boundary can round down.
+for(const k of kinds)plantable.fill(1,k*12,k*12+13)
+function grows(mask,size,stride,x,z){
+  // Include both neighbours of a boundary that float root jitter can reach.
+  const left=Math.max(0,Math.floor(x*stride-.001)),right=Math.min(size,Math.ceil((x+1)*stride+.001))
+  const bottom=Math.max(0,Math.floor(z*stride-.001)),top=Math.min(size,Math.ceil((z+1)*stride+.001))
+  for(let j=bottom;j<top;j++){
+    for(let k=(j*size+left)*4,end=(j*size+right)*4;k<end;k+=4){
+      if(plantable[mask[k]]&&mask[k+1]>=minGreen)return true
+    }
+  }
+  return false
+}
+
+class GrassRuns{
+  constructor(d){
+    this.mask=d.mask
+    this.maskSize=Math.sqrt(d.mask.length/4)
+    this.frustum=new THREE.Frustum()
+    this.matrix=new THREE.Matrix4()
+    this.row=new Uint16Array(maxRuns)
+    // The high preset spans at most 198 rows and 26 runs on each row.
+    this.attribute=new THREE.InstancedBufferAttribute(new Uint16Array(maxRuns*maxRows*2),2,false,block).setUsage(THREE.DynamicDrawUsage)
+    let min=Infinity,max=-Infinity
+    for(const h of d.heights){min=Math.min(min,h);max=Math.max(max,h)}
+    this.low=min-.25;this.high=max+1.25
+  }
+  select(mesh,camera,bounds,observer,wind,rain){
+    const {l,b,cols,rows,step,reach}=bounds
+    const width=step*block,side=Math.ceil(SIZE/width),stride=width*this.maskSize/SIZE
+    if(this.step!==step){
+      this.step=step
+      // Cache block occupancy lazily. Zero is unknown, one is bare and two may grow.
+      this.occupancy=new Uint8Array(side*side)
+    }
+    const {occupancy,row,frustum,matrix,attribute}=this,data=attribute.array
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld))
+    // Maximum height is .956 m. Include the start offset, width, bend,
+    // pressure and live wind before testing a block against the camera.
+    const pad=1.2+.11*Math.abs(rain)+.033*Math.max(Math.abs(wind.x),Math.abs(wind.y))
+    const limit=(reach+.001)**2,right=l+cols,top=b+rows
+    let n=0,changed=false
+    for(let j=Math.floor(b/block);j*block<top;j++){
+      const z=j*width-HALF,dz=Math.max(z-observer.z,observer.z-z-width,0)
+      if(dz*dz>limit)continue
+      // At a fixed z, distance and each camera plane restrict the run
+      // starts to an interval. Use each padded box's furthest corner.
+      const dx=Math.sqrt(limit-dz*dz),center=observer.x+HALF
+      let first=Math.max(Math.floor(l/block),Math.ceil((center-dx)/width)-1)
+      let last=Math.min(Math.floor((right-1)/block),Math.floor((center+dx)/width))
+      for(let f=0;f<6&&first<=last;f++){
+        const plane=frustum.planes[f],n=plane.normal
+        const d=plane.constant+n.y*(n.y<0?this.low:this.high)+n.z*(n.z<0?z-pad:z+width+pad)
+        if(n.x>0)first=Math.max(first,Math.ceil((HALF-pad-d/n.x)/width)-1)
+        else if(n.x<0)last=Math.min(last,Math.floor((HALF+pad-d/n.x)/width))
+        else if(d<0)last=-1
+      }
+      let count=0
+      for(let i=first;i<=last;i++){
+        const k=i+j*side
+        if(!occupancy[k])occupancy[k]=grows(this.mask,this.maskSize,stride,i,j)?2:1
+        if(occupancy[k]===2)row[count++]=i*block
+      }
+      // Emit the original row-major order across blocks, including seams.
+      const end=Math.min(top,(j+1)*block)
+      for(let y=Math.max(b,j*block);y<end;y++)for(let i=0;i<count;i++){
+        const x=row[i]
+        if(data[n]!==x||data[n+1]!==y)changed=true
+        data[n++]=x;data[n++]=y
+      }
+    }
+    const instances=n/2*block
+    if(changed||instances>mesh.geometry.instanceCount){
+      attribute.clearUpdateRanges()
+      attribute.addUpdateRange(0,n)
+      attribute.needsUpdate=true
+    }
+    mesh.geometry.instanceCount=instances
+  }
+}
+
 const vertex=`
 uniform sampler2D splat,heights,cloud,shadowDepth,weatherField,habitat;
 uniform vec4 patchGrid;
+attribute vec2 rowStart;
 uniform vec3 observer;
 uniform vec2 salt;
 uniform vec2 windVelocity,deck;
@@ -41,18 +129,18 @@ float ground(vec2 p){
 }
 void main(){
  blade=vec3(0.);leaf=vec2(0.);ice=0.;
- int cols=int(patchGrid.z);
- vec2 cell=patchGrid.xy+vec2(gl_InstanceID%cols,gl_InstanceID/cols);
+ vec2 cell=rowStart+vec2(gl_InstanceID%${block},0);
+ gl_Position=vec4(2.,2.,2.,1.);
+ if(cell.x<patchGrid.x||cell.x>=patchGrid.z)return;
  vec3 r=hash(cell+salt);
  vec2 root=(cell+r.xy)*patchGrid.w-64.;
  vec2 delta=root-observer.xz;
  float range=length(delta);
- gl_Position=vec4(2.,2.,2.,1.);
  if(range>reach)return;
  ivec2 size=textureSize(splat,0);
  vec3 cover=texelFetch(splat,clamp(ivec2((root/128.+.5)*vec2(size)),ivec2(0),size-1),0).rgb;
  int kind=int(floor(cover.r*255./12.));
- if(cover.g<.43 || !(kind==1||kind==2||kind==10||kind==12||kind==17||kind==18||kind==19))return;
+ if(cover.g<${density} || !(${kinds.map(k=>'kind=='+k).join('||')}))return;
  float zone=kind==19?textureLod(habitat,(root*.5+32.5)/65.,0.).r*255./64.:2.;
  float growth=smoothstep(1.,2.,zone);
  if(growth<=.0)return;
@@ -123,16 +211,16 @@ void main(){
 
 export function patchBounds(x,z,quality,powder=0){
   if(quality<1||powder>=buriedAt)return null
-  const reach=quality===2?23:15
+  const reach=quality===2?highReach:15
   if(Math.hypot(Math.max(0,Math.abs(x)-HALF),Math.max(0,Math.abs(z)-HALF))>reach)return null
-  const step=quality===2?SIZE/546:SIZE/340
+  const step=quality===2?highStep:SIZE/340
   const bounds=c=>[Math.floor(clamp(c+HALF-reach,0,SIZE)/step),Math.ceil(clamp(c+HALF+reach,0,SIZE)/step)]
   const [l,r]=bounds(x),[b,t]=bounds(z)
   if(l>=r||b>=t)return null
   return {l,b,cols:r-l,rows:t-b,step,reach}
 }
 
-export class Meadow{
+export class Meadow extends THREE.Mesh{
   constructor(view,tile){
     const geo=new THREE.InstancedBufferGeometry()
     const v=[],idx=[]
@@ -143,34 +231,45 @@ export class Meadow{
     }
     geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3))
     geo.setIndex(idx)
-    const d=tile.d,map=this.map=new THREE.DataTexture(d.heights,GRID+1,GRID+1,THREE.RedFormat,THREE.FloatType)
+    const d=tile.d,map=new THREE.DataTexture(d.heights,GRID+1,GRID+1,THREE.RedFormat,THREE.FloatType)
     map.needsUpdate=true
+    let layer
     if(d.cover){
-      const layer=this.cover=new THREE.DataTexture(d.cover.subarray(0,coverSize),GRID+1,GRID+1,THREE.RedFormat)
+      layer=new THREE.DataTexture(d.cover.subarray(0,coverSize),GRID+1,GRID+1,THREE.RedFormat)
       layer.minFilter=layer.magFilter=THREE.LinearFilter
       layer.needsUpdate=true
     }
     const salt=new THREE.Vector2((d.origin[0]+d.seed)%1781,(d.origin[1]+d.seed)%2091)
-    this.u={...view.uniforms,splat:{value:tile.texture},heights:{value:map},habitat:{value:this.cover||tile.texture},patchGrid:{value:new THREE.Vector4()},
+    const runs=new GrassRuns(d)
+    geo.setAttribute('rowStart',runs.attribute)
+    const u={...view.uniforms,splat:{value:tile.texture},heights:{value:map},habitat:{value:layer||tile.texture},patchGrid:{value:new THREE.Vector4()},
       stepWeight:{value:1},observer:{value:new THREE.Vector3()},salt:{value:salt},reach:{value:1}}
-    const material=new THREE.ShaderMaterial({uniforms:this.u,vertexShader:vertex,fragmentShader:fragment,side:THREE.DoubleSide})
-    this.mesh=new THREE.Mesh(geo,material)
-    this.mesh.renderOrder=2;this.mesh.frustumCulled=false
-    tile.group.add(this.mesh)
+    super(geo,new THREE.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:fragment,side:THREE.DoubleSide}))
+    this.map=map;this.cover=layer;this.u=u;this.runs=runs;this.camera=view.cam
+    this.renderOrder=2;this.frustumCulled=false
+    tile.group.add(this)
+  }
+  // The view places the camera just before the scene matrix update. Fill
+  // the instanced attribute here, before Three uploads it for this frame.
+  updateMatrixWorld(force){
+    super.updateMatrixWorld(force)
+    if(!this.visible||!this.parent?.visible||!this.bounds)return
+    const u=this.u
+    this.runs.select(this,this.camera,this.bounds,u.observer.value,u.windVelocity.value,u.rain.value)
   }
   update(bounds,x,y,z,hide){
     this.u.stepWeight.value=hide?0:1
-    this.mesh.visible=!!bounds
+    this.visible=!!bounds
     if(!bounds)return
-    const {l,b,cols,rows,step,reach}=bounds
-    this.mesh.geometry.instanceCount=cols*rows
-    this.u.patchGrid.value.set(l,b,cols,step)
+    this.bounds=bounds
+    const {l,b,cols,step,reach}=bounds
+    this.u.patchGrid.value.set(l,b,l+cols,step)
     this.u.observer.value.set(x,y,z)
     this.u.reach.value=reach
   }
   dispose(){
     this.cover?.dispose()
-    this.map.dispose();this.mesh.geometry.dispose();this.mesh.material.dispose();this.mesh.removeFromParent()
+    this.map.dispose();this.geometry.dispose();this.material.dispose();this.removeFromParent()
   }
 }
 

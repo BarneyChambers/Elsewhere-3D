@@ -154,7 +154,9 @@ If you have **Field glasses**, press **Shift+B** and zoom with the wheel. Centre
 
 Bring greens, carrots, apples or pears to a farm. Stand still near a calm cow, pig or sheep and use **E**. A cow fills an empty bottle with whole milk. A pig uncovers two mushrooms and loose sheep fleece gives two reels of thread. Each animal accepts one snack per game day. Your journal and feeding history travel with the save.
 
-An injured cow can scatter a herd. A fallen cow leaves two raw steaks in **Tab → Vicinity**. Cook them with potatoes and carrots for Sunday dinner. The herd remembers injuries for the day, and uncollected food can spoil while you're away.
+[Visit the flock](http://127.0.0.1:4173/#seed=barney&x=19231.9&y=20497.6&z=17&agl=2.15&yaw=265&pitch=-8&clock=604&sky=Clear&fov=41) in Exploration. Choose **Start game** and press **U** to land near five sheep. A hit scatters the flock. Look in **Tab → Vicinity** beside a fallen sheep for one raw steak and one reel of thread. If you already gathered its wool that day, only the steak remains.
+
+An injured cow can scatter a herd. A fallen cow leaves two raw steaks. Cook them with potatoes and carrots for Sunday dinner. Sheep and cattle remember injuries for the day. Uncollected food can spoil while you're away.
 
 ## Road tapes
 
@@ -380,6 +382,8 @@ Try **N → Places → City levels** on `Halcyon`. Choose **64 Yorkbridge Road**
 At **Wickhaven**, press **E** at lift A. Visit the underground shops or take the lift up to **S1 platform**. Press **E** again and pick a stop. In Exploration, **Ride S1** follows the moving train through Northwick. Switch cameras with **V**, cycle through 1×, 3× and 6× with **R**, pause with **Esc** or finish immediately with **Space**. **Fast travel** takes the same route in one jump. [Chapel Way and the four station lifts](docs/Geography.md#city-levels) share the atlas's surveyed street heights.
 
 The [map integration](docs/Geography.md) uses the pinned [Elsewhere submodule](Elsewhere) in both the 3D world worker and the bundled 2D viewer. The local map and atlas use the survivor's coordinates. Use **Saved games** to resume a different survivor. **Export save** in the pause menu makes a portable Elsewhere world file with a 3D progress record. **New game → Load file** accepts that file or an Elsewhere save without a survivor. Death ends the current run.
+
+Keep a copy of the game and atlas with your exported world. Each file records its world generator version. If the game asks for a matching build, open the saved HTML from that version and use **New game → Load file**. The browser’s **Continue** option can resume progress on a newer map, where buildings and roads may have moved.
 
 At a rail platform, metro entrance or ferry terminal, press **E** for departures. Choose a destination to see distance, travel time and arrival time. [Try the ferry crossing](http://localhost:4173/#seed=Ember-Field&x=212480.5938464&y=-146300.2535077&z=17). Passenger journeys advance the world clock and load the corresponding destination. Vehicles stay where they are parked.
 
