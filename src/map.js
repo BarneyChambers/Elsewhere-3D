@@ -158,11 +158,12 @@ export class FieldMap{
   // ordered drawing lists once and keep live game markers separate.
   layers(fs){
     if(this.sheet?.fs===fs)return this.sheet
-    const sheet={fs,freight:[],hydro:[],lowlands:[],campus:[],abbey:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
+    const sheet={fs,freight:[],hydro:[],lowlands:[],campus:[],abbey:[],ghosts:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
     for(const f of fs){
       const t=f.tags
       if(f.hydro)sheet.hydro.push(f)
       if(f.abbey)sheet.abbey.push(f)
+      if(f.ghost)sheet.ghosts.push(f)
       if(f.polder)sheet.lowlands.push(f)
       if(f.port)sheet.freight.push(f)
       if(f.campus&&['campus','building','gate','arcade','circuit'].includes(f.campus.kind))sheet.campus.push(f)
@@ -173,9 +174,10 @@ export class FieldMap{
       }else if(f.kind==='line'){
         if(f.transit)sheet.tracks.push(f)
         else if(t.highway||t.railway){
-          const color=f.abbey?(t.highway==='steps'?'#e7ae67':t.bridge?'#ebb98e':'#c2b58e'):
+          const color=f.ghost?(t.railway?'#ba815e':t.highway==='track'?'#a69a7c':'#837a68'):
+            f.abbey?(t.highway==='steps'?'#e7ae67':t.bridge?'#ebb98e':'#c2b58e'):
             f.polder?.kind==='bridge'?'#ddb580':t.railway?'#191d19':street(t)?'#787764':'#9695845e'
-          sheet.roads.push({p:f.p,box:bounds(f.p),width:width(t),color,bore:f.port?.kind==='bore'})
+          sheet.roads.push({p:f.p,box:bounds(f.p),width:width(t),color,bore:f.port?.kind==='bore',broken:f.ghost?.kind==='tram'})
         }
         if(t.aeroway)sheet.airport.push(f)
         if(t.name&&street(t)){
@@ -226,11 +228,18 @@ export class FieldMap{
     for(const building of [false,true])for(const f of building?sheet.buildings:sheet.land){
       const t=f.tags
       if(f.box&&outside(f.box,4/k))continue
+      if(f.ghost?.kind==='town')continue
       c.beginPath();shape(f.p,true,c)
       for(const ring of f.holes||[])shape(ring,true,c)
       c.fillStyle=building?(t.building==='retail'?'#867158':'#67695d'):water(t)?'#345561':t.aeroway==='apron'?'#535953':t.landuse==='industrial'?'#393b31':t.leisure?'#3a4f3c':'#343f37'
+      if(f.ghost)c.fillStyle=({roofed:'#b27a53',foundation:'#625a46',shell:'#855947',yard:'#524c43',
+        pit:'#76543b',green:'#425038'})[f.ghost.condition||f.ghost.kind]||c.fillStyle
       c.fill('evenodd')
-      if(building){c.lineWidth=.7;c.strokeStyle='#99958188';c.stroke()}
+      if(building){
+        if(t.ruins)c.setLineDash([3,2])
+        c.lineWidth=t.ruins?1.37:.7;c.strokeStyle=t.ruins?'#e4bd8f':'#99958188';c.stroke()
+        if(t.ruins)c.setLineDash([])
+      }
     }
     const freight=sheet.freight
     for(const deck of [true,false])for(const f of freight){
@@ -276,9 +285,9 @@ export class FieldMap{
       if(outside(road.box,(thickness/2+1)/k))continue
       c.lineWidth=thickness
       c.strokeStyle=road.color
-      if(road.bore)c.setLineDash([5,4])
+      if(road.bore||road.broken)c.setLineDash([5,4])
       c.beginPath();shape(road.p,false,c);c.stroke()
-      if(road.bore)c.setLineDash([])
+      if(road.bore||road.broken)c.setLineDash([])
     }
     for(const f of sheet.tracks){
       const kind=f.transit.kind
@@ -304,6 +313,14 @@ export class FieldMap{
     }
     const dams=new Set()
     const monastic=new Set()
+    const oldTown=new Set()
+    for(const f of sheet.ghosts){
+      const {kind,centre}=f.ghost
+      if(oldTown.has(f.id)||!f.tags.name)continue
+      if(kind!=='town'&&!['pit','school','tank','store','works','gantry','entry'].includes(kind))continue
+      oldTown.add(f.id)
+      label(centre||f.p[0],f.tags.name+(kind==='town'?' · abandoned':''),'#f6ca96',kind==='town'?1:3)
+    }
     for(const f of sheet.abbey){
       const {kind,centre}=f.abbey
       if(monastic.has(f.id)||!f.tags.name)continue

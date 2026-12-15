@@ -26,6 +26,14 @@ From the lodge and well it is 615 m to the top end of the gate bridge. Thirteen 
 
 There are six buildings to enter. Open the doors to visit the church, the library, the dormitory, the refectory, the lodge and the hermitage. The bell tower is an exterior landmark. The [atlas survey](../Elsewhere/docs/Heritage.md) provides the source for [the 3D details](../src/abbey.js) and the [walkability tests](../tests/abbey.test.mjs).
 
+## A walk through Hauty
+
+Open **N → Places → Heritage** and choose **Hauty Old Road** in Halcyon. The last residents left in 1969. Walk through the workers’ rows to the register on the green, then past the school and company store. The rail line is derelict. Follow Old Haul Road down to the floor of the clay pit. On the way back, look for the two kilns and the cooling shed with its exposed roof trusses.
+
+Use **M** to see which roofs remain. A broken outline marks a ruin. Step through missing walls or press **E** at a surviving door. Inspect a building with **L** for the year, original use, condition and site history. The abandoned shops have salvage but no traders. A different stone district, such as **Arden**, has cutting beds instead of kilns.
+
+The [site plan](../Elsewhere/src/ghost.js) supplies the street network, doorways, building condition and quarry depth. The [3D renderer](../src/ghost.js) uses the same gaps for masonry and collision. [Movement tests](../tests/ghost.test.mjs) cover the haul road, all approaches, thresholds and the central aisle through the works.
+
 ## Freight quays
 
 In **Halcyon**, press **N**, open **Places → Explore → Infrastructure** and choose **Millham Container Port**. Follow the marked walk to customs or travel to **Millham Trader** to see the berth from the crane apron. The local map shows the quay codes. **L** reports the berth's stock, cranes and freight connection. Each berth also has a supply crate beside its sign.

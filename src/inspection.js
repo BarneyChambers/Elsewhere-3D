@@ -21,7 +21,7 @@ function distance(f,p){
 export function inspect(world,p){
   const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
-  let levels,limestone,coast,freight,college,hydro,polder,abbey
+  let levels,limestone,coast,freight,college,hydro,polder,abbey,ghost
   for(const f of fs){
     const d=distance(f,p),t=f.tags
     if(f.delta){
@@ -35,6 +35,13 @@ export function inspect(world,p){
       }
       if(near>21)continue
     }else if(d>21)continue
+    if(f.ghost){
+      const {kind}=f.ghost
+      const priority=d+({door:6,town:28,green:11,yard:18,pit:5,walk:6,lane:3,haul:1}[kind]??0)
+      if(!ghost||priority<ghost.priority){
+        ghost={...f.ghost,priority,place:t.name||label(t),height:t.height,anchor:f.p[0]}
+      }
+    }
     if(f.abbey){
       const {kind}=f.abbey
       const priority=d+({door:5,close:18,court:11,shelf:12,forecourt:13,walk:4,gallery:2}[kind]??0)
@@ -79,6 +86,13 @@ export function inspect(world,p){
   }
   features.sort((a,b)=>a.rank-b.rank||a.d-b.d)
   let campus,port
+  if(ghost){
+    const site=world.ghostTown(ghost.anchor)
+    ghost.road=site.roadName
+    ghost.ruins=site.ruins.length
+    ghost.roofs=site.survivors.length
+    ghost.at=world.groundAt(...p)
+  }
   if(abbey){
     const s=world.monastery(abbey.anchor)
     abbey.ascent=s.distance
@@ -131,6 +145,7 @@ export function inspect(world,p){
     ...(hydro&&{hydro}),
     ...(polder&&{polder}),
     ...(abbey&&{abbey}),
+    ...(ghost&&{ghost}),
     ...(levels&&{levels}),features:features.slice(0,42)
   }
 }

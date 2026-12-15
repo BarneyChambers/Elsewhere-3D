@@ -98,7 +98,7 @@ function journal(app,g){
 }
 function survey(a){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
-  const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro,polder,abbey}=a
+  const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro,polder,abbey,ghost}=a
   const coastal={delta:'River mouth',branch:'Tidal distributary',lagoon:'Lagoon',marsh:'Salt marsh',
     levee:'Natural levee',dune:'Dune ridge',barrier:'Barrier island'}
   const fact=(k,v)=>v==null||v===''?'':row(k,'<b>'+esc(v)+'</b>')
@@ -109,6 +109,17 @@ function survey(a){
   return '<div class="survey"><div><h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Surface elevation',Number(t.elevation.toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    (ghost?hr+'<h3>'+esc(ghost.name)+' · Ghost town</h3>'+
+      fact('Place',ghost.place)+
+      (ghost.condition?fact('Built',ghost.year)+fact('Condition',
+        ({roofed:'Roof intact',shell:'Roofless shell',foundation:'Foundations'})[ghost.condition]):'')+
+      fact('Founded',ghost.opened)+fact('Population','0 since '+ghost.empty)+
+      fact('Industry',ghost.product==='brick'?'Brickmaking':ghost.rock+' cutting')+
+      fact('Closure',ghost.reason+' · '+ghost.closed)+
+      fact('Buildings',ghost.roofs+' roofed · '+ghost.ruins+' ruins')+
+      fact('Ground here',ghost.at.toFixed(1)+' m')+
+      fact('Lower bench',(ghost.floor-ghost.depth).toFixed(1)+' m · '+ghost.depth.toFixed(1)+' m below yard')+
+      fact('Turnoff',ghost.road):'')+
     (abbey?hr+'<h3>'+esc(abbey.name)+' · Cliff monastery</h3>'+
       fact('Place',abbey.place)+fact('Elevation here',abbey.at.toFixed(2)+' m')+
       (abbey.steps?fact(abbey.kind==='flight'?'Flight '+(abbey.flights-abbey.index):'Hermitage descent',abbey.steps+' steps'):'')+

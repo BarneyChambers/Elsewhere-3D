@@ -1,4 +1,6 @@
 import {abbeySkyline} from './abbey.js'
+import {ghostGround,ghostTownsIn} from '../Elsewhere/src/ghost.js'
+import {ghostSkyline} from './ghost.js'
 import {polderGround,polderWater,lowlandFrame} from '../Elsewhere/src/lowlands.js'
 import {lowlandSkyline} from './lowlands.js'
 import {hydroGround,damsIn,poolWater} from '../Elsewhere/src/hydropower.js'
@@ -99,6 +101,7 @@ export function panorama(land,origin,res=0,moved){
   const frame=lowlandFrame(land.w)
   const reclaim=frame&&hits(frame.box,centerBox(origin,2800))?land.w.lowlands():null
   const sites=karstIn(land.w,centerBox(origin,3820))
+  const ghosts=ghostTownsIn(land.w,centerBox(origin,1660))
   const shelf=sedimentCoast(land.w)
   const coast=shelf&&hits(shelf.box,centerBox(origin,4800))?shelf:null
   const outlines=reclaim?[...profiles,{box:reclaim.box,level:reclaim.crest}]:profiles
@@ -157,6 +160,7 @@ export function panorama(land,origin,res=0,moved){
       if(flow){c=0x407583;wet=true}
       else if(h!==0){c=h<0?0x8fa34e:0xaab686;wet=false}
     }
+    if(ghosts.length&&!close)h=ghostGround(land.w,x,z,h)
     const terrain=fields.length?fieldHeight(fields,[x,z],h):h
     const k=vertex(a.v,terrain-(res?0:.65),b.v,c,wet?1:0)
     if(i&&j)indices.push(k-stride-1,k-1,k-stride,k-1,k,k-stride)
@@ -174,12 +178,14 @@ export function panorama(land,origin,res=0,moved){
   if(fs.some(f=>f.port&&f.port.kind!=='bore'&&f.port.kind!=='junction'))
     portSkyline(land.w.containerPort(),origin,vertex,indices)
   for(const site of sites)if(site.abbey)abbeySkyline(site.abbey,origin,vertex,indices)
+  for(const site of ghosts)ghostSkyline(site,origin,vertex,indices)
   if(reclaim)lowlandSkyline(reclaim,origin,vertex,indices)
   for(const dam of dams)hydroSkyline(dam,origin,vertex,indices)
   if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)
   let buildings=0
   for(const f of fs){
     if(!f.tags.building||f.kind!=='area'||f.p.length<3)continue
+    if(f.ghost&&f.tags.building==='ruins')continue
     if(f.airportId&&(f.tags.aeroway==='terminal'||f.tags.aeroway==='hangar')&&airports.some(p=>p.zone.id===f.airportId)){
       buildings++;continue
     }
@@ -188,7 +194,7 @@ export function panorama(land,origin,res=0,moved){
     const regional=architecture(land.w,f,p)
     const {height,levels}=massing(f)
     if(!res&&d>746**2&&height<6.1)continue
-    const base=f.abbey||f.port||f.campus||f.hydro||f.polder?f.structure.start:elevation(p),h=base+height,c=regional?.c??side(f)
+    const base=f.abbey||f.ghost||f.port||f.campus||f.hydro||f.polder?f.structure.start:elevation(p),h=base+height,c=regional?.c??side(f)
     const wall=regional?.tex===T.curtain?5:regional?.tex===T.precast?6:regional?.family==='lantern'?7:2
     const points=[],holes=[]
     const start=pos.length/3

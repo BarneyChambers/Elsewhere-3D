@@ -38,6 +38,10 @@ export function walkHeight(surfaces,p,ref,ground){
 export function quaySurfaces(fs){
   const quays=[]
   for(const f of fs){
+    if(f.ghost){
+      if(f.tags.building==='ruins')quays.push(walkSurface(f))
+      continue
+    }
     if(f.abbey){
       const k=f.abbey.kind
       if(['court','forecourt','shelf','flight','shelf-steps','bridge','turn'].includes(k))quays.push(walkSurface(f))

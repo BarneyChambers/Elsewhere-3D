@@ -26,7 +26,7 @@ export function household(tile,room,grid,out){
 export function streetPopulation(tile){
   const occupied=new Set(tile.spawns.map(f=>f.room))
   for(const f of tile.doors){
-    if(occupied.has(f.id))continue
+    if(occupied.has(f.id)||tile.ids?.get(f.id)?.ghost)continue
     const id=f.id+'/front',r=random(hash(id,tile.seed))
     if(r()>(f.store?.32:tile.doors.length>4?.17:.09))continue
     const p=add(add(f.p,f.out,r(1.9,4.6)),f.u,r(-1.4,1.4))

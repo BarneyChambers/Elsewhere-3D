@@ -1,6 +1,7 @@
 import {polderGround,lowlandFrame} from '../Elsewhere/src/lowlands.js'
 import {hydroGround,damsIn} from '../Elsewhere/src/hydropower.js'
 import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
+import {ghostGround,ghostTownsIn} from '../Elsewhere/src/ghost.js'
 import {clamp,mix,GRID,HALF,SIZE,centerBox,hits,contains,segDist2,pad} from './geo.js'
 import {waterHeight,waterProfiles,localProfiles} from './basins.js'
 import {airfields,fieldHeight} from './airfield-grade.js'
@@ -48,6 +49,10 @@ export class Relief extends BuiltGround{
       for(let z=0,k=0;z<=GRID;z++)for(let x=0;x<=GRID;x++,k++)
         heights[k]=polderGround(this.w,x0+x*stride,z0+z*stride,heights[k])
     }
+    if(ghostTownsIn(this.w,centerBox(p,HALF)).length){
+      for(let z=0,k=0;z<=GRID;z++)for(let x=0;x<=GRID;x++,k++)
+        heights[k]=ghostGround(this.w,x0+x*stride,z0+z*stride,heights[k])
+    }
     if(fields.length){
       const q=[0,0]
       for(let z=0,k=0;z<=GRID;z++){
@@ -68,7 +73,7 @@ export class Relief extends BuiltGround{
     for(const f of fs){
       // The abbey foundations are already cut into the rock. A second
       // skirt of fill here would close the gap under the bridge.
-      if(f.port||f.abbey||f.kind!=='area'||(!f.tags.building&&f.tags.amenity!=='fountain')||f.p.length<3)continue
+      if(f.port||f.abbey||f.ghost||f.kind!=='area'||(!f.tags.building&&f.tags.amenity!=='fountain')||f.p.length<3)continue
       const [a,b,c,d]=pad(f.box,margin)
       if(c<x0||a>x0+SIZE||d<z0||b>z0+SIZE)continue
       const floor=this.floor(f,ids,plans,fields)

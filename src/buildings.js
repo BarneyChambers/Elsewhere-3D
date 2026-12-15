@@ -246,7 +246,9 @@ export function building(tile,f){
   const store=!!business||['retail','commercial'].includes(t.building)
   const college=collegeUse[f.campus?.role]
   const abbey=f.abbey?.kind
-  const kind=college?.type||(abbey==='library'?'library':abbey==='refectory'?'food':null)||shop?.type||lootType({...t,...business?.tags})
+  const relic=f.ghost?.kind
+  const kind=(relic==='school'?'library':relic==='store'?'parts':null)||
+    college?.type||(abbey==='library'?'library':abbey==='refectory'?'food':null)||shop?.type||lootType({...t,...business?.tags})
   const accessible=e.w>2.48&&Math.abs(area(ps))>8
   const y=f.wing?.y??tile.relief.floor(f,tile.ids,tile.profiles,tile.airfields)+floorFinish,top=y+height
   const m=tile.base,n=tile.near
@@ -257,10 +259,17 @@ export function building(tile,f){
     style.c=[[0x985d4b,0x986752,0xac7961,0x775e51],[0xb9aa91,0xc7b791,0x98a7a0,0xc2a977],[0x778180,0xa09887,0x6e7773,0x8e948c]][design.family][field%4]
     style.trim=design.family===2?0xb4b19c:0xd8c8a5
   }
-  const decor=decoration(f,tile.seed),home=!store&&domestic.has(t.building)
+  const decor=decoration(f,tile.seed),home=!store&&!relic&&domestic.has(t.building)
   const join=home?joinery(f,tile.seed,decor):null
   if(join){style.trim=join.trim;decor.stain=join.stain}
   localStyle(regional,style,join,decor)
+  if(relic){
+    const brick=f.ghost.product==='brick'
+    style.tex=brick?T.brick:T.ashlar
+    style.c=brick?0x965b47:0x998b72
+    style.trim=0xa29978
+    style.roof=0x67564b
+  }
   if(abbey){
     style.tex=T.ashlar
     style.c=church?0xb8a687:0xab997a
@@ -276,6 +285,11 @@ export function building(tile,f){
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
   if(regional)room.architecture=regional.family
+  if(relic){
+    room.ghost=relic
+    room.hall='abandoned'
+    room.business='former '+relic
+  }
   if(abbey){
     room.abbey=abbey
     if(abbey==='refectory'){room.hall='refectory';room.business='refectory'}

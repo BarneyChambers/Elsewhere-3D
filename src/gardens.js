@@ -207,7 +207,7 @@ export function gardens(tile){
   tile.yardSpace=[]
   for(const f of tile.fs)if(f.kind==='area'&&f.tags.landuse==='religious')grounds(tile,f)
   for(const d of tile.doors){
-    if(tile.ids.get(d.id)?.split)continue
+    if(tile.ids.get(d.id)?.split||tile.ids.get(d.id)?.ghost)continue
     const g=plot(tile,d)
     if(!g)continue
     portico(tile,g,d)

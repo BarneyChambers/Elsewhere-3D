@@ -170,7 +170,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
       tile.loot(key,p,floor+Math.min(h,1.29),kind,name,id,{place:placeType,fitting:type})
     }
   }
-  placeFind(tile,room,placeType)
+  if(!room.ghost)placeFind(tile,room,placeType)
 }
 
 // Emit complete panels between sorted openings. UVs remain continuous from

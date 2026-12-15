@@ -13,6 +13,25 @@ export function arrangeHall(room,e,place,shapeOK,along,r){
   const nave=room.hall==='nave'&&!room.level,gallery=room.hall==='gallery'
   const lecture=room.hall==='lecture'
   const hydro=['turbines','pumps'].includes(room.hall)
+  if(room.hall==='abandoned'){
+    // No trading counter, working tap, household or electric lamps.
+    // Keep the surviving furniture and salvage away from the door.
+    if(room.ghost==='school'){
+      place('lectern',q(0,depth-2.32),u)
+      for(const x of [-9.31,-5.6,-2.23,2.23,5.6,9.31])for(const z of [3.22,6.17,9.52]){
+        if(r()<.82)place('pupilDesk',q(x,z),u)
+      }
+      for(const t of ['noticeboard','bookcase','files','cabinet'])along(t)
+    }else if(room.ghost==='store'){
+      for(const s of [-1,1]){
+        for(const z of [4.34,7.22])place('rack',q(s*4.4,z),u)
+      }
+      for(const t of ['counter','files','pallet','shelf','rack'])along(t)
+    }else{
+      for(const t of ['trunk','cot','armchair','cabinet','table'])if(r()<.8)along(t)
+    }
+    return
+  }
   if(room.hall==='refectory'){
     // Two long banks of benches, with a central aisle to the stair.
     for(const side of [-1,1])for(const x of [2.64,5.48,8.31]){

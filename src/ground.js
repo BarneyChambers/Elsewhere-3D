@@ -40,6 +40,7 @@ export function layer(f){
     if(f.delta)return f.delta.kind==='dune'||f.delta.kind==='levee'?4.7:4.6
     if(f.campus?.kind==='campus')return 2.8
     if(f.campus?.kind==='grove')return 3
+    if(f.ghost)return f.ghost.kind==='town'?3:f.ghost.kind==='pit'?4.8:4
     if(t.building)return 14
     if(t.aeroway && t.aeroway!=='aerodrome')return 9
     if(t.leisure||t.amenity||t['area:highway'])return 4
@@ -110,7 +111,16 @@ function curve(ctx,f,p,stage){
     return
   }
   if(stage===1){
+    if(f.ghost?.kind==='tram'){
+      stroke(ctx,p,mud,1.94,147)
+      stroke(ctx,p,rail,.67,144,0,[3.13,1.41])
+      return
+    }
     stroke(ctx,p,m,w,t.waterway?185:t.railway?157:174)
+    if(f.ghost?.kind==='lane'){
+      stroke(ctx,p,soil,w-.46,152)
+      stroke(ctx,p,grass,1.08,129,0,[7.76,3.15])
+    }
     if(lane(t)){
       stroke(ctx,p,m,w-.54,202)
       if(w>5.8&&linedRoute(t)) {
@@ -129,7 +139,7 @@ function curve(ctx,f,p,stage){
       stroke(ctx,p,m,.149,188)
     }else stroke(ctx,p,m,.202,195,t.oneway==='yes'?179:-247,[3.13,5.263])
   }
-  else if(t.railway)stroke(ctx,p,m,2.7,101,0,[.22,.49])
+  else if(t.railway&&!f.ghost)stroke(ctx,p,m,2.7,101,0,[.22,.49])
   ctx.lineCap='round'
 }
 function markCrossings(ctx,fs,o){
@@ -315,6 +325,14 @@ export function paint(tile,res=1024) {
     const t=f.tags,p=path(f,o)
     if(f.kind==='area'){
       if(f.abbey?.kind==='close')continue
+      if(f.ghost){
+        const m={town:grass,green:grass,yard:mud,pit:rock}[f.ghost.kind]
+        if(m!=null){
+          ctx.fillStyle=groundColor(m,f.ghost.kind==='town'?149:182)
+          ctx.fill(p)
+        }
+        continue
+      }
       if(f.hydro?.kind==='platform'||f.polder&&['boat','landing','quay'].includes(f.polder.kind))continue
       if(f.polder?.kind==='isle'){
         ctx.fillStyle=groundColor(paving,151)
