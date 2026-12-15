@@ -4,7 +4,7 @@ import {existsSync,readFileSync,statSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {scanMap,checkMaps} from '../../Elsewhere/tools/codemap.mjs'
 import {GENERATOR_ID} from '../../Elsewhere/src/revision.js'
-import {postcards} from '../../src/postcards.js'
+import {postcards,collections} from '../../src/postcards.js'
 import {git,checkBuildPin} from '../pin.mjs'
 
 const here=fileURLToPath(new URL('../../',import.meta.url))
@@ -131,12 +131,14 @@ export function graph(root=here){
       files.push({repo,path,kind,group:offset+group,imports:[],usedBy:[],refs:[],citedBy:[],packages:[],symbols:[]})
     }
   }
-  for(const map of maps)for(const {name,steps} of map.trails){
+  for(const map of maps)for(const {name,steps,topic,number,status,note,card} of map.trails){
     const route=steps.map(id=>{
       if(!index.has(id))throw Error('Missing step in '+name+' — '+id)
       return index.get(id)
     })
-    trails.push({name,repo:map.repo,steps:route})
+    const visit=card&&postcards.find(p=>p.shelf>=4&&p.title===card)
+    if(card&&!visit)throw Error('Missing geography Postcard for '+name)
+    trails.push({name,repo:map.repo,steps:route,topic,number,status,note,card,shelf:visit&&collections[visit.shelf]})
   }
   for(const [i,f] of files.entries()){
     const {repo,path}=f

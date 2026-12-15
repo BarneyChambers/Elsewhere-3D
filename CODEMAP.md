@@ -2,6 +2,8 @@
 
 [File guide](#file-guide) · [Change routes](#routes) · [Build and verify](#build-and-verify) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md)
 
+The [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md) links 100 ideas to both projects. Choose **Visits** for the fifteen priority features with playable Postcards. **Plans** lists related modules and tests to extend. Use **Code** for the software routes alone.
+
 Run `pnpm codemap` from a recursive checkout and open **dist/Code map.html**. Search by path, symbol, topic or test name. Choose a file to inspect its imports, users and related checks. The index works offline. Opening the exact source revision on GitHub requires a connection.
 
 Start with the [application](src/main.js) for input and screens, [Game](src/game.js) for simulation and saved state, [Land](src/tiles.js) for streamed sectors and [the renderer](src/renderer.js) for the scene. Geographic changes start upstream in [World](https://github.com/BarneyChambers/Elsewhere/blob/main/src/world.js).

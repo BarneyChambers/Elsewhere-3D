@@ -42,11 +42,12 @@
   <main id="main">
     <section class="route" aria-label="Follow a change">
       <div class="routeHead">
-        <span class="eyebrow">Follow a change</span>
+        <select aria-label="Route collection" id="collection"></select>
         <select aria-label="Change route" id="trail"></select>
         <div id="pager"><button id="prev" aria-label="Previous route">←</button><button id="next" aria-label="Next route">→</button></div>
       </div>
       <div id="steps"></div>
+      <div id="routeNote" hidden></div>
     </section>
     <section id="detail" aria-labelledby="filename">
       <div id="crumbs"></div>

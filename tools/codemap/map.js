@@ -8,14 +8,16 @@ const lower=s=>s.toLowerCase()
 const number=n=>n.toLocaleString('en-GB')
 const blank=()=>({scope:'all',kind:'',system:'',term:''})
 
-export function fileSearch({files,groups}){
+export function fileSearch({files,groups,trails=[]}){
+  const topics=files.map(()=>[])
+  for(const t of trails)for(const i of t.steps)topics[i].push(t.name,t.card||'')
   const featured=['atlas/src/world.js','game/src/main.js','game/src/game.js','game/src/tiles.js','atlas/src/index.js','atlas/app/viewer.js','game/src/worker.js','game/src/space.js','game/src/renderer.js','atlas/CODEMAP.md','game/CODEMAP.md']
   const types=['Source','Tests','Tools','Project','Docs','Assets','Vendor']
   const rows=files.map((f,i)=>{
     const path=lower(f.path),name=lower(base(f))
     const symbols=f.symbols.map(([label])=>lower(label))
     const group=groups[f.group]
-    const body=[project[f.repo],key(f),f.kind,group.title,group.about,...symbols].join('\n').toLowerCase()
+    const body=[project[f.repo],key(f),f.kind,group.title,group.about,...symbols,...topics[i]].join('\n').toLowerCase()
     const top=featured.indexOf(key(f))
     const rank=top<0?featured.length+types.indexOf(f.kind):top
     return {f,i,path,name,symbols,body,rank}
@@ -82,7 +84,7 @@ export function readState(model,hash){
   const fallback=model.files.findIndex(f=>key(f)==='atlas/src/world.js')
   const id=i>=0?i:Math.max(0,fallback)
   const route=model.trails.findIndex(t=>t.name===params.get('via'))
-  const paired=model.trails.findIndex(t=>t.steps.includes(id)&&t.steps.some(j=>model.files[j].repo!==model.files[id].repo))
+  const paired=model.trails.findIndex(t=>!t.topic&&t.steps[0]===id&&t.steps.some(j=>model.files[j].repo!==model.files[id].repo))
   const via=route>=0?route:paired>=0?paired:Math.max(0,model.trails.findIndex(t=>t.steps.includes(id)))
   const n=Number(params.get('line'))
   const line=Number.isInteger(n)&&n>0&&n<=model.files[id].lines?n:0
@@ -194,20 +196,44 @@ export function start(doc,win){
     $('kind').value=''
     setScope('all')
   }
-  function selectRoute(v){
-    const route=(v+trails.length)%trails.length
+  const collection=t=>t.status||'Code'
+  function routeOptions(){
+    const select=$('trail'),groups=new Map()
+    select.replaceChildren()
+    trails.forEach((t,i)=>{
+      if($('collection').value&&collection(t)!==$('collection').value)return
+      const label=t.topic||project[t.repo]+' routes'
+      if(!groups.has(label)){
+        const group=node('optgroup')
+        group.label=label;groups.set(label,group);select.append(group)
+      }
+      groups.get(label).append(option(t.name,i))
+    })
+  }
+  function selectRoute(route){
     win.location.hash=addr(trails[route].steps[0],'overview',0,route)
+  }
+  function page(delta){
+    const select=$('trail'),n=select.options.length
+    selectRoute(+select.options[(select.selectedIndex+delta+n)%n].value)
   }
   function routes(i){
     const nav=box('suggestions')
+    const ideas=node('details','ideas')
+    const links=box('suggestions')
     trails.forEach((t,v)=>{
       if(t.steps.includes(i)){
         const a=jump('routeLink',t.name+' →',i,'overview',0,v)
-        nav.append(a)
+        if(t.topic)links.append(a)
+        else nav.append(a)
       }
     })
     if(nav.children.length){
       $('view').append(node('h3','','Change routes'),nav)
+    }
+    if(links.children.length){
+      ideas.append(node('summary','','Geography index · '+links.children.length),links)
+      $('view').append(ideas)
     }
   }
   function heading(parent,title,count){
@@ -440,7 +466,18 @@ export function start(doc,win){
   function render(){
     const {via}=current
     const route=trails[via]
+    if($('collection').value&&$('collection').value!==collection(route)){
+      $('collection').value=collection(route)
+      routeOptions()
+    }
     $('trail').value=String(via)
+    const note=$('routeNote')
+    note.hidden=!route.topic
+    note.replaceChildren()
+    if(route.topic){
+      note.append(node('b','',route.card?'Visit · Postcards → '+route.shelf+' → '+route.card:'Plan · '+route.topic),span('',route.note))
+      if(!route.card)note.append(span('plan','Suggested starting files and tests to extend.'))
+    }
     const stations=$('steps')
     stations.replaceChildren()
     route.steps.forEach((n,k)=>{
@@ -472,10 +509,18 @@ export function start(doc,win){
   $('foot').textContent='Elsewhere   /   Generator '+model.generator.slice(0,12)+'   ·   Offline snapshot. Rebuild with pnpm codemap.'
   $('kind').append(option('All files',''))
   for(const kind of [...new Set(files.map(f=>f.kind))].sort())$('kind').append(option(kind,kind))
-  groupByRepo($('trail'),trails,(t,i)=>option(t.name,i))
+  for(const [code,label] of [['','All routes'],['Code','Code'],['Visit','Visits'],['Plan','Plans']]){
+    const count=trails.filter(t=>!code||collection(t)===code).length
+    $('collection').append(option(label+' · '+count,code))
+  }
+  routeOptions()
+  $('collection').onchange=()=>{
+    routeOptions()
+    selectRoute(+$('trail').options[0].value)
+  }
   $('trail').onchange=e=>selectRoute(Number(e.target.value))
-  $('next').onclick=()=>selectRoute(current.via+1)
-  $('prev').onclick=()=>selectRoute(current.via-1)
+  $('next').onclick=()=>page(1)
+  $('prev').onclick=()=>page(-1)
   for(const b of $('scope').children)b.onclick=()=>setScope(b.dataset.scope)
   $('kind').onchange=filter
   $('system').onchange=filter
