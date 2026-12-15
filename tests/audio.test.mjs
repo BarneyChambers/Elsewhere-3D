@@ -42,7 +42,7 @@ test('every emitted game cue has a named recording and a valid mix plan',()=>{
 
 test('banks have continuous guard bands, source credits and independently addressable variations',()=>{
   const sets=Object.values(index.cues).flat()
-  assert(sets.length>=266)
+  assert(sets.length>=272)
   assert.equal(index.rate,32000)
   for(const name of ['action','place']){
     const raw=asset(name+'.mp3')

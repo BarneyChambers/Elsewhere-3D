@@ -143,7 +143,7 @@ export class Survivor{
   }
   pose(g,t,dt){
     const outfit=g.equip
-    this.carry.set(({satchel:1,pack:2,ruck:3})[outfit.back]||0,outfit.legs==='cargo'?1:0)
+    this.carry.set(({satchel:1,flightbag:1,postbag:1,pack:2,ruck:3})[outfit.back]||0,outfit.legs==='cargo'?1:0)
     this.fitCoat?.(this.carry.x<2)
     this.worn.set(outfit.hands?1:0,outfit.feet==='boots'?1:outfit.feet==='trainers'?2:0,
       outfit.body==='vest'?1:outfit.body==='coat'?2:outfit.body==='jacket'?3:0,Math.max(g.damp||0,g.room?0:g.rain||0))

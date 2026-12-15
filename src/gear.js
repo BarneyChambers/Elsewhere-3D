@@ -118,7 +118,7 @@ export class Gear{
       prop.quaternion.copy(grip.rotation)
       prop.scale.setScalar(grip.scale)
     }
-    const small=g.equip.back==='satchel',large=g.equip.back==='ruck'
+    const back=g.equip.back,small=back==='satchel'||back==='postbag'||back==='flightbag',large=g.equip.back==='ruck'
     const wearing=large||small||g.equip.back==='pack'
     const scarf=g.equip.neck==='scarf'
     this.root.visible=visible&&(wearing||g.torch||scarf)
@@ -130,10 +130,8 @@ export class Gear{
       for(const [key,m] of Object.entries(this.slots)){
         if(parts[key])m.position.fromArray(parts[key])
       }
-      if(this.satchel){this.satchel.removeFromParent();this.satchel.geometry.dispose()}
+      if(this.satchel){this.satchel.removeFromParent();this.satchel.geometry.dispose();this.satchel=null}
       if(this.scarf){this.scarf.removeFromParent();this.scarf.geometry.dispose();this.scarf=null}
-      this.satchel=new T.Mesh(satchelMesh(actor.name),view.mat)
-      this.satchel.layers.enable(1);this.satchel.layers.enable(3);this.root.add(this.satchel)
       if(this.straps){this.straps.removeFromParent();this.straps.geometry.dispose();this.straps=null}
       if(parts.strap){
         this.straps=new T.Mesh(harness(parts),view.mat)
@@ -151,7 +149,13 @@ export class Gear{
       this.scarf.layers.enable(1);this.scarf.layers.enable(3);this.root.add(this.scarf)
     }
     if(this.scarf)this.scarf.visible=scarf
-    this.satchel.visible=small
+    if(small&&(!this.satchel||this.bagType!==back)){
+      if(this.satchel){this.satchel.removeFromParent();this.satchel.geometry.dispose()}
+      this.satchel=new T.Mesh(satchelMesh(actor.name,back),view.mat)
+      this.satchel.layers.enable(1);this.satchel.layers.enable(3);this.root.add(this.satchel)
+      this.bagType=back
+    }
+    if(this.satchel)this.satchel.visible=small
     pack.visible=wearing&&!small&&actor.name!=='hiker'
     pack.scale.setScalar(large?1.16:1)
     roll.visible=large

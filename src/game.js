@@ -1,3 +1,4 @@
+import {stampShop} from './shopbook.js'
 import {atPump,luggageLimit} from './garage.js'
 import {remoteSignal,siteRelay} from './relay.js'
 import {withinReach} from './vicinity.js'
@@ -29,7 +30,7 @@ import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
 
 const models=['Sedan','Estate','Cargo van','Pickup']
-const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints homePin trades alarm lastPlayed perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles wreckage garages driving cockpit doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints shopVisits homePin trades alarm lastPlayed perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles wreckage garages driving cockpit doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false}={}){
@@ -51,6 +52,7 @@ export class Game extends Survival{
     this.round={size:0,cleared:false,start:0,number:1}
     if(mode==='horde'&&siege&&!benchmark&&!saved)this.round.siege=true
     this.deathTime=0
+    this.shopVisits={}
     this.brokenPanes=saved?.brokenPanes||{}
     this.glassVersion=Object.keys(this.brokenPanes).length
     this.effects=new Effects(saved?.flying)
@@ -306,6 +308,7 @@ export class Game extends Survival{
   updateContext(){
     const a=this.space,p=this.p
     this.room=a.room(p,this.y)
+    if(this.room?.company!=null)stampShop(this,this.room)
     const road=a.road(p)
     this.street=this.room?.stairs?this.room.name+(this.room.level?'':' · Floor 1'):road&&road.d<28?road.name||'':this.room?.name||''
     if(this.climbing){

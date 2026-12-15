@@ -102,6 +102,19 @@ export function addStock(f,base,seed){
   }else if(wild[f.kind]&&r()<(f.kind==='infected'?.086:.41)){
     const id=r.pick(wild[f.kind]);stock(id,id==='coins'?r.int(1,4):1)
   }
+  // Keep the established contents intact for existing seeds. Rear freight
+  // and shop floor show different lines of the same business.
+  if(company&&(fitting==='dispatch'||fitting==='shelf')){
+    const line=hash((f.room||f.id.replace(/\/(dispatch|shelf)$/,''))+'/line',seed)&1
+    stock(company.products[fitting==='dispatch'?1-line:line])
+  }else if(f.kind==='car'&&r()<.18)stock(r.pick(['roadbook','toolroll','toolbox','flask','roadbook']))
+  else if(f.kind==='bag'&&r()<.14)stock(r.pick(['postbag','bell','parcel','slides','silk']))
+  else if(!company&&fitting==='shelf'&&r()<.079){
+    const delivery={clothes:1,office:5,coffee:3,auto:0,electronics:7,hardware:2,gift:4,grocery:6}
+    const seller=companies[delivery[place]]
+    if(seller)stock(r.pick(seller.products))
+    else if(house)stock(r.pick(['slides','shortbread','bell','orange','roadbook','parcel']))
+  }
   for(const [id,n] of Object.entries(base))stock(id,n)
   return result
 }

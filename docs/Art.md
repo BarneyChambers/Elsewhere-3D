@@ -265,6 +265,10 @@ Three original OpenAI ImageGen sheets use the same four-by-four layout. The brie
  - Row 3 includes bouquet of cornflowers and yellow daisies tied in paper, scarlet tin sewing box open showing cotton reels and buttons, neatly folded teal striped wool scarf, two short stacks of old gold and silver coins.
  - Row 4 includes square white box of first aid supplies with green plus, stubby steel monkey wrench with chipped orange handle angled diagonally, old brass pocket compass with dark blue face and red needle, retro black compact audio cassette with a red stripe on cream label.
 
+### Local businesses
+
+The [rooftop advertising](../assets/murals.webp) and [special deliveries](../assets/parcels.webp) are original generated illustrations. They follow the same order as [the eight tenants](../src/companies.js). A business uses one landscape advert on the roof, in its shop and in the journal. Two inventory illustrations accompany each advert, starting with the road atlas and toolbox. The illustrations share the existing material array in the world, and the journal reads the same image in memory. The [luggage models](../src/outerwear.js) use rounded sections, piping and straps fitted to each survivor, with distinct handles, flap and wing badge.
+
 ## Field kit
 
 The fictional equipment models in [field-props.js](../src/field-props.js) are original solid silhouettes. [FieldPose](../src/field-pose.js) blends three retargeted upper-body clips from the same Quaternius pack credited above with the survivor’s leg motion and fits the animated palms. [Gameplay photo](screens/field-kit.jpg)

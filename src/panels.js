@@ -1,3 +1,4 @@
+import {directoryPanel} from './directory-panel.js'
 import {findsPanel,album,alarmPanel} from './journal-panel.js'
 import {garagePanel} from './garage-panel.js'
 import {showGarageStage} from './garage-stage.js'
@@ -51,8 +52,9 @@ export function settingsContent(s){
 }
 function journal(app,g){
   const obj=g.objective(),group=app.group||'Condition'
-  const tabs=groupTabs(group,['Condition','Skills',...(g.partner?['Crew']:[]),'Finds','Album','Log','Statistics'])
+  const tabs=groupTabs(group,['Condition','Skills',...(g.partner?['Crew']:[]),'Finds','Shops','Album','Log','Statistics'])
   if(group==='Finds')return tabs+findsPanel(g,app.data)
+  if(group==='Shops')return tabs+directoryPanel(app,g)
   if(group==='Album')return tabs+album(g,app.selected)
   let html
   if(group==='Condition'){
@@ -169,7 +171,7 @@ export function panel(app){
     case 'garage':title=app.data.pump.name;tag=g.town+'  /  Self service';body=garagePanel(app);size='wide garage';break
     case 'exchange':title='Neighbourhood exchange';body=counterPanel(g);size='wide exchange';break
     case 'alarm':title='Pocket watch';body=alarmPanel(g);break
-    case 'journal':title='Survivor journal';body=journal(app,g);size=['Finds','Album'].includes(app.group)?'wide':'medium';break
+    case 'journal':title='Survivor journal';body=journal(app,g);size=['Finds','Album','Shops'].includes(app.group)?'wide':'medium';break
     case 'departures':{
       const {fixture,kind,ref,trips,selected,error}=app.data
       title=app.data.name||fixture.ref||fixture.service

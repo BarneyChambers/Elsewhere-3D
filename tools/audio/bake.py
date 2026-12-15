@@ -664,6 +664,36 @@ for i in range(2):
         (wash(.612,268,3056,.048,.262),-4,.014)))
 
 
+# Comet's pressed brass dome. Slight splits in the strongest modes give
+# each strike a wobble as it decays. The thumb lever strikes again on return.
+def bicycle(chamber, dull):
+    t = time(.908)
+    x = np.zeros_like(t)
+    for ratio, decay, amount in [(1, .232, .78), (1.0032, .291, .52),
+                                  (2.554, .147, .27), (4.592, .089, .172),
+                                  (6.07, .044, .13)]:
+        x += amount*np.sin(2*np.pi*chamber*ratio*t)*np.exp(-t/(decay*dull))
+    return fade(x, .0018, .028)
+
+
+for i in range(3):
+    hz = 1391+i*6
+    release = [.143, .166, .194][i]
+    put('cycleBell', mix((take(20, i+1, pitch=1.35, length=.119), -11, 0),
+        (bicycle(hz, .916), -4, .022),
+        (take(1, 17+i, pitch=1.61, length=.071), -14, release),
+        (bicycle(hz+3.5, 1.17), -2, release+.019)), gain=-4)
+    # Spin up, a few turns of the ratchet, whirr down, snap the handle home.
+    t = time(1.309)
+    rpm = 136+(141+7*i)*(1-np.exp(-t/.19))*np.minimum(1, np.exp(-(t-1.027)/.143))
+    phase = np.cumsum(rpm)*(2*np.pi/HZ)
+    wind = fade((.5*np.sin(3*phase)+.22*np.sin(6*phase)+noise(1.309, 911, 2708))*(.55+.261*np.cos(.093*phase)), .147, .26)
+    turns = [(take(20, 1+(i+j)%3, pitch=1.18+.046*j, length=.091, lp=4531),
+              -6, (j/12)**.736) for j in range(13)]
+    put('winder', mix((wind, -11, .041), (wash(1.272, 324, 2576, .248, .335), -8, .015),
+        (take(1, 17+i, pitch=.93, length=.191), -4, 1.254), *turns))
+
+
 def encode(name, clips):
     # The leading sync pip absorbs encoder priming differences across
     # decoders. Audio behind loop boundaries matches the opposite side,
@@ -671,7 +701,9 @@ def encode(name, clips):
     marker = .58*np.sin(2*np.pi*1987*time(.024))*np.hanning(n(.024))
     result = [np.zeros(n(.064)), marker, np.zeros(n(.104))]
     cursor = sum(len(x) for x in result)
-    pad = n(.044)
+    # One 1024-sample guard on each side of a short action clip. Leave
+    # longer ambience loops their original wrap padding.
+    pad = 1024 if name == 'action' else n(.044)
     for family, x, loop in clips:
         lead = x[-pad:] if loop else np.zeros(pad)
         tail = x[:pad] if loop else np.zeros(pad)

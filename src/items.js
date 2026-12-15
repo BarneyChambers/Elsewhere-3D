@@ -1,5 +1,6 @@
 import {guns,gunIds} from './field-kit.js'
 import {registerFood} from './provisions.js'
+import {registerProducts} from './products.js'
 import {registerGoods} from './goods.js'
 import {random,hash,clamp} from './geo.js'
 
@@ -100,6 +101,7 @@ make('jam',{berries:3},1,true,'cook')
 make('cookedfish',{freshfish:1},1,true,'cook')
 registerFood(provision,make)
 registerGoods(item,make)
+registerProducts(item,provision,make)
 export const skills={fitness:'Fitness',craft:'Crafting',care:'First aid',cook:'Cooking',forage:'Foraging',stealth:'Stealth',fight:'Close combat',drive:'Driving'}
 export const level=x=>Math.min(10,Math.floor(Math.sqrt((x||0)/8)))
 export const weight=bag=>Object.entries(bag).reduce((sum,[k,n])=>sum+(items[k]?.weight??0)*n,0)

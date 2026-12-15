@@ -45,12 +45,13 @@ export class Atlas{
 }
 export class FieldMap{
   constructor(app){
-    this.g=app.game;this.app=app;this.zoom=1.28;this.center=this.g.p.slice()
+    this.g=app.game;this.app=app;this.zoom=1.28;this.source=app.data?.shop?app.data:undefined
+    this.center=(this.source?.shop.p||this.g.p).slice()
     this.rect=null;this.pending=false;this.extent=null
   }
   html(){
-    return `<div class="split mapTools"><div class="note" id="mapNote" role="status">Select a point to navigate. Drag to pan or scroll to zoom.</div>
-      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('findFuel','fuel','Find fuel and repairs')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
+    return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':'Select a point to navigate. Drag to pan or scroll to zoom.'}</div>
+      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
       <canvas id="fieldmap" aria-label="Local street map"></canvas>
       <div class="split" style="margin-top:14px;flex-wrap:wrap"><div class="tiny" id="routestatus"></div><div class="tools">${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
   }
@@ -67,6 +68,7 @@ export class FieldMap{
     canvas.onpointerup=e=>{
       if(!drag)return
       if(Math.hypot(e.offsetX-drag.x,e.offsetY-drag.y)<5){
+        this.clearAddress()
         this.g.marker=[this.center[0]+(e.offsetX-this.w/2)/this.k,this.center[1]+(e.offsetY-this.h/2)/this.k]
         this.g.route=null;this.draw()
       }
@@ -74,6 +76,10 @@ export class FieldMap{
     }
     canvas.onwheel=e=>{e.preventDefault();this.zoom=clamp(this.zoom*Math.exp(-e.deltaY*.0013),.46,4);this.draw()}
     this.draw()
+  }
+  clearAddress(){
+    this.source=undefined
+    update('mapNote','Select a point to navigate. Drag to pan or scroll to zoom.')
   }
   async findFuel(){
     if(this.searching)return
@@ -83,6 +89,7 @@ export class FieldMap{
       const site=await this.app.world.ask('garage',{p:this.g.p})
       if(this.app.panelId!=='map'||this.app.map!==this)return
       if(!site){update('mapNote','No motor service within 2.1 km. Check the next town.');return}
+      this.source=undefined
       this.g.marker=site.p.slice();this.g.route=null
       this.center=site.p.slice();this.draw()
       const fuel=this.g.garages[site.id]?.fuel??site.reserve

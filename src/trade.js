@@ -1,5 +1,7 @@
 import {hash,random,dist2} from './geo.js'
 import {withinReach} from './vicinity.js'
+import {transcribe} from './finds.js'
+import {companies} from './companies.js'
 import {items} from './items.js'
 import {storedCount,roomFor} from './packing.js'
 
@@ -48,7 +50,9 @@ export function marketDay(g,counter){
     }
   }
   draw((catalogue[counter.place]||staple).split(' '),4)
-  draw(ordinary,2)
+  const shop=companies[counter.company]
+  if(shop)draw(shop.products,1)
+  draw(ordinary,shop?1:2)
   const wanted=r.pick(requests.filter(k=>!shelf[k]&&tradable(k)))
   return {day,wanted,shelf,float:r.int(12,22)}
 }
@@ -75,7 +79,11 @@ export function exchange(g,k,selling=false){
   // Remove before adding to make room for a stack in the very last slot.
   for(const [id,n] of Object.entries(delta))if(n<0&&!g.give(id,n))return false
   for(const [id,n] of Object.entries(delta))if(n>0)g.give(id,n)
-  if(!selling)current.shelf[k]--
+  if(!selling){
+    current.shelf[k]--
+    // Buying a letter from a counter earns the same lead as picking one up.
+    transcribe(g,counter,k)
+  }
   current.float-=delta.coins
   g.trades[counter.id]=current
   g.stats.traded=(g.stats.traded||0)+1

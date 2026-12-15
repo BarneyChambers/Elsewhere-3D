@@ -7,11 +7,12 @@ import {esc,icon} from './icons.js'
 // The scene freezes at the current pose. Camera edits live in an ephemeral
 // object so leaving photo mode never changes the player's aim or game save.
 export class Photo{
-  constructor(game,view){
+  constructor(game,view,telephoto=false){
     this.game=game;this.view=view
     this.scene=Object.create(game)
     this.scene.photo=this
     this.scene.focus=false
+    this.nearest=game.bag.camera&&game.bag.lens?12:27
     this.previous={distance:view.camDistance,fov:view.cam.fov,height:view.lastHeight,focus:view.screen.focus.value}
     const el=this.el=$('photo')
     const slider=(label,key,min,max,step)=>`<label>${label}<input aria-label="${label}" type="range" id="photo-${key}" min="${min}" max="${max}" step="${step}"></label>`
@@ -26,7 +27,7 @@ export class Photo{
       <span>Drag to ${game.flight?'look':'orbit'} &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; H to hide controls</span></div>
       ${experimentHTML(game)}
       <div class="photoFocus">${frames.length>1?'<select aria-label="Frame" id="photoFrame">'+options+'</select>':''}${slider('Depth blur','blur',0,100,1)}</div>
-      <div class="photoTools">${slider('Lens','fov',27,89,1)}${slider('Distance','distance',1.1,13,.1)}${slider('Height','lift',.24,3.5,.02)}
+      <div class="photoTools">${slider(this.nearest===12?'Telephoto':'Lens','fov',this.nearest,89,1)}${slider('Distance','distance',1.1,13,.1)}${slider('Height','lift',.24,3.5,.02)}
       <button class="button" id="photoSubject">${icon('run')}<span>Hide survivor</span></button>
       ${game.bag.camera?'<button class="button" id="print">'+icon('camera')+'<span>Keep print</span></button>':''}
       <button class="button" id="photoReset">Reset</button>
@@ -58,11 +59,16 @@ export class Photo{
     }
     el.onlostpointercapture=el.onpointerup=()=>{drag=null}
     el.onwheel=e=>{
-      e.preventDefault();this.fov=clamp(this.fov+Math.sign(e.deltaY)*3,27,89);this.update()
+      e.preventDefault();this.fov=clamp(this.fov+Math.sign(e.deltaY)*3,this.nearest,89);this.update()
     }
     this.ticket=0
     this.sky=new SkyControls(this)
     this.reset()
+    if(telephoto&&this.nearest===12){
+      this.fov=18;this.hide=true
+      if(!game.driving){this.distance=1.1;this.lift=1.58}
+      this.update()
+    }
   }
   frame(kind){
     if(kind==='free'){this.reset();return}

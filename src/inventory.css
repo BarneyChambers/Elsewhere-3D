@@ -206,3 +206,52 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .marketLine:hover:not(:disabled),.marketLine:focus-visible{background:#243e44;border-color:var(--warm)}
 .marketLine:disabled{opacity:.58;cursor:default}
 .marketLine.premium{border-color:#faac59aa;background:#63311977}
+
+/* Printed neighbourhood adverts share the sheet painted on the shop roofs. */
+.shopSummary,.adFooter,.adFooter button,.order>div{display:flex;align-items:center;gap:6px}
+.shopSummary{justify-content:space-between;margin:-8px 0 14px;color:var(--dim);line-height:1.1;font-size:17px;flex-wrap:wrap}
+.shopSummary b{color:var(--warm);font:400 20px/1.15 var(--credit);letter-spacing:.045em}
+.shopSummary .button{min-height:32px;font-size:17px;padding:6px 12px}
+.tradeSheet{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(9px,1.2vw,15px)}
+.tradeCard{border:1px solid #e7c27898;background:linear-gradient(128deg,#1c3943,#0d2028);position:relative;box-shadow:2px 4px 11px #03071055;min-width:0}
+.tradeCard.absent{border-color:#e7c27843;background:#0a1e25}
+.adPanel{background:var(--murals) no-repeat;background-size:200% 400%;aspect-ratio:2;position:relative;box-shadow:inset 0 0 12px #36180d57}
+.stampDay{position:absolute;bottom:5px;right:5px;font:400 16px/1 var(--credit);letter-spacing:.05em;transform:rotate(-5deg);background:#872618f5;border:1px solid #edb780;padding:4px 6px;color:#fff0c5;text-shadow:1px 1px #70330e}
+.absent .adPanel{filter:saturate(.52) brightness(.7)}
+.tradeCopy{padding:clamp(7px,1vw,12px);font-size:16px}
+.tradeCopy h4{font:400 clamp(18px,1.74vw,23px)/1 var(--credit);color:var(--warm);margin:0 0 6px;letter-spacing:.044em}
+.order>div{height:25px}
+.order .painted{width:24px;flex:none}
+.order span,.adAddress b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adAddress{margin:7px 0;padding-top:6px;color:#e6d9be;border-top:1px dashed #e1ba713b}
+.adAddress span{color:var(--dim)}
+.adFooter{gap:4px}
+.adFooter button{display:flex;align-items:center;justify-content:center;cursor:pointer;padding:7px 4px;border:1px solid #d9c08788;background:#092531;color:var(--paper);font:400 17px/1 var(--credit);letter-spacing:.038em;flex:1;gap:4px}
+.adFooter button:hover,.adFooter button:focus-visible{background:#f4bf62;color:#301f11}
+.adFooter .another{flex:0 0 auto;padding-inline:6px}
+@media(max-width:960px){.tradeSheet{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:740px){.tradeSheet{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){.tradeSheet{grid-template-columns:minmax(0,1fr)}}
+
+@media(min-width:960px) and (max-height:950px){
+ .sheet:has(.tradeSheet){width:min(clamp(910px,124vh,1060px),95vw);padding:clamp(13px,2.05vh,25px) 20px;max-height:96vh}
+ .sheet:has(.tradeSheet) header{margin-bottom:4px}
+ .sheet:has(.tradeSheet) header h2{font-size:clamp(25px,3.8vh,38px);margin-top:5px}
+ .sheet:has(.tradeSheet) .tabs{margin-bottom:10px}
+ .sheet:has(.tradeSheet) .tabs button{padding:8px 11px;font-size:18px}
+ .tradeSheet{gap:10px}
+ .shopSummary{margin:-2px 0 8px}
+ .shopSummary b{font-size:18px}
+ .tradeCopy{padding:7px 9px 9px}
+ .tradeCopy h4{font-size:20px;margin-bottom:3px}
+ .adAddress{padding-top:4px;margin:3px 0 5px;font-size:15px;line-height:1.08}
+ .order>div{height:21px}
+ .order .painted{width:21px}
+ .adFooter button{padding-block:6px}
+}
+@media(min-width:960px) and (max-height:735px){
+ .tradeCopy{padding:6px 8px}
+ .sheet:has(.tradeSheet) header .eyebrow{display:none}
+ .sheet:has(.tradeSheet) header .square{width:34px;height:34px}
+ .shopSummary .button{min-height:27px;padding-block:2px}
+}

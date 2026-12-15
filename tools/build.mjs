@@ -33,7 +33,7 @@ export async function compile(){
     : location.href;`).replace(anchor,()=>read('src/atlas-bridge.js')+'\n'+anchor)
     .replace(link,'new URLSearchParams(cameraHash.slice(1) || window.frameElement?.dataset?.viewport || "")')
   const art={picture:'epic',title:'word',kit:'kit',field:'field',depot:'depot',storage:'storage',pantry:'pantry',
-    camp:'camp',aid:'aid',supply:'supply',market:'market',kitchen:'kitchen',keepsakes:'keepsakes'}
+    camp:'camp',aid:'aid',supply:'supply',market:'market',kitchen:'kitchen',keepsakes:'keepsakes',parcels:'parcels'}
   const uiImages=new Set(['dusk.webp','sky.webp',...Object.values(art).map(n=>n+'.webp')])
   const images=Object.fromEntries(readdirSync(resolve(root,'assets')).filter(x=>x.endsWith('.webp')&&!uiImages.has(x)).map(n=>[n.slice(0,-5),'data:image/webp;base64,'+file('assets/'+n)]))
   const fonts=[['Anton','anton',400],['Barlow','barlow-condensed',500],['Barlow','barlow-condensed',600],['Barlow','barlow-condensed',700],['Mono','ibm-plex-mono',500],

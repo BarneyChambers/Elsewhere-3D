@@ -99,7 +99,7 @@ function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop){
   }
   if(number&&title!==number)tile.label(q(mid+.5*dw+.37,.078),u,y+1.78,.33,.211,number,color,flip)
 }
-function entry(tile,f){
+export function entry(tile,f){
   const ps=f.p
   const door=tile.ids.get(f.id+'/door')||tile.entrances.find(g=>g.id.startsWith(f.id+'/'))
   let wall=0,d=Infinity
@@ -181,6 +181,9 @@ function roof(tile,f,y,center,u,w,r,style){
   }
   landmarkRoof(tile,f,plan.main,y)
 }
+export function businessAt(tile,f){
+  return tile.ids.get(f.id+'/business')||tile.pois.find(g=>g.id.startsWith(f.id+'/')||inShape(g.p[0],f))
+}
 export function building(tile,f){
   const t=f.tags,church=religious(t)
   if(church||civic(t))f={...f,p:straightWalls(f.p)}
@@ -189,7 +192,7 @@ export function building(tile,f){
   const center=centroid(ps)
   if(!tile.owns(center))return
   const r=random(hash(f.id,tile.seed)),style=profile(t,r),e=entry(tile,f)
-  const business=tile.ids.get(f.id+'/business')||tile.pois.find(g=>g.id.startsWith(f.id+'/')||inShape(g.p[0],f))
+  const business=businessAt(tile,f)
   const shop=tenant(f,tile.seed,business)
   const design=tradeDesign(f,e,tile.seed,shop)
   const address=[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')

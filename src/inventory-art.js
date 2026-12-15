@@ -1,6 +1,7 @@
 import {icon} from './icons.js'
 
 const sheets={
+  parcels:'roadbook toolbox flightbag silk bell toolroll flask shortbread slides lens parcel postbag citrus orange valve dynamo',
   keepsakes:'camera binoculars diary postcard letter watch ticket perfume bouquet sewing scarf coins firstbox wrench compass cassette',
   market:'apple pear lemon tomato onion potato carrot mushroom eggs cheese sausage steak flour sugar coffee milk',
   kitchen:'juice lemonade brew latte toast omelette pie tart sandwich skillet roast soup curry skewers pastry marmalade',
@@ -18,7 +19,10 @@ const illustrations=new Map()
 for(const [name,items] of Object.entries(sheets)){
   const list=items.split(' '),n=Math.sqrt(list.length)
   for(const [i,id] of list.entries()){
-    const x=(i%n)*100/(n-1),y=Math.floor(i/n)*100/(n-1)
+    // Three cuts between illustrations on the parcel sheet sit just
+    // left of a quarter grid. Follow the clear gap, even on a large card.
+    const shift=name==='parcels'?({4:5,5:5,10:5,11:5,14:10,15:10})[i]||0:0
+    const x=((i%n)-shift*n/1254)*100/(n-1),y=Math.floor(i/n)*100/(n-1)
     illustrations.set(id,`<i aria-hidden="true" class="painted" style="background-image:var(--${name});background-size:${n*100}%;background-position:${x}% ${y}%"></i>`)
   }
 }

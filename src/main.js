@@ -1,3 +1,4 @@
+import {extendDirectory,shopPage} from './directory-panel.js'
 import {atPump,serviceBay} from './garage.js'
 import {indicate} from './vehicle-electrics.js'
 import {remoteSignal,retune} from './relay.js'
@@ -37,6 +38,7 @@ const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}ca
 function persist(k){try{localStorage.removeItem(k)}catch{}}
 const input=()=>({taps:{},w:false,a:false,s:false,d:false,run:false,hit:false,jump:false,looking:false})
 const canvas=$('game')
+document.documentElement.style.setProperty('--murals','url("'+GAME_FILES.images.murals+'")')
 class App{
   constructor(){
     this.settings={...defaults,...read(optionKey,{})}
@@ -355,14 +357,15 @@ class App{
     if(this.panelId==='new'&&id!=='new')this.fitting.clear()
     this.input=input();this.keys.clear()
     if(this.panelId==='pause'&&['guide','settings','atlas','photo'].includes(id))this.parentPanel='pause'
-    if(this.panelId==='map'&&id==='inspect')this.parentPanel='map'
+    if(this.panelId==='map'&&(id==='inspect'||id==='journal'))this.parentPanel='map'
     if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
     if(this.game)this.game.talking=id==='contact'
+    this.shopBook=null
     this.data=data;this.selected=null;this.group=data?.group;this.panelId=id
     $('hud').hidden=true
     if(id==='photo'){
       $('panel').hidden=true;update('messages','')
-      this.photo=new Photo(this.game,this.view)
+      this.photo=new Photo(this.game,this.view,data?.telephoto)
       return
     }
     if(id==='atlas'){
@@ -373,13 +376,14 @@ class App{
     update('messages','')
     if(id==='pause'||this.packChanged){this.save();this.packChanged=false}
     panel(this)
+    if(id==='journal'&&this.group==='Shops'&&data?.roadbook)extendDirectory(this,panel)
   }
   close(){
     if(this.panelId==='new')this.fitting.clear()
     this.photo?.dispose();this.photo=null
     if(['results','death','error'].includes(this.panelId)){this.home();return}
     this.atlas.hide()
-    if(this.parentPanel==='map'&&this.game){this.show('map');return}
+    if(this.parentPanel==='map'&&this.game){this.show('map',this.map?.source);return}
     if(this.parentPanel==='pause'&&this.game&&this.panelId!=='new'){this.show('pause');return}
     if(this.game&&!this.game.dead){this.resume();return}
     this.panelId='';$('panel').hidden=true;mainMenu(this.saved,this.settings)
@@ -478,6 +482,23 @@ class App{
       if(k!=='off'&&!el.reportValidity())return
       if(alarmSetting(g,k==='off'?-1:el.valueAsNumber/60000)){this.save();this.show('pack')}
     }
+    else if(cmd==='shops')this.show('journal',{group:'Shops'})
+    else if(cmd==='searchShops'&&this.panelId==='journal'&&this.group==='Shops')await extendDirectory(this,panel)
+    else if(cmd==='shopNext'){
+      const sheet=$('panel').querySelector('.sheet')
+      if(shopPage(this,k,true)){
+        const scroll=sheet.scrollTop
+        panel(this)
+        $('panel').querySelector('.sheet').scrollTop=scroll
+        $('panel').querySelector('[data-do="shopNext:'+k+'"]')?.focus({preventScroll:true})
+      }
+    }else if(cmd==='shopMap'){
+      const shop=shopPage(this,k)
+      if(shop){
+        g.marker=shop.p.slice();g.route=null
+        this.show('map',{shop})
+      }
+    }
     else if(cmd==='group'){this.group=k;this.selected=null;panel(this)}
     else if(cmd==='select'){this.selected=k;panel(this)}
     else if(cmd==='recipe'){this.group='All';this.selected=k;panel(this)
@@ -526,7 +547,7 @@ class App{
     else if(cmd==='pinAtlas'){
       const q=this.atlas.view
       g.marker=q.journey?.at(-1)||[q.x,q.y];g.route=q.journey;this.resume()
-    }else if(cmd==='clearPin'){g.marker=g.route=null;this.map.draw()}
+    }else if(cmd==='clearPin'){g.marker=g.route=null;this.map.clearAddress();this.map.draw()}
     else if(cmd==='copyView'){
       const note=$('mapNote'),link=flightURL(g,location.href)
       try{

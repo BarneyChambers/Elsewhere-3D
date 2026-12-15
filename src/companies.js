@@ -5,22 +5,22 @@ import {dist,dot,unit,normal,sub,area,hash} from './geo.js'
 // matches the two columns and four rows on the painted advertising sheet.
 export const companies=[
   {name:'Sunray Motors',business:'car_repair',type:'tools',ink:0xa13220,trim:0xf0af4d,style:1,
-    room:'bench industrial pallet bookcase counter',stock:'scrap wire parts gloves fuel service wrench',crate:'Motor spares'},
+    room:'bench industrial pallet bookcase counter',stock:'scrap wire parts gloves fuel service wrench',products:'roadbook toolbox',crate:'Motor spares'},
   {name:'Petrel Air Tours',business:'station',type:'library',ink:0x1f5d62,trim:0xd7e8ca,style:3,
-    room:'counter armchair files desk bookcase',stock:'compass ticket satchel binoculars watch boots',crate:'Unclaimed baggage'},
+    room:'counter armchair files desk bookcase',stock:'compass ticket satchel binoculars watch boots',products:'flightbag silk',crate:'Unclaimed baggage'},
   {name:'Comet Cycle Works',business:'bicycle',type:'tools',ink:0x263e62,trim:0xed8f43,style:4,
-    room:'bench rack industrial pallet desk',stock:'wire parts tape wrench scrap gloves',crate:'Cycle spares'},
+    room:'bench rack industrial pallet desk',stock:'wire parts tape wrench scrap gloves',products:'bell toolroll',crate:'Cycle spares'},
   {name:'Copper Kettle',business:'cafe',type:'food',ink:0x70291c,trim:0xc58f53,style:3,
-    room:'dining armchair table dining plant',stock:'coffee coffee milk sugar chocolate pastry',crate:'Roaster’s order'},
+    room:'dining armchair table dining plant',stock:'coffee coffee milk sugar chocolate pastry',products:'flask shortbread',crate:'Roaster’s order'},
   {name:'Starling Photo',business:'art',type:'parts',ink:0x314f58,trim:0xd9b882,style:3,
-    room:'desk lamp bookcase cabinet counter',stock:'camera camera postcard cell binoculars watch',crate:'Optical equipment'},
+    room:'desk lamp bookcase cabinet counter',stock:'camera camera postcard cell binoculars watch',products:'slides lens',crate:'Optical equipment'},
   {name:'Northline Freight',business:'post_office',type:'parts',ink:0x1b384c,trim:0xd6b366,style:2,
-    room:'pallet desk files pallet industrial',stock:'ticket postcard tape coins letter book',crate:'Returned parcels'},
+    room:'pallet desk files pallet industrial',stock:'ticket postcard tape coins letter book',products:'parcel postbag',crate:'Returned parcels'},
   {name:'Daybreak Fruit Co.',business:'greengrocer',type:'food',ink:0x42604a,trim:0xf2c451,style:1,
-    room:'market pallet market fridge market',stock:'lemon apple pear juice marmalade tomato',crate:'Fruit delivery'},
+    room:'market pallet market fridge market',stock:'lemon apple pear juice marmalade tomato',products:'citrus orange',crate:'Fruit delivery'},
   {name:'Night Owl Radio',business:'electronics',type:'parts',ink:0x372e4b,trim:0xe7ba84,style:4,
-    room:'bench industrial desk rack armchair',stock:'radio cassette cell wire fuse parts',crate:'Studio equipment'}
-].map((company,index)=>({...company,index,stock:company.stock.split(' '),room:company.room.split(' ')}))
+    room:'bench industrial desk rack armchair',stock:'radio cassette cell wire fuse parts',products:'valve dynamo',crate:'Studio equipment'}
+].map((company,index)=>({...company,index,products:company.products.split(' '),stock:company.stock.split(' '),room:company.room.split(' ')}))
 
 const workshops=[0,2,5,6,7]
 const highStreet=[3,4,6,7,2,4,3,6]

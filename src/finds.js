@@ -14,6 +14,14 @@ const archives={
     ['I left a light on','I cannot get the upstairs light to stay on. The spares are just where you put them last summer. Come round before dark.','cell','fuse'],
     ['Return address','I know you have no wish to travel. Take the small bag anyway. This town has shrunk since the bridges closed.','satchel','compass']
   ],
+  slides:[
+    ['The mechanic’s day off','A small boy in an enormous cap sits at the wheel of a red estate. His father has left a box of spares under the stairs.','toolbox','gloves'],
+    ['Airmail','A silver biplane crosses an empty sky. On the mount, a circle in blue ink marks the address of the girl who made the wings.','silk','sewing'],
+    ['Ten seconds late','A bicycle race has just left the frame. Someone has scratched a little arrow into the glass, pointing to a torn finish ribbon.','bell','toolroll'],
+    ['Showers at midday','Four faces in the glass of a café window, all looking out at the rain. A thermos sits untouched between them.','flask','coffee'],
+    ['Contact sheet','Twelve portraits of the same cat, a scratched self-portrait and one long shadow of the tripod. The envelope names the camera shop.','lens','camera'],
+    ['Last delivery','A postman on the step, holding a parcel to his ear. His bag turned up six weeks later. He never did.','parcel','postbag']
+  ],
   diary:[
     ['Night inventory','Two bottles, a square of soap and the tin with the blue lid. I left the repair kit there too. We can walk the last mile.','service','water'],
     ['Sunday bake','The oven door fell off again. I carried the flour next door to keep it dry. For now we eat what we can pick.','flour','sugar'],
@@ -105,13 +113,32 @@ export function alarmSetting(g,v){
   return true
 }
 
-function unpack(g,id,put){
-  const blocked=roomFor(g,{[id]:-1,...put})
+// No menu re-rolls. A delivery advances only after every item fits.
+const parcels=[
+  {soap:1,sewing:1,scarf:1},{firstbox:1,wrap:1,salve:1},{postcard:1,watch:1,coins:3},
+  {coffee:2,chocolate:2,sugar:1},{binoculars:1,ticket:1},{seed:6,herbs:1,compost:1},
+  {cell:2,wire:1,fuse:1},{letter:1,boots:1},{silk:1,thread:2,cloth:2}
+]
+function exchangeGoods(g,take,put,expires){
+  const delta={...put}
+  for(const [id,n] of Object.entries(take)){
+    if(!(g.bag[id]>=n)){g.message('Need '+n+' '+items[id].name);return false}
+    delta[id]=-n
+  }
+  const blocked=roomFor(g,delta)
   if(blocked){g.message(blocked);return false}
-  g.give(id,-1)
-  for(const [key,n] of Object.entries(put))g.give(key,n)
+  for(const [id,n] of Object.entries(take))g.give(id,-n)
+  for(const [key,n] of Object.entries(put)){
+    g.give(key,n)
+    if(expires!=null&&items[key].perish)g.perishable[key]=Math.min(expires,g.perishable[key])
+  }
+  g.checkMission()
+  return true
+}
+function unpack(g,id,put){
+  if(!exchangeGoods(g,{[id]:1},put,g.perishable[id]))return false
   g.sound('pack')
-  g.message('Unpacked  ·  '+Object.entries(put).map(([key,n])=>n+' '+items[key].name).join('  ·  '))
+  g.message('Unpacked  ·  '+Object.entries(put).map(([key,n])=>n+' '+items[key].name).join('  ·  '),5)
   return true
 }
 export function useFind(g,id){
@@ -120,6 +147,53 @@ export function useFind(g,id){
     return true
   }
   switch(id){
+    case 'roadbook':g.onPanel('journal',{group:'Shops',roadbook:true});return true
+    case 'toolbox':return unpack(g,id,{service:1,parts:2,scrap:1})
+    case 'silk':return unpack(g,id,{cloth:3,thread:2})
+    case 'bell':{
+      if(g.rang>g.time-1.4){g.message('The bell is still ringing');return false}
+      g.rang=g.time
+      g.horde.hear(g.p.slice(),61,5,true)
+      g.sound('cycleBell');g.message('Bell ringing  ·  Infected can hear you')
+      return true
+    }
+    case 'toolroll':return unpack(g,id,{wrench:1,tape:1,wire:2})
+    case 'flask':{
+      if(g.atFire)return g.craft('brew')
+      if(!exchangeGoods(g,{coffee:1,water:1},{brew:1}))return false
+      g.train('cook',1);g.sound('pour');g.message('One cup of camp coffee')
+      return true
+    }
+    case 'shortbread':return unpack(g,id,{crackers:3,chocolate:1})
+    case 'lens':{
+      if(!g.bag.camera){g.message('Find a rangefinder camera to fit this lens');return false}
+      g.onPanel('photo',{telephoto:true});return true
+    }
+    case 'parcel':{
+      const draw=g.stats.parcels||0
+      const index=(hash('mail/run',g.seedInt)+draw)%parcels.length
+      if(!unpack(g,id,parcels[index]))return false
+      g.stats.parcels=draw+1
+      for(const key of Object.keys(parcels[index])){
+        if(isPaper(key))transcribe(g,{id:'parcel/'+draw,kind:'bag',p:g.p,room:g.room?.id},key)
+      }
+      return true
+    }
+    case 'citrus':return unpack(g,id,{orange:5})
+    case 'valve':{
+      if(!exchangeGoods(g,{valve:1,parts:1,wire:1},{radio:1}))return false
+      g.train('craft',3);g.sound('radio');g.message('Radio restored  ·  Check the broadcast')
+      return true
+    }
+    case 'dynamo':{
+      if(g.charge>=99){g.message('Torch already charged');return false}
+      if(g.energy<6){g.message('Rest before winding the handle');return false}
+      if(g.wound>g.time-1.5){g.message('Handle still turning');return false}
+      g.wound=g.time;g.energy-=5;g.charge=Math.min(100,g.charge+35)
+      g.horde.hear(g.p.slice(),14,2)
+      g.sound('winder');g.message('Torch at '+Math.round(g.charge)+'%  ·  −5 energy')
+      return true
+    }
     case 'camera':g.onPanel('photo');return true
     case 'watch':g.onPanel('alarm');return true
     case 'binoculars':return lookThrough(g)

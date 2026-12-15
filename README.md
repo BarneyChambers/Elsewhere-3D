@@ -56,9 +56,22 @@ Drag between a nearby source, worn gear and pockets. Drag to the bottom of Vicin
 
 Unassigned commercial lots can host eight local businesses. Look for the painted rooftop adverts, follow the address to the main counter or go around the back to check for a delivery. For example, Sunray Motors carries spares and Night Owl Radio carries electronics. A loading shutter is a solid wall. Find the entrance on the street. Some cafés have a bench out front, and in a wide enough yard there may be a stack of luggage, a tyre stand or a crate of fruit.
 
+**J → Shops** and **M → Local shops** show nearby locations and remember the last entrance you visited for each business. Select a distance to mark a door. The arrow cycles through other branches. Right-click a Sunray road atlas in your backpack to extend the search to 1.5 km.
+
+| Stop | What to look for |
+| --- | --- |
+| Sunray Motors | A road atlas and a toolbox with a repair kit, parts and scrap. |
+| Petrel Air Tours | A flight bag adds 18 slots and 10 kg. Parachute silk can become a bag or be salvaged. |
+| Comet Cycle Works | A reusable bell draws infected to the spot you rang it. Unroll the tool kit to get a wrench, tape and wire. |
+| Copper Kettle | Share out a biscuit tin or make a single coffee on the road with a flask, coffee and water. A fire gives you two cups. |
+| Starling Photo | Mounted slides point to hidden supplies. Carry a camera and telephoto lens together to zoom down to 12 degrees. |
+| Northline Freight | A leather satchel adds 12 slots and 6 kg. Unclaimed parcels contain one of nine assortments. |
+| Daybreak Fruit Co. | Take an orange or risk carrying a crate of five. Unpacking preserves the expiry date. |
+| Night Owl Radio | Turn a valve, wire and parts into a radio. Wind a hand generator to trade five energy for 35% torch charge. |
+
 Walk up to a laid table. A camera beside a road map, a loaf by a set of scales or a tin by a sewing machine can be taken with **E** or from **Tab**. Taking the item leaves the rest of the scene in place. Grocers carry produce, cafés have coffee, florists have seeds and garages have vehicle supplies. Homes have sixteen different sets of interests. Placement and stock follow the seed and the address.
 
-- **Correspondence**. Pick up a diary, postcard, letter or ticket and open **J → Finds**. Where there is an unsearched address nearby, the note includes a map button. Go through that door and search the main shelf for a parcel. The copy stays with you even if you sell the paper. The journal keeps 48 entries and gives priority to unresolved addresses when making room.
+- **Correspondence**. Pick up a diary, postcard, letter, ticket or set of slides and open **J → Finds**. Where there is an unsearched address nearby, the note includes a map button. Go through that door and search the main shelf for a parcel. The copy stays with you even if you sell the paper. The journal keeps 48 entries and gives priority to unresolved addresses when making room.
 - **Exchange**. Look for red enamel scales on a shop cabinet. Stand beside it and use **Tab → Trade at the counter**, or press **E** to search and trade. Click a row to buy or sell one item. Each cabinet has a cash limit, one item wanted at a premium and six lines of goods. They change at midnight. Right-click coins away from the cabinet to locate exchanges in the surrounding streets.
 - **Kitchen**. Open **B → Cooking**. Cooking at a lit fire allows hot dishes, while sandwiches and lemonade travel well. Select an ingredient in the backpack to see how to use it. Check the effects, portions and spoilage time before filling a pack.
 - **Field kit**. Right-click a compass to remember home, then mark it in **J → Finds**. With field glasses in the pack use **Shift B**, scroll to zoom, **E** to mark what you can see and **X** to lower them. A camera enables **Keep print** in **K** photo mode. Open **J → Album** to revisit up to twelve locations or remove a print. **Save photo** always exports a full-sized picture.

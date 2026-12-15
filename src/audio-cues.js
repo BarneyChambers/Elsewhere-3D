@@ -35,6 +35,7 @@ const effects={
   empty:['deny',.295,6,.306,.91,.036],radio:['radio',.334,7,.398,1,.009],
   lure:['lure',.534,5,.422,1,.051],call:['call',.351,6,.726,1,.042],
   craft:['craft',.407,5,.217,1,.062],build:['build',.481,5,.432,.972,.071],
+  cycleBell:['cycleBell',.247,6,.74,1,.021],winder:['winder',.229,5,1.29,1,.047],
   horn:['horn',.517,7,.571,1,.009],door:['open',.38,5,.089,1,.073],
   doorShut:['close',.392,5,.096,1,.073],carOpen:['carOpen',.39,5,.119,1,.058],
   carClose:['carClose',.461,6,.105,1,.057],boot:['carOpen',.347,5,.148,.859,.064],
@@ -85,7 +86,7 @@ export function handling(meta){
   if(!Object.hasOwn(items,id))return
   const it=items[id]
   if(it.icon==='book'||['postcard','letter','diary','ticket'].includes(id))return 'paper'
-  if(['camera','wrench','sewing','firstbox'].includes(id))return 'fastener'
+  if(['camera','wrench','sewing','firstbox','dynamo','toolbox','toolroll','bell','valve','lens','shortbread','flask'].includes(id))return 'fastener'
   if(['coins','watch','compass','cassette','binoculars'].includes(id))return 'buckle'
   if(it.icon==='pack'||['cloth','thread','rag','wrap','bandage','scarf'].includes(id))return 'cloth'
   if(['water','soda','dirty','empty','jam','tea','fuel','serum','perfume','milk','brew','latte','lemonade','juice'].includes(id))return 'bottle'
