@@ -82,21 +82,36 @@ export function pose(animal,clips,origin){
   return m
 }
 
+const range2=229**2
+const distance2=(g,a)=>dist2(a.p,g.p)+(g.y-a.y)**2
+
 export class WildlifeView{
   models=new Map()
-  pending=new Set()
+  requests=new Map()
+  request(view,key){
+    if(!this.requests.has(key)){
+      const promise=load(view,key).then(rig=>{this.models.set(key,rig)})
+        .catch(error=>console.warn('Wildlife asset',key,error))
+      this.requests.set(key,promise)
+    }
+    return this.requests.get(key)
+  }
+  // Resolve the species visible at arrival before revealing the first frame.
+  // A moving player can still discover new species without delaying a frame.
+  prepare(view,g){
+    const kinds=new Set()
+    for(const a of g.wildlife.animals)if(distance2(g,a)<=range2)kinds.add(a.kind)
+    return Promise.all(Array.from(kinds,key=>this.request(view,key)))
+  }
   sync(view,g,shadows){
     for(const rig of this.models.values())for(const mesh of rig.lod)mesh.count=0
     for(const a of g.wildlife.animals){
-      const d2=dist2(a.p,g.p)+(g.y-a.y)**2
-      if(d2>229**2)continue
+      const d2=distance2(g,a)
+      if(d2>range2)continue
       const key=a.kind
-      let rig=this.models.get(key)
+      const rig=this.models.get(key)
       if(!rig){
-        if(!this.pending.has(key)){
-          this.pending.add(key)
-          load(view,key).then(result=>this.models.set(key,result)).catch(error=>console.warn('Wildlife asset',key,error))
-        }
+        this.request(view,key)
         continue
       }
       const {clips,lod}=rig

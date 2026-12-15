@@ -5,7 +5,7 @@ import {world,advance,flat} from './fixture.mjs'
 import {facing,dist,unit} from '../src/geo.js'
 import {encounters,makeAnimal,populate,species} from '../src/habitats.js'
 import {animalLimit} from '../src/wildlife.js'
-import {pose,readAnimal} from '../src/wildlife-view.js'
+import {pose,readAnimal,WildlifeView} from '../src/wildlife-view.js'
 import {animalPin,inLens,throughGlasses,speciesOrder,restoreSightings,noteAnimal} from '../src/observations.js'
 import {careHistory,offer,finishCare} from '../src/livestock.js'
 
@@ -28,6 +28,44 @@ function run(g,n,hz=60){
     g.wildlife.update(g,1/hz)
   }
 }
+
+test('the opening view waits for one rig per nearby species without stepping the herd',async t=>{
+  const g=meadow()
+  g.p=[0,0];g.y=0
+  add(g,'sheep',[0,4])
+  add(g,'sheep',[3,4],6)
+  add(g,'dairy-cow',[229,0],7)
+  add(g,'red-fox',[0,230],8)
+  const view=new WildlifeView(),requested=[]
+  let release
+  const pending=new Promise(resolve=>{release=resolve})
+  t.mock.method(view,'request',(_v,key)=>{requested.push(key);return pending})
+  const before=g.wildlife.animals.map(a=>a.phase)
+  let finished=false
+  const first=view.prepare({},g).then(()=>{finished=true})
+  await Promise.resolve()
+  assert.deepEqual(requested,['sheep','dairy-cow'])
+  assert(!finished)
+  release()
+  await first
+  assert(finished)
+  assert.deepEqual(g.wildlife.animals.map(a=>a.phase),before)
+  g.y=260
+  requested.length=0
+  await view.prepare({},g)
+  assert.deepEqual(requested,[])
+})
+
+test('arrival streams wildlife once and waits for the regular refresh interval',t=>{
+  const g=meadow()
+  const scan=t.mock.method(g.wildlife,'stream')
+  g.wildlife.stream(g)
+  assert.equal(g.wildlife.time,0)
+  g.wildlife.update(g,1/60)
+  assert.equal(scan.mock.callCount(),1)
+  run(g,.4)
+  assert.equal(scan.mock.callCount(),2)
+})
 
 test('all ten rigs share valid vertex and animation data across both detail levels',()=>{
   assert.equal(speciesOrder.length,10)

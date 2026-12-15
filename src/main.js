@@ -212,7 +212,10 @@ class App{
     if(attempt)g.message('No reachable horde at that point · moved to '+start.town,6)
     if(flyTo)beginFlightView(g,start.p,flyTo)
     loading(start.town,.96,'Preparing the first frame…')
-    await new Promise(r=>requestAnimationFrame(r))
+    // A link can change both position and time of day. Resolve its wildlife
+    // only after applying the view, without advancing the simulation clock.
+    g.wildlife.stream(g)
+    await Promise.all([new Promise(r=>requestAnimationFrame(r)),this.view.wildlife.prepare(this.view,g)])
     const first=performance.now()
     this.view.draw(g,.035)
     await new Promise(r=>requestAnimationFrame(r))

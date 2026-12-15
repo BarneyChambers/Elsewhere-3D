@@ -195,6 +195,7 @@ export class Wildlife{
     else startle(g,a,from)
   }
   stream(g){
+    this.refresh=.37
     const night=celestial(g.seedInt,g.clock,g.p[1]).sun[1]<-.036
     const cycle=g.day+(night?'n':'d')
     const changed=this.cycle&&cycle!==this.cycle
@@ -237,10 +238,7 @@ export class Wildlife{
   update(g,dt){
     if(!(dt>0)||!g.space.sectors.size)return
     this.time+=dt
-    if((this.refresh-=dt)<=0){
-      this.refresh=.37
-      this.stream(g)
-    }
+    if((this.refresh-=dt)<=0)this.stream(g)
     const noise=g.horde.noise
     for(const a of this.animals){
       if(!g.space.get(a.p))continue
