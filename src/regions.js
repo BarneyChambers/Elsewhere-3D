@@ -37,7 +37,7 @@ export function cityPlan(lang,terrain,town,key,river=false){
   // Choose exactly once per city. Neighbourhoods share the architecture,
   // writing system and climate adaptations even across a biome boundary.
   let family=native
-  if(mountain&&lang!=='zh')family='timber'
+  if(mountain&&lang!=='zh'&&lang!=='ar')family='timber'
   else if(native==='lantern'||native==='gallery')family=native
   else if(arid||lang==='ar')family=large?'glass':'court'
   else if(frozen)family=large&&native!=='timber'?'panel':'timber'
@@ -96,6 +96,10 @@ const streetscapes={
   wharf:[[0x713c30,0x7a4936,0x683c30,0x553c34,0x924431,0x754132],[0x442923,0x5c3022,0x54312c],[0x38221e,0x46251b,0x692a22,0x2e2321]],
   avenue:[[0xb6b9ba,0xd6d3c8,0xcec1b3,0xdedaca,0x9b9b90,0xbbaba0],[0x344453,0x373c41,0x423f3c],[0x26353d,0x253449,0x37424c,0x2e4042]]
 }
+const sandstone=[0xeccda4,0xd4b28a,0xe4c6a3,0xdab397,0xdeb586,0xcfa787,0xead6b0]
+const whitewash=[0xe6ddc6,0xd2c3ae,0xe6d8c3,0xf0e8d1,0xe2d5c2,0xe4ccad]
+const ochres=[0xc39872,0xcfaf90,0xcb9573,0xd0a57c,0xdbb48a,0xb79276]
+const walnut=[0x614332,0x523726,0x483128,0x543328,0x683c26]
 // Prefer the local address to a tile centre climate sample, including for
 // street furniture which has no address of its own.
 export function streetDistrict(w,features,p){
@@ -117,6 +121,15 @@ export function wallSkin(material,fallback){
 }
 
 const excluded=new Set(['barn','industrial','warehouse','shed','hangar','ruins','garage','garages','roof','greenhouse','hut','church','cathedral','mosque','synagogue','temple','chapel'])
+// A capital keeps its glass centre. Place a surviving low-rise quarter
+// towards one edge, with the same orientation for homes and market squares.
+export function medinaAt(city,p){
+  if(city?.lang!=='ar')return false
+  if(!city.large)return true
+  if(!city.center||!city.radius)return false
+  const axis=city.key&1
+  return (p[axis]-city.center[axis])*(city.key&2?1:-1)>city.radius*.54
+}
 export function architecture(w,f,p=centroid(f.p)){
   const t=f.tags,b=t.building
   if(excluded.has(b)||t.aeroway)return null
@@ -143,6 +156,15 @@ export function architecture(w,f,p=centroid(f.p)){
   const ink=join[(seed>>>9)%join.length]
   const style={city,family,seed,block,variant,pattern,centre,office,retail,publicHall,tex,ink,
     c:scale(paint[pigment],shade),trim:trim[(seed>>>4)%trim.length],roof:roofs[(seed>>>7)%roofs.length]}
+  if(medinaAt(city,p)&&!(+t['building:levels']>=7)){
+    const fields=city.port?whitewash:city.mountain?ochres:sandstone
+    const tone=(street%fields.length+(seed>>>12)%3)%fields.length
+    style.medina=true
+    style.c=scale(fields[tone],shade)
+    style.trim=scale(fields[tone],1.092)
+    style.ink=walnut[(seed>>>9)%walnut.length]
+    style.roof=scale(fields[(tone+2)%fields.length],.78)
+  }
   if(city.chinese){
     // A continuous block of older houses can survive on a city's edge.
     // Do not roll the period or climate separately for each address.

@@ -70,9 +70,10 @@ export function portico(tile,g,d){
   const district=cityAt(tile.world,f.id,d.p)
   // The entrance already has a local canopy. Keep the deeper porches
   // (including their posts, shadows and clearances) on larger gardens.
-  if(district?.chinese&&!posts)return
-  const local=district?.chinese&&architecture(tile.world,f)
-  const {stain,paint}=local?{stain:0x70655d,paint:local.ink}:decoration(f,tile.seed)
+  const regional=(district?.chinese||district?.lang==='ar')&&architecture(tile.world,f)
+  const local=(regional?.chinese||regional?.medina)&&regional
+  if(local&&!posts)return
+  const {stain,paint}=local?{stain:local.medina?local.trim:0x70655d,paint:local.ink}:decoration(f,tile.seed)
   const tall=posts&&!long&&r()<.68
   const deep=posts?depth:clamp(depth,.52,.945)
   const timber=scale(stain,.75)
@@ -96,6 +97,18 @@ export function portico(tile,g,d){
     tile.shadows.push([q(0,deep*.53),half+.37,deep*.84,Math.atan2(u[1],u[0])])
   }else{
     for(const s of [-1,1])n.beam(point(s*corner,.05,h-.41),point(s*corner,deep-.04,h-.05),.042,stain,T.wood,4)
+  }
+  if(local?.medina){
+    m.box(q(0,deep-.157),y+h-.043,half*2,.127,.177,paint,T.wood,u,true)
+    const count=Math.ceil(half*4)
+    for(let i=0;i<=count;i++){
+      const x=(i/count-.5)*(half*2-.176)
+      n.beam(point(x,.06,h+.577),point(x,deep+.131,h+.034),.066,paint,T.wood,4)
+    }
+    m.quad(point(-half,deep+.06,h+.125),point(half,deep+.06,h+.125),
+      point(half,.022,h+.638),point(-half,.022,h+.638),stain,T.cloth,2,2)
+    n.panel(q(0,deep-.169),u,y+h-.279,corner*2,.244,paint,T.screen,count*2,1)
+    return
   }
   if(local&&local.chinese!=='avenue'){
     sweptEave(tile,g,0,half*2-.24,y+h+deep*.266,deep,.213,local.roof,local.ink)

@@ -155,13 +155,24 @@ function rooftop(f,a,p,plan,levels){
   const dark=scale(roof,.74)
   const cap=(sides,bands,feature)=>({p,u:plan.u,sides,bands,feature})
   const b=Math.min(r*.63,3.14)
-  if(g==='glass'&&(a.office&&levels>=5||levels>=8))return towerCrown(f,a,p,plan.u,r,levels)
+  if(a.medina&&(a.publicHall||a.office&&k<=3)){
+    // An octagonal drum and a shallow ribbed dome above the old exchange.
+    // Fit each one to the available roof, including the distant profile.
+    const w=Math.min(r*.823,4.05),h=w*.438+.83
+    const shell=a.city.port?0x477568:scale(trim,.879)
+    return cap(16,[[0,w*.913],[h-.5,w*.913,T.ashlar,c],[h,w*.913,T.louver,ink],
+      [h+.196,w,T.ashlar,trim],[h+.232+w*.257,w*.963,T.plaster,shell],
+      [h+.232+w*.524,w*.846,T.plaster,shell],[h+.232+w*.716,w*.623,T.plaster,shell],
+      [h+.232+w*.869,w*.297,T.plaster,shell],[h+.232+w*.891,w*.041,T.plaster,shell],
+      [h+.879+w*.891,.035,T.brass,ink]],'dome')
+  }
+  if(!a.medina&&g==='glass'&&(a.office&&levels>=5||levels>=8))return towerCrown(f,a,p,plan.u,r,levels)
   if(g==='tile'&&k===1&&(a.office||levels>=3)){
     const z=b*1.72
     return cap(4,[[0,b],[z,b,T.plaster,c],[z+.241,b*1.09,T.ashlar,trim],
       [z+.411,b*.83,T.ashlar,trim],[z+b*1.127,.055,T.clay,roof]],'bell')
   }
-  if(g==='court'){
+  if(g==='court'||a.medina){
     const w=Math.min(1.66,b),z=w*(2+k*.19)
     return cap(k%3?4:8,[[0,w],[z*.51,w,T.plaster,c],[z*.6,w*1.065,T.ashlar,trim],
       [z,w,T.louver,ink],[z+.24,w*1.109,T.plaster,c]],'wind')
@@ -191,7 +202,7 @@ export function cityRoof(f,p,a,levels){
       return plan
     }
   }
-  if(a.family==='glass'&&a.office&&levels>=5&&!a.publicHall)plan.utility=undefined
+  if(!a.medina&&a.family==='glass'&&a.office&&levels>=5&&!a.publicHall)plan.utility=undefined
   if(plan.utility)return plan
   if(!f.tags['roof:material']){
     plan.colour=a.roof
@@ -254,7 +265,14 @@ export function raisedRoof(tile,accent,base){
   })
   const atTop=bands.at(-1),top=base+atTop[0]
   for(let i=2;i<prev.length;i++)m.tri(prev[0],prev[i-1],prev[i],feature==='solar'?0x174569:0x535b61,T.metal)
-  if(feature==='solar')heaterDetails(tile,accent,base)
+  if(feature==='dome'){
+    const r=bands[0][1],h=base+bands[2][0]
+    for(let i=0;i<8;i++){
+      const t=i*TAU/8,d=add(add(p,u,Math.cos(t)*r),normal(u),Math.sin(t)*r)
+      n.pole(d,h-.581,.624,.076,0xe7cba6,T.ashlar,5)
+    }
+    n.pole(p,top-.354,.163,.142,0xc79453,T.brass,7,.131)
+  }else if(feature==='solar')heaterDetails(tile,accent,base)
   else if(feature==='clock'){
     clockDetails(tile,accent,base)
     for(const s of accent.spires)raisedRoof(tile,s,base)

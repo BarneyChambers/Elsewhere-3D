@@ -1,6 +1,7 @@
 import {T} from './mesh.js'
 import {at,clamp,scale,inShape} from './geo.js'
 import {chineseWall,chineseWindow} from './chinese-streets.js'
+import {medinaWall,medinaWindow} from './medina.js'
 import {streetSigns} from './regional-signs.js'
 
 const iron=0x343739
@@ -12,6 +13,12 @@ export function localStyle(a,style,join,decor){
   if(!a)return
   const {c,trim,ink,tex,family,pattern}=a
   Object.assign(style,{c,trim,tex})
+  if(a.medina){
+    style.medina=true
+    style.roof=a.roof
+    style.trim=ink
+    style.tex=pattern.tier===3||a.city.mountain?T.ashlar:T.limewash
+  }
   if(a.chinese){
     // The visible finish is local to the district. Exposed hardwood and
     // lime infill can cover the same mapped structural material.
@@ -21,10 +28,11 @@ export function localStyle(a,style,join,decor){
   }
   if(join)Object.assign(join,{kind:joinery[family],trim,stain:ink,stripe:c})
   const shutters=['gallery','veranda','tile'].includes(family)||family==='timber'&&pattern.windows%2===0
-  Object.assign(decor,{paint:trim,stain:ink,shutters:shutters&&pattern.windows!==5})
+  Object.assign(decor,{paint:a.medina?ink:trim,stain:ink,shutters:shutters&&pattern.windows!==5})
 }
 export function localPane(a,glass,level){
   if(!a)return glass
+  if(a.medina&&level)return 0x604f00|(glass&255)
   if(a.chinese&&level)return (a.chinese==='avenue'?0x507a00:0x716300)|(glass&255)
   if(a.family==='glass'&&level)return 0x204900|(glass&255)
   if(a.family==='panel'&&level)return 0xf1c500|(glass&255)
@@ -317,6 +325,7 @@ function portal(tile,a,w){
 }
 
 export function regionalWindow(tile,a,w,k,x,width,height,y,level){
+  if(a.medina)return medinaWindow(tile,a,w,k,x,width,height,y,level)
   if(a.chinese)return chineseWindow(tile,a,w,k,x,width,height,y,level)
   const {q,u,dy,len,cols,front,store}=w
   if(!w.open||!level&&front&&store||level>5)return
@@ -384,6 +393,7 @@ export function regionalWindow(tile,a,w,k,x,width,height,y,level){
 export function dressWall(tile,f,a,w){
   w.open=openFace(tile,f,w)
   w.plaza=!w.front&&w.open&&w.store&&w.len>4.28&&w.facing<-.71
+  if(a.medina)return medinaWall(tile,a,w)
   if(a.chinese)return chineseWall(tile,a,w,f.p)
   crest(tile,a,w)
   piers(tile,a,w)

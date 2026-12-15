@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
-import {courtPlan} from '../src/courtyards.js'
+import {courtPlan,gateSites} from '../src/courtyards.js'
 import {add,centerBox,dist2,heading,inShape,line,normal,polygon,rect,segDist2,tile,tileAt} from '../src/geo.js'
 import {Game} from '../src/game.js'
 import {T} from '../src/mesh.js'
@@ -54,6 +54,47 @@ test('the photographed block keeps its buildings, one clock and independently ac
   const rebuilt=new Land(new World(seed)).generate(tile(plan.p[0]),tile(plan.p[1]),0)
   assert.deepEqual(rebuilt.containers.filter(c=>c.court),clock.containers.filter(c=>c.court))
 })
+test('the souq gates leave a clear passage and all eight traders accessible',()=>{
+  const p=[-12020966.3,3316704.11]
+  const w=new World(seed),land=new Land(w)
+  const fs=w.query(centerBox(p,181),19)
+  const area=fs.find(f=>f.id==='p1/-766/211/bge7bpx~aba/use')
+  const plan=courtPlan(area,fs,w.s)
+  const gates=gateSites(plan,fs)
+  assert.equal(gates.length,2)
+  assert.deepEqual(gates,gateSites(plan,fs.slice().reverse()))
+  const g=new Game({seed,p,centre:p,town:'سوق الأمل',yaw:0},{mode:'explore'})
+  const sector=land.generate(...p.map(tile),0)
+  g.integrate(sector)
+  for(const gate of gates){
+    for(const x of [-1.68,0,1.68])for(let step=-4;step<=4;step++){
+      const test=add(add(gate.p,gate.u,x),normal(gate.u),step*.45)
+      assert(!g.space.solid(test,g.space.height(test),.32,1.84))
+    }
+    for(const sign of [-1,1]){
+      const pier=add(gate.p,gate.u,sign*2.48)
+      assert(g.space.solid(pier,g.space.height(pier),.32,1.84))
+    }
+  }
+  const goods=sector.containers.filter(c=>c.court&&c.id.startsWith(plan.id))
+  assert.equal(goods.length,8)
+  for(const stock of goods){
+    const node=plan.nodes.find(n=>n.id===stock.id)
+    const front=normal(node.u)
+    g.p=add(stock.p,front,-1.43)
+    g.y=g.space.height(g.p);g.camYaw=heading(front)
+    assert(!g.space.solid(g.p,g.y,.32,1.84))
+    g.updateContext()
+    assert.equal(g.prompt?.item,stock)
+    assert(withinReach(g,stock))
+    assert(sector.labels.some(l=>l.text===stock.name.toUpperCase()&&l.style?.rtl&&/\p{Script=Arabic}/u.test(l.style.local)))
+  }
+  for(const mesh of [sector.base,sector.near]){
+    assert.ok(mesh.data.every(Number.isFinite))
+    assert.ok(mesh.indices.every(i=>i<mesh.data.length/10))
+  }
+})
+
 test('two-sided plazas keep public routes, water, buildings and inner courtyards clear regardless of query order',()=>{
   const rectAt=(x,z,w,d)=>rect([x,z],[1,0],w,d)
   const block=polygon('border/use',rectAt(0,0,188,141),{landuse:'commercial'})

@@ -4,6 +4,9 @@ import {bench} from './streets.js'
 import {T} from './mesh.js'
 import {fountain} from './fountains.js'
 import {coveredStall} from './chinese-streets.js'
+import {cityAt,medinaAt} from './regions.js'
+import {gateSites} from './courtyards.js'
+import {marketGate,merchantGoods,merchants,sailAcross,souqStall} from './souq.js'
 
 const cream=0xe6cf9e,wood=0x955f38,brown=0x51392d,iron=0x274345,gold=0xd69e47,copper=0x378680,stone=0xc3ac85
 const palettes=[
@@ -52,6 +55,10 @@ function lantern(tile,node){
 export function furnishCourts(tile){
   for(const plan of tile.courts){
     const {nodes,theme}=plan,colors=palettes[theme]
+    const city=cityAt(tile.world,plan.id,plan.p)
+    const medina=medinaAt(city,plan.p)
+    const gates=medina?gateSites(plan,tile.fs):[]
+    for(const gate of gates)if(tile.owns(gate.p))marketGate(tile,gate,theme,city)
     const banks=new Map()
     let i=0
     for(const o of nodes){
@@ -69,8 +76,9 @@ export function furnishCourts(tile){
       if(type==='pergola')pergola(tile,o,r)
       if(type==='cafe')parasol(tile,o,r,c)
       if(type==='stall'){
-        stall(tile,o,r,c)
-        if(previous&&dist(p,previous.p)<12)festoon(tile,p,previous.p,tile.h(p)+3.79,tile.h(previous.p)+3.79,r)
+        stall(tile,o,r,c,medina,theme+i)
+        if(medina)sailAcross(tile,plan,o,gates,theme)
+        else if(previous&&dist(p,previous.p)<12)festoon(tile,p,previous.p,tile.h(p)+3.79,tile.h(previous.p)+3.79,r)
       }
     }
   }
@@ -306,19 +314,19 @@ function display(tile,node,r,h,c){
 }
 const stallNames={grocery:'晨光果品',bakery:'每日面包',florist:'山野花坊',books:'纸月书屋',
   clothes:'新风服饰',electronics:'时光电器',hardware:'铜木五金',coffee:'夜猫咖啡'}
-function stall(tile,node,r,c){
+function stall(tile,node,r,c,medina,index){
   const {p,u,id,seller}=node,m=tile.base,n=tile.near,q=basis(p,u),y=tile.h(p),h=y+.973
   const [name,kind]=traders[seller]
-  const old=tile.district?.chinese&&tile.district.chinese!=='avenue'
+  const old=!medina&&tile.district?.chinese&&tile.district.chinese!=='avenue'
   for(const sign of [-1,1]){
     for(const end of [-1,1]){
       const leg=q(end*2.03,sign*1.323)
-      m.pole(leg,y-.21,2.97,.056,iron,T.metal,5)
+      m.pole(leg,y-.21,2.97,.056,medina?brown:iron,medina?T.wood:T.metal,5)
       m.pole(leg,y-.18,.39,.186,stone,T.slab,6,.121)
       tile.solid(leg,leg,y,2.77,null,.09)
-      n.beam(at(leg,y+2.64),at(q(end*2.03,0),y+(old?3.193:3.73)),.053,brown,T.wood,4)
+      n.beam(at(leg,y+2.64),at(q(end*2.03,0),y+(old?3.193:medina?3.407:3.73)),.053,brown,T.wood,4)
     }
-    if(old)continue
+    if(old||medina)continue
     const top=2.68,a=q(-2.42,sign*1.936),b=q(2.42,sign*1.936)
     m.quad(at(a,y+top),at(b,y+top),at(q(2.42,0),y+3.8),at(q(-2.42,0),y+3.8),c,T.awning,7,2.3)
     m.wall(a,b,y+2.39,.302,c,T.awning,7,.3)
@@ -330,20 +338,22 @@ function stall(tile,node,r,c){
       n.tri(at(q(a,sign*1.936),y+2.39),at(q(a+.345,sign*1.936),y+2.39),at(q(a+.17,sign*1.936),y+2.23),j%2?cream:c,T.cloth)
     }
   }
-  if(old)coveredStall(tile,q,u,y)
+  if(medina)souqStall(tile,node,y,index)
+  else if(old)coveredStall(tile,q,u,y)
   else m.beam(at(q(-2.51,0),y+3.801),at(q(2.51,0),y+3.801),.045,brown,T.wood)
   // A clear header leaves the lane visible from the stock side as well.
   m.box(q(0,-2.018),y+2.197,2.83,.542,.145,scale(c,.42),T.wood,u,true)
-  const style=tile.district?.chinese?{local:stallNames[seller],ink:cream}:2
+  const style=medina?{local:merchants[seller],rtl:true,ink:0xffde9f}
+    :tile.district?.chinese?{local:stallNames[seller],ink:cream}:2
   tile.label(q(0,-2.099),u,y+2.233,2.706,.469,name.toUpperCase(),scale(c,.51),-1,style)
   for(const s of [-1,1])n.box(q(1.29*s,-1.796),y+2.616,.123,.088,.423,iron,T.metal,u)
   const counter=q(0,-.986)
   m.box(counter,y-.156,3.68,1.074,.798,brown,T.wood,u)
   m.box(counter,y+.865,3.83,.108,.891,wood,T.wood,u,true)
-  m.panel(q(0,-1.392),u,y+.107,3.67,.731,old?0x812e21:c,old?T.wood:T.awning,9,1.15)
+  if(!medina)m.panel(q(0,-1.392),u,y+.107,3.67,.731,old?0x812e21:c,old?T.wood:T.awning,9,1.15)
   for(const t of [-1,1])n.box(q(t*1.571,.93),y-.12,.761,.826,.714,wood,T.wood,u)
   tile.obstacle(counter,u,3.74,.861,y,.98,id)
   tile.shadows.push([p,3.31,2.8,Math.atan2(u[1],u[0])])
-  display(tile,node,r,h,c)
+  if(!medina||!merchantGoods(tile,node,h))display(tile,node,r,h,c)
   tile.loot(id,counter,h,kind,name,null,{place:seller,fitting:'shelf',counter:true,court:true})
 }

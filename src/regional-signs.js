@@ -33,8 +33,14 @@ const trades={
   hairdresser:'理发店',jewelry:'珠宝店',deli:'熟食店',gift:'礼品店',supermarket:'超市',laundry:'洗衣店',
   pub:'小酒馆',bar:'酒吧',doctors:'诊所',dentist:'口腔诊所',fast_food:'快餐店',ice_cream:'冰淇淋店'
 }
+const arabicTrades={
+  retail:'متجر',commercial:'سوق',florist:'زهور',beauty:'صالون تجميل',optician:'نظارات',convenience:'بقالة',
+  butcher:'ملحمة',shoes:'أحذية',hairdresser:'حلاقة',jewelry:'مجوهرات',deli:'مأكولات',gift:'هدايا',supermarket:'سوبر ماركت',
+  laundry:'مغسلة',doctors:'عيادة',dentist:'طبيب أسنان',fast_food:'وجبات سريعة',ice_cream:'مثلجات',hardware:'عدد وأدوات'
+}
 const department=['日用百货','商贸中心','百货商店','生活超市','便民商店','百货批发']
 export function storeType(lang,type,seed=0){
+  if(lang==='ar'&&arabicTrades[type])return arabicTrades[type]
   if(lang==='zh'){
     if(trades[type])return trades[type]
     if(type==='retail'||type==='commercial')return department[(seed>>>6)%department.length]

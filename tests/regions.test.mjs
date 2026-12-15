@@ -10,7 +10,7 @@ import {cityRoof,raisedRoof,distantRoof} from '../src/city-roofs.js'
 import {localTenant,storeType} from '../src/regional-signs.js'
 import {planting} from '../src/planting.js'
 import {Batch,STRIDE,T} from '../src/mesh.js'
-import {cityAt,cityPlan,architecture,districts,massing} from '../src/regions.js'
+import {cityAt,cityPlan,architecture,districts,massing,medinaAt} from '../src/regions.js'
 import {dressWall,regionalWindow} from '../src/regional-trim.js'
 import {Land} from '../src/tiles.js'
 import {roofCorners} from '../src/chinese-roofs.js'
@@ -87,6 +87,30 @@ test('each district generates hundreds of distinct meshes, even with fixed floor
     t.diagnostic(family+' · '+far+' base, '+all+' close')
     assert.ok(far>=600&&all>=800,family)
   }
+})
+
+test('Arabic towns retain old quarters in uplands and keep tall city centres contemporary',()=>{
+  const mountain=town('p1/-706/268')
+  const city=cityAt(world,mountain.id,mountain.p)
+  assert.ok(city.mountain&&city.lang==='ar')
+  assert.equal(city.family,'court')
+  assert.ok(medinaAt(city,mountain.p))
+  const capital=town('p0/-228/62')
+  const towers=cityAt(world,capital.id,capital.p)
+  assert.equal(towers.lang,'ar')
+  assert.equal(towers.family,'glass')
+  assert.equal(medinaAt(towers,capital.p),false)
+  const axis=towers.key&1?[0,1]:[1,0]
+  const outer=add(capital.p,axis,capital.r*(towers.key&2?.74:-.74))
+  assert.ok(medinaAt(towers,outer))
+  assert.equal(medinaAt({...towers,lang:'tr'},outer),false)
+  const address={id:capital.id+'/block/lot4',tags:{building:'retail','building:levels':'3'}}
+  assert.ok(architecture(world,address,outer).medina)
+  assert.equal(architecture(world,address,capital.p).medina,undefined)
+  const highrise={...address,tags:{building:'office','building:levels':'16'}}
+  assert.equal(architecture(world,highrise,outer).medina,undefined)
+  assert.equal(storeType('ar','jewelry'),'مجوهرات')
+  assert.equal(storeType('ar','laundry'),'مغسلة')
 })
 
 test('Chinese towns use local joinery in every climate and share a plan across streaming boundaries',()=>{
@@ -187,6 +211,22 @@ function roofLot(family,building,levels){
   const f={p,tags,id:id+'/office/lot4'}
   return {f,c,a:architecture(world,f,c)}
 }
+
+test('old exchanges keep the same dome on the street and on the horizon',()=>{
+  const {f,c,a}=roofLot('court','commercial',4)
+  assert.ok(a.medina)
+  const style={...a,pattern:{...a.pattern,crown:2}}
+  const {accent}=cityRoof(f,c,style,4)
+  assert.equal(accent?.feature,'dome')
+  const tile={base:new Batch(c),near:new Batch(c)},far=[]
+  raisedRoof(tile,accent,25.5)
+  distantRoof(accent,25.5,c,(x,y,z)=>far.push([x,y,z])-1,[])
+  const near=new Set(),key=(x,y,z)=>[x,y,z].map(Math.fround).join(',')
+  const b=tile.base
+  for(let i=0;i<b.n*STRIDE;i+=STRIDE)near.add(key(b.data[i],b.data[i+1],b.data[i+2]))
+  assert.ok(far.length>100&&far.every(v=>near.has(key(...v))))
+  assert.ok(far.every(([x,y,z])=>Math.abs(x)<12&&Math.abs(z)<9&&y>=25.5))
+})
 
 test('riverside balustrades leave the bridges, paths and shop entrances clear in Futing',()=>{
   const p=[-15385752,4537695],land=new Land(world)

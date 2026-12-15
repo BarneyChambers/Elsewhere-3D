@@ -135,6 +135,35 @@ export function courtPlan(area,fs,seed){
   if(nodes.length<2&&room<13)return
   return {id,area,p,u,room,theme,nodes,kind}
 }
+// A gate crosses the free space between facing merchants. Both pier
+// footprints must leave room to get round them. Check the arch as well
+// so a street, a tree or a utility line never passes through the vault.
+export function gateSites(plan,fs){
+  const {nodes,p,u,area}=plan
+  const stalls=nodes.filter(o=>o.type==='stall')
+  const gates=[]
+  if(stalls.length<3)return gates
+  const radius=freeSpace(area,fs),q=basis(p,u)
+  for(const end of [-1,1]){
+    const far=Math.max(...stalls.map(o=>dot(u,sub(o.p,p))*end))
+    if(far<5)continue
+    for(let x=far+5.25;x>=8.5;x-=1.25){
+      const centre=q(x*end,0)
+      const free=[-3.41,0,3.41].every(z=>{
+        const a=q(x*end,z),space=z?1.86:2.39
+        return radius(a,space+.01,space)>=space&&nodes.every(n=>dist2(a,n.p)>(n.r+space+1.04)**2)
+      })
+      if(!free)continue
+      const flanks=[-1,1].filter(side=>{
+        const a=q(x*end,side*5.686)
+        return radius(a,2.05,2.04)>=2.04&&nodes.every(n=>dist2(a,n.p)>(n.r+3.08)**2)
+      })
+      gates.push({p:centre,u:normal(u),end,flanks,id:plan.id+'/gate/'+end})
+      break
+    }
+  }
+  return gates
+}
 export function courtyards(fs,region,seed,box){
   const plans=region.courts??=new Map(),result=[]
   for(const f of fs){
