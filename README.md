@@ -188,6 +188,8 @@ The workshop draws from the boot before your pack. Restore a dented car with scr
 
 Commercial cars and some wrecks carry painted advertisements. A Northline van might carry mail, a Starling estate might have a telephoto lens, and a Daybreak truck carries produce. Stop and press **O** to open a drivable vehicle’s boot. Search a wreck on foot. Visiting a shop unlocks its colours and artwork at any workshop. You can also keep a vehicle’s original sign when you repaint it. Resprays leave its cargo alone.
 
+Each model has its own [engine sound](docs/Audio.md#road-test). Lift off at high revs, dip into reverse, or switch to the cabin to hear how the sound changes. Music, weather and action levels are separate under Settings.
+
 The wheels carry different loads when cornering, braking and climbing. Braking across the verge can pull you toward the grippier side. The steering angles and wheel speeds vary inside and outside a bend. Mud and snow collect separately on each side. Rain rinses the body, warm weather thaws ice and **Wash bodywork** at a workshop clears both for free.
 
 From the driver's seat you can turn your head with the mouse or arrow keys. Release to look forward again. Each cabin has live instruments. Their mirrors share one wide rear view updated at a lower frame rate. Rain and snow drive the wipers. Headlights cast shadows on medium and high settings. The indicators cancel when you straighten up, and a hard crash starts twelve seconds of hazard lights.

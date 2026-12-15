@@ -7,12 +7,13 @@ import {pathToFileURL} from 'node:url'
 import {Sound} from '../../src/audio.js'
 import {mixDefaults} from '../../src/audio-mixer.js'
 import {setWeather,lightning} from '../../src/climate.js'
-import {world} from '../../tests/fixture.mjs'
+import {world,flat,input} from '../../tests/fixture.mjs'
 import {infected,MAX_INFECTED} from '../../src/horde.js'
 
 const {OfflineAudioContext}=await import(pathToFileURL(createRequire(resolve('package.json')).resolve('node-web-audio-api')))
 globalThis.OfflineAudioContext=OfflineAudioContext
-const rate=48000,seconds=36
+const motors=process.argv.includes('--cars')
+const rate=48000,seconds=36,hz=motors?50:25
 const output=new OfflineAudioContext(2,rate*seconds,rate)
 const clock=new Proxy(output,{get(obj,key){
   // Offline contexts pause processing between scheduled updates. The
@@ -25,9 +26,12 @@ let seed=8814
 const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
 const data=name=>readFileSync(new URL('../../assets/audio/'+name,import.meta.url))
 const assets={index:JSON.parse(data('index.json')),action:data('action.mp3').toString('base64'),place:data('place.mp3').toString('base64')}
-const settings={...mixDefaults,volume:1,music:true,mute:false}
+Object.assign(assets.index.cues,JSON.parse(data('engines.json')))
+assets.engines=data('engines.mp3').toString('base64')
+const settings={...mixDefaults,volume:1,music:!motors,mute:false}
 const sound=new Sound(settings,random)
 await sound.attach(clock,assets)
+await sound.mixer.prepareEngine()
 if(sound.mixer.missing.size)throw Error('Audio bank unavailable')
 const g=world({mode:'explore',testKit:false})
 g.readyAtSpawn()
@@ -97,7 +101,39 @@ Object.assign(actors,{
 })
 
 let peakVoices=0,peakLoops=0,prev=-1
+// A/B listening test using the actual powertrain. Exercise four cars on
+// the same road with identical controls, first in chase, then in the cab.
+let lane,section=-1
+function audition(t){
+  const next=Math.floor(t/9),at=t%9
+  if(section!==next){
+    section=next
+    const model=[4,2,5,9][section],id='road'+model
+    lane=world({mode:'explore',testKit:false})
+    for(let i=-1;i<=1;i++)for(let j=1;j>=-4;j--)if(i||j)lane.integrate(flat(i,j))
+    setWeather(lane,{minute:558,sky:'Clear'})
+    lane.driving=id
+    lane.vehicles[id]={id,model,p:[0,0],u:[0,-1],v:0,y:0,yaw:0,hp:100,fuel:96}
+    lane.cockpit=section>=2
+    lane.reindex()
+    lane.sound=(...args)=>emitCar(lane,...args)
+  }
+  lane.time=t;lane.tick++
+  if(at<8.35){
+    lane.motor({...input,w:at>1.46&&at<5.32,s:at>5.93&&lane.vehicles[lane.driving].v>.42,d:at>5.81&&at<6.47,
+      jump:at>6.02&&at<6.42||at>6.5&&lane.vehicles[lane.driving].v<=.42},1/hz)
+    if(at>5.515&&at<5.535)console.log('Model',lane.vehicles[lane.driving].model,'reached',Math.round(lane.speed*3.6),'km/h')
+  }
+  // Lower the fader before changing cars, never cut a loop mid-period.
+  settings.volume=clampFade(Math.min(at/.09,(9-at)/.61))
+  sound.volume()
+  sound.update(lane,true)
+  peakVoices=Math.max(peakVoices,sound.mixer.voices.size)
+  peakLoops=Math.max(peakLoops,sound.mixer.loops.size)
+}
+function emitCar(game,name,p,amp,y,source){sound.play(name,game,p,amp,y,source)}
 function frame(t){
+  if(motors)return audition(t)
   const intro=t<.923
   // Start the in-game clock early enough to hear the seeded bolt at 10 s.
   g.time=t+strike-10
@@ -144,8 +180,8 @@ for(let i=10;i<42;i+=.015){
 if(!strike)throw Error('No weather cue')
 frame(0)
 const tasks=[]
-for(let i=1;i<seconds*25;i++){
-  tasks.push(output.suspend(i/25).then(()=>{frame(output.currentTime);return output.resume()}))
+for(let i=1;i<seconds*hz;i++){
+  tasks.push(output.suspend(i/hz).then(()=>{frame(output.currentTime);return output.resume()}))
 }
 const audio=await output.startRendering()
 await Promise.all(tasks)

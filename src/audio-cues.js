@@ -117,11 +117,17 @@ const flooring=room=>room?.store||room?.hall==='gallery'?'pave':'floor'
 
 // Prioritise feedback from the player's feet and hands over a nearby
 // companion using the same surface, including in first-person view.
+const starter=[1,1.056,.826,.94,.913,1.225,.91,.856,.88,1.173]
 export function planCue(event,g,relative,amplitude,random=Math.random,actor){
   if(!Object.hasOwn(cues,event))return null
   if(event==='splash'&&g?.swimming)event='swim'
   const [base,level,priority,spacing,rate,variation]=cues[event]
   let family=base,speed=rate,levelScale=amplitude
+  if(event==='engineStart'||event==='engineStop'){
+    const car=g?.vehicles?.[g.driving]
+    speed*=(starter[car?.model]||1)*(car?.hp<34?.887:1)
+    levelScale*=.74
+  }
   if(event==='pack'&&actor?.container)family=handling(actor)||family
   if(event==='take'&&actor?.item)family=handling(actor)||family
   const contact=contactEvents.has(event),localFoot=contact&&!actor&&relative.distance<.94

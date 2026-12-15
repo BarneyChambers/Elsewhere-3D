@@ -1,3 +1,4 @@
+import {revs} from './engine-sound.js'
 import {worstTyre} from './tyre-condition.js'
 import {clamp} from './geo.js'
 import {sampleAtmosphere} from './climate.js'
@@ -18,7 +19,7 @@ export class Sound{
   reset(){
     this.tapes?.stop()
     this.cool.clear();this.timers={};this.shore=null;this.fire=null
-    this.car=null;this.motorSpeed=0;this.sliding=false;this.last=undefined
+    this.car=null;this.throttle=null;this.lastDrive=undefined;this.motorSpeed=0;this.sliding=false;this.last=undefined
     this.tension=0;this.side=false;this.crowd=null;this.motif=0;this.reel=null
     this.lastBolt=null;this.lure=null;this.field=new Field(this)
   }
@@ -176,7 +177,13 @@ export class Sound{
       for(const v of m.voices)if(v.channel!=='interface')m.stop(v,.143)
       this.game=g;this.reset()
     }
-    if(playing===this.playing&&this.last!=null&&t-this.last<.095)return
+    if(playing===this.playing&&this.last!=null&&t-this.last<.095){
+      // Follow a clutch cut without running the weather and AI audio
+      // directors at the same rate. The regular frame still retires loops.
+      if(playing&&g?.driving&&this.lastDrive!=null&&t-this.lastDrive>=.029)
+        this.vehicle(g,t,t-this.lastDrive)
+      return
+    }
     const dt=clamp(t-(this.last??t),.025,.33)
     if(this.playing&&!playing){
       // Fade the simulated world promptly but let a just-triggered menu
@@ -189,7 +196,7 @@ export class Sound{
       m.move(g)
       const air=sampleAtmosphere(g)
       this.threat(g,t,dt)
-      this.vehicle(g,t,dt)
+      this.vehicle(g,t,this.lastDrive==null?dt:clamp(t-this.lastDrive,.003,.33))
       this.environment(g,t,air)
       this.survivor(g,t)
       this.infected(g,t)
@@ -248,6 +255,7 @@ export class Sound{
     }
   }
   vehicle(g,t,dt){
+    this.lastDrive=t
     const m=this.mixer,v=g.vehicles[g.driving]
     const mix=drivingMix(v,((v?.v||0)-this.motorSpeed)/dt)
     this.motorSpeed=v?.v||0
@@ -257,17 +265,16 @@ export class Sound{
         this.startTime=t;this.car=v.id
       }
       const warm=clamp((t-this.startTime-.58)*1.54+mix.speed*.227)
-      m.loop('motor','motor',mix.motor*warm,mix.rate,mix.cutoff,0,'effects',0,.064)
-      m.loop('drive','drive',mix.drive*warm,mix.highRate,mix.cutoff*1.56,0,'effects',0,.065)
+      revs(this,g,v,mix,warm,t)
     }else if(this.car){
       this.play('engineStop',g)
-      this.car=null;this.sliding=false
+      this.car=null;this.throttle=null;this.sliding=false
     }
     if(mix){
       const wet=g.wet||0
-      if(mix.road>.008)m.loop('road',mix.family,mix.road*(1+.28*wet),mix.roadRate,
-        mix.roadCut+wet*1750,mix.pan*.36,'effects',0,.102)
-      m.loop('rubber','rubber',mix.squeal,.812+.228*mix.slide+.194*clamp(mix.speed/28),
+      if(mix.road>.008)m.loop('road',mix.family,mix.road*(1+.28*wet)*(g.cockpit?.77:1),mix.roadRate,
+        (mix.roadCut+wet*1750)*(g.cockpit?.58:1),mix.pan*.36,'effects',0,.102)
+      m.loop('rubber','rubber',mix.squeal*(g.cockpit?.78:1),.812+.228*mix.slide+.194*clamp(mix.speed/28),
         2150+mix.slide*2040,mix.pan,'effects',0,.042)
       if(mix.skid&&!this.sliding)this.play('skid',g,null,.369*mix.slide)
       this.sliding=mix.skid

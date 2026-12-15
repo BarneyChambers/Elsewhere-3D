@@ -51,7 +51,8 @@ export async function compile(){
     .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/gear/'+n)))]))
   const scenery=pack(readFileSync(resolve(root,'assets/scenery.glb')))
   const audio={index:JSON.parse(read('assets/audio/index.json')),action:file('assets/audio/action.mp3'),place:file('assets/audio/place.mp3'),
-    tapes:Array.from({length:9},(_,i)=>file('assets/audio/tapes/'+i+'.mp3'))}
+    engines:file('assets/audio/engines.mp3'),tapes:Array.from({length:9},(_,i)=>file('assets/audio/tapes/'+i+'.mp3'))}
+  Object.assign(audio.index.cues,JSON.parse(read('assets/audio/engines.json')))
   const data='window.GAME_FILES='+JSON.stringify({images,rigs,cars,gear,scenery,audio,worker:pack(worker),atlas:pack(atlas)})+';'
   const html=read('src/shell.html')
     .replace('/*STYLE*/',()=>css).replace('/*GAME*/',()=>data+game.replaceAll('</script','<\\/script'))

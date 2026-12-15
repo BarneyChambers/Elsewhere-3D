@@ -412,3 +412,94 @@ test('the item and fixture metadata stays centred and does not masquerade as a m
   g.camYaw=.528;s.mixer.move(g)
   assert(audible.every(v=>v.pan.pan.value===0))
 })
+
+const performanceCues=JSON.parse(asset('engines.json'))
+const performanceBanks={...banks,index:{...index,cues:{...index.cues,...performanceCues}},engines:'YQ=='}
+test('ten engines have independent idle, exhaust and intake loops in one guarded optional bank',()=>{
+  const offsets=new Set()
+  const raw=asset('engines.mp3')
+  assert.equal(raw.subarray(0,3).toString(),'ID3')
+  assert.ok(raw.length>0&&raw.length<1250000)
+  for(const key of ['idle','exhaust','intake']){
+    const rows=performanceCues[key]
+    assert.equal(rows.length,10)
+    for(const [name,offset,length] of rows){
+      assert.equal(name,'engines')
+      assert.equal(length,index.rate*2)
+      offsets.add(offset)
+    }
+  }
+  assert.equal(offsets.size,30)
+  const all=Object.values(performanceCues).flat().sort((a,b)=>a[1]-b[1])
+  let end=index.marker
+  for(const [,offset,length] of all){
+    assert.ok(offset-end>=.04*index.rate)
+    assert.ok(length>0)
+    end=offset+length
+  }
+  assert.ok(end/index.rate<80)
+})
+
+test('the engine bank decodes once, changes sample on car swap and tracks a shift between scene ticks',async()=>{
+  const ctx=audioContext(),s=new Sound(fakeSettings(),random)
+  await s.attach(ctx,performanceBanks)
+  assert.equal(s.mixer.banks.has('engines'),false)
+  const g=world(),v={id:'coupe',model:4,hp:100,fuel:93,v:22,rpm:5400,gear:3,load:1}
+  g.vehicles.coupe=v;g.driving='coupe'
+  const tick=t=>{ctx.currentTime=t;s.update(g,true)}
+  tick(0)
+  const promise=s.mixer.engines
+  assert.ok(promise)
+  assert.equal(s.mixer.prepareEngine(),promise)
+  await promise
+  assert.ok(s.mixer.banks.has('engines'))
+  tick(.21)
+  const loops=s.mixer.loops
+  const drive=loops.get('drive'),intake=loops.get('throat')
+  assert.equal(drive.plan.family,'exhaust')
+  assert.equal(drive.plan.index,4)
+  assert.equal(drive.source.playbackRate.value,intake.source.playbackRate.value)
+  assert.ok(loops.get('air'))
+  const rpm=drive.source.playbackRate.value
+  const open=intake.gain.gain.value
+  v.shift=.1;v.rpm=4100
+  tick(.244)
+  assert.equal(s.last,.21)
+  assert.ok(drive.source.playbackRate.value<rpm)
+  assert.ok(intake.gain.gain.value<open)
+  const pops=()=>[...s.mixer.voices].filter(v=>v.plan.family==='overrun').length
+  assert.equal(pops(),1)
+  tick(.29);tick(.344);assert.equal(pops(),1)
+  v.shift=0;v.rpm=4800;v.load=1;tick(.47)
+  const outside=drive.filter.frequency.value
+  g.cockpit=true;tick(.61)
+  assert.ok(drive.filter.frequency.value<outside*.8)
+  g.vehicles.hatch={...v,id:'hatch',model:9};g.driving='hatch';tick(.74)
+  assert.equal(loops.get('drive').plan.index,9)
+  assert.notEqual(loops.get('drive'),drive)
+  Object.assign(g.vehicles.hatch,{gear:-1,v:-4.4,chains:true})
+  tick(.93)
+  assert.equal(loops.get('links').plan.family,'chainRoll')
+  assert.equal(loops.get('transmission').plan.family,'whine')
+  g.driving=null;tick(1.1)
+  for(const key of ['motor','drive','throat','air','links','transmission'])assert.equal(loops.has(key),false,key)
+  assert.ok(loops.size<=loopLimit)
+})
+
+test('an unsupported powertrain bank keeps the original engine mix and does not retry each frame',async()=>{
+  const ctx=audioContext(),s=new Sound(fakeSettings(),random)
+  await s.attach(ctx,performanceBanks)
+  let count=0
+  ctx.decodeAudioData=async()=>{count++;throw Error('unavailable')}
+  const g=world()
+  g.vehicles.old={id:'old',model:0,hp:100,fuel:12,v:17,rpm:4190,gear:2}
+  g.driving='old'
+  s.update(g,true)
+  await s.mixer.engines
+  for(let i=1;i<12;i++){
+    ctx.currentTime=i*.137;s.update(g,true)
+    assert.equal(s.mixer.loops.get('drive').plan.family,'drive')
+  }
+  assert.equal(count,1)
+  assert.ok(s.mixer.missing.has('engines'))
+})

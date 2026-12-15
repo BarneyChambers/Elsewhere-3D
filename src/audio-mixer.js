@@ -100,7 +100,12 @@ export class Mixer{
     if(globalThis.OfflineAudioContext&&ctx.sampleRate>assets.index.rate){
       try{decoder=new OfflineAudioContext(1,1,assets.index.rate)}catch{}
     }
+    this.decoder=decoder
     this.ready=Promise.all(['action','place'].map(id=>this.load(id,decoder)))
+  }
+  prepareEngine(){
+    if(this.assets.engines&&!this.disposed)this.engines??=this.load('engines',this.decoder)
+    return this.engines
   }
   async load(id,decoder){
     const {ctx,assets}=this
@@ -244,12 +249,12 @@ export class Mixer{
     let v=this.loops.get(key)
     // Swapping road surfaces and leaving a river for the open sea change
     // the underlying recording. Release the old sound through the crossfade.
-    if(v&&v.plan.family!==family){this.stop(v,.167);v=null}
+    if(v&&(v.plan.family!==family||v.plan.index!==index)){this.stop(v,.167);v=null}
     if(!v){
       if(this.loops.size>=loopLimit||!this.live||this.settings.mute)return
       const sample=this.pick(family,index)
       if(!sample)return
-      v=this.voice({family,channel,rate,gain:amount},sample,{...centre,pan,cutoff},null,key)
+      v=this.voice({family,index,channel,rate,gain:amount},sample,{...centre,pan,cutoff},null,key)
     }
     const t=this.ctx.currentTime
     v.stamp=this.cycle

@@ -26,6 +26,7 @@ def measure(path):
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('wav', type=Path)
 parser.add_argument('mp3', type=Path)
+parser.add_argument('--cars',action='store_true')
 args = parser.parse_args()
 if args.mp3.suffix.lower() != '.mp3':
     parser.error('Output must be an MP3 file')
@@ -33,7 +34,7 @@ measure(args.wav)
 subprocess.run([
     imageio_ffmpeg.get_ffmpeg_exe(), '-v', 'error', '-y', '-i', str(args.wav),
     '-codec:a', 'libmp3lame', '-b:a', '192k',
-    '-metadata', 'title=Elsewhere 3D - Audio Tour', '-metadata', 'artist=Elsewhere 3D',
+    '-metadata', 'title=Elsewhere 3D - '+('Road Test' if args.cars else 'Audio Tour'), '-metadata', 'artist=Elsewhere 3D',
     '-metadata', 'comment=Scripted tour rendered by the game audio engine. This is a listening demo.',
     str(args.mp3),
 ], check=True)
