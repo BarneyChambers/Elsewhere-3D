@@ -182,7 +182,7 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 
 | Input | Action |
 | --- | --- |
-| WASD, mouse or arrow keys | Move and look around. Drag to look when pointer lock is unavailable. |
+| WASD, mouse or arrow keys | Move and look around. Turn off **Settings → Capture mouse** to drag instead. Switching windows releases the cursor. |
 | Shift, Z, C | Sprint, slow walk, toggle crouch. Hold Shift while crouched to sprint low. You spend stamina and make more noise than a crouch walk. |
 | Space, double-tap a direction | Jump, vault a fence, climb a parked vehicle or dodge |
 | Right mouse or Y, V | Tap to toggle first person with a ranged item, hold for shoulder view or guard with empty hands, V changes shoulders |

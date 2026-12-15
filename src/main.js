@@ -6,6 +6,7 @@ import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
 import {DriverInput} from './drive-input.js'
 import {FlightYoke} from './air-input.js'
+import {GamePointer} from './game-pointer.js'
 import {drawFlightStick} from './aircraft-hud.js'
 import {aircraftKey,movedPlanes} from './aircraft.js'
 import {campSource} from './caravan.js'
@@ -47,7 +48,7 @@ import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from '.
 import {benchmarkCamera,takeCamera} from './benchmark-camera.js'
 import {partnerRig,speak} from './company.js'
 import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
-const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,flightMouse:1,hints:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
+const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {Records,runId,saveKey,summary} from './saves.js'
 const optionKey='elsewhere-3d.options'
@@ -69,6 +70,8 @@ document.documentElement.style.setProperty('--murals','url("'+GAME_FILES.images.
 class App{
   constructor(){
     this.wheel=new DriverInput()
+    this.pointer=new GamePointer(canvas)
+    this.dragOnly=new URLSearchParams(location.search).get('capture')==='off'
     this.settings={...defaults,...read(optionKey,{})}
     this.saved=read(saveKey,null)
     if(this.saved?.format!==gameFormat)this.saved=null
@@ -77,7 +80,7 @@ class App{
     this.panelId='';this.game=null;this.playing=false;this.loading=false
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
     this.input=input();this.keys=new Set();this.testKit=true;this.siege=false;this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
-    this.metrics={fps:0};this.last=0;this.frames=0;this.elapsed=0;this.prev=0;this.frame=0;this.lockTime=0
+    this.metrics={fps:0};this.last=0;this.frames=0;this.elapsed=0;this.prev=0;this.frame=0
     this.fitting=new Fitting()
     this.events();this.home()
     requestAnimationFrame(t=>this.loop(t))
@@ -437,19 +440,20 @@ class App{
     releaseFocus(this.game)
     this.last=performance.now()
     $('hud').hidden=false;$('panel').hidden=true;$('home').hidden=true
+    // Loading can finish in the background. Never focus a canvas or
+    // restart a survival run while the player is in another window.
+    if(!this.pointer.foreground){
+      if(!this.game.benchmark)this.show('pause')
+      return
+    }
     if(lock)this.lock()
     canvas.focus({preventScroll:true})
   }
   release(){
-    if(document.pointerLockElement===canvas)document.exitPointerLock()
+    this.pointer.release()
   }
   lock(){
-    if(document.pointerLockElement===canvas)return
-    try{
-      this.lockTime=performance.now()
-      const p=canvas.requestPointerLock?.()
-      p?.catch(()=>{})
-    }catch{}
+    if(!this.dragOnly&&this.settings.captureMouse)this.pointer.request()
   }
   error(e){
     if(this.loading)this.endSurvey()
@@ -730,19 +734,25 @@ class App{
     document.addEventListener('fullscreenchange',()=>mainMenu(this.saved,this.settings))
     document.addEventListener('visibilitychange',()=>{
       this.audio.active(!document.hidden)
-      if(document.hidden&&this.playing&&!this.game.benchmark)this.show('pause')
+      if(document.hidden){
+        this.release()
+        if(this.playing&&!this.game.benchmark)this.show('pause')
+      }
     })
     document.addEventListener('pointerlockchange',()=>{
       // Continue a held press as soon as capture succeeds. In drag mode the
       // existing mouse-up threshold still separates a tap from a camera pan.
-      if(this.playing&&document.pointerLockElement===canvas&&this.input.maybeTap&&this.dragDistance<6){
+      const accepted=this.pointer.accept()
+      if(this.playing&&accepted&&this.input.maybeTap&&this.dragDistance<6){
         this.input.primary=this.input.tap=true
         this.input.maybeTap=false
       }
-      if(!document.pointerLockElement&&this.playing&&performance.now()-this.lockTime>380&&!this.game.benchmark)this.show('pause')
+      if(!document.pointerLockElement&&this.playing&&performance.now()-this.pointer.requestedAt>380&&!this.game.benchmark)this.show('pause')
     })
     addEventListener('pagehide',()=>{this.audio.active(false);this.save()})
     addEventListener('blur',()=>{
+      this.release()
+      if(this.playing&&!this.game.benchmark)this.show('pause')
       this.audio.active(false)
       this.keys.clear();this.input=input();this.wheel.reset();this.dragging=false
       if(this.game){releaseFocus(this.game);this.game.melee.queue=null}
@@ -959,7 +969,7 @@ class App{
     canvas.onmousedown=e=>{
       if(!this.playing)return
       this.audio.unlock()
-      const locked=document.pointerLockElement===canvas
+      const locked=this.pointer.locked
       if(!locked){this.lock();this.dragging=true;this.dragDistance=0}
       if(this.game.pilot){
         if(e.button===2)this.input.yoke.look=true
