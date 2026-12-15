@@ -6,20 +6,20 @@ import {add,dist2,random,SIZE,tile,tileKey} from '../src/geo.js'
 
 const tiles=Array.from({length:9},(_,i)=>[i,-14])
 
-test('sector priority keeps stable distance ties and the pilot and driver look-ahead',()=>{
+test('sector priority keeps stable ties and looks ahead in flight, on roads and aboard the shuttle',()=>{
   const rng=random(942)
   for(let n=0;n<1024;n++){
     const p=n%4?[rng()*2e7-1e7,rng()*2e7-1e7]:[(n%7-3)*SIZE+64,64]
     const i=tile(p[0]),j=tile(p[1]),sectors=new Map(),slots=[]
     const g={p,space:{sectors},speed:n%3?rng()*333:0,velocity:[rng()*224-112,rng()*224-112]}
-    g[['flight','driving','pilot','walking'][n%4]]=true
+    g[['flight','driving','pilot','walking','trainTrip'][n%5]]=true
     for(let x=i-2;x<=i+2;x++)for(let z=j-2;z<=j+2;z++){
       slots.push([x,z])
       if(n%19===0||rng()<.74)sectors.set(tileKey(x,z),true)
     }
     const score=([x,z],q)=>dist2([x*SIZE,z*SIZE],q)
     slots.sort((a,b)=>score(a,p)-score(b,p))
-    if((g.flight||g.driving||g.pilot)&&g.speed){
+    if((g.flight||g.driving||g.pilot||g.trainTrip)&&g.speed){
       const next=add(p,g.velocity,Math.min(.78,185/g.speed))
       const cost=t=>t[0]===i&&t[1]===j?-1:score(t,next)*.53+score(t,p)*.47
       slots.sort((a,b)=>cost(a)-cost(b))
