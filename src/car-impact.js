@@ -164,6 +164,7 @@ export function resetCar(v){
   if(v.signal!==2)v.signal=0
   v.sweep=0
   v.brake=v.handbrake=v.airborne=false
+  v.burnout=v.burnAxles=0
   v.u=facing(v.yaw)
   delete v.frontLoad;delete v.sideLoad;delete v.supported;delete v.lastGround
   delete v.springY;delete v.ride;delete v.pitch;delete v.bank;delete v.flex

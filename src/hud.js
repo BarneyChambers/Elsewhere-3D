@@ -106,7 +106,7 @@ function instruments(g){
   const v=g.vehicles[g.driving]
   const shift=!v.tumble&&shiftHint(v)
   const gear=v.gear===-1?'R':v.manual?'M'+v.manual:v.gear||'N'
-  const state=v.tumble?(v.tumble.rest?'Overturned':v.tumble.recover!=null?'Righting':'Rolling'):!v.hp?'Disabled':!v.fuel?'Empty':v.airborne?'Air':v.handbrake?'Handbrake':v.brake?'Braking':v.slip>.51?'Sliding':v.surface||'Parked'
+  const state=v.tumble?(v.tumble.rest?'Overturned':v.tumble.recover!=null?'Righting':'Rolling'):!v.hp?'Disabled':!v.fuel?'Empty':v.airborne?'Air':v.burnout?'Burnout':v.handbrake?'Handbrake':v.brake?'Braking':v.slip>.51?'Sliding':v.surface||'Parked'
   const gauge=(id,name,value)=>`<span class="gauge ${value<20?'alert':''}" aria-label="${name} ${pct(value)}%">${icon(id,16)}${pct(value)}%</span>`
   return `<div class="dash${g.cockpit&&!v.tumble&&!g.rearView?' inCab':''}">
     <strong>${Math.round(g.speed*3.6)}</strong><small>km/h</small><b class="${shift?'change':''}">${gear}</b>
@@ -119,12 +119,13 @@ function helpKeys(g){
     if(g.vehicles[g.driving]?.tumble)return '<div>Map <kbd>M</kbd></div><div>Horn <kbd>Q</kbd></div>'
     const unhitch=g.vehicles[g.driving]?.tow?'<div>Detach trailer <kbd>Backspace</kbd></div>':''
     const manual=g.vehicles[g.driving]?.manual
-    if(g.padHints)return '<div>Drive / Brake <kbd>RT LT</kbd></div><div>Handbrake <kbd>A</kbd></div><div>Creep <kbd>B</kbd></div><div>'+(manual?'Auto':'Manual')+' <kbd>X</kbd></div><div>Shift <kbd>LB RB</kbd></div><div>View <kbd>Y</kbd></div><div>Look back <kbd>RS</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
+    if(g.padHints)return '<div>Drive / Brake <kbd>RT LT</kbd></div><div>Handbrake <kbd>A</kbd></div><div>Burnout <kbd>RT + LT</kbd></div><div>Creep <kbd>B</kbd></div><div>'+(manual?'Auto':'Manual')+' <kbd>X</kbd></div><div>Shift <kbd>LB RB</kbd></div><div>View <kbd>Y</kbd></div><div>Look back <kbd>RS</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
     const mode=manual?'<div>Shift <kbd>Scroll</kbd></div><div>Auto <kbd>X</kbd></div>':g.speed<2?'<div>Manual <kbd>X</kbd></div>':''
     const keys=g.cockpit?'<div>Chase camera <kbd>V</kbd></div>':'<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake / reverse <kbd>S</kbd></div><div>Handbrake <kbd>Space</kbd></div><div>Driver view <kbd>V</kbd></div>'
     const log=g.speed<.35?'<div>Motor book <kbd>Shift V</kbd></div>':''
     const load=g.speed<.35&&(g.telemetryKnown||g.mode==='explore')?'<div>Wheel loads <kbd>Shift P</kbd></div>':''
-    return keys+mode+log+load+'<div>Tapes <kbd>Shift J</kbd></div><div>Look back <kbd>C</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
+    const burn=g.speed<2.8&&!g.cockpit?'<div>Burnout <kbd>W + S</kbd></div>':''
+    return keys+burn+mode+log+load+'<div>Tapes <kbd>Shift J</kbd></div><div>Look back <kbd>C</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
   }
   if(g.equip.gun)return '<div>'+(g.firstPerson?'Leave view':'First person')+' <kbd>Tap RMB</kbd></div><div>Shoulder <kbd>Hold RMB</kbd></div><div>Hands <kbd>X</kbd></div>'
   if(!g.equip.gun&&(g.equip.blade||g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){

@@ -195,6 +195,7 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | E, O in a car | Enter or get out, open the boot when stopped |
 | W, S, A/D, Z in a car | Accelerate, brake into reverse, steer, creep |
 | Space in a car | Hold the handbrake to stop, or tap during a turn for a slide |
+| W + S or W + Space | Hold at low speed for a burnout. Release S or Space to launch. On a gamepad, hold both triggers or RT + A. |
 | X in a car | Switch between automatic and manual |
 | [ and ] in a car | Shift down or up. In manual you can also scroll |
 | C, F, Q in a car | Hold to look back, toggle headlights, sound the horn |

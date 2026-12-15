@@ -13,9 +13,10 @@ export function padValues(pad){
   const {buttons:b,axes:a}=pad
   let held=0
   for(const i of [0,1,2,3,4,5,9,10,11,12,13,14,15])if(b[i]?.pressed)held|=1<<i
-  const gas=trigger(b[7])-trigger(b[6]),steer=stick(a[0]),yaw=stick(a[2]),pitch=stick(a[3])
+  const rt=trigger(b[7]),lt=trigger(b[6]),opposed=rt>.5&&lt>.5
+  const gas=opposed?rt:rt-lt,steer=stick(a[0]),yaw=stick(a[2]),pitch=stick(a[3])
   const used=!!(held||active(gas)||active(steer)||active(yaw)||active(pitch))
-  return {held,gas,steer,yaw,pitch,used}
+  return {held,gas,opposed,steer,yaw,pitch,used}
 }
 export class DriverInput{
   constructor(){this.reset()}
@@ -73,7 +74,8 @@ export class DriverInput{
   }
 }
 export function driveControls(i){
-  return {gas:i.w||i.s?+!!i.w-+!!i.s:i.pad?.gas||0,
+  const keyboard=i.w||i.s
+  return {gas:keyboard?(i.w?1:-1):i.pad?.gas||0,opposed:keyboard?!!(i.w&&i.s):!!i.pad?.opposed,
     steer:i.d||i.a?+!!i.d-+!!i.a:i.pad?.steer||0,
     lock:!!(i.jump||i.pad?.lock),slow:!!(i.slow||i.pad?.slow)}
 }

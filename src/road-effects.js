@@ -1,6 +1,7 @@
 import {BufferGeometry,BufferAttribute,DoubleSide,DynamicDrawUsage,Mesh,Points,ShaderMaterial} from 'three'
 import {add,normal,dist,dist2,random,clamp,facing,mix,turn} from './geo.js'
 import {vehicleFit} from './vehicle-surface.js'
+import {wheelSteer} from './tyres.js'
 import {pressure} from './loose-props.js'
 import {roadContact} from './road-grip.js'
 
@@ -129,6 +130,7 @@ export class RoadEffects{
     this.scene=scene;this.time=-1;this.last=null;this.event=null
     this.marks=[];this.drops=[]
     this.wheels=[null,null,null,null]
+    this.burning=null;this.scuffs=[null,null,null,null]
     this.r=random(72157);this.idle=-1;this.smoke=-1;this.throwAt=[0,0,0,0]
   }
   puff(g,p,y,speed,lift,life,size,color,opacity,shape=0){
@@ -191,6 +193,44 @@ export class RoadEffects{
       this.puff(g,p,y,q,r(.51,3.13),r(.203,.548),r(.006,.024),hue,.89,rough&&!snow?2:1)
     }
   }
+  burnout(g,v,fit,side,wind,quality){
+    const r=this.r,sp=g.space,intensity=v.burnout
+    const wet=clamp(((g.wet||0)-.19)*1.49)
+    if(this.burning!==v){this.scuffs.fill(null);this.burning=v}
+    for(let i=0;i<4;i++){
+      if(!(v.burnAxles&(1<<(i>>1)))||g.time<this.throwAt[i]||!v.supported[i])continue
+      const sign=i%2?1:-1
+      const p=add(add(v.p,v.u,fit.axle[i>>1]),side,sign*(fit.z-.11))
+      if(!sp.get(p))continue
+      const y=sp.height(p),surface=roadContact(sp,p,g.packSnow>.48,wet>.78).name
+      const angle=i<2?0:wheelSteer(v.wheelAngle,fit,sign)
+      const along=facing(v.yaw+angle),across=normal(along)
+      // Refresh a single short contact patch until the car moves.
+      const mark=this.scuffs[i]
+      if(!mark||dist2(mark.a.p,p)>.23**2){
+        const end=x=>{
+          const at=add(p,along,x)
+          const edge=z=>{
+            const q=add(at,across,z*.145)
+            return [q[0],(sp.get(q)?sp.height(q):y)+.017,q[1],z,x]
+          }
+          return {p:at,left:edge(-1),right:edge(1),ink:.79-.34*wet}
+        }
+        this.scuffs[i]={a:end(-.163),b:end(.163),t:g.time,span:wet>.5?15:45,
+          kind:surface==='asphalt'?0:surface==='snow'?2:1}
+        this.marks.push(this.scuffs[i])
+        if(this.marks.length>strokes)this.marks.shift()
+      }else mark.t=g.time
+      this.throwAt[i]=g.time+(.092-.014*quality)*(.76+.77*(1-intensity))
+      const speed=add(add(add([0,0],wind,.23),along,r(-2.47,-.51)),across,sign*r(.22,1.45))
+      const color=wake[surface]||(wet>.32?water:exhaust)
+      this.puff(g,p,y+.117,speed,r(.61,1.54),r(.85,1.56),r(.55,1.12),color,intensity*.81)
+      if(wake[surface]||wet>.32){
+        for(let j=0;j<quality+1;j++)this.puff(g,p,y+.109,add(speed,along,r(-3,-.66)),
+          r(.74,3.57),r(.29,.59),r(.013,.032),color,.95,wake[surface]?2:1)
+      }
+    }
+  }
   emit(view,g,v){
     const w=view.uniforms.windVelocity.value
     const side=normal(v.u),wind=[w.x,w.y],fit=vehicleFit[v.model||0]
@@ -209,6 +249,12 @@ export class RoadEffects{
         r(1.05,1.81),r(1.2,1.87),r(.396,.994),bad>.47?carbon:rubber,.22+.75*bad)
       this.smoke=g.time+mix(.149,.053,bad)
     }
+    if(v.burnout>.16&&v.hp&&v.fuel&&!v.airborne&&!v.tumble){
+      this.burnout(g,v,fit,side,wind,view.quality)
+      this.wheels.fill(null);this.last=null
+      return
+    }
+    this.burning=null
     if(!this.last||this.last.id!==v.id||dist2(v.p,this.last.p)>8**2||v.airborne||v.tumble||g.speed<.31){
       this.wheels.fill(null)
       this.last={id:v.id,p:v.p.slice(),yaw:v.yaw,travel:0}

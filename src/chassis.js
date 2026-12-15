@@ -27,16 +27,21 @@ function tyre(angle,limit,k){
 }
 function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const speed=roadSpeed(v),long=Math.abs(v.v),rolling=clamp(speed/2.3)
-  const {steer,gas,lock,slow}=controls
+  const {steer,gas,lock,opposed,slow}=controls
   const rearLock=lock?clamp((speed-2)/5.9):0
-  const brake=gas&&Math.sign(gas)*v.v<-.079||lock&&(!steer||!gas||speed<5.2)
+  const brake=opposed||gas&&Math.sign(gas)*v.v<-.079||lock&&(!steer||!gas||speed<5.2)
   v.brake=brake||lock
   v.handbrake=lock
   const damper=clamp(1-(kg-tune.kg)/4600,.85,1)
   const power=.568+.432*clamp(v.hp/64)
   const cap=Math.min(v.chains?21.1:Infinity,tune.max*(.737+.263*power)*damper) * (v.flats?1-.45*Math.max(...v.flats):1)
-  const engine=powertrain(g,v,tune,gas,brake||slow&&long>7,cap,dt)*power*tune.kg/kg
+  // Both pedals hold the car on the service brake. A tap of the
+  // handbrake at speed still releases the rear for a sliding turn.
   const grounded=contactLoads(v,road)
+  const burn=grounded&&v.hp>0&&v.fuel>0&&gas>0&&(lock||opposed)&&speed<2.8
+  v.burnout=burn?decay(v.burnout||0,gas,5.9,dt):0
+  v.burnAxles=burn?(tune.drive<.34?1:tune.drive>.66?2:3):0
+  const engine=powertrain(g,v,tune,gas,brake||slow&&long>7,cap,dt)*power*tune.kg/kg
   const front=v.frontLoad,grip=tune.grip*road.grip
   const available=grip*14.45*damper
   let brakeForce=0
@@ -65,8 +70,12 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const rack=tune.rack??1,rotationBias=tune.rotation??0
   const rate=(steer&&Math.sign(steer)===Math.sign(v.steer)?8.64:13.6)*rack
   v.steer=decay(v.steer,steer,rate,dt)
-  const maxAngle=clamp(Math.atan(span*13.7/(speed**2+43))+.044,.062,.546)
-  const angle=v.steer*maxAngle*(1+rearLock*.38)*mix(rack,1,clamp(speed/56)*.83)
+  // Extra rack travel fades out before open-road speeds. Use total
+  // ground speed in both directions, including a sideways slide.
+  const parking=clamp(1-speed/15)
+  const extra=parking*parking*(3-2*parking)
+  const maxAngle=clamp(Math.atan(span*13.7/(speed**2+43))+.044,.062,.546)+.235*extra
+  const angle=v.steer*Math.min(.844,maxAngle*(1+rearLock*.38)*mix(rack,1,clamp(speed/56)*.83))
   v.wheelAngle=angle
   const sn=Math.sin(angle),cs=Math.cos(angle)
   const vFront=v.lateral+v.spin*nose,vRear=v.lateral+v.spin*rear
@@ -114,7 +123,7 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const rollingSlip=clamp((Math.max(Math.abs(frontSlip),Math.abs(rearSlip))-.083)*2.9)
   const sliding=clamp(Math.abs(v.lateral)/7)
   const spinSlip=clamp((Math.abs(engine)-Math.abs(pulling))/6)
-  const skid=grounded?clamp(Math.max(rollingSlip,sliding,spinSlip,rearLock,brake&&long>12?.58:0))*rolling:0
+  const skid=grounded?Math.max(v.burnout,clamp(Math.max(rollingSlip,sliding,spinSlip,rearLock,brake&&long>12?.58:0))*rolling):0
   v.slip=decay(v.slip||0,skid,skid>v.slip?15:6,dt)
   v.skid=skid
   const yaw=v.yaw+v.spin*dt,u=facing(yaw)
@@ -134,7 +143,7 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const rotation=metres*(v.v<0?-1:1)
   rollWheels(v,fit,rotation,lock,grounded?Math.sign(engine)*spinSlip:0,tune.drive,dt)
   v.travel=(v.travel||0)+rotation
-  if(v.hp&&v.fuel)v.fuel=Math.max(0,v.fuel-metres*(.00364+.00248*v.load+(v.manual?.002*Math.max(0,v.rpm/6173-.627):0)+.00094*road.drag+.0015*kg/tune.kg)-.003*dt)
+  if(v.hp&&v.fuel)v.fuel=Math.max(0,v.fuel-metres*(.00364+.00248*v.load+(v.manual?.002*Math.max(0,v.rpm/6173-.627):0)+.00094*road.drag+.0015*kg/tune.kg)-(.003+.062*v.burnout)*dt)
   return metres
 }
 

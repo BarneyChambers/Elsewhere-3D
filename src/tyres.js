@@ -59,14 +59,16 @@ export function rollWheels(v,fit,rotation,lock,powerSlip,frontDrive,dt){
   const start=(v.travel||0)/fit.hub%TAU
   const rear=v.rearTurn??start
   const phases=v.wheelPhases??=[rear,rear,start,start]
-  for(let i=lock?2:0;i<4;i++){
+  for(let i=0;i<4;i++){
+    const burn=v.burnAxles&(1<<(i>>1))
+    if(lock&&i<2&&!burn)continue
     const side=i%2?1:-1,steer=i<2?0:wheelSteer(v.wheelAngle,fit,side)
     const along=rotation-(fit.z-.11)*side*v.spin*dt
     const across=(v.lateral+fit.axle[i>>1]*v.spin)*dt
-    const slip=powerSlip*(i<2?1-frontDrive:frontDrive)*dt*4
+    const slip=burn?v.burnout*dt*23:powerSlip*(i<2?1-frontDrive:frontDrive)*dt*4
     const rolling=along*Math.cos(steer)+across*Math.sin(steer)
     const radius=fit.hub*(1-.211*(v.flats?.[i]||0))
     phases[i]=(phases[i]+(rolling+slip)/radius)%TAU
   }
-  v.rearTurn=(rear+(lock?0:rotation/fit.hub))%TAU
+  v.rearTurn=v.burnAxles&1?phases[0]:(rear+(lock?0:rotation/fit.hub))%TAU
 }

@@ -51,6 +51,7 @@ export function trip(g,v,tune,c,close,impulse){
   support(tune,r,0)
   v.modified=true
   v.brake=v.handbrake=false
+  v.burnout=v.burnAxles=0
   v.rpm=v.load=v.gear=v.slip=v.skid=v.thump=0
   v.headlights=v.highBeam=false
   v.shift=v.steer=v.wheelAngle=v.pitchRate=v.rollRate=v.heaveSpeed=0

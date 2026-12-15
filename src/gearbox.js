@@ -57,7 +57,7 @@ export function shiftGear(g,dir=0){
   return true
 }
 export function shiftHint(v){
-  if(!v.manual||v.nextGear||v.shift>0||v.gear<1||!v.hp||!v.fuel||v.handbrake)return ''
+  if(!v.manual||v.nextGear||v.shift>0||v.gear<1||!v.hp||!v.fuel||v.handbrake||v.burnout)return ''
   const revs=v.v/(v.speedLimit||handling(v).max)
   if(v.gear<6&&revs>ratios[v.gear]*.874)return 'Shift up'
   if(v.gear>1&&revs<ratios[v.gear-1]*.584&&v.load>.2)return 'Shift down'
@@ -91,9 +91,9 @@ export function powertrain(g,v,tune,gas,brake,cap,dt){
   v.gear=gear
   v.shift=Math.max(0,(v.shift||0)-dt)
   const free=clutch(v)
-  v.load=decay(v.load||0,!brake&&gear?Math.abs(gas)*(1-free):0,12,dt)
+  v.load=decay(v.load||0,v.burnout||(!brake&&gear?Math.abs(gas)*(1-free):0),12,dt)
   const revs=gear===0?0:gear<0?speed/10:speed/(cap*ratios[gear])
-  const target=858+revs*5540+v.load*518+(v.skid||0)*846
+  const target=858+Math.max(revs*5540,(v.burnout||0)*4140)+v.load*518+(v.skid||0)*846
   v.rpm=decay(v.rpm||0,v.hp&&v.fuel?clamp(target-425*free,863,6710):0,14,dt)
   if(!gear||brake)return 0
   if(gas<0)return gas*5.91*clamp((9.82-speed)/3.08)
