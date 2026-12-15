@@ -100,7 +100,9 @@ export class Batch {
       const k=this.vertex(plus(a,n,r),n,i/sides,0,tex,color)
       this.vertex(plus(b,n,r2),n,i/sides,h,tex,color)
       if(i>0)this.indices.push(k-2,k,k+1,k-2,k+1,k-1)
-      if(cap && i>1)this.indices.push(base, k, k-2,base+1,k-1,k+1)
+      if(cap==='base'){
+        if(i>1&&i<sides)this.indices.push(base,k,k-2)
+      }else if(cap&&i>1)this.indices.push(base,k,k-2,base+1,k-1,k+1)
     }
   }
   pole(p,y,h,r,c,t=T.solid,n=7,r2=r,cap=true){this.beam(at(p,y),at(p,y+h),r,c,t,n,r2,cap)}

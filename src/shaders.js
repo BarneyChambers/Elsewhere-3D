@@ -466,6 +466,8 @@ void main(){
  vn=mat3(modelMatrix)*objectNormal;
  if(matID==14||matID==16||matID==91){
    float h=st.y*(matID==14?.089:matID==91?.128:.041);
+   // Fallen foliage keeps its atlas ID and a little wind near the ground.
+   h*=1.-3.6*fract(surfaceData.x);
    float sway=sin(p.x*.45+p.z*.38+time*1.64)+.63*sin(p.y*2.7+time*2.31);
    p.xz+=h*(vec2(sway,.65*cos(time*1.35+p.z*.59))+windVelocity*(.106+.045*sway));
  }

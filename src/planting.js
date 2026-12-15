@@ -60,7 +60,7 @@ function palmTree(tile,trunk,h,rad,span,r,tint,date){
   const radius=rad*(date?1.265:1.03)
   for(let i=0;i<4;i++){
     const a=trunk(i*base*.25-(i?0:.018)),b=trunk((i+1)*base*.25)
-    m.beam(a,b,radius*(1.28-i*.116),bark,T.bark,7,radius*(1.194-i*.116))
+    m.beam(a,b,radius*(1.28-i*.116),bark,T.bark,7,radius*(1.194-i*.116),i===0&&'base')
     for(let j=0;j<5;j++){
       const u=minus(b,a),f=j*.2,d=radius*(1.327-(i+f)*.116)
       n.beam(plus(a,u,f),plus(a,u,f+.031),d,scale(bark,.71),T.bark,7,d*.93)
@@ -85,7 +85,7 @@ function palmTree(tile,trunk,h,rad,span,r,tint,date){
 function umbrella(m,trunk,h,rad,span,r,tint){
   const bark=0x625241
   const fork=trunk(.43)
-  m.beam(trunk(-.017),fork,rad*1.43,bark,T.bark,7,rad*.893)
+  m.beam(trunk(-.017),fork,rad*1.43,bark,T.bark,7,rad*.893,'base')
   for(let i=0;i<10;i++){
     const u=dir(i*2.4+r(-.19,.19)),v=normal(u)
     const rise=i/9,d=span*(.304+.696*rise)

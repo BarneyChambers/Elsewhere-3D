@@ -51,12 +51,17 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
   const trunk=t=>at(add(p,axis,h*lean*t*t),y+t*h)
   tile.solid(p,p,y,h*.62,null,rad)
   tile.shadows.push([p,rad*6+.5,rad*6,0])
-  if(regionalTree(tile,mode,r,trunk,gap,h,rad,tint)){
+  const base=m.n,near=n.n
+  function finish(){
+    // Mature trunks over 63 cm across stay rigid. Otherwise remember
+    // only the two vertex ranges, before adding the ground vegetation.
+    if(rad<.315)tile.solids.at(-1).tree={base,near,n:m.n-base,m:n.n-near,h,lx:axis[0]*lean,lz:axis[1]*lean}
     if(!decor&&r()<.44)tile.loot(id+'/wood',add(p,axis,.42),y+.21,'woodland','Forage',null)
     weeds(tile,p,r,.36,.9,3)
     return true
   }
-  m.beam(trunk(-.024),trunk(.34),rad*1.32,bark,T.bark,7,rad*.8)
+  if(regionalTree(tile,mode,r,trunk,gap,h,rad,tint))return finish()
+  m.beam(trunk(-.024),trunk(.34),rad*1.32,bark,T.bark,7,rad*.8,'base')
   m.beam(trunk(.34),trunk(.7),rad*.84,bark,T.bark,6,rad*.42)
   m.beam(trunk(.7),trunk(1),rad*.46,bark,T.bark,5,.021)
   for(let i=0;i<4;i++){
@@ -88,9 +93,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
     }
   }
   if(!bare)leafFan(m,trunk(.77),trunk(1.1),Math.min(h*(mode==='cypress'?.107:.23),gap*1.19),tint,r(-1,1))
-  if(!decor&&r()<.44)tile.loot(id+'/wood',add(p,axis,.42),y+.21,'woodland','Forage',null)
-  weeds(tile,p,r,.36,.9,3)
-  return true
+  return finish()
 }
 function narrowLeaves(n,c,end,w,r,tint){
   const d=plus(end,[r(-.55,.55),r(-.22,.51),r(-.55,.55)])

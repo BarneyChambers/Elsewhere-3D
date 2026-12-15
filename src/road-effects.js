@@ -117,7 +117,8 @@ function upload(mesh,count){
 }
 const water=[.639,.734,.801],frost=[.867,.908,.959],grit=[.337,.248,.136],
   rubber=[.397,.395,.383],exhaust=[.687,.698,.691],carbon=[.081,.074,.066],
-  shards=[[.051,.048,.042],[.417,.472,.5],[.621,.738,.824],[1.42,.498,.091]]
+  shards=[[.051,.048,.042],[.417,.472,.5],[.621,.738,.824],[1.42,.498,.091]],
+  bark=[[.213,.145,.091],[.413,.261,.149],[.786,.627,.406]]
 const wake={snow:frost,gravel:[.517,.425,.331],grass:[.287,.291,.099],sand:[.767,.605,.376],mud:grit}
 
 export class RoadEffects{
@@ -144,10 +145,10 @@ export class RoadEffects{
     for(let i=0;i<9+Math.ceil(c.intensity*24);i++){
       const arrow=add([0,0],c.out,r(.67,4.3)*c.intensity)
       const speed=add(arrow,normal(c.out),r(-6,6)*(.38+.62*c.intensity))
-      const shape=i%5===0&&c.intensity>.55?3:2
-      const color=shape===3?shards[3]:shards[r.int(0,2)]
+      const shape=!c.tree&&i%5===0&&c.intensity>.55?3:2
+      const color=c.tree?bark[r.int(0,2)]:shape===3?shards[3]:shards[r.int(0,2)]
       this.puff(g,c.p,c.y+r(-.22,.31),speed,r(.65,4.82),r(.52,1.57),r(.013,.069),color,.97,shape)
-      if(i%4===0)this.puff(g,c.p,c.y-.17,speed,r(.27,1.19),r(.56,1.26),r(.282,.726),rubber,.58)
+      if(i%4===0)this.puff(g,c.p,c.y-.17,speed,r(.27,1.19),r(.56,1.26),r(.282,.726),c.tree?bark[2]:rubber,.58)
     }
   }
   tyre(g,v,i,p,axis,travel,wind,quality){

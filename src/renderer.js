@@ -28,6 +28,7 @@ import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
 import {RoadEffects} from './road-effects.js'
 import {bendLamps} from './lamp-impact.js'
+import {bendTrees} from './tree-impact.js'
 import {RoadDebris,syncBreaks} from './road-debris.js'
 import {Splinters,syncGlass} from './glazing.js'
 import {Plumes,blastKick} from './plumes.js'
@@ -537,6 +538,7 @@ export class View {
       syncGlass(t,g)
       syncBreaks(t)
       if(d.struck)bendLamps(t,g.time)
+      if(d.felled)bendTrees(t,g.time)
       if(d2<35**2)lights.push(...d.lights)
       const px=p[0]-d.origin[0],pz=p[1]-d.origin[1]
       const patch=patchBounds(px,pz,q,u.powder.value)

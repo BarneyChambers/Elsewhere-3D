@@ -1,6 +1,7 @@
-import {add,clamp,hash,normal,sub,unit} from './geo.js'
+import {add,clamp,dist2,hash,normal,sub,unit} from './geo.js'
 import {resistance,damageFactor,dislodge,spill,streetKey} from './loose-props.js'
-import {buckle,restoreLamp} from './lamp-impact.js'
+import {buckle,landLamp,restoreLamp} from './lamp-impact.js'
+import {fellTree,landTree,restoreTree,treeWork} from './tree-impact.js'
 import {weight} from './items.js'
 
 // Approximate work needed to tear one garden span free, in joules.
@@ -22,6 +23,10 @@ function open(d,s,id,code,at,car=null){
 // imports. No handle to the old sector or the departing car is retained.
 export function restoreBreaks(g,d){
   if(d.breakage){delete d.breakage;for(const s of d.solids)delete s.snapped}
+  if(d.felled){
+    for(const s of d.felled){delete s.snapped;delete s.tree.fall}
+    delete d.felled
+  }
   if(!g.breaks.size)return
   for(const o of d.scenery||[])if(o.mobile){
     const id=streetKey(d,o)
@@ -29,9 +34,21 @@ export function restoreBreaks(g,d){
   }
   for(const s of d.solids){
     if(s.lamp)restoreLamp(g,d,s)
+    if(s.tree)restoreTree(g,d,s)
     if(!s.span)continue
     const id=key(d,s),code=g.breaks.get(id)
     if(Number.isSafeInteger(code)&&code>=0&&code<=65535)open(d,s,id,code,-Infinity)
+  }
+}
+
+export function settleBreaks(g){
+  for(const s of g.tipping){
+    const b=s.tree?s.tree.fall:s.lamp.bend
+    if(g.time<b.at+b.life)continue
+    g.tipping.delete(s)
+    if(!g.space.sectors.has(s.owner)||dist2(g.p,s.a)>140**2)continue
+    if(s.tree)landTree(g,s,b)
+    else landLamp(g,s,b)
   }
 }
 
@@ -41,12 +58,13 @@ export function breakThrough(g,v,tune,c,speed,wx,wz){
   const prop=s.loose,kind=s.span?.[0],green=kind==='hedge',driver=g.driving===v.id
   const kg=tune.kg*(v.wreck?1.26:1)+(v.rack?24:0)+(driver?g.load:0)+weight(g.cache['boot/'+v.id]||{})
   const inverse=1+c.arm*c.arm/tune.inertia
-  const energy=s.lamp?buckle(g,d,s,v,kg,inverse,speed,[-wx,-wz]):prop?resistance(prop):work[kind]
+  const energy=s.lamp?buckle(g,d,s,v,kg,inverse,speed,[-wx,-wz]):s.tree?treeWork(s):prop?resistance(prop):work[kind]
   if(!energy)return 0
   const cost=2*energy*inverse/kg
   if(speed*speed<cost)return 0
   const code=(Math.round(Math.atan2(-wz,-wx)*128/Math.PI)&255)+(Math.round(Math.min(speed,60)*4)<<8)
   if(s.lamp)g.sound('clang',s.a,.96)
+  else if(s.tree)fellTree(g,d,s,v,speed,[-wx,-wz],tune.halfWidth)
   else if(prop)dislodge(g,d,prop,code,v)
   else{
     const id=key(d,s)
@@ -57,16 +75,21 @@ export function breakThrough(g,v,tune,c,speed,wx,wz){
 
   // Withdraw fracture work and some momentum carried away by the debris.
   // Don't project the chassis out of an obstacle that no longer exists.
-  const impulse=(speed-Math.sqrt(speed*speed-cost)*(s.lamp?.897:prop?1-.016*damageFactor(prop):green?.97:.979))/inverse
+  const retained=s.tree?.991-.27*s.r:s.lamp?.897:prop?1-.016*damageFactor(prop):green?.97:.979
+  const impulse=(speed-Math.sqrt(speed*speed-cost)*retained)/inverse
   v.v+=impulse*c.nx
   v.lateral+=impulse*c.nz
   v.spin=clamp(v.spin+impulse*c.arm/tune.inertia,-2.86,2.86)
-  const hit=clamp(.087+impulse*.041+speed*.004,.1,.43)*(s.lamp?2.06:prop?damageFactor(prop):green?.61:1)
+  const factor=s.tree?(.8+2.8*s.r)*Math.sqrt(clamp(1450/kg,.55,1.93)):s.lamp?2.06:prop?damageFactor(prop):green?.61:1
+  const hit=clamp(.087+impulse*.041+speed*.004,.1,.43)*factor
   const p=add(add(v.p,v.u,c.x),normal(v.u),c.z)
   const loss=hit*(kind==='rail'?9.6:green?3.4:6.8)*(1+speed*speed/625)
-  if(s.lamp){
-    g.sound('crash',p,.38+hit*.38)
-    if(driver)g.carImpact={id:v.id,time:g.time,speed,p,y:v.y+.56,out:[wx,wz],x:c.x,z:c.z,intensity:hit}
+  if(s.lamp||s.tree){
+    if(s.tree){
+      g.sound('snapFence',p,.68+hit)
+      g.sound('splinter',p,.53+hit)
+    }else g.sound('crash',p,.38+hit*.38)
+    if(driver)g.carImpact={id:v.id,time:g.time,speed,p,y:v.y+.56,out:[wx,wz],x:c.x,z:c.z,intensity:hit,tree:!!s.tree}
   }else if(prop){
     g.sound(prop.key==='box'?'splinter':'tumbling',p,.71+hit)
     g.sound(prop.key==='hydrant'?'clang':'suspension',p,.53+hit)

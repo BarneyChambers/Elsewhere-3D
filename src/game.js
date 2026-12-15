@@ -41,8 +41,7 @@ import {Horde,MAX_INFECTED,infected} from './horde.js'
 import {findShelter} from './siege.js'
 import {driveStep,roadSpeed} from './chassis.js'
 import {updateLeaks,landProps} from './loose-props.js'
-import {landLamps} from './lamp-impact.js'
-import {restoreBreaks} from './breakage.js'
+import {restoreBreaks,settleBreaks} from './breakage.js'
 import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
@@ -747,7 +746,7 @@ export class Game extends Survival{
   }
   update(dt,input){
     if(this.glasses&&(this.dead||this.flight||this.stagger>.01||this.air||!this.bag.binoculars))this.glasses=0
-    if(this.tipping.size)landLamps(this)
+    if(this.tipping.size)settleBreaks(this)
     if(this.leaks.size)updateLeaks(this)
     if(this.tossing.size)landProps(this)
     if(this.flight){tickWeather(this,dt);fly(this,dt,input);this.wildlife.update(this,dt);return}

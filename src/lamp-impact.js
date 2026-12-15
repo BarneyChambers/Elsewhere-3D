@@ -1,5 +1,5 @@
-import {add,clamp,dir,dist2,dot,normal,turn} from './geo.js'
-import {T,STRIDE} from './mesh.js'
+import {add,clamp,dir,dot,normal,turn} from './geo.js'
+import {tiltAt,tiltRange} from './topple.js'
 
 // Bake the intact light once into the normal tile batches. On impact keep
 // only the few vertex ranges that must flex. The plinth remains static.
@@ -75,39 +75,12 @@ export function buckle(g,d,s,v,kg,inverse,speed,out){
   g.tipping.add(s)
   return cost
 }
-export function landLamps(g){
-  for(const s of g.tipping){
-    const b=s.lamp.bend
-    if(g.time<b.at+b.life)continue
-    g.tipping.delete(s)
-    if(!g.space.sectors.has(s.owner)||dist2(g.p,s.a)>140**2)continue
-    const u=dir(b.yaw),p=add(add(s.a,u,(s.h+.23-socket)*Math.sin(b.angle)),dir(bearing(s.lamp.u)+b.twist),1.21)
-    g.sound('shatter',p,.54)
-    g.sound('clang',p,.7)
-    g.horde.hear(p,39,1.04)
-    g.lensImpact={time:g.time,p,y:g.space.height(p)+.208,out:u,intensity:.36}
-  }
-}
-
-function deform(buf,start,count,backup,px,py,pz,u,c,s,c2,s2){
-  const ar=buf.array,first=start*STRIDE,len=count*STRIDE
-  const a=backup||ar.slice(first,first+len)
-  const x=u[0],z=u[1]
-  for(let j=0;j<len;j+=STRIDE){
-    const k=first+j
-    for(let n=0;n<=3;n+=3){
-      const dx=a[j+n]-(n?0:px),dy=a[j+n+1]-(n?0:py),dz=a[j+n+2]-(n?0:pz)
-      const rx=dx*c2-dz*s2,rz=dz*c2+dx*s2
-      const proj=rx*x+rz*z,shift=(c-1)*proj+s*dy
-      ar[k+n]=rx+x*shift+(n?0:px)
-      ar[k+n+1]=dy*c-proj*s+(n?0:py)
-      ar[k+n+2]=rz+z*shift+(n?0:pz)
-    }
-    if(a[j+8]===T.light||a[j+8]===T.signal){ar[k+8]=T.metal;ar[k+9]=0x484238}
-  }
-  buf.addUpdateRange(first,len)
-  buf.needsUpdate=true
-  return a
+export function landLamp(g,s,b){
+  const u=dir(b.yaw),p=add(add(s.a,u,(s.h+.23-socket)*Math.sin(b.angle)),dir(bearing(s.lamp.u)+b.twist),1.21)
+  g.sound('shatter',p,.54)
+  g.sound('clang',p,.7)
+  g.horde.hear(p,39,1.04)
+  g.lensImpact={time:g.time,p,y:g.space.height(p)+.208,out:u,intensity:.36}
 }
 export function bendLamps(t,time){
   const d=t.d
@@ -116,21 +89,16 @@ export function bendLamps(t,time){
   for(const post of d.struck){
     const l=post.lamp,b=l.bend
     if(b.complete){settled++;continue}
-    const a=clamp((time-b.at)/b.life),k=clamp((a-1)/.39)
-    // The first impulse buckles the sleeve. Gravity accelerates the head
-    // through the last part of the fall, followed by two smaller rebounds.
-    const hard=post.snapped
-    const f=hard?a*(.52+.48*a):1-(1-a)*Math.exp(-6*a)*Math.cos(10*a)
-    const angle=b.from+(b.angle-b.from)*f-(hard?.113*Math.abs(Math.sin(k*6.283))*(1-k)**2:0)
+    const {a,angle,complete}=tiltAt(time,b,post.snapped)
     const twist=b.twist*a*(2-a)
     const px=post.a[0]-d.origin[0],pz=post.a[1]-d.origin[1]
     const u=dir(b.prev+turn(b.prev,b.yaw)*clamp(a*3.7))
     const params=[px,post.y+socket,pz,u,Math.cos(angle),Math.sin(angle),Math.cos(twist),Math.sin(twist)]
-    l.main=deform(t.base.geometry.attributes.position.data,l.base,l.n,l.main,...params)
-    l.detail=deform(t.near.geometry.attributes.position.data,l.near,l.m,l.detail,...params)
-    if(k>=1){
+    l.main=tiltRange(t.base.geometry.attributes.position.data,l.base,l.n,l.main,...params)
+    l.detail=tiltRange(t.near.geometry.attributes.position.data,l.near,l.m,l.detail,...params)
+    if(complete){
       b.complete=true;settled++
-      if(hard)l.main=l.detail=null
+      if(post.snapped)l.main=l.detail=null
     }
   }
   if(settled===d.struck.length)t.settled=d.lampRev
