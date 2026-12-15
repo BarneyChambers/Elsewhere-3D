@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
+import {canTravel,finishTrip} from '../src/transit.js'
 
 function bedroom(){
   const g=world()
@@ -8,26 +9,28 @@ function bedroom(){
   return g
 }
 
-test('repeated sleeps stop before dehydration, and drinking allows rest again',()=>{
-  const g=bedroom()
+test('sleep and seated naps preserve food and water even outside in heat',()=>{
+  const g=world()
+  g.space.get(g.p).env={temperature:1,moisture:.02}
+  g.clock=810;g.speed=6.3
+  g.food=g.water=12.1
   const start=g.clock
-  assert.equal(g.sleep(240),240)
-  assert.equal(g.sleep(240),240)
-  const last=g.sleep(240)
-  assert(last>0&&last<240)
-  assert(g.water>11&&g.water<=12)
-  assert.match(g.messages.at(-1).text,/Woke at .*Drink water/)
-  assert.match(g.records.at(-1).text,/Thirsty/)
-  for(let i=0;i<12;i++)assert.equal(g.sleep(240),0)
-  assert.equal(g.health,100)
-  assert.equal(g.clock,start+480+last)
+  for(const n of [240,240,240,30]){
+    assert.equal(g.sleep(n),n)
+    assert.equal(g.food,12.1)
+    assert.equal(g.water,12.1)
+  }
+  assert.equal(g.clock,start+750)
+  g.water=11
+  assert.equal(g.sleep(240),0)
+  assert.match(g.messages.at(-1).text,/Drink water/)
   assert(g.use('water'))
   assert.equal(g.sleep(30),30)
 })
 
 test('early waking stops healing, spoilage and garden timers at the same instant',()=>{
   const g=bedroom(),start=g.clock
-  g.food=12.3;g.health=1;g.stamina=0;g.energy=0
+  g.infection=98.85;g.health=1;g.stamina=0;g.energy=0
   g.bag.berries=2;g.perishable.berries=start+9
   g.structures.push({type:'plot',created:start-1060})
   assert.equal(g.sleep(240),6)
@@ -35,21 +38,33 @@ test('early waking stops healing, spoilage and garden timers at the same instant
   assert(g.health>1&&g.health<1.25&&g.energy<2&&g.stamina<22)
   assert.equal(g.bag.berries,2)
   assert.equal(g.structures[0].ripe,false)
-  assert.match(g.messages.at(-1).text,/Hungry/)
+  assert.match(g.messages.at(-1).text,/infection/)
   const h=g.health
   assert.equal(g.sleep(30),0)
   assert.equal(g.health,h)
 })
 
-test('rest ignores the sprint on the previous frame',()=>{
-  const a=bedroom(),b=bedroom()
-  a.speed=6.3;b.speed=0;a.energy=b.energy=20
-  a.sleep(240);b.sleep(240)
-  for(const field of ['water','food','energy','stamina','clock'])assert.equal(a[field],b[field])
-  assert(Math.abs(a.water-56.76)<.001)
-  assert.equal(a.speed,6.3)
+test('awake, sprint, heat and travel drains use one tenth the previous rates',()=>{
+  for(const [speed,hunger,thirst] of [[0,.076,.101],[6.3,.109,.166]]){
+    const g=bedroom()
+    const food=g.food,water=g.water
+    g.speed=speed;g.advance(60)
+    assert(Math.abs(g.food-(food-6*hunger))<1e-8)
+    assert(Math.abs(g.water-(water-6*thirst))<1e-8)
+  }
+  const g=world()
+  g.space.get(g.p).env={temperature:1,moisture:.01}
+  g.clock=810
+  const water=g.water
+  g.advance(1)
+  assert(g.degrees>26)
+  assert(Math.abs(g.water-(water-(.101+(g.degrees-26)*.0038)/10))<1e-8)
+  const b=bedroom(),trip={minutes:240,kind:'Bus',name:'Hill',metres:1000}
+  b.speed=6.3;b.food=b.water=3
+  assert.equal(canTravel(b,trip),'')
+  finishTrip(b,trip)
+  assert(Math.abs(b.food-1.176)<1e-8&&Math.abs(b.water-.576)<1e-8)
 })
-
 test('detects incoming exposure and advanced infection during short rests',()=>{
   const g=world()
   g.swimming=true;g.warmth=13

@@ -1,3 +1,4 @@
+import {consumption} from './climate.js'
 import {metroLayout} from '../Elsewhere/src/metro.js'
 import {coastalPlaces,coastBelt} from '../Elsewhere/src/coast.js'
 import {transport,findSites} from '../Elsewhere/src/network.js'
@@ -110,12 +111,12 @@ export function canTravel(g,to){
   if(g.mode==='explore')return ''
   if(g.bleed>0)return 'Dress your wounds before departing.'
   if(g.enemies.some(z=>z.hp>0&&dist2(g.p,z.p)<12**2))return 'Lose the infected near the station before boarding.'
-  if(g.food<to.minutes*.076||g.water<to.minutes*.101)return 'Eat and drink before this journey.'
+  if(g.food<to.minutes*consumption.food||g.water<to.minutes*consumption.water)return 'Eat and drink before this journey.'
   return ''
 }
 
 export function finishTrip(g,to){
-  g.advance(to.minutes,true)
+  g.advance(to.minutes,'travel')
   g.stamina=clamp(g.stamina+to.minutes*1.4,0,g.staminaLimit)
   g.stats.transit=(g.stats.transit||0)+to.metres
   g.stats.journeys=(g.stats.journeys||0)+1

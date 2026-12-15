@@ -36,9 +36,10 @@ test('the coat and shelter change exposure, snow fades in heat and boot marks ar
   const warm=flat(1,0)
   warm.env={temperature:.93,moisture:.1,biome:'desert'}
   g.integrate(warm);g.p=[128,0];g.snow=0
+  const water=g.water
   g.advance(100)
   assert.equal(g.packSnow,0)
-  assert(g.water<70)
+  assert(water-g.water>1.1&&water-g.water<2.2)
 })
 test('rock faces have valid relief, normals and triangle indices',()=>{
   const p=[-4899105,7623491],r=random(283274)

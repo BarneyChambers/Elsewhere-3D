@@ -212,7 +212,10 @@ export function sampleAtmosphere(g){
   return {...celestialState,sky:weatherNow(g),clouds,rain,snow,mist:f.mist,storm:f.storm,
     wind,degrees:f.degrees,elevation,deck,above,bolt:lightning(g,f.storm)}
 }
-export function exposure(g,minutes,running=g.speed>3){
+// Percentage points per awake game minute. Transit checks the same
+// baseline before boarding. Only dehydration pauses during heat exposure.
+export const consumption={food:.0076,water:.0101}
+export function exposure(g,awakeMinutes,running=g.speed>3){
   const {degrees,wind}=climateAt(g)
   if(g.atFire||g.room)return .27
   if(g.swimming)return degrees<5?-.86:-.51
@@ -222,7 +225,7 @@ export function exposure(g,minutes,running=g.speed>3){
   const cold=clamp((10-degrees-heat)/21)
   const chill=coat?0:clamp((Math.hypot(...wind)-5)*.094)*cold*.113
   const damp=coat?0:g.rain*.104+g.snow*.056
-  if(degrees>26)g.water=Math.max(0,g.water-(degrees-26)*.0038*minutes)
+  if(degrees>26)g.water=Math.max(0,g.water-(degrees-26)*.00038*awakeMinutes)
   return .102-cold*.36-damp-chill
 }
 

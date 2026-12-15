@@ -8,7 +8,7 @@ import {cancelField,reconcileLoads} from './field-state.js'
 import {reserved,inWell} from './stairs.js'
 import {doorTarget,interactionView} from './targeting.js'
 import {placeCargo} from './mantle.js'
-import {climateAt,weatherNow,exposure,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
+import {climateAt,weatherNow,exposure,consumption,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
 import {clamp,random,hash,roll,dist2,dist,add,sub,dir,normal,at,unit,lerp,facing,heading,pad2} from './geo.js'
 import {items,skills,recipes,level,weight,canMake,change,contents} from './items.js'
 
@@ -417,7 +417,7 @@ export class Survival {
     // Stop time itself on waking. Weather, food spoilage, fires and growing
     // crops must only advance by the time actually slept.
     do{
-      this.advance(Math.min(3,end-this.clock),true)
+      this.advance(Math.min(3,end-this.clock),'sleep')
     }while(this.clock<end&&!this.restWarning)
     const slept=this.clock-start
     if(this.health<=0)return slept
@@ -432,22 +432,23 @@ export class Survival {
     if(wake)this.log(text)
     return slept
   }
-  advance(minutes,resting=false){
+  advance(minutes,activity='awake'){
     // A rest, long journey or recipe can span several fronts. Integrate
     // them in small slices, preserving the requested arrival time exactly.
     if(minutes>3){
       const end=this.clock+minutes
-      while(end-this.clock>3)this.advance(3,resting)
+      while(end-this.clock>3)this.advance(3,activity)
       minutes=end-this.clock
     }
     this.clock+=minutes
     evolveClimate(this,minutes/MINUTES_PER_SECOND)
-    const running=!resting&&(this.speed>3||this.crouch&&this.sprint&&this.speed>.36)
-    this.food=Math.max(0,this.food-minutes*(.076+(running?.033:0)))
-    this.water=Math.max(0,this.water-minutes*(.101+(running?.065:0)))
+    const awake=activity==='sleep'?0:minutes
+    const running=activity==='awake'&&(this.speed>3||this.crouch&&this.sprint&&this.speed>.36)
+    this.food=Math.max(0,this.food-awake*(consumption.food+(running?.0033:0)))
+    this.water=Math.max(0,this.water-awake*(consumption.water+(running?.0065:0)))
     this.energy=Math.max(0,this.energy-minutes*(.054+(running?.041:0)))
     this.mood=clamp(this.mood+minutes*(this.room?.015:this.dark?-.038:-.006),0,100)
-    this.warmth=clamp(this.warmth+exposure(this,minutes,running)*minutes,0,100)
+    this.warmth=clamp(this.warmth+exposure(this,awake,running)*minutes,0,100)
     this.pain=Math.max(0,this.pain-.076*minutes)
     this.illness=Math.max(0,this.illness-.12*minutes)
     if(this.infection>0)this.infection=Math.min(100,this.infection+minutes*.031)

@@ -209,7 +209,7 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | U | Toggle noclip flight or land |
 | Esc | Back or pause |
 
-Beds and bedrolls allow up to four hours of sleep. A seated rest lasts up to 30 minutes. Low water, food or warmth and dangerous illness or infection wake you early. The journal records why you woke. Drinking, eating or warming up gives you time to rest again. Unattended survival needs can still kill you in ordinary play.
+Beds and bedrolls allow up to four hours of sleep. A seated rest lasts up to 30 minutes. Hunger and thirst pause while you sleep. Eat or drink before resting if either meter is at 12% or below. Cold or infection can still wake you early. The journal records why you woke. At rest while awake, food drops by about 0.46 percentage points per game hour and water by 0.61. Exertion and hot weather increase consumption. Unattended survival needs can still kill you in ordinary play.
 
 Try [climbing a pickup](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3720931.498&y=8773088.138&z=17) or [looking down on the Briar pass](http://127.0.0.1:4173/#seed=Briar-T5MRB6&x=1356352.6&y=3167378.3&z=17&alt=1418.3&yaw=2&pitch=-23&sky=Cloudy&clock=536&level=1). The same movement checks let infected and companions clamber after you.
 
