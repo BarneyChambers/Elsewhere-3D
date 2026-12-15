@@ -52,8 +52,8 @@
     "Ten regional building styles and 12 playable streets now share stable city identities across streaming boundaries. The facade tests hold frontage and storeys fixed. Review rural and suburban transitions as well as how the interiors fit each city."
   ],
   "WLD-05": [
-    "ee68cad",
-    "The 12 city stops contain 405 buildings with generated interiors and 1,311 floor plans. Stair availability is counted here. End-to-end access to entrances, fixtures and exits still needs a walkthrough."
+    "72eefd7",
+    "The route grid reached stairs and fixtures on 1,311 floors. The 12 city stops also include 38 built-in garages. Walk an entrance, park, leave the car and close the shutter to check clearance at player height."
   ],
   "WLD-07": [
     "5dbdb9c",
@@ -64,12 +64,12 @@
     "Large shopping blocks can now contain markets, fountains and planted courtyards. Visit Market square to trade or refill a bottle. Verify whether similar rewards remain worthwhile across repeat visits."
   ],
   "WLD-10": [
-    "ee68cad",
-    "Across the 12 city stops, 1,085 of 1,100 home plans start with the same three furniture types. No home in the sample has a planned bath, shower, toilet or washbasin. The positions of individual pieces can differ."
+    "72eefd7",
+    "The current sample has nine home layouts and 16 household themes. All 1,035 homes have a bed, kitchen and wash space. Of these, 701 have a shower. Check how cramped flats and larger households feel in person."
   ],
   "WLD-11": [
-    "ee68cad",
-    "Of 403 upper floors above businesses, 371 use a home plan. Review where a flat is plausible and where staff facilities, stockrooms or a second sales floor would serve the business."
+    "72eefd7",
+    "Of 403 floors over businesses, 306 hold homes and 97 continue other uses. The sample includes 13 workplace plans. Compare the work area, the customer route and the stock in two shops that share a footprint."
   ],
   "ART-09": [
     "ee68cad",

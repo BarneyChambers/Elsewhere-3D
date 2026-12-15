@@ -154,14 +154,14 @@ function homeSample(){
   const link=s=>wrap(s.title,url+'?postcard='+encodeURIComponent(s.id))
   return `<details class="homes">
     <summary>Compare interiors at ${stops.length} city stops</summary>
-    <p>Build ${wrap(revision,game+'/tree/'+revision)} generated ${fmt(t.floors)} floor plans in ${fmt(t.buildings)} buildings. On ${fmt(t.commonStart)} of ${fmt(t.homes)} residential floors, the furniture list started with a shelf, bed and kitchen. Their positions can vary.</p>
-    <p>${fmt(t.upperHomes)} of ${fmt(t.upper)} upper floors used home layouts, including ${fmt(t.homesAboveStore)} of ${fmt(t.aboveStore)} above businesses. We found ${fmt(t.bath)} residential plans with a bath, toilet, shower or washbasin.</p>
-    <table><caption>Open a playable street to inspect its buildings</caption>
-      <thead><tr><th scope="col">Postcard</th><th scope="col">Home floors</th><th scope="col">Same three</th></tr></thead>
-      <tbody>${stops.map(s=>`<tr><th scope="row">${link(s)}</th><td>${s.homes}</td><td>${s.commonStart}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><th scope="row">All stops</th><td>${fmt(t.homes)}</td><td>${fmt(t.commonStart)}</td></tr></tfoot>
+    <p>Build ${wrap(revision,game+'/tree/'+revision)} generated ${fmt(t.floors)} floors in ${fmt(t.buildings)} buildings. The ${fmt(t.homes)} homes use ${Object.keys(sample.layouts).length} layouts and ${Object.keys(sample.households).length} household themes. The ${wrap('earlier audit',game+'/blob/main/docs/Interior-sample.json')} found no wash fixtures in 1,100 homes.</p>
+    <p>In the current sample, ${fmt(t.beds)} homes have a bed or cot, ${fmt(t.kitchens)} have cooking facilities and ${fmt(t.bath)} have a separate wash fixture. These include ${fmt(t.shower)} showers. Of ${fmt(t.aboveStore)} floors above businesses, ${fmt(t.homesAboveStore)} are homes.</p>
+    <table><caption>Open a street to inspect its buildings</caption>
+      <thead><tr><th scope="col">Postcard</th><th scope="col">Homes</th><th scope="col">Showers</th><th scope="col">Garages</th></tr></thead>
+      <tbody>${stops.map(s=>`<tr><th scope="row">${link(s)}</th><td>${s.homes}</td><td>${s.shower}</td><td>${s.garages}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><th scope="row">All stops</th><td>${fmt(t.homes)}</td><td>${fmt(t.shower)}</td><td>${fmt(t.garages)}</td></tr></tfoot>
     </table>
-    <p>We sampled one 128 m sector per stop in a single world and counted shared buildings once. Walk the rooms to judge how they look and check that every route is clear.</p>
+    <p>Route checks on ${fmt(t.checked)} floors found ${fmt(t.blocked)} blocked stair routes and ${fmt(t.outOfReach)} unreachable fixtures. We sampled one 128 m sector per stop in a single world and counted shared buildings once. Walk the rooms to judge how usable and distinct they feel.</p>
   </details>`
 }
 function outfitPanel(expanded){

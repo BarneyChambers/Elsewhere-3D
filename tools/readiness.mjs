@@ -12,7 +12,7 @@ const read=path=>readFileSync(resolve(root,path),'utf8').replaceAll('\r\n','\n')
 const rows=JSON.parse(read('docs/Production-backlog.json'))
 const features=JSON.parse(read('docs/Features.json'))
 const changes=JSON.parse(read('tools/production/changes.json'))
-const sample=JSON.parse(read('docs/Interior-sample.json'))
+const sample=JSON.parse(read('docs/Interior-current.json'))
 const draft=JSON.parse(read('docs/Zombie-outfits.json'))
 const wardrobe={track:draft.track,weights:draft.weights,rareEvery:draft.rareEvery,outfits:outfitRows(draft,items)}
 const audit=catalogue(rows)
