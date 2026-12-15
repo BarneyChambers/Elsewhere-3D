@@ -25,6 +25,7 @@ import {countersNearby,exchange} from './trade.js'
 import {Photo} from './photo.js'
 import {View} from './renderer.js'
 import {Generator} from './files.js'
+import {loadRing,nextSector,sectorWorkers} from './sector-stream.js'
 import {Game,gameFormat} from './game.js'
 import {Atlas} from './map.js'
 import {panel} from './panels.js'
@@ -41,7 +42,7 @@ import {readWorldSave} from '../Elsewhere/src/saves.js'
 import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
 import {benchmarkCamera,takeCamera} from './benchmark-camera.js'
 import {partnerRig,speak} from './company.js'
-import {tile,tileKey,SIZE,TAU,clamp,dist,dist2,pad2,add,facing,heading,sub} from './geo.js'
+import {tile,SIZE,TAU,clamp,dist,dist2,pad2,add,facing,heading,sub} from './geo.js'
 const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,hints:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {Records,runId,saveKey,summary} from './saves.js'
@@ -175,20 +176,19 @@ class App{
     }
   }
   async populate(g,start,resume=false,travel=false,flyTo=null,attempt=0){
-    const i=tile(g.p[0]),j=tile(g.p[1])
     this.busy=false
     const tiles=this.order(g,1)
-    const sector=async([x,z],n)=>{
-      const d=await this.world.ask('tile',{i:x,j:z,detail:this.settings.quality===0?512:1024})
+    let lighting
+    const arrived=(d,n)=>{
       g.integrate(d);this.view.addTile(d)
-      loading(start.town,.21+.64*(n/tiles.length),n<4?'Building streets and terrain…':'Placing supplies and survivors…')
+      if(!n)lighting=this.view.preparePrograms().then(()=>null,error=>error)
+      loading(start.town,.21+.64*((n+1)/tiles.length),n<3?'Building streets and terrain…':'Placing supplies and survivors…')
     }
-    await sector(tiles[0],1)
-    const neighbours=async()=>{
-      for(let n=1;n<tiles.length;n++)await sector(tiles[n],n+1)
-      loading(start.town,.88,'Preparing light and shadows…')
-    }
-    await Promise.all([this.view.preparePrograms(),neighbours()])
+    const lanes=this.view.programsReady?sectorWorkers(navigator):1
+    await loadRing(this.world,g.seed,tiles,this.settings.quality===0?512:1024,arrived,lanes)
+    loading(start.town,.88,'Preparing light and shadows…')
+    const error=await lighting
+    if(error)throw error
     g.readyAtSpawn(resume,travel)
     if(g.needsRally&&!g.flight){
       if(attempt>=3)throw Error('No streets can hold this horde. Try another starting point.')
@@ -273,13 +273,7 @@ class App{
     for(const [k,d] of g.space.sectors)if(Math.abs(d.origin[0]/SIZE-i)>radius||Math.abs(d.origin[1]/SIZE-j)>radius){
       this.view.removeTile(k);g.unload(k)
     }
-    const slots=this.order(g,radius)
-    if((g.flight||g.driving||g.pilot)&&g.speed){
-      const next=add(g.p,g.velocity,Math.min(.78,185/g.speed))
-      const cost=([x,z])=>x===i&&z===j?-1:dist2([x*SIZE,z*SIZE],next)*.53+dist2([x*SIZE,z*SIZE],g.p)*.47
-      slots.sort((a,b)=>cost(a)-cost(b))
-    }
-    const pair=slots.find(([x,z])=>!g.space.sectors.has(tileKey(x,z)))
+    const pair=nextSector(g,i,j,radius)
     const world=this.world,space=g.space
     if(!pair){
       if(this.survey?.last)return

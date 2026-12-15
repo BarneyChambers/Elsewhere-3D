@@ -37,6 +37,12 @@ self.onmessage=async ({data:q})=>{
       const point=arrival(world,q.trip)
       data=chooseSpawn(world,q.nonce,point)
     }else if(op==='tile'){
+      // Startup helpers only build geometry. They never choose a spawn,
+      // alter a save, or retain an independent game state.
+      if(q.seed!==undefined&&(!world||world.seed!==q.seed)){
+        world=createWorld(q.seed,{cacheScale:.21})
+        land=new Land(world)
+      }
       data=land.generate(q.i,q.j,q.detail)
       files=transferList(data)
     }else if(op==='field'){
