@@ -85,6 +85,7 @@ function courtLines(ctx,f,o,m){
 }
 function curve(ctx,f,p,stage){
   const t=f.tags,w=width(t)
+  if(f.hydro&&['dam','crest','penstock','catwalk'].includes(f.hydro.kind))return
   if(t.route==='ferry'||t.barrier||t.boundary||t.power||t.railway==='subway'||t.tunnel)return
   const track=t.highway==='track'||['gravel','ground','compacted'].includes(t.surface)
   if(t.aeroway)return
@@ -311,6 +312,7 @@ export function paint(tile,res=1024) {
   for(const f of sorted){
     const t=f.tags,p=path(f,o)
     if(f.kind==='area'){
+      if(f.hydro?.kind==='platform')continue
       const m=groundType(t)
       if(m===undefined)continue
       if(t.aeroway==='aerodrome')continue

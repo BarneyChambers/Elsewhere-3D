@@ -1,3 +1,4 @@
+import {buildHydro} from './hydropower.js'
 import {karstMouth} from './karst.js'
 import {LabelAtlas,signWidth,signHeight} from './label-atlas.js'
 import {streetDistrict,pavingTypes} from './regions.js'
@@ -78,6 +79,10 @@ export function mapRecords(fs,box){
     if(f.structure&&!f.karst)entry.structure=f.structure
     if(f.karst)entry.karst=f.karst
     if(f.delta)entry.delta=f.delta
+    if(f.hydro){
+      const {kind,c,centre}=f.hydro
+      entry.hydro={kind,anchor:c||centre||f.centre||f.p[0]}
+    }
     if(f.campus){
       const {kind,code,role,centre}=f.campus
       entry.campus={kind,code,role,centre}
@@ -194,10 +199,11 @@ class Sector {
     buildCityLevels(this)
     buildPort(this,crop)
     buildUniversity(this)
+    buildHydro(this)
     airfield(this)
     const box=pad(this.box,35)
     for(const f of this.fs){
-      if(f.delta||f.port&&!f.tags.building||!hits(box,f.box))continue
+      if(f.delta||(f.port||f.hydro)&&!f.tags.building||!hits(box,f.box))continue
       if(f.karst){
         if(f.kind==='point')karstMouth(this,f)
         continue

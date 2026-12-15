@@ -31,7 +31,7 @@ export function plantingSpace(tile,p,height=6){
   if(!roadSpace(tile)(p,margin))return false
   // A tree rooted under a garden podium can emerge through the lawn or
   // through the steps. Its planters are grown at structural height instead.
-  const planted=tile.podiums??=tile.fs.filter(f=>f.propertyId&&f.tags.leisure==='garden')
+  const planted=tile.podiums??=tile.fs.filter(f=>f.propertyId&&f.tags.leisure==='garden'||f.hydro?.kind==='apron')
   for(const f of planted){
     if(!inside(p,pad(f.box,1.74)))continue
     if(inShape(p,f)||f.p.some((v,i)=>segDist2(p,v,f.p.at(i-1))<1.74**2))return false
@@ -206,7 +206,7 @@ export function vegetation(tile,treesOnly=null){
   const occupied=[],layers=[],paths=[]
   for(const f of fs)if(f.kind==='area'&&hits(tile.box,f.box)){
     const t=f.tags
-    if(t.building||t.amenity==='parking'||t.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(t.surface)
+    if(t.building||f.hydro||t.amenity==='parking'||t.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(t.surface)
       ||t.aeroway||water(t)||t.leisure==='pitch'||t['area:highway'])occupied.push(plantingArea(f,tile.box))
     else if(t.landuse||t.natural||t.leisure)layers.push(plantingArea(f,tile.box))
   }

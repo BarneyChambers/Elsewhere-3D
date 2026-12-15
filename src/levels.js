@@ -38,6 +38,7 @@ export function walkHeight(surfaces,p,ref,ground){
 export function quaySurfaces(fs){
   const quays=[]
   for(const f of fs){
+    if(f.hydro&&['crest','platform','catwalk'].includes(f.hydro.kind)){quays.push(walkSurface(f));continue}
     if(!f.port||!['deck','access','walk'].includes(f.port.kind))continue
     quays.push(walkSurface(f))
   }

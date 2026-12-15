@@ -95,7 +95,7 @@ function journal(app,g){
 }
 function survey(a){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
-  const {terrain:t,lot,water,levels,karst,coast,port,campus}=a
+  const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro}=a
   const coastal={delta:'River mouth',branch:'Tidal distributary',lagoon:'Lagoon',marsh:'Salt marsh',
     levee:'Natural levee',dune:'Dune ridge',barrier:'Barrier island'}
   const fact=(k,v)=>v==null||v===''?'':row(k,'<b>'+esc(v)+'</b>')
@@ -105,7 +105,12 @@ function survey(a){
     '<p class="note">'+esc(f.id)+'</p></details>').join('')
   return '<div class="survey"><div><h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
-    fact('Natural elevation',t.elevation+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    fact('Surface elevation',Number(t.elevation.toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    (hydro?hr+'<h3>'+esc(hydro.name)+' · Hydroelectric power</h3>'+
+      fact('Place',hydro.place||hydro.kind)+
+      fact('Reservoir',hydro.high.toFixed(1)+' m · '+(hydro.surface/10000).toFixed(1)+' ha')+
+      fact('Crest road',hydro.crest.toFixed(1)+' m')+fact('Tail water',hydro.low.toFixed(1)+' m')+
+      fact('Head',hydro.head.toFixed(1)+' m')+fact('Impounded river',readableDistance(hydro.metres)):'')+
     (campus?hr+'<h3>'+esc(campus.name)+'</h3>'+
       fact(campus.code?'Building '+campus.code:'Place',campus.place)+
       fact('Ground elevation',campus.ground.toFixed(2)+' m')+

@@ -20,7 +20,7 @@ function distance(f,p){
 export function inspect(world,p){
   const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
-  let levels,limestone,coast,freight,college
+  let levels,limestone,coast,freight,college,hydro
   for(const f of fs){
     const d=distance(f,p),t=f.tags
     if(f.delta){
@@ -38,6 +38,10 @@ export function inspect(world,p){
       const priority=d+({building:0,gate:1,arcade:3,quad:6,circuit:4,pitch:3}[f.campus.kind]??15)
       if(!college||priority<college.priority)college={f,priority}
     }
+    if(f.hydro){
+      const a=f.hydro,priority=d+({dam:0,crest:1,hall:1,door:2,spillway:2,pool:9,yard:14,apron:15}[a.kind]??3)
+      if(!hydro||priority<hydro.priority)hydro={...a,priority,place:f.tags.name}
+    }
     if(f.port){
       const priority=d+({deck:14,access:6,lane:4,bore:12}[f.port.kind]||0)
       if(!freight||priority<freight.priority)freight={f,priority}
@@ -53,7 +57,7 @@ export function inspect(world,p){
     const offset=f.kind==='line'?width(t)*.5:0,near=Math.max(0,d-offset)
     // A quay is drawn over a sea polygon. Keep the water in the feature
     // list, below the things actually occupying the deck.
-    const weight=f.port?.kind==='deck'?1.5:f.port&&t.name?.05:
+    const weight=f.hydro?.kind==='dam'?0:f.port?.kind==='deck'?1.5:f.port&&t.name?.05:
       f.campus?.kind==='campus'?7:t.building?.1:t.shop||t.amenity?.3:t.highway||t.railway||t.aeroway?1:t.place?2:t.landuse?9:5
     features.push({id:f.id,name:label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t})
   }
@@ -92,6 +96,7 @@ export function inspect(world,p){
     ...(coast&&{coast}),
     ...(port&&{port}),
     ...(campus&&{campus}),
+    ...(hydro&&{hydro}),
     ...(levels&&{levels}),features:features.slice(0,42)
   }
 }

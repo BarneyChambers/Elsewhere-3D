@@ -47,7 +47,7 @@ function profile(relief,f){
 export function waterProfiles(relief,fs){
   const plans=[]
   for(const f of fs){
-    if(f.kind!=='area'||!still(f.tags)||f.p.length<3||!f.box)continue
+    if(f.hydro||f.kind!=='area'||!still(f.tags)||f.p.length<3||!f.box)continue
     const cache=relief.waterLevels??=new Map()
     let plan=cache.get(f.id)
     if(!plan){

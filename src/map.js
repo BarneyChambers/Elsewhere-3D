@@ -158,9 +158,10 @@ export class FieldMap{
   // ordered drawing lists once and keep live game markers separate.
   layers(fs){
     if(this.sheet?.fs===fs)return this.sheet
-    const sheet={fs,freight:[],campus:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
+    const sheet={fs,freight:[],hydro:[],campus:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
     for(const f of fs){
       const t=f.tags
+      if(f.hydro)sheet.hydro.push(f)
       if(f.port)sheet.freight.push(f)
       if(f.campus&&['campus','building','gate','arcade','circuit'].includes(f.campus.kind))sheet.campus.push(f)
       if(f.kind==='area'){
@@ -235,6 +236,13 @@ export class FieldMap{
       c.beginPath();shape(f.p,true,c);c.fill()
     }
     c.lineCap=c.lineJoin='round'
+    for(const f of sheet.hydro){
+      const kind=f.hydro.kind
+      if(!['dam','penstock','spillway','outlet'].includes(kind))continue
+      c.strokeStyle=kind==='dam'?'#d7c6a4':kind==='penstock'?'#91a19b':'#5aacc7'
+      c.lineWidth=Math.max(1.6,(kind==='dam'?14:kind==='penstock'?3:width(f.tags))*k)
+      c.stroke(shape(f.p))
+    }
     for(const road of sheet.roads){
       const thickness=road.bore?1.9:Math.max(1,road.width*k)
       if(outside(road.box,(thickness/2+1)/k))continue
@@ -265,6 +273,12 @@ export class FieldMap{
     }
     for(const f of freight)if(f.port.kind==='port'||f.port.kind==='berth'){
       label(f.p[0],f.port.code?'Berth '+f.port.code:f.tags.name,'#ffe8ac',1)
+    }
+    const dams=new Set()
+    for(const f of sheet.hydro){
+      if(dams.has(f.id)||!['dam','hall','grid','pool'].includes(f.hydro.kind))continue
+      dams.add(f.id)
+      label(f.hydro.anchor,f.tags.name,f.hydro.kind==='pool'?'#b7f4fd':'#ffe5ad',f.hydro.kind==='dam'?1:3)
     }
     const campusLabels=new Set()
     for(const f of sheet.campus){

@@ -1,3 +1,4 @@
+import {hydroGround,damsIn} from '../Elsewhere/src/hydropower.js'
 import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
 import {clamp,mix,GRID,HALF,SIZE,centerBox,contains,segDist2,pad} from './geo.js'
 import {waterHeight,waterProfiles,localProfiles} from './basins.js'
@@ -35,6 +36,12 @@ export class Relief extends BuiltGround{
         heights[k]=karstDetail(this.w,x0+x*stride,z0+z*stride,heights[k])
     }
     const roadway=cutRoadbeds(this,p,heights,fs,plans)
+    // The valley survey already includes the reservoir, the stilling
+    // basin and the switchback. Apply it after ordinary road grading.
+    if(damsIn(this.w,centerBox(p,HALF)).length){
+      for(let z=0,k=0;z<=GRID;z++)for(let x=0;x<=GRID;x++,k++)
+        heights[k]=hydroGround(this.w,x0+x*stride,z0+z*stride,heights[k])
+    }
     if(fields.length){
       const q=[0,0]
       for(let z=0,k=0;z<=GRID;z++){

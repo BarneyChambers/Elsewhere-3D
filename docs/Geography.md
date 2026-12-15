@@ -2,6 +2,12 @@
 
 The Git submodule pins the generator and the viewer together. [Land.generate](../src/tiles.js) asks the original `World` for zoom-19 features. The native atlas is bundled with the game. It contains the original search, layer controls, routing, inspection, elevation, styles, world file handling and export tools.
 
+## Hydroelectric stations
+
+In **Halcyon**, open **N → Places → Infrastructure → Yorkhead Dam**. From the crest, cross the metal footbridge to the intake, or follow the switchback down to the three-storey turbine hall. Tailrace Walk ends beside the headwall where the water returns to the river. Press **L** for the head and the water levels. The switchyard is fenced.
+
+The [valley survey](../Elsewhere/src/hydropower.js) supplies the reservoir outline and datum, spillway, return channel and station road. The [dam](../src/hydropower.js) carries the player and vehicles above the reservoir. The penstocks supply the same number of generator units inside the hall. Gates, turbines and water levels are fixed. The site has its own local access road and may be isolated from the main road network.
+
 ## Freight quays
 
 In **Halcyon**, press **N**, open **Places → Explore → Infrastructure** and choose **Millham Container Port**. Follow the marked walk to customs or travel to **Millham Trader** to see the berth from the crane apron. The local map shows the quay codes. **L** reports the berth's stock, cranes and freight connection. Each berth also has a supply crate beside its sign.

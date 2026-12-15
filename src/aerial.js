@@ -50,7 +50,7 @@ export function survey(land,fs,o,res,trees,airports){
   const roads=[],bridges=[]
   for(const f of ordered){
     const t=f.tags
-    if(f.port)continue
+    if(f.port||f.hydro?.kind==='dam')continue
     if(f.kind==='area'){
       if(t.building){structures.push(path(f,o));continue}
       const fill=colour(f)

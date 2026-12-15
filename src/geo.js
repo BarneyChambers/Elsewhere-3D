@@ -43,7 +43,7 @@ export const pavedRoute=t=>lane(t)&&!['unpaved','gravel','ground','dirt','compac
 export const linedRoute=t=>pavedRoute(t)&&!['residential','living_street'].includes(t.highway)
 export const vergeWalk=t=>lane(t)&&!t.bridge&&!t.tunnel&&t.sidewalk!=='no'&&
   (['yes','both','left','right'].includes(t.sidewalk)||linedRoute(t)&&+t.maxspeed<=50)
-export const water = t => !!(t.water || t.natural==='water' || t.waterway && t.waterway!=='waterfall')
+export const water = t => !!(t.water || t.natural==='water' || t.waterway && t.waterway!=='waterfall'&&t.waterway!=='dam')
 // Clip long intercity ways before placing individual objects at metre intervals.
 export function clip(a,b,box) {
   let lo=0,hi=1

@@ -1,7 +1,7 @@
 import {T} from './mesh.js'
 import {add,at,dir,normal,sub,dot,clamp,scale,basis,TAU} from './geo.js'
 
-export const hallSizes={pew:[2.76,.706,1.04],lectern:[.851,.635,1.232],exhibit:[1.82,1.242,2.03]}
+export const hallSizes={pew:[2.76,.706,1.04],lectern:[.851,.635,1.232],exhibit:[1.82,1.242,2.03],alternator:[4.27,4.27,2.19]}
 
 // A nave or exhibition gallery keeps its centre line clear even if a
 // side wing, a courtyard or the stair landing takes up one of the bays.
@@ -11,7 +11,22 @@ export function arrangeHall(room,e,place,shapeOK,along,r){
   const breadth=Math.max(...room.p.map(p=>Math.abs(dot(sub(p,e.p),u))))
   const nave=room.hall==='nave'&&!room.level,gallery=room.hall==='gallery'
   const lecture=room.hall==='lecture'
-  if(nave||lecture){
+  const hydro=room.hall==='turbines'
+  if(hydro){
+    // Leave a central maintenance aisle and the stair landing clear.
+    if(!room.level){
+      for(let i=0;i<room.machines;i++){
+        const x=(i-(room.machines-1)/2)*8
+        for(const z of [depth-7.25,depth-12.5,8]){
+          if(place('alternator',q(x,z),u))break
+        }
+      }
+    }
+    for(const s of [-1,1])for(const z of [5,11,17,23]){
+      place(room.level?'desk':'industrial',q(s*(breadth-4.5),z),u)
+      if(room.level)place('console',q(6*s,z),u)
+    }
+  }else if(nave||lecture){
     // The service end faces the entrance. No sitting spot blocks an
     // adjacent seat, the stair or the central strip back to the door.
     if(depth>6.72)place('lectern',q(0,depth-1.34),u)
@@ -45,7 +60,7 @@ export function arrangeHall(room,e,place,shapeOK,along,r){
       }else place(r.pick(['table','bookcase','desk','plant']),p,u)
     }
   }
-  for(const name of gallery?['counter','files','bookcase','desk','cabinet','plant']:['bookcase','plant','cabinet','plant','desk'])along(name)
+  for(const name of hydro?['bench','industrial','files','desk','cabinet','rack']:gallery?['counter','files','bookcase','desk','cabinet','plant']:['bookcase','plant','cabinet','plant','desk'])along(name)
   // Pendant locations are also used by the local light pool pass.
   for(let j=0;j<Math.min(depth-1,56);j+=7.79){
     for(const s of [-1,1])for(let i=3.52;i<Math.min(breadth,34);i+=11.78){
@@ -60,6 +75,20 @@ export function hallPiece(m,f,y){
   const {p,u,w,d,type}=f,pt=basis(p,u)
   const box=(x,z,b,width,h,depth,c,t=T.wood)=>m.box(pt(x,z),y+b,width,h,depth,c,t,u,true)
   const beam=(a,b,r,c)=>m.beam(a,b,r,c,T.metal,5)
+  if(type==='alternator'){
+    const drum=(b,h,r,c,t=T.metal)=>m.pole(p,y+b,h,r,c,t,24)
+    drum(0,.22,2.13,0x545653,T.concrete)
+    drum(.22,1.36,1.91,0x1e6767)
+    drum(1.58,.18,2.01,0xe1ac42)
+    drum(1.76,.15,1.81,0x467776)
+    drum(1.91,.25,.82,0x303e40)
+    for(let i=0;i<18;i++){
+      const axis=dir(i*TAU/18)
+      m.box(add(p,axis,1.91),y+.26,.18,1.31,.114,0x427f77,T.metal,axis)
+      m.pole(add(p,axis,1.62),y+1.91,.09,.078,0x383834,T.metal,6)
+    }
+    return
+  }
   if(type==='pew'){
     if(f.lecture){
       for(const x of [-.91,0,.91]){

@@ -269,6 +269,11 @@ export function building(tile,f){
   if(regional)room.architecture=regional.family
   if(home)room.tier=tier
   if(f.wing)room.propertyId=f.wing.id
+  if(f.hydro?.kind==='hall'){
+    room.hall='turbines'
+    room.business='hydroelectric station'
+    room.machines=tile.fs.filter(g=>g.hydro?.id===f.hydro.id&&g.hydro.kind==='penstock').length
+  }
   if(shop){room.company=shop.index;room.business=shop.business}
   if(college){
     room.campus=f.campus.role

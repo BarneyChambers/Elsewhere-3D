@@ -1,3 +1,5 @@
+import {hydroGround,damsIn,poolWater} from '../Elsewhere/src/hydropower.js'
+import {hydroSkyline} from './hydropower.js'
 import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
 import {sedimentCoast,depositAt} from '../Elsewhere/src/sediment.js'
 import {basinField} from '../Elsewhere/src/geography.js'
@@ -90,6 +92,7 @@ export function panorama(land,origin,res=0,moved){
   const cache=land.horizonSamples??=new Map()
   const fs=streetFeatures(land.w,centerBox(origin,res?halfSpan:1190),res?16:14)
   const profiles=waterProfiles(r,fs),fields=airfields(fs)
+  const dams=damsIn(land.w,centerBox(origin,3820))
   const sites=karstIn(land.w,centerBox(origin,3820))
   const shelf=sedimentCoast(land.w)
   const coast=shelf&&hits(shelf.box,centerBox(origin,4800))?shelf:null
@@ -137,6 +140,11 @@ export function panorama(land,origin,res=0,moved){
       }
     }
     if(h===undefined)h=profiles.length?waterHeight(profiles,x,z,height,Math.hypot(a.span,b.span)+.17):height
+    if(dams.length){
+      if(!close)h=hydroGround(land.w,x,z,h)
+      const channel=poolWater(land.w,x,z,0)
+      if(channel){c=0x397182;wet=true}
+    }
     const terrain=fields.length?fieldHeight(fields,[x,z],h):h
     const k=vertex(a.v,terrain-(res?0:.65),b.v,c,wet?1:0)
     if(i&&j)indices.push(k-stride-1,k-1,k-stride,k-1,k,k-stride)
@@ -153,6 +161,7 @@ export function panorama(land,origin,res=0,moved){
   for(const plan of airports)airportSkyline(plan,origin,vertex,indices,moved)
   if(fs.some(f=>f.port&&f.port.kind!=='bore'&&f.port.kind!=='junction'))
     portSkyline(land.w.containerPort(),origin,vertex,indices)
+  for(const dam of dams)hydroSkyline(dam,origin,vertex,indices)
   if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)
   let buildings=0
   for(const f of fs){
@@ -165,7 +174,7 @@ export function panorama(land,origin,res=0,moved){
     const regional=architecture(land.w,f,p)
     const {height,levels}=massing(f)
     if(!res&&d>746**2&&height<6.1)continue
-    const base=f.port||f.campus?f.structure.start:elevation(p),h=base+height,c=regional?.c??side(f)
+    const base=f.port||f.campus||f.hydro?f.structure.start:elevation(p),h=base+height,c=regional?.c??side(f)
     const wall=regional?.tex===T.curtain?5:regional?.tex===T.precast?6:regional?.family==='lantern'?7:2
     const points=[],holes=[]
     const start=pos.length/3
