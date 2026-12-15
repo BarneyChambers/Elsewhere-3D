@@ -517,11 +517,11 @@ export class View {
       this.camDistance=3.38
       this.pos(g.p,g.flight.y,cam.position)
       cam.rotation.set(-g.pitch,-g.camYaw,0,'YXZ')
-      cam.fov=g.photo?g.photo.fov:this.settings.fov+10
+      cam.fov=g.photo?g.photo.fov:g.flight.fov??this.settings.fov+10
       cam.updateProjectionMatrix();cam.updateMatrixWorld()
       this.uniforms.lampOrigin.value.copy(cam.position)
       const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
-      g.aim={p:g.p,y:g.flight.y,axis:axis.toArray()}
+      g.aim={p:g.p,y:g.flight.y,axis:axis.toArray(),fov:cam.fov}
       this.uniforms.lightOn.value=g.torch?1:0
       this.particles.visible=this.uniforms.rain.value-this.uniforms.snow.value>.033
       return
@@ -609,7 +609,7 @@ export class View {
     }
     this.uniforms.lampOrigin.value.copy(cam.position)
     const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
-    g.aim={p:loc,y:cam.position.y,axis:axis.toArray()}
+    g.aim={p:loc,y:cam.position.y,axis:axis.toArray(),fov:cam.fov}
     this.uniforms.lightOn.value=g.torch&&!g.driving&&!g.photo?.hide?1:0
     const vehicle=g.vehicles[g.driving],beams=this.uniforms.beams.value
     beams.w=0

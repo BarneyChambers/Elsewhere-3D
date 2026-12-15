@@ -1,3 +1,4 @@
+import {remoteSignal} from './relay.js'
 import {inventory} from './inventory.js'
 import {stamp} from './inventory-art.js'
 import {conversation,crewTab} from './contact.js'
@@ -5,14 +6,14 @@ import {profile} from './company.js'
 import {icon,button,esc} from './icons.js'
 import {$,square} from './hud.js'
 import {items,recipes,skills,weight,canMake,level} from './items.js'
-import {pad2,readableDistance,clamp} from './geo.js'
+import {pad2,readableDistance,clamp,dist} from './geo.js'
 import {canTravel} from './transit.js'
 import {FieldMap} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {outfits} from './survivor.js'
 export const modes={
   survival:['Survival','Scavenge a random settlement. Restore the radio relay and build a home.','camp'],
-  horde:['Horde','Start with 250 infected in pursuit. See how long you can last.','skull'],
+  horde:['Horde','Start with up to 250 infected in pursuit. See how long you can last.','skull'],
   explore:['Exploration','Walk or drive through a generated world without infected or lethal needs.','compass']
 }
 const hr='<hr class="rule">'
@@ -74,7 +75,14 @@ function journal(app,g){
   else if(group==='Crew'&&g.partner)html=crewTab(g)
   else if(group==='Log')html='<div class="list">'+[...g.records].reverse().map(e=>`<p><small class="orange">Day ${e.day} / ${esc(e.time)}</small> &nbsp; ${esc(e.text)}</p>`).join('')+'</div>'
   else html=Object.entries({Infected:g.stats.kills,Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+esc(b)+'</span>')).join('')
-  return groupTabs(group,['Condition','Skills',...(g.partner?['Crew']:[]),'Log','Statistics'])+html+hr+`<h3>${esc(obj.title)}</h3><p>${esc(obj.hint)}</p>`+actions(button('map','Map','map'),button('pack','Backpack','pack'))
+  const remote=remoteSignal(g)
+  const note=remote?(remote.p?'Your current signal is '+readableDistance(dist(g.p,remote.p))+' away. ':'')+
+    (remote.retune?'A local signal replaces the old destination. You keep your supplies.':'The relay is already online. Open the atlas to return to it.'):obj.hint
+  return groupTabs(group,['Condition','Skills',...(g.partner?['Crew']:[]),'Log','Statistics'])+html+hr+
+    `<h3>${esc(obj.title)}</h3><p>${esc(note)}</p>`+
+    actions(remote?.p?button('findRelay','Locate signal','map'):button('map','Map','map'),
+      remote?.retune?button('retune','Tune local relay','radio','primary'):button('pack','Backpack','pack'))
+
 }
 function survey(a){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
@@ -197,7 +205,7 @@ export function panel(app){
       title=app.data.features?.[0]?.name||app.data.terrain?.name||'Inspect location';tag='Elsewhere / Field survey'
       size='wide';body=survey(app.data);break
     case 'map':
-      title=g.street||g.town;tag=g.town+'  /  '+g.seed;size='wide';app.map=new FieldMap(app);body=app.map.html();break
+      title=g.street||g.town;tag=g.town+'  /  '+g.seed+'  /  X '+g.p[0].toFixed(1)+'  Y '+g.p[1].toFixed(1);size='wide';app.map=new FieldMap(app);body=app.map.html();break
     case 'success':
       title='Signal established';tag='Emergency channel 88.4'
       body='<p>A voice answers through the static. A supply pack is waiting near the mast.</p>'+
@@ -224,7 +232,7 @@ export function panel(app){
   panel.hidden=false
   const scroll=[...panel.querySelectorAll('.list')].map(o=>o.scrollTop)
   panel.innerHTML=`<div class="sheet ${size}" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
-    <header><div><div class="eyebrow">${esc(tag)}</div><h2 id="panelTitle">${esc(title)}</h2></div>
+    <header><div><div class="eyebrow${id==='map'?' mapSeed':''}">${esc(tag)}</div><h2 id="panelTitle">${esc(title)}</h2></div>
     ${['results','death','error'].includes(id)?'':square('close','x','Close')}</header>${body}</div>`
   if(id==='map')app.map.bind()
   if(id==='new')app.fitting.mount(app)

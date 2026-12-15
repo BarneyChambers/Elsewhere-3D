@@ -1,3 +1,4 @@
+import {remoteSignal,retune} from './relay.js'
 import {showPackStage} from './pack-stage.js'
 import {handKey,switchGun} from './field-kit.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField} from './field-state.js'
@@ -135,7 +136,7 @@ class App{
       $('hud').hidden=true
     }
   }
-  async populate(g,start,resume=false,travel=false,flyTo=null){
+  async populate(g,start,resume=false,travel=false,flyTo=null,attempt=0){
     const i=tile(g.p[0]),j=tile(g.p[1])
     this.busy=false
     const tiles=this.order(g,1)
@@ -146,6 +147,11 @@ class App{
       loading(start.town,.21+.64*(++n/9),n<4?'Building streets and terrain…':'Placing supplies and survivors…')
     }
     g.readyAtSpawn(resume,travel)
+    if(g.needsRally&&!g.flight){
+      if(attempt>=3)throw Error('No streets can hold this horde. Try another starting point.')
+      return this.rally(g,attempt)
+    }
+    if(attempt)g.message('No reachable horde at that point · moved to '+start.town,6)
     if(flyTo)beginFlightView(g,start.p,flyTo)
     loading(start.town,.92,'Preparing the first frame…')
     this.view.draw(g,.035)
@@ -156,9 +162,23 @@ class App{
       g.message('Click or drag to look around · Arrow keys also turn',4)
     this.metrics.fps=0;this.frames=this.elapsed=0;this.adaptAt=g.time+4
     g.introAt=g.flight?g.time-5:g.time
-    update('intro',`<small>${esc(g.mode==='horde'?'Horde  /  250':g.street||g.seed)}</small><h2>${esc(start.town)}</h2>`)
+    update('intro',`<small>${esc(g.mode==='horde'?'Horde  /  '+g.horde.count:g.street||g.seed)}</small><h2>${esc(start.town)}</h2>`)
     $('loading').hidden=true;this.resume(false)
     this.save()
+  }
+  async rally(g,attempt=0){
+    this.loading=true;this.playing=false;this.panelId=''
+    $('hud').hidden=$('panel').hidden=true
+    loading(g.seed,.09,'Finding a connected street for the horde…')
+    try{
+      const start=await this.world.ask('rally',{point:g.p,nonce:g.nonce,attempt})
+      const remaining=g.round.remaining
+      this.view.reset();g.relocate(start)
+      g.round.remaining=remaining
+      g.yaw=g.camYaw=start.yaw
+      g.street=start.street||''
+      await this.populate(g,start,false,false,null,attempt+1)
+    }catch(e){this.error(e)}
   }
   order(g,r){
     const i=tile(g.p[0]),j=tile(g.p[1]),list=[]
@@ -403,7 +423,13 @@ class App{
     else if(cmd==='close')this.close()
     else if(cmd==='resume')this.resume()
     else if(cmd==='flight'){toggleFlight(g);this.resume()}
-    else if(cmd==='nextRound'){g.nextRound();this.resume()}
+    else if(cmd==='retune'){retune(g);this.resume()}
+    else if(cmd==='findRelay')this.show('atlas',{p:remoteSignal(g)?.p})
+    else if(cmd==='nextRound'){
+      g.nextRound()
+      if(g.needsRally)await this.rally(g)
+      else this.resume()
+    }
     else if(cmd==='quit'||cmd==='home'){if(cmd==='home')this.save();this.home()}
     else if(cmd==='export')await this.export()
     else if(cmd==='import')$('file').click()
@@ -460,6 +486,18 @@ class App{
       const q=this.atlas.view
       g.marker=q.journey?.at(-1)||[q.x,q.y];g.route=q.journey;this.resume()
     }else if(cmd==='clearPin'){g.marker=g.route=null;this.map.draw()}
+    else if(cmd==='copyView'){
+      const note=$('mapNote'),link=flightURL(g,location.href)
+      try{
+        await navigator.clipboard.writeText(link)
+        note.textContent='View copied · paste into New game to inspect this spot.'
+      }catch{
+        const field=document.createElement('input')
+        field.type='text';field.value=link;field.readOnly=true
+        field.setAttribute('aria-label','View link · copy with Ctrl+C')
+        note.replaceChildren(field);field.select()
+      }
+    }
     else if(cmd==='recenter'){this.map.center=g.p.slice();this.map.draw()}
     else if(cmd==='navigate'){
       if(!g.marker)g.marker=g.objective().p

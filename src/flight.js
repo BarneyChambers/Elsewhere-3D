@@ -88,6 +88,11 @@ function land(g){
   }
   g.navVersion++
   g.reindex();g.updateContext()
+  if(g.mode==='horde'&&!g.round.cleared&&!g.round.size&&!g.enemies.length){
+    g.round.size=g.horde.count=g.horde.wave()
+    g.needsRally=!g.horde.count
+    if(g.needsRally)g.message('No connected streets · move inland in noclip',5)
+  }
   if(g.mode==='survival'){
     g.horde.prune()
     for(const d of g.space.sectors.values())g.horde.seedArea(d)
@@ -125,14 +130,23 @@ export function fly(g,dt,i){
 
 export function flightURL(g,source){
   const f=g.flight,addr=new URL(source)
-  const yaw=((g.camYaw*180/Math.PI)%360+360)%360
+  // A map opened on foot or in a vehicle records the rendered camera,
+  // including its shoulder offset. No actor or inventory data is copied.
+  const lens=!f&&g.aim
+  const position=lens?.p||g.p,alt=f?.y??lens?.y??(g.y+eye)
+  const h=lens?Math.atan2(lens.axis[0],-lens.axis[2]):g.camYaw
+  const pitch=lens?Math.asin(clamp(lens.axis[1],-1,1)):-g.pitch
+  const yaw=((h*180/Math.PI)%360+360)%360
   const params=new URLSearchParams({
-    seed:g.seed,x:g.p[0].toFixed(3),y:g.p[1].toFixed(3),z:'17',
-    alt:f.y.toFixed(3),yaw:yaw.toFixed(3),pitch:(-g.pitch*180/Math.PI).toFixed(3),
+    seed:g.seed,x:position[0].toFixed(3),y:position[1].toFixed(3),z:'17',
+    alt:alt.toFixed(3),yaw:yaw.toFixed(3),pitch:(pitch*180/Math.PI).toFixed(3),
     clock:g.clock.toFixed(3)
   })
-  if(f.level)params.set('level','1')
-  if(g.mode==='explore'&&g.climateControl?.sky)params.set('sky',g.climateControl.sky)
+  if(f?.level)params.set('level','1')
+  const fov=g.aim?.fov??f?.fov
+  if(Number.isFinite(fov))params.set('fov',fov.toFixed(2))
+  const sky=g.climateControl?.sky||g.weather
+  if(sky)params.set('sky',sky)
   const base=['https:','http:'].includes(addr.protocol)?addr.origin+addr.pathname:''
   return base+'#'+params.toString()
 }
@@ -146,6 +160,7 @@ export function beginFlightView(g,p,view){
   g.yaw=g.camYaw=f.heading=view.yaw*Math.PI/180
   g.pitch=view.pitch?clamp(-view.pitch*Math.PI/180,-1.566,1.566):0
   f.y=f.takeoff=clamp(view.alt??g.space.height(p)+view.agl,-12000,32000)
+  if(view.fov)f.fov=view.fov
   f.level=!!view.level
   g.y=f.y-eye
   g.clock=view.clock??g.clock

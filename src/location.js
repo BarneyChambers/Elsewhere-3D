@@ -17,7 +17,7 @@ export function readLocation(input){
   const alt=read('alt',-12000,32000),agl=read('agl',-20000,32000)
   if(point&&(alt!==undefined||agl!==undefined)){
     result.view={alt,agl,yaw:read('yaw',-360,360)??0,pitch:read('pitch',-90,90)??0,
-      clock:read('clock',0,144000000),sky:params.get('sky')||'',level:params.get('level')==='1'}
+      fov:read('fov',20,115),clock:read('clock',0,144000000),sky:params.get('sky')||'',level:params.get('level')==='1'}
   }
   return result
 }

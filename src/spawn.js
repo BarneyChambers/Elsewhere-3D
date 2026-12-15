@@ -51,7 +51,9 @@ function townSpawn(w,town,r){
   }
   for(let i=0;i<250;i++){
     const p=add(centre,[r(-160,160),r(-160,160)])
-    if(validLand(p,fs)&&!w.terrainAt(...p).water)return {p,yaw:r(-Math.PI,Math.PI)}
+    if(!validLand(p,fs))continue
+    const info=w.terrainAt(...p)
+    if(!info.water&&!info.ocean)return {p,yaw:r(-Math.PI,Math.PI)}
   }
 }
 // nonce is independent of the map seed. A new survivor in the same seed can have a different start.
@@ -71,3 +73,20 @@ export function chooseSpawn(world,nonce,point) {
   throw Error('Could not find a dry starting street. Try another seed.')
 }
 
+// Only used when a loaded Horde arena cannot admit even one pursuer.
+// The seed and atlas are unchanged. Normal pins, bridges, swim starts
+// and explicit camera links are not subject to the dry-land fallback.
+export function rallyPoint(world,nonce,point,attempt=0){
+  const r=random(hash('rally/'+nonce+'/'+attempt,world.s))
+  if(!attempt){
+    const towns=findSites(world,centerBox(point,52000),1)
+      .sort((a,b)=>dist2(point,a.p)-dist2(point,b.p))
+    for(const town of towns.slice(0,4)){
+      const spawn=townSpawn(world,town,r)
+      if(!spawn||dist2(spawn.p,point)<125**2)continue
+      const terrain=world.terrainAt(...spawn.p)
+      if(!terrain.water&&!terrain.ocean)return {...spawn,town:town.name,centre:town.p,terrain}
+    }
+  }
+  return chooseSpawn(world,r.int(0,2147483646))
+}

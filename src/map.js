@@ -48,8 +48,8 @@ export class FieldMap{
     this.rect=null;this.pending=false;this.extent=null
   }
   html(){
-    return `<div class="split" style="margin-bottom:14px"><div class="note">Select a point to navigate. Drag to pan or scroll to zoom.</div>
-      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${button('atlas','World atlas','map')}</div></div>
+    return `<div class="split mapTools"><div class="note" id="mapNote" role="status">Select a point to navigate. Drag to pan or scroll to zoom.</div>
+      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
       <canvas id="fieldmap" aria-label="Local street map"></canvas>
       <div class="split" style="margin-top:14px;flex-wrap:wrap"><div class="tiny" id="routestatus"></div><div class="tools">${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
   }

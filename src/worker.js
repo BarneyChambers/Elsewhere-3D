@@ -1,7 +1,7 @@
 import {createWorld} from '../Elsewhere/src/world.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {route} from '../Elsewhere/src/path.js'
-import {chooseSpawn} from './spawn.js'
+import {chooseSpawn,rallyPoint} from './spawn.js'
 import {Land,mapRecords,transferList} from './tiles.js'
 import {dist} from './geo.js'
 import {panorama} from './panorama.js'
@@ -16,6 +16,8 @@ self.onmessage=async ({data:q})=>{
       world=createWorld(q.seed,{cacheScale:.42})
       land=new Land(world)
       data={...chooseSpawn(world,q.nonce,q.point),seed:world.seed,generator:world.generatorId}
+    }else if(op==='rally'){
+      data=rallyPoint(world,q.nonce,q.point,q.attempt)
     }else if(op==='panorama'||op==='survey'){
       if(op==='survey'&&(!world||world.seed!==q.seed)){
         world=createWorld(q.seed,{cacheScale:.26})

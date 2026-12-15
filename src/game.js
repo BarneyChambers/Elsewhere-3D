@@ -1,3 +1,4 @@
+import {remoteSignal,siteRelay} from './relay.js'
 import {withinReach} from './vicinity.js'
 import {grantKit,upgradeKit} from './field-kit.js'
 import {cancelField,restoreLoads,updateField} from './field-state.js'
@@ -117,23 +118,8 @@ export class Game extends Survival{
     this.y=immersion(this,0);this.room=a.room(this.p,this.y);this.navVersion++
     if(!resuming||travelling)seedClimate(this)
     if(!this.mission&&this.mode!=='explore'){
-      const r=random(hash(this.seed,this.nonce))
+      siteRelay(this)
       const fwd=facing(this.camYaw)
-      const score=f=>dist(f.p,this.p)+(1-dot(fwd,unit(sub(f.p,this.p))))*28
-      let cache=a.nearby(this.p,'containers',75).filter(f=>!f.room&&!['woodland','berry','crops'].includes(f.kind)&&dist2(f.p,this.p)>5**2)
-        .sort((u,v)=>score(u)-score(v))[0]
-      if(!cache){
-        const spot=a.safeSpot(add(this.p,fwd,11),.44,true,24)||this.p
-        cache={p:spot,kind:'crate',id:'signal/box',name:'Relay supplies',y:a.height(spot)+.4}
-        this.drops.push(cache)
-      }
-      let tower
-      for(let i=0;i<30&&!tower;i++){
-        const test=add(this.p,facing(this.camYaw+r(-.61,.61)),r(80,132))
-        tower=a.safeSpot(test,2.31,true,14)
-      }
-      if(!tower)tower=a.safeSpot(add(this.p,fwd,47),1.25,true,62)||add(this.p,fwd,28)
-      this.mission={phase:0,cache:cache.id,cachePos:cache.p,cacheName:cache.name,tower,y:a.height(tower),timer:60}
       if(!Object.values(this.vehicles).some(v=>dist2(v.p,this.p)<100**2)){
         const spot=a.safeSpot(add(this.p,fwd,34),2.53,true,28)
         if(spot)this.vehicles['car/'+this.nonce]={id:'car/'+this.nonce,p:spot,y:a.height(spot),yaw:this.camYaw,u:fwd,type:'car',paint:0x765443,model:1,fuel:52,hp:100,v:0}
@@ -153,8 +139,16 @@ export class Game extends Survival{
     if(resuming)restoreSupport(this)
     arriveTogether(this);findCompany(this)
     if(this.mode==='horde'){
-      if(!resuming&&!this.round.cleared)this.horde.wave(this.round.remaining||MAX_INFECTED)
-      this.round.size||=this.enemies.filter(z=>z.hp>0).length+this.stats.kills
+      const starting=!resuming||(!this.enemies.length&&!this.round.size)
+      if(starting&&!this.round.cleared&&!this.flight){
+        const target=this.round.remaining||MAX_INFECTED
+        const count=this.horde.wave(target)
+        this.needsRally=!count
+        if(count){
+          this.round.size||=count
+          delete this.round.remaining
+        }
+      }else if(!this.flight)this.round.size||=this.enemies.filter(z=>z.hp>0).length+this.stats.kills
     }
     else if(this.mode==='survival'&&!this.flight){
       for(const d of a.sectors.values())this.horde.seedArea(d)
@@ -215,8 +209,10 @@ export class Game extends Survival{
     this.effects=new Effects()
     for(const z of this.enemies)z.deadTime=this.time-46
     this.horde.prune()
+    this.horde.retireWaves()
     this.round={size:this.horde.wave(),cleared:false,start:this.time,number:this.round.number+1}
     this.horde.count=this.round.size
+    this.needsRally=!this.round.size
     this.health=this.stamina=100;this.bleed=this.pain=this.infection=0
     this.bag.ammo=Math.max(180,this.bag.ammo||0)
     this.bag.warden||=1
@@ -237,11 +233,12 @@ export class Game extends Survival{
       const goal=this.partner?.joined&&companionGoal(this)
       return goal||{title:'Explore the world',hint:this.partner&&!this.partner.joined?'J  ·  Signal from '+this.partner.name:'Open the atlas to travel'}
     }
-    const m=this.mission
-    if(!m)return {title:'Find a signal',hint:'Check your radio'}
+    const m=this.mission,remote=remoteSignal(this)
+    if(remote)return {title:m?'Relay out of range':'Find a signal',
+      hint:remote.retune?'J  ·  Tune a local relay':'J  ·  Locate the active relay'}
     if(m.phase===0){
       const stash=this.cache[m.cache]
-      if(stash&&(!(this.bag.cell||stash.cell)||!(this.bag.fuse||stash.fuse))){
+      if(!m.cache||stash&&(!(this.bag.cell||stash.cell)||!(this.bag.fuse||stash.fuse))){
         const needed=[!this.bag.fuse?'a fuse':'',!this.bag.cell?'a battery':''].filter(Boolean).join(' and ')
         return {title:'Find '+needed,hint:'Search workshops or craft supplies · B'}
       }

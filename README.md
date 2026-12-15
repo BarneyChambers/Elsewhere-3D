@@ -28,8 +28,8 @@ If you already cloned the repository, run `git submodule update --init --recursi
 
 Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, leave it random or paste an Elsewhere view link to request a particular start. Share a seed for the same geography. Share a link for the same location. Export a save for the same survivor.
 
-- **Survival** follows a supply trail to a damaged radio relay. Pick up the marked supplies, restore the signal, defend the relay and follow the voice on the other end. Search buildings for equipment and materials. Carrying weight, exposure, thirst, hunger, energy, bleeding and infection affect the journey.
-- **Horde** starts with up to 250 infected in pursuit and equipment ready. A clear chase tops out at 95% of your healthy sprint speed (5.41 vs 5.69 m/s), even after dark. Fatigue and injuries can cost you the lead. Clear the streets and start the next round.
+- **Survival** follows a supply trail to a damaged radio relay. Pick up the marked supplies, restore the signal, defend the relay and follow the voice on the other end. Search buildings for equipment and materials. Carrying weight, exposure, thirst, hunger, energy, bleeding and infection affect the journey. After travelling over 2 km from the current signal, open **J**. **Locate signal** shows the original destination in the atlas. **Tune local relay** chooses a nearby mast until you activate one. It keeps your items and leaves already searched supplies behind.
+- **Horde** starts with up to 250 infected in pursuit and equipment ready. A clear chase tops out at 95% of your healthy sprint speed (5.41 vs 5.69 m/s), even after dark. Fatigue and injuries can cost you the lead. Clear the streets and start the next round. Fallen supplies last through the following round. If a starting pin has no reachable spawn at all, the game finds a dry street in the same world and names the new location.
 - **Exploration** lets you walk, swim and drive without infected or lethal survival needs. Open the world atlas to travel. Try [the pickup in Wrenwall](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3721091.5&y=8773036.3&z=17) or [the vault beside Kirkbridge Close](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3721037.3055&y=8773145.3245&z=17) on a running local server.
 
 ![Infected converging on a city street](docs/screens/horde.jpg)
@@ -90,6 +90,8 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 Beds and bedrolls allow up to four hours of sleep. A seated rest lasts up to 30 minutes. Low water, food or warmth and dangerous illness or infection wake you early. The journal records why you woke. Drinking, eating or warming up gives you time to rest again. Unattended survival needs can still kill you in ordinary play.
 
 Try [climbing a pickup](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3720931.498&y=8773088.138&z=17) or [looking down on the Briar pass](http://127.0.0.1:4173/#seed=Briar-T5MRB6&x=1356352.6&y=3167378.3&z=17&alt=1418.3&yaw=2&pitch=-23&sky=Cloudy&clock=536&level=1). The same movement checks let infected and companions clamber after you.
+
+To report a map issue, press **M** and choose **Copy view**, or press **V** in noclip. The link carries the exact seed, camera position, direction, field of view, game time and weather. Paste it into New game to inspect the same place in Exploration. It omits survivors, altered scenery, inventory and saved progress.
 
 The [visual review](docs/Visual-review.md) compares the original Wrenwall routes against the reference. Local terrain now samples a 16 m lattice, with a finer 2 m mesh. Village grading tapers inside the extent, rural detours cut across slopes and exposed bends have steel rails. Map coordinates and road paths are unchanged.
 

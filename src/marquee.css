@@ -39,6 +39,11 @@
 #panel{background:linear-gradient(110deg,#031a2de8,#04162083);backdrop-filter:blur(4px)}
 .sheet,#panel .talk{background:radial-gradient(ellipse at top left,#163b49f9,#071e2afa 66%,#071623fc),#061e28;border:1px solid #ebbd7e;box-shadow:inset 0 0 0 4px #071923,inset 0 0 0 5px #c78d4b7a,0 21px 74px #0009;scrollbar-color:#d99648 #0b2330}
 .sheet header .eyebrow,#loading .eyebrow{font:400 18px/1.12 var(--credit);letter-spacing:.106em}
+.sheet header .eyebrow.mapSeed{font:500 clamp(11px,1.04vw,15px)/1.4 Mono,monospace;text-transform:none;overflow-wrap:anywhere;letter-spacing:.025em;user-select:text}
+.mapTools{flex-wrap:wrap;margin-bottom:14px}
+.mapTools .tools{flex-wrap:wrap}
+#mapNote{flex:1 1 230px;line-height:1.35}
+#mapNote input{width:100%;min-width:0}
 .eyebrow:before{background:#d84c24;height:3px;width:25px}
 .sheet h3,.photoTitle b{font:400 26px/1.12 var(--credit);letter-spacing:.038em}
 .sheet p,#loading p{color:#e5dbc7}

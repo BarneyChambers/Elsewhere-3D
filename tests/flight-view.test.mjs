@@ -41,3 +41,26 @@ test('plain atlas links and invalid camera heights cannot turn flight on',()=>{
   beginFlightView(e,point,view)
   assert.equal(e.flight.y,205);assert.equal(e.camYaw,0);assert.equal(e.pitch,0)
 })
+
+test('map links reproduce the rendered camera instead of the actor feet in ordinary play',()=>{
+  const g=world()
+  g.readyAtSpawn()
+  g.seed='Ash-3RZBLT'
+  g.aim={p:[-1.372,3.214],y:2.135,axis:[-.6,-.8,0],fov:46.25}
+  g.bag.privateTestItem=88
+  const url=flightURL(g,'http://localhost:4173/?benchmark=abc')
+  const {seed,point,view}=readLocation(url)
+  assert.equal(seed,g.seed)
+  assert.deepEqual(point,g.aim.p)
+  assert.equal(view.alt,g.aim.y)
+  assert.equal(view.yaw,270)
+  assert(Math.abs(view.pitch+53.13)<.001)
+  assert.equal(view.fov,46.25)
+  assert(!url.includes('privateTestItem')&&!url.includes('benchmark'))
+  const next=world({mode:'explore'})
+  next.readyAtSpawn()
+  assert(beginFlightView(next,point,view))
+  assert.equal(next.flight.fov,46.25)
+  assert.equal(readLocation(url+'&other=0').view.fov,46.25)
+  assert.equal(readLocation('#seed=Map&x=0&y=0&alt=10&fov=177').view.fov,undefined)
+})

@@ -281,6 +281,19 @@ export class Horde{
       return true
     })
   }
+  // Round-specific loot is available throughout the following round.
+  // A campaign's persistent drops and the player's own piles are separate.
+  retireWaves(){
+    const g=this.g
+    if(g.mode!=='horde')return
+    const recent='wave/'+g.wave+'/'
+    const retired=id=>id.startsWith('wave/')&&!id.startsWith(recent)
+    for(const id in g.killed)if(retired(id))delete g.killed[id]
+    g.drops=g.drops.filter(d=>!d.id.startsWith('drop/wave/')||!retired(d.id.slice(5)))
+    for(const index of [g.cache,g.storedExpiry]){
+      for(const id in index)if(id.startsWith('drop/wave/')&&retired(id.slice(5)))delete index[id]
+    }
+  }
   organize(){
     const g=this.g
     this.climbs.begin()
