@@ -22,7 +22,7 @@ export function suspension(space,v,fit){
   const side=normal(v.u)
   const elevation=(x,z)=>{
     const p=add(add(v.p,v.u,x),side,z)
-    return space.get(p)?space.height(p):v.y
+    return space.get(p)?space.height(p,v.y):v.y
   }
   const a=elevation(rear,-width)-lowered(v,fit,0),b=elevation(rear,width)-lowered(v,fit,1)
   const c=elevation(front,-width)-lowered(v,fit,2),d=elevation(front,width)-lowered(v,fit,3)

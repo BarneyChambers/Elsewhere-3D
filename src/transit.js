@@ -2,7 +2,7 @@ import {consumption} from './climate.js'
 import {metroLayout} from '../Elsewhere/src/metro.js'
 import {coastalPlaces,coastBelt} from '../Elsewhere/src/coast.js'
 import {transport,findSites} from '../Elsewhere/src/network.js'
-import {dist2,dist,centerBox,length,nearest,clamp} from './geo.js'
+import {dist2,dist,centerBox,length,nearest,clamp,heading,normal} from './geo.js'
 
 // Work on the generator's complete lines. A tile may only contain a short
 // fragment of a route, and identical station names occur in different cities.
@@ -15,10 +15,10 @@ function measure(ps,p){
   }
   return best<1?along:undefined
 }
-const stationType=f=>f.tags.route==='ferry'?'Ferry':f.tags.railway==='subway'?'Metro':'Rail'
+const stationType=f=>f.tags.route==='ferry'?'Ferry':f.tags.railway==='monorail'?'Monorail':f.tags.railway==='subway'?'Metro':'Rail'
 function trip(route,id,p,name,metres,stops=1,direction=''){
   const kind=stationType(route)
-  const kmh={Ferry:29,Metro:56,Rail:84}[kind]
+  const kmh={Ferry:29,Metro:56,Monorail:48,Rail:84}[kind]
   const minutes=Math.ceil(metres*60/(kmh*1000)+(kind==='Ferry'?5:1)+stops*.67)
   return {kind,id,p,name,metres:Math.round(metres),stops,direction,minutes,
     line:route.id,ref:route.tags.ref||'',via:route.tags.name||kind}
@@ -77,6 +77,16 @@ export function departures(w,fixture){
   const id=entry.stationId||entry.id.replace(/\/platform$/,'')
   const st=fs.find(f=>f.id===id)||entry
   const t=st.tags,trips=[]
+  if(t.station==='monorail'){
+    const route=fs.find(f=>f.id===st.transit.route)
+    const stops=route?.transit.stops||[],from=stops.findIndex(f=>f.id===id)
+    if(from>=0)for(const [i,to] of stops.entries()){
+      if(i===from)continue
+      trips.push(trip(route,to.id,to.p,to.name,Math.abs(to.at-stops[from].at),Math.abs(i-from),stops.at(i<from?0:-1).name))
+    }
+    trips.sort((a,b)=>a.metres-b.metres||a.id.localeCompare(b.id))
+    return {id,name:t.name,kind:'Monorail',ref:t.ref,trips}
+  }
   const kind=t.amenity==='ferry_terminal'?'Ferry':t.station==='subway'?'Metro':'Rail'
   if(kind==='Ferry'){
     for(const route of fs){
@@ -100,10 +110,34 @@ export function arrival(w,to){
   const features=w.query(centerBox(to.p,194),19)
   const target=features.find(f=>f.id===to.id)
   const entrance=features.find(f=>f.stationId===to.id||f.id===to.id+'/platform')
+  if(target?.transit?.entry)return target.transit.entry.slice()
   if(entrance||target)return (entrance||target).p[0].slice()
   // Some regional lines terminate at the main rail connection of a city
   // whose station feature is omitted. Stay exactly on the mapped terminus.
   return to.p.slice()
+}
+
+export const landingName=n=>n===1?'S1 platform':n===-1?'Underground arcade':'Street'
+export function changeLevel(g,fixture,level){
+  if(!fixture?.levels||g.driving||g.flight||g.pilot||g.vault||g.air||g.seat||g.support)return false
+  if(dist2(g.p,fixture.p)>3.5**2||Math.abs(g.y+1.29-fixture.y)>1.15)return false
+  const to=fixture.levels.find(l=>l.level===level)
+  if(!to||to.level===fixture.level||!g.space.get(to.p))return false
+  let p=to.p.slice(),y=g.space.ground(p,to.y)
+  if(level===0&&g.space.solid(p,y,.34)){
+    const spot=g.space.safeSpot(p,.36,true,1.44)
+    if(!spot)return false
+    p=spot;y=g.space.height(p)
+  }
+  if(Math.abs(y-to.y)>.55||g.space.solid(p,y,.33))return false
+  const direction=fixture.axis
+  g.p=p;g.y=y;g.speed=g.vertical=0;g.velocity=[0,0];g.pitch=.08
+  const face=level===-1&&fixture.code==='D'?normal(direction).map(x=>x*fixture.side):
+    fixture.code==='C'?direction.map(x=>-x):direction
+  g.camYaw=g.yaw=heading(face)
+  g.room=g.prompt=g.aim=null
+  g.message(landingName(level)+' · Lift '+fixture.code,2.5)
+  return true
 }
 
 export function canTravel(g,to){

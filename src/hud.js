@@ -137,6 +137,18 @@ function helpKeys(g){
   return (g.mode==='explore'?'<div>Spawn car <kbd>Shift V</kbd></div>':'')+'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'
 }
 export function drawHud(g,view,settings,metrics){
+  if(g.trainTrip){
+    const {ticket,state,rate,view:front,waiting}=g.trainTrip
+    const next=waiting?'Loading track':state.stopped?state.from.name:'Next · '+state.to.name
+    compass(g)
+    for(const id of ['needs','context','prompts','directions','markers','ammoHud','loadNotice','messages','wheelLoad'])update(id,'')
+    update('objective','<b>S1   '+esc(ticket.name)+'</b><small>'+esc(next)+'</small>')
+    update('time',Math.round(state.speed*3.6)+' km/h<div class="tiny">'+rate+'× · '+(front?'Cab view':'Chase view')+'</div>')
+    update('hotbar','<div class="action"><kbd>V</kbd> Camera &nbsp; <kbd>R</kbd> Speed &nbsp; <kbd>Space</kbd> Finish journey</div>')
+    update('hints','<div>Pause <kbd>Esc</kbd></div>')
+    $('reticle').className='hide'
+    return
+  }
   const cockpit=g.pilot&&aircraftHud(g.pilot)
   const obj=cockpit||g.objective()
   compass(g)

@@ -116,7 +116,7 @@ export function moveCar(g,v,u,p,tune){
       return false
     }
   }
-  v.y=space.height(v.p)
+  v.y=space.height(v.p,v.y)
   return true
 }
 

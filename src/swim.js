@@ -33,6 +33,6 @@ export function immersion(g,dt){
   g.damp=Math.max(depth*1.6,decay(g.damp,0,.071,dt||0))
   g.damp=Math.min(1,g.damp)
   if(!g.swimming&&g.immersion<.002)g.immersion=0
-  return g.space.ground(g.p,g.room?.stairs||!dt?g.y:undefined)-g.immersion*.89
+  return g.space.ground(g.p,g.y)-g.immersion*.89
 }
 

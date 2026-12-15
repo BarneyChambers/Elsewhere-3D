@@ -5,6 +5,7 @@ import {inWell,stairCamera} from './stairs.js'
 import {opticFov,eyeHeight} from './optics.js'
 import {roomBatch} from './interior.js'
 import {geometry} from './actors.js'
+import {monorailCar,monorailSchedule,trainPosition,carriagePose} from './monorail.js'
 import {FieldProps} from './field-props.js'
 import {EyeView} from './eye-view.js'
 import {recoil} from './field-motion.js'
@@ -225,6 +226,7 @@ export class View {
     this.shutters=[]
     this.interiors=new Map()
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
+    this.trains=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
     this.start=performance.now();this.particles=this.makeWeather();this.traces=new Traces(this)
     this.roadEffects=new RoadEffects(this)
@@ -452,6 +454,8 @@ export class View {
     for(const a of this.people.values())a.dispose()
     for(const a of this.objects.values()){a.removeFromParent();a.geometry.dispose()}
     this.people.clear();this.objects.clear()
+    for(const train of this.trains.values())for(const car of train.cars)car.removeFromParent()
+    this.trains.clear()
     this.origin=[0,0];this.lastHeight=undefined;this.camDistance=3.1;this.pressure=0;this.scale=1;this.resize()
   }
   pos(p,y,v=new V3()){return v.set(p[0]-this.origin[0],y,p[1]-this.origin[1])}
@@ -520,9 +524,40 @@ export class View {
 
     }
   }
+  shuttles(g){
+    // One pair of articulated cars for the full route, even when the
+    // beam appears in several neighbouring sectors in the same frame.
+    for(const {d} of this.tiles.values())for(const f of d.lines||[]){
+      let train=this.trains.get(f.id)
+      if(!train){
+        this.trainGeo??=geometry(monorailCar())
+        const cars=[-1,1].map(()=>{
+          const car=visibleMesh(this.trainGeo,this.mat)
+          this.scene.add(car);return car
+        })
+        train={cars,schedule:monorailSchedule(f)}
+        this.trains.set(f.id,train)
+      }
+      if(train.seen)continue
+      train.seen=true
+      const {at}=trainPosition(train.schedule,g.trainTrip?.route.id===f.id?g.trainTrip.phase:g.time)
+      for(const [i,car] of train.cars.entries()){
+        const pose=carriagePose(f,at+(i?5:-5)),{p,y,u,pitch}=pose
+        this.pos(p,y,car.position)
+        car.rotation.set(0,-Math.atan2(u[1],u[0]),pitch,'YXZ')
+        car.visible=Math.hypot(p[0]-g.p[0],p[1]-g.p[1])<this.uniforms.drawLimit.value+20
+      }
+    }
+    for(const [id,train] of this.trains){
+      if(train.seen){train.seen=false;continue}
+      for(const car of train.cars)car.removeFromParent()
+      this.trains.delete(id)
+    }
+  }
   sync(g,dt){
     const p=g.p,q=this.quality,origin=this.origin=[tile(p[0])*SIZE,tile(p[1])*SIZE],u=this.uniforms
     applyWeather(u,g,origin,this.settings)
+    this.shuttles(g)
     const showers=Math.max(0,u.rain.value-u.snow.value)
     this.particles.geometry.setDrawRange(0,2*(216+Math.ceil(showers*[953,2185,3240][q])))
     const flying=g.flight||g.pilot?.airborne
@@ -586,7 +621,7 @@ export class View {
     }
     this.fleet.sync(this,g)
     this.aircraft.sync(this,g,dt)
-    if(g.flight||g.glasses||g.pilot)this.player.root.visible=false
+    if(g.flight||g.glasses||g.pilot||g.trainTrip)this.player.root.visible=false
     else body(this.player,g,g.y,!g.talking&&!g.photo?.hide&&!g.driving&&!g.board&&this.camDistance>.76)
     if(this.friend){
       const a=g.partner
@@ -638,15 +673,16 @@ export class View {
   }
   camera(g,dt){
     if(g.pilot)return aircraftCamera(this,g)
-    if(g.flight||g.glasses){
-      const cam=this.cam,height=g.flight?g.flight.y:eyeHeight(g)
+    if(g.flight||g.glasses||g.trainTrip){
+      const cab=g.trainTrip?.camera
+      const cam=this.cam,height=cab?cab.y:g.flight?g.flight.y:eyeHeight(g)
       this.eyeBlend=0
       this.lastHeight=undefined;this.pressure=this.screen.focus.value=0
       this.screen.portraitLens.value.set(4,0)
       this.camDistance=3.38
-      this.pos(g.p,height,cam.position)
+      this.pos(cab?.p||g.p,height,cam.position)
       cam.rotation.set(-g.pitch,-g.camYaw,0,'YXZ')
-      cam.fov=g.photo?g.photo.fov:g.glasses?opticFov(this.settings.fov,g.glasses):g.flight.fov??this.settings.fov+10
+      cam.fov=cab?58:g.photo?g.photo.fov:g.glasses?opticFov(this.settings.fov,g.glasses):g.flight.fov??this.settings.fov+10
       cam.updateProjectionMatrix();cam.updateMatrixWorld()
       this.uniforms.lampOrigin.value.copy(cam.position)
       const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
@@ -711,9 +747,11 @@ export class View {
       if(g.support||g.vault?.support)bound=roofCamera(g,center,smoothY,desired,high,bound)
       const ratio=stairCamera(room?.stairs,center,smoothY,desired,high,g.y,bound)
       reach*=Math.max(.016,ratio)
-      const low=g.space.ground(lerp(center,desired,ratio),room?.stairs?g.y:undefined)+.23
+      const low=g.space.ground(lerp(center,desired,ratio),g.y)+.23
       if(high<0&&smoothY+high*ratio<low)reach=Math.min(reach,(smoothY-low)/Math.max(.001,-Math.sin(pitch)))
       if(room&&high>0)reach=Math.min(reach,((stair?g.y:room.y)+2.71-smoothY)/Math.sin(pitch))
+      const floor=g.space.publicFloor(center,g.y)
+      if(floor&&floor.kind!=='viaduct'&&high>0)reach=Math.min(reach,(floor.y+3.06-smoothY)/Math.sin(pitch))
       reach=Math.max(.036,reach)
     }
     this.camDistance=g.photo?reach:Math.min(reach,decay(this.camDistance,reach,9,dt))

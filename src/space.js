@@ -7,7 +7,7 @@ import {openPane} from './windows.js'
 import {platform} from './vehicle-surface.js'
 import {stairHeight,storey,inWell} from './stairs.js'
 import {shoreMask} from './shore.js'
-import {walkHeight} from './levels.js'
+import {walkHeight,publicFloor} from './levels.js'
 function updateWall(s,a,b,y){
   s.a=a;s.b=b;s.y=y
   s.x0=Math.min(a[0],b[0])-.05;s.x1=Math.max(a[0],b[0])+.05
@@ -128,7 +128,7 @@ export class Space{
     if(d.shore===undefined)d.shore=shoreMask(d)
     d.rivers=d.features.filter(f=>f.kind==='area'&&water(f.tags))
     d.channels=d.features.filter(f=>f.kind==='line'&&water(f.tags)&&!f.tags.tunnel&&!f.tags.covered)
-    d.roads=d.features.filter(f=>f.kind==='line'&&(f.tags.highway||f.tags.aeroway||f.tags.man_made==='pier'))
+    d.roads=d.features.filter(f=>!f.transit&&f.kind==='line'&&(f.tags.highway||f.tags.aeroway||f.tags.man_made==='pier'))
     d.waterAccess=d.roads.filter(f=>f.tags.bridge||f.tags.man_made==='pier')
   }
   remove(k){
@@ -144,9 +144,16 @@ export class Space{
     this.slots.delete(key(tile(old.origin[0]),tile(old.origin[1])))
     this.buildings.clear()
   }
-  height(p){
+  height(p,ref){
     const d=this.get(p)
+    if(d&&ref!=null){
+      const lane=publicFloor(d.surfaces,p,ref,true)
+      if(lane)return lane.y
+    }
     return d?surface(d.heights,d.origin,p[0],p[1]):0
+  }
+  publicFloor(p,ref){
+    return publicFloor(this.get(p)?.surfaces,p,ref)
   }
   level(base,index){
     if(!base?.stairs||!index||index>=base.stairs.levels||index<0)return index===0?base:null
@@ -187,6 +194,8 @@ export class Space{
   }
   ground(p,ref){
     if(Number.isFinite(ref)){
+      const floor=this.publicFloor(p,ref)
+      if(floor)return floor.y
       const room=this.room(p)
       if(room?.garage&&ref<room.y+1.4&&inGarage(room,p))return room.y-garageDrop
       if(room?.stairs)return stairHeight(room.stairs,p,ref)
@@ -419,7 +428,7 @@ export class Space{
     }
     return p
   }
-  safeSpot(p,r=.45,dry=true,max=38,parking=null){
+  safeSpot(p,r=.45,dry=true,max=38,parking=null,ref){
     for(let i=0;i<450;i++){
       const q=add(p,dir(i*2.39996),i===0?0:max*i/450)
       if(!this.get(q)||dry&&this.water(q))continue
@@ -427,7 +436,9 @@ export class Space{
       // A parked car may be inches from an exterior wall. Never eject
       // the driver through it by accepting an outdoor point first.
       if(parking?room!==parking||!inGarage(room,q):room)continue
-      if(!this.solid(q,room?.y??this.height(q),r,1.84))return q
+      const y=room?.y??this.height(q,ref)
+      if(ref!=null&&Math.abs(y-ref)>1)continue
+      if(!this.solid(q,y,r,1.84))return q
     }
     return null
   }

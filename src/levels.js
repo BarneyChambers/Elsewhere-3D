@@ -26,8 +26,19 @@ export function walkHeight(surfaces,p,ref,ground){
     // A solid plinth replaces its ground. On an open structure enter
     // only by walking onto a ramp or from an adjacent landing.
     const delta=Math.abs(y-(ref??ground))
-    if(s.stacked&&delta>.84)continue
+    if(s.stacked&&(ref==null||delta>.95))continue
     if(delta<best){level=y;best=delta}
   }
   return level
+}
+
+// Use a surveyed floor only when the current vertical position can
+// reach it. In particular, a surface query never jumps onto a viaduct.
+export function publicFloor(surfaces,p,ref,vehicle=false){
+  if(!surfaces?.length||!Number.isFinite(ref))return
+  for(const s of surfaces){
+    if(!s.stacked||vehicle&&s.kind!=='viaduct')continue
+    const y=supportPoint(s,p)
+    if(y!=null&&Math.abs(y-ref)<=.95)return {id:s.id,kind:s.kind,y}
+  }
 }

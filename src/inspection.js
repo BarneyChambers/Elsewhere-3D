@@ -17,9 +17,14 @@ function distance(f,p){
 export function inspect(world,p){
   const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
+  let levels
   for(const f of fs){
     const d=distance(f,p),t=f.tags
     if(d>21)continue
+    if(f.transit&&d<(levels?.distance??15)){
+      const {kind,platform,concourse,ground,name,raise}=f.transit
+      if(platform||kind==='viaduct')levels={distance:d,name:name||f.tags.name,ground,platform,concourse,raise}
+    }
     const offset=f.kind==='line'?width(t)*.5:0,near=Math.max(0,d-offset)
     const weight=(t.building?.1:t.shop||t.amenity?.3:t.highway||t.railway||t.aeroway?1:t.place?2:t.landuse?9:5)
     features.push({id:f.id,name:label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t})
@@ -33,7 +38,7 @@ export function inspect(world,p){
     country:c?.name,capital:c?.capital?.name,language:l.native===l.name?l.name:l.name+' · '+l.native,
     water:w&&{name:w.name||w.water,width:w.width,elevation:w.elevation},
     lot:lot&&{area:Math.round(lot.area),tenure:lot.ownership,use:lot.landuse,frontage:lot.frontage,id:lot.id,split:lot.split},
-    features:features.slice(0,42)
+    ...(levels&&{levels}),features:features.slice(0,42)
   }
 }
 export function inspectionPoint(g){

@@ -36,7 +36,8 @@ import {esc,icon} from './icons.js'
 import {inspectionPoint} from './inspection.js'
 import {readLocation} from './location.js'
 import {panoramaOrigin,needsPanorama} from './panorama.js'
-import {finishTrip,canTravel} from './transit.js'
+import {finishTrip,canTravel,changeLevel} from './transit.js'
+import {startTrainTrip,advanceTrainTrip,leaveTrainTrip} from './train-trip.js'
 import {randomSeed} from './spawn.js'
 import {readWorldSave} from '../Elsewhere/src/saves.js'
 import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
@@ -312,9 +313,14 @@ class App{
     }
   }
   async board(){
-    const g=this.game,to=this.data?.selected
-    if(this.loading||!g||this.panelId!=='departures'||!to||canTravel(g,to))return
-    this.save();this.lock()
+    const g=this.game
+    if(this.loading||!g)return
+    const ride=g.trainTrip
+    const to=ride?ride.ticket:this.data?.selected
+    if(!ride&&this.panelId!=='departures'||!to||canTravel(g,to))return
+    if(ride)leaveTrainTrip(g)
+    else this.save()
+    this.lock()
     this.loading=true;this.playing=false;this.panelId=''
     $('hud').hidden=$('panel').hidden=true
     loading(to.name,.12,to.kind+' · '+to.minutes+' min')
@@ -348,7 +354,7 @@ class App{
   }
   save(){
     const g=this.game
-    if(!g||!g.ready||g.dead||g.benchmark||this.loading)return
+    if(!g||!g.ready||g.dead||g.benchmark||this.loading||g.trainTrip)return
     this.saved=structuredClone(g.snapshot())
     const checkpoint=write(saveKey,this.saved)
     this.records.put(this.saved).catch(()=>{
@@ -373,6 +379,7 @@ class App{
     }finally{if(world!==this.world)world?.close()}
   }
   show(id,data){
+    if(id==='pause'&&this.game?.trainTrip)id='train'
     if(this.loading||this.game?.dead&&id!=='death'&&id!=='error')return
     $('home').inert=true
     this.audio.panel(id)
@@ -584,9 +591,19 @@ class App{
     }else if(cmd==='use-sky'&&this.photo?.sky.apply()){
       this.parentPanel=null;this.close();this.save()
     }else if(cmd==='travel')await this.travel()
+    else if(cmd==='lift'&&this.panelId==='departures'){
+      if(changeLevel(g,this.data.fixture,Number(k))){
+        this.view.lastHeight=undefined;this.view.camDistance=.45
+        this.resume();this.save()
+      }else{this.resume();g.message('Move closer to the lift or clear its landing.')}
+    }
     else if(cmd==='trip'&&this.panelId==='departures'){
       this.data.selected=this.data.trips?.[+k]
       panel(this)
+    }else if(cmd==='ride'&&this.panelId==='departures'){
+      this.save()
+      if(startTrainTrip(g,this.data.id,this.data.selected))this.resume()
+      else await this.board()
     }else if(cmd==='board')await this.board()
     else if(cmd==='inspect'){
       const p=this.panelId==='map'?(g.marker||g.p).slice():inspectionPoint(g)
@@ -780,6 +797,15 @@ class App{
       if(key==='Tab'||key==='Space'||key.startsWith('Arrow'))e.preventDefault()
       this.keys.add(key)
       if(e.repeat)return
+      if(g.trainTrip){
+        const r=g.trainTrip
+        if(key==='Escape')this.show('pause')
+        if(key==='Space')this.board()
+        if(key==='KeyH')$('hud').hidden=!$('hud').hidden
+        if(key==='KeyV')r.view=1-r.view
+        if(key==='KeyR')r.rate=r.rate===1?3:r.rate===3?6:1
+        return
+      }
       if(g.glasses){
         if(key==='KeyE'){markView(g);return}
         if(key==='KeyK'&&!g.benchmark){this.show('photo',{fieldLens:g.glasses});return}
@@ -922,7 +948,7 @@ class App{
       this.audio.unlock()
       const locked=document.pointerLockElement===canvas
       if(!locked){this.lock();this.dragging=true;this.dragDistance=0}
-      if(this.game.pilot)return
+      if(this.game.pilot||this.game.trainTrip)return
       if(this.game.glasses){
         if(e.button===2)this.game.glasses=0
         else if(locked&&e.button===0)markView(this.game)
@@ -1032,12 +1058,14 @@ class App{
           }
           this.frames=0;this.elapsed=0
         }
-        if(this.frame%3===0||g.flight||g.pilot)this.stream()
+        if(this.frame%3===0||g.flight||g.pilot||g.trainTrip)this.stream()
         const start=performance.now()
-        if(!g.dead)this.controls(dt)
+        if(!g.dead&&!g.trainTrip)this.controls(dt)
         const steps=Math.ceil(dt/(1/35))
         for(let i=0;i<steps&&this.playing;i++){
-          g.update(dt/steps,this.input)
+          if(g.trainTrip){
+            if(advanceTrainTrip(g,dt/steps))this.board()
+          }else g.update(dt/steps,this.input)
           if(!g.driving)this.input.jump=false
           this.input.tap=this.input.shove=false
         }
@@ -1047,7 +1075,7 @@ class App{
           this.prev=t
           // Aim now reflects the frame the player sees, including the
           // shoulder camera sliding in against a stairwell wall.
-          if(!g.flight&&!g.dead&&!g.driving)g.updateContext()
+          if(!g.flight&&!g.dead&&!g.driving&&!g.trainTrip)g.updateContext()
           drawHud(g,view,this.settings,this.metrics)
         }
         if(this.benchmark)this.test(t,spent)

@@ -6,7 +6,7 @@ import {SIZE,add,tileKey} from './geo.js'
 export function nextSector(g,i,j,r){
   const {p,space:{sectors}}=g
   if(sectors.size===(2*r+1)**2)return
-  const ahead=(g.flight||g.driving||g.pilot)&&g.speed?add(p,g.velocity,Math.min(.78,185/g.speed)):null
+  const ahead=(g.flight||g.driving||g.pilot||g.trainTrip)&&g.speed?add(p,g.velocity,Math.min(.78,185/g.speed)):null
   let best=Infinity,nearest=Infinity,x0,z0
   for(let x=i-r;x<=i+r;x++)for(let z=j-r;z<=j+r;z++){
     if(sectors.has(tileKey(x,z)))continue

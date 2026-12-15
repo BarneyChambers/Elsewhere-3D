@@ -167,11 +167,21 @@ export class FieldMap{
       if(building){c.lineWidth=.7;c.strokeStyle='#99958188';c.stroke(a)}
     }
     c.lineCap=c.lineJoin='round'
-    for(const f of fs)if(f.kind==='line'&&(f.tags.highway||f.tags.railway)){
+    for(const f of fs)if(!f.transit&&f.kind==='line'&&(f.tags.highway||f.tags.railway)){
       c.lineWidth=Math.max(1,width(f.tags)*k)
       c.strokeStyle=f.tags.railway?'#191d19':street(f.tags)?'#787764':'#9695845e'
       c.stroke(shape(f.p))
     }
+    for(const f of fs)if(f.transit&&f.kind==='line'){
+      const kind=f.transit.kind
+      if(!['guideway','arcade','cross','viaduct'].includes(kind))continue
+      const below=kind==='arcade'||kind==='cross'
+      c.lineWidth=kind==='viaduct'?Math.max(2,3.9*k):2.6
+      c.strokeStyle=below?'#cbb1f1':kind==='viaduct'?'#eda65e':'#51dacf'
+      c.setLineDash(below?[4,4]:[])
+      c.stroke(shape(f.p))
+    }
+    c.setLineDash([])
     c.lineWidth=.61;c.strokeStyle='#afb59d19'
     for(let x=0;x<w;x+=50*k){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke()}
     for(let z=0;z<h;z+=50*k){c.beginPath();c.moveTo(0,z);c.lineTo(w,z);c.stroke()}
@@ -222,10 +232,14 @@ export class FieldMap{
     for(const f of fs)if(f.kind==='point'&&(
       ['subway_entrance','platform','station'].includes(f.tags.railway)||f.tags.amenity==='ferry_terminal')){
       const t=f.tags,p=f.p[0],ferry=t.amenity==='ferry_terminal'
-      const name=ferry?'Ferry':t.railway==='subway_entrance'||t.station==='subway'?'Metro':'Rail'
+      const name=ferry?'Ferry':t.station==='monorail'?'Monorail':t.railway==='subway_entrance'||t.station==='subway'?'Metro':'Rail'
       if(t.station==='subway'&&this.zoom>1.6)continue
       dot(p,'#73d5df',5)
       label(p,[t.ref||name,t.name].filter(Boolean).join(' · '),'#a8ebee',true)
+    }
+    for(const f of fs)if(f.transit?.kind==='lift'&&this.zoom>1.25){
+      dot(f.p[0],'#d6b0f7',3.8)
+      label(f.p[0],'Lift '+f.tags.ref,'#e8ceff',true)
     }
     for(const f of fs)if(f.kind==='point'&&f.tags.amenity!=='ferry_terminal'&&(f.tags.shop||f.tags.amenity&&f.tags.name)){
       const p=f.p[0],color=['pharmacy','doctors','dentist'].includes(f.tags.amenity)?'#df8776':'#cfbd88'

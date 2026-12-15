@@ -147,7 +147,7 @@ export class Game extends Survival{
     if(this.mission&&tileAt(this.mission.tower)===d.key)this.mission.y=this.space.height(this.mission.tower)
     for(const obj of this.structures)if(tileAt(obj.p)===d.key&&!obj.story&&!obj.pane)obj.y=this.space.ground(obj.p)
     for(const v of [...Object.values(this.vehicles),...Object.values(this.wreckage)])if(tileAt(v.p)===d.key){
-      const ground=this.space.height(v.p)
+      const ground=this.space.height(v.p,v.y)
       if(v.id===this.driving&&Number.isFinite(v.springY)&&Math.abs(v.y-ground)<.6){
         // Preserve the suspension phase on a rolling save, including a
         // crest or a slide. Old saves and regenerated terrain settle anew.
@@ -201,7 +201,9 @@ export class Game extends Survival{
     const base=a.room(this.p)
     const restore=resuming&&this.resumeFloor?.id===base?.stairs?.id&&base?.stairs&&Number.isFinite(this.resumeFloor?.above)
     this.y=restore?base.y+clamp(this.resumeFloor.above,0,base.top-base.y-.5):a.ground(p)
-    if(resuming&&!this.driving&&!this.flight&&!this.pilot)this.p=a.resolveFurnishings(this.p,restore?this.y:undefined)
+    const floor=resuming&&a.publicFloor(p,this.resumeFloor?.y)
+    if(floor&&floor.id===this.resumeFloor?.id)this.y=floor.y
+    if(resuming&&!floor&&!this.driving&&!this.flight&&!this.pilot)this.p=a.resolveFurnishings(this.p,restore?this.y:undefined)
     this.resumeFloor=null
     let shelter
     if(!resuming){
@@ -268,6 +270,7 @@ export class Game extends Survival{
     }else{this.checkMission();this.updateContext()}
   }
   snapshot(){
+    if(this.trainTrip)return this.trainTrip.checkpoint
     const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies,outfit:this.outfit}
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
     state.loaded={...this.loaded}
@@ -278,6 +281,10 @@ export class Game extends Survival{
     if(this.effects.flying.length)state.flying=this.effects.snapshot()
     const home=this.space.room(this.p)
     if(!this.flight&&!this.pilot&&home?.stairs)state.floor={id:home.id,above:this.y-home.y}
+    if(!this.flight&&!this.pilot){
+      const floor=this.space.publicFloor(this.p,this.y)
+      if(floor)state.floor={id:floor.id,y:floor.y}
+    }
     // Mid-animation saves resume on solid ground, clear of the obstacle.
     if(this.vault)state.p=(this.vault.progress>.56?this.vault.land:this.vault.start).slice()
     if(this.support)state.support=this.support
@@ -444,6 +451,7 @@ export class Game extends Survival{
       else push(f,'search',(['woodland','berry','crops'].includes(f.kind)?'':'Search  ·  ')+f.name,2.73)
     }
     for(const f of a.nearby(p,'fixtures',3.75,this.room)){
+      if(f.levels&&Math.abs(f.y-this.y-1.29)>1.15)continue
       if(f.room&&f.room!==this.room?.id)continue
       if(f.site&&!this.canUseService(f))continue
       if(f.type==='garage')push(f,'garage',f.name,2.91)
@@ -615,10 +623,10 @@ export class Game extends Survival{
       if(v.tumble&&(!v.tumble.rest||roadSpeed(v)>.12)){this.message('Wait for the vehicle to stop');return}
       if(roadSpeed(v)>1.48||v.airborne){this.message('Stop before getting out');return}
       const room=this.space.room(v.p)
-      const spot=this.space.safeSpot(exitPoint(v),.41,true,5,inGarage(room,v.p)?room:null)
+      const spot=this.space.safeSpot(exitPoint(v),.41,true,5,inGarage(room,v.p)?room:null,this.space.publicFloor(v.p,v.y)?.y)
       if(!spot){this.message('No room beside the car');return}
       resetCar(v);v.headlights=v.highBeam=false;v.parked=true;this.velocity=[0,0]
-      this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot)
+      this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot,v.y)
       this.board=v.tumble?null:boarding(this,v,true)
     }else{
       if(!this.canReachCar(v))return

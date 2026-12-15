@@ -15,6 +15,7 @@ import {streetFeatures} from './street-lots.js'
 import {building} from './buildings.js'
 import {residentialDrives} from './garage-plans.js'
 import {hillsideDwelling,propertyFloors} from './hillside.js'
+import {buildCityLevels,publicFloors} from './city-levels.js'
 import {paint} from './ground.js'
 import {groundCover} from './ground-cover.js'
 import {ways} from './streets.js'
@@ -71,6 +72,11 @@ export function mapRecords(fs,box){
     if(f.structure)entry.structure=f.structure
     if(f.split)entry.split=f.split
     if(f.propertyId)entry.propertyId=f.propertyId
+    if(f.transit){
+      const {kind,platform,concourse,ground,name,metres}=f.transit
+      entry.transit={kind,platform,concourse,ground,name,metres}
+      if(f.stratum)entry.stratum=f.stratum
+    }
     if(t.amenity==='parking')entry.motor=motorSite(f)
     if(f.kind==='point')items.push({...entry,p:f.p})
     else if(f.kind==='line'){
@@ -100,7 +106,8 @@ class Sector {
     this.relief=relief
     this.base=new Batch(this.origin);this.near=new Batch(this.origin);this.glass=new Batch(this.origin)
     const sample=pad(this.box,48)
-    this.fs=fs.filter(f=>hits(f.box,sample))
+    this.vertical=fs.filter(f=>f.transit&&hits(f.box,pad(this.box,64)))
+    this.fs=fs.filter(f=>!f.transit&&hits(f.box,sample))
     this.courts=courtyards(this.fs,region,this.seed,this.box)
     this.ids=new Map(this.fs.map(f=>[f.id,f]))
     this.profiles=localProfiles(profiles,sample)
@@ -162,6 +169,7 @@ class Sector {
     // Reserve a label for each market stall before filling the per-sector
     // sign atlas with street numbers on the surrounding shops.
     furnishCourts(this)
+    buildCityLevels(this)
     airfield(this)
     const box=pad(this.box,35)
     for(const f of this.fs){
@@ -190,7 +198,9 @@ class Sector {
     if(this.cover)out.cover=this.cover
     if(this.socks)out.socks=this.socks
     out.paving=pavingTypes[this.district?.family]||0
-    out.surfaces=propertyFloors(this)
+    out.surfaces=propertyFloors(this).concat(publicFloors(this))
+    if(this.lines.length)out.lines=this.lines
+    if(this.vertical.length)out.features.push(...mapRecords(this.vertical,this.box))
     out.squares=this.courts.filter(c=>this.owns(c.p)).map(({p,kind,nodes})=>({
       p,kind,stalls:nodes.filter(n=>n.type==='stall').length
     }))
@@ -213,7 +223,7 @@ export class Land {
     const a=Math.floor((i+1)/3),b=Math.floor((j+1)/3),key=tileKey(a,b)
     if(!this.regions.has(key)){
       if(this.regions.size>=9)this.regions.delete(this.regions.keys().next().value)
-      const bounds=centerBox([a*3*SIZE,b*3*SIZE],SIZE*1.5+56+bankReach)
+      const bounds=centerBox([a*3*SIZE,b*3*SIZE],SIZE*1.5+64+bankReach)
       const fs=streetFeatures(this.w,bounds)
       this.regions.set(key,{fs,profiles:waterProfiles(this.relief,fs)})
     }

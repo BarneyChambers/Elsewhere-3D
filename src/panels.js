@@ -21,7 +21,7 @@ import {$,square} from './hud.js'
 import {items,skills,weight,level} from './items.js'
 import {renderCraft} from './recipe-panel.js'
 import {pad2,readableDistance,clamp,dist} from './geo.js'
-import {canTravel} from './transit.js'
+import {canTravel,landingName} from './transit.js'
 import {FieldMap} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {outfits} from './survivor.js'
@@ -95,7 +95,7 @@ function journal(app,g){
 }
 function survey(a){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
-  const {terrain:t,lot,water}=a
+  const {terrain:t,lot,water,levels}=a
   const fact=(k,v)=>v==null||v===''?'':row(k,'<b>'+esc(v)+'</b>')
   const features=a.features.map((f,i)=>
     '<details '+(i===0?'open':'')+'><summary>'+esc(f.name)+' <small>'+readableDistance(f.d)+'</small></summary>'+
@@ -108,6 +108,9 @@ function survey(a){
       (Number.isFinite(lot.frontage)?fact('Frontage',lot.frontage.toFixed(1)+' m'):''):'')+
     (lot?.split?hr+'<h3>Split-level home</h3>'+fact('Street entrance',lot.split.front.toFixed(2)+' m')+
       fact('Rear entrance',lot.split.rear.toFixed(2)+' m')+fact('Raised garden',lot.split.garden.toFixed(2)+' m'):'')+
+    (levels?hr+'<h3>'+esc(levels.name)+'</h3>'+(levels.raise?fact('Upper lane rise',levels.raise.toFixed(2)+' m'):
+      fact('S1 platform',levels.platform.toFixed(2)+' m')+fact('Street',levels.ground.toFixed(2)+' m')+
+      (levels.concourse==null?'':fact('Arcade',levels.concourse.toFixed(2)+' m'))):'')+
     hr+'<p class="note">'+esc(a.seed)+'<br>'+a.p[0].toFixed(2)+' E · '+a.p[1].toFixed(2)+' S</p></div>'+
     '<div><h3>Map features</h3><div class="list">'+(features||'<p class="note">No mapped objects within 21 m.</p>')+'</div></div></div>'+
     actions(close,button('showPlace','World atlas','map'),button('markPlace','Set waypoint','pin','primary'))
@@ -216,13 +219,29 @@ export function panel(app){
       }
       break
     }
+    case 'train':
+      tag='S1  /  On board';title=g.trainTrip.ticket.name
+      body='<p>Journey paused. Your platform checkpoint is safe until you arrive.</p>'+
+        actions(button('board','Finish journey','arrow'),button('resume','Continue ride','arrow','primary'))
+      break
     case 'departures':{
       const {fixture,kind,ref,trips,selected,error}=app.data
       title=app.data.name||fixture.ref||fixture.service
       tag=[kind||fixture.service,ref,'Departures'].filter(Boolean).join('  /  ')
       if(app.data.loading){body='<p>Checking connections…</p>';break}
+      const lift=fixture.levels&&!selected
+      const liftPanel=lift?
+        '<div class="split"><b>Lift '+esc(fixture.code)+'</b><span class="tiny muted">'+landingName(fixture.level)+'</span></div>'+
+        '<div class="list">'+fixture.levels.filter(l=>l.level!==fixture.level).sort((a,b)=>b.level-a.level).map(l=>
+          '<button class="departure" data-do="lift:'+l.level+'"><span class="routeTag">'+(l.level>0?'+1':l.level===0?'G':'−1')+
+          '</span><span><strong>'+landingName(l.level)+'</strong><small>'+l.y.toFixed(1)+' m</small></span><b>'+(l.level>fixture.level?'↑':'↓')+'</b></button>').join('')+'</div>'+hr:''
+      if(lift&&fixture.level!==1){
+        tag='S1  /  Monorail  /  Lift '+fixture.code
+        body=liftPanel+'<p class="note">'+(fixture.code==='A'?'Board the suspended line on the upper platform.':'Follow the gold line underground to Lift A for the S1 platform.')+'</p>'+actions(close,button('atlas','World atlas','globe'))
+        break
+      }
       if(!trips?.length){
-        body='<p>'+esc(error||'No services leave this stop. Check the world atlas for another route.')+'</p>'+actions(close,button('atlas','World atlas','globe'))
+        body=liftPanel+'<p>'+esc(error||'No services leave this stop. Check the world atlas for another route.')+'</p>'+actions(close,button('atlas','World atlas','globe'))
         break
       }
       const duration=t=>t.minutes<60?t.minutes+' min':Math.floor(t.minutes/60)+' h '+pad2(t.minutes%60)+' min'
@@ -234,11 +253,13 @@ export function panel(app){
           '<div class="segment">'+[duration(to),readableDistance(to.metres),to.kind==='Ferry'?'Foot passengers':to.stops+' stop'+(to.stops===1?'':'s')].join('  ·  ')+'</div>'+
           '<div class="station"><b>'+arr+'</b>'+esc(to.name)+'</div></div>'+
           '<p class="note">'+esc(issue||'Take your backpack with you. Your parked vehicle will stay here. Time passes during the journey.')+'</p>'+
-          actions(button('trip:back','All stops','back'),issue?'':button('board','Board '+to.kind.toLowerCase(),'arrow','primary'))
+          actions(button('trip:back','All stops','back'),issue?'':to.kind==='Monorail'&&g.mode==='explore'?
+            button('board','Fast travel','arrow')+button('ride','Ride S1','arrow','primary'):
+            button('board','Board '+to.kind.toLowerCase(),'arrow','primary'))
       }else{
         const list=trips.map((t,i)=>'<button class="departure" data-do="trip:'+i+'"><span class="routeTag">'+esc(t.ref||kind)+'</span><span><strong>'+esc(t.name)+'</strong>'+
           '<small>'+esc(t.direction?'Towards '+t.direction:t.via)+'  ·  '+readableDistance(t.metres)+'</small></span><b>'+duration(t)+'</b>'+icon('arrow',17)+'</button>').join('')
-        body='<div class="split"><span class="tiny muted">'+trips.length+' destination'+(trips.length===1?'':'s')+'</span><b>'+g.date+'</b></div>'+hr+
+        body=liftPanel+'<div class="split"><span class="tiny muted">'+trips.length+' destination'+(trips.length===1?'':'s')+'</span><b>'+g.date+'</b></div>'+hr+
           '<div class="list">'+list+'</div>'+actions(close,button('atlas','World atlas','globe'))
       }
       break

@@ -98,7 +98,7 @@ export function roadSamples(g,v,fit,roughGrip=1){
     const lane=roadContact(sp,p,winter,soaked)
     const s=tread(trailContact(v.trail?trailPatches.get(lane):lane,roughGrip),v.chains,v.flats?.[height.length])
     xy.push(p);patch.push(s)
-    height.push(sp.get(p)?sp.height(p)+rough(p,lane.bump):v.y)
+    height.push(sp.get(p)?sp.height(p,v.y)+rough(p,lane.bump):v.y)
     traction+=s.grip;resistance+=s.drag;roughness+=s.bump
   }
   const [a,b,c,d]=height,[rear,front]=fit.axle
