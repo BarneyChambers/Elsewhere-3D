@@ -22,6 +22,8 @@ import {Space} from './space.js'
 import {Survival} from './survival.js'
 import {Horde,MAX_INFECTED,infected} from './horde.js'
 import {findShelter} from './siege.js'
+import {driveStep,roadSpeed} from './chassis.js'
+import {resetCar} from './car-impact.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
 
@@ -84,7 +86,16 @@ export class Game extends Survival{
     if(this.mission&&tileAt(this.mission.tower)===d.key)this.mission.y=this.space.height(this.mission.tower)
     for(const obj of this.structures)if(tileAt(obj.p)===d.key&&!obj.story)obj.y=this.space.ground(obj.p)
     for(const v of Object.values(this.vehicles))if(tileAt(v.p)===d.key){
-      v.y=this.space.height(v.p);delete v.bank;delete v.pitch
+      const ground=this.space.height(v.p)
+      if(v.id===this.driving&&Number.isFinite(v.springY)&&Math.abs(v.y-ground)<.6){
+        // Preserve the suspension phase on a rolling save, including a
+        // crest or a slide. Old saves and regenerated terrain settle anew.
+        v.springY+=ground-v.y
+        v.lastGround=(v.lastGround??v.y)+ground-v.y
+      }else{
+        delete v.bank;delete v.pitch;delete v.springY;delete v.ride
+      }
+      v.y=ground
     }
     for(const v of d.vehicles)if(!this.vehicles[v.id])this.vehicles[v.id]={...v,generated:true,type:'car',u:facing(v.yaw),fuel:30+roll(hash(v.id),17)*41,hp:100,v:0}
     this.reindex()
@@ -202,7 +213,7 @@ export class Game extends Survival{
     if(together(this,15))this.partner.travel=true
     else if(this.mode==='explore'&&!this.partner?.joined)this.partner=null
     else if(this.partner){this.partner.trail=[];this.partner.follow=false}
-    if(this.driving)this.vehicles[this.driving].v=0
+    if(this.driving)resetCar(this.vehicles[this.driving])
     this.foot=0;this.tracks.length=0
     this.support=this.descent=null
     this.interaction=this.seat=this.evading=this.vault=null;this.air=false;this.vertical=0;this.focus=false;this.shotFX=this.gesture=null
@@ -410,14 +421,14 @@ export class Game extends Survival{
   }
   bootSource(){
     const car=this.driving?this.vehicles[this.driving]:this.closestCar()
-    if(!car||!this.canReachCar(car)||Math.abs(car.v)>.35)return
+    if(!car||!this.canReachCar(car)||roadSpeed(car)>.35)return
     return {id:'boot/'+car.id,vehicle:car.id,capacity:bootLimit[car.model%4],
       name:models[car.model%4]+' · Boot',p:add(car.p,car.u,-2.04),kind:'car',storage:true}
   }
   boot(){
     const car=this.driving?this.vehicles[this.driving]:this.closestCar()
     if(!this.canReachCar(car)){this.message('Move closer to a drivable vehicle');return}
-    if(Math.abs(car.v)>.35){this.message('Stop to access the boot');return}
+    if(roadSpeed(car)>.35){this.message('Stop to access the boot');return}
     const f=this.bootSource()
     this.sound('boot');this.openLoot(f)
     return f
@@ -426,7 +437,7 @@ export class Game extends Survival{
     if(!['service','fuel'].includes(item))return false
     const car=fromBoot?this.vehicles[fromBoot.vehicle]:this.driving?this.vehicles[this.driving]:this.closestCar()
     if(!this.canReachCar(car)){this.message('Stand beside a usable vehicle');return false}
-    if(Math.abs(car.v)>.35){this.message('Stop before servicing the vehicle');return false}
+    if(roadSpeed(car)>.35){this.message('Stop before servicing the vehicle');return false}
     const repair=item==='service',key=repair?'hp':'fuel'
     if(car[key]>=99.5){this.message(repair?'Vehicle already in good condition':'Tank already full');return false}
     const boot=this.cache['boot/'+car.id]
@@ -435,6 +446,7 @@ export class Game extends Survival{
     else{this.message(repair?'Requires a vehicle repair kit':'Requires a fuel can');return false}
     car.modified=true
     car[key]=Math.min(100,car[key]+(repair?45:44))
+    if(repair&&car.dents)car.dents=car.dents.map(n=>car.hp===100?0:Math.max(0,n-.416))
     this.train('drive',repair?3:1)
     if(!this.driving)this.gesture={name:'Fixing_Kneeling',length:1.16}
     this.sound(repair?'craft':'pour')
@@ -462,10 +474,10 @@ export class Game extends Survival{
   }
   drive(v){
     if(this.driving){
-      if(Math.abs(v.v)>1.48){this.message('Stop before getting out');return}
+      if(roadSpeed(v)>1.48||v.airborne){this.message('Stop before getting out');return}
       const spot=this.space.safeSpot(exitPoint(v),.41,true,5)
       if(!spot){this.message('No room beside the car');return}
-      v.v=0;v.headlights=false;v.parked=true
+      resetCar(v);v.headlights=false;v.parked=true;this.velocity=[0,0]
       this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot)
       this.board=boarding(this,v,true)
     }else{
@@ -484,36 +496,9 @@ export class Game extends Survival{
     const v=this.vehicles[this.driving]
     if(!v)return
     v.hp=Math.max(0,v.hp-n)
-    if(!v.hp)v.v=0
+    if(!v.hp){v.load=0;v.headlights=false}
   }
-  motor(input,dt){
-    const v=this.vehicles[this.driving]
-    const a=Number(input.w)-Number(input.s)
-    v.brake=!!(input.jump||a<0&&v.v>.4)
-    v.v=decay(v.v,v.hp&&v.fuel&&!input.jump?(a<0?-5:16*a):0,input.jump?8:a?1.3:2.8,dt)
-    const steer=Number(input.d)-Number(input.a)
-    v.steer=decay(v.steer||0,steer,11,dt)
-    const yaw=v.yaw+steer*dt*clamp(v.v/4,-1,1)*1.72
-    const u=facing(yaw)
-    const p=add(v.p,u,v.v*dt)
-    const valid=[-1.36,0,1.36].every(k=>{
-      const q=add(p,u,k)
-      return this.space.get(q)&&!this.space.solid(q,this.y,.95,1.51,v.id)&&!this.space.water(q)
-    })
-    if(!valid){
-      if(Math.abs(v.v)>3){this.sound('crash');this.damageCar(Math.abs(v.v)*.68)}
-      v.v=0
-    }else{
-      v.yaw=this.yaw=yaw;v.u=u;v.p=p;v.y=this.y=this.space.height(v.p)
-      v.travel=(v.travel||0)+v.v*dt
-      this.p=p.slice();this.stats.driven+=Math.abs(v.v)*dt
-      this.train('drive',.23*dt*Math.abs(v.v))
-    }
-    this.speed=Math.abs(v.v);this.volume=44+this.speed*1.4
-    if(v.v!==0)v.fuel=Math.max(0,v.fuel-this.speed*dt*.031)
-    if(!input.looking)this.camYaw+=turn(this.camYaw,yaw)*dt*2.33
-    if(this.tick%5===0)this.reindex(false)
-  }
+  motor(input,dt){driveStep(this,input,dt)}
   get staminaLimit(){return 54+this.energy*.46}
   evade(code){
     if(this.seat||this.vault||this.air||this.swimming||this.driving||this.stamina<18||this.evading||this.time<this.evadeAgain)return false
@@ -635,7 +620,11 @@ export class Game extends Survival{
     }
     for(const d of this.space.nearby(z.p,'doors',1.76))if(!this.space.open.has(d.id)&&!this.space.blocked.has(d.id)){
       this.doorDamage[d.id]=(this.doorDamage[d.id]||0)+1;this.sound('bash',d.p)
-      if(this.doorDamage[d.id]>=4){this.space.open.add(d.id);this.navVersion++}
+      if(this.doorDamage[d.id]>=4){
+        this.space.open.add(d.id);this.navVersion++
+        this.doorTimers[d.id]={from:0,to:1,until:this.time+.255,length:.255}
+        this.sound('doorBreak',d.p,1,d.y+1.16)
+      }
       return
     }
   }

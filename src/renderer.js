@@ -20,6 +20,7 @@ import {Scenery} from './scenery.js'
 import {openAmount} from './interaction.js'
 import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
+import {RoadEffects} from './road-effects.js'
 import {Splinters,syncGlass} from './glazing.js'
 import {Plumes,blastKick} from './plumes.js'
 import {Gear} from './gear.js'
@@ -175,6 +176,7 @@ export class View {
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
     this.start=performance.now();this.particles=this.makeWeather();this.traces=new Traces(this)
+    this.roadEffects=new RoadEffects(this)
     this.halos=new LampHalos(this.uniforms)
     this.scene.add(this.halos)
     this.resize()
@@ -542,15 +544,27 @@ export class View {
     const stair=room?.stairs&&inWell(room.stairs,g.p,.56)
     const transfer=g.photo?null:g.board
     const carMix=transfer?transfer.cam:driving?1:0
+    const ride=!g.photo&&driving&&!transfer?g.vehicles[g.driving]:null
+    const pace=ride?clamp(g.speed/39):0
+    const movingCamera=ride&&this.settings.motion
+    const impact=ride&&g.carImpact?.id===ride.id?g.carImpact:null
+    const age=impact?g.time-impact.time:10
+    const kick=movingCamera&&age<.54?impact.intensity*Math.exp(-8.43*age)*Math.sin(age*44):0
     let h=g.camYaw+(response?.yaw||0)
     if(transfer&&!transfer.exit)h+=turn(h,transfer.camYaw)*(1-carMix)
+    if(ride){
+      if(g.rearView)h=ride.yaw+Math.PI
+      const incline=Math.cos(h-ride.yaw)*(ride.pitch||0)
+      pitch=clamp((g.rearView?.192:pitch)-incline*.69+.019*pace-.062*kick,-.33,.97)
+    }
     const s=facing(h)
     const offset=g.photo?0:g.shoulder*(stair?.141:room?.31:.46+focus*.135)*(1-carMix)
     const seated=g.seat?.weight||0
     const onFoot=mix(g.crouch?.91:1.23+.19*focus,g.crouch?1.072:1.569,front)
-    const y=g.y+mix(onFoot,1.56,carMix)-.69*fall-.337*seated
+    const liftCar=ride?Math.max(-.13,ride.ride||0)*.73+(ride.model%4>=2?.319:.071):0
+    const y=g.y+mix(onFoot,1.56,carMix)-.69*fall-.337*seated+liftCar+.13*pace
     const smoothY=this.lastHeight=g.photo?g.photo.base+g.photo.lift:this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
-    const length=g.photo?g.photo.distance:mix(stair?1.681:room?1.96:3.38+.72*lift,6.64,carMix)
+    const length=g.photo?g.photo.distance:mix(stair?1.681:room?1.96:3.38+.72*lift,6.22+pace*1.47,carMix)
     let reach=length*(1-.53*focus)
     let high=Math.sin(pitch)*reach
     const center=transfer?.target||g.p
@@ -578,10 +592,11 @@ export class View {
     const bob=!g.photo&&this.settings.motion&&moving&&!driving?.021*Math.sin(this.player.phase*2)*this.player.move:0
     const cam=this.cam
     this.pos(loc,smoothY+high*k+bob*(1-.714*front),cam.position)
-    cam.rotation.set(-pitch,-h,response?.roll||0,'YXZ')
+    const roll=movingCamera?clamp((ride.corner||0)*.00181,-.028,.028)+.045*kick*Math.sign(impact?.z||1):0
+    cam.rotation.set(-pitch,-h,(response?.roll||0)+roll,'YXZ')
     if(this.settings.motion){contactKick(g,cam);blastKick(g,cam)}
     const zoom=g.equip.gun?Math.min(15,this.settings.fov*.264)+front*6:15
-    cam.fov=g.photo?g.photo.fov:decay(cam.fov,this.settings.fov+(driving?6:g.speed>4?3:0)-zoom*focus,12,dt)
+    cam.fov=g.photo?g.photo.fov:decay(cam.fov,this.settings.fov+(driving?3+pace*(movingCamera?9:3):g.speed>4?3:0)-zoom*focus,9,dt)
     const lensParams=this.screen.portraitLens.value
     lensParams.set(Math.max(.41,this.camDistance-.135),g.photo?g.photo.blur*.01:0)
     if(g.talking){
@@ -614,7 +629,7 @@ export class View {
     const vehicle=g.vehicles[g.driving],beams=this.uniforms.beams.value
     beams.w=0
     if(vehicle?.headlights){
-      beams.set(vehicle.p[0]-this.origin[0]+2.07*vehicle.u[0],vehicle.y+.715+2.07*vehicle.pitch,
+      beams.set(vehicle.p[0]-this.origin[0]+2.07*vehicle.u[0],vehicle.y+(vehicle.ride||0)+.715+2.07*vehicle.pitch,
         vehicle.p[1]-this.origin[1]+2.07*vehicle.u[1],1)
       this.uniforms.beamDirection.value.set(vehicle.u[0],vehicle.pitch-.047,vehicle.u[1]).normalize()
     }
@@ -644,6 +659,7 @@ export class View {
     this.impact.update(this,g)
     this.atmosphere(g)
     this.traces.draw(this,g)
+    this.roadEffects.draw(this,g)
     if(g.photo&&g.torch&&g.photo.game.aim)u.lampAxis.value.fromArray(g.photo.game.aim.axis)
     if(q>0&&u.directSun.value>.012){
       const anchor=this.pos(g.p,g.flight&&g.space.get(g.p)?g.space.height(g.p):g.y)

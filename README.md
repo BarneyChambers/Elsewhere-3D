@@ -83,8 +83,10 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | 1 to 5 | Water, beans, bandage, lure, torch |
 | Tab or I, B, J | Vicinity and inventory, crafting and construction, journal |
 | M, N, L | Local map and route planning, full Elsewhere atlas, location details |
-| E, O, Space in a car | Enter or get out, open the boot when stopped, brake |
-| WASD, F, Q in a car | Drive, headlights, horn |
+| E, O in a car | Enter or get out, open the boot when stopped |
+| W, S, A/D, Z in a car | Accelerate, brake into reverse, steer, creep |
+| Space in a car | Hold the handbrake to stop, or tap during a turn for a slide |
+| C, F, Q in a car | Hold to look back, toggle headlights, sound the horn |
 | K, H, P | Photo mode, toggle HUD, show performance |
 | U | Toggle noclip flight or land |
 | Esc | Back or pause |
@@ -92,6 +94,8 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 Beds and bedrolls allow up to four hours of sleep. A seated rest lasts up to 30 minutes. Low water, food or warmth and dangerous illness or infection wake you early. The journal records why you woke. Drinking, eating or warming up gives you time to rest again. Unattended survival needs can still kill you in ordinary play.
 
 Try [climbing a pickup](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3720931.498&y=8773088.138&z=17) or [looking down on the Briar pass](http://127.0.0.1:4173/#seed=Briar-T5MRB6&x=1356352.6&y=3167378.3&z=17&alt=1418.3&yaw=2&pitch=-23&sky=Cloudy&clock=536&level=1). The same movement checks let infected and companions clamber after you.
+
+On a dry, level test road, the sedan reaches about 155 km/h, the estate 139, the pickup 127 and the cargo van 108. Weather, road surface, damage, passengers, luggage and gradient affect handling. The instrument strip reports speed, gear, surface or traction state, engine revs, fuel and condition. Slow down before accessing the boot or getting out. A vehicle repair kit restores up to 45 points of condition and reduces dents. Damage to both cars survives a save. Tyre tracks, spray and fragments fade during play.
 
 To report a map issue, press **M** and choose **Copy view**, or press **V** in noclip. The link carries the exact seed, camera position, direction, field of view, game time and weather. Paste it into New game to inspect the same place in Exploration. It omits survivors, altered scenery, inventory and saved progress.
 

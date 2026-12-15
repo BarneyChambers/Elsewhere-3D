@@ -28,11 +28,12 @@ function slab(a,b,r){
 export class VehicleHull{
   constructor(v,previous,dt){
     this.id=v.id;this.v=v.v||0;this.model=v.model%4
+    this.lateral=v.lateral||0;this.speed=Math.hypot(this.v,this.lateral)
     this.width=widths[this.model]
-    this.p=v.p.slice();this.y=v.y;this.yaw=v.yaw
+    this.p=v.p.slice();this.y=v.y+(v.ride||0);this.yaw=v.yaw
     this.u=v.u
-    const continuous=previous?.id===v.id&&dist2(v.p,previous.p)<(1+Math.abs(this.v)*dt)**2
-    this.from=continuous?previous.p:add(this.p,this.u,-this.v*dt)
+    const continuous=previous?.id===v.id&&dist2(v.p,previous.p)<(1+this.speed*dt)**2
+    this.from=continuous?previous.p:add(add(this.p,this.u,-this.v*dt),[-this.u[1],this.u[0]],-this.lateral*dt)
     this.axis=continuous?previous.u:this.u
     this.spin=continuous?turn(previous.yaw,v.yaw)/dt:0
     const e=new Euler(v.bank||0,-Math.atan2(v.u[1],v.u[0]),v.pitch||0,'YZX')
@@ -40,7 +41,7 @@ export class VehicleHull{
     this.up=axisY.clone().applyEuler(e)
     this.side=new V(0,0,1).applyEuler(e)
     this.origin=new V(this.p[0],v.y+(v.ride||0),this.p[1])
-    this.travel=new V(this.p[0]-this.from[0],continuous?v.y-previous.y:0,this.p[1]-this.from[1])
+    this.travel=new V(this.p[0]-this.from[0],continuous?this.y-previous.y:0,this.p[1]-this.from[1])
     this.delta=new V()
   }
   sweep(z,floor){
@@ -59,7 +60,7 @@ export class VehicleHull{
     const front=reach-Math.abs(u)<w-Math.abs(v)
     const sign=Math.sign(front?u:v)||1
     const side=Math.abs(v)>.034?Math.sign(v):(hash(z.id)&1?1:-1)
-    const closing=front?(this.v-this.spin*v)*sign:this.spin*u*sign
+    const closing=front?(this.v-this.spin*v)*sign:(this.lateral+this.spin*u)*sign
     const squeeze=front?reach-x*sign:w-y*sign
     const lateral=clamp(Math.abs(v)/w)
     const speed=Math.max(0,closing)*(front?1-.273*clamp((lateral-.59)/.41):1)
@@ -110,7 +111,7 @@ export class VehicleContacts{
   update(horde,z,dt){
     const g=horde.g,car=this.car
     let body=z.ragdoll
-    const nearby=car&&dist2(car.p,z.p)<(4.68+Math.abs(car.v)*dt)**2
+    const nearby=car&&dist2(car.p,z.p)<(4.68+car.speed*dt)**2
     if(!body&&nearby){
       const floor=z.floorY??g.space.height(z.p)
       const hit=car.sweep(z,floor)
@@ -126,7 +127,8 @@ export class VehicleContacts{
         g.damageCar(.39+hit.speed*.041)
         const v=g.vehicles[car.id]
         v.v*=.967
-        g.speed=Math.abs(v.v)
+        if(v.lateral)v.lateral*=.967
+        g.speed=Math.hypot(v.v,v.lateral||0)
         if(g.time>=(this.soundAt||0)){
           g.sound('runover',z.p,clamp(.31+hit.speed*.041,.37,.96))
           this.soundAt=g.time+.126

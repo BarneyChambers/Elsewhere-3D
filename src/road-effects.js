@@ -1,0 +1,265 @@
+import {BufferGeometry,BufferAttribute,DoubleSide,DynamicDrawUsage,Mesh,Points,ShaderMaterial} from 'three'
+import {add,normal,dist,dist2,random,clamp,facing,mix,turn} from './geo.js'
+import {vehicleFit} from './vehicle-surface.js'
+import {roadContact} from './road-grip.js'
+
+// World positions stay in double precision until rebased for the current
+// view. No per-wheel meshes or render targets. The two small buffers have
+// fixed upper bounds even with many hours of driving in the same save.
+const strokes=720,particles=208
+const trackVertex=`
+attribute vec4 ink;
+varying vec4 tread;
+varying float visibility;
+void main(){
+ vec4 q=viewMatrix*vec4(position,1.);
+ gl_Position=projectionMatrix*q;
+ tread=ink;
+ visibility=1.-smoothstep(37.,78.,-q.z);
+}`
+const trackFragment=`
+uniform float day;
+uniform sampler2D cloud;
+varying vec4 tread;
+varying float visibility;
+void main(){
+ float x=tread.x,y=tread.y;
+ float edge=1.-smoothstep(.68,.997,abs(x));
+ float fleck=texture(cloud,vec2(x*.054,y*.37)).r;
+ float rib=1.-smoothstep(.07,.161,abs(fract(x*1.8)-.5));
+ float bars=1.-smoothstep(.19,.34,abs(fract(y*8.+.313*abs(x))-.5));
+ float print=1.-.27*rib-.194*bars;
+ float alpha=visibility*tread.z*edge*print*(.47+.83*fleck);
+ vec3 rubber=vec3(.027,.023,.026);
+ if(tread.w>.5)rubber=vec3(.087,.061,.033);
+ if(tread.w>1.5)rubber=mix(vec3(.252,.315,.401),vec3(.877,.932,.969),smoothstep(.59,.91,x));
+ gl_FragColor=vec4(rubber*(.35+.65*day),alpha);
+}`
+const sprayVertex=`
+uniform float screenHeight;
+attribute vec4 tone;
+attribute vec3 profile;
+varying vec4 shade;
+varying vec2 tuft;
+void main(){
+ vec4 q=viewMatrix*vec4(position,1.);
+ gl_Position=projectionMatrix*q;
+ gl_PointSize=clamp(screenHeight*projectionMatrix[1][1]*profile.x/max(.247,-q.z),1.28,192.);
+ shade=vec4(tone.xyz,tone.a*smoothstep(.213,.979,-q.z));
+ tuft=profile.yz;
+}`
+const sprayFragment=`
+uniform float day;
+uniform sampler2D cloud;
+varying vec4 shade;
+varying vec2 tuft;
+void main(){
+ vec2 q=gl_PointCoord-.5;
+ float r=length(q);
+ float a=shade.a;
+ float lum=.258+.742*day;
+ if(tuft.x<.5){
+   float billow=texture(cloud,q*.158+tuft.y).g;
+   a*=smoothstep(.192,.729,billow)*(1.-smoothstep(.048,.51,r));
+ }else if(tuft.x<1.5){
+   a*=1.-smoothstep(.19,.469,r);
+ }else{
+   float cs=cos(tuft.y),sn=sin(tuft.y);
+   q=mat2(cs,sn,-sn,cs)*q;
+   float flake=max(abs(q.y)*1.5,abs(q.x)+q.y*.56);
+   a*=1.-smoothstep(.28,.443,flake);
+   if(tuft.x>2.5)lum=1.;
+ }
+ gl_FragColor=vec4(shade.rgb*lum,a);
+}`
+function layer(view,limit,attributes,vert,frag,sprites=false){
+  const geometry=new BufferGeometry()
+  for(const [name,size] of Object.entries(attributes)){
+    const a=new BufferAttribute(new Float32Array(limit*size),size).setUsage(DynamicDrawUsage)
+    geometry.setAttribute(name,a)
+  }
+  const material=new ShaderMaterial({vertexShader:vert,fragmentShader:frag,uniforms:view.uniforms,
+    transparent:true,depthWrite:false,side:DoubleSide,forceSinglePass:true,
+    polygonOffset:!sprites,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
+  const mesh=sprites?new Points(geometry,material):new Mesh(geometry,material)
+  mesh.visible=false;mesh.frustumCulled=false
+  mesh.renderOrder=sprites?4:0
+  view.scene.add(mesh)
+  return mesh
+}
+function upload(mesh,count){
+  mesh.visible=count>0
+  mesh.geometry.setDrawRange(0,count)
+  if(count)for(const a of Object.values(mesh.geometry.attributes)){
+    a.clearUpdateRanges()
+    a.addUpdateRange(0,count*a.itemSize)
+    a.needsUpdate=true
+  }
+}
+const water=[.639,.734,.801],frost=[.867,.908,.959],grit=[.337,.248,.136],
+  rubber=[.397,.395,.383],exhaust=[.687,.698,.691],carbon=[.081,.074,.066],
+  shards=[[.051,.048,.042],[.417,.472,.5],[.621,.738,.824],[1.42,.498,.091]]
+const wake={snow:frost,gravel:[.517,.425,.331],grass:[.287,.291,.099],sand:[.767,.605,.376],mud:grit}
+
+export class RoadEffects{
+  constructor(view){
+    this.tracks=layer(view,strokes*6,{position:3,ink:4},trackVertex,trackFragment)
+    this.spray=layer(view,particles,{position:3,tone:4,profile:3},sprayVertex,sprayFragment,true)
+    this.clear(null)
+  }
+  clear(scene){
+    this.scene=scene;this.time=-1;this.last=null;this.event=null
+    this.marks=[];this.drops=[]
+    this.wheels=[null,null,null,null]
+    this.r=random(72157);this.idle=-1;this.smoke=-1;this.throwAt=[0,0,0,0]
+  }
+  puff(g,p,y,speed,lift,life,size,color,opacity,shape=0){
+    const floor=shape?g.space.height(p)+.015:y-1
+    const angle=this.r(-3.14,3.14)
+    this.drops.push({p,y,speed,lift,life,size,color,opacity,shape,angle,floor,t:g.time})
+    if(this.drops.length>particles)this.drops.shift()
+  }
+  crash(g,c){
+    const r=this.r
+    for(let i=0;i<9+Math.ceil(c.intensity*24);i++){
+      const arrow=add([0,0],c.out,r(.67,4.3)*c.intensity)
+      const speed=add(arrow,normal(c.out),r(-6,6)*(.38+.62*c.intensity))
+      const shape=i%5===0&&c.intensity>.55?3:2
+      const color=shape===3?shards[3]:shards[r.int(0,2)]
+      this.puff(g,c.p,c.y+r(-.22,.31),speed,r(.65,4.82),r(.52,1.57),r(.013,.069),color,.97,shape)
+      if(i%4===0)this.puff(g,c.p,c.y-.17,speed,r(.27,1.19),r(.56,1.26),r(.282,.726),rubber,.58)
+    }
+  }
+  tyre(g,v,i,p,axis,travel,wind,quality){
+    const sp=g.space
+    if(!sp.get(p)){this.wheels[i]=null;return}
+    const rear=i<2,speed=g.speed,wet=clamp(((g.wet||0)-.19)*1.49)
+    const surface=roadContact(sp,p,g.packSnow>.48,wet>.78).name
+    const rough=surface!=='asphalt',snow=surface==='snow'
+    const slip=rear?v.slip:Math.max(v.brake&&!v.handbrake?.73:0,v.slip*(v.handbrake?.24:.71))
+    const ink=rough?(snow?.674:.412)+.22*slip:clamp((slip-.141)*1.04)*(.748-.314*wet)
+    const prev=this.wheels[i]
+    if(ink>.028&&(rear||slip>.32)){
+      const w=rear?.127:.113
+      const edge=sign=>{
+        const at=add(p,axis,sign*w)
+        const y=sp.get(at)?sp.height(at):sp.height(p)
+        return [at[0],y+.016,at[1],sign,travel]
+      }
+      const mark={left:edge(-1),right:edge(1),p,ink}
+      if(prev&&dist2(prev.p,p)<1.82){
+        this.marks.push({a:prev,b:mark,t:g.time,span:rough?snow?72:48:wet>.5?13:36,kind:snow?2:rough?1:0})
+        if(this.marks.length>strokes)this.marks.shift()
+      }
+      this.wheels[i]=mark
+    }else this.wheels[i]=null
+    if(speed<3.15||g.time<this.throwAt[i])return
+    const amount=clamp(speed/22)*(rough?.86:Math.max(wet*.94,clamp((slip-.378)*1.86)))
+    if(amount<.108||!rear&&slip<.5)return
+    // Fine mist and individual droplets leave the spinning tyre along
+    // different trajectories. Rear tyres raise the main plume.
+    this.throwAt[i]=g.time+(.091-.021*quality)*mix(2.4,.82,amount)
+    const sign=i%2?1:-1,r=this.r
+    const tangent=add(add([0,0],v.u,v.v*r(.051,.121)),axis,sign*r(.62,2.27)+v.lateral*.22)
+    const side=add(tangent,wind,.165)
+    const hue=wake[surface]||(wet>.271?water:rubber)
+    const y=sp.height(p)+.112
+    this.puff(g,p,y,side,r(.32,1.11),r(.42,.964),r(.363,.73),hue,(.224+.615*amount)*(rear?1:.53))
+    if(!rough&&wet<.29)return
+    const n=quality+(speed>16?2:1)
+    for(let j=0;j<n;j++){
+      const q=add(tangent,axis,sign*r(.9,3.35))
+      this.puff(g,p,y,q,r(.51,3.13),r(.203,.548),r(.006,.024),hue,.89,rough&&!snow?2:1)
+    }
+  }
+  emit(view,g,v){
+    const w=view.uniforms.windVelocity.value
+    const side=normal(v.u),wind=[w.x,w.y],fit=vehicleFit[v.model%4]
+    const lift=v.y+(v.ride||0),r=this.r
+    if(v.hp>0&&v.fuel>0&&g.speed<12&&g.time>this.idle){
+      const p=add(add(v.p,v.u,-2.206),side,-.451)
+      const temp=g.degrees??12
+      this.puff(g,p,lift+.21-2.206*Math.sin(v.pitch||0),add(add([0,0],wind,.18),v.u,-.662),.193,
+        r(.43,1.22),r(.21,.46),exhaust,clamp(.31-temp*.014,.043,.52)*(1-g.speed/12))
+      this.idle=g.time+r(.085,.176)
+    }
+    if(v.hp<42&&g.time>this.smoke){
+      const p=add(add(v.p,v.u,1.67),side,r(-.42,.16))
+      const bad=1-v.hp/42
+      this.puff(g,p,lift+.9+1.66*Math.sin(v.pitch||0),add(add([0,0],v.u,.091*v.v),wind,.247),
+        r(1.05,1.81),r(1.2,1.87),r(.396,.994),bad>.47?carbon:rubber,.22+.75*bad)
+      this.smoke=g.time+mix(.149,.053,bad)
+    }
+    if(!this.last||this.last.id!==v.id||dist2(v.p,this.last.p)>8**2||v.airborne||g.speed<.31){
+      this.wheels.fill(null)
+      this.last={id:v.id,p:v.p.slice(),yaw:v.yaw,travel:0}
+      return
+    }
+    const length=dist(v.p,this.last.p)
+    if(length<.258)return
+    const count=Math.ceil(length/.542),delta=turn(this.last.yaw,v.yaw)
+    for(let k=1;k<=count;k++){
+      const a=k/count,u=facing(this.last.yaw+delta*a),axis=normal(u)
+      const p=[mix(this.last.p[0],v.p[0],a),mix(this.last.p[1],v.p[1],a)]
+      for(let i=0;i<4;i++){
+        const q=add(add(p,u,fit.axle[i>>1]),axis,(i%2?1:-1)*(fit.z-.11))
+        this.tyre(g,v,i,q,axis,this.last.travel+a*length,wind,view.quality)
+      }
+    }
+    this.last.p=v.p.slice();this.last.yaw=v.yaw;this.last.travel+=length
+  }
+  draw(view,game){
+    const g=game.photo?.game||game,now=g.time
+    const [ox,oz]=view.origin
+    if(this.scene!==g||now<this.time)this.clear(g)
+    if(!game.photo&&this.time!==now){
+      const v=g.vehicles[g.driving]
+      if(v)this.emit(view,g,v)
+      else this.last=null
+      if(g.carImpact&&this.event!==g.carImpact&&now-g.carImpact.time<.22){
+        this.event=g.carImpact
+        this.crash(g,this.event)
+      }
+    }
+    this.time=now
+    if(!this.marks.length&&!this.drops.length){
+      this.tracks.visible=this.spray.visible=false
+      return
+    }
+    const {position,ink}=this.tracks.geometry.attributes
+    let n=0,m=0
+    const vertex=(q,alpha,kind)=>{
+      position.setXYZ(n,q[0]-ox,q[1],q[2]-oz)
+      ink.setXYZW(n++,q[3],q[4],alpha,kind)
+    }
+    for(const mark of this.marks){
+      const age=(now-mark.t)/mark.span
+      if(age>=1)continue
+      this.marks[m++]=mark
+      const {a,b,kind}=mark
+      if(dist2(a.p,game.p)>86**2)continue
+      const fade=clamp(3*(1-age)),u=a.ink*fade,v=b.ink*fade
+      vertex(a.left,u,kind);vertex(a.right,u,kind);vertex(b.right,v,kind)
+      vertex(b.right,v,kind);vertex(b.left,v,kind);vertex(a.left,u,kind)
+    }
+    this.marks.length=m;upload(this.tracks,n)
+    const {position:points,tone,profile}=this.spray.geometry.attributes
+    n=m=0
+    for(const puff of this.drops){
+      const age=now-puff.t,k=age/puff.life
+      if(k>=1)continue
+      this.drops[m++]=puff
+      const {p,y,speed,lift,size,color,opacity,shape,angle,floor}=puff
+      const y1=y+lift*age-(shape?6.31*age*age:0)
+      const end=shape&&y1<floor
+      if(end&&shape!==2)continue
+      const start=end?(lift+Math.sqrt(lift*lift+25.24*Math.max(0,y-floor)))/12.62:age
+      const advect=shape?start:age*(1-k*.23)
+      points.setXYZ(n,p[0]+speed[0]*advect-ox,Math.max(floor,y1),p[1]+speed[1]*advect-oz)
+      const alpha=opacity*(shape?clamp(4-4*k):clamp(.294+6*k)*(1-k)**1.46)
+      tone.setXYZW(n,color[0],color[1],color[2],alpha)
+      profile.setXYZ(n++,shape?size:size*(.421+1.48*k),shape,angle+(shape?start*angle*5:.046*k))
+    }
+    this.drops.length=m;upload(this.spray,n)
+  }
+}

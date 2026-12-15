@@ -160,7 +160,7 @@ export class Ragdoll{
     }
   }
   wake(car){
-    if(!car.v)return false
+    if(!car.speed)return false
     if(!this.joints.some((p,i)=>car.project(p,this.radii[i],1,false)))return false
     this.sleeping=false;this.quiet=0;this.age=0
     return true
@@ -194,7 +194,7 @@ export class Ragdoll{
     const hips=this.joints[0]
     z.p[0]=hips.x;z.p[1]=hips.z
     this.origin.set(hips.x,this.floor(g.space,hips),hips.z)
-    const blocked=contact&&(Math.abs(car.v)>.13||hips.y-this.origin.y>.483)
+    const blocked=contact&&(car.speed>.13||hips.y-this.origin.y>.483)
     this.quiet=resting&&!blocked?this.quiet+dt:0
     if(z.hp<=0){
       this.gettingUp=null
@@ -219,12 +219,14 @@ export class Ragdoll{
   integrate(space,car,dt,fraction,iterations){
     const {joints,velocity,previous,ground,radii,walls,gettingUp}=this
     const drag=Math.exp(-dt*.384)
+    let predicted=0
     for(let i=0;i<joints.length;i++){
       const p=joints[i],v=velocity[i]
       previous[i].copy(p)
       v.y-=9.81*dt
       if(gettingUp)v.multiplyScalar(Math.exp(-dt*19.2))
       v.multiplyScalar(drag)
+      predicted+=v.lengthSq()/mass[i]
       p.addScaledVector(v,dt)
       if(gettingUp){
         // Brace on the palms and bring the feet beneath the pelvis before
@@ -253,8 +255,8 @@ export class Ragdoll{
         if(car&&car.project(p,this.shell[i],fraction))contact=true
       }
     }
-    if(contact&&this.gettingUp&&Math.abs(car.v)>.346)this.gettingUp=null
-    let energy=0,feet=0
+    if(contact&&this.gettingUp&&car.speed>.346)this.gettingUp=null
+    let energy=0,feet=0,kinetic=0
     for(let i=0;i<joints.length;i++){
       const p=joints[i],v=velocity[i],before=v.y
       v.subVectors(p,previous[i]).multiplyScalar(1/dt)
@@ -270,6 +272,19 @@ export class Ragdoll{
       }
       if(v.lengthSq()>22**2)v.setLength(22)
       energy+=v.lengthSq()
+      kinetic+=v.lengthSq()/mass[i]
+    }
+    // Positional corrections can be large when a folded knee changes
+    // reference plane. They cannot inject energy into a free tumble.
+    // Keep the impulse from moving vehicles and assisted recovery intact.
+    if(!gettingUp&&!(contact&&car.speed>.13)&&kinetic>.0001){
+      const damping=Math.exp(-dt*.93*Math.min(7,feet))
+      const ratio=Math.min(1,predicted/kinetic)*damping
+      if(ratio<1){
+        const k=Math.sqrt(ratio)
+        for(const v of velocity)v.multiplyScalar(k)
+        energy*=ratio
+      }
     }
     return {resting:feet>=5&&energy/joints.length<.117,contact}
   }

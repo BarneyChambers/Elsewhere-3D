@@ -89,8 +89,19 @@ function kitBar(g,expand){
     '<span>'+count+(active?'<small>Ready / Spare</small>':'')+'</span></span>'+
     (active?'<div class="kitTitle">'+guns[active].name+(state?' &nbsp; · &nbsp; <b>'+state+'</b>':'')+'</div>':'')+'</div>'
 }
+function instruments(g){
+  const v=g.vehicles[g.driving]
+  const gear=v.gear===-1?'R':v.gear||'N'
+  const state=!v.hp?'Disabled':!v.fuel?'Empty':v.airborne?'Air':v.handbrake?'Handbrake':v.brake?'Braking':v.slip>.51?'Sliding':v.surface||'Parked'
+  const gauge=(id,name,value)=>`<span class="gauge ${value<20?'alert':''}" aria-label="${name} ${pct(value)}%">${icon(id,16)}${pct(value)}%</span>`
+  return `<div class="dash">
+    <strong>${Math.round(g.speed*3.6)}</strong><small>km/h</small><b>${gear}</b>
+    <section><label>${esc(state)}</label><div class="tach"><i style="width:${pct((v.rpm||0)/67)}%"></i></div></section>
+    <div class="dashHealth">${gauge('fuel','Fuel',v.fuel)}${gauge('craft','Condition',v.hp)}</div>
+  </div>`
+}
 function helpKeys(g){
-  if(g.driving)return '<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake <kbd>Space</kbd></div><div>Get out <kbd>E</kbd></div>'
+  if(g.driving)return '<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake / reverse <kbd>S</kbd></div><div>Handbrake <kbd>Space</kbd></div><div>Look back <kbd>C</kbd></div><div>Get out <kbd>E</kbd></div>'
   if(g.equip.gun)return '<div>'+(g.firstPerson?'Leave view':'First person')+' <kbd>Tap RMB</kbd></div><div>Shoulder <kbd>Hold RMB</kbd></div><div>Reload <kbd>R</kbd></div><div>Hands <kbd>X</kbd></div>'
   if(!g.equip.gun&&(g.equip.blade||g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){
     const dodge=g.focus?'Dodge <kbd>Space</kbd>':'Guard <kbd>Y</kbd>'
@@ -118,7 +129,7 @@ export function drawHud(g,view,settings,metrics){
       needs.map(([k,i])=>`<div class="need ${g[k]<26?'bad':''}">${icon(i,20)}<i><b style="width:${pct(g[k])}%"></b></i></div>`).join(''))
     const expand=!g.focus&&(g.time<6||g.quickUntil>g.time)
     $('hotbar').classList.toggle('expanded',expand)
-    update('hotbar',g.driving?`<div class="action">${icon('car')} ${Math.round(g.speed*3.6)} km/h &nbsp; ${icon('fuel')} ${pct(g.vehicles[g.driving].fuel)}% &nbsp; ${icon('craft')} ${pct(g.vehicles[g.driving].hp)}%</div>`:
+    update('hotbar',g.driving?instruments(g):
       (g.focus||!expand&&equipped(g)?'':hotkeys.map((k,i)=>`<span class="slot supplyKey ${i===4&&g.torch?'active':''}" style="opacity:${i!==4&&!g.bag[k]?'.48':'1'}"><b>${i+1}</b>${stamp(k)}<em>${i===4?pct(g.charge)+'%':g.bag[k]||'0'}</em></span>`).join(''))+kitBar(g,expand))
     const mark=$('reticle')
     mark.className=combatSight(g)

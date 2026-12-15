@@ -7,12 +7,14 @@ import {cabins} from './cabin.js'
 import {compressed} from './files.js'
 import {dist2,hash} from './geo.js'
 import {suspension} from './vehicle-surface.js'
+import {springUniforms,springPose,installDamage,setDamage} from './vehicle-finish.js'
 export {suspension}
 
 const names=['rusty-abandoned-car','rusty-abandoned-suv','rusty-old-pickup-truck','rusty-old-van',
   '1990s-family-sedan','1980s-boxy-station-wagon','compact-cargo-van','compact-pickup-truck']
 const limit=400
-const paint=[0xe4d8a5,0x639da5,0xb4654c,0x578b78,0xd69c50,0xb34e3c,0xcad6c8,0x557b9d]
+const paint=[0xe4d8a5,0x639da5,0xb4654c,0x578b78,0xd69c50,0xb34e3c,0xcad6c8,0x557b9d,
+  0x613e3c,0x364c4d,0x32404c,0x95978b,0x66785a,0xc5a995,0x547280,0xc7c1ac]
 const tint=paint.map(n=>new THREE.Color((n>>16)/200,((n>>8)&255)/200,(n&255)/200))
 
 // Reuse the solid body's vertex and instance buffers. Only draw triangles
@@ -58,7 +60,10 @@ async function vehicleType(name,view){
       const config=cabins[names.indexOf(name)-4]
       if(config){
         material.defines.CABIN=1
-        Object.assign(material.uniforms,{
+        const fit=vehicleFit[names.indexOf(name)-4]
+        installDamage(geo,limit)
+        Object.assign(material.uniforms,{...springUniforms(),
+          axleData:{value:new THREE.Vector4(...fit.axle,fit.hub,fit.z)},
           carDoor:{value:new THREE.Vector4(...carDoors[names.indexOf(name)-4])},
           faceWindows:{value:new THREE.Vector4(...config.wind)},sideWindows:{value:new THREE.Vector4(...config.sides)},
           posts:{value:new THREE.Vector4(...config.post)},rails:{value:new THREE.Vector2(config.sill,config.top)}
@@ -104,7 +109,7 @@ export class Fleet{
       if(mesh.count>=limit)continue
       const m=this.m,i=mesh.count++
       // Tilt the body to the common terrain, including on graded mountain roads.
-      if(v.ride===undefined||v.pitch===undefined||v.id===g.driving){
+      if(v.ride===undefined||v.pitch===undefined||v.id===g.driving&&v.springY===undefined){
         suspension(g.space,v,vehicleFit[v.model%4])
       }
       m.makeRotationFromEuler(carRotation(v,this.euler))
@@ -113,7 +118,13 @@ export class Fleet{
       // Bottom row is reserved by the vertex shader, outside the affine part.
       const detailed=drivable&&d<[15,26,39][q]**2&&this.detail.parts[v.model%4].count<24
       a[15]=2;a[3]=detailed?2:drivable?1:0;a[7]=v.id===g.driving?(v.headlights?2:1):0;a[11]=v.brake&&v.id===g.driving?1:0
-      const color=tint[hash(v.id)%tint.length]
+      const variant=hash(v.id)
+      const color=tint[variant%tint.length]
+      if(drivable){
+        a[3]+=((variant>>>8)%16)/64
+        if(v.id===g.driving&&mesh.material.defines.CABIN)springPose(mesh.material,v,vehicleFit[v.model%4])
+        setDamage(mesh,i,v)
+      }
       let cuts=0
       for(const door of [g.board,g.partner?.board]){
         if(door?.id!==v.id||!door.door||!detailed||mesh.count>=limit)continue
@@ -122,6 +133,7 @@ export class Fleet{
         rot.setPosition(x-x*Math.cos(door.angle)-z*Math.sin(door.angle),0,z+x*Math.sin(door.angle)-z*Math.cos(door.angle))
         const leaf=this.leaf.multiplyMatrices(m,rot),c=leaf.elements
         c[3]=2;c[7]=a[7];c[11]=3*door.side;c[15]=3
+        setDamage(mesh,mesh.count,v)
         mesh.setMatrixAt(mesh.count,leaf)
         mesh.setColorAt(mesh.count++,color)
         cuts=cuts&&cuts!==2*door.side?4:2*door.side

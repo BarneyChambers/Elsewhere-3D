@@ -228,7 +228,7 @@ class App{
       this.view.removeTile(k);g.unload(k)
     }
     const slots=this.order(g,radius)
-    if(g.flight&&g.speed){
+    if((g.flight||g.driving)&&g.speed){
       const next=add(g.p,g.velocity,Math.min(.78,185/g.speed))
       const cost=([x,z])=>x===i&&z===j?-1:dist2([x*SIZE,z*SIZE],next)*.53+dist2([x*SIZE,z*SIZE],g.p)*.47
       slots.sort((a,b)=>cost(a)-cost(b))
@@ -650,7 +650,7 @@ class App{
           g.evade(key);delete this.input.taps[key]
         }else this.input.taps[key]=now
       }
-      if(key==='KeyV')g.shoulder*=-1
+      if(key==='KeyV'&&!g.driving)g.shoulder*=-1
       if(key==='KeyF'||key==='Digit5')g.toggleLight()
       if(key==='KeyQ')g.signal()
       if(key==='KeyO')g.boot()
@@ -721,7 +721,10 @@ class App{
     i.slow=down('KeyZ')
     i.rise=down('Space')||down('KeyE')
     i.sink=down('KeyC')||down('KeyQ')
-    if(g.driving)i.jump=down('Space')
+    if(g.driving){
+      i.jump=down('Space')
+      g.rearView=down('KeyC')
+    }else g.rearView=false
     i.hit=!!(i.tap||i.primary||i.shove||down('KeyT'))
     const x=Number(down('ArrowRight'))-Number(down('ArrowLeft'))
     const y=Number(down('ArrowDown'))-Number(down('ArrowUp'))
@@ -778,7 +781,9 @@ class App{
         if(!g.dead)this.controls(dt)
         const steps=Math.ceil(dt/(1/35))
         for(let i=0;i<steps&&this.playing;i++){
-          g.update(dt/steps,this.input);this.input.jump=this.input.tap=this.input.shove=false
+          g.update(dt/steps,this.input)
+          if(!g.driving)this.input.jump=false
+          this.input.tap=this.input.shove=false
         }
         const spent=performance.now()-start
         view.draw(g,dt)

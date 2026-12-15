@@ -1,4 +1,5 @@
 import {deformFace,facialDetail,jacketMask} from './expression.js'
+import {chassisVertex,chassisDeform,enamelFinish} from './vehicle-finish.js'
 import {frostField} from './frost.js'
 import {atmosphere,dome} from './sky.js'
 // Everything up to the display pass is in a shared, art-directed colour space.
@@ -237,10 +238,10 @@ export const fingers=`
  }
 `
 export const vertex=`
+${chassisVertex}
 attribute vec2 surfaceData;
 #ifdef COACH
  attribute vec3 axle;
- uniform vec2 wheelTurn;
  varying vec3 fittings;
 #endif
 #ifdef SURVIVOR
@@ -325,30 +326,25 @@ void main(){
          if(fittings.y>.5){
            vec3 pivot=axle-vec3(0.,0.,4.);
            vec3 axis=vec3(cos(.267),-sin(.267),0.);
-           float a=wheelTurn.y*.799;
+           float a=wheelMotion.z*.799;
            float c=cos(a),s=sin(a);
            vec3 p=transformed-pivot;
            transformed=pivot+c*p+s*cross(axis,p)+(1.-c)*axis*dot(axis,p);
            objectNormal=c*objectNormal+s*cross(axis,objectNormal)+(1.-c)*axis*dot(axis,objectNormal);
          }
        }else if(fittings.y>.5&&abs(axle.x)>.1){
-         float c=cos(wheelTurn.x),s=sin(wheelTurn.x);
-         mat2 rot=mat2(c,-s,s,c);
-         vec3 delta=transformed-axle;
-         delta.xy=rot*delta.xy;objectNormal.xy=rot*objectNormal.xy;
-         if(axle.x>0.){
-           float theta=wheelTurn.y*.155;
-           mat2 turn=mat2(cos(theta),sin(theta),-sin(theta),cos(theta));
-           delta.xz=turn*delta.xz;objectNormal.xz=turn*objectNormal.xz;
-         }
-         transformed=delta+axle;
+         vec3 hub=axle-vec3(0.,0.,sign(axle.z)*.11);
+         articulatedWheel(transformed,objectNormal,hub,1.,true);
        }
+       crease=0.;
+       if(abs(axle.x)<.1&&axle.z>=0.)bendBody(transformed);
+     #endif
+     #ifdef VEHICLE
+      vehicleInfo=vec3(instanceMatrix[0].w,instanceMatrix[1].w,instanceMatrix[2].w);
+      ${chassisDeform}
      #endif
      transformed=mat3(instanceMatrix)*transformed+instanceMatrix[3].xyz;
      objectNormal=mat3(instanceMatrix)*objectNormal;
-     #ifdef VEHICLE
-      vehicleInfo=vec3(instanceMatrix[0].w,instanceMatrix[1].w,instanceMatrix[2].w);
-     #endif
    #ifndef VEHICLE
    }else{
      #ifdef INFECTED
@@ -439,6 +435,9 @@ varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
 uniform sampler2D signs;
+#if defined(COACH) || defined(CABIN)
+ varying float crease;
+#endif
 #ifdef COACH
  uniform sampler2D plates;
  varying vec3 fittings;
@@ -967,7 +966,8 @@ void main(){
  }else if(m==48){
    float brake=mod(fittings.z,2.);
    albedo=vec3(1.,.101,.045)*(.84+.16*step(.5,fract(st.y*8.)));
-   emissive=.31+.19*step(1.5,fittings.y)+brake*.81;
+   emissive=(.29+.19*step(1.5,fittings.y)+brake*1.18)*(1.-smoothstep(.41,.74,crease));
+   albedo*=1.-.81*smoothstep(.41,.79,crease);
  }else if(m==49){
    if(fittings.y>1.5){albedo=vec3(1.,.94,.75);emissive=1.39;}
    else spec=.39;
@@ -1009,6 +1009,7 @@ void main(){
     float mud=fbm(plane*6.)*.72+noise2(plane*75.)*.28;
     float dust=(1.-smoothstep(.16,.87,rest.y))*.49;
     albedo=mix(albedo,vec3(.31,.218,.152),smoothstep(.55,.92,mud+.28*dust)*.58+dust*.26);
+    ${enamelFinish}
     #ifdef CABIN
      #ifdef GLAZING
        float edge=1.-smoothstep(0.,.055,opening);

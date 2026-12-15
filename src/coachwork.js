@@ -5,6 +5,7 @@ import {T,Batch} from './mesh.js'
 import {TAU,hash,random} from './geo.js'
 
 import {vehicleFit} from './vehicle-surface.js'
+import {springUniforms,springPose,installDamage,setDamage} from './vehicle-finish.js'
 export {vehicleFit}
 const rubber=0x252826,iron=0x454745,chrome=0x9b9c96
 const across=[0,1],front=[0,-1]
@@ -127,11 +128,11 @@ function plateTexture(){
 }
 export class Coachwork{
   constructor(view){
-    this.turn={value:new THREE.Vector2()}
-    const mat=view.material({plates:{value:plateTexture()},wheelTurn:this.turn})
+    const mat=view.material({plates:{value:plateTexture()},...springUniforms()})
     mat.defines.COACH=1
     this.parts=vehicleFit.map((_,k)=>{
       const mesh=new THREE.InstancedMesh(detailing(k),mat,24)
+      installDamage(mesh.geometry,24)
       mesh.frustumCulled=false;mesh.count=0
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       mesh.layers.enable(1);mesh.layers.enable(2)
@@ -148,7 +149,8 @@ export class Coachwork{
     const a=matrix.elements
     a[3]=hash(v.id)%128
     if(Object.keys(g.cache['boot/'+v.id]||{}).length)a[11]+=2
-    if(v.id===g.driving)this.turn.value.set((v.travel||0)/vehicleFit[k].hub,v.steer||0)
+    if(v.id===g.driving)springPose(mesh.material,v,vehicleFit[k])
+    setDamage(mesh,mesh.count,v)
     mesh.setMatrixAt(mesh.count++,matrix)
   }
   flush(){
