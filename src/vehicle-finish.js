@@ -1,3 +1,4 @@
+import {lever} from './gearbox.js'
 import {wheelSteer} from './tyres.js'
 import {wiperAngle} from './vehicle-electrics.js'
 import {DynamicDrawUsage,InstancedBufferAttribute,Vector4} from 'three'
@@ -37,7 +38,7 @@ export function springPose(mat,v,fit){
   mat.uniforms.glassState.value.set(wiperAngle(v),v.dents?.[0]||0,0,0)
   mat.uniforms.deflection.value.set(f[0],f[1],f[2],f[3])
   const angle=v.wheelAngle||0
-  mat.uniforms.wheelMotion.value.set(wheelSteer(angle,fit,-1),wheelSteer(angle,fit,1),v.steer||0,0)
+  mat.uniforms.wheelMotion.value.set(wheelSteer(angle,fit,-1),wheelSteer(angle,fit,1),v.steer||0,.311*lever(v))
   if(v.wheelPhases)mat.uniforms.tyrePhases.value.fromArray(v.wheelPhases)
   else mat.uniforms.tyrePhases.value.setScalar((v.travel||0)/fit.hub)
 }

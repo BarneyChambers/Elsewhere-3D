@@ -51,6 +51,28 @@ function steering(m,ranges,seat){
   }
   ranges.push([start,m.n,x,y,z+4])
 }
+// Draw the short lever around the same pivot that the left palm reaches.
+// A sequential box springs back to centre after each push or pull.
+export function stickPivot([x,y]){return [x+.26,y+.059,0]}
+export function shiftPoint(seat,a){
+  const [x,y]=stickPivot(seat)
+  return [x-.158*Math.sin(a),y+.158*Math.cos(a),0]
+}
+function shifter(m,ranges,seat){
+  const [x,y]=stickPivot(seat)
+  const p=h=>[x,y+h,0]
+  m.beam(p(-.004),p(.019),.069,0x242326,T.cloth,7,.058)
+  m.beam(p(.017),p(.031),.058,0x454039,T.cloth,7,.011)
+  const start=m.n
+  m.beam(p(.019),p(.143),.014,0xb6a587,T.metal,6,.009)
+  m.beam(p(.117),p(.136),.012,0x2b1f17,T.cloth,8,.032)
+  m.beam(p(.136),p(.145),.032,0xbda66c,T.metal,8,.035)
+  m.beam(p(.145),p(.176),.035,0x543220,T.wood,8,.033)
+  m.beam(p(.176),p(.184),.033,0x281e19,T.metal,8,.018)
+  const cap=i=>[x+.018*Math.cos(i*TAU/8),y+.184,.018*Math.sin(i*TAU/8)]
+  for(let i=1;i<7;i++)m.tri(cap(0),cap(i+1),cap(i),0xe7c47f,T.metal)
+  ranges.push([start,m.n,x,y,8])
+}
 export function cabinGeometry(m,ranges,k){
   const {hip,roof,sill}=cabins[k]
   const [x,y,z]=hip
@@ -94,5 +116,6 @@ export function cabinGeometry(m,ranges,k){
   const wind=x+(k===2?.24:.18)
   box(wind-.056,roof-.039,-.325,.185,.024,.347,0x565656,T.cloth)
   steering(m,ranges,hip)
+  shifter(m,ranges,hip)
 }
 

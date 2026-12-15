@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {shiftHint} from './gearbox.js'
 import {blink} from './vehicle-electrics.js'
 import {clamp,hash,random} from './geo.js'
 
@@ -88,11 +89,11 @@ export class Instruments{
   update(g,v){
     const k=v.model%4,lit=!!(v.headlights||g.dark)
     const pointer=needles(v,g.speed)
-    const gear=v.gear===-1?'R':v.gear||'N'
+    const shift=shiftHint(v),gear=v.gear===-1?'R':v.manual?'M'+v.manual:v.gear||'N'
     const lamp=!!(v.handbrake||v.brake)
     const code=String(k)+lit,trip=Math.round((v.metres||0)/100)
     const signal=blink(v,g.time)
-    const key=[code,signal,v.highBeam,gear,trip,g.date,lamp,v.fuel<15,v.hp<30,...pointer.map(n=>Math.round(n*345))].join('/')
+    const key=[code,signal,v.highBeam,shift,gear,trip,g.date,lamp,v.fuel<15,v.hp<30,...pointer.map(n=>Math.round(n*345))].join('/')
     if(this.key===key||this.code===code&&this.last<=g.time&&g.time-this.last<.034)return
     const c=this.ctx
     if(this.code!==code)faces(this.layout,k,lit)
@@ -108,7 +109,8 @@ export class Instruments{
     }
     const mileage=2000+hash(v.id)%97000
     label(c,225,133,('00000'+(mileage+Math.floor(trip/10))).slice(-5),tint,20,'monospace')
-    label(c,415,135,gear,tint,27)
+    label(c,415,135,gear,shift?'#ffb13d':tint,v.manual?22:27)
+    if(shift)label(c,322,94,shift==='Shift up'?'▲':'▼','#ffbb2e',29)
     label(c,550,34,g.date,tint,20,'monospace')
     label(c,87,165,v.fuel<15?'LOW':'',style.needle,17)
     label(c,550,165,v.hp<30?'SERVICE':lamp?'BRAKE':v.headlights?(v.highBeam?'HIGH':'LIGHTS'):'',v.hp<30||lamp?'#ff4e22':v.highBeam?'#81cfff':'#79dbbd',16)

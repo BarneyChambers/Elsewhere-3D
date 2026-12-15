@@ -1,5 +1,7 @@
 import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
+import {shiftGear} from './gearbox.js'
+import {DriverInput} from './drive-input.js'
 import {campSource} from './caravan.js'
 import {atPump,serviceBay,depotCoats} from './garage.js'
 import {indicate} from './vehicle-electrics.js'
@@ -43,6 +45,7 @@ const canvas=$('game')
 document.documentElement.style.setProperty('--murals','url("'+GAME_FILES.images.murals+'")')
 class App{
   constructor(){
+    this.wheel=new DriverInput()
     this.settings={...defaults,...read(optionKey,{})}
     this.saved=read(saveKey,null)
     if(this.saved?.format!==gameFormat)this.saved=null
@@ -357,7 +360,7 @@ class App{
     this.playing=false;this.release()
     this.photo?.dispose();this.photo=null
     if(this.panelId==='new'&&id!=='new')this.fitting.clear()
-    this.input=input();this.keys.clear()
+    this.input=input();this.keys.clear();this.wheel.reset()
     if(this.panelId==='pause'&&['guide','settings','atlas','photo'].includes(id))this.parentPanel='pause'
     if(this.panelId==='map'&&(id==='inspect'||id==='journal'))this.parentPanel='map'
     if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
@@ -398,7 +401,7 @@ class App{
     this.game.talking=false
     if(this.packChanged){this.save();this.packChanged=false}
     this.atlas.hide();this.playing=true;this.panelId='';this.parentPanel=null
-    this.input=input();this.keys.clear()
+    this.input=input();this.keys.clear();this.wheel.reset()
     releaseFocus(this.game)
     this.last=performance.now()
     $('hud').hidden=false;$('panel').hidden=true;$('home').hidden=true
@@ -669,7 +672,7 @@ class App{
     addEventListener('pagehide',()=>{this.audio.active(false);this.save()})
     addEventListener('blur',()=>{
       this.audio.active(false)
-      this.keys.clear();this.input=input();this.dragging=false
+      this.keys.clear();this.input=input();this.wheel.reset();this.dragging=false
       if(this.game){releaseFocus(this.game);this.game.melee.queue=null}
     })
     addEventListener('keydown',e=>{
@@ -711,7 +714,7 @@ class App{
         }
       }
       if(key==='KeyB'&&e.shiftKey&&g.bag.binoculars){
-        if(lookThrough(g)){this.input=input();this.keys.clear()}
+        if(lookThrough(g)){this.input=input();this.keys.clear();this.wheel.reset()}
         return
       }
       if(key==='KeyU'&&!g.benchmark){
@@ -756,6 +759,9 @@ class App{
           g.evade(key);delete this.input.taps[key]
         }else this.input.taps[key]=now
       }
+      if(g.driving&&['KeyX','BracketLeft','BracketRight'].includes(key)){
+        shiftGear(g,key==='KeyX'?0:key==='BracketLeft'?-1:1);return
+      }
       if(key==='KeyV'){
         if(g.driving){
           g.cockpit=!g.cockpit
@@ -799,6 +805,15 @@ class App{
     canvas.addEventListener('wheel',e=>{
       if(this.playing&&this.game?.glasses&&!e.ctrlKey){
         e.preventDefault();zoomGlasses(this.game,-e.deltaY);return
+      }
+      if(this.playing&&this.game?.driving&&!e.ctrlKey&&!e.metaKey){
+        const g=this.game
+        if(g.vehicles[g.driving]?.manual){
+          e.preventDefault()
+          const dir=this.wheel.notch(e)
+          if(dir)shiftGear(g,dir)
+        }
+        return
       }
       if(this.playing&&this.game?.flight&&!e.ctrlKey){
         e.preventDefault();changeFlightSpeed(this.game,e.deltaY)
@@ -848,13 +863,25 @@ class App{
     i.slow=down('KeyZ')
     i.rise=down('Space')||down('KeyE')
     i.sink=down('KeyC')||down('KeyQ')
+    const car=g.driving&&!g.board&&!g.flight&&!this.benchmark&&g.vehicles[g.driving]
+    const pad=i.pad=this.wheel.read(car&&document.hasFocus()&&car)
+    if(pad?.used){
+      if(pad.pause){this.show('pause');return}
+      this.padUntil=g.time+3.7
+      if(pad.view){g.cockpit=!g.cockpit;g.camYaw=g.yaw;g.pitch=.147}
+      if(pad.shift||pad.auto)shiftGear(g,pad.auto?0:pad.shift)
+      if(pad.horn)g.signal()
+      if(pad.lights)g.toggleLight()
+      if(pad.signal)indicate(car,pad.signal,g.time)
+    }
+    g.padHints=!!(pad&&g.time<this.padUntil&&!this.keys.size)
     if(g.driving){
       i.jump=down('Space')
-      g.rearView=down('KeyC')
+      g.rearView=down('KeyC')||!!pad?.rear
     }else g.rearView=false
     i.hit=!!(i.tap||i.primary||i.shove||down('KeyT'))
-    const x=Number(down('ArrowRight'))-Number(down('ArrowLeft'))
-    const y=Number(down('ArrowDown'))-Number(down('ArrowUp'))
+    const x=Number(down('ArrowRight'))-Number(down('ArrowLeft'))||pad?.yaw||0
+    const y=Number(down('ArrowDown'))-Number(down('ArrowUp'))||pad?.pitch||0
     if(x||y){
       takeCamera(this.benchmark,x,y)
       this.lookAt=performance.now()

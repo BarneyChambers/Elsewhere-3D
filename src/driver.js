@@ -2,7 +2,8 @@ import {Vector3 as V,Quaternion as Q,Euler,Matrix4} from 'three'
 import {carDoors,ease,latchPoint} from './boarding.js'
 import {decay,clamp,turn,heading,sub,lerp,mix} from './geo.js'
 import {reach,palmSocket} from './grip.js'
-import {cabins,ringPoint,wheelCenter,wheelTilt,turnRange,rim} from './cabin.js'
+import {selector,lever,clutch} from './gearbox.js'
+import {cabins,shiftPoint,ringPoint,wheelCenter,wheelTilt,turnRange,rim} from './cabin.js'
 
 const pos=b=>new V().setFromMatrixPosition(b.matrixWorld)
 const rotation=b=>new Q().setFromRotationMatrix(b.matrixWorld)
@@ -39,6 +40,7 @@ export class Driver{
     const hip=g.passenger?[cushion[0],cushion[1],-cushion[2]]:cushion
     const [forward,height]=adjust[actor.name]
     const steer=(v.steer||0)*turnRange
+    const shift=g.passenger||b||g.dead?0:selector(v)
     this.brake=decay(this.brake,v.brake?1:0,10,dt)
     const glance=clamp(turn(v.yaw,g.camYaw),-1,1)
     this.look=decay(this.look,glance*.65+steer*.37,9,dt)
@@ -46,7 +48,7 @@ export class Driver{
     actor.head.rotateY((-this.look-(g.passenger?.061:.164))*seated)
     actor.head.rotateX((-.042+this.brake*.046)*seated)
     actor.lowerBack.rotateX((.119+this.brake*.101)*seated)
-    actor.chest.rotateZ(-steer*.048)
+    actor.chest.rotateZ(-steer*.048+.046*shift)
     if(g.dead){
       const drop=clamp((g.time-g.deathTime)*1.52)
       actor.head.rotateX(.54*drop);actor.chest.rotateX(.33*drop)
@@ -93,7 +95,7 @@ export class Driver{
     for(let i=0;i<2;i++){
       const {upper,lower,boot}=actor.feet.legs[i]
       const leg=rotation(boot)
-      const press=i===1?this.brake:0
+      const press=g.passenger||b?0:i===1?this.brake:clutch(v)
       const foot=new V(hip[0]+.565+press*.05,Math.max(.281,hip[1]-.346)-.022*press,hip[2]+(i?.136:-.125)-press*.061)
       let target=at(foot)
       if(b){
@@ -136,6 +138,14 @@ export class Driver{
       const {side}=hand,angle=steer+side*1.476
       const target=hand.goal.copy(at(new V(...ringPoint(rim,angle)).add(wheel)))
       let orientation=q.clone().multiply(new Q().setFromEuler(new Euler(steer-side*.0948,0,-wheelTilt,'ZXY'))).multiply(hand.offset)
+      if(shift&&side===-1){
+        const tilt=lever(v)*.311
+        const p=at(new V(...shiftPoint(hip,tilt)))
+        target.lerp(p,shift)
+        target.y+=.053*Math.sin(shift*Math.PI)
+        const hold=q.clone().multiply(new Q().setFromEuler(new Euler(.517,.135,tilt-.682,'ZXY'))).multiply(hand.offset)
+        orientation.slerp(hold,shift)
+      }
       let weight=1
       if(b){
         const f=b.progress

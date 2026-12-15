@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs'
 import {bake,rows,library} from '../src/crowd.js'
 import {roofAt} from '../src/vehicle-surface.js'
 import {Matrix4,Quaternion} from 'three'
-import {cabins} from '../src/cabin.js'
+import {lever} from '../src/gearbox.js'
+import {cabins,shiftPoint} from '../src/cabin.js'
 import {onStair,stairHeight} from '../src/stairs.js'
 import {carDoors} from '../src/boarding.js'
 import {carRotation} from '../src/driver.js'
@@ -122,6 +123,28 @@ for(const name of Object.keys(outfits)){
           mesh.applyBoneTransform(j,v.fromBufferAttribute(p,j)).applyMatrix4(mesh.matrixWorld)
           v.y-=car.ride;v.applyQuaternion(q)
           assert(v.y<cabins[k].roof&&v.y>.05&&v.z<.02&&v.z>-.74,'seat clearance at '+k)
+        }
+      }
+    }
+  })
+  test(name+' works the short lever through both shifts with the other hand still steering',async()=>{
+    const actor=await rig(name),g=world({mode:'explore',outfit:name})
+    const v=g.vehicles.test={id:'test',p:g.p.slice(),model:0,u:[.6,-.8],yaw:Math.atan2(.6,.8),bank:.08,pitch:-.119,y:g.y,ride:.012,manual:3}
+    g.driving='test';g.yaw=g.camYaw=v.yaw
+    const {root}=actor,point=new Vector3(),q=new Quaternion().setFromEuler(carRotation(v)).invert()
+    for(let k=0;k<4;k++)for(const dir of [-1,1])for(let i=0;i<24;i++){
+      v.model=k;v.throwDir=dir;v.throwAge=i*.02;v.steer=.9*dir
+      root.position.set(0,g.y,0)
+      actor.pose(g,v.throwAge,.02)
+      root.updateMatrixWorld(true)
+      for(const hand of actor.driver.arms){
+        point.copy(hand.palm).applyMatrix4(hand.hand.matrixWorld)
+        const gap=point.distanceTo(hand.goal)
+        assert(gap<.003,k+' / '+dir+' / '+i+' hand gap '+gap)
+        if(hand.side===-1&&i>=8&&i<13){
+          point.y-=v.ride+g.y
+          point.applyQuaternion(q)
+          assert(point.distanceTo(new Vector3(...shiftPoint(cabins[k].hip,lever(v)*.311)))<.003)
         }
       }
     }

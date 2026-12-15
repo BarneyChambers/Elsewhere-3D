@@ -11,35 +11,10 @@ import {weight} from './items.js'
 
 import {cars} from './car-models.js'
 export {cars}
-const gearRatio=[0,.23,.408,.589,.741,.881,1.05]
+import {powertrain} from './gearbox.js'
+import {driveControls} from './drive-input.js'
 const approach=(a,b,n)=>a+clamp(b-a,-n,n)
 export const roadSpeed=v=>Math.hypot(v.v||0,v.lateral||0)
-
-function powertrain(g,v,tune,gas,brake,cap,dt){
-  const speed=Math.abs(v.v),before=v.gear||0
-  let gear=before
-  if(!v.fuel||!v.hp)gear=0
-  else if(v.v<-.22||gas<0&&!brake)gear=-1
-  else if(!gas&&speed<.14)gear=0
-  else{
-    gear=Math.max(1,gear)
-    while(gear<6&&speed>cap*gearRatio[gear]*.964)gear++
-    while(gear>1&&speed<cap*gearRatio[gear-1]*.79)gear--
-  }
-  if(before!==gear&&before>0&&gear>0){
-    v.shift=.114
-    g.sound('shift',v.p,.66)
-  }
-  v.gear=gear
-  v.shift=Math.max(0,(v.shift||0)-dt)
-  v.load=decay(v.load||0,!brake&&gear?Math.abs(gas):0,12,dt)
-  const revs=gear===0?0:gear<0?speed/10:speed/(cap*gearRatio[gear])
-  v.rpm=decay(v.rpm||0,v.hp&&v.fuel?clamp(858+revs*5540+v.load*518+(v.skid||0)*846,863,6710):0,14,dt)
-  if(!gear||brake||!gas)return 0
-  if(gas<0)return -5.91*clamp((9.82-speed)/3.08)
-  const torque=mix(tune.launch,tune.power,clamp((speed-4.65)/6.2))
-  return torque*(1-.241*clamp(speed/cap))*(v.shift>0?.42:1)*clamp((cap-speed)/4.28,0,1)
-}
 
 // Continuous slip response. Peak force flattens, then drops under a
 // sliding wheel. The handbrake removes rear grip independently of steering.
@@ -51,7 +26,7 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const speed=roadSpeed(v),long=Math.abs(v.v),rolling=clamp(speed/2.3)
   const {steer,gas,lock,slow}=controls
   const rearLock=lock?clamp((speed-2)/5.9):0
-  const brake=gas*v.v<-.079||lock&&(!steer||!gas||speed<5.2)
+  const brake=gas&&Math.sign(gas)*v.v<-.079||lock&&(!steer||!gas||speed<5.2)
   v.brake=brake||lock
   v.handbrake=lock
   const damper=clamp(1-(kg-tune.kg)/4600,.85,1)
@@ -64,7 +39,7 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   let brakeForce=0
   // Feed in the pedal rapidly but progressively. At road speed the
   // service brakes share the tyre contact budget with lateral cornering.
-  v.pedal=brake&&!lock?decay(v.pedal||0,1,27,dt):0
+  v.pedal=brake&&!lock?decay(v.pedal||0,Math.abs(gas),27,dt):0
   if(brake||lock||slow&&speed>7){
     const pedal=v.pedal*mix(13.86,9.52,clamp((long-4)/8))
     brakeForce=lock?mix(18.6,5.92,rearLock*clamp((speed-10)/6)):brake?pedal:6.71
@@ -150,7 +125,7 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const rotation=metres*(v.v<0?-1:1)
   rollWheels(v,fit,rotation,lock,grounded?Math.sign(engine)*spinSlip:0,tune.drive,dt)
   v.travel=(v.travel||0)+rotation
-  if(v.hp&&v.fuel)v.fuel=Math.max(0,v.fuel-metres*(.00364+.00248*v.load+.00094*road.drag+.0015*kg/tune.kg)-.003*dt)
+  if(v.hp&&v.fuel)v.fuel=Math.max(0,v.fuel-metres*(.00364+.00248*v.load+(v.manual?.002*Math.max(0,v.rpm/6173-.627):0)+.00094*road.drag+.0015*kg/tune.kg)-.003*dt)
   return metres
 }
 
@@ -210,7 +185,7 @@ function suspensionStep(g,v,tune,fit,road,kg,cargo,dt){
 export function driveStep(g,input,dt){
   const v=g.vehicles[g.driving],tune=cars[v.model%4],fit=vehicleFit[v.model%4]
   const forwardYaw=v.yaw
-  const controls={gas:+!!input.w-+!!input.s,steer:+!!input.d-+!!input.a,lock:!!input.jump,slow:!!input.slow}
+  const controls=driveControls(input)
   const t=linked(g,v),tow=t&&towLoad(g,t)
   const tongue=tow?tow.mass*.115:0
   const cargo=weight(g.cache['boot/'+v.id]||{})+tongue

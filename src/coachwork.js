@@ -54,7 +54,7 @@ function rear(m,fit,k){
   for(const [v,y,z0,u] of [[xp,hp,-1,across],[2.23,.453,1,front]]){
     box(v-z0*.057,0,y-.09,.558,.18,.163,0x333531)
     m.panel([v+z0*.031,0],u,y-.071,.521,.14,0xffffff,T.plate)
-    for(const s of [-1,1])box(v+z0*.034,s*.242,y-.007,.012,.013,.006,iron)
+    for(const s of [-1,1])m.panel([v+z0*.034,s*.242],u,y-.007,.012,.013,iron,T.metal)
   }
   if(k===3){
     // Pickup rear screen and protective rack, tie-downs and tailgate catch.
@@ -65,7 +65,9 @@ function rear(m,fit,k){
       m.beam([.18,1.247,.735*s],[-.65,1.107,.735*s],.029,iron,T.metal,6)
       for(const x of [-1.99,-1.24,-.46,.07]){
         box(x,s*.84,.748,.064,.119,.104,iron)
-        m.beam([x,.824,.859*s],[x,.824,.881*s],.013,chrome,T.metal,6,.013,true)
+        // Flush hex bolt in the steel plate. Only the outer face shows.
+        const cap=i=>[x+.016*Math.cos(i*TAU/6),.824+.016*Math.sin(i*TAU/6),.893*s]
+        for(let i=1;i<5;i++)m.tri(cap(0),cap(i),cap(i+1),chrome,T.metal)
       }
       box(-2.199,s*.46,.572,.18,.051,.074,iron)
     }

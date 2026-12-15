@@ -114,6 +114,8 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | E, O in a car | Enter or get out, open the boot when stopped |
 | W, S, A/D, Z in a car | Accelerate, brake into reverse, steer, creep |
 | Space in a car | Hold the handbrake to stop, or tap during a turn for a slide |
+| X in a car | Switch between automatic and manual |
+| [ and ] in a car | Shift down or up. In manual you can also scroll |
 | C, F, Q in a car | Hold to look back, toggle headlights, sound the horn |
 | V, Shift + F in a car | Switch between the driver's seat and chase view, switch high beams |
 | Comma, period, G in a car | Indicate left or right, flash the hazards |
@@ -130,6 +132,10 @@ Try [climbing a pickup](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3720931.49
 On a dry, level test road, the sedan reaches about 155 km/h, the estate 139, the pickup 127 and the cargo van 108. Weather, road surface, damage, passengers, luggage and gradient affect handling. The instrument strip reports speed, gear, surface or traction state, engine revs, fuel and condition. Slow down before accessing the boot or getting out. A vehicle repair kit restores up to 45 points of condition and reduces dents. Damage to both cars survives a save. Tyre tracks, spray and fragments fade during play.
 
 A parking tap leaves another car in place. Hit it harder and the bumper overlap, cargo weight and mass of each vehicle determine how far they slide or spin. Displaced wrecks can hit other cars and infected. Their boot contents and climbable roofs follow their new position, even after leaving town or reloading. Up to eight unoccupied vehicles can slide at once. The game simulates yaw and suspension, without rollovers or detachable body panels.
+
+Automatic is the default. In manual, use the amber shift light and tachometer. Lift off in a lower gear for extra engine braking. The clutch works automatically and **S** still brakes into reverse. If the next lower gear would over-rev the engine, the driver holds the current gear and shows the speed to aim for.
+
+During driving, a standard gamepad can steer and look with the two sticks. Use RT and LT for throttle and brake, A for the handbrake, B to creep, X for the transmission, LB and RB to shift and Y for the camera. Click the left stick for the horn and hold the right stick to look back. The D-pad controls the headlights, indicators and hazards. Use the keyboard and mouse to board, leave and use menus.
 
 Look for the winged sun on a parked caravan, or buy one at a service station for six coins and a spare part. Leave room behind the car. Use **T** at rest to detach it. Reverse slowly towards the socket with **Z** held to creep. Stop and press **T** once the coupling prompt appears. Use **Shift + T** between the pumps. The angle gauge turns red as the caravan folds towards the car. Pull forward to straighten out. The extra axle and up to 124 kg of supplies add weight, so allow more room to brake and swing wide on tight corners.
 

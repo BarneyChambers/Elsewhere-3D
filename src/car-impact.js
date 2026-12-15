@@ -139,6 +139,8 @@ export function looseStep(g,dt){
 }
 
 export function resetCar(v){
+  if(v.manual)v.manual=1
+  delete v.throwAge;delete v.throwDir;delete v.nextGear
   v.v=v.lateral=v.spin=v.steer=v.slip=v.skid=v.load=v.gear=v.rpm=0
   v.pitchRate=v.rollRate=v.accel=v.corner=v.heaveSpeed=v.heave=v.wheelAngle=v.pedal=v.shift=v.thump=0
   if(v.signal!==2)v.signal=0

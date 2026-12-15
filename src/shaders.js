@@ -324,11 +324,12 @@ void main(){
          gl_Position=vec4(3.,3.,3.,1.);return;
        }
        if(axle.z>2.){
-         // Rotate the hub and spokes about the tilted steering column.
+         // The short throw lever pivots around Z, the wheel around its column.
          if(fittings.y>.5){
-           vec3 pivot=axle-vec3(0.,0.,4.);
-           vec3 axis=vec3(cos(.267),-sin(.267),0.);
-           float a=wheelMotion.z*.799;
+           bool stick=axle.z>6.;
+           vec3 pivot=axle-vec3(0.,0.,stick?8.:4.);
+           vec3 axis=stick?vec3(0.,0.,1.):vec3(cos(.267),-sin(.267),0.);
+           float a=stick?wheelMotion.w:wheelMotion.z*.799;
            float c=cos(a),s=sin(a);
            vec3 p=transformed-pivot;
            transformed=pivot+c*p+s*cross(axis,p)+(1.-c)*axis*dot(axis,p);

@@ -169,6 +169,8 @@ kbd{background:#071c2ad6;color:#ffda90;border:1px solid #e7a45f99;border-radius:
 .dash strong{font:400 38px/1 var(--credit);letter-spacing:.015em;min-width:1.66em;text-align:right}
 .dash small,.dash label{font:600 14px/1 Barlow;letter-spacing:.069em;text-transform:uppercase}
 .dash b{font:400 22px/1.29 var(--credit);width:26px;margin:0 6px;text-align:center;border:1px solid #d59a46c2;background:#091c27;color:#ffd47b}
+.dash b.change{background:#ffc557;border-color:#fff2a9;color:#321810;text-shadow:none}
+.dash b.change+section label{color:#ffdb6c}
 .dash section{width:94px;line-height:1}
 .dash label{font-size:15px}
 .tach{position:relative;display:block;height:6px;margin-top:5px;background:#ffe0a435}
