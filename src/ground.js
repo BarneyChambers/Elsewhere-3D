@@ -152,24 +152,37 @@ function markCrossings(ctx,fs,o){
 // drive and a lawn is code 5 (water), even if neither was ever painted.
 // Snap edge texels to a locally present ink. Continuous AO and road paint
 // stay untouched. Run this once in the generation worker, never per frame.
+function repairTexel(data,k,v,row,stencil){
+  if(v%12===6&&
+    (k+4<data.length&&v===data[k+4]||k>=4&&v===data[k-4])&&
+    (k+row<data.length&&v===data[k+row]||k>=row&&v===data[k-row]))return
+  let best=256,next=v
+  const x=k%row,edge=x===0||x===row-4
+  for(let i=0;i<8;i++){
+    const a=k+stencil[i]
+    if(a<0||a>=data.length||edge&&Math.abs(a%row-x)>4)continue
+    const r=data[a]
+    if(r===v||r%12!==6)continue
+    const delta=Math.abs(v-r)
+    if(delta<best){best=delta;next=r}
+  }
+  data[k]=next
+}
+
 export function resolveSurface(data,res){
   const row=res*4,stencil=[-4,4,-row,row,-row-4,row+4,row-4,4-row]
-  for(let k=0;k<data.length;k+=4){
+  const last=data.length-row
+  let k=0
+  for(;k<last;k+=4){
     const v=data[k]
-    if(v===data[k+4]&&v===data[k+row])continue
-    if(v%12===6&&(v===data[k+4]||v===data[k-4])&&(v===data[k+row]||v===data[k-row]))continue
-    let best=256,next=v
-    const x=k%row
-    for(const shift of stencil){
-      const a=k+shift
-      if(Math.abs(a%row-x)>4)continue
-      const r=data[a]
-      if(r===v||r%12!==6)continue
-      const delta=Math.abs(v-r)
-      if(delta<best){best=delta;next=r}
-    }
-    data[k]=next
+    if(v!==data[k+4]||v!==data[k+row])repairTexel(data,k,v,row,stencil)
+    // Four consecutive texels can pass together when each matches
+    // its right and lower neighbours. AO and line paint may still vary.
+    else if(k+16<=last&&v===data[k+8]&&v===data[k+12]&&v===data[k+16]&&
+      v===data[k+row+4]&&v===data[k+row+8]&&v===data[k+row+12])k+=12
   }
+  // No row below the final scanline. Keep all hot-loop reads in range.
+  for(;k<data.length;k+=4)repairTexel(data,k,data[k],row,stencil)
   return data
 }
 // Paint on the mapped estate, including the part of a loading bay that
@@ -270,10 +283,15 @@ function squarePaving(ctx,plan,outline,o){
   }
   ctx.restore()
 }
+// Keep a single backing surface per worker. getImageData returns a fresh
+// transfer buffer, and the next sector fully repaints this canvas.
+let brush
 export function paint(tile,res=1024) {
   if(typeof OffscreenCanvas==='undefined')return null
-  const canvas=new OffscreenCanvas(res,res)
-  const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
+  const ctx=brush?.canvas.width===res?brush:new OffscreenCanvas(res,res).getContext('2d',{alpha:false,willReadFrequently:true})
+  brush=null
+  ctx.save()
+  ctx.beginPath()
   const {origin:o,fs}=tile
   ctx.setTransform(res/SIZE,0,0,res/SIZE,res/2,res/2)
   const surface=biome[tile.env.biome]??grass
@@ -348,7 +366,8 @@ export function paint(tile,res=1024) {
     }
     ctx.restore()
   }
-  for(const f of fs)if(f.kind==='area'&&f.tags.building){
+  const shadeBox=pad(tile.box,3)
+  for(const f of fs)if(f.kind==='area'&&f.tags.building&&hits(shadeBox,f.box)){
     const p=path(f,o);ctx.setLineDash([])
     for(const [size,c] of [[3.8,231],[1.9,201],[.62,147]]){
       ctx.strokeStyle='rgb(255,'+c+',255)';ctx.lineWidth=size;ctx.stroke(p)
@@ -356,11 +375,15 @@ export function paint(tile,res=1024) {
     ctx.fillStyle='rgb(255,120,255)';ctx.fill(p,'evenodd')
   }
   for(const [pt,w,d,angle] of tile.shadows){
+    const r=Math.abs(w)+Math.abs(d)+1
+    if(Math.abs(pt[0]-o[0])>HALF+r||Math.abs(pt[1]-o[1])>HALF+r)continue
     ctx.save();ctx.translate(...sub(pt,o));ctx.rotate(angle);ctx.scale(w,d)
     const g=ctx.createRadialGradient(0,0,.1,0,0,1)
     g.addColorStop(0,'#ff45ff');g.addColorStop(.64,'#ff9aff');g.addColorStop(1,'#ffffff')
     ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore()
   }
+  ctx.restore()
+  if(!ctx.isContextLost?.())brush=ctx
   return resolveSurface(new Uint8Array(ctx.getImageData(0,0,res,res).data.buffer),res)
 }
 

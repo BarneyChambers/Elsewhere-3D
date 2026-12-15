@@ -1,0 +1,70 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {resolveSurface} from '../src/ground.js'
+import {vegetation} from '../src/flora.js'
+import {Batch} from '../src/mesh.js'
+import {bounds,centerBox,HALF,lerp} from '../src/geo.js'
+
+test('terrain edge repair preserves the original tie order, row boundaries and other channels',()=>{
+  const hash=createHash('sha256')
+  for(const res of [1,2,3,4,5,17,42,63,128,257]){
+    const buffer=new Uint8Array(4*res*res+2).fill(91),mask=buffer.subarray(1,-1)
+    for(let y=0,k=0;y<res;y++)for(let x=0;x<res;x++,k+=4){
+      const n=x*31+y*17
+      mask[k]=n%7===0?n&255:6+12*((x>>3)+(y>>2))%240
+      mask[k+1]=n;mask[k+2]=255-n;mask[k+3]=x*y
+    }
+    const original=mask.slice()
+    assert.equal(resolveSurface(mask,res),mask)
+    assert.equal(buffer[0],91)
+    assert.equal(buffer.at(-1),91)
+    for(let i=0;i<mask.length;i++)if(i%4)assert.equal(mask[i],original[i])
+    hash.update(mask)
+  }
+  // Same masks produced by the scalar worker at 11344fd.
+  assert.equal(hash.digest('hex'),'9971702ee9c91525ee31b3e3b8e46df2c257c5b4d87a2f482d506b65f0cf3e8a')
+})
+
+function floodplain(steps){
+  const origin=[-16284416,-11106432],pt=(x,z)=>[origin[0]+x,origin[1]+z]
+  function ring(...corners){
+    const points=corners.map(([x,z])=>pt(x,z))
+    return points.flatMap((a,i)=>Array.from({length:steps},(_,j)=>lerp(a,points[(i+1)%points.length],j/steps)))
+  }
+  function parcel(tags,p,holes){
+    return {kind:'area',tags,p,box:bounds(p),holes}
+  }
+  const river=parcel({natural:'water'},ring([-38,-960],[19,-960],[19,960],[-38,960]),
+    [[pt(-21,-26),pt(11,-26),pt(11,26),pt(-21,26)]])
+  const forest=parcel({natural:'wood'},ring([-768,-640],[488,-640],[488,640],[-768,640]))
+  const garden=parcel({leisure:'park'},ring([26,-56],[62,-56],[62,12],[26,12]))
+  const road={kind:'line',tags:{highway:'residential'},p:[pt(-144,-90),pt(59,55),pt(65,111)]}
+  const tile={
+    seed:87114,origin,box:centerBox(origin,HALF),env:{biome:'grass'},
+    fs:[river,forest,garden,road],blocks:[river],base:new Batch(origin),near:new Batch(origin),
+    courts:[{area:parcel({},ring([47,26],[58,26],[58,41],[47,41]))}],
+    stations:[{p:[pt(-56,-56)]}],yardSpace:[[pt(-46,30),8,10,[.6,.8]]],
+    h:()=>17,solids:[],shadows:[],containers:[],
+    solid(a,b,y,h,door,r){this.solids.push({a,b,y,h,door,r})},
+    loot(...args){this.containers.push(args)}
+  }
+  const crowns=[]
+  vegetation(tile,(...args)=>crowns.push(args))
+  vegetation(tile)
+  const hash=createHash('sha256')
+  for(const batch of [tile.base,tile.near]){
+    const {data,indices}=batch.bake()
+    hash.update(data).update(indices)
+  }
+  hash.update(JSON.stringify([crowns,tile.solids,tile.shadows,tile.containers]))
+  return {crowns,hash:hash.digest('hex')}
+}
+
+test('long river and forest edges preserve both detailed plants and distant crowns',()=>{
+  const plain=floodplain(1),subdivided=floodplain(128)
+  assert.ok(plain.crowns.length>30)
+  assert.deepEqual(subdivided,plain)
+  // Original plant positions, individual meshes, clearance, forage and shadows.
+  assert.equal(plain.hash,'614f19b1ae6fb7a7a44a9404c95ea7012a811572ebd07b3b954031b1b192a0e4')
+})

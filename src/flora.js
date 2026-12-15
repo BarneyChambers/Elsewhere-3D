@@ -4,7 +4,7 @@ import {depositAt} from '../Elsewhere/src/sediment.js'
 import {rock} from './talus.js'
 import {roadSpace} from './roadside.js'
 import { T,plus,norm,cross3,minus } from './mesh.js'
-import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,TAU,noise,inShape,inside,segments,segDist2,width,water,street,vergeWalk,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
+import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,mix,TAU,noise,contains,inShape,inside,segments,segDist2,width,water,street,vergeWalk,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
 
 // Trim foliage to neighbouring footprints while retaining the mapped trunk.
 function clearance(tile,p,max){
@@ -155,81 +155,137 @@ function coastGrowth(tile,p,cover,r){
   m.panel(p,normal(axis),y-.08,1.46*h,h*.94,colour,T.weeds)
   weeds(tile,add(p,axis,h*.55),r,.72*h,h)
 }
+
+// Large water boundaries and forests can run for kilometres. Only edges
+// meeting this sector's north/south extent can cross a planting sample.
+// Preserve the original vertices, ring direction and crossing arithmetic.
+function plantingArea(f,box){
+  if(f.p.length<48)return f
+  const scanEdges=[]
+  let a=f.p.at(-1)
+  for(const b of f.p){
+    if(Math.max(a[1],b[1])>box[1]&&Math.min(a[1],b[1])<=box[3])scanEdges.push(a,b)
+    a=b
+  }
+  return {...f,scanEdges}
+}
+function plantedInside(p,f){
+  if(!f.scanEdges)return inShape(p,f)
+  if(!inside(p,f.box))return false
+  let yes=false
+  for(let i=0;i<f.scanEdges.length;i+=2){
+    const a=f.scanEdges[i],b=f.scanEdges[i+1]
+    if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])yes=!yes
+  }
+  return yes&&!f.holes?.some(r=>contains(p,r))
+}
+
+function freeSite(tile,p,obstacles,roads){
+  for(let i=0;i<obstacles.length;i++)if(plantedInside(p,obstacles[i]))return false
+  for(let i=0;i<roads.length;i++){
+    const q=roads[i]
+    if(p[0]>=q.x0&&p[0]<=q.x1&&segDist2(p,q.a,q.b)<q.rr)return false
+  }
+  const {courts,yardSpace,stations}=tile
+  if(courts)for(let i=0;i<courts.length;i++)if(inShape(p,courts[i].area))return false
+  if(yardSpace)for(let i=0;i<yardSpace.length;i++){
+    const yard=yardSpace[i],c=yard[0],u=yard[3]
+    const dx=p[0]-c[0],dz=p[1]-c[1]
+    if(Math.abs(dx*u[0]+dz*u[1])<=yard[1]+.3&&Math.abs(dz*u[0]-dx*u[1])<=yard[2]+.3)return false
+  }
+  for(let i=0;i<stations.length;i++)if(dist2(stations[i].p[0],p)<4.1**2)return false
+  return true
+}
+
 // Sample a seed-stable jittered lattice. Every test is against actual land cover,
 // rights of way, water and building polygons, including across the tile margin.
 export function vegetation(tile,treesOnly=null){
   const {fs,origin,seed,env}=tile
-  const occupied=fs.filter(f=>f.kind==='area'&&(f.tags.building||f.tags.amenity==='parking'||f.tags.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(f.tags.surface)||f.tags.aeroway||water(f.tags)||f.tags.leisure==='pitch'||f.tags['area:highway']))
-  const layers=fs.filter(f=>f.kind==='area'&&(f.tags.landuse||f.tags.natural||f.tags.leisure))
   const mouths=fs.filter(f=>f.karst?.stream||f.karst?.kind==='tower')
   const tidal=fs.some(f=>f.delta&&f.kind==='area')
-  const paths=[]
+  const occupied=[],layers=[],paths=[]
+  for(const f of fs)if(f.kind==='area'&&hits(tile.box,f.box)){
+    const t=f.tags
+    if(t.building||t.amenity==='parking'||t.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(t.surface)
+      ||t.aeroway||water(t)||t.leisure==='pitch'||t['area:highway'])occupied.push(plantingArea(f,tile.box))
+    else if(t.landuse||t.natural||t.leisure)layers.push(plantingArea(f,tile.box))
+  }
   for(const f of fs)if(f.kind==='line'&&(f.tags.highway||f.tags.railway||f.tags.waterway&&!f.tags.tunnel||f.tags.aeroway)){
     const gap=width(f.tags)/2+(vergeWalk(f.tags)?2.31:street(f.tags)?1.26:.56)
-    segments(f,pad(tile.box,gap+4),(a,b,u,v,s,e)=>paths.push([add(a,u,s),add(a,u,e),gap*gap]))
+    segments(f,pad(tile.box,gap+4),(a,b,u,v,s,e)=>{
+      const p=add(a,u,s),q=add(a,u,e)
+      paths.push({a:p,b:q,rr:gap*gap,x0:Math.min(p[0],q[0])-gap,x1:Math.max(p[0],q[0])+gap,
+        z0:Math.min(p[1],q[1])-gap,z1:Math.max(p[1],q[1])+gap})
+    })
   }
   const needles=['taiga','tundra','upland','alpine'].includes(env.biome)
   const arid=['desert','dunes','steppe','savanna','scrub'].includes(env.biome)
   const pick=plantCover(tile)
   const maxDensity=.22*(arid?.35:1)
   const spacing=4
+  // Reuse one sampler per sector. Reset its seed and counter for each
+  // candidate, preserving the same draw order as random(h).
+  let h,draw
+  const r=(a=0,b=1)=>mix(a,b,roll(h,++draw))
+  r.pick=a=>a[Math.floor(r()*a.length)]
   const x0=origin[0]-HALF,z0=origin[1]-HALF
-  for(let z=z0;z<z0+SIZE;z+=spacing)for(let x=x0;x<x0+SIZE;x+=spacing){
-    const h=gridHash(seed+3757,x/spacing,z/spacing), r=random(h)
-    const p=[x+r(.22,3.78),z+r(.22,3.78)]
-    // When building distant crowns, reject random draws that could never
-    // select a tree before doing the footprint and segment tests.
-    const v=treesOnly?r():undefined
-    if(treesOnly&&v>=maxDensity)continue
-    if(tile.courts?.some(c=>inShape(p,c.area)))continue
-    if(tile.yardSpace?.some(([c,w,d,u])=>{
-      const dx=p[0]-c[0],dz=p[1]-c[1]
-      return Math.abs(dx*u[0]+dz*u[1])<=w+.3&&Math.abs(dz*u[0]-dx*u[1])<=d+.3
-    }))continue
-    if(tile.stations.some(f=>dist2(f.p[0],p)<4.1**2))continue
-    if(mouths.some(f=>dist2(f.p[0],p)<(f.karst.stream?12:3.2)**2))continue
-    if(occupied.some(f=>inShape(p,f))||paths.some(([a,b,rr])=>segDist2(p,a,b)<rr))continue
-    if(tidal){
-      const deposit=depositAt(tile.world,...p)
-      if(deposit){
-        if(!treesOnly)coastGrowth(tile,p,deposit.cover,r)
+  // Each four-metre row only needs the structures and road segments it touches.
+  const obstacles=[],roads=[]
+  for(let z=z0;z<z0+SIZE;z+=spacing){
+    obstacles.length=0;roads.length=0
+    for(const f of occupied)if(f.box[3]>=z&&f.box[1]<=z+spacing)obstacles.push(f)
+    for(const q of paths)if(q.z1>=z&&q.z0<=z+spacing)roads.push(q)
+    for(let x=x0;x<x0+SIZE;x+=spacing){
+      h=gridHash(seed+3757,x/spacing,z/spacing)
+      draw=0
+      // Distant crowns use draws three and four for selection and height.
+      // Check selection before allocating the two jitter coordinates.
+      const v=treesOnly?roll(h,3):undefined
+      if(treesOnly&&v>=maxDensity)continue
+      const p=[x+r(.22,3.78),z+r(.22,3.78)]
+      if(!freeSite(tile,p,obstacles,roads))continue
+      if(mouths.length&&mouths.some(f=>dist2(f.p[0],p)<(f.karst.stream?12:3.2)**2))continue
+      if(tidal){
+        const deposit=depositAt(tile.world,...p)
+        if(deposit){
+          if(!treesOnly)coastGrowth(tile,p,deposit.cover,r)
+          continue
+        }
+      }
+      let kind=env.biome,area
+      for(const f of layers)if(plantedInside(p,f)){
+        area=f
+        kind=f.tags.leisure||f.tags.landuse||f.tags.natural
+      }
+      if(pick)kind=pick(p,h,kind,area)
+      const dry=arid||kind==='steppe'
+      const woods=['wood','forest','taiga','rainforest'].includes(kind)
+      const park=['garden','park','recreation_ground','grass','meadow','orchard','vineyard','grassland','heath','scrub'].includes(kind)
+      const hard=['ocean','water','lake','pond','glacier','ice','military','pitch','flowerbed','sand','beach','farmyard','retail','commercial','industrial','farmland','allotments'].includes(kind)
+      if(hard&&(treesOnly||r()>(kind==='ice'||kind==='glacier'?.21:.06)))continue
+      const boulders=['bare_rock','scree','alpine','desert','dunes','glacier','sand','beach','ice'].includes(kind)
+      const density=(woods?.22:park?.071:kind==='residential'?.026:.013)*(dry?.35:1)
+      const style=needles?'pine':dry?'bare':'broad'
+      if(treesOnly){
+        if(!boulders&&v<density)treesOnly(p,mix(5.3,woods?16:11,roll(h,4)),style,h)
         continue
       }
+      const choice=r()
+      if(boulders){
+        const cluster=noise(seed+8389,p[0]/25,p[1]/19)
+        const shore=kind==='sand'||kind==='beach'||kind==='dunes'
+        if(choice<(shore?.024:.018+cluster*cluster*.29)){
+          const limit=Math.min(shore?.56:2.08,clearance(tile,p,3.6)*.71)
+          if(limit>.16)rock(tile,p,r,.119+Math.pow(r(),1.55)*(limit-.119))
+        }else if(!hard&&choice<.14&&kind!=='alpine')weeds(tile,p,r,.28)
+      }else if(!hard&&choice<density){
+        tree(tile,p,'oak/'+x+'/'+z,r(5.3,woods?16:11),style,true)
+      }else if(!hard&&choice<(woods?.31:park?.144:.084)){
+        bush(tile,p,r,r(.45,1.54))
+        if(r()<.12)tile.loot('bush/'+x+'/'+z,p,tile.h(p)+.45,'berry','Gather wild fruit')
+      }else if(choice<.16+(noise(seed+551,p[0]/21,p[1]/21)*.35+.52))weeds(tile,p,r,r(.22,.81),r(.6,1.62),2)
+      if(!boulders&&r()<.14&&kind!=='ice')tile.near.flat(p,dir(r()*TAU),tile.h(p)+.035,r(.85,2.2),r(.6,2.4),0xcd9656,T.litter)
     }
-    let kind=env.biome,area
-    for(const f of layers)if(inShape(p,f)){
-      area=f
-      kind=f.tags.leisure||f.tags.landuse||f.tags.natural
-    }
-    if(pick)kind=pick(p,h,kind,area)
-    const dry=arid||kind==='steppe'
-    const woods=['wood','forest','taiga','rainforest'].includes(kind)
-    const park=['garden','park','recreation_ground','grass','meadow','orchard','vineyard','grassland','heath','scrub'].includes(kind)
-    const hard=['ocean','water','lake','pond','glacier','ice','military','pitch','flowerbed','sand','beach','farmyard','retail','commercial','industrial','farmland','allotments'].includes(kind)
-    if(hard&&(treesOnly||r()>(kind==='ice'||kind==='glacier'?.21:.06)))continue
-    const boulders=['bare_rock','scree','alpine','desert','dunes','glacier','sand','beach','ice'].includes(kind)
-    const density=(woods?.22:park?.071:kind==='residential'?.026:.013)*(dry?.35:1)
-    const style=needles?'pine':dry?'bare':'broad'
-    if(treesOnly){
-      if(!boulders&&v<density)treesOnly(p,r(5.3,woods?16:11),style,h)
-      continue
-    }
-    const brush=noise(seed+551,p[0]/21,p[1]/21)*.35+.52
-    const roll=r()
-    if(boulders){
-      const cluster=noise(seed+8389,p[0]/25,p[1]/19)
-      const shore=kind==='sand'||kind==='beach'||kind==='dunes'
-      if(roll<(shore?.024:.018+cluster*cluster*.29)){
-        const limit=Math.min(shore?.56:2.08,clearance(tile,p,3.6)*.71)
-        if(limit>.16)rock(tile,p,r,.119+Math.pow(r(),1.55)*(limit-.119))
-      }else if(!hard&&roll<.14&&kind!=='alpine')weeds(tile,p,r,.28)
-    }else if(!hard&&roll<density){
-      tree(tile,p,'oak/'+x+'/'+z,r(5.3,woods?16:11),style,true)
-    }else if(!hard&&roll<(woods?.31:park?.144:.084)){
-      bush(tile,p,r,r(.45,1.54))
-      if(r()<.12)tile.loot('bush/'+x+'/'+z,p,tile.h(p)+.45,'berry','Gather wild fruit')
-    }else if(roll<.16+brush)weeds(tile,p,r,r(.22,.81),r(.6,1.62),2)
-    if(!boulders&&r()<.14&&kind!=='ice')tile.near.flat(p,dir(r()*TAU),tile.h(p)+.035,r(.85,2.2),r(.6,2.4),0xcd9656,T.litter)
   }
 }
 

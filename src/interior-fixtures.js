@@ -104,6 +104,36 @@ export function drawFitting(m,f,y,style,timber){
     pole(-.389,0,.984,.016,.163,slate,T.metal,9)
     return true
   }
+  if(type==='washbasin'&&f.compact){
+    // Wall-hung porcelain, a shallow mirrored cabinet and a strip light.
+    const back=-d*.5
+    box(0,back-.014,.71,w,h-.71,.112,ivory,T.wallTile)
+    box(0,back+.093,1.128,w-.046,.562,.103,trim)
+    box(0,back+.151,1.158,w-.094,.508,.023,glass,T.glass)
+    box(0,back+.121,1.695,w-.036,.061,.142,ink,T.metal)
+    box(0,back+.143,1.687,w-.114,.019,.104,0xffdfa3,T.light)
+    for(const x of [-.149,-.11])beam(x,.002,1.432,x+.139,.002,1.617,.005,0xaac3c3)
+    // A recessed bowl, drain and mixer, with soap on the back ledge.
+    box(0,0,.733,w-.036,.084,d-.025,ivory,T.porcelain)
+    box(0,-.111,.817,w,.087,.108,ivory,T.porcelain)
+    box(0,.144,.817,w,.087,.042,ivory,T.porcelain)
+    for(const s of [-1,1])box(s*.216,.033,.817,.058,.087,.18,ivory,T.porcelain)
+    pad(0,.033,.819,.374,.18,0x9db4b1,T.porcelain)
+    pole(0,0,.82,.004,.024,slate)
+    pole(0,-.099,.904,.134,.014,chrome)
+    beam(0,-.099,1.028,0,.014,1.028,.014,chrome)
+    pole(0,.013,1.004,.026,.014,chrome)
+    pole(.164,-.084,.905,.104,.033,spot,T.enamel)
+    pole(.164,-.084,1.009,.027,.011,chrome)
+    beam(.128,-.084,1.034,.169,-.084,1.034,.007,chrome)
+    pole(0,0,0,.733,.029,chrome)
+    // Keep the hanging towel inside the collision footprint.
+    beam(-.191,.14,.694,.191,.14,.694,.012,chrome)
+    for(const s of [-1,1])pole(s*.19,.14,.69,.051,.009,chrome)
+    box(-.043,.14,.323,.205,.385,.041,ink,T.cloth)
+    box(-.043,.161,.36,.204,.027,.004,spot,T.knit)
+    return true
+  }
   if(type==='bath'||type==='washbasin'){
     const compact=type==='washbasin',back=-d/2
     const cx=w*.228,tx=-w*.245
