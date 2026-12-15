@@ -24,6 +24,8 @@ test('front door, split rooms, rear landing and raised garden form one walk acro
     if(space.get(s.origin)!==space.get(q(0,s.endPlot)))seams++
     const rooms=Array.from(space.sectors.values()).flatMap(d=>d.rooms).filter(r=>r.propertyId===home.id)
     assert.equal(rooms.length,2)
+    assert.ok(rooms.every(r=>!r.garage))
+    assert.ok(!space.get(s.origin).drives?.some(d=>d.id===home.id+'/garage-drive'))
     for(const r of rooms)assert.ok(roomBatch(r).data.every(Number.isFinite))
     assert.equal(space.room(q(0,1)).y,s.front)
     assert.equal(space.room(q(0,s.depth-1)).y,s.rear)
