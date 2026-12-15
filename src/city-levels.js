@@ -1,23 +1,10 @@
-import {T} from './mesh.js'
+import {T,span} from './mesh.js'
 import {add,at,basis,bounds,clamp,dist,hits,lerp,middle,mix,normal,rect,segments,sub,unit} from './geo.js'
 import {walkSurface} from './levels.js'
 
 const ink=0x253d4a,teal=0x147472,pearl=0xe5ecde,steel=0x799094,ochre=0xf7b432,plum=0x715280
 const concrete=0xa6a9a0
 const move=(u,k)=>[u[0]*k,u[1]*k]
-
-// All spans are extruded along a measured pair of points, with separate
-// soffit, side and wearing faces. Duplicate neither a beam nor its guards
-// where a span crosses a streamed sector edge.
-function span(m,a,b,v,y,z,w,h,c,tex=T.metal){
-  const p=add(a,v,-w/2),q=add(b,v,-w/2),r=add(b,v,w/2),s=add(a,v,w/2)
-  const len=dist(a,b)/3
-  m.quad(at(s,y),at(r,z),at(q,z),at(p,y),c,tex,len,w/3)
-  if(h<=0)return
-  m.quad(at(p,y-h),at(q,z-h),at(r,z-h),at(s,y-h),c,tex,len,w/3)
-  m.quad(at(p,y-h),at(p,y),at(q,z),at(q,z-h),c,tex,h/2,len)
-  m.quad(at(r,z-h),at(r,z),at(s,y),at(s,y-h),c,tex,h/2,len)
-}
 
 function guideway(tile,f){
   const m=tile.base,n=tile.near,{heights}=f.structure

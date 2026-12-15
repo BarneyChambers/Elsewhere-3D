@@ -153,7 +153,7 @@ function pallet(tile,a,q,y,c){
   tile.loot(id,p,y+h,'tools',name,null,{place:'hardware',fitting:'pallet',stock:type})
 }
 export function freightYards(tile){
-  const yards=tile.fs.filter(f=>f.tags.landuse==='industrial'&&f.kind==='area')
+  const yards=tile.fs.filter(f=>!f.port&&f.tags.landuse==='industrial'&&f.kind==='area')
   if(!yards.length)return
   for(const a of yardSlots(tile,yards)){
     const {p,u,w,d,h,type}=a

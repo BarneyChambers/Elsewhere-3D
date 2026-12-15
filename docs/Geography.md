@@ -2,6 +2,12 @@
 
 The Git submodule pins the generator and the viewer together. [Land.generate](../src/tiles.js) asks the original `World` for zoom-19 features. The native atlas is bundled with the game. It contains the original search, layer controls, routing, inspection, elevation, styles, world file handling and export tools.
 
+## Freight quays
+
+In **Halcyon**, press **N**, open **Places → Explore → Infrastructure** and choose **Millham Container Port**. Follow the marked walk to customs or travel to **Millham Trader** to see the berth from the crane apron. The local map shows the quay codes. **L** reports the berth's stock, cranes and freight connection. Each berth also has a supply crate beside its sign.
+
+The game reads the atlas's original piers, public entrances, private roads, rail alignment, stack plans and ship manifest. A surveyed deck carries traffic above the water even at a streaming boundary. The hull and cargo have collisions, while the ship, gantries and wagons are stationary. The link below the transfer shed is a mapped freight tunnel. It has no passenger service.
+
 ## Shared world data
 
 Elsewhere 3D consumes one revision of [Elsewhere](https://github.com/BarneyChambers/Elsewhere). Building 3D packages that revision's viewer and generator together. Neither project automatically pushes code into the other.

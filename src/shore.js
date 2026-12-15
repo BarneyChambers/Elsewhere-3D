@@ -21,7 +21,7 @@ export function shoreMask(d){
       a=b
     }
   }
-  for(const f of areas){
+  const fill=(f,value)=>{
     for(let z=0;z<SIZE;z++){
       spans.length=0
       cross(f.p,z+z0)
@@ -29,12 +29,12 @@ export function shoreMask(d){
       spans.sort((a,b)=>a-b)
       for(let i=1;i<spans.length;i+=2){
         const x=Math.max(0,Math.ceil(spans[i-1]-x0)),end=Math.min(SIZE,Math.ceil(spans[i]-x0))
-        if(x<end)data.fill(1,x+z*SIZE,end+z*SIZE)
+        if(x<end)data.fill(value,x+z*SIZE,end+z*SIZE)
       }
     }
   }
   const draw=(f,value)=>{
-    const radius=width(f.tags)/2
+    const radius=f.r??width(f.tags)/2
     for(let i=1;i<f.p.length;i++){
       const a=f.p[i-1],b=f.p[i]
       const left=Math.max(x0,Math.ceil(Math.min(a[0],b[0])-radius)),right=Math.min(x0+SIZE-1,Math.max(a[0],b[0])+radius)
@@ -44,8 +44,13 @@ export function shoreMask(d){
       }
     }
   }
+  for(const f of areas)fill(f,1)
   for(const f of channels)draw(f,1)
   for(const f of bridges)draw(f,0)
+  if(d.quays)for(const f of d.quays){
+    if(f.r)draw(f,0)
+    else fill(f,0)
+  }
   return data
 }
 

@@ -53,7 +53,7 @@ export class Relief extends BuiltGround{
     const low=new Float32Array(heights.length).fill(-Infinity)
     const high=new Float32Array(heights.length).fill(Infinity)
     for(const f of fs){
-      if(f.kind!=='area'||(!f.tags.building&&f.tags.amenity!=='fountain')||f.p.length<3)continue
+      if(f.port||f.kind!=='area'||(!f.tags.building&&f.tags.amenity!=='fountain')||f.p.length<3)continue
       const [a,b,c,d]=pad(f.box,margin)
       if(c<x0||a>x0+SIZE||d<z0||b>z0+SIZE)continue
       const floor=this.floor(f,ids,plans,fields)

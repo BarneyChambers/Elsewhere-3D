@@ -10,6 +10,7 @@ import {architecture,massing} from './regions.js'
 import {airfields,fieldHeight} from './airfield-grade.js'
 import {fieldPlan} from './airfield-plan.js'
 import {airportSkyline} from './airfield-skyline.js'
+import {portSkyline} from './port.js'
 import {streetFeatures} from './street-lots.js'
 import {cityRoof,distantRoof} from './city-roofs.js'
 import {halfSpan,canopy,addCrowns,survey} from './aerial.js'
@@ -150,6 +151,8 @@ export function panorama(land,origin,res=0,moved){
   const airports=fields.map(f=>fieldPlan(land.w,f.site)).filter(Boolean)
   const sheet=res?survey(land,fs,origin,res,trees,airports):null
   for(const plan of airports)airportSkyline(plan,origin,vertex,indices,moved)
+  if(fs.some(f=>f.port&&f.port.kind!=='bore'&&f.port.kind!=='junction'))
+    portSkyline(land.w.containerPort(),origin,vertex,indices)
   if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)
   let buildings=0
   for(const f of fs){
@@ -162,7 +165,7 @@ export function panorama(land,origin,res=0,moved){
     const regional=architecture(land.w,f,p)
     const {height,levels}=massing(f)
     if(!res&&d>746**2&&height<6.1)continue
-    const base=elevation(p),h=base+height,c=regional?.c??side(f)
+    const base=f.port?f.structure.start:elevation(p),h=base+height,c=regional?.c??side(f)
     const wall=regional?.tex===T.curtain?5:regional?.tex===T.precast?6:regional?.family==='lantern'?7:2
     const points=[],holes=[]
     const start=pos.length/3

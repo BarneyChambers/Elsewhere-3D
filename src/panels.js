@@ -95,7 +95,7 @@ function journal(app,g){
 }
 function survey(a){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
-  const {terrain:t,lot,water,levels,karst,coast}=a
+  const {terrain:t,lot,water,levels,karst,coast,port}=a
   const coastal={delta:'River mouth',branch:'Tidal distributary',lagoon:'Lagoon',marsh:'Salt marsh',
     levee:'Natural levee',dune:'Dune ridge',barrier:'Barrier island'}
   const fact=(k,v)=>v==null||v===''?'':row(k,'<b>'+esc(v)+'</b>')
@@ -106,6 +106,11 @@ function survey(a){
   return '<div class="survey"><div><h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Atlas elevation',t.elevation+' m')+fact('Cover',a.habitat)+fact('Water',water?.name)+
+    (port?hr+'<h3>'+esc(port.name)+'</h3>'+
+      (port.berth?fact('Berth',port.berth)+fact('Quay elevation',port.deck.toFixed(2)+' m'):fact('Berths',port.berths))+
+      fact('Cranes',port.cranes)+fact('Ashore',port.containers.toLocaleString('en-GB')+' containers')+
+      fact('In this stack',port.stack)+fact('On board',port.aboard)+
+      (port.spur?fact('Freight link',port.line+' · '+readableDistance(port.spur)):''):'')+
     (coast?hr+'<h3>'+esc(coast.name)+' Delta</h3>'+fact('Landform',coastal[coast.kind])+
       fact('Outlets',coast.arms)+fact('Barrier islands',coast.bars)+
       (coast.ref?fact('Branch '+coast.ref,coast.percent+'% of river flow'):'')+

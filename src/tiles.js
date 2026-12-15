@@ -17,6 +17,8 @@ import {building} from './buildings.js'
 import {residentialDrives} from './garage-plans.js'
 import {hillsideDwelling,propertyFloors} from './hillside.js'
 import {buildCityLevels,publicFloors} from './city-levels.js'
+import {buildPort} from './port.js'
+import {quaySurfaces,quayHeight} from './levels.js'
 import {paint} from './ground.js'
 import {groundCover} from './ground-cover.js'
 import {ways} from './streets.js'
@@ -75,6 +77,10 @@ export function mapRecords(fs,box){
     if(f.structure&&!f.karst)entry.structure=f.structure
     if(f.karst)entry.karst=f.karst
     if(f.delta)entry.delta=f.delta
+    if(f.port){
+      const {kind,code,count,cranes,deck}=f.port
+      entry.port={kind,code,count,cranes,deck}
+    }
     if(f.split)entry.split=f.split
     if(f.propertyId)entry.propertyId=f.propertyId
     if(f.transit){
@@ -113,6 +119,7 @@ class Sector {
     const sample=pad(this.box,48)
     this.vertical=fs.filter(f=>f.transit&&hits(f.box,pad(this.box,64)))
     this.fs=fs.filter(f=>!f.transit&&hits(f.box,f.delta?.kind==='branch'?pad(this.box,72):sample))
+    this.quays=quaySurfaces(this.fs)
     this.courts=courtyards(this.fs,region,this.seed,this.box)
     this.ids=new Map(this.fs.map(f=>[f.id,f]))
     this.profiles=localProfiles(profiles,sample)
@@ -131,6 +138,10 @@ class Sector {
     for(const name of ['solids','rooms','doors','containers','fixtures','labels','lights','outlets','shadows','spawns','vehicles','wrecks','scenery'])this[name]=[]
   }
   h(p){
+    if(this.quays.length){
+      const h=quayHeight(this.quays,p)
+      if(h!==undefined)return h
+    }
     return inside(p,this.box)?surface(this.heights,this.origin,...p):this.relief.height(...p,this.profiles,this.airfields)
   }
   owns(p){return tileAt(p)===this.key}
@@ -176,10 +187,11 @@ class Sector {
     // sign atlas with street numbers on the surrounding shops.
     furnishCourts(this)
     buildCityLevels(this)
+    buildPort(this,crop)
     airfield(this)
     const box=pad(this.box,35)
     for(const f of this.fs){
-      if(f.delta||!hits(box,f.box))continue
+      if(f.delta||f.port&&!f.tags.building||!hits(box,f.box))continue
       if(f.karst){
         if(f.kind==='point')karstMouth(this,f)
         continue
@@ -214,6 +226,7 @@ class Sector {
     out.squares=this.courts.filter(c=>this.owns(c.p)).map(({p,kind,nodes})=>({
       p,kind,stalls:nodes.filter(n=>n.type==='stall').length
     }))
+    if(this.quays.length)out.quays=this.quays
     out.shore=shoreMask(out)
     out.cluster=gathering({...out,seed:this.seed})
     // A second door is not a second address for outdoor encounters.

@@ -198,3 +198,16 @@ export class Batch {
   }
 }
 
+
+// All spans are extruded along a measured pair of points, with separate
+// soffit, side and wearing faces. Duplicate neither a beam nor its guards
+// where a span crosses a streamed sector edge.
+export function span(m,a,b,v,y,z,w,h,c,tex=T.metal){
+  const p=add(a,v,-w/2),q=add(b,v,-w/2),r=add(b,v,w/2),s=add(a,v,w/2)
+  const len=dist(a,b)/3
+  m.quad(at(s,y),at(r,z),at(q,z),at(p,y),c,tex,len,w/3)
+  if(h<=0)return
+  m.quad(at(p,y-h),at(q,z-h),at(r,z-h),at(s,y-h),c,tex,len,w/3)
+  m.quad(at(p,y-h),at(p,y),at(q,z),at(q,z-h),c,tex,h/2,len)
+  m.quad(at(r,z-h),at(r,z),at(s,y),at(s,y-h),c,tex,h/2,len)
+}

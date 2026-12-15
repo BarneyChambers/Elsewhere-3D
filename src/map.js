@@ -159,6 +159,7 @@ export class FieldMap{
     const fs=this.extent||[...g.space.sectors.values()].flatMap(d=>d.features)
     for(const building of [false,true])for(const f of fs)if(f.kind==='area'&&!!f.tags.building===building){
       const t=f.tags
+      if(f.port)continue
       if(!building&&t.natural==='wood')continue
       const a=shape(f.p,true)
       for(const ring of f.holes||[])a.addPath(shape(ring,true))
@@ -166,11 +167,20 @@ export class FieldMap{
       c.fill(a,'evenodd')
       if(building){c.lineWidth=.7;c.strokeStyle='#99958188';c.stroke(a)}
     }
+    const freight=fs.filter(f=>f.port)
+    for(const deck of [true,false])for(const f of freight){
+      if(f.kind!=='area'||(f.port.kind==='deck')!==deck)continue
+      c.fillStyle=({deck:'#77776b',stack:'#b87e55',ship:'#277980',shed:'#518489',office:'#dfc4a1'})[f.port.kind]||'#a59e8d'
+      c.fill(shape(f.p,true))
+    }
     c.lineCap=c.lineJoin='round'
     for(const f of fs)if(!f.transit&&f.kind==='line'&&(f.tags.highway||f.tags.railway)){
-      c.lineWidth=Math.max(1,width(f.tags)*k)
+      const bore=f.port?.kind==='bore'
+      if(bore)c.setLineDash([5,4])
+      c.lineWidth=bore?1.9:Math.max(1,width(f.tags)*k)
       c.strokeStyle=f.tags.railway?'#191d19':street(f.tags)?'#787764':'#9695845e'
       c.stroke(shape(f.p))
+      if(bore)c.setLineDash([])
     }
     for(const f of fs)if(f.transit&&f.kind==='line'){
       const kind=f.transit.kind
@@ -187,6 +197,9 @@ export class FieldMap{
     for(let z=0;z<h;z+=50*k){c.beginPath();c.moveTo(0,z);c.lineTo(w,z);c.stroke()}
     const labels=[]
     const label=(p,text,color='#eee8d8',priority=0)=>{if(text)labels.push({p,text,color,priority})}
+    for(const f of freight)if(f.port.kind==='port'||f.port.kind==='berth'){
+      label(f.p[0],f.port.code?'Berth '+f.port.code:f.tags.name,'#ffe8ac',1)
+    }
     const banks={marsh:'#476955',levee:'#718450',barrier:'#b6a575',dune:'#958057'}
     const channels=new Set()
     for(const f of fs)if(f.delta){

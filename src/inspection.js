@@ -19,7 +19,7 @@ function distance(f,p){
 export function inspect(world,p){
   const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
-  let levels,limestone,coast
+  let levels,limestone,coast,freight
   for(const f of fs){
     const d=distance(f,p),t=f.tags
     if(f.delta){
@@ -33,6 +33,10 @@ export function inspect(world,p){
       }
       if(near>21)continue
     }else if(d>21)continue
+    if(f.port){
+      const priority=d+({deck:14,access:6,lane:4,bore:12}[f.port.kind]||0)
+      if(!freight||priority<freight.priority)freight={f,priority}
+    }
     if(f.karst){
       const priority=d+(f.karst.stream?0:f.kind==='line'?1:3)
       if(!limestone||priority<limestone.priority)limestone={f,priority}
@@ -46,6 +50,16 @@ export function inspect(world,p){
     features.push({id:f.id,name:label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t})
   }
   features.sort((a,b)=>a.rank-b.rank||a.d-b.d)
+  let port
+  if(freight){
+    const site=world.containerPort(),a=freight.f.port
+    const berth=site.terminals.find(t=>t.deck.id===a.deck)
+    const vessel=a.kind==='ship',rail=site.rail?.bore.port
+    port={name:site.name,berth:a.code,berths:site.terminals.length,cranes:berth?.cranes.length,
+      deck:berth?.deck.structure.start,containers:berth?.count??site.count,
+      aboard:vessel?a.count:undefined,stack:a.kind==='stack'?a.count:undefined,
+      line:rail?.line,spur:rail?.metres}
+  }
   const parcels=world.parcelsIn(centerBox(p,1.8))
   const lot=parcels.find(f=>inShape(p,f))||parcels.find(f=>f.buildingId===features[0]?.id)
   const c=world.countryAt(...p),l=world.languageAt(...p),h=world.habitatAt(...p),w=world.watercourseAt(...p)
@@ -56,6 +70,7 @@ export function inspect(world,p){
     lot:lot&&{area:Math.round(lot.area),tenure:lot.ownership,use:lot.landuse,frontage:lot.frontage,id:lot.id,split:lot.split},
     ...(limestone&&{karst:karstSurvey(world,limestone.f,p)}),
     ...(coast&&{coast}),
+    ...(port&&{port}),
     ...(levels&&{levels}),features:features.slice(0,42)
   }
 }

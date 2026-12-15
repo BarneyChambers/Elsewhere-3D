@@ -1,4 +1,4 @@
-import earcut from 'earcut'
+import {skylineShapes} from './skyline-shapes.js'
 import {airframes,liveries} from './airframes.js'
 import {roofDeck,terminalPlan} from './terminal-roof.js'
 import {area,basis,centroid,contains,dist,dist2,hash,rect,sub,unit} from './geo.js'
@@ -6,18 +6,8 @@ import {area,basis,centroid,contains,dist,dist2,hash,rect,sub,unit} from './geo.
 // Distant silhouettes join the existing horizon buffer. With the detailed
 // sectors culled there are no extra draw calls or active actors.
 export function airportSkyline(plan,origin,vertex,indices,moved){
-  const put=(p,h,c,k=4)=>vertex(p[0]-origin[0],h,p[1]-origin[1],c,k)
+  const {put,quad,block}=skylineShapes(origin,vertex,indices)
   const range=1850**2,y=plan.y
-  function quad(a,b,c,d){indices.push(a,b,c,a,c,d)}
-  function block(ring,low,high,color,roof=0xabb3b6,kind=4){
-    const top=[],floor=[]
-    for(const p of ring){
-      top.push(put(p,high,color,kind));floor.push(put(p,low,color,kind))
-    }
-    for(let i=0;i<ring.length;i++)quad(top[i],floor[i],floor.at(i-1),top.at(i-1))
-    const deck=ring.map(p=>put(p,high,roof))
-    for(const i of earcut(ring.flat()))indices.push(deck[i])
-  }
   for(const f of plan.terminals){
     const h=y+5.4+3.21*(+f.tags['building:levels']||1)
     block(f.p,y-.5,h,0x588490,roofDeck,5)

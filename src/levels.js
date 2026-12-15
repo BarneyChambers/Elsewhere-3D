@@ -32,6 +32,25 @@ export function walkHeight(surfaces,p,ref,ground){
   return level
 }
 
+// A quay is solid at the surface, even if its underlying terrain is sea.
+// Keep the surveyed approach in the neighbouring sector too. Its lane can
+// overlap the boundary while its centreline still lies on the other side.
+export function quaySurfaces(fs){
+  const quays=[]
+  for(const f of fs){
+    if(!f.port||!['deck','access','walk'].includes(f.port.kind))continue
+    quays.push(walkSurface(f))
+  }
+  return quays
+}
+export function quayHeight(quays,p){
+  if(!quays?.length)return
+  for(const s of quays){
+    const h=supportPoint(s,p)
+    if(h!==undefined)return h
+  }
+}
+
 // Use a surveyed floor only when the current vertical position can
 // reach it. In particular, a surface query never jumps onto a viaduct.
 export function publicFloor(surfaces,p,ref,vehicle=false){

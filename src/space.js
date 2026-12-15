@@ -7,7 +7,7 @@ import {openPane} from './windows.js'
 import {platform} from './vehicle-surface.js'
 import {stairHeight,storey,inWell} from './stairs.js'
 import {shoreMask} from './shore.js'
-import {walkHeight,publicFloor} from './levels.js'
+import {walkHeight,publicFloor,quayHeight} from './levels.js'
 function updateWall(s,a,b,y){
   s.a=a;s.b=b;s.y=y
   s.x0=Math.min(a[0],b[0])-.05;s.x1=Math.max(a[0],b[0])+.05
@@ -150,7 +150,7 @@ export class Space{
       const lane=publicFloor(d.surfaces,p,ref,true)
       if(lane)return lane.y
     }
-    return d?surface(d.heights,d.origin,p[0],p[1]):0
+    return d?quayHeight(d.quays,p)??surface(d.heights,d.origin,p[0],p[1]):0
   }
   publicFloor(p,ref){
     return publicFloor(this.get(p)?.surfaces,p,ref)
@@ -210,6 +210,7 @@ export class Space{
   water(p){
     const d=this.get(p)
     if(!d?.shore)return false
+    if(quayHeight(d.quays,p)!==undefined)return false
     const within=f=>f.p.some((q,i)=>i>0&&segDist2(p,f.p[i-1],q)<(width(f.tags)*.5)**2)
     if(!d.rivers.some(f=>inShape(p,f))&&!d.channels.some(within))return false
     for(const f of d.waterAccess){
