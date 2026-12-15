@@ -109,7 +109,7 @@ test('only the two participants hold on contact, other infected and the game clo
   assert.deepEqual(z.p,pos)
   assert.equal(g.attack,phase)
   assert(g.time>time)
-  assert(dist(moving.p,other)>.07)
+  assert(Math.abs(dist(moving.p,other)-moving.pursuit*(g.time-time))<.0001)
   advance(g,.1,{},120)
   assert(dist(z.p,pos)>.038)
   assert(g.attack<phase)

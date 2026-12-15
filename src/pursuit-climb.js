@@ -1,6 +1,5 @@
 import {impaired} from './injury.js'
 import {add,dist2,dot,sub,unit,hash} from './geo.js'
-import {PURSUIT_SPEED} from './pace.js'
 import {clearance,mantleSpan,planVault,travelFrame} from './traversal.js'
 import {deckFloor,dropFrame,shedRider} from './mantle.js'
 import {parked} from './vehicle-surface.js'
@@ -45,10 +44,10 @@ export class Climbers{
     if(dot(sub(aim,z.p),plan.u)<plan.front-.06&&plan.support!==g.support)return false
     if(this.lanes.some(q=>dist2(q,plan.land)<.68**2))return false
     this.lanes.push(plan.land)
-    // Keep even the peak of the smoothstep travel curve under the common
-    // pursuit limit. The climb is slower for the heavier crowd animations.
+    // Keep even the peak of the smoothstep travel curve under this
+    // pursuer's own limit, including the approach to the obstacle.
     const span=plan.support?(plan.length-plan.step)/mantleSpan:(plan.back-plan.step+clearance)/.454
-    plan.duration=Math.max(plan.duration*1.19,1.5*Math.max(span,Math.abs(plan.step)/.236)/PURSUIT_SPEED)
+    plan.duration=Math.max(plan.duration*1.19,1.5*Math.max(span,Math.abs(plan.step)/.236)/z.pursuit)
     z.vault=plan;z.floorY=y;z.speed=0;z.stuck=0
     z.alert=Math.max(z.alert,4)
     return true
@@ -69,7 +68,7 @@ export class Climbers{
     if(!z.vault&&!z.descent)return false
     const before=z.vault?.progress
     const {y,distance}=z.vault?travelFrame(z,dt):dropFrame(z,dt)
-    z.floorY=y;z.speed=Math.min(PURSUIT_SPEED,distance/dt)
+    z.floorY=y;z.speed=Math.min(z.pursuit,distance/dt)
     z.stagger=Math.max(0,z.stagger-dt)
     if(before<.22&&z.vault?.progress>=.22)this.cue(g,z,'climb',.58)
     if(!z.vault&&!z.descent){

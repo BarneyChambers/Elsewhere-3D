@@ -41,7 +41,7 @@ function danger(g,a,noise){
   if(!g.flight&&!(a.stay>0)&&Math.abs(g.y-a.y)<(g.driving?6:3.6)){
     const shy=species[a.kind].shy
     const radius=g.driving?(g.speed>.76?Math.max(14,shy+8)+g.speed*1.14:shy*.61):
-      g.crouch?shy*(g.speed>.17?.38:.16):g.speed>3.4?shy*1.27+4:g.speed>.16?shy:shy*.45
+      g.crouch?shy*(g.speed>.17?g.sprint?.72:.38:.16):g.speed>3.4?shy*1.27+4:g.speed>.16?shy:shy*.45
     const familiar=g.livestock?.day===g.day&&g.livestock?.ids?.[a.id]&&!g.driving&&g.speed<3.46
     if(!familiar&&nearby(a,g.p,radius))return g.p
   }

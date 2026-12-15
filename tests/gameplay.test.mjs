@@ -19,7 +19,12 @@ test('walking, sprinting and crouching are frame-rate independent',()=>{
     g.crouch=true
     const s=g.p
     advance(g,1,{w:true,run:true},fps)
-    assert(dist(g.p,s)<1.65)
+    assert(dist(g.p,s)>2.75&&dist(g.p,s)<3.05)
+    assert(g.sprint&&g.crouch)
+    const fast=g.p
+    advance(g,1,{w:true},fps)
+    assert(dist(g.p,fast)>1.21&&dist(g.p,fast)<1.42)
+    assert(!g.sprint&&g.crouch)
     return g.stats.distance
   })
   assert(Math.max(...runs)-Math.min(...runs)<.1)

@@ -15,10 +15,12 @@ export function wreckModel(road,pitch,seed){
 export function roadSpace(tile){
   if(tile.roadSpace)return tile.roadSpace
   const gaps=[],box=pad(tile.box,12)
-  for(const f of [...tile.paths,...tile.tracks]){
+  const routes=tile.paths?[...tile.paths,...tile.tracks]:
+    tile.fs.filter(f=>f.kind==='line'&&(f.tags.highway||f.tags.railway==='rail'))
+  for(const f of routes){
     if(f.tags.tunnel)continue
     const margin=width(f.tags)/2+(street(f.tags)?.366:.119)
-    segments(f,box,(a,b,v,n,start,end,k,i)=>{
+    segments(f,margin<=10?box:pad(tile.box,margin+2),(a,b,v,n,start,end,k,i)=>{
       const p=add(a,v,start),q=add(a,v,end)
       gaps.push({a:p,b:q,margin,id:f.id,k:i,lo:Math.min(p[0],q[0])-margin,hi:Math.max(p[0],q[0])+margin})
     })
@@ -26,7 +28,7 @@ export function roadSpace(tile){
   const crossings=tile.fs.filter(f=>f.kind==='point'&&['crossing','traffic_signals','turning_circle'].includes(f.tags.highway))
   return tile.roadSpace=(p,margin=0,id,k=0)=>{
     for(const x of gaps){
-      if(p[0]+margin<x.lo||p[0]-margin>x.hi||id===x.id&&x.k===k)continue
+      if(p[0]+margin<x.lo||p[0]-margin>x.hi||id!==undefined&&id===x.id&&x.k===k)continue
       if(segDist2(p,x.a,x.b)<(margin+x.margin)**2)return false
     }
     for(const f of crossings){

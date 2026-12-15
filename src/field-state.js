@@ -113,7 +113,7 @@ export function updateField(g,dt,input){
   const r=g.reload
   if(!r)return
   if(r.id!==g.equip.gun){cancelField(g);return}
-  const running=!g.focus&&!g.crouch&&input.run&&(input.a||input.w||input.s||input.d)
+  const running=!g.focus&&input.run&&(input.a||input.w||input.s||input.d)
   if(input.jump||running||input.tap&&g.loaded[r.id]){
     g.reload=null
     return

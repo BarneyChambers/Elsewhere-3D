@@ -1,0 +1,44 @@
+import {clamp,dist2,facing} from './geo.js'
+
+// Seed a whole strip of road beyond the last visible silhouette. The outer
+// edge of the two-sector streaming ring is at least 192 m from the player.
+export const populateAt=180
+export const crowdRange=[100,126,150]
+export const lastVisible=crowdRange.at(-1)
+
+export function crowdPresence(distance,quality,variation){
+  // Each figure emerges separately through the haze, without a hard line
+  // across the front of a large group. Keep nearby bodies fully opaque.
+  const t=clamp((crowdRange[quality]-variation*12-distance)/34)
+  return t*t*(3-2*t)
+}
+
+// A cone around the entire screen diagonal covers rolled driver cameras,
+// shoulder views and ultrawide windows. Include the height of the head and
+// a little room to pan while a streamed sector is being admitted.
+export function spawnExposed(g,p){
+  const d2=dist2(p,g.p)
+  if(d2>(lastVisible+6)**2)return false
+  const aim=g.aim
+  // During initial loading the population is placed before the first frame.
+  if(!aim&&!g.driving)return false
+  if(d2<20**2)return true
+  if(g.driving){
+    // Looking out a side window must not populate the road under the car.
+    if(d2<32**2)return true
+    const [vx,vz]=g.velocity,speed=Math.hypot(vx,vz)
+    if(speed>1){
+      const dx=p[0]-g.p[0],dz=p[1]-g.p[1]
+      const along=(dx*vx+dz*vz)/speed
+      if(along>0&&along<Math.max(48,speed*2.5)&&Math.abs(dx*vz-dz*vx)<speed*13)return true
+    }
+  }
+  const from=aim?.p||g.p
+  const dx=p[0]-from[0],dz=p[1]-from[1]
+  const dy=g.space.height(p)+1-(aim?.y??g.y+1.5)
+  const [fx,fz]=facing(g.camYaw)
+  const [x,y,z]=aim?.axis||[fx,0,fz]
+  const tangent=Math.tan((aim?.fov||76)*Math.PI/360)*Math.hypot(1,aim?.aspect||2.5)
+  const edge=Math.cos(Math.atan(tangent)+.15)
+  return dx*x+dy*y+dz*z>=Math.hypot(dx,dy,dz)*edge-3
+}

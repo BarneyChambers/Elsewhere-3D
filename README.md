@@ -67,7 +67,7 @@ Run `pnpm atlas:check` to compare the local generator with the committed pin, th
 Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, leave it random or paste an Elsewhere view link to request a particular start. Share a seed for the same geography. Share a link for the same location. Export a save for the same survivor.
 
 - **Survival** follows a supply trail to a damaged radio relay. Pick up the marked supplies, restore the signal, defend the relay and follow the voice on the other end. Search buildings for equipment and materials. Carrying weight, exposure, thirst, hunger, energy, bleeding and infection affect the journey. After travelling over 2 km from the current signal, open **J**. **Locate signal** shows the original destination in the atlas. **Tune local relay** chooses a nearby mast until you activate one. It keeps your items and leaves already searched supplies behind.
-- **Horde** starts with up to 250 infected in pursuit and equipment ready. A clear chase tops out at 95% of your healthy sprint speed (5.41 vs 5.69 m/s), even after dark. Fatigue and injuries can cost you the lead. Clear the streets and start the next round. Fallen supplies last through the following round. If a starting pin has no reachable spawn at all, the game finds a dry street in the same world and names the new location.
+- **Horde** starts with up to 250 infected in pursuit and equipment ready. Each infected gets its own pursuit speed between 20% and 99% of your healthy sprint (1.14–5.63 m/s). It keeps that pace after dark and across saves. Fatigue and injuries can cost you the lead. Clear the streets and start the next round. Fallen supplies last through the following round. If a starting pin has no reachable spawn at all, the game finds a dry street in the same world and names the new location.
 - **Exploration** lets you walk, swim and drive without infected or lethal survival needs. Open the world atlas to travel. Try [the pickup in Wrenwall](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3721091.5&y=8773036.3&z=17) or [the vault beside Kirkbridge Close](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3721037.3055&y=8773145.3245&z=17) on a running local server.
 
 ![Infected converging on a city street](docs/screens/horde.jpg)
@@ -167,7 +167,7 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | Input | Action |
 | --- | --- |
 | WASD, mouse or arrow keys | Move and look around. Drag to look when pointer lock is unavailable. |
-| Shift, Z, C | Sprint, slow walk, toggle crouch |
+| Shift, Z, C | Sprint, slow walk, toggle crouch. Hold Shift while crouched to sprint low. You spend stamina and make more noise than a crouch walk. |
 | Space, double-tap a direction | Jump, vault a fence, climb a parked vehicle or dodge |
 | Right mouse or Y, V | Tap to toggle first person with a ranged item, hold for shoulder view or guard with empty hands, V changes shoulders |
 | E, F in a container | Interact, take all |

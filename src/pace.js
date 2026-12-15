@@ -1,10 +1,20 @@
-import {clamp} from './geo.js'
+import {clamp,hash} from './geo.js'
 
 // Horizontal metres per second. Pursuit is tied to the survivor's healthy
 // sprint, never to an instantaneous velocity that falls to zero when idle.
 export const RUN_SPEED=5.69
 export const WALK_SPEED=3.03
-export const PURSUIT_SPEED=RUN_SPEED*.95
+export const CROUCH_SPEED=1.22
+export const CROUCH_RUN_SPEED=2.76
+export const MIN_PURSUIT_SPEED=RUN_SPEED*.2
+export const PURSUIT_SPEED=RUN_SPEED*.99
+
+// One inclusive roll per identity, independent of model, health and time of day.
+// The same hash upgrades existing saves without changing any other spawn rolls.
+export function pursuitSpeed(id,seed){
+  const percentage=20+hash('pursuit/'+id,seed)%80
+  return RUN_SPEED*(percentage/100)
+}
 export function mobility(g){
   return clamp(1-g.pain*.0032-(g.water<7?.17:0)-(g.load>g.capacity?.39:0),.52,1)
 }

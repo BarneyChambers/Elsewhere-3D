@@ -303,7 +303,7 @@ uniform vec2 windVelocity;
  attribute vec4 rigJoints;
  attribute vec2 crossPose;
  #ifdef INFECTED
-  varying float identity;
+  varying float identity, crowdCoverage;
   attribute vec4 facade, opening;
  #endif
  #ifdef DISTANT
@@ -398,6 +398,7 @@ void main(){
      }
      #ifdef INFECTED
        identity=fract(encoded);
+       crowdCoverage=instanceMatrix[3].w;
      #endif
      int frame=int(instanceMatrix[0].w+.5);
      mat4 bone=rig(frame);
@@ -558,7 +559,7 @@ uniform sampler2D signs;
  uniform vec3 reveal;
  uniform vec3 headBase;
  uniform vec4 anatomy;
- varying float identity;
+ varying float identity, crowdCoverage;
 #endif
 #ifdef STREET
  varying vec3 rest;
@@ -1264,6 +1265,11 @@ void main(){
  #endif
  #ifdef INFECTED
    if(d<.66||cutaway>.5)discard;
+   if(crowdCoverage<1.){
+     // Stable screen-space coverage retains the opaque depth and fog passes.
+     float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+     if(grain>=crowdCoverage)discard;
+   }
    #ifndef DISTANT
      albedo*=texture(sickCloth,st).rgb;
    #endif

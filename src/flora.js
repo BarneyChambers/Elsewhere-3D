@@ -1,5 +1,6 @@
 import {planting,leaves,regionalTree} from './planting.js'
 import {rock} from './talus.js'
+import {roadSpace} from './roadside.js'
 import { T,plus,norm,cross3,minus } from './mesh.js'
 import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,TAU,noise,inShape,inside,segments,segDist2,width,water,street,vergeWalk,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
 
@@ -20,7 +21,23 @@ function leafFan(mesh,a,b,w,c,twist=0,tex=T.leaf) {
   const u=plus(h.map(x=>x*Math.cos(twist)*w*.5),e,Math.sin(twist)*w*.5)
   mesh.quad(plus(a,u,-1),plus(a,u),plus(b,u),plus(b,u,-1),c,tex,1,1,[0,.94,.35])
 }
+// Check mapped trees, orchard rows and decorative plantings against the
+// same full-width roads before emitting geometry, collisions, loot or shade.
+export function plantingSpace(tile,p,height=6){
+  const roots=clamp(height*.026,.079,.46)*2.96
+  const margin=Math.max(.56,roots-.1)
+  if(!roadSpace(tile)(p,margin))return false
+  const areas=tile.roadAreas??=tile.fs.filter(f=>f.kind==='area'&&!f.tags.tunnel&&
+    (f.tags.highway||f.tags['area:highway']||f.tags.aeroway==='runway'||f.tags.aeroway==='taxiway'))
+  for(const f of areas){
+    if(!inside(p,pad(f.box,margin)))continue
+    if(inShape(p,f))return false
+    for(let i=0;i<f.p.length;i++)if(segDist2(p,f.p[i],f.p[(i+1)%f.p.length])<=margin**2)return false
+  }
+  return true
+}
 export function tree(tile,p,id,size,mode='broad',decor=false){
+  if(!plantingSpace(tile,p,size))return false
   const m=tile.base,n=tile.near
   const r=random(hash(id,tile.seed))
   const y=tile.h(p),h=size||r(6,13),rad=clamp(h*r(.012,.026),.079,.46)
@@ -37,7 +54,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
   if(regionalTree(tile,mode,r,trunk,gap,h,rad,tint)){
     if(!decor&&r()<.44)tile.loot(id+'/wood',add(p,axis,.42),y+.21,'woodland','Forage',null)
     weeds(tile,p,r,.36,.9,3)
-    return
+    return true
   }
   m.beam(trunk(-.024),trunk(.34),rad*1.32,bark,T.bark,7,rad*.8)
   m.beam(trunk(.34),trunk(.7),rad*.84,bark,T.bark,6,rad*.42)
@@ -73,6 +90,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
   if(!bare)leafFan(m,trunk(.77),trunk(1.1),Math.min(h*(mode==='cypress'?.107:.23),gap*1.19),tint,r(-1,1))
   if(!decor&&r()<.44)tile.loot(id+'/wood',add(p,axis,.42),y+.21,'woodland','Forage',null)
   weeds(tile,p,r,.36,.9,3)
+  return true
 }
 function narrowLeaves(n,c,end,w,r,tint){
   const d=plus(end,[r(-.55,.55),r(-.22,.51),r(-.55,.55)])

@@ -23,7 +23,7 @@ import {Melee} from './combat.js'
 import {Effects} from './effects.js'
 import {arriveTogether,canTalk,companionGoal,findCompany,together} from './company.js'
 import {updatePartner} from './partner.js'
-import {RUN_SPEED,WALK_SPEED,mobility,exert} from './pace.js'
+import {RUN_SPEED,WALK_SPEED,CROUCH_SPEED,CROUCH_RUN_SPEED,mobility,exert,pursuitSpeed,MIN_PURSUIT_SPEED,PURSUIT_SPEED} from './pace.js'
 import {inWell} from './stairs.js'
 import {boarding,tickBoard,exitPoint} from './boarding.js'
 import {interactionStep,startInteraction} from './interaction.js'
@@ -99,8 +99,10 @@ export class Game extends Survival{
       this.support=saved.support||null
       this.space.open=new Set(saved.open||[])
       this.enemies=(saved.enemies||[]).slice(0,MAX_INFECTED)
-      for(const z of this.enemies)if(z.missing!==undefined){
-        z.missing=Number.isInteger(z.missing)?z.missing&(z.hp>0?15:31):0
+      for(const z of this.enemies){
+        if(!Number.isFinite(z.pursuit)||z.pursuit<MIN_PURSUIT_SPEED||z.pursuit>PURSUIT_SPEED)z.pursuit=pursuitSpeed(z.id,this.seedInt)
+        z.speed=Math.min(z.speed||0,z.pursuit)
+        if(z.missing!==undefined)z.missing=Number.isInteger(z.missing)?z.missing&(z.hp>0?15:31):0
       }
       for(const b of this.structures)if(b.door)this.space.blocked.add(b.door)
     }else{
@@ -636,7 +638,7 @@ export class Game extends Survival{
     if(next===1||this.swimming)this.evading=null
   }
   footfall(p,side=1){
-    if(this.support){this.sound('roof',p,this.crouch?.42:this.speed>4?1.03:.77,this.y);return}
+    if(this.support){this.sound('roof',p,this.crouch?(this.sprint?.68:.42):this.speed>4?1.03:.77,this.y);return}
     const road=this.room?null:this.space.road(p)
     const pavement=road&&road.d<6.2
     const type=this.room?'floor':this.packSnow>(pavement?.78:.32)?'snow':pavement?(this.wet>.61?'splash':'step'):'grass'
@@ -647,7 +649,7 @@ export class Game extends Survival{
         sx:this.space.height(add(p,right(angle),.079))-y,sz:this.space.height(add(p,facing(angle),.182))-y})
       if(this.tracks.length>42)this.tracks.shift()
     }
-    this.sound(type,p,this.crouch?.33:this.speed>4?1.12:.83)
+    this.sound(type,p,this.crouch?(this.sprint?.59:.33):this.speed>4?1.12:.83)
   }
   walk(input,dt){
     if(this.interaction&&interactionStep(this,input,dt))return
@@ -665,9 +667,9 @@ export class Game extends Survival{
     let vel=0
     if(this.stamina<2)this.exhausted=true
     if(this.stamina>21)this.exhausted=false
-    const run=this.sprint=input.run&&!this.attack&&!this.crouch&&!this.exhausted&&!this.swimming&&!this.focus&&(a||b)
+    const run=this.sprint=!!(input.run&&(a||b)&&!this.attack&&!this.exhausted&&!this.swimming&&!this.focus)
     if(a||b){
-      vel=this.swimming?2.03-.41*this.immersion:this.crouch?1.22:run?RUN_SPEED:input.slow?1.48:WALK_SPEED
+      vel=this.swimming?2.03-.41*this.immersion:this.crouch?(run?CROUCH_RUN_SPEED:CROUCH_SPEED):run?RUN_SPEED:input.slow?1.48:WALK_SPEED
       vel*=mobility(this)
       if(this.focus)vel*=.62
       vel*=1-this.horde.tangle
@@ -689,7 +691,7 @@ export class Game extends Survival{
     if(this.descent){landStep(this,dt);return}
     const path=dist(previous,this.p)
     this.speed=path/dt;this.stats.distance+=path
-    this.volume=this.speed<.36?1.34:(run?25:this.crouch?2.7:10)*(this.equip.feet==='trainers'?.64:1)
+    this.volume=this.speed<.36?1.34:(this.crouch?(run?7:2.7):run?25:10)*(this.equip.feet==='trainers'?.64:1)
     const ground=this.support?deckFloor(this.space,this):immersion(this,dt)
     if(input.jump&&!this.air&&!this.crouch&&!this.swimming&&this.stamina>17&&!(this.room?.stairs&&inWell(this.room.stairs,this.p,.3))){
       this.air=true;this.vertical=4.08;this.stamina-=14;this.sound('jump')

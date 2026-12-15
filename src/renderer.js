@@ -531,7 +531,6 @@ export class View {
       if(shadow&&this.player.root.visible)u.soles.value[10+i].set(shadow.x,shadow.y,shadow.z,shadow.opacity)
     }
     const keep=new Set()
-    this.crowd.sync(this,g)
     this.wildlife.sync(this,g,n)
     this.splinters.sync(g,origin,u.day.value)
     this.debris.sync(g,origin)
@@ -579,7 +578,7 @@ export class View {
       cam.updateProjectionMatrix();cam.updateMatrixWorld()
       this.uniforms.lampOrigin.value.copy(cam.position)
       const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
-      g.aim={p:g.p,y:height,axis:axis.toArray(),fov:cam.fov}
+      g.aim={p:g.p,y:height,axis:axis.toArray(),fov:cam.fov,aspect:cam.aspect}
       this.uniforms.lightOn.value=g.torch?1:0
       this.particles.visible=this.uniforms.rain.value-this.uniforms.snow.value>.033
       return
@@ -688,7 +687,7 @@ export class View {
     }
     this.uniforms.lampOrigin.value.copy(cam.position)
     const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
-    g.aim={p:loc,y:cam.position.y,axis:axis.toArray(),fov:cam.fov}
+    g.aim={p:loc,y:cam.position.y,axis:axis.toArray(),fov:cam.fov,aspect:cam.aspect}
     this.uniforms.lightOn.value=g.torch&&!g.driving&&!g.photo?.hide?1:0
     const vehicle=g.vehicles[g.driving],beams=this.uniforms.beams.value
     beams.w=0
@@ -721,6 +720,7 @@ export class View {
     this.count++;gl.info.reset()
     this.sync(g,dt)
     this.camera(g,dt)
+    this.crowd.sync(this,g)
     this.eyeView.sync(this,g,dt)
     this.cockpit.sync(this,g)
     this.gear.sync(this,g)

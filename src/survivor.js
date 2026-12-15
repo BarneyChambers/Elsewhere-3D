@@ -171,7 +171,8 @@ export class Survivor{
     const side=this.goLeft+this.goRight
     const forward=Math.max(0,1-this.back-side)
     const runStride=(1-this.jog)*1.42+this.jog*(2.69+this.sprint*.74)
-    const stride=this.crouch*1.4+(1-this.crouch)*(forward*runStride+side*2.27+this.back*1.8)
+    const lowRun=this.crouch*this.jog
+    const stride=this.crouch*(1.4+this.jog*.18)+(1-this.crouch)*(forward*runStride+side*2.27+this.back*1.8)
     const phase=this.balance.phase(this,speed,stride,dt)
     this.phase=phase*TAU
     const layers=[]
@@ -330,7 +331,7 @@ export class Survivor{
     this.lastSpeed=this.speed
     this.drive=decay(this.drive,free?clamp(accel*.0091,-.096,.18):0,11,dt)
     this.lean=decay(this.lean,free?clamp(yawRate*.049,-.24,.24)*this.jog:0,9,dt)
-    this.exertion=decay(this.exertion,Math.max(clamp(1-g.stamina/81),this.sprint*.83),1.71,dt)
+    this.exertion=decay(this.exertion,Math.max(clamp(1-g.stamina/81),this.sprint*.83,lowRun*.56),1.71,dt)
     this.breath+=dt*TAU*(.253+this.exertion*.337)
     this.rest=free&&!g.seat&&this.speed<.18?this.rest+dt:0
     const winded=Math.sin(this.breath)*(.008+this.exertion*.031)
@@ -355,7 +356,7 @@ export class Survivor{
       this.head.rotateX(w*(travel>0?.036:.19))
       this.hips.position.y+=w*(g.crouch?.021:.046)
     }
-    const upright=.078*this.relaxed
+    const upright=.078*this.relaxed+(free?lowRun*.115:0)
     this.lowerBack.rotateX(upright+this.drive+this.exertion*.069+(free?winded:0))
     this.lowerBack.rotateZ(this.lean*.74)
     this.chest.rotateZ(this.lean*.3)

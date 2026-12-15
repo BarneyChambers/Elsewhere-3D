@@ -4,7 +4,7 @@ import {fountain} from './fountains.js'
 import {terminal} from './terminus.js'
 import {T} from './mesh.js'
 import {at,add,sub,dir,dist,dist2,unit,normal,scale,clamp,hash,random,TAU,centroid,middle,rect,inside,inShape,segments,segDist2,width,water,street,lane,basis,pad,centerBox,lerp} from './geo.js'
-import {tree,bush,rock} from './flora.js'
+import {tree,bush,rock,plantingSpace} from './flora.js'
 import {align,lamp,bench,stop,crate,barrier,placeCar} from './streets.js'
 
 export function tower(m,p,y,h,u=[1,0],radio=false){
@@ -166,7 +166,9 @@ export function siteFeature(tile,f){
     for(let x=Math.ceil(tile.box[0]/d)*d;x<tile.box[2];x+=d)for(let z=Math.ceil(tile.box[1]/d)*d;z<tile.box[3];z+=d){
       const a=[x,z]
       if(!inShape(a,f)||tile.blocks.some(g=>inShape(a,g)))continue
-      if(d===10)tree(tile,a,id+x+'/'+z,4.1,'broad',true)
+      if(d===10){
+        if(!tree(tile,a,id+x+'/'+z,4.1,'broad',true))continue
+      }else if(!plantingSpace(tile,a))continue
       else if(t.landuse!=='farmland')bush(tile,a,r,1.16)
       if(r()<.044)tile.loot(id+'/'+x+'/'+z,a,tile.h(a)+.36,'crops','Gather crops')
     }

@@ -440,7 +440,7 @@ export class Survival {
     }
     this.clock+=minutes
     evolveClimate(this,minutes/MINUTES_PER_SECOND)
-    const running=!resting&&this.speed>3
+    const running=!resting&&(this.speed>3||this.crouch&&this.sprint&&this.speed>.36)
     this.food=Math.max(0,this.food-minutes*(.076+(running?.033:0)))
     this.water=Math.max(0,this.water-minutes*(.101+(running?.065:0)))
     this.energy=Math.max(0,this.energy-minutes*(.054+(running?.041:0)))

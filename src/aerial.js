@@ -1,6 +1,6 @@
 import {planting,leaves} from './planting.js'
 import {streetDistrict} from './regions.js'
-import {vegetation} from './flora.js'
+import {vegetation,plantingSpace} from './flora.js'
 import {groundType,layer,mats,path} from './ground.js'
 import {SIZE,HALF,tile,tileKey,centerBox,pad,hits,inside,hash,gridHash,scale,dist2,width,street,lane} from './geo.js'
 
@@ -94,7 +94,9 @@ export function canopy(land,fs,origin,radius=704){
         const env=w.terrainAt(...center),city=streetDistrict(w,sector,center)
         const stations=sector.filter(f=>f.kind==='point'&&(f.tags.railway||f.tags.amenity==='ferry_terminal'))
         trees=[]
+        const tileData={fs:sector,origin:center,env,stations,seed:w.s,box}
         const emit=(p,h,style,id)=>{
+          if(!plantingSpace(tileData,p,h))return
           const tree=planting(env,city,p,w.s,style)
           if(tree==='bare')return
           const palette=leaves[tree]||broad
@@ -106,7 +108,7 @@ export function canopy(land,fs,origin,radius=704){
           const h=hash(f.id,w.s)
           emit(f.p[0],parseFloat(f.tags.height)||6+h%5,f.tags.leaf_type==='needleleaved'?'pine':'broad',h)
         }
-        vegetation({fs:sector,origin:center,env,stations,seed:w.s,box},emit)
+        vegetation(tileData,emit)
         if(cache.size>=420)cache.delete(cache.keys().next().value)
         cache.set(key,trees)
       }

@@ -4,6 +4,7 @@ import {wallContact} from './windows.js'
 import {reach} from './grip.js'
 import {RagdollAtlas} from './ragdoll-pose.js'
 import {MAX_INFECTED} from './horde.js'
+import {crowdRange,crowdPresence} from './population.js'
 import {region} from './injury.js'
 import {bakeInjuries,injuryClip,injuryRow,injuredRows,sampleCount} from './injured-motion.js'
 import {WoundView,fragmentLimit} from './wound-view.js'
@@ -263,15 +264,15 @@ export class Crowd{
     this.bloodOn.value=view.settings.blood===false?0:1
     this.wounds.begin()
     for(const m of this.bands)m.count=0
-    const near=[8,12,18][q]**2,mid=[21,35,50][q]**2,limit=[74,94,118][q]**2
-    const ahead=facing(g.camYaw),buffer=this.visible
+    const near=[8,12,18][q]**2,mid=[21,35,50][q]**2,limit=crowdRange[q]**2
+    const ahead=g.aim?.axis?[g.aim.axis[0],g.aim.axis[2]]:facing(g.camYaw),buffer=this.visible
     const cx=view.cam.position.x+origin[0],cz=view.cam.position.z+origin[1]
     buffer.length=0
     for(const z of g.enemies){
       const d=dist2(z.p,g.p)
       if(d>limit||!g.space.get(z.p))continue
       const depth=(z.p[0]-g.p[0])*ahead[0]+(z.p[1]-g.p[1])*ahead[1]
-      if(depth< -10&&d>32**2)continue
+      if(depth< -22&&d>42**2&&!g.photo)continue
       const dx=z.p[0]-cx,dz=z.p[1]-cz
       const cameraDistance=dx*dx+dz*dz
       const inView=dx*ahead[0]+dz*ahead[1]>=-.55
@@ -336,9 +337,10 @@ export class Crowd{
         m.multiply(this.lean.makeRotationX(sway))
         m.multiply(this.lean.makeRotationZ(.043*Math.sin(f*TAU)))
       }
-      // Two otherwise unused homogeneous matrix elements carry the pose.
+      // Pack the pose, variation and distant coverage in the unused matrix row.
       a[3]=live>=0?live:row;a[7]=live>=0?0:track.fraction
       a[11]=-(1+(z.missing||0)+track.seed*.99999)
+      a[15]=crowdPresence(Math.sqrt(d),q,track.seed)
       a[12]=z.p[0]-origin[0];a[13]=y;a[14]=z.p[1]-origin[1]
       const {facade,opening}=b.geometry.attributes
       wallContact(g,z,y,facade,opening,i)
