@@ -19,7 +19,7 @@ function patch(d,p){
   for(const f of d.features){
     if(f.kind!=='area'||!f.box)continue
     const t=f.tags
-    if(!(t.amenity==='parking'||t.highway==='pedestrian'||t.aeroway==='apron'||t.natural==='beach'||t.natural==='sand'))continue
+    if(!(t.amenity==='parking'||t.landuse==='industrial'||t.landuse==='commercial'||t.landuse==='retail'||t.highway==='pedestrian'||t.aeroway==='apron'||t.natural==='beach'||t.natural==='sand'))continue
     if(p[0]<f.box[0]-r||p[0]>f.box[2]+r||p[1]<f.box[1]-r||p[1]>f.box[3]+r)continue
     land.push(f)
   }
@@ -53,7 +53,7 @@ export function roadContact(space,p,winter,soaked){
     }
   }
   if(surface)return winter?snow:surface===gravel&&soaked?mud:surface
-  for(const f of c.land)if(inShape(p,f))return winter?snow:f.tags.natural?sand:tarmac
+  for(const f of c.land)if(inShape(p,f))return winter?snow:f.tags.natural?sand:f.tags.landuse?setts:tarmac
   if(winter)return slush
   if(d.env?.biome==='desert'||d.env?.biome==='dunes')return sand
   return soaked?mud:grass

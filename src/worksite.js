@@ -7,7 +7,7 @@ const iron=0x353b3b,cement=0xa9937d,steel=0x607272,ivory=0xe5cfa4,oak=0x82674b
 
 // Test against the original ways and neighbours, even when this is the
 // first building in a sector. A shared wall must stay a shared wall.
-function corridor(tile,f,q,x,w,d){
+export function corridor(tile,f,q,x,w,d){
   if(!tile.blocks||!tile.paths)return false
   const bounds=centerBox(q(x,d*.5),w*.5+d+.5)
   const check=[]

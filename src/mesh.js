@@ -5,7 +5,7 @@ export const T = Object.freeze({
   brick:0,tarmac:1,concrete:2,paving:3,gravel:4,rust:5,wood:6,roof:7,bark:8,cloth:9,grass:10,road:11,slab:12,plaster:13,
   leaf:14,pane:15,weeds:16,ivy:17,litter:18,paper:19,knit:20,plaid:21,door:22,store:23,grime:24,
   solid:25,glass:26,light:27,metal:28,dark:29,red:30,water:31,mark:32,sign:33,clothDark:34,asphalt:35,homeGlass:38,marketGlass:39,paperwall:40,shadow:41,boards:42,tiles:43,shopShadow:44,ceiling:45,plate:47,tail:48,headlamp:49,stone:50,
-  fence:51,hedge:52,bill:53,louver:54,clay:55,siding:56,seam:57,drain:58,hatch:59,patch:60,broken:61,pool:62,iron:63,illustration:71,shutter:72
+  fence:51,hedge:52,bill:53,louver:54,clay:55,siding:56,seam:57,drain:58,hatch:59,patch:60,broken:61,pool:62,iron:63,illustration:71,shutter:72,tarRoof:73
 })
 export const STRIDE=10
 const side=[1,0]
@@ -68,12 +68,16 @@ export class Batch {
     const [a,b,c,e]=rect(p,u,w,d)
     this.quad(at(a,y),at(b,y),at(c,y),at(e,y),color,tex,uw,uh,[0,1,0],ox,oy)
   }
-  poly(points,y,color,tex=T.solid,holes=[],s=lengths[tex]||2){
+  poly(points,y,color,tex=T.solid,holes=[],s=lengths[tex]||2,axis){
     if(points.length<3)return
     const ps=points.slice(),hi=[]
     for(const h of holes){hi.push(ps.length);ps.push(...h)}
     const ids=earcut(ps.flat(),hi,2),base=this.n
-    for(const p of ps)this.vertex(at(p,y),[0,1,0],(p[0]-points[0][0])/s,(p[1]-points[0][1])/s,tex,color)
+    const [a,b]=axis||side
+    for(const p of ps){
+      const x=(p[0]-points[0][0])/s,z=(p[1]-points[0][1])/s
+      this.vertex(at(p,y),[0,1,0],x*a+z*b,z*a-x*b,tex,color)
+    }
     for(const i of ids)this.indices.push(base+i)
   }
   box(p,y,w,h,d,color,tex=T.solid,u=side,bottom=false){

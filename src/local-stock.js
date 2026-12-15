@@ -116,6 +116,10 @@ export function addStock(f,base,seed){
     if(seller)stock(r.pick(seller.products))
     else if(house)stock(r.pick(['slides','shortbread','bell','orange','roadbook','parcel']))
   }
+  if(f.stock==='drums')stock(r()<.36?'fuel':'scrap')
+  if(f.stock==='reels')stock('wire',r.int(2,4))
+  if(f.stock==='lumber')stock('wood',r.int(2,4))
+  if(f.stock==='skids')stock(r.pick(['parts','tape','cloth','scrap','gloves']))
   deliveryStock(f,stock,seed)
   for(const [id,n] of Object.entries(base))stock(id,n)
   return result

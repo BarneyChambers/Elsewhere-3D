@@ -119,6 +119,33 @@ export class Plumes{
     this.puff(x,y,z,0,.73,.73,0,-1,2.31,.97,.25,.88)
     this.puff(x,y,z,0,.25,.25,0,-1,3,2.48,1.57,1)
   }
+  // Use the existing transparent batch and its remaining budget. A puff's
+  // age, position and curl depend on world time rather than frame count.
+  // No per-stack simulation is retained when a district leaves the view.
+  chimney(view,g,s){
+    const x=s.p[0]-view.origin[0],z=s.p[1]-view.origin[1]
+    const d=Math.hypot(s.p[0]-g.p[0],s.p[1]-g.p[1])
+    const far=Math.min(304,view.uniforms.drawLimit.value+14)
+    if(d>=far)return
+    const wind=view.uniforms.windVelocity.value
+    const gust=Math.hypot(wind.x,wind.y)
+    const light=.29+.71*view.uniforms.day.value
+    const fade=clamp((far-d)/56)*(.81-.273*view.uniforms.rain.value)
+    const time=(view.settings.motion===false?0:g.time)+s.phase
+    const count=[10,15,20][view.quality]
+    for(let i=0;i<count;i++){
+      const epoch=time*.139+i/count
+      const f=epoch%1,seed=Math.floor(epoch)+s.phase+3.327*i
+      const rise=f*(14.3-3.91*f)/(1+.013*gust)
+      const bend=f*(.31+f)*1.33
+      const w=s.diameter+f*(8.63+.14*gust)
+      const dx=wind.x*bend+f*1.51*Math.cos(seed+f*2.84)
+      const dz=wind.y*bend+f*1.51*Math.sin(seed+f*2.84)
+      const intensity=fade*(1-f)**1.76*clamp(f*23)*3.43/count
+      this.puff(x+dx,s.y+.15+rise,z+dz,seed,w,w*1.152,seed+f*1.432,0,
+        .95*light,.893*light,.781*light,intensity)
+    }
+  }
   update(view,g){
     const {mesh,pieces}=this,light=view.uniforms.blastLight.value
     const motion=view.settings.motion!==false
@@ -173,6 +200,10 @@ export class Plumes{
         this.puff(x+r*p.x,h,z+r*p.z,i,.055*p.s,.23*p.s,p.a+age*2.4,-1,
           2.36,1.05,.173,clamp(1.28-age))
       }
+    }
+    if(view.tiles)for(const t of view.tiles.values()){
+      if(!t.group.visible||!t.d.outlets?.length)continue
+      for(const s of t.d.outlets)if(this.count<cap)this.chimney(view,g,s)
     }
     pieces.visible=pieces.count>0
     if(pieces.visible)pieces.instanceMatrix.needsUpdate=true

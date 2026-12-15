@@ -1,6 +1,8 @@
 import {tenant,tradeDesign} from './companies.js'
 import {streetCanopy} from './shop-display.js'
 import {districtWall} from './worksite.js'
+import {serviceWall} from './service-wall.js'
+import {worksRoof} from './roof-works.js'
 import {civic,religious,roofPlan,straightWalls} from './roofline.js'
 import {archedLight,civicWall,landmarkRoof} from './landmarks.js'
 import {decoration,dressWindow,poster} from './frontage.js'
@@ -126,13 +128,25 @@ export function lootType(t){
   if(['florist','gift','jewelry'].includes(tag))return 'garden'
   return 'home'
 }
-function roof(tile,f,y,center,u,w,r,style){
-  const m=tile.base,t=f.tags,kind=t['roof:material'],plan=roofPlan(f,center)
+function roof(tile,f,y,center,u,w,r,style,plan){
+  const m=tile.base,t=f.tags,kind=t['roof:material']
   const {colour:c,rise}=plan
   const tex=kind==='metal'||kind==='copper'?T.seam:kind==='roof_tiles'?T.clay:T.roof
   if(!rise){
-    m.poly(f.p,y,c,kind==='copper'?T.seam:T.concrete,f.holes)
-    if(!plan.main&&w>6&&r()<.65&&inShape(center,f)){
+    const works=['industrial','warehouse'].includes(t.building)
+    const skin=kind==='copper'?T.seam:works?T.tarRoof:T.concrete
+    m.poly(f.p,y,c,skin,f.holes,undefined,works?plan.u:undefined)
+    if(works){
+      for(let i=0;i<f.p.length;i++){
+        const a=f.p[i],b=f.p[(i+1)%f.p.length],len=dist(a,b)
+        if(len<.279)continue
+        const axis=unit(sub(b,a)),p=middle(a,b)
+        m.box(p,y-.069,len+.135,.287,.168,0x565553,T.slab,axis)
+        m.box(p,y+.217,len+.189,.053,.209,0x81817b,T.metal,axis)
+      }
+    }
+    if(plan.utility)worksRoof(tile,plan.utility,y)
+    else if(!plan.main&&w>6&&r()<.65&&inShape(center,f)){
       m.box(center,y,2.2,.8,1.65,0x757973,T.rust,u)
       m.box(center,y+.71,2.35,.16,1.7,0x494c48,T.metal,u)
     }
@@ -192,6 +206,7 @@ export function building(tile,f){
   const center=centroid(ps)
   if(!tile.owns(center))return
   const r=random(hash(f.id,tile.seed)),style=profile(t,r),e=entry(tile,f)
+  const plan=roofPlan(f,center)
   const business=businessAt(tile,f)
   const shop=tenant(f,tile.seed,business)
   const design=tradeDesign(f,e,tile.seed,shop)
@@ -415,6 +430,7 @@ export function building(tile,f){
       if((style.noble||church)&&ring===ps)civicWall(tile,f,{q,u,flip,y,top,len,cols,mid,front:front&&!store,dw,dy,church})
     }
   }
-  roof(tile,f,top,center,e.u,e.w,r,style)
+  roof(tile,f,top,center,e.u,e.w,r,style,plan)
+  if(plan.utility)serviceWall(tile,f,room,e,plan.utility)
 }
 

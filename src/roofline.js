@@ -1,3 +1,4 @@
+import {worksPlan,worksHorizon} from './roof-works.js'
 import {add,sub,dot,unit,normal,centroid,dist,dist2,segDist2,middle,clamp,contains,hash,scale} from './geo.js'
 
 // Use a single section for the walkable model and the atlas skyline.
@@ -119,6 +120,9 @@ export function roofPlan(f,center=centroid(f.p)){
   }
   plan??={ps,u:unit(sub(ps[1],ps[0])),span:dist(ps[0],ps[1]),depth:dist(ps[0],ps.at(-1)),rise:0,colour}
   plan.main=feature(f,center,ps,plan.u,plan.depth,plan.span,plan.rise)
+  if(!plan.main&&!plan.rise&&!church&&!civic(t)&&shape==='flat'){
+    plan.utility=worksPlan(f,center,plan.u,extent(center,f))
+  }
   return plan
 }
 
@@ -135,6 +139,7 @@ export function skyline(plan,base,origin,vertex,indices){
       indices.push(a,b,r,a,r,l,c,d,l,c,l,r,d,a,l,b,c,r)
     }
   }
+  if(plan.utility)worksHorizon(plan.utility,point,indices)
   const crown=plan.main
   if(!crown)return
   const {p,u,r,type,shoulder,apex}=crown,v=normal(u)

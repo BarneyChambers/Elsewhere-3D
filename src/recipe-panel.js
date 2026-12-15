@@ -66,13 +66,13 @@ export function renderCraft(app,g){
   }).join('')
   let info=''
   if(it){
-    const fire=r.fire?'<div class="needItem '+(g.atFire?'enough':'')+'">'+icon('fire',21)+'<span>Lit campfire</span>'+
+    const fire=r.fire?'<div class="needItem '+(g.atFire?'enough':'')+'">'+icon('fire',21)+'<span>'+(g.hob?'Steam hob':'Lit campfire')+'</span>'+
       (g.atFire?icon('check',15):g.bag.fire?button('use:fire','Place','camp'):button('recipe:fire','Recipe','arrow'))+'</div>':''
     const made=g.prepared?.[r.id]
     const title=esc(it.name)+(r.n>1?' × '+r.n:'')
     const make=selected.reason?'<span class="blocked">'+esc(selected.reason)+'</span>':button('make:'+it.id,'Make','craft','primary')
     const place=it.place&&g.bag[it.id]?button('use:'+it.id,'Place','camp'):''
-    const note=(r.skill==='cook'?r.fire?'Fireside':'No fire needed':it.group)+(made?'  /  Made '+made:'')
+    const note=(r.skill==='cook'?r.fire?g.hob?'Steam hob':'Fireside':'No fire needed':it.group)+(made?'  /  Made '+made:'')
     info='<aside class="itemInfo craftDetail"><div class="craftHeading">'+stamp(it.id,it.icon)+
       '<div><small>'+esc(note)+'</small><h3>'+title+'</h3></div></div>'+
       '<p class="note">'+esc(it.note)+'</p>'+benefitLine(it)+

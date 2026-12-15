@@ -59,7 +59,15 @@ export class Survival {
     return true
   }
   get activeFires(){return this.structures.filter(b=>b.type==='fire'&&b.until>this.clock)}
-  get atFire(){return this.activeFires.some(b=>dist2(b.p,this.p)<25)}
+  canUseService(f){
+    return !this.room&&!this.driving&&!this.flight&&Math.abs(f.y-this.y-1)<1.14&&
+      this.space.cast(this.p,this.y+1.19,f.p,f.y,.028,f.id)>.96
+  }
+  get hob(){
+    if(this.room||this.driving||this.flight||!this.space?.nearby)return undefined
+    return this.space.nearby(this.p,'fixtures',2.48).find(f=>f.type==='boiler'&&this.canUseService(f))
+  }
+  get atFire(){return this.activeFires.some(b=>dist2(b.p,this.p)<25)||!!this.hob}
   use(id){
     if(!this.bag[id]){
       if(id==='empty')this.message('Bring an empty bottle')
@@ -125,7 +133,7 @@ export class Survival {
       this.give('worms',-1);this.give('freshfish');this.train('forage',3);this.advance(12);this.message('Caught a river fish');this.sound('swim')
       return true
     }else if(id==='empty'){
-      const tap=this.space.nearby(this.p,'fixtures',3.61,this.room).find(f=>f.type==='water'&&
+      const tap=this.space.nearby(this.p,'fixtures',3.61,this.room).find(f=>f.type==='water'&&(!f.site||this.canUseService(f))&&
         this.space.cast(this.p,this.y+1.2,f.p,f.y+.26,.025)>1-.71/Math.max(.8,dist(this.p,f.p)))
       if(!tap&&!this.nearWater()){this.message('Move closer to water');return false}
       const kind=tap?'water':'dirty'
@@ -151,7 +159,7 @@ export class Survival {
   craft(id){
     const r=recipes.find(o=>o.id===id)
     if(!r||!canMake(this.bag,r)){this.message('Missing materials');return false}
-    if(r.fire&&!this.atFire){this.message('A lit campfire is required');return false}
+    if(r.fire&&!this.atFire){this.message('Find a lit campfire or a steam hob');return false}
     const plan=Object.fromEntries(Object.entries(r.cost).map(([k,n])=>[k,-n]))
     plan[r.id]=(plan[r.id]||0)+r.n
     const problem=roomFor(this,plan)

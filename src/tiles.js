@@ -3,6 +3,7 @@ import {shoreMask} from './shore.js'
 import {gathering} from './outbreak.js'
 import {localProfiles,waterProfiles,bankReach} from './basins.js'
 import {Relief} from './relief.js'
+import {freightYards} from './freight-yard.js'
 import {assignFleet} from './delivery.js'
 import {building} from './buildings.js'
 import {paint} from './ground.js'
@@ -93,7 +94,7 @@ class Sector {
     this.lampPoints=this.fs.filter(f=>f.tags.highway==='street_lamp')
     this.paths=this.fs.filter(f=>f.kind==='line'&&f.tags.highway)
     this.blocks=this.fs.filter(f=>f.kind==='area'&&(f.tags.building||water(f.tags)))
-    for(const name of ['solids','rooms','doors','containers','fixtures','labels','lights','shadows','spawns','vehicles','wrecks','scenery'])this[name]=[]
+    for(const name of ['solids','rooms','doors','containers','fixtures','labels','lights','outlets','shadows','spawns','vehicles','wrecks','scenery'])this[name]=[]
   }
   h(p){
     return inside(p,this.box)?surface(this.heights,this.origin,...p):this.relief.height(...p,this.profiles)
@@ -136,6 +137,7 @@ class Sector {
         siteFeature(this,f)
       }
     }
+    freightYards(this)
     assignFleet(this)
     gardens(this)
     vegetation(this)
@@ -147,7 +149,7 @@ class Sector {
     }
     const mask=paint(this,detail)
     const out={base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box)}
-    for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
+    for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     out.shore=shoreMask(out)
     out.cluster=gathering({...out,seed:this.seed})
     return out

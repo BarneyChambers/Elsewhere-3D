@@ -597,9 +597,25 @@ void main(){
    n=normalize(n+vec3(warp.x*6.,0.,warp.y*6.));
    reflectivity=spots*(.08+.92*pow(1.-sat(dot(-ray,n)),3.1))*wet;
  }else if(m==3||m==13||m==11){
-   albedo=m==3?tex(3,uv*.34)*vec3(.94,.989,1.05):m==11?tex(2,uv*.41)*vec3(1.3,.64,.43):tex(12,uv*.22)*.55;
    spec=wet*.12;
    reflectivity=wet*.07;
+   if(m==13){
+     vec2 slab=uv*vec2(.25,.1875);
+     vec2 seam=abs(fract(slab+.5)-.5);
+     vec2 blur=min(fwidth(slab),vec2(.213));
+     vec2 gap=1.-smoothstep(-blur,.007+blur,seam);
+     float joint=max(gap.x,gap.y);
+     float grain=tex(2,uv*.32).g;
+     float wear=tex(13,uv*.037).r;
+     float oil=smoothstep(.32,.67,wear+.57*broad);
+     float crack=tex(28,uv*.137+vec2(.36,.12)).r;
+     albedo=mix(vec3(.411,.412,.396),vec3(.257,.268,.267),oil);
+     albedo*=.73+grain*.73+.155*crack+.171*noise2(floor(slab));
+     albedo*=1.-.47*joint*(1.-smoothstep(.012,.123,max(blur.x,blur.y)));
+     float slick=smoothstep(.39,.549,wear+.16*grain)*wet;
+     albedo*=1.-.32*slick;
+     spec+=.18*slick;reflectivity+=.25*slick;
+   }else albedo=m==3?tex(3,uv*.34)*vec3(.94,.989,1.05):tex(2,uv*.41)*vec3(1.3,.64,.43);
  }else if(m==5){
    vec2 drift=uv*vec2(.62,1.13)+vec2(time*.12,-time*.39);
    float w=noise2(drift)+noise2(uv*vec2(3.,7.)+time*.93);
@@ -779,6 +795,23 @@ void main(){
    albedo*=ink*(.73+dust*.56);
    emissive=.22+.41*day+.148*shadow;
    spec=.085;
+ }else if(m==73){
+   // Bitumen felt in offset rolls, streaked by rain and patched with
+   // mismatched tar. Suppress the seam frequency at long range.
+   vec2 course=st*vec2(1.69,.339);
+   float seed=noise2(vec2(floor(course.x),.74));
+   vec2 edge=abs(fract(course+vec2(.5,seed+.5))-.5);
+   vec2 w=min(fwidth(course),vec2(.21));
+   vec2 seam=1.-smoothstep(-w,vec2(.024,.009)+w,edge);
+   float blot=tex(13,st*.146).r;
+   float grit=tex(1,st*.731).r;
+   float mark=tex(5,st*vec2(.41,.133)).g;
+   albedo=mix(albedo,vec3(.207,.219,.226),.61);
+   albedo*=.759+.22*seed+.42*grit+.137*blot+.21*mark;
+   albedo*=1.-.317*max(seam.x,seam.y)*(1.-smoothstep(.067,.21,w.x));
+   float pool=wet*smoothstep(.338,.498,blot+.057*mark);
+   albedo*=1.-.213*pool;
+   spec=.067+.21*pool;reflectivity=.035+.123*pool;
  }else if(m==72){
    float seam=fract(st.y);
    float grain=tex(2,st*vec2(.88,.068)).g;
@@ -1196,7 +1229,7 @@ void main(){
   float icy=m==8?1.:powder;
   float gritCleared=m==4||m==14||m==15||m==3?.42:0.;
  #else
-  bool canSettle=m==50||m==55||m==57||m==7||m==14||m==16||m==8||m==18||m==52||m==58||m==59||m==60;
+  bool canSettle=m==73||m==50||m==55||m==57||m==7||m==14||m==16||m==8||m==18||m==52||m==58||m==59||m==60;
   float icy=powder;
   float gritCleared=m==58||m==59||m==60?.42:0.;
  #endif

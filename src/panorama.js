@@ -129,7 +129,7 @@ export function panorama(land,origin,res=0){
       if(res)for(let i=0;i<points.length;i+=2)vertex(points[i],h,points[i+1],plan.colour,4)
       for(const i of earcut(points,holes))indices.push(res?roof+i:start+2*i)
     }
-    if(plan.main||plan.rise)skyline(plan,h,origin,vertex,indices)
+    if(plan.main||plan.rise||plan.utility)skyline(plan,h,origin,vertex,indices)
     buildings++
   }
   return {origin,res,sheet,span:halfSpan*2,treeCount:trees.length,position:Float32Array.from(pos),colour:Uint8Array.from(colour),

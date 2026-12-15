@@ -365,6 +365,7 @@ export class Game extends Survival{
     }
     for(const f of a.nearby(p,'fixtures',3.75,this.room)){
       if(f.room&&f.room!==this.room?.id)continue
+      if(f.site&&!this.canUseService(f))continue
       if(f.type==='garage')push(f,'garage',f.name,2.91,-1.06)
       else if(f.type==='transit')push(f,'transit',f.name,3.47,-.66)
       else push(f,'fixture',f.name,f.type==='water'?3.61:2.47,.24)
@@ -412,7 +413,15 @@ export class Game extends Survival{
     if(f.action==='fixture'){
       if(obj.type==='seat')sit(this,obj)
       else if(obj.type==='water')this.use('empty')
-      else this.sleep(obj.type==='bed'?240:30)
+      else if(obj.type==='boiler'){
+        if(this.hob)this.onPanel('craft',{group:'Cooking'})
+      }else if(obj.type==='charger'){
+        if(this.charge>=99)this.message('Torch already charged')
+        else{
+          this.charge=100;this.gesture={name:'Interact',length:1.043}
+          this.message('Torch recharged');this.sound('light')
+        }
+      }else this.sleep(obj.type==='bed'?240:30)
     }
     if(f.action==='water')this.use('empty')
     if(f.action==='car'||f.action==='exit')this.drive(obj)

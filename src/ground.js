@@ -1,4 +1,4 @@
-import {SIZE,HALF,width,street,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,vergeWalk} from './geo.js'
+import {area,hits,dist,SIZE,HALF,width,street,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,vergeWalk} from './geo.js'
 
 import {motorSite,forecourtAxis} from './motor-sites.js'
 
@@ -169,6 +169,44 @@ export function resolveSurface(data,res){
   }
   return data
 }
+// Paint on the mapped estate, including the part of a loading bay that
+// spills into another sector. The road and footway passes run afterwards.
+function loadingLines(ctx,tile,o){
+  for(const lot of tile.fs){
+    if(lot.tags.landuse!=='industrial'||lot.kind!=='area')continue
+    ctx.save()
+    ctx.clip(path(lot,o),'evenodd')
+    for(const f of tile.blocks){
+      if(!['warehouse','industrial'].includes(f.tags.building)||!hits(lot.box,f.box))continue
+      const ps=f.p,flip=area(ps)>0?-1:1
+      for(let i=0;i<ps.length;i++){
+        const a=ps[i],b=ps[(i+1)%ps.length],len=dist(a,b)
+        if(len<8.6)continue
+        const h=hash(f.id+'/line/'+i),w=Math.min(5.32,len*.46)
+        ctx.save();ctx.translate(...sub(a,o));ctx.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]));ctx.scale(1,flip)
+        // Keep-clear perimeter and intermittent walking lane.
+        strip(ctx,[len*.5,1.86],len-.77,.129,concrete,156,142)
+        for(let x=1;x<len-1;x+=2.18)strip(ctx,[x,1.57],1.14,.091,concrete,181,93)
+        if(len>14&&h%5!==0){
+          const depth=5+h%4
+          ctx.translate(len*.5,1.97)
+          for(const s of [-1,1]){
+            strip(ctx,[s*w*.5,depth*.5],.134,depth,concrete,174,-189)
+            strip(ctx,[s*(w*.5-.57),depth],1.24,.14,concrete,187,-181)
+            strip(ctx,[s*.835,depth*.48],.284,depth*.96,concrete,132)
+            strip(ctx,[s*.835,depth*.46],.166,depth*.84,concrete,112)
+          }
+          for(let x=-w*.5+.401;x<=w*.5-.3;x+=.63)strip(ctx,[x,.56],.242,1.15,concrete,168,204,.59)
+          if(h&4)for(const z of [1.92,2.64]){
+            for(const a of [-1,1])strip(ctx,[a*.309,z],.124,.876,concrete,166,197,-a*.811)
+          }
+        }
+        ctx.restore()
+      }
+    }
+    ctx.restore()
+  }
+}
 export function paint(tile,res=1024) {
   if(typeof OffscreenCanvas==='undefined')return null
   const canvas=new OffscreenCanvas(res,res)
@@ -213,6 +251,7 @@ export function paint(tile,res=1024) {
     } else if(lane(t)||t.bridge) (t.bridge?bridges:roads).push([f,p])
     else {curve(ctx,f,p,1);curve(ctx,f,p,2)}
   }
+  loadingLines(ctx,tile,o)
   for(const group of [roads,bridges])for(let stage=0;stage<=2;stage++)for(const [f,p] of group)curve(ctx,f,p,stage)
   markCrossings(ctx,fs,o)
   // Contact darkening stays attached to the exact footprint, including its inner rings.
