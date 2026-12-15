@@ -46,11 +46,24 @@ export function loading(text,fraction,detail){
   $('loading').hidden=false
   update('loading',`<div class="eyebrow">Generating world</div><h2>${esc(text)}</h2><p>${esc(detail)}</p><span class="track"><i style="width:${fraction*100}%"></i></span>`)
 }
-function compass(g){
-  const c=$('compass').getContext('2d')
+// A parked car or straight taxi can spend hundreds of frames at the
+// same bearing. Reuse the ribbon only when every drawn value matches.
+const ribbons=new WeakMap()
+export function compass(g,canvas=$('compass')){
+  const degrees=(g.camYaw*180/Math.PI%360+360)%360
+  const destination=g.directions?.next||g.marker||g.objective().p
+  const x=destination?clamp(turn(g.camYaw,heading(sub(destination,g.p)))*180/Math.PI*7.15,-462,462):null
+  const tint=g.marker?'#b3eeee':'#ffb575'
+  let previous=ribbons.get(canvas)
+  if(!previous){
+    previous={}
+    ribbons.set(canvas,previous)
+    canvas.addEventListener('contextrestored',()=>{previous.ready=false})
+  }
+  if(previous.ready&&previous.degrees===degrees&&previous.x===x&&previous.tint===tint)return
+  const c=canvas.getContext('2d')
   c.clearRect(0,0,960,125)
   c.textAlign='center'
-  const degrees=(g.camYaw*180/Math.PI%360+360)%360
   for(let k=Math.floor(degrees/5)*5-65;k<=degrees+65;k+=5){
     const d=(k+360)%360,x=480+(k-degrees)*7.15
     c.globalAlpha=clamp(1-Math.abs(x-480)/490)*.89+.11
@@ -63,12 +76,12 @@ function compass(g){
   }
   c.globalAlpha=1;c.fillStyle='#ffb732'
   c.beginPath();c.moveTo(473,75);c.lineTo(480,65);c.lineTo(487,75);c.fill()
-  const destination=g.directions?.next||g.marker||g.objective().p
-  if(destination){
-    const dx=turn(g.camYaw,heading(sub(destination,g.p)))*180/Math.PI*7.15
-    c.fillStyle=g.marker?'#b3eeee':'#ffb575'
-    c.save();c.translate(480+clamp(dx,-462,462),14);c.rotate(Math.PI/4);c.fillRect(-6,-6,12,12);c.restore()
+  if(x!==null){
+    c.fillStyle=tint
+    c.save();c.translate(480+x,14);c.rotate(Math.PI/4);c.fillRect(-6,-6,12,12);c.restore()
   }
+  previous.degrees=degrees;previous.x=x;previous.tint=tint
+  previous.ready=canvas.ownerDocument.fonts?.status!=='loading'
 }
 const pct=n=>Math.round(clamp(n,0,100))
 function combatSight(g){
