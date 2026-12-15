@@ -1,4 +1,5 @@
 [
+  {"id":"waterfalls","area":"World","title":"Six waterfall types","state":"Playable","note":"Start at Granite staircase. Watch the cascade spill over four ledges, swim in the pool and press L for the survey. Compare the other five forms on the Waterfalls shelf.","commit":"1519c08","geography":1,"postcard":"cascade"},
   {"id":"split-house","area":"Cities","title":"Split-level hillside houses","state":"Playable","note":"Use both doors of number 64. The street opens onto the lower floor and the rear entrance leads to a second stair outside.","commit":"cd7ec8d","geography":31,"postcard":"uphill"},
   {"id":"garden-level","area":"Cities","title":"Raised hillside gardens","state":"Playable","note":"Follow the outdoor stair to the herb beds 3.06 m above the front door. Look back over the retaining wall to the street.","commit":"cd7ec8d","geography":32,"postcard":"uphill"},
   {"id":"suspended-train","area":"Travel","title":"Suspended monorail S1","state":"Playable","note":"At Wickhaven, take Lift A to the S1 platform. Choose Clevemere and Ride S1. Change the camera with V and the speed with R.","commit":"4a4f407","geography":41,"postcard":"wickhaven"},
