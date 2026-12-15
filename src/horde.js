@@ -125,14 +125,14 @@ export class Flow{
     }
     this.reachable=tail
   }
-  toward(p,g){
+  toward(p,g,terrainY){
     let index=this.index(p)
     if(index<0)return null
     const d=this.cost,a=this.wall
     const origin=index
     // A capsule may stand against a wall while rounding to the blocked
     // cell itself. Find a reachable neighbour on the SAME side of that wall.
-    const clear=q=>!this.crossesWater(p,q)&&(!g||g.space.cast(p,g.space.height(p)+.61,q,g.space.height(q)+.61,.276,g.driving,true)>.993)
+    const clear=q=>!this.crossesWater(p,q)&&(!g||g.space.cast(p,(terrainY??g.space.height(p))+.61,q,g.space.height(q)+.61,.276,g.driving,true)>.993)
     if(a[index]){
       let score=Infinity
       for(const offset of offsets){
@@ -370,30 +370,35 @@ export class Horde{
     }
   }
   separation(z){
+    // Reject distant pairs before reading the neighbor's changing movement
+    // state. Bucket order and live positions matter as earlier actors move.
+    const px=z.p[0],py=z.p[1],row=z.i,col=z.j
+    const floor=z.floorY,support=z.support
     let x=0,y=0
-    for(let i=z.i-1;i<=z.i+1;i++)for(let j=z.j-1;j<=z.j+1;j++){
+    for(let i=row-1;i<=row+1;i++)for(let j=col-1;j<=col+1;j++){
       const b=this.bins[key(i,j)]
       if(!b)continue
       for(let k=0;k<b.length;k++){
-        const v=b[k]
-        if(z===v||v.i!==i||v.j!==j)continue
-        const dx=z.p[0]-v.p[0],dy=z.p[1]-v.p[1],d2=dx*dx+dy*dy
-        if(d2>=1.04||d2<.000001||v.vault||v.descent)continue
-        if(z.floorY!==undefined&&v.floorY!==undefined&&Math.abs(z.floorY-v.floorY)>1.44)continue
-        if((z.support||v.support)&&z.support!==v.support)continue
+        const v=b[k],p=v.p
+        const dx=px-p[0],dy=py-p[1],d2=dx*dx+dy*dy
+        if(d2>=1.04||d2<.000001||v===z||v.i!==i||v.j!==j||v.vault||v.descent)continue
+        if(floor!==undefined&&v.floorY!==undefined&&Math.abs(floor-v.floorY)>1.44)continue
+        if((support||v.support)&&support!==v.support)continue
         const d=Math.sqrt(d2),w=((1.02-d)**2*8.2+Math.max(0,.68-d)*16)/d
         x+=dx*w;y+=dy*w
       }
     }
     return [x,y]
   }
-  sense(z,d,g){
+  sense(z,d,g,ground){
     const noisy=this.noise&&g.time<this.noise.until&&dist2(z.p,this.noise.p)<this.noise.radius**2
-    const dirP=unit(sub(g.p,z.p))
-    const arc=dot(dirP,facing(z.yaw))
-    const visibleRange=(g.torch||g.vehicles[g.driving]?.headlights?43:g.dark?15:31)*(g.crouch?.49:1)*(g.rain>.6?.81:1)
-    const check=d<visibleRange*(arc>-.23?1:.52)||z.force&&d<32||d<6
-    const toward=check?g.space.cast(z.p,(z.floorY??g.space.height(z.p))+heightOf(z)+.1,g.p,g.y+1.16,.069,g.driving):0
+    let check=d<6||z.force&&d<32
+    if(!check){
+      const arc=dot(unit(sub(g.p,z.p)),facing(z.yaw))
+      const visibleRange=(g.torch||g.vehicles[g.driving]?.headlights?43:g.dark?15:31)*(g.crouch?.49:1)*(g.rain>.6?.81:1)
+      check=d<visibleRange*(arc>-.23?1:.52)
+    }
+    const toward=check?g.space.cast(z.p,(ground??z.floorY??g.space.height(z.p))+heightOf(z)+.1,g.p,g.y+1.16,.069,g.driving):0
     const fresh=!z.see&&z.alert<=0
     z.see=toward>=.999
     z.reroute=z.see&&this.flow.crossesWater(z.p,g.p)
@@ -514,6 +519,7 @@ export class Horde{
     const friend=g.partner?.joined&&g.partner.health>0&&!g.partner.ride?g.partner:null
     const building=g.room?.stairs?g.space.room(g.p):null
     const waypoint=building?streetGoal(g):null
+    const response=decay(0,1,9,dt)
     let count=0,near=Infinity,alerted=0,pressureCount=0,contact=0
     for(const z of g.enemies){
       const tumbling=this.contacts.update(this,z,dt)
@@ -564,7 +570,7 @@ export class Horde{
       z.sight-=dt
       if(z.sight<=0){
         z.sight=distance<9?.106:distance<32?.26:.69
-        this.sense(z,distance,g)
+        this.sense(z,distance,g,ground)
         const looking=!low&&windowSense(g,z,distance)
         const opening=seekWindow(g,z,distance)
         if((looking||opening&&(z.alert>0||z.force||distance<5))&&!z.see&&!z.decoy){
@@ -609,7 +615,8 @@ export class Horde{
         else if(!base&&waypoint&&distance<18&&!z.decoy&&
           g.space.cast(z.p,g.space.height(z.p)+.88,waypoint,building.y+.88,.28)>.994)u=unit(sub(waypoint,z.p))
         else if(!z.support&&!(g.support&&distance<5)&&(!z.see&&!z.decoy||z.reroute||z.stuck>.32)){
-          const steer=this.flow.toward(z.p,g)
+          // The shared field follows terrain, even underneath an upper floor.
+          const steer=this.flow.toward(z.p,g,z.floorY===undefined?ground:undefined)
           if(steer&&dist2(g.p,aim)<19**2)u=steer
         }
         // Investigation can slow down the chase. Darkness, searching and
@@ -644,11 +651,11 @@ export class Horde{
           g.sound('warning',z.p,1,z.floorY,z);this.nextWarning=g.time+.381
         }
       }
-      const brace=!entry&&!other&&!low&&!disarmed(z)&&leanOnWall(g,z,chase,dt)
+      const brace=!entry&&!other&&!close&&leanOnWall(g,z,chase,dt)
       if(brace?.hold){
         u=[-brace.out[0],-brace.out[1]]
         speed=0
-      }else if(entry||other||low||disarmed(z))z.press=null
+      }else if(entry||other||close)z.press=null
       z.yaw+=clamp(turn(z.yaw,brace?heading(brace.out)+Math.PI:heading(u)),-5.8*dt,5.8*dt)
       if(z.stagger>0){
         speed=z.reaction?-recoilDistance(z.reaction,g.time,dt)/dt:-3.6*z.stagger
@@ -656,7 +663,7 @@ export class Horde{
       }
       if(distance>78&&!chase){z.speed=0;continue}
       if(z.slowUntil>g.time)speed*=.18
-      const factor=mobility(z)
+      const factor=z.missing?mobility(z):1
       if(speed>0)speed*=factor
       const side=this.separation(z)
       if(z.flight){
@@ -706,7 +713,7 @@ export class Horde{
         p=[dry,along].find(q=>!g.space.water(q)&&!g.space.solid(q,g.space.height(q),.291))||z.p
       }
       // Agents pinned by their neighbours should shuffle rather than sprint in place.
-      z.speed=decay(z.speed,Math.min(z.pursuit,Math.abs(speed)+.56,dist(p,z.p)/dt),9,dt)
+      z.speed=mix(z.speed,Math.min(z.pursuit,Math.abs(speed)+.56,dist(p,z.p)/dt),response)
       const cadence=low?7.18:z.missing?4.54:z.speed>3.4?1.93:z.speed>1.45?2.42:4.71
       z.phase=(z.phase+dt*Math.max(.5,z.speed*cadence/z.scale))%TAU
       if(speed>1&&dist2(p,z.p)<dt*dt*.18){
