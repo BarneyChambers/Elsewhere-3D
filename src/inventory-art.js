@@ -1,6 +1,9 @@
 import {icon} from './icons.js'
 
 const sheets={
+  keepsakes:'camera binoculars diary postcard letter watch ticket perfume bouquet sewing scarf coins firstbox wrench compass cassette',
+  market:'apple pear lemon tomato onion potato carrot mushroom eggs cheese sausage steak flour sugar coffee milk',
+  kitchen:'juice lemonade brew latte toast omelette pie tart sandwich skillet roast soup curry skewers pastry marmalade',
   storage:'satchel ruck cargo jacket',
   field:'courier warden grouse ammo',
   kit:'water beans bandage lure torch spark soda pack key',
@@ -9,7 +12,7 @@ const sheets={
   supply:'wood scrap wire tape fuse radio fuel service parts worms line compost matches gloves trainers boots',
   camp:'vest coat wall board fire bedroll stash collector plot snare pulse story map car timetable clock'
 }
-// Each object is a position in one of seven painted sheets. They load once
+// Each object is a position in a painted sheet. They load once
 // per document and the HUD only changes when the actual inventory changes.
 const illustrations=new Map()
 for(const [name,items] of Object.entries(sheets)){

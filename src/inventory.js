@@ -1,3 +1,5 @@
+import {sip} from './food-props.js'
+import {localCounter} from './trade.js'
 import {esc,icon} from './icons.js'
 import {stamp} from './inventory-art.js'
 import {items,weight} from './items.js'
@@ -5,16 +7,17 @@ import {rack,equipped,quickLabel} from './field-kit.js'
 import {fits,packing,placeStack,slotBonus,shoulder,stackSize,storedCount,onRack} from './packing.js'
 import {canWear,collectNearby,takeNearby,vicinity} from './vicinity.js'
 import {showPackStage} from './pack-stage.js'
+import {benefitLine,ingredientIn} from './recipe-panel.js'
 
-const titleOf={back:'Bag',body:'Outerwear',legs:'Trousers',hands:'Hands',feet:'Footwear',gun:'In hand'}
+const titleOf={back:'Bag',body:'Outerwear',legs:'Trousers',hands:'Hands',feet:'Footwear',gun:'In hand',neck:'Neck'}
 const equipSlots=['body','back','legs','hands','feet','gun']
-const canUse=i=>i.group!=='Supplies'||['cell','radio','book','token','lure','fuel','line','empty','rag'].includes(i.id)
+const canUse=i=>!i.ingredient&&(i.group!=='Supplies'||['service','cell','radio','book','token','lure','fuel','line','empty','rag'].includes(i.id))
 const meta=id=>slotBonus(id)?'+'+slotBonus(id)+' slots':items[id].group
 const flag=(v,attr)=>v?' '+attr:''
 const clickable=(text,code,label=text,style='')=>`<button class="invButton ${style}" data-inv="${code}" aria-label="${esc(label)}">${text}</button>`
 const amount=n=>n>1?' × '+n:''
 function gear(g,selection){
-  return equipSlots.map(slot=>{
+  return (g.equip.neck||g.bag.scarf?[...equipSlots,'neck']:equipSlots).map(slot=>{
     const id=slot==='gun'?equipped(g):g.equip[slot]
     const filled=!!(id&&g.bag[id]&&items[id])
     const name=filled?items[id].name:'Empty'
@@ -76,14 +79,15 @@ function detail(g,id){
   const i=items[id]
   if(!i)return '<div class="noVic">Select an item to inspect it.</div>'
   const n=g.bag[id],worn=i.slot&&g.equip[i.slot]===id
-  const cmd=i.place?'Place':i.slot?(worn?'Remove':'Equip'):i.group==='Provisions'?(i.food>i.water?'Eat':'Drink'):'Use'
+  const cmd=i.place?'Place':i.slot?(worn?'Remove':'Equip'):i.action||(i.group==='Provisions'?(sip(id)?'Drink':'Eat'):'Use')
   const freshness=i.perish&&g.perishable[id]?' · '+Math.max(0,Math.ceil((g.perishable[id]-g.clock)/60))+' h left':''
   const supply=i.slot==='gun'?' · '+(g.bag.ammo||0)+' ammo':''
   return `<div class="invInspect">
     <div class="invIdentity">${stamp(id,i.icon)}<div><h3>${esc(i.name)}${amount(n)}</h3>
       <small>${meta(id)} · ${(n*i.weight).toFixed(2)} kg${freshness}${supply}</small></div></div>
-    <p>${esc(i.note)}</p>
+    <p>${esc(i.note)}</p>${benefitLine(i)}
     <div class="invActions">${canUse(i)?clickable(cmd,'use:'+id,cmd+' '+i.name,'gold'):''}
+    ${ingredientIn(id)?clickable('Recipes','recipes:'+id,'Recipes using '+i.name,canUse(i)?'':'gold'):''}
     ${clickable('Drop','drop:'+id,'Drop '+i.name)}
     ${n>1?clickable('Drop stack','stack:'+id,'Drop stack of '+i.name):''}</div>
   </div>`
@@ -101,7 +105,7 @@ function inventoryHTML(g,state,near,selected){
     <div class="invColumns">
       <section class="vicinity invPane" data-zone="drop">
         <div class="invHead"><h2>Vicinity</h2>${available?clickable('Take all <kbd>F</kbd>','all','Take all nearby','gold'):'<small>Within 2.75 m</small>'}</div>
-        <div class="invScroll" id="nearList">${nearby(g,near)}</div>
+        <div class="invScroll" id="nearList">${localCounter(g)?'<button type="button" class="invButton gold tradeNow" data-do="exchange">'+stamp('coins')+' Trade at the counter</button>':''}${nearby(g,near)}</div>
         <div class="floorTarget" data-zone="drop">${icon('load',18)} Drag here to drop</div>
       </section>
       <section class="mannequin">
@@ -147,11 +151,14 @@ export function inventory(app){
     const [cmd,k,id]=key.split(':'),before=g.messages.at(-1)
     const f=sources[Number(k)]?.f
     if(cmd==='pick'){app.selected=k;g.sound('ui',null,.76)}
+    if(cmd==='recipes'||cmd==='use'&&!canUse(items[k])&&ingredientIn(k)){
+      app.show('craft',{group:'Ingredient',ingredient:k});return
+    }
     if(cmd==='use'){
       if(!canUse(items[k])){notify(items[k].note);g.sound('deny');return}
       const result=g.use(k)
       if(!result)g.sound('deny')
-      if(result&&items[k].place){app.resume();return}
+      if(result&&(items[k].place||g.glasses)){app.resume();return}
     }
     if(cmd==='drop'||cmd==='stack')g.drop(k,cmd==='stack'?count??Math.min(stackSize(k),g.bag[k]):1)
     if(cmd==='all'&&!collectNearby(g))g.sound('deny')

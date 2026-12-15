@@ -1,6 +1,7 @@
 import {arrangeHall,hallPiece,hallSizes} from './halls.js'
 import {interiorStyle,hangPictures,furnishingHeight} from './interior-art.js'
-import {dressFurniture} from './interior-props.js'
+import {identity} from './local-stock.js'
+import {dressFurniture,placeFind} from './interior-props.js'
 import {shelves} from './interior-stock.js'
 import {Batch,T} from './mesh.js'
 import {onStair,stairMesh,reserved} from './stairs.js'
@@ -53,6 +54,7 @@ export function planRoom(tile,f,room,e){
   const style=random(hash('furniture',seed)),theme=layoutTheme(room,style)
   room.bays=[];room.lamps=[]
   room.salt=seed
+  const placeType=identity(room)
   const center=centroid(ps)
   room.center=inShape(center,f)?center:add(door,e.out,-1.52)
   if(room.stairs&&reserved(room.stairs,room.center,e.u,.57,.57)){
@@ -112,7 +114,9 @@ export function planRoom(tile,f,room,e){
   const shelf=along('shelf',true)
   const atDoor=add(door,e.out,-.57)
   const first=shelf?.p||(inShape(atDoor,f)?atDoor:room.center)
-  tile.loot(id+'/shelf',first,floor+(shelf?1.37:.54),room.type,room.name,id)
+  room.counter=!!(shelf&&room.store&&!room.level&&!room.hall&&(placeType!=='office'||seed%4===0))
+  if(room.counter)shelf.counter=true
+  tile.loot(id+'/shelf',first,floor+(shelf?1.37:.54),room.type,room.name,id,{place:placeType,fitting:'shelf',counter:room.counter})
   if(!shelf)room.satchel=first
   if(room.hall)arrangeHall(room,e,place,shapeOK,along,style)
   else{
@@ -181,13 +185,14 @@ export function planRoom(tile,f,room,e){
     }else if(['market','till','industrial','files','counter','clothing','bookcase'].includes(type)){
       const kind=({market:room.type==='medical'?'medical':'food',till:'parts',industrial:'tools',files:'library',counter:'parts',clothing:'clothes',bookcase:'library'})[type]
       const label=({market:'Shop shelf',till:'Till',industrial:'Stock rack',files:'Filing cabinet',counter:'Counter',clothing:'Clothing rail',bookcase:'Bookcase'})[type]
-      tile.loot(key,p,floor+Math.min(h,1.29),kind,label,id)
+      tile.loot(key,p,floor+Math.min(h,1.29),kind,label,id,{place:placeType,fitting:type})
     }else if(['cabinet','fridge','pallet','desk','rack','wardrobe','bench'].includes(type)){
       const kind=({wardrobe:'clothes',fridge:'food',desk:'library',pallet:'crate',bench:'tools'})[type]||room.type
       const name=({wardrobe:'Wardrobe',fridge:'Refrigerator',desk:'Desk drawers',pallet:'Cargo',bench:'Workbench',rack:'Shelves',cabinet:'Drawers'})[type]
-      tile.loot(key,p,floor+Math.min(h,1.29),kind,name,id)
+      tile.loot(key,p,floor+Math.min(h,1.29),kind,name,id,{place:placeType,fitting:type})
     }
   }
+  placeFind(tile,room,placeType)
 }
 
 // Emit complete panels between sorted openings. UVs remain continuous from
@@ -323,13 +328,13 @@ export function upperRoom(base,level){
       const ps=rect(p,u,w,d)
       for(let i=0;i<4;i++)room.solids.push({a:ps[i],b:ps[(i+1)%4],y,h,r:.055,level,entity})
     },
-    loot(id,p,y,kind,name,roomId){room.containers.push({id,p,y,kind,name,room:roomId})}
+    loot(id,p,y,kind,name,roomId,info){room.containers.push({id,p,y,kind,name,room:roomId,...info})}
   }
   planRoom(tile,room,room,{p,out,u:s.v,wall:s.wall})
   room.walls.forEach((wall,i)=>{wall.holes=s.windows[level]?.[i]||[]})
   return room
 }
-export function roomBatch(room){
+export function roomBatch(room,empty=false){
   const m=new Batch(room.center),r=random(room.salt)
   if(room.stairs)stairMesh(m,room)
   const style=interiorStyle(room)
@@ -358,7 +363,7 @@ export function roomBatch(room){
     m.flat(light,room.u,y+.014,2.21,2.97,style.ink,T.plaid,3,4)
   }
   for(const f of room.fittings)fitting(m,f,y,r,style,room.store||room.hall==='gallery')
-  dressFurniture(m,room,style)
+  dressFurniture(m,room,style,empty)
   if(room.satchel)m.box(room.satchel,y+.025,.38,.28,.26,0x716245,T.cloth,room.u)
   // A small spill of papers by the entrance hints at a hurried exit.
   const papers=random(hash('papers',room.salt))

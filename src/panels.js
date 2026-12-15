@@ -1,3 +1,5 @@
+import {findsPanel,album,alarmPanel} from './journal-panel.js'
+import {counterPanel} from './trade-panel.js'
 import {remoteSignal} from './relay.js'
 import {inventory} from './inventory.js'
 import {stamp} from './inventory-art.js'
@@ -5,7 +7,8 @@ import {conversation,crewTab} from './contact.js'
 import {profile} from './company.js'
 import {icon,button,esc} from './icons.js'
 import {$,square} from './hud.js'
-import {items,recipes,skills,weight,canMake,level} from './items.js'
+import {items,skills,weight,level} from './items.js'
+import {renderCraft} from './recipe-panel.js'
 import {pad2,readableDistance,clamp,dist} from './geo.js'
 import {canTravel} from './transit.js'
 import {FieldMap} from './map.js'
@@ -26,7 +29,7 @@ const close=button('close','Back','back')
 const displayBag=(bag,code)=>Object.keys(bag).filter(k=>items[k]).map(k=>
   `<button class="item" data-do="${code}:${k}">${stamp(k)}<span>${esc(items[k].name)}</span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>`).join('')||'<p class="note">Empty</p>'
 const guideEntries=[
- ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Sprint','Shift'],['Crouch','C'],['Jump, vault or climb a vehicle','Space'],['Interact / enter car','E'],
+ ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Field glasses if carried','Shift B'],['Zoom / mark / lower','Scroll / E / X'],['Sprint','Shift'],['Crouch','C'],['Jump, vault or climb a vehicle','Space'],['Interact / enter car','E'],
  ['Attack','Click / T'],['Chain strikes','Tap or hold T'],['Shove','Shift + click / Middle'],['Guard / focus','Right mouse / Y'],['Dodge while guarding','Direction + Space'],['Dodge','Double-tap direction'],['Hands / last item','X'],['Courier / Warden / Grouse','6 / 7 / 8'],['Kestrel / Falcon','9 / 0'],['Comet / Sword','− / ='],['Throw grenade','G'],['Change shoulder','V'],['Torch / headlights','F'],['Call out / horn','Q'],['Vehicle boot','O'],
  ['First person on / off','Tap right mouse / Y'],['Shoulder aim','Hold right mouse / Y'],['Reload','R'],['Use lure','4 / Shift G'],['Bandage','Shift + R / 3'],['Quick use','1 – 5'],['Vicinity and inventory','Tab / I'],['Craft / build','B'],['Journal','J'],
  ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Noclip / land','U'],['Fly up / down','Space / C'],['Fly fast / slow','Shift / Z'],['Flight speed','Scroll or + / −'],['Level flight','R'],['Return to takeoff','Home'],['Copy flight link','V'],['Toggle HUD','H'],['Show FPS','P'],['Accelerate / steer','W / A D in car'],['Brake then reverse','S in car'],['Handbrake / slide','Space in car'],['Creep','Hold Z in car'],['Look back','Hold C in car']
@@ -44,26 +47,11 @@ export function settingsContent(s){
     row('Menus and inventory',range('interface',0,1,.01,s.interface))+
     row('Music level',range('score',0,1,.01,s.score))+'</details>'
 }
-function renderCraft(app,g){
-  const groups=['All','Available','Camp','Equipment','Care','Cooking','Supplies']
-  const group=app.group||'All'
-  const valid=r=>canMake(g.bag,r)&&(!r.fire||g.atFire)
-  const list=recipes.filter(r=>group==='All'||group==='Available'&&valid(r)||group==='Cooking'&&r.fire||items[r.id].group===group).sort((a,b)=>Number(valid(b))-Number(valid(a)))
-  const selected=list.find(r=>r.id===app.selected)||list[0],it=items[selected?.id]
-  const left=list.map(r=>{
-    const i=items[r.id]
-    return `<button class="item ${r===selected?'chosen':''}" data-do="select:${r.id}">${stamp(i.id,i.icon)}<span>${i.name}</span>${valid(r)?icon('check',16):''}</button>`
-  }).join('')
-  const info=it?`<div class="itemInfo">${stamp(it.id,it.icon)}<h3>${it.name} ${selected.n>1?'× '+selected.n:''}</h3>
-    <p class="note">${esc(it.note)}</p>
-    ${Object.entries(selected.cost).map(([k,n])=>row(items[k].name,`<span class="tiny ${(g.bag[k]||0)>=n?'orange':'muted'}">${g.bag[k]||0} / ${n}</span>`)).join('')}
-    ${selected.fire?row('Lit campfire',icon(g.atFire?'check':'x')):''}
-    ${actions(button('make:'+it.id,'Make','craft','primary'),it.place&&g.bag[it.id]?button('use:'+it.id,'Place','camp'):'')}
-    </div>`:''
-  return groupTabs(group,groups)+`<div class="columns"><section class="list">${left||'Nothing available yet.'}</section>${info}</div>`+actions(button('pack','Backpack','pack'))
-}
 function journal(app,g){
   const obj=g.objective(),group=app.group||'Condition'
+  const tabs=groupTabs(group,['Condition','Skills',...(g.partner?['Crew']:[]),'Finds','Album','Log','Statistics'])
+  if(group==='Finds')return tabs+findsPanel(g,app.data)
+  if(group==='Album')return tabs+album(g,app.selected)
   let html
   if(group==='Condition'){
     const stats=['health','stamina','food','water','energy','warmth','mood','bleed','infection','illness','pain']
@@ -74,11 +62,11 @@ function journal(app,g){
   }).join('')+'</div>'
   else if(group==='Crew'&&g.partner)html=crewTab(g)
   else if(group==='Log')html='<div class="list">'+[...g.records].reverse().map(e=>`<p><small class="orange">Day ${e.day} / ${esc(e.time)}</small> &nbsp; ${esc(e.text)}</p>`).join('')+'</div>'
-  else html=Object.entries({Infected:g.stats.kills,Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+esc(b)+'</span>')).join('')
+  else html=Object.entries({Infected:g.stats.kills,Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,'Exchanges':g.stats.traded||0,'Different recipes made':Object.keys(g.prepared||{}).length,'Parcels found':g.finds.filter(n=>n.found).length,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+esc(b)+'</span>')).join('')
   const remote=remoteSignal(g)
   const note=remote?(remote.p?'Your current signal is '+readableDistance(dist(g.p,remote.p))+' away. ':'')+
     (remote.retune?'A local signal replaces the old destination. You keep your supplies.':'The relay is already online. Open the atlas to return to it.'):obj.hint
-  return groupTabs(group,['Condition','Skills',...(g.partner?['Crew']:[]),'Log','Statistics'])+html+hr+
+  return tabs+html+hr+
     `<h3>${esc(obj.title)}</h3><p>${esc(note)}</p>`+
     actions(remote?.p?button('findRelay','Locate signal','map'):button('map','Map','map'),
       remote?.retune?button('retune','Tune local relay','radio','primary'):button('pack','Backpack','pack'))
@@ -160,21 +148,25 @@ export function panel(app){
       const car=f.vehicle&&g.vehicles[f.vehicle]
       const storage=f.capacity?(car?'Boot':'Pack')+' · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
       const action=(id,label,ico,amount)=>{
+        if(id==='wrench')return g.bag.wrench&&amount<65?
+          '<button class="button" data-do="service:wrench" '+(g.bag.scrap||a.scrap?'':'disabled')+'>'+icon('craft')+'<span>'+(g.bag.scrap||a.scrap?'Patch +'+Math.min(14,Math.ceil(65-amount))+'% · 1 scrap':'Needs 1 scrap')+'</span></button>':''
         const enough=g.bag[id]||a[id]
         const info=id==='service'?'Requires a repair kit':'Requires a fuel can'
         return `<button type="button" class="button" data-do="service:${id}" ${!enough||amount>=99.5?'disabled':''}>${icon(ico)}<span>${amount>=99.5?(id==='fuel'?'Tank full':'Good condition'):enough?label:info}</span></button>`
       }
       if(car)tag='Vehicle  /  '+Math.round(car.fuel)+'% fuel   ·   '+Math.round(car.hp)+'% condition'
-      body=(car?`<div class="vehicleService">${action('fuel','Refuel +44%','fuel',car.fuel)}${action('service','Repair +45%','craft',car.hp)}</div>`:'')+
+      body=(car?`<div class="vehicleService">${action('fuel','Refuel +44%','fuel',car.fuel)}${action('service','Repair +45%','craft',car.hp)}${action('wrench','','',car.hp)}</div>`:'')+
         `<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}<div class="list">${displayBag(a,'take')}</div></section>
         ${f.storage?'<section><h3>Backpack · '+g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg</h3><div class="list">'+displayBag(g.bag,'stow')+'</div></section>':''}</div>`+
         (f.storage?'<p class="note">Select an item to move one between storage and your backpack.</p>':'')+
-        actions(close,button('all','Take all','pack','primary','<kbd>F</kbd>'))
+        actions(close,f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary','<kbd>F</kbd>'))
       break
     }
     case 'pack':return inventory(app)
     case 'craft':title='Crafting';body=renderCraft(app,g);size='wide';break
-    case 'journal':title='Survivor journal';body=journal(app,g);size='medium';break
+    case 'exchange':title='Neighbourhood exchange';body=counterPanel(g);size='wide exchange';break
+    case 'alarm':title='Pocket watch';body=alarmPanel(g);break
+    case 'journal':title='Survivor journal';body=journal(app,g);size=['Finds','Album'].includes(app.group)?'wide':'medium';break
     case 'departures':{
       const {fixture,kind,ref,trips,selected,error}=app.data
       title=app.data.name||fixture.ref||fixture.service

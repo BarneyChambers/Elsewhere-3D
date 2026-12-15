@@ -9,12 +9,12 @@ const spines=[0x72806e,0xaf884b,0x783632,0x67747b,0x354f52,0x744e34,0x695840]
 // of matching packets, gaps and a few remaining singles at closer range.
 function stock(scene,row,library,bulk){
   if(library||scene==='books'||scene==='school')return 'books'
-  if(bulk||['hardware','electronics','auto'].includes(scene))return row%2?'hardware':'parcel'
-  if(['office','civic','bank','transit'].includes(scene))return row===0?'parcel':'records'
-  if(scene==='medical')return row%2?'cartons':'pharmacy'
-  if(['clothes','salon','hotel'].includes(scene))return row%2?'linen':'cartons'
-  if(['florist','garden','farm'].includes(scene))return row%2?'pottery':'parcel'
-  if(['coffee','pub','bakery','grocery','restaurant','butcher'].includes(scene))return row%2?'cartons':'preserves'
+  if(bulk||['hardware','electronics','auto','clocks','lateShow'].includes(scene))return row%2?'hardware':'parcel'
+  if(['office','civic','bank','transit','painter','birdwatch'].includes(scene))return row===0?'parcel':'records'
+  if(scene==='medical'||scene==='medic')return row%2?'cartons':'pharmacy'
+  if(['clothes','salon','hotel','sewingRoom','departure'].includes(scene))return row%2?'linen':'cartons'
+  if(['florist','garden','farm','seedlings'].includes(scene))return row%2?'pottery':'parcel'
+  if(['coffee','pub','bakery','grocery','restaurant','butcher','bottling','pieDay'].includes(scene))return row%2?'cartons':'preserves'
   if(row===0)return 'parcel'
   if(row===2||scene==='letters')return 'books'
   return row===1?'preserves':'cartons'
@@ -37,6 +37,24 @@ export function shelves(m,f,y,style,r,timber){
       tag(0,d*.5+.002,h-.06,w-.114,.041,style.ink)
       for(const x of [-.643,.227,.582])tag(x,d*.5+.004,h-.056,.123,.033,paper)
     }
+  }
+  if(f.counter){
+    // A red enamel exchange plate, brass scales and a coin return drawer.
+    const z=d*.5+.016,h=1.253,gold=0xf1bb55,bg=0x962f23
+    box(0,z,h-.162,.623,.562,.055,0x2a3336,T.metal)
+    tag(0,z+.032,h-.04,.574,.414,gold)
+    tag(0,z+.034,h-.026,.547,.386,bg)
+    tag(0,z+.036,h,.265,.023,gold)
+    tag(0,z+.038,h,.026,.318,paper)
+    tag(0,z+.04,h+.243,.378,.022,gold)
+    for(const side of [-1,1]){
+      tag(side*.163,z+.042,h+.103,.012,.143,paper)
+      for(let i=0;i<4;i++)tag(side*.163,z+.042,h+.042+i*.017,.059+i*.032,.018,gold)
+      tag(side*.236,z+.038,h+.292,.018,.018,paper)
+    }
+    box(0,z+.042,h-.143,.534,.082,.092,steel,T.metal)
+    tag(-.127,z+.091,h-.124,.18,.028,0x101414)
+    tag(.137,z+.091,h-.12,.092,.032,gold)
   }
   for(const [row,base] of levels.entries()){
     const kind=stock(style.scene,row,library,bulk)

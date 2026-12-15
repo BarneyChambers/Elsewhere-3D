@@ -118,7 +118,11 @@ export function drawHud(g,view,settings,metrics){
   const rate=g.mode==='explore'?g.climateControl?.rate:undefined
   const speed=rate===0?'Frozen':rate>1?rate+'×':''
   update('time',`${speed?'<span class="rateBadge">'+speed+'</span>':''}${icon(g.dark&&g.weather==='Clear'?'energy':g.weather.toLowerCase(),18)}${g.date}<div class="tiny">Day ${pad2(g.day)}  /  ${esc(g.weather)} · ${Math.round(g.degrees)}°C</div>`)
-  if(g.flight){
+  if(g.glasses){
+    for(const id of ['needs','context','directions','prompts','hints'])update(id,'')
+    update('hotbar','<div class="action"><kbd>Scroll</kbd> Zoom &nbsp; <kbd>E</kbd> Mark &nbsp; <kbd>X</kbd> Lower</div>')
+    $('reticle').className='hide'
+  }else if(g.flight){
     update('needs','');update('context','');update('directions','');update('prompts','')
     update('hotbar','<div class="action"><kbd>Space</kbd> Up &nbsp; <kbd>C</kbd> Down &nbsp; <kbd>Shift</kbd> Fast &nbsp; <kbd>Z</kbd> Slow &nbsp; <kbd>U</kbd> Land</div>')
     $('reticle').className=''
@@ -160,17 +164,18 @@ export function drawHud(g,view,settings,metrics){
   else if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
   else if(obj.p)mark(obj.p,g.space.height(obj.p)+(obj.p===g.mission?.tower?5:2.22),'','signal',true)
   if(g.lure&&g.lure.until>g.time)mark(g.lure.p,g.space.height(g.lure.p)+1.1,'','sound')
-  if(!g.flight&&!g.driving&&!g.firstPerson)for(const car of Object.values(g.vehicles)){
+  if(!g.flight&&!g.glasses&&!g.driving&&!g.firstPerson)for(const car of Object.values(g.vehicles)){
     const d=dist(g.p,car.p)
     if(d>3.3&&d<(g.focus?44:15)&&g.space.cast(g.p,g.y+1.42,car.p,car.y+1.74,.03,car.id)>.98)
       mark(car.p,car.y+2.17,'waypoint','car')
   }
-  if(!g.flight&&!g.driving&&!g.firstPerson)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
+  if(!g.flight&&!g.glasses&&!g.driving&&!g.firstPerson)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
     if(f.room&&g.room?.id!==f.room||g.cache[f.id]&&!Object.keys(g.cache[f.id]).length)continue
     const v=view.project(f.p,f.y+.19)
     if(v&&v.x>.02&&v.x<.98&&v.y>.1&&v.y<.87&&g.space.cast(g.p,g.y+1.25,f.p,f.y+.32,.025)>1-.59/v.d)
       markers+=`<i class="spark" style="left:${v.x*100}%;top:${v.y*100}%"></i>`
   }
+  if(g.glasses)markers+='<div class="fieldGlass"><i></i><span>'+g.glasses+'× &nbsp; / &nbsp; '+((Math.round(g.camYaw*180/Math.PI)%360+360)%360)+'°</span></div>'
   update('markers',markers)
   update('messages',g.messages.filter(m=>m.until>g.time).map(m=>'<span>'+esc(m.text)+'</span>').join(''))
   update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${['Low','Balanced','High'][view.quality]}`:'')

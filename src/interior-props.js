@@ -1,4 +1,5 @@
 import {add,at,basis,normal,random,hash,scale,TAU} from './geo.js'
+import {householdFinds,household} from './households.js'
 import {T} from './mesh.js'
 import {surfaces} from './furnishings.js'
 
@@ -15,7 +16,7 @@ function disc(m,center,r,c,t,n,u,v,normal){
 }
 const north=[0,0,-1],west=[-1,0,0],up=[0,1,0]
 // The small props share the same local coordinates as their supporting
-// surface, including its rotation. Nothing here enters the simulation.
+// surface, including its rotation. Use the same frame for pickup tests.
 function surface(m,f,y,r){
   let {u,p:origin}=f
   if(r){
@@ -26,6 +27,7 @@ function surface(m,f,y,r){
   const p=basis(origin,u),v=normal(u)
   const axis=a=>a?add([u[0]*Math.cos(a),u[1]*Math.cos(a)],v,Math.sin(a)):u
   return {
+    point:p,
     box:(x,z,b,w,h,d,c,t,a)=>m.box(p(x,z),y+b,w,h,d,c,t,axis(a)),
     flat:(x,z,b,w,d,c,t,a)=>m.flat(p(x,z),axis(a),y+b,w,d,c,t),
     face:(x,z,b,w,h,c,t)=>m.panel(p(x,z),u,y+b,w,h,c,t),
@@ -73,7 +75,7 @@ function correspondence(s,x,z,c){
   s.flat(x+.142,z+.111,.025,.019,.113,red)
   s.rod(x-.114,z+.067,.031,x+.025,z-.113,.031,.007,brass)
 }
-function travel(s,x,z,c){
+function travel(s,x,z,c,empty){
   // A folded road map and a leather-bodied camera.
   s.flat(x,z,.003,.586,.379,0xd7c29b,T.cloth)
   for(let i=-1;i<=1;i++)s.flat(x+i*.143,z,.005,.005,.379,0x937256)
@@ -85,6 +87,7 @@ function travel(s,x,z,c){
     s.flat(x+(a+d)/2,z+(b+e)/2,.009,Math.hypot(d-a,e-b),.01,red,T.solid,Math.atan2(e-b,d-a))
     s.pole(x+d,z+e,.009,.004,.014,red,T.solid,6)
   }
+  if(empty)return
   const cx=x+.362,cz=z-.079
   s.box(cx,cz,0,.224,.118,.11,dark,T.cloth)
   s.box(cx,cz,.104,.228,.026,.113,steel,T.metal)
@@ -207,7 +210,7 @@ function breakfast(s,x,z,ink){
   placeSetting(s,x,z,ink)
   mug(s,x+.292,z-.077,cream)
 }
-function market(s,scene,c,r){
+function market(s,scene,c,r,empty){
   // Old enamel weighing scales with a brass bezel and shallow steel pan.
   s.box(.317,.021,0,.348,.049,.249,dark,T.metal)
   s.box(.317,.021,.049,.279,.24,.167,c,T.metal)
@@ -218,6 +221,7 @@ function market(s,scene,c,r){
   s.pole(.317,.021,.289,.053,.129,steel,T.metal,12,.189)
   s.pole(.317,.021,.341,.003,.174,0x626f6c,T.metal,12)
   if(scene==='butcher'){
+    if(empty)return
     for(let i=0;i<2;i++){
       const x=-.345+i*.072
       s.box(x,0,.113*i,.318,.113,.21,paper,T.cloth)
@@ -228,6 +232,7 @@ function market(s,scene,c,r){
   }
   if(scene==='bakery'){
     s.box(-.322,.009,0,.553,.022,.369,steel,T.metal)
+    if(empty)return
     for(let j=0;j<3;j++){
       const z=(j-1)*.112
       s.rod(-.544,z,.076,-.09,z,.076,.054,0xb87535,T.slab,8,true)
@@ -241,7 +246,7 @@ function market(s,scene,c,r){
     s.box(-.309,sign*.157,.031+i*.067,.526,.057,.021,0xa68558,T.wood)
     s.box(-.309+sign*.25,0,.031+i*.067,.021,.057,.304,0x997543,T.wood)
   }
-  for(let j=0;j<2;j++)for(let i=0;i<4;i++)if(r()<.78){
+  for(let j=0;j<2;j++)for(let i=0;i<4;i++)if(!empty&&(r()<.78||j===1&&i===2)){
     const x=-.483+i*.117,z=-.063+j*.121,tint=r.pick([0xa53d2b,0xbb752d,0x82914a])
     s.pole(x,z,.037,.073,.041,tint,T.slab,7,.058)
     s.pole(x,z,.11,.054,.058,tint,T.slab,7,.03)
@@ -249,7 +254,7 @@ function market(s,scene,c,r){
   s.face(-.216,.171,.064,.129,.085,paper,T.cloth)
   s.face(-.216,.175,.11,.079,.011,c)
 }
-function lastOrders(s,c,r){
+function lastOrders(s,c,r,empty){
   for(let i=0;i<2;i++){
     const x=i?.317:-.277,z=r(-.094,.089)
     s.flat(x,z,.002,.162,.162,c,T.cloth,r(-.22,.22))
@@ -257,36 +262,38 @@ function lastOrders(s,c,r){
     s.pole(x,z,.164,.023,.063,i?0x574536:cream,T.slab,9)
     s.pole(x,z,.187,.003,.056,i?dark:paper,T.solid,9)
   }
+  if(empty)return
   s.pole(.044,-.116,0,.196,.054,0x38432d,T.glass)
   s.pole(.044,-.116,.196,.052,.054,0x38432d,T.glass,8,.023)
   s.pole(.044,-.116,.248,.087,.023,0x38432d,T.glass)
   s.face(.044,-.06,.046,.078,.094,paper,T.cloth)
   s.face(.044,-.058,.062,.042,.052,c)
 }
-function firstTable(s,style,r){
+function firstTable(s,style,r,empty){
+  if(household(s,style,r,empty))return
   const {scene,ink,spot}=style
-  if(scene==='grocery'||scene==='bakery'||scene==='butcher')market(s,scene,ink,r)
-  else if(scene==='pub')lastOrders(s,ink,r)
+  if(scene==='grocery'||scene==='bakery'||scene==='butcher')market(s,scene,ink,r,empty)
+  else if(scene==='pub')lastOrders(s,ink,r,empty)
   else if(scene==='traveller'||scene==='transit'){
-    travel(s,-.075,.027,ink)
+    travel(s,-.075,.027,ink,empty)
     hardbacks(s,-.588,-.051,ink,r)
   }else if(scene==='radio'||scene==='electronics'){
-    radio(s,.277,-.084,ink)
+    if(!empty)radio(s,.277,-.084,ink)
     s.flat(-.152,.07,.003,.273,.369,paper,T.paper,-.133)
     mug(s,-.408,-.015,spot)
   }else if(scene==='letters'||scene==='books'||scene==='school'){
     hardbacks(s,-.469,-.016,ink,r)
-    correspondence(s,.059,.094,ink)
+    if(!empty)correspondence(s,.059,.094,ink)
     mug(s,.344,-.109,spot)
   }else if(['garden','florist','farm'].includes(scene)){
-    flowers(s,.28,.02,spot,r)
     flowers(s,-.061,-.09,ink,r)
+    if(!empty)flowers(s,.28,.02,spot,r)
     for(let i=0;i<3;i++)s.flat(-.499+i*.105,.108,.004+i*.003,.159,.205,i%2?ink:spot,T.cloth,-.27+i*.16)
   }else if(scene==='medical'){
-    dispensary(s,-.293,0,ink)
+    if(!empty)dispensary(s,-.293,0,ink)
     correspondence(s,.305,.091,ink)
   }else if(['salon','clothes','hotel'].includes(scene)){
-    linens(s,-.284,0,ink)
+    if(!empty)linens(s,-.284,0,ink)
     if(scene==='salon'){
       s.pole(.29,0,0,.02,.136,steel,T.metal)
       s.pole(.29,-.042,.021,.269,.019,steel,T.metal)
@@ -295,18 +302,39 @@ function firstTable(s,style,r){
       s.badge(.29,-.031,.329,.187,brass,T.metal,15)
       s.badge(.29,.016,.329,.169,0x91a39f,T.glass,15)
     }else linens(s,.262,.023,spot)
-  }else if(['hardware','auto'].includes(scene))workbench(s,scene,ink,r)
+  }else if(['hardware','auto'].includes(scene)){
+    workbench(s,scene,ink,r)
+    if(!empty){
+      s.box(-.31,.26,.003,.306,.023,.038,steel,T.metal)
+      s.box(-.31,.26,.025,.139,.004,.021,dark,T.metal)
+      for(const x of [-.454,-.166]){
+        s.pole(x,.26,.002,.027,.051,steel,T.metal,8)
+        s.pole(x,.26,.029,.004,.032,0x332921,T.solid,6)
+      }
+    }
+  }
   else if(['office','bank','civic'].includes(scene)){
     hardbacks(s,.368,-.048,ink,r)
-    correspondence(s,-.169,.069,ink)
+    if(!empty)correspondence(s,-.169,.069,ink)
   }else if(scene==='gift'){
     for(const x of [-.251,.192]){
+      if(empty&&x<0)continue
       s.box(x,0,0,.316,.218,.296,x>0?ink:spot,T.cloth)
       s.box(x,0,0,.047,.221,.3,brass,T.cloth)
       s.box(x,0,.22,.315,.004,.044,brass,T.cloth)
     }
   }else{
-    breakfast(s,-.273,.088,ink)
+    placeSetting(s,-.273,.088,ink)
+    if(!empty||scene!=='coffee')mug(s,.019,.011,scene==='coffee'?red:cream)
+    if(!empty&&(scene==='restaurant'||scene==='meal')){
+      s.box(-.308,.088,.033,.155,.026,.15,0xbb773b,T.slab,-.13)
+      s.box(-.308,.088,.059,.142,.012,.143,0xf7b539,T.slab,-.21)
+      if(scene==='restaurant'){
+        s.box(-.308,.088,.071,.156,.015,.145,0x65804a,T.slab,.09)
+        s.box(-.308,.088,.086,.146,.016,.131,red,T.slab,-.13)
+        s.box(-.308,.088,.102,.155,.026,.15,0xcf944b,T.slab,-.13)
+      }
+    }
     if(!style.sparse)placeSetting(s,.376,-.143,spot)
   }
 }
@@ -315,11 +343,38 @@ function firstTable(s,style,r){
 // supermarket scale, where dozens of identical setups quickly give it away.
 const tops={cabinet:surfaces.cabinet,dining:surfaces.dining,files:surfaces.files,till:surfaces.till,
   counter:surfaces.counter,kitchen:0,bed:0,fridge:0,bench:.805,table:.805,desk:.805}
-export function dressFurniture(m,room,style){
-  const {scene,ink,spot}=style
+// Index the same object we draw. Offsets are in the table's local frame.
+// Books, papers, mugs and scales around it stay after the player takes it.
+const finds={
+  ...householdFinds,
+  grocery:['apple','Orchard apples',-.31,0],bakery:['bread','Fresh bread',-.32,0],butcher:['steak','Wrapped steak',-.35,0],
+  pub:['juice','Fruit juice',.044,-.116],traveller:['camera','Rangefinder camera',.287,-.052],
+  transit:['camera','Rangefinder camera',.287,-.052],radio:['radio','Radio',.277,-.084],electronics:['radio','Radio',.277,-.084],
+  letters:['letter','Sealed letter',.059,.094],books:['diary','Pocket diary',.059,.094],school:['postcard','Picture postcard',.059,.094],
+  garden:['bouquet','Cornflowers',.28,.02],florist:['bouquet','Cornflowers',.28,.02],farm:['bouquet','Cornflowers',.28,.02],
+  medical:['firstbox','Clinic tin',-.293,0],salon:['cloth','Folded cloth',-.28,0],clothes:['scarf','Wool scarf',-.28,0],
+  hotel:['cloth','Folded cloth',-.28,0],hardware:['wrench','Workshop wrench',-.31,.26],auto:['wrench','Workshop wrench',-.31,.26],
+  office:['letter','Sealed letter',-.169,.069],bank:['diary','Pocket diary',-.169,.069],civic:['ticket','Old railway tickets',-.169,.069],
+  gift:['perfume','Wrapped perfume',-.251,0],meal:['toast','Cheese on toast',-.308,.088],coffee:['latte','Milky coffee',.019,.011],
+  restaurant:['sandwich','Garden sandwich',-.308,.088]
+}
+function focusTable(room){
   const eligible=room.fittings.filter(f=>f.type==='table'||f.type==='bench'||f.type==='dining')
-  const choose=random(hash('worktop',room.salt))
-  const focus=choose.pick(eligible)
+  return random(hash('worktop',room.salt)).pick(eligible)
+}
+export function placeFind(tile,room,place){
+  room.display=null
+  const f=focusTable(room)
+  if(!f||!finds[place])return
+  const [item,name,x,z]=finds[place],id=room.id+'/display'
+  const r=random(hash('details/'+room.fittings.indexOf(f),room.salt))
+  const {point}=surface(null,f,0,r)
+  tile.loot(id,point(x,z),room.y+tops[f.type]+.066,'display',name,room.id,{place,fitting:f.type,pickup:item})
+  room.display={id,item}
+}
+export function dressFurniture(m,room,style,empty=false){
+  const {scene,ink,spot}=style
+  const focus=focusTable(room)
   let others=0
   for(const [i,f] of room.fittings.entries()){
     const {type}=f,base=tops[type]
@@ -351,7 +406,7 @@ export function dressFurniture(m,room,style){
       else hardbacks(s,-.57,-.067,ink,r)
       if(r()<.65)mug(s,.674,.093,spot)
     }else if(type==='bench'||type==='table'||type==='dining'){
-      if(f===focus)firstTable(s,style,r)
+      if(f===focus)firstTable(s,style,r,empty)
       else if(others++<6&&r()>(style.sparse?.65:.29)){
         if(scene==='hardware'||scene==='auto')workbench(s,scene,spot,r)
         else if(scene==='medical')dispensary(s,-.18,0,ink)

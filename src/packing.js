@@ -4,9 +4,10 @@ import {rack} from './field-kit.js'
 // Inventory owns quantities only once. Worn pieces and both shoulder
 // positions reserve one copy, and every other stack occupies a grid cell.
 export const pockets=12
-export const clothing=['body','legs','back','hands','feet']
+export const clothing=['body','legs','back','hands','feet','neck']
 export const shoulder=['warden','grouse']
 const stacks={
+  coins:99,ticket:12,diary:6,postcard:24,letter:24,apple:6,pear:6,tomato:6,mushroom:8,coffee:6,lemon:6,sugar:8,
   ammo:200,grenade:5,sword:1,bandage:6,wrap:8,lure:6,matches:6,water:3,dirty:3,empty:4,seed:16,berries:8,herbs:8,
   cloth:8,thread:9,scrap:6,wire:8,wood:5,soap:3,cell:5,fuse:5,parts:5,tablets:8,worms:10,rag:4
 }

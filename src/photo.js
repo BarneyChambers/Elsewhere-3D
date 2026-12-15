@@ -1,3 +1,4 @@
+import {keepPrint,printLimit} from './finds.js'
 import {experimentHTML,SkyControls} from './sky-controls.js'
 import {clamp,dist,middle,heading,sub} from './geo.js'
 import {$} from './hud.js'
@@ -27,6 +28,7 @@ export class Photo{
       <div class="photoFocus">${frames.length>1?'<select aria-label="Frame" id="photoFrame">'+options+'</select>':''}${slider('Depth blur','blur',0,100,1)}</div>
       <div class="photoTools">${slider('Lens','fov',27,89,1)}${slider('Distance','distance',1.1,13,.1)}${slider('Height','lift',.24,3.5,.02)}
       <button class="button" id="photoSubject">${icon('run')}<span>Hide survivor</span></button>
+      ${game.bag.camera?'<button class="button" id="print">'+icon('camera')+'<span>Keep print</span></button>':''}
       <button class="button" id="photoReset">Reset</button>
       <a id="photoDownload" class="button primary" download="Elsewhere-3D-${esc(game.seed.replace(/[^a-z0-9_-]/gi,'_'))}-${Math.round(game.time*1000)}.jpg">${icon('load')} Save photo</a>
       <button class="square" aria-label="Leave photo mode" data-do="close">${icon('x')}</button></div>`
@@ -37,6 +39,10 @@ export class Photo{
     if($('photoFrame'))$('photoFrame').onchange=e=>this.frame(e.target.value)
     for(const key of this.controls)$('photo-'+key).oninput=e=>{this[key]=+e.target.value;this.change()}
     $('photoSubject').onclick=()=>{this.hide=!this.hide;this.update()}
+    if($('print')){
+      $('print').onclick=()=>this.print()
+      this.printState()
+    }
     $('photoReset').onclick=()=>{this.sky.reset();this.reset()}
     let drag
     el.onpointerdown=e=>{
@@ -102,7 +108,28 @@ export class Photo{
       this.change()
     }
   }
+  printState(kept=false){
+    const b=$('print')
+    if(!b)return
+    const n=this.game.prints.length
+    b.disabled=kept||n>=printLimit
+    b.querySelector('span').textContent=kept?'Saved · J / Album':n>=printLimit?'Album full':'Keep print · '+n+'/'+printLimit
+  }
+  print(){
+    // Read the game frame during the same WebGL draw, before the swap.
+    const canvas=document.createElement('canvas'),source=this.view.canvas
+    this.view.draw(this.scene,0)
+    const k=Math.min(360/source.width,216/source.height)
+    canvas.width=Math.max(1,Math.round(source.width*k));canvas.height=Math.max(1,Math.round(source.height*k))
+    const ctx=canvas.getContext('2d')
+    ctx.imageSmoothingQuality='high';ctx.drawImage(source,0,0,canvas.width,canvas.height)
+    let jpeg=canvas.toDataURL('image/jpeg',.78)
+    if(jpeg.length>28000)jpeg=canvas.toDataURL('image/jpeg',.48)
+    if(keepPrint(this.game,jpeg,this.scene))this.printState(true)
+    else $('print').querySelector('span').textContent='Could not save'
+  }
   change(){
+    this.printState()
     this.dirty=true
     this.ticket++
     const link=$('photoDownload')

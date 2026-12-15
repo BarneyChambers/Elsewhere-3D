@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {T,Batch} from './mesh.js'
 import {inWell,stairCamera} from './stairs.js'
+import {opticFov,eyeHeight} from './optics.js'
 import {roomBatch} from './interior.js'
 import {geometry} from './actors.js'
 import {FieldProps} from './field-props.js'
@@ -358,10 +359,12 @@ export class View {
     const show=room=>{
       if(!room?.fittings)return
       let t=near.get(room)
-      if(!t){
-        const mesh=visibleMesh(geometry(roomBatch(room)),this.mat,true)
+      const display=room.display,bag=display&&g.cache[display.id],empty=!!bag&&!bag[display.item]&&!bag.spoiled
+      if(!t||t.empty!==empty){
+        if(t){t.mesh.removeFromParent();t.mesh.geometry.dispose()}
+        const mesh=visibleMesh(geometry(roomBatch(room,empty)),this.mat,true)
         this.scene.add(mesh)
-        near.set(room,t={mesh,seen:g.time})
+        near.set(room,t={mesh,empty,seen:g.time})
       }
       t.seen=g.time
     }
@@ -464,7 +467,7 @@ export class View {
       if(n<10&&show)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
     }
     this.fleet.sync(this,g)
-    if(g.flight)this.player.root.visible=false
+    if(g.flight||g.glasses)this.player.root.visible=false
     else body(this.player,g,g.y,!g.talking&&!g.photo?.hide&&!g.driving&&!g.board&&this.camDistance>.76)
     if(this.friend){
       const a=g.partner
@@ -511,19 +514,19 @@ export class View {
     }
   }
   camera(g,dt){
-    if(g.flight){
-      const cam=this.cam
+    if(g.flight||g.glasses){
+      const cam=this.cam,height=g.flight?g.flight.y:eyeHeight(g)
       this.eyeBlend=0
       this.lastHeight=undefined;this.pressure=this.screen.focus.value=0
       this.screen.portraitLens.value.set(4,0)
       this.camDistance=3.38
-      this.pos(g.p,g.flight.y,cam.position)
+      this.pos(g.p,height,cam.position)
       cam.rotation.set(-g.pitch,-g.camYaw,0,'YXZ')
-      cam.fov=g.photo?g.photo.fov:g.flight.fov??this.settings.fov+10
+      cam.fov=g.photo?g.photo.fov:g.glasses?opticFov(this.settings.fov,g.glasses):g.flight.fov??this.settings.fov+10
       cam.updateProjectionMatrix();cam.updateMatrixWorld()
       this.uniforms.lampOrigin.value.copy(cam.position)
       const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
-      g.aim={p:g.p,y:g.flight.y,axis:axis.toArray(),fov:cam.fov}
+      g.aim={p:g.p,y:height,axis:axis.toArray(),fov:cam.fov}
       this.uniforms.lightOn.value=g.torch?1:0
       this.particles.visible=this.uniforms.rain.value-this.uniforms.snow.value>.033
       return

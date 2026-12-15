@@ -52,6 +52,17 @@ An explosion can also hurt the survivor. The game tracks released objects across
 
 Drag between a nearby source, worn gear and pockets. Drag to the bottom of Vicinity to drop an item. Select a stack for details, or right-click to use it. Storage pieces can only come off when the remaining load fits. Older saves retain excess items in an overflow section.
 
+## Shopping and making a home
+
+Walk up to a laid table. A camera beside a road map, a loaf by a set of scales or a tin by a sewing machine can be taken with **E** or from **Tab**. Taking the item leaves the rest of the scene in place. Grocers carry produce, cafés have coffee, florists have seeds and garages have vehicle supplies. Homes have sixteen different sets of interests. Placement and stock follow the seed and the address.
+
+- **Correspondence**. Pick up a diary, postcard, letter or ticket and open **J → Finds**. Where there is an unsearched address nearby, the note includes a map button. Go through that door and search the main shelf for a parcel. The copy stays with you even if you sell the paper. The journal keeps 48 entries and gives priority to unresolved addresses when making room.
+- **Exchange**. Look for red enamel scales on a shop cabinet. Stand beside it and use **Tab → Trade at the counter**, or press **E** to search and trade. Click a row to buy or sell one item. Each cabinet has a cash limit, one item wanted at a premium and six lines of goods. They change at midnight. Right-click coins away from the cabinet to locate exchanges in the surrounding streets.
+- **Kitchen**. Open **B → Cooking**. Cooking at a lit fire allows hot dishes, while sandwiches and lemonade travel well. Select an ingredient in the backpack to see how to use it. Check the effects, portions and spoilage time before filling a pack.
+- **Field kit**. Right-click a compass to remember home, then mark it in **J → Finds**. With field glasses in the pack use **Shift B**, scroll to zoom, **E** to mark what you can see and **X** to lower them. A camera enables **Keep print** in **K** photo mode. Open **J → Album** to revisit up to twelve locations or remove a print. **Save photo** always exports a full-sized picture.
+- **Comfort**. Carry a pocket watch and set an alarm to finish a rest early. Wear a wool scarf with a coat, use perfume or flowers for a lift, or play a cassette. A sewing tin can become twine or go into a scarf. A clinic tin unpacks into two bandages and pain relief.
+- **Breakdowns**. A workshop wrench and one scrap can recover up to 14 points of condition on a stationary vehicle, up to 65%. The wrench stays in the pack. A repair kit can restore the remaining condition.
+
 ## Travelling together
 
 After you answer the broadcast in Survival, look for the person at the address they give you. In Exploration you can meet someone immediately in town. Try [Prince Road in Wrenwall](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3721091.5&y=8773036.3&z=17) as the Hiker. Walk straight ahead for about four seconds and turn slightly right. Press **E** to talk to Vik, give him water and escort him to his pack. Open **J → Crew** to locate him or plan a route. Try the [shorter walk from Green Lane](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3720925.46&y=8773078.94&z=17) for a different destination.

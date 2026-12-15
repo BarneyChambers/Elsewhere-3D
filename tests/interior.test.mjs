@@ -10,7 +10,8 @@ import {furnishingHeight,hangPictures,interiorStyle,pictureSpots} from '../src/i
 import {shelves} from '../src/interior-stock.js'
 import {homeStory,placeKind} from '../src/places.js'
 
-const stories=['meal','garden','letters','traveller','radio']
+const stories=['meal','traveller','letters','garden','radio','medic','birdwatch','sewingRoom',
+  'clocks','cards','lateShow','bottling','pieDay','departure','painter','seedlings']
 const businesses=['cafe','pub','restaurant','greengrocer','bakery','butcher','pharmacy','tailor','beauty','electronics','garage',
   'hardware','office','townhall','library','school','florist','gift','farm','station','hotel','bank']
 function example(business,n=0){
@@ -29,11 +30,13 @@ test('visual dressing is deterministic and leaves all walkable space and interac
   const a=roomBatch(parcel.room),b=roomBatch(structuredClone(parcel.room))
   assert.deepEqual(parcel,saved)
   assert.deepEqual(a,b)
+  assert(parcel.room.display)
+  assert(roomBatch(parcel.room,true).indices.length<a.indices.length)
   assert(a.data.every(Number.isFinite))
   assert(a.indices.every(i=>i<a.data.length/STRIDE))
   assert(a.indices.length/3<8200)
   const identities=new Set()
-  for(let n=0;n<48;n++){
+  for(let n=0;n<192;n++){
     const {room}=example('house',n)
     const style=interiorStyle(room)
     assert.equal(style.scene,homeStory(room))
@@ -95,6 +98,9 @@ test('seeded tabletop scenes stay on the supporting surface including rotated na
       const m=new Batch(f.p)
       dressFurniture(m,room,{scene,ink:0x873b25,spot:0x548888})
       const {indices,data}=m.bake()
+      const empty=new Batch(f.p)
+      dressFurniture(empty,room,{scene,ink:0x873b25,spot:0x548888},true)
+      assert(empty.indices.length<indices.length&&empty.indices.length>0,scene+' loses only the main pickup')
       assert(data.every(Number.isFinite)&&indices.length>0&&indices.length/3<640,scene)
       assert(indices.every(i=>i<m.n))
       for(let j=0;j<data.length;j+=STRIDE){

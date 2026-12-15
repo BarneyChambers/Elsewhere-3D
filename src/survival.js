@@ -1,3 +1,6 @@
+import {sip} from './food-props.js'
+import {useFind,transcribe,includeParcel,markSearched,nextRing} from './finds.js'
+import {addStock} from './local-stock.js'
 import {roomFor,kgLimit,fits,packMass} from './packing.js'
 import {cancelField,reconcileLoads} from './field-state.js'
 import {reserved,inWell} from './stairs.js'
@@ -13,6 +16,7 @@ export class Survival {
     this.illness=0;this.charge=86;this.torch=false;this.rain=0;this.snow=0;this.packSnow=0;this.wet=.84;this.damage=0
     this.equip={};this.skills={};this.order=[];this.perishable={};this.storedExpiry={};this.bag={water:2,beans:1,bandage:2,cloth:2,matches:1,radio:1,lure:1}
     this.stats={kills:0,distance:0,searched:0,crafted:0,built:0,driven:0}
+    this.finds=[];this.prints=[];this.alarm=-1;this.trades={}
     this.records=[];this.notes=0;this.cache={};this.killed={}
     this.structures=[];this.drops=[];this.serial=0;this.crashed={}
     this.messages=[];this.available=true
@@ -62,13 +66,18 @@ export class Survival {
       return false
     }
     const it=items[id]
+    if(it.group==='Finds')return useFind(this,id)
     let consume=true
     if(it.group==='Provisions'){
-      if(this.food===100&&!it.water||this.water===100&&!it.food&&!it.energy){this.message('Already full');return false}
+      if(it.ingredient){this.message('Use recipes to prepare '+it.name);return false}
+      if(!['food','water','warmth','energy','mood'].some(k=>it[k]>0&&this[k]<100)){
+        this.message('Already full');return false
+      }
       this.food=clamp(this.food+(it.food||0),0,100)
       this.water=clamp(this.water+(it.water||0),0,100)
       this.illness=clamp(this.illness+(it.risk||0),0,100)
-      this.sound(it.water>it.food?'drink':'eat');this.gesture={name:'Consume',length:1.53,item:id,drink:it.water>it.food}
+      const drink=sip(id)
+      this.sound(drink?'drink':'eat');this.gesture={name:'Consume',length:1.53,item:id,drink}
     }else if(it.group==='Care'){
       this.health=clamp(this.health+(it.heal||0)*(1+this.skill('care')*.035),0,100)
       this.pain=Math.max(0,this.pain-(it.pain||0));this.infection=Math.max(0,this.infection-(it.infection||0))
@@ -151,6 +160,8 @@ export class Survival {
       this.give(k,-n)
     }
     this.give(r.id,r.n)
+    this.prepared??={}
+    this.prepared[id]=(this.prepared[id]||0)+r.n
     this.stats.crafted++;this.train(r.skill,4);this.sound('craft')
     this.message('Made '+items[id].name+(r.n>1?' × '+r.n:''));this.checkMission();return true
   }
@@ -164,7 +175,7 @@ export class Survival {
     const f={id,p:p.slice(),kind,name:kind==='infected'?'Fallen infected':'Dropped supplies',y:this.space.ground(p,refY)+.12}
     if(this.space.room(p)?.stairs)f.story=this.space.room(p,refY)?.level||0
     if(support)placeCargo(this,f,support)
-    const loot=bag||contents(id,kind,this.seedInt)
+    const loot=bag||addStock(f,contents(id,kind,this.seedInt),this.seedInt)
     if(!Object.keys(loot).length)return
     this.cache[id]=loot;this.drops.push(f)
     for(const k in loot)if(items[k]?.perish)this.storeUntil(id,k,this.clock+items[k].perish)
@@ -203,7 +214,8 @@ export class Survival {
       this.checkStorage(f.id)
       return this.cache[f.id]
     }
-    const bag=contents(f.id,f.kind,this.seedInt,this.skill('forage'))
+    const basic=f.pickup?{}:contents(f.id,f.kind,this.seedInt,this.skill('forage'))
+    const bag=includeParcel(this,f,addStock(f,basic,this.seedInt))
     if(f.id===this.mission?.cache){
       change(bag,'fuse',1);change(bag,'cell',1);bag.warden=1;change(bag,'ammo',28)
       // Collect both essentials first, even with only a couple of slots left.
@@ -216,6 +228,7 @@ export class Survival {
     if(!Object.hasOwn(this.cache,f.id)){
       const bag=this.cache[f.id]=this.peekLoot(f)
       for(const id in bag)if(items[id]?.perish)this.storeUntil(f.id,id,this.clock+items[id].perish)
+      markSearched(this,f)
       this.stats.searched++
       if(['woodland','berry','crops'].includes(f.kind))this.train('forage',2)
       this.checkMission()
@@ -223,6 +236,7 @@ export class Survival {
   }
   openLoot(f){
     this.reveal(f)
+    if(f.pickup&&this.transfer(f,this.cache[f.id].spoiled?'spoiled':f.pickup))return
     if(!f.vehicle)this.sound('pack',null,1,undefined,{container:f.kind})
     this.onPanel('loot',f)
   }
@@ -278,6 +292,7 @@ export class Survival {
     this.checkStorage(f.id)
     this.sound(deposit?'stow':'take',null,1,undefined,{item:id})
     this.message((deposit?'Stowed ':'+ ')+n+' '+items[id].name)
+    if(!deposit)transcribe(this,f,id)
     if(items[id].slot==='gun'&&!deposit&&!this.equip.gun&&!this.equip.blade)this.use(id)
     this.checkMission();return n
   }
@@ -367,7 +382,7 @@ export class Survival {
     if(this.dead||this.health<=0||!Number.isFinite(minutes)||minutes<=0)return 0
     if(this.enemies.some(z=>z.hp>0&&dist2(z.p,this.p)<15**2)){this.message('Too dangerous to rest here');return 0}
     if(this.restWarning){this.message(this.restWarning,5);return 0}
-    const start=this.clock,end=start+minutes
+    const start=this.clock,ring=nextRing(this),end=Math.min(ring,start+minutes)
     // Stop time itself on waking. Weather, food spoilage, fires and growing
     // crops must only advance by the time actually slept.
     do{
@@ -379,9 +394,10 @@ export class Survival {
     this.health=Math.min(100,this.health+slept*.039)
     this.stamina=Math.min(this.staminaLimit,this.stamina+slept*3.4)
     this.pain=Math.max(0,this.pain-slept*.114)
-    const wake=this.restWarning
+    const alarm=this.clock>=ring
+    const wake=this.restWarning||(alarm?'Pocket watch':'')
     const text=wake?'Woke at '+this.date+' · '+wake:'Rested until '+this.date
-    this.message(text,wake?6:3.35);this.sound('sleep')
+    this.message(text,wake?6:3.35);this.sound(alarm?'clock':'sleep')
     if(wake)this.log(text)
     return slept
   }

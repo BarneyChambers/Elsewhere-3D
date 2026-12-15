@@ -218,7 +218,7 @@ export function exposure(g,minutes,running=g.speed>3){
   if(g.swimming)return degrees<5?-.86:-.51
   if(g.driving)return .068
   const coat=g.equip.body==='coat'
-  const heat=(coat?15:g.equip.body?4:0)+(running?3:0)
+  const heat=(coat?15:g.equip.body?4:0)+(g.equip.neck==='scarf'?5:0)+(running?3:0)
   const cold=clamp((10-degrees-heat)/21)
   const chill=coat?0:clamp((Math.hypot(...wind)-5)*.094)*cold*.113
   const damp=coat?0:g.rain*.104+g.snow*.056

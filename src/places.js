@@ -34,5 +34,6 @@ export function placeKind(room){
   return byTag.get(room.business)||fallback[room.type]||(room.store?'grocery':'home')
 }
 
-const stories=['meal','traveller','letters','garden','radio']
+const stories=['meal','traveller','letters','garden','radio','medic','birdwatch','sewingRoom',
+  'clocks','cards','lateShow','bottling','pieDay','departure','painter','seedlings']
 export const homeStory=room=>stories[hash(room.id+'/home',room.salt||0)%stories.length]

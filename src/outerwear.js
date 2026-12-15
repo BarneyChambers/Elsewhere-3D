@@ -103,3 +103,52 @@ export function satchelMesh(name){
   }
   return geometry(b.bake())
 }
+
+// A ribbed wool collar and two folded ends weighted to the torso. The
+// outer edge follows each coat's standing collar in the skinned bind pose.
+const necks={
+  hiker:[1.507,.171,.192,.047,.041,.224],
+  fisherman:[1.472,.166,.204,-.028,.047,.215],
+  'female-mechanic':[1.415,.114,.127,-.031,.026,.123]
+}
+export function scarfMesh(name){
+  const [y,width,depth,z,dip,front]=necks[name],b=new Batch()
+  const dark=0x164343,green=0x236563,teal=0x32817d,gold=0xc3a16a
+  const rings=[[-.069,.846,dark],[-.061,1,dark],[-.039,1.025,green],[-.022,1.036,teal],[-.016,1.04,gold],
+    [-.01,1,green],[-.006,.989,dark],[.004,1.018,green],[.025,.986,teal],[.037,.945,green],[.032,.731,dark]]
+  let prev
+  for(const [lift,amount,col] of rings){
+    const ring=[]
+    for(let j=0;j<28;j++){
+      const a=j*Math.PI/14,side=Math.sin(a),forward=Math.cos(a)
+      const r=amount+.019*Math.sin(4*a+lift*41)
+      ring.push([width*r*side,y+lift-dip*forward+.007*Math.sin(3*a+lift*17),z+r*depth*forward])
+    }
+    if(prev)for(let j=0;j<28;j++){
+      const next=(j+1)%28
+      b.quad(prev[j],prev[next],ring[next],ring[j],col,mat.knit,.12,.23)
+    }
+    prev=ring
+  }
+  for(const side of [1,-1]){
+    let last
+    const drop=side>0?.312:.232
+    for(let i=0;i<=16;i++){
+      const t=i/16,cy=y-.031-dip-t*drop
+      const x=width*(.424+.166*Math.cos(t*4)+side*t*.22)
+      const cz=(z+depth*.93+.013)*(1-t)+front*t+.017*Math.sin(t*9)
+      const points=[]
+      for(let j=-2;j<=2;j++){
+        const col=j/2
+        points.push([x+.045*col,cy+.011*col,cz+.008*Math.cos((col+t)*3)+side*.008])
+      }
+      if(last)for(let k=0;k<4;k++){
+        const c=i===13||i===15?gold:k===0||k===3?green:teal
+        b.quad(points[k],points[k+1],last[k+1],last[k],c,mat.knit,.066,.124)
+      }
+      last=points
+    }
+    for(const p of last)b.beam(p,[p[0]+side*.004,p[1]-.024,p[2]-.002],.0044,green,mat.knit,4)
+  }
+  return geometry(b.bake())
+}

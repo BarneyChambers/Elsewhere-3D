@@ -3,6 +3,9 @@ import {showPackStage} from './pack-stage.js'
 import {handKey,switchGun} from './field-kit.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField} from './field-state.js'
 import {Fitting} from './fitting.js'
+import {alarmSetting,journalPoint} from './finds.js'
+import {zoomGlasses,lookThrough,markView} from './optics.js'
+import {countersNearby,exchange} from './trade.js'
 import {Photo} from './photo.js'
 import {View} from './renderer.js'
 import {Generator} from './files.js'
@@ -332,7 +335,7 @@ class App{
     if(this.loading||this.game?.dead&&id!=='death'&&id!=='error')return
     this.audio.panel(id)
     if(this.game){
-      releaseFocus(this.game)
+      releaseFocus(this.game);this.game.glasses=0
       if(id!=='photo'&&id!=='pause'&&id!=='settings'&&id!=='guide')this.game.reload=null
     }
     this.playing=false;this.release()
@@ -354,7 +357,8 @@ class App{
       $('panel').hidden=true
       this.atlas.show(this.game?.seed||this.seed,data?.p||this.game?.p||this.point||[0,0]).catch(e=>this.error(e));return
     }
-    if(id==='pack')update('messages','')
+    clearTimeout(this.menuNotice)
+    update('messages','')
     if(id==='pause'||this.packChanged){this.save();this.packChanged=false}
     panel(this)
   }
@@ -370,6 +374,7 @@ class App{
   }
   resume(lock=true){
     if(!this.game)return
+    clearTimeout(this.menuNotice)
     if(this.panelId==='pack'||this.panelId==='loot')this.audio.play('packClose')
     else if(['map','atlas','journal','inspect','craft'].includes(this.panelId))this.audio.play('page')
     this.game.talking=false
@@ -398,7 +403,7 @@ class App{
     this.loading=false;$('loading').hidden=true;this.show('error',e.message||String(e))
   }
   async cmd(raw){
-    const [cmd,k]=raw.split(':'),g=this.game
+    const [cmd,k]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
     this.audio.unlock()
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
       this.audio.play(cmd==='close'||cmd==='resume'?'back':'ui')
@@ -443,9 +448,30 @@ class App{
       g.marker=(k==='home'?a.home.p:a.p).slice();g.route=null
       this.show('map')
     }
+    else if(cmd==='counterMap'&&this.panelId==='exchange'){
+      const c=countersNearby(g)[Number(k)]
+      if(c){g.marker=c.p.slice();g.route=null;this.show('map')}
+    }else if((cmd==='buy'||cmd==='sell')&&this.panelId==='exchange'){
+      if(exchange(g,k,cmd==='sell'))this.save()
+      else this.audio.play('deny')
+      panel(this)
+    }
+    else if(cmd==='journalMap'){
+      const p=journalPoint(g,k)
+      if(p){g.marker=p;g.route=null;this.show('map')}
+    }else if(cmd==='discardPrint'&&this.panelId==='journal'&&this.group==='Album'&&k===this.selected){
+      g.prints.splice(Number(k),1);this.selected=null;this.save();panel(this)
+    }else if(cmd==='setAlarm'&&this.panelId==='alarm'){
+      const el=$('alarmTime')
+      if(k!=='off'&&!el.reportValidity())return
+      if(alarmSetting(g,k==='off'?-1:el.valueAsNumber/60000)){this.save();this.show('pack')}
+    }
     else if(cmd==='group'){this.group=k;this.selected=null;panel(this)}
     else if(cmd==='select'){this.selected=k;panel(this)}
-    else if(cmd==='make'){g.craft(k);this.selected=k;panel(this)}
+    else if(cmd==='recipe'){this.group='All';this.selected=k;panel(this)
+      $('panel').querySelector('.item.chosen')?.scrollIntoView({block:'nearest'})
+    }
+    else if(cmd==='make'){if(g.craft(k))this.save();this.selected=k;panel(this)}
     else if(cmd==='use'||cmd==='drop'){
       const result=cmd==='use'?g.use(k):g.drop(k)
       if(result&&g.structures.at(-1)?.type===k)this.resume()
@@ -512,7 +538,12 @@ class App{
         if($('routestatus')){this.map.draw();if(!g.route)update('routestatus','No route · waypoint retained')}
       }catch(e){if($('routestatus'))update('routestatus',esc(e.message))}
     }else this.show(cmd)
-    if(g&&!this.playing&&this.game===g&&g.messages.at(-1)?.until>g.time)update('messages',g.messages.slice(-1).map(x=>'<span>'+esc(x.text)+'</span>').join(''))
+    const last=g?.messages.at(-1)
+    if(g&&!this.playing&&this.game===g&&last!==prior&&last?.until>g.time){
+      clearTimeout(this.menuNotice)
+      update('messages','<span>'+esc(last.text)+'</span>')
+      this.menuNotice=setTimeout(()=>{if(!this.playing)update('messages','')},2350)
+    }
   }
   options(key){
     write(optionKey,this.settings);this.audio.volume()
@@ -608,6 +639,20 @@ class App{
       if(key==='Tab'||key==='Space'||key.startsWith('Arrow'))e.preventDefault()
       this.keys.add(key)
       if(e.repeat)return
+      if(g.glasses){
+        if(key==='KeyE'){markView(g);return}
+        if(key==='Equal'||key==='Minus'){zoomGlasses(g,key==='Equal'?1:-1);return}
+        if(key.startsWith('Arrow')||key==='KeyH'||key==='KeyP'||key==='ShiftLeft'||key==='ShiftRight'){
+          if(key!=='KeyH'&&key!=='KeyP')return
+        }else{
+          g.glasses=0
+          if(!['KeyW','KeyA','KeyS','KeyD','KeyM','KeyJ','KeyK','Tab','KeyI'].includes(key))return
+        }
+      }
+      if(key==='KeyB'&&e.shiftKey&&g.bag.binoculars){
+        if(lookThrough(g)){this.input=input();this.keys.clear()}
+        return
+      }
       if(key==='KeyU'&&!g.benchmark){
         e.preventDefault()
         toggleFlight(g);this.input=input()
@@ -678,6 +723,9 @@ class App{
     })
     canvas.oncontextmenu=e=>e.preventDefault()
     canvas.addEventListener('wheel',e=>{
+      if(this.playing&&this.game?.glasses&&!e.ctrlKey){
+        e.preventDefault();zoomGlasses(this.game,-e.deltaY);return
+      }
       if(this.playing&&this.game?.flight&&!e.ctrlKey){
         e.preventDefault();changeFlightSpeed(this.game,e.deltaY)
       }
@@ -687,6 +735,11 @@ class App{
       this.audio.unlock()
       const locked=document.pointerLockElement===canvas
       if(!locked){this.lock();this.dragging=true;this.dragDistance=0}
+      if(this.game.glasses){
+        if(e.button===2)this.game.glasses=0
+        else if(locked&&e.button===0)markView(this.game)
+        return
+      }
       if(e.button===0){
         if(locked)this.input.primary=this.input.tap=true
         else if(this.benchmark&&!this.benchmark.clicked)this.benchmark.clicked=true
@@ -708,7 +761,7 @@ class App{
       if(Math.abs(e.movementX)>520||Math.abs(e.movementY)>520)return
       takeCamera(this.benchmark,e.movementX,e.movementY)
       if(this.dragging)this.dragDistance+=Math.abs(e.movementX)+Math.abs(e.movementY)
-      const g=this.game,k=.0024*this.settings.sensitivity*(g.firstPerson?.49:g.focus?.59:1)
+      const g=this.game,k=.0024*this.settings.sensitivity*(g.glasses?1/g.glasses:g.firstPerson?.49:g.focus?.59:1)
       g.camYaw+=e.movementX*k
       g.pitch=clamp(g.pitch+e.movementY*k,g.flight?-1.566:-1.03,g.flight?1.566:1.25);this.lookAt=performance.now()
     })
@@ -733,7 +786,7 @@ class App{
       this.lookAt=performance.now()
     }
     i.looking=this.benchmark?.manualLook||performance.now()-this.lookAt<840
-    const turnRate=g.firstPerson?.56:g.equip.gun&&g.focus?.72:1
+    const turnRate=g.glasses?1/g.glasses:g.firstPerson?.56:g.equip.gun&&g.focus?.72:1
     g.camYaw+=x*dt*2.11*turnRate
     g.pitch=clamp(g.pitch+y*dt*1.39*turnRate,g.flight?-1.566:-1.08,g.flight?1.566:1.27)
   }

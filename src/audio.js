@@ -16,7 +16,7 @@ export class Sound{
   reset(){
     this.cool.clear();this.timers={};this.shore=null;this.fire=null
     this.car=null;this.motorSpeed=0;this.sliding=false;this.last=undefined
-    this.tension=0;this.side=false;this.crowd=null;this.motif=0
+    this.tension=0;this.side=false;this.crowd=null;this.motif=0;this.reel=null
     this.lastBolt=null;this.lure=null;this.field=new Field(this)
   }
   unlock(){
@@ -108,6 +108,14 @@ export class Sound{
     if(event==='drop'||event==='stow'){
       const sound=handling(follow)
       if(sound)layer(sound,event==='drop'?.209:.153,.031,this.randomBetween(.86,1.055))
+    }
+    if(event==='clock'){
+      for(const offset of [.024,.162,.382,.508])layer('bottle',.18,offset,1.56+offset*.42)
+    }
+    if(event==='mixtape'){
+      this.reel={start:t+.17,step:0,side:this.side}
+      this.side=!this.side
+      layer('fastener',.081,.095,1.21)
     }
     if(event==='take'&&follow?.item)layer('cloth',.071,.069)
     if(event==='doorBreak'||event==='shatter'||event==='boom'||event==='horn'){
@@ -293,11 +301,31 @@ export class Sound{
       if(a?.hp>0)this.play('swarm',g,a.p,.9,a.floorY,a)
     }
   }
+  tape(t){
+    const roll=this.reel
+    // Queue one beat at a time, so a long recording never takes all the
+    // voices the world needs. Skip missed beats if the tab went to sleep.
+    const beat=.343,age=t-roll.start
+    const line=roll.side?[7,10,12,10,7,3,5,7,2,5,7,5,2,-2,0,null]:[0,7,9,12,11,7,4,2,-3,4,7,9,7,4,0,null]
+    roll.step=Math.max(roll.step,Math.floor(age/beat))
+    if(roll.step>=48){this.reel=null;return}
+    if(roll.step*beat-age>.176)return
+    const i=roll.step++,delay=Math.max(0,i*beat-age),j=i%16
+    const pitch=k=>Math.pow(2,k/12)
+    if(i%4===0)this.layer('strings',.115,pitch((roll.side?[3,0,5,-2]:[0,-5,-3,-5])[j/4]),delay,'score',2)
+    if(line[j]!==null){
+      const n=line[j]+(i>=16&&i<32?5:0)
+      this.layer('felt',i%2?.175:.206,pitch(n),delay,'score',2)
+      if(i%4===1)this.layer('felt',.084,pitch(n-7)*.996,delay+.214,'score',1)
+    }
+    if(i%4===2)this.layer('drum',.059,.93,delay,'score',1)
+  }
   score(g,playing,t){
     const m=this.mixer
     const mood=playing?this.tension:0
     const level=g&&!playing?.38:g?.room?.6:1
-    if(g?.dead)return
+    if(g?.dead){this.reel=null;return}
+    if(this.reel){this.tape(t);return}
     // Bowed fifths swell under pursuit. Leave space between phrases, with
     // different intervals by day, in shelter and under immediate pressure.
     m.loop('score','bow',(.063+.085*mood)*level,1-.021*mood,1134+mood*841,0,'score')

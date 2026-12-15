@@ -1,4 +1,5 @@
-import {satchelMesh} from './outerwear.js'
+import {rationBatch} from './food-props.js'
+import {satchelMesh,scarfMesh} from './outerwear.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {compressed} from './files.js'
@@ -60,26 +61,7 @@ async function loadProp(view,key){
 }
 
 function ration(name,view){
-  const m=new Batch(),o=[0,0]
-  const tube=(h,l,r,c,t=surface.metal,r2=r)=>m.pole(o,h,l,r,c,t,14,r2)
-  if(name==='flask'){
-    tube(-.113,.178,.043,0x466973)
-    tube(.065,.032,.043,0x52777e,surface.metal,.024)
-    tube(.096,.034,.019,0x809a96)
-    tube(.12,.009,.022,0xd2dad1)
-    tube(-.116,.011,.044,0x434744)
-    tube(-.028,.057,.044,0xbdc1a0,surface.cloth)
-    tube(.011,.008,.0446,0x91743a)
-  }else if(name==='soda'||name==='tin'){
-    const h=name==='tin'?.092:.13,r=name==='tin'?.044:.035
-    tube(-h/2,h,r,name==='tin'?0xa86542:0xd68832)
-    for(const sign of [-1,1])tube(sign*h/2-.004,.008,r+.001,0xa3a69f)
-    tube(-.017,.029,r+.0006,0xdacc9c,surface.cloth)
-  }else{
-    m.box(o,-.041,.067,.104,.044,0xb27e45,surface.slab,[1,0],true)
-    m.box(o,-.046,.072,.06,.052,0xc2b58d,surface.cloth,[1,0],true)
-  }
-  const obj=new T.Mesh(geometry(m.bake()),view.mat)
+  const obj=new T.Mesh(geometry(rationBatch(name)),view.mat)
   obj.layers.enable(1);obj.layers.enable(3)
   view.scene.add(obj)
   return obj
@@ -129,8 +111,7 @@ export class Gear{
     const grip=actor.grip
     for(const m of this.rations.values())m.visible=false
     if(visible&&grip.enabled&&grip.scale>.001){
-      const item=grip.item
-      const key=item==='soda'?'soda':['water','dirty','tea'].includes(item)?'flask':['beans','fish','stew','jam'].includes(item)?'tin':'snack'
+      const key=grip.item
       if(!this.rations.has(key))this.rations.set(key,ration(key,view))
       const prop=this.rations.get(key)
       prop.visible=true;prop.position.copy(grip.position)
@@ -139,7 +120,8 @@ export class Gear{
     }
     const small=g.equip.back==='satchel',large=g.equip.back==='ruck'
     const wearing=large||small||g.equip.back==='pack'
-    this.root.visible=visible&&(wearing||g.torch)
+    const scarf=g.equip.neck==='scarf'
+    this.root.visible=visible&&(wearing||g.torch||scarf)
     if(!this.root.visible)return
     const {pack,lamp,roll}=this.slots
     if(this.actor!==actor){
@@ -149,6 +131,7 @@ export class Gear{
         if(parts[key])m.position.fromArray(parts[key])
       }
       if(this.satchel){this.satchel.removeFromParent();this.satchel.geometry.dispose()}
+      if(this.scarf){this.scarf.removeFromParent();this.scarf.geometry.dispose();this.scarf=null}
       this.satchel=new T.Mesh(satchelMesh(actor.name),view.mat)
       this.satchel.layers.enable(1);this.satchel.layers.enable(3);this.root.add(this.satchel)
       if(this.straps){this.straps.removeFromParent();this.straps.geometry.dispose();this.straps=null}
@@ -163,6 +146,11 @@ export class Gear{
     bone.updateWorldMatrix(true,false)
     this.root.matrix.multiplyMatrices(bone.matrixWorld,s.boneInverses[this.joint])
     this.root.matrixWorldNeedsUpdate=true
+    if(scarf&&!this.scarf){
+      this.scarf=new T.Mesh(scarfMesh(actor.name),view.mat)
+      this.scarf.layers.enable(1);this.scarf.layers.enable(3);this.root.add(this.scarf)
+    }
+    if(this.scarf)this.scarf.visible=scarf
     this.satchel.visible=small
     pack.visible=wearing&&!small&&actor.name!=='hiker'
     pack.scale.setScalar(large?1.16:1)

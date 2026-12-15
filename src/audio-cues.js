@@ -49,6 +49,7 @@ const effects={
   swarm:['groan',.388,2,.394,.912,.104]
 }
 const interfaceCues={
+  clock:['switch',.187,5,.56,1.114,.021],mixtape:['switch',.214,5,.77,.88,.017],
   ui:['ui',.172,6,.062,1,.064],back:['back',.158,6,.062,1,.054],
   page:['paper',.205,6,.128,1,.078],shutter:['shutter',.218,6,.122,1,.043],
   take:['take',.241,6,.083,1,.098],stow:['stow',.247,6,.083,1,.066],
@@ -81,9 +82,11 @@ export function handling(meta){
   const id=meta.item
   if(!Object.hasOwn(items,id))return
   const it=items[id]
-  if(it.icon==='book')return 'paper'
-  if(it.icon==='pack'||['cloth','thread','rag','wrap','bandage'].includes(id))return 'cloth'
-  if(['water','soda','dirty','empty','jam','tea','fuel','serum'].includes(id))return 'bottle'
+  if(it.icon==='book'||['postcard','letter','diary','ticket'].includes(id))return 'paper'
+  if(['camera','wrench','sewing','firstbox'].includes(id))return 'fastener'
+  if(['coins','watch','compass','cassette','binoculars'].includes(id))return 'buckle'
+  if(it.icon==='pack'||['cloth','thread','rag','wrap','bandage','scarf'].includes(id))return 'cloth'
+  if(['water','soda','dirty','empty','jam','tea','fuel','serum','perfume','milk','brew','latte','lemonade','juice'].includes(id))return 'bottle'
   if(['beans','fish','fuse','wire','cell','scrap','parts','radio','service','lure'].includes(id)||
     it.icon==='bolt')return 'parts'
   if(['wood','wall','board','stash'].includes(id))return 'panel'

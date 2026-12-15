@@ -1,3 +1,4 @@
+import {gripOffset} from './food-props.js'
 import {Vector3 as V,Quaternion as Q,Euler,Matrix4,BufferAttribute} from 'three'
 import {clamp} from './geo.js'
 
@@ -164,7 +165,7 @@ export class Grip{
     const torso=rotation(root)
     const angle=drink?-(1.762+.084*Math.cos(f*32))*tilt:-.55*tilt
     this.rotation.copy(torso).multiply(new Q().setFromAxisAngle(new V(1,0,0),angle))
-    const offset=drink?(gesture.item==='soda'?.069:.129):.058
+    const offset=gripOffset(gesture.item)
     const center=lip.clone().addScaledVector(new V(0,1,0).applyQuaternion(this.rotation),-offset)
     const original=rotation(hand)
     const desired=this.rotation.clone().multiply(this.facing).multiply(this.handRest)

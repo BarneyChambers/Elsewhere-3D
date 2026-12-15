@@ -114,8 +114,8 @@ class Sector {
     const v=side===1?u:[-u[0],-u[1]]
     this.base.panel(p,v,y,w,h,0xffffff,T.sign,.25,1/32,(index%4)*.25,1-(1+Math.floor(index/4))/32)
   }
-  loot(id,p,y,kind,name,room){
-    this.containers.push({p,y,kind,name,id,room})
+  loot(id,p,y,kind,name,room,info){
+    this.containers.push({p,y,kind,name,id,room,...info})
   }
   prop(key,p,u,y=this.h(p),tone=0xffffff,tilt=0,scale=1){
     const theta=Math.PI-Math.atan2(u[1],u[0])

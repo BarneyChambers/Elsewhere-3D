@@ -240,6 +240,31 @@ OpenAI ImageGen supplied the original one-sheet, title lettering, illustrated in
 > Row 4 (left to right): 1. A rolled open antique treasure map with a red X and dotted route. 2. front three quarter view of a teal and cream 50s pickup truck. 3. a puffing vintage black steam locomotive with a red bumper, gold lamp and white steam. 4. classic hinged brass pocket watch with cream face and roman numerals.
 > Keep a clean four-by-four square grid with sixteen clearly separate objects, all fully inside the image and with no overlaps.
 
+## Household collections
+
+Three original OpenAI ImageGen sheets use the same four-by-four layout. The brief called for isolated inventory illustrations with warm rim light, dark contours, dry gouache scuffs and the lettering-free look of a 1950s painted adventure poster. Orders below run from left to right. The 3D props on tables, handheld food, red scales on exchange cabinets and the fitted wool scarf use geometry built in this repository.
+
+### [Fresh produce](../assets/market.webp)
+
+ - Row 1 includes painted ruby-red apple with a green leaf, curved golden green pear, bright lemon with cut half, pair of red tomatoes on a short vine.
+ - Row 2 includes copper skinned onion, brown potatoes in a pair, two orange carrots with small greens, two fat brown field mushrooms.
+ - Row 3 includes open half-carton with four brown eggs, pale yellow cheese wedge with a red rind, loop of smoked sausage tied with string, marbled raw steak in white butcher paper.
+ - Row 4 includes open little linen flour bag with powder mounded on top, striped paper packet of sugar cubes, folded brown coffee bag with roasted coffee beans visible, old clear glass bottle full of white milk with a red cap.
+
+### [Kitchen recipes](../assets/kitchen.webp)
+
+ - Row 1 includes amber apple juice in corked longneck bottle, lemonade in mason jar with lemon slice, black coffee in blue speckleware mug, latte in a round red cup and saucer with a cream swirl.
+ - Row 2 includes thick cheese toast on white plate, folded fluffy yellow omelette on a teal plate, single slice of apple pie with flaky lattice crust, round lemon tart with a brown crimped edge.
+ - Row 3 includes stacked triangular cucumber and cheese sandwich, sizzling pepper and sausage skillet in a black handled pan, steak with roast potatoes on an oval plate, tomato soup with cream swirl in an ivory bowl.
+ - Row 4 includes rich golden vegetable curry over white rice in a bowl, roasted mushroom and vegetable skewers, pair of buttery spiral pastries, jar of deep gold citrus marmalade white cap with yellow stripe.
+
+### [Personal belongings](../assets/keepsakes.webp)
+
+ - Row 1 includes 1950s black and silver leather compact camera with gold lens rim, dark green field binoculars seen at an angle, small worn red leather pocket diary with pencil, illustrated travel postcard of a mountain lake with torn stamp.
+ - Row 2 includes cream envelope sealed with red sealing wax, open gold pocket watch on short loop of chain, a pair of torn old ochre train tickets with corner punches, cobalt glass bottle of lilac perfume with gold atomizer bobble.
+ - Row 3 includes bouquet of cornflowers and yellow daisies tied in paper, scarlet tin sewing box open showing cotton reels and buttons, neatly folded teal striped wool scarf, two short stacks of old gold and silver coins.
+ - Row 4 includes square white box of first aid supplies with green plus, stubby steel monkey wrench with chipped orange handle angled diagonally, old brass pocket compass with dark blue face and red needle, retro black compact audio cassette with a red stripe on cream label.
+
 ## Field kit
 
 The fictional equipment models in [field-props.js](../src/field-props.js) are original solid silhouettes. [FieldPose](../src/field-pose.js) blends three retargeted upper-body clips from the same Quaternius pack credited above with the survivor’s leg motion and fits the animated palms. [Gameplay photo](screens/field-kit.jpg)

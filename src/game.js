@@ -29,7 +29,7 @@ import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDis
 
 const models=['Sedan','Estate','Cargo van','Pickup']
 const bootLimit=[28,47,86,72]
-const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles driving doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints homePin trades alarm lastPlayed perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles driving doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false}={}){
@@ -345,8 +345,13 @@ export class Game extends Survival{
     for(const f of a.nearby(p,'containers',3.1,this.room).concat(this.drops)){
       if(!withinReach(this,f,this.room))continue
       const cleared=this.cache[f.id]&&!Object.keys(this.cache[f.id]).length
-      if(cleared)continue
-      push(f,'search',(['woodland','berry','crops'].includes(f.kind)?'':'Search  ·  ')+f.name,2.73,-.19)
+      if(cleared){
+        if(f.counter)push(f,'exchange','Trade  ·  '+f.name,2.73,-.27)
+        continue
+      }
+      if(f.counter)push(f,'search','Search or trade  ·  '+f.name,2.73,-.23)
+      else if(f.pickup)push(f,'search','Take  ·  '+(this.cache[f.id]?.spoiled?'Spoiled food':f.name),2.73,-.56)
+      else push(f,'search',(['woodland','berry','crops'].includes(f.kind)?'':'Search  ·  ')+f.name,2.73,-.19)
     }
     for(const f of a.nearby(p,'fixtures',3.75,this.room)){
       if(f.room&&f.room!==this.room?.id)continue
@@ -383,6 +388,7 @@ export class Game extends Survival{
     if(!f){this.message('Move closer to a door or supplies',1.8);return}
     const obj=f.item
     if(f.action==='door'||f.action==='search')startInteraction(this,obj,f.action==='door')
+    if(f.action==='exchange')this.onPanel('exchange')
     if(f.action==='partner'){
       obj.yaw=heading(sub(this.p,obj.p));obj.speed=0
       this.onPanel('contact',obj)
@@ -434,19 +440,25 @@ export class Game extends Survival{
     return f
   }
   serviceVehicle(item,fromBoot){
-    if(!['service','fuel'].includes(item))return false
+    if(!['service','fuel','wrench'].includes(item))return false
     const car=fromBoot?this.vehicles[fromBoot.vehicle]:this.driving?this.vehicles[this.driving]:this.closestCar()
     if(!this.canReachCar(car)){this.message('Stand beside a usable vehicle');return false}
     if(roadSpeed(car)>.35){this.message('Stop before servicing the vehicle');return false}
-    const repair=item==='service',key=repair?'hp':'fuel'
+    const patch=item==='wrench',repair=item!=='fuel',key=repair?'hp':'fuel'
+    if(patch){
+      if(!this.bag.wrench){this.message('Carry a workshop wrench');return false}
+      if(car.hp>=65){this.message('Use a repair kit above 65% condition');return false}
+      if(!this.bag.scrap&&!fromBoot){this.message('One scrap required');return false}
+      item='scrap'
+    }
     if(car[key]>=99.5){this.message(repair?'Vehicle already in good condition':'Tank already full');return false}
     const boot=this.cache['boot/'+car.id]
     if(this.bag[item])this.give(item,-1)
     else if(fromBoot&&boot?.[item])change(boot,item,-1)
-    else{this.message(repair?'Requires a vehicle repair kit':'Requires a fuel can');return false}
+    else{this.message(patch?'One scrap required':repair?'Requires a vehicle repair kit':'Requires a fuel can');return false}
     car.modified=true
-    car[key]=Math.min(100,car[key]+(repair?45:44))
-    if(repair&&car.dents)car.dents=car.dents.map(n=>car.hp===100?0:Math.max(0,n-.416))
+    car[key]=patch?Math.min(65,car.hp+14):Math.min(100,car[key]+(repair?45:44))
+    if(repair&&car.dents)car.dents=car.dents.map(n=>car.hp===100?0:Math.max(0,n-(patch?.115:.416)))
     this.train('drive',repair?3:1)
     if(!this.driving)this.gesture={name:'Fixing_Kneeling',length:1.16}
     this.sound(repair?'craft':'pour')
@@ -629,6 +641,7 @@ export class Game extends Survival{
     }
   }
   update(dt,input){
+    if(this.glasses&&(this.dead||this.flight||this.stagger>.01||this.air||!this.bag.binoculars))this.glasses=0
     if(this.flight){tickWeather(this,dt);fly(this,dt,input);return}
     if(this.dead){
       this.time+=dt

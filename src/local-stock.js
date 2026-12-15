@@ -1,0 +1,105 @@
+import {hash,random} from './geo.js'
+import {placeKind,homeStory} from './places.js'
+
+// A shop is stocked by what it sells, then by the piece of furniture.
+// Primary shelves carry at least one local speciality. A second stream
+// never changes the location of the original survival supplies.
+const trades={
+  coffee:'coffee coffee sugar milk pastry latte brew chocolate',
+  pub:'juice soda crackers juice cheese fish sandwich sausage lemonade',
+  restaurant:'rice onion soup skillet tomato carrot mushroom greens curry',
+  grocery:'apple pear apple tomato potato onion lemon milk eggs cheese carrot sugar flour',
+  bakery:'bread pastry flour sugar eggs bread pie tart marmalade',
+  butcher:'steak sausage sausage fish eggs freshfish steak',
+  medical:'firstbox soap tablets tonic bandage wrap salve kit',
+  clothes:'sewing thread scarf rag cloth trainers boots jacket cargo satchel',
+  salon:'perfume soap cloth perfume sewing soap tonic salve',
+  electronics:'cassette wire cell radio parts fuse camera',
+  auto:'wrench scrap fuel service parts fuel wire tape gloves',
+  hardware:'scrap gloves wood wire matches wrench tape thread parts',
+  office:'letter diary postcard tape cell token book watch',
+  civic:'book diary postcard watch compass bandage letter token',
+  books:'book book diary letter postcard token tape compass',
+  school:'book diary apple diary crackers postcard letter',
+  florist:'bouquet seed herbs compost thread bouquet greens',
+  gift:'postcard bouquet perfume watch scarf chocolate camera',
+  farm:'carrot eggs milk potato seed apple compost worms thread onion',
+  transit:'ticket ticket postcard compass book water radio cell',
+  hotel:'soap cloth perfume postcard soda chocolate bandage',
+  bank:'coins watch coins letter diary tape cell'
+}
+const homes={
+  meal:'flour rice bread sugar beans soup apple cereal coffee',
+  traveller:'compass ticket camera postcard water chocolate binoculars',
+  letters:'postcard book diary thread letter watch',
+  radio:'cassette parts wire fuse radio cell book',
+  garden:'seed herbs compost onion greens carrot bouquet',
+  medic:'bandage firstbox tablets wrap bandage soap tonic',
+  birdwatch:'book apple berries water boots tea binoculars compass',
+  sewingRoom:'thread thread cloth gloves scarf jacket sewing rag satchel',
+  clocks:'watch parts wire wire coins cell parts',
+  cards:'coins juice crackers chocolate letter coins',
+  lateShow:'cassette parts cassette radio cell soda tape',
+  bottling:'marmalade apple pear carrot sugar lemon sugar',
+  pieDay:'flour apple eggs pear flour milk sugar tart',
+  departure:'ticket postcard coins soap pack letter satchel',
+  painter:'postcard rag postcard apple diary letter',
+  seedlings:'seed seed water compost tomato potato onion mushroom'
+}
+const fridge='milk milk eggs cheese tomato steak juice sausage onion carrot mushroom pear greens apple'
+const drawers='sewing rag scarf cloth thread gloves soap'
+const office='diary book token tape letter postcard cell'
+const wild={
+  woodland:'mushroom herbs mushroom apple worms bouquet',
+  berry:'berries berries apple pear',
+  crops:'carrot potato onion tomato carrot potato',
+  garden:'seed herbs bouquet compost tomato carrot',
+  car:'wrench coins fuel cassette tape apple',
+  library:office,bag:'diary letter apple sandwich postcard scarf watch',
+  infected:'coins coins ticket letter watch',scrap:'wire coins cassette wrench'
+}
+const shopChances={shelf:1,market:.9,rack:.8,bench:.76,fridge:1,files:.74,desk:.73,bookcase:.62,
+  till:1,industrial:.65,clothing:.86,counter:.74,pallet:.41,cabinet:.72,wardrobe:.69}
+const asList=pool=>pool.split(' ')
+for(const table of [trades,homes,wild])for(const k in table)table[k]=asList(table[k])
+const cold=asList(fridge),wardrobe=asList(drawers),paper=asList(office)
+const pantry=asList('milk eggs cheese apple sausage pear greens')
+const till=asList('coins coins ticket letter cell')
+const food=new Set(['grocery','pub','restaurant','butcher','coffee','bakery','farm'])
+
+export function identity(room){
+  const place=placeKind(room)
+  return place==='home'?homeStory(room):place
+}
+export function addStock(f,base,seed){
+  if(f.storage&&!f.vehicle)return base
+  if(f.pickup)return {[f.pickup]:1}
+  const r=random(hash(f.id+'/stock',seed))
+  const {place,fitting}=f
+  const house=homes[place]
+  const source=house||trades[place]
+  const result={}
+  const stock=(k,n=1)=>{result[k]=(result[k]||0)+n}
+  if(source){
+    const main=fitting==='shelf'
+    let pool=source
+    if(fitting==='fridge')pool=food.has(place)&&r()<.53?source:house?pantry:cold
+    else if(fitting==='till')pool=till
+    else if(fitting==='wardrobe'&&place!=='clothes')pool=wardrobe
+    else if(['desk','bookcase','files'].includes(fitting)&&r()<.63)pool=paper
+    if(r()<(shopChances[fitting]??.52)*(!house||main?1:.67)){
+      const choice=r.pick(pool)
+      stock(choice,choice==='coins'?r.int(2,6):1)
+      if((main||fitting==='fridge'||fitting==='market')&&r()<(house?.32:.64)){
+        const extra=r.pick(pool)
+        if(extra!==choice)stock(extra)
+      }
+    }
+    if(fitting==='till'&&!result.coins)stock('coins',r.int(1,4))
+    if(main&&r()<(house?.014:.063))stock(r.pick(['watch','binoculars','camera','compass']))
+  }else if(wild[f.kind]&&r()<(f.kind==='infected'?.086:.41)){
+    const id=r.pick(wild[f.kind]);stock(id,id==='coins'?r.int(1,4):1)
+  }
+  for(const [id,n] of Object.entries(base))stock(id,n)
+  return result
+}
