@@ -47,6 +47,12 @@ The game uses the [atlas catchment](../Elsewhere/docs/Landforms.md) for both the
 
 Use the local map to distinguish open water from the dashed underground line. Inspect a spring or a sink for its stream length, total fall and distance underground. The [karst tests](../tests/karst.test.mjs) compare collision, water, the river survey and distant summit heights at the same coordinates.
 
+## River deltas and barrier islands
+
+In **N → Places → Landforms**, visit **Brierwood Delta** on `Halcyon`. Follow one of the six channels down to the lagoon, then pick **Brierwood Sands 2** to start on dry sand. A lower strip of beach and driftwood lies on either side of the marram grass. Across the water, reeds and low scrub mark the salt marshes. Use **M** for a local plan or inspect a channel to see its length and share of the flow.
+
+The [same survey](../Elsewhere/docs/Landforms.md#river-deltas-and-barrier-islands) feeds the atlas, sector water mask and distant terrain. The water is held at mean sea level. High and low tides do not change the shoreline. [Coastal tests](../tests/sediment.test.mjs) compare the wet and dry sides, island heights, sector seams and aerial silhouettes with the atlas.
+
 ## Recognising a city
 
 [Regions](../src/regions.js) uses the parent settlement that owns each address. Its language, climate, elevation, size and port status select one family for the city. Crossing a streaming tile or changing camera elevation cannot reroll it. Rural buildings outside settlement IDs use a stable local cell. Heritage structures, religious buildings, workshops and industrial yards keep their specialised geometry.
@@ -100,7 +106,7 @@ The [pursuit model](../src/floor-path.js) shares navigation across all infected 
 
 ## Transit
 
-The [departures worker](../src/transit.js) resolves a metro station from its street entrance, finds the actual line in Elsewhere's city network and measures distances along its polyline. Coastal and regional rail follow their generated links. A ferry is available only if a passenger route terminates at that exact terminal. Tickets use simulated journey times. Passenger travel advances time and loads the destination sector at the mapped platform, entrance or terminal. Boats are moored scenery. There is no continuous train or ferry ride.
+The [departures worker](../src/transit.js) resolves a metro station from its street entrance, finds the actual line in Elsewhere's city network and measures distances along its polyline. Coastal and regional rail follow their generated links. A ferry is available only if a passenger route terminates at that exact terminal. Tickets use simulated journey times. Passenger travel advances time and loads the destination sector at the mapped platform, entrance or terminal. Boats are moored scenery. In Exploration, **Ride S1** also offers a continuous journey aboard the suspended train.
 
 Try an [M2 street entrance](http://localhost:4173/#seed=Ember-Field&x=2114.5511822&y=15334.3021332&z=17), [regional platform](http://localhost:4173/#seed=Ember-Field&x=-61810.7529003&y=-120320.8400035&z=17) or [ferry terminal](http://localhost:4173/#seed=Ember-Field&x=212480.5938464&y=-146300.2535077&z=17). Use **E** to see departures. On the local map, cyan markers indicate the stations.
 

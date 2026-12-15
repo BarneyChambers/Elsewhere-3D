@@ -1,6 +1,7 @@
 import {karstSurvey} from './karst.js'
+import {sedimentCoast} from '../Elsewhere/src/sediment.js'
 import {streetFeatures} from './street-lots.js'
-import {centerBox,dist,inShape,segDist2,width,sub,add,clamp} from './geo.js'
+import {centerBox,dist,inShape,segDist2,width,sub,add,clamp,length} from './geo.js'
 
 const address=t=>[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')
 const kind=t=>t.building||t.shop||t.amenity||t.office||t.tourism||t.highway||t.public_transport||t.railway||t.aeroway||t.man_made||t.historic||t.place||t.water||t.waterway||t.leisure||t.landuse||t.natural||t.route||t.boundary||t.barrier||'feature'
@@ -18,10 +19,20 @@ function distance(f,p){
 export function inspect(world,p){
   const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
-  let levels,limestone
+  let levels,limestone,coast
   for(const f of fs){
     const d=distance(f,p),t=f.tags
-    if(d>21)continue
+    if(f.delta){
+      const near=f.kind==='line'?Math.max(0,d-width(t)*.5):d
+      const priority=near+(f.kind==='point'?0:f.kind==='line'?1:f.tags.name?3:2)
+      if(near<=21&&priority<(coast?.priority??Infinity)){
+        const site=sedimentCoast(world),delta=f.delta
+        coast={priority,name:site.name,kind:delta.kind,percent:delta.percent,ref:delta.ref,
+          span:f.kind==='line'?length(f.p):delta.span,arms:site.arms.length,
+          bars:site.deposits.filter(d=>d.barrier).length}
+      }
+      if(near>21)continue
+    }else if(d>21)continue
     if(f.karst){
       const priority=d+(f.karst.stream?0:f.kind==='line'?1:3)
       if(!limestone||priority<limestone.priority)limestone={f,priority}
@@ -44,6 +55,7 @@ export function inspect(world,p){
     water:w&&{name:w.name||w.water,width:w.width,elevation:w.elevation},
     lot:lot&&{area:Math.round(lot.area),tenure:lot.ownership,use:lot.landuse,frontage:lot.frontage,id:lot.id,split:lot.split},
     ...(limestone&&{karst:karstSurvey(world,limestone.f,p)}),
+    ...(coast&&{coast}),
     ...(levels&&{levels}),features:features.slice(0,42)
   }
 }

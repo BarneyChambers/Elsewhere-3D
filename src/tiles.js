@@ -68,12 +68,13 @@ export function mapRecords(fs,box){
   const items=[]
   for(const f of fs){
     // Keep the far bank when just the channel edge crosses a seam.
-    const clip=f.karst?.kind==='stream'?pad(box,width(f.tags)/2):box
+    const clip=f.karst?.kind==='stream'||f.delta?.kind==='branch'?pad(box,width(f.tags)/2):box
     if(f.localDrive||!hits(clip,f.box))continue
     const t=f.tags
     const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
     if(f.structure&&!f.karst)entry.structure=f.structure
     if(f.karst)entry.karst=f.karst
+    if(f.delta)entry.delta=f.delta
     if(f.split)entry.split=f.split
     if(f.propertyId)entry.propertyId=f.propertyId
     if(f.transit){
@@ -111,7 +112,7 @@ class Sector {
     this.base=new Batch(this.origin);this.near=new Batch(this.origin);this.glass=new Batch(this.origin)
     const sample=pad(this.box,48)
     this.vertical=fs.filter(f=>f.transit&&hits(f.box,pad(this.box,64)))
-    this.fs=fs.filter(f=>!f.transit&&hits(f.box,sample))
+    this.fs=fs.filter(f=>!f.transit&&hits(f.box,f.delta?.kind==='branch'?pad(this.box,72):sample))
     this.courts=courtyards(this.fs,region,this.seed,this.box)
     this.ids=new Map(this.fs.map(f=>[f.id,f]))
     this.profiles=localProfiles(profiles,sample)
@@ -178,7 +179,7 @@ class Sector {
     airfield(this)
     const box=pad(this.box,35)
     for(const f of this.fs){
-      if(!hits(box,f.box))continue
+      if(f.delta||!hits(box,f.box))continue
       if(f.karst){
         if(f.kind==='point')karstMouth(this,f)
         continue

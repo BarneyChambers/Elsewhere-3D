@@ -187,6 +187,23 @@ export class FieldMap{
     for(let z=0;z<h;z+=50*k){c.beginPath();c.moveTo(0,z);c.lineTo(w,z);c.stroke()}
     const labels=[]
     const label=(p,text,color='#eee8d8',priority=0)=>{if(text)labels.push({p,text,color,priority})}
+    const banks={marsh:'#476955',levee:'#718450',barrier:'#b6a575',dune:'#958057'}
+    const channels=new Set()
+    for(const f of fs)if(f.delta){
+      if(f.kind==='area'){
+        c.fillStyle=banks[f.delta.kind]
+        c.fill(shape(f.p,true))
+        label(f.delta.anchor,f.tags.name,'#fff1c4')
+      }else if(f.kind==='line'){
+        c.strokeStyle='#33758a';c.lineWidth=Math.max(2,width(f.tags)*k)
+        c.stroke(shape(f.p))
+        const mid=f.p[f.p.length>>1],[x,y]=point(mid)
+        if(x>0&&x<w&&y>0&&y<h&&!channels.has(f.id)){
+          channels.add(f.id)
+          label(mid,f.tags.name+' · '+f.delta.percent+'%','#bdeefc')
+        }
+      }else label(f.p[0],f.tags.name,'#bdeefc',1)
+    }
     for(const f of fs)if(f.karst){
       if(f.kind==='area'){
         c.fillStyle=f.karst.rise>0?'#847d68':'#414630'

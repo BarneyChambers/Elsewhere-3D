@@ -1,5 +1,6 @@
 import {planting,leaves,regionalTree} from './planting.js'
 import {plantCover} from './ground-cover.js'
+import {depositAt} from '../Elsewhere/src/sediment.js'
 import {rock} from './talus.js'
 import {roadSpace} from './roadside.js'
 import { T,plus,norm,cross3,minus } from './mesh.js'
@@ -127,6 +128,33 @@ export function bush(tile,p,r,h,solid=false){
   if(solid)tile.solid(p,p,y,h,null,h*.56)
 }
 export {rock} from './talus.js'
+// Salt keeps the exposed banks open. Reeds follow brackish hollows,
+// marram grows in clumps on the dunes and wrack collects by the beach.
+function coastGrowth(tile,p,cover,r){
+  const y=tile.h(p)
+  if(y<.12)return
+  const patch=noise(tile.seed+1881,p[0]/23,p[1]/12)
+  const fringe=noise(tile.seed+1882,p[0]/6,p[1]/5)
+  const wet=cover==='wetland',sand=cover==='sand',beach=cover==='beach'
+  if(beach&&y<1.72&&r()<.031){
+    const axis=dir(r()*TAU),start=at(p,y+.076),q=add(p,axis,r(.74,2.3))
+    tile.near.beam(start,at(q,tile.h(q)+.056),.092,0xb99a75,T.bark,5,.041,true)
+    tile.near.beam(start,at(add(p,normal(axis),r(.3,.78)),y+.27),.055,0x95816d,T.bark,4,.022,true)
+    return
+  }
+  if(r()>(beach?.019:sand?.31:wet?.7:.47)+patch*.41+fringe*.15)return
+  if(!beach&&!wet&&r()<(sand?.047:.095)){
+    bush(tile,p,r,r(.32,sand?.77:1.24))
+    return
+  }
+  const h=wet?r(.72,1.64):r(.29,.77)
+  const colour=wet?r.pick([0x867645,0x778041,0x797537]):r.pick([0x948f50,0xc8ad6c,0xbca161])
+  const axis=dir(r()*TAU)
+  const m=wet||patch>.37?tile.base:tile.near
+  m.panel(p,axis,y-.074,1.2*h,h,colour,T.weeds)
+  m.panel(p,normal(axis),y-.08,1.46*h,h*.94,colour,T.weeds)
+  weeds(tile,add(p,axis,h*.55),r,.72*h,h)
+}
 // Sample a seed-stable jittered lattice. Every test is against actual land cover,
 // rights of way, water and building polygons, including across the tile margin.
 export function vegetation(tile,treesOnly=null){
@@ -134,6 +162,7 @@ export function vegetation(tile,treesOnly=null){
   const occupied=fs.filter(f=>f.kind==='area'&&(f.tags.building||f.tags.amenity==='parking'||f.tags.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(f.tags.surface)||f.tags.aeroway||water(f.tags)||f.tags.leisure==='pitch'||f.tags['area:highway']))
   const layers=fs.filter(f=>f.kind==='area'&&(f.tags.landuse||f.tags.natural||f.tags.leisure))
   const mouths=fs.filter(f=>f.karst?.stream||f.karst?.kind==='tower')
+  const tidal=fs.some(f=>f.delta&&f.kind==='area')
   const paths=[]
   for(const f of fs)if(f.kind==='line'&&(f.tags.highway||f.tags.railway||f.tags.waterway&&!f.tags.tunnel||f.tags.aeroway)){
     const gap=width(f.tags)/2+(vergeWalk(f.tags)?2.31:street(f.tags)?1.26:.56)
@@ -160,6 +189,13 @@ export function vegetation(tile,treesOnly=null){
     if(tile.stations.some(f=>dist2(f.p[0],p)<4.1**2))continue
     if(mouths.some(f=>dist2(f.p[0],p)<(f.karst.stream?12:3.2)**2))continue
     if(occupied.some(f=>inShape(p,f))||paths.some(([a,b,rr])=>segDist2(p,a,b)<rr))continue
+    if(tidal){
+      const deposit=depositAt(tile.world,...p)
+      if(deposit){
+        if(!treesOnly)coastGrowth(tile,p,deposit.cover,r)
+        continue
+      }
+    }
     let kind=env.biome,area
     for(const f of layers)if(inShape(p,f)){
       area=f

@@ -1,4 +1,7 @@
 import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
+import {sedimentCoast,depositAt} from '../Elsewhere/src/sediment.js'
+import {basinField} from '../Elsewhere/src/geography.js'
+import {gradeStep} from '../Elsewhere/src/grade.js'
 import earcut from 'earcut'
 import {T} from './mesh.js'
 import {waterHeight,waterProfiles} from './basins.js'
@@ -10,7 +13,7 @@ import {airportSkyline} from './airfield-skyline.js'
 import {streetFeatures} from './street-lots.js'
 import {cityRoof,distantRoof} from './city-roofs.js'
 import {halfSpan,canopy,addCrowns,survey} from './aerial.js'
-import {centerBox,hash,dist2,centroid,clamp,mix,scale} from './geo.js'
+import {centerBox,hash,dist2,centroid,clamp,mix,scale,hits} from './geo.js'
 
 // The horizon uses a much coarser view of the same generator. Coordinates
 // snap to the global height lattice. Moving to another sector preserves the
@@ -28,6 +31,7 @@ const terrain={
   savanna:0xa8955b,ice:0xedefed,glacier:0xdaddd8,scrub:0x878054
 }
 const facade={brick:0x8e6753,wood:0x837867,stone:0x958b79,plaster:0xb2ab96,concrete:0x97948b}
+const coastalTint={wetland:0x6d844f,grassland:0x9a9d5c,beach:0xddc697,sand:0xc7ae79}
 const palette=[0x8f7057,0xb0a28d,0x878675,0x7a7b6d,0x968f76]
 const side=wall=>facade[wall.tags['building:material']]||palette[hash(wall.id)%palette.length]
 export function panoramaOrigin(p){return p.map(v=>Math.round(v/256)*256)}
@@ -46,8 +50,15 @@ function cell(v,axis){
 // Insert shore samples in both axes. Continuous rows avoid cracks, while
 // all extra samples interpolate the original lattice (no extra generator
 // calls for the distant slopes). A narrow bank can never tilt a lake.
-function shorelineAxis(plans,offset,k,res,sites){
+function shorelineAxis(plans,offset,k,res,sites,coast){
   const knots=new Set(axis)
+  // A 256 m stride can skip an entire barrier island. Retain the common
+  // survey lattice through the shelf, including beyond the chart edge.
+  if(coast)for(const d of coast.deposits){
+    const a=Math.max(-4736,Math.floor((d.range[k]-offset)/32)*32)
+    const b=Math.min(4736,d.range[k+2]-offset)
+    for(let x=a;x<=b;x+=32)if(Math.abs(x)<1984&&res||x%64===0)knots.add(x)
+  }
   // A single coarse vertex makes a distant tower look like a pyramid.
   // Only refine axes crossed by the limestone formation. Align all added
   // vertices to the same global lattice through panorama changes.
@@ -79,7 +90,9 @@ export function panorama(land,origin,res=0,moved){
   const fs=streetFeatures(land.w,centerBox(origin,res?halfSpan:1190),res?16:14)
   const profiles=waterProfiles(r,fs),fields=airfields(fs)
   const sites=karstIn(land.w,centerBox(origin,3820))
-  const xs=shorelineAxis(profiles,x0,0,res,sites),zs=shorelineAxis(profiles,z0,1,res,sites),stride=xs.row.length
+  const shelf=sedimentCoast(land.w)
+  const coast=shelf&&hits(shelf.box,centerBox(origin,4800))?shelf:null
+  const xs=shorelineAxis(profiles,x0,0,res,sites,coast),zs=shorelineAxis(profiles,z0,1,res,sites,coast),stride=xs.row.length
   const coarse=new Array(size*size)
   function vertex(x,y,z,c,kind){
     colour.push(c>>16,(c>>8)&255,c&255,kind)
@@ -94,7 +107,7 @@ export function panorama(land,origin,res=0,moved){
       const t=land.w.terrainAt(x,z)
       const h=r.sample(x,z,t)
       const c=t.ocean?terrain.ocean:t.exposed?0x9e9b8c:terrain[t.biome]||terrain.grass
-      sample={h,c,water:t.ocean||t.biome==='lake'}
+      sample={h,c,water:t.ocean||t.tidal||t.biome==='lake'}
       if(cache.size>=31000)cache.delete(cache.keys().next().value)
       cache.set(key,sample)
     }
@@ -108,9 +121,23 @@ export function panorama(land,origin,res=0,moved){
     const mid=close?r.height(x,z):mix(mix(coarse[u].h,coarse[u+1].h,a.t),
       mix(coarse[u+size].h,coarse[u+size+1].h,a.t),b.t)
     const height=sites.length&&!close?karstDetail(land.w,x,z,mid):mid
-    const h=profiles.length?waterHeight(profiles,x,z,height,Math.hypot(a.span,b.span)+.17):height
+    let h,c=primary.c,wet=primary.water
+    if(coast&&x>=coast.box[0]&&x<=coast.box[2]&&z>=coast.box[1]&&z<=coast.box[3]){
+      // The usual wide buffer around a flat lake would submerge the
+      // entire dune on a distant triangle. Read the original coastal
+      // section at every new vertex, including between the islands.
+      const landform=depositAt(land.w,x,z)
+      if(landform){
+        h=close?height:r.fine(x/gradeStep,z/gradeStep)
+        c=coastalTint[landform.cover]
+        wet=false
+      }else if(basinField(land.w,x,z)<0){
+        h=0;c=0x4a7480;wet=true
+      }
+    }
+    if(h===undefined)h=profiles.length?waterHeight(profiles,x,z,height,Math.hypot(a.span,b.span)+.17):height
     const terrain=fields.length?fieldHeight(fields,[x,z],h):h
-    const k=vertex(a.v,terrain-(res?0:.65),b.v,primary.c,primary.water?1:0)
+    const k=vertex(a.v,terrain-(res?0:.65),b.v,c,wet?1:0)
     if(i&&j)indices.push(k-stride-1,k-1,k-stride,k-1,k,k-stride)
   }
   function elevation(p){

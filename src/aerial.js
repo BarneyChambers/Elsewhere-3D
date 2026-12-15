@@ -15,6 +15,7 @@ const district=['#888a53','#737b48','#7e8246','#91894f','#82844a']
 const farmland=['#988346','#b2a064','#82853e','#b9934d','#a4975c']
 function colour(f){
   const t=f.tags,m=groundType(t)
+  if(f.delta)return {marsh:'#6d844f',levee:'#9a9d5c',barrier:'#ddc697',dune:'#c7ae79'}[f.delta.kind]
   if(m===mats.grass)return district[hash(f.id)%district.length]
   if(m===mats.field)return farmland[hash(f.id)%farmland.length]
   if(m===mats.leaves)return '#5e6240'

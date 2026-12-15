@@ -53,6 +53,13 @@ export function encounters(d,day,night){
     const key=hash(kind,base)
     result.push({kind,n,p,u,key})
   }
+  // Offshore sand and salt grass have no farm access. Foraging birds
+  // can land on either island type, subject to the normal water mask.
+  if(d.env.delta||d.env.tidal){
+    const bank=areas.find(f=>f.delta&&f.tags.place==='islet')
+    if(bank&&!night&&r()<.36)group('hooded-crow',r.int(2,5),pasturePoint(bank,d,r))
+    return result
+  }
   if(r()<(town?.56:.47)){
     const road=villageRoad(d,r)
     if(road)group('hooded-crow',r.int(2,5),road.p,road.u)

@@ -37,6 +37,7 @@ export function layer(f){
   if(t.bridge || t.man_made==='pier'||t.man_made==='breakwater')return 12
   if(f.kind==='area'){
     if(water(t)) return 5
+    if(f.delta)return f.delta.kind==='dune'||f.delta.kind==='levee'?4.7:4.6
     if(t.building)return 14
     if(t.aeroway && t.aeroway!=='aerodrome')return 9
     if(t.leisure||t.amenity||t['area:highway'])return 4

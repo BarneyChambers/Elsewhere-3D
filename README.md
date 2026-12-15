@@ -367,7 +367,7 @@ Press **U** in play or choose **Noclip** in the pause menu. The camera can move 
 
 ## Worlds and saves
 
-Explore **N → Places → Landforms** on `Halcyon` to visit [Brookfield Pinnacle and the disappearing stream](docs/Geography.md#limestone-karst).
+Explore **N → Places → Landforms** on `Halcyon` to visit [Brookfield Pinnacle and the disappearing stream](docs/Geography.md#limestone-karst) or the [six tidal channels and barrier islands of Brierwood Delta](docs/Geography.md#river-deltas-and-barrier-islands).
 
 Try **N → Places → City levels** on `Halcyon`. Choose **64 Yorkbridge Road** and **Travel here**. Follow the two flights through the split-level house to the raised garden, or inspect the [shared elevation model](Elsewhere/docs/Elevations.md) and the map section.
 

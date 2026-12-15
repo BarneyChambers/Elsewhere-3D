@@ -95,7 +95,9 @@ function journal(app,g){
 }
 function survey(a){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
-  const {terrain:t,lot,water,levels,karst}=a
+  const {terrain:t,lot,water,levels,karst,coast}=a
+  const coastal={delta:'River mouth',branch:'Tidal distributary',lagoon:'Lagoon',marsh:'Salt marsh',
+    levee:'Natural levee',dune:'Dune ridge',barrier:'Barrier island'}
   const fact=(k,v)=>v==null||v===''?'':row(k,'<b>'+esc(v)+'</b>')
   const features=a.features.map((f,i)=>
     '<details '+(i===0?'open':'')+'><summary>'+esc(f.name)+' <small>'+readableDistance(f.d)+'</small></summary>'+
@@ -104,6 +106,10 @@ function survey(a){
   return '<div class="survey"><div><h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Atlas elevation',t.elevation+' m')+fact('Cover',a.habitat)+fact('Water',water?.name)+
+    (coast?hr+'<h3>'+esc(coast.name)+' Delta</h3>'+fact('Landform',coastal[coast.kind])+
+      fact('Outlets',coast.arms)+fact('Barrier islands',coast.bars)+
+      (coast.ref?fact('Branch '+coast.ref,coast.percent+'% of river flow'):'')+
+      (coast.span?fact('Length',readableDistance(coast.span)):''):'')+
     (karst?hr+'<h3>'+esc(karst.name)+' · Karst</h3>'+fact('Landform',karst.kind)+fact('Rock','Limestone')+
       (karst.rise?fact(karst.rise>0?'Relief':'Depth',Math.abs(karst.rise)+' m'):
         fact('Stream',readableDistance(karst.length))+fact('Below ground',readableDistance(karst.cave))+
