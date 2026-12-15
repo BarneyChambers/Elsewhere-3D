@@ -3,6 +3,7 @@ import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {route} from '../Elsewhere/src/path.js'
 import {chooseSpawn,rallyPoint} from './spawn.js'
 import {Land,mapRecords,transferList} from './tiles.js'
+import {batchSphere} from './mesh.js'
 import {lookUpCars} from './classifieds-world.js'
 import {lookUpShops} from './directory-world.js'
 import {nearestMotor} from './motor-sites.js'
@@ -44,6 +45,9 @@ self.onmessage=async ({data:q})=>{
         land=new Land(world)
       }
       data=land.generate(q.i,q.j,q.detail)
+      // Avoid scanning the full vertex buffers on the main thread when
+      // a new sector arrives in the middle of a drive.
+      for(const mesh of [data.base,data.near,data.glass])mesh.sphere=batchSphere(mesh.data)
       files=transferList(data)
     }else if(op==='field'){
       data=mapRecords(streetFeatures(world,pad(q.box,64)),q.box)

@@ -24,6 +24,17 @@ export function tipMatrix(m,e,piece,prop,time,origin){
     mix(start.y,f.y,tumble)+radius+bounce-a[5]*half,
     mix(start.p[1],f.end[1],tumble)-origin[1]-a[6]*half)
 }
+// The same static prop in the same slot already has the correct transform
+// and tint. A falling prop needs a fresh pose on every frame of its tumble.
+function reserve(mesh,prop,time){
+  if(!mesh||mesh.count>=limit)return -1
+  const index=mesh.count++,fall=prop.fall
+  const key=fall?(time<fall.at+fall.life?null:fall):prop
+  if(key&&mesh.placed[index]===key)return -1
+  mesh.placed[index]=key
+  mesh.changed=true
+  return index
+}
 // Distance-cull small props individually and submit a single instance buffer
 // per model. Street and room materials share one texture atlas.
 export class Scenery{
@@ -43,7 +54,7 @@ export class Scenery{
     this.color=new THREE.Color()
     for(const prop of scene.children){
       const obj=new THREE.InstancedMesh(prop.geometry,mat,limit)
-      obj.frustumCulled=false;obj.count=0
+      obj.frustumCulled=false;obj.count=0;obj.placed=[]
       obj.layers.enable(1);obj.layers.enable(2)
       obj.setColorAt(0,this.color)
       obj.instanceColor.setUsage(THREE.DynamicDrawUsage)
@@ -56,14 +67,20 @@ export class Scenery{
   sync(view,g){
     const max=[42,63,86][view.quality],threshold=(max+HALF*1.42)**2
     const m=this.instance,e=this.rotation
-    for(const b of this.groups.values())b.count=0
+    const shifted=this.x!==view.origin[0]||this.z!==view.origin[1]
+    this.x=view.origin[0];this.z=view.origin[1]
+    for(const b of this.groups.values()){
+      b.count=0;b.changed=false
+      if(shifted)b.placed.length=0
+    }
     for(const d of g.space.sectors.values()){
       if(!d.scenery||dist2(g.p,d.origin)>threshold)continue
       for(const prop of d.scenery){
         const {p,key,y,theta,tilt,scale,tone}=prop
         if(dist2(prop.fall?.end||p,g.p)>max*max*(key==='sack'||key==='cone'?.46:1))continue
         const mesh=this.groups.get(key)
-        if(!mesh||mesh.count>=limit)continue
+        const i=reserve(mesh,prop,g.time)
+        if(i<0)continue
         if(prop.fall)tipMatrix(m,e,this.spin,prop,g.time,view.origin)
         else{
           m.makeRotationFromEuler(e.set(0,theta,tilt,'YXZ'))
@@ -71,8 +88,8 @@ export class Scenery{
           m.setPosition(p[0]-view.origin[0],y,p[1]-view.origin[1])
         }
         m.elements[15]=2
-        mesh.setColorAt(mesh.count,this.color.setRGB((tone>>16)/255,((tone>>8)&255)/255,(tone&255)/255))
-        mesh.setMatrixAt(mesh.count++,m)
+        mesh.setColorAt(i,this.color.setRGB((tone>>16)/255,((tone>>8)&255)/255,(tone&255)/255))
+        mesh.setMatrixAt(i,m)
       }
     }
     for(const [room,t] of view.interiors){
@@ -80,18 +97,20 @@ export class Scenery{
       for(const prop of room.fittings){
         if(!prop.model)continue
         const mesh=this.groups.get(prop.model)
-        if(!mesh||mesh.count>=limit)continue
+        const i=reserve(mesh,prop,g.time)
+        if(i<0)continue
         const {theta,p,tone}=prop
         m.makeRotationY(theta)
         m.setPosition(p[0]-view.origin[0],room.y+.013,p[1]-view.origin[1])
         m.elements[15]=2
-        mesh.setColorAt(mesh.count,this.color.setRGB((tone>>16)/255,((tone>>8)&255)/255,(tone&255)/255))
-        mesh.setMatrixAt(mesh.count++,m)
+        mesh.setColorAt(i,this.color.setRGB((tone>>16)/255,((tone>>8)&255)/255,(tone&255)/255))
+        mesh.setMatrixAt(i,m)
       }
     }
     for(const group of this.groups.values()){
       group.visible=group.count>0
-      if(group.count){group.instanceMatrix.needsUpdate=true;group.instanceColor.needsUpdate=true}
+      group.placed.length=group.count
+      if(group.changed){group.instanceMatrix.needsUpdate=true;group.instanceColor.needsUpdate=true}
     }
   }
 }
