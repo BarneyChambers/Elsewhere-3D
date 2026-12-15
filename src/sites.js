@@ -1,3 +1,4 @@
+import {vergeLamp} from './streetlights.js'
 import {signalPlan} from './signals.js'
 import {forecourt} from './forecourt.js'
 import {fountain} from './fountains.js'
@@ -64,6 +65,14 @@ function plane(tile,p,u,r){
 }
 export function pointFeature(tile,f) {
   const p=f.p[0],t=f.tags,id=f.id
+  if(t.highway==='street_lamp'){
+    // Both sectors resolve the same world-space placement before ownership.
+    // Leave the original survey point intact for the map and signal planner.
+    const post=vergeLamp(f,tile.fs)
+    if(post&&tile.owns(post.p)&&!tile.solids.some(o=>segDist2(post.p,o.a,o.b)<(.38+o.r)**2))
+      lamp(tile,post.p,post.u,id)
+    return
+  }
   if(t.highway==='traffic_signals'){
     // A pole can belong to the next streaming sector. Plan from the same
     // junction in both tiles and test ownership at the resolved position.
@@ -81,8 +90,7 @@ export function pointFeature(tile,f) {
   }
   if(t.entrance||t.shop||t.highway==='crossing'||t.highway==='turning_circle')return
   const {u,v}=align(tile,p)
-  if(t.highway==='street_lamp')lamp(tile,p,[-v[0],-v[1]],id)
-  else if(t.highway==='bus_stop')stop(tile,p,u,f)
+  if(t.highway==='bus_stop')stop(tile,p,u,f)
   else if(t.amenity==='bench')bench(tile,p,u,id)
   else if(t.amenity==='fountain')fountain(tile,p,f)
   else if(t.man_made==='lighthouse')beacon(tile,f,u)

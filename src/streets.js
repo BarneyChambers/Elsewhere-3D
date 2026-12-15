@@ -1,3 +1,4 @@
+import {clearLamp} from './streetlights.js'
 import {signalHead} from './signals.js'
 import {socket} from './lamp-impact.js'
 import {roadSpace,guardRails,kerbs,travellers,roadSign,wreckModel} from './roadside.js'
@@ -338,7 +339,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
     })
     if(urban)each(39,9,(x,r,ref)=>{
       const p=q(x,-w/2-.82)
-      if(tile.owns(p)&&clear(tile,p,.21,true)&&!tile.lampPoints.some(g=>dist2(g.p[0],p)<16**2))lamp(tile,p,v,ref)
+      if(tile.owns(p)&&clearLamp(p,tile.fs)&&!tile.lampPoints.some(g=>dist2(g.p[0],p)<16**2))lamp(tile,p,v,ref)
     })
   }
   each(2.26,1,(x,r,ref)=>{
