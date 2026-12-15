@@ -60,6 +60,8 @@ pnpm start
 
 Open [localhost:4173](http://localhost:4173/). The build also writes a self-contained `dist/Elsewhere 3D.html`. For reliable local saves, play on the same browser and origin each time. A different hostname, port or local file may have separate storage.
 
+For the offline **High & low** tour, run `pnpm guide`. Keep `Field guide.html`, `Elsewhere.html` and `Elsewhere 3D.html` together in `dist`. Open **Field guide.html** and choose a station on the S1 line, inspect a landform, or start a 3D visit at a photographed location. The guide reads the pinned generator and checks that each Postcard is still near the right place.
+
 If you already cloned the repository, run `git submodule update --init --recursive` to fetch the pinned world generator. `pnpm dev` watches the game source. Refresh the page after a rebuild. `pnpm lint` and `pnpm test` check the code and simulations.
 
 Run `pnpm atlas:check` to compare the local generator with the committed pin, the staged revision and its save identity. Add `--remote` to compare the default Elsewhere branch as well. Both checks are read-only. See [shared world data](docs/Geography.md#shared-world-data) before changing the pin.
