@@ -1,3 +1,4 @@
+import {restoreRoll,recoverVehicle} from './rollover.js'
 import {cars} from './car-models.js'
 import {charms} from './motor-goods.js'
 import {installPart} from './motor-service.js'
@@ -70,6 +71,7 @@ export class Game extends Survival{
       for(const k of fields)if(Object.hasOwn(saved,k))this[k]=saved[k]
       for(const v of Object.values(this.vehicles)){
         if(!Number.isInteger(v.model)||!cars[v.model])v.model=0
+        restoreRoll(v)
         if(Object.hasOwn(v,'flats')){
           if(!Array.isArray(v.flats)||v.flats.length!==4||v.flats.some(x=>!Number.isFinite(x)||x<0||x>1)||!v.flats.some(Boolean))delete v.flats
         }
@@ -411,7 +413,7 @@ export class Game extends Survival{
     if(camp)push(camp,'camper',camp.name+'  ·  Make camp',2,-.429)
     const car=this.closestCar()
     if(this.canReachCar(car)){
-      const action=car.hp<=0?'Disabled':car.fuel<=0?'Out of fuel':'Drive'
+      const action=car.tumble?'Right vehicle':car.hp<=0?'Disabled':car.fuel<=0?'Out of fuel':'Drive'
       push(car,'car',action+'  ·  '+carName(car)+'  ·  '+Math.round(car.fuel)+'% fuel',3.74,-.6)
     }
     if(!this.room&&this.nearWater()&&this.bag.empty)push({p,y:this.y},'water','Fill bottle',1,3)
@@ -495,6 +497,7 @@ export class Game extends Survival{
     if(!equipment&&!['service','fuel','wrench'].includes(item))return false
     const car=fromBoot?this.vehicles[fromBoot.vehicle]:this.driving?this.vehicles[this.driving]:this.closestCar()
     if(!this.canReachCar(car)){this.message('Stand beside a usable vehicle');return false}
+    if(car.tumble){this.message('Right the vehicle before servicing it');return false}
     if(roadSpeed(car)>.35){this.message('Stop before servicing the vehicle');return false}
     if(equipment)return installPart(this,car,item,fromBoot)
     const tyre=item==='service'?worstTyre(car):-1
@@ -535,6 +538,7 @@ export class Game extends Survival{
   toggleLight(high=false){
     if(this.driving){
       const car=this.vehicles[this.driving]
+      if(car.tumble)return
       if(high){
         car.highBeam=!car.highBeam||!car.headlights
         car.headlights=true
@@ -548,14 +552,16 @@ export class Game extends Survival{
   }
   drive(v){
     if(this.driving){
+      if(v.tumble&&(!v.tumble.rest||roadSpeed(v)>.12)){this.message('Wait for the vehicle to stop');return}
       if(roadSpeed(v)>1.48||v.airborne){this.message('Stop before getting out');return}
       const spot=this.space.safeSpot(exitPoint(v),.41,true,5)
       if(!spot){this.message('No room beside the car');return}
       resetCar(v);v.headlights=v.highBeam=false;v.parked=true;this.velocity=[0,0]
       this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot)
-      this.board=boarding(this,v,true)
+      this.board=v.tumble?null:boarding(this,v,true)
     }else{
       if(!this.canReachCar(v))return
+      if(v.tumble){recoverVehicle(this,v);return}
       if(v.hp<=0||v.fuel<=0){this.boot();return}
       loadCargo(this,v)
       this.board=boarding(this,v)

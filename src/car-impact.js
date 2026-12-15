@@ -1,3 +1,4 @@
+import {trip,rollStep,settleRoll} from './rollover.js'
 import {clipWheel,wheels} from './tyre-condition.js'
 import {vehicleFit} from './vehicle-surface.js'
 import {cars} from './car-models.js'
@@ -70,6 +71,7 @@ function resolve(g,v,c,tune){
   const result=exchange(g,v,tune,c,close,v.v*nz-v.lateral*nx)
   if(!result)return
   const {closing,sliding,impulse,friction}=result
+  trip(g,v,tune,c,closing,impulse)
   v.v+=impulse*nx-friction*nz
   v.lateral+=impulse*nz+friction*nx
   v.spin=clamp(v.spin+impulse*arm/tune.inertia,-2.86,2.86)
@@ -83,14 +85,15 @@ export function moveCar(g,v,u,p,tune){
   v.p=p;v.u=u
   for(let pass=0;pass<4;pass++){
     let best
-    const y=v.y+clamp(v.ride||0,-.17,1.9)
+    const y=v.y+(v.tumble?0:clamp(v.ride||0,-.17,1.9))
     space.each(v.p,2.61,s=>{
-      if(s.entity===v.id||v.tow&&s.entity===v.tow||s.y>y+tune.roof||s.y+s.h<y+.142)return
+      if(s.entity===v.id||v.tow&&s.entity===v.tow||s.y>y+(v.tumble?.height||tune.roof)||s.y+s.h<y+.142)return
       // The driven body solves this pair first. The secondary step still
       // resolves walls and other parked bodies, including chain collisions.
       if(v.rolling&&g.driving&&s.entity===g.driving)return
       const deck=s.entity&&space.decks.get(s.entity)
-      const c=deck?carPair(v,deck,tune):bodyContact(v.p,u,s,2.164,tune.halfWidth)
+      const c=deck?carPair(v,deck,tune):bodyContact(v.p,u,s,2.164,v.tumble?.width||tune.halfWidth)
+      if(c)c.height=s.fence||s.y+s.h-y
       if(c&&(!best||c.depth>best.depth))best=c
     })
     if(!best)break
@@ -112,6 +115,7 @@ export function moveCar(g,v,u,p,tune){
 }
 
 export function parkLoose(g,v){
+  settleRoll(v)
   v.v=v.lateral=v.spin=0
   delete v.rolling;delete v.bump
   g.rolling.delete(v.id)
@@ -123,6 +127,7 @@ export function parkLoose(g,v){
 export function looseStep(g,dt){
   for(const v of g.rolling.values()){
     if(!g.space.get(v.p)){parkLoose(g,v);continue}
+    if(v.tumble)rollStep(g,v,cars[v.model||0],dt)
     const speed=Math.hypot(v.v,v.lateral)
     const drag=(v.wreck?8.74:6.68)*(1-.26*clamp(g.wet||0)-.27*clamp(g.packSnow||0))
     const fraction=speed>.015?Math.max(0,1-drag*dt/speed):0
@@ -140,11 +145,12 @@ export function looseStep(g,dt){
       g.mission.cachePos=add(v.p,v.u,-2.02)
       if(marker)g.marker=g.mission.cachePos.slice()
     }
-    if(Math.hypot(v.v,v.lateral)<.04&&Math.abs(v.spin)<.018)parkLoose(g,v)
+    if((!v.tumble||v.tumble.rest)&&Math.hypot(v.v,v.lateral)<.04&&Math.abs(v.spin)<.018)parkLoose(g,v)
   }
 }
 
 export function resetCar(v){
+  settleRoll(v)
   if(v.manual)v.manual=1
   delete v.throwAge;delete v.throwDir;delete v.nextGear
   v.v=v.lateral=v.spin=v.steer=v.slip=v.skid=v.load=v.gear=v.rpm=0

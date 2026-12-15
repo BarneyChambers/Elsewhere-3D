@@ -25,7 +25,7 @@ const speed=v=>Math.hypot(v.v||0,v.lateral||0)
 function inBay(v,pump){
   const d=sub(v.p,pump.centre)
   return Math.abs(dot(d,pump.u))<2.09&&Math.abs(dot(d,normal(pump.u)))<4.22&&
-    Math.abs(v.y-pump.y)<2.57&&!v.rolling
+    Math.abs(v.y-pump.y)<2.57&&!v.rolling&&!v.tumble
 }
 export function atPump(g){
   const v=g.vehicles[g.driving]

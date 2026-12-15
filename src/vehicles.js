@@ -122,7 +122,8 @@ export class Fleet{
         suspension(g.space,v,vehicleFit[v.model||0])
       }
       m.makeRotationFromEuler(carRotation(v,this.euler))
-      m.setPosition(v.p[0]-origin[0],v.y+v.ride,v.p[1]-origin[1])
+      const slide=v.tumble?.offset||0
+      m.setPosition(v.p[0]-origin[0]-v.u[1]*slide,v.y+v.ride,v.p[1]-origin[1]+v.u[0]*slide)
       const a=m.elements
       // Bottom row is reserved by the vertex shader, outside the affine part.
       const detailed=drivable&&d<[15,26,39][q]**2&&this.detail.parts[v.model||0].count<24

@@ -1,3 +1,4 @@
+import {poseRoll} from './rollover.js'
 import {lowered} from './tyre-condition.js'
 import {classics} from './classics.js'
 import {add,normal,clamp,mix} from './geo.js'
@@ -27,6 +28,7 @@ export function suspension(space,v,fit){
   v.pitch=clamp(Math.atan(rise),-.43,.43)
   v.bank=clamp(Math.atan((a-b+c-d)*.25/width*Math.cos(v.pitch)),-.32,.32)
   v.ride=clamp((a+b+c+d)*.25-rise*(front+rear)*.5-v.y,-.36,.36)-.013
+  if(v.tumble)poseRoll(v,v.bank,v.pitch,v.y+v.ride)
 }
 
 // Samples through the actual converted car bodies, in vehicle
@@ -61,7 +63,7 @@ export function platform(v,wreck=false){
   return {v,k,wreck,cab:cab[k]||0,bed:beds[k]||0}
 }
 export function parked(deck,driver){
-  return deck&&deck.v.id!==driver&&!deck.v.rolling&&Math.abs(deck.v.v||0)<.05
+  return deck&&deck.v.id!==driver&&!deck.v.rolling&&!deck.v.tumble&&Math.abs(deck.v.v||0)<.05
 }
 function shell(deck,x,z){
   if(deck.v.rack&&!deck.wreck){

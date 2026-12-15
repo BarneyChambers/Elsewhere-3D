@@ -114,7 +114,7 @@ export function hearth(g){
 export function drivingMix(car,acceleration=0){
   if(!car)return null
   const lateral=car.lateral||0,speed=Math.hypot(car.v||0,lateral)
-  const running=car.hp>0&&car.fuel>0
+  const running=!car.tumble&&car.hp>0&&car.fuel>0
   if(!running&&speed<.21)return null
   const reverse=car.gear===-1||car.v<-.03
   const clutch=clamp((car.shift||0)/.114)
@@ -135,7 +135,7 @@ export function drivingMix(car,acceleration=0){
   const slide=car.airborne?0:clamp(Math.max(slip,car.handbrake?.65:0)-.084)*clamp((speed-2.8)/4.4)
   return {speed,running,rpm,load,rate:clamp(rpm/1290*character,.56,2.714),highRate:clamp(rpm/2400*character,.46,3.112),
     motor:(.208+.064*load)*Math.sqrt(1-cross),drive:(.128+.133*load+.067*tone)*Math.sqrt(cross),
-    cutoff:917+tone*1338+load*1036+(reverse?247:0),family,road:car.airborne?0:.178*clamp(speed/12)**.714*volume,
+    cutoff:917+tone*1338+load*1036+(reverse?247:0),family,road:car.airborne||car.tumble?0:.178*clamp(speed/12)**.714*volume,
     roadRate:(.714+.6*moving)*pitch,roadCut:lowpass*(.69+.31*moving),squeal:slide*rubber*.24,
     skid:slide>.127,slide,pan:clamp(lateral*.043,-.45,.45)}
 }

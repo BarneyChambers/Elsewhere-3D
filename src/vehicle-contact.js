@@ -34,7 +34,8 @@ export class VehicleHull{
     this.length=v.caravan?camper.x:halfLength
     this.lateral=v.lateral||0;this.speed=Math.hypot(this.v,this.lateral)
     this.width=v.caravan?camper.z:widths[this.model]
-    this.p=v.p.slice();this.y=v.y+(v.ride||0);this.yaw=v.yaw
+    this.p=v.p.slice();this.y=v.y+(v.tumble?0:v.ride||0);this.yaw=v.yaw
+    this.capsized=!!v.tumble;this.projected=v.tumble?.width||this.width
     this.u=v.u
     const continuous=previous?.id===v.id&&dist2(v.p,previous.p)<(1+this.speed*dt)**2
     this.from=continuous?previous.p:add(add(this.p,this.u,-this.v*dt),[-this.u[1],this.u[0]],-this.lateral*dt)
@@ -44,7 +45,8 @@ export class VehicleHull{
     this.front=new V(1,0,0).applyEuler(e)
     this.up=axisY.clone().applyEuler(e)
     this.side=new V(0,0,1).applyEuler(e)
-    this.origin=new V(this.p[0],v.y+(v.ride||0),this.p[1])
+    const offset=v.tumble?.offset||0
+    this.origin=new V(this.p[0]-v.u[1]*offset,v.y+(v.ride||0),this.p[1]+v.u[0]*offset)
     this.travel=new V(this.p[0]-this.from[0],continuous?this.y-previous.y:0,this.p[1]-this.from[1])
     this.delta=new V()
   }
@@ -54,8 +56,8 @@ export class VehicleHull{
     const c=p[0]-this.from[0],d=p[1]-this.from[1]
     const x=a*this.u[0]+b*this.u[1],y=b*this.u[0]-a*this.u[1]
     const x0=c*this.axis[0]+d*this.axis[1],y0=d*this.axis[0]-c*this.axis[1]
-    if(Math.abs(floor-this.y-x*this.front.y-y*this.side.y)>.616)return
-    const w=this.width+radius,reach=this.length+radius
+    if(Math.abs(floor-this.y-x*this.front.y-(this.capsized?0:y*this.side.y))>.616)return
+    const w=this.projected+radius,reach=this.length+radius
     const sx=slab(x0,x,reach),sy=slab(y0,y,w)
     if(!sx||!sy)return
     const t=Math.max(sx[0],sy[0])

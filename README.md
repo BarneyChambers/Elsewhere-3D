@@ -133,6 +133,7 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | Shift + P in a car | Toggle wheel instruments. In Survival, read a driver’s handbook first |
 | V, Shift + F in a car | Switch between the driver's seat and chase view, switch high beams |
 | Comma, period, G in a car | Indicate left or right, flash the hazards |
+| R or E after a rollover | Right the vehicle or climb out once it stops |
 | T between pumps, E on foot | Stop for workshop service or collect a fuel can |
 | T at rest, Shift + T at a pump | Hitch or unhitch a caravan |
 | K, H, P | Photo mode, toggle HUD, show performance |
@@ -172,7 +173,11 @@ Ten cars turn up in the sandbox. The condition of the roads, the gear you bring 
 
 These are rounded peaks on a 1.45 km run on Green Road with the automatic gearbox. Weather, road surface, damage, passengers, luggage and gradient affect handling. The instrument strip reports speed, gear, surface or traction state, engine revs, fuel and condition. Slow down before accessing the boot or getting out. A vehicle repair kit restores up to 45 points of condition and reduces dents. Damage to both cars survives a save. Tyre tracks, spray and fragments fade during play.
 
-A parking tap leaves another car in place. Hit it harder and the bumper overlap, cargo weight and mass of each vehicle determine how far they slide or spin. Displaced wrecks can hit other cars and infected. Their boot contents and climbable roofs follow their new position, even after leaving town or reloading. Up to eight unoccupied vehicles can slide at once. The game simulates yaw and suspension, without rollovers or detachable body panels.
+A parking tap leaves another car in place. Hit it harder and the bumper overlap, cargo weight and mass of each vehicle determine how far they slide or spin. Displaced wrecks can hit other cars and infected. Their boot contents and climbable roofs follow their new position, even after leaving town or reloading. Up to eight unoccupied vehicles can slide at once. A hard sideways impact can tip the car onto its side or roof. The live roll simulation applies to the driven vehicle without a caravan. Parked cars and trailers stay upright. Body panels deform but remain attached.
+
+![A van resting on its roof on Briar Pass](docs/screens/rollover.jpg)
+
+Wait for the car to settle. Press **R** to right it or **E** to climb out. Stand beside an overturned car and press **E** to put it back on its wheels. Damage, fuel and cargo carry through recovery. Use **Shift + R** for first aid in an overturned car. The camera stays in chase view during a rollover, even if you were driving from inside.
 
 Automatic is the default. In manual, use the amber shift light and tachometer. Lift off in a lower gear for extra engine braking. The clutch works automatically and **S** still brakes into reverse. If the next lower gear would over-rev the engine, the driver holds the current gear and shows the speed to aim for.
 

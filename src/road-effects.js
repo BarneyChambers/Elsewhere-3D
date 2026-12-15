@@ -175,9 +175,9 @@ export class RoadEffects{
   }
   emit(view,g,v){
     const w=view.uniforms.windVelocity.value
-    const side=normal(v.u),wind=[w.x,w.y],fit=vehicleFit[v.model%4]
-    const lift=v.y+(v.ride||0),r=this.r
-    if(v.hp>0&&v.fuel>0&&g.speed<12&&g.time>this.idle){
+    const side=normal(v.u),wind=[w.x,w.y],fit=vehicleFit[v.model||0]
+    const lift=v.y+(v.tumble?0:v.ride||0),r=this.r
+    if(!v.tumble&&v.hp>0&&v.fuel>0&&g.speed<12&&g.time>this.idle){
       const p=add(add(v.p,v.u,-2.206),side,-.451)
       const temp=g.degrees??12
       this.puff(g,p,lift+.21-2.206*Math.sin(v.pitch||0),add(add([0,0],wind,.18),v.u,-.662),.193,
@@ -191,7 +191,7 @@ export class RoadEffects{
         r(1.05,1.81),r(1.2,1.87),r(.396,.994),bad>.47?carbon:rubber,.22+.75*bad)
       this.smoke=g.time+mix(.149,.053,bad)
     }
-    if(!this.last||this.last.id!==v.id||dist2(v.p,this.last.p)>8**2||v.airborne||g.speed<.31){
+    if(!this.last||this.last.id!==v.id||dist2(v.p,this.last.p)>8**2||v.airborne||v.tumble||g.speed<.31){
       this.wheels.fill(null)
       this.last={id:v.id,p:v.p.slice(),yaw:v.yaw,travel:0}
       return

@@ -56,6 +56,10 @@ export class Driver{
     const q=new Q().setFromEuler(carRotation(v))
     const footOrigin=root.position.clone()
     const origin=footOrigin.clone().add(new V(v.p[0]-g.p[0],v.y-g.y+(v.ride||0),v.p[1]-g.p[1]))
+    if(v.tumble){
+      origin.x-=v.u[1]*v.tumble.offset
+      origin.z+=v.u[0]*v.tumble.offset
+    }
     const at=p=>p.applyQuaternion(q).add(origin)
     const hipGoal=at(new V(hip[0]+forward,hip[1]+height,hip[2]))
     root.quaternion.copy(q).multiply(bodyAxis)

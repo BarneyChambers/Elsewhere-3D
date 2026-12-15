@@ -11,7 +11,7 @@ export function carPair(v,deck,tune){
   if(dx*dx+dz*dz>26)return
   const x=dx*v.u[0]+dz*v.u[1],z=dz*v.u[0]-dx*v.u[1]
   const c=v.u[0]*b.u[0]+v.u[1]*b.u[1],s=v.u[0]*b.u[1]-v.u[1]*b.u[0]
-  const l=2.164,w=tune.halfWidth,L=deck.wreck?2.205:2.23,W=deck.wreck?.935:.965
+  const l=2.164,w=v.tumble?.width||tune.halfWidth,L=deck.wreck?2.205:2.23,W=b.tumble?.width||(deck.wreck?.935:.965)
   let nx=0,nz=0,depth=Infinity
   for(let i=0;i<4;i++){
     const a=i===0?1:i===1?0:i===2?c:-s

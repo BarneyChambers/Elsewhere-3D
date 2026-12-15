@@ -307,8 +307,12 @@ export class Space{
   reposition(v){
     const deck=v.caravan?this.coaches.get(v.id):this.decks.get(v.id)
     if(deck?.start===undefined)return
-    const ps=rect(v.p,v.u,deck.w,deck.d)
-    for(let j=0;j<4;j++)updateWall(this.dynamic[deck.start+j],ps[j],ps[(j+1)%4],v.y)
+    const ps=rect(v.p,v.u,deck.w,v.tumble?v.tumble.width*2:deck.d)
+    for(let j=0;j<4;j++){
+      const wall=this.dynamic[deck.start+j]
+      if(deck.h)wall.h=v.tumble?.height||deck.h
+      updateWall(wall,ps[j],ps[(j+1)%4],v.y)
+    }
     if(deck.boot){deck.boot.p=add(v.p,v.u,-2.02);deck.boot.y=v.y+.9}
   }
   setDynamic(list){
@@ -321,14 +325,15 @@ export class Space{
       if(item.coach)this.coaches.set(id,{w,d,start:this.dynamic.length})
       if(item.vehicle){
         const deck=platform(item.vehicle,!!item.vehicle.wreck)
-        deck.start=this.dynamic.length;deck.w=w;deck.d=d
+        deck.start=this.dynamic.length;deck.w=w;deck.d=d;deck.h=h
         if(item.vehicle.wreck)deck.boot={id,p:add(p,u,-2.02),y:y+.9,kind:'car',...shipment(item.vehicle.operator)}
         this.decks.set(id,deck)
         this.dynamicDecks.push(id)
       }
-      const ps=rect(p,u,w,d)
+      const roll=item.vehicle?.tumble
+      const ps=rect(p,u,w,roll?roll.width*2:d)
       for(let j=0;j<4;j++){
-        const s={r:.05,h,entity:id}
+        const s={r:.05,h:roll?.height||h,entity:id}
         if(item.coach)s.coach=item.coach
         updateWall(s,ps[j],ps[(j+1)%4],y)
         this.dynamic.push(s)

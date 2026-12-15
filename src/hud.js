@@ -110,11 +110,11 @@ function hitchDial(g,v){
 }
 function instruments(g){
   const v=g.vehicles[g.driving]
-  const shift=shiftHint(v)
+  const shift=!v.tumble&&shiftHint(v)
   const gear=v.gear===-1?'R':v.manual?'M'+v.manual:v.gear||'N'
-  const state=!v.hp?'Disabled':!v.fuel?'Empty':v.airborne?'Air':v.handbrake?'Handbrake':v.brake?'Braking':v.slip>.51?'Sliding':v.surface||'Parked'
+  const state=v.tumble?(v.tumble.rest?'Overturned':v.tumble.recover!=null?'Righting':'Rolling'):!v.hp?'Disabled':!v.fuel?'Empty':v.airborne?'Air':v.handbrake?'Handbrake':v.brake?'Braking':v.slip>.51?'Sliding':v.surface||'Parked'
   const gauge=(id,name,value)=>`<span class="gauge ${value<20?'alert':''}" aria-label="${name} ${pct(value)}%">${icon(id,16)}${pct(value)}%</span>`
-  return `<div class="dash${g.cockpit&&!g.rearView?' inCab':''}">
+  return `<div class="dash${g.cockpit&&!v.tumble&&!g.rearView?' inCab':''}">
     <strong>${Math.round(g.speed*3.6)}</strong><small>km/h</small><b class="${shift?'change':''}">${gear}</b>
     <section><label>${esc(shift||state)}</label><div class="tach"><i style="width:${pct((v.rpm||0)/67)}%"></i></div></section>
     ${tyreIndicator(v)}<div class="dashHealth">${gauge('fuel','Fuel',v.fuel)}${gauge('craft','Condition',v.hp)}</div>${hitchDial(g,v)}
@@ -122,6 +122,7 @@ function instruments(g){
 }
 function helpKeys(g){
   if(g.driving){
+    if(g.vehicles[g.driving]?.tumble)return '<div>Map <kbd>M</kbd></div><div>Horn <kbd>Q</kbd></div>'
     const unhitch=g.vehicles[g.driving]?.tow&&g.speed<=.35?'<div>Unhitch <kbd>'+(g.prompt?.pump?'Shift T':'T')+'</kbd></div>':''
     const manual=g.vehicles[g.driving]?.manual
     if(g.padHints)return '<div>Drive / Brake <kbd>RT LT</kbd></div><div>Handbrake <kbd>A</kbd></div><div>Creep <kbd>B</kbd></div><div>'+(manual?'Auto':'Manual')+' <kbd>X</kbd></div><div>Shift <kbd>LB RB</kbd></div><div>View <kbd>Y</kbd></div><div>Look back <kbd>RS</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
@@ -149,7 +150,7 @@ export function drawHud(g,view,settings,metrics){
   const tape=g.driving&&!g.flight&&g.deck?.playing?recording(g.deck.id):null
   const now=tape?`<div class="nowPlaying"><span>♪</span> ${esc(tape.name)} <b>${runTime(g.deck.at)}</b></div>`:''
   update('time',`${speed?'<span class="rateBadge">'+speed+'</span>':''}${icon(g.dark&&g.weather==='Clear'?'energy':g.weather.toLowerCase(),18)}${g.date}<div class="tiny">Day ${pad2(g.day)}  /  ${esc(g.weather)} · ${Math.round(g.degrees)}°C</div>${now}`)
-  update('wheelLoad',g.telemetry&&g.driving&&!g.flight?wheelDisplay(g.vehicles[g.driving]):'')
+  update('wheelLoad',g.telemetry&&g.driving&&!g.vehicles[g.driving]?.tumble&&!g.flight?wheelDisplay(g.vehicles[g.driving]):'')
   if(g.glasses){
     for(const id of ['needs','context','directions','prompts','hints'])update(id,'')
     update('hotbar','<div class="action"><kbd>Scroll</kbd> Zoom &nbsp; <kbd>E</kbd> Mark &nbsp; <kbd>X</kbd> Lower</div>')
@@ -172,12 +173,13 @@ export function drawHud(g,view,settings,metrics){
     mark.style.setProperty('--rise',Math.round((recoil(g)?.spread||0)*17)+'px')
     if(g.reload)mark.style.setProperty('--progress',pct(g.reload.progress*100)+'%')
     update('hints',settings.hints?helpKeys(g):'')
-    update('context',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?'Crouched':'',g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun?'Shift R':'R')+' to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
+    update('context',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?'Crouched':'',g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun||g.vehicles[g.driving]?.tumble?'Shift R':'R')+' to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
+    const rolled=g.vehicles[g.driving]?.tumble
     const pump=g.driving&&g.prompt?.pump
     const guide=g.driving&&g.speed<3.26&&hitchGuide(g,g.vehicles[g.driving])
     const towHint=guide&&!guide.attached?(guide.ready?'<kbd>'+(pump?'Shift T':'T')+'</kbd> ':'')+esc(guide.label):''
     const action=pump?(g.speed>.35?'Stop for service':'<kbd>T</kbd> '+esc(pump.name)):g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
-    const interact=[action,towHint].filter(Boolean).join(' &nbsp; ')
+    const interact=rolled?(rolled.rest&&g.speed<=.12?'<kbd>R</kbd> Right vehicle &nbsp; <kbd>E</kbd> Climb out':rolled.recover!=null?'Righting vehicle':'Wait for the vehicle to stop'):[action,towHint].filter(Boolean).join(' &nbsp; ')
     const riposte=g.melee?.counter?.until>g.time&&settings.hints
     const boot=g.prompt?.action==='car'?'<kbd>O</kbd> Boot':''
     const vault=g.seat?.phase==='idle'?'<kbd>Space</kbd> Rest 30 min':g.vaultHint?'<kbd>Space</kbd> '+g.vaultLabel:''

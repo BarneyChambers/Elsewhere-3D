@@ -5,7 +5,7 @@ import {weight} from './items.js'
 
 const topAngle=camper.limit
 const draw=camper.arm
-const parked=v=>v&&!v.rolling&&Math.hypot(v.v||0,v.lateral||0)<=.35&&!v.airborne
+const parked=v=>v&&!v.tumble&&!v.rolling&&Math.hypot(v.v||0,v.lateral||0)<=.35&&!v.airborne
 
 // The drawbar end must coincide with the ball at every step. The tyre
 // contact patch has zero displacement normal to the mean wheel heading.

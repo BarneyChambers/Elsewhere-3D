@@ -39,7 +39,7 @@ function personal(g,v){
   const here=g.driving===v.id
   const addr=here?[g.street,g.town]:[v.lastRoad,v.lastTown]
   const tow=linked(g,v)
-  const details=[v.flats?flatCount(v)+' low':'',v.trail?'Trail tyres':'Road tyres',v.chains?'Chains':'',
+  const details=[v.tumble?'Overturned':'',v.flats?flatCount(v)+' low':'',v.trail?'Trail tyres':'Road tyres',v.chains?'Chains':'',
     v.airhorn?'Twin horns':'',v.charm?items[v.charm]?.name:'',v.rack?'Roof rack':null,coats[v.finish]?.[0],
     v.livery?liveries[v.livery]:null,tow?camperName(tow):null].filter(Boolean).join(' · ')
   const bag=bootRecord(g,v)

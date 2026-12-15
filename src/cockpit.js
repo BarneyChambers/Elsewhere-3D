@@ -9,7 +9,7 @@ import {sleeveGeometry} from './eye-view.js'
 // Compose head movement on top of the sprung chassis. Reusing the orbit
 // camera's interpolated height would move the wheel through the driver.
 export function atWheel(g){
-  return !!(g.cockpit&&g.driving&&g.vehicles[g.driving]&&!g.board&&!g.dead&&!g.photo&&!g.flight&&!g.rearView&&!g.talking)
+  return !!(g.cockpit&&g.driving&&g.vehicles[g.driving]&&!g.vehicles[g.driving].tumble&&!g.board&&!g.dead&&!g.photo&&!g.flight&&!g.rearView&&!g.talking)
 }
 export function driverEye(cam,g,view,kick){
   const v=g.vehicles[g.driving]

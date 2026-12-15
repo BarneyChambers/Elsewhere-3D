@@ -49,7 +49,7 @@ export function boardingPartner(g,a,dt){
       a.p=g.space.safeSpot(near,.39,true,5)||g.p.slice()
       a.y=g.space.ground(a.p);a.ride=null;a.trail=[];a.speed=0
       a.velocity=[0,0];a.approach=null
-      const free=car&&dot(sub(a.p,car.p),normal(car.u))<-1.19
+      const free=car&&!car.tumble&&dot(sub(a.p,car.p),normal(car.u))<-1.19
       a.board=free?begin(g,a,car,true):null
     }
     if(a.board){
@@ -60,6 +60,7 @@ export function boardingPartner(g,a,dt){
     return false
   }
   if(!a.ride){
+    if(v.tumble)return false
     if(!together(g,9.4)||Math.abs(a.y-v.y)>1.61||g.space.cast(a.p,a.y+1,v.p,v.y+1,.129,v.id)<.985)return false
     a.ride=v.id;a.trail=[];a.attack=0;a.vault=a.support=a.descent=null;a.air=false;a.foe=null;a.board=null
     a.approach=g.horde.pressure<2&&doorRoute(g,a,v)

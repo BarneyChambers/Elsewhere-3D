@@ -4,6 +4,7 @@ import {cabinGeometry} from './cabin.js'
 import {geometry} from './actors.js'
 import {T,Batch} from './mesh.js'
 import {TAU,hash} from './geo.js'
+import {underbody} from './underbody.js'
 import {plates} from './motor-record.js'
 
 import {vehicleFit,carriers} from './vehicle-surface.js'
@@ -236,6 +237,14 @@ export class Coachwork{
     }
     this.parts=vehicleFit.map((_,k)=>group(detailing(k),24))
     this.carriers=group(luggageRack(),96)
+    this.bottoms=[]
+    this.floor=k=>{
+      const data=geometry(underbody(k))
+      data.setAttribute('axle',new THREE.BufferAttribute(new Float32Array(data.attributes.position.count*3),3))
+      const part=group(data,24)
+      part.layers.enable(5);this.batches.push(part)
+      return part
+    }
     this.rackLocal=new THREE.Matrix4();this.rackWorld=new THREE.Matrix4()
     this.batches=[...this.parts,this.carriers]
   }
@@ -251,6 +260,11 @@ export class Coachwork{
     if(v.id===g.driving)springPose(mesh.material,v,vehicleFit[k])
     setDamage(mesh,mesh.count,v)
     mesh.setMatrixAt(mesh.count++,matrix)
+    if(v.tumble&&Math.abs(v.tumble.angle)>.32){
+      const base=this.bottoms[k]??=this.floor(k)
+      setDamage(base,base.count,v)
+      base.setMatrixAt(base.count++,matrix)
+    }
     if(v.rack){
       const {x,length,h}=carriers[k]
       const local=this.rackLocal.makeScale(length/1.37,1,1).setPosition(x,h,0)

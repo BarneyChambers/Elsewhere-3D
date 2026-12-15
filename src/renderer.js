@@ -596,7 +596,7 @@ export class View {
     const offset=g.photo?0:g.shoulder*(stair?.141:room?.31:.46+focus*.135)*(1-carMix)
     const seated=g.seat?.weight||0
     const onFoot=mix(g.crouch?.91:1.23+.19*focus,g.crouch?1.072:1.569,front)
-    const liftCar=ride?Math.max(-.13,ride.ride||0)*.73+(cars[ride.model||0].roof>=1.7?.319:.071):0
+    const liftCar=ride?.tumble ? .194 : ride?Math.max(-.13,ride.ride||0)*.73+(cars[ride.model||0].roof>=1.7?.319:.071):0
     const y=g.y+mix(onFoot,1.56+.068*towing,carMix)-.69*fall-.337*seated+liftCar+.13*pace
     const smoothY=this.lastHeight=g.photo?g.photo.base+g.photo.lift:this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
     const length=g.photo?g.photo.distance:mix(stair?1.681:room?1.96:3.38+.72*lift,6.22+5.468*towing+pace*1.47,carMix)

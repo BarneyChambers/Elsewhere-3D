@@ -1,6 +1,7 @@
 import {add,normal,clamp,facing,dist,decay,turn,mix} from './geo.js'
 import {vehicleFit} from './vehicle-surface.js'
 import {moveCar,looseStep} from './car-impact.js'
+import {rollStep,poseRoll} from './rollover.js'
 import {roadSamples} from './road-grip.js'
 import {swingMirror} from './pendant.js'
 import {rollFlat} from './tyre-condition.js'
@@ -182,6 +183,32 @@ function suspensionStep(g,v,tune,fit,road,kg,cargo,dt){
   }
 }
 
+// Once the wheels come off, dissipate momentum against the bodywork.
+// Keep sweeping the footprint, including the projecting roof corners.
+function slideBody(g,v,tune,road,dt){
+  const speed=roadSpeed(v),old=v.p
+  if(v.tumble.rest&&speed===0&&!v.spin)return 0
+  const drag=(6.16+2.76*road.grip)*(1-.22*clamp(g.wet||0))
+  const scale=speed>.02?Math.max(0,1-drag*dt/speed):0
+  v.spin=Math.sign(v.spin)*Math.max(0,Math.abs(v.spin)*Math.exp(-1.84*dt)-dt*.86)
+  const fwd=v.v*scale,lat=v.lateral*scale
+  const a=dt*v.spin,yaw=v.yaw+a,u=facing(yaw)
+  v.v=fwd*Math.cos(a)+lat*Math.sin(a)
+  v.lateral=lat*Math.cos(a)-fwd*Math.sin(a)
+  v.accel=v.corner=0
+  v.thump=0
+  rollStep(g,v,tune,dt)
+  const p=add(add(old,v.u,fwd*dt),normal(v.u),lat*dt)
+  if(moveCar(g,v,u,p,tune))v.yaw=yaw
+  if(!v.tumble){
+    v.bank=road.rideBank
+    v.pitch=road.ridePitch
+    v.springY=v.lastGround=road.rideGround
+    v.ride=v.springY-v.y
+  }
+  return dist(v.p,old)
+}
+
 // Fixed upper bound on contact travel at both 30 and 144 Hz. No frame
 // accumulator, random forces or third-party physics scene to serialise.
 export function driveStep(g,input,dt){
@@ -197,16 +224,18 @@ export function driveStep(g,input,dt){
   initialise(v,road,tune)
   const n=Math.max(1,Math.ceil(dt*120)),step=dt/n
   for(let i=0;i<n;i++){
-    const travel=planar(g,v,tune,road,rollingMass,cargo,controls,step,tow)
-    if(v.flats)rollFlat(g,v,travel,step,fit)
-    roadDirt(g,v,road,travel,step)
+    const travel=v.tumble?slideBody(g,v,tune,road,step):planar(g,v,tune,road,rollingMass,cargo,controls,step,tow)
+    if(v.flats&&!v.tumble)rollFlat(g,v,travel,step,fit)
+    if(!v.tumble&&v.supported)roadDirt(g,v,road,travel,step)
     metres+=travel
     if(g.rolling.size){g.space.reposition(v);looseStep(g,step)}
     road=roadSamples(g,v,fit)
-    suspensionStep(g,v,tune,fit,road,kg,cargo,step)
+    if(v.tumble)poseRoll(v,road.bank,road.pitch,road.ground)
+    else suspensionStep(g,v,tune,fit,road,kg,cargo,step)
     if(v.charm)swingMirror(v,step)
   }
-  contactLoads(v,road)
+  if(v.tumble)v.supported?.fill(0)
+  else contactLoads(v,road)
   electrics(g,v,dt)
   v.surface=road.surface;v.grip=road.grip;v.rough=road.rough
   g.p=v.p.slice();g.y=v.y;g.yaw=v.yaw
@@ -215,8 +244,8 @@ export function driveStep(g,input,dt){
   g.speed=roadSpeed(v)
   v.peakSpeed=Math.max(v.peakSpeed||0,g.speed)
   g.velocity=[v.u[0]*v.v-v.u[1]*v.lateral,v.u[1]*v.v+v.u[0]*v.lateral]
-  g.volume=v.hp&&v.fuel?42+Math.min(60,g.speed*1.69)+v.slip*16:Math.min(74,g.speed*2)
-  if(g.cockpit){
+  g.volume=!v.tumble&&v.hp&&v.fuel?42+Math.min(60,g.speed*1.69)+v.slip*16:Math.min(74,g.speed*2)
+  if(g.cockpit&&!v.tumble){
     const yaw=clamp(turn(forwardYaw,g.camYaw),-1.65,1.65)
     const hold=input.looking?1:Math.exp(-7.74*dt)
     g.camYaw=v.yaw+hold*yaw

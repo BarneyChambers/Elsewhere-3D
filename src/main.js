@@ -1,3 +1,4 @@
+import {recoverVehicle} from './rollover.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
 import {motorAction} from './motor-panel.js'
 import {extendDirectory,shopPage} from './directory-panel.js'
@@ -785,6 +786,10 @@ class App{
       if(key==='KeyV'&&e.shiftKey){this.show('journal',{group:'Cars'});return}
       if(key==='KeyJ'&&e.shiftKey){this.show('journal',{group:'Tapes'});return}
       if(key==='Escape')this.show('pause')
+      if(g.driving&&g.vehicles[g.driving]?.tumble){
+        if(key==='KeyR'&&!e.shiftKey){recoverVehicle(g,g.vehicles[g.driving]);return}
+        if(['KeyV','KeyT','KeyX','BracketLeft','BracketRight'].includes(key))return
+      }
       if(key==='KeyE')g.interact()
       if(key==='KeyK'&&!g.benchmark)this.show('photo')
       if(key==='KeyC'&&!g.seat&&!g.vault&&!g.evading&&!g.driving&&!g.swimming)g.crouch=!g.crouch
