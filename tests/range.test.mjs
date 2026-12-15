@@ -94,7 +94,8 @@ test('exact listings distinguish two cars on one platform and exclude already dr
   assert.equal(adverts(g,[one,two],true)[299].length,0)
 })
 test('two shared fitting meshes cover every design and the densest near-camera load',()=>{
-  const scene=new Scene(),fleet=new FleetTrim({scene,material:()=>new ShaderMaterial()})
+  const scene=new Scene(),trimMat=new ShaderMaterial(),fleet=new FleetTrim({scene,trimMat})
+  for(const group of fleet.groups)assert.equal(group.material,trimMat)
   const mesh={geometry:new BufferGeometry()},paint=new Color(1,1,1)
   installStyle(mesh.geometry,1,true)
   const {bodyRoof,bodyEnds,coachAccent}=mesh.geometry.attributes

@@ -212,7 +212,9 @@ function extrusion(round){
 export class FleetTrim{
   constructor(view){
     this.matrix=new Matrix4()
-    const mat=view.material()
+    // Both fittings use T.metal. Share the rigid prop shader and its
+    // instancing layout instead of compiling all of the building finishes.
+    const mat=view.trimMat
     this.groups=[false,true].map(round=>{
       const b=new InstancedMesh(extrusion(round),mat,round?896:1152)
       b.count=0;b.frustumCulled=false
