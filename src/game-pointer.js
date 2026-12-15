@@ -15,7 +15,11 @@ export class GamePointer{
   }
   request(){
     if(!this.foreground||this.locked||!this.canvas.requestPointerLock)return
-    const activation=this.page.defaultView?.navigator.userActivation
+    const browser=this.page.defaultView?.navigator
+    // A browser under test can report both focus and an active gesture.
+    // Its synthetic clicks must never capture the desktop pointer.
+    if(browser?.webdriver)return
+    const activation=browser?.userActivation
     if(activation&&!activation.isActive)return
     this.requested=true
     this.requestedAt=performance.now()
