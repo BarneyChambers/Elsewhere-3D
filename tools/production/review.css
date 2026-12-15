@@ -110,6 +110,18 @@ dialog::backdrop{background:#02080c9c;backdrop-filter:blur(3px)}
 #item p,.essay p{line-height:1.6;color:#d1dbdb;margin:0 0 17px}
 #item .owner{font-size:13px;border-top:1px solid var(--line);padding-top:16px;margin-top:20px;color:var(--muted)}
 #item .owner strong{color:#eeebdf}
+.homes{margin-top:21px;padding:13px 15px;border:1px solid #37616a;background:#0b1b23;font-size:14px}
+.homes summary{cursor:pointer;color:var(--blue);font-weight:600}
+.homes summary:hover{color:var(--bright)}
+.homes[open] summary{margin-bottom:13px}
+.homes table{width:100%;border-collapse:collapse;margin-bottom:17px;font-variant-numeric:tabular-nums}
+.homes caption{text-align:left;font:var(--label);color:var(--bright);padding-bottom:12px}
+.homes th,.homes td{padding:6px 0;border-bottom:1px solid var(--line);text-align:right}
+.homes th:first-child{text-align:left}
+.homes thead th{font:var(--mono);color:var(--muted);text-transform:uppercase}
+.homes tbody th{font-size:14px;font-weight:400}
+.homes tfoot{color:var(--bright)}
+#item .homes p:last-child{color:var(--muted);font-size:13px;margin-bottom:0}
 #item .evidence{font-size:14px;color:#b2c2c5}
 .update{border-left:2px solid var(--blue);background:#1c363c;padding:15px 19px}
 .update span{font:var(--mono);text-transform:uppercase;color:var(--blue)}

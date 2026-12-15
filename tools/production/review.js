@@ -1,7 +1,7 @@
 import {catalogue,csv,phases,groups,scopes,statuses,priorities,category} from './catalogue.mjs'
 
 const $=id=>document.getElementById(id)
-const {rows,changes}=JSON.parse($('data').textContent)
+const {rows,changes,sample}=JSON.parse($('data').textContent)
 const {select,categories,index,reverse}=catalogue(rows)
 const changed=new Set(Object.keys(changes))
 const key='elsewhere3d.review.0b28c92'
@@ -102,11 +102,11 @@ function pickPage(name){
   $('export').hidden=name!=='list'
   for(const b of document.querySelectorAll('[data-page]'))b.setAttribute('aria-pressed',String(b.dataset.page===name))
 }
-function reset(params={}){
+function reset(params={},syncLink=true){
   for(const k in filters)delete filters[k]
   Object.assign(filters,params)
   $('search').value=filters.search||''
-  updateLink()
+  if(syncLink)updateLink()
   pickPage('list')
   results()
 }
@@ -125,6 +125,23 @@ function setChecked(id,value){
 function evidence(text,revision){
   const source=game+'/blob/'+revision+'/'
   return esc(text).replace(/\b(?:[a-zA-Z0-9_.-]+\/)*[a-zA-Z0-9_.-]+\.(?:js|mjs|md|css|json|yaml|html|webp|glb|txt)\b/g,path=>wrap(path,path.startsWith('Elsewhere/')?generator+path.slice(10):source+path))
+}
+function homeSample(){
+  const {totals:t,stops,revision}=sample
+  const fmt=n=>n.toLocaleString('en-GB')
+  const url=location.protocol==='file:'?'./Elsewhere%203D.html':'http://127.0.0.1:4173/'
+  const link=s=>wrap(s.title,url+'?postcard='+encodeURIComponent(s.id))
+  return `<details class="homes">
+    <summary>Compare interiors at ${stops.length} city stops</summary>
+    <p>Build ${wrap(revision,game+'/tree/'+revision)} generated ${fmt(t.floors)} floor plans in ${fmt(t.buildings)} buildings. On ${fmt(t.commonStart)} of ${fmt(t.homes)} residential floors, the furniture list started with a shelf, bed and kitchen. Their positions can vary.</p>
+    <p>${fmt(t.upperHomes)} of ${fmt(t.upper)} upper floors used home layouts, including ${fmt(t.homesAboveStore)} of ${fmt(t.aboveStore)} above businesses. We found ${fmt(t.bath)} residential plans with a bath, toilet, shower or washbasin.</p>
+    <table><caption>Open a playable street to inspect its buildings</caption>
+      <thead><tr><th scope="col">Postcard</th><th scope="col">Home floors</th><th scope="col">Same three</th></tr></thead>
+      <tbody>${stops.map(s=>`<tr><th scope="row">${link(s)}</th><td>${s.homes}</td><td>${s.commonStart}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><th scope="row">All stops</th><td>${fmt(t.homes)}</td><td>${fmt(t.commonStart)}</td></tr></tfoot>
+    </table>
+    <p>We sampled one 128 m sector per stop in a single world and counted shared buildings once. Walk the rooms to judge how they look and check that every route is clear.</p>
+  </details>`
 }
 function relations(label,ids){
   if(!ids.length)return ''
@@ -147,6 +164,7 @@ function details(id){
     <h3>What is missing</h3><p>${esc(i.gap)}</p>
     <h3>Acceptance criteria</h3><p>${esc(i.acceptance)}</p>
     <h3>Evidence at ${esc(i.revision||baseline)}</h3><p class="evidence">${evidence(i.evidence,i.revision||baseline)}</p>
+    ${i.track==='Building interiors'?homeSample():''}
     ${relations('Depends on',i.dependencies)}${relations('Needed by',reverse.get(id))}`
   if(!$('details').open)$('details').showModal()
   $('item').scrollTop=0
@@ -219,13 +237,21 @@ function updateLink(id){
   if(filters.search)params.set('search',filters.search)
   if(id)params.set('item',id)
   const hash=filters.search?params.toString():id||''
-  history.replaceState(null,'',location.href.split('#')[0]+(hash?'#'+hash:''))
+  if(location.hash.slice(1)===hash)return
+  try{history.replaceState(null,'','#'+hash)}
+  catch(error){
+    // Some local viewers restrict the History API even for a fragment.
+    if(error.name!=='SecurityError')throw error
+    location.replace('#'+hash)
+  }
 }
-function readLink(){
+function readLink(event){
   const hash=location.hash.slice(1),params=new URLSearchParams(hash)
   const search=params.get('search')||''
-  const id=params.get('item')||hash
-  if(search||filters.search)reset({search})
+  const id=params.get('item')||(search?'':hash)
+  // A fragment change made above already has the right filters and dialog.
+  if(event&&search===(filters.search||'')&&id===(opened||''))return
+  if(search||filters.search)reset({search},false)
   else results()
   if(index.has(id))details(id)
   else if($('details').open)$('details').close()

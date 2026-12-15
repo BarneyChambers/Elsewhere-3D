@@ -20,6 +20,16 @@ The original 221 items include **WLD-05**, which checks access and usable routes
 | ART-10 | Objects tell a consistent story about the last occupants. | Walk 20 neighbouring addresses. Revisit after looting and saving. |
 | ART-11 | Furniture sits on the floor, fixtures fit the room and daylight comes from real openings. | Compare 24 interiors by day and night at standing and seated heights. |
 
+### Measuring the current rooms
+
+The [12-stop sample](Interior-sample.json) from game build `ee68cad` covers one 128 m sector at each city postcard in `Salt-1XQQGTC`. It counts a building ID once and visits every floor for which the game generates a plan, including the upper floors served by stairs. It covers 405 furnished buildings and 1,311 floor plans.
+
+- 1,085 of 1,100 residential floors start with a shelf, bed and kitchen in the furniture list. Positions can vary. The three types measure repetition in the selection process.
+- None of the sampled residential plans has a bath, toilet, shower or washbasin fitting. A kitchen sink is part of the kitchen.
+- 874 of 906 upper floors are residential, including 371 of the 403 upper floors above businesses. Review where a flat fits and where the use downstairs should continue upstairs.
+
+Run `pnpm review:interiors` to print a fresh sample without writing to the baseline. Compare the results alongside the walkthroughs. A reordered furniture list does not qualify as a different floor plan. These curated locations share one world seed. They do not establish how often a problem occurs across the whole world.
+
 Search for **building interiors** in the interactive review to see the six linked records. Capture failures with the seed, camera coordinates, floor, address and build so the same room can be checked again.
 
 ## Decision at a glance

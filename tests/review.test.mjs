@@ -30,6 +30,30 @@ test('building interiors has a focused review list and traceable source revision
   assert.match(exportText,/"Building interiors","0b28c92"/)
 })
 
+test('the interiors baseline links to real stops and its totals reconcile',async()=>{
+  const {postcards}=await import('../src/postcards.js')
+  const {tileAt}=await import('../src/geo.js')
+  const {stops,totals,revision}=JSON.parse(readFileSync('docs/Interior-sample.json','utf8'))
+  assert.equal(revision,changes['WLD-10'][0])
+  assert.equal(stops.length,12)
+  assert.equal(new Set(stops.map(s=>s.id)).size,12)
+  assert.equal(new Set(stops.map(s=>s.seed)).size,1)
+  assert.equal(new Set(stops.map(s=>s.sector)).size,stops.length)
+  for(const s of stops){
+    assert.equal(postcards.find(c=>c.id===s.id)?.title,s.title)
+    const data=JSON.parse(readFileSync('assets/postcards/'+s.id+'.json','utf8'))
+    assert.equal(data.seed,s.seed)
+    assert.equal(tileAt(data.p),s.sector)
+    for(const key of Object.keys(totals))assert.ok(Number.isSafeInteger(s[key])&&s[key]>=0,s.id+' '+key)
+    assert.ok(s.commonStart<=s.homes&&s.homes<=s.floors)
+    assert.ok(s.bath<=s.homes&&s.upperHomes<=Math.min(s.upper,s.homes))
+    assert.ok(s.homesAboveStore<=s.upperHomes)
+    assert.ok(s.homesAboveStore<=s.aboveStore&&s.aboveStore<=s.upper)
+    assert.equal(s.upper+s.buildings,s.floors)
+  }
+  for(const [key,sum] of Object.entries(totals))assert.equal(stops.reduce((n,s)=>n+s[key],0),sum,key)
+})
+
 test('search, categories, review marks, and follow-ups filter the original evidence independently',()=>{
   assert.deepEqual(select({search:'8 MiB'}).map(i=>i.id),['SAV-07'])
   assert.deepEqual(select({area:'SAV',search:'SAV 01',priority:'P0',updates:new Set(Object.keys(changes))}).map(i=>i.id),['SAV-01'])

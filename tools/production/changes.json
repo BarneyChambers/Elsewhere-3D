@@ -34,5 +34,73 @@
   "CMB-03": [
     "54d2df8",
     "The original pulse effect was retired. Reassess the new playtest kit and its effect on challenge before closing this item."
+  ],
+  "GEO-01": [
+    "ee68cad",
+    "The shared-world guide now assigns ownership of geometry, floor counts, materials and street details. A ten-city test compares the game with the atlas on 2,019 buildings. Routes and the full range of feature classes still need agreed tolerances."
+  ],
+  "GEO-05": [
+    "ee68cad",
+    "The read-only atlas check compares the committed pin, index, checkout, generator identity and optionally the upstream branch. Search, routing and save migration still need testing for each new pin."
+  ],
+  "WLD-04": [
+    "ee68cad",
+    "Ten regional building styles and 12 playable streets now share stable city identities across streaming boundaries. The facade tests hold frontage and storeys fixed. Review rural and suburban transitions as well as how the interiors fit each city."
+  ],
+  "WLD-05": [
+    "ee68cad",
+    "The 12 city stops contain 405 buildings with generated interiors and 1,311 floor plans. Stair availability is counted here. End-to-end access to entrances, fixtures and exits still needs a walkthrough."
+  ],
+  "WLD-07": [
+    "5dbdb9c",
+    "Signal posts now move from intersection nodes to pavement positions. Verify the rest of the approaches with actors and traffic."
+  ],
+  "WLD-08": [
+    "6a2588f",
+    "Large shopping blocks can now contain markets, fountains and planted courtyards. Visit Market square to trade or refill a bottle. Verify whether similar rewards remain worthwhile across repeat visits."
+  ],
+  "WLD-10": [
+    "ee68cad",
+    "Across the 12 city stops, 1,085 of 1,100 home plans start with the same three furniture types. No home in the sample has a planned bath, shower, toilet or washbasin. The positions of individual pieces can differ."
+  ],
+  "WLD-11": [
+    "ee68cad",
+    "Of 403 upper floors above businesses, 371 use a home plan. Review where a flat is plausible and where staff facilities, stockrooms or a second sales floor would serve the business."
+  ],
+  "ART-09": [
+    "ee68cad",
+    "The city owns the exterior finish and each regional room carries its architectural family. The interior palette still follows the room seed and company. Compare construction details inside and outside at each postcard."
+  ],
+  "UX-03": [
+    "3b272e0",
+    "Survival meters now fill the icons, include percentages and warn as values drop. The active count and action prompts have larger type. The full stress scene with a companion and navigation still needs review."
+  ],
+  "ENV-07": [
+    "e8677e5",
+    "Ten animated species support feeding, observation and field photography. The population and seasonal ecosystem scope remains open."
+  ],
+  "VEH-01": [
+    "ec54c62",
+    "Vehicle tuning, individual vehicle handling and recorded road tests support direct comparisons. Validate consistent results across frame rates, weather and vehicle loads."
+  ],
+  "VEH-02": [
+    "e11de10",
+    "Side impacts, rollovers and recovery now have simulation coverage. The Briar Pass postcard reproduces a guardrail rollover. Test the full set of collision angles and crowded approaches before signing off."
+  ],
+  "VEH-04": [
+    "32ef82b",
+    "Individual tyres can puncture and take repairs or chains. Review the cost, scarcity and recovery options across long trips."
+  ],
+  "ART-06": [
+    "b0dd7af",
+    "Six more classic vehicles have distinct cabins and carrying capacity. Review all ten models from inside and outside with changing lighting."
+  ],
+  "AUD-02": [
+    "8bcdf3d",
+    "Ten vehicle engine mixes respond to drivetrain load and the listening position. Confirm that shifting, impact and warning cues stay legible in the complete game mix."
+  ],
+  "INF-05": [
+    "aa07870",
+    "Injured infected can fall, limp and crawl. Check how readable movement and group behaviour remain through crowding and direction changes."
   ]
 }
