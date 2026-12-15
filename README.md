@@ -4,6 +4,23 @@ Single-player, third-person survival in [Elsewhere](https://github.com/BarneyCha
 
 ![The Hiker sprinting past a pizzeria](docs/screens/sprint.jpg)
 
+## Postcards
+
+![The Postcards album with six places to try the cars](docs/screens/postcards.jpg)
+
+Select **Postcards** at the title screen. Choose a picture, then select **Start here**. Each visit starts a separate save in the full world, with its own local inventory. **Exploration** lets you roam in peace. **Survival** adds needs, the infected, local relay objectives and changing weather. **New game** still chooses a random settlement unless you supply a location.
+
+| On the road | Local life |
+| --- | --- |
+| **Motor Club** has six classics outside the pub. | **Forest watch** starts near deer with a camera and field glasses. |
+| **Green Road** puts you in the Vesper S. | **The dairy** has grazing cows, greens and bottles. |
+| **Tuning day** starts at Sunray in a Mistral GT. | **The Puffin** lets you camp in a caravan beside the road. |
+| **Meadow Way** has a breakable fence in front of a rally car. | **Special orders** starts at Sunray Motors with a shop directory. |
+| **The spare** has a low front tyre and a replacement in the boot. | **Prince Road** has a market counter and goods to sell. |
+| **Briar Pass** starts with a van sliding into a guardrail. | **Lunch break** starts at a working canteen hob with ingredients. |
+
+A link such as `?postcard=gt` or `?postcard=market&survival` opens the corresponding picture. You can still change the selection before playing. Postcards use the same seeded geography and streamed tiles as any other survivor. The starting positions, vehicles and items are curated.
+
 ## Production review
 
 The [release assessment](docs/Production-readiness.md) and [worklist](docs/Production-backlog.json) capture 221 findings across 29 disciplines at game revision `0b28c92`. Run `pnpm review` after installing dependencies to build a self-contained, searchable review in `dist/Elsewhere 3D - Production Review.html`. Filter by milestone, evidence or owner, open a work item for linked dependencies, and export a filtered CSV. The **Follow-ups** button shows later work against the original findings. A check mark records a personal review on this browser.

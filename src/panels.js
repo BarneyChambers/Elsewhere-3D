@@ -1,3 +1,4 @@
+import {galleryHTML,postcards} from './postcards.js'
 import {wildlifePanel} from './wildlife-panel.js'
 import {cars} from './car-models.js'
 import {gearStrip,wreckStrip,conditionTag} from './motor-dash.js'
@@ -107,12 +108,17 @@ export function panel(app){
   const loc=g?g.town+'   /   Day '+pad2(g.day):'Elsewhere 3D'
   let title,tag=loc,body,size=''
   switch(id){
+    case 'postcards':
+      title='Postcards';tag='Elsewhere travel bureau';size='wide trips'
+      body=galleryHTML(app.data,GAME_FILES.trips)
+      break
     case 'saves':{
       title='Saved games';tag='Local survivors';size='medium'
       const entries=app.data.map((e,k)=>{
+        const trip=postcards.find(c=>c.id===e.postcard)
         const d=new Date(e.at).toLocaleDateString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
         return '<div class="save-row"><button class="choice" data-do="loadRun:'+k+'">'+icon(modes[e.mode]?.[2]||'camp',27)+
-          '<div><strong>'+esc(e.town)+' · '+esc(modes[e.mode]?.[0])+'</strong><small>'+esc(outfits[e.outfit]||'Hiker')+' · Day '+(1+Math.floor(e.clock/1440))+
+          '<div><strong>'+(trip?esc(trip.title)+' · ':'')+esc(e.town)+' · '+esc(modes[e.mode]?.[0])+'</strong><small>'+esc(outfits[e.outfit]||'Hiker')+' · Day '+(1+Math.floor(e.clock/1440))+
           ' · '+Math.round(e.health)+' HP · '+e.kills+' down</small><small>'+esc(e.seed)+' / '+esc(d)+'</small></div></button>'+
           square('archive:'+k,'load','Export '+e.town+' save')+'</div>'
       }).join('')
@@ -262,7 +268,7 @@ export function panel(app){
   }
   const panel=$('panel')
   panel.hidden=false
-  const focusGroup=id==='garage'?'.garage':id==='journal'&&({Tapes:'.tapeShelf',Cars:'.motorBook'})[app.group]
+  const focusGroup=id==='postcards'?'.trips':id==='garage'?'.garage':id==='journal'&&({Tapes:'.tapeShelf',Cars:'.motorBook'})[app.group]
   const keepFocus=focusGroup?panel.querySelector(focusGroup):null
   const focus=keepFocus?.contains(document.activeElement)?document.activeElement:null
   const y=keepFocus?.closest('.sheet')?.scrollTop

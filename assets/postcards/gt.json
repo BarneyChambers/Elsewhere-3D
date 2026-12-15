@@ -1,0 +1,263 @@
+{
+  "format": "elsewhere3d/2",
+  "open": [],
+  "enemies": [],
+  "outfit": "hiker",
+  "seed": "Hollow-18PWFT0",
+  "testKit": false,
+  "town": "Wrenwall",
+  "centre": [
+    -3721503.224001666,
+    8772921.046531154
+  ],
+  "street": "",
+  "p": [
+    -3721083.2611165377,
+    8773124.576109605
+  ],
+  "yaw": 2.6816667574299355,
+  "camYaw": 2.6816667574299355,
+  "pitch": 0.154,
+  "skyYaw": -0.39,
+  "climateControl": {
+    "sky": "Clear",
+    "rate": 1
+  },
+  "weatherFlow": [
+    7958.013611922168,
+    8226.768737298778
+  ],
+  "weatherMotion": {
+    "drift": [
+      -0.7355087497986114,
+      -3.1177510040755556
+    ],
+    "altitude": 1903.9728772515177
+  },
+  "shoulder": 1,
+  "crouch": false,
+  "clock": 812.2296666666634,
+  "time": 1.0333333333333345,
+  "health": 100,
+  "stamina": 100,
+  "food": 82.90654533333316,
+  "water": 80.87580366666657,
+  "energy": 89.93359800000025,
+  "warmth": 87.08361733333368,
+  "mood": 77.99262200000013,
+  "bleed": 0,
+  "pain": 0,
+  "infection": 0,
+  "illness": 0,
+  "charge": 86,
+  "torch": false,
+  "wet": 0.11718625419392237,
+  "rain": 0,
+  "snow": 0,
+  "packSnow": 0,
+  "equip": {
+    "feet": "boots",
+    "back": "ruck"
+  },
+  "skills": {
+    "drive": 0
+  },
+  "finds": [],
+  "prints": [],
+  "sightings": {},
+  "livestock": {
+    "day": 1,
+    "ids": {}
+  },
+  "shopVisits": {},
+  "trades": {},
+  "alarm": -1,
+  "deck": {
+    "id": null,
+    "playing": false,
+    "at": 0,
+    "repeat": "off",
+    "found": 0,
+    "volume": 0.74
+  },
+  "perishable": {},
+  "storedExpiry": {},
+  "order": [],
+  "bag": {
+    "boots": 1,
+    "ruck": 1,
+    "water": 2,
+    "beans": 1,
+    "coins": 8,
+    "parts": 1,
+    "scrap": 1
+  },
+  "stats": {
+    "kills": 0,
+    "distance": 0,
+    "searched": 0,
+    "crafted": 0,
+    "built": 0,
+    "driven": 0
+  },
+  "records": [],
+  "notes": 0,
+  "cache": {
+    "boot/demo/motor": {
+      "parts": 3,
+      "wood": 2,
+      "wire": 2,
+      "scrap": 6
+    }
+  },
+  "killed": {},
+  "structures": [],
+  "drops": [],
+  "serial": 0,
+  "crashed": {},
+  "partner": {
+    "id": "crew/1154899666",
+    "outfit": "fisherman",
+    "name": "Vik",
+    "post": {
+      "id": "p1/-237/559/b178pmd5~aaaab/lot9-2",
+      "p": [
+        -3721045.5776487407,
+        8773140.49211799
+      ],
+      "y": 1816.261814244882,
+      "name": "35 Kirkbridge Close",
+      "score": 52.96430722335898
+    },
+    "home": {
+      "id": "p1/-237/559/b178pmd5~aaaab/lot7-0",
+      "p": [
+        -3721031.9769669506,
+        8773056.406781627
+      ],
+      "y": 1816.818359375,
+      "name": "132 Green Lane",
+      "score": 96.22934737976107
+    },
+    "p": [
+      -3721045.5776487407,
+      8773140.49211799
+    ],
+    "y": 1816.261814244882,
+    "yaw": -1.0085400054502098,
+    "health": 100,
+    "joined": false,
+    "follow": false,
+    "settled": false,
+    "trail": [],
+    "attack": 0,
+    "stagger": 0,
+    "wait": 0,
+    "velocity": [
+      0,
+      0
+    ],
+    "speed": 0,
+    "immersion": 0,
+    "damp": 0
+  },
+  "wave": 0,
+  "marker": null,
+  "vehicles": {
+    "demo/motor": {
+      "id": "demo/motor",
+      "p": [
+        -3721083.2611165377,
+        8773124.576109605
+      ],
+      "y": 1815.8851792467026,
+      "v": 0,
+      "yaw": 2.6816667574299355,
+      "u": [
+        0.44388170481560113,
+        0.8960853933247632
+      ],
+      "fuel": 99.99690000000078,
+      "hp": 100,
+      "model": 4,
+      "modified": true,
+      "type": "car",
+      "trail": false,
+      "lateral": 0,
+      "spin": 0,
+      "steer": 0,
+      "frontLoad": 0.5644423316027182,
+      "pitch": 0.010968747442512807,
+      "bank": 0.01889553089381101,
+      "pitchRate": -1.8189348488182457e-7,
+      "rollRate": 0,
+      "springY": 1815.8714741451558,
+      "heaveSpeed": 4.795936915110857e-7,
+      "lastGround": 1815.8719568682309,
+      "flex": [
+        0.0010401884871426483,
+        0.0003558180173239365,
+        -0.00010655496327183558,
+        0.0005611667946715665
+      ],
+      "brake": false,
+      "handbrake": false,
+      "speedLimit": 56.593206782608696,
+      "gear": 0,
+      "shift": 0,
+      "load": 0,
+      "rpm": 862.9995499950501,
+      "supported": [
+        0.21683530878133328,
+        0.21872235961594855,
+        0.2790086019872127,
+        0.28543372961550545
+      ],
+      "pedal": 0,
+      "accel": 0,
+      "wheelAngle": 0,
+      "corner": 0,
+      "sideLoad": 0.5041560892314539,
+      "slip": 0,
+      "skid": 0,
+      "wheelPhases": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "rearTurn": 0,
+      "travel": 0,
+      "airborne": false,
+      "thump": 0,
+      "ride": -0.013705101546747755,
+      "heave": -0.00048272307503793854,
+      "surface": "asphalt",
+      "grip": 0.9999900390618675,
+      "rough": 0.002,
+      "metres": 0,
+      "peakSpeed": 0
+    }
+  },
+  "caravans": {},
+  "wreckage": {},
+  "garages": {},
+  "driving": "demo/motor",
+  "cockpit": false,
+  "doorDamage": {},
+  "round": {
+    "size": 0,
+    "cleared": false,
+    "start": 0,
+    "number": 1
+  },
+  "loaded": {
+    "courier": 0,
+    "warden": 0,
+    "grouse": 0,
+    "burst": 0,
+    "falcon": 0,
+    "comet": 0
+  },
+  "kitRevision": 2
+}

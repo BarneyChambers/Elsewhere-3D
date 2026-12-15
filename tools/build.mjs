@@ -1,3 +1,4 @@
+import {postcards} from '../src/postcards.js'
 import {build} from 'esbuild'
 import {readFileSync,writeFileSync,mkdirSync,readdirSync,existsSync,renameSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
@@ -40,7 +41,7 @@ export async function compile(){
     ['Slab','alfa-slab-one',400],['Bill','bebas-neue',400],['Type','special-elite',400]]
   const css=fonts.map(([family,name,weight])=>'@font-face{font-family:'+family+';font-weight:'+weight+';font-display:swap;src:url(data:font/woff2;base64,'+file('node_modules/@fontsource/'+name+'/files/'+name+'-latin-'+weight+'-normal.woff2')+') format("woff2")}').join('\n')+
     ':root{'+Object.entries(art).map(([key,n])=>'--'+key+':url(data:image/webp;base64,'+file('assets/'+n+'.webp')+')').join(';')+'}' +
-    read('src/ui.css')+read('src/marquee.css')+read('src/inventory.css')+read('src/garage.css')+read('src/tapes.css')+read('src/motor-book.css')+read('src/wildlife.css')
+    read('src/ui.css')+read('src/marquee.css')+read('src/inventory.css')+read('src/garage.css')+read('src/tapes.css')+read('src/motor-book.css')+read('src/wildlife.css')+read('src/postcards.css')
   const licenses=['three','earcut',...new Set(fonts.map(([,name])=>'@fontsource/'+name))]
     .map(n=>n+'\n'+read('node_modules/'+n+'/LICENSE')).join('\n\n')
   const rigs=Object.fromEntries(readdirSync(resolve(root,'assets/characters')).filter(n=>n.endsWith('.glb'))
@@ -55,9 +56,13 @@ export async function compile(){
   const audio={index:JSON.parse(read('assets/audio/index.json')),action:file('assets/audio/action.mp3'),place:file('assets/audio/place.mp3'),
     engines:file('assets/audio/engines.mp3'),wildlife:file('assets/audio/wildlife.mp3'),tapes:Array.from({length:9},(_,i)=>file('assets/audio/tapes/'+i+'.mp3'))}
   Object.assign(audio.index.cues,JSON.parse(read('assets/audio/engines.json')),JSON.parse(read('assets/audio/wildlife.json')))
-  const data='window.GAME_FILES='+JSON.stringify({images,rigs,cars,gear,animals,scenery,audio,worker:pack(worker),atlas:pack(atlas)})+';'
+  const trips=Object.fromEntries(postcards.map(({id})=>[id,{
+    picture:'data:image/webp;base64,'+file('assets/postcards/'+id+'.webp'),
+    start:JSON.parse(read('assets/postcards/'+id+'.json'))
+  }]))
+  const data='window.GAME_FILES='+JSON.stringify({trips,images,rigs,cars,gear,animals,scenery,audio,worker:pack(worker),atlas:pack(atlas)})+';'
   const html=read('src/shell.html')
-    .replace('/*STYLE*/',()=>css).replace('/*GAME*/',()=>data+game.replaceAll('</script','<\\/script'))
+    .replace('/*STYLE*/',()=>css).replace('/*GAME*/',()=>(data+game).replace(/<\/script/gi,t=>'<\\/'+t.slice(2)))
     .replace('<!--THIRD_PARTY-->',()=>'<!--\n'+(licenses+'\n\n'+read('assets/audio/credits.txt')).replaceAll('--','–')+'\n-->')
   mkdirSync(resolve(root,'dist'),{recursive:true})
   const target=resolve(root,process.env.PREVIEW?'dist/preview.html':'dist/Elsewhere 3D.html')

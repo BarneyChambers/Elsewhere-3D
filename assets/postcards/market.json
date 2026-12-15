@@ -1,0 +1,194 @@
+{
+  "format": "elsewhere3d/2",
+  "open": [],
+  "enemies": [],
+  "outfit": "hiker",
+  "seed": "Hollow-18PWFT0",
+  "testKit": false,
+  "issuedCamp": true,
+  "town": "Wrenwall",
+  "centre": [
+    -3721503.224001666,
+    8772921.046531154
+  ],
+  "street": "566 Prince Road",
+  "p": [
+    -3721111.848359527,
+    8773054.443901718
+  ],
+  "yaw": 2.082632571209187,
+  "camYaw": 2.082632571209187,
+  "pitch": 0.162,
+  "skyYaw": -0.39,
+  "climateControl": {
+    "sky": "Clear",
+    "rate": 1
+  },
+  "weatherFlow": [
+    7917.4936173496435,
+    8163.520388335873
+  ],
+  "shoulder": 1,
+  "crouch": false,
+  "clock": 566,
+  "time": 0,
+  "health": 100,
+  "stamina": 100,
+  "food": 83,
+  "water": 81,
+  "energy": 90,
+  "warmth": 87,
+  "mood": 59,
+  "bleed": 0,
+  "pain": 0,
+  "infection": 0,
+  "illness": 0,
+  "charge": 86,
+  "torch": false,
+  "wet": 0.117,
+  "rain": 0,
+  "snow": 0,
+  "packSnow": 0,
+  "equip": {
+    "feet": "boots",
+    "back": "pack",
+    "neck": "scarf"
+  },
+  "skills": {},
+  "finds": [
+    {
+      "p": [
+        -3721105.740096969,
+        8773011.615421178
+      ],
+      "day": 1,
+      "time": "09:25",
+      "where": "582 Prince Road",
+      "source": "p1/-237/559/bn6mzlv~abbbbb/lot0-9/display",
+      "item": "letter",
+      "title": "Before the first frost",
+      "text": "You were right about the draught under the back door. I took the blanket and left the last of the red wool, just as we agreed.",
+      "target": {
+        "p": [
+          -3721146.9780900828,
+          8772998.684100715
+        ],
+        "id": "p1/-237/559/bn6mzlv~abbbbb/lot1-7/shelf",
+        "name": "23 Ashmouth Way",
+        "goods": {
+          "scarf": 1,
+          "sewing": 1
+        }
+      }
+    }
+  ],
+  "prints": [],
+  "trades": {},
+  "alarm": -1,
+  "perishable": {
+    "lemon": 6325,
+    "apple": 6325,
+    "pear": 3445,
+    "eggs": 3445,
+    "greens": 3445,
+    "bread": 2725,
+    "tomato": 3445
+  },
+  "storedExpiry": {},
+  "order": [],
+  "bag": {
+    "pack": 1,
+    "boots": 1,
+    "watch": 1,
+    "coins": 11,
+    "camera": 1,
+    "scarf": 1,
+    "compass": 1,
+    "cassette": 1,
+    "binoculars": 1,
+    "firstbox": 1,
+    "water": 1,
+    "lemon": 2,
+    "apple": 2,
+    "pear": 2,
+    "flour": 3,
+    "coffee": 2,
+    "sugar": 3,
+    "eggs": 1,
+    "herbs": 1,
+    "sewing": 1,
+    "cloth": 2,
+    "greens": 1,
+    "bread": 2,
+    "tomato": 2,
+    "letter": 1,
+    "fire": 1,
+    "wood": 1,
+    "wrench": 1,
+    "scrap": 2,
+    "jacket": 1
+  },
+  "stats": {
+    "kills": 0,
+    "distance": 0,
+    "searched": 1,
+    "crafted": 0,
+    "built": 0,
+    "driven": 0
+  },
+  "records": [],
+  "notes": 0,
+  "cache": {
+    "p1/-237/559/bn6mzlv~abbbbb/lot0-9/display": {}
+  },
+  "killed": {},
+  "structures": [],
+  "drops": [],
+  "serial": 0,
+  "crashed": {},
+  "wave": 0,
+  "marker": null,
+  "vehicles": {
+    "p1/-237/559/spine/4/6/22/4": {
+      "id": "p1/-237/559/spine/4/6/22/4",
+      "p": [
+        -3721060.7461324106,
+        8772977.8905985
+      ],
+      "y": 1814.562145128218,
+      "yaw": 0.5961402678341492,
+      "model": 3,
+      "paint": 12100744,
+      "generated": true,
+      "type": "car",
+      "u": [
+        0.5614527009995262,
+        -0.8275088304908514
+      ],
+      "fuel": 85,
+      "hp": 50,
+      "v": 0,
+      "dents": [
+        0.07,
+        0.61,
+        0.15,
+        0.22
+      ],
+      "modified": true
+    }
+  },
+  "driving": null,
+  "doorDamage": {},
+  "round": {
+    "size": 0,
+    "cleared": false,
+    "start": 0,
+    "number": 1
+  },
+  "loaded": {},
+  "kitRevision": 2,
+  "floor": {
+    "id": "p1/-237/559/bn6mzlv~abbba/lot0-2",
+    "above": 0
+  }
+}

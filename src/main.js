@@ -42,6 +42,7 @@ import {benchmarkCamera,takeCamera} from './benchmark-camera.js'
 import {partnerRig,speak} from './company.js'
 import {tile,tileKey,SIZE,TAU,clamp,dist,dist2,pad2,add,facing,heading,sub} from './geo.js'
 const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,sensitivity:1,hints:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
+import {postcards,tripState} from './postcards.js'
 import {Records,runId,saveKey,summary} from './saves.js'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
@@ -74,7 +75,11 @@ class App{
       }
     }
     addEventListener('hashchange',linked)
-    if(!params.has('benchmark'))linked()
+    if(!params.has('benchmark')){
+      linked()
+      const card=params.get('postcard')
+      if(!this.panelId&&postcards.some(c=>c.id===card))this.show('postcards',{card,survival:params.has('survival')})
+    }
     if(params.has('benchmark'))this.start({seed:params.get('benchmark')||'Ember-Field',mode:'horde',nonce:47,benchmark:true})
   }
   async prepareSaves(previous){
@@ -443,6 +448,14 @@ class App{
       const retry=cmd==='retry'
       await this.start({seed,testKit:retry?g.testKit:this.testKit,mode:retry?g.mode:this.mode,siege:retry?g.round.siege:this.siege,
         nonce:crypto.getRandomValues(new Uint32Array(1))[0],point:retry?null:this.point})
+    }else if(cmd==='postcards')this.show('postcards',{card:postcards[0].id,survival:false})
+    else if(cmd==='shelf'||cmd==='pickCard'||cmd==='tripMode'){
+      if(cmd==='tripMode')this.data.survival=k==='survival'
+      else this.data.card=postcards.find(t=>cmd==='shelf'?t.shelf===+k:t.id===k).id
+      panel(this)
+    }else if(cmd==='visit'&&this.panelId==='postcards'){
+      const saved=tripState(GAME_FILES.trips,k,this.data.survival,crypto.getRandomValues(new Uint32Array(1))[0])
+      if(saved)await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})
     }else if(cmd==='saves')await this.showSaves()
     else if(cmd==='archive')await this.export(await this.savedRun(+k))
     else if(cmd==='continue'||cmd==='loadRun'){

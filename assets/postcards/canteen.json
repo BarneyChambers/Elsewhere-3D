@@ -1,0 +1,113 @@
+{
+  "format": "elsewhere3d/2",
+  "open": [],
+  "enemies": [],
+  "outfit": "hiker",
+  "seed": "Hollow-18PWFT0",
+  "testKit": false,
+  "town": "Wrenwall",
+  "centre": [
+    -3721503.224001666,
+    8772921.046531154
+  ],
+  "street": "",
+  "p": [
+    -3721275.66090879,
+    8772528.403476765
+  ],
+  "yaw": 3.141052327815714,
+  "camYaw": 3.141052327815714,
+  "pitch": 0.13,
+  "skyYaw": -0.39,
+  "climateControl": {
+    "sky": "Clear",
+    "rate": 1
+  },
+  "weatherFlow": [
+    7824.466825569197,
+    7844.765349178183
+  ],
+  "shoulder": 1,
+  "crouch": false,
+  "clock": 826,
+  "time": 0,
+  "health": 100,
+  "stamina": 100,
+  "food": 83,
+  "water": 81,
+  "energy": 90,
+  "warmth": 87,
+  "mood": 78,
+  "bleed": 0,
+  "pain": 0,
+  "infection": 0,
+  "illness": 0,
+  "charge": 27,
+  "torch": false,
+  "wet": 0.117,
+  "rain": 0,
+  "snow": 0,
+  "packSnow": 0,
+  "equip": {
+    "feet": "boots",
+    "back": "ruck"
+  },
+  "skills": {},
+  "finds": [],
+  "prints": [],
+  "shopVisits": {},
+  "trades": {},
+  "alarm": -1,
+  "perishable": {},
+  "storedExpiry": {},
+  "order": [],
+  "bag": {
+    "boots": 1,
+    "ruck": 1,
+    "empty": 1,
+    "water": 1,
+    "herbs": 3,
+    "beans": 2,
+    "rice": 1,
+    "dirty": 1,
+    "coins": 3
+  },
+  "stats": {
+    "kills": 0,
+    "distance": 0,
+    "searched": 0,
+    "crafted": 0,
+    "built": 0,
+    "driven": 0
+  },
+  "records": [],
+  "notes": 0,
+  "cache": {},
+  "killed": {},
+  "structures": [],
+  "drops": [],
+  "serial": 0,
+  "crashed": {},
+  "wave": 0,
+  "marker": null,
+  "vehicles": {},
+  "wreckage": {},
+  "garages": {},
+  "driving": null,
+  "doorDamage": {},
+  "round": {
+    "size": 0,
+    "cleared": false,
+    "start": 0,
+    "number": 1
+  },
+  "loaded": {
+    "courier": 10,
+    "warden": 6,
+    "grouse": 4,
+    "burst": 18,
+    "falcon": 21,
+    "comet": 1
+  },
+  "kitRevision": 2
+}

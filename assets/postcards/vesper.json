@@ -1,0 +1,148 @@
+{
+  "format": "elsewhere3d/2",
+  "open": [],
+  "enemies": [],
+  "outfit": "hiker",
+  "seed": "Hollow-18PWFT0",
+  "testKit": false,
+  "town": "Monkhaven",
+  "centre": [
+    -3731820.3544412875,
+    8774088.789380025
+  ],
+  "street": "Green Road",
+  "p": [
+    -3730258.8761183983,
+    8773729.560856715
+  ],
+  "yaw": 2.622047410816966,
+  "camYaw": 2.622047410816966,
+  "pitch": 0.147,
+  "skyYaw": -0.39,
+  "climateControl": {
+    "sky": "Clear",
+    "rate": 1
+  },
+  "weatherFlow": [
+    8011.8768553699165,
+    8310.315462128858
+  ],
+  "shoulder": 1,
+  "crouch": false,
+  "clock": 811,
+  "time": 0,
+  "health": 100,
+  "stamina": 100,
+  "food": 83,
+  "water": 81,
+  "energy": 90,
+  "warmth": 87,
+  "mood": 78,
+  "bleed": 0,
+  "pain": 0,
+  "infection": 0,
+  "illness": 0,
+  "charge": 86,
+  "torch": false,
+  "wet": 0.117,
+  "rain": 0,
+  "snow": 0,
+  "packSnow": 0,
+  "equip": {
+    "feet": "boots",
+    "back": "ruck"
+  },
+  "skills": {},
+  "finds": [],
+  "prints": [],
+  "trades": {},
+  "alarm": -1,
+  "perishable": {},
+  "storedExpiry": {},
+  "order": [],
+  "bag": {
+    "ruck": 1,
+    "boots": 1,
+    "beans": 1,
+    "water": 2,
+    "postcard": 1,
+    "matches": 1,
+    "bandage": 1,
+    "reel2": 1,
+    "reel5": 1,
+    "reel7": 1,
+    "watch": 1
+  },
+  "stats": {
+    "kills": 0,
+    "distance": 0,
+    "searched": 0,
+    "crafted": 0,
+    "built": 0,
+    "driven": 0
+  },
+  "records": [],
+  "notes": 0,
+  "cache": {
+    "boot/longroad/saloon": {
+      "reel0": 1,
+      "reel1": 1,
+      "reel3": 1,
+      "reel4": 1,
+      "reel6": 1,
+      "reel8": 1,
+      "parts": 2,
+      "roadbook": 1,
+      "coins": 8
+    }
+  },
+  "killed": {},
+  "structures": [],
+  "drops": [],
+  "serial": 0,
+  "crashed": {},
+  "wave": 0,
+  "marker": null,
+  "vehicles": {
+    "longroad/saloon": {
+      "id": "longroad/saloon",
+      "p": [
+        -3730258.8761183983,
+        8773729.560856715
+      ],
+      "y": 2033.6860886652648,
+      "v": 0,
+      "yaw": 2.622047410816966,
+      "u": [
+        0.49648543943506884,
+        0.8680450497692888
+      ],
+      "fuel": 100,
+      "hp": 100,
+      "model": 5,
+      "modified": true,
+      "type": "car",
+      "trail": false
+    }
+  },
+  "wreckage": {},
+  "driving": "longroad/saloon",
+  "cockpit": true,
+  "doorDamage": {},
+  "round": {
+    "size": 0,
+    "cleared": false,
+    "start": 0,
+    "number": 1
+  },
+  "loaded": {},
+  "kitRevision": 2,
+  "deck": {
+    "id": "reel1",
+    "playing": false,
+    "at": 0,
+    "repeat": "all",
+    "found": 0,
+    "volume": 0.74
+  }
+}

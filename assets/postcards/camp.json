@@ -1,0 +1,233 @@
+{
+  "format": "elsewhere3d/2",
+  "open": [],
+  "enemies": [],
+  "outfit": "hiker",
+  "seed": "Hollow-18PWFT0",
+  "testKit": false,
+  "town": "Monkhaven",
+  "centre": [
+    -3731820.3544412875,
+    8774088.789380025
+  ],
+  "street": "Green Road",
+  "p": [
+    -3730264.3731623595,
+    8773724.097087622
+  ],
+  "yaw": 1.7912374842159067,
+  "camYaw": 1.7912374842159067,
+  "pitch": 0.159,
+  "skyYaw": -0.39,
+  "climateControl": {
+    "sky": "Clear",
+    "rate": 1
+  },
+  "weatherFlow": [
+    7865.3371340471895,
+    8022.688576856641
+  ],
+  "shoulder": 1,
+  "crouch": false,
+  "clock": 756,
+  "time": 0,
+  "health": 100,
+  "stamina": 100,
+  "food": 77,
+  "water": 84,
+  "energy": 40,
+  "warmth": 87,
+  "mood": 78,
+  "bleed": 0,
+  "pain": 0,
+  "infection": 0,
+  "illness": 0,
+  "charge": 86,
+  "torch": false,
+  "wet": 0.117,
+  "rain": 0,
+  "snow": 0,
+  "packSnow": 0,
+  "equip": {
+    "back": "ruck",
+    "feet": "boots"
+  },
+  "skills": {},
+  "finds": [],
+  "prints": [],
+  "shopVisits": {},
+  "trades": {},
+  "alarm": -1,
+  "perishable": {},
+  "storedExpiry": {},
+  "order": [],
+  "bag": {
+    "boots": 1,
+    "ruck": 1,
+    "empty": 1,
+    "beans": 2,
+    "rice": 1,
+    "water": 2,
+    "herbs": 2,
+    "coins": 6
+  },
+  "stats": {
+    "kills": 0,
+    "distance": 0,
+    "searched": 0,
+    "crafted": 0,
+    "built": 0,
+    "driven": 0
+  },
+  "records": [],
+  "notes": 0,
+  "cache": {
+    "boot/longroad/saloon": {
+      "coins": 3,
+      "water": 2,
+      "fuse": 1,
+      "fuel": 1,
+      "ammo": 6
+    },
+    "tour/bay/clover": {
+      "watch": 1,
+      "postcard": 1,
+      "rice": 2,
+      "beans": 1,
+      "water": 3,
+      "camera": 1,
+      "chocolate": 1,
+      "parts": 1
+    }
+  },
+  "killed": {},
+  "structures": [],
+  "drops": [],
+  "serial": 0,
+  "crashed": {},
+  "partner": {
+    "id": "crew/1462177393",
+    "outfit": "fisherman",
+    "name": "Raul",
+    "post": {
+      "id": "p0/-70/164/b1h0vlm2~abaababa/lot1-2",
+      "p": [
+        -3730267.672500493,
+        8773742.207429286
+      ],
+      "y": 2033.5280160574819,
+      "name": "17 Green Road",
+      "score": 22.255536226632543
+    },
+    "home": {
+      "id": "p0/-70/164/b1h0vlm2~abaababa/lot1-6",
+      "p": [
+        -3730230.292342745,
+        8773805.81948088
+      ],
+      "y": 2031.6845778418233,
+      "name": "43 Green Road",
+      "score": 81.59465832037266
+    },
+    "p": [
+      -3730267.672500493,
+      8773742.207429286
+    ],
+    "y": 2033.5280160574819,
+    "yaw": 0.6077362591169868,
+    "health": 100,
+    "joined": false,
+    "follow": false,
+    "settled": false,
+    "trail": [],
+    "attack": 0,
+    "stagger": 0,
+    "wait": 0,
+    "velocity": [
+      0,
+      0
+    ],
+    "speed": 0,
+    "immersion": 0,
+    "damp": 0
+  },
+  "wave": 0,
+  "marker": null,
+  "vehicles": {
+    "longroad/saloon": {
+      "id": "longroad/saloon",
+      "p": [
+        -3730258.8761183983,
+        8773729.560856715
+      ],
+      "y": 2033.6860886652648,
+      "v": 0,
+      "yaw": 2.622047410816966,
+      "u": [
+        0.49648543943506884,
+        0.8680450497692888
+      ],
+      "fuel": 92,
+      "hp": 100,
+      "model": 1,
+      "modified": true,
+      "type": "car",
+      "sealed": true,
+      "finish": 3,
+      "livery": 1,
+      "rack": true,
+      "tow": "tour/bay/clover",
+      "parked": true
+    }
+  },
+  "caravans": {
+    "tour/bay/clover": {
+      "p": [
+        -3730261.6524649756,
+        8773724.706748797
+      ],
+      "y": 2033.867263112833,
+      "u": [
+        0.49648543943506884,
+        0.8680450497692888
+      ],
+      "yaw": 2.622047410816966,
+      "id": "tour/bay/clover",
+      "type": "caravan",
+      "paint": 0,
+      "puller": "longroad/saloon",
+      "caravan": true,
+      "v": 0,
+      "lateral": 0,
+      "travel": 0,
+      "modified": true,
+      "pitch": -0.057216786956116726,
+      "bank": -0.005819020115800593,
+      "angleRate": 0,
+      "rollRate": 0,
+      "heaveSpeed": 0,
+      "ride": 0,
+      "bend": 0
+    }
+  },
+  "wreckage": {},
+  "garages": {},
+  "driving": null,
+  "cockpit": false,
+  "doorDamage": {},
+  "round": {
+    "size": 0,
+    "cleared": false,
+    "start": 0,
+    "number": 1
+  },
+  "loaded": {
+    "courier": 10,
+    "warden": 6,
+    "grouse": 4,
+    "burst": 18,
+    "falcon": 21,
+    "comet": 1
+  },
+  "kitRevision": 2
+}

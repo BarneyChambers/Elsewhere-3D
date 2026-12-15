@@ -37,7 +37,7 @@ export function mainMenu(saved,settings){
   update('menu',
     (saved?button('continue','Continue','play','primary',icon('arrow')):'')+
     button('new','New game','compass',!saved?'primary':'',saved?'':icon('arrow'))+
-    button('saves','Saved games','save')+button('atlas','World atlas','map')+button('guide','Field guide','book')+button('settings','Settings','settings'))
+    button('saves','Saved games','save')+button('postcards','Postcards','postcard')+button('atlas','World atlas','map')+button('guide','Field guide','book')+button('settings','Settings','settings'))
   update('home-footer',`<div class="version">Single player<i></i>V 0.2.0</div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
 }
 export function loading(text,fraction,detail){

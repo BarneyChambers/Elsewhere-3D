@@ -6,7 +6,7 @@ const legacyPrefix='elsewhere-3d.local-run.'
 export const runId=s=>JSON.stringify([s.seed,s.mode,s.nonce])
 export function summary(state,at=Date.now()){
   const {seed,mode,nonce,town,street,clock,outfit,health}=state
-  return {id:runId(state),seed,mode,nonce,town,street,clock,outfit,health,kills:state.stats.kills,at}
+  return {id:runId(state),...(state.postcard&&{postcard:state.postcard}),seed,mode,nonce,town,street,clock,outfit,health,kills:state.stats.kills,at}
 }
 export class Records{
   constructor(){
