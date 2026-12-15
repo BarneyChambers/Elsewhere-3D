@@ -46,6 +46,7 @@ function displayBag(g,bag,code,context){
   }).join('')||'<p class="note">Empty</p>'
 }
 const guideEntries=[
+ ['Fly a plane','E to board · T to taxi'],['Takeoff','W + mouse up or Space'],['Pitch and bank','Mouse or Space / C and A / D'],['Cruise power','Scroll in flight'],['Look around','Hold right mouse in flight'],['Centre controls','R in plane'],['Nose / chase view','V in plane'],
  ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Field glasses if carried','Shift B'],['Zoom / mark / lower','Scroll / E / X'],['Sprint','Shift'],['Crouch','C'],['Crouch sprint','Hold Shift while crouched'],['Jump, vault or climb a vehicle','Space'],['Interact / enter car','E'],
  ['Attack','Click / T'],['Chain strikes','Tap or hold T'],['Shove','Shift + click / Middle'],['Guard / focus','Right mouse / Y'],['Dodge while guarding','Direction + Space'],['Dodge','Double-tap direction'],['Hands / last item','X'],['Courier / Warden / Grouse','6 / 7 / 8'],['Kestrel / Falcon','9 / 0'],['Comet / Sword','− / ='],['Throw grenade','G'],['Change shoulder','V'],['Torch / headlights','F'],['Call out / horn','Q'],['Vehicle boot','O'],
  ['First person on / off','Tap right mouse / Y'],['Shoulder aim','Hold right mouse / Y'],['Reload','R'],['Use lure','4 / Shift G'],['Bandage','Shift + R / 3'],['Quick use','1 – 5'],['Vicinity and inventory','Tab / I'],['Craft / build','B'],['Journal','J'],
@@ -55,6 +56,8 @@ export function settingsContent(s){
   return row('Graphics',`<select data-option="quality" aria-label="Graphics">${['Performance','Balanced','High'].map((label,i)=>`<option value="${i}" ${i===s.quality?'selected':''}>${label}</option>`).join('')}</select>`)+
     row('Adaptive resolution',check('adaptive',s.adaptive))+row('Field of view',range('fov',44,86,1,s.fov))+
     row('Brightness',range('brightness',.72,1.6,.02,s.brightness))+row('Mouse sensitivity',range('sensitivity',.25,3,.05,s.sensitivity))+
+    row('Capture mouse',check('captureMouse',s.captureMouse!==false))+
+    row('Aircraft controls',`<select data-option="flightMouse" aria-label="Aircraft controls">${[[1,'Mouse up to climb'],[-1,'Pull back to climb'],[0,'Keyboard only']].map(([n,label])=>`<option value="${n}" ${n===s.flightMouse?'selected':''}>${label}</option>`).join('')}</select>`)+
     row('Camera movement',check('motion',s.motion))+row('Blood effects',check('blood',s.blood!==false))+row('Show controls',check('hints',s.hints))+row('Performance display',check('fps',s.fps))+
     row('Master volume',range('volume',0,1,.01,s.volume))+
     row('Ambient score',check('music',s.music))+row('Mute sound',check('mute',s.mute))+

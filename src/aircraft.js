@@ -78,6 +78,11 @@ function syncPilot(g,v){
   }
 }
 
+const viewPitch=(v,pitch=v.pitch)=>v.nose?.044-pitch:.224-pitch*.49
+function centerCamera(g,v){
+  g.camYaw=v.yaw;g.pitch=viewPitch(v)
+}
+
 export function boardAircraft(g,v){
   if(g.pilot||g.flight||g.driving||g.board||g.air||g.dead||g.evading||g.vault)return
   v.crew=!!together(g)
@@ -87,7 +92,7 @@ export function boardAircraft(g,v){
   g.support=g.descent=g.shotFX=g.gesture=g.aim=null
   g.crouch=g.air=g.swimming=g.focus=g.sprint=g.vaultHint=g.torch=false
   g.pilot=v;v.modified=true;v.nose=false
-  g.camYaw=v.yaw;g.pitch=.24
+  centerCamera(g,v)
   syncPilot(g,v);g.reindex()
   g.introAt=g.time-5;g.sound('carOpen')
   if(v.crew)g.message(g.partner.name+' boarded')
@@ -168,21 +173,22 @@ function taxiPath(v){
   return result
 }
 
-export function aircraftKey(g,key){
+export function aircraftKey(g,key,yoke){
   const v=g.pilot
   if(!v)return
   if(key==='KeyE')exitAircraft(g)
   if(key==='KeyV'){
     v.nose=!v.nose
-    g.pitch=v.nose?.048:.247;g.camYaw=v.yaw
+    centerCamera(g,v)
   }
   if(key==='KeyT'){
     if(v.taxi){v.taxiPaused=!v.taxiPaused;return}
     if(!v.route?.points.length||v.airborne||Math.abs(v.v)>2.5){g.message('Taxi assist is available at the stand');return}
+    yoke?.center()
     v.taxi=taxiPath(v);v.taxiPaused=false
     g.message('Following taxiway to '+v.route.ref+'  ·  Steer to take over')
   }
-  if(key==='KeyR'){g.camYaw=v.yaw;g.pitch=v.nose?.045:.205}
+  if(key==='KeyR'){yoke?.center();centerCamera(g,v)}
 }
 
 function assistedTaxi(v,d,dt){
@@ -226,13 +232,16 @@ function shock(g,v,severity){
 // falls away near stall speed, and the wheels must be on the ground to
 // steer on the rudder or use the brakes. Gear stays down for short hops.
 export function aircraftStep(g,i,dt){
-  const v=g.pilot,d=airframes[v.type],steer=Number(!!i.d)-Number(!!i.a)
+  const v=g.pilot,d=airframes[v.type]
+  i.yoke?.override(v,i)
+  const steer=i.a||i.d?Number(!!i.d)-Number(!!i.a):i.yoke?.bank||0
+  const elevator=i.rise?1:i.sink?-1:i.yoke?.pitch||0
   if(v.taxi&&(i.w||i.s||steer||i.slow)){v.taxi=null;v.taxiPaused=false}
   const taxi=v.taxi&&assistedTaxi(v,d,dt)
-  const idle=v.airborne?.5:0
+  const idle=v.airborne?(i.yoke?.power??.5):0
   // S + C on short final eases off the airbrake at approach speed.
   // Pulling up or braking at height still lets the plane stall.
-  const final=v.airborne&&i.s&&i.sink&&!i.rise?
+  const final=v.airborne&&i.s&&elevator<0?
     clamp((d.rotate*1.09-v.v)/(d.rotate*.13))*clamp((d.rotate*2-v.agl)/(d.rotate*.6)):0
   const target=taxi?.speed?clamp(Math.abs(taxi.speed)/d.cruise+.079):i.s?final*.4:i.w?1:idle
   const throttle=decay(v.throttle,target,i.s?7:3.4,dt)
@@ -247,7 +256,7 @@ export function aircraftStep(g,i,dt){
     speed-=Math.sign(speed)*Math.min(Math.abs(speed),brake*dt)
     speed=clamp(speed,-3.2,d.rotate*1.47)
     yaw+=steer*clamp(speed*.26,-1,1)*Math.min(1.11,6.8/Math.max(1,speed))*dt
-    pitch=decay(pitch,i.rise?clamp(speed/d.rotate-.76)*.36:0,5,dt)
+    pitch=decay(pitch,Math.max(0,elevator)*clamp(speed/d.rotate-.76)*.36,5,dt)
     bank=decay(bank,0,8,dt)
   }else{
     const speedRatio=speed/d.cruise
@@ -258,12 +267,12 @@ export function aircraftStep(g,i,dt){
     // Ease the nose up on a normal final approach. A stalled or steeply
     // banked aircraft can still hit hard, even with this landing assist.
     const approach=.051+.225*clamp(v.agl/(d.rotate*.5))
-    pitch=decay(pitch,(i.rise?.352:i.sink?-approach:0)-stall*.24,2.38,dt)
+    pitch=decay(pitch,elevator*(elevator>=0?.352:approach)-stall*.24,2.38,dt)
     const accel=d.thrust*(throttle-.89*speedRatio**2)-7.4*Math.sin(pitch)-Math.abs(bank)*.71-.31
     speed=clamp(speed+(accel-(i.s?d.brake*.52*(1-final):0))*dt,d.rotate*.48,d.cruise*1.1)
     const lift=clamp(speed*Math.sin(pitch),-d.climb,d.climb)-stall*8.7
     climb=decay(climb,lift,2.29,dt)
-    if(i.sink&&speed>d.rotate*.77&&speed<d.rotate*1.46)climb=Math.max(climb,-2.52-v.agl*.86)
+    if(elevator<0&&speed>d.rotate*.77&&speed<d.rotate*1.46)climb=Math.max(climb,-2.52-v.agl*.86)
   }
   const u=facing(yaw),p=taxi?.p||add(v.p,u,Math.cos(pitch)*speed*dt)
   if(!g.space.get(p)){
@@ -273,7 +282,7 @@ export function aircraftStep(g,i,dt){
     return
   }
   v.waiting=false
-  const ground=g.space.ground(p),liftOff=!v.airborne&&speed>=d.rotate&&i.rise&&!taxi
+  const ground=g.space.ground(p),liftOff=!v.airborne&&speed>=d.rotate&&elevator>.12&&!taxi
   if(liftOff){
     v.takeoff={p:v.p.slice(),y:v.y,yaw:v.yaw,u:v.u}
     climb=2.1
@@ -307,10 +316,12 @@ export function aircraftStep(g,i,dt){
     v.standPos??=v.p
     if(dist2(v.standPos,p)>13**2||airborne)v.route=null
   }
+  if(v.airborne&&!airborne)i.yoke?.center()
+  // Follow the new attitude on this frame. Only a deliberate free-look
+  // offset eases back to centre, identically in the nose and chase views.
+  const keep=i.looking?1:Math.exp(-12*dt)
+  g.camYaw=yaw+turn(v.yaw,g.camYaw)*keep
+  g.pitch=viewPitch(v,pitch)+(g.pitch-viewPitch(v))*keep
   Object.assign(v,{p,y,v:speed,u,yaw,bank,pitch,climb,throttle,airborne,agl:Math.max(0,y-ground)})
   syncPilot(g,v)
-  if(!i.looking||v.nose){
-    g.camYaw+=turn(g.camYaw,yaw)*Math.min(1,(v.nose?34:6)*dt)
-    g.pitch=decay(g.pitch,v.nose?.044-pitch:.224-pitch*.49,3.84,dt)
-  }
 }

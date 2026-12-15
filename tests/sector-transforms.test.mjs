@@ -8,6 +8,30 @@ import {shutterHeight} from '../src/garage-space.js'
 import {Batch} from '../src/mesh.js'
 import {flat} from './fixture.mjs'
 
+test('the first flight frame masks coarse ground in loaded sectors, including on low quality',()=>{
+  const chart={value:{}},uniforms={flight:{},detailFade:{}}
+  const view=Object.assign(Object.create(View.prototype),{
+    origin:[-128,384],panoramaOrigin:[-256,256],quality:0,uniforms,
+    skyline:{position:new Vector3()},skylineMaterial:{uniforms:{chart}},backdrop:{value:0}
+  })
+  view.syncSkyline(true,.035)
+  assert.equal(uniforms.detailFade.value,1)
+  assert.equal(uniforms.flight.value,2)
+  assert.equal(view.skyline.visible,true)
+  assert.deepEqual(view.skyline.position.toArray(),[-128,0,-128])
+  view.syncSkyline(false,.035)
+  assert.equal(uniforms.detailFade.value,0)
+  assert.equal(view.skyline.visible,false)
+  view.quality=2
+  view.backdrop.value=0
+  view.syncSkyline(false,.035)
+  assert.equal(uniforms.detailFade.value,.035*1.23)
+  chart.value=null
+  view.syncSkyline(true,.035)
+  assert.equal(uniforms.flight.value,1)
+  assert.equal(uniforms.detailFade.value,0)
+})
+
 test('doors keep their poses between passes and across a change of sector',()=>{
   const scene=new Scene(),mat=new MeshBasicMaterial(),model=new BoxGeometry()
   scene.matrixAutoUpdate=scene.matrixWorldAutoUpdate=false

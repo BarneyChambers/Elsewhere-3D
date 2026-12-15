@@ -5,6 +5,8 @@ import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
 import {findAirfield} from '../src/airfield-plan.js'
 import {airframes} from '../src/airframes.js'
+import {FlightYoke} from '../src/air-input.js'
+import {aircraftHud,drawFlightStick} from '../src/aircraft-hud.js'
 import {aircraftKey,aircraftStep,movedPlanes} from '../src/aircraft.js'
 import {toggleFlight} from '../src/flight.js'
 import {add,dist,tile,tileKey} from '../src/geo.js'
@@ -40,6 +42,117 @@ function run(g,input,limit,done){
   }
   assert.ok(done(),'Flight phase timed out')
 }
+
+const mouse={flightMouse:1,sensitivity:1}
+
+test('mouse controls are bounded, noise tolerant, reversible and independent of event rate',()=>{
+  const v={airborne:true},a=new FlightYoke(),b=new FlightYoke()
+  assert.equal(a.move(v,-5,5,false,mouse),true)
+  assert.equal(a.bank,0);assert.equal(a.pitch,0)
+  a.center()
+  a.move(v,73,-90,false,mouse)
+  for(let n=0;n<10;n++)b.move(v,7.3,-9,false,mouse)
+  assert.ok(a.bank>0&&a.bank<.5&&a.pitch>a.bank)
+  assert.ok(Math.abs(a.bank-b.bank)<1e-12&&Math.abs(a.pitch-b.pitch)<1e-12)
+  a.move(v,500,-500,false,mouse)
+  assert.equal(a.bank,1);assert.equal(a.pitch,1)
+  a.center()
+  assert.ok(!a.move(v,-150,150,false,{...mouse,flightMouse:0}))
+  assert.equal(a.bank,0);assert.equal(a.pitch,0)
+  a.move(v,-85,85,false,{sensitivity:2,flightMouse:-1})
+  assert.equal(a.bank,-1);assert.equal(a.pitch,1)
+  a.look=true
+  assert.ok(!a.move(v,400,-400,false,mouse))
+  assert.equal(a.pitch,1);assert.equal(a.bank,-1)
+  for(let j=0;j<20;j++)a.trimPower(1)
+  assert.equal(a.power,1)
+  for(let j=0;j<20;j++)a.trimPower(-1)
+  assert.equal(a.power,0)
+})
+
+test('mouse takeoff and landing at Foz, no steering during taxi or leftover inputs after landing',()=>{
+  const g=arrive(),v=board(g),yoke=new FlightYoke()
+  assert.ok(!yoke.move(v,82,-140,false,mouse))
+  aircraftKey(g,'KeyT',yoke)
+  assert.ok(!yoke.move(v,200,200,false,mouse))
+  run(g,{yoke},40,()=>!v.taxi)
+  const heading=v.yaw
+  assert.ok(yoke.move(v,210,-145,true,mouse))
+  assert.equal(yoke.bank,0)
+  run(g,{yoke,w:true},16,()=>v.agl>15)
+  assert.equal(v.yaw,heading)
+  assert.ok(v.pitch>0&&v.climb>0)
+  aircraftKey(g,'KeyR',yoke)
+  assert.equal(yoke.pitch,0)
+  assert.ok(yoke.move(v,0,145,false,mouse))
+  run(g,{s:true,yoke},28,()=>!v.airborne&&v.v===0)
+  assert.ok(g.messages.some(m=>m.text.startsWith('Touchdown')))
+  assert.equal(yoke.pitch,0)
+  assert.ok(!('yoke' in g.snapshot().planes[0]))
+})
+
+test('all aircraft bank with mouse, keyboard takes over per axis and the camera tracks each turn immediately',()=>{
+  for(const type of Object.keys(airframes)){
+    const spec=airframes[type],p=[0,0],u=[0,-1],sector=flat()
+    sector.planes=[{id:type,type,paint:0,p,u,yaw:0}]
+    const g=world({mode:'explore'},sector)
+    g.p=add(p,[1,0],spec.body*.5+1.7)
+    aimAt(g,p,spec.axis);g.interact()
+    const v=g.pilot,yoke=new FlightYoke()
+    v.v=spec.rotate+.5
+    yoke.move(v,120,-132,true,mouse)
+    aircraftStep(g,{w:true,yoke},.02)
+    assert.ok(v.airborne&&v.bank===0)
+    v.agl=v.y=42
+    yoke.move(v,114,0,true,mouse)
+    for(const nose of [false,true]){
+      if(nose)aircraftKey(g,'KeyV',yoke)
+      const old=v.yaw
+      aircraftStep(g,{yoke},.02)
+      assert.ok(v.yaw>old&&v.bank>0)
+      assert.equal(g.camYaw,v.yaw)
+      assert.equal(g.pitch,nose?.044-v.pitch:.224-v.pitch*.49)
+      g.camYaw+=.61;g.pitch-=.25
+      aircraftStep(g,{yoke,looking:true},.02)
+      assert.ok(Math.abs(g.camYaw-v.yaw-.61)<1e-12)
+      assert.ok(Math.abs(g.pitch+.25-(nose?.044-v.pitch:.224-v.pitch*.49))<1e-12)
+      aircraftStep(g,{yoke},.02)
+      assert.ok(g.camYaw>v.yaw&&g.camYaw-v.yaw<.61)
+      aircraftKey(g,'KeyR',yoke)
+      assert.equal(g.camYaw,v.yaw);assert.equal(yoke.bank,0);assert.equal(yoke.pitch,0)
+      yoke.move(v,110,-105,false,mouse)
+    }
+    aircraftStep(g,{yoke,a:true},.02)
+    assert.equal(yoke.bank,0);assert.ok(yoke.pitch>0)
+    aircraftStep(g,{yoke,sink:true},.02)
+    assert.equal(yoke.pitch,0)
+    yoke.trimPower(1)
+    const before=v.throttle
+    aircraftStep(g,{yoke},.02)
+    assert.ok(v.throttle>before)
+  }
+})
+
+test('stick and help follow the selected flight mode, view and free look',()=>{
+  const v={type:Object.keys(airframes)[0],airborne:true,agl:50,v:100,climb:0,throttle:.75,nose:false}
+  const i={yoke:new FlightYoke()},el={hidden:true,firstElementChild:{lastElementChild:{setAttribute:(k,val)=>{el[k]=val}}}}
+  assert.match(aircraftHud(v,-1).hint,/pull back/)
+  assert.doesNotMatch(aircraftHud(v,0).hints,/RMB/)
+  drawFlightStick(el,v,i,mouse)
+  assert.ok(!el.hidden)
+  i.yoke.move(v,145,-145,false,mouse)
+  drawFlightStick(el,v,i,mouse)
+  assert.equal(el.transform,'translate(50 -50)')
+  v.nose=true
+  drawFlightStick(el,v,i,mouse)
+  assert.equal(el.className,'nose')
+  drawFlightStick(el,v,{...i,looking:true},mouse)
+  assert.ok(el.hidden)
+  drawFlightStick(el,v,i,{flightMouse:0})
+  assert.ok(el.hidden)
+  drawFlightStick(el,null,i,mouse)
+  assert.ok(el.hidden)
+})
 
 test('airport finder places the player in sight and reach of a real parked plane',()=>{
   assert.equal(place.code,'E-1S0WKET')

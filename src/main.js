@@ -5,6 +5,9 @@ import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
 import {DriverInput} from './drive-input.js'
+import {FlightYoke} from './air-input.js'
+import {GamePointer} from './game-pointer.js'
+import {drawFlightStick} from './aircraft-hud.js'
 import {aircraftKey,movedPlanes} from './aircraft.js'
 import {campSource} from './caravan.js'
 import {benchCommand} from './workshop.js'
@@ -45,14 +48,14 @@ import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from '.
 import {benchmarkCamera,takeCamera} from './benchmark-camera.js'
 import {partnerRig,speak} from './company.js'
 import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
-const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,hints:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
+const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {Records,runId,saveKey,summary} from './saves.js'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 function persist(k){try{localStorage.removeItem(k)}catch{}}
-const input=()=>({taps:{},w:false,a:false,s:false,d:false,run:false,hit:false,jump:false,looking:false})
+const input=()=>({yoke:new FlightYoke(),taps:{},w:false,a:false,s:false,d:false,run:false,hit:false,jump:false,looking:false})
 const canvas=$('game')
 import {decodeBytes} from './files.js'
 
@@ -67,6 +70,8 @@ document.documentElement.style.setProperty('--murals','url("'+GAME_FILES.images.
 class App{
   constructor(){
     this.wheel=new DriverInput()
+    this.pointer=new GamePointer(canvas)
+    this.dragOnly=new URLSearchParams(location.search).get('capture')==='off'
     this.settings={...defaults,...read(optionKey,{})}
     this.saved=read(saveKey,null)
     if(this.saved?.format!==gameFormat)this.saved=null
@@ -75,7 +80,7 @@ class App{
     this.panelId='';this.game=null;this.playing=false;this.loading=false
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
     this.input=input();this.keys=new Set();this.testKit=true;this.siege=false;this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
-    this.metrics={fps:0};this.last=0;this.frames=0;this.elapsed=0;this.prev=0;this.frame=0;this.lockTime=0
+    this.metrics={fps:0};this.last=0;this.frames=0;this.elapsed=0;this.prev=0;this.frame=0
     this.fitting=new Fitting()
     this.events();this.home()
     requestAnimationFrame(t=>this.loop(t))
@@ -192,7 +197,7 @@ class App{
     const tiles=this.order(g,1)
     let lighting
     const arrived=(d,n)=>{
-      g.integrate(d);this.view.addTile(d)
+      g.integrate(d);this.view.addTile(d,true)
       if(!n)lighting=this.view.preparePrograms().then(()=>null,error=>error)
       loading(start.town,.21+.64*((n+1)/tiles.length),n<3?'Building streets and terrain…':'Placing supplies and survivors…')
     }
@@ -435,19 +440,20 @@ class App{
     releaseFocus(this.game)
     this.last=performance.now()
     $('hud').hidden=false;$('panel').hidden=true;$('home').hidden=true
+    // Loading can finish in the background. Never focus a canvas or
+    // restart a survival run while the player is in another window.
+    if(!this.pointer.foreground){
+      if(!this.game.benchmark)this.show('pause')
+      return
+    }
     if(lock)this.lock()
     canvas.focus({preventScroll:true})
   }
   release(){
-    if(document.pointerLockElement===canvas)document.exitPointerLock()
+    this.pointer.release()
   }
   lock(){
-    if(document.pointerLockElement===canvas)return
-    try{
-      this.lockTime=performance.now()
-      const p=canvas.requestPointerLock?.()
-      p?.catch(()=>{})
-    }catch{}
+    if(!this.dragOnly&&this.settings.captureMouse)this.pointer.request()
   }
   error(e){
     if(this.loading)this.endSurvey()
@@ -728,19 +734,25 @@ class App{
     document.addEventListener('fullscreenchange',()=>mainMenu(this.saved,this.settings))
     document.addEventListener('visibilitychange',()=>{
       this.audio.active(!document.hidden)
-      if(document.hidden&&this.playing&&!this.game.benchmark)this.show('pause')
+      if(document.hidden){
+        this.release()
+        if(this.playing&&!this.game.benchmark)this.show('pause')
+      }
     })
     document.addEventListener('pointerlockchange',()=>{
       // Continue a held press as soon as capture succeeds. In drag mode the
       // existing mouse-up threshold still separates a tap from a camera pan.
-      if(this.playing&&document.pointerLockElement===canvas&&this.input.maybeTap&&this.dragDistance<6){
+      const accepted=this.pointer.accept()
+      if(this.playing&&accepted&&this.input.maybeTap&&this.dragDistance<6){
         this.input.primary=this.input.tap=true
         this.input.maybeTap=false
       }
-      if(!document.pointerLockElement&&this.playing&&performance.now()-this.lockTime>380&&!this.game.benchmark)this.show('pause')
+      if(!document.pointerLockElement&&this.playing&&performance.now()-this.pointer.requestedAt>380&&!this.game.benchmark)this.show('pause')
     })
     addEventListener('pagehide',()=>{this.audio.active(false);this.save()})
     addEventListener('blur',()=>{
+      this.release()
+      if(this.playing&&!this.game.benchmark)this.show('pause')
       this.audio.active(false)
       this.keys.clear();this.input=input();this.wheel.reset();this.dragging=false
       if(this.game){releaseFocus(this.game);this.game.melee.queue=null}
@@ -819,7 +831,9 @@ class App{
         }
       }
       if(g.pilot&&!['Escape','KeyM','KeyN','KeyH','KeyP'].includes(key)){
-        aircraftKey(g,key)
+        aircraftKey(g,key,this.input.yoke)
+        if(!g.pilot)this.input=input()
+        if(key==='KeyR'||key==='KeyV')this.lookAt=-Infinity
         return
       }
       if(key==='KeyB'&&e.shiftKey&&g.bag.binoculars){
@@ -868,7 +882,10 @@ class App{
         if(key==='KeyR'&&!e.shiftKey){recoverVehicle(g,g.vehicles[g.driving]);return}
         if(['KeyV','KeyT','KeyX','BracketLeft','BracketRight'].includes(key))return
       }
-      if(key==='KeyE')g.interact()
+      if(key==='KeyE'){
+        g.interact()
+        if(g.pilot){this.input=input();this.lookAt=-Infinity}
+      }
       if(key==='KeyK'&&!g.benchmark)this.show('photo')
       if(key==='KeyC'&&!g.seat&&!g.vault&&!g.evading&&!g.driving&&!g.swimming)g.crouch=!g.crouch
       if(key==='KeyY')pressFocus(g,'key',e.timeStamp)
@@ -931,6 +948,11 @@ class App{
       if(this.playing&&this.game?.glasses&&!e.ctrlKey){
         e.preventDefault();zoomGlasses(this.game,-e.deltaY);return
       }
+      if(this.playing&&this.game?.pilot?.airborne&&!e.ctrlKey&&!e.metaKey){
+        e.preventDefault()
+        this.input.yoke.trimPower(this.wheel.notch(e))
+        return
+      }
       if(this.playing&&this.game?.driving&&!e.ctrlKey&&!e.metaKey){
         const g=this.game
         if(g.vehicles[g.driving]?.manual){
@@ -947,9 +969,13 @@ class App{
     canvas.onmousedown=e=>{
       if(!this.playing)return
       this.audio.unlock()
-      const locked=document.pointerLockElement===canvas
+      const locked=this.pointer.locked
       if(!locked){this.lock();this.dragging=true;this.dragDistance=0}
-      if(this.game.pilot||this.game.trainTrip)return
+      if(this.game.pilot){
+        if(e.button===2)this.input.yoke.look=true
+        return
+      }
+      if(this.game.trainTrip)return
       if(this.game.glasses){
         if(e.button===2)this.game.glasses=0
         else if(locked&&e.button===0)markView(this.game)
@@ -969,7 +995,10 @@ class App{
         if(this.input.maybeTap&&this.dragDistance<6)this.input.tap=true
         this.input.maybeTap=this.input.primary=false
       }
-      if(e.button===2&&this.playing&&!this.game.pilot)liftFocus(this.game,'mouse',e.timeStamp)
+      if(e.button===2){
+        this.input.yoke.look=false
+        if(this.playing&&!this.game.pilot)liftFocus(this.game,'mouse',e.timeStamp)
+      }
     })
     addEventListener('mousemove',e=>{
       if(!this.playing||(!this.dragging&&document.pointerLockElement!==canvas))return
@@ -977,6 +1006,7 @@ class App{
       takeCamera(this.benchmark,e.movementX,e.movementY)
       if(this.dragging)this.dragDistance+=Math.abs(e.movementX)+Math.abs(e.movementY)
       const g=this.game,k=.0024*this.settings.sensitivity*(g.glasses?1/g.glasses:g.firstPerson?.49:g.focus?.59:1)
+      if(g.pilot&&this.input.yoke.move(g.pilot,e.movementX,e.movementY,this.keys.has('KeyW'),this.settings))return
       g.camYaw+=e.movementX*k
       g.pitch=clamp(g.pitch+e.movementY*k,g.flight?-1.566:-1.03,g.flight?1.566:1.25);this.lookAt=performance.now()
     })
@@ -1013,6 +1043,10 @@ class App{
       this.lookAt=performance.now()
     }
     i.looking=this.benchmark?.manualLook||performance.now()-this.lookAt<840
+    if(g.pilot){
+      const steering=this.settings.flightMouse&&i.yoke.active(g.pilot,i.w)
+      i.looking=!!(i.yoke.look||x||y||(!steering&&i.looking))
+    }
     const turnRate=g.glasses?1/g.glasses:g.firstPerson?.56:g.equip.gun&&g.focus?.72:1
     g.camYaw+=x*dt*2.11*turnRate
     g.pitch=clamp(g.pitch+y*dt*1.39*turnRate,g.flight?-1.566:-1.08,g.flight?1.566:1.27)
@@ -1072,6 +1106,7 @@ class App{
         }
         const spent=performance.now()-start
         view.draw(g,dt)
+        drawFlightStick($('flightStick'),g.pilot,this.input,this.settings)
         if(t-this.prev>42&&this.playing){
           this.prev=t
           // Aim now reflects the frame the player sees, including the

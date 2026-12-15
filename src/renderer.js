@@ -275,7 +275,7 @@ export class View {
       return
     }
     const previous=gl.getRenderTarget(),geo=this.doorGeo[0]
-    const group=new THREE.Group(),wild=this.material(),terrain=this.material({},true)
+    const group=new THREE.Group(),wild=this.material({coat:U(null)}),terrain=this.material({},true)
     wild.defines.WILDLIFE=1
     const instanced=(material,colour)=>{
       const mesh=new THREE.InstancedMesh(geo,material,1)
@@ -283,7 +283,8 @@ export class View {
       return mesh
     }
     for(const material of [this.mat,terrain,this.windowMat,this.skylineMaterial,depthMat,this.cockpit.prepare(this)])group.add(new THREE.Mesh(geo,material))
-    group.add(instanced(wild,true),instanced(depthMat,false),instanced(depthMat,true),new THREE.SkinnedMesh(geo,depthMat))
+    this.wildSample=instanced(wild,true)
+    group.add(this.wildSample,instanced(depthMat,false),instanced(depthMat,true),new THREE.SkinnedMesh(geo,depthMat))
     try{
       gl.setRenderTarget(this.frame)
       gl.compile(group,cam)
@@ -309,10 +310,25 @@ export class View {
     // draw even after parallel linking. Exercise the dashboard once before
     // the initial frame. Its actual car-specific trim is fitted on boarding.
     const sample=new THREE.Mesh(this.doorGeo[0],this.cockpit.prepare(this))
+    // Compiling alone still defers the first log checks and uniform lookups
+    // on some drivers. Prime the horizon and wildlife before boarding can
+    // turn the camera, without drawing placeholder pixels.
+    const empty=new THREE.BufferGeometry()
+    const horizon=new THREE.Mesh(empty,this.skylineMaterial)
+    horizon.frustumCulled=false
+    sample.add(horizon)
+    if(this.wildSample){
+      this.wildSample.geometry=empty
+      this.wildSample.frustumCulled=false
+      sample.add(this.wildSample)
+    }
     sample.frustumCulled=false
     try{
       gl.setRenderTarget(this.frame)
       gl.render(sample,cam)
+      empty.dispose()
+      this.wildSample?.dispose()
+      this.wildSample=null
     }finally{
       gl.setRenderTarget(previous)
     }
@@ -380,7 +396,7 @@ export class View {
     const particles=new THREE.LineSegments(g,m);particles.frustumCulled=false
     this.scene.add(particles);return particles
   }
-  addTile(d){
+  addTile(d,warm=false){
     const group=new THREE.Group(),signs=d.labels.length?makeLabels(d.labels):null
     const mat=signs?this.material({signs:U(signs)}):this.mat
     const base=visibleMesh(geometry(d.base),mat),near=visibleMesh(geometry(d.near),mat)
@@ -388,6 +404,9 @@ export class View {
     const texture=new THREE.DataTexture(d.mask,size,size,THREE.RGBAFormat)
     texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter
     texture.generateMipmaps=false;texture.flipY=false;texture.needsUpdate=true
+    // Upload the nine nearby ground masks as they arrive on the loading
+    // screen. A quick turn can reveal several of them at once.
+    if(warm)this.gl.initTexture(texture)
     const floor=new THREE.Mesh(ground(d),this.material({splat:U(texture),pavement:U(d.paving||0)},true))
     // Terrain never draws into its own reflected texture.
     floor.renderOrder=-2
@@ -640,22 +659,28 @@ export class View {
       }
     }
   }
+  syncSkyline(flying,dt){
+    const {uniforms:u,origin,skyline,quality:q}=this
+    const chart=this.skylineMaterial.uniforms.chart.value
+    u.flight.value=flying?(chart?2:1):0
+    if(skyline){
+      skyline.visible=q>0||!!flying
+      skyline.position.set(this.panoramaOrigin[0]-origin[0],0,this.panoramaOrigin[1]-origin[1])
+      this.backdrop.value=flying?1:Math.min(1,this.backdrop.value+dt*1.23)
+    }
+    // Use this frame's fade before marking the loaded sectors. A preloaded
+    // flight chart would otherwise draw coarse hills over the first street.
+    u.detailFade.value=chart&&(q>0||flying)?this.backdrop.value:0
+  }
   sync(g,dt){
     const p=g.p,q=this.quality,origin=this.origin=[tile(p[0])*SIZE,tile(p[1])*SIZE],u=this.uniforms
     applyWeather(u,g,origin,this.settings)
     this.shuttles(g)
     const showers=Math.max(0,u.rain.value-u.snow.value)
     this.particles.geometry.setDrawRange(0,2*(216+Math.ceil(showers*[953,2185,3240][q])))
-    const flying=g.flight||g.pilot?.airborne
-    u.flight.value=flying?(this.skylineMaterial.uniforms.chart.value?2:1):0
+    this.syncSkyline(g.flight||g.pilot?.airborne,dt)
     u.loadedSectors.value=0
-    u.detailFade.value=this.skylineMaterial.uniforms.chart.value&&(q>0||flying)?this.backdrop.value:0
     u.shift.value.set(origin[0]%1024,origin[1]%1024)
-    if(this.skyline){
-      this.skyline.visible=q>0||!!flying
-      this.skyline.position.set(this.panoramaOrigin[0]-origin[0],0,this.panoramaOrigin[1]-origin[1])
-      this.backdrop.value=flying?1:Math.min(1,this.backdrop.value+dt*1.23)
-    }
     const lights=[]
     this.syncTiles(g,lights)
     let n=0
