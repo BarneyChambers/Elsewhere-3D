@@ -1,0 +1,357 @@
+# Elsewhere 3D code map
+
+[File guide](#file-guide) · [Change routes](#routes) · [Build and verify](#build-and-verify) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md)
+
+Run `pnpm codemap` from a recursive checkout and open **dist/Code map.html**. Search by path, symbol, topic or test name. Choose a file to inspect its imports, users and related checks. The index works offline. Opening the exact source revision on GitHub requires a connection.
+
+Start with the [application](src/main.js) for input and screens, [Game](src/game.js) for simulation and saved state, [Land](src/tiles.js) for streamed sectors and [the renderer](src/renderer.js) for the scene. Geographic changes start upstream in [World](https://github.com/BarneyChambers/Elsewhere/blob/main/src/world.js).
+
+```mermaid
+flowchart LR
+  Pin["Elsewhere submodule"] --> Atlas["Embedded atlas"]
+  Pin --> World["World.query"]
+  App["App + Game"] -->|requests| Worker["World worker"]
+  Worker --> World
+  World --> Land["Land.generate"]
+  Land --> Packet["Meshes + obstacles"]
+  Packet --> Scene["Renderer"]
+  Packet --> Space["Space"]
+  Space -->|walkable surfaces| App
+  App --> Scene
+  App <--> Atlas
+  App <--> Slots["Save slots"]
+```
+
+## Before changing a sector
+
+- **Location** uses horizontal metres `[east, south]`. [geo.js](src/geo.js) turns these into scene coordinates `[east, elevation, south]`. Use `tile` for negative coordinates as well. Sectors are 128 m wide and centred on multiples of 128 m.
+- **Generation** starts at [streetFeatures](src/street-lots.js). [Land.generate](src/tiles.js) shares a zoom 19 query across a three by three region with extra context at the edges. Check a feature once in the middle and again at a sector seam. Keep IDs and ownership stable.
+- **Movement** depends on more than the visible mesh. Review [ground materials](src/ground.js), [support levels](src/levels.js), [collision](src/space.js) and the worker packet. Check an approach in both directions, the floor below and the far view. Read [Geography](docs/Geography.md) for playable examples.
+- **Inspection** uses the same feature IDs as the atlas. Check the local map with **M**, the inspector with **L** and the embedded atlas with **N**. Test pointer behaviour with [the simulated pointer](tests/game-pointer.test.mjs). Keep automated checks free of pointer lock.
+
+## Systems
+
+- [Application and saves](#application-and-saves) · [Atlas and navigation](#atlas-and-navigation) · [Streaming and physics](#streaming-and-physics) · [Rendering and performance](#rendering-and-performance) · [Land and water](#land-and-water)
+- [Seasons and light](#seasons-and-light) · [City levels and stations](#city-levels-and-stations) · [Port and university](#port-and-university) · [Dam and canal quarter](#dam-and-canal-quarter) · [Abbey and old works](#abbey-and-old-works)
+- [Passenger travel](#passenger-travel) · [Streets and public spaces](#streets-and-public-spaces) · [Regional architecture](#regional-architecture) · [Interior plans](#interior-plans) · [Flight and airfields](#flight-and-airfields)
+- [Movement and interaction](#movement-and-interaction) · [Survivor and animation](#survivor-and-animation) · [Wildlife and vegetation](#wildlife-and-vegetation) · [Survival and health](#survival-and-health) · [Crowds and encounters](#crowds-and-encounters)
+- [Companions and objectives](#companions-and-objectives) · [Inventory and crafting](#inventory-and-crafting) · [Shops and deliveries](#shops-and-deliveries) · [Vehicle models](#vehicle-models) · [Driving dynamics](#driving-dynamics)
+- [Garage and motoring](#garage-and-motoring) · [Audio and recordings](#audio-and-recordings) · [Interface and photography](#interface-and-photography) · [Postcards and guide](#postcards-and-guide) · [Art and scenery](#art-and-scenery)
+- [Build and code map](#build-and-code-map) · [Review and roadmap](#review-and-roadmap)
+
+## Routes
+
+Follow a row from left to right when making a change. These are reading orders. The offline map also shows actual imports and the files that use each module.
+
+| Change | Follow the code | Check it |
+| --- | --- | --- |
+| Load a playable sector | [Atlas · world](https://github.com/BarneyChambers/Elsewhere/blob/main/src/world.js) → [worker](src/worker.js) → [street-lots](src/street-lots.js) → [tiles](src/tiles.js) → [sector-packet](src/sector-packet.js) → [game](src/game.js) → [space](src/space.js) | [world](tests/world.test.mjs) · [sector-packet](tests/sector-packet.test.mjs) · [space-grid](tests/space-grid.test.mjs) |
+| Draw the scene | [tiles](src/tiles.js) → [mesh](src/mesh.js) → [renderer](src/renderer.js) → [shaders](src/shaders.js) → [sector-culling](src/sector-culling.js) | [mesh](tests/mesh.test.mjs) · [render](tests/render.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) |
+| Run the title screen | [shell.html](src/shell.html) → [files](src/files.js) → [main](src/main.js) → [game-pointer](src/game-pointer.js) → [panels](src/panels.js) | [game-pointer](tests/game-pointer.test.mjs) · [gameplay](tests/gameplay.test.mjs) |
+| Start from a Postcard | [field-guide](tools/field-guide.mjs) → [postcards](src/postcards.js) → [main](src/main.js) → [game](src/game.js) → [spawn](src/spawn.js) | [field-guide](tests/field-guide.test.mjs) · [postcards](tests/postcards.test.mjs) |
+| Save and return | [game](src/game.js) → [saves](src/saves.js) → [worker](src/worker.js) → [Atlas · saves](https://github.com/BarneyChambers/Elsewhere/blob/main/src/saves.js) → [Atlas · revision](https://github.com/BarneyChambers/Elsewhere/blob/main/src/revision.js) | [gameplay](tests/gameplay.test.mjs) · [relocation](tests/relocation.test.mjs) · [Atlas · saves](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/saves.test.js) |
+| Check the atlas inside the game | [Atlas · viewer](https://github.com/BarneyChambers/Elsewhere/blob/main/app/viewer.js) → [build](tools/build.mjs) → [atlas-bridge](src/atlas-bridge.js) → [map](src/map.js) → [inspection](src/inspection.js) | [field-map](tests/field-map.test.mjs) · [world](tests/world.test.mjs) |
+| Walk on a raised surface | [Atlas · grade](https://github.com/BarneyChambers/Elsewhere/blob/main/src/grade.js) → [ground](src/ground.js) → [roadbed](src/roadbed.js) → [levels](src/levels.js) → [space](src/space.js) → [traversal](src/traversal.js) | [ground-surface](tests/ground-surface.test.mjs) · [stairs](tests/stairs.test.mjs) |
+| Enter a hillside house | [Atlas · hillside-home](https://github.com/BarneyChambers/Elsewhere/blob/main/src/hillside-home.js) → [hillside](src/hillside.js) → [floor-space](src/floor-space.js) → [treads](src/treads.js) → [space](src/space.js) | [Atlas · elevation](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/elevation.test.js) · [hillside](tests/hillside.test.mjs) |
+| Take a lift and ride S1 | [Atlas · interchange](https://github.com/BarneyChambers/Elsewhere/blob/main/src/interchange.js) → [city-levels](src/city-levels.js) → [monorail](src/monorail.js) → [transit](src/transit.js) → [train-trip](src/train-trip.js) | [Atlas · interchange](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/interchange.test.js) · [interchange](tests/interchange.test.mjs) · [transit](tests/transit.test.mjs) |
+| Look down on the coast | [Atlas · sediment](https://github.com/BarneyChambers/Elsewhere/blob/main/src/sediment.js) → [basins](src/basins.js) → [shore](src/shore.js) → [aerial](src/aerial.js) → [panorama](src/panorama.js) | [sediment](tests/sediment.test.mjs) · [aerial](tests/aerial.test.mjs) |
+| Reach a university lecture | [Atlas · university](https://github.com/BarneyChambers/Elsewhere/blob/main/src/university.js) → [university](src/university.js) → [interior](src/interior.js) → [floor-plans](src/floor-plans.js) → [interaction](src/interaction.js) | [university](tests/university.test.mjs) · [interior](tests/interior.test.mjs) |
+| Cross Yorkhead Dam | [Atlas · hydropower](https://github.com/BarneyChambers/Elsewhere/blob/main/src/hydropower.js) → [hydropower](src/hydropower.js) → [levels](src/levels.js) → [inspection](src/inspection.js) | [hydropower](tests/hydropower.test.mjs) |
+| Board the canal boat | [Atlas · canals](https://github.com/BarneyChambers/Elsewhere/blob/main/src/canals.js) → [lowlands](src/lowlands.js) → [waterbus](src/waterbus.js) → [transit](src/transit.js) → [train-trip](src/train-trip.js) | [Atlas · lowlands](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/lowlands.test.js) · [lowlands](tests/lowlands.test.mjs) |
+| Find the cliff stair | [Atlas · abbey](https://github.com/BarneyChambers/Elsewhere/blob/main/src/abbey.js) → [abbey](src/abbey.js) → [levels](src/levels.js) → [inspection](src/inspection.js) → [map](src/map.js) | [abbey](tests/abbey.test.mjs) |
+| Walk through a ruined town | [Atlas · ghost](https://github.com/BarneyChambers/Elsewhere/blob/main/src/ghost.js) → [ghost](src/ghost.js) → [street-lots](src/street-lots.js) → [panorama](src/panorama.js) | [ghost](tests/ghost.test.mjs) |
+| Construct a regional house | [Atlas · architecture](https://github.com/BarneyChambers/Elsewhere/blob/main/src/architecture.js) → [regions](src/regions.js) → [buildings](src/buildings.js) → [house-trim](src/house-trim.js) → [windows](src/windows.js) → [interior](src/interior.js) | [regions](tests/regions.test.mjs) · [compact-homes](tests/compact-homes.test.mjs) · [interior](tests/interior.test.mjs) |
+| Place a shop and trade | [Atlas · commerce](https://github.com/BarneyChambers/Elsewhere/blob/main/src/commerce.js) → [companies](src/companies.js) → [shop-display](src/shop-display.js) → [trade](src/trade.js) → [trade-panel](src/trade-panel.js) | [shops](tests/shops.test.mjs) · [appraisal](tests/appraisal.test.mjs) |
+| Pack the inventory | [items](src/items.js) → [inventory](src/inventory.js) → [packing](src/packing.js) → [inventory-art](src/inventory-art.js) → [pack-stage](src/pack-stage.js) | [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs) |
+| Change an animation | [characters](tools/characters.mjs) → [survivor](src/survivor.js) → [body-motion](src/body-motion.js) → [footing](src/footing.js) → [stride](src/stride.js) | [models](tests/models.test.mjs) · [body-motion](tests/body-motion.test.mjs) · [animation](tests/animation.test.mjs) |
+| Track a wild animal | [habitats](src/habitats.js) → [wildlife](src/wildlife.js) → [observations](src/observations.js) → [wildlife-panel](src/wildlife-panel.js) | [wildlife](tests/wildlife.test.mjs) |
+| Change the weather | [climate](src/climate.js) → [weather](src/weather.js) → [frost](src/frost.js) → [traces](src/traces.js) → [sky](src/sky.js) | [climate](tests/climate.test.mjs) · [climate-cycle](tests/climate-cycle.test.mjs) |
+| Locate a sound | [audio-cues](src/audio-cues.js) → [audio-space](src/audio-space.js) → [audio-mixer](src/audio-mixer.js) → [audio](src/audio.js) | [audio](tests/audio.test.mjs) |
+| Drive a car | [drive-input](src/drive-input.js) → [gearbox](src/gearbox.js) → [chassis](src/chassis.js) → [vehicle-contact](src/vehicle-contact.js) → [vehicles](src/vehicles.js) → [cockpit](src/cockpit.js) | [gearbox](tests/gearbox.test.mjs) · [handling](tests/handling.test.mjs) · [vehicle-contact](tests/vehicle-contact.test.mjs) · [cockpit](tests/cockpit.test.mjs) |
+| Plan a flight | [Atlas · aviation](https://github.com/BarneyChambers/Elsewhere/blob/main/src/aviation.js) → [airfield-plan](src/airfield-plan.js) → [airfield](src/airfield.js) → [aircraft](src/aircraft.js) → [flight-survey](src/flight-survey.js) | [airfields](tests/airfields.test.mjs) · [aircraft](tests/aircraft.test.mjs) · [flight-survey](tests/flight-survey.test.mjs) |
+| Diagnose frame time | [benchmark-camera](src/benchmark-camera.js) → [frame-times](src/frame-times.js) → [sector-stream](src/sector-stream.js) → [sector-culling](src/sector-culling.js) → [renderer](src/renderer.js) | [frame-times](tests/frame-times.test.mjs) · [sector-stream](tests/sector-stream.test.mjs) |
+| Rebuild the developer map | [Atlas · codemap](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/codemap.mjs) → [graph](tools/codemap/graph.mjs) → [codemap](tools/codemap.mjs) → [map](tools/codemap/map.js) | [Atlas · codemap](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/codemap.test.js) · [codemap](tests/codemap.test.mjs) |
+| Verify both releases | [Atlas · pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/pair.mjs) → [check-atlas](tools/check-atlas.mjs) → [pin](tools/pin.mjs) → [build](tools/build.mjs) → [Atlas · publish-pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/publish-pair.mjs) | [Atlas · pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/pair.test.js) · [world](tests/world.test.mjs) |
+
+## Build and verify
+
+1. Use `git submodule update --init --recursive` in a fresh checkout, `pnpm install --frozen-lockfile` and `pnpm atlas:check`. Follow the [paired instructions](AGENTS.md) for an existing working pair. Never update this checkout to an arbitrary generator revision.
+2. Make geography changes in the independent atlas checkout. Build and test it, commit its generator identity and run `node tools/pair.mjs --stage` there. Check the staged gitlink here. The [build guard](tools/pin.mjs) accepts a clean submodule at that candidate.
+3. Keep [this map](CODEMAP.md) and [its partner](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md) current. Add a new code link under one heading in **File guide** and stage the path. Run `pnpm codemap:check` to check coverage and cross-links. `pnpm codemap` also builds the searchable file. Binary assets can inherit their folder.
+4. Run `pnpm guide` for both applications and the field guide. Run `pnpm lint` and `pnpm test`. Commit the pin with its adapters, check `pnpm atlas:check` and rebuild the code map to point to the committed lines.
+5. In the independent atlas checkout, `node tools/publish-pair.mjs` rehearses the default branches. With authorisation, add `--push`. Check `node tools/pair.mjs --remote` there and `pnpm atlas:check --remote` here. The game uses a single pinned world for both the worker and embedded viewer.
+
+## File guide
+
+Each file has one home below. A link to a folder includes its supporting files. Open the offline code map to search individual paths, definitions and test names.
+
+### Application and saves
+
+Unpack the inline payloads, restore a slot or choose a starting location. Run the simulation and bind the game window to user input, the clock and persistence.
+
+- **Source** [shell.html](src/shell.html) · [main](src/main.js) · [files](src/files.js) · [game](src/game.js) · [game-pointer](src/game-pointer.js) · [saves](src/saves.js) · [location](src/location.js) · [spawn](src/spawn.js)
+- **Tests** [gameplay](tests/gameplay.test.mjs) · [game-pointer](tests/game-pointer.test.mjs) · [relocation](tests/relocation.test.mjs) · [sleep](tests/sleep.test.mjs) · [world](tests/world.test.mjs)
+
+### Atlas and navigation
+
+Open the pinned viewer inside the game. Inspect a named feature, set a waypoint and compare the local map with the original seed and route.
+
+- **Source** [atlas-bridge](src/atlas-bridge.js) · [inspection](src/inspection.js) · [map](src/map.js) · [navigation](src/navigation.js)
+- **Tests** [field-map](tests/field-map.test.mjs) · [discovery](tests/discovery.test.mjs)
+
+### Streaming and physics
+
+Request sectors in travel order. Generate the visible streets, pack collision shapes for transfer and integrate them into the loaded world. Use east and south metres until converting to scene coordinates.
+
+- **Source** [geo](src/geo.js) · [worker](src/worker.js) · [tiles](src/tiles.js) · [sector-stream](src/sector-stream.js) · [sector-packet](src/sector-packet.js) · [space](src/space.js) · [street-lots](src/street-lots.js)
+- **Tests** [sector-stream](tests/sector-stream.test.mjs) · [sector-packet](tests/sector-packet.test.mjs) · [sector-transforms](tests/sector-transforms.test.mjs) · [space-grid](tests/space-grid.test.mjs) · [street-lots](tests/street-lots.test.mjs) · [fixture](tests/fixture.mjs)
+
+### Rendering and performance
+
+Build mesh batches, prepare texture and label atlases, shade the scene and cull sectors. Follow the distant view and the frame timing probes when investigating stutter.
+
+- **Source** [renderer](src/renderer.js) · [mesh](src/mesh.js) · [textures](src/textures.js) · [textures-worker](src/textures-worker.js) · [shaders](src/shaders.js) · [label-atlas](src/label-atlas.js) · [sector-culling](src/sector-culling.js) · [panorama](src/panorama.js)
+- **Source** [aerial](src/aerial.js) · [frame-times](src/frame-times.js) · [benchmark-camera](src/benchmark-camera.js)
+- **Tests** [render](tests/render.test.mjs) · [mesh](tests/mesh.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) · [panorama](tests/panorama.test.mjs) · [aerial](tests/aerial.test.mjs) · [frame-times](tests/frame-times.test.mjs) · [benchmark-camera](tests/benchmark-camera.test.mjs)
+- **Docs** [Performance.md](docs/Performance.md)
+
+### Land and water
+
+Sample the shared height and water surveys, bend road surfaces, blend banks and lay rocks and ground cover. Use the same support surface for walking and swimming.
+
+- **Source** [ground](src/ground.js) · [relief](src/relief.js) · [roadbed](src/roadbed.js) · [basins](src/basins.js) · [shore](src/shore.js) · [karst](src/karst.js) · [talus](src/talus.js) · [ground-cover](src/ground-cover.js)
+- **Source** [meadow](src/meadow.js)
+- **Tests** [ground-surface](tests/ground-surface.test.mjs) · [ground-cover](tests/ground-cover.test.mjs) · [roadbed](tests/roadbed.test.mjs) · [basins](tests/basins.test.mjs) · [karst](tests/karst.test.mjs) · [sediment](tests/sediment.test.mjs) · [meadow](tests/meadow.test.mjs)
+
+### Seasons and light
+
+Advance local weather, snow and light. Inspect sky controls, drifting frost, particles and smoke.
+
+- **Source** [climate](src/climate.js) · [weather](src/weather.js) · [sky](src/sky.js) · [sky-controls](src/sky-controls.js) · [frost](src/frost.js) · [effects](src/effects.js) · [plumes](src/plumes.js) · [fire](src/fire.js)
+- **Source** [density](src/density.js) · [traces](src/traces.js)
+- **Tests** [climate](tests/climate.test.mjs) · [climate-cycle](tests/climate-cycle.test.mjs) · [flow-layers](tests/flow-layers.test.mjs)
+
+### City levels and stations
+
+Connect hillside thresholds, stair flights and raised gardens. Keep the arcade and S1 lifts, station deck and upper road on the surveyed floor.
+
+- **Source** [hillside](src/hillside.js) · [city-levels](src/city-levels.js) · [levels](src/levels.js) · [monorail](src/monorail.js)
+- **Tests** [hillside](tests/hillside.test.mjs) · [interchange](tests/interchange.test.mjs)
+
+### Port and university
+
+Walk quays and customs offices, read berth markings and cargo. Traverse covered campus walks and the rooms around each quad.
+
+- **Source** [port](src/port.js) · [freight-yard](src/freight-yard.js) · [university](src/university.js)
+- **Tests** [port](tests/port.test.mjs) · [university](tests/university.test.mjs)
+
+### Dam and canal quarter
+
+Resolve crest crossings, the turbine hall, fields below the sea, canal buildings and bridge decks. Sample the W1 loop and its moving waterbus.
+
+- **Source** [hydropower](src/hydropower.js) · [lowlands](src/lowlands.js) · [waterbus](src/waterbus.js)
+- **Tests** [hydropower](tests/hydropower.test.mjs) · [lowlands](tests/lowlands.test.mjs)
+
+### Abbey and old works
+
+Build the cliff stair, cloister, hermitage and public interiors. Follow old roads through abandoned homes and industrial shells to the quarry floor.
+
+- **Source** [abbey](src/abbey.js) · [ghost](src/ghost.js)
+- **Tests** [abbey](tests/abbey.test.mjs) · [ghost](tests/ghost.test.mjs)
+
+### Passenger travel
+
+Handle station departures and arrival points. Move between timed fast travel and continuous journeys on S1 and W1, including boarding and camera changes.
+
+- **Source** [transit](src/transit.js) · [train-trip](src/train-trip.js) · [terminus](src/terminus.js)
+- **Tests** [transit](tests/transit.test.mjs) · [touring](tests/touring.test.mjs)
+
+### Streets and public spaces
+
+Draw rights of way, roadside furniture, lights, boundaries and gardens. Place special sites, fountains and landmarks with room for foot traffic.
+
+- **Source** [streets](src/streets.js) · [roadside](src/roadside.js) · [streetlights](src/streetlights.js) · [frontage](src/frontage.js) · [boundaries](src/boundaries.js) · [plots](src/plots.js) · [gardens](src/gardens.js) · [garden-props](src/garden-props.js)
+- **Source** [fountains](src/fountains.js) · [landmarks](src/landmarks.js) · [sites](src/sites.js) · [worksite](src/worksite.js) · [market](src/market.js) · [courtyards](src/courtyards.js) · [grounds](src/grounds.js) · [signals](src/signals.js)
+- **Tests** [plots](tests/plots.test.mjs) · [streetlights](tests/streetlights.test.mjs) · [landmarks](tests/landmarks.test.mjs) · [courtyards](tests/courtyards.test.mjs) · [specials](tests/specials.test.mjs) · [works](tests/works.test.mjs) · [signals](tests/signals.test.mjs)
+
+### Regional architecture
+
+Resolve districts, neighbourhood styles and local signs. Turn footprints into urban shells, roof profiles, facades, shopfronts and region-specific details.
+
+- **Source** [regions](src/regions.js) · [neighbourhoods](src/neighbourhoods.js) · [regional-signs](src/regional-signs.js) · [regional-trim](src/regional-trim.js) · [chinese-rivers](src/chinese-rivers.js) · [chinese-roofs](src/chinese-roofs.js) · [chinese-streets](src/chinese-streets.js) · [medina](src/medina.js)
+- **Source** [souq](src/souq.js) · [buildings](src/buildings.js) · [city-finish](src/city-finish.js) · [city-roofs](src/city-roofs.js) · [fascia](src/fascia.js) · [house-trim](src/house-trim.js) · [roof-works](src/roof-works.js) · [roofline](src/roofline.js)
+- **Source** [skyline-shapes](src/skyline-shapes.js) · [service-wall](src/service-wall.js) · [windows](src/windows.js) · [glazing](src/glazing.js) · [shop-display](src/shop-display.js)
+- **Tests** [regions](tests/regions.test.mjs) · [district](tests/district.test.mjs) · [coastal-town](tests/coastal-town.test.mjs) · [enclaves](tests/enclaves.test.mjs) · [windows](tests/windows.test.mjs)
+
+### Interior plans
+
+Organise floor plans, access and stairs. Generate short and long interiors, attics, halls, fittings, furniture and room stock.
+
+- **Source** [floor-path](src/floor-path.js) · [floor-plans](src/floor-plans.js) · [floor-space](src/floor-space.js) · [stair-frame](src/stair-frame.js) · [stairs](src/stairs.js) · [interior](src/interior.js) · [interior-art](src/interior-art.js) · [interior-fixtures](src/interior-fixtures.js)
+- **Source** [interior-props](src/interior-props.js) · [interior-stock](src/interior-stock.js) · [furnishings](src/furnishings.js) · [room-style](src/room-style.js) · [attics](src/attics.js) · [halls](src/halls.js) · [seating](src/seating.js) · [loose-props](src/loose-props.js)
+- **Tests** [attics](tests/attics.test.mjs) · [interior](tests/interior.test.mjs) · [floor-plans](tests/floor-plans.test.mjs) · [stairs](tests/stairs.test.mjs) · [compact-homes](tests/compact-homes.test.mjs)
+
+### Flight and airfields
+
+Identify a field, grade the runway, assemble the terminal and paint the apron. Fly with the aircraft model, camera, controls and flight instruments.
+
+- **Source** [air-input](src/air-input.js) · [aircraft-hud](src/aircraft-hud.js) · [aircraft-view](src/aircraft-view.js) · [aircraft](src/aircraft.js) · [airfield-buildings](src/airfield-buildings.js) · [airfield-grade](src/airfield-grade.js) · [airfield-map](src/airfield-map.js) · [airfield-paint](src/airfield-paint.js)
+- **Source** [airfield-plan](src/airfield-plan.js) · [airfield-skyline](src/airfield-skyline.js) · [airfield](src/airfield.js) · [airframes-mesh](src/airframes-mesh.js) · [airframes](src/airframes.js) · [flight](src/flight.js) · [flight-survey](src/flight-survey.js) · [terminal-roof](src/terminal-roof.js)
+- **Tests** [aircraft](tests/aircraft.test.mjs) · [airfields](tests/airfields.test.mjs) · [flight](tests/flight.test.mjs) · [flight-survey](tests/flight-survey.test.mjs) · [flight-rooms](tests/flight-rooms.test.mjs) · [flight-view](tests/flight-view.test.mjs)
+
+### Movement and interaction
+
+Resolve prompts, travel speed, obstacles and water entry. Check foot placement, window traversal, climbing, sitting and the camera at close range.
+
+- **Source** [interaction](src/interaction.js) · [pace](src/pace.js) · [traversal](src/traversal.js) · [mantle](src/mantle.js) · [swim](src/swim.js) · [window-entry](src/window-entry.js) · [window-repair](src/window-repair.js) · [climb-pose](src/climb-pose.js)
+- **Source** [footing](src/footing.js) · [stride](src/stride.js) · [treads](src/treads.js) · [eye-view](src/eye-view.js)
+- **Tests** [pace](tests/pace.test.mjs) · [climbing](tests/climbing.test.mjs) · [swim](tests/swim.test.mjs) · [traversal](tests/traversal.test.mjs) · [window-entry](tests/window-entry.test.mjs) · [eye-view](tests/eye-view.test.mjs)
+
+### Survivor and animation
+
+Load the selected character and accessories. Blend movement, grip, body contact, expressions, clothing, portraits, impact poses and skin seams.
+
+- **Source** [survivor](src/survivor.js) · [fitting](src/fitting.js) · [body-motion](src/body-motion.js) · [expression](src/expression.js) · [grip](src/grip.js) · [outerwear](src/outerwear.js) · [gear](src/gear.js) · [portraits](src/portraits.js)
+- **Source** [ragdoll](src/ragdoll.js) · [ragdoll-pose](src/ragdoll-pose.js) · [skin-seams](src/skin-seams.js) · [shelter-eyes](src/shelter-eyes.js)
+- **Tests** [animation](tests/animation.test.mjs) · [body-motion](tests/body-motion.test.mjs) · [expression](tests/expression.test.mjs) · [knockdown](tests/knockdown.test.mjs) · [models](tests/models.test.mjs)
+- **Tools** [characters](tools/characters.mjs) · [gear](tools/gear.mjs) · [portraits](tools/portraits.mjs) · [retarget](tools/retarget.mjs)
+- **Docs** [Art.md](docs/Art.md) · [source-models.sha256](docs/source-models.sha256)
+- **Assets** [assets/characters/](assets/characters/) · [assets/gear/](assets/gear/)
+
+### Wildlife and vegetation
+
+Place plants and habitat-specific animals. Draw herds, update behaviour and preserve species observations in the journal.
+
+- **Source** [planting](src/planting.js) · [flora](src/flora.js) · [habitats](src/habitats.js) · [wildlife](src/wildlife.js) · [wildlife-panel](src/wildlife-panel.js) · [wildlife-view](src/wildlife-view.js) · [wildlife.css](src/wildlife.css) · [livestock](src/livestock.js)
+- **Source** [cattle](src/cattle.js) · [cattle-pose](src/cattle-pose.js) · [observations](src/observations.js)
+- **Tests** [wildlife](tests/wildlife.test.mjs) · [sheep](tests/sheep.test.mjs) · [cattle](tests/cattle.test.mjs) · [road-trees](tests/road-trees.test.mjs)
+- **Tools** [crowns](tools/crowns.mjs) · [wildlife](tools/wildlife.mjs)
+- **Assets** [assets/wildlife/](assets/wildlife/)
+
+### Survival and health
+
+Update needs, injuries, vitals, wounds and medical effects. Preserve the state of the survivor across time advances.
+
+- **Source** [survival](src/survival.js) · [injury](src/injury.js) · [injured-motion](src/injured-motion.js) · [wound-view](src/wound-view.js) · [vitals](src/vitals.js) · [vitals.css](src/vitals.css) · [provisions](src/provisions.js)
+- **Tests** [injury](tests/injury.test.mjs) · [vitals](tests/vitals.test.mjs)
+
+### Crowds and encounters
+
+Populate a district, animate nearby actors and manage encounters, pursuit and outbreak state. Check occlusion, animations and spatial queries.
+
+- **Source** [actors](src/actors.js) · [actor-ray](src/actor-ray.js) · [crowd](src/crowd.js) · [horde](src/horde.js) · [infected-gear](src/infected-gear.js) · [infected-hit](src/infected-hit.js) · [infected-wear](src/infected-wear.js) · [outbreak](src/outbreak.js)
+- **Source** [population](src/population.js) · [pursuit-climb](src/pursuit-climb.js) · [siege](src/siege.js) · [combat](src/combat.js) · [fight-pose](src/fight-pose.js) · [targeting](src/targeting.js) · [fist](src/fist.js) · [swing](src/swing.js)
+- **Source** [field-kit](src/field-kit.js) · [field-motion](src/field-motion.js) · [field-pose](src/field-pose.js) · [field-props](src/field-props.js) · [field-state](src/field-state.js)
+- **Tests** [combat-animation](tests/combat-animation.test.mjs) · [combat](tests/combat.test.mjs) · [field-kit](tests/field-kit.test.mjs) · [field-state](tests/field-state.test.mjs) · [horde-neighbors](tests/horde-neighbors.test.mjs) · [horde](tests/horde.test.mjs) · [infected-gear](tests/infected-gear.test.mjs) · [injured-crowd](tests/injured-crowd.test.mjs)
+- **Tests** [outbreak](tests/outbreak.test.mjs) · [population](tests/population.test.mjs) · [siege](tests/siege.test.mjs) · [targeting](tests/targeting.test.mjs)
+
+### Companions and objectives
+
+Track the local relay, crew, conversations and partner movement, including travel in a vehicle.
+
+- **Source** [company](src/company.js) · [contact](src/contact.js) · [partner](src/partner.js) · [passenger](src/passenger.js) · [relay](src/relay.js)
+- **Tests** [company](tests/company.test.mjs)
+
+### Inventory and crafting
+
+Define goods and quantities, compute carried mass and stack limits, manage nearby supplies and present inventory, recipes and the workbench.
+
+- **Source** [inventory](src/inventory.js) · [inventory-art](src/inventory-art.js) · [inventory.css](src/inventory.css) · [items](src/items.js) · [goods](src/goods.js) · [packing](src/packing.js) · [pack-stage](src/pack-stage.js) · [vicinity](src/vicinity.js)
+- **Source** [recipe-panel](src/recipe-panel.js) · [workshop](src/workshop.js) · [finds](src/finds.js)
+- **Tests** [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs)
+
+### Shops and deliveries
+
+Choose tenants and stock. Connect household items, deliveries, shop and yard displays, local directories, appraisals and trade panels.
+
+- **Source** [companies](src/companies.js) · [delivery](src/delivery.js) · [directory-panel](src/directory-panel.js) · [directory-world](src/directory-world.js) · [households](src/households.js) · [shopbook](src/shopbook.js) · [trade](src/trade.js) · [trade-panel](src/trade-panel.js)
+- **Source** [products](src/products.js) · [food-props](src/food-props.js) · [local-stock](src/local-stock.js) · [yard-sale](src/yard-sale.js) · [yard-stock](src/yard-stock.js) · [places](src/places.js) · [appraisal](src/appraisal.js)
+- **Tests** [shops](tests/shops.test.mjs) · [households](tests/households.test.mjs) · [appraisal](tests/appraisal.test.mjs)
+
+### Vehicle models
+
+Assign a vehicle and its appearance. Build bodywork, glass, lights, cabins and dashboard details, then apply wear and surface changes.
+
+- **Source** [vehicles](src/vehicles.js) · [car-models](src/car-models.js) · [classics](src/classics.js) · [range](src/range.js) · [fleet-trim](src/fleet-trim.js) · [coachwork](src/coachwork.js) · [vehicle-electrics](src/vehicle-electrics.js) · [vehicle-finish](src/vehicle-finish.js)
+- **Source** [vehicle-style](src/vehicle-style.js) · [vehicle-surface](src/vehicle-surface.js) · [underbody](src/underbody.js) · [cabin](src/cabin.js) · [cockpit](src/cockpit.js) · [instruments](src/instruments.js) · [mirror-charms](src/mirror-charms.js) · [pendant](src/pendant.js)
+- **Source** [paint-range](src/paint-range.js) · [boarding](src/boarding.js) · [body-style](src/body-style.js) · [driver](src/driver.js)
+- **Tests** [classics](tests/classics.test.mjs) · [fleet](tests/fleet.test.mjs) · [range](tests/range.test.mjs) · [cockpit](tests/cockpit.test.mjs)
+- **Tools** [vehicles](tools/vehicles.mjs)
+- **Assets** [assets/vehicles/](assets/vehicles/)
+
+### Driving dynamics
+
+Read driver input and solve drivetrain, wheel contact, grip, body movement, collisions, rollover and towing. Trace road effects and moving debris.
+
+- **Source** [chassis](src/chassis.js) · [drive-input](src/drive-input.js) · [gearbox](src/gearbox.js) · [tyres](src/tyres.js) · [tyre-condition](src/tyre-condition.js) · [road-grip](src/road-grip.js) · [vehicle-contact](src/vehicle-contact.js) · [car-impact](src/car-impact.js)
+- **Source** [car-pair](src/car-pair.js) · [impact](src/impact.js) · [rollover](src/rollover.js) · [topple](src/topple.js) · [lamp-impact](src/lamp-impact.js) · [tree-impact](src/tree-impact.js) · [breakage](src/breakage.js) · [road-debris](src/road-debris.js)
+- **Source** [road-dirt](src/road-dirt.js) · [road-effects](src/road-effects.js) · [tow](src/tow.js) · [caravan](src/caravan.js) · [caravan-body](src/caravan-body.js) · [caravan-view](src/caravan-view.js) · [body-contact](src/body-contact.js)
+- **Tests** [burnout](tests/burnout.test.mjs) · [chassis](tests/chassis.test.mjs) · [gearbox](tests/gearbox.test.mjs) · [handling](tests/handling.test.mjs) · [breakage](tests/breakage.test.mjs) · [lamp-impact](tests/lamp-impact.test.mjs) · [road-effects](tests/road-effects.test.mjs) · [rollover](tests/rollover.test.mjs)
+- **Tests** [shunt](tests/shunt.test.mjs) · [tree-impact](tests/tree-impact.test.mjs) · [tyres](tests/tyres.test.mjs) · [vehicle-contact](tests/vehicle-contact.test.mjs)
+
+### Garage and motoring
+
+Locate forecourts, service sites and stored vehicles. Follow car listings, track use and condition, tune cars and run measured driving trials.
+
+- **Source** [garage-panel](src/garage-panel.js) · [garage-plans](src/garage-plans.js) · [garage-space](src/garage-space.js) · [garage-stage](src/garage-stage.js) · [garage.css](src/garage.css) · [garage](src/garage.js) · [garages](src/garages.js) · [forecourt](src/forecourt.js)
+- **Source** [motor-book.css](src/motor-book.css) · [motor-dash](src/motor-dash.js) · [motor-goods](src/motor-goods.js) · [motor-panel](src/motor-panel.js) · [motor-record](src/motor-record.js) · [motor-service](src/motor-service.js) · [motor-sites](src/motor-sites.js) · [tuning](src/tuning.js)
+- **Source** [handling-run](src/handling-run.js) · [road-tests](src/road-tests.js) · [classifieds-world](src/classifieds-world.js) · [classifieds](src/classifieds.js) · [exploration-cars](src/exploration-cars.js)
+- **Tests** [exploration-cars](tests/exploration-cars.test.mjs) · [garage](tests/garage.test.mjs) · [home-garages](tests/home-garages.test.mjs) · [motor-book](tests/motor-book.test.mjs) · [roadside-service](tests/roadside-service.test.mjs)
+
+### Audio and recordings
+
+Resolve sound cues, spatial gain, the environmental sound field, engine audio and recorded music. Follow the offline audio production scripts back to the source index.
+
+- **Source** [audio-cues](src/audio-cues.js) · [audio-field](src/audio-field.js) · [audio-mixer](src/audio-mixer.js) · [audio-space](src/audio-space.js) · [audio](src/audio.js) · [engine-sound](src/engine-sound.js) · [recordings](src/recordings.js) · [tape-player](src/tape-player.js)
+- **Source** [tapes-panel](src/tapes-panel.js) · [tapes.css](src/tapes.css)
+- **Tests** [audio](tests/audio.test.mjs) · [recordings](tests/recordings.test.mjs)
+- **Tools** [bake.py](tools/audio/bake.py) · [engines.py](tools/audio/engines.py) · [export.py](tools/audio/export.py) · [instruments.json](tools/audio/instruments.json) · [instruments.py](tools/audio/instruments.py) · [listen](tools/audio/listen.mjs) · [sources.json](tools/audio/sources.json) · [studio.py](tools/audio/studio.py)
+- **Tools** [tapes.py](tools/audio/tapes.py) · [wildlife.py](tools/audio/wildlife.py)
+- **Docs** [Audio.md](docs/Audio.md)
+- **Assets** [assets/audio/](assets/audio/)
+
+### Interface and photography
+
+Draw the HUD and its panels, control cameras and optics, and save discoveries and prints. The shared style sheets also cover the title screen.
+
+- **Source** [hud](src/hud.js) · [panels](src/panels.js) · [icons](src/icons.js) · [ui.css](src/ui.css) · [marquee.css](src/marquee.css) · [photo](src/photo.js) · [optics](src/optics.js) · [journal-panel](src/journal-panel.js)
+- **Source** [orbit](src/orbit.js)
+- **Tests** [hud-compass](tests/hud-compass.test.mjs)
+
+### Postcards and guide
+
+Select a themed starting save and image. Link each stop in the offline field guide to an actual atlas feature and playable visit.
+
+- **Source** [postcards](src/postcards.js) · [postcards.css](src/postcards.css)
+- **Tests** [field-guide](tests/field-guide.test.mjs) · [postcards](tests/postcards.test.mjs)
+- **Tools** [field-guide](tools/field-guide.mjs) · [field-guide.css](tools/field-guide.css)
+- **Docs** [Geography.md](docs/Geography.md)
+- **Assets** [assets/postcards/](assets/postcards/) · [assets/guide/](assets/guide/)
+
+### Art and scenery
+
+Turn models into static scene assets, keep asset credits and supply material textures, menu panels, portraits and background art.
+
+- **Source** [scenery](src/scenery.js)
+- **Tests** [scenery](tests/scenery.test.mjs)
+- **Tools** [scenery](tools/scenery.mjs)
+- **Assets** [assets/](assets/)
+
+### Build and code map
+
+Check the exact Elsewhere commit. Pack the game, workers and atlas into one page or serve a local preview. Index both projects and build the interactive code map.
+
+- **Tests** [codemap](tests/codemap.test.mjs)
+- **Tools** [build](tools/build.mjs) · [pin](tools/pin.mjs) · [check-atlas](tools/check-atlas.mjs) · [serve](tools/serve.mjs) · [codemap](tools/codemap.mjs) · [graph](tools/codemap/graph.mjs) · [index.html](tools/codemap/index.html) · [map.css](tools/codemap/map.css)
+- **Tools** [map](tools/codemap/map.js)
+- **Docs** [AGENTS.md](AGENTS.md) · [README.md](README.md) · [CODEMAP.md](CODEMAP.md)
+- **Project** [Elsewhere](Elsewhere) · [.gitmodules](.gitmodules) · [.gitattributes](.gitattributes) · [.gitignore](.gitignore) · [eslint.config](eslint.config.js) · [package.json](package.json) · [pnpm-lock.yaml](pnpm-lock.yaml) · [pnpm-workspace.yaml](pnpm-workspace.yaml)
+
+### Review and roadmap
+
+Inspect the production catalogue, feature status, screenshots, interior samples and readiness notes. Backlog entries describe proposed work.
+
+- **Tests** [review](tests/review.test.mjs)
+- **Tools** [readiness](tools/readiness.mjs) · [catalogue](tools/production/catalogue.mjs) · [changes.json](tools/production/changes.json) · [index.html](tools/production/index.html) · [interiors](tools/production/interiors.mjs) · [review.css](tools/production/review.css) · [review](tools/production/review.js)
+- **Docs** [Production-readiness.md](docs/Production-readiness.md) · [Visual-review.md](docs/Visual-review.md) · [Features.json](docs/Features.json) · [Interior-current.json](docs/Interior-current.json) · [Interior-sample.json](docs/Interior-sample.json) · [Production-backlog.json](docs/Production-backlog.json) · [Zombie-outfits.json](docs/Zombie-outfits.json)
+- **Assets** [docs/screens/](docs/screens/)

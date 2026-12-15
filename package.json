@@ -7,6 +7,8 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "guide": "node tools/field-guide.mjs",
+    "codemap": "node tools/codemap.mjs",
+    "codemap:check": "node tools/codemap.mjs --check",
     "atlas:check": "node tools/check-atlas.mjs",
     "start": "node tools/serve.mjs",
     "review": "node tools/readiness.mjs",
@@ -33,6 +35,7 @@
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "4.5.1",
     "@gltf-transform/functions": "^4.5.1",
+    "acorn": "8.19.2",
     "esbuild": "0.25.11",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",

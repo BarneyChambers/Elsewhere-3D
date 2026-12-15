@@ -1,5 +1,7 @@
 # Keep Elsewhere 3D current with Elsewhere
 
+Start with [the 3D code map](CODEMAP.md) and [the atlas map](Elsewhere/CODEMAP.md). Keep both current as files and feature routes change. Stage the intended paths and run `pnpm codemap:check` to validate coverage, imports and cross-links. Run `pnpm codemap` after committing to rebuild the offline explorer at the final revisions.
+
 The atlas and 3D game ship together. This is a standing project requirement. Check `pnpm atlas:check` before and after work. Check `pnpm atlas:check --remote` against the published generator when online.
 
 - Make shared geography, elevation, address, topology or route changes in [Elsewhere](https://github.com/BarneyChambers/Elsewhere). Use the same checkout for the world worker and embedded atlas. Never copy or fork generator code in the game.

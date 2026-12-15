@@ -1,5 +1,9 @@
 # Elsewhere 3D
 
+[Code map](CODEMAP.md) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md) · [Geography](docs/Geography.md)
+
+For a searchable offline map of both projects run `pnpm codemap` after installing dependencies in a recursive checkout. Open `dist/Code map.html` to explore a system, follow a change from the atlas into 3D, or look up a file, symbol or test.
+
 Single-player, third-person survival in [Elsewhere](https://github.com/BarneyChambers/Elsewhere). A seed generates the world. A new survivor gets a fresh start on a street in one of its settlements. Follow a weak radio signal through the town, set up camp, or take a vehicle out beyond the last houses.
 
 ![The Hiker sprinting past a pizzeria](docs/screens/sprint.jpg)
