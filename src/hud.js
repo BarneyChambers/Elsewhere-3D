@@ -1,5 +1,5 @@
 import {throughGlasses} from './observations.js'
-import {tyreIndicator,wheelDisplay} from './motor-dash.js'
+import {powerBar,tyreIndicator,wheelDisplay} from './motor-dash.js'
 import {recording,runTime} from './recordings.js'
 import {shiftHint} from './gearbox.js'
 import {hitchGuide} from './tow.js'
@@ -112,7 +112,7 @@ function instruments(g){
   const gauge=(id,name,value)=>`<span class="gauge ${value<20?'alert':''}" aria-label="${name} ${pct(value)}%">${icon(id,16)}${pct(value)}%</span>`
   return `<div class="dash${g.cockpit&&!v.tumble&&!g.rearView?' inCab':''}">
     <strong>${Math.round(g.speed*3.6)}</strong><small>km/h</small><b class="${shift?'change':''}">${gear}</b>
-    <section><label>${esc(shift||state)}</label><div class="tach"><i style="width:${pct((v.rpm||0)/67)}%"></i></div></section>
+    <section><label>${esc(shift||state)}</label>${powerBar((v.rpm||0)/6700)}</section>
     ${tyreIndicator(v)}<div class="dashHealth">${gauge('fuel','Fuel',v.fuel)}${gauge('craft','Condition',v.hp)}</div>${hitchDial(g,v)}
   </div>`
 }
@@ -247,7 +247,8 @@ export function drawHud(g,view,settings,metrics){
   if(g.glasses)markers+='<div class="fieldGlass"><i></i><span>'+(animal?(g.sightings?.[animal.a.kind]?'✓ ':'')+animal.label+' &nbsp; · &nbsp; '+Math.round(animal.d)+' m &nbsp; / &nbsp; ':'')+g.glasses+'× &nbsp; / &nbsp; '+((Math.round(g.camYaw*180/Math.PI)%360+360)%360)+'°</span></div>'
   update('markers',markers)
   update('messages',g.messages.filter(m=>m.until>g.time).map(m=>'<span>'+esc(m.text)+'</span>').join(''))
-  update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${['Low','Balanced','High'][view.quality]}`:'')
+  const timing=metrics.worst?'<br>Peak '+metrics.worst+' ms'+(metrics.input==null?'':' · Input → draw '+metrics.input+' ms'):''
+  update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${['Low','Balanced','High'][view.quality]}${timing}`:'')
   // Once the action starts, keep the reticle and approaching actors visible.
   if(g.focus||g.attack||g.effects?.toss||g.shotFX||g.damage>0)g.introAt=-5
   $('intro').style.opacity=g.time-(g.introAt||0)<3.5?'1':'0'
