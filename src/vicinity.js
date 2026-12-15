@@ -1,3 +1,4 @@
+import {campSource} from './caravan.js'
 import {dist2} from './geo.js'
 import {items} from './items.js'
 import {fits,roomFor} from './packing.js'
@@ -29,6 +30,8 @@ export function vicinity(g){
       for(const f of list)if(withinReach(g,f,room))add(f)
     }
   }
+  const camper=campSource(g)
+  if(camper)add(camper)
   const boot=g.bootSource()
   if(boot&&!g.flight&&!g.board&&!g.dead)add(boot)
   return [...sources.values()].sort((a,b)=>a.distance-b.distance||a.f.id.localeCompare(b.f.id))

@@ -1,3 +1,4 @@
+import {campSource,campStock,rememberCaravan} from './caravan.js'
 import {sip} from './food-props.js'
 import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing} from './finds.js'
 import {addStock} from './local-stock.js'
@@ -65,7 +66,7 @@ export class Survival {
   }
   get hob(){
     if(this.room||this.driving||this.flight||!this.space?.nearby)return undefined
-    return this.space.nearby(this.p,'fixtures',2.48).find(f=>f.type==='boiler'&&this.canUseService(f))
+    return this.space.nearby(this.p,'fixtures',2.48).find(f=>f.type==='boiler'&&this.canUseService(f))||campSource(this)
   }
   get atFire(){return this.activeFires.some(b=>dist2(b.p,this.p)<25)||!!this.hob}
   use(id){
@@ -159,7 +160,7 @@ export class Survival {
   craft(id){
     const r=recipes.find(o=>o.id===id)
     if(!r||!canMake(this.bag,r)){this.message('Missing materials');return false}
-    if(r.fire&&!this.atFire){this.message('Find a lit campfire or a steam hob');return false}
+    if(r.fire&&!this.atFire){this.message('Find a lit fire, canteen or caravan');return false}
     const plan=Object.fromEntries(Object.entries(r.cost).map(([k,n])=>[k,-n]))
     plan[r.id]=(plan[r.id]||0)+r.n
     const problem=roomFor(this,plan)
@@ -222,6 +223,7 @@ export class Survival {
       this.checkStorage(f.id)
       return this.cache[f.id]
     }
+    if(f.caravan)return campStock(f)
     const basic=f.pickup?{}:contents(f.id,f.kind,this.seedInt,this.skill('forage'))
     const bag=includeParcel(this,f,addStock(f,basic,this.seedInt))
     if(f.id===this.mission?.cache){
@@ -241,6 +243,7 @@ export class Survival {
     for(const id in bag)if(items[id]?.perish)this.storeUntil(f.id,id,this.clock+items[id].perish)
   }
   reveal(f){
+    if(f.caravan)rememberCaravan(this,f)
     const car=f.vehicle&&this.vehicles[f.vehicle]
     if(car)car.modified=true
     const fresh=!Object.hasOwn(this.cache,f.id)

@@ -1,3 +1,4 @@
+import {campSource,integrateCaravans,linked,settleCaravan,trailerShape} from './caravan.js'
 import {manifest,loadCargo,shipment} from './delivery.js'
 import {stampShop} from './shopbook.js'
 import {atPump,luggageLimit} from './garage.js'
@@ -31,7 +32,7 @@ import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
 
 const models=['Sedan','Estate','Cargo van','Pickup']
-const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints shopVisits homePin trades alarm lastPlayed perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles wreckage garages driving cockpit doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints shopVisits homePin trades alarm lastPlayed perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false}={}){
@@ -58,7 +59,7 @@ export class Game extends Survival{
     this.glassVersion=Object.keys(this.brokenPanes).length
     this.effects=new Effects(saved?.flying)
     this.shards=[]
-    this.saveClock=0;this.vehicles={};this.wreckage={};this.garages={};this.rolling=new Map();this.doorDamage={};this.doorTimers={};this.marker=null
+    this.saveClock=0;this.vehicles={};this.caravans={};this.wreckage={};this.garages={};this.rolling=new Map();this.doorDamage={};this.doorTimers={};this.marker=null
     this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
     if(saved){
       for(const k of fields)if(Object.hasOwn(saved,k))this[k]=saved[k]
@@ -103,6 +104,10 @@ export class Game extends Survival{
       v.y=ground
     }
     for(const v of d.vehicles)if(!this.vehicles[v.id])this.vehicles[v.id]={...v,generated:true,type:'car',u:facing(v.yaw),fuel:30+roll(hash(v.id),17)*41,hp:100,v:0}
+    integrateCaravans(this,d)
+    for(const t of Object.values(this.caravans))if(tileAt(t.p)===d.key&&(!this.driving||this.driving!==t.puller)){
+      settleCaravan(this.space,t,this.vehicles[t.puller])
+    }
     this.reindex()
     for(const drop of this.drops)if(tileAt(drop.p)===d.key&&!drop.story){
       if(drop.support)placeCargo(this,drop,drop.support)
@@ -113,6 +118,7 @@ export class Game extends Survival{
   unload(key){
     this.horde.groups.delete(this.space.sectors.get(key)?.cluster?.id)
     this.space.remove(key)
+    for(const [id,t] of Object.entries(this.caravans))if(t.generated&&!t.modified&&!this.vehicles[t.puller]?.modified&&tileAt(t.p)===key&&t.puller!==this.driving)delete this.caravans[id]
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified&&id!==this.driving&&tileAt(v.p)===key)delete this.vehicles[id]
     this.reindex()
   }
@@ -120,6 +126,7 @@ export class Game extends Survival{
     const list=this.structures.filter(b=>b.w&&b.h>.33&&this.space.get(b.p))
     for(const v of Object.values(this.vehicles))if(this.space.get(v.p))list.push({...v,vehicle:v,w:4.46,d:1.93,h:1.61})
     for(const v of Object.values(this.wreckage))if(this.space.get(v.p))list.push({...v,vehicle:v,w:4.41,d:1.87,h:[1.46,1.72,1.74,2.04][v.model%4]})
+    for(const t of Object.values(this.caravans))if(this.space.get(t.p))list.push(trailerShape(t))
     if(this.mission?.tower&&this.space.get(this.mission.tower))list.push({id:'relay',p:this.mission.tower,y:this.mission.y,u:[1,0],w:2.07,d:1.71,h:1.45})
     this.space.setDynamic(list);if(changed)this.navVersion++
   }
@@ -210,6 +217,7 @@ export class Game extends Survival{
       if(!this.descent.retain)delete state.support
     }
     // Untouched vehicles have stable IDs and regenerate with the same fuel.
+    state.caravans=Object.fromEntries(Object.entries(this.caravans).filter(([,t])=>t.modified||!t.generated||this.vehicles[t.puller]?.modified))
     state.vehicles=Object.fromEntries(Object.entries(this.vehicles).filter(([id,v])=>v.modified||!v.generated||id===this.driving))
     return state
   }
@@ -228,6 +236,7 @@ export class Game extends Survival{
     this.melee.reset(this);this.cooldown=0
     this.town=start.town;this.street='';this.centre=start.centre
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified)delete this.vehicles[id]
+    for(const [id,t] of Object.entries(this.caravans))if(t.generated&&!t.modified&&!this.vehicles[t.puller]?.modified)delete this.caravans[id]
     if(this.mode==='horde')this.round.remaining=this.enemies.filter(z=>z.hp>0).length
     this.p=start.p;this.climbing=this.room=this.driving=this.board=null;this.enemies.length=0;this.velocity=[0,0];this.speed=0
     this.marker=this.route=null;this.ready=false
@@ -380,6 +389,8 @@ export class Game extends Survival{
       push(a,'partner',(a.health<=0?'Help ':'Talk to ')+a.name,3.24,a.follow?1.13:-.64)
     }
     if(this.mission)push({p:this.mission.tower,y:this.mission.y+1},'relay','Tune emergency radio',3.47,-1.5)
+    const camp=campSource(this)
+    if(camp)push(camp,'camper',camp.name+'  ·  Make camp',2,-.429)
     const car=this.closestCar()
     if(this.canReachCar(car)){
       const action=car.hp<=0?'Disabled':car.fuel<=0?'Out of fuel':'Drive'
@@ -400,6 +411,7 @@ export class Game extends Survival{
     if(!f){this.message('Move closer to a door or supplies',1.8);return}
     const obj=f.item
     if(f.action==='door'||f.action==='search')startInteraction(this,obj,f.action==='door')
+    if(f.action==='camper')this.openLoot(obj)
     if(f.action==='exchange')this.onPanel('exchange')
     if(f.action==='partner'){
       obj.yaw=heading(sub(this.p,obj.p));obj.speed=0
@@ -530,6 +542,8 @@ export class Game extends Survival{
       v.modified=true;this.driving=v.id;this.p=v.p.slice();this.yaw=this.camYaw=v.yaw
       this.crouch=this.air=false;this.evading=null;this.vertical=0;this.velocity=[0,0]
     }
+    const t=linked(this,v)
+    if(t){t.modified=true;settleCaravan(this.space,t,v)}
     this.sound(this.board?'carOpen':'carClose');this.reindex()
   }
   damageCar(n){

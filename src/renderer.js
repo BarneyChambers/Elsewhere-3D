@@ -16,6 +16,7 @@ import {GRID,SIZE,HALF,TAU,tile,at,add,sub,unit,dist,dist2,clamp,facing,heading,
 import {Meadow,patchBounds} from './meadow.js'
 import {Cockpit,atWheel,driverEye} from './cockpit.js'
 import {lampPower} from './vehicle-electrics.js'
+import {towFraming} from './caravan.js'
 import {Fleet} from './vehicles.js'
 import {roofCamera,vehicleFit} from './vehicle-surface.js'
 import {tower} from './sites.js'
@@ -575,6 +576,8 @@ export class View {
     const transfer=g.photo?null:g.board
     const carMix=transfer?transfer.cam:driving?1:0
     const ride=!g.photo&&driving&&!transfer?g.vehicles[g.driving]:null
+    const trailer=ride&&towFraming(g,ride)
+    const towing=trailer?.amount||0
     const pace=ride?clamp(g.speed/39):0
     const movingCamera=ride&&this.settings.motion
     const impact=ride&&g.carImpact?.id===ride.id?g.carImpact:null
@@ -586,18 +589,19 @@ export class View {
       if(g.rearView)h=ride.yaw+Math.PI
       const incline=Math.cos(h-ride.yaw)*(ride.pitch||0)
       pitch=clamp((g.rearView?.192:pitch)-incline*.69+.019*pace-.062*kick,-.33,.97)
+      if(towing)pitch=mix(pitch,clamp(.219+pitch,.238,.97),towing)
     }
     const s=facing(h)
     const offset=g.photo?0:g.shoulder*(stair?.141:room?.31:.46+focus*.135)*(1-carMix)
     const seated=g.seat?.weight||0
     const onFoot=mix(g.crouch?.91:1.23+.19*focus,g.crouch?1.072:1.569,front)
     const liftCar=ride?Math.max(-.13,ride.ride||0)*.73+(ride.model%4>=2?.319:.071):0
-    const y=g.y+mix(onFoot,1.56,carMix)-.69*fall-.337*seated+liftCar+.13*pace
+    const y=g.y+mix(onFoot,1.56+.068*towing,carMix)-.69*fall-.337*seated+liftCar+.13*pace
     const smoothY=this.lastHeight=g.photo?g.photo.base+g.photo.lift:this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
-    const length=g.photo?g.photo.distance:mix(stair?1.681:room?1.96:3.38+.72*lift,6.22+pace*1.47,carMix)
+    const length=g.photo?g.photo.distance:mix(stair?1.681:room?1.96:3.38+.72*lift,6.22+5.468*towing+pace*1.47,carMix)
     let reach=length*(1-.53*focus)
     let high=Math.sin(pitch)*reach
-    const center=transfer?.target||g.p
+    const center=transfer?.target||trailer?.focus||g.p
     const target=g.photo?.center||(seated?add(g.p,g.seat.seat.front,-seated*(g.seat.depth-.23)):center)
     const aim=add(target,right(h),offset*(1-.71*seated))
     let desired=add(aim,s,-reach*Math.cos(pitch))
@@ -606,7 +610,7 @@ export class View {
       h=solution.h;pitch=solution.pitch;reach=solution.reach
       desired=solution.desired;high=solution.high
     }else{
-      let bound=g.space.cast(center,smoothY,desired,smoothY+high,.21,g.driving||transfer?.id)
+      let bound=g.space.cast(center,smoothY,desired,smoothY+high,.21,g.driving||transfer?.id,false,false,trailer?.t.id)
       if(g.support||g.vault?.support)bound=roofCamera(g,center,smoothY,desired,high,bound)
       const ratio=stairCamera(room?.stairs,center,smoothY,desired,high,g.y,bound)
       reach*=Math.max(.016,ratio)

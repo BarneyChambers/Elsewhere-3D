@@ -31,7 +31,7 @@ export function recipeState(g,r,fire=g.atFire){
   delta[r.id]=(delta[r.id]||0)+r.n
   const cold=r.fire&&!fire
   const reason=!canMake(g.bag,r)?'Missing '+missing+(missing===1?' ingredient':' ingredients'):
-    cold?'Find a lit fire':roomFor(g,delta)
+    cold?'Find a fire, canteen or caravan':roomFor(g,delta)
   return {r,reason,cold,missing,have}
 }
 export function recipeList(g,group,from){
@@ -66,13 +66,14 @@ export function renderCraft(app,g){
   }).join('')
   let info=''
   if(it){
-    const fire=r.fire?'<div class="needItem '+(g.atFire?'enough':'')+'">'+icon('fire',21)+'<span>'+(g.hob?'Steam hob':'Lit campfire')+'</span>'+
+    const hob=g.hob,stove=hob?.caravan?'Caravan stove':'Steam hob'
+    const fire=r.fire?'<div class="needItem '+(g.atFire?'enough':'')+'">'+icon('fire',21)+'<span>'+(hob?stove:'Lit campfire')+'</span>'+
       (g.atFire?icon('check',15):g.bag.fire?button('use:fire','Place','camp'):button('recipe:fire','Recipe','arrow'))+'</div>':''
     const made=g.prepared?.[r.id]
     const title=esc(it.name)+(r.n>1?' × '+r.n:'')
     const make=selected.reason?'<span class="blocked">'+esc(selected.reason)+'</span>':button('make:'+it.id,'Make','craft','primary')
     const place=it.place&&g.bag[it.id]?button('use:'+it.id,'Place','camp'):''
-    const note=(r.skill==='cook'?r.fire?g.hob?'Steam hob':'Fireside':'No fire needed':it.group)+(made?'  /  Made '+made:'')
+    const note=(r.skill==='cook'?r.fire?hob?stove:'Fireside':'No fire needed':it.group)+(made?'  /  Made '+made:'')
     info='<aside class="itemInfo craftDetail"><div class="craftHeading">'+stamp(it.id,it.icon)+
       '<div><small>'+esc(note)+'</small><h3>'+title+'</h3></div></div>'+
       '<p class="note">'+esc(it.note)+'</p>'+benefitLine(it)+

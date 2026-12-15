@@ -1,3 +1,4 @@
+import {vacantHitch,workshopTrailer} from './tow.js'
 import {dirtLevel} from './road-dirt.js'
 import {companies} from './companies.js'
 import {cars} from './car-models.js'
@@ -63,6 +64,12 @@ export function estimate(g,visit,job,finish,livery){
   }else if(job==='can'){
     amount=44;label='Take fuel can'
     error=stock.fuel<44?'Needs 0.44 tanks':roomFor(g,{fuel:1})
+  }else if(job==='tour'){
+    label='Touring caravan'
+    if(v.tow)error='Hitched'
+    else if(stock.tour)error='Sold'
+    else if(!vacantHitch(g,v))error='Clear space behind'
+    cost={coins:6,parts:1}
   }else if(job==='wash'){
     label='Wash bodywork'
     if(dirtLevel(v)<.015)error='Clean'
@@ -114,6 +121,7 @@ export function serviceBay(g,pump,job,finish,livery){
     stock.repairs--;v.hp=100;v.dents=[0,0,0,0]
   }
   if(job==='wash'||job==='paint')delete v.dirt
+  if(job==='tour'){stock.tour=true;workshopTrailer(g,v,pump.station)}
   if(job==='rack')v.rack=true
   if(job==='tyres'){v.spareSet=true;v.trail=!v.trail}
   if(job==='paint'){
@@ -127,7 +135,7 @@ export function serviceBay(g,pump,job,finish,livery){
   if(job==='rack'||job==='repair'||job==='fill'&&order.amount>=20)g.train('drive',2)
   const report=job==='can'?'Fuel can packed':cars[v.model%4].name+' · '+
     ({fill:'Tank '+Math.round(v?.fuel)+'%',repair:'Restored',rack:'Boot '+(v&&luggageLimit(v))+' kg',
-      tyres:order.label,paint:coats[finish]?.[0]+' '+liveries[livery]})[job]
+      tour:'Caravan hitched',tyres:order.label,paint:coats[finish]?.[0]+' '+liveries[livery]})[job]
   g.message(report)
   if(job!=='tyres'||order.price)g.log(pump.name+' · '+report)
   return true

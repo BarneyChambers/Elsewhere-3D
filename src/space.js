@@ -1,4 +1,5 @@
 import {tile,tileKey,tileAt,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir} from './geo.js'
+import {insideCaravan} from './caravan.js'
 import {shipment} from './delivery.js'
 import {upperRoom} from './interior.js'
 import {openPane} from './windows.js'
@@ -33,6 +34,7 @@ export class Space{
     this.dynamic=[]
     this.decks=new Map()
     this.dynamicDecks=[]
+    this.coaches=new Map()
     this.floors=new WeakMap()
     this.open=new Set()
     this.blocked=new Set()
@@ -192,10 +194,11 @@ export class Space{
   solid(p,y,r=.32,h=1.68,ignore){
     // Four thin sides enclose a car. A spawn, noclip landing or save
     // recovery can lie inside the box without touching any of its sides.
-    const search=this.decks.size?Math.max(1,r):r
+    const search=this.coaches.size?Math.max(1.06,r):this.decks.size?Math.max(1,r):r
     return this.each(p,search,s=>{
       if(ignore&&s.entity===ignore||s.y>=y+h||s.y+s.h<=y+.02)return false
       if(segDist2(p,s.a,s.b)<(r+s.r)**2)return true
+      if(s.coach)return insideCaravan(s.coach,p)
       const deck=s.entity&&this.decks.get(s.entity)
       if(!deck)return false
       const {v}=deck,dx=p[0]-v.p[0],dz=p[1]-v.p[1]
@@ -231,7 +234,7 @@ export class Space{
   project(p,y,q,z,r=.025,panes=true){
     return this.cast(p,y,q,z,r,null,false,panes)
   }
-  cast(p,y,q,z,r=.11,ignore,acrossFences=false,windows=false){
+  cast(p,y,q,z,r=.11,ignore,acrossFences=false,windows=false,alsoIgnore){
     // Segment vs a capsule, with vertical interpolation of sight line height.
     const dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
     let slab=1
@@ -256,7 +259,7 @@ export class Space{
       if(h>s.y-r&&h<s.y+s.h+r)hit=t
     }
     this.each(lerp(p,q,.5),len*.5+r+.02,s=>{
-      if(ignore&&s.entity===ignore||acrossFences&&s.fence)return
+      if(ignore&&s.entity===ignore||alsoIgnore&&s.entity===alsoIgnore||acrossFences&&s.fence)return
       if(Math.max(y,z)<s.y-r||Math.min(y,z)>s.y+s.h+r)return
       const radius=s.r+r
       const ax=s.a[0]-p[0],az=s.a[1]-p[1],bx=s.b[0]-p[0],bz=s.b[1]-p[1]
@@ -302,7 +305,7 @@ export class Space{
   // Only the four bounds that actually moved need rewriting. A parked
   // fleet, base walls and the relay are untouched by the physics substeps.
   reposition(v){
-    const deck=this.decks.get(v.id)
+    const deck=v.caravan?this.coaches.get(v.id):this.decks.get(v.id)
     if(deck?.start===undefined)return
     const ps=rect(v.p,v.u,deck.w,deck.d)
     for(let j=0;j<4;j++)updateWall(this.dynamic[deck.start+j],ps[j],ps[(j+1)%4],v.y)
@@ -312,8 +315,10 @@ export class Space{
     this.dynamic=[]
     for(const id of this.dynamicDecks)this.decks.delete(id)
     this.dynamicDecks.length=0
+    this.coaches.clear()
     for(const item of list){
       const {p,u,w,d,y,h,id}=item
+      if(item.coach)this.coaches.set(id,{w,d,start:this.dynamic.length})
       if(item.vehicle){
         const deck=platform(item.vehicle,!!item.vehicle.wreck)
         deck.start=this.dynamic.length;deck.w=w;deck.d=d
@@ -324,6 +329,7 @@ export class Space{
       const ps=rect(p,u,w,d)
       for(let j=0;j<4;j++){
         const s={r:.05,h,entity:id}
+        if(item.coach)s.coach=item.coach
         updateWall(s,ps[j],ps[(j+1)%4],y)
         this.dynamic.push(s)
       }

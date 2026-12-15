@@ -1,3 +1,4 @@
+import {holidayTraffic} from './caravan.js'
 import {Batch,T} from './mesh.js'
 import {shoreMask} from './shore.js'
 import {gathering} from './outbreak.js'
@@ -148,7 +149,7 @@ class Sector {
       if(!this.blocks.some(f=>inShape(p,f))&&!this.env.ocean)this.spawn(p,this.key+'/wild/'+k)
     }
     const mask=paint(this,detail)
-    const out={base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box)}
+    const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box)}
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     out.shore=shoreMask(out)
     out.cluster=gathering({...out,seed:this.seed})

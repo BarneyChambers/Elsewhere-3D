@@ -1,3 +1,6 @@
+import {hitchGuide} from './tow.js'
+import {linked,camper} from './caravan.js'
+import {weight} from './items.js'
 import {gunIds,guns,equipped,quickLabel} from './field-kit.js'
 import {reserve} from './field-state.js'
 import {recoil} from './field-motion.js'
@@ -89,6 +92,19 @@ function kitBar(g,expand){
     '<span>'+count+(active?'<small>Ready / Spare</small>':'')+'</span></span>'+
     (active?'<div class="kitTitle">'+guns[active].name+(state?' &nbsp; · &nbsp; <b>'+state+'</b>':'')+'</div>':'')+'</div>'
 }
+function hitchDial(g,v){
+  const t=linked(g,v)
+  if(!t)return ''
+  const a=Math.round((t.bend||0)*180/Math.PI),load=Math.round(weight(g.cache[t.id]||{}))
+  const hot=Math.abs(t.bend||0)>camper.limit*.767
+  return `<div class="towDial${hot?' alert':''}" aria-label="Hitch angle ${a} degrees. Caravan cargo ${load} kilograms.">
+    <svg width="42" height="38" viewBox="-24 -17 48 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+      <path d="M-19 8Q0 34 19 8" opacity=".5" stroke-dasharray="2 3"/>
+      <rect x="-4.5" y="-16" width="9" height="14" rx="2"/>
+      <path d="M-4 -11H4M0 -2V1"/>
+      <g transform="rotate(${a})"><path d="M0 0L-4 7H4Z"/><rect x="-5.25" y="7" width="10.5" height="13" rx="2.6" fill="currentColor"/></g>
+    </svg><span>${Math.abs(a)}°<br>${load} kg</span></div>`
+}
 function instruments(g){
   const v=g.vehicles[g.driving]
   const gear=v.gear===-1?'R':v.gear||'N'
@@ -97,12 +113,15 @@ function instruments(g){
   return `<div class="dash${g.cockpit&&!g.rearView?' inCab':''}">
     <strong>${Math.round(g.speed*3.6)}</strong><small>km/h</small><b>${gear}</b>
     <section><label>${esc(state)}</label><div class="tach"><i style="width:${pct((v.rpm||0)/67)}%"></i></div></section>
-    <div class="dashHealth">${gauge('fuel','Fuel',v.fuel)}${gauge('craft','Condition',v.hp)}</div>
+    <div class="dashHealth">${gauge('fuel','Fuel',v.fuel)}${gauge('craft','Condition',v.hp)}</div>${hitchDial(g,v)}
   </div>`
 }
 function helpKeys(g){
-  if(g.driving&&g.cockpit)return '<div>Chase camera <kbd>V</kbd></div><div>Look back <kbd>C</kbd></div><div>Get out <kbd>E</kbd></div>'
-  if(g.driving)return '<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake / reverse <kbd>S</kbd></div><div>Handbrake <kbd>Space</kbd></div><div>Driver view <kbd>V</kbd></div><div>Look back <kbd>C</kbd></div><div>Get out <kbd>E</kbd></div>'
+  if(g.driving){
+    const unhitch=g.vehicles[g.driving]?.tow&&g.speed<=.35?'<div>Unhitch <kbd>'+(g.prompt?.pump?'Shift T':'T')+'</kbd></div>':''
+    const keys=g.cockpit?'<div>Chase camera <kbd>V</kbd></div>':'<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake / reverse <kbd>S</kbd></div><div>Handbrake <kbd>Space</kbd></div><div>Driver view <kbd>V</kbd></div>'
+    return keys+'<div>Look back <kbd>C</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
+  }
   if(g.equip.gun)return '<div>'+(g.firstPerson?'Leave view':'First person')+' <kbd>Tap RMB</kbd></div><div>Shoulder <kbd>Hold RMB</kbd></div><div>Reload <kbd>R</kbd></div><div>Hands <kbd>X</kbd></div>'
   if(!g.equip.gun&&(g.equip.blade||g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){
     const dodge=g.focus?'Dodge <kbd>Space</kbd>':'Guard <kbd>Y</kbd>'
@@ -143,7 +162,10 @@ export function drawHud(g,view,settings,metrics){
     update('hints',settings.hints?helpKeys(g):'')
     update('context',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?'Crouched':'',g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun?'Shift R':'R')+' to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
     const pump=g.driving&&g.prompt?.pump
-    const interact=pump?(g.speed>.35?'Stop for service':'<kbd>T</kbd> '+esc(pump.name)):g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
+    const guide=g.driving&&g.speed<3.26&&hitchGuide(g,g.vehicles[g.driving])
+    const towHint=guide&&!guide.attached?(guide.ready?'<kbd>'+(pump?'Shift T':'T')+'</kbd> ':'')+esc(guide.label):''
+    const action=pump?(g.speed>.35?'Stop for service':'<kbd>T</kbd> '+esc(pump.name)):g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
+    const interact=[action,towHint].filter(Boolean).join(' &nbsp; ')
     const riposte=g.melee?.counter?.until>g.time&&settings.hints
     const boot=g.prompt?.action==='car'?'<kbd>O</kbd> Boot':''
     const vault=g.seat?.phase==='idle'?'<kbd>Space</kbd> Rest 30 min':g.vaultHint?'<kbd>Space</kbd> '+g.vaultLabel:''

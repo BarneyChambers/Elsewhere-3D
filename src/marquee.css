@@ -187,3 +187,14 @@ kbd{background:#071c2ad6;color:#ffda90;border:1px solid #e7a45f99;border-radius:
 .dash.inCab label,.dash.inCab .gauge,.dash.inCab small{font-size:13px}
 .dash.inCab .tach{display:none}
 @media(max-width:700px){.dash{padding-inline:12px 21px;gap:5px}.dash strong{font-size:29px}.dash section{width:70px}.dash label{font-size:13px}}
+
+.towDial{
+  display:flex;align-items:center;gap:2px;min-width:82px;padding-left:6px;
+  font:600 14px/1.1 Barlow;color:#ffda89;border-left:1px solid #cba67585
+}
+.towDial.alert{color:#ff774f}
+@media(max-width:840px){
+  .dash:has(.towDial) section{display:none}
+  .towDial{min-width:0}
+  .towDial span{display:none}
+}

@@ -118,6 +118,7 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | V, Shift + F in a car | Switch between the driver's seat and chase view, switch high beams |
 | Comma, period, G in a car | Indicate left or right, flash the hazards |
 | T between pumps, E on foot | Stop for workshop service or collect a fuel can |
+| T at rest, Shift + T at a pump | Hitch or unhitch a caravan |
 | K, H, P | Photo mode, toggle HUD, show performance |
 | U | Toggle noclip flight or land |
 | Esc | Back or pause |
@@ -129,6 +130,10 @@ Try [climbing a pickup](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3720931.49
 On a dry, level test road, the sedan reaches about 155 km/h, the estate 139, the pickup 127 and the cargo van 108. Weather, road surface, damage, passengers, luggage and gradient affect handling. The instrument strip reports speed, gear, surface or traction state, engine revs, fuel and condition. Slow down before accessing the boot or getting out. A vehicle repair kit restores up to 45 points of condition and reduces dents. Damage to both cars survives a save. Tyre tracks, spray and fragments fade during play.
 
 A parking tap leaves another car in place. Hit it harder and the bumper overlap, cargo weight and mass of each vehicle determine how far they slide or spin. Displaced wrecks can hit other cars and infected. Their boot contents and climbable roofs follow their new position, even after leaving town or reloading. Up to eight unoccupied vehicles can slide at once. The game simulates yaw and suspension, without rollovers or detachable body panels.
+
+Look for the winged sun on a parked caravan, or buy one at a service station for six coins and a spare part. Leave room behind the car. Use **T** at rest to detach it. Reverse slowly towards the socket with **Z** held to creep. Stop and press **T** once the coupling prompt appears. Use **Shift + T** between the pumps. The angle gauge turns red as the caravan folds towards the car. Pull forward to straighten out. The extra axle and up to 124 kg of supplies add weight, so allow more room to brake and swing wide on tight corners.
+
+Once parked, get out and walk up to the caravan. The kitchen hatch and striped awning open where there’s room. Press **E** to open the locker, cook, sleep for four hours or mark your camp. The caravan works with or without the car. Its supplies and position stay with it if you come back in a different vehicle.
 
 Press **M** and use the fuel pump button to find a garage within 2.1 km. Sunray, Petrel and Comet use suitable commercial parking areas on the Elsewhere map. Pull into the middle lane and stop. The pumps share a finite reserve. A can takes 44% of a tank. You can use the pumps on foot too. Check the service trolley for supplies.
 

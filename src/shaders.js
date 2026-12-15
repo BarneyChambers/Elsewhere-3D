@@ -693,12 +693,15 @@ void main(){
    float shade=0.;
    for(int i=0;i<8;i++){
      vec4 car=tyres[i];
-     if(dot(car.zw,car.zw)<.5)break;
+     float type=dot(car.zw,car.zw);
+     if(type<.5)break;
+     bool caravan=type>2.25;
+     if(caravan)car.zw*=.5;
      vec2 delta=vp.xz-car.xy;
      if(dot(delta,delta)>13.)continue;
      vec2 pos=abs(vec2(dot(delta,car.zw),dot(delta,vec2(-car.w,car.z))));
-     vec2 edge=max(pos-vec2(1.44,.54),vec2(0.));
-     vec2 wheel=pos-vec2(1.31,.74);
+     vec2 edge=max(pos-(caravan?vec2(1.245,.623):vec2(1.44,.54)),vec2(0.));
+     vec2 wheel=pos-(caravan?vec2(.0,.929):vec2(1.31,.74));
      shade=max(shade,.65*exp(-dot(edge,edge)*2.15)+.37*exp(-dot(wheel,wheel)*13.));
    }
    float cover=1.-min(.94,shade)*(1.-smoothstep(34.,54.,d));
@@ -795,6 +798,27 @@ void main(){
    albedo*=ink*(.73+dust*.56);
    emissive=.22+.41*day+.148*shadow;
    spec=.085;
+ }else if(m==74){
+   // Painted aluminium. Age accumulates in fine horizontal seams and
+   // around the rivet heads. Distant shells filter down to their paint.
+   vec2 q=st*vec2(1.121,4.2);
+   vec2 cell=fract(q);
+   float aa=min(.34,max(fwidth(q.x),fwidth(q.y)));
+   float line=1.-smoothstep(.008,.021+aa,min(cell.y,1.-cell.y));
+   vec2 h=vec2(min(cell.x,1.-cell.x),abs(cell.y-.136)*.293);
+   float bolt=1.-smoothstep(.006,.012+aa*.087,length(h));
+   float detail=1.-smoothstep(.073,.326,aa);
+   float patina=tex(5,st*vec2(.38,.225)).g;
+   float stain=tex(12,st*vec2(.57,.26)).b;
+   albedo*=.722+.319*patina+.174*stain+detail*(.184*bolt-line*.236);
+   reflectivity=.028+.134*pow(1.-sat(dot(-ray,n)),3.)+.091*wet;
+   reflections=skyBase(reflect(ray,n));
+   spec=.267+wet*.314;shine=.133;
+ }else if(m==75){
+   float a=abs(fract(st.x)-.5);
+   float bleed=min(.229,fwidth(st.x)*.32);
+   albedo=mix(albedo,vec3(.938,.816,.572),smoothstep(.26-bleed,.276+bleed,a));
+   albedo*=.584+.492*tex(9,st*.361).r+.09*sin(st.x*6.283);
  }else if(m==73){
    // Bitumen felt in offset rolls, streaked by rain and patched with
    // mismatched tar. Suppress the seam frequency at long range.
@@ -1229,7 +1253,7 @@ void main(){
   float icy=m==8?1.:powder;
   float gritCleared=m==4||m==14||m==15||m==3?.42:0.;
  #else
-  bool canSettle=m==73||m==50||m==55||m==57||m==7||m==14||m==16||m==8||m==18||m==52||m==58||m==59||m==60;
+  bool canSettle=m==74||m==75||m==73||m==50||m==55||m==57||m==7||m==14||m==16||m==8||m==18||m==52||m==58||m==59||m==60;
   float icy=powder;
   float gritCleared=m==58||m==59||m==60?.42:0.;
  #endif

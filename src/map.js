@@ -204,7 +204,11 @@ export class FieldMap{
     for(const b of g.structures)dot(b.p,'#bbe1b4')
     for(const b of Object.values(g.vehicles)){
       dot(b.p,'#a4c7d5',b.parked?5:3)
-      if(b.parked)label(b.p,'Parked vehicle','#bde5ff',3)
+      if(b.parked&&!b.tow)label(b.p,'Parked vehicle','#bde5ff',3)
+    }
+    for(const t of Object.values(g.caravans)){
+      dot(t.p,'#f1bb6b',4)
+      label(t.p,t.puller?'Touring caravan':'Parked caravan','#f8da9e',3)
     }
     const objective=g.objective()
     if(g.partner&&!g.partner.ride&&(!objective.p||dist(g.partner.p,objective.p)>2)){

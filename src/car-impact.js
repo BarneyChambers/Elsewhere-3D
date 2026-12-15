@@ -3,33 +3,8 @@ import {carPair,exchange} from './car-pair.js'
 import {indicate} from './vehicle-electrics.js'
 import {add,sub,dot,normal,clamp,dist2,facing} from './geo.js'
 
-// Capsule walls against an oriented footprint. Test the car axes and the
-// segment normal. The support point gives an off-centre strike its torque.
-export function bodyContact(p,u,s,halfLength=2.164,halfWidth=.89){
-  const dx=s.a[0]-p[0],dz=s.a[1]-p[1],ex=s.b[0]-p[0],ez=s.b[1]-p[1]
-  const a=dx*u[0]+dz*u[1],b=dz*u[0]-dx*u[1]
-  const c=ex*u[0]+ez*u[1],d=ez*u[0]-ex*u[1]
-  const r=s.r||0,l=halfLength+r,w=halfWidth+r
-  const x0=Math.min(a,c),x1=Math.max(a,c),z0=Math.min(b,d),z1=Math.max(b,d)
-  if(x0>=l||x1<=-l||z0>=w||z1<=-w)return
-  let nx=-1,nz=0,depth=l-x0
-  if(l+x1<depth){nx=1;depth=l+x1}
-  if(w-z0<depth){nx=0;nz=-1;depth=w-z0}
-  if(w+z1<depth){nx=0;nz=1;depth=w+z1}
-  const len=Math.hypot(d-b,c-a)
-  if(len>.00001){
-    const x=(b-d)/len,z=(c-a)/len,h=a*x+b*z
-    const penetration=halfLength*Math.abs(x)+halfWidth*Math.abs(z)+r-Math.abs(h)
-    if(penetration<=0)return
-    if(penetration<depth){nx=h<0?x:-x;nz=h<0?z:-z;depth=penetration}
-  }
-  const ax=-halfLength*clamp(nx*5,-1,1),az=-halfWidth*clamp(nz*6,-1,1)
-  const first=nz*a-nx*b,last=nz*c-nx*d
-  const arm=clamp(nz*ax-nx*az,Math.min(first,last),Math.max(first,last))
-  const h=halfLength*Math.abs(nx)+halfWidth*Math.abs(nz)
-  const x=-h*nx+nz*arm,z=-h*nz-nx*arm
-  return {nx,nz,depth,arm,x,z,entity:s.entity}
-}
+import {bodyContact} from './body-contact.js'
+export {bodyContact}
 
 export function dent(v,x,z,strength){
   const damage=v.dents??=[0,0,0,0]
@@ -40,7 +15,7 @@ export function dent(v,x,z,strength){
 
 // Cosmetic damage and an audio cue follow the contact impulse, not the
 // speedometer. Scraping along a kerb should never cost a full-speed crash.
-function impact(g,v,c,speed,sliding,attenuation){
+export function impact(g,v,c,speed,sliding,attenuation){
   if(speed<2.36){
     if(sliding>3.6&&g.time>=(g.scrapeAt||0)){
       g.scrapeAt=g.time+.56
@@ -104,7 +79,7 @@ export function moveCar(g,v,u,p,tune){
     let best
     const y=v.y+clamp(v.ride||0,-.17,1.9)
     space.each(v.p,2.61,s=>{
-      if(s.entity===v.id||s.y>y+tune.roof||s.y+s.h<y+.142)return
+      if(s.entity===v.id||v.tow&&s.entity===v.tow||s.y>y+tune.roof||s.y+s.h<y+.142)return
       // The driven body solves this pair first. The secondary step still
       // resolves walls and other parked bodies, including chain collisions.
       if(v.rolling&&g.driving&&s.entity===g.driving)return

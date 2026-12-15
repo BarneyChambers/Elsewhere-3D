@@ -46,7 +46,7 @@ export function carPair(v,deck,tune){
 
 function wake(g,b,wreck){
   if(b.rolling)return true
-  if(g.rolling.size>=8)return false
+  if(b.tow||g.rolling.size>=8)return false
   shedCargo(g,b)
   b.rolling=true;b.modified=true;b.yaw??=heading(b.u)
   b.v=b.lateral=b.spin=0

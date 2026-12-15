@@ -1,3 +1,4 @@
+import {linked,settleCaravan} from './caravan.js'
 import {add,clamp,dist,dist2,facing,right,tileAt,unit} from './geo.js'
 import {resetCar} from './car-impact.js'
 import {inWell} from './stairs.js'
@@ -40,6 +41,8 @@ export function toggleFlight(g){
     const v=g.vehicles[g.driving]
     resetCar(v);v.parked=true;v.headlights=v.highBeam=false
     g.space.reposition(v)
+    const t=linked(g,v)
+    if(t)settleCaravan(g.space,t,v)
     g.driving=null;f.y=v.y+2.59
   }
   if(g.partner?.ride){g.partner.ride=g.partner.board=g.partner.approach=null}

@@ -1,4 +1,6 @@
 import {extendDirectory,shopPage} from './directory-panel.js'
+import {couple} from './tow.js'
+import {campSource} from './caravan.js'
 import {atPump,serviceBay,depotCoats} from './garage.js'
 import {indicate} from './vehicle-electrics.js'
 import {remoteSignal,retune} from './relay.js'
@@ -509,6 +511,15 @@ class App{
       const result=cmd==='use'?g.use(k):g.drop(k)
       if(result&&g.structures.at(-1)?.type===k)this.resume()
       else panel(this)
+    }else if(cmd==='camp'){
+      const spot=campSource(g)
+      if(!spot||spot.id!==this.data?.id)return
+      if(k==='cook')this.show('craft',{group:'Cooking'})
+      else if(k==='rest'){this.resume();if(g.sleep(240))this.save()}
+      else if(k==='pin'){
+        g.marker=g.caravans[spot.id].p.slice();g.route=null
+        this.show('map')
+      }
     }else if(cmd==='service'){
       if(this.data?.vehicle&&g.serviceVehicle(k,this.data)){this.save();panel(this)}
     }else if(cmd==='take'||cmd==='stow'||cmd==='all'){
@@ -561,10 +572,17 @@ class App{
       }
     }
     else if(cmd==='findFuel'&&this.panelId==='map')await this.map.findFuel()
-    else if(cmd==='bay'&&this.panelId==='garage'){
-      if(serviceBay(g,this.data.pump,k,this.data.finish,this.data.livery))this.save()
+    else if(cmd==='rigView'&&this.panelId==='garage'){
+      this.data.rig=this.data.rig===false
+      panel(this)
+    }else if(cmd==='bay'&&this.panelId==='garage'){
+      if(serviceBay(g,this.data.pump,k,this.data.finish,this.data.livery)){
+        if(k==='tour'){this.data.rig=true;delete this.data.angle}
+        this.save()
+      }
       panel(this)
     }else if((cmd==='coat'||cmd==='stripe')&&this.panelId==='garage'){
+      this.data.rig=false
       this.data[cmd==='coat'?'finish':'livery']=+k
       if(cmd==='stripe'&&+k>=3&&this.data.finish==null)this.data.finish=depotCoats[k-3]
       panel(this)
@@ -756,7 +774,8 @@ class App{
       }
       if(key==='KeyT'&&g.driving){
         const pump=atPump(g)
-        if(pump&&g.speed<=.35)this.show('garage',{pump})
+        if(e.shiftKey||!pump){if(couple(g))this.save()}
+        else if(pump&&g.speed<=.35)this.show('garage',{pump})
         else if(pump)g.message('Stop between the pumps')
       }else if(key==='KeyT')this.input.tap=true
       if(handKey(key))switchGun(g,key)

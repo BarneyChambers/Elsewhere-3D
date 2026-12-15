@@ -1,5 +1,6 @@
 import {Vector3 as V,Euler} from 'three'
 import {add,clamp,dist2,hash,turn} from './geo.js'
+import {linked,camper} from './caravan.js'
 import {Ragdoll} from './ragdoll.js'
 
 // Longitudinal sections through the four drivable meshes, in metres.
@@ -8,12 +9,12 @@ const sections=[
   [[-2.23,1.03],[-1.77,1.1],[-.97,1.415],[.33,1.415],[1.04,1.008],[1.78,.887],[2.23,.735]],
   [[-2.23,.916],[-1.61,1.493],[.323,1.498],[1.06,.99],[1.86,.898],[2.23,.767]],
   [[-2.23,1.394],[-2.02,1.92],[.496,1.964],[1.314,1.312],[1.968,1.121],[2.23,.881]],
-  [[-2.23,1.14],[.11,1.14],[.241,1.871],[1.29,1.873],[2.23,1.09]]
+  [[-2.23,1.14],[.11,1.14],[.241,1.871],[1.29,1.873],[2.23,1.09]],
+  [[-camper.x,1.881],[-1.41,2.197],[-.506,2.31],[1.317,2.249],[camper.x,1.742]]
 ]
 const halfLength=2.23
 const widths=[.869,.889,.799,.868]
 const radius=.291
-const reach=halfLength+radius
 const startSpeed=2.64
 const axisY=new V(0,1,0)
 
@@ -27,9 +28,10 @@ function slab(a,b,r){
 }
 export class VehicleHull{
   constructor(v,previous,dt){
-    this.id=v.id;this.v=v.v||0;this.model=v.model%4
+    this.id=v.id;this.v=v.v||0;this.model=v.caravan?4:v.model%4
+    this.length=v.caravan?camper.x:halfLength
     this.lateral=v.lateral||0;this.speed=Math.hypot(this.v,this.lateral)
-    this.width=widths[this.model]
+    this.width=v.caravan?camper.z:widths[this.model]
     this.p=v.p.slice();this.y=v.y+(v.ride||0);this.yaw=v.yaw
     this.u=v.u
     const continuous=previous?.id===v.id&&dist2(v.p,previous.p)<(1+this.speed*dt)**2
@@ -51,7 +53,7 @@ export class VehicleHull{
     const x=a*this.u[0]+b*this.u[1],y=b*this.u[0]-a*this.u[1]
     const x0=c*this.axis[0]+d*this.axis[1],y0=d*this.axis[0]-c*this.axis[1]
     if(Math.abs(floor-this.y-x*this.front.y-y*this.side.y)>.616)return
-    const w=this.width+radius
+    const w=this.width+radius,reach=this.length+radius
     const sx=slab(x0,x,reach),sy=slab(y0,y,w)
     if(!sx||!sy)return
     const t=Math.max(sx[0],sy[0])
@@ -71,7 +73,7 @@ export class VehicleHull{
   project(p,r,fraction,resolve=true){
     const d=this.delta.copy(p).sub(this.origin).addScaledVector(this.travel,1-fraction)
     const x=d.dot(this.front),z=d.dot(this.side),y=d.dot(this.up)
-    const dx=halfLength+r-Math.abs(x),dz=this.width+r-Math.abs(z)
+    const dx=this.length+r-Math.abs(x),dz=this.width+r-Math.abs(z)
     if(dx<=0||dz<=0||y<-.14)return false
     const profile=sections[this.model]
     let i=1
@@ -105,6 +107,8 @@ export class VehicleContacts{
   begin(g,dt){
     const v=g.vehicles[g.driving]
     this.car=v?new VehicleHull(v,this.car,dt):null
+    const trailer=linked(g,v)
+    this.trailer=trailer?new VehicleHull(trailer,this.trailer,dt):null
     if(g.rolling?.size){
       const previous=this.loose
       this.loose=[]
@@ -118,6 +122,7 @@ export class VehicleContacts{
   update(horde,z,dt){
     const g=horde.g
     let car=this.car
+    if(this.trailer&&dist2(this.trailer.p,z.p)<dist2(car.p,z.p))car=this.trailer
     if(this.loose){
       // A displaced wreck can reach an actor before the driver does.
       let best=car?dist2(car.p,z.p):Infinity
@@ -140,7 +145,8 @@ export class VehicleContacts{
         horde.hurt(z,(hit.speed-1.2)*14,1,null,true)
         z.speed=z.stagger=0;z.wait=.75;z.stuck=0;z.reaction=null
         delete z.flight;delete z.floorY
-        const v=g.vehicles[car.id]||g.wreckage[car.id],damage=.39+hit.speed*.041
+        const v=car===this.trailer?g.vehicles[g.driving]:g.vehicles[car.id]||g.wreckage[car.id]
+        const damage=.39+hit.speed*.041
         if(v.id===g.driving)g.damageCar(damage)
         else if(!v.wreck)v.hp=Math.max(0,v.hp-damage)
         v.v*=.967
@@ -167,7 +173,7 @@ export class VehicleContacts{
     body.elapsed+=dt
     if(!nearby&&this.stride>1&&(horde.tick+body.seed)%this.stride)return true
     let support=nearby?car:null
-    const parked=g.vehicles[body.carId]||g.wreckage?.[body.carId]
+    const parked=g.vehicles[body.carId]||g.wreckage?.[body.carId]||g.caravans?.[body.carId]
     if(!support&&parked&&dist2(parked.p,z.p)<4.68**2)support=new VehicleHull(parked,null,dt)
     body.step(g,z,support,Math.min(body.elapsed,.097),this.stride>1&&!nearby)
     body.elapsed=0

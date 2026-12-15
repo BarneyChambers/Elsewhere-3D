@@ -5,6 +5,8 @@ import {roadSamples} from './road-grip.js'
 import {contactLoads,rollWheels} from './tyres.js'
 import {roadDirt} from './road-dirt.js'
 import {electrics} from './vehicle-electrics.js'
+import {linked} from './caravan.js'
+import {towLoad,advanceTow} from './tow.js'
 import {weight} from './items.js'
 
 import {cars} from './car-models.js'
@@ -45,7 +47,7 @@ function tyre(angle,limit,k){
   const slip=angle*k
   return -limit*slip/Math.sqrt(1+slip*slip)*(1-.139*clamp(Math.abs(angle)-.205))
 }
-function planar(g,v,tune,road,kg,cargo,controls,dt){
+function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const speed=roadSpeed(v),long=Math.abs(v.v),rolling=clamp(speed/2.3)
   const {steer,gas,lock,slow}=controls
   const rearLock=lock?clamp((speed-2)/5.9):0
@@ -67,14 +69,14 @@ function planar(g,v,tune,road,kg,cargo,controls,dt){
     const pedal=v.pedal*mix(13.86,9.52,clamp((long-4)/8))
     brakeForce=lock?mix(18.6,5.92,rearLock*clamp((speed-10)/6)):brake?pedal:6.71
     if(lock&&steer)brakeForce*=mix(1,.55,clamp((speed-8)/6))
-    brakeForce*=grip
+    brakeForce*=grip*(tow?1-.763*tow.mass/kg:1)
   }
   const slope=-9.81*Math.sin(road.pitch)*(.15+.85*rolling)
   const sideSlope=9.81*Math.sin(road.bank)*rolling
   const traction=clamp((front*tune.drive+(1-front)*(1-tune.drive))*2.54,.72,1.19)
   const pulling=clamp(engine,-available,available*traction)
   const drag=(.416+(.00125+.00026*(tune.kg/1300))*speed**2+speed*.019)*road.drag+
-    (gas||brake||lock?0:1.11)+(v.hp?0:3.68)
+    (gas||brake||lock?0:1.11)+(v.hp?0:3.68)+(tow?.061+speed**2*.000425:0)
   const raw=grounded?pulling+slope:0
   const forward=approach(v.v+raw*dt,0,(grounded?brakeForce+drag:.16)*dt)
   const ax=(forward-v.v)/dt
@@ -104,7 +106,10 @@ function planar(g,v,tune,road,kg,cargo,controls,dt){
   const gripYaw=road.splitGrip/Math.max(.32,road.grip)*(braking*.427-pulling*pull*.135)
   const dragYaw=road.splitDrag*drag/Math.max(1,road.drag)*Math.sign(v.v)*.122
   const scrub=rolling*(fit.z-.11)*(gripYaw+dragYaw)
-  const turnTorque=(nose*frontForce+rear*rearForce+scrub)/tune.inertia
+  // Compression on the drawbar under braking pushes the tail outward.
+  // Under power, tension straightens the two bodies. Scales with payload.
+  const tug=tow?clamp(ax+Math.sign(v.v)*drag,-8,8)*tow.mass/kg*Math.sin(tow.t.bend||0):0
+  const turnTorque=(nose*frontForce+rear*rearForce+scrub+tug*1.74)/tune.inertia
   // A small restoring moment keeps released keyboard steering stable.
   const yawDamp=mix(1.54,.574,rearLock)+clamp(speed/34)*.44
   const correcting=clamp((Math.abs(v.lateral)-1)/5)*clamp(speed/5)*(1-rearLock)
@@ -117,7 +122,7 @@ function planar(g,v,tune,road,kg,cargo,controls,dt){
   // static load, releasing it as the axle slips or the handbrake locks.
   const reserve=clamp(1-Math.max(Math.abs(frontSlip),Math.abs(rearSlip))*7)*(1-rearLock)
   const downhill=approach(sideSlope,0,grip*reserve*1.06)
-  const coast=(lat+(grounded?downhill:0))*dt
+  const coast=(lat-tug+(grounded?downhill:0))*dt
   const lateral=approach(v.lateral+coast,0,grounded?dt*(.11*road.drag+brakeForce*.29):0)
   v.corner=decay(v.corner||0,lat,11,dt)
   const loadShift=clamp(v.corner*(tune.cg+(v.rack?.044:0))/17,-.441,.441)
@@ -136,7 +141,11 @@ function planar(g,v,tune,road,kg,cargo,controls,dt){
   v.v=forward*cos+lateral*sin
   v.lateral=lateral*cos-forward*sin
   const old=v.p
-  if(moveCar(g,v,u,p,tune))v.yaw=yaw
+  const last=tow&&{p:old,u:v.u,y:v.y,yaw:v.yaw}
+  if(moveCar(g,v,u,p,tune)){
+    v.yaw=yaw
+    if(tow)advanceTow(g,v,tow,last,dt)
+  }else if(tow)tow.t.v=tow.t.lateral=tow.t.angleRate=0
   const metres=dist(v.p,old)
   const rotation=metres*(v.v<0?-1:1)
   rollWheels(v,fit,rotation,lock,grounded?Math.sign(engine)*spinSlip:0,tune.drive,dt)
@@ -202,13 +211,16 @@ export function driveStep(g,input,dt){
   const v=g.vehicles[g.driving],tune=cars[v.model%4],fit=vehicleFit[v.model%4]
   const forwardYaw=v.yaw
   const controls={gas:+!!input.w-+!!input.s,steer:+!!input.d-+!!input.a,lock:!!input.jump,slow:!!input.slow}
-  const cargo=weight(g.cache['boot/'+v.id]||{})
+  const t=linked(g,v),tow=t&&towLoad(g,t)
+  const tongue=tow?tow.mass*.115:0
+  const cargo=weight(g.cache['boot/'+v.id]||{})+tongue
   const kg=tune.kg+g.load+cargo+(g.partner?.ride?74:0)+(v.rack?24:0)
+  const rollingMass=kg+(tow?tow.mass-tongue:0)
   let road=roadSamples(g,v,fit),metres=0
   initialise(v,road,tune)
   const n=Math.max(1,Math.ceil(dt*120)),step=dt/n
   for(let i=0;i<n;i++){
-    const travel=planar(g,v,tune,road,kg,cargo,controls,step)
+    const travel=planar(g,v,tune,road,rollingMass,cargo,controls,step,tow)
     roadDirt(g,v,road,travel,step)
     metres+=travel
     if(g.rolling.size){g.space.reposition(v);looseStep(g,step)}

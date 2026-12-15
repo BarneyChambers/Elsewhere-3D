@@ -35,7 +35,7 @@ const guideEntries=[
  ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Field glasses if carried','Shift B'],['Zoom / mark / lower','Scroll / E / X'],['Sprint','Shift'],['Crouch','C'],['Jump, vault or climb a vehicle','Space'],['Interact / enter car','E'],
  ['Attack','Click / T'],['Chain strikes','Tap or hold T'],['Shove','Shift + click / Middle'],['Guard / focus','Right mouse / Y'],['Dodge while guarding','Direction + Space'],['Dodge','Double-tap direction'],['Hands / last item','X'],['Courier / Warden / Grouse','6 / 7 / 8'],['Kestrel / Falcon','9 / 0'],['Comet / Sword','− / ='],['Throw grenade','G'],['Change shoulder','V'],['Torch / headlights','F'],['Call out / horn','Q'],['Vehicle boot','O'],
  ['First person on / off','Tap right mouse / Y'],['Shoulder aim','Hold right mouse / Y'],['Reload','R'],['Use lure','4 / Shift G'],['Bandage','Shift + R / 3'],['Quick use','1 – 5'],['Vicinity and inventory','Tab / I'],['Craft / build','B'],['Journal','J'],
- ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Noclip / land','U'],['Fly up / down','Space / C'],['Fly fast / slow','Shift / Z'],['Flight speed','Scroll or + / −'],['Level flight','R'],['Return to takeoff','Home'],['Copy flight link','V'],['Toggle HUD','H'],['Show FPS','P'],['Accelerate / steer','W / A D in car'],['Brake then reverse','S in car'],['Handbrake / slide','Space in car'],['Creep','Hold Z in car'],['Driver / chase view','V in car'],['Hazard lights','G in car'],['High beams','Shift + F in car'],['Indicators',', / . in car'],['Look back','Hold C in car']
+ ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Noclip / land','U'],['Fly up / down','Space / C'],['Fly fast / slow','Shift / Z'],['Flight speed','Scroll or + / −'],['Level flight','R'],['Return to takeoff','Home'],['Copy flight link','V'],['Toggle HUD','H'],['Show FPS','P'],['Accelerate / steer','W / A D in car'],['Brake then reverse','S in car'],['Handbrake / slide','Space in car'],['Creep','Hold Z in car'],['Driver / chase view','V in car'],['Hazard lights','G in car'],['High beams','Shift + F in car'],['Indicators',', / . in car'],['Look back','Hold C in car'],['Hitch / unhitch','T at rest'],['Workshop','T at a pump'],['Hitch at pump','Shift + T']
 ]
 export function settingsContent(s){
   return row('Graphics',`<select data-option="quality" aria-label="Graphics">${['Performance','Balanced','High'].map((label,i)=>`<option value="${i}" ${i===s.quality?'selected':''}>${label}</option>`).join('')}</select>`)+
@@ -150,7 +150,7 @@ export function panel(app){
       const f=app.data,a=g.cache[f.id]
       title=f.name;tag='Search   /   '+g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg';size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
-      const storage=f.capacity?(car?'Boot':'Pack')+' · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
+      const storage=f.capacity?(car?'Boot':f.caravan?'Locker':'Pack')+' · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
       const action=(id,label,ico,amount)=>{
         if(id==='wrench')return g.bag.wrench&&amount<65?
           '<button class="button" data-do="service:wrench" '+(g.bag.scrap||a.scrap?'':'disabled')+'>'+icon('craft')+'<span>'+(g.bag.scrap||a.scrap?'Patch +'+Math.min(14,Math.ceil(65-amount))+'% · 1 scrap':'Needs 1 scrap')+'</span></button>':''
@@ -158,8 +158,11 @@ export function panel(app){
         const info=id==='service'?'Requires a repair kit':'Requires a fuel can'
         return `<button type="button" class="button" data-do="service:${id}" ${!enough||amount>=99.5?'disabled':''}>${icon(ico)}<span>${amount>=99.5?(id==='fuel'?'Tank full':'Good condition'):enough?label:info}</span></button>`
       }
+      if(f.caravan)tag='Touring  /  '+(f.attached?'Hitched':'Parked')+'   ·   Sleeps two'
       if(car)tag='Vehicle  /  '+Math.round(car.fuel)+'% fuel   ·   '+Math.round(car.hp)+'% condition'
-      body=(car?`<div class="vehicleService">${action('fuel','Refuel +44%','fuel',car.fuel)}${action('service','Repair +45%','craft',car.hp)}${action('wrench','','',car.hp)}</div>`:'')+
+      const camp=f.caravan?'<div class="vehicleService">'+button('camp:cook','Cook on stove','fire')+
+        button('camp:rest','Rest 4 h','camp')+button('camp:pin','Mark camp','map')+'</div>':''
+      body=camp+(car?`<div class="vehicleService">${action('fuel','Refuel +44%','fuel',car.fuel)}${action('service','Repair +45%','craft',car.hp)}${action('wrench','','',car.hp)}</div>`:'')+
         `<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}<div class="list">${displayBag(a,'take')}</div></section>
         ${f.storage?'<section><h3>Backpack · '+g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg</h3><div class="list">'+displayBag(g.bag,'stow')+'</div></section>':''}</div>`+
         (f.storage?'<p class="note">Select an item to move one between storage and your backpack.</p>':'')+

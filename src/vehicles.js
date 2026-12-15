@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {TouringFleet} from './caravan-view.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Coachwork,vehicleFit} from './coachwork.js'
 import {carDoors} from './boarding.js'
@@ -83,6 +84,7 @@ export class Fleet{
     this.bands=await Promise.all(names.map(n=>vehicleType(n,view)))
     this.m=new THREE.Matrix4()
     this.detail=new Coachwork(view)
+    this.touring=new TouringFleet(view)
     for(const m of [...this.bands.flat(),...this.detail.batches])m.traverse(o=>o.layers.enable(5))
     this.leaf=new THREE.Matrix4();this.hinge=new THREE.Matrix4()
     this.euler=new THREE.Euler()
@@ -150,6 +152,7 @@ export class Fleet{
       if(detailed)this.detail.add(g,v,m)
     }
     this.detail.flush()
+    this.touring.sync(g,shadows,shade,origin)
     for(const pair of this.bands)for(const b of pair){
       b.visible=b.count>0
       if(b.glass)b.glass.count=b.count

@@ -1,3 +1,4 @@
+import {linked,camperName} from './caravan.js'
 import {companies} from './companies.js'
 import {cars} from './car-models.js'
 import {esc,icon,button} from './icons.js'
@@ -39,8 +40,12 @@ export function garagePanel(app){
   if(!v)return header+'<div class="emptyBay">'+icon('car',56)+'<h3>Bay available</h3>'+
     '<p>Park between the pumps to refuel, make repairs or fit upgrades. On foot you can fill a can for the road.</p></div>'+
     can+'<div class="actions">'+close+'</div>'
-  const bay='<div class="bayPreview"><span>'+esc(cars[v.model%4].name)+'</span><small>Drag to rotate</small>'+
-    '<canvas id="bayCar" tabindex="0" aria-label="Vehicle preview. Drag or use left and right to rotate."></canvas></div>'
+  const tour=linked(g,v)
+  const rig=tour&&data.rig!==false
+  const label=rig?camperName(tour):cars[v.model%4].name
+  const swap=tour?'<button class="bayAngle" data-do="rigView">'+(rig?'Car only':'Show caravan')+'</button>':''
+  const bay='<div class="bayPreview"><span>'+esc(label)+'</span><small>Drag to rotate</small>'+
+    '<canvas id="bayCar" tabindex="0" aria-label="Vehicle preview. Drag or use left and right to rotate."></canvas>'+swap+'</div>'
   const info='<div class="bayReadout">'+gauge('Fuel',Math.round(v.fuel),'%')+gauge('Condition',Math.ceil(v.hp),'%')+
     gauge('Cargo',weight(boot).toFixed(1),' / '+luggageLimit(v)+' kg')+'</div>'
   return header+'<div class="bayColumns"><section>'+bay+info+paintJob(data,job,g,v)+'</section><section class="workOrder">'+
@@ -48,6 +53,7 @@ export function garagePanel(app){
     job('rack','Adds '+luggageGain(v)+' kg of storage','pack')+
     job('tyres',v.trail?'Recover speed on asphalt':'Extra grip on dirt and snow','car')+
     job('wash','Clear mud and packed snow','drop')+
+    job('tour','Two berths · stove · 124 kg','camp')+
     '<p class="note">Visit a shop to unlock its sign for your vehicles.</p>'+
     '</section></div><div class="bayFoot"><span>Parts come from the boot first, then your pack.</span>'+close+'</div>'
 }
