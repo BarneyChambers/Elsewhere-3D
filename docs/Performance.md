@@ -2,7 +2,7 @@
 
 ## Play test
 
-Open [the horde benchmark](http://127.0.0.1:4173/?benchmark=Ember-Field) in a fresh Chrome profile. Keep the game in the foreground, leave the camera alone, and use the same window size and graphics settings for each run. The game measures 20 seconds of play after a 2.6 second warmup. It suspends adaptive resolution, moves the camera along a fixed path and keeps 250 infected active. The benchmark reports the slowest 1% as the reciprocal of the mean duration of those frames.
+Open [the horde benchmark with capture disabled](http://127.0.0.1:4173/?benchmark=Ember-Field&capture=off) in a fresh Chrome profile. Keep the game in the foreground, leave the camera alone, and use the same window size and graphics settings for each run. The game measures 20 seconds of play after a 2.6 second warmup. It suspends adaptive resolution, moves the camera along a fixed path and keeps 250 infected active. The benchmark reports the slowest 1% as the reciprocal of the mean duration of those frames.
 
 These development runs used High at 1,920 × 900, a Ryzen 9 5950X and a GeForce RTX 3090 Ti with Chrome through ANGLE D3D11. Each started a fresh headless Chrome process with frame limiting and GPU vsync disabled. The single HTML file came from a local HTTP server. User settings, power limits, refresh rate and background work all affect the result.
 
@@ -25,6 +25,8 @@ We compared four runs each of `d975c28` and `660db7a` in alternating order. The 
 
 **The long frames got worse in this comparison.** Every later run had a higher 95th percentile than every earlier run. That held even when excluding the slowest later run, which averaged 91 FPS. Work that runs after the world opens is still a concern. Getting to play 2.5× sooner and speeding up individual operations does not establish a 5–10× speedup across either app.
 
+A separate uncapped trace showed that 131 of 135 long intervals followed graphics query latencies above 200 ms, while none followed GPU execution over 10 ms. In the display-synchronised trial, the 95th percentile was 10.1 ms at 100 Hz and graphics fences typically completed within 20 ms. The tests suggest a queue of unpresented frames contributed to stutter in the uncapped runs. A hard queue limit made the uncapped test less consistent, so the game keeps display-synchronised scheduling.
+
 ### Turning and taxiing
 
 Press **P** in play to see the longest frame in each sampling window. **Input → draw** measures the longest delay from the latest mouse movement used for a frame until the game submits that frame. Times exclude compositor and display latency. A dash or absent timing means the game had no new mouse movement to measure. Two consecutive slow windows can reduce adaptive resolution. A single unusual stall is capped at 50 ms only for the resolution decision. The display still reports the full stall.
@@ -32,6 +34,24 @@ Press **P** in play to see the longest frame in each sampling window. **Input �
 Recorded traces at Foz do Monte showed a 228 ms pause just after starting taxi assistance, even with world streaming stopped for the test. The game submitted the affected frame in about 3 ms. A trace caught a 217 ms browser graphics flush. With the HUD hidden the largest gap was 24 ms. A trial using a plain throttle fill in place of the clipped gradient reduced the largest gap across the run to 101 ms, with no repeat of the 200 ms pause as the gauge first filled. The car and plane now share the simpler gauge, which changes colour at high power and at the redline. This trial isolated one cause of stuttering. It did not measure end-to-end mouse latency or retest the final game on the player's display.
 
 The game checks for foreground focus and player activation before capturing the pointer. **Settings → Capture mouse** controls this for ordinary play. Use `?capture=off` before the hash for drag-only play. Automated browsers declaring WebDriver cannot request capture. The pointer tests use a simulated canvas entirely within Node.
+
+### Moving between sectors
+
+These are separate Node trials. They exclude the display, GPU work and browser storage. The time taken to generate a sector is also excluded. Each comparison measures a different part of the frame.
+
+| Sample | Before | After |
+| --- | ---: | ---: |
+| Receive and index a dense sector, median | 9.01 ms | 7.44 ms |
+| Receive and index a dense sector, 95th percentile | 14.28 ms | 11.26 ms |
+| Remove nine sectors at a diagonal crossing, median | 2.34 ms | 1.42 ms |
+| Build infected navigation through dense Halcyon, mean | 6.46 ms | 1.33 ms |
+| Simulate and stream during a flyover, mean | 1.89 ms | 0.74 ms |
+| Simulate and stream during a flyover, 95th percentile | 8.73 ms | 2.50 ms |
+| Walk through the same district, mean | 0.45 ms | 0.36 ms |
+
+The worker sends the four sides of ordinary furniture and parked cars as one buffer. The receiving code reconstructs shared corners at full precision. At a diagonal crossing, collision data for the remaining vehicles is rebuilt once. The comparison used 18 alternating pairs and checked the saved game, surviving walls and dynamic obstacles.
+
+In 20 paired simulation trials the player flew at 107 m/s over Halcyon with about 88 infected. The navigation grid now reuses stationary walls. Doors, fallen trees, loose objects, vehicles and edges that cross into other sectors still respond to changes in the world. Across 238 comparisons all 43,191,288 entries in the navigation buffers matched. Noclip bypasses the horde and showed no meaningful change.
 
 ### Timing individual changes
 

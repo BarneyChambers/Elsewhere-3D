@@ -23,8 +23,52 @@ import {dist,dist2,add,dir,sub,unit,normal,turn,heading,facing,dot,lerp,nearest,
 export const MAX_INFECTED=250
 const N=213, HALF=(N-1)/2, AREA=N*N, INF=65535
 const offsets=[1,-1,N,-N,N+1,N-1,-N+1,-N-1]
+
+// Exact distance to the segment is the final rule for both grids. Cull
+// against the destination before sampling the terrain under the start.
+function stamp(a,n,border,ox,oz,s,space){
+  const ax=s.a[0]-ox,bx=s.b[0]-ox,az=s.a[1]-oz,bz=s.b[1]-oz
+  const r=.545+s.r
+  const x0=Math.max(border,Math.ceil(Math.min(ax,bx)-r)),x1=Math.min(n-1-border,Math.floor(Math.max(ax,bx)+r))
+  const z0=Math.max(border,Math.ceil(Math.min(az,bz)-r)),z1=Math.min(n-1-border,Math.floor(Math.max(az,bz)+r))
+  if(x1<x0||z1<z0||space&&s.y>space.height(s.a)+1.86)return
+  const dx=bx-ax,dz=bz-az,len=dx*dx+dz*dz||1
+  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+    const t=clamp(((x-ax)*dx+(z-az)*dz)/len)
+    if((x-ax-t*dx)**2+(z-az-t*dz)**2<r*r)a[x+z*n]=1
+  }
+}
+
+// The shared field can cross a fence. The local controller still requires
+// physical clearance along the actual climbing route.
+function blocksRoute(s){
+  if(s.fence||s.h<.57)return false
+  return s.door||s.entity||s.shape||!(s.h<=1.215&&s.r<=.26)
+}
+
+// The flood grid and sector origins are integer metres. Rasterise stable,
+// wholly local blockers once. Edge geometry samples neighbouring sectors,
+// so it must follow live sector residency, as must doors and breakables.
+function localWalls(space,d){
+  const walls=new Uint8Array(SIZE*SIZE),live=[]
+  const x=d.origin[0]-SECTOR_HALF,z=d.origin[1]-SECTOR_HALF
+  for(const s of d.solids){
+    if(!blocksRoute(s))continue
+    const r=.545+s.r
+    if(s.door||s.tree||s.lamp||s.loose||s.span||s.snapped||
+      Math.min(s.a[0],s.b[0])-r<x||Math.min(s.a[1],s.b[1])-r<z||
+      Math.max(s.a[0],s.b[0])+r>=x+SIZE||Math.max(s.a[1],s.b[1])+r>=z+SIZE){
+      live.push(s)
+      continue
+    }
+    stamp(walls,SIZE,0,x,z,s,space)
+  }
+  return {walls,live,length:d.solids.length,cells:d.cells}
+}
+
 export class Flow{
   constructor(){
+    this.bases=new WeakMap()
     this.wall=new Uint8Array(AREA)
     this.water=new Uint8Array(AREA)
     this.cost=new Uint16Array(AREA)
@@ -44,37 +88,41 @@ export class Flow{
     const a=this.wall
     a.fill(0);this.water.fill(0);this.hasWater=false
     for(let i=0;i<N;i++)a[i]=a[(N-1)*N+i]=a[i*N]=a[i*N+N-1]=1
-    const stamp=s=>{
-      const ax=s.a[0]-this.ox,bx=s.b[0]-this.ox,az=s.a[1]-this.oz,bz=s.b[1]-this.oz
-      const r=.545+s.r
-      const x0=Math.max(1,Math.ceil(Math.min(ax,bx)-r)),x1=Math.min(N-2,Math.floor(Math.max(ax,bx)+r))
-      const z0=Math.max(1,Math.ceil(Math.min(az,bz)-r)),z1=Math.min(N-2,Math.floor(Math.max(az,bz)+r))
-      if(x1<x0||z1<z0)return
-      const dx=bx-ax,dz=bz-az,len=dx*dx+dz*dz||1
-      for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
-        const t=clamp(((x-ax)*dx+(z-az)*dz)/len)
-        if((x-ax-t*dx)**2+(z-az-t*dz)**2<r*r)a[x+z*N]=1
-      }
-    }
+    const pending=[]
     for(const d of space.sectors.values()){
       if(Math.abs(d.origin[0]-p[0])>223||Math.abs(d.origin[1]-p[1])>223)continue
-      if(d.shore){
+      const b=d.wallBounds
+      const overlap=!b||b[0]<this.ox+N&&b[1]<this.oz+N&&b[2]>this.ox&&b[3]>this.oz
+      if(!overlap&&!d.shore)continue
+      let base
+      // Standing on a vehicle omits its hull. Replay exact segments for
+      // that case and sparse sectors where a 16 KiB sheet buys little.
+      if(overlap&&!g.support&&d.solids.length>=SIZE){
+        base=this.bases.get(d.solids)
+        if(!base||base.cells!==d.cells||base.length!==d.solids.length){
+          base=localWalls(space,d)
+          this.bases.set(d.solids,base)
+        }
+      }
+      if(overlap)pending.push(base?.live||d.solids)
+      if(d.shore||base){
         const x=d.origin[0]-SECTOR_HALF-this.ox,z=d.origin[1]-SECTOR_HALF-this.oz
         const span=Math.min(x+SIZE,N-1)-Math.max(x,1)
         if(span>0)for(let j=Math.max(z,1);j<Math.min(z+SIZE,N-1);j++){
           const from=(j-z)*SIZE+Math.max(0,1-x),start=j*N+Math.max(1,x)
-          this.water.set(d.shore.subarray(from,from+span),start)
-          this.hasWater=true
+          if(base)a.set(base.walls.subarray(from,from+span),start)
+          if(d.shore){
+            this.water.set(d.shore.subarray(from,from+span),start)
+            this.hasWater=true
+          }
         }
       }
-      for(const s of d.solids){
-        if(s.snapped||s.door&&space.open.has(s.door)&&!space.blocked.has(s.door))continue
-        // The shared field can cross a fence. The local controller still
-        // requires physical clearance along the actual climbing route.
-        if(s.fence||s.entity&&s.entity===g.support||s.h<.57||s.y>space.height(s.a)+1.86)continue
-        if(!s.door&&!s.entity&&!s.shape&&s.h<=1.215&&s.r<=.26)continue
-        stamp(s)
-      }
+    }
+    // Paint after the row copies. Edge segments may cross into any sheet.
+    for(const list of pending)for(const s of list){
+      if(!blocksRoute(s)||s.snapped||s.entity&&s.entity===g.support)continue
+      if(s.door&&space.open.has(s.door)&&!space.blocked.has(s.door))continue
+      stamp(a,N,1,this.ox,this.oz,s,space)
     }
     // Deliberately leave an open doorway a traversable cell even at oblique angles.
     for(const d of space.nearby(p,'doors',146)){
@@ -84,7 +132,7 @@ export class Flow{
         if(k>0)a[k]=0
       }
     }
-    for(const s of space.dynamic)if(s.entity!==g.driving&&s.entity!==g.support&&s.h>.51&&s.y<space.height(s.a)+2.04)stamp(s)
+    for(const s of space.dynamic)if(s.entity!==g.driving&&s.entity!==g.support&&s.h>.51&&s.y<space.height(s.a)+2.04)stamp(a,N,1,this.ox,this.oz,s)
     if(this.hasWater)for(let i=0;i<AREA;i++)a[i]|=this.water[i]
     this.version=g.navVersion;this.support=g.support;this.target=-1
   }

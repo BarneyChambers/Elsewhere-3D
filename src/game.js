@@ -172,7 +172,7 @@ export class Game extends Survival{
     }
     if(this.ready&&!this.flight)this.horde.seedArea(d)
   }
-  unload(key){
+  unload(key,rebuild=true){
     this.horde.groups.delete(this.space.sectors.get(key)?.cluster?.id)
     this.space.remove(key)
     unloadAircraft(this,key)
@@ -181,7 +181,7 @@ export class Game extends Survival{
     for(const prop of this.tossing)if(prop.fall.owner===key)this.tossing.delete(prop)
     for(const [id,t] of Object.entries(this.caravans))if(t.generated&&!t.modified&&!this.vehicles[t.puller]?.modified&&tileAt(t.p)===key&&t.puller!==this.driving)delete this.caravans[id]
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified&&id!==this.driving&&tileAt(v.p)===key)delete this.vehicles[id]
-    this.reindex()
+    if(rebuild)this.reindex()
   }
   reindex(changed=true){
     const list=this.structures.filter(b=>b.w&&b.h>.33&&this.space.get(b.p))

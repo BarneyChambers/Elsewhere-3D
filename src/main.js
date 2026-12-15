@@ -29,7 +29,7 @@ import {countersNearby,exchange} from './trade.js'
 import {Photo} from './photo.js'
 import {View} from './renderer.js'
 import {Generator} from './files.js'
-import {loadRing,nextSector,sectorWorkers} from './sector-stream.js'
+import {loadRing,nextSector,pruneSectors,sectorWorkers} from './sector-stream.js'
 import {Game,gameFormat} from './game.js'
 import {Atlas} from './map.js'
 import {panel} from './panels.js'
@@ -276,9 +276,7 @@ class App{
     else if(this.survey)this.endSurvey()
     if(this.busy)return
     const i=tile(g.p[0]),j=tile(g.p[1]),radius=2
-    for(const [k,d] of g.space.sectors)if(Math.abs(d.origin[0]/SIZE-i)>radius||Math.abs(d.origin[1]/SIZE-j)>radius){
-      this.view.removeTile(k);g.unload(k)
-    }
+    pruneSectors(g,this.view,i,j,radius)
     const pair=nextSector(g,i,j,radius)
     const world=this.world,space=g.space
     if(!pair){

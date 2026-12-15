@@ -1,10 +1,48 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {setImmediate as turn} from 'node:timers/promises'
-import {nextSector,loadRing,sectorWorkers} from '../src/sector-stream.js'
+import {nextSector,loadRing,pruneSectors,sectorWorkers} from '../src/sector-stream.js'
+import {flat,world} from './fixture.mjs'
 import {add,dist2,random,SIZE,tile,tileKey} from '../src/geo.js'
 
 const tiles=Array.from({length:9},(_,i)=>[i,-14])
+
+test('one diagonal crossing retires nine sectors and rebuilds dynamic obstacles only once',()=>{
+  const g=world({mode:'explore'}),removed=[]
+  const view={removeTile:k=>removed.push(k)}
+  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+    if(!i&&!j)continue
+    const d=flat(i,j)
+    d.vehicles.push({id:d.key,p:d.origin,yaw:0,model:0,y:0})
+    g.integrate(d)
+  }
+  const v=g.navVersion
+  g.vehicles['-2:-2'].modified=true
+  pruneSectors(g,view,0,0,2)
+  assert.equal(g.navVersion,v)
+  pruneSectors(g,view,1,1,2)
+  assert.equal(g.navVersion,v+1)
+  assert.equal(new Set(removed).size,9)
+  assert.equal(g.space.sectors.size,16)
+  assert.equal(Object.keys(g.vehicles).length,16)
+  assert.ok(g.vehicles['-2:-2'])
+  assert.equal(g.space.dynamic.length,60)
+  for(const s of g.space.dynamic)assert.ok(g.space.sectors.has(s.entity))
+})
+
+test('unloading one side of a cell preserves the other side in order and invalidates cached bounds',()=>{
+  const wall=x=>({a:[x,2],b:[x,3],y:0,h:2,r:.09})
+  const a=wall(64),b=wall(64.03),c=wall(64.07)
+  const g=world({},flat(0,0,[a]))
+  g.integrate(flat(1,0,[b,c]))
+  const shared=[...g.space.cells.values()].find(cell=>cell.includes(a)&&cell.includes(b))
+  shared.boxes=new Float64Array(12)
+  g.unload('0:0')
+  assert.deepEqual([...shared],[b,c])
+  assert.equal(shared.boxes,null)
+  g.unload('1:0')
+  assert.equal(g.space.cells.size,0)
+})
 
 test('sector priority keeps stable ties and looks ahead in flight, on roads and aboard the shuttle',()=>{
   const rng=random(942)
