@@ -179,7 +179,7 @@ export class Space{
       const list=this.cells.get(key(i,j))
       if(list)for(let k=0;k<list.length;k++){
         const s=list[k]
-        if(s.pass===id||s.door&&this.open.has(s.door)&&!this.blocked.has(s.door))continue
+        if(s.pass===id||s.snapped||s.door&&this.open.has(s.door)&&!this.blocked.has(s.door))continue
         s.pass=id
         if(fn(s))return true
       }

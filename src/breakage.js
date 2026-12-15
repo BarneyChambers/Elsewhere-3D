@@ -1,0 +1,66 @@
+import {add,clamp,hash,normal,sub,unit} from './geo.js'
+import {weight} from './items.js'
+
+// Approximate work needed to tear one garden span free, in joules.
+// For a corner hit only the effective mass at the contact resists rotation.
+const work={hedge:3380,picket:5760,rail:9470}
+const point=p=>Math.round(p[0]*32).toString(36)+','+Math.round(p[1]*32).toString(36)
+function key(d,s){
+  return d.key+'/'+point(s.a)+'/'+point(s.b)
+}
+function open(d,s,id,code,at,car=null){
+  s.snapped=true
+  const theta=(code&255)*Math.PI/128
+  const entry={s,seed:hash(id),at,car,axis:unit(sub(s.b,s.a)),speed:(code>>8)*.25,out:[Math.cos(theta),Math.sin(theta)]}
+  d.breakage??=[]
+  d.breakage.push(entry)
+}
+
+// The tile and the endpoints survive unloading, detail changes and save
+// imports. No handle to the old sector or the departing car is retained.
+export function restoreBreaks(g,d){
+  if(d.breakage){delete d.breakage;for(const s of d.solids)delete s.snapped}
+  if(!g.breaks.size)return
+  for(const s of d.solids){
+    if(!s.span)continue
+    const id=key(d,s),code=g.breaks.get(id)
+    if(Number.isSafeInteger(code)&&code>=0&&code<=65535)open(d,s,id,code,-Infinity)
+  }
+}
+
+export function breakThrough(g,v,tune,c,speed,wx,wz){
+  const s=c.span,d=g.space.sectors.get(s.owner)
+  if(speed<=1.2||!d||s.snapped)return 0
+  const kind=s.span[0],green=kind==='hedge',driver=g.driving===v.id
+  const kg=tune.kg*(v.wreck?1.26:1)+(v.rack?24:0)+(driver?g.load:0)+weight(g.cache['boot/'+v.id]||{})
+  const inverse=1+c.arm*c.arm/tune.inertia
+  const cost=2*work[kind]*inverse/kg
+  if(speed*speed<cost)return 0
+  const id=key(d,s)
+  const code=(Math.round(Math.atan2(-wz,-wx)*128/Math.PI)&255)+(Math.round(Math.min(speed,60)*4)<<8)
+  open(d,s,id,code,g.time,v.id)
+  g.breaks.set(id,code)
+  g.navVersion++
+
+  // Withdraw fracture work and some momentum carried away by the debris.
+  // Don't project the chassis out of an obstacle that no longer exists.
+  const impulse=(speed-Math.sqrt(speed*speed-cost)*(.979-(green?.009:0)))/inverse
+  v.v+=impulse*c.nx
+  v.lateral+=impulse*c.nz
+  v.spin=clamp(v.spin+impulse*c.arm/tune.inertia,-2.86,2.86)
+  const hit=clamp(.087+impulse*.041+speed*.004,.1,.43)*(green?.61:1)
+  const p=add(add(v.p,v.u,c.x),normal(v.u),c.z)
+  const loss=hit*(kind==='rail'?9.6:green?3.4:6.8)*(1+speed*speed/625)
+  g.sound(green?'brush':'snapFence',p,.68+hit)
+  g.sound(green?'suspension':'splinter',p,.53+hit)
+  g.horde.hear(p,(green?16:39)+49*hit,1.1)
+  if(driver){
+    v.heaveSpeed=(v.heaveSpeed||0)-hit*.33
+    v.pitchRate=(v.pitchRate||0)+hit*c.nx
+    v.rollRate=(v.rollRate||0)-hit*c.nz
+    g.jolt={time:g.time,id:v.id,intensity:hit}
+    g.damageCar(loss)
+    if(!v.hp)g.message('Vehicle disabled · use a repair kit',4.1)
+  }else if(!v.wreck)v.hp=Math.max(0,v.hp-loss)
+  return hit*(green?.14:.35)
+}

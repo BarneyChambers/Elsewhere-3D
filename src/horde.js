@@ -62,7 +62,7 @@ export class Flow{
         }
       }
       for(const s of d.solids){
-        if(s.door&&space.open.has(s.door)&&!space.blocked.has(s.door))continue
+        if(s.snapped||s.door&&space.open.has(s.door)&&!space.blocked.has(s.door))continue
         // The shared field can cross a fence. The local controller still
         // requires physical clearance along the actual climbing route.
         if(s.fence||s.entity&&s.entity===g.support||s.h<.57||s.y>space.height(s.a)+1.86)continue

@@ -88,9 +88,18 @@ export function boundary(tile,plan,start,end,style,gate=false){
       connected=false
       continue
     }
-    if(!connected)pier(tile,a,u,style,y,gate&&!i)
+    // Keep the gatepost and letterbox standing, even if the first span goes.
+    const post=gate&&!i
+    if(post)pier(tile,a,u,style,y,true)
+    const first=tile.base.indices.length,detail=tile.near.indices.length
+    if(!connected&&!post)pier(tile,a,u,style,y,false)
     section(tile,a,b,y,z,style,u,v,r)
     pier(tile,b,u,style,z,false)
+    if(['rail','picket','hedge'].includes(style.kind)){
+      // Index runs in the two existing batches, with no extra draw per panel.
+      const s=tile.solids.at(-1)
+      s.span=[style.kind,style.color,first,tile.base.indices.length-first,detail,tile.near.indices.length-detail]
+    }
     connected=true
     if(gate&&i===0){
       if(style.kind==='hedge'&&r()<.66)bush(tile,a,r,.94)

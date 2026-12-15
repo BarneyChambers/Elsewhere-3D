@@ -6,6 +6,7 @@ import {carPair,exchange} from './car-pair.js'
 import {indicate} from './vehicle-electrics.js'
 import {add,sub,dot,normal,clamp,dist2,facing} from './geo.js'
 
+import {breakThrough} from './breakage.js'
 import {bodyContact} from './body-contact.js'
 export {bodyContact}
 
@@ -66,6 +67,11 @@ function resolve(g,v,c,tune){
   const {nx,nz,arm}=c
   const close=-(v.v*nx+v.lateral*nz+v.spin*arm)
   const wx=nx*v.u[0]-nz*v.u[1],wz=nx*v.u[1]+nz*v.u[0]
+  const damage=c.span&&breakThrough(g,v,tune,c,close,wx,wz)
+  if(damage){
+    dent(v,c.x,c.z,damage)
+    return
+  }
   v.p[0]+=wx*(c.depth+.001)
   v.p[1]+=wz*(c.depth+.001)
   const result=exchange(g,v,tune,c,close,v.v*nz-v.lateral*nx)
@@ -93,7 +99,7 @@ export function moveCar(g,v,u,p,tune){
       if(v.rolling&&g.driving&&s.entity===g.driving)return
       const deck=s.entity&&space.decks.get(s.entity)
       const c=deck?carPair(v,deck,tune):bodyContact(v.p,u,s,2.164,v.tumble?.width||tune.halfWidth)
-      if(c)c.height=s.fence||s.y+s.h-y
+      if(c){c.height=s.fence||s.y+s.h-y;if(s.span)c.span=s}
       if(c&&(!best||c.depth>best.depth))best=c
     })
     if(!best)break

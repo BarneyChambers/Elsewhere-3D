@@ -27,6 +27,7 @@ import {openAmount} from './interaction.js'
 import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
 import {RoadEffects} from './road-effects.js'
+import {RoadDebris,syncBreaks} from './road-debris.js'
 import {Splinters,syncGlass} from './glazing.js'
 import {Plumes,blastKick} from './plumes.js'
 import {Gear} from './gear.js'
@@ -198,6 +199,7 @@ export class View {
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
     this.start=performance.now();this.particles=this.makeWeather();this.traces=new Traces(this)
     this.roadEffects=new RoadEffects(this)
+    this.debris=new RoadDebris(this)
     this.halos=new LampHalos(this.uniforms)
     this.scene.add(this.halos)
     this.resize()
@@ -482,6 +484,7 @@ export class View {
       t.near.visible=d2<[48**2,76**2,108**2][q]
       if(!t.group.visible)continue
       syncGlass(t,g)
+      syncBreaks(t)
       if(d2<35**2)lights.push(...d.lights)
       const px=p[0]-d.origin[0],pz=p[1]-d.origin[1]
       const patch=patchBounds(px,pz,q,u.powder.value)
@@ -528,6 +531,7 @@ export class View {
     this.crowd.sync(this,g)
     this.wildlife.sync(this,g,n)
     this.splinters.sync(g,origin,u.day.value)
+    this.debris.sync(g,origin)
     keep.clear()
     for(const o of g.renderObjects()){
       if(dist2(o.p,p)>230**2&&o.type!=='tower')continue
@@ -595,7 +599,8 @@ export class View {
     const towing=trailer?.amount||0
     const pace=ride?clamp(g.speed/39):0
     const movingCamera=ride&&this.settings.motion
-    const impact=ride&&g.carImpact?.id===ride.id?g.carImpact:null
+    const strike=g.jolt&&g.jolt.time>(g.carImpact?.time??-1)?g.jolt:g.carImpact
+    const impact=ride&&strike?.id===ride.id?strike:null
     const age=impact?g.time-impact.time:10
     const kick=movingCamera&&age<.54?impact.intensity*Math.exp(-8.43*age)*Math.sin(age*44):0
     let h=g.camYaw+(response?.yaw||0)

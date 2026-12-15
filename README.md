@@ -188,6 +188,10 @@ These are rounded peaks on a 1.45 km run on Green Road with the automatic gearbo
 
 A parking tap leaves another car in place. Hit it harder and the bumper overlap, cargo weight and mass of each vehicle determine how far they slide or spin. Displaced wrecks can hit other cars and infected. Their boot contents and climbable roofs follow their new position, even after leaving town or reloading. Up to eight unoccupied vehicles can slide at once. A hard sideways impact can tip the car onto its side or roof. The live roll simulation applies to the driven vehicle without a caravan. Parked cars and trailers stay upright. Body panels deform but remain attached.
 
+At low speed a garden fence can stop you. Hit a timber rail, a picket fence or a hedge hard enough and individual sections give way. An impact costs momentum and condition, and can draw the infected. You and anyone following you can use the new opening. Save and return to find it in the same place. Masonry, iron and roadside guardrails stay solid.
+
+![Finch Rally through a garden fence on Meadow Way](docs/screens/fence.jpg)
+
 ![A van resting on its roof on Briar Pass](docs/screens/rollover.jpg)
 
 Wait for the car to settle. Press **R** to right it or **E** to climb out. Stand beside an overturned car and press **E** to put it back on its wheels. Damage, fuel and cargo carry through recovery. Use **Shift + R** for first aid in an overturned car. The camera stays in chase view during a rollover, even if you were driving from inside.

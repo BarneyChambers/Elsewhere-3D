@@ -39,6 +39,7 @@ import {Survival} from './survival.js'
 import {Horde,MAX_INFECTED,infected} from './horde.js'
 import {findShelter} from './siege.js'
 import {driveStep,roadSpeed} from './chassis.js'
+import {restoreBreaks} from './breakage.js'
 import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
@@ -68,6 +69,7 @@ export class Game extends Survival{
     this.deathTime=0
     this.shopVisits={}
     this.brokenPanes=saved?.brokenPanes||{}
+    this.breaks=new Map(Object.entries(saved?.breaks||{}))
     this.glassVersion=Object.keys(this.brokenPanes).length
     this.effects=new Effects(saved?.flying)
     this.shards=[]
@@ -114,6 +116,7 @@ export class Game extends Survival{
   }
   integrate(d){
     suppressWrecks(d,this.wreckage)
+    restoreBreaks(this,d)
     this.space.add(d)
     // Align existing saves with regenerated geometry, including parked cars.
     if(this.mission&&tileAt(this.mission.tower)===d.key)this.mission.y=this.space.height(this.mission.tower)
@@ -233,6 +236,7 @@ export class Game extends Survival{
     state.loaded={...this.loaded}
     if(this.kitRevision)state.kitRevision=this.kitRevision
     if(this.glassVersion)state.brokenPanes={...this.brokenPanes}
+    if(this.breaks.size)state.breaks=Object.fromEntries(this.breaks)
     if(this.effects.flying.length)state.flying=this.effects.snapshot()
     const home=this.space.room(this.p)
     if(!this.flight&&home?.stairs)state.floor={id:home.id,above:this.y-home.y}
