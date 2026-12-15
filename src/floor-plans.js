@@ -177,6 +177,45 @@ function geometry(room,e,place,sizes){
   return {r,front,into,x,z,width,depth,pos,hand,target,wall,island,separate}
 }
 
+const vanity=[.49,.33,1.78]
+const washSpace=new Set(['washroom','bathroom','washbasin','cloakroom'])
+
+// A full toilet and basin sometimes miss the last strip of solid wall
+// beside a staircase. Only search for a narrow hand basin in those homes.
+// The normal placement checks keep the entrance, stairs and cupboard
+// approaches clear. Avoid windows so the mirror always has a backing.
+export function finishWashSpace(room,place,resident){
+  const items=room.fittings
+  if(items.some(f=>washSpace.has(f.type)))return
+  const [w,d]=vanity,margin=w*.5+.148
+  const fit=()=>{
+    for(const wall of room.walls){
+      const span=wall.len-2*margin
+      if(span<0)continue
+      const start=add(wall.a,wall.inward,d*.5+.109)
+      const axis=[wall.inward[1],-wall.inward[0]],n=Math.max(1,Math.ceil(span/.08))
+      for(let i=0;i<=n;i++){
+        const x=margin+span*i/n
+        if(wall.holes.some(h=>Math.abs(h.x-x)<(w+h.w)*.5+.024))continue
+        const p=add(start,wall.u,x)
+        if(resident?.room===room.id&&dist2(resident.p,p)<.84**2)continue
+        const piece=place('washbasin',p,axis,vanity)
+        if(piece){piece.compact=true;return true}
+      }
+    }
+    return false
+  }
+  if(fit())return
+  // If necessary, replace a floor lamp with a light over the mirror.
+  // Keep every other item's original position and dressing index.
+  for(let i=0;i<items.length;i++){
+    if(items[i].type!=='lamp')continue
+    const [lamp]=items.splice(i,1)
+    if(fit()){items.splice(i,0,items.pop());return}
+    items.splice(i,0,lamp)
+  }
+}
+
 export function arrangeHome(room,e,plan,area,place,sizes){
   const {r,front,into,wall,island,separate}=geometry(room,e,place,sizes)
   const {name,cook,wash,living}=plan

@@ -4,7 +4,7 @@ import {livingSpace,inBay} from './garage-space.js'
 import {arrangeHall,hallPiece,hallSizes} from './halls.js'
 import {interiorStyle,hangPictures,furnishingHeight} from './interior-art.js'
 import {insideFloor,walkingGrid,openRoutes,needsApproach,servicePiece} from './floor-space.js'
-import {planFor,arrangeHome,arrangeWorkplace,clearApproach,planSizes,upstairsUse} from './floor-plans.js'
+import {planFor,arrangeHome,arrangeWorkplace,clearApproach,finishWashSpace,planSizes,upstairsUse} from './floor-plans.js'
 import {expandBathrooms,bathroomParts,drawFitting,bathFloor} from './interior-fixtures.js'
 import {identity} from './local-stock.js'
 import {household} from './outbreak.js'
@@ -66,8 +66,8 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
   const clear=[door,add(door,e.out,-1.25),add(door,e.out,-2.48)]
   if(areaM>=70||room.hall)clear.push(room.center)
   if(bay)clear.push(add(add(bay.door,bay.out,-1.52),bay.u,-Math.sign(bay.offset)*(bay.width*.5+.41)))
-  const place=(type,p,u)=>{
-    const [w,d,h]=sizes[type]
+  const place=(type,p,u,dimensions)=>{
+    const [w,d,h]=dimensions||sizes[type]
     if(!shapeOK(p,u,w+.13,d+.14))return false
     const v=normal(u),local=q=>[Math.abs(dot(u,sub(q,p))),Math.abs(dot(v,sub(q,p)))]
     // Reserve the threshold and a clear approach. Small flats can turn
@@ -130,6 +130,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
 
     openRoutes(room,grid,shelf)
     if(plan.home&&!room.level&&tile.spawns)household(tile,room,grid,e.out)
+    if(plan.home)finishWashSpace(room,place,tile.spawns?.at(-1))
     expandBathrooms(room)
     room.lamps=room.lamps.filter(p=>shapeOK(p,room.u,2.72,.76))
   }
