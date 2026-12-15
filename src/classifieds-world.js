@@ -1,5 +1,6 @@
 import {dist2,HALF,SIZE,tile,tileKey,tileAt,centerBox,pad,hits,water} from './geo.js'
 import {bookRadius} from './shopbook.js'
+import {streetFeatures} from './street-lots.js'
 import {parkedOn} from './streets.js'
 import {assignFleet} from './delivery.js'
 
@@ -10,7 +11,7 @@ import {assignFleet} from './delivery.js'
 export function lookUpCars(world,p){
   const records=new Map(),ads=[]
   const bounds=centerBox(p,bookRadius+SIZE+48)
-  const tiles=world.query(bounds,19)
+  const tiles=streetFeatures(world,bounds)
   for(const f of tiles){
     const t=f.tags
     const line=f.kind==='line',rail=line&&t.railway==='rail'&&!t.tunnel

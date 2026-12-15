@@ -1,0 +1,175 @@
+import {add,area,bounds,centroid,contains,dist2,dot,hits,intersection,lerp,nearest,normal,pad,segDist2,street,sub,unit,vergeWalk,width} from './geo.js'
+
+// The atlas reserves 2 m from the centre of some local links. A two-lane
+// road here can be 7.1 m across before its pavement. Fit the actual road
+// surface once per region, before choosing tile ownership or building rooms.
+function corridors(fs,box){
+  // Clamp the grid to the sampled region. A diagonal intercity segment
+  // can extend kilometres beyond either end of this query.
+  const step=40,cols=Math.ceil((box[2]-box[0])/step)+1,rows=Math.ceil((box[3]-box[1])/step)+1
+  const cells=[]
+  const xOf=x=>Math.max(0,Math.min(cols-1,Math.floor((x-box[0])/step)))
+  const yOf=y=>Math.max(0,Math.min(rows-1,Math.floor((y-box[1])/step)))
+  function each(b,fn){
+    const x0=xOf(b[0]),x1=xOf(b[2]),y0=yOf(b[1]),y1=yOf(b[3])
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(fn(x+cols*y))return true
+    return false
+  }
+  function insert(f,i,a,b,r){
+    const buffer=pad(bounds([a,b]),r)
+    if(!hits(buffer,box))return
+    const [nx,ny]=normal(unit(sub(b,a)))
+    const road={id:f.id,i,a,b,r,buffer,nx,ny}
+    each(buffer,k=>{(cells[k]??=[]).push(road)})
+  }
+  for(const f of fs){
+    const t=f.tags
+    // A private driveway terminates on the facade.
+    if(!t.highway||t.tunnel||t.service==='driveway')continue
+    if(f.kind==='line'&&(street(t)||t.highway==='track')){
+      const r=width(t)/2+(vergeWalk(t)?2.1:.5)
+      for(let i=1;i<f.p.length;i++)insert(f,i,f.p[i-1],f.p[i],r)
+    }else if(f.kind==='point'&&t.highway==='turning_circle'){
+      insert(f,0,f.p[0],f.p[0],(+t.diameter/2||7.5)+.5)
+    }
+  }
+  if(!cells.length)return
+  return f=>{
+    if(!each(f.box,k=>cells[k]?.some(road=>touches(f,road))))return
+    const near=new Set()
+    each(f.box,k=>{if(cells[k])for(const road of cells[k])if(hits(f.box,road.buffer))near.add(road)})
+    return [...near]
+  }
+}
+
+// Test edges in both directions, including a road ending or bending in
+// the middle of a long wall, even when every corner is clear.
+function touches(f,{a,b,r,buffer,nx,ny}){
+  const box=f.box
+  if(!hits(box,buffer))return false
+  // Reject long diagonal links by projecting the extent onto the road normal.
+  if(nx*(box[nx>0?0:2]-a[0])+ny*(box[ny>0?1:3]-a[1])>r||
+      nx*(box[nx>0?2:0]-a[0])+ny*(box[ny>0?3:1]-a[1])< -r)return false
+  const ps=f.p,limit=r*r
+  // Narrow this to the actual footprint before testing the rounded ends.
+  let left=true,right=true
+  for(const p of ps){
+    const d=(p[0]-a[0])*nx+(p[1]-a[1])*ny
+    if(d<r)left=false
+    if(d> -r)right=false
+  }
+  if(left||right)return false
+  if(nearWall(ps,a,b,limit))return true
+  if(!contains(a,ps)&&!contains(b,ps))return false
+  // A service lane entirely within an open courtyard is already clear.
+  return !f.holes?.some(h=>contains(a,h)&&contains(b,h)&&!nearWall(h,a,b,limit))
+}
+function nearWall(ps,a,b,limit){
+  for(let i=0,j=ps.length-1;i<ps.length;j=i++){
+    const u=ps[j],v=ps[i]
+    if(segDist2(u,a,b)<limit||segDist2(a,u,v)<limit||segDist2(b,u,v)<limit||intersection(u,v,a,b))return true
+  }
+  return false
+}
+function fit(ps,{a,b,r}){
+  let direction,d=Infinity,longest=0,axis
+  function check(p,q){
+    const gap=dist2(p,q)
+    if(gap<d){d=gap;direction=sub(p,q)}
+  }
+  for(let i=0,j=ps.length-1;i<ps.length;j=i++){
+    const u=ps[j],v=ps[i],length=dist2(u,v)
+    if(length>longest){longest=length;axis=unit(sub(u,v))}
+    check(u,nearest(u,a,b))
+    check(nearest(a,u,v),a)
+    check(nearest(b,u,v),b)
+  }
+  if(!axis)return
+  const centre=centroid(ps),away=sub(centre,nearest(centre,a,b))
+  if(d<=1e-8)direction=dot(away,away)>1e-8?away:a===b?axis:normal(sub(b,a))
+  const n=unit(direction)
+  if(dot(n,away)<0){n[0]*=-1;n[1]*=-1}
+  const limit=Math.max(dot(n,a),dot(n,b))+r+.02
+  // Contract perpendicular to an existing wall and keep the opposite wall
+  // fixed. This preserves roof axes, holes, notches and the doorway edge.
+  let best=1,move
+  for(const u of [axis,normal(axis)]){
+    if(dot(n,u)<0){u[0]*=-1;u[1]*=-1}
+    const far=Math.max(...ps.map(p=>dot(u,p))),factor=dot(n,u)
+    if(factor<1e-7)continue
+    let k=0
+    for(const p of ps){
+      const lack=limit-dot(p,n)
+      if(lack>0)k=Math.max(k,lack/Math.max(1e-8,(far-dot(u,p))*factor))
+    }
+    if(k<best){best=k;move=p=>add(p,u,k*(far-dot(u,p)))}
+  }
+  if(best<.5)return move
+  // At a sharp corner both wall directions can be constrained. Retain a
+  // similar shape about the furthest corner if that saves more floor area.
+  const far=ps.reduce((q,p)=>dot(n,p)>dot(n,q)?p:q)
+  const hi=dot(n,far),lo=Math.min(...ps.map(p=>dot(n,p)))
+  const k=(hi-limit)/(hi-lo)
+  return k>0&&k*k>1-best?p=>lerp(far,p,k):move
+}
+function refit(f,near){
+  const steps=[]
+  let p=f.p,box=f.box,holes=f.holes
+  // Correcting an angled street can expose a second wall to an adjacent
+  // aisle. Recheck both clearances before accepting the finished footprint.
+  for(let pass=0;pass<4;pass++){
+    const before=steps.length
+    for(const road of near){
+      if(!touches({p,box,holes},road))continue
+      const step=fit(p,road)
+      if(!step)return
+      steps.push(step)
+      p=p.map(step);box=bounds(p)
+      if(holes)holes=holes.map(ring=>ring.map(step))
+    }
+    if(steps.length===before)break
+  }
+  const move=q=>steps.reduce((p,step)=>step(p),q)
+  const updated={...f,p,box}
+  if(holes)updated.holes=holes
+  // A plot entirely consumed by the roadway cannot host a physical shell.
+  if(Math.abs(area(p))<1||near.some(road=>touches(updated,road)))return
+  return {updated,move}
+}
+
+export function streetFeatures(world,box,zoom=19){
+  const fs=world.query(box,zoom),conflicts=corridors(fs,box)
+  if(!conflicts)return fs
+  const lots=new Map()
+  for(const f of fs){
+    if(!f.tags.building||f.kind!=='area'||f.p.length<3)continue
+    const lot=f.box?f:{...f,box:bounds(f.p)}
+    const near=conflicts(lot)
+    if(!near)continue
+    near.sort((a,b)=>a.id===b.id?a.i-b.i:a.id<b.id?-1:1)
+    lots.set(f.id,refit(lot,near))
+  }
+  if(!lots.size)return fs
+  // The generator caches these records. Copy only the fitted buildings,
+  // door and business pins, and the building end of each private approach.
+  const out=[]
+  for(const f of fs){
+    if(lots.has(f.id)){
+      const lot=lots.get(f.id)
+      if(lot)out.push(lot.updated)
+      continue
+    }
+    const t=f.tags
+    const attached=f.kind==='point'&&(t.entrance||t.shop||t.amenity||t.tourism||t.office||f.id.endsWith('/business'))||
+      f.kind==='line'&&(f.id.endsWith('/access')||f.id.endsWith('/drive'))
+    if(!attached){out.push(f);continue}
+    const split=f.id.lastIndexOf('/'),id=f.id.slice(0,split)
+    if(split<0||!lots.has(id)){out.push(f);continue}
+    const lot=lots.get(id)
+    if(!lot)continue
+    const p=f.p.slice()
+    p[p.length-1]=lot.move(p.at(-1))
+    out.push({...f,p,box:bounds(p)})
+  }
+  return out
+}

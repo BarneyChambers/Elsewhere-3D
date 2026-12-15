@@ -11,6 +11,7 @@ import {airportBuilding} from './airfield-buildings.js'
 import {Relief} from './relief.js'
 import {freightYards} from './freight-yard.js'
 import {assignFleet} from './delivery.js'
+import {streetFeatures} from './street-lots.js'
 import {building} from './buildings.js'
 import {paint} from './ground.js'
 import {groundCover} from './ground-cover.js'
@@ -201,7 +202,7 @@ export class Land {
     if(!this.regions.has(key)){
       if(this.regions.size>=9)this.regions.delete(this.regions.keys().next().value)
       const bounds=centerBox([a*3*SIZE,b*3*SIZE],SIZE*1.5+56+bankReach)
-      const fs=this.w.query(bounds,19)
+      const fs=streetFeatures(this.w,bounds)
       this.regions.set(key,{fs,profiles:waterProfiles(this.relief,fs)})
     }
     return new Sector(this.w,this.relief,i,j,this.regions.get(key)).build(detail)

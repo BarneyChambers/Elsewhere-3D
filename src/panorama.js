@@ -6,6 +6,7 @@ import {architecture,massing} from './regions.js'
 import {airfields,fieldHeight} from './airfield-grade.js'
 import {fieldPlan} from './airfield-plan.js'
 import {airportSkyline} from './airfield-skyline.js'
+import {streetFeatures} from './street-lots.js'
 import {cityRoof,distantRoof} from './city-roofs.js'
 import {halfSpan,canopy,addCrowns,survey} from './aerial.js'
 import {centerBox,hash,dist2,centroid,clamp,mix,scale} from './geo.js'
@@ -65,7 +66,7 @@ export function panorama(land,origin,res=0,moved){
   const pos=[],colour=[],indices=[]
   const [x0,z0]=origin,r=land.relief
   const cache=land.horizonSamples??=new Map()
-  const fs=land.w.query(centerBox(origin,res?halfSpan:1190),res?16:14)
+  const fs=streetFeatures(land.w,centerBox(origin,res?halfSpan:1190),res?16:14)
   const profiles=waterProfiles(r,fs),fields=airfields(fs)
   const xs=shorelineAxis(profiles,x0,0,res),zs=shorelineAxis(profiles,z0,1,res),stride=xs.row.length
   const coarse=new Array(size*size)

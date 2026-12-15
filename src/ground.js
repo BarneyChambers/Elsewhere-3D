@@ -46,7 +46,10 @@ export function layer(f){
   if(t.waterway)return 3
   if(t.railway)return 8
   if(!street(t))return 6
-  return lane(t)?10:7
+  // Draw minor approaches first. A rounded paving-stone cap ending on the
+  // centreline must sit under the through road, including at angled junctions.
+  if(!lane(t))return 7
+  return linedRoute(t)?11:t.surface==='paving_stones'?9.5:10
 }
 
 export function path(f,o){

@@ -1,3 +1,4 @@
+import {streetFeatures} from './street-lots.js'
 import {entry,businessAt} from './buildings.js'
 import {tenant} from './companies.js'
 import {area,centerBox,dist2,eachCell} from './geo.js'
@@ -6,7 +7,7 @@ import {bookRadius} from './shopbook.js'
 // This runs on demand in the world worker. Use Elsewhere feature records
 // directly so a road atlas never has to mesh thousands of offscreen lots.
 export function lookUpShops(world,p){
-  const fs=world.query(centerBox(p,bookRadius+96),19)
+  const fs=streetFeatures(world,centerBox(p,bookRadius+96))
   const tile={ids:new Map(),entrances:[],pois:[]},cells=new Map(),list=[]
   for(const f of fs){
     if(f.kind!=='point')continue

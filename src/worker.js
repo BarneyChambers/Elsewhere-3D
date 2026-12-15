@@ -7,7 +7,8 @@ import {lookUpCars} from './classifieds-world.js'
 import {lookUpShops} from './directory-world.js'
 import {nearestMotor} from './motor-sites.js'
 import {findAirfield} from './airfield-plan.js'
-import {dist} from './geo.js'
+import {streetFeatures} from './street-lots.js'
+import {dist,pad} from './geo.js'
 import {panorama} from './panorama.js'
 import {departures,arrival} from './transit.js'
 import {inspect} from './inspection.js'
@@ -39,7 +40,7 @@ self.onmessage=async ({data:q})=>{
       data=land.generate(q.i,q.j,q.detail)
       files=transferList(data)
     }else if(op==='field'){
-      data=mapRecords(world.query(q.box,19),q.box)
+      data=mapRecords(streetFeatures(world,pad(q.box,64)),q.box)
     }else if(op==='classifieds'){
       data=lookUpCars(world,q.p)
     }else if(op==='directory'){

@@ -1,3 +1,4 @@
+import {streetFeatures} from './street-lots.js'
 import {centerBox,dist,inShape,segDist2,width,sub,add,clamp} from './geo.js'
 
 const address=t=>[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')
@@ -14,7 +15,7 @@ function distance(f,p){
 // A read-only view over the source features, including keys that need no 3D
 // geometry (language variants, parcel tenure, access, governance, etc.).
 export function inspect(world,p){
-  const box=centerBox(p,23),fs=world.query(box,19)
+  const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
   for(const f of fs){
     const d=distance(f,p),t=f.tags
