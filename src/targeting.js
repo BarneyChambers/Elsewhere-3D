@@ -1,5 +1,6 @@
 import {add,dist,dist2,facing,normal,sub} from './geo.js'
 import {doorHeight,doorSwing,openAmount} from './interaction.js'
+import {shutterHeight} from './garage-space.js'
 import {carSpec} from './range.js'
 
 // The renderer supplies the actual centre ray, including the shoulder offset,
@@ -40,14 +41,8 @@ function hit(g,view,d,depth){
 export const doorScan=5.6 // 3.5 m to the swung leaf plus the widest shop door's offset
 export function doorTarget(g,view,f){
   if(g.space.blocked.has(f.id)||view.hiddenDoors?.has(f)||Math.abs(f.y-g.y)>1.58)return
-  const open=g.space.open.has(f.id),angle=doorSwing*openAmount(g,f)
-  const w=f.w||1.42,u=f.u||normal(f.out),a=f.a||add(f.p,u,-w*.5)
-  const along=add(u.map(x=>x*Math.cos(angle)),f.out,-Math.sin(angle))
-  const leaf=add(a,along,w*.5),end=add(a,along,w)
-  // Test the actual rotating leaf and the two handles. Looking through
-  // the empty doorway must not select it, even when pressed against a jamb.
-  const depth=Math.min(boxDepth(view,leaf,f.y,along,w+.04,doorHeight,.122),
-    boxDepth(view,add(end,along,-.199),f.y+1.022,along,.216,.198,.336))
+  const open=g.space.open.has(f.id),lift=openAmount(g,f)
+  const depth=f.roller?shutterDepth(view,f,lift):swingDepth(view,f,lift)
   if(!Number.isFinite(depth))return
   const [x,dy,z]=view.axis,point=add(view.p,[x,z],depth),y=view.y+dy*depth
   const d=dist(g.p,point),rank=hit(g,view,d,depth)
@@ -55,6 +50,23 @@ export function doorTarget(g,view,f){
   const eye=g.y+(g.crouch?.94:1.33)
   if(g.space.cast(view.p,view.y,point,y,.008,f)<.996||g.space.cast(g.p,eye,point,y,.012,f)<.996)return
   return rank
+}
+function shutterDepth(view,f,lift){
+  const y=f.y+shutterHeight*lift
+  // Aim at the actual remaining curtain or at a control on either side.
+  const depth=lift===1?Infinity:boxDepth(view,f.p,y,f.u,f.w,shutterHeight*(1-lift),.122)
+  return Math.min(depth,boxDepth(view,f.button,f.y+.936,f.u,.311,.509,.218),
+    boxDepth(view,f.inner,f.y+.936,f.out,.311,.509,.218))
+}
+function swingDepth(view,f,lift){
+  const angle=doorSwing*lift
+  const w=f.w||1.42,u=f.u||normal(f.out),a=f.a||add(f.p,u,-w*.5)
+  const along=add(u.map(x=>x*Math.cos(angle)),f.out,-Math.sin(angle))
+  const leaf=add(a,along,w*.5),end=add(a,along,w)
+  // Test the actual rotating leaf and the two handles. Looking through
+  // the empty doorway must not select it, even when pressed against a jamb.
+  return Math.min(boxDepth(view,leaf,f.y,along,w+.04,doorHeight,.122),
+    boxDepth(view,add(end,along,-.199),f.y+1.022,along,.216,.198,.336))
 }
 export function aircraftTarget(g,view,v,d){
   // The centre of a jet may be twenty metres from the boarding point.

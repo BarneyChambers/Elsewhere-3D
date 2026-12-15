@@ -1,5 +1,6 @@
 import {roomFinish,floorShadow,ceilingLamp,floorTextiles} from './room-style.js'
 import {paneKey} from './windows.js'
+import {livingSpace,inBay} from './garage-space.js'
 import {arrangeHall,hallPiece,hallSizes} from './halls.js'
 import {interiorStyle,hangPictures,furnishingHeight} from './interior-art.js'
 import {insideFloor,walkingGrid,openRoutes,needsApproach,servicePiece} from './floor-space.js'
@@ -53,15 +54,18 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
     const s=room.stairs
     room.center=onStair(s,-1.14,0)
   }
-  const areaM=Math.abs(area(ps)),plan=planFor(room,placeType,areaM)
+  const bay=room.garage
+  if(bay&&inBay(bay,room.center,e.u,.6,.6))room.center=add(door,e.out,-1.52)
+  const areaM=Math.abs(area(ps))-(bay?bay.width*bay.d:0),plan=planFor(room,placeType,areaM)
   room.layout=plan.name;room.variant=plan.variant||0
   room.finish=roomFinish(room)
   const threshold=room.hall?1.41:areaM<70?.64:e.w>5.2?1.06:.84
-  const shapeOK=(p,u,w,d)=>!reserved(room.stairs,p,u,w,d)&&insideFloor(f,p,u,w,d)
+  const shapeOK=(p,u,w,d)=>!reserved(room.stairs,p,u,w,d)&&!inBay(bay,p,u,w,d)&&insideFloor(f,p,u,w,d)
   const entry=room.level?door:add(door,e.out,-.87)
-  const grid=room.hall?null:walkingGrid(room,entry)
+  const grid=room.hall?null:walkingGrid(livingSpace(room,bay),entry)
   const clear=[door,add(door,e.out,-1.25),add(door,e.out,-2.48)]
   if(areaM>=70||room.hall)clear.push(room.center)
+  if(bay)clear.push(add(add(bay.door,bay.out,-1.52),bay.u,-Math.sign(bay.offset)*(bay.width*.5+.41)))
   const place=(type,p,u)=>{
     const [w,d,h]=sizes[type]
     if(!shapeOK(p,u,w+.13,d+.14))return false
@@ -293,7 +297,7 @@ export function upperRoom(base,level){
   const id=base.id+'/level/'+level
   const business=upstairsUse(base,level),shop=!!business
   const p=onStair(s,-.955,0),out=s.u
-  const room={...base,runner:null,id,level,y,store:shop,name:base.name+' · Floor '+(level+1),door:p,
+  const room={...base,garage:null,runner:null,id,level,y,store:shop,name:base.name+' · Floor '+(level+1),door:p,
     type:shop?business==='office'?'library':base.type:'home',business:business||'apartment',satchel:null,
     fixtures:[],containers:[],solids:[]}
   const tile={seed:s.seed,fixtures:room.fixtures,

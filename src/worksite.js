@@ -178,7 +178,8 @@ export function districtWall(tile,f,wall,design){
       if(j!==0&&j!==cols&&(j%(family===2?2:3)!==0||front&&Math.abs(j*len/cols-mid)<dw*.5+.45))continue
       const xx=j===0?.19:j===cols?len-.19:j*len/cols
       const covered=dock&&j>=dock.first&&j<=dock.last
-      const stop=covered||front&&Math.abs(xx-mid)<dw*.5+.381?y+dy+.376:y+.036
+      const roller=wall.bay&&Math.abs(xx-mid-wall.bay.offset)<wall.bay.w*.5+.381
+      const stop=covered||roller||front&&Math.abs(xx-mid)<dw*.5+.381?y+dy+.376:y+.036
       if(top-stop<.73)continue
       const middle=j&&j!==cols
       if(middle&&len/cols<2.59)continue

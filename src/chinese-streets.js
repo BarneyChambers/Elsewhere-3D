@@ -254,7 +254,7 @@ export function chineseWall(tile,a,w,ring){
     const end=!i||i===cols
     if(!end&&(!w.open||i%(1+columns%3)))continue
     const x=clamp(i*gap,edge*.61,len-edge*.61)
-    const raised=front&&Math.abs(mid-x)<dw*.5+edge+.21
+    const raised=front&&(Math.abs(mid-x)<dw*.5+edge+.21||w.bay&&Math.abs(mid+w.bay.offset-x)<w.bay.w*.5+edge+.21)
     const bottom=y+(raised?dy+.133:.096)
     const h=top-bottom-.119
     if(h<.271)continue

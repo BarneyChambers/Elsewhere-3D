@@ -18,6 +18,9 @@ import {localStyle,localPane,dressWall,regionalWindow} from './regional-trim.js'
 import {archedLight,civicWall,landmarkRoof} from './landmarks.js'
 import {decoration,dressWindow,poster,trailingIvy} from './frontage.js'
 import {domestic} from './plots.js'
+import {neighbourhood,upkeep,houseDetails} from './neighbourhoods.js'
+import {openGarage} from './garages.js'
+import {livingSpace,inBay,shutterHeight} from './garage-space.js'
 import {fitStairs,stairBarriers,wellOpening} from './stairs.js'
 import {planRoom,roomWalls,wallPanels} from './interior.js'
 import {T,faceNormal} from './mesh.js'
@@ -253,12 +256,15 @@ export function building(tile,f){
   const join=home?joinery(f,tile.seed,decor):null
   if(join){style.trim=join.trim;decor.stain=join.stain}
   localStyle(regional,style,join,decor)
+  const tier=home?neighbourhood(tile.seed,f,center,regional?.city):0
+  upkeep(tier,style,decor,join)
   const local=style.chinese||style.medina
   const c=style.c,trimColor=style.trim,storeColor=r.pick(shopColors)
   const frame=style.noble?0xe4cfa3:home?decor.paint:trimColor
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
   if(regional)room.architecture=regional.family
+  if(home)room.tier=tier
   if(shop){room.company=shop.index;room.business=shop.business}
   if(t.tourism==='museum'||t.building==='museum')room.hall='gallery'
   else if(church)room.hall=['church','chapel','cathedral'].includes(t.building)?'nave':'hall'
@@ -266,11 +272,19 @@ export function building(tile,f){
   let lintel,ceiling=2.92
   if(accessible){
     const a=add(e.p,e.u,-dw/2),b=add(e.p,e.u,dw/2)
-    tile.doors.push({id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t})
+    const parking=home&&tile.garages?.get(f.id)
+    const door={id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t}
+    if(home)door.tier=tier
+    tile.doors.push(door)
     tile.solid(a,b,y,2.37,f.id)
     tile.solid(a,b,y+2.37,height-2.37)
     lintel=tile.solids.at(-1)
-    const s=room.stairs=fitStairs(f,e,y,levels,dy,tile.seed,room.hall)
+    if(parking){
+      room.garage=parking.g
+      door.bay=parking.g.offset
+      openGarage(tile,room,parking.g,style)
+    }
+    const s=room.stairs=parking?(parking.stairs?{...parking.stairs,y}:null):fitStairs(f,e,y,levels,dy,tile.seed,room.hall)
     if(s){
       ceiling=s.ceiling
       stairBarriers(tile,s)
@@ -293,6 +307,7 @@ export function building(tile,f){
       const q=(x,d=0)=>add(add(a,u,x),out,d)
       const front=ring===ps&&i===e.wall&&accessible
       const mid=front?dist(a,e.p):0
+      const bay=front&&room.garage
       const interior=ring===ps&&accessible?room.walls[i]:null
       const stairs=interior&&room.stairs
       // The transparent panels, window collisions and infected contacts
@@ -319,7 +334,17 @@ export function building(tile,f){
       }
       let notice=false
       if(front){
-        face(0,mid-dw/2);face(mid+dw/2,len)
+        let left=0,right=len
+        if(bay){
+          const x=mid+bay.offset,w=bay.w,l=x-w*.5,r=x+w*.5
+          interior.holes.push({x,w,b:0,h:shutterHeight,door:true})
+          if(x<mid){face(0,l);left=r}
+          else{face(r,len);right=l}
+          m.wall(q(l),q(r),y+ceiling,upperBase-ceiling,c,style.tex,w/2.55,(upperBase-ceiling)/2.55)
+          m.wall(q(l),q(r),low,y-low-.077,0x746d62,T.concrete)
+        }
+        face(left,mid-dw/2);face(mid+dw/2,right)
+        if(home)houseDetails(tile,f,room,q,u,y,mid,len,style)
         m.wall(q(mid-dw/2),q(mid+dw/2),y+ceiling,upperBase-ceiling,c,style.tex,dw/2.55,(upperBase-ceiling)/2.55,0,.01)
         m.wall(q(mid-dw/2),q(mid+dw/2),low,y-low,0x746d62,T.concrete)
         for(const s of [-1,1])m.box(q(mid+s*(dw/2+.073),.06),y,.16,2.52,.29,frame,T.concrete,u)
@@ -351,9 +376,9 @@ export function building(tile,f){
       const cols=clamp(Math.floor(len/(style.industrial?4.5:2.7)),1,28)
       const streetside=home&&ring===ps&&dot(out,e.out)>.961
       if(home&&ring===ps&&!local)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
-      const dock=design&&ring===ps&&!church&&!style.noble&&districtWall(tile,f,{i,q,u,flip,y,top,len,cols,dy,levels,front,mid,dw,chinese:style.chinese,medina:style.medina},design)
+      const dock=design&&ring===ps&&!church&&!style.noble&&districtWall(tile,f,{i,q,u,flip,y,top,len,cols,dy,levels,front,mid,dw,bay,chinese:style.chinese,medina:style.medina},design)
       const facade=regional&&ring===ps&&len>=2.62?{
-        q,u,flip,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,home,dock,pitched:!!plan.rise,
+        q,u,flip,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,home,dock,bay,pitched:!!plan.rise,
         facing:dot(out,e.out),type:room.business,address,number:t['addr:housenumber'],title:business?.tags.name||t.name||localTenant(regional,shop)||shop?.name,
         chain:local&&!(business?.tags.name||t.name)?shop?.name:null
       }:null
@@ -369,6 +394,7 @@ export function building(tile,f){
           const h=retail?1.83:style.industrial?.94:Math.min(dy-.87,1.7)
           const base=y+level*dy+(retail?.45:.81)
           if(front&&level===0&&Math.abs(x-mid)<w*.5+dw*.5+.24)continue
+          if(!level&&room.garage&&inBay(room.garage,q(x),u,w+.33,.276))continue
           if(w<.66||base+h>top-.1)continue
           const glassColor=localPane(regional,(r.pick([0xbdbebb,0x989b99,0xe2e1db,0xcbc3ba,0xa4b0af,0x909392])&0xffff00)|decor.r.int(0,255),level)
           const cut=glazing&&(!level||stairs)?{x,w,b:base-y-level*dy,h,slot:tile.glass.n}:null
@@ -412,6 +438,7 @@ export function building(tile,f){
             if(level===0&&r()<(retail?.31:.19)){
               for(let j=0;j<r.int(2,5);j++){
                 const yy=base+.26+j*.33,tilt=r(-.26,.26)
+                if(tier>0&&(i+k+(regional?.seed||0))%5)continue
                 if(cut)(cut.boards??=[]).push([yy-base,tilt])
                 n.quad(at(q(x-w*.58,.11),yy),at(q(x+w*.58,.11),yy+tilt),at(q(x+w*.58,.11),yy+tilt+.19),at(q(x-w*.58,.11),yy+.19),r.pick([0x8d7050,0x71593d,0x95755d]),T.wood,1,.13)
               }
@@ -466,7 +493,7 @@ export function building(tile,f){
         n.beam(at(q(.24,.119),y+.13),at(q(.24,.269),y+.036),.075,0x343630,T.metal)
         n.pole(q(.24,.119),top-.43,.29,.07,0x333634,T.metal,7,.153)
       }
-      if(len>3&&r()<.57){
+      if(len>3&&r()<.57&&!bay&&tier<=0){
         trailingIvy(n,q,u,len,top,height,front?mid:null,r)
       }
       if((style.noble||church)&&ring===ps)civicWall(tile,f,{q,u,flip,y,top,len,cols,mid,front:front&&!store,dw,dy,church})
@@ -474,7 +501,7 @@ export function building(tile,f){
   }
   if(accessible){
     planRoom(tile,f,room,e,room.walls)
-    layFloor(m,room)
+    layFloor(m,livingSpace(room,room.garage))
   }
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null)
   if(plan.utility)serviceWall(tile,f,room,e,plan.utility)

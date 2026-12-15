@@ -133,7 +133,7 @@ test('tiles align to native zoom 19 features, streets, doorways and conditioned 
       space.open.add(door.id)
       if(space.solid(start,space.height(start),.32))continue
       const pos=space.move(start,door.out.map(n=>-n*2),door.y)
-      if(space.room(pos)?.id===door.id)entered++
+      if(space.room(pos)?.id===(door.roller?door.room:door.id))entered++
     }
     assert(entered/d.doors.length>.8,seed+' doors entered '+entered+'/'+d.doors.length)
   }

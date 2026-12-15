@@ -56,7 +56,7 @@ export function dressWindow(tile,o,q,u,flip,x,dx,w,h,base,level,front,store,mid)
 export function portico(tile,g,d){
   const {f,q,u,front,aim,corridor}=g,y=d.y
   const r=random(hash(f.id+'/portico',tile.seed)),n=tile.near,m=tile.base
-  const clearance=Math.min(g.right,-g.left)
+  const clearance=Math.min(g.right,-g.left,d.bay?(d.tier>0?1.594:1.29):Infinity)
   if(clearance<1.18)return
   const long=r()<.49&&clearance>2.45
   const half=long?Math.min(clearance-.27,r(2.2,4.29)):Math.min(clearance-.079,r(1.33,2.24))

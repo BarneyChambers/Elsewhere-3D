@@ -26,6 +26,8 @@ import {roofCamera,vehicleFit} from './vehicle-surface.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
 import {doorHeight,doorSwing,openAmount} from './interaction.js'
+import {shutter,shutterWidth} from './garages.js'
+import {shutterHeight} from './garage-space.js'
 import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
 import {RoadEffects} from './road-effects.js'
@@ -220,6 +222,7 @@ export class View {
     this.eyeBlend=0
     this.impact=new Impact(this)
     this.doorGeo=[makeDoor(false,0x7e6853),makeDoor(false,0x435751),makeDoor(true,0x576061)]
+    this.shutters=[]
     this.interiors=new Map()
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
@@ -382,11 +385,13 @@ export class View {
     // Terrain never draws into its own reflected texture.
     floor.renderOrder=-2
     const doors=d.doors.map(f=>{
-      const door=visibleMesh(this.doorGeo[f.store?2:hash(f.id)%2],this.mat)
+      const model=f.roller?(this.shutters[f.finish]??=geometry(shutter(f.finish))):this.doorGeo[f.store?2:hash(f.id)%2]
+      const door=visibleMesh(model,this.mat)
       door.position.set(f.a[0]-d.origin[0],f.y,f.a[1]-d.origin[1])
       const yaw=-Math.atan2(f.u[1],f.u[0])
       door.rotation.y=yaw
       const inward=f.u[0]*f.out[1]-f.u[1]*f.out[0]
+      if(f.roller)door.scale.set(f.w/shutterWidth,1,inward)
       group.add(door);return {mesh:door,f,yaw,inward,open:0}
     })
     const glass=d.glass.indices.length?visibleMesh(geometry(d.glass),this.windowMat,false):null
@@ -554,10 +559,15 @@ export class View {
       if(patch&&!t.grass)t.grass=new Meadow(this,t)
       t.grass?.update(patch,px,g.y,pz,g.photo?.hide)
       for(const door of t.doors){
-        const near=dist2(p,door.f.p)<(q===0?34:59)**2
+        const near=dist2(p,door.f.p)<(door.f.roller?102:q===0?34:59)**2
         door.mesh.visible=near
         if(near){
           door.open=openAmount(g,door.f)
+          if(door.f.roller){
+            door.mesh.scale.y=Math.max(.008,1-door.open)
+            door.mesh.position.y=door.f.y+shutterHeight*door.open
+            continue
+          }
           door.mesh.rotation.y=door.yaw+door.inward*doorSwing*door.open
           if(door.open>.31&&dist2(p,door.f.p)<32)this.openLeaves.push(door)
         }

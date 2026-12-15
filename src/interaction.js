@@ -1,6 +1,6 @@
 import {finishCare} from './livestock.js'
 import {inWell} from './stairs.js'
-import {add,sub,clamp,dist,dist2,dot,facing,right,unit,heading,turn,lerp} from './geo.js'
+import {add,sub,clamp,clip,dist,dist2,dot,facing,right,unit,heading,turn,lerp} from './geo.js'
 
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
 export const doorSwing=1.54,doorHeight=2.36
@@ -16,15 +16,31 @@ export function openAmount(g,f){
   const t=1-(m.until-g.time)/m.length
   return m.from+(m.to-m.from)*ease(t)
 }
+function rollerBlocked(g,f){
+  const local=p=>{
+    const d=sub(p,f.p)
+    return [dot(d,f.u),dot(d,f.out)]
+  }
+  const [x,z]=local(g.p),half=f.w*.5
+  if(Math.abs(x)<half+.34&&Math.abs(z)<.471){g.message('Step clear of the shutter');return true}
+  const box=[-half-.14,-.19,half+.14,.19]
+  if(g.space.each(f.p,half+.5,s=>(g.space.decks.has(s.entity)||s.coach)&&clip(local(s.a),local(s.b),box))){
+    g.message('Move the vehicle clear of the shutter')
+    return true
+  }
+  return false
+}
+
 function useDoor(g,f){
   const before=openAmount(g,f)
   const open=g.space.open.has(f.id)
   if(g.space.blocked.has(f.id))return false
   if(open){
-    if(dist(g.p,f.p)<.81){g.message('Step clear of the door');return false}
+    if(f.roller&&rollerBlocked(g,f))return false
+    if(!f.roller&&dist(g.p,f.p)<.81){g.message('Step clear of the door');return false}
     g.space.open.delete(f.id)
   }else g.space.open.add(f.id)
-  const length=g.speed>1?.185:.409
+  const length=f.roller?1.186:g.speed>1?.185:.409
   g.doorTimers[f.id]={from:before,to:open?0:1,until:g.time+length,length}
   g.sound(open?'doorShut':'door',f.p,1,f.y);g.navVersion++
   return true
@@ -72,6 +88,10 @@ function findApproach(g,obj,door,side,wasOpen,contact,clip){
 export function startInteraction(g,obj,door){
   if(g.interaction||g.driving||g.vault||g.evading)return
   const wasOpen=door&&g.space.open.has(obj.id)
+  if(door&&obj.roller){
+    if(useDoor(g,obj)&&!g.swimming&&!g.attack)g.gesture={name:'Interact',length:.656}
+    return
+  }
   if(wasOpen&&dist(g.p,obj.p)<.81){g.message('Step clear of the door');return}
   const height=obj.y-g.y
   const name=door?'Interact':height<.43?'Fixing_Kneeling':height<.79?'Chest_Open':height<1.16?'PickUp_Table':'Interact'

@@ -6,6 +6,7 @@ import {Wildlife} from './wildlife.js'
 import {restoreRoll,recoverVehicle} from './rollover.js'
 import {cars} from './car-models.js'
 import {carSpec} from './range.js'
+import {inGarage} from './garage-space.js'
 import {restoreModel,visiblePaint,paintName} from './paint-range.js'
 import {charms} from './motor-goods.js'
 import {installPart} from './motor-service.js'
@@ -462,7 +463,7 @@ export class Game extends Survival{
     if(this.mission)push({p:this.mission.tower,y:this.mission.y+1},'relay','Tune emergency radio',3.47)
     const camp=campSource(this)
     if(camp)push(camp,'camper',camp.name+'  ·  Make camp',2)
-    if(!this.room)for(const car of Object.values(this.vehicles)){
+    if(!this.room||inGarage(this.room,this.p))for(const car of Object.values(this.vehicles)){
       if(!this.canReachCar(car))continue
       const action=car.tumble?'Right vehicle':car.hp<=0?'Disabled':car.fuel<=0?'Out of fuel':'Drive'
       const paint=visiblePaint(car)
@@ -534,7 +535,7 @@ export class Game extends Survival{
   canReachCar(car){
     if(!car||car.rolling||this.seat||this.vault||this.support||this.evading||this.swimming)return false
     if(this.driving)return car.id===this.driving
-    if(this.room||dist2(this.p,car.p)>3.74**2)return false
+    if(dist2(this.p,car.p)>3.74**2||this.room&&!inGarage(this.room,this.p))return false
     return this.space.cast(this.p,this.y+1.18,car.p,car.y+1.19,.055,car.id)>.976
   }
   bootSource(){
@@ -613,7 +614,8 @@ export class Game extends Survival{
     if(this.driving){
       if(v.tumble&&(!v.tumble.rest||roadSpeed(v)>.12)){this.message('Wait for the vehicle to stop');return}
       if(roadSpeed(v)>1.48||v.airborne){this.message('Stop before getting out');return}
-      const spot=this.space.safeSpot(exitPoint(v),.41,true,5)
+      const room=this.space.room(v.p)
+      const spot=this.space.safeSpot(exitPoint(v),.41,true,5,inGarage(room,v.p)?room:null)
       if(!spot){this.message('No room beside the car');return}
       resetCar(v);v.headlights=v.highBeam=false;v.parked=true;this.velocity=[0,0]
       this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot)

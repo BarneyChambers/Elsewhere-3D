@@ -74,7 +74,8 @@ export function planFor(room,story,area){
   const kind=placeKind(room)
   if(room.hall)return {name:room.hall,entry:'shelf'}
   if(kind==='home'&&!room.store){
-    const suitable=area<81?['studio','galley','study','terrace']:Object.keys(homes)
+    const suitable=area<81?['studio','galley','study','terrace']:room.tier>0?['parlour','family','study','terrace','galley']:
+      room.tier<0?['atelier','shared','lodgings','galley','family']:Object.keys(homes)
     const name=suitable.includes(preferred[story])&&r()<.52?preferred[story]:r.pick(suitable)
     return {name,home:true,...homes[name]}
   }
@@ -196,7 +197,8 @@ export function arrangeHome(room,e,plan,area,place,sizes){
   if(room.fittings.length<limit)wall('wardrobe',plan.bed,bed)
   if(table&&shared&&area>136)separate(kitchen,'screen')
   const lounge=towards(living,[.5,.5])
-  const extras=plan.extra.split(' ').concat(['lamp','desk','cabinet','plant','bookcase','armchair','trunk'])
+  const signature=room.tier>0?['armchair','bookcase','island']:room.tier<0?['trunk','bench']:[]
+  const extras=signature.concat(plan.extra.split(' '),['lamp','desk','cabinet','plant','bookcase','armchair','trunk'])
   for(const type of extras){
     if(room.fittings.length>=limit)break
     if(type==='dining'||type==='island')island(type,dining,angle)

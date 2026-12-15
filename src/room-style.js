@@ -1,6 +1,7 @@
 import {T} from './mesh.js'
 import {at,basis,dot,hash,normal,random,rect,scale,sub} from './geo.js'
 import {insideFloor} from './floor-space.js'
+import {inBay} from './garage-space.js'
 import {reserved} from './stair-frame.js'
 
 // Flooring is chosen per address and storey. Keep patterns aligned with
@@ -27,11 +28,12 @@ export function roomFinish(room){
   const home=room.type==='home'&&!room.hall&&!room.store
   const kinds=floorBook[name]||(home?['timber','carpet','parquet']:['glazed','stone','timber'])
   const regional=tile?'glazed':room.architecture==='timber'?'timber':room.architecture==='glass'?'stone':null
-  const finish=home&&regional&&r()<.39?regional:r.pick(kinds)
+  const upgraded=home&&room.tier>0,basic=home&&room.tier<0
+  const finish=home&&regional&&r()<.39?regional:upgraded?r.pick(['parquet','stone','glazed']):basic?r.pick(['timber','carpet']):r.pick(kinds)
   const [tex,...palette]=floors[finish]
-  const color=r.pick(palette)
-  const shade=cold?'panel':room.hall?'lantern':r.pick(['pendant','drum','lantern','globe'])
-  const wall=cold?T.limewash:tile?r.pick([T.limewash,T.paperwall,T.wainscot]):r.pick([T.wainscot,T.paperwall,T.limewash])
+  const color=scale(r.pick(palette),upgraded?1.064:basic?.797:1)
+  const shade=cold?'panel':room.hall?'lantern':basic?'pendant':upgraded?r.pick(['drum','lantern','globe']):r.pick(['pendant','drum','lantern','globe'])
+  const wall=cold||basic?T.limewash:upgraded&&r()<.67?T.wainscot:tile?r.pick([T.limewash,T.paperwall,T.wainscot]):r.pick([T.wainscot,T.paperwall,T.limewash])
   return {tex,color,shade,wall,cold}
 }
 
@@ -61,7 +63,7 @@ export function floorShadow(m,room,f){
 export function floorTextiles(m,room,style){
   if(room.hall)return
   const y=room.y
-  const safe=(p,u,w,d)=>!reserved(room.stairs,p,u,w,d)&&insideFloor(room,p,u,w,d)
+  const safe=(p,u,w,d)=>!reserved(room.stairs,p,u,w,d)&&!inBay(room.garage,p,u,w,d)&&insideFloor(room,p,u,w,d)
   if(!room.level){
     const wall=room.walls.find(w=>w.holes.some(c=>c.door))
     if(wall){

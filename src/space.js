@@ -2,6 +2,7 @@ import {tile,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,wat
 import {insideCaravan} from './caravan.js'
 import {shipment} from './delivery.js'
 import {upperRoom} from './interior.js'
+import {garageDrop,inGarage} from './garage-space.js'
 import {openPane} from './windows.js'
 import {platform} from './vehicle-surface.js'
 import {stairHeight,storey,inWell} from './stairs.js'
@@ -186,12 +187,15 @@ export class Space{
   ground(p,ref){
     if(Number.isFinite(ref)){
       const room=this.room(p)
+      if(room?.garage&&ref<room.y+1.4&&inGarage(room,p))return room.y-garageDrop
       if(room?.stairs)return stairHeight(room.stairs,p,ref)
       if(room)return room.y
     }
     const step=this.stepAt(p)
-    if(step)return Math.max(this.height(p),step.y+.01)
-    return this.room(p)?.y??this.height(p)
+    if(step&&!step.roller)return Math.max(this.height(p),step.y+.01)
+    const room=this.room(p)
+    if(room?.garage&&inGarage(room,p))return room.y-garageDrop
+    return room?.y??this.height(p)
   }
   water(p){
     const d=this.get(p)
@@ -213,6 +217,12 @@ export class Space{
         const q=segDist2(p,f.p[i-1],f.p[i])
         if(q<best){road=f;best=q}
       }
+    }
+    // Keep private aprons out of the address/map records. They provide
+    // traction only under the vehicle, never overriding its actual street.
+    if(d.drives&&(!road||best>(width(road.tags)*.5)**2))for(const f of d.drives){
+      const q=segDist2(p,f.p[0],f.p[1])
+      if(q<(width(f.tags)*.5)**2&&q<best){road=f;best=q}
     }
     return road?{feature:road,d:Math.sqrt(best),name:road.tags.name||road.tags.ref}:null
   }
@@ -408,11 +418,15 @@ export class Space{
     }
     return p
   }
-  safeSpot(p,r=.45,dry=true,max=38){
+  safeSpot(p,r=.45,dry=true,max=38,parking=null){
     for(let i=0;i<450;i++){
       const q=add(p,dir(i*2.39996),i===0?0:max*i/450)
-      if(!this.get(q)||this.room(q)||dry&&this.water(q))continue
-      if(!this.solid(q,this.height(q),r,1.84))return q
+      if(!this.get(q)||dry&&this.water(q))continue
+      const room=this.room(q)
+      // A parked car may be inches from an exterior wall. Never eject
+      // the driver through it by accepting an outdoor point first.
+      if(parking?room!==parking||!inGarage(room,q):room)continue
+      if(!this.solid(q,room?.y??this.height(q),r,1.84))return q
     }
     return null
   }

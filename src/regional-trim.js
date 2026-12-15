@@ -173,7 +173,7 @@ function piers(tile,a,w){
       if(!show||levels<2&&!stone&&!wood)continue
     }else if(k===1&&!stone||!w.open&&k!==4)continue
     const x=edge?i===0?width*.56:len-width*.56:i*dx
-    const raised=front&&(Math.abs(mid-x)<dw*.5+width+.23||store&&!edge)
+    const raised=front&&(Math.abs(mid-x)<dw*.5+width+.23||store&&!edge||w.bay&&Math.abs(mid+w.bay.offset-x)<w.bay.w*.5+width+.23)
     const bottom=y+(raised?dy+.082:.277)
     if(bottom+.516>top)continue
     const d=tower?depth+.126:depth

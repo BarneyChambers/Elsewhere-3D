@@ -122,16 +122,55 @@ function backGarden(tile,g){
     prop(tile,g,'rucksack',add(p,u,1.7),u,['bag','Hiking pack'])
   }
 }
-function frontage(tile,g){
+// Estate gates, clipped bay trees in paired urns and maintained paths
+// share a street palette. A productive small yard favours a water butt,
+// laundry, a kitchen plot or a hand cart. All use the normal plot tests.
+function gardenFeature(tile,g,p,urn,palette){
+  const {u}=g
+  if(!roomFor(tile,g,p,u,.695,.695))return
+  const y=tile.h(p),m=tile.base,n=tile.near
+  if(urn){
+    const c=[0xbda787,0xc9b792,0x98735d][palette]
+    m.pole(p,y-.132,.584,.217,c,T.ashlar,8,.338)
+    n.pole(p,y+.448,.074,.358,scale(c,1.09),T.slab,8)
+    n.pole(p,y+.512,.385,.041,0x5d4532,T.bark,5)
+    m.pole(p,y+.793,.292,.196,0x42582c,T.hedge,8,.393)
+    m.pole(p,y+1.085,.291,.393,0x486431,T.hedge,8,.365)
+    m.pole(p,y+1.376,.229,.365,0x56753d,T.hedge,8,.195)
+  }else{
+    const c=[0x346461,0x7d4e37,0x375973][palette]
+    m.pole(p,y-.092,1.038,.306,c,T.metal,9,.331)
+    for(const h of [.071,.362,.685,.924])n.pole(p,y+h,.042,.342,scale(c,.678),T.metal,9)
+    n.pole(p,y+.94,.042,.302,0x4d504f,T.metal,9)
+    n.pole(add(p,u,.159),y+.976,.041,.072,0x36393a,T.solid,6)
+  }
+  tile.shadows.push([p,.54,.53,0])
+  tile.yardSpace.push([p,.358,.358,u])
+  tile.solid(p,p,y-.09,urn?1.713:1.08,null,.327)
+  tile.solids.at(-1).garden=true
+}
+
+function frontage(tile,g,d){
   const {q,id,u,front,lx,rx,r,gateX,corridor,wide,left,right,aim}=g
   const style=wallStyle(r)
   if(front<.86)return
-  const modest=wide<9.94,open=r()<.116
+  const modest=wide<9.94,open=r()<(d.tier<0?.221:d.tier>0?.054:.116)
+  const palette=hash(g.f.tags['addr:street']||id,tile.seed)%3
+  if(d.tier>0){
+    style.kind=['iron','stone','hedge'][palette];style.h=palette===0?1.34:1.104
+    style.color=[0x9e745e,0xb4a387,0x455b2a][palette]
+  }else if(d.tier<0){
+    style.kind=palette===1?'picket':'rail';style.h=modest?.735:.829
+    style.color=[0x675343,0x7d7669,0x655b50][palette]
+  }
   const sides=[[-1,lx,left],[1,rx,right]]
   for(const [s,edge,wall] of sides){
-    const gate=gateX+s*(corridor+.125)
+    const gate=d.bay*s>0?d.bay+s*2.394:gateX+s*(corridor+.233)
     const end=edge-s*.254
     if(!open&&(end-gate)*s>.69)boundary(tile,g,q(gate,front),q(end,front),style,true)
+    if(d.tier>0&&front>2.41)gardenFeature(tile,g,q(gate+s*.579,front-.972),true,palette)
+    if(d.tier<0&&front>3.27&&d.bay*s<=0&&hash(id+'/water/'+s,tile.seed)%3===0)
+      gardenFeature(tile,g,q(wall-s*.587,.664),false,palette)
     if(front>2.1){
       const z=Math.min(1.41,front*.41),start=aim*z+s*(corridor+.43),space=(wall-start)*s
       const n=Math.min(4,Math.floor(space/1.04))
@@ -141,7 +180,7 @@ function frontage(tile,g){
           if(g.clear(p,.35)&&!obstructed(tile,p,.42))bush(tile,p,r,r(.61,1.26))
         }
       }
-      if(front>4&&r()<.34){
+      if(front>4&&r()<(d.tier<0?.576:.34)){
         const x=(gate+end)*.5,z=front-1.53
         if((end-gate)*s>2.57)gardenBed(tile,g,x,z,Math.min(3.54,(end-gate)*s-.65))
       }
@@ -171,7 +210,7 @@ export function gardens(tile){
     const g=plot(tile,d)
     if(!g)continue
     portico(tile,g,d)
-    frontage(tile,g)
+    frontage(tile,g,d)
     backGarden(tile,g)
     yardSale(tile,g,roomFor)
   }

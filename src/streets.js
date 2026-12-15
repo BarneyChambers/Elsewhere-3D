@@ -202,8 +202,10 @@ function clear(tile,p,r=0,path=false){
     if(segDist2(p,line.p[i-1],line.p[i])<(1.96+r)**2)return false
   for(const f of tile.blocks)if(inShape(p,f))return false
   if(path)for(const f of tile.paths){
-    if(!lane(f.tags))continue
-    const w=width(f.tags)/2+r
+    const driveway=f.tags.service==='driveway'
+    if(!driveway&&!lane(f.tags))continue
+    // Utility poles and the widest pavement props must clear garages too.
+    const w=width(f.tags)/2+(driveway?Math.max(r,1.12):r)
     for(let i=1;i<f.p.length;i++)if(segDist2(p,f.p[i-1],f.p[i])<w*w)return false
   }
   return true

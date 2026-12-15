@@ -13,6 +13,7 @@ import {freightYards} from './freight-yard.js'
 import {assignFleet} from './delivery.js'
 import {streetFeatures} from './street-lots.js'
 import {building} from './buildings.js'
+import {residentialDrives} from './garage-plans.js'
 import {paint} from './ground.js'
 import {groundCover} from './ground-cover.js'
 import {ways} from './streets.js'
@@ -63,7 +64,7 @@ function crop(points,box){
 export function mapRecords(fs,box){
   const items=[]
   for(const f of fs){
-    if(!hits(box,f.box))continue
+    if(f.localDrive||!hits(box,f.box))continue
     const t=f.tags
     const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
     if(t.amenity==='parking')entry.motor=motorSite(f)
@@ -109,6 +110,7 @@ class Sector {
     this.paths=this.fs.filter(f=>f.kind==='line'&&f.tags.highway)
     this.blocks=this.fs.filter(f=>f.kind==='area'&&(f.tags.building||water(f.tags)))
     this.district=streetDistrict(w,this.blocks,this.origin)
+    residentialDrives(this,region)
     for(const name of ['solids','rooms','doors','containers','fixtures','labels','lights','outlets','shadows','spawns','vehicles','wrecks','scenery'])this[name]=[]
   }
   h(p){
@@ -187,6 +189,9 @@ class Sector {
     }))
     out.shore=shoreMask(out)
     out.cluster=gathering({...out,seed:this.seed})
+    // A second door is not a second address for outdoor encounters.
+    if(this.shutters)out.doors.push(...this.shutters)
+    if(this.garages.size)out.drives=Array.from(this.garages.values(),job=>job.path).filter(f=>hits(f.box,pad(this.box,2)))
     return out
   }
 }
