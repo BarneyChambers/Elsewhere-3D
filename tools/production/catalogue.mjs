@@ -37,7 +37,12 @@ export function catalogue(items){
   for(const k of categories.keys())if(!bucket.has(k))throw Error('Missing category '+k)
   function select(filters={},checked=new Set(),sort='priority'){
     const words=searchText(filters.search||'').split(' ').filter(Boolean)
+    // A ticket number alone opens that ticket. Dependencies and evidence
+    // often contain the same number and still participate in text searches.
+    const ticket=words.join('-').toUpperCase()
+    const exact=index.has(ticket)
     return items.filter(i=>{
+      if(exact&&i.id!==ticket)return false
       if(filters.area&&category(i)!==filters.area)return false
       for(const key of ['status','priority','phase','scope','owner'])if(filters[key]&&i[key]!==filters[key])return false
       if(filters.review&&checked.has(i.id)!==(filters.review==='Reviewed'))return false
