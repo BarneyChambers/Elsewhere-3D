@@ -5,6 +5,7 @@ import {guns} from './field-kit.js'
 import {frontRow} from './siege.js'
 import {populateAt,lastVisible,spawnExposed} from './population.js'
 import {infectedGear} from './infected-gear.js'
+import {outfits,profession} from './professions.js'
 import {spendField} from './field-state.js'
 import {PURSUIT_SPEED,pursuitSpeed} from './pace.js'
 import {recoilDistance} from './combat.js'
@@ -215,17 +216,17 @@ export class Flow{
   }
 }
 
-export function infected(id,p,seed,aggressive=false){
+export function infected(id,p,seed,aggressive=false,outfit=profession(id,seed)){
   const r=random(hash(id,seed))
   const swift=r()<.23,gear=infectedGear(id,seed)
-  return {id,p:p.slice(),home:p.slice(),...(gear&&{gear}),scale:r(.91,1.095),model:r.int(1,8),yaw:r(-Math.PI,Math.PI),
+  return {id,p:p.slice(),home:p.slice(),outfit,...(gear&&{gear}),scale:r(.91,1.095),model:r.int(1,8),yaw:r(-Math.PI,Math.PI),
     hp:swift?69:98,pursuit:pursuitSpeed(id,seed),speed:0,stagger:0,attack:0,fall:0,wind:0,phase:r()*TAU,pace:swift?r(3.87,4.75):r(2.18,3.53),
     wander:r(0,8),sight:r(0,.18),alert:aggressive?60:0,wait:r(0,.8),see:false,stuck:0,force:aggressive}
 }
 function dropBelongings(g,z){
   if(z.dropped)return
   z.dropped=true
-  g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p),z.support,z.gear)
+  g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p),z.support,z.gear,z.outfit)
 }
 // Reuse a small spatial hash. i,j remain the full cell coordinates, so a
 // distant pursuer carried over from a fast drive cannot alias a neighbour.
@@ -284,7 +285,7 @@ export class Horde{
       }
       d.deferred?.delete(f.id)
       spawned.add(f.id)
-      const z=infected(f.id,q,g.seedInt)
+      const z=infected(f.id,q,g.seedInt,false,profession(f.id,g.seedInt,d,f.p,group?.site))
       if(group)z.group=group.id
       if(f.room){
         z.resident={id:f.room,out:f.out}
@@ -324,7 +325,9 @@ export class Horde{
     this.count=clear?this.wave(round.remaining||MAX_INFECTED,true,shelter,round.remaining):0
     if(!this.count)return false
     round.size||=this.count
+    round.origin??=g.wave
     delete round.remaining
+    delete round.travellers
     return true
   }
   wave(total=MAX_INFECTED,forced=true,shelter,minimum=0){
@@ -352,8 +355,11 @@ export class Horde{
       const i=flow.index(p)
       if(i<0||flow.cost[i]===INF||!g.space.get(p)||g.space.room(p)||g.space.water(p)||g.space.solid(p,g.space.height(p),.43))continue
       if(spawnExposed(g,p)||g.enemies.some(z=>dist2(z.p,p)<.91))continue
-      const id='wave/'+(g.wave+1)+'/'+g.enemies.length
-      g.enemies.push(infected(id,p,g.seedInt,forced))
+      const prior=g.round.travellers?.[g.enemies.length]
+      const id=prior?.id||'wave/'+(g.wave+1)+'/'+g.enemies.length
+      const z=infected(id,p,g.seedInt,forced,prior?.outfit||profession(id,g.seedInt,g.space.get(p),p))
+      if(prior){z.hp=prior.hp;z.missing=prior.missing}
+      g.enemies.push(z)
     }
     if(street)flow.update(g,true)
     // A fresh wave may be small. A travelling survivor must keep every
@@ -381,18 +387,18 @@ export class Horde{
     }
     return false
   }
-  prune(){
+  prune(leaving=false){
     const g=this.g
-    if(g.mode==='horde'&&g.enemies.length)this.flow.update(g)
+    if(!leaving&&g.mode==='horde'&&g.enemies.length)this.flow.update(g)
     const removed=new Set()
     g.enemies=g.enemies.filter(z=>{
       const far=dist2(z.p,g.p)>(g.mode==='horde'?lastVisible+6:populateAt+10)**2
       if(z.hp>0){
         if(g.mode!=='horde')return !far
-        if(far)this.returnPursuer(z)
+        if(far&&!leaving)this.returnPursuer(z)
         return true
       }
-      if(!far&&g.time-z.deadTime<45)return true
+      if(!leaving&&!far&&g.time-z.deadTime<45)return true
       dropBelongings(g,z)
       removed.add('drop/'+z.id)
       return false
@@ -401,7 +407,7 @@ export class Horde{
     g.drops=g.drops.filter(d=>{
       if(d.kind!=='infected'&&!d.id.startsWith('drop/'))return true
       if(g.cache[d.id]&&!Object.keys(g.cache[d.id]).length){delete g.cache[d.id];return false}
-      if(removed.has(d.id)){d.kind='dropped';d.name='Abandoned belongings'}
+      if(removed.has(d.id)){d.kind='dropped';if(!d.outfit)d.name='Abandoned belongings'}
       return true
     })
   }
@@ -410,7 +416,7 @@ export class Horde{
   retireWaves(){
     const g=this.g
     if(g.mode!=='horde')return
-    const recent='wave/'+g.wave+'/'
+    const recent='wave/'+(g.round.origin||g.wave)+'/'
     const retired=id=>id.startsWith('wave/')&&!id.startsWith(recent)
     for(const id in g.killed)if(retired(id))delete g.killed[id]
     g.drops=g.drops.filter(d=>!d.id.startsWith('drop/wave/')||!retired(d.id.slice(5)))
@@ -518,6 +524,12 @@ export class Horde{
         if(g.driving)g.train('drive',.5)
         else if(melee)g.train('fight',2)
         if(!blast)g.message('Infected down',1.37)
+      }
+      const role=outfits[z.outfit]
+      if(role?.rare){
+        const text='Rare find  ·  '+role.role+'  ·  '+role.rare.name
+        g.message(text,6)
+        g.log(text)
       }
     }
   }

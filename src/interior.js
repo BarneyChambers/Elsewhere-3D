@@ -1,11 +1,11 @@
-import {roomFinish,floorShadow,ceilingLamp,floorTextiles} from './room-style.js'
+import {roomFinish,roomTrim,floorShadow,ceilingLamp,floorTextiles} from './room-style.js'
 import {paneKey} from './windows.js'
 import {livingSpace,inBay} from './garage-space.js'
 import {arrangeHall,hallPiece,hallSizes} from './halls.js'
 import {interiorStyle,hangPictures,furnishingHeight} from './interior-art.js'
 import {insideFloor,walkingGrid,openRoutes,needsApproach,servicePiece} from './floor-space.js'
 import {planFor,arrangeHome,arrangeWorkplace,clearApproach,finishWashSpace,planSizes,upstairsUse} from './floor-plans.js'
-import {expandBathrooms,bathroomParts,drawFitting,bathFloor} from './interior-fixtures.js'
+import {expandRooms,enclose,bathroomParts,drawFitting,bathFloor} from './interior-fixtures.js'
 import {identity} from './local-stock.js'
 import {household} from './outbreak.js'
 import {dressFurniture,placeFind} from './interior-props.js'
@@ -67,7 +67,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
   if(f.wing)for(let i=.4;i<f.wing.depth;i+=.55)clear.push(add(door,e.out,-i))
   if(areaM>=70||room.hall)clear.push(room.center)
   if(bay)clear.push(add(add(bay.door,bay.out,-1.52),bay.u,-Math.sign(bay.offset)*(bay.width*.5+.41)))
-  const place=(type,p,u,dimensions)=>{
+  const place=(type,p,u,dimensions,zone)=>{
     const [w,d,h]=dimensions||sizes[type]
     if(!shapeOK(p,u,w+.13,d+.14))return false
     const v=normal(u),local=q=>[Math.abs(dot(u,sub(q,p))),Math.abs(dot(v,sub(q,p)))]
@@ -84,16 +84,23 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
     }
     const piece={type,p,u,w,d,h}
     if(type==='washroom'||type==='bathroom')piece.entrance=basis(p,u)(w/2-.7,d/2+.62)
+    if(zone){
+      enclose(piece,zone,sizes[type],room.stairs?.ceiling||2.92)
+      // The flood can turn sharply into an opening. Reserve a straight
+      // approach too, clear of the stair rail, garage and outside corners.
+      if(!shapeOK(add(piece.entrance,v,-.32),u,1.08,1.66))return false
+    }
     if(!room.hall&&(!clearApproach(piece,pieces)||pieces.some(f=>!clearApproach(f,[piece]))))return false
-    if(piece.entrance)piece.parts=bathroomParts(piece)
+    if(piece.entrance&&!zone)piece.parts=bathroomParts(piece)
     if(grid&&(!pieces.length||servicePiece(piece))){
       const proposed=[...pieces,piece]
       if(!grid.walk(proposed)||proposed.some(f=>needsApproach(f)&&!grid.approach(f)))return false
     }
     if(furniture[type]){
-      piece.model=type==='couch'&&style()<.52?'sofa':type
-      piece.theta=-Math.atan2(u[1],u[0])
-      piece.tone=type==='market'?0xb5ae9e:style.pick(tones)
+      const item=zone?piece.parts[0]:piece
+      item.model=type==='couch'&&style()<.52?'sofa':type
+      item.theta=-Math.atan2(u[1],u[0])
+      item.tone=type==='market'?0xb5ae9e:style.pick(tones)
     }
     pieces.push(piece)
 
@@ -132,8 +139,8 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
     openRoutes(room,grid,shelf)
     if(plan.home&&!room.level&&tile.spawns)household(tile,room,grid,e.out)
     if(plan.home)finishWashSpace(room,place,tile.spawns?.at(-1))
-    expandBathrooms(room)
-    room.lamps=room.lamps.filter(p=>shapeOK(p,room.u,2.72,.76))
+    expandRooms(room)
+    room.lamps=room.lamps.filter(p=>shapeOK(p,room.u,3.14,.76)&&furnishingHeight(room,p,room.u,3.14,.76)<2.64)
   }
   const counts={}
   for(const piece of pieces){
@@ -189,6 +196,8 @@ export function wallPanels(wall,emit,ceiling=2.92){
 function lining(m,room,r,style,brokenPanes){
   const ceiling=room.stairs?.ceiling||2.92
   const y=room.y,{wall:paint,trim,ink:drape}=style
+  const {frame=T.wood,post=.088,rail=.61,mullions=[0],sill=frame,cornice=frame,band=.12}=roomTrim(room)
+  const patterned=cornice===T.fret||cornice===T.lace||cornice===T.screen||cornice===T.azulejo
   for(const [index,wall] of room.walls.entries()){
     const {a,u,inward}=wall
     const p=(x,z)=>add(add(a,u,x),inward,z)
@@ -199,17 +208,23 @@ function lining(m,room,r,style,brokenPanes){
         panel(.01,.14,.102,trim,T.wood,2)
         if(t>.96&&room.store)panel(.88,.94,.101,drape,T.metal,1)
       }
-      if(t===ceiling)panel(ceiling-.12,ceiling,.11,trim,T.wood,2)
+      if(t===ceiling){
+        const height=Math.min(band,t-b)
+        m.wall(p(l,.11),p(h,.11),y+t-height,height,patterned?drape:trim,cornice,
+          (h-l)/(patterned?.45:2),patterned?1:height/2.92,l/(patterned?.45:2))
+      }
     },ceiling)
     for(const cut of wall.holes){
       const {x,w,h,b,door}=cut,L=x-w*.5,R=x+w*.5
-      m.box(p(x,.057),y+b+h,w+.185,.099,.171,trim,T.wood,u,true)
-      for(const x0 of [L,R])m.box(p(x0,.052),y+b,.088,h+.065,.167,trim,T.wood,u,true)
+      m.box(p(x,.057),y+b+h,w+post*2.1,.099,.171,trim,frame,u,true)
+      for(const x0 of [L,R])m.box(p(x0,.052),y+b,door?.088:post,h+.065,.167,trim,frame,u,true)
       if(door)continue
-      m.box(p(x,.082),y+b-.078,w+.194,.085,.33,trim,T.wood,u,true)
+      m.box(p(x,.082),y+b-.078,w+post*2.2,.085,.33,trim,sill,u,true)
       const broken=brokenPanes?.[paneKey({room:room.stairs?.id||room.id,wall:index},cut,room.level||0)]
-      if(!broken)m.box(p(x,.046),y+b,.04,h,.061,trim,T.wood,u)
-      if(!broken)m.box(p(x,.042),y+b+h*.61,w,.044,.061,trim,T.wood,u,true)
+      if(!broken){
+        for(const t of mullions)m.box(p(x+t*w,.046),y+b,.04,h,.061,trim,frame,u)
+        if(rail)m.box(p(x,.042),y+b+h*rail,w,.044,.061,trim,frame,u,true)
+      }
       if(!room.store&&!room.hall&&r()<.64){
         const bar=y+b+h+.131
         m.beam(at(p(L-.18,.28),bar),at(p(R+.18,.28),bar),.021,0x534334,T.metal,6)
@@ -307,7 +322,7 @@ export function upperRoom(base,level){
   const tile={seed:s.seed,fixtures:room.fixtures,
     obstacle(p,u,w,d,y,h,entity){
       const ps=rect(p,u,w,d)
-      for(let i=0;i<4;i++)room.solids.push({a:ps[i],b:ps[(i+1)%4],y,h,r:.055,level,entity})
+      for(let i=0;i<4;i++)room.solids.push({a:ps[i],b:ps[(i+1)%4],y,h,r:.055,level,entity,shape:h<=1.25?ps:undefined})
     },
     loot(id,p,y,kind,name,roomId,info){room.containers.push({id,p,y,kind,name,room:roomId,...info})}
   }

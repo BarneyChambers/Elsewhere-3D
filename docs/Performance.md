@@ -29,7 +29,13 @@ A separate uncapped trace showed that 131 of 135 long intervals followed graphic
 
 ### Turning and taxiing
 
-Press **P** in play to see the longest frame in each sampling window. **Input → draw** measures the longest delay from the latest mouse movement used for a frame until the game submits that frame. Times exclude compositor and display latency. A dash or absent timing means the game had no new mouse movement to measure. Two consecutive slow windows can reduce adaptive resolution. A single unusual stall is capped at 50 ms only for the resolution decision. The display still reports the full stall.
+Press **P** in play to see the longest frame in each sampling window. **Input → draw** measures the delay from the latest mouse movement used for a frame until the game submits that frame. Times exclude compositor and display latency. A dash or absent timing means the game had no new mouse movement to measure. The rolling display uses up to 300 frames to show the 95th percentile of frame and input times and 1% low FPS. Two consecutive slow windows can reduce adaptive resolution. A single unusual stall is capped at 50 ms only for the resolution decision. The display still reports the full stall.
+
+Run `node tools/update-timings.mjs` to compare driving, flying and a 250-infected pursuit at a fixed 90 Hz on preloaded ground. This isolates simulation CPU time. Recheck streaming and display latency separately.
+
+During travel the worker can prepare the next sector while the previous one awaits activation. The queue holds up to two requests including replies. A full ring can prefetch one sector ahead of a fast vehicle. New sectors enter the simulation one at a time after frame submission.
+
+A Node check on 456 alternating builds of a 65 by 65 terrain grid reduced the median from 0.423 to 0.095 ms and the 95th percentile from 1.556 to 0.135 ms. The comparison used plain, mixed and alpine ground. The sector culling tests compare vertex and index data and both bounds against the original mesh builder. These timings cover terrain mesh construction only.
 
 Recorded traces at Foz do Monte showed a 228 ms pause just after starting taxi assistance, even with world streaming stopped for the test. The game submitted the affected frame in about 3 ms. A trace caught a 217 ms browser graphics flush. With the HUD hidden the largest gap was 24 ms. A trial using a plain throttle fill in place of the clipped gradient reduced the largest gap across the run to 101 ms, with no repeat of the 200 ms pause as the gauge first filled. The car and plane now share the simpler gauge, which changes colour at high power and at the redline. This trial isolated one cause of stuttering. It did not measure end-to-end mouse latency or retest the final game on the player's display.
 

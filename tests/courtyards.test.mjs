@@ -2,12 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {courtPlan,gateSites} from '../src/courtyards.js'
-import {add,centerBox,dist2,heading,inShape,line,normal,polygon,rect,segDist2,tile,tileAt} from '../src/geo.js'
+import {add,basis,centerBox,dist2,heading,inShape,line,normal,polygon,rect,segDist2,tile,tileAt} from '../src/geo.js'
 import {Game} from '../src/game.js'
 import {T} from '../src/mesh.js'
 import {Land} from '../src/tiles.js'
 import {localCounter,marketDay} from '../src/trade.js'
 import {withinReach} from '../src/vicinity.js'
+import {restStep,sit,stand} from '../src/seating.js'
+import {planStep} from '../src/traversal.js'
 
 const seed='Salt-1XQQGTC',p=[13674687.4,1433636.4]
 test('the photographed block keeps its buildings, one clock and independently accessible market stalls',()=>{
@@ -33,11 +35,46 @@ test('the photographed block keeps its buildings, one clock and independently ac
   assert.equal(faces,16)
   const fittings=data.flatMap(d=>d.fixtures).filter(f=>f.id?.startsWith(plan.id))
   assert(fittings.some(f=>f.type==='seat')&&fittings.some(f=>f.type==='water'))
+  const beds=plan.nodes.filter(node=>node.type==='garden'||node.type==='island')
+  assert(beds.some(f=>f.low)&&beds.some(f=>f.type==='island'))
+  for(const node of beds){
+    const point=basis(node.p,node.u),y=g.space.height(node.p),top=g.space.topAt(node.p,y+1,0)
+    const half=node.type==='garden'?2.16:1.075
+    assert(Math.abs(top-y-.646)<.005,node.id)
+    assert(g.space.solid(node.p,y,.32),node.id)
+    for(const sign of [-1,1]){
+      assert(g.space.solid(point(sign*(half-.01),0),y,.02))
+      assert(!g.space.solid(point(sign*(half+.21),0),y,.02))
+      const moved=g.space.move(point(sign*(half+.74),0),node.u.map(t=>-sign*t*1.74),y,.33)
+      assert(dist2(moved,node.p)>(half+.32)**2,node.id)
+    }
+    if(node.low){
+      assert(!g.space.solid(node.p,top,.33))
+      g.p=point(0,1.9);g.y=g.space.height(g.p);g.room=g.space.room(g.p,g.y)
+      const climb=planStep(g,normal(node.u).map(n=>-n))
+      assert.equal(climb?.kind,'mantle',node.id)
+      assert.equal(climb.floor,top)
+      assert(!g.space.solid(climb.land,climb.floor,.33))
+    }
+  }
+  for(const f of fittings.filter(f=>f.type==='seat')){
+    g.p=add(f.p,f.front,f.depth*.5+.438);g.y=g.space.height(g.p)
+    assert(sit(g,f),f.id)
+    for(let i=0;i<51&&g.seat;i++)restStep(g,{},1/30)
+    assert.equal(g.seat?.phase,'idle',f.id)
+    assert(!g.space.solid(g.p,g.y,.33))
+    stand(g)
+    for(let i=0;i<30&&g.seat;i++)restStep(g,{},1/30)
+    assert(!g.seat&&!g.space.solid(g.p,g.y,.33))
+  }
   const goods=data.flatMap(d=>d.containers).filter(f=>f.court&&f.id.startsWith(plan.id))
   assert.equal(goods.length,stalls.length)
   for(const node of stalls){
     const stock=goods.find(f=>f.id===node.id)
     const front=normal(node.u)
+    const point=basis(node.p,node.u),floor=g.space.height(node.p)
+    for(const side of [-1,1])assert(g.space.solid(point(side*1.571,.93),floor,.1))
+    assert(!g.space.solid(node.p,floor,.33))
     g.p=add(stock.p,front,-1.43)
     g.y=g.space.height(g.p);g.camYaw=heading(front)
     assert(!g.space.solid(g.p,g.y,.32,1.84))
@@ -74,6 +111,11 @@ test('the souq gates leave a clear passage and all eight traders accessible',()=
     for(const sign of [-1,1]){
       const pier=add(gate.p,gate.u,sign*2.48)
       assert(g.space.solid(pier,g.space.height(pier),.32,1.84))
+    }
+    if(gate.flanks.includes(gate.end)){
+      const bed=add(gate.p,gate.u,gate.end*5.686),y=g.space.height(gate.p)
+      assert(g.space.solid(bed,y,.32))
+      assert(Math.abs(g.space.topAt(bed,y+1,0)-y-.818)<.005)
     }
   }
   const goods=sector.containers.filter(c=>c.court&&c.id.startsWith(plan.id))

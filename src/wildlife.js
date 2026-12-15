@@ -1,5 +1,6 @@
 import {add,clamp,decay,dist2,facing,heading,normal,roll,sub,turn,unit} from './geo.js'
-import {livestockHealth,fallLivestock,restoreLivestock} from './cattle.js'
+import {animalBody,fallLivestock,restoreLivestock} from './cattle.js'
+import {vehicleAnimal} from './wildlife-contact.js'
 import {careHistory} from './livestock.js'
 import {celestial} from './climate.js'
 import {domestic,encounters,free,populate,species} from './habitats.js'
@@ -152,7 +153,7 @@ function airborne(g,a,dt){
   const q=add(a.p,facing(a.yaw),dt*a.speed)
   const base=space.height(q)
   const descend=!bat&&!a.alert&&free(space,q,.45)
-  const target=base+(descend?0:(bat?4.6:a.altitude)+.87*Math.sin(a.angle))
+  const target=base+(descend?0:(bat?4.6:a.altitude??4.5)+.87*Math.sin(a.angle))
   const h=Math.max(base,a.y+clamp(target-a.y,-3.78*dt,5.6*dt))
   if(!space.get(q)||h>a.y+dt*7||space.solid(q,h,.18,.31)||space.room(q)){
     // Climb and bank off the facade, away from overhead obstructions.
@@ -181,18 +182,20 @@ export class Wildlife{
   reset(){
     this.animals.length=0;this.visited.clear();this.refresh=0;this.cycle=''
   }
-  strike(g,a,damage,from=g.p){
-    const health=livestockHealth(a.kind)
+  strike(g,a,damage,from=g.p,impact=null){
+    const health=animalBody[a.kind]?.health
     if(a.down||!health||!(damage>0))return
     if(g.livestock.day!==g.day)g.livestock=careHistory(g)
     const hurt=g.livestock.hurt
     hurt[a.id]=Math.min(health,(hurt[a.id]||0)+damage)
-    g.sound('hit',a.p,.91,a.y+species[a.kind].focus*a.size)
+    if(!impact)g.sound('hit',a.p,.91,a.y+species[a.kind].focus*a.size)
     for(const b of this.animals){
       if(b!==a&&b.group===a.group&&nearby(a,b.p,29))startle(g,b,from)
     }
-    if(hurt[a.id]>=health)fallLivestock(g,a,from)
-    else startle(g,a,from)
+    if(hurt[a.id]>=health){
+      if(impact){a.slide=impact;a.y-=a.air;a.air=0}
+      fallLivestock(g,a,from)
+    }else startle(g,a,from)
   }
   stream(g){
     this.refresh=.37
@@ -225,7 +228,7 @@ export class Wildlife{
           (birds?a.kind===plan.kind:true)&&a.group!==plan.key))continue
         const n=this.animals.length
         populate(g.space,d,plan,this.animals,animalLimit)
-        const health=livestockHealth(plan.kind)
+        const health=animalBody[plan.kind].health
         if(health&&g.livestock.day===g.day){
           for(let i=this.animals.length-1;i>=n;i--){
             if(g.livestock.hurt[this.animals[i].id]>=health)this.animals.splice(i,1)
@@ -239,7 +242,10 @@ export class Wildlife{
     if(!(dt>0)||!g.space.sectors.size)return
     this.time+=dt
     if((this.refresh-=dt)<=0)this.stream(g)
-    const noise=g.horde.noise
+    const noise=g.horde.noise,moving=!g.flight&&(g.driving||g.rolling.size)
+    // Reuse the vehicle poses from the horde pass. Peaceful roads skip
+    // that pass entirely, so take one shared sample for the whole herd.
+    if(moving&&this.animals.length&&!g.enemies.length)g.horde.contacts.begin(g,dt)
     for(const a of this.animals){
       if(!g.space.get(a.p))continue
       const step=Math.min(.1,dt)
@@ -259,8 +265,14 @@ export class Wildlife{
           startle(g,a,threat)
         }
       }
+      const p=a.p,y=a.y,yaw=a.yaw
       if(a.kind==='bat'||a.kind===crow&&(a.alert||a.air))airborne(g,a,step)
       else ground(g,a,this.animals,step)
+      if(moving){
+        const from=vehicleAnimal(g,a,dt,p,y,yaw)
+        if(a.down)continue
+        if(from&&!a.alert)startle(g,a,from)
+      }
       advanceBody(a,step)
       if(call[a.kind]&&!a.alert&&nearby(a,g.p,38)){
         a.callIn??=3+roll(a.id,61)*16

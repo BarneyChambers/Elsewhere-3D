@@ -57,7 +57,10 @@ function flank(tile,gate,side,y,city,theme){
   const h=garden?.689:3.857
   m.box(a,y-.659,2.788,h+.66,1.898,sandstone,T.ashlar,u)
   m.box(a,y+h-.021,2.907,.133,2.096,limestone,T.ashlar,u,true)
-  tile.obstacle(a,u,2.834,2.016,y-.624,h+.713)
+  // Keep the buried part of the foundation out of the step height.
+  // The garden's soil is just above the stone coping.
+  if(garden)tile.obstacle(a,u,2.907,2.096,y+h+.129-1.25,1.25)
+  else tile.obstacle(a,u,2.907,2.096,y-.659,h+.771)
   if(garden){
     m.box(a,y+h+.09,2.548,.039,1.699,0x513924,T.grass,u)
     if(!city.frozen)tree(tile,q(x+side*.398,0),gate.id+'/garden',9.6+theme*.69,'garden',true)
@@ -98,7 +101,7 @@ export function marketGate(tile,gate,theme,city){
     m.box(centre,y-.471,1.968,.896,2.234,limestone,T.ashlar,u)
     m.box(centre,spring-.317,1.938,.319,2.206,limestone,T.ashlar,u,true)
     m.box(q(side*3.705,0),spring,1.23,3.961,2.087,sandstone,T.ashlar,u)
-    tile.obstacle(centre,u,1.921,2.16,y-.68,7.824)
+    tile.obstacle(centre,u,1.968,2.234,y-.71,7.773)
     const point=(i,d,z)=>{
       const [dx,h]=archProfile[i]
       return at(q(dx*side*(2.504+d),z),spring+h*(3.014+d))

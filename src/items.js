@@ -4,6 +4,7 @@ import {registerProducts} from './products.js'
 import {registerTapes} from './recordings.js'
 import {registerMotoring} from './motor-goods.js'
 import {registerGoods} from './goods.js'
+import {outfits,rewards,profession,outfitLoot} from './professions.js'
 import {random,hash,clamp} from './geo.js'
 
 export const items={}
@@ -106,6 +107,11 @@ registerGoods(item,make)
 registerMotoring(item,make)
 registerTapes(item)
 registerProducts(item,provision,make)
+for(const [outfit,reward] of Object.entries(rewards)){
+  const {id,weight,art,...props}=reward
+  item(id,outfits[outfit].rare.name,props.slot?'Equipment':'Finds',weight,items[art]?.icon||'map',
+    {...props,value:24,exclusive:outfit})
+}
 export const skills={fitness:'Fitness',craft:'Crafting',care:'First aid',cook:'Cooking',forage:'Foraging',stealth:'Stealth',fight:'Close combat',drive:'Driving'}
 export const level=x=>Math.min(10,Math.floor(Math.sqrt((x||0)/8)))
 export const weight=bag=>Object.entries(bag).reduce((sum,[k,n])=>sum+(items[k]?.weight??0)*n,0)
@@ -122,7 +128,7 @@ for(const id of gunIds){
 }
 item('ammo','Ammo pouch','Supplies',.009,'pack',{note:'A shared reserve for ranged equipment. Your pack total includes the units already loaded.'})
 item('sword','Wayfarer sword','Equipment',.92,'bolt',{slot:'blade',note:'A chipped cavalry sword with a red silk knot. Chain sweeping cuts, guard and counter. Each swing costs stamina.'})
-item('grenade','Orchard grenade','Supplies',.19,'lure',{note:'A battered green souvenir from the orchard depot. Press G in play to throw one. It bounces, then explodes. Keep clear.'})
+item('grenade','Orchard grenade','Supplies',.19,'lure',{note:'A battered green souvenir from the orchard depot. Assign to the action bar to throw one. It bounces, then explodes. Keep clear.'})
 const pools={
   woodland:'wood wood wood herbs thread worms seed',
   crops:'greens greens seed worms',berry:'berries berries herbs seed',
@@ -138,12 +144,12 @@ const pools={
   scrap:'empty cloth scrap tape wood rag wire parts spoiled',
   car:'fuel scrap cell tape fuse parts water bandage lure cloth matches service',
   bag:'book water berries bandage crackers radio matches cell lure thread',
-  crate:'beans water cell parts bandage wire fuse wood matches salve fuel tape radio',
-  infected:'rag cloth cell wrap coins empty crackers wire'
+  crate:'beans water cell parts bandage wire fuse wood matches salve fuel tape radio'
 }
 export function contents(id,kind,seed,skill=0){
+  if(kind==='infected')return outfitLoot(id,seed,profession(id,seed))
   const r=random(hash(id,seed)),pool=(pools[kind]||pools.home).split(' '),bag={}
-  const n=kind==='infected'?r.int(0,2):kind==='woodland'?r.int(2,4):r.int(2,4)+(r()<skill*.048?1:0)
+  const n=kind==='woodland'?r.int(2,4):r.int(2,4)+(r()<skill*.048?1:0)
   for(let i=0;i<n;i++){
     const k=r.pick(pool)
     if(k!=='coins')change(bag,k,1)
@@ -157,9 +163,9 @@ export function contents(id,kind,seed,skill=0){
   if(kind==='parts')change(bag,'parts',1)
   if(kind==='garden')change(bag,'seed',1)
   if(kind==='medical'&&r()<.55)change(bag,'serum',1)
-  if(['crate','parts','car','tools','infected'].includes(kind)&&r()<(kind==='infected'?.2:.61)){
-    if(kind!=='infected'&&r()<.19)change(bag,gunIds[hash(id,seed+327)%gunIds.length],1)
-    change(bag,'ammo',kind==='infected'?r.int(1,4):r.int(4,13))
+  if(['crate','parts','car','tools'].includes(kind)&&r()<.61){
+    if(r()<.19)change(bag,gunIds[hash(id,seed+327)%gunIds.length],1)
+    change(bag,'ammo',r.int(4,13))
   }
   const extra=random(hash(id+'/depot',seed))
   if(['crate','tools','parts','car'].includes(kind)&&extra()<(kind==='crate'?.22:.083))change(bag,'grenade',extra.int(1,3))

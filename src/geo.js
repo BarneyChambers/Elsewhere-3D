@@ -1,6 +1,7 @@
 // Horizontal coordinates are always Elsewhere metres [east, south]. Rebase only on the GPU.
 export * from '../Elsewhere/src/math.js'
 import { clamp, mix, contains, inside, dist, add, sub, unit, normal } from '../Elsewhere/src/math.js'
+import {roadWidth,canStripe} from './road-profile.js'
 export const SIZE = 128
 export const HALF = SIZE / 2
 export const tile = x => Math.floor((x + HALF) / SIZE)
@@ -31,15 +32,13 @@ export function width(t) {
   if (t.railway) return 3.4
   if (t.man_made) return t.man_made==='pier'?5:3
   if (t.waterway) return t.waterway==='river'?16:2
-  if (t.lanes) return Math.max(5,3.25*(+t.lanes||2)+.6)
-  return ({motorway:11,trunk:10,primary:9,secondary:8,tertiary:7.6,residential:6.6,
-    living_street:5.7,service:t.service==='driveway'?2.8:4,track:3.4,cycleway:2,footway:1.65,steps:2})[t.highway]||6.2
+  return roadWidth(t)??({cycleway:2,footway:1.65,steps:2})[t.highway]??6.2
 }
 export const street = t => !!t.highway && !['steps','footway','cycleway','path','track'].includes(t.highway)
 export const lane = t => street(t) && t.highway!=='service'
 // Mapped sidewalks are separate Elsewhere ways. Do not assume an urban
 // pavement on every residential street, pass and intercity link.
-export const pavedRoute=t=>lane(t)&&!['unpaved','gravel','ground','dirt','compacted','paving_stones'].includes(t.surface)
+export const pavedRoute=t=>lane(t)&&canStripe(t)
 export const linedRoute=t=>pavedRoute(t)&&!['residential','living_street'].includes(t.highway)
 export const vergeWalk=t=>lane(t)&&!t.bridge&&!t.tunnel&&t.sidewalk!=='no'&&
   (['yes','both','left','right'].includes(t.sidewalk)||linedRoute(t)&&+t.maxspeed<=50)

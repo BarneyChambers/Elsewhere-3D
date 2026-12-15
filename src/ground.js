@@ -4,6 +4,7 @@ import {paintAirfield} from './airfield-paint.js'
 import {riverEdge} from '../Elsewhere/src/drainage.js'
 import {softGround} from './ground-cover.js'
 import {motorSite,forecourtAxis} from './motor-sites.js'
+import {roadMaterials,roadSurface} from './road-profile.js'
 
 // Splat field. Red selects a material, green is occlusion and blue is painted
 // markings. The shader samples full resolution repeating textures in metres.
@@ -18,7 +19,10 @@ const landuse={residential:grass,commercial:concrete,retail:paving,industrial:co
 const natural={wood:leaves,scrub:soil,heath:grass,grassland:grass,beach:sand,sand,bare_rock:rock,scree:rock,glacier:snow,wetland,water:sea}
 // Signed coverage keeps antialiased yellow edges yellow. 128 is unpainted,
 // dark blue values represent ivory and light blue values represent gold.
-const groundColor=(m,a=195,line=0)=>'rgb('+((m*12)+6)+','+Math.round(a)+','+Math.round(128-line*.497)+')'
+// Five material bits and three guard bits for resolving antialiased edges.
+export const groundInk=m=>m*8+4
+const groundColor=(m,a=195,line=0)=>'rgb('+groundInk(m)+','+Math.round(a)+','+Math.round(128-line*.497)+')'
+export const roadInk=(t,surface)=>!street(t)&&t.highway!=='track'?paving:roadMaterials[surface||roadSurface(t)]
 export function groundType(t){
   if(t.water||t.natural==='water')return sea
   if(t.aeroway)return t.aeroway==='aerodrome'?grass:t.aeroway==='runway'?runway:concrete
@@ -54,7 +58,10 @@ export function layer(f){
   // Draw minor approaches first. A rounded paving-stone cap ending on the
   // centreline must sit under the through road, including at angled junctions.
   if(!lane(t))return 7
-  return linedRoute(t)?11:t.surface==='paving_stones'?9.5:10
+  // When two approaches share a paint layer use the wider surface at
+  // the junction, matching the tyre contact calculation.
+  const rank=roadInk(t,f.roadSurface)>=24?9.5:linedRoute(t)?11:10
+  return rank+Math.min(width(t),24)*.01
 }
 
 export function path(f,o){
@@ -85,23 +92,39 @@ function courtLines(ctx,f,o,m){
   for(const j of [-1,1])p.rect(-w*.23,j*d*.47,w*.46,-j*d*.18)
   stroke(ctx,p,m,.17,202,198);ctx.restore()
 }
-function curve(ctx,f,p,stage){
+// Use the original line and a bounded mitre at bends. Rebuilding the same
+// path in neighbouring sectors keeps both lane offsets and dash phase.
+function laneDividers(f,o,offset){
+  const left=new Path2D(),right=new Path2D()
+  let end
+  for(let i=0;i<f.p.length;i++){
+    const a=f.p[i],start=end
+    if(i+1<f.p.length)end=normal(unit(sub(f.p[i+1],a)))
+    const b=start||end,k=offset/Math.max(.8,1+b[0]*end[0]+b[1]*end[1])
+    const dx=(b[0]+end[0])*k,dz=(b[1]+end[1])*k,x=a[0]-o[0],z=a[1]-o[1]
+    if(i){
+      left.lineTo(x-dx,z-dz);right.lineTo(x+dx,z+dz)
+    }else{
+      left.moveTo(x-dx,z-dz);right.moveTo(x+dx,z+dz)
+    }
+  }
+  return [left,right]
+}
+function curve(ctx,f,p,stage,o){
   const t=f.tags,w=width(t)
   if(f.abbey&&['bridge','turn','flight','shelf-steps'].includes(f.abbey.kind))return
   if(f.polder&&['pipe','waterbus','bridge','gangway'].includes(f.polder.kind))return
   if(f.hydro&&['dam','crest','penstock','catwalk'].includes(f.hydro.kind))return
-  if(t.route==='ferry'||t.barrier||t.boundary||t.power||t.railway==='subway'||t.tunnel)return
-  const track=t.highway==='track'||['gravel','ground','compacted'].includes(t.surface)
+  if(f.p.length<2||t.route==='ferry'||t.barrier||t.boundary||t.power||t.railway==='subway'||t.tunnel)return
   if(t.aeroway)return
   const m=t.railway?rail:t.man_made==='pier'?timber:
-    t.man_made==='breakwater'?rock:t.waterway?sea:track?mud:!street(t)||t.surface==='paving_stones'?paving:asphalt
+    t.man_made==='breakwater'?rock:t.waterway?sea:roadInk(t,f.roadSurface)
   if(!t.highway&&!t.railway&&!t.waterway&&!t.man_made)return
   if(stage===0){
     if(vergeWalk(t)){
       stroke(ctx,p,soil,w+4.7,118)
       stroke(ctx,p,paving,w+4.15,202)
-      // Keep adjacent material codes at this edge. Otherwise bilinear sampling
-      // can decode intermediate IDs as snow, water or a sports pitch.
+      // Light kerb lip and a narrow occlusion line against the carriageway.
       stroke(ctx,p,paving,w+.65,247)
       stroke(ctx,p,paving,w+.25,103)
     }else if(lane(t)&&!t.bridge){
@@ -122,23 +145,36 @@ function curve(ctx,f,p,stage){
       stroke(ctx,p,soil,w-.46,152)
       stroke(ctx,p,grass,1.08,129,0,[7.76,3.15])
     }
-    if(lane(t)){
+    if(m>=27&&w>=2.5&&!f.ghost){
+      // A light shoulder and softer paired wheel ruts in loose aggregate.
+      stroke(ctx,p,m,w-.42,206)
+      const gauge=w>5.6?w*.5:1.62
+      stroke(ctx,p,m,gauge+.39,146)
+      stroke(ctx,p,m,gauge-.39,201)
+    }else if(lane(t)){
       stroke(ctx,p,m,w-.54,202)
-      if(w>5.8&&linedRoute(t)) {
-        stroke(ctx,p,m,w-.95,193,138)
-        stroke(ctx,p,m,w-1.31,195)
+      if(w>5&&linedRoute(t)){
+        const edge=w-(t.highway==='motorway'&&w>15?2.68:w>=12?1.36:.84)
+        stroke(ctx,p,m,edge,193,w>=12?224:151)
+        stroke(ctx,p,m,edge-.36,195)
       }
     }
     return
   }
   ctx.lineCap='butt'
-  if(linedRoute(t)&&w>=6.3&&m===asphalt){
-    // Keep crossings and shoulder marks ivory on two-way roads.
-    const major=w>=8&&t.oneway!=='yes'
-    if(major){
-      stroke(ctx,p,m,.52,195,-251)
-      stroke(ctx,p,m,.149,188)
-    }else stroke(ctx,p,m,.202,195,t.oneway==='yes'?179:-247,[3.13,5.263])
+  if(m<24&&linedRoute(t)&&w>=6.3&&+t.lanes!==1){
+    const oneWay=t.oneway==='yes',lanes=+t.lanes||(t.highway==='motorway'?4:2)
+    if(lanes>=3&&w>=9){
+      const offset=lanes===3?(w-1)/6:(w-(w>15?2.68:1.36))/4
+      const turning=lanes===3&&!oneWay
+      for(const divider of laneDividers(f,o,offset)){
+        stroke(ctx,divider,m,.185,195,turning?-231:223,turning?[3,3]:[4.1,7.3])
+      }
+    }
+    if(!oneWay&&lanes!==3&&w>=8){
+      stroke(ctx,p,m,lanes>=4?.86:.52,195,-251)
+      stroke(ctx,p,m,lanes>=4?.46:.149,188)
+    }else if(lanes%2===0)stroke(ctx,p,m,.202,195,oneWay?179:-247,[3.13,5.263])
   }
   else if(t.railway&&!f.ghost)stroke(ctx,p,m,2.7,101,0,[.22,.49])
   ctx.lineCap='round'
@@ -170,14 +206,14 @@ function markCrossings(ctx,fs,o){
     if(t.highway==='turning_circle'){
       ctx.fillStyle=groundColor(asphalt);ctx.beginPath();ctx.arc(...sub(p,o),+t.diameter/2||7.5,0,Math.PI*2);ctx.fill()
     } else if(t.highway==='crossing'){
-      let best=1e5,a,w
+      let best=1e5,a,w,m
       for(const r of fs)if(r.kind==='line'&&lane(r.tags))segments(r,centerBox(p,9),(q,b,u)=>{
         const d=segDist2(p,q,b)
-        if(d<best){best=d;a=Math.atan2(u[1],u[0]);w=width(r.tags)}
+        if(d<best){best=d;a=Math.atan2(u[1],u[0]);w=width(r.tags);m=roadInk(r.tags,r.roadSurface)}
       })
       if(a!=null){
         ctx.save();ctx.translate(...sub(p,o));ctx.rotate(a)
-        for(let y=-w/2+.6;y<w/2-.25;y+=.97)strip(ctx,[0,y],3.4,.49,asphalt,189,181)
+        for(let y=-w/2+.6;y<w/2-.25;y+=.97)strip(ctx,[0,y],3.4,.49,m,189,181)
         ctx.restore()
       }
     }
@@ -188,7 +224,7 @@ function markCrossings(ctx,fs,o){
 // Snap edge texels to a locally present ink. Continuous AO and road paint
 // stay untouched. Run this once in the generation worker, never per frame.
 function repairTexel(data,k,v,row,stencil){
-  if(v%12===6&&
+  if(v%8===4&&
     (k+4<data.length&&v===data[k+4]||k>=4&&v===data[k-4])&&
     (k+row<data.length&&v===data[k+row]||k>=row&&v===data[k-row]))return
   let best=256,next=v
@@ -197,7 +233,7 @@ function repairTexel(data,k,v,row,stencil){
     const a=k+stencil[i]
     if(a<0||a>=data.length||edge&&Math.abs(a%row-x)>4)continue
     const r=data[a]
-    if(r===v||r%12!==6)continue
+    if(r===v||r%8!==4)continue
     const delta=Math.abs(v-r)
     if(delta<best){best=delta;next=r}
   }
@@ -398,10 +434,10 @@ export function paint(tile,res=1024) {
       ctx.fill(brookPath(f,o))
       fallBed(ctx,f,o)
     }
-    else {curve(ctx,f,p,1);curve(ctx,f,p,2)}
+    else {curve(ctx,f,p,1,o);curve(ctx,f,p,2,o)}
   }
   loadingLines(ctx,tile,o)
-  for(const group of [roads,bridges])for(let stage=0;stage<=2;stage++)for(const [f,p] of group)curve(ctx,f,p,stage)
+  for(const group of [roads,bridges])for(let stage=0;stage<=2;stage++)for(const [f,p] of group)curve(ctx,f,p,stage,o)
   markCrossings(ctx,fs,o)
   paintAirfield(ctx,fs,o,groundColor,tile.airports,tile.box)
   // Contact darkening stays attached to the exact footprint, including its inner rings.

@@ -51,7 +51,7 @@ function pump(tile,bay,x,brand,top,site){
   tile.fixtures.push({...site,id:site.id+'/pump/'+a,station:site.id,p:q(x-a*.407,0),centre:site.p,y:y+1.13,u})
 }
 
-function marquee(tile,bay,brand,height,w,d){
+function marquee(tile,bay,brand,height,w,d,stop){
   const {u,q}=bay,m=tile.base,n=tile.near,{color,ink,trim}=brand
   const centre=q(0,0),top=height+.54
   m.box(centre,height,w,.142,d,ivory,T.metal,u,true)
@@ -62,7 +62,7 @@ function marquee(tile,bay,brand,height,w,d){
   for(const s of [-1,1]){
     const e=s*d/2
     m.box(q(0,e),height-.027,4.879,.944,.192,ink,T.metal,u,true)
-    tile.label(q(0,e+s*.103),u,height,4.747,.854,'MOTOR SERVICE',color,s,brand.style)
+    tile.label(q(0,e+s*.103),u,height,4.747,.854,stop?'PETROL + MOTEL':'MOTOR SERVICE',color,s,brand.style)
     for(const a of [-1,1]){
       // Backlit speed lines run out toward the corners.
       for(let j=0;j<3;j++){
@@ -76,7 +76,7 @@ function marquee(tile,bay,brand,height,w,d){
   tile.lights.push({p:centre,y:height-.35,kind:'lamp'})
 }
 
-function pylon(tile,site,bay,brand,sign){
+function pylon(tile,site,bay,brand,sign,stop){
   const m=tile.base,n=tile.near,{u,v,q}=bay,{ink,color,trim}=brand
   const p=q(...sign),y=tile.h(p),h=y+4.45
   m.box(p,y-.31,1.33,.59,.84,0xaba593,T.concrete,u)
@@ -87,9 +87,11 @@ function pylon(tile,site,bay,brand,sign){
   m.beam(at(add(p,v,-.15),h+.43),at(add(p,v,.15),h+.43),1.244,trim,T.metal,24,1.244,true)
   m.beam(at(add(p,v,-.161),h+.43),at(add(p,v,.161),h+.43),1.164,color,T.metal,24,1.164,true)
   m.box(p,h-.019,3.551,.846,.397,ink,T.metal,u,true)
+  if(stop)m.box(p,h-2.64,3.57,.86,.39,trim,T.metal,u,true)
   for(const s of [-1,1]){
     tile.label(add(p,v,s*.205),u,h+.014,3.44,.777,brand.name,color,s,brand.style)
     tile.label(add(p,v,s*.13),u,h-1.614,1.734,.71,'FUEL  +  OIL',ink,s,2)
+    if(stop)tile.label(add(p,v,s*.205),u,h-2.59,3.47,.76,stop.name,ink,s,{ink:trim,glow:true})
     for(const a of [-1,1]){
       n.box(add(p,u,a*1.657),h+.82,.042,.199,.056,rubber,T.metal,u)
       n.box(add(p,u,a*1.657),h+.985,.3,.078,.304,ivory,T.light,u,true)
@@ -145,9 +147,9 @@ export function forecourt(tile,f,r){
   const large=rect(p,u,12,8.3).every(a=>inShape(a,f))
   const top=Math.max(...rect(p,u,6.4,4.1).map(a=>tile.h(a)))+3.82
   for(const s of [-1,1])pump(tile,bay,3*s,brand,top,site)
-  marquee(tile,bay,brand,top,large?11.81:9.14,large?7.64:5.94)
+  marquee(tile,bay,brand,top,large?11.81:9.14,large?7.64:5.94,f.highwayStop)
   const sign=[[-5.49,-5.96],[5.49,-5.96],[-4.32,-3.41],[-3.14,-3.43]].find(t=>rect(q(...t),u,2.31,1.03).every(a=>inShape(a,f)))
-  if(sign)pylon(tile,site,bay,brand,sign)
+  if(sign)pylon(tile,site,bay,brand,sign,f.highwayStop)
   if(rect(q(5,0),u,1.5,3.63).every(a=>inShape(a,f)))tyreStand(tile,bay,brand,5,id)
   for(let i=-4;i<=4;i++)if(Math.abs(i)>1){
     const a=q(i*3.34+(i<0?-1:1),0)

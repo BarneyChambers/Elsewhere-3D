@@ -1,4 +1,5 @@
 import {springDrop,tread} from './tyre-condition.js'
+import {roadSurface} from './road-profile.js'
 import {add,clamp,mix,normal,width,segDist2,inShape,vergeWalk,surface as coverAt} from './geo.js'
 
 // The road paint is generated in a worker, never read back from the GPU.
@@ -11,10 +12,10 @@ function patch(d,p){
     const t=f.tags
     if(t.tunnel||t.highway==='steps')continue
     const half=width(t)*.5,verge=vergeWalk(t)?2.05:.0
-    const loose=t.highway==='track'||['gravel','ground','dirt','unpaved','compacted'].includes(t.surface)
+    const material=t.highway?materials[f.roadSurface||roadSurface(t)]||tarmac:tarmac
     for(let i=1;i<f.p.length;i++){
       const a=f.p[i-1],b=f.p[i]
-      if(segDist2(p,a,b)<(r+half+verge)**2)roads.push({a,b,half,verge,loose})
+      if(segDist2(p,a,b)<(r+half+verge)**2)roads.push({a,b,half,verge,material})
     }
   }
   for(const f of d.features){
@@ -36,6 +37,24 @@ const mud={name:'mud',grip:.516,drag:3.64,bump:.046}
 const sand={name:'sand',grip:.607,drag:3.12,bump:.031}
 const snow={name:'snow',grip:.56,drag:1.84,bump:.019}
 const slush={name:'snow',grip:.452,drag:2.64,bump:.038}
+// Keep the existing tyre, dirt and spray families. Each finish has its
+// own suspension input, rolling resistance, traction and dashboard label.
+const materials={
+  asphalt:tarmac,
+  fresh_asphalt:{name:'asphalt',label:'New asphalt',grip:1.022,drag:.982,bump:.001},
+  worn_asphalt:{name:'asphalt',label:'Worn asphalt',grip:.957,drag:1.093,bump:.006},
+  patched_asphalt:{name:'asphalt',label:'Patchwork',grip:.946,drag:1.139,bump:.012},
+  chipseal:{name:'asphalt',label:'Chip seal',grip:.98,drag:1.09,bump:.005},
+  concrete:{name:'asphalt',label:'Concrete',grip:.988,drag:1.026,bump:.004},
+  brick:{name:'asphalt',label:'Brick',grip:.904,drag:1.21,bump:.011},
+  cobblestone:{name:'asphalt',label:'Cobbles',grip:.843,drag:1.43,bump:.024},
+  paving_stones:{...setts,label:'Paving'},
+  gravel,
+  compacted:{name:'gravel',label:'Compacted',grip:.828,drag:1.56,bump:.016},
+  dirt:{name:'gravel',label:'Dirt',grip:.736,drag:1.99,bump:.028},
+  clay:{name:'gravel',label:'Clay',grip:.714,drag:2.12,bump:.026},
+  sand
+}
 // Cache the whole progression to dry soil for each weather state. All
 // four wheels and their tread variants can reuse stable patch identities.
 function verge(to){
@@ -47,24 +66,23 @@ function verge(to){
   })
 }
 const dryVerge=verge(grass),wetVerge=verge(mud)
-const trailPatches=new Map([tarmac,setts,gravel,snow,slush,...dryVerge,...wetVerge].map(s=>[s,{...s,
+const trailPatches=new Map([...Object.values(materials),setts,snow,slush,...dryVerge,...wetVerge].map(s=>[s,{...s,
   grip:s.grip*(s.name==='asphalt'?.967:1.225),drag:s.drag*(s.name==='asphalt'?1.091:.819)}]))
 export function roadContact(space,p,winter,soaked){
   const d=space.get(p)
   if(!d||(!d.env&&!d.roads.length))return winter?snow:tarmac
   let c=patches.get(d)
   if(!c||(c.p[0]-p[0])**2+(c.p[1]-p[1])**2>30)c=patch(d,p)
-  let surface
+  let surface,widest=0
   for(const s of c.roads){
     const r=segDist2(p,s.a,s.b)
     if(r<(s.half+s.verge)**2){
       if(r<s.half*s.half){
-        if(!s.loose)return winter?snow:tarmac
-        surface=gravel
+        if(s.half>widest){surface=s.material;widest=s.half}
       }else surface||=setts
     }
   }
-  if(surface)return winter?snow:surface===gravel&&soaked?mud:surface
+  if(surface)return winter?snow:surface.name==='gravel'&&soaked?mud:surface
   for(const f of c.land)if((winter||!d.cover||!f.tags.natural)&&inShape(p,f))return winter?snow:f.tags.natural?sand:f.tags.landuse?setts:tarmac
   if(winter)return slush
   if(d.cover)return (soaked?wetVerge:dryVerge)[Math.min(16,Math.round(coverAt(d.cover,d.origin,p[0],p[1])*.25))]
@@ -125,5 +143,5 @@ export function roadSamples(g,v,fit,roughGrip=1){
   const rearGrip=(patch[0].grip+patch[1].grip)*.5*grip
   const surface=patch[0]===patch[1]?patch[0]:patch[2]===patch[3]?patch[2]:patch[0]
   return {xy,height,patch,pitch,bank,ground,ridePitch,rideBank,rideGround,friction:grip,grip:traction*.25*grip,frontGrip,rearGrip,
-    surface:surface.name,drag:resistance*.25,rough:roughness*.25}
+    surface:surface.name,label:surface.label,drag:resistance*.25,rough:roughness*.25}
 }

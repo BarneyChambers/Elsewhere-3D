@@ -122,7 +122,7 @@ export class Sound{
       for(const offset of [.024,.162,.382,.508])layer('bottle',.18,offset,1.56+offset*.42)
     }
     if(event==='mixtape'){
-      this.reel=g?.deck?.playing?null:{start:t+.17,step:0,side:this.side}
+      this.reel=g?.deck?.playing?null:{start:t+.17,step:0,side:this.side,pier:follow?.item==='pier'}
       this.side=!this.side
       layer('fastener',.081,.095,1.21)
     }
@@ -337,14 +337,15 @@ export class Sound{
     const roll=this.reel
     // Queue one beat at a time, so a long recording never takes all the
     // voices the world needs. Skip missed beats if the tab went to sleep.
-    const beat=.343,age=t-roll.start
-    const line=roll.side?[7,10,12,10,7,3,5,7,2,5,7,5,2,-2,0,null]:[0,7,9,12,11,7,4,2,-3,4,7,9,7,4,0,null]
+    const beat=roll.pier?.286:.343,age=t-roll.start
+    const line=roll.pier?[9,null,12,16,14,12,9,7,5,9,12,14,11,7,4,null]:
+      roll.side?[7,10,12,10,7,3,5,7,2,5,7,5,2,-2,0,null]:[0,7,9,12,11,7,4,2,-3,4,7,9,7,4,0,null]
     roll.step=Math.max(roll.step,Math.floor(age/beat))
     if(roll.step>=48){this.reel=null;return}
     if(roll.step*beat-age>.176)return
     const i=roll.step++,delay=Math.max(0,i*beat-age),j=i%16
     const pitch=k=>Math.pow(2,k/12)
-    if(i%4===0)this.layer('strings',.115,pitch((roll.side?[3,0,5,-2]:[0,-5,-3,-5])[j/4]),delay,'score',2)
+    if(i%4===0)this.layer('strings',.115,pitch((roll.pier?[-3,0,5,-5]:roll.side?[3,0,5,-2]:[0,-5,-3,-5])[j/4]),delay,'score',2)
     if(line[j]!==null){
       const n=line[j]+(i>=16&&i<32?5:0)
       this.layer('felt',i%2?.175:.206,pitch(n),delay,'score',2)

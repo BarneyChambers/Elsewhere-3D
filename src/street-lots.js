@@ -1,4 +1,6 @@
 import {add,area,bounds,centroid,contains,dist2,dot,hits,intersection,lerp,nearest,normal,pad,segDist2,street,sub,unit,vergeWalk,width} from './geo.js'
+import {surfaceRoads} from './road-profile.js'
+import {highwayStops} from './highway-stops.js'
 
 // The atlas reserves 2 m from the centre of some local links. A two-lane
 // road here can be 7.1 m across before its pavement. Fit the actual road
@@ -138,7 +140,7 @@ function refit(f,near){
 }
 
 export function streetFeatures(world,box,zoom=19){
-  const fs=world.query(box,zoom),conflicts=corridors(fs,box)
+  const fs=highwayStops(world,surfaceRoads(world.query(box,zoom),world.s),box,zoom),conflicts=corridors(fs,box)
   if(!conflicts)return fs
   const lots=new Map()
   for(const f of fs){

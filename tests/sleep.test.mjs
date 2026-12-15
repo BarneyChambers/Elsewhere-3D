@@ -9,6 +9,66 @@ function bedroom(){
   return g
 }
 
+function parked(){
+  const g=world()
+  const v={id:'car',type:'car',model:0,p:g.p.slice(),u:[0,-1],y:0,yaw:0,v:0,hp:65,fuel:21}
+  g.vehicles[v.id]=v;g.driving=v.id;g.reindex()
+  return {g,v}
+}
+
+test('a stopped car offers two hours of sheltered sleep without leaving the seat or burning fuel',()=>{
+  const {g,v}=parked(),start=g.clock
+  Object.assign(g,{energy:5,health:71,warmth:24,stamina:8,pain:24,food:27,water:32})
+  g.bag.berries=2;g.perishable.berries=start+90
+  g.structures.push({type:'plot',created:start-970})
+  const where=g.p.slice()
+  let saved
+  g.onSave=()=>{saved=JSON.parse(JSON.stringify(g.snapshot()))}
+  assert.equal(g.carRestWarning,'')
+  assert.equal(g.sleepInCar(),120)
+  assert.equal(g.clock,start+120)
+  assert(g.energy>25&&g.health>71&&g.stamina>8&&g.warmth>24&&g.pain<24)
+  assert.equal(g.food,27);assert.equal(g.water,32)
+  assert.equal(g.bag.spoiled,2)
+  assert(g.structures[0].ripe)
+  assert.equal(g.driving,v.id)
+  assert.deepEqual(g.p,where)
+  assert.equal(v.fuel,21);assert.equal(v.hp,65)
+  assert.equal(saved.driving,v.id)
+  assert.equal(saved.clock,g.clock)
+  assert.equal(saved.vehicles[v.id].fuel,21)
+})
+
+test('car rest wakes on a watch alarm across midnight and for worsening infection',()=>{
+  const {g}=parked()
+  g.clock=1432;g.bag.watch=1;g.alarm=7
+  assert.equal(g.sleepInCar(),15)
+  assert.equal(g.date,'00:07')
+  assert.match(g.messages.at(-1).text,/Pocket watch/)
+  g.infection=98.85
+  assert.equal(g.sleepInCar(),6)
+  assert.match(g.messages.at(-1).text,/infection/)
+  assert.equal(g.sleepInCar(),0)
+})
+
+test('boarding, motion, unsafe vehicles and nearby threats block sleep without advancing or saving',()=>{
+  for(const [game,vehicle,warning] of [
+    [{driving:null},{},/seat/],[{board:{}},{},/seat/],[{flight:{}},{},/seat/],
+    [{},{v:-.52},/Stop/],[{},{lateral:.42},/Stop/],[{},{spin:.24},/Stop/],
+    [{},{tumble:{rest:true}},/Right/],[{},{airborne:true},/Stop/],[{},{burnout:1},/Stop/],
+    [{enemies:[{hp:35,p:[2,4]}]},{},/dangerous/],[{bleed:1},{},/bleeding/],
+    [{water:8},{},/Drink/],[{food:7},{},/Eat/]
+  ]){
+    const {g,v}=parked()
+    Object.assign(g,game);Object.assign(v,vehicle)
+    const before=[g.clock,g.food,g.water,g.energy,v.v,v.fuel]
+    g.onSave=()=>assert.fail('Unsafe rest saved')
+    assert.equal(g.sleepInCar(),0)
+    assert.match(g.messages.at(-1).text,warning)
+    assert.deepEqual([g.clock,g.food,g.water,g.energy,v.v,v.fuel],before)
+  }
+})
+
 test('sleep and seated naps preserve food and water even outside in heat',()=>{
   const g=world()
   g.space.get(g.p).env={temperature:1,moisture:.02}

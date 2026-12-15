@@ -196,6 +196,24 @@ kbd{background:#071c2ad6;color:#ffda90;border:1px solid #e7a45f99;border-radius:
 .dash.inCab .dashHealth{display:flex;gap:7px}
 .dash.inCab label,.dash.inCab .gauge,.dash.inCab small{font-size:13px}
 .dash.inCab .tach{display:none}
+/* Reserve a stable width for fractional fuel, manual gears and road names.
+   Keep the flight strip independent of the vehicle readouts. */
+@media(min-width:960px){
+  .dash:not(.aircraftDash){zoom:1.15;padding-block:8px;gap:9px}
+  .dash:not(.aircraftDash) section{width:112px}
+  .dash:not(.aircraftDash) b{min-width:32px}
+  .dash:not(.aircraftDash) .gauge{min-width:68px;font-size:17px;font-variant-numeric:tabular-nums}
+  .dash:not(.aircraftDash) .gauge svg{width:18px;height:18px}
+  .dash:not(.aircraftDash) label{font-size:16px}
+  .dash.inCab strong{font-size:34px}
+  .dash.inCab .dashHealth{display:grid;gap:3px}
+}
+@media(min-width:1360px){.dash:not(.aircraftDash){zoom:1.4}}
+@media(min-width:1650px){.dash:not(.aircraftDash){zoom:1.75}}
+@media(min-width:2100px){.dash:not(.aircraftDash){zoom:2.1}}
+@media(min-width:2650px){.dash:not(.aircraftDash){zoom:2.6}}
+@media(min-width:3200px){.dash:not(.aircraftDash){zoom:3.1}}
+@media(min-width:3700px){.dash:not(.aircraftDash){zoom:3.5}}
 @media(max-width:700px){.dash{padding-inline:12px 21px;gap:5px}.dash strong{font-size:29px}.dash section{width:70px}.dash label{font-size:13px}}
 
 .towDial{

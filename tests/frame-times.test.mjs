@@ -26,6 +26,52 @@ test('the P display reports real hitches while adaptive resolution ignores singl
   assert.deepEqual(sizes,[])
 })
 
+test('P keeps at most 300 frames and measures the slowest 1% independently of the short peak',()=>{
+  const {stats,metrics,view}=rig()
+  const sample=ms=>stats.measure(ms/1000,metrics,view,false,true)
+  for(let i=0;i<470;i++)sample(250)
+  for(let i=0;i<280;i++)sample(10)
+  for(let i=0;i<17;i++)sample(20)
+  sample(30);sample(50);sample(70)
+  stats.report(metrics)
+  assert.equal(stats.samples,300)
+  assert.equal(metrics.p95,20)
+  assert.equal(metrics.low,20)
+  assert.equal(metrics.inputP95,null)
+  assert.equal(view.scale,1)
+})
+
+test('P reports mouse delay percentiles only from frames with input and expires idle history',()=>{
+  const {stats,metrics,view}=rig()
+  const frame=()=>stats.measure(1/60,metrics,view,false,true)
+  for(let i=0;i<43;i++){
+    frame()
+    stats.submitted(100,100+i*.5)
+  }
+  frame()
+  assert.equal(metrics.p95,16.7)
+  assert.equal(metrics.low,60)
+  assert.equal(metrics.inputP95,20)
+  assert.equal(metrics.input,21)
+  for(let i=0;i<350;i++){
+    frame()
+    stats.submitted(111,110)
+    stats.submitted(0,110)
+  }
+  assert.equal(metrics.inputP95,null)
+  assert.equal(metrics.input,null)
+  stats.submitted(10,36)
+  stats.measure(.01,metrics,view,false,false)
+  assert.equal(stats.samples,0)
+  assert.equal(metrics.p95,null)
+  frame()
+  assert.equal(stats.samples,1)
+  stats.reset()
+  for(let i=0;i<44;i++)frame()
+  assert.equal(metrics.inputP95,null)
+  assert.equal(stats.samples,44)
+})
+
 test('sustained slow frames scale down sooner and recover cautiously within the original budget',()=>{
   const {run,view,sizes,stats}=rig()
   run(22,1/30)

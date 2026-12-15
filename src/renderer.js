@@ -1,6 +1,6 @@
 import {cars} from './car-models.js'
 import * as THREE from 'three'
-import {T,Batch} from './mesh.js'
+import {T,Batch,STRIDE} from './mesh.js'
 import {inWell,stairCamera} from './stairs.js'
 import {opticFov,eyeHeight} from './optics.js'
 import {roomBatch,upperRoom} from './interior.js'
@@ -51,20 +51,42 @@ function target(w,h,depth=false){
   if(depth)t.depthTexture=new THREE.DepthTexture(w,h,THREE.UnsignedIntType)
   return t
 }
-function ground(d) {
-  const m=new Batch(),c=d.cover,alpine=c?.length>coverSize
+// All sectors share the same grid and UVs. Only sample heights, material
+// weights and slopes change while streaming. Each mesh owns its vertex data.
+let grid
+function template(){
+  const data=new Float32Array(coverSize*STRIDE),indices=new Uint16Array(GRID*GRID*6)
+  let cursor=0
   for(let j=0;j<=GRID;j++)for(let i=0;i<=GRID;i++){
-    const x=i/GRID,z=j/GRID,k=i+j*(GRID+1)
-    const a=d.heights,r=GRID+1
-    const dx=(a[i?k-1:k]-a[i<GRID?k+1:k])/(i&&i<GRID?2:1)
-    const dz=(a[j?k-r:k]-a[j<GRID?k+r:k])/(j&&j<GRID?2:1)
-    // The terrain already has a colour attribute. Let the GPU interpolate
-    // the three material weights without another full-resolution splat.
-    const tint=c?(c[k]<<16)|(alpine?(c[k+coverSize]<<8)|c[k+2*coverSize]:0):0xffffff
-    m.vertex([(x-.5)*SIZE,a[k],(z-.5)*SIZE],[dx,SIZE/GRID,dz],x,z,T.grass,tint)
-    if(i<GRID&&j<GRID)m.indices.push(k,k+GRID+1,k+1,k+1,k+GRID+1,k+GRID+2)
+    const x=i/GRID,z=j/GRID,k=i+j*(GRID+1),off=k*STRIDE
+    data[off]=(x-.5)*SIZE;data[off+2]=(z-.5)*SIZE;data[off+4]=SIZE/GRID
+    data[off+6]=x;data[off+7]=z;data[off+8]=T.grass;data[off+9]=0xffffff
+    if(i===GRID||j===GRID)continue
+    indices[cursor++]=k;indices[cursor++]=k+GRID+1;indices[cursor++]=k+1
+    indices[cursor++]=k+1;indices[cursor++]=k+GRID+1;indices[cursor++]=k+GRID+2
   }
-  return sectorGeometry(m.bake())
+  return {data,indices}
+}
+export function ground({heights:a,cover:c}){
+  grid??=template()
+  const data=grid.data.slice(),alpine=c?.length>coverSize,r=GRID+1
+  let lo=Infinity,hi=-Infinity
+  for(let j=0,k=0;j<=GRID;j++)for(let i=0;i<=GRID;i++,k++){
+    const off=k*STRIDE
+    data[off+1]=a[k]
+    lo=Math.min(lo,a[k]);hi=Math.max(hi,a[k])
+    data[off+3]=(a[i?k-1:k]-a[i<GRID?k+1:k])/(i&&i<GRID?2:1)
+    data[off+5]=(a[j?k-r:k]-a[j<GRID?k+r:k])/(j&&j<GRID?2:1)
+    if(c)data[off+9]=(c[k]<<16)|(alpine?(c[k+coverSize]<<8)|c[k+2*coverSize]:0)
+  }
+  const cy=(lo+hi)*.5
+  let radius2=0
+  for(let k=0;k<data.length;k+=STRIDE){
+    const x=data[k],y=data[k+1]-cy,z=data[k+2]
+    radius2=Math.max(radius2,x*x+y*y+z*z)
+  }
+  const sphere=[0,cy,0,Math.sqrt(radius2),HALF,(hi-lo)*.5,HALF]
+  return sectorGeometry({data,indices:grid.indices,sphere})
 }
 function visibleMesh(geo,material,casts=true){
   const mesh=new THREE.Mesh(geo,material)
@@ -200,7 +222,7 @@ export class View {
     // carries a smaller species-specific palette and the same vertex rig.
     const depth=this.depthMat
     depth.defines.VEHICLE_DEPTH=1
-    depth.uniforms={...depth.uniforms,poses:U(null)}
+    depth.uniforms={...depth.uniforms,poses:U(null),wardrobe:U(null)}
     depth.onBeforeRender=(gl,scene,camera,geometry,object)=>{
       const poses=object.material.uniforms?.poses?.value||this.uniforms.poses.value
       if(depth.uniforms.poses.value!==poses){

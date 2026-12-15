@@ -63,7 +63,6 @@ export class Effects{
     cancelField(g)
     g.yaw=g.camYaw
     this.toss={at:g.time,progress:0,released:false}
-    g.quickUntil=g.time+2.6
     return true
   }
   release(g){

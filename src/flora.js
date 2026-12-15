@@ -37,7 +37,7 @@ export function plantingSpace(tile,p,height=6){
     if(inShape(p,f)||f.p.some((v,i)=>segDist2(p,v,f.p.at(i-1))<1.74**2))return false
   }
   const areas=tile.roadAreas??=tile.fs.filter(f=>f.kind==='area'&&!f.tags.tunnel&&
-    (f.tags.highway||f.tags['area:highway']||f.tags.aeroway==='runway'||f.tags.aeroway==='taxiway'))
+    (f.tags.highway||f.tags['area:highway']||f.highwayStop||f.tags.aeroway==='runway'||f.tags.aeroway==='taxiway'))
   for(const f of areas){
     if(!inside(p,pad(f.box,margin)))continue
     if(inShape(p,f))return false

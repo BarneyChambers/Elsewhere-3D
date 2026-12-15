@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import {frostField,buriedAt} from './frost.js'
-import {coverSize} from './ground-cover.js'
+import {coverSize,furrowFrequency} from './ground-cover.js'
 import {GRID,HALF,SIZE,clamp} from './geo.js'
 
 // A draw submits runs of eight adjacent blade cells. Only a whole block
@@ -13,7 +13,7 @@ const kinds=[1,2,10,12,17,18,19],density=.43
 const minGreen=Math.floor(density*255)
 const plantable=new Uint8Array(256)
 // A normalized texture sample at a material boundary can round down.
-for(const k of kinds)plantable.fill(1,k*12,k*12+13)
+for(const k of kinds)plantable.fill(1,k*8,k*8+9)
 function grows(mask,size,stride,x,z){
   // Include both neighbours of a boundary that float root jitter can reach.
   const left=Math.max(0,Math.floor(x*stride-.001)),right=Math.min(size,Math.ceil((x+1)*stride+.001))
@@ -97,19 +97,19 @@ const vertex=`
 uniform sampler2D splat,heights,cloud,shadowDepth,weatherField,habitat;
 uniform vec4 patchGrid;
 attribute vec2 rowStart;
-uniform vec3 observer;
+uniform vec3 observer,bladeFade;
 uniform vec2 salt;
 uniform vec2 windVelocity,deck;
 uniform vec4 cloudUV;
 uniform float flash,skyCover,directSun;
-uniform float time,rain,day,reach,stepWeight,powder;
+uniform float time,rain,day,stepWeight,powder;
 uniform vec2 shift;
 ${frostField}
 uniform mat4 lightMatrix;
 uniform vec3 sun,tintSun;
 varying vec3 blade;
 varying vec2 leaf;
-varying float ice;
+varying float keepTint;
 vec3 hash(vec2 p){
  vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
  q+=dot(q,q.yzx+33.33);
@@ -128,7 +128,7 @@ float ground(vec2 p){
  return f.x+f.y<1.?nearCorner:farCorner;
 }
 void main(){
- blade=vec3(0.);leaf=vec2(0.);ice=0.;
+ blade=vec3(0.);leaf=vec2(0.);keepTint=0.;
  vec2 cell=rowStart+vec2(gl_InstanceID%${block},0);
  gl_Position=vec4(2.,2.,2.,1.);
  if(cell.x<patchGrid.x||cell.x>=patchGrid.z)return;
@@ -136,19 +136,25 @@ void main(){
  vec2 root=(cell+r.xy)*patchGrid.w-64.;
  vec2 delta=root-observer.xz;
  float range=length(delta);
- if(range>reach)return;
+ // Give each root a stable interval. A whole tuft shrinks together,
+ // without all the neighbours reaching zero at the same distance.
+ float endRange=bladeFade.y+bladeFade.z*fract(r.x*7.19+r.y*13.73);
+ if(range>=endRange)return;
  ivec2 size=textureSize(splat,0);
  vec3 cover=texelFetch(splat,clamp(ivec2((root/128.+.5)*vec2(size)),ivec2(0),size-1),0).rgb;
- int kind=int(floor(cover.r*255./12.));
+ int kind=int(floor(cover.r*255./8.));
  if(cover.g<${density} || !(${kinds.map(k=>'kind=='+k).join('||')}))return;
+ vec2 mapXZ=root+modelMatrix[3].xz+shift;
+ // Keep the dark grooves visible through the short, dry crop remains.
+ if(kind==10&&sin(mapXZ.x*${furrowFrequency})<.4+.22*r.y)return;
  float zone=kind==19?textureLod(habitat,(root*.5+32.5)/65.,0.).r*255./64.:2.;
  float growth=smoothstep(1.,2.,zone);
  if(growth<=.0)return;
  vec2 xz=root+salt;
  float patchy=textureLod(cloud,xz*.00096,0.).r*.69+textureLod(cloud,xz*.005,0.).g*.31;
  if(r.z>(patchy+.31)*growth)return;
+ float ice=0.;
  if(powder>.023){
-   vec2 mapXZ=root+modelMatrix[3].xz+shift;
    ice=settled(powder,snowDrift(mapXZ),0.);
    // Compress first and then hide buried blades. Use the root's stable
    // random number so no new patch follows the player or the car.
@@ -159,16 +165,18 @@ void main(){
  float lean=r.y*6.283+id*2.4;
  vec2 across=vec2(cos(lean),sin(lean)),perp=vec2(-across.y,across.x);
  vec2 sway=vec2(sin(time*1.7+xz.x*.84+xz.y*.691),cos(time*2.3-xz.x*.49));
- float scale=mix(1.,.0,smoothstep(reach*.58,reach,range));
+ float scale=1.-smoothstep(endRange-bladeFade.x,endRange,range);
  float height=(.089+.32*patchy+.105*r.x)*(.77+.35*sin(id*7.1+r.z*4.));
- if(kind==10||kind==18)height*=1.66;
+ if(kind==10)height=.078+.064*r.x;
+ if(kind==18)height*=1.66;
  if(kind==19)height*=(.32+.68*growth)*(1.+.66*smoothstep(3.,3.95,zone));
  if(kind==12)height*=.35;
  float pressure=(1.-smoothstep(.12,.66,range))*stepWeight;
  height*=scale*(1.-.78*pressure)*(1.-.803*ice);
  vec2 site=root+across*.071;
- float y=ground(site)-.019-.025*r.z-.011*position.x*sin(7.*id+cell.x);
- vec2 offset=across*(.149+r.z*.121)*position.x*(1.-ice*.38);
+ float y=ground(site)-.019-.025*r.z-.011*position.x*scale*sin(7.*id+cell.x);
+ float width=kind==10?.075+.053*r.z:.149+.121*r.z;
+ vec2 offset=across*width*position.x*scale*(1.-ice*.38);
  offset+=h*h*height*(perp*(.19+.32*r.y)+sway*(.091+.102*rain));
  offset+=h*h*height*windVelocity*(.023+.009*sway.x);
  offset+=.087*h*pressure*delta/max(.05,range);
@@ -185,9 +193,10 @@ void main(){
  vec3 green=mix(vec3(.241,.286,.152),vec3(.505,.535,.284),patchy);
  vec3 straw=mix(vec3(.39,.345,.218),vec3(.51,.459,.285),r.y);
  float wilt=smoothstep(.52,1.04,r.x*.41+r.y*.24+patchy*.43);
- if(kind==2||kind==10)wilt=.76+.21*r.z;
+ if(kind==2)wilt=.76+.21*r.z;
  if(kind==19)wilt=mix(.96,mix(wilt,.76+.21*r.z,1.-smoothstep(.0,1.,abs(zone-3.))),growth);
- vec3 dye=mix(green,straw,wilt);
+ vec3 dye=kind==10?straw*vec3(.88,.79,.74):mix(green,straw,wilt);
+ keepTint=kind==10?1.:ice;
  if(kind==17&&r.x>.74&&h>.81)dye=vec3(.71,.48,.16);
  dye=mix(dye,vec3(.73,.807,.881),ice*.96);
  float ao=mix(.73,1.135,h)*cover.g*1.29;
@@ -200,13 +209,13 @@ void main(){
 const fragment=`uniform highp sampler2DArray book;
 varying vec3 blade;
 varying vec2 leaf;
-varying float ice;
+varying float keepTint;
 void main(){
  vec4 tuft=texture(book,vec3(leaf,16.));
  float end=fract(sin(floor(leaf.x*196.)*43.73)*881.327)*.27;
  if(tuft.a<.32 || leaf.y<end)discard;
  vec3 color=blade*(.64+.71*tuft.g);
- gl_FragColor=vec4(mix(color.g*vec3(.806,.91,.703),color,max(ice,smoothstep(.04,.42,leaf.y))),1.);
+ gl_FragColor=vec4(mix(color.g*vec3(.806,.91,.703),color,max(keepTint,smoothstep(.04,.42,leaf.y))),1.);
 }`
 
 export function patchBounds(x,z,quality,powder=0){
@@ -243,7 +252,7 @@ export class Meadow extends THREE.Mesh{
     const runs=new GrassRuns(d)
     geo.setAttribute('rowStart',runs.attribute)
     const u={...view.uniforms,splat:{value:tile.texture},heights:{value:map},habitat:{value:layer||tile.texture},patchGrid:{value:new THREE.Vector4()},
-      stepWeight:{value:1},observer:{value:new THREE.Vector3()},salt:{value:salt},reach:{value:1}}
+      stepWeight:{value:1},observer:{value:new THREE.Vector3()},salt:{value:salt},bladeFade:{value:new THREE.Vector3()}}
     super(geo,new THREE.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:fragment,side:THREE.DoubleSide}))
     this.map=map;this.cover=layer;this.u=u;this.runs=runs;this.camera=view.cam
     this.renderOrder=2;this.frustumCulled=false
@@ -265,7 +274,8 @@ export class Meadow extends THREE.Mesh{
     const {l,b,cols,step,reach}=bounds
     this.u.patchGrid.value.set(l,b,l+cols,step)
     this.u.observer.value.set(x,y,z)
-    this.u.reach.value=reach
+    // Fade length, earliest disappearance and spread in metres.
+    this.u.bladeFade.value.set(.51*reach,.70*reach,.30*reach)
   }
   dispose(){
     this.cover?.dispose()

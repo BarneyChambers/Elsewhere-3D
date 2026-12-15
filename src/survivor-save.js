@@ -7,11 +7,14 @@ import {cars} from './car-models.js'
 import {validSetup} from './tuning.js'
 import {airframes,liveries} from './airframes.js'
 import {outfits} from './survivor.js'
+import {outfits as professions} from './professions.js'
+import {validBar} from './action-bar.js'
 import {skies} from './climate.js'
 
 const record=v=>v!==null&&typeof v==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(v))
 const text=v=>typeof v==='string'&&!!v.trim()
 const id=v=>text(v)&&!['__proto__','prototype','constructor'].includes(v)
+const occupation=v=>v===undefined||text(v)&&Object.hasOwn(professions,v)
 const within=(v,min=0,max=100)=>Number.isFinite(v)&&v>=min&&v<=max
 const integer=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max
 const point=p=>Array.isArray(p)&&p.length===2&&within(p[0],-(2**39),2**39)&&within(p[1],-(2**39),2**39)
@@ -54,6 +57,7 @@ function inventory(bag,field){
 }
 function checkInventory(s){
   inventory(s.bag,'backpack inventory')
+  if(s.actionBar!==undefined)check(validBar(s.actionBar),'action bar')
   for(const [slot,key] of entries(s.equip,'equipment')){
     const matches=slot==='pulse'?key==='pulse':typeof key==='string'&&Object.hasOwn(items,key)&&items[key].slot===slot
     check(matches&&Object.hasOwn(s.bag,key),'equipped items')
@@ -80,11 +84,14 @@ function checkTransport(s){
   for(const [key,v] of entries(vehicles,'vehicles')){
     check(pose(v)&&v.id===key&&integer(v.model,0,cars.length-1),'vehicle position or model')
     check(within(v.hp)&&within(v.fuel)&&Number.isFinite(v.v),'vehicle condition')
+    if(v.fuelLog!==undefined)check(record(v.fuelLog)&&finite(v.fuelLog,'metres','litres')&&
+      v.fuelLog.metres>=0&&v.fuelLog.litres>=0,'vehicle fuel log')
     for(const k of ['flats','dents','flex','supported','wheelPhases'])if(v[k]!==undefined){
       const data=list(v[k],'vehicle wheels')
       check(data.length===4&&data.every(n=>k==='flats'?within(n,0,1):Number.isFinite(n)),'vehicle wheels')
     }
     if(v.setup!==undefined)check(validSetup(v.setup),'vehicle setup')
+    if(v.redline!==undefined)check(validSetup(v.redline),'service log')
     if(v.tow!=null)check(id(v.tow)&&caravans[v.tow]?.puller===key,'hitched caravan')
   }
   for(const [key,v] of entries(caravans,'caravans')){
@@ -113,7 +120,7 @@ function checkActors(s){
   let living=0
   for(const z of enemies){
     check(record(z)&&id(z.id)&&!ids.has(z.id)&&point(z.p)&&point(z.home)&&finite(z,'hp','yaw','pace','scale')&&
-      integer(z.model,1,8)&&z.scale>0,'infected')
+      integer(z.model,1,8)&&z.scale>0&&occupation(z.outfit),'infected')
     ids.add(z.id)
     if(z.hp>0)living++
   }
@@ -123,6 +130,15 @@ function checkActors(s){
       Number.isFinite(r.start)&&(r.remaining===undefined||integer(r.remaining,0,r.size)),'round')
     if(s.mode==='horde')check(living<=r.size&&(!r.cleared||!living&&r.size>0)&&
       (r.size>0||!enemies.length),'Horde count')
+    if(r.origin!==undefined)check(integer(r.origin,0,s.wave),'wave origin')
+    if(r.travellers!==undefined){
+      check(s.mode==='horde'&&!enemies.length&&list(r.travellers,'travellers').length===r.remaining,'travellers')
+      for(const z of r.travellers){
+        check(record(z)&&id(z.id)&&!ids.has(z.id)&&occupation(z.outfit)&&Number.isFinite(z.hp)&&z.hp>0&&
+          (z.missing===undefined||integer(z.missing,0,15)),'travelling infected')
+        ids.add(z.id)
+      }
+    }
   }
   const a=s.partner
   if(a!=null){
@@ -157,7 +173,10 @@ function checkWorld(s){
     else if(b.type==='board')check(id(b.door),'door boards')
     else check(id(b.type)&&items[b.type]?.place&&['w','d','h'].every(k=>within(b[k],.01,128)),'camp dimensions')
   }
-  for(const d of list(s.drops,'dropped supplies'))check(id(d?.id)&&point(d.p)&&Number.isFinite(d.y),'dropped supplies')
+  for(const d of list(s.drops,'dropped supplies')){
+    check(id(d?.id)&&point(d.p)&&Number.isFinite(d.y)&&occupation(d.outfit),'dropped supplies')
+    if(d.outfit)check(Object.hasOwn(s.cache,d.id),'infected belongings')
+  }
   for(const e of list(s.flying??[],'moving items'))check(point(e?.p)&&point(e.v)&&finite(e,'y','age','rise'),'moving items')
   for(const entry of list(s.records,'journal'))check(text(entry?.text)&&text(entry.time)&&integer(entry.day,1),'journal')
   if(s.homePin!=null)check(point(s.homePin.p),'home location')

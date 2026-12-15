@@ -8,6 +8,7 @@ import {equipment} from './motor-goods.js'
 import {nearbyWreck,installedPart} from './motor-service.js'
 import {clamp} from './geo.js'
 import {registration} from './motor-record.js'
+import {fuelPercent} from './petrol.js'
 
 // Keep the moving fill a solid colour. A clipped, repeating gradient on
 // the first nonzero reading forced a long browser raster job on taxi.
@@ -42,7 +43,7 @@ export function wheelDisplay(v,clock){
     '<svg viewBox="-38 -38 76 76" width="70" height="70" fill="none" stroke="#d6e1de77">'+
     '<circle r="34"/><circle r="24" stroke-dasharray="3 3"/><path d="M0 -34V34M-34 0H34"/>'+
     '<circle cx="'+Math.round(right*23)+'" cy="'+Math.round(-forward*23)+'" r="4.6" stroke="#210f04" fill="#ffb049"/></svg></article>'+
-    '<footer><span>'+esc(v.surface||'Road')+'</span><span>'+Math.hypot(forward,right).toFixed(2)+' g</span>'+
+    '<footer><span>'+esc(v.roadLabel||v.surface||'Road')+'</span><span>'+Math.hypot(forward,right).toFixed(2)+' g</span>'+
     '<span'+(slip>50?' class="soft"':'')+'>Slip '+slip+'%</span></footer>'+
     (clock?'<div class="roadClock">'+driveReadout(clock)+'</div>':'')
 }
@@ -71,6 +72,6 @@ export function wreckStrip(g,f){
   return '<div class="vehicleService">'+button('salvageWheel','Recover spare wheel · 5.6 kg','craft')+'</div>'
 }
 export function conditionTag(v){
-  return registration(v)+'   /   '+Math.round(v.fuel)+'% fuel   ·   '+Math.round(v.hp)+'% condition   ·   '+
+  return registration(v)+'   /   '+fuelPercent(v)+'% fuel   ·   '+Math.round(v.hp)+'% condition   ·   '+
     (v.trail?'Trail tyres':'Road tyres')+(v.chains?' + chains':'')+(v.wax>0?'   ·   Wax '+(v.wax/1000).toFixed(1)+' km':'')
 }

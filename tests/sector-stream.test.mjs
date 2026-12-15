@@ -1,11 +1,58 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {setImmediate as turn} from 'node:timers/promises'
-import {nextSector,loadRing,pruneSectors,sectorWorkers} from '../src/sector-stream.js'
+import {nextSector,loadRing,pruneSectors,sectorWorkers,SectorStream} from '../src/sector-stream.js'
 import {flat,world} from './fixture.mjs'
 import {add,dist2,random,SIZE,tile,tileKey} from '../src/geo.js'
 
 const tiles=Array.from({length:9},(_,i)=>[i,-14])
+
+function moving(){
+  const g=world({mode:'explore'}),calls=[],active=[]
+  g.speed=36;g.velocity=[36,0];g.driving='demo';g.p=[55,0]
+  const worker={async ask(op,{i,j}){calls.push([i,j]);return flat(i,j)}}
+  const view={addTile(d){active.push(d.key)},removeTile(){}}
+  const queue=new SectorStream(worker,g)
+  return {g,queue,view,calls,active,worker}
+}
+test('streaming pipelines up to two sectors, activates one per frame and discards abandoned trips',async()=>{
+  const {g,queue,view,calls,active}=moving()
+  queue.advance(view,1024)
+  await turn()
+  assert.equal(calls.length,2)
+  assert.equal(active.length,0)
+  assert.notDeepEqual(calls[0],calls[1])
+  queue.advance(view,1024)
+  assert.equal(active.length,1)
+  await turn()
+  assert.equal(calls.length,3)
+  g.space=world().space
+  queue.advance(view,1024)
+  assert.equal(active.length,1)
+})
+test('the leading tile stays out of simulation until crossing a boundary',async()=>{
+  for(const forward of [true,false]){
+    const {g,queue,view,calls,active}=moving()
+    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)if(i||j)g.integrate(flat(i,j))
+    assert(queue.advance(view,512))
+    await turn()
+    assert.deepEqual(calls,[[3,0]])
+    queue.advance(view,512)
+    assert(!g.space.sectors.has('3:0'))
+    g.velocity=forward?[36,0]:[-36,0]
+    g.p=forward?[65,0]:[42,0]
+    queue.advance(view,512)
+    assert.deepEqual(active,forward?['3:0']:[])
+    assert(g.space.sectors.size<=25)
+  }
+})
+test('normal streaming errors surface on the next tick',async()=>{
+  const {queue,view,worker}=moving()
+  worker.ask=async()=>{throw Error('terrain unavailable')}
+  queue.advance(view,512)
+  await turn()
+  assert.throws(()=>queue.advance(view,512),/terrain unavailable/)
+})
 
 test('one diagonal crossing retires nine sectors and rebuilds dynamic obstacles only once',()=>{
   const g=world({mode:'explore'}),removed=[]

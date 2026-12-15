@@ -60,7 +60,7 @@ const wild={
   garden:'seed herbs bouquet compost tomato carrot',
   car:'wrench coins fuel cassette tape apple',
   library:office,bag:'diary letter apple sandwich postcard scarf watch',
-  infected:'coins coins ticket letter watch',scrap:'wire coins cassette wrench'
+  scrap:'wire coins cassette wrench'
 }
 const shopChances={shelf:1,market:.9,rack:.8,bench:.76,fridge:1,files:.74,desk:.73,bookcase:.62,
   till:1,industrial:.65,clothing:.86,counter:.74,pallet:.41,cabinet:.72,wardrobe:.69}
@@ -103,7 +103,7 @@ export function addStock(f,base,seed){
     }
     if(fitting==='till'&&!result.coins)stock('coins',r.int(1,4))
     if(main&&r()<(house?.014:.063))stock(r.pick(['watch','binoculars','camera','compass']))
-  }else if(wild[f.kind]&&r()<(f.kind==='infected'?.086:.41)){
+  }else if(wild[f.kind]&&r()<.41){
     const id=r.pick(wild[f.kind]);stock(id,id==='coins'?r.int(1,4):1)
   }
   // Keep the established contents intact for existing seeds. Rear freight

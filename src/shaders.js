@@ -7,7 +7,9 @@ import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish,tradePaint}
 import {dashFragment} from './fascia.js'
 import {cityFinish,reliefCuts,shopReflections,localPavers} from './city-finish.js'
 import {frostField} from './frost.js'
+import {furrowFrequency} from './ground-cover.js'
 import {atmosphere,dome} from './sky.js'
+import {uniformCloth} from './infected-designs.js'
 // Everything up to the display pass is in a shared, art-directed colour space.
 // Unlit albedos, film response, twilight and fog are tuned together.
 const globals=`
@@ -313,14 +315,19 @@ uniform vec2 windVelocity;
  #if !defined(VEHICLE) && !defined(COACH)
  uniform highp sampler2D poses;
  attribute vec4 rigJoints;
+ #if defined(INFECTED) || defined(VEHICLE_DEPTH)
+  uniform highp sampler2D wardrobe;
+  attribute vec4 crossPose;
+ #else
+  attribute vec2 crossPose;
+ #endif
  #ifdef INFECTED
-  attribute vec3 crossPose;
+  flat varying int uniformRow;
+  varying vec2 limbMask;
   uniform vec3 headBase;
   varying vec2 outerwear;
   varying float identity, crowdCoverage;
   attribute vec4 facade, opening;
- #else
-  attribute vec2 crossPose;
  #endif
  mat4 poseOf(int joint,int frame){
    int x=4*joint;
@@ -332,8 +339,8 @@ uniform vec2 windVelocity;
    }
    return mat4(texelFetch(poses,ivec2(x,frame),0),texelFetch(poses,ivec2(x+1,frame),0),texelFetch(poses,ivec2(x+2,frame),0),texelFetch(poses,ivec2(x+3,frame),0));
  }
- mat4 rig(int frame){
-   mat4 a=poseOf(int(rigJoints.x),frame);
+ mat4 rig(int frame,int joint){
+   mat4 a=poseOf(joint,frame);
    float w=rigJoints.z;
    if(w>.003)a=a*(1.-w)+poseOf(int(rigJoints.y),frame)*w;
    return a;
@@ -344,6 +351,9 @@ void main(){
  cutaway=0.;
  vec3 transformed=position;
  vec3 objectNormal=normal;
+ #ifdef INFECTED
+   float pigment=0.;
+ #endif
  #ifdef SURVIVOR
    expressions(transformed);
    bendFingers(transformed,objectNormal);
@@ -407,11 +417,40 @@ void main(){
    #if !defined(VEHICLE) && !defined(COACH)
    }else{
      float encoded=-instanceMatrix[2].w;
+     int joint=int(rigJoints.x);
      if(encoded>.5){
        int hidden=int(encoded)-1;
        cutaway=(hidden&int(rigJoints.w))!=0?1.:0.;
+       #if defined(INFECTED) || defined(VEHICLE_DEPTH)
+         // Position and colour come from the same static row for every
+         // pass. The empty slots are culled before sampling any bones.
+         if(rigJoints.z<0.){
+           vec4 piece=texelFetch(wardrobe,ivec2(-rigJoints.z,crossPose.w),0);
+           if(piece.w==0.||cutaway>.5){gl_Position=vec4(3.,3.,3.,1.);return;}
+           transformed=piece.xyz;
+           if(piece.w<0.)joint=int(rigJoints.y);
+           #ifdef INFECTED
+             pigment=abs(piece.w);
+             rest=piece.xyz;
+           #endif
+         }else if(rigJoints.w==16.&&crossPose.w>0.){
+           // Fit the worker's built-in helmet and the short rig's high
+           // hair inside the new crowns, including in the shadow pass.
+           int fit=(int(crossPose.w)-1)&3;
+           if(fit==2&&position.y>1.654){
+             float tuck=smoothstep(1.654,1.685,position.y);
+             transformed.y-=.42*(position.y-1.654);
+             transformed.xz*=vec2(1.-.18*tuck,1.-.36*tuck);
+           }else if(fit==1&&position.y>1.491){
+             transformed.y-=.37*(position.y-1.491);
+             transformed.z+=max(0.,-.11-position.z)*.74;
+           }
+         }
+       #endif
      }
      #ifdef INFECTED
+       uniformRow=int(pigment>0.?-crossPose.w:crossPose.w);
+       limbMask=vec2(rigJoints.w<=2.?1.:0.,rigJoints.w==4.||rigJoints.w==8.?1.:0.);
        identity=fract(encoded);
        crowdCoverage=instanceMatrix[3].w;
        // Reuse the bound body regions. The short rig has a lower belt
@@ -424,10 +463,10 @@ void main(){
        if(crossPose.z>.5)transformed+=normal*outerwear.y*.014;
      #endif
      int frame=int(instanceMatrix[0].w+.5);
-     mat4 bone=rig(frame);
+     mat4 bone=rig(frame,joint);
      float f=instanceMatrix[1].w;
-     if(f>.001)bone=bone*(1.-f)+rig(frame+1)*f;
-     if(crossPose.y>.001)bone=bone*(1.-crossPose.y)+rig(int(crossPose.x+.5))*crossPose.y;
+     if(f>.001)bone=bone*(1.-f)+rig(frame+1,joint)*f;
+     if(crossPose.y>.001)bone=bone*(1.-crossPose.y)+rig(int(crossPose.x+.5),joint)*crossPose.y;
      transformed=mat3(instanceMatrix)*(bone*vec4(transformed,1.)).xyz+instanceMatrix[3].xyz;
      objectNormal=mat3(instanceMatrix)*mat3(bone)*normal;
      #ifdef INFECTED
@@ -473,6 +512,12 @@ void main(){
  #endif
  #ifdef USE_INSTANCING_COLOR
    vc*=instanceColor;
+ #endif
+ #ifdef INFECTED
+   if(pigment>0.){
+     uint rgb=uint(pigment);
+     vc=vec3(float(rgb>>16u),float((rgb>>8u)&255u),float(rgb&255u))*(1./255.);
+   }
  #endif
  vn=mat3(modelMatrix)*objectNormal;
  if(matID==105){
@@ -584,6 +629,9 @@ uniform sampler2D signs;
 #endif
 #ifdef INFECTED
  varying vec3 rest;
+ flat varying int uniformRow;
+ varying vec2 limbMask;
+ uniform highp sampler2D wardrobe;
  uniform sampler2D sickCloth,actorDepth,actorColor;
  uniform float bloodOn;
  varying float cutaway;
@@ -592,6 +640,7 @@ uniform sampler2D signs;
  uniform vec4 anatomy;
  varying float identity, crowdCoverage;
  varying vec2 outerwear;
+ ${uniformCloth}
 #endif
 #ifdef STREET
  varying vec3 rest;
@@ -687,13 +736,13 @@ void main(){
  vec3 mask=texture(splat,st).rgb;
  ivec2 size=textureSize(splat,0);
  ivec2 cell=clamp(ivec2(st*vec2(size)),ivec2(0),size-1);
- int m=int(floor(texelFetch(splat,cell,0).r*255./12.));
+ int m=int(floor(texelFetch(splat,cell,0).r*255./8.));
  vec2 uv=worldXZ;
  float occl=clamp(mask.g*1.31,.12,1.28);
  float broad=noise2(uv*.086)*.3+noise2(uv*.39)*.16;
  float grit=noise2(uv*3.2)*.14;
  ao=(.735+broad+grit*.63)*occl;
- if(m==4||m==15||m==14){
+ if(m==4||m==15||m==14||(m>=20&&m<=23)){
    vec3 coarse=tex(11,uv*.051);
    vec3 fine=tex(1,uv*.39);
    vec3 tar=tex(28,uv*.194+coarse.gb*.057);
@@ -701,9 +750,30 @@ void main(){
    albedo*=.844+.265*noise2(uv*.58);
    if(m==15)albedo*=1.15;
    if(m==14)albedo=tex(4,uv*.64)*.76;
+   if(m==20){
+     // New bitumen still has a blue-black binder over its aggregate.
+     albedo=mix(albedo,vec3(.127,.144,.164),.42)*.81;
+   }else if(m==21){
+     float rub=smoothstep(.31,.61,coarse.r+.49*grit+.61*broad);
+     albedo=mix(albedo,vec3(.46,.424,.37),.16+.43*rub);
+     albedo*=.68+tar.r*1.11+grit;
+   }else if(m==22){
+     // Cut-and-fill repairs vary in footprint and age by grid cell.
+     vec2 cellUV=uv*vec2(.39,.29);
+     cellUV.x+=floor(cellUV.y)*.51;
+     float age=hash2(floor(cellUV));
+     vec2 margin=abs(fract(cellUV)-.5)-vec2(.19+.19*age,.41-.26*age);
+     float edge=max(margin.x,margin.y)+grit*.17;
+     float repair=(1.-smoothstep(-.012,.013,edge))*step(.57,age);
+     albedo*=1.08-repair*(.39+age*.18)+.1*grit;
+   }else if(m==23){
+     vec3 chips=tex(4,uv*.93);
+     albedo=mix(albedo,vec3(.52,.489,.405)*(.55+chips.r),.58);
+     albedo*=.76+grit*2.2+fine.r*.43;
+   }
    float pool=noise2(uv*.23)*.49+noise2(uv*.69)*.21+noise2(uv*1.85)*.17+grit*.5+fine.g*.12;
    float film=smoothstep(.57-wet*.11,.62-wet*.118,pool);
-   float spots=m==14?.0:(film*.71+.055+.15*wet);
+   float spots=m==14?.0:(film*.71+.055+.15*wet)*(m==20?1.12:m==23?.65:1.);
    spec=(.1+spots)*wet;
    albedo*=1.-spots*.33;
    vec2 warp=(fine.rg-vec2(.25,.208))*.025+(textureLod(cloud,uv*.048,0.).xy-.5)*(.005+.009*rain);
@@ -735,6 +805,36 @@ void main(){
      spec+=wet*.21*abs(enamel);
      ${localPavers}
    }else albedo=tex(2,uv*.41)*vec3(1.3,.64,.43);
+ }else if(m>=24&&m<=26){
+   // Running-bond brick, uneven granite setts and staggered pale blocks.
+   vec2 courses=uv*(m==24?vec2(3.8,7.6):m==25?vec2(4.3,5.7):vec2(2.,3.));
+   float fade=1.-smoothstep(.16,.82,length(fwidth(courses)));
+   if(m==25)courses+=vec2(.14,.12)*vec2(noise2(uv*3.),noise2(uv.yx*4.1));
+   courses.x+=mod(floor(courses.y),2.)*.5;
+   vec2 pos=abs(fract(courses)-.5);
+   float edge=m==25?length(max(pos-.28,vec2(0.)))+.28:max(pos.x,pos.y);
+   float joint=smoothstep(m==25?.392:.429,.49,edge)*fade;
+   float tone=hash2(floor(courses))-.5;
+   vec3 base=m==24?vec3(.492,.254,.173):m==25?vec3(.315,.335,.346):vec3(.535,.495,.419);
+   albedo=base*(.77+.48*tex(2,uv*.86).r+tone*.33*fade+grit);
+   albedo=mix(albedo,vec3(.136,.121,.102),joint*.87);
+   float crown=(1.-joint)*fade;
+   n=normalize(n+vec3((fract(courses.x)-.5)*crown,0.,(fract(courses.y)-.5)*crown)*(m==25?.42:.11));
+   spec=wet*(.11+.28*crown);
+   reflectivity=wet*(m==25?.28:.095)*(1.-joint);
+ }else if(m>=27){
+   // Gravel, compacted fines, dark earth, ferric clay and loose sand.
+   vec3 grain=tex(4,uv*(m==27?.92:.35));
+   vec3 tint=m==27?vec3(.429,.409,.351):m==28?vec3(.545,.457,.335):
+     m==29?vec3(.351,.25,.151):m==30?vec3(.543,.257,.14):vec3(.751,.625,.419);
+   float rough=m==27?1.35:m==28?.47:m==31?.23:.84;
+   float dust=.94+rough*(grain.g-.36+grit*1.45)+broad*.34;
+   if(m==31)dust+=.055*sin(dot(uv,vec2(11.,3.))+broad*27.)*(1.-smoothstep(9.,33.,d));
+   float damp=wet*smoothstep(.19,.55,broad+grit+grain.g*.32);
+   albedo=tint*dust*(1.-damp*.39);
+   n=normalize(n+vec3(grain.r-.36,0.,grain.b-.33)*rough*.46);
+   spec=.08*damp;
+   reflectivity=(m==29||m==30)?.137*damp:.012*damp;
  }else if(m==5){
    vec2 drift=uv*vec2(.62,1.13)+vec2(time*.12,-time*.39);
    float w=noise2(drift)+noise2(uv*vec2(3.,7.)+time*.93);
@@ -789,7 +889,7 @@ void main(){
  }else if(m==16)albedo=tex(6,uv*.34);
  else {
    albedo=tex(4,uv*.28);
-   if(m==10)albedo*=.97+.21*sin(uv.x*4.1);
+   if(m==10)albedo*=.97+.21*sin(uv.x*${furrowFrequency});
    if(m==9)albedo*=.79;
  }
  if(m==0||m==1||m==2||m==6||m==7||m==10||m==18||m==19){
@@ -1502,6 +1602,10 @@ void main(){
      float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
      if(grain>=crowdCoverage)discard;
    }
+   if(uniformRow<0){
+     // A rigid accessory has its own pigment and no face or skin texture.
+     albedo*=.93;
+   }else{
    #ifndef DISTANT
      albedo*=texture(sickCloth,st).rgb;
    #endif
@@ -1516,6 +1620,7 @@ void main(){
    float torso=smoothstep(.72,.83,rest.y)*(1.-head)*(1.-skin*.73);
    albedo=mix(albedo,mix(vec3(l),albedo,.63)*accent*(.79+fract(identity*8.9)*.68),torso*.86);
    albedo*=.89+head*.23;
+   if(uniformRow>0)albedo=uniformDye(albedo,l);
    if(outerwear.x>.5){
      // Match the player's equipment colours before applying infection
      // and wear. Quilting, pocket flaps and zip stay on the bound torso.
@@ -1564,6 +1669,7 @@ void main(){
      vec3 seam=mix(vec3(.074,.062,.054),vec3(.39,.019,.012),bloodOn);
      albedo=mix(albedo,seam,edge);
      spec+=.19*edge;
+   }
    }
  #endif
  #ifdef GEAR
@@ -1646,7 +1752,7 @@ void main(){
  #ifdef TERRAIN
   bool canSettle=m!=5;
   float icy=m==8?1.:powder;
-  float gritCleared=m==4||m==14||m==15||m==3?.42:0.;
+  float gritCleared=m==4||m==14||m==15||m==13||m==3||(m>=20&&m<=26)?.42:0.;
  #else
   bool canSettle=m==74||m==75||m==73||m==50||m==55||m==57||m==7||m==14||m==16||m==8||m==18||m==52||m==58||m==59||m==60;
   float icy=powder;

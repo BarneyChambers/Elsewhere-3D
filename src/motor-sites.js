@@ -1,4 +1,5 @@
 import {centroid,hash,dist,dist2,normal,sub,unit,centerBox} from './geo.js'
+import {streetFeatures} from './street-lots.js'
 
 // Brand and reserves depend only on the Elsewhere parcel. The map, the
 // streamed tile and the route finder can all describe an unvisited site.
@@ -14,7 +15,7 @@ export function motorSite(f){
   const w=dist(f.p[0],f.p[1]),d=dist(f.p[1],f.p[2])
   if(Math.min(w,d)<11)return
   const n=hash(f.id),brand=n%brands.length
-  return {id:f.id,type:'garage',p:centroid(f.p),brand,name:brands[brand].name+' Motor Service',
+  return {id:f.id,type:'garage',p:centroid(f.p),brand,name:brands[brand].name+' Motor Service'+(f.highwayStop?' · Motel':''),
     reserve:80+(n>>>8)%91,limit:1+(n>>>16)%3}
 }
 export function forecourtAxis(f,site,aisle){
@@ -28,7 +29,7 @@ export function forecourtAxis(f,site,aisle){
 export function nearestMotor(world,p){
   let best,d2=Infinity
   for(const radius of [960,2100]){
-    for(const f of world.query(centerBox(p,radius),19)){
+    for(const f of streetFeatures(world,centerBox(p,radius),19)){
       const slot=motorSite(f)
       if(!slot)continue
       const d=dist2(p,slot.p)

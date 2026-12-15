@@ -360,6 +360,13 @@ const finds={
 }
 function focusTable(room){
   const eligible=room.fittings.filter(f=>f.type==='table'||f.type==='bench'||f.type==='dining')
+  // The first home worktop is the one laid out with the resident's chair,
+  // luggage or tools. Draw the pickup on that same surface after reload.
+  if(room.type==='home'&&!room.store&&!room.hall)return eligible[0]
+  if(room.layout==='workshop'||room.layout==='bakery'){
+    const worktop=eligible.find(f=>f.type==='bench')
+    if(worktop)return worktop
+  }
   return random(hash('worktop',room.salt)).pick(eligible)
 }
 export function placeFind(tile,room,place){
@@ -386,12 +393,12 @@ export function dressFurniture(m,room,style,empty=false){
       s.box(.659,0,.516,.322,.033,1.073,ink,T.plaid)
       for(const x of [.547,.754])s.flat(x,0,.55,.021,1.061,cream)
     }else if(type==='cabinet'){
-      if(scene==='medical')dispensary(s,-.027,0,ink)
-      else if(scene==='hotel'||scene==='salon'||scene==='clothes')linens(s,-.058,0,ink)
-      else if(scene==='garden'||scene==='florist'||r()<.24)flowers(s,.217,-.019,spot,r)
-      else if(scene==='radio'||scene==='electronics')radio(s,-.207,0,ink)
-      else if(scene==='civic'||scene==='office'||scene==='bank')correspondence(s,0,0,ink)
-      else if(scene==='coffee'||scene==='restaurant')breakfast(s,-.131,-.029,ink)
+      if(scene==='medical'||scene==='medic')dispensary(s,-.027,0,ink)
+      else if(['hotel','salon','clothes','sewingRoom','departure'].includes(scene))linens(s,-.058,0,ink)
+      else if(['radio','electronics','lateShow'].includes(scene))radio(s,-.207,0,ink)
+      else if(['civic','office','bank','letters','traveller'].includes(scene))correspondence(s,0,0,ink)
+      else if(['coffee','restaurant','meal','pieDay'].includes(scene))breakfast(s,-.131,-.029,ink)
+      else if(['garden','florist','seedlings'].includes(scene)||r()<.24)flowers(s,.217,-.019,spot,r)
       else hardbacks(s,.133,-.021,ink,r)
     }else if(type==='counter'){
       s.box(-.463,.047,0,.362,.034,.28,ink,T.cloth,-.048)

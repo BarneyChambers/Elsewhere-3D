@@ -5,6 +5,8 @@ import {readFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {Scene,Vector3,Vector4,ShaderMaterial} from 'three'
 import {Crowd,library,rows} from '../src/crowd.js'
+import {costumeRow} from '../src/infected-costumes.js'
+import {outfits} from '../src/professions.js'
 import {injuredRows,injuryRow} from '../src/injured-motion.js'
 import {fragmentLimit} from '../src/wound-view.js'
 import {world} from './fixture.mjs'
@@ -13,6 +15,7 @@ import {seamLayout} from '../src/skin-seams.js'
 
 async function renderCrowd(){
   const view={quality:2,origin:[0,0],cam:{position:new Vector3(0,1.34,0)},scene:new Scene(),
+    depthMat:{uniforms:{wardrobe:{value:null}}},
     material:uniforms=>new ShaderMaterial({uniforms}),settings:{blood:true},
     uniforms:{poses:{},soles:{value:Array.from({length:10},()=>new Vector4())}}}
   const crowd=new Crowd()
@@ -39,6 +42,7 @@ test('four complete rigs pack idle, injury, flight and detached rows on minimum 
   assert(data.every(Number.isFinite))
   assert.equal(crowd.bands.length,12)
   for(const b of crowd.bands){
+    assert.equal(b.material.uniforms.wardrobe.value,view.depthMat.uniforms.wardrobe.value)
     const {rigJoints}=b.geometry.attributes
     const pieces=new Set()
     for(let i=0;i<rigJoints.count;i++)pieces.add(rigJoints.getW(i))
@@ -55,11 +59,16 @@ test('four complete rigs pack idle, injury, flight and detached rows on minimum 
   }
 
   const g=world()
+  const ids=Object.keys(outfits)
   const actors=g.enemies=Array.from({length:MAX_INFECTED},(_,i)=>({
-    ...infected('mob'+i,[i%15-7,-5-Math.floor(i/15)*2],11,true),model:i%8+1
+    ...infected('mob'+i,[i%15-7,-5-Math.floor(i/15)*2],11,true),model:i%8+1,outfit:ids[i%ids.length]
   }))
   live.texture.onUpdate()
   crowd.sync(view,g)
+  const expectedRows=actors.map(z=>costumeRow(z.outfit,(z.model-1)%4)).sort()
+  const rowsInUse=()=>crowd.bands.flatMap(b=>
+    Array.from({length:b.count},(_,i)=>b.geometry.attributes.crossPose.getW(i))).sort()
+  assert.deepEqual(rowsInUse(),expectedRows)
   for(const [i,z] of actors.entries()){
     const part=limbs[i%4]
     const shot={id:'warden',part,contact:{p:z.p,y:1}}
@@ -72,6 +81,7 @@ test('four complete rigs pack idle, injury, flight and detached rows on minimum 
   const {seams,pieces}=crowd.wounds
   const expected=MAX_INFECTED+fragmentLimit
   assert.equal(crowd.bands.reduce((n,m)=>n+m.count,0),expected)
+  assert(rowsInUse().every(row=>row>0&&expectedRows.includes(row)))
   assert.equal(live.lastCount,expected)
   assert(seams.mesh.visible&&pieces.visible&&seams.mesh.geometry.drawRange.count>96)
   assert(seams.vertices.array.every(Number.isFinite))
@@ -87,6 +97,7 @@ test('four complete rigs pack idle, injury, flight and detached rows on minimum 
   view.settings.blood=false
   crowd.sync(view,g)
   assert.equal(crowd.bands.reduce((n,m)=>n+m.count,0),MAX_INFECTED)
+  assert.deepEqual(rowsInUse(),expectedRows)
   assert.equal(crowd.bloodOn.value,0)
   assert.equal(seams.mesh.material.uniforms.bleed.value,0)
   assert(!pieces.visible&&!crowd.wounds.marks.visible)

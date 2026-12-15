@@ -4,7 +4,7 @@ import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
 import {tile,surface,centerBox,dist,sub,unit,normal,add,GRID,linedRoute,vergeWalk} from '../src/geo.js'
-import {mats,resolveSurface} from '../src/ground.js'
+import {mats,resolveSurface,groundInk} from '../src/ground.js'
 
 test('Briar pass keeps its source climb without tilting the road across the hill',()=>{
   const w=new World('Briar-T5MRB6'),land=new Land(w),p=[1356352.6,3167378.3]
@@ -48,7 +48,7 @@ test('road furniture and markings follow the road classification',()=>{
 })
 
 test('blended road boundaries cannot turn into water or snow',()=>{
-  const res=8,ink=m=>12*m+6
+  const res=8,ink=groundInk
   for(const middle of [mats.snow,mats.water,3.4]){
     for(const vertical of [false,true]){
       const data=new Uint8Array(res*res*4)

@@ -1,15 +1,29 @@
 import {at,basis,normal,scale} from './geo.js'
 import {T} from './mesh.js'
 
-// Replace the temporary footprint with physical sides, an unobstructed
-// doorway, and separate sanitary fittings. The floor in between is walkable.
-export function expandBathrooms(room){
-  const i=room.fittings.findIndex(f=>f.type==='bathroom'||f.type==='washroom')
+// Keep the full footprint free during planning. Navigation already uses
+// the individual parts, including the opening on the front right.
+export function expandRooms(room){
   room.bath=null
-  if(i<0)return
-  const {p,u,w,d,parts}=room.fittings[i]
-  room.bath={p,u,w,d}
-  room.fittings.splice(i,1,...parts)
+  for(let i=room.fittings.length-1;i>=0;i--){
+    const {p,u,w,d,type,parts}=room.fittings[i]
+    if(!parts)continue
+    if(type==='bathroom'||type==='washroom')room.bath={p,u,w,d}
+    room.fittings.splice(i,1,...parts)
+  }
+}
+
+const opening=1.38
+export function enclose(piece,zone,dimensions,ceiling){
+  const {p,u,w,d,type}=piece,q=basis(p,u),v=normal(u)
+  const [width,depth,height]=dimensions
+  const side=.12,front=d/2-side/2
+  const fixture={type,p:q(-(w-width)/2+.34,-d/2+depth/2+.17),u,w:width,d:depth,h:height,zone}
+  const wall=(p,u,w)=>({type:'divider',p,u,w,d:side,h:ceiling})
+  const door=wall(q(-opening/2,front),u,w-2*side-opening)
+  door.frame=zone
+  piece.entrance=q(w/2-side-opening/2,d/2+.62)
+  piece.parts=[fixture,wall(q((side-w)/2,0),v,d),wall(q((w-side)/2,0),v,d),door]
 }
 export function bathroomParts({p,u,w,d,type}){
   const q=basis(p,u),v=normal(u)
@@ -190,6 +204,41 @@ export function drawFitting(m,f,y,style,timber){
     box(0,0,.008,w,h-.012,d-.017,tiled?0xb6beba:wall,tiled?T.wallTile:T.plaster)
     for(const a of [.023,tiled?1.024:.843,h-.115])box(0,0,a,w,.071,d+.015,a<.4?trim:ink)
     for(const side of [-1,1])box((w/2-.038)*side,0,0,.076,h,d+.026,trim)
+    if(f.frame){
+      // An open door, glazed fanlight, threshold and two-sided casing.
+      const x=(w+opening)*.5
+      box(x,0,2.12,opening,h-2.12,d-.017,wall,T.plaster)
+      box(x,0,2.19,opening-.12,.29,d+.002,glass,T.frosted)
+      for(const a of [2.08,2.47])box(x,0,a,opening,.081,d+.041,trim)
+      for(const side of [-1,1])box(x+side*(opening-.062)*.5,0,0,.062,2.55,d+.044,trim)
+      pad(x,0,.023,opening-.128,.185,trim,T.wood)
+      box(w/2-.19,d/2,1.097,.087,.128,.025,ivory,T.porcelain)
+      box(w/2-.19,d/2+.015,1.132,.037,.057,.011,iron,T.metal)
+      // The inside face of each return backs onto a reserved aisle. Keep
+      // its shallow wall fittings on this face, clear of neighbouring loot.
+      const x0=-.09
+      if(f.frame==='bedroom'){
+        box(x0,-.096,1.79,.87,.083,.122,trim)
+        for(const side of [-1,1]){
+          const a=x0+side*.216
+          box(a,-.142,1.68,.045,.15,.043,chrome,T.metal)
+          box(a,-.126,.92,.268,.779,.056,side>0?spot:ink,T.cloth)
+          box(a,-.158,.955,.267,.043,.013,ivory,T.knit)
+        }
+      }else if(f.frame==='treatment'){
+        box(x0,d/2,1.26,.54,.54,.036,ivory,T.porcelain)
+        for(const a of [.12,.38])box(x0,d/2+.02+a*.01,1.53-a/2,.5-a,a,.012,0x2e746f,T.enamel)
+      }else if(f.frame==='study'){
+        box(x0,-.064,1.17,.89,.61,.04,timber)
+        for(const a of [-.266,0,.266])box(x0+a,-.09,1.23,.217,a?.297:.39,.012,ivory,T.paper)
+      }else{
+        // A steel kick plate and a pair of horizontal push rails.
+        box(0,0,.05,w-.11,.38,d+.027,slate,T.metal)
+        for(const a of [1.01,1.15])box(0,0,a,w-.13,.051,d+.047,chrome,T.metal)
+      }
+      box(x0,-.115,2.02,.44,.105,.153,trim,T.metal)
+      box(x0,-.132,1.987,.346,.033,.124,0xffe6b1,T.light)
+    }
     return true
   }
   if(type==='screen'){

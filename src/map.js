@@ -1,4 +1,5 @@
 import {carName,registration} from './motor-record.js'
+import {fuelPercent} from './petrol.js'
 import {tankCount} from './garage.js'
 import {mapAircraft,mapAirfield} from './airfield-map.js'
 import {movedPlanes} from './aircraft.js'
@@ -56,7 +57,7 @@ export class FieldMap{
   }
   html(){
     const v=this.source?.motor,ad=this.source?.ad
-    return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${this.source?.run?esc(this.source.runTitle)+' · Start pinned':ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+Math.ceil(v.fuel)+'% fuel · '+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':'Select a point to navigate. Drag to pan or scroll to zoom.'}</div>
+    return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${this.source?.run?esc(this.source.runTitle)+' · Start pinned':ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+esc(fuelPercent(v))+'% fuel · '+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':'Select a point to navigate. Drag to pan or scroll to zoom.'}</div>
       <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('motorsPage','car','Motor book')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${square('findAirport','plane','Find nearest flyable plane')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
       <canvas id="fieldmap" aria-label="Local street map"></canvas>
       <div class="split" style="margin-top:14px;flex-wrap:wrap"><div class="tiny" id="routestatus"></div><div class="tools">${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${this.g.pilot?button('close','Resume flight','plane','primary'):button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
@@ -132,7 +133,7 @@ export class FieldMap{
     try{
       const site=await this.app.world.ask('garage',{p:this.g.p})
       if(this.app.panelId!=='map'||this.app.map!==this)return
-      if(!site){update('mapNote','No motor service within 2.1 km. Check the next town.');return}
+      if(!site){update('mapNote','No motor service within 2.1 km. Try the next highway stop or town.');return}
       this.clearAddress()
       this.g.marker=site.p.slice();this.g.route=null
       this.center=site.p.slice();this.draw()
@@ -447,8 +448,9 @@ export class FieldMap{
       stations.add(f.id)
       const [x,y]=point(p)
       c.fillStyle='#9d3523';c.strokeStyle='#ffdc84';c.lineWidth=1.5
-      c.fillRect(x-8,y-8,16,16);c.strokeRect(x-8,y-8,16,16)
-      c.save();c.fillStyle='#ffefc6';c.font='bold 13px sans-serif';c.textAlign='center';c.fillText('F',x,y+4);c.restore()
+      const half=f.highwayStop?15:8
+      c.fillRect(x-half,y-8,2*half,16);c.strokeRect(x-half,y-8,2*half,16)
+      c.save();c.fillStyle='#ffefc6';c.font='bold 13px sans-serif';c.textAlign='center';c.fillText(f.highwayStop?'F+M':'F',x,y+4);c.restore()
       label(p,name,'#ffdc84',true)
     }
     for(const f of sheet.stops){

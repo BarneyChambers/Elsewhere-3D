@@ -42,6 +42,7 @@ function festoon(tile,a,b,y,h,r){
 function lantern(tile,node){
   const {p,u}=node,q=basis(p,u),m=tile.base,a=q(1.674,.48),y=tile.h(p)
   m.pole(a,y+.43,3.45,.098,iron,T.metal,6,.058)
+  tile.solid(a,a,y+.43,3.45,null,.098)
   m.pole(a,y+3.73,.18,.11,gold,T.metal,6,.244)
   m.pole(a,y+3.91,.49,.212,0xf9cd7a,T.light,6,.252)
   m.pole(a,y+4.395,.25,.337,iron,T.metal,6,.062)
@@ -166,10 +167,13 @@ function planter(tile,node,r){
   const {p,u,id,type}=node,q=basis(p,u),m=tile.base,n=tile.near,y=tile.h(p)
   const small=type==='island',w=small?2.01:4.18,d=small?1.62:2.07
   const wall=r.pick([0x985547,0x9e734f,0x86523e,0xb09772])
-  m.box(p,y-.24,w,.742,d,wall,T.brick,u)
-  m.box(p,y+.482,w+.14,.133,d+.14,stone,T.slab,u,true)
-  m.box(p,y+.611,w-.32,.035,d-.34,0x433524,T.grass,u)
-  tile.obstacle(p,u,w+.04,d+.04,y-.14,.76)
+  const bottom=y-.24,rimW=w+.14,rimD=d+.14,soil=y+.611
+  m.box(p,bottom,w,.742,d,wall,T.brick,u)
+  m.box(p,y+.482,rimW,.133,rimD,stone,T.slab,u,true)
+  m.box(p,soil,w-.32,.035,d-.34,0x433524,T.grass,u)
+  // One continuous surface from rim to rim. The soil is 31 mm higher
+  // than the coping, so support feet at its top, clear of both materials.
+  tile.obstacle(p,u,rimW,rimD,bottom,soil+.035-bottom)
   tile.shadows.push([p,w*.76,d*.95,Math.atan2(u[1],u[0])])
   const shade=!node.low&&(r()<.71||small)
   if(shade)tree(tile,p,id+'/tree',r(small?4.8:6.4,small?7.8:11.8),'garden',true)
@@ -189,7 +193,7 @@ function planter(tile,node,r){
       n.box(k,y,.186,.396,.29,iron,T.metal,u)
     }
     m.box(q(0,-1.44),y+.357,3.42,.11,.58,wood,T.wood,u,true)
-    tile.obstacle(q(0,-1.44),u,3.36,.58,y,.47)
+    tile.obstacle(q(0,-1.44),u,3.42,.58,y,.47)
     tile.fixtures.push({id:id+'/seat',p:q(0,-1.44),y:y+.47,floor:y,type:'seat',name:'Sit by the flowers',front:rev(normal(u)),depth:.664,span:.58})
   }
 }
@@ -200,7 +204,8 @@ function pergola(tile,{p,u,id},r){
       const c=q(a*2.02,b*1.36)
       m.box(c,y-.31,.18,3.34,.18,brown,T.wood,u)
       m.box(c,y-.21,.34,.61,.34,stone,T.slab,u)
-      tile.solid(c,c,y,3.01,null,.145)
+      tile.obstacle(c,u,.34,.34,y-.21,.61)
+      tile.obstacle(c,u,.18,.18,y+.4,2.63)
       m.beam(at(q(a*1.39,b*1.36),y+2.83),at(c,y+2.123),.086,wood,T.wood,4)
     }
     m.box(q(0,a*1.36),y+2.801,4.97,.22,.167,wood,T.wood,u,true)
@@ -233,23 +238,27 @@ function parasol(tile,{p,u,id},r,c){
   }
   m.pole(p,y+.74,.124,.91,brown,T.wood,12)
   m.pole(p,y+.856,.044,.94,cream,T.slab,12)
-  tile.solid(p,p,y,.914,null,.89)
-  tile.solid(p,p,y,3.38,null,.079)
+  tile.solid(p,p,y,.9,null,.94)
+  tile.solid(p,p,y,3.52,null,.067)
   tile.shadows.push([p,2.85,2.79,0])
   const phase=r()*TAU
   for(let i=0;i<4;i++){
-    const vector=dir(phase+i*TAU/4),axis=normal(vector),k=add(p,vector,r(1.35,1.7))
+    // The seating animation keeps the player's body .713 m in front
+    // of the chair. Leave that point and its radius clear of the table.
+    const vector=dir(phase+i*TAU/4),axis=normal(vector),k=add(p,vector,r(2.04,2.14))
     const a=add(p,vector,.707)
     n.pole(a,y+.901,.019,.11,cream,T.slab,9)
     n.pole(a,y+.92,.131,.056,i%2?c:cream,T.metal,7,.074)
     if(i===3&&r()<.43)continue
     m.box(k,y+.386,.487,.086,.476,c,T.wood,axis,true)
-    m.box(add(k,vector,.204),y+.68,.47,.226,.045,c,T.wood,axis,true)
+    const back=add(k,vector,.204)
+    m.box(back,y+.68,.47,.226,.045,c,T.wood,axis,true)
     for(const leg of rect(k,axis,.39,.393)){
       const height=(leg[0]-k[0])*vector[0]+(leg[1]-k[1])*vector[1]>.1?.891:.39
       n.pole(leg,y-.111,height+.111,.033,iron,T.metal,4)
     }
-    tile.solid(k,k,y,.89,null,.275)
+    tile.obstacle(k,axis,.487,.476,y-.111,.583)
+    tile.solid(add(back,axis,-.235),add(back,axis,.235),y+.472,.434,null,.024)
     tile.fixtures.push({id:id+'/chair/'+i,p:k,y:y+.475,floor:y,type:'seat',name:'Sit under parasol',front:rev(vector),depth:.55,span:.27})
   }
   if(r()<.34)tile.loot(id+'/lunch',add(p,u,.56),y+.909,'food','Café table',null,{place:'coffee',fitting:'market'})
@@ -296,6 +305,7 @@ function display(tile,node,r,h,c){
       n.box(k,h+.086,.319,.92,.49,tone,T.cloth,u)
       n.box(q(i*.37,-.95),h,.316,r(.074,.27),.396,tone,T.knit,u)
     }
+    tile.obstacle(q(0,.91),u,3.279,.49,h+.086,1.114)
   }else{
     for(let i=0;i<5;i++){
       const a=q((i-2)*.574,-.92),k=add(a,normal(u),-.185)
@@ -323,7 +333,8 @@ function stall(tile,node,r,c,medina,index){
       const leg=q(end*2.03,sign*1.323)
       m.pole(leg,y-.21,2.97,.056,medina?brown:iron,medina?T.wood:T.metal,5)
       m.pole(leg,y-.18,.39,.186,stone,T.slab,6,.121)
-      tile.solid(leg,leg,y,2.77,null,.09)
+      tile.solid(leg,leg,y-.18,.39,null,.16)
+      tile.solid(leg,leg,y+.21,2.55,null,.056)
       n.beam(at(leg,y+2.64),at(q(end*2.03,0),y+(old?3.193:medina?3.407:3.73)),.053,brown,T.wood,4)
     }
     if(old||medina)continue
@@ -351,8 +362,12 @@ function stall(tile,node,r,c,medina,index){
   m.box(counter,y-.156,3.68,1.074,.798,brown,T.wood,u)
   m.box(counter,y+.865,3.83,.108,.891,wood,T.wood,u,true)
   if(!medina)m.panel(q(0,-1.392),u,y+.107,3.67,.731,old?0x812e21:c,old?T.wood:T.awning,9,1.15)
-  for(const t of [-1,1])n.box(q(t*1.571,.93),y-.12,.761,.826,.714,wood,T.wood,u)
-  tile.obstacle(counter,u,3.74,.861,y,.98,id)
+  for(const t of [-1,1]){
+    const crate=q(t*1.571,.93)
+    m.box(crate,y-.12,.761,.826,.714,wood,T.wood,u)
+    tile.obstacle(crate,u,.761,.714,y-.12,.826)
+  }
+  tile.obstacle(counter,u,3.83,.891,y-.156,1.129,id)
   tile.shadows.push([p,3.31,2.8,Math.atan2(u[1],u[0])])
   if(!medina||!merchantGoods(tile,node,h))display(tile,node,r,h,c)
   tile.loot(id,counter,h,kind,name,null,{place:seller,fitting:'shelf',counter:true,court:true})

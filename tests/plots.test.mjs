@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {T} from '../src/mesh.js'
-import {segDist2,lerp,width,tile} from '../src/geo.js'
+import {contains,segDist2,lerp,width,tile} from '../src/geo.js'
+import {gardenProps} from '../src/garden-props.js'
 
 // A mix of houses, terraces, open land and shops, centred over a sector seam.
 const center=[-3720922.7,8772737.3],world=new World('Hollow-18PWFT0')
@@ -34,6 +35,12 @@ test('yard contents have independent save keys and repeat for the same seed',()=
   assert.equal(new Set(all).size,all.length)
   const props=new Set(sectors.flatMap(s=>s.scenery.map(p=>p.key)))
   for(const key of ['planter','shed','picnic','barrow','swing','tent'])assert(props.has(key),key)
+  const [,height]=gardenProps.planter
+  for(const d of sectors)for(const box of d.scenery)if(box.key==='planter'){
+    const edge=d.solids.find(s=>s.shape&&s.h===height&&Math.abs(s.y-box.y)<.02&&contains(box.p,s.shape))
+    assert(edge,'the window box has a footprint at sill height')
+    assert(Math.abs(edge.y+edge.h-(box.y+height-.012))<.001)
+  }
   const again=new Land(new World('Hollow-18PWFT0')).generate(x,y,0)
   assert.deepEqual(again.scenery,sectors[0].scenery)
   assert.deepEqual(again.containers,sectors[0].containers)

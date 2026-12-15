@@ -83,6 +83,6 @@ export function gathering(d){
     const offset=1+Math.sqrt(i)*1.17
     spots.push({id:id+'/'+i,p:add(p,dir(angle),offset),angle})
   }
-  return {p,id,name,spots}
+  return {p,id,name,spots,site:site?.id}
 }
 

@@ -11,7 +11,9 @@ import {Space} from '../src/space.js'
 import {Game} from '../src/game.js'
 import {suspension} from '../src/vehicles.js'
 import {vehicleFit} from '../src/coachwork.js'
-import {GRID,SIZE,HALF,tile,tileAt,centerBox,centroid,dist2,dist,add,segDist2,inside,inShape} from '../src/geo.js'
+import {sit} from '../src/seating.js'
+import {withinReach} from '../src/vicinity.js'
+import {GRID,SIZE,HALF,tile,tileAt,centerBox,centroid,dist2,dist,add,normal,segDist2,inside,inShape} from '../src/geo.js'
 
 test('hillside foundation grading keeps the Prince Road parking lane driveable',()=>{
   const w=new World('Hollow-18PWFT0'),p=[-3721060.746,8772977.891]
@@ -25,6 +27,13 @@ test('hillside foundation grading keeps the Prince Road parking lane driveable',
   const f=g.space.nearby(p,'fixtures',25).find(f=>f.type==='seat'&&!f.room)
   const bag=g.space.nearby(p,'containers',25).find(obj=>obj.id===f.id+'/lost')
   assert(f&&bag&&dist(bag.p,f.p)>1.12)
+  const side=normal(f.front),check=(x,z,h=0)=>g.space.solid(add(add(f.p,side,x),f.front,z),f.floor+h,.04)
+  assert(check(-1.83,0)&&check(0,-.54,1.15),'pole and glazing')
+  assert(check(0,.1)&&!check(0,.1,.58)&&check(0,-.2,.58),'seat and backrest')
+  assert(!check(1.62,.72)&&check(1.25,0),'clear path around the bag')
+  g.p=add(f.p,f.front,1.04);g.y=g.space.height(g.p)
+  assert(withinReach(g,bag))
+  assert(sit(g,f))
 })
 test('the shop sign, windows, furniture and save recovery use the actual parcel',()=>{
   const w=new World('Hollow-18PWFT0'),p=[-3721058.57574,8773134.6031]
@@ -92,7 +101,8 @@ test('tiles align to native zoom 19 features, streets, doorways and conditioned 
       assert.equal(d.heights[GRID+k*(GRID+1)],east.heights[k*(GRID+1)])
       assert.equal(d.heights[k+(GRID+1)*GRID],south.heights[k])
     }
-    const fs=w.query(centerBox(d.origin,HALF+2),19)
+    // Include the centre of a highway whose shoulder reaches this tile.
+    const fs=w.query(centerBox(d.origin,HALF+12),19)
     const records=new Map(fs.map(f=>[f.id,f]))
     const plots=fs.filter(f=>f.kind==='area'&&f.tags.building&&tileAt(centroid(f.p))===d.key)
     assert(plots.length>2)

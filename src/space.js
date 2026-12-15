@@ -1,4 +1,4 @@
-import {tile,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir} from './geo.js'
+import {tile,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir,contains} from './geo.js'
 import {insideCaravan} from './caravan.js'
 import {shipment} from './delivery.js'
 import {upperRoom} from './interior.js'
@@ -63,6 +63,22 @@ export function stepUnder(f,x,z,pad=0){
   const along=dx*f.u[0]+dz*f.u[1],out=dx*f.out[0]+dz*f.out[1]
   return Math.abs(along)<f.w*.5+.16+pad&&out>-.03-pad&&out<.51+pad
 }
+// Tall Sector.obstacle boxes arrive as four consecutive faces. The worker
+// preserves corner identity even in a packed sector. Independent walls
+// meeting at the same coordinates must never fill the room between them.
+function tallFootprint(walls,i){
+  const s=walls[i]
+  if(s.r!==.055||i+3>=walls.length||s.b!==walls[i+1].a||s.a!==walls[i+3].b)return
+  for(let j=0;j<4;j++){
+    const side=walls[i+j]
+    if(side.door||side.glazing||side.fence||side.shape||side.r!==s.r||side.entity!==s.entity||
+      side.h!==s.h||side.y!==s.y||side.b!==walls[i+((j+1)&3)].a)return
+  }
+  const a=s.a,b=s.b,c=walls[i+2].a,d=walls[i+3].a
+  const x=b[0]-a[0],z=b[1]-a[1],u=d[0]-a[0],v=d[1]-a[1]
+  if(Math.abs(x*u+z*v)>1e-5||Math.abs(c[0]-d[0]-x)>1e-6||Math.abs(c[1]-d[1]-z)>1e-6)return
+  return [a,b,c,d]
+}
 // Nearby-walls lookup is independent of total map area. Segments are shared
 // by locomotion, interaction reach, camera obstruction and infected sight.
 export class Space{
@@ -73,6 +89,7 @@ export class Space{
     this.vicinity=new WeakMap()
     this.vehicleCells=new Map()
     this.cells=new Map()
+    this.tops=new Map()
     this.dynamic=[]
     this.decks=new Map()
     this.dynamicDecks=[]
@@ -112,8 +129,20 @@ export class Space{
     // A blocker may extend outside its owning sector. Keep conservative
     // bounds while visiting it here so navigation can skip distant walls.
     const bounds=d.wallBounds??=[Infinity,Infinity,-Infinity,-Infinity]
-    for(const s of solids){
+    for(let i=0;i<solids.length;i++){
+      const s=solids[i]
       s.owner=d.key
+      if(s.shape){
+        if(s.a===s.shape[0]&&!this.decks.has(s.entity))this.indexTop(d,s)
+      }else if(s.h>1.25){
+        const footprint=tallFootprint(solids,i)
+        if(footprint&&!this.decks.has(s.entity)){
+          // Retain the original face for entity ignores, breakage and
+          // eviction. Only low props expose a climbable shape to traversal.
+          s.footprint=footprint
+          this.indexTop(d,s)
+        }
+      }
       if(s.door)s.step=d.doors.find(f=>f.id===s.door)
       const m=s.step?1.72:s.r+.1
       this.endPad=Math.max(this.endPad,s.r*Math.SQRT2-m+.00001)
@@ -132,6 +161,37 @@ export class Space{
       }
     }
   }
+  // One face per rectangular obstacle, including cells entirely inside it.
+  // Worker packets and upper floors share the four corners by identity.
+  indexTop(d,s){
+    const [a,b,c,e]=s.shape||s.footprint,pad=.34+s.r
+    const x0=Math.floor((Math.min(a[0],b[0],c[0],e[0])-pad)/cellSize)
+    const x1=Math.floor((Math.max(a[0],b[0],c[0],e[0])+pad)/cellSize)
+    const z0=Math.floor((Math.min(a[1],b[1],c[1],e[1])-pad)/cellSize)
+    const z1=Math.floor((Math.max(a[1],b[1],c[1],e[1])+pad)/cellSize)
+    d.topCells??=new Set()
+    for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
+      const id=key(x,z)
+      d.topCells.add(id)
+      const cell=this.tops.get(id)
+      if(cell)cell.push(s)
+      else this.tops.set(id,[s])
+    }
+  }
+  topAt(p,limit,r=.33,ignore){
+    const cell=this.tops.get(key(Math.floor(p[0]/cellSize),Math.floor(p[1]/cellSize)))
+    let top=-Infinity
+    if(cell)for(const s of cell){
+      if(!s.shape)continue
+      const y=s.y+s.h
+      if(s.snapped||y>limit||y<=top||ignore&&(ignore===s.entity||ignore===s.shape))continue
+      if(contains(p,s.shape))top=y
+      else if(r)for(let i=0;i<4;i++){
+        if(segDist2(p,s.shape[i],s.shape[(i+1)%4])<(r+s.r)**2){top=y;break}
+      }
+    }
+    return top
+  }
   hydrology(d){
     if(d.shore===undefined)d.shore=shoreMask(d)
     d.rivers=d.features.filter(f=>f.kind==='area'&&water(f.tags))
@@ -143,6 +203,11 @@ export class Space{
   remove(k){
     const old=this.sectors.get(k)
     if(!old)return
+    if(old.topCells)for(const id of old.topCells){
+      const keep=this.tops.get(id)?.filter(s=>s.owner!==k)
+      if(keep?.length)this.tops.set(id,keep)
+      else this.tops.delete(id)
+    }
     for(const id of old.cells){
       const cell=this.cells.get(id)
       if(!cell)continue
@@ -344,12 +409,21 @@ export class Space{
     }
     return false
   }
+  insideObstacle(p,y,h,ignore){
+    const cell=this.tops.get(key(Math.floor(p[0]/cellSize),Math.floor(p[1]/cellSize)))
+    if(cell)for(const s of cell){
+      if(s.snapped||s.y>=y+h||s.y+s.h<=y+.02||ignore&&(s.entity===ignore||s.shape===ignore))continue
+      if(contains(p,s.shape||s.footprint))return true
+    }
+    return false
+  }
   solid(p,y,r=.32,h=1.68,ignore){
+    if(this.insideObstacle(p,y,h,ignore))return true
     // Four thin sides enclose a car. A spawn, noclip landing or save
     // recovery can lie inside the box without touching any of its sides.
     const search=this.coaches.size?Math.max(1.06,r):this.decks.size?Math.max(1,r):r
     return this.each(p,search,s=>{
-      if(ignore&&s.entity===ignore||s.y>=y+h||s.y+s.h<=y+.02)return false
+      if(ignore&&(s.entity===ignore||s.shape===ignore)||s.y>=y+h||s.y+s.h<=y+.02)return false
       if(segDist2(p,s.a,s.b)<(r+s.r)**2)return true
       if(s.coach)return insideCaravan(s.coach,p)
       const deck=s.entity&&this.decks.get(s.entity)

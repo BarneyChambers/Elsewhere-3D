@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {Meadow,patchBounds} from '../src/meadow.js'
+import {furrowFrequency} from '../src/ground-cover.js'
+import {fragment} from '../src/shaders.js'
 import {GRID,SIZE,HALF,random,surface} from '../src/geo.js'
 
 function field(side,paint){
@@ -27,11 +29,11 @@ function field(side,paint){
   return {d,grass,camera,draw,dispose(){grass.dispose();t.texture.dispose()}}
 }
 test('a paved sector submits no grass and an unchanged view reuses its row list',()=>{
-  const road=field(512,54)
+  const road=field(512,36)
   road.draw(0,0,2)
   assert.equal(road.grass.geometry.instanceCount,0)
   road.dispose()
-  const meadow=field(1024,18)
+  const meadow=field(1024,12)
   const patch=meadow.draw(0,0,2)
   const geo=meadow.grass.geometry,attribute=geo.attributes.rowStart
   assert(geo.instanceCount>0&&geo.instanceCount<patch.cols*patch.rows*.6)
@@ -45,14 +47,53 @@ test('a paved sector submits no grass and an unchanged view reuses its row list'
   meadow.dispose()
 })
 
+test('tufts taper gradually across both presets and vanish before the patch boundary',()=>{
+  const {grass,draw,dispose}=field(512,12)
+  for(const quality of [1,2]){
+    const {reach}=draw(0,0,quality)
+    const [length,first,spread]=grass.u.bladeFade.value.toArray()
+    assert(length>=reach*.5&&spread>=reach*.25)
+    assert(first-length>2&&first+spread<=reach)
+    // Projected blade area scales with both dimensions. Sample a uniform
+    // distribution of root seeds through the last part of the patch.
+    const area=ratio=>{
+      let sum=0
+      for(let n=0;n<100;n++){
+        const stop=first+spread*(n+.5)/100
+        sum+=(1-THREE.MathUtils.smoothstep(ratio*reach,stop-length,stop))**2
+      }
+      return sum/100
+    }
+    assert.equal(area(.1),1)
+    assert(area(.5)>.4&&area(.5)<.8)
+    assert(area(.8)<.05&&area(.9)<.001)
+    assert.equal(area(1),0)
+    draw(63,0,quality,Math.PI)
+    assert.deepEqual(grass.u.bladeFade.value.toArray(),[length,first,spread])
+  }
+  dispose()
+})
+
+test('cultivated stubble and soil ridges share a phase across a world offset wrap',()=>{
+  const {grass,draw,dispose}=field(512,84)
+  draw(0,0,1)
+  assert(grass.geometry.instanceCount>0)
+  for(const shader of [grass.material.vertexShader,fragment])assert(shader.includes(String(furrowFrequency)))
+  for(const x of [-134.1,2.54,875.8]){
+    const ridge=Math.sin(x*furrowFrequency)
+    assert(Math.abs(ridge-Math.sin((x+1024)*furrowFrequency))<1e-9)
+  }
+  dispose()
+})
+
 // Check hundreds of thousands of possible roots, including both corners
 // of jitter cells, against a point frustum independent of the block tests.
 test('both presets retain visible roots in original order through sector edges and camera turns',()=>{
   const rng=random(1739)
   for(const side of [512,1024]){
-    const {d,grass,camera,draw,dispose}=field(side,54)
+    const {d,grass,camera,draw,dispose}=field(side,36)
     for(let i=0;i<d.mask.length;i+=4)if(rng()<.017){
-      d.mask[i]=[12,30,126,150,210,222,234][Math.floor(rng()*7)]
+      d.mask[i]=[8,20,84,100,140,148,156][Math.floor(rng()*7)]
       d.mask[i+1]=110
     }
     for(const quality of [2,1,2])for(const [x,z,yaw] of [[0,0,0],[63,60,0],[-64,-63,Math.PI],[-66,-2,-Math.PI/2]]){
@@ -79,7 +120,7 @@ test('both presets retain visible roots in original order through sector edges a
           if((px-x)**2+(pz-z)**2>reach**2)continue
           const a=Math.min(side-1,Math.floor((px+HALF)*side/SIZE))
           const c=Math.min(side-1,Math.floor((pz+HALF)*side/SIZE))
-          if(d.mask[(a+c*side)*4]===54)continue
+          if(d.mask[(a+c*side)*4]===36)continue
           const h=surface(d.heights,d.origin,px,pz)
           for(const dx of [0,-.68,.68]){
             point.set(px-128+dx,h+.74,pz+256).project(camera)

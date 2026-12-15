@@ -1,6 +1,7 @@
 import {catalogue,featureList,featureCsv,visitLink,stages,csv,outfitCsv,outfitFilter,phases,groups,scopes,statuses,priorities,category} from './catalogue.mjs'
 
 const $=id=>document.getElementById(id)
+if(location.protocol==='file:')$('wiki').href='./Elsewhere%20Wiki.html'
 const {rows,changes,sample,wardrobe,features}=JSON.parse($('data').textContent)
 const {select,categories,index,reverse}=catalogue(rows)
 const changed=new Set(Object.keys(changes))
@@ -176,11 +177,12 @@ function outfitPanel(expanded){
   const settings=[...new Set(outfits.map(o=>o.group))]
   const rare=outfits.filter(o=>o.rare).length
   return `<details class="homes outfits"${expanded?' open':''}>
-    <summary>Browse ${outfits.length} proposed outfits and loot tables</summary>
-    <p>Each zombie drops one of the three items shown. The ${rare} super-rare outfits share a proposed 1 in ${rareEvery.toLocaleString('en-GB')} chance per eligible spawn. Each adds a guaranteed exclusive bonus.</p>
+    <summary>Browse all ${outfits.length} in-game outfits and drops</summary>
+    <p>Nearby workplaces, routes and the region influence which outfits appear. Each zombie drops one of the three items listed for its role. Worn gear can drop separately.</p>
+    <p>Each new zombie has a 1 in ${rareEvery.toLocaleString('en-GB')} chance of wearing one of the ${rare} super-rare outfits. These roles always drop their exclusive item as well.</p>
     <div class="outfitFilters">
-      <input type="search" id="outfitSearch" aria-label="Search outfits, settings and loot" placeholder="Search a job, place or item">
-      <select id="outfitSetting" aria-label="Filter proposed outfits">
+      <input type="search" id="outfitSearch" aria-label="Search outfits, settings, loot and effects" placeholder="Search a job, place, item or effect">
+      <select id="outfitSetting" aria-label="Filter outfits by setting or rarity">
         <option value="">All settings</option><option value="rare">Super rare only</option>
         ${settings.map(name=>`<option>${esc(name)}</option>`).join('')}
       </select>
@@ -214,7 +216,7 @@ function bindOutfits(){
         ${o.rare?'<span class="rareTag">Super rare</span>':''}
         <div>${esc(o.clothing)}</div>
         <ul>${o.loot.map((item,k)=>`<li><b>${weights[k]}%</b> ${esc(item)}</li>`).join('')}</ul>
-        ${o.rare?`<div class="bonus"><strong>${esc(o.rare.name)}</strong> &nbsp;${esc(o.rare.use)}</div>`:''}
+        ${o.rare?`<div class="bonus"><strong>Guaranteed · ${esc(o.rare.name)}</strong> · ${esc(o.rare.action)}<br>${esc(o.rare.use)}</div>`:''}
       </article>`
     }).join('')||'<p>Try another search or choose All settings.</p>'
   }
@@ -226,7 +228,7 @@ function bindOutfits(){
   $('outfitSetting').onchange=filter
   $('outfitPrev').onclick=()=>show(start-size)
   $('outfitNext').onclick=()=>show(start+size)
-  $('outfitExport').onclick=()=>download(outfitCsv(matches,weights),'zombie-outfits-draft',matches.length)
+  $('outfitExport').onclick=()=>download(outfitCsv(matches,weights),'zombie-outfits',matches.length)
   filter()
 }
 function relations(label,ids){
@@ -247,8 +249,8 @@ function details(id){
     <div class="facts">${flag(i)}${state(i)}<span>${i.scope}</span><span>${i.phase}</span></div>
     <p class="owner">Proposed owner &nbsp; <strong>${esc(i.owner)}</strong></p>
     ${updates(i)}
-    <h3>What is missing</h3><p>${esc(i.gap)}</p>
     ${i.track===wardrobe.track?outfitPanel(id==='ART-12'):''}
+    <h3>${i.track===wardrobe.track?'Gap at the original review':'What is missing'}</h3><p>${esc(i.gap)}</p>
     <h3>Acceptance criteria</h3><p>${esc(i.acceptance)}</p>
     <h3>Evidence at ${esc(i.revision||baseline)}</h3><p class="evidence">${evidence(i.evidence,i.revision||baseline)}</p>
     ${i.track==='Building interiors'?homeSample():''}

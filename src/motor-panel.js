@@ -1,5 +1,6 @@
 import {events,runNames,runValue} from './road-tests.js'
 import {setupName} from './tuning.js'
+import {averageMpg,fuelPercent,petrolSpec,rangeKm,tankText} from './petrol.js'
 import {hasListings,advertAt,readClassifieds} from './classifieds.js'
 import {flatCount} from './tyre-condition.js'
 import {classics} from './classics.js'
@@ -105,7 +106,10 @@ function personal(g,v){
   const here=g.driving===v.id
   const addr=here?[g.street,g.town]:[v.lastRoad,v.lastTown]
   const tow=linked(g,v)
-  const details=[v.tumble?'Overturned':'',v.setup?setupName(v)+' setup':'',v.flats?flatCount(v)+' low':'',v.trail?'Trail tyres':'Road tyres',v.chains?'Chains':'',
+  const average=averageMpg(v),rated=petrolSpec(v).mpg
+  const details=[v.tumble?'Overturned':'',tankText(v),rated+' UK mpg rated',
+    average!=null?average.toFixed(1)+' UK mpg average':'',readableDistance(rangeKm(v)*1000)+' at rated economy',
+    v.setup?setupName(v)+' setup':'',v.flats?flatCount(v)+' low':'',v.trail?'Trail tyres':'Road tyres',v.chains?'Chains':'',
     v.airhorn?'Twin horns':'',v.charm?items[v.charm]?.name:'',v.rack?'Roof rack':null,coats[v.finish]?.[0],visiblePaint(v)&&paintName(visiblePaint(v)),
     v.livery?liveries[v.livery]:null,tow?camperName(tow):null].filter(Boolean).join(' · ')
   const bag=bootRecord(g,v)
@@ -113,7 +117,7 @@ function personal(g,v){
   const contents=cargo?.length?cargo.map(([k,n])=>'<span>'+stamp(k,items[k].icon)+esc(items[k].name)+(n>1?' × '+n:'')+'</span>').join(''):
     bag?'Empty boot':'Open the boot in person to record its contents.'
   const data=metrics(['Your trip',readableDistance(v.metres||0)],['Fastest',Math.round((v.peakSpeed||0)*3.6)+' km/h'],
-    ['Fuel',Math.ceil(v.fuel)+'%'],['Condition',Math.ceil(v.hp)+'%'])
+    ['Fuel',fuelPercent(v)+'%'],['Condition',Math.ceil(v.hp)+'%'])
   const action=here?button('close','Drive','car','primary'):button('motors:pin','Locate','pin','primary')
   return `${data}
     <div class="motorNote">${icon('pin',16)} ${esc(addr.filter(Boolean).join(', ')||'Parked')} · ${esc(details)}</div>
@@ -142,6 +146,7 @@ function classifieds(book,g){
 }
 function standard(model,known,book,g){
   const v=book.preview,m=range[model],{kg,drive,max}=m.tune
+  const {mpg,litres}=petrolSpec(v)
   const train=drive<.34?'Rear':drive>.66?'Front':'All four'
   const explain=model<10?spec[model]:m.label+' · '+train+' driven · '+kg+' kg · '+(m.trail?'Trail':'Road')+' tyres · '+(luggageLimit(v)+luggageGain(v))+' kg with rack'
   const call=g.mode==='explore'?button('motors:spawn','Spawn in front of me','car','primary'):''
@@ -149,7 +154,7 @@ function standard(model,known,book,g){
   return metrics([model<10?'Dry road':'Limiter',(model<10?speed[model]:Math.round(max*3.6))+' km/h'],
     ['Road',m.road+' / 100'],['Off-road',m.terrain+' / 100'],['Boot',luggageLimit(v)+' kg'])+
     '<div class="rangeActions">'+palette(book)+call+'</div>'+msg+
-    '<div class="rangeNote"><span>'+esc(explain)+'</span>'+(known?button('motors:view','My car','car'):'')+'</div>'+
+    '<div class="rangeNote"><span>'+mpg+' UK mpg · '+litres+' L tank · '+Math.round(rangeKm(v))+' km rated range<br>'+esc(explain)+'</span>'+(known?button('motors:view','My car','car'):'')+'</div>'+
     classifieds(book,g)
 }
 function logSlip(records,seen){

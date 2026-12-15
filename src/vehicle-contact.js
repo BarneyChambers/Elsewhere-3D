@@ -96,6 +96,13 @@ export class VehicleHull{
     const speed=Math.max(0,closing)*(front?1-.273*clamp((lateral-.59)/.41):1)
     return {front,sign,side,speed,t,squeeze,lateral}
   }
+  roofAt(along){
+    const profile=this.profile
+    let i=1
+    while(i<profile.length-1&&along>profile[i][0])i++
+    const a=profile[i-1],b=profile[i]
+    return a[1]+(b[1]-a[1])*clamp((along-a[0])/(b[0]-a[0]))
+  }
   // Vertical clearance for lightweight debris carried up over the bonnet.
   // Taper the correction just outside the footprint for a clean release.
   clearance(x,y,z,r){
@@ -103,12 +110,7 @@ export class VehicleHull{
     const along=d.dot(this.front),side=d.dot(this.side),lift=d.dot(this.up)
     const edge=Math.min(this.length+r-Math.abs(along),this.width+r-Math.abs(side))
     if(edge<=-.26||this.up.y<.5)return 0
-    const profile=this.profile
-    let i=1
-    while(i<profile.length-1&&along>profile[i][0])i++
-    const a=profile[i-1],b=profile[i]
-    const roof=a[1]+(b[1]-a[1])*clamp((along-a[0])/(b[0]-a[0]))
-    return Math.max(0,roof+r-lift)*clamp(1+edge/.26)/this.up.y
+    return Math.max(0,this.roofAt(along)+r-lift)*clamp(1+edge/.26)/this.up.y
   }
   // Project a sphere onto the closest face of the body, side or sloped
   // roof. Interpolate the car's translation for each physics substep.

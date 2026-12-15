@@ -3,7 +3,9 @@ import {priceContext,appraise,saleSummary,lootOrder,itemMass} from './appraisal.
 import {esc,icon} from './icons.js'
 import {stamp} from './inventory-art.js'
 import {items,weight} from './items.js'
-import {rack,equipped,quickLabel} from './field-kit.js'
+import {rack,equipped} from './field-kit.js'
+import {actionSlots} from './hud.js'
+import {canUse,bindable,binding,bindAction,keyCaps,actionName} from './action-bar.js'
 import {fits,packing,placeStack,slotBonus,shoulder,stackSize,storedCount,onRack} from './packing.js'
 import {canWear,collectNearby,takeNearby,vicinity} from './vicinity.js'
 import {showPackStage} from './pack-stage.js'
@@ -11,13 +13,12 @@ import {benefitLine,ingredientIn} from './recipe-panel.js'
 
 const titleOf={back:'Bag',body:'Outerwear',legs:'Trousers',hands:'Hands',feet:'Footwear',gun:'In hand',neck:'Neck'}
 const equipSlots=['body','back','legs','hands','feet','gun']
-const canUse=i=>!i.ingredient&&(i.group!=='Supplies'||['service','cell','radio','book','token','lure','fuel','line','empty','rag'].includes(i.id))
 const meta=id=>slotBonus(id)?'+'+slotBonus(id)+' slots':items[id].group
 const flag=(v,attr)=>v?' '+attr:''
 const clickable=(text,code,label=text,style='')=>`<button class="invButton ${style}" data-inv="${code}" aria-label="${esc(label)}">${text}</button>`
 const amount=n=>n>1?' × '+n:''
 function gear(g,selection){
-  return (g.equip.neck||g.bag.scarf?[...equipSlots,'neck']:equipSlots).map(slot=>{
+  return (g.equip.neck||g.bag.scarf||g.bag.skylark?[...equipSlots,'neck']:equipSlots).map(slot=>{
     const id=slot==='gun'?equipped(g):g.equip[slot]
     const filled=!!(id&&g.bag[id]&&items[id])
     const name=filled?items[id].name:'Empty'
@@ -81,11 +82,13 @@ function slots(g,selection,groups,valueOf){
     return `<section><div class="invSub"><strong>${title}</strong><small>${test?'No pocket space used':ids.filter(k=>g.bag[k]).length+' / '+ids.length}</small></div>
     <div class="shoulders">${ids.map(id=>g.bag[id]?
       `<button class="shoulderSlot${flag(id===selection,'selected')}${flag(equipped(g)===id,'worn')}" data-inv="pick:${id}" data-held="${id}" draggable="false">
-      ${stamp(id)}<span>${items[id].name}${test?amount(onRack(id,g.bag,true)):''}</span><kbd>${quickLabel(id)}</kbd></button>`:'<div class="shoulderSlot empty">Empty</div>').join('')}</div></section>`
+      ${stamp(id)}<span>${items[id].name}${test?amount(onRack(id,g.bag,true)):''}</span>${binding(g,id)?'<kbd>'+binding(g,id)+'</kbd>':''}</button>`:'<div class="shoulderSlot empty">Empty</div>').join('')}</div></section>`
   }
   return grids+section('Shoulders',shoulder)+(g.testKit?section('Playtest rack',Object.keys(rack),true):'')
 }
 function detail(g,id,valueOf){
+  if(id==='torch')return `<div class="invInspect"><div class="invIdentity">${stamp(id)}<div><h3>Torch</h3>
+    <small>${Math.round(g.charge)}% charge</small></div></div><p>Press F to toggle the torch, or assign it to a slot below.</p></div>`
   const i=items[id]
   if(!i)return '<div class="noVic">Select an item to inspect it.</div>'
   const value=valueOf(id)
@@ -140,8 +143,36 @@ function inventoryHTML(g,state,near,selected,sort){
         ${detail(g,selected,valueOf)}
       </section>
     </div>
+    <section class="barEditor" aria-label="Edit action bar">
+      <div><strong>Action bar</strong><small>Select an item, then click a slot or press its key.<br>Right-click or Shift + key to clear.</small>
+      <button data-inv="pick:torch" data-shortcut="torch" draggable="false" class="torchSource${selected==='torch'?' selected':''}">${stamp('torch')}Torch</button></div>
+      <div class="barKeys">${actionSlots(g,true)}</div>
+    </section>
     <div class="invBar invBottom"><span role="status">${icon('pack',17)}<span id="packNote">Click nearby items to take them. Shift-click takes one.</span></span><span>Right-click to use &nbsp; · &nbsp; Drag to move</span></div>
   </div>`
+}
+
+export function bindNearby(g,index,id,source,one){
+  if(!bindable(id)||!source?.bag[id]||!Number.isInteger(index)||!keyCaps[index])return false
+  // A direct drag has a destination. Ignore the temporary automatic
+  // assignment so the previous occupant does not move to an unrelated key.
+  const layout=g.actionBar.slice()
+  if(!takeNearby(g,source.f.id,id,one?1:source.bag[id]))return false
+  g.actionBar=layout
+  return bindAction(g,index,id)
+}
+export function editAction(app,index,id,source,one){
+  const g=app.game
+  const before=g.messages.at(-1)
+  const ok=source?bindNearby(g,index,id,source,one):bindAction(g,index,id)
+  if(ok){
+    app.packChanged=true
+    if(id==='torch'||g.bag[id])app.selected=id
+    inventory(app)
+  }
+  g.sound(ok?'moveItem':'deny')
+  document.getElementById('packNote').textContent=ok?keyCaps[index]+' · '+(id?actionName(id):'Slot cleared'):
+    g.messages.at(-1)!==before?g.messages.at(-1).text:'Choose equipment or an item you can use.'
 }
 
 export function inventory(app){
@@ -151,7 +182,7 @@ export function inventory(app){
   const scroll=['nearList','pocketList'].map(id=>old?.querySelector('#'+id)?.scrollTop||0)
   const focus=document.activeElement?.dataset.inv
   const sources=vicinity(g),layout=packing(g)
-  const selected=app.selected=g.bag[app.selected]?app.selected:Object.keys(g.bag).find(k=>items[k])
+  const selected=app.selected=g.bag[app.selected]||app.selected==='torch'?app.selected:Object.keys(g.bag).find(k=>items[k])
   const oldCanvas=old?.querySelector('#packActor')
   const stampKey=JSON.stringify([g.outfit,g.equip,g.torch])
   host.innerHTML=inventoryHTML(g,layout,sources,selected,app.packSort||'')
@@ -168,6 +199,7 @@ export function inventory(app){
     g.order=layout.order
     const [cmd,k,id]=key.split(':'),before=g.messages.at(-1)
     const f=sources[Number(k)]?.f
+    if(cmd==='bind'){editAction(app,Number(k),one?null:selected);return}
     if(cmd==='sort'){
       app.packSort=k
       document.getElementById('nearList').scrollTop=0
@@ -194,7 +226,7 @@ export function inventory(app){
         if(cmd==='take'&&cell!==undefined)placeStack(g,id,cell)
       }else g.sound('deny')
     }
-    if(cmd==='deposit'&&f?.storage&&selected){
+    if(cmd==='deposit'&&f?.storage&&g.bag[selected]){
       g.reveal(f)
       if(!g.transfer(f,selected,1,true))g.sound('deny')
     }
@@ -211,6 +243,8 @@ export function inventory(app){
   }
   root.oncontextmenu=e=>{
     e.preventDefault()
+    const slot=e.target.closest('[data-key]')
+    if(slot){editAction(app,Number(slot.dataset.key),null);return}
     const id=e.target.closest('[data-held]')?.dataset.held
     if(id)perform('use:'+id)
   }
@@ -222,11 +256,11 @@ export function inventory(app){
   root.onpointerdown=e=>{
     suppress=false
     if(e.button!==0||!e.isPrimary)return
-    const origin=e.target.closest('[data-held],[data-loot]')
+    const origin=e.target.closest('[data-held],[data-loot],[data-shortcut]')
     if(!origin)return
     cancel()
-    const {held,loot}=origin.dataset
-    drag={held,loot,source:origin.dataset.cell===undefined?undefined:Number(origin.dataset.cell),count:layout.groups.flatMap(group=>group.cells)[origin.dataset.cell]?.n,x:e.clientX,y:e.clientY,pointer:e.pointerId}
+    const {held,loot,shortcut}=origin.dataset
+    drag={held,loot,shortcut,source:origin.dataset.cell===undefined?undefined:Number(origin.dataset.cell),count:layout.groups.flatMap(group=>group.cells)[origin.dataset.cell]?.n,x:e.clientX,y:e.clientY,pointer:e.pointerId}
     // Capture on the originating control so a quick drag can leave the
     // panel and return. A tap still reaches the nested Take/Equip button.
     const control=e.target.closest('button')||origin
@@ -240,8 +274,8 @@ export function inventory(app){
       if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return
       const ghost=drag.ghost=document.createElement('div')
       ghost.className='invGhost'
-      const id=drag.held||drag.loot.split(':')[1]
-      ghost.innerHTML=stamp(id)+esc(items[id].name)
+      const id=drag.held||drag.shortcut||drag.loot.split(':')[1]
+      ghost.innerHTML=stamp(id)+esc(actionName(id))
       root.append(ghost)
     }
     drag.ghost.style.transform='translate('+(e.clientX+10)+'px,'+(e.clientY+9)+'px)'
@@ -251,13 +285,19 @@ export function inventory(app){
   root.onpointerup=e=>{
     if(!drag||e.pointerId!==drag.pointer)return
     if(!drag.ghost){cancel();return}
-    const {held,loot,source,count}=drag
+    const {held,loot,source,count,shortcut}=drag
     suppress=true
     cancel()
     const at=document.elementFromPoint(e.clientX,e.clientY)
     const target=at?.closest('[data-zone]')?.dataset
     const cell=Number(at?.closest('[data-cell]')?.dataset.cell)
     if(!target)return
+    if(target.zone==='bar'){
+      const [index,id]=loot?loot.split(':'):[null,held||shortcut]
+      editAction(app,Number(target.key),id,loot&&sources[index],e.shiftKey)
+      return
+    }
+    if(shortcut)return
     if(loot){
       if(target.zone==='pack')perform('take:'+loot,e.shiftKey,cell)
       if(target.zone==='wear')perform('wear:'+loot)

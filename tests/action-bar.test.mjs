@@ -1,0 +1,146 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {World} from '../Elsewhere/src/world.js'
+import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
+import {actionKeys,keyCaps,binding,bindAction,validBar,useAction} from '../src/action-bar.js'
+import {actionSlots} from '../src/hud.js'
+import {bindNearby} from '../src/inventory.js'
+import {ammoReadout} from '../src/vitals.js'
+import {validateSurvivor} from '../src/survivor-save.js'
+import {takeNearby,collectNearby} from '../src/vicinity.js'
+import {world} from './fixture.mjs'
+
+const press=(g,key)=>useAction(g,actionKeys.indexOf(key))
+const keys=html=>Array.from(html.matchAll(/<b>([^<]+)<\/b>/g),m=>m[1])
+
+test('the HUD and Tab show every key in order after waiting, aiming, switching and running out',()=>{
+  const g=world()
+  const bar=g.actionBar.slice()
+  assert.equal(bar.length,13)
+  assert.equal(new Set(bar).size,13)
+  assert.deepEqual(keys(actionSlots(g)),keyCaps)
+  assert.deepEqual(keys(actionSlots(g,true)),keyCaps)
+  assert.equal(actionSlots(g,true).match(/data-zone="bar"/g).length,13)
+  assert.equal(binding(g,'grouse'),'8')
+  assert(press(g,'Digit8'))
+  const ready=actionSlots(g)
+  assert.match(ready,/slot active.*8 · Grouse/)
+  g.time=91;g.focus=true;g.firstPerson=true
+  assert.equal(actionSlots(g),ready)
+  assert(g.give('water',-2))
+  assert(!press(g,'Digit1'))
+  assert.match(actionSlots(g),/slot missing" aria-label="1 · Spring water · 0"/)
+  assert.deepEqual(g.actionBar,bar)
+  assert(g.give('water'))
+  assert.match(actionSlots(g),/1 · Spring water · 1/)
+  assert(bindAction(g,2,null))
+  assert.deepEqual(keys(actionSlots(g)),keyCaps)
+  assert.match(actionSlots(g),/slot empty" aria-label="3 · Empty"/)
+  assert(!press(g,'Digit3'))
+})
+
+test('manual moves swap occupied keys and clearing never discards the underlying items',()=>{
+  const g=world(),bag={...g.bag}
+  assert(bindAction(g,0,'warden'))
+  assert.equal(binding(g,'water'),'7')
+  assert.equal(binding(g,'warden'),'1')
+  assert(press(g,'Digit1'))
+  assert.equal(g.equip.gun,'warden')
+  assert(bindAction(g,0,null))
+  assert.deepEqual(g.bag,bag)
+  assert.equal(g.equip.gun,'warden')
+  assert.equal(binding(g,'warden'),undefined)
+  assert(!press(g,'Digit1'))
+  assert(bindAction(g,0,'radio'))
+  assert.equal(binding(g,'radio'),'1')
+  assert(!bindAction(g,2,'scrap'))
+  assert(!bindAction(g,2,'apple'))
+  assert(!bindAction(g,-1,null))
+  assert(!bindAction(g,13,'torch'))
+  assert(!bindAction(g,6,'constructor'))
+  assert.deepEqual(g.bag,bag)
+  g.water=44
+  assert(press(g,'Digit7'))
+  assert.equal(g.water,82)
+  assert(bindAction(g,12,'torch'))
+  assert.equal(binding(g,'grenade'),'5')
+  assert(press(g,'KeyG')&&g.torch)
+  assert(!g.effects.toss)
+  assert(press(g,'Digit5')&&g.effects.toss)
+})
+
+test('accepted pickups, direct equipment and Take all fill only empty slots in actual receipt order',()=>{
+  const g=world({testKit:false})
+  g.bag={}
+  const demo=g.addDrop([0,-1],'dropped',null,{wood:1,warden:1,water:1,sword:1,courier:1,grenade:1})
+  assert.deepEqual(g.actionBar.slice(5),Array(8).fill(null))
+  assert.equal(takeNearby(g,demo.id,'wood'),1)
+  assert.equal(takeNearby(g,demo.id,'sword'),1)
+  assert.equal(takeNearby(g,demo.id,'courier',1,true),1)
+  assert.equal(collectNearby(g,demo.id),3)
+  assert.deepEqual(g.actionBar.slice(5,10),['sword','courier','warden','grenade',null])
+  assert(bindAction(g,1,null))
+  const more=g.addDrop([0,-1],'dropped',null,{warden:1,falcon:1})
+  assert.equal(collectNearby(g,more.id),2)
+  assert.equal(binding(g,'falcon'),'2')
+  assert.equal(g.actionBar.filter(k=>k==='warden').length,1)
+  assert.deepEqual(g.actionBar.slice(5,10),['sword','courier','warden','grenade',null])
+})
+
+test('a rejected pickup cannot reserve a binding, and a full action bar never displaces another item',()=>{
+  const g=world({testKit:false})
+  g.bag={coins:99*12}
+  const crate=g.addDrop([0,1],'dropped',null,{falcon:1})
+  const before=g.actionBar.slice()
+  assert.equal(takeNearby(g,crate.id,'falcon'),0)
+  assert.deepEqual(g.actionBar,before)
+  const h=world()
+  assert(bindAction(h,5,'radio'))
+  const full=h.actionBar.slice()
+  const duplicate=h.addDrop([0,1],'dropped',null,{courier:1})
+  assert.equal(takeNearby(h,duplicate.id,'courier'),1)
+  assert.deepEqual(h.actionBar,full)
+})
+
+test('dragging from Vicinity takes the real item and assigns only the chosen slot',()=>{
+  const g=world({testKit:false})
+  const f=g.addDrop([0,-1],'dropped',null,{warden:1,wood:1,water:2})
+  const source={f,bag:g.cache[f.id]}
+  assert(!bindNearby(g,1,'wood',source))
+  assert.equal(source.bag.wood,1)
+  assert(bindNearby(g,1,'warden',source))
+  assert.equal(g.bag.warden,1)
+  assert.equal(binding(g,'warden'),'2')
+  assert.equal(g.actionBar[5],null)
+  assert(!bindNearby(g,0,'warden',source))
+  assert(bindNearby(g,0,'water',source,true))
+  assert.equal(source.bag.water,1)
+})
+
+test('layout including cleared and depleted choices survives native export and rejects invalid references',async()=>{
+  const g=world()
+  g.readyAtSpawn()
+  assert(bindAction(g,1,null)&&bindAction(g,3,'grouse')&&g.give('water',-2))
+  const saved=validateSurvivor(g.snapshot())
+  const data=await saveWorld(new World(g.seed),{camera:{x:0,y:0,z:16},progress:saved})
+  const h=world({saved:validateSurvivor((await readWorldSave(data)).progress)})
+  assert.deepEqual(h.actionBar,g.actionBar)
+  assert(bindAction(h,0,'torch'))
+  assert.notDeepEqual(h.actionBar,g.actionBar)
+  const old=structuredClone(saved)
+  delete old.actionBar
+  assert.equal(binding(world({saved:validateSurvivor(old)}),'grouse'),'8')
+  for(const bad of [null,[],['x'],Array(13).fill('water'),Array(13).fill('constructor'),Array(13).fill('wood')]){
+    assert(!validBar(bad))
+    assert.throws(()=>validateSurvivor({...saved,actionBar:bad}),/action bar/)
+  }
+})
+
+test('switch prompts follow the new key and fall back to Tab after clearing',()=>{
+  const g=world()
+  g.equip.gun='warden';g.loaded={courier:2,warden:0};g.bag.ammo=2
+  assert(bindAction(g,2,'courier'))
+  assert.match(ammoReadout(g).message,/<kbd>3<\/kbd> Switch/)
+  assert(bindAction(g,2,null))
+  assert.match(ammoReadout(g).message,/<kbd>Tab<\/kbd> Switch/)
+})

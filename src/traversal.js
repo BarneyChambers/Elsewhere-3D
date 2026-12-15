@@ -7,6 +7,51 @@ export const mantleSpan=.617,clearance=.744
 const smooth=t=>clamp(t)**2*(3-2*clamp(t))
 const cross=(p,q)=>p[0]*q[1]-p[1]*q[0]
 
+export const climbHeight=1.25
+export function headroom(room){
+  return room?room.y+(room.stairs?.ceiling||2.92)-1.78:Infinity
+}
+
+// A broad object can take the survivor's weight. Narrow rails still use
+// the through-vault, and car roofs keep their own moving support IDs.
+export function planStep(g,direction){
+  const {space,p,y,support,room}=g
+  const u=unit(direction)
+  if(!u[0]&&!u[1])return null
+  if(!support&&space.tops.size){
+    let face,front=1.24,inset
+    space.each(add(p,u,.62),.71,s=>{
+      const high=s.y+s.h-y
+      if(!s.shape||s.door||high<=.024||high>climbHeight)return
+      const wall=sub(s.b,s.a),den=cross(u,wall)
+      if(Math.abs(den)<.0001)return
+      const offset=sub(s.a,p),at=cross(offset,wall)/den,t=cross(offset,u)/den
+      if(at<.28||at>front||t<0||t>1)return
+      const depth=dist(s.shape[0],s.shape[1])*dist(s.shape[1],s.shape[2])/Math.hypot(...wall)
+      if(depth<.35)return
+      face=s;front=at;inset=Math.min(.47,depth*.5)
+    })
+    if(face){
+      const top=face.y+face.h,high=top-y,ledge=add(p,u,front)
+      const across=Math.abs(cross(u,unit(sub(face.b,face.a))))
+      if(across<.48||top>headroom(room))return null
+      const length=front+inset/across,land=add(p,u,length)
+      if(!contains(land,face.shape)||space.water(land,top)||space.room(land,y)?.id!==room?.id)return null
+      // Sweep the full rise and shoulder clearance, excluding only this box.
+      // In particular a tree growing from the soil must still block the climb.
+      const count=Math.ceil(length/.14)
+      for(let i=0;i<=count;i++){
+        const q=lerp(p,land,i/count)
+        if(!space.get(q)||space.solid(q,y,.33,high+1.78,face.shape))return null
+      }
+      const step=Math.max(0,front-(radius+face.r)/across)
+      return {kind:'mantle',prop:true,start:p.slice(),land,y,top,floor:top,high,front,ledge,step,
+        u,length,heading:heading(u),progress:0,duration:.36+high*.26+length*.11}
+    }
+  }
+  return room?null:planVault(space,p,y,u,support)
+}
+
 // Use walking capsules. Only tagged fences can exceed waist height.
 // A building wall or the survivor's barricade never becomes a shortcut.
 export function planVault(space,p,y,direction,support=null,avoid=null){
@@ -50,8 +95,8 @@ export function planVault(space,p,y,direction,support=null,avoid=null){
   const floor=space.ground(land)
   if(Math.abs(floor-y)>(first.barrier.fence?.53:.295)||space.solid(land,floor,.422,1.87))return null
   const blocked=space.each(add(p,u,length*.5),length*.5+.51,s=>{
-    if(s.shape&&contains(land,s.shape))return true
     if(s.y+s.h<=y+.02||s.y>=Math.max(floor,y)+high+1.62)return false
+    if(s.shape&&contains(land,s.shape))return true
     if(!s.entity&&!s.door&&s.y<y+.18&&Math.abs(s.y+s.h-y-high)<.24){
       // Never emerge between the two faces of a wide solid.
       if(s.h>.44&&(s.h<=1.25||s.fence&&s.h<=2.42))return false
@@ -93,7 +138,7 @@ export function travelFrame(actor,dt){
   }
   if(f>=1){
     actor.vault=null;actor.p=v.land
-    if(up)actor.support=v.support
+    if(up)actor.support=v.support||null
     y=v.floor
   }
   return {distance,y}
@@ -105,7 +150,7 @@ export function vaultStep(g,dt){
   g.y=y;g.volume=22;g.velocity=[0,0]
   if(before<.217&&v.progress>=.217)g.sound?.('climb',g.p,.84,v.top)
   if(!g.vault){
-    g.velocity=add([0,0],v.u,g.support?.14:1.75);g.footfall(v.land)
+    g.velocity=add([0,0],v.u,g.support||v.prop?.14:1.75);g.footfall(v.land)
   }
 }
 

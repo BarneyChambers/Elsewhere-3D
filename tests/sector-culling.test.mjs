@@ -4,6 +4,31 @@ import {Box3,Frustum,Group,Matrix4,Mesh,OrthographicCamera,PerspectiveCamera,Sce
 import {Batch,T,batchSphere} from '../src/mesh.js'
 import {geometry} from '../src/actors.js'
 import {sectorGeometry,installSectorCulling} from '../src/sector-culling.js'
+import {ground} from '../src/renderer.js'
+import {GRID,SIZE} from '../src/geo.js'
+import {coverSize} from '../src/ground-cover.js'
+
+test('shared terrain grid preserves slopes, alpine weights, indices and exact bounds',()=>{
+  const heights=Float32Array.from({length:coverSize},(_,i)=>Math.sin(i/23)*16-7)
+  for(const channels of [0,1,3]){
+    const cover=channels?Uint8Array.from({length:coverSize*channels},(_,i)=>i%251):undefined
+    const geo=ground({heights,cover}),m=new Batch(),r=GRID+1
+    for(let j=0;j<=GRID;j++)for(let i=0;i<=GRID;i++){
+      const k=i+j*r,x=i/GRID,z=j/GRID
+      const dx=(heights[i?k-1:k]-heights[i<GRID?k+1:k])/(i&&i<GRID?2:1)
+      const dz=(heights[j?k-r:k]-heights[j<GRID?k+r:k])/(j&&j<GRID?2:1)
+      const tint=cover?(cover[k]<<16)|(cover[k+coverSize]<<8)|cover[k+2*coverSize]:0xffffff
+      m.vertex([(x-.5)*SIZE,heights[k],(z-.5)*SIZE],[dx,SIZE/GRID,dz],x,z,T.grass,tint)
+      if(i<GRID&&j<GRID)m.indices.push(k,k+r,k+1,k+1,k+r,k+r+1)
+    }
+    const original=sectorGeometry(m.bake())
+    assert.deepEqual(geo.attributes.position.data.array,original.attributes.position.data.array)
+    assert.deepEqual(geo.index.array,original.index.array)
+    assert.deepEqual(geo.boundingBox,original.boundingBox)
+    assert.deepEqual(geo.boundingSphere,original.boundingSphere)
+    geo.dispose();original.dispose()
+  }
+})
 
 function block(x,y,z,w,h,d){
   const m=new Batch()

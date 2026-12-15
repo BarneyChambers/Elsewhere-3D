@@ -86,6 +86,36 @@ test('decorated walls use clear piers for either winding and skip cupboards and 
   assert(pictureSpots(room).every(s=>s.u[0]===1))
 })
 
+test('regional joinery changes the built window section without moving openings or interaction targets',()=>{
+  const {room}=example('house')
+  const signatures=new Set()
+  for(const architecture of ['brick','stone','timber','glass','panel','lantern','gallery','tile','court','veranda']){
+    const r={...room,architecture},saved=structuredClone(r)
+    const {data,indices}=roomBatch(r)
+    assert.deepEqual(r,saved)
+    assert(data.every(Number.isFinite))
+    assert(indices.every(i=>i<data.length/STRIDE))
+    // Discard colours and texture IDs. The mullions, rails and cornice
+    // must still differ for every architecture in the identical opening.
+    const section=[]
+    for(let i=0;i<data.length;i+=STRIDE)if(data[i+2]<-7.82)
+      section.push(...data.subarray(i,i+3))
+    signatures.add(section.join(','))
+  }
+  assert.equal(signatures.size,10)
+})
+
+test('the narrow table fallback supports each household scene and its remaining props after pickup',()=>{
+  const f={type:'table',w:1.78,d:.76,p:[0,0],u:[1,0]}
+  for(const scene of stories)for(const empty of [true,false])for(let salt=0;salt<6;salt++){
+    const m=new Batch()
+    dressFurniture(m,{type:'home',y:0,salt,fittings:[f]},{scene,ink:0x873b25,spot:0x548888},empty)
+    const {data}=m.bake()
+    for(let i=0;i<data.length;i+=STRIDE)
+      assert(Math.abs(data[i])<=f.w/2&&Math.abs(data[i+2])<=f.d/2,scene)
+  }
+})
+
 test('seeded tabletop scenes stay on the supporting surface including rotated narrow benches',()=>{
   const room={y:31,id:'crossing',salt:0}
   const scenes=[...stories,...businesses.map(business=>placeKind({business}))]

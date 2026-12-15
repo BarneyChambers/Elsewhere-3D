@@ -12,6 +12,7 @@ import {charms} from './motor-goods.js'
 import {installPart} from './motor-service.js'
 import {worstTyre,restoreTyre} from './tyre-condition.js'
 import {logDrive,carName} from './motor-record.js'
+import {fuelPercent} from './petrol.js'
 import {campSource,integrateCaravans,linked,settleCaravan,trailerShape} from './caravan.js'
 import {restoreDeck,noteTapes} from './recordings.js'
 import {manifest,loadCargo,shipment} from './delivery.js'
@@ -37,12 +38,14 @@ import {aircraftTarget,doorScan,doorTarget,interactionView,objectTarget} from '.
 import {immersion} from './swim.js'
 import {seedClimate,tickWeather} from './climate.js'
 import {sit,stand,restStep} from './seating.js'
-import {planVault,startVault,vaultStep} from './traversal.js'
+import {climbHeight,headroom,planStep,startVault,vaultStep} from './traversal.js'
 import {deckFloor,deckMove,landStep,restoreSupport,placeCargo,shedCargo} from './mantle.js'
 import {Navigation} from './navigation.js'
 import {Space,suppressWrecks} from './space.js'
 import {Survival} from './survival.js'
 import {Horde,MAX_INFECTED,infected} from './horde.js'
+import {profession} from './professions.js'
+import {restoreBar} from './action-bar.js'
 import {findShelter} from './siege.js'
 import {driveStep,roadSpeed} from './chassis.js'
 import {updateLeaks,landProps} from './loose-props.js'
@@ -125,6 +128,7 @@ export class Game extends Survival{
       this.clock=460+Math.floor(roll(this.seedInt,nonce)*66)
       seedClimate(this)
     }
+    this.actionBar=restoreBar(this,saved?.actionBar)
     restoreAircraft(this,saved)
     this.sightings=restoreSightings(saved?.sightings)
     this.livestock=careHistory(this,saved?.livestock)
@@ -203,7 +207,20 @@ export class Game extends Survival{
     this.y=restore?base.y+clamp(this.resumeFloor.above,0,base.top-base.y-.5):a.ground(p)
     const floor=resuming&&a.publicFloor(p,this.resumeFloor?.y)
     if(floor&&floor.id===this.resumeFloor?.id)this.y=floor.y
-    if(resuming&&!floor&&!this.driving&&!this.flight&&!this.pilot)this.p=a.resolveFurnishings(this.p,restore?this.y:undefined)
+    let perch
+    if(resuming&&!this.driving&&!this.flight&&!this.pilot&&!this.support){
+      // Reconstruct from regenerated props, even on legacy saves inside a
+      // planter. Never carry a stale world height into an empty tile.
+      const room=a.room(p,this.y),ground=a.ground(p,this.y)
+      const top=a.topAt(p,ground+climbHeight)
+      if(top>ground&&top<=headroom(room)&&!a.solid(p,top,.33,1.78))perch=top
+      else if(!floor){
+        this.p=a.resolveFurnishings(this.p,restore?this.y:undefined)
+        if(!room&&a.insideObstacle(this.p,ground,1.78)){
+          this.p=a.safeSpot(this.p,.34,true,38,null,ground)||this.p
+        }else if(top>ground&&a.solid(this.p,ground,.33))this.p=a.safeSpot(this.p,.34,true,8,null,ground)||this.p
+      }
+    }
     this.resumeFloor=null
     let shelter
     if(!resuming){
@@ -217,7 +234,7 @@ export class Game extends Survival{
         }
       }
     }
-    this.y=immersion(this,0);this.room=a.room(this.p,this.y);this.navVersion++
+    this.y=perch??immersion(this,0);this.room=a.room(this.p,this.y);this.navVersion++
     if(!resuming||travelling)seedClimate(this)
     if(this.driving&&this.vehicles[this.driving])loadCargo(this,this.vehicles[this.driving])
     noteTapes(this)
@@ -240,6 +257,11 @@ export class Game extends Survival{
       this.issuedCamp=true
     }
     this.ready=true;this.reindex()
+    // Older snapshots have no occupation. Keep their already-rolled drops.
+    if(resuming)for(const z of this.enemies)if(!z.outfit&&!z.dropped){
+      const owner=a.get(z.home)
+      z.outfit=profession(z.id,this.seedInt,owner,z.home,z.group&&owner?.cluster?.site)
+    }
     if(resuming)restoreSupport(this)
     arriveTogether(this);findCompany(this)
     if(this.mode==='horde'){
@@ -269,6 +291,7 @@ export class Game extends Survival{
     const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies,outfit:this.outfit}
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
     state.loaded={...this.loaded}
+    state.actionBar=this.actionBar.slice()
     aircraftSnapshot(this,state)
     if(this.kitRevision)state.kitRevision=this.kitRevision
     if(this.glassVersion)state.brokenPanes={...this.brokenPanes}
@@ -294,6 +317,8 @@ export class Game extends Survival{
     return state
   }
   relocate(start){
+    // Settle every fall before discarding the source space and its floors.
+    this.horde.prune(true)
     parkBeforeTravel(this)
     this.roadClock=null
     this.leaks.clear();this.tossing.clear();this.tipping.clear()
@@ -314,7 +339,11 @@ export class Game extends Survival{
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified)delete this.vehicles[id]
     for(const [id,t] of Object.entries(this.caravans))if(t.generated&&!t.modified&&!this.vehicles[t.puller]?.modified)delete this.caravans[id]
     if(this.mode==='horde'){
-      if(!this.needsRally&&!this.round.cleared)this.round.remaining=this.enemies.filter(z=>z.hp>0).length
+      if(!this.needsRally&&!this.round.cleared){
+        this.round.travellers=this.enemies.map(({id,outfit,hp,missing})=>({id,outfit,hp,missing}))
+        this.round.remaining=this.round.travellers.length
+        this.round.origin??=this.wave
+      }
       this.aim=null
     }
     this.p=start.p;this.room=this.driving=this.board=null;this.enemies.length=0;this.velocity=[0,0];this.speed=0
@@ -389,8 +418,8 @@ export class Game extends Survival{
       this.prompt={item:this.seat.seat,action:'rise',label:'Stand up'}
       return
     }
-    const plan=!this.driving&&!this.vault&&!this.focus&&!this.swimming&&!this.crouch&&!this.air&&!this.room&&this.stamina>=18&&
-      planVault(a,p,this.y,facing(this.camYaw),this.support)
+    const plan=!this.driving&&!this.vault&&!this.focus&&!this.swimming&&!this.crouch&&!this.air&&this.stamina>=18&&
+      planStep(this,facing(this.camYaw))
     this.vaultHint=!!plan
     this.vaultLabel=plan?.kind==='mantle'?plan.fromCab?'Climb cab':'Climb on':plan?.kind==='fence'?'Climb over':'Vault'
     if(this.support||this.descent||this.vault){
@@ -439,7 +468,7 @@ export class Game extends Survival{
     }
     for(const s of this.structures){
       if(s.pane||Math.abs(s.y-this.y)>2.44)continue
-      const label={wall:'Recover barricade',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',plot:s.ripe?'Harvest greens':'Tend garden',snare:'Recover mat',board:'Unseal door'}[s.type]
+      const label={wall:'Recover barricade',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',plot:s.pear?(s.ripe?'Harvest winter pears':'Tend winter pears'):s.ripe?'Harvest greens':'Tend garden',snare:'Recover mat',board:'Unseal door'}[s.type]
       push(s,'build',label,2.7)
     }
     if(!this.room&&!this.swimming)farmPrompt(this,push)
@@ -455,7 +484,7 @@ export class Game extends Survival{
       const action=car.tumble?'Right vehicle':car.hp<=0?'Disabled':car.fuel<=0?'Out of fuel':'Drive'
       const paint=visiblePaint(car)
       const badge=paint?'  ·  '+paintName(paint):''
-      push(car,'car',action+'  ·  '+carName(car)+badge+'  ·  '+Math.round(car.fuel)+'% fuel',3.74)
+      push(car,'car',action+'  ·  '+carName(car)+badge+'  ·  '+fuelPercent(car)+'% fuel',3.74)
     }
     if(!this.room&&this.nearWater()&&this.bag.empty)push({p,y:this.y},'water','Fill bottle',1)
     this.prompt=best
@@ -539,6 +568,26 @@ export class Game extends Survival{
     this.sound('boot');this.openLoot(f)
     return f
   }
+  get carRestWarning(){
+    const v=this.vehicles[this.driving]
+    if(!v||this.flight||this.pilot||this.board)return 'Get settled in the driver’s seat first'
+    if(v.tumble)return 'Right the car before sleeping'
+    const trailer=linked(this,v)
+    if(v.airborne||v.rolling||v.burnout||this.speed>.12||roadSpeed(v)>.12||Math.abs(v.spin)>.018||
+      trailer&&roadSpeed(trailer)>.12)return 'Stop the car before sleeping'
+    return ''
+  }
+  sleepInCar(){
+    const warning=this.carRestWarning
+    if(warning){this.message(warning);return 0}
+    const slept=this.sleep(120)
+    if(slept&&!this.dead){
+      const v=this.vehicles[this.driving]
+      v.v=v.lateral=v.spin=this.speed=0;this.velocity=[0,0]
+      this.onSave()
+    }
+    return slept
+  }
   serviceVehicle(item,fromBoot){
     const equipment=items[item]?.vehiclePart
     if(!equipment&&!['service','fuel','wrench'].includes(item))return false
@@ -567,7 +616,7 @@ export class Game extends Survival{
     this.train('drive',repair?3:1)
     if(!this.driving)this.gesture={name:'Fixing_Kneeling',length:1.16}
     this.sound(repair?'craft':'pour')
-    this.message((repair?'Condition  ·  ':'Fuel  ·  ')+Math.round(car[key])+'%')
+    this.message((repair?'Condition  ·  '+Math.round(car.hp):'Fuel  ·  '+fuelPercent(car))+'%')
     this.updateContext()
     return true
   }
@@ -657,7 +706,7 @@ export class Game extends Survival{
     const path=dist(p,this.p)
     this.p=p;this.stats.distance+=path
     this.speed=path/dt;this.volume=18;this.velocity=[0,0]
-    this.y=this.support?deckFloor(this.space,this):decay(this.y,immersion(this,dt),24,dt)
+    this.y=this.support?deckFloor(this.space,this):decay(this.y,this.footing(dt),24,dt)
     f.progress=next
     if(next===1||this.swimming)this.evading=null
   }
@@ -675,6 +724,10 @@ export class Game extends Survival{
     }
     this.sound(type,p,this.crouch?(this.sprint?.59:.33):this.speed>4?1.12:.83)
   }
+  footing(dt){
+    const floor=immersion(this,dt)
+    return Math.max(floor,this.space.topAt(this.p,this.y+.024))
+  }
   walk(input,dt){
     if(this.interaction&&interactionStep(this,input,dt))return
     if(this.seat){restStep(this,input,dt);if(!this.seat)this.updateContext();return}
@@ -684,8 +737,8 @@ export class Game extends Survival{
     if(this.evading){this.dodge(dt);return}
     const a=Number(input.w)-Number(input.s),b=Number(input.d)-Number(input.a)
     const motion=unit(add(facing(this.camYaw).map(x=>a*x),right(this.camYaw),b))
-    if(input.jump&&!this.air&&!this.crouch&&!this.swimming&&!this.focus&&!this.room&&this.stamina>=18){
-      const plan=planVault(this.space,this.p,this.y,a||b?motion:facing(this.camYaw),this.support)
+    if(input.jump&&!this.air&&!this.crouch&&!this.swimming&&!this.focus&&this.stamina>=18){
+      const plan=planStep(this,a||b?motion:facing(this.camYaw))
       if(plan){startVault(this,plan);vaultStep(this,dt);return}
     }
     let vel=0
@@ -716,12 +769,18 @@ export class Game extends Survival{
     const path=dist(previous,this.p)
     this.speed=path/dt;this.stats.distance+=path
     this.volume=this.speed<.36?1.34:(this.crouch?(run?7:2.7):run?25:10)*(this.equip.feet==='trainers'?.64:1)
-    const ground=this.support?deckFloor(this.space,this):immersion(this,dt)
+    const ground=this.support?deckFloor(this.space,this):this.footing(dt)
     if(input.jump&&!this.air&&!this.crouch&&!this.swimming&&this.stamina>17&&!(this.room?.stairs&&inWell(this.room.stairs,this.p,.3))){
       this.air=true;this.vertical=4.08;this.stamina-=14;this.sound('jump')
     }
+    if(!this.air&&!this.support&&!this.swimming&&this.y-ground>.23&&this.space.topAt(previous,this.y+.024)>ground+.2){
+      this.air=true;this.vertical=0
+    }
     if(this.air){
       this.vertical-=12.25*dt;this.y+=this.vertical*dt
+      if(this.vertical>0&&this.y>headroom(this.room)){
+        this.y=Math.max(ground,headroom(this.room));this.vertical=0
+      }
       if(this.y<=ground){this.air=false;this.y=ground;this.vertical=0;this.sound(this.swimming?'swim':'landing')}
     }else this.y=this.support?ground:decay(this.y,ground,26,dt)
     if(this.swimming){
@@ -767,7 +826,7 @@ export class Game extends Survival{
   }
   update(dt,input){
     if(this.needsRally)return
-    if(this.glasses&&(this.dead||this.flight||this.stagger>.01||this.air||!this.bag.binoculars))this.glasses=0
+    if(this.glasses&&(this.dead||this.flight||this.stagger>.01||this.air||!this.bag.binoculars&&!this.bag.keeper))this.glasses=0
     if(this.tipping.size)settleBreaks(this)
     if(this.leaks.size)updateLeaks(this)
     if(this.tossing.size)landProps(this)

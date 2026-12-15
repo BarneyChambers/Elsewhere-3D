@@ -1,6 +1,8 @@
 import {salvageWheel,studyHandbook} from './motor-service.js'
 import {recording,deckCommand} from './recordings.js'
-import {hash,random,dist2,pad2} from './geo.js'
+import {hash,random,dist,dist2,lerp,pad2} from './geo.js'
+import {factory,fitSetup,setupName,validSetup} from './tuning.js'
+import {celestial} from './climate.js'
 import {noteAnimal} from './observations.js'
 import {lookThrough} from './optics.js'
 import {roomFor} from './packing.js'
@@ -52,7 +54,7 @@ const archives={
 export const isPaper=id=>Object.hasOwn(archives,id)
 const stamp=(g,p)=>({p:p.slice(),day:g.day,time:g.date,where:g.room?.name||g.street||g.town})
 export function transcribe(g,f,id){
-  if(!isPaper(id)||(!f.fitting&&!['car','bag','infected','library'].includes(f.kind)))return
+  if(!isPaper(id)||(!f.fitting&&!f.outfit&&!['car','bag','infected','library'].includes(f.kind)))return
   // A note found in its original shipment can yield a lead once. Moving
   // that same note between boots must never mint fresh parcel locations.
   if(f.storage){
@@ -152,6 +154,52 @@ function unpack(g,id,put){
   g.message('Unpacked  ·  '+Object.entries(put).map(([key,n])=>n+' '+items[key].name).join('  ·  '),5)
   return true
 }
+// A sealed setup belongs to the car. Reusing the journal swaps the two
+// profiles so neither a custom ride nor the factory settings are lost.
+function serviceLog(g){
+  const car=g.vehicles[g.driving]
+  if(!car||g.board||car.rolling||Math.hypot(car.v,car.lateral||0)>.35){
+    g.message('Stop the car to use the service log');return false
+  }
+  const saved=car.redline
+  car.redline=(car.setup||factory).slice()
+  if(validSetup(saved))fitSetup(car,saved)
+  car.modified=true
+  const text='Redline  ·  '+(saved?'Fitted ':'Saved ')+setupName(car)+' setup'
+  g.log(text);g.message(text);g.sound('page')
+  return true
+}
+function pearPlot(g){
+  const plot=g.structures.find(b=>b.type==='plot'&&!b.pear&&dist2(b.p,g.p)<2.75**2&&
+    Math.abs(g.y-b.y)<1.5&&g.space.cast(g.p,g.y+1.2,b.p,b.y+.35,.025)>.98)
+  if(!plot||g.driving||g.flight){g.message('Stand beside a vegetable plot');return false}
+  if(plot.ripe){g.message('Harvest your greens first');return false}
+  if(!g.give('winterpear',-1))return false
+  plot.pear=true;plot.name='Winter pear plot';plot.created=g.clock
+  g.sound('drop');g.message('Winter pears planted · first harvest in 18 hours')
+  return true
+}
+function surveyRoute(g){
+  if(!g.marker){g.message('Mark a destination on the map first');return false}
+  const path=g.route?.length?g.route:[g.marker]
+  let p=g.p,y=g.space.height(p),up=0,down=0,length=0
+  // Never query beyond the streamed world or walk an entire intercity leg.
+  survey:for(let i=g.navigator?.path===path?Math.max(0,g.navigator.index):0;i<path.length;i++){
+    const q=path[i],span=dist(p,q),steps=Math.ceil(span/4)
+    for(let j=1;j<=steps;j++){
+      const at=lerp(p,q,j/steps)
+      if(length>=512||!g.space.get(at))break survey
+      const h=g.space.height(at)
+      up+=Math.max(0,h-y);down+=Math.max(0,y-h)
+      y=h;length+=span/steps
+    }
+    p=q
+  }
+  if(length<1){g.message('Choose a route over nearby ground');return false}
+  const text='Next '+Math.round(length)+' m  ·  climb '+Math.round(up)+' m  ·  descend '+Math.round(down)+' m'
+  g.log(text);g.message(text,6);g.sound('page')
+  return true
+}
 export function useFind(g,id){
   if(id==='jack')return salvageWheel(g)
   if(id==='handbook')return studyHandbook(g)
@@ -162,6 +210,14 @@ export function useFind(g,id){
     return true
   }
   switch(id){
+    case 'redline':return serviceLog(g)
+    case 'winterpear':return pearPlot(g)
+    case 'ridgeline':return surveyRoute(g)
+    case 'departure':{
+      const {sunset}=celestial(g.seedInt,g.clock,g.p[1])
+      g.message('Local sunset  ·  '+clockText(sunset));g.sound('clock')
+      return true
+    }
     case 'roadbook':g.onPanel('journal',{group:'Shops',roadbook:true});return true
     case 'toolbox':return unpack(g,id,{service:1,parts:2,scrap:1})
     case 'silk':return unpack(g,id,{cloth:3,thread:2})
@@ -211,7 +267,7 @@ export function useFind(g,id){
     }
     case 'camera':g.onPanel('photo');return true
     case 'watch':g.onPanel('alarm');return true
-    case 'binoculars':return lookThrough(g)
+    case 'keeper':case 'binoculars':return lookThrough(g)
     case 'coins':g.onPanel('exchange');return true
     case 'wrench':return g.serviceVehicle(id)
     case 'firstbox':return unpack(g,id,{bandage:2,tablets:1})
@@ -225,12 +281,17 @@ export function useFind(g,id){
       g.message(items[id].name+'  ·  +'+Math.ceil(g.mood-before)+' mood')
       return true
     }
-    case 'cassette':{
+    case 'pier':case 'cassette':{
       if(g.deck)g.deck.playing=false
       const fresh=!(g.lastPlayed>g.clock-120)
-      if(fresh){g.mood=Math.min(100,g.mood+13);g.lastPlayed=g.clock}
-      g.sound('mixtape')
-      g.message(fresh?'Side A  ·  Mood lifted':'Side B  ·  The late show')
+      const concert=id==='pier'
+      if(fresh){
+        g.mood=Math.min(100,g.mood+(concert?25:13));g.lastPlayed=g.clock
+        if(concert)g.energy=Math.min(100,g.energy+15)
+      }
+      g.sound('mixtape',null,1,undefined,{item:id})
+      g.message(concert?items[id].name+(fresh?' · Mood and energy lifted':' · Encore'):
+        fresh?'Side A  ·  Mood lifted':'Side B  ·  The late show')
       return true
     }
   }

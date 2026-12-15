@@ -16,6 +16,7 @@ import {handling} from './tuning.js'
 export {cars} from './car-models.js'
 import {powertrain} from './gearbox.js'
 import {driveControls} from './drive-input.js'
+import {spendPetrol} from './petrol.js'
 const approach=(a,b,n)=>a+clamp(b-a,-n,n)
 export const roadSpeed=v=>Math.hypot(v.v||0,v.lateral||0)
 
@@ -143,7 +144,7 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const rotation=metres*(v.v<0?-1:1)
   rollWheels(v,fit,rotation,lock,grounded?Math.sign(engine)*spinSlip:0,tune.drive,dt)
   v.travel=(v.travel||0)+rotation
-  if(v.hp&&v.fuel)v.fuel=Math.max(0,v.fuel-metres*(.00364+.00248*v.load+(v.manual?.002*Math.max(0,v.rpm/6173-.627):0)+.00094*road.drag+.0015*kg/tune.kg)-(.003+.062*v.burnout)*dt)
+  spendPetrol(v,metres,dt,road.drag,kg,ax-slope)
   return metres
 }
 
@@ -252,7 +253,7 @@ export function driveStep(g,input,dt){
   if(v.tumble)v.supported?.fill(0)
   else contactLoads(v,road)
   electrics(g,v,dt)
-  v.surface=road.surface;v.grip=road.grip;v.rough=road.rough
+  v.surface=road.surface;v.roadLabel=road.label||null;v.grip=road.grip;v.rough=road.rough
   g.p=v.p.slice();g.y=v.y;g.yaw=v.yaw
   g.stats.driven+=metres;v.metres=(v.metres||0)+metres
   g.train('drive',.23*metres)

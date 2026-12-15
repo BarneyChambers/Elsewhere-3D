@@ -5,7 +5,7 @@ import {releaseFocus} from './field-state.js'
 export const eyeHeight=g=>g.y+(g.crouch?1.08:1.594)
 export const opticFov=(angle,power)=>Math.atan(Math.tan(angle*Math.PI/360)/power)*360/Math.PI
 export function lookThrough(g){
-  if(!g.bag.binoculars){g.message('Find a pair of field glasses');return false}
+  if(!g.bag.binoculars&&!g.bag.keeper){g.message('Find a pair of field glasses');return false}
   if(g.flight||g.driving||g.board||g.seat||g.swimming||g.air||g.evading||g.vault||g.dead||g.interaction){
     g.message('Find your footing first');return false
   }
@@ -49,6 +49,11 @@ export function markView(g){
   }
   g.route=null;g.marker=hit.p
   g.sound('shutter')
-  g.message('Marked  ·  '+readableDistance(hit.d))
+  const label='Marked  ·  '+readableDistance(hit.d)
+  if(g.bag.keeper){
+    const bearing=(Math.round(g.camYaw*180/Math.PI)%360+360)%360
+    const text=label+'  ·  '+bearing+'° from '+(g.street||g.town)
+    g.log(text);g.message(text,5)
+  }else g.message(label)
   return true
 }

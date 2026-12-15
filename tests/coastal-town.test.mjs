@@ -12,7 +12,7 @@ test('the Ash waterfront market, shop approaches and intersecting streets share 
   const tiles=[[i,j],[i-1,j],[i,j+1],[i-1,j+1]].map(([a,b])=>land.generate(a,b,0))
   for(const t of tiles)space.add(t)
   const area=centerBox([-10684170,909859],54)
-  let roads=0,walks=0,entries=0,posts=0
+  let roads=0,walks=0,entries=0,posts=0,stalls=0
   for(const t of tiles){
     for(const f of t.features){
       if(f.kind!=='line'||!f.tags.highway||f.tags.bridge||f.tags.tunnel)continue
@@ -38,14 +38,21 @@ test('the Ash waterfront market, shop approaches and intersecting streets share 
       const end=space.move(step,door.out.map(n=>-n*2),door.y)
       if(space.room(end)?.id===(door.room??door.id))entries++
     }
-    // Each canopy is level. All four posts have to reach the market paving.
+    stalls+=t.containers.filter(c=>c.court&&c.counter&&inside(c.p,area)).length
+    // Each canopy has four narrow poles on wider stone feet. The poles
+    // start 21 cm above the stall datum and must meet their bases exactly.
+    const feet=new Map(t.solids.filter(s=>s.h===.39&&s.r===.16).map(s=>[s.a,s]))
     for(const s of t.solids){
-      if(s.h!==2.77||s.r!==.09||!inside(s.a,area))continue
-      assert.ok(Math.abs(space.height(s.a)-s.y)<.18)
+      if(s.h!==2.55||s.r!==.056||!inside(s.a,area))continue
+      const foot=feet.get(s.a),grade=space.height(s.a)
+      assert.ok(foot&&Math.abs(foot.y+foot.h-s.y)<1e-6)
+      assert.ok(foot.y<=grade&&grade<s.y)
+      assert.ok(Math.abs(grade-(s.y-.21))<.18)
       posts++
     }
   }
   assert.ok(roads>100&&walks>80&&entries>=4&&posts>=12)
+  assert.equal(posts,stalls*4)
   const [a,b,c,d]=tiles,stride=GRID+1
   for(let k=0;k<=GRID;k++){
     assert.equal(a.heights[k*stride],b.heights[k*stride+GRID])

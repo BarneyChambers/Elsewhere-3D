@@ -1,4 +1,5 @@
-import {guns,gunIds,quickLabel} from './field-kit.js'
+import {guns,gunIds} from './field-kit.js'
+import {binding} from './action-bar.js'
 import {reserve,heldProp} from './field-state.js'
 import {icon} from './icons.js'
 import {clamp} from './geo.js'
@@ -61,7 +62,7 @@ export function ammoReadout(g){
   const low=loaded<=Math.floor(size*.25)
   const alternate=!spare&&!loaded&&gunIds.find(key=>key!==id&&g.loaded[key]>0&&g.bag[key])
   const state=g.reload?'loading':!loaded?spare?'empty':alternate?'switch':'none':low?'low':'ready'
-  const action={loading:'Reloading',empty:'<kbd>R</kbd> Reload',switch:alternate&&'<kbd>'+quickLabel(alternate)+'</kbd> Switch',none:'Out of ammo'}[state]
+  const action={loading:'Reloading',empty:'<kbd>R</kbd> Reload',switch:alternate&&'<kbd>'+(binding(g,alternate)||'Tab')+'</kbd> Switch',none:'Out of ammo'}[state]
   const message=action?'<div class="loadCue '+state+'">'+action+'</div>':''
   const note=g.reload?'Loading':!loaded?'Empty':low?'Low':'Loaded'
   const view=g.firstPerson?'First person':g.focus?'Shoulder':''

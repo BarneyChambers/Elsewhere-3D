@@ -1,0 +1,257 @@
+# Elsewhere 3D
+
+## First steps
+
+For a repeatable first visit, choose **Postcards**, open **Forest watch**, select **Exploration** and choose **Start here**. You begin near deer with a camera and field glasses. Each visit has its own save.
+
+Choose **New game** for a different starting point. **Exploration** lets you learn the streets in peace. **Survival** adds needs, infected and a radio mission. **Horde** starts a round with up to 250 infected in pursuit.
+
+Use **W A S D** to move, the mouse or arrow keys to look and **E** to interact. Press **Esc** for the Field guide or Settings. Turn off **Capture mouse** if you prefer dragging to look.
+
+[Starting locations](../src/postcards.js) · [Modes and menus](../src/panels.js) · [Input](../src/main.js) · [Postcard tests](../tests/postcards.test.mjs)
+
+## Moving through buildings
+
+Hold **Z** to walk slowly or **Shift** to sprint. Press **C** to toggle crouching. Approach a low wall, planter or parked vehicle and face the edge. Look for the **Space** prompt before jumping. **Climb on** means you can stand on the surface.
+
+The survivor can climb onto broad, solid props up to 1.25 metres above their feet. Look for a clear landing and enough space to stand. Trees, railings and low ceilings can block a climb. Walk off the edge to get down.
+
+If a container is visible but missing from **Vicinity**, check which floor you are on. A door, wall or blocked approach can put it out of reach. Use **E** at the door and try again from the same floor as the container.
+
+[Climb planning](../src/traversal.js) · [Movement](../src/game.js) · [Reach checks](../src/vicinity.js) · [Prop tests](../tests/prop-climb.test.mjs)
+
+## Pockets and trade
+
+Press **Tab** or **I**. In **Vicinity**, click a stack to take it, Shift-click to take one or press **F** to collect what fits. If your pockets are full, try **Equip** on a nearby bag. Pocket space and carrying weight are separate limits.
+
+Use **Per kg** to compare returns when weight is tight. **Value** sorts by the price of one item. A dash means there is no buyer. At a counter, check the current offer and the money left in the till.
+
+Use **J** and open **Shops** to find a branch. Mark an entrance, then use **M** to plan the journey. A large delivery shutter may be solid even when the shop is open.
+
+[Inventory](../src/inventory.js) · [Capacity](../src/packing.js) · [Prices](../src/appraisal.js) · [Shop directory](../src/shopbook.js) · [Trading](../src/trade.js)
+
+## Action bar
+
+Open **Tab**, select a usable item and press its destination key. You can also click a slot or drag an item from your pockets or **Vicinity** onto it. Assigning an item already on the bar swaps the two slots.
+
+Right-click a slot or hold **Shift** and press its key while the inventory is open to clear it. A dimmed slot with zero remaining stays reserved until you restock or clear it. New weapon pickups fill genuinely empty slots from left to right in pickup order.
+
+On foot the 13 slots use **1 through 0**, **minus**, **equals** and **G**. Your layout stays with the survivor. **G** controls the hazard lights while driving. **F** still toggles the torch on foot.
+
+[Slot rules](../src/action-bar.js) · [Inventory editor](../src/inventory.js) · [Keyboard input](../src/main.js) · [Action bar tests](../tests/action-bar.test.mjs)
+
+## Following the signal
+
+In **Survival**, follow the objective to collect a fuse and a battery. If you have misplaced a part, check **J** for nearby storage. When the marked supplies run out, go to the mast and press **E** to open its service panel. Its spare parts stay there.
+
+Start the broadcast with **E** at the mast. Stay within 40 metres for a minute, then return to answer the call. If the timer stops, move closer.
+
+More than 2 km from the current signal, open **J** to locate it. Before the broadcast starts, **Tune local relay** lets you switch to a nearer mast.
+
+[Relay supplies](../src/relay.js) · [Mission progress](../src/game.js) · [Journal](../src/journal-panel.js) · [Relay tests](../tests/relay.test.mjs)
+
+## Infected outfits and loot
+
+The 200 occupations vary with nearby businesses, roads and districts. A clinic is a good place to look for medical staff. Travellers and residents mix with local workers, so you can also meet a doctor far from a hospital.
+
+Check the occupation on fallen belongings. Each outfit has three possible pocket items, weighted 50%, 35% and 15% in catalogue order. Visible equipment can add another item. Reopening the same belongings preserves what you left behind.
+
+The eight super-rare occupations together have a one in 1,000 chance per infected. Each carries a bonus unique to that role. The **Flight doctor** carries the **Skylark medical roll**, which adds six pockets and leaves your back free for a pack.
+
+[Outfit catalogue](../docs/Zombie-outfits.json) · [Occupation and loot rules](../src/professions.js) · [Costumes](../src/infected-costumes.js) · [Loot tests](../tests/professions.test.mjs)
+
+## Rest and recovery
+
+Sit on a chair, bench or sofa with **E** and press **Space** to rest for 30 minutes. A bed or bedroll gives up to four hours. In a pinch, stop in an upright car, wait until you are seated and press **Shift+O**. Alternatively, open the boot with **O** and choose **Sleep in car** for up to two hours.
+
+A nearby infected or active bleeding blocks rest. In Survival, check thirst, hunger, warmth and illness before trying again. A pocket watch alarm or worsening infection can wake you early.
+
+Sleep restores energy without using food or water. The world clock still advances, so crops grow and food can spoil. Car sleep leaves you in the same seat and uses no petrol.
+
+[Rest rules](../src/survival.js) · [Car sleep](../src/game.js) · [Seated naps](../src/seating.js) · [Alarms](../src/finds.js) · [Sleep tests](../tests/sleep.test.mjs)
+
+## Driving
+
+Press **E** beside a usable car. Accelerate with **W**, steer with **A** and **D**, and hold **S** to brake and then reverse. Hold **Z** to creep. Use **Space** for the handbrake. Come to a stop before pressing **E** to get out.
+
+Use **V** to switch between driver and chase views. Hold **C** to look back. **F** toggles headlights and **Shift+F** selects high beams. Use comma and full stop for indicators and **G** for hazards.
+
+Press **X** to switch between automatic and manual gears. In manual mode, shift with the bracket keys or mouse wheel. If the car overturns, wait for it to settle and press **R** to right it.
+
+[Input](../src/main.js) · [Driving physics](../src/chassis.js) · [Gearbox](../src/gearbox.js) · [Rollover recovery](../src/rollover.js) · [Handling tests](../tests/handling.test.mjs)
+
+## Fuel and roadside stops
+
+Open the **Motor book** with **Shift+V** to compare tank capacity, rated range and UK miles per gallon. Two cars at the same fuel percentage can have different amounts left. Hard acceleration, heavy loads, rough surfaces and high speeds can reduce your range.
+
+On **M**, select **Find fuel and repairs**. Stop between the pumps and press **T** for the workshop. With a fuel can or repair kit, press **O** in a stopped car or beside it to service the vehicle from the boot.
+
+Look for **F+M** on the map for a petrol station with motel rooms. For an example, visit the E97 in seed **Survey-8d8afa50** at **x −11047, y −18401**. Follow the illuminated sign onto the forecourt. Both pumps draw from one reserve. Walk across the apron to either numbered room to rest in a bed.
+
+[Fuel model](../src/petrol.js) · [Motor book](../src/motor-panel.js) · [Highway stops](../src/highway-stops.js) · [Workshop](../src/garage-panel.js) · [Fuel tests](../tests/petrol.test.mjs)
+
+## Wildlife
+
+On foot with field glasses, press **Shift+B** and scroll to zoom. Centre an animal and press **E** to record the sighting. Press **X** to lower the glasses. Open **J** and choose **Wildlife** to map the last sighting. The animal may have moved.
+
+Approach a calm farm animal slowly with greens, carrots, an apple or a pear. Bring an empty bottle for milk. A fed animal remembers you for the rest of that day.
+
+Slow down when a herd approaches the road. Animals can run across your path. A slow nudge can send one fleeing. A faster impact can bring it down, slow the car and damage it. Check both ends of the car and any trailer when manoeuvring.
+
+[Field glasses](../src/optics.js) · [Habitats](../src/habitats.js) · [Farm interactions](../src/livestock.js) · [Vehicle contact](../src/wildlife-contact.js) · [Collision tests](../tests/wildlife-contact.test.mjs)
+
+## Local maps and journeys
+
+Press **M** to open the local map. Select a point and choose **Walk route** on foot or **Drive route** in a car. Use **Clear** to remove a destination. Press **L** during play to inspect the current location.
+
+At a station or ferry terminal, press **E** to see departures and check the arrival time. Passenger journeys advance the clock. Your parked vehicle stays behind.
+
+To try a short waterbus trip, open **Postcards**, choose **West Gate** in Exploration and start there. Press **E**, select **Weavers Steps** and choose **Ride W1**.
+
+[Local map](../src/map.js) · [Departures](../src/transit.js) · [Waterbus](../src/waterbus.js) · [Passenger tests](../tests/transit.test.mjs)
+
+## Photography and free flight
+
+Press **K** to frame a photograph. **Save photo** exports a full-size image. With a camera in your pack, **Keep print** adds the location and a picture to **J** under **Album**. The album holds up to twelve prints.
+
+For an overhead view, press **U** in Exploration. Use **Space** to rise, **C** to descend, the wheel to change speed and **R** to fly level. **Home** returns to takeoff. Press **U** again to land.
+
+Press **V** in free flight to copy a view for another player. Paste it into **New game** and choose Exploration to reopen the aerial view.
+
+[Photo mode](../src/photo.js) · [Free flight](../src/flight.js) · [View links](../src/main.js) · [Flight view tests](../tests/flight-view.test.mjs)
+
+## Flying a plane
+
+Open **M** and select the plane symbol. In Exploration, choose **Travel to stand**. Approach an aircraft on the apron and press **E**. Press **T** for assisted taxi to the runway. Press it again to pause or resume.
+
+Hold **W** on the runway. At the indicated speed, move the mouse up or hold **Space** to lift off. Move left or right to bank. Scroll to adjust power. Press **R** to centre the stick. Hold the right mouse button to look around independently.
+
+Use **S** to slow down and **C** to descend. Level the wings and ease the nose up just before touchdown. Brake to a stop and press **E** to exit.
+
+[Aircraft](../src/aircraft.js) · [Input](../src/main.js) · [Flight tests](../tests/aircraft.test.mjs)
+
+## Saving a survivor
+
+Use **Esc** and check the save status before leaving. Local saves belong to the browser and location where you played. Changing the hostname, port or local file can show a different set of saves.
+
+Choose **Export save** in the pause menu to keep a backup. Open **New game** and choose **Load file** to import it. A world save containing 3D progress can restore your survivor. An atlas save without that progress gives you a location for a new start.
+
+Use **Saved games** to choose an existing survivor. Death ends the current local Survival or Horde run.
+
+[Local saves](../src/saves.js) · [Save validation](../src/survivor-save.js) · [Run ownership](../src/run-session.js) · [Survivor tests](../tests/survivor-save.test.mjs)
+
+# Elsewhere
+
+## World atlas
+
+Open **Elsewhere.html** for the standalone atlas or press **N** in Elsewhere 3D. Drag or use the arrow keys to pan. Scroll or double-click to zoom. Use **P** for Places, **L** for Layers and **Home** to return to the starting city.
+
+In the embedded atlas, **Centre on survivor** brings the player marker back into view. Position the orange ring over your destination. **Set waypoint** keeps you where you are and marks the destination in 3D. **Travel here** moves your survivor to the selected area.
+
+Changing the seed changes the destination action to **Play here**, which opens New game. Choose **Back** to return to your current game. In the atlas, **M** hides the controls. In 3D, **M** opens the local map.
+
+[Atlas controls](../Elsewhere/app/viewer.js) · [Atlas interface](../Elsewhere/app/shell.html) · [Embedded controls](../src/map.js) · [View synchronisation](../src/atlas-bridge.js) · [Travel](../src/main.js)
+
+## Seeds and coordinates
+
+Enter **Halcyon** in the atlas seed field and press **Enter**. Within the same generator version a seed recreates the geography. Starting a new survivor with that seed can still place you on a different street.
+
+Coordinates are metres from the starting city. Positive X points east and positive Y points south. A point at `[120, -40]` is 120 metres east and 40 metres north. In a view link, `z` is the map zoom.
+
+To share a particular spot, copy the atlas address with its view fragment, such as `#seed=Halcyon&x=0&y=0&z=16`. Paste it into **World seed or Elsewhere link** in the game's **New game** screen. Choose **Use random start** to keep the seed and remove the pin.
+
+[World coordinates](../Elsewhere/src/world.js) · [Atlas camera](../Elsewhere/app/viewer.js) · [3D coordinate conversion](../src/geo.js) · [Starting position](../src/spawn.js)
+
+## Finding places
+
+Press **P** and choose **Explore** for a tour. On Halcyon, open **Infrastructure** to compare the port and university, or **City levels** to look for a hillside house, elevated street or suspended railway.
+
+For a nearby business, centre the map on a town and use **Nearby**. Try a café or pharmacy. Select a result to inspect its tags and location. The distance in the search results is measured in a straight line. Plan a route to see how far you would actually travel.
+
+If the map looks crowded, open **Layers** with **L** and hide labels or greenery. Restore the layer when you need street names again.
+
+[Places and layers](../Elsewhere/app/viewer.js) · [Nearby search](../Elsewhere/src/search.js) · [Infrastructure](../Elsewhere/app/infrastructure-panel.js) · [City levels](../Elsewhere/app/interchange-panel.js)
+
+## Walking and driving routes
+
+Press **D** and choose two points near streets or paths. Switch between **Drive** and **Walk** to compare distance and estimated travel time. A footpath can make the walking route shorter than the road journey.
+
+If a route fails, zoom in and choose points closer to an accessible road or path. Try a shorter section first. A crossing on the map may be a bridge with no junction at ground level.
+
+In the game's embedded atlas, plan a route on the current seed and select **Follow route**. Start near the survivor marker so the directions make sense when you return to 3D.
+
+[Route controls](../Elsewhere/app/viewer.js) · [Route search](../Elsewhere/src/path.js) · [Junction levels](../Elsewhere/src/topology.js) · [3D directions](../src/navigation.js)
+
+## Following a river
+
+Select a river and drag the **Water level** chart to move the marker along its bends. Use the arrow keys on the chart for smaller steps. **Visit selected point** takes the map to the sample you chose.
+
+Press **S** to survey the map centre or Shift-click a particular spot. Compare the channel, bank and hillside. The ground survey reports the elevation and cover at the selected point.
+
+For a matched visit, choose **Places**, **Explore** and **Landforms** on Halcyon. Compare a waterfall's section with the **Waterfalls** Postcards in 3D. Press **L** by a pool in the game to inspect the drop.
+
+[River profiles](../Elsewhere/app/river.js) · [Ground survey](../Elsewhere/app/survey.js) · [Waterfalls](../Elsewhere/app/waterfall-panel.js) · [3D inspection](../src/inspection.js)
+
+## Atlas saves and exports
+
+Press **E** and look under **World saves**. Choose **Save portable HTML** before upgrading if you want to keep this generator, seed, camera and layers together. Open the resulting file offline to return to that build.
+
+**Save JSON** produces a smaller save for a matching build. Use **Open JSON** to restore it. If a later version rejects the generator identity, open the portable copy you kept and load the JSON there.
+
+To export a district, centre the map, select a format and choose an area. **Game features** includes local geometry and tags. **Driving graph** exports road connections. If the viewport is too wide, choose a fixed area. The geography is fictional. Keep exported OSM data separate from OpenStreetMap.
+
+[Export controls](../Elsewhere/app/shell.html) · [World saves](../Elsewhere/src/saves.js) · [Feature exports](../Elsewhere/src/export.js) · [Save tests](../Elsewhere/tests/saves.test.js)
+
+# Development
+
+## Contributing
+
+Start with the two code maps. Pick a change route and read the linked tests. For a reproducible report, record the seed, coordinates, mode, generator revision and the shortest sequence of actions that shows the issue.
+
+Use a recursive 3D checkout with Node.js 22 or later and pnpm. Run `pnpm install --frozen-lockfile`, then `pnpm atlas:check`. Run `pnpm build`, `pnpm lint` and `pnpm test` for the game. Use the simulated pointer tests for input checks.
+
+Make shared geography and routing changes in the Elsewhere source repository. Test both applications at the same coordinates and pair the game with the exact generator commit. Add each new file to its code map, stage the intended paths and run `pnpm codemap:check`.
+
+Edit `docs/Wiki.md` for these articles. For a car, item or outfit correction, change the corresponding source record. Run `node tools/wiki.mjs` to rebuild `dist/Elsewhere Wiki.html`.
+
+[Paired workflow](../AGENTS.md) · [3D code map](../CODEMAP.md) · [Atlas code map](../Elsewhere/CODEMAP.md) · [Wiki builder](../tools/wiki.mjs) · [Pointer tests](../tests/game-pointer.test.mjs)
+
+## Querying the atlas
+
+Import `createWorld` and `route` from the atlas entry point. Begin with `const world = createWorld('Halcyon')`. A call to `world.nearby([0, 0], 'cafe')` returns matching records. Check that a result exists before reading its position, name and feature tags.
+
+For a result called `cafe`, use `route(world, [0, 0], cafe.p)` to request a driving route. Handle `null` when the search cannot connect the endpoints. A successful route exposes its distance in `metres` and estimated time in `seconds`.
+
+For a small map sample, inspect `world.chunk(0, 0, 16).features`. Adjacent chunks can include the same long road. Deduplicate by feature ID when combining results.
+
+[Atlas API](../Elsewhere/src/index.js) · [World queries](../Elsewhere/src/world.js) · [Search](../Elsewhere/src/search.js) · [Paths](../Elsewhere/src/path.js) · [World tests](../Elsewhere/tests/world.test.js)
+
+## Streaming sectors into 3D
+
+The game uses 128 metre sectors centred on multiples of 128. Use `tile` and `tileAt` for ownership, including negative coordinates. The atlas has its own zoom-dependent chunk bounds. Convert through ground coordinates when comparing the two.
+
+`Land.generate` shares a zoom 19 query across a three by three group of sectors. `streetFeatures` applies the road surfaces and highway sites. Follow the resulting geometry through the worker packet into the renderer and the collision index.
+
+For a seam bug, approach the same feature from both directions, unload its sector and return. Check for duplicate IDs, blocked approaches and differences between the visible surface and the height supporting the player.
+
+[Sector coordinates](../src/geo.js) · [Road and site placement](../src/street-lots.js) · [Sector generation](../src/tiles.js) · [Worker packet](../src/sector-packet.js) · [Sector tests](../tests/sector-packet.test.mjs)
+
+## Save compatibility
+
+The atlas save identifies the generator and validates the checksum. The game owns the meaning of the `progress` record. Keep it to JSON values with finite numbers. The 8 MiB limit applies to the complete encoded save.
+
+When adding a survivor field, check `Game.snapshot`, restoration and the survivor validator together. Decide what an older save without the field should do. Keep temporary physics buffers, rendering objects and functions out of the saved state.
+
+Test a complete save and reload with `saveWorld` and `readWorldSave`. For persistent loot, take part of a stack, leave the area and return before saving. Confirm that only the remainder is available after loading.
+
+[World format](../Elsewhere/src/saves.js) · [Snapshot and restore](../src/game.js) · [Survivor validation](../src/survivor-save.js) · [Save tests](../tests/survivor-save.test.mjs) · [Wildlife persistence](../tests/wildlife-contact.test.mjs)
+
+## Measuring performance
+
+Press **P** during 3D play and repeat the same route at the same window size and graphics settings. **P95** is a frame time in milliseconds. **1% low** converts the mean duration of the slowest one percent of recent frames to frames per second.
+
+Move the mouse to collect **Input → draw** samples. These measure the delay from the input timestamp until the game submits drawing work. The compositor and monitor add further delay.
+
+For a repeatable simulation check, run `node tools/update-timings.mjs` from the game checkout. It measures driving, flight and horde updates on preloaded terrain. Use the in-game display to investigate rendering or streaming stalls that this CPU test leaves out.
+
+[Timing calculations](../src/frame-times.js) · [Performance display](../src/hud.js) · [Simulation timings](../tools/update-timings.mjs) · [Timing tests](../tests/frame-times.test.mjs) · [Performance notes](../docs/Performance.md)

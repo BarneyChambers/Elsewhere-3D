@@ -1,6 +1,7 @@
 import {T} from './mesh.js'
 import {architecture,cityAt} from './regions.js'
 import {sweptEave} from './chinese-roofs.js'
+import {gardenProps} from './garden-props.js'
 import {at,hash,random,scale,clamp} from './geo.js'
 
 // Printed sheets are on one atlas. The axis always reads left to right
@@ -47,8 +48,9 @@ export function dressWindow(tile,o,q,u,flip,x,dx,w,h,base,level,front,store,mid)
   }
   if(level<3)n.panel(q(x,.13),u,base+h-.01,w+.19,.081,paint,T.wood,.57,.033)
   if(o.box&&level<2&&!store&&w>1.18&&r()<.49&&(!front||level||Math.abs(mid-x)>w+1.5)){
-    const p=q(x,.327)
-    tile.prop('planter',p,flip===1?[-u[0],-u[1]]:u,base-.344,0xc5b79a)
+    const p=q(x,.327),[width,height,depth]=gardenProps.planter,y=base-.344
+    tile.prop('planter',p,flip===1?[-u[0],-u[1]]:u,y,0xc5b79a)
+    tile.obstacle(p,u,width,depth,y-.012,height)
     for(const s of [-.41,.41])n.box(q(x+s,.21),base-.408,.07,.078,.457,scale(stain,.73),T.metal,u)
   }
 }

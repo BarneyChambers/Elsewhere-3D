@@ -2,6 +2,7 @@ import * as T from 'three'
 import {add,clamp,dist2,facing,hash,random,TAU} from './geo.js'
 import {arms,firstJoint,head,limbs} from './injury.js'
 import {SkinSeams} from './skin-seams.js'
+import {costumeRow} from './infected-costumes.js'
 
 export const fragmentLimit=16
 const limit=768
@@ -174,7 +175,7 @@ export class WoundView{
     const a=m.elements
     a[3]=row;a[7]=0;a[11]=-(1+(63^bit)+((hash(e.id)>>>8)/16777216)*.99999)
     const b=crowd.bands[((e.model-1)%4)*3+1],i=b.count++
-    b.geometry.attributes.crossPose.setXYZ(i,0,0,0)
+    b.geometry.attributes.crossPose.setXYZW(i,0,0,0,costumeRow(e.outfit,(e.model-1)%4))
     b.geometry.attributes.facade.setXYZW(i,0,0,0,0)
     b.geometry.attributes.opening.setXYZW(i,0,0,0,0)
     b.setMatrixAt(i,m);b.setColorAt(i,crowd.tint[e.model-1])

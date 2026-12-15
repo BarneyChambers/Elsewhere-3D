@@ -1,27 +1,16 @@
-/* Leave room for both lower corners and all 13 keys. Desktop browser
-   scaling changes the CSS viewport even on the same physical screen. */
-@media(min-width:1780px) and (min-height:720px){
-  #hotbar{
-    --key-size:clamp(64px,min(6.1vw,16vh),236px);
-    --key-gap:clamp(4px,.21vw,9px);
-    gap:var(--key-gap)
-  }
-  #hotbar.expanded{
-    --key-size:clamp(57px,min(calc((100vw - 1010px)/13.55),14.5vh),222px);
-    gap:var(--key-gap)
-  }
-  #hotbar.expanded:has(.slot){left:calc(50% + min(112px,5vw))}
-  #hotbar .kitRow{gap:var(--key-gap);margin-left:var(--key-gap)}
-  #hotbar .slot,#hotbar.expanded .slot{width:var(--key-size);flex:none}
-  #hotbar .slot .painted{width:76%;height:76%}
-  #hotbar .slot b,#hotbar .slot em{
-    font-size:clamp(13px,calc(var(--key-size)*.186),40px);
-    text-shadow:0 1px 3px #000,0 1px 6px #000;
-    padding:1% 2%
-  }
-  #hotbar .slot.active{box-shadow:inset 0 0 0 max(2px,calc(var(--key-size)*.014)) #ffc063}
-  #hotbar .kitTitle{font-size:clamp(15px,calc(var(--key-size)*.155),32px)}
+/* Reserve fixed space for both corners even when a readout is empty. */
+#bottom #hotbar:has(.slot){
+  left:clamp(315px,26vw,510px);right:clamp(198px,16vw,275px);bottom:0;
+  transform:none;gap:clamp(2px,.28vw,9px);justify-content:center;align-items:end
 }
+#hotbar .slot{flex:1 1 0;min-width:0;max-width:min(14.5vh,222px)}
+#hotbar .slot .painted{width:76%;height:auto}
+#hotbar .slot b,#hotbar .slot em{
+  font-size:clamp(11px,min(1vw,2.5vh),40px);
+  text-shadow:0 1px 3px #000,0 1px 6px #000;padding:1% 2%
+}
+#hotbar .slot.active{box-shadow:inset 0 0 0 max(2px,.095vw) #ffc063}
+#hud:has(#hotbar .slot) #context{max-width:clamp(306px,25vw,500px)}
 /* Keep the lower corners independent of the quick slot strip. */
 #needs{gap:clamp(8px,.81vw,17px);isolation:isolate;position:relative}
 #needs:not(:empty)::before{
@@ -99,13 +88,9 @@
 @media(min-width:1800px){.equippedTitle small{display:block;font:600 13px/1.2 Barlow,sans-serif;color:#d2dedf}}
 @media(min-width:821px) and (max-width:1510px){
   #hotbar{left:54%}
-  #hotbar.expanded .slot{width:clamp(29px,2.74vw,42px)}
 }
 @media(min-width:821px) and (max-width:990px){
   #hotbar{left:56.5%;gap:3px}
-  #hotbar .slot{width:35px}
-  #hotbar.expanded .slot{width:27px}
-  #hotbar .kitRow{gap:2px}
   .ammoDial{padding-left:14px}
 }
 @media(max-width:820px),(max-height:560px){
@@ -116,7 +101,6 @@
   #needs{gap:8px}
   .need{font-size:15px}
   .need svg{width:32px}
-  #bottom:has(#ammoHud:not(:empty)) #hotbar{left:auto;right:0;transform:none;bottom:92px;justify-content:end}
   .ammoDial{min-width:0;padding:6px 8px 7px 15px}
   .ammoDial .equippedTitle{font-size:16px}
   .ammunition{gap:4px;margin:3px 0 5px}
@@ -142,7 +126,16 @@
   #bottom #hotbar{bottom:99px}
 }
 @media(max-height:470px){
-  #bottom:has(#ammoHud:not(:empty)) #hotbar:not(.expanded){display:none}
-  #bottom:has(#ammoHud:not(:empty)) #hotbar{bottom:84px}
   #hud:has(#prompts:not(:empty)) #loadNotice{bottom:calc(50% + 23px)}
+}
+@media(max-width:1050px){
+  #bottom #hotbar:has(.slot){left:0;right:0;bottom:98px}
+  #hotbar .slot{max-width:min(8.5vh,54px)}
+  #hud:has(#hotbar .slot) #context{bottom:calc(4.2vh + 162px);max-width:68vw}
+  #bottom:has(.slot) #hints{position:absolute;right:0;bottom:162px}
+}
+@media(max-width:465px){
+  #bottom #hotbar:has(.slot){display:grid;grid-template-columns:repeat(7,minmax(0,1fr));bottom:99px}
+  #hotbar .slot{width:100%;max-width:54px;justify-self:center}
+  #hud:has(#hotbar .slot) #context{bottom:calc(4.2vh + 219px);max-width:94vw}
 }

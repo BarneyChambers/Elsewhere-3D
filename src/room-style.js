@@ -21,6 +21,22 @@ const floorBook={
   terrace:['glazed','timber'],galley:['glazed','stone','timber'],atelier:['timber','stone']
 }
 
+// Window sections and cornices belong to the building. Different tenants
+// share the same joinery even when the paint and furniture change.
+const joinery={
+  brick:{rail:.49,cornice:T.wood,sill:T.slab},
+  stone:{rail:.68,post:.108,sill:T.ashlar,cornice:T.plaster,band:.177},
+  timber:{rail:.5,post:.12,band:.21,mullions:[-.17,.17]},
+  glass:{frame:T.metal,post:.049,sill:T.metal,rail:0,cornice:T.metal,band:.064},
+  panel:{frame:T.enamel,post:.065,sill:T.precast,rail:.76,mullions:[-.146],cornice:T.precast},
+  lantern:{rail:.74,post:.069,mullions:[-.25,0,.25],cornice:T.fret,band:.204},
+  gallery:{rail:.64,post:.097,cornice:T.fret,band:.276,sill:T.enamel},
+  tile:{rail:.57,frame:T.enamel,cornice:T.azulejo,band:.225,sill:T.porcelain},
+  court:{rail:.79,post:.117,cornice:T.screen,band:.268,sill:T.ashlar},
+  veranda:{rail:.71,mullions:[-.16,.16],cornice:T.lace,band:.18}
+}
+export const roomTrim=room=>joinery[room.architecture]||{}
+
 export function roomFinish(room){
   const r=random(hash('finishes',room.salt)),name=room.layout
   const tile=['tile','court','veranda','gallery'].includes(room.architecture)
@@ -64,6 +80,21 @@ export function floorTextiles(m,room,style){
   if(room.hall)return
   const y=room.y
   const safe=(p,u,w,d)=>!reserved(room.stairs,p,u,w,d)&&!inBay(room.garage,p,u,w,d)&&insideFloor(room,p,u,w,d)
+  for(const f of room.fittings){
+    if(!f.zone)continue
+    const q=basis(f.p,f.u),z=f.d*.5+.81
+    if(f.zone==='bedroom'||f.zone==='study'){
+      const w=f.w+.23
+      m.flat(q(.18,z),f.u,y+.016,w,1.23,style.trim,T.cloth)
+      m.flat(q(.18,z),f.u,y+.018,w-.09,1.14,style.spot,T.rug)
+    }else if(f.zone==='prep'||f.zone==='treatment'){
+      m.flat(q(.365,z),f.u,y+.016,f.w+1.13,1.67,0x9aa9a0,T.ceramic,f.w+.8,1.5)
+      m.flat(q(.365,z),f.u,y+.018,f.w-.21,.56,style.ink,T.knit)
+    }else{
+      for(const side of [-1,1])
+        m.flat(q(.214+side*f.w*.49,z),f.u,y+.019,.074,1.35,0xe6a834,T.mark)
+    }
+  }
   if(!room.level){
     const wall=room.walls.find(w=>w.holes.some(c=>c.door))
     if(wall){

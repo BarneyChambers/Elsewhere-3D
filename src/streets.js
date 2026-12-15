@@ -111,15 +111,19 @@ function telegraph(tile,p,v,next){
   tile.solid(p,p,y,8,null,.135)
 }
 export function bench(tile,p,u,id){
-  const y=tile.h(p)
+  const y=tile.h(p),v=normal(u)
   tile.prop('bench',p,u,y,0xb6a69e)
-  tile.obstacle(p,u,1.84,.58,y,1.08)
+  // The slats rise behind the seated pelvis. Give the seat and the
+  // raked back their own heights, preserving the front approach.
+  tile.obstacle(p,u,1.84,.653,y,.492)
+  tile.obstacle(add(p,v,.225),u,1.84,.203,y+.492,.576)
   tile.shadows.push([p,1.32,.61,Math.atan2(u[1],u[0])])
-  tile.fixtures.push({id,p,y:y+.492,floor:y,type:'seat',name:'Sit on bench',front:normal(u).map(n=>-n),depth:.653,span:.49})
+  tile.fixtures.push({id,p,y:y+.492,floor:y,type:'seat',name:'Sit on bench',front:v.map(n=>-n),depth:.653,span:.49})
 }
 export function stop(tile,p,u,f){
   const y=tile.h(p),m=tile.base,v=normal(u)
   m.pole(p,y,3.08,.05,0x383d3c,T.metal)
+  tile.solid(p,p,y,3.08,null,.05)
   m.box(p,y+2.23,.83,.85,.1,0x99452f,T.metal,u,true)
   tile.label(add(p,v,-.061),u,y+2.36,.8,.54,'BUS',0x883e28,-1)
   m.panel(add(p,v,-.065),u,y+1.12,.48,.77,0xd4d0b8,T.paper)
@@ -128,7 +132,10 @@ export function stop(tile,p,u,f){
   bench(tile,b,u,f.id)
   for(const s of [-1,1])m.pole(add(add(b,u,s*1.31),v,.53),y,2.36,.065,0x364840,T.metal)
   m.box(b,y+2.35,3.01,.134,1.62,0x384639,T.metal,u,true)
-  m.panel(add(b,v,.54),u,y+.16,2.64,2.14,0x465e5d,T.glass)
+  const screen=add(b,v,.54)
+  m.panel(screen,u,y+.16,2.64,2.14,0x465e5d,T.glass)
+  // The rear glazing and its posts share a line. Both ends stay open.
+  tile.solid(add(screen,u,-1.31),add(screen,u,1.31),y,2.36,null,.075)
   const fare=hash(f.id+'/ticket',tile.seed)%4
   for(const sign of [-1,1]){
     const side=add(add(b,v,.54),u,sign*.642)
@@ -138,6 +145,7 @@ export function stop(tile,p,u,f){
   tile.near.box(b,y+2.307,1.74,.045,.121,0xffcf84,T.light,u,true)
   const bag=add(b,u,1.253),base=tile.h(bag)
   tile.loot(f.id+'/lost',bag,base+.23,'bag','Abandoned bag')
+  tile.obstacle(bag,u,.524,.415,base,.337,f.id+'/lost')
   tile.near.box(bag,base+.015,.524,.319,.374,0x5f6047,T.cloth,u)
   for(const sign of [-1,1]){
     tile.near.box(add(bag,u,sign*.143),base+.009,.043,.337,.391,0x393a33,T.cloth,u)

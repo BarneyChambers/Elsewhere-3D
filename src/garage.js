@@ -5,6 +5,7 @@ import {vacantHitch,workshopTrailer} from './tow.js'
 import {dirtLevel} from './road-dirt.js'
 import {companies} from './companies.js'
 import {carSpec} from './range.js'
+import {fuelPercent} from './petrol.js'
 import {visiblePaint} from './paint-range.js'
 import {change} from './items.js'
 import {roomFor} from './packing.js'
@@ -152,7 +153,7 @@ export function serviceBay(g,pump,job,finish,livery){
   if(job==='wash'){g.message('Bodywork washed');return true}
   if(job==='rack'||job==='repair'||job==='fill'&&order.amount>=20)g.train('drive',2)
   const report=job==='can'?'Fuel can packed':carSpec(v).name+' · '+
-    ({fill:'Tank '+Math.round(v?.fuel)+'%',repair:'Restored',rack:'Boot '+(v&&luggageLimit(v))+' kg',
+    ({fill:'Tank '+fuelPercent(v)+'%',repair:'Restored',rack:'Boot '+(v&&luggageLimit(v))+' kg',
       tour:'Caravan hitched',tyres:order.label,paint:coats[finish]?.[0]+' '+liveries[livery]})[job]
   g.message(report)
   if(job!=='tyres'||order.price)g.log(pump.name+' · '+report)

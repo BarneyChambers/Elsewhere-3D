@@ -53,12 +53,15 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Draw the scene | [tiles](src/tiles.js) → [mesh](src/mesh.js) → [renderer](src/renderer.js) → [shaders](src/shaders.js) → [sector-culling](src/sector-culling.js) | [mesh](tests/mesh.test.mjs) · [render](tests/render.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) |
 | Run the title screen | [shell.html](src/shell.html) → [files](src/files.js) → [main](src/main.js) → [game-pointer](src/game-pointer.js) → [panels](src/panels.js) | [game-pointer](tests/game-pointer.test.mjs) · [gameplay](tests/gameplay.test.mjs) |
 | Start from a Postcard | [field-guide](tools/field-guide.mjs) → [postcards](src/postcards.js) → [main](src/main.js) → [game](src/game.js) → [spawn](src/spawn.js) | [field-guide](tests/field-guide.test.mjs) · [postcards](tests/postcards.test.mjs) |
+| Build the offline wiki | [Wiki.md](docs/Wiki.md) → [wiki builder](tools/wiki.mjs) → [index.html](tools/wiki/index.html) → [wiki.css](tools/wiki/wiki.css) → [wiki viewer](tools/wiki/wiki.js) | [wiki](tests/wiki.test.mjs) |
 | Save and return | [game](src/game.js) → [saves](src/saves.js) → [worker](src/worker.js) → [Atlas · saves](https://github.com/BarneyChambers/Elsewhere/blob/main/src/saves.js) → [Atlas · revision](https://github.com/BarneyChambers/Elsewhere/blob/main/src/revision.js) | [gameplay](tests/gameplay.test.mjs) · [relocation](tests/relocation.test.mjs) · [Atlas · saves](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/saves.test.js) |
 | Protect and resume a survivor | [main](src/main.js) → [run-session](src/run-session.js) → [survivor-save](src/survivor-save.js) → [saves](src/saves.js) → [game](src/game.js) | [run-session](tests/run-session.test.mjs) · [survivor-save](tests/survivor-save.test.mjs) |
 | Recover a stalled worker | [files](src/files.js) → [main](src/main.js) → [worker](src/worker.js) | [worker-deadline](tests/worker-deadline.test.mjs) |
 | Advance time in transit | [train-trip](src/train-trip.js) → [transit](src/transit.js) → [game](src/game.js) → [survival](src/survival.js) → [climate](src/climate.js) | [time-skips](tests/time-skips.test.mjs) · [transit](tests/transit.test.mjs) |
+| Sleep in a parked car | [main](src/main.js) → [panels](src/panels.js) → [game](src/game.js) → [survival](src/survival.js) → [finds](src/finds.js) | [sleep](tests/sleep.test.mjs) · [time-skips](tests/time-skips.test.mjs) |
 | Check the atlas inside the game | [Atlas · viewer](https://github.com/BarneyChambers/Elsewhere/blob/main/app/viewer.js) → [build](tools/build.mjs) → [atlas-bridge](src/atlas-bridge.js) → [map](src/map.js) → [inspection](src/inspection.js) | [field-map](tests/field-map.test.mjs) · [world](tests/world.test.mjs) |
 | Walk on a raised surface | [Atlas · grade](https://github.com/BarneyChambers/Elsewhere/blob/main/src/grade.js) → [ground](src/ground.js) → [roadbed](src/roadbed.js) → [levels](src/levels.js) → [space](src/space.js) → [traversal](src/traversal.js) | [ground-surface](tests/ground-surface.test.mjs) · [stairs](tests/stairs.test.mjs) |
+| Climb onto a planter or other prop | [sector-packet](src/sector-packet.js) → [space](src/space.js) → [traversal](src/traversal.js) → [game](src/game.js) | [prop-climb](tests/prop-climb.test.mjs) · [traversal](tests/traversal.test.mjs) |
 | Enter a hillside house | [Atlas · hillside-home](https://github.com/BarneyChambers/Elsewhere/blob/main/src/hillside-home.js) → [hillside](src/hillside.js) → [floor-space](src/floor-space.js) → [treads](src/treads.js) → [space](src/space.js) | [Atlas · elevation](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/elevation.test.js) · [hillside](tests/hillside.test.mjs) |
 | Take a lift and ride S1 | [Atlas · interchange](https://github.com/BarneyChambers/Elsewhere/blob/main/src/interchange.js) → [city-levels](src/city-levels.js) → [monorail](src/monorail.js) → [transit](src/transit.js) → [train-trip](src/train-trip.js) | [Atlas · interchange](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/interchange.test.js) · [interchange](tests/interchange.test.mjs) · [transit](tests/transit.test.mjs) |
 | Look down on the coast | [Atlas · sediment](https://github.com/BarneyChambers/Elsewhere/blob/main/src/sediment.js) → [basins](src/basins.js) → [shore](src/shore.js) → [aerial](src/aerial.js) → [panorama](src/panorama.js) | [sediment](tests/sediment.test.mjs) · [aerial](tests/aerial.test.mjs) |
@@ -70,13 +73,21 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Construct a regional house | [Atlas · architecture](https://github.com/BarneyChambers/Elsewhere/blob/main/src/architecture.js) → [regions](src/regions.js) → [buildings](src/buildings.js) → [house-trim](src/house-trim.js) → [windows](src/windows.js) → [interior](src/interior.js) | [regions](tests/regions.test.mjs) · [compact-homes](tests/compact-homes.test.mjs) · [interior](tests/interior.test.mjs) |
 | Place a shop and trade | [Atlas · commerce](https://github.com/BarneyChambers/Elsewhere/blob/main/src/commerce.js) → [companies](src/companies.js) → [shop-display](src/shop-display.js) → [trade](src/trade.js) → [trade-panel](src/trade-panel.js) | [shops](tests/shops.test.mjs) · [appraisal](tests/appraisal.test.mjs) |
 | Pack the inventory | [items](src/items.js) → [inventory](src/inventory.js) → [packing](src/packing.js) → [inventory-art](src/inventory-art.js) → [pack-stage](src/pack-stage.js) | [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs) |
+| Assign and save action bar slots | [inventory](src/inventory.js) → [action-bar](src/action-bar.js) → [survival](src/survival.js) → [main](src/main.js) → [hud](src/hud.js) → [survivor-save](src/survivor-save.js) | [action-bar](tests/action-bar.test.mjs) · [inventory](tests/inventory.test.mjs) |
+| Set infected occupations and loot | [Zombie-outfits.json](docs/Zombie-outfits.json) → [professions](src/professions.js) → [outbreak](src/outbreak.js) → [horde](src/horde.js) → [survival](src/survival.js) → [finds](src/finds.js) | [professions](tests/professions.test.mjs) · [infected-gear](tests/infected-gear.test.mjs) |
+| Draw infected outfits | [infected-designs](src/infected-designs.js) → [infected-costumes](src/infected-costumes.js) → [crowd](src/crowd.js) → [shaders](src/shaders.js) → [wound-view](src/wound-view.js) | [infected-costumes](tests/infected-costumes.test.mjs) · [injured-crowd](tests/injured-crowd.test.mjs) |
 | Change an animation | [characters](tools/characters.mjs) → [survivor](src/survivor.js) → [body-motion](src/body-motion.js) → [footing](src/footing.js) → [stride](src/stride.js) | [models](tests/models.test.mjs) · [body-motion](tests/body-motion.test.mjs) · [animation](tests/animation.test.mjs) |
 | Track a wild animal | [habitats](src/habitats.js) → [wildlife](src/wildlife.js) → [observations](src/observations.js) → [wildlife-panel](src/wildlife-panel.js) | [wildlife](tests/wildlife.test.mjs) |
+| Resolve vehicle impacts with wildlife | [vehicle-contact](src/vehicle-contact.js) → [wildlife-contact](src/wildlife-contact.js) → [wildlife](src/wildlife.js) → [cattle](src/cattle.js) → [cattle-pose](src/cattle-pose.js) → [wildlife-view](src/wildlife-view.js) | [wildlife-contact](tests/wildlife-contact.test.mjs) · [wildlife](tests/wildlife.test.mjs) |
 | Change the weather | [climate](src/climate.js) → [weather](src/weather.js) → [frost](src/frost.js) → [traces](src/traces.js) → [sky](src/sky.js) | [climate](tests/climate.test.mjs) · [climate-cycle](tests/climate-cycle.test.mjs) |
 | Locate a sound | [audio-cues](src/audio-cues.js) → [audio-space](src/audio-space.js) → [audio-mixer](src/audio-mixer.js) → [audio](src/audio.js) | [audio](tests/audio.test.mjs) |
 | Drive a car | [drive-input](src/drive-input.js) → [gearbox](src/gearbox.js) → [chassis](src/chassis.js) → [vehicle-contact](src/vehicle-contact.js) → [vehicles](src/vehicles.js) → [cockpit](src/cockpit.js) | [gearbox](tests/gearbox.test.mjs) · [handling](tests/handling.test.mjs) · [vehicle-contact](tests/vehicle-contact.test.mjs) · [cockpit](tests/cockpit.test.mjs) |
+| Match road width, surface and grip | [street-lots](src/street-lots.js) → [road-profile](src/road-profile.js) → [geo](src/geo.js) → [ground](src/ground.js) → [road-grip](src/road-grip.js) → [chassis](src/chassis.js) | [road-profile](tests/road-profile.test.mjs) · [road-grip](tests/road-grip.test.mjs) |
+| Measure fuel use and range | [range](src/range.js) → [petrol](src/petrol.js) → [chassis](src/chassis.js) → [motor-dash](src/motor-dash.js) → [motor-panel](src/motor-panel.js) | [petrol](tests/petrol.test.mjs) · [chassis](tests/chassis.test.mjs) |
+| Place highway fuel stops and motels | [street-lots](src/street-lots.js) → [highway-stops](src/highway-stops.js) → [forecourt](src/forecourt.js) → [interior](src/interior.js) → [game](src/game.js) | [highway-stops](tests/highway-stops.test.mjs) · [roadside-service](tests/roadside-service.test.mjs) |
 | Plan a flight | [Atlas · aviation](https://github.com/BarneyChambers/Elsewhere/blob/main/src/aviation.js) → [airfield-plan](src/airfield-plan.js) → [airfield](src/airfield.js) → [aircraft](src/aircraft.js) → [flight-survey](src/flight-survey.js) | [airfields](tests/airfields.test.mjs) · [aircraft](tests/aircraft.test.mjs) · [flight-survey](tests/flight-survey.test.mjs) |
 | Diagnose frame time | [benchmark-camera](src/benchmark-camera.js) → [frame-times](src/frame-times.js) → [sector-stream](src/sector-stream.js) → [sector-culling](src/sector-culling.js) → [renderer](src/renderer.js) | [frame-times](tests/frame-times.test.mjs) · [sector-stream](tests/sector-stream.test.mjs) |
+| Time driving, flight and horde simulation | [update-timings](tools/update-timings.mjs) → [fixture](tests/fixture.mjs) → [game](src/game.js) → [chassis](src/chassis.js) → [aircraft](src/aircraft.js) → [horde](src/horde.js) | [chassis](tests/chassis.test.mjs) · [aircraft](tests/aircraft.test.mjs) · [horde](tests/horde.test.mjs) |
 | Rebuild the developer map | [Atlas · codemap](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/codemap.mjs) → [graph](tools/codemap/graph.mjs) → [codemap](tools/codemap.mjs) → [map](tools/codemap/map.js) | [Atlas · codemap](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/codemap.test.js) · [codemap](tests/codemap.test.mjs) |
 | Verify both releases | [Atlas · pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/pair.mjs) → [check-atlas](tools/check-atlas.mjs) → [pin](tools/pin.mjs) → [build](tools/build.mjs) → [Atlas · publish-pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/publish-pair.mjs) | [Atlas · pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/pair.test.js) · [world](tests/world.test.mjs) |
 
@@ -122,14 +133,15 @@ Build mesh batches, prepare texture and label atlases, shade the scene and cull 
 - **Source** [aerial](src/aerial.js) · [frame-times](src/frame-times.js) · [benchmark-camera](src/benchmark-camera.js)
 - **Tests** [render](tests/render.test.mjs) · [mesh](tests/mesh.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) · [panorama](tests/panorama.test.mjs) · [aerial](tests/aerial.test.mjs) · [frame-times](tests/frame-times.test.mjs) · [benchmark-camera](tests/benchmark-camera.test.mjs)
 - **Docs** [Performance.md](docs/Performance.md)
+- **Tools** [update-timings](tools/update-timings.mjs)
 
 ### Land and water
 
 Sample the shared height and water surveys, bend road surfaces, blend banks and lay rocks and ground cover. Use the same support surface for walking and swimming.
 
 - **Source** [ground](src/ground.js) · [relief](src/relief.js) · [roadbed](src/roadbed.js) · [basins](src/basins.js) · [falls](src/falls.js) · [shore](src/shore.js) · [karst](src/karst.js) · [talus](src/talus.js) · [ground-cover](src/ground-cover.js)
-- **Source** [meadow](src/meadow.js)
-- **Tests** [ground-surface](tests/ground-surface.test.mjs) · [ground-cover](tests/ground-cover.test.mjs) · [roadbed](tests/roadbed.test.mjs) · [basins](tests/basins.test.mjs) · [falls](tests/falls.test.mjs) · [fall-ground](tests/fall-ground.test.mjs) · [karst](tests/karst.test.mjs) · [sediment](tests/sediment.test.mjs) · [meadow](tests/meadow.test.mjs)
+- **Source** [meadow](src/meadow.js) · [road-profile](src/road-profile.js)
+- **Tests** [ground-surface](tests/ground-surface.test.mjs) · [ground-cover](tests/ground-cover.test.mjs) · [roadbed](tests/roadbed.test.mjs) · [basins](tests/basins.test.mjs) · [falls](tests/falls.test.mjs) · [fall-ground](tests/fall-ground.test.mjs) · [karst](tests/karst.test.mjs) · [sediment](tests/sediment.test.mjs) · [meadow](tests/meadow.test.mjs) · [road-profile](tests/road-profile.test.mjs)
 
 ### Seasons and light
 
@@ -213,7 +225,7 @@ Resolve prompts, travel speed, obstacles and water entry. Check foot placement, 
 
 - **Source** [interaction](src/interaction.js) · [pace](src/pace.js) · [traversal](src/traversal.js) · [mantle](src/mantle.js) · [swim](src/swim.js) · [window-entry](src/window-entry.js) · [window-repair](src/window-repair.js) · [climb-pose](src/climb-pose.js)
 - **Source** [footing](src/footing.js) · [stride](src/stride.js) · [treads](src/treads.js) · [eye-view](src/eye-view.js)
-- **Tests** [pace](tests/pace.test.mjs) · [climbing](tests/climbing.test.mjs) · [swim](tests/swim.test.mjs) · [traversal](tests/traversal.test.mjs) · [window-entry](tests/window-entry.test.mjs) · [eye-view](tests/eye-view.test.mjs)
+- **Tests** [pace](tests/pace.test.mjs) · [climbing](tests/climbing.test.mjs) · [swim](tests/swim.test.mjs) · [traversal](tests/traversal.test.mjs) · [window-entry](tests/window-entry.test.mjs) · [eye-view](tests/eye-view.test.mjs) · [prop-climb](tests/prop-climb.test.mjs)
 
 ### Survivor and animation
 
@@ -231,8 +243,8 @@ Load the selected character and accessories. Blend movement, grip, body contact,
 Place plants and habitat-specific animals. Draw herds, update behaviour and preserve species observations in the journal.
 
 - **Source** [planting](src/planting.js) · [flora](src/flora.js) · [habitats](src/habitats.js) · [wildlife](src/wildlife.js) · [wildlife-panel](src/wildlife-panel.js) · [wildlife-view](src/wildlife-view.js) · [wildlife.css](src/wildlife.css) · [livestock](src/livestock.js)
-- **Source** [cattle](src/cattle.js) · [cattle-pose](src/cattle-pose.js) · [observations](src/observations.js)
-- **Tests** [wildlife](tests/wildlife.test.mjs) · [sheep](tests/sheep.test.mjs) · [cattle](tests/cattle.test.mjs) · [road-trees](tests/road-trees.test.mjs)
+- **Source** [cattle](src/cattle.js) · [cattle-pose](src/cattle-pose.js) · [observations](src/observations.js) · [wildlife-contact](src/wildlife-contact.js)
+- **Tests** [wildlife](tests/wildlife.test.mjs) · [sheep](tests/sheep.test.mjs) · [cattle](tests/cattle.test.mjs) · [road-trees](tests/road-trees.test.mjs) · [wildlife-contact](tests/wildlife-contact.test.mjs)
 - **Tools** [crowns](tools/crowns.mjs) · [wildlife](tools/wildlife.mjs)
 - **Assets** [assets/wildlife/](assets/wildlife/)
 
@@ -248,10 +260,11 @@ Update needs, injuries, vitals, wounds and medical effects. Preserve the state o
 Populate a district, animate nearby actors and manage encounters, pursuit and outbreak state. Check occlusion, animations and spatial queries.
 
 - **Source** [actors](src/actors.js) · [actor-ray](src/actor-ray.js) · [crowd](src/crowd.js) · [horde](src/horde.js) · [infected-gear](src/infected-gear.js) · [infected-hit](src/infected-hit.js) · [infected-wear](src/infected-wear.js) · [outbreak](src/outbreak.js)
+- **Source** [professions](src/professions.js) · [infected-designs](src/infected-designs.js) · [infected-costumes](src/infected-costumes.js)
 - **Source** [population](src/population.js) · [pursuit-climb](src/pursuit-climb.js) · [siege](src/siege.js) · [combat](src/combat.js) · [fight-pose](src/fight-pose.js) · [targeting](src/targeting.js) · [fist](src/fist.js) · [swing](src/swing.js)
 - **Source** [field-kit](src/field-kit.js) · [field-motion](src/field-motion.js) · [field-pose](src/field-pose.js) · [field-props](src/field-props.js) · [field-state](src/field-state.js)
 - **Tests** [combat-animation](tests/combat-animation.test.mjs) · [combat](tests/combat.test.mjs) · [field-kit](tests/field-kit.test.mjs) · [field-state](tests/field-state.test.mjs) · [horde-neighbors](tests/horde-neighbors.test.mjs) · [horde](tests/horde.test.mjs) · [infected-gear](tests/infected-gear.test.mjs) · [injured-crowd](tests/injured-crowd.test.mjs)
-- **Tests** [outbreak](tests/outbreak.test.mjs) · [population](tests/population.test.mjs) · [siege](tests/siege.test.mjs) · [targeting](tests/targeting.test.mjs)
+- **Tests** [outbreak](tests/outbreak.test.mjs) · [population](tests/population.test.mjs) · [siege](tests/siege.test.mjs) · [targeting](tests/targeting.test.mjs) · [professions](tests/professions.test.mjs) · [infected-costumes](tests/infected-costumes.test.mjs)
 
 ### Companions and objectives
 
@@ -265,8 +278,8 @@ Track the local relay, crew, conversations and partner movement, including trave
 Define goods and quantities, compute carried mass and stack limits, manage nearby supplies and present inventory, recipes and the workbench.
 
 - **Source** [inventory](src/inventory.js) · [inventory-art](src/inventory-art.js) · [inventory.css](src/inventory.css) · [items](src/items.js) · [goods](src/goods.js) · [packing](src/packing.js) · [pack-stage](src/pack-stage.js) · [vicinity](src/vicinity.js)
-- **Source** [recipe-panel](src/recipe-panel.js) · [workshop](src/workshop.js) · [finds](src/finds.js)
-- **Tests** [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs)
+- **Source** [recipe-panel](src/recipe-panel.js) · [workshop](src/workshop.js) · [finds](src/finds.js) · [action-bar](src/action-bar.js)
+- **Tests** [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs) · [action-bar](tests/action-bar.test.mjs)
 
 ### Shops and deliveries
 
@@ -295,7 +308,7 @@ Read driver input and solve drivetrain, wheel contact, grip, body movement, coll
 - **Source** [car-pair](src/car-pair.js) · [impact](src/impact.js) · [rollover](src/rollover.js) · [topple](src/topple.js) · [lamp-impact](src/lamp-impact.js) · [tree-impact](src/tree-impact.js) · [breakage](src/breakage.js) · [road-debris](src/road-debris.js)
 - **Source** [road-dirt](src/road-dirt.js) · [road-effects](src/road-effects.js) · [tow](src/tow.js) · [caravan](src/caravan.js) · [caravan-body](src/caravan-body.js) · [caravan-view](src/caravan-view.js) · [body-contact](src/body-contact.js)
 - **Tests** [burnout](tests/burnout.test.mjs) · [chassis](tests/chassis.test.mjs) · [gearbox](tests/gearbox.test.mjs) · [handling](tests/handling.test.mjs) · [breakage](tests/breakage.test.mjs) · [lamp-impact](tests/lamp-impact.test.mjs) · [road-effects](tests/road-effects.test.mjs) · [rollover](tests/rollover.test.mjs)
-- **Tests** [shunt](tests/shunt.test.mjs) · [tree-impact](tests/tree-impact.test.mjs) · [tyres](tests/tyres.test.mjs) · [vehicle-contact](tests/vehicle-contact.test.mjs)
+- **Tests** [shunt](tests/shunt.test.mjs) · [tree-impact](tests/tree-impact.test.mjs) · [tyres](tests/tyres.test.mjs) · [vehicle-contact](tests/vehicle-contact.test.mjs) · [road-grip](tests/road-grip.test.mjs)
 
 ### Garage and motoring
 
@@ -303,8 +316,8 @@ Locate forecourts, service sites and stored vehicles. Follow car listings, track
 
 - **Source** [garage-panel](src/garage-panel.js) · [garage-plans](src/garage-plans.js) · [garage-space](src/garage-space.js) · [garage-stage](src/garage-stage.js) · [garage.css](src/garage.css) · [garage](src/garage.js) · [garages](src/garages.js) · [forecourt](src/forecourt.js)
 - **Source** [motor-book.css](src/motor-book.css) · [motor-dash](src/motor-dash.js) · [motor-goods](src/motor-goods.js) · [motor-panel](src/motor-panel.js) · [motor-record](src/motor-record.js) · [motor-service](src/motor-service.js) · [motor-sites](src/motor-sites.js) · [tuning](src/tuning.js)
-- **Source** [handling-run](src/handling-run.js) · [road-tests](src/road-tests.js) · [classifieds-world](src/classifieds-world.js) · [classifieds](src/classifieds.js) · [exploration-cars](src/exploration-cars.js)
-- **Tests** [exploration-cars](tests/exploration-cars.test.mjs) · [garage](tests/garage.test.mjs) · [home-garages](tests/home-garages.test.mjs) · [motor-book](tests/motor-book.test.mjs) · [roadside-service](tests/roadside-service.test.mjs)
+- **Source** [handling-run](src/handling-run.js) · [road-tests](src/road-tests.js) · [classifieds-world](src/classifieds-world.js) · [classifieds](src/classifieds.js) · [exploration-cars](src/exploration-cars.js) · [petrol](src/petrol.js) · [highway-stops](src/highway-stops.js)
+- **Tests** [exploration-cars](tests/exploration-cars.test.mjs) · [garage](tests/garage.test.mjs) · [home-garages](tests/home-garages.test.mjs) · [motor-book](tests/motor-book.test.mjs) · [roadside-service](tests/roadside-service.test.mjs) · [petrol](tests/petrol.test.mjs) · [highway-stops](tests/highway-stops.test.mjs)
 
 ### Audio and recordings
 
@@ -331,9 +344,10 @@ Draw the HUD and its panels, control cameras and optics, and save discoveries an
 Select a themed starting save and image. Link each stop in the offline field guide to an actual atlas feature and playable visit.
 
 - **Source** [postcards](src/postcards.js) · [postcards.css](src/postcards.css)
-- **Tests** [field-guide](tests/field-guide.test.mjs) · [postcards](tests/postcards.test.mjs)
+- **Tests** [field-guide](tests/field-guide.test.mjs) · [postcards](tests/postcards.test.mjs) · [wiki](tests/wiki.test.mjs)
 - **Tools** [field-guide](tools/field-guide.mjs) · [field-guide.css](tools/field-guide.css)
-- **Docs** [Geography.md](docs/Geography.md)
+- **Tools** [wiki builder](tools/wiki.mjs) · [index.html](tools/wiki/index.html) · [wiki.css](tools/wiki/wiki.css) · [wiki viewer](tools/wiki/wiki.js)
+- **Docs** [Geography.md](docs/Geography.md) · [Wiki.md](docs/Wiki.md)
 - **Assets** [assets/postcards/](assets/postcards/) · [assets/guide/](assets/guide/)
 
 ### Art and scenery

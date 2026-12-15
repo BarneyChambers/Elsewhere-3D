@@ -12,7 +12,7 @@ test('terrain edge repair preserves the original tie order, row boundaries and o
     const buffer=new Uint8Array(4*res*res+2).fill(91),mask=buffer.subarray(1,-1)
     for(let y=0,k=0;y<res;y++)for(let x=0;x<res;x++,k+=4){
       const n=x*31+y*17
-      mask[k]=n%7===0?n&255:6+12*((x>>3)+(y>>2))%240
+      mask[k]=n%7===0?n&255:4+8*((x>>3)+(y>>2))%256
       mask[k+1]=n;mask[k+2]=255-n;mask[k+3]=x*y
     }
     const original=mask.slice()
@@ -22,8 +22,8 @@ test('terrain edge repair preserves the original tie order, row boundaries and o
     for(let i=0;i<mask.length;i++)if(i%4)assert.equal(mask[i],original[i])
     hash.update(mask)
   }
-  // Same masks produced by the scalar worker at 11344fd.
-  assert.equal(hash.digest('hex'),'9971702ee9c91525ee31b3e3b8e46df2c257c5b4d87a2f482d506b65f0cf3e8a')
+  // Scalar reference with all 32 terrain inks and partially covered cells.
+  assert.equal(hash.digest('hex'),'87c539d920ae0373d12e03bd9732168b8a97d5d3e23bb62544d490399f75b785')
 })
 
 function floodplain(steps){

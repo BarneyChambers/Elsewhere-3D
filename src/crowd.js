@@ -10,6 +10,7 @@ import {bakeInjuries,injuryClip,injuryRow,injuredRows,sampleCount} from './injur
 import {WoundView,fragmentLimit} from './wound-view.js'
 import {garments,wornGear} from './infected-gear.js'
 import {InfectedPacks} from './infected-wear.js'
+import {costumeRow,costumeTexture,fitCostumes} from './infected-costumes.js'
 import {TAU,clamp,dist2,facing,hash} from './geo.js'
 
 const capacity=MAX_INFECTED+fragmentLimit
@@ -189,7 +190,7 @@ export function bake(rig,model,data){
 }
 // Two strongest weights are sufficient on ensemble models. Renormalise
 // after selection to avoid shrinking limbs at the elbow and knee.
-function group(source,view,map,lod,head,face,bloodOn){
+function group(source,view,map,lod,head,face,bloodOn,wardrobe){
   const geo=source.geometry,attributes=geo.attributes
   const j=attributes.skinIndex,w=attributes.skinWeight
   const weights=new Float32Array(j.count*4)
@@ -206,7 +207,7 @@ function group(source,view,map,lod,head,face,bloodOn){
     weights[4*i+2]=y/(x+y||1)
     weights[4*i+3]=sectors[weights[4*i]]
   }
-  const transitions=new THREE.InstancedBufferAttribute(new Float32Array(capacity*3),3)
+  const transitions=new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4)
   transitions.setUsage(THREE.DynamicDrawUsage)
   geo.setAttribute('crossPose',transitions)
   for(const name of ['facade','opening']){
@@ -216,7 +217,8 @@ function group(source,view,map,lod,head,face,bloodOn){
   geo.setAttribute('rigJoints',new THREE.BufferAttribute(weights,4))
   geo.deleteAttribute('skinIndex');geo.deleteAttribute('skinWeight')
   if(attributes.color){geo.setAttribute('dyed',attributes.color);geo.deleteAttribute('color')}
-  const mat=view.material({sickCloth:{value:map},headBase:{value:head},anatomy:{value:face},bloodOn})
+  fitCostumes(geo,source.skeleton.bones,lod)
+  const mat=view.material({sickCloth:{value:map},headBase:{value:head},anatomy:{value:face},bloodOn,wardrobe})
   mat.defines.INFECTED=1
   if(lod>0)mat.defines.DISTANT=1
   const mesh=new THREE.InstancedMesh(geo,mat,capacity)
@@ -246,12 +248,14 @@ export class Crowd{
     const poses=new THREE.DataTexture(data,joints*8,height,THREE.RGBAFormat,THREE.FloatType)
     poses.needsUpdate=true
     view.uniforms.poses.value=poses
+    const wardrobe={value:costumeTexture()}
+    if(view.depthMat)view.depthMat.uniforms.wardrobe.value=wardrobe.value
     this.bands=rigs.flatMap((rig,index)=>{
       const sk=rig.mesh.skeleton
       const inverse=sk.boneInverses[sk.bones.findIndex(b=>b.name==='Head')]
       const head=new THREE.Vector3().setFromMatrixPosition(inverse.clone().invert())
       const face=new THREE.Vector4(...features[index])
-      return rig.meshes.map((m,i)=>group(m,view,rig.mesh.material.map,i,head,face,this.bloodOn))
+      return rig.meshes.map((m,i)=>group(m,view,rig.mesh.material.map,i,head,face,this.bloodOn,wardrobe))
     })
     this.tint=[new THREE.Color(.94,.89,.81),new THREE.Color(.88,.82,.86),new THREE.Color(.81,.82,.8),new THREE.Color(.88,.89,.8),
       new THREE.Color(.59,.79,.77),new THREE.Color(.53,.58,.63),new THREE.Color(.81,.61,.53),new THREE.Color(.92,.66,.48)]
@@ -332,6 +336,7 @@ export class Crowd{
         const rise=recovery?clamp((z.ragdoll.age-recovery.at-.719)/.263):0
         crossPose.setXYZ(i,row,rise*rise*(3-2*rise),garment)
       }else crossPose.setXYZ(i,track.from,track.blend,garment)
+      crossPose.setW(i,costumeRow(z.outfit,model))
       const scale=z.scale,y=z.ragdoll?.origin.y??z.floorY??g.space.ground(z.p),m=this.m
       const roll=reaction?(reaction.side||.36)*.116*Math.sin(Math.PI*clamp(age/.248)):0
       m.makeRotationY(Math.PI-z.yaw+roll*1.83)

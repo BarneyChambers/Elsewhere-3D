@@ -1,5 +1,9 @@
 import {GRID,HALF,SIZE,mix,noise,surface} from './geo.js'
 
+// The ground and stubble share 668 furrows per 1024 m. A whole number
+// of rows keeps both aligned when the renderer wraps its world offset.
+export const furrowFrequency=2*Math.PI*668/1024
+
 // Material succession on unpaved ground. One byte covers the transitions
 // from sand through dry earth to turf, leaf litter and marsh. Rock and ice
 // have their own weights so a snowy hillside never grows a band of lawn.

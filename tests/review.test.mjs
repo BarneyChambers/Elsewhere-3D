@@ -3,13 +3,14 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {featureList,featureCsv,visitLink,stages,catalogue,category,csv,outfitRows,outfitFilter,outfitCsv,priorities,phases,statuses,scopes} from '../tools/production/catalogue.mjs'
 import {items as supplies} from '../src/items.js'
+import {outfits as professions,rewards} from '../src/professions.js'
 import {readLocation} from '../src/location.js'
 import {postcards} from '../src/postcards.js'
 import {scanMap} from '../Elsewhere/tools/codemap.mjs'
 
 const items=JSON.parse(readFileSync('docs/Production-backlog.json','utf8'))
 const changes=JSON.parse(readFileSync('tools/production/changes.json','utf8'))
-const draft=JSON.parse(readFileSync('docs/Zombie-outfits.json','utf8'))
+const wardrobe=JSON.parse(readFileSync('docs/Zombie-outfits.json','utf8'))
 const {select,reverse,index,categories}=catalogue(items)
 test('the playable geography log opens the same Postcards as the paired atlas index',()=>{
   const features=JSON.parse(readFileSync('docs/Features.json','utf8'))
@@ -76,10 +77,10 @@ test('building interiors has a focused review list and traceable source revision
 test('the four outfit tasks cover 200 distinct roles and loot tables, including the rare roles',()=>{
   const work=select({search:'zombie outfits'})
   assert.deepEqual(work.map(i=>i.id).sort(),['ART-12','INF-09','INF-10','SRV-11'])
-  assert.ok(work.every(i=>i.track===draft.track&&i.revision===draft.revision&&i.scope==='Core'&&i.priority==='P1'))
-  assert.equal(new Set(draft.groups.map(g=>g.name)).size,20)
-  assert.ok(draft.groups.every(g=>g.near&&g.outfits.length===10))
-  const outfits=draft.groups.flatMap(g=>g.outfits)
+  assert.ok(work.every(i=>i.track===wardrobe.track&&i.revision===wardrobe.revision&&i.scope==='Core'&&i.priority==='P1'))
+  assert.equal(new Set(wardrobe.groups.map(g=>g.name)).size,20)
+  assert.ok(wardrobe.groups.every(g=>g.near&&g.outfits.length===10))
+  const outfits=wardrobe.groups.flatMap(g=>g.outfits)
   assert.equal(outfits.length,200)
   for(const key of ['id','role','clothing']){
     assert.ok(outfits.every(o=>o[key].trim()))
@@ -88,11 +89,11 @@ test('the four outfit tasks cover 200 distinct roles and loot tables, including 
   for(const job of ['doctor','police','chef','office worker','mechanic']){
     assert.ok(outfits.some(o=>o.role.toLowerCase().includes(job)),job)
   }
-  assert.equal(draft.weights.reduce((sum,w)=>sum+w,0),100)
-  assert.ok(draft.weights.every(w=>w>0))
+  assert.equal(wardrobe.weights.reduce((sum,w)=>sum+w,0),100)
+  assert.ok(wardrobe.weights.every(w=>w>0))
   const tables=new Set()
   for(const o of outfits){
-    assert.equal(o.loot.length,draft.weights.length,o.id)
+    assert.equal(o.loot.length,wardrobe.weights.length,o.id)
     assert.equal(new Set(o.loot).size,o.loot.length,o.id)
     for(const id of o.loot)assert.ok(supplies[id]?.name,o.id+' '+id)
     const set=[...o.loot].sort().join('|')
@@ -100,27 +101,56 @@ test('the four outfit tasks cover 200 distinct roles and loot tables, including 
     tables.add(set)
   }
   const bonuses=outfits.filter(o=>o.rare).map(o=>o.rare)
-  assert.equal(draft.rareEvery,1000)
+  assert.equal(wardrobe.rareEvery,1000)
   assert.equal(bonuses.length,8)
   assert.equal(new Set(bonuses.map(b=>b.name)).size,8)
   const ordinary=new Set(outfits.flatMap(o=>o.loot.map(id=>supplies[id].name)))
-  assert.ok(bonuses.every(b=>b.name&&b.use&&!ordinary.has(b.name)))
+  assert.ok(bonuses.every(b=>b.name&&!ordinary.has(b.name)))
+})
+
+test('the tracker uses the same regular drops and exclusive effects as the game',()=>{
+  const rows=outfitRows(wardrobe,supplies)
+  assert.equal(rows.length,Object.keys(professions).length)
+  for(const row of rows){
+    const job=professions[row.id]
+    assert.deepEqual(row.lootIds,job.loot)
+    assert.deepEqual(row.loot,job.loot.map(id=>supplies[id].name))
+    if(!job.rare){
+      assert.equal(row.rare,null)
+      continue
+    }
+    const reward=supplies[rewards[row.id].id]
+    assert.equal(reward.exclusive,row.id)
+    assert.deepEqual(row.rare,{id:reward.id,name:reward.name,action:reward.action||'Equip',use:reward.note})
+  }
+  const {skylark,...missing}=supplies
+  assert.throws(()=>outfitRows(wardrobe,missing),/MED-10/)
+  assert.throws(()=>outfitRows(wardrobe,{...supplies,duplicate:skylark}),/Duplicate.*MED-10/)
 })
 
 test('outfit search and export cover locations, clothing, regular loot and exclusive rewards',()=>{
-  const rows=outfitRows(draft,supplies)
+  const rows=outfitRows(wardrobe,supplies)
   const rare=outfitFilter(rows,'rare','')
   assert.equal(rare.length,8)
   assert.equal(outfitFilter(rows,'rare','brass scope')[0].role,'Lighthouse keeper')
+  assert.equal(outfitFilter(rows,'rare','six extra pockets equip')[0].id,'MED-10')
+  assert.equal(outfitFilter(rows,'','routezero')[0].id,'PST-10')
   assert.equal(outfitFilter(rows,'rare','garage mechanic').length,0)
   assert.equal(outfitFilter(rows,'Hospitals and clinics','stethoscope doctor')[0].id,'MED-01')
   assert.ok(outfitFilter(rows,'','ambulance bays').length>=10)
   assert.ok(outfitFilter(rows,'',supplies.wrench.name).some(o=>o.role==='Garage mechanic'))
-  for(const group of draft.groups)assert.equal(outfitFilter(rows,group.name,'').length,10)
-  const file=outfitCsv(rare,draft.weights)
+  for(const group of wardrobe.groups)assert.equal(outfitFilter(rows,group.name,'').length,10)
+  const file=outfitCsv(rare,wardrobe.weights)
   assert.equal(file.split('\r\n').length,rare.length+1)
-  for(const o of rare)assert.ok(file.includes(o.rare.name)&&file.includes(o.rare.use))
-  assert.equal(outfitCsv(rows,draft.weights).split('\r\n').length,201)
+  assert.match(file,/Drop 50%,Drop 35%,Drop 15%,Guaranteed exclusive,Action,Effect,Status/)
+  for(const {rare:r} of rare)assert.ok(file.includes(`"${r.name}","${r.action}","${r.use}"`)&&file.includes(`"${r.id}"`))
+  const [header,...lines]=outfitCsv(rows,wardrobe.weights).split('\r\n')
+  assert.match(header,/Drop ID 50%,Drop ID 35%,Drop ID 15%,Exclusive ID$/)
+  assert.equal(lines.length,200)
+  for(const [i,line] of lines.entries()){
+    assert.ok(line.includes('"'+rows[i].loot.join('","')+'"'))
+    assert.ok(line.includes('"Implemented","'+rows[i].lootIds.join('","')+'"'))
+  }
 })
 
 test('both interior surveys cover the same playable stops and their totals reconcile',async()=>{

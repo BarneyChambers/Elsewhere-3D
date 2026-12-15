@@ -1,11 +1,12 @@
 import {throughGlasses} from './observations.js'
 import {powerBar,tyreIndicator,wheelDisplay} from './motor-dash.js'
+import {fuelPercent} from './petrol.js'
 import {recording,runTime} from './recordings.js'
 import {shiftHint} from './gearbox.js'
 import {hitchGuide} from './tow.js'
 import {linked,camper} from './caravan.js'
-import {weight} from './items.js'
-import {gunIds,equipped,quickLabel} from './field-kit.js'
+import {items,weight} from './items.js'
+import {actionName,keyCaps} from './action-bar.js'
 import {drawNeeds,ammoReadout} from './vitals.js'
 import {recoil} from './field-motion.js'
 import {stamp} from './inventory-art.js'
@@ -14,7 +15,6 @@ import {airframes} from './airframes.js'
 import {aircraftHud} from './aircraft-hud.js'
 import {dist,sub,turn,heading,clamp,add,random,pad2,readableDistance,hash} from './geo.js'
 export const $=id=>document.getElementById(id)
-export const hotkeys=['water','beans','bandage','lure','torch']
 export const update=(id,s)=>{const el=$(id);if(el.last!==s){el.innerHTML=s;el.last=s}}
 export const square=(id,ico,title)=>`<button class="square" data-do="${id}" aria-label="${title}" title="${title}">${icon(ico,20)}</button>`
 
@@ -93,16 +93,34 @@ function combatSight(g){
   if(hit&&g.time-hit.at<.145)return hit.kind==='guard'?'guarded':hit.down?'struck down':'struck'
   return g.focus?'guard':''
 }
-const quickItems=[...gunIds,'sword','grenade']
-function kitBar(g,expand){
-  const active=equipped(g)
-  let html=''
-  for(const id of quickItems)if(g.bag[id]&&(expand||active===id||id==='grenade'||!active&&id===g.lastGun)){
-    const count=g.loaded[id]??(id==='grenade'?g.bag.grenade:'')
-    html+='<span class="slot fieldItem '+(id===active||id==='grenade'&&g.effects.toss?'active':'')+'"><b>'+quickLabel(id)+'</b>'+stamp(id)+'<em>'+count+'</em></span>'
+// Never collapse empty slots or regenerate unchanged icon markup while
+// aiming, moving or waiting. The inventory edits the same ordered strip.
+const strips=new WeakMap()
+export function actionSlots(g,editing=false){
+  let cache=!editing&&strips.get(g)
+  if(!cache){
+    cache={ids:[],counts:[],states:[],cells:[]}
+    if(!editing)strips.set(g,cache)
   }
-  if(!html)return ''
-  return '<div class="kitRow">'+html+(active==='sword'?'<div class="kitTitle">Wayfarer sword</div>':'')+'</div>'
+  let changed=false
+  for(let i=0;i<keyCaps.length;i++){
+    const id=g.actionBar[i],slot=items[id]?.slot
+    const active=id==='torch'?g.torch:id==='grenade'?g.effects.toss:slot&&g.equip[slot]===id
+    const state=!id?' empty':id!=='torch'&&!g.bag[id]?' missing':active?' active':''
+    const count=!id?'':id==='torch'?pct(g.charge):!g.bag[id]?0:slot==='gun'?g.loaded[id]||0:slot?'':g.bag[id]
+    if(cache.ids[i]===id&&cache.states[i]===state&&cache.counts[i]===count)continue
+    cache.ids[i]=id;cache.states[i]=state;cache.counts[i]=count
+    const value=count+(id==='torch'?'%':'')
+    const label=esc(keyCaps[i]+' · '+actionName(id)+(value?' · '+value:'')+(active?' · Active':''))
+    const attrs='class="slot'+state+'" aria-label="'+label+'" title="'+label+'"'
+    const content='<b>'+keyCaps[i]+'</b>'+(id?stamp(id):'')+'<em>'+value+'</em>'
+    cache.cells[i]=editing?'<button '+attrs+' data-inv="bind:'+i+'" data-zone="bar" data-key="'+i+'"'+
+      (id?' data-shortcut="'+id+'" draggable="false"':'')+'>'+content+'</button>':
+      '<span '+attrs+'>'+content+'</span>'
+    changed=true
+  }
+  if(changed)cache.html=cache.cells.join('')
+  return cache.html
 }
 function hitchDial(g,v){
   const t=linked(g,v)
@@ -121,8 +139,11 @@ function instruments(g){
   const v=g.vehicles[g.driving]
   const shift=!v.tumble&&shiftHint(v)
   const gear=v.gear===-1?'R':v.manual?'M'+v.manual:v.gear||'N'
-  const state=v.tumble?(v.tumble.rest?'Overturned':v.tumble.recover!=null?'Righting':'Rolling'):!v.hp?'Disabled':!v.fuel?'Empty':v.airborne?'Air':v.burnout?'Burnout':v.handbrake?'Handbrake':v.brake?'Braking':v.slip>.51?'Sliding':v.surface||'Parked'
-  const gauge=(id,name,value)=>`<span class="gauge ${value<20?'alert':''}" aria-label="${name} ${pct(value)}%">${icon(id,16)}${pct(value)}%</span>`
+  const state=v.tumble?(v.tumble.rest?'Overturned':v.tumble.recover!=null?'Righting':'Rolling'):!v.hp?'Disabled':!v.fuel?'Empty':v.airborne?'Air':v.burnout?'Burnout':v.handbrake?'Handbrake':v.brake?'Braking':v.slip>.51?'Sliding':v.roadLabel||v.surface||'Parked'
+  const gauge=(id,name,value)=>{
+    const text=id==='fuel'?esc(fuelPercent(v)):pct(value)
+    return `<span class="gauge ${value<20?'alert':''}" aria-label="${name} ${text}%">${icon(id,16)}${text}%</span>`
+  }
   return `<div class="dash${g.cockpit&&!v.tumble&&!g.rearView?' inCab':''}">
     <strong>${Math.round(g.speed*3.6)}</strong><small>km/h</small><b class="${shift?'change':''}">${gear}</b>
     <section><label>${esc(shift||state)}</label>${powerBar((v.rpm||0)/6700)}</section>
@@ -138,9 +159,10 @@ function helpKeys(g){
     const mode=manual?'<div>Shift <kbd>Scroll</kbd></div><div>Auto <kbd>X</kbd></div>':g.speed<2?'<div>Manual <kbd>X</kbd></div>':''
     const keys=g.cockpit?'<div>Chase camera <kbd>V</kbd></div>':'<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake / reverse <kbd>S</kbd></div><div>Handbrake <kbd>Space</kbd></div><div>Driver view <kbd>V</kbd></div>'
     const log=g.speed<.35?'<div>Motor book <kbd>Shift V</kbd></div>':''
+    const rest=g.carRestWarning?'':'<div>Sleep 2 h <kbd>Shift O</kbd></div>'
     const load=g.speed<.35&&(g.telemetryKnown||g.mode==='explore')?'<div>Wheel loads <kbd>Shift P</kbd></div>':''
     const burn=g.speed<2.8&&!g.cockpit?'<div>Burnout <kbd>W + S</kbd></div>':''
-    return keys+burn+mode+log+load+'<div>Tapes <kbd>Shift J</kbd></div><div>Look back <kbd>C</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
+    return rest+keys+burn+mode+log+load+'<div>Tapes <kbd>Shift J</kbd></div><div>Look back <kbd>C</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
   }
   if(g.equip.gun)return '<div>'+(g.firstPerson?'Leave view':'First person')+' <kbd>Tap RMB</kbd></div><div>Shoulder <kbd>Hold RMB</kbd></div><div>Hands <kbd>X</kbd></div>'
   if(!g.equip.gun&&(g.equip.blade||g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){
@@ -197,10 +219,7 @@ export function drawHud(g,view,settings,metrics){
     update('hints',settings.hints?'<div>Speed <kbd>Scroll</kbd></div><div>Level flight <kbd>R</kbd></div><div>Return <kbd>Home</kbd></div><div>Copy view <kbd>V</kbd></div>'+(g.mode==='explore'?'<div>Spawn car <kbd>Shift V</kbd></div>':'')+'<div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>':'')
   }else{
     drawNeeds($('needs'),g,settings.motion)
-    const expand=!g.focus&&(g.time<6||g.quickUntil>g.time)
-    $('hotbar').classList.toggle('expanded',expand)
-    update('hotbar',g.driving?instruments(g):
-      (g.focus||!expand&&equipped(g)?'':hotkeys.map((k,i)=>`<span class="slot supplyKey ${i===4&&g.torch?'active':''}" style="opacity:${i!==4&&!g.bag[k]?'.48':'1'}"><b>${i+1}</b>${stamp(k)}<em>${i===4?pct(g.charge)+'%':g.bag[k]||'0'}</em></span>`).join(''))+kitBar(g,expand))
+    update('hotbar',g.driving?instruments(g):actionSlots(g))
     const mark=$('reticle')
     mark.className=combatSight(g)
     mark.style.setProperty('--rise',Math.round((recoil(g)?.spread||0)*17)+'px')
@@ -260,7 +279,11 @@ export function drawHud(g,view,settings,metrics){
   if(g.glasses)markers+='<div class="fieldGlass"><i></i><span>'+(animal?(g.sightings?.[animal.a.kind]?'✓ ':'')+animal.label+' &nbsp; · &nbsp; '+Math.round(animal.d)+' m &nbsp; / &nbsp; ':'')+g.glasses+'× &nbsp; / &nbsp; '+((Math.round(g.camYaw*180/Math.PI)%360+360)%360)+'°</span></div>'
   update('markers',markers)
   update('messages',g.messages.filter(m=>m.until>g.time).map(m=>'<span>'+esc(m.text)+'</span>').join(''))
-  const timing=metrics.worst?'<br>Peak '+metrics.worst+' ms'+(metrics.input==null?'':' · Input → draw '+metrics.input+' ms'):''
+  let timing=metrics.worst?'<br>Peak '+metrics.worst+' ms':''
+  if(settings.fps&&metrics.p95!=null){
+    timing+=' · P95 '+metrics.p95+' ms · 1% low '+metrics.low+' FPS'
+    if(metrics.inputP95!=null)timing+='<br>Input → draw P95 '+metrics.inputP95+' ms'+(metrics.input==null?'':' · Peak '+metrics.input+' ms')
+  }
   update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${['Low','Balanced','High'][view.quality]}${timing}`:'')
   // Once the action starts, keep the reticle and approaching actors visible.
   if(g.focus||g.attack||g.effects?.toss||g.shotFX||g.damage>0)g.introAt=-5

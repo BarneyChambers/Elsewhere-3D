@@ -6,6 +6,21 @@ import {capsuleDepth,pointOnRay} from './actor-ray.js'
 // of sector and the night cycle. A new day's herd gets its own IDs.
 export const cattleHealth=110,sheepHealth=60
 export const livestockHealth=kind=>kind==='dairy-cow'?cattleHealth:kind==='sheep'?sheepHealth:0
+// Solid body dimensions measured in the rigs' local frame. Exclude
+// antler tips, wing tips and tails. Keep livestock targeting separate.
+const body=(front,rear,width,height,kg,health,steak=0)=>({front,rear,width,height,kg,health,steak})
+export const animalBody={
+  'hooded-crow':body(.19,.15,.06,.25,.5,8),
+  'mountain-hare':body(.23,.2,.1,.35,4,16,1),
+  'red-fox':body(.45,.29,.1,.53,8,25),
+  'roe-deer':body(.71,.4,.15,1.03,32,54,1),
+  reindeer:body(.94,.58,.25,1.2,135,85,2),
+  moose:body(1.74,1.01,.42,1.97,520,110,3),
+  sheep:body(.68,.47,.25,.8,65,sheepHealth,1),
+  pig:body(1,.69,.26,.74,145,78,2),
+  'dairy-cow':body(1.43,.94,.35,1.49,590,cattleHealth,2),
+  bat:body(.09,.04,.045,.04,.03,5)
+}
 export const cowDepth=(a,aim)=>herdDepth(a,aim,false)
 export const sheepDepth=(a,aim)=>herdDepth(a,aim,true)
 function herdDepth(a,aim,sheep){
@@ -76,13 +91,16 @@ export function fallLivestock(g,a,from){
   const [fx,fz]=facing(a.yaw)
   const side=(from[0]-a.p[0])*fz-(from[1]-a.p[1])*fx>=0?1:-1
   collapse(g,a,side,0)
-  const sheep=a.kind==='sheep',label=species[a.kind].label
-  const loot=sheep?{steak:1}:{steak:2}
-  if(sheep&&!g.livestock.ids[a.id])loot.thread=1
-  const f=g.addDrop(a.p,'carcass',(sheep?'sheep/':'cow/')+a.id,loot,a.y)
-  f.name='Fallen '+label.toLowerCase()
-  f.animal={kind:a.kind,id:a.id,yaw:a.yaw,side}
-  const key=sheep?'sheep':'cattle'
+  const label=species[a.kind].label,steak=animalBody[a.kind].steak
+  if(steak){
+    const loot={steak}
+    if(a.kind==='sheep'&&!g.livestock.ids[a.id])loot.thread=1
+    const ref=a.kind==='dairy-cow'?'cow':a.kind
+    const f=g.addDrop(a.p,'carcass',ref+'/'+a.id,loot,a.y)
+    f.name='Fallen '+label.toLowerCase()
+    f.animal={kind:a.kind,id:a.id,yaw:a.yaw,side}
+  }
+  const key=a.kind==='sheep'?'sheep':a.kind==='dairy-cow'?'cattle':a.kind==='pig'?'pigs':'wildlife'
   g.stats[key]=(g.stats[key]||0)+1
   g.message(label+' down',1.4)
   g.onSave()
@@ -93,7 +111,7 @@ export function restoreLivestock(g,animals,limit){
   for(const d of g.drops){
     const body=d.animal||d.cow // older saves only stored fallen dairy cows
     const kind=d.animal?.kind??'dairy-cow'
-    if(d.kind!=='carcass'||!body||!livestockHealth(kind)||!Number.isInteger(body.id)||!Number.isFinite(body.yaw)||
+    if(d.kind!=='carcass'||!body||!animalBody[kind]?.steak||!Number.isInteger(body.id)||!Number.isFinite(body.yaw)||
       dist2(d.p,g.p)>189**2||!g.space.get(d.p)||animals.some(a=>a.id===body.id))continue
     if(animals.length>=limit)break
     const a=makeAnimal(kind,d.p.slice(),g.space.height(d.p),body.id)

@@ -1,4 +1,5 @@
-import {guns,gunIds,quickLabel} from './field-kit.js'
+import {guns,gunIds} from './field-kit.js'
+import {binding} from './action-bar.js'
 import {clamp} from './geo.js'
 
 // The pouch owns every unit, including the ones assigned to the
@@ -87,7 +88,7 @@ function empty(g,text){
 }
 function noReserve(g){
   const alternate=gunIds.find(id=>id!==g.equip.gun&&g.loaded[id]>0)
-  return !alternate?'Out of ammo':'No spare ammo · switch with '+quickLabel(alternate)
+  return !alternate?'Out of ammo':'No spare ammo · switch with '+(binding(g,alternate)||'Tab')
 }
 export function reloadField(g){
   const id=g.equip.gun,style=guns[id]

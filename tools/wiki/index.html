@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102b34">
+<title>Elsewhere Wiki</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="#first-steps" aria-label="Elsewhere Wiki home">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="2"/><path d="M36 8 27 27 12 40 20 20Z" fill="#fcad4e"/><path d="M36 8 27 27 20 20Z" fill="#fff4df"/><path d="M0 24h9m30 0h9M24 0v9m0 30v9" stroke="currentColor" stroke-width="2"/></svg>
+    Elsewhere <em>Wiki</em>
+  </a>
+  <span id="catalogue"></span>
+  <a id="tracker" href="http://127.0.0.1:4175/#features">Tracker ↗</a>
+</header>
+<main>
+  <aside aria-label="Wiki index">
+    <div class="tools">
+      <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="search" type="search" placeholder="Search the wiki" aria-label="Search the wiki" autocomplete="off"><kbd>/</kbd></label>
+      <select id="group" aria-label="Section"><option value="">All sections</option></select>
+      <div class="count"><span id="matches" role="status"></span><button type="button" id="reset">Clear filters</button></div>
+    </div>
+    <nav id="entries" aria-label="Matching articles"></nav>
+  </aside>
+  <div id="reader">
+    <div class="cover"><span>Field guide &nbsp; / &nbsp; Atlas and game</span></div>
+    <article id="article" tabindex="-1"></article>
+  </div>
+</main>
+<script type="application/json" id="data">WIKI_DATA</script>
+<script>/*SCRIPT*/</script>
+<!-- FONT_LICENSE -->
+</body>
+</html>

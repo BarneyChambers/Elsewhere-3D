@@ -32,6 +32,7 @@ function need(g,i){
 }
 
 function purpose(g,i,price,wanted){
+  if(i.exclusive)return ['gold','Super rare']
   if(i.id==='coins')return ['gold','Currency']
   if(i.risk)return ['warning',benefits[i.id]||'Cook first']
   const urgent=need(g,i)

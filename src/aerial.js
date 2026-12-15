@@ -3,14 +3,15 @@ import {streetDistrict} from './regions.js'
 import {vegetation,plantingSpace} from './flora.js'
 import {paintAirfield} from './airfield-paint.js'
 import {groundCover,softGround} from './ground-cover.js'
-import {groundType,layer,mats,path,brookPath} from './ground.js'
-import {SIZE,HALF,tile,tileKey,centerBox,pad,hits,inside,hash,gridHash,scale,dist2,width,street,lane} from './geo.js'
+import {groundType,layer,mats,path,brookPath,roadInk} from './ground.js'
+import {SIZE,HALF,tile,tileKey,centerBox,pad,hits,inside,hash,gridHash,scale,dist2,width,lane,linedRoute} from './geo.js'
 
 // A small colour map draped over the distant relief. Road widths, parcels,
 // shorelines, bridges and flight paths all use the same unscaled metre space.
 export const halfSpan=1536
 const tones=['#917958','#818149','#877547','#aaa391','#46494a','#456b79','#888780','#d1ba93','#dbe3e6',
-  '#846749','#a79157','#ac7153','#527046','#948979','#635749','#545860','#826451','#817442','#6b7749']
+  '#846749','#a79157','#ac7153','#527046','#948979','#635749','#545860','#826451','#817442','#6b7749',null,
+  '#333a43','#706c65','#514e49','#847d6c','#884c38','#656c70','#988b73','#817c70','#a88d63','#724f33','#9e492d','#cdb174']
 const district=['#888a53','#737b48','#7e8246','#91894f','#82844a']
 const farmland=['#988346','#b2a064','#82853e','#b9934d','#a4975c']
 function colour(f){
@@ -23,15 +24,14 @@ function colour(f){
   if(m===mats.leaves)return '#5e6240'
   return tones[m]
 }
-export function lineColour(t){
+export function lineColour(t,surface){
   if(t.tunnel||t.boundary||t.power||t.route==='ferry'||t.railway==='subway'||t.barrier)return
   if(t.waterway)return tones[mats.water]
   if(t.railway)return tones[mats.rail]
   if(t.aeroway)return tones[mats.runway]
   if(t.man_made==='pier')return tones[mats.timber]
   if(!t.highway)return
-  if(t.highway==='track'||['ground','gravel','compacted'].includes(t.surface))return tones[mats.mud]
-  return !street(t)||t.surface==='paving_stones'?tones[mats.paving]:tones[mats.asphalt]
+  return tones[roadInk(t,surface)]
 }
 export function survey(land,fs,o,res,trees,airports){
   if(typeof OffscreenCanvas==='undefined')return null
@@ -69,7 +69,7 @@ export function survey(land,fs,o,res,trees,airports){
       }
     }else{
       if(t.aeroway)continue
-      const col=lineColour(t)
+      const col=lineColour(t,f.roadSurface)
       if(!col)continue
       if(f.cataract){
         c.fillStyle=col
@@ -77,7 +77,7 @@ export function survey(land,fs,o,res,trees,airports){
         continue
       }
       const w=width(t),p=path(f,o)
-      if(t.bridge||lane(t))(t.bridge?bridges:roads).push([p,w,col,t])
+      if(t.bridge||lane(t))(t.bridge?bridges:roads).push([p,w,col,t,f.roadSurface])
       else stroke(p,w,col)
     }
   }
@@ -88,10 +88,10 @@ export function survey(land,fs,o,res,trees,airports){
   }
   for(const set of [roads,bridges]){
     for(const [p,w] of set)stroke(p,w+4.1,'#9a9688')
-    for(const [p,w,col,t] of set){
+    for(const [p,w,col,t,surface] of set){
       stroke(p,w,col)
       if(t.railway)stroke(p,w*.5,'#999281')
-      if(t.highway&&w>7.2)stroke(p,.38,'#9d9884')
+      if(w>7.2&&linedRoute(t)&&roadInk(t,surface)<24)stroke(p,.38,'#9d9884')
     }
   }
   paintAirfield(c,fs,o,null,airports)

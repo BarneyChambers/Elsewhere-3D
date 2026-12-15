@@ -1,15 +1,17 @@
 import {campSource,campStock,rememberCaravan} from './caravan.js'
 import {recording,noteTapes} from './recordings.js'
 import {sip} from './food-props.js'
-import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing} from './finds.js'
+import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing,clockText} from './finds.js'
 import {addStock} from './local-stock.js'
 import {isWearable} from './infected-gear.js'
+import {outfits,profession,outfitLoot} from './professions.js'
+import {offerAction} from './action-bar.js'
 import {roomFor,kgLimit,fits,packMass} from './packing.js'
 import {cancelField,reconcileLoads} from './field-state.js'
 import {reserved,inWell} from './stairs.js'
 import {doorTarget,interactionView} from './targeting.js'
 import {placeCargo} from './mantle.js'
-import {climateAt,weatherNow,exposureRates,consumption,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
+import {celestial,climateAt,weatherNow,exposureRates,consumption,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
 import {clamp,random,hash,roll,dist2,dist,add,sub,dir,normal,at,unit,lerp,facing,heading,pad2} from './geo.js'
 import {items,skills,recipes,level,weight,canMake,change,contents} from './items.js'
 
@@ -93,6 +95,7 @@ export class Survival {
     if(!Object.hasOwn(items,id)||!Number.isSafeInteger(n)||!n)return false
     if(roomFor(this,{[id]:n}))return false
     change(this.bag,id,n)
+    if(n>0)offerAction(this,id)
     if(n>0&&this.deck){
       const tape=recording(id)
       if(tape)this.deck.found|=1<<tape.index
@@ -237,16 +240,22 @@ export class Survival {
     for(let n=0;n<8;n++)if(this.space.water(add(this.p,dir(n*Math.PI/4),2.7)))return true
     return false
   }
-  addDrop(p,kind,ref,bag,refY=this.y,support=p===this.p?this.support:null,gear){
+  addDrop(p,kind,ref,bag,refY=this.y,support=p===this.p?this.support:null,gear,outfit){
     const id=ref?'drop/'+ref:'drop/'+(++this.serial)
     const f={id,p:p.slice(),kind,name:kind==='infected'?'Fallen infected':'Dropped supplies',y:this.space.ground(p,refY)+.12}
     if(this.space.room(p)?.stairs)f.story=this.space.room(p,refY)?.level||0
     if(support)placeCargo(this,f,support)
+    if(kind==='infected'&&!bag){
+      f.outfit=outfit||profession(ref,this.seedInt)
+      const row=outfits[f.outfit]
+      f.name=(row.rare?'Rare · ':'')+row.role+' · belongings'
+      bag=outfitLoot(ref,this.seedInt,f.outfit)
+    }
     const loot=bag||addStock(f,contents(id,kind,this.seedInt),this.seedInt)
     if(kind==='infected'&&isWearable(gear)){
-      // Keep normal pockets, even when their independent draw was empty.
+      // A visible bag is additional to the item in its owner's pockets.
       f.gear=gear
-      loot[gear]=1
+      change(loot,gear,1)
     }
     if(!Object.keys(loot).length)return
     this.cache[id]=loot;this.drops.push(f)
@@ -286,6 +295,7 @@ export class Survival {
       this.checkStorage(f.id)
       return this.cache[f.id]
     }
+    if(f.outfit)return {} // A stale menu cannot restock a collected body.
     if(f.caravan)return campStock(f)
     const basic=f.pickup?{}:contents(f.id,f.kind,this.seedInt,this.skill('forage'))
     const bag=includeParcel(this,f,addStock(f,basic,this.seedInt))
@@ -331,7 +341,6 @@ export class Survival {
     cancelField(this)
     this.melee?.reset(this)
     delete this.equip[slot==='gun'?'blade':'gun']
-    this.quickUntil=this.time+3.2
   }
   wearFrom(f,id){
     const slot=items[id]?.slot,container=this.cache[f.id]
@@ -341,6 +350,7 @@ export class Survival {
     if(problem){this.message(problem);return 0}
     change(container,id,-1)
     change(this.bag,id,1)
+    offerAction(this,id)
     this.equip=next
     if(slot==='gun'||slot==='blade')this.changeHand(id,slot)
     this.sound(slot==='gun'?'equip':'wear');this.message('Equipped '+items[id].name)
@@ -435,8 +445,10 @@ export class Survival {
       case 'bedroll':this.sleep(240);break
       case 'plot':
         if(this.clock-s.created>=1080){
-          if(!this.give('greens',3)){this.message('Make room for the harvest');break}
-          this.give('seed',2);s.created=this.clock;s.ripe=false;this.train('forage',4);this.message('Harvested garden greens');this.sound('take')
+          if(!this.give(s.pear?'pear':'greens',3)){this.message('Make room for the harvest');break}
+          if(!s.pear)this.give('seed',2)
+          s.created=this.clock;s.ripe=false;this.train('forage',4)
+          this.message(s.pear?'Harvested winter pears':'Harvested garden greens');this.sound('take')
         }else if(this.bag.compost){
           this.give('compost',-1);s.created-=360;this.message('Added compost');this.sound('drop')
         }else this.message('Harvest in '+Math.ceil((1080-this.clock+s.created)/60)+' hours')
@@ -505,6 +517,13 @@ export class Survival {
     const water=activity==='sleep'?0:consumption.water+thirst+(running?.0065:0)
     minutes=advanceHealth(this,minutes,food,water,warmth)
     this.clock=start+minutes
+    if(this.bag.departure&&this.stats.chimed!==this.day&&Math.floor(start)!==Math.floor(this.clock)){
+      const {sunset}=celestial(this.seedInt,this.clock,this.p[1])
+      if(Math.floor(start)%1440<Math.floor(sunset)-30&&Math.floor(this.clock)%1440>=Math.floor(sunset)-30){
+        this.stats.chimed=this.day
+        this.sound('clock');this.message('Last departure  ·  sunset at '+clockText(sunset),6)
+      }
+    }
     evolveClimate(this,minutes/MINUTES_PER_SECOND)
     this.food=Math.max(0,this.food-minutes*food)
     this.water=Math.max(0,this.water-minutes*water)

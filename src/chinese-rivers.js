@@ -49,7 +49,9 @@ export function facesWater(tile,w){
 function planter(tile,p,u,v,side,y){
   const n=tile.near
   const q=(x,z)=>add(add(p,u,x),v,z*side)
-  n.box(q(0,-.155),y+.478,1.535,.218,.28,0x825748,T.clay,u)
+  const box=q(0,-.155)
+  n.box(box,y+.478,1.535,.218,.28,0x825748,T.clay,u)
+  tile.obstacle(box,u,1.535,.28,y+.478,.218)
   for(const s of [-1,1]){
     const mid=s*.334
     n.panel(q(mid,-.306),u,y+.154,.817,.628,s===1?0x456024:0x69772f,T.ivy)

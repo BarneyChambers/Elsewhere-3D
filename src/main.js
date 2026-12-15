@@ -17,7 +17,9 @@ import {indicate} from './vehicle-electrics.js'
 import {remoteSignal,retune} from './relay.js'
 import {showGarageStage} from './garage-stage.js'
 import {showPackStage} from './pack-stage.js'
-import {handKey,switchGun} from './field-kit.js'
+import {switchGun} from './field-kit.js'
+import {actionKeys,useAction} from './action-bar.js'
+import {editAction} from './inventory.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField} from './field-state.js'
 import {Fitting} from './fitting.js'
 import {deckCommand} from './recordings.js'
@@ -29,13 +31,13 @@ import {countersNearby,exchange} from './trade.js'
 import {Photo} from './photo.js'
 import {View} from './renderer.js'
 import {Generator} from './files.js'
-import {loadRing,nextSector,pruneSectors,sectorWorkers} from './sector-stream.js'
+import {loadRing,SectorStream,sectorWorkers} from './sector-stream.js'
 import {Game} from './game.js'
 import {Atlas} from './map.js'
 import {panel} from './panels.js'
 import {Sound} from './audio.js'
 import {mixDefaults} from './audio-mixer.js'
-import {embers,mainMenu,drawHud,hotkeys,loading,$,update} from './hud.js'
+import {embers,mainMenu,drawHud,loading,$,update} from './hud.js'
 import {esc,icon} from './icons.js'
 import {inspectionPoint} from './inspection.js'
 import {readLocation} from './location.js'
@@ -139,7 +141,7 @@ class App{
     this.fitting.clear()
     this.playing=false;this.release()
     this.atlas.hide();this.world?.close();this.world=null;this.view?.reset()
-    this.game=null;this.loading=false;this.panelId='';this.point=null
+    this.game=null;this.tileStream=null;this.loading=false;this.panelId='';this.point=null
     $('home').inert=false;$('home').hidden=false;$('panel').hidden=$('hud').hidden=$('loading').hidden=true
     mainMenu(this.saved,this.settings);update('messages','')
     document.title='Elsewhere 3D'
@@ -211,7 +213,7 @@ class App{
     }
   }
   async populate(g,start,resume=false,travel=false,flyTo=null,attempt=0){
-    this.busy=false
+    this.tileStream=new SectorStream(this.world,g)
     const tiles=this.order(g,1)
     let lighting
     const arrived=(d,n)=>{
@@ -288,12 +290,8 @@ class App{
     if(!g||this.loading)return
     if(g.flight||g.pilot?.airborne)this.surveyFlight(g)
     else if(this.survey)this.endSurvey()
-    if(this.busy)return
-    const i=tile(g.p[0]),j=tile(g.p[1]),radius=2
-    pruneSectors(g,this.view,i,j,radius)
-    const pair=nextSector(g,i,j,radius)
     const world=this.world,space=g.space
-    if(!pair){
+    if(this.tileStream.advance(this.view,this.settings.quality===0?512:1024)){
       if(this.survey?.last)return
       if(!this.settings.quality&&!g.flight||this.panoramaTask||!needsPanorama(this.view.panoramaOrigin,g.p))return
       // Fill the playable sector ring before spending worker time on the horizon.
@@ -309,11 +307,6 @@ class App{
       }).finally(()=>{this.panoramaTask=null})
       return
     }
-    this.busy=true
-    world.ask('tile',{i:pair[0],j:pair[1],detail:(g.flight||g.pilot)&&g.speed>68?512:this.settings.quality===0?512:1024}).then(d=>{
-      if(this.world!==world||this.game!==g||g.space!==space)return
-      g.integrate(d);this.view.addTile(d)
-    }).catch(e=>{if(this.world===world&&g.space===space&&!this.loading)this.error(e)}).finally(()=>{if(this.world===world)this.busy=false})
   }
   async connections(fixture){
     const request={fixture,loading:true}
@@ -638,6 +631,8 @@ class App{
         g.marker=g.caravans[spot.id].p.slice();g.route=null
         this.show('map')
       }
+    }else if(cmd==='carSleep'&&this.panelId==='loot'&&this.data?.vehicle===g.driving){
+      this.resume();g.sleepInCar()
     }else if(cmd==='salvageWheel'&&this.panelId==='loot'){
       if(salvageWheel(g,this.data.id)){this.save();panel(this)}
     }else if(cmd==='service'){
@@ -857,11 +852,18 @@ class App{
         if(this.panelId==='pack'&&!e.repeat&&!e.altKey&&!e.metaKey&&!e.ctrlKey){
           if(key==='KeyF')$('panel').querySelector('[data-inv="all"]')?.click()
           if(key==='KeyB'||key==='KeyJ'){this.show(key==='KeyB'?'craft':'journal');return}
-          if(handKey(key)){switchGun(g,key);this.packChanged=true;panel(this);return}
+          const index=actionKeys.indexOf(key)
+          if(index>=0){e.preventDefault();editAction(this,index,e.shiftKey?null:this.selected);return}
+          if(key==='KeyX'){switchGun(g,key);this.packChanged=true;panel(this);return}
         }
         if(this.panelId==='loot'&&key==='Tab'){e.preventDefault();if(!e.repeat)this.show('pack');return}
         if(key==='KeyT'&&this.panelId==='garage'){this.close();return}
-        if(key==='KeyO'&&this.panelId==='loot'&&this.data?.vehicle){this.close();return}
+        if(key==='KeyO'&&this.panelId==='loot'&&this.data?.vehicle){
+          if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
+          if(e.shiftKey&&this.data.vehicle===g.driving)this.cmd('carSleep')
+          else this.close()
+          return
+        }
         if(key==='KeyF'&&this.panelId==='loot'){this.cmd('all');return}
         if(this.panelId&&({Tab:'pack',KeyI:'pack',KeyM:'map',KeyN:'atlas',KeyL:'inspect',KeyB:'craft',KeyJ:'journal'})[key]===this.panelId){e.preventDefault();if(!e.repeat)this.close()}
         return
@@ -896,7 +898,7 @@ class App{
         if(key==='KeyR'||key==='KeyV')this.lookAt=-Infinity
         return
       }
-      if(key==='KeyB'&&e.shiftKey&&g.bag.binoculars){
+      if(key==='KeyB'&&e.shiftKey&&(g.bag.binoculars||g.bag.keeper)){
         if(lookThrough(g)){this.input=input();this.keys.clear();this.wheel.reset()}
         return
       }
@@ -964,15 +966,19 @@ class App{
           g.camYaw=g.yaw;g.pitch=.147
         }else g.shoulder*=-1
       }
-      if(key==='KeyF'||key==='Digit5')g.toggleLight(key==='KeyF'&&e.shiftKey)
+      if(key==='KeyF')g.toggleLight(e.shiftKey)
       if(key==='KeyQ')g.signal()
-      if(key==='KeyO')g.boot()
+      if(key==='KeyO'){
+        if(g.driving&&e.shiftKey)g.sleepInCar()
+        else g.boot()
+      }
       if(g.driving&&['Comma','Period','KeyG'].includes(key)){
         const v=g.vehicles[g.driving]
         indicate(v,key==='KeyG'?2:key==='Comma'?-1:1,g.time)
-      }else if(key==='KeyG'){
-        if(e.shiftKey)g.use('lure')
-        else g.effects.throw(g)
+      }else if(key==='KeyG'&&e.shiftKey)g.use('lure')
+      else{
+        const index=actionKeys.indexOf(key)
+        if(index>=0){useAction(g,index);return}
       }
       if(key==='Backspace'&&g.driving&&g.vehicles[g.driving]?.tow){
         e.preventDefault()
@@ -985,12 +991,11 @@ class App{
         else if(pump&&g.speed<=.35)this.show('garage',{pump})
         else if(pump)g.message('Stop between the pumps')
       }else if(key==='KeyT')this.input.tap=true
-      if(handKey(key))switchGun(g,key)
+      if(key==='KeyX')switchGun(g,key)
       if(key==='KeyR'){
         if(g.equip.gun&&!e.shiftKey&&!g.driving)reloadField(g)
         else g.use(g.bag.bandage?'bandage':g.bag.wrap?'wrap':'kit')
       }
-      if(/^Digit[1-4]$/.test(key)){g.use(hotkeys[+key.slice(-1)-1]);g.quickUntil=g.time+2.5}
       if(key==='KeyL')this.cmd('inspect').catch(e=>this.error(e))
       if(key==='KeyH')$('hud').hidden=!$('hud').hidden
       if(key==='KeyP'&&e.shiftKey&&g.driving){toggleTelemetry(g);return}
@@ -1143,8 +1148,7 @@ class App{
       if(this.playing){
         const g=this.game,view=this.view
         this.frame++
-        this.frameTimes.measure(raw,this.metrics,view,this.settings.adaptive&&!g.benchmark)
-        if(this.frame%3===0||g.flight||g.pilot||g.trainTrip)this.stream()
+        this.frameTimes.measure(raw,this.metrics,view,this.settings.adaptive&&!g.benchmark,this.settings.fps)
         const start=performance.now()
         if(!g.dead&&!g.trainTrip)this.controls(dt)
         const steps=Math.ceil(dt/(1/35))
@@ -1169,6 +1173,7 @@ class App{
           if(!g.flight&&!g.dead&&!g.driving&&!g.trainTrip)g.updateContext()
           drawHud(g,view,this.settings,this.metrics)
         }
+        if(this.playing&&(this.frame%3===0||g.driving||g.flight||g.pilot||g.trainTrip||this.tileStream.ready.length))this.stream()
         if(this.benchmark)this.test(t,spent)
       }else if(this.panelId==='contact'&&this.game&&this.game.talking){
         if(t-(this.lastDialogue||0)>30){

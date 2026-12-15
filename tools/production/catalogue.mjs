@@ -95,10 +95,19 @@ export function csv(rows,checked,updates){
   })].join('\r\n')
 }
 
-export function outfitRows(draft,items){
-  return draft.groups.flatMap(({name,near,outfits})=>outfits.map(o=>({
-    ...o,group:name,near,loot:o.loot.map(id=>items[id].name)
-  })))
+export function outfitRows(wardrobe,items){
+  // Item registration attaches the profession ID and the in-game effect.
+  const bonuses=new Map()
+  for(const item of Object.values(items))if(item.exclusive){
+    if(bonuses.has(item.exclusive))throw Error('Duplicate exclusive reward for '+item.exclusive)
+    bonuses.set(item.exclusive,item)
+  }
+  return wardrobe.groups.flatMap(({name,near,outfits})=>outfits.map(o=>{
+    const bonus=bonuses.get(o.id)
+    if(o.rare?.name!==bonus?.name||bonus&&!bonus.note)throw Error('Check exclusive reward for '+o.id)
+    const rare=bonus?{id:bonus.id,name:bonus.name,action:bonus.slot?'Equip':bonus.action,use:bonus.note}:null
+    return {...o,group:name,near,lootIds:o.loot,loot:o.loot.map(id=>items[id].name),rare}
+  }))
 }
 export function outfitFilter(rows,filter,query){
   const words=searchText(query).split(' ').filter(Boolean)
@@ -106,13 +115,16 @@ export function outfitFilter(rows,filter,query){
     if(filter==='rare'&&!o.rare)return false
     if(filter&&filter!=='rare'&&filter!==o.group)return false
     if(!words.length)return true
-    const text=searchText([o.id,o.role,o.clothing,o.group,o.near,...o.loot,o.rare?.name,o.rare?.use].join(' '))
+    const text=searchText([o.id,o.role,o.clothing,o.group,o.near,...o.loot,...o.lootIds,
+      o.rare?.id,o.rare?.name,o.rare?.action,o.rare?.use].join(' '))
     return words.every(w=>text.includes(w))
   })
 }
 export function outfitCsv(rows,weights){
-  const columns=['ID','Role','Setting','Found near','Clothing','Rarity',...weights.map(p=>'Drop '+p+'%'),'Exclusive bonus','Effect']
+  const columns=['ID','Role','Setting','Typical locations','Clothing','Rarity',...weights.map(p=>'Drop '+p+'%'),
+    'Guaranteed exclusive','Action','Effect','Status',...weights.map(p=>'Drop ID '+p+'%'),'Exclusive ID']
   return [columns.join(','),...rows.map(o=>[
-    o.id,o.role,o.group,o.near,o.clothing,o.rare?'Super rare':'Regular',...o.loot,o.rare?.name,o.rare?.use
+    o.id,o.role,o.group,o.near,o.clothing,o.rare?'Super rare':'Regular',...o.loot,
+    o.rare?.name,o.rare?.action,o.rare?.use,'Implemented',...o.lootIds,o.rare?.id
   ].map(field).join(','))].join('\r\n')
 }

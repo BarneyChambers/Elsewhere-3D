@@ -21,7 +21,7 @@
         {"id":"MED-07","role":"Physiotherapist","clothing":"Piped sports tunic, taped wrists, tapered trousers and running shoes","loot":["wrap","tonic","trainers"]},
         {"id":"MED-08","role":"Dental hygienist","clothing":"Crossover mint tunic, clear visor and a patterned hair wrap","loot":["soap","cloth","salve"]},
         {"id":"MED-09","role":"Veterinary surgeon","clothing":"Paw-print scrub top, long canvas apron with broad straps and wellingtons","loot":["bandage","herbs","gloves"]},
-        {"id":"MED-10","role":"Flight doctor","clothing":"One-piece flight suit, orange rescue harness and a white helmet with a wing emblem","loot":["tonic","bandage","firstbox"],"rare":{"name":"Skylark medical roll","use":"Stores medical supplies in a dedicated belt pouch."}}
+        {"id":"MED-10","role":"Flight doctor","clothing":"One-piece flight suit, orange rescue harness and a white helmet with a wing emblem","loot":["tonic","bandage","firstbox"],"rare":{"name":"Skylark medical roll"}}
       ]
     },
     {
@@ -85,7 +85,7 @@
         {"id":"GAR-07","role":"Classic car dealer","clothing":"Check blazer, driving gloves and a ring of numbered key tags","loot":["coffee","pine","dice"]},
         {"id":"GAR-08","role":"Bicycle mechanic","clothing":"Short shop apron over a cycling jersey, tool loops and ankle straps","loot":["scrap","bell","toolroll"]},
         {"id":"GAR-09","role":"Car wash attendant","clothing":"Rubber dungarees, splash hood and drying cloths on both shoulders","loot":["soap","cloth","wax"]},
-        {"id":"GAR-10","role":"Rally service chief","clothing":"Quilted pit suit, chequered shoulder panels, ear defenders and a timing board","loot":["tape","wrench","handbook"],"rare":{"name":"Redline service log","use":"Saves a second named tuning preset for a car."}}
+        {"id":"GAR-10","role":"Rally service chief","clothing":"Quilted pit suit, chequered shoulder panels, ear defenders and a timing board","loot":["tape","wrench","handbook"],"rare":{"name":"Redline service log"}}
       ]
     },
     {
@@ -133,7 +133,7 @@
         {"id":"TRN-07","role":"Track worker","clothing":"Reflective coveralls, steel-toe boots, wide helmet brim and knee protectors","loot":["scrap","wire","wrench"]},
         {"id":"TRN-08","role":"Tram inspector","clothing":"Long belted coat, peaked felt hat, route number patch and leather ticket wallet","loot":["ticket","diary","roadbook"]},
         {"id":"TRN-09","role":"Sleeper attendant","clothing":"Piped service jacket, tiny cap, brass keys and folded linen over one arm","loot":["cloth","tea","ticket"]},
-        {"id":"TRN-10","role":"Station master","clothing":"Burgundy frock coat, gold cap braid and an enamel clock badge","loot":["ticket","watch","radio"],"rare":{"name":"Last departure watch","use":"Sounds a quiet reminder shortly before local sunset."}}
+        {"id":"TRN-10","role":"Station master","clothing":"Burgundy frock coat, gold cap braid and an enamel clock badge","loot":["ticket","watch","radio"],"rare":{"name":"Last departure watch"}}
       ]
     },
     {
@@ -149,7 +149,7 @@
         {"id":"SEA-07","role":"Harbour pilot","clothing":"Orange immersion suit with a raised collar, shoulder light and waterproof map case","loot":["cell","compass","radio"]},
         {"id":"SEA-08","role":"Diver","clothing":"Neoprene hood, half-open wetsuit, weight belt and mask hanging at the collar","loot":["line","gloves","watch"]},
         {"id":"SEA-09","role":"Fish packer","clothing":"Hair net, insulated tabard, waterproof cuffs and white gumboots","loot":["cloth","soap","fish"]},
-        {"id":"SEA-10","role":"Lighthouse keeper","clothing":"Long pea coat, cable-knit jumper, brass lantern cage and ribbed watch cap","loot":["matches","cell","binoculars"],"rare":{"name":"Keeper’s brass scope","use":"Marks a sighted harbour on the map and saves its bearing."}}
+        {"id":"SEA-10","role":"Lighthouse keeper","clothing":"Long pea coat, cable-knit jumper, brass lantern cage and ribbed watch cap","loot":["matches","cell","binoculars"],"rare":{"name":"Keeper’s brass scope"}}
       ]
     },
     {
@@ -181,7 +181,7 @@
         {"id":"AGR-07","role":"Poultry keeper","clothing":"Quilted vest, gingham apron and a slung wire egg basket","loot":["eggs","flour","bread"]},
         {"id":"AGR-08","role":"Tractor driver","clothing":"Faded overalls, baseball cap, thick belt and a grease cloth in the back pocket","loot":["potato","rag","wrench"]},
         {"id":"AGR-09","role":"Mushroom grower","clothing":"Hooded washing coat, headlamp strap, rubber shoes and perforated picking basket","loot":["mushroom","gloves","cell"]},
-        {"id":"AGR-10","role":"Seed bank curator","clothing":"Quilted botanical jacket, brass leaf pin and an accordion case of seed packets","loot":["seed","diary","herbs"],"rare":{"name":"Winter pear seeds","use":"Grows a frost-tolerant pear tree for a camp orchard."}}
+        {"id":"AGR-10","role":"Seed bank curator","clothing":"Quilted botanical jacket, brass leaf pin and an accordion case of seed packets","loot":["seed","diary","herbs"],"rare":{"name":"Winter pear seeds"}}
       ]
     },
     {
@@ -197,7 +197,7 @@
         {"id":"RNG-07","role":"Camp host","clothing":"Wool cardigan, folded camp flag, enamel mug on a belt and neckerchief","loot":["matches","tea","flask"]},
         {"id":"RNG-08","role":"Angler","clothing":"Pocketed fly vest, camouflage cap with lures and folded chest waders","loot":["worms","line","freshfish"]},
         {"id":"RNG-09","role":"Trail maintenance worker","clothing":"Fluorescent rain shell, protective chaps, thick work belt and rolled sign cloth","loot":["gloves","wood","toolroll"]},
-        {"id":"RNG-10","role":"Alpine cartographer","clothing":"Snow goggles, folded tripod, long map tube and a jacket with a summit patch","loot":["compass","postcard","roadbook"],"rare":{"name":"Ridgeline contour atlas","use":"Shows an elevation profile for a selected walking route."}}
+        {"id":"RNG-10","role":"Alpine cartographer","clothing":"Snow goggles, folded tripod, long map tube and a jacket with a summit patch","loot":["compass","postcard","roadbook"],"rare":{"name":"Ridgeline contour atlas"}}
       ]
     },
     {
@@ -261,7 +261,7 @@
         {"id":"STG-07","role":"Camera operator","clothing":"Shoulder pad, focus cables, utility harness and weatherproof lens pouch","loot":["camera","cell","tape"]},
         {"id":"STG-08","role":"Make-up artist","clothing":"Black salon tunic with brush belt, mirror case and headband","loot":["cloth","perfume","bouquet"]},
         {"id":"STG-09","role":"Lighting designer","clothing":"Black coveralls, coloured filter wallet and an adjustable headlamp","loot":["cell","wire","valve"]},
-        {"id":"STG-10","role":"Touring sound engineer","clothing":"Gold headphones, backstage passes, band jacket and padded reel bag","loot":["cell","cassette","valve"],"rare":{"name":"Last Night at the Pier","use":"Adds an exclusive live recording to the dashboard tape deck."}}
+        {"id":"STG-10","role":"Touring sound engineer","clothing":"Gold headphones, backstage passes, band jacket and padded reel bag","loot":["cell","cassette","valve"],"rare":{"name":"Last Night at the Pier"}}
       ]
     },
     {
@@ -293,7 +293,7 @@
         {"id":"PST-07","role":"Warehouse picker","clothing":"Hand scanner, bright mesh bib and waist basket with shelf numbers","loot":["tape","cell","gloves"]},
         {"id":"PST-08","role":"Freight dispatcher","clothing":"Smart shirt under a safety vest, radio headset and waybill pouch","loot":["diary","ticket","radio"]},
         {"id":"PST-09","role":"Removals worker","clothing":"Over-shoulder lifting straps, padded back brace and studded gloves","loot":["thread","cloth","gloves"]},
-        {"id":"PST-10","role":"Airmail courier","clothing":"Winged cap badge, split-tail riding coat and a sealed blue leather mailbag","loot":["letter","postcard","flightbag"],"rare":{"name":"Route Zero dispatch bag","use":"Holds letters, postcards and photographs in a separate keepsake pocket."}}
+        {"id":"PST-10","role":"Airmail courier","clothing":"Winged cap badge, split-tail riding coat and a sealed blue leather mailbag","loot":["letter","postcard","flightbag"],"rare":{"name":"Route Zero dispatch bag"}}
       ]
     },
     {

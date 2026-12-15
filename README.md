@@ -1,6 +1,8 @@
 # Elsewhere 3D
 
-[Code map](CODEMAP.md) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md) · [Geography](docs/Geography.md)
+[Elsewhere Wiki](docs/Wiki.md) · [Code map](CODEMAP.md) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md) · [Geography](docs/Geography.md)
+
+Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wiki.html`. Open it offline, or run `pnpm wiki --serve` for [the local wiki](http://127.0.0.1:4176/). It pairs player guides with sources and tests in both projects. The car, item and occupation pages come from game data. The feature log and both code maps supply the implementation index. Rebuilding the production review also refreshes the wiki.
 
 For a searchable offline map of both projects run `pnpm codemap` after installing dependencies in a recursive checkout. Open `dist/Code map.html` to explore a system, follow a change from the atlas into 3D, or look up a file, symbol or test.
 
@@ -56,7 +58,7 @@ Search for **building interiors** to see the five tasks added against `aa07870` 
 
 To visit a street from the review, keep the two HTML files from `pnpm build` and `pnpm review` in the same folder. For local servers, start the game with `pnpm start` and run `pnpm review --serve` in a second terminal. The [interiors review](http://127.0.0.1:4175/#search=building+interiors&item=WLD-10) then opens postcards on port 4173.
 
-The [zombie outfit backlog](http://127.0.0.1:4175/#search=zombie+outfits&item=ART-12) includes a searchable [draft of 200 outfits and loot tables](docs/Zombie-outfits.json). Open any of its four tasks to filter by setting, inspect the eight proposed super-rare encounters or export a CSV. These are design proposals for the game.
+The [outfit review](http://127.0.0.1:4175/#search=zombie+outfits&item=ART-12) includes [200 playable occupations and loot tables](docs/Zombie-outfits.json). Open any of its four tasks to filter by setting, inspect the eight super-rare encounters or export a CSV. The original audit statuses record the baseline. Follow-up notes point to the implementation.
 
 ## Run locally
 
@@ -194,23 +196,21 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | --- | --- |
 | WASD, mouse or arrow keys | Move and look around. Turn off **Settings → Capture mouse** to drag instead. Switching windows releases the cursor. |
 | Shift, Z, C | Sprint, slow walk, toggle crouch. Hold Shift while crouched to sprint low. You spend stamina and make more noise than a crouch walk. |
-| Space, double-tap a direction | Jump, vault a fence, climb a parked vehicle or dodge |
+| Space, double-tap a direction | Jump, vault a fence, climb a parked vehicle or a clear solid surface up to 1.25 m high, or dodge |
 | Right mouse or Y, V | Tap to toggle first person with a ranged item, hold for shoulder view or guard with empty hands, V changes shoulders |
 | E, F in a container | Interact, take all |
 | Left mouse or T | Attack |
-| 6, 7, 8 | Courier, Warden, Grouse |
-| 9, 0 | Kestrel SMG, Falcon assault rifle |
-| −, =, G | Comet rocket launcher, Wayfarer sword, throw one Orchard grenade |
+| 1–0, −, =, G | Use an assigned action. In Tab, select an item and press its slot key or drag it onto the bar. Right-click or Shift+key clears a slot. New weapon pickups fill empty slots in order. |
 | X | Empty hands or last selection |
-| R, Shift+R or 3 | Reload the equipped item, dress a wound |
+| R, Shift+R | Reload the equipped item, dress a wound |
 | F, Q, Shift+G | Torch, call out, use lure |
-| 1 to 5 | Water, beans, bandage, lure, torch |
 | Tab or I, B, J | Vicinity and inventory, crafting and construction, journal |
 | Shift+B with field glasses, E, K | Look through the glasses, record a sighting, photograph it |
 | Shift+J, / | Open Road tapes, play or pause |
 | Semicolon, apostrophe | Previous or next tape |
 | M, N, L | Local map and route planning, full Elsewhere atlas, location details |
 | E, O in a car | Enter or get out, open the boot when stopped |
+| Shift+O in a parked car | Rest for up to two hours without burning fuel |
 | W, S, A/D, Z in a car | Accelerate, brake into reverse, steer, creep |
 | Space in a car | Hold the handbrake to stop, or tap during a turn for a slide |
 | W + S or W + Space | Hold at low speed for a burnout. Release S or Space to launch. On a gamepad, hold both triggers or RT + A. |

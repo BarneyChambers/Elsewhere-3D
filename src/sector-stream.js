@@ -1,5 +1,5 @@
 import {Generator} from './files.js'
-import {SIZE,add,tileKey} from './geo.js'
+import {SIZE,add,tile,tileKey} from './geo.js'
 
 // Crossing a corner drops as many as nine sectors at once. No simulation
 // step sees the intermediate states, so rebuild vehicle collision once.
@@ -16,13 +16,13 @@ export function pruneSectors(g,view,i,j,r){
 
 // Called after eviction, so a full square has no holes. When there is a
 // hole, retain the same ties as sorting by distance and then travel cost.
-export function nextSector(g,i,j,r){
+export function nextSector(g,i,j,r,skip){
   const {p,space:{sectors}}=g
   if(sectors.size===(2*r+1)**2)return
   const ahead=(g.flight||g.driving||g.pilot||g.trainTrip)&&g.speed?add(p,g.velocity,Math.min(.78,185/g.speed)):null
   let best=Infinity,nearest=Infinity,x0,z0
   for(let x=i-r;x<=i+r;x++)for(let z=j-r;z<=j+r;z++){
-    if(sectors.has(tileKey(x,z)))continue
+    if(sectors.has(tileKey(x,z))||skip&&x===skip[0]&&z===skip[1])continue
     if(ahead&&x===i&&z===j)return [i,j]
     const dx=x*SIZE-p[0],dz=z*SIZE-p[1],d=dx*dx+dz*dz
     let score=d
@@ -33,6 +33,67 @@ export function nextSector(g,i,j,r){
     if(score<best||score===best&&d<nearest){best=score;nearest=d;x0=x;z0=z}
   }
   if(x0!==undefined)return [x0,z0]
+}
+
+// Limit the queue to two sectors including the job being generated. A full
+// ring may prepare one leading sector. Only the simulation thread, after
+// submitting a frame, can activate a sector and seed its population.
+export class SectorStream{
+  constructor(world,g){
+    this.world=world;this.game=g;this.space=g.space
+    this.ready=[];this.pending=false;this.radius=2
+  }
+  fill(){
+    const g=this.game,r=this.radius
+    if(this.pending||this.ready.length>=2||this.space!==g.space||this.error)return
+    const i=tile(g.p[0]),j=tile(g.p[1])
+    let pair=nextSector(g,i,j,r,this.ready[0]?.pair)
+    const predict=!pair
+    if(predict){
+      if(this.ready.length||!(g.driving||g.flight||g.pilot||g.trainTrip)||g.speed<8)return
+      const ahead=add(g.p,g.velocity,Math.min(1.25,110/g.speed))
+      const x=tile(ahead[0]),z=tile(ahead[1])
+      if(x===i&&z===j)return
+      pair=x!==i?[i+Math.sign(x-i)*(r+1),z]:[x,j+Math.sign(z-j)*(r+1)]
+      if(this.space.sectors.has(tileKey(...pair))||this.skip===tileKey(...pair))return
+    }
+    this.pending=true
+    const detail=(g.flight||g.pilot)&&g.speed>68?512:this.detail
+    this.world.ask('tile',{i:pair[0],j:pair[1],detail}).then(data=>{
+      this.pending=false
+      if(this.space!==g.space)return
+      this.ready.push({pair,data})
+      if(!predict)this.fill()
+    },error=>{
+      this.pending=false
+      if(predict)this.skip=tileKey(...pair)
+      else this.error=error
+    })
+  }
+  advance(view,detail){
+    const g=this.game,r=this.radius,i=tile(g.p[0]),j=tile(g.p[1])
+    if(this.space!==g.space)return false
+    if(this.error)throw this.error
+    this.detail=detail
+    if(i!==this.i||j!==this.j){
+      this.i=i;this.j=j
+      pruneSectors(g,view,i,j,r)
+    }
+    let applied=false
+    for(let n=0;n<this.ready.length;){
+      const {pair:[x,z],data}=this.ready[n]
+      if(Math.abs(i-x)<=r&&Math.abs(j-z)<=r&&!this.space.sectors.has(data.key)){
+        if(applied)break
+        g.integrate(data);view.addTile(data);applied=true
+      }else if(this.space.sectors.size===(2*r+1)**2&&g.speed>=8){
+        const ahead=add(g.p,g.velocity,Math.min(1.25,110/g.speed))
+        if(Math.abs(tile(ahead[0])-x)<=r&&Math.abs(tile(ahead[1])-z)<=r){n++;continue}
+      }
+      this.ready.splice(n,1)
+    }
+    this.fill()
+    return this.space.sectors.size===(2*r+1)**2
+  }
 }
 
 // Keep cold starts serial while the driver is compiling the world shaders.

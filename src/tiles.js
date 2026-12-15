@@ -75,12 +75,14 @@ function crop(points,box){
 export function mapRecords(fs,box){
   const items=[]
   for(const f of fs){
-    // Keep the far bank when just the channel edge crosses a seam.
-    const clip=f.cataract?pad(box,Math.max(width(f.tags),...f.cataract.steps.map(s=>s[2]))/2):
+    // A shoulder or bank may cross a sector seam before its centreline.
+    const clip=f.kind==='line'&&f.tags.highway?pad(box,width(f.tags)/2+2.1):
+      f.cataract?pad(box,Math.max(width(f.tags),...f.cataract.steps.map(s=>s[2]))/2):
       f.karst?.kind==='stream'||f.delta?.kind==='branch'||f.polder&&f.tags.waterway?pad(box,width(f.tags)/2):box
     if(f.localDrive||!hits(clip,f.box))continue
     const t=f.tags
     const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
+    if(f.roadSurface)entry.roadSurface=f.roadSurface
     if(f.structure&&!f.karst)entry.structure=f.structure
     if(f.karst)entry.karst=f.karst
     if(f.fall)entry.fall=f.fall
@@ -118,6 +120,7 @@ export function mapRecords(fs,box){
       entry.transit={kind,platform,concourse,ground,name,metres}
       if(f.stratum)entry.stratum=f.stratum
     }
+    if(f.highwayStop)entry.highwayStop=f.highwayStop
     if(t.amenity==='parking')entry.motor=motorSite(f)
     if(f.kind==='point')items.push({...entry,p:f.p})
     else if(f.kind==='line'){

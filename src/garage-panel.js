@@ -2,6 +2,7 @@ import {benchPanel} from './workshop.js'
 import {linked,camperName} from './caravan.js'
 import {companies} from './companies.js'
 import {carSpec} from './range.js'
+import {fuelPercent,tankText,petrolSpec} from './petrol.js'
 import {visiblePaint,paintName} from './paint-range.js'
 import {esc,icon,button} from './icons.js'
 import {weight} from './items.js'
@@ -54,10 +55,10 @@ export function garagePanel(app){
   const bay='<div class="bayPreview"><span>'+esc(label+(enamel&&!rig?' · '+paintName(enamel):''))+'</span><small>Drag to rotate</small>'+
     '<canvas id="bayCar" tabindex="0" aria-label="Vehicle preview. Drag or use left and right to rotate."></canvas>'+swap+'</div>'
   if(tune)return benchPanel(data.tuning,v,bay,tabs,close)
-  const info='<div class="bayReadout">'+gauge('Fuel',Math.round(v.fuel),'%')+gauge('Condition',Math.ceil(v.hp),'%')+
+  const info='<div class="bayReadout">'+gauge('Fuel · '+esc(fuelPercent(v))+'%',esc(tankText(v)),'')+gauge('Condition',Math.ceil(v.hp),'%')+
     gauge('Cargo',weight(boot).toFixed(1),' / '+luggageLimit(v)+' kg')+'</div>'
   return '<div class="bayTop">'+tabs+header+'</div><div class="bayColumns"><section>'+bay+info+paintJob(data,job,g,v)+'</section><section class="workOrder">'+
-    job('fill','From this pump','fuel')+can+job('repair','Service the car','craft')+
+    job('fill',petrolSpec(v).mpg+' UK mpg rated','fuel')+can+job('repair','Service the car','craft')+
     job('rack','Adds '+luggageGain(v)+' kg of storage','pack')+
     job('tyres',v.trail?'Recover speed on asphalt':'Extra grip on dirt and snow','car')+
     job('wash','Clear mud and packed snow','drop')+
