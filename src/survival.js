@@ -6,6 +6,7 @@ import {addStock} from './local-stock.js'
 import {roomFor,kgLimit,fits,packMass} from './packing.js'
 import {cancelField,reconcileLoads} from './field-state.js'
 import {reserved,inWell} from './stairs.js'
+import {doorTarget,interactionView} from './targeting.js'
 import {placeCargo} from './mantle.js'
 import {climateAt,weatherNow,exposure,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
 import {clamp,random,hash,roll,dist2,dist,add,sub,dir,normal,at,unit,lerp,facing,heading,pad2} from './geo.js'
@@ -336,8 +337,9 @@ export class Survival {
     }
     let obj={id:'camp/'+ ++this.serial,type:id,p,u,y:this.space.ground(p,this.y),name:items[id].name,created:this.clock,hp:145}
     if(id==='board'){
-      const door=this.space.nearby(this.p,'doors',2.7).find(d=>!this.space.open.has(d.id)&&!this.space.blocked.has(d.id))
-      if(!door){this.message('Stand beside a closed door');return false}
+      const view=interactionView(this)
+      const door=this.space.nearby(this.p,'doors',3.6).find(d=>!this.space.open.has(d.id)&&doorTarget(this,view,d))
+      if(!door){this.message('Aim at a closed door within reach');return false}
       Object.assign(obj,{p:door.p,u:door.u,door:door.id,y:door.y})
       this.space.blocked.add(door.id)
     }else{

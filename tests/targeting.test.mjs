@@ -32,16 +32,17 @@ test('the reticle can select a farther door past a nearer door and a bag at knee
   assert(g.space.open.has(far.id))
   assert(!g.space.open.has(near.id))
 })
-test('either hinge and both door widths offer the swung leaf and the open frame',()=>{
+test('both door widths and hinge directions require the swung leaf or handle',()=>{
   for(const sign of [1,-1])for(const w of [1.42,1.83]){
     const t=flat(),door=entrance(t,'Market',[0,-4.45],w,sign)
     t.containers.push({p:[.77,-.8],id:'crate',y:.42,kind:'crate',name:'Crate'})
     const g=world({mode:'explore'},t)
     g.space.open.add(door.id)
-    assert.equal(look(g,door.p),door)
-    assert.match(g.prompt.label,/^Close/)
+    assert.equal(look(g,door.p),undefined)
+    assert.equal(look(g,door.p,1.8),undefined)
     const handle=doorHandle(door,1,sign)
     assert.equal(look(g,handle.p,handle.y),door)
+    assert.match(g.prompt.label,/^Close/)
     assert.notEqual(look(g,[0,1]),door)
     g.p=[0,1]
     assert.notEqual(look(g,door.p),door)
@@ -55,7 +56,9 @@ test('a visible object through an open frame wins, closing the door hides it aga
   assert.equal(look(g,pack.p,pack.y),door)
   g.space.open.add(door.id)
   assert.equal(look(g,pack.p,pack.y),pack)
-  assert.equal(look(g,door.p,1.8),door)
+  assert.equal(look(g,door.p,1.8),undefined)
+  const handle=doorHandle(door,1)
+  assert.equal(look(g,handle.p,handle.y),door)
   g.interact()
   advance(g,2.5)
   assert(!g.space.open.has(door.id))
@@ -75,6 +78,37 @@ test('a wall, a sealed entrance and a door behind the player cannot be used thro
   const b=world({mode:'explore'},a)
   b.space.blocked.add(blocked.id)
   assert.equal(look(b,blocked.p),undefined)
+})
+test('nearby surfaces cannot capture E after the centre ray moves off them',()=>{
+  const t=flat(),door=entrance(t,'Front',[0,-1.6])
+  t.containers.push({id:'bag',p:[.36,-.95],name:'Supplies',kind:'bag',y:.18})
+  const g=world({mode:'explore'},t)
+  for(const open of [false,true]){
+    if(open)g.space.open.add(door.id)
+    const handle=doorHandle(door,Number(open))
+    assert.equal(look(g,handle.p,handle.y),door)
+    g.camYaw=.72
+    g.interact() // E has to re-evaluate the old prompt too
+    assert(!g.interaction&&!g.prompt)
+    assert.equal(g.space.open.has(door.id),open)
+    assert.equal(look(g,door.p,3.2),undefined)
+    assert.equal(look(g,[.86,-1.6]),undefined)
+    if(open)assert.equal(look(g,door.p),undefined)
+  }
+  const h=doorHandle(door,1)
+  g.aim={p:h.p,y:h.y,axis:[0,0,-1],hiddenDoors:new Set([door])}
+  g.aim.p=[h.p[0],h.p[1]+2]
+  g.updateContext()
+  assert.equal(g.prompt,null)
+})
+test('a shoulder ray behind a wall cannot use a latch clear of the player',()=>{
+  const t=flat(),door=entrance(t,'Market',[0,-2])
+  t.solids.push({a:[.34,-.8],b:[1,-.8],r:.055,y:0,h:2.7})
+  const g=world({mode:'explore'},t)
+  assert.equal(look(g,door.p),door)
+  g.aim={p:[.56,1.42],y:1.24,axis:[0,0,-1]}
+  g.interact()
+  assert(!g.prompt&&!g.interaction)
 })
 test('two reachable parked cars use the one in view for both E and its boot',()=>{
   const t=flat()

@@ -43,7 +43,7 @@ export function farmPrompt(g,push){
     const t=exchange(g,a)
     const name=species[a.kind].label
     const label=t.reason?name+'  ·  '+t.reason:t.productInfo.verb+'  ·  Feed '+food[t.snack]
-    push(a,'feed',label,2.91,-.34)
+    push(a,'feed',label,2.91)
   }
 }
 export function offer(g,a){

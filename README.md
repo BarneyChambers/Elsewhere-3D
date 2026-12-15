@@ -260,7 +260,7 @@ Automatic is the default. In manual, use the amber shift light and tachometer. L
 
 During driving, a standard gamepad can steer and look with the two sticks. Use RT and LT for throttle and brake, A for the handbrake, B to creep, X for the transmission, LB and RB to shift and Y for the camera. Click the left stick for the horn and hold the right stick to look back. The D-pad controls the headlights, indicators and hazards. Use the keyboard and mouse to board, leave and use menus.
 
-Look for the winged sun on a parked caravan, or buy one at a service station for six coins and a spare part. Leave room behind the car. Use **T** at rest to detach it. Reverse slowly towards the socket with **Z** held to creep. Stop and press **T** once the coupling prompt appears. Use **Shift + T** between the pumps. The angle gauge turns red as the caravan folds towards the car. Pull forward to straighten out. The extra axle and up to 124 kg of supplies add weight, so allow more room to brake and swing wide on tight corners.
+Look for the winged sun on a parked caravan, or buy one at a service station for six coins and a spare part. Leave room behind the car. Stop and press **Backspace** to detach it. The original **T** shortcut still works away from pumps. Reverse slowly towards the socket with **Z** held to creep. Stop and press **T** once the coupling prompt appears. Use **Shift + T** between the pumps. The angle gauge turns red as the caravan folds towards the car. Pull forward to straighten out. The extra axle and up to 124 kg of supplies add weight, so allow more room to brake and swing wide on tight corners.
 
 Once parked, get out and walk up to the caravan. The kitchen hatch and striped awning open where there’s room. Press **E** to open the locker, cook, sleep for four hours or mark your camp. The caravan works with or without the car. Its supplies and position stay with it if you come back in a different vehicle.
 
@@ -312,7 +312,7 @@ Local temperature and moisture affect rainfall, snow, thirst and cold exposure. 
 
 Press **E** while standing to approach the latch and open the door. On the run, doors respond immediately. A stationary search brings your survivor to the container. Move to interrupt it.
 
-Walk or sprint up and down stairs with the movement keys. Steer around the landing and turn onto the next flight. Infected can follow you. Aim at a door, its open doorway or another nearby object and press **E** to interact. Stairs leave **E** free even while you're on the steps.
+Walk or sprint up and down stairs with the movement keys. Steer around the landing and turn onto the next flight. Infected can follow you. Point the centre of the screen at the door panel or handle and press **E**. When the door swings open, aim at its new position to close it. Looking through the doorway lets you select supplies beyond it. Stairs leave **E** free even while you're on the steps.
 
 Try [18 Ash Street in Wrenwall](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3720890.754694446&y=8773177.246682482&z=17). Open the door, take the right-hand flight and double back at the landing to reach the second floor.
 

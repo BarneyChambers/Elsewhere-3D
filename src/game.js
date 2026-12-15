@@ -400,8 +400,8 @@ export class Game extends Survival{
     }
     const view=interactionView(this)
     let best=windowTarget(this,2.4,false,view)||null
-    const push=(item,action,label,range=2.66,priority=0)=>{
-      const rank=action==='door'?doorTarget(this,view,item):objectTarget(this,view,item,action,range,priority)
+    const push=(item,action,label,range=2.66)=>{
+      const rank=action==='door'?doorTarget(this,view,item):objectTarget(this,view,item,action,range)
       if(rank&&(!best||rank.tier<best.tier||rank.tier===best.tier&&rank.score<best.score))
         best={item,action,label,...rank}
     }
@@ -412,40 +412,40 @@ export class Game extends Survival{
       if(!withinReach(this,f,this.room))continue
       const cleared=this.cache[f.id]&&!Object.keys(this.cache[f.id]).length
       if(cleared&&!f.storage){
-        if(f.counter)push(f,'exchange','Trade  ·  '+f.name,2.73,-.27)
+        if(f.counter)push(f,'exchange','Trade  ·  '+f.name,2.73)
         continue
       }
-      if(f.counter)push(f,'search','Search or trade  ·  '+f.name,2.73,-.23)
-      else if(cleared)push(f,'search','Store  ·  '+f.name,2.73,-.19)
-      else if(f.pickup)push(f,'search','Take  ·  '+(this.cache[f.id]?.spoiled?'Spoiled food':f.name),2.73,-.56)
-      else push(f,'search',(['woodland','berry','crops'].includes(f.kind)?'':'Search  ·  ')+f.name,2.73,-.19)
+      if(f.counter)push(f,'search','Search or trade  ·  '+f.name,2.73)
+      else if(cleared)push(f,'search','Store  ·  '+f.name,2.73)
+      else if(f.pickup)push(f,'search','Take  ·  '+(this.cache[f.id]?.spoiled?'Spoiled food':f.name),2.73)
+      else push(f,'search',(['woodland','berry','crops'].includes(f.kind)?'':'Search  ·  ')+f.name,2.73)
     }
     for(const f of a.nearby(p,'fixtures',3.75,this.room)){
       if(f.room&&f.room!==this.room?.id)continue
       if(f.site&&!this.canUseService(f))continue
-      if(f.type==='garage')push(f,'garage',f.name,2.91,-1.06)
-      else if(f.type==='transit')push(f,'transit',f.name,3.47,-.66)
-      else push(f,'fixture',f.name,f.type==='water'?3.61:2.47,.24)
+      if(f.type==='garage')push(f,'garage',f.name,2.91)
+      else if(f.type==='transit')push(f,'transit',f.name,3.47)
+      else push(f,'fixture',f.name,f.type==='water'?3.61:2.47)
     }
     for(const s of this.structures){
       if(s.pane||Math.abs(s.y-this.y)>2.44)continue
       const label={wall:'Recover barricade',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',plot:s.ripe?'Harvest greens':'Tend garden',snare:'Recover mat',board:'Unseal door'}[s.type]
-      push(s,'build',label,2.7,-.49)
+      push(s,'build',label,2.7)
     }
     if(!this.room&&!this.swimming)farmPrompt(this,push)
     if(canTalk(this,this.partner)){
       const a=this.partner
-      push(a,'partner',(a.health<=0?'Help ':'Talk to ')+a.name,3.24,a.follow?1.13:-.64)
+      push(a,'partner',(a.health<=0?'Help ':'Talk to ')+a.name,3.24)
     }
-    if(this.mission)push({p:this.mission.tower,y:this.mission.y+1},'relay','Tune emergency radio',3.47,-1.5)
+    if(this.mission)push({p:this.mission.tower,y:this.mission.y+1},'relay','Tune emergency radio',3.47)
     const camp=campSource(this)
-    if(camp)push(camp,'camper',camp.name+'  ·  Make camp',2,-.429)
+    if(camp)push(camp,'camper',camp.name+'  ·  Make camp',2)
     if(!this.room)for(const car of Object.values(this.vehicles)){
       if(!this.canReachCar(car))continue
       const action=car.tumble?'Right vehicle':car.hp<=0?'Disabled':car.fuel<=0?'Out of fuel':'Drive'
-      push(car,'car',action+'  ·  '+carName(car)+'  ·  '+Math.round(car.fuel)+'% fuel',3.74,-.6)
+      push(car,'car',action+'  ·  '+carName(car)+'  ·  '+Math.round(car.fuel)+'% fuel',3.74)
     }
-    if(!this.room&&this.nearWater()&&this.bag.empty)push({p,y:this.y},'water','Fill bottle',1,3)
+    if(!this.room&&this.nearWater()&&this.bag.empty)push({p,y:this.y},'water','Fill bottle',1)
     this.prompt=best
   }
   interact(){
@@ -454,7 +454,7 @@ export class Game extends Survival{
     if(this.seat){stand(this);return}
     this.updateContext()
     const f=this.prompt
-    if(!f){this.message('Move closer to a door or supplies',1.8);return}
+    if(!f){this.message('Aim at a door or supplies within reach',1.8);return}
     const obj=f.item
     if(f.action==='window')patchWindow(this,obj)
     if(f.action==='feed'){

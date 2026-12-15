@@ -10,6 +10,12 @@ export function world(options={},tile=flat()){
   g.integrate(tile)
   return g
 }
+export function aimAt(g,p,y){
+  const x=p[0]-g.p[0],z=p[1]-g.p[1]
+  g.camYaw=Math.atan2(x,-z)
+  g.pitch=Math.atan2(g.y+(g.crouch?.91:1.23)-y,Math.hypot(x,z))
+  g.updateContext()
+}
 export function advance(g,duration,controls={},rate=60){
   const keys={...input,...controls}
   for(let i=0;i<Math.round(duration*rate);i++)g.update(1/rate,keys)

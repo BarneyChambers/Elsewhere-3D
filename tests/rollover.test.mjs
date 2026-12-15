@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {flat,world,input} from './fixture.mjs'
+import {flat,world,input,aimAt} from './fixture.mjs'
 import {atWheel} from '../src/cockpit.js'
 import {recoverVehicle,restoreRoll} from '../src/rollover.js'
 import {parked,vehicleFit,suspension} from '../src/vehicle-surface.js'
@@ -96,6 +96,7 @@ test('climbing out, saving and recovering from outside keep the load, fuel, dent
   const a=setup({saved:structuredClone(g.snapshot())})
   suspension(a.g.space,a.v,vehicleFit[2])
   assert.ok(a.v.ride>1.8)
+  aimAt(a.g,a.v.p,a.v.y+1)
   a.g.interact();a.go(.54)
   assert.equal(a.g.driving,null)
   assert.ok(a.v.tumble.recover>.44)
@@ -108,6 +109,7 @@ test('climbing out, saving and recovering from outside keep the load, fuel, dent
   assert.equal(b.v.fuel,fuel)
   assert.deepEqual(b.v.dents,v.dents)
   assert.deepEqual(b.g.cache['boot/v'],{soda:1,service:2})
+  aimAt(b.g,b.v.p,b.v.y+1)
   b.g.interact()
   assert.equal(b.g.driving,v.id)
 })

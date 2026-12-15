@@ -12,7 +12,7 @@ import {carRotation} from '../src/driver.js'
 import {Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Survivor,outfits} from '../src/survivor.js'
-import {world,advance,flat} from './fixture.mjs'
+import {world,advance,flat,aimAt} from './fixture.mjs'
 
 // Decode the real bones, curves and geometry in Node. Only the images and
 // material compilation need a browser. No renderer is used in this test.
@@ -214,6 +214,7 @@ for(const name of Object.keys(outfits)){
       t.containers.push({id:kind,p,y,kind,name:'Storage'})
       t.solids.push({a:p,b:p,y:0,h:y,r})
       const g=world({mode:'explore',outfit:name},t)
+      aimAt(g,p,y)
       let calls=0
       g.onPanel=(id,f)=>{assert.equal(id,'loot');assert.equal(f.kind,kind);calls++}
       g.interact()

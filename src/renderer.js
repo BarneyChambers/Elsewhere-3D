@@ -696,7 +696,12 @@ export class View {
     this.camDistance=g.photo?reach:Math.min(reach,decay(this.camDistance,reach,9,dt))
     const k=this.camDistance/length/(1-.53*focus)*(1-front)
     const loc=lerp(g.photo?.center||center,desired,k)
-    for(const door of this.openLeaves)if(doorInView(door,g.p,loc))door.mesh.visible=false
+    let hiddenDoors
+    for(const door of this.openLeaves)if(doorInView(door,g.p,loc)){
+      door.mesh.visible=false
+      hiddenDoors??=new Set()
+      hiddenDoors.add(door.f)
+    }
     const bob=!g.photo&&this.settings.motion&&moving&&!driving?.021*Math.sin(this.player.phase*2)*this.player.move:0
     const cam=this.cam
     this.pos(loc,smoothY+high*k+bob*(1-.714*front),cam.position)
@@ -736,7 +741,7 @@ export class View {
     }
     this.uniforms.lampOrigin.value.copy(cam.position)
     const axis=cam.getWorldDirection(this.uniforms.lampAxis.value)
-    g.aim={p:loc,y:cam.position.y,axis:axis.toArray(),fov:cam.fov,aspect:cam.aspect}
+    g.aim={p:loc,y:cam.position.y,hiddenDoors,axis:axis.toArray(),fov:cam.fov,aspect:cam.aspect}
     this.uniforms.lightOn.value=g.torch&&!g.driving&&!g.photo?.hide?1:0
     const vehicle=g.vehicles[g.driving],beams=this.uniforms.beams.value
     beams.w=0

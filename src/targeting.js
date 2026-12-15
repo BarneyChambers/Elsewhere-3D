@@ -1,4 +1,4 @@
-import {add,dist,dist2,facing,nearest,normal,sub} from './geo.js'
+import {add,dist,dist2,facing,normal,sub} from './geo.js'
 import {doorHeight,doorSwing,openAmount} from './interaction.js'
 import {cars} from './car-models.js'
 
@@ -27,42 +27,36 @@ function boxDepth(view,p,y,u,w,h,d){
     slab(view.y-y-h*.5,dy,h*.5)?near:Infinity
 }
 
-// A real surface under the reticle wins over an empty opening. Proximity
-// and the old action preferences only break ties when aiming between things.
-function rank(g,view,p,y,d,priority,depth,opening=false){
-  const [x,z]=sub(p,view.p),dy=y-view.y,[dx,ay,dz]=view.axis
-  const forward=x*dx+dy*ay+z*dz
-  const ahead=(p[0]-g.p[0])*dx+(p[1]-g.p[1])*dz
-  // The chase camera can see props between itself and the player's back.
-  const length=Math.max(.001,Math.hypot(x,dy,z))
-  if(ahead<-.19&&ahead<-.32*d||forward<-.32*length&&d>.55)return
-  if(Number.isFinite(depth))return {tier:opening?1:0,score:depth,d}
-  const miss=Math.sqrt(Math.max(0,2-2*forward/length))
-  return {tier:2,score:miss*6+d*.26+priority*.16,d}
+// Reach restricts what the survivor can use. Only the centre ray chooses it.
+// The chase camera can also intersect objects behind the survivor.
+function hit(g,view,d,depth){
+  if(!Number.isFinite(depth)||depth<.01)return
+  const [x,,z]=view.axis
+  const ahead=(view.p[0]-g.p[0]+depth*x)*x+(view.p[1]-g.p[1]+depth*z)*z
+  if(ahead<-.14)return
+  return {tier:0,score:depth,d}
 }
 
 export const doorScan=5.6 // 3.5 m to the swung leaf plus the widest shop door's offset
 export function doorTarget(g,view,f){
-  if(g.space.blocked.has(f.id)||Math.abs(f.y-g.y)>1.58)return
+  if(g.space.blocked.has(f.id)||view.hiddenDoors?.has(f)||Math.abs(f.y-g.y)>1.58)return
   const open=g.space.open.has(f.id),angle=doorSwing*openAmount(g,f)
   const w=f.w||1.42,u=f.u||normal(f.out),a=f.a||add(f.p,u,-w*.5)
   const along=add(u.map(x=>x*Math.cos(angle)),f.out,-Math.sin(angle))
   const leaf=add(a,along,w*.5),end=add(a,along,w)
-  const depth=boxDepth(view,leaf,f.y,along,w+.04,doorHeight,.16)
-  const frame=open?boxDepth(view,f.p,f.y,u,w+.09,doorHeight,.14):Infinity
-  const opening=!Number.isFinite(depth)&&Number.isFinite(frame)
-  const closest=nearest(g.p,a,end),d=dist(g.p,closest)
-  // A wide open leaf swings towards the bottom steps. Only grant extra
-  // reach for a deliberate look at that leaf or its doorway.
-  if(d>(open&&(opening||Number.isFinite(depth))?3.5:2.52)&&dist(g.p,f.p)>2.52)return
-  const y=f.y+1.14,eye=g.y+(g.crouch?.94:1.33)
-  const clear=p=>g.space.cast(g.p,eye,p,y,.015,f)>.988
-  const target=opening?f.p:leaf
-  if(!clear(target)&&!clear(closest))return
-  return rank(g,view,target,y,d,-.6,opening?frame:depth,opening)
+  // Test the actual rotating leaf and the two handles. Looking through
+  // the empty doorway must not select it, even when pressed against a jamb.
+  const depth=Math.min(boxDepth(view,leaf,f.y,along,w+.04,doorHeight,.122),
+    boxDepth(view,add(end,along,-.199),f.y+1.022,along,.216,.198,.336))
+  if(!Number.isFinite(depth))return
+  const [x,dy,z]=view.axis,point=add(view.p,[x,z],depth),y=view.y+dy*depth
+  const d=dist(g.p,point),rank=hit(g,view,d,depth)
+  if(!rank||d>(open?3.5:2.52))return
+  const eye=g.y+(g.crouch?.94:1.33)
+  if(g.space.cast(view.p,view.y,point,y,.008,f)<.996||g.space.cast(g.p,eye,point,y,.012,f)<.996)return
+  return rank
 }
-
-export function objectTarget(g,view,item,action,range,priority){
+export function objectTarget(g,view,item,action,range){
   const p=item.p,d=dist(g.p,p)
   if(d>range)return
   // A platform surrounds its map point. Keep departures available while
@@ -80,13 +74,19 @@ export function objectTarget(g,view,item,action,range,priority){
   }else if(action==='car'){
     const model=cars[item.model||0]
     base=y;h=model.roof;w=4.32;depth=model.halfWidth*2
+  }else if(action==='garage'){
+    base=y-1.13;h=2.1;w=.97;depth=.8
+  }else if(action==='relay'){
+    base=y-1;h=2.5;w=depth=1.18
   }else if(action==='partner'||action==='feed'){
     base=y;h=action==='partner'?1.8:1.2;w=depth=.65
+  }else if(action==='build'&&item.w){
+    base=y;h=item.h;w=item.w;depth=item.d
   }else if(item.type==='board'||item.type==='wall'){
     base=y;h=2;w=2;depth=.18
   }else if(action==='fixture'&&item.type==='seat'){
     base=item.floor??y-.5;h=1;w=.64+2*(item.span||0);depth=item.depth||.61
     if(item.front)u=normal(item.front)
   }
-  return rank(g,view,p,base+h*.5,d,priority,boxDepth(view,p,base,u,w,h,depth))
+  return hit(g,view,d,boxDepth(view,p,base,u,w,h,depth))
 }

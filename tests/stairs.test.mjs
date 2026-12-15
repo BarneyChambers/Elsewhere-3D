@@ -8,7 +8,8 @@ import {roomBatch} from '../src/interior.js'
 import {Land} from '../src/tiles.js'
 import {local,onStair,stairCamera,stairHeight,reserved,wellOpening} from '../src/stairs.js'
 import {add,dist,inShape,heading,sub,tile} from '../src/geo.js'
-import {advance} from './fixture.mjs'
+import {doorHandle} from '../src/interaction.js'
+import {advance,aimAt} from './fixture.mjs'
 import {RUN_SPEED} from '../src/pace.js'
 
 const start={seed:'Hollow-18PWFT0',town:'Wrenwall',p:[-3720890.76,8773177.25],yaw:0}
@@ -109,7 +110,10 @@ test('stopping, reversing and saving mid-flight preserve control and the correct
   assert.equal(copy.cache[dropId].water,1)
   assert.equal(bottle.story,1)
   assert(Math.abs(bottle.y-copy.y-.12)<.02)
+  const yaw=copy.camYaw
+  aimAt(copy,bottle.p,bottle.y)
   assert.equal(copy.prompt.item.id,dropId)
+  copy.camYaw=yaw
   flights(copy,s,-1,30,false)
   assert(!copy.room.level&&Math.abs(copy.y-s.y)<.004)
   assert(!copy.space.nearby(copy.p,'containers',16,copy.room).some(c=>c.id===bin.id))
@@ -135,7 +139,9 @@ test('E on the bottom step shuts the door in view without steering off the fligh
   g.interact()
   advance(g,.45)
   assert(dist(p,g.p)<.001&&g.space.open.has(door.id))
-  const yaw=g.camYaw=heading(sub(door.p,g.p))
+  const handle=doorHandle(door,1)
+  aimAt(g,handle.p,handle.y)
+  const yaw=g.camYaw
   g.updateContext()
   assert.equal(g.prompt?.item,door)
   assert.match(g.prompt.label,/^Close/)

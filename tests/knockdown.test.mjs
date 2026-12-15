@@ -9,7 +9,7 @@ import {tipMatrix} from '../src/scenery.js'
 import {RoadEffects} from '../src/road-effects.js'
 import {pressure,streetKey,updateLeaks} from '../src/loose-props.js'
 import {vicinity} from '../src/vicinity.js'
-import {flat,world,advance,input} from './fixture.mjs'
+import {flat,world,advance,input,aimAt} from './fixture.mjs'
 
 function street(key='box',x=0,y=-4){
   const p=[x,y],shape=rect(p,[1,0],.79,.71)
@@ -95,7 +95,8 @@ test('tumbling contacts turn about the centre and come to rest on a face',()=>{
 })
 test('the valve yields water, resumes with less pressure and dries up through travel or rest',()=>{
   const {g,o}=hit('hydrant')
-  g.driving=null;g.p=add(o.p,[0,1],1.56);g.camYaw=0;g.bag.empty=2;g.bag.water=0
+  g.driving=null;g.p=add(o.p,[0,1],1.56);g.bag.empty=2;g.bag.water=0
+  aimAt(g,o.p,o.y+.17)
   g.interact()
   assert.equal(g.bag.water,1)
   assert.equal(g.leaks.size,1)
