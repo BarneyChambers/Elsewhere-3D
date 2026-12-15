@@ -94,14 +94,15 @@ function instruments(g){
   const gear=v.gear===-1?'R':v.gear||'N'
   const state=!v.hp?'Disabled':!v.fuel?'Empty':v.airborne?'Air':v.handbrake?'Handbrake':v.brake?'Braking':v.slip>.51?'Sliding':v.surface||'Parked'
   const gauge=(id,name,value)=>`<span class="gauge ${value<20?'alert':''}" aria-label="${name} ${pct(value)}%">${icon(id,16)}${pct(value)}%</span>`
-  return `<div class="dash">
+  return `<div class="dash${g.cockpit&&!g.rearView?' inCab':''}">
     <strong>${Math.round(g.speed*3.6)}</strong><small>km/h</small><b>${gear}</b>
     <section><label>${esc(state)}</label><div class="tach"><i style="width:${pct((v.rpm||0)/67)}%"></i></div></section>
     <div class="dashHealth">${gauge('fuel','Fuel',v.fuel)}${gauge('craft','Condition',v.hp)}</div>
   </div>`
 }
 function helpKeys(g){
-  if(g.driving)return '<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake / reverse <kbd>S</kbd></div><div>Handbrake <kbd>Space</kbd></div><div>Look back <kbd>C</kbd></div><div>Get out <kbd>E</kbd></div>'
+  if(g.driving&&g.cockpit)return '<div>Chase camera <kbd>V</kbd></div><div>Look back <kbd>C</kbd></div><div>Get out <kbd>E</kbd></div>'
+  if(g.driving)return '<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake / reverse <kbd>S</kbd></div><div>Handbrake <kbd>Space</kbd></div><div>Driver view <kbd>V</kbd></div><div>Look back <kbd>C</kbd></div><div>Get out <kbd>E</kbd></div>'
   if(g.equip.gun)return '<div>'+(g.firstPerson?'Leave view':'First person')+' <kbd>Tap RMB</kbd></div><div>Shoulder <kbd>Hold RMB</kbd></div><div>Reload <kbd>R</kbd></div><div>Hands <kbd>X</kbd></div>'
   if(!g.equip.gun&&(g.equip.blade||g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){
     const dodge=g.focus?'Dodge <kbd>Space</kbd>':'Guard <kbd>Y</kbd>'

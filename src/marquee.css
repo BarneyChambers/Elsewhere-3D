@@ -177,4 +177,13 @@ kbd{background:#071c2ad6;color:#ffda90;border:1px solid #e7a45f99;border-radius:
 .dashHealth{display:grid;gap:3px;padding-left:9px;margin-left:5px;border-left:1px solid #cba67585}
 .dash .gauge{font:600 15px/1 Barlow;display:flex;gap:6px;align-items:center;min-width:51px}
 .dash .alert{color:#ff9163}
+#hud:has(.dash.inCab) #objective{visibility:hidden}
+@media(min-width:781px){#hotbar:has(.dash.inCab){bottom:-2vh}}
+#hud:has(.dash.inCab) #directions{transform:translateY(13vh)}
+.dash.inCab{gap:6px;padding-block:2px}
+.dash.inCab strong{font-size:25px}
+.dash.inCab b{font-size:17px;line-height:1.15}
+.dash.inCab .dashHealth{display:flex;gap:7px}
+.dash.inCab label,.dash.inCab .gauge,.dash.inCab small{font-size:13px}
+.dash.inCab .tach{display:none}
 @media(max-width:700px){.dash{padding-inline:12px 21px;gap:5px}.dash strong{font-size:29px}.dash section{width:70px}.dash label{font-size:13px}}

@@ -1,5 +1,6 @@
 import {deformFace,facialDetail,jacketMask} from './expression.js'
-import {chassisVertex,chassisDeform,enamelFinish} from './vehicle-finish.js'
+import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish} from './vehicle-finish.js'
+import {dashFragment} from './fascia.js'
 import {frostField} from './frost.js'
 import {atmosphere,dome} from './sky.js'
 // Everything up to the display pass is in a shared, art-directed colour space.
@@ -15,7 +16,7 @@ uniform float detailFade;
 uniform vec4 pools[6];
 uniform vec4 soles[12];
 uniform vec4 tyres[8],wakes[9];
-uniform vec4 beams,blastLight;
+uniform vec4 beams,blastLight,rearLamps;
 uniform vec3 beamDirection;
 uniform mat4 lightMatrix;
 uniform sampler2D shadowDepth;
@@ -318,7 +319,7 @@ void main(){
    #endif
      #ifdef COACH
        fittings=vec3(instanceMatrix[0].w,instanceMatrix[1].w,instanceMatrix[2].w);
-       if(axle.x==0.&&axle.z<0.&&fittings.z<1.5){
+       if(axle.x==0.&&axle.z<0.&&(int(fittings.z)&2)==0){
          gl_Position=vec4(3.,3.,3.,1.);return;
        }
        if(axle.z>2.){
@@ -435,6 +436,9 @@ varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
 uniform sampler2D signs;
+#ifdef CAB_DASH
+ uniform sampler2D dials,rearGlass;
+#endif
 #if defined(COACH) || defined(CABIN)
  varying float crease;
 #endif
@@ -543,6 +547,7 @@ float bulbLight(vec3 n){
  }
  return (1.-smoothstep(49.,120.,d2))*(.15+visible*.85)*(.23+.77*sat(dot(n,normalize(delta))))*6.3/(d2+2.6);
 }
+${windshieldFunctions}
 vec3 tex(int id,vec2 uv){return texture(book,vec3(uv,float(id))).rgb;}
 float lightCone(vec3 n,vec3 dv,float d){
  float k=smoothstep(.829,.968,dot(lampAxis,-dv));
@@ -958,6 +963,7 @@ void main(){
    albedo=texture(signs,uv).rgb;
  }
  else if(m==34){albedo*=tex(9,st)*1.27;}
+ ${dashFragment}
  #ifdef COACH
  if(m==47){
    vec2 cell=vec2(mod(fittings.x,8.),15.-floor(fittings.x/8.));
@@ -971,6 +977,12 @@ void main(){
  }else if(m==49){
    if(fittings.y>1.5){albedo=vec3(1.,.94,.75);emissive=1.39;}
    else spec=.39;
+ }else if(m>=68&&m<=70){
+   int bit=m==68?4:m==69?8:16;
+   if((int(fittings.z)&bit)!=0){
+     albedo=m==70?vec3(.928,.968,1.):vec3(1.,.536,.064);
+     emissive=1.426;
+   }
  }
  #endif
  #ifdef VEHICLE
@@ -1018,6 +1030,7 @@ void main(){
        albedo=mix(vec3(.144,.229,.258),vec3(.455,.401,.302),grime);
        shine=.39;spec=.73;
        opacity=.135+grazing*.49+grime*.44+edge*.095;
+       if(vehicleInfo.y>.5&&d<1.632)onGlass(albedo,emissive,opacity,shine,grime);
      #else
        albedo=mix(albedo,vec3(.087,.088,.091),smoothstep(-.029,-.018,opening));
        if(abs(vehicleInfo.z)>2.5&&vehicleInfo.z<3.5&&rest.y<rails.x&&dot(vn,ray)>0.){
@@ -1232,15 +1245,47 @@ void main(){
  col+=vec3(.162,.058,.018)*smoothstep(.44,.8,grazing)*day;
  #endif
  #endif
- if(beams.w>.5&&d<46.){
+ if(beams.w>.5&&d<99.){
    vec3 ahead=vp-beams.xyz;
    float range=dot(ahead,beamDirection);
-   if(range>.031&&range<38.){
+   float full=beams.w-1.;
+   float throwLength=44.+36.*full;
+   if(range>.031&&range<throwLength){
      float side=abs(dot(ahead.xz,vec2(-beamDirection.z,beamDirection.x)));
      vec2 spread=vec2((side-.68)/(.33+range*.41),(ahead.y-range*beamDirection.y)/(.18+range*.24));
-     float cone=1.-smoothstep(.28,1.15,dot(spread,spread));
-     float ramp=cone*smoothstep(.0,1.45,range)*(1.-smoothstep(21.,38.,range));
+     float cone=1.-smoothstep(.031,1.15,dot(spread,spread));
+     float ramp=cone*smoothstep(.0,1.45,range)*(1.-smoothstep(throwLength*.42,throwLength,range));
+     float spot=1.-smoothstep(.0,.234,dot(spread,spread));
+     ramp*=.69+.47*spot+.24*full;
+     if(ramp>.005&&quality>0&&roomLamp.w<.5){
+       vec4 p=roomMatrix*vec4(vp+n*.038,1.);
+       vec3 uv=p.xyz/max(p.w,.001)*.5+.5;
+       if(all(lessThan(abs(uv.xy-.5),vec2(.497)))){
+         float vis=0.;
+         for(int i=0;i<4;i++){
+           vec2 tap=(vec2(i&1,i>>1)-.5)*.00211;
+           float depth=textureLod(roomDepth,uv.xy+tap,0.).r;
+           vis+=smoothstep(-.00013,.00002,depth-uv.z+.000144);
+         }
+         ramp*=.096+.226*vis;
+       }
+     }
      col+=albedo*vec3(1.,.923,.715)*ramp*(.57+.46*sat(dot(n,-beamDirection)))*(.59+.75*(1.-day));
+   }
+ }
+ if(d<19.&&any(greaterThan(rearLamps,vec4(.0)))){
+   vec3 off=vp-beams.xyz;
+   float behind=-dot(off,beamDirection)-4.412;
+   if(behind>0.&&behind<7.6){
+     float z=dot(off.xz,vec2(-beamDirection.z,beamDirection.x));
+     float lateral=(abs(z)-.67)/(.47+behind*.583);
+     float vertical=(off.y+(4.412+behind)*beamDirection.y+.716)/(.625+behind*.29);
+     float fade=exp(-1.53*(lateral*lateral+vertical*vertical))*
+       smoothstep(.0,.45,behind)*(1.-smoothstep(.04,3.37+3.92*rearLamps.w,behind));
+     float amber=z<0.?rearLamps.x:rearLamps.y;
+     vec3 wash=vec3(1.,.049,.018)*rearLamps.z+vec3(1.,.396,.031)*amber*.96+
+       vec3(.689,.8,.927)*rearLamps.w;
+     col+=wash*fade*(albedo*.67+wet*.074)*(.158+.96*(1.-day));
    }
  }
  if(blastLight.w>.001){

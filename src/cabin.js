@@ -36,7 +36,19 @@ function steering(m,ranges,seat){
     m.beam(p(.03,a,-.002),p(.142,a,-.01),.007,0x969ea0,T.metal,5)
   }
   m.beam(p(0,0,-.009),p(0,0,.047),.061,0x313436,T.solid,8,.054,true)
-  m.beam(p(0,0,-.012),p(0,0,-.006),.021,0x9e9f9b,T.metal,7,.021,true)
+  m.beam(p(0,0,-.012),p(0,0,-.006),.026,0xb49769,T.metal,12,.024,true)
+  m.beam(p(0,0,-.014),p(0,0,-.012),.022,0x172b32,T.solid,12,.022,true)
+  // Enamel wind rose pressed into the horn pad. Use the same ring
+  // coordinates as the rim so the badge turns with the steering.
+  for(let i=0;i<4;i++){
+    const a=i*TAU/4
+    m.tri(p(.02,a,-.015),p(.006,a+.812,-.015),p(0,0,-.016),0xffd882,T.metal)
+    m.tri(p(.02,a,-.015),p(.006,a-.812,-.015),p(0,0,-.016),0xb86433,T.metal)
+  }
+  for(let i=0;i<5;i++){
+    const a=i*TAU/5
+    m.beam(p(.043,a,-.0115),p(.043,a,-.009),.004,0x7b807e,T.metal,5,.004,true)
+  }
   ranges.push([start,m.n,x,y,z+4])
 }
 export function cabinGeometry(m,ranges,k){
@@ -69,25 +81,17 @@ export function cabinGeometry(m,ranges,k){
   const deck=k<2?.118:.412
   box(x+.184,deck-.061,0,1.143,.064,1.36,frame,T.cloth)
   box(x-.039,deck,0,.443,y-deck-.246,1.242,frame)
-  const dash=x+.668
+  const dash=x+.767
   box(dash,sill-.337,0,.324,.259,1.275,frame)
   box(dash,sill-.091,0,.371,.068,1.319,0x393b3d,T.cloth)
-  box(dash-.162,sill-.084,z,.138,.103,.382,frame)
-  for(const s of [-1,1]){
-    const from=[dash-.233,sill-.037,z+s*.063]
-    m.beam(from,[from[0]-.007,from[1],from[2]],.041,0xb8b2a5,T.solid,12,.042,true)
-    m.beam([from[0]-.008,from[1],from[2]],[from[0]-.011,from[1]+.026,from[2]+.015*s],.004,0x8a2a22,T.solid,4)
-    box(dash-.173,sill-.191,s*.55,.018,.058,.12,0x16191a)
-  }
+  for(const s of [-1,1])box(dash-.173,sill-.191,s*.55,.018,.058,.12,0x16191a)
   box(dash-.179,sill-.198,0,.066,.105,.189,0x202427)
   box(dash-.214,sill-.163,0,.015,.034,.119,0x667c74)
   box(x+.231,y-.274,0,.674,.301,.15,0x222627,T.cloth)
   box(x+.226,y+.021,0,.179,.046,.15,fabric,T.cloth)
-  // Rear-view mirror and a sun visor tucked into the headliner.
+  // Keep the visor tucked into the headliner. The detailed cabin
+  // adds the mirror and its live surface when viewed from the seat.
   const wind=x+(k===2?.24:.18)
-  box(wind,roof-.101,0,.017,.116,.016,frame)
-  box(wind,roof-.146,0,.043,.077,.235,frame)
-  box(wind-.023,roof-.139,0,.004,.061,.221,0x89918d,T.glass)
   box(wind-.056,roof-.039,-.325,.185,.024,.347,0x565656,T.cloth)
   steering(m,ranges,hip)
 }

@@ -98,6 +98,8 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | W, S, A/D, Z in a car | Accelerate, brake into reverse, steer, creep |
 | Space in a car | Hold the handbrake to stop, or tap during a turn for a slide |
 | C, F, Q in a car | Hold to look back, toggle headlights, sound the horn |
+| V, Shift + F in a car | Switch between the driver's seat and chase view, switch high beams |
+| Comma, period, G in a car | Indicate left or right, flash the hazards |
 | K, H, P | Photo mode, toggle HUD, show performance |
 | U | Toggle noclip flight or land |
 | Esc | Back or pause |
@@ -107,6 +109,8 @@ Beds and bedrolls allow up to four hours of sleep. A seated rest lasts up to 30 
 Try [climbing a pickup](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3720931.498&y=8773088.138&z=17) or [looking down on the Briar pass](http://127.0.0.1:4173/#seed=Briar-T5MRB6&x=1356352.6&y=3167378.3&z=17&alt=1418.3&yaw=2&pitch=-23&sky=Cloudy&clock=536&level=1). The same movement checks let infected and companions clamber after you.
 
 On a dry, level test road, the sedan reaches about 155 km/h, the estate 139, the pickup 127 and the cargo van 108. Weather, road surface, damage, passengers, luggage and gradient affect handling. The instrument strip reports speed, gear, surface or traction state, engine revs, fuel and condition. Slow down before accessing the boot or getting out. A vehicle repair kit restores up to 45 points of condition and reduces dents. Damage to both cars survives a save. Tyre tracks, spray and fragments fade during play.
+
+From the driver's seat you can turn your head with the mouse or arrow keys. Release to look forward again. The four cabins have live instruments. Their mirrors share one wide rear view updated at a lower frame rate. Rain and snow drive the wipers. Headlights cast shadows on medium and high settings. The indicators cancel when you straighten up, and a hard crash starts twelve seconds of hazard lights.
 
 To report a map issue, press **M** and choose **Copy view**, or press **V** in noclip. The link carries the exact seed, camera position, direction, field of view, game time and weather. Paste it into New game to inspect the same place in Exploration. It omits survivors, altered scenery, inventory and saved progress.
 

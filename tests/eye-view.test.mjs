@@ -21,7 +21,8 @@ function fixture(player={root:new Object3D()}){
     player,eyeBlend:0,eyeView:new EyeView(),origin:[0,0],openLeaves:[],pressure:0,camDistance:3.38,
     settings:{fov:57,motion:true},cam:new PerspectiveCamera(57,16/9,.065,8200),
     props:{meshes:propGeometry},gear:{root:new Object3D()},particles:{},
-    uniforms:{lampOrigin:unit(new V()),lampAxis:unit(new V()),beams:unit(new Vector4()),rain:unit(0),snow:unit(0),lightOn:unit(0)},
+    uniforms:{lampOrigin:unit(new V()),lampAxis:unit(new V()),beams:unit(new Vector4()),
+      rearLamps:unit(new Vector4()),beamDirection:unit(new V()),rain:unit(0),snow:unit(0),lightOn:unit(0)},
     screen:{focus:unit(0),portraitLens:unit(new Vector2())}
   })
 }
@@ -164,3 +165,16 @@ for(const outfit of Object.keys(outfits)){
     }
   })
 }
+
+test('leaving the vehicle switches off both directions of dynamic light on the next frame',()=>{
+  const g=world({mode:'explore'}),view=fixture()
+  g.vehicles.demo={id:'demo',p:g.p.slice(),y:0,model:1,u:[0,-1],pitch:.092,yaw:0,gear:-1,headlights:true,highBeam:true}
+  g.driving='demo';g.cockpit=true
+  cam(view,g,1)
+  const {beams,rearLamps,beamDirection}=view.uniforms
+  assert.equal(beams.value.w,2);assert.equal(rearLamps.value.w,1)
+  assert.ok(beamDirection.value.y>0)
+  g.driving=null
+  cam(view,g,1)
+  assert.equal(beams.value.w,0);assert.equal(rearLamps.value.length(),0)
+})

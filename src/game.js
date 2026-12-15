@@ -29,7 +29,7 @@ import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDis
 
 const models=['Sedan','Estate','Cargo van','Pickup']
 const bootLimit=[28,47,86,72]
-const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints homePin trades alarm lastPlayed perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles driving doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints homePin trades alarm lastPlayed perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles driving cockpit doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false}={}){
@@ -476,11 +476,17 @@ export class Game extends Survival{
       this.horde.hear(this.p,74,2);this.sound('call');this.message('Called out')
     }
   }
-  toggleLight(){
+  toggleLight(high=false){
     if(this.driving){
       const car=this.vehicles[this.driving]
-      car.headlights=!car.headlights
-      this.message(car.headlights?'Headlights on':'Headlights off',1.45)
+      if(high){
+        car.highBeam=!car.highBeam||!car.headlights
+        car.headlights=true
+      }else{
+        car.headlights=!car.headlights
+        car.highBeam=false
+      }
+      this.message(!car.headlights?'Headlights off':car.highBeam?'High beams':'Headlights on',1.45)
     }else this.torch=this.charge>0&&!this.torch
     this.sound('light')
   }
@@ -489,7 +495,7 @@ export class Game extends Survival{
       if(roadSpeed(v)>1.48||v.airborne){this.message('Stop before getting out');return}
       const spot=this.space.safeSpot(exitPoint(v),.41,true,5)
       if(!spot){this.message('No room beside the car');return}
-      resetCar(v);v.headlights=false;v.parked=true;this.velocity=[0,0]
+      resetCar(v);v.headlights=v.highBeam=false;v.parked=true;this.velocity=[0,0]
       this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot)
       this.board=boarding(this,v,true)
     }else{

@@ -1,3 +1,4 @@
+import {indicate} from './vehicle-electrics.js'
 import {remoteSignal,retune} from './relay.js'
 import {showPackStage} from './pack-stage.js'
 import {handKey,switchGun} from './field-kit.js'
@@ -695,11 +696,19 @@ class App{
           g.evade(key);delete this.input.taps[key]
         }else this.input.taps[key]=now
       }
-      if(key==='KeyV'&&!g.driving)g.shoulder*=-1
-      if(key==='KeyF'||key==='Digit5')g.toggleLight()
+      if(key==='KeyV'){
+        if(g.driving){
+          g.cockpit=!g.cockpit
+          g.camYaw=g.yaw;g.pitch=.147
+        }else g.shoulder*=-1
+      }
+      if(key==='KeyF'||key==='Digit5')g.toggleLight(key==='KeyF'&&e.shiftKey)
       if(key==='KeyQ')g.signal()
       if(key==='KeyO')g.boot()
-      if(key==='KeyG'){
+      if(g.driving&&['Comma','Period','KeyG'].includes(key)){
+        const v=g.vehicles[g.driving]
+        indicate(v,key==='KeyG'?2:key==='Comma'?-1:1,g.time)
+      }else if(key==='KeyG'){
         if(e.shiftKey)g.use('lure')
         else g.effects.throw(g)
       }

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {lampBits} from './vehicle-electrics.js'
 import {cabinGeometry} from './cabin.js'
 import {geometry} from './actors.js'
 import {T,Batch} from './mesh.js'
@@ -43,9 +44,11 @@ function rear(m,fit,k){
   for(const s of [-1,1]){
     box(x+.052,s*z,h-l/2-.02,w+.041,l+.04,.137,rubber)
     box(x-.015,s*z,h-l/2,w,l,.024,0x7f160e,T.tail)
-    box(x-.03,s*z,h-l/2+.008,w-.023,l*.25,.01,0xd37b26)
+    box(x-.03,s*(z+w*.115),h-l/2+.008,w*.62,l*.25,.01,0xd37b26,s===-1?68:69)
+    box(x-.03,s*(z-w*.336),h-l/2+.008,w*.239,l*.25,.01,0x9d9e92,70)
     box(x-.037,s*z,h-l/2+l*.33,w,.011,.007,0x322f29)
     box(nose-.034,s*at,y-.081,k===3?.17:.274,.156,.141,rubber)
+    box(nose+.039,s*(at+(k===3?.091:.136)),y-.04,.036,.079,.022,0xba5f1c,s===-1?68:69)
     box(nose+.039,s*at,y-.062,k===3?.139:.23,.117,.019,0xc8c9af,T.headlamp)
   }
   for(const [v,y,z0,u] of [[xp,hp,-1,across],[2.23,.453,1,front]]){
@@ -148,7 +151,7 @@ export class Coachwork{
     if(mesh.count>=24)return
     const a=matrix.elements
     a[3]=hash(v.id)%128
-    if(Object.keys(g.cache['boot/'+v.id]||{}).length)a[11]+=2
+    a[11]=lampBits(v,g.time,v.id===g.driving,Object.keys(g.cache['boot/'+v.id]||{}).length)
     if(v.id===g.driving)springPose(mesh.material,v,vehicleFit[k])
     setDamage(mesh,mesh.count,v)
     mesh.setMatrixAt(mesh.count++,matrix)

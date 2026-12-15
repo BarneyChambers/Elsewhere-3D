@@ -20,6 +20,8 @@ const effects={
   windowKnock:['knock',.451,6,.079,1,.065],shatter:['glass',.598,8,.123,1,.047],
   boardKnock:['panel',.463,6,.109,1,.063],doorBreak:['breach',.698,9,.243,1,.064],
   suspension:['jolt',.512,6,.176,1,.103],scrape:['scrape',.48,6,.293,1,.117],
+  relayOn:['switch',.095,3,.19,1.135,.023],relayOff:['switch',.081,3,.19,.798,.025],
+  squeegee:['cloth',.131,2,.306,.623,.041],
   shift:['shift',.299,5,.11,1,.036],
   crash:['crash',.688,8,.284,.877,.046],runover:['body',.806,7,.099,1,.108],
   courier:['courier',.71,8,.11,1,.031],warden:['warden',.797,8,.159,1,.026],

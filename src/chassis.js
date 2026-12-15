@@ -2,6 +2,7 @@ import {add,normal,clamp,facing,dist,decay,turn,mix} from './geo.js'
 import {vehicleFit} from './vehicle-surface.js'
 import {moveCar} from './car-impact.js'
 import {roadSamples} from './road-grip.js'
+import {electrics} from './vehicle-electrics.js'
 import {weight} from './items.js'
 
 // Tuning is in metres, seconds, radians and kg. A light saloon is quick to
@@ -187,6 +188,7 @@ function suspensionStep(g,v,tune,fit,road,kg,cargo,dt){
 // accumulator, random forces or third-party physics scene to serialise.
 export function driveStep(g,input,dt){
   const v=g.vehicles[g.driving],tune=cars[v.model%4],fit=vehicleFit[v.model%4]
+  const forwardYaw=v.yaw
   const controls={gas:+!!input.w-+!!input.s,steer:+!!input.d-+!!input.a,lock:!!input.jump,slow:!!input.slow}
   const cargo=weight(g.cache['boot/'+v.id]||{})
   const kg=tune.kg+g.load+cargo+(g.partner?.ride?74:0)
@@ -198,14 +200,20 @@ export function driveStep(g,input,dt){
     road=roadSamples(g,v,fit)
     suspensionStep(g,v,tune,fit,road,kg,cargo,step)
   }
+  electrics(g,v,dt)
   v.surface=road.surface;v.grip=road.grip;v.rough=road.rough
   g.p=v.p.slice();g.y=v.y;g.yaw=v.yaw
-  g.stats.driven+=metres
+  g.stats.driven+=metres;v.metres=(v.metres||0)+metres
   g.train('drive',.23*metres)
   g.speed=roadSpeed(v)
   g.velocity=[v.u[0]*v.v-v.u[1]*v.lateral,v.u[1]*v.v+v.u[0]*v.lateral]
   g.volume=v.hp&&v.fuel?42+Math.min(60,g.speed*1.69)+v.slip*16:Math.min(74,g.speed*2)
-  if(!input.looking){
+  if(g.cockpit){
+    const yaw=clamp(turn(forwardYaw,g.camYaw),-1.65,1.65)
+    const hold=input.looking?1:Math.exp(-7.74*dt)
+    g.camYaw=v.yaw+hold*yaw
+    g.pitch=.147+hold*(clamp(g.pitch,-.42,.873)-.147)
+  }else if(!input.looking){
     const lead=clamp(Math.atan2(v.lateral,Math.max(4,Math.abs(v.v))),-.645,.645)
     const to=v.yaw+lead*.49+v.spin*.094
     g.camYaw+=turn(g.camYaw,to)*(1-Math.exp(-(3.19+Math.min(2.44,g.speed*.089))*dt))

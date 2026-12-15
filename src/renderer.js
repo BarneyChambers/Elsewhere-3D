@@ -14,8 +14,10 @@ import {Crowd} from './crowd.js'
 import {loadTextures,noiseTexture,makeLabels} from './textures.js'
 import {GRID,SIZE,HALF,TAU,tile,at,add,sub,unit,dist,dist2,clamp,facing,heading,right,turn,random,hash,lerp,mix,decay,dir,normal,segDist2} from './geo.js'
 import {Meadow,patchBounds} from './meadow.js'
+import {Cockpit,atWheel,driverEye} from './cockpit.js'
+import {lampPower} from './vehicle-electrics.js'
 import {Fleet} from './vehicles.js'
-import {roofCamera} from './vehicle-surface.js'
+import {roofCamera,vehicleFit} from './vehicle-surface.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
 import {openAmount} from './interaction.js'
@@ -119,6 +121,8 @@ export class View {
     this.roomLight=new THREE.PerspectiveCamera(151,1,.145,22)
     this.roomLight.rotation.x=-Math.PI/2
     this.roomLight.layers.set(1)
+    this.beamCam=new THREE.PerspectiveCamera(57,2.14,.17,89)
+    this.beamCam.layers.set(1)
     this.roomDepth=target(768,768,true)
     this.openLeaves=[]
     this.frame=target(4,4,true)
@@ -130,7 +134,7 @@ export class View {
       sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
       roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.roomDepth.depthTexture),
       lightMatrix:U(new M4()),shadowDepth:U(this.depth.depthTexture),shadowStep:U(new V2(1/2048,1/2048)),
-      beams:U(new V4()),beamDirection:U(new V3()),blastLight:U(new V4()),
+      rearLamps:U(new V4()),beams:U(new V4()),beamDirection:U(new V3()),blastLight:U(new V4()),
       lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),quality:U(1),inPack:U(0),signs:U(null),drawLimit:U(230),
       inWater:U(0),actorDepth:U(this.bodyPass.depthTexture),actorColor:U(this.bodyPass.texture),reveal:U(new V3()),
       mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),
@@ -169,6 +173,7 @@ export class View {
     this.gear=new Gear()
     this.scenery=new Scenery()
     this.props=new FieldProps(this)
+    this.cockpit=new Cockpit()
     this.eyeView=new EyeView()
     this.eyeBlend=0
     this.impact=new Impact(this)
@@ -618,6 +623,10 @@ export class View {
       const pan=narrow?0:Math.atan(Math.min(.45,cam.aspect*.27)*Math.tan(cam.fov*.008727))
       cam.rotation.set(narrow?-.392:-.116,-heading(sub(a.p,nearby))-pan,0,'YXZ')
     }
+    if(atWheel(g)){
+      driverEye(cam,g,this,kick)
+      loc[0]=cam.position.x+this.origin[0];loc[1]=cam.position.z+this.origin[1]
+    }
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
     this.player.root.visible=!g.talking&&!g.photo?.hide&&this.camDistance*(1-front)>(g.equip.gun&&g.focus?.632:.8)
     if(!g.talking&&!g.photo&&this.friend?.root.visible&&!g.partner?.ride){
@@ -631,10 +640,15 @@ export class View {
     this.uniforms.lightOn.value=g.torch&&!g.driving&&!g.photo?.hide?1:0
     const vehicle=g.vehicles[g.driving],beams=this.uniforms.beams.value
     beams.w=0
-    if(vehicle?.headlights){
-      beams.set(vehicle.p[0]-this.origin[0]+2.07*vehicle.u[0],vehicle.y+(vehicle.ride||0)+.715+2.07*vehicle.pitch,
-        vehicle.p[1]-this.origin[1]+2.07*vehicle.u[1],1)
-      this.uniforms.beamDirection.value.set(vehicle.u[0],vehicle.pitch-.047,vehicle.u[1]).normalize()
+    const rear=this.uniforms.rearLamps.value
+    rear.set(0,0,0,0)
+    if(vehicle){
+      lampPower(vehicle,g.time,rear)
+      const [nose,y]=vehicleFit[vehicle.model%4].nose
+      const reach=nose+.135
+      beams.set(vehicle.p[0]-this.origin[0]+reach*vehicle.u[0],vehicle.y+(vehicle.ride||0)+y+reach*vehicle.pitch,
+        vehicle.p[1]-this.origin[1]+reach*vehicle.u[1],vehicle.headlights?(vehicle.highBeam?2:1):0)
+      this.uniforms.beamDirection.value.set(vehicle.u[0],Math.tan(vehicle.pitch)-(vehicle.highBeam?.018:.057),vehicle.u[1]).normalize()
     }
     this.particles.visible=!room||this.uniforms.rain.value-this.uniforms.snow.value>.033
   }
@@ -656,6 +670,7 @@ export class View {
     this.sync(g,dt)
     this.camera(g,dt)
     this.eyeView.sync(this,g,dt)
+    this.cockpit.sync(this,g)
     this.gear.sync(this,g)
     this.props.update(this,g)
     this.plumes.update(this,g)
@@ -691,6 +706,18 @@ export class View {
         this.scene.overrideMaterial=null
       }
     }
+    // No cabin and interior light cast at the same time. Reuse the
+    // local shadow map for headlamps without adding a depth target.
+    if(q>0&&u.beams.value.w>0&&!u.roomLamp.value.w){
+      const l=this.beamCam,b=u.beams.value
+      l.position.set(b.x,b.y,b.z)
+      l.lookAt(l.position.clone().add(u.beamDirection.value))
+      l.updateMatrixWorld()
+      u.roomMatrix.value.multiplyMatrices(l.projectionMatrix,l.matrixWorldInverse)
+      this.scene.overrideMaterial=this.depthMat
+      gl.setRenderTarget(this.roomDepth);gl.render(this.scene,l)
+      this.scene.overrideMaterial=null
+    }
     u.reveal.value.z=u.inWater.value=0
     if(q===2&&!g.room&&!g.flight&&(g.photo||this.count%2===1)){
       const c=this.refCam
@@ -702,6 +729,7 @@ export class View {
     }
     u.mirrorOn.value=q===2&&!g.room&&!g.flight?1:0
     this.eyeView.hideBody(this)
+    this.cockpit.sit(this,g)
     // Reuse the same reduced-resolution silhouette and depth for crowd
     // visibility and refraction at the waterline. Opaque terrain never
     // reveals the hero. Photo mode retains only the water refraction.

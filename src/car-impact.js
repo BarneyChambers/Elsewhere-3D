@@ -1,3 +1,4 @@
+import {indicate} from './vehicle-electrics.js'
 import {add,sub,dot,normal,clamp,dist2,facing} from './geo.js'
 
 // Capsule walls against an oriented footprint. Test the car axes and the
@@ -60,6 +61,7 @@ function impact(g,v,c,speed,sliding,attenuation){
   g.carImpact={id:v.id,time:g.time,speed,p,y:v.y+.59,out,x:c.x,z:c.z,intensity}
   g.sound('crash',p,.28+.72*intensity)
   g.horde.hear(p,51+73*intensity,1.86)
+  if(loss>9.8)indicate(v,2,g.time,true)
   g.damageCar(loss)
   if(v.hp<=0)g.message('Vehicle disabled · use a repair kit',4.1)
   else if(speed>11)g.message('Crash · '+Math.ceil(v.hp)+'% condition',2)
@@ -120,6 +122,8 @@ export function moveCar(g,v,u,p,tune){
 export function resetCar(v){
   v.v=v.lateral=v.spin=v.steer=v.slip=v.skid=v.load=v.gear=v.rpm=0
   v.pitchRate=v.rollRate=v.accel=v.corner=v.heaveSpeed=v.heave=v.wheelAngle=v.shift=v.thump=0
+  if(v.signal!==2)v.signal=0
+  v.sweep=0
   v.brake=v.handbrake=v.airborne=false
   v.u=facing(v.yaw)
   delete v.frontLoad;delete v.sideLoad;delete v.lastGround
