@@ -152,7 +152,7 @@ export class FieldMap{
       this.pending=false
       if(this.app.map!==this||this.app.panelId!=='map')return
       this.rect=box;this.extent=features;this.draw()
-    }).catch(e=>{this.pending=false;if($('routestatus'))update('routestatus',esc(e.message))})
+    }).catch(e=>{this.pending=false;if(this.app.map===this&&$('routestatus'))update('routestatus',esc(e.message))})
   }
   // A worker extent is immutable until the next request finishes. Build the
   // ordered drawing lists once and keep live game markers separate.

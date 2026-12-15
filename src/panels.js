@@ -10,7 +10,7 @@ import {bindBench} from './workshop.js'
 import {garagePanel} from './garage-panel.js'
 import {showGarageStage} from './garage-stage.js'
 import {counterPanel} from './trade-panel.js'
-import {remoteSignal} from './relay.js'
+import {relayNote,remoteSignal} from './relay.js'
 import {inventory} from './inventory.js'
 import {appraise,priceContext,itemMass} from './appraisal.js'
 import {stamp} from './inventory-art.js'
@@ -25,9 +25,10 @@ import {canTravel,landingName} from './transit.js'
 import {FieldMap} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {outfits} from './survivor.js'
+import {MAX_INFECTED} from './horde.js'
 export const modes={
   survival:['Survival','Scavenge a random settlement. Restore the radio relay and build a home.','camp'],
-  horde:['Horde','Start with up to 250 infected in pursuit. See how long you can last.','skull'],
+  horde:['Horde','Face up to '+MAX_INFECTED+' infected. If the horde can’t reach you, you’ll start on a dry street.','skull'],
   explore:['Exploration','Walk or drive through a generated world without infected or lethal needs.','compass']
 }
 const hr='<hr class="rule">'
@@ -89,7 +90,7 @@ function journal(app,g){
   else html=Object.entries({Infected:g.stats.kills,Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,'Exchanges':g.stats.traded||0,'Different recipes made':Object.keys(g.prepared||{}).length,'Parcels found':g.finds.filter(n=>n.found).length,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+esc(b)+'</span>')).join('')
   const remote=remoteSignal(g)
   const note=remote?(remote.p?'Your current signal is '+readableDistance(dist(g.p,remote.p))+' away. ':'')+
-    (remote.retune?'A local signal replaces the old destination. You keep your supplies.':'The relay is already online. Open the atlas to return to it.'):obj.hint
+    (remote.retune?'A local signal replaces the old destination. You keep your pack. Searched supplies and mast spares stay behind.':'The relay is already online. Open the atlas to return to it.'):relayNote(g)||obj.hint
   return tabs+html+hr+
     `<h3>${esc(obj.title)}</h3><p>${esc(note)}</p>`+
     actions(remote?.p?button('findRelay','Locate signal','map'):button('map','Map','map'),
@@ -181,15 +182,43 @@ export function panel(app){
       title='Postcards';tag='Elsewhere travel bureau';size='wide trips'
       body=galleryHTML(app.data,GAME_FILES.trips)
       break
+    case 'runCopy':{
+      const {saved,locked,seed,problem}=app.data
+      title=app.data.changed?'Map version changed':app.data.degraded?'Check saved progress':locked?'Survivor in use':saved?'Import survivor':'Open world'
+      tag=seed
+      const note=app.data.changed?'Roads and buildings may have moved. Play a separate copy on this map or cancel and use the original game version.':
+        app.data.degraded?'One save location is unavailable. This copy may be older. Retry later or open it separately to protect the original.':locked?'This tab could not get exclusive access. Continue in the original tab or play a separate copy here.':
+        problem?problem+' You can still explore the map with a new character.':
+        saved?'Open a separate copy of this survivor or explore the map with a new character. Existing saves stay intact.':
+        'This file contains a world without a survivor. Start a new Exploration run at the saved location.'
+      body=(saved?'<h3>'+esc(saved.town)+' · Day '+(1+Math.floor(saved.clock/1440))+'</h3>':'')+
+        '<p>'+esc(note)+'</p>'+actions(button('close','Cancel','back'),locked?'':button('worldOnly','Explore world only','globe',saved?'':'primary'),
+          saved?button('copyRun','Open as a copy','play','primary'):'')
+      break
+    }
+    case 'importFailed':
+      title='Could not open save'
+      body='<p role="alert">'+esc(app.data)+'</p>'+actions(close,button('import','Choose another file','import','primary'))
+      break
+    case 'saving':
+      title='Saving…'
+      body='<p role="status">Waiting for local storage to confirm your progress.</p>'
+      break
+    case 'saveFailed':
+      title='Progress not saved'
+      body='<p role="alert">'+esc(app.saveProblem||'Local storage is full or unavailable.')+' Export a copy before leaving or retry the save.</p>'+
+        '<p class="note" role="status" id="saveStatus"></p>'+
+        actions(button('resume','Resume','play'),button('quit','Leave without saving','back'),button('home','Retry save','save'),button('export','Export save','load','primary'))
+      break
     case 'saves':{
       title='Saved games';tag='Local survivors';size='medium'
       const entries=app.data.map((e,k)=>{
         const trip=postcards.find(c=>c.id===e.postcard)
-        const d=new Date(e.at).toLocaleDateString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
+        const d=!e.at?'Legacy save':new Date(e.at).toLocaleDateString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
         return '<div class="save-row"><button class="choice" data-do="loadRun:'+k+'">'+icon(modes[e.mode]?.[2]||'camp',27)+
           '<div><strong>'+(trip?esc(trip.title)+' · ':'')+esc(e.town)+' · '+esc(modes[e.mode]?.[0])+'</strong><small>'+esc(outfits[e.outfit]||'Hiker')+' · Day '+(1+Math.floor(e.clock/1440))+
-          ' · '+Math.round(e.health)+' HP · '+e.kills+' down</small><small>'+esc(e.seed)+' / '+esc(d)+'</small></div></button>'+
-          square('archive:'+k,'load','Export '+e.town+' save')+'</div>'
+          ' · '+Math.round(e.health)+' HP · '+esc(e.kills)+' down</small><small>'+esc(e.seed)+' / '+esc(d)+'</small></div></button>'+
+          square('archive:'+k,'load','Export '+esc(e.town)+' save')+'</div>'
       }).join('')
       body='<p class="note">Select a survivor to continue, or download a copy. Survival and Horde runs end on death.</p>'+hr+
         '<div class="list">'+(entries||'<p>No survivors yet.</p>')+'</div>'+actions(close,button('import','Load file','import','primary'))
@@ -208,7 +237,7 @@ export function panel(app){
       break
     case 'pause':
       title='Paused'
-      body=`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','','<kbd>U</kbd>'))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+button('export','Export save','load')+button('home','Save and quit','back')}</div>`
+      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','','<kbd>U</kbd>'))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+button('export','Export save','load')+button('home','Save and quit','back')}</div>`
       break
     case 'settings':
       title='Settings';body=settingsContent(settings)+actions(button('defaults','Reset','settings'),!g?button('bench','Horde test','skull'):'',button('close','Done','check','primary'));break
@@ -346,7 +375,7 @@ export function panel(app){
         `<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(g.seed)}</p>`+
         actions(button('quit','Main menu','back'),button('retry','New survivor','arrow','primary'));break
     case 'results':{
-      title='Horde test';tag='250 infected  /  20 seconds';const r=app.result
+      title='Horde test';tag=g.round.size+' infected  /  20 seconds';const r=app.result
       body=`<div class="split"><h3>${r.mean} FPS average</h3><h3>${r.low} FPS 1% low</h3></div>${hr}${Object.entries(r.details).map(([k,v])=>row(k,'<b>'+esc(v)+'</b>')).join('')}`+
         actions(button('quit','Main menu','back'),button('bench','Run again','arrow','primary'));break
     }
@@ -362,7 +391,7 @@ export function panel(app){
   const scroll=[...panel.querySelectorAll('.list')].map(o=>o.scrollTop)
   panel.innerHTML=`<div class="sheet ${size}" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <header><div><div class="eyebrow${id==='map'?' mapSeed':''}">${esc(tag)}</div><h2 id="panelTitle">${esc(title)}</h2></div>
-    ${['results','death','error'].includes(id)?'':square('close','x','Close')}</header>${body}</div>`
+    ${['results','death','error','saving'].includes(id)?'':square('close','x','Close')}</header>${body}</div>`
   if(keepFocus){
     const key=focus?.dataset?.do
     const next=key?panel.querySelector('[data-do="'+key+'"]'):focus?.id&&$(focus.id)

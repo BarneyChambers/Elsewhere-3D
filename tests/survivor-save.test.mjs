@@ -1,0 +1,130 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {World} from '../Elsewhere/src/world.js'
+import {readWorldSave,saveWorld} from '../Elsewhere/src/saves.js'
+import {Game} from '../src/game.js'
+import {postcards,tripState} from '../src/postcards.js'
+import {validateSurvivor} from '../src/survivor-save.js'
+import {world,advance} from './fixture.mjs'
+
+const trips=Object.fromEntries(postcards.map(({id})=>[id,{
+  start:JSON.parse(readFileSync(new URL('../assets/postcards/'+id+'.json',import.meta.url),'utf8'))
+}]))
+const start=(mode='survival')=>{
+  const g=world({mode,nonce:47})
+  g.readyAtSpawn()
+  advance(g,.3)
+  return structuredClone(g.snapshot())
+}
+async function roundTrip(s){
+  const original=structuredClone(s)
+  assert.equal(validateSurvivor(s),s)
+  assert.deepEqual(s,original)
+  const data=await saveWorld(new World(s.seed),{progress:s,camera:{x:s.p[0],y:s.p[1],z:17}})
+  const {progress,seed}=await readWorldSave(data)
+  assert.equal(validateSurvivor(progress,seed),progress)
+  return progress
+}
+function reject(source,change,reason){
+  const clone=structuredClone(source)
+  change(clone)
+  const before=structuredClone(clone)
+  assert.throws(()=>validateSurvivor(clone),reason)
+  assert.deepEqual(clone,before)
+}
+
+test('every postcard in both modes survives native export, validation and restoration',async()=>{
+  for(const {id} of postcards)for(const survival of [false,true]){
+    const saved=await roundTrip(tripState(trips,id,survival,47))
+    const game=new Game(saved,{saved})
+    assert.equal(game.postcard,id)
+    assert.equal(game.mode,survival?'survival':'explore')
+    validateSurvivor(game.snapshot())
+  }
+})
+test('local, dated and copied survivors retain their identities and active actors',async()=>{
+  for(const mode of ['survival','explore','horde']){
+    const s=start(mode)
+    validateSurvivor(s)
+    s.slot=crypto.randomUUID()
+    s.savedAt=Date.now()
+    const saved=await roundTrip(s)
+    const g=world({saved})
+    g.readyAtSpawn(true)
+    advance(g,.1)
+    assert.equal(g.slot,s.slot)
+    assert.equal(g.mode,mode)
+    assert.equal(g.horde.count,s.enemies.filter(z=>z.hp>0).length)
+    assert(g.time>s.time)
+  }
+})
+test('legacy equipment and optional additions are left for the existing migration',async()=>{
+  const s=start()
+  for(const k of ['loaded','kitRevision','round','shopVisits','deck','caravans','weatherMotion','livestock','centre'])delete s[k]
+  s.mission={phase:4,tower:[5,5],y:0}
+  s.floor={id:'stairs',above:1.47}
+  s.testKit=false
+  s.bag={pulse:1,spark:5}
+  s.equip={pulse:'pulse'}
+  s.cache.cupboard={pulse:1,spark:34}
+  const saved=await roundTrip(s)
+  assert.equal(saved.bag.pulse,1)
+  const g=world({saved})
+  assert.deepEqual(g.bag,{warden:1,ammo:5})
+  assert.deepEqual(g.cache.cupboard,{warden:1,ammo:34})
+  assert.equal(g.equip.gun,'warden')
+})
+test('unsupported versions, altered identity, invalid positions and broken local objects fail early',()=>{
+  const s=start()
+  assert.throws(()=>validateSurvivor(null),/save file/i)
+  assert.throws(()=>validateSurvivor(s,'Different'),/seed/i)
+  reject(s,x=>{x.format='elsewhere3d/99'},/unsupported survivor format/i)
+  reject(s,x=>{x.mode='invalid'},/mode/)
+  reject(s,x=>{x.outfit='constructor'},/outfit/)
+  reject(s,x=>{x.slot='not a slot'},/save slot/)
+  reject(s,x=>{x.savedAt=-1},/save date/)
+  reject(s,x=>{x.health=101},/health/)
+  reject(s,x=>{x.nonce=1.5},/identity/)
+  for(const p of [[],[0],[1,2,3],[null,1],[0,'1'],[2**39+1,0]]){
+    reject(s,x=>{x.p=p},/position/)
+  }
+  reject(s,x=>{x.route=[[0,0],[1]]},/route/)
+  reject(s,x=>{x.centre=[]},/position/)
+  reject(s,x=>{x.mission.phase=2;delete x.mission.timer},/relay/)
+  reject(s,x=>{x.mission.tower=[1,2,3]},/relay/)
+  reject(s,x=>{x.mission.spares={cell:2}},/relay/)
+  reject(s,x=>{x.weatherFlow=[1]},/weather/)
+  reject(s,x=>{x.record=x},/saved values/)
+  reject(s,x=>{x.cache=JSON.parse('{"__proto__":{}}')},/record names/)
+  reject(s,x=>{x.p[1]=Infinity},/saved values/)
+})
+test('a valid world checksum does not validate malformed inner inventory or references',async()=>{
+  const s=start()
+  const data=await saveWorld(new World(s.seed),{progress:{...s,bag:{water:-4}}})
+  const {progress,seed}=await readWorldSave(data)
+  assert.throws(()=>validateSurvivor(progress,seed),/backpack inventory/)
+  for(const bad of [null,[],{unknown:1},{water:0},{water:1.5},{water:'2'},{water:Number.MAX_SAFE_INTEGER}]){
+    reject(s,x=>{x.bag=bad},/backpack/)
+  }
+  reject(s,x=>{x.cache.lockbox={water:-1}},/stored inventory/)
+  reject(s,x=>{x.equip.feet='beans'},/equipped/)
+  reject(s,x=>{x.equip.feet='boots'},/equipped/)
+  reject(s,x=>{x.loaded.warden=999},/equipment slots/)
+  reject(s,x=>{x.structures=[{id:'wall',type:'wall',p:[0,0],u:[1,0],y:0,w:1,d:1,h:-1}]},/camp dimensions/)
+  reject(s,x=>{x.drops=[null]},/dropped supplies/)
+  reject(s,x=>{x.driving='missing'},/driven vehicle/)
+  reject(s,x=>{x.pilot='missing'},/piloted aircraft/)
+  reject(s,x=>{x.flight={origin:[0],y:3,clock:0,scale:1}},/noclip/)
+  const camp=tripState(trips,'camp',false,15)
+  reject(camp,x=>{x.caravans={}},/caravan/)
+  reject(camp,x=>{x.vehicles={}},/tow vehicle/)
+  reject(camp,x=>{Object.values(x.vehicles)[0].u=[1]},/vehicle position/)
+  reject(camp,x=>{Object.values(x.vehicles)[0].flats=[0,0,0]},/wheels/)
+  reject(camp,x=>{x.partner.ride='missing'},/companion vehicle/)
+  reject(camp,x=>{x.partner.home.p=[]},/companion/)
+  const h=start('horde')
+  reject(h,x=>{x.enemies[0].p=[9]},/infected/)
+  reject(h,x=>{x.enemies[0].id=x.enemies[1].id},/infected/)
+  reject(h,x=>{x.round.cleared=true},/Horde count/)
+})

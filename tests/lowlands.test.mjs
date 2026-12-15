@@ -11,6 +11,7 @@ import {chooseSpawn} from '../src/spawn.js'
 import {waterbusLine,waterbusPose,waterbusSchedule,waterbusHull} from '../src/waterbus.js'
 import {trainPosition} from '../src/monorail.js'
 import {startTrainTrip,advanceTrainTrip,leaveTrainTrip} from '../src/train-trip.js'
+import {validateSurvivor} from '../src/survivor-save.js'
 import {departures,arrival,finishTrip} from '../src/transit.js'
 import {basis,centroid,tile,dist,lerp,add,normal,dot,sub} from '../src/geo.js'
 
@@ -175,12 +176,12 @@ test('an onboard journey can wrap at West Gate, preserve the checkpoint and appl
   assert.ok(arrived)
   assert.ok(seen.has(s.stops[0].stop.id))
   close(dist(g.p,s.stops[1].berth),0)
-  assert.deepEqual(g.snapshot().p,from)
+  assert.deepEqual(validateSurvivor(g.snapshot(),g.seed).p,from)
   g.space.get=()=>undefined
   assert.equal(leaveTrainTrip(g),ticket)
   assert.deepEqual(g.p,from)
   assert.equal(g.y,boardingY)
-  finishTrip(g,ticket)
+  assert.equal(finishTrip(g,ticket),true)
   assert.equal(g.stats.transit,ticket.metres)
   assert.equal(g.stats.journeys,1)
 })

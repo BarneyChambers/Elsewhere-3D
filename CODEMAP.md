@@ -50,6 +50,9 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Run the title screen | [shell.html](src/shell.html) → [files](src/files.js) → [main](src/main.js) → [game-pointer](src/game-pointer.js) → [panels](src/panels.js) | [game-pointer](tests/game-pointer.test.mjs) · [gameplay](tests/gameplay.test.mjs) |
 | Start from a Postcard | [field-guide](tools/field-guide.mjs) → [postcards](src/postcards.js) → [main](src/main.js) → [game](src/game.js) → [spawn](src/spawn.js) | [field-guide](tests/field-guide.test.mjs) · [postcards](tests/postcards.test.mjs) |
 | Save and return | [game](src/game.js) → [saves](src/saves.js) → [worker](src/worker.js) → [Atlas · saves](https://github.com/BarneyChambers/Elsewhere/blob/main/src/saves.js) → [Atlas · revision](https://github.com/BarneyChambers/Elsewhere/blob/main/src/revision.js) | [gameplay](tests/gameplay.test.mjs) · [relocation](tests/relocation.test.mjs) · [Atlas · saves](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/saves.test.js) |
+| Protect and resume a survivor | [main](src/main.js) → [run-session](src/run-session.js) → [survivor-save](src/survivor-save.js) → [saves](src/saves.js) → [game](src/game.js) | [run-session](tests/run-session.test.mjs) · [survivor-save](tests/survivor-save.test.mjs) |
+| Recover a stalled worker | [files](src/files.js) → [main](src/main.js) → [worker](src/worker.js) | [worker-deadline](tests/worker-deadline.test.mjs) |
+| Advance time in transit | [train-trip](src/train-trip.js) → [transit](src/transit.js) → [game](src/game.js) → [survival](src/survival.js) → [climate](src/climate.js) | [time-skips](tests/time-skips.test.mjs) · [transit](tests/transit.test.mjs) |
 | Check the atlas inside the game | [Atlas · viewer](https://github.com/BarneyChambers/Elsewhere/blob/main/app/viewer.js) → [build](tools/build.mjs) → [atlas-bridge](src/atlas-bridge.js) → [map](src/map.js) → [inspection](src/inspection.js) | [field-map](tests/field-map.test.mjs) · [world](tests/world.test.mjs) |
 | Walk on a raised surface | [Atlas · grade](https://github.com/BarneyChambers/Elsewhere/blob/main/src/grade.js) → [ground](src/ground.js) → [roadbed](src/roadbed.js) → [levels](src/levels.js) → [space](src/space.js) → [traversal](src/traversal.js) | [ground-surface](tests/ground-surface.test.mjs) · [stairs](tests/stairs.test.mjs) |
 | Enter a hillside house | [Atlas · hillside-home](https://github.com/BarneyChambers/Elsewhere/blob/main/src/hillside-home.js) → [hillside](src/hillside.js) → [floor-space](src/floor-space.js) → [treads](src/treads.js) → [space](src/space.js) | [Atlas · elevation](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/elevation.test.js) · [hillside](tests/hillside.test.mjs) |
@@ -87,10 +90,11 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 ### Application and saves
 
-Unpack the inline payloads, restore a slot or choose a starting location. Run the simulation and bind the game window to user input, the clock and persistence.
+Unpack the inline payloads, claim a save slot or start a separate copy. Validate survivor files and bind the simulation to input, the clock and persistence.
 
 - **Source** [shell.html](src/shell.html) · [main](src/main.js) · [files](src/files.js) · [game](src/game.js) · [game-pointer](src/game-pointer.js) · [saves](src/saves.js) · [location](src/location.js) · [spawn](src/spawn.js)
-- **Tests** [gameplay](tests/gameplay.test.mjs) · [game-pointer](tests/game-pointer.test.mjs) · [relocation](tests/relocation.test.mjs) · [sleep](tests/sleep.test.mjs) · [world](tests/world.test.mjs)
+- **Source** [run-session](src/run-session.js) · [survivor-save](src/survivor-save.js)
+- **Tests** [gameplay](tests/gameplay.test.mjs) · [game-pointer](tests/game-pointer.test.mjs) · [relocation](tests/relocation.test.mjs) · [sleep](tests/sleep.test.mjs) · [world](tests/world.test.mjs) · [run-session](tests/run-session.test.mjs) · [survivor-save](tests/survivor-save.test.mjs)
 
 ### Atlas and navigation
 
@@ -104,7 +108,7 @@ Open the pinned viewer inside the game. Inspect a named feature, set a waypoint 
 Request sectors in travel order. Generate the visible streets, pack collision shapes for transfer and integrate them into the loaded world. Use east and south metres until converting to scene coordinates.
 
 - **Source** [geo](src/geo.js) · [worker](src/worker.js) · [tiles](src/tiles.js) · [sector-stream](src/sector-stream.js) · [sector-packet](src/sector-packet.js) · [space](src/space.js) · [street-lots](src/street-lots.js)
-- **Tests** [sector-stream](tests/sector-stream.test.mjs) · [sector-packet](tests/sector-packet.test.mjs) · [sector-transforms](tests/sector-transforms.test.mjs) · [space-grid](tests/space-grid.test.mjs) · [street-lots](tests/street-lots.test.mjs) · [fixture](tests/fixture.mjs)
+- **Tests** [sector-stream](tests/sector-stream.test.mjs) · [sector-packet](tests/sector-packet.test.mjs) · [sector-transforms](tests/sector-transforms.test.mjs) · [space-grid](tests/space-grid.test.mjs) · [street-lots](tests/street-lots.test.mjs) · [fixture](tests/fixture.mjs) · [worker-deadline](tests/worker-deadline.test.mjs)
 
 ### Rendering and performance
 
@@ -233,7 +237,7 @@ Place plants and habitat-specific animals. Draw herds, update behaviour and pres
 Update needs, injuries, vitals, wounds and medical effects. Preserve the state of the survivor across time advances.
 
 - **Source** [survival](src/survival.js) · [injury](src/injury.js) · [injured-motion](src/injured-motion.js) · [wound-view](src/wound-view.js) · [vitals](src/vitals.js) · [vitals.css](src/vitals.css) · [provisions](src/provisions.js)
-- **Tests** [injury](tests/injury.test.mjs) · [vitals](tests/vitals.test.mjs)
+- **Tests** [injury](tests/injury.test.mjs) · [vitals](tests/vitals.test.mjs) · [time-skips](tests/time-skips.test.mjs)
 
 ### Crowds and encounters
 
@@ -250,7 +254,7 @@ Populate a district, animate nearby actors and manage encounters, pursuit and ou
 Track the local relay, crew, conversations and partner movement, including travel in a vehicle.
 
 - **Source** [company](src/company.js) · [contact](src/contact.js) · [partner](src/partner.js) · [passenger](src/passenger.js) · [relay](src/relay.js)
-- **Tests** [company](tests/company.test.mjs)
+- **Tests** [company](tests/company.test.mjs) · [relay](tests/relay.test.mjs)
 
 ### Inventory and crafting
 

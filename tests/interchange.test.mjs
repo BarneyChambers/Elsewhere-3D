@@ -9,6 +9,7 @@ import {chooseSpawn} from '../src/spawn.js'
 import {departures,arrival,changeLevel} from '../src/transit.js'
 import {monorailSchedule,trainPosition,carriagePose,monorailCar} from '../src/monorail.js'
 import {startTrainTrip,advanceTrainTrip,leaveTrainTrip} from '../src/train-trip.js'
+import {validateSurvivor} from '../src/survivor-save.js'
 import {cars} from '../src/car-models.js'
 import {moveCar} from '../src/car-impact.js'
 import {tile,add,sub,basis,normal,along,length,dist} from '../src/geo.js'
@@ -181,7 +182,7 @@ test('a scenic journey waits for streaming, visits intermediate stops, and check
     assert.ok(arrived)
     assert.ok(seen.size>=stations.length-1)
     assert.ok(dist(g.p,ticket.p)<.1)
-    assert.deepEqual(g.snapshot().p,before)
+    assert.deepEqual(validateSurvivor(g.snapshot(),g.seed).p,before)
     assert.equal(leaveTrainTrip(g),ticket)
     assert.deepEqual(g.p,before)
     assert.equal(g.y,y)

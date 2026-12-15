@@ -155,6 +155,7 @@ export function changeLevel(g,fixture,level){
 }
 
 export function canTravel(g,to){
+  if(g.dead||g.health<=0)return 'You cannot travel.'
   if(g.mode==='horde')return 'Clear the horde on foot to finish this round.'
   if(g.mode==='explore')return ''
   if(g.bleed>0)return 'Dress your wounds before departing.'
@@ -164,11 +165,12 @@ export function canTravel(g,to){
 }
 
 export function finishTrip(g,to){
-  g.advance(to.minutes,'travel')
+  if(!g.advance(to.minutes,'travel'))return false
   g.stamina=clamp(g.stamina+to.minutes*1.4,0,g.staminaLimit)
   g.stats.transit=(g.stats.transit||0)+to.metres
   g.stats.journeys=(g.stats.journeys||0)+1
   g.log(to.kind+' to '+to.name+' · '+to.minutes+' min')
   g.message('Arrived · '+to.name,4)
+  return true
 }
 

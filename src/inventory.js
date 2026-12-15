@@ -181,6 +181,7 @@ export function inventory(app){
     if(cmd==='use'){
       if(!canUse(items[k])){notify(items[k].note);g.sound('deny');return}
       const result=g.use(k)
+      if(g.dead)return
       if(!result)g.sound('deny')
       if(result&&(items[k].place||g.glasses)){app.resume();return}
     }

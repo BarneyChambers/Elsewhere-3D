@@ -6,6 +6,7 @@ import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {postcards,collections,tripState,galleryHTML} from '../src/postcards.js'
 import {summary,runId} from '../src/saves.js'
 import {Game,gameFormat} from '../src/game.js'
+import {validateSurvivor} from '../src/survivor-save.js'
 import {worstTyre} from '../src/tyre-condition.js'
 import {districts,pavingTypes} from '../src/regions.js'
 import {Land} from '../src/tiles.js'
@@ -25,6 +26,11 @@ test('postcards have a matching photograph, caption and independent starting equ
     assert.equal(a.format,gameFormat)
     assert.equal(a.mode,'explore')
     assert.equal(c.mode,'survival')
+    for(const save of [a,c]){
+      validateSurvivor(save,save.seed)
+      const active=new Game(save,{mode:save.mode,nonce:save.nonce,saved:save})
+      assert.equal(validateSurvivor(active.snapshot(),save.seed).postcard,id)
+    }
     assert(a.climateControl&&!c.climateControl)
     assert.equal(new Set([a,b,c].map(runId)).size,3)
     assert(a.bag!==b.bag&&a.vehicles!==b.vehicles&&a.p!==files[id].start.p)

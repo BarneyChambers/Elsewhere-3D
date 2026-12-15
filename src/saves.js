@@ -1,61 +1,153 @@
-// Each run is independent. IndexedDB keeps the complete records out of the
-// startup path. The compact catalogue is ordered by most recent activity.
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+
+export const mapChanged=state=>state?.savedGenerator!==undefined&&state.savedGenerator!==GENERATOR_ID
+
+// Each run has a catalogue entry, a full IndexedDB record and a synchronous
+// checkpoint where local storage is available.
 // The previous single-slot save remains a compatible last-run checkpoint.
 export const saveKey='elsewhere-3d.survivor.2'
 const legacyPrefix='elsewhere-3d.local-run.'
-export const runId=s=>JSON.stringify([s.seed,s.mode,s.nonce])
-export function summary(state,at=Date.now()){
+export const runId=s=>JSON.stringify(s.slot?[s.seed,s.mode,s.nonce,s.slot]:[s.seed,s.mode,s.nonce])
+export function summary(state,at=state.savedAt||Date.now()){
   const {seed,mode,nonce,town,street,clock,outfit,health}=state
   return {id:runId(state),...(state.postcard&&{postcard:state.postcard}),seed,mode,nonce,town,street,clock,outfit,health,kills:state.stats.kills,at}
 }
-export class Records{
+
+// An open request can stay pending when another tab has blocked an upgrade.
+// Only a completed transaction counts as a confirmed catalogue write.
+export class RunStore{
   constructor(){
     this.db=new Promise(resolve=>{
+      let finished=false
+      const settle=db=>{
+        if(finished){db?.close();return}
+        finished=true;clearTimeout(timer);resolve(db)
+      }
+      const timer=setTimeout(()=>settle(null),4000)
       try{
         const req=indexedDB.open('Elsewhere 3D',1)
         req.onupgradeneeded=()=>{
           req.result.createObjectStore('catalogue')
           req.result.createObjectStore('runs')
         }
-        req.onsuccess=()=>resolve(req.result)
-        req.onerror=req.onblocked=()=>resolve(null)
-      }catch{resolve(null)}
+        req.onsuccess=()=>settle(req.result)
+        req.onerror=req.onblocked=()=>settle(null)
+      }catch{settle(null)}
     })
   }
-  async execute(mode,action,offline){
+  async execute(mode,action){
     const db=await this.db
-    if(!db)return offline()
+    if(!db)throw Error('Saved games unavailable')
     return new Promise((resolve,reject)=>{
       const tx=db.transaction(['catalogue','runs'],mode)
-      const result=action(tx.objectStore('catalogue'),tx.objectStore('runs'))
-      tx.oncomplete=()=>resolve(result?.result)
-      tx.onerror=tx.onabort=()=>reject(tx.error||Error('Could not save game'))
+      const timer=setTimeout(()=>{
+        try{tx.abort()}catch{}
+        reject(Error('Storage took too long to respond.'))
+      },8000)
+      let result
+      tx.oncomplete=()=>{clearTimeout(timer);resolve(result?.result)}
+      tx.onabort=()=>{clearTimeout(timer);reject(tx.error||Error('Could not save game'))}
+      try{result=action(tx.objectStore('catalogue'),tx.objectStore('runs'))}
+      catch(error){clearTimeout(timer);tx.abort();reject(error)}
     })
   }
-  async list(){
-    const entries=await this.execute('readonly',index=>index.getAll(),()=>{
-      const a=[]
-      for(let k=0;k<localStorage.length;k++){
-        const id=localStorage.key(k)
-        if(id?.startsWith(legacyPrefix))a.push(JSON.parse(localStorage.getItem(id)).info)
-      }
-      return a
-    })
-    return entries.sort((a,b)=>b.at-a.at)
-  }
-  get(id){
-    return this.execute('readonly',(_,states)=>states.get(id),()=>JSON.parse(localStorage.getItem(legacyPrefix+id))?.state)
-  }
-  put(state,at){
-    const info=summary(state,at)
+  list(){return this.execute('readonly',index=>index.getAll())}
+  get(id){return this.execute('readonly',(_,states)=>states.get(id))}
+  put(info,state){
     return this.execute('readwrite',(index,states)=>{
       states.put(state,info.id);index.put(info,info.id)
-    },()=>localStorage.setItem(legacyPrefix+info.id,JSON.stringify({info,state})))
+    })
   }
   died(id){
-    return this.execute('readwrite',(index,states)=>{
-      index.delete(id);states.delete(id)
-    },()=>localStorage.removeItem(legacyPrefix+id))
+    return this.execute('readwrite',(index,states)=>{index.delete(id);states.delete(id)})
+  }
+}
+
+const endedPrefix='elsewhere-3d.ended.'
+function read(storage,key,failed){
+  try{return JSON.parse(storage.getItem(key))}catch{failed?.();return null}
+}
+function write(storage,key,value){
+  try{storage.setItem(key,JSON.stringify(value));return true}catch{return false}
+}
+function remove(storage,key){
+  try{storage.removeItem(key);return true}catch{return false}
+}
+function localStore(){
+  try{return localStorage}catch{return null}
+}
+
+// Every store uses the same revision, including the synchronous page-hide
+// checkpoint. Older single-slot saves lack a date. Prefer a dated catalogue
+// entry for the same survivor, but retain an unmatched legacy slot.
+export class Records{
+  constructor(store=new RunStore(),storage=localStore()){
+    this.store=store;this.storage=storage
+    this.last=0;this.ended=new Set()
+  }
+  async list(){
+    let entries=[]
+    let degraded=!this.storage
+    try{entries=await this.store.list()}catch{degraded=true}
+    const latest=new Map()
+    const localValue=key=>read(this.storage,key,()=>{degraded=true})
+    const add=(info,source)=>{
+      if(!info?.id||!Number.isSafeInteger(info.at)||info.at<0||info.at>8.64e15||
+        this.ended.has(info.id)||localValue(endedPrefix+info.id))return
+      this.last=Math.max(this.last,info.at||0)
+      if(!latest.has(info.id)||latest.get(info.id).at<info.at)latest.set(info.id,{...info,source})
+    }
+    for(const info of entries)add(info,'catalogue')
+    const storage=this.storage
+    try{
+      for(let k=0;k<storage.length;k++){
+        const key=storage.key(k)
+        if(!key?.startsWith(legacyPrefix))continue
+        const local=localValue(key)
+        if(local?.state&&key===legacyPrefix+runId(local.state)&&local.info?.id===runId(local.state))add(local.info,key)
+      }
+    }catch{degraded=true}
+    const checkpoint=localValue(saveKey)
+    if(checkpoint?.stats)add(summary(checkpoint,checkpoint.savedAt||0),saveKey)
+    if(degraded)for(const item of latest.values())item.degraded=true
+    return [...latest.values()].sort((a,b)=>b.at-a.at)
+  }
+  async get(entry){
+    const {id,source}=entry
+    const state=source==='catalogue'?await this.store.get(id):
+      source===saveKey?read(this.storage,saveKey):read(this.storage,legacyPrefix+id)?.state
+    if(!state||runId(state)!==id||this.ended.has(id)||read(this.storage,endedPrefix+id))
+      throw Error('This survivor is no longer available. Reopen Saved games.')
+    return state
+  }
+  async put(state){
+    const id=runId(state)
+    if(this.ended.has(id))return {saved:false}
+    state.savedGenerator=GENERATOR_ID
+    state.savedAt=this.last=Math.max(Date.now(),this.last+1)
+    const info=summary(state)
+    // Page hide cannot await a transaction. Use independent synchronous
+    // slots so a tab playing another survivor cannot evict our only copy.
+    const checkpoint=write(this.storage,legacyPrefix+id,{info,state})
+    let catalogue=false
+    try{
+      await this.store.put(info,state)
+      catalogue=true
+    }catch{}
+    return {saved:checkpoint||catalogue,checkpoint,catalogue}
+  }
+  async died(id){
+    this.ended.add(id)
+    // Record the death synchronously before awaiting any queued database
+    // writes. A crash between the two must not restore the dead survivor.
+    const storage=this.storage
+    const marked=write(storage,endedPrefix+id,true)
+    const previous=read(storage,saveKey)
+    const cleared=!previous||runId(previous)!==id||remove(storage,saveKey)
+    const removed=remove(storage,legacyPrefix+id)
+    if(!marked)write(storage,endedPrefix+id,true)
+    await this.store.died(id)
+    if(cleared&&removed)remove(storage,endedPrefix+id)
   }
 }
 

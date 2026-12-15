@@ -215,17 +215,23 @@ export function sampleAtmosphere(g){
 // Percentage points per awake game minute. Transit checks the same
 // baseline before boarding. Only dehydration pauses during heat exposure.
 export const consumption={food:.0076,water:.0101}
-export function exposure(g,awakeMinutes,running=g.speed>3){
+// A skip may end partway through a weather slice. Read the rates without
+// charging for heat until the actual elapsed time is known.
+export function exposureRates(g,running=g.speed>3){
   const {degrees,wind}=climateAt(g)
-  if(g.atFire||g.room)return .27
-  if(g.swimming)return degrees<5?-.86:-.51
-  if(g.driving)return .068
+  if(g.atFire||g.room)return {warmth:.27,thirst:0}
+  if(g.swimming)return {warmth:degrees<5?-.86:-.51,thirst:0}
+  if(g.driving)return {warmth:.068,thirst:0}
   const coat=g.equip.body==='coat'
   const heat=(coat?15:g.equip.body?4:0)+(g.equip.neck==='scarf'?5:0)+(running?3:0)
   const cold=clamp((10-degrees-heat)/21)
   const chill=coat?0:clamp((Math.hypot(...wind)-5)*.094)*cold*.113
   const damp=coat?0:g.rain*.104+g.snow*.056
-  if(degrees>26)g.water=Math.max(0,g.water-(degrees-26)*.00038*awakeMinutes)
-  return .102-cold*.36-damp-chill
+  return {warmth:.102-cold*.36-damp-chill,thirst:Math.max(0,degrees-26)*.00038}
+}
+export function exposure(g,awakeMinutes,running){
+  const {warmth,thirst}=exposureRates(g,running)
+  if(thirst)g.water=Math.max(0,g.water-thirst*awakeMinutes)
+  return warmth
 }
 
