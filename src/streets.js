@@ -342,7 +342,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
     })
     if(urban)each(39,9,(x,r,ref)=>{
       const p=q(x,-w/2-.82)
-      if(tile.owns(p)&&clearLamp(p,tile.fs)&&!tile.lampPoints.some(g=>dist2(g.p[0],p)<16**2))lamp(tile,p,v,ref)
+      if(tile.owns(p)&&!tile.stations.some(g=>g.transit&&dist2(g.p[0],p)<3.4**2)&&clearLamp(p,tile.fs)&&!tile.lampPoints.some(g=>dist2(g.p[0],p)<16**2))lamp(tile,p,v,ref)
     })
   }
   each(2.26,1,(x,r,ref)=>{

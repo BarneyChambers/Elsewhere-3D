@@ -24,6 +24,21 @@ Use the [paired checkout commands](../Elsewhere/docs/Elevations.md#keep-the-two-
 
 The current atlas assigns ordinary urban offices three to eight levels in [blocks.js](../Elsewhere/src/blocks.js). A true high-rise district needs a coordinated change to its density and floor rules, plus a review of vertical access and visibility in 3D.
 
+## City levels
+
+Use the embedded atlas on `Halcyon` and open **Places → City levels**. The street addresses, station names and structure heights all come from the paired generator.
+
+| Destination | What to try |
+| --- | --- |
+| 64 Yorkbridge Road | Open the street door, cross the internal stair and walk through the raised rear door to the garden steps. |
+| Wickhaven | Lift A serves the street, underground arcade and suspended railway. Press **E** beside a lift to choose a landing. |
+| Wickhaven · Arcade | Walk the gold line between lifts B and C. The short spur under the road leads to D. Shop fronts are scenery. |
+| Chapel Way · Upper | Approach from the north-west and drive up the centre ramp in the direction of the arrows. The outer lanes stay on the surface. |
+
+The [shuttle](../src/monorail.js) accelerates, cruises at up to 54 km/h and brakes for each stop. Each car hangs from two contacts on the measured guideway. Overlapping sectors share one shuttle. In Exploration, **Ride S1** starts at the boarding stop and waits for the street ahead to load. Until arrival the save point is the departure platform. The [ride](../src/train-trip.js) and fast travel use the same passenger journey for the elapsed world time, distance and destination. Survival uses the regular transit menu.
+
+At the same XY position, the underground floor, street, upper lane or platform can each be valid. Use `space.ground(p, currentHeight)` for walking and `space.height(p, vehicleHeight)` for tyre contact. Unqualified surface queries remain at street level under a deck. The [interchange tests](../tests/interchange.test.mjs) exercise the platform and arcade paths, saves, both travel directions and a car crossing sector seams.
+
 ## Recognising a city
 
 [Regions](../src/regions.js) uses the parent settlement that owns each address. Its language, climate, elevation, size and port status select one family for the city. Crossing a streaming tile or changing camera elevation cannot reroll it. Rural buildings outside settlement IDs use a stable local cell. Heritage structures, religious buildings, workshops and industrial yards keep their specialised geometry.

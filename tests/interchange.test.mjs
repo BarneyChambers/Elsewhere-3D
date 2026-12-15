@@ -56,7 +56,10 @@ test('passages, cross streets and platforms have real floors and accessible lift
   for(const f of stations){
     const {u,side,platform,concourse,half}=f.transit,q=basis(f.p[0],u)
     const lifts=fs.filter(g=>g.stationId===f.id)
-    for(const l of lifts)for(const floor of l.transit.levels)load(floor.p)
+    for(const l of lifts){
+      load(l.p[0])
+      for(const floor of l.transit.levels)load(floor.p)
+    }
     const doors=space.nearby(f.p[0],'fixtures',75).filter(g=>g.levels&&g.id.startsWith(f.id+'/'))
     assert.equal(doors.length,9)
     for(const door of doors){
@@ -83,6 +86,25 @@ test('passages, cross streets and platforms have real floors and accessible lift
     assert.equal(space.ground(p,platform+.6),platform)
     assert.ok(space.solid(q(0,side*1.48),platform))
     assert.ok(space.solid(q(0,-side*7.1),concourse))
+  }
+})
+
+test('lift entrances stay clear of kerb furniture and parked cars, including across sector edges',()=>{
+  for(const [seed,stops] of [['barney',['0C','4B']],['Ember-Field',['1B']],['Sea',['3D']]]){
+    const w=new World(seed),land=new Land(w),space=new Space()
+    for(const stop of stops){
+      const lift=w.cityLevels().find(f=>f.id.endsWith('/stop/'+stop[0]+'/lift/'+stop[1]))
+      const door=lift.transit.levels.find(l=>!l.level)
+      for(const p of [lift.p[0],...lift.transit.levels.map(l=>l.p)]){
+        if(!space.get(p))space.add(land.generate(...p.map(tile),0))
+      }
+      const lobbies=space.nearby(door.p,'fixtures',4).filter(f=>f.id===lift.id)
+      assert.equal(lobbies.length,lift.transit.levels.length)
+      const apron=lobbies.find(f=>!f.level)
+      assert.deepEqual(apron.p,door.p)
+      assert.ok(!space.solid(apron.p,space.height(apron.p),.4))
+      assert.ok(Math.abs(space.height(apron.p)-apron.y+1.29)<.03)
+    }
   }
 })
 

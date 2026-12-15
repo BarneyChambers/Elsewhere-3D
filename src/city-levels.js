@@ -207,7 +207,7 @@ function stationLift(tile,f){
   m.box(s,base,2.02,top-base,1.43,teal,T.metal,u,true)
   m.box(s,top-.24,2.13,.22,1.55,ochre,T.metal,u)
   tile.obstacle(s,u,2.02,1.43,base-.1,top-base+.1)
-  const apron=add(s,u,1.76)
+  const apron=levels.find(l=>l.level===0).p
   const landings=levels.map(l=>l.level===0?{...l,y:tile.h(apron),p:apron}:l)
   for(const l of landings){
     const inward=l.level?move(v,-sign):u,along=l.level?u:v

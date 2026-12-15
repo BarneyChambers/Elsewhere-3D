@@ -117,6 +117,7 @@ class Sector {
     this.pois=this.fs.filter(f=>f.kind==='point'&&(f.tags.shop||f.tags.amenity||f.tags.tourism))
     this.tracks=this.fs.filter(f=>f.kind==='line'&&f.tags.railway==='rail'&&!f.tags.tunnel)
     this.stations=this.fs.filter(f=>f.kind==='point'&&(f.tags.railway||f.tags.amenity==='ferry_terminal'))
+    for(const f of this.vertical)if(f.kind==='point')this.stations.push(f)
     this.lampPoints=this.fs.filter(f=>f.tags.highway==='street_lamp')
     this.paths=this.fs.filter(f=>f.kind==='line'&&f.tags.highway)
     this.blocks=this.fs.filter(f=>f.kind==='area'&&(f.tags.building||water(f.tags)))

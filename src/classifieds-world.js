@@ -15,9 +15,10 @@ export function lookUpCars(world,p){
   for(const f of tiles){
     const t=f.tags
     const line=f.kind==='line',rail=line&&t.railway==='rail'&&!t.tunnel
+    if(f.transit&&line)continue
     const path=line&&t.highway
     const block=f.kind==='area'&&(t.building||water(t))
-    const station=f.kind==='point'&&(t.railway||t.amenity==='ferry_terminal')
+    const station=f.kind==='point'&&(f.transit||t.railway||t.amenity==='ferry_terminal')
     if(!rail&&!path&&!station&&!block&&!(f.kind==='point'&&t.highway))continue
     const [x0,z0,x1,z1]=pad(f.box,48)
     const xhi=tile(Math.min(x1,p[0]+bookRadius)),zhi=tile(Math.min(z1,p[1]+bookRadius))
