@@ -5,7 +5,7 @@ import {geometry} from './actors.js'
 import {T,Batch} from './mesh.js'
 import {TAU,hash,random} from './geo.js'
 
-import {vehicleFit} from './vehicle-surface.js'
+import {vehicleFit,carriers} from './vehicle-surface.js'
 import {springUniforms,springPose,installDamage,setDamage} from './vehicle-finish.js'
 export {vehicleFit}
 const rubber=0x252826,iron=0x454745,chrome=0x9b9c96
@@ -86,6 +86,31 @@ function rear(m,fit,k){
     box(-2.17,0,k===0?.864:.81,.202,.043,.052,chrome)
   }
 }
+export function luggageRack(){
+  const m=new Batch(),x=0,l=1.37,h=0
+  const ash=0xad7840,tarp=0x8a5130,straps=0x433a30
+  for(const z of [-.603,.603]){
+    m.box([x,z],h+.074,l+.095,.063,.068,iron,T.metal)
+    m.box([x,z],h+.173,l+.103,.079,.043,ash,T.wood)
+    for(let i=-1;i<=1;i++)m.box([x+l*.44*i,z],h-.122,.068,.39,.078,rubber,T.metal)
+  }
+  for(const side of [-1,1]){
+    m.box([x+side*l*.495,0],h+.125,.045,.126,1.218,ash,T.wood)
+    m.box([x+side*l*.495,0],h+.226,.056,.023,1.262,iron,T.metal)
+  }
+  for(let i=0;i<5;i++)m.box([x+l*(i-2)*.221,0],h+.066,.09,.063,1.158,ash,T.wood)
+  // Waxed canvas parcels with a rolled edge and two webbing straps.
+  m.box([x,0],h+.127,l*.914,.184,1.136,tarp,T.cloth)
+  m.box([x,0],h+.294,l*.858,.043,1.064,0x936245,T.cloth)
+  for(const sign of [-1,1]){
+    m.box([x,sign*.289],h+.117,l*.926,.236,.094,straps,T.cloth)
+    m.box([x-l*.462,sign*.289],h+.22,.027,.079,.133,chrome,T.metal)
+    m.box([x-l*.478,sign*.289],h+.24,.016,.041,.089,straps,T.metal)
+  }
+  const geo=geometry(m.bake())
+  geo.setAttribute('axle',new THREE.BufferAttribute(new Float32Array(m.n*3),3))
+  return geo
+}
 export function detailing(k){
   const fit=vehicleFit[k],m=new Batch(),ranges=[]
   rear(m,fit,k)
@@ -133,18 +158,22 @@ export class Coachwork{
   constructor(view){
     const mat=view.material({plates:{value:plateTexture()},...springUniforms()})
     mat.defines.COACH=1
-    this.parts=vehicleFit.map((_,k)=>{
-      const mesh=new THREE.InstancedMesh(detailing(k),mat,24)
-      installDamage(mesh.geometry,24)
+    const group=(geo,limit)=>{
+      const mesh=new THREE.InstancedMesh(geo,mat,limit)
+      installDamage(mesh.geometry,limit)
       mesh.frustumCulled=false;mesh.count=0
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       mesh.layers.enable(1);mesh.layers.enable(2)
       view.scene.add(mesh)
       return mesh
-    })
+    }
+    this.parts=vehicleFit.map((_,k)=>group(detailing(k),24))
+    this.carriers=group(luggageRack(),96)
+    this.rackLocal=new THREE.Matrix4();this.rackWorld=new THREE.Matrix4()
+    this.batches=[...this.parts,this.carriers]
   }
   clear(){
-    for(const m of this.parts)m.count=0
+    for(const m of this.batches)m.count=0
   }
   add(g,v,matrix){
     const k=v.model%4,mesh=this.parts[k]
@@ -155,9 +184,16 @@ export class Coachwork{
     if(v.id===g.driving)springPose(mesh.material,v,vehicleFit[k])
     setDamage(mesh,mesh.count,v)
     mesh.setMatrixAt(mesh.count++,matrix)
+    if(v.rack){
+      const {x,length,h}=carriers[k]
+      const local=this.rackLocal.makeScale(length/1.37,1,1).setPosition(x,h,0)
+      const m=this.rackWorld.multiplyMatrices(matrix,local),e=m.elements
+      e[3]=e[7]=e[11]=0;e[15]=2
+      this.carriers.setMatrixAt(this.carriers.count++,m)
+    }
   }
   flush(){
-    for(const mesh of this.parts){
+    for(const mesh of this.batches){
       mesh.visible=mesh.count>0
       if(mesh.count)mesh.instanceMatrix.needsUpdate=true
     }

@@ -106,7 +106,7 @@ function planar(g,v,tune,road,kg,cargo,controls,dt){
   const coast=(lat+(grounded?downhill:0))*dt
   const lateral=approach(v.lateral+coast,0,grounded?dt*(.11*road.drag+brakeForce*.29):0)
   v.corner=decay(v.corner||0,lat,11,dt)
-  const loadShift=clamp(v.corner*tune.cg/17,-.441,.441)
+  const loadShift=clamp(v.corner*(tune.cg+(v.rack?.044:0))/17,-.441,.441)
   v.sideLoad=.5-loadShift
   const rollingSlip=clamp((Math.max(Math.abs(frontSlip),Math.abs(rearSlip))-.083)*2.9)
   const sliding=clamp(Math.abs(v.lateral)/7)
@@ -168,7 +168,7 @@ function suspensionStep(g,v,tune,fit,road,kg,cargo,dt){
     v.springY=road.ground-.153;v.heaveSpeed=Math.max(v.heaveSpeed,vy*.76)
   }
   const targetPitch=relaxed?v.pitch-.023:road.pitch+clamp(v.accel*.00848*tune.cg+(.06*cargo/kg),-.094,.081)
-  const targetRoll=relaxed?v.bank:road.bank-clamp(v.corner*.0131*tune.cg,-.162,.162)
+  const targetRoll=relaxed?v.bank:road.bank-clamp(v.corner*.0131*(tune.cg+(v.rack?.044:0)),-.162,.162)
   v.pitchRate+=((targetPitch-v.pitch)*spring-damping*v.pitchRate)*dt
   v.rollRate+=((targetRoll-v.bank)*spring*.94-damping*v.rollRate)*dt
   v.pitch=clamp(v.pitch+v.pitchRate*dt,-.69,.69)
@@ -189,7 +189,7 @@ export function driveStep(g,input,dt){
   const forwardYaw=v.yaw
   const controls={gas:+!!input.w-+!!input.s,steer:+!!input.d-+!!input.a,lock:!!input.jump,slow:!!input.slow}
   const cargo=weight(g.cache['boot/'+v.id]||{})
-  const kg=tune.kg+g.load+cargo+(g.partner?.ride?74:0)
+  const kg=tune.kg+g.load+cargo+(g.partner?.ride?74:0)+(v.rack?24:0)
   let road=roadSamples(g,v,fit),metres=0
   initialise(v,road,tune)
   const n=Math.max(1,Math.ceil(dt*120)),step=dt/n

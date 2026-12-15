@@ -1,3 +1,4 @@
+import {atPump,luggageLimit} from './garage.js'
 import {remoteSignal,siteRelay} from './relay.js'
 import {withinReach} from './vicinity.js'
 import {grantKit,upgradeKit} from './field-kit.js'
@@ -28,8 +29,7 @@ import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
 
 const models=['Sedan','Estate','Cargo van','Pickup']
-const bootLimit=[28,47,86,72]
-const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints homePin trades alarm lastPlayed perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles wreckage driving cockpit doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints homePin trades alarm lastPlayed perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles wreckage garages driving cockpit doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false}={}){
@@ -55,7 +55,7 @@ export class Game extends Survival{
     this.glassVersion=Object.keys(this.brokenPanes).length
     this.effects=new Effects(saved?.flying)
     this.shards=[]
-    this.saveClock=0;this.vehicles={};this.wreckage={};this.rolling=new Map();this.doorDamage={};this.doorTimers={};this.marker=null
+    this.saveClock=0;this.vehicles={};this.wreckage={};this.garages={};this.rolling=new Map();this.doorDamage={};this.doorTimers={};this.marker=null
     this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
     if(saved){
       for(const k of fields)if(Object.hasOwn(saved,k))this[k]=saved[k]
@@ -340,7 +340,8 @@ export class Game extends Survival{
     }
     if(this.driving){
       const car=this.vehicles[this.driving]
-      this.prompt={item:car,action:'exit',label:'Leave vehicle'};return
+      const pump=atPump(this)
+      this.prompt={item:car,action:'exit',label:'Leave vehicle',pump};return
     }
     if(!this.room?.level)for(const f of a.nearby(p,'doors',3.12)){
       if(a.blocked.has(f.id))continue
@@ -359,7 +360,8 @@ export class Game extends Survival{
     }
     for(const f of a.nearby(p,'fixtures',3.75,this.room)){
       if(f.room&&f.room!==this.room?.id)continue
-      if(f.type==='transit')push(f,'transit',f.name,3.47,-.66)
+      if(f.type==='garage')push(f,'garage',f.name,2.91,-1.06)
+      else if(f.type==='transit')push(f,'transit',f.name,3.47,-.66)
       else push(f,'fixture',f.name,f.type==='water'?3.61:2.47,.24)
     }
     for(const s of this.structures){
@@ -400,6 +402,7 @@ export class Game extends Survival{
     if(f.action==='relay')this.activateRelay()
     if(f.action==='stairs')climb(this,obj.sign)
     if(f.action==='stop')this.climbing=null
+    if(f.action==='garage')this.onPanel('garage',{pump:obj})
     if(f.action==='transit')this.onPanel('departures',obj)
     if(f.action==='fixture'){
       if(obj.type==='seat')sit(this,obj)
@@ -432,7 +435,7 @@ export class Game extends Survival{
   bootSource(){
     const car=this.driving?this.vehicles[this.driving]:this.closestCar()
     if(!car||!this.canReachCar(car)||roadSpeed(car)>.35)return
-    return {id:'boot/'+car.id,vehicle:car.id,capacity:bootLimit[car.model%4],
+    return {id:'boot/'+car.id,vehicle:car.id,capacity:luggageLimit(car),
       name:models[car.model%4]+' · Boot',p:add(car.p,car.u,-2.04),kind:'car',storage:true}
   }
   boot(){

@@ -168,7 +168,23 @@ export const enamelFinish=`
  float inset=step(.698,abs(rest.z))*smoothstep(.39,.455,rest.y)*(1.-smoothstep(.814,.89,rest.y))*(1.-smoothstep(1.69,1.841,abs(rest.x)));
  float pin=abs(rest.y-.754);
  float faded=1.-smoothstep(.661,.82,mud);
- if(trimID>=3.&&trimID<8.){
+ if(trimID>=16.){
+   // A fresh coat retains the original seams, panel shading and dirt.
+   vec3 primer=vec3(dot(body,vec3(.299,.587,.114)));
+   albedo=mix(albedo,primer*vc*1.21,enamel*.89);
+   shine+=.133*enamel;
+   if(trimID==17.){
+     float edge=1.-smoothstep(.012,.021,abs(pin-.04));
+     albedo=mix(albedo,vec3(.974,.86,.603),edge*inset*faded);
+     albedo*=1.-.54*inset*(1.-smoothstep(.006,.015,pin));
+   }else if(trimID==18.){
+     float roof=step(.79,rest.y)*smoothstep(.51,.84,abs(n.y))*smoothstep(.1,.38,enamel);
+     float strip=1.-smoothstep(.081,.093,abs(abs(rest.z)-.138));
+     float band=1.-smoothstep(.071,.085,abs(rest.y-.638));
+     albedo=mix(albedo,vec3(.952,.849,.65),max(roof*strip,inset*band)*faded);
+     albedo*=1.-.66*inset*(1.-smoothstep(.014,.023,abs(rest.y-.639)));
+   }
+ }else if(trimID>=3.&&trimID<8.){
    float stripe=(1.-smoothstep(.009,.019,pin))*inset*faded;
    albedo=mix(albedo,vec3(.93,.81,.584),stripe*.68);
    albedo*=1.-.45*inset*(1.-smoothstep(.004,.012,abs(pin-.025)));

@@ -6,6 +6,7 @@ import {Relief} from './relief.js'
 import {building} from './buildings.js'
 import {paint} from './ground.js'
 import {ways} from './streets.js'
+import {motorSite} from './motor-sites.js'
 import {pointFeature,siteFeature} from './sites.js'
 import {vegetation} from './flora.js'
 import {gardens} from './gardens.js'
@@ -53,6 +54,7 @@ export function mapRecords(fs,box){
     if(!hits(box,f.box))continue
     const t=f.tags
     const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
+    if(t.amenity==='parking')entry.motor=motorSite(f)
     if(f.kind==='point')items.push({...entry,p:f.p})
     else if(f.kind==='line'){
       let prev

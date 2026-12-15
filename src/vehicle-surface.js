@@ -39,6 +39,14 @@ const profiles=[
   [-.43,1.66,-.21,1.76,.49,1.77,.79,1.66,1.04,1.31,2.11,1.22],
   [-2.1,1.56,-1.8,2.03,-1.4,2.09,1.14,2.09,1.54,2.06,1.93,1.47,2.12,1.29]
 ]
+// Fitted luggage carriers. The visible rails and the climbable lid share
+// these dimensions including the shorter elevated cab on the pickup.
+export const carriers=[
+  {x:-.371,length:1.37,h:1.418},
+  {x:-.586,length:1.87,h:1.465},
+  {x:-.612,length:2.16,h:1.979},
+  {x:.934,length:1.02,h:1.885}
+]
 const cab=[0,0,0,.302,0,0,-.46,0]
 const beds=[0,0,0,.775,0,0,.65,0]
 export function platform(v,wreck=false){
@@ -49,6 +57,10 @@ export function parked(deck,driver){
   return deck&&deck.v.id!==driver&&!deck.v.rolling&&Math.abs(deck.v.v||0)<.05
 }
 function shell(deck,x,z){
+  if(deck.v.rack&&deck.k<4){
+    const carrier=carriers[deck.k]
+    if(Math.abs(x-carrier.x)<carrier.length*.5&&Math.abs(z)<.629)return carrier.h+.338
+  }
   if(deck.bed&&x<deck.cab)return deck.bed
   const a=profiles[deck.k]
   let i=2

@@ -1,5 +1,7 @@
+import {atPump,serviceBay} from './garage.js'
 import {indicate} from './vehicle-electrics.js'
 import {remoteSignal,retune} from './relay.js'
+import {showGarageStage} from './garage-stage.js'
 import {showPackStage} from './pack-stage.js'
 import {handKey,switchGun} from './field-kit.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField} from './field-state.js'
@@ -528,6 +530,14 @@ class App{
         note.replaceChildren(field);field.select()
       }
     }
+    else if(cmd==='findFuel'&&this.panelId==='map')await this.map.findFuel()
+    else if(cmd==='bay'&&this.panelId==='garage'){
+      if(serviceBay(g,this.data.pump,k,this.data.finish,this.data.livery))this.save()
+      panel(this)
+    }else if((cmd==='coat'||cmd==='stripe')&&this.panelId==='garage'){
+      this.data[cmd==='coat'?'finish':'livery']=+k
+      panel(this)
+    }
     else if(cmd==='recenter'){this.map.center=g.p.slice();this.map.draw()}
     else if(cmd==='navigate'){
       if(!g.marker)g.marker=g.objective().p
@@ -592,7 +602,7 @@ class App{
         await this.start({seed:data.seed,mode:saved?.mode||'explore',nonce:saved?.nonce||0,saved,point:[data.camera.x,data.camera.y]})
       }catch(e){this.error(e)}finally{$('file').value=''}
     }
-    addEventListener('resize',()=>{this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this)})
+    addEventListener('resize',()=>{this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this);if(this.panelId==='garage')showGarageStage(this)})
     document.addEventListener('fullscreenchange',()=>mainMenu(this.saved,this.settings))
     document.addEventListener('visibilitychange',()=>{
       this.audio.active(!document.hidden)
@@ -631,6 +641,7 @@ class App{
           if(handKey(key)){switchGun(g,key);this.packChanged=true;panel(this);return}
         }
         if(this.panelId==='loot'&&key==='Tab'){e.preventDefault();if(!e.repeat)this.show('pack');return}
+        if(key==='KeyT'&&this.panelId==='garage'){this.close();return}
         if(key==='KeyO'&&this.panelId==='loot'&&this.data?.vehicle){this.close();return}
         if(key==='KeyF'&&this.panelId==='loot'){this.cmd('all');return}
         if(this.panelId&&({Tab:'pack',KeyI:'pack',KeyM:'map',KeyN:'atlas',KeyL:'inspect',KeyB:'craft',KeyJ:'journal'})[key]===this.panelId){e.preventDefault();if(!e.repeat)this.close()}
@@ -712,7 +723,11 @@ class App{
         if(e.shiftKey)g.use('lure')
         else g.effects.throw(g)
       }
-      if(key==='KeyT')this.input.tap=true
+      if(key==='KeyT'&&g.driving){
+        const pump=atPump(g)
+        if(pump&&g.speed<=.35)this.show('garage',{pump})
+        else if(pump)g.message('Stop between the pumps')
+      }else if(key==='KeyT')this.input.tap=true
       if(handKey(key))switchGun(g,key)
       if(key==='KeyR'){
         if(g.equip.gun&&!e.shiftKey&&!g.driving)reloadField(g)

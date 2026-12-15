@@ -142,7 +142,8 @@ export function drawHud(g,view,settings,metrics){
     if(g.reload)mark.style.setProperty('--progress',pct(g.reload.progress*100)+'%')
     update('hints',settings.hints?helpKeys(g):'')
     update('context',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?'Crouched':'',g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun?'Shift R':'R')+' to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
-    const interact=g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
+    const pump=g.driving&&g.prompt?.pump
+    const interact=pump?(g.speed>.35?'Stop for service':'<kbd>T</kbd> '+esc(pump.name)):g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
     const riposte=g.melee?.counter?.until>g.time&&settings.hints
     const boot=g.prompt?.action==='car'?'<kbd>O</kbd> Boot':''
     const vault=g.seat?.phase==='idle'?'<kbd>Space</kbd> Rest 30 min':g.vaultHint?'<kbd>Space</kbd> '+g.vaultLabel:''

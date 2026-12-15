@@ -1,3 +1,4 @@
+import {tankCount} from './garage.js'
 import {icon,esc,button} from './icons.js'
 import {$,square,update} from './hud.js'
 import {unpack} from './files.js'
@@ -49,7 +50,7 @@ export class FieldMap{
   }
   html(){
     return `<div class="split mapTools"><div class="note" id="mapNote" role="status">Select a point to navigate. Drag to pan or scroll to zoom.</div>
-      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
+      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('findFuel','fuel','Find fuel and repairs')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
       <canvas id="fieldmap" aria-label="Local street map"></canvas>
       <div class="split" style="margin-top:14px;flex-wrap:wrap"><div class="tiny" id="routestatus"></div><div class="tools">${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
   }
@@ -73,6 +74,21 @@ export class FieldMap{
     }
     canvas.onwheel=e=>{e.preventDefault();this.zoom=clamp(this.zoom*Math.exp(-e.deltaY*.0013),.46,4);this.draw()}
     this.draw()
+  }
+  async findFuel(){
+    if(this.searching)return
+    this.searching=true
+    update('mapNote','Looking for a service bay near you…')
+    try{
+      const site=await this.app.world.ask('garage',{p:this.g.p})
+      if(this.app.panelId!=='map'||this.app.map!==this)return
+      if(!site){update('mapNote','No motor service within 2.1 km. Check the next town.');return}
+      this.g.marker=site.p.slice();this.g.route=null
+      this.center=site.p.slice();this.draw()
+      const fuel=this.g.garages[site.id]?.fuel??site.reserve
+      update('mapNote',esc(site.name)+' · '+readableDistance(dist(site.p,this.g.p))+' · '+(fuel>=.5?tankCount(fuel)+' left':'Pump dry'))
+    }catch(e){if(this.app.map===this&&$('mapNote'))update('mapNote',esc(e.message))}
+    finally{this.searching=false}
   }
   requestMap(w,h,k){
     if(this.pending||this.app.map!==this)return
@@ -144,6 +160,16 @@ export class FieldMap{
     const dot=(p,c1,r=4)=>{
       const [x,y]=point(p)
       c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=c1;c.fill();c.lineWidth=1.5;c.strokeStyle='#11221d';c.stroke()
+    }
+    const stations=new Set()
+    for(const f of fs)if(f.motor&&!stations.has(f.id)){
+      const {p,name}=f.motor
+      stations.add(f.id)
+      const [x,y]=point(p)
+      c.fillStyle='#9d3523';c.strokeStyle='#ffdc84';c.lineWidth=1.5
+      c.fillRect(x-8,y-8,16,16);c.strokeRect(x-8,y-8,16,16)
+      c.save();c.fillStyle='#ffefc6';c.font='bold 13px sans-serif';c.textAlign='center';c.fillText('F',x,y+4);c.restore()
+      label(p,name,'#ffdc84',true)
     }
     for(const f of fs)if(f.kind==='point'&&(
       ['subway_entrance','platform','station'].includes(f.tags.railway)||f.tags.amenity==='ferry_terminal')){

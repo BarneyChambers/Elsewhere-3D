@@ -72,7 +72,7 @@ export function exchange(g,v,tune,c,closing,sliding){
     sliding-=(b.v||0)*side-(b.lateral||0)*forward
     if(closing>0&&(b.rolling||closing>(c.wreck?3.15:1.83))&&wake(g,b,c.wreck)){
       other=cars[b.model%4]
-      const mass=(car,spec)=>car.wreck?spec.kg*1.26:spec.kg+weight(g.cache['boot/'+car.id]||{})+(car.id===g.driving?g.load:0)
+      const mass=(car,spec)=>car.wreck?spec.kg*1.26:spec.kg+(car.rack?24:0)+weight(g.cache['boot/'+car.id]||{})+(car.id===g.driving?g.load:0)
       ratio=mass(v,tune)/mass(b,other)
     }
   }

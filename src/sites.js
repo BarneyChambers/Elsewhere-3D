@@ -1,3 +1,4 @@
+import {forecourt} from './forecourt.js'
 import {fountain} from './fountains.js'
 import {terminal} from './terminus.js'
 import {T} from './mesh.js'
@@ -173,6 +174,7 @@ export function siteFeature(tile,f){
     tile.solid(p,p,y,height,null,2.83)
   }
   if(t.amenity==='parking'){
+    if(forecourt(tile,f,r))return
     const q=basis(p,u)
     for(let i=-4;i<=4;i++){
       const a=q(i*3.3,0)

@@ -3,6 +3,7 @@ import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {route} from '../Elsewhere/src/path.js'
 import {chooseSpawn,rallyPoint} from './spawn.js'
 import {Land,mapRecords,transferList} from './tiles.js'
+import {nearestMotor} from './motor-sites.js'
 import {dist} from './geo.js'
 import {panorama} from './panorama.js'
 import {departures,arrival} from './transit.js'
@@ -36,6 +37,8 @@ self.onmessage=async ({data:q})=>{
       files=transferList(data)
     }else if(op==='field'){
       data=mapRecords(world.query(q.box,19),q.box)
+    }else if(op==='garage'){
+      data=nearestMotor(world,q.p)??null
     }else if(op==='route'){
       if(dist(q.a,q.b)>6200)throw Error('For longer journeys, plan a route in World Atlas.')
       data=route(world,q.a,q.b,{mode:q.mode||'walk',buffer:500,maxSnap:160})

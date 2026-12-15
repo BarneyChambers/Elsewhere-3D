@@ -35,6 +35,8 @@ const mud={name:'mud',grip:.516,drag:3.64,bump:.046}
 const sand={name:'sand',grip:.607,drag:3.12,bump:.031}
 const snow={name:'snow',grip:.56,drag:1.84,bump:.019}
 const slush={name:'snow',grip:.452,drag:2.64,bump:.038}
+const trailPatches=new Map([tarmac,setts,grass,gravel,mud,sand,snow,slush].map(s=>[s,{...s,
+  grip:s.grip*(s.name==='asphalt'?.967:1.225),drag:s.drag*(s.name==='asphalt'?1.091:.819)}]))
 export function roadContact(space,p,winter,soaked){
   const d=space.get(p)
   if(!d||(!d.env&&!d.roads.length))return winter?snow:tarmac
@@ -70,7 +72,8 @@ export function roadSamples(g,v,fit){
   let traction=0,resistance=0,roughness=0
   for(const x of fit.axle)for(const sign of [-1,1]){
     const p=add(add(v.p,v.u,x),side,sign*half)
-    const s=roadContact(sp,p,winter,soaked)
+    const lane=roadContact(sp,p,winter,soaked)
+    const s=v.trail?trailPatches.get(lane):lane
     xy.push(p);patch.push(s)
     height.push(sp.get(p)?sp.height(p)+rough(p,s.bump):v.y)
     traction+=s.grip;resistance+=s.drag;roughness+=s.bump

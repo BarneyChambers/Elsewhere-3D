@@ -1,0 +1,58 @@
+/* Painted enamel boards and paper service tickets. */
+#panel .garage{width:min(92vw,970px);padding:clamp(19px,2.3vw,32px)}
+.garage header{margin-bottom:16px}
+.garage h2{font-size:clamp(27px,3.25vw,45px)}
+.bayHead,.bayReadout,.bayFoot,.paintChips,.trimChoice{display:flex;align-items:center}
+.bayHead{border-block:1px solid var(--line);padding:10px 0;margin-bottom:17px}
+.bayHead .motorGauge{display:flex;align-items:center;justify-content:center;gap:12px}
+.motorGauge{flex:1;text-align:center;border-left:1px solid var(--line);font:20px/1 var(--credit);color:var(--warm)}
+.motorGauge:first-child{border:0}
+.motorGauge small{display:block;font:12px/1.22 Mono,monospace;letter-spacing:.03em;text-transform:uppercase;color:var(--dim)}
+.motorGauge b{font-weight:400}
+.bayColumns{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);gap:clamp(17px,2.2vw,32px)}
+.bayPreview{position:relative;isolation:isolate;height:clamp(154px,25vh,220px);overflow:hidden;background:radial-gradient(ellipse at 50% 68%,#fff1bd,#e6ae5b);border:2px solid #f1cc85;box-shadow:inset 0 0 0 2px #39291991;color:#562718}
+.bayPreview span,.bayPreview small{position:absolute;top:12px;left:13px;font:20px/1 var(--credit);text-transform:uppercase}
+.bayPreview small{left:auto;right:13px;font:11px Mono,monospace;color:#562718}
+#bayCar{display:block;position:absolute;inset:0;width:100%;height:100%;transform:scaleY(-1);cursor:grab;touch-action:none}
+#bayCar:active{cursor:grabbing}
+.bayReadout{margin:14px 0}
+.bayReadout b{display:block;margin-top:4px}
+.bayReadout .motorGauge:last-child{flex:1.36}
+.paintChips,.trimChoice{gap:6px;margin:9px 0}
+.paintChips button,.trimChoice button{flex:1;height:32px;border:1px solid var(--line);display:flex;justify-content:center;align-items:center}
+.paintChips button{background:var(--chip);color:white;padding:0}
+.paintChips button svg{filter:drop-shadow(1px 1px 1px black)}
+.paintChips button[aria-pressed=true],.paintChips button:hover{outline:2px solid var(--paper);outline-offset:1px}
+.trimChoice button{background:transparent;color:var(--paper);font:18px/1 var(--credit);letter-spacing:.037em}
+.trimChoice button[aria-pressed=true]{background:var(--warm);color:#301c10}
+.bayJob{display:flex;gap:14px;align-items:center;padding:11px 16px;text-align:left;border:1px solid var(--line);background:#96becc0b;color:var(--paper);width:100%;min-height:60px}
+.bayJob>svg{color:var(--warm);flex:none}
+.bayJob span{font:21px/1.05 var(--credit);letter-spacing:.04em}
+.bayJob small{display:block;margin-top:4px;font:500 16px/1 Barlow,sans-serif;letter-spacing:0;color:#c3c7bb}
+.bayJob b{margin-left:auto;text-align:right;font:600 16px/1.1 Barlow,sans-serif;color:var(--warm);max-width:34%}
+.bayJob:hover:not(:disabled),.trimChoice button:hover:not([aria-pressed=true]){background:#c4e1ea20;border-color:var(--warm)}
+.bayJob:disabled{opacity:.76;color:#d7d0bd;cursor:default}
+.bayJob:disabled b{color:#e5bc9a}
+.workOrder{display:grid;gap:8px}
+.garage .note,.bayFoot{font:500 16px/1.24 Barlow,sans-serif;color:#c2c6bc}
+.bayFoot{justify-content:space-between;gap:18px;border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
+.bayFoot .button{flex:none}
+.emptyBay{text-align:center;margin:28px auto;max-width:470px}
+.emptyBay h3{color:var(--warm);margin:13px 0}
+@media(max-width:785px){
+ .bayColumns{grid-template-columns:1fr}
+ .bayHead .motorGauge{flex-direction:column;gap:4px}
+ .bayFoot{align-items:stretch;flex-direction:column}
+}
+@media(max-height:760px) and (min-width:786px){
+ #panel .garage{padding:18px 24px}
+ .garage header{margin-bottom:10px}
+ .garage h2{font-size:30px;margin-top:4px}
+ .bayHead{margin-bottom:12px;padding:7px 0}
+ .bayJob{min-height:52px;padding:7px 11px}
+ .workOrder{gap:6px}
+ .bayFoot{margin-top:11px;padding-top:10px}
+ .bayReadout{margin:10px 0}
+ .bayPreview{height:clamp(144px,23vh,179px)}
+}
+

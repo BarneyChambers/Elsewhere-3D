@@ -1,5 +1,7 @@
 import {SIZE,HALF,width,street,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,vergeWalk} from './geo.js'
 
+import {motorSite,forecourtAxis} from './motor-sites.js'
+
 // Splat field. Red selects a material, green is occlusion and blue is painted
 // markings. The shader samples full resolution repeating textures in metres.
 export const mats={soil:0,grass:1,leaves:2,paving:3,asphalt:4,water:5,rock:6,sand:7,snow:8,
@@ -192,9 +194,20 @@ export function paint(tile,res=1024) {
       if(t.leisure==='pitch')courtLines(ctx,f,o,m)
       if(t.amenity==='parking'){
         ctx.save();ctx.clip(p,'evenodd')
-        const x=f.box[0]-o[0]+1,z=f.box[1]-o[1]+1
-        for(let i=Math.max(0,Math.floor((-HALF-x)/2.8));x+i*2.8<Math.min(f.box[2]-o[0],HALF);i++)
-          strip(ctx,[x+i*2.8,z+2.5],.14,5,m,212,147)
+        const bay=motorSite(f)
+        if(bay){
+          const u=forecourtAxis(f,bay,tile.ids.get(f.id+'/aisle'))
+          ctx.translate(...sub(bay.p,o));ctx.rotate(Math.atan2(u[1],u[0]))
+          for(const side of [-1,1]){
+            strip(ctx,[side*2.11,0],.145,8.3,m,191,202)
+            for(let j=-4;j<=4;j++)strip(ctx,[side*3.07,j*.68],.18,1.48,m,201,91,.59*side)
+            for(let i=0;i<=3;i++)strip(ctx,[side*(6+i*3.34),0],.14,5.3,m,193,158)
+          }
+        }else{
+          const x=f.box[0]-o[0]+1,z=f.box[1]-o[1]+1
+          for(let i=Math.max(0,Math.floor((-HALF-x)/2.8));x+i*2.8<Math.min(f.box[2]-o[0],HALF);i++)
+            strip(ctx,[x+i*2.8,z+2.5],.14,5,m,212,147)
+        }
         ctx.restore()
       }
     } else if(lane(t)||t.bridge) (t.bridge?bridges:roads).push([f,p])
@@ -204,6 +217,28 @@ export function paint(tile,res=1024) {
   markCrossings(ctx,fs,o)
   // Contact darkening stays attached to the exact footprint, including its inner rings.
   ctx.globalCompositeOperation='multiply'
+  // Long paired tracks and small uneven oil spills survive both the parking
+  // paint and the service road. Only the shading channel is multiplied.
+  for(const f of fs)if(f.tags.amenity==='parking'){
+    const bay=motorSite(f)
+    if(!bay)continue
+    const u=forecourtAxis(f,bay,tile.ids.get(f.id+'/aisle'))
+    ctx.save();ctx.clip(path(f,o),'evenodd');ctx.translate(...sub(bay.p,o));ctx.rotate(Math.atan2(u[1],u[0]))
+    for(const s of [-1,1]){
+      ctx.fillStyle='#ffe8ff'
+      ctx.fillRect(s*.775-.18,-5.8,.36,11.6)
+      ctx.fillStyle='#ffddff'
+      ctx.fillRect(s*.775-.116,-4.23,.232,9.9)
+    }
+    const seed=(hash(f.id)>>>5)%997
+    for(let j=0;j<14;j++){
+      const a=seed+j*17.49
+      const x=Math.sin(a*.9)*.32,z=Math.cos(a)*1.6
+      ctx.beginPath();ctx.ellipse(x,z,.104+.083*Math.cos(a),.261+.195*Math.sin(a),a,0,Math.PI*2)
+      ctx.fillStyle=j%4?'#ffd2ff':'#ff9bff';ctx.fill()
+    }
+    ctx.restore()
+  }
   for(const f of fs)if(f.kind==='area'&&f.tags.building){
     const p=path(f,o);ctx.setLineDash([])
     for(const [size,c] of [[3.8,231],[1.9,201],[.62,147]]){

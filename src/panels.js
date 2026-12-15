@@ -1,4 +1,6 @@
 import {findsPanel,album,alarmPanel} from './journal-panel.js'
+import {garagePanel} from './garage-panel.js'
+import {showGarageStage} from './garage-stage.js'
 import {counterPanel} from './trade-panel.js'
 import {remoteSignal} from './relay.js'
 import {inventory} from './inventory.js'
@@ -164,6 +166,7 @@ export function panel(app){
     }
     case 'pack':return inventory(app)
     case 'craft':title='Crafting';body=renderCraft(app,g);size='wide';break
+    case 'garage':title=app.data.pump.name;tag=g.town+'  /  Self service';body=garagePanel(app);size='wide garage';break
     case 'exchange':title='Neighbourhood exchange';body=counterPanel(g);size='wide exchange';break
     case 'alarm':title='Pocket watch';body=alarmPanel(g);break
     case 'journal':title='Survivor journal';body=journal(app,g);size=['Finds','Album'].includes(app.group)?'wide':'medium';break
@@ -228,6 +231,7 @@ export function panel(app){
     <header><div><div class="eyebrow${id==='map'?' mapSeed':''}">${esc(tag)}</div><h2 id="panelTitle">${esc(title)}</h2></div>
     ${['results','death','error'].includes(id)?'':square('close','x','Close')}</header>${body}</div>`
   if(id==='map')app.map.bind()
+  if(id==='garage')showGarageStage(app)
   if(id==='new')app.fitting.mount(app)
   panel.querySelectorAll('.list').forEach((o,i)=>{o.scrollTop=scroll[i]||0})
 }

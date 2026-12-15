@@ -6,6 +6,7 @@ import {carRotation} from './driver.js'
 import {cabins} from './cabin.js'
 import {compressed} from './files.js'
 import {dist2,hash} from './geo.js'
+import {coats,paintCode} from './garage.js'
 import {suspension} from './vehicle-surface.js'
 import {springUniforms,springPose,installDamage,setDamage} from './vehicle-finish.js'
 export {suspension}
@@ -15,7 +16,7 @@ const names=['rusty-abandoned-car','rusty-abandoned-suv','rusty-old-pickup-truck
 const limit=400
 const paint=[0xe4d8a5,0x639da5,0xb4654c,0x578b78,0xd69c50,0xb34e3c,0xcad6c8,0x557b9d,
   0x613e3c,0x364c4d,0x32404c,0x95978b,0x66785a,0xc5a995,0x547280,0xc7c1ac]
-const tint=paint.map(n=>new THREE.Color((n>>16)/200,((n>>8)&255)/200,(n&255)/200))
+const tint=[...paint,...coats.map(entry=>entry[1])].map(n=>new THREE.Color((n>>16)/200,((n>>8)&255)/200,(n&255)/200))
 
 // Reuse the solid body's vertex and instance buffers. Only draw triangles
 // around the windows a second time, after opaque seats and skin.
@@ -81,6 +82,7 @@ export class Fleet{
     this.bands=await Promise.all(names.map(n=>vehicleType(n,view)))
     this.m=new THREE.Matrix4()
     this.detail=new Coachwork(view)
+    for(const m of [...this.bands.flat(),...this.detail.batches])m.traverse(o=>o.layers.enable(5))
     this.leaf=new THREE.Matrix4();this.hinge=new THREE.Matrix4()
     this.euler=new THREE.Euler()
     this.candidates=[]
@@ -120,9 +122,9 @@ export class Fleet{
       const detailed=drivable&&d<[15,26,39][q]**2&&this.detail.parts[v.model%4].count<24
       a[15]=2;a[3]=detailed?2:drivable?1:0;a[7]=v.id===g.driving?(v.headlights?2:1):0;a[11]=v.brake&&v.id===g.driving?1:0
       const variant=hash(v.id)
-      const color=tint[variant%tint.length]
+      const color=tint[drivable&&coats[v.finish]?paint.length+v.finish:variant%paint.length]
       if(drivable){
-        a[3]+=((variant>>>8)%16)/64
+        a[3]+=paintCode(v)/64
         if(v.id===g.driving&&mesh.material.defines.CABIN)springPose(mesh.material,v,vehicleFit[v.model%4])
         setDamage(mesh,i,v)
       }

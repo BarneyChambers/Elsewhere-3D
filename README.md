@@ -100,6 +100,7 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | C, F, Q in a car | Hold to look back, toggle headlights, sound the horn |
 | V, Shift + F in a car | Switch between the driver's seat and chase view, switch high beams |
 | Comma, period, G in a car | Indicate left or right, flash the hazards |
+| T between pumps, E on foot | Stop for workshop service or collect a fuel can |
 | K, H, P | Photo mode, toggle HUD, show performance |
 | U | Toggle noclip flight or land |
 | Esc | Back or pause |
@@ -111,6 +112,10 @@ Try [climbing a pickup](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3720931.49
 On a dry, level test road, the sedan reaches about 155 km/h, the estate 139, the pickup 127 and the cargo van 108. Weather, road surface, damage, passengers, luggage and gradient affect handling. The instrument strip reports speed, gear, surface or traction state, engine revs, fuel and condition. Slow down before accessing the boot or getting out. A vehicle repair kit restores up to 45 points of condition and reduces dents. Damage to both cars survives a save. Tyre tracks, spray and fragments fade during play.
 
 A parking tap leaves another car in place. Hit it harder and the bumper overlap, cargo weight and mass of each vehicle determine how far they slide or spin. Displaced wrecks can hit other cars and infected. Their boot contents and climbable roofs follow their new position, even after leaving town or reloading. Up to eight unoccupied vehicles can slide at once. The game simulates yaw and suspension, without rollovers or detachable body panels.
+
+Press **M** and use the fuel pump button to find a garage within 2.1 km. Sunray, Petrel and Comet use suitable commercial parking areas on the Elsewhere map. Pull into the middle lane and stop. The pumps share a finite reserve. A can takes 44% of a tank. You can use the pumps on foot too. Check the service trolley for supplies.
+
+The workshop draws from the boot before your pack. Restore a dented car with scrap and a spare part while the workshop still has repairs available. Make a luggage rack from two timber, two wire and one scrap to add 18 to 32 kg of storage. It affects vehicle weight and raises the centre of gravity. All-terrain tyres trade road speed for traction in snow and dirt. You can swap back to road tyres for free. Try eight colours with three paint patterns. Drag the preview to turn the car. Each site has one free coat, then charges two coins.
 
 From the driver's seat you can turn your head with the mouse or arrow keys. Release to look forward again. The four cabins have live instruments. Their mirrors share one wide rear view updated at a lower frame rate. Rain and snow drive the wipers. Headlights cast shadows on medium and high settings. The indicators cancel when you straighten up, and a hard crash starts twelve seconds of hazard lights.
 
