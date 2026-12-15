@@ -1,3 +1,4 @@
+import {deckPanel,shelf} from './tapes-panel.js'
 import {directoryPanel} from './directory-panel.js'
 import {findsPanel,album,alarmPanel} from './journal-panel.js'
 import {garagePanel} from './garage-panel.js'
@@ -52,9 +53,10 @@ export function settingsContent(s){
 }
 function journal(app,g){
   const obj=g.objective(),group=app.group||'Condition'
-  const tabs=groupTabs(group,['Condition','Skills',...(g.partner?['Crew']:[]),'Finds','Shops','Album','Log','Statistics'])
+  const tabs=groupTabs(group,['Condition','Skills',...(g.partner?['Crew']:[]),'Finds','Shops','Tapes','Album','Log','Statistics'])
   if(group==='Finds')return tabs+findsPanel(g,app.data)
   if(group==='Shops')return tabs+directoryPanel(app,g)
+  if(group==='Tapes')return tabs+deckPanel(app,g)
   if(group==='Album')return tabs+album(g,app.selected)
   let html
   if(group==='Condition'){
@@ -174,7 +176,15 @@ export function panel(app){
     case 'garage':title=app.data.pump.name;tag=g.town+'  /  Self service';body=garagePanel(app);size='wide garage';break
     case 'exchange':title='Neighbourhood exchange';body=counterPanel(g);size='wide exchange';break
     case 'alarm':title='Pocket watch';body=alarmPanel(g);break
-    case 'journal':title='Survivor journal';body=journal(app,g);size=['Finds','Album','Shops'].includes(app.group)?'wide':'medium';break
+    case 'journal':{
+      title='Survivor journal';body=journal(app,g)
+      size=['Finds','Album','Shops'].includes(app.group)?'wide':'medium'
+      if(app.group==='Tapes'){
+        title='Road tapes';tag='Survivor journal   /   '+shelf(g).count+' of 9 collected'
+        size='wide jukebox'
+      }
+      break
+    }
     case 'departures':{
       const {fixture,kind,ref,trips,selected,error}=app.data
       title=app.data.name||fixture.ref||fixture.service
@@ -231,10 +241,19 @@ export function panel(app){
   }
   const panel=$('panel')
   panel.hidden=false
+  const keepFocus=id==='journal'&&app.group==='Tapes'?panel.querySelector('.tapeShelf'):null
+  const focus=keepFocus?.contains(document.activeElement)?document.activeElement:null
+  const y=keepFocus?.closest('.sheet')?.scrollTop
   const scroll=[...panel.querySelectorAll('.list')].map(o=>o.scrollTop)
   panel.innerHTML=`<div class="sheet ${size}" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <header><div><div class="eyebrow${id==='map'?' mapSeed':''}">${esc(tag)}</div><h2 id="panelTitle">${esc(title)}</h2></div>
     ${['results','death','error'].includes(id)?'':square('close','x','Close')}</header>${body}</div>`
+  if(keepFocus){
+    const key=focus?.dataset?.do
+    const next=key?panel.querySelector('[data-do="'+key+'"]'):focus?.id&&$(focus.id)
+    if(next)next.focus({preventScroll:true})
+    panel.querySelector('.sheet').scrollTop=y||0
+  }
   if(id==='map')app.map.bind()
   if(id==='garage')showGarageStage(app)
   if(id==='new')app.fitting.mount(app)

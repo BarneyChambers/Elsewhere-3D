@@ -1,0 +1,1122 @@
+{
+  "projects": {
+    "VCSL": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+    "VSCO-2-CE": "440300901dfe9275fd84e0b7763af1f8443ae62e"
+  },
+  "samples": {
+    "keys": {
+      "40": [
+        "VCSL",
+        "Electrophones/TX81Z/FM Piano/FMPiano_E1_vl2.wav",
+        "5834397dd380110c30477ec6c267d1016cb53682",
+        1597441
+      ],
+      "48": [
+        "VCSL",
+        "Electrophones/TX81Z/FM Piano/FMPiano_C2_vl2.wav",
+        "4493b3f535e6889f17959afe44a05d150597ca23",
+        1596178
+      ],
+      "52": [
+        "VCSL",
+        "Electrophones/TX81Z/FM Piano/FMPiano_E2_vl2.wav",
+        "a55109cf49283437d443010891586b6f96360725",
+        1543711
+      ],
+      "56": [
+        "VCSL",
+        "Electrophones/TX81Z/FM Piano/FMPiano_G#2_vl2.wav",
+        "d1a071cff2f54f8a3c91de4087b9d3796c036ae8",
+        1234417
+      ],
+      "60": [
+        "VCSL",
+        "Electrophones/TX81Z/FM Piano/FMPiano_C3_vl2.wav",
+        "51522926bb473719fe73d85d55c3fa886a222fe7",
+        1319437
+      ],
+      "68": [
+        "VCSL",
+        "Electrophones/TX81Z/FM Piano/FMPiano_G#3_vl2.wav",
+        "1224f75a4aced02911c57eaf174aadc1d919e649",
+        942760
+      ],
+      "72": [
+        "VCSL",
+        "Electrophones/TX81Z/FM Piano/FMPiano_C4_vl2.wav",
+        "5786a9fa63713f56bb2b945053331169a6c9fdaf",
+        941536
+      ],
+      "76": [
+        "VCSL",
+        "Electrophones/TX81Z/FM Piano/FMPiano_E4_vl2.wav",
+        "d11a389a6073bf488b0af2a8fa77be738e6c2d81",
+        821359
+      ],
+      "84": [
+        "VCSL",
+        "Electrophones/TX81Z/FM Piano/FMPiano_C5_vl2.wav",
+        "50ad32e5b8fdfb4d142fe24f61a2762d2c320a74",
+        664615
+      ]
+    },
+    "piano": {
+      "39": [
+        "VCSL",
+        "Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_D#1_v2_rr1_Player.wav",
+        "310db1f786c0350337c0c285dfafa196dc78764d",
+        4956492
+      ],
+      "45": [
+        "VCSL",
+        "Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_A1_v2_rr1_Player.wav",
+        "181e4f8a45afa47dbddc10a3de6fe5728f88f3f7",
+        5217440
+      ],
+      "48": [
+        "VCSL",
+        "Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_C2_v2_rr1_Player.wav",
+        "3e64901412fe7935e3a1152b0b7a2d93645e53ef",
+        4116252
+      ],
+      "52": [
+        "VCSL",
+        "Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_E2_v2_rr1_Player.wav",
+        "c0ff0593494a3a66b47ec83380b127d65d578065",
+        3875488
+      ],
+      "56": [
+        "VCSL",
+        "Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_G#2_v2_rr1_Player.wav",
+        "ffab430d9b09f8b235ada01c3007a810c386435c",
+        3987640
+      ],
+      "60": [
+        "VCSL",
+        "Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_C3_v2_rr1_Player.wav",
+        "2449d26c97873705e234ad85b94e0c651018d4a5",
+        4283328
+      ],
+      "64": [
+        "VCSL",
+        "Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_E3_v2_rr1_Player.wav",
+        "169ffb7b4ff65de84f17d4a366270c7fb1c647d6",
+        2694956
+      ],
+      "68": [
+        "VCSL",
+        "Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_G#3_v2_rr1_Player.wav",
+        "5031d170f49d26db6f5e01dd0d74108816631454",
+        3272344
+      ],
+      "72": [
+        "VCSL",
+        "Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_C4_v2_rr1_Player.wav",
+        "09dfd90293a537066bd825dac73f823bf46d0aa9",
+        2613976
+      ],
+      "76": [
+        "VCSL",
+        "Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_E4_v2_rr1_Player.wav",
+        "0727f2fc450bdf059038fbd39ee4e8e194f574ad",
+        2139416
+      ],
+      "80": [
+        "VCSL",
+        "Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_G#4_v2_rr1_Player.wav",
+        "eba43cc3dd52a4f30945711e425c020b5efc1b8d",
+        1910796
+      ],
+      "84": [
+        "VCSL",
+        "Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_C5_v2_rr1_Player.wav",
+        "197b04e4b6bbaf93ecb4bf436b5c4831a5afdec3",
+        1706624
+      ]
+    },
+    "reed": {
+      "55": [
+        "VCSL",
+        "Aerophones/Free Aerophones/Harmonica-Hohner-Super64/Sustains/Vib/Hohner-Super64_Vib_G2.wav",
+        "a4583f41ea1ba001dd0492c73ee0d073fd3ae9ef",
+        923492
+      ],
+      "60": [
+        "VCSL",
+        "Aerophones/Free Aerophones/Harmonica-Hohner-Super64/Sustains/Vib/Hohner-Super64_Vib_C3.wav",
+        "9788b283be7c83afcbce23d0836202a26849ca0e",
+        562884
+      ],
+      "67": [
+        "VCSL",
+        "Aerophones/Free Aerophones/Harmonica-Hohner-Super64/Sustains/Vib/Hohner-Super64_Vib_G3.wav",
+        "01412a2b01319406977df2d0a97b6f1faa973a8c",
+        726254
+      ],
+      "72": [
+        "VCSL",
+        "Aerophones/Free Aerophones/Harmonica-Hohner-Super64/Sustains/Vib/Hohner-Super64_Vib_C4.wav",
+        "c225ab7cc5fac3a3c521fefb41990e548482137e",
+        790394
+      ],
+      "76": [
+        "VCSL",
+        "Aerophones/Free Aerophones/Harmonica-Hohner-Super64/Sustains/Vib/Hohner-Super64_Vib_E4.wav",
+        "7104d90be180c3909d1e0b719537e2b97a8e870a",
+        796470
+      ]
+    },
+    "sax": {
+      "48": [
+        "VCSL",
+        "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato/BrettTenor_NV_Main_C2_vl2_rr1.wav",
+        "5b327c8f95808da4995f74f5f6da82bf4792f457",
+        2363426
+      ],
+      "52": [
+        "VCSL",
+        "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato/BrettTenor_NV_Main_E2_vl2_rr1.wav",
+        "0c66f6bb0744a8488c3607bc89935b7f6c2fbdc4",
+        2575376
+      ],
+      "56": [
+        "VCSL",
+        "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato/BrettTenor_NV_Main_G#2_vl2_rr1.wav",
+        "363c2d481c019aa766e8f1b38653b6a6c5afac96",
+        1938998
+      ],
+      "60": [
+        "VCSL",
+        "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato/BrettTenor_NV_Main_C3_vl2_rr1.wav",
+        "47868ef41bb3ca79f94706510d898b3cd0a6a0e2",
+        2121866
+      ],
+      "64": [
+        "VCSL",
+        "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato/BrettTenor_NV_Main_E3_vl2_rr1.wav",
+        "92f01526084bd01bc5f16344b11847220ef6d8ba",
+        2146640
+      ],
+      "68": [
+        "VCSL",
+        "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato/BrettTenor_NV_Main_G#3_vl2_rr1.wav",
+        "9dafb7ec9e6d79ebef68fa6f0cd1dd259d8d2b45",
+        2029766
+      ],
+      "72": [
+        "VCSL",
+        "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato/BrettTenor_NV_Main_C4_vl2_rr1.wav",
+        "9e9df9d0336413de8ba7b3aa4f0a564bdee17346",
+        2463728
+      ]
+    },
+    "harp": {
+      "50": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Concert Harp/KSHarp_D2_mf1.wav",
+        "2a9d5a18ceb32459a29995a4e68e06c8f78dff5d",
+        1741118
+      ],
+      "53": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Concert Harp/KSHarp_F2_mf1.wav",
+        "03c3ce65453dc79a0b36805126b57574ff7dc654",
+        3086590
+      ],
+      "57": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Concert Harp/KSHarp_A2_mf1.wav",
+        "265383d75cb23b2882ca297e6c50908e3ec8247a",
+        2007670
+      ],
+      "64": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Concert Harp/KSHarp_E3_mf1.wav",
+        "5c6c7410ae0ff7800214931f9db9a7f52db5987e",
+        2461138
+      ],
+      "71": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Concert Harp/KSHarp_B3_mf1.wav",
+        "8d06cd55bc871d19f25a2bb1b56c7a567aabbc6b",
+        1981130
+      ],
+      "74": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Concert Harp/KSHarp_D4_mf1.wav",
+        "342eec5072e2c0a7fb7cb03b6f5b46d84ed6ac69",
+        1921690
+      ],
+      "81": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Concert Harp/KSHarp_A4_mf1.wav",
+        "acbece38a84e886cb5516e0f29d6ff5d38900fe1",
+        2143618
+      ],
+      "84": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Concert Harp/KSHarp_C5_mf1.wav",
+        "748b4b1366616972c2a22e81fc48a86178801c45",
+        1237142
+      ]
+    },
+    "steel": {
+      "50": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str1_Main_D2_vl2_rr1.wav",
+        "d9f4387ff90c1f38cc38c9be86657a836ff52977",
+        3466544
+      ],
+      "54": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str1_Main_F#2_vl2_rr1.wav",
+        "3bc7ea47ad2abf0b5118cba6e7528677d48ba46c",
+        1524986
+      ],
+      "57": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_A2_vl2_rr1.wav",
+        "7752aa6ee241c3aa30d514873322744e353ac8d6",
+        2448434
+      ],
+      "59": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_B2_vl2_rr1.wav",
+        "b0fac6692a5baed4fd663852f5d190e3ff83961b",
+        1532882
+      ],
+      "62": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_D3_vl2_rr1.wav",
+        "8a723759648def9ae368a1168db7a2fb38c411b6",
+        2256716
+      ],
+      "66": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_F#3_vl2_rr1.wav",
+        "068955b1584bce8e245f96f9bfe02a080fad670e",
+        1143626
+      ],
+      "69": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_A3_vl2_rr1.wav",
+        "048e6015df8f564b94e6d98f66ea4f89b308e963",
+        2144744
+      ],
+      "71": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_B3_vl2_rr1.wav",
+        "7d823cf6a95d90a7926bf7d6eb1dc926112fdb8f",
+        2108888
+      ],
+      "74": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_D4_vl2_rr1.wav",
+        "c9ede39d1cd5db1bad20e0213ea80de6b64355ce",
+        1729442
+      ],
+      "78": [
+        "VCSL",
+        "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_F#4_vl2_rr1.wav",
+        "2292bd5641b76c678e917b6ea0723589b01193e8",
+        1035302
+      ]
+    },
+    "vibes": {
+      "57": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_A2_v2_rr1_Main.wav",
+        "2beb86397ab2fedb87a8428e5bc715deefa9ea38",
+        2420596
+      ],
+      "60": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C3_v2_rr1_Main.wav",
+        "750bf1b714d4435a11fc4f53226c0fc27e251541",
+        2117636
+      ],
+      "64": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_E3_v2_rr1_Main.wav",
+        "3e5d93391a1e94724a6e2e2cb2f75181ea78e2dc",
+        2665284
+      ],
+      "67": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_G3_v2_rr1_Main.wav",
+        "daeca7e9d2fa64996c0c59473786a9594235879a",
+        3221132
+      ],
+      "71": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_B3_v2_rr1_Main.wav",
+        "c2050a8979ad5673be81c0466833014736254977",
+        2851524
+      ],
+      "74": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_D4_v2_rr1_Main.wav",
+        "88e93ea2798d9583c81a867a8a27c7559c873c35",
+        2625224
+      ],
+      "81": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_A4_v2_rr1_Main.wav",
+        "f49a1fadfdbc378aacbfbb2a57a6fb434dd90ede",
+        2388580
+      ],
+      "84": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C5_v2_rr1_Main.wav",
+        "7896c7155ca938445cf59e16c779c4504e911630",
+        1161864
+      ]
+    },
+    "marimba": {
+      "48": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C2_med_01.wav",
+        "8d18c94d5945941574e44563a60908d9f8c11430",
+        1785050
+      ],
+      "55": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_G2_med_01.wav",
+        "f27193e84ff36d8c16ddc4a59bc89acc79d426ae",
+        1513244
+      ],
+      "59": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_B2_med_01.wav",
+        "c936311bb0a094e7a6625f3c8a4914754242583d",
+        1495616
+      ],
+      "65": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_F3_med_01.wav",
+        "2c74c56eba169268ec3e74bc2de31fb282716a58",
+        1382924
+      ],
+      "72": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C4_med_01.wav",
+        "85c657dd0a8f58808efad5e9184d5b9124285512",
+        655244
+      ],
+      "79": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_G4_med_01.wav",
+        "be84c27de4fea671b78c82591aa6d6f98c06619e",
+        580262
+      ],
+      "83": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_B4_med_01.wav",
+        "9393bece679f9d698a8b8acf81be463c07247576",
+        433802
+      ]
+    },
+    "glock": {
+      "79": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Glockenspiel/glock_medium_G4_01.wav",
+        "a7d9ca6c68e4c56327d83f0653ee3e16e4810265",
+        1271310
+      ],
+      "84": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Glockenspiel/glock_medium_C5_01.wav",
+        "db079c70946137f543820b6a6ac023d0afaac47c",
+        1271310
+      ],
+      "91": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Glockenspiel/glock_medium_G5_01.wav",
+        "dbaf80bc3975016095de3a611a202b581931311c",
+        1226714
+      ]
+    },
+    "recorder": {
+      "65": [
+        "VCSL",
+        "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain/AltRecorder_Sus_F3_rr1_Main.wav",
+        "937d7179bc3c84aed37adfa0923457c702cfe876",
+        3254828
+      ],
+      "70": [
+        "VCSL",
+        "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain/AltRecorder_Sus_A#3_rr1_Main.wav",
+        "3acd941e392d3e6a7891c695176e672dc6725c6b",
+        3003932
+      ],
+      "76": [
+        "VCSL",
+        "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain/AltRecorder_Sus_E4_rr1_Main.wav",
+        "88da0dcbab8d56db321611a7c3c72ee75a299a51",
+        2312324
+      ],
+      "82": [
+        "VCSL",
+        "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain/AltRecorder_Sus_A#4_rr1_Main.wav",
+        "5fc13b13089874e826bc1528c643f25ce17aaf3d",
+        2279160
+      ],
+      "86": [
+        "VCSL",
+        "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain/AltRecorder_Sus_D5_rr1_Main.wav",
+        "3bd9927364a7f3b5efb6c847715125f88f6f8e8e",
+        2345620
+      ]
+    },
+    "bass": {
+      "28": [
+        "VSCO-2-CE",
+        "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E0_v3_rr1.wav",
+        "3258f6728cacc74c5ad6addadaa8a61cbb9d57cd",
+        901744
+      ],
+      "31": [
+        "VSCO-2-CE",
+        "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_G0_v3_rr1.wav",
+        "219542998cac263bb0b5bd03ab02fd6bbdcb3d21",
+        636880
+      ],
+      "34": [
+        "VSCO-2-CE",
+        "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_A#0_v3_rr1.wav",
+        "b5525c15a77e1871feb42f70cc17a6650aee4355",
+        417360
+      ],
+      "36": [
+        "VSCO-2-CE",
+        "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_C1_v3_rr1.wav",
+        "eb8c1aa8049e386288b71b7678098352a0c8f037",
+        400396
+      ],
+      "40": [
+        "VSCO-2-CE",
+        "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E1_v3_rr1.wav",
+        "1cada4277b16b2eb8b240d4a6da4bbd3aca989a0",
+        518876
+      ]
+    },
+    "violin": {
+      "57": [
+        "VSCO-2-CE",
+        "Strings/Violin Section/susVib/VlnEns_susVib_A2_v2.wav",
+        "5960b46c4678a146834594031d0bba1048855102",
+        2231504
+      ],
+      "59": [
+        "VSCO-2-CE",
+        "Strings/Violin Section/susVib/VlnEns_susVib_B2_v2.wav",
+        "4f54ea9180f4c11ec3d0e92f556003be59cb0f0c",
+        2373380
+      ],
+      "62": [
+        "VSCO-2-CE",
+        "Strings/Violin Section/susVib/VlnEns_susVib_D3_v2.wav",
+        "31143ae1a31ddd57baa38b3e79a4415b108a0007",
+        2457908
+      ],
+      "69": [
+        "VSCO-2-CE",
+        "Strings/Violin Section/susVib/VlnEns_susVib_A3_v2.wav",
+        "401653718e521b65712da594a53d22184f4a207a",
+        1671704
+      ],
+      "72": [
+        "VSCO-2-CE",
+        "Strings/Violin Section/susVib/VlnEns_susVib_C4_v2.wav",
+        "1c8e05059b270f870342a03e19b93882d6dd1e1b",
+        2017512
+      ],
+      "76": [
+        "VSCO-2-CE",
+        "Strings/Violin Section/susVib/VlnEns_susVib_E4_v2.wav",
+        "2c33cc296b9b3654fd08fc9e9887042eabee738d",
+        1702620
+      ],
+      "79": [
+        "VSCO-2-CE",
+        "Strings/Violin Section/susVib/VlnEns_susVib_G4_v2.wav",
+        "c36674326c6d0b6ae8bf5d20b52b6ddd005719bb",
+        2150136
+      ]
+    },
+    "pluck": {
+      "57": [
+        "VSCO-2-CE",
+        "Strings/Violin Section/Pizz/VlnEns_Pizz_A2_v2_rr1.wav",
+        "67424af2bfc19cbac72eee6a8fdba6acebbf735e",
+        187354
+      ],
+      "59": [
+        "VSCO-2-CE",
+        "Strings/Violin Section/Pizz/VlnEns_Pizz_B2_v2_rr1.wav",
+        "13603a872baf1c825d6f1adea446033872b3995e",
+        180134
+      ],
+      "62": [
+        "VSCO-2-CE",
+        "Strings/Violin Section/Pizz/VlnEns_Pizz_D3_v2_rr1.wav",
+        "72d0589858c7bcd1e8c616c9ae5e384dd53851be",
+        391226
+      ],
+      "69": [
+        "VSCO-2-CE",
+        "Strings/Violin Section/Pizz/VlnEns_Pizz_A3_v2_rr1.wav",
+        "251db5f874e4d431601a5f76b7a780cc1e5ef489",
+        194010
+      ],
+      "72": [
+        "VSCO-2-CE",
+        "Strings/Violin Section/Pizz/VlnEns_Pizz_C4_v2_rr1.wav",
+        "2321eac4b4d5b26823a89e56a98e232fc143e121",
+        184590
+      ],
+      "76": [
+        "VSCO-2-CE",
+        "Strings/Violin Section/Pizz/VlnEns_Pizz_E4_v2_rr1.wav",
+        "34adeb666686974d1a7c2eab5ff6109014b96908",
+        146742
+      ],
+      "79": [
+        "VSCO-2-CE",
+        "Strings/Violin Section/Pizz/VlnEns_Pizz_G4_v2_rr1.wav",
+        "9a723d81746d3241c1adcea38fc925fed558c735",
+        184102
+      ],
+      "83": [
+        "VSCO-2-CE",
+        "Strings/Violin Section/Pizz/VlnEns_Pizz_B4_v2_rr1.wav",
+        "521e295e499f4b578c6f31f5a26968b03beb77d5",
+        106362
+      ]
+    },
+    "solo": {
+      "67": [
+        "VSCO-2-CE",
+        "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G3_p.wav",
+        "bc5f7d33610abbc3000f432562f36063f1d3d725",
+        2788822
+      ],
+      "69": [
+        "VSCO-2-CE",
+        "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_A3_p.wav",
+        "7122b440f4dbd148a81319fca1d04a550710cef3",
+        2911130
+      ],
+      "72": [
+        "VSCO-2-CE",
+        "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_C4_p.wav",
+        "9f876cafa572a8719e2e93fc994c5303992b8e62",
+        3096650
+      ],
+      "79": [
+        "VSCO-2-CE",
+        "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G4_p.wav",
+        "7324564c663bf239802020287c217b27c76b8142",
+        2594066
+      ],
+      "81": [
+        "VSCO-2-CE",
+        "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_A4_p.wav",
+        "e8667671328e1cfcd769a7624c26fac133ad7b0f",
+        2612122
+      ]
+    },
+    "cello": {
+      "40": [
+        "VSCO-2-CE",
+        "Strings/Cello Section/susvib/susvib_E1_v1_1.wav",
+        "fcd27d29a8c0d520539cef6aad659bf9006ae730",
+        2468348
+      ],
+      "43": [
+        "VSCO-2-CE",
+        "Strings/Cello Section/susvib/susvib_G1_v1_1.wav",
+        "42a2731d11a4749c3026f0618e21a8c9370c2024",
+        2161700
+      ],
+      "47": [
+        "VSCO-2-CE",
+        "Strings/Cello Section/susvib/susvib_B1_v1_1.wav",
+        "d6a4a2d1a688c6ccb4e1e1a56b878c9c93df468b",
+        2372492
+      ],
+      "50": [
+        "VSCO-2-CE",
+        "Strings/Cello Section/susvib/susvib_D2_v1_1.wav",
+        "8076f809d4f6a8057f3835e12d22751a25e39252",
+        2550956
+      ],
+      "57": [
+        "VSCO-2-CE",
+        "Strings/Cello Section/susvib/susvib_A2_v1_1.wav",
+        "76df6b474aff133b2ac9d96bf2466cb6fd865c72",
+        2336738
+      ],
+      "60": [
+        "VSCO-2-CE",
+        "Strings/Cello Section/susvib/susvib_C3_v1_1.wav",
+        "73ccb5dc2cc2a07926a1c41aa3c5621b19f420bf",
+        2444174
+      ],
+      "64": [
+        "VSCO-2-CE",
+        "Strings/Cello Section/susvib/susvib_E3_v1_1.wav",
+        "63f4d6df3a25fb95f417b5d45b5f8bf6a11107bf",
+        2456672
+      ],
+      "67": [
+        "VSCO-2-CE",
+        "Strings/Cello Section/susvib/susvib_G3_v1_1.wav",
+        "7880157fbb8e57fb0b7a694b8569701bc0d942ea",
+        2431598
+      ]
+    },
+    "brass": {
+      "57": [
+        "VSCO-2-CE",
+        "Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_A2_v2_rr1.wav",
+        "c1426b74117537c0d900ee0f1a50abe9f80b826d",
+        764780
+      ],
+      "60": [
+        "VSCO-2-CE",
+        "Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_C3_v2_rr1.wav",
+        "316ddd83d62f71464691f55e695c9911baa74fde",
+        824692
+      ],
+      "63": [
+        "VSCO-2-CE",
+        "Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_D#3_v2_rr1.wav",
+        "02b6e138b28395422cf5e17ed63b274dc6e11b20",
+        875568
+      ],
+      "67": [
+        "VSCO-2-CE",
+        "Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_G3_v2_rr1.wav",
+        "5fd67b87a2480ec65e1f5645147f47b516afee73",
+        854568
+      ],
+      "70": [
+        "VSCO-2-CE",
+        "Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_A#3_v2_rr1.wav",
+        "165691debf78d3fc3135a8c20a36cb00244fe604",
+        926408
+      ],
+      "77": [
+        "VSCO-2-CE",
+        "Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_F4_v2_rr1.wav",
+        "7efbcf69d646e70f8ea35df190235b4ad85290eb",
+        990092
+      ]
+    },
+    "mute": {
+      "58": [
+        "VSCO-2-CE",
+        "Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_A#2_v1_rr1.wav",
+        "8c07d36b12377e768b3a4e8d03de8f4d913239c9",
+        943416
+      ],
+      "60": [
+        "VSCO-2-CE",
+        "Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_C3_v1_rr1.wav",
+        "03bbd1cd153bf117a93d5d49b0c8eaa1f05476bc",
+        1132648
+      ],
+      "63": [
+        "VSCO-2-CE",
+        "Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_D#3_v1_rr1.wav",
+        "153fb63335248e4aaaf69f4f8a5ee1153f2bcfc8",
+        953588
+      ],
+      "68": [
+        "VSCO-2-CE",
+        "Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_G#3_v1_rr1.wav",
+        "3f2579627d5bc4d2411d40ce5e210ada07fc46a2",
+        932212
+      ],
+      "70": [
+        "VSCO-2-CE",
+        "Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_A#3_v1_rr1.wav",
+        "c315e277948b8305d5acbb9c0555a546d30c4525",
+        1386848
+      ],
+      "77": [
+        "VSCO-2-CE",
+        "Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_F4_v1_rr1.wav",
+        "9d0e7c7cdbddd5030e0086d377e5782bc693fa85",
+        1326540
+      ]
+    },
+    "horn": {
+      "43": [
+        "VSCO-2-CE",
+        "Brass/F Horn/sus/MOHorn_sus_G1_v2_1.wav",
+        "e09ff9550c6ed4b660baeaba5497040ca7add35e",
+        1300556
+      ],
+      "46": [
+        "VSCO-2-CE",
+        "Brass/F Horn/sus/MOHorn_sus_A#1_v2_1.wav",
+        "62c15504278f9c2dfaa0006530d34a5a3d92ecb0",
+        2740036
+      ],
+      "50": [
+        "VSCO-2-CE",
+        "Brass/F Horn/sus/MOHorn_sus_D2_v2_1.wav",
+        "665f09cf0fe70efdcec1d93b064d5a5a32d6ebe0",
+        2583372
+      ],
+      "53": [
+        "VSCO-2-CE",
+        "Brass/F Horn/sus/MOHorn_sus_F2_v2_1.wav",
+        "37655b24ac23b96a47a6bb75c091bedef6913632",
+        2558276
+      ],
+      "57": [
+        "VSCO-2-CE",
+        "Brass/F Horn/sus/MOHorn_sus_A2_v2_1.wav",
+        "5ea35c7b0bf50d85195ba726380e611817f4ba9a",
+        2542000
+      ],
+      "60": [
+        "VSCO-2-CE",
+        "Brass/F Horn/sus/MOHorn_sus_C3_v2_1.wav",
+        "9f89dc248404a1a1e0240035ac5fa55c89e9c9cd",
+        2240888
+      ]
+    },
+    "flute": {
+      "64": [
+        "VSCO-2-CE",
+        "Woodwinds/Flute/susvib/LDFlute_susvib_E3_v1_1.wav",
+        "ee1008bf0f9dde16d2c584b0cca67fc79889d298",
+        2802054
+      ],
+      "69": [
+        "VSCO-2-CE",
+        "Woodwinds/Flute/susvib/LDFlute_susvib_A3_v1_1.wav",
+        "1e8972d4e28dbf8b48e348b93c7862f29b0edfab",
+        2117124
+      ],
+      "72": [
+        "VSCO-2-CE",
+        "Woodwinds/Flute/susvib/LDFlute_susvib_C4_v1_1.wav",
+        "7be22f8b86e5dc405a10f51dd71d44712d23c9aa",
+        2009832
+      ],
+      "76": [
+        "VSCO-2-CE",
+        "Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_1.wav",
+        "19c052eab97d1e823fd7d8344c05d94dc7dd4733",
+        2144718
+      ],
+      "81": [
+        "VSCO-2-CE",
+        "Woodwinds/Flute/susvib/LDFlute_susvib_A4_v1_1.wav",
+        "1202232193c565a79618a1696913714e9fe1ad20",
+        1942296
+      ],
+      "84": [
+        "VSCO-2-CE",
+        "Woodwinds/Flute/susvib/LDFlute_susvib_C5_v1_1.wav",
+        "5dc3e06072700651fe1844aafd304633692c6e97",
+        1930938
+      ]
+    },
+    "clarinet": {
+      "53": [
+        "VSCO-2-CE",
+        "Woodwinds/Clarinet/susLong/DCClar_susLong_F2_v2_rr1_sum.wav",
+        "090db5da13fb0ec67673b6a656887644c923d341",
+        1835164
+      ],
+      "58": [
+        "VSCO-2-CE",
+        "Woodwinds/Clarinet/susLong/DCClar_susLong_A#2_v2_rr1_sum.wav",
+        "4ab307dd0c82ce0900eb7439bdb8d0a1008d4034",
+        1909388
+      ],
+      "62": [
+        "VSCO-2-CE",
+        "Woodwinds/Clarinet/susLong/DCClar_susLong_D3_v2_rr1_sum.wav",
+        "dfffae60b3793d9687b2cb2c9b3850f593c723c6",
+        1876188
+      ],
+      "65": [
+        "VSCO-2-CE",
+        "Woodwinds/Clarinet/susLong/DCClar_susLong_F3_v2_rr1_sum.wav",
+        "1a445b0610a060c571574916d140344fc60922b2",
+        2069572
+      ],
+      "70": [
+        "VSCO-2-CE",
+        "Woodwinds/Clarinet/susLong/DCClar_susLong_A#3_v2_rr1_sum.wav",
+        "c80415402c31b050eb51796e17fba541a24a57a0",
+        1791140
+      ],
+      "74": [
+        "VSCO-2-CE",
+        "Woodwinds/Clarinet/susLong/DCClar_susLong_D4_v2_rr1_sum.wav",
+        "9efaf747591d3c39b7b6e87a077963a1ac71ae45",
+        2047596
+      ],
+      "77": [
+        "VSCO-2-CE",
+        "Woodwinds/Clarinet/susLong/DCClar_susLong_F4_v2_rr1_sum.wav",
+        "9188e6eb2204ec227bac95cf254b9ce20e5d9d58",
+        2142808
+      ]
+    },
+    "kick": {
+      "0": [
+        "VCSL",
+        "Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v5_rr1_Sum.wav",
+        "6a3b5a0fdc56be45b6188c026b2221c31ba8ecb4",
+        588092
+      ],
+      "1": [
+        "VCSL",
+        "Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v5_rr2_Sum.wav",
+        "cb6a7fc6201c4466ab5ea2a0bc62359a04d2ca37",
+        614388
+      ]
+    },
+    "sn": {
+      "0": [
+        "VCSL",
+        "Membranophones/Struck Membranophones/Snare Drum, Modern 1/Snare2_HitSN_v5_rr1_Mid.wav",
+        "7439fbcbbce4e29decc5220808799615ce15c22b",
+        240496
+      ],
+      "1": [
+        "VCSL",
+        "Membranophones/Struck Membranophones/Snare Drum, Modern 1/Snare2_HitSN_v5_rr2_Mid.wav",
+        "3d9a5146f588c2e213bc608071e7464fbe5a70f4",
+        255456
+      ]
+    },
+    "ghost": {
+      "0": [
+        "VCSL",
+        "Membranophones/Struck Membranophones/Snare Drum, Modern 1/Snare2_taps_v4_rr1_Mid.wav",
+        "cd13cbaa7cfa040dbc758ab60085d2039681d980",
+        247020
+      ],
+      "1": [
+        "VCSL",
+        "Membranophones/Struck Membranophones/Snare Drum, Modern 1/Snare2_taps_v4_rr2_Mid.wav",
+        "289de7c3688e7b0714a75aeffb5db5abc2fe46e1",
+        187948
+      ]
+    },
+    "hat": {
+      "0": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitC_v2_rr1_Mid.wav",
+        "6855f948794d15bbc636996256cab0a14839e6a1",
+        247272
+      ],
+      "1": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitC_v2_rr2_Mid.wav",
+        "7c01881e59793e38511450ff217fb7eee60809fa",
+        250072
+      ]
+    },
+    "open": {
+      "0": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitO_rr1_Mid.wav",
+        "e55c1c8af186f34aee593b05f621aed9b11915b9",
+        1026612
+      ],
+      "1": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitO_rr2_Mid.wav",
+        "641fbcede0367db8767536d48b65e42c79cfccc5",
+        1086072
+      ]
+    },
+    "foot": {
+      "0": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_Close_rr1_Mid.wav",
+        "c4b2cdf0400e6b46f9dd2c59212adf44f4440775",
+        236820
+      ],
+      "1": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_Close_rr2_Mid.wav",
+        "75699db1d97c8b19711561b70f7169107c08792f",
+        254600
+      ]
+    },
+    "ride": {
+      "0": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_hit_bell_mf1.wav",
+        "3eee09cfd9268cf7a5b867ae08ea1e7df8735bb9",
+        1279550
+      ],
+      "1": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_hit_stick_mp1.wav",
+        "22733b4388f26829d94de380711792f7a56ab4da",
+        1399926
+      ],
+      "2": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_hit_stick_pp1.wav",
+        "012211003ea58fa9075c356592ead89e937ab96b",
+        1152978
+      ]
+    },
+    "crash": {
+      "0": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_hit_mp1.wav",
+        "1a66cc768a4595533aab424baf00fddfa316cfb9",
+        1981318
+      ]
+    },
+    "clang": {
+      "0": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Cabasa/Cabasa1_Hit_rr1_Mid.wav",
+        "19fd70a00210ba0d9cd1734b542d9a033fb3a881",
+        143312
+      ],
+      "1": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Cabasa/Cabasa1_Hit_rr2_Mid.wav",
+        "876025a46bb9fa429847924e573985aa94be05b4",
+        156688
+      ]
+    },
+    "clap": {
+      "0": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Claps/Clap_rr1.wav",
+        "e033dc2c58e13d3edcb7a61bd6f1bc90310562ae",
+        141974
+      ],
+      "1": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Claps/Clap_rr3.wav",
+        "045be34ec05a829f38d42cb643c4d1cda70e9cd0",
+        132222
+      ]
+    },
+    "rim": {
+      "0": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Woodblock/wood_click_mp.wav",
+        "f625cb9b072b8a88ad588f8c125654f31e8c36cb",
+        134674
+      ],
+      "1": [
+        "VSCO-2-CE",
+        "VSCO 1 Percussion/varWood/wood_click_mp.wav",
+        "f625cb9b072b8a88ad588f8c125654f31e8c36cb",
+        134674
+      ]
+    },
+    "box": {
+      "0": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Cajon/Cajon_hit1_f_rr1.wav",
+        "fb3a34a2db5b3456efd8b9650851d7716a5b9bd1",
+        222546
+      ],
+      "1": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Cajon/Cajon_hit1_f_rr2.wav",
+        "d8d5f6c35d73b64cb2d08c1f7673986b696cd84b",
+        242438
+      ]
+    },
+    "tamb": {
+      "0": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Hit_v1_rr1_Mid.wav",
+        "11c538acc0aee9abfd5087d6ff4866753f388b29",
+        338496
+      ],
+      "1": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Hit_v2_rr1_Mid.wav",
+        "aad955871ad59069036194cf73591a6930a91621",
+        293256
+      ]
+    },
+    "bongo": {
+      "0": [
+        "VCSL",
+        "Membranophones/Struck Membranophones/Bongos/BongoH_Hit1_v3_rr1_Mid.wav",
+        "bcdbab01d815e676c177f01cb99453905f18d7d9",
+        205208
+      ],
+      "1": [
+        "VCSL",
+        "Membranophones/Struck Membranophones/Bongos/BongoH_Hit1_v3_rr2_Mid.wav",
+        "82c2ea65a18a0eded8da7560970fbf3e2186b8cf",
+        186744
+      ]
+    },
+    "conga": {
+      "0": [
+        "VCSL",
+        "Membranophones/Struck Membranophones/Conga/Conga_HitN_v3_rr1_Sum.wav",
+        "54484187ce3db3ea58ea04e22b1afd573499230d",
+        231124
+      ],
+      "1": [
+        "VCSL",
+        "Membranophones/Struck Membranophones/Conga/Conga_HitN_v3_rr2_Sum.wav",
+        "961882f2c14007f608154f482438a1eda6af6e33",
+        178648
+      ]
+    },
+    "tom": {
+      "0": [
+        "VCSL",
+        "Membranophones/Struck Membranophones/Tom 1/Mallet/TomH_HitM_v4_rr1_Mid.wav",
+        "fcb80debfe600dfe528d63da5200d473b8eaf0b5",
+        462416
+      ],
+      "1": [
+        "VCSL",
+        "Membranophones/Struck Membranophones/Tom 1/Mallet/TomH_HitM_v4_rr2_Mid.wav",
+        "a6516839e917604b92286dcf1dbd8626c0665f0c",
+        493220
+      ]
+    },
+    "shake": {
+      "0": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerHighFaster_Down_rr1.wav",
+        "d04a94860571471202fbf14cfcb4cc90a15ef873",
+        31556
+      ],
+      "1": [
+        "VCSL",
+        "Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerHighFaster_Up_rr1.wav",
+        "831b3482793512402dfd6f015d4a3d4abf432e49",
+        32196
+      ]
+    },
+    "train": {
+      "0": [
+        "VCSL",
+        "Aerophones/Edge-blown Aerophones/Train Whistle, Toy/Main_TrainLow_Short-001.wav",
+        "20be2da290b01153bd486e61d97f043e30d4bd5e",
+        197284
+      ]
+    }
+  }
+}

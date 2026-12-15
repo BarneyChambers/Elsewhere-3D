@@ -1,4 +1,5 @@
 import {hash,random} from './geo.js'
+import {edition} from './recordings.js'
 import {homeStory} from './places.js'
 
 export const stalls={
@@ -26,5 +27,9 @@ export function standStock(f,seed){
   const bag={}
   const choice=r.pick(stalls[f.stall].stock)
   for(const id of choice.split(' '))bag[id]=(bag[id]||0)+(id==='coins'?r.int(1,4):1)
+  if(f.stall==='records'){
+    delete bag.cassette
+    bag[edition(f,seed)]=1
+  }
   return bag
 }

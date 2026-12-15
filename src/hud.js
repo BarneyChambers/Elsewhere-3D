@@ -1,3 +1,4 @@
+import {recording,runTime} from './recordings.js'
 import {shiftHint} from './gearbox.js'
 import {hitchGuide} from './tow.js'
 import {linked,camper} from './caravan.js'
@@ -125,7 +126,7 @@ function helpKeys(g){
     if(g.padHints)return '<div>Drive / Brake <kbd>RT LT</kbd></div><div>Handbrake <kbd>A</kbd></div><div>Creep <kbd>B</kbd></div><div>'+(manual?'Auto':'Manual')+' <kbd>X</kbd></div><div>Shift <kbd>LB RB</kbd></div><div>View <kbd>Y</kbd></div><div>Look back <kbd>RS</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
     const mode=manual?'<div>Shift <kbd>Scroll</kbd></div><div>Auto <kbd>X</kbd></div>':g.speed<2?'<div>Manual <kbd>X</kbd></div>':''
     const keys=g.cockpit?'<div>Chase camera <kbd>V</kbd></div>':'<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake / reverse <kbd>S</kbd></div><div>Handbrake <kbd>Space</kbd></div><div>Driver view <kbd>V</kbd></div>'
-    return keys+mode+'<div>Look back <kbd>C</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
+    return keys+mode+'<div>Tapes <kbd>Shift J</kbd></div><div>Look back <kbd>C</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
   }
   if(g.equip.gun)return '<div>'+(g.firstPerson?'Leave view':'First person')+' <kbd>Tap RMB</kbd></div><div>Shoulder <kbd>Hold RMB</kbd></div><div>Reload <kbd>R</kbd></div><div>Hands <kbd>X</kbd></div>'
   if(!g.equip.gun&&(g.equip.blade||g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){
@@ -142,7 +143,9 @@ export function drawHud(g,view,settings,metrics){
   update('directions',g.directions?`<b>${g.directions.arrow}</b> ${g.directions.text}<small>${readableDistance(g.directions.remaining)} remaining</small>`:'')
   const rate=g.mode==='explore'?g.climateControl?.rate:undefined
   const speed=rate===0?'Frozen':rate>1?rate+'×':''
-  update('time',`${speed?'<span class="rateBadge">'+speed+'</span>':''}${icon(g.dark&&g.weather==='Clear'?'energy':g.weather.toLowerCase(),18)}${g.date}<div class="tiny">Day ${pad2(g.day)}  /  ${esc(g.weather)} · ${Math.round(g.degrees)}°C</div>`)
+  const tape=g.driving&&!g.flight&&g.deck?.playing?recording(g.deck.id):null
+  const now=tape?`<div class="nowPlaying"><span>♪</span> ${esc(tape.name)} <b>${runTime(g.deck.at)}</b></div>`:''
+  update('time',`${speed?'<span class="rateBadge">'+speed+'</span>':''}${icon(g.dark&&g.weather==='Clear'?'energy':g.weather.toLowerCase(),18)}${g.date}<div class="tiny">Day ${pad2(g.day)}  /  ${esc(g.weather)} · ${Math.round(g.degrees)}°C</div>${now}`)
   if(g.glasses){
     for(const id of ['needs','context','directions','prompts','hints'])update(id,'')
     update('hotbar','<div class="action"><kbd>Scroll</kbd> Zoom &nbsp; <kbd>E</kbd> Mark &nbsp; <kbd>X</kbd> Lower</div>')

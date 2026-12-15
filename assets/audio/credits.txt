@@ -71,3 +71,11 @@ Water Waves · transitking (Submitted by qubodup)
 https://opengameart.org/content/water-waves
 Park ambiences · Thimras
 https://opengameart.org/content/park-ambiences
+
+Road tapes · original music for Elsewhere 3D
+The nine bands and labels are fictional. Individual instrument takes are CC0.
+Versilian Community Sample Library · Versilian Studios and contributors
+https://versilian-studios.com/vcsl/
+VSCO 2 Community Edition · Versilian Studios and contributors
+https://github.com/sgossner/VSCO-2-CE
+Sources and arrangements are in tools/audio/instruments.json and tools/audio/tapes.py.

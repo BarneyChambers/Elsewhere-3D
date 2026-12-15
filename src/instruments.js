@@ -1,10 +1,12 @@
 import * as T from 'three'
+import {recording,runTime} from './recordings.js'
 import {shiftHint} from './gearbox.js'
 import {blink} from './vehicle-electrics.js'
 import {clamp,hash,random} from './geo.js'
 
 // A screen printed backplate is painted once per model. Only the needles,
-// tell-tales and counters move. It takes one 640 × 192 texture in the cab.
+// tell-tales and counters move. The lower third of the same 640 × 288
+// texture drives the stereo so the cab needs no additional draw calls.
 export const clusters=[
   {ink:'#eff0d5',lamp:'#7fffc7',needle:'#ff633b',face:'#172327',trim:0x68777b,mark:'SEABIRD',limit:180},
   {ink:'#fff0ce',lamp:'#ffcb6e',needle:'#e15023',face:'#241f1a',trim:0x895433,mark:'ADVENTURER',limit:160},
@@ -12,9 +14,9 @@ export const clusters=[
   {ink:'#eee8d0',lamp:'#ff9f51',needle:'#ff6a42',face:'#1e2326',trim:0x876446,mark:'RIDGELINE',limit:160}
 ]
 const width=640,height=192
-function canvas(){
+function canvas(extra=0){
   const c=document.createElement('canvas')
-  c.width=width;c.height=height
+  c.width=width;c.height=height+extra
   const ctx=c.getContext('2d',{alpha:false})
   ctx.textAlign='center';ctx.textBaseline='middle'
   return ctx
@@ -82,7 +84,7 @@ function faces(c,k,lit){
 }
 export class Instruments{
   constructor(){
-    this.layout=canvas();this.ctx=canvas()
+    this.layout=canvas();this.ctx=canvas(96)
     this.texture=new T.CanvasTexture(this.ctx.canvas)
     this.texture.minFilter=T.LinearFilter;this.texture.generateMipmaps=false
   }
@@ -93,7 +95,8 @@ export class Instruments{
     const lamp=!!(v.handbrake||v.brake)
     const code=String(k)+lit,trip=Math.round((v.metres||0)/100)
     const signal=blink(v,g.time)
-    const key=[code,signal,v.highBeam,shift,gear,trip,g.date,lamp,v.fuel<15,v.hp<30,...pointer.map(n=>Math.round(n*345))].join('/')
+    const tape=g.deck?.playing?recording(g.deck.id):null
+    const key=[code,tape?.id,tape?Math.floor(g.deck.at):0,signal,v.highBeam,shift,gear,trip,g.date,lamp,v.fuel<15,v.hp<30,...pointer.map(n=>Math.round(n*345))].join('/')
     if(this.key===key||this.code===code&&this.last<=g.time&&g.time-this.last<.034)return
     const c=this.ctx
     if(this.code!==code)faces(this.layout,k,lit)
@@ -125,6 +128,17 @@ export class Instruments{
     const glare=c.createLinearGradient(0,0,24,180)
     glare.addColorStop(0,'#b9eaff1c');glare.addColorStop(.52,'#93938405');glare.addColorStop(1,'#00131b00')
     c.fillStyle=glare;c.fillRect(0,0,width,height)
+    // Vacuum fluorescent stereo display in the centre console.
+    c.fillStyle='#050e13';c.fillRect(0,height,width,96)
+    const light=lit?style.lamp:'#ffcf7c'
+    c.fillStyle=light+'24';c.fillRect(8,height+84,624,6)
+    c.fillStyle=light
+    c.fillRect(8,height+84,tape?624*g.deck.at/tape.duration:9,6)
+    const title=tape?tape.name.toUpperCase():'STEREO'
+    const mark=tape?'▶ '+tape.number:'FM'
+    label(c,65,height+43,mark,light,40,'monospace')
+    label(c,571,height+43,tape?runTime(g.deck.at):g.date,light,39,'monospace')
+    c.font='bold 39px Arial';c.fillText(title,311,height+44,364)
     this.texture.needsUpdate=true
   }
 }

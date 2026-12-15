@@ -11,6 +11,8 @@ import {showPackStage} from './pack-stage.js'
 import {handKey,switchGun} from './field-kit.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField} from './field-state.js'
 import {Fitting} from './fitting.js'
+import {deckCommand} from './recordings.js'
+import {turnDeck,tuneDeck} from './tapes-panel.js'
 import {alarmSetting,journalPoint} from './finds.js'
 import {zoomGlasses,lookThrough,markView} from './optics.js'
 import {countersNearby,exchange} from './trade.js'
@@ -504,6 +506,10 @@ class App{
         this.show('map',{shop})
       }
     }
+    else if(cmd==='deck'&&this.panelId==='journal'&&this.group==='Tapes'){
+      if(deckCommand(g,k))this.packChanged=true
+      panel(this)
+    }
     else if(cmd==='group'){this.group=k;this.selected=null;panel(this)}
     else if(cmd==='select'){this.selected=k;panel(this)}
     else if(cmd==='recipe'){this.group='All';this.selected=k;panel(this)
@@ -627,6 +633,7 @@ class App{
     })
     document.addEventListener('input',e=>{
       const el=e.target,k=el.dataset.option
+      if(this.panelId==='journal'&&this.group==='Tapes'&&tuneDeck(this.game,el))this.packChanged=true
       if(k){this.settings[k]=el.type==='checkbox'?el.checked:Number(el.value);this.options(k);if($('n-'+k))$('n-'+k).textContent=el.value}
       if(el.id==='testKit')this.testKit=el.checked
       if(el.id==='siege')this.siege=el.checked
@@ -679,11 +686,23 @@ class App{
       if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)this.audio.unlock()
       const g=this.game,key=e.code
       if(this.loading)return
+      if(g&&!e.repeat&&!g.dead&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&
+        (this.playing&&!g.flight||this.panelId==='journal'&&this.group==='Tapes')&&
+        ['Slash','Semicolon','Quote'].includes(key)){
+        e.preventDefault()
+        if(deckCommand(g,key==='Slash'?'toggle':key==='Semicolon'?'prev':'next'))this.packChanged=true
+        if(!this.playing)panel(this)
+        return
+      }
       if(!this.playing){
         if(key==='Escape'&&this.panelId){e.preventDefault();this.close();return}
         if(this.photo){
           if(key==='KeyK'&&!e.repeat)this.close()
           else if(key==='KeyH'||!e.target.matches('input,select'))this.photo.key(key)
+          return
+        }
+        if(key==='KeyJ'&&this.panelId==='journal'&&this.group==='Tapes'){
+          if(!e.repeat)this.close()
           return
         }
         if(e.target.matches('input,select,textarea'))return
@@ -748,6 +767,7 @@ class App{
         if(key==='Minus'||key==='NumpadSubtract')changeFlightSpeed(g,1)
         if(!['Escape','KeyK','KeyM','KeyN','KeyP','KeyH','KeyL','KeyF'].includes(key))return
       }
+      if(key==='KeyJ'&&e.shiftKey){this.show('journal',{group:'Tapes'});return}
       if(key==='Escape')this.show('pause')
       if(key==='KeyE')g.interact()
       if(key==='KeyK'&&!g.benchmark)this.show('photo')
@@ -916,7 +936,9 @@ class App{
     try{
       const raw=Math.max(.00001,(t-this.last)*.001),dt=Math.min(raw,.082)
       this.last=t
-      this.audio.update(this.game,this.playing)
+      const tapes=this.panelId==='journal'&&this.group==='Tapes'
+      this.audio.update(this.game,this.playing,this.playing||tapes||this.panelId==='pack'||this.panelId==='loot')
+      if(tapes)turnDeck(this,panel)
       if(this.playing){
         const g=this.game,view=this.view
         this.frame++;this.frames++;this.elapsed+=raw

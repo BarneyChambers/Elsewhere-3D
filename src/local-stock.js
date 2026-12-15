@@ -1,3 +1,4 @@
+import {addRecording} from './recordings.js'
 import {standStock} from './yard-stock.js'
 import {hash,random} from './geo.js'
 import {deliveryStock} from './delivery.js'
@@ -123,6 +124,7 @@ export function addStock(f,base,seed){
   if(f.stock==='lumber')stock('wood',r.int(2,4))
   if(f.stock==='skids')stock(r.pick(['parts','tape','cloth','scrap','gloves']))
   deliveryStock(f,stock,seed)
+  addRecording(f,seed,stock)
   for(const [id,n] of Object.entries(base))stock(id,n)
   return result
 }

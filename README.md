@@ -82,6 +82,14 @@ Walk up to a laid table. A camera beside a road map, a loaf by a set of scales o
 - **Comfort**. Carry a pocket watch and set an alarm to finish a rest early. Wear a wool scarf with a coat, use perfume or flowers for a lift, or play a cassette. A sewing tin can become twine or go into a scarf. A clinic tin unpacks into two bandages and pain relief.
 - **Breakdowns**. A workshop wrench and one scrap can recover up to 14 points of condition on a stationary vehicle, up to 65%. The wrench stays in the pack. A repair kit can restore the remaining condition.
 
+## Road tapes
+
+Look in car boots, on Night Owl Radio shelves and at tape exchanges outside homes. Each painted sleeve holds one of nine instrumentals. Pick a tape in the inventory or open **Shift+J**. You can play it on foot. In a car, the stereo also plays any tapes stored in that particular boot. Carry a favourite in your pack if you want to keep listening when you get out.
+
+The journal remembers sleeves you found, even when the recording is back at camp. Move the position slider to seek. Choose **Repeat off** to stop after the final tape in your current collection, **Repeat all** to wrap or **Repeat track** for a single recording. The deck has its own level and follows the Music setting. The pause menu suspends playback. Saves include the recording, position, volume and repeat mode.
+
+The pieces, credited to fictional in-world bands, were arranged and mixed for the game. Instrument samples are from the [Versilian Community Sample Library](https://versilian-studios.com/vcsl/) and [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE). The game includes the finished MP3s. No network access, Python or audio tools are needed to play. For the optional score build, install Python with NumPy, SciPy, SoundFile and imageio-ffmpeg. Run `python tools/audio/instruments.py .cache/samples` to download the pinned CC0 takes, then `python tools/audio/tapes.py .cache/samples assets/audio/tapes` to render all nine tracks. Append a zero-based track number to render just that track.
+
 ## Travelling together
 
 After you answer the broadcast in Survival, look for the person at the address they give you. In Exploration you can meet someone immediately in town. Try [Prince Road in Wrenwall](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3721091.5&y=8773036.3&z=17) as the Hiker. Walk straight ahead for about four seconds and turn slightly right. Press **E** to talk to Vik, give him water and escort him to his pack. Open **J → Crew** to locate him or plan a route. Try the [shorter walk from Green Lane](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3720925.46&y=8773078.94&z=17) for a different destination.
@@ -112,6 +120,8 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | F, Q, Shift+G | Torch, call out, use lure |
 | 1 to 5 | Water, beans, bandage, lure, torch |
 | Tab or I, B, J | Vicinity and inventory, crafting and construction, journal |
+| Shift+J, / | Open Road tapes, play or pause |
+| Semicolon, apostrophe | Previous or next tape |
 | M, N, L | Local map and route planning, full Elsewhere atlas, location details |
 | E, O in a car | Enter or get out, open the boot when stopped |
 | W, S, A/D, Z in a car | Accelerate, brake into reverse, steer, creep |

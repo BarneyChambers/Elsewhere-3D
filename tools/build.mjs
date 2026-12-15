@@ -33,14 +33,14 @@ export async function compile(){
     : location.href;`).replace(anchor,()=>read('src/atlas-bridge.js')+'\n'+anchor)
     .replace(link,'new URLSearchParams(cameraHash.slice(1) || window.frameElement?.dataset?.viewport || "")')
   const art={picture:'epic',title:'word',kit:'kit',field:'field',depot:'depot',storage:'storage',pantry:'pantry',
-    camp:'camp',aid:'aid',supply:'supply',market:'market',kitchen:'kitchen',keepsakes:'keepsakes',parcels:'parcels'}
+    camp:'camp',aid:'aid',supply:'supply',market:'market',kitchen:'kitchen',keepsakes:'keepsakes',parcels:'parcels',sleeves:'sleeves'}
   const uiImages=new Set(['dusk.webp','sky.webp',...Object.values(art).map(n=>n+'.webp')])
   const images=Object.fromEntries(readdirSync(resolve(root,'assets')).filter(x=>x.endsWith('.webp')&&!uiImages.has(x)).map(n=>[n.slice(0,-5),'data:image/webp;base64,'+file('assets/'+n)]))
   const fonts=[['Anton','anton',400],['Barlow','barlow-condensed',500],['Barlow','barlow-condensed',600],['Barlow','barlow-condensed',700],['Mono','ibm-plex-mono',500],
     ['Slab','alfa-slab-one',400],['Bill','bebas-neue',400],['Type','special-elite',400]]
   const css=fonts.map(([family,name,weight])=>'@font-face{font-family:'+family+';font-weight:'+weight+';font-display:swap;src:url(data:font/woff2;base64,'+file('node_modules/@fontsource/'+name+'/files/'+name+'-latin-'+weight+'-normal.woff2')+') format("woff2")}').join('\n')+
     ':root{'+Object.entries(art).map(([key,n])=>'--'+key+':url(data:image/webp;base64,'+file('assets/'+n+'.webp')+')').join(';')+'}' +
-    read('src/ui.css')+read('src/marquee.css')+read('src/inventory.css')+read('src/garage.css')
+    read('src/ui.css')+read('src/marquee.css')+read('src/inventory.css')+read('src/garage.css')+read('src/tapes.css')
   const licenses=['three','earcut',...new Set(fonts.map(([,name])=>'@fontsource/'+name))]
     .map(n=>n+'\n'+read('node_modules/'+n+'/LICENSE')).join('\n\n')
   const rigs=Object.fromEntries(readdirSync(resolve(root,'assets/characters')).filter(n=>n.endsWith('.glb'))
@@ -50,7 +50,8 @@ export async function compile(){
   const gear=Object.fromEntries(readdirSync(resolve(root,'assets/gear')).filter(n=>n.endsWith('.glb'))
     .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/gear/'+n)))]))
   const scenery=pack(readFileSync(resolve(root,'assets/scenery.glb')))
-  const audio={index:JSON.parse(read('assets/audio/index.json')),action:file('assets/audio/action.mp3'),place:file('assets/audio/place.mp3')}
+  const audio={index:JSON.parse(read('assets/audio/index.json')),action:file('assets/audio/action.mp3'),place:file('assets/audio/place.mp3'),
+    tapes:Array.from({length:9},(_,i)=>file('assets/audio/tapes/'+i+'.mp3'))}
   const data='window.GAME_FILES='+JSON.stringify({images,rigs,cars,gear,scenery,audio,worker:pack(worker),atlas:pack(atlas)})+';'
   const html=read('src/shell.html')
     .replace('/*STYLE*/',()=>css).replace('/*GAME*/',()=>data+game.replaceAll('</script','<\\/script'))

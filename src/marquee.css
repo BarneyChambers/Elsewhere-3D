@@ -63,6 +63,13 @@ option{background:var(--ink)}
 #objective small,#time .tiny{font:600 clamp(13px,.99vw,18px)/1.17 Barlow;letter-spacing:.052em;color:var(--paper)}
 #objective small{margin-top:3px}
 #time .tiny{margin-top:5px}
+.nowPlaying{display:inline-flex;align-items:center;gap:8px;margin:7px 0 0 auto;padding:5px 8px 5px 16px;background:linear-gradient(95deg,transparent,#061822cb 15%);font:600 clamp(13px,1vw,18px)/1 Barlow;letter-spacing:.04em}
+.nowPlaying span,.nowPlaying b{color:var(--warm)}
+.nowPlaying b{font:var(--mono)}
+#hud:has(.nowPlaying) #telemetry{top:calc(4vh + 99px)}
+@media(min-aspect-ratio:14/10) and (max-aspect-ratio:19/10) and (min-width:1100px){
+ #hud:has(.dash.inCab) .nowPlaying{display:none}
+}
 #health strong{font:400 22px/1 var(--credit);letter-spacing:.045em}
 #health span{background:#071c28ad;height:6px}
 #health svg{color:#ffc4a5}

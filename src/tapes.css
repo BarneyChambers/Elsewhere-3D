@@ -1,0 +1,76 @@
+.tapeShelf{display:grid;grid-template-columns:minmax(0,1.19fr) minmax(0,1fr);gap:clamp(18px,2vw,36px);align-items:start}
+.tapeSide{min-width:0}
+.tapeHero{display:flex;gap:19px;align-items:center;min-height:190px;position:relative}
+.tapeHero .painted,.blankReel{width:43%;max-width:253px;aspect-ratio:1;box-shadow:0 7px 17px #01061097,0 0 0 1px #f7d79ca8;flex:none;position:relative}
+.tapeHero .painted:after,.sleeve .painted:after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 5px #ffde9e30;background:linear-gradient(107deg,#fff2d120,transparent 22%,#f4ead819 40%,#ffda9c07 42%,transparent 55%)}
+.blankReel{background:repeating-linear-gradient(160deg,#d34520 0 10%,#e38137 10% 20%,#daa747 20% 30%,#f4d39a 30% 40%,#268384 40% 50%,#123843 50% 60%);display:grid;place-content:center;color:#061d28;text-align:center;transform:rotate(-3deg)}
+.blankReel div,.blankReel span{background:#fff0c8;padding:6px;font:400 clamp(18px,1.55vw,27px)/1.04 var(--display)}
+.blankReel span{font:var(--mono)}
+.vinylCredit{min-width:0}
+.vinylCredit small,.vinylCredit span,.deckGuide,.sleeve span{color:#f8bc60;display:block;letter-spacing:.048em;text-transform:uppercase;font:var(--mono)}
+.vinylCredit span{margin-top:5px;color:#aad1c8}
+.tapeShelf h3{font:400 clamp(22px,1.9vw,35px)/1.12 var(--display);text-transform:none;color:#ffdb85;letter-spacing:0;text-shadow:1px 2px #913627;margin:5px 0}
+.vinylCredit b{display:block;color:#f3e4ce;font-size:19px;line-height:1.08}
+.sheet .vinylCredit p{margin-top:13px;font:400 15px/1.26 Type,monospace;color:#e8ce9f}
+.tapeGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-self:center}
+.sleeve{position:relative;display:block;aspect-ratio:1;min-width:0;text-shadow:0 1px 2px black;isolation:isolate;box-shadow:0 1px 2px #010e1a;transition:transform .18s,filter .18s}
+.sleeve:disabled{opacity:1;cursor:default}
+.sleeve .painted,.sleeve:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.sleeve:after{content:'';background:linear-gradient(0deg,#03101cf7,#071620cc 12%,transparent 49%);border:1px solid #e6c9a57d}
+.sleeve:not(:disabled):hover{transform:translateY(-3px) rotate(-1deg);filter:brightness(1.16)}
+.sleeve:not(:disabled):hover:after,.sleeve.spinning:after{border:2px solid #ffc854;box-shadow:0 0 0 2px #89331d}
+.sleeve span{position:absolute;top:6px;left:6px;padding:3px 5px;background:#061d29ec;color:#ffdd93;font-size:10px}
+.sleeve strong{position:absolute;bottom:8px;left:8px;right:4px;color:#fff1de;font:400 clamp(15px,1.2vw,21px)/1 var(--credit);letter-spacing:.035em}
+.sleeve:disabled span{background:#0f2536eb;color:#c2b59e}
+.sleeve:disabled strong{color:#ddc6a9}
+.sleeve.missing .painted{filter:saturate(.39) sepia(.35);opacity:.64}
+.sleeve.spinning span{color:#131c1f;background:#ffbb49;text-shadow:none}
+.hiFi{display:grid;grid-template-columns:40% minmax(0,1fr);column-gap:16px;margin:21px 0 13px;padding:16px 18px;border:1px solid #74543a;background:repeating-linear-gradient(0deg,#17120c13 0 1px,#ffebbd10 1px 3px),linear-gradient(169deg,#ebce9f,#c4a371 44%,#e3ca9f 81%,#a07b50);box-shadow:inset 0 0 0 2px #57381e,inset 0 0 0 5px #332519,0 6px 12px #010d19b0;position:relative}
+.cassette,.readout{border:2px solid #453326;box-shadow:inset 0 2px 4px #010606,0 1px 1px #ffedcb8c;background:#0c1a19;display:flex;align-items:center;font:var(--mono)}
+.cassette{grid-row:span 2;justify-content:space-around;padding:6px 4px;position:relative;gap:4px;border-radius:3px;background:linear-gradient(150deg,#233637 45%,#101922 45% 76%,#1b272c 76%)}
+.cassette i{width:29%;aspect-ratio:1;max-width:39px;display:block;border:3px solid #101514;border-radius:50%;background:radial-gradient(circle,#15191a 0 23%,transparent 23% 52%,#c6af7a 53% 61%,#201713 62%),repeating-conic-gradient(#e0c790 0deg 25deg,#1d1710 26deg 60deg);animation:spool 2.1s linear infinite;animation-play-state:paused}
+.playing .cassette i{animation-play-state:running}
+.sliderWindow{width:36%;height:12px;background:#776749;box-shadow:0 1px 3px #000 inset;overflow:hidden}
+.sliderWindow b{display:block;height:100%;width:0;background:#261610}
+.readout{font-size:12px;padding:4px 7px;gap:7px;white-space:nowrap;color:#fac078}
+.readout span{font:400 16px/1 var(--credit);letter-spacing:.053em;flex:1;overflow:hidden;text-overflow:ellipsis}
+.playing .readout span{color:#9befbc}
+.readout b{font-weight:500;color:#ffdfa6}
+.hiFi input{margin:0;min-width:0;width:100%;height:20px;cursor:pointer;accent-color:#ad3715}
+#deckSeek{margin-top:6px}
+.deckKeys{grid-column:1/-1;display:flex;align-items:center;gap:4px;margin-top:13px}
+.deckKeys button{display:flex;align-items:center;justify-content:center;gap:5px;min-width:11%;min-height:36px;padding:0 8px;background:linear-gradient(#42505a,#17232a 67%,#0e161a 68%,#2f4246);color:#ffe4b0;box-shadow:0 2px 0 #1c0d06;border:1px solid #251b12;border-radius:2px;font:500 13px/1 Mono,monospace}
+.deckKeys button:not(:disabled):hover{filter:brightness(1.43)}
+.deckKeys button:active{transform:translateY(1px)}
+.deckKeys button.key-toggle{background:linear-gradient(#dc5f2a,#ad3016 67%,#6f2516 68%,#c84322);min-width:17%}
+.deckKeys button.key-repeat{font:400 16px/1 var(--credit);letter-spacing:.038em}
+.deckKeys label{display:flex;align-items:center;gap:6px;color:#332213;margin-left:auto;width:27%}
+.deckGuide{color:#d8d0b9;font-size:10px;letter-spacing:.028em}
+.deckGuide kbd{margin:0 2px;padding:2px 5px}
+@keyframes spool{to{transform:rotate(360deg)}}
+@media(max-height:785px) and (min-width:831px){
+ .sheet.jukebox{padding-block:23px;width:min(939px,94vw)}
+ .jukebox header{margin-bottom:9px}
+ .jukebox .tabs{margin-bottom:13px}
+ .hiFi{margin-top:14px}
+ .tapeShelf h3{font-size:25px}
+ .sheet .vinylCredit p{font-size:14px}
+}
+@media(max-width:830px){
+ .tapeShelf{grid-template-columns:1fr}
+ .tapeHero .painted,.blankReel{max-width:202px}
+ .sleeve strong{font-size:18px}
+ .hiFi{margin-top:14px}
+}
+@media(max-width:510px){
+ .hiFi{grid-template-columns:1fr;padding:13px}
+ .cassette,.deckKeys label svg{display:none}
+ .deckKeys button{min-width:13%;padding:0 3px}
+ .deckKeys button.key-repeat{font-size:13px}
+ .tapeHero{gap:11px}
+ .tapeHero .painted,.blankReel{width:36%}
+ .sheet .vinylCredit p{font-size:13px}
+ .sleeve strong{font-size:14px}
+ .sleeve span{font-size:9px;letter-spacing:0}
+}
+@media(prefers-reduced-motion:reduce){.cassette i{animation:none}}

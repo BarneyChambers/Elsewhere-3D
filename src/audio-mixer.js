@@ -6,7 +6,7 @@ export const mixDefaults={effects:.92,ambience:.84,interface:.81,score:.68}
 const mixes=Object.keys(mixDefaults)
 const bounded=(x,fallback=1)=>Number.isFinite(x)?clamp(x):fallback
 
-function binary(text){
+export function binary(text){
   if(Uint8Array.fromBase64)return Uint8Array.fromBase64(text)
   const raw=atob(text),bytes=new Uint8Array(raw.length)
   for(let i=0;i<bytes.length;i++)bytes[i]=raw.charCodeAt(i)

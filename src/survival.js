@@ -1,4 +1,5 @@
 import {campSource,campStock,rememberCaravan} from './caravan.js'
+import {recording,noteTapes} from './recordings.js'
 import {sip} from './food-props.js'
 import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing} from './finds.js'
 import {addStock} from './local-stock.js'
@@ -48,6 +49,10 @@ export class Survival {
     if(!Object.hasOwn(items,id)||!Number.isSafeInteger(n)||!n)return false
     if(roomFor(this,{[id]:n}))return false
     change(this.bag,id,n)
+    if(n>0&&this.deck){
+      const tape=recording(id)
+      if(tape)this.deck.found|=1<<tape.index
+    }
     if(!this.bag[id]){
       delete this.perishable[id]
       const slot=items[id].slot
@@ -311,6 +316,7 @@ export class Survival {
       return 0
     }
     change(container,id,deposit?n:-n)
+    if(recording(id))noteTapes(this)
     if(deposit&&expiry)this.storeUntil(f.id,id,expiry)
     this.checkStorage(f.id)
     this.sound(deposit?'stow':'take',null,1,undefined,{item:id})

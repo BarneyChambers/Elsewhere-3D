@@ -7,7 +7,7 @@ import {Instruments,clusters} from './instruments.js'
 
 // Only the occupied car gets close-up trim. These channels are local to
 // the CAB_DASH material and do not take any layers from the surface atlas.
-const clocks=64,glass=65,grain=66,leather=67
+const clocks=64,glass=65,grain=66,leather=67,stereo=79
 const metal=0x8d918c,black=0x161a19,lip=0x383c38
 export function trimGeometry(k){
   const m=new Batch(),{hip,sill,top,roof}=cabins[k]
@@ -32,7 +32,13 @@ export function trimGeometry(k){
     box(edge+.205,sill-.004,s*.32,.058,.004,.379,0x0b1112)
     for(let i=0;i<4;i++)box(edge+.186+.012*i,sill,s*.32,.003,.001,.368,lip)
   }
-  vents(-.08,.173,sill-.151)
+  // The head unit sits above the tape transport, in sight with hands
+  // on the wheel. The glass is inset in two levels of trim.
+  box(edge-.051,sill-.167,-.077,.038,.081,.253,lip)
+  box(edge-.069,sill-.161,-.077,.019,.069,.241,black)
+  const display=(side,at)=>[edge-.0795,sill+at,-.077+side*.112]
+  m.quad(display(-1,-.151),display(1,-.151),display(1,-.103),display(-1,-.103),0xffffff,stereo)
+  box(edge-.082,sill-.159,-.077,.008,.003,.216,metal)
   box(edge-.042,sill-.182,.068,.019,.101,.067,black)
   for(const i of [-1,1]){
     box(edge-.059,sill-.149+i*.023,.068,.017,.035,.051,i>0?0x82251a:lip)
@@ -104,8 +110,11 @@ export function trimGeometry(k){
 export const dashFragment=`
  #ifdef CAB_DASH
  if(m==64){
-   albedo=texture(dials,st).rgb;
+   albedo=texture(dials,vec2(st.x,(1.+2.*st.y)/3.)).rgb;
    emissive=.97+.08*day;
+ }else if(m==79){
+   albedo=texture(dials,vec2(st.x,st.y/3.)).rgb;
+   emissive=1.;
  }else if(m==65){
    vec3 view=texture(rearGlass,vec2(1.-st.x,st.y)).rgb;
    albedo=view*vec3(.83,.885,.892)+vec3(.027,.036,.039);

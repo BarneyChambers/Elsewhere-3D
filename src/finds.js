@@ -1,3 +1,4 @@
+import {recording,deckCommand} from './recordings.js'
 import {hash,random,dist2,pad2} from './geo.js'
 import {lookThrough} from './optics.js'
 import {roomFor} from './packing.js'
@@ -150,6 +151,7 @@ function unpack(g,id,put){
   return true
 }
 export function useFind(g,id){
+  if(recording(id))return deckCommand(g,id)
   if(isPaper(id)){
     g.onPanel('journal',{group:'Finds',paper:id})
     return true
@@ -219,6 +221,7 @@ export function useFind(g,id){
       return true
     }
     case 'cassette':{
+      if(g.deck)g.deck.playing=false
       const fresh=!(g.lastPlayed>g.clock-120)
       if(fresh){g.mood=Math.min(100,g.mood+13);g.lastPlayed=g.clock}
       g.sound('mixtape')

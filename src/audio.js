@@ -1,6 +1,7 @@
 import {clamp} from './geo.js'
 import {sampleAtmosphere} from './climate.js'
 import {handling,material,planCue,wallEvents} from './audio-cues.js'
+import {TapePlayer} from './tape-player.js'
 import {Mixer} from './audio-mixer.js'
 import {Field} from './audio-field.js'
 import {centre,distant,spatial,closestThreats,shore,hearth,drivingMix} from './audio-space.js'
@@ -14,6 +15,7 @@ export class Sound{
     this.live=true;this.reset()
   }
   reset(){
+    this.tapes?.stop()
     this.cool.clear();this.timers={};this.shore=null;this.fire=null
     this.car=null;this.motorSpeed=0;this.sliding=false;this.last=undefined
     this.tension=0;this.side=false;this.crowd=null;this.motif=0;this.reel=null
@@ -39,6 +41,7 @@ export class Sound{
   attach(ctx,assets){
     this.ctx=ctx
     this.mixer=new Mixer(ctx,this.opts,assets,this.random)
+    this.tapes=new TapePlayer(this.mixer)
     this.mixer.activate(this.live)
     this.reset()
     return this.mixer.ready
@@ -47,6 +50,7 @@ export class Sound{
     if(this.live===on)return
     clearTimeout(this.suspendTimer)
     this.live=on
+    if(!on)this.tapes?.stop()
     this.mixer?.activate(on)
     if(!this.ctx)return
     if(on){
@@ -62,6 +66,7 @@ export class Sound{
     }
   }
   volume(){
+    if(this.opts.mute||!this.opts.music)this.tapes?.stop()
     this.mixer?.volume()
     if(!this.opts.mute)this.unlock()
   }
@@ -113,7 +118,7 @@ export class Sound{
       for(const offset of [.024,.162,.382,.508])layer('bottle',.18,offset,1.56+offset*.42)
     }
     if(event==='mixtape'){
-      this.reel={start:t+.17,step:0,side:this.side}
+      this.reel=g?.deck?.playing?null:{start:t+.17,step:0,side:this.side}
       this.side=!this.side
       layer('fastener',.081,.095,1.21)
     }
@@ -160,7 +165,7 @@ export class Sound{
       inspect:'page',photo:'shutter',pause:'back',guide:'page',error:'deny'}
     if(Object.hasOwn(cues,id))this.play(cues[id])
   }
-  update(g,playing){
+  update(g,playing,listen=playing){
     if(!this.live||!this.mixer||this.opts.mute||this.ctx.state!=='running')return
     const m=this.mixer,t=this.ctx.currentTime
     if(g!==this.game){
@@ -190,7 +195,8 @@ export class Sound{
       m.loop('west','wind',.063,.877,1880,-.482)
       m.loop('east','wind',.053,.958,2020,.482,'ambience',1)
     }
-    if(this.opts.music&&m.banks.has('place'))this.score(g,playing,t)
+    const tape=this.tapes?.update(g,listen)
+    if(!tape&&this.opts.music&&m.banks.has('place'))this.score(g,playing,t)
     m.finish()
   }
   environment(g,t,air){

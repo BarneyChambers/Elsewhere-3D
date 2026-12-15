@@ -1,6 +1,8 @@
+import {recordings} from './recordings.js'
 import {icon} from './icons.js'
 
 const sheets={
+  sleeves:recordings.map(t=>t.id).join(' '),
   parcels:'roadbook toolbox flightbag silk bell toolroll flask shortbread slides lens parcel postbag citrus orange valve dynamo',
   keepsakes:'camera binoculars diary postcard letter watch ticket perfume bouquet sewing scarf coins firstbox wrench compass cassette',
   market:'apple pear lemon tomato onion potato carrot mushroom eggs cheese sausage steak flour sugar coffee milk',

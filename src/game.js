@@ -1,4 +1,5 @@
 import {campSource,integrateCaravans,linked,settleCaravan,trailerShape} from './caravan.js'
+import {restoreDeck,noteTapes} from './recordings.js'
 import {manifest,loadCargo,shipment} from './delivery.js'
 import {stampShop} from './shopbook.js'
 import {atPump,luggageLimit} from './garage.js'
@@ -32,7 +33,7 @@ import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
 
 const models=['Sedan','Estate','Cargo van','Pickup']
-const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints shopVisits homePin trades alarm lastPlayed perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false}={}){
@@ -82,6 +83,8 @@ export class Game extends Survival{
       this.clock=460+Math.floor(roll(this.seedInt,nonce)*66)
       seedClimate(this)
     }
+    this.deck=restoreDeck(saved?.deck)
+    noteTapes(this)
     restoreLoads(this,saved?.loaded,!!saved&&this.testKit&&!(saved.kitRevision>=2))
     cancelField(this)
   }
@@ -152,6 +155,7 @@ export class Game extends Survival{
     this.y=immersion(this,0);this.room=a.room(this.p,this.y);this.navVersion++
     if(!resuming||travelling)seedClimate(this)
     if(this.driving&&this.vehicles[this.driving])loadCargo(this,this.vehicles[this.driving])
+    noteTapes(this)
     if(!this.mission&&this.mode!=='explore'){
       siteRelay(this)
       const fwd=facing(this.camYaw)
@@ -239,6 +243,7 @@ export class Game extends Survival{
     for(const [id,t] of Object.entries(this.caravans))if(t.generated&&!t.modified&&!this.vehicles[t.puller]?.modified)delete this.caravans[id]
     if(this.mode==='horde')this.round.remaining=this.enemies.filter(z=>z.hp>0).length
     this.p=start.p;this.climbing=this.room=this.driving=this.board=null;this.enemies.length=0;this.velocity=[0,0];this.speed=0
+    noteTapes(this)
     this.marker=this.route=null;this.ready=false
     const opened=this.space.open
     this.space=new Space();this.space.open=opened
@@ -545,6 +550,7 @@ export class Game extends Survival{
     }
     const t=linked(this,v)
     if(t){t.modified=true;settleCaravan(this.space,t,v)}
+    noteTapes(this)
     this.sound(this.board?'carOpen':'carClose');this.reindex()
   }
   damageCar(n){

@@ -36,7 +36,7 @@ test('the road remains straight ahead from four sprung seats including far from 
     const geo=trimGeometry(k)
     const {surfaceData,position}=geo.attributes
     assert(geo.index.count/3<1400)
-    const points=[0,0]
+    const points=[0,0,0]
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
     for(let j=0;j<position.count;j++){
       const p=new Vector3().fromBufferAttribute(position,j).applyEuler(q).add(body).project(camera)
@@ -46,8 +46,12 @@ test('the road remains straight ahead from four sprung seats including far from 
         assert.ok(Math.abs(p.x)<.43&&p.y<-.12&&p.y>-.98)
         points[0]++
       }else if(m===65)points[1]++
+      else if(m===79){
+        assert(p.x<-.1&&p.x>-.96&&p.y<0&&p.y>-.99,'Stereo display in view for '+k+' at '+[p.x,p.y])
+        points[2]++
+      }
     }
-    assert.deepEqual(points,[4,12])
+    assert.deepEqual(points,[4,12,4])
     geo.dispose()
   }
 })
