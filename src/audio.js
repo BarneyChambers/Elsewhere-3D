@@ -1,8 +1,9 @@
 import {clamp} from './geo.js'
 import {sampleAtmosphere} from './climate.js'
-import {material,planCue} from './audio-cues.js'
+import {handling,material,planCue,wallEvents} from './audio-cues.js'
 import {Mixer} from './audio-mixer.js'
-import {centre,spatial,closestThreats,shore,hearth,drivingMix} from './audio-space.js'
+import {Field} from './audio-field.js'
+import {centre,distant,spatial,closestThreats,shore,hearth,drivingMix} from './audio-space.js'
 
 // Audio has no authority over the game clock, random map generation, saves,
 // damage or AI hearing. It observes gameplay and may silently opt out.
@@ -14,9 +15,9 @@ export class Sound{
   }
   reset(){
     this.cool.clear();this.timers={};this.shore=null;this.fire=null
-    this.car=null;this.motorSpeed=0;this.last=undefined
+    this.car=null;this.motorSpeed=0;this.sliding=false;this.last=undefined
     this.tension=0;this.side=false;this.crowd=null;this.motif=0
-    this.lastBolt=null;this.lure=null;this.enteredRoom=false
+    this.lastBolt=null;this.lure=null;this.field=new Field(this)
   }
   unlock(){
     const Context=globalThis.AudioContext
@@ -85,17 +86,36 @@ export class Sound{
     const t=this.ctx.currentTime
     if(t<(this.cool.get(event)??0))return false
     if(follow&&y==null&&p)y=g?.space?.height?.(p)
-    rel??=spatial(g,p,y,event==='warning')
+    const wall=wallEvents.has(event)
+    if(wall&&p)follow={p,y,wall:true}
+    rel??=spatial(g,p,y,event==='warning',wall)
     if(event==='boom')rel={...rel,gain:rel.gain**.57}
+    if(g?.driving){
+      const car=g.vehicles[g.driving]
+      if(event==='crash')rel={...rel,pan:rel.pan*.72,cutoff:5240,gain:Math.max(.82,rel.gain)}
+      if(event==='scrape')rel={...rel,pan:clamp((car?.lateral||0)*.118,-.659,.659)}
+      if(event==='suspension')rel={...rel,pan:clamp((car?.sideLoad??.5)-.5,-.4,.4)}
+    }
     const plan=planCue(event,g,rel,amp,this.random,follow)
     if(!plan||t<(this.cool.get(plan.key)??0))return false
     this.cool.set(plan.key,t+plan.spacing)
-    const room=g?.room?.467:g?.driving?.146:.031
+    const room=g?.room?(g.room.hall?.811:g.room.store?.649:.467):g?.driving?.146:.031
     plan.room=room
     if(event==='bodyFall')plan.delay=.209
     const ok=this.mixer.play(plan,rel,follow)
     if(!ok)return false
     const layer=(family,gain,delay,rate=1)=>this.layer(family,gain*amp,rate,delay,plan.channel,3,rel,room)
+    if(event==='drop'||event==='stow'){
+      const sound=handling(follow)
+      if(sound)layer(sound,event==='drop'?.209:.153,.031,this.randomBetween(.86,1.055))
+    }
+    if(event==='take'&&follow?.item)layer('cloth',.071,.069)
+    if(event==='doorBreak'||event==='shatter'||event==='boom'||event==='horn'){
+      this.field.disturb(g,t)
+    }
+    if(wall&&p)this.pressure(event,t,rel,follow,room,amp)
+    if(event==='groan'&&follow?.press?.reach>0&&this.due('sill',t,.94,1.91))
+      layer('scratch',.221,.061,this.randomBetween(.714,.916))
     if(plan.localFoot&&g){
       // A jacket moves with the stride. Hardware only rattles when worn.
       const pack=g.equip?.back
@@ -110,6 +130,22 @@ export class Sound{
     if(event==='wear'||event==='climb'||event==='sleep')layer('cloth',.19,.059,.879)
     if(event==='aimIn'&&g?.equip?.back)layer('gear',.042,.037,1.087)
     return true
+  }
+  pressure(event,t,rel,anchor,room,amp){
+    // Delayed scuffs and rattles follow the actual contact. Cancel only
+    // the damaged frame's tail if it breaks before the scrape can start.
+    if(event==='shatter'||event==='doorBreak'){
+      for(const v of this.mixer.voices)if(v.plan.contact&&v.follow?.p&&
+        Math.hypot(v.follow.p[0]-anchor.p[0],v.follow.p[1]-anchor.p[1])<1.63)this.mixer.stop(v,.047)
+      return
+    }
+    if(rel.distance>16||!this.due('pressure',t,.441,.916))return
+    if(event==='boardKnock'&&!this.due('flex',t,1.38,2.17))return
+    const glass=event==='windowKnock'
+    const family=glass?'scratch':event==='bash'?'fastener':'wood'
+    const gain=glass?.237:event==='bash'?.192:.151
+    this.mixer.play({family,gain:gain*amp,priority:4,channel:'effects',room,contact:true,
+      rate:this.randomBetween(.807,1.17),delay:this.randomBetween(.069,.217)},rel,anchor)
   }
   panel(id){
     const cues={pack:'pack',map:'page',atlas:'page',journal:'page',craft:'page',
@@ -136,8 +172,9 @@ export class Sound{
     if(g&&playing){
       m.move(g)
       const air=sampleAtmosphere(g)
-      this.environment(g,t,air)
+      this.threat(g,t,dt)
       this.vehicle(g,t,dt)
+      this.environment(g,t,air)
       this.survivor(g,t)
       this.infected(g,t)
     }else if(!g){
@@ -145,26 +182,33 @@ export class Sound{
       m.loop('west','wind',.063,.877,1880,-.482)
       m.loop('east','wind',.053,.958,2020,.482,'ambience',1)
     }
-    if(this.opts.music&&m.banks.has('place'))this.score(g,playing,t,dt)
+    if(this.opts.music&&m.banks.has('place'))this.score(g,playing,t)
     m.finish()
   }
   environment(g,t,air){
     const m=this.mixer,indoor=!!g.room,cab=!!g.driving
-    const shelter=indoor?.218:cab?.38:1
+    const elevation=g.flight?g.flight.y-air.elevation:0,low=elevation<73
+    if(low&&this.due('local',t,.496)){
+      this.shore=shore(g);this.fire=hearth(g)
+    }
+    this.field.update(g,t,air,this.crowd)
+    const gap=this.field.gap,open=gap?.gain||0
+    const aperture=gap?distant(g,gap.p).pan*open:0
+    const shelter=indoor?.218+open*.469:cab?.38:1
     const speed=Math.hypot(...air.wind),wind=clamp(speed/15)
     const surface=1-air.above
-    const elevation=g.flight?g.flight.y-air.elevation:0
     const rush=g.flight?clamp(g.speed/130):0
-    const breeze=(.066+.133*wind+.076*rush)*shelter
+    const breeze=(.066+.133*wind+.076*rush+.056*(air.snow||0))*shelter
     const windRate=.87+wind*.29+rush*.274
-    const windPan=Math.sin(Math.atan2(air.wind[0],-air.wind[1])-g.camYaw)*.27
-    const airCut=indoor?649:cab?1060:1840+wind*3210
-    m.loop('west','wind',breeze,windRate,airCut,windPan-.527)
-    m.loop('east','wind',breeze*.815,windRate*.981,airCut,windPan+.527,'ambience',1)
+    const windPan=Math.sin(Math.atan2(air.wind[0],-air.wind[1])-g.camYaw)*.21+.516*aperture
+    const airCut=indoor?649+open*3110:cab?1060:1840+wind*3210
+    m.loop('west','wind',breeze,windRate,airCut,cab?windPan:clamp(windPan-.527,-1,1))
+    if(!cab)m.loop('east','wind',breeze*.815,windRate*.981,airCut,clamp(windPan+.527,-1,1),'ambience',1)
     const rain=air.rain*surface
     if(rain>.01){
-      m.loop('rainL','rain',.153*rain*shelter,.97,indoor||cab?1840:9870,-.649)
-      m.loop('rainR','rain',.139*rain*shelter,1.011,indoor||cab?1920:10200,.658,'ambience',1)
+      const cut=indoor?1840+5180*open:cab?1770:9870
+      m.loop('rainL','rain',.153*rain*shelter*(1-.647*aperture),.97,cut,-.649)
+      m.loop('rainR','rain',.139*rain*shelter*(1+.647*aperture),1.011,cut,.658,'ambience',1)
       if(indoor||cab)m.loop('roofRain','roofRain',rain*(cab?.104:.122),cab?1.164:.92,cab?4210:3550)
     }
     const bolt=air.bolt
@@ -174,48 +218,42 @@ export class Sound{
       const level=(1.153-bolt.delay*.087)*air.storm*(.459+.541*shelter)*(1-.84*air.above)
       this.play('thunder',g,null,level,undefined,null,{...centre,pan,cutoff:indoor?1210:5560})
     }
-    const low=elevation<73
-    if(low&&this.due('local',t,.496)){
-      this.shore=shore(g);this.fire=hearth(g)
+    const land=this.field.land
+    if(low&&(this.shore||land.fountain)){
+      const surf=land.sea||land.coast
+      const r=spatial(g,this.shore?.p||land.fountain)
+      m.loop('shore',surf?'shore':'brook',(surf?.153:.124)*shelter*(this.shore?.gain??r.gain),
+        land.fountain?1.166:.973+.046*Math.sin(t*.241),indoor?752+3900*open:9250,r.pan*.84)
     }
-    if(low&&this.shore){
-      const r=spatial(g,this.shore.p)
-      m.loop('shore','shore',.153*shelter*this.shore.gain,.973,indoor?752:9250,r.pan*.84)
-    }
-    if(low&&this.fire){
+    if(low&&this.fire&&!cab){
       const r=spatial(g,this.fire.p,this.fire.y)
       m.loop('fire','fire',.211*r.gain,1,r.cutoff,r.pan)
     }
-    if(low&&!indoor&&!cab&&air.rain+air.snow<.23&&!g.flight){
-      if(air.day<.32&&air.degrees>9){
-        m.loop('night','crickets',.067*(1-air.day),.948+air.degrees*.003,6850,.261)
-      }else if(air.day>.68&&air.degrees>1&&this.tension<.34&&this.due('birds',t,8,23)){
-        const pan=this.randomBetween(-.881,.881)
-        this.play('bird',g,null,this.randomBetween(.54,1.049),undefined,null,{...centre,pan})
-      }
-    }
-    if(indoor&&this.due('wood',t,21,41)){
-      if(this.enteredRoom)this.play('wood',g,null,.651,undefined,null,{...centre,pan:this.randomBetween(-.854,.852)})
-      this.enteredRoom=true
-    }
-    if(!indoor)this.enteredRoom=false
   }
   vehicle(g,t,dt){
     const m=this.mixer,v=g.vehicles[g.driving]
     const mix=drivingMix(v,((v?.v||0)-this.motorSpeed)/dt)
     this.motorSpeed=v?.v||0
-    if(mix){
-      if(!this.car){
-        this.play('engineStart',g);this.startTime=t;this.car=v.id
+    if(mix?.running){
+      if(this.car!==v.id){
+        if(mix.speed<1)this.play('engineStart',g)
+        this.startTime=t;this.car=v.id
       }
       const warm=clamp((t-this.startTime-.58)*1.54+mix.speed*.227)
-      m.loop('motor','motor',mix.motor*warm,mix.rate,mix.cutoff,0,'effects',0,.08)
-      if(mix.road>.008)m.loop('road','tyre',mix.road*(1+.28*g.wet),.718+mix.speed*.024,
-        2170+g.wet*2710,0,'effects',0,.124)
-      if(mix.skid&&this.due('skid',t,.733))this.play('skid',g)
+      m.loop('motor','motor',mix.motor*warm,mix.rate,mix.cutoff,0,'effects',0,.064)
+      m.loop('drive','drive',mix.drive*warm,mix.highRate,mix.cutoff*1.56,0,'effects',0,.065)
     }else if(this.car){
       this.play('engineStop',g)
-      this.car=null
+      this.car=null;this.sliding=false
+    }
+    if(mix){
+      const wet=g.wet||0
+      if(mix.road>.008)m.loop('road',mix.family,mix.road*(1+.28*wet),mix.roadRate,
+        mix.roadCut+wet*1750,mix.pan*.36,'effects',0,.102)
+      m.loop('rubber','rubber',mix.squeal,.812+.228*mix.slide+.194*clamp(mix.speed/28),
+        2150+mix.slide*2040,mix.pan,'effects',0,.042)
+      if(mix.skid&&!this.sliding)this.play('skid',g,null,.369*mix.slide)
+      this.sliding=mix.skid
     }
   }
   survivor(g,t){
@@ -229,9 +267,20 @@ export class Sound{
       if(this.due('lure',t,.911,1.232))this.play('lure',g,g.lure.p,.776)
     }
   }
+  threat(g,t,dt){
+    if(g.flight||!g.enemies.length)this.crowd=null
+    else if(!this.crowd||this.due('crowd',t,.212))this.crowd=closestThreats(g)
+    const q=this.crowd
+    const target=g.flight?0:clamp((q?.count||0)*.112+(g.horde?.pressure||0)*.114)
+    this.tension+=(target-this.tension)*(1-Math.exp(-dt*(target>this.tension?1.375:.187)))
+    if(q?.within>=5){
+      const approach=clamp(1-q.distance/54),density=clamp((q.within-4)/16)
+      const level=(.039+.127*approach)*Math.sqrt(density)*(g.room?.58:g.driving?.49:1)
+      this.mixer.loop('mob','mob',level,.826+.174*approach,g.room?1230:868+1460*approach,
+        q.pan*.57,'effects',0,.411)
+    }
+  }
   infected(g,t){
-    if(g.flight||!g.enemies.length){this.crowd=null;return}
-    if(this.due('crowd',t,.212))this.crowd=closestThreats(g)
     const q=this.crowd
     if(!q?.count)return
     const z=q.moving
@@ -244,11 +293,9 @@ export class Sound{
       if(a?.hp>0)this.play('swarm',g,a.p,.9,a.floorY,a)
     }
   }
-  score(g,playing,t,dt){
+  score(g,playing,t){
     const m=this.mixer
-    const target=playing&&!g?.flight?clamp((this.crowd?.count||0)*.112+(g?.horde?.pressure||0)*.114):0
-    this.tension+=(target-this.tension)*(1-Math.exp(-dt*(target>this.tension?1.375:.187)))
-    const mood=this.tension
+    const mood=playing?this.tension:0
     const level=g&&!playing?.38:g?.room?.6:1
     if(g?.dead)return
     // Bowed fifths swell under pursuit. Leave space between phrases, with

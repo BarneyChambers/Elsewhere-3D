@@ -31,11 +31,12 @@ await sound.attach(clock,assets)
 if(sound.mixer.missing.size)throw Error('Audio bank unavailable')
 const g=world({mode:'explore',testKit:false})
 g.readyAtSpawn()
-g.p=[0,0];g.y=0;g.enemies=[];g.vehicles.test={id:'test',model:2,fuel:63,hp:99,v:0}
+g.p=[0,0];g.y=0;g.enemies=[];g.vehicles.test={id:'test',model:0,fuel:63,hp:99,v:0}
+g.space.get(g.p).env={biome:'forest',temperature:.61,moisture:.6}
 setWeather(g,{minute:558,sky:'Clear'})
 const crowd=Array.from({length:MAX_INFECTED},(_,i)=>infected('tour/'+i,[0,0],i,true))
 const car=g.vehicles.test
-const emit=(name,p,amp)=>sound.play(name,g,p,amp)
+const emit=(name,p,amp,y,source)=>sound.play(name,g,p,amp,y,source)
 const actors={}
 function steps(a,period,count,name){
   for(let i=0;i<count;i++)actors[(a+i*period).toFixed(2)]=()=>emit(name,[i%2?.19:-.19,.02],.914)
@@ -51,13 +52,15 @@ Object.assign(actors,{
   '4.31':()=>{g.room={id:'cabin'}},
   '5.91':()=>{g.speed=0},
   '6.06':()=>emit('pack'),
-  '6.57':()=>emit('take'),
+  '6.57':()=>emit('take',null,1,undefined,{item:'water'}),
   '6.96':()=>{g.equip.back='satchel';emit('wear')},
   '7.34':()=>emit('packClose'),
   '7.77':()=>emit('drink'),
   '8.84':()=>setWeather(g,{sky:'Storm'}),
   '11.28':()=>emit('radio'),
-  '12.65':()=>emit('groan',[-7.6,-6.5]),
+  '11.98':()=>emit('windowKnock',[-1.6,-1.3],.85,1.34),
+  '12.19':()=>emit('groan',[-2.7,-2.3]),
+  '12.83':()=>emit('shatter',[-1.6,-1.3],.82,1.34),
   '13.41':()=>{g.room=null;g.speed=4.6;emit('doorShut',[1,.8])},
   '14.52':()=>{g.enemies=crowd},
   '15.96':()=>emit('warning',[-2.3,-1.4]),
@@ -82,11 +85,13 @@ Object.assign(actors,{
   '23.18':()=>emit('boom',[3.2,-7.2]),
   '23.55':()=>{g.enemies=[];g.health=78;g.stamina=74},
   '24.72':()=>emit('carOpen'),
-  '25.33':()=>{g.driving=car.id;emit('carClose')},
-  '27.88':()=>emit('horn'),
-  '28.44':()=>emit('runover',[.6,-2.1]),
-  '29.77':()=>{car.brake=true},
-  '30.79':()=>{g.driving=null;emit('carClose');setWeather(g,{minute:1324,sky:'Clear'})},
+  '25.33':()=>{g.driving=car.id;car.rpm=880;emit('carClose')},
+  '27.46':()=>emit('shift'),
+  '27.81':()=>emit('horn',null,.81),
+  '28.36':()=>emit('shift'),
+  '28.54':()=>emit('runover',[.6,-2.1]),
+  '29.72':()=>emit('suspension'),
+  '30.79':()=>{g.driving=null;g.speed=0;emit('carClose');setWeather(g,{minute:1324,sky:'Clear'})},
   '31.43':()=>{g.structures=[{type:'fire',until:g.clock+100,y:0,p:[-1.29,.32]}];emit('kindle')},
   '33.56':()=>emit('page')
 })
@@ -108,7 +113,16 @@ function frame(t){
     g.horde.pressure=contacts
   }else g.horde.pressure=0
   if(g.driving){
-    car.v=Math.max(0,Math.min(15,(t-26.48)*6.6,(30.68-t)*17.85))
+    // Script the new chassis telemetry, including upshifts, a slide and
+    // the change from a wet road onto the gravel shoulder.
+    car.v=Math.max(0,Math.min(21,(t-26.41)*9.76,(30.54-t)*13.52))
+    car.load=+(t>26.41&&t<28.77)
+    car.gear=t<27.46?1:t<28.36?2:3
+    car.rpm=874+car.load*440+car.v*[0,497,285,205][car.gear]
+    car.handbrake=t>28.81&&t<29.44
+    car.slip=car.handbrake?.973:0
+    car.lateral=car.handbrake?4.8:0
+    car.surface=t<29.44?'asphalt':'gravel'
     g.speed=car.v
   }
   for(const [timestamp,act] of Object.entries(actors))if(+timestamp>prev&&+timestamp<=t)act()

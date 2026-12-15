@@ -191,7 +191,7 @@ export class Survival {
     if(!this.give(id,-n)){this.message('Empty some pockets before dropping '+items[id].name);return false}
     const f=this.addDrop(this.p,'dropped',null,{[id]:n})
     if(expires)this.storeUntil(f.id,id,expires)
-    this.sound('drop')
+    this.sound('drop',null,1,undefined,{item:id})
     this.message('Dropped '+items[id].name+(n>1?' × '+n:''))
     this.checkMission()
     return true
@@ -223,7 +223,7 @@ export class Survival {
   }
   openLoot(f){
     this.reveal(f)
-    if(!f.vehicle)this.sound('pack')
+    if(!f.vehicle)this.sound('pack',null,1,undefined,{container:f.kind})
     this.onPanel('loot',f)
   }
   changeHand(id,slot){
@@ -276,7 +276,7 @@ export class Survival {
     change(container,id,deposit?n:-n)
     if(deposit&&expiry)this.storeUntil(f.id,id,expiry)
     this.checkStorage(f.id)
-    this.sound(deposit?'stow':'take')
+    this.sound(deposit?'stow':'take',null,1,undefined,{item:id})
     this.message((deposit?'Stowed ':'+ ')+n+' '+items[id].name)
     if(items[id].slot==='gun'&&!deposit&&!this.equip.gun&&!this.equip.blade)this.use(id)
     this.checkMission();return n

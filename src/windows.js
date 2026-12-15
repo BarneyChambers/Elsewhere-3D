@@ -149,7 +149,7 @@ export function leanOnWall(g,z,chase,dt){
     if(!g.brokenPanes[id]&&!c.pane.boards&&cycle>=2){
       breakWindow(g,{id,p:c.q,y,u:c.w.u,out:c.w.out})
       g.horde.hear(c.q,21,.88)
-    }else if(!open)g.sound('windowKnock',c.q,.81,y)
+    }else if(!open)g.sound(c.pane.boards?.length?'boardKnock':'windowKnock',c.q,.81,y)
     else if(g.time>=(g.rattleAt||0)){
       g.rattleAt=g.time+.84;g.sound('groan',z.p,.79,c.floor,z)
     }

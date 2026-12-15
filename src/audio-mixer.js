@@ -1,6 +1,6 @@
 import {clamp} from './geo.js'
 import {actionLimit,loopLimit,victim,variation} from './audio-cues.js'
-import {centre,spatial} from './audio-space.js'
+import {centre,spatial,distant} from './audio-space.js'
 
 export const mixDefaults={effects:.92,ambience:.84,interface:.81,score:.68}
 const mixes=Object.keys(mixDefaults)
@@ -231,7 +231,9 @@ export class Mixer{
     for(const voice of this.voices){
       const {follow,plan}=voice
       if(!follow?.p)continue
-      const r=spatial(g,follow.p,follow.floorY??follow.y??g.space?.height?.(follow.p),plan.priority>=9)
+      const r=follow.ambient?distant(g,follow.p):
+        spatial(g,follow.p,follow.wall?follow.y:follow.floorY??follow.y??g.space?.height?.(follow.p),
+          plan.priority>=9,follow.wall)
       glide(voice.pan.pan,r.pan,t)
       glide(voice.filter.frequency,Math.min(r.cutoff,.464*this.ctx.sampleRate),t)
       glide(voice.gain.gain,plan.gain*r.gain,t)
@@ -240,6 +242,9 @@ export class Mixer{
   loop(key,family,amount,rate=1,cutoff=12100,pan=0,channel='ambience',index=0,tau=.237){
     if(amount<.002||this.settings[channel]===0)return
     let v=this.loops.get(key)
+    // Swapping road surfaces and leaving a river for the open sea change
+    // the underlying recording. Release the old sound through the crossfade.
+    if(v&&v.plan.family!==family){this.stop(v,.167);v=null}
     if(!v){
       if(this.loops.size>=loopLimit||!this.live||this.settings.mute)return
       const sample=this.pick(family,index)
@@ -255,6 +260,8 @@ export class Mixer{
   }
   begin(){this.cycle=(this.cycle||0)+1}
   finish(){
-    for(const v of this.loops.values())if(v.stamp!==this.cycle)this.stop(v,.487)
+    for(const v of this.loops.values())if(v.stamp!==this.cycle){
+      this.stop(v,v.channel==='effects'?(v.key==='mob'?.841:.153):.487)
+    }
   }
 }

@@ -1,4 +1,5 @@
 import {clamp} from './geo.js'
+import {items} from './items.js'
 
 // Family, dry gain, admission priority, minimum spacing in seconds,
 // base speed and relative pitch variation. Levels refer to the edited banks.
@@ -17,6 +18,9 @@ const effects={
   hit:['hit',.498,6,.064,.947,.069],hurt:['hurt',.541,10,.116,1,.029],
   bodyFall:['fall',.429,4,.102,1,.074],bash:['boards',.526,6,.127,.878,.056],
   windowKnock:['knock',.451,6,.079,1,.065],shatter:['glass',.598,8,.123,1,.047],
+  boardKnock:['panel',.463,6,.109,1,.063],doorBreak:['breach',.698,9,.243,1,.064],
+  suspension:['jolt',.512,6,.176,1,.103],scrape:['scrape',.48,6,.293,1,.117],
+  shift:['shift',.299,5,.11,1,.036],
   crash:['crash',.688,8,.284,.877,.046],runover:['body',.806,7,.099,1,.108],
   courier:['courier',.71,8,.11,1,.031],warden:['warden',.797,8,.159,1,.026],
   burst:['burst',.483,7,.039,1,.037],falcon:['falcon',.605,8,.058,1,.043],
@@ -53,11 +57,39 @@ const interfaceCues={
 }
 const world={
   bird:['bird',.116,1,1,.932,.129],wood:['wood',.086,1,1,.811,.142],
+  answer:['answer',.091,1,1,.976,.137],wings:['wings',.154,3,3,.972,.108],
+  waterbird:['waterbird',.121,1,8,.947,.075],reeds:['reeds',.081,1,1,.893,.083],
+  yard:['yard',.143,2,8,.861,.094],leaves:['leaves',.105,1,2,.927,.157],
+  dial:['dial',.106,2,9,1,.028],paperDraft:['paper',.097,1,6,.684,.073],
+  looseMetal:['fastener',.093,1,7,.638,.134],bottles:['bottle',.091,1,8,.841,.158],
+  drip:['drip',.071,1,2,.871,.139],
   thunder:['thunder',.626,7,.894,.941,.069]
 }
 export const cues={...effects,...interfaceCues,...world}
 export const contactEvents=new Set(['step','roof','grass','splash','snow','floor'])
+export const wallEvents=new Set(['windowKnock','shatter','boardKnock','doorBreak','bash'])
 export const channelOf=id=>Object.hasOwn(interfaceCues,id)?'interface':Object.hasOwn(world,id)?'ambience':'effects'
+
+// The inventory can identify the actual item or fixture without waiting for
+// the view to refresh. A single transfer emits at most one material accent.
+const opening={medical:'wrapper',library:'paper',clothes:'cloth',car:'carOpen',crate:'open',
+  home:'open',tools:'fastener',parts:'parts',woodland:'grass',crops:'grass',berry:'grass',
+  food:'wrapper',scrap:'parts',garden:'grass',infected:'cloth'}
+export function handling(meta){
+  if(!meta)return
+  if(meta.container)return Object.hasOwn(opening,meta.container)?opening[meta.container]:undefined
+  const id=meta.item
+  if(!Object.hasOwn(items,id))return
+  const it=items[id]
+  if(it.icon==='book')return 'paper'
+  if(it.icon==='pack'||['cloth','thread','rag','wrap','bandage'].includes(id))return 'cloth'
+  if(['water','soda','dirty','empty','jam','tea','fuel','serum'].includes(id))return 'bottle'
+  if(['beans','fish','fuse','wire','cell','scrap','parts','radio','service','lure'].includes(id)||
+    it.icon==='bolt')return 'parts'
+  if(['wood','wall','board','stash'].includes(id))return 'panel'
+  if(['greens','herbs','berries','worms','compost'].includes(id))return 'grass'
+  if(it.group==='Provisions'||it.group==='Care'||id==='seed')return 'wrapper'
+}
 
 // Secondary contacts, including pursuit and landings, use the same thresholds
 // as the foot plant. Probe only a sounding actor, never the entire crowd.
@@ -66,12 +98,16 @@ export function material(g,actor){
   if(source?.support)return 'roof'
   const p=source?.p
   if(!p)return g?.packSnow>.54?'snow':g?.room?'floor':g?.wet>.61?'wet':'pave'
-  if(actor?g?.space?.room?.(p):g.room)return 'floor'
+  const room=actor?g?.space?.room?.(p):g.room
+  if(room)return flooring(room)
   const road=g?.space?.road?.(p)
   const paved=road&&road.d<6.2
   if(g?.packSnow>(paved?.78:.32))return 'snow'
   return paved?(g?.wet>.61?'wet':'pave'):'grass'
 }
+
+// See building() for the material assigned to a room by the tile worker.
+const flooring=room=>room?.store||room?.hall==='gallery'?'pave':'floor'
 
 // Prioritise feedback from the player's feet and hands over a nearby
 // companion using the same surface, including in first-person view.
@@ -80,9 +116,12 @@ export function planCue(event,g,relative,amplitude,random=Math.random,actor){
   if(event==='splash'&&g?.swimming)event='swim'
   const [base,level,priority,spacing,rate,variation]=cues[event]
   let family=base,speed=rate,levelScale=amplitude
+  if(event==='pack'&&actor?.container)family=handling(actor)||family
+  if(event==='take'&&actor?.item)family=handling(actor)||family
   const contact=contactEvents.has(event),localFoot=contact&&!actor&&relative.distance<.94
   if(contact){
     if(localFoot){
+      if(event==='floor')family=flooring(g?.room)
       speed*=g?.crouch?.944:g?.speed>4?1.067:1
       levelScale*=g?.equip?.feet==='trainers'?.813:g?.equip?.feet==='boots'?1.075:1
     }

@@ -12,26 +12,30 @@ Use a key or a pointer to start audio. Open **Settings → Sound mix** to adjust
 | --- | --- |
 | 00:00–00:04 | Title strings, selection, birds and the uneven crunch of grass |
 | 00:04–00:09 | A latch, hollow floorboards, the satchel zip, a buckle and a drink |
-| 00:09–00:13 | Rain on the roof, delayed thunder, a radio signal and a voice outside |
+| 00:09–00:13 | Rain on the roof, delayed thunder and a radio signal. Someone strikes the window and the pane shatters |
 | 00:13–00:18 | The door shuts behind you. Wet footsteps, a closing crowd, a warning and hand strikes move across the stereo field |
 | 00:18–00:25 | Injury, low stamina, steel, quick impacts and a long rumbling tail |
-| 00:25–00:31 | Door, ignition, load changes, wet tyres, horn, collision and braking |
-| 00:31–00:36 | Night insects, a fire to the left and a page turning as the score settles |
+| 00:25–00:31 | Door, ignition, two upshifts, horn, collision, a slide on wet asphalt and a jolt on the gravel shoulder |
+| 00:31–00:36 | The quiet after the chase, a fire to the left, a page turning and wind in the leaves |
 
-The 48 kHz render reached 11 active one-shots and 8 loops. The exported 192 kbps stereo MP3 measured −20.1 LUFS integrated and approximately −3.9 dBTP using fourfold oversampling. These readings describe the scripted mix. Hardware, browser, player settings and encounters vary.
+The 48 kHz render reached 12 active one-shots and 8 loops. The exported 192 kbps stereo MP3 measured −20.2 LUFS integrated and approximately −4.7 dBTP using fourfold oversampling. These readings describe the scripted mix. Hardware, browser, player settings and encounters vary.
 
 ## What drives the sound
 
 | Scene | Response |
 | --- | --- |
-| Movement | Animated foot plants control timing. Six takes per surface cover grass, paving, wet roads, floorboards, snow and metal roofs. Gait, crouch, footwear and a loaded bag change the mix. Jump, landing, climbing and swimming have separate responses. |
-| Inventory and survival | Selection, opening, taking, stowing, wearing, moving stacks, refusal, crafting, building, eating, pouring, drinking, bandaging and sleep have distinct timing. The journal and atlas use paper. The camera has a shutter. |
-| Encounters | Cloth movement leads contact. Guard, shove, parry, strike, body fall, splintering wood, glass and vehicle hits use separate layers. Injury, breath and pulse follow the survivor. Infected warnings have priority over idle groans. |
-| Place and time | Wind follows direction, altitude and speed. Rain changes in rooms and cars. Thunder follows each visible bolt after the weather simulation’s delay. Nearby shorelines, active campfires, warm nights and quiet mornings add local detail. |
-| Driving | Starting, idle, acceleration, simulated gear shifts, road noise, braking, skids, impacts and stopping respond to the car. The cabin filters outside sound. |
+| Movement | Animated foot plants control timing. Six takes per surface cover grass, hard paving and tiles, wet roads, floorboards, snow and metal roofs. Gait, crouch, footwear and a worn bag change the mix. Jump, landing, climbing and swimming have separate responses. |
+| Inventory and survival | The item or fixture selects bottles, metal parts, paper, cloth, packets, leaves or wood. Stowing and dropping add weight. Selection, moving stacks, refusal, building, eating, pouring, drinking, bandaging and sleep have distinct timing. |
+| Encounters | A knock on glass can trail into a scrape. Timber flexes, hinges rattle and a breached door interrupts its own rattle. Punches, guards, shoves, falls, injuries and breath use separate layers. Infected warnings have priority over idle groans. |
+| Place and time | Wind follows direction, altitude and speed. Rain changes in rooms and cars. Thunder follows each visible bolt after the weather simulation’s delay. Wind in trees, answering birds, water calls, insects, loose metal near railways and factories, surf, running water and fire reflect local conditions. |
+| Driving | Two engine layers blend with RPM and load. Gear changes, drift, braking, impacts, scraping and suspension movement follow vehicle telemetry. The tyres respond to wetness, asphalt, grass, gravel, mud, sand and snow. Road noise stops while airborne and continues when coasting with a disabled engine. |
 | Score | Original bowed intervals, plucked notes and low percussion leave gaps in quiet scenes. Phrases change with darkness and danger. Tension rises quickly and releases slowly. Shelter and pause lower the score. Death ends the sustained music. |
 
-The [cue catalogue](../src/audio-cues.js) lists the recording family, level, priority, spacing and pitch variation for each event. [The index](../assets/audio/index.json) lists every take. Multi-take families avoid immediate repeats. A missing name stays silent and the coverage test checks emitted names.
+The [cue catalogue](../src/audio-cues.js) lists recording families, levels, priorities, spacing and pitch variation for 101 named events. [The index](../assets/audio/index.json) lists the takes for all 109 families, including loops and supporting layers. Multi-take families avoid immediate repeats. A missing name stays silent and the coverage test checks emitted names.
+
+[Local ambience](../src/audio-field.js) reads the surrounding loaded sectors. A bird’s answer comes from a different direction. An approaching group can flush birds out of cover, then wildlife stays quiet for several seconds after the last threat. This works with **Ambient score** turned off. A distant group builds from 54 metres away. Individual movement and voices become clearer as it closes in.
+
+Open a door in a storm and turn around. The wind and rain follow the opening. Boarding the door closes that path. A broken pane also lets more of the outside world in. Furniture and room acoustics vary by building. A paper draft in a library requires an opening, and a brief wash of tuning static in an electronics shop or a radio-themed home originates at its furnished table. This soft static has no broadcast chime.
 
 [Positioning](../src/audio-space.js) follows camera yaw, distance, height and the listener’s surroundings. Short sight lines through the collision geometry soften sounds behind walls, closed doors and floors. A shared short stereo room response brings out nearby reflections. This is a stereo approximation. It does not simulate every reflection or provide individualised headphone positioning.
 
@@ -41,7 +45,7 @@ The [cue catalogue](../src/audio-cues.js) lists the recording family, level, pri
 
 ## Recordings and offline playback
 
-The two embedded MP3 banks contain 222 finished clips, 198 action clips and 24 environmental and musical clips. They total about 2.15 MiB before HTML encoding. Decoded once at 32 kHz mono they occupy about 30.6 MiB. Playback is mixed in stereo. A device-rate decoder serves as a fallback. Guard samples and an inaudible-to-the-player reference marker compensate for encoder delay.
+The two embedded MP3 banks contain 266 finished clips, 220 action clips and 46 environmental and musical clips. They total about 2.68 MiB before HTML encoding. Decoded once at 32 kHz mono they occupy about 38.4 MiB. Playback is mixed in stereo. A device-rate decoder serves as a fallback. Guard samples and an inaudible-to-the-player reference marker compensate for encoder delay.
 
 The edit uses 184 source recordings from 34 collections released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), including [Fantozzi’s footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone), [Kenney’s RPG sounds](https://opengameart.org/content/50-rpg-sound-effects), [Thimras’s park ambience](https://opengameart.org/content/park-ambiences) and [StarNinjas’s growls](https://opengameart.org/content/16-monster-growls). See [recording credits](../assets/audio/credits.txt) for every collection and [source manifest](../tools/audio/sources.json) for direct links, file paths and SHA-256 digests. The standalone game includes the credits. The recording banks are checked in, so ordinary builds and play need no audio tools, downloads or network access.
 

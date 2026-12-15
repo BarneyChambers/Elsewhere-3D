@@ -3,10 +3,12 @@ import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {Sound} from '../src/audio.js'
 import {Mixer,mixDefaults,syncOffset,region} from '../src/audio-mixer.js'
-import {planCue,cues,variation,channelOf,actionLimit,loopLimit,victim} from '../src/audio-cues.js'
-import {centre,spatial,closestThreats,shore,hearth,drivingMix} from '../src/audio-space.js'
+import {planCue,cues,variation,channelOf,actionLimit,loopLimit,victim,handling} from '../src/audio-cues.js'
+import {centre,spatial,distant,closestThreats,shore,hearth,drivingMix} from '../src/audio-space.js'
+import {habitat,opening,roomSource,wildlife} from '../src/audio-field.js'
+import {paneKey} from '../src/windows.js'
 import {gunIds} from '../src/field-kit.js'
-import {world} from './fixture.mjs'
+import {world,flat} from './fixture.mjs'
 import {MAX_INFECTED,infected} from '../src/horde.js'
 import {setWeather} from '../src/climate.js'
 
@@ -40,7 +42,7 @@ test('every emitted game cue has a named recording and a valid mix plan',()=>{
 
 test('banks have continuous guard bands, source credits and independently addressable variations',()=>{
   const sets=Object.values(index.cues).flat()
-  assert(sets.length>=210)
+  assert(sets.length>=266)
   assert.equal(index.rate,32000)
   for(const name of ['action','place']){
     const raw=asset(name+'.mp3')
@@ -239,4 +241,174 @@ test('a missing codec or bank leaves the other bus and simulation available',asy
   assert(!s.play('ui'))
   assert(s.play('bird',world()))
   assert(!s.play('unknown'))
+})
+
+test('doors and intact, boarded or broken glass control opening direction and voice filtering',()=>{
+  const cut={x:3,w:1.63,b:.755,h:1.72}
+  const wall={a:[-3,-2],room:'shop',wall:1,y:0,u:[1,0],out:[0,-1],rise:3.2,levels:[[cut]]}
+  const g=world({},flat(0,0,[{a:wall.a,b:[3,-2],r:.055,h:3,y:0,glazing:wall}]))
+  g.room={id:'shop',door:[4,0]};g.y=0
+  const intact=spatial(g,[0,-3.1],0)
+  assert(intact.obstructed)
+  assert.equal(opening(g),null)
+  assert(!spatial(g,[0,-2],1.41,false,true).obstructed)
+  g.brokenPanes[paneKey(wall,cut,0)]=true;g.glassVersion++
+  const broken=spatial(g,[0,-3.1],0)
+  assert(!broken.obstructed&&broken.gain>intact.gain&&broken.cutoff>intact.cutoff)
+  assert.deepEqual(opening(g).p,[0,-2])
+  cut.boards=[[.453,.097]]
+  const timber=spatial(g,[0,-3.1],0)
+  assert(timber.obstructed&&timber.gain<intact.gain)
+  assert.equal(opening(g),null)
+  g.space.open.add('shop')
+  const leak=opening(g)
+  assert(leak.gain>0&&distant(g,leak.p).pan>.54)
+  g.camYaw=Math.PI
+  assert(distant(g,leak.p).pan<-.54)
+  g.space.blocked.add('shop');assert.equal(opening(g),null)
+})
+
+test('habitat considers nearby loaded geography and water across a stream boundary',()=>{
+  const site=flat()
+  site.env={biome:'taiga'}
+  site.features=[
+    {kind:'line',tags:{railway:'rail',tunnel:'yes'},p:[[40,4],[63,4]]},
+    {kind:'line',tags:{railway:'rail'},p:[[30,31],[63,31]]},
+    {kind:'area',tags:{natural:'wood'},p:[[52,-5],[59,-5],[59,6],[52,5]]}]
+  const g=world({},site),lake=flat(1,0)
+  lake.features=[{kind:'area',tags:{water:'lake'},box:[64,-23,101,23],
+    p:[[64,-23],[101,-23],[101,23],[64,23]]}]
+  lake.shore=true;g.space.add(lake)
+  g.p=[61.8,0]
+  const scene=habitat(g)
+  assert(scene.wooded&&scene.trees[0]===59&&scene.pool[0]===64)
+  assert.equal(scene.yard[1],31)
+  assert(shore(g).p[0]>g.p[0])
+  g.space.remove(lake.key)
+  assert.equal(habitat(g).pool,undefined);assert.equal(shore(g),null)
+  const clear={rain:0,snow:0,degrees:16,day:.88,sun:[0,.24,0]}
+  assert.equal(wildlife(clear),'chorus')
+  assert.equal(wildlife({...clear,day:0}),'insects')
+  for(const q of [{rain:.52},{snow:.28},{degrees:-2}])assert.equal(wildlife({...clear,...q}),'quiet')
+})
+
+test('room props and loot treatments match the selected furniture, surface and item',()=>{
+  const room={id:'store',store:true,business:'electronics',salt:718,fittings:[]}
+  assert.equal(roomSource(room),null)
+  room.fittings.push({type:'table',p:[1.88,3.2]})
+  assert.deepEqual(roomSource(room),{p:[1.88,3.2],event:'dial'})
+  assert.equal(roomSource({...room,business:'library'}).event,'paperDraft')
+  assert.equal(roomSource({...room,business:'auto',type:'tools'}).event,'looseMetal')
+  assert.equal(planCue('floor',{room},centre,1).family,'pave')
+  assert.equal(planCue('floor',{room:{store:false}},centre,1).family,'floor')
+  const effects={water:'bottle',book:'paper',wire:'parts',coat:'cloth',rice:'wrapper',herbs:'grass',wood:'panel'}
+  for(const [item,family] of Object.entries(effects)){
+    assert.equal(handling({item}),family)
+    assert.equal(planCue('take',null,centre,1,random,{item}).family,family)
+    assert(index.cues[family].length>=2)
+  }
+  assert.equal(planCue('pack',null,centre,1,random,{container:'tools'}).family,'fastener')
+  assert.equal(planCue('take',null,centre,1,random,{item:'unknown'}).family,'take')
+})
+
+test('a horde flushes cover once and wildlife recovers after quiet with music disabled',async()=>{
+  const ctx=audioContext(),s=new Sound({...fakeSettings(),music:false},random)
+  await s.attach(ctx,banks)
+  const site=flat();site.env={biome:'forest',temperature:.64,moisture:.53}
+  const g=world({mode:'explore'},site)
+  g.readyAtSpawn();setWeather(g,{minute:702,sky:'Clear'})
+  const tick=t=>{ctx.currentTime=t;s.update(g,true)}
+  const count=id=>[...s.mixer.voices].filter(v=>v.plan.event===id).length
+  for(let n=0;n<=20;n++)tick(n*.2)
+  assert(count('bird'))
+  g.enemies=Array.from({length:250},(_,i)=>infected('noise/'+i,[10+i%11,-2],i,true))
+  tick(4.5);tick(5.5)
+  assert.equal(count('bird'),0);assert.equal(count('answer'),0);assert.equal(count('wings'),1)
+  assert(s.mixer.loops.has('mob'));assert(!s.mixer.loops.has('score'))
+  assert(s.tension>.2)
+  g.enemies=[];tick(7)
+  assert(!s.mixer.loops.has('mob'));assert.equal(count('bird'),0)
+  for(let n=36;n<=125;n++)tick(n*.2)
+  assert.equal(count('bird'),1)
+  g.flight={y:354};tick(25.3)
+  assert(!s.field.active&&!s.mixer.loops.has('night'))
+})
+
+test('delayed contact tails stop on the affected frame when a window breaks',async()=>{
+  const ctx=audioContext(),s=new Sound(fakeSettings(),random)
+  await s.attach(ctx,banks)
+  const g=world(),p=[1.6,-1]
+  const contacts=()=>[...s.mixer.voices].filter(v=>v.plan.contact)
+  assert(s.play('windowKnock',g,p,1,1.38))
+  assert.equal(contacts()[0].plan.family,'scratch')
+  ctx.currentTime=.122;s.play('shatter',g,p,1,1.39)
+  assert.equal(contacts().length,0)
+  ctx.currentTime=1;s.play('boardKnock',g,p,1,1.36)
+  assert.equal(contacts()[0].plan.family,'wood')
+  ctx.currentTime=2;s.play('bash',g,[-2,0])
+  assert.equal(contacts().length,2)
+  s.play('doorBreak',g,[-2,0],1,1.19)
+  assert.equal(contacts().length,1)
+})
+
+test('car layers track engine load, gear changes, loose surfaces, drift and loss of contact',async()=>{
+  const ctx=audioContext(),s=new Sound(fakeSettings(),random)
+  await s.attach(ctx,banks)
+  const g=world(),v={id:'drive-me',hp:90,fuel:12,model:1,v:15,rpm:5200,load:1,gear:2,surface:'asphalt',slip:0}
+  g.vehicles[v.id]=v;g.driving=v.id
+  const tick=t=>{ctx.currentTime=t;s.update(g,true)}
+  const loops=s.mixer.loops
+  const full=drivingMix(v),off=drivingMix({...v,load:0})
+  assert(full.drive>off.drive&&full.cutoff>off.cutoff)
+  tick(0)
+  assert(loops.has('drive')&&!loops.has('rubber'))
+  assert.equal(loops.get('road').plan.family,'tyre')
+  v.rpm=3790;v.gear=3;v.lateral=5;v.slip=.79
+  tick(.18)
+  assert(loops.get('drive').source.playbackRate.value<full.highRate)
+  const tyre=loops.get('rubber').gain.gain.value
+  assert(tyre>.1)
+  v.surface='gravel';tick(.32)
+  assert.equal(loops.get('road').plan.family,'gravel')
+  assert(loops.get('rubber').gain.gain.value<tyre)
+  v.airborne=true;tick(.56)
+  assert(loops.has('drive')&&!loops.has('road')&&!loops.has('rubber'))
+  v.airborne=false;v.hp=0;tick(.77)
+  assert(loops.has('road')&&!loops.has('drive'))
+  v.v=v.lateral=0;tick(.93)
+  assert(!loops.has('road')&&!loops.has('rubber'))
+})
+
+test('a door on the right lets weather in on the right, with dry shelter restored when boarded',async()=>{
+  const ctx=audioContext(),s=new Sound({...fakeSettings(),music:false},random)
+  await s.attach(ctx,banks)
+  const g=world({mode:'explore'})
+  g.readyAtSpawn();setWeather(g,{sky:'Rain'})
+  g.room={id:'kitchen',door:[1.46,0]};g.camYaw=0
+  const tick=t=>{ctx.currentTime=t;s.update(g,true)}
+  const level=key=>s.mixer.loops.get(key).gain.gain.value
+  tick(0)
+  const sealed=level('rainR')
+  assert(sealed>0&&s.mixer.loops.has('roofRain'))
+  g.space.open.add(g.room.id);g.navVersion++;tick(.13)
+  assert(level('rainR')>sealed*2&&level('rainR')>level('rainL')*1.3)
+  g.camYaw=Math.PI;tick(.28)
+  assert(level('rainL')>level('rainR')*1.3)
+  g.space.blocked.add(g.room.id);g.navVersion++;tick(.44)
+  assert.equal(level('rainR'),sealed)
+})
+
+test('the item and fixture metadata stays centred and does not masquerade as a moving emitter',async()=>{
+  const ctx=audioContext(),s=new Sound(fakeSettings(),random)
+  await s.attach(ctx,banks)
+  const g=world({mode:'explore'})
+  s.play('take',g,null,1,undefined,{item:'soda'})
+  s.play('stow',g,null,1,undefined,{item:'wire'})
+  s.play('pack',g,null,1,undefined,{container:'library'})
+  const audible=[...s.mixer.voices]
+  for(const family of ['bottle','cloth','stow','parts','paper']){
+    assert(audible.some(v=>v.plan.family===family&&v.channel==='interface'))
+  }
+  g.camYaw=.528;s.mixer.move(g)
+  assert(audible.every(v=>v.pan.pan.value===0))
 })

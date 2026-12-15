@@ -494,6 +494,176 @@ put('loss', fade(reflected(mix((bow(72.71,2.813),-4,.051), (bow(68.85,2.813),-5,
     -7, .81), .016, 1.96))
 
 
+# Window pressure, slipping timber, failing hinges. Keep the front of
+# these transients dry so they can follow the exact animation contact.
+rng = np.random.default_rng(598101)
+key = 'action'
+for i in range(3):
+    put('panel', mix((take(1, 74+i%2, pitch=.75+.09*i, lp=1540), -2, .005),
+        (take(1, 79+i, pitch=.764+.051*i, lp=2980), -4, .012),
+        (take(1, 64+i%2, pitch=.784, lp=3810), -8, .062+i*.023),
+        (bump(171+26*i, 64, .236, .074), -2, 0)))
+    # Uneven friction pulses follow the movement of fingertips. A short
+    # scrape is physically distinct from the brittle impact of a pane.
+    t = time(.428+i*.111)
+    drag = .292 + .708 * np.sin(np.cumsum(108-121*t+27*np.sin(26*t))/HZ)**2
+    bend = np.exp(-np.square((t-.13)/.154))
+    grain = noise(t[-1]+1/HZ, 362, 6030) * drag * bend
+    ring = np.sin(np.cumsum(2*np.pi*(1280+197*i-418*t+39*np.cos(196*t)))/HZ)
+    put('scratch', mix((fade(grain, .039, .092), -5, .013),
+        (take(36,0, 4.35+i*.391, .316, .814, hp=428, lp=6540), -4, .046),
+        (fade(ring*drag**4*bend, .063, .225), -16, 0),
+        (take(1,64+i%2, pitch=1.18,lp=3030), -12, .274)))
+for i in range(2):
+    put('breach', mix((take(1, 60+i, pitch=.876-.08*i), -1, 0),
+        (take(1, 94+i, pitch=.642, lp=2160), -4, .02),
+        (bump(126, 39, .52, .105), -3, .02),
+        (take(1, 12, pitch=1.29), -9, .123),
+        (take(1, 68+i, pitch=.728), -4, .198),
+        (take(1, 70-i, pitch=1.104), -8, .344),
+        (take(1, 14+i, pitch=1.17, lp=5190, length=.642), -13, .42)))
+    put('fastener', mix((take(20, 1+i), -3, .015), (take(1,12, pitch=1.33-.12*i), -4, .087),
+        (take(1, 13, length=.243, pitch=1.47, lp=3830), -8, .185)))
+    # Close, dry container handling. Distinguish a drink from hardware.
+    put('bottle', mix((take(19, 5+i, length=.234, hp=256), -3, 0),
+        (take(19, 18+i, length=.27, hp=248), -7, .059), (take(5, 29, pitch=1.48), -9, .061)))
+    put('parts', mix((take(1, 17+i, pitch=1.53, length=.25), -6, .007),
+        (take(20, 1+i, pitch=1.219), -4, .034), (take(5, 15+i, pitch=1.51, length=.26), -7, .068)))
+    put('wrapper', mix((take(5, 3+i, pitch=.94, length=.286), -3, .044),
+        (take(36, 0, 6.2+.13*i, .306, pitch=1.205, hp=369), -6, .013),
+        (take(5, 7+i, pitch=1.216, length=.251), -7, 0)))
+
+key = 'place'
+# Several birds leaving cover together. Successive wingbeats move more
+# air, with separate envelopes for the powerful stroke and feather noise.
+for i in range(2):
+    flock = []
+    for j in range(4):
+        for k in range(6):
+            first = .083*j + .018*rng.uniform() + (.111+.008*j)*k
+            touch = take(40, 1, .89*rng.uniform(), .117, 1.21, hp=847)
+            lift = wash(.143, 227+70*j, 2840, .039, .041)
+            level = -1.6*j - 1.3*k
+            flock.extend([(lift, level, first), (touch, level-6, first+.017),
+                          (wash(.089,545,5318,.021,.023), level-8, first+.071)])
+    put('wings', reflected(mix(*flock), -16, .342))
+    put('leaves', fade(mix((take(40, 1, .054+.232*i, .882, .884, hp=430, lp=4650), -3, .094),
+        (wash(1.713, 417, 4800, .361,.537), -7, 0),
+        (take(40, 1, .192, .61, .719, hp=573, lp=4350), -6, .684)), .218, .482))
+    put('wood', fade(mix((take(24,0,[1.03,3.47][i],1.21,.958,hp=131,lp=3730), -2, .031),
+        (take(1,64+i,pitch=.656,lp=2131), -7,.201)), .051, .252))
+    put('answer', fade(take(7,0,[4.67,19.27][i],1.31,1.03,hp=1250,lp=8420,trim=False), .097,.228))
+
+# Calls carried over water. Pressure, rasp and pitch are independent to
+# keep the long note from sounding like a steady electronic tone.
+def waterbird(i):
+    t = time(1.45+.219*i)
+    a = np.interp(t, [0,.11,.35,.41,.63,.78,.862,1.4,1.68],
+                  [408, 488, 497, 663, 711, 698, 527, 452, 422])
+    phase = 2*np.pi*np.cumsum((1+.194*i)*a+3*np.sin(42*t)+1.45*np.sin(119*t))/HZ
+    breath = band(rng.normal(size=len(t)), 290, 2110)
+    voice = np.sin(phase) + .239*np.sin(2*phase) + .09*np.sin(3*phase)
+    stress = .82+.15*np.sin(11*t) + .09*np.sin(51*t)
+    call = fade((voice+.153*breath)*stress, .185,.584)
+    return reflected(call, -4, .923, .076)
+
+
+for i in range(2):
+    put('waterbird', waterbird(i))
+    # Two replies in the reeds, built from a fluttering throat resonator.
+    t = time(.512)
+    pitch = 274+45*i+27*np.sin(11*t)+5*np.sin(61*t)
+    glottis = dsp.sawtooth(2*np.pi*np.cumsum(pitch)/HZ, .123)
+    voice = band(glottis+.96*noise(.512, 440,2150), 817+254*i, 1257+308*i, 4)
+    croak = fade(voice*(.07+.93*np.sin(101*t+.9*np.sin(19*t))**4), .034,.224)
+    put('reeds', reflected(mix((croak,-2,0),(rate(croak,1.049),-6,.443+i*.102),
+        (take(40, 0,2.16+i,.943,hp=1231), -9,.037)), -6,.511))
+    # A loose corrugated sheet or a long rail, carried across a district.
+    t = time(2.273)
+    modes = [(87,.38), (141,.54), (211,.75), (317,.32), (358,.22), (840,.117)]
+    steel = sum(k*np.sin(t*2*np.pi*(1+i*.407)*hz)*np.exp(-t*(.916+hz*.0031)) for hz,k in modes)
+    clank = take(1,22+i,pitch=.582,lp=2390)
+    yard = mix((fade(steel,.023,.495),-6,0), (clank,-2,0),
+               (take(1,14+i,pitch=.689,lp=2070),-11,.213),
+               (rate(clank,.813),-12,.746+.314*i))
+    put('yard', reflected(yard,-2,1.09,.115))
+    put('drip', reflected(mix(*[(bump(1964+851*k,2146+782*k,.064,.009), -14-2*k, at)
+                     for k,at in enumerate([.02,.137+i*.093,.55])],
+        (take(4, 35+i*2, pitch=1.47, length=.145, hp=712), -5,.019),
+        (take(4, 27+i, pitch=1.243, length=.168, hp=709), -9,.553),
+        (wash(.16,535,3550,.001,.028), -7,.017)), -8,.341))
+
+# A little running water for channels and wells, separate from surf.
+brook = mix((take(41,1,pitch=1.172,hp=346,lp=8100),-3,0),
+            (take(41,0,pitch=.941,hp=342),-5,2.115),
+            (take(41,1,pitch=1.29,hp=418),-3,3.275), (noise(5.81,391,7470),-7,0))
+put('brook',circular(brook,.593),loop=True)
+
+# The distant group has a constant rendering cost. The nearest individual
+# actors still have their own position, warning sounds and foot contacts.
+choir = []
+for k in range(23):
+    onset = k*.283 + rng.uniform(0,.16)
+    throat = take(28, k%6, pitch=rng.uniform(.728,1.19), hp=110, lp=1940)
+    choir.append((throat, rng.uniform(-11,0), onset))
+    if k%3==1:
+        shuffling = take(17,k%4,pitch=.786,lp=1900)
+        choir.extend([(shuffling,-8,onset+.276),(rate(shuffling,1.06),-9,onset+.572)])
+put('mob',circular(reflected(mix(*choir),-2,.757),1.48),loop=True)
+
+# A second running engine recorded at a fixed virtual 2400 RPM. A firing
+# order, intake resonance and exhaust pulses stay phase-locked as the mixer
+# changes pitch, without imprinting one acceleration curve on every car.
+t = time(2.753)
+phase = 2*np.pi*80*(t + .000092*np.cos(12.28*t) + .000044*np.sin(52.62*t))
+rotation = sum(k*np.cos(freq*phase+rng.uniform(0,2*np.pi)) for freq,k in
+               [(.5,.184),(1,.93),(1.5,.12),(2,.77),(3,.631),(4,.35),(5,.219),(7,.124),(9,.119)])
+intake = noise(2.753, 190, 1450)*(.122+.878*np.cos(phase*.5)**8)
+pulses = ((1+np.cos(phase))*.5)**14 * (1+.151*np.cos(.25*phase))
+rumble = band(pulses, 111, 1754)
+pipe = np.tanh(.84*(rotation+.68*rumble+.29*intake))
+put('drive', circular(mix((pipe, -2,0),(rumble,-8,0),
+    (intake,-8,0),(noise(2.753,583,2704),-20,0)),.253), loop=True)
+
+# Long continuous tyre textures are speed-controlled in the game. A slide
+# excites a few moving rubber resonances above the road and tread noise.
+t = time(2.387)
+scrub = np.zeros_like(t)
+for j,hz in enumerate([634,687,821,982,1274,1731]):
+    roughness = noise(2.387,5,102)*296
+    wave = hz+12*np.sin(t*(5+j*3)+2*j)+19*np.sin(t*45+j)+roughness
+    scrub += np.sin(2*np.pi*np.cumsum(wave)/HZ)*(.56+.18*np.sin((6+4.8*j)*t+j))/(1+.34*j)
+put('rubber', circular(mix((scrub,-4,0),(noise(2.387,438,4406),-4,0),
+    (noise(2.387,755,1050),-3,0),
+    (noise(2.387, 117,1052),-9,0)), .217), loop=True)
+stones = []
+for k in range(51):
+    grit = take(15,k%6, length=.194,pitch=rng.uniform(.68,1.24),hp=187,lp=6570)
+    stones.append((grit,rng.uniform(-16,-6), rng.uniform(0,2.68)))
+put('gravel',circular(mix(*stones,(noise(2.96,72,996),-2,0),(noise(2.96,663,4721),-7,0)),.237),loop=True)
+
+# An isolated receiver in a few addresses. Filtered interference fades in
+# and out around a wavering carrier. Avoid the two-note mission signal.
+t = time(1.477)
+field = np.interp(t, [0,.061,.148,.283,.35,.546,.607,.92,1.083,1.201,1.477],
+                  [0,.57,.114,.893,.33,.49,.104,.51,.997,.076,0])
+carrier = np.sin(2*np.pi*np.cumsum(921+326*np.sin(t*5)+29*np.sin(t*14))/HZ)
+static = noise(1.477,461,4290)
+put('dial', fade(field*(static+.067*carrier+.042*np.sin(2*np.pi*72*t)), .042,.123))
+
+key = 'action'
+for i in range(2):
+    put('shift', mix((take(20,1+i,pitch=.813,lp=2710,length=.259),-4,.033),
+        (bump(136,68,.144,.027),-5,.015),
+        (wash(.26,153,1684,.044,.059),-6,.036)))
+    put('jolt', mix((take(1,28,pitch=.813+.082*i,lp=1520,length=.331),-5,.02),
+        (bump(134,52,.376,.081),-2,0), (take(1,25+i,pitch=.941,lp=2370,length=.33),-8,.097),
+        (take(5,15+i,length=.243,lp=2901),-9,.21)))
+    put('scrape', mix((take(1,23+i,pitch=.69,lp=2510),-5,0),
+        (take(1,14+i,pitch=1.161,length=.527,hp=127,lp=5130),-9,.046),
+        (wash(.612,268,3056,.048,.262),-4,.014)))
+
+
 def encode(name, clips):
     # The leading sync pip absorbs encoder priming differences across
     # decoders. Audio behind loop boundaries matches the opposite side,
