@@ -5,7 +5,7 @@ import {movedPlanes} from './aircraft.js'
 import {icon,esc,button} from './icons.js'
 import {$,square,update} from './hud.js'
 import {unpack} from './files.js'
-import {TAU,clamp,dist,street,water,width,readableDistance,tileAt,sub,add,facing,heading,turn,dir} from './geo.js'
+import {TAU,clamp,dist,street,water,width,bounds,readableDistance,tileAt,sub,add,facing,heading,turn,dir} from './geo.js'
 
 let viewerSource
 export class Atlas{
@@ -64,12 +64,20 @@ export class FieldMap{
   bind(){
     const canvas=$('fieldmap')
     let drag
+    // Commit every input immediately, but draw one map for each display frame.
+    const schedule=()=>{
+      if(this.frame!=null)return
+      this.frame=requestAnimationFrame(()=>{
+        this.frame=null
+        if(this.app.map===this&&this.app.panelId==='map'&&$('fieldmap')===canvas)this.draw()
+      })
+    }
     canvas.onpointerdown=e=>{
       drag={x:e.offsetX,y:e.offsetY,p:this.center};canvas.setPointerCapture(e.pointerId)
     }
     canvas.onpointermove=e=>{
       if(!drag)return
-      this.center=[drag.p[0]-(e.offsetX-drag.x)/this.k,drag.p[1]-(e.offsetY-drag.y)/this.k];this.draw()
+      this.center=[drag.p[0]-(e.offsetX-drag.x)/this.k,drag.p[1]-(e.offsetY-drag.y)/this.k];schedule()
     }
     canvas.onpointerup=e=>{
       if(!drag)return
@@ -80,7 +88,15 @@ export class FieldMap{
       }
       drag=null
     }
-    canvas.onwheel=e=>{e.preventDefault();this.zoom=clamp(this.zoom*Math.exp(-e.deltaY*.0013),.46,4);this.draw()}
+    canvas.onpointercancel=()=>{drag=null}
+    canvas.onwheel=e=>{
+      e.preventDefault()
+      const zoom=clamp(this.zoom*Math.exp(-e.deltaY*.0013),.46,4)
+      if(zoom===this.zoom)return
+      this.zoom=zoom
+      this.k=this.scale(this.w,this.h)
+      schedule()
+    }
     this.draw()
   }
   clearAddress(){
@@ -138,41 +154,86 @@ export class FieldMap{
       this.rect=box;this.extent=features;this.draw()
     }).catch(e=>{this.pending=false;if($('routestatus'))update('routestatus',esc(e.message))})
   }
+  // A worker extent is immutable until the next request finishes. Build the
+  // ordered drawing lists once and keep live game markers separate.
+  layers(fs){
+    if(this.sheet?.fs===fs)return this.sheet
+    const sheet={fs,land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
+    for(const f of fs){
+      const t=f.tags
+      if(f.kind==='area'){
+        if(t.building)sheet.buildings.push(f)
+        else if(t.natural!=='wood')sheet.land.push(f)
+      }else if(f.kind==='line'){
+        if(f.transit)sheet.tracks.push(f)
+        else if(t.highway||t.railway){
+          const color=t.railway?'#191d19':street(t)?'#787764':'#9695845e'
+          sheet.roads.push({p:f.p,box:bounds(f.p),width:width(t),color})
+        }
+        if(t.aeroway)sheet.airport.push(f)
+        if(t.name&&street(t)){
+          const p=f.p[0],q=f.p.at(-1)
+          if(dist(p,q)>69)sheet.names.push({p:[(p[0]+q[0])/2,(p[1]+q[1])/2],name:t.name})
+        }
+      }else if(f.kind==='point'){
+        if(['subway_entrance','platform','station'].includes(t.railway)||t.amenity==='ferry_terminal')sheet.stops.push(f)
+        if(t.amenity!=='ferry_terminal'&&(t.shop||t.amenity&&t.name))sheet.shops.push(f)
+      }
+      if(f.transit?.kind==='lift')sheet.lifts.push(f)
+      if(f.delta)sheet.delta.push(f)
+      if(f.karst)sheet.karst.push(f)
+      if(f.motor)sheet.fuel.push(f)
+    }
+    if(fs===this.extent)this.sheet=sheet
+    return sheet
+  }
+  scale(w,h){return Math.max(w/1800,h/900,h/294*this.zoom)}
   draw(){
+    if(this.frame!=null){cancelAnimationFrame(this.frame);this.frame=null}
     const el=$('fieldmap')
     if(!el)return
     const w=this.w=el.clientWidth,h=this.h=el.clientHeight,g=this.g
     if(!w||!h)return
-    const c=el.getContext('2d'),k=this.k=Math.max(w/1800,h/900,h/294*this.zoom)
+    const c=el.getContext('2d'),k=this.k=this.scale(w,h)
     this.requestMap(w,h,k)
-    el.width=Math.round(w*2);el.height=Math.round(h*2)
-    c.scale(2,2);c.fillStyle='#101917';c.fillRect(0,0,w,h)
-    const point=p=>[(p[0]-this.center[0])*k+w/2,(p[1]-this.center[1])*k+h/2]
-    const shape=(p,closed=false)=>{
-      const path=new Path2D()
+    if(el.width!==w*2)el.width=w*2
+    if(el.height!==h*2)el.height=h*2
+    c.save()
+    c.scale(2,2)
+    const [cx,cy]=this.center
+    const point=p=>[(p[0]-cx)*k+w/2,(p[1]-cy)*k+h/2]
+    const shape=(p,closed=false,path=new Path2D())=>{
       if(!p?.length)return path
-      path.moveTo(...point(p[0]));for(let j=1;j<p.length;j++)path.lineTo(...point(p[j]))
+      path.moveTo((p[0][0]-cx)*k+w/2,(p[0][1]-cy)*k+h/2)
+      for(let j=1;j<p.length;j++)path.lineTo((p[j][0]-cx)*k+w/2,(p[j][1]-cy)*k+h/2)
       if(closed)path.closePath()
       return path
     }
     c.fillStyle='#28332d';c.fillRect(0,0,w,h)
     const fs=this.extent||[...g.space.sectors.values()].flatMap(d=>d.features)
-    for(const building of [false,true])for(const f of fs)if(f.kind==='area'&&!!f.tags.building===building){
+    const sheet=this.layers(fs)
+    const left=cx-w/(2*k),right=cx+w/(2*k)
+    const up=cy-h/(2*k),down=cy+h/(2*k)
+    // Include the stroke and its antialiasing at the edge of the map.
+    const outside=(b,r)=>b[0]>right+r||b[2]<left-r||b[1]>down+r||b[3]<up-r
+    for(const building of [false,true])for(const f of building?sheet.buildings:sheet.land){
       const t=f.tags
-      if(!building&&t.natural==='wood')continue
-      const a=shape(f.p,true)
-      for(const ring of f.holes||[])a.addPath(shape(ring,true))
+      if(f.box&&outside(f.box,4/k))continue
+      c.beginPath();shape(f.p,true,c)
+      for(const ring of f.holes||[])shape(ring,true,c)
       c.fillStyle=building?(t.building==='retail'?'#867158':'#67695d'):water(t)?'#345561':t.aeroway==='apron'?'#535953':t.landuse==='industrial'?'#393b31':t.leisure?'#3a4f3c':'#343f37'
-      c.fill(a,'evenodd')
-      if(building){c.lineWidth=.7;c.strokeStyle='#99958188';c.stroke(a)}
+      c.fill('evenodd')
+      if(building){c.lineWidth=.7;c.strokeStyle='#99958188';c.stroke()}
     }
     c.lineCap=c.lineJoin='round'
-    for(const f of fs)if(!f.transit&&f.kind==='line'&&(f.tags.highway||f.tags.railway)){
-      c.lineWidth=Math.max(1,width(f.tags)*k)
-      c.strokeStyle=f.tags.railway?'#191d19':street(f.tags)?'#787764':'#9695845e'
-      c.stroke(shape(f.p))
+    for(const road of sheet.roads){
+      const thickness=Math.max(1,road.width*k)
+      if(outside(road.box,(thickness/2+1)/k))continue
+      c.lineWidth=thickness
+      c.strokeStyle=road.color
+      c.beginPath();shape(road.p,false,c);c.stroke()
     }
-    for(const f of fs)if(f.transit&&f.kind==='line'){
+    for(const f of sheet.tracks){
       const kind=f.transit.kind
       if(!['guideway','arcade','cross','viaduct'].includes(kind))continue
       const below=kind==='arcade'||kind==='cross'
@@ -186,10 +247,14 @@ export class FieldMap{
     for(let x=0;x<w;x+=50*k){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke()}
     for(let z=0;z<h;z+=50*k){c.beginPath();c.moveTo(0,z);c.lineTo(w,z);c.stroke()}
     const labels=[]
-    const label=(p,text,color='#eee8d8',priority=0)=>{if(text)labels.push({p,text,color,priority})}
+    const label=(p,text,color='#eee8d8',priority=0)=>{
+      if(!text)return
+      const [x,y]=point(p)
+      if(x>=0&&x<=w&&y>=0&&y<=h)labels.push({x,y,text,color,priority})
+    }
     const banks={marsh:'#476955',levee:'#718450',barrier:'#b6a575',dune:'#958057'}
     const channels=new Set()
-    for(const f of fs)if(f.delta){
+    for(const f of sheet.delta){
       if(f.kind==='area'){
         c.fillStyle=banks[f.delta.kind]
         c.fill(shape(f.p,true))
@@ -204,7 +269,7 @@ export class FieldMap{
         }
       }else label(f.p[0],f.tags.name,'#bdeefc',1)
     }
-    for(const f of fs)if(f.karst){
+    for(const f of sheet.karst){
       if(f.kind==='area'){
         c.fillStyle=f.karst.rise>0?'#847d68':'#414630'
         c.fill(shape(f.p,true))
@@ -221,13 +286,13 @@ export class FieldMap{
         label(f.p[0],f.tags.name||f.karst.rise+' m',c.fillStyle,1)
       }
     }
-    mapAirfield(c,fs,shape,k,label)
+    mapAirfield(c,sheet.airport,shape,k,label)
     const drawLabels=()=>{
       const boxes=[]
       c.textAlign='center';c.font='600 15px Barlow,sans-serif';c.strokeStyle='#152020';c.lineWidth=3
-      for(const {p,text,color,priority} of labels.sort((a,b)=>b.priority-a.priority)){
-        const [x,y]=point(p),half=c.measureText(text).width*.5+7
-        if(x<0||x>w||y<0||y>h||2*half>w)continue
+      for(const {x,y,text,color,priority} of labels.sort((a,b)=>b.priority-a.priority)){
+        const half=c.measureText(text).width*.5+7
+        if(2*half>w)continue
         const left=clamp(x,half,w-half)
         for(const offset of priority?[-11,22,-32,43,-53]:[-9]){
           const top=y+offset
@@ -239,6 +304,8 @@ export class FieldMap{
     }
     const dot=(p,c1,r=4)=>{
       const [x,y]=point(p)
+      const pad=r+2
+      if(x< -pad||x>w+pad||y< -pad||y>h+pad)return
       c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=c1;c.fill();c.lineWidth=1.5;c.strokeStyle='#11221d';c.stroke()
     }
     for(const d of g.space.sectors.values())for(const court of d.squares||[]){
@@ -254,7 +321,7 @@ export class FieldMap{
       label(f.p,f.name,'#ffdaac')
     }
     const stations=new Set()
-    for(const f of fs)if(f.motor&&!stations.has(f.id)){
+    for(const f of sheet.fuel)if(!stations.has(f.id)){
       const {p,name}=f.motor
       stations.add(f.id)
       const [x,y]=point(p)
@@ -263,27 +330,23 @@ export class FieldMap{
       c.save();c.fillStyle='#ffefc6';c.font='bold 13px sans-serif';c.textAlign='center';c.fillText('F',x,y+4);c.restore()
       label(p,name,'#ffdc84',true)
     }
-    for(const f of fs)if(f.kind==='point'&&(
-      ['subway_entrance','platform','station'].includes(f.tags.railway)||f.tags.amenity==='ferry_terminal')){
+    for(const f of sheet.stops){
       const t=f.tags,p=f.p[0],ferry=t.amenity==='ferry_terminal'
       const name=ferry?'Ferry':t.station==='monorail'?'Monorail':t.railway==='subway_entrance'||t.station==='subway'?'Metro':'Rail'
       if(t.station==='subway'&&this.zoom>1.6)continue
       dot(p,'#73d5df',5)
       label(p,[t.ref||name,t.name].filter(Boolean).join(' · '),'#a8ebee',true)
     }
-    for(const f of fs)if(f.transit?.kind==='lift'&&this.zoom>1.25){
+    if(this.zoom>1.25)for(const f of sheet.lifts){
       dot(f.p[0],'#d6b0f7',3.8)
       label(f.p[0],'Lift '+f.tags.ref,'#e8ceff',true)
     }
-    for(const f of fs)if(f.kind==='point'&&f.tags.amenity!=='ferry_terminal'&&(f.tags.shop||f.tags.amenity&&f.tags.name)){
+    for(const f of sheet.shops){
       const p=f.p[0],color=['pharmacy','doctors','dentist'].includes(f.tags.amenity)?'#df8776':'#cfbd88'
       dot(p,color,3)
       if(this.zoom>1.31)label(p,f.tags.name,color)
     }
-    for(const f of fs)if(f.kind==='line'&&street(f.tags)&&f.tags.name){
-      const p=f.p[0],q=f.p.at(-1)
-      if(dist(p,q)>69)label([(p[0]+q[0])/2,(p[1]+q[1])/2],f.tags.name,'#eee5ce')
-    }
+    for(const f of sheet.names)label(f.p,f.name,'#eee5ce')
     for(const report of g.horde.reports()){
       const [x,y]=point(report.p)
       c.beginPath();c.arc(x,y,Math.max(9,Math.sqrt(report.size)*k*1.94),0,TAU)
@@ -334,6 +397,7 @@ export class FieldMap{
     c.fillStyle='#f3f1e4';c.strokeStyle='#122824';c.lineWidth=2;c.stroke();c.fill();c.restore()
     c.fillStyle='#d9dacb';c.font='500 12px Mono';c.textAlign='left';c.fillText('N ↑',16,26)
     c.fillRect(18,h-18,50*k,2);c.fillText('50 m',18,h-27)
+    c.restore()
     update('routestatus',g.route?'Following route'+(g.directions?'  ·  '+readableDistance(g.directions.remaining):''):g.marker?'Waypoint  ·  '+readableDistance(dist(g.p,g.marker)):esc(g.street||g.town))
   }
 }
