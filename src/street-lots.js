@@ -142,7 +142,7 @@ export function streetFeatures(world,box,zoom=19){
   if(!conflicts)return fs
   const lots=new Map()
   for(const f of fs){
-    if(f.port||f.campus||f.hydro||f.polder||!f.tags.building||f.kind!=='area'||f.p.length<3)continue
+    if(f.port||f.campus||f.abbey||f.hydro||f.polder||!f.tags.building||f.kind!=='area'||f.p.length<3)continue
     const lot=f.box?f:{...f,box:bounds(f.p)}
     const near=conflicts(lot)
     if(!near)continue

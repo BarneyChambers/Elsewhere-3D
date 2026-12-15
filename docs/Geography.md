@@ -18,6 +18,14 @@ Stand under a blue landing sign and press **E**. W1 calls at **West Gate → Fis
 
 The [atlas survey](../Elsewhere/docs/Infrastructure.md) supplies the complete canal network and elevations. Water levels are fixed. The field drains are connected geometrically to the outfall. The pumps and windmill are scenery. The [route tests](../tests/lowlands.test.mjs) check both sides of the bridge decks, the pier approaches, the moving boat and travel across the end of the circuit.
 
+## Brookfield Abbey
+
+In **Halcyon**, open the atlas with **N**, then **Places → Heritage**. Pick **Pilgrim Way** for the full walk, **Pilgrims’ Gate** for the upper court or **Brookfield Hermitage** for the chapel across the cleft. The map (**M**) marks the stone flights in amber. Inspect a tread with **L** to see the elevation, current flight and total ascent.
+
+From the lodge and well it is 615 m to the top end of the gate bridge. Thirteen flights and 975 steps gain 169.4 m. The masonry and wooden guardrails follow the surveyed slope. To keep a steady walking speed the player follows the slope through the middle of the treads. Each turning platform is level, including the outside corners. The ledge descends another 62 steps to the hermitage bridge.
+
+There are six buildings to enter. Open the doors to visit the church, the library, the dormitory, the refectory, the lodge and the hermitage. The bell tower is an exterior landmark. The [atlas survey](../Elsewhere/docs/Heritage.md) provides the source for [the 3D details](../src/abbey.js) and the [walkability tests](../tests/abbey.test.mjs).
+
 ## Freight quays
 
 In **Halcyon**, press **N**, open **Places → Explore → Infrastructure** and choose **Millham Container Port**. Follow the marked walk to customs or travel to **Millham Trader** to see the berth from the crane apron. The local map shows the quay codes. **L** reports the berth's stock, cranes and freight connection. Each berth also has a supply crate beside its sign.

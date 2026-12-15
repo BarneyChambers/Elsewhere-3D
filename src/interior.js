@@ -298,10 +298,11 @@ function fitting(m,f,y,r,style,room){
 export function upperRoom(base,level){
   const s=base.stairs,y=s.y+level*s.rise
   const id=base.id+'/level/'+level
-  const business=upstairsUse(base,level),shop=!!business&&!base.campus
+  const business=upstairsUse(base,level),institution=base.campus||base.abbey
+  const shop=!!business&&!institution
   const p=onStair(s,-.955,0),out=s.u
   const room={...base,garage:null,runner:null,id,level,y,store:shop,name:base.name+' · Floor '+(level+1),door:p,
-    type:base.campus?base.type:shop?business==='office'?'library':base.type:'home',business:business||'apartment',satchel:null,
+    type:institution?base.type:shop?business==='office'?'library':base.type:'home',business:business||'apartment',satchel:null,
     fixtures:[],containers:[],solids:[]}
   const tile={seed:s.seed,fixtures:room.fixtures,
     obstacle(p,u,w,d,y,h,entity){

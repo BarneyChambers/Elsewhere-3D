@@ -245,7 +245,8 @@ export function building(tile,f){
   const name=business?.tags.name||t.name||address||shop?.name||t.building.replaceAll('_',' ')
   const store=!!business||['retail','commercial'].includes(t.building)
   const college=collegeUse[f.campus?.role]
-  const kind=college?.type||shop?.type||lootType({...t,...business?.tags})
+  const abbey=f.abbey?.kind
+  const kind=college?.type||(abbey==='library'?'library':abbey==='refectory'?'food':null)||shop?.type||lootType({...t,...business?.tags})
   const accessible=e.w>2.48&&Math.abs(area(ps))>8
   const y=f.wing?.y??tile.relief.floor(f,tile.ids,tile.profiles,tile.airfields)+floorFinish,top=y+height
   const m=tile.base,n=tile.near
@@ -260,6 +261,12 @@ export function building(tile,f){
   const join=home?joinery(f,tile.seed,decor):null
   if(join){style.trim=join.trim;decor.stain=join.stain}
   localStyle(regional,style,join,decor)
+  if(abbey){
+    style.tex=T.ashlar
+    style.c=church?0xb8a687:0xab997a
+    style.trim=0xe4d3b2
+    style.roof=church?0x465357:0x845c49
+  }
   const tier=home?neighbourhood(tile.seed,f,center,regional?.city):0
   upkeep(tier,style,decor,join)
   const local=style.chinese||style.medina
@@ -269,6 +276,11 @@ export function building(tile,f){
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
   if(regional)room.architecture=regional.family
+  if(abbey){
+    room.abbey=abbey
+    if(abbey==='refectory'){room.hall='refectory';room.business='refectory'}
+    if(abbey==='guest')room.business='guest_house'
+  }
   if(home)room.tier=tier
   if(f.wing)room.propertyId=f.wing.id
   if(f.hydro?.kind==='hall'){

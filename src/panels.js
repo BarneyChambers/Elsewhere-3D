@@ -98,7 +98,7 @@ function journal(app,g){
 }
 function survey(a){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
-  const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro,polder}=a
+  const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro,polder,abbey}=a
   const coastal={delta:'River mouth',branch:'Tidal distributary',lagoon:'Lagoon',marsh:'Salt marsh',
     levee:'Natural levee',dune:'Dune ridge',barrier:'Barrier island'}
   const fact=(k,v)=>v==null||v===''?'':row(k,'<b>'+esc(v)+'</b>')
@@ -109,6 +109,12 @@ function survey(a){
   return '<div class="survey"><div><h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Surface elevation',Number(t.elevation.toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    (abbey?hr+'<h3>'+esc(abbey.name)+' · Cliff monastery</h3>'+
+      fact('Place',abbey.place)+fact('Elevation here',abbey.at.toFixed(2)+' m')+
+      (abbey.steps?fact(abbey.kind==='flight'?'Flight '+(abbey.flights-abbey.index):'Hermitage descent',abbey.steps+' steps'):'')+
+      fact('Pilgrim Way',readableDistance(abbey.ascent)+' · '+abbey.total+' steps')+
+      fact('Total climb',abbey.rise.toFixed(1)+' m · '+abbey.flights+' flights')+
+      fact('Upper cloister',abbey.summit.toFixed(1)+' m')+fact('Hermitage',abbey.ledge.toFixed(1)+' m'):'')+
     (polder?hr+'<h3>'+esc(polder.name)+' · Reclaimed land</h3>'+
       fact('Place',polder.place||polder.kind)+
       fact('Ring dyke',polder.crest.toFixed(1)+' m')+fact('Fields',polder.field.toFixed(1)+' m')+

@@ -85,6 +85,7 @@ function courtLines(ctx,f,o,m){
 }
 function curve(ctx,f,p,stage){
   const t=f.tags,w=width(t)
+  if(f.abbey&&['bridge','turn','flight','shelf-steps'].includes(f.abbey.kind))return
   if(f.polder&&['pipe','waterbus','bridge','gangway'].includes(f.polder.kind))return
   if(f.hydro&&['dam','crest','penstock','catwalk'].includes(f.hydro.kind))return
   if(t.route==='ferry'||t.barrier||t.boundary||t.power||t.railway==='subway'||t.tunnel)return
@@ -313,6 +314,7 @@ export function paint(tile,res=1024) {
   for(const f of sorted){
     const t=f.tags,p=path(f,o)
     if(f.kind==='area'){
+      if(f.abbey?.kind==='close')continue
       if(f.hydro?.kind==='platform'||f.polder&&['boat','landing','quay'].includes(f.polder.kind))continue
       if(f.polder?.kind==='isle'){
         ctx.fillStyle=groundColor(paving,151)

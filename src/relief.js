@@ -66,7 +66,9 @@ export class Relief extends BuiltGround{
     const low=new Float32Array(heights.length).fill(-Infinity)
     const high=new Float32Array(heights.length).fill(Infinity)
     for(const f of fs){
-      if(f.port||f.kind!=='area'||(!f.tags.building&&f.tags.amenity!=='fountain')||f.p.length<3)continue
+      // The abbey foundations are already cut into the rock. A second
+      // skirt of fill here would close the gap under the bridge.
+      if(f.port||f.abbey||f.kind!=='area'||(!f.tags.building&&f.tags.amenity!=='fountain')||f.p.length<3)continue
       const [a,b,c,d]=pad(f.box,margin)
       if(c<x0||a>x0+SIZE||d<z0||b>z0+SIZE)continue
       const floor=this.floor(f,ids,plans,fields)

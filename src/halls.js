@@ -13,7 +13,16 @@ export function arrangeHall(room,e,place,shapeOK,along,r){
   const nave=room.hall==='nave'&&!room.level,gallery=room.hall==='gallery'
   const lecture=room.hall==='lecture'
   const hydro=['turbines','pumps'].includes(room.hall)
-  if(room.hall==='fishmarket'){
+  if(room.hall==='refectory'){
+    // Two long banks of benches, with a central aisle to the stair.
+    for(const side of [-1,1])for(const x of [2.64,5.48,8.31]){
+      const p=side*x
+      if(place('table',q(p,depth*.56),u)){
+        for(const z of [-1.43,1.43])place('pew',q(p,depth*.56+z),z>0?u:u.map(a=>-a))
+      }
+    }
+    for(const name of ['kitchen','cabinet','sinkUnit','cabinet','counter'])along(name)
+  }else if(room.hall==='fishmarket'){
     for(const side of [-1,1])for(const x of [4.45,10.12]){
       for(const z of [3.8,8.64,13.32]){
         place(room.level?'desk':'fishstall',q(x*side,z),u)

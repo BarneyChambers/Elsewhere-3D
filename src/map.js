@@ -158,10 +158,11 @@ export class FieldMap{
   // ordered drawing lists once and keep live game markers separate.
   layers(fs){
     if(this.sheet?.fs===fs)return this.sheet
-    const sheet={fs,freight:[],hydro:[],lowlands:[],campus:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
+    const sheet={fs,freight:[],hydro:[],lowlands:[],campus:[],abbey:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
     for(const f of fs){
       const t=f.tags
       if(f.hydro)sheet.hydro.push(f)
+      if(f.abbey)sheet.abbey.push(f)
       if(f.polder)sheet.lowlands.push(f)
       if(f.port)sheet.freight.push(f)
       if(f.campus&&['campus','building','gate','arcade','circuit'].includes(f.campus.kind))sheet.campus.push(f)
@@ -172,7 +173,8 @@ export class FieldMap{
       }else if(f.kind==='line'){
         if(f.transit)sheet.tracks.push(f)
         else if(t.highway||t.railway){
-          const color=f.polder?.kind==='bridge'?'#ddb580':t.railway?'#191d19':street(t)?'#787764':'#9695845e'
+          const color=f.abbey?(t.highway==='steps'?'#e7ae67':t.bridge?'#ebb98e':'#c2b58e'):
+            f.polder?.kind==='bridge'?'#ddb580':t.railway?'#191d19':street(t)?'#787764':'#9695845e'
           sheet.roads.push({p:f.p,box:bounds(f.p),width:width(t),color,bore:f.port?.kind==='bore'})
         }
         if(t.aeroway)sheet.airport.push(f)
@@ -301,6 +303,15 @@ export class FieldMap{
       label(f.p[0],f.port.code?'Berth '+f.port.code:f.tags.name,'#ffe8ac',1)
     }
     const dams=new Set()
+    const monastic=new Set()
+    for(const f of sheet.abbey){
+      const {kind,centre}=f.abbey
+      if(monastic.has(f.id)||!f.tags.name)continue
+      const main=kind==='close'||kind==='trailhead'
+      if(!main&&(this.zoom<1.5||!f.tags.building&&!['gate','lookout','belfry','well'].includes(kind)))continue
+      monastic.add(f.id)
+      label(centre||f.p[0],f.tags.name,main?'#ffd58d':'#ffebbf',main?1:3)
+    }
     const quayLabels=new Set()
     for(const f of sheet.lowlands){
       const {kind,centre}=f.polder

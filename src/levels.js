@@ -1,5 +1,5 @@
 import {structureAt} from '../Elsewhere/src/grade.js'
-import {add,bounds,inShape,inside,segDist2,pad,width} from './geo.js'
+import {add,bounds,inShape,inside,rect,segDist2,sub,unit,pad,width} from './geo.js'
 
 // Keep full source geometry in the small halo of each sector. The owner
 // draws a stair just once, but a neighbouring sector must also support feet.
@@ -38,6 +38,19 @@ export function walkHeight(surfaces,p,ref,ground){
 export function quaySurfaces(fs){
   const quays=[]
   for(const f of fs){
+    if(f.abbey){
+      const k=f.abbey.kind
+      if(['court','forecourt','shelf','flight','shelf-steps','bridge','turn'].includes(k))quays.push(walkSurface(f))
+      // Include the outside corner where neither centreline supports a foot.
+      if(k==='turn'){
+        const u=unit(sub(f.p[1],f.p[0]))
+        for(const corner of f.p.slice(f.abbey.index?1:0,-1)){
+          const p=rect(corner,u,3.2,3.2)
+          quays.push(walkSurface({...f,kind:'area',p,box:bounds(p)}))
+        }
+      }
+      continue
+    }
     if(f.polder){
       if(['landing','gangway','quay'].includes(f.polder.kind))quays.push(walkSurface(f))
       if(f.polder.kind==='bridge'){

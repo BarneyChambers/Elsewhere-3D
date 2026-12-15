@@ -1,3 +1,4 @@
+import {buildAbbey} from './abbey.js'
 import {buildLowlands} from './lowlands.js'
 import {buildHydro} from './hydropower.js'
 import {karstMouth} from './karst.js'
@@ -80,6 +81,10 @@ export function mapRecords(fs,box){
     if(f.structure&&!f.karst)entry.structure=f.structure
     if(f.karst)entry.karst=f.karst
     if(f.delta)entry.delta=f.delta
+    if(f.abbey){
+      const {kind,centre,steps,index}=f.abbey
+      entry.abbey={kind,centre,steps,index}
+    }
     if(f.polder){
       const {kind,centre,code,index}=f.polder
       entry.polder={kind,centre,code,index}
@@ -206,10 +211,11 @@ class Sector {
     buildUniversity(this)
     buildHydro(this)
     buildLowlands(this)
+    buildAbbey(this)
     airfield(this)
     const box=pad(this.box,35)
     for(const f of this.fs){
-      if(f.delta||(f.port||f.hydro||f.polder&&f.polder.kind!=='tree')&&!f.tags.building||!hits(box,f.box))continue
+      if(f.delta||(f.port||f.hydro||f.abbey||f.polder&&f.polder.kind!=='tree')&&!f.tags.building||!hits(box,f.box))continue
       if(f.karst){
         if(f.kind==='point')karstMouth(this,f)
         continue

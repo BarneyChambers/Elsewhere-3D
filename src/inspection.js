@@ -1,6 +1,7 @@
 import {karstSurvey} from './karst.js'
 import {sedimentCoast} from '../Elsewhere/src/sediment.js'
 import {campusWalk} from '../Elsewhere/src/university.js'
+import {structureAt} from '../Elsewhere/src/grade.js'
 import {streetFeatures} from './street-lots.js'
 import {centerBox,dist,inShape,segDist2,width,sub,add,clamp,length} from './geo.js'
 
@@ -20,7 +21,7 @@ function distance(f,p){
 export function inspect(world,p){
   const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
-  let levels,limestone,coast,freight,college,hydro,polder
+  let levels,limestone,coast,freight,college,hydro,polder,abbey
   for(const f of fs){
     const d=distance(f,p),t=f.tags
     if(f.delta){
@@ -34,6 +35,14 @@ export function inspect(world,p){
       }
       if(near>21)continue
     }else if(d>21)continue
+    if(f.abbey){
+      const {kind}=f.abbey
+      const priority=d+({door:5,close:18,court:11,shelf:12,forecourt:13,walk:4,gallery:2}[kind]??0)
+      if(!abbey||priority<abbey.priority){
+        abbey={...f.abbey,priority,place:t.name||(kind==='gallery'?'Covered cloister':label(t)),
+          at:structureAt(f.structure,p),anchor:f.p[0]}
+      }
+    }
     if(f.campus){
       const priority=d+({building:0,gate:1,arcade:3,quad:6,circuit:4,pitch:3}[f.campus.kind]??15)
       if(!college||priority<college.priority)college={f,priority}
@@ -70,6 +79,12 @@ export function inspect(world,p){
   }
   features.sort((a,b)=>a.rank-b.rank||a.d-b.d)
   let campus,port
+  if(abbey){
+    const s=world.monastery(abbey.anchor)
+    abbey.ascent=s.distance
+    abbey.total=s.steps
+    abbey.flights=s.count
+  }
   if(polder){
     const site=world.lowlands()
     const path=world.drainageRoute(polder.feature)
@@ -115,6 +130,7 @@ export function inspect(world,p){
     ...(campus&&{campus}),
     ...(hydro&&{hydro}),
     ...(polder&&{polder}),
+    ...(abbey&&{abbey}),
     ...(levels&&{levels}),features:features.slice(0,42)
   }
 }

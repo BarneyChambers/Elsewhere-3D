@@ -18,6 +18,7 @@ export const planSizes={
 // The first floor above a shop can be a flat or a continuation of the
 // business. Taller live/work buildings have homes above the working floors.
 export function upstairsUse(base,level){
+  if(base.abbey)return base.business
   if(base.campus&&base.campus!=='residence')return base.business
   const kind=placeKind(base)
   if(!base.store||base.hall)return null
@@ -77,7 +78,7 @@ export function planFor(room,story,area){
   const kind=placeKind(room)
   if(room.hall)return {name:room.hall,entry:'shelf'}
   if(kind==='home'&&!room.store){
-    if(room.campus==='residence'){
+    if(room.campus==='residence'||room.abbey==='dormitory'){
       const name=r.pick(['shared','lodgings'])
       return {name,home:true,...homes[name]}
     }

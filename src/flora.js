@@ -206,12 +206,12 @@ export function vegetation(tile,treesOnly=null){
   const occupied=[],layers=[],paths=[]
   for(const f of fs)if(f.kind==='area'&&hits(tile.box,f.box)){
     const t=f.tags
-    if(t.building||f.hydro||f.polder&&f.polder.kind!=='dunes'||t.amenity==='parking'||t.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(t.surface)
+    if(t.building||f.abbey||f.hydro||f.polder&&f.polder.kind!=='dunes'||t.amenity==='parking'||t.landuse==='religious'&&['paved','paving_stones','cobblestone','concrete'].includes(t.surface)
       ||t.aeroway||water(t)||t.leisure==='pitch'||t['area:highway'])occupied.push(plantingArea(f,tile.box))
     else if(t.landuse||t.natural||t.leisure)layers.push(plantingArea(f,tile.box))
   }
   for(const f of fs)if(f.kind==='line'&&(f.tags.highway||f.tags.railway||f.tags.waterway&&!f.tags.tunnel||f.tags.aeroway)){
-    const gap=width(f.tags)/2+(vergeWalk(f.tags)?2.31:street(f.tags)?1.26:.56)
+    const gap=width(f.tags)/2+(f.abbey?4.6:vergeWalk(f.tags)?2.31:street(f.tags)?1.26:.56)
     segments(f,pad(tile.box,gap+4),(a,b,u,v,s,e)=>{
       const p=add(a,u,s),q=add(a,u,e)
       paths.push({a:p,b:q,rr:gap*gap,x0:Math.min(p[0],q[0])-gap,x1:Math.max(p[0],q[0])+gap,
