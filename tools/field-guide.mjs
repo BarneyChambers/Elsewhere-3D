@@ -44,6 +44,7 @@ export function fieldTrip(){
   const library=campus.buildings.find(f=>f.campus.role==='library')
   const covered=campus.paths.find(f=>f.tags.name==='Library Arcade')
   const places=new Map(w.infrastructureDestinations().map(a=>[a.feature.id,{...a,tour:'infrastructure'}]))
+  for(const a of w.heritageDestinations())places.set(a.feature.id,{...a,tour:'heritage'})
   const beside=(p,f,r)=>f.p.some((q,i)=>segDist2(p,q,f.p.at(i-1))<r*r&&(i||f.kind==='area'))
   const yard=p=>contains(p,berth.deck.p)
   const add=(id,f,inside)=>{
@@ -60,11 +61,29 @@ export function fieldTrip(){
   add('library',library,p=>dist(p,library.campus.door)<4)
   sites.harbour=places.get(port.entry.id)
   sites.university=places.get(campus.zone.id)
+  const dam=w.hydroStation(),l=w.lowlands(),abbey=w.monastery(),town=w.ghostTown()
+  const near=(f,m)=>p=>dist(p,places.get(f.id).p)<m
+  add('crest',dam.dam,p=>beside(p,dam.crossing,3))
+  add('mill',l.mill,near(l.mill,25))
+  add('waterbus',l.stops[0].stop,near(l.stops[0].stop,1))
+  add('fish',l.market,near(l.market,2))
+  add('abbey',abbey.entry,near(abbey.entry,3))
+  add('hauty',town.mill,near(town.mill,9))
+  const more={pool:dam.pool,catwalk:dam.catwalk,hall:dam.hall,pump:l.pump,fields:l.region,drain:l.reach,
+    quarter:l.town,circuit:l.waterbus,beacon:l.beacon,church:abbey.church,cell:abbey.cell,lookout:abbey.lookout,
+    store:town.store,loading:town.loading,pit:town.pit}
+  for(const [key,f] of Object.entries(more)){
+    sites[key]=places.get(f.id)
+    if(!sites[key])throw Error('Missing the '+key+' destination for '+f.id)
+  }
+  const landings=l.stops.map(s=>({...places.get(s.stop.id),at:s.metres}))
+  const survey={head:dam.head,field:l.field,circuit:l.waterbus.polder.metres,steps:abbey.steps,
+    length:abbey.distance,rise:abbey.rise,closed:town.closed,empty:town.empty}
   const mainWalk=Math.round(campusWalk(campus,library).metres)
   const stops=sites.station.feature.transit.stops.map(s=>({
     tour:'levels',name:s.name,p:s.entry,z:18.8,feature:{id:s.id},at:s.at
   }))
-  return {cards,sites,stops,mainWalk}
+  return {cards,sites,stops,mainWalk,landings,survey}
 }
 
 export function mapLink({tour,p,z,feature}){
@@ -76,11 +95,11 @@ const locate=(site,label='See on map')=>`<a class="find" href="${esc(mapLink(sit
 const hint=(label,site,content)=>`<a class="inset" href="${esc(mapLink(site))}"><strong>${esc(label)} ↗</strong><span>${content}</span></a>`
 
 export function fieldGuide(trip=fieldTrip()){
-  const {cards,sites,stops}=trip
+  const {cards,sites,stops,landings,survey}=trip
   const fontCSS=fonts.map(([name,font,weight])=>`@font-face{font-family:${name};font-weight:${weight};font-display:swap;src:url(data:font/woff2;base64,${data('node_modules/@fontsource/'+font+'/files/'+font+'-latin-'+weight+'-normal.woff2')}) format('woff2')}`).join('\n')
   const licences=fonts.map(([,font])=>font+'\n'+read('node_modules/@fontsource/'+font+'/LICENSE')).join('\n\n')
   const station=cards.wickhaven.site.feature.transit
-  const stopList=stops.map((s,i)=>`<li><a href="${esc(mapLink(s))}"><b>${esc(s.name)}</b><span>${i?((s.at-stops[0].at)/1000).toFixed(2)+' km':'Board here'}</span></a></li>`).join('')
+  const stopList=line=>line.map((s,i)=>`<li><a href="${esc(mapLink(s))}"><b>${esc(s.name)}</b><span>${i?((s.at-line[0].at)/1000).toFixed(2)+' km':'Board here'}</span></a></li>`).join('')
   function chapter(id,no,label,alt,body,extra=''){
     const card=cards[id]
     return `<article id="${id}" aria-labelledby="title-${id}"><figure>${photo('postcards/'+id,alt)}<figcaption>${no}</figcaption></figure>
@@ -106,7 +125,7 @@ ${read('tools/field-guide.css')}</style></head>
     <div class="intro">
       <p class="eyebrow">Field guide &nbsp; / &nbsp; ${seed}</p>
       <h1 id="title">High <em>&amp;</em> low</h1>
-      <p>Ride above Northwick, trace a stream beneath the limestone and follow the coast to the cranes at Millham.</p>
+      <p>Ride above Northwick, follow the canals below the bridges and climb the cliff at Brookfield. Eighteen places to start exploring.</p>
       <div class="actions">${play('wickhaven','Start at '+station.name)}${locate(sites.station,'Station map')}</div>
     </div>
     <figure>${photo('postcards/wickhaven','A suspended train passes the platform at Wickhaven.')}<figcaption>01 &nbsp; / &nbsp; The hanging train</figcaption></figure>
@@ -114,9 +133,11 @@ ${read('tools/field-guide.css')}</style></head>
   <nav class="contents" aria-label="Field trips">
     <a target="_self" href="#city">City levels</a><a target="_self" href="#land">Rock to sea</a>
     <a target="_self" href="#port">Millham port</a><a target="_self" href="#campus">University</a>
+    <a target="_self" href="#works">Waterworks</a><a target="_self" href="#canals">Canals</a>
+    <a target="_self" href="#heritage">Heritage</a>
   </nav>
   <section class="line" aria-label="S1 station maps">
-    <div class="roundel">S1</div><ol>${stopList}</ol>
+    <div class="roundel">S1</div><ol>${stopList(stops)}</ol>
   </section>
   <aside class="instructions">
     <div><h2>Three levels at ${esc(station.name)}</h2>
@@ -187,6 +208,50 @@ ${read('tools/field-guide.css')}</style></head>
       `Press <kbd>E</kbd> at the door and explore the reading rooms. Use <kbd>L</kbd> inside to compare walks from each gate. University Gate is ${trip.mainWalk} m from the door.`)}
     </div>
   </section>
+  <section aria-labelledby="works">
+    <div class="heading"><h2 id="works">Holding back the water</h2><span>13 — 14</span></div>
+    <div class="pair">
+    ${chapter('crest','13',cards.crest.site.name,'A blue gantry over three chutes between the reservoir and the river.',
+      `Look down from the crest. The water in the ${locate(sites.pool,'reservoir')} stands ${survey.head.toFixed(1)} m above the tailwater. Follow the ${locate(sites.catwalk,'intake walk')} out over the lake, then take the road down to the ${locate(sites.hall,'turbine hall')}.`)}
+    ${chapter('mill','14','Brierwood Polder','The sails of a drainage mill rising above the fields just inside the dyke.',
+      `Start by the mill. Compare the sea beyond the dyke with the ${locate(sites.fields,'fields')} ${Math.abs(survey.field).toFixed(1)} m below sea level. Follow the ditches inland until they join the ${locate(sites.drain,'main drain')}.`)}
+    <a class="below" href="${esc(mapLink(sites.pump))}">${photo('guide/drain','Water from the drainage channel reaches the red pump house.')}
+      <span><b>Inside the pump house ↗</b>Find the buried outlet that crosses under the dyke.</span></a>
+    <a class="below" href="${esc(mapLink(sites.quarter))}">${photo('guide/islands','Four islands and the canals between the rows of shops.')}
+      <span><b>Across to the islands ↗</b>Trace the six canals between the quays and the open sea.</span></a>
+    </div>
+  </section>
+  <section aria-labelledby="canals">
+    <div class="heading"><h2 id="canals">Around the canal quarter</h2><span>15 — 16</span></div>
+    <nav class="line" aria-label="W1 landing maps"><div class="roundel">W1</div><ol>${stopList(landings)}</ol></nav>
+    <div class="pair">
+    ${chapter('waterbus','15',landings[0].name,'A blue roof over the boarding pontoon at West Gate.',
+      `In Exploration, press <kbd>E</kbd>. Pick <b>${esc(landings.at(-1).name)}</b> and <b>Ride W1</b>. Use <kbd>V</kbd> to sit at the bow. The full ${locate(sites.circuit,'circuit')} back to West Gate measures ${(survey.circuit/1000).toFixed(2)} km.`)}
+    ${chapter('fish','16',cards.fish.site.name,'The fish market across the quay from the landing.',
+      `Press <kbd>E</kbd> to go inside. After a turn around the counters, cross the quay to the landing. Look east along the canal for the ${locate(sites.beacon,'harbour light')}.`)}
+    </div>
+  </section>
+  <section aria-labelledby="heritage">
+    <div class="heading"><h2 id="heritage">A cliff and a company town</h2><span>17 — 18</span></div>
+    <div class="pair">
+    ${chapter('abbey','17','Brookfield Abbey','Illustration of the abbey and its zigzag stone stair, rendered from the game geometry.',
+      `Follow the path past the lodge, then turn right for the first of ${survey.steps} steps. The climb gains ${Math.round(survey.rise)} m in ${Math.round(survey.length)} m of walking. At the gate, look through the arch for the rose window.`)}
+    <div class="valley">
+      <figure>${photo('guide/cloister','The arcades and garden seen from the gate, illustrated with game meshes.')}</figure>
+      <div>${hint('Abbey church',sites.church,'Cross the garden and enter beneath the rose window.')}
+      ${hint('Valley lookout',sites.lookout,'Look back down the flights from the rim.')}
+      ${hint('Hermitage',sites.cell,'Take the side stair to a smaller ledge.')}</div>
+    </div>
+    ${chapter('hauty','18',cards.hauty.site.name,'Illustration of the roofless kiln building, chimney and clay wagons from the game geometry.',
+      `The kilns shut in ${survey.closed}. The last residents left in ${survey.empty}. Start by the open works, turn towards the old tramway and follow the rails past the wagons. The haul road leads down to the pit floor.`)}
+    <div class="valley">
+      <figure>${photo('guide/tram','The water tower and cottages beyond the tramway, illustrated with game meshes.')}</figure>
+      <div>${hint('Clay hopper',sites.loading,'Find the loading point beside the track.')}
+      ${hint('Old clay pit',sites.pit,'Follow the ramps down three quarry benches.')}
+      ${hint('Company store',sites.store,'Walk back towards the water tower and step inside.')}</div>
+    </div>
+    </div>
+  </section>
 </main>
 <footer><div><b>Using the guide offline</b><p>Keep all three HTML files together in one folder. Open the guide in a desktop browser. The atlas and game open in separate tabs. In the game, press <kbd>N</kbd> for the atlas.</p></div>
  <div class="edition">Elsewhere &nbsp; / &nbsp; ${seed}<br>World &nbsp; ${GENERATOR_ID.slice(0,12)}</div></footer>
@@ -202,5 +267,5 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const html=fieldGuide()
   copyFileSync(resolve(root,'Elsewhere/Elsewhere.html'),resolve(root,'dist/Elsewhere.html'))
   writeFileSync(resolve(root,'dist/Field guide.html'),html)
-  console.log('Built dist/Field guide.html and dist/Elsewhere.html with twelve playable starts.')
+  console.log('Built dist/Field guide.html and dist/Elsewhere.html with eighteen playable starts.')
 }

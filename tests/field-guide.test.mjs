@@ -4,13 +4,15 @@ import {fieldTrip,fieldGuide,mapLink} from '../tools/field-guide.mjs'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {postcards} from '../src/postcards.js'
 
-test('the offline guide connects each photographed start and every S1 stop to its actual map feature',()=>{
+test('the offline guide connects all eighteen starts and every S1 and W1 stop to the atlas',()=>{
   const trip=fieldTrip(),html=fieldGuide(trip)
   const links=Array.from(html.matchAll(/href="([^"]+)"/g),m=>m[1].replaceAll('&amp;','&'))
   assert(html.includes(GENERATOR_ID.slice(0,12)))
   const text=html.split('<body>')[1].split('<!--')[0].replace(/<[^>]+>/g,' ')
   assert.doesNotMatch(text,/\b(?:undefined|NaN)\b/)
-  assert.equal(html.match(/src="data:image\/webp;base64,/g).length,16)
+  assert.equal(html.match(/src="data:image\/webp;base64,/g).length,26)
+  assert.equal(links.filter(href=>href.includes('?postcard=')).length,18)
+  assert.equal(new Set(links.filter(href=>href.includes('?postcard='))).size,18)
   for(const href of links){
     if(href.startsWith('#'))assert(html.includes('id="'+href.slice(1)+'"'))
     else assert.match(href,/^Elsewhere(%203D)?\.html([?#]|$)/)
@@ -27,6 +29,12 @@ test('the offline guide connects each photographed start and every S1 stop to it
     for(const [i,k] of ['x','y'].entries())assert(Math.abs(+params.get(k)-site.p[i])<.006)
   }
   assert.equal(trip.stops.length,5)
-  for(const s of trip.stops)assert(links.includes(mapLink(s)),s.name)
-  for(const k of ['arcade','delta','lagoon','conduit','tower','spring','harbour','university'])assert(links.includes(mapLink(trip.sites[k])),k)
+  assert.equal(trip.landings.length,4)
+  for(const s of [...trip.stops,...trip.landings])assert(links.includes(mapLink(s)),s.name)
+  assert.equal(trip.cards.abbey.site.tour,'heritage')
+  assert.equal(trip.cards.hauty.site.tour,'heritage')
+  assert.equal(trip.cards.waterbus.site.feature.id,trip.landings[0].feature.id)
+  for(const k of ['arcade','delta','lagoon','conduit','tower','spring','harbour','university',
+    'pool','catwalk','hall','pump','fields','drain','quarter','circuit','beacon','church','cell','lookout','store','loading','pit'])
+    assert(links.includes(mapLink(trip.sites[k])),k)
 })

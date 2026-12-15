@@ -1,0 +1,118 @@
+{
+  "format": "elsewhere3d/2",
+  "open": [],
+  "enemies": [],
+  "outfit": "hiker",
+  "seed": "Halcyon",
+  "nonce": 60230,
+  "mode": "explore",
+  "testKit": false,
+  "town": "Yorkhead",
+  "centre": [
+    -31772.7257521532,
+    -80777.28226008535
+  ],
+  "street": "Yorkhead Dam",
+  "p": [
+    -31772.7257521532,
+    -80777.28226008535
+  ],
+  "yaw": -0.6176908008921804,
+  "camYaw": -0.6176908008921804,
+  "pitch": 0.062,
+  "skyYaw": -1.0076908008921803,
+  "climateControl": {
+    "sky": "Clear",
+    "rate": 1
+  },
+  "weatherFlow": [
+    3098.014440536499,
+    670.5794334411621
+  ],
+  "shoulder": 1,
+  "crouch": false,
+  "clock": 800,
+  "time": 0,
+  "health": 100,
+  "stamina": 100,
+  "food": 83,
+  "water": 81,
+  "energy": 90,
+  "warmth": 87,
+  "mood": 78,
+  "bleed": 0,
+  "pain": 0,
+  "infection": 0,
+  "illness": 0,
+  "charge": 86,
+  "torch": false,
+  "wet": 0.6600959060841177,
+  "rain": 0.0002997065128677445,
+  "snow": 0,
+  "packSnow": 0,
+  "equip": {
+    "feet": "boots"
+  },
+  "skills": {},
+  "finds": [],
+  "prints": [],
+  "sightings": {},
+  "livestock": {
+    "day": 1,
+    "ids": {},
+    "hurt": {}
+  },
+  "shopVisits": {},
+  "trades": {},
+  "alarm": -1,
+  "deck": {
+    "id": null,
+    "playing": false,
+    "at": 0,
+    "repeat": "off",
+    "found": 0,
+    "volume": 0.74
+  },
+  "perishable": {},
+  "storedExpiry": {},
+  "order": [],
+  "bag": {
+    "camera": 1,
+    "binoculars": 1,
+    "water": 3,
+    "beans": 2,
+    "bandage": 2,
+    "boots": 1,
+    "coins": 16
+  },
+  "stats": {
+    "kills": 0,
+    "distance": 0,
+    "searched": 0,
+    "crafted": 0,
+    "built": 0,
+    "driven": 0
+  },
+  "records": [],
+  "notes": 0,
+  "cache": {},
+  "killed": {},
+  "structures": [],
+  "drops": [],
+  "serial": 0,
+  "crashed": {},
+  "wave": 0,
+  "marker": null,
+  "vehicles": {},
+  "caravans": {},
+  "wreckage": {},
+  "garages": {},
+  "driving": null,
+  "doorDamage": {},
+  "round": {
+    "size": 0,
+    "cleared": false,
+    "start": 0,
+    "number": 1
+  }
+}

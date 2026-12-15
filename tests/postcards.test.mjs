@@ -122,6 +122,30 @@ test('port and university postcards put the player on the intended surface at a 
   }
 })
 
+test('Water & stone starts have dry footing, a live landing and the market door within reach',()=>{
+  const w=new World('Halcyon'),land=new Land(w),d=w.hydroStation(),l=w.lowlands(),a=w.monastery(),h=w.ghostTown()
+  const places={crest:d.c,mill:l.mill.p[0],waterbus:l.stops[0].stop.p[0],fish:l.market.polder.door,
+    abbey:a.entry.p[0],hauty:h.mill.ghost.door}
+  const cards=postcards.filter(c=>c.shelf===6)
+  assert.deepEqual(cards.map(c=>c.id),Object.keys(places))
+  for(const {id} of cards){
+    const s=tripState(files,id,false,25),g=new Game(s,{mode:s.mode,nonce:s.nonce,saved:s})
+    g.integrate(land.generate(...s.p.map(tile),0))
+    g.readyAtSpawn(true)
+    g.updateContext()
+    assert.equal(g.seed,w.seed)
+    assert.equal(g.space.water(g.p,g.y),false,id)
+    assert.ok(dist(s.p,g.p)<.01,id)
+    assert.ok(dist(places[id],g.p)<({crest:37,mill:25,hauty:10}[id]||3),id)
+    assert.deepEqual(g.space.safeSpot(g.p,.4,true,2),g.p,id)
+    assert.equal(g.bag.camera,1)
+    if(id==='crest')assert.equal(g.y,d.crest)
+    if(id==='fish')assert.equal(g.prompt.item.id,l.market.id)
+    if(id==='waterbus')assert.equal(g.prompt.item.id,l.stops[0].stop.id)
+    if(id==='abbey')assert.equal(g.y,a.foot)
+  }
+})
+
 test('Briar Pass still rolls on its actual guardrail, then saves in the new slot',async()=>{
   const state=tripState(files,'pass',true,57)
   const w=new World(state.seed),land=new Land(w),[x,y]=state.p

@@ -12,7 +12,8 @@ header,.heading,footer{justify-content:space-between}
 header{padding:22px 0}
 .brand{font:400 23px Slab,Georgia,serif;gap:11px;letter-spacing:-.035em}
 nav{gap:28px;font:600 19px Barlow,Arial,sans-serif}
-.contents{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 5%;padding:14px 0;color:var(--teal);border-bottom:1px solid var(--line)}
+.contents{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 3.5%;padding:14px 0;color:var(--teal);border-bottom:1px solid var(--line)}
+nav.line{margin-bottom:26px}
 h2[id]{scroll-margin-top:22px}
 h1,h2,h3{font-family:Slab,Georgia,serif;font-weight:400;line-height:1.14;letter-spacing:-.028em}
 h1{font-size:clamp(46px,5.35vw,71px);margin:16px 0 13px;word-spacing:-.06em}

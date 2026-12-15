@@ -1,6 +1,6 @@
 import {button,esc,icon} from './icons.js'
 
-export const collections=['On the road','Local life','City walks','Side streets','High & low','Port & quad']
+export const collections=['On the road','Local life','City walks','Side streets','High & low','Port & quad','Water & stone']
 export const postcards=[
   {id:'club',shelf:0,title:'Motor Club',
     body:'Six classics at the pub. The keys are still in them. Try the pink Finch or the Wildland 4×4.',
@@ -109,7 +109,25 @@ export const postcards=[
     hint:'Look for B on the library canopy and C across the lawn.'},
   {id:'library',shelf:5,title:'The reading room',
     body:'Four floors of bookcases face the Great Quad. Try a reading chair or take the stairs to the next floor.',
-    hint:'E opens the library door. Press L inside to compare four walks.'}
+    hint:'E opens the library door. Press L inside to compare four walks.'},
+  {id:'crest',shelf:6,title:'Across the dam',
+    body:'Cross the crest above three spillways. On the way back, follow the blue pipes down to the turbine hall.',
+    hint:'Look upstream for the narrow walkway to the intake.'},
+  {id:'mill',shelf:6,title:'The drainage mill',
+    body:'The sea is on the other side of the bank. Climb down to the fields and follow the ditches to the pump house.',
+    hint:'Press L on the low ground to check your elevation.'},
+  {id:'waterbus',shelf:6,title:'Waterbus W1',
+    body:'Board at West Gate. Sit up front as the boat slips beneath the bridges and calls at Fish Market and South Basin.',
+    hint:'In Exploration, press E and choose Weavers Steps, then Ride W1.'},
+  {id:'fish',shelf:6,title:'First catch',
+    body:'Step into the market for a look at the fish stalls. The blue canopy across the quay marks the landing for the next boat.',
+    hint:'Press E to open the market door.'},
+  {id:'abbey',shelf:6,title:'Pilgrim Way',
+    body:'Start at the foot of the cliff. Beyond the lodge, turn right for the long climb to the cloister and its two small gardens.',
+    hint:'Follow the stone steps all the way to the gate.'},
+  {id:'hauty',shelf:6,title:'The last shift',
+    body:'The kiln stacks are cold. Walk through the brickworks, then follow the old tram rails past the hopper to the clay pit.',
+    hint:'Turn back towards the water tower to find the old company store.'}
 ]
 
 export function tripState(files,id,survival,nonce){
