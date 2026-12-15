@@ -1,5 +1,5 @@
 import {T} from './mesh.js'
-import {add,sub,normal,dist,dot,unit,at,scale,lerp,middle,hash,random,segDist2} from './geo.js'
+import {add,sub,normal,dist,dot,unit,at,scale,lerp,middle,hash,random,segDist2,Grid,centerBox} from './geo.js'
 import {weeds,bush} from './flora.js'
 
 const paints=[0xe0c896,0xd8c6aa,0x8a573a,0x466965,0x74442a,0xbfa469]
@@ -126,5 +126,14 @@ function returnGate(tile,plan,a,style,y){
   if(plan.r()<.45)tile.loot(plan.id+'/post',front,mid,'library','Letterbox')
 }
 export function obstructed(tile,p,r){
-  return tile.solids.some(s=>s.h>.4&&segDist2(p,s.a,s.b)<(s.r+r)**2)
+  // Garden props add their own colliders as we go. Index just the new
+  // segments before the next test, so a neighbouring yard sees them too.
+  const cache=tile.yardObstacles??={index:new Grid(6),count:0}
+  while(cache.count<tile.solids.length){
+    const s=tile.solids[cache.count++]
+    if(s.h<=.4)continue
+    const {a,b,r}=s
+    cache.index.add([Math.min(a[0],b[0])-r,Math.min(a[1],b[1])-r,Math.max(a[0],b[0])+r,Math.max(a[1],b[1])+r],s)
+  }
+  return cache.index.test(centerBox(p,r),s=>segDist2(p,s.a,s.b)<(s.r+r)**2)
 }

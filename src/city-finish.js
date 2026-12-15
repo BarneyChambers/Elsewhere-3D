@@ -26,7 +26,7 @@ bool reliefGap(int id,vec2 uv){
 // UVs on solid walls are in 2.55 m units, continuous over the reveals.
 // Leave uncovered cutouts, lit rooms and breakable panes to the window pass.
 export const cityFinish=`
- }else if(m==91){
+ if(m==91){
    if(frondGap(st))discard;
    float rib=abs(st.x-.5);
    float fibre=sin((st.y*26.-rib*1.44)*6.283);
@@ -35,7 +35,8 @@ export const cityFinish=`
    foliage=true;
    ao=.68+.376*st.y;
    shine=.281;spec=.333;
- }else if(m==80||m==81){
+ }
+ if(m==80||m==81){
    bool stone=m==81;
    vec2 courses=st*(stone?vec2(2.5,5.6):vec2(.855,.795));
    if(stone)courses.x+=.5*mod(floor(courses.y),2.);
@@ -51,7 +52,8 @@ export const cityFinish=`
    albedo*=(.645+.571*grime+seed*.105+bevel*rolloff)*mix(1.,stain,stone?.23:1.);
    ao*=mix(1.,.59+.41*joint,rolloff);
    spec=.075;
- }else if(m==82){
+ }
+ if(m==82){
    // A second skin of glass around the clear opening. Tinted by the
    // reflected sky with mullions and spandrels at a finer spacing.
    vec2 uv=st*vec2(1.89,1.586);
@@ -66,7 +68,8 @@ export const cityFinish=`
    reflectivity=(.57+.26*pow(1.-sat(dot(-ray,n)),2.))*(1.-frame*.85);
    albedo=mix(vc*(.42+seed*.31),vec3(.106,.132,.158),frame);
    spec=.69;shine=.21;
- }else if(m==83){
+ }
+ if(m==83){
    vec2 q=abs(fract(st)-.5)*2.;
    float r=length(q),daisy=abs(length(q-vec2(.453))-.382);
    float ink=min(min(abs(r-.77),daisy),abs(r-.227));
@@ -79,7 +82,8 @@ export const cityFinish=`
    albedo*=.76+.41*tex(13,st*.179).g;
    ao*=1.-.28*smoothstep(.955,.997,edge)*detail;
    spec=.36;
- }else if(m==84||m==87||m==89){
+ }
+ if(m==84||m==87||m==89){
    if(reliefGap(m,st))discard;
    if(m==84){
      vec2 q=vec2(st.x*2.-1.,st.y);
@@ -90,12 +94,15 @@ export const cityFinish=`
      albedo*=.84+.39*tex(6,st*.17).r;
      spec=.28;
    }
- }else if(m==86){
+ }
+ if(m==86){
    emissive=1.08+.71*(1.-day);spec=.18;
- }else if(m==88){
+ }
+ if(m==88){
    albedo*=.73+.56*tex(2,st*.29).g;
    reflections=skyBase(reflect(ray,n))*vc;
    reflectivity=.232;spec=.735;shine=.37;
+ }
 `
 
 export const shopReflections=`

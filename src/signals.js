@@ -82,7 +82,7 @@ export function signalHead(tile,p,u,y,timing){
 }
 
 export const signalGlass=`
- else if(m==90){
+ if(m==90){
    // All heads on the junction share one offset. Opposite approaches
    // change together, with amber and an all-red interval before the turn.
    vec3 info=floor(vc*255.+.5);

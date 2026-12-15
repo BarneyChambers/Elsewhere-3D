@@ -39,7 +39,7 @@ export function plot(tile,door){
     if(!hits(bounds,obj.box))continue
     const t=obj.tags
     if(obj.kind==='area'){
-      if(restricted(t))blocks.push(obj)
+      if(restricted(t))blocks.push({obj,vicinity:pad(obj.box,16)})
     }else if(obj.kind==='point'){
       if(t.natural==='tree'||t.entrance||t.highway==='street_lamp'||t.barrier)points.push(obj.p[0])
     }else if(!t.tunnel&&(t.highway||t.railway||t.waterway||t.barrier||t.aeroway)){
@@ -64,14 +64,16 @@ export function plot(tile,door){
   // side gardens do not fit. The gate is always left navigable.
   function clear(p,margin=.22,own=true){
     const box=centerBox(p,margin)
-    if(points.some(v=>dist2(p,v)<(margin+.35)**2))return false
+    for(const v of points)if(dist2(p,v)<(margin+.35)**2)return false
     for(const [a,b,w] of lines)if(segDist2(p,a,b)<(margin+w)**2)return false
     let mine
-    for(const b of blocks){
+    for(const {obj:b,vicinity} of blocks){
       if(hits(b.box,box)&&(inShape(p,b)||boundaryDistance(p,b.p)<margin*margin))return false
-      if(!own||b===f||!b.tags.building||!inside(p,pad(b.box,16)))continue
+      if(!own||b===f||!b.tags.building||!inside(p,vicinity))continue
       mine??=boundaryDistance(p,f.p)
-      if(boundaryDistance(p,b.p)<mine+.13)return false
+      const dx=Math.max(0,b.box[0]-p[0],p[0]-b.box[2])
+      const dz=Math.max(0,b.box[1]-p[1],p[1]-b.box[3])
+      if(dx*dx+dz*dz<mine+.13&&boundaryDistance(p,b.p)<mine+.13)return false
     }
     return true
   }

@@ -21,7 +21,7 @@ function bundle(entry){
 export async function compile(){
   if(!existsSync(resolve(root,'Elsewhere/src/world.js')))throw Error('Missing Elsewhere. Run git submodule update --init --recursive first.')
   execFileSync(process.execPath,['Elsewhere/tools/build.mjs'],{cwd:root})
-  const [worker,game]=await Promise.all([bundle('src/worker.js'),bundle('src/main.js')])
+  const [worker,game,raster]=await Promise.all([bundle('src/worker.js'),bundle('src/main.js'),bundle('src/textures-worker.js')])
   const original=read('Elsewhere/Elsewhere.html')
   const anchor='const defaultLayers = {'
   if(!original.includes(anchor))throw Error('Check the atlas viewport bridge against this version of Elsewhere')
@@ -40,7 +40,6 @@ export async function compile(){
   const fonts=[['Anton','anton',400],['Barlow','barlow-condensed',500],['Barlow','barlow-condensed',600],['Barlow','barlow-condensed',700],['Mono','ibm-plex-mono',500],
     ['Slab','alfa-slab-one',400],['Bill','bebas-neue',400],['Type','special-elite',400]]
   const css=fonts.map(([family,name,weight])=>'@font-face{font-family:'+family+';font-weight:'+weight+';font-display:swap;src:url(data:font/woff2;base64,'+file('node_modules/@fontsource/'+name+'/files/'+name+'-latin-'+weight+'-normal.woff2')+') format("woff2")}').join('\n')+
-    ':root{'+Object.entries(art).map(([key,n])=>'--'+key+':url(data:image/webp;base64,'+file('assets/'+n+'.webp')+')').join(';')+'}' +
     read('src/ui.css')+read('src/marquee.css')+read('src/inventory.css')+read('src/garage.css')+read('src/tapes.css')+read('src/motor-book.css')+read('src/wildlife.css')+read('src/postcards.css')+read('src/vitals.css')
   const licenses=['three','earcut',...new Set(fonts.map(([,name])=>'@fontsource/'+name))]
     .map(n=>n+'\n'+read('node_modules/'+n+'/LICENSE')).join('\n\n')
@@ -60,9 +59,18 @@ export async function compile(){
     picture:'data:image/webp;base64,'+file('assets/postcards/'+id+'.webp'),
     start:JSON.parse(read('assets/postcards/'+id+'.json'))
   }]))
-  const data='window.GAME_FILES='+JSON.stringify({trips,images,rigs,cars,gear,animals,scenery,audio,worker:pack(worker),atlas:pack(atlas)})+';'
+  // Keep the large, mostly ASCII payloads out of the JavaScript parser.
+  // Each independent block can stay one byte per character even if another
+  // contains a mix of scripts (place names, credits and street signs).
+  const menu=Object.fromEntries(Object.entries(art).map(([k,n])=>[k,file('assets/'+n+'.webp')]))
+  const data={art:menu,trips,images,rigs,cars,gear,animals,scenery,audio,raster,worker:pack(worker),atlas:pack(atlas)}
+  const blocks=Object.entries(data).map(([name,values])=>
+    '<script type="application/json" data-payload="'+name+'">'+JSON.stringify(values).replaceAll('<','\\u003c')+'</script>'
+  ).join('\n')
+  const unpack='window.GAME_FILES={};for(const el of document.querySelectorAll("script[data-payload]")){GAME_FILES[el.dataset.payload]=JSON.parse(el.textContent);el.remove()}'
   const html=read('src/shell.html')
-    .replace('/*STYLE*/',()=>css).replace('/*GAME*/',()=>(data+game).replace(/<\/script/gi,t=>'<\\/'+t.slice(2)))
+    .replace('/*STYLE*/',()=>css).replace('<!--GAME_DATA-->',()=>blocks)
+    .replace('/*GAME*/',()=>(unpack+game).replace(/<\/script/gi,t=>'<\\/'+t.slice(2)))
     .replace('<!--THIRD_PARTY-->',()=>'<!--\n'+(licenses+'\n\n'+read('assets/audio/credits.txt')).replaceAll('--','–')+'\n-->')
   mkdirSync(resolve(root,'dist'),{recursive:true})
   const target=resolve(root,process.env.PREVIEW?'dist/preview.html':'dist/Elsewhere 3D.html')

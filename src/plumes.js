@@ -72,7 +72,7 @@ export class Plumes{
     mesh.frustumCulled=mesh.visible=false
     mesh.renderOrder=6
     view.scene.add(mesh)
-    this.pieces=new T.InstancedMesh(propMesh('grenade'),view.mat,6)
+    this.pieces=new T.InstancedMesh(propMesh('grenade'),view.trimMat,6)
     this.pieces.visible=this.pieces.frustumCulled=false
     this.pieces.instanceMatrix.setUsage(T.DynamicDrawUsage)
     this.pivot=new T.Object3D()

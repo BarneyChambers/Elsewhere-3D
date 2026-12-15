@@ -63,7 +63,7 @@ export class RoadDebris{
   constructor(view){
     const batch=new Batch()
     batch.box([0,0],-.5,1,1,1,0xffffff,T.wood,[1,0],true)
-    const mesh=this.mesh=new InstancedMesh(geometry(batch.bake()),view.mat,limit)
+    const mesh=this.mesh=new InstancedMesh(geometry(batch.bake()),view.trimMat,limit)
     mesh.layers.enable(1);mesh.layers.enable(2)
     this.color=new Color()
     this.pivot=new Object3D()
@@ -76,7 +76,7 @@ export class RoadDebris{
     valve.pole([0,0],.09,.059,.217,0x983e2b,T.metal,14)
     valve.pole([0,0],.142,.016,.145,0x252e32,T.metal,14)
     for(let j=0;j<6;j++)valve.pole([.183*Math.cos(j*1.047),.183*Math.sin(j*1.047)],.141,.041,.021,0xb9af91,T.metal,6)
-    this.valves=new InstancedMesh(geometry(valve.bake()),view.mat,12)
+    this.valves=new InstancedMesh(geometry(valve.bake()),view.trimMat,12)
     this.valves.instanceMatrix.setUsage(DynamicDrawUsage)
     this.valves.visible=this.valves.frustumCulled=false
     view.scene.add(this.valves)

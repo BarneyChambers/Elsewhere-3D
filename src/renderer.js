@@ -172,7 +172,10 @@ export class View {
     })
     this.sky.renderOrder=100;this.sky.layers.enable(2);this.sky.frustumCulled=false;this.scene.add(this.sky)
     this.mat=this.material()
+    this.trimMat=this.material()
+    this.trimMat.defines.DEBRIS=1
     this.windowMat=this.material()
+    this.windowMat.defines.WINDOW_PASS=1
     this.windowMat.transparent=true
     this.windowMat.side=THREE.DoubleSide
     this.windowMat.forceSinglePass=true
@@ -217,6 +220,7 @@ export class View {
     this.debris=new RoadDebris(this)
     this.halos=new LampHalos(this.uniforms)
     this.scene.add(this.halos)
+    this.prepareSurfaces()
     this.resize()
   }
   async init(name,companion){
@@ -243,26 +247,43 @@ export class View {
     this.uniforms.book.value=await surface
     await Promise.all([crowd,fleet,gear,scenery])
   }
-  async preparePrograms(){
-    // Submit link jobs while the worker builds the outer eight sectors.
-    // Initialising against the actual target matters for Three's colour
-    // space cache key. Nothing is drawn during this step.
-    const {gl,scene,cam}=this
-    if(this.programsReady||!gl.extensions.has('KHR_parallel_shader_compile'))return
-    const previous=gl.getRenderTarget(),jobs=[]
-    const sample=material=>new THREE.Mesh(this.doorGeo[0],material)
+  prepareSurfaces(){
+    // Submit the most expensive link jobs before decoding the models. Keep the
+    // templates alive so a new species or the first wet road won't have to
+    // compile a new program in the middle of a frame.
+    const {gl,cam,depthMat}=this
+    if(!gl.extensions.has('KHR_parallel_shader_compile'))return
+    const previous=gl.getRenderTarget(),geo=this.doorGeo[0]
+    const group=new THREE.Group(),wild=this.material(),terrain=this.material({},true)
+    wild.defines.WILDLIFE=1
+    const instanced=(material,colour)=>{
+      const mesh=new THREE.InstancedMesh(geo,material,1)
+      if(colour)mesh.setColorAt(0,new THREE.Color())
+      return mesh
+    }
+    for(const material of [this.mat,terrain,this.windowMat,this.skylineMaterial,depthMat])group.add(new THREE.Mesh(geo,material))
+    group.add(instanced(wild,true),instanced(depthMat,false),instanced(depthMat,true),new THREE.SkinnedMesh(geo,depthMat))
     try{
       gl.setRenderTarget(this.frame)
-      jobs.push(gl.compileAsync(scene,cam))
-      const extra=new THREE.Group()
-      for(const material of [this.mat,this.windowMat,this.depthMat,this.skylineMaterial])extra.add(sample(material))
-      jobs.push(gl.compileAsync(extra,cam))
+      gl.compile(group,cam)
       gl.setRenderTarget(null)
-      jobs.push(gl.compileAsync(this.effect,this.ortho))
+      gl.compile(this.effect,this.ortho)
     }finally{
       gl.setRenderTarget(previous)
     }
-    await Promise.all(jobs)
+  }
+  async preparePrograms(){
+    const {gl,scene,cam}=this
+    if(this.programsReady||!gl.extensions.has('KHR_parallel_shader_compile'))return
+    const previous=gl.getRenderTarget()
+    let jobs
+    try{
+      gl.setRenderTarget(this.frame)
+      jobs=gl.compileAsync(scene,cam)
+    }finally{
+      gl.setRenderTarget(previous)
+    }
+    await jobs
     this.programsReady=true
   }
   material(extra={},terrain=false){

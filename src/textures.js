@@ -1,6 +1,7 @@
 import {signWidth,signHeight} from './label-atlas.js'
 import * as THREE from 'three'
-import {random,noise,TAU,clamp} from './geo.js'
+import {random,TAU,clamp} from './geo.js'
+import {decodeBytes} from './files.js'
 
 function weedPatch(c,r){
   for(let i=0;i<400;i++){
@@ -110,32 +111,98 @@ function grime(c,r){
   }
 }
 const layers=['brick','tarmac','concrete','paving','gravel','metal','wood','roof','bark','cloth','grass','road','slab','plaster','branch','windows',weedPatch,ivy,litter,notice,knit,plaid,door,'windows',grime,'poster','clay','siding','tar','crowns','murals','coastal']
-export async function loadTextures(){
-  const size=768,bytes=size*size*4,r=random(16476)
-  const data=new Uint8Array(bytes*layers.length)
+// Browsers can apply different filters to an HTMLImageElement and an
+// ImageBitmap even on the same canvas. Match the original sampler using a
+// small patch of an actual surface at its real scale.
+async function bitmapFilter(size){
+  const img=new Image()
+  img.src=GAME_FILES.images.brick
+  await img.decode()
+  const c=sheetCanvas(24)
+  function sample(image){
+    c.clearRect(0,0,24,24)
+    c.drawImage(image,-143,-365,size,size)
+    return c.getImageData(0,0,24,24).data
+  }
+  const expected=sample(img)
+  const map=await createImageBitmap(img)
+  try{
+    for(const quality of ['high','medium','low']){
+      c.imageSmoothingQuality=quality
+      if(sample(map).every((v,i)=>v===expected[i]))return quality
+    }
+    return 'high'
+  }finally{map.close()}
+}
+async function drawSheets(names,size,write){
+  const count=Math.min(4,Math.floor((navigator.hardwareConcurrency||2)/2))
+  if(count>1&&typeof OffscreenCanvas!=='undefined'&&typeof createImageBitmap==='function'){
+    const url=URL.createObjectURL(new Blob([GAME_FILES.raster],{type:'application/javascript'}))
+    const pool=[]
+    try{
+      const filter=await bitmapFilter(size)
+      const chunks=Array.from({length:count},()=>[])
+      for(const [i,name] of names.entries()){
+        const source=GAME_FILES.images[name]
+        const bytes=decodeBytes(source.slice(source.indexOf(',')+1))
+        chunks[i%count].push([name,new Blob([bytes],{type:'image/webp'})])
+      }
+      await Promise.all(chunks.map(sheets=>new Promise((resolve,reject)=>{
+        const worker=new Worker(url)
+        pool.push(worker)
+        worker.onmessage=({data:m})=>{
+          if(m.error)reject(Error(m.error))
+          else if(m.done)resolve()
+          else write(m.name,m.data)
+        }
+        worker.onerror=reject
+        worker.postMessage({size,sheets,filter})
+      })))
+      return
+    }catch(e){
+      console.warn('Using local texture decoder',e.message)
+    }finally{
+      for(const w of pool)w.terminate()
+      URL.revokeObjectURL(url)
+    }
+  }
+  const c=sheetCanvas(size)
+  await Promise.all(names.map(async name=>{
+    const img=new Image()
+    img.src=GAME_FILES.images[name]
+    await img.decode()
+    c.clearRect(0,0,size,size)
+    c.drawImage(img,0,0,size,size)
+    write(name,c.getImageData(0,0,size,size).data)
+  }))
+}
+function sheetCanvas(size){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=size
   const c=canvas.getContext('2d',{willReadFrequently:true})
-  // Also preload the sign faces on a direct benchmark or shared link,
-  // where the front page may not have used these typefaces yet.
-  const fonts=Promise.allSettled(['32px Bill','28px Slab'].map(f=>document.fonts.load(f)))
-  const images=new Map()
-  await Promise.all([...new Set(layers.filter(n=>typeof n==='string'))].map(async n=>{
-    const img=new Image()
-    img.src=GAME_FILES.images[n]
-    await img.decode();images.set(n,img)
-  }))
+  c.setTransform(1,0,0,-1,0,size)
   c.imageSmoothingQuality='high'
-  await fonts
+  return c
+}
+
+export async function loadTextures(){
+  const size=768,bytes=size*size*4,r=random(16476)
+  const data=new Uint8Array(bytes*layers.length)
+  const names=[...new Set(layers.filter(n=>typeof n==='string'))]
+  const raster=drawSheets(names,size,(name,layer)=>{
+    for(let i=0;i<layers.length;i++)if(layers[i]===name)data.set(layer,i*bytes)
+  })
+  // Keep generated layers in seed order and use the document's typefaces.
+  await Promise.allSettled(['32px Bill','28px Slab'].map(f=>document.fonts.load(f)))
+  const c=sheetCanvas(size)
   for(let index=0;index<layers.length;index++){
     const f=layers[index]
-    // Canvas draws downwards, WebGL UVs run upwards.
-    c.setTransform(1,0,0,-1,0,size);c.clearRect(0,0,size,size)
-    if(typeof f==='string')c.drawImage(images.get(f),0,0,size,size)
-    else {c.save();c.scale(size/512,size/512);f(c,r);c.restore()}
-    const a=c.getImageData(0,0,size,size)
-    data.set(a.data,index*bytes)
+    if(typeof f==='string')continue
+    c.clearRect(0,0,size,size)
+    c.save();c.scale(size/512,size/512);f(c,r);c.restore()
+    data.set(c.getImageData(0,0,size,size).data,index*bytes)
   }
+  await raster
   const texture=new THREE.DataArrayTexture(data,size,size,layers.length)
   texture.wrapS=texture.wrapT=THREE.RepeatWrapping
   texture.magFilter=THREE.LinearFilter;texture.minFilter=THREE.LinearMipmapLinearFilter

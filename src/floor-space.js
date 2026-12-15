@@ -1,5 +1,5 @@
 import {add,dist2,inShape,normal,rect,segDist2} from './geo.js'
-import {inWell,onStair} from './stair-frame.js'
+import {onStair} from './stair-frame.js'
 
 // Corner tests alone can straddle a re-entrant corner, or enclose a small
 // courtyard. Clip every nearby boundary segment against the oriented box.
@@ -20,27 +20,77 @@ export function insideFloor(room,p,u,w,d){
   return true
 }
 
-// A one-off walk test when furnishing a floor. A standing character must be
-// able to approach both flights of stairs and the front of usable furniture.
-// Rasterise wall clearance once, then stamp only cells local to each fitting.
+// Fill spans between polygon edges, then check clearance in a narrow band
+// along each wall. A courtyard is subtracted before flooding the free cells.
+// This runs for every candidate staircase as well as every furnished floor.
+function raster(rings,cols,rows,ox,oz,step,radius){
+  const free=new Uint8Array(cols*rows)
+  const crossings=[]
+  for(let k=0;k<rings.length;k++){
+    const ring=rings[k]
+    for(let j=1;j<rows-1;j++){
+      const z=oz+j*step
+      crossings.length=0
+      for(let n=0,m=ring.length-1;n<ring.length;m=n++){
+        const a=ring[m],b=ring[n]
+        if((a[1]>z)!==(b[1]>z))crossings.push((b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])
+      }
+      if(crossings.length>2)crossings.sort((a,b)=>a-b)
+      else if(crossings[0]>crossings[1])crossings.reverse()
+      for(let n=0;n+1<crossings.length;n+=2){
+        const start=Math.max(1,Math.ceil((crossings[n]-ox)/step))
+        const end=Math.min(cols-1,Math.ceil((crossings[n+1]-ox)/step))
+        if(end>start)free.fill(k?0:1,j*cols+start,j*cols+end)
+      }
+    }
+  }
+  // Intersect each edge with the horizontal strip traversed by the body.
+  // The square bound is conservative. The last test still uses the exact
+  // circle/segment distance, including both ends of the wall.
+  const p=[0,0]
+  for(const ring of rings)for(let k=0;k<ring.length;k++){
+    let a=ring[k],b=ring[(k+1)%ring.length]
+    if(a[1]>b[1]){const tmp=a;a=b;b=tmp}
+    const dz=b[1]-a[1],dx=b[0]-a[0]
+    const from=Math.max(1,Math.floor((a[1]-radius-oz)/step))
+    const to=Math.min(rows-2,Math.ceil((b[1]+radius-oz)/step))
+    for(let j=from;j<=to;j++){
+      const z=p[1]=oz+j*step
+      const x1=dz?a[0]+dx*Math.max(0,(z-a[1]-radius)/dz):a[0]
+      const x2=dz?a[0]+dx*Math.min(1,(z-a[1]+radius)/dz):b[0]
+      const start=Math.max(1,Math.floor((Math.min(x1,x2)-radius-ox)/step))
+      const end=Math.min(cols-2,Math.ceil((Math.max(x1,x2)+radius-ox)/step))
+      for(let i=start;i<=end;i++){
+        const at=j*cols+i
+        if(!free[at])continue
+        p[0]=ox+i*step
+        if(segDist2(p,a,b)<radius*radius)free[at]=0
+      }
+    }
+  }
+  return free
+}
+
 export function walkingGrid(room,entry){
   const [x,z,r,b]=room.box
   const step=Math.max(.26,Math.sqrt((r-x)*(b-z)/32000))
   const cols=Math.ceil((r-x)/step)+2,rows=Math.ceil((b-z)/step)+2
-  const cells=cols*rows,free=new Uint8Array(cells),open=new Uint8Array(cells),queue=new Int32Array(cells)
+  const cells=cols*rows,open=new Uint8Array(cells),queue=new Int32Array(cells)
   const radius=.404,s=room.stairs,ox=x-step/2,oz=z-step/2
-  const rings=[room.p,...(room.holes||[])]
-  for(let j=1;j<rows-1;j++)for(let i=1;i<cols-1;i++){
-    const p=[ox+i*step,oz+j*step]
-    if(!inShape(p,room)||s&&inWell(s,p,radius))continue
-    let wall=false
-    for(const ring of rings){
-      for(let k=0;k<ring.length;k++){
-        if(segDist2(p,ring[k],ring[(k+1)%ring.length])<radius**2){wall=true;break}
+  const free=raster([room.p,...(room.holes||[])],cols,rows,ox,oz,step,radius)
+  if(s){
+    const a=s.length+radius,c=s.half+radius
+    const cx=s.p[0]+s.u[0]*s.length/2-ox,cz=s.p[1]+s.u[1]*s.length/2-oz
+    const dx=Math.abs(s.u[0])*(s.length/2+radius)+Math.abs(s.v[0])*c
+    const dz=Math.abs(s.u[1])*(s.length/2+radius)+Math.abs(s.v[1])*c
+    const left=Math.max(1,Math.floor((cx-dx)/step)),right=Math.min(cols-2,Math.ceil((cx+dx)/step))
+    for(let j=Math.max(1,Math.floor((cz-dz)/step));j<=Math.min(rows-2,Math.ceil((cz+dz)/step));j++){
+      const pz=oz+j*step-s.p[1]
+      for(let i=left;i<=right;i++){
+        const px=ox+i*step-s.p[0],along=px*s.u[0]+pz*s.u[1]
+        if(along>=-radius&&along<=a&&Math.abs(px*s.v[0]+pz*s.v[1])<=c)free[j*cols+i]=0
       }
-      if(wall)break
     }
-    if(!wall)free[i+cols*j]=1
   }
   function stamp({p,u,w,d}){
     const a=w/2+radius,c=d/2+radius
@@ -62,7 +112,7 @@ export function walkingGrid(room,entry){
       }
     return best
   }
-  const adjacent=[-1,1,cols,-cols]
+
   function walk(fittings){
     open.set(free)
     for(const piece of fittings){
@@ -75,9 +125,10 @@ export function walkingGrid(room,entry){
     open[start]=2;queue[0]=start
     for(let i=0;i<count;i++){
       const at=queue[i]
-      for(const offset of adjacent)if(open[at+offset]===1){
-        open[at+offset]=2;queue[count++]=at+offset
-      }
+      if(open[at-1]===1){open[at-1]=2;queue[count++]=at-1}
+      if(open[at+1]===1){open[at+1]=2;queue[count++]=at+1}
+      if(open[at+cols]===1){open[at+cols]=2;queue[count++]=at+cols}
+      if(open[at-cols]===1){open[at-cols]=2;queue[count++]=at-cols}
     }
     return !s||[-.7,.7].every(z=>closest(onStair(s,-.73,z),.54)>=0)
   }

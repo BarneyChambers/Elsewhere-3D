@@ -50,6 +50,15 @@ const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}ca
 function persist(k){try{localStorage.removeItem(k)}catch{}}
 const input=()=>({taps:{},w:false,a:false,s:false,d:false,run:false,hit:false,jump:false,looking:false})
 const canvas=$('game')
+import {decodeBytes} from './files.js'
+
+// Short blob URLs keep multi-megabyte images out of inherited CSS values.
+// These assets are shared across all menu visits for the page lifetime.
+for(const [key,body] of Object.entries(GAME_FILES.art)){
+  const url=URL.createObjectURL(new Blob([decodeBytes(body)],{type:'image/webp'}))
+  document.documentElement.style.setProperty('--'+key,'url("'+url+'")')
+}
+delete GAME_FILES.art
 document.documentElement.style.setProperty('--murals','url("'+GAME_FILES.images.murals+'")')
 class App{
   constructor(){
@@ -134,11 +143,12 @@ class App{
       this.world?.close()
       this.world=new Generator()
       const outfit=benchmark?'hiker':saved?.outfit||this.outfit
+      const begin=this.world.init().then(()=>this.world.ask('start',{seed,nonce,point:saved?.p||point}))
       const setup=this.initView(outfit,mode==='horde'?null:saved?.partner?.outfit||partnerRig(seed,outfit))
-      await this.world.init()
-      const start=await this.world.ask('start',{seed,nonce,point:saved?.p||point})
+      const [start]=await Promise.all([begin,setup])
+
       loading(start.town,.21,'Building streets and terrain…')
-      await setup
+
       this.view.reset()
       const g=this.game=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege})
       this.configure(g)

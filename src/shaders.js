@@ -49,7 +49,7 @@ float hash2(vec2 p){
 }
 float noise2(vec2 p){
  vec2 f=fract(p);
- return texture(cloud,(floor(p)+f*f*(3.-2.*f)+.5)/256.).r;
+ return textureLod(cloud,(floor(p)+f*f*(3.-2.*f)+.5)/256.,0.).r;
 }
 float fbm(vec2 p){
  float n=noise2(p)*.5;
@@ -674,7 +674,7 @@ void main(){
    float spots=m==14?.0:(film*.71+.055+.15*wet);
    spec=(.1+spots)*wet;
    albedo*=1.-spots*.33;
-   vec2 warp=(fine.rg-vec2(.25,.208))*.025+(texture(cloud,uv*.048).xy-.5)*(.005+.009*rain);
+   vec2 warp=(fine.rg-vec2(.25,.208))*.025+(textureLod(cloud,uv*.048,0.).xy-.5)*(.005+.009*rain);
    n=normalize(n+vec3(warp.x*6.,0.,warp.y*6.));
    reflectivity=spots*(.08+.92*pow(1.-sat(dot(-ray,n)),3.1))*wet;
  }else if(m==3||m==13||m==11){
@@ -806,12 +806,18 @@ void main(){
  // Leave the entire static world surface library out of those programs.
  #if defined(GEAR)
  const int m=46;
- #elif defined(VEHICLE) || defined(INFECTED)
+ #elif defined(VEHICLE) || defined(INFECTED) || defined(WILDLIFE)
  const int m=37;
  #elif defined(SURVIVOR)
  const int m=36;
  #else
  int m=matID;
+ // Rigid accessories use the same finishes as the street, but only
+ // wood, fabric and metal. Avoid compiling the whole city for them.
+ #if defined(COACH) || defined(DEBRIS) || defined(CAB_DASH)
+  #define RIGID_TRIM
+ #endif
+ #if !defined(WINDOW_PASS)
  if(m<14){
    vec3 base=tex(m,st);
    float v=dot(base,vec3(.3,.59,.11));
@@ -839,7 +845,10 @@ void main(){
      albedo*=.59+w*.38+stain*.198+runoff*.24;
    }
    if(m==5)spec=.11;
- }else if(m==14||m==16||m==17||m==18||m==24){
+ }
+ #endif
+ #if !defined(WINDOW_PASS) && !defined(RIGID_TRIM)
+ if(m==14||m==16||m==17||m==18||m==24){
    vec4 a=texture(book,vec3(st,float(m)));
    if(a.a<.38)discard;
    if(m==24){
@@ -854,14 +863,16 @@ void main(){
      n=normalize(vec3(n.x,abs(n.y)+.26,n.z));
      ao=.68+.38*st.y;
    }
+ }
  ${cityFinish}
- }else if(m==63){
+ if(m==63){
    if(ironGap(st))discard;
    float rust=smoothstep(.55,.79,noise2(st*vec2(.29,3.3)));
    albedo=mix(albedo,vec3(.429,.246,.159),rust);
    ao*=.61+.39*st.y;
    spec=.29;
- }else if(m==51){
+ }
+ if(m==51){
    float x=abs(fract(st.x)-.5);
    float slat=hash2(vec2(floor(st.x),floor(vp.y*.14)));
    float point=1.-abs(fract(st.x)-.5)*.22;
@@ -872,7 +883,8 @@ void main(){
    albedo=mix(timber*vec3(.83,.692,.48),albedo*(.92+slat*.15),flake)*(.59+timber.g*.78);
    albedo*=.74+.25*smoothstep(-.23,.03,fract(st.x)-.39);
    ao*=.58+.42*smoothstep(.05,.49,st.y);
- }else if(m==52){
+ }
+ if(m==52){
    vec2 coords=vec2(worldXZ.x+worldXZ.y*.57,vp.y-worldXZ.x*.13+worldXZ.y*.23);
    vec3 hedge=texture(book,vec3(st*vec2(.92,1.41),14.)).rgb;
    float leaf=noise2(coords*11.)*.46+noise2(coords*24.)*.28+.26*hedge.g;
@@ -880,13 +892,15 @@ void main(){
    albedo*=.37+leaf*1.09;
    ao*=.71+max(n.y,0.)*.33;
    foliage=true;
- }else if(m==71){
+ }
+ if(m==71){
    vec3 ink=tex(30,st);
    float dust=tex(13,st*vec2(1.62,4.31)).g;
    albedo*=ink*(.73+dust*.56);
    emissive=.22+.41*day+.148*shadow;
    spec=.085;
- }else if(m==74){
+ }
+ if(m==74){
    // Painted aluminium. Age accumulates in fine horizontal seams and
    // around the rivet heads. Distant shells filter down to their paint.
    vec2 q=st*vec2(1.121,4.2);
@@ -902,7 +916,8 @@ void main(){
    reflectivity=.028+.134*pow(1.-sat(dot(-ray,n)),3.)+.091*wet;
    reflections=skyBase(reflect(ray,n));
    spec=.267+wet*.314;shine=.133;
- }else if(m>=76&&m<=78){
+ }
+ if(m==76||m==77||m==78){
    if(trimGap(m,st))discard;
    if(m==76){
      float edge=fract(st.y*2.);
@@ -915,12 +930,14 @@ void main(){
      albedo*=.721+.515*patina;
      ao*=.718+.282*(1.-st.y);
    }
- }else if(m==75){
+ }
+ if(m==75){
    float a=abs(fract(st.x)-.5);
    float bleed=min(.229,fwidth(st.x)*.32);
    albedo=mix(albedo,vec3(.938,.816,.572),smoothstep(.26-bleed,.276+bleed,a));
    albedo*=.584+.492*tex(9,st*.361).r+.09*sin(st.x*6.283);
- }else if(m==73){
+ }
+ if(m==73){
    // Bitumen felt in offset rolls, streaked by rain and patched with
    // mismatched tar. Suppress the seam frequency at long range.
    vec2 course=st*vec2(1.69,.339);
@@ -937,31 +954,36 @@ void main(){
    float pool=wet*smoothstep(.338,.498,blot+.057*mark);
    albedo*=1.-.213*pool;
    spec=.067+.21*pool;reflectivity=.035+.123*pool;
- }else if(m==72){
+ }
+ if(m==72){
    float seam=fract(st.y);
    float grain=tex(2,st*vec2(.88,.068)).g;
    float dirt=tex(13,st*vec2(.4,.033)).r;
    albedo*=.56+.35*grain+dirt*.49;
    albedo*=mix(1.,mix(.28,1.23,smoothstep(.04,.18,seam))-.39*smoothstep(.38,1.,seam),1.-smoothstep(.37,.94,fwidth(st.y)));
    spec=.24;
- }else if(m==53){
+ }
+ if(m==53){
    // Portrait sheets share a single 2x2 print plate, including the posters
    // inside rooms. Keep the letters readable even in shadow.
    vec3 ink=tex(25,st);
    albedo*=ink;
    emissive=.62+.51*day+.131*shadow;
- }else if(m==55){
+ }
+ if(m==55){
    vec3 tile=tex(26,st);
    float shade=tex(12,worldXZ*.061).g;
    albedo*=mix(tile,vec3(tile.r*.917),.078)*vec3(1.28,2.52,3.43)*(.697+shade*.43);
    spec=.069+wet*.29;
- }else if(m==56){
+ }
+ if(m==56){
    vec3 plank=tex(27,st*.786);
    float wear=tex(13,st*vec2(.263,.518)).r;
    float knots=smoothstep(.143,.36,plank.r-plank.b);
    albedo=mix(albedo,vec3(.732,.457,.271),knots*.55);
    albedo*=(.72+.506*wear)*(.135+plank.g*1.03);
- }else if(m==57){
+ }
+ if(m==57){
    float t=st.x*7.7,seam=abs(fract(t)-.5);
    float w=min(.237,fwidth(t)*.33);
    float fold=1.-smoothstep(.014-w,.042+w,seam);
@@ -970,7 +992,8 @@ void main(){
    float streak=tex(12,st*vec2(1.62,.211)).g;
    albedo*=.451+.743*oil+streak*.514+fold*.47-rib*.33;
    spec=.139+.18*wet;shine=.092;
- }else if(m==58||m==59||m==60){
+ }
+ if(m==58||m==59||m==60){
    vec2 q=st-.5;
    float grit=tex(5,st).r;
    if(m==58){
@@ -994,12 +1017,14 @@ void main(){
      albedo*=.409+.89*tex(28,st).g+.367*grit;
    }
    spec=.23+.22*wet;shine=.064+.15*wet;
- }else if(m==54){
+ }
+ if(m==54){
    float edge=min(st.x,1.-st.x);
    float board=smoothstep(.074,.093,edge)*smoothstep(.044,.052,min(st.y,1.-st.y));
    float lip=smoothstep(.1,.98,fract(st.y*22.));
    albedo*=mix(1.,.41+lip*.61,board)*(.73+.68*tex(6,st).g);
- }else if(m==50){
+ }
+ if(m==50){
    vec3 a=abs(n);
    vec3 blend=pow(a,vec3(3.2));
    blend/=dot(blend,vec3(1.));
@@ -1025,7 +1050,8 @@ void main(){
      vec3 slope=sign(signDet)*(r1*dFdx(dz)+r2*dFdy(dz));
      n=normalize(max(abs(signDet),.0000007)*n-slope*(1.-smoothstep(14.,42.,d)));
    }
- }else if(m==92||m==96){
+ }
+ if(m==92||m==96){
    // Parquet blocks alternate their grain direction. Planks stagger their
    // end joints along the longer axis of each board.
    vec2 uv=st;
@@ -1044,7 +1070,8 @@ void main(){
    float oak=tex(6,vec2(uv.y*.17,uv.x*.4)+board).g;
    albedo*=mix(.74,1.07,board)*(.82+.48*oak)*(1.-.33*seam);
    spec=m==92?.143:.086;shine=.027;
- }else if(m==93||m==95||m==97){
+ }
+ if(m==93||m==95||m==97){
    // Glazed tiles, larger terrazzo slabs and the smaller bathroom tiles
    // share joint widths in metres. Walls have their own vertical UVs.
    vec2 grid=st/(m==97?vec2(.263,.174):m==95?vec2(.88):vec2(.431));
@@ -1067,14 +1094,17 @@ void main(){
      albedo*=1.-(m==97?.263:.32)*grout;
    }
    spec=.176;shine=.051;
- }else if(m==94){
+ }
+ if(m==94){
    vec2 block=floor(st/.572);
    float nap=tex(9,mod(block.x+block.y,2.)<.5?st:st.yx).g;
    albedo*=.71+.276*nap+.148*hash2(block);
- }else if(m==98){
+ }
+ if(m==98){
    albedo*=.966+.051*tex(13,st*.81).g;
    spec=.356;shine=.136;
- }else if(m==99||m==100){
+ }
+ if(m==99||m==100){
    float plaster=tex(13,st*1.51).r;
    albedo*=.876+.226*plaster;
    if(m==99&&st.y<.333){
@@ -1086,7 +1116,8 @@ void main(){
      albedo*=vec3(.553,.518,.461)*(.999+.29*rib-.18*inset);
    }
    ao*=.55+.45*smoothstep(0.,.088,min(st.y,1.-st.y));
- }else if(m==101){
+ }
+ if(m==101){
    vec2 edge=min(st,1.-st);
    float trim=min(edge.x,edge.y);
    vec2 rep=abs(fract(st*vec2(7.,5.))-.5);
@@ -1099,10 +1130,12 @@ void main(){
       max(1.-smoothstep(.023,.041,motif),1.-smoothstep(.009,.016,ridge));
    vec3 dye=mix(albedo,vec3(.657,.306,.157),1.-smoothstep(.161,.173,diamond));
    albedo=mix(dye,vec3(.854,.68,.427),pattern*.78)*(.49+.62*thread);
- }else if(m==102){
+ }
+ if(m==102){
    albedo*=.83+.15*tex(13,st*.997)+.088*sin(st.x*149.37);
    spec=.25;shine=.1;
- }else if(m==40){
+ }
+ if(m==40){
    vec3 paper=tex(13,st);
    float band=abs(fract(st.x*16.)-.5);
    float trim=smoothstep(.273,.284,st.y);
@@ -1110,10 +1143,12 @@ void main(){
    albedo*=(.55+.28*paper)*(.99-.081*step(.388,band))*mix(vec3(.39,.47,.43),vec3(1.),trim);
    albedo*=.72+.36*smoothstep(.15,.66,stain);
    ao*=.48+.52*smoothstep(0.,.147,min(st.y,1.-st.y));
- }else if(m==45){
+ }
+ if(m==45){
    float wear=fbm(worldXZ*.45);
    albedo*=.76+.147*wear+.104*tex(2,worldXZ*.25);
- }else if(m==41||m==42||m==43||m==44){
+ }
+ if(m==41||m==42||m==43||m==44){
    bool shop=m==43||m==44;
    vec3 tile=shop?tex(3,worldXZ*.25)*1.45:tex(6,worldXZ*.25)*1.89;
    albedo*=.24+tile;
@@ -1123,7 +1158,8 @@ void main(){
      ao*=1.-zone*.52;
    }
    spec=.08;
- }else if(m==61){
+ }
+ if(m==61){
    // Thin triangular splinters cling to the edges of the damaged sash.
    vec2 nearEdge=min(st,1.-st);
    float slot=min(nearEdge.x,nearEdge.y);
@@ -1136,7 +1172,10 @@ void main(){
    float glint=1.-smoothstep(.0,.008,depth-slot);
    albedo=vec3(.263,.394,.439)+glint*vec3(.62,.7,.74);
    reflections=skyBase(ref);reflectivity=.37;spec=.62;shine=.54;opacity=.61+glint*.39;
- }else if(m==15||m==23||m==38||m==39){
+ }
+ #endif
+ #ifndef RIGID_TRIM
+ if(m==15||m==23||m==38||m==39){
    if(!gl_FrontFacing&&(m==38||m==39||m==15))discard;
    bool openRoom=m==38||m==39;
    bool shop=m==23||m==39;
@@ -1196,23 +1235,31 @@ void main(){
      reflectivity+=lamp*.422;
      reflections=mix(reflections,vec3(1.,.471,.124)*(.51+room.r),lamp);
    }
- }else if(m==19){
+ }
+ #endif
+ #ifndef WINDOW_PASS
+ if(m==19){
    albedo*=tex(m,gl_FrontFacing?st:vec2(1.-st.x,st.y));
- }else if(m==22||m==21||m==20){
+ }
+ if(m==22||m==21||m==20){
    albedo*=tex(m,st)*(m==22?1.8:1.96);
- }else if(m==26){
+ }
+ if(m==26){
    spec=.6;shine=.22;
    albedo*=.56+tex(2,st*.65).r;
- }else if(m==27)emissive=1.15;
- else if(m==28){
+ }
+ if(m==27)emissive=1.15;
+ if(m==28){
    spec=.36;
    albedo*=.7+.64*tex(2,st*.41).r;
    shine=.055;
- }else if(m==29){albedo*=.28;}
+ }
+ if(m==29)albedo*=.28;
+ #ifndef RIGID_TRIM
  ${signalGlass}
- else if(m==30){emissive=.4+.96*smoothstep(.23,.5,sin(time*3.6));}
- else if(m==31){shine=.45;spec=.38;}
- else if(m==62){
+ if(m==30)emissive=.4+.96*smoothstep(.23,.5,sin(time*3.6));
+ if(m==31)shine=.45;spec=.38;
+ if(m==62){
    vec2 w=worldXZ*.74;
    vec2 ripple=vec2(noise2(w*3.7+time*.53),noise2(w.yx*4.12-time*.44))-.5;
    float wind=sin(19.36*w.x+7.4*w.y-time*1.64+ripple.y*3.4);
@@ -1222,7 +1269,9 @@ void main(){
    reflectivity=.19+.62*pow(1.-sat(dot(-ray,n)),2.4);
    shine=.56;spec=.56;
  }
- else if(m==79){
+ #endif
+ #if !defined(RIGID_TRIM) || defined(CAB_DASH)
+ if(m==79){
    // Enamel public clocks run on the same minutes as the sky and HUD.
    vec2 q=(st-.5)*2.;
    float r=length(q);
@@ -1244,13 +1293,17 @@ void main(){
    emissive=(1.-ink)*(.42+.36*(1.-day));
    spec=.23;
  }
- else if(m==33||m==85){
+ #endif
+ #ifndef RIGID_TRIM
+ if(m==33||m==85){
    float rows=float(textureSize(signs,0).y);
    vec2 uv=vec2(st.x,1.-(1.-st.y)*(${signWidth}./rows));
    albedo=texture(signs,uv).rgb;
    if(m==85)emissive=.984+.205*(1.-day);
  }
- else if(m==34){albedo*=tex(9,st)*1.27;}
+ if(m==34)albedo*=tex(9,st)*1.27;
+ #endif
+ #endif
  #endif
  ${dashFragment}
  #ifdef COACH

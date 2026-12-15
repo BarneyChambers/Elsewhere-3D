@@ -1,8 +1,14 @@
-export function compressed(text) {
+// A native decode avoids constructing a second, full-size binary string
+// for every model on browsers that provide typed-array base64.
+export function decodeBytes(text) {
+  if(Uint8Array.fromBase64)return Uint8Array.fromBase64(text)
   const raw=atob(text)
   const bytes=new Uint8Array(raw.length)
   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
-  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  return bytes
+}
+export function compressed(text) {
+  const stream=new Blob([decodeBytes(text)]).stream().pipeThrough(new DecompressionStream('gzip'))
   return new Response(stream)
 }
 export const unpack=key=>compressed(GAME_FILES[key]).text()

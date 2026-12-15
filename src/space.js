@@ -1,4 +1,4 @@
-import {tile,tileKey,tileAt,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir} from './geo.js'
+import {tile,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir} from './geo.js'
 import {insideCaravan} from './caravan.js'
 import {shipment} from './delivery.js'
 import {upperRoom} from './interior.js'
@@ -19,7 +19,29 @@ export function suppressWrecks(d,moved){
 }
 
 const cellSize=8
-const key=(x,z)=>x+','+z
+// Numeric keys fit the complete projected world even at 8 m resolution.
+// Persisted sector IDs and the public sectors map still use atlas addresses.
+const key=(x,z)=>x*2**25+z
+const vehicleRange=2.75
+function cacheVehicleWall(index,s,move=false){
+  const x0=Math.floor((s.x0-vehicleRange)/cellSize),x1=Math.floor((s.x1+vehicleRange)/cellSize)
+  const z0=Math.floor((s.z0-vehicleRange)/cellSize),z1=Math.floor((s.z1+vehicleRange)/cellSize)
+  if(move){
+    if(s.left===x0&&s.right===x1&&s.near===z0&&s.far===z1)return
+    for(let i=s.left;i<=s.right;i++)for(let j=s.near;j<=s.far;j++){
+      const k=key(i,j),cell=index.get(k)
+      cell.splice(cell.indexOf(s),1)
+      if(!cell.length)index.delete(k)
+    }
+  }
+  s.left=x0;s.right=x1;s.near=z0;s.far=z1
+  for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++){
+    const k=key(i,j),cell=index.get(k)
+    if(!cell)index.set(k,[s])
+    else if(!move||cell.at(-1).order<s.order)cell.push(s)
+    else cell.splice(cell.findIndex(other=>other.order>s.order),0,s)
+  }
+}
 export function stepUnder(f,x,z,pad=0){
   const dx=x-f.p[0],dz=z-f.p[1]
   const along=dx*f.u[0]+dz*f.u[1],out=dx*f.out[0]+dz*f.out[1]
@@ -30,6 +52,9 @@ export function stepUnder(f,x,z,pad=0){
 export class Space{
   constructor(){
     this.sectors=new Map()
+    this.slots=new Map()
+    this.buildings=new Map()
+    this.vehicleCells=new Map()
     this.cells=new Map()
     this.dynamic=[]
     this.decks=new Map()
@@ -41,10 +66,12 @@ export class Space{
     this.patches=new Map()
     this.serial=0
   }
-  get(p){return this.sectors.get(tileAt(p))}
+  get(p){return this.slots.get(key(tile(p[0]),tile(p[1])))}
   add(d){
     if(this.sectors.has(d.key))this.remove(d.key)
     this.sectors.set(d.key,d)
+    this.slots.set(key(tile(d.origin[0]),tile(d.origin[1])),d)
+    this.buildings.clear()
     for(const v of d.wrecks)this.decks.set(v.id,platform(v,true))
     d.cells=new Set()
     for(const base of d.rooms)base.owner=d.key
@@ -96,6 +123,8 @@ export class Space{
     }
     for(const v of old.wrecks)this.decks.delete(v.id)
     this.sectors.delete(k)
+    this.slots.delete(key(tile(old.origin[0]),tile(old.origin[1])))
+    this.buildings.clear()
   }
   height(p){
     const d=this.get(p)
@@ -113,12 +142,25 @@ export class Space{
     return floors[index]
   }
   room(p,ref){
-    const i=tile(p[0]),j=tile(p[1])
-    for(let x=i-1;x<=i+1;x++)for(let z=j-1;z<=j+1;z++){
-      const d=this.sectors.get(tileKey(x,z))
-      if(!d)continue
-      for(const f of d.rooms)if(inShape(p,f))return !f.stairs||ref===undefined?f:this.level(f,storey(f.stairs,ref))
+    // Sample the surrounding sectors once per occupied grid cell. Keep the
+    // original sector and floor order at shared walls and tile boundaries.
+    const a=Math.floor(p[0]/cellSize),b=Math.floor(p[1]/cellSize),k=key(a,b)
+    let candidates=this.buildings.get(k)
+    if(!candidates){
+      const i=tile(p[0]),j=tile(p[1]),x0=a*cellSize,z0=b*cellSize
+      candidates=[]
+      for(let x=i-1;x<=i+1;x++)for(let z=j-1;z<=j+1;z++){
+        const d=this.slots.get(key(x,z))
+        if(!d)continue
+        for(const f of d.rooms){
+          const box=f.box
+          if(box&&box[0]<=x0+cellSize&&box[1]<=z0+cellSize&&box[2]>=x0&&box[3]>=z0)candidates.push(f)
+        }
+      }
+      // Do not accumulate cells from unmapped areas during high flights.
+      if(this.slots.size>1&&this.slots.has(key(i,j)))this.buildings.set(k,candidates)
     }
+    for(const f of candidates)if(inShape(p,f))return !f.stairs||ref===undefined?f:this.level(f,storey(f.stairs,ref))
     return null
   }
   stepAt(p,pad=0){
@@ -163,7 +205,7 @@ export class Space{
     const result=[]
     for(let i=tile(p[0]-radius-55);i<=tile(p[0]+radius+55);i++)
     for(let j=tile(p[1]-radius-55);j<=tile(p[1]+radius+55);j++){
-      const d=this.sectors.get(tileKey(i,j))
+      const d=this.slots.get(key(i,j))
       if(!d)continue
       for(const f of d[field])if(dist2(f.p,p)<=radius*radius)result.push(f)
     }
@@ -185,8 +227,10 @@ export class Space{
         if(fn(s))return true
       }
     }
-    for(let k=0;k<this.dynamic.length;k++){
-      const s=this.dynamic[k]
+    const nearby=r<=vehicleRange?this.vehicleCells.get(key(Math.floor(p[0]/cellSize),Math.floor(p[1]/cellSize))):this.dynamic
+    if(!nearby)return false
+    for(let k=0;k<nearby.length;k++){
+      const s=nearby[k]
       if(s.x0>p[0]+r||s.x1<p[0]-r||s.z0>p[1]+r||s.z1<p[1]-r)continue
       if(fn(s))return true
     }
@@ -315,10 +359,12 @@ export class Space{
       const wall=this.dynamic[deck.start+j]
       if(deck.h)wall.h=v.tumble?.height||deck.h
       updateWall(wall,ps[j],ps[(j+1)%4],v.y)
+      cacheVehicleWall(this.vehicleCells,wall,true)
     }
     if(deck.boot){deck.boot.p=add(v.p,v.u,-2.02);deck.boot.y=v.y+.9}
   }
   setDynamic(list){
+    this.vehicleCells.clear()
     this.dynamic=[]
     for(const id of this.dynamicDecks)this.decks.delete(id)
     this.dynamicDecks.length=0
@@ -339,7 +385,9 @@ export class Space{
         const s={r:.05,h:roll?.height||h,entity:id}
         if(item.coach)s.coach=item.coach
         updateWall(s,ps[j],ps[(j+1)%4],y)
+        s.order=this.dynamic.length
         this.dynamic.push(s)
+        cacheVehicleWall(this.vehicleCells,s)
       }
     }
   }
