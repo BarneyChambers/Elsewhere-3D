@@ -56,3 +56,12 @@
  .bayPreview{height:clamp(144px,23vh,179px)}
 }
 
+.decalChoice{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:-1px 0 10px}
+.decalChoice button{display:grid;place-items:center;aspect-ratio:1.86;padding:0;color:#fff;background:var(--murals) no-repeat;background-size:200% 400%;border:1px solid #ecbd7569}
+.decalChoice button[aria-pressed=true],.decalChoice button:hover,.decalChoice button:focus-visible{outline:2px solid var(--warm);outline-offset:1px}
+.decalChoice svg{background:#061721cc}
+@media (max-height:775px) and (min-width:786px){
+  .garage .respray>div{margin:6px 0}
+  .garage .paintChips button,.garage .trimChoice button{height:29px}
+  .garage .bayFoot{padding-top:7px;margin-top:9px}
+}

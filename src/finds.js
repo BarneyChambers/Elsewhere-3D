@@ -49,7 +49,15 @@ const archives={
 export const isPaper=id=>Object.hasOwn(archives,id)
 const stamp=(g,p)=>({p:p.slice(),day:g.day,time:g.date,where:g.room?.name||g.street||g.town})
 export function transcribe(g,f,id){
-  if(!isPaper(id)||f.storage||(!f.fitting&&!['car','bag','infected','library'].includes(f.kind)))return
+  if(!isPaper(id)||(!f.fitting&&!['car','bag','infected','library'].includes(f.kind)))return
+  // A note found in its original shipment can yield a lead once. Moving
+  // that same note between boots must never mint fresh parcel locations.
+  if(f.storage){
+    const car=f.vehicle&&g.vehicles[f.vehicle]
+    if(!car?.papers?.includes(id))return
+    car.papers.splice(car.papers.indexOf(id),1)
+    if(!car.papers.length)delete car.papers
+  }
   const seen=g.finds
   if(seen.some(n=>n.source===f.id&&n.item===id))return
   const options=archives[id],r=random(hash(f.id+'/memo/'+id,g.seedInt))

@@ -1,3 +1,5 @@
+import {dirtLevel} from './road-dirt.js'
+import {companies} from './companies.js'
 import {cars} from './car-models.js'
 import {change} from './items.js'
 import {roomFor} from './packing.js'
@@ -7,11 +9,14 @@ export const coats=[
   ['Cinnabar',0xbd402a],['Taxi',0xf6b636],['Parchment',0xe8dfbf],['Verdigris',0x3f9284],
   ['Kingfisher',0x4485b9],['Moss',0x6e8146],['Claret',0x803337],['Night',0x27333f]
 ]
-export const liveries=['Enamel','Coachline','Rally']
+export const liveries=['Enamel','Coachline','Rally',...companies.map(c=>c.name)]
+export const depotCoats=[0,3,4,6,5,7,1,7]
+export const canPaint=(g,v,brand)=>!!companies[brand]&&(v.operator===brand||!!g.shopVisits?.[brand])
 const hold=[28,47,86,72],extra=[18,24,32,26]
 export const luggageGain=v=>extra[v.model%4]
 export const luggageLimit=v=>hold[v.model%4]+(v.rack?luggageGain(v):0)
-export const paintCode=v=>coats[v.finish]?16+(liveries[v.livery]?v.livery:0):(hash(v.id)>>>8)%16
+export const paintCode=v=>coats[v.finish]?16+(liveries[v.livery]?v.livery:0):
+  companies[v.operator]?19+v.operator:(hash(v.id)>>>8)%16
 
 const speed=v=>Math.hypot(v.v||0,v.lateral||0)
 function inBay(v,pump){
@@ -58,6 +63,9 @@ export function estimate(g,visit,job,finish,livery){
   }else if(job==='can'){
     amount=44;label='Take fuel can'
     error=stock.fuel<44?'Needs 0.44 tanks':roomFor(g,{fuel:1})
+  }else if(job==='wash'){
+    label='Wash bodywork'
+    if(dirtLevel(v)<.015)error='Clean'
   }else if(job==='repair'){
     label='Restore body & engine'
     if(v.hp>=99.99&&!v.dents?.some(Boolean))error='Good condition'
@@ -73,6 +81,7 @@ export function estimate(g,visit,job,finish,livery){
   }else if(job==='paint'){
     label='Apply finish'
     if(!Number.isInteger(finish)||!coats[finish]||!Number.isInteger(livery)||!liveries[livery])error='Pick a finish'
+    else if(livery>=3&&!canPaint(g,v,livery-3))error='Visit '+liveries[livery]
     else if(v.finish===finish&&v.livery===livery)error='Current finish'
     if(!stock.paint)cost={coins:2}
   }else return {error:'Unknown job'}
@@ -104,6 +113,7 @@ export function serviceBay(g,pump,job,finish,livery){
   if(job==='repair'){
     stock.repairs--;v.hp=100;v.dents=[0,0,0,0]
   }
+  if(job==='wash'||job==='paint')delete v.dirt
   if(job==='rack')v.rack=true
   if(job==='tyres'){v.spareSet=true;v.trail=!v.trail}
   if(job==='paint'){
@@ -111,8 +121,9 @@ export function serviceBay(g,pump,job,finish,livery){
   }
   if(job!=='can')v.modified=true
   g.garages[pump.station]=stock
-  g.sound(job==='fill'||job==='can'?'pour':job==='paint'?'boot':'craft')
+  g.sound(job==='fill'||job==='can'||job==='wash'?'pour':job==='paint'?'boot':'craft')
   if(!g.driving)g.gesture={name:'Fixing_Kneeling',length:1.14}
+  if(job==='wash'){g.message('Bodywork washed');return true}
   if(job==='rack'||job==='repair'||job==='fill'&&order.amount>=20)g.train('drive',2)
   const report=job==='can'?'Fuel can packed':cars[v.model%4].name+' · '+
     ({fill:'Tank '+Math.round(v?.fuel)+'%',repair:'Restored',rack:'Boot '+(v&&luggageLimit(v))+' kg',

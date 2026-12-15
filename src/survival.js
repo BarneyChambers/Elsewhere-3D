@@ -1,5 +1,5 @@
 import {sip} from './food-props.js'
-import {useFind,transcribe,includeParcel,markSearched,nextRing} from './finds.js'
+import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing} from './finds.js'
 import {addStock} from './local-stock.js'
 import {roomFor,kgLimit,fits,packMass} from './packing.js'
 import {cancelField,reconcileLoads} from './field-state.js'
@@ -223,16 +223,28 @@ export class Survival {
     }
     return bag
   }
+  stockContainer(f){
+    const bag=this.cache[f.id]=this.peekLoot(f)
+    const car=f.vehicle&&this.vehicles[f.vehicle]
+    if(car){
+      const originals=Object.keys(bag).filter(isPaper)
+      if(originals.length)car.papers=originals
+    }
+    for(const id in bag)if(items[id]?.perish)this.storeUntil(f.id,id,this.clock+items[id].perish)
+  }
   reveal(f){
-    if(f.vehicle&&this.vehicles[f.vehicle])this.vehicles[f.vehicle].modified=true
-    if(!Object.hasOwn(this.cache,f.id)){
-      const bag=this.cache[f.id]=this.peekLoot(f)
-      for(const id in bag)if(items[id]?.perish)this.storeUntil(f.id,id,this.clock+items[id].perish)
+    const car=f.vehicle&&this.vehicles[f.vehicle]
+    if(car)car.modified=true
+    const fresh=!Object.hasOwn(this.cache,f.id)
+    if(fresh)this.stockContainer(f)
+    else this.checkStorage(f.id)
+    if(fresh||car?.sealed){
+      if(car)delete car.sealed
       markSearched(this,f)
       this.stats.searched++
       if(['woodland','berry','crops'].includes(f.kind))this.train('forage',2)
       this.checkMission()
-    }else this.checkStorage(f.id)
+    }
   }
   openLoot(f){
     this.reveal(f)

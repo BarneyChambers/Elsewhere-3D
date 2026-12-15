@@ -2,6 +2,8 @@ import {add,normal,clamp,facing,dist,decay,turn,mix} from './geo.js'
 import {vehicleFit} from './vehicle-surface.js'
 import {moveCar,looseStep} from './car-impact.js'
 import {roadSamples} from './road-grip.js'
+import {contactLoads,rollWheels} from './tyres.js'
+import {roadDirt} from './road-dirt.js'
 import {electrics} from './vehicle-electrics.js'
 import {weight} from './items.js'
 
@@ -32,7 +34,7 @@ function powertrain(g,v,tune,gas,brake,cap,dt){
   const revs=gear===0?0:gear<0?speed/10:speed/(cap*gearRatio[gear])
   v.rpm=decay(v.rpm||0,v.hp&&v.fuel?clamp(858+revs*5540+v.load*518+(v.skid||0)*846,863,6710):0,14,dt)
   if(!gear||brake||!gas)return 0
-  if(gas<0)return -5.47*clamp((9.82-speed)/3.08)
+  if(gas<0)return -5.91*clamp((9.82-speed)/3.08)
   const torque=mix(tune.launch,tune.power,clamp((speed-4.65)/6.2))
   return torque*(1-.241*clamp(speed/cap))*(v.shift>0?.42:1)*clamp((cap-speed)/4.28,0,1)
 }
@@ -54,15 +56,19 @@ function planar(g,v,tune,road,kg,cargo,controls,dt){
   const power=.568+.432*clamp(v.hp/64)
   const cap=tune.max*(.737+.263*power)*damper
   const engine=powertrain(g,v,tune,gas,brake||slow&&long>7,cap,dt)*power*tune.kg/kg
+  const grounded=contactLoads(v,road)
   const front=v.frontLoad,grip=tune.grip*road.grip
   const available=grip*14.45*damper
   let brakeForce=0
+  // Feed in the pedal rapidly but progressively. At road speed the
+  // service brakes share the tyre contact budget with lateral cornering.
+  v.pedal=brake&&!lock?decay(v.pedal||0,1,27,dt):0
   if(brake||lock||slow&&speed>7){
-    brakeForce=lock?mix(18.6,5.92,rearLock*clamp((speed-10)/6)):brake?15.91:6.71
+    const pedal=v.pedal*mix(13.86,9.52,clamp((long-4)/8))
+    brakeForce=lock?mix(18.6,5.92,rearLock*clamp((speed-10)/6)):brake?pedal:6.71
     if(lock&&steer)brakeForce*=mix(1,.55,clamp((speed-8)/6))
     brakeForce*=grip
   }
-  const grounded=!v.airborne
   const slope=-9.81*Math.sin(road.pitch)*(.15+.85*rolling)
   const sideSlope=9.81*Math.sin(road.bank)*rolling
   const traction=clamp((front*tune.drive+(1-front)*(1-tune.drive))*2.54,.72,1.19)
@@ -72,8 +78,8 @@ function planar(g,v,tune,road,kg,cargo,controls,dt){
   const raw=grounded?pulling+slope:0
   const forward=approach(v.v+raw*dt,0,(grounded?brakeForce+drag:.16)*dt)
   const ax=(forward-v.v)/dt
-  const [rear,nose]=vehicleFit[v.model%4].axle,span=nose-rear
-  const wanted=clamp(tune.front-cargo/kg*.47-ax*tune.cg/(9.81*span)*.63,.241,.815)
+  const fit=vehicleFit[v.model%4],[rear,nose]=fit.axle,span=nose-rear
+  const wanted=clamp(tune.front-cargo/kg*.47-(ax*(ax<0?.86:.63)+9.81*Math.sin(road.pitch))*tune.cg/(9.81*span),.241,.815)
   v.frontLoad=decay(front,wanted,10.7,dt)
   v.accel=decay(v.accel||0,ax,12,dt)
   const rate=steer&&Math.sign(steer)===Math.sign(v.steer)?8.64:13.6
@@ -85,12 +91,20 @@ function planar(g,v,tune,road,kg,cargo,controls,dt){
   const vFront=v.lateral+v.spin*nose,vRear=v.lateral+v.spin*rear
   const frontSlip=Math.atan2(vFront*cs-v.v*sn,Math.max(4.35,Math.abs(v.v*cs+vFront*sn)))
   const rearSlip=Math.atan2(vRear,Math.max(4.35,long))
-  const total=grounded?(16.41-Math.min(3.78,speed*.206))*tune.grip*damper:0
+  const circle=1-.251*v.pedal**2*clamp(long/9)
+  const total=grounded?(16.41-Math.min(3.78,speed*.206))*tune.grip*damper*circle:0
   const pull=clamp(Math.abs(pulling)/Math.max(available,1))
   const frontForce=tyre(frontSlip,total*front*road.frontGrip*(1-.19*pull*tune.drive),9.36)*cs
   const rearForce=tyre(rearSlip,total*(1-front)*road.rearGrip*(1-.21*pull*(1-tune.drive))*(1-rearLock*.909),11.64)
   const lat=frontForce+rearForce
-  const turnTorque=(nose*frontForce+rear*rearForce)/tune.inertia
+  // More braking force on one side turns the body toward that side.
+  // A dragging shoulder pulls the opposite way. Keep the self-aligning
+  // moment at the steering rack so a split surface remains recoverable.
+  const braking=Math.sign(v.v)*brakeForce
+  const gripYaw=road.splitGrip/Math.max(.32,road.grip)*(braking*.427-pulling*pull*.135)
+  const dragYaw=road.splitDrag*drag/Math.max(1,road.drag)*Math.sign(v.v)*.122
+  const scrub=rolling*(fit.z-.11)*(gripYaw+dragYaw)
+  const turnTorque=(nose*frontForce+rear*rearForce+scrub)/tune.inertia
   // A small restoring moment keeps released keyboard steering stable.
   const yawDamp=mix(1.54,.574,rearLock)+clamp(speed/34)*.44
   const correcting=clamp((Math.abs(v.lateral)-1)/5)*clamp(speed/5)*(1-rearLock)
@@ -107,7 +121,7 @@ function planar(g,v,tune,road,kg,cargo,controls,dt){
   const lateral=approach(v.lateral+coast,0,grounded?dt*(.11*road.drag+brakeForce*.29):0)
   v.corner=decay(v.corner||0,lat,11,dt)
   const loadShift=clamp(v.corner*(tune.cg+(v.rack?.044:0))/17,-.441,.441)
-  v.sideLoad=.5-loadShift
+  v.sideLoad=clamp(.5-loadShift+Math.sin(road.bank)*tune.cg*.433,.045,.955)
   const rollingSlip=clamp((Math.max(Math.abs(frontSlip),Math.abs(rearSlip))-.083)*2.9)
   const sliding=clamp(Math.abs(v.lateral)/7)
   const spinSlip=clamp((Math.abs(engine)-Math.abs(pulling))/6)
@@ -125,7 +139,7 @@ function planar(g,v,tune,road,kg,cargo,controls,dt){
   if(moveCar(g,v,u,p,tune))v.yaw=yaw
   const metres=dist(v.p,old)
   const rotation=metres*(v.v<0?-1:1)
-  v.rearTurn=((v.rearTurn??(v.travel||0)/vehicleFit[v.model%4].hub)+(lock?0:rotation/vehicleFit[v.model%4].hub))%(2*Math.PI)
+  rollWheels(v,fit,rotation,lock,grounded?Math.sign(engine)*spinSlip:0,tune.drive,dt)
   v.travel=(v.travel||0)+rotation
   if(v.hp&&v.fuel)v.fuel=Math.max(0,v.fuel-metres*(.00364+.00248*v.load+.00094*road.drag+.0015*kg/tune.kg)-.003*dt)
   return metres
@@ -194,11 +208,14 @@ export function driveStep(g,input,dt){
   initialise(v,road,tune)
   const n=Math.max(1,Math.ceil(dt*120)),step=dt/n
   for(let i=0;i<n;i++){
-    metres+=planar(g,v,tune,road,kg,cargo,controls,step)
+    const travel=planar(g,v,tune,road,kg,cargo,controls,step)
+    roadDirt(g,v,road,travel,step)
+    metres+=travel
     if(g.rolling.size){g.space.reposition(v);looseStep(g,step)}
     road=roadSamples(g,v,fit)
     suspensionStep(g,v,tune,fit,road,kg,cargo,step)
   }
+  contactLoads(v,road)
   electrics(g,v,dt)
   v.surface=road.surface;v.grip=road.grip;v.rough=road.rough
   g.p=v.p.slice();g.y=v.y;g.yaw=v.yaw

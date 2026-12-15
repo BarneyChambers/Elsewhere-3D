@@ -165,11 +165,11 @@ export function looseStep(g,dt){
 
 export function resetCar(v){
   v.v=v.lateral=v.spin=v.steer=v.slip=v.skid=v.load=v.gear=v.rpm=0
-  v.pitchRate=v.rollRate=v.accel=v.corner=v.heaveSpeed=v.heave=v.wheelAngle=v.shift=v.thump=0
+  v.pitchRate=v.rollRate=v.accel=v.corner=v.heaveSpeed=v.heave=v.wheelAngle=v.pedal=v.shift=v.thump=0
   if(v.signal!==2)v.signal=0
   v.sweep=0
   v.brake=v.handbrake=v.airborne=false
   v.u=facing(v.yaw)
-  delete v.frontLoad;delete v.sideLoad;delete v.lastGround
+  delete v.frontLoad;delete v.sideLoad;delete v.supported;delete v.lastGround
   delete v.springY;delete v.ride;delete v.pitch;delete v.bank;delete v.flex
 }

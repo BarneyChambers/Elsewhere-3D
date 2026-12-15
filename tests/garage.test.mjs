@@ -37,6 +37,24 @@ test('a garage needs a real pump, a stopped car and a clear service lane',()=>{
   g.driving=null;g.p=[4,9]
   assert.equal(serviceBay(g,a,'can'),false)
 })
+
+test('washing road dirt is free, leaves damage alone and never refills cargo or pump reserves',()=>{
+  const {g,v,a,boot}=bay()
+  boot.parts=1
+  v.dirt=[.3,.6,.2,0]
+  const damage=v.dents.slice()
+  const before=garageVisit(g,a).stock
+  assert.ok(serviceBay(g,a,'wash'))
+  assert.equal(v.dirt,undefined)
+  assert.equal(serviceBay(g,a,'wash'),false)
+  assert.deepEqual(v.dents,damage)
+  assert.deepEqual(boot,{parts:1})
+  assert.deepEqual(garageVisit(g,a).stock,before)
+  v.dirt=[0,.812,0,0]
+  assert.ok(serviceBay(g,a,'paint',4,0))
+  assert.equal(v.dirt,undefined)
+})
+
 test('on foot both faces draw from one persisted reserve, never spent for rejected inventory',()=>{
   const {g,a,b,v}=bay()
   g.driving=null;v.p=[13,0];g.p=[1.93,0]
@@ -162,3 +180,20 @@ test('Wrenwall maps a commercial forecourt to a real Elsewhere car park and leav
   }
 })
 
+test('visits unlock fleet paint while the original operator and contents stay attached to the vehicle',()=>{
+  const {g,v,a,boot}=bay()
+  v.operator=0
+  boot.coins=2
+  assert.equal(serviceBay(g,a,'paint',3,9),false)
+  assert.equal(boot.coins,2)
+  assert.equal(serviceBay(g,a,'paint',1,3),true)
+  g.shopVisits[6]={day:1}
+  assert.equal(serviceBay(g,a,'paint',3,9),true)
+  assert.equal(paintCode(v),25)
+  assert.equal(v.operator,0)
+  assert.deepEqual(boot,{})
+  const resumed=bay(structuredClone(g.snapshot()))
+  assert.equal(paintCode(resumed.v),25)
+  assert.equal(resumed.v.operator,0)
+  assert.ok(resumed.g.shopVisits[6])
+})

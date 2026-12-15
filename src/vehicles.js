@@ -6,9 +6,9 @@ import {carRotation} from './driver.js'
 import {cabins} from './cabin.js'
 import {compressed} from './files.js'
 import {dist2,hash} from './geo.js'
-import {coats,paintCode} from './garage.js'
+import {coats,paintCode,depotCoats} from './garage.js'
 import {suspension} from './vehicle-surface.js'
-import {springUniforms,springPose,installDamage,setDamage} from './vehicle-finish.js'
+import {springUniforms,springPose,installDamage,setDamage,sidePanels} from './vehicle-finish.js'
 export {suspension}
 
 const names=['rusty-abandoned-car','rusty-abandoned-suv','rusty-old-pickup-truck','rusty-old-van',
@@ -50,7 +50,8 @@ async function vehicleType(name,view){
   return parts.map((p,lod)=>{
     const geo=p.geometry
     if(geo.attributes.color){geo.setAttribute('dyed',geo.attributes.color);geo.deleteAttribute('color')}
-    const material=view.material({vehiclePaint:{value:tex}})
+    const material=view.material({vehiclePaint:{value:tex},
+      paintedSide:{value:new THREE.Vector4(...sidePanels[names.indexOf(name)])}})
     material.defines.VEHICLE=1
     if(lod)material.defines.DISTANT=1
     const mesh=new THREE.InstancedMesh(geo,material,limit)
@@ -62,7 +63,7 @@ async function vehicleType(name,view){
       if(config){
         material.defines.CABIN=1
         const fit=vehicleFit[names.indexOf(name)-4]
-        installDamage(geo,limit)
+        installDamage(geo,limit,true)
         Object.assign(material.uniforms,{...springUniforms(),
           axleData:{value:new THREE.Vector4(...fit.axle,fit.hub,fit.z)},
           carDoor:{value:new THREE.Vector4(...carDoors[names.indexOf(name)-4])},
@@ -122,9 +123,10 @@ export class Fleet{
       const detailed=drivable&&d<[15,26,39][q]**2&&this.detail.parts[v.model%4].count<24
       a[15]=2;a[3]=detailed?2:drivable?1:0;a[7]=v.id===g.driving?(v.headlights?2:1):0;a[11]=v.brake&&v.id===g.driving?1:0
       const variant=hash(v.id)
-      const color=tint[drivable&&coats[v.finish]?paint.length+v.finish:variant%paint.length]
+      const finish=drivable&&coats[v.finish]?v.finish:depotCoats[v.operator]
+      const color=tint[finish!=null?paint.length+finish:variant%paint.length]
+      if(drivable||finish!=null)a[3]+=paintCode(v)/64
       if(drivable){
-        a[3]+=paintCode(v)/64
         if(v.id===g.driving&&mesh.material.defines.CABIN)springPose(mesh.material,v,vehicleFit[v.model%4])
         setDamage(mesh,i,v)
       }
@@ -135,7 +137,7 @@ export class Fleet{
         const rot=this.hinge.makeRotationY(door.angle)
         rot.setPosition(x-x*Math.cos(door.angle)-z*Math.sin(door.angle),0,z+x*Math.sin(door.angle)-z*Math.cos(door.angle))
         const leaf=this.leaf.multiplyMatrices(m,rot),c=leaf.elements
-        c[3]=2;c[7]=a[7];c[11]=3*door.side;c[15]=3
+        c[3]=a[3];c[7]=a[7];c[11]=3*door.side;c[15]=3
         setDamage(mesh,mesh.count,v)
         mesh.setMatrixAt(mesh.count,leaf)
         mesh.setColorAt(mesh.count++,color)

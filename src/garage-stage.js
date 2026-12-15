@@ -51,7 +51,10 @@ class GarageStage{
     camera.position.set(radius*Math.sin(angle),aim+radius*.229,radius*Math.cos(angle))
     camera.lookAt(0,aim,0);camera.updateMatrixWorld()
     const sample={...v,p:[0,0],y:0,ride:0,pitch:0,bank:0,u:[1,0],yaw:Math.PI/2}
-    if(data.finish!=null){sample.finish=data.finish;sample.livery=data.livery}
+    if(data.finish!=null){
+      if(v.finish!==data.finish||v.livery!==data.livery)delete sample.dirt
+      sample.finish=data.finish;sample.livery=data.livery
+    }
     const previous=gl.getRenderTarget(),alpha=gl.getClearAlpha()
     try{
       fleet.sync({origin:[0,0],quality:2,uniforms},{

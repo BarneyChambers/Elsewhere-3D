@@ -1,9 +1,15 @@
+import {wheelSteer} from './tyres.js'
 import {wiperAngle} from './vehicle-electrics.js'
 import {DynamicDrawUsage,InstancedBufferAttribute,Vector4} from 'three'
 
 // Preserve instancing. Four bytes per car, in bonnet/right/boot/left order,
 // drive the same deformation on body, glazing, lamps, hinges and plates.
-export function installDamage(geo,capacity){
+export function installDamage(geo,capacity,coat=false){
+  if(coat){
+    const film=new InstancedBufferAttribute(new Uint8Array(capacity*4),4,true)
+    film.setUsage(DynamicDrawUsage)
+    geo.setAttribute('panelDirt',film)
+  }
   const attr=new InstancedBufferAttribute(new Uint8Array(capacity*4),4,true)
   attr.setUsage(DynamicDrawUsage)
   geo.setAttribute('damageZones',attr)
@@ -15,24 +21,36 @@ export function setDamage(mesh,i,v){
   if(d)a.setXYZW(i,d[0],d[1],d[2],d[3])
   else a.setXYZW(i,0,0,0,0)
   if(i===0)a.needsUpdate=true
+  const film=mesh.geometry.attributes.panelDirt
+  if(film){
+    const s=v.dirt
+    if(s)film.setXYZW(i,s[0],s[1],s[2],s[3])
+    else film.setXYZW(i,0,0,0,0)
+    if(i===0)film.needsUpdate=true
+  }
 }
 export function springUniforms(){
-  return {glassState:{value:new Vector4()},deflection:{value:new Vector4()},wheelMotion:{value:new Vector4()}}
+  return {glassState:{value:new Vector4()},deflection:{value:new Vector4()},tyrePhases:{value:new Vector4()},wheelMotion:{value:new Vector4()}}
 }
 export function springPose(mat,v,fit){
   const f=v.flex||[0,0,0,0]
   mat.uniforms.glassState.value.set(wiperAngle(v),v.dents?.[0]||0,0,0)
   mat.uniforms.deflection.value.set(f[0],f[1],f[2],f[3])
-  mat.uniforms.wheelMotion.value.set(v.wheelAngle||0,(v.travel||0)/fit.hub,v.steer||0,v.rearTurn??(v.travel||0)/fit.hub)
+  const angle=v.wheelAngle||0
+  mat.uniforms.wheelMotion.value.set(wheelSteer(angle,fit,-1),wheelSteer(angle,fit,1),v.steer||0,0)
+  if(v.wheelPhases)mat.uniforms.tyrePhases.value.fromArray(v.wheelPhases)
+  else mat.uniforms.tyrePhases.value.setScalar((v.travel||0)/fit.hub)
 }
 
 export const chassisVertex=`
 #if defined(CABIN) || defined(COACH)
  attribute vec4 damageZones;
- uniform vec4 wheelMotion,deflection;
+ uniform vec4 wheelMotion,deflection,tyrePhases;
  varying float crease;
  #ifdef CABIN
  uniform vec4 axleData;
+ attribute vec4 panelDirt;
+ varying vec4 residue;
  #endif
  void bendBody(inout vec3 p){
    float edge=mix(damageZones.z,damageZones.x,step(0.,p.x))*smoothstep(1.314,2.26,abs(p.x));
@@ -47,19 +65,63 @@ export const chassisVertex=`
  void articulatedWheel(inout vec3 p,inout vec3 n,vec3 hub,float influence,bool rotateDisc){
    vec3 delta=p-hub;
    if(rotateDisc){
-     float a=hub.x>0.?wheelMotion.y:wheelMotion.w;
+     vec2 pair=hub.x>0.?tyrePhases.zw:tyrePhases.xy;
+     float a=hub.z<0.?pair.x:pair.y;
      float c=cos(a),s=sin(a);
      mat2 spin=mat2(c,-s,s,c);
      delta.xy=spin*delta.xy;n.xy=spin*n.xy;
    }
    if(hub.x>0.){
-     float a=wheelMotion.x*influence;
+     float a=(hub.z<0.?wheelMotion.x:wheelMotion.y)*influence;
      mat2 steer=mat2(cos(a),sin(a),-sin(a),cos(a));
      delta.xz=steer*delta.xz;n.xz=steer*n.xz;
    }
    float compression=hub.x<0.?(hub.z<0.?deflection.x:deflection.y):(hub.z<0.?deflection.z:deflection.w);
    p=hub+delta+vec3(0.,compression*influence,0.);
  }
+#endif
+`
+
+// Widths and centres follow each vehicle's original metal panels. Coordinates
+// are evaluated before the damage pass, so a sign buckles with a dent.
+// In model space +x points forwards and +z to the right-hand door.
+export const sidePanels=[
+  [.011,.642,.687,0],[-.008,.819,.829,0],[.201,.925,.766,0],[-.517,1.243,1.216,1.294],
+  [.195,.629,.751,0],[.304,.643,.722,0],[-1.118,1.273,1.389,1.317],[1.076,.944,.697,0]
+]
+export const tradePaint=`
+#ifndef GLAZING
+  float artwork=floor(fract(vehicleInfo.x)*64.+.5)-19.;
+  if(artwork>=0.&&artwork<8.&&dot(vn,ray)<0.){
+    float van=step(.01,paintedSide.w);
+    float rear=step(rest.x,-1.941)*van;
+    float upper=mix(paintedSide.y,paintedSide.w,rear);
+    float wide=mix(paintedSide.z,1.116,rear);
+    float side=mix(abs(rest.z),abs(rest.x),rear);
+    vec2 logo=vec2(mix((rest.x-paintedSide.x)*sign(rest.z),rest.z,rear),
+      (rest.y-upper)*2.)/wide;
+    float area=smoothstep(.608,.695,side);
+    float border=max(abs(logo.x),abs(logo.y));
+    float dirt=smoothstep(.424,.862,mud);
+    float weathered=vehicleInfo.x<1.?.744:.171;
+    float cover=area*(1.-smoothstep(.452,.992,dirt)*weathered);
+    // Fine coachlines continue along the body even through door seams.
+    float band=abs(rest.y-mix(.427,.914,van));
+    float ribbon=(1.-smoothstep(.023,.029,band))*(1.-smoothstep(1.82,2.03,abs(rest.x)));
+    albedo=mix(albedo,vec3(.97,.796,.484),cover*ribbon*.81);
+    if(border<.531&&area>.0){
+      vec2 stInk=vec2(mod(artwork,2.)*.5,.75-floor(artwork*.5)*.25)+
+        vec2(.009,.007)+clamp(logo+.5,0.,1.)*vec2(.482,.236);
+      vec3 ink=tex(30,stInk);
+      vec3 frame=mix(vec3(.144,.098,.074),vec3(.996,.867,.606),1.-smoothstep(.507,.514,border));
+      ink=mix(ink,frame,smoothstep(.486,.495,border));
+      float fade=smoothstep(.081,.397,max(body.r,body.g));
+      // A door's stamped channels still read underneath the enamel.
+      ink*=mix(.711,1.063,fade);
+      albedo=mix(albedo,ink,cover*(1.-smoothstep(.513,.529,border))*.983);
+      shine+=.067*cover;
+    }
+  }
 #endif
 `
 
@@ -147,6 +209,7 @@ export const windshieldFunctions=`
 
 export const chassisDeform=`
 #ifdef CABIN
+  residue=panelDirt;
   // Some source models weld the wheel arch to the tyre. Blend flex at
   // that seam and leave the rotating disc to the separate hub geometry.
   float axis=position.x<0.?axleData.x:axleData.y;
@@ -169,16 +232,26 @@ export const enamelFinish=`
  float pin=abs(rest.y-.754);
  float faded=1.-smoothstep(.661,.82,mud);
  if(trimID>=16.){
-   // A fresh coat retains the original seams, panel shading and dirt.
-   vec3 primer=vec3(dot(body,vec3(.299,.587,.114)));
-   albedo=mix(albedo,primer*vc*1.21,enamel*.89);
-   shine+=.133*enamel;
+   // A white panel and a chromed rim can have the same luminance. Cut
+   // out the wheel arches, glass, bumpers, lights and recessed hardware
+   // by position first, then use the baked paint only as shading.
+   float axle=rest.x<0.?axleData.x:axleData.y;
+   float arch=length(rest.xy-vec2(axle,axleData.z));
+   float metal=smoothstep(axleData.z+.003,axleData.z+.039,arch)*smoothstep(.24,.373,rest.y);
+   float nose=smoothstep(1.97,2.12,abs(rest.x))*(1.-smoothstep(.827,1.04,rest.y));
+   float glassEdge=vehicleInfo.x>1.5?opening:windowOpening(rest);
+   metal*=(1.-nose)*(1.-smoothstep(-.025,.0,glassEdge));
+   float luma=dot(body,vec3(.299,.587,.114));
+   metal*=smoothstep(.088,.222,luma);
+   float shade=.506+min(.471,luma*.49)-.063*mud;
+   albedo=mix(albedo,shade*vc,metal*.987);
+   shine+=.133*metal;
    if(trimID==17.){
      float edge=1.-smoothstep(.012,.021,abs(pin-.04));
      albedo=mix(albedo,vec3(.974,.86,.603),edge*inset*faded);
      albedo*=1.-.54*inset*(1.-smoothstep(.006,.015,pin));
    }else if(trimID==18.){
-     float roof=step(.79,rest.y)*smoothstep(.51,.84,abs(n.y))*smoothstep(.1,.38,enamel);
+     float roof=step(.79,rest.y)*smoothstep(.51,.84,abs(n.y))*smoothstep(.1,.38,metal);
      float strip=1.-smoothstep(.081,.093,abs(abs(rest.z)-.138));
      float band=1.-smoothstep(.071,.085,abs(rest.y-.638));
      albedo=mix(albedo,vec3(.952,.849,.65),max(roof*strip,inset*band)*faded);

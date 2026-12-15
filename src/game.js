@@ -1,3 +1,4 @@
+import {manifest,loadCargo,shipment} from './delivery.js'
 import {stampShop} from './shopbook.js'
 import {atPump,luggageLimit} from './garage.js'
 import {remoteSignal,siteRelay} from './relay.js'
@@ -143,6 +144,7 @@ export class Game extends Survival{
     }
     this.y=immersion(this,0);this.room=a.room(this.p,this.y);this.navVersion++
     if(!resuming||travelling)seedClimate(this)
+    if(this.driving&&this.vehicles[this.driving])loadCargo(this,this.vehicles[this.driving])
     if(!this.mission&&this.mode!=='explore'){
       siteRelay(this)
       const fwd=facing(this.camYaw)
@@ -438,8 +440,8 @@ export class Game extends Survival{
   bootSource(){
     const car=this.driving?this.vehicles[this.driving]:this.closestCar()
     if(!car||!this.canReachCar(car)||roadSpeed(car)>.35)return
-    return {id:'boot/'+car.id,vehicle:car.id,capacity:luggageLimit(car),
-      name:models[car.model%4]+' · Boot',p:add(car.p,car.u,-2.04),kind:'car',storage:true}
+    return {...manifest(car),capacity:luggageLimit(car),p:add(car.p,car.u,-2.04),
+      ...shipment(car.operator,models[car.model%4]+' · Boot')}
   }
   boot(){
     const car=this.driving?this.vehicles[this.driving]:this.closestCar()
@@ -511,6 +513,7 @@ export class Game extends Survival{
     }else{
       if(!this.canReachCar(v))return
       if(v.hp<=0||v.fuel<=0){this.boot();return}
+      loadCargo(this,v)
       this.board=boarding(this,v)
       shedCargo(this,v)
       v.parked=false;v.headlights=this.dark||this.torch

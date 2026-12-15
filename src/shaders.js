@@ -1,5 +1,6 @@
 import {deformFace,facialDetail,jacketMask} from './expression.js'
-import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish} from './vehicle-finish.js'
+import {grimeFinish} from './road-dirt.js'
+import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish,tradePaint} from './vehicle-finish.js'
 import {dashFragment} from './fascia.js'
 import {frostField} from './frost.js'
 import {atmosphere,dome} from './sky.js'
@@ -449,9 +450,11 @@ uniform sampler2D signs;
 #ifdef VEHICLE
  varying vec3 rest,vehicleInfo;
  uniform sampler2D vehiclePaint;
+ uniform vec4 paintedSide;
  #ifdef CABIN
+ varying vec4 residue;
  uniform vec2 rails;
- uniform vec4 faceWindows,sideWindows,posts,carDoor;
+ uniform vec4 faceWindows,sideWindows,posts,carDoor,axleData;
  float windowOpening(vec3 p){
    float h=(p.y-rails.x)/(rails.y-rails.x);
    float z=abs(p.z);
@@ -1009,7 +1012,7 @@ void main(){
  }
  #endif
  #ifdef VEHICLE
-   float vehicle=min(vehicleInfo.x,1.);
+   float vehicle=step(1.,vehicleInfo.x);
    #ifdef CABIN
     if(abs(vehicleInfo.z)>1.5){
       float t=sat((rest.y-rails.x)/(rails.y-rails.x));
@@ -1045,6 +1048,8 @@ void main(){
     float dust=(1.-smoothstep(.16,.87,rest.y))*.49;
     albedo=mix(albedo,vec3(.31,.218,.152),smoothstep(.55,.92,mud+.28*dust)*.58+dust*.26);
     ${enamelFinish}
+    ${tradePaint}
+    ${grimeFinish}
     #ifdef CABIN
      #ifdef GLAZING
        float edge=1.-smoothstep(0.,.055,opening);
@@ -1194,6 +1199,11 @@ void main(){
   bool canSettle=m==50||m==55||m==57||m==7||m==14||m==16||m==8||m==18||m==52||m==58||m==59||m==60;
   float icy=powder;
   float gritCleared=m==58||m==59||m==60?.42:0.;
+ #endif
+ #if defined(VEHICLE) && !defined(GLAZING)
+   // Fresh drifts collect on abandoned roofs. The warm vehicle that
+   // is currently being driven sheds them from the bonnet.
+   canSettle=vehicleInfo.y<.5&&rest.y>.665;
  #endif
  if(icy>.023&&canSettle){
    float drift=snowDrift(worldXZ);

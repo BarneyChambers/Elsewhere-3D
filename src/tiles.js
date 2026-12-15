@@ -3,6 +3,7 @@ import {shoreMask} from './shore.js'
 import {gathering} from './outbreak.js'
 import {localProfiles,waterProfiles,bankReach} from './basins.js'
 import {Relief} from './relief.js'
+import {assignFleet} from './delivery.js'
 import {building} from './buildings.js'
 import {paint} from './ground.js'
 import {ways} from './streets.js'
@@ -135,6 +136,7 @@ class Sector {
         siteFeature(this,f)
       }
     }
+    assignFleet(this)
     gardens(this)
     vegetation(this)
     const r=random(hash(this.key,this.seed))

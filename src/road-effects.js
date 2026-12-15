@@ -132,12 +132,13 @@ export class RoadEffects{
   }
   tyre(g,v,i,p,axis,travel,wind,quality){
     const sp=g.space
-    if(!sp.get(p)){this.wheels[i]=null;return}
+    const load=clamp((v.supported?.[i]??.25)*5)
+    if(!sp.get(p)||load<.03){this.wheels[i]=null;return}
     const rear=i<2,speed=g.speed,wet=clamp(((g.wet||0)-.19)*1.49)
     const surface=roadContact(sp,p,g.packSnow>.48,wet>.78).name
     const rough=surface!=='asphalt',snow=surface==='snow'
     const slip=rear?v.slip:Math.max(v.brake&&!v.handbrake?.73:0,v.slip*(v.handbrake?.24:.71))
-    const ink=rough?(snow?.674:.412)+.22*slip:clamp((slip-.141)*1.04)*(.748-.314*wet)
+    const ink=load*(rough?(snow?.674:.412)+.22*slip:clamp((slip-.141)*1.04)*(.748-.314*wet))
     const prev=this.wheels[i]
     if(ink>.028&&(rear||slip>.32)){
       const w=rear?.127:.113
@@ -154,7 +155,7 @@ export class RoadEffects{
       this.wheels[i]=mark
     }else this.wheels[i]=null
     if(speed<3.15||g.time<this.throwAt[i])return
-    const amount=clamp(speed/22)*(rough?.86:Math.max(wet*.94,clamp((slip-.378)*1.86)))
+    const amount=load*clamp(speed/22)*(rough?.86:Math.max(wet*.94,clamp((slip-.378)*1.86)))
     if(amount<.108||!rear&&slip<.5)return
     // Fine mist and individual droplets leave the spinning tyre along
     // different trajectories. Rear tyres raise the main plume.

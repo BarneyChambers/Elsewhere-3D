@@ -87,6 +87,6 @@ export function roadSamples(g,v,fit){
   const frontGrip=(patch[2].grip+patch[3].grip)*.5*grip
   const rearGrip=(patch[0].grip+patch[1].grip)*.5*grip
   const surface=patch[0]===patch[1]?patch[0]:patch[2]===patch[3]?patch[2]:patch[0]
-  return {xy,height,patch,pitch,bank,ground,grip:traction*.25*grip,frontGrip,rearGrip,
+  return {xy,height,patch,pitch,bank,ground,friction:grip,grip:traction*.25*grip,frontGrip,rearGrip,
     surface:surface.name,drag:resistance*.25,rough:roughness*.25}
 }

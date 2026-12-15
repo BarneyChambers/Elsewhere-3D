@@ -1,23 +1,31 @@
+import {companies} from './companies.js'
 import {cars} from './car-models.js'
 import {esc,icon,button} from './icons.js'
 import {weight} from './items.js'
-import {garageVisit,estimate,coats,liveries,luggageGain,luggageLimit,tankCount} from './garage.js'
+import {garageVisit,estimate,coats,liveries,canPaint,luggageGain,luggageLimit,tankCount} from './garage.js'
 
 const close=button('close','Leave service','back')
 const gauge=(title,amt,unit)=>'<div class="motorGauge"><small>'+title+'</small><b>'+amt+unit+'</b></div>'
-function paintJob(data,job){
+function paintJob(data,job,g,v){
   const swatches=coats.map(([name,color],i)=>
     '<button data-do="coat:'+i+'" title="'+name+'" aria-label="'+name+'" aria-pressed="'+(data.finish===i)+
     '" style="--chip:#'+color.toString(16).padStart(6,'0')+'">'+(data.finish===i?icon('check',16):'')+'</button>').join('')
-  const trim=liveries.map((name,i)=>'<button data-do="stripe:'+i+'" aria-pressed="'+(data.livery===i)+'">'+name+'</button>').join('')
+  const trim=liveries.slice(0,3).map((name,i)=>'<button data-do="stripe:'+i+'" aria-pressed="'+(data.livery===i)+'">'+name+'</button>').join('')
+  const signs=companies.map(({index:i,name})=>{
+    const current=data.livery===3+i
+    const label=canPaint(g,v,i)?name:'Visit '+name+' to unlock'
+    return `<button data-do="stripe:${i+3}" title="${label}" aria-label="Preview ${name}" aria-pressed="${current}"
+      style="background-position:${i%2*100}% ${Math.floor(i/2)*100/3}%">${current?icon('check',16):''}</button>`
+  }).join('')
   return '<div class="respray"><div class="paintChips">'+swatches+'</div><div class="trimChoice">'+trim+'</div>'+
+    '<div class="decalChoice">'+signs+'</div>'+
     job('paint','One coat on the house','craft')+'</div>'
 }
 export function garagePanel(app){
   const {game:g,data}=app,visit=garageVisit(g,data.pump)
   if(!visit)return '<p>Move to a pump or stop between the islands.</p>'+close
   const {v,boot,stock}=visit
-  if(data.livery===undefined)data.livery=v?.livery||0
+  if(data.livery===undefined)data.livery=v?.livery??(v?.operator!=null?3+v.operator:0)
   if(data.finish===undefined&&coats[v?.finish])data.finish=v.finish
   const job=(kind,hint,ico)=>{
     const {error,label,price}=estimate(g,visit,kind,data.finish,data.livery)
@@ -35,10 +43,11 @@ export function garagePanel(app){
     '<canvas id="bayCar" tabindex="0" aria-label="Vehicle preview. Drag or use left and right to rotate."></canvas></div>'
   const info='<div class="bayReadout">'+gauge('Fuel',Math.round(v.fuel),'%')+gauge('Condition',Math.ceil(v.hp),'%')+
     gauge('Cargo',weight(boot).toFixed(1),' / '+luggageLimit(v)+' kg')+'</div>'
-  return header+'<div class="bayColumns"><section>'+bay+info+paintJob(data,job)+'</section><section class="workOrder">'+
+  return header+'<div class="bayColumns"><section>'+bay+info+paintJob(data,job,g,v)+'</section><section class="workOrder">'+
     job('fill','From this pump','fuel')+can+job('repair','Service the car','craft')+
     job('rack','Adds '+luggageGain(v)+' kg of storage','pack')+
     job('tyres',v.trail?'Recover speed on asphalt':'Extra grip on dirt and snow','car')+
-    '<p class="note">Rack adds '+luggageGain(v)+' kg of storage. All-terrain tyres trade a little road speed for grip off road. Swap fitted sets for free.</p>'+
+    job('wash','Clear mud and packed snow','drop')+
+    '<p class="note">Visit a shop to unlock its sign for your vehicles.</p>'+
     '</section></div><div class="bayFoot"><span>Parts come from the boot first, then your pack.</span>'+close+'</div>'
 }

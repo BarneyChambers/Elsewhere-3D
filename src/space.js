@@ -1,4 +1,5 @@
 import {tile,tileKey,tileAt,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir} from './geo.js'
+import {shipment} from './delivery.js'
 import {upperRoom} from './interior.js'
 import {openPane} from './windows.js'
 import {platform} from './vehicle-surface.js'
@@ -316,7 +317,7 @@ export class Space{
       if(item.vehicle){
         const deck=platform(item.vehicle,!!item.vehicle.wreck)
         deck.start=this.dynamic.length;deck.w=w;deck.d=d
-        if(item.vehicle.wreck)deck.boot={id,p:add(p,u,-2.02),y:y+.9,kind:'car',name:'Car boot'}
+        if(item.vehicle.wreck)deck.boot={id,p:add(p,u,-2.02),y:y+.9,kind:'car',...shipment(item.vehicle.operator)}
         this.decks.set(id,deck)
         this.dynamicDecks.push(id)
       }

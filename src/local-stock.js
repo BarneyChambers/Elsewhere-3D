@@ -1,4 +1,5 @@
 import {hash,random} from './geo.js'
+import {deliveryStock} from './delivery.js'
 import {companies} from './companies.js'
 import {placeKind,homeStory} from './places.js'
 
@@ -115,6 +116,7 @@ export function addStock(f,base,seed){
     if(seller)stock(r.pick(seller.products))
     else if(house)stock(r.pick(['slides','shortbread','bell','orange','roadbook','parcel']))
   }
+  deliveryStock(f,stock,seed)
   for(const [id,n] of Object.entries(base))stock(id,n)
   return result
 }

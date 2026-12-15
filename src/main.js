@@ -1,5 +1,5 @@
 import {extendDirectory,shopPage} from './directory-panel.js'
-import {atPump,serviceBay} from './garage.js'
+import {atPump,serviceBay,depotCoats} from './garage.js'
 import {indicate} from './vehicle-electrics.js'
 import {remoteSignal,retune} from './relay.js'
 import {showGarageStage} from './garage-stage.js'
@@ -566,6 +566,7 @@ class App{
       panel(this)
     }else if((cmd==='coat'||cmd==='stripe')&&this.panelId==='garage'){
       this.data[cmd==='coat'?'finish':'livery']=+k
+      if(cmd==='stripe'&&+k>=3&&this.data.finish==null)this.data.finish=depotCoats[k-3]
       panel(this)
     }
     else if(cmd==='recenter'){this.map.center=g.p.slice();this.map.draw()}
