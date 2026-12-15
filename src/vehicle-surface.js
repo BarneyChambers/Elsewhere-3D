@@ -1,3 +1,4 @@
+import {lowered} from './tyre-condition.js'
 import {classics} from './classics.js'
 import {add,normal,clamp,mix} from './geo.js'
 
@@ -20,8 +21,8 @@ export function suspension(space,v,fit){
     const p=add(add(v.p,v.u,x),side,z)
     return space.get(p)?space.height(p):v.y
   }
-  const a=elevation(rear,-width),b=elevation(rear,width)
-  const c=elevation(front,-width),d=elevation(front,width)
+  const a=elevation(rear,-width)-lowered(v,fit,0),b=elevation(rear,width)-lowered(v,fit,1)
+  const c=elevation(front,-width)-lowered(v,fit,2),d=elevation(front,width)-lowered(v,fit,3)
   const rise=(c+d-a-b)*.5/(front-rear)
   v.pitch=clamp(Math.atan(rise),-.43,.43)
   v.bank=clamp(Math.atan((a-b+c-d)*.25/width*Math.cos(v.pitch)),-.32,.32)

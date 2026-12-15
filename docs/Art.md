@@ -312,3 +312,25 @@ The four [touring landscapes](../assets/touring.webp) are a single original shee
 > THIRD strip: rolling hills and wheat fields in the countryside of southern England, stone arched railway viaduct on right with a distant steam train trailing a fine plume of steam, tiny church spire, copper oak near left, a few birds.
 > FOURTH strip: desert highway in the American southwest at sunset, red sandstone buttes on left, teal shadows against orange sun, silhouetted saguaro and telegraph poles at far right, pale gold open desert roadside foreground.
 > No people. No cars, no trucks, no words, no labels, no letters, no watermark or lettering anywhere. All four separate panoramas clearly present.
+
+## Motoring supplies
+
+The nine [motoring icons](../assets/motoring.webp) are original transparent inventory sprites packed into a WebP atlas. They were generated with OpenAI image generation using this prompt.
+
+> A square transparent-background INVENTORY ICON SHEET for an original adventure survival game. Exactly NINE individual objects centered on a precision invisible 3x3 equal square grid. Each lies inside its own square with ample transparent margins. Exact centres x = 16.66%, 50%, 83.33%, same y. Make icons large, occupying 76 percent of each cell, strictly no overlaps. NO grid lines, backgrounds, cast shadows, stripes, borders or typography. Each is one isolated cutout on alpha transparency.
+>
+> Style: nostalgic 1960s touring-car catalogue meets hand-painted pulp adventure poster art. Exquisitely detailed realistic gouache brushwork with weathered edges, amber light, rich warm colours, charcoal ink outlines and bold glints for readability when reduced to tiny 40-pixel inventory size. Defined three-quarter perspective, solid silhouettes.
+>
+> Top row from left to right:
+> 1. Upright spare car wheel, chunky black rubber tread and ivory steel hub with rusty bolts.
+> 2. Small vermilion automotive scissor jack partly open with a dark crank handle.
+> 3. Bundle of interlinked silvery snow chains bound by two mustard leather straps.
+> Middle row from left to right:
+> 4. A round open teal tin full of buttery yellow polishing wax with a small cream pad tucked behind the tin.
+> 5. Classic vehicle air horn with two flared brass trumpets side by side and a red compressor cylinder.
+> 6. Worn closed dark blue driver's handbook, gold illustration of a car on the cover, no words.
+> Bottom row from left to right:
+> 7. Two red fuzzy dice with fat white pips, tied by one short white loop for hanging in a car.
+> 8. Pine-green tree-shaped cardboard air freshener with a tiny gold star in its centre and a short string loop.
+> 9. Black shiny billiards 8-ball charm with a small white circle bearing the number 8 and a loop of golden beads.
+> No writing or text anywhere except that single numeral 8.

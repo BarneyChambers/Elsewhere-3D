@@ -130,6 +130,7 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | [ and ] in a car | Shift down or up. In manual you can also scroll |
 | C, F, Q in a car | Hold to look back, toggle headlights, sound the horn |
 | Shift + V | Open the Motor Book from play. Use the Cars page of the journal on foot or in a car |
+| Shift + P in a car | Toggle wheel instruments. In Survival, read a driver’s handbook first |
 | V, Shift + F in a car | Switch between the driver's seat and chase view, switch high beams |
 | Comma, period, G in a car | Indicate left or right, flash the hazards |
 | T between pumps, E on foot | Stop for workshop service or collect a fuel can |
@@ -189,7 +190,17 @@ Commercial cars and some wrecks carry painted advertisements. A Northline van mi
 
 The wheels carry different loads when cornering, braking and climbing. Braking across the verge can pull you toward the grippier side. The steering angles and wheel speeds vary inside and outside a bend. Mud and snow collect separately on each side. Rain rinses the body, warm weather thaws ice and **Wash bodywork** at a workshop clears both for free.
 
-From the driver's seat you can turn your head with the mouse or arrow keys. Release to look forward again. The four cabins have live instruments. Their mirrors share one wide rear view updated at a lower frame rate. Rain and snow drive the wipers. Headlights cast shadows on medium and high settings. The indicators cancel when you straighten up, and a hard crash starts twelve seconds of hazard lights.
+From the driver's seat you can turn your head with the mouse or arrow keys. Release to look forward again. Each cabin has live instruments. Their mirrors share one wide rear view updated at a lower frame rate. Rain and snow drive the wipers. Headlights cast shadows on medium and high settings. The indicators cancel when you straighten up, and a hard crash starts twelve seconds of hazard lights.
+
+### Roadside repairs
+
+![The Scout at Sunray with wheel instruments enabled and dice over the dashboard](docs/screens/roadside.jpg)
+
+Check the boot with **O** when stopped. A heavy hit near a wheel can puncture it. Look for the amber wheel code, listen for the thump and watch the pressure fall with **Shift + P**. A spare replaces the worst tyre. A vehicle repair kit also fixes one flat. A full workshop repair or a new set of tyres clears all four. Swapping between sets you already own preserves existing punctures.
+
+Carry a scissor jack and search an abandoned wreck for a spare. Each wreck has one. Check workshops, vehicle boots and parts shops for motoring supplies. You can also craft a jack or snow chains. Chains improve grip on snow and cap speed at 76 km/h. Take them off on clear roads.
+
+Hang a charm on the mirror and switch to **V** to see it swing. Twin air horns draw infected from farther away. Wax cleans and protects a car for eight kilometres. Parts belong to the car you fitted them to. Remove them from the boot menu if you change cars.
 
 To report a map issue, press **M** and choose **Copy view**, or press **V** in noclip. The link carries the exact seed, camera position, direction, field of view, game time and weather. Paste it into New game to inspect the same place in Exploration. It omits survivors, altered scenery, inventory and saved progress.
 

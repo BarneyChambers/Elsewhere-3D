@@ -1,3 +1,4 @@
+import {springDrop,tread} from './tyre-condition.js'
 import {add,clamp,normal,width,segDist2,inShape,vergeWalk} from './geo.js'
 
 // The road paint is generated in a worker, never read back from the GPU.
@@ -73,9 +74,9 @@ export function roadSamples(g,v,fit){
   for(const x of fit.axle)for(const sign of [-1,1]){
     const p=add(add(v.p,v.u,x),side,sign*half)
     const lane=roadContact(sp,p,winter,soaked)
-    const s=v.trail?trailPatches.get(lane):lane
+    const s=tread(v.trail?trailPatches.get(lane):lane,v.chains,v.flats?.[height.length])
     xy.push(p);patch.push(s)
-    height.push(sp.get(p)?sp.height(p)+rough(p,s.bump):v.y)
+    height.push(sp.get(p)?sp.height(p)+rough(p,lane.bump):v.y)
     traction+=s.grip;resistance+=s.drag;roughness+=s.bump
   }
   const [a,b,c,d]=height,[rear,front]=fit.axle
@@ -83,10 +84,24 @@ export function roadSamples(g,v,fit){
   const pitch=clamp(Math.atan(rise),-.585,.585)
   const bank=clamp(Math.atan((a-b+c-d)*.25/half*Math.cos(pitch)),-.443,.443)
   const ground=v.y+clamp((a+b+c+d)*.25-rise*(front+rear)*.5-v.y,-.43,.43)-.013
+  let ridePitch=pitch,rideBank=bank,rideGround=ground
+  // Vibrations from links and collapsed sidewalls move the sprung body.
+  // They do not tilt the underlying highway or add gravity to the motor.
+  if(v.flats||v.chains){
+    for(let i=0;i<4;i++){
+      const vibration=(v.chains?.009:0)+.014*(v.flats?.[i]||0)
+      height[i]+=rough(xy[i],vibration)-springDrop(v,fit,i)
+    }
+    const [rl,rr,fl,fr]=height
+    const grade=(fl+fr-rl-rr)*.5/(front-rear)
+    ridePitch=clamp(Math.atan(grade),-.585,.585)
+    rideBank=clamp(Math.atan((rl-rr+fl-fr)*.25/half*Math.cos(ridePitch)),-.443,.443)
+    rideGround=v.y+clamp((rl+rr+fl+fr)*.25-grade*(front+rear)*.5-v.y,-.43,.43)-.013
+  }
   const grip=1-(winter?.038:.178)*wet
   const frontGrip=(patch[2].grip+patch[3].grip)*.5*grip
   const rearGrip=(patch[0].grip+patch[1].grip)*.5*grip
   const surface=patch[0]===patch[1]?patch[0]:patch[2]===patch[3]?patch[2]:patch[0]
-  return {xy,height,patch,pitch,bank,ground,friction:grip,grip:traction*.25*grip,frontGrip,rearGrip,
+  return {xy,height,patch,pitch,bank,ground,ridePitch,rideBank,rideGround,friction:grip,grip:traction*.25*grip,frontGrip,rearGrip,
     surface:surface.name,drag:resistance*.25,rough:roughness*.25}
 }

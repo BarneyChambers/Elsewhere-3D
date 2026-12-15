@@ -335,9 +335,9 @@ void main(){
            transformed=pivot+c*p+s*cross(axis,p)+(1.-c)*axis*dot(axis,p);
            objectNormal=c*objectNormal+s*cross(axis,objectNormal)+(1.-c)*axis*dot(axis,objectNormal);
          }
-       }else if(fittings.y>.5&&abs(axle.x)>.1){
+       }else if(abs(axle.x)>.1){
          vec3 hub=axle-vec3(0.,0.,sign(axle.z)*.11);
-         articulatedWheel(transformed,objectNormal,hub,1.,true);
+         articulatedWheel(transformed,objectNormal,hub,1.,true,fittings.y>.5);
        }
        crease=0.;
        if(abs(axle.x)<.1&&axle.z>=0.)bendBody(transformed);
@@ -471,6 +471,7 @@ uniform sampler2D signs;
  uniform vec4 paintedSide;
  #ifdef CABIN
  varying vec4 residue;
+ varying vec2 accessory;
  uniform vec2 rails;
  uniform vec4 glassStops,faceWindows,sideWindows,posts,carDoor,axleData;
  float windowOpening(vec3 p){

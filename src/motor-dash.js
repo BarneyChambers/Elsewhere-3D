@@ -1,0 +1,65 @@
+import {esc,button} from './icons.js'
+import {items} from './items.js'
+import {stamp} from './inventory-art.js'
+import {codes,wheels,worstTyre} from './tyre-condition.js'
+import {equipment} from './motor-goods.js'
+import {nearbyWreck,installedPart} from './motor-service.js'
+import {clamp} from './geo.js'
+import {registration} from './motor-record.js'
+
+export function tyreIndicator(v){
+  const i=worstTyre(v)
+  if(i<0)return v.chains?'<span class="winterGear">Chains</span>':''
+  const low=v.flats[i]<.975
+  return '<span class="flatLight" title="'+wheels[i]+' tyre">'+
+    '<svg width="20" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="2">'+
+    '<path d="M5 2Q-1 8 4 15H16Q21 8 15 2M10 4V9M10 11V13"/></svg>'+codes[i]+(low?' low':' flat')+'</span>'
+}
+
+// All four loads are fractions of the same supported weight. Deflection
+// is positive for a compressed spring and negative for extension.
+export function wheelDisplay(v){
+  if(!v?.supported)return ''
+  const tyre=i=>{
+    const travel=Math.round(v.flex[i]*1000),load=Math.round(v.supported[i]*100)
+    return '<div class="patchReadout'+(v.flats?.[i]?' soft':'')+'"><strong>'+codes[i]+'</strong><span>'+
+      load+'%</span><i><em style="width:'+Math.min(100,load*2)+'%"></em></i><small>'+
+      (travel>0?'+':'')+travel+' mm</small></div>'
+  }
+  const slip=Math.round(100*clamp(v.slip||0))
+  const right=clamp(v.corner/9.81,-1.38,1.38),forward=clamp(v.accel/9.81,-1.38,1.38)
+  return '<header>Wheel loads <small>Shift P</small></header><article>'+tyre(2)+tyre(3)+tyre(0)+tyre(1)+
+    '<svg viewBox="-38 -38 76 76" width="70" height="70" fill="none" stroke="#d6e1de77">'+
+    '<circle r="34"/><circle r="24" stroke-dasharray="3 3"/><path d="M0 -34V34M-34 0H34"/>'+
+    '<circle cx="'+Math.round(right*23)+'" cy="'+Math.round(-forward*23)+'" r="4.6" stroke="#210f04" fill="#ffb049"/></svg></article>'+
+    '<footer><span>'+esc(v.surface||'Road')+'</span><span>'+Math.hypot(forward,right).toFixed(2)+' g</span>'+
+    '<span'+(slip>50?' class="soft"':'')+'>Slip '+slip+'%</span></footer>'
+}
+
+export function gearStrip(g,v,boot){
+  const tyre=worstTyre(v)
+  const installed=equipment.map(([id,name])=>{
+    const on=installedPart(v,id)
+    if(id==='jack'||!on&&!boot[id]&&!g.bag[id]||id==='spare'&&tyre<0)return ''
+    const label=on?'Remove':id==='handbook'&&g.telemetryKnown?(g.telemetry?'Hide loads':'Show loads'):items[id].action
+    const accessory=id==='dice'||id==='pine'||id==='eightball'
+    const text=on?'Remove '+name:label
+    const title=accessory&&v.charm&&!on?'Swaps with '+items[v.charm].name:items[id].note
+    return '<button type="button" title="'+esc(title)+'" aria-label="'+esc(text)+'" class="'+(on?'mounted':'')+
+      '" data-do="service:'+id+'">'+stamp(id)+'<span>'+esc(on?name:label)+(on?'<small>Remove</small>':'')+'</span></button>'
+  }).join('')
+  const warning=tyre>=0?'<div class="tyreReport">'+tyreIndicator(v)+'<span>'+wheels.map((part,i)=>v.flats[i]>0?
+    part+' · '+Math.round(100*(1-v.flats[i]))+'%':'').filter(Boolean).join(' / ')+
+    '</span>'+(g.bag.spare||boot.spare?'Fit a spare below':'Use a spare wheel or a repair kit')+'</div>':''
+  return warning+(installed?'<div class="motorParts">'+installed+'</div>':'')
+}
+export function wreckStrip(g,f){
+  if(f.kind!=='car'||f.vehicle||!g.bag.jack||!g.space.decks.get(f.id)?.wreck)return ''
+  if(g.salvaged?.[f.id])return '<div class="note">Spare wheel recovered</div>'
+  if(!nearbyWreck(g,f.id))return '<div class="note">Stand closer to the wreck to use the jack.</div>'
+  return '<div class="vehicleService">'+button('salvageWheel','Recover spare wheel · 5.6 kg','craft')+'</div>'
+}
+export function conditionTag(v){
+  return registration(v)+'   /   '+Math.round(v.fuel)+'% fuel   ·   '+Math.round(v.hp)+'% condition   ·   '+
+    (v.trail?'Trail tyres':'Road tyres')+(v.chains?' + chains':'')+(v.wax>0?'   ·   Wax '+(v.wax/1000).toFixed(1)+' km':'')
+}

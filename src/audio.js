@@ -1,3 +1,4 @@
+import {worstTyre} from './tyre-condition.js'
 import {clamp} from './geo.js'
 import {sampleAtmosphere} from './climate.js'
 import {handling,material,planCue,wallEvents} from './audio-cues.js'
@@ -97,6 +98,7 @@ export class Sound{
     if(event==='boom')rel={...rel,gain:rel.gain**.57}
     if(g?.driving){
       const car=g.vehicles[g.driving]
+      if(event==='flatBeat'&&car)rel={...rel,pan:worstTyre(car)%2?.57:-.57}
       if(event==='crash')rel={...rel,pan:rel.pan*.72,cutoff:5240,gain:Math.max(.82,rel.gain)}
       if(event==='scrape')rel={...rel,pan:clamp((car?.lateral||0)*.118,-.659,.659)}
       if(event==='suspension')rel={...rel,pan:clamp((car?.sideLoad??.5)-.5,-.4,.4)}
@@ -123,7 +125,8 @@ export class Sound{
       layer('fastener',.081,.095,1.21)
     }
     if(event==='take'&&follow?.item)layer('cloth',.071,.069)
-    if(event==='doorBreak'||event==='shatter'||event==='boom'||event==='horn'){
+    if(event==='airhorn')layer('horn',.41,.036,.813)
+    if(event==='doorBreak'||event==='shatter'||event==='boom'||event==='horn'||event==='airhorn'){
       this.field.disturb(g,t)
     }
     if(wall&&p)this.pressure(event,t,rel,follow,room,amp)

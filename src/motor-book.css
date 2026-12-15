@@ -102,3 +102,41 @@
  .adNotice .button,.adStub .button{padding:5px 8px}
  .adNotice{flex-wrap:wrap}
 }
+
+.flatLight,.winterGear{color:#ff925a;display:inline-flex;align-items:center;gap:4px;font:19px/1 var(--credit);text-transform:uppercase;white-space:nowrap}
+.winterGear{color:#b7e8ff;font-size:17px}
+#panel .bootSheet{padding-block:clamp(16px,2.9vh,34px)}
+.bootSheet header{margin-bottom:11px}
+.bootSheet .vehicleService{margin-bottom:10px;gap:5px}
+.bootSheet .vehicleService .button{font-size:16px;padding:6px 10px}
+.bootSheet .vehicleService+.columns .list{max-height:clamp(112px,calc(91vh - 418px),380px)}
+.bootSheet .item{padding-block:6px}
+.bootSheet .list .painted{width:30px;height:30px}
+.bootSheet .actions{margin-top:14px}
+.tyreReport{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;color:#ffd696;font-size:16px;border-left:3px solid #e96a2e;padding:6px 10px;background:#87311c61;margin-bottom:8px}
+.tyreReport span:nth-child(2){color:#fff1d7;flex:auto}
+.motorParts{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.motorParts button{padding:5px 8px;font:16px/1 var(--credit);text-transform:uppercase;letter-spacing:.025em;display:flex;flex:1;align-items:center;justify-content:center;gap:6px;color:#ffe9b8;background:#20404a;border:1px solid #c09e645c;min-width:min-content}
+.motorParts .mounted{background:#653120;border-color:#a96035}
+.motorParts button:hover{background:#82522b;color:#fff}
+.motorParts small{display:block;color:#ffbe68;letter-spacing:.05em;margin-top:2px;font-size:13px}
+.motorParts i.painted{width:34px;height:34px;flex:none}
+#wheelLoad:not(:empty){position:absolute;bottom:calc(4vh + 100px);left:2.8vw;padding:9px 12px 10px;width:244px;color:#fff2ce;font:var(--mono);line-height:1.1;background:linear-gradient(102deg,#071d25e8,#071924ac);border-left:3px solid #ffb049;text-shadow:1px 1px 1px #080e10;letter-spacing:.03em;text-transform:uppercase}
+#wheelLoad header,#wheelLoad footer{display:flex;justify-content:space-between;align-items:baseline}
+#wheelLoad header{font:21px/1 var(--credit);letter-spacing:.05em;color:#ffca74}
+#wheelLoad header small{font:var(--mono);letter-spacing:.01em;color:#e4ded1}
+#wheelLoad footer{padding-top:6px;border-top:1px solid #b6b18870}
+#wheelLoad article{display:grid;grid-template-columns:1fr 1fr;gap:8px 80px;position:relative;margin:9px 0}
+#wheelLoad svg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+.patchReadout{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:1px}
+.patchReadout strong{color:#f8c584;font:16px/1 var(--credit)}
+.patchReadout i{width:100%;height:4px;background:#e5f6ff38;margin:1px 0 2px}
+.patchReadout em{height:100%;background:#abe5d9;display:block}
+.patchReadout small{color:#b9d6dc;font-size:11px}
+#wheelLoad .soft,#wheelLoad .soft strong{color:#ff915a}
+#wheelLoad .soft em{background:#f76b3a}
+@media(max-width:780px),(max-height:500px){
+ #wheelLoad:not(:empty){bottom:23%;transform:scale(.79);transform-origin:left bottom}
+ .motorParts button{flex:auto}
+ .dash .flatLight,.dash .winterGear{font-size:14px}
+}

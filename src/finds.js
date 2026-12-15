@@ -1,3 +1,4 @@
+import {salvageWheel,studyHandbook} from './motor-service.js'
 import {recording,deckCommand} from './recordings.js'
 import {hash,random,dist2,pad2} from './geo.js'
 import {lookThrough} from './optics.js'
@@ -151,6 +152,9 @@ function unpack(g,id,put){
   return true
 }
 export function useFind(g,id){
+  if(id==='jack')return salvageWheel(g)
+  if(id==='handbook')return studyHandbook(g)
+  if(items[id].vehiclePart)return g.serviceVehicle(id)
   if(recording(id))return deckCommand(g,id)
   if(isPaper(id)){
     g.onPanel('journal',{group:'Finds',paper:id})

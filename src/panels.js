@@ -1,4 +1,5 @@
 import {cars} from './car-models.js'
+import {gearStrip,wreckStrip,conditionTag} from './motor-dash.js'
 import {motorPanel} from './motor-panel.js'
 import {deckPanel,shelf} from './tapes-panel.js'
 import {directoryPanel} from './directory-panel.js'
@@ -38,7 +39,7 @@ const guideEntries=[
  ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Field glasses if carried','Shift B'],['Zoom / mark / lower','Scroll / E / X'],['Sprint','Shift'],['Crouch','C'],['Jump, vault or climb a vehicle','Space'],['Interact / enter car','E'],
  ['Attack','Click / T'],['Chain strikes','Tap or hold T'],['Shove','Shift + click / Middle'],['Guard / focus','Right mouse / Y'],['Dodge while guarding','Direction + Space'],['Dodge','Double-tap direction'],['Hands / last item','X'],['Courier / Warden / Grouse','6 / 7 / 8'],['Kestrel / Falcon','9 / 0'],['Comet / Sword','− / ='],['Throw grenade','G'],['Change shoulder','V'],['Torch / headlights','F'],['Call out / horn','Q'],['Vehicle boot','O'],
  ['First person on / off','Tap right mouse / Y'],['Shoulder aim','Hold right mouse / Y'],['Reload','R'],['Use lure','4 / Shift G'],['Bandage','Shift + R / 3'],['Quick use','1 – 5'],['Vicinity and inventory','Tab / I'],['Craft / build','B'],['Journal','J'],
- ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Noclip / land','U'],['Fly up / down','Space / C'],['Fly fast / slow','Shift / Z'],['Flight speed','Scroll or + / −'],['Level flight','R'],['Return to takeoff','Home'],['Copy flight link','V'],['Toggle HUD','H'],['Show FPS','P'],['Accelerate / steer','W / A D in car'],['Brake then reverse','S in car'],['Handbrake / slide','Space in car'],['Creep','Hold Z in car'],['Driver / chase view','V in car'],['Motor book','Shift + V'],['Hazard lights','G in car'],['High beams','Shift + F in car'],['Indicators',', / . in car'],['Look back','Hold C in car'],['Manual / auto','X in car'],['Shift down / up','[ ] or scroll in manual'],['Hitch / unhitch','T at rest'],['Workshop','T at a pump'],['Hitch at pump','Shift + T']
+ ['Inspect location','L'],['Local map','M'],['World atlas','N'],['Pause / back','Esc'],['Photo mode','K'],['Noclip / land','U'],['Fly up / down','Space / C'],['Fly fast / slow','Shift / Z'],['Flight speed','Scroll or + / −'],['Level flight','R'],['Return to takeoff','Home'],['Copy flight link','V'],['Toggle HUD','H'],['Show FPS','P'],['Accelerate / steer','W / A D in car'],['Brake then reverse','S in car'],['Handbrake / slide','Space in car'],['Creep','Hold Z in car'],['Driver / chase view','V in car'],['Motor book','Shift + V'],['Wheel loads','Shift + P in car'],['Hazard lights','G in car'],['High beams','Shift + F in car'],['Indicators',', / . in car'],['Look back','Hold C in car'],['Manual / auto','X in car'],['Shift down / up','[ ] or scroll in manual'],['Hitch / unhitch','T at rest'],['Workshop','T at a pump'],['Hitch at pump','Shift + T']
 ]
 export function settingsContent(s){
   return row('Graphics',`<select data-option="quality" aria-label="Graphics">${['Performance','Balanced','High'].map((label,i)=>`<option value="${i}" ${i===s.quality?'selected':''}>${label}</option>`).join('')}</select>`)+
@@ -117,14 +118,14 @@ export function panel(app){
       break
     }
     case 'new':
-      title='New game';tag='Choose a world';size='creation'
+      title='New game';tag=app.link?.point&&app.point===app.link.point?'Open a shared location':'Choose a world';size='creation'
       body=`<div class="createGrid">${fittingHTML(app)}<div class="worldPick"><div class="stack">${Object.entries(modes).map(([k,[name,desc,ico]])=>`<button class="choice ${app.mode===k?'selected':''}" data-do="mode:${k}">${icon(ico,25)}<div><strong>${name}</strong><small>${desc}</small></div></button>`).join('')}</div>
         ${hr}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
         <p class="note" id="spawnNote">${app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+app.point.map(n=>n.toFixed(1)).join(', ')+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>
         ${app.mode==='horde'?`<label class="testKit"><input id="siege" type="checkbox" ${app.siege?'checked':''}> Start inside at a window if available <span>Siege</span></label>`:''}
         <label class="testKit"><input id="testKit" type="checkbox" ${app.testKit?'checked':''}> Start with the full combat kit <span>Playtest</span></label>
-        ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':'Each survivor has a separate autosave under Saved games.')+'</p>':''}
+        ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':app.link&&app.point===app.link.point?'<button data-do="continue" class="unpin">Continue '+esc(app.saved.town)+'</button> &nbsp; Resume your last save.':'Each survivor has a separate autosave under Saved games.')+'</p>':''}
         ${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}</div></div>`
       break
     case 'pause':
@@ -164,10 +165,10 @@ export function panel(app){
         return `<button type="button" class="button" data-do="service:${id}" ${!enough||amount>=99.5?'disabled':''}>${icon(ico)}<span>${amount>=99.5?(id==='fuel'?'Tank full':'Good condition'):enough?label:info}</span></button>`
       }
       if(f.caravan)tag='Touring  /  '+(f.attached?'Hitched':'Parked')+'   ·   Sleeps two'
-      if(car)tag='Vehicle  /  '+Math.round(car.fuel)+'% fuel   ·   '+Math.round(car.hp)+'% condition'
+      if(car){tag=conditionTag(car);size='wide bootSheet'}
       const camp=f.caravan?'<div class="vehicleService">'+button('camp:cook','Cook on stove','fire')+
         button('camp:rest','Rest 4 h','camp')+button('camp:pin','Mark camp','map')+'</div>':''
-      body=camp+(car?`<div class="vehicleService">${action('fuel','Refuel +44%','fuel',car.fuel)}${action('service','Repair +45%','craft',car.hp)}${action('wrench','','',car.hp)}</div>`:'')+
+      body=camp+wreckStrip(g,f)+(car?gearStrip(g,car,a)+`<div class="vehicleService">${action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}</div>`:'')+
         `<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}<div class="list">${displayBag(a,'take')}</div></section>
         ${f.storage?'<section><h3>Backpack · '+g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg</h3><div class="list">'+displayBag(g.bag,'stow')+'</div></section>':''}</div>`+
         (f.storage?'<p class="note">Select an item to move one between storage and your backpack.</p>':'')+

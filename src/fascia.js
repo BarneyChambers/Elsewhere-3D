@@ -1,3 +1,4 @@
+import {mirrorMount,MirrorCharms} from './mirror-charms.js'
 import {classics} from './classics.js'
 import * as T from 'three'
 import {Batch,T as M} from './mesh.js'
@@ -85,8 +86,8 @@ export function trimGeometry(k){
     m.beam([x+.461,hip[1]+column+.289,z+side*.034],[x+.441,hip[1]+column+.323,z+side*.167],.008,black,M.solid,7)
     m.beam([x+.441,hip[1]+column+.323,z+side*.163],[x+.444,hip[1]+column+.342,z+side*.206],.015,lip,M.solid,8,.015,true)
   }
-  const forward=x+(k===2?.353:.373),y=top-(k===2?.147:k===3?.082:k===6?.127:k===7?.098:.049)
-  const pt=(a,b,r=0)=>[forward+a*.272+r,y+b,.074+a*.962]
+  const [forward,y,mirrorZ]=mirrorMount(k)
+  const pt=(a,b,r=0)=>[forward+a*.272+r,y+b,mirrorZ+a*.962]
   const face=(u,h,v,color,t)=>m.quad(pt(-u,-h,v),pt(u,-h,v),pt(u,h,v),pt(-u,h,v),color,t)
   // The van uses the rear camera. The other cars have a small stem.
   m.beam(pt(-.016,.017,.014),[k===5?x+.149:forward-.055,roof,.069],.009,black,M.solid,8)
@@ -145,6 +146,7 @@ export class Fascia{
     this.material=view.material({dials:{value:this.instrument.texture},rearGlass:{value:this.target.texture}})
     this.material.defines.CAB_DASH=1
     this.trim=[]
+    this.charms=new MirrorCharms()
   }
   // Keep the full-resolution scene on the windscreen. Looking behind
   // samples the real road and actors at a reduced rate and pixel budget.
@@ -153,6 +155,7 @@ export class Fascia{
     if(this.mesh)this.mesh.visible=false
     const mesh=this.mesh=this.trim[k]??=new T.Mesh(trimGeometry(k),this.material)
     if(!mesh.parent)view.scene.add(mesh)
+    if(v.charm||this.charms.active)this.charms.mount(mesh,v,view.settings.motion!==false)
     this.instrument.update(g,v)
     mesh.rotation.copy(carRotation(v))
     mesh.position.set(v.p[0]-view.origin[0],v.y+(v.ride||0),v.p[1]-view.origin[1])

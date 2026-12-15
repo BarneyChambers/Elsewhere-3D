@@ -1,4 +1,5 @@
 import {hasListings,advertAt,readClassifieds} from './classifieds.js'
+import {flatCount} from './tyre-condition.js'
 import {classics} from './classics.js'
 import {cars} from './car-models.js'
 import {bootRecord,carName,drivenCars,nameCar,odometer,registration} from './motor-record.js'
@@ -38,7 +39,8 @@ function personal(g,v){
   const here=g.driving===v.id
   const addr=here?[g.street,g.town]:[v.lastRoad,v.lastTown]
   const tow=linked(g,v)
-  const details=[v.trail?'Trail tyres':'Road tyres',v.rack?'Roof rack':null,coats[v.finish]?.[0],
+  const details=[v.flats?flatCount(v)+' low':'',v.trail?'Trail tyres':'Road tyres',v.chains?'Chains':'',
+    v.airhorn?'Twin horns':'',v.charm?items[v.charm]?.name:'',v.rack?'Roof rack':null,coats[v.finish]?.[0],
     v.livery?liveries[v.livery]:null,tow?camperName(tow):null].filter(Boolean).join(' · ')
   const bag=bootRecord(g,v)
   const cargo=bag&&Object.entries(bag).filter(([k,n])=>items[k]&&n>0)

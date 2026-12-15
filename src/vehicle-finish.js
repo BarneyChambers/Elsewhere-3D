@@ -12,6 +12,9 @@ export function installDamage(geo,capacity,coat=false){
     film.setUsage(DynamicDrawUsage)
     geo.setAttribute('panelDirt',film)
   }
+  const tyres=new InstancedBufferAttribute(new Uint8Array(capacity*4),4,true)
+  tyres.setUsage(DynamicDrawUsage)
+  geo.setAttribute('tyreState',tyres)
   const attr=new InstancedBufferAttribute(new Uint8Array(capacity*4),4,true)
   attr.setUsage(DynamicDrawUsage)
   geo.setAttribute('damageZones',attr)
@@ -19,6 +22,13 @@ export function installDamage(geo,capacity,coat=false){
 export function setDamage(mesh,i,v){
   const a=mesh.geometry.attributes.damageZones
   if(!a)return
+  const state=mesh.geometry.attributes.tyreState
+  // Six bits for the pressure lost per corner, two flags for finish
+  // and winter gear. Parked cars use their own pressure, never the
+  // deflection or wheel rotation of another car in the same batch.
+  const flags=(v.chains?128:0)+(v.wax>0?64:0),f=v.flats
+  for(let j=0;j<4;j++)state.array[i*4+j]=flags+(f?Math.round(f[j]*63):0)
+  if(i===0)state.needsUpdate=true
   const d=v.dents
   if(d)a.setXYZW(i,d[0],d[1],d[2],d[3])
   else a.setXYZW(i,0,0,0,0)
@@ -46,13 +56,14 @@ export function springPose(mat,v,fit){
 
 export const chassisVertex=`
 #if defined(CABIN) || defined(COACH)
- attribute vec4 damageZones;
+ attribute vec4 damageZones,tyreState;
  uniform vec4 wheelMotion,deflection,tyrePhases;
  varying float crease;
  #ifdef CABIN
  uniform vec4 axleData;
  attribute vec4 panelDirt;
  varying vec4 residue;
+ varying vec2 accessory;
  #endif
  void bendBody(inout vec3 p){
    float edge=mix(damageZones.z,damageZones.x,step(0.,p.x))*smoothstep(1.314,2.26,abs(p.x));
@@ -64,21 +75,34 @@ export const chassisVertex=`
    p.z-=sign(p.z)*flank*(.112+.043*fold);
    p.y+=edge*(.042+.058*fold)+flank*.026*fold;
  }
- void articulatedWheel(inout vec3 p,inout vec3 n,vec3 hub,float influence,bool rotateDisc){
+ float cornerField(vec4 values,vec3 hub){
+   return hub.x<0.?(hub.z<0.?values.x:values.y):(hub.z<0.?values.z:values.w);
+ }
+ void articulatedWheel(inout vec3 p,inout vec3 n,vec3 hub,float influence,bool rotateDisc,bool driven){
    vec3 delta=p-hub;
-   if(rotateDisc){
+   if(driven&&rotateDisc){
      vec2 pair=hub.x>0.?tyrePhases.zw:tyrePhases.xy;
      float a=hub.z<0.?pair.x:pair.y;
      float c=cos(a),s=sin(a);
      mat2 spin=mat2(c,-s,s,c);
      delta.xy=spin*delta.xy;n.xy=spin*n.xy;
    }
-   if(hub.x>0.){
+   if(driven&&hub.x>0.){
      float a=(hub.z<0.?wheelMotion.x:wheelMotion.y)*influence;
      mat2 steer=mat2(cos(a),sin(a),-sin(a),cos(a));
      delta.xz=steer*delta.xz;n.xz=steer*n.xz;
    }
-   float compression=hub.x<0.?(hub.z<0.?deflection.x:deflection.y):(hub.z<0.?deflection.z:deflection.w);
+   vec4 loss=mod(floor(tyreState*255.+.5),64.)/63.;
+   float puncture=cornerField(loss,hub);
+   float compression=driven?cornerField(deflection,hub):
+     -.25*hub.y*.211*sign(hub.z*hub.x)*(loss.x-loss.y-loss.z+loss.w);
+   if(puncture>0.){
+     float squash=puncture*influence;
+     float fold=smoothstep(.56,.93,-delta.y/hub.y)*squash;
+     delta.z*=1.+.22*fold;
+     delta.y=max(delta.y,-hub.y*(1.-.211*squash));
+     n.z+=sign(delta.z)*fold*.23;
+   }
    p=hub+delta+vec3(0.,compression*influence,0.);
  }
 #endif
@@ -221,7 +245,11 @@ export const chassisDeform=`
   float radial=length(position.xy-hub.xy);
   float rubber=(1.-smoothstep(axleData.z*.918,axleData.z*1.209,radial))*smoothstep(.45,.60,abs(position.z));
   rubber*=1.-smoothstep(axleData.w-.021,axleData.w+.042,abs(position.z));
-  if(vehicleInfo.y>.5&&rubber>0.)articulatedWheel(transformed,objectNormal,hub,rubber,false);
+  bool driven=vehicleInfo.y>.5;
+  float flags=floor(tyreState.x*255./64.);
+  accessory=vec2(-1.,mod(flags,2.));
+  if(flags>=2.)accessory.x=driven?mod(cornerField(tyrePhases,hub),6.2831853):0.;
+  if(rubber>0.)articulatedWheel(transformed,objectNormal,hub,rubber,false,driven);
   vec3 body=transformed;
   bendBody(body);
   transformed=mix(body,transformed,rubber);
@@ -268,6 +296,23 @@ export const enamelFinish=`
  }else if(trimID>=8.&&trimID<12.){
    float sill=smoothstep(.68,.77,abs(rest.z))*(1.-smoothstep(.534,.56,rest.y))*smoothstep(.21,.34,rest.y);
    albedo=mix(albedo,vec3(.137,.15,.152),sill*.74);
+ }
+ if(accessory.x>=-.01&&abs(rest.z)>.52&&rest.y<axleData.z*2.){
+   vec2 rim=rest.xy-vec2(rest.x<0.?axleData.x:axleData.y,axleData.z);
+   float ring=length(rim)/axleData.z;
+   if(ring>.69&&ring<1.05){
+     float angle=atan(rim.y,rim.x)+accessory.x;
+     float hook=abs(sin(angle*5.+abs(rest.z)*4.));
+     float cord=1.-smoothstep(.013,.044,abs(ring-.827));
+     float crosslink=1.-smoothstep(.085,.237,hook);
+     float iron=max(cord,crosslink)*smoothstep(.70,.77,ring)*(1.-smoothstep(.99,1.051,ring));
+     albedo=mix(albedo,vec3(.79,.768,.693)*(.82+.14*sin(angle*117.)),iron);
+     shine+=.19*iron;
+   }
+ }
+ if(accessory.y>.5&&rest.y>.44){
+   spec+=.135;
+   shine+=.19;
  }
  if(crease>.002){
    float scraped=smoothstep(.285,.72,crease+mud*.48+noise2(plane*vec2(37.,117.))*.39-.28);

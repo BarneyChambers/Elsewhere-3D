@@ -1,3 +1,5 @@
+import {clipWheel,wheels} from './tyre-condition.js'
+import {vehicleFit} from './vehicle-surface.js'
 import {cars} from './car-models.js'
 import {carPair,exchange} from './car-pair.js'
 import {indicate} from './vehicle-electrics.js'
@@ -30,10 +32,13 @@ export function impact(g,v,c,speed,sliding,attenuation){
   const side=normal(v.u),p=add(add(v.p,v.u,c.x),side,c.z)
   const loss=clamp((speed-2.15)**1.39*.472*attenuation,.16,97)
   dent(v,c.x,c.z,Math.sqrt(loss/80)*.831)
+  const puncture=clipWheel(v,vehicleFit[v.model||0],c.x,c.z,loss)
   const other=g.vehicles[c.entity]
   if(other&&other.id!==v.id){
     const local=sub(p,other.p)
-    dent(other,dot(local,other.u),dot(local,normal(other.u)),Math.sqrt(loss/84)*.681)
+    const x=dot(local,other.u),z=dot(local,normal(other.u))
+    clipWheel(other,vehicleFit[other.model||0],x,z,loss*.73)
+    dent(other,x,z,Math.sqrt(loss/84)*.681)
     other.hp=Math.max(0,other.hp-loss*.73)
   }
   const out=[c.nx*v.u[0]+c.nz*side[0],c.nx*v.u[1]+c.nz*side[1]]
@@ -48,6 +53,7 @@ export function impact(g,v,c,speed,sliding,attenuation){
   if(loss>9.8)indicate(v,2,g.time,true)
   g.damageCar(loss)
   if(v.hp<=0)g.message('Vehicle disabled · use a repair kit',4.1)
+  else if(puncture>=0)g.message(wheels[puncture]+' puncture · stop and open the boot with O',4.1)
   else if(speed>11)g.message('Crash · '+Math.ceil(v.hp)+'% condition',2)
   // The dynamic part of the suspension absorbs the hit even on level roads.
   v.heaveSpeed-=intensity*.63

@@ -1,3 +1,4 @@
+import {restoreTyres,flatCount} from './tyre-condition.js'
 import {classics} from './classics.js'
 import {vacantHitch,workshopTrailer} from './tow.js'
 import {dirtLevel} from './road-dirt.js'
@@ -75,8 +76,8 @@ export function estimate(g,visit,job,finish,livery){
     label='Wash bodywork'
     if(dirtLevel(v)<.015)error='Clean'
   }else if(job==='repair'){
-    label='Restore body & engine'
-    if(v.hp>=99.99&&!v.dents?.some(Boolean))error='Good condition'
+    label=v.flats?'Repair body & tyres':'Restore body & engine'
+    if(!flatCount(v)&&v.hp>=99.99&&!v.dents?.some(Boolean))error='Good condition'
     else if(!stock.repairs)error='No spares left'
     cost={scrap:1,parts:1}
   }else if(job==='rack'){
@@ -119,12 +120,15 @@ export function serviceBay(g,pump,job,finish,livery){
     if(job==='fill')v.fuel+=order.amount
   }
   if(job==='repair'){
-    stock.repairs--;v.hp=100;v.dents=[0,0,0,0]
+    stock.repairs--;v.hp=100;v.dents=[0,0,0,0];restoreTyres(v)
   }
   if(job==='wash'||job==='paint')delete v.dirt
   if(job==='tour'){stock.tour=true;workshopTrailer(g,v,pump.station)}
   if(job==='rack')v.rack=true
-  if(job==='tyres'){v.spareSet=true;v.trail=!v.trail}
+  if(job==='tyres'){
+    if(!v.spareSet)restoreTyres(v)
+    v.spareSet=true;v.trail=!v.trail
+  }
   if(job==='paint'){
     stock.paint=0;v.finish=finish;v.livery=livery
   }

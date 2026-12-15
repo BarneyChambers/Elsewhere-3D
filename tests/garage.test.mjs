@@ -197,3 +197,18 @@ test('visits unlock fleet paint while the original operator and contents stay at
   assert.equal(resumed.v.operator,0)
   assert.ok(resumed.g.shopVisits[6])
 })
+
+test('paid garage jobs restore tyres and toggling an existing wheel set cannot clear punctures',()=>{
+  const {v,g,a,boot}=bay()
+  boot.parts=2;boot.scrap=3;v.flats=[0,.8,0,.1]
+  assert.ok(serviceBay(g,a,'tyres'))
+  assert.ok(v.trail&&v.spareSet)
+  assert.equal(v.flats,undefined)
+  v.flats=[1,0,1,.2]
+  assert.ok(serviceBay(g,a,'tyres'))
+  assert.deepEqual(v.flats,[1,0,1,.2])
+  v.hp=100;v.dents=[]
+  assert.ok(serviceBay(g,a,'repair'))
+  assert.equal(v.flats,undefined)
+  assert.equal(g.garages.local.repairs,0)
+})

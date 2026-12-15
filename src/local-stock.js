@@ -123,6 +123,16 @@ export function addStock(f,base,seed){
   if(f.stock==='reels')stock('wire',r.int(2,4))
   if(f.stock==='lumber')stock('wood',r.int(2,4))
   if(f.stock==='skids')stock(r.pick(['parts','tape','cloth','scrap','gloves']))
+  // An independent roll leaves the original shelf and delivery draws intact.
+  const motor=f.company===0||place==='auto',car=f.kind==='car'
+  if(motor||car||place==='hardware'){
+    const roll=random(hash(f.id+'/motor',seed))
+    if(roll()<(motor?.7:car?f.vehicle?.38:.21:.23)){
+      const shelf=motor?'wax airhorn handbook chains spare jack chains spare dice':
+        car?'dice pine eightball jack spare handbook wax airhorn chains':'jack chains'
+      stock(roll.pick(asList(shelf)))
+    }
+  }
   deliveryStock(f,stock,seed)
   addRecording(f,seed,stock)
   for(const [id,n] of Object.entries(base))stock(id,n)

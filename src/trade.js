@@ -14,7 +14,7 @@ const catalogue={
   bakery:'flour bread pastry tart pie sugar eggs',butcher:'sausage steak fish skewers eggs roast',
   medical:'tablets tonic soap bandage firstbox salve wrap kit',clothes:'cargo scarf gloves jacket satchel coat boots sewing',
   salon:'perfume soap salve sewing cloth scarf',electronics:'radio cell camera cassette parts wire fuse',
-  auto:'service fuel wrench scrap wire parts gloves',hardware:'wrench tape gloves scrap matches wood wire',
+  auto:'service fuel wrench scrap wire parts gloves jack spare chains wax airhorn handbook',hardware:'wrench tape gloves scrap matches wood wire',
   office:'watch book cassette tape compass camera',books:'book camera cassette binoculars compass',
   florist:'bouquet compost seed herbs greens apple',gift:'watch camera perfume scarf bouquet chocolate',
   farm:'potato eggs milk sugar compost seed worms carrot',transit:'binoculars compass satchel watch book water',

@@ -2,6 +2,8 @@ import {add,normal,clamp,facing,dist,decay,turn,mix} from './geo.js'
 import {vehicleFit} from './vehicle-surface.js'
 import {moveCar,looseStep} from './car-impact.js'
 import {roadSamples} from './road-grip.js'
+import {swingMirror} from './pendant.js'
+import {rollFlat} from './tyre-condition.js'
 import {contactLoads,rollWheels} from './tyres.js'
 import {roadDirt} from './road-dirt.js'
 import {electrics} from './vehicle-electrics.js'
@@ -31,7 +33,7 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   v.handbrake=lock
   const damper=clamp(1-(kg-tune.kg)/4600,.85,1)
   const power=.568+.432*clamp(v.hp/64)
-  const cap=tune.max*(.737+.263*power)*damper
+  const cap=Math.min(v.chains?21.1:Infinity,tune.max*(.737+.263*power)*damper) * (v.flats?1-.45*Math.max(...v.flats):1)
   const engine=powertrain(g,v,tune,gas,brake||slow&&long>7,cap,dt)*power*tune.kg/kg
   const grounded=contactLoads(v,road)
   const front=v.frontLoad,grip=tune.grip*road.grip
@@ -132,11 +134,11 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
 function initialise(v,road,tune){
   v.v||=0;v.lateral||=0;v.spin||=0;v.steer||=0
   v.frontLoad??=tune.front
-  v.pitch??=road.pitch;v.bank??=road.bank
+  v.pitch??=road.ridePitch;v.bank??=road.rideBank
   v.pitchRate||=0;v.rollRate||=0
-  v.springY??=road.ground;v.heaveSpeed||=0;v.lastGround??=road.ground
-  if(Math.abs(v.springY-road.ground)>6.2){
-    v.lastGround=v.springY=road.ground
+  v.springY??=road.rideGround;v.heaveSpeed||=0;v.lastGround??=road.rideGround
+  if(Math.abs(v.springY-road.rideGround)>6.2){
+    v.lastGround=v.springY=road.rideGround
     v.heaveSpeed=0;v.airborne=false
   }
   v.flex||=[0,0,0,0]
@@ -144,9 +146,9 @@ function initialise(v,road,tune){
 
 function suspensionStep(g,v,tune,fit,road,kg,cargo,dt){
   const shift=clamp((kg-tune.kg)/700),frequency=tune.spring*(1-shift*.19)
-  const offset=road.ground-v.springY-.039*shift
-  const vy=clamp((road.ground-v.lastGround)/dt,-26,26)
-  v.lastGround=road.ground
+  const offset=road.rideGround-v.springY-.039*shift
+  const vy=clamp((road.rideGround-v.lastGround)/dt,-26,26)
+  v.lastGround=road.rideGround
   const spring=frequency*frequency,damping=1.27*frequency
   const relaxed=offset<-.191
   const kick=vy-v.heaveSpeed
@@ -162,17 +164,17 @@ function suspensionStep(g,v,tune,fit,road,kg,cargo,dt){
   const force=relaxed?-13.94:clamp(offset*spring+damping*kick,-15.5,83)
   v.heaveSpeed=clamp(v.heaveSpeed+force*dt,-35,24)
   v.springY+=v.heaveSpeed*dt
-  if(v.springY<road.ground-.153){
-    v.springY=road.ground-.153;v.heaveSpeed=Math.max(v.heaveSpeed,vy*.76)
+  if(v.springY<road.rideGround-.153){
+    v.springY=road.rideGround-.153;v.heaveSpeed=Math.max(v.heaveSpeed,vy*.76)
   }
-  const targetPitch=relaxed?v.pitch-.023:road.pitch+clamp(v.accel*.00848*tune.cg+(.06*cargo/kg),-.094,.081)
-  const targetRoll=relaxed?v.bank:road.bank-clamp(v.corner*.0131*(tune.cg+(v.rack?.044:0)),-.162,.162)
+  const targetPitch=relaxed?v.pitch-.023:road.ridePitch+clamp(v.accel*.00848*tune.cg+(.06*cargo/kg),-.094,.081)
+  const targetRoll=relaxed?v.bank:road.rideBank-clamp(v.corner*.0131*(tune.cg+(v.rack?.044:0)),-.162,.162)
   v.pitchRate+=((targetPitch-v.pitch)*spring-damping*v.pitchRate)*dt
   v.rollRate+=((targetRoll-v.bank)*spring*.94-damping*v.rollRate)*dt
   v.pitch=clamp(v.pitch+v.pitchRate*dt,-.69,.69)
   v.bank=clamp(v.bank+v.rollRate*dt,-.51,.51)
   v.ride=v.springY-v.y
-  v.heave=clamp(v.springY-road.ground,-.153,.78)
+  v.heave=clamp(v.springY-road.rideGround,-.153,.78)
   for(let i=0;i<4;i++){
     const x=fit.axle[i>>1],z=(fit.z-.11)*(i%2?1:-1)
     const delta=road.height[i]-.013-v.springY-x*Math.sin(v.pitch)+z*Math.sin(v.bank)*Math.cos(v.pitch)
@@ -196,11 +198,13 @@ export function driveStep(g,input,dt){
   const n=Math.max(1,Math.ceil(dt*120)),step=dt/n
   for(let i=0;i<n;i++){
     const travel=planar(g,v,tune,road,rollingMass,cargo,controls,step,tow)
+    if(v.flats)rollFlat(g,v,travel,step,fit)
     roadDirt(g,v,road,travel,step)
     metres+=travel
     if(g.rolling.size){g.space.reposition(v);looseStep(g,step)}
     road=roadSamples(g,v,fit)
     suspensionStep(g,v,tune,fit,road,kg,cargo,step)
+    if(v.charm)swingMirror(v,step)
   }
   contactLoads(v,road)
   electrics(g,v,dt)

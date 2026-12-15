@@ -1,3 +1,4 @@
+import {salvageWheel,toggleTelemetry} from './motor-service.js'
 import {motorAction} from './motor-panel.js'
 import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
@@ -104,7 +105,7 @@ class App{
     this.playing=false;this.release()
     this.atlas.hide();this.world?.close();this.world=null;this.view?.reset()
     this.game=null;this.loading=false;this.panelId='';this.point=null
-    $('home').hidden=false;$('panel').hidden=$('hud').hidden=$('loading').hidden=true
+    $('home').inert=false;$('home').hidden=false;$('panel').hidden=$('hud').hidden=$('loading').hidden=true
     mainMenu(this.saved,this.settings);update('messages','')
     document.title='Elsewhere 3D'
   }
@@ -355,6 +356,7 @@ class App{
   }
   show(id,data){
     if(this.loading||this.game?.dead&&id!=='death'&&id!=='error')return
+    $('home').inert=true
     this.audio.panel(id)
     if(this.game){
       releaseFocus(this.game);this.game.glasses=0
@@ -394,7 +396,7 @@ class App{
     if(this.parentPanel==='map'&&this.game){this.show('map',this.map?.source);return}
     if(this.parentPanel==='pause'&&this.game&&this.panelId!=='new'){this.show('pause');return}
     if(this.game&&!this.game.dead){this.resume();return}
-    this.panelId='';$('panel').hidden=true;mainMenu(this.saved,this.settings)
+    this.panelId='';$('home').inert=false;$('panel').hidden=true;mainMenu(this.saved,this.settings)
   }
   resume(lock=true){
     if(!this.game)return
@@ -532,6 +534,8 @@ class App{
         g.marker=g.caravans[spot.id].p.slice();g.route=null
         this.show('map')
       }
+    }else if(cmd==='salvageWheel'&&this.panelId==='loot'){
+      if(salvageWheel(g,this.data.id)){this.save();panel(this)}
     }else if(cmd==='service'){
       if(this.data?.vehicle&&g.serviceVehicle(k,this.data)){this.save();panel(this)}
     }else if(cmd==='take'||cmd==='stow'||cmd==='all'){
@@ -824,6 +828,7 @@ class App{
       if(/^Digit[1-4]$/.test(key)){g.use(hotkeys[+key.slice(-1)-1]);g.quickUntil=g.time+2.5}
       if(key==='KeyL')this.cmd('inspect').catch(e=>this.error(e))
       if(key==='KeyH')$('hud').hidden=!$('hud').hidden
+      if(key==='KeyP'&&e.shiftKey&&g.driving){toggleTelemetry(g);return}
       if(key==='KeyP'){this.settings.fps=!this.settings.fps;write(optionKey,this.settings)}
       if(key==='Space')this.input.jump=true
       const id=({Tab:'pack',KeyI:'pack',KeyB:'craft',KeyM:'map',KeyN:'atlas',KeyJ:'journal'})[key]

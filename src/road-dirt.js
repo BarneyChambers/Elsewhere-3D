@@ -6,12 +6,14 @@ import {clamp} from './geo.js'
 const deposit={asphalt:0,mud:.043,sand:.009,gravel:.0062,grass:.0034,snow:0}
 export const dirtLevel=v=>v?.dirt?Math.max(...v.dirt):0
 export function roadDirt(g,v,road,metres,dt){
+  const sealed=v.wax>0
+  if(sealed)v.wax=Math.max(0,v.wax-metres)
   if(!v.dirt&&(!metres||v.airborne||road.patch.every(s=>s.name==='asphalt')))return
   const dirt=v.dirt??=[0,0,0,0]
   const rinse=clamp((g.rain||0)-(g.snow||0))
   const melt=clamp(((g.degrees??8)-1)/13)
   const kick=.36+clamp(Math.abs(v.v)/15)*.64+v.slip*.61
-  const scuff=v.airborne?0:metres*kick
+  const scuff=v.airborne?0:metres*kick*(sealed?.112:1)
   for(let side=0;side<2;side++){
     const back=road.patch[side].name,front=road.patch[side+2].name
     const w=v.supported
