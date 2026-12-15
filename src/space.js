@@ -108,13 +108,20 @@ export class Space{
     }
   }
   index(d,solids){
+    // A blocker may extend outside its owning sector. Keep conservative
+    // bounds while visiting it here so navigation can skip distant walls.
+    const bounds=d.wallBounds??=[Infinity,Infinity,-Infinity,-Infinity]
     for(const s of solids){
       s.owner=d.key
       if(s.door)s.step=d.doors.find(f=>f.id===s.door)
       const m=s.step?1.72:s.r+.1
       this.endPad=Math.max(this.endPad,s.r*Math.SQRT2-m+.00001)
-      for(let x=Math.floor((Math.min(s.a[0],s.b[0])-m)/cellSize);x<=Math.floor((Math.max(s.a[0],s.b[0])+m)/cellSize);x++)
-      for(let z=Math.floor((Math.min(s.a[1],s.b[1])-m)/cellSize);z<=Math.floor((Math.max(s.a[1],s.b[1])+m)/cellSize);z++){
+      const x0=Math.min(s.a[0],s.b[0]),x1=Math.max(s.a[0],s.b[0])
+      const z0=Math.min(s.a[1],s.b[1]),z1=Math.max(s.a[1],s.b[1])
+      bounds[0]=Math.min(bounds[0],x0-s.r);bounds[1]=Math.min(bounds[1],z0-s.r)
+      bounds[2]=Math.max(bounds[2],x1+s.r);bounds[3]=Math.max(bounds[3],z1+s.r)
+      for(let x=Math.floor((x0-m)/cellSize);x<=Math.floor((x1+m)/cellSize);x++)
+      for(let z=Math.floor((z0-m)/cellSize);z<=Math.floor((z1+m)/cellSize);z++){
         const k=key(x,z)
         d.cells.add(k)
         let cell=this.cells.get(k)
