@@ -19,7 +19,20 @@ Select **Postcards** at the title screen. Choose a picture, then select **Start 
 | **The spare** has a low front tyre and a replacement in the boot. | **Prince Road** has a market counter and goods to sell. |
 | **Briar Pass** starts with a van sliding into a guardrail. | **Lunch break** starts at a working canteen hob with ingredients. |
 
-A link such as `?postcard=gt` or `?postcard=market&survival` opens the corresponding picture. You can still change the selection before playing. Postcards use the same seeded geography and streamed tiles as any other survivor. The starting positions, vehicles and items are curated.
+![Twelve city stops in ten regions of Salt-1XQQGTC](docs/screens/city-walks.jpg)
+
+The two city albums start on foot with a camera. Each photograph comes from the playable world. Press **U** in Exploration to fly above a street and **K** for Photo mode.
+
+| City walks | Side streets |
+| --- | --- |
+| **Neon rain** · `lanterns` · wet shopfronts in Gaowan | **Timber row** · `gables` · the painted houses of Säveköping |
+| **Blue hour** · `bluehour` · snowy apartments in Malinka | **Copper Kettle** · `bricklane` · a café on Grove Road |
+| **Glass towers** · `highline` · stepped offices in Muruj al-Raml | **The red tower** · `dial` · a school clock that keeps game time |
+| **Cut stone** · `arcades` · iron balconies in Louvault | **Morning bread** · `greenway` · a bakery in Banyu Tinggi |
+| **Market square** · `centre` · stalls and a fountain in Govind Vihar | **Winter sun** · `winds` · shaded screens in Burj al-Raml |
+| **Blue tiles** · `porcelain` · patterned paving in Canto do Campo | **Tea lane** · `spice` · the café district of Govind Vihar |
+
+A link such as `?postcard=centre`, `?postcard=gt` or `?postcard=market&survival` opens the corresponding picture. You can still change the selection before playing. Postcards use the same seeded geography and streamed tiles as any other survivor. The starting positions, vehicles and items are curated.
 
 ## Production review
 
@@ -40,6 +53,8 @@ pnpm start
 Open [localhost:4173](http://localhost:4173/). The build also writes a self-contained `dist/Elsewhere 3D.html`. For reliable local saves, play on the same browser and origin each time. A different hostname, port or local file may have separate storage.
 
 If you already cloned the repository, run `git submodule update --init --recursive` to fetch the pinned world generator. `pnpm dev` watches the game source. Refresh the page after a rebuild. `pnpm lint` and `pnpm test` check the code and simulations.
+
+Run `pnpm atlas:check` to compare the local generator with the committed pin, the staged revision and its save identity. Add `--remote` to compare the default Elsewhere branch as well. Both checks are read-only. See [shared world data](docs/Geography.md#shared-world-data) before changing the pin.
 
 ## First expedition
 

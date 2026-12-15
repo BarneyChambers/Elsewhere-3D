@@ -7,6 +7,7 @@ import {postcards,collections,tripState,galleryHTML} from '../src/postcards.js'
 import {summary,runId} from '../src/saves.js'
 import {Game,gameFormat} from '../src/game.js'
 import {worstTyre} from '../src/tyre-condition.js'
+import {districts,pavingTypes} from '../src/regions.js'
 import {Land} from '../src/tiles.js'
 import {dist,tile} from '../src/geo.js'
 import {advance} from './fixture.mjs'
@@ -41,6 +42,37 @@ test('postcards have a matching photograph, caption and independent starting equ
   const spare=files.scout.start
   assert.equal(worstTyre(spare.vehicles[spare.driving]),2)
   assert.equal(spare.cache['boot/'+spare.driving].spare,1)
+})
+
+test('the twelve city walks cover every city style and start on dry, accessible ground',()=>{
+  const locations={
+    lanterns:'lantern',bluehour:'panel',highline:'glass',arcades:'stone',centre:'gallery',porcelain:'tile',
+    gables:'timber',bricklane:'brick',dial:'tile',greenway:'veranda',winds:'court',spice:'gallery'
+  }
+  const stops=postcards.filter(card=>card.shelf>=2)
+  assert.equal(stops.length,12)
+  const families=new Set(),lands=new Map()
+  for(const {id} of stops){
+    const s=tripState(files,id,false,7)
+    if(!lands.has(s.seed))lands.set(s.seed,new Land(new World(s.seed)))
+    const land=lands.get(s.seed),[x,y]=s.p.map(tile)
+    const g=new Game(s,{mode:s.mode,nonce:s.nonce,saved:s})
+    const t=land.generate(x,y,0)
+    assert.equal(t.paving,pavingTypes[locations[id]],id+' paving')
+    families.add(locations[id])
+    g.integrate(t)
+    g.readyAtSpawn(true)
+    assert.ok(dist(g.p,s.p)<.01&&Math.abs(g.y-g.space.ground(s.p))<.08,id+' spawn')
+    assert.deepEqual(g.space.safeSpot(g.p,.4,true,2),g.p,id+' clearance')
+    assert.equal(g.bag.camera,1)
+    if(id==='centre'){
+      assert.equal(g.bag.empty,1)
+      assert.equal(g.bag.coins,16)
+    }
+    if(id==='bluehour')assert.ok(g.packSnow>.6)
+    if(id==='porcelain')assert.ok(t.labels.length>160,'Canto do Campo should retain the last shop signs')
+  }
+  assert.deepEqual([...families].sort(),Object.keys(districts).sort())
 })
 
 test('Briar Pass still rolls on its actual guardrail, then saves in the new slot',async()=>{

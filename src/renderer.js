@@ -145,7 +145,8 @@ export class View {
       mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),
       wakes:U(Array.from({length:9},()=>new V4())),
       tyres:U(Array.from({length:8},()=>new V4())),
-      soles:U(Array.from({length:12},()=>new V4(0,0,0,0))),pools:U(Array.from({length:6},()=>new V4(0,0,0,0)))
+      soles:U(Array.from({length:12},()=>new V4(0,0,0,0))),pools:U(Array.from({length:6},()=>new V4(0,0,0,0))),
+      paintLight:U(Array.from({length:6},()=>new V4(1.4,.79,.32,0)))
     }
     this.sky=new THREE.Mesh(new THREE.SphereGeometry(410,32,18),new THREE.ShaderMaterial({
       vertexShader:GLSL.skyVertex,fragmentShader:GLSL.skyFragment,uniforms:this.uniforms,side:THREE.BackSide,depthWrite:false
@@ -321,7 +322,7 @@ export class View {
     const texture=new THREE.DataTexture(d.mask,size,size,THREE.RGBAFormat)
     texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter
     texture.generateMipmaps=false;texture.flipY=false;texture.needsUpdate=true
-    const floor=new THREE.Mesh(ground(d),this.material({splat:U(texture)},true))
+    const floor=new THREE.Mesh(ground(d),this.material({splat:U(texture),pavement:U(d.paving||0)},true))
     // Terrain never draws into its own reflected texture.
     floor.renderOrder=-2
     const doors=d.doors.map(f=>{
@@ -558,7 +559,10 @@ export class View {
     lights.sort((a,b)=>dist2(p,a.p)-dist2(p,b.p))
     for(let i=0;i<6;i++){
       const l=lights[i],v=u.pools.value[i]
-      if(l)v.set(l.p[0]-origin[0],l.y,l.p[1]-origin[1],l.kind==='room'?.21:l.kind==='strip'?.315:l.kind==='fire'?(.91-.653*u.day.value)*(.96+.105*Math.sin(g.time*16)):l.kind==='beacon'?.65:1.22-u.day.value)
+      const tint=u.paintLight.value[i],colour=l?.ink
+      if(colour)tint.set((colour>>16)/160,((colour>>8)&255)/160,(colour&255)/160,2.35-u.day.value*1.98)
+      else tint.set(1.4,.79,.32,0)
+      if(l)v.set(l.p[0]-origin[0],l.y,l.p[1]-origin[1],l.kind==='room'?.21:l.kind==='strip'?.315:l.kind==='fire'?(.91-.653*u.day.value)*(.96+.105*Math.sin(g.time*16)):l.kind==='beacon'?.65:l.kind==='neon'?.542-u.day.value*.49:1.22-u.day.value)
       else v.w=0
     }
   }

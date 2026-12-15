@@ -1,3 +1,4 @@
+import {signWidth,signHeight} from './label-atlas.js'
 import * as THREE from 'three'
 import {random,noise,TAU,clamp} from './geo.js'
 
@@ -108,7 +109,7 @@ function grime(c,r){
     c.beginPath();c.ellipse(256+Math.cos(angle)*rad,256+Math.sin(angle)*rad,s,s*r(.3,1.45),angle,0,TAU);c.fill()
   }
 }
-const layers=['brick','tarmac','concrete','paving','gravel','metal','wood','roof','bark','cloth','grass','road','slab','plaster','branch','windows',weedPatch,ivy,litter,notice,knit,plaid,door,'windows',grime,'poster','clay','siding','tar','crowns','murals']
+const layers=['brick','tarmac','concrete','paving','gravel','metal','wood','roof','bark','cloth','grass','road','slab','plaster','branch','windows',weedPatch,ivy,litter,notice,knit,plaid,door,'windows',grime,'poster','clay','siding','tar','crowns','murals','coastal']
 export async function loadTextures(){
   const size=768,bytes=size*size*4,r=random(16476)
   const data=new Uint8Array(bytes*layers.length)
@@ -157,16 +158,49 @@ export function noiseTexture(){
 // only a few signs), rasterise with the aspect ratio of the actual board.
 export function makeLabels(labels){
   const c=document.createElement('canvas')
-  c.width=1536;c.height=48*Math.ceil(labels.length/4)
+  c.width=signWidth;c.height=signHeight+Math.max(...labels.map(l=>l.y))
   const ctx=c.getContext('2d')
   for(let j=0;j<labels.length;j++){
-    const {text,c:color,aspect,style}=labels[j],x=j%4*384,y=(j>>2)*48
+    const {text,c:color,aspect,style,x,y,span:pixels}=labels[j]
     const width=48*aspect,r=random(3871+j*95)
     ctx.save()
-    ctx.translate(x,y);ctx.scale(384/width,1)
+    ctx.translate(x,y);ctx.scale(pixels/width,1)
     ctx.beginPath();ctx.rect(0,0,width,48);ctx.clip()
     ctx.fillStyle='#'+color.toString(16).padStart(6,'0')
     ctx.fillRect(0,0,width,48)
+    if(style&&typeof style==='object'){
+      const accent='#'+style.ink.toString(16).padStart(6,'0')
+      ctx.strokeStyle=accent
+      ctx.lineWidth=1.33
+      ctx.strokeRect(3,2,width-6,44)
+      ctx.textBaseline='middle';ctx.textAlign='center'
+      ctx.fillStyle=style.glow?'#fff5dc':accent
+      ctx.direction=style.rtl?'rtl':'ltr'
+      if(style.glow){ctx.shadowColor=accent;ctx.shadowBlur=4}
+      if(style.local){
+        ctx.font='bold 26px "Nirmala UI","Yu Gothic","Microsoft YaHei",Arial,sans-serif'
+        ctx.fillStyle='#fff0cf'
+        ctx.fillText(style.local,width*.5,17.5,width-22)
+        ctx.direction='ltr'
+        ctx.shadowBlur=0
+        ctx.font='bold 12px Arial,sans-serif'
+        ctx.fillStyle=accent
+        ctx.fillText(text.toUpperCase(),width*.5,37,width-32)
+      }else if(style.vertical){
+        const glyphs=Array.from(text),step=(width-12)/glyphs.length
+        ctx.font='bold '+Math.min(36,step*.882)+'px "Yu Gothic","Microsoft YaHei",sans-serif'
+        for(let i=0;i<glyphs.length;i++){
+          ctx.save();ctx.translate(6+step*(i+.5),24);ctx.rotate(-Math.PI*.5)
+          ctx.fillText(glyphs[i],0,1.5,36)
+          ctx.restore()
+        }
+      }else{
+        ctx.font='bold 31px "Nirmala UI","Microsoft YaHei",Arial,sans-serif'
+        ctx.fillText(text,width*.5,25,width-21)
+      }
+      ctx.restore()
+      continue
+    }
     const accent=style===1||style===3?'#ffcb65':'#fff0c9'
     const face=style===1?'27px Slab, Georgia, serif':style===3?'italic bold 33px Georgia, serif':style===4?'43px Bill, Impact, sans-serif':style===2?'38px Bill, Impact, sans-serif':'bold 30px Arial, sans-serif'
     const title=style===3||style===1?text:text.toUpperCase()

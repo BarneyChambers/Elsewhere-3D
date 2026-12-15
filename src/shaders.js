@@ -1,8 +1,10 @@
 import {deformFace,facialDetail,jacketMask} from './expression.js'
+import {signWidth} from './label-atlas.js'
 import {signalGlass} from './signals.js'
 import {grimeFinish} from './road-dirt.js'
 import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish,tradePaint} from './vehicle-finish.js'
 import {dashFragment} from './fascia.js'
+import {cityFinish,reliefCuts,shopReflections,localPavers} from './city-finish.js'
 import {frostField} from './frost.js'
 import {atmosphere,dome} from './sky.js'
 // Everything up to the display pass is in a shared, art-directed colour space.
@@ -15,7 +17,7 @@ uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
 uniform vec2 shift;
 uniform int loadedSectors;
 uniform float detailFade;
-uniform vec4 pools[6];
+uniform vec4 pools[6],paintLight[6];
 uniform vec4 soles[12];
 uniform vec4 tyres[8],wakes[9];
 uniform vec4 beams,blastLight,rearLamps;
@@ -105,8 +107,8 @@ void main(){
     vec3 right=normalize(vec3(toward.z+.00001,0.,-toward.x));
     vec3 up=cross(toward,right);
     worldPos=center+(right*(uv.x-.5)+up*(uv.y-.5))*height*1.25;
-    if(kind>=16)uv.x=1.-uv.x;
-    treeUV=vec4(uv,float((kind>>2)&3),asin(clamp(toward.y,0.,1.))*1.9098593);
+    if((kind&16)!=0)uv.x=1.-uv.x;
+    treeUV=vec4(uv,float(((kind>>2)&3)+((kind>>3)&4)),asin(clamp(toward.y,0.,1.))*1.9098593);
     coverage=vec2(0.,2.);
   }
   gl_Position=projectionMatrix*viewMatrix*vec4(worldPos,1.);
@@ -131,7 +133,8 @@ void main(){
  vec3 ray=v/max(.001,d);
  vec3 n=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
  bool canopy=coverage.y>1.5&&coverage.y<2.5;
- bool roof=coverage.y>2.5;
+ bool roof=coverage.y>2.5&&coverage.y<3.5;
+ vec3 mirror=vec3(0.);
  bool built=coverage.y>.5&&!canopy;
  if(detailFade>.0){
    // A coarse triangle can straddle the eye after a large foundation
@@ -149,9 +152,10 @@ void main(){
    // Blend neighbouring elevation bakes rather than turning a flat
    // side-on silhouette edge-on in a flyover. Read coverage separately.
    float row=min(2.,floor(treeUV.w));
-   vec2 uv=(treeUV.xy+vec2(treeUV.z,row))*.25;
-   vec4 a=texture(book,vec3(uv,29.));
-   vec4 b=texture(book,vec3(uv+vec2(0.,.25),29.));
+   float layer=treeUV.z>3.5?31.:29.;
+   vec2 uv=(treeUV.xy+vec2(mod(floor(treeUV.z+.5),4.),row))*.25;
+   vec4 a=texture(book,vec3(uv,layer));
+   vec4 b=texture(book,vec3(uv+vec2(0.,.25),layer));
    vec4 crown=mix(a,b,smoothstep(.06,.94,treeUV.w-row));
    if(crown.a<.31)discard;
    vec3 leaf=crown.rgb/max(.32,crown.a);
@@ -167,10 +171,38 @@ void main(){
  }else if(built){
    if(abs(n.y)>.66)base*=vec3(.61,.547,.435);
    else{
-     float row=fract(worldPos.y*.338);
-     float column=fract(dot(p,vec2(n.z,-n.x))*.32);
-     float openings=smoothstep(.1,.2,row)*(1.-smoothstep(.65,.77,row))*smoothstep(.12,.25,column)*(1.-smoothstep(.62,.73,column));
-     base*=1.-openings*.56;
+     // Keep the skyline legible as individual buildings while the detailed
+     // meshes stream. The material channel comes from the same city plan.
+     bool office=coverage.y>3.5&&coverage.y<4.5;
+     bool concrete=coverage.y>4.5&&coverage.y<5.5;
+     bool signs=coverage.y>5.5;
+     float along=dot(p,vec2(n.z,-n.x));
+     vec2 bay=vec2(along*(office?.61:.333),worldPos.y*.322);
+     float seed=hash2(floor(bay));
+     vec2 grid=abs(fract(bay)-.5);
+     float detail=1.-smoothstep(490.,1040.,range);
+     if(office){
+       vec3 ref=reflect(ray,n);
+       float sky=smoothstep(-.34,.04,ref.y+.065*noise2(ref.xz*14.));
+       vec3 face=mix(vec3(.124,.152,.176),skyBase(ref),sky);
+       float belt=smoothstep(.354,.445,grid.y);
+       float frame=max(belt,.7*smoothstep(.399,.496,grid.x))*detail;
+       mirror=face*(.536+.776*base)*(.735+.18*seed)*(.71-.58*frame);
+       base=mix(base,vec3(.080,.116,.152),frame)*.41;
+       brightness*=.57;
+     }else{
+       float band=(concrete?.393:.319);
+       float openings=(1.-smoothstep(.239,band,grid.y))*(1.-smoothstep(.193,band,grid.x));
+       float scatter=concrete?.144:signs?.073:.034;
+       mirror+=vec3(1.,.566,.248)*(.32+.67*seed)*openings*step(1.-scatter,seed)*(1.-smoothstep(.1,.71,day));
+       base*=1.-openings*(.497+.142*seed);
+       if(concrete)base*=1.-detail*.316*smoothstep(.403,.483,grid.y);
+       if(signs){
+         float run=hash2(floor(vec2(along*.18,dot(p,n.xz)*.26)));
+         vec3 colour=run>.671?vec3(1.,.115,.371):vec3(.049,.701,1.);
+         mirror+=colour*step(.59,run)*(1.-smoothstep(.035,.107,grid.x))*sat(1.-day)*.67*detail;
+       }
+     }
    }
  }else{
    float high=smoothstep(2640.,3460.,worldPos.y);
@@ -198,7 +230,7 @@ void main(){
    if(water>.0)base=mix(base,vec3(.105,.268,.294)*(.82+.28*field),water);
  }
  float sunlit=brightness*cloudShadow(worldPos)*directSun;
- vec3 col=base*(vec3(.17,.261,.34)+day*vec3(.401,.409,.4)+sunlit*tintSun*.79+vec3(.19,.36,.53)*flash);
+ vec3 col=mirror+base*(vec3(.17,.261,.34)+day*vec3(.401,.409,.4)+sunlit*tintSun*.79+vec3(.19,.36,.53)*flash);
  if(water>.32&&!built&&!canopy){
    vec3 rd=reflect(ray,vec3(0.,1.,0.));
    float glitter=pow(sat(dot(rd,sun)),97.);
@@ -419,8 +451,8 @@ void main(){
    vc*=instanceColor;
  #endif
  vn=mat3(modelMatrix)*objectNormal;
- if(matID==14||matID==16){
-   float h=st.y*(matID==14?.089:.041);
+ if(matID==14||matID==16||matID==91){
+   float h=st.y*(matID==14?.089:matID==91?.128:.041);
    float sway=sin(p.x*.45+p.z*.38+time*1.64)+.63*sin(p.y*2.7+time*2.31);
    p.xz+=h*(vec2(sway,.65*cos(time*1.35+p.z*.59))+windVelocity*(.106+.045*sway));
  }
@@ -429,6 +461,7 @@ void main(){
 }
 `
 const ironwork=`
+${reliefCuts}
 // The depth pass uses the same cutouts as the painted side. st.x runs
 // away from the corner for the staggered stonework on both ends.
 bool trimGap(int id,vec2 uv){
@@ -461,6 +494,8 @@ void main(){
  if(cutaway>.5)discard;
  if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44)discard;
  if((matID==14||matID==16||matID==17)&&texture(book,vec3(st,float(matID))).a<.44)discard;
+ if(matID==91&&frondGap(st))discard;
+ if((matID==84||matID==87||matID==89)&&reliefGap(matID,st))discard;
  if(matID==63&&ironGap(st))discard;
  if(matID>=76&&matID<=78&&trimGap(matID,st))discard;
  if(matID==51&&abs(fract(st.x)-.5)>.36)discard;
@@ -555,6 +590,7 @@ uniform sampler2D signs;
 #endif
 #ifdef TERRAIN
  uniform sampler2D splat,actorDepth,actorColor;
+ uniform int pavement;
  uniform vec3 reveal;
  uniform float inWater;
  uniform sampler2D mirror;
@@ -664,6 +700,7 @@ void main(){
      vec3 tint=enamel>0.?vec3(1.12,.684,.478):vec3(.443,.647,.626);
      albedo=tex(3,uv*.34)*mix(vec3(.94,.989,1.05),tint,abs(enamel));
      spec+=wet*.21*abs(enamel);
+     ${localPavers}
    }else albedo=tex(2,uv*.41)*vec3(1.3,.64,.43);
  }else if(m==5){
    vec2 drift=uv*vec2(.62,1.13)+vec2(time*.12,-time*.39);
@@ -816,6 +853,7 @@ void main(){
      n=normalize(vec3(n.x,abs(n.y)+.26,n.z));
      ao=.68+.38*st.y;
    }
+ ${cityFinish}
  }else if(m==63){
    if(ironGap(st))discard;
    float rust=smoothstep(.55,.79,noise2(st*vec2(.29,3.3)));
@@ -1070,8 +1108,12 @@ void main(){
    albedo=mix(casing,glass*(.78+vc.r*.354),clear);
    reflectivity=clear*tint;
    reflections=glow;
+   if(vc.g<.43&&vc.r<.35){
+     albedo=mix(vec3(.126,.159,.164),vec3(.099,.28,.324)*(.81+seed*.24),clear);
+     reflectivity=clear*(.595+tint*.30);reflections*=vec3(.64,.81,.915);
+   }
    spec=.49*clear;shine=(.19+st.y*.28)*clear;
-   if(seed>.882&&clear>.01){
+   if(seed>(vc.r>.917?.69:.882)&&clear>.01){
      float lamp=(1.-day)*fade*clear;
      reflectivity+=lamp*.422;
      reflections=mix(reflections,vec3(1.,.471,.124)*(.51+room.r),lamp);
@@ -1124,10 +1166,11 @@ void main(){
    emissive=(1.-ink)*(.42+.36*(1.-day));
    spec=.23;
  }
- else if(m==33){
+ else if(m==33||m==85){
    float rows=float(textureSize(signs,0).y);
-   vec2 uv=vec2(st.x,1.-(1.-st.y)*(1536./rows));
+   vec2 uv=vec2(st.x,1.-(1.-st.y)*(${signWidth}./rows));
    albedo=texture(signs,uv).rgb;
+   if(m==85)emissive=.984+.205*(1.-day);
  }
  else if(m==34){albedo*=tex(9,st)*1.27;}
  #endif
@@ -1484,16 +1527,18 @@ void main(){
    vec3 v=lampOrigin-vp;
    col+=albedo*vec3(1.,.93,.74)*lightCone(n,normalize(v),length(v))*smoothstep(.11,.81,d);
  }
- if(d<67.){
+ if(d<67.&&emissive<.95){
    for(int j=0;j<6;j++){
      vec3 v=pools[j].xyz-vp;
      float fall=sat(1.-dot(v,v)*.0094);
      if(fall>0.&&pools[j].w>.0){
        vec3 dir=v*inversesqrt(max(.00001,dot(v,v)));
-       col+=albedo*vec3(1.4,.79,.32)*(fall*fall*pools[j].w)*(.35+.65*sat(dot(n,dir)));
+       vec3 bulb=paintLight[j].xyz;
+       col+=albedo*bulb*(fall*fall*pools[j].w)*(.35+.65*sat(dot(n,dir)));
        #ifdef TERRAIN
+         ${shopReflections}
          float wetGlint=smoothstep(.893,.998,dot(reflected,dir));
-         col+=vec3(.867,.489,.189)*(fall*pools[j].w*wetGlint*wetGlint*reflectivity);
+         col+=bulb*.619*(fall*pools[j].w*wetGlint*wetGlint*reflectivity);
        #endif
      }
    }

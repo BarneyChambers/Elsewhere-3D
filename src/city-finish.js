@@ -1,0 +1,178 @@
+// The same openings are cut in the main and shadow passes. These thin
+// pieces sit above the lintel or on a balcony, clear of the actual glazing.
+export const reliefCuts=`
+bool frondGap(vec2 uv){
+  float side=abs(uv.x-.5)*2.;
+  float station=uv.y*26.-side*.72;
+  float stagger=fract(sin(floor(station)*145.34+step(.5,uv.x)*5.37)*5367.532);
+  float fade=1.-smoothstep(.23,.93,fwidth(station));
+  return side>.073&&((fract(station)<(.044+side*.225)*fade)||side>1.-stagger*.323*fade);
+}
+bool reliefGap(int id,vec2 uv){
+  vec2 q=abs(fract(uv)-.5);
+  if(id==84){
+    float r=length(vec2(uv.x*2.-1.,uv.y));
+    return r>1.||r<.675;
+  }
+  if(id==87){
+    float fret=min(abs(q.x-q.y),abs(q.x+q.y-.5));
+    return fret>.062&&max(q.x,q.y)<.466&&length(q)>.106;
+  }
+  float twist=abs(q.x-.204-.145*cos(uv.y*6.28318));
+  return twist>.048&&q.x>.037&&uv.y>.117&&uv.y<.918;
+}
+`
+
+// UVs on solid walls are in 2.55 m units, continuous over the reveals.
+// Leave uncovered cutouts, lit rooms and breakable panes to the window pass.
+export const cityFinish=`
+ }else if(m==91){
+   if(frondGap(st))discard;
+   float rib=abs(st.x-.5);
+   float fibre=sin((st.y*26.-rib*1.44)*6.283);
+   albedo=mix(vc*(.88+.159*fibre+.09*st.y),vec3(.425,.422,.167),1.-smoothstep(.002,.034,rib));
+   n=normalize(vec3(n.x,abs(n.y)+.293,n.z));
+   foliage=true;
+   ao=.68+.376*st.y;
+   shine=.281;spec=.333;
+ }else if(m==80||m==81){
+   bool stone=m==81;
+   vec2 courses=st*(stone?vec2(2.5,5.6):vec2(.855,.795));
+   if(stone)courses.x+=.5*mod(floor(courses.y),2.);
+   vec2 uv=fract(courses),f=clamp(fwidth(courses),.0001,.25);
+   vec2 gap=min(uv,1.-uv);
+   float seed=hash2(floor(courses)+vec2(.31,.45));
+   float grime=tex(2,st*.71).r*.65+tex(13,st*.27).g*.35;
+   vec2 s=vec2(stone?.013:.0045,stone?.029:.0045);
+   float joint=min(smoothstep(s,s+f,gap).x,smoothstep(s,s+f,gap).y);
+   float rolloff=1.-smoothstep(.036,.29,max(f.x,f.y));
+   float bevel=(1.-smoothstep(s.y,s.y+.046,1.-uv.y))*.106;
+   float stain=1.-.18*(1.-smoothstep(.0,.19,gap.x))*(1.-uv.y);
+   albedo*=(.645+.571*grime+seed*.105+bevel*rolloff)*mix(1.,stain,stone?.23:1.);
+   ao*=mix(1.,.59+.41*joint,rolloff);
+   spec=.075;
+ }else if(m==82){
+   // A second skin of glass around the clear opening. Tinted by the
+   // reflected sky with mullions and spandrels at a finer spacing.
+   vec2 uv=st*vec2(1.89,1.586);
+   vec2 q=abs(fract(uv)-.5);
+   float seed=hash2(floor(uv));
+   float edge=max(q.x,q.y);
+   float frame=smoothstep(.476,.496,edge)*(1.-smoothstep(.053,.267,fwidth(uv.x)));
+   vec3 r=reflect(ray,n);
+   float facings=noise2(vec2(r.x+r.z*3.4,r.y*.17)*12.);
+   vec3 blue=mix(vec3(.117,.151,.167)*(.49+.62*facings),skyBase(r),smoothstep(-.31,.09,r.y+facings*.115));
+   reflections=blue*(vc*.85+.48)*(.769+seed*.287);
+   reflectivity=(.57+.26*pow(1.-sat(dot(-ray,n)),2.))*(1.-frame*.85);
+   albedo=mix(vc*(.42+seed*.31),vec3(.106,.132,.158),frame);
+   spec=.69;shine=.21;
+ }else if(m==83){
+   vec2 q=abs(fract(st)-.5)*2.;
+   float r=length(q),daisy=abs(length(q-vec2(.453))-.382);
+   float ink=min(min(abs(r-.77),daisy),abs(r-.227));
+   float edge=max(q.x,q.y);
+   float drawing=1.-smoothstep(.05,.084,ink);
+   drawing=max(drawing,step(.876,edge));
+   float detail=1.-smoothstep(.088,.51,fwidth(st.x));
+   albedo=mix(vec3(.923,.877,.767),vc,mix(.55,drawing,detail));
+   if(r<.15)albedo=vec3(.89,.583,.221);
+   albedo*=.76+.41*tex(13,st*.179).g;
+   ao*=1.-.28*smoothstep(.955,.997,edge)*detail;
+   spec=.36;
+ }else if(m==84||m==87||m==89){
+   if(reliefGap(m,st))discard;
+   if(m==84){
+     vec2 q=vec2(st.x*2.-1.,st.y);
+     float r=length(q),edge=abs(fract(atan(q.y,q.x)*3.50141)-.5);
+     albedo*=.74+.49*tex(2,st*vec2(.74,.31)).r;
+     ao*=.75+.25*smoothstep(.67,.733,r)-.19*smoothstep(.449,.493,edge);
+   }else{
+     albedo*=.84+.39*tex(6,st*.17).r;
+     spec=.28;
+   }
+ }else if(m==86){
+   emissive=1.08+.71*(1.-day);spec=.18;
+ }else if(m==88){
+   albedo*=.73+.56*tex(2,st*.29).g;
+   reflections=skyBase(reflect(ray,n))*vc;
+   reflectivity=.232;spec=.735;shine=.37;
+`
+
+export const shopReflections=`
+         // Project the vertical shop sign onto the wet surface. The
+         // reflection narrows across the street and breaks on dry spots.
+         if(paintLight[j].w>.0&&reflectivity>.02&&reflected.y>.025&&v.y>0.){
+           vec2 end=normalize(v.xz+vec2(.0001));
+           float side=dot(reflected.xz,vec2(end.y,-end.x));
+           float back=dot(reflected.xz,end);
+           float diff=abs(v.y*back-length(v.xz)*reflected.y);
+           float jitter=noise2(worldXZ*vec2(8.3,9.7));
+           float band=sat(1.-(diff+jitter*.24)/2.79)*sat(1.-abs(side+(jitter-.5)*.084)*7.1);
+           col+=paintLight[j].xyz*(band*band*reflectivity*wet*max(.0,back)*paintLight[j].w);
+         }
+`
+
+// Frequencies divide the 1024 m floating-origin repeat. All cuts are
+// antialiased. Keep the enamel already painted by the plaza and stall plan.
+export const localPavers=`
+     if(pavement>0){
+       vec2 courses=uv*vec2(1.,2.);
+       vec3 pigment=vec3(.61,.598,.557);
+       float width=.014;
+       float sizeFade=1.-smoothstep(.053,.288,length(fwidth(uv)));
+       float grain=tex(2,uv*.63).r;
+       float cut=0.;
+       if(pavement==1){
+         // Limestone mosaic with a basalt wave running down the street.
+         vec2 rotated=vec2(uv.x+uv.y,uv.y-uv.x);
+         courses=rotated*6.;
+         vec2 stone=floor(courses)/6.;
+         float crest=sin(stone.x*1.570796)*.41;
+         float strip=abs(fract((stone.y+crest)*.375)-.5);
+         float pattern=(1.-smoothstep(.076,.134,strip))*.96+.47*(1.-smoothstep(.014,.052,abs(strip-.228)));
+         pigment=mix(vec3(.758,.715,.612),vec3(.184,.235,.276),mix(.22,pattern,sizeFade));
+         width=.042;
+       }else if(pavement==2||pavement==9){
+         courses=uv*vec2(1.25,2.);
+         courses.x+=mod(floor(courses.y),2.)*.5;
+         pigment=pavement==2?vec3(.624,.588,.51):vec3(.46,.493,.49);
+       }else if(pavement==3){
+         courses=uv*.5;
+         pigment=vec3(.5,.494,.479);
+         cut=.127*smoothstep(.361,.84,noise2(uv*1.25));
+         width=.005;
+       }else if(pavement==4){
+         // Staggered clinker, with alternate rows in a cooler firing.
+         courses=uv*vec2(3.,6.);
+         courses.x+=.5*mod(floor(courses.y),2.);
+         pigment=mix(vec3(.53,.327,.238),vec3(.425,.384,.343),hash2(floor(courses)));
+         width=.041;
+       }else if(pavement==5){
+         courses=uv*2.5;
+         pigment=mix(vec3(.30,.329,.37),vec3(.456,.453,.475),.57+.37*cos(floor(courses.x)*1.570796));
+         reflectivity+=wet*.26;
+         spec+=.16*wet;
+       }else if(pavement==6){
+         courses=vec2(uv.x+uv.y,uv.y-uv.x)*2.;
+         float red=mod(floor(courses.x)+floor(courses.y),4.);
+         pigment=mix(vec3(.667,.536,.382),vec3(.552,.305,.217),.64*step(2.5,red)*sizeFade);
+       }else if(pavement==7){
+         courses=uv*1.25;
+         pigment=mix(vec3(.72,.709,.642),vec3(.354,.356,.36),.41*step(3.5,mod(floor(courses.x),5.)));
+         reflectivity+=wet*.138;spec+=.084;
+       }else{
+         courses=uv*1.5;
+         vec2 pq=abs(fract(courses)-.5);
+         float edge=max(max(pq.x,pq.y),.7071*(pq.x+pq.y));
+         float band=1.-smoothstep(.009,.024,abs(.411-edge));
+         pigment=mix(vec3(.674,.547,.393),vec3(.323,.353,.318),sizeFade*band);
+       }
+       vec2 blur=min(vec2(.21),fwidth(courses));
+       vec2 seam=abs(fract(courses+.5)-.5);
+       vec2 rim=1.-smoothstep(-blur,width+blur,seam);
+       float strength=1.-smoothstep(.108,.53,max(blur.x,blur.y));
+       float joint=.474*max(rim.x,rim.y)*strength;
+       float chips=.697+grain*.419+tex(3,uv*.434).g*.275+.102*(hash2(floor(courses))-.5)*strength;
+       albedo=mix(pigment*chips*(1.-cut-joint),albedo,smoothstep(.02,.35,abs(enamel)));
+     }
+`

@@ -1,3 +1,4 @@
+import {planting,leaves,regionalTree} from './planting.js'
 import {rock} from './talus.js'
 import { T,plus,norm,cross3,minus } from './mesh.js'
 import { at,add,sub,unit,dir,dist2,normal,scale,clamp,hash,gridHash,random,roll,TAU,noise,inShape,inside,segments,segDist2,width,water,street,vergeWalk,rect,centerBox,hits,pad,SIZE,HALF } from './geo.js'
@@ -23,17 +24,24 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
   const m=tile.base,n=tile.near
   const r=random(hash(id,tile.seed))
   const y=tile.h(p),h=size||r(6,13),rad=clamp(h*r(.012,.026),.079,.46)
-  const white=r()<.18&&mode!=='pine',ever=mode==='pine',bare=!ever&&(mode==='bare'||mode!=='garden'&&r()<.105)
+  mode=planting(tile.env,tile.district,p,tile.seed,mode)
+  const ever=mode==='pine'||mode==='cypress'
+  const white=r()<.18&&!ever,bare=mode==='bare'||mode==='broad'&&r()<.105
   const bark=white?0xb4ada0:r.pick([0x655240,0x5e5747,0x716358,0x544539,0x4e463c])
-  const tint=mode==='garden'?r.pick([0x747b35,0x879439,0x6f8935,0x4e723a,0xaf6a29]):ever?0x525c40:tile.env.biome==='rainforest'?0x628043:r.pick([0xab5830,0xcc762d,0x976038,0xcb8d3d,0xb59841,0x797830,0xb28137,0x9e8041,0x7c7736])
+  const tint=leaves[mode]?r.pick(leaves[mode]):mode==='garden'?r.pick([0x747b35,0x879439,0x6f8935,0x4e723a,0xaf6a29]):ever?0x525c40:tile.env.biome==='rainforest'?0x628043:r.pick([0xab5830,0xcc762d,0x976038,0xcb8d3d,0xb59841,0x797830,0xb28137,0x9e8041,0x7c7736])
   const gap=clearance(tile,p,h*.81)
   const axis=dir(r(0,TAU)),lean=r(-.105,.105)*Math.min(1,gap/h*1.49)
   const trunk=t=>at(add(p,axis,h*lean*t*t),y+t*h)
+  tile.solid(p,p,y,h*.62,null,rad)
+  tile.shadows.push([p,rad*6+.5,rad*6,0])
+  if(regionalTree(tile,mode,r,trunk,gap,h,rad,tint)){
+    if(!decor&&r()<.44)tile.loot(id+'/wood',add(p,axis,.42),y+.21,'woodland','Forage',null)
+    weeds(tile,p,r,.36,.9,3)
+    return
+  }
   m.beam(trunk(-.024),trunk(.34),rad*1.32,bark,T.bark,7,rad*.8)
   m.beam(trunk(.34),trunk(.7),rad*.84,bark,T.bark,6,rad*.42)
   m.beam(trunk(.7),trunk(1),rad*.46,bark,T.bark,5,.021)
-  tile.solid(p,p,y,h*.62,null,rad)
-  tile.shadows.push([p,rad*6+.5,rad*6,0])
   for(let i=0;i<4;i++){
     n.beam(trunk(.09),at(add(p,dir(i*1.57+r()),rad*2.9),y-.011),rad*.57,bark,T.bark,4,.044)
   }
@@ -42,7 +50,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
     const phase=(i+.25)/count
     const d=dir(i*2.399+r(-.35,.35)),v=normal(d)
     const t=(ever?.18:.24)+(ever?.78:.65)*phase
-    const spread=Math.min(gap*.365,h*(ever?.23*(1-phase)+.04:r(.16,.34)*(1-.57*phase)))
+    const spread=Math.min(gap*.365,h*(mode==='cypress'?.026+.068*Math.sin(.683+phase*2.44):ever?.23*(1-phase)+.04:r(.16,.34)*(1-.57*phase)))
     const a=trunk(t)
     const b=plus(a,[spread*d[0],ever?h*.008:h*r(.08,.22),spread*d[1]])
     const mid=plus(a,minus(b,a),.56)
@@ -62,7 +70,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
       }
     }
   }
-  if(!bare)leafFan(m,trunk(.77),trunk(1.1),Math.min(h*.23,gap*1.19),tint,r(-1,1))
+  if(!bare)leafFan(m,trunk(.77),trunk(1.1),Math.min(h*(mode==='cypress'?.107:.23),gap*1.19),tint,r(-1,1))
   if(!decor&&r()<.44)tile.loot(id+'/wood',add(p,axis,.42),y+.21,'woodland','Forage',null)
   weeds(tile,p,r,.36,.9,3)
 }

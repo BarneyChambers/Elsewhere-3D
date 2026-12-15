@@ -1,3 +1,5 @@
+import {planting,leaves} from './planting.js'
+import {streetDistrict} from './regions.js'
 import {vegetation} from './flora.js'
 import {groundType,layer,mats,path} from './ground.js'
 import {SIZE,HALF,tile,tileKey,centerBox,pad,hits,inside,hash,gridHash,scale,dist2,width,street,lane} from './geo.js'
@@ -77,6 +79,7 @@ export function survey(land,fs,o,res,trees){
 
 // Distant trees keep the jitter and height of their full-size counterparts.
 // Cache the world-space trunk list, never a previous camera's projection.
+const species={date:4,palm:5,umbrella:6,cypress:7}
 const broad=[0x995b39,0xb27634,0x965330,0xb68846,0x727037,0x927935,0xb48b38]
 export function canopy(land,fs,origin,radius=704){
   const list=[],cache=land.crowns??=new Map(),w=land.w
@@ -88,13 +91,16 @@ export function canopy(land,fs,origin,radius=704){
       if(!trees){
         const box=centerBox(center,HALF),halo=pad(box,48)
         const sector=fs.filter(f=>hits(f.box,halo))
-        const env=w.terrainAt(...center)
+        const env=w.terrainAt(...center),city=streetDistrict(w,sector,center)
         const stations=sector.filter(f=>f.kind==='point'&&(f.tags.railway||f.tags.amenity==='ferry_terminal'))
         trees=[]
         const emit=(p,h,style,id)=>{
-          if(style==='bare')return
-          const pine=style==='pine',color=pine?0x48553b:env.biome==='rainforest'?0x618043:broad[(id>>>0)%broad.length]
-          trees.push([p,h,pine,scale(color,.8+((id>>>8)%40)*.01)])
+          const tree=planting(env,city,p,w.s,style)
+          if(tree==='bare')return
+          const palette=leaves[tree]||broad
+          const color=tree==='pine'?0x48553b:palette[(id>>>0)%palette.length]
+          const variant=species[tree]??(tree==='pine'?2:0)
+          trees.push([p,h,variant,scale(color,.8+((id>>>8)%40)*.01)])
         }
         for(const f of sector)if(f.kind==='point'&&f.tags.natural==='tree'&&inside(f.p[0],box)){
           const h=hash(f.id,w.s)
@@ -109,15 +115,16 @@ export function canopy(land,fs,origin,radius=704){
   }
   return list
 }
-// Eight views share each row of tree geometry (four silhouettes and
-// their mirrors). The material atlas supplies four elevations per view.
+// Each of two atlas layers supplies four silhouettes and their mirrors,
+// with four elevation angles per tree.
 // Store RGB565 and height in the normal colour bytes. The corner and
 // species ride in the existing kind byte, so the survey uses no extra draw.
 export function addCrowns(trees,origin,vertex,indices,elevation){
-  for(const [p,h,pine,c] of trees){
+  for(const [p,h,variant,c] of trees){
     const x=p[0]-origin[0],z=p[1]-origin[1],floor=elevation(p)
     const id=gridHash(677,Math.floor(p[0]*8),Math.floor(p[1]*8))
-    const kind=8+4*((pine?2:0)+(id&1)+((id>>>4)&4))
+    const column=variant>=4?variant-4:variant+(id&1)
+    const kind=8+4*(column+((id>>>4)&4))+(variant>=4?32:0)
     const tint=(c>>8&0xf800)|(c>>5&0x7e0)|(c>>3&0x1f)
     const encoded=(Math.min(255,Math.max(1,Math.round(h*8)))<<16)|tint
     const a=vertex(x,floor,z,encoded,kind)

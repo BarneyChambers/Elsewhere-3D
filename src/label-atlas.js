@@ -1,0 +1,31 @@
+// Each tile shares one canvas for addresses, wayfinding and business signs.
+// Plan 48px rows in the worker. The renderer allocates only the occupied rows.
+export const signWidth=1536,signHeight=48,maxRows=Math.floor(2048/signHeight)
+
+export class LabelAtlas{
+  constructor(entries){
+    this.entries=entries
+    this.lookup=new Map()
+    this.used=[]
+  }
+  place(text,c,aspect,style){
+    const key=JSON.stringify([text,c,Math.round(aspect*100),style])
+    const found=this.lookup.get(key)
+    if(found)return found
+    // Pack in multiples of 48 pixels. A small enamel house number uses
+    // the space of two units and a long storefront can still use eight.
+    const span=signHeight*Math.min(8,Math.max(2,Math.ceil(aspect*1.22)))
+    let row=this.used.findIndex(x=>x+span<=signWidth)
+    if(row===-1){
+      if(this.used.length===maxRows)return
+      row=this.used.length
+      this.used.push(0)
+    }
+    const x=this.used[row],y=row*signHeight
+    this.used[row]+=span
+    const label={text:String(text),c,aspect,style,x,y,span}
+    this.entries.push(label)
+    this.lookup.set(key,label)
+    return label
+  }
+}

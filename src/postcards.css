@@ -1,5 +1,5 @@
 .sheet.trips{width:min(1140px,93vw,164vh);padding:clamp(18px,3.6vh,38px) clamp(20px,2.8vw,40px)}
-.trips header{margin-bottom:clamp(12px,2.7vh,26px)}
+.sheet.trips header{margin-bottom:clamp(12px,2.7vh,26px)}
 .tripSpread{display:grid;grid-template-columns:1.4fr 1fr;gap:3.7%;align-items:stretch}
 .tripPage{background:radial-gradient(ellipse at 50% 20%,#fff8da,#f1d395 106%);color:#142c36;padding:11px;transform:rotate(-.65deg);box-shadow:0 6px 15px #0007,0 0 0 1px #362414aa,inset 0 0 7px #7f522c55;position:relative;align-self:center}
 .tripPage:before{content:"";pointer-events:none;position:absolute;background:radial-gradient(#391526 34%,transparent 35%) center/2.8px 2.8px;opacity:.067;inset:0;mix-blend-mode:multiply;z-index:2}
@@ -16,6 +16,7 @@
 .tripSwitch{display:flex;gap:0;background:#041722;box-shadow:inset 0 0 0 1px var(--line)}
 .tripSwitch button{color:#cec9b7;text-transform:uppercase;font:400 clamp(18px,1.55vw,25px) var(--credit);letter-spacing:.047em;flex:1 1 auto;justify-content:center;display:flex;align-items:center;gap:.48em;padding:8px 13px;border-bottom:2px solid transparent}
 .tripSwitch button[aria-pressed=true]{border-bottom-color:var(--warm);background:#eb962524;color:var(--warm)}
+.tripAlbum .tripSwitch button{white-space:nowrap;padding:8px clamp(3px,.45vw,10px);font-size:clamp(15px,1.373vw,23px);letter-spacing:.03em}
 .tripSwitch button:hover{color:white;background:#f7e4ac1f}
 .tripThumbnails{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:clamp(7px,.8vw,12px)}
 .tripThumb{min-height:75px;display:block;position:relative;border:1px solid #ffe8bb80;overflow:hidden;text-align:left;color:var(--paper);background:#112639}
@@ -38,13 +39,41 @@
   .tripFooter p{max-width:170px}
   .tripCopy{padding-inline:5px}
 }
-@media(max-width:650px){
-  .tripSpread{display:flex;flex-direction:column;gap:17px}
-  .tripPrint img{max-height:25vh}
-  .tripThumbnails{grid-template-columns:repeat(3,1fr)}
+@media(max-width:720px),(max-height:660px){
+  .sheet.trips{display:flex;flex-direction:column;max-height:95dvh;padding:14px clamp(10px,3vw,21px)}
+  .sheet.trips header{margin-bottom:6px}
+  .tripSpread{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0;padding:6px}
+  .tripFooter{flex:none;gap:8px;margin-top:9px}
+  .tripCopy{padding:8px 3px 0}
+  .tripPage .tripCopy p{margin:4px 0 7px}
+  .tripCopy small{padding-top:6px}
+}
+@media(max-width:720px){
+  .tripSpread{display:flex;flex-direction:column;gap:12px}
+  .tripPage,.tripAlbum{flex:none;min-width:0;width:100%}
+  .tripPage{padding:8px;transform:none}
+  .tripPrint img{max-height:clamp(90px,17vh,170px)}
+  .tripPlace{font-size:17px;padding:23px 10px 7px;letter-spacing:.045em}
+  .tripThumbnails{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tripThumb{min-height:clamp(60px,9vh,86px)}
   .tripThumb span{font-size:15px;padding:16px 6px 6px}
-  .tripFooter .tripSwitch{width:100%}
-  .tripFooter .primary{flex:1}
+  .tripFooter{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .tripFooter .tripSwitch{grid-column:1/-1}
+  .tripFooter p{max-width:none}
+  .tripFooter .primary{min-width:122px;padding-inline:10px}
+}
+@media(max-width:356px){
+  .tripAlbum .tripSwitch{display:grid;grid-template-columns:1fr 1fr}
+  .tripAlbum .tripSwitch button{padding:5px 3px;font-size:16px}
+}
+@media(max-height:440px){
+  .sheet.trips header .eyebrow{display:none}
+  .sheet.trips{padding-block:7px}
+  .sheet.trips header{margin-bottom:0}
+  .tripFooter{display:flex;flex-wrap:nowrap;margin-top:5px}
+  .tripFooter .tripSwitch button{padding-inline:5px;font-size:16px}
+  .tripFooter .primary{min-width:108px}
+  .tripFooter p{font-size:13px}
 }
 @media(max-height:630px){
   #menu:has([data-do=continue]) .button:not(.primary){min-height:5.75vh}

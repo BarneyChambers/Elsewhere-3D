@@ -1,3 +1,5 @@
+import {LabelAtlas,signWidth,signHeight} from './label-atlas.js'
+import {streetDistrict,pavingTypes} from './regions.js'
 import {holidayTraffic} from './caravan.js'
 import {Batch,T} from './mesh.js'
 import {shoreMask} from './shore.js'
@@ -83,6 +85,7 @@ class Sector {
     this.origin=[i*SIZE,j*SIZE];this.box=centerBox(this.origin,HALF)
     this.key=tileKey(i,j)
     this.seed=w.s
+    this.world=w
     this.env=w.terrainAt(...this.origin)
     this.relief=relief
     this.base=new Batch(this.origin);this.near=new Batch(this.origin);this.glass=new Batch(this.origin)
@@ -99,6 +102,7 @@ class Sector {
     this.lampPoints=this.fs.filter(f=>f.tags.highway==='street_lamp')
     this.paths=this.fs.filter(f=>f.kind==='line'&&f.tags.highway)
     this.blocks=this.fs.filter(f=>f.kind==='area'&&(f.tags.building||water(f.tags)))
+    this.district=streetDistrict(w,this.blocks,this.origin)
     for(const name of ['solids','rooms','doors','containers','fixtures','labels','lights','outlets','shadows','spawns','vehicles','wrecks','scenery'])this[name]=[]
   }
   h(p){
@@ -117,11 +121,23 @@ class Sector {
     }
   }
   label(p,u,y,w,h,text,c,side=-1,style=null){
-    if(!text||this.labels.length>=128)return
-    const index=this.labels.length
-    this.labels.push({text:String(text),c,aspect:w/h,style})
+    if(!text)return
+    const aspect=style?.vertical?h/w:w/h
+    const atlas=this.labelAtlas??=new LabelAtlas(this.labels)
+    const cell=atlas.place(text,c,aspect,style)
+    if(!cell)return
     const v=side===1?u:[-u[0],-u[1]]
-    this.base.panel(p,v,y,w,h,0xffffff,T.sign,.25,1/32,(index%4)*.25,1-(1+Math.floor(index/4))/32)
+    // Half-texel inset keeps adjacent sign colours out of the outer pixels.
+    const ox=(cell.x+.5)/signWidth,oy=1-(cell.y+signHeight-.5)/signWidth
+    const du=(cell.span-1)/signWidth,dv=(signHeight-1)/signWidth
+    const material=style?.glow?T.neon:T.sign
+    if(style?.vertical){
+      // Long axis of the atlas cell runs down the board. The canvas
+      // rotates the individual glyphs back upright before upload.
+      const l=add(p,v,-w*.5),r=add(p,v,w*.5)
+      this.base.quad(at(l,y+h),at(l,y),at(r,y),at(r,y+h),0xffffff,material,du,dv,null,ox,oy)
+    }else this.base.panel(p,v,y,w,h,0xffffff,material,du,dv,ox,oy)
+    return true
   }
   loot(id,p,y,kind,name,room,info){
     this.containers.push({p,y,kind,name,id,room,...info})
@@ -158,6 +174,7 @@ class Sector {
     const mask=paint(this,detail)
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box)}
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
+    out.paving=pavingTypes[this.district?.family]||0
     out.squares=this.courts.filter(c=>this.owns(c.p)).map(({p,kind,nodes})=>({
       p,kind,stalls:nodes.filter(n=>n.type==='stall').length
     }))

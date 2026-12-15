@@ -1,0 +1,143 @@
+import {coastalPlaces} from '../Elsewhere/src/coast.js'
+import {languages} from '../Elsewhere/src/languages.js'
+import {site} from '../Elsewhere/src/network.js'
+import {hash,clamp,centroid,roofHeight,dist2,scale} from './geo.js'
+import {T} from './mesh.js'
+
+// The place at the root of an Elsewhere parcel owns its addresses and language.
+// Resolve the climate at that same point. Tile centres can straddle a border
+// and different zooms return different subsets of streets and businesses.
+const towns=new WeakMap()
+const root=/^(p([012])\/(-?\d+)\/(-?\d+)|cape\/\d+|bay)(?:\/|$)/
+const traditions={
+  ru:'panel',sv:'timber',de:'stone',fr:'stone',en:'brick',es:'tile',pt:'tile',it:'tile',
+  ja:'lantern',zh:'lantern',bn:'gallery',hi:'gallery',ur:'gallery',ar:'court',tr:'court',id:'veranda'
+}
+export const districts={
+  panel:'Concrete avenues',stone:'Stone arcades',lantern:'Lantern streets',gallery:'Painted galleries',
+  glass:'Glass towers',tile:'Tiled terraces',court:'Walled courtyards',veranda:'Garden verandas',
+  timber:'Timber gables',brick:'Brick rows'
+}
+export const pavingTypes={tile:1,stone:2,panel:3,brick:4,veranda:4,lantern:5,gallery:6,glass:7,court:8,timber:9}
+export function climate(t){
+  const {biome:b,temperature:temp,moisture:m,elevation:h}=t
+  const mountain=b==='alpine'||h>1650
+  const frozen=mountain||temp<.27||['taiga','tundra','ice','glacier'].includes(b)
+  const arid=b==='desert'||b==='dunes'||(b==='steppe'&&m<.27&&!frozen)
+  const humid=b==='rainforest'||(m>.64&&temp>.64)
+  const hot=temp>.62||b==='savanna'||humid
+  return {mountain,frozen,arid,humid,hot}
+}
+export function cityPlan(lang,terrain,town,key){
+  const {mountain,frozen,arid,humid,hot}=climate(terrain)
+  const port=!!town?.port||!!town?.coast
+  const large=town?.t===0,metro=!!town?.metro
+  const native=traditions[lang]||'brick'
+  // Choose exactly once per city. Neighbourhoods share the architecture,
+  // writing system and climate adaptations even across a biome boundary.
+  let family=native
+  if(mountain)family='timber'
+  else if(native==='lantern'||native==='gallery')family=native
+  else if(arid||lang==='ar')family=large?'glass':'court'
+  else if(frozen)family=large&&native!=='timber'?'panel':'timber'
+  else if(native==='tile'||native==='court')family=native
+  else if(humid)family='veranda'
+  else if(terrain.biome==='savanna')family=port?'veranda':'court'
+  else if(terrain.biome==='upland'||terrain.biome==='forest'&&town?.t===2)family='timber'
+  else if(metro&&port&&hot)family='glass'
+  else if(large&&native==='brick'&&key%3===0)family='stone'
+  return {key,lang,family,large,metro,port,hot,humid,arid,frozen,mountain,
+    name:town?.name,biome:terrain.biome,center:town?.p,radius:town?.r}
+}
+export function cityAt(w,id,p){
+  if(!w?.languageAt)return null
+  let cache=towns.get(w)
+  if(!cache)towns.set(w,cache=new Map())
+  const m=root.exec(id)
+  // Detached rural parcels share a valley palette. Look up the cell at a
+  // fixed point to keep the result independent of which parcel loads first.
+  const i=Math.floor(p[0]/1024),j=Math.floor(p[1]/1024)
+  const key=m?.[1]||'country/'+i+'/'+j
+  let plan=cache.get(key)
+  if(!plan){
+    const town=m&&w.places&&(m[2]?site(w,+m[2],+m[3],+m[4]):coastalPlaces(w).find(a=>a.id===key))
+    const q=town?.p||[(i+.5)*1024,(j+.5)*1024]
+    const lang=(languages[town?.l]||w.languageAt(...q))?.code||'en'
+    plan=cityPlan(lang,w.terrainAt(...q),town,hash(key,w.s))
+    if(cache.size>=1024)cache.delete(cache.keys().next().value)
+    cache.set(key,plan)
+  }
+  return plan
+}
+
+// Masonry, trim, joinery, and roof pitch colour. A neighbourhood shares a
+// small run of colours, with accent colours allowed on individual lots.
+const books={
+  panel:[T.precast,[0x888d91,0xa4a299,0x9d9a8f,0x8b8784,0xb0b2ac,0x78888e,0x9a8f82],[0xc2c3bc,0xc6c4b8,0xa6a399],[0x41677b,0x753f32,0x45605a,0xbd8242],[0x4c5055,0x565e60,0x665857]],
+  stone:[T.ashlar,[0xc7b097,0xbfa98e,0xd7c5a9,0xcab697,0x9b9185,0xb3a696,0xa88571],[0xe4d3b2,0xd2bea6,0xf1dcbd],[0x214040,0x723b32,0x373439,0x314253],[0x484f57,0x5a6060,0x547674]],
+  lantern:[T.slab,[0x70777b,0x526471,0xa47862,0x928776,0x8f9898,0xbab3a3,0x85463c],[0x41515b,0xc5b598,0x666261],[0xcc4733,0x144e65,0x824564,0x154f51],[0x343e4b,0x595456,0x316264]],
+  gallery:[T.plaster,[0xecad27,0xb55331,0xe3b876,0x89a995,0xdca55d,0xc17c69,0x8ab8ac,0xf4c440,0xa07a53],[0xede2c1,0xf7d897,0xefd0a2],[0x15644c,0x21646c,0x24534d,0x673227,0x2c466b],[0x944632,0x637775,0x674d40]],
+  glass:[T.curtain,[0x276678,0x26505e,0x29606a,0x406b79,0x366879,0x55747a,0x425761],[0xe2c28e,0xc0c6c4,0xd3a564],[0x22434d,0x20282f,0x48423c,0x193439],[0x3b4649,0x424951,0x586c72]],
+  tile:[T.plaster,[0xcb4328,0xf1b332,0xe5d4b0,0xe6ad80,0xe7ca86,0xca6842,0x74a2af,0xc98478,0xe9c039],[0xffedc6,0xf1e4c5,0xeee8d9],[0x204f76,0x176767,0x2c4950,0x873d29],[0xb5542e,0xbd603b,0x9c492b]],
+  court:[T.plaster,[0xd4ab77,0xe0c79e,0xb78055,0xd69865,0xdfb681,0xc6906b,0xcb9a76],[0xefdaba,0xe6c893,0xac7754],[0x245e5b,0x1d5157,0x714229,0x424251],[0xa36b49,0x9e775f,0xa27f63]],
+  veranda:[T.siding,[0xaea763,0xb67346,0x97af88,0xb4795b,0xe4c795,0x65a799,0xd0b266],[0xeddcb0,0xe4d5b3,0xd6af7c],[0x2a584e,0x663f32,0x275862,0x475036],[0x87432c,0x81412a,0x40605b]],
+  timber:[T.siding,[0x954132,0x6c4233,0xb08750,0x495c56,0x84352a,0x47677a,0x90613c],[0xe7d9ba,0xf0e5ce,0xc6b88f],[0x442d25,0x304443,0x48382b,0x353c4a],[0x414953,0x5e514a,0x6c3731]],
+  brick:[T.brick,[0x9d553f,0xae7753,0x8f4d3e,0xb68659,0x865244,0x84655a,0xa76c5c],[0xd5c6a8,0xe7d5b4,0xbdab93],[0x20433c,0x653126,0x354553,0x393731],[0x504b49,0x4d5259,0x863927]]
+}
+// Prefer the local address to a tile centre climate sample, including for
+// street furniture which has no address of its own.
+export function streetDistrict(w,features,p){
+  let id,d=Infinity
+  for(const f of features){
+    if(!f.tags.building||!root.test(f.id)||!f.p.length)continue
+    const distance=dist2(f.p[0],p)
+    if(distance<d){id=f.id;d=distance}
+  }
+  return id?cityAt(w,id,p):null
+}
+
+const finishes={
+  brick:T.brick,stone:T.ashlar,wood:T.siding,concrete:T.slab,plaster:T.plaster,metal:T.rust,glass:T.curtain
+}
+export function wallSkin(material,fallback){
+  if(material==='concrete'&&fallback===T.precast)return fallback
+  return finishes[material]??fallback
+}
+
+const excluded=new Set(['barn','industrial','warehouse','shed','hangar','ruins','garage','garages','roof','greenhouse','hut','church','cathedral','mosque','synagogue','temple','chapel'])
+export function architecture(w,f,p=centroid(f.p)){
+  const t=f.tags,b=t.building
+  if(excluded.has(b)||t.aeroway)return null
+  const city=cityAt(w,f.id,p)
+  if(!city)return null
+  const seed=hash(f.id+'/facade',w.s)
+  const block=hash(f.id.split('/lot')[0],city.key)
+  const street=hash(t['addr:street']||t.name||block,city.key)
+  const office=b==='commercial'||b==='office',retail=b==='retail'
+  const publicHall=t.historic||t.office==='government'||['museum','theatre','school','hospital'].includes(b)
+  const centre=city.center&&dist2(p,city.center)<(city.radius*.92)**2
+  const {family}=city
+  const [finish,paint,trim,join,roofs]=books[family]
+  const tex=wallSkin(t['building:material'],finish)
+  const variant=(seed>>>6)%4
+  const design=hash(f.id+'/structure',city.key)
+  const pattern={
+    crown:design%8,columns:(design>>>3)%6,balcony:(design>>>7)%8,
+    windows:(design>>>10)%6,entrance:(design>>>14)%4,
+    tier:(hash(block,city.key)>>>4)%4
+  }
+  const pigment=(street%paint.length+((seed>>>11)%(seed%4?4:paint.length)))%paint.length
+  const shade=.933+((seed>>>15)%14)*.01
+  const ink=join[(seed>>>9)%join.length]
+  return {city,family,seed,block,variant,pattern,centre,office,retail,publicHall,tex,ink,
+    c:scale(paint[pigment],shade),trim:trim[(seed>>>4)%trim.length],roof:roofs[(seed>>>7)%roofs.length]}
+}
+
+// One envelope for the walkable building and the horizon. Elsewhere owns
+// the floor count, including short buildings in the heart of a metropolis.
+export function massing(f){
+  const t=f.tags
+  const height=Math.max(3.12,roofHeight(t))
+  const levels=clamp(+t['building:levels']||Math.floor(height/3.1),1,34)
+  return {levels,dy:height/levels,height}
+}

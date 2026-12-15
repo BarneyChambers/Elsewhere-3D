@@ -4,6 +4,7 @@
 import sharp from 'sharp'
 import {random,TAU,clamp} from '../src/geo.js'
 const size=768,stride=size/4
+const exotics=process.argv.includes('--exotics')
 const pixels=Buffer.alloc(size*size*4)
 function grow(id){
   const r=random(17773+98371*id),pine=id>=2,points=[]
@@ -26,6 +27,53 @@ function grow(id){
       const h=y+dy+rot*.27
       points.push([x+dx,h,z+dz,r(.0031,.0104),clamp(.18+light+.38*h+.069*s+r(-.14,.16),.16,.95),1])
     }
+  }
+  if(exotics){
+    // Two palm crowns, an umbrella and a cypress. Use the same unit heights
+    // and proportions as the in-world branches in planting.js and flora.js.
+    points.length=0
+    const top=[.865,.811,.43,.985][id]
+    const palm=id<2
+    for(let i=0;i<14;i++)stem(axis(i*top/14),axis((i+1)*top/14),.023-i*.001,.022-i*.001)
+    if(palm){
+      const count=id?17:23
+      for(let i=0;i<count;i++){
+        const f=i/(count-1),a=i*2.399+r(-.17,.17),u=Math.cos(a),v=Math.sin(a)
+        const crown=axis(top)
+        const reach=.312*(.56+.44*Math.sin(.46+f*3.44))*r(.921,1.039)
+        const lift=(.081+.403*f)*r(.81,1.08)
+        const drop=(id?.281:.269)*r(.84,1.28)
+        for(let j=0;j<=92;j++){
+          const t=j/92,d=reach*t
+          const width=(id?.047:.035)*Math.sin(t*Math.PI)**.65
+          for(let k=-3;k<=3;k++){
+            const side=k*width/3
+            const y=top+(f-.55)*.069+lift*t-drop*t*t-Math.abs(side)*.685
+            points.push([crown[0]+u*d+v*side,y,crown[2]+v*d-u*side,r(.0029,.0061),.273+.52*f+r(-.099,.115),1])
+          }
+        }
+      }
+    }else if(id===2){
+      const fork=axis(top)
+      for(let j=0;j<12;j++){
+        const a=j*2.399,d=.344*(j+2)/13
+        const x=d*Math.cos(a),z=d*Math.sin(a),y=.93-.32*d+r(-.045,.02)
+        const mid=[x*.46,.64+r(-.05,.09),z*.46]
+        stem(fork,mid,.013,.009)
+        stem(mid,[x,y,z],.01,.004)
+        for(let k=0;k<10;k++){
+          const t=r(0,TAU)
+          cluster(x+.079*Math.cos(t),y+r(-.025,.039),z+.079*Math.sin(t),.092,.054,r(-.13,.19),127)
+        }
+      }
+    }else{
+      for(let j=0;j<87;j++){
+        const t=j/87,d=.086*(.42+.73*Math.sin(.81+2.32*t))
+        const [x,y,z]=axis(.21+.73*t)
+        cluster(x+.49*d*Math.cos(j*2.399),y,z+.49*d*Math.sin(j*2.399),d,.073,r(-.15,.12),165)
+      }
+    }
+    return points
   }
   const count=pine?55:24,lo=[.18,.205,.13,.224][id]
   for(let j=0;j<count;j++){
@@ -75,4 +123,4 @@ for(let id=0;id<4;id++){
   const tree=grow(id)
   for(let angle=0;angle<4;angle++)project(tree,id,angle)
 }
-await sharp(pixels,{raw:{width:size,height:size,channels:4}}).webp({quality:90,alphaQuality:100}).toFile('assets/crowns.webp')
+await sharp(pixels,{raw:{width:size,height:size,channels:4}}).webp({quality:90,alphaQuality:100}).toFile(exotics?'assets/coastal.webp':'assets/crowns.webp')

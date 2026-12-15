@@ -1,6 +1,6 @@
 import {button,esc,icon} from './icons.js'
 
-export const collections=['On the road','Local life']
+export const collections=['On the road','Local life','City walks','Side streets']
 export const postcards=[
   {id:'club',shelf:0,title:'Motor Club',
     body:'Six classics at the pub. The keys are still in them. Try the pink Finch or the Wildland 4×4.',
@@ -37,7 +37,43 @@ export const postcards=[
     hint:'Press E to search the shelf and trade.'},
   {id:'canteen',shelf:1,title:'Lunch break',
     body:'A steam hob is still warm outside the works. You have rice, beans and fresh herbs in your pack.',
-    hint:'Press E at the hob to see what you can cook.'}
+    hint:'Press E at the hob to see what you can cook.'},
+  {id:'lanterns',shelf:2,title:'Neon rain',
+    body:'Follow the lights along Xinggang Road. The blue signs lead past the bank and the photo shop at number 10.',
+    hint:'K opens Photo mode. H hides the controls.'},
+  {id:'bluehour',shelf:2,title:'Blue hour',
+    body:'Fresh snow has covered the road in Malinka. Look for the bakery under the warm windows of the apartment blocks.',
+    hint:'Press Tab near a shelf to see what’s within reach.'},
+  {id:'highline',shelf:2,title:'Glass towers',
+    body:'Start on the street below the gold towers of Muruj al-Raml. Head up for a view of the stepped roofs and spires.',
+    hint:'In Exploration, U starts a free flight and Space climbs.'},
+  {id:'arcades',shelf:2,title:'Cut stone',
+    body:'Louvault’s lamps are coming on. Start by the restaurant and follow the iron balconies down to the next corner.',
+    hint:'Press M to choose a street and plan your walk.'},
+  {id:'centre',shelf:2,title:'Market square',
+    body:'Start under the striped awnings of Govind Vihar with an empty bottle and sixteen coins. The clock keeps market time.',
+    hint:'Trade at Sun Orchard or fill your bottle at the fountain.'},
+  {id:'porcelain',shelf:2,title:'Blue tiles',
+    body:'The pavement ripples past the bar in Canto do Campo. Follow the tile friezes above the shops and look for an open door.',
+    hint:'Press E at a door to enter.'},
+  {id:'gables',shelf:3,title:'Timber row',
+    body:'An afternoon walk through Säveköping. Look for the electronics shop behind the painted boards and steep gables.',
+    hint:'Press Tab beside a display to check for parts.'},
+  {id:'bricklane',shelf:3,title:'Copper Kettle',
+    body:'On Grove Road, the red awning marks a café at number 1226. Step inside and look for supplies before setting out.',
+    hint:'Press E beside the door, then Tab near the counter.'},
+  {id:'dial',shelf:3,title:'The red tower',
+    body:'Find the school clock above the tiled roofs of Canto do Campo. Watch the hands from the street or circle the four turrets.',
+    hint:'In Exploration, K opens the time and weather controls.'},
+  {id:'greenway',shelf:3,title:'Morning bread',
+    body:'The first light is catching the wooden verandas in Banyu Tinggi. The lettering on the bakery reads Toko Roti.',
+    hint:'Look for supplies inside the bakery with Tab.'},
+  {id:'winds',shelf:3,title:'Winter sun',
+    body:'Sunlight cuts through the screens above the shops in Burj al-Raml. Start outside the clothes shop on a cold morning.',
+    hint:'Open Tab near clothing and check its storage space.'},
+  {id:'spice',shelf:3,title:'Tea lane',
+    body:'Find the kettle sign at number 23 under Govind Vihar’s painted balconies. The market is a few blocks away.',
+    hint:'Use M to explore the lanes around the café.'}
 ]
 
 export function tripState(files,id,survival,nonce){

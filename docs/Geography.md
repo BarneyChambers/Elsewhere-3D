@@ -2,6 +2,45 @@
 
 The Git submodule pins the generator and the viewer together. [Land.generate](../src/tiles.js) asks the original `World` for zoom-19 features. The native atlas is bundled with the game. It contains the original search, layer controls, routing, inspection, elevation, styles, world file handling and export tools.
 
+## Shared world data
+
+Elsewhere 3D consumes one revision of [Elsewhere](https://github.com/BarneyChambers/Elsewhere). Building 3D packages that revision's viewer and generator together. Neither project automatically pushes code into the other.
+
+| Concern | Source of truth | What the game adds |
+| --- | --- | --- |
+| Places | The generator owns settlement boundaries, languages, addresses, roads, businesses, building outlines and stable IDs. | Local signs and fictional chain names, interaction points and furnishing. |
+| Architecture | Map tags determine storeys, explicit height, wall material, roof profile and covering. The underlying residential plans live in [architecture.js](../Elsewhere/src/architecture.js). | [City styles](../src/regions.js) choose missing finishes, joinery, windows, colour and trim. Roof equipment, clocks and spires sit above the eaves and add no usable storeys. |
+| Elevation | Elsewhere supplies terrain and road alignments. | Foundation grading, roadbeds, bridges and wheel contact are local. The mountain regression at Briar-T5MRB6 is in [roadbed.test.mjs](../tests/roadbed.test.mjs). |
+| Traffic lights | A signal node marks the controlled intersection. | [Signal placement](../src/signals.js) moves the physical post to the curb while leaving the intersection at its original coordinate. |
+| Saves | Elsewhere checks the generator identity when opening portable worlds. | 3D records player progress, equipment and local changes against stable source IDs. |
+
+### Checking an update
+
+1. Run `pnpm atlas:check --remote`. Compare the committed pin, staged pin, local checkout and the upstream default branch. The check also verifies the generator digest without writing it. Omit `--remote` for an offline checkout. A different upstream hash warrants review even when both commits build.
+2. Fix changes to shared geometry or generation in Elsewhere first. Review whether IDs move, whether old locations still resolve, and whether [the save reader](../Elsewhere/src/saves.js) accepts the old generator identity. Retain a compatible build or provide and test a migration before changing the pin. A new digest alone cannot migrate a world.
+3. Test a candidate pin with both maps, saved routes, towns and old portable files. Run the 3D suite, including [regional buildings](../tests/regions.test.mjs), and compare playable entrances, near meshes and distant silhouettes. Commit the reviewed submodule reference and any adapter changes together. Verify a clean checkout with `pnpm atlas:check` and `pnpm build`.
+
+The current atlas assigns ordinary urban offices three to eight levels in [blocks.js](../Elsewhere/src/blocks.js). A true high-rise district needs a coordinated change to its density and floor rules, plus a review of vertical access and visibility in 3D.
+
+## Recognising a city
+
+[Regions](../src/regions.js) uses the parent settlement that owns each address. Its language, climate, elevation, size and port status select one family for the city. Crossing a streaming tile or changing camera elevation cannot reroll it. Rural buildings outside settlement IDs use a stable local cell. Heritage structures, religious buildings, workshops and industrial yards keep their specialised geometry.
+
+| Family | Street cues | Postcard |
+| --- | --- | --- |
+| Concrete avenues | Precast panels, repeating window surrounds and roof equipment | Blue hour |
+| Stone arcades | Cut stone, deep trim and iron balconies | Cut stone |
+| Lantern streets | Projecting illuminated signs, shop lettering and street cables | Neon rain |
+| Painted galleries | Shaded verandas, painted supports and suspended trade signs | Tea lane |
+| Glass towers | Blue and gold fins, glazed offices and shaped crowns | Glass towers |
+| Tiled terraces | Ceramic friezes, patterned paving and civic clock faces | Blue tiles |
+| Walled courtyards | Perforated screens, deep openings and wind towers | Winter sun |
+| Garden verandas | Overhangs, timber trim and tropical planting | Morning bread |
+| Timber gables | Painted boards, carved eaves and projecting trim | Timber row |
+| Brick rows | Masonry surrounds, lintels and contrasting shopfronts | Copper Kettle |
+
+A building's ID controls the trim, window surrounds, columns, balconies and entrances available inside the selected family. To measure repetition, the regional test uses 1,024 four-storey facades in each family with the same 12 m frontage and window grid. It hashes vertex positions rounded to 5 cm, ignoring paint, textures, signs and lighting. Counts describe different procedural arrangements. They do not count unique handmade buildings or interior plans.
+
 ## Coordinate contract
 
 - One Elsewhere metre is one game unit. The original `[east, south]` becomes `[x, z]`. Vertical position is `y`. The GPU receives rebased coordinates near the camera so buildings keep their visible detail millions of metres from the origin.

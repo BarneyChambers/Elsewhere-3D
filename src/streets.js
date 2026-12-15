@@ -20,6 +20,53 @@ export function align(tile,p) {
   }
   return {u,v,d:Math.sqrt(best)}
 }
+// The bracket, shade and bulb occupy the same slice of the static mesh as
+// the column. Impacts can still bend it and switch off the light source.
+function lampHead(tile,p,u,y,metal,lit){
+  const g=tile.district?.family,m=tile.base,n=tile.near,end=add(p,u,1.21)
+  const lens=lit?T.light:T.glass
+  const c=lit?0xffce81:0xa9afab
+  const brace=(a,b,d)=>n.beam(at(add(p,u,a[0]),y+a[1]),at(add(p,u,b[0]),y+b[1]),d,metal,T.metal,5)
+  if(['stone','brick','tile','court','timber'].includes(g)){
+    const colour=g==='tile'?0x315367:g==='court'?0x66452f:metal
+    const sides=g==='brick'||g==='timber'?4:g==='court'?8:6
+    m.beam(at(p,y-.093),at(end,y-.093),.052,colour,T.metal,6)
+    brace([0,-.943],[.268,-.441],.035)
+    brace([.268,-.441],[.66,-.196],.035)
+    brace([.66,-.196],[1.11,-.089],.035)
+    m.pole(end,y-.178,.168,.096,colour,T.metal,sides,.23)
+    m.pole(end,y-.017,.535,.229,c,lens,sides,.33)
+    m.pole(end,y+.5,.086,.394,colour,T.metal,sides,.41)
+    m.pole(end,y+.581,g==='court'?.383:.235,.41,colour,T.metal,sides,.066)
+    n.pole(end,y+.789,.22,.06,0xa0885c,T.brass,6,.016)
+    for(let i=0;i<sides;i++){
+      const a=dir(2*Math.PI*i/sides)
+      n.beam(at(add(end,a,.224),y-.034),at(add(end,a,.334),y+.515),.019,colour,T.metal,4)
+    }
+    n.pole(p,y-.012,.303,.083,colour,T.metal,6,.009)
+  }else if(g==='lantern'||g==='gallery'||g==='veranda'){
+    m.beam(at(p,y-.06),at(end,y+.507),.052,metal,T.metal)
+    brace([0,-.78],[.96,.396],.031)
+    m.pole(end,y+.28,.253,.066,metal,T.metal,6)
+    if(g==='lantern'){
+      m.pole(end,y-.19,.531,.171,lit?0xff9a67:0xba5341,lit?T.light:T.slab,8,.21)
+      for(const z of [-.236,.303])n.pole(end,y+z,.061,.22,metal,T.metal,8)
+      m.pole(end,y+.358,.126,.293,metal,T.metal,8,.12)
+    }else{
+      m.pole(end,y+.08,.258,.469,0x37665e,T.metal,9,.108)
+      n.pole(end,y+.061,.044,.48,0xd4bb87,T.brass,9)
+      m.pole(end,y-.132,.202,.082,c,lens,8,.184)
+    }
+  }else{
+    const sleek=g==='glass'
+    m.beam(at(p,y-.13),at(end,y+.23),sleek?.087:.052,metal,T.metal)
+    if(!sleek)brace([0,-.82],[1.21,.21],.026)
+    m.box(end,y+.17,sleek?1.83:.92,sleek?.094:.19,.39,metal,T.metal,u,true)
+    m.box(end,y+.12,sleek?1.72:.82,.07,.31,c,lit?T.light:T.metal,u,true)
+    if(sleek)n.box(end,y+.221,1.839,.033,.403,0xcdad72,T.brass,u,true)
+  }
+  return end
+}
 export function lamp(tile,p,u,id,signal=false){
   const m=tile.base,n=tile.near,y=tile.h(p),r=random(hash(id,tile.seed))
   const metal=r.pick([0x373e3b,0x40413c,0x434744]),h=signal?3.6:r(5.4,6.35)
@@ -35,12 +82,8 @@ export function lamp(tile,p,u,id,signal=false){
     tile.solids.at(-1).lamp={base,n:m.n-base,near,m:n.n-near,u,signal:id}
     return
   }
-  const end=add(p,u,1.21)
-  m.beam(at(p,y+h-.13),at(end,y+h+.23),.052,metal,T.metal)
-  n.beam(at(p,y+h-.82),at(end,y+h+.21),.026,metal,T.metal)
-  m.box(end,y+h+.17,.92,.19,.39,metal,T.metal,u,true)
   const lit=r()<.29
-  m.box(end,y+h+.12,.82,.07,.31,lit?0xffce81:0xc2bfa7,lit?T.light:T.metal,u,true)
+  const end=lampHead(tile,p,u,y+h,metal,lit)
   const source=lit?{p:end,y:y+h+.07,kind:'lamp'}:null
   if(source)tile.lights.push(source)
   tile.solid(p,p,y,h,null,.12)

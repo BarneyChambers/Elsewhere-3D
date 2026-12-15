@@ -1,0 +1,131 @@
+{
+  "format": "elsewhere3d/2",
+  "open": [],
+  "enemies": [],
+  "outfit": "hiker",
+  "seed": "Salt-1XQQGTC",
+  "nonce": 8876,
+  "mode": "explore",
+  "testKit": false,
+  "town": "高湾",
+  "centre": [
+    3725714.1003045873,
+    -4977814.170678242
+  ],
+  "street": "10 兴岗路",
+  "p": [
+    3725707.0600489224,
+    -4977958.314395058
+  ],
+  "yaw": 1.2681736877916,
+  "camYaw": 1.2681736877916,
+  "pitch": -0.011247779607693784,
+  "skyYaw": 0.8781736877915999,
+  "climateControl": {
+    "sky": "Rain",
+    "rate": 1
+  },
+  "weatherFlow": [
+    2868.841378524313,
+    5413.5195069553
+  ],
+  "shoulder": 1,
+  "crouch": false,
+  "clock": 1152,
+  "time": 0,
+  "health": 100,
+  "stamina": 100,
+  "food": 83,
+  "water": 81,
+  "energy": 90,
+  "warmth": 87,
+  "mood": 78,
+  "bleed": 0,
+  "pain": 0,
+  "infection": 0,
+  "illness": 0,
+  "charge": 86,
+  "torch": false,
+  "wet": 0.9192,
+  "rain": 0.81,
+  "snow": 0,
+  "packSnow": 0,
+  "equip": {
+    "feet": "boots"
+  },
+  "skills": {},
+  "finds": [],
+  "prints": [],
+  "sightings": {},
+  "livestock": {
+    "day": 1,
+    "ids": {},
+    "hurt": {}
+  },
+  "shopVisits": {},
+  "trades": {},
+  "alarm": -1,
+  "deck": {
+    "id": null,
+    "playing": false,
+    "at": 0,
+    "repeat": "off",
+    "found": 0,
+    "volume": 0.74
+  },
+  "perishable": {},
+  "storedExpiry": {},
+  "order": [],
+  "bag": {
+    "water": 2,
+    "beans": 1,
+    "bandage": 2,
+    "cloth": 2,
+    "matches": 1,
+    "radio": 1,
+    "lure": 1,
+    "warden": 1,
+    "ammo": 240,
+    "boots": 1,
+    "coins": 16,
+    "camera": 1
+  },
+  "stats": {
+    "kills": 0,
+    "distance": 0,
+    "searched": 0,
+    "crafted": 0,
+    "built": 0,
+    "driven": 0
+  },
+  "records": [],
+  "notes": 0,
+  "cache": {},
+  "killed": {},
+  "structures": [],
+  "drops": [],
+  "serial": 0,
+  "crashed": {},
+  "wave": 0,
+  "marker": null,
+  "vehicles": {},
+  "caravans": {},
+  "wreckage": {},
+  "garages": {},
+  "driving": null,
+  "doorDamage": {},
+  "round": {
+    "size": 0,
+    "cleared": false,
+    "start": 0,
+    "number": 1
+  },
+  "loaded": {
+    "courier": 0,
+    "warden": 6,
+    "grouse": 0,
+    "burst": 0,
+    "falcon": 0,
+    "comet": 0
+  }
+}

@@ -1,8 +1,11 @@
 import earcut from 'earcut'
+import {T} from './mesh.js'
 import {waterHeight,waterProfiles} from './basins.js'
-import {roofPlan,skyline} from './roofline.js'
+import {skyline} from './roofline.js'
+import {architecture,massing} from './regions.js'
+import {cityRoof,distantRoof} from './city-roofs.js'
 import {halfSpan,canopy,addCrowns,survey} from './aerial.js'
-import {centerBox,hash,roofHeight,dist2,centroid,clamp,mix,scale} from './geo.js'
+import {centerBox,hash,dist2,centroid,clamp,mix,scale} from './geo.js'
 
 // The horizon uses a much coarser view of the same generator. Coordinates
 // snap to the global height lattice. Moving to another sector preserves the
@@ -106,9 +109,12 @@ export function panorama(land,origin,res=0){
   for(const f of fs){
     if(!f.tags.building||f.kind!=='area'||f.p.length<3)continue
     const p=centroid(f.p),d=dist2(p,origin)
-    const height=Math.max(3.12,roofHeight(f.tags))
-    if(res?d>1480**2:d>1180**2||d>746**2&&height<6.1)continue
-    const base=elevation(p),h=base+height,c=side(f)
+    if(d>(res?1480:1180)**2)continue
+    const regional=architecture(land.w,f,p)
+    const {height,levels}=massing(f)
+    if(!res&&d>746**2&&height<6.1)continue
+    const base=elevation(p),h=base+height,c=regional?.c??side(f)
+    const wall=regional?.tex===T.curtain?5:regional?.tex===T.precast?6:regional?.family==='lantern'?7:2
     const points=[],holes=[]
     const start=pos.length/3
     for(const ring of [f.p,...(f.holes||[])]){
@@ -118,18 +124,19 @@ export function panorama(land,origin,res=0){
       for(let i=0;i<ring.length;i++){
         const x=ring[i][0]-x0,z=ring[i][1]-z0
         points.push(x,z)
-        const k=vertex(x,h,z,c,2),next=i+1===ring.length?first:k+2
-        vertex(x,base-4,z,scale(c,.53),2)
+        const k=vertex(x,h,z,c,wall),next=i+1===ring.length?first:k+2
+        vertex(x,base-4,z,scale(c,.53),wall)
         indices.push(k,k+1,next,next,k+1,next+1)
       }
     }
-    const plan=roofPlan(f,p)
+    const plan=cityRoof(f,p,regional,levels)
     if(!plan.rise){
       const roof=pos.length/3
       if(res)for(let i=0;i<points.length;i+=2)vertex(points[i],h,points[i+1],plan.colour,4)
       for(const i of earcut(points,holes))indices.push(res?roof+i:start+2*i)
     }
     if(plan.main||plan.rise||plan.utility)skyline(plan,h,origin,vertex,indices)
+    if(plan.accent)distantRoof(plan.accent,h,origin,vertex,indices)
     buildings++
   }
   return {origin,res,sheet,span:halfSpan*2,treeCount:trees.length,position:Float32Array.from(pos),colour:Uint8Array.from(colour),
