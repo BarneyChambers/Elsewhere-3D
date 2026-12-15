@@ -1,6 +1,6 @@
 import {infectedInView,applyInjury,rememberImpact} from './infected-hit.js'
 import {crawling,disarmed,impaired,mobility,heightOf} from './injury.js'
-import {cattleInView} from './cattle.js'
+import {livestockInView} from './cattle.js'
 import {guns} from './field-kit.js'
 import {frontRow} from './siege.js'
 import {populateAt,lastVisible,spawnExposed} from './population.js'
@@ -465,7 +465,7 @@ export class Horde{
     const self={p:g.p,y:height}
     const hits=[]
     infectedInView(g,aim,self,style,depth,canReach,hits)
-    cattleInView(g,aim,self,depth,canReach,hits)
+    livestockInView(g,aim,self,depth,canReach,hits)
     hits.sort((a,b)=>a.score-b.score)
     let point
     for(const {z,animal,contact,part} of hits.slice(0,style.limit)){

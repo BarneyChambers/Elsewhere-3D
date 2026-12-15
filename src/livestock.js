@@ -1,10 +1,11 @@
-import {cattleHealth} from './cattle.js'
+import {cattleHealth,sheepHealth} from './cattle.js'
 import {domestic,species} from './habitats.js'
 import {add,dist,sub,unit} from './geo.js'
 import {roomFor} from './packing.js'
 import {noteAnimal} from './observations.js'
 
 const feed=['greens','carrot','apple','pear']
+const maxHurt=Math.max(cattleHealth,sheepHealth)
 const food={greens:'greens',carrot:'carrots',apple:'apple',pear:'pear'}
 const product={
   sheep:{id:'thread',count:2,verb:'Gather loose wool',result:'Wound the loose fleece into two reels'},
@@ -18,7 +19,7 @@ export function careHistory(g,raw){
   }
   if(raw?.day===g.day&&raw.hurt&&typeof raw.hurt==='object'){
     for(const [key,damage] of Object.entries(raw.hurt).slice(0,640)){
-      if(/^\d{1,10}$/.test(key)&&Number.isFinite(damage)&&damage>0)hurt[key]=Math.min(cattleHealth,damage)
+      if(/^\d{1,10}$/.test(key)&&Number.isFinite(damage)&&damage>0)hurt[key]=Math.min(maxHurt,damage)
     }
   }
   return {day:g.day,ids:fed,hurt}

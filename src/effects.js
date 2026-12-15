@@ -1,4 +1,6 @@
 import {crawling} from './injury.js'
+import {livestockHealth} from './cattle.js'
+import {species} from './habitats.js'
 import {add,sub,dot,unit,clamp,facing,lerp,mix,dist2,hash} from './geo.js'
 import {inWell,stairHeight} from './stairs.js'
 import {breakWindow} from './windows.js'
@@ -180,8 +182,8 @@ export class Effects{
       if(k>.001)hits.push({z,k})
     }
     for(const a of g.wildlife?.animals||[]){
-      if(a.kind!=='dairy-cow'||a.down)continue
-      const k=probe(a.p,a.y+a.size)
+      if(!livestockHealth(a.kind)||a.down)continue
+      const k=probe(a.p,a.y+species[a.kind].focus*a.size)
       if(k<=.001)continue
       g.wildlife.strike(g,a,power*Math.pow(k,.724),p)
       this.lastHit=g.time

@@ -820,7 +820,7 @@ export class Game extends Survival{
     if(this.mission&&dist2(this.mission.tower,this.p)<270**2)out.push({id:'relay',type:'tower',p:this.mission.tower,u:[1,0],y:this.mission.y})
     for(const b of this.structures)out.push(b)
     for(const d of this.drops)if((!this.cache[d.id]||Object.keys(this.cache[d.id]).length)&&d.kind!=='infected'&&
-      !(d.kind==='carcass'&&this.wildlife.animals.some(a=>a.down&&a.id===d.cow?.id)))
+      !(d.kind==='carcass'&&this.wildlife.animals.some(a=>a.down&&a.id===(d.animal||d.cow)?.id)))
       out.push({...d,y:d.y-.12,u:[1,0],type:'dropped'})
     return out
   }

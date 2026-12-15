@@ -12,7 +12,7 @@ export const ingredients=[
   ['eggs','Farm eggs',.24,14,1,'Four eggs in a folding card box. Cook them first.',{perish:2880,risk:35}],
   ['cheese','Waxed cheddar',.21,24,-3,'A sharp wedge in red wax. Melts well.',{perish:5760}],
   ['sausage','Smoked sausage',.29,31,-8,'Dense and salty. Good in a skillet.',{perish:4320}],
-  ['steak','Raw steak',.32,16,0,'Fresh beef. Cook it with potatoes and carrots for Sunday dinner.',{perish:1080,risk:58}],
+  ['steak','Raw steak',.32,16,0,'Cook it with potatoes and carrots for Sunday dinner.',{perish:1080,risk:58}],
   ['flour','Baker’s flour',.39,0,0,'Stoneground flour for pies, tarts and pastries.',{ingredient:true}],
   ['sugar','Sugar cubes',.11,6,-1,'Crumbling at the corners. Dissolve in a drink or a preserve.',{energy:6}],
   ['coffee','Roast coffee beans',.18,0,0,'Dark beans in a folded paper bag. Brew over a fire.',{ingredient:true}],

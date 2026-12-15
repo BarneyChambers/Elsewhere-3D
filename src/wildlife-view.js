@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {dist2} from './geo.js'
 import {compressed} from './files.js'
-import {cowFalls} from './cattle-pose.js'
+import {cowFalls,sheepFalls} from './cattle-pose.js'
 import {animalLimit} from './wildlife.js'
 
 // Two levels share UVs, weights and vertices. Use views into the original
@@ -43,6 +43,7 @@ async function load(view,key){
   const data=await compressed(GAME_FILES.animals[key]).arrayBuffer()
   const model=readAnimal(data)
   if(key==='dairy-cow')cowFalls(model)
+  if(key==='sheep')sheepFalls(model)
   const {clips,meshes,poses,jpeg}=model
   const url=URL.createObjectURL(new Blob([jpeg],{type:'image/jpeg'}))
   let coat

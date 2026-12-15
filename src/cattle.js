@@ -1,25 +1,47 @@
 import {add,clamp,dist2,facing,TAU} from './geo.js'
-import {makeAnimal} from './habitats.js'
+import {makeAnimal,species} from './habitats.js'
 import {capsuleDepth,pointOnRay} from './actor-ray.js'
 
 // The herd is deterministic by pasture and day. Injuries outlive changes
 // of sector and the night cycle. A new day's herd gets its own IDs.
-export const cattleHealth=110
-export function cowDepth(a,aim){
+export const cattleHealth=110,sheepHealth=60
+export const livestockHealth=kind=>kind==='dairy-cow'?cattleHealth:kind==='sheep'?sheepHealth:0
+export const cowDepth=(a,aim)=>herdDepth(a,aim,false)
+export const sheepDepth=(a,aim)=>herdDepth(a,aim,true)
+function herdDepth(a,aim,sheep){
   const [fx,fz]=facing(a.yaw),s=a.size
   // Positive model X points to the animal's left.
   const x=a.p[0]-aim.p[0],y=a.y-aim.y,z=a.p[1]-aim.p[1]
   const q=(l,h,f)=>[x+(fz*l+fx*f)*s,y+h*s,z+(fz*f-fx*l)*s]
   let d=Infinity
   const body=(a,b,r)=>{d=Math.min(d,capsuleDepth(aim.axis,a,b,r*s))}
+  const graze=(a.action==='graze'?1-a.blend:0)+(a.last==='graze'?a.blend:0)
+  const look=a.action==='idle'?Math.max(0,-Math.cos(a.phase*TAU/6.03-.52))*(sheep?.111:.24):0
+  const moving=a.action==='walk'||a.action==='trot'
+  if(sheep){
+    // Follow the sheep's own fleece outline and quicker gait. The bent
+    // neck leaves clear space where the raised muzzle would normally be.
+    body(q(0,.555,-.276),q(0,.555,.19),.232)
+    const neck=q(.2*look,.733-.41*graze,.458-.044*graze-.23*look)
+    const jaw=q(look,.734-.588*graze+.38*look,.61-.117*graze-.47*look)
+    body(q(0,.61,.256),neck,.126)
+    body(neck,jaw,.101)
+    body(jaw,q(look,.691-.61*graze,.648-.132*graze-.5*look),.059)
+    const trot=a.action==='trot',beat=a.phase*TAU/(trot?.5:5/6)
+    for(const side of [-1,1])for(const end of [-1,1]){
+      const front=end===1
+      const stride=moving?.218*side*(trot?-end*Math.cos(beat):front?Math.sin(beat-.41):Math.cos(beat)):0
+      const mid=q(.092*side,front?.182:.237,(front?.227:-.372)+stride*.52)
+      body(q(.104*side,.401,front?.258:-.289),mid,.059)
+      body(mid,q(.09*side,.038,(front?.266+.02*graze:-.319)+stride),.033)
+    }
+    return d
+  }
   body(q(0,1.12,-.61),q(0,1.12,.55),.373)
   body(q(0,.93,-.6),q(0,.97,.55),.31)
-  const graze=(a.action==='graze'?1-a.blend:0)+(a.last==='graze'?a.blend:0)
-  const look=a.action==='idle'?Math.max(0,-Math.cos(a.phase*TAU/6.03-.52))*.24:0
   const jaw=q(look,1.15-.89*graze,1.21-.22*graze)
   body(q(0,1.19,.62),jaw,.237)
   body(jaw,q(look,1-.91*graze,1.35-.32*graze),.154)
-  const moving=a.action==='walk'||a.action==='trot'
   const beat=a.phase*TAU/(a.action==='walk'?1.3:.867)
   for(const side of [-1,1])for(const end of [-1,1]){
     const stride=moving?-.39*side*end*Math.cos(beat+(a.action==='walk'?1.19:0)):0
@@ -31,10 +53,10 @@ export function cowDepth(a,aim){
   }
   return d
 }
-export function cattleInView(g,aim,self,depth,canReach,hits){
+export function livestockInView(g,aim,self,depth,canReach,hits){
   for(const animal of g.wildlife?.animals||[]){
-    if(animal.kind!=='dairy-cow'||animal.down||dist2(aim.p,animal.p)>(depth+2)**2)continue
-    const d=cowDepth(animal,aim)
+    if(!livestockHealth(animal.kind)||animal.down||dist2(aim.p,animal.p)>(depth+2)**2)continue
+    const d=animal.kind==='sheep'?sheepDepth(animal,aim):cowDepth(animal,aim)
     if(d<.1||d>depth)continue
     const contact=pointOnRay(aim,d)
     if(!canReach(self,contact)||!canReach(aim,contact))continue
@@ -42,7 +64,7 @@ export function cattleInView(g,aim,self,depth,canReach,hits){
   }
 }
 function collapse(g,a,side,age){
-  const f=facing(a.yaw),s=a.size*.68
+  const f=facing(a.yaw),s=a.size*species[a.kind].radius
   const slope=(g.space.height(add(a.p,f,s))-g.space.height(add(a.p,f,-s)))/(2*s)
   a.pitch=Number.isFinite(slope)?clamp(Math.atan(slope),-.38,.38):0
   a.down=true;a.feeding=false;a.stay=a.alert=a.gait=a.speed=a.bank=0
@@ -50,28 +72,33 @@ function collapse(g,a,side,age){
   a.action=side>0?'fallLeft':'fallRight'
   a.phase=age
 }
-export function fallCow(g,a,from){
+export function fallLivestock(g,a,from){
   const [fx,fz]=facing(a.yaw)
   const side=(from[0]-a.p[0])*fz-(from[1]-a.p[1])*fx>=0?1:-1
   collapse(g,a,side,0)
-  const f=g.addDrop(a.p,'carcass','cow/'+a.id,{steak:2},a.y)
-  f.name='Fallen dairy cow'
-  f.cow={id:a.id,yaw:a.yaw,side}
-  g.stats.cattle=(g.stats.cattle||0)+1
-  g.message('Dairy cow down',1.4)
+  const sheep=a.kind==='sheep',label=species[a.kind].label
+  const loot=sheep?{steak:1}:{steak:2}
+  if(sheep&&!g.livestock.ids[a.id])loot.thread=1
+  const f=g.addDrop(a.p,'carcass',(sheep?'sheep/':'cow/')+a.id,loot,a.y)
+  f.name='Fallen '+label.toLowerCase()
+  f.animal={kind:a.kind,id:a.id,yaw:a.yaw,side}
+  const key=sheep?'sheep':'cattle'
+  g.stats[key]=(g.stats[key]||0)+1
+  g.message(label+' down',1.4)
   g.onSave()
 }
-export function restoreCattle(g,animals,limit){
+export function restoreLivestock(g,animals,limit){
   // Stock and expiry use the same records as other world drops. A looted
   // animal can stay in sight, but can never be collected twice.
   for(const d of g.drops){
-    const cow=d.cow
-    if(d.kind!=='carcass'||!cow||!Number.isInteger(cow.id)||!Number.isFinite(cow.yaw)||
-      dist2(d.p,g.p)>189**2||!g.space.get(d.p)||animals.some(a=>a.id===cow.id))continue
+    const body=d.animal||d.cow // older saves only stored fallen dairy cows
+    const kind=d.animal?.kind??'dairy-cow'
+    if(d.kind!=='carcass'||!body||!livestockHealth(kind)||!Number.isInteger(body.id)||!Number.isFinite(body.yaw)||
+      dist2(d.p,g.p)>189**2||!g.space.get(d.p)||animals.some(a=>a.id===body.id))continue
     if(animals.length>=limit)break
-    const a=makeAnimal('dairy-cow',d.p.slice(),g.space.height(d.p),cow.id)
-    a.yaw=cow.yaw
-    collapse(g,a,cow.side,2)
+    const a=makeAnimal(kind,d.p.slice(),g.space.height(d.p),body.id)
+    a.yaw=body.yaw
+    collapse(g,a,body.side,2)
     animals.push(a)
   }
 }
