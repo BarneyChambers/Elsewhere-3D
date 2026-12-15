@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {featureList,featureCsv,stages,catalogue,category,csv,outfitRows,outfitFilter,outfitCsv,priorities,phases,statuses,scopes} from '../tools/production/catalogue.mjs'
 import {items as supplies} from '../src/items.js'
+import {readLocation} from '../src/location.js'
 
 const items=JSON.parse(readFileSync('docs/Production-backlog.json','utf8'))
 const changes=JSON.parse(readFileSync('tools/production/changes.json','utf8'))
@@ -14,6 +15,13 @@ test('playtest feedback is independently searchable, exportable and tied to code
   for(const row of features){
     assert(stages.includes(row.state)&&row.title&&row.note&&row.area)
     if(row.state==='Playable'||row.commit)assert.match(row.commit,/^[a-f0-9]{7,40}$/)
+    for(const [name,hash] of Object.entries(row.places||{})){
+      assert(name.trim()&&hash.startsWith('#seed='))
+      const location=readLocation(hash)
+      assert(location?.view&&location.point)
+      assert(featureList(features,'',name+' '+location.seed).includes(row))
+      assert(featureCsv([row]).includes(hash))
+    }
   }
   const visible=featureList(features,'Playable','handle door')
   assert.ok(visible.some(x=>x.id==='door'))

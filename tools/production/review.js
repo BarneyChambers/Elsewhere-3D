@@ -6,6 +6,7 @@ const {select,categories,index,reverse}=catalogue(rows)
 const changed=new Set(Object.keys(changes))
 const key='elsewhere3d.review.0b28c92'
 const game='https://github.com/BarneyChambers/Elsewhere-3D'
+const play=location.protocol==='file:'?'./Elsewhere%203D.html':'http://127.0.0.1:4173/'
 const baseline='0b28c92'
 const generator='https://github.com/BarneyChambers/Elsewhere/blob/0de78731029fcacacef134b6a356c0db43033056/'
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -96,6 +97,11 @@ function brief(){
   </div>`
 }
 let stage='',visible=[]
+function places(links){
+  if(!links)return ''
+  return `<span class="visits"><small>Open in game</small>${Object.entries(links)
+    .map(([label,hash])=>wrap(label,play+hash)).join('')}</span>`
+}
 function drawFeatures(sync=true){
   const search=$('featureSearch').value
   visible=featureList(features,stage,search)
@@ -104,7 +110,7 @@ function drawFeatures(sync=true){
   $('export').disabled=!visible.length
   $('featureRows').innerHTML=visible.map(row=>`<article class="logRow">
     <div><small>${esc(row.area)}</small><h2>${esc(row.title)}</h2></div>
-    <p>${esc(row.note)}</p>
+    <p>${esc(row.note)}${places(row.places)}</p>
     <div><span class="stage stage${stages.indexOf(row.state)}">${esc(row.state)}</span>
     ${row.commit?wrap(row.commit,game+'/commit/'+row.commit):''}</div>
   </article>`).join('')||'<p class="empty">No matching requests. Try another search or select All entries.</p>'
@@ -150,8 +156,7 @@ function evidence(text,revision){
 function homeSample(){
   const {totals:t,stops,revision}=sample
   const fmt=n=>n.toLocaleString('en-GB')
-  const url=location.protocol==='file:'?'./Elsewhere%203D.html':'http://127.0.0.1:4173/'
-  const link=s=>wrap(s.title,url+'?postcard='+encodeURIComponent(s.id))
+  const link=s=>wrap(s.title,play+'?postcard='+encodeURIComponent(s.id))
   return `<details class="homes">
     <summary>Compare interiors at ${stops.length} city stops</summary>
     <p>Build ${wrap(revision,game+'/tree/'+revision)} generated ${fmt(t.floors)} floors in ${fmt(t.buildings)} buildings. The ${fmt(t.homes)} homes use ${Object.keys(sample.layouts).length} layouts and ${Object.keys(sample.households).length} household themes. The ${wrap('earlier audit',game+'/blob/main/docs/Interior-sample.json')} found no wash fixtures in 1,100 homes.</p>
