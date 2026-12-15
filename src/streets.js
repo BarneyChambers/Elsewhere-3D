@@ -362,10 +362,6 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       n.drape(tile,a,dir(r()*TAU),.025,r(.61,1.3),r(.58,2.3),0x463b32,T.grime)
     }
   })
-  if(!t.bridge)each(53,9,(x,r,id)=>{
-    const p=q(x,r(-w*.26,w*.26))
-    if(tile.owns(p))tile.spawn(p,id)
-  })
 }
 export function ways(tile,f){
   const t=f.tags,w=width(t),m=tile.base,n=tile.near

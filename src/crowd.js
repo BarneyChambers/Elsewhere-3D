@@ -8,6 +8,8 @@ import {crowdRange,crowdPresence} from './population.js'
 import {region} from './injury.js'
 import {bakeInjuries,injuryClip,injuryRow,injuredRows,sampleCount} from './injured-motion.js'
 import {WoundView,fragmentLimit} from './wound-view.js'
+import {garments,wornGear} from './infected-gear.js'
+import {InfectedPacks} from './infected-wear.js'
 import {TAU,clamp,dist2,facing,hash} from './geo.js'
 
 const capacity=MAX_INFECTED+fragmentLimit
@@ -204,7 +206,7 @@ function group(source,view,map,lod,head,face,bloodOn){
     weights[4*i+2]=y/(x+y||1)
     weights[4*i+3]=sectors[weights[4*i]]
   }
-  const transitions=new THREE.InstancedBufferAttribute(new Float32Array(capacity*2),2)
+  const transitions=new THREE.InstancedBufferAttribute(new Float32Array(capacity*3),3)
   transitions.setUsage(THREE.DynamicDrawUsage)
   geo.setAttribute('crossPose',transitions)
   for(const name of ['facade','opening']){
@@ -255,6 +257,7 @@ export class Crowd{
       new THREE.Color(.59,.79,.77),new THREE.Color(.53,.58,.63),new THREE.Color(.81,.61,.53),new THREE.Color(.92,.66,.48)]
     this.m=new THREE.Matrix4();this.lean=new THREE.Matrix4();this.visible=[];this.blends=new WeakMap()
     this.live=new RagdollAtlas(poses,rigs,rows,this.blends,injuredRows*rigs.length)
+    this.packs=new InfectedPacks(view,this.live,MAX_INFECTED)
     bakeInjuries(this.live,rows*rigs.length,FRAMES+1)
     this.wounds=new WoundView(view)
   }
@@ -263,6 +266,7 @@ export class Crowd{
     g.horde.contacts.palette=this.live
     this.bloodOn.value=view.settings.blood===false?0:1
     this.wounds.begin()
+    this.packs.begin()
     for(const m of this.bands)m.count=0
     const near=[8,12,18][q]**2,mid=[21,35,50][q]**2,limit=crowdRange[q]**2
     const ahead=g.aim?.axis?[g.aim.axis[0],g.aim.axis[2]]:facing(g.camYaw),buffer=this.visible
@@ -321,11 +325,13 @@ export class Crowd{
       track.fraction=lod===0?frame%1:0
       const live=z.ragdoll?this.live.write(z):-1
       track.live=live
+      const gear=wornGear(g,z),garment=garments[gear]||0
+      const {facade,opening,crossPose}=b.geometry.attributes
       if(live>=0){
         const recovery=z.ragdoll.gettingUp
         const rise=recovery?clamp((z.ragdoll.age-recovery.at-.719)/.263):0
-        b.geometry.attributes.crossPose.setXY(i,row,rise*rise*(3-2*rise))
-      }else b.geometry.attributes.crossPose.setXY(i,track.from,track.blend)
+        crossPose.setXYZ(i,row,rise*rise*(3-2*rise),garment)
+      }else crossPose.setXYZ(i,track.from,track.blend,garment)
       const scale=z.scale,y=z.ragdoll?.origin.y??z.floorY??g.space.ground(z.p),m=this.m
       const roll=reaction?(reaction.side||.36)*.116*Math.sin(Math.PI*clamp(age/.248)):0
       m.makeRotationY(Math.PI-z.yaw+roll*1.83)
@@ -342,7 +348,7 @@ export class Crowd{
       a[11]=-(1+(z.missing||0)+track.seed*.99999)
       a[15]=crowdPresence(Math.sqrt(d),q,track.seed)
       a[12]=z.p[0]-origin[0];a[13]=y;a[14]=z.p[1]-origin[1]
-      const {facade,opening}=b.geometry.attributes
+      if(gear&&!garment)this.packs.add(gear,model,m,crossPose,i)
       wallContact(g,z,y,facade,opening,i)
       if(z.missing&&lod<2)this.wounds.caps(this.live,z,m,b.geometry)
       b.setMatrixAt(i,m)
@@ -350,6 +356,7 @@ export class Crowd{
       if(d<144&&hits<10)view.uniforms.soles.value[hits++].set(a[12],y,a[14],1)
     }
     this.wounds.sync(view,g,this)
+    this.packs.flush()
     this.live.flush()
     for(const b of this.bands){
       b.visible=b.count>0

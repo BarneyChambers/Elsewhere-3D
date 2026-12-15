@@ -3,6 +3,7 @@ import {recording,noteTapes} from './recordings.js'
 import {sip} from './food-props.js'
 import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing} from './finds.js'
 import {addStock} from './local-stock.js'
+import {isWearable} from './infected-gear.js'
 import {roomFor,kgLimit,fits,packMass} from './packing.js'
 import {cancelField,reconcileLoads} from './field-state.js'
 import {reserved,inWell} from './stairs.js'
@@ -185,12 +186,17 @@ export class Survival {
     for(let n=0;n<8;n++)if(this.space.water(add(this.p,dir(n*Math.PI/4),2.7)))return true
     return false
   }
-  addDrop(p,kind,ref,bag,refY=this.y,support=p===this.p?this.support:null){
+  addDrop(p,kind,ref,bag,refY=this.y,support=p===this.p?this.support:null,gear){
     const id=ref?'drop/'+ref:'drop/'+(++this.serial)
     const f={id,p:p.slice(),kind,name:kind==='infected'?'Fallen infected':'Dropped supplies',y:this.space.ground(p,refY)+.12}
     if(this.space.room(p)?.stairs)f.story=this.space.room(p,refY)?.level||0
     if(support)placeCargo(this,f,support)
     const loot=bag||addStock(f,contents(id,kind,this.seedInt),this.seedInt)
+    if(kind==='infected'&&isWearable(gear)){
+      // Keep normal pockets, even when their independent draw was empty.
+      f.gear=gear
+      loot[gear]=1
+    }
     if(!Object.keys(loot).length)return
     this.cache[id]=loot;this.drops.push(f)
     for(const k in loot)if(items[k]?.perish)this.storeUntil(id,k,this.clock+items[k].perish)

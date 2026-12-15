@@ -4,6 +4,7 @@ import {cattleInView} from './cattle.js'
 import {guns} from './field-kit.js'
 import {frontRow} from './siege.js'
 import {populateAt,lastVisible,spawnExposed} from './population.js'
+import {infectedGear} from './infected-gear.js'
 import {spendField} from './field-state.js'
 import {PURSUIT_SPEED,pursuitSpeed} from './pace.js'
 import {recoilDistance} from './combat.js'
@@ -168,10 +169,15 @@ export class Flow{
 
 export function infected(id,p,seed,aggressive=false){
   const r=random(hash(id,seed))
-  const swift=r()<.23
-  return {id,p:p.slice(),home:p.slice(),scale:r(.91,1.095),model:r.int(1,8),yaw:r(-Math.PI,Math.PI),
+  const swift=r()<.23,gear=infectedGear(id,seed)
+  return {id,p:p.slice(),home:p.slice(),...(gear&&{gear}),scale:r(.91,1.095),model:r.int(1,8),yaw:r(-Math.PI,Math.PI),
     hp:swift?69:98,pursuit:pursuitSpeed(id,seed),speed:0,stagger:0,attack:0,fall:0,wind:0,phase:r()*TAU,pace:swift?r(3.87,4.75):r(2.18,3.53),
     wander:r(0,8),sight:r(0,.18),alert:aggressive?60:0,wait:r(0,.8),see:false,stuck:0,force:aggressive}
+}
+function dropBelongings(g,z){
+  if(z.dropped)return
+  z.dropped=true
+  g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p),z.support,z.gear)
 }
 const CELL=1.52, key=(x,z)=>x*1024+z
 export class Horde{
@@ -195,11 +201,17 @@ export class Horde{
       const distance=dist2(f.p,g.p)
       if(distance>populateAt**2||!g.space.get(f.p))return
       if(d.deferred?.get(f.id)>g.time)return
-      if(g.killed[f.id]||g.enemies.some(z=>z.id===f.id)||distance<(group?26:16)**2){
+      if(Object.hasOwn(g.killed,f.id)||f.wreck&&g.wreckage[f.wreck]||
+        g.enemies.some(z=>z.id===f.id)||distance<(group?26:16)**2){
         spawned.add(f.id)
         return
       }
-      const clear=q=>g.space.get(q)&&!g.space.solid(q,g.space.height(q),.36)&&!g.space.water(q)&&!g.space.room(q)&&!g.enemies.some(z=>z.hp>0&&dist2(q,z.p)<.88)
+      const clear=q=>{
+        if(!g.space.get(q)||g.space.water(q))return false
+        const room=g.space.room(q)
+        if(f.room?room?.id!==f.room:room)return false
+        return !g.space.solid(q,room?.y??g.space.height(q),.34,1.8)&&!g.enemies.some(z=>z.hp>0&&dist2(q,z.p)<.88)
+      }
       let q=f.p
       if(!clear(q)){
         if(!group)return
@@ -221,6 +233,12 @@ export class Horde{
       spawned.add(f.id)
       const z=infected(f.id,q,g.seedInt)
       if(group)z.group=group.id
+      if(f.room){
+        z.resident={id:f.room,out:f.out}
+        z.floorY=g.space.ground(q)
+        z.yaw=f.yaw
+      }
+      z.radius=f.wreck?2.6:group?5.2:3.6
       g.enemies.push(z)
     }
     for(const f of d.spawns)addOne(f)
@@ -301,6 +319,7 @@ export class Horde{
         return true
       }
       if(!far&&g.time-z.deadTime<45)return true
+      dropBelongings(g,z)
       removed.add('drop/'+z.id)
       return false
     })
@@ -516,9 +535,7 @@ export class Horde{
         }
         if(!tumbling)z.fall=clamp(z.fall+dt*.78)
         z.speed=0
-        if(z.fall===1&&!z.dropped){
-          z.dropped=true;g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p),z.support)
-        }
+        if(z.fall===1)dropBelongings(g,z)
         continue
       }
       count++
@@ -555,6 +572,12 @@ export class Horde{
       }else z.stagger=Math.max(0,z.stagger-dt)
       const chase=z.alert>0||z.force||!!z.flight
       if(chase)alerted++
+      // Quiet residents idle by the furniture they used in life. Outside
+      // noise or a sighting wakes them, an open door alone does not.
+      if(z.resident&&!chase&&!z.stagger&&!z.attack){
+        z.speed=0
+        continue
+      }
       const aim=chase&&(z.see||z.force)&&!z.decoy?g.p:z.memory||z.home
       let u=unit(sub(aim,z.p)),speed=0
       const entry=chase&&approachWindow(g,z)
@@ -563,11 +586,11 @@ export class Horde{
         if(z.wander<=0){
           const r=random(hash(z.id,Math.floor(g.time)))
           z.wander=r(4,9)
-          z.memory=add(z.home,dir(r()*TAU),r(2,9))
+          z.memory=add(z.home,dir(r()*TAU),r(2,z.radius||9))
         }
         if(z.wander>1.8&&distance<72&&dist2(z.p,aim)>1)speed=.47
       }else{
-        const indoor=entry||(base&&!z.decoy?floorDestination(g,z,base,building,aim):null)
+        const indoor=entry||(base&&(!z.decoy||z.resident)?floorDestination(g,z,base,building,aim):null)
         // Use the open entrance directly when a higher floor is hiding
         // the survivor. The outdoor grid rounds door jambs to whole metres.
         // Keep the sight probe inside the .291 m movement capsule so that

@@ -6,6 +6,7 @@ import {insideFloor,walkingGrid,openRoutes,needsApproach,servicePiece} from './f
 import {planFor,arrangeHome,arrangeWorkplace,clearApproach,planSizes,upstairsUse} from './floor-plans.js'
 import {expandBathrooms,bathroomParts,drawFitting,bathFloor} from './interior-fixtures.js'
 import {identity} from './local-stock.js'
+import {household} from './outbreak.js'
 import {dressFurniture,placeFind} from './interior-props.js'
 import {shelves} from './interior-stock.js'
 import {Batch,T} from './mesh.js'
@@ -124,6 +125,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
     else arrangeWorkplace(room,e,plan,areaM,place,sizes)
 
     openRoutes(room,grid,shelf)
+    if(plan.home&&!room.level&&tile.spawns)household(tile,room,grid,e.out)
     expandBathrooms(room)
     room.lamps=room.lamps.filter(p=>shapeOK(p,room.u,2.72,.76))
   }

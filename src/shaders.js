@@ -301,10 +301,14 @@ uniform vec2 windVelocity;
 #ifdef USE_INSTANCING
  uniform highp sampler2D poses;
  attribute vec4 rigJoints;
- attribute vec2 crossPose;
  #ifdef INFECTED
+  attribute vec3 crossPose;
+  uniform vec3 headBase;
+  varying vec2 outerwear;
   varying float identity, crowdCoverage;
   attribute vec4 facade, opening;
+ #else
+  attribute vec2 crossPose;
  #endif
  #ifdef DISTANT
   attribute vec3 dyed;
@@ -399,13 +403,21 @@ void main(){
      #ifdef INFECTED
        identity=fract(encoded);
        crowdCoverage=instanceMatrix[3].w;
+       // Reuse the bound body regions. The short rig has a lower belt
+       // and cuffs, but the same proportions relative to the head joint.
+       float h=position.y/headBase.y;
+       float waist=crossPose.z>1.5?.574:.633;
+       float coverage=rigJoints.w==32.?smoothstep(waist,waist+.031,h)
+                     :rigJoints.w<=2.&&crossPose.z>1.5?smoothstep(.625,.657,h):0.;
+       outerwear=vec2(crossPose.z,coverage*(1.-smoothstep(.923,.956,h)));
+       if(crossPose.z>.5)transformed+=normal*outerwear.y*.014;
      #endif
      int frame=int(instanceMatrix[0].w+.5);
      mat4 bone=rig(frame);
      float f=instanceMatrix[1].w;
      if(f>.001)bone=bone*(1.-f)+rig(frame+1)*f;
      if(crossPose.y>.001)bone=bone*(1.-crossPose.y)+rig(int(crossPose.x+.5))*crossPose.y;
-     transformed=mat3(instanceMatrix)*(bone*vec4(position,1.)).xyz+instanceMatrix[3].xyz;
+     transformed=mat3(instanceMatrix)*(bone*vec4(transformed,1.)).xyz+instanceMatrix[3].xyz;
      objectNormal=mat3(instanceMatrix)*mat3(bone)*normal;
      #ifdef INFECTED
        // Roll the last part of a reach into the wall smoothly. Reserve
@@ -560,6 +572,7 @@ uniform sampler2D signs;
  uniform vec3 headBase;
  uniform vec4 anatomy;
  varying float identity, crowdCoverage;
+ varying vec2 outerwear;
 #endif
 #ifdef STREET
  varying vec3 rest;
@@ -1419,6 +1432,25 @@ void main(){
    float torso=smoothstep(.72,.83,rest.y)*(1.-head)*(1.-skin*.73);
    albedo=mix(albedo,mix(vec3(l),albedo,.63)*accent*(.79+fract(identity*8.9)*.68),torso*.86);
    albedo*=.89+head*.23;
+   if(outerwear.x>.5){
+     // Match the player's equipment colours before applying infection
+     // and wear. Quilting, pocket flaps and zip stay on the bound torso.
+     bool coat=outerwear.x>1.5;
+     vec3 cloth=outerwear.x>2.5?vec3(.752,.243,.109):coat?vec3(.112,.349,.392):vec3(.334,.252,.129);
+     cloth*=.72+.65*l;
+     #ifndef DISTANT
+      float h=rest.y/headBase.y;
+      float front=smoothstep(.042,.097,rest.z);
+      float seam=smoothstep(.414,.487,abs(fract(h*(coat?13.:21.))-.5));
+      float pocket=(1.-smoothstep(.041,.054,abs(abs(rest.x)-.083)))*front;
+      float flap=1.-smoothstep(.009,.014,abs(h-.814));
+      cloth*=1.-.23*seam+.34*flap*pocket;
+      float zip=(1.-smoothstep(.004,.011,abs(rest.x)))*front;
+      float stud=(1.-smoothstep(.003,.008,abs(abs(rest.x)-.083)))*flap*front;
+      cloth=mix(cloth,vec3(.65,.58,.43),max(zip,stud));
+     #endif
+     albedo=mix(albedo,cloth,smoothstep(.24,.72,outerwear.y)*.93);
+   }
    #ifdef DISTANT
     albedo*=.79;
    #endif

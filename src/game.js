@@ -244,7 +244,6 @@ export class Game extends Survival{
     }
     else if(this.mode==='survival'&&!this.flight){
       for(const d of a.sectors.values())this.horde.seedArea(d)
-      if(this.enemies.length<5)this.horde.wave(8,false)
     }
     this.horde.count=this.enemies.filter(z=>z.hp>0).length
     if(this.flight){
@@ -437,6 +436,7 @@ export class Game extends Survival{
       const a=this.partner
       push(a,'partner',(a.health<=0?'Help ':'Talk to ')+a.name,3.24)
     }
+      else if(f.gear&&items[f.gear]&&this.cache[f.id]?.[f.gear])push(f,'search','Search  ·  '+f.name+'  ·  '+items[f.gear].name,2.73)
     if(this.mission)push({p:this.mission.tower,y:this.mission.y+1},'relay','Tune emergency radio',3.47)
     const camp=campSource(this)
     if(camp)push(camp,'camper',camp.name+'  ·  Make camp',2)

@@ -1,4 +1,4 @@
-import {dist2,inShape,clamp,segDist2} from './geo.js'
+import {add,dist2,inShape,clamp,segDist2} from './geo.js'
 import {local,inWell,stairHeight,storey,onStair} from './stairs.js'
 
 // One small, lazy cost field per occupied storey. This is separate from the
@@ -18,7 +18,7 @@ class Field{
     this.neighbors=[-1,1,-w,w]
     for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){
       const p=this.point(i+j*w)
-      if(inShape(p,room)&&!inWell(room.stairs,p,.09)&&!g.space.solid(p,room.y,.319,1.56))this.wall[i+j*w]=0
+      if(inShape(p,room)&&!(room.stairs&&inWell(room.stairs,p,.09))&&!g.space.solid(p,room.y,.319,1.56))this.wall[i+j*w]=0
     }
   }
   point(i){return [this.x+i%this.width*step,this.z+Math.floor(i/this.width)*step]}
@@ -85,7 +85,9 @@ export function visitBuilding(g,z,here){
   let base
   if(here&&inShape(z.p,here))base=here
   else if(z.floorY!==undefined)base=g.space.room(z.p)
+  if(z.resident&&base?.id!==z.resident.id)delete z.resident
   if(!base?.stairs){
+    if(z.resident){z.floorY=base.y;return base}
     if(z.floorY!==undefined){delete z.floorY;delete z.flight}
     return null
   }
@@ -113,7 +115,17 @@ function followFlight(s,z,delta){
   return points[a.i]
 }
 export function floorDestination(g,z,base,here,aim){
-  const s=base.stairs,inside=inWell(s,z.p)
+  const s=base.stairs
+  // The outdoor flood cannot start inside a closed building. When a
+  // noise draws a resident out, approach the threshold from the room,
+  // then cross it or push against the leaf until the latch gives way.
+  if(z.resident&&(!s||!z.flight&&z.floorY<=base.y+.1&&!inWell(s,z.p))&&!inShape(aim,base)){
+    const out=z.resident.out
+    if(dist2(z.p,base.door)<.95**2)return add(base.door,out,.85)
+    return steerInside(g,z,base,add(base.door,out,-.74))
+  }
+  if(!s)return steerInside(g,z,base,aim)
+  const inside=inWell(s,z.p)
   const desired=base===here?g.y:s.y
   const delta=desired-z.floorY
   if(inside||z.flight){
@@ -128,9 +140,12 @@ export function floorDestination(g,z,base,here,aim){
     target=lanes(s)[sign===1?1:0][0]
     if(dist2(z.p,target)<.343**2)return followFlight(s,z,delta)
   }else if(!level&&here!==base)return null
+  const room=g.space.level(base,level)
+  return steerInside(g,z,room,target)
+}
+function steerInside(g,z,room,target){
   const clear=q=>g.space.cast(z.p,z.floorY+.82,q,z.floorY+.82,.301)>.995
   if(clear(target))return target
-  const room=g.space.level(base,level)
   let field=fields.get(room)
   if(!field||field.version!==g.navVersion)fields.set(room,field=new Field(g,room))
   return field.steer(z.p,target,clear)

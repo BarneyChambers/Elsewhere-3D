@@ -3,7 +3,7 @@ import {streetDistrict,pavingTypes} from './regions.js'
 import {holidayTraffic} from './caravan.js'
 import {Batch,T} from './mesh.js'
 import {shoreMask} from './shore.js'
-import {gathering} from './outbreak.js'
+import {gathering,streetPopulation} from './outbreak.js'
 import {localProfiles,waterProfiles,bankReach} from './basins.js'
 import {Relief} from './relief.js'
 import {freightYards} from './freight-yard.js'
@@ -17,7 +17,7 @@ import {vegetation} from './flora.js'
 import {courtyards} from './courtyards.js'
 import {furnishCourts} from './market.js'
 import {gardens} from './gardens.js'
-import {SIZE,HALF,GRID,dist,dist2,at,add,rect,normal,random,hash,dir,width,tileKey,tileAt,tile,centerBox,pad,hits,inside,contains,inShape,water,surface,segments,street,lerp,clamp,noise,nearest,segDist2} from './geo.js'
+import {SIZE,HALF,GRID,dist,dist2,at,add,rect,normal,dir,width,tileKey,tileAt,tile,centerBox,pad,hits,inside,contains,water,surface,segments,street,lerp,clamp,noise,nearest,segDist2} from './geo.js'
 
 function representation(f) {
   const t=f.tags
@@ -146,7 +146,6 @@ class Sector {
     const theta=Math.PI-Math.atan2(u[1],u[0])
     this.scenery.push({key,p,y,theta,scale,tone,tilt})
   }
-  spawn(p,id){this.spawns.push({p,id})}
   build(detail){
     // Reserve a label for each market stall before filling the per-sector
     // sign atlas with street numbers on the surrounding shops.
@@ -165,12 +164,7 @@ class Sector {
     assignFleet(this)
     gardens(this)
     vegetation(this)
-    const r=random(hash(this.key,this.seed))
-    const population=this.rooms.length
-    for(let k=0;k<(population>0?Math.min(9,Math.ceil(population*.47)):2);k++){
-      const p=add(this.origin,[r(-60,60),r(-60,60)])
-      if(!this.blocks.some(f=>inShape(p,f))&&!this.env.ocean)this.spawn(p,this.key+'/wild/'+k)
-    }
+    streetPopulation(this)
     const mask=paint(this,detail)
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box)}
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
