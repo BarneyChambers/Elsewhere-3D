@@ -10,7 +10,8 @@ export function arrangeHall(room,e,place,shapeOK,along,r){
   const depth=Math.max(...room.p.map(p=>dot(sub(p,e.p),v)))
   const breadth=Math.max(...room.p.map(p=>Math.abs(dot(sub(p,e.p),u))))
   const nave=room.hall==='nave'&&!room.level,gallery=room.hall==='gallery'
-  if(nave){
+  const lecture=room.hall==='lecture'
+  if(nave||lecture){
     // The service end faces the entrance. No sitting spot blocks an
     // adjacent seat, the stair or the central strip back to the door.
     if(depth>6.72)place('lectern',q(0,depth-1.34),u)
@@ -20,10 +21,13 @@ export function arrangeHall(room,e,place,shapeOK,along,r){
       for(let z=3.31;z<Math.min(depth-2.8,26);z+=2.147){
         if(Math.abs(z-depth*.5)<1.05&&depth>=14)continue
         const p=q(x,z)
-        if(shapeOK(p,u,3.68,1.77))place('pew',p,u)
+        if(shapeOK(p,u,3.68,1.77)){
+          const seat=place('pew',p,u)
+          if(lecture&&seat)seat.lecture=true
+        }
       }
     }
-    if(depth>6&&shapeOK(q(0,(depth-1.96)*.5),u,1.73,depth-2.22)){
+    if(!lecture&&depth>6&&shapeOK(q(0,(depth-1.96)*.5),u,1.73,depth-2.22)){
       room.runner={p:q(0,(depth-1.96)*.5),u,length:depth-2.22}
     }
   }else{
@@ -57,6 +61,16 @@ export function hallPiece(m,f,y){
   const box=(x,z,b,width,h,depth,c,t=T.wood)=>m.box(pt(x,z),y+b,width,h,depth,c,t,u,true)
   const beam=(a,b,r,c)=>m.beam(a,b,r,c,T.metal,5)
   if(type==='pew'){
+    if(f.lecture){
+      for(const x of [-.91,0,.91]){
+        box(x,0,.06,.085,.344,.28,metal,T.metal)
+        box(x,0,.368,.848,.135,.557,0x1e5555,T.cloth)
+        box(x,-.271,.46,.839,.485,.095,0x1e5555,T.cloth)
+        box(x,-.316,.904,.856,.078,.109,walnut)
+        box(x,-.324,.604,.763,.19,.044,walnut)
+      }
+      return
+    }
     box(0,0,.384,w,.119,.518,walnut)
     box(0,-.274,.456,w,.434,.069,dark)
     box(0,-.265,.886,w+.01,.083,.103,walnut)

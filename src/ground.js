@@ -38,6 +38,8 @@ export function layer(f){
   if(f.kind==='area'){
     if(water(t)) return 5
     if(f.delta)return f.delta.kind==='dune'||f.delta.kind==='levee'?4.7:4.6
+    if(f.campus?.kind==='campus')return 2.8
+    if(f.campus?.kind==='grove')return 3
     if(t.building)return 14
     if(t.aeroway && t.aeroway!=='aerodrome')return 9
     if(t.leisure||t.amenity||t['area:highway'])return 4

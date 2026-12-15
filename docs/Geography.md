@@ -8,6 +8,12 @@ In **Halcyon**, press **N**, open **Places → Explore → Infrastructure** and 
 
 The game reads the atlas's original piers, public entrances, private roads, rail alignment, stack plans and ship manifest. A surveyed deck carries traffic above the water even at a streaming boundary. The hull and cargo have collisions, while the ship, gantries and wagons are stationary. The link below the transfer shed is a mapped freight tunnel. It has no passenger service.
 
+## University grounds
+
+In Halcyon, follow the avenue from Southfield Road to the clock at Northwick University. The covered walks cross the Great Quad. Turn towards building B for the library, or past the lecture theatre to the two halls of residence. Press **M** for building letters and gates. Press **L** at a building to compare walking distances from all four entrances. In **N → Places → Infrastructure**, pick a building and choose a gate to see the path.
+
+The [campus](../Elsewhere/src/university.js) reserves its plot before the streets receive ordinary lots. Its crossings, doors, piers and tower heights feed the [scene](../src/university.js). Lecture seats, bedrooms, bookshelves and laboratories use the same interaction and search systems as the surrounding town. The [tests](../tests/university.test.mjs) sample walkways and the vehicle approach every half metre, including across sector boundaries.
+
 ## Shared world data
 
 Elsewhere 3D consumes one revision of [Elsewhere](https://github.com/BarneyChambers/Elsewhere). Building 3D packages that revision's viewer and generator together. Neither project automatically pushes code into the other.

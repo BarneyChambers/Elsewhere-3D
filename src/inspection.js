@@ -1,5 +1,6 @@
 import {karstSurvey} from './karst.js'
 import {sedimentCoast} from '../Elsewhere/src/sediment.js'
+import {campusWalk} from '../Elsewhere/src/university.js'
 import {streetFeatures} from './street-lots.js'
 import {centerBox,dist,inShape,segDist2,width,sub,add,clamp,length} from './geo.js'
 
@@ -19,7 +20,7 @@ function distance(f,p){
 export function inspect(world,p){
   const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
-  let levels,limestone,coast,freight
+  let levels,limestone,coast,freight,college
   for(const f of fs){
     const d=distance(f,p),t=f.tags
     if(f.delta){
@@ -33,6 +34,10 @@ export function inspect(world,p){
       }
       if(near>21)continue
     }else if(d>21)continue
+    if(f.campus){
+      const priority=d+({building:0,gate:1,arcade:3,quad:6,circuit:4,pitch:3}[f.campus.kind]??15)
+      if(!college||priority<college.priority)college={f,priority}
+    }
     if(f.port){
       const priority=d+({deck:14,access:6,lane:4,bore:12}[f.port.kind]||0)
       if(!freight||priority<freight.priority)freight={f,priority}
@@ -50,7 +55,19 @@ export function inspect(world,p){
     features.push({id:f.id,name:label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t})
   }
   features.sort((a,b)=>a.rank-b.rank||a.d-b.d)
-  let port
+  let campus,port
+  if(college){
+    const site=world.universityAt(college.f.campus.centre||college.f.p[0])
+    if(site){
+      const building=site.buildings.find(f=>f.id===college.f.id)
+      const walks=building?site.gates.map(g=>({gate:g.feature.tags.name,metres:campusWalk(site,building,g)?.metres}))
+        .filter(g=>g.metres!=null).sort((a,b)=>a.metres-b.metres):[]
+      campus={name:site.name,buildings:site.buildings.length,gates:site.gates.length,
+        place:college.f.campus.kind==='campus'?undefined:college.f.tags.name,
+        code:building?.tags.ref,levels:building?.tags['building:levels'],
+        clock:building?.campus.clock?.top,circuit:site.track&&length(site.track.p),walks}
+    }
+  }
   if(freight){
     const site=world.containerPort(),a=freight.f.port
     const berth=site.terminals.find(t=>t.deck.id===a.deck)
@@ -71,6 +88,7 @@ export function inspect(world,p){
     ...(limestone&&{karst:karstSurvey(world,limestone.f,p)}),
     ...(coast&&{coast}),
     ...(port&&{port}),
+    ...(campus&&{campus}),
     ...(levels&&{levels}),features:features.slice(0,42)
   }
 }

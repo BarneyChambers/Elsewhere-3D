@@ -18,6 +18,7 @@ import {residentialDrives} from './garage-plans.js'
 import {hillsideDwelling,propertyFloors} from './hillside.js'
 import {buildCityLevels,publicFloors} from './city-levels.js'
 import {buildPort} from './port.js'
+import {buildUniversity} from './university.js'
 import {quaySurfaces,quayHeight} from './levels.js'
 import {paint} from './ground.js'
 import {groundCover} from './ground-cover.js'
@@ -77,6 +78,10 @@ export function mapRecords(fs,box){
     if(f.structure&&!f.karst)entry.structure=f.structure
     if(f.karst)entry.karst=f.karst
     if(f.delta)entry.delta=f.delta
+    if(f.campus){
+      const {kind,code,role,centre}=f.campus
+      entry.campus={kind,code,role,centre}
+    }
     if(f.port){
       const {kind,code,count,cranes,deck}=f.port
       entry.port={kind,code,count,cranes,deck}
@@ -188,6 +193,7 @@ class Sector {
     furnishCourts(this)
     buildCityLevels(this)
     buildPort(this,crop)
+    buildUniversity(this)
     airfield(this)
     const box=pad(this.box,35)
     for(const f of this.fs){

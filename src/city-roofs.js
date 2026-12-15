@@ -88,8 +88,7 @@ function towerCrown(f,a,p,u,r,levels){
 
 // Towers use the flat roof of a wide civic hall. The corner turrets are
 // separate rings so all five silhouettes survive into the distant city.
-function townClock(a,p,u,r){
-  const span=clamp(r*.43,2.3,3.88)
+function townClock(a,p,u,span){
   const s=span/3
   const trim=0xf4dfb2,stone=0xcab189,paint=a.pattern.crown%3===0?0xce7724:0xb42e1f
   const ink=a.ink,top=a.pattern.crown%3===1?0x3c5364:0x683e33
@@ -192,13 +191,21 @@ function rooftop(f,a,p,plan,levels){
 }
 export function cityRoof(f,p,a,levels){
   const plan=roofPlan(f,p)
+  const clock=f.campus?.clock
+  if(clock){
+    // The model's highest finial is 19.56 m above a six metre base.
+    const scale=(clock.top-clock.base)/19.56
+    plan.utility=undefined
+    plan.accent=townClock({pattern:{crown:1},ink:0x173e43},p,f.campus.u,3*scale)
+    return plan
+  }
   if(!a)return plan
   if(a.family==='tile'&&a.publicHall&&a.pattern.crown%2===1&&levels>=2&&
       !f.holes?.length&&!f.tags.historic&&!plan.main&&!plan.rise){
     const r=radiusAt(p,f.p)
     if(r>5.26){
       plan.utility=undefined
-      plan.accent=townClock(a,p,plan.u,r)
+      plan.accent=townClock(a,p,plan.u,clamp(r*.43,2.3,3.88))
       return plan
     }
   }

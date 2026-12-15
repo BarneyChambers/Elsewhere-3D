@@ -1,4 +1,5 @@
 import {layFloor} from './room-style.js'
+import {collegeUse,collegeEntrance} from './university.js'
 import {joinery,houseWindow,houseWall} from './house-trim.js'
 import {attic} from './attics.js'
 import {identity} from './local-stock.js'
@@ -242,7 +243,8 @@ export function building(tile,f){
   const address=[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')
   const name=business?.tags.name||t.name||address||shop?.name||t.building.replaceAll('_',' ')
   const store=!!business||['retail','commercial'].includes(t.building)
-  const kind=shop?.type||lootType({...t,...business?.tags})
+  const college=collegeUse[f.campus?.role]
+  const kind=college?.type||shop?.type||lootType({...t,...business?.tags})
   const accessible=e.w>2.48&&Math.abs(area(ps))>8
   const y=f.wing?.y??tile.relief.floor(f,tile.ids,tile.profiles,tile.airfields)+floorFinish,top=y+height
   const m=tile.base,n=tile.near
@@ -268,6 +270,11 @@ export function building(tile,f){
   if(home)room.tier=tier
   if(f.wing)room.propertyId=f.wing.id
   if(shop){room.company=shop.index;room.business=shop.business}
+  if(college){
+    room.campus=f.campus.role
+    room.business=college.business
+    if(college.hall)room.hall=college.hall
+  }
   if(t.tourism==='museum'||t.building==='museum')room.hall='gallery'
   else if(church)room.hall=['church','chapel','cathedral'].includes(t.building)?'nave':'hall'
   tile.rooms.push(room)
@@ -518,6 +525,7 @@ export function building(tile,f){
     planRoom(tile,f,room,e,room.walls)
     layFloor(m,livingSpace(room,room.garage))
   }
+  if(college)collegeEntrance(tile,f,e,y,top)
   if(f.wing)return
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null)
   if(plan.utility)serviceWall(tile,f,room,e,plan.utility)

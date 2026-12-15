@@ -200,6 +200,22 @@ export class FieldMap{
     for(const f of freight)if(f.port.kind==='port'||f.port.kind==='berth'){
       label(f.p[0],f.port.code?'Berth '+f.port.code:f.tags.name,'#ffe8ac',1)
     }
+    const campusLabels=new Set()
+    for(const f of fs)if(f.campus){
+      const {kind,centre,code}=f.campus
+      if(kind==='arcade'||kind==='circuit'){
+        c.lineWidth=kind==='arcade'?3:1.35
+        c.strokeStyle=kind==='arcade'?'#76e2d1':'#e0be73'
+        if(kind==='circuit')c.setLineDash([4,3])
+        c.stroke(shape(f.p))
+        c.setLineDash([])
+      }
+      if(campusLabels.has(f.id))continue
+      campusLabels.add(f.id)
+      if(kind==='campus')label(centre,f.tags.name,'#8de6da',1)
+      if(kind==='gate')label(f.p[0],f.tags.name,'#ffe0a5',1)
+      if(kind==='building'&&k>.44)label(centre,k>1.14?code+' · '+f.tags.name:code,'#f6f1c3',1)
+    }
     const banks={marsh:'#476955',levee:'#718450',barrier:'#b6a575',dune:'#958057'}
     const channels=new Set()
     for(const f of fs)if(f.delta){

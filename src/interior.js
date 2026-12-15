@@ -144,7 +144,8 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
     if(piece===shelf)continue
     if(room.store&&type!=='plant'&&type!=='divider'&&type!=='screen')room.bays.push(p)
     if(type==='pew'){
-      tile.fixtures.push({id:key,p,y:floor+.503,floor,type:'seat',name:'Sit on pew',front:normal(piece.u),depth:piece.d,span:1.01,room:id})
+      const name=piece.lecture?'Take a lecture seat':'Sit on pew'
+      tile.fixtures.push({id:key,p,y:floor+.503,floor,type:'seat',name,front:normal(piece.u),depth:piece.d,span:1.01,room:id})
     }else if(type==='bed'||type==='cot'){
       tile.fixtures.push({id:key,p,y:floor+h,type:'bed',name:'Sleep 4 hours',room:id})
     }else if(type==='couch'||type==='sofa'||type==='armchair'){
@@ -297,10 +298,10 @@ function fitting(m,f,y,r,style,room){
 export function upperRoom(base,level){
   const s=base.stairs,y=s.y+level*s.rise
   const id=base.id+'/level/'+level
-  const business=upstairsUse(base,level),shop=!!business
+  const business=upstairsUse(base,level),shop=!!business&&!base.campus
   const p=onStair(s,-.955,0),out=s.u
   const room={...base,garage:null,runner:null,id,level,y,store:shop,name:base.name+' · Floor '+(level+1),door:p,
-    type:shop?business==='office'?'library':base.type:'home',business:business||'apartment',satchel:null,
+    type:base.campus?base.type:shop?business==='office'?'library':base.type:'home',business:business||'apartment',satchel:null,
     fixtures:[],containers:[],solids:[]}
   const tile={seed:s.seed,fixtures:room.fixtures,
     obstacle(p,u,w,d,y,h,entity){

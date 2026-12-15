@@ -18,6 +18,7 @@ export const planSizes={
 // The first floor above a shop can be a flat or a continuation of the
 // business. Taller live/work buildings have homes above the working floors.
 export function upstairsUse(base,level){
+  if(base.campus&&base.campus!=='residence')return base.business
   const kind=placeKind(base)
   if(!base.store||base.hall)return null
   if(['medical','school','office','books','bank'].includes(kind))return base.business
@@ -56,6 +57,8 @@ const workplaces={
   pub:['pub','counter','counter','fridge','dining','bench'],
   medical:['clinic','counter','bed','cabinet','desk','files'],
   school:['classroom','cabinet','noticeboard','desk','bookcase','files'],
+  laboratory:['laboratory','cabinet','bench','sinkUnit','files','rack'],
+  pavilion:['changing','trunk','wardrobe','washbasin','wardrobe','cabinet'],
   office:['office','console','desk','files','desk','bookcase'],
   bank:['office','counter','files','desk','cabinet','armchair'],
   books:['library','counter','bookcase','desk','bookcase','armchair'],
@@ -74,12 +77,18 @@ export function planFor(room,story,area){
   const kind=placeKind(room)
   if(room.hall)return {name:room.hall,entry:'shelf'}
   if(kind==='home'&&!room.store){
+    if(room.campus==='residence'){
+      const name=r.pick(['shared','lodgings'])
+      return {name,home:true,...homes[name]}
+    }
     const suitable=area<81?['studio','galley','study','terrace']:room.tier>0?['parlour','family','study','terrace','galley']:
       room.tier<0?['atelier','shared','lodgings','galley','family']:Object.keys(homes)
     const name=suitable.includes(preferred[story])&&r()<.52?preferred[story]:r.pick(suitable)
     return {name,home:true,...homes[name]}
   }
-  const [name,entry,...stock]=workplaces[kind]||workplaces.grocery
+  const academic=room.campus==='research'||(room.campus==='science'&&room.level)?'laboratory':
+    room.campus==='pavilion'?'pavilion':kind
+  const [name,entry,...stock]=workplaces[academic]||workplaces.grocery
   return {name,entry,stock,variant:r.int(0,2)}
 }
 
@@ -296,6 +305,7 @@ const fixtures={
   market:['market','rack','market','fridge'],bakery:['displayCase','bench','table','shelf'],
   dining:['dining','table','dining','armchair'],pub:['dining','dining','table','armchair'],
   classroom:['pupilDesk'],office:['desk','files','desk','armchair'],clinic:['bed','cabinet','desk','bed'],
+  laboratory:['bench','desk','bench','displayCase'],changing:['wardrobe','trunk','screen','wardrobe'],
   library:['bookcase','bookcase','table','armchair'],workshop:['industrial','pallet','bench','bookcase'],
   repair:['bench','rack','desk','displayCase'],boutique:['clothing','clothing','armchair','market'],
   salon:['barber','barber','cabinet','plant'],hotel:['bed','cabinet','wardrobe','armchair'],
