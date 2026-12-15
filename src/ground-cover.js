@@ -1,0 +1,164 @@
+import {GRID,HALF,SIZE,mix,noise,surface} from './geo.js'
+
+// Material succession on unpaved ground. One byte covers the transitions
+// from sand through dry earth to turf, leaf litter and marsh. Rock and ice
+// have their own weights so a snowy hillside never grows a band of lawn.
+const sand=0,soil=64,grass=128,leaves=192,marsh=255,rock=256,ice=257
+const climate={desert:sand,dunes:sand,steppe:soil,savanna:soil,scrub:soil,tundra:soil,
+  grass,forest:grass,upland:grass,rainforest:grass,taiga:leaves,wetland:marsh,alpine:rock,ice}
+const use={residential:grass,meadow:grass,grass,forest:leaves,orchard:grass,recreation_ground:grass}
+const natural={wood:leaves,scrub:soil,heath:grass,grassland:grass,beach:sand,sand,bare_rock:rock,scree:rock,glacier:ice,wetland:marsh}
+const baseCover=b=>climate[b]??grass
+export function softGround(t){
+  if(t.building||t.aeroway||t.amenity||t.highway||t['area:highway']||t.railway||t.water||t.natural==='water'||t.man_made)return
+  if(t.leisure)return t.leisure==='park'||t.leisure==='nature_reserve'?grass:undefined
+  return use[t.landuse]??natural[t.natural]
+}
+
+// Each sector samples the same nine world nodes as its neighbours. Only
+// the overlapping four contribute to either side of a boundary.
+const climates=new WeakMap()
+function sample(tile,x,z){
+  const w=tile.world
+  if(!w)return baseCover(tile.env.biome)
+  let cache=climates.get(w)
+  if(!cache)climates.set(w,cache=new Map())
+  const key=x+':'+z
+  let value=cache.get(key)
+  if(value===undefined){
+    const t=x===tile.origin[0]&&z===tile.origin[1]?tile.env:w.terrainAt(x,z)
+    value=baseCover(t.biome)
+    if(cache.size>=820)cache.delete(cache.keys().next().value)
+    cache.set(key,value)
+  }
+  return value
+}
+
+const step=8,margin=5,side=SIZE/step+2*margin+1,cells=side*side
+export const coverSize=(GRID+1)**2
+const growth=['sand','steppe','residential','wood','wetland']
+
+// Scatter plants according to the same field as the ground. Take the
+// choice from the lattice hash, never advancing a tree's random stream.
+export function plantCover(tile){
+  const c=tile.cover
+  if(!c)return
+  const stone=c.length>coverSize&&c.subarray(coverSize,2*coverSize)
+  const snow=stone&&c.subarray(2*coverSize)
+  const base=baseCover(tile.env.biome)
+  return (p,h,kind,area)=>{
+    const current=area?softGround(area.tags):base
+    if(current===undefined)return kind
+    if(stone){
+      const t=(h&65535)*255/65536
+      const white=surface(snow,tile.origin,p[0],p[1])
+      if(t<white)return current===ice?kind:'glacier'
+      if(t<white+surface(stone,tile.origin,p[0],p[1]))return current===rock?kind:'bare_rock'
+    }
+    const wet=surface(c,tile.origin,p[0],p[1])
+    const rank=Math.floor((wet===255?4:wet/64)+(h>>>16)/65536)
+    return current<rock&&rank===Math.round(current/64)?kind:growth[rank]
+  }
+}
+const channel=(value,k)=>k===0?value>=rock?soil:value:value===rock+k-1?255:0
+const ease=t=>t*t*(3-2*t)
+const byX=(a,b)=>a-b
+
+// Rasterise soft parcels (including holes) on an 8 m lattice. The margin
+// contains both the 24 m filter and the maximum boundary displacement.
+function parcel(ar,f,value,x0,z0){
+  const edges=[],rings=[f.p,...(f.holes||[])]
+  const top=Math.max(0,Math.ceil((f.box[1]-z0)/step))
+  const end=Math.min(side,Math.ceil((f.box[3]-z0)/step))
+  for(let j=top;j<end;j++){
+    const z=z0+j*step
+    edges.length=0
+    for(const ring of rings){
+      let a=ring.at(-1)
+      for(const b of ring){
+        if((a[1]>z)!==(b[1]>z))edges.push(a[0]+(z-a[1])*(b[0]-a[0])/(b[1]-a[1]))
+        a=b
+      }
+    }
+    edges.sort(byX)
+    for(let i=1;i<edges.length;i+=2){
+      const a=Math.max(0,Math.ceil((edges[i-1]-x0)/step))
+      const b=Math.min(side,Math.ceil((edges[i]-x0)/step))
+      if(a>=b)continue
+      for(let k=0;k<ar.length/cells;k++){
+        const first=cells*k+side*j
+        ar.fill(channel(value,k),first+a,first+b)
+      }
+    }
+  }
+}
+
+// Three taps per axis. Transpose while writing, then repeat on the
+// other axis. Integer sums keep independently generated edges
+// identical even for negative coordinates and different loading orders.
+function blur(src,dst){
+  for(let base=0;base<src.length;base+=cells)for(let y=0;y<side;y++){
+    const offset=base+y*side
+    for(let i=1;i<side-1;i++){
+      const q=offset+i
+      dst[base+i*side+y]=Math.round((src[q-1]+src[q]+src[q+1])/3)
+    }
+  }
+}
+
+export function groundCover(tile){
+  const [x,z]=tile.origin,nodes=[],areas=[]
+  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)nodes.push(sample(tile,x+i*SIZE,z+j*SIZE))
+  let varies=nodes.some(v=>v!==nodes[4]),extra=nodes.some(v=>v>=rock)
+  for(const f of tile.fs)if(f.kind==='area'){
+    const value=softGround(f.tags)
+    if(value===undefined)continue
+    areas.push({f,value,layer:f.tags.leisure?4:f.tags.landuse?2:1})
+    if(value!==nodes[4])varies=true
+    if(value>=rock)extra=true
+  }
+  if(!varies)return null
+  const channels=extra?3:1,a=new Uint8Array(cells*channels),b=new Uint8Array(a.length)
+  const x0=x-HALF-margin*step,z0=z-HALF-margin*step
+  for(let k=0;k<channels;k++){
+    const v=nodes.map(n=>channel(n,k))
+    if(v.every(t=>t===v[4]))a.fill(v[4],k*cells,(k+1)*cells)
+    else for(let j=0;j<side;j++)for(let i=0;i<side;i++){
+      const u=.5+(i-margin)*step/SIZE,w=.5+(j-margin)*step/SIZE
+      const h=ease(u%1),l=Math.floor(u)+Math.floor(w)*3
+      a[k*cells+j*side+i]=Math.round(mix(mix(v[l],v[l+1],h),mix(v[l+3],v[l+4],h),ease(w%1)))
+    }
+  }
+  areas.sort((a,b)=>a.layer-b.layer||(a.f.id<b.f.id?-1:a.f.id>b.f.id?1:0))
+  for(const {f,value} of areas)parcel(a,f,value,x0,z0)
+  for(let i=0;i<3;i++){blur(a,b);blur(b,a)}
+  const out=new Uint8Array(coverSize*channels),seed=tile.seed
+  // Distort on the original lattice, then interpolate half-steps so both
+  // terrain and vegetation can use the same grid as the height field.
+  const interval=step*GRID/SIZE
+  for(let j=0;j<=GRID;j+=interval)for(let i=0;i<=GRID;i+=interval){
+    const xw=x-HALF+i*SIZE/GRID,zw=z-HALF+j*SIZE/GRID
+    const sx=margin+i/interval+1.22*noise(seed+5521,xw/31,zw/27)+.31*noise(seed+5522,xw/8,zw/9)
+    const sz=margin+j/interval+1.22*noise(seed+5523,xw/27,zw/31)+.31*noise(seed+5524,xw/9,zw/8)
+    const q=Math.floor(sx)+side*Math.floor(sz),u=sx%1,v=sz%1
+    for(let k=0;k<channels;k++){
+      const h=q+k*cells
+      out[k*coverSize+j*(GRID+1)+i]=Math.round(mix(mix(a[h],a[h+1],u),mix(a[h+side],a[h+side+1],u),v))
+    }
+  }
+  const stride=GRID+1
+  for(let d=interval/2;d>=1;d/=2)for(let k=0;k<out.length;k+=coverSize){
+    const half=d*stride
+    for(let j=k;j<k+coverSize;j+=2*half){
+      for(let i=j+d;i<j+GRID;i+=2*d)out[i]=(out[i-d]+out[i+d]+1)>>1
+    }
+    for(let j=k+half;j<k+coverSize;j+=2*half){
+      for(let i=j;i<=j+GRID;i+=d)out[i]=(out[i-half]+out[i+half]+1)>>1
+    }
+  }
+  // Independent rounding must never add more than 100% rock and snow.
+  if(extra)for(let i=0;i<coverSize;i++){
+    out[i+coverSize*2]=Math.min(255-out[i+coverSize],out[i+coverSize*2])
+  }
+  return out
+}

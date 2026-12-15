@@ -13,6 +13,7 @@ import {freightYards} from './freight-yard.js'
 import {assignFleet} from './delivery.js'
 import {building} from './buildings.js'
 import {paint} from './ground.js'
+import {groundCover} from './ground-cover.js'
 import {ways} from './streets.js'
 import {motorSite} from './motor-sites.js'
 import {pointFeature,siteFeature} from './sites.js'
@@ -170,12 +171,14 @@ class Sector {
     freightYards(this)
     assignFleet(this)
     gardens(this)
+    this.cover=groundCover(this)
     vegetation(this)
     streetPopulation(this)
     const mask=paint(this,detail)
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box)}
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     if(this.planes)out.planes=this.planes
+    if(this.cover)out.cover=this.cover
     if(this.socks)out.socks=this.socks
     out.paving=pavingTypes[this.district?.family]||0
     out.squares=this.courts.filter(c=>this.owns(c.p)).map(({p,kind,nodes})=>({
@@ -207,6 +210,7 @@ export class Land {
 export function transferList(d){
   const result=[d.heights.buffer,d.base.data.buffer,d.base.indices.buffer,d.near.data.buffer,d.near.indices.buffer,d.glass.data.buffer,d.glass.indices.buffer]
   if(d.shore)result.push(d.shore.buffer)
+  if(d.cover)result.push(d.cover.buffer)
   if(d.mask)result.push(d.mask.buffer)
   return result
 }

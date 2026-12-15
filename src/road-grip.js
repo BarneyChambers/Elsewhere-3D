@@ -1,5 +1,5 @@
 import {springDrop,tread} from './tyre-condition.js'
-import {add,clamp,normal,width,segDist2,inShape,vergeWalk} from './geo.js'
+import {add,clamp,mix,normal,width,segDist2,inShape,vergeWalk,surface as coverAt} from './geo.js'
 
 // The road paint is generated in a worker, never read back from the GPU.
 // Cache a few metres of the underlying mapped ways at a time instead. A car
@@ -36,7 +36,18 @@ const mud={name:'mud',grip:.516,drag:3.64,bump:.046}
 const sand={name:'sand',grip:.607,drag:3.12,bump:.031}
 const snow={name:'snow',grip:.56,drag:1.84,bump:.019}
 const slush={name:'snow',grip:.452,drag:2.64,bump:.038}
-const trailPatches=new Map([tarmac,setts,grass,gravel,mud,sand,snow,slush].map(s=>[s,{...s,
+// Cache the whole progression to dry soil for each weather state. All
+// four wheels and their tread variants can reuse stable patch identities.
+function verge(to){
+  return Array.from({length:17},(_,i)=>{
+    if(i===0)return sand
+    if(i===16)return to
+    const t=i/16
+    return {name:t<.5?'sand':to.name,grip:mix(sand.grip,to.grip,t),drag:mix(sand.drag,to.drag,t),bump:mix(sand.bump,to.bump,t)}
+  })
+}
+const dryVerge=verge(grass),wetVerge=verge(mud)
+const trailPatches=new Map([tarmac,setts,gravel,snow,slush,...dryVerge,...wetVerge].map(s=>[s,{...s,
   grip:s.grip*(s.name==='asphalt'?.967:1.225),drag:s.drag*(s.name==='asphalt'?1.091:.819)}]))
 export function roadContact(space,p,winter,soaked){
   const d=space.get(p)
@@ -54,8 +65,9 @@ export function roadContact(space,p,winter,soaked){
     }
   }
   if(surface)return winter?snow:surface===gravel&&soaked?mud:surface
-  for(const f of c.land)if(inShape(p,f))return winter?snow:f.tags.natural?sand:f.tags.landuse?setts:tarmac
+  for(const f of c.land)if((winter||!d.cover||!f.tags.natural)&&inShape(p,f))return winter?snow:f.tags.natural?sand:f.tags.landuse?setts:tarmac
   if(winter)return slush
+  if(d.cover)return (soaked?wetVerge:dryVerge)[Math.min(16,Math.round(coverAt(d.cover,d.origin,p[0],p[1])*.25))]
   if(d.env?.biome==='desert'||d.env?.biome==='dunes')return sand
   return soaked?mud:grass
 }

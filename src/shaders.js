@@ -754,6 +754,25 @@ void main(){
    }
    reflectivity=(.21+.75*pow(1.-sat(dot(-ray,n)),2.35))*(1.-wake);
    spec=.72;
+ }else if(m==19){
+   // Cover follows world coordinates across sectors. Existing fine noise
+   // breaks up the transition without changing either end of the gradient.
+   float zone=vc.r*255./64.,f=fract(zone);
+   zone+=4.*f*(1.-f)*((broad-.23)*1.41+(grit-.07)*.84);
+   if(zone<1.)albedo=tex(13,uv*.24)*vec3(1.32,1.38,1.47);
+   if(zone>0.&&zone<2.)albedo=mix(albedo,tex(4,uv*.28),smoothstep(.0,1.,zone));
+   if(zone>1.){
+     vec3 lawn=tex(10,uv*.33)*vec3(.71,.87,.74),leaf=tex(4,uv*.31);
+     vec3 turf=mix(lawn,leaf,smoothstep(.21,.36,broad));
+     vec3 floorCover=mix(turf,mix(leaf,lawn,.22),smoothstep(2.,3.,zone));
+     floorCover=mix(floorCover,turf*vec3(.62,.75,.75),smoothstep(3.,3.95,zone));
+     albedo=mix(albedo,floorCover,smoothstep(1.,2.,zone));
+   }
+   if(vc.g+vc.b>.0){
+     albedo*=max(.0,1.-vc.g-vc.b);
+     if(vc.g>.0)albedo+=tex(2,uv*.18)*.77*vc.g;
+     if(vc.b>.0)albedo+=tex(12,uv*.13)*vec3(1.14,1.24,1.36)*vc.b;
+   }
  }else if(m==1||m==2||m==12||m==17||m==18){
    vec3 lawn=tex(10,uv*.33)*vec3(.71,.87,.74),leaf=tex(4,uv*.31);
    albedo=m==2?mix(leaf,lawn,.22):m==12?lawn*vec3(.72,1.,1.):mix(lawn,leaf,smoothstep(.21,.36,broad));
@@ -767,7 +786,7 @@ void main(){
    if(m==10)albedo*=.97+.21*sin(uv.x*4.1);
    if(m==9)albedo*=.79;
  }
- if(m==0||m==1||m==2||m==6||m==7||m==10||m==18){
+ if(m==0||m==1||m==2||m==6||m==7||m==10||m==18||m==19){
    float cliff=smoothstep(.094,.411,1.-abs(n.y));
    if(cliff>.01)albedo=mix(albedo,escarpment(vec3(uv.x,vp.y,uv.y),n),cliff);
  }

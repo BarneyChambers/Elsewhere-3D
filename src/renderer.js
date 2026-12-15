@@ -16,6 +16,7 @@ import {Crowd} from './crowd.js'
 import {loadTextures,noiseTexture,makeLabels} from './textures.js'
 import {GRID,SIZE,HALF,TAU,tile,at,add,sub,unit,dist,dist2,clamp,facing,heading,right,turn,random,hash,lerp,mix,decay,dir,normal,segDist2} from './geo.js'
 import {Meadow,patchBounds} from './meadow.js'
+import {coverSize} from './ground-cover.js'
 import {Cockpit,atWheel,driverEye} from './cockpit.js'
 import {lampPower} from './vehicle-electrics.js'
 import {towFraming} from './caravan.js'
@@ -46,13 +47,16 @@ function target(w,h,depth=false){
   return t
 }
 function ground(d) {
-  const m=new Batch()
+  const m=new Batch(),c=d.cover,alpine=c?.length>coverSize
   for(let j=0;j<=GRID;j++)for(let i=0;i<=GRID;i++){
     const x=i/GRID,z=j/GRID,k=i+j*(GRID+1)
     const a=d.heights,r=GRID+1
     const dx=(a[i?k-1:k]-a[i<GRID?k+1:k])/(i&&i<GRID?2:1)
     const dz=(a[j?k-r:k]-a[j<GRID?k+r:k])/(j&&j<GRID?2:1)
-    m.vertex([(x-.5)*SIZE,a[k],(z-.5)*SIZE],[dx,SIZE/GRID,dz],x,z,T.grass,0xffffff)
+    // The terrain already has a colour attribute. Let the GPU interpolate
+    // the three material weights without another full-resolution splat.
+    const tint=c?(c[k]<<16)|(alpine?(c[k+coverSize]<<8)|c[k+2*coverSize]:0):0xffffff
+    m.vertex([(x-.5)*SIZE,a[k],(z-.5)*SIZE],[dx,SIZE/GRID,dz],x,z,T.grass,tint)
     if(i<GRID&&j<GRID)m.indices.push(k,k+GRID+1,k+1,k+1,k+GRID+1,k+GRID+2)
   }
   return geometry(m.bake())

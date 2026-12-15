@@ -1,12 +1,13 @@
 import {area,hits,dist,SIZE,HALF,width,street,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,vergeWalk} from './geo.js'
 
 import {paintAirfield} from './airfield-paint.js'
+import {softGround} from './ground-cover.js'
 import {motorSite,forecourtAxis} from './motor-sites.js'
 
 // Splat field. Red selects a material, green is occlusion and blue is painted
 // markings. The shader samples full resolution repeating textures in metres.
 export const mats={soil:0,grass:1,leaves:2,paving:3,asphalt:4,water:5,rock:6,sand:7,snow:8,
-  mud:9,field:10,court:11,pitch:12,concrete:13,rail:14,runway:15,timber:16,flowers:17,wetland:18}
+  mud:9,field:10,court:11,pitch:12,concrete:13,rail:14,runway:15,timber:16,flowers:17,wetland:18,blend:19}
 const {soil,grass,leaves,paving,asphalt,water:sea,rock,sand,snow,mud,field,court,pitch,concrete,rail,runway,timber,flowers,wetland}=mats
 const biome={
   ice:snow,alpine:rock,tundra:soil,taiga:leaves,forest:grass,grass,steppe:soil,desert:sand,dunes:sand,savanna:soil,
@@ -275,7 +276,8 @@ export function paint(tile,res=1024) {
   // A shore tile can have its centre on the water. Only its mapped rings
   // are wet. Leave the adjacent bank and holes dry, even on this side.
   const shoreline=surface===sea&&fs.some(f=>f.kind==='area'&&water(f.tags))
-  ctx.fillStyle=groundColor(shoreline?grass:surface)
+  const base=shoreline?grass:surface
+  ctx.fillStyle=groundColor(tile.cover&&base!==sea?mats.blend:base)
   ctx.fillRect(-HALF-1,-HALF-1,SIZE+2,SIZE+2)
   ctx.lineCap='round';ctx.lineJoin='round'
   const sorted=fs.filter(f=>f.kind!=='point'&&!f.tags.building).sort((a,b)=>layer(a)-layer(b))
@@ -287,7 +289,10 @@ export function paint(tile,res=1024) {
       if(m===undefined)continue
       if(t.aeroway==='aerodrome')continue
       const plan=tile.courts?.find(c=>c.area.id===f.id)
-      ctx.fillStyle=groundColor(plan?paving:m,178+(hash(f.id)%31));ctx.fill(p,'evenodd')
+      // Keep hard edges on constructed surfaces and water. Natural parcels
+      // share the underlying cover field and have no per-polygon tint seam.
+      ctx.fillStyle=!plan&&softGround(t)!==undefined?groundColor(tile.cover?mats.blend:m):groundColor(plan?paving:m,178+(hash(f.id)%31))
+      ctx.fill(p,'evenodd')
       if(plan)squarePaving(ctx,plan,p,o)
       if(t.leisure==='pitch')courtLines(ctx,f,o,m)
       if(t.amenity==='parking'){

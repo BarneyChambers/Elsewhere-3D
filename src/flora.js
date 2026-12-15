@@ -1,4 +1,5 @@
 import {planting,leaves,regionalTree} from './planting.js'
+import {plantCover} from './ground-cover.js'
 import {rock} from './talus.js'
 import {roadSpace} from './roadside.js'
 import { T,plus,norm,cross3,minus } from './mesh.js'
@@ -132,6 +133,8 @@ export function vegetation(tile,treesOnly=null){
   }
   const needles=['taiga','tundra','upland','alpine'].includes(env.biome)
   const arid=['desert','dunes','steppe','savanna','scrub'].includes(env.biome)
+  const pick=plantCover(tile)
+  const maxDensity=.22*(arid?.35:1)
   const spacing=4
   const x0=origin[0]-HALF,z0=origin[1]-HALF
   for(let z=z0;z<z0+SIZE;z+=spacing)for(let x=x0;x<x0+SIZE;x+=spacing){
@@ -140,7 +143,7 @@ export function vegetation(tile,treesOnly=null){
     // When building distant crowns, reject random draws that could never
     // select a tree before doing the footprint and segment tests.
     const v=treesOnly?r():undefined
-    if(treesOnly&&v>=.22)continue
+    if(treesOnly&&v>=maxDensity)continue
     if(tile.courts?.some(c=>inShape(p,c.area)))continue
     if(tile.yardSpace?.some(([c,w,d,u])=>{
       const dx=p[0]-c[0],dz=p[1]-c[1]
@@ -148,16 +151,22 @@ export function vegetation(tile,treesOnly=null){
     }))continue
     if(tile.stations.some(f=>dist2(f.p[0],p)<4.1**2))continue
     if(occupied.some(f=>inShape(p,f))||paths.some(([a,b,rr])=>segDist2(p,a,b)<rr))continue
-    let kind=env.biome
-    for(const f of layers)if(inShape(p,f))kind=f.tags.leisure||f.tags.landuse||f.tags.natural
+    let kind=env.biome,area
+    for(const f of layers)if(inShape(p,f)){
+      area=f
+      kind=f.tags.leisure||f.tags.landuse||f.tags.natural
+    }
+    if(pick)kind=pick(p,h,kind,area)
+    const dry=arid||kind==='steppe'
     const woods=['wood','forest','taiga','rainforest'].includes(kind)
     const park=['garden','park','recreation_ground','grass','meadow','orchard','vineyard','grassland','heath','scrub'].includes(kind)
     const hard=['ocean','water','lake','pond','glacier','ice','military','pitch','flowerbed','sand','beach','farmyard','retail','commercial','industrial','farmland','allotments'].includes(kind)
     if(hard&&(treesOnly||r()>(kind==='ice'||kind==='glacier'?.21:.06)))continue
     const boulders=['bare_rock','scree','alpine','desert','dunes','glacier','sand','beach','ice'].includes(kind)
-    const density=(woods?.22:park?.071:kind==='residential'?.026:.013)*(arid?.35:1)
+    const density=(woods?.22:park?.071:kind==='residential'?.026:.013)*(dry?.35:1)
+    const style=needles?'pine':dry?'bare':'broad'
     if(treesOnly){
-      if(!boulders&&v<density)treesOnly(p,r(5.3,woods?16:11),needles?'pine':arid?'bare':'broad',h)
+      if(!boulders&&v<density)treesOnly(p,r(5.3,woods?16:11),style,h)
       continue
     }
     const brush=noise(seed+551,p[0]/21,p[1]/21)*.35+.52
@@ -170,7 +179,7 @@ export function vegetation(tile,treesOnly=null){
         if(limit>.16)rock(tile,p,r,.119+Math.pow(r(),1.55)*(limit-.119))
       }else if(!hard&&roll<.14&&kind!=='alpine')weeds(tile,p,r,.28)
     }else if(!hard&&roll<density){
-      tree(tile,p,'oak/'+x+'/'+z,r(5.3,woods?16:11),needles?'pine':arid?'bare':'broad',true)
+      tree(tile,p,'oak/'+x+'/'+z,r(5.3,woods?16:11),style,true)
     }else if(!hard&&roll<(woods?.31:park?.144:.084)){
       bush(tile,p,r,r(.45,1.54))
       if(r()<.12)tile.loot('bush/'+x+'/'+z,p,tile.h(p)+.45,'berry','Gather wild fruit')

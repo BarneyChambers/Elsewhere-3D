@@ -1,12 +1,13 @@
 import * as THREE from 'three'
 import {frostField,buriedAt} from './frost.js'
+import {coverSize} from './ground-cover.js'
 import {GRID,HALF,SIZE,clamp} from './geo.js'
 
 // Each sector owns a compact grass patch. gl_InstanceID identifies a square on
 // the world grid, so walking past a tile edge only changes submitted bounds.
 // Height, cover and shadow coordinates are exactly those of the underlying tile.
 const vertex=`
-uniform sampler2D splat,heights,cloud,shadowDepth,weatherField;
+uniform sampler2D splat,heights,cloud,shadowDepth,weatherField,habitat;
 uniform vec4 patchGrid;
 uniform vec3 observer;
 uniform vec2 salt;
@@ -51,10 +52,13 @@ void main(){
  ivec2 size=textureSize(splat,0);
  vec3 cover=texelFetch(splat,clamp(ivec2((root/128.+.5)*vec2(size)),ivec2(0),size-1),0).rgb;
  int kind=int(floor(cover.r*255./12.));
- if(cover.g<.43 || !(kind==1||kind==2||kind==10||kind==12||kind==17||kind==18))return;
+ if(cover.g<.43 || !(kind==1||kind==2||kind==10||kind==12||kind==17||kind==18||kind==19))return;
+ float zone=kind==19?textureLod(habitat,(root*.5+32.5)/65.,0.).r*255./64.:2.;
+ float growth=smoothstep(1.,2.,zone);
+ if(growth<=.0)return;
  vec2 xz=root+salt;
  float patchy=textureLod(cloud,xz*.00096,0.).r*.69+textureLod(cloud,xz*.005,0.).g*.31;
- if(r.z>patchy+.31)return;
+ if(r.z>(patchy+.31)*growth)return;
  if(powder>.023){
    vec2 mapXZ=root+modelMatrix[3].xz+shift;
    ice=settled(powder,snowDrift(mapXZ),0.);
@@ -70,6 +74,7 @@ void main(){
  float scale=mix(1.,.0,smoothstep(reach*.58,reach,range));
  float height=(.089+.32*patchy+.105*r.x)*(.77+.35*sin(id*7.1+r.z*4.));
  if(kind==10||kind==18)height*=1.66;
+ if(kind==19)height*=(.32+.68*growth)*(1.+.66*smoothstep(3.,3.95,zone));
  if(kind==12)height*=.35;
  float pressure=(1.-smoothstep(.12,.66,range))*stepWeight;
  height*=scale*(1.-.78*pressure)*(1.-.803*ice);
@@ -93,6 +98,7 @@ void main(){
  vec3 straw=mix(vec3(.39,.345,.218),vec3(.51,.459,.285),r.y);
  float wilt=smoothstep(.52,1.04,r.x*.41+r.y*.24+patchy*.43);
  if(kind==2||kind==10)wilt=.76+.21*r.z;
+ if(kind==19)wilt=mix(.96,mix(wilt,.76+.21*r.z,1.-smoothstep(.0,1.,abs(zone-3.))),growth);
  vec3 dye=mix(green,straw,wilt);
  if(kind==17&&r.x>.74&&h>.81)dye=vec3(.71,.48,.16);
  dye=mix(dye,vec3(.73,.807,.881),ice*.96);
@@ -139,8 +145,13 @@ export class Meadow{
     geo.setIndex(idx)
     const d=tile.d,map=this.map=new THREE.DataTexture(d.heights,GRID+1,GRID+1,THREE.RedFormat,THREE.FloatType)
     map.needsUpdate=true
+    if(d.cover){
+      const layer=this.cover=new THREE.DataTexture(d.cover.subarray(0,coverSize),GRID+1,GRID+1,THREE.RedFormat)
+      layer.minFilter=layer.magFilter=THREE.LinearFilter
+      layer.needsUpdate=true
+    }
     const salt=new THREE.Vector2((d.origin[0]+d.seed)%1781,(d.origin[1]+d.seed)%2091)
-    this.u={...view.uniforms,splat:{value:tile.texture},heights:{value:map},patchGrid:{value:new THREE.Vector4()},
+    this.u={...view.uniforms,splat:{value:tile.texture},heights:{value:map},habitat:{value:this.cover||tile.texture},patchGrid:{value:new THREE.Vector4()},
       stepWeight:{value:1},observer:{value:new THREE.Vector3()},salt:{value:salt},reach:{value:1}}
     const material=new THREE.ShaderMaterial({uniforms:this.u,vertexShader:vertex,fragmentShader:fragment,side:THREE.DoubleSide})
     this.mesh=new THREE.Mesh(geo,material)
@@ -158,6 +169,7 @@ export class Meadow{
     this.u.reach.value=reach
   }
   dispose(){
+    this.cover?.dispose()
     this.map.dispose();this.mesh.geometry.dispose();this.mesh.material.dispose();this.mesh.removeFromParent()
   }
 }

@@ -2,6 +2,7 @@ import {planting,leaves} from './planting.js'
 import {streetDistrict} from './regions.js'
 import {vegetation,plantingSpace} from './flora.js'
 import {paintAirfield} from './airfield-paint.js'
+import {groundCover,softGround} from './ground-cover.js'
 import {groundType,layer,mats,path} from './ground.js'
 import {SIZE,HALF,tile,tileKey,centerBox,pad,hits,inside,hash,gridHash,scale,dist2,width,street,lane} from './geo.js'
 
@@ -39,6 +40,11 @@ export function survey(land,fs,o,res,trees,airports){
   c.lineCap='round';c.lineJoin='round'
   function stroke(p,w,col){c.strokeStyle=col;c.lineWidth=w;c.stroke(p)}
   const ordered=fs.filter(f=>f.kind!=='point').sort((a,b)=>layer(a)-layer(b))
+  // A 16 m chart texel feathers the same natural edges on the horizon.
+  // Only the underlying land is enlarged. Paths, water and structures keep
+  // the full survey resolution, including the approach to the runway.
+  const size=2*halfSpan/16
+  let soft
   const structures=[]
   const roads=[],bridges=[]
   for(const f of ordered){
@@ -47,7 +53,15 @@ export function survey(land,fs,o,res,trees,airports){
       if(t.building){structures.push(path(f,o));continue}
       const fill=colour(f)
       if(fill&&t.aeroway!=='aerodrome'){
-        c.fillStyle=fill;c.fill(path(f,o),'evenodd')
+        const natural=softGround(t)!==undefined
+        if(natural&&!soft){
+          const layer=land.coverSheet??=new OffscreenCanvas(size,size)
+          soft=layer.getContext('2d')
+          soft.resetTransform();soft.clearRect(0,0,size,size)
+          soft.setTransform(1/16,0,0,1/16,size/2,size/2)
+        }
+        const target=natural?soft:c
+        target.fillStyle=fill;target.fill(path(f,o),'evenodd')
       }
     }else{
       if(t.aeroway)continue
@@ -57,6 +71,11 @@ export function survey(land,fs,o,res,trees,airports){
       if(t.bridge||lane(t))(t.bridge?bridges:roads).push([p,w,col,t])
       else stroke(p,w,col)
     }
+  }
+  if(soft){
+    c.save();c.globalCompositeOperation='destination-over'
+    c.drawImage(land.coverSheet,-halfSpan,-halfSpan,2*halfSpan,2*halfSpan)
+    c.restore()
   }
   for(const set of [roads,bridges]){
     for(const [p,w] of set)stroke(p,w+4.1,'#9a9688')
@@ -97,7 +116,8 @@ export function canopy(land,fs,origin,radius=704){
         const env=w.terrainAt(...center),city=streetDistrict(w,sector,center)
         const stations=sector.filter(f=>f.kind==='point'&&(f.tags.railway||f.tags.amenity==='ferry_terminal'))
         trees=[]
-        const tileData={fs:sector,origin:center,env,stations,seed:w.s,box}
+        const tileData={fs:sector,origin:center,env,stations,seed:w.s,box,world:w}
+        tileData.cover=groundCover(tileData)
         const emit=(p,h,style,id)=>{
           if(!plantingSpace(tileData,p,h))return
           const tree=planting(env,city,p,w.s,style)
