@@ -1,3 +1,5 @@
+import {unpackObstacles} from './sector-packet.js'
+
 // A native decode avoids constructing a second, full-size binary string
 // for every model on browsers that provide typed-array base64.
 export function decodeBytes(text) {
@@ -24,7 +26,10 @@ export class Generator {
       if(!promise)return
       this.waiting.delete(q.id)
       if(q.error){console.error(q.trace);promise.reject(Error(q.error))}
-      else promise.resolve(q.data)
+      else try{
+        if(q.data?.solids?.boxes)q.data.solids=unpackObstacles(q.data.solids)
+        promise.resolve(q.data)
+      }catch(err){promise.reject(err)}
     }
     w.onerror=e=>{
       for(const pending of this.waiting.values())pending.reject(Error(e.message||'The map generator failed to start.'))
