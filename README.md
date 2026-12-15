@@ -78,11 +78,15 @@ Close impacts from the Grouse, Warden or Falcon can knock infected off their fee
 
 **Settings → Blood effects** switches off blood spray, stains and loose fragments. The remaining silhouette, movement and hit areas still reflect the injuries.
 
-## Windows and sieges
+## Windows and shelter
+
+A hit at arm’s length or a shot can break the glass on any playable floor. A pursuing infected can also batter a pane until it gives way. Clear ground-floor windows admit one infected at a time. It takes a few seconds to climb over the sill, giving you time to move. Furniture can block a landing.
+
+Aim at the broken opening from either side and press **E** to seal it with one piece of timber. If you have no timber, you can use door boards. Wait until the sill is clear. Press **E** on your patch to recover the material. The glass stays broken. Both shattered panes and repairs survive saving and leaving the area.
 
 Choose **New game → Horde → Start inside at a window** or try [the shop on Kirkbridge Close](http://127.0.0.1:4173/?siege#seed=Hollow-18PWFT0&x=-3721058.57574&y=8773134.6031&z=17). Press **Start game**. The first group approaches the storefront while the rest spread across the streets outside. For a different location, remove the pin or [choose a random town](http://127.0.0.1:4173/?siege). If the area has no usable ground-floor opening, the round starts outdoors. Later waves leave the survivor where they are.
 
-Shots can pass through the glass of enterable buildings on each playable floor. Boards, walls and sills still stop them. The first hit scatters glass and the broken pane remains in the save. A crowd can also hammer out an unboarded pane, reach inside and move on to the entrance. Window openings do not allow movement, looting or melee through the wall.
+The survivor still uses doors. You can fire through a clear opening. Walls, sills and your boards give cover.
 
 ## Pockets and looting
 

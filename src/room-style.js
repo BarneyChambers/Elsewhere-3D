@@ -1,0 +1,123 @@
+import {T} from './mesh.js'
+import {at,basis,dot,hash,normal,random,rect,scale,sub} from './geo.js'
+import {insideFloor} from './floor-space.js'
+import {reserved} from './stair-frame.js'
+
+// Flooring is chosen per address and storey. Keep patterns aligned with
+// the front wall, including rooms rotated far from the world axes.
+const floors={
+  timber:[T.fir,0xa27045,0x9a7052,0xae8765,0x97735b],
+  parquet:[T.parquet,0xb18561,0x9d724d,0x9c6844,0xbd9172],
+  stone:[T.terrazzo,0xa1aaa5,0x999488,0x838783,0xb5a891],
+  glazed:[T.ceramic,0xb0aaa1,0xb4b5a4,0xb9aa91,0x9ea9a5],
+  carpet:[T.carpet,0x657e79,0x985a47,0x6b7884,0x928360]
+}
+const floorBook={
+  workshop:['stone'],market:['stone','glazed'],clinic:['glazed','stone'],bakery:['glazed','timber'],
+  dining:['glazed','parquet','timber'],library:['parquet','carpet'],classroom:['stone','timber'],
+  pub:['timber','parquet'],office:['carpet','stone'],salon:['glazed','stone'],boutique:['parquet','stone'],
+  lodgings:['carpet','timber'],family:['timber','parquet'],study:['carpet','parquet'],parlour:['parquet','carpet'],
+  terrace:['glazed','timber'],galley:['glazed','stone','timber'],atelier:['timber','stone']
+}
+
+export function roomFinish(room){
+  const r=random(hash('finishes',room.salt)),name=room.layout
+  const tile=['tile','court','veranda','gallery'].includes(room.architecture)
+  const cold=['clinic','workshop','repair','office','market','classroom','salon'].includes(name)
+  const home=room.type==='home'&&!room.hall&&!room.store
+  const kinds=floorBook[name]||(home?['timber','carpet','parquet']:['glazed','stone','timber'])
+  const regional=tile?'glazed':room.architecture==='timber'?'timber':room.architecture==='glass'?'stone':null
+  const finish=home&&regional&&r()<.39?regional:r.pick(kinds)
+  const [tex,...palette]=floors[finish]
+  const color=r.pick(palette)
+  const shade=cold?'panel':room.hall?'lantern':r.pick(['pendant','drum','lantern','globe'])
+  const wall=cold?T.limewash:tile?r.pick([T.limewash,T.paperwall,T.wainscot]):r.pick([T.wainscot,T.paperwall,T.limewash])
+  return {tex,color,shade,wall,cold}
+}
+
+export function layFloor(m,room,holes=room.holes){
+  const {tex,color}=room.finish
+  m.poly(room.p,room.y,color,tex,holes,1,room.u)
+}
+
+// Sample the floor under a fitting in exactly the same metre coordinates as
+// the full polygon. Shade the inner vertices to fade gently into the floor.
+export function floorShadow(m,room,f){
+  const {tex,color}=room.finish,dark=scale(color,.53),a=m.n
+  const n=[0,1,0],v=normal(room.u)
+  for(const edge of [.307,-.029]){
+    for(const q of rect(f.p,f.u,f.w+edge,f.d+edge)){
+      const delta=sub(q,room.p[0])
+      m.vertex(at(q,room.y+.004),n,dot(delta,room.u),dot(delta,v),tex,edge>0?color:dark)
+    }
+  }
+  for(let j=0;j<4;j++){
+    const i=a+j,k=a+(j+1)%4
+    m.indices.push(i,k,k+4,i,k+4,i+4)
+  }
+  m.indices.push(a+4,a+5,a+6,a+4,a+6,a+7)
+}
+
+export function floorTextiles(m,room,style){
+  if(room.hall)return
+  const y=room.y
+  const safe=(p,u,w,d)=>!reserved(room.stairs,p,u,w,d)&&insideFloor(room,p,u,w,d)
+  if(!room.level){
+    const wall=room.walls.find(w=>w.holes.some(c=>c.door))
+    if(wall){
+      const q=basis(room.door,wall.u)
+      const dir=dot(normal(wall.u),wall.inward)
+      const p=q(0,dir*.684),w=room.store?1.66:1.06
+      if(safe(p,wall.u,w,.694)){
+        m.flat(p,wall.u,y+.019,w,.694,0x393232,T.cloth)
+        m.flat(p,wall.u,y+.021,w-.066,.628,room.store?style.ink:0x926345,T.knit,2.5,.94)
+        for(const z of [.443,.92])m.flat(q(0,dir*z),wall.u,y+.023,w-.173,.035,style.trim,T.cloth)
+      }
+    }
+  }
+  if(room.store)return
+  const chair=room.fittings.find(f=>f.type==='couch'||f.type==='sofa'||f.type==='armchair')
+  if(chair){
+    const q=basis(chair.p,chair.u)
+    for(const [width,depth] of [[3.14,2.14],[2.12,1.47],[1.61,.97]]){
+      const p=q(0,.22+depth*.5)
+      if(!safe(p,chair.u,width,depth))continue
+      m.flat(p,chair.u,y+.012,width+.05,depth+.05,style.trim,T.cloth)
+      m.flat(p,chair.u,y+.014,width,depth,style.ink,T.rug)
+      return
+    }
+  }
+  if(safe(room.center,room.u,2.24,2.87))
+    m.flat(room.center,room.u,y+.012,2.24,2.87,style.spot,T.rug)
+}
+
+export function ceilingLamp(m,room,style){
+  const {center:p,y,u,finish:{shade}}=room,q=basis(p,u)
+  const top=y+(room.stairs?.ceiling||2.92)
+  const iron=0x3a3d40,cream=0xf8d99f
+  if(shade==='panel'){
+    m.box(p,top-.144,1.22,.142,.588,0x757d7e,T.metal,u,true)
+    for(const side of [-1,1])m.box(q(0,side*.128),top-.161,1.136,.039,.215,0xe5f5ff,T.light,u,true)
+    return
+  }
+  m.pole(p,top-.057,.057,.089,iron,T.metal,8)
+  m.pole(p,y+2.573,top-y-2.593,.014,iron,T.metal,6)
+  const shadeInk=room.store?style.ink:style.trim
+  if(shade==='globe'){
+    m.pole(p,y+2.63,.092,.061,0xab804a,T.brass)
+    m.pole(p,y+2.491,.149,.186,cream,T.light,12,.099)
+    m.pole(p,y+2.382,.111,.105,cream,T.light,12,.186)
+    m.pole(p,y+2.359,.028,.031,cream,T.light,12,.105)
+  }else if(shade==='lantern'){
+    m.box(p,y+2.343,.294,.298,.294,cream,T.light,u,true)
+    for(const h of [2.315,2.641])m.box(p,y+h,.358,.034,.358,iron,T.metal,u,true)
+    for(const a of [-1,1])for(const b of [-1,1])m.box(q(a*.148,b*.148),y+2.34,.023,.31,.023,iron,T.metal,u)
+  }else if(shade==='drum'){
+    m.pole(p,y+2.427,.233,.357,style.spot,T.knit,16,.334)
+    m.pole(p,y+2.419,.014,.337,cream,T.light,16)
+    for(const h of [2.42,2.653])m.pole(p,y+h,.016,h>2.5?.339:.358,shadeInk,T.metal,16)
+  }else{
+    m.pole(p,y+2.417,.172,.242,shadeInk,T.metal,14,.082)
+    m.pole(p,y+2.412,.015,.223,cream,T.light,14)
+  }
+}

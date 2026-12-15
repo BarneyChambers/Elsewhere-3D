@@ -1,3 +1,4 @@
+import {strikeWindow} from './window-repair.js'
 import {crawling} from './injury.js'
 import {add,sub,unit,dot,dist,dist2,facing,heading,turn,clamp} from './geo.js'
 
@@ -168,7 +169,10 @@ export class Melee{
     // Test again at the contact frame. A doorway can close, another infected
     // can step in front, or the original target can already be down.
     const targets=candidates(g,g.yaw,a.reach+(shove?.238:.126),shove?.273:sweep?.459:.726,a.foe)
-    if(!targets.length)return
+    if(!targets.length){
+      if(strikeWindow(g,a.reach+.159))a.pause=move.hold
+      return
+    }
     const z=targets[0].z
     a.point=mark(g,z);a.pause=move.hold;a.age=move.hit;a.foe=z
     g.attack=1-a.age/move.end

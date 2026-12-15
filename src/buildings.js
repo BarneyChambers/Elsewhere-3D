@@ -1,3 +1,4 @@
+import {layFloor} from './room-style.js'
 import {joinery,houseWindow,houseWall} from './house-trim.js'
 import {attic} from './attics.js'
 import {identity} from './local-stock.js'
@@ -15,7 +16,7 @@ import {archedLight,civicWall,landmarkRoof} from './landmarks.js'
 import {decoration,dressWindow,poster,trailingIvy} from './frontage.js'
 import {domestic} from './plots.js'
 import {fitStairs,stairBarriers,wellOpening} from './stairs.js'
-import {planRoom,wallPanels} from './interior.js'
+import {planRoom,roomWalls,wallPanels} from './interior.js'
 import {T,faceNormal} from './mesh.js'
 import {add,dist,scale,at,unit,normal,sub,dot,area,centroid,rect,inShape,clamp,segDist2,nearest,random,hash,middle,basis,dir,TAU} from './geo.js'
 
@@ -264,10 +265,10 @@ export function building(tile,f){
       s.wall=e.wall
       s.out=e.out
     }
-    const tiles=store||room.hall==='gallery'
-    m.poly(ps,y,tiles?0x968d7d:0x806951,tiles?T.tiles:T.boards,f.holes)
+
+
     m.poly(ps,y+ceiling,0xbcb9af,T.ceiling,s?[...(f.holes||[]),wellOpening(s)]:f.holes)
-    planRoom(tile,f,room,e)
+    room.walls=roomWalls(f)
   }
   const low=Math.min(y-.47,...ps.map(q=>tile.h(q)-.3))
   for(const ring of [ps,...(f.holes||[])]){
@@ -451,6 +452,10 @@ export function building(tile,f){
       }
       if((style.noble||church)&&ring===ps)civicWall(tile,f,{q,u,flip,y,top,len,cols,mid,front:front&&!store,dw,dy,church})
     }
+  }
+  if(accessible){
+    planRoom(tile,f,room,e,room.walls)
+    layFloor(m,room)
   }
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null)
   if(plan.utility)serviceWall(tile,f,room,e,plan.utility)

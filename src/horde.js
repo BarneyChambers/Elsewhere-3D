@@ -11,6 +11,7 @@ import {VehicleContacts} from './vehicle-contact.js'
 import {Climbers,clearClimb} from './pursuit-climb.js'
 import {deckFloor,deckMove} from './mantle.js'
 import {wound} from './partner.js'
+import {seekWindow,approachWindow,enterWindow,interruptEntry} from './window-entry.js'
 import {breakCrossed,leanOnWall,windowSense} from './windows.js'
 import {streetGoal,visitBuilding,floorDestination} from './floor-path.js'
 import {dist,dist2,add,dir,sub,unit,normal,turn,heading,facing,dot,lerp,nearest,random,hash,roll,TAU,clamp,mix,segDist2,decay,tileAt,SIZE,HALF as SECTOR_HALF} from './geo.js'
@@ -324,13 +325,16 @@ export class Horde{
       for(const id in index)if(id.startsWith('drop/wave/')&&retired(id.slice(5)))delete index[id]
     }
   }
+  windowQueue=new Set()
   organize(){
     const g=this.g
     this.climbs.begin()
+    this.windowQueue.clear()
     for(const bucket of this.bins.values()){bucket.length=0;this.pool.push(bucket)}
     this.bins.clear()
     for(const z of g.enemies){
       if(z.hp<=0||z.ragdoll)continue
+      if(z.ingress)this.windowQueue.add(z.ingress.id)
       if(z.vault||z.support)this.climbs.reserve(z)
       const i=Math.floor((z.p[0]-g.p[0])/CELL),j=Math.floor((z.p[1]-g.p[1])/CELL),k=key(i,j)
       let bucket=this.bins.get(k)
@@ -394,6 +398,7 @@ export class Horde{
   hurt(z,power,force=1,helper=null,melee=false,blast=false,shot=null){
     const g=this.g
     if(z.hp<=0)return
+    interruptEntry(z)
     const hit=applyInjury(g,z,power,shot,blast)
     z.hp-=hit.power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0;z.press=null
     const from=shot?.from||helper?.p||g.p
@@ -484,6 +489,13 @@ export class Horde{
     let count=0,near=Infinity,alerted=0,pressureCount=0,contact=0
     for(const z of g.enemies){
       const tumbling=this.contacts.update(this,z,dt)
+      if(z.ingress&&enterWindow(g,z,dt)){
+        count++;alerted++
+        const distance=dist(z.p,g.p)
+        if(distance<5)pressureCount++
+        near=Math.min(near,distance)
+        continue
+      }
       if(z.vault||z.support||z.descent){
         if(tumbling)clearClimb(z)
         else if(this.climbs.step(g,z,dt)){
@@ -526,7 +538,9 @@ export class Horde{
       if(z.sight<=0){
         z.sight=distance<9?.106:distance<32?.26:.69
         this.sense(z,distance,g)
-        if(!low&&windowSense(g,z,distance)&&!z.see&&!z.decoy){
+        const looking=!low&&windowSense(g,z,distance)
+        const opening=seekWindow(g,z,distance)
+        if((looking||opening&&(z.alert>0||z.force||distance<5))&&!z.see&&!z.decoy){
           z.alert=Math.max(3.8,z.alert)
           z.memory=g.p.slice()
         }
@@ -543,6 +557,8 @@ export class Horde{
       if(chase)alerted++
       const aim=chase&&(z.see||z.force)&&!z.decoy?g.p:z.memory||z.home
       let u=unit(sub(aim,z.p)),speed=0
+      const entry=chase&&approachWindow(g,z)
+      if(z.ingress)continue
       if(!chase){
         if(z.wander<=0){
           const r=random(hash(z.id,Math.floor(g.time)))
@@ -551,7 +567,7 @@ export class Horde{
         }
         if(z.wander>1.8&&distance<72&&dist2(z.p,aim)>1)speed=.47
       }else{
-        const indoor=base&&!z.decoy?floorDestination(g,z,base,building,aim):null
+        const indoor=entry||(base&&!z.decoy?floorDestination(g,z,base,building,aim):null)
         // Use the open entrance directly when a higher floor is hiding
         // the survivor. The outdoor grid rounds door jambs to whole metres.
         // Keep the sight probe inside the .291 m movement capsule so that
@@ -566,6 +582,7 @@ export class Horde{
         // Investigation can slow down the chase. Darkness, searching and
         // pressure from neighbours cannot exceed this actor's own pace.
         if(!z.decoy||dist2(z.p,aim)>.9)speed=aim===g.p?z.pursuit:Math.min(z.pursuit,z.pace*(g.dark?1.14:1))
+        if(entry)speed=Math.min(z.pursuit,dist(z.p,entry)*3.8)
         if(z.flight&&z.flight.i>=3&&z.flight.i<=6)speed=Math.min(3.06,speed)
         if(!z.decoy&&distance<(close?.817:1.01)&&z.see)speed=0
       }
@@ -594,11 +611,11 @@ export class Horde{
           g.sound('warning',z.p,1,z.floorY,z);this.nextWarning=g.time+.381
         }
       }
-      const brace=!other&&!low&&!disarmed(z)&&leanOnWall(g,z,chase,dt)
+      const brace=!entry&&!other&&!low&&!disarmed(z)&&leanOnWall(g,z,chase,dt)
       if(brace?.hold){
         u=[-brace.out[0],-brace.out[1]]
         speed=0
-      }else if(other||low||disarmed(z))z.press=null
+      }else if(entry||other||low||disarmed(z))z.press=null
       z.yaw+=clamp(turn(z.yaw,brace?heading(brace.out)+Math.PI:heading(u)),-5.8*dt,5.8*dt)
       if(z.stagger>0){
         speed=z.reaction?-recoilDistance(z.reaction,g.time,dt)/dt:-3.6*z.stagger
@@ -646,7 +663,7 @@ export class Horde{
       // Its coarse navigation proxy refreshes only every fifth tick.
       let p=z.support?deckMove(g.space,z,delta,z.floorY,.291,1.6,sharing&&z.stagger<=0?g.p:null):
         g.space.move(z.p,delta,(z.floorY??g.space.height(z.p)),.291,1.6,g.speed>.21?g.driving:null)
-      if(!impaired(z)&&chase&&!base&&!z.flight&&!other&&!z.decoy&&speed>0&&distance<35&&!z.descent){
+      if(!entry&&!impaired(z)&&chase&&!base&&!z.flight&&!other&&!z.decoy&&speed>0&&distance<35&&!z.descent){
         const expected=delta[0]*delta[0]+delta[1]*delta[1]
         const actual=(p[0]-z.p[0])*delta[0]+(p[1]-z.p[1])*delta[1]
         if(actual<expected*.66&&this.climbs.try(g,z,u,aim))continue

@@ -1025,6 +1025,83 @@ void main(){
      vec3 slope=sign(signDet)*(r1*dFdx(dz)+r2*dFdy(dz));
      n=normalize(max(abs(signDet),.0000007)*n-slope*(1.-smoothstep(14.,42.,d)));
    }
+ }else if(m==92||m==96){
+   // Parquet blocks alternate their grain direction. Planks stagger their
+   // end joints along the longer axis of each board.
+   vec2 uv=st;
+   if(m==92){
+     vec2 square=floor(st/.54);
+     if(mod(square.x+square.y,2.)>.5)uv=st.yx;
+     uv/=vec2(.54,.135);
+   }else{
+     uv/=vec2(1.83,.174);
+     uv.x+=hash2(vec2(floor(uv.y),.43));
+   }
+   vec2 edge=min(fract(uv),1.-fract(uv))*vec2(m==92?.54:1.83,m==92?.135:.174);
+   float aa=min(.04,.0008+.26*length(fwidth(st)));
+   float seam=1.-smoothstep(.001,.003+aa,min(edge.x,edge.y));
+   float board=hash2(floor(uv)+vec2(6.71,3.61));
+   float oak=tex(6,vec2(uv.y*.17,uv.x*.4)+board).g;
+   albedo*=mix(.74,1.07,board)*(.82+.48*oak)*(1.-.33*seam);
+   spec=m==92?.143:.086;shine=.027;
+ }else if(m==93||m==95||m==97){
+   // Glazed tiles, larger terrazzo slabs and the smaller bathroom tiles
+   // share joint widths in metres. Walls have their own vertical UVs.
+   vec2 grid=st/(m==97?vec2(.263,.174):m==95?vec2(.88):vec2(.431));
+   vec2 edge=min(fract(grid),1.-fract(grid));
+   float aa=min(.115,.001+.4*length(fwidth(grid)));
+   float grout=1.-smoothstep(.006,.013+aa,min(edge.x,edge.y));
+   float tile=hash2(floor(grid)+vec2(.15,.71));
+   vec2 seed=st*vec2(3.,3.7)+tile;
+   float chip=tex(4,seed).r;
+   if(m==95){
+     albedo*=(.726+.128*tile+.348*chip+.067*tex(2,st*.5))*(1.-.19*grout);
+   }else{
+     float check=mod(floor(grid.x)+floor(grid.y),2.);
+     albedo*=.891+.094*tile+.123*chip;
+     if(m==93){
+       albedo*=mix(vec3(1.),vec3(.672,.747,.759),check);
+       float inlay=1.-smoothstep(.124,.137+aa,edge.x+edge.y);
+       albedo=mix(albedo,albedo*vec3(.27,.39,.443),inlay);
+     }
+     albedo*=1.-(m==97?.263:.32)*grout;
+   }
+   spec=.176;shine=.051;
+ }else if(m==94){
+   vec2 block=floor(st/.572);
+   float nap=tex(9,mod(block.x+block.y,2.)<.5?st:st.yx).g;
+   albedo*=.71+.276*nap+.148*hash2(block);
+ }else if(m==98){
+   albedo*=.966+.051*tex(13,st*.81).g;
+   spec=.356;shine=.136;
+ }else if(m==99||m==100){
+   float plaster=tex(13,st*1.51).r;
+   albedo*=.876+.226*plaster;
+   if(m==99&&st.y<.333){
+     vec2 p=vec2(st.x*4.,st.y*3.);
+     vec2 edge=min(fract(p),1.-fract(p));
+     float bevel=min(edge.x,edge.y*1.63);
+     float rib=smoothstep(.071,.094,bevel)-smoothstep(.098,.127,bevel);
+     float inset=smoothstep(.137,.15,bevel);
+     albedo*=vec3(.553,.518,.461)*(.999+.29*rib-.18*inset);
+   }
+   ao*=.55+.45*smoothstep(0.,.088,min(st.y,1.-st.y));
+ }else if(m==101){
+   vec2 edge=min(st,1.-st);
+   float trim=min(edge.x,edge.y);
+   vec2 rep=abs(fract(st*vec2(7.,5.))-.5);
+   float motif=abs(rep.x+rep.y-.296);
+   vec2 centre=abs(st-.5);
+   float diamond=centre.x+centre.y;
+   float ridge=abs(diamond-.269);
+   float thread=tex(9,st*vec2(3.,2.)).r;
+   float pattern=trim<.083?step(.44,fract(trim*56.)):
+      max(1.-smoothstep(.023,.041,motif),1.-smoothstep(.009,.016,ridge));
+   vec3 dye=mix(albedo,vec3(.657,.306,.157),1.-smoothstep(.161,.173,diamond));
+   albedo=mix(dye,vec3(.854,.68,.427),pattern*.78)*(.49+.62*thread);
+ }else if(m==102){
+   albedo*=.83+.15*tex(13,st*.997)+.088*sin(st.x*149.37);
+   spec=.25;shine=.1;
  }else if(m==40){
    vec3 paper=tex(13,st);
    float band=abs(fract(st.x*16.)-.5);
@@ -1436,10 +1513,12 @@ void main(){
  if(roomLamp.w>.5&&abs(vp.y-roomLamp.y+.925)<1.55){
    vec2 inside=min(vp.xz-roomExtent.xy,roomExtent.zw-vp.xz);
    float room=smoothstep(-.35,.13,min(inside.x,inside.y));
-   light*=1.-room*.44;
-   incident+=vec3(1.,.755,.446)*bulbLight(n)*(.92-day*.29);
+   light*=1.-room*.255;
+   light+=room*vec3(.054,.048,.039)*(.39+.61*day);
+   vec3 bulb=roomLamp.w>1.5?vec3(.866,.935,1.):vec3(1.,.792,.527);
+   incident+=bulb*bulbLight(n)*(1.08-day*.216)*room;
    #ifndef TERRAIN
-     if(matID==42||matID==43||matID==41||matID==44||matID==21){
+     if(matID==42||matID==43||matID==41||matID==44||matID==21||matID==101||(matID>=92&&matID<=96)){
        for(int i=10;i<12;i++){
          vec4 s=soles[i];
          vec3 dd=vp-s.xyz;

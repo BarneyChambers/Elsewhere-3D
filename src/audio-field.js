@@ -80,7 +80,9 @@ export function opening(g){
     if(!w||w.room!==id||seen.has(w))return
     seen.add(w)
     for(const cut of w.levels[level]||[]){
-      if(!cut.door&&!cut.boards?.length&&g.brokenPanes[paneKey(w,cut,level)])
+      if(cut.door||cut.boards?.length)continue
+      const pane=paneKey(w,cut,level)
+      if(g.brokenPanes[pane]&&!space.patches?.has(pane))
         test(add(w.a,w.u,cut.x),.851)
     }
   })

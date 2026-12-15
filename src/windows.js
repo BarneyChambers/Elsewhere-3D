@@ -5,7 +5,7 @@ import {add,sub,dot,clamp,hash,roll,dist2,nearest} from './geo.js'
 export const paneKey=(wall,cut,level)=>wall.room+'@'+wall.wall+'/'+level+'/'+Math.round(cut.x*1000)
 const along=(wall,p)=>(p[0]-wall.a[0])*wall.u[0]+(p[1]-wall.a[1])*wall.u[1]
 
-export function openPane(wall,p,y,r=0,trace,t){
+export function openPane(wall,p,y,r=0,trace,t,patches){
   const x=along(wall,p),dy=y-wall.y
   const level=Math.floor(dy/wall.rise),cuts=wall.levels[level]
   if(!cuts)return false
@@ -14,6 +14,7 @@ export function openPane(wall,p,y,r=0,trace,t){
     if(cut.door)continue
     const dx=x-cut.x,h=dy-level*wall.rise-cut.b
     if(Math.abs(dx)>cut.w*.5-pad||h<pad||h>cut.h-pad)continue
+    if(patches?.size&&patches.has(paneKey(wall,cut,level)))return false
     // Test only the actual timber strips, including their individual slant.
     if(cut.boards)for(const [bottom,slope] of cut.boards){
       const edge=bottom+slope*(.5+dx/(cut.w*1.16))
@@ -30,6 +31,7 @@ export function breakWindow(g,hit){
   if(g.brokenPanes[id])return false
   g.brokenPanes[id]=true
   g.glassVersion++
+  g.glassChanges?.set(id.slice(0,id.lastIndexOf('@')),g.glassVersion)
   g.sound('shatter',p,1,y)
   if(g.shards.length>=7)g.shards.shift()
   g.shards.push({p,y,u,out,seed:hash(id),time:g.time})
@@ -92,7 +94,7 @@ export function windowSense(g,z,d){
 // for a single infected and a packed window. No world-scale GPU floats.
 export function wallContact(g,z,y,plane,opening,index){
   const c=contacts.get(z)
-  if(!c||z.vault||z.support||z.ragdoll||!g.room||(g.room.stairs?.id||g.room.id)!==c.w.room||
+  if(!c||z.ingress||z.vault||z.support||z.ragdoll||!g.room||(g.room.stairs?.id||g.room.id)!==c.w.room||
      dist2(z.p,c.q)>1.54){
     plane.setXYZW(index,0,0,0,0)
     return
@@ -110,7 +112,7 @@ export function wallContact(g,z,y,plane,opening,index){
     plane.setXYZW(index,0,0,0,0)
     return
   }
-  const free=pane&&!pane.boards
+  const free=pane&&!pane.boards&&!g.space.patches.has(c.id)
   const reach=free&&g.brokenPanes[c.id]?-.318:.064
   plane.setXYZW(index,ox,oz,distance,reach)
   if(!free){opening.setXYZW(index,0,0,0,0);return}
@@ -140,7 +142,8 @@ export function leanOnWall(g,z,chase,dt){
   const f=clamp((phase-.16)/.32),drive=f*f*(3-2*f)*(1-clamp((phase-.49)*2.15))
   const p=add(c.foot,c.w.out,.083*(1-drive))
   const id=c.id
-  const open=id&&g.brokenPanes[id]&&!c.pane.boards
+  const patched=g.space.patches.has(id)
+  const open=id&&g.brokenPanes[id]&&!c.pane.boards&&!patched
   const intensity=hold?1:.54
   z.press={phase,drive:intensity*drive,reach:open?(hold?.176:.086):0}
   if(hold&&phase>=.44&&phase-dt/c.beat<.44&&g.time>=(g.knockAt||0)){
@@ -149,7 +152,7 @@ export function leanOnWall(g,z,chase,dt){
     if(!g.brokenPanes[id]&&!c.pane.boards&&cycle>=2){
       breakWindow(g,{id,p:c.q,y,u:c.w.u,out:c.w.out})
       g.horde.hear(c.q,21,.88)
-    }else if(!open)g.sound(c.pane.boards?.length?'boardKnock':'windowKnock',c.q,.81,y)
+    }else if(!open)g.sound(patched||c.pane.boards?.length?'boardKnock':'windowKnock',c.q,.81,y)
     else if(g.time>=(g.rattleAt||0)){
       g.rattleAt=g.time+.84;g.sound('groan',z.p,.79,c.floor,z)
     }

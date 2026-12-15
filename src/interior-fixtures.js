@@ -1,0 +1,256 @@
+import {at,basis,normal,scale} from './geo.js'
+import {T} from './mesh.js'
+
+// Replace the temporary footprint with physical sides, an unobstructed
+// doorway, and separate sanitary fittings. The floor in between is walkable.
+export function expandBathrooms(room){
+  const i=room.fittings.findIndex(f=>f.type==='bathroom'||f.type==='washroom')
+  room.bath=null
+  if(i<0)return
+  const {p,u,w,d,parts}=room.fittings[i]
+  room.bath={p,u,w,d}
+  room.fittings.splice(i,1,...parts)
+}
+export function bathroomParts({p,u,w,d,type}){
+  const q=basis(p,u),v=normal(u)
+  const shower=type==='washroom'?.938:0
+  const left=-w/2,right=w/2
+
+  const fittings=[
+    {type:'bath',p:q(shower/2,-d/2+.388),u,w:w-.24-shower,d:.766,h:2.23},
+    {type:'partition',p:q(left+.05,0),u:v,w:d,d:.1,h:2.45},
+    {type:'partition',p:q(right-.05,0),u:v,w:d,d:.1,h:2.45},
+    {type:'partition',p:q(-.6,d/2-.051),u,w:w-1.42,d:.1,h:2.45}
+  ]
+  if(shower)fittings.push({type:'shower',p:q(left+.57,-d/2+.57),u,w:.898,d:1.114,h:2.21})
+  return fittings
+}
+
+const ivory=0xede4cd,chrome=0xb0bcbc,iron=0x383d40,glass=0x748e91,slate=0x526562
+export function bathFloor(m,room,style){
+  if(!room.bath)return
+  const {p,u,w,d}=room.bath,q=basis(p,u),y=room.y
+  m.flat(p,u,y+.017,w,d,0xb5b1a1,T.wallTile,w*.72,d*.72)
+  m.flat(q(w/2-.72,.26),u,y+.022,.87,.52,style.ink,T.knit)
+  for(const z of [.079,.442])m.flat(q(w/2-.72,z),u,y+.024,.86,.017,ivory,T.cloth)
+  // A timber lintel, frosted transom and upright casing around a clear 1.2 m opening.
+  const x=w*.5-.704,z=d*.5-.049
+  m.box(q(x,z),y+2.076,1.23,.088,.153,style.trim,T.wood,u,true)
+  m.box(q(x,z),y+2.16,1.18,.235,.038,glass,T.frosted,u,true)
+  for(const side of [-1,1])m.box(q(x+side*.61,z),y,.077,2.43,.141,style.trim,T.wood,u)
+  m.box(q(0,z),y+2.39,w,.07,.137,style.trim,T.wood,u,true)
+  m.box(q(0,-d/2+.035),y+2.14,w-.12,.31,.06,ivory,T.wallTile,u,true)
+  m.box(q(0,0),y+2.42,w,.067,d,0xc8c6bb,T.ceiling,u,true)
+  m.box(q(0,.15),y+2.371,.59,.045,.245,0xf8d496,T.light,u,true)
+}
+
+export function drawFitting(m,f,y,style,timber){
+  const {type,p,u,w,d,h}=f,pt=basis(p,u)
+  const {ink,spot,trim,wall}=style
+  const box=(x,z,a,b,c,e,color,tex=T.wood)=>m.box(pt(x,z),y+a,b,c,e,color,tex,u,true)
+  const pole=(x,z,a,height,r,c,tex=T.metal,n=8,r2=r)=>m.pole(pt(x,z),y+a,height,r,c,tex,n,r2)
+  const beam=(x,z,a,X,Z,A,r,c)=>m.beam(at(pt(x,z),y+a),at(pt(X,Z),y+A),r,c,T.metal,6)
+  const pad=(x,z,a,b,e,c,tex=T.cloth)=>m.flat(pt(x,z),u,y+a,b,e,c,tex)
+  if(type==='cot'){
+    for(const side of [-1,1])for(const z of [-.383,.383])
+      box(.923*side,z,0,.049,side<0?.613:.39,.049,trim)
+    box(-.94,0,.251,.061,.359,d,trim)
+    box(0,0,.239,w,.097,d,timber)
+    box(0,0,.334,w-.088,.121,d-.047,ivory,T.cloth)
+    box(-.701,0,.45,.346,.088,.61,ivory,T.knit)
+    box(.273,0,.43,1.326,.061,d-.019,ink,T.knit)
+    for(const x of [.684,.755])pad(x,0,.493,.035,d-.024,spot)
+    return true
+  }
+  if(type==='sinkUnit'){
+    box(0,0,.053,w-.058,.811,d-.039,timber)
+    box(0,0,.854,w,.072,d,ivory,T.porcelain)
+    box(0,d/2,.113,w-.13,.66,.036,ink)
+    box(.275,d/2+.034,.591,.061,.042,.064,chrome,T.metal)
+    box(.189,0,.925,.429,.029,.357,chrome,T.metal)
+    pad(.189,0,.955,.368,.305,slate,T.glass)
+    pole(.18,-.205,.941,.246,.018,chrome)
+    beam(.18,-.205,1.18,.18,-.031,1.18,.018,chrome)
+    pole(-.263,0,.927,.047,.158,iron)
+    return true
+  }
+  if(type==='cloakroom'){
+    // Hand basin on the cistern in the narrowest flats.
+    box(0,-.362,0,w,h,.079,ivory,T.wallTile)
+    box(0,-.205,.079,.489,.78,.229,ivory,T.porcelain)
+    box(0,-.194,.859,.56,.073,.292,ivory,T.porcelain)
+    pad(0,-.189,.933,.367,.187,glass,T.glass)
+    pole(.181,-.293,.911,.163,.018,chrome)
+    beam(.181,-.293,1.062,.053,-.213,1.062,.016,chrome)
+    box(0,-.302,1.224,.466,.533,.045,glass,T.glass)
+    pole(0,.128,.012,.391,.14,ivory,T.porcelain,10,.222)
+    pole(0,.128,.408,.047,.224,ivory,T.porcelain,12)
+    pole(0,.128,.456,.003,.166,iron,T.glass,12)
+    for(const s of [-1,1])box(s*(w*.5-.028),0,0,.056,h,d,ink,T.wainscot)
+    return true
+  }
+  if(type==='kitchenette'){
+    box(0,0,.066,w-.058,.791,d-.072,ink)
+    box(0,0,.851,w,.087,d,ivory,T.porcelain)
+    for(const side of [-1,1]){
+      box(side*.353,.292,.104,.677,.721,.035,timber)
+      box(side*.119,.321,.708,.14,.026,.036,chrome,T.metal)
+    }
+    box(.299,0,.933,.553,.024,.375,chrome,T.metal)
+    pad(.299,0,.96,.479,.305,slate,T.glass)
+    pole(.297,-.221,.944,.291,.024,chrome)
+    beam(.297,-.221,1.231,.297,-.061,1.231,.024,chrome)
+    box(-.389,0,.937,.448,.047,.461,iron,T.metal)
+    pole(-.389,0,.984,.016,.163,slate,T.metal,9)
+    return true
+  }
+  if(type==='bath'||type==='washbasin'){
+    const compact=type==='washbasin',back=-d/2
+    const cx=w*.228,tx=-w*.245
+    // Tiled service wall and a mirrored medicine cabinet.
+    box(0,back+.038,0,w,h,.066,compact?slate:0xc0c7bd,T.wallTile)
+    box(0,back+.081,1.038,w,.056,.021,ink,T.porcelain)
+    box(cx,back+.133,1.139,.646,.677,.127,trim)
+    box(cx,back+.204,1.176,.587,.605,.021,glass,T.glass)
+    box(cx,back+.22,1.133,.68,.039,.164,ivory,T.porcelain)
+    // Vanity, enamel basin and steel mixer.
+    box(cx,-.038,.064,.673,.709,.514,timber)
+    box(cx,-.027,.768,.725,.083,.578,ivory,T.porcelain)
+    for(const a of [-1,1]){
+      box(cx+.162*a,.226,.117,.31,.576,.028,ink)
+      box(cx+.061*a,.25,.56,.029,.084,.027,chrome,T.metal)
+    }
+    box(cx,-.01,.849,.521,.064,.357,0xdfe1d5,T.porcelain)
+    pad(cx,-.01,.916,.436,.274,glass,T.glass)
+    pole(cx,-.213,.851,.188,.021,chrome)
+    beam(cx,-.213,1.036,cx,-.058,1.036,.019,chrome)
+    pole(cx+.274,.078,.857,.116,.037,spot,T.glass)
+    pole(cx+.274,.078,.96,.045,.021,ivory)
+    // Cistern, flush button and a flared ceramic pedestal.
+    box(tx,back+.183,.308,.427,.482,.202,ivory,T.porcelain)
+    box(tx,back+.184,.789,.46,.044,.213,ivory,T.porcelain)
+    pole(tx,back+.184,.834,.01,.042,chrome)
+    pole(tx,.107,.017,.303,.152,ivory,T.porcelain,10,.113)
+    pole(tx,.107,.21,.206,.125,ivory,T.porcelain,12,.218)
+    pole(tx,.107,.416,.04,.228,0xe1dfd1,T.porcelain,12)
+    pole(tx,.107,.456,.002,.159,0x556265,T.glass,12)
+    box(tx,-.115,.418,.366,.043,.108,ivory,T.porcelain)
+    beam(tx-.214,back+.138,1.434,tx+.214,back+.138,1.434,.018,chrome)
+    box(tx,back+.15,1.123,.29,.33,.044,spot,T.knit)
+    box(tx,back+.175,1.157,.291,.024,.008,ivory,T.cloth)
+    return true
+  }
+  if(type==='shower'){
+    box(0,0,.018,w,.088,d,ivory,T.porcelain)
+    pad(0,0,.108,w-.094,d-.11,slate,T.wallTile)
+    pole(.175,.269,.109,.009,.051,chrome)
+    box(0,-d/2+.04,.097,w,h-.1,.068,0x86a9a3,T.wallTile)
+    pole(.056,-.412,.921,1.067,.018,chrome)
+    beam(.056,-.412,1.978,.056,-.16,1.978,.018,chrome)
+    pole(.056,-.16,1.896,.092,.118,chrome,T.metal,9,.025)
+    box(.056,-.397,.89,.25,.074,.066,chrome,T.metal)
+    for(const z of [-.45,.46])pole(w/2-.021,z,.108,1.99,.019,chrome)
+    box(w/2-.021,0,.115,.022,1.946,.915,glass,T.frosted)
+    beam(-.415,.451,2.092,.415,.451,2.092,.015,chrome)
+    for(let j=0;j<6;j++)box(-.39+j*.041,.449+.034*(j%2),.179,.06,1.911,.038,j%2?ink:scale(ink,1.27),T.curtain)
+    return true
+  }
+  if(type==='partition'||type==='divider'){
+    const tiled=type==='partition'
+    box(0,0,.008,w,h-.012,d-.017,tiled?0xb6beba:wall,tiled?T.wallTile:T.plaster)
+    for(const a of [.023,tiled?1.024:.843,h-.115])box(0,0,a,w,.071,d+.015,a<.4?trim:ink)
+    for(const side of [-1,1])box((w/2-.038)*side,0,0,.076,h,d+.026,trim)
+    return true
+  }
+  if(type==='screen'){
+    for(const i of [-1,0,1]){
+      const x=i*w/3,z=i===0?.043:-.027
+      box(x,z,.133,w/3-.024,h-.201,.049,ivory,T.curtain)
+      for(const h of [.126,.75,1.81])box(x,z,h,w/3,.051,.078,trim)
+      box(x-w/6+.023,z,0,.048,1.876,.087,trim)
+    }
+    box(w/2-.022,-.027,0,.044,1.876,.081,trim)
+    return true
+  }
+  if(type==='noticeboard'){
+    for(const side of [-1,1])box(side*(w*.5-.194),0,0,.051,.892,.067,trim)
+    box(0,0,.86,w,1.28,.114,trim)
+    box(0,.064,.917,w-.123,1.159,.018,0x2d4e43,T.porcelain)
+    box(0,.075,.86,w,.055,.09,timber)
+    for(let i=0;i<7;i++)box(-1.07+.23*i,.089,1.617+.061*(i%2),.132,.013,.018,ivory,T.solid)
+    return true
+  }
+  if(type==='hallstand'||type==='console'||type==='trunk'){
+    const chest=type==='trunk',top=chest?.57:type==='console'?.84:.52
+    box(0,0,.061,w-.064,top-.094,d-.041,timber)
+    box(0,0,top-.049,w,.059,d,scale(timber,1.22))
+    if(chest){
+      for(const k of [-1,1])box(k*.32,0,.036,.051,top-.014,d+.006,iron,T.metal)
+      box(0,d/2,.316,.105,.122,.036,0xaf9757,T.brass)
+    }else for(const k of [-1,1]){
+      box(k*w*.236,d/2-.023,.12,w*.45,top-.2,.036,ink)
+      box(k*.105,d/2+.011,top-.214,.069,.028,.034,chrome,T.metal)
+    }
+    if(type==='hallstand'){
+      box(0,-.193,.51,w-.069,1.39,.065,trim)
+      box(0,-.029,1.813,w,.088,.42,timber)
+      for(const k of [-1,0,1]){
+        const x=k*.399
+        box(x,-.115,1.599,.033,.046,.135,chrome,T.metal)
+        if(k!==1){
+          box(x,-.073,.742,.306,.859,.141,k?ink:spot,T.cloth)
+          box(x,.002,.81,.036,.743,.018,iron,T.cloth)
+          for(const j of [-1,1])box(x+j*.153,-.06,.914,.058,.598,.15,k?ink:spot,T.cloth)
+        }
+      }
+    }else if(!chest){
+      box(-.29,0,.855,.324,.059,.218,spot,T.cloth)
+      pad(-.268,0,.918,.257,.144,ivory)
+      pole(.359,0,.852,.229,.086,ink,T.porcelain,8,.059)
+    }
+    return true
+  }
+  if(type==='coffeeTable'||type==='island'||type==='pupilDesk'){
+    const z=type==='pupilDesk'?-.194:0,top=type==='pupilDesk'?.75:h-.07
+    const depth=type==='pupilDesk'?.61:d
+    for(const side of [-1,1])for(const end of [-1,1])
+      box(side*(w/2-.097),z+end*(depth/2-.093),0,.063,top,.063,iron,T.metal)
+    box(0,z,top-.048,w,.063,depth,timber)
+    if(type==='island'){
+      box(0,0,.173,w-.126,.669,d-.129,ink)
+      box(0,0,top,w,.057,d,ivory,T.porcelain)
+    }else if(type==='pupilDesk'){
+      for(const side of [-1,1])box(side*.179,.352,0,.038,1.019,.047,iron,T.metal)
+      box(0,.284,.413,.446,.062,.416,timber)
+      box(0,.354,.783,.44,.197,.043,timber)
+      box(-.19,z,top+.016,.224,.027,.296,spot,T.cloth)
+    }else{
+      pad(-.18,0,top+.021,.369,.245,ivory,T.paper)
+      pole(.29,.065,top+.015,.092,.054,spot,T.porcelain)
+    }
+    return true
+  }
+  if(type==='television'){
+    box(0,0,.076,w,.367,d,timber)
+    box(0,0,.441,.51,.088,.277,iron,T.metal)
+    box(0,-.027,.518,1.34,.79,.111,iron,T.metal)
+    box(0,.034,.557,1.26,.705,.021,0x243338,T.glass)
+    return true
+  }
+  if(type==='displayCase'){
+    box(0,0,0,w,.66,d,ink)
+    for(const k of [-1,1])for(const j of [-1,1])box(k*(w/2-.033),j*(d/2-.032),.657,.051,.591,.052,chrome,T.metal)
+    for(const k of [0,1]){
+      const base=.657+k*.277
+      box(0,0,base,w,.044,d,ivory,T.porcelain)
+      for(let i=0;i<5;i++){
+        const x=(i-2)*.346
+        if(['bakery','coffee','restaurant'].includes(style.scene))pole(x,.069,base+.042,.127,.153,0xbc8144,T.porcelain,7,.091)
+        else box(x,.019,base+.042,.232,.144,.379,i%2?spot:slate,T.cloth)
+      }
+    }
+    box(0,0,1.239,w,.048,d,trim)
+    return true
+  }
+  return false
+}

@@ -103,6 +103,19 @@ function objectGeometry(obj){
     for(let j=-1;j<2;j++)for(let side of [-1,1])
       m.panel([j*.58,side*.28],u,.14,.48,obj.ripe?.62:.23,0x5f8738,T.leaf)
   }
+  if(obj.type==='patch'){
+    const w=obj.span+.145,h=obj.rise,n=Math.ceil(h/.27)
+    // Slabs sit within the reveal so their silhouettes and fixings are
+    // visible from the street as well as inside.
+    for(let j=0;j<n;j++){
+      const y=j*h/n
+      m.box(p,y,w,h/n-.008,.12,[0x815435,0x936741,0x795436,0xa3754a][j%4],T.wood,u,true)
+      for(const side of [-1,1])for(const edge of [-1,1])
+        m.box([edge*(w*.5-.134),side*.062],y+.094,.032,.032,.012,0x393a35,T.metal,u,true)
+    }
+    for(const side of [-1,1])for(const end of [-1,1])
+      m.box([end*(w*.5-.218),side*.083],.046,.105,h-.092,.052,0x5a3925,T.wood,u,true)
+  }
   if(obj.type==='board'){
     for(let j=0;j<4;j++)m.box([0,.131],.46+j*.39,1.86,.267,.07,0x895d38,T.wood,u,true)
   }
@@ -406,11 +419,12 @@ export class View {
       if(!room?.fittings)return
       let t=near.get(room)
       const display=room.display,bag=display&&g.cache[display.id],empty=!!bag&&!bag[display.item]&&!bag.spoiled
-      if(!t||t.empty!==empty){
+      const glazing=g.glassChanges.get(room.stairs?.id||room.id)
+      if(!t||t.empty!==empty||t.glazing!==glazing){
         if(t){t.mesh.removeFromParent();t.mesh.geometry.dispose()}
-        const mesh=visibleMesh(geometry(roomBatch(room,empty)),this.mat,true)
+        const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined)),this.mat,true)
         this.scene.add(mesh)
-        near.set(room,t={mesh,empty,seen:g.time})
+        near.set(room,t={mesh,empty,glazing,seen:g.time})
       }
       t.seen=g.time
     }
@@ -748,7 +762,7 @@ export class View {
     if(room?.center&&room.fittings){
       const l=this.roomLight,b=room.box
       this.pos(room.center,room.y+2.33,l.position)
-      u.roomLamp.value.set(l.position.x,l.position.y,l.position.z,1)
+      u.roomLamp.value.set(l.position.x,l.position.y,l.position.z,room.finish?.cold?2:1)
       u.roomExtent.value.set(b[0]-this.origin[0],b[1]-this.origin[1],b[2]-this.origin[0],b[3]-this.origin[1])
       if(q>0){
         l.updateMatrixWorld()

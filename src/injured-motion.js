@@ -81,9 +81,37 @@ function hobble(src,f,side){
   return p
 }
 
+// Brace on the sill, pull the chest through, tuck one knee at a time
+// and recover on the inside. The root travels with the collision capsule.
+// The middle of the clip is low enough for a shop window or a home sash.
+export function windowPosture(src,f,side=1){
+  const p=src.map(v=>v.clone())
+  const tuck=easy((f-.035)/.291)*(1-easy((f-.656)/.31))
+  const haul=Math.sin((f-.17)*TAU*2)*tuck*side
+  const waist=src[0],spine=waist.distanceTo(src[1]),neck=src[1].distanceTo(src[2])
+  const lean=tuck*1.317
+  const width=src[11].distanceTo(src[15])*.5
+  p[0].set(.038*haul,waist.y*(1-tuck)+(.221+.028*haul)*tuck,-.057*tuck)
+  p[1].copy(p[0]).add(new V(-.079*haul,spine*Math.cos(lean),spine*Math.sin(lean)))
+  p[2].copy(p[1]).add(new V(.044*haul,neck*Math.cos(lean*.81),neck*Math.sin(lean*.81)))
+  for(const s of [1,-1]){
+    const leg=s===1?3:7,arm=s===1?11:15,delay=s===side?.047:-.047
+    const knee=easy((f-.295-delay)/.175)*(1-easy((f-.56-delay)/.22))
+    p[leg].copy(p[0]).add(new V(.102*s,-.021,-.029))
+    const ankle=new V(.123*s,.114-tuck*(1-knee)*.48,-.092-.615*tuck-.085*knee)
+    chain(src,p,leg,ankle,new V(s*.286,.118,1),new V(0,-.378,1))
+    p[arm].copy(p[1]).add(new V(s*width,.031*s*haul,.024*s*haul))
+    const grip=easy((f-.005+delay*.44)/.235)*(1-easy((f-.66+delay)/.236))
+    const palm=new V(s*(width+.079),.109+.099*Math.max(0,s*haul),.612-.53*(f-.26)+.129*s*haul)
+    const wrist=new V(.317*s,.897,.347).lerp(palm,grip)
+    chain(src,p,arm,wrist,new V(.656*s,-.612,-.834),new V(-.121*s,-.261,1))
+  }
+  return p
+}
+
 // A second bank, after the uninjured library. All rows are shared by
 // instances. No inverse kinematics or limb matrices are baked per tick.
-const names=['crawl','rest','snap','expire','hopL','hopR','armL','armR','arms','bite','swingL','swingR']
+const names=['crawl','rest','snap','expire','hopL','hopR','armL','armR','arms','bite','swingL','swingR','window']
 export const sampleCount=24
 const length=sampleCount+1
 export const injuredRows=names.length*length
@@ -101,7 +129,8 @@ export function bakeInjuries(atlas,base,steps){
         const source=arm?atlas.capture(z,false,model*atlas.rows+steps+Math.round(f*(steps-1))):idle
         const src=source.points
         let p
-        if(name==='crawl')p=lowPosture(src,phase)
+        if(name==='window')p=windowPosture(src,f,model%2?1:-1)
+        else if(name==='crawl')p=lowPosture(src,phase)
         else if(name==='rest')p=lowPosture(src,phase,.28)
         else if(name==='snap')p=lowPosture(src,0,.82,swing)
         else if(name==='expire')p=lowPosture(src,0,.32,0,easy(f*1.61))
@@ -114,6 +143,7 @@ export function bakeInjuries(atlas,base,steps){
 }
 
 export function injuryClip(z,clip,time){
+  if(z.ingress&&z.hp>0)return ['window',z.ingress.progress]
   if(!z.missing||z.vault||z.descent)return
   if(crawling(z)){
     if(z.hp<=0)return ['expire',z.fall]

@@ -1,29 +1,15 @@
-import {add,sub,dot,dist,unit,normal,rect,inShape,area,clamp,at,centroid} from './geo.js'
+import {add,sub,dot,dist,unit,normal,rect,inShape,area,clamp,at,centroid,hash} from './geo.js'
 import {T} from './mesh.js'
 
-// A return stair needs one opening through every slab. x runs away from
-// the lobby. Positive z goes up, the far landing connects the two flights.
-export const local=(s,p)=>[dot(sub(p,s.p),s.u),dot(sub(p,s.p),s.v)]
-export const onStair=(s,x,z)=>add(add(s.p,s.u,x),s.v,z)
-export function inWell(s,p,pad=0){
-  const [x,z]=local(s,p)
-  return x>=-pad&&x<=s.length+pad&&Math.abs(z)<=s.half+pad
-}
+import {local,onStair,inWell} from './stair-frame.js'
+import {layFloor} from './room-style.js'
+import {walkingGrid} from './floor-space.js'
+
+export {local,onStair,inWell}
 export function wellOpening(s){
   return rect(onStair(s,s.length*.5,0),s.u,s.length+.026,2*s.half+.028)
 }
-export function reserved(s,p,u,w,d,pad=.23){
-  if(!s)return false
-  // Separating axes for the candidate fixture and the stair plus its lobby.
-  const delta=sub(p,onStair(s,(s.length-1.864)/2,0))
-  const v=normal(u),a=(s.length+1.864)/2+pad,b=s.half+pad
-  for(const axis of [s.u,s.v,u,v]){
-    const r=a*Math.abs(dot(s.u,axis))+b*Math.abs(dot(s.v,axis))
-    const h=w*.5*Math.abs(dot(u,axis))+d*.5*Math.abs(dot(v,axis))
-    if(Math.abs(dot(axis,delta))>=r+h)return false
-  }
-  return true
-}
+export {reserved} from './stair-frame.js'
 function fits(s,f,e){
   const [dx,dz]=local(s,e.p)
   if(dx> -1.897&&dx<s.length+1.74&&Math.abs(dz)<s.half+1.59)return false
@@ -49,22 +35,32 @@ export function fitStairs(f,e,y,levels,rise,seed,hall=null){
   s.length=s.run+1.42
   const offer=(p,u)=>{
     s.p=p;s.u=u;s.v=normal(u)
-    return fits(s,f,e)
+    if(!fits(s,f,e))return false
+    // A stair that fills the short wing of an L can leave its lobby on
+    // the wrong side of the flight. Reject that orientation while fitting.
+    return walkingGrid({...f,stairs:s},add(e.p,e.out,-.87)).walk([])
   }
   const u=e.out.map(v=>-v),v=normal(u)
   const depth=Math.max(...f.p.map(p=>dot(sub(p,e.p),u)))
   const far=depth-s.length-.343
-  // Keep the first flight in line with the entrance when the shape permits.
-  const offsets=[-.692,.692,-2.413,2.413,0]
+  // Prefer a direct sightline from the threshold on a floor with wings.
+  // Regular footprints can also run a flight along a side or rear wall.
+  const style=hall?0:hash(f.id+'/staircase',seed)%5
+  const offsets=style===1?[2.413,.692,-2.413,-.692,0]:style===2?[-2.413,2.413,-.692,.692,0]:[-.692,.692,-2.413,2.413,0]
   if(hall&&e.w>17)offsets.unshift(.37*e.w,-.37*e.w)
-  for(const lateral of offsets){
-    for(const x of [far,Math.min(far,4.416),2.889]){
-      if(x>2.3&&offer(add(add(e.p,u,x),v,lateral),u))return s
+  const straight=()=>{
+    for(const lateral of offsets){
+      for(const x of [far,Math.min(far,4.416),2.889]){
+        if(x>2.3&&offer(add(add(e.p,u,x),v,lateral),u))return true
+      }
     }
   }
+  const direct=style<3||f.p.length>4
+  if(direct&&straight())return s
   // Recesses, L-shaped houses, long shops and buildings with courtyards.
   const ps=f.p,sign=area(ps)>0?1:-1
-  for(let i=0;i<ps.length;i++){
+  for(let k=0;k<ps.length;k++){
+    const i=(k+(style===3?1:style===4?2:0))%ps.length
     const a=ps[i],b=ps[(i+1)%ps.length],len=dist(a,b)
     if(len<s.length+2.11)continue
     const along=unit(sub(b,a)),inside=normal(along).map(x=>sign*x)
@@ -75,6 +71,7 @@ export function fitStairs(f,e,y,levels,rise,seed,hall=null){
       }
     }
   }
+  if(!direct&&straight())return s
   const p=centroid(f.p)
   for(const axis of [u,v,u.map(a=>-a),v.map(a=>-a)]){
     if(offer(add(p,axis,-1.083),axis))return s
@@ -140,8 +137,8 @@ export function stairMesh(m,room){
   if(!level)wall(0,-W,0,0,s.rise-.32,0x59635d)
   if(top)wall(0,0,0,W,ceiling-.005,paint)
   if(level){
-    const tiles=room.store||room.hall==='gallery'
-    m.poly(room.p,y,tiles?0x968d7d:0x806951,tiles?T.tiles:T.boards,[...(room.holes||[]),wellOpening(s)])
+    layFloor(m,room,[...(room.holes||[]),wellOpening(s)])
+
     m.poly(room.p,y+ceiling,0xc7c5b9,T.ceiling,[...(room.holes||[]),...(top?[]:[wellOpening(s)])])
     if(top)m.flat(p(L/2,0),s.u,y+ceiling-.007,L,2*W,paint,T.ceiling)
     for(let i=0;i<4;i++){

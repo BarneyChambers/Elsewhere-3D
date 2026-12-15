@@ -27,6 +27,7 @@ import {RUN_SPEED,WALK_SPEED,CROUCH_SPEED,CROUCH_RUN_SPEED,mobility,exert,pursui
 import {inWell} from './stairs.js'
 import {boarding,tickBoard,exitPoint} from './boarding.js'
 import {interactionStep,startInteraction} from './interaction.js'
+import {windowTarget,patchWindow} from './window-repair.js'
 import {doorScan,doorTarget,interactionView,objectTarget} from './targeting.js'
 import {immersion} from './swim.js'
 import {seedClimate,tickWeather} from './climate.js'
@@ -71,6 +72,7 @@ export class Game extends Survival{
     this.deathTime=0
     this.shopVisits={}
     this.brokenPanes=saved?.brokenPanes||{}
+    this.glassChanges=new Map()
     this.leaks=new Set()
     this.tossing=new Set()
     this.tipping=new Set()
@@ -104,7 +106,7 @@ export class Game extends Survival{
         z.speed=Math.min(z.speed||0,z.pursuit)
         if(z.missing!==undefined)z.missing=Number.isInteger(z.missing)?z.missing&(z.hp>0?15:31):0
       }
-      for(const b of this.structures)if(b.door)this.space.blocked.add(b.door)
+      this.indexBarricades()
     }else{
       this.log('Arrived in '+this.town+'.'+(mode==='survival'?' The radio is picking up a weak signal.':''))
       if(mode==='horde')Object.assign(this.bag,{warden:1,ammo:hordeAmmo,gloves:1,vest:1,bandage:5,lure:6,boots:1,soda:2})
@@ -124,13 +126,19 @@ export class Game extends Survival{
     restoreLoads(this,saved?.loaded,!!saved&&this.testKit&&!(saved.kitRevision>=2))
     cancelField(this)
   }
+  indexBarricades(){
+    for(const b of this.structures){
+      if(b.door)this.space.blocked.add(b.door)
+      if(b.pane)this.space.patches.set(b.pane,b)
+    }
+  }
   integrate(d){
     suppressWrecks(d,this.wreckage)
     restoreBreaks(this,d)
     this.space.add(d)
     // Align existing saves with regenerated geometry, including parked cars.
     if(this.mission&&tileAt(this.mission.tower)===d.key)this.mission.y=this.space.height(this.mission.tower)
-    for(const obj of this.structures)if(tileAt(obj.p)===d.key&&!obj.story)obj.y=this.space.ground(obj.p)
+    for(const obj of this.structures)if(tileAt(obj.p)===d.key&&!obj.story&&!obj.pane)obj.y=this.space.ground(obj.p)
     for(const v of [...Object.values(this.vehicles),...Object.values(this.wreckage)])if(tileAt(v.p)===d.key){
       const ground=this.space.height(v.p)
       if(v.id===this.driving&&Number.isFinite(v.springY)&&Math.abs(v.y-ground)<.6){
@@ -292,7 +300,7 @@ export class Game extends Survival{
     this.marker=this.route=null;this.ready=false
     const opened=this.space.open
     this.space=new Space();this.space.open=opened
-    for(const b of this.structures)if(b.door)this.space.blocked.add(b.door)
+    this.indexBarricades()
     this.horde=new Horde(this)
     this.log('Travelled to '+this.town)
   }
@@ -391,7 +399,7 @@ export class Game extends Survival{
       this.prompt={item:car,action:'exit',label:'Leave vehicle',pump};return
     }
     const view=interactionView(this)
-    let best=null
+    let best=windowTarget(this,2.4,false,view)||null
     const push=(item,action,label,range=2.66,priority=0)=>{
       const rank=action==='door'?doorTarget(this,view,item):objectTarget(this,view,item,action,range,priority)
       if(rank&&(!best||rank.tier<best.tier||rank.tier===best.tier&&rank.score<best.score))
@@ -420,7 +428,7 @@ export class Game extends Survival{
       else push(f,'fixture',f.name,f.type==='water'?3.61:2.47,.24)
     }
     for(const s of this.structures){
-      if(Math.abs(s.y-this.y)>2.44)continue
+      if(s.pane||Math.abs(s.y-this.y)>2.44)continue
       const label={wall:'Recover barricade',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',plot:s.ripe?'Harvest greens':'Tend garden',snare:'Recover mat',board:'Unseal door'}[s.type]
       push(s,'build',label,2.7,-.49)
     }
@@ -448,6 +456,7 @@ export class Game extends Survival{
     const f=this.prompt
     if(!f){this.message('Move closer to a door or supplies',1.8);return}
     const obj=f.item
+    if(f.action==='window')patchWindow(this,obj)
     if(f.action==='feed'){
       const target=offer(this,obj)
       if(target)startInteraction(this,target,false)

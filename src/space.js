@@ -38,6 +38,7 @@ export class Space{
     this.floors=new WeakMap()
     this.open=new Set()
     this.blocked=new Set()
+    this.patches=new Map()
     this.serial=0
   }
   get(p){return this.sectors.get(tileAt(p))}
@@ -272,7 +273,7 @@ export class Space{
       if(va*vb<=0&&Math.abs(va-vb)>1e-7){
         const k=va/(va-vb),t=ta+(tb-ta)*k
         if(windows&&s.glazing&&t>=0&&t<=hit&&
-          openPane(s.glazing,lerp(s.a,s.b,k),y+(z-y)*t/len,r,windows,t/len))return
+          openPane(s.glazing,lerp(s.a,s.b,k),y+(z-y)*t/len,r,windows,t/len,this.patches))return
         if(t>=0)test(s,Math.max(0,t-radius))
       }
       if(Math.abs(va)<radius&&ta>-radius)test(s,Math.max(0,ta-Math.sqrt(radius*radius-va*va)))

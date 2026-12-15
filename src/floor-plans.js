@@ -1,0 +1,278 @@
+import {add,basis,clamp,dist2,dot,hash,normal,random,sub} from './geo.js'
+import {placeKind} from './places.js'
+import {needsApproach} from './floor-space.js'
+
+// Width along the wall, depth into the room and height, in metres.
+// The two larger bathrooms reserve the walking space inside their walls
+// until planning is complete. Only their real fixtures get collision.
+export const planSizes={
+  cot:[1.956,.881,.615],kitchenette:[1.463,.649,1.03],sinkUnit:[.984,.544,1.019],
+  cloakroom:[.952,.845,1.989],
+  hallstand:[1.29,.49,1.94],console:[1.34,.49,.87],trunk:[1.04,.54,.59],
+  washroom:[3.21,2.49,2.45],bathroom:[2.31,2.28,2.45],washbasin:[1.57,.75,1.84],
+  divider:[2.48,.124,2.92],screen:[1.91,.14,1.91],noticeboard:[2.84,.21,2.16],
+  coffeeTable:[1.25,.64,.48],island:[1.87,.82,.98],television:[1.63,.46,1.32],
+  displayCase:[1.92,.79,1.29],pupilDesk:[1.35,1.09,1.05]
+}
+
+// The first floor above a shop can be a flat or a continuation of the
+// business. Taller live/work buildings have homes above the working floors.
+export function upstairsUse(base,level){
+  const kind=placeKind(base)
+  if(!base.store||base.hall)return null
+  if(['medical','school','office','books','bank'].includes(kind))return base.business
+  if(base.type==='tools')return level===1?base.business:'office'
+  if(level!==1||hash(base.id+'/staff',base.salt)%5>=2)return null
+  if(['bakery','restaurant','coffee','pub','butcher'].includes(kind))return 'bakery'
+  return 'office'
+}
+
+// Target positions are fractions of the footprint measured across and into
+// the building from the entry. The household activity determines which
+// spaces belong together. Each family has multiple possible arrangements.
+const homes={
+  studio:{bed:[.1,.89],cook:[.92,.44],wash:[.94,.96],living:[.13,.32],entry:'trunk',extra:'desk lamp armchair plant'},
+  galley:{bed:[.95,.88],cook:[.04,.42],wash:[.06,.94],living:[.84,.28],entry:'console',extra:'cabinet dining island plant'},
+  family:{bed:[.06,.94],cook:[.94,.15],wash:[.5,.96],living:[.06,.29],entry:'hallstand',second:[.94,.84],extra:'dining armchair bookcase lamp'},
+  shared:{bed:[.07,.16],cook:[.47,.95],wash:[.94,.87],living:[.14,.62],entry:'shelf',second:[.94,.12],extra:'desk wardrobe files plant'},
+  atelier:{bed:[.08,.48],cook:[.93,.17],wash:[.13,.96],living:[.86,.89],entry:'trunk',extra:'bench lamp bookcase cabinet'},
+  study:{bed:[.94,.59],cook:[.22,.96],wash:[.91,.98],living:[.09,.2],entry:'console',extra:'bookcase armchair desk bookcase'},
+  parlour:{bed:[.55,.98],cook:[.07,.71],wash:[.96,.63],living:[.8,.13],entry:'hallstand',extra:'television armchair lamp dining'},
+  terrace:{bed:[.9,.15],cook:[.88,.98],wash:[.08,.12],living:[.12,.91],entry:'console',extra:'plant armchair dining plant'},
+  lodgings:{bed:[.15,.97],cook:[.12,.07],wash:[.8,.07],living:[.93,.5],entry:'trunk',second:[.87,.95],extra:'wardrobe desk trunk bookcase'}
+}
+const preferred={
+  meal:'family',pieDay:'galley',bottling:'galley',traveller:'lodgings',departure:'shared',
+  letters:'study',birdwatch:'study',garden:'terrace',seedlings:'terrace',cards:'parlour',lateShow:'parlour',
+  sewingRoom:'atelier',clocks:'atelier',painter:'atelier',medic:'studio',radio:'studio'
+}
+
+const workplaces={
+  grocery:['market','till','market','fridge','rack','pallet'],
+  bakery:['bakery','displayCase','kitchen','fridge','bench','rack'],
+  butcher:['bakery','displayCase','bench','fridge','kitchen','rack'],
+  restaurant:['dining','counter','kitchen','fridge','dining','bench'],
+  coffee:['dining','displayCase','kitchen','dining','armchair','fridge'],
+  pub:['pub','counter','counter','fridge','dining','bench'],
+  medical:['clinic','counter','bed','cabinet','desk','files'],
+  school:['classroom','cabinet','noticeboard','desk','bookcase','files'],
+  office:['office','console','desk','files','desk','bookcase'],
+  bank:['office','counter','files','desk','cabinet','armchair'],
+  books:['library','counter','bookcase','desk','bookcase','armchair'],
+  auto:['workshop','counter','bench','industrial','bookcase','pallet'],
+  hardware:['workshop','shelf','industrial','bench','pallet','counter'],
+  electronics:['repair','displayCase','bench','desk','rack','industrial'],
+  clothes:['boutique','till','clothing','wardrobe','clothing','armchair'],
+  salon:['salon','counter','barber','cabinet','barber','armchair'],
+  hotel:['hotel','counter','bed','wardrobe','armchair','files'],
+  gift:['gift','displayCase','shelf','bookcase','cabinet','plant'],
+  florist:['garden','bench','plant','bench','plant','rack']
+}
+
+export function planFor(room,story,area){
+  const r=random(hash('floor plan',room.salt))
+  const kind=placeKind(room)
+  if(room.hall)return {name:room.hall,entry:'shelf'}
+  if(kind==='home'&&!room.store){
+    const suitable=area<81?['studio','galley','study','terrace']:Object.keys(homes)
+    const name=suitable.includes(preferred[story])&&r()<.52?preferred[story]:r.pick(suitable)
+    return {name,home:true,...homes[name]}
+  }
+  const [name,entry,...stock]=workplaces[kind]||workplaces.grocery
+  return {name,entry,stock,variant:r.int(0,2)}
+}
+
+function geometry(room,e,place,sizes){
+  const r=random(hash('alignment',room.salt))
+  const front=normal(e.out),into=normal(front)
+  const xs=room.p.map(p=>dot(sub(p,e.p),front)),zs=room.p.map(p=>dot(sub(p,e.p),into))
+  const x=Math.min(...xs),z=Math.min(...zs),width=Math.max(...xs)-x,depth=Math.max(...zs)-z
+  const hand=r()<.5?-1:1
+  const pos=basis(e.p,front)
+  const target=([a,b])=>pos(x+width*(hand===1?a:1-a),z+depth*b)
+  const wall=(type,anchor,near=null)=>{
+    const [w,d,h]=sizes[type],options=[],goal=near?.p||target(anchor)
+    if(near){
+      const axis=near.u,along=basis(near.p,axis)
+      for(const side of [1,-1]){
+        const f=place(type,along(side*((w+near.w)*.5+.29),(d-near.d)*.5),axis)
+        if(f)return f
+      }
+    }
+    for(const edge of room.walls){
+      const len=edge.len-w-.48
+      if(len<0)continue
+      const n=clamp(Math.ceil(len/1.19),1,18)
+      const u=[edge.inward[1],-edge.inward[0]]
+      const start=add(edge.a,edge.inward,d*.5+.197)
+      for(let k=0;k<=n;k++){
+        const a=w*.5+.24+k*len/n
+        const p=add(start,edge.u,a)
+        const covered=h>1.23&&edge.holes.some(c=>!c.door&&Math.abs(c.x-a)<(c.w+w)*.5)
+        const score=dist2(p,goal)+(covered?9:0)+r()*.46
+        options.push({p,u,score})
+      }
+    }
+    options.sort((a,b)=>a.score-b.score)
+    for(const {p,u} of options){
+      const piece=place(type,p,u)
+      if(piece)return piece
+    }
+  }
+  function island(type,goal,axis=front){
+    const p=target(goal)
+    for(const [a,b] of [[0,0],[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1],[-1,1],[1,-1]]){
+      const at=add(add(p,front,a*.83),into,b*.83)
+      const f=place(type,at,axis)
+      if(f)return f
+    }
+  }
+  // A screen meets the back wall beside a bed or worktop. Its end stops
+  // short of the circulation strip. Either end of the fitting can host it.
+  function separate(f,type='divider'){
+    if(!f)return
+    const q=basis(f.p,f.u),[w,d]=sizes[type]
+    for(const side of [1,-1]){
+      const p=q(side*((f.w+d)/2+.32),(w-f.d)/2-.043)
+      const ok=place(type,p,normal(f.u))
+      if(ok)return ok
+    }
+  }
+  return {r,front,into,x,z,width,depth,pos,hand,target,wall,island,separate}
+}
+
+export function arrangeHome(room,e,plan,area,place,sizes){
+  const {r,front,into,wall,island,separate}=geometry(room,e,place,sizes)
+  const {name,cook,wash,living}=plan
+  const limit=clamp(Math.round(area/8.8),7,37)
+  // Stack water services on the same side of the home where possible.
+  const start=room.fittings.length
+  let bath=area>=98&&wall('washroom',wash)||area>=68&&wall('bathroom',wash)
+  let bed=wall('bed',plan.bed)||wall('cot',plan.bed)
+  let kitchen=wall('kitchen',cook)||wall('kitchenette',cook)
+  bath||=area>=48&&wall('bathroom',wash)||wall('washbasin',wash)
+  if(!bed||!kitchen||!bath){
+    // Retry cramped flats before adding optional furniture. The stair, entry
+    // stash and player clearance stay fixed, including in existing saves.
+    const list=room.fittings
+    const quality=()=>Number(!!bed)*4+Number(!!kitchen)*2+Number(!!bath)
+    let best={bed,kitchen,bath,score:quality(),items:list.slice(start)}
+    for(const anchor of [plan.bed,cook,living,wash]){
+      list.length=start
+      bed=wall('cot',anchor)
+      kitchen=wall('kitchenette',cook)||wall('sinkUnit',cook)
+      bath=wall('washbasin',wash)||wall('cloakroom',wash)
+      if(quality()>best.score)best={bed,kitchen,bath,score:quality(),items:list.slice(start)}
+      if(best.score===7)break
+    }
+    list.splice(start,list.length-start,...best.items)
+    bed=best.bed;kitchen=best.kitchen
+  }
+  if(plan.second&&area>=89){
+    const second=wall('bed',plan.second)||wall('cot',plan.second)
+    if(second)separate(second)
+  }
+  if(name==='galley'||name==='terrace')separate(kitchen)
+  else separate(bed,area<87||name==='studio'?'screen':'divider')
+  const cold=wall('fridge',cook,kitchen)
+  const towards=(a,b)=>a.map((v,i)=>v*.64+b[i]*.36)
+  const dining=towards(cook,[.5,.5])
+  const shared=['family','shared','galley','lodgings'].includes(name)
+  const work=['study','atelier'].includes(name)
+  const seat=work?'armchair':name==='parlour'||name==='terrace'?'sofa':'couch'
+  const angle=r()<.5?front:into
+  const table=island(work?'bench':shared?'dining':'table',work?towards(living,[.5,.5]):dining,angle)
+    ||wall(work?'bench':'table',work?living:cook)
+  const sofa=wall(seat,living)
+  if(!cold&&room.fittings.length<limit)wall('cabinet',cook)
+  if(sofa&&area>85&&!work){
+    const n=normal(sofa.u)
+    place('coffeeTable',add(sofa.p,n,1.53),sofa.u)
+    if(name==='parlour'||name==='family'){
+      const other=[-sofa.u[0],-sofa.u[1]]
+      place('television',add(sofa.p,n,3.42),other)
+    }
+  }
+  if(room.fittings.length<limit)wall('wardrobe',plan.bed,bed)
+  if(table&&shared&&area>136)separate(kitchen,'screen')
+  const lounge=towards(living,[.5,.5])
+  const extras=plan.extra.split(' ').concat(['lamp','desk','cabinet','plant','bookcase','armchair','trunk'])
+  for(const type of extras){
+    if(room.fittings.length>=limit)break
+    if(type==='dining'||type==='island')island(type,dining,angle)
+    else wall(type,type==='wardrobe'?plan.second:type==='desk'||type==='lamp'?plan.bed:lounge)
+  }
+  // Large flats have separate bedrooms and a shared dining or work space.
+  if(area<172)return
+  const corners=[[.22,.22],[.77,.23],[.24,.78],[.76,.77]]
+  for(const corner of corners){
+    if(room.fittings.length>=limit)break
+    const f=island(work?'desk':shared?'dining':'armchair',corner,angle)
+    if(f){
+      const q=basis(f.p,f.u)
+      place(work?'files':shared?'plant':'lamp',q(f.w*.5+.79,0),f.u)
+      if(!shared&&!work)place('coffeeTable',q(0,1.49),f.u)
+    }
+  }
+}
+
+const fixtures={
+  market:['market','rack','market','fridge'],bakery:['displayCase','bench','table','shelf'],
+  dining:['dining','table','dining','armchair'],pub:['dining','dining','table','armchair'],
+  classroom:['pupilDesk'],office:['desk','files','desk','armchair'],clinic:['bed','cabinet','desk','bed'],
+  library:['bookcase','bookcase','table','armchair'],workshop:['industrial','pallet','bench','bookcase'],
+  repair:['bench','rack','desk','displayCase'],boutique:['clothing','clothing','armchair','market'],
+  salon:['barber','barber','cabinet','plant'],hotel:['bed','cabinet','wardrobe','armchair'],
+  gift:['displayCase','bookcase','table','rack'],garden:['plant','bench','plant','table']
+}
+
+export function arrangeWorkplace(room,e,plan,area,place,sizes){
+  const {name,stock,variant}=plan
+  const {front,into,wall,island,separate,pos,width,depth,x,z}=geometry(room,e,place,sizes)
+  const open=['dining','pub','salon','clinic','hotel'].includes(name)
+  const rear=variant===1?[.14,.72]:[.65,.98]
+  const focus=wall(stock[0],rear)
+  wall(stock[1],rear,focus)
+  if(open||name==='bakery'||name==='workshop')separate(focus,name==='clinic'||name==='salon'?'screen':'divider')
+  wall(stock[2],[.9,.23])
+  wall(stock[3],[.08,.31])
+  if(name==='clinic'||name==='hotel')wall('washbasin',[.93,.88])
+  if(area>=66)wall(name==='workshop'?'bookcase':'plant',[.12,.11])
+  const large=area>240
+  const aisle=variant===0?front:variant===1?into:front.map(a=>-a)
+  const list=fixtures[name]
+  const limit=clamp(Math.round(area/(open?13:11)),6,47)
+  if(area>55&&room.fittings.length<limit){
+    const f=island(list[0],variant===0?[.76,.31]:variant===1?[.17,.52]:[.64,.7],aisle)
+    if(f&&name==='clinic')separate(f,'screen')
+  }
+  const span=name==='classroom'?2.21:open?3.8:3.29
+  const pitch=name==='classroom'?2.37:open?3.47:3.12
+  const cols=clamp(Math.floor((width-1.6)/span),1,10)
+  const rows=clamp(Math.floor((depth-1.9)/pitch),1,12)
+  for(let j=0;j<rows&&room.fittings.length<limit;j++){
+    for(let i=0;i<cols&&room.fittings.length<limit;i++){
+      const a=x+width*(i+.5)/cols,b=z+depth*(j+.5)/rows
+      if(Math.abs(a)<1.64||variant===2&&j===Math.floor(rows/2)&&rows>3)continue
+      const t=list[(i+Math.floor(j/2)+variant)%list.length]
+      const axis=name==='classroom'?front:variant===2&&i%2?into:aisle
+      const f=place(t,pos(a,b),axis)
+      if(f&&name==='clinic'&&t==='bed'&&large)separate(f,'screen')
+    }
+  }
+  if(!room.fittings.some(f=>['bench','dining','table'].includes(f.type)))wall('table',[.83,.8])
+  if(area>=87)for(let i=0;i<cols;i+=2)for(let j=0;j<rows;j+=2){
+    const p=pos(x+width*(i+.72)/cols,z+depth*(j+.72)/rows)
+    if(dist2(p,room.center)>6)room.lamps.push(p)
+  }
+}
+
+export function clearApproach(piece,pieces){
+  if(!needsApproach(piece))return true
+  const p=piece.entrance||add(piece.p,normal(piece.u),piece.d*.5+.6)
+  for(const q of pieces){
+    const dx=p[0]-q.p[0],dz=p[1]-q.p[1]
+    if(Math.abs(dx*q.u[0]+dz*q.u[1])<q.w*.5+.39&&Math.abs(dz*q.u[0]-dx*q.u[1])<q.d*.5+.39)return false
+  }
+  return true
+}

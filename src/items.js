@@ -41,7 +41,7 @@ med('salve','Herbal salve',.09,'Eases pain and reduces infection.',{infection:11
 med('serum','Inhibitor',.22,'Reduces the fever by 65 points.',{infection:65})
 med('tonic','Electrolyte salts',.11,'Helps with sickness and fatigue.',{illness:48,energy:12})
 for(const [id,name,w,note,icon='box'] of [
-  ['cloth','Spare cloth',.12,'A dry strip of cotton.'],['scrap','Scrap metal',.34,'Workshop salvage.'],['wood','Timber',.62,'Useful for shelter and storage.','tree'],
+  ['cloth','Spare cloth',.12,'A dry strip of cotton.'],['scrap','Scrap metal',.34,'Workshop salvage.'],['wood','Timber',.62,'Patch a broken window with E or build shelter and storage.','tree'],
   ['wire','Wire',.13,'Useful for repairs.'],['tape','Duct tape',.13,'Binds fragile materials.'],['cell','Battery',.18,'Recharges your torch or a radio.','bolt'],
   ['fuse','Relay fuse',.08,'A spare part for the emergency relay.','bolt'],['radio','Handheld radio',.42,'Use it to check the emergency broadcast.','radio'],
   ['empty','Empty bottle',.06,'Refill near water or a collector.','drop'],['fuel','Fuel can',1.4,'Refuel a vehicle beside its door.','fuel'],
@@ -67,7 +67,7 @@ for(const [id,name,w,slot,note] of [
   item(id,name,'Equipment',w,'pack',{slot,note,slots,carry})
 }
 for(const [id,name,w,note] of [
-  ['wall','Barricade',2.1,'Block a path. Infected can break through.'],['board','Door boards',1.26,'Seal a closed doorway against infected.'],
+  ['wall','Barricade',2.1,'Block a path. Infected can break through.'],['board','Door boards',1.26,'Seal a closed door or patch a broken window.'],
   ['fire','Campfire',1.25,'Cook, boil water and keep warm.'],['bedroll','Bedroll',.94,'Sleep up to 4 hours. Hunger, thirst or cold wake you early.'],
   ['stash','Storage crate',1.45,'Leave supplies in a persistent container.'],['collector','Rain barrel',1.72,'Collect fresh water in rain.'],
   ['plot','Vegetable plot',.83,'Grow food and harvest seeds.'],['snare','Hindrance mat',1.13,'Slows the infected and wears down.']
@@ -127,6 +127,7 @@ const pools={
   woodland:'wood wood wood herbs thread worms seed',
   crops:'greens greens seed worms',berry:'berries berries herbs seed',
   home:'cloth rag soap matches radio book water empty beans chocolate bread cell seed cereal bandage wire thread',
+  wash:'soap soap cloth rag wrap bandage soap cloth empty tablets',
   medical:'bandage bandage kit tablets soap serum tonic salve wrap cell cloth',
   parts:'wire wire radio fuse cell cell parts parts scrap tape book',
   tools:'tape wood wood scrap scrap wire gloves fuel matches cell parts boots service',
