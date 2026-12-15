@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import {T,Batch} from './mesh.js'
 import {inWell,stairCamera} from './stairs.js'
 import {opticFov,eyeHeight} from './optics.js'
-import {roomBatch} from './interior.js'
+import {roomBatch,upperRoom} from './interior.js'
 import {geometry} from './actors.js'
 import {monorailCar,monorailSchedule,trainPosition,carriagePose} from './monorail.js'
 import {FieldProps} from './field-props.js'
@@ -15,7 +15,7 @@ import {Survivor,outfits} from './survivor.js'
 import {WildlifeView} from './wildlife-view.js'
 import {Crowd} from './crowd.js'
 import {loadTextures,noiseTexture,makeLabels} from './textures.js'
-import {GRID,SIZE,HALF,TAU,tile,at,add,sub,unit,dist,dist2,clamp,facing,heading,right,turn,random,hash,lerp,mix,decay,dir,normal,segDist2} from './geo.js'
+import {GRID,SIZE,HALF,TAU,tile,inShape,at,add,sub,unit,dist,dist2,clamp,facing,heading,right,turn,random,hash,lerp,mix,decay,dir,normal,segDist2} from './geo.js'
 import {Meadow,patchBounds} from './meadow.js'
 import {coverSize} from './ground-cover.js'
 import {Cockpit,atWheel,driverEye} from './cockpit.js'
@@ -225,6 +225,7 @@ export class View {
     this.doorGeo=[makeDoor(false,0x7e6853),makeDoor(false,0x435751),makeDoor(true,0x576061)]
     this.shutters=[]
     this.interiors=new Map()
+    this.flightFloors=new WeakMap()
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
     this.trains=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
@@ -450,6 +451,7 @@ export class View {
       mesh.removeFromParent();mesh.geometry.dispose()
     }
     this.interiors.clear()
+    this.flightFloors=new WeakMap()
     for(const k of [...this.tiles.keys()])this.removeTile(k)
     for(const a of this.people.values())a.dispose()
     for(const a of this.objects.values()){a.removeFromParent();a.geometry.dispose()}
@@ -466,6 +468,16 @@ export class View {
     v.project(this.cam)
     return {x:(v.x+1)*.5,y:(1-v.y)*.5,d:depth}
   }
+  // The player cache (Space.level) also registers collision geometry. A
+  // free camera must leave collision, loot and the player's room untouched.
+  flightLevel(base,index){
+    if(index===0)return base
+    const s=base.stairs
+    if(index<0||index>=s.levels)return null
+    let rooms=this.flightFloors.get(s)
+    if(!rooms)this.flightFloors.set(s,rooms=[])
+    return rooms[index]??=upperRoom(base,index)
+  }
   roomDetails(g,lights){
     const near=this.interiors
     const show=room=>{
@@ -477,22 +489,30 @@ export class View {
         if(t){t.mesh.removeFromParent();t.mesh.geometry.dispose()}
         const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined)),this.mat,true)
         this.scene.add(mesh)
-        near.set(room,t={mesh,empty,glazing,seen:g.time})
+        near.set(room,t={mesh,empty,glazing})
       }
-      t.seen=g.time
+      t.seen=g.time;t.frame=this.count
     }
-    show(g.room)
-    if(g.room?.stairs){
-      const room=g.space.room(g.p),s=g.room.stairs,index=g.room.level||0
-      if(room?.id===s.id){
-        // Only the adjoining landings connect visually through a stairwell.
-        for(const i of [index-1,index+1])show(g.space.level(room,i))
-        if(g.room.level)lights.push({p:g.room.center,y:g.room.y+2.32,kind:'room'})
-        for(const i of [index,index-1]){
-          if(i>=0&&i<s.levels-1)lights.push({p:add(s.p,s.u,s.length-.383),y:s.y+(i+1)*s.rise,kind:'room'})
-        }
+    const flight=g.flight
+    let active=flight?null:g.room
+    const strips=room=>{
+      for(let i=0;i<room.lamps.length;i++){
+        const p=room.lamps[i]
+        if(i%3&&dist2(p,g.p)<126)lights.push({p,y:room.y+2.526,kind:'strip'})
       }
     }
+    const landings=base=>{
+      const s=active.stairs,index=active.level||0
+      if(base?.id!==s.id)return
+      // Only the adjoining landings connect visually through a stairwell.
+      for(const i of [index-1,index+1])show(flight?this.flightLevel(base,i):g.space.level(base,i))
+      if(index)lights.push({p:active.center,y:active.y+2.32,kind:'room'})
+      for(const i of [index,index-1]){
+        if(i>=0&&i<s.levels-1)lights.push({p:add(s.p,s.u,s.length-.383),y:s.y+(i+1)*s.rise,kind:'room'})
+      }
+    }
+    show(active)
+    if(active?.stairs)landings(g.space.room(g.p))
     // Find rooms by their footprint, including rooms whose doors are on
     // the opposite side of the building. Prewarm beyond the glass fade.
     const radius=(this.quality===0?18:26)+(g.photo?10:g.driving?6:0)
@@ -500,29 +520,40 @@ export class View {
     for(const {d,group} of this.tiles.values()){
       if(!group.visible)continue
       for(const room of d.rooms){
-        if(!room.fittings)continue
+        if(!room.fittings||flight&&(flight.y>=room.top+radius||flight.y<room.y-radius))continue
         const b=room.box,dx=Math.max(b[0]-x,x-b[2],0),dz=Math.max(b[1]-z,z-b[3],0)
         if(dx*dx+dz*dz>radius*radius)continue
-        show(room)
-        if(room!==g.room&&dx*dx+dz*dz<235)lights.push({p:room.center,y:room.y+2.32,kind:'room'})
-        if(room===g.room||dx*dx+dz*dz<120){
-          for(let i=0;i<room.lamps.length;i++){
-            const p=room.lamps[i]
-            if(i%3&&dist2(p,g.p)<126)lights.push({p,y:room.y+2.526,kind:'strip'})
+        if(flight){
+          const y=flight.y,s=room.stairs
+          if(!active&&!dx&&!dz&&inShape(g.p,room)){
+            if(!(y>=room.y&&y<room.top)||!s&&y>=room.y+2.92)continue
+            // The eye stays on its floor all the way up to the next slab.
+            // Allow for rounding when subtracting the world elevation.
+            const index=s?Math.min(s.levels-1,Math.floor((y-room.y)/s.rise+1e-9)):0
+            active=this.flightLevel(room,index)
+            show(active)
+            if(s)landings(room)
+            strips(active)
+            continue
           }
+          if(y>room.y+2.92+radius)continue
         }
+        show(room)
+        if(room!==active&&dx*dx+dz*dz<235)lights.push({p:room.center,y:room.y+2.32,kind:'room'})
+        if(room===active||dx*dx+dz*dz<120)strips(room)
       }
     }
     for(const [room,t] of near){
       if(g.time-t.seen>2.7||!g.space.get(room.center)){
+        const floors=this.flightFloors.get(room.stairs)
+        if(floors?.[room.level]===room)delete floors[room.level]
         near.delete(room);t.mesh.removeFromParent();t.mesh.geometry.dispose()
         continue
       }
-      t.mesh.visible=t.seen===g.time
-      if(!t.mesh.visible)continue
-      this.pos(room.center,0,t.mesh.position)
-
+      t.mesh.visible=t.frame===this.count
+      if(t.mesh.visible)this.pos(room.center,0,t.mesh.position)
     }
+    return active
   }
   shuttles(g){
     // One pair of articulated cars for the full route, even when the
@@ -659,7 +690,7 @@ export class View {
       a.removeFromParent();a.geometry.dispose();this.objects.delete(id)
     }
     this.halos.sync(this.tiles,p,origin)
-    this.roomDetails(g,lights)
+    const room=this.roomDetails(g,lights)
     this.scenery.sync(this,g)
     lights.sort((a,b)=>dist2(p,a.p)-dist2(p,b.p))
     for(let i=0;i<6;i++){
@@ -670,6 +701,7 @@ export class View {
       if(l)v.set(l.p[0]-origin[0],l.y,l.p[1]-origin[1],l.kind==='room'?.21:l.kind==='strip'?.315:l.kind==='fire'?(.91-.653*u.day.value)*(.96+.105*Math.sin(g.time*16)):l.kind==='beacon'?.65:l.kind==='neon'?.542-u.day.value*.49:1.22-u.day.value)
       else v.w=0
     }
+    return room
   }
   camera(g,dt){
     if(g.pilot)return aircraftCamera(this,g)
@@ -833,7 +865,7 @@ export class View {
     if(this.lastQ!==this.settings.quality)this.resize()
     const gl=this.gl,cam=this.cam,u=this.uniforms,q=this.quality
     this.count++;gl.info.reset()
-    this.sync(g,dt)
+    const room=this.sync(g,dt)
     this.camera(g,dt)
     this.crowd.sync(this,g)
     this.eyeView.sync(this,g,dt)
@@ -858,7 +890,6 @@ export class View {
       gl.render(this.scene,l)
       this.scene.overrideMaterial=null
     }
-    const room=g.room
     u.roomLamp.value.w=0
     if(room?.center&&room.fittings){
       const l=this.roomLight,b=room.box
