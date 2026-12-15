@@ -25,7 +25,7 @@ const price={camera:22,watch:14,compass:11,binoculars:17,wrench:8,cell:6,soap:3,
   fuel:11,coat:14,boots:9,gloves:6,vest:13,trainers:7,pack:18,ruck:25,cargo:11,jacket:12,satchel:7,book:6,
   steak:6,sausage:5,omelette:6,curry:9,soup:6,pie:7,tart:7,bandage:3,water:2,berries:2,wire:2,scrap:2,rag:1,cloth:2,seed:2,wood:2}
 const ordinary=staple.split(' ')
-const tradable=k=>Object.hasOwn(items,k)&&!items[k].place&&k!=='coins'&&!['gun','blade'].includes(items[k].slot)&&
+export const tradable=k=>Object.hasOwn(items,k)&&!items[k].place&&k!=='coins'&&!['gun','blade'].includes(items[k].slot)&&
   !['fuse','ammo','grenade','token','dirty','empty','lure','board'].includes(k)
 export const costOf=k=>price[k]||(items[k].value?Math.max(2,Math.round(1.4*items[k].value)):items[k].group==='Care'?5:3)
 export const bidFor=(ticket,k)=>Math.max(1,Math.floor(costOf(k)*.48))+(ticket.wanted===k?2:0)

@@ -58,6 +58,32 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
 .vicTake small{margin-top:4px}
 .vicTake b{color:var(--warm);font-weight:600}
 .vicTake svg{flex:none}
+[data-worth]{--worth:#c2d6d9}
+[data-worth=gold]{--worth:#ffce74}
+[data-worth=need]{--worth:#8ee6c2}
+[data-worth=warning]{--worth:#ff9f7a}
+[data-worth=low]{--worth:#b2babe}
+.priceSort,.priceSort div,.priceSort span,.vicBid,.saleNote{display:flex;align-items:center}
+.priceSort{justify-content:space-between;gap:4px;color:#cbd9d8;font:500 clamp(14px,1.1vw,18px)/1.1 Barlow,sans-serif;padding-block:0 8px;flex-wrap:wrap}
+.priceSort div{gap:2px}
+.priceSort button{padding:4px clamp(4px,.6vw,11px);border-bottom:2px solid transparent}
+.priceSort button[aria-pressed=true]{color:var(--warm);border-bottom-color:currentColor;background:#e2ac461a}
+.priceSort button:hover,.priceSort button:focus-visible{color:white;background:#87afbd2b}
+.priceSort span{gap:5px;color:#f2d098}
+.vicTake .lootTag{color:var(--worth);font:600 clamp(14px,1vw,17px)/1.1 Barlow,sans-serif;white-space:nowrap}
+.vicTake small{font:500 clamp(14px,1vw,17px)/1.1 Barlow,sans-serif;letter-spacing:.01em}
+.vicTake>span{overflow-wrap:anywhere}
+.vicBid{font:var(--mono);font-size:clamp(14px,1.08vw,18px);gap:4px;flex:none;color:var(--worth);justify-content:end}
+.vicRow:is([data-worth=need],[data-worth=gold],[data-worth=warning]){box-shadow:inset 2px 0 var(--worth)}
+.item.searchItem small{color:var(--worth);font:500 clamp(14px,1vw,17px)/1.12 Barlow,sans-serif;margin-top:3px;letter-spacing:.015em;text-transform:none}
+.saleNote{gap:7px;margin-top:6px;color:var(--worth);font:600 clamp(15px,1.07vw,19px)/1.15 Barlow,sans-serif}
+.saleNote svg{flex:none}
+.packSlot:is([data-worth=gold],[data-worth=need],[data-worth=warning])::before{content:'';position:absolute;inset:0 auto auto 0;border:clamp(5px,.44vw,8px) solid transparent;border-left-color:var(--worth);border-top-color:var(--worth)}
+@media(max-width:1190px){
+ .vicTake{gap:7px}.vicTake .painted{width:34px}
+ .vicTake .lootTag{white-space:normal}
+ .priceSort span svg{display:none}
+}
 .deposit,.floorTarget{width:100%;font-weight:600;color:#d4d1bd;justify-content:center;border:1px dashed var(--hair);margin-top:12px;font-size:16px;min-height:42px}
 .floorTarget{background:#16334177}
 .noVic{display:flex;flex-direction:column;justify-content:center;align-items:center;height:100%;gap:8px;text-align:center;color:#afbfbe;font-size:17px;padding:8%}

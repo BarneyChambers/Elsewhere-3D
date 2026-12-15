@@ -1,5 +1,5 @@
 import {sip} from './food-props.js'
-import {localCounter} from './trade.js'
+import {priceContext,appraise,saleSummary,lootOrder,itemMass} from './appraisal.js'
 import {esc,icon} from './icons.js'
 import {stamp} from './inventory-art.js'
 import {items,weight} from './items.js'
@@ -28,18 +28,27 @@ function gear(g,selection){
       ${filled?stamp(id):'<span class="seam">+</span>'}<span><small>${label}${slotBonus(id)?' +'+slotBonus(id):''}</small>${name}</span></button>`
   }).join('')
 }
-function nearby(g,sources){
-  const sections=sources.map(({f,bag,distance},index)=>{
-    const ids=Object.keys(bag).filter(k=>items[k])
+function priceSort(sort){
+  const options=[['','Nearby'],['unit','Value'],['rate','Per kg']]
+  return `<div class="priceSort"><div role="group" aria-label="Sort nearby items">${options.map(([key,label])=>
+    `<button data-inv="sort:${key}" aria-pressed="${sort===key}" title="${key?'Highest coin value '+(key==='rate'?'per kilogram':'per item')+' first':'Closest containers first'}">${label}</button>`).join('')}</div>
+    <span>${icon('coins',17)} ${sort==='rate'?'Coins/kg':'Coins each'}</span></div>`
+}
+function nearby(g,sources,valueOf,sort){
+  const sections=lootOrder(sources,valueOf,sort).map(({index,ids})=>{
+    const {f,bag,distance}=sources[index]
     const storage=f.capacity?weight(bag).toFixed(1)+' / '+f.capacity+' kg':null
     const rows=ids.map(id=>{
       const i=items[id],count=bag[id],n=fits(g,id,count)
       const fit=i.slot&&g.equip[i.slot]!==id&&canWear(g,id)
-      const text=slotBonus(id)?'+'+slotBonus(id)+' slots':(count*i.weight).toFixed(2)+' kg'
-      const label=i.name+amount(count)
-      return `<div class="vicRow" data-loot="${index}:${id}" draggable="false">
-        <button data-inv="take:${index}:${id}" aria-label="Take ${esc(label)}" title="${esc(i.note)}" class="vicTake">
-          ${stamp(id)}<span>${esc(i.name)}<b>${amount(count)}</b><small>${text}${n<count?' · '+(n?n+' fit':'Full'):''}</small></span>${icon('arrow',16)}
+      const value=valueOf(id),{unit,rate,label,price,tone,status}=value
+      const text=itemMass(count*i.weight)
+      const amountLabel=unit?Math.round(sort==='rate'?rate:unit):'—'
+      const help=[label,price,unit&&!value.cash?Math.round(rate)+' coins/kg':'',status!==label?status:'',i.note].filter(Boolean).join(' · ')
+      return `<div class="vicRow" data-loot="${index}:${id}" data-worth="${tone}" draggable="false">
+        <button data-inv="take:${index}:${id}" aria-label="Take ${esc(i.name+amount(count)+' · '+help)}" title="${esc(help)}" class="vicTake">
+          ${stamp(id)}<span>${esc(i.name)}<b>${amount(count)}</b><small><strong class="lootTag">${label}</strong> · ${text}${n<count?' · '+(n?n+' fit':'Full'):''}</small></span>
+          <em class="vicBid">${unit?icon('coins',16):''}${amountLabel}</em>
         </button>
         ${fit?clickable('Equip','wear:'+index+':'+id,'Equip '+i.name+' from '+f.name,'smallGold'):''}
       </div>`
@@ -52,7 +61,7 @@ function nearby(g,sources){
   }).join('')
   return sections||`<div class="noVic">${icon('compass',32)}<strong>Nothing in reach</strong><span>Move closer to supplies, furniture or a parked vehicle.</span></div>`
 }
-function slots(g,selection,groups){
+function slots(g,selection,groups,valueOf){
   const grids=groups.map(group=>{
     const count=group.cells.filter(Boolean).length
     return `<section class="pockets ${group.id==='overflow'?'excess':''}">
@@ -61,8 +70,9 @@ function slots(g,selection,groups){
         const cell=group.start+index
         if(!stack)return '<span class="packSlot free" data-cell="'+cell+'"></span>'
         const {id,n}=stack,i=items[id]
-        const hint=i.name+amount(n),eq=i.slot&&g.equip[i.slot]===id
-        return `<button class="packSlot${flag(id===selection,'selected')}${flag(eq,'worn')}" title="${esc(hint)}" data-cell="${cell}" draggable="false" data-inv="pick:${id}" data-held="${id}" aria-label="${esc(hint)}">
+        const value=valueOf(id)
+        const hint=i.name+amount(n)+' · '+value.label+' · '+value.price,eq=i.slot&&g.equip[i.slot]===id
+        return `<button class="packSlot${flag(id===selection,'selected')}${flag(eq,'worn')}" data-worth="${value.tone}" title="${esc(hint)}" data-cell="${cell}" draggable="false" data-inv="pick:${id}" data-held="${id}" aria-label="${esc(hint)}">
           ${stamp(id,i.icon)}${n>1?'<b>'+n+'</b>':''}${slotBonus(id)?'<em>+'+slotBonus(id)+'</em>':''}
         </button>`
       }).join('')}</div></section>`
@@ -75,16 +85,18 @@ function slots(g,selection,groups){
   }
   return grids+section('Shoulders',shoulder)+(g.testKit?section('Playtest rack',Object.keys(rack),true):'')
 }
-function detail(g,id){
+function detail(g,id,valueOf){
   const i=items[id]
   if(!i)return '<div class="noVic">Select an item to inspect it.</div>'
+  const value=valueOf(id)
   const n=g.bag[id],worn=i.slot&&g.equip[i.slot]===id
   const cmd=i.place?'Place':i.slot?(worn?'Remove':'Equip'):i.action||(i.group==='Provisions'?(sip(id)?'Drink':'Eat'):'Use')
   const freshness=i.perish&&g.perishable[id]?' · '+Math.max(0,Math.ceil((g.perishable[id]-g.clock)/60))+' h left':''
   const supply=i.slot==='gun'?' · '+(g.bag.ammo||0)+' ammo':''
   return `<div class="invInspect">
     <div class="invIdentity">${stamp(id,i.icon)}<div><h3>${esc(i.name)}${amount(n)}</h3>
-      <small>${meta(id)} · ${(n*i.weight).toFixed(2)} kg${freshness}${supply}</small></div></div>
+      <small>${meta(id)} · ${itemMass(n*i.weight)}${freshness}${supply}</small></div></div>
+    <div class="saleNote" data-worth="${value.tone}">${value.unit?icon('coins',17):''}<span>${esc(saleSummary(g,id,value))}</span></div>
     <p>${esc(i.note)}</p>${benefitLine(i)}
     <div class="invActions">${canUse(i)?clickable(cmd,'use:'+id,cmd+' '+i.name,'gold'):''}
     ${ingredientIn(id)?clickable('Recipes','recipes:'+id,'Recipes using '+i.name,canUse(i)?'':'gold'):''}
@@ -92,7 +104,12 @@ function detail(g,id){
     ${n>1?clickable('Drop stack','stack:'+id,'Drop stack of '+i.name):''}</div>
   </div>`
 }
-function inventoryHTML(g,state,near,selected){
+function inventoryHTML(g,state,near,selected,sort){
+  const context=priceContext(g),prices=new Map()
+  const valueOf=id=>{
+    if(!prices.has(id))prices.set(id,appraise(g,id,context))
+    return prices.get(id)
+  }
   const {used,limit}=state
   const region=g.street||g.town
   const available=near.some(({bag})=>Object.keys(bag).length>0)
@@ -105,7 +122,8 @@ function inventoryHTML(g,state,near,selected){
     <div class="invColumns">
       <section class="vicinity invPane" data-zone="drop">
         <div class="invHead"><h2>Vicinity</h2>${available?clickable('Take all <kbd>F</kbd>','all','Take all nearby','gold'):'<small>Within 2.75 m</small>'}</div>
-        <div class="invScroll" id="nearList">${localCounter(g)?'<button type="button" class="invButton gold tradeNow" data-do="exchange">'+stamp('coins')+' Trade at the counter</button>':''}${nearby(g,near)}</div>
+        ${available?priceSort(sort):''}
+        <div class="invScroll" id="nearList">${context.counter?'<button type="button" class="invButton gold tradeNow" data-do="exchange">'+stamp('coins')+' Trade at the counter</button>':''}${nearby(g,near,valueOf,sort)}</div>
         <div class="floorTarget" data-zone="drop">${icon('load',18)} Drag here to drop</div>
       </section>
       <section class="mannequin">
@@ -118,8 +136,8 @@ function inventoryHTML(g,state,near,selected){
         <div class="invHead"><h2>Inventory</h2><span class="spaceFlag${free<=0?' atLimit':''}">${label}</span></div>
         <div class="invGauge"><span>${used} / ${limit} slots</span><span>${g.load.toFixed(1)} / ${g.capacity.toFixed(1)} kg</span></div>
         <div class="invGaugeTrack"><i style="width:${Math.min(100,100*used/limit)}%"></i></div>
-        <div class="invScroll" id="pocketList">${slots(g,selected,state.groups)}</div>
-        ${detail(g,selected)}
+        <div class="invScroll" id="pocketList">${slots(g,selected,state.groups,valueOf)}</div>
+        ${detail(g,selected,valueOf)}
       </section>
     </div>
     <div class="invBar invBottom"><span role="status">${icon('pack',17)}<span id="packNote">Click nearby items to take them. Shift-click takes one.</span></span><span>Right-click to use &nbsp; · &nbsp; Drag to move</span></div>
@@ -136,7 +154,7 @@ export function inventory(app){
   const selected=app.selected=g.bag[app.selected]?app.selected:Object.keys(g.bag).find(k=>items[k])
   const oldCanvas=old?.querySelector('#packActor')
   const stampKey=JSON.stringify([g.outfit,g.equip,g.torch])
-  host.innerHTML=inventoryHTML(g,layout,sources,selected)
+  host.innerHTML=inventoryHTML(g,layout,sources,selected,app.packSort||'')
   const root=host.querySelector('.locker')
   if(oldCanvas&&oldCanvas.dataset.gear===stampKey)root.querySelector('#packActor').replaceWith(oldCanvas)
   else{
@@ -150,6 +168,12 @@ export function inventory(app){
     g.order=layout.order
     const [cmd,k,id]=key.split(':'),before=g.messages.at(-1)
     const f=sources[Number(k)]?.f
+    if(cmd==='sort'){
+      app.packSort=k
+      document.getElementById('nearList').scrollTop=0
+      inventory(app)
+      return
+    }
     if(cmd==='pick'){app.selected=k;g.sound('ui',null,.76)}
     if(cmd==='recipes'||cmd==='use'&&!canUse(items[k])&&ingredientIn(k)){
       app.show('craft',{group:'Ingredient',ingredient:k});return

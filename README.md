@@ -86,6 +86,10 @@ Shots can pass through the glass of enterable buildings on each playable floor. 
 
 ## Pockets and looting
 
+**Tab** and **E** show the price a trader normally pays for one item. A nearby counter includes its current bonus. A dash means the item has no buyer. **Value** sorts by coins each and **Per kg** puts the best return for the weight first within each container. Select a stack in your pockets to see its resale total. A till can run out of money.
+
+Gold marks valuables and local requests. Green marks immediate needs or extra storage compared with what you wear. Orange warns about unsafe food and water. A low resale price can still be a good find when you're hungry, hurt or short of crafting materials.
+
 Start [next to two travel cases](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3721048.69&y=8773204.64&z=17), choose Survival or Exploration and press **Tab**. Vicinity in the upper left shows reachable items grouped by source. Click to take a stack, Shift-click for one, or press **F** to collect what fits. A closed door or a different floor can put items out of reach. Look for bags, cupboards, parked cars and supplies left on the ground.
 
 Look for **Clock market** or **Street market** on the local map in town. Zoom in for individual stalls. At a counter press **E** to search it or trade, or **Tab** to see what's within reach. The stalls carry different stock. Fill an empty bottle at the fountain, sit on benches and check the town clock from any side. Market layouts follow the open space behind the shops, leaving the surrounding buildings and streets in place.

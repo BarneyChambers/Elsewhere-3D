@@ -12,6 +12,7 @@ import {showGarageStage} from './garage-stage.js'
 import {counterPanel} from './trade-panel.js'
 import {remoteSignal} from './relay.js'
 import {inventory} from './inventory.js'
+import {appraise,priceContext,itemMass} from './appraisal.js'
 import {stamp} from './inventory-art.js'
 import {conversation,crewTab} from './contact.js'
 import {profile} from './company.js'
@@ -36,8 +37,14 @@ const range=(key,a,b,step,val)=>`<div class="row"><b id="n-${key}">${val}</b><in
 const check=(k,val)=>`<input type="checkbox" aria-label="${k}" data-option="${k}" ${val?'checked':''}>`
 const groupTabs=(group,values)=>`<div class="tabs">${values.map(n=>`<button class="${n===group?'active':''}" data-do="group:${n}">${n}</button>`).join('')}</div>`
 const close=button('close','Back','back')
-const displayBag=(bag,code)=>Object.keys(bag).filter(k=>items[k]).map(k=>
-  `<button class="item" data-do="${code}:${k}">${stamp(k)}<span>${esc(items[k].name)}</span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>`).join('')||'<p class="note">Empty</p>'
+function displayBag(g,bag,code,context){
+  return Object.keys(bag).filter(k=>items[k]).map(k=>{
+    const {label,price,status,tone}=appraise(g,k,context)
+    const note=[label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
+    return `<button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}">${stamp(k)}
+      <span>${esc(items[k].name)}<small>${esc(note)}</small></span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>`
+  }).join('')||'<p class="note">Empty</p>'
+}
 const guideEntries=[
  ['Move','W A S D'],['Look','Mouse / arrows'],['Walk slowly','Hold Z'],['Field glasses if carried','Shift B'],['Zoom / mark / lower','Scroll / E / X'],['Sprint','Shift'],['Crouch','C'],['Crouch sprint','Hold Shift while crouched'],['Jump, vault or climb a vehicle','Space'],['Interact / enter car','E'],
  ['Attack','Click / T'],['Chain strikes','Tap or hold T'],['Shove','Shift + click / Middle'],['Guard / focus','Right mouse / Y'],['Dodge while guarding','Direction + Space'],['Dodge','Double-tap direction'],['Hands / last item','X'],['Courier / Warden / Grouse','6 / 7 / 8'],['Kestrel / Falcon','9 / 0'],['Comet / Sword','− / ='],['Throw grenade','G'],['Change shoulder','V'],['Torch / headlights','F'],['Call out / horn','Q'],['Vehicle boot','O'],
@@ -163,7 +170,7 @@ export function panel(app){
       title=g.partner.name;tag=profile(g.partner).trade+'  /  '+(g.partner.joined?'Companion':'88.4 FM')
       body=conversation(g);size='talk';break
     case 'loot':{
-      const f=app.data,a=g.cache[f.id]
+      const f=app.data,a=g.cache[f.id],context=priceContext(g)
       title=f.name;tag='Search   /   '+g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg';size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
       const storage=f.capacity?(car?'Boot':f.caravan?'Locker':f.stall?'Storage':'Pack')+' · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
@@ -179,8 +186,8 @@ export function panel(app){
       const camp=f.caravan?'<div class="vehicleService">'+button('camp:cook','Cook on stove','fire')+
         button('camp:rest','Rest 4 h','camp')+button('camp:pin','Mark camp','map')+'</div>':''
       body=camp+wreckStrip(g,f)+(car?gearStrip(g,car,a)+`<div class="vehicleService">${action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}</div>`:'')+
-        `<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}<div class="list">${displayBag(a,'take')}</div></section>
-        ${f.storage?'<section><h3>Backpack · '+g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg</h3><div class="list">'+displayBag(g.bag,'stow')+'</div></section>':''}</div>`+
+        `<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}<div class="list">${displayBag(g,a,'take',context)}</div></section>
+        ${f.storage?'<section><h3>Backpack · '+g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg</h3><div class="list">'+displayBag(g,g.bag,'stow',context)+'</div></section>':''}</div>`+
         (f.storage?'<p class="note">Select an item to move one between storage and your backpack.</p>':'')+
         actions(close,f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary','<kbd>F</kbd>'))
       break
