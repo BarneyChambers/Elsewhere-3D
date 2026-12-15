@@ -417,6 +417,7 @@ export class Game extends Survival{
       if(f.counter)push(f,'search','Search or trade  ·  '+f.name,2.73)
       else if(cleared)push(f,'search','Store  ·  '+f.name,2.73)
       else if(f.pickup)push(f,'search','Take  ·  '+(this.cache[f.id]?.spoiled?'Spoiled food':f.name),2.73)
+      else if(f.gear&&items[f.gear]&&this.cache[f.id]?.[f.gear])push(f,'search','Search  ·  '+f.name+'  ·  '+items[f.gear].name,2.73)
       else push(f,'search',(['woodland','berry','crops'].includes(f.kind)?'':'Search  ·  ')+f.name,2.73)
     }
     for(const f of a.nearby(p,'fixtures',3.75,this.room)){
@@ -436,7 +437,6 @@ export class Game extends Survival{
       const a=this.partner
       push(a,'partner',(a.health<=0?'Help ':'Talk to ')+a.name,3.24)
     }
-      else if(f.gear&&items[f.gear]&&this.cache[f.id]?.[f.gear])push(f,'search','Search  ·  '+f.name+'  ·  '+items[f.gear].name,2.73)
     if(this.mission)push({p:this.mission.tower,y:this.mission.y+1},'relay','Tune emergency radio',3.47)
     const camp=campSource(this)
     if(camp)push(camp,'camper',camp.name+'  ·  Make camp',2)
