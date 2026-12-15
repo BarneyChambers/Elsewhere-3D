@@ -40,16 +40,17 @@ class App{
     this.prepareSaves(this.saved)
     this.panelId='';this.game=null;this.playing=false;this.loading=false
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
-    this.input=input();this.keys=new Set();this.testKit=true;this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
+    this.input=input();this.keys=new Set();this.testKit=true;this.siege=false;this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
     this.metrics={fps:0};this.last=0;this.frames=0;this.elapsed=0;this.prev=0;this.frame=0;this.lockTime=0
     this.fitting=new Fitting()
     this.events();this.home()
     requestAnimationFrame(t=>this.loop(t))
     const params=new URLSearchParams(location.search)
     const linked=()=>{
-      const link=readLocation(location.hash)
+      const siege=params.has('siege')
+      const link=readLocation(location.hash)||(siege&&{seed:params.get('siege').trim().slice(0,80)||this.seed,point:null})
       if(link&&!this.loading&&!this.game){
-        this.link=link;this.mode='explore';this.seed=link.seed;this.point=link.point;this.show('new')
+        this.link=link;this.mode=siege?'horde':'explore';this.siege=siege;this.seed=link.seed;this.point=link.point;this.show('new')
       }
     }
     addEventListener('hashchange',linked)
@@ -95,7 +96,7 @@ class App{
     this.view??=new View(canvas,this.settings)
     await this.view.init(outfit,companion)
   }
-  async start({seed,nonce,mode='survival',point=null,saved,benchmark=false,testKit=this.testKit}){
+  async start({seed,nonce,mode='survival',point=null,saved,benchmark=false,testKit=this.testKit,siege=false}){
     if(this.loading)return
     this.endSurvey()
     this.fitting.clear()
@@ -113,9 +114,9 @@ class App{
       loading(start.town,.21,'Building streets and terrain…')
       await setup
       this.view.reset()
-      const g=this.game=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit})
+      const g=this.game=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege})
       this.configure(g)
-      const flyTo=!saved&&point&&point===this.link?.point&&seed===this.link.seed?this.link.view:null
+      const flyTo=mode==='explore'&&!saved&&point&&point===this.link?.point&&seed===this.link.seed?this.link.view:null
       this.link=null
       await this.populate(g,start,!!saved,!!point,flyTo)
     }catch(e){this.error(e)}
@@ -402,10 +403,12 @@ class App{
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
       this.audio.play(cmd==='close'||cmd==='resume'?'back':'ui')
     if(cmd==='new'){
-      this.seed=randomSeed();this.point=null;this.mode='survival';this.show('new')
+      this.seed=randomSeed();this.point=null;this.siege=false;this.mode='survival';this.show('new')
     }else if(cmd==='begin'||cmd==='retry'){
       const seed=cmd==='retry'?g.seed:$('seed').value.trim().slice(0,80)||randomSeed()
-      await this.start({seed,testKit:cmd==='retry'?g.testKit:this.testKit,mode:cmd==='retry'?g.mode:this.mode,nonce:crypto.getRandomValues(new Uint32Array(1))[0],point:cmd==='retry'?null:this.point})
+      const retry=cmd==='retry'
+      await this.start({seed,testKit:retry?g.testKit:this.testKit,mode:retry?g.mode:this.mode,siege:retry?g.round.siege:this.siege,
+        nonce:crypto.getRandomValues(new Uint32Array(1))[0],point:retry?null:this.point})
     }else if(cmd==='saves')await this.showSaves()
     else if(cmd==='archive')await this.export(await this.savedRun(+k))
     else if(cmd==='continue'||cmd==='loadRun'){
@@ -532,6 +535,7 @@ class App{
       const el=e.target,k=el.dataset.option
       if(k){this.settings[k]=el.type==='checkbox'?el.checked:Number(el.value);this.options(k);if($('n-'+k))$('n-'+k).textContent=el.value}
       if(el.id==='testKit')this.testKit=el.checked
+      if(el.id==='siege')this.siege=el.checked
       if(el.id==='seed'){
         const link=readLocation(el.value)
         if(link){
@@ -541,7 +545,7 @@ class App{
           $('seed').focus()
         }else{
           this.seed=el.value.slice(0,80);this.point=null
-          if($('spawnNote'))$('spawnNote').textContent='Start on a random street in a settlement generated from this seed.'
+          if($('spawnNote'))$('spawnNote').textContent='Start in a random settlement generated from this seed.'
         }
       }
       if(el.id==='outfit'){this.outfit=el.value;this.fitting.load(el.value)}

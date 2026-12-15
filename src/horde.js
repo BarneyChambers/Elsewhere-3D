@@ -1,4 +1,5 @@
 import {guns} from './field-kit.js'
+import {frontRow} from './siege.js'
 import {spendField} from './field-state.js'
 import {PURSUIT_SPEED} from './pace.js'
 import {recoilDistance} from './combat.js'
@@ -90,9 +91,9 @@ export class Flow{
     }
     return false
   }
-  update(g,force=false){
+  update(g,force=false,goalPoint){
     if(Math.abs(g.p[0]-this.ox-HALF)>11||Math.abs(g.p[1]-this.oz-HALF)>11||g.navVersion!==this.version||this.support!==g.support)this.raster(g)
-    const target=this.index(streetGoal(g))
+    const target=this.index(goalPoint||streetGoal(g))
     if(target<0||(!force&&(g.time<this.updated||target===this.target)))return
     this.updated=g.time+.17;this.target=target
     const a=this.wall,d=this.cost,queue=this.queue
@@ -221,23 +222,35 @@ export class Horde{
     }
     return groups
   }
-  wave(total=MAX_INFECTED,forced=true){
+  wave(total=MAX_INFECTED,forced=true,shelter){
     const g=this.g,flow=this.flow
-    flow.update(g,true)
+    // Seed the spawn flood from the street side of a closed building.
+    // The movement flood still targets the survivor and respects the door.
+    let street=shelter?.target
+    if(!street&&g.room?.door){
+      const door=g.space.nearby(g.room.door,'doors',.64).find(d=>d.id===(g.room.stairs?.id||g.room.id))
+      if(door)street=add(door.p,door.out,1.85)
+    }
+    flow.update(g,true,street)
     const r=random(hash('wave'+g.wave++,g.seedInt))
     let attempts=0
     total=Math.min(MAX_INFECTED,total)
     while(g.enemies.length<total&&attempts++<total*49){
       // Spawn on the player's connected component, outside immediate reach.
-      const d=r(20,60)
-      const a=g.camYaw+(r()<.66?r(-.81,.81):r(-Math.PI,Math.PI))
-      const p=add(g.p,facing(a),d)
+      let p
+      if(shelter&&attempts<=28)p=frontRow(shelter,attempts-1,r)
+      else{
+        const d=r(20,60)
+        const a=g.camYaw+(r()<.66?r(-.81,.81):r(-Math.PI,Math.PI))
+        p=add(g.p,facing(a),d)
+      }
       const i=flow.index(p)
       if(i<0||flow.cost[i]===INF||!g.space.get(p)||g.space.room(p)||g.space.water(p)||g.space.solid(p,g.space.height(p),.43))continue
       if(g.enemies.some(z=>dist2(z.p,p)<.91))continue
       const id='wave/'+g.wave+'/'+g.enemies.length
       g.enemies.push(infected(id,p,g.seedInt,forced))
     }
+    if(street)flow.update(g,true)
     return g.enemies.length
   }
   returnPursuer(z){

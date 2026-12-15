@@ -34,7 +34,9 @@ Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, 
 
 ![Infected converging on a city street](docs/screens/horde.jpg)
 
-## Windows
+## Windows and sieges
+
+Choose **New game → Horde → Start inside at a window** or try [the shop on Kirkbridge Close](http://127.0.0.1:4173/?siege#seed=Hollow-18PWFT0&x=-3721058.57574&y=8773134.6031&z=17). Press **Start game**. The first group approaches the storefront while the rest spread across the streets outside. For a different location, remove the pin or [choose a random town](http://127.0.0.1:4173/?siege). If the area has no usable ground-floor opening, the round starts outdoors. Later waves leave the survivor where they are.
 
 Shots can pass through the glass of enterable buildings on each playable floor. Boards, walls and sills still stop them. The first hit scatters glass and the broken pane remains in the save. A crowd can also hammer out an unboarded pane, reach inside and move on to the entrance. Window openings do not allow movement, looting or melee through the wall.
 
@@ -46,7 +48,7 @@ New survivors get 12 pocket slots and a 17 kg initial limit. The optional test k
 
 In Tab, scroll below the pockets to reach the playtest rack. It holds the five additional test items separately. With the test kit off, the same items can turn up in ordinary supplies and use regular inventory space. Older test saves gain the rack once. Discarded items stay discarded on reload.
 
-Shots pass through windows in both directions. Glass breaks once, and the openings stay broken after leaving the area or reloading a save. Walls, sills and wooden planks provide cover. Infected pressed against the wall reach and batter at openings, then look for a door. An explosion can also hurt the survivor. The game tracks released objects across saves, including ones still in flight.
+An explosion can also hurt the survivor. The game tracks released objects across saves, including ones still in flight.
 
 Drag between a nearby source, worn gear and pockets. Drag to the bottom of Vicinity to drop an item. Select a stack for details, or right-click to use it. Storage pieces can only come off when the remaining load fits. Older saves retain excess items in an overflow section.
 

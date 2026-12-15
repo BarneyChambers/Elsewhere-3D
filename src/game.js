@@ -21,6 +21,7 @@ import {Navigation} from './navigation.js'
 import {Space} from './space.js'
 import {Survival} from './survival.js'
 import {Horde,MAX_INFECTED,infected} from './horde.js'
+import {findShelter} from './siege.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
 
@@ -29,7 +30,7 @@ const bootLimit=[28,47,86,72]
 const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles driving doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
-  constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true}={}){
+  constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false}={}){
     super()
     this.space=new Space();this.enemies=[];this.horde=new Horde(this)
     this.seed=start.seed;this.nonce=nonce;this.seedInt=hash(this.seed);this.mode=mode
@@ -46,6 +47,7 @@ export class Game extends Survival{
     this.support=this.descent=null
     this.cooldown=0;this.shotFX=null;this.tick=0;this.wave=0;this.benchmark=benchmark;this.navVersion=0
     this.round={size:0,cleared:false,start:0,number:1}
+    if(mode==='horde'&&siege&&!benchmark&&!saved)this.round.siege=true
     this.deathTime=0
     this.brokenPanes=saved?.brokenPanes||{}
     this.glassVersion=Object.keys(this.brokenPanes).length
@@ -111,9 +113,17 @@ export class Game extends Survival{
     this.y=restore?base.y+clamp(this.resumeFloor.above,0,base.top-base.y-.5):a.ground(p)
     if(resuming&&!this.driving&&!this.flight)this.p=a.resolveFurnishings(this.p,restore?this.y:undefined)
     this.resumeFloor=null
+    let shelter
     if(!resuming){
       const q=a.safeSpot(p,.86,true,travelling?11:35)
       if(q)this.p=q
+      if(this.round.siege&&!this.round.size&&!this.flight){
+        shelter=findShelter(a,p)
+        if(shelter){
+          this.p=shelter.p;this.y=shelter.y
+          this.camYaw=this.yaw=shelter.yaw;this.pitch=.035
+        }
+      }
     }
     this.y=immersion(this,0);this.room=a.room(this.p,this.y);this.navVersion++
     if(!resuming||travelling)seedClimate(this)
@@ -142,9 +152,13 @@ export class Game extends Survival{
       const starting=!resuming||(!this.enemies.length&&!this.round.size)
       if(starting&&!this.round.cleared&&!this.flight){
         const target=this.round.remaining||MAX_INFECTED
-        const count=this.horde.wave(target)
+        const count=this.horde.wave(target,true,shelter)
         this.needsRally=!count
         if(count){
+          if(!this.round.size&&this.round.siege){
+            if(shelter)this.log('Holding the windows at '+(shelter.name||this.town))
+            else this.message('No suitable windows nearby · starting outside',5)
+          }
           this.round.size||=count
           delete this.round.remaining
         }
@@ -210,7 +224,7 @@ export class Game extends Survival{
     for(const z of this.enemies)z.deadTime=this.time-46
     this.horde.prune()
     this.horde.retireWaves()
-    this.round={size:this.horde.wave(),cleared:false,start:this.time,number:this.round.number+1}
+    this.round={size:this.horde.wave(),cleared:false,start:this.time,number:this.round.number+1,...(this.round.siege&&{siege:true})}
     this.horde.count=this.round.size
     this.needsRally=!this.round.size
     this.health=this.stamina=100;this.bleed=this.pain=this.infection=0
