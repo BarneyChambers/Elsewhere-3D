@@ -70,9 +70,10 @@ delete GAME_FILES.art
 document.documentElement.style.setProperty('--murals','url("'+GAME_FILES.images.murals+'")')
 class App{
   constructor(){
+    const params=new URLSearchParams(location.search)
     this.wheel=new DriverInput()
     this.pointer=new GamePointer(canvas)
-    this.dragOnly=new URLSearchParams(location.search).get('capture')==='off'
+    this.dragOnly=params.get('capture')==='off'
     this.settings={...defaults,...read(optionKey,{})}
     this.saved=read(saveKey,null)
     if(this.saved?.format!==gameFormat)this.saved=null
@@ -86,7 +87,6 @@ class App{
     this.fitting=new Fitting()
     this.events();this.home()
     requestAnimationFrame(t=>this.loop(t))
-    const params=new URLSearchParams(location.search)
     const linked=()=>{
       const siege=params.has('siege')
       const link=readLocation(location.hash)||(siege&&{seed:params.get('siege').trim().slice(0,80)||this.seed,point:null})
