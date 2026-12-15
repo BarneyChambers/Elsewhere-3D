@@ -19,3 +19,10 @@ export const furniture={
   sofa:[2.48,0.954,0.95]
 }
 
+// Measured bearing surfaces in scenery.glb, including Scenery.sync's 13 mm
+// lift. The model height often measures a chair back, register or trim.
+export const surfaces={
+  cabinet:.98,dining:1.176,files:1.327,till:.344,counter:.804,
+  industrial:[.341,.836,1.375],bookcase:[.136,.558,.953,1.34,1.75]
+}
+
