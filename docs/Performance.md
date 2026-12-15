@@ -1,0 +1,69 @@
+# Measuring performance in Elsewhere 3D
+
+## Play test
+
+Open [the horde benchmark](http://127.0.0.1:4173/?benchmark=Ember-Field) in a fresh Chrome profile. Keep the game in the foreground, leave the camera alone, and use the same window size and graphics settings for each run. The game measures 20 seconds of play after a 2.6 second warmup. It suspends adaptive resolution, moves the camera along a fixed path and keeps 250 infected active. The benchmark reports the slowest 1% as the reciprocal of the mean duration of those frames.
+
+These development runs used High at 1,920 × 900, a Ryzen 9 5950X and a GeForce RTX 3090 Ti with Chrome through ANGLE D3D11. Each started a fresh headless Chrome process with frame limiting and GPU vsync disabled. The single HTML file came from a local HTTP server. User settings, power limits, refresh rate and background work all affect the result.
+
+### Startup and frame pacing
+
+We compared four runs each of `d975c28` and `660db7a` in alternating order. The table shows the median of the four results for each build. The starting point for game startup is the play command, after the page itself has loaded.
+
+| High, Ember-Field | Earlier | Later |
+| --- | ---: | ---: |
+| Navigation to playable | 11.00 s | 4.39 s |
+| Game startup | 9.80 s | 3.58 s |
+| First draw | 734 ms | 548 ms |
+| Average FPS | 185.5 | 189 |
+| Median frame | 5.00 ms | 3.65 ms |
+| 95th percentile frame | 6.95 ms | 20.1 ms |
+| 1% low | 42.5 FPS | 29.5 FPS |
+| Mean simulation per frame | 1.68 ms | 0.93 ms |
+| Longest post-start main thread task | 4,027 ms | 159 ms |
+| Sampled JavaScript heap | 711 MiB | 658 MiB |
+
+**The long frames got worse in this comparison.** Every later run had a higher 95th percentile than every earlier run. That held even when excluding the slowest later run, which averaged 91 FPS. Work that runs after the world opens is still a concern. Getting to play 2.5× sooner and speeding up individual operations does not establish a 5–10× speedup across either app.
+
+### Turning and taxiing
+
+Press **P** in play to see the longest frame in each sampling window. **Input → draw** measures the longest delay from the latest mouse movement used for a frame until the game submits that frame. Times exclude compositor and display latency. A dash or absent timing means the game had no new mouse movement to measure. Two consecutive slow windows can reduce adaptive resolution. A single unusual stall is capped at 50 ms only for the resolution decision. The display still reports the full stall.
+
+Recorded traces at Foz do Monte showed a 228 ms pause just after starting taxi assistance, even with world streaming stopped for the test. The game submitted the affected frame in about 3 ms. A trace caught a 217 ms browser graphics flush. With the HUD hidden the largest gap was 24 ms. A trial using a plain throttle fill in place of the clipped gradient reduced the largest gap across the run to 101 ms, with no repeat of the 200 ms pause as the gauge first filled. The car and plane now share the simpler gauge, which changes colour at high power and at the redline. This trial isolated one cause of stuttering. It did not measure end-to-end mouse latency or retest the final game on the player's display.
+
+The game checks for foreground focus and player activation before capturing the pointer. **Settings → Capture mouse** controls this for ordinary play. Use `?capture=off` before the hash for drag-only play. Automated browsers declaring WebDriver cannot request capture. The pointer tests use a simulated canvas entirely within Node.
+
+### Timing individual changes
+
+| Work sampled | Before | After | Validation |
+| --- | ---: | ---: | --- |
+| First switch to driver view | 4.86 s | 21–23 ms | Compiled the dashboard before play and checked a seated driver |
+| Furnish 1,709 floors | 556 ms | 396 ms | Compared layout hashes for 6,771 floors |
+| Plan garage access for 50 sectors | 187 ms | 90 ms | Preserved clear approaches |
+| Build sector meshes at full detail | 777 ms | 681 ms | Nine sectors, 98,757,438 matching bytes |
+| Generate and transfer terrain for 16 locations | 825 ms | 638 ms | Full detail, eleven Chrome rounds |
+| Compute distant tree crowns | 388 ms | 165 ms | 7,106 crowns across 552 samples |
+| One world transform traversal outside | 50.38 μs | 21.92 μs | 89,826 transform comparisons, including doors, cars and an origin change |
+| Update 250 infected at a fixed 90 Hz | 1.192 ms | 1.007 ms | Actor and navigation state matched through 9,124 simulation steps |
+
+Moving the transform update ahead of the individual rendering passes also reduced 151 traversals to 53 in a 53-frame sample. At 1,366 × 768 the same scene drew 6,305,787 triangles in 251 calls and produced a byte-identical image. The fixed-step crowd comparison measures CPU time, excluding GPU work. These measurements cover separate changes with different workloads. They cannot be added together.
+
+### Geometry and grass
+
+On 75 batches with 6,671,359 vertices across 25 sectors, the median time for generating bounding spheres fell from 72.36 to 35.19 ms over nine Node runs. Moving that work into the worker left about 0.009 ms of main-thread setup. All 75 matched the reference spheres.
+
+GPU timings for grass across 240 rotating views fell from 0.098 to 0.011 ms in town and 0.149 to 0.089 ms in a field. Timing the full draw through a pixel readback gave 6.29 to 6.25 ms in town and 1.78 to 1.73 ms in the field. The difference in town is too small to draw conclusions about the whole frame. CPU submission cost an extra 0.02–0.04 ms per frame.
+
+In an Ember-Field run across 25 sectors, the positions and tints of 91,388 submitted props matched exactly. At a fixed location, the scenery pass fell from 62.6 to 38.7 μs. Static instance data marked for upload dropped from 247 KiB per frame to less than 0.1 KiB after warmup. When moving slowly through the same scene, 273 KiB per frame fell to 11 KiB. These byte counts come from changed instance buffers, before driver-specific compression.
+
+Sector meshes now carry three half-extents from the worker’s existing bounding sphere calculation. Before each rendering pass the game skips only static batches proven to be outside that camera’s view, including separate checks for the sun. Swaying shapes get a margin and sectors with falling trees retain the original sphere check. A Node replay predicted 8.3–11.0% fewer static sector triangles for dense towns at 16:9, 6.4–8.5% fewer on ultrawide, and 2.0% fewer on the ultrawide Foz taxi route. The extra tests cost about 5 μs per pass. A triangle count alone does not predict FPS.
+
+## In-game map
+
+The M map now commits each change to the centre and zoom as it happens. It paints at most once per display frame during a series of pointer events. It also keeps preclassified roads, labels and other shapes while the same map data stays in view. Pin placement uses the latest zoom even before a pending draw.
+
+With a loaded Halcyon map centred on X 231.688, Y 3,033.607 and a 3,840 × 2,160 viewport, median browser submission time for panning fell from 31.30 to 12.40 ms. Zooming fell from 30.80 to 7.65 ms. The browser rendered the map inside the game's panel with the normal two-times canvas scale. This is a measurement of map draws, excluding generation and 3D world rendering.
+
+Elapsed time for 27 pointer updates across nine display frames fell from 1,417 to 570 ms for panning and from 1,049 to 398 ms for zooming. These loaded-host measurements include changes in browser scheduling. With a forced pixel readback, a single pan took 106.1 ms before and 93.6 ms after. A software canvas comparison across 60 frames at twelve locations matched all 133,353,600 pixels and labels. A faster variant that changed antialiasing was discarded.
+
+See [the atlas measurements](../Elsewhere/docs/Performance.md#map-drawing-and-repeat-visits) for the standalone 2D app. Its largest gains came from dense map drawing and revisiting a view. Opening a new world and moving onto new ground still require generation.
