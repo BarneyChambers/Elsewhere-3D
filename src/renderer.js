@@ -5,6 +5,7 @@ import {inWell,stairCamera} from './stairs.js'
 import {opticFov,eyeHeight} from './optics.js'
 import {roomBatch,upperRoom} from './interior.js'
 import {geometry} from './actors.js'
+import {sectorGeometry,installSectorCulling} from './sector-culling.js'
 import {monorailCar,monorailSchedule,trainPosition,carriagePose} from './monorail.js'
 import {FieldProps} from './field-props.js'
 import {EyeView} from './eye-view.js'
@@ -62,7 +63,7 @@ function ground(d) {
     m.vertex([(x-.5)*SIZE,a[k],(z-.5)*SIZE],[dx,SIZE/GRID,dz],x,z,T.grass,tint)
     if(i<GRID&&j<GRID)m.indices.push(k,k+GRID+1,k+1,k+1,k+GRID+1,k+GRID+2)
   }
-  return geometry(m.bake())
+  return sectorGeometry(m.bake())
 }
 function visibleMesh(geo,material,casts=true){
   const mesh=new THREE.Mesh(geo,material)
@@ -230,6 +231,7 @@ export class View {
     this.interiors=new Map()
     this.flightFloors=new WeakMap()
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
+    installSectorCulling(this.scene,this.tiles)
     this.trains=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
     this.start=performance.now();this.particles=this.makeWeather();this.traces=new Traces(this)
@@ -398,7 +400,7 @@ export class View {
   addTile(d,warm=false){
     const group=new THREE.Group(),signs=d.labels.length?makeLabels(d.labels):null
     const mat=signs?this.material({signs:U(signs)}):this.mat
-    const base=visibleMesh(geometry(d.base),mat),near=visibleMesh(geometry(d.near),mat)
+    const base=visibleMesh(sectorGeometry(d.base,true),mat),near=visibleMesh(sectorGeometry(d.near,true),mat)
     const size=Math.sqrt(d.mask.length/4)
     const texture=new THREE.DataTexture(d.mask,size,size,THREE.RGBAFormat)
     texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter
@@ -419,7 +421,7 @@ export class View {
       if(f.roller)door.scale.set(f.w/shutterWidth,1,inward)
       group.add(door);return {mesh:door,f,yaw,inward,open:0}
     })
-    const glass=d.glass.indices.length?visibleMesh(geometry(d.glass),this.windowMat,false):null
+    const glass=d.glass.indices.length?visibleMesh(sectorGeometry(d.glass),this.windowMat,false):null
     if(glass)group.add(glass)
     group.add(floor,base,near)
     // Sector geometry stays in local coordinates. Only a change of origin

@@ -47,7 +47,7 @@ self.onmessage=async ({data:q})=>{
       data=land.generate(q.i,q.j,q.detail)
       // Avoid scanning the full vertex buffers on the main thread when
       // a new sector arrives in the middle of a drive.
-      for(const mesh of [data.base,data.near,data.glass])mesh.sphere=batchSphere(mesh.data)
+      for(const mesh of [data.base,data.near,data.glass])mesh.sphere=batchSphere(mesh.data,true)
       files=transferList(data)
     }else if(op==='field'){
       data=mapRecords(streetFeatures(world,pad(q.box,64)),q.box)
