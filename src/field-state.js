@@ -35,7 +35,7 @@ export function reconcileLoads(g,previous=g.loaded){
 }
 export const reserve=g=>Math.max(0,(g.bag.ammo||0)-gunIds.reduce((sum,id)=>sum+(g.loaded?.[id]||0),0))
 export const heldProp=g=>!!g.equip.gun&&!g.dead&&!g.flight&&!g.driving&&!g.board&&!g.swimming&&!g.vault&&!g.seat&&!g.evading&&!g.attack&&!g.effects?.toss
-export const fieldReady=g=>heldProp(g)&&!!g.bag[g.equip.gun]&&!g.interaction&&!g.climbing&&!g.air&&g.stagger<=0&&!(g.handBusy>g.time)
+export const fieldReady=g=>heldProp(g)&&!!g.bag[g.equip.gun]&&!g.interaction&&!g.air&&g.stagger<=0&&!(g.handBusy>g.time)
 export const holdThreshold=192
 
 function focus(g,on,first=false){

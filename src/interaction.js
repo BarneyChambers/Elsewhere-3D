@@ -1,11 +1,12 @@
 import {finishCare} from './livestock.js'
+import {inWell} from './stairs.js'
 import {add,sub,clamp,dist,dist2,dot,facing,right,unit,heading,turn,lerp} from './geo.js'
 
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
-const swing=1.54
+export const doorSwing=1.54,doorHeight=2.36
 export function doorHandle(f,openness=0,side=1){
   // The handle on both faces of the leaf is 199 mm from its free end.
-  const a=swing*openness,x=(f.w-.199)*Math.cos(a)+side*.115*Math.sin(a)
+  const a=doorSwing*openness,x=(f.w-.199)*Math.cos(a)+side*.115*Math.sin(a)
   const z=side*.115*Math.cos(a)-(f.w-.199)*Math.sin(a)
   return {p:add(add(f.a||add(f.p,f.u,-f.w/2),f.u,x),f.out,z),y:f.y+1.141}
 }
@@ -76,8 +77,9 @@ export function startInteraction(g,obj,door){
   const name=door?'Interact':height<.43?'Fixing_Kneeling':height<.79?'Chest_Open':height<1.16?'PickUp_Table':'Interact'
   const length=name==='Interact'?.656:name==='Fixing_Kneeling'?1.18:name==='Chest_Open'?.91:.746
   const f={obj,door,name,length,wasOpen,time:0,contactAt:name==='Chest_Open'?.511:name==='Fixing_Kneeling'?.345:.322}
-  // A door used on the run must not stop the survivor in a crowd.
-  if(g.air||g.swimming||g.stagger||g.speed>1.2||g.attack||g.horde.nearest<2.16||door&&!obj.a){
+  // Don't pull the survivor off a stair tread to line up the latch animation.
+  const onSteps=door&&g.room?.stairs&&inWell(g.room.stairs,g.p,.3)
+  if(onSteps||g.air||g.swimming||g.stagger||g.speed>1.2||g.attack||g.horde.nearest<2.16||door&&!obj.a){
     finish(g,f)
     if(door&&!g.swimming&&!g.attack)g.gesture={name,length}
     return

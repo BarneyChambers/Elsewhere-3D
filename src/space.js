@@ -259,7 +259,9 @@ export class Space{
       if(h>s.y-r&&h<s.y+s.h+r)hit=t
     }
     this.each(lerp(p,q,.5),len*.5+r+.02,s=>{
-      if(ignore&&s.entity===ignore||alsoIgnore&&s.entity===alsoIgnore||acrossFences&&s.fence)return
+      // A latch sight line ends on its own closed door. Keep the rest of
+      // the wall, its lintel and all other doors solid.
+      if(ignore&&(s.entity===ignore||s.step===ignore)||alsoIgnore&&s.entity===alsoIgnore||acrossFences&&s.fence)return
       if(Math.max(y,z)<s.y-r||Math.min(y,z)>s.y+s.h+r)return
       const radius=s.r+r
       const ax=s.a[0]-p[0],az=s.a[1]-p[1],bx=s.b[0]-p[0],bz=s.b[1]-p[1]

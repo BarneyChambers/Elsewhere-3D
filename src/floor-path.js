@@ -1,6 +1,5 @@
 import {dist2,inShape,clamp,segDist2} from './geo.js'
-import {stairRoute} from './ascent.js'
-import {local,inWell,stairHeight,storey} from './stairs.js'
+import {local,inWell,stairHeight,storey,onStair} from './stairs.js'
 
 // One small, lazy cost field per occupied storey. This is separate from the
 // town-scale flood so objects on other floors can't stamp the street grid.
@@ -68,6 +67,12 @@ class Field{
   }
 }
 const fields=new WeakMap(),paths=new WeakMap()
+// Only pursuers need waypoints. Players steer both flights themselves.
+function stairRoute(s,sign){
+  const w=s.half*.5*sign,R=s.run
+  return [[-.853,w],[-.036,w],[R+.179,w],[R+.638,w*.62],[R+.733,0],
+    [R+.638,-w*.62],[R+.179,-w],[-.045,-w],[-1.108,-w]].map(([x,z])=>onStair(s,x,z))
+}
 function lanes(s){
   if(!paths.has(s))paths.set(s,[stairRoute(s,-1),stairRoute(s,1)])
   return paths.get(s)

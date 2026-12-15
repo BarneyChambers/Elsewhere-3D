@@ -115,7 +115,7 @@ test('switch, dodge, travel and interruptions cannot commit an unfinished reload
   const g=equip('warden')
   g.horde.shoot()
   const amount=g.loaded.warden
-  for(const status of ['driving','seat','swimming','flight','vault','air','climbing','board','evading','dead','interaction','stagger']){
+  for(const status of ['driving','seat','swimming','flight','vault','air','board','evading','dead','interaction','stagger']){
     pressFocus(g,'mouse',50);liftFocus(g,'mouse',100)
     assert(g.firstPerson&&reloadField(g))
     g[status]=1;updateField(g,1.9,input)

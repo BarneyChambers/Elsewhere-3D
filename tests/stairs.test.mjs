@@ -6,11 +6,10 @@ import {Game} from '../src/game.js'
 import {infected} from '../src/horde.js'
 import {roomBatch} from '../src/interior.js'
 import {Land} from '../src/tiles.js'
-import {onStair,stairCamera,stairHeight,reserved,wellOpening} from '../src/stairs.js'
-import {add,dist,inShape,heading,tile} from '../src/geo.js'
+import {local,onStair,stairCamera,stairHeight,reserved,wellOpening} from '../src/stairs.js'
+import {add,dist,inShape,heading,sub,tile} from '../src/geo.js'
 import {advance} from './fixture.mjs'
 import {RUN_SPEED} from '../src/pace.js'
-import {stairRoute} from '../src/ascent.js'
 
 const start={seed:'Hollow-18PWFT0',town:'Wrenwall',p:[-3720890.76,8773177.25],yaw:0}
 const land=new Land(new World(start.seed))
@@ -28,6 +27,26 @@ function enter(g,s,l=0,side=1){
   g.y=s.y+l*s.rise
   g.velocity=[0,0];g.yaw=g.camYaw=heading(s.u);g.updateContext()
 }
+// Walk the real switchback with movement input alone. Keep the camera fixed
+// so any code taking control of the player or turning the view is visible.
+function flights(g,s,side,rate=60,run=true){
+  const yaw=g.camYaw
+  const move=(key,until)=>{
+    for(let i=0;i<3*rate;i++){
+      advance(g,1/rate,{[key]:true,run},rate)
+      assert.equal(g.camYaw,yaw)
+      assert.notEqual(g.prompt?.action,'stairs')
+      if(until(...local(s,g.p)))return
+    }
+    assert.fail('Stuck walking '+key+' at '+local(s,g.p))
+  }
+  move('w',x=>x>s.run+.36)
+  if(run)assert(Math.abs(g.speed-RUN_SPEED)<.01)
+  move(side===1?'a':'d',(x,z)=>z*side<-.32)
+  move('s',x=>x<-.83)
+  if(run)assert(Math.abs(g.speed-RUN_SPEED)<.01)
+  advance(g,.34,{},rate)
+}
 test('a companion remembers the landing even after losing sight of the player',()=>{
   const {g,s}=create()
   enter(g,s)
@@ -36,8 +55,7 @@ test('a companion remembers the landing even after losing sight of the player',(
   assert(speak(g,'join'))
   for(const [l,side] of [[0,1],[1,-1]]){
     enter(g,s,l,side)
-    assert.equal(g.prompt.action,'stairs')
-    g.interact()
+    flights(g,s,side)
     advance(g,8)
     assert(Math.abs(g.y-a.y)<.25&&dist(g.p,a.p)<1.7)
     assert(Math.abs(a.y-(s.y+(1-l)*s.rise))<.25)
@@ -66,19 +84,19 @@ test('stairs clear the actual parcel, entrance and fittings on both floors',()=>
     assert(Math.abs(stairHeight(s,onStair(s,x,-.6),upper.y,true)-(upper.y-s.rise*k/(2*s.steps)))<1e-6)
   }
 })
-test('the assisted climb clears both landings, can be cancelled and saves the correct storey',()=>{
+test('stopping, reversing and saving mid-flight preserve control and the correct storey',()=>{
   const {g,s}=create()
   enter(g,s)
-  assert.equal(g.prompt.action,'stairs')
-  g.interact();advance(g,.4)
-  assert(g.climbing&&g.y>s.y+.31&&g.y<s.y+s.rise*.5)
+  advance(g,.71,{w:true})
+  assert(g.y>s.y+.31&&g.y<s.y+s.rise*.5)
   const mid=create(structuredClone(g.snapshot())).g
   assert(Math.abs(mid.y-g.y)<.098&&dist(mid.p,g.p)<.02)
-  advance(g,.12,{s:true})
-  assert(!g.climbing)
+  advance(g,.31)
+  const stopped=g.y
+  advance(g,.34,{s:true})
+  assert(g.y<stopped-.2)
   enter(g,s)
-  g.interact();advance(g,8.7,{},30)
-  assert(!g.climbing)
+  flights(g,s,1,30,false)
   assert.equal(g.room.level,1)
   const bin=g.room.containers[0]
   g.openLoot(bin);g.cache[bin.id]={cloth:1};assert(g.drop('water'))
@@ -91,8 +109,8 @@ test('the assisted climb clears both landings, can be cancelled and saves the co
   assert.equal(copy.cache[dropId].water,1)
   assert.equal(bottle.story,1)
   assert(Math.abs(bottle.y-copy.y-.12)<.02)
-  assert.equal(copy.prompt.action,'stairs')
-  copy.interact();advance(copy,8.7,{},30)
+  assert.equal(copy.prompt.item.id,dropId)
+  flights(copy,s,-1,30,false)
   assert(!copy.room.level&&Math.abs(copy.y-s.y)<.004)
   assert(!copy.space.nearby(copy.p,'containers',16,copy.room).some(c=>c.id===bin.id))
 })
@@ -105,23 +123,43 @@ test('stairs support ordinary manual movement and the stair camera clears the sl
   const t=stairCamera(s,p,ref+1.27,q,1.121,ref)
   assert(t>.35&&t<.77)
 })
+test('E on the bottom step shuts the door in view without steering off the flight',()=>{
+  const {g,base,s}=create()
+  const door=g.space.nearby(base.door,'doors',.12)[0]
+  g.space.open.add(door.id)
+  const p=g.p=onStair(s,.14,s.half*.5)
+  const y=g.y=stairHeight(s,p,s.y)
+  g.camYaw=heading(s.u)
+  g.updateContext()
+  assert.equal(g.prompt,null)
+  g.interact()
+  advance(g,.45)
+  assert(dist(p,g.p)<.001&&g.space.open.has(door.id))
+  const yaw=g.camYaw=heading(sub(door.p,g.p))
+  g.updateContext()
+  assert.equal(g.prompt?.item,door)
+  assert.match(g.prompt.label,/^Close/)
+  g.interact()
+  advance(g,.6)
+  assert(!g.space.open.has(door.id))
+  assert.equal(g.camYaw,yaw)
+  assert(dist(p,g.p)<.001&&Math.abs(g.y-y)<.001)
+  assert(!g.interaction)
+  enter(g,s,1,-1)
+  g.camYaw=heading(sub(door.p,g.p))
+  g.space.open.add(door.id)
+  g.updateContext()
+  assert.notEqual(g.prompt?.action,'door')
+})
 test('running is equally fast up and down, even across turns at lower frame rates',()=>{
   const {g,s}=create()
   for(const rate of [24,60,144]){
     for(const [l,sign] of [[0,1],[1,-1]]){
       enter(g,s,l,sign)
       g.stamina=100
-      const points=[g.p,...stairRoute(s,sign)]
-      let length=0
-      for(let i=1;i<points.length;i++)length+=dist(points[i],points[i-1])
-      const steps=Math.ceil(length/RUN_SPEED*rate)
-      g.interact()
-      advance(g,(steps-1)/rate,{w:true,run:true},rate)
-      assert(g.climbing&&Math.abs(g.speed-RUN_SPEED)<.001)
+      flights(g,s,sign,rate)
       assert(g.stamina<100)
-      advance(g,1/rate,{w:true,run:true},rate)
-      assert(!g.climbing)
-      assert(dist(g.p,points.at(-1))<.003)
+      assert.equal(g.room.level||0,l+sign)
       assert(Math.abs(g.y-s.y-(l+sign)*s.rise)<.014)
     }
   }

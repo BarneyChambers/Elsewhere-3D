@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Mesh,Object3D,PerspectiveCamera,ShaderMaterial,Vector2,Vector3 as V,Vector4} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {world,input} from './fixture.mjs'
+import {world,input,flat} from './fixture.mjs'
 import {View} from '../src/renderer.js'
 import {gunIds,guns,quickCode,switchGun} from '../src/field-kit.js'
 import {pressFocus,liftFocus,reloadField,releaseFocus} from '../src/field-state.js'
@@ -40,6 +40,26 @@ function render(view,g,n=1){
     eyeView.scene.updateMatrixWorld(true)
   }
 }
+test('interaction follows the rendered shoulder and pitch even with an unchanged heading',()=>{
+  const t=flat()
+  for(const side of [-1,1]){
+    t.containers.push({p:[side*.46,-1.86],id:'top'+side,y:1.23,name:'High shelf',kind:'food'})
+    t.containers.push({p:[side*.46,-1.86],id:'low'+side,y:.22,name:'Holdall',kind:'bag'})
+  }
+  const g=world({mode:'explore'},t),v=fixture()
+  for(const side of [1,-1]){
+    g.shoulder=side
+    for(const pitch of [0,.5]){
+      g.pitch=pitch
+      cam(v,g)
+      g.updateContext()
+      assert.equal(g.prompt?.item.id,(pitch?'low':'top')+side)
+      assert.equal(g.prompt.tier,0)
+    }
+  }
+  g.interact()
+  assert.equal(g.interaction.obj.id,'low-1')
+})
 test('eye and shoulder move on distinct unobstructed camera paths without changing the player',()=>{
   const g=world({mode:'explore'}),v=fixture()
   g.use('warden')

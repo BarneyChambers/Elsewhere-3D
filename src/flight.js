@@ -24,7 +24,7 @@ export function recall(g){
 function resetMovement(g){
   g.support=g.descent=null
   cancelField(g)
-  g.interaction=g.seat=g.board=g.evading=g.climbing=g.vault=g.shotFX=g.gesture=null
+  g.interaction=g.seat=g.board=g.evading=g.vault=g.shotFX=g.gesture=null
   g.melee.reset(g)
   g.crouch=g.air=g.swimming=g.focus=g.sprint=g.vaultHint=false
   g.velocity=[0,0];g.immersion=g.attack=g.cooldown=g.vertical=g.speed=g.stagger=0

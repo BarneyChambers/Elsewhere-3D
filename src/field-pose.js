@@ -8,7 +8,7 @@ import {dryResponse,recoil,reloadMotion} from './field-motion.js'
 const pos=joint=>new V().setFromMatrixPosition(joint.matrixWorld)
 const rot=joint=>new Q().setFromRotationMatrix(joint.matrixWorld)
 const q=(x,y,z)=>new Q().setFromEuler(new Euler(x,y,z,'YXZ'))
-export const visibleProp=g=>heldProp(g)&&!g.air&&!g.climbing
+export const visibleProp=g=>heldProp(g)&&!g.air
 
 // A locomotion-independent upper-body layer from the same retargeted
 // library as the walk cycle. Sample once per frame, after restoring the

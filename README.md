@@ -302,9 +302,9 @@ Local temperature and moisture affect rainfall, snow, thirst and cold exposure. 
 
 Press **E** while standing to approach the latch and open the door. On the run, doors respond immediately. A stationary search brings your survivor to the container. Move to interrupt it.
 
-Explore furnished rooms, including upper floors where a staircase fits. Running up or down keeps your normal pace. Press **E** for an assisted run that turns on the landing. Press a direction key to take back control. Infected can follow you up and down.
+Walk or sprint up and down stairs with the movement keys. Steer around the landing and turn onto the next flight. Infected can follow you. Aim at a door, its open doorway or another nearby object and press **E** to interact. Stairs leave **E** free even while you're on the steps.
 
-Try [18 Ash Street in Wrenwall](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3720890.754694446&y=8773177.246682482&z=17). Start the game, open the door, walk to the right-hand flight and choose **Climb to floor 2**.
+Try [18 Ash Street in Wrenwall](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3720890.754694446&y=8773177.246682482&z=17). Open the door, take the right-hand flight and double back at the landing to reach the second floor.
 
 | Stairwell | Second floor |
 | --- | --- |

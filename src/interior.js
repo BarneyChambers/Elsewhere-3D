@@ -177,13 +177,13 @@ export function planRoom(tile,f,room,e){
     if(type==='pew'){
       tile.fixtures.push({id:key,p,y:floor+.503,floor,type:'seat',name:'Sit on pew',front:normal(piece.u),depth:piece.d,span:1.01,room:id})
     }else if(type==='bed'){
-      tile.fixtures.push({id:key,p,y:floor+h,type:'bed',name:'Sleep 4 hours'})
+      tile.fixtures.push({id:key,p,y:floor+h,type:'bed',name:'Sleep 4 hours',room:id})
     }else if(type==='couch'||type==='sofa'||type==='armchair'){
       const arm=type==='armchair'
       tile.fixtures.push({id:key,p,y:floor+(arm?.44:.546),floor,type:'seat',
         name:arm?'Sit in chair':'Sit on sofa',front:normal(piece.u),depth:piece.d,span:arm?0:.62,room:id})
     }else if(type==='kitchen'){
-      tile.fixtures.push({id:key,p,y:floor+h,type:'water',name:'Fill a bottle at the sink'})
+      tile.fixtures.push({id:key,p,y:floor+h,type:'water',name:'Fill a bottle at the sink',room:id})
     }else if(['market','till','industrial','files','counter','clothing','bookcase'].includes(type)){
       const kind=({market:room.type==='medical'?'medical':'food',till:'parts',industrial:'tools',files:'library',counter:'parts',clothing:'clothes',bookcase:'library'})[type]
       const label=({market:'Shop shelf',till:'Till',industrial:'Stock rack',files:'Filing cabinet',counter:'Counter',clothing:'Clothing rail',bookcase:'Bookcase'})[type]

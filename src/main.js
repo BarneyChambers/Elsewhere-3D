@@ -1008,7 +1008,13 @@ class App{
         }
         const spent=performance.now()-start
         view.draw(g,dt)
-        if(t-this.prev>42&&this.playing){this.prev=t;drawHud(g,view,this.settings,this.metrics)}
+        if(t-this.prev>42&&this.playing){
+          this.prev=t
+          // Aim now reflects the frame the player sees, including the
+          // shoulder camera sliding in against a stairwell wall.
+          if(!g.flight&&!g.dead&&!g.driving)g.updateContext()
+          drawHud(g,view,this.settings,this.metrics)
+        }
         if(this.benchmark)this.test(t,spent)
       }else if(this.panelId==='contact'&&this.game&&this.game.talking){
         if(t-(this.lastDialogue||0)>30){

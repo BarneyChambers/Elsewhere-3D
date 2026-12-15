@@ -24,10 +24,10 @@ import {Effects} from './effects.js'
 import {arriveTogether,canTalk,companionGoal,findCompany,together} from './company.js'
 import {updatePartner} from './partner.js'
 import {RUN_SPEED,WALK_SPEED,mobility,exert} from './pace.js'
-import {climb,climbStep,stairsNear} from './ascent.js'
 import {inWell} from './stairs.js'
 import {boarding,tickBoard,exitPoint} from './boarding.js'
 import {interactionStep,startInteraction} from './interaction.js'
+import {doorScan,doorTarget,interactionView,objectTarget} from './targeting.js'
 import {immersion} from './swim.js'
 import {seedClimate,tickWeather} from './climate.js'
 import {sit,stand,restStep} from './seating.js'
@@ -44,7 +44,7 @@ import {landLamps} from './lamp-impact.js'
 import {restoreBreaks} from './breakage.js'
 import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
-import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
+import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
 
 const fields=('seed nonce mode postcard testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints sightings livestock shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
@@ -285,7 +285,7 @@ export class Game extends Survival{
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified)delete this.vehicles[id]
     for(const [id,t] of Object.entries(this.caravans))if(t.generated&&!t.modified&&!this.vehicles[t.puller]?.modified)delete this.caravans[id]
     if(this.mode==='horde')this.round.remaining=this.enemies.filter(z=>z.hp>0).length
-    this.p=start.p;this.climbing=this.room=this.driving=this.board=null;this.enemies.length=0;this.velocity=[0,0];this.speed=0
+    this.p=start.p;this.room=this.driving=this.board=null;this.enemies.length=0;this.velocity=[0,0];this.speed=0
     noteTapes(this)
     this.marker=this.route=null;this.ready=false
     const opened=this.space.open
@@ -370,10 +370,6 @@ export class Game extends Survival{
     if(this.room?.company!=null)stampShop(this,this.room)
     const road=a.road(p)
     this.street=this.room?.stairs?this.room.name+(this.room.level?'':' · Floor 1'):road&&road.d<28?road.name||'':this.room?.name||''
-    if(this.climbing){
-      this.prompt={item:this.climbing,action:'stop',label:'Stop on the stairs'}
-      return
-    }
     if(this.seat){
       this.vaultHint=false
       this.prompt={item:this.seat.seat,action:'rise',label:'Stand up'}
@@ -387,27 +383,20 @@ export class Game extends Survival{
       this.prompt=null
       return
     }
-    const candidates=[]
-    const push=(item,action,label,range=2.66,priority=0)=>{
-      const d=dist(p,item.p)
-      if(d>range)return
-      const facingCos=dot(facing(this.camYaw),unit(sub(item.p,p)))
-      if(facingCos<-.36&&d>1.16)return
-      const h=item.y??a.height(item.p)
-      if(action!=='door'&&action!=='car'&&action!=='build'&&action!=='search'&&d>.76){
-        const ratio=a.cast(p,this.y+1.2,item.p,h+.41,.026)
-        if(ratio<1-.69/d)return
-      }
-      candidates.push({item,action,label,score:d-.84*facingCos+priority,d})
-    }
     if(this.driving){
       const car=this.vehicles[this.driving]
       const pump=atPump(this)
       this.prompt={item:car,action:'exit',label:'Leave vehicle',pump};return
     }
-    if(!this.room?.level)for(const f of a.nearby(p,'doors',3.12)){
-      if(a.blocked.has(f.id))continue
-      push(f,'door',(a.open.has(f.id)?'Close':'Open')+'  ·  '+f.name,2.52,a.open.has(f.id)?.72:-.6)
+    const view=interactionView(this)
+    let best=null
+    const push=(item,action,label,range=2.66,priority=0)=>{
+      const rank=action==='door'?doorTarget(this,view,item):objectTarget(this,view,item,action,range,priority)
+      if(rank&&(!best||rank.tier<best.tier||rank.tier===best.tier&&rank.score<best.score))
+        best={item,action,label,...rank}
+    }
+    if(!this.room?.level)for(const f of a.nearby(p,'doors',doorScan)){
+      push(f,'door',(a.open.has(f.id)?'Close':'Open')+'  ·  '+f.name)
     }
     for(const f of a.nearby(p,'containers',3.1,this.room).concat(this.drops)){
       if(!withinReach(this,f,this.room))continue
@@ -441,16 +430,13 @@ export class Game extends Survival{
     if(this.mission)push({p:this.mission.tower,y:this.mission.y+1},'relay','Tune emergency radio',3.47,-1.5)
     const camp=campSource(this)
     if(camp)push(camp,'camper',camp.name+'  ·  Make camp',2,-.429)
-    const car=this.closestCar()
-    if(this.canReachCar(car)){
+    if(!this.room)for(const car of Object.values(this.vehicles)){
+      if(!this.canReachCar(car))continue
       const action=car.tumble?'Right vehicle':car.hp<=0?'Disabled':car.fuel<=0?'Out of fuel':'Drive'
       push(car,'car',action+'  ·  '+carName(car)+'  ·  '+Math.round(car.fuel)+'% fuel',3.74,-.6)
     }
     if(!this.room&&this.nearWater()&&this.bag.empty)push({p,y:this.y},'water','Fill bottle',1,3)
-    const stairs=stairsNear(this)
-    if(stairs)candidates.push(stairs)
-    candidates.sort((a,b)=>a.score-b.score)
-    this.prompt=candidates[0]||null
+    this.prompt=best
   }
   interact(){
     if(this.vault||this.descent||this.interaction)return
@@ -473,8 +459,6 @@ export class Game extends Survival{
       this.onPanel('contact',obj)
     }
     if(f.action==='relay')this.activateRelay()
-    if(f.action==='stairs')climb(this,obj.sign)
-    if(f.action==='stop')this.climbing=null
     if(f.action==='garage')this.onPanel('garage',{pump:obj})
     if(f.action==='transit')this.onPanel('departures',obj)
     if(f.action==='fixture'){
@@ -499,11 +483,14 @@ export class Game extends Survival{
     }
     this.updateContext()
   }
-  closestCar(){
+  targetCar(){
+    if(this.driving)return this.vehicles[this.driving]
+    const selected=this.prompt?.action==='car'&&this.prompt.item
+    if(selected&&this.vehicles[selected.id]===selected&&this.canReachCar(selected))return selected
     let best=Infinity,result=null
     for(const v of Object.values(this.vehicles)){
       const d=dist2(this.p,v.p)
-      if(d<best){best=d;result=v}
+      if(d<best&&this.canReachCar(v)){best=d;result=v}
     }
     return result
   }
@@ -514,13 +501,13 @@ export class Game extends Survival{
     return this.space.cast(this.p,this.y+1.18,car.p,car.y+1.19,.055,car.id)>.976
   }
   bootSource(){
-    const car=this.driving?this.vehicles[this.driving]:this.closestCar()
+    const car=this.targetCar()
     if(!car||!this.canReachCar(car)||roadSpeed(car)>.35)return
     return {...manifest(car),capacity:luggageLimit(car),p:add(car.p,car.u,-2.04),
       ...shipment(car.operator,carName(car)+' · Boot')}
   }
   boot(){
-    const car=this.driving?this.vehicles[this.driving]:this.closestCar()
+    const car=this.targetCar()
     if(!this.canReachCar(car)){this.message('Move closer to a drivable vehicle');return}
     if(roadSpeed(car)>.35){this.message('Stop to access the boot');return}
     const f=this.bootSource()
@@ -530,7 +517,7 @@ export class Game extends Survival{
   serviceVehicle(item,fromBoot){
     const equipment=items[item]?.vehiclePart
     if(!equipment&&!['service','fuel','wrench'].includes(item))return false
-    const car=fromBoot?this.vehicles[fromBoot.vehicle]:this.driving?this.vehicles[this.driving]:this.closestCar()
+    const car=fromBoot?this.vehicles[fromBoot.vehicle]:this.targetCar()
     if(!this.canReachCar(car)){this.message('Stand beside a usable vehicle');return false}
     if(car.tumble){this.message('Right the vehicle before servicing it');return false}
     if(roadSpeed(car)>.35){this.message('Stop before servicing the vehicle');return false}
@@ -663,7 +650,6 @@ export class Game extends Survival{
     this.sound(type,p,this.crouch?.33:this.speed>4?1.12:.83)
   }
   walk(input,dt){
-    if(this.climbing&&climbStep(this,input,dt))return
     if(this.interaction&&interactionStep(this,input,dt))return
     if(this.seat){restStep(this,input,dt);if(!this.seat)this.updateContext();return}
     if(this.vault){vaultStep(this,dt);return}
@@ -811,7 +797,7 @@ export class Game extends Survival{
     }else this.navigator=this.directions=null
     if(this.marker&&dist2(this.p,this.marker)<3**2){this.message('Waypoint reached');this.marker=null;this.route=null}
     if(this.health<=0){
-      this.dead=true;this.deathTime=this.time;this.climbing=this.board=this.interaction=this.seat=this.evading=null;this.speed=0
+      this.dead=true;this.deathTime=this.time;this.board=this.interaction=this.seat=this.evading=null;this.speed=0
       cancelField(this);this.stagger=0;this.melee.reset(this);this.sound('death');this.onDead()
     }else if(this.mode==='horde'&&!this.benchmark&&this.ready&&this.round.size>0&&!this.round.cleared&&!this.horde.count){
       this.round.cleared=true;this.round.duration=this.time-this.round.start

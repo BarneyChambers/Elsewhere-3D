@@ -68,7 +68,7 @@ export class Melee{
   // key is polled at the next hand-off and never enqueues a phantom swing.
   update(g,input,dt){
     if(g.dead||g.flight||g.swimming||g.air||g.evading||g.vault||g.seat||g.driving||g.board||
-       g.equip.gun||g.effects?.toss||g.cooldown>0||input.jump||((g.climbing||g.interaction)&&!input.hit)){
+       g.equip.gun||g.effects?.toss||g.cooldown>0||input.jump||g.interaction&&!input.hit){
       if(this.active||this.readyUntil||this.queue||this.guardSince!==null||this.held)this.reset(g)
       return
     }

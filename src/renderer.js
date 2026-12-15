@@ -23,7 +23,7 @@ import {Fleet} from './vehicles.js'
 import {roofCamera,vehicleFit} from './vehicle-surface.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
-import {openAmount} from './interaction.js'
+import {doorHeight,doorSwing,openAmount} from './interaction.js'
 import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
 import {RoadEffects} from './road-effects.js'
@@ -72,9 +72,9 @@ export function doorInView(door,p,camera){
 }
 function makeDoor(store,wood){
   const m=new Batch(),w=store?1.83:1.42,center=[w/2,0]
-  m.box(center,0,w,2.36,.079,wood,T.solid,[1,0],true)
+  m.box(center,0,w,doorHeight,.079,wood,T.solid,[1,0],true)
   for(let s of [-1,1]){
-    m.panel([w/2,s*.044],[1,0],0,w,2.36,wood,T.door)
+    m.panel([w/2,s*.044],[1,0],0,w,doorHeight,wood,T.door)
     m.box([w-.145,s*.064],1.028,.062,.19,.042,0x403c37,T.metal,[1,0],true)
     m.box([w-.199,s*.115],1.141,.16,.037,.078,0xb8a779,T.metal,[1,0],true)
   }
@@ -498,7 +498,7 @@ export class View {
         door.mesh.visible=near
         if(near){
           door.open=openAmount(g,door.f)
-          door.mesh.rotation.y=door.yaw+door.inward*1.54*door.open
+          door.mesh.rotation.y=door.yaw+door.inward*doorSwing*door.open
           if(door.open>.31&&dist2(p,door.f.p)<32)this.openLeaves.push(door)
         }
       }

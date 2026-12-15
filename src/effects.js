@@ -10,7 +10,7 @@ import {guns} from './field-kit.js'
 // smoke, sound and screen response have no ownership of game state.
 const limit=6
 const canThrow=g=>!g.flight&&!g.swimming&&!g.dead&&!g.seat&&!g.driving&&!g.board&&!g.vault&&!g.evading&&
-  !g.interaction&&!g.climbing&&!g.attack&&!g.air&&!g.reload&&g.stagger<=0&&!(g.handBusy>g.time)
+  !g.interaction&&!g.attack&&!g.air&&!g.reload&&g.stagger<=0&&!(g.handBusy>g.time)
 const pair=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)
 const eventValid=e=>e&&pair(e.p)&&pair(e.v)&&[e.y,e.rise,e.age].every(Number.isFinite)&&
   e.age>=0&&e.age<3&&Math.abs(e.rise)<70&&Math.hypot(...e.v)<70&&typeof e.fast==='boolean'
