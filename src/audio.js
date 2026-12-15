@@ -1,4 +1,5 @@
 import {revs} from './engine-sound.js'
+import {airframes} from './airframes.js'
 import {worstTyre} from './tyre-condition.js'
 import {clamp} from './geo.js'
 import {sampleAtmosphere} from './climate.js'
@@ -197,6 +198,7 @@ export class Sound{
       const air=sampleAtmosphere(g)
       this.threat(g,t,dt)
       this.vehicle(g,t,this.lastDrive==null?dt:clamp(t-this.lastDrive,.003,.33))
+      if(g.pilot)this.aircraft(g.pilot)
       this.environment(g,t,air)
       this.survivor(g,t)
       this.infected(g,t)
@@ -279,6 +281,20 @@ export class Sound{
       if(mix.skid&&!this.sliding)this.play('skid',g,null,.369*mix.slide)
       this.sliding=mix.skid
     }
+  }
+  aircraft(v){
+    const m=this.mixer,d=airframes[v.type],power=v.throttle,speed=clamp(v.v/d.cruise)
+    if(!m.banks.has('engines'))return
+    const gain=v.nose?.74:1
+    if(d.prop){
+      const twin=v.type==='tern',pitch=.59+power*.57
+      m.loop('rotor','exhaust',gain*(.12+.129*power),pitch,1200+power*1700,twin?-.39:0,'effects',4,.143)
+      if(twin)m.loop('rotor-r','exhaust',gain*(.12+.104*power),pitch*1.017,1220+power*1660,.39,'effects',4,.143)
+    }else{
+      m.loop('fan','whine',gain*(.036+.067*power),.79+power*1.38,3350,0,'effects',0,.27)
+      m.loop('turbine','intake',gain*(.081+.152*power),.67+power*.91,1870+power*3070,0,'effects',6,.245)
+    }
+    m.loop('airstream','slipstream',gain*(.037+speed*.21),.76+speed*.72,1600+speed*2610,0,'effects',0,.143)
   }
   survivor(g,t){
     if(g.flight||g.dead)return

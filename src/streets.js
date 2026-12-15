@@ -371,7 +371,7 @@ export function ways(tile,f){
   segments(f,pad(tile.box,w/2+5),(a,b,u,v,s,e,len,k)=>{
     const q=basis(a,u),id=f.id+'/'+k
     if(lane(t)&&!t.tunnel)occupyRoad(tile,f,a,b,u,v,s,e,len,k)
-    if(t.barrier||t.bridge||t.man_made==='pier'||t.man_made==='breakwater'||t.railway==='rail'&&!t.tunnel||t.highway==='steps'||t.aeroway==='runway'||t.tunnel&&t.highway){
+    if(t.barrier||t.bridge||t.man_made==='pier'||t.man_made==='breakwater'||t.railway==='rail'&&!t.tunnel||t.highway==='steps'||t.tunnel&&t.highway){
       const size=t.barrier?2.6:4
       for(let x=Math.floor(s/size)*size;x<e;x+=size){
         const p=q(x,0),end=q(Math.min(len,x+size),0)
@@ -415,7 +415,7 @@ export function ways(tile,f){
           const a=lerp(p,end,j*.1)
           n.box(a,tile.h(a),.39,.085,w,0x827c70,T.concrete,u)
         }
-        if(t.aeroway==='runway'&&x%16===0)for(const z of [-w/2,w/2])m.pole(q(x,z),y,.42,.092,0xe8cc95,T.light)
+
       }
     }
   })

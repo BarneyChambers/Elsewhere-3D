@@ -5,6 +5,7 @@ import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
 import {DriverInput} from './drive-input.js'
+import {aircraftKey,movedPlanes} from './aircraft.js'
 import {campSource} from './caravan.js'
 import {benchCommand} from './workshop.js'
 import {atPump,serviceBay,depotCoats} from './garage.js'
@@ -206,7 +207,8 @@ class App{
     if(g.benchmark&&this.settings.hints&&document.pointerLockElement!==canvas)
       g.message('Click or drag to look around · Arrow keys also turn',4)
     this.metrics.fps=0;this.frames=this.elapsed=0;this.adaptAt=g.time+4
-    g.introAt=g.flight?g.time-5:g.time
+    g.introAt=g.flight||g.pilot||start.airfield?g.time-5:g.time
+    if(start.airfield)g.message(start.airfield.name+'  ·  Stand '+start.airfield.stand,2.5)
     update('intro',`<small>${esc(g.mode==='horde'?'Horde  /  '+g.horde.count:g.street||g.seed)}</small><h2>${esc(start.town)}</h2>`)
     $('loading').hidden=true;this.resume(false)
     this.save()
@@ -250,8 +252,8 @@ class App{
     if(job.last&&dist2(job.last,origin)===0)return
     job.busy=true
     const res=this.settings.quality?2048:1024
-    job.init.then(()=>job.worker.ask('survey',{origin,seed:g.seed,res})).then(d=>{
-      if(this.survey!==job||g.space!==space||!g.flight){d.sheet?.close();return}
+    job.init.then(()=>job.worker.ask('survey',{origin,seed:g.seed,res,moved:movedPlanes(g)})).then(d=>{
+      if(this.survey!==job||g.space!==space||!g.flight&&!g.pilot){d.sheet?.close();return}
       job.last=origin;this.view.setPanorama(d)
       this.photo?.change()
     }).catch(e=>{
@@ -264,7 +266,7 @@ class App{
   stream(){
     const g=this.game
     if(!g||this.loading)return
-    if(g.flight)this.surveyFlight(g)
+    if(g.flight||g.pilot?.airborne)this.surveyFlight(g)
     else if(this.survey)this.endSurvey()
     if(this.busy)return
     const i=tile(g.p[0]),j=tile(g.p[1]),radius=2
@@ -272,7 +274,7 @@ class App{
       this.view.removeTile(k);g.unload(k)
     }
     const slots=this.order(g,radius)
-    if((g.flight||g.driving)&&g.speed){
+    if((g.flight||g.driving||g.pilot)&&g.speed){
       const next=add(g.p,g.velocity,Math.min(.78,185/g.speed))
       const cost=([x,z])=>x===i&&z===j?-1:dist2([x*SIZE,z*SIZE],next)*.53+dist2([x*SIZE,z*SIZE],g.p)*.47
       slots.sort((a,b)=>cost(a)-cost(b))
@@ -285,7 +287,7 @@ class App{
       // Fill the playable sector ring before spending worker time on the horizon.
       const here=panoramaOrigin(g.p)
       if(this.skippedHorizon===here.join(','))return
-      this.panoramaTask=world.ask('panorama',{origin:here,res:this.settings.quality>0?1024:0}).then(d=>{
+      this.panoramaTask=world.ask('panorama',{origin:here,res:this.settings.quality>0?1024:0,moved:movedPlanes(g)}).then(d=>{
         if(this.game===g&&space===g.space&&!this.survey?.last)this.view.setPanorama(d)
         else d.sheet?.close()
       }).catch(err=>{
@@ -296,7 +298,7 @@ class App{
       return
     }
     this.busy=true
-    world.ask('tile',{i:pair[0],j:pair[1],detail:g.flight&&g.speed>68?512:this.settings.quality===0?512:1024}).then(d=>{
+    world.ask('tile',{i:pair[0],j:pair[1],detail:(g.flight||g.pilot)&&g.speed>68?512:this.settings.quality===0?512:1024}).then(d=>{
       if(this.game!==g||g.space!==space)return
       g.integrate(d);this.view.addTile(d)
     }).catch(e=>{if(this.world===world&&g.space===space)this.error(e)}).finally(()=>{if(this.world===world)this.busy=false})
@@ -333,8 +335,8 @@ class App{
       await this.populate(g,start,false,true)
     }catch(e){this.error(e)}
   }
-  async travel(){
-    const q=this.atlas.view,g=this.game
+  async travel(q=this.atlas.view){
+    const g=this.game
     if(!q)return
     this.seed=q.seed;this.point=[q.x,q.y]
     if(!g||g.seed!==q.seed){this.atlas.hide();this.show('new');return}
@@ -343,6 +345,10 @@ class App{
     try{
       const s=await this.world.ask('start',{seed:g.seed,point:this.point,nonce:g.nonce})
       this.view.reset();g.relocate(s)
+      if(q.airfield){
+        s.airfield=q.airfield
+        g.camYaw=g.yaw=q.airfield.yaw;g.pitch=.052;g.aim=null
+      }
       await this.populate(g,s,false,true)
     }catch(e){this.error(e)}
   }
@@ -618,6 +624,11 @@ class App{
       }
     }
     else if(cmd==='findFuel'&&this.panelId==='map')await this.map.findFuel()
+    else if((cmd==='findAirport'||cmd==='findTerminal')&&this.panelId==='map')await this.map.findAirport(cmd==='findTerminal')
+    else if(cmd==='flyFromStand'&&this.panelId==='map'&&g.mode==='explore'){
+      const place=this.map.source?.airfield
+      if(place)await this.travel({seed:g.seed,x:place.approach[0],y:place.approach[1],airfield:place})
+    }
     else if(cmd==='setup'&&this.panelId==='garage'){
       benchCommand(this,k,panel)
     }else if(cmd==='rigView'&&this.panelId==='garage'){
@@ -786,6 +797,10 @@ class App{
           if(!['KeyW','KeyA','KeyS','KeyD','KeyM','KeyJ','KeyK','Tab','KeyI'].includes(key))return
         }
       }
+      if(g.pilot&&!['Escape','KeyM','KeyN','KeyH','KeyP'].includes(key)){
+        aircraftKey(g,key)
+        return
+      }
       if(key==='KeyB'&&e.shiftKey&&g.bag.binoculars){
         if(lookThrough(g)){this.input=input();this.keys.clear();this.wheel.reset()}
         return
@@ -888,7 +903,7 @@ class App{
     })
     addEventListener('keyup',e=>{
       this.keys.delete(e.code)
-      if(e.code==='KeyY'&&this.playing)liftFocus(this.game,'key',e.timeStamp)
+      if(e.code==='KeyY'&&this.playing&&!this.game.pilot)liftFocus(this.game,'key',e.timeStamp)
     })
     canvas.oncontextmenu=e=>e.preventDefault()
     canvas.addEventListener('wheel',e=>{
@@ -913,6 +928,7 @@ class App{
       this.audio.unlock()
       const locked=document.pointerLockElement===canvas
       if(!locked){this.lock();this.dragging=true;this.dragDistance=0}
+      if(this.game.pilot)return
       if(this.game.glasses){
         if(e.button===2)this.game.glasses=0
         else if(locked&&e.button===0)markView(this.game)
@@ -932,7 +948,7 @@ class App{
         if(this.input.maybeTap&&this.dragDistance<6)this.input.tap=true
         this.input.maybeTap=this.input.primary=false
       }
-      if(e.button===2&&this.playing)liftFocus(this.game,'mouse',e.timeStamp)
+      if(e.button===2&&this.playing&&!this.game.pilot)liftFocus(this.game,'mouse',e.timeStamp)
     })
     addEventListener('mousemove',e=>{
       if(!this.playing||(!this.dragging&&document.pointerLockElement!==canvas))return
@@ -946,12 +962,12 @@ class App{
   }
   controls(dt){
     const g=this.game,down=k=>this.keys.has(k),i=this.input
-    holdFocus(g,performance.now())
+    if(!g.pilot)holdFocus(g,performance.now())
     i.w=down('KeyW');i.a=down('KeyA');i.s=down('KeyS');i.d=down('KeyD')
     i.run=down('ShiftLeft')||down('ShiftRight')
     i.slow=down('KeyZ')
-    i.rise=down('Space')||down('KeyE')
-    i.sink=down('KeyC')||down('KeyQ')
+    i.rise=down('Space')||!g.pilot&&down('KeyE')
+    i.sink=down('KeyC')||!g.pilot&&down('KeyQ')
     const car=g.driving&&!g.board&&!g.flight&&!this.benchmark&&g.vehicles[g.driving]
     const pad=i.pad=this.wheel.read(car&&document.hasFocus()&&car)
     if(pad?.used){
@@ -1022,7 +1038,7 @@ class App{
           }
           this.frames=0;this.elapsed=0
         }
-        if(this.frame%3===0||g.flight)this.stream()
+        if(this.frame%3===0||g.flight||g.pilot)this.stream()
         const start=performance.now()
         if(!g.dead)this.controls(dt)
         const steps=Math.ceil(dt/(1/35))

@@ -30,7 +30,9 @@ import {inWell} from './stairs.js'
 import {boarding,tickBoard,exitPoint} from './boarding.js'
 import {interactionStep,startInteraction} from './interaction.js'
 import {windowTarget,patchWindow} from './window-repair.js'
-import {doorScan,doorTarget,interactionView,objectTarget} from './targeting.js'
+import {airframes} from './airframes.js'
+import {restoreAircraft,integrateAircraft,unloadAircraft,parkedPlanes,parkBeforeTravel,aircraftSnapshot,boardAircraft,exitAircraft,aircraftStep} from './aircraft.js'
+import {aircraftTarget,doorScan,doorTarget,interactionView,objectTarget} from './targeting.js'
 import {immersion} from './swim.js'
 import {seedClimate,tickWeather} from './climate.js'
 import {sit,stand,restStep} from './seating.js'
@@ -122,6 +124,7 @@ export class Game extends Survival{
       this.clock=460+Math.floor(roll(this.seedInt,nonce)*66)
       seedClimate(this)
     }
+    restoreAircraft(this,saved)
     this.sightings=restoreSightings(saved?.sightings)
     this.livestock=careHistory(this,saved?.livestock)
     this.deck=restoreDeck(saved?.deck)
@@ -155,6 +158,7 @@ export class Game extends Survival{
       v.y=ground
     }
     for(const v of d.vehicles)if(!this.vehicles[v.id])this.vehicles[v.id]={...v,generated:true,type:'car',u:facing(v.yaw),fuel:30+roll(hash(v.id),17)*41,hp:100,v:0}
+    integrateAircraft(this,d)
     integrateCaravans(this,d)
     for(const t of Object.values(this.caravans))if(tileAt(t.p)===d.key&&(!this.driving||this.driving!==t.puller)){
       settleCaravan(this.space,t,this.vehicles[t.puller])
@@ -170,6 +174,7 @@ export class Game extends Survival{
   unload(key){
     this.horde.groups.delete(this.space.sectors.get(key)?.cluster?.id)
     this.space.remove(key)
+    unloadAircraft(this,key)
     for(const tap of this.leaks)if(tap.owner===key)this.leaks.delete(tap)
     for(const s of this.tipping)if(s.owner===key)this.tipping.delete(s)
     for(const prop of this.tossing)if(prop.fall.owner===key)this.tossing.delete(prop)
@@ -187,6 +192,7 @@ export class Game extends Survival{
     for(const v of Object.values(this.wreckage))if(this.space.get(v.p))list.push({...v,vehicle:v,w:4.41,d:1.87,h:[1.46,1.72,1.74,2.04][v.model%4]})
     for(const t of Object.values(this.caravans))if(this.space.get(t.p))list.push(trailerShape(t))
     if(this.mission?.tower&&this.space.get(this.mission.tower))list.push({id:'relay',p:this.mission.tower,y:this.mission.y,u:[1,0],w:2.07,d:1.71,h:1.45})
+    parkedPlanes(this,list)
     this.space.setDynamic(list);if(changed)this.navVersion++
   }
   readyAtSpawn(resuming=false,travelling=false){
@@ -194,7 +200,7 @@ export class Game extends Survival{
     const base=a.room(this.p)
     const restore=resuming&&this.resumeFloor?.id===base?.stairs?.id&&base?.stairs&&Number.isFinite(this.resumeFloor?.above)
     this.y=restore?base.y+clamp(this.resumeFloor.above,0,base.top-base.y-.5):a.ground(p)
-    if(resuming&&!this.driving&&!this.flight)this.p=a.resolveFurnishings(this.p,restore?this.y:undefined)
+    if(resuming&&!this.driving&&!this.flight&&!this.pilot)this.p=a.resolveFurnishings(this.p,restore?this.y:undefined)
     this.resumeFloor=null
     let shelter
     if(!resuming){
@@ -256,18 +262,21 @@ export class Game extends Survival{
     if(this.flight){
       this.y=this.flight.y-eye;this.room=this.prompt=null
       this.flight.pending=false;this.flight.loaded=false
+    }else if(this.pilot){
+      this.y=this.pilot.y;this.room=this.prompt=null
     }else{this.checkMission();this.updateContext()}
   }
   snapshot(){
     const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies,outfit:this.outfit}
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
     state.loaded={...this.loaded}
+    aircraftSnapshot(this,state)
     if(this.kitRevision)state.kitRevision=this.kitRevision
     if(this.glassVersion)state.brokenPanes={...this.brokenPanes}
     if(this.breaks.size)state.breaks=Object.fromEntries(this.breaks)
     if(this.effects.flying.length)state.flying=this.effects.snapshot()
     const home=this.space.room(this.p)
-    if(!this.flight&&home?.stairs)state.floor={id:home.id,above:this.y-home.y}
+    if(!this.flight&&!this.pilot&&home?.stairs)state.floor={id:home.id,above:this.y-home.y}
     // Mid-animation saves resume on solid ground, clear of the obstacle.
     if(this.vault)state.p=(this.vault.progress>.56?this.vault.land:this.vault.start).slice()
     if(this.support)state.support=this.support
@@ -282,6 +291,7 @@ export class Game extends Survival{
     return state
   }
   relocate(start){
+    parkBeforeTravel(this)
     this.roadClock=null
     this.leaks.clear();this.tossing.clear();this.tipping.clear()
     this.wildlife.reset()
@@ -381,6 +391,7 @@ export class Game extends Survival{
     }else this.message(this.objective().hint)
   }
   updateContext(){
+    if(this.pilot){this.room=this.prompt=null;return}
     const a=this.space,p=this.p
     this.room=a.room(p,this.y)
     if(this.room?.company!=null)stampShop(this,this.room)
@@ -413,6 +424,10 @@ export class Game extends Survival{
     }
     if(!this.room?.level)for(const f of a.nearby(p,'doors',doorScan)){
       push(f,'door',(a.open.has(f.id)?'Close':'Open')+'  ·  '+f.name)
+    }
+    for(const item of this.planes.values()){
+      const d=airframes[item.type],rank=aircraftTarget(this,view,item,d)
+      if(rank&&(!best||best.tier>0||rank.score<best.score))best={item,action:'pilot',label:'Pilot  ·  '+d.name,...rank}
     }
     for(const f of a.nearby(p,'containers',3.1,this.room).concat(this.drops)){
       if(!withinReach(this,f,this.room))continue
@@ -458,6 +473,7 @@ export class Game extends Survival{
     this.prompt=best
   }
   interact(){
+    if(this.pilot){exitAircraft(this);return}
     if(this.vault||this.descent||this.interaction)return
     if(this.support){this.message('Walk off the edge to climb down',1.8);return}
     if(this.seat){stand(this);return}
@@ -465,6 +481,7 @@ export class Game extends Survival{
     const f=this.prompt
     if(!f){this.message('Aim at a door or supplies within reach',1.8);return}
     const obj=f.item
+    if(f.action==='pilot'){boardAircraft(this,obj);return}
     if(f.action==='window')patchWindow(this,obj)
     if(f.action==='feed'){
       const target=offer(this,obj)
@@ -772,20 +789,23 @@ export class Game extends Survival{
     this.damage=Math.max(0,this.damage-dt*1.9);this.stagger=Math.max(0,this.stagger-dt*2.3)
     this.cooldown=Math.max(0,this.cooldown-dt)
     this.effects.update(this,dt)
-    updateField(this,dt,input)
-    this.melee.update(this,input,dt)
+    if(!this.pilot){
+      updateField(this,dt,input)
+      this.melee.update(this,input,dt)
+    }
     if(this.driving){
       if(!this.roadClock)trackDrive(this,this.vehicles[this.driving],0)
       this.motor(input,dt)
     }
     else{
-      this.walk(input,dt)
+      if(this.pilot)aircraftStep(this,input,dt)
+      else this.walk(input,dt)
       if(this.rolling.size){
         const n=Math.ceil(dt*120)
         for(let i=0;i<n;i++)looseStep(this,dt/n)
       }
     }
-    if(this.partner)updatePartner(this,dt)
+    if(this.partner&&!this.pilot?.crew)updatePartner(this,dt)
     this.horde.update(dt)
     if(this.driving||this.roadClock)trackDrive(this,this.vehicles[this.driving],dt)
     this.wildlife.update(this,dt)

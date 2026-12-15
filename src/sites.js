@@ -48,21 +48,6 @@ function beacon(tile,f,u){
   tile.solid(p,p,y,h,null,3.41)
   tile.lights.push({p,y:y+h,kind:'lamp'})
 }
-function plane(tile,p,u,r){
-  const q=basis(p,u),y=tile.h(p),m=tile.base,v=normal(u)
-  m.beam(at(q(-10,0),y+3.3),at(q(7,0),y+2.97),1.37,0xc5c4b8,T.slab,13,1.4,true)
-  m.beam(at(q(7,0),y+2.97),at(q(10,0),y+2.81),1.39,0xbfbdb2,T.slab,13,.42,true)
-  m.beam(at(q(-10,0),y+3.3),at(q(-14,0),y+4.36),1.37,0x5b746e,T.metal,12,.33,true)
-  for(let i=-1;i<=1;i+=2){
-    for(let j=-8;j<7;j++)m.box(q(j,i*1.39),y+3.24,.31,.46,.059,0x2a383c,T.glass,u)
-    m.quad(at(q(2,i),y+2.53),at(q(-1,i*12),y+2.65),at(q(-2.44,i*12),y+2.61),at(q(-3.51,i),y+2.42),0xd5d1c1,T.slab)
-    m.beam(at(q(2,i*4.13),y+1.56),at(q(-1,i*4.13),y+1.56),.89,0x536c68,T.metal,10,.74,true)
-    m.pole(q(-2,i*1.34),y,2.23,.19,0x474946,T.metal)
-  }
-  m.tri(at(q(-9,0),y+4),at(q(-14,0),y+8.35),at(q(-14,0),y+4),0x56746c,T.metal)
-  tile.obstacle(p,u,19,2.7,y,4.4)
-  tile.shadows.push([p,12,3,Math.atan2(...u.slice().reverse())])
-}
 export function pointFeature(tile,f) {
   const p=f.p[0],t=f.tags,id=f.id
   if(t.highway==='street_lamp'){
@@ -111,7 +96,7 @@ export function pointFeature(tile,f) {
     const d=(+t.width||3)*.5
     for(const s of [-1,1])m.box(add(p,u,s*d),y,.5,2.36,.5,0x898376,T.brick,u)
   }
-  else if(t.aeroway==='gate'||t.highway==='motorway_junction'||t.highway==='stop'||t.natural==='peak'||t.place&&t.place!=='country'){
+  else if(t.highway==='motorway_junction'||t.highway==='stop'||t.natural==='peak'||t.place&&t.place!=='country'){
     m.pole(p,y,2.71,.053,0x4f5450,T.metal)
     m.box(p,y+1.89,2.79,.78,.15,0x3d5042,T.metal,u,true)
     for(const s of [-1,1])tile.label(add(p,v,s*.084),u,y+1.93,2.71,.71,t.name||t.ref||'STOP',0x2d453e,s)
@@ -152,11 +137,7 @@ function sport(tile,f,p,u){
 }
 export function siteFeature(tile,f){
   const t=f.tags,m=tile.base,id=f.id
-  if(f.kind==='line'){
-    if(t.aeroway==='parking_position'&&tile.owns(f.p[0])&&hash(id)%4===0)plane(tile,f.p[0],unit(sub(f.p[1],f.p[0])))
-    return
-  }
-  if(f.p.length<3)return
+  if(f.kind==='line'||f.p.length<3)return
   const p=centroid(f.p),u=unit(sub(f.p[1],f.p[0])),r=random(hash(id,tile.seed))
   if(t.landuse==='military'){
     const ring={...f,p:[...f.p,f.p[0]]}

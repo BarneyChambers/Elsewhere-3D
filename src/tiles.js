@@ -5,6 +5,9 @@ import {Batch,T} from './mesh.js'
 import {shoreMask} from './shore.js'
 import {gathering,streetPopulation} from './outbreak.js'
 import {localProfiles,waterProfiles,bankReach} from './basins.js'
+import {airfields} from './airfield-grade.js'
+import {airfield} from './airfield.js'
+import {airportBuilding} from './airfield-buildings.js'
 import {Relief} from './relief.js'
 import {freightYards} from './freight-yard.js'
 import {assignFleet} from './delivery.js'
@@ -94,7 +97,8 @@ class Sector {
     this.courts=courtyards(this.fs,region,this.seed,this.box)
     this.ids=new Map(this.fs.map(f=>[f.id,f]))
     this.profiles=localProfiles(profiles,sample)
-    this.heights=relief.grid(this.origin,this.fs,this.ids,this.profiles)
+    this.airfields=airfields(region.fs,pad(this.box,34))
+    this.heights=relief.grid(this.origin,this.fs,this.ids,this.profiles,this.airfields)
     this.entrances=this.fs.filter(f=>f.tags.entrance)
     this.pois=this.fs.filter(f=>f.kind==='point'&&(f.tags.shop||f.tags.amenity||f.tags.tourism))
     this.tracks=this.fs.filter(f=>f.kind==='line'&&f.tags.railway==='rail'&&!f.tags.tunnel)
@@ -106,7 +110,7 @@ class Sector {
     for(const name of ['solids','rooms','doors','containers','fixtures','labels','lights','outlets','shadows','spawns','vehicles','wrecks','scenery'])this[name]=[]
   }
   h(p){
-    return inside(p,this.box)?surface(this.heights,this.origin,...p):this.relief.height(...p,this.profiles)
+    return inside(p,this.box)?surface(this.heights,this.origin,...p):this.relief.height(...p,this.profiles,this.airfields)
   }
   owns(p){return tileAt(p)===this.key}
   solid(a,b,y,h,door=null,r=.055){
@@ -150,11 +154,14 @@ class Sector {
     // Reserve a label for each market stall before filling the per-sector
     // sign atlas with street numbers on the surrounding shops.
     furnishCourts(this)
+    airfield(this)
     const box=pad(this.box,35)
     for(const f of this.fs){
       if(!hits(box,f.box))continue
       if(f.kind==='point')pointFeature(this,f)
-      else if(f.kind==='area'&&f.tags.building)building(this,f)
+      else if(f.kind==='area'&&f.tags.building){
+        if(!airportBuilding(this,f,crop))building(this,f)
+      }
       else{
         if(f.kind==='line')ways(this,f)
         siteFeature(this,f)
@@ -168,6 +175,8 @@ class Sector {
     const mask=paint(this,detail)
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box)}
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
+    if(this.planes)out.planes=this.planes
+    if(this.socks)out.socks=this.socks
     out.paving=pavingTypes[this.district?.family]||0
     out.squares=this.courts.filter(c=>this.owns(c.p)).map(({p,kind,nodes})=>({
       p,kind,stalls:nodes.filter(n=>n.type==='stall').length

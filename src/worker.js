@@ -6,6 +6,7 @@ import {Land,mapRecords,transferList} from './tiles.js'
 import {lookUpCars} from './classifieds-world.js'
 import {lookUpShops} from './directory-world.js'
 import {nearestMotor} from './motor-sites.js'
+import {findAirfield} from './airfield-plan.js'
 import {dist} from './geo.js'
 import {panorama} from './panorama.js'
 import {departures,arrival} from './transit.js'
@@ -26,7 +27,7 @@ self.onmessage=async ({data:q})=>{
         world=createWorld(q.seed,{cacheScale:.26})
         land=new Land(world)
       }
-      data=panorama(land,q.origin,q.res)
+      data=panorama(land,q.origin,q.res,q.moved)
       files=[data.position.buffer,data.colour.buffer,data.indices.buffer]
       if(data.sheet)files.push(data.sheet)
     }else if(op==='departures'){
@@ -43,6 +44,8 @@ self.onmessage=async ({data:q})=>{
       data=lookUpCars(world,q.p)
     }else if(op==='directory'){
       data=lookUpShops(world,q.p)
+    }else if(op==='airport'){
+      data=findAirfield(world,q.p,q.terminal,q.departed)??null
     }else if(op==='garage'){
       data=nearestMotor(world,q.p)??null
     }else if(op==='route'){

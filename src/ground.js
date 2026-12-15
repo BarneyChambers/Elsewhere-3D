@@ -1,5 +1,6 @@
 import {area,hits,dist,SIZE,HALF,width,street,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,vergeWalk} from './geo.js'
 
+import {paintAirfield} from './airfield-paint.js'
 import {motorSite,forecourtAxis} from './motor-sites.js'
 
 // Splat field. Red selects a material, green is occlusion and blue is painted
@@ -79,9 +80,10 @@ function curve(ctx,f,p,stage){
   const t=f.tags,w=width(t)
   if(t.route==='ferry'||t.barrier||t.boundary||t.power||t.railway==='subway'||t.tunnel)return
   const track=t.highway==='track'||['gravel','ground','compacted'].includes(t.surface)
-  const m=t.aeroway?(t.aeroway==='runway'?runway:concrete):t.railway?rail:t.man_made==='pier'?timber:
+  if(t.aeroway)return
+  const m=t.railway?rail:t.man_made==='pier'?timber:
     t.man_made==='breakwater'?rock:t.waterway?sea:track?mud:!street(t)||t.surface==='paving_stones'?paving:asphalt
-  if(!t.aeroway&&!t.highway&&!t.railway&&!t.waterway&&!t.man_made)return
+  if(!t.highway&&!t.railway&&!t.waterway&&!t.man_made)return
   if(stage===0){
     if(vergeWalk(t)){
       stroke(ctx,p,soil,w+4.7,118)
@@ -106,14 +108,10 @@ function curve(ctx,f,p,stage){
         stroke(ctx,p,m,w-1.31,195)
       }
     }
-    if(t.aeroway==='runway'){
-      stroke(ctx,p,m,w-2,207,172);stroke(ctx,p,m,w-2.8,187)
-    }
     return
   }
   ctx.lineCap='butt'
-  if(t.aeroway)stroke(ctx,p,m,t.aeroway==='runway'?.8:.26,203,t.aeroway==='runway'?244:128,[12,7])
-  else if(linedRoute(t)&&w>=6.3&&m===asphalt){
+  if(linedRoute(t)&&w>=6.3&&m===asphalt){
     // Keep crossings and shoulder marks ivory on two-way roads.
     const major=w>=8&&t.oneway!=='yes'
     if(major){
@@ -316,6 +314,7 @@ export function paint(tile,res=1024) {
   loadingLines(ctx,tile,o)
   for(const group of [roads,bridges])for(let stage=0;stage<=2;stage++)for(const [f,p] of group)curve(ctx,f,p,stage)
   markCrossings(ctx,fs,o)
+  paintAirfield(ctx,fs,o,groundColor,tile.airports,tile.box)
   // Contact darkening stays attached to the exact footprint, including its inner rings.
   ctx.globalCompositeOperation='multiply'
   // Long paired tracks and small uneven oil spills survive both the parking

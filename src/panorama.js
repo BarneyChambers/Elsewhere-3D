@@ -3,6 +3,9 @@ import {T} from './mesh.js'
 import {waterHeight,waterProfiles} from './basins.js'
 import {skyline} from './roofline.js'
 import {architecture,massing} from './regions.js'
+import {airfields,fieldHeight} from './airfield-grade.js'
+import {fieldPlan} from './airfield-plan.js'
+import {airportSkyline} from './airfield-skyline.js'
 import {cityRoof,distantRoof} from './city-roofs.js'
 import {halfSpan,canopy,addCrowns,survey} from './aerial.js'
 import {centerBox,hash,dist2,centroid,clamp,mix,scale} from './geo.js'
@@ -58,12 +61,12 @@ function shorelineAxis(plans,offset,k,res){
     return {v,index,t,span}
   })}
 }
-export function panorama(land,origin,res=0){
+export function panorama(land,origin,res=0,moved){
   const pos=[],colour=[],indices=[]
   const [x0,z0]=origin,r=land.relief
   const cache=land.horizonSamples??=new Map()
   const fs=land.w.query(centerBox(origin,res?halfSpan:1190),res?16:14)
-  const profiles=waterProfiles(r,fs)
+  const profiles=waterProfiles(r,fs),fields=airfields(fs)
   const xs=shorelineAxis(profiles,x0,0,res),zs=shorelineAxis(profiles,z0,1,res),stride=xs.row.length
   const coarse=new Array(size*size)
   function vertex(x,y,z,c,kind){
@@ -93,7 +96,8 @@ export function panorama(land,origin,res=0){
     const mid=close?r.height(x,z):mix(mix(coarse[u].h,coarse[u+1].h,a.t),
       mix(coarse[u+size].h,coarse[u+size+1].h,a.t),b.t)
     const h=profiles.length?waterHeight(profiles,x,z,mid,Math.hypot(a.span,b.span)+.17):mid
-    const k=vertex(a.v,h-(res?0:.65),b.v,primary.c,primary.water?1:0)
+    const terrain=fields.length?fieldHeight(fields,[x,z],h):h
+    const k=vertex(a.v,terrain-(res?0:.65),b.v,primary.c,primary.water?1:0)
     if(i&&j)indices.push(k-stride-1,k-1,k-stride,k-1,k,k-stride)
   }
   function elevation(p){
@@ -103,11 +107,16 @@ export function panorama(land,origin,res=0){
       pos[u+3]+(1-a)*(pos[u]-pos[u+3])+(1-b)*(pos[k+3]-pos[u+3])
   }
   const trees=res?canopy(land,fs,origin,res>1024?768:544):[]
-  const sheet=res?survey(land,fs,origin,res,trees):null
+  const airports=fields.map(f=>fieldPlan(land.w,f.site)).filter(Boolean)
+  const sheet=res?survey(land,fs,origin,res,trees,airports):null
+  for(const plan of airports)airportSkyline(plan,origin,vertex,indices,moved)
   if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)
   let buildings=0
   for(const f of fs){
     if(!f.tags.building||f.kind!=='area'||f.p.length<3)continue
+    if(f.airportId&&(f.tags.aeroway==='terminal'||f.tags.aeroway==='hangar')&&airports.some(p=>p.zone.id===f.airportId)){
+      buildings++;continue
+    }
     const p=centroid(f.p),d=dist2(p,origin)
     if(d>(res?1480:1180)**2)continue
     const regional=architecture(land.w,f,p)

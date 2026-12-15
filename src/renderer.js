@@ -20,6 +20,7 @@ import {Cockpit,atWheel,driverEye} from './cockpit.js'
 import {lampPower} from './vehicle-electrics.js'
 import {towFraming} from './caravan.js'
 import {Fleet} from './vehicles.js'
+import {AircraftView,aircraftCamera} from './aircraft-view.js'
 import {roofCamera,vehicleFit} from './vehicle-surface.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
@@ -206,6 +207,7 @@ export class View {
     this.crowd=new Crowd()
     this.wildlife=new WildlifeView()
     this.fleet=new Fleet()
+    this.aircraft=new AircraftView()
     this.gear=new Gear()
     this.scenery=new Scenery()
     this.props=new FieldProps(this)
@@ -430,6 +432,7 @@ export class View {
   }
   reset(){
     this.clearPanorama();this.backdrop.value=0
+    this.aircraft.clear()
     this.player?.reset()
     this.friend?.reset()
     for(const {mesh} of this.interiors.values()){
@@ -513,14 +516,15 @@ export class View {
     applyWeather(u,g,origin,this.settings)
     const showers=Math.max(0,u.rain.value-u.snow.value)
     this.particles.geometry.setDrawRange(0,2*(216+Math.ceil(showers*[953,2185,3240][q])))
-    u.flight.value=g.flight?(this.skylineMaterial.uniforms.chart.value?2:1):0
+    const flying=g.flight||g.pilot?.airborne
+    u.flight.value=flying?(this.skylineMaterial.uniforms.chart.value?2:1):0
     u.loadedSectors.value=0
-    u.detailFade.value=this.skylineMaterial.uniforms.chart.value&&(q>0||g.flight)?this.backdrop.value:0
+    u.detailFade.value=this.skylineMaterial.uniforms.chart.value&&(q>0||flying)?this.backdrop.value:0
     u.shift.value.set(origin[0]%1024,origin[1]%1024)
     if(this.skyline){
-      this.skyline.visible=q>0||!!g.flight
+      this.skyline.visible=q>0||!!flying
       this.skyline.position.set(this.panoramaOrigin[0]-origin[0],0,this.panoramaOrigin[1]-origin[1])
-      this.backdrop.value=g.flight?1:Math.min(1,this.backdrop.value+dt*1.23)
+      this.backdrop.value=flying?1:Math.min(1,this.backdrop.value+dt*1.23)
     }
     const lights=[]
     this.openLeaves.length=0
@@ -567,11 +571,12 @@ export class View {
       if(n<10&&show)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
     }
     this.fleet.sync(this,g)
-    if(g.flight||g.glasses)this.player.root.visible=false
+    this.aircraft.sync(this,g,dt)
+    if(g.flight||g.glasses||g.pilot)this.player.root.visible=false
     else body(this.player,g,g.y,!g.talking&&!g.photo?.hide&&!g.driving&&!g.board&&this.camDistance>.76)
     if(this.friend){
       const a=g.partner
-      const near=a&&!(g.flight&&g.flight.crew)&&g.space.get(a.p)&&dist2(a.p,p)<68**2
+      const near=a&&!g.pilot?.crew&&!(g.flight&&g.flight.crew)&&g.space.get(a.p)&&dist2(a.p,p)<68**2
       if(!near)this.friend.root.visible=false
       else{
         const state=companionPose(g,a)
@@ -618,6 +623,7 @@ export class View {
     }
   }
   camera(g,dt){
+    if(g.pilot)return aircraftCamera(this,g)
     if(g.flight||g.glasses){
       const cam=this.cam,height=g.flight?g.flight.y:eyeHeight(g)
       this.eyeBlend=0

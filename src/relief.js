@@ -1,6 +1,7 @@
 import {clamp,mix,GRID,HALF,SIZE,centroid,dist,centerBox,contains,segDist2,pad} from './geo.js'
 import {waterHeight,waterProfiles,localProfiles} from './basins.js'
 import {findSites} from '../Elsewhere/src/network.js'
+import {airfields,fieldHeight} from './airfield-grade.js'
 import {cutRoadbeds} from './roadbed.js'
 
 // Elsewhere samples local highland relief at scales down to eleven metres.
@@ -67,12 +68,13 @@ export class Relief{
     const grade=mix(h,value/weight,Math.min(1,weight))
     return h<18?mix(h,grade,ease(h/18)):grade
   }
-  height(x,z,plans){
+  height(x,z,plans,fields){
     const h=spline(this.fine,x,z,step)
-    return plans?.length?waterHeight(plans,x,z,h):h
+    const base=plans?.length?waterHeight(plans,x,z,h):h
+    return fields?.length?fieldHeight(fields,[x,z],base):base
   }
-  floor(f,ids,plans){
-    const c=centroid(f.p),h=this.height(...c,plans)
+  floor(f,ids,plans,fields){
+    const c=centroid(f.p),h=this.height(...c,plans,fields)
     const door=ids?.get(f.id+'/door')?.p[0]
     // Grade a street house from the front pavement. Opposite rows then
     // agree on the road height, even on steep hillsides. With a 48 m
@@ -80,10 +82,10 @@ export class Relief{
     if(!door||Math.max(f.box[2]-f.box[0],f.box[3]-f.box[1])>28)return h
     const d=dist(c,door)
     if(d<.01)return h
-    const target=this.height(door[0]+(door[0]-c[0])*3.25/d,door[1]+(door[1]-c[1])*3.25/d,plans)
+    const target=this.height(door[0]+(door[0]-c[0])*3.25/d,door[1]+(door[1]-c[1])*3.25/d,plans,fields)
     return h+clamp((target-h)*.87,-.94,.94)
   }
-  grid(p,fs=[],ids,plans=localProfiles(waterProfiles(this,fs),centerBox(p,HALF+48))){
+  grid(p,fs=[],ids,plans=localProfiles(waterProfiles(this,fs),centerBox(p,HALF+48)),fields=airfields(fs)){
     const heights=new Float32Array((GRID+1)**2)
     const x0=p[0]-HALF,z0=p[1]-HALF
     const knots=SIZE/step+4,rows=new Float64Array((GRID+1)*knots)
@@ -102,6 +104,16 @@ export class Relief{
       heights[x+z*r]=plans.length?waterHeight(plans,x0+x*stride,z0+z*stride,h):h
     }
     const roadway=cutRoadbeds(this,p,heights,fs,plans)
+    if(fields.length){
+      const q=[0,0]
+      for(let z=0,k=0;z<=GRID;z++){
+        q[1]=z0+z*stride
+        for(let x=0;x<=GRID;x++,k++){
+          q[0]=x0+x*stride
+          heights[k]=fieldHeight(fields,q,heights[k])
+        }
+      }
+    }
     // Every vertex touching a building or a raised fountain must sit below its
     // finished floor. Adjacent buildings can share a grid point. The lower
     // foundation wins regardless of source order or which sector owns it.
@@ -113,7 +125,7 @@ export class Relief{
       if(f.kind!=='area'||(!f.tags.building&&f.tags.amenity!=='fountain')||f.p.length<3)continue
       const [a,b,c,d]=pad(f.box,margin)
       if(c<x0||a>x0+SIZE||d<z0||b>z0+SIZE)continue
-      const floor=this.floor(f,ids,plans)
+      const floor=this.floor(f,ids,plans,fields)
       const left=Math.max(0,Math.ceil((a-x0)/stride)),right=Math.min(GRID,Math.floor((c-x0)/stride))
       const top=Math.max(0,Math.ceil((b-z0)/stride)),bottom=Math.min(GRID,Math.floor((d-z0)/stride))
       const ps=f.p

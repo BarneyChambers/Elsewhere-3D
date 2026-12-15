@@ -56,6 +56,20 @@ export function doorTarget(g,view,f){
   if(g.space.cast(view.p,view.y,point,y,.008,f)<.996||g.space.cast(g.p,eye,point,y,.012,f)<.996)return
   return rank
 }
+export function aircraftTarget(g,view,v,d){
+  // The centre of a jet may be twenty metres from the boarding point.
+  // Test the fuselage and undercarriage, then measure reach to the hit.
+  if(dist2(v.p,g.p)>(d.length*.5+4.4)**2||Math.abs(v.y-g.y)>2.9)return
+  const depth=Math.min(
+    boxDepth(view,v.p,v.y+.23,v.u,d.length*.856,d.axis+d.body*.47,d.body+.18),
+    boxDepth(view,add(v.p,v.u,d.length*.332),v.y,v.u,1.46,d.axis,1.09))
+  if(!Number.isFinite(depth))return
+  const [x,dy,z]=view.axis,p=add(view.p,[x,z],depth),y=view.y+dy*depth
+  const reach=dist(g.p,p)
+  if(reach>4.07||g.space.cast(g.p,g.y+1.2,p,y,.03,v.id)<.988||
+    g.space.cast(view.p,view.y,p,y,.018,v.id)<.988)return
+  return hit(g,view,reach,depth)
+}
 export function objectTarget(g,view,item,action,range){
   const p=item.p,d=dist(g.p,p)
   if(d>range)return

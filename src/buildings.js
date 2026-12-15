@@ -240,7 +240,7 @@ export function building(tile,f){
   const store=!!business||['retail','commercial'].includes(t.building)
   const kind=shop?.type||lootType({...t,...business?.tags})
   const accessible=e.w>2.48&&Math.abs(area(ps))>8
-  const y=tile.relief.floor(f,tile.ids,tile.profiles)+.085,top=y+height
+  const y=tile.relief.floor(f,tile.ids,tile.profiles,tile.airfields)+.085,top=y+height
   const m=tile.base,n=tile.near
   if(church){style.c=0xa0917a;style.tex=wallSkin(t['building:material'],T.brick);style.trim=0xb9ae92}
   if(design&&!t['building:material']&&!style.noble&&!church){

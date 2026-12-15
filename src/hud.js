@@ -10,6 +10,8 @@ import {drawNeeds,ammoReadout} from './vitals.js'
 import {recoil} from './field-motion.js'
 import {stamp} from './inventory-art.js'
 import {icon,esc,button} from './icons.js'
+import {airframes} from './airframes.js'
+import {aircraftHud} from './aircraft-hud.js'
 import {dist,sub,turn,heading,clamp,add,random,pad2,readableDistance,hash} from './geo.js'
 export const $=id=>document.getElementById(id)
 export const hotkeys=['water','beans','bandage','lure','torch']
@@ -135,7 +137,8 @@ function helpKeys(g){
   return (g.mode==='explore'?'<div>Spawn car <kbd>Shift V</kbd></div>':'')+'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'
 }
 export function drawHud(g,view,settings,metrics){
-  const obj=g.objective()
+  const cockpit=g.pilot&&aircraftHud(g.pilot)
+  const obj=cockpit||g.objective()
   compass(g)
   const coords=g.flight?`<div class="flightFix"><span><i>X</i> ${g.p[0].toFixed(1)}</span><span><i>Y</i> ${g.p[1].toFixed(1)}</span><span><i>ALT</i> ${g.flight.y.toFixed(1)} m</span><span><i>VIEW</i> ${(Math.round(g.camYaw*180/Math.PI)%360+360)%360}° / ${Math.round(-g.pitch*180/Math.PI)}°</span><span><i>SEED</i> ${esc(g.seed)}</span></div>`:''
   update('objective',`<b>${esc(obj.title)}</b><small>${esc(obj.hint)}${obj.p?' · '+readableDistance(dist(g.p,obj.p)):''}</small>${coords}`)
@@ -146,7 +149,7 @@ export function drawHud(g,view,settings,metrics){
   const now=tape?`<div class="nowPlaying"><span>♪</span> ${esc(tape.name)} <b>${runTime(g.deck.at)}</b></div>`:''
   update('time',`${speed?'<span class="rateBadge">'+speed+'</span>':''}${icon(g.dark&&g.weather==='Clear'?'energy':g.weather.toLowerCase(),18)}${g.date}<div class="tiny">Day ${pad2(g.day)}  /  ${esc(g.weather)} · ${Math.round(g.degrees)}°C</div>${now}`)
   update('wheelLoad',g.telemetry&&g.driving&&!g.vehicles[g.driving]?.tumble&&!g.flight?wheelDisplay(g.vehicles[g.driving],g.roadClock):'')
-  const readout=ammoReadout(g)
+  const readout=!cockpit&&ammoReadout(g)
   update('ammoHud',readout?.bar||'')
   update('loadNotice',readout?.message||'')
   if(g.reload&&readout)$('bottom').parentElement.style.setProperty('--loadProgress',pct(g.reload.progress*100)+'%')
@@ -155,6 +158,13 @@ export function drawHud(g,view,settings,metrics){
     for(const id of ['needs','context','directions','prompts','hints'])update(id,'')
     update('hotbar','<div class="action"><kbd>Scroll</kbd> Zoom &nbsp; <kbd>E</kbd> '+(animal?'Log sighting':'Mark')+' &nbsp; <kbd>K</kbd> Photo &nbsp; <kbd>X</kbd> Lower</div>')
     $('reticle').className='hide'
+  }else if(cockpit){
+    drawNeeds($('needs'),g,settings.motion)
+    update('context','');update('directions','')
+    $('reticle').className='hide'
+    update('prompts',cockpit.guide)
+    update('hotbar',cockpit.gauge)
+    update('hints',settings.hints?cockpit.hints:'')
   }else if(g.flight){
     update('needs','');update('context','');update('directions','');update('prompts','')
     update('hotbar','<div class="action"><kbd>Space</kbd> Up &nbsp; <kbd>C</kbd> Down &nbsp; <kbd>Shift</kbd> Fast &nbsp; <kbd>Z</kbd> Slow &nbsp; <kbd>U</kbd> Land</div>')
@@ -198,16 +208,25 @@ export function drawHud(g,view,settings,metrics){
     }
     markers+=`<span class="target ${cls}" style="left:${x*100}%;top:${y0*100}%">${icon(type,19)}${readableDistance(dist(g.p,p))}</span>`
   }
-  if(!g.flight&&g.directions)mark(g.directions.next,g.space.ground(g.directions.next)+1.25,'waypoint','pin',true)
+  if(!g.flight&&!g.pilot&&g.directions)mark(g.directions.next,g.space.ground(g.directions.next)+1.25,'waypoint','pin',true)
   else if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
   else if(obj.p)mark(obj.p,g.space.height(obj.p)+(obj.p===g.mission?.tower?5:2.22),'','signal',true)
   if(g.lure&&g.lure.until>g.time)mark(g.lure.p,g.space.height(g.lure.p)+1.1,'','sound')
-  if(!g.flight&&!g.glasses&&!g.driving&&!g.firstPerson)for(const car of Object.values(g.vehicles)){
+  if(!g.flight&&!g.glasses&&!g.pilot&&!g.driving&&g.planes?.size){
+    let nearest,range=115
+    for(const v of g.planes.values()){
+      const d=dist(g.p,v.p)
+      if(d>=range||g.space.cast(g.p,g.y+1.39,v.p,v.y+airframes[v.type].axis,.049,v.id)<.99)continue
+      nearest=v;range=d
+    }
+    if(nearest&&range>4.2)mark(nearest.p,nearest.y+airframes[nearest.type].height+.66,'waypoint','plane')
+  }
+  if(!g.flight&&!g.glasses&&!g.pilot&&!g.driving&&!g.firstPerson)for(const car of Object.values(g.vehicles)){
     const d=dist(g.p,car.p)
     if(d>3.3&&d<(g.focus?44:15)&&g.space.cast(g.p,g.y+1.42,car.p,car.y+1.74,.03,car.id)>.98)
       mark(car.p,car.y+2.17,'waypoint','car')
   }
-  if(!g.flight&&!g.glasses&&!g.driving&&!g.firstPerson)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
+  if(!g.flight&&!g.glasses&&!g.pilot&&!g.driving&&!g.firstPerson)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
     if(f.room&&g.room?.id!==f.room||g.cache[f.id]&&!Object.keys(g.cache[f.id]).length)continue
     const v=view.project(f.p,f.y+.19)
     if(v&&v.x>.02&&v.x<.98&&v.y>.1&&v.y<.87&&g.space.cast(g.p,g.y+1.25,f.p,f.y+.32,.025)>1-.59/v.d)

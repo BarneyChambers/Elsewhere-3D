@@ -1,5 +1,7 @@
 import {carName,registration} from './motor-record.js'
 import {tankCount} from './garage.js'
+import {mapAircraft,mapAirfield} from './airfield-map.js'
+import {movedPlanes} from './aircraft.js'
 import {icon,esc,button} from './icons.js'
 import {$,square,update} from './hud.js'
 import {unpack} from './files.js'
@@ -55,9 +57,9 @@ export class FieldMap{
   html(){
     const v=this.source?.motor,ad=this.source?.ad
     return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${this.source?.run?esc(this.source.runTitle)+' · Start pinned':ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+Math.ceil(v.fuel)+'% fuel · '+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':'Select a point to navigate. Drag to pan or scroll to zoom.'}</div>
-      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('motorsPage','car','Motor book')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
+      <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('motorsPage','car','Motor book')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${square('findAirport','plane','Find nearest flyable plane')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
       <canvas id="fieldmap" aria-label="Local street map"></canvas>
-      <div class="split" style="margin-top:14px;flex-wrap:wrap"><div class="tiny" id="routestatus"></div><div class="tools">${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
+      <div class="split" style="margin-top:14px;flex-wrap:wrap"><div class="tiny" id="routestatus"></div><div class="tools">${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${this.g.pilot?button('close','Resume flight','plane','primary'):button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
   }
   bind(){
     const canvas=$('fieldmap')
@@ -89,6 +91,23 @@ export class FieldMap{
     }
     this.source=undefined
     update('mapNote','Select a point to navigate. Drag to pan or scroll to zoom.')
+  }
+  async findAirport(terminal=false){
+    if(this.searching)return
+    this.searching=true
+    update('mapNote',terminal?'Finding the nearest passenger airport…':'Looking for a flyable plane…')
+    try{
+      const site=await this.app.world.ask('airport',{p:this.g.p,terminal,departed:movedPlanes(this.g,true)})
+      if(this.app.panelId!=='map'||this.app.map!==this)return
+      if(!site){update('mapNote',terminal?'No nearby passenger airport.': 'No flyable planes in this region. Try the world atlas.');return}
+      this.clearAddress()
+      this.g.marker=site.p.slice();this.g.route=null
+      this.center=site.p.slice();this.source={airfield:site};this.draw()
+      const go=this.g.mode==='explore'?button('flyFromStand','Travel to stand','plane','primary'):''
+      const hub=site.terminal?'':button('findTerminal','Find airliners','plane')
+      update('mapNote',esc(site.name)+' · '+esc(site.plane)+' · Stand '+esc(site.stand)+'<div class="tools">'+go+hub+'</div>')
+    }catch(e){if(this.app.map===this&&$('mapNote'))update('mapNote',esc(e.message))}
+    finally{this.searching=false}
   }
   async findFuel(){
     if(this.searching)return
@@ -143,12 +162,12 @@ export class FieldMap{
       if(!building&&t.natural==='wood')continue
       const a=shape(f.p,true)
       for(const ring of f.holes||[])a.addPath(shape(ring,true))
-      c.fillStyle=building?(t.building==='retail'?'#867158':'#67695d'):water(t)?'#345561':t.landuse==='industrial'?'#393b31':t.leisure?'#3a4f3c':'#343f37'
+      c.fillStyle=building?(t.building==='retail'?'#867158':'#67695d'):water(t)?'#345561':t.aeroway==='apron'?'#535953':t.landuse==='industrial'?'#393b31':t.leisure?'#3a4f3c':'#343f37'
       c.fill(a,'evenodd')
       if(building){c.lineWidth=.7;c.strokeStyle='#99958188';c.stroke(a)}
     }
     c.lineCap=c.lineJoin='round'
-    for(const f of fs)if(f.kind==='line'&&(f.tags.highway||f.tags.railway||f.tags.aeroway)){
+    for(const f of fs)if(f.kind==='line'&&(f.tags.highway||f.tags.railway)){
       c.lineWidth=Math.max(1,width(f.tags)*k)
       c.strokeStyle=f.tags.railway?'#191d19':street(f.tags)?'#787764':'#9695845e'
       c.stroke(shape(f.p))
@@ -158,6 +177,7 @@ export class FieldMap{
     for(let z=0;z<h;z+=50*k){c.beginPath();c.moveTo(0,z);c.lineTo(w,z);c.stroke()}
     const labels=[]
     const label=(p,text,color='#eee8d8',priority=0)=>{if(text)labels.push({p,text,color,priority})}
+    mapAirfield(c,fs,shape,k,label)
     const drawLabels=()=>{
       const boxes=[]
       c.textAlign='center';c.font='600 15px Barlow,sans-serif';c.strokeStyle='#152020';c.lineWidth=3
@@ -222,6 +242,7 @@ export class FieldMap{
       c.fillStyle='#a3373363';c.fill();c.strokeStyle='#d58375';c.lineWidth=1;c.stroke()
       label(report.p,report.size+' infected','#ffa18f',true)
     }
+    mapAircraft(c,g,point,k,label)
     for(const b of g.structures)dot(b.p,'#bbe1b4')
     for(const b of Object.values(g.vehicles)){
       dot(b.p,'#a4c7d5',b.parked?5:3)
@@ -256,7 +277,7 @@ export class FieldMap{
       c.stroke(shape(g.route||[g.p,g.marker]));c.setLineDash([])
       dot(g.marker,'#d3fffb',6)
       const car=this.source?.ad||this.source?.motor
-      if(!atGoal)label(g.marker,(test?'Start · ':car?registration(car)+' · ':'')+readableDistance(dist(g.p,g.marker)),'#d3fffb',2)
+      if(!atGoal)label(g.marker,(this.source?.airfield?this.source.airfield.plane+' · ':test?'Start · ':car?registration(car)+' · ':'')+readableDistance(dist(g.p,g.marker)),'#d3fffb',2)
     }
     drawLabels()
     const [x,y]=point(g.p)

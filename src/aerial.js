@@ -1,6 +1,7 @@
 import {planting,leaves} from './planting.js'
 import {streetDistrict} from './regions.js'
 import {vegetation,plantingSpace} from './flora.js'
+import {paintAirfield} from './airfield-paint.js'
 import {groundType,layer,mats,path} from './ground.js'
 import {SIZE,HALF,tile,tileKey,centerBox,pad,hits,inside,hash,gridHash,scale,dist2,width,street,lane} from './geo.js'
 
@@ -28,7 +29,7 @@ export function lineColour(t){
   if(t.highway==='track'||['ground','gravel','compacted'].includes(t.surface))return tones[mats.mud]
   return !street(t)||t.surface==='paving_stones'?tones[mats.paving]:tones[mats.asphalt]
 }
-export function survey(land,fs,o,res,trees){
+export function survey(land,fs,o,res,trees,airports){
   if(typeof OffscreenCanvas==='undefined')return null
   const canvas=land.sheet?.width===res?land.sheet:land.sheet=new OffscreenCanvas(res,res)
   const c=canvas.getContext('2d')
@@ -49,6 +50,7 @@ export function survey(land,fs,o,res,trees){
         c.fillStyle=fill;c.fill(path(f,o),'evenodd')
       }
     }else{
+      if(t.aeroway)continue
       const col=lineColour(t)
       if(!col)continue
       const w=width(t),p=path(f,o)
@@ -64,6 +66,7 @@ export function survey(land,fs,o,res,trees){
       if(t.highway&&w>7.2)stroke(p,.38,'#9d9884')
     }
   }
+  paintAirfield(c,fs,o,null,airports)
   c.fillStyle='rgba(24,26,23,.30)'
   for(const p of structures){
     stroke(p,4.8,'rgba(26,27,22,.18)')

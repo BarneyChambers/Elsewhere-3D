@@ -343,6 +343,19 @@ Close doors, board them up and build walls, stashes, bedrolls, campfires, rain c
 | --- | --- |
 | ![Hiker swimming](docs/screens/swim.jpg) | ![Boot tracks in the snow](docs/screens/alpine.jpg) |
 
+## Fly an aircraft
+
+Open **M** and choose the plane symbol. Look for a **Lark 4** or **Tern Twin** on the apron at smaller airfields. **Find airliners** locates a terminal with larger aircraft such as the **Prism 70** or **Solstice 200**. In Exploration, **Travel to stand** takes you to the plane.
+
+1. Approach the plane on foot. Aim at its body and press **E** to board.
+2. Press **T** to push back and taxi to the indicated runway. Press **T** again to pause or resume. Steer with **A** and **D** when driving manually. Use **Z** to reverse.
+3. On the runway, hold **W** and **Space**. Lift-off speed is shown on the flight display. Steer with **A** and **D**, climb with **Space** and descend with **C**. **V** switches views and **R** centres the camera.
+4. Line up with the runway, reduce speed with **S** and descend with **C**. Release **C** and tap **Space** to soften touchdown. Brake to a stop, then press **E** to exit.
+
+| Runway 30 at Foz do Monte | Taking off in the Prism 70 |
+| --- | --- |
+| ![White threshold bars and landing lights](docs/screens/runway.jpg) | ![A regional jet climbing away from the runway](docs/screens/airliner.jpg) |
+
 ## Fly over your seed
 
 Press **U** in play or choose **Noclip** in the pause menu. The camera can move through walls, roofs and terrain. Survival needs, combat and the clock pause. Your save remembers where you are in the air.
