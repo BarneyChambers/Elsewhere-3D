@@ -1,0 +1,55 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {World} from '../Elsewhere/src/world.js'
+import {Land} from '../src/tiles.js'
+import {roomBatch} from '../src/interior.js'
+import {Space} from '../src/space.js'
+import {tile,centerBox,centroid,dist,basis} from '../src/geo.js'
+import {inspect} from '../src/inspection.js'
+
+test('front door, split rooms, rear landing and raised garden form one walk across sector seams',()=>{
+  const w=new World('barney'),land=new Land(w),space=new Space()
+  const fs=w.query(centerBox([224226,2485907],640),19)
+  const homes=fs.filter(f=>f.split)
+  assert.ok(homes.length>=6)
+  let seams=0
+  for(const home of homes){
+    const s=home.split,q=basis(s.origin,s.u)
+    for(const p of [s.origin,centroid(home.p),q(0,s.endPlot)])if(!space.get(p)){
+      const d=land.generate(...p.map(tile),0)
+      assert.ok(d.base.data.every(Number.isFinite))
+      assert.ok(d.near.data.every(Number.isFinite))
+      space.add(d)
+    }
+    if(space.get(s.origin)!==space.get(q(0,s.endPlot)))seams++
+    const rooms=Array.from(space.sectors.values()).flatMap(d=>d.rooms).filter(r=>r.propertyId===home.id)
+    assert.equal(rooms.length,2)
+    for(const r of rooms)assert.ok(roomBatch(r).data.every(Number.isFinite))
+    assert.equal(space.room(q(0,1)).y,s.front)
+    assert.equal(space.room(q(0,s.depth-1)).y,s.rear)
+    for(const [d,h,id] of [[0,s.front,home.id],[s.depth,s.rear,home.id+'/rear']]){
+      assert.ok(space.solid(q(0,d),h,.33))
+      space.open.add(id)
+      assert.equal(space.solid(q(0,d),h,.33),false)
+    }
+    for(const direction of [1,-1]){
+      const pathEnd=(s.head+s.endPlot)*.5
+      const start=direction>0?-.45:pathEnd
+      let p=q(0,start),y=space.ground(p)
+      for(let d=start;d>=-.45&&d<=pathEnd;d+=direction*.083){
+        const target=q(0,d)
+        p=space.move(p,[target[0]-p[0],target[1]-p[1]],y,.33,1.74)
+        assert.ok(dist(p,target)<.001,home.id+' blocked at '+d)
+        const level=space.ground(p,y)
+        assert.ok(Math.abs(level-y)<.084,home.id+' jump at '+d)
+        y=level
+      }
+      assert.ok(Math.abs(y-(direction>0?s.garden:s.front))<.02)
+    }
+    assert.ok(space.solid(q(0,s.endPlot),s.garden,.33))
+    assert.ok(space.nearby(q(0,s.endPlot),'containers',14).some(f=>f.id===s.gardenId+'/herbs'))
+    assert.equal(land.relief.height(...s.origin),w.groundAt(...s.origin))
+  }
+  assert.ok(seams>0)
+  assert.equal(inspect(w,centroid(homes[0].p)).lot.split.garden,homes[0].split.garden)
+})

@@ -22,6 +22,7 @@ import {neighbourhood,upkeep,houseDetails} from './neighbourhoods.js'
 import {openGarage} from './garages.js'
 import {livingSpace,inBay,shutterHeight} from './garage-space.js'
 import {fitStairs,stairBarriers,wellOpening} from './stairs.js'
+import {floorFinish} from '../Elsewhere/src/grade.js'
 import {planRoom,roomWalls,wallPanels} from './interior.js'
 import {T,faceNormal} from './mesh.js'
 import {add,dist,scale,at,unit,normal,sub,dot,area,centroid,rect,inShape,clamp,segDist2,nearest,random,hash,middle,basis,dir,TAU} from './geo.js'
@@ -230,7 +231,7 @@ export function building(tile,f){
   const ps=f.p
   if(ps.length<3)return
   const center=centroid(ps)
-  if(!tile.owns(center))return
+  if(!f.wing&&!tile.owns(center))return
   const r=random(hash(f.id,tile.seed)),style=profile(t,r),e=entry(tile,f)
   const regional=architecture(tile.world,f,center)
   const {height,levels,dy}=massing(f)
@@ -243,7 +244,7 @@ export function building(tile,f){
   const store=!!business||['retail','commercial'].includes(t.building)
   const kind=shop?.type||lootType({...t,...business?.tags})
   const accessible=e.w>2.48&&Math.abs(area(ps))>8
-  const y=tile.relief.floor(f,tile.ids,tile.profiles,tile.airfields)+.085,top=y+height
+  const y=f.wing?.y??tile.relief.floor(f,tile.ids,tile.profiles,tile.airfields)+floorFinish,top=y+height
   const m=tile.base,n=tile.near
   if(church){style.c=0xa0917a;style.tex=wallSkin(t['building:material'],T.brick);style.trim=0xb9ae92}
   if(design&&!t['building:material']&&!style.noble&&!church){
@@ -265,6 +266,7 @@ export function building(tile,f){
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
   if(regional)room.architecture=regional.family
   if(home)room.tier=tier
+  if(f.wing)room.propertyId=f.wing.id
   if(shop){room.company=shop.index;room.business=shop.business}
   if(t.tourism==='museum'||t.building==='museum')room.hall='gallery'
   else if(church)room.hall=['church','chapel','cathedral'].includes(t.building)?'nave':'hall'
@@ -310,6 +312,19 @@ export function building(tile,f){
       const bay=front&&room.garage
       const interior=ring===ps&&accessible?room.walls[i]:null
       const stairs=interior&&room.stairs
+      if(f.wing&&i===2){
+        // Both wings face the same open stair. Leave the opening in the
+        // interior lining as well as in the exterior and collision mesh.
+        const left=(len-1.68)*.5,right=len-left
+        interior.holes.push({x:len*.5,w:1.68,b:0,h:2.61,door:true})
+        for(const [l,r] of [[0,left],[right,len]]){
+          m.wall(q(l),q(r),low,top-low,c,style.tex)
+          tile.solid(q(l),q(r),low,top-low)
+        }
+        m.wall(q(left),q(right),y+2.61,height-2.61,c,style.tex)
+        tile.solid(q(left),q(right),y+2.61,height-2.61)
+        continue
+      }
       // The transparent panels, window collisions and infected contacts
       // refer to these same cuts. Only windows backed by a real room open.
       const glazing=interior?{room:f.id,wall:i,a,u,out,y,levels:[interior.holes],rise:dy}:null
@@ -503,6 +518,7 @@ export function building(tile,f){
     planRoom(tile,f,room,e,room.walls)
     layFloor(m,livingSpace(room,room.garage))
   }
+  if(f.wing)return
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null)
   if(plan.utility)serviceWall(tile,f,room,e,plan.utility)
 }

@@ -1,14 +1,9 @@
-import {execFileSync} from 'node:child_process'
+import {checkBuildPin,git} from './pin.mjs'
 import {existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 
 const game=fileURLToPath(new URL('../',import.meta.url))
 const atlas=fileURLToPath(new URL('../Elsewhere/',import.meta.url))
-const git=(cwd,...args)=>execFileSync('git',args,{
-  cwd,encoding:'utf8',windowsHide:true,timeout:30000,
-  env:{...process.env,GIT_OPTIONAL_LOCKS:'0',GIT_TERMINAL_PROMPT:'0',GCM_INTERACTIVE:'never'}
-}).trim()
-
 // Compare without fetching, updating the index, rebuilding the atlas or writing
 // a new identity. A shallow submodule can compare hashes without knowing ancestry.
 async function check(){
@@ -34,6 +29,7 @@ async function check(){
     if(sha!==pin)problems.push('Upstream differs from the pin. Review world and save compatibility before updating.')
   }
   if(problems.length)throw Error(problems.join('\n'))
+  checkBuildPin(game)
   const {syncIdentity}=await import('../Elsewhere/tools/identity.mjs')
   const id=syncIdentity(undefined,true)
   console.log('Generator ID      '+id)

@@ -14,6 +14,7 @@ import {assignFleet} from './delivery.js'
 import {streetFeatures} from './street-lots.js'
 import {building} from './buildings.js'
 import {residentialDrives} from './garage-plans.js'
+import {hillsideDwelling,propertyFloors} from './hillside.js'
 import {paint} from './ground.js'
 import {groundCover} from './ground-cover.js'
 import {ways} from './streets.js'
@@ -67,6 +68,9 @@ export function mapRecords(fs,box){
     if(f.localDrive||!hits(box,f.box))continue
     const t=f.tags
     const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
+    if(f.structure)entry.structure=f.structure
+    if(f.split)entry.split=f.split
+    if(f.propertyId)entry.propertyId=f.propertyId
     if(t.amenity==='parking')entry.motor=motorSite(f)
     if(f.kind==='point')items.push({...entry,p:f.p})
     else if(f.kind==='line'){
@@ -162,7 +166,9 @@ class Sector {
     const box=pad(this.box,35)
     for(const f of this.fs){
       if(!hits(box,f.box))continue
-      if(f.kind==='point')pointFeature(this,f)
+      if(f.split)hillsideDwelling(this,f)
+      else if(f.propertyId)continue
+      else if(f.kind==='point')pointFeature(this,f)
       else if(f.kind==='area'&&f.tags.building){
         if(!airportBuilding(this,f,crop))building(this,f)
       }
@@ -184,6 +190,7 @@ class Sector {
     if(this.cover)out.cover=this.cover
     if(this.socks)out.socks=this.socks
     out.paving=pavingTypes[this.district?.family]||0
+    out.surfaces=propertyFloors(this)
     out.squares=this.courts.filter(c=>this.owns(c.p)).map(({p,kind,nodes})=>({
       p,kind,stalls:nodes.filter(n=>n.type==='stall').length
     }))

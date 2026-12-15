@@ -2,7 +2,8 @@ import {coastalPlaces} from '../Elsewhere/src/coast.js'
 import {languages} from '../Elsewhere/src/languages.js'
 import {site} from '../Elsewhere/src/network.js'
 import {riverProximity} from '../Elsewhere/src/drainage.js'
-import {hash,clamp,centroid,roofHeight,dist2,scale} from './geo.js'
+import {hash,clamp,centroid,dist2,scale} from './geo.js'
+import {buildingHeight} from '../Elsewhere/src/grade.js'
 import {T} from './mesh.js'
 
 // The place at the root of an Elsewhere parcel owns its addresses and language.
@@ -187,7 +188,7 @@ export function architecture(w,f,p=centroid(f.p)){
 // the floor count, including short buildings in the heart of a metropolis.
 export function massing(f){
   const t=f.tags
-  const height=Math.max(3.12,roofHeight(t))
+  const height=buildingHeight(t)
   const levels=clamp(+t['building:levels']||Math.floor(height/3.1),1,34)
   return {levels,dy:height/levels,height}
 }

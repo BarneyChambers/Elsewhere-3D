@@ -1,3 +1,4 @@
+import {checkBuildPin} from './pin.mjs'
 import {postcards} from '../src/postcards.js'
 import {build} from 'esbuild'
 import {readFileSync,writeFileSync,mkdirSync,readdirSync,existsSync,renameSync} from 'node:fs'
@@ -19,6 +20,7 @@ function bundle(entry){
     }]}).then(out=>out.outputFiles[0].text)
 }
 export async function compile(){
+  checkBuildPin()
   if(!existsSync(resolve(root,'Elsewhere/src/world.js')))throw Error('Missing Elsewhere. Run git submodule update --init --recursive first.')
   execFileSync(process.execPath,['Elsewhere/tools/build.mjs'],{cwd:root})
   const [worker,game,raster]=await Promise.all([bundle('src/worker.js'),bundle('src/main.js'),bundle('src/textures-worker.js')])

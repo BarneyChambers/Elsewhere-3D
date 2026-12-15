@@ -1,89 +1,15 @@
-import {clamp,mix,GRID,HALF,SIZE,centroid,dist,centerBox,contains,segDist2,pad} from './geo.js'
+import {clamp,mix,GRID,HALF,SIZE,centerBox,contains,segDist2,pad} from './geo.js'
 import {waterHeight,waterProfiles,localProfiles} from './basins.js'
-import {findSites} from '../Elsewhere/src/network.js'
 import {airfields,fieldHeight} from './airfield-grade.js'
+import {BuiltGround,gradeBlend as smooth,gradeStep as step,gradeEase as ease} from '../Elsewhere/src/grade.js'
 import {cutRoadbeds} from './roadbed.js'
 
-// Elsewhere samples local highland relief at scales down to eleven metres.
-// Evaluate it on a global lattice, grade streets around actual settlements and
-// level the pads of individual plots. All computations use world metres.
-const step=16,field=512,region=4096
 const stride=SIZE/GRID
-const ease=x=>clamp(x)**2*(3-2*clamp(x))
-function smooth(a,b,c,d,t){
-  const s=1-t
-  return (a*s*s*s+b*(4+t*t*(3*t-6))+c*(4+s*s*(3*s-6))+d*t*t*t)/6
-}
-function cached(map,key,limit,fn){
-  if(map.has(key))return map.get(key)
-  if(map.size>=limit)map.delete(map.keys().next().value)
-  const r=fn()
-  map.set(key,r)
-  return r
-}
-function spline(fn,x,z,scale){
-  const a=x/scale,b=z/scale,i=Math.floor(a),j=Math.floor(b),t=a-i
-  const row=y=>smooth(fn(i-1,y),fn(i,y),fn(i+1,y),fn(i+2,y),t)
-  return smooth(row(j-1),row(j),row(j+1),row(j+2),b-j)
-}
-export class Relief{
-  constructor(w){
-    this.w=w
-    this.sites=new Map();this.broad=new Map();this.samples=new Map()
-    this.coarse=(x,z)=>cached(this.broad,x+':'+z,768,()=>w.terrainAt(x*field,z*field).elevation)
-    this.fine=(x,z)=>cached(this.samples,x+':'+z,16384,()=>this.sample(x*step,z*step))
-  }
-  towns(x,z){
-    const i=Math.floor(x/region),j=Math.floor(z/region)
-    return cached(this.sites,i+':'+j,12,()=>{
-      const c=[(i+.5)*region,(j+.5)*region]
-      const nearby=findSites(this.w,centerBox(c,8900))
-      const cities=findSites(this.w,centerBox(c,43200),0)
-      const places=nearby.filter(s=>s.t!==0).concat(cities)
-      return places.filter(s=>dist(c,s.p)<s.extent+region*.71+1700)
-        .map(s=>({p:s.p,h:this.w.terrainAt(...s.p).elevation,r:s.extent,
-          mean:spline(this.coarse,...s.p,field),port:!!s.coast}))
-    })
-  }
-  sample(x,z,t=this.w.terrainAt(x,z)){
-    const h=t.elevation
-    if(t.ocean||h<=0)return 0
-    let weight=0,value=0
-    for(const s of this.towns(x,z)){
-      const d=Math.hypot(x-s.p[0],z-s.p[1])
-      // The boundary is an extent, not the last flat street. Ease off
-      // inside it. A hamlet should not flatten the next mountain road.
-      // Keep the longer coastal ramp to meet low quays without a cliff.
-      const apron=s.port?(s.r<600?720:1680):clamp(s.r*.41,165,1380)
-      const k=ease((s.r+apron-d)/(apron+(s.port?0:s.r*.39)))
-      if(!k)continue
-      const local=spline(this.coarse,x,z,field)
-      // Anchor a town at its actual altitude, retaining broad contours and
-      // a little local relief. Avoid large gradients at the edge of a port.
-      const slope=s.port?.07:.28
-      const street=s.h+(local-s.mean)*slope+(h-s.h)*.038
-      value+=Math.max(0,street)*k;weight+=k
-    }
-    if(!weight)return h
-    const grade=mix(h,value/weight,Math.min(1,weight))
-    return h<18?mix(h,grade,ease(h/18)):grade
-  }
+export class Relief extends BuiltGround{
   height(x,z,plans,fields){
-    const h=spline(this.fine,x,z,step)
+    const h=super.height(x,z)
     const base=plans?.length?waterHeight(plans,x,z,h):h
     return fields?.length?fieldHeight(fields,[x,z],base):base
-  }
-  floor(f,ids,plans,fields){
-    const c=centroid(f.p),h=this.height(...c,plans,fields)
-    const door=ids?.get(f.id+'/door')?.p[0]
-    // Grade a street house from the front pavement. Opposite rows then
-    // agree on the road height, even on steep hillsides. With a 48 m
-    // query halo and 19 m maximum influence every owner sees this door.
-    if(!door||Math.max(f.box[2]-f.box[0],f.box[3]-f.box[1])>28)return h
-    const d=dist(c,door)
-    if(d<.01)return h
-    const target=this.height(door[0]+(door[0]-c[0])*3.25/d,door[1]+(door[1]-c[1])*3.25/d,plans,fields)
-    return h+clamp((target-h)*.87,-.94,.94)
   }
   grid(p,fs=[],ids,plans=localProfiles(waterProfiles(this,fs),centerBox(p,HALF+48)),fields=airfields(fs)){
     const heights=new Float32Array((GRID+1)**2)

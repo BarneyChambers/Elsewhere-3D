@@ -28,6 +28,13 @@ export function plantingSpace(tile,p,height=6){
   const roots=clamp(height*.026,.079,.46)*2.96
   const margin=Math.max(.56,roots-.1)
   if(!roadSpace(tile)(p,margin))return false
+  // A tree rooted under a garden podium can emerge through the lawn or
+  // through the steps. Its planters are grown at structural height instead.
+  const planted=tile.podiums??=tile.fs.filter(f=>f.propertyId&&f.tags.leisure==='garden')
+  for(const f of planted){
+    if(!inside(p,pad(f.box,1.74)))continue
+    if(inShape(p,f)||f.p.some((v,i)=>segDist2(p,v,f.p.at(i-1))<1.74**2))return false
+  }
   const areas=tile.roadAreas??=tile.fs.filter(f=>f.kind==='area'&&!f.tags.tunnel&&
     (f.tags.highway||f.tags['area:highway']||f.tags.aeroway==='runway'||f.tags.aeroway==='taxiway'))
   for(const f of areas){

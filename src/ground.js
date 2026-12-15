@@ -283,7 +283,7 @@ export function paint(tile,res=1024) {
   ctx.fillStyle=groundColor(tile.cover&&base!==sea?mats.blend:base)
   ctx.fillRect(-HALF-1,-HALF-1,SIZE+2,SIZE+2)
   ctx.lineCap='round';ctx.lineJoin='round'
-  const sorted=fs.filter(f=>f.kind!=='point'&&!f.tags.building).sort((a,b)=>layer(a)-layer(b))
+  const sorted=fs.filter(f=>f.kind!=='point'&&!f.tags.building&&!f.propertyId).sort((a,b)=>layer(a)-layer(b))
   const roads=[],bridges=[]
   for(const f of sorted){
     const t=f.tags,p=path(f,o)

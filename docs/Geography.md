@@ -10,11 +10,13 @@ Elsewhere 3D consumes one revision of [Elsewhere](https://github.com/BarneyChamb
 | --- | --- | --- |
 | Places | The generator owns settlement boundaries, languages, addresses, roads, businesses, building outlines and stable IDs. | Local signs and fictional chain names, interaction points and furnishing. |
 | Architecture | Map tags determine storeys, explicit height, wall material, roof profile and covering. The underlying residential plans live in [architecture.js](../Elsewhere/src/architecture.js). | [City styles](../src/regions.js) choose missing finishes, joinery, windows, colour and trim. Roof equipment, clocks and spires sit above the eaves and add no usable storeys. |
-| Elevation | Elsewhere supplies terrain and road alignments. | Foundation grading, roadbeds, bridges and wheel contact are local. The mountain regression at Briar-T5MRB6 is in [roadbed.test.mjs](../tests/roadbed.test.mjs). |
+| Elevation | Elsewhere supplies terrain, settlement grades, foundations, split floor plates, door heights and raised gardens. | Roadbed cuts, water banks, contact surfaces and detailed structures use these plans. The mountain regression at Briar-T5MRB6 is in [roadbed.test.mjs](../tests/roadbed.test.mjs). |
 | Traffic lights | A signal node marks the controlled intersection. | [Signal placement](../src/signals.js) moves the physical post to the curb while leaving the intersection at its original coordinate. |
 | Saves | Elsewhere checks the generator identity when opening portable worlds. | 3D records player progress, equipment and local changes against stable source IDs. |
 
 ### Checking an update
+
+Use the [paired checkout commands](../Elsewhere/docs/Elevations.md#keep-the-two-checkouts-aligned) to stage a new pin. Builds check the submodule against the index and any linked source checkout before bundling the atlas. A reviewed, staged candidate can be built before the 3D commit. The release check still requires the committed pin.
 
 1. Run `pnpm atlas:check --remote`. Compare the committed pin, staged pin, local checkout and the upstream default branch. The check also verifies the generator digest without writing it. Omit `--remote` for an offline checkout. A different upstream hash warrants review even when both commits build.
 2. Fix changes to shared geometry or generation in Elsewhere first. Review whether IDs move, whether old locations still resolve, and whether [the save reader](../Elsewhere/src/saves.js) accepts the old generator identity. Retain a compatible build or provide and test a migration before changing the pin. A new digest alone cannot migrate a world.
@@ -66,6 +68,8 @@ A building's ID controls the trim, window surrounds, columns, balconies and entr
 The [upstream inventory](../Elsewhere/docs/feature-inventory.json) is a set of sampled key and value pairs. A feature may have several tags. The [worker](../src/worker.js) and [inspector](../src/inspection.js) use the generator directly so metadata can be inspected even if a tag has no bespoke 3D object. The game does not simulate every transport service or access restriction. Terrain and water use a heightfield, so stacked tunnels and elevated decks are approximations. Building interiors are generated additions.
 
 ## Entering buildings
+
+On a surveyed uphill plot, [the hillside builder](../src/hillside.js) places two independently furnished wings in the same footprint. One central flight joins the lower and upper rooms. A second flight climbs from the rear door to a planted garden with a stone retaining wall. The collision surfaces cross sector boundaries, but one sector owns the geometry. [The walking test](../tests/hillside.test.mjs) opens both doors, walks in both directions and checks the ground against the source plan.
 
 The [stairs generator](../src/stairs.js) tests both flights and the landing against the footprint, including holes, entrance clearance and room height. It preserves the building boundary. A single-storey building, an unusually tight footprint or a building outside the supported height range can have only a playable ground floor. Furnishings on each upper level are generated on demand with stable identifiers. The same desk stays empty after looting it, leaving and coming back.
 

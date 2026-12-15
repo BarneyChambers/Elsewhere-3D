@@ -106,6 +106,8 @@ function survey(a){
     fact('Atlas elevation',t.elevation+' m')+fact('Cover',a.habitat)+fact('Water',water?.name)+
     (lot?hr+'<h3>Parcel</h3>'+fact('Use',lot.use)+fact('Tenure',lot.tenure)+fact('Area',lot.area+' m²')+
       (Number.isFinite(lot.frontage)?fact('Frontage',lot.frontage.toFixed(1)+' m'):''):'')+
+    (lot?.split?hr+'<h3>Split-level home</h3>'+fact('Street entrance',lot.split.front.toFixed(2)+' m')+
+      fact('Rear entrance',lot.split.rear.toFixed(2)+' m')+fact('Raised garden',lot.split.garden.toFixed(2)+' m'):'')+
     hr+'<p class="note">'+esc(a.seed)+'<br>'+a.p[0].toFixed(2)+' E · '+a.p[1].toFixed(2)+' S</p></div>'+
     '<div><h3>Map features</h3><div class="list">'+(features||'<p class="note">No mapped objects within 21 m.</p>')+'</div></div></div>'+
     actions(close,button('showPlace','World atlas','map'),button('markPlace','Set waypoint','pin','primary'))

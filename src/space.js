@@ -7,6 +7,7 @@ import {openPane} from './windows.js'
 import {platform} from './vehicle-surface.js'
 import {stairHeight,storey,inWell} from './stairs.js'
 import {shoreMask} from './shore.js'
+import {walkHeight} from './levels.js'
 function updateWall(s,a,b,y){
   s.a=a;s.b=b;s.y=y
   s.x0=Math.min(a[0],b[0])-.05;s.x1=Math.max(a[0],b[0])+.05
@@ -195,7 +196,7 @@ export class Space{
     if(step&&!step.roller)return Math.max(this.height(p),step.y+.01)
     const room=this.room(p)
     if(room?.garage&&inGarage(room,p))return room.y-garageDrop
-    return room?.y??this.height(p)
+    return room?.y??walkHeight(this.get(p)?.surfaces,p,ref,this.height(p))
   }
   water(p){
     const d=this.get(p)

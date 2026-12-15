@@ -39,7 +39,7 @@ export function plot(tile,door){
     if(!hits(bounds,obj.box))continue
     const t=obj.tags
     if(obj.kind==='area'){
-      if(restricted(t))blocks.push({obj,vicinity:pad(obj.box,16)})
+      if(restricted(t)||obj.propertyId)blocks.push({obj,vicinity:pad(obj.box,16)})
     }else if(obj.kind==='point'){
       if(t.natural==='tree'||t.entrance||t.highway==='street_lamp'||t.barrier)points.push(obj.p[0])
     }else if(!t.tunnel&&(t.highway||t.railway||t.waterway||t.barrier||t.aeroway)){

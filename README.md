@@ -367,6 +367,8 @@ Press **U** in play or choose **Noclip** in the pause menu. The camera can move 
 
 ## Worlds and saves
 
+Try **N → Places → City levels** on `Halcyon`. Choose **64 Yorkbridge Road** and **Travel here**. Follow the two flights through the split-level house to the raised garden, or inspect the [shared elevation model](Elsewhere/docs/Elevations.md) and the map section.
+
 The [map integration](docs/Geography.md) uses the pinned [Elsewhere submodule](Elsewhere) in both the 3D world worker and the bundled 2D viewer. The local map and atlas use the survivor's coordinates. Use **Saved games** to resume a different survivor. **Export save** in the pause menu makes a portable Elsewhere world file with a 3D progress record. **New game → Load file** accepts that file or an Elsewhere save without a survivor. Death ends the current run.
 
 At a rail platform, metro entrance or ferry terminal, press **E** for departures. Choose a destination to see distance, travel time and arrival time. [Try the ferry crossing](http://localhost:4173/#seed=Ember-Field&x=212480.5938464&y=-146300.2535077&z=17). Passenger journeys advance the world clock and load the corresponding destination. Vehicles stay where they are parked.

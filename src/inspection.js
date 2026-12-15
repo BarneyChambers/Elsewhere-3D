@@ -32,7 +32,7 @@ export function inspect(world,p){
     p,seed:world.seed,region:world.region(...p),terrain:world.terrainAt(...p),habitat:h.natural,
     country:c?.name,capital:c?.capital?.name,language:l.native===l.name?l.name:l.name+' · '+l.native,
     water:w&&{name:w.name||w.water,width:w.width,elevation:w.elevation},
-    lot:lot&&{area:Math.round(lot.area),tenure:lot.ownership,use:lot.landuse,frontage:lot.frontage,id:lot.id},
+    lot:lot&&{area:Math.round(lot.area),tenure:lot.ownership,use:lot.landuse,frontage:lot.frontage,id:lot.id,split:lot.split},
     features:features.slice(0,42)
   }
 }

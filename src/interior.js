@@ -64,6 +64,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
   const entry=room.level?door:add(door,e.out,-.87)
   const grid=room.hall?null:walkingGrid(livingSpace(room,bay),entry)
   const clear=[door,add(door,e.out,-1.25),add(door,e.out,-2.48)]
+  if(f.wing)for(let i=.4;i<f.wing.depth;i+=.55)clear.push(add(door,e.out,-i))
   if(areaM>=70||room.hall)clear.push(room.center)
   if(bay)clear.push(add(add(bay.door,bay.out,-1.52),bay.u,-Math.sign(bay.offset)*(bay.width*.5+.41)))
   const place=(type,p,u)=>{

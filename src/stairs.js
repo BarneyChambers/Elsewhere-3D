@@ -36,6 +36,9 @@ export function fitStairs(f,e,y,levels,rise,seed,hall=null){
   const offer=(p,u)=>{
     s.p=p;s.u=u;s.v=normal(u)
     if(!fits(s,f,e))return false
+    if(f.wing)for(let d=0;d<f.wing.depth;d+=.27){
+      if(inWell(s,add(e.p,e.out,-d),.92))return false
+    }
     // A stair that fills the short wing of an L can leave its lobby on
     // the wrong side of the flight. Reject that orientation while fitting.
     return walkingGrid({...f,stairs:s},add(e.p,e.out,-.87)).walk([])
