@@ -36,6 +36,7 @@ import {esc,icon} from './icons.js'
 import {inspectionPoint} from './inspection.js'
 import {readLocation} from './location.js'
 import {panoramaOrigin,needsPanorama} from './panorama.js'
+import {FlightSurvey} from './flight-survey.js'
 import {finishTrip,canTravel,changeLevel} from './transit.js'
 import {startTrainTrip,advanceTrainTrip,leaveTrainTrip} from './train-trip.js'
 import {randomSeed} from './spawn.js'
@@ -43,7 +44,7 @@ import {readWorldSave} from '../Elsewhere/src/saves.js'
 import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
 import {benchmarkCamera,takeCamera} from './benchmark-camera.js'
 import {partnerRig,speak} from './company.js'
-import {tile,SIZE,TAU,clamp,dist,dist2,pad2,add,facing,heading,sub} from './geo.js'
+import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
 const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,hints:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {Records,runId,saveKey,summary} from './saves.js'
@@ -144,18 +145,28 @@ class App{
     if(!benchmark)this.lock()
     try{
       this.world?.close()
-      this.world=new Generator()
+      const world=this.world=new Generator()
       const outfit=benchmark?'hiker':saved?.outfit||this.outfit
-      const begin=this.world.init().then(()=>this.world.ask('start',{seed,nonce,point:saved?.p||point}))
-      const setup=this.initView(outfit,mode==='horde'?null:saved?.partner?.outfit||partnerRig(seed,outfit))
-      const [start]=await Promise.all([begin,setup])
-
-      loading(start.town,.21,'Building streets and terrain…')
-
-      this.view.reset()
-      const g=this.game=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege})
-      this.configure(g)
       const flyTo=mode==='explore'&&!saved&&point&&point===this.link?.point&&seed===this.link.seed?this.link.view:null
+      const begin=world.init().then(()=>world.ask('start',{seed,nonce,point:saved?.p||point}))
+      // WebGL setup occupies the main thread. On larger systems dispatch the
+      // flight worker first. Only the upload waits for setup, never vice versa.
+      const eager=flyTo&&sectorWorkers(navigator)>2
+      const create=begin.then(start=>{
+        const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege})
+        if(eager&&this.world===world&&this.loading)this.surveyFlight(g,setup)
+        return {start,g}
+      })
+      const setup=(eager?create:Promise.resolve()).then(async()=>{
+        if(this.world!==world)return
+        await this.initView(outfit,mode==='horde'?null:saved?.partner?.outfit||partnerRig(seed,outfit))
+        if(this.world===world)this.view.reset()
+      })
+      const [{start,g}]=await Promise.all([create,setup])
+      if(this.world!==world)return
+      loading(start.town,.21,'Building streets and terrain…')
+      this.game=g
+      this.configure(g)
       this.link=null
       await this.populate(g,start,!!saved,!!point,flyTo)
     }catch(e){this.error(e)}
@@ -185,7 +196,10 @@ class App{
       if(!n)lighting=this.view.preparePrograms().then(()=>null,error=>error)
       loading(start.town,.21+.64*((n+1)/tiles.length),n<3?'Building streets and terrain…':'Placing supplies and survivors…')
     }
-    const lanes=this.view.programsReady?sectorWorkers(navigator):1
+    const capacity=sectorWorkers(navigator)
+    if(capacity>1&&!this.survey&&(flyTo||g.flight||g.pilot?.airborne))this.surveyFlight(g)
+    // Keep the existing worker cap even on a warm restart.
+    const lanes=this.view.programsReady?Math.max(1,capacity-(this.survey&&!this.survey.failed?1:0)):1
     await loadRing(this.world,g.seed,tiles,this.settings.quality===0?512:1024,arrived,lanes)
     loading(start.town,.88,'Preparing light and shadows…')
     const error=await lighting
@@ -235,34 +249,15 @@ class App{
     return list
   }
   endSurvey(){
-    this.survey?.worker.close()
+    this.survey?.close()
     this.survey=null
   }
-  // A separate worker keeps motion responsive while dense city blocks,
-  // distant vegetation and the map texture rebuild. At most one request
-  // is in flight. A change of heading replaces the next desired location.
-  surveyFlight(g){
-    if(!this.survey){
-      const worker=new Generator()
-      this.survey={worker,init:worker.init(),last:null}
-    }
-    const job=this.survey,space=g.space
-    if(job.busy||job.failed||!needsPanorama(job.last,g.p))return
-    const ahead=add(g.p,g.velocity,Math.min(.29,144/Math.max(g.speed,1)))
-    const origin=panoramaOrigin(ahead)
-    if(job.last&&dist2(job.last,origin)===0)return
-    job.busy=true
-    const res=this.settings.quality?2048:1024
-    job.init.then(()=>job.worker.ask('survey',{origin,seed:g.seed,res,moved:movedPlanes(g)})).then(d=>{
-      if(this.survey!==job||g.space!==space||!g.flight&&!g.pilot){d.sheet?.close();return}
-      job.last=origin;this.view.setPanorama(d)
+  surveyFlight(g,ready){
+    this.survey??=new FlightSurvey(g,d=>{
+      this.view.setPanorama(d)
       this.photo?.change()
-    }).catch(e=>{
-      if(this.survey===job){
-        console.warn('Aerial detail unavailable',e.message)
-        job.failed=true
-      }
-    }).finally(()=>{job.busy=false})
+    })
+    this.survey.request(this.settings.quality,ready)
   }
   stream(){
     const g=this.game
@@ -318,6 +313,7 @@ class App{
     const ride=g.trainTrip
     const to=ride?ride.ticket:this.data?.selected
     if(!ride&&this.panelId!=='departures'||!to||canTravel(g,to))return
+    this.endSurvey()
     if(ride)leaveTrainTrip(g)
     else this.save()
     this.lock()
@@ -340,6 +336,7 @@ class App{
     if(!q)return
     this.seed=q.seed;this.point=[q.x,q.y]
     if(!g||g.seed!==q.seed){this.atlas.hide();this.show('new');return}
+    this.endSurvey()
     this.loading=true;this.playing=false;this.panelId='';this.atlas.hide();this.lock()
     $('hud').hidden=$('panel').hidden=true;loading(g.seed,.09,'Travelling to the selected location…')
     try{
@@ -450,6 +447,7 @@ class App{
     }catch{}
   }
   error(e){
+    if(this.loading)this.endSurvey()
     console.error(e)
     this.loading=false;$('loading').hidden=true;this.show('error',e.message||String(e))
   }
