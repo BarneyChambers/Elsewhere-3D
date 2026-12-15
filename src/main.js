@@ -41,7 +41,7 @@ import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from '.
 import {benchmarkCamera,takeCamera} from './benchmark-camera.js'
 import {partnerRig,speak} from './company.js'
 import {tile,tileKey,SIZE,TAU,clamp,dist,dist2,pad2,add,facing,heading,sub} from './geo.js'
-const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,sensitivity:1,hints:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
+const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,hints:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {Records,runId,saveKey,summary} from './saves.js'
 const optionKey='elsewhere-3d.options'

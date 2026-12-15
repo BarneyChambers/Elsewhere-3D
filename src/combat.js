@@ -1,3 +1,4 @@
+import {crawling} from './injury.js'
 import {add,sub,unit,dot,dist,dist2,facing,heading,turn,clamp} from './geo.js'
 
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
@@ -21,6 +22,7 @@ const floor=(g,z)=>z.floorY??g.space.height(z.p)
 // distances include the depth of the infected's animated upper body.
 const range=g=>g.outfit==='female-mechanic'?.878:g.outfit==='fisherman'?.937:.981
 function mark(g,z){
+  if(crawling(z))return {p:add(z.p,facing(z.yaw),.24),y:floor(g,z)+.38*z.scale}
   const y=floor(g,z)+(z.model%4===2?1.13:1.23)*z.scale
   return {p:add(z.p,unit(sub(g.p,z.p)),.079*z.scale),y:clamp(y,g.y+.96,g.y+1.474)}
 }

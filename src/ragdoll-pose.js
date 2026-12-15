@@ -31,12 +31,12 @@ function rigLayout(rig){
   return {joints,lookup}
 }
 export class RagdollAtlas{
-  constructor(texture,rigs,rows,blends){
+  constructor(texture,rigs,rows,blends,additional=0){
     this.texture=texture;this.rows=rows;this.blends=blends
     this.rigs=rigs.map(rigLayout)
-    this.start=rows*rigs.length
-    this.stride=texture.image.width*4
-    this.slots=Array.from({length:texture.image.height-this.start},()=>({}))
+    this.start=rows*rigs.length+additional
+    this.stride=this.rigs[0].joints.length*16
+    this.slots=Array.from({length:texture.image.data.length/this.stride-this.start},()=>({}))
     this.local=parts.map(()=>new V())
     this.turns=parts.map(()=>new Q())
     this.rot=new Q();this.mix=new Q()
@@ -44,10 +44,10 @@ export class RagdollAtlas{
     texture.onUpdate=()=>{this.uploaded=true}
   }
   // Only sampled at impact, from this instance's actual last rendered frame.
-  capture(z,idle=false){
+  capture(z,idle=false,fixedRow){
     const model=(z.model-1)%this.rigs.length,layout=this.rigs[model]
     const track=!idle&&this.blends.get(z)
-    const row=track?.last??model*this.rows
+    const row=fixedRow??track?.last??model*this.rows
     const data=this.texture.image.data
     const bones=layout.joints.map(({bind},i)=>{
       const matrix=frame.fromArray(data,row*this.stride+16*i)
@@ -73,6 +73,32 @@ export class RagdollAtlas{
     })
     return {points,bones,layout,hips:basis(points,3,7,new Q()).invert(),chest:basis(points,11,15,new Q()).invert()}
   }
+  // Keep a detached part in its exact last pose, including the subframe
+  // and cross-fade. Copy the palette once before a live row can be reused.
+  freeze(z,dest){
+    const track=this.blends.get(z),model=(z.model-1)%this.rigs.length
+    const row=track?.live>=0?track.live:track?.last??model*this.rows
+    const {stride}=this,data=this.texture.image.data
+    const sample=dest||new Float32Array(stride)
+    sample.set(data.subarray(row*stride,(row+1)*stride))
+    if(track&&!(track.live>=0)){
+      for(let i=0;i<stride;i++){
+        if(track.fraction)sample[i]+=(data[(row+1)*stride+i]-sample[i])*track.fraction
+        if(track.blend)sample[i]+=(data[track.from*stride+i]-sample[i])*track.blend
+      }
+    }
+    return sample
+  }
+  writeFrozen(frame){
+    if(this.count>=this.slots.length)return -1
+    const slot=this.slots[this.count],row=this.start+this.count++
+    if(slot.body!==frame){
+      slot.body=frame
+      this.texture.image.data.set(frame,row*this.stride)
+      if(this.uploaded)this.texture.addUpdateRange(row*this.stride,this.stride)
+    }
+    return row
+  }
   // Convert joint motion back to skin matrices relative to the actor's
   // floating origin. Transport twist down each limb from the parent bone.
   write(z){
@@ -80,11 +106,18 @@ export class RagdollAtlas{
     const body=z.ragdoll,slot=this.slots[this.count],row=this.start+this.count++
     if(slot.body===body&&slot.revision===body.rev)return row
     const source=body.source??=this.capture(z,true)
-    const {points:p,bones,layout}=source
-    const {local,turns,rot,mix,texture,stride}=this
+    const {local,texture,stride}=this
     for(let i=0;i<local.length;i++){
       local[i].subVectors(body.joints[i],body.origin).applyQuaternion(body.inverse).multiplyScalar(1/body.scale)
     }
+    this.storePose(source,local,row)
+    slot.body=body;slot.revision=body.rev
+    if(this.uploaded)texture.addUpdateRange(row*stride,stride)
+    return row
+  }
+  storePose(source,local,row){
+    const {points:p,bones,layout}=source
+    const {turns,rot,mix,texture,stride}=this
     basis(local,3,7,turns[0]).multiply(source.hips)
     basis(local,11,15,turns[1]).multiply(source.chest)
     swing(p,1,2,local,turns[1],turns[2])
@@ -105,9 +138,6 @@ export class RagdollAtlas{
       v.sub(axis.copy(joint.bind).applyQuaternion(rot))
       frame.makeRotationFromQuaternion(rot).setPosition(v).toArray(texture.image.data,start+i*16)
     }
-    slot.body=body;slot.revision=body.rev
-    if(this.uploaded)texture.addUpdateRange(start,stride)
-    return row
   }
   flush(){
     if(this.texture.updateRanges.length)this.texture.needsUpdate=true

@@ -1,3 +1,4 @@
+import {impaired} from './injury.js'
 import {add,dist2,dot,sub,unit,hash} from './geo.js'
 import {PURSUIT_SPEED} from './pace.js'
 import {clearance,mantleSpan,planVault,travelFrame} from './traversal.js'
@@ -29,7 +30,7 @@ export class Climbers{
     g.sound(id,z.p,volume,z.floorY)
   }
   try(g,z,direction,aim){
-    if(this.probes>=5||g.time<z.tryAt||z.stagger>0||z.attack>0||z.flight||z.descent)return false
+    if(impaired(z)||this.probes>=5||g.time<z.tryAt||z.stagger>0||z.attack>0||z.flight||z.descent)return false
     this.probes++
     z.tryAt=g.time+.154+(hash(z.id)%11)*.013
     const y=z.floorY??g.space.ground(z.p)

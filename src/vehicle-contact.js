@@ -113,13 +113,16 @@ export class VehicleHull{
 export class VehicleContacts{
   scatter(g,z,wave,speed,side){
     const floor=z.floorY??g.space.height(z.p)
-    // The vehicle solver follows terrain. Interior storeys have separate
-    // floor constraints, so keep their existing animated falls.
-    if(z.ragdoll||z.vault||z.support||z.flight||z.descent||Math.abs(g.space.height(z.p)-floor)>.31)return false
+    if(z.ragdoll)return false
+    const deck=z.support||z.vault?.support
+    const indoor=!deck&&!!g.space.room(z.p,floor)?.stairs
     const body=new Ragdoll(z,floor,this.palette?.capture(z),null,{wave,speed,side})
+    body.indoor=indoor
+    if(deck)body.carId=deck
+    delete z.flight
     Object.defineProperty(z,'ragdoll',{value:body,writable:true,configurable:true})
     z.speed=z.stagger=z.stuck=0;z.wait=.79;z.reaction=null
-    delete z.floorY
+    if(!indoor)delete z.floorY
     return true
   }
   begin(g,dt){
@@ -191,7 +194,7 @@ export class VehicleContacts{
     body.elapsed+=dt
     if(!nearby&&this.stride>1&&(horde.tick+body.seed)%this.stride)return true
     let support=nearby?car:null
-    const parked=g.vehicles[body.carId]||g.wreckage?.[body.carId]||g.caravans?.[body.carId]
+    const parked=g.vehicles[body.carId]||g.wreckage?.[body.carId]||g.caravans?.[body.carId]||g.space.decks.get(body.carId)?.v
     if(!support&&parked&&dist2(parked.p,z.p)<4.68**2)support=new VehicleHull(parked,null,dt)
     body.step(g,z,support,Math.min(body.elapsed,.097),this.stride>1&&!nearby)
     body.elapsed=0

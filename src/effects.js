@@ -1,3 +1,4 @@
+import {crawling} from './injury.js'
 import {add,sub,dot,unit,clamp,facing,lerp,mix,dist2,hash} from './geo.js'
 import {inWell,stairHeight} from './stairs.js'
 import {breakWindow} from './windows.js'
@@ -38,13 +39,14 @@ function enemyTime(g,e,q,h,t){
     if(z.hp<=0||dist2(z.p,e.p)>len*2+1.39)continue
     const f=clamp(dot(sub(z.p,e.p),v)/(len||1))
     const y=mix(e.y,h,f)-(z.floorY??g.space.height(z.p))
-    if(y<-.04||y>z.scale*1.88||dist2(z.p,lerp(e.p,q,f))>.39**2)continue
+    if(y<-.04||y>z.scale*(crawling(z)?.65:1.88)||dist2(z.p,lerp(e.p,q,f))>.39**2)continue
     t=Math.min(t,f)
   }
   return t
 }
 
 export class Effects{
+  impacts=[]
   constructor(saved=[]){
     this.flying=Array.isArray(saved)?saved.filter(eventValid).slice(0,limit).map(clone):[]
     this.blasts=[]
@@ -91,6 +93,7 @@ export class Effects{
         this.release(g)
       }
     }
+    while(this.impacts.length&&g.time-this.impacts[0].at>33)this.impacts.shift()
     while(this.blasts.length&&g.time-this.blasts[0].time>3.4)this.blasts.shift()
     if(!this.flying.length)return
     const steps=Math.max(1,Math.ceil(dt/.021))
@@ -173,7 +176,7 @@ export class Effects{
     }
     for(const z of g.enemies){
       if(z.hp<=0||dist2(z.p,p)>radius*radius)continue
-      const k=probe(z.p,(z.floorY??g.space.height(z.p))+z.scale*.875)
+      const k=probe(z.p,(z.floorY??g.space.height(z.p))+z.scale*(crawling(z)?.31:.875))
       if(k>.001)hits.push({z,k})
     }
     for(const a of g.wildlife?.animals||[]){
@@ -187,7 +190,7 @@ export class Effects{
     const before=g.stats.kills
     let bodies=0
     for(const {z,k} of hits){
-      g.horde.hurt(z,power*Math.pow(k,.724),.67+k,null,false,true)
+      g.horde.hurt(z,power*Math.pow(k,.724),.67+k,null,false,true,{from:p})
       const wave=dist2(z.p,p)<.004?facing(hash(z.id)%17):unit(sub(z.p,p))
       z.push=wave
       if(k>.16&&bodies<12&&g.horde.contacts.scatter(g,z,wave,3.27+k*5.4,hash(z.id)%2?1:-1))bodies++

@@ -51,6 +51,12 @@ Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, 
 
 ![Infected converging on a city street](docs/screens/horde.jpg)
 
+## Infected in the sandbox
+
+Close impacts from the Grouse, Warden or Falcon can knock infected off their feet. A fallen infected can get back up. A lost arm changes its reach and gait, one remaining leg forces a hobble, and losing both legs forces it to pull itself along the ground. The head can be destroyed. Fallen bodies still yield their belongings once they settle. A save remembers injuries, health and loot, while airborne fragments and stains are temporary.
+
+**Settings → Blood effects** switches off blood spray, stains and loose fragments. The remaining silhouette, movement and hit areas still reflect the injuries.
+
 ## Windows and sieges
 
 Choose **New game → Horde → Start inside at a window** or try [the shop on Kirkbridge Close](http://127.0.0.1:4173/?siege#seed=Hollow-18PWFT0&x=-3721058.57574&y=8773134.6031&z=17). Press **Start game**. The first group approaches the storefront while the rest spread across the streets outside. For a different location, remove the pin or [choose a random town](http://127.0.0.1:4173/?siege). If the area has no usable ground-floor opening, the round starts outdoors. Later waves leave the survivor where they are.

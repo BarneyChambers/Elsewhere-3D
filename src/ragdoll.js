@@ -1,4 +1,6 @@
 import {Vector3 as V,Quaternion} from 'three'
+import {disabled,crawling} from './injury.js'
+import {lowPosture} from './injured-motion.js'
 import {clamp,hash} from './geo.js'
 
 // A compact position-based dynamics skeleton in world metres. All four
@@ -29,8 +31,10 @@ export function neutral(model){
 }
 
 function connect(body){
+  body.activeJoints=disabled.reduce((count,bit)=>count+(!(bit&body.missing)?1:0),0)
   const links=[]
   const edge=(a,b,k=1,min=0,max=0)=>{
+    if((disabled[a]|disabled[b])&body.missing)return
     const d=body.joints[a].distanceTo(body.joints[b])
     links.push({a,b,k:k/(mass[a]+mass[b]),min:min||d,max:max||d})
   }
@@ -57,12 +61,13 @@ function connect(body){
   clearance(4,8,.154);clearance(5,9,.119);clearance(13,17,.095)
   return links
 }
-function constrain(points,links){
+function constrain(points,links,mask){
   // Restrict knee flexion in the moving pelvis frame. A pure chain of
   // distance links permits a knee to fold through the back of the leg.
   across.subVectors(points[3],points[7]).normalize()
   front.subVectors(points[1],points[0]).cross(across).normalize().negate()
   for(const i of [3,7]){
+    if(disabled[i+1]&mask)continue
     const hip=points[i],knee=points[i+1],ankle=points[i+2]
     const back=point.subVectors(knee,hip).dot(front)
     if(back<-.214)knee.addScaledVector(front,(-.214-back)*.52)
@@ -111,6 +116,7 @@ export class Ragdoll{
     // Outerwear extends farther forward and backward than the leg joints.
     // Give the moving shell clearance without floating above the pavement.
     this.shell=this.radii.map((r,i)=>r+(i===0||i===1||i===3||i===7?.052:.013))
+    this.missing=z.missing||0
     this.links=connect(this)
     this.seed=hash(z.id)>>>0
     this.ground=new Float64Array(parts.length)
@@ -161,7 +167,7 @@ export class Ragdoll{
   }
   wake(car){
     if(!car.speed)return false
-    if(!this.joints.some((p,i)=>car.project(p,this.radii[i],1,false)))return false
+    if(!this.joints.some((p,i)=>!(disabled[i]&this.missing)&&car.project(p,this.radii[i],1,false)))return false
     this.sleeping=false;this.quiet=0;this.age=0
     return true
   }
@@ -178,9 +184,14 @@ export class Ragdoll{
   }
   floor(space,p){
     this.sample[0]=p.x;this.sample[1]=p.z
-    return space.get(this.sample)?space.height(this.sample):this.origin.y
+    if(!space.get(this.sample))return this.origin.y
+    return this.indoor?space.ground(this.sample,this.origin.y):space.height(this.sample)
   }
   step(g,z,car,dt,reduced){
+    if((z.missing||0)!==this.missing){
+      this.missing=z.missing||0
+      this.links=connect(this)
+    }
     this.environment(g,z,car)
     const steps=Math.min(6,Math.ceil(dt/(reduced?.034:1/82)))
     const h=dt/steps
@@ -194,7 +205,8 @@ export class Ragdoll{
     const hips=this.joints[0]
     z.p[0]=hips.x;z.p[1]=hips.z
     this.origin.set(hips.x,this.floor(g.space,hips),hips.z)
-    const blocked=contact&&(car.speed>.13||hips.y-this.origin.y>.483)
+    if(this.indoor)z.floorY=this.origin.y
+    const blocked=contact&&(car.speed>.13||z.hp>0&&hips.y-this.origin.y>.483)
     this.quiet=resting&&!blocked?this.quiet+dt:0
     if(z.hp<=0){
       this.gettingUp=null
@@ -208,9 +220,10 @@ export class Ragdoll{
       // Ease out to a clear foothold, never stand up inside the door panel.
       const foot=g.space.move(z.p,[0,0],this.origin.y,.372,1.58)
       if(g.space.solid(foot,this.origin.y,.313,1.58)||g.space.water(foot)||
-        Math.abs(g.space.height(foot)-this.origin.y)>.319)return
-      const base=new V(foot[0],g.space.height(foot),foot[1])
-      const pose=g.horde.contacts.palette?.capture(z,true).points||neutral(z.model)
+        Math.abs(g.space.ground(foot,this.origin.y)-this.origin.y)>.319)return
+      const base=new V(foot[0],g.space.ground(foot,this.origin.y),foot[1])
+      let pose=g.horde.contacts.palette?.capture(z,true).points||neutral(z.model)
+      if(crawling(z))pose=lowPosture(pose,0,.28)
       const target=pose.map(p=>p.clone().multiplyScalar(z.scale).applyQuaternion(this.rotation).add(base))
       const forward=new V(0,0,1).applyQuaternion(this.rotation)
       this.gettingUp={at:this.age,target,forward,start:this.joints.map(p=>p.clone())}
@@ -222,6 +235,13 @@ export class Ragdoll{
     let predicted=0
     for(let i=0;i<joints.length;i++){
       const p=joints[i],v=velocity[i]
+      if(disabled[i]&this.missing){
+        // Detached chains have no mass, friction or collision response.
+        // Leave the hip and shoulder anchors for skinning the remaining torso.
+        const root=i===2?1:i<7?3:i<11?7:i<15?11:15
+        p.copy(joints[root]);v.set(0,0,0)
+        continue
+      }
       previous[i].copy(p)
       v.y-=9.81*dt
       if(gettingUp)v.multiplyScalar(Math.exp(-dt*19.2))
@@ -246,8 +266,9 @@ export class Ragdoll{
     }
     let contact=false
     for(let k=0;k<iterations;k++){
-      constrain(joints,this.links)
+      constrain(joints,this.links,this.missing)
       for(let i=0;i<joints.length;i++){
+        if(disabled[i]&this.missing)continue
         const p=joints[i]
         if(k===iterations-1)ground[i]=this.floor(space,p)+radii[i]
         p.y=Math.max(ground[i],p.y)
@@ -258,9 +279,10 @@ export class Ragdoll{
     if(contact&&this.gettingUp&&car.speed>.346)this.gettingUp=null
     let energy=0,feet=0,kinetic=0
     for(let i=0;i<joints.length;i++){
+      if(disabled[i]&this.missing)continue
       const p=joints[i],v=velocity[i],before=v.y
       v.subVectors(p,previous[i]).multiplyScalar(1/dt)
-      if(p.y-ground[i]<.004){
+      if(p.y-ground[i]<.004||contact&&car.speed<=.13&&car.project(p,this.shell[i]+.006,fraction,false)){
         const friction=Math.exp(-dt*14.3)
         v.x*=friction;v.z*=friction
         v.y=before< -2.34?-before*.138:Math.max(0,v.y)
@@ -286,6 +308,8 @@ export class Ragdoll{
         energy*=ratio
       }
     }
-    return {resting:feet>=5&&energy/joints.length<.117,contact}
+    // A torso with no legs cannot put five points of contact on the floor.
+    // Only count joints that still carry weight.
+    return {resting:feet>=Math.ceil(this.activeJoints/4)&&energy/this.activeJoints<.117,contact}
   }
 }

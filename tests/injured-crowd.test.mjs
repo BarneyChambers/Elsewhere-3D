@@ -1,0 +1,94 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {infected,MAX_INFECTED} from '../src/horde.js'
+import {readFileSync} from 'node:fs'
+import {gzipSync} from 'node:zlib'
+import {Scene,Vector3,Vector4,ShaderMaterial} from 'three'
+import {Crowd,library,rows} from '../src/crowd.js'
+import {injuredRows,injuryRow} from '../src/injured-motion.js'
+import {fragmentLimit} from '../src/wound-view.js'
+import {world} from './fixture.mjs'
+import {head,limbs,trunk} from '../src/injury.js'
+import {seamLayout} from '../src/skin-seams.js'
+
+async function renderCrowd(){
+  const view={quality:2,origin:[0,0],cam:{position:new Vector3(0,1.34,0)},scene:new Scene(),
+    material:uniforms=>new ShaderMaterial({uniforms}),settings:{blood:true},
+    uniforms:{poses:{},soles:{value:Array.from({length:10},()=>new Vector4())}}}
+  const crowd=new Crowd()
+  const names=['self','createImageBitmap','GAME_FILES']
+  const before=names.map(k=>globalThis[k])
+  try{
+    globalThis.self=globalThis
+    globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
+    globalThis.GAME_FILES={rigs:Object.fromEntries(library.map(name=>[
+      name,gzipSync(readFileSync('assets/characters/'+name+'.glb'),{level:1}).toString('base64')]))}
+    await crowd.init(view)
+  }finally{
+    names.forEach((name,i)=>{if(before[i]===undefined)delete globalThis[name];else globalThis[name]=before[i]})
+  }
+  return {view,crowd,live:crowd.live}
+}
+
+test('four complete rigs pack idle, injury, flight and detached rows on minimum WebGL2 hardware',async()=>{
+  const {view,crowd,live}=await renderCrowd()
+  const {data,width,height}=live.texture.image
+  assert(width<=2048&&height<=2048)
+  assert.equal(live.start,(rows+injuredRows)*library.length)
+  assert(live.slots.length>=MAX_INFECTED+fragmentLimit)
+  assert(data.every(Number.isFinite))
+  assert.equal(crowd.bands.length,12)
+  for(const b of crowd.bands){
+    const {rigJoints}=b.geometry.attributes
+    const pieces=new Set()
+    for(let i=0;i<rigJoints.count;i++)pieces.add(rigJoints.getW(i))
+    assert.deepEqual(pieces,new Set([...limbs,head,trunk]))
+    for(const seam of Object.values(seamLayout(b.geometry)))assert(seam.list.length>=12)
+  }
+  for(let model=0;model<4;model++){
+    const pose=(name,n=5)=>live.capture({model:model+1},false,injuryRow(rows*4,model,name)+n).points
+    assert(pose('crawl')[2].y<.59)
+    assert(pose('expire',24)[2].y<.23)
+    assert(pose('hopL')[0].x>.05&&pose('hopR')[0].x<-.05)
+    assert(pose('crawl',0)[13].distanceTo(pose('crawl',12)[13])>.18)
+    assert(pose('snap',12)[2].y>pose('rest',12)[2].y)
+  }
+
+  const g=world()
+  const actors=g.enemies=Array.from({length:MAX_INFECTED},(_,i)=>({
+    ...infected('mob'+i,[i%15-7,-5-Math.floor(i/15)*2],11,true),model:i%8+1
+  }))
+  live.texture.onUpdate()
+  crowd.sync(view,g)
+  for(const [i,z] of actors.entries()){
+    const part=limbs[i%4]
+    const shot={id:'warden',part,contact:{p:z.p,y:1}}
+    g.horde.hurt(z,148,1,null,false,false,shot)
+    // Put even the distant actors in flight to stress the last atlas row.
+    if(!z.ragdoll)assert(g.horde.contacts.scatter(g,z,[0,-1],3,1))
+  }
+  g.time+=.18
+  crowd.sync(view,g)
+  const {seams,pieces}=crowd.wounds
+  const expected=MAX_INFECTED+fragmentLimit
+  assert.equal(crowd.bands.reduce((n,m)=>n+m.count,0),expected)
+  assert.equal(live.lastCount,expected)
+  assert(seams.mesh.visible&&pieces.visible&&seams.mesh.geometry.drawRange.count>96)
+  assert(seams.vertices.array.every(Number.isFinite))
+  assert(data.every(Number.isFinite))
+  assert(live.texture.updateRanges.every(r=>r.start+r.count<=data.length))
+  for(const b of crowd.bands){
+    assert(b.instanceMatrix.array.every(Number.isFinite))
+    for(let i=0;i<b.count;i++){
+      const mask=Math.floor(-b.instanceMatrix.array[16*i+11])-1
+      assert(limbs.includes(mask)||limbs.includes(63^mask))
+    }
+  }
+  view.settings.blood=false
+  crowd.sync(view,g)
+  assert.equal(crowd.bands.reduce((n,m)=>n+m.count,0),MAX_INFECTED)
+  assert.equal(crowd.bloodOn.value,0)
+  assert.equal(seams.mesh.material.uniforms.bleed.value,0)
+  assert(!pieces.visible&&!crowd.wounds.marks.visible)
+  assert(actors.every(z=>z.missing&&z.hp>0))
+})

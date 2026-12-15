@@ -4,7 +4,12 @@ import {wallContact} from './windows.js'
 import {reach} from './grip.js'
 import {RagdollAtlas} from './ragdoll-pose.js'
 import {MAX_INFECTED} from './horde.js'
+import {region} from './injury.js'
+import {bakeInjuries,injuryClip,injuryRow,injuredRows,sampleCount} from './injured-motion.js'
+import {WoundView,fragmentLimit} from './wound-view.js'
 import {TAU,clamp,dist2,facing,hash} from './geo.js'
+
+const capacity=MAX_INFECTED+fragmentLimit
 
 const FRAMES=36
 const clips=['Zombie_Idle_Loop','Zombie_Walk_Fwd_Loop','Jog_Fwd_Loop','Sprint_Loop','Zombie_Scratch','Hit_Chest','Death01']
@@ -181,10 +186,11 @@ export function bake(rig,model,data){
 }
 // Two strongest weights are sufficient on ensemble models. Renormalise
 // after selection to avoid shrinking limbs at the elbow and knee.
-function group(source,view,map,lod,head,face){
+function group(source,view,map,lod,head,face,bloodOn){
   const geo=source.geometry,attributes=geo.attributes
   const j=attributes.skinIndex,w=attributes.skinWeight
-  const weights=new Float32Array(j.count*3)
+  const weights=new Float32Array(j.count*4)
+  const sectors=source.skeleton.bones.map(b=>region(b.name))
   for(let i=0;i<j.count;i++){
     let a=0,b=1
     if(w.getComponent(i,a)<w.getComponent(i,b)){a=1;b=0}
@@ -193,23 +199,24 @@ function group(source,view,map,lod,head,face){
       else if(w.getComponent(i,k)>w.getComponent(i,b))b=k
     }
     const x=w.getComponent(i,a),y=w.getComponent(i,b)
-    weights[3*i]=j.getComponent(i,a);weights[3*i+1]=j.getComponent(i,b)
-    weights[3*i+2]=y/(x+y||1)
+    weights[4*i]=j.getComponent(i,a);weights[4*i+1]=j.getComponent(i,b)
+    weights[4*i+2]=y/(x+y||1)
+    weights[4*i+3]=sectors[weights[4*i]]
   }
-  const transitions=new THREE.InstancedBufferAttribute(new Float32Array(MAX_INFECTED*2),2)
+  const transitions=new THREE.InstancedBufferAttribute(new Float32Array(capacity*2),2)
   transitions.setUsage(THREE.DynamicDrawUsage)
   geo.setAttribute('crossPose',transitions)
   for(const name of ['facade','opening']){
-    const buffer=new THREE.InstancedBufferAttribute(new Float32Array(MAX_INFECTED*4),4)
+    const buffer=new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4)
     geo.setAttribute(name,buffer.setUsage(THREE.DynamicDrawUsage))
   }
-  geo.setAttribute('rigJoints',new THREE.BufferAttribute(weights,3))
+  geo.setAttribute('rigJoints',new THREE.BufferAttribute(weights,4))
   geo.deleteAttribute('skinIndex');geo.deleteAttribute('skinWeight')
   if(attributes.color){geo.setAttribute('dyed',attributes.color);geo.deleteAttribute('color')}
-  const mat=view.material({sickCloth:{value:map},headBase:{value:head},anatomy:{value:face}})
+  const mat=view.material({sickCloth:{value:map},headBase:{value:head},anatomy:{value:face},bloodOn})
   mat.defines.INFECTED=1
   if(lod>0)mat.defines.DISTANT=1
-  const mesh=new THREE.InstancedMesh(geo,mat,MAX_INFECTED)
+  const mesh=new THREE.InstancedMesh(geo,mat,capacity)
   mesh.frustumCulled=false;mesh.count=0
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   if(lod<2)mesh.layers.enable(1)
@@ -224,15 +231,16 @@ export class Crowd{
     if(this.bands)return
     const rigs=await Promise.all(library.map(loadRig))
     const joints=rigs[0].mesh.skeleton.bones.length
-    // At the WebGL 2 minimum this leaves 16 live rows after the 2,032
-    // baked ones. Higher limits can fit every one of the 250 actors.
-    const height=Math.min(view.gl.capabilities.maxTextureSize,rows*rigs.length+MAX_INFECTED)
-    const data=new Float32Array(joints*16*height)
+    // Store two poses side by side to keep every live body and the
+    // additional gaits below WebGL 2's minimum 2048px texture limit.
+    const height=Math.ceil(((rows+injuredRows)*rigs.length+capacity)/2)
+    const data=new Float32Array(joints*32*height)
+    this.bloodOn={value:1}
     for(const [i,rig] of rigs.entries()){
       if(rig.mesh.skeleton.bones.length!==joints)throw Error('Mismatched crowd bones')
       bake(rig,i,data)
     }
-    const poses=new THREE.DataTexture(data,joints*4,height,THREE.RGBAFormat,THREE.FloatType)
+    const poses=new THREE.DataTexture(data,joints*8,height,THREE.RGBAFormat,THREE.FloatType)
     poses.needsUpdate=true
     view.uniforms.poses.value=poses
     this.bands=rigs.flatMap((rig,index)=>{
@@ -240,16 +248,20 @@ export class Crowd{
       const inverse=sk.boneInverses[sk.bones.findIndex(b=>b.name==='Head')]
       const head=new THREE.Vector3().setFromMatrixPosition(inverse.clone().invert())
       const face=new THREE.Vector4(...features[index])
-      return rig.meshes.map((m,i)=>group(m,view,rig.mesh.material.map,i,head,face))
+      return rig.meshes.map((m,i)=>group(m,view,rig.mesh.material.map,i,head,face,this.bloodOn))
     })
     this.tint=[new THREE.Color(.94,.89,.81),new THREE.Color(.88,.82,.86),new THREE.Color(.81,.82,.8),new THREE.Color(.88,.89,.8),
       new THREE.Color(.59,.79,.77),new THREE.Color(.53,.58,.63),new THREE.Color(.81,.61,.53),new THREE.Color(.92,.66,.48)]
     this.m=new THREE.Matrix4();this.lean=new THREE.Matrix4();this.visible=[];this.blends=new WeakMap()
-    this.live=new RagdollAtlas(poses,rigs,rows,this.blends)
+    this.live=new RagdollAtlas(poses,rigs,rows,this.blends,injuredRows*rigs.length)
+    bakeInjuries(this.live,rows*rigs.length,FRAMES+1)
+    this.wounds=new WoundView(view)
   }
   sync(view,g){
     const q=view.quality,origin=view.origin
     g.horde.contacts.palette=this.live
+    this.bloodOn.value=view.settings.blood===false?0:1
+    this.wounds.begin()
     for(const m of this.bands)m.count=0
     const near=[8,12,18][q]**2,mid=[21,35,50][q]**2,limit=[74,94,118][q]**2
     const ahead=facing(g.camYaw),buffer=this.visible
@@ -286,25 +298,28 @@ export class Crowd{
       const hold=age<=0&&track
       if(hold){clip=track.clip;f=track.f}
       else if(reaction&&(z.hp>0||age<.127)){clip=5;f=clamp(age/reaction.length)}
-      const samples=duration(clip)
-      const frame=clamp((clip<4?f%1:f)*samples,0,samples-.0001)
+      const altered=injuryClip(z,clip,g.time)
+      const samples=altered?sampleCount:duration(clip)
+      const frame=clamp((altered?altered[1]:clip<4?f%1:f)*samples,0,samples-.0001)
       if(!track){
         const seed=hash(z.id)
         track={style:seed%3,seed:(seed>>>8)/16777216,clip,from:0,since:-1}
         this.blends.set(z,track)
       }
       const slot=track.style&&clip>=1&&clip<=3?7+3*(track.style-1)+clip-1:clip
-      const row=model*rows+slotStart(slot)+Math.floor(frame)
-      if(track.clip!==clip||track.last!==undefined&&reaction&&!hold&&track.reaction!==reaction){
+      const start=altered?injuryRow(rows*library.length,model,altered[0]):model*rows+slotStart(slot)
+      const row=start+Math.floor(frame)
+      if(track.last!==undefined&&(track.clip!==clip||track.altered!==altered?.[0]||reaction&&!hold&&track.reaction!==reaction)){
         track.clip=clip;track.from=track.last
         track.since=g.time;track.duration=clip===5?.047:clip>=4?.104:.159
       }
       if(!hold)track.reaction=reaction
-      track.last=row;track.f=f
+      track.last=row;track.f=f;track.altered=altered?.[0]
       const transition=lod===0&&track.since>=0?clamp(1-(g.time-track.since)/track.duration):0
       track.blend=transition*transition*(3-2*transition)
       track.fraction=lod===0?frame%1:0
       const live=z.ragdoll?this.live.write(z):-1
+      track.live=live
       if(live>=0){
         const recovery=z.ragdoll.gettingUp
         const rise=recovery?clamp((z.ragdoll.age-recovery.at-.719)/.263):0
@@ -322,14 +337,17 @@ export class Crowd{
         m.multiply(this.lean.makeRotationZ(.043*Math.sin(f*TAU)))
       }
       // Two otherwise unused homogeneous matrix elements carry the pose.
-      a[3]=live>=0?live:row;a[7]=live>=0?0:track.fraction;a[11]=track.seed
+      a[3]=live>=0?live:row;a[7]=live>=0?0:track.fraction
+      a[11]=-(1+(z.missing||0)+track.seed*.99999)
       a[12]=z.p[0]-origin[0];a[13]=y;a[14]=z.p[1]-origin[1]
       const {facade,opening}=b.geometry.attributes
       wallContact(g,z,y,facade,opening,i)
+      if(z.missing&&lod<2)this.wounds.caps(this.live,z,m,b.geometry)
       b.setMatrixAt(i,m)
       b.setColorAt(i,this.tint[z.model-1])
       if(d<144&&hits<10)view.uniforms.soles.value[hits++].set(a[12],y,a[14],1)
     }
+    this.wounds.sync(view,g,this)
     this.live.flush()
     for(const b of this.bands){
       b.visible=b.count>0

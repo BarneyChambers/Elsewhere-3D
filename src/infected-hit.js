@@ -1,0 +1,124 @@
+import {add,clamp,dist2,dot,facing,hash,random,sub,unit} from './geo.js'
+import {capsuleDepth,pointOnRay} from './actor-ray.js'
+import {neutral} from './ragdoll.js'
+import {arms,legs,head,trunk,crawling,limbs,firstJoint} from './injury.js'
+import {lowPosture} from './injured-motion.js'
+
+// The renderer holds the interpolated palette, while the solver owns any
+// actor in flight. Both supply the same ordered list of 19 contact points.
+function relativePoints(z,aim,y,palette){
+  if(z.ragdoll)return z.ragdoll.joints.map(p=>[p.x-aim.p[0],p.y-aim.y,p.z-aim.p[1]])
+  const [fx,fz]=facing(z.yaw),s=z.scale
+  let pts=palette?.capture(z).points
+  if(!pts){
+    pts=neutral(z.model)
+    if(crawling(z))pts=lowPosture(pts,z.phase)
+  }
+  const x=z.p[0]-aim.p[0],h=y-aim.y,v=z.p[1]-aim.p[1]
+  return pts.map(p=>[x+(fz*p.x+fx*p.z)*s,h+p.y*s,v+(fz*p.z-fx*p.x)*s])
+}
+
+export function regionHit(z,aim,y,palette){
+  const pts=relativePoints(z,aim,y,palette)
+  let part=0,d=Infinity,near=0,soft=Infinity
+  const check=(bit,i,j,r)=>{
+    const t=capsuleDepth(aim.axis,pts[i],pts[j],r*z.scale)
+    if(t<d){d=t;part=bit}
+    else if(!part&&!z.missing&&!z.ragdoll){
+      // Continue a near miss against the relevant piece of the silhouette
+      // before falling back to distant aim assist. Never bridge a lost limb.
+      const extra=capsuleDepth(aim.axis,pts[i],pts[j],(r+.059)*z.scale)
+      if(extra<soft){soft=extra;near=bit}
+    }
+  }
+  check(trunk,0,1,.197)
+  check(trunk,3,7,.139)
+  check(trunk,11,15,.121)
+  if(!(z.missing&head))check(head,2,2,z.model%4===3?.178:.156)
+  for(const bit of limbs){
+    if(z.missing&bit)continue
+    const arm=bit&arms,i=firstJoint[bit]
+    check(bit,i,i+1,arm?.103:.126)
+    check(bit,i+1,i+2,arm?.083:.095)
+    check(bit,i+2,i+3,arm?.071:.088)
+  }
+  return part?{d,part}:{d:soft,part:near,assist:true}
+}
+export function infectedInView(g,aim,self,style,depth,canReach,hits){
+  const [ax,ay,az]=aim.axis,wide=style.limit>1
+  for(const z of g.enemies){
+    if(z.hp<=0||dist2(z.p,aim.p)>(depth+1.9)**2)continue
+    const [x,v]=sub(z.p,aim.p)
+    const y=z.ragdoll?.origin.y??z.floorY??g.space.height(z.p)
+    const h=y+1.12*z.scale-aim.y,mid=x*ax+v*az+h*ay,side=Math.abs(x*az-v*ax)
+    if(mid< -1.6||mid>depth+2||side>(wide?2.42:1.68))continue
+    if(side<1.68){
+      const {d,part,assist}=regionHit(z,aim,y,g.horde.contacts.palette)
+      if(d>=.08&&d<=depth){
+        const contact=pointOnRay(aim,d)
+        if(canReach(self,contact)&&canReach(aim,contact))hits.push({z,contact,d,part,score:d*.031+(assist?1.51:0)})
+        continue
+      }
+    }
+    // Keep the original forgiving centre aim for a miss on a whole figure.
+    // A gap where a limb used to be, or air over a crawler, must stay clear.
+    if(z.missing||z.ragdoll||!wide&&mid<12||mid<.12||mid>depth+.34)continue
+    const radius=.49+Math.min(wide?1.92:.66,mid*(wide?.115:g.focus?.018:.033))
+    const error=(side*side+Math.max(0,Math.abs(h-mid*ay)-.58)**2)/radius**2
+    if(error>1)continue
+    const contact={p:z.p.slice(),y:aim.y+h+clamp(mid*ay-h,-.52,.47)}
+    if(canReach(self,contact)&&canReach(aim,contact))hits.push({z,contact,d:mid,part:trunk,score:2+error+mid*.031})
+  }
+}
+function chooseLoss(z,shot,distance,blast,damage){
+  if(blast){
+    if(damage<Math.max(z.hp,86))return 0
+    const r=random(hash(z.id,Math.round(damage)))
+    const order=[...limbs,head].filter(bit=>!(bit&z.missing))
+    if(!order.length||r()<.14)return 0
+    const a=r.pick(order)
+    if(damage<137||order.length===1)return a
+    return a|r.pick(order.filter(v=>v!==a))
+  }
+  if(!shot||shot.part===trunk)return 0
+  const strong=shot.id==='warden'||shot.id==='grouse'&&distance<15||shot.id==='falcon'&&distance<6
+  return strong?shot.part&~z.missing:0
+}
+export function applyInjury(g,z,damage,shot,blast){
+  const distance=Math.sqrt(dist2(g.p,z.p))
+  const lost=chooseLoss(z,shot,distance,blast,damage)
+  if(lost)z.missing=(z.missing||0)|lost
+  // Strong hits to individual extremities change how this actor pursues
+  // the player. A healthy actor can survive the loss of all four.
+  const power=lost&head?Math.max(damage,z.hp):!blast&&lost?lost&legs?14:11:damage
+  const knock=!blast&&shot&&(shot.id==='grouse'&&distance<11||shot.id==='warden'&&distance<9||
+    shot.id==='falcon'&&distance<4.75||lost&legs)
+  return {power,lost,knock}
+}
+export function rememberImpact(g,z,hit,shot,from,blast,melee){
+  const list=g.effects.impacts
+  const yaw=facing(z.yaw),aim=unit(sub(z.p,from))
+  const down=z.hp<=0,d=z.ragdoll
+  const y=d?.origin.y??z.floorY??g.space.height(z.p)
+  const event={
+    id:z.id,at:g.time,p:shot?.contact?.p.slice()||add(z.p,yaw,.09),
+    y:shot?.contact?.y??y+(crawling(z)?.37:1.1)*z.scale,
+    base:y,dir:aim,loss:hit.lost,down,model:z.model,scale:z.scale,
+    seed:hash(z.id,Math.round(g.time*1000)),power:blast?1.3:hit.knock?1:melee?.48:.65
+  }
+  if(hit.lost&15){
+    const frame=g.horde.contacts.palette?.freeze?.(z)
+    if(frame)event.segment={frame,p:z.p.slice(),yaw:z.yaw}
+  }
+  if(list.length>=64)list.shift()
+  list.push(event)
+  if(hit.knock){
+    const side=dot([yaw[1],-yaw[0]],aim)
+    const sign=Math.abs(side)>.15?Math.sign(side):event.seed&1?1:-1
+    if(d){
+      d.gettingUp=null;d.sleeping=false;d.quiet=0
+      d.movingFor=d.age+.69
+      for(const v of d.velocity){v.x+=aim[0]*1.34;v.z+=aim[1]*1.34;v.y+=.77}
+    }else g.horde.contacts.scatter(g,z,aim,shot.id==='grouse'?4.26:3.19,sign)
+  }
+}

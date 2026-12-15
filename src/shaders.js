@@ -243,6 +243,7 @@ export const fingers=`
 export const vertex=`
 ${chassisVertex}
 attribute vec2 surfaceData;
+varying float cutaway;
 #ifdef COACH
  attribute vec3 axle;
  varying vec3 fittings;
@@ -267,7 +268,7 @@ uniform vec2 windVelocity;
 #include <skinning_pars_vertex>
 #ifdef USE_INSTANCING
  uniform highp sampler2D poses;
- attribute vec3 rigJoints;
+ attribute vec4 rigJoints;
  attribute vec2 crossPose;
  #ifdef INFECTED
   varying float identity;
@@ -282,6 +283,12 @@ uniform vec2 windVelocity;
  #endif
  mat4 poseOf(int joint,int frame){
    int x=4*joint;
+   // Infected use two logical rows per physical row. The depth pass
+   // shares this program with wildlife, which keeps its original layout.
+   if(instanceMatrix[2].w<-.5){
+     x+=(frame&1)*(textureSize(poses,0).x/2);
+     frame=frame>>1;
+   }
    return mat4(texelFetch(poses,ivec2(x,frame),0),texelFetch(poses,ivec2(x+1,frame),0),texelFetch(poses,ivec2(x+2,frame),0),texelFetch(poses,ivec2(x+3,frame),0));
  }
  mat4 rig(int frame){
@@ -292,6 +299,7 @@ uniform vec2 windVelocity;
  }
 #endif
 void main(){
+ cutaway=0.;
  vec3 transformed=position;
  vec3 objectNormal=normal;
  #ifdef SURVIVOR
@@ -351,8 +359,13 @@ void main(){
      objectNormal=mat3(instanceMatrix)*objectNormal;
    #ifndef VEHICLE
    }else{
+     float encoded=-instanceMatrix[2].w;
+     if(encoded>.5){
+       int hidden=int(encoded)-1;
+       cutaway=(hidden&int(rigJoints.w))!=0?1.:0.;
+     }
      #ifdef INFECTED
-       identity=instanceMatrix[2].w;
+       identity=fract(encoded);
      #endif
      int frame=int(instanceMatrix[0].w+.5);
      mat4 bone=rig(frame);
@@ -440,10 +453,12 @@ bool ironGap(vec2 uv){
 }
 `
 export const shadowFragment=ironwork+`
+varying float cutaway;
 uniform highp sampler2DArray book;
 flat varying int matID;
 varying vec2 st;
 void main(){
+ if(cutaway>.5)discard;
  if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44)discard;
  if((matID==14||matID==16||matID==17)&&texture(book,vec3(st,float(matID))).a<.44)discard;
  if(matID==63&&ironGap(st))discard;
@@ -503,6 +518,8 @@ uniform sampler2D signs;
 #ifdef INFECTED
  varying vec3 rest;
  uniform sampler2D sickCloth,actorDepth,actorColor;
+ uniform float bloodOn;
+ varying float cutaway;
  uniform vec3 reveal;
  uniform vec3 headBase;
  uniform vec4 anatomy;
@@ -1203,7 +1220,7 @@ void main(){
    spec=.021;
  #endif
  #ifdef INFECTED
-   if(d<.66)discard;
+   if(d<.66||cutaway>.5)discard;
    #ifndef DISTANT
      albedo*=texture(sickCloth,st).rgb;
    #endif
@@ -1242,6 +1259,12 @@ void main(){
    #endif
    albedo*=.7+.3*smoothstep(.0,.58,rest.y);
    albedo+=vec3(.035,.045,.045)*head;
+   if(cutaway>.001){
+     float edge=smoothstep(.005,.27,cutaway+.069*noise2(rest.zy*138.));
+     vec3 seam=mix(vec3(.074,.062,.054),vec3(.39,.019,.012),bloodOn);
+     albedo=mix(albedo,seam,edge);
+     spec+=.19*edge;
+   }
  #endif
  #ifdef GEAR
    albedo=texture(gearTex,st).rgb;

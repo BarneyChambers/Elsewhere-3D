@@ -1,3 +1,5 @@
+import {infectedInView,applyInjury,rememberImpact} from './infected-hit.js'
+import {crawling,disarmed,impaired,mobility,heightOf} from './injury.js'
 import {cattleInView} from './cattle.js'
 import {guns} from './field-kit.js'
 import {frontRow} from './siege.js'
@@ -345,7 +347,7 @@ export class Horde{
     const arc=dot(dirP,facing(z.yaw))
     const visibleRange=(g.torch||g.vehicles[g.driving]?.headlights?43:g.dark?15:31)*(g.crouch?.49:1)*(g.rain>.6?.81:1)
     const check=d<visibleRange*(arc>-.23?1:.52)||z.force&&d<32||d<6
-    const toward=check?g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.34,g.p,g.y+1.16,.069,g.driving):0
+    const toward=check?g.space.cast(z.p,(z.floorY??g.space.height(z.p))+heightOf(z)+.1,g.p,g.y+1.16,.069,g.driving):0
     const fresh=!z.see&&z.alert<=0
     z.see=toward>=.999
     z.reroute=z.see&&this.flow.crossesWater(z.p,g.p)
@@ -375,11 +377,14 @@ export class Horde{
       }
     }
   }
-  hurt(z,power,force=1,helper=null,melee=false,blast=false){
+  hurt(z,power,force=1,helper=null,melee=false,blast=false,shot=null){
     const g=this.g
     if(z.hp<=0)return
-    z.hp-=power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0;z.press=null
-    z.push=unit(sub(z.p,helper?.p||g.p))
+    const hit=applyInjury(g,z,power,shot,blast)
+    z.hp-=hit.power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0;z.press=null
+    const from=shot?.from||helper?.p||g.p
+    z.push=unit(sub(z.p,from))
+    rememberImpact(g,z,hit,shot,from,blast,melee)
     z.reaction=null
     if(!melee&&!blast)g.sound('hit',z.p,1,z.floorY)
     if(z.hp<=0){
@@ -418,33 +423,18 @@ export class Horde{
       g.sound(id);this.hear(g.p,62,1.18)
       return
     }
-    const target=z=>({p:z.p.slice(),y:(z.floorY??world.height(z.p))+1.12*z.scale})
     const canReach=(from,to)=>world.project(from.p,from.y,to.p,to.y,.031)>.994
     const self={p:g.p,y:height}
     const hits=[]
-    for(const z of g.enemies){
-      if(z.hp<=0||dist2(z.p,origin)>(depth+1)**2)continue
-      const [x,y]=sub(z.p,origin),h=target(z).y-aim.y
-      const d=x*ax+y*az+h*ay
-      if(d<.12||d>depth+.34)continue
-      const side=Math.abs(x*az-y*ax)
-      const rise=Math.abs(h-d*ay)
-      const a=.49+Math.min(style.limit>1?1.92:.66,d*(style.limit>1?.115:g.focus?.018:.033))
-      const score=(side*side+Math.max(0,rise-.58)**2)/a**2
-      if(score>1)continue
-      const contact=target(z)
-      contact.y+=clamp(aim.y+d*ay-contact.y,-.52,.47)
-      if(!canReach(self,contact)||!canReach(aim,contact))continue
-      hits.push({z,contact,d,score:score+d*.031})
-    }
+    infectedInView(g,aim,self,style,depth,canReach,hits)
     cattleInView(g,aim,self,depth,canReach,hits)
     hits.sort((a,b)=>a.score-b.score)
     let point
-    for(const {z,animal,contact} of hits.slice(0,style.limit)){
+    for(const {z,animal,contact,part} of hits.slice(0,style.limit)){
       point??=contact
       breakCrossed(g,self,contact)
       if(animal)g.wildlife.strike(g,animal,style.power)
-      else this.hurt(z,style.power,style.weight)
+      else this.hurt(z,style.power,style.weight,null,false,false,{id,contact,part})
     }
     if(!point){
       const to=at(depth),y=aim.y+ay*depth
@@ -511,6 +501,10 @@ export class Horde{
       const elevated=g.support||z.support||g.vault
       const dz=base||building||elevated?g.y-(z.floorY??g.space.height(z.p)):0
       const distance=Math.sqrt(dist2(z.p,g.p)+dz*dz)
+      const low=crawling(z),close=disarmed(z)||low
+      const contactRange=close?1.056:1.247
+      const contactY=(z.floorY??g.space.height(z.p))+heightOf(z)
+      const heightLimit=low?.52:1.04
       if(distance<5)pressureCount++
       if(distance<1.05&&z.see&&z.stagger<=0)contact+=1
       near=Math.min(near,distance)
@@ -518,7 +512,7 @@ export class Horde{
       if(z.sight<=0){
         z.sight=distance<9?.106:distance<32?.26:.69
         this.sense(z,distance,g)
-        if(windowSense(g,z,distance)&&!z.see&&!z.decoy){
+        if(!low&&windowSense(g,z,distance)&&!z.see&&!z.decoy){
           z.alert=Math.max(3.8,z.alert)
           z.memory=g.p.slice()
         }
@@ -557,38 +551,38 @@ export class Horde{
         // speeds when investigating noises or searching the last known spot.
         if(!z.decoy||dist2(z.p,aim)>.9)speed=aim===g.p?PURSUIT_SPEED:Math.min(PURSUIT_SPEED,z.pace*(g.dark?1.14:1))
         if(z.flight&&z.flight.i>=3&&z.flight.i<=6)speed=Math.min(3.06,speed)
-        if(!z.decoy&&distance<1.01&&z.see)speed=0
+        if(!z.decoy&&distance<(close?.817:1.01)&&z.see)speed=0
       }
       const other=friend&&dist2(z.p,friend.p)<1.67**2&&
         Math.abs(friend.y-(z.floorY??g.space.height(z.p)))<1.08&&
-        g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.24,friend.p,friend.y+1,.065)>.99
+        g.space.cast(z.p,contactY,friend.p,friend.y+(low?.32:1),.065)>.99
       if(other&&distance>dist(z.p,friend.p)){
         u=unit(sub(friend.p,z.p))
-        if(dist2(friend.p,z.p)<1.08**2)speed=0
+        if(dist2(z.p,friend.p)<(close?.865:1.08)**2)speed=0
       }
       if(z.attack>0){
         const swing=z.attack
         z.attack=Math.max(0,z.attack-dt*1.37)
         speed*=.16
         if(swing>.46&&z.attack<=.46&&z.onFriend){
-          if(other&&dist2(z.p,friend.p)<1.285**2)wound(g,friend)
-        }else if(swing>.46&&z.attack<=.46&&Math.abs(dz)<1.04&&distance<(g.driving?1.68:1.247)&&this.attackWait<=0&&g.space.cast(z.p,(z.floorY??g.space.height(z.p))+1.24,g.p,g.y+1,.065,g.driving)>.99){
+          if(other&&dist2(z.p,friend.p)<(close?1.055:1.285)**2)wound(g,friend)
+        }else if(swing>.46&&z.attack<=.46&&Math.abs(dz)<heightLimit&&distance<(g.driving?1.68:contactRange)&&this.attackWait<=0&&g.space.cast(z.p,contactY,g.p,g.y+(low?.31:1),.065,g.driving)>.99){
           this.attackWait=.421
           if(g.driving)g.damageCar(6)
           else g.bite(z)
         }
-      }else if(z.wait<=0&&z.stagger<=0&&(chase&&distance<1.46&&Math.abs(dz)<1.04&&(z.see||g.driving)||other&&dist2(z.p,friend.p)<1.46**2)){
+      }else if(z.wait<=0&&z.stagger<=0&&(chase&&distance<(close?1.18:1.46)&&Math.abs(dz)<heightLimit&&(z.see||g.driving)||other&&dist2(z.p,friend.p)<1.46**2)){
         z.onFriend=!!(other&&distance>dist(z.p,friend.p))
         z.attack=1;z.wait=1.32+roll(hash(z.id),this.tick)*.92
         if(!z.onFriend&&z.see&&g.time>=(this.nextWarning||0)){
           g.sound('warning',z.p,1,z.floorY,z);this.nextWarning=g.time+.381
         }
       }
-      const brace=!other&&leanOnWall(g,z,chase,dt)
+      const brace=!other&&!low&&!disarmed(z)&&leanOnWall(g,z,chase,dt)
       if(brace?.hold){
         u=[-brace.out[0],-brace.out[1]]
         speed=0
-      }else if(other)z.press=null
+      }else if(other||low||disarmed(z))z.press=null
       z.yaw+=clamp(turn(z.yaw,brace?heading(brace.out)+Math.PI:heading(u)),-5.8*dt,5.8*dt)
       if(z.stagger>0){
         speed=z.reaction?-recoilDistance(z.reaction,g.time,dt)/dt:-3.6*z.stagger
@@ -596,6 +590,8 @@ export class Horde{
       }
       if(distance>78&&!chase){z.speed=0;continue}
       if(z.slowUntil>g.time)speed*=.18
+      const factor=mobility(z)
+      if(speed>0)speed*=factor
       const side=this.separation(z)
       if(z.flight){
         const reduction=Math.min(.628,1.07/(Math.hypot(...side)||1))
@@ -606,7 +602,7 @@ export class Horde{
         if(repel>0){const away=unit(sub(z.p,friend.p));side[0]+=repel*away[0];side[1]+=repel*away[1]}
       }
       const sharing=z.support&&z.support===g.support
-      const personal=sharing?.678:.91
+      const personal=sharing?.678:close?.742:.91
       if(distance<personal){
         const away=unit(sub(z.p,g.p))
         side[0]+=away[0]*(personal-distance)*9;side[1]+=away[1]*(personal-distance)*9
@@ -625,7 +621,7 @@ export class Horde{
       }
       // Resolve crowd steering inside the speed budget. Otherwise the
       // separation vector can launch the front row past a running player.
-      const travel2=delta[0]*delta[0]+delta[1]*delta[1],limit=PURSUIT_SPEED*dt
+      const travel2=delta[0]*delta[0]+delta[1]*delta[1],limit=PURSUIT_SPEED*dt*(speed<0?1:factor)
       if(travel2>limit*limit){
         const ratio=limit/Math.sqrt(travel2)
         delta[0]*=ratio;delta[1]*=ratio
@@ -634,7 +630,7 @@ export class Horde{
       // Its coarse navigation proxy refreshes only every fifth tick.
       let p=z.support?deckMove(g.space,z,delta,z.floorY,.291,1.6,sharing&&z.stagger<=0?g.p:null):
         g.space.move(z.p,delta,(z.floorY??g.space.height(z.p)),.291,1.6,g.speed>.21?g.driving:null)
-      if(chase&&!base&&!z.flight&&!other&&!z.decoy&&speed>0&&distance<35&&!z.descent){
+      if(!impaired(z)&&chase&&!base&&!z.flight&&!other&&!z.decoy&&speed>0&&distance<35&&!z.descent){
         const expected=delta[0]*delta[0]+delta[1]*delta[1]
         const actual=(p[0]-z.p[0])*delta[0]+(p[1]-z.p[1])*delta[1]
         if(actual<expected*.66&&this.climbs.try(g,z,u,aim))continue
@@ -645,7 +641,8 @@ export class Horde{
       }
       // Agents pinned by their neighbours should shuffle rather than sprint in place.
       z.speed=decay(z.speed,Math.min(PURSUIT_SPEED,Math.abs(speed)+.56,dist(p,z.p)/dt),9,dt)
-      z.phase=(z.phase+dt*Math.max(.5,z.speed*(z.speed>3.4?1.93:z.speed>1.45?2.42:4.71)/z.scale))%TAU
+      const cadence=low?7.18:z.missing?4.54:z.speed>3.4?1.93:z.speed>1.45?2.42:4.71
+      z.phase=(z.phase+dt*Math.max(.5,z.speed*cadence/z.scale))%TAU
       if(speed>1&&dist2(p,z.p)<dt*dt*.18){
         z.stuck+=dt
         if(z.stuck>.56&&z.wait<=0&&chase){g.bash(z);z.wait=1.02}

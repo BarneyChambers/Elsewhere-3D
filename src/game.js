@@ -99,6 +99,9 @@ export class Game extends Survival{
       this.support=saved.support||null
       this.space.open=new Set(saved.open||[])
       this.enemies=(saved.enemies||[]).slice(0,MAX_INFECTED)
+      for(const z of this.enemies)if(z.missing!==undefined){
+        z.missing=Number.isInteger(z.missing)?z.missing&(z.hp>0?15:31):0
+      }
       for(const b of this.structures)if(b.door)this.space.blocked.add(b.door)
     }else{
       this.log('Arrived in '+this.town+'.'+(mode==='survival'?' The radio is picking up a weak signal.':''))
