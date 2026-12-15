@@ -99,28 +99,41 @@ test('outfit search and export cover locations, clothing, regular loot and exclu
   assert.equal(outfitCsv(rows,draft.weights).split('\r\n').length,201)
 })
 
-test('the interiors baseline links to real stops and its totals reconcile',async()=>{
+test('both interior surveys cover the same playable stops and their totals reconcile',async()=>{
   const {postcards}=await import('../src/postcards.js')
   const {tileAt}=await import('../src/geo.js')
-  const {stops,totals,revision}=JSON.parse(readFileSync('docs/Interior-sample.json','utf8'))
-  assert.equal(revision,changes['WLD-10'][0])
-  assert.equal(stops.length,12)
-  assert.equal(new Set(stops.map(s=>s.id)).size,12)
-  assert.equal(new Set(stops.map(s=>s.seed)).size,1)
-  assert.equal(new Set(stops.map(s=>s.sector)).size,stops.length)
-  for(const s of stops){
-    assert.equal(postcards.find(c=>c.id===s.id)?.title,s.title)
-    const data=JSON.parse(readFileSync('assets/postcards/'+s.id+'.json','utf8'))
-    assert.equal(data.seed,s.seed)
-    assert.equal(tileAt(data.p),s.sector)
-    for(const key of Object.keys(totals))assert.ok(Number.isSafeInteger(s[key])&&s[key]>=0,s.id+' '+key)
-    assert.ok(s.commonStart<=s.homes&&s.homes<=s.floors)
-    assert.ok(s.bath<=s.homes&&s.upperHomes<=Math.min(s.upper,s.homes))
-    assert.ok(s.homesAboveStore<=s.upperHomes)
-    assert.ok(s.homesAboveStore<=s.aboveStore&&s.aboveStore<=s.upper)
-    assert.equal(s.upper+s.buildings,s.floors)
+  const original=JSON.parse(readFileSync('docs/Interior-sample.json','utf8'))
+  const current=JSON.parse(readFileSync('docs/Interior-current.json','utf8'))
+  assert.equal(original.revision,'ee68cad')
+  assert.equal(current.revision,changes['WLD-10'][0])
+  assert.deepEqual(current.stops.map(s=>s.id),original.stops.map(s=>s.id))
+  for(const {stops,totals} of [original,current]){
+    assert.equal(stops.length,12)
+    assert.equal(new Set(stops.map(s=>s.id)).size,12)
+    assert.equal(new Set(stops.map(s=>s.seed)).size,1)
+    assert.equal(new Set(stops.map(s=>s.sector)).size,stops.length)
+    for(const s of stops){
+      assert.equal(postcards.find(c=>c.id===s.id)?.title,s.title)
+      const data=JSON.parse(readFileSync('assets/postcards/'+s.id+'.json','utf8'))
+      assert.equal(data.seed,s.seed)
+      assert.equal(tileAt(data.p),s.sector)
+      for(const key of Object.keys(totals))assert.ok(Number.isSafeInteger(s[key])&&s[key]>=0,s.id+' '+key)
+      assert.ok(s.commonStart<=s.homes&&s.homes<=s.floors)
+      assert.ok(s.bath<=s.homes&&s.upperHomes<=Math.min(s.upper,s.homes))
+      assert.ok(s.homesAboveStore<=s.upperHomes)
+      assert.ok(s.homesAboveStore<=s.aboveStore&&s.aboveStore<=s.upper)
+      assert.equal(s.upper+s.buildings,s.floors)
+    }
+    for(const [key,sum] of Object.entries(totals))assert.equal(stops.reduce((n,s)=>n+s[key],0),sum,key)
   }
-  for(const [key,sum] of Object.entries(totals))assert.equal(stops.reduce((n,s)=>n+s[key],0),sum,key)
+  for(const s of current.stops){
+    assert.equal(s.checked,s.floors)
+    assert.equal(s.blocked+s.outOfReach,0)
+    for(const key of ['beds','kitchens','bath'])assert.equal(s[key],s.homes)
+    assert.ok(s.shower<=s.bath)
+  }
+  for(const group of [current.layouts,current.households])
+    assert.equal(Object.values(group).reduce((n,count)=>n+count,0),current.totals.homes)
 })
 
 test('search, categories, review marks, and follow-ups filter the original evidence independently',()=>{
