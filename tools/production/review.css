@@ -165,6 +165,9 @@ dialog::backdrop{background:#02080c9c;backdrop-filter:blur(3px)}
 .logRow small{color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
 .logRow h2{font:600 22px/1.13 Condensed,sans-serif;margin-top:3px}
 .logRow p{color:#d0dada;line-height:1.55;max-width:82ch}
+.visits{display:flex;align-items:center;flex-wrap:wrap;gap:2px 15px;margin-top:7px}
+.visits a{font:var(--label);display:inline-flex;align-items:center;min-height:30px}
+@media(pointer:coarse){.visits a{min-height:44px}}
 .logRow div:last-child{display:grid;justify-items:end;gap:5px}
 .stage{color:var(--muted)}.stage0{color:var(--bright)}.stage2{color:var(--blue)}
 @media(max-width:780px){.logRow{grid-template-columns:1fr auto;gap:12px;padding:16px 10px}.logRow p{grid-row:2;grid-column:span 2;font-size:14px}}

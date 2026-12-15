@@ -64,13 +64,18 @@ export function featureList(rows,state='',search=''){
   const words=searchText(search).trim().split(/\s+/)
   return rows.filter(row=>{
     if(state&&state!==row.state)return false
-    const text=searchText(Object.values(row).join(' '))
+    const {places,...fields}=row
+    const names=Object.entries(places||{}).map(([name,hash])=>name+' '+new URLSearchParams(hash.slice(1)).get('seed'))
+    const text=searchText([...Object.values(fields),...names].join(' '))
     return words.every(word=>text.includes(word))
   })
 }
 export function featureCsv(rows){
-  const cols=['id','area','title','state','note','commit']
-  return [cols.join(','),...rows.map(row=>cols.map(key=>field(row[key])).join(','))].join('\r\n')
+  const cols=['id','area','title','state','note','commit','places']
+  return [cols.join(','),...rows.map(row=>{
+    const places=Object.entries(row.places||{}).map(([label,hash])=>label+' '+hash)
+    return cols.map(key=>field(key==='places'?places:row[key])).join(',')
+  })].join('\r\n')
 }
 export function csv(rows,checked,updates){
   const cols=['id','category','title','priority','phase','owner','status','scope','track','revision','evidence','gap','acceptance','dependencies','update','reviewed']
