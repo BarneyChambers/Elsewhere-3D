@@ -1,5 +1,6 @@
 import {arrangeHall,hallPiece,hallSizes} from './halls.js'
 import {interiorStyle,hangPictures,furnishingHeight} from './interior-art.js'
+import {companies} from './companies.js'
 import {identity} from './local-stock.js'
 import {dressFurniture,placeFind} from './interior-props.js'
 import {shelves} from './interior-stock.js'
@@ -31,6 +32,7 @@ const weights={
 }
 const wood=[0x8a674c,0x876d56,0x754e3d,0x705747,0x664c36]
 function layoutTheme(room,r){
+  if(!room.level&&room.company!=null)return companies[room.company].room
   const shop=room.business
   if(shop==='hairdresser'||shop==='beauty')return ['barber','barber','cabinet','plant']
   if(['restaurant','cafe','pub','bar','fast_food'].includes(shop))return ['dining','dining','table','armchair']
@@ -116,7 +118,7 @@ export function planRoom(tile,f,room,e){
   const first=shelf?.p||(inShape(atDoor,f)?atDoor:room.center)
   room.counter=!!(shelf&&room.store&&!room.level&&!room.hall&&(placeType!=='office'||seed%4===0))
   if(room.counter)shelf.counter=true
-  tile.loot(id+'/shelf',first,floor+(shelf?1.37:.54),room.type,room.name,id,{place:placeType,fitting:'shelf',counter:room.counter})
+  tile.loot(id+'/shelf',first,floor+(shelf?1.37:.54),room.type,room.name,id,{place:placeType,fitting:'shelf',counter:room.counter,company:room.level?undefined:room.company})
   if(!shelf)room.satchel=first
   if(room.hall)arrangeHall(room,e,place,shapeOK,along,style)
   else{

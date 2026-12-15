@@ -1,6 +1,7 @@
 import {add,at,basis,dist2,dot,hash,inShape,normal,random,rect,scale,TAU} from './geo.js'
 import {T} from './mesh.js'
-import {poster} from './frontage.js'
+import {companies} from './companies.js'
+import {mural,poster} from './frontage.js'
 import {reserved} from './stairs.js'
 import {homeStory,placeKind} from './places.js'
 
@@ -17,7 +18,8 @@ export function interiorStyle(room){
   const r=random(hash('keepsakes',room.salt))
   const kind=placeKind(room),home=kind==='home',scene=home?homeStory(room):kind
   const [ink,spot,wall,trim]=palettes[r.int(0,palettes.length-1)]
-  return {scene,ink,spot,wall,trim,home,sparse:r()<.24,print:r.int(0,3)}
+  const shop=!room.level&&companies[room.company]
+  return {scene,ink:shop?.ink??ink,spot:shop?.trim??spot,wall,trim,home,sparse:r()<.24,print:r.int(0,3)}
 }
 
 // Project each fitting into wall space. Curtains must end above a worktop
@@ -192,16 +194,18 @@ export function hangPictures(m,room,style){
   const r=random(hash('frames',room.salt))
   for(const [i,spot] of pictureSpots(room).entries()){
     const {p,u}=spot,pt=basis(p,u),notice=i===1&&style.scene==='radio'
+    const advertise=i===0&&room.company!=null&&!room.level
     const bill=i===1&&!notice&&(!style.home||style.print%2===1)
     const clock=i===1&&!notice&&!bill
-    const w=Math.min(spot.w,clock?.49:notice?.596:bill?.824:1.14)
+    const w=Math.min(spot.w,advertise?1.923:clock?.49:notice?.596:bill?.824:1.14)
     const tall=chalkboard[style.scene]
-    const h=clock?w:bill?(w-.085)*1.5+.085:Math.min(1.15,w*(i||tall||w<.8?1.28:.79))
+    const h=advertise?(w-.085)*.5+.085:clock?w:bill?(w-.085)*1.5+.085:Math.min(1.15,w*(i||tall||w<.8?1.28:.79))
     const y=room.y+1.68-h*.5
     m.box(p,y,w,h,.037,style.trim,T.wood,u,true)
     m.panel(pt(0,.02),u,y+.019,w-.038,h-.038,brass,T.metal)
     m.panel(pt(0,.023),u,y+.026,w-.052,h-.052,cream,T.cloth)
-    if(bill)poster(m,pt(0,.026),u,y+.0425,w-.085,style.print,1,0xdfccaf)
+    if(advertise)mural(m,pt(0,.026),u,y+.0425,w-.085,room.company)
+    else if(bill)poster(m,pt(0,.026),u,y+.0425,w-.085,style.print,1,0xdfccaf)
     else if(notice)m.panel(pt(0,.027),u,y+.048,w-.096,h-.096,0xead7b5,T.paper)
     else print(m,pt(0,.026),u,y+.051,w-.102,h-.102,style,r,clock?'clock':i?'traveller':tall||style.scene)
   }

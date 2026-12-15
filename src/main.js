@@ -104,6 +104,7 @@ class App{
   }
   async start({seed,nonce,mode='survival',point=null,saved,benchmark=false,testKit=this.testKit,siege=false}){
     if(this.loading)return
+    this.loadBegan=performance.now()
     this.endSurvey()
     this.fitting.clear()
     this.playing=false;this.loading=true;this.atlas.hide()
@@ -147,12 +148,17 @@ class App{
     const i=tile(g.p[0]),j=tile(g.p[1])
     this.busy=false
     const tiles=this.order(g,1)
-    let n=0
-    for(const [x,z] of tiles){
+    const sector=async([x,z],n)=>{
       const d=await this.world.ask('tile',{i:x,j:z,detail:this.settings.quality===0?512:1024})
       g.integrate(d);this.view.addTile(d)
-      loading(start.town,.21+.64*(++n/9),n<4?'Building streets and terrain…':'Placing supplies and survivors…')
+      loading(start.town,.21+.64*(n/tiles.length),n<4?'Building streets and terrain…':'Placing supplies and survivors…')
     }
+    await sector(tiles[0],1)
+    const neighbours=async()=>{
+      for(let n=1;n<tiles.length;n++)await sector(tiles[n],n+1)
+      loading(start.town,.88,'Preparing light and shadows…')
+    }
+    await Promise.all([this.view.preparePrograms(),neighbours()])
     g.readyAtSpawn(resume,travel)
     if(g.needsRally&&!g.flight){
       if(attempt>=3)throw Error('No streets can hold this horde. Try another starting point.')
@@ -160,10 +166,13 @@ class App{
     }
     if(attempt)g.message('No reachable horde at that point · moved to '+start.town,6)
     if(flyTo)beginFlightView(g,start.p,flyTo)
-    loading(start.town,.92,'Preparing the first frame…')
+    loading(start.town,.96,'Preparing the first frame…')
+    await new Promise(r=>requestAnimationFrame(r))
+    const first=performance.now()
     this.view.draw(g,.035)
     await new Promise(r=>requestAnimationFrame(r))
     this.loading=false;this.started=performance.now()
+    this.metrics.ready=this.started-this.loadBegan;this.metrics.first=this.started-first
     this.benchmark=g.benchmark?{frames:[],sim:[],t0:this.started+2600,previous:0,peak:0,manualLook:false}:null
     if(g.benchmark&&this.settings.hints&&document.pointerLockElement!==canvas)
       g.message('Click or drag to look around · Arrow keys also turn',4)
@@ -829,7 +838,8 @@ class App{
       this.result={mean:Math.round(1000/mean(frames)),low:Math.round(1000/mean(frames.slice(-Math.ceil(n*.01)))),details:{
         'Active infected':b.peak,'Render size':canvas.dataset.resolution,'Quality':['Performance','Balanced','High'][this.view.quality],
         'Median frame':frames[Math.floor(n/2)].toFixed(2)+' ms','95th percentile':frames[Math.floor(n*.95)].toFixed(2)+' ms',
-        'Mean simulation':mean(b.sim).toFixed(2)+' ms','Frames':n
+        'Mean simulation':mean(b.sim).toFixed(2)+' ms','Frames':n,
+        'Startup':(this.metrics.ready/1000).toFixed(2)+' s','First draw':Math.round(this.metrics.first)+' ms'
       }}
       this.benchmark=null;this.show('results');update('messages','')
     }

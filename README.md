@@ -54,6 +54,8 @@ Drag between a nearby source, worn gear and pockets. Drag to the bottom of Vicin
 
 ## Shopping and making a home
 
+Unassigned commercial lots can host eight local businesses. Look for the painted rooftop adverts, follow the address to the main counter or go around the back to check for a delivery. For example, Sunray Motors carries spares and Night Owl Radio carries electronics. A loading shutter is a solid wall. Find the entrance on the street. Some cafés have a bench out front, and in a wide enough yard there may be a stack of luggage, a tyre stand or a crate of fruit.
+
 Walk up to a laid table. A camera beside a road map, a loaf by a set of scales or a tin by a sewing machine can be taken with **E** or from **Tab**. Taking the item leaves the rest of the scene in place. Grocers carry produce, cafés have coffee, florists have seeds and garages have vehicle supplies. Homes have sixteen different sets of interests. Placement and stock follow the seed and the address.
 
 - **Correspondence**. Pick up a diary, postcard, letter or ticket and open **J → Finds**. Where there is an unsearched address nearby, the note includes a map button. Go through that door and search the main shelf for a parcel. The copy stays with you even if you sell the paper. The journal keeps 48 entries and gives priority to unresolved addresses when making room.

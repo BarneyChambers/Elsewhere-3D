@@ -108,7 +108,7 @@ function grime(c,r){
     c.beginPath();c.ellipse(256+Math.cos(angle)*rad,256+Math.sin(angle)*rad,s,s*r(.3,1.45),angle,0,TAU);c.fill()
   }
 }
-const layers=['brick','tarmac','concrete','paving','gravel','metal','wood','roof','bark','cloth','grass','road','slab','plaster','branch','windows',weedPatch,ivy,litter,notice,knit,plaid,door,'windows',grime,'poster','clay','siding','tar','crowns']
+const layers=['brick','tarmac','concrete','paving','gravel','metal','wood','roof','bark','cloth','grass','road','slab','plaster','branch','windows',weedPatch,ivy,litter,notice,knit,plaid,door,'windows',grime,'poster','clay','siding','tar','crowns','murals']
 export async function loadTextures(){
   const size=768,bytes=size*size*4,r=random(16476)
   const data=new Uint8Array(bytes*layers.length)

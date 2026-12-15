@@ -1,3 +1,6 @@
+import {tenant,tradeDesign} from './companies.js'
+import {streetCanopy} from './shop-display.js'
+import {districtWall} from './worksite.js'
 import {civic,religious,roofPlan,straightWalls} from './roofline.js'
 import {archedLight,civicWall,landmarkRoof} from './landmarks.js'
 import {decoration,dressWindow,poster} from './frontage.js'
@@ -30,14 +33,14 @@ function cornice(mesh,p,u,y,w,h,d,c,tex=T.solid){
 }
 // Decoration uses its own sequence, so a new trim style never changes
 // a parcel's openings, room contents, or safety along the pavement.
-function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color){
+function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop){
   const n=tile.near,m=tile.base,t=f.tags,rr=random(hash(f.id+'/front',tile.seed))
-  const name=business?.tags.name||t.name
+  const name=business?.tags.name||t.name||shop?.name
   const number=t['addr:housenumber'],street=t['addr:street']
   const address=[number,street].filter(Boolean).join(' ')
-  const family=rr.int(1,4),gilt=family===1||family===3
+  const family=shop?.style||rr.int(1,4),gilt=family===1||family===3
   const paint=gilt?0xbf9f68:scale(color,1.31),iron=0x393b38
-  const canopy=r()<.56
+  const canopy=r()<.56||!!shop
   const width=Math.min(len-.26,name?Math.max(4.4,Math.min(10,name.length*.46+1.6)):number?rr(3.2,5.8):3.8)
   const x=clamp(mid,width*.5+.08,len-width*.5-.08)
   const title=name||(number&&family!==1?number:address)
@@ -58,7 +61,8 @@ function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color){
     }
   }
   const start=clamp(x-w*.5,.066,len-w-.066)
-  if(canopy){
+  if(shop&&![3,6].includes(shop.index))streetCanopy(tile,shop,q,u,x,w,y)
+  else if(canopy){
     const count=Math.floor(w/rr(.35,.52))|1,deep=rr(.74,1.41)
     const light=family===1||family===2?0xd9c8ac:scale(color,1.17)
     for(let j=0;j<count;j++){
@@ -82,11 +86,16 @@ function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color){
   if(len>5.6&&(name||number)&&rr()<.61){
     // Project a small two-sided blade sign perpendicular to the facade.
     const pos=mid>len/2?.65:len-.65,axis=normal(u)
-    const mark=name?name.split(/\\s+/u).slice(-2).map(a=>Array.from(a)[0]).join(''):number
+    const mark=name?name.split(/\s+/u).slice(-2).map(a=>Array.from(a)[0]).join(''):number
     n.beam(at(q(pos,.01),y+3.14),at(q(pos,1.18),y+3.14),.034,iron,T.metal)
     for(const d of [.46,1.02])n.pole(q(pos,d),y+2.92,.22,.018,iron,T.metal,5)
     n.box(q(pos,.74),y+2.207,.824,.782,.098,color,T.metal,axis,true)
     for(const side of [-1,1])tile.label(q(pos-side*.055,.74),axis,y+2.23,.79,.73,mark,color,side,2)
+  }
+  if(shop&&address&&len>4.952){
+    // Keep the full postal address even when there is a new marque above
+    // the door. The lintel is solid on every entrance.
+    tile.label(q(mid,.247),u,y+2.383,dw+.147,.152,address,iron,flip,2)
   }
   if(number&&title!==number)tile.label(q(mid+.5*dw+.37,.078),u,y+1.78,.33,.211,number,color,flip)
 }
@@ -181,19 +190,29 @@ export function building(tile,f){
   if(!tile.owns(center))return
   const r=random(hash(f.id,tile.seed)),style=profile(t,r),e=entry(tile,f)
   const business=tile.ids.get(f.id+'/business')||tile.pois.find(g=>g.id.startsWith(f.id+'/')||inShape(g.p[0],f))
-  const name=business?.tags.name||t.name||[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')||t.building.replaceAll('_',' ')
+  const shop=tenant(f,tile.seed,business)
+  const design=tradeDesign(f,e,tile.seed,shop)
+  const address=[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')
+  const name=business?.tags.name||t.name||address||shop?.name||t.building.replaceAll('_',' ')
   const store=!!business||['retail','commercial'].includes(t.building)
-  const kind=lootType({...t,...business?.tags})
+  const kind=shop?.type||lootType({...t,...business?.tags})
   const accessible=e.w>2.48&&Math.abs(area(ps))>8
   const y=tile.relief.floor(f,tile.ids,tile.profiles)+.085,height=Math.max(3.12,roofHeight(t)),levels=clamp(+t['building:levels']||Math.floor(height/3.1),1,34)
   const top=y+height,dy=height/levels
   const m=tile.base,n=tile.near
   if(church){style.c=0xa0917a;style.tex=T.brick;style.trim=0xb9ae92}
+  if(design&&!t['building:material']&&!style.noble&&!church){
+    const field=design.h>>>6
+    style.tex=[T.brick,T.plaster,style.industrial?T.seam:T.slab][design.family]
+    style.c=[[0x985d4b,0x986752,0xac7961,0x775e51],[0xb9aa91,0xc7b791,0x98a7a0,0xc2a977],[0x778180,0xa09887,0x6e7773,0x8e948c]][design.family][field%4]
+    style.trim=design.family===2?0xb4b19c:0xd8c8a5
+  }
   const c=style.c,trimColor=style.trim,storeColor=r.pick(shopColors)
   const decor=decoration(f,tile.seed),home=!store&&domestic.has(t.building)
   const frame=style.noble?0xe4cfa3:home?decor.paint:trimColor
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
+  if(shop){room.company=shop.index;room.business=shop.business}
   if(t.tourism==='museum'||t.building==='museum')room.hall='gallery'
   else if(church)room.hall=['church','chapel','cathedral'].includes(t.building)?'nave':'hall'
   tile.rooms.push(room)
@@ -260,7 +279,7 @@ export function building(tile,f){
         cornice(m,q(mid,.06),u,y+2.37,dw+.39,.18,.36,frame,T.concrete)
         n.box(q(mid,.24),y-.13,dw+.32,.14,.54,0x948b7e,T.slab,u)
         if(store){
-          storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,storeColor)
+          storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||storeColor,shop)
         }else{
           if(!home&&!church&&!style.noble)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
           if(t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)
@@ -282,10 +301,12 @@ export function building(tile,f){
       }
       if(levels>1)n.wall(q(0,.047),q(len,.047),y+dy-.085,.14,frame,T.concrete)
       const cols=clamp(Math.floor(len/(style.industrial?4.5:2.7)),1,28)
+      const dock=design&&ring===ps&&!church&&!style.noble&&districtWall(tile,f,{i,q,u,flip,y,top,len,cols,dy,levels,front,mid,dw},design)
       for(let level=0;level<levels;level++){
         if(level>0&&style.industrial)break
         const retail=front&&store&&level===0
         for(let k=0;k<cols;k++){
+          if(dock&&!level&&k>=dock.first&&k<dock.last)continue
           const dx=len/cols
           const x=(k+.5)*dx
           const w=Math.min(dx-.5,retail?3.5:style.modern?2.5:style.industrial?2.3:r(1.22,1.68))
@@ -307,7 +328,7 @@ export function building(tile,f){
             tile.glass.panel(q(x,.056),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,T.pane)
           }else m.panel(q(x,.056),u,base,w,h,glassColor,retail?T.store:T.pane)
           if(level===0){
-            const casing=retail?storeColor:frame
+            const casing=retail?(shop?.ink||storeColor):frame
             for(const s of [-1,1]){
               n.box(q(x+s*(w*.5+.031),.046),base-.013,.092,h+.065,.132,casing,T.wood,u)
               if(retail)n.box(q(x+s*(w*.5+.031),.045),y,.127,base-y,.133,casing,T.wood,u)

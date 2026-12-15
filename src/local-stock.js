@@ -1,4 +1,5 @@
 import {hash,random} from './geo.js'
+import {companies} from './companies.js'
 import {placeKind,homeStory} from './places.js'
 
 // A shop is stocked by what it sells, then by the piece of furniture.
@@ -76,18 +77,19 @@ export function addStock(f,base,seed){
   if(f.pickup)return {[f.pickup]:1}
   const r=random(hash(f.id+'/stock',seed))
   const {place,fitting}=f
+  const company=companies[f.company]
   const house=homes[place]
-  const source=house||trades[place]
+  const source=company?.stock||house||trades[place]
   const result={}
   const stock=(k,n=1)=>{result[k]=(result[k]||0)+n}
   if(source){
-    const main=fitting==='shelf'
+    const main=fitting==='shelf'||fitting==='dispatch'
     let pool=source
     if(fitting==='fridge')pool=food.has(place)&&r()<.53?source:house?pantry:cold
     else if(fitting==='till')pool=till
     else if(fitting==='wardrobe'&&place!=='clothes')pool=wardrobe
     else if(['desk','bookcase','files'].includes(fitting)&&r()<.63)pool=paper
-    if(r()<(shopChances[fitting]??.52)*(!house||main?1:.67)){
+    if(r()<(main?1:shopChances[fitting]??.52)*(!house||main?1:.67)){
       const choice=r.pick(pool)
       stock(choice,choice==='coins'?r.int(2,6):1)
       if((main||fitting==='fridge'||fitting==='market')&&r()<(house?.32:.64)){

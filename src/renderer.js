@@ -211,6 +211,28 @@ export class View {
     this.uniforms.book.value=await surface
     await Promise.all([crowd,fleet,gear,scenery])
   }
+  async preparePrograms(){
+    // Submit link jobs while the worker builds the outer eight sectors.
+    // Initialising against the actual target matters for Three's colour
+    // space cache key. Nothing is drawn during this step.
+    const {gl,scene,cam}=this
+    if(this.programsReady||!gl.extensions.has('KHR_parallel_shader_compile'))return
+    const previous=gl.getRenderTarget(),jobs=[]
+    const sample=material=>new THREE.Mesh(this.doorGeo[0],material)
+    try{
+      gl.setRenderTarget(this.frame)
+      jobs.push(gl.compileAsync(scene,cam))
+      const extra=new THREE.Group()
+      for(const material of [this.mat,this.windowMat,this.depthMat,this.skylineMaterial])extra.add(sample(material))
+      jobs.push(gl.compileAsync(extra,cam))
+      gl.setRenderTarget(null)
+      jobs.push(gl.compileAsync(this.effect,this.ortho))
+    }finally{
+      gl.setRenderTarget(previous)
+    }
+    await Promise.all(jobs)
+    this.programsReady=true
+  }
   material(extra={},terrain=false){
     return new THREE.ShaderMaterial({uniforms:{...this.uniforms,...extra},defines:terrain?{TERRAIN:1}:{},
       vertexShader:GLSL.vertex,fragmentShader:GLSL.fragment,side:THREE.DoubleSide})

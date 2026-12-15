@@ -693,6 +693,15 @@ void main(){
    ao*=1.-s.w*(i<10?.39:.43)*exp(-dot(dd,dd)*(i<10?4.75:63.));
  }
 #else
+ // Rigged characters, car bodies and props have a single material family.
+ // Leave the entire static world surface library out of those programs.
+ #if defined(GEAR)
+ const int m=46;
+ #elif defined(VEHICLE) || defined(INFECTED)
+ const int m=37;
+ #elif defined(SURVIVOR)
+ const int m=36;
+ #else
  int m=matID;
  if(m<14){
    vec3 base=tex(m,st);
@@ -761,6 +770,19 @@ void main(){
    albedo*=.37+leaf*1.09;
    ao*=.71+max(n.y,0.)*.33;
    foliage=true;
+ }else if(m==71){
+   vec3 ink=tex(30,st);
+   float dust=tex(13,st*vec2(1.62,4.31)).g;
+   albedo*=ink*(.73+dust*.56);
+   emissive=.22+.41*day+.148*shadow;
+   spec=.085;
+ }else if(m==72){
+   float seam=fract(st.y);
+   float grain=tex(2,st*vec2(.88,.068)).g;
+   float dirt=tex(13,st*vec2(.4,.033)).r;
+   albedo*=.56+.35*grain+dirt*.49;
+   albedo*=mix(1.,mix(.28,1.23,smoothstep(.04,.18,seam))-.39*smoothstep(.38,1.,seam),1.-smoothstep(.37,.94,fwidth(st.y)));
+   spec=.24;
  }else if(m==53){
    // Portrait sheets share a single 2x2 print plate, including the posters
    // inside rooms. Keep the letters readable even in shadow.
@@ -963,6 +985,7 @@ void main(){
    albedo=texture(signs,uv).rgb;
  }
  else if(m==34){albedo*=tex(9,st)*1.27;}
+ #endif
  ${dashFragment}
  #ifdef COACH
  if(m==47){

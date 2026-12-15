@@ -8,6 +8,13 @@ export function poster(mesh,p,u,y,w,index,face=1,color=0xffffff){
   mesh.panel(p,v,y,w,w*1.5,color,T.bill,.496,.496,.002+(index%2)*.5,index<2?.502:.002)
 }
 
+// Each illustrated advertisement is printed once in a shared array layer.
+// Inset the UVs by a few texels so the neighbouring sign cannot bleed in.
+export function mural(mesh,p,u,y,w,index,side=1,colour=0xffffff){
+  const axis=side===1?u:[-u[0],-u[1]]
+  mesh.panel(p,axis,y,w,w*.5,colour,T.illustration,.484,.236,.008+(index%2)*.5,.757-Math.floor(index/2)*.25)
+}
+
 const shutters=[0x185454,0x893028,0x25444f,0x335865,0x546343,0xb93625,0xc28d3c,0x2c473e]
 const plinth=[0xe3c799,0xf2dfb8,0xe3d8bb,0xc8cfb7,0xd9bf92]
 export function decoration(f,seed){

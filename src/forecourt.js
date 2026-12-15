@@ -1,4 +1,5 @@
 import {T} from './mesh.js'
+import {mural} from './frontage.js'
 import {at,basis,rect,normal,inShape,add} from './geo.js'
 import {brands,forecourtAxis,motorSite} from './motor-sites.js'
 import {placeCar} from './streets.js'
@@ -39,6 +40,7 @@ function pump(tile,bay,x,brand,top,site){
   tile.label(q(x-a*.404,0),v,y+1.361,.945,.356,'0'+(a<0?1:2)+'  /  FUEL',ink,a,4)
   tile.label(q(x-a*.374,0),v,y+.57,.953,.374,brand.name,color,a,brand.style)
   for(let j=-1;j<=1;j++)n.beam(pos(j*.218,1.257,-a*.38),pos(j*.218,1.257,-a*.409),.047,j>0?color:j<0?0x357951:steel,T.metal,8,.047,true)
+  mural(n,q(x+a*.373,0),v,y+.519,.976,site.brand,-a)
   const hose=[[.556,1.77,0],[.782,1.85,0],[.939,1.633,0],[1.06,.611,-a*.143],
     [.979,.391,-a*.351],[.904,.353,-a*.421],[.793,.421,-a*.488],[.656,1.13,-a*.427]]
   for(let i=1;i<hose.length;i++)n.beam(pos(...hose[i-1]),pos(...hose[i]),.034,rubber,T.metal,6)
