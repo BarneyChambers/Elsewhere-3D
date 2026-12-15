@@ -46,5 +46,5 @@ export function lookUpCars(world,p){
   }
   // Ownership rolls precede the decision to place a classic model.
   assignFleet({seed:world.s,rooms:[],vehicles:ads,wrecks:[]})
-  return ads.map(({id,p,model,road})=>({id,p,model,road}))
+  return ads.map(({id,p,model,variant,scheme,finish,livery,road})=>({id,p,model,variant,scheme,finish,livery,road}))
 }

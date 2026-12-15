@@ -1,6 +1,6 @@
 import {galleryHTML,postcards} from './postcards.js'
 import {wildlifePanel} from './wildlife-panel.js'
-import {cars} from './car-models.js'
+import {carSpec,range as carRange} from './range.js'
 import {gearStrip,wreckStrip,conditionTag} from './motor-dash.js'
 import {motorPanel} from './motor-panel.js'
 import {deckPanel,shelf} from './tapes-panel.js'
@@ -205,7 +205,7 @@ export function panel(app){
         size='wide wildSheet'
       }
       if(app.group==='Cars'){
-        title='Motor book';tag='Survivor journal   /   '+app.motorCount+' of 10 models driven'
+        title='Motor book';tag='Survivor journal   /   '+app.motorCount+' of '+carRange.length+' models driven'
         size='wide motorSheet'
       }
       if(app.group==='Tapes'){
@@ -247,7 +247,7 @@ export function panel(app){
     case 'map':{
       const {ad,motor,shop,run}=app.data||{}
       const at=run?.line[0]||ad?.p||motor?.p||shop?.p||g.p
-      title=ad?cars[ad.model].name:motor?motor.nick||cars[motor.model].name:g.street||g.town
+      title=ad?carSpec(ad).name:motor?motor.nick||carSpec(motor).name:g.street||g.town
       tag=(run?.place||ad?.road||motor?.lastTown||g.town)+'  /  '+g.seed+'  /  X '+at[0].toFixed(1)+'  Y '+at[1].toFixed(1)
       size='wide';app.map=new FieldMap(app);body=app.map.html();break
     }

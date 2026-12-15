@@ -1,7 +1,7 @@
 import {trip,rollStep,settleRoll} from './rollover.js'
 import {clipWheel,wheels} from './tyre-condition.js'
 import {vehicleFit} from './vehicle-surface.js'
-import {cars} from './car-models.js'
+import {carSpec} from './range.js'
 import {carPair,exchange} from './car-pair.js'
 import {indicate} from './vehicle-electrics.js'
 import {add,sub,dot,normal,clamp,dist2,facing} from './geo.js'
@@ -92,13 +92,13 @@ export function moveCar(g,v,u,p,tune){
   for(let pass=0;pass<4;pass++){
     let best
     const y=v.y+(v.tumble?0:clamp(v.ride||0,-.17,1.9))
-    space.each(v.p,2.61,s=>{
+    space.each(v.p,tune.halfLength?2.81:2.61,s=>{
       if(s.entity===v.id||v.tow&&s.entity===v.tow||s.y>y+(v.tumble?.height||tune.roof)||s.y+s.h<y+.142)return
       // The driven body solves this pair first. The secondary step still
       // resolves walls and other parked bodies, including chain collisions.
       if(v.rolling&&g.driving&&s.entity===g.driving)return
       const deck=s.entity&&space.decks.get(s.entity)
-      const c=deck?carPair(v,deck,tune):bodyContact(v.p,u,s,2.164,v.tumble?.width||tune.halfWidth)
+      const c=deck?carPair(v,deck,tune):bodyContact(v.p,u,s,tune.halfLength||2.164,v.tumble?.width||tune.halfWidth)
       if(c){c.height=s.fence||s.y+s.h-y;if(s.span||s.loose||s.lamp||s.tree)c.span=s}
       if(c&&(!best||c.depth>best.depth))best=c
     })
@@ -133,7 +133,7 @@ export function parkLoose(g,v){
 export function looseStep(g,dt){
   for(const v of g.rolling.values()){
     if(!g.space.get(v.p)){parkLoose(g,v);continue}
-    if(v.tumble)rollStep(g,v,cars[v.model||0],dt)
+    if(v.tumble)rollStep(g,v,carSpec(v),dt)
     const speed=Math.hypot(v.v,v.lateral)
     const drag=(v.wreck?8.74:6.68)*(1-.26*clamp(g.wet||0)-.27*clamp(g.packSnow||0))
     const fraction=speed>.015?Math.max(0,1-drag*dt/speed):0
@@ -143,7 +143,7 @@ export function looseStep(g,dt){
     const p=add(add(v.p,v.u,fwd*dt),normal(v.u),lat*dt)
     v.v=fwd*Math.cos(a)+lat*Math.sin(a)
     v.lateral=lat*Math.cos(a)-fwd*Math.sin(a)
-    if(moveCar(g,v,u,p,cars[v.model||0]))v.yaw=yaw
+    if(moveCar(g,v,u,p,carSpec(v)))v.yaw=yaw
     delete v.ride;delete v.bank;delete v.pitch
     g.space.reposition(v)
     if(g.mission?.cache===v.id){

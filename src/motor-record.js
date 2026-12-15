@@ -1,5 +1,5 @@
 import {hash,random} from './geo.js'
-import {cars} from './car-models.js'
+import {carSpec} from './range.js'
 
 // These same 128 labels are baked into one GPU texture. The save ID,
 // never a potentially repeated plate or nickname, identifies a vehicle.
@@ -11,7 +11,7 @@ const makePlates=()=>{
 export const plates=makePlates()
 export const registration=v=>plates[hash(v.id)%plates.length]
 export const odometer=v=>2000+hash(v.id)%97000+Math.floor((v.metres||0)/1000)
-export const carName=v=>v.nick||cars[v.model||0].name
+export const carName=v=>v.nick||carSpec(v).name
 
 export function nameCar(v,label){
   const value=String(label||'').replace(/\s+/g,' ').trim().slice(0,24)

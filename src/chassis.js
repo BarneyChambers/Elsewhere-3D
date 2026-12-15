@@ -235,7 +235,7 @@ export function driveStep(g,input,dt){
   const cargo=weight(g.cache['boot/'+v.id]||{})+tongue
   const kg=tune.kg+g.load+cargo+(g.partner?.ride?74:0)+(v.rack?24:0)
   const rollingMass=kg+(tow?tow.mass-tongue:0)
-  let road=roadSamples(g,v,fit),metres=0
+  let road=roadSamples(g,v,fit,tune.roughGrip),metres=0
   initialise(v,road,tune)
   const n=Math.max(1,Math.ceil(dt*120)),step=dt/n
   for(let i=0;i<n;i++){
@@ -244,7 +244,7 @@ export function driveStep(g,input,dt){
     if(!v.tumble&&v.supported)roadDirt(g,v,road,travel,step)
     metres+=travel
     if(g.rolling.size){g.space.reposition(v);looseStep(g,step)}
-    road=roadSamples(g,v,fit)
+    road=roadSamples(g,v,fit,tune.roughGrip)
     if(v.tumble)poseRoll(v,road.bank,road.pitch,road.ground)
     else suspensionStep(g,v,tune,fit,road,kg,cargo,step)
     if(v.charm)swingMirror(v,step)

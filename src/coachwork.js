@@ -8,6 +8,9 @@ import {underbody} from './underbody.js'
 import {plates} from './motor-record.js'
 
 import {vehicleFit,carriers} from './vehicle-surface.js'
+import {installStyle,setStyle} from './vehicle-style.js'
+import {bodyPoint} from './body-style.js'
+import {series} from './range.js'
 import {springUniforms,springPose,installDamage,setDamage} from './vehicle-finish.js'
 export {vehicleFit}
 const rubber=0x252826,iron=0x454745,chrome=0x9b9c96
@@ -229,6 +232,7 @@ export class Coachwork{
     const group=(geo,limit)=>{
       const mesh=new THREE.InstancedMesh(geo,mat,limit)
       installDamage(mesh.geometry,limit)
+      installStyle(mesh.geometry,limit)
       mesh.frustumCulled=false;mesh.count=0
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       mesh.layers.enable(1);mesh.layers.enable(2)
@@ -258,16 +262,19 @@ export class Coachwork{
     a[3]=hash(v.id)%plates.length
     a[11]=lampBits(v,g.time,v.id===g.driving,Object.keys(g.cache['boot/'+v.id]||{}).length)
     if(v.id===g.driving)springPose(mesh.material,v,vehicleFit[k])
+    setStyle(mesh,mesh.count,v)
     setDamage(mesh,mesh.count,v)
     mesh.setMatrixAt(mesh.count++,matrix)
     if(v.tumble&&Math.abs(v.tumble.angle)>.32){
       const base=this.bottoms[k]??=this.floor(k)
+      setStyle(base,base.count,v)
       setDamage(base,base.count,v)
       base.setMatrixAt(base.count++,matrix)
     }
     if(v.rack){
       const {x,length,h}=carriers[k]
-      const local=this.rackLocal.makeScale(length/1.37,1,1).setPosition(x,h,0)
+      const [centre,height]=bodyPoint(series(v).shape,x,h)
+      const local=this.rackLocal.makeScale(length/1.37,1,1).setPosition(centre,height,0)
       const m=this.rackWorld.multiplyMatrices(matrix,local),e=m.elements
       e[3]=e[7]=e[11]=0;e[15]=2
       this.carriers.setMatrixAt(this.carriers.count++,m)

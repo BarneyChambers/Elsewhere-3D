@@ -2,6 +2,7 @@ import {classics} from './classics.js'
 import * as THREE from 'three'
 import {TouringFleet} from './caravan-view.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {FleetTrim} from './fleet-trim.js'
 import {Coachwork,vehicleFit} from './coachwork.js'
 import {carDoors} from './boarding.js'
 import {carRotation} from './driver.js'
@@ -10,6 +11,10 @@ import {compressed} from './files.js'
 import {dist2,hash} from './geo.js'
 import {coats,paintCode,depotCoats} from './garage.js'
 import {suspension} from './vehicle-surface.js'
+import {installStyle,setStyle} from './vehicle-style.js'
+import {visiblePaint,schemes} from './paint-range.js'
+import {series} from './range.js'
+import {arrivalHeight} from './exploration-cars.js'
 import {springUniforms,springPose,installDamage,setDamage,sidePanels} from './vehicle-finish.js'
 export {suspension}
 
@@ -19,7 +24,9 @@ const limit=400
 const paint=[0xe4d8a5,0x639da5,0xb4654c,0x578b78,0xd69c50,0xb34e3c,0xcad6c8,0x557b9d,
   0x613e3c,0x364c4d,0x32404c,0x95978b,0x66785a,0xc5a995,0x547280,0xc7c1ac]
 const factory=new THREE.Color(1.066,1.062,1.041)
-const tint=[...paint,...coats.map(entry=>entry[1])].map(n=>new THREE.Color((n>>16)/200,((n>>8)&255)/200,(n&255)/200))
+const swatch=n=>new THREE.Color((n>>16)/200,((n>>8)&255)/200,(n&255)/200)
+const tint=[...paint,...coats.map(entry=>entry[1])].map(swatch)
+const paintTints=new Map(schemes.map(p=>[p,swatch(p.body)]))
 
 // Reuse the solid body's vertex and instance buffers. Only draw triangles
 // around the windows a second time, after opaque seats and skin.
@@ -60,6 +67,7 @@ async function vehicleType(name,view){
     const mesh=new THREE.InstancedMesh(geo,material,limit)
     mesh.setColorAt(0,tint[0]);mesh.count=0;mesh.frustumCulled=false
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
+    if(names.indexOf(name)>=4)installStyle(geo,limit,lod===0)
     if(lod===0){
       mesh.layers.enable(1);mesh.layers.enable(2)
       const config=cabins[names.indexOf(name)-4]
@@ -87,6 +95,7 @@ export class Fleet{
     this.bands=await Promise.all(names.map(n=>vehicleType(n,view)))
     this.m=new THREE.Matrix4()
     this.detail=new Coachwork(view)
+    this.trim=new FleetTrim(view)
     this.touring=new TouringFleet(view)
     for(const m of [...this.bands.flat(),...this.detail.batches])m.traverse(o=>o.layers.enable(5))
     this.leaf=new THREE.Matrix4();this.hinge=new THREE.Matrix4()
@@ -96,7 +105,7 @@ export class Fleet{
   sync(view,g){
     const origin=view.origin,q=view.quality,near=[23,37,58][q]**2,far=[88,126,169][q]**2
     for(const pair of this.bands)for(const m of pair)m.count=0
-    this.detail.clear()
+    this.detail.clear();this.trim.clear()
     const list=this.candidates
     list.length=0
     const addCandidate=(v,drivable)=>{
@@ -123,17 +132,20 @@ export class Fleet{
       }
       m.makeRotationFromEuler(carRotation(v,this.euler))
       const slide=v.tumble?.offset||0
-      m.setPosition(v.p[0]-origin[0]-v.u[1]*slide,v.y+v.ride,v.p[1]-origin[1]+v.u[0]*slide)
+      m.setPosition(v.p[0]-origin[0]-v.u[1]*slide,v.y+v.ride+(g.arrival?.id===v.id?arrivalHeight(g.time-g.arrival.time):0),v.p[1]-origin[1]+v.u[0]*slide)
       const a=m.elements
       // Bottom row is reserved by the vertex shader, outside the affine part.
       const detailed=drivable&&d<[15,26,39][q]**2&&this.detail.parts[v.model||0].count<24
-      a[15]=2;a[3]=detailed?2:drivable?1:0;a[7]=v.id===g.driving?(v.headlights?2:1):0;a[11]=v.brake&&v.id===g.driving?1:0
+      const shape=drivable&&series(v).shape
+      a[15]=shape?2.25:2;a[3]=detailed?2:drivable?1:0;a[7]=v.id===g.driving?(v.headlights?2:1):0;a[11]=v.brake&&v.id===g.driving?1:0
       const variant=hash(v.id)
       const finish=drivable&&coats[v.finish]?v.finish:depotCoats[v.operator]
-      const color=drivable&&v.model>=4&&finish==null?factory:tint[finish!=null?paint.length+finish:variant%paint.length]
+      const enamel=drivable&&visiblePaint(v)
+      const color=enamel?paintTints.get(enamel):drivable&&v.model>=4&&finish==null?factory:tint[finish!=null?paint.length+finish:variant%paint.length]
       if(drivable||finish!=null)a[3]+=paintCode(v)/64
       if(drivable){
         if(v.id===g.driving&&mesh.material.defines.CABIN)springPose(mesh.material,v,vehicleFit[v.model||0])
+        setStyle(mesh,i,v)
         setDamage(mesh,i,v)
       }
       let cuts=0
@@ -143,7 +155,8 @@ export class Fleet{
         const rot=this.hinge.makeRotationY(door.angle)
         rot.setPosition(x-x*Math.cos(door.angle)-z*Math.sin(door.angle),0,z+x*Math.sin(door.angle)-z*Math.cos(door.angle))
         const leaf=this.leaf.multiplyMatrices(m,rot),c=leaf.elements
-        c[3]=a[3];c[7]=a[7];c[11]=3*door.side;c[15]=3
+        c[3]=a[3];c[7]=a[7];c[11]=3*door.side;c[15]=shape?3.25:3
+        setStyle(mesh,mesh.count,v)
         setDamage(mesh,mesh.count,v)
         mesh.setMatrixAt(mesh.count,leaf)
         mesh.setColorAt(mesh.count++,color)
@@ -153,9 +166,12 @@ export class Fleet{
       mesh.setMatrixAt(i,m)
       mesh.setColorAt(i,color)
       a[11]=v.brake&&v.id===g.driving?1:0
-      if(detailed)this.detail.add(g,v,m)
+      if(detailed){
+        if(shape&&mesh.material.defines.CABIN)this.trim.add(series(v),v,m,color,enamel)
+        this.detail.add(g,v,m)
+      }
     }
-    this.detail.flush()
+    this.detail.flush();this.trim.flush()
     this.touring.sync(g,shadows,shade,origin)
     for(const pair of this.bands)for(const b of pair){
       b.visible=b.count>0

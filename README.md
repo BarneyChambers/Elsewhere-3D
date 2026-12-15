@@ -226,7 +226,13 @@ The ads cover street parking within 1.5 km. The local edition skips cars you hav
 
 ![Six classics in Monkhaven](docs/screens/motors.jpg)
 
-Ten cars turn up in the sandbox. The condition of the roads, the gear you bring and how far you need to go all influence the choice. Both 4×4s come with trail tyres. The Vesper S is scarce and has just 15 kg of boot space. Check the boot for things the previous driver left behind. A luggage rack at a Sunray service station buys extra capacity.
+There are **300 cars** in ten families, including the original models below. In **Exploration**, open **Shift + V**, search by name or number and press **Enter** to preview the first match. Pick a paint and choose **Spawn in front of me**. Face a clear road or dry ground. The car drops a short distance, lands facing forward and stays in the save. It arrives with a full tank and an empty boot. Stop first if you're already driving. In free flight, press **U** to land nearby.
+
+The 290 additional variants share the original ten chassis and use different proportions, rooflines, lighting, grilles, racks, protective bars, spoilers and performance settings. The road and off-road scores compare the stock cars. Actual speed depends on tyres, surface, fuel, luggage and condition. The [GTABase vehicle guide](https://www.gtabase.com/gta-6/vehicles/) informed the range of vehicle classes. The cars, handling values and paint schemes are Elsewhere designs.
+
+New private variants roll a factory finish separately from the model. Across 52 paints, the odds are 64% common, 23% uncommon, 9.5% rare, 3% epic and 0.5% legendary. Company markings and the original ten factory liveries stay intact. A garage respray covers the factory finish. Your saved car keeps its original roll.
+
+The condition of the roads, the gear you bring and how far you need to go all influence the choice. Both 4×4s come with trail tyres. The Vesper S is scarce and has just 15 kg of boot space. Check the boot for things the previous driver left behind. A luggage rack at a Sunray service station buys extra capacity.
 
 | Car | Character | Dry road speed (km/h) | Boot (kg) | With rack (kg) |
 | --- | --- | ---: | ---: | ---: |

@@ -1,3 +1,5 @@
+import {assignSeries} from './range.js'
+import {paintRoll} from './paint-range.js'
 import {classics} from './classics.js'
 import {companies} from './companies.js'
 import {dist2,hash,random} from './geo.js'
@@ -43,6 +45,14 @@ export function assignFleet(tile){
         v.livery=owner()<.52?0:index<2||index===5?2:1
       }
       if(owner()<(trail?.48:.138))v.dirt=[.086+owner()*.286,.092+owner()*.271,0,0]
+    }
+  }
+  for(const v of tile.vehicles){
+    assignSeries(v,tile.seed)
+    // Preserve company lettering and the original ten factory liveries.
+    if(v.variant>=10&&v.operator==null){
+      delete v.finish;delete v.livery
+      v.scheme=paintRoll(v.id,tile.seed)
     }
   }
   for(const v of tile.wrecks)assign(v,true)

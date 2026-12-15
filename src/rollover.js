@@ -1,5 +1,5 @@
 import {clamp} from './geo.js'
-import {cars} from './car-models.js'
+import {carSpec} from './range.js'
 
 const quarter=Math.PI*.5
 const circle=4*quarter
@@ -64,7 +64,7 @@ export function trip(g,v,tune,c,close,impulse){
 export function restoreRoll(v){
   const r=v.tumble
   if(r==null)return
-  const tune=cars[v.model||0]
+  const tune=carSpec(v)
   if(v.tow||r.age<0||![r.angle,r.rate,r.age].every(Number.isFinite)||Math.abs(r.angle)>4*circle||Math.abs(r.rate)>10||
       r.recover!=null&&(r.recover<0||r.recover>9||!Number.isFinite(r.recover)||!Number.isFinite(r.from)||Math.abs(r.from)>circle)){
     delete v.tumble
@@ -88,7 +88,7 @@ export function settleRoll(v){
   r.rate=0;r.angle=a>Math.PI?a-circle:a< -Math.PI?a+circle:a
   r.rest=true
   delete r.recover;delete r.from
-  support(cars[v.model||0],r,r.angle)
+  support(carSpec(v),r,r.angle)
 }
 
 export function recoverVehicle(g,v){
@@ -106,7 +106,7 @@ export function recoverVehicle(g,v){
   r.recover=0;r.from=r.angle;r.rest=false
   v.modified=true
   g.sound('craft',v.p)
-  g.message('Righting '+cars[v.model||0].name,1.27)
+  g.message('Righting '+carSpec(v).name,1.27)
   return true
 }
 

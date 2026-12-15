@@ -1,3 +1,5 @@
+import {series} from './range.js'
+import {bodyPoint} from './body-style.js'
 import {poseRoll} from './rollover.js'
 import {lowered} from './tyre-condition.js'
 import {classics} from './classics.js'
@@ -56,22 +58,40 @@ export const carriers=[
 ]
 const cab=[0,0,0,.302,0,0,-.46,0]
 const beds=[0,0,0,.775,0,0,.65,0]
+const shells=new Map()
+function shaped(v,k){
+  const model=series(v)
+  if(!model.shape)return null
+  let shell=shells.get(model)
+  if(shell)return shell
+  const p=profiles[k],curve=[]
+  for(let j=0;j<p.length;j+=2){
+    const [x,y]=bodyPoint(model.shape,p[j],p[j+1])
+    curve.push(x,y)
+  }
+  const {x,h,length}=carriers[model.model]
+  const [cx,cy]=bodyPoint(model.shape,x,h)
+  shell={curve,carrier:{x:cx,h:cy,length}}
+  shells.set(model,shell)
+  return shell
+}
 export function platform(v,wreck=false){
   // Wrecks keep slots 4–7 in the walkable profiles.
   const model=v.model||0
   const k=wreck?4+model%4:model>=4?model+4:model
-  return {v,k,wreck,cab:cab[k]||0,bed:beds[k]||0}
+  const style=wreck?null:shaped(v,k)
+  return {v,k,wreck,cab:beds[k]&&style?style.curve[0]:cab[k]||0,bed:beds[k]||0,style}
 }
 export function parked(deck,driver){
   return deck&&deck.v.id!==driver&&!deck.v.rolling&&!deck.v.tumble&&Math.abs(deck.v.v||0)<.05
 }
-function shell(deck,x,z){
+export function shell(deck,x,z){
   if(deck.v.rack&&!deck.wreck){
-    const carrier=carriers[deck.v.model||0]
+    const carrier=deck.style?.carrier||carriers[deck.v.model||0]
     if(Math.abs(x-carrier.x)<carrier.length*.5&&Math.abs(z)<.629)return carrier.h+.338
   }
   if(deck.bed&&x<deck.cab)return deck.bed
-  const a=profiles[deck.k]
+  const a=deck.style?.curve||profiles[deck.k]
   let i=2
   while(i<a.length-2&&x>a[i])i+=2
   const h=mix(a[i-1],a[i+1],clamp((x-a[i-2])/(a[i]-a[i-2])))
@@ -88,7 +108,7 @@ export function roofAt(space,deck,p){
   const cp=Math.cos(v.pitch),cb=Math.cos(v.bank),tp=Math.tan(v.pitch),tb=Math.tan(v.bank)
   // Start at the upper surface. On a graded pickup the back of the
   // cab can project over the bed, and the upper face is encountered first.
-  let x=u,z=w,h=deck.bed?profiles[deck.k][1]:shell(deck,u,w)
+  let x=u,z=w,h=deck.bed?(deck.style?.curve||profiles[deck.k])[1]:shell(deck,u,w)
   for(let k=0;k<3;k++){
     x=u/cp+tp*(h/cb-w*tb)
     z=w/cb-h*tb

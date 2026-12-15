@@ -51,7 +51,7 @@ function comparison(old,next){
 }
 function result(t){
   const current=sameSetup(t.draft,t.fitted)
-  return comparison(t.baseline,current?t.baseline:roadTest(t.model,t.draft))
+  return comparison(t.baseline,current?t.baseline:roadTest(t.model,t.draft,t.variant))
 }
 const tip=t=>setupFor(t.draft)?.hint||'Custom setup. Compare the slide and roll with your current car.'
 const prompt=t=>sameSetup(t.draft,t.fitted)?'Fitted':'Fit '+(setupFor(t.draft)?.name||'custom')
@@ -96,7 +96,7 @@ export function bindBench(app){
 }
 function onBench(v){
   const fitted=v.setup||factory
-  return {id:v.id,model:v.model||0,fitted,draft:fitted.slice(),baseline:roadTest(v.model||0,fitted)}
+  return {id:v.id,variant:v.variant,model:v.model||0,fitted,draft:fitted.slice(),baseline:roadTest(v.model||0,fitted,v.variant)}
 }
 export function benchCommand(app,key,render){
   const {game:g,data}=app

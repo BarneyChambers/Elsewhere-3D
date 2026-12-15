@@ -1,4 +1,4 @@
-import {cars} from './car-models.js'
+import {carSpec} from './range.js'
 
 // Stored on each individual vehicle. Preserve an exact stock preset for old
 // saves. The five integer detents are the only inputs accepted from disk.
@@ -29,7 +29,7 @@ export function fitSetup(v,steps){
 
 const fitted=new WeakMap()
 export function handling(v){
-  const base=cars[v.model||0],s=v.setup
+  const base=carSpec(v),s=v.setup
   if(!s)return base
   const saved=fitted.get(s)
   if(saved?.base===base&&sameSetup(s,saved.steps))return saved
@@ -42,7 +42,7 @@ export function handling(v){
   const tune={...base,base,steps:s.slice(),
     max:base.max*gearing,launch:base.launch/gearing,power:base.power/gearing,
     spring:base.spring*Math.sqrt(stiffness),stiffness,damping:1+damper*.115,
-    rack:1+rack*.076,rotation:rotate/3}
+    rack:(base.rack??1)*(1+rack*.076),rotation:rotate/3}
   fitted.set(s,tune)
   return tune
 }

@@ -1,6 +1,6 @@
 import {recoverVehicle} from './rollover.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
-import {motorAction} from './motor-panel.js'
+import {motorAction,motorInput} from './motor-panel.js'
 import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
@@ -674,6 +674,7 @@ class App{
       const el=e.target,k=el.dataset.option
       if(this.panelId==='journal'&&this.group==='Tapes'&&tuneDeck(this.game,el))this.packChanged=true
       if(k){this.settings[k]=el.type==='checkbox'?el.checked:Number(el.value);this.options(k);if($('n-'+k))$('n-'+k).textContent=el.value}
+      if(el.id.startsWith('motor'))motorInput(this,el,panel)
       if(el.id==='testKit')this.testKit=el.checked
       if(el.id==='siege')this.siege=el.checked
       if(el.id==='seed'){
@@ -750,7 +751,12 @@ class App{
             if(!e.repeat)this.cmd('motors:name')
             return
           }
-          if(key==='KeyV'&&e.shiftKey&&e.target.id!=='motorName'){if(!e.repeat)this.close();return}
+          if(e.target.id==='motorSearch'&&key==='Enter'&&!e.isComposing){
+            e.preventDefault()
+            if(!e.repeat)this.cmd('motors:first')
+            return
+          }
+          if(key==='KeyV'&&e.shiftKey&&!e.target.matches('input,select')){if(!e.repeat)this.close();return}
         }
         if(e.target.matches('input,select,textarea'))return
         if(this.panelId==='pack'&&!e.repeat&&!e.altKey&&!e.metaKey&&!e.ctrlKey){
@@ -787,6 +793,10 @@ class App{
       if(key==='KeyU'&&!g.benchmark){
         e.preventDefault()
         toggleFlight(g);this.input=input()
+        return
+      }
+      if(key==='KeyV'&&e.shiftKey&&g.mode==='explore'){
+        this.show('journal',{group:'Cars',motors:{catalog:true,model:5,...this.lastCar}})
         return
       }
       if(g.flight){

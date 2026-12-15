@@ -5,6 +5,8 @@ import {restoreSightings} from './observations.js'
 import {Wildlife} from './wildlife.js'
 import {restoreRoll,recoverVehicle} from './rollover.js'
 import {cars} from './car-models.js'
+import {carSpec} from './range.js'
+import {restoreModel,visiblePaint,paintName} from './paint-range.js'
 import {charms} from './motor-goods.js'
 import {installPart} from './motor-service.js'
 import {worstTyre,restoreTyre} from './tyre-condition.js'
@@ -85,6 +87,8 @@ export class Game extends Survival{
       for(const k of fields)if(Object.hasOwn(saved,k))this[k]=saved[k]
       for(const v of Object.values(this.vehicles)){
         if(!Number.isInteger(v.model)||!cars[v.model])v.model=0
+        restoreModel(v)
+        v.burnout=v.burnAxles=0
         restoreRoll(v)
         restoreRuns(v)
         if(!validSetup(v.setup))delete v.setup
@@ -175,7 +179,11 @@ export class Game extends Survival{
   }
   reindex(changed=true){
     const list=this.structures.filter(b=>b.w&&b.h>.33&&this.space.get(b.p))
-    for(const v of Object.values(this.vehicles))if(this.space.get(v.p))list.push({...v,vehicle:v,w:4.46,d:1.93,h:cars[v.model||0].roof})
+    for(const v of Object.values(this.vehicles))if(this.space.get(v.p)){
+      const spec=carSpec(v)
+      list.push({...v,vehicle:v,w:spec.halfLength?spec.halfLength*2+.132:4.46,
+        d:spec.halfLength?spec.halfWidth*2+.128:1.93,h:spec.roof})
+    }
     for(const v of Object.values(this.wreckage))if(this.space.get(v.p))list.push({...v,vehicle:v,w:4.41,d:1.87,h:[1.46,1.72,1.74,2.04][v.model%4]})
     for(const t of Object.values(this.caravans))if(this.space.get(t.p))list.push(trailerShape(t))
     if(this.mission?.tower&&this.space.get(this.mission.tower))list.push({id:'relay',p:this.mission.tower,y:this.mission.y,u:[1,0],w:2.07,d:1.71,h:1.45})
@@ -442,7 +450,9 @@ export class Game extends Survival{
     if(!this.room)for(const car of Object.values(this.vehicles)){
       if(!this.canReachCar(car))continue
       const action=car.tumble?'Right vehicle':car.hp<=0?'Disabled':car.fuel<=0?'Out of fuel':'Drive'
-      push(car,'car',action+'  ·  '+carName(car)+'  ·  '+Math.round(car.fuel)+'% fuel',3.74)
+      const paint=visiblePaint(car)
+      const badge=paint?'  ·  '+paintName(paint):''
+      push(car,'car',action+'  ·  '+carName(car)+badge+'  ·  '+Math.round(car.fuel)+'% fuel',3.74)
     }
     if(!this.room&&this.nearWater()&&this.bag.empty)push({p,y:this.y},'water','Fill bottle',1)
     this.prompt=best

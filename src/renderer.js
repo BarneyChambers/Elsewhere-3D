@@ -186,6 +186,7 @@ export class View {
     // The shared depth pass normally uses the crowd palette. Wildlife
     // carries a smaller species-specific palette and the same vertex rig.
     const depth=this.depthMat
+    depth.defines.VEHICLE_DEPTH=1
     depth.uniforms={...depth.uniforms,poses:U(null)}
     depth.onBeforeRender=(gl,scene,camera,geometry,object)=>{
       const poses=object.material.uniforms?.poses?.value||this.uniforms.poses.value

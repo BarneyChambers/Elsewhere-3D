@@ -61,8 +61,8 @@ export const chassisVertex=`
  varying float crease;
  #ifdef CABIN
  uniform vec4 axleData;
- attribute vec4 panelDirt;
- varying vec4 residue;
+ attribute vec4 panelDirt,coachAccent;
+ varying vec4 residue,accent;
  varying vec2 accessory;
  #endif
  void bendBody(inout vec3 p){
@@ -238,6 +238,7 @@ export const windshieldFunctions=`
 export const chassisDeform=`
 #ifdef CABIN
   residue=panelDirt;
+  accent=coachAccent;
   // Some source models weld the wheel arch to the tyre. Blend flex at
   // that seam and leave the rotating disc to the separate hub geometry.
   float axis=position.x<0.?axleData.x:axleData.y;
@@ -278,6 +279,49 @@ export const enamelFinish=`
    float shade=.506+min(.471,luma*.49)-.063*mud;
    albedo=mix(albedo,shade*vc,metal*.987);
    shine+=.133*metal;
+   float pattern=floor(accent.w*255.+.5);
+   if(pattern>.5){
+     // Factory contrast enamel follows the panel boundaries in the
+     // original mesh coordinates, even with a door open or a dent.
+     float side=step(.59,abs(rest.z))*(1.-smoothstep(.44,.74,abs(n.y)));
+     float upper=smoothstep(.51,.83,abs(n.y))*smoothstep(.63,.82,rest.y);
+     float slope=rest.y-.51+.067*rest.x;
+     float mask=0.;
+     if(pattern==1.){
+       mask=side*(1.-smoothstep(.009,.019,abs(abs(slope-.122)-.037)));
+     }else if(pattern==2.){
+       mask=smoothstep(rails.y-.125,rails.y-.103,rest.y);
+     }else if(pattern==3.){
+       mask=upper*(1.-smoothstep(.112,.127,abs(rest.z-.267)))+
+            side*(1.-smoothstep(.014,.03,abs(slope-.054)));
+     }else if(pattern==4.){
+       mask=side*(1.-smoothstep(.591,.607,rest.y));
+     }else if(pattern==5.){
+       float slash=rest.x-rest.y*.84+1.09;
+       mask=side*(1.-smoothstep(.052,.069,abs(abs(slash)-.14)))*smoothstep(.43,.52,rest.y);
+       mask=max(mask,upper*(1.-smoothstep(.069,.084,abs(abs(rest.z)-.286))));
+     }else if(pattern==6.){
+       mask=upper*(1.-smoothstep(.109,.123,abs(abs(rest.z)-.16)));
+     }else if(pattern==7.){
+       mask=smoothstep(-1.36,1.62,rest.x+rest.y-.77);
+     }else{
+       float arc=rest.y+.13*rest.x+.041*sin(rest.x*3.)-.624;
+       float foil=abs(rest.z)-.22+.074*cos(rest.x*2.113);
+       if(pattern==8.){
+         float line=abs(abs(arc)-.088);
+         mask=max(side*(1.-smoothstep(.017,.03,line)),upper*(1.-smoothstep(.044,.057,abs(foil))));
+         mask=max(mask,side*.84*(1.-smoothstep(.11,.137,abs(rest.x+.24)+abs(arc)*1.23)));
+       }else{
+         float ray=rest.x-.65*rest.y;
+         float flare=smoothstep(-.42,1.73,ray);
+         mask=max(smoothstep(.008,.037,arc)*(1.-smoothstep(.078,.095,arc))*side,
+           max(.76*flare,upper*(1.-smoothstep(.102,.116,abs(foil+.16)))));
+       }
+       shine+=metal*.164;
+       spec+=metal*.133;
+     }
+     albedo=mix(albedo,accent.xyz*(shade*1.227),min(1.,mask)*metal*faded);
+   }
    if(trimID==17.){
      float edge=1.-smoothstep(.012,.021,abs(pin-.04));
      albedo=mix(albedo,vec3(.974,.86,.603),edge*inset*faded);

@@ -1,4 +1,5 @@
-import {cars} from './car-models.js'
+import {carSpec,series} from './range.js'
+import {bodyPoint} from './body-style.js'
 import {classics} from './classics.js'
 import {Vector3 as V,Euler} from 'three'
 import {add,clamp,dist2,hash,turn} from './geo.js'
@@ -16,6 +17,16 @@ const sections=[
   [[-camper.x,1.881],[-1.41,2.197],[-.506,2.31],[1.317,2.249],[camper.x,1.742]]
 ]
 const halfLength=2.23
+const outlines=new Map()
+function profileFor(model,k){
+  if(!model?.shape)return sections[k]
+  let line=outlines.get(model)
+  if(!line){
+    line=sections[k].map(a=>bodyPoint(model.shape,...a))
+    outlines.set(model,line)
+  }
+  return line
+}
 const widths=[.869,.889,.799,.868,...classics.map(v=>v.tune.halfWidth)]
 const radius=.291
 const startSpeed=2.64
@@ -24,7 +35,7 @@ const startSpeed=2.64
 // uses only the velocity into the panel, so glancing contact stays cheap.
 // Heavy, high-clearance vehicles stand up better than a low, light coupé.
 export function infectedWear(v,closing=0){
-  const car=cars[v?.model]||cars[0]
+  const car=carSpec(v)
   const resistance=clamp(1320/car.kg,.66,1.25)*clamp(1.48/car.roof,.84,1.12)
   if(closing<startSpeed)return .18*resistance
   return (.2+.0059*closing*closing)*resistance
@@ -42,9 +53,11 @@ function slab(a,b,r){
 export class VehicleHull{
   constructor(v,previous,dt){
     this.id=v.id;this.v=v.v||0;this.model=v.caravan?widths.length:v.model||0
-    this.length=v.caravan?camper.x:halfLength
+    const model=v.caravan?null:series(v)
+    this.profile=profileFor(model,this.model)
+    this.length=v.caravan?camper.x:model.shape?model.tune.halfLength+.066:halfLength
     this.lateral=v.lateral||0;this.speed=Math.hypot(this.v,this.lateral)
-    this.width=v.caravan?camper.z:widths[this.model]
+    this.width=v.caravan?camper.z:model.shape?model.tune.halfWidth:widths[this.model]
     this.p=v.p.slice();this.y=v.y+(v.tumble?0:v.ride||0);this.yaw=v.yaw
     this.capsized=!!v.tumble;this.projected=v.tumble?.width||this.width
     this.u=v.u
@@ -90,7 +103,7 @@ export class VehicleHull{
     const along=d.dot(this.front),side=d.dot(this.side),lift=d.dot(this.up)
     const edge=Math.min(this.length+r-Math.abs(along),this.width+r-Math.abs(side))
     if(edge<=-.26||this.up.y<.5)return 0
-    const profile=sections[this.model]
+    const profile=this.profile
     let i=1
     while(i<profile.length-1&&along>profile[i][0])i++
     const a=profile[i-1],b=profile[i]
@@ -104,7 +117,7 @@ export class VehicleHull{
     const x=d.dot(this.front),z=d.dot(this.side),y=d.dot(this.up)
     const dx=this.length+r-Math.abs(x),dz=this.width+r-Math.abs(z)
     if(dx<=0||dz<=0||y<-.14)return false
-    const profile=sections[this.model]
+    const profile=this.profile
     let i=1
     while(i<profile.length-1&&x>profile[i][0])i++
     const a=profile[i-1],b=profile[i]

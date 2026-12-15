@@ -1,7 +1,8 @@
 import {benchPanel} from './workshop.js'
 import {linked,camperName} from './caravan.js'
 import {companies} from './companies.js'
-import {cars} from './car-models.js'
+import {carSpec} from './range.js'
+import {visiblePaint,paintName} from './paint-range.js'
 import {esc,icon,button} from './icons.js'
 import {weight} from './items.js'
 import {garageVisit,estimate,coats,liveries,canPaint,luggageGain,luggageLimit,tankCount} from './garage.js'
@@ -47,9 +48,10 @@ export function garagePanel(app){
     '<button data-do="setup:handling" aria-pressed="'+tune+'">'+icon('settings',18)+'Handling</button></nav>'
   const tour=linked(g,v)
   const rig=tour&&data.rig!==false
-  const label=rig?camperName(tour):cars[v.model||0].name
+  const label=rig?camperName(tour):carSpec(v).name
   const swap=tour?'<button class="bayAngle" data-do="rigView">'+(rig?'Car only':'Show caravan')+'</button>':''
-  const bay='<div class="bayPreview"><span>'+esc(label)+'</span><small>Drag to rotate</small>'+
+  const enamel=visiblePaint(v)
+  const bay='<div class="bayPreview"><span>'+esc(label+(enamel&&!rig?' · '+paintName(enamel):''))+'</span><small>Drag to rotate</small>'+
     '<canvas id="bayCar" tabindex="0" aria-label="Vehicle preview. Drag or use left and right to rotate."></canvas>'+swap+'</div>'
   if(tune)return benchPanel(data.tuning,v,bay,tabs,close)
   const info='<div class="bayReadout">'+gauge('Fuel',Math.round(v.fuel),'%')+gauge('Condition',Math.ceil(v.hp),'%')+

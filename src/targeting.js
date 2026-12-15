@@ -1,6 +1,6 @@
 import {add,dist,dist2,facing,normal,sub} from './geo.js'
 import {doorHeight,doorSwing,openAmount} from './interaction.js'
-import {cars} from './car-models.js'
+import {carSpec} from './range.js'
 
 // The renderer supplies the actual centre ray, including the shoulder offset,
 // camera collision and pitch. Before the first draw use the survivor's view.
@@ -72,8 +72,8 @@ export function objectTarget(g,view,item,action,range){
   if(piece){
     base=g.room.y;h=piece.h;w=piece.w;depth=piece.d;u=piece.u
   }else if(action==='car'){
-    const model=cars[item.model||0]
-    base=y;h=model.roof;w=4.32;depth=model.halfWidth*2
+    const model=carSpec(item)
+    base=y;h=model.roof;w=2*(model.halfLength||2.16);depth=model.halfWidth*2
   }else if(action==='garage'){
     base=y-1.13;h=2.1;w=.97;depth=.8
   }else if(action==='relay'){

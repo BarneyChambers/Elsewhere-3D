@@ -247,7 +247,7 @@ export class Space{
       const deck=s.entity&&this.decks.get(s.entity)
       if(!deck)return false
       const {v}=deck,dx=p[0]-v.p[0],dz=p[1]-v.p[1]
-      return Math.abs(dx*v.u[0]+dz*v.u[1])<2.23&&Math.abs(dz*v.u[0]-dx*v.u[1])<.965
+      return Math.abs(dx*v.u[0]+dz*v.u[1])<(deck.w||4.46)*.5&&Math.abs(dz*v.u[0]-dx*v.u[1])<(deck.d||1.93)*.5
     })
   }
   // Discrete sweeps with a step smaller than the radius prevent tunnelling

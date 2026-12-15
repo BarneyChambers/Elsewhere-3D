@@ -4,7 +4,8 @@ import {classics} from './classics.js'
 import {vacantHitch,workshopTrailer} from './tow.js'
 import {dirtLevel} from './road-dirt.js'
 import {companies} from './companies.js'
-import {cars} from './car-models.js'
+import {carSpec} from './range.js'
+import {visiblePaint} from './paint-range.js'
 import {change} from './items.js'
 import {roomFor} from './packing.js'
 import {dist2,normal,dot,sub,hash} from './geo.js'
@@ -20,7 +21,7 @@ const hold=[28,47,86,72,...classics.map(v=>v.hold)],extra=[18,24,32,26,...classi
 export const luggageGain=v=>extra[v.model||0]
 export const luggageLimit=v=>hold[v.model||0]+(v.rack?luggageGain(v):0)
 export const paintCode=v=>coats[v.finish]?16+(liveries[v.livery]?v.livery:0):
-  companies[v.operator]?19+v.operator:v.model>=4?15:(hash(v.id)>>>8)%16
+  companies[v.operator]?19+v.operator:visiblePaint(v)?16:v.model>=4?15:(hash(v.id)>>>8)%16
 
 const speed=v=>Math.hypot(v.v||0,v.lateral||0)
 function inBay(v,pump){
@@ -56,7 +57,7 @@ export function fitHandling(g,pump,id,steps){
   const v=garageVisit(g,pump)?.v
   if(!v||v.id!==id||!fitSetup(v,steps))return false
   g.sound('craft')
-  g.message(cars[v.model||0].name+' · '+setupName(v)+' setup fitted')
+  g.message(carSpec(v).name+' · '+setupName(v)+' setup fitted')
   if(!g.driving)g.gesture={name:'Fixing_Kneeling',length:1.14}
   return true
 }
@@ -150,7 +151,7 @@ export function serviceBay(g,pump,job,finish,livery){
   if(!g.driving)g.gesture={name:'Fixing_Kneeling',length:1.14}
   if(job==='wash'){g.message('Bodywork washed');return true}
   if(job==='rack'||job==='repair'||job==='fill'&&order.amount>=20)g.train('drive',2)
-  const report=job==='can'?'Fuel can packed':cars[v.model||0].name+' · '+
+  const report=job==='can'?'Fuel can packed':carSpec(v).name+' · '+
     ({fill:'Tank '+Math.round(v?.fuel)+'%',repair:'Restored',rack:'Boot '+(v&&luggageLimit(v))+' kg',
       tour:'Caravan hitched',tyres:order.label,paint:coats[finish]?.[0]+' '+liveries[livery]})[job]
   g.message(report)

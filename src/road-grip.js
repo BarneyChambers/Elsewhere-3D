@@ -66,7 +66,17 @@ function rough([x,z],size){
   return size*(Math.sin(x*2.84-z*1.03)*.41+Math.cos(z*3.8+x*1.31)*.33+
     Math.sin(x*7.75+z*7.1)*.12+Math.sin(z*1.45+x*.71)*.63)
 }
-export function roadSamples(g,v,fit){
+// Apply off-road tuning before tread and per-wheel load transfer.
+const tuned=new WeakMap()
+function trailContact(s,scale){
+  if(scale===1||s.name==='asphalt')return s
+  let map=tuned.get(s)
+  if(!map)tuned.set(s,map=new Map())
+  let value=map.get(scale)
+  if(!value)map.set(scale,value={...s,grip:s.grip*scale,drag:s.drag/scale})
+  return value
+}
+export function roadSamples(g,v,fit,roughGrip=1){
   const sp=g.space,side=normal(v.u),half=fit.z-.11
   const winter=g.packSnow>.48,wet=clamp(((g.wet||0)-.25)*1.42),soaked=wet>.66
   const xy=[],height=[],patch=[]
@@ -74,7 +84,7 @@ export function roadSamples(g,v,fit){
   for(const x of fit.axle)for(const sign of [-1,1]){
     const p=add(add(v.p,v.u,x),side,sign*half)
     const lane=roadContact(sp,p,winter,soaked)
-    const s=tread(v.trail?trailPatches.get(lane):lane,v.chains,v.flats?.[height.length])
+    const s=tread(trailContact(v.trail?trailPatches.get(lane):lane,roughGrip),v.chains,v.flats?.[height.length])
     xy.push(p);patch.push(s)
     height.push(sp.get(p)?sp.height(p)+rough(p,lane.bump):v.y)
     traction+=s.grip;resistance+=s.drag;roughness+=s.bump

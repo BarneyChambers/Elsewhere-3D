@@ -2,6 +2,7 @@ import {deformFace,facialDetail,jacketMask} from './expression.js'
 import {signWidth} from './label-atlas.js'
 import {signalGlass} from './signals.js'
 import {grimeFinish} from './road-dirt.js'
+import {styleVertex} from './body-style.js'
 import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish,tradePaint} from './vehicle-finish.js'
 import {dashFragment} from './fascia.js'
 import {cityFinish,reliefCuts,shopReflections,localPavers} from './city-finish.js'
@@ -274,6 +275,7 @@ export const fingers=`
 `
 export const vertex=`
 ${chassisVertex}
+${styleVertex}
 attribute vec2 surfaceData;
 varying float cutaway;
 #ifdef COACH
@@ -299,6 +301,16 @@ uniform float time;
 uniform vec2 windVelocity;
 #include <skinning_pars_vertex>
 #ifdef USE_INSTANCING
+ #ifdef DISTANT
+  attribute vec3 dyed;
+ #endif
+ varying vec3 rest;
+ #ifdef VEHICLE
+  varying vec3 vehicleInfo;
+ #endif
+ // Rigid cars never sample skeleton frames. Exclude these attributes
+ // entirely to fit body, paint and wheel data in 16 vertex slots.
+ #if !defined(VEHICLE) && !defined(COACH)
  uniform highp sampler2D poses;
  attribute vec4 rigJoints;
  #ifdef INFECTED
@@ -309,13 +321,6 @@ uniform vec2 windVelocity;
   attribute vec4 facade, opening;
  #else
   attribute vec2 crossPose;
- #endif
- #ifdef DISTANT
-  attribute vec3 dyed;
- #endif
- varying vec3 rest;
- #ifdef VEHICLE
-  varying vec3 vehicleInfo;
  #endif
  mat4 poseOf(int joint,int frame){
    int x=4*joint;
@@ -333,6 +338,7 @@ uniform vec2 windVelocity;
    if(w>.003)a=a*(1.-w)+poseOf(int(rigJoints.y),frame)*w;
    return a;
  }
+ #endif
 #endif
 void main(){
  cutaway=0.;
@@ -359,7 +365,7 @@ void main(){
  #include <skinning_vertex>
  #ifdef USE_INSTANCING
    rest=position;
-   #ifndef VEHICLE
+   #if !defined(VEHICLE) && !defined(COACH)
    if(instanceMatrix[3].w>2.5){gl_Position=vec4(3.,3.,3.,1.);return;}
    if(instanceMatrix[3].w>1.5){
    #endif
@@ -391,9 +397,14 @@ void main(){
       vehicleInfo=vec3(instanceMatrix[0].w,instanceMatrix[1].w,instanceMatrix[2].w);
       ${chassisDeform}
      #endif
+     #if defined(VEHICLE) || defined(COACH) || defined(VEHICLE_DEPTH)
+       // The reserved .25 flag identifies a shaped car, including a
+       // separate swinging door. Other rigid meshes share the depth pass.
+       if(fract(instanceMatrix[3].w)==.25)shapeBody(transformed,position);
+     #endif
      transformed=mat3(instanceMatrix)*transformed+instanceMatrix[3].xyz;
      objectNormal=mat3(instanceMatrix)*objectNormal;
-   #ifndef VEHICLE
+   #if !defined(VEHICLE) && !defined(COACH)
    }else{
      float encoded=-instanceMatrix[2].w;
      if(encoded>.5){
@@ -538,7 +549,7 @@ uniform sampler2D signs;
  uniform sampler2D vehiclePaint;
  uniform vec4 paintedSide;
  #ifdef CABIN
- varying vec4 residue;
+ varying vec4 residue,accent;
  varying vec2 accessory;
  uniform vec2 rails;
  uniform vec4 glassStops,faceWindows,sideWindows,posts,carDoor,axleData;
@@ -1573,7 +1584,7 @@ void main(){
  #if defined(VEHICLE) && !defined(GLAZING)
    // Fresh drifts collect on abandoned roofs. The warm vehicle that
    // is currently being driven sheds them from the bonnet.
-   canSettle=vehicleInfo.y<.5&&rest.y>.665;
+   canSettle=inPack<.5&&vehicleInfo.y<.5&&rest.y>.665;
  #endif
  if(icy>.023&&canSettle){
    float drift=snowDrift(worldXZ);
