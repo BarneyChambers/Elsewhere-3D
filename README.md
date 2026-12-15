@@ -32,7 +32,9 @@ The two city albums start on foot with a camera. Each photograph comes from the 
 | **Market square** · `centre` · stalls and a fountain in Govind Vihar | **Winter sun** · `winds` · shaded screens in Burj al-Raml |
 | **Blue tiles** · `porcelain` · patterned paving in Canto do Campo | **Tea lane** · `spice` · the café district of Govind Vihar |
 
-A link such as `?postcard=centre`, `?postcard=gt` or `?postcard=market&survival` opens the corresponding picture. You can still change the selection before playing. Postcards use the same seeded geography and streamed tiles as any other survivor. The starting positions, vehicles and items are curated.
+**High & low** opens six places on the same seed, `Halcyon`. Start with **The hanging train** at Wickhaven. Press **E** at lift A for the underground arcade or the S1 platform. **The garden stair** starts at number 64 and **Chapel Way** at an elevated street. For a walk away from town, choose **The lost stream**, **Six channels** or **Beyond the lagoon**.
+
+A link such as `?postcard=wickhaven`, `?postcard=gt` or `?postcard=market&survival` opens the corresponding picture. You can still change the selection before playing. Postcards use the same seeded geography and streamed tiles as any other survivor. The starting positions, vehicles and items are curated.
 
 ## Production review
 

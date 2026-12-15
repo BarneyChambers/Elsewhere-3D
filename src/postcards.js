@@ -1,6 +1,6 @@
 import {button,esc,icon} from './icons.js'
 
-export const collections=['On the road','Local life','City walks','Side streets']
+export const collections=['On the road','Local life','City walks','Side streets','High & low']
 export const postcards=[
   {id:'club',shelf:0,title:'Motor Club',
     body:'Six classics at the pub. The keys are still in them. Try the pink Finch or the Wildland 4×4.',
@@ -73,7 +73,25 @@ export const postcards=[
     hint:'Open Tab near clothing and check its storage space.'},
   {id:'spice',shelf:3,title:'Tea lane',
     body:'Find the kettle sign at number 23 under Govind Vihar’s painted balconies. The market is a few blocks away.',
-    hint:'Use M to explore the lanes around the café.'}
+    hint:'Use M to explore the lanes around the café.'},
+  {id:'wickhaven',shelf:4,title:'The hanging train',
+    body:'Take Lift A down to Wickhaven’s tiled arcade or go up to board the suspended train. Clevemere is four stops away.',
+    hint:'Press E at the lift. In Exploration, choose Ride S1 upstairs.'},
+  {id:'uphill',shelf:4,title:'The garden stair',
+    body:'Step inside number 64 on Yorkbridge Road. A flight of stairs cuts through the house and a second climbs to a garden above the street.',
+    hint:'Press E at the front door. Head up and out through the back.'},
+  {id:'upper',shelf:4,title:'Chapel Way',
+    body:'Two streets share the same strip of sky. Follow the ramp above the traffic, then look for the columns beneath the upper lane.',
+    hint:'In Exploration, U lets you fly up to the top deck.'},
+  {id:'ponor',shelf:4,title:'The lost stream',
+    body:'Brookfield Beck flows straight into the foot of a limestone tower. Follow its course to the spring beyond the ridge.',
+    hint:'Open N, then Places and Landforms to trace the buried reach.'},
+  {id:'flats',shelf:4,title:'Six channels',
+    body:'The Brierwood divides as it reaches the sea. Follow the reeds along the edge of the second marsh island, with a channel to either side.',
+    hint:'Press M to see the channels and their shares of river flow.'},
+  {id:'sands',shelf:4,title:'Beyond the lagoon',
+    body:'Walk the spine of a long sand island between the lagoon and open water. Look for driftwood where the grass gives way to beach.',
+    hint:'Use K in Exploration to set up a sunset photograph.'}
 ]
 
 export function tripState(files,id,survival,nonce){
@@ -95,7 +113,7 @@ export function galleryHTML({card,survival},files){
   const {start,picture}=files[main.id]
   const index=postcards.indexOf(main)+1
   const tabs=collections.map((name,i)=>
-    `<button data-do="shelf:${i}" aria-pressed="${main.shelf===i}">${name}</button>`).join('')
+    `<button data-do="shelf:${i}" aria-pressed="${main.shelf===i}">${esc(name)}</button>`).join('')
   const strip=postcards.filter(t=>t.shelf===main.shelf).map(t=>
     `<button class="tripThumb" data-do="pickCard:${t.id}" aria-pressed="${main===t}"><img alt="" src="${files[t.id].picture}"><span>${esc(t.title)}</span></button>`).join('')
   const mode=(active,id,name)=>`<button data-do="tripMode:${id}" aria-pressed="${active}">${icon(id==='survival'?'camp':'compass')} ${name}</button>`

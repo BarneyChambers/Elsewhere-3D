@@ -49,7 +49,7 @@ test('the twelve city walks cover every city style and start on dry, accessible 
     lanterns:'lantern',bluehour:'panel',highline:'glass',arcades:'stone',centre:'gallery',porcelain:'tile',
     gables:'timber',bricklane:'brick',dial:'tile',greenway:'veranda',winds:'court',spice:'gallery'
   }
-  const stops=postcards.filter(card=>card.shelf>=2)
+  const stops=postcards.filter(card=>card.shelf===2||card.shelf===3)
   assert.equal(stops.length,12)
   const families=new Set(),lands=new Map()
   for(const {id} of stops){
@@ -73,6 +73,32 @@ test('the twelve city walks cover every city style and start on dry, accessible 
     if(id==='porcelain')assert.ok(t.labels.length>160,'Canto do Campo should retain the last shop signs')
   }
   assert.deepEqual([...families].sort(),Object.keys(districts).sort())
+})
+
+test('High & low starts on foot beside each live survey, with a clear landing and camera',()=>{
+  const world=new World('Halcyon'),land=new Land(world)
+  const [house,,,station,,upper]=world.levelDestinations()
+  const [,sink]=world.karstDestinations(),[,,marsh,,bar]=world.coastalDestinations()
+  const places={uphill:house,wickhaven:station,upper,ponor:sink,flats:marsh,sands:bar}
+  const stops=postcards.filter(card=>card.shelf===4)
+  assert.equal(stops.length,6)
+  for(const {id} of stops){
+    const s=tripState(files,id,false,73),g=new Game(s,{mode:s.mode,nonce:s.nonce,saved:s})
+    const f=places[id].feature
+    assert.equal(s.seed,world.seed)
+    assert.equal(s.bag.camera,1)
+    assert.ok(dist(s.p,places[id].p)<(id==='flats'?150:20))
+    const [x,y]=s.p.map(tile)
+    g.integrate(land.generate(x,y,0))
+    g.readyAtSpawn(true)
+    assert.equal(g.space.water(g.p),false,id)
+    assert.equal(g.space.room(g.p),null,id)
+    assert.ok(dist(s.p,g.p)<.01,id)
+    assert.deepEqual(g.space.safeSpot(g.p,.4,true,2),g.p,id)
+    if(id==='wickhaven')assert.ok(g.space.nearby(g.p,'fixtures',4).some(t=>t.code==='A'&&t.level===0))
+    if(id==='uphill')assert.ok(g.space.nearby(g.p,'doors',4).some(t=>t.id===f.id))
+    if(id==='flats'||id==='sands')assert.equal(world.terrainAt(...g.p).delta,f.delta.id)
+  }
 })
 
 test('Briar Pass still rolls on its actual guardrail, then saves in the new slot',async()=>{
