@@ -10,6 +10,7 @@ import {items} from '../src/items.js'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const read=path=>readFileSync(resolve(root,path),'utf8').replaceAll('\r\n','\n')
 const rows=JSON.parse(read('docs/Production-backlog.json'))
+const features=JSON.parse(read('docs/Features.json'))
 const changes=JSON.parse(read('tools/production/changes.json'))
 const sample=JSON.parse(read('docs/Interior-sample.json'))
 const draft=JSON.parse(read('docs/Zombie-outfits.json'))
@@ -32,12 +33,12 @@ const styles=fonts.map(([family,name,weight])=>{
 const licenses=fonts.map(([,n])=>read('node_modules/@fontsource/'+n+'/LICENSE')).join('\n')
 const html=body.replace('REPORT_CSS',()=>styles+'\n'+read('tools/production/review.css'))
   .replace('COVER_IMG',await art('epic',1120)).replace('GAME_LOGO',await art('word',368))
-  .replace('REPORT_DATA',()=>block({rows,changes,sample,wardrobe})).replace('REPORT_SCRIPT',()=>script.text)
+  .replace('REPORT_DATA',()=>block({rows,changes,sample,wardrobe,features})).replace('REPORT_SCRIPT',()=>script.text)
   .replace('LICENSES',()=>licenses.replaceAll('--','- -'))
 const out=resolve(root,process.argv.slice(2).find(x=>!x.startsWith('--'))||'dist/Elsewhere 3D - Production Review.html')
 mkdirSync(dirname(out),{recursive:true})
 writeFileSync(out,html)
-console.log(rows.length+' records · '+audit.categories.size+' categories · '+Object.keys(changes).length+' follow-ups · '+out)
+console.log(rows.length+' records · '+audit.categories.size+' categories · '+Object.keys(changes).length+' follow-ups · '+features.length+' features · '+out)
 if(process.argv.includes('--serve')){
   const port=Number(process.env.PORT||4175)
   createServer((req,res)=>{

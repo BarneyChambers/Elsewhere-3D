@@ -13,6 +13,7 @@
   <strong class="folio">Production review</strong>
   <nav aria-label="Views">
     <button data-page="list" aria-pressed="true">Worklist</button>
+    <button data-page="features" aria-pressed="false">Feature log</button>
     <button data-page="brief" aria-pressed="false">Release brief</button>
   </nav>
   <button class="export" id="export" title="Download the filtered worklist with your review marks">
@@ -20,7 +21,20 @@
   </button>
 </div></header>
 <main class="wide">
-  <section class="cover" aria-labelledby="mast">
+  <section id="featureLog" hidden aria-labelledby="featureTitle">
+    <div class="cover">
+      <div class="banner"><b>Playtest feedback</b><span>Elsewhere &amp; Elsewhere 3D</span></div>
+      <h1 id="featureTitle">Features &amp; fixes</h1>
+      <div class="counts" id="stages" aria-label="Filter by progress"></div>
+    </div>
+    <div class="featureTools">
+      <input id="featureSearch" type="search" aria-label="Search features and fixes" placeholder="Search features, fixes or revisions" autocomplete="off">
+      <span role="status" id="featureCount"></span>
+    </div>
+    <div id="featureRows"></div>
+    <p class="caption">This snapshot follows playtest requests. Playable means available in the local build. Each linked revision opens the corresponding code change. The Worklist keeps the original release audit and your review marks.</p>
+  </section>
+  <section id="auditCover" class="cover" aria-labelledby="mast">
     <div class="banner"><b>In development</b><span>15 Dec 2026</span><span>Baseline 0b28c92</span></div>
     <h1 id="mast">Release readiness</h1>
     <div id="counts" class="counts"></div>

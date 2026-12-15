@@ -59,6 +59,19 @@ function field(value){
   if(/^\s*[=+@-]/.test(s))s="'"+s
   return '"'+s.replaceAll('"','""')+'"'
 }
+export const stages=['In progress','Queued','Playable']
+export function featureList(rows,state='',search=''){
+  const words=searchText(search).trim().split(/\s+/)
+  return rows.filter(row=>{
+    if(state&&state!==row.state)return false
+    const text=searchText(Object.values(row).join(' '))
+    return words.every(word=>text.includes(word))
+  })
+}
+export function featureCsv(rows){
+  const cols=['id','area','title','state','note','commit']
+  return [cols.join(','),...rows.map(row=>cols.map(key=>field(row[key])).join(','))].join('\r\n')
+}
 export function csv(rows,checked,updates){
   const cols=['id','category','title','priority','phase','owner','status','scope','track','revision','evidence','gap','acceptance','dependencies','update','reviewed']
   return [cols.join(','),...rows.map(item=>{

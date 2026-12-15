@@ -1,13 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {catalogue,category,csv,outfitRows,outfitFilter,outfitCsv,priorities,phases,statuses,scopes} from '../tools/production/catalogue.mjs'
+import {featureList,featureCsv,stages,catalogue,category,csv,outfitRows,outfitFilter,outfitCsv,priorities,phases,statuses,scopes} from '../tools/production/catalogue.mjs'
 import {items as supplies} from '../src/items.js'
 
 const items=JSON.parse(readFileSync('docs/Production-backlog.json','utf8'))
 const changes=JSON.parse(readFileSync('tools/production/changes.json','utf8'))
 const draft=JSON.parse(readFileSync('docs/Zombie-outfits.json','utf8'))
 const {select,reverse,index,categories}=catalogue(items)
+test('playtest feedback is independently searchable, exportable and tied to code',()=>{
+  const features=JSON.parse(readFileSync('docs/Features.json','utf8'))
+  assert.equal(new Set(features.map(f=>f.id)).size,features.length)
+  for(const row of features){
+    assert(stages.includes(row.state)&&row.title&&row.note&&row.area)
+    if(row.state==='Playable'||row.commit)assert.match(row.commit,/^[a-f0-9]{7,40}$/)
+  }
+  const visible=featureList(features,'Playable','handle door')
+  assert.ok(visible.some(x=>x.id==='door'))
+  assert.ok(featureList(features,'','300').some(x=>x.id==='fleet'))
+  assert.equal(featureCsv(visible).split('\r\n').length,visible.length+1)
+})
 test('the production worklist reproduces the assessment and its dependency graph',()=>{
   assert.equal(index.size,230)
   assert.equal(categories.size,29)

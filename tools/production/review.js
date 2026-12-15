@@ -1,7 +1,7 @@
-import {catalogue,csv,outfitCsv,outfitFilter,phases,groups,scopes,statuses,priorities,category} from './catalogue.mjs'
+import {catalogue,featureList,featureCsv,stages,csv,outfitCsv,outfitFilter,phases,groups,scopes,statuses,priorities,category} from './catalogue.mjs'
 
 const $=id=>document.getElementById(id)
-const {rows,changes,sample,wardrobe}=JSON.parse($('data').textContent)
+const {rows,changes,sample,wardrobe,features}=JSON.parse($('data').textContent)
 const {select,categories,index,reverse}=catalogue(rows)
 const changed=new Set(Object.keys(changes))
 const key='elsewhere3d.review.0b28c92'
@@ -95,11 +95,32 @@ function brief(){
     ${statuses.map((s,n)=>`<button data-status="${s}">${state({status:s})}<span>${['Implemented with a limitation','Missing in the reviewed tree','Proof needed','Choice required'][n]}</span><b>${total(i=>i.status===s)}</b></button>`).join('')}
   </div>`
 }
+let stage='',visible=[]
+function drawFeatures(sync=true){
+  const search=$('featureSearch').value
+  visible=featureList(features,stage,search)
+  $('stages').innerHTML=['',...stages].map(k=>`<button data-stage="${k}" aria-pressed="${k===stage}"><strong>${featureList(features,k,search).length}</strong>${k||'All entries'}</button>`).join('')
+  $('featureCount').textContent=visible.length+' / '+features.length
+  $('export').disabled=!visible.length
+  $('featureRows').innerHTML=visible.map(row=>`<article class="logRow">
+    <div><small>${esc(row.area)}</small><h2>${esc(row.title)}</h2></div>
+    <p>${esc(row.note)}</p>
+    <div><span class="stage stage${stages.indexOf(row.state)}">${esc(row.state)}</span>
+    ${row.commit?wrap(row.commit,game+'/commit/'+row.commit):''}</div>
+  </article>`).join('')||'<p class="empty">No matching requests. Try another search or select All entries.</p>'
+  if(sync)updateLink()
+}
+$('featureSearch').oninput=()=>drawFeatures()
 function pickPage(name){
   view=name
   $('list').hidden=name!=='list'
   $('brief').hidden=name!=='brief'
-  $('export').hidden=name!=='list'
+  $('auditCover').hidden=name==='features'
+  $('featureLog').hidden=name!=='features'
+  $('export').hidden=name==='brief'
+  $('export').title=name==='features'?'Download the filtered features and fixes':'Download the filtered worklist with your review marks'
+  if(name==='features')drawFeatures(false)
+  else $('export').disabled=!current.length
   for(const b of document.querySelectorAll('[data-page]'))b.setAttribute('aria-pressed',String(b.dataset.page===name))
 }
 function reset(params={},syncLink=true){
@@ -237,7 +258,11 @@ function step(d){
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'),d=b?.dataset
   if(d?.item)return details(d.item)
-  if(d?.page)pickPage(d.page)
+  if(d?.page){pickPage(d.page);updateLink()}
+  if(d?.stage!==undefined){
+    stage=d.stage;drawFeatures()
+    $('stages').querySelector('[aria-pressed=true]').focus({preventScroll:true})
+  }
   if(d?.area!==undefined){filters.area=d.area;results();$('searchbar').scrollIntoView({block:'nearest'})}
   if(d?.summary)reset(({urgent:{priority:'P0'},core:{scope:'Core'},checked:{review:'Reviewed'}})[d.summary])
   if(d?.phase)reset({phase:d.phase})
@@ -261,6 +286,7 @@ document.addEventListener('keydown',e=>{
     if(e.key==='ArrowRight')step(1)
   }else if(e.key==='/'){
     e.preventDefault()
+    if(view==='features'){$('featureSearch').focus();return}
     if(view==='brief')pickPage('list')
     $('search').focus()
   }
@@ -288,7 +314,7 @@ function download(data,name,count){
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),5000)
 }
-$('export').onclick=()=>download(csv(current,checked,changes),'review',current.length)
+$('export').onclick=()=>view==='features'?download(featureCsv(visible),'features',visible.length):download(csv(current,checked,changes),'review',current.length)
 categoryBar()
 countBar()
 brief()
@@ -297,7 +323,12 @@ function updateLink(id){
   const params=new URLSearchParams()
   if(filters.search)params.set('search',filters.search)
   if(id)params.set('item',id)
-  const hash=filters.search?params.toString():id||''
+  if(view==='features'){
+    params.delete('search')
+    params.set('features',stage)
+    if($('featureSearch').value)params.set('q',$('featureSearch').value)
+  }
+  const hash=view==='features'?(stage||$('featureSearch').value?params.toString():'features'):filters.search?params.toString():id||''
   if(location.hash.slice(1)===hash)return
   try{history.replaceState(null,'','#'+hash)}
   catch(error){
@@ -308,6 +339,15 @@ function updateLink(id){
 }
 function readLink(event){
   const hash=location.hash.slice(1),params=new URLSearchParams(hash)
+  if(params.has('features')){
+    if(!current.length)results()
+    stage=stages.includes(params.get('features'))?params.get('features'):''
+    $('featureSearch').value=params.get('q')||''
+    pickPage('features')
+    if($('details').open)$('details').close()
+    return
+  }
+  if(view==='features')pickPage('list')
   const search=params.get('search')||''
   const id=params.get('item')||(search?'':hash)
   // A fragment change made above already has the right filters and dialog.
