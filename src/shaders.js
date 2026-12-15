@@ -388,7 +388,9 @@ void main(){
  #endif
  uint v=uint(surfaceData.y);
  vc=vec3(float((v>>16u)&255u),float((v>>8u)&255u),float(v&255u))*(1./255.);
- #if defined(USE_INSTANCING) && !defined(COACH)
+ // Keep authored surface IDs for rigid Batch instances such as the
+ // painted boards and valve caps. Rigged or atlas meshes supply one map.
+ #if defined(USE_INSTANCING) && (defined(VEHICLE) || defined(INFECTED) || defined(WILDLIFE) || defined(GEAR))
    matID=37;
    #ifdef DISTANT
      vc=dyed;

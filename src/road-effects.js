@@ -1,12 +1,13 @@
 import {BufferGeometry,BufferAttribute,DoubleSide,DynamicDrawUsage,Mesh,Points,ShaderMaterial} from 'three'
 import {add,normal,dist,dist2,random,clamp,facing,mix,turn} from './geo.js'
 import {vehicleFit} from './vehicle-surface.js'
+import {pressure} from './loose-props.js'
 import {roadContact} from './road-grip.js'
 
 // World positions stay in double precision until rebased for the current
 // view. No per-wheel meshes or render targets. The two small buffers have
 // fixed upper bounds even with many hours of driving in the same save.
-const strokes=720,particles=208
+const strokes=720,particles=208,waterLimit=594
 const trackVertex=`
 attribute vec4 ink;
 varying vec4 tread;
@@ -19,11 +20,23 @@ void main(){
 }`
 const trackFragment=`
 uniform float day;
+uniform float time;
 uniform sampler2D cloud;
 varying vec4 tread;
 varying float visibility;
 void main(){
  float x=tread.x,y=tread.y;
+ if(tread.w>2.5){
+   vec2 axis=vec2(.083,.146);
+   float noise=texture(cloud,tread.xy*.23).g;
+   float edge=1.-smoothstep(.734,1.04,length(tread.xy)+.37*(noise-.4));
+   float wave=sin(47.*length(tread.xy-axis)-time*13.+noise*2.);
+   float echo=sin(length(tread.xy+axis.yx)*53.-time*14.7);
+   float light=pow(max(0.,wave*echo),6.)*(.163+.87*noise);
+   vec3 pool=mix(vec3(.043,.101,.142),vec3(.51,.738,.866),.52*noise+light);
+   gl_FragColor=vec4(pool*(.27+.73*day),edge*tread.z*visibility);
+   return;
+ }
  float edge=1.-smoothstep(.68,.997,abs(x));
  float fleck=texture(cloud,vec2(x*.054,y*.37)).r;
  float rib=1.-smoothstep(.07,.161,abs(fract(x*1.8)-.5));
@@ -61,6 +74,11 @@ void main(){
  if(tuft.x<.5){
    float billow=texture(cloud,q*.158+tuft.y).g;
    a*=smoothstep(.192,.729,billow)*(1.-smoothstep(.048,.51,r));
+ }else if(tuft.x>3.5){
+   float current=texture(cloud,q*vec2(.41,.09)+vec2(0.,tuft.y)).g;
+   float arc=length(vec2(q.x*(.97+.73*current),q.y*.87));
+   a*=1.-smoothstep(.104,.48,arc);
+   lum*=.78+current*.61;
  }else if(tuft.x<1.5){
    a*=1.-smoothstep(.19,.469,r);
  }else{
@@ -103,8 +121,8 @@ const wake={snow:frost,gravel:[.517,.425,.331],grass:[.287,.291,.099],sand:[.767
 
 export class RoadEffects{
   constructor(view){
-    this.tracks=layer(view,strokes*6,{position:3,ink:4},trackVertex,trackFragment)
-    this.spray=layer(view,particles,{position:3,tone:4,profile:3},sprayVertex,sprayFragment,true)
+    this.tracks=layer(view,strokes*6+96,{position:3,ink:4},trackVertex,trackFragment)
+    this.spray=layer(view,particles+waterLimit,{position:3,tone:4,profile:3},sprayVertex,sprayFragment,true)
     this.clear(null)
   }
   clear(scene){
@@ -209,6 +227,49 @@ export class RoadEffects{
     }
     this.last.p=v.p.slice();this.last.yaw=v.yaw;this.last.travel+=length
   }
+  // Reuse the spray buffer. Each droplet follows the same pressure curve
+  // across frames, so a paused photo or a slow frame does not pulse the jet.
+  fountain(g,origin,n,wind){
+    const {position,tone,profile}=this.spray.geometry.attributes
+    const dx=wind.x,dz=wind.y
+    for(const f of g.leaks){
+      const d=dist2(f.p,g.p)
+      if(d>57**2)continue
+      const time=g.time-f.at,force=pressure(g,f)
+      if(force<=0)continue
+      const x=f.p[0]-origin[0],z=f.p[1]-origin[1]
+      const rate=force*(.949+.039*Math.sin(time*8.4)+.012*Math.sin(time*23.8))
+      // A continuous core, a misty crown and a wider fan of droplets.
+      // The column grows with the leading water at the moment of rupture.
+      const reach=Math.min(rate*2.02,time*5.81)
+      const steps=d>20**2?18:31
+      for(let i=0;i<steps&&n<particles+waterLimit;i++){
+        const u=i/steps,a=2.77*i+time*8.26
+        const radius=u*u*.148*rate,drift=radius*.14
+        position.setXYZ(n,x+dx*drift+radius*Math.sin(a),f.y+reach*u,z+dz*drift+radius*Math.cos(a))
+        const spec=.757+.162*Math.sin(i*.59-time*22.37)
+        tone.setXYZW(n,spec*.7,spec*.94,spec*1.12,force*(.82-.43*u))
+        profile.setXYZ(n++,(.087+u*.077)*(.56+.44*force),4,i*.023-time*.43)
+      }
+      const height=d>31**2?77:d>15**2?151:261
+      for(let i=0;i<height&&n<particles+waterLimit;i++){
+        const wide=i%4===2,foam=i%5===0
+        const angle=i*2.39996
+        const arc=(wide?3.71:7.16)*(.94+.12*Math.sin(199*i))*Math.sqrt(rate)
+        const life=.204*arc
+        const t=(time+life*((i*.42371)%1))%life
+        if(t>time)continue
+        const r=.041+t*(wide?2.12:.29+.342*Math.cos(i*.147))
+        const y=arc*t-4.905*t*t
+        const spread=foam?.073+t*.112:wide?.021:.025+.023*(1-t/life)
+        position.setXYZ(n,x+Math.cos(angle)*r+dx*t*t*.025,f.y+y,z+Math.sin(angle)*r+dz*t*t*.025)
+        const c=.88+.116*Math.cos(i*.53+time*3)
+        tone.setXYZW(n,c*.73,c*.916,c*1.09,force*(foam?.35:wide?.79:.64))
+        profile.setXYZ(n++,spread,foam?0:1,angle)
+      }
+    }
+    return n
+  }
   draw(view,game){
     const g=game.photo?.game||game,now=g.time
     const [ox,oz]=view.origin
@@ -223,7 +284,7 @@ export class RoadEffects{
       }
     }
     this.time=now
-    if(!this.marks.length&&!this.drops.length){
+    if(!this.marks.length&&!this.drops.length&&!g.leaks?.size){
       this.tracks.visible=this.spray.visible=false
       return
     }
@@ -243,7 +304,21 @@ export class RoadEffects{
       vertex(a.left,u,kind);vertex(a.right,u,kind);vertex(b.right,v,kind)
       vertex(b.right,v,kind);vertex(b.left,v,kind);vertex(a.left,u,kind)
     }
-    this.marks.length=m;upload(this.tracks,n)
+    this.marks.length=m
+    if(g.leaks?.size)for(const f of g.leaks){
+      if(n+24>position.count||dist2(f.p,g.p)>37**2)continue
+      const radius=1.67*clamp((g.time-f.at)*.57),alpha=.73*clamp(pressure(g,f)*4)
+      const pool=(x,z)=>{
+        const p=[f.p[0]+x*radius,f.p[1]+z*radius]
+        const y=g.space.get(p)?g.space.height(p):f.y-.17
+        vertex([p[0],y+.017,p[1],x,z],alpha,3)
+      }
+      for(let j=0;j<8;j++){
+        pool(0,0)
+        for(let k=j;k<=j+1;k++)pool(Math.cos(k*.785398)*1.14,Math.sin(k*.785398)*1.14)
+      }
+    }
+    upload(this.tracks,n)
     const {position:points,tone,profile}=this.spray.geometry.attributes
     n=m=0
     for(const puff of this.drops){
@@ -261,6 +336,7 @@ export class RoadEffects{
       tone.setXYZW(n,color[0],color[1],color[2],alpha)
       profile.setXYZ(n++,shape?size:size*(.421+1.48*k),shape,angle+(shape?start*angle*5:.046*k))
     }
+    if(g.leaks?.size)n=this.fountain(g,view.origin,n,view.uniforms.windVelocity.value)
     this.drops.length=m;upload(this.spray,n)
   }
 }

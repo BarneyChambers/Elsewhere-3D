@@ -190,6 +190,8 @@ A parking tap leaves another car in place. Hit it harder and the bumper overlap,
 
 At low speed a garden fence can stop you. Hit a timber rail, a picket fence or a hedge hard enough and individual sections give way. An impact costs momentum and condition, and can draw the infected. You and anyone following you can use the new opening. Save and return to find it in the same place. Masonry, iron and roadside guardrails stay solid.
 
+Cars can knock over bins, newspaper boxes, supply crates, striped work barriers and hydrants. Cargo tumbles and comes to rest on nearby ground. Look for it with **Tab** where it landed. Its contents travel with it across further impacts and saves. A broken hydrant leaves a temporary jet of water. Stand near the base with an empty bottle and press **E** while water is still flowing. Rest or fast travel can run out the clock.
+
 ![Finch Rally through a garden fence on Meadow Way](docs/screens/fence.jpg)
 
 ![A van resting on its roof on Briar Pass](docs/screens/rollover.jpg)

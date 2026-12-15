@@ -1,9 +1,29 @@
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {compressed} from './files.js'
-import {dist2,HALF} from './geo.js'
+import {dist2,HALF,mix,clamp,turn} from './geo.js'
 
 const limit=256
+// Rotate around the centre of mass and lift by the box support height.
+// The last pose is identical on the landing frame and on a later visit.
+export function tipMatrix(m,e,piece,prop,time,origin){
+  const f=prop.fall,t=clamp((time-f.at)/f.life)
+  const tumble=1-(1-t)**2,roll=f.from?1:tumble,tilt=-f.down*roll
+  const heading=f.from?f.from.yaw+turn(f.from.yaw,f.yaw)*tumble:f.yaw
+  const yaw=prop.theta+f.spin*roll-heading
+  const half=f.h*.5
+  const projected=.5*(f.w*Math.abs(Math.cos(yaw))+f.d*Math.abs(Math.sin(yaw)))
+  const radius=Math.abs(Math.cos(tilt))*half+Math.abs(Math.sin(tilt))*projected
+  const land=clamp((t-.72)/.28)
+  const bounce=(t<.72?Math.sin(t*Math.PI/.72):.21*Math.sin(land*Math.PI))*f.hop
+  m.makeRotationFromEuler(e.set(0,heading,tilt,'YXZ'))
+  m.multiply(piece.makeRotationY(yaw))
+  const a=m.elements
+  const start=f.from||prop
+  m.setPosition(mix(start.p[0],f.end[0],tumble)-origin[0]-a[4]*half,
+    mix(start.y,f.y,tumble)+radius+bounce-a[5]*half,
+    mix(start.p[1],f.end[1],tumble)-origin[1]-a[6]*half)
+}
 // Distance-cull small props individually and submit a single instance buffer
 // per model. Street and room materials share one texture atlas.
 export class Scenery{
@@ -19,6 +39,7 @@ export class Scenery{
     this.groups=new Map()
     this.instance=new THREE.Matrix4()
     this.rotation=new THREE.Euler()
+    this.spin=new THREE.Matrix4()
     this.color=new THREE.Color()
     for(const prop of scene.children){
       const obj=new THREE.InstancedMesh(prop.geometry,mat,limit)
@@ -40,12 +61,15 @@ export class Scenery{
       if(!d.scenery||dist2(g.p,d.origin)>threshold)continue
       for(const prop of d.scenery){
         const {p,key,y,theta,tilt,scale,tone}=prop
-        if(dist2(p,g.p)>max*max*(key==='sack'||key==='cone'?.46:1))continue
+        if(dist2(prop.fall?.end||p,g.p)>max*max*(key==='sack'||key==='cone'?.46:1))continue
         const mesh=this.groups.get(key)
         if(!mesh||mesh.count>=limit)continue
-        m.makeRotationFromEuler(e.set(0,theta,tilt,'YXZ'))
-        if(scale!==1)m.multiplyScalar(scale)
-        m.setPosition(p[0]-view.origin[0],y,p[1]-view.origin[1])
+        if(prop.fall)tipMatrix(m,e,this.spin,prop,g.time,view.origin)
+        else{
+          m.makeRotationFromEuler(e.set(0,theta,tilt,'YXZ'))
+          if(scale!==1)m.multiplyScalar(scale)
+          m.setPosition(p[0]-view.origin[0],y,p[1]-view.origin[1])
+        }
         m.elements[15]=2
         mesh.setColorAt(mesh.count,this.color.setRGB((tone>>16)/255,((tone>>8)&255)/255,(tone&255)/255))
         mesh.setMatrixAt(mesh.count++,m)

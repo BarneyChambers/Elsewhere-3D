@@ -71,18 +71,37 @@ export class RoadDebris{
     mesh.instanceColor.setUsage(DynamicDrawUsage)
     mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     mesh.visible=mesh.frustumCulled=false
+    const valve=new Batch()
+    valve.pole([0,0],-.089,.206,.143,0x4c4540,T.metal,12)
+    valve.pole([0,0],.09,.059,.217,0x983e2b,T.metal,14)
+    valve.pole([0,0],.142,.016,.145,0x252e32,T.metal,14)
+    for(let j=0;j<6;j++)valve.pole([.183*Math.cos(j*1.047),.183*Math.sin(j*1.047)],.141,.041,.021,0xb9af91,T.metal,6)
+    this.valves=new InstancedMesh(geometry(valve.bake()),view.mat,12)
+    this.valves.instanceMatrix.setUsage(DynamicDrawUsage)
+    this.valves.visible=this.valves.frustumCulled=false
+    view.scene.add(this.valves)
     this.close=[]
     view.scene.add(mesh)
   }
   sync(g,origin){
     const list=this.close,m=this.mesh,obj=this.pivot
     list.length=0
-    for(const tile of g.space.sectors.values())if(tile.breakage){
-      for(const e of tile.breakage){
+    const caps=this.valves
+    caps.count=0
+    for(const tile of g.space.sectors.values()){
+      if(tile.valves)for(const o of tile.valves){
+        if(caps.count>=12||dist2(g.p,o.p)>42**2)continue
+        obj.matrix.makeTranslation(o.p[0]-origin[0],o.y,o.p[1]-origin[1])
+        obj.matrix.elements[15]=2
+        caps.setMatrixAt(caps.count++,obj.matrix)
+      }
+      if(tile.breakage)for(const e of tile.breakage){
         e.distance=dist2(g.p,e.s.a)
         if(e.distance<61**2)list.push(e)
       }
     }
+    caps.visible=caps.count>0
+    if(caps.visible)caps.instanceMatrix.needsUpdate=true
     list.sort((a,b)=>a.distance-b.distance)
     let i=0
     for(const e of list){

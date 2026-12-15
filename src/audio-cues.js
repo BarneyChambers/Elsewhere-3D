@@ -23,6 +23,7 @@ const effects={
   relayOn:['switch',.095,3,.19,1.135,.023],relayOff:['switch',.081,3,.19,.798,.025],
   squeegee:['cloth',.131,2,.306,.623,.041],
   shift:['shift',.299,5,.11,1,.036],
+  tumbling:['parts',.455,5,.162,.654,.1],gush:['swim',.317,4,.617,1.08,.11],
   snapFence:['breach',.64,7,.102,1.068,.11],brush:['leaves',.526,6,.098,.656,.14],
   splinter:['boards',.557,6,.082,1.29,.15],
   crash:['crash',.688,8,.284,.877,.046],runover:['body',.806,7,.099,1,.108],

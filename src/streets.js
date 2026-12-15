@@ -92,6 +92,13 @@ export function stop(tile,p,u,f){
   }
   tile.near.box(bag,base+.411,.203,.031,.029,0x34322f,T.cloth,u)
 }
+// Collision segments and loot refer to the same generated instance. The
+// worker's structured clone preserves these shared references across tiles.
+function loose(tile,prop,stock=null){
+  prop.mobile=true
+  if(stock)prop.contents=stock
+  for(let i=1;i<=4;i++)tile.solids.at(-i).loose=prop
+}
 function bin(tile,p,u,id,r){
   const y=tile.h(p)
   tile.prop('bin',p,u,y,r.pick([0xd4cac3,0x90a4fe,0xfdb699,0xb4aa88]))
@@ -102,6 +109,7 @@ function bin(tile,p,u,id,r){
   tile.shadows.push([p,1.36,.71,Math.atan2(u[1],u[0])])
   tile.loot(id,p,y+.99,'scrap','Salvage bin')
   tile.obstacle(p,u,.71,.76,y,1.17)
+  loose(tile,tile.scenery.at(-3),tile.containers.at(-1))
 }
 function notice(tile,p,u,id,r,text){
   const y=tile.h(p),m=tile.base
@@ -120,6 +128,7 @@ export function barrier(tile,p,u,id){
   tile.prop('rail',p,u,y,0xc6bfb7)
   tile.prop('cone',add(p,u,1.66),dir(hash(id)))
   tile.obstacle(p,u,2.55,.39,y,1.08)
+  loose(tile,tile.scenery.at(-2))
 }
 export function placeCar(tile,p,u,id,r,drivable=false,wreck){
   const y=tile.h(p)
@@ -220,6 +229,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       else if(a<.34){
         crate(tile,p,ax,tile.h(p)); tile.loot(ref,p,tile.h(p)+.7,'crate','Supply crate')
         tile.obstacle(p,ax,.84,.67,tile.h(p),.65)
+        loose(tile,tile.scenery.at(-1),tile.containers.at(-1))
       }
       else if(a<.4&&t.name)notice(tile,p,ax,ref,r,t.name)
       else if(a<.78)tree(tile,p,ref,r(6.4,12.2),tile.env.biome==='taiga'?'pine':'broad',true)
@@ -255,6 +265,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
         tile.prop(k,p,ax,y,0xd0c6bc)
         tile.obstacle(p,ax,width,depth,y,height)
         if(kind)tile.loot(ref,add(p,normal(ax),-depth*.45),y+height*.72,kind,label)
+        if(k==='hydrant'||k==='papers')loose(tile,tile.scenery.at(-1),kind&&tile.containers.at(-1))
         if(k==='dumpster')tile.prop('sack',add(p,ax,1.15),dir(r(0,6.28)))
       }
       tile.shadows.push([p,k==='bike'||k==='dumpster'?1.37:.75,.61,angle])

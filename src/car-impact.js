@@ -99,7 +99,7 @@ export function moveCar(g,v,u,p,tune){
       if(v.rolling&&g.driving&&s.entity===g.driving)return
       const deck=s.entity&&space.decks.get(s.entity)
       const c=deck?carPair(v,deck,tune):bodyContact(v.p,u,s,2.164,v.tumble?.width||tune.halfWidth)
-      if(c){c.height=s.fence||s.y+s.h-y;if(s.span)c.span=s}
+      if(c){c.height=s.fence||s.y+s.h-y;if(s.span||s.loose)c.span=s}
       if(c&&(!best||c.depth>best.depth))best=c
     })
     if(!best)break
