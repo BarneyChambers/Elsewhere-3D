@@ -1,6 +1,6 @@
 [
   {"id":"hunger","area":"Survival","title":"Slower hunger and thirst","state":"Playable","note":"Food and water are unchanged by sleep. Awake consumption, including the costs of heat, running and transit, is one tenth of the original. Checks include repeated hot-weather naps.","commit":"d82e236"},
-  {"id":"sheep","area":"Wildlife","title":"Sheep encounters","state":"In progress","note":"Allow sheep to be hit while playing, panic nearby sheep and persist the outcome like cattle."},
+  {"id":"sheep","area":"Wildlife","title":"Sheep encounters","state":"Playable","note":"Sheep can be hit. The flock flees, fallen sheep remain after reloading and yield food. A sheep also drops thread unless you already gathered its wool that day.","commit":"dc6ad4c"},
   {"id":"carspawn","area":"Driving","title":"Bring any car to you in Exploration","state":"In progress","note":"Choose a car and paint in the Motor Book. Find a safe landing spot in front of the player and let them drive it."},
   {"id":"burnout","area":"Driving","title":"Burnouts","state":"Playable","note":"Hold W + S or W + Space at low speed. Release the brake to launch. Gamepad works with RT + LT or RT + A. Ground contact, fuel, drivetrain and tyre spray all matter.","commit":"ea08394"},
   {"id":"turn","area":"Driving","title":"Tighter low-speed turns","state":"Playable","note":"The sedan’s centre traces a 6.8 m diameter at 14 km/h, down from 9.3 m. Steering eases smoothly back to the original curve by 54 km/h. Checked in reverse and at 30 and 120 Hz.","commit":"ea08394"},
