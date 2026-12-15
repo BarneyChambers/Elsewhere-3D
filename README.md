@@ -34,6 +34,10 @@ Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, 
 
 ![Infected converging on a city street](docs/screens/horde.jpg)
 
+## Windows
+
+Shots can pass through the glass of enterable buildings on each playable floor. Boards, walls and sills still stop them. The first hit scatters glass and the broken pane remains in the save. A crowd can also hammer out an unboarded pane, reach inside and move on to the entrance. Window openings do not allow movement, looting or melee through the wall.
+
 ## Pockets and looting
 
 Start [next to two travel cases](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3721048.69&y=8773204.64&z=17), choose Survival or Exploration and press **Tab**. Vicinity in the upper left shows reachable items grouped by source. Click to take a stack, Shift-click for one, or press **F** to collect what fits. A closed door or a different floor can put items out of reach. Look for bags, cupboards, parked cars and supplies left on the ground.

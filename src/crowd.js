@@ -18,8 +18,10 @@ const features=[
 // all four palettes below WebGL 2's minimum texture height of 2048.
 // The last slot is interpolated over half as many keys. Leave space
 // in the same texture for live ragdolls even on minimum-spec hardware.
-const climb=clips.length+6,climbFrames=18
-export const rows=climb*(FRAMES+1)+climbFrames+1
+const shove=clips.length+6,climb=shove+1,climbFrames=18,pressFrames=7
+const slotStart=slot=>slot===climb?shove*(FRAMES+1)+pressFrames+1:slot*(FRAMES+1)
+const duration=slot=>slot===climb?climbFrames:slot===shove?pressFrames:FRAMES
+export const rows=slotStart(climb)+climbFrames+1
 const V=THREE.Vector3,Q=THREE.Quaternion
 function turnBone(bone,rotation){
   const parent=bone.parent.getWorldQuaternion(new Q())
@@ -98,6 +100,24 @@ function recoilPose(rig,model,f){
     reachOut(upper,hand,new V(i?-.47:.47,-.21,.358),lag*(i===model%2?.826:.538))
   }
 }
+// Plant one hand at the sash, pull the opposite shoulder back, knock,
+// then rake down the pane. The first and last keys are the same pose.
+function pressPose(body,model,f){
+  const {lower,back,head,arms}=body,side=model%2?1:-1
+  const drive=smooth((f-.156)/.272)*(1-smooth((f-.455)/.53))
+  const recoil=Math.sin(f*Math.PI*2)
+  lower.rotateX(.069+.147*drive)
+  back.rotateY(side*(.153*drive-.084*recoil))
+  head.rotateX(-.12+.163*recoil)
+  head.rotateZ(side*(.164-.258*drive))
+  lower.updateWorldMatrix(true,true)
+  for(const [i,{upper,elbow,hand}] of arms.entries()){
+    const s=i?-1:1,knock=s===side
+    const goal=knock?new V(s*(.192+.093*recoil),1.35+recoil*.265,.284+.235*drive):
+      new V(s*(.25-.06*drive),1.124+.18*drive-.07*recoil,.494+.024*drive)
+    reach(upper,elbow,hand,goal,new V(s*.264,-.415,-.216),1)
+  }
+}
 // A compact palette of joint matrices per model. Only four rigs are sampled,
 // once at load time. Up to 250 independent phases use a single GPU texture.
 export function bake(rig,model,data){
@@ -113,10 +133,10 @@ export function bake(rig,model,data){
   grab.tracks=grab.tracks.filter(t=>arm(t.name))
   const reach=mixer.clipAction(grab)
   for(let slot=0;slot<=climb;slot++){
-    const i=slot<7||slot===climb?slot:(slot-7)%3+1
-    const samples=i===climb?climbFrames:FRAMES
+    const i=slot<7||slot>=shove?slot:(slot-7)%3+1
+    const samples=duration(i)
     const style=slot<7?0:1+Math.floor((slot-7)/3)
-    const clip=animations.find(a=>a.name===(i===climb?'ClimbUp_1m':clips[i]))
+    const clip=animations.find(a=>a.name===(i===climb?'ClimbUp_1m':i===shove?clips[0]:clips[i]))
     const action=mixer.clipAction(clip)
     action.reset().play();action.paused=true
     const pursuing=i===2||i===3
@@ -126,15 +146,16 @@ export function bake(rig,model,data){
       const f=i===6?phase*.84:phase
       // The first and last keys of the scratch share the resting pose. Use
       // the smaller weight shift at the start as a planted base for the reach.
-      action.time=(i===4?Math.sin(Math.PI*f)*.086:f)*clip.duration
+      action.time=(i===4?Math.sin(Math.PI*f)*.086:i===shove?0:f)*clip.duration
       if(pursuing)reach.time=(f+style*.178)%1*grab.duration
       mixer.update(0)
-      const saved=i>=1&&i<=5?posed.map(b=>[b,b.quaternion.clone()]):null
+      const saved=i>=1&&i<=5||i===shove?posed.map(b=>[b,b.quaternion.clone()]):null
       if(i===4)swipePose(body,model,f)
       else if(i===5)recoilPose(body,model,f)
+      else if(i===shove)pressPose(body,model,f)
       else if(saved)chasePose(body,style,model,i,f)
       root.updateMatrixWorld(true);sk.update()
-      data.set(sk.boneMatrices,(model*rows+slot*(FRAMES+1)+j)*offsets)
+      data.set(sk.boneMatrices,(model*rows+slotStart(slot)+j)*offsets)
       if(saved)for(const [b,q] of saved)b.quaternion.copy(q)
     }
     action.stop();reach.stop()
@@ -182,7 +203,7 @@ export class Crowd{
     if(this.bands)return
     const rigs=await Promise.all(library.map(loadRig))
     const joints=rigs[0].mesh.skeleton.bones.length
-    // At the WebGL 2 minimum this leaves 48 live rows after the 2,000
+    // At the WebGL 2 minimum this leaves 16 live rows after the 2,032
     // baked ones. Higher limits can fit every one of the 250 actors.
     const height=Math.min(view.gl.capabilities.maxTextureSize,rows*rigs.length+MAX_INFECTED)
     const data=new Float32Array(joints*16*height)
@@ -233,6 +254,7 @@ export class Crowd{
       this.visibleCount++
       let clip=z.speed>3.4?3:z.speed>1.45?2:z.speed>.12?1:0, f=z.phase/TAU
       if(clip===0)f+=g.time*.26
+      if(z.press){clip=shove;f=z.press.phase}
       if(z.attack>0){clip=4;f=1-z.attack}
       if(z.stagger>.02){clip=5;f=1-clamp(z.stagger/.63)}
       if(z.vault){clip=climb;f=z.vault.progress}
@@ -243,7 +265,7 @@ export class Crowd{
       const hold=age<=0&&track
       if(hold){clip=track.clip;f=track.f}
       else if(reaction&&(z.hp>0||age<.127)){clip=5;f=clamp(age/reaction.length)}
-      const samples=clip===climb?climbFrames:FRAMES
+      const samples=duration(clip)
       const frame=clamp((clip<4?f%1:f)*samples,0,samples-.0001)
       if(!track){
         const seed=hash(z.id)
@@ -251,7 +273,7 @@ export class Crowd{
         this.blends.set(z,track)
       }
       const slot=track.style&&clip>=1&&clip<=3?7+3*(track.style-1)+clip-1:clip
-      const row=model*rows+slot*(FRAMES+1)+Math.floor(frame)
+      const row=model*rows+slotStart(slot)+Math.floor(frame)
       if(track.clip!==clip||track.last!==undefined&&reaction&&!hold&&track.reaction!==reaction){
         track.clip=clip;track.from=track.last
         track.since=g.time;track.duration=clip===5?.047:clip>=4?.104:.159
@@ -273,6 +295,11 @@ export class Crowd{
       const a=m.elements
       a[0]*=scale;a[2]*=scale;a[5]*=scale;a[8]*=scale;a[10]*=scale
       if(roll)m.multiply(this.lean.makeRotationZ(roll))
+      if(clip===shove&&z.press){
+        const sway=(.037+z.press.reach)*z.press.drive
+        m.multiply(this.lean.makeRotationX(sway))
+        m.multiply(this.lean.makeRotationZ(.043*Math.sin(f*TAU)))
+      }
       // Two otherwise unused homogeneous matrix elements carry the pose.
       a[3]=live>=0?live:row;a[7]=live>=0?0:track.fraction;a[11]=track.seed
       a[12]=z.p[0]-origin[0];a[13]=y;a[14]=z.p[1]-origin[1]

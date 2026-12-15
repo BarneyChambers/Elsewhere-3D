@@ -1,5 +1,6 @@
 import {tile,tileKey,tileAt,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir} from './geo.js'
 import {upperRoom} from './interior.js'
+import {openPane} from './windows.js'
 import {platform} from './vehicle-surface.js'
 import {stairHeight,storey,inWell} from './stairs.js'
 import {shoreMask} from './shore.js'
@@ -195,7 +196,12 @@ export class Space{
     }
     return q
   }
-  cast(p,y,q,z,r=.11,ignore,acrossFences=false){
+  // This query is reserved for the game's ranged actions. Movement,
+  // looting, melee, camera and ordinary pathfinding retain solid walls.
+  project(p,y,q,z,r=.025,panes=true){
+    return this.cast(p,y,q,z,r,null,false,panes)
+  }
+  cast(p,y,q,z,r=.11,ignore,acrossFences=false,windows=false){
     // Segment vs a capsule, with vertical interpolation of sight line height.
     const dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
     let slab=1
@@ -230,6 +236,8 @@ export class Space{
       if(Math.max(ta,tb)<-radius||Math.min(ta,tb)>hit+radius)return
       if(va*vb<=0&&Math.abs(va-vb)>1e-7){
         const k=va/(va-vb),t=ta+(tb-ta)*k
+        if(windows&&s.glazing&&t>=0&&t<=hit&&
+          openPane(s.glazing,lerp(s.a,s.b,k),y+(z-y)*t/len,r,windows,t/len))return
         if(t>=0)test(s,Math.max(0,t-radius))
       }
       if(Math.abs(va)<radius&&ta>-radius)test(s,Math.max(0,ta-Math.sqrt(radius*radius-va*va)))

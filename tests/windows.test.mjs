@@ -1,0 +1,106 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {world,flat} from './fixture.mjs'
+import {infected} from '../src/horde.js'
+import {windowSense,leanOnWall,paneKey,breakCrossed} from '../src/windows.js'
+
+function shop(extra=[]){
+  const cut={x:4,w:1.5,b:.81,h:1.7,slot:0}
+  const wall={room:'store',a:[-4,-1],u:[1,0],out:[0,-1],wall:0,y:0,rise:3.14,
+    levels:[[cut,{x:6,w:1.2,b:0,h:2.37,door:true}],[{...cut,slot:4}]]}
+  const tile=flat(0,0,[{a:wall.a,b:[4,-1],r:.055,y:-.3,h:7,glazing:wall},...extra])
+  const g=world({mode:'horde'},tile)
+  const z=infected('atGlass',[0,-1.63],g.seedInt,true)
+  g.enemies.push(z)
+  g.room={id:'store'}
+  g.aim={p:g.p,y:1.42,axis:[0,0,-1]}
+  const audio=[]
+  g.sound=k=>audio.push(k)
+  return {g,s:g.space,cut,wall,z,audio}
+}
+
+test('only the visible openings pass a ray, on both sides and storeys',()=>{
+  const {s}=shop()
+  for(const y of [1.58,4.67]){
+    assert.equal(s.project([0,0],y,[0,-2],y),1)
+    assert.equal(s.project([0,-2],y,[0,0],y),1)
+    assert(s.cast([0,-2],y,[0,0],y)<.5)
+  }
+  for(const [x,y] of [[0,.72],[0,2.54],[.733,1.32],[1.31,1.32],[2,1.32],[0,3.31]]){
+    assert(s.project([x,0],y,[x,-2],y)<.5)
+  }
+  assert.deepEqual(s.move([0,0],[0,-.55],0),[0,-.55])
+  assert(s.move([0,0],[0,-2],0)[1]>-.71)
+  assert(s.project([0,0],1.43,[2.7,-3],1.42)<.4)
+})
+
+test('the rendered diagonal boards obstruct their own footprints and leave the gaps clear',()=>{
+  const {s,cut}=shop()
+  cut.boards=[[.34,.24],[1.01,-.12]]
+  const test=(x,y)=>s.project([x,0],y,[x,-2],y,.01)
+  assert(test(-.52,1.222)<.5)
+  assert.equal(test(.52,1.222),1)
+  assert.equal(test(0,1.59),1)
+  assert(test(0,1.84)<.5)
+})
+
+test('one hit through glass, one shatter, no duplicate effects when loading the save',()=>{
+  const {g,wall,z,cut,audio}=shop()
+  g.horde.shoot()
+  assert(z.hp<=0)
+  assert(g.shotFX.hit)
+  const key=paneKey(wall,cut,0)
+  assert.equal(g.brokenPanes[key],true)
+  assert.equal(g.shards.length,1)
+  const from={p:g.p,y:1.37},to={p:z.p,y:1.37}
+  assert.equal(breakCrossed(g,from,to),false)
+  assert.equal(audio.filter(a=>a==='shatter').length,1)
+  const restored=world({saved:JSON.parse(JSON.stringify(g.snapshot()))})
+  assert.equal(restored.brokenPanes[key],true)
+  assert.equal(restored.glassVersion,1)
+  assert.equal(restored.shards.length,0)
+  assert.equal(restored.brokenPanes[paneKey(wall,cut,1)],undefined)
+})
+
+test('an off-axis shoulder camera cannot hit through cover or shatter a pane behind cover',()=>{
+  const {g,z}=shop([{a:[-.75,-.38],b:[.75,-.38],y:0,h:2.1,r:.03}])
+  g.aim={p:[0,-.58],y:1.35,axis:[0,0,-1]}
+  g.horde.shoot()
+  assert(z.hp>0)
+  assert.equal(g.shotFX.hit,false)
+  assert.equal(g.glassVersion,0)
+})
+
+test('infected pound and reach in staggered phases, then look for a way around',()=>{
+  const {g,z,audio}=shop()
+  assert(windowSense(g,z,1.63))
+  const attacks=new Set()
+  let reach=false
+  for(let frame=0;frame<600;frame++){
+    g.time+=1/60
+    if(frame%6===0)windowSense(g,z,1.63)
+    leanOnWall(g,z,true,1/60)
+    attacks.add(Math.round(z.press.drive*10))
+    reach||=z.press.reach>0
+  }
+  assert(attacks.size>=9)
+  assert(audio.includes('windowKnock')&&audio.includes('shatter')&&reach)
+  assert(!leanOnWall(g,z,true,1/60).hold)
+  assert(g.space.cast(g.p,1.26,z.p,1.36)<1)
+  assert.equal(g.health,100)
+  g.room=null
+  assert.equal(leanOnWall(g,z,true,1/60),null)
+  assert(!z.press)
+})
+
+test('boards stay in place under a crowd and a different floor is out of sight',()=>{
+  const {g,z,cut}=shop()
+  cut.boards=[[.46,.07]]
+  assert(!windowSense(g,z,1.63))
+  for(let i=0;i<300;i++){g.time+=1/60;leanOnWall(g,z,true,1/60)}
+  assert.equal(g.glassVersion,0)
+  assert.equal(z.press.reach,0)
+  g.room={id:'other'}
+  assert(!windowSense(g,z,1.63))
+  assert(!leanOnWall(g,z,true,1/60))
+})

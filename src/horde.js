@@ -6,6 +6,7 @@ import {VehicleContacts} from './vehicle-contact.js'
 import {Climbers,clearClimb} from './pursuit-climb.js'
 import {deckFloor,deckMove} from './mantle.js'
 import {wound} from './partner.js'
+import {breakCrossed,leanOnWall,windowSense} from './windows.js'
 import {streetGoal,visitBuilding,floorDestination} from './floor-path.js'
 import {dist,dist2,add,dir,sub,unit,normal,turn,heading,facing,dot,lerp,nearest,random,hash,roll,TAU,clamp,mix,segDist2,decay,tileAt,SIZE,HALF as SECTOR_HALF} from './geo.js'
 
@@ -350,7 +351,7 @@ export class Horde{
   hurt(z,power,force=1,helper=null,melee=false){
     const g=this.g
     if(z.hp<=0)return
-    z.hp-=power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0
+    z.hp-=power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0;z.press=null
     z.push=unit(sub(z.p,helper?.p||g.p))
     z.reaction=null
     if(!melee)g.sound('hit',z.p,1,z.floorY)
@@ -380,12 +381,12 @@ export class Horde{
     const origin=aim.p
     const at=d=>[origin[0]+ax*d,origin[1]+az*d]
     const world=g.space
-    depth*=world.cast(origin,aim.y,at(depth),aim.y+ay*depth,.026)
+    depth*=world.project(origin,aim.y,at(depth),aim.y+ay*depth,.026)
     for(let d=.48;d<depth;d+=.48){
       if(world.height(at(d))>aim.y+d*ay){depth=d;break}
     }
     const target=z=>({p:z.p.slice(),y:(z.floorY??world.height(z.p))+1.12*z.scale})
-    const canReach=(from,to)=>world.cast(from.p,from.y,to.p,to.y,.044)>.994
+    const canReach=(from,to)=>world.project(from.p,from.y,to.p,to.y,.031)>.994
     const self={p:g.p,y:height}
     const hits=[]
     for(const z of g.enemies){
@@ -397,19 +398,24 @@ export class Horde{
       const rise=Math.abs(h-d*ay)
       const a=.49+Math.min(style.limit>1?1.92:.66,d*(style.limit>1?.115:g.focus?.018:.033))
       const score=(side*side+Math.max(0,rise-.58)**2)/a**2
-      if(score>1||!canReach(self,target(z)))continue
-      hits.push({z,score:score+d*.031})
+      if(score>1)continue
+      const contact=target(z)
+      contact.y+=clamp(aim.y+d*ay-contact.y,-.52,.47)
+      if(!canReach(self,contact)||!canReach(aim,contact))continue
+      hits.push({z,contact,score:score+d*.031})
     }
     hits.sort((a,b)=>a.score-b.score)
     let point
-    for(const {z} of hits.slice(0,style.limit)){
-      point??=target(z)
+    for(const {z,contact} of hits.slice(0,style.limit)){
+      point??=contact
+      breakCrossed(g,self,contact)
       this.hurt(z,style.power,style.weight)
     }
     if(!point){
       const to=at(depth),y=aim.y+ay*depth
-      const fraction=world.cast(g.p,height,to,y,.04)
+      const fraction=world.project(g.p,height,to,y,.031)
       point={p:lerp(g.p,to,fraction),y:mix(height,y,fraction)}
+      breakCrossed(g,self,point)
     }
     g.shotFX={time:g.time,point,hit:!!hits.length,id,focused:g.focus}
     g.sound(id);this.hear(g.p,62,1.18)
@@ -477,6 +483,10 @@ export class Horde{
       if(z.sight<=0){
         z.sight=distance<9?.106:distance<32?.26:.69
         this.sense(z,distance,g)
+        if(windowSense(g,z,distance)&&!z.see&&!z.decoy){
+          z.alert=Math.max(3.8,z.alert)
+          z.memory=g.p.slice()
+        }
       }
       z.alert=Math.max(0,z.alert-dt)
       z.wait-=dt;z.wander-=dt
@@ -539,7 +549,12 @@ export class Horde{
           g.sound('warning',z.p,1,z.floorY,z);this.nextWarning=g.time+.381
         }
       }
-      z.yaw+=clamp(turn(z.yaw,heading(u)),-5.8*dt,5.8*dt)
+      const brace=!other&&leanOnWall(g,z,chase,dt)
+      if(brace?.hold){
+        u=[-brace.out[0],-brace.out[1]]
+        speed=0
+      }else if(other)z.press=null
+      z.yaw+=clamp(turn(z.yaw,brace?heading(brace.out)+Math.PI:heading(u)),-5.8*dt,5.8*dt)
       if(z.stagger>0){
         speed=z.reaction?-recoilDistance(z.reaction,g.time,dt)/dt:-3.6*z.stagger
         u=z.push?[-z.push[0],-z.push[1]]:u
@@ -564,6 +579,15 @@ export class Horde{
       const pressure=Math.max(0,-(u[0]*side[0]+u[1]*side[1]))
       const drive=speed>0?speed*clamp(1-pressure*.31,.12,1):speed
       const delta=[(u[0]*drive+side[0])*dt,(u[1]*drive+side[1])*dt]
+      if(brace){
+        const {out,p,hold}=brace
+        const forward=dot(out,sub(p,z.p))*8.8,normal=dot(delta,out)
+        const t=hold?.34:.83
+        for(let k=0;k<2;k++){
+          delta[k]=(delta[k]-normal*out[k])*t+out[k]*forward*dt
+          if(hold)delta[k]+=((p[k]-z.p[k])*.87)*dt
+        }
+      }
       // Resolve crowd steering inside the speed budget. Otherwise the
       // separation vector can launch the front row past a running player.
       const travel2=delta[0]*delta[0]+delta[1]*delta[1],limit=PURSUIT_SPEED*dt

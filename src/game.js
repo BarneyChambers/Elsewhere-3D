@@ -44,6 +44,9 @@ export class Game extends Survival{
     this.cooldown=0;this.shotFX=null;this.tick=0;this.wave=0;this.benchmark=benchmark;this.navVersion=0
     this.round={size:0,cleared:false,start:0,number:1}
     this.deathTime=0
+    this.brokenPanes=saved?.brokenPanes||{}
+    this.glassVersion=Object.keys(this.brokenPanes).length
+    this.shards=[]
     this.saveClock=0;this.vehicles={};this.doorDamage={};this.doorTimers={};this.marker=null
     this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
     if(saved){
@@ -164,6 +167,7 @@ export class Game extends Survival{
     const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies,outfit:this.outfit}
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
     state.loaded={...this.loaded}
+    if(this.glassVersion)state.brokenPanes={...this.brokenPanes}
     const home=this.space.room(this.p)
     if(!this.flight&&home?.stairs)state.floor={id:home.id,above:this.y-home.y}
     // Mid-animation saves resume on solid ground, clear of the obstacle.

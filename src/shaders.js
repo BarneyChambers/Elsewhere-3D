@@ -827,7 +827,21 @@ void main(){
      ao*=1.-zone*.52;
    }
    spec=.08;
+ }else if(m==61){
+   // Thin triangular splinters cling to the edges of the damaged sash.
+   vec2 nearEdge=min(st,1.-st);
+   float slot=min(nearEdge.x,nearEdge.y);
+   float edge=nearEdge.x<nearEdge.y?st.y:st.x;
+   float n0=edge*17.+vc.b*11.;
+   float jag=(.04+.15*hash2(vec2(floor(n0),vc.b)))*abs(fract(n0)-.63);
+   float depth=.009+jag;
+   if(slot>depth)discard;
+   vec3 ref=reflect(ray,n);
+   float glint=1.-smoothstep(.0,.008,depth-slot);
+   albedo=vec3(.263,.394,.439)+glint*vec3(.62,.7,.74);
+   reflections=skyBase(ref);reflectivity=.37;spec=.62;shine=.54;opacity=.61+glint*.39;
  }else if(m==15||m==23||m==38||m==39){
+   if(!gl_FrontFacing&&(m==38||m==39||m==15))discard;
    bool openRoom=m==38||m==39;
    bool shop=m==23||m==39;
    float edge=min(min(st.x,1.-st.x),min(st.y,1.-st.y));

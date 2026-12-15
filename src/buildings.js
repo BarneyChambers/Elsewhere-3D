@@ -205,11 +205,13 @@ export function building(tile,f){
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
   tile.rooms.push(room)
+  let lintel
   if(accessible){
     const a=add(e.p,e.u,-dw/2),b=add(e.p,e.u,dw/2)
     tile.doors.push({id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t})
     tile.solid(a,b,y,2.37,f.id)
     tile.solid(a,b,y+2.37,height-2.37)
+    lintel=tile.solids.at(-1)
     const s=room.stairs=fitStairs(f,e,y,levels,dy,tile.seed)
     if(s){
       stairBarriers(tile,s)
@@ -233,6 +235,10 @@ export function building(tile,f){
       const mid=front?dist(a,e.p):0
       const interior=ring===ps&&accessible?room.walls[i]:null
       const stairs=interior&&room.stairs
+      // The transparent panels, window collisions and infected contacts
+      // refer to these same cuts. Only windows backed by a real room open.
+      const glazing=interior?{room:f.id,wall:i,a,u,out,y,levels:[interior.holes],rise:dy}:null
+      if(front&&glazing)lintel.glazing=glazing
       const upperBase=stairs?dy:height
       if(interior&&front)interior.holes.push({x:mid,w:dw,b:0,h:2.37,door:true})
       const face=(l,h)=>{
@@ -243,6 +249,7 @@ export function building(tile,f){
         }else m.wall(q(l),q(h),low,top-low,c,style.tex,(h-l)/2.55,(top-low)/2.55,l/2.55)
         m.wall(q(l,.024),q(h,.024),low,y-low+.39,0x68645c,T.concrete)
         tile.solid(q(l),q(h),low,top-low)
+        if(glazing)tile.solids.at(-1).glazing=glazing
         if(h-l>2&&r()<.63){
           const w=Math.min(h-l, r(1.3,4.2))
           // Keep decal fragments below the lowest window sill.
@@ -250,6 +257,7 @@ export function building(tile,f){
           n.panel(q((l+h)*.5,.039),u,y-.06,w,Math.min(.44,fade*.21),scale(c,.57),T.grime)
         }
       }
+      let notice=false
       if(front){
         face(0,mid-dw/2);face(mid+dw/2,len)
         m.wall(q(mid-dw/2),q(mid+dw/2),y+2.92,upperBase-2.92,c,style.tex,dw/2.55,(upperBase-2.92)/2.55,0,.01)
@@ -264,7 +272,7 @@ export function building(tile,f){
           if(t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)
         }
         if(r()<.55&&mid>dw*.5+.85){
-          if(store)poster(n,q(mid-dw*.5-.53,.177),u,y+1.1,.51,decor.ink,flip)
+          if(store)notice=true
           else if(!home||decor.stock)n.panel(q(mid-dw*.5-.61,.093),u,y+.844,.395,.55,0xffffff,T.paper)
         }
       }else face(0,len)
@@ -292,13 +300,15 @@ export function building(tile,f){
           if(front&&level===0&&Math.abs(x-mid)<w*.5+dw*.5+.24)continue
           if(w<.66||base+h>top-.1)continue
           const glassColor=(r.pick([0xbdbebb,0x989b99,0xe2e1db,0xcbc3ba,0xa4b0af,0x909392])&0xffff00)|decor.r.int(0,255)
+          const cut=glazing&&(!level||stairs)?{x,w,b:base-y-level*dy,h,slot:tile.glass.n}:null
           if(interior&&level===0){
-            interior.holes.push({x,w,b:base-y,h})
+            interior.holes.push(cut)
             // The glass faces out. From inside, look through the real opening.
             tile.glass.panel(q(x,.056),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,retail?T.marketGlass:T.homeGlass)
           }else if(stairs){
             const windows=stairs.windows[level]
-            ;(windows[i]??=[]).push({x,w,b:.81,h})
+            glazing.levels[level]=windows[i]??=[]
+            windows[i].push(cut)
             // Opaque from the street until occupied. Look out from the inside.
             tile.glass.panel(q(x,.056),flip===1?u:[-u[0],-u[1]],base,w,h,glassColor,T.pane)
           }else m.panel(q(x,.056),u,base,w,h,glassColor,retail?T.store:T.pane)
@@ -323,13 +333,15 @@ export function building(tile,f){
             if(level===0&&r()<(retail?.31:.19)){
               for(let j=0;j<r.int(2,5);j++){
                 const yy=base+.26+j*.33,tilt=r(-.26,.26)
+                if(cut)(cut.boards??=[]).push([yy-base,tilt])
                 n.quad(at(q(x-w*.58,.11),yy),at(q(x+w*.58,.11),yy+tilt),at(q(x+w*.58,.11),yy+tilt+.19),at(q(x-w*.58,.11),yy+.19),r.pick([0x8d7050,0x71593d,0x95755d]),T.wood,1,.13)
               }
             }
             else if(retail&&(decor.r()<.59||!decor.displayed)){
               const idx=(decor.ink+(decor.displayed||0))%4
               const wide=Math.min(.892,w*.46)
-              poster(n,q(x,.131),u,base+.71-wide*.75,wide,idx,flip,0xf7dab9)
+              if(!cut)poster(n,q(x,.131),u,base+.71-wide*.75,wide,idx,flip,0xf7dab9)
+              else notice=true
               decor.displayed=(decor.displayed||0)+1
             }
             if(level>0&&t.building==='apartments'&&r()<.27){
@@ -349,6 +361,21 @@ export function building(tile,f){
           },dy)
         }
         interior.holes.sort((a,b)=>a.x-b.x)
+        // A two-sided print over glazing reads backwards from the inside
+        // and hangs in the air once shattered. Use the widest solid pier.
+        if(store&&notice){
+          let start=0,width=0,centre=0
+          for(const hole of [...interior.holes,{x:len,w:0}]){
+            const span=hole.x-hole.w*.5-start
+            if(span>width){width=span;centre=start+span*.5}
+            start=hole.x+hole.w*.5
+          }
+          if(width>.64){
+            const w=Math.min(.89,width-.31)
+            n.box(q(centre,.079),y+1.47-w*.75-.044,w+.088,w*1.5+.088,.091,0x563020,T.wood,u)
+            poster(n,q(centre,.131),u,y+1.47-w*.75,w,decor.ink,flip,0xf7dab9)
+          }
+        }
         wallPanels(interior,(l,h,base,top)=>{
           m.wall(q(l),q(h),y+base,top-base,c,style.tex,(h-l)/2.55,(top-base)/2.55,l/2.55,(y+base-low)/2.55)
         })

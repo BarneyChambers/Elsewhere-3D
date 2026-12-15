@@ -460,6 +460,16 @@ test('three pursuit styles use directed gaze and seamless foot cycles on every c
     assert(animations.some(a=>a.name==='ClimbUp_1m'))
     const stride=joints.length*16
     const takeoff=((i+1)*rows-19)*stride
+    const brace=takeoff-8*stride
+    for(const side of ['LeftHand','RightHand']){
+      const offset=brace+joints.findIndex(b=>b.name===side)*16
+      let movement=0
+      for(let k=0;k<16;k++){
+        movement+=Math.abs(atlas[offset+k]-atlas[offset+3*stride+k])
+        assert(Math.abs(atlas[offset+k]-atlas[offset+7*stride+k])<.0001)
+      }
+      assert(movement>.14,name+' should move '+side+' at the window')
+    }
     const knee=joints.findIndex(b=>b.name==='LeftLeg')*16
     const start=new Matrix4().fromArray(atlas,takeoff+knee)
     const lift=new Matrix4().fromArray(atlas,takeoff+knee+stride*8)

@@ -20,6 +20,7 @@ import {Scenery} from './scenery.js'
 import {openAmount} from './interaction.js'
 import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
+import {Splinters,syncGlass} from './glazing.js'
 import {Gear} from './gear.js'
 import * as GLSL from './shaders.js'
 import {weatherUniforms,applyWeather,LampHalos,shelterMask} from './weather.js'
@@ -147,7 +148,9 @@ export class View {
     this.mat=this.material()
     this.windowMat=this.material()
     this.windowMat.transparent=true
-    this.windowMat.side=THREE.FrontSide
+    this.windowMat.side=THREE.DoubleSide
+    this.windowMat.forceSinglePass=true
+    this.splinters=new Splinters(this.scene)
     this.depthMat=new THREE.ShaderMaterial({vertexShader:GLSL.vertex,fragmentShader:GLSL.shadowFragment,uniforms:this.uniforms,side:THREE.DoubleSide,colorWrite:false})
     this.effect=new THREE.Scene()
     this.ortho=new THREE.Camera()
@@ -429,6 +432,7 @@ export class View {
       }
       t.near.visible=d2<[48**2,76**2,108**2][q]
       if(!t.group.visible)continue
+      syncGlass(t,g)
       if(d2<35**2)lights.push(...d.lights)
       const px=p[0]-d.origin[0],pz=p[1]-d.origin[1]
       const patch=patchBounds(px,pz,q,u.powder.value)
@@ -473,6 +477,7 @@ export class View {
     }
     const keep=new Set()
     this.crowd.sync(this,g)
+    this.splinters.sync(g,origin,u.day.value)
     keep.clear()
     for(const o of g.renderObjects()){
       if(dist2(o.p,p)>230**2&&o.type!=='tower')continue
