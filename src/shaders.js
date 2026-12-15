@@ -472,7 +472,7 @@ uniform sampler2D signs;
  #ifdef CABIN
  varying vec4 residue;
  uniform vec2 rails;
- uniform vec4 faceWindows,sideWindows,posts,carDoor,axleData;
+ uniform vec4 glassStops,faceWindows,sideWindows,posts,carDoor,axleData;
  float windowOpening(vec3 p){
    float h=(p.y-rails.x)/(rails.y-rails.x);
    float z=abs(p.z);
@@ -481,6 +481,8 @@ uniform sampler2D signs;
    vec2 post=mix(posts.xz,posts.yw,h);
    float front=min(face.x-z,p.x-side.y+.042);
    float back=min(face.y-z,side.x-p.x+.046);
+   front=min(front,min(glassStops.x-p.x,p.y-glassStops.z));
+   back=min(back,min(p.x-glassStops.y,p.y-glassStops.w));
    float sidePane=min(min(p.x-side.x,side.y-p.x),min(abs(p.x-post.x)-.037,abs(p.x-post.y)-.048));
    // Protect the wing mirrors, which touch the lower leading corner.
    sidePane=min(sidePane,max(.776-z,min(p.y-rails.x-.123,side.y-p.x-.179)));

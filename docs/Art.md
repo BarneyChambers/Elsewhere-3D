@@ -36,6 +36,14 @@ CC0 vehicle models from [Mint](https://mint.gg/free-3d-models/collection/wrecked
 - [1990s-family-sedan.glb](https://mint.gg/free-3d-models/1990s-family-sedan)
 - [compact-cargo-van.glb](https://mint.gg/free-3d-models/compact-cargo-van)
 - [compact-pickup-truck.glb](https://mint.gg/free-3d-models/compact-pickup-truck)
+- [1960s-fastback-coupe.glb](https://mint.gg/free-3d-models/1960s-fastback-coupe)
+- [1980s-wedge-sports-car.glb](https://mint.gg/free-3d-models/1980s-wedge-sports-car)
+- [1990s-boxy-suv.glb](https://mint.gg/free-3d-models/1990s-boxy-suv)
+- [1970s-two-door-suv.glb](https://mint.gg/free-3d-models/1970s-two-door-suv)
+- [1950s-classic-sedan.glb](https://mint.gg/free-3d-models/1950s-classic-sedan)
+- [1980s-boxy-hatchback.glb](https://mint.gg/free-3d-models/1980s-boxy-hatchback)
+
+The [classic fleet](../src/classics.js) keeps the original paint of six body shells in circulation. Each has a measured wheelbase, door hinges, independent windscreen and window cutouts, steering position, dashboard, light fittings, carrier dimensions and roof curve. Vehicle IDs stay stable across saved journeys. Conversions can target a subset by adding the model slugs after the source directory.
 
 ## Equipment
 

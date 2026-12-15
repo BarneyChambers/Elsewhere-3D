@@ -1,3 +1,4 @@
+import {classics} from './classics.js'
 import * as T from 'three'
 import {recording,runTime} from './recordings.js'
 import {shiftHint} from './gearbox.js'
@@ -11,7 +12,8 @@ export const clusters=[
   {ink:'#eff0d5',lamp:'#7fffc7',needle:'#ff633b',face:'#172327',trim:0x68777b,mark:'SEABIRD',limit:180},
   {ink:'#fff0ce',lamp:'#ffcb6e',needle:'#e15023',face:'#241f1a',trim:0x895433,mark:'ADVENTURER',limit:160},
   {ink:'#eeebdb',lamp:'#bce56e',needle:'#eff551',face:'#171e1b',trim:0x546560,mark:'SERVICE',limit:140},
-  {ink:'#eee8d0',lamp:'#ff9f51',needle:'#ff6a42',face:'#1e2326',trim:0x876446,mark:'RIDGELINE',limit:160}
+  {ink:'#eee8d0',lamp:'#ff9f51',needle:'#ff6a42',face:'#1e2326',trim:0x876446,mark:'RIDGELINE',limit:160},
+  ...classics.map(v=>v.fascia)
 ]
 const width=640,height=192
 function canvas(extra=0){
@@ -36,7 +38,7 @@ function label(c,x,y,text,ink,px=12,font='Arial'){
 }
 const centres=[[90,2],[225,0],[415,1],[550,3]]
 export function needles(v,speed){
-  const scale=clusters[v.model%4].limit
+  const scale=clusters[v.model||0].limit
   return [clamp(speed*3.6/scale),clamp((v.rpm||0)/8000),clamp(v.fuel/100),clamp(v.hp/100)]
 }
 const arc=i=>i<2?2.347:1.434
@@ -89,7 +91,7 @@ export class Instruments{
     this.texture.minFilter=T.LinearFilter;this.texture.generateMipmaps=false
   }
   update(g,v){
-    const k=v.model%4,lit=!!(v.headlights||g.dark)
+    const k=(v.model||0),lit=!!(v.headlights||g.dark)
     const pointer=needles(v,g.speed)
     const shift=shiftHint(v),gear=v.gear===-1?'R':v.manual?'M'+v.manual:v.gear||'N'
     const lamp=!!(v.handbrake||v.brake)

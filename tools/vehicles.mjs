@@ -1,5 +1,6 @@
 // Build the two render bands for each CC0 vehicle. Source cars face +Z.
 // The shared simulation uses +X as local forward and metre dimensions.
+import {classics} from '../src/classics.js'
 import {NodeIO} from '@gltf-transform/core'
 import {prune} from '@gltf-transform/functions'
 import {MeshoptSimplifier as simplify} from 'meshoptimizer'
@@ -9,7 +10,8 @@ import {mkdirSync} from 'node:fs'
 
 const vehicles={
  'rusty-abandoned-car':1.57,'rusty-abandoned-suv':1.79,'rusty-old-pickup-truck':1.79,'rusty-old-van':2.11,
- '1990s-family-sedan':1.43,'1980s-boxy-station-wagon':1.52,'compact-cargo-van':1.98,'compact-pickup-truck':1.89
+ '1990s-family-sedan':1.43,'1980s-boxy-station-wagon':1.52,'compact-cargo-van':1.98,'compact-pickup-truck':1.89,
+ ...Object.fromEntries(classics.map(v=>[v.file,v.height]))
 }
 const io=new NodeIO()
 const dir=process.argv[2]
@@ -17,6 +19,7 @@ if(!dir)throw Error('Supply the source GLB directory (see docs/Art.md)')
 await simplify.ready
 mkdirSync('assets/vehicles',{recursive:true})
 for(const [file,height] of Object.entries(vehicles)){
+  if(process.argv.length>3&&!process.argv.slice(3).includes(file))continue
   const doc=await io.read(resolve(dir,file+'.glb')),root=doc.getRoot()
   const mesh=root.listMeshes()[0],src=mesh.listPrimitives()[0],mat=src.getMaterial()
   const tex=mat.getBaseColorTexture()

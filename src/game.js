@@ -1,3 +1,4 @@
+import {cars} from './car-models.js'
 import {campSource,integrateCaravans,linked,settleCaravan,trailerShape} from './caravan.js'
 import {restoreDeck,noteTapes} from './recordings.js'
 import {manifest,loadCargo,shipment} from './delivery.js'
@@ -32,7 +33,7 @@ import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,dot,turn,facing,right,heading,decay} from './geo.js'
 
-const models=['Sedan','Estate','Cargo van','Pickup']
+const models=cars.map(v=>v.name)
 const fields=('seed nonce mode testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
@@ -64,6 +65,9 @@ export class Game extends Survival{
     this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
     if(saved){
       for(const k of fields)if(Object.hasOwn(saved,k))this[k]=saved[k]
+      for(const v of Object.values(this.vehicles)){
+        if(!Number.isInteger(v.model)||!cars[v.model])v.model=0
+      }
       for(const v of [...Object.values(this.vehicles),...Object.values(this.wreckage)])if(v.rolling&&v.id!==this.driving)this.rolling.set(v.id,v)
       upgradeKit(this)
       this.resumeFloor=saved.floor
@@ -127,7 +131,7 @@ export class Game extends Survival{
   }
   reindex(changed=true){
     const list=this.structures.filter(b=>b.w&&b.h>.33&&this.space.get(b.p))
-    for(const v of Object.values(this.vehicles))if(this.space.get(v.p))list.push({...v,vehicle:v,w:4.46,d:1.93,h:1.61})
+    for(const v of Object.values(this.vehicles))if(this.space.get(v.p))list.push({...v,vehicle:v,w:4.46,d:1.93,h:cars[v.model||0].roof})
     for(const v of Object.values(this.wreckage))if(this.space.get(v.p))list.push({...v,vehicle:v,w:4.41,d:1.87,h:[1.46,1.72,1.74,2.04][v.model%4]})
     for(const t of Object.values(this.caravans))if(this.space.get(t.p))list.push(trailerShape(t))
     if(this.mission?.tower&&this.space.get(this.mission.tower))list.push({id:'relay',p:this.mission.tower,y:this.mission.y,u:[1,0],w:2.07,d:1.71,h:1.45})
@@ -400,7 +404,7 @@ export class Game extends Survival{
     const car=this.closestCar()
     if(this.canReachCar(car)){
       const action=car.hp<=0?'Disabled':car.fuel<=0?'Out of fuel':'Drive'
-      push(car,'car',action+'  ·  '+models[car.model%4]+'  ·  '+Math.round(car.fuel)+'% fuel',3.74,-.6)
+      push(car,'car',action+'  ·  '+models[car.model||0]+'  ·  '+Math.round(car.fuel)+'% fuel',3.74,-.6)
     }
     if(!this.room&&this.nearWater()&&this.bag.empty)push({p,y:this.y},'water','Fill bottle',1,3)
     const stairs=stairsNear(this)
@@ -468,7 +472,7 @@ export class Game extends Survival{
     const car=this.driving?this.vehicles[this.driving]:this.closestCar()
     if(!car||!this.canReachCar(car)||roadSpeed(car)>.35)return
     return {...manifest(car),capacity:luggageLimit(car),p:add(car.p,car.u,-2.04),
-      ...shipment(car.operator,models[car.model%4]+' · Boot')}
+      ...shipment(car.operator,models[car.model||0]+' · Boot')}
   }
   boot(){
     const car=this.driving?this.vehicles[this.driving]:this.closestCar()

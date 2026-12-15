@@ -1,3 +1,4 @@
+import {classics} from './classics.js'
 import {vacantHitch,workshopTrailer} from './tow.js'
 import {dirtLevel} from './road-dirt.js'
 import {companies} from './companies.js'
@@ -13,11 +14,11 @@ export const coats=[
 export const liveries=['Enamel','Coachline','Rally',...companies.map(c=>c.name)]
 export const depotCoats=[0,3,4,6,5,7,1,7]
 export const canPaint=(g,v,brand)=>!!companies[brand]&&(v.operator===brand||!!g.shopVisits?.[brand])
-const hold=[28,47,86,72],extra=[18,24,32,26]
-export const luggageGain=v=>extra[v.model%4]
-export const luggageLimit=v=>hold[v.model%4]+(v.rack?luggageGain(v):0)
+const hold=[28,47,86,72,...classics.map(v=>v.hold)],extra=[18,24,32,26,...classics.map(v=>v.extra)]
+export const luggageGain=v=>extra[v.model||0]
+export const luggageLimit=v=>hold[v.model||0]+(v.rack?luggageGain(v):0)
 export const paintCode=v=>coats[v.finish]?16+(liveries[v.livery]?v.livery:0):
-  companies[v.operator]?19+v.operator:(hash(v.id)>>>8)%16
+  companies[v.operator]?19+v.operator:v.model>=4?15:(hash(v.id)>>>8)%16
 
 const speed=v=>Math.hypot(v.v||0,v.lateral||0)
 function inBay(v,pump){
@@ -133,7 +134,7 @@ export function serviceBay(g,pump,job,finish,livery){
   if(!g.driving)g.gesture={name:'Fixing_Kneeling',length:1.14}
   if(job==='wash'){g.message('Bodywork washed');return true}
   if(job==='rack'||job==='repair'||job==='fill'&&order.amount>=20)g.train('drive',2)
-  const report=job==='can'?'Fuel can packed':cars[v.model%4].name+' · '+
+  const report=job==='can'?'Fuel can packed':cars[v.model||0].name+' · '+
     ({fill:'Tank '+Math.round(v?.fuel)+'%',repair:'Restored',rack:'Boot '+(v&&luggageLimit(v))+' kg',
       tour:'Caravan hitched',tyres:order.label,paint:coats[finish]?.[0]+' '+liveries[livery]})[job]
   g.message(report)

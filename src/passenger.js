@@ -5,7 +5,7 @@ import {cabins} from './cabin.js'
 
 function doorRoute(g,a,v){
   const route=(x,z)=>add(add(v.p,v.u,x),normal(v.u),z)
-  const [tail]=carDoors[v.model%4]
+  const [tail]=carDoors[v.model||0]
   const goal=route(tail-.129,-1.49)
   if(g.space.water(goal)||g.space.solid(goal,g.space.ground(goal),.36))return
   const options=[[goal]]
@@ -44,7 +44,7 @@ export function boardingPartner(g,a,dt){
   if(!v){
     if(a.ride){
       const car=g.vehicles[a.ride]
-      const seat=car&&cabins[car.model%4].hip[0]
+      const seat=car&&cabins[car.model||0].hip[0]
       const near=car?add(add(car.p,normal(car.u),-1.76),car.u,seat-.361):a.p
       a.p=g.space.safeSpot(near,.39,true,5)||g.p.slice()
       a.y=g.space.ground(a.p);a.ride=null;a.trail=[];a.speed=0

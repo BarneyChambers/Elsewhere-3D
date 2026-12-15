@@ -1,3 +1,4 @@
+import {cars} from './car-models.js'
 import {PerspectiveCamera,WebGLRenderTarget,Vector3} from 'three'
 import {garageVisit} from './garage.js'
 
@@ -53,8 +54,9 @@ class GarageStage{
     const tow=linked(g,v)
     const rig=tow&&data.rig!==false
     const xCar=rig?(camper.ball+camper.arm+camper.x-2.18)*.5:0
-    const radius=rig?Math.max(11.78,21.82/camera.aspect):Math.max(6.48,10.27/camera.aspect)*(v.model%4>1?1.067:1)
-    const aim=rig?1.049:(v.model%4===2?.99:v.model%4===3?.81:.687)+(v.rack?.174:0)
+    const roof=cars[v.model||0].roof
+    const radius=rig?Math.max(11.78,21.82/camera.aspect):Math.max(6.48,10.27/camera.aspect)*(roof>1.7?1.067:1)
+    const aim=rig?1.049:(v.model===3?.81:roof*.495)+(v.rack?.174:0)
     const angle=data.angle??(rig?.311:initialAngle)
     camera.position.set(radius*Math.sin(angle),aim+radius*.229,radius*Math.cos(angle))
     camera.lookAt(0,aim,0);camera.updateMatrixWorld()
@@ -77,7 +79,7 @@ class GarageStage{
       const image=new ImageData(new Uint8ClampedArray(this.pixels.buffer),w,h)
       const ctx=canvas.getContext('2d')
       ctx.putImageData(image,0,0)
-      groundShadow(ctx,camera,vehicleFit[v.model%4],xCar,coach?.p[0])
+      groundShadow(ctx,camera,vehicleFit[v.model||0],xCar,coach?.p[0])
     }finally{
       uniforms.inPack.value=0
       gl.setRenderTarget(previous);gl.setClearAlpha(alpha)

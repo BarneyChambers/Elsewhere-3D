@@ -141,7 +141,24 @@ Beds and bedrolls allow up to four hours of sleep. A seated rest lasts up to 30 
 
 Try [climbing a pickup](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3720931.498&y=8773088.138&z=17) or [looking down on the Briar pass](http://127.0.0.1:4173/#seed=Briar-T5MRB6&x=1356352.6&y=3167378.3&z=17&alt=1418.3&yaw=2&pitch=-23&sky=Cloudy&clock=536&level=1). The same movement checks let infected and companions clamber after you.
 
-On a dry, level test road, the sedan reaches about 155 km/h, the estate 139, the pickup 127 and the cargo van 108. Weather, road surface, damage, passengers, luggage and gradient affect handling. The instrument strip reports speed, gear, surface or traction state, engine revs, fuel and condition. Slow down before accessing the boot or getting out. A vehicle repair kit restores up to 45 points of condition and reduces dents. Damage to both cars survives a save. Tyre tracks, spray and fragments fade during play.
+![Six classics in Monkhaven](docs/screens/motors.jpg)
+
+Ten cars turn up in the sandbox. The condition of the roads, the gear you bring and how far you need to go all influence the choice. Both 4×4s come with trail tyres. The Vesper S is scarce and has just 15 kg of boot space. Check the boot for things the previous driver left behind. A luggage rack at a Sunray service station buys extra capacity.
+
+| Car | Character | Dry road speed (km/h) | Boot (kg) | With rack (kg) |
+| --- | --- | ---: | ---: | ---: |
+| Vesper S | Mid-engine sports car | 219 | 15 | 26 |
+| Mistral GT | V8 fastback | 190 | 31 | 48 |
+| Finch Rally | Front-wheel drive hatchback | 164 | 25 | 39 |
+| Sedan | Rear-wheel drive saloon | 156 | 28 | 46 |
+| Wildland 4×4 | Expedition wagon | 141 | 82 | 114 |
+| Estate | Family wagon | 140 | 47 | 71 |
+| Crown Deluxe | Two-tone cruiser | 139 | 51 | 72 |
+| Pickup | Open bed | 128 | 72 | 98 |
+| Karoo Scout | Short-wheelbase utility | 127 | 57 | 87 |
+| Cargo van | High-roof van | 111 | 86 | 118 |
+
+These are rounded peaks on a 1.45 km run on Green Road with the automatic gearbox. Weather, road surface, damage, passengers, luggage and gradient affect handling. The instrument strip reports speed, gear, surface or traction state, engine revs, fuel and condition. Slow down before accessing the boot or getting out. A vehicle repair kit restores up to 45 points of condition and reduces dents. Damage to both cars survives a save. Tyre tracks, spray and fragments fade during play.
 
 A parking tap leaves another car in place. Hit it harder and the bumper overlap, cargo weight and mass of each vehicle determine how far they slide or spin. Displaced wrecks can hit other cars and infected. Their boot contents and climbable roofs follow their new position, even after leaving town or reloading. Up to eight unoccupied vehicles can slide at once. The game simulates yaw and suspension, without rollovers or detachable body panels.
 

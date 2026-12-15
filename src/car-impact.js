@@ -126,7 +126,7 @@ export function looseStep(g,dt){
     const p=add(add(v.p,v.u,fwd*dt),normal(v.u),lat*dt)
     v.v=fwd*Math.cos(a)+lat*Math.sin(a)
     v.lateral=lat*Math.cos(a)-fwd*Math.sin(a)
-    if(moveCar(g,v,u,p,cars[v.model%4]))v.yaw=yaw
+    if(moveCar(g,v,u,p,cars[v.model||0]))v.yaw=yaw
     delete v.ride;delete v.bank;delete v.pitch
     g.space.reposition(v)
     if(g.mission?.cache===v.id){

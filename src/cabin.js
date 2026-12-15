@@ -1,3 +1,4 @@
+import {classics} from './classics.js'
 import {T} from './mesh.js'
 import {TAU} from './geo.js'
 
@@ -12,30 +13,40 @@ export const cabins=[
   {hip:[.237,.93,.339],roof:1.879,sill:1.223,top:1.806,
    sides:[-.268,-.254,.861,.269],wind:[.639,.502,-1,-1],post:[-4,-4,-4,-4]},
   {hip:[1.027,.911,.363],roof:1.821,sill:1.249,top:1.727,
-   sides:[.706,.71,1.764,1.306],wind:[.707,.577,.633,.609],post:[-4,-4,-4,-4]}
+   sides:[.706,.71,1.764,1.306],wind:[.707,.577,.633,.609],post:[-4,-4,-4,-4]},
+  ...classics.map(v=>v.cabin)
 ]
 export const rim=.164
 export const wheelTilt=.267,turnRange=.799
-export function wheelCenter([x,y,z]){return [x+.384,y+.306,z]}
+export function wheelCenter([x,y,z],column=0){return [x+.384,y+.306+column,z]}
 // +x is forward, +z is right. Zero angle is the top spoke.
 export function ringPoint(radius,angle,depth=0){
   const up=radius*Math.cos(angle),sin=Math.sin(wheelTilt),cos=Math.cos(wheelTilt)
   return [up*sin+depth*cos,up*cos-depth*sin,radius*Math.sin(angle)]
 }
-function steering(m,ranges,seat){
-  const [x,y,z]=wheelCenter(seat)
+function steering(m,ranges,seat,k){
+  const deco=k===8,leather=k===4||k===7,sport=k===5||k===9
+  const hide=deco?0xf1dbb5:leather?0x753b23:sport?0x231c23:0x1d2121
+  const mark=deco?0x72b4a5:sport?0xf04324:0x997955
+  const metal=deco||leather?0xb1ad9d:sport?0x473d3c:0x4a4f50
+  const [x,y,z]=wheelCenter(seat,cabins[k].column)
   const p=(r,a,d)=>ringPoint(r,a,d).map((v,i)=>v+[x,y,z][i])
   m.beam(p(0,0,.035),p(0,0,.256),.043,0x272727,T.metal,7,.061,true)
   const start=m.n
   for(let i=0;i<24;i++){
     const a=i*TAU/24,b=(i+1)*TAU/24
-    m.beam(p(rim,a-.009),p(rim,b+.009),.016,i===0||i===23?0x997955:0x1d2121,T.solid,6)
+    m.beam(p(rim,a-.009),p(rim,b+.009),.016,(i===0||i===23)?mark:hide,leather?T.wood:T.solid,6)
   }
-  for(const a of [-1.71,1.71,Math.PI]){
-    m.beam(p(.019,a,.02),p(rim,a),.029,0x4a4f50,T.metal,6,.015)
-    m.beam(p(.03,a,-.002),p(.142,a,-.01),.007,0x969ea0,T.metal,5)
+  const spokes=deco?[-1.98,1.98]:k===6?[-1.71,1.71,-2.7,2.7]:[-1.71,1.71,Math.PI]
+  for(const a of spokes){
+    m.beam(p(.019,a,.02),p(rim,a),deco?.018:.029,metal,T.metal,6,.015)
+    m.beam(p(.03,a,-.002),p(.142,a,-.01),.007,sport?mark:0x969ea0,T.metal,5)
+    if(leather||sport)for(let j=0;j<3;j++){
+      const r=.077+.023*j
+      m.beam(p(r,a,-.013),p(r,a,-.018),.006,0x1a1c1c,T.solid,7,.006,true)
+    }
   }
-  m.beam(p(0,0,-.009),p(0,0,.047),.061,0x313436,T.solid,8,.054,true)
+  m.beam(p(0,0,-.009),p(0,0,.047),.061,deco?0x81bdae:0x313436,T.solid,deco?14:8,.054,true)
   m.beam(p(0,0,-.012),p(0,0,-.006),.026,0xb49769,T.metal,12,.024,true)
   m.beam(p(0,0,-.014),p(0,0,-.012),.022,0x172b32,T.solid,12,.022,true)
   // Enamel wind rose pressed into the horn pad. Use the same ring
@@ -76,7 +87,8 @@ function shifter(m,ranges,seat){
 export function cabinGeometry(m,ranges,k){
   const {hip,roof,sill}=cabins[k]
   const [x,y,z]=hip
-  const frame=0x242626,fabric=k===1?0x564332:k===0?0x3d4642:0x3b4047
+  const rearSeats=k<2||k>=6
+  const frame=0x242626,fabric=classics[k-4]?.cloth??(k===1?0x564332:k===0?0x3d4642:0x3b4047)
   const box=(a,b,c,w,h,d,color,t=T.solid)=>m.box([a,c],b,w,h,d,color,t,[1,0],true)
   for(const side of [-1,1]){
     const sz=side*z
@@ -94,16 +106,27 @@ export function cabinGeometry(m,ranges,k){
     box(x-.267,y+.476,sz,.108,.174,.285,frame,T.cloth)
     box(x-.252,y+.498,sz,.112,.137,.261,fabric,T.cloth)
     box(x-.128,y+.02,sz+side*.297,.028,.256,.046,0x15191a)
-    if(k<2){
+    if(rearSeats){
       box(x-.834,y-.204,sz,.493,.139,.58,frame,T.cloth)
       box(x-1.034,y-.098,sz,.117,.571,.58,fabric,T.cloth)
       box(x-1.069,y+.442,sz,.135,.145,.222,frame,T.cloth)
     }
   }
-  const deck=k<2?.118:.412
+  const deck=k<4?(k<2?.118:.412):Math.max(.079,y-.367)
   box(x+.184,deck-.061,0,1.143,.064,1.36,frame,T.cloth)
   box(x-.039,deck,0,.443,y-deck-.246,1.242,frame)
   const dash=x+.767
+  if(k===7||k===8){
+    // The high bonnets sit above the door sills. A curved scuttle closes
+    // the space between the demister vents and the foot of the glass.
+    const sillY=cabins[k].stops[2],lip=k===8?.932:.894
+    const edge=z=>[lip-.214*z*z,sillY-(k===7?-.002:.006),z]
+    for(let i=-5;i<5;i++){
+      const a=i*.141,b=(i+1)*.141
+      m.quad([x+.731,sill-.007,a],[x+.731,sill-.007,b],edge(b),edge(a),0x252a2a,T.cloth)
+      m.quad(edge(a),edge(b),[lip,sill-.158,b],[lip,sill-.158,a],frame)
+    }
+  }
   box(dash,sill-.337,0,.324,.259,1.275,frame)
   box(dash,sill-.091,0,.371,.068,1.319,0x393b3d,T.cloth)
   for(const s of [-1,1])box(dash-.173,sill-.191,s*.55,.018,.058,.12,0x16191a)
@@ -115,7 +138,7 @@ export function cabinGeometry(m,ranges,k){
   // adds the mirror and its live surface when viewed from the seat.
   const wind=x+(k===2?.24:.18)
   box(wind-.056,roof-.039,-.325,.185,.024,.347,0x565656,T.cloth)
-  steering(m,ranges,hip)
+  steering(m,ranges,hip,k)
   shifter(m,ranges,hip)
 }
 

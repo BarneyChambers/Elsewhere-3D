@@ -1,4 +1,6 @@
+import {classics} from './classics.js'
 import {clamp,dist2,right,facing,tile,SIZE} from './geo.js'
+const engineNotes=[.972,1.035,.924,.874,...classics.map(v=>v.pitch)]
 
 export const centre={gain:1,pan:0,cutoff:18000,distance:0,obstructed:false}
 
@@ -122,7 +124,7 @@ export function drivingMix(car,acceleration=0){
   const band=reverse?1:speed<5.2?1:speed<10.4?2:3
   const estimated=1080+speed*[0,249,161,123][band]+load*183
   const rpm=clamp(car.rpm||estimated,690,7400)
-  const character=([.972,1.035,.924,.874][car.model%4]||1)*(reverse?1.047:1)
+  const character=(engineNotes[car.model]||1)*(reverse?1.047:1)
   const cross=clamp((rpm-1120)/1510)
   const moving=clamp(speed/18),tone=clamp(rpm/6200)
   const material=Object.hasOwn(surfaces,car.surface)?surfaces[car.surface]:surfaces.asphalt

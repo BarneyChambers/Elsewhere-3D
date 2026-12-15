@@ -11,7 +11,7 @@ export function carPair(v,deck,tune){
   if(dx*dx+dz*dz>26)return
   const x=dx*v.u[0]+dz*v.u[1],z=dz*v.u[0]-dx*v.u[1]
   const c=v.u[0]*b.u[0]+v.u[1]*b.u[1],s=v.u[0]*b.u[1]-v.u[1]*b.u[0]
-  const l=2.164,w=tune.halfWidth,L=deck.k>=4?2.205:2.23,W=deck.k>=4?.935:.965
+  const l=2.164,w=tune.halfWidth,L=deck.wreck?2.205:2.23,W=deck.wreck?.935:.965
   let nx=0,nz=0,depth=Infinity
   for(let i=0;i<4;i++){
     const a=i===0?1:i===1?0:i===2?c:-s
@@ -41,7 +41,7 @@ export function carPair(v,deck,tune){
   const low=Math.max(a[0],offset-bSide[1]),high=Math.min(a[1],offset-bSide[0])
   const arm=clamp((low+high)*.5,a[0],a[1])
   return {nx,nz,depth,arm,x:-h*nx+nz*arm,z:-h*nz-nx*arm,entity:b.id,
-    other:b,lever:arm-offset,forward:q,side:r,wreck:deck.k>=4}
+    other:b,lever:arm-offset,forward:q,side:r,wreck:deck.wreck}
 }
 
 function wake(g,b,wreck){
@@ -71,7 +71,7 @@ export function exchange(g,v,tune,c,closing,sliding){
     closing+=(b.v||0)*forward+(b.lateral||0)*side+(b.spin||0)*lever
     sliding-=(b.v||0)*side-(b.lateral||0)*forward
     if(closing>0&&(b.rolling||closing>(c.wreck?3.15:1.83))&&wake(g,b,c.wreck)){
-      other=cars[b.model%4]
+      other=cars[b.model||0]
       const mass=(car,spec)=>car.wreck?spec.kg*1.26:spec.kg+(car.rack?24:0)+weight(g.cache['boot/'+car.id]||{})+(car.id===g.driving?g.load:0)
       ratio=mass(v,tune)/mass(b,other)
     }

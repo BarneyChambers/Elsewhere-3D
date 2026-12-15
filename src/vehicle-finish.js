@@ -1,3 +1,4 @@
+import {classics} from './classics.js'
 import {lever} from './gearbox.js'
 import {wheelSteer} from './tyres.js'
 import {wiperAngle} from './vehicle-electrics.js'
@@ -88,7 +89,8 @@ export const chassisVertex=`
 // In model space +x points forwards and +z to the right-hand door.
 export const sidePanels=[
   [.011,.642,.687,0],[-.008,.819,.829,0],[.201,.925,.766,0],[-.517,1.243,1.216,1.294],
-  [.195,.629,.751,0],[.304,.643,.722,0],[-1.118,1.273,1.389,1.317],[1.076,.944,.697,0]
+  [.195,.629,.751,0],[.304,.643,.722,0],[-1.118,1.273,1.389,1.317],[1.076,.944,.697,0],
+  ...classics.map(v=>v.panel)
 ]
 export const tradePaint=`
 #ifndef GLAZING
@@ -150,10 +152,11 @@ export const windshieldFunctions=`
    float sparkle=0.,drop=0.,clear=0.,blade=0.,rim=0.;
    vec2 glass=vec2(rest.z,h);
    if(wind){
-     glass.y=f*length(vec2(rails.y-rails.x,sideWindows.z-sideWindows.w));
+     float foot=max(rails.x,glassStops.z);
+     glass.y=max(0.,rest.y-foot)*length(vec2(1.,(sideWindows.z-sideWindows.w)/(rails.y-rails.x)));
      float angle=glassState.x;
      vec2 along=vec2(-cos(angle),sin(angle));
-     float height=length(vec2(rails.y-rails.x,sideWindows.z-sideWindows.w));
+     float height=(rails.y-foot)*length(vec2(1.,(sideWindows.z-sideWindows.w)/(rails.y-rails.x)));
      for(int i=0;i<2;i++){
        vec2 p=glass-vec2(i==0?-.061:.516,-.018);
        // Circular swept area and the split metal arm, including its hinge.
@@ -216,7 +219,7 @@ export const chassisDeform=`
   float axis=position.x<0.?axleData.x:axleData.y;
   vec3 hub=vec3(axis,axleData.z,sign(position.z)*(axleData.w-.11));
   float radial=length(position.xy-hub.xy);
-  float rubber=(1.-smoothstep(.29,.387,radial))*smoothstep(.45,.60,abs(position.z));
+  float rubber=(1.-smoothstep(axleData.z*.918,axleData.z*1.209,radial))*smoothstep(.45,.60,abs(position.z));
   rubber*=1.-smoothstep(axleData.w-.021,axleData.w+.042,abs(position.z));
   if(vehicleInfo.y>.5&&rubber>0.)articulatedWheel(transformed,objectNormal,hub,rubber,false);
   vec3 body=transformed;

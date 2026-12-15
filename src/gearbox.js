@@ -30,7 +30,7 @@ function gearFor(speed,cap,before){
   return gear
 }
 function blocked(g,v,gear){
-  const top=(v.speedLimit||cars[v.model%4].max)*ratios[gear]
+  const top=(v.speedLimit||cars[v.model||0].max)*ratios[gear]
   if(v.v<=top*.999)return false
   g.message('Too fast for gear '+gear+' · below '+Math.floor(top*3.6)+' km/h',1.6)
   return true
@@ -46,7 +46,7 @@ export function shiftGear(g,dir=0){
   if(v.nextGear||v.throwAge<.261&&dir)return false
   if(v.v<-.22&&dir){g.message('Stop before shifting out of reverse',1.55);return false}
   if(!v.manual){
-    v.manual=gearFor(v.v,v.speedLimit||cars[v.model%4].max,v.gear||1)
+    v.manual=gearFor(v.v,v.speedLimit||cars[v.model||0].max,v.gear||1)
     v.modified=true
     g.message('Manual · scroll or press [ ] to shift · X for auto',2.51)
     if(!dir)return true
@@ -58,7 +58,7 @@ export function shiftGear(g,dir=0){
 }
 export function shiftHint(v){
   if(!v.manual||v.nextGear||v.shift>0||v.gear<1||!v.hp||!v.fuel||v.handbrake)return ''
-  const revs=v.v/(v.speedLimit||cars[v.model%4].max)
+  const revs=v.v/(v.speedLimit||cars[v.model||0].max)
   if(v.gear<6&&revs>ratios[v.gear]*.874)return 'Shift up'
   if(v.gear>1&&revs<ratios[v.gear-1]*.584&&v.load>.2)return 'Shift down'
   return ''

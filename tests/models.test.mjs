@@ -10,7 +10,7 @@ import {detailing,vehicleFit} from '../src/coachwork.js'
 import {suspension} from '../src/vehicles.js'
 
 test('vehicle detail has four distinct rotating hubs and a bounded triangle budget',()=>{
-  for(let i=0;i<4;i++){
+  for(let i=0;i<vehicleFit.length;i++){
     const geo=detailing(i)
     const hubs=geo.attributes.axle
     const seen=new Set(),steering=new Set(),shifter=new Set()
@@ -27,7 +27,7 @@ test('vehicle detail has four distinct rotating hubs and a bounded triangle budg
     geo.dispose()
   }
 })
-test('all four wheelbases conform to slopes, missing sectors keep finite poses',()=>{
+test('all wheelbases conform to slopes, missing sectors keep finite poses',()=>{
   for(const fit of vehicleFit){
     const v={p:[30,15],u:[0,-1],y:23}
     suspension({get:()=>true,height:([x,z])=>23+.1*(x-30)-.2*(z-15)},v,fit)
@@ -81,9 +81,10 @@ test('all animated GLBs contain matching metric skeletons, named clips and level
     }
   }
 })
-test('the eight car types have textured geometry and distant meshes',async()=>{
+test('all car types have textured geometry and distant meshes',async()=>{
   const io=new NodeIO(),models=readdirSync('assets/vehicles').filter(f=>f.endsWith('.glb'))
-  assert.equal(models.length,8)
+  assert.equal(vehicleFit.length,10)
+  assert.equal(models.length,vehicleFit.length+4)
   for(const file of models){
     const root=(await io.read('assets/vehicles/'+file)).getRoot(),[a,b]=root.listMeshes()[0].listPrimitives()
     assert(root.listTextures()[0].getImage().length>1000)

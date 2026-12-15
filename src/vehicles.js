@@ -1,3 +1,4 @@
+import {classics} from './classics.js'
 import * as THREE from 'three'
 import {TouringFleet} from './caravan-view.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -13,10 +14,11 @@ import {springUniforms,springPose,installDamage,setDamage,sidePanels} from './ve
 export {suspension}
 
 const names=['rusty-abandoned-car','rusty-abandoned-suv','rusty-old-pickup-truck','rusty-old-van',
-  '1990s-family-sedan','1980s-boxy-station-wagon','compact-cargo-van','compact-pickup-truck']
+  '1990s-family-sedan','1980s-boxy-station-wagon','compact-cargo-van','compact-pickup-truck',...classics.map(v=>v.file)]
 const limit=400
 const paint=[0xe4d8a5,0x639da5,0xb4654c,0x578b78,0xd69c50,0xb34e3c,0xcad6c8,0x557b9d,
   0x613e3c,0x364c4d,0x32404c,0x95978b,0x66785a,0xc5a995,0x547280,0xc7c1ac]
+const factory=new THREE.Color(1.066,1.062,1.041)
 const tint=[...paint,...coats.map(entry=>entry[1])].map(n=>new THREE.Color((n>>16)/200,((n>>8)&255)/200,(n&255)/200))
 
 // Reuse the solid body's vertex and instance buffers. Only draw triangles
@@ -68,6 +70,7 @@ async function vehicleType(name,view){
         Object.assign(material.uniforms,{...springUniforms(),
           axleData:{value:new THREE.Vector4(...fit.axle,fit.hub,fit.z)},
           carDoor:{value:new THREE.Vector4(...carDoors[names.indexOf(name)-4])},
+          glassStops:{value:new THREE.Vector4(...(config.stops??[3,-3,0,0]))},
           faceWindows:{value:new THREE.Vector4(...config.wind)},sideWindows:{value:new THREE.Vector4(...config.sides)},
           posts:{value:new THREE.Vector4(...config.post)},rails:{value:new THREE.Vector2(config.sill,config.top)}
         })
@@ -110,32 +113,32 @@ export class Fleet{
     for(const s of shadows)s.set(0,0,0,0)
     for(const {v,d,drivable} of list){
       if(shade<shadows.length)shadows[shade++].set(v.p[0]-origin[0],v.p[1]-origin[1],v.u[0],v.u[1])
-      const model=v.model%4+(drivable?4:0)
+      const model=(v.model||0)+(drivable?4:0)
       const mesh=this.bands[model][d<near&&n++<[10,22,38][q]?0:1]
       if(mesh.count>=limit)continue
       const m=this.m,i=mesh.count++
       // Tilt the body to the common terrain, including on graded mountain roads.
       if(v.ride===undefined||v.pitch===undefined||v.id===g.driving&&v.springY===undefined){
-        suspension(g.space,v,vehicleFit[v.model%4])
+        suspension(g.space,v,vehicleFit[v.model||0])
       }
       m.makeRotationFromEuler(carRotation(v,this.euler))
       m.setPosition(v.p[0]-origin[0],v.y+v.ride,v.p[1]-origin[1])
       const a=m.elements
       // Bottom row is reserved by the vertex shader, outside the affine part.
-      const detailed=drivable&&d<[15,26,39][q]**2&&this.detail.parts[v.model%4].count<24
+      const detailed=drivable&&d<[15,26,39][q]**2&&this.detail.parts[v.model||0].count<24
       a[15]=2;a[3]=detailed?2:drivable?1:0;a[7]=v.id===g.driving?(v.headlights?2:1):0;a[11]=v.brake&&v.id===g.driving?1:0
       const variant=hash(v.id)
       const finish=drivable&&coats[v.finish]?v.finish:depotCoats[v.operator]
-      const color=tint[finish!=null?paint.length+finish:variant%paint.length]
+      const color=drivable&&v.model>=4&&finish==null?factory:tint[finish!=null?paint.length+finish:variant%paint.length]
       if(drivable||finish!=null)a[3]+=paintCode(v)/64
       if(drivable){
-        if(v.id===g.driving&&mesh.material.defines.CABIN)springPose(mesh.material,v,vehicleFit[v.model%4])
+        if(v.id===g.driving&&mesh.material.defines.CABIN)springPose(mesh.material,v,vehicleFit[v.model||0])
         setDamage(mesh,i,v)
       }
       let cuts=0
       for(const door of [g.board,g.partner?.board]){
         if(door?.id!==v.id||!door.door||!detailed||mesh.count>=limit)continue
-        const [,x,,w]=carDoors[v.model%4],z=w*door.side
+        const [,x,,w]=carDoors[v.model||0],z=w*door.side
         const rot=this.hinge.makeRotationY(door.angle)
         rot.setPosition(x-x*Math.cos(door.angle)-z*Math.sin(door.angle),0,z+x*Math.sin(door.angle)-z*Math.cos(door.angle))
         const leaf=this.leaf.multiplyMatrices(m,rot),c=leaf.elements

@@ -13,7 +13,7 @@ export function atWheel(g){
 }
 export function driverEye(cam,g,view,kick){
   const v=g.vehicles[g.driving]
-  const {hip,sill,top}=cabins[v.model%4]
+  const {hip,sill,top}=cabins[v.model||0]
   const yaw=clamp(turn(v.yaw,g.camYaw),-1.65,1.65)
   const motion=view.settings.motion!==false
   const brake=motion?clamp(-(v.accel||0)/11,-1,1):0

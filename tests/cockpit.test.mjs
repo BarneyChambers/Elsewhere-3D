@@ -18,8 +18,8 @@ function seat(k,yaw=.62){
   return {v,g}
 }
 
-test('the road remains straight ahead from four sprung seats including far from origin',()=>{
-  for(let k=0;k<4;k++){
+test('the road remains straight ahead from every sprung seat including far from origin',()=>{
+  for(let k=0;k<cabins.length;k++){
     const {v,g}=seat(k,Math.PI*.561*k)
     const camera=new PerspectiveCamera(60,1.78,.065,8200)
     const {hip,sill,top}=cabins[k]

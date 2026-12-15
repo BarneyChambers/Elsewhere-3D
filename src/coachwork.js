@@ -10,15 +10,16 @@ import {springUniforms,springPose,installDamage,setDamage} from './vehicle-finis
 export {vehicleFit}
 const rubber=0x252826,iron=0x454745,chrome=0x9b9c96
 const across=[0,1],front=[0,-1]
-function wheel(m,fit,x,side){
+function wheel(m,fit,x,side,k){
   const {hub,radius,z}=fit
   const p=(a,b,out)=>[x+a,hub+b,(z+out)*side]
   // Lathe the visible face. Nested capped discs waste triangles behind
   // each other, especially the eight inset holes around the hub.
+  const alloy=k===5?0x564d48:k===9?0xc3bca8:k===6?0x666565:0x777977
   const profile=[
     [-.061,radius+.014],[.011,radius+.014,rubber],[.017,radius*.953,rubber],
     [.028,radius*.90,chrome],[.033,radius*.838,chrome],[.034,radius*.757,iron],
-    [.052,radius*.727,0x777977],[.052,.069,0x8b8982],[.078,.057,iron],[.082,.041,chrome]
+    [.052,radius*.727,alloy],[.052,.069,0x8b8982],[.078,.057,iron],[.082,.041,chrome]
   ]
   const fan=(dx,dy,r,at,n,color)=>{
     const point=j=>p(dx+r*Math.cos(j*TAU/n),dy+r*Math.sin(j*TAU/n),at)
@@ -30,10 +31,19 @@ function wheel(m,fit,x,side){
     for(let j=0;j<18;j++)m.quad(point(j,a),point(j+1,a),point(j+1,b),point(j,b),b[2],T.metal)
   }
   fan(0,0,.041,.082,18,chrome)
-  for(let j=0;j<8;j++){
-    const a=j*TAU/8,dx=Math.cos(a),dy=Math.sin(a)
+  if(k===8){
+    // Painted whitewall and stamped moon cap.
+    const white=(j,s)=>p(Math.cos(j*TAU/18)*s,Math.sin(j*TAU/18)*s,.023)
+    for(let j=0;j<18;j++)m.quad(white(j,.198),white(j+1,.198),white(j+1,.253),white(j,.253),0xead9b9,T.solid)
+    fan(0,0,.132,.083,12,chrome)
+    fan(0,0,.037,.086,9,0x903727)
+    return
+  }
+  const slots=k===4||k===5?5:k===9?10:8
+  for(let j=0;j<slots;j++){
+    const a=j*TAU/slots,dx=Math.cos(a),dy=Math.sin(a)
     const a1=radius*.561
-    fan(a1*dx,a1*dy,.024,.053,8,rubber)
+    fan(a1*dx,a1*dy,slots===5?.042:slots===10?.016:.024,.053,slots===5?5:8,rubber)
     if(j%2===0)fan(.046*dx,.046*dy,.011,.084,6,0xaaa99d)
   }
 }
@@ -42,17 +52,53 @@ function rear(m,fit,k){
   const box=(x,z,y,w,h,d,c,t=T.metal)=>m.box([x,z],y,w,h,d,c,t,across,true)
   // Reflectors, lens dividers and a rubber gasket on each lamp.
   for(const s of [-1,1]){
-    box(x+.052,s*z,h-l/2-.02,w+.041,l+.04,.137,rubber)
-    box(x-.015,s*z,h-l/2,w,l,.024,0x7f160e,T.tail)
-    box(x-.03,s*(z+w*.115),h-l/2+.008,w*.62,l*.25,.01,0xd37b26,s===-1?68:69)
-    box(x-.03,s*(z-w*.336),h-l/2+.008,w*.239,l*.25,.01,0x9d9e92,70)
-    box(x-.037,s*z,h-l/2+l*.33,w,.011,.007,0x322f29)
-    box(nose-.034,s*at,y-.081,k===3?.17:.274,.156,.141,rubber)
-    box(nose+.039,s*(at+(k===3?.091:.136)),y-.04,.036,.079,.022,0xba5f1c,s===-1?68:69)
-    box(nose+.039,s*at,y-.062,k===3?.139:.23,.117,.019,0xc8c9af,T.headlamp)
+    if(k===8||k===5){
+      // Jewelled taillights recessed in the fins of the cruiser, or
+      // paired into the black tail panel on the mid-engined coupe.
+      const amber=s===-1?68:69
+      const dot=(x,y,z,r,color,t)=>{
+        const point=at=>[x+at,y,s*z]
+        m.beam(point(.078),point(-.001),r+.012,k===8?chrome:iron,T.metal,12,r+.009)
+        m.beam(point(0),point(-.014),r,color,t,12,r*.82,true)
+      }
+      if(k===8){
+        dot(x,h,z,.062,0xb72012,T.tail)
+        dot(x+.039,h-.111,z,.031,0xf4a52b,amber)
+        dot(x+.041,h-.111,z-.092,.031,0xddd4ba,70)
+      }else{
+        box(x+.043,s*z,h-.099,w,.193,.098,rubber)
+        dot(x-.008,h,z+.068,.069,0xad1711,T.tail)
+        dot(x-.008,h,z-.105,.069,0xe39024,amber)
+        dot(x-.024,h,z-.105,.031,0xd8d3bd,70)
+      }
+    }else{
+      box(x+.052,s*z,h-l/2-.02,w+.041,l+.04,.137,rubber)
+      box(x-.015,s*z,h-l/2,w,l,.024,0x7f160e,T.tail)
+      box(x-.03,s*(z+w*.115),h-l/2+.008,w*.62,l*.25,.01,0xd37b26,s===-1?68:69)
+      box(x-.03,s*(z-w*.336),h-l/2+.008,w*.239,l*.25,.01,0x9d9e92,70)
+      box(x-.037,s*z,h-l/2+l*.33,w,.011,.007,0x322f29)
+    }
+    if(fit.round||fit.spots){
+      const lamp=(z,r,t)=>{
+        const c=offset=>[t+offset,y,s*z]
+        m.beam(c(fit.spots?-.158:-.077),c(.009),r+.019,chrome,T.metal,12,r+.017)
+        m.beam(c(.009),c(.026),r+.006,rubber,T.metal,12,r)
+        const rim=i=>[t+.027,y+r*Math.cos(i*TAU/12),s*z+r*Math.sin(i*TAU/12)]
+        for(let j=1;j<11;j++)m.tri(rim(0),rim(j),rim(j+1),0xd6d7af,T.headlamp)
+      }
+      if(fit.round)lamp(at,fit.pair?.071:.092,nose)
+      if(fit.pair)lamp(at-.18,.071,nose+.012)
+      if(fit.spots)lamp(.275,.08,nose+.139)
+    }
+    if(!fit.round){
+      const wide=k===3?.139:k===9?.188:.23
+      box(nose-.034,s*at,y-.081,wide+.044,.156,.141,rubber)
+      box(nose+.039,s*at,y-.062,wide,.117,.019,0xc8c9af,T.headlamp)
+    }
+    box(k===8?2.026:nose+.026,s*(at+(fit.round?0:k===3?.091:.136)),y-(fit.round?.154:.04),fit.round?.099:.036,fit.round?.044:.079,k===8?.115:.046,0xba5f1c,s===-1?68:69)
   }
-  for(const [v,y,z0,u] of [[xp,hp,-1,across],[2.23,.453,1,front]]){
-    box(v-z0*.057,0,y-.09,.558,.18,.163,0x333531)
+  for(const [v,y,z0,u] of [[xp,hp,-1,across],[k===8?2.149:k===9?2.2:2.23,fit.lip??.453,1,front]]){
+    box(v-z0*.057,0,y-.09,.558,.18,k===9?.236:.163,0x333531)
     m.panel([v+z0*.031,0],u,y-.071,.521,.14,0xffffff,T.plate)
     for(const s of [-1,1])m.panel([v+z0*.034,s*.242],u,y-.007,.012,.013,iron,T.metal)
   }
@@ -83,6 +129,25 @@ function rear(m,fit,k){
     box(-2.182,.108,.942,.151,.056,.036,iron)
     box(-2.18,0,.415,1.491,.123,.154,iron)
     for(const s of [-1,1])for(const yy of [.722,1.41])box(-2.111,s*.57,yy,.094,.043,.147,iron)
+  }else if(k===4){
+    box(-2.171,0,.379,1.64,.051,.168,chrome)
+    for(const s of [-1,1])m.beam([-2.23,.329,s*.454],[-1.89,.329,s*.454],.041,chrome,T.metal,8)
+  }else if(k===5){
+    // Twin pedestal wing with a thin trailing lip.
+    for(const s of [-1,1])box(-1.945,s*.514,.897,.04,.211,.129,iron)
+    box(-1.944,0,1.087,1.658,.042,.165,0x343537)
+    box(-2.031,0,1.098,1.65,.037,.016,0x1a2228)
+  }else if(k===6||k===7){
+    for(const s of [-1,1]){
+      box(.083,s*(k===6?.749:.825),.439,.165,.067,1.57,rubber)
+      box(.083,s*(k===6?.827:.907),.452,.023,.044,1.57,chrome)
+      box(-1.479,s*(k===6?.63:.762),.175,.279,.391,.036,rubber)
+    }
+    if(k===7)box(-2.128,0,1.069,.273,.059,.052,chrome)
+  }else if(k===8){
+    box(-2.19,0,.337,1.761,.094,.107,chrome)
+  }else if(k===9){
+    box(-1.543,0,1.302,1.411,.041,.188,rubber)
   }else{
     box(-2.223,0,k===0?.346:.408,1.612,.065,.081,iron)
     box(-2.17,0,k===0?.864:.81,.202,.043,.052,chrome)
@@ -131,7 +196,7 @@ export function detailing(k){
   }
   for(const x of fit.axle)for(const side of [-1,1]){
     const first=m.n
-    wheel(m,fit,x,side)
+    wheel(m,fit,x,side,k)
     ranges.push([first,m.n,x,fit.hub,fit.z*side])
   }
   const geo=geometry(m.bake()),hubs=new Float32Array(m.n*3)
@@ -178,7 +243,7 @@ export class Coachwork{
     for(const m of this.batches)m.count=0
   }
   add(g,v,matrix){
-    const k=v.model%4,mesh=this.parts[k]
+    const k=(v.model||0),mesh=this.parts[k]
     if(mesh.count>=24)return
     const a=matrix.elements
     a[3]=hash(v.id)%128

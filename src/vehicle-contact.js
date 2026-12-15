@@ -1,19 +1,21 @@
+import {classics} from './classics.js'
 import {Vector3 as V,Euler} from 'three'
 import {add,clamp,dist2,hash,turn} from './geo.js'
 import {linked,camper} from './caravan.js'
 import {Ragdoll} from './ragdoll.js'
 
-// Longitudinal sections through the four drivable meshes, in metres.
+// Longitudinal sections through the drivable meshes, in metres.
 // Local +X points toward the bonnet, +Z toward the passenger side.
 const sections=[
   [[-2.23,1.03],[-1.77,1.1],[-.97,1.415],[.33,1.415],[1.04,1.008],[1.78,.887],[2.23,.735]],
   [[-2.23,.916],[-1.61,1.493],[.323,1.498],[1.06,.99],[1.86,.898],[2.23,.767]],
   [[-2.23,1.394],[-2.02,1.92],[.496,1.964],[1.314,1.312],[1.968,1.121],[2.23,.881]],
   [[-2.23,1.14],[.11,1.14],[.241,1.871],[1.29,1.873],[2.23,1.09]],
+  ...classics.map(({profile})=>Array.from({length:profile.length/2},(_,i)=>profile.slice(i*2,i*2+2))),
   [[-camper.x,1.881],[-1.41,2.197],[-.506,2.31],[1.317,2.249],[camper.x,1.742]]
 ]
 const halfLength=2.23
-const widths=[.869,.889,.799,.868]
+const widths=[.869,.889,.799,.868,...classics.map(v=>v.tune.halfWidth)]
 const radius=.291
 const startSpeed=2.64
 const axisY=new V(0,1,0)
@@ -28,7 +30,7 @@ function slab(a,b,r){
 }
 export class VehicleHull{
   constructor(v,previous,dt){
-    this.id=v.id;this.v=v.v||0;this.model=v.caravan?4:v.model%4
+    this.id=v.id;this.v=v.v||0;this.model=v.caravan?widths.length:v.model||0
     this.length=v.caravan?camper.x:halfLength
     this.lateral=v.lateral||0;this.speed=Math.hypot(this.v,this.lateral)
     this.width=v.caravan?camper.z:widths[this.model]

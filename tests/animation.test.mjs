@@ -73,7 +73,7 @@ for(const name of Object.keys(outfits)){
   })
   test(name+' steps through a moving vehicle door and stands back on the ground',async()=>{
     const actor=await rig(name)
-    for(let k=0;k<4;k++){
+    for(let k=0;k<cabins.length;k++){
       const t=flat()
       t.vehicles=[{p:[0,0],yaw:Math.PI*.5,id:'ride',y:0,model:k}]
       const g=world({mode:'explore',outfit:name},t)
@@ -97,7 +97,7 @@ for(const name of Object.keys(outfits)){
           for(let j=0;j<position.count;j+=19){
             mesh.applyBoneTransform(j,pt.fromBufferAttribute(position,j)).applyMatrix4(mesh.matrixWorld)
             assert(pt.y>-.026,'boot below pavement')
-            if(Math.abs(pt.z)<.623)assert(pt.y<cabins[k].roof,'head through roof')
+            if(Math.abs(pt.z)<.623)assert(pt.y<cabins[k].roof,'head through roof of car '+k)
           }
         }
         assert.equal(open,1)
@@ -112,7 +112,7 @@ for(const name of Object.keys(outfits)){
     g.passenger=car;g.driving='test';g.yaw=g.camYaw=car.yaw
     const {mesh,root}=actor,v=new Vector3(),q=new Quaternion().setFromEuler(carRotation(car)).invert()
     const p=mesh.geometry.attributes.position
-    for(let k=0;k<4;k++){
+    for(let k=0;k<cabins.length;k++){
       car.model=k
       for(let i=0;i<=6;i++){
         car.steer=(i-3)/3
@@ -132,7 +132,7 @@ for(const name of Object.keys(outfits)){
     const v=g.vehicles.test={id:'test',p:g.p.slice(),model:0,u:[.6,-.8],yaw:Math.atan2(.6,.8),bank:.08,pitch:-.119,y:g.y,ride:.012,manual:3}
     g.driving='test';g.yaw=g.camYaw=v.yaw
     const {root}=actor,point=new Vector3(),q=new Quaternion().setFromEuler(carRotation(v)).invert()
-    for(let k=0;k<4;k++)for(const dir of [-1,1])for(let i=0;i<24;i++){
+    for(let k=0;k<cabins.length;k++)for(const dir of [-1,1])for(let i=0;i<24;i++){
       v.model=k;v.throwDir=dir;v.throwAge=i*.02;v.steer=.9*dir
       root.position.set(0,g.y,0)
       actor.pose(g,v.throwAge,.02)
@@ -149,7 +149,7 @@ for(const name of Object.keys(outfits)){
       }
     }
   })
-  test(name+' steers all four cars without losing the rim, clipping the roof or retaining the bank on exit',async()=>{
+  test(name+' steers every car without losing the rim, clipping the roof or retaining the bank on exit',async()=>{
     const actor=await rig(name)
     const g=world({mode:'explore',outfit:name})
     const v=g.vehicles.test={id:'test',p:g.p.slice(),model:0,u:[.6,-.8],yaw:Math.atan2(.6,.8),bank:-.11,pitch:.17,y:g.y,ride:.014,steer:0}
@@ -157,7 +157,7 @@ for(const name of Object.keys(outfits)){
     const {mesh,root}=actor,point=new Vector3()
     const q=new Quaternion().setFromEuler(carRotation(v)).invert()
     const p=mesh.geometry.attributes.position
-    for(let k=0;k<4;k++){
+    for(let k=0;k<cabins.length;k++){
       v.model=k
       let highest=0,lowest=Infinity
       for(let i=0;i<=10;i++){

@@ -55,7 +55,7 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const raw=grounded?pulling+slope:0
   const forward=approach(v.v+raw*dt,0,(grounded?brakeForce+drag:.16)*dt)
   const ax=(forward-v.v)/dt
-  const fit=vehicleFit[v.model%4],[rear,nose]=fit.axle,span=nose-rear
+  const fit=vehicleFit[v.model||0],[rear,nose]=fit.axle,span=nose-rear
   const wanted=clamp(tune.front-cargo/kg*.47-(ax*(ax<0?.86:.63)+9.81*Math.sin(road.pitch))*tune.cg/(9.81*span),.241,.815)
   v.frontLoad=decay(front,wanted,10.7,dt)
   v.accel=decay(v.accel||0,ax,12,dt)
@@ -183,7 +183,7 @@ function suspensionStep(g,v,tune,fit,road,kg,cargo,dt){
 // Fixed upper bound on contact travel at both 30 and 144 Hz. No frame
 // accumulator, random forces or third-party physics scene to serialise.
 export function driveStep(g,input,dt){
-  const v=g.vehicles[g.driving],tune=cars[v.model%4],fit=vehicleFit[v.model%4]
+  const v=g.vehicles[g.driving],tune=cars[v.model||0],fit=vehicleFit[v.model||0]
   const forwardYaw=v.yaw
   const controls=driveControls(input)
   const t=linked(g,v),tow=t&&towLoad(g,t)

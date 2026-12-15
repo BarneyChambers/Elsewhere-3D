@@ -42,7 +42,7 @@ export function garagePanel(app){
     can+'<div class="actions">'+close+'</div>'
   const tour=linked(g,v)
   const rig=tour&&data.rig!==false
-  const label=rig?camperName(tour):cars[v.model%4].name
+  const label=rig?camperName(tour):cars[v.model||0].name
   const swap=tour?'<button class="bayAngle" data-do="rigView">'+(rig?'Car only':'Show caravan')+'</button>':''
   const bay='<div class="bayPreview"><span>'+esc(label)+'</span><small>Drag to rotate</small>'+
     '<canvas id="bayCar" tabindex="0" aria-label="Vehicle preview. Drag or use left and right to rotate."></canvas>'+swap+'</div>'

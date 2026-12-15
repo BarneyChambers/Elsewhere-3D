@@ -36,7 +36,7 @@ export class Driver{
   }
   fit(actor,g,dt){
     const {root,hips}=actor,b=g.board,v=g.vehicles[g.driving||b.id]
-    const cushion=cabins[v.model%4].hip
+    const cushion=cabins[v.model||0].hip
     const hip=g.passenger?[cushion[0],cushion[1],-cushion[2]]:cushion
     const [forward,height]=adjust[actor.name]
     const steer=(v.steer||0)*turnRange
@@ -70,7 +70,7 @@ export class Driver{
       const p=lerp(b.p,b.goal,b.approach)
       root.position.set(footOrigin.x+p[0]-g.p[0],g.space.ground(p),footOrigin.z+p[1]-g.p[1])
       const duck=ease((f-.206)/.253)*(1-ease((f-.583)/.22))
-      const short=b.k<2
+      const short=cabins[b.k].sill<1.109
       actor.lowerBack.rotateX(duck*(short?.601:.21))
       actor.head.rotateX(duck*.19)
       actor.chest.rotateZ(-b.side*duck*.173)
@@ -91,7 +91,7 @@ export class Driver{
     root.updateMatrixWorld(true)
     root.position.add(hipGoal.sub(pos(hips)))
     root.updateMatrixWorld(true)
-    const wheel=new V(...wheelCenter(hip))
+    const wheel=new V(...wheelCenter(hip,cabins[v.model||0].column))
     for(let i=0;i<2;i++){
       const {upper,lower,boot}=actor.feet.legs[i]
       const leg=rotation(boot)
@@ -107,7 +107,7 @@ export class Driver{
         step.y=g.space.ground(b.goal)+(actor.name==='female-mechanic'?.141:.159)
         const arc=ease((t-.042)/.958)
         step.lerp(target,arc)
-        step.y+=Math.sin(Math.pow(t,.83)*Math.PI)*(b.k<2?.356:b.k===3?.683:.505)
+        step.y+=Math.sin(Math.pow(t,.83)*Math.PI)*(cabins[b.k].sill<1.109?.356:b.k===3?.683:.505)
         const plant=ease((b.progress-.174)/.113)
         target=pos(boot).lerp(step,plant)
         const floor=g.space.ground(b.goal)+(actor.name==='female-mechanic'?.141:.158)

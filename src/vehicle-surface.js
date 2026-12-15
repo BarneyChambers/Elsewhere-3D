@@ -1,3 +1,4 @@
+import {classics} from './classics.js'
 import {add,normal,clamp,mix} from './geo.js'
 
 // Measured in the converted meshes, +x forward, +z to the driver's right.
@@ -6,7 +7,8 @@ export const vehicleFit=[
   {axle:[-1.26,1.25],hub:.306,radius:.212,z:.842,lamp:[-2.135,.817,.609,.306,.144],plate:[-2.221,.517],nose:[2.142,.656,.59]},
   {axle:[-1.22,1.34],hub:.308,radius:.213,z:.82,lamp:[-2.169,.723,.733,.134,.25],plate:[-2.179,.668],nose:[2.122,.683,.584]},
   {axle:[-1.49,1.38],hub:.321,radius:.189,z:.787,lamp:[-2.10,1.013,.626,.133,.319],plate:[-2.202,.811],nose:[2.122,.824,.589]},
-  {axle:[-1.24,1.28],hub:.301,radius:.248,z:.81,lamp:[-2.209,.727,.672,.187,.133],plate:[-2.218,.755],nose:[2.188,.876,.61]}
+  {axle:[-1.24,1.28],hub:.301,radius:.248,z:.81,lamp:[-2.209,.727,.672,.187,.133],plate:[-2.218,.755],nose:[2.188,.876,.61]},
+  ...classics.map(v=>v.fit)
 ]
 
 // Plane of best fit through the four tyre contact points, correcting for
@@ -26,7 +28,7 @@ export function suspension(space,v,fit){
   v.ride=clamp((a+b+c+d)*.25-rise*(front+rear)*.5-v.y,-.36,.36)-.013
 }
 
-// Samples through the actual eight converted car bodies, in vehicle
+// Samples through the actual converted car bodies, in vehicle
 // metres. +X runs toward the bonnet, +Z across the body to its right.
 // Pickups have a separate low cargo bed and a vertical rear cab wall.
 const profiles=[
@@ -37,7 +39,8 @@ const profiles=[
   [-2.1,.56,-1.4,.92,-.82,1.4,.39,1.38,.9,.91,1.8,.88,2.12,.79],
   [-2.1,1.21,-1.77,1.7,-1.5,1.76,-.54,1.76,.49,1.69,1.02,1.17,2.1,1.09],
   [-.43,1.66,-.21,1.76,.49,1.77,.79,1.66,1.04,1.31,2.11,1.22],
-  [-2.1,1.56,-1.8,2.03,-1.4,2.09,1.14,2.09,1.54,2.06,1.93,1.47,2.12,1.29]
+  [-2.1,1.56,-1.8,2.03,-1.4,2.09,1.14,2.09,1.54,2.06,1.93,1.47,2.12,1.29],
+  ...classics.map(v=>v.profile)
 ]
 // Fitted luggage carriers. The visible rails and the climbable lid share
 // these dimensions including the shorter elevated cab on the pickup.
@@ -45,20 +48,23 @@ export const carriers=[
   {x:-.371,length:1.37,h:1.418},
   {x:-.586,length:1.87,h:1.465},
   {x:-.612,length:2.16,h:1.979},
-  {x:.934,length:1.02,h:1.885}
+  {x:.934,length:1.02,h:1.885},
+  ...classics.map(v=>v.carrier)
 ]
 const cab=[0,0,0,.302,0,0,-.46,0]
 const beds=[0,0,0,.775,0,0,.65,0]
 export function platform(v,wreck=false){
-  const k=(v.model||0)%4+(wreck?4:0)
-  return {v,k,cab:cab[k],bed:beds[k]}
+  // Wrecks keep slots 4–7 in the walkable profiles.
+  const model=v.model||0
+  const k=wreck?4+model%4:model>=4?model+4:model
+  return {v,k,wreck,cab:cab[k]||0,bed:beds[k]||0}
 }
 export function parked(deck,driver){
   return deck&&deck.v.id!==driver&&!deck.v.rolling&&Math.abs(deck.v.v||0)<.05
 }
 function shell(deck,x,z){
-  if(deck.v.rack&&deck.k<4){
-    const carrier=carriers[deck.k]
+  if(deck.v.rack&&!deck.wreck){
+    const carrier=carriers[deck.v.model||0]
     if(Math.abs(x-carrier.x)<carrier.length*.5&&Math.abs(z)<.629)return carrier.h+.338
   }
   if(deck.bed&&x<deck.cab)return deck.bed
@@ -73,7 +79,7 @@ function shell(deck,x,z){
 // as a function of height. The local profile is piecewise linear.
 export function roofAt(space,deck,p){
   const {v}=deck
-  if(v.ride===undefined||v.pitch===undefined)suspension(space,v,vehicleFit[(v.model||0)%4])
+  if(v.ride===undefined||v.pitch===undefined)suspension(space,v,vehicleFit[v.model||0])
   const dx=p[0]-v.p[0],dz=p[1]-v.p[1]
   const u=v.u[0]*dx+v.u[1]*dz,w=v.u[0]*dz-v.u[1]*dx
   const cp=Math.cos(v.pitch),cb=Math.cos(v.bank),tp=Math.tan(v.pitch),tb=Math.tan(v.bank)
@@ -89,7 +95,7 @@ export function roofAt(space,deck,p){
 }
 export function roofPoint(space,deck,x,z){
   const {v}=deck
-  if(v.ride===undefined||v.pitch===undefined)suspension(space,v,vehicleFit[(v.model||0)%4])
+  if(v.ride===undefined||v.pitch===undefined)suspension(space,v,vehicleFit[v.model||0])
   const h=shell(deck,x,z),b=Math.cos(v.bank),s=Math.sin(v.bank)
   return add(add(v.p,v.u,x*Math.cos(v.pitch)-Math.sin(v.pitch)*(b*h-s*z)),normal(v.u),s*h+b*z)
 }

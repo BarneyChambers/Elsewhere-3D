@@ -1,3 +1,4 @@
+import {classics} from './classics.js'
 import * as T from 'three'
 import {Batch,T as M} from './mesh.js'
 import {cabins} from './cabin.js'
@@ -10,11 +11,15 @@ import {Instruments,clusters} from './instruments.js'
 const clocks=64,glass=65,grain=66,leather=67,stereo=79
 const metal=0x8d918c,black=0x161a19,lip=0x383c38
 export function trimGeometry(k){
-  const m=new Batch(),{hip,sill,top,roof}=cabins[k]
-  const [x,,z]=hip,wood=k===1||k===3,trim=clusters[k].trim
+  const m=new Batch(),{hip,sill,top,roof,column=0}=cabins[k]
+  const [x,,z]=hip,wood=k===1||k===3||k===4||k===7,trim=clusters[k].trim
   const box=(x,y,z,w,h,d,c,t=M.solid)=>m.box([x,z],y,w,h,d,c,t,[1,0],true)
   const pin=(x,y,z,r,c)=>m.beam([x,y,z],[x-.011,y,z],r,c,M.metal,10,r,true)
   const edge=x+.569
+  if(k===7){
+    const seal=z=>[.894-.214*z*z,cabins[k].stops[2]+.002,z]
+    for(let i=-5;i<5;i++)m.beam(seal(i*.141),seal((i+1)*.141),.012,black,M.solid,5)
+  }
   // Soft pad, veneer and the raised ridge running up to the screen.
   box(edge+.16,sill-.061,0,.357,.058,1.351,k===1?0x40352b:0x393f40,leather)
   box(edge-.004,sill-.185,0,.061,.117,1.317,trim,wood?grain:M.metal)
@@ -61,7 +66,7 @@ export function trimGeometry(k){
   }
   for(let i=0;i<6;i++)box(edge-.092,sill-.311,-.116+.035*i,.023,.018,.031,0x555953)
   // A bevel around a slightly tilted, recessed bank of gauges.
-  const high=sill+[-.042,-.012,.098,.063][k]
+  const high=sill+([-.042,-.012,.098,.063][k]??(.55*(top-sill)-.239))
   const w=.181,d=x+.479
   const corners=(r,y,wide)=>[[d+r,y,z-wide],[d+r,y,z+wide]]
   const ring=(bottom,upper,shade,t)=>{
@@ -77,14 +82,14 @@ export function trimGeometry(k){
     m.quad(c[i],e[i],f[i],[d+.142,high-.123,f[i][2]],lip,leather)
     const side=i?1:-1
     // Stalks behind the wheel, clear of the palms.
-    m.beam([x+.461,hip[1]+.289,z+side*.034],[x+.441,hip[1]+.323,z+side*.167],.008,black,M.solid,7)
-    m.beam([x+.441,hip[1]+.323,z+side*.163],[x+.444,hip[1]+.342,z+side*.206],.015,lip,M.solid,8,.015,true)
+    m.beam([x+.461,hip[1]+column+.289,z+side*.034],[x+.441,hip[1]+column+.323,z+side*.167],.008,black,M.solid,7)
+    m.beam([x+.441,hip[1]+column+.323,z+side*.163],[x+.444,hip[1]+column+.342,z+side*.206],.015,lip,M.solid,8,.015,true)
   }
-  const forward=x+(k===2?.353:.373),y=top-(k===2?.147:k===3?.082:.049)
+  const forward=x+(k===2?.353:.373),y=top-(k===2?.147:k===3?.082:k===6?.127:k===7?.098:.049)
   const pt=(a,b,r=0)=>[forward+a*.272+r,y+b,.074+a*.962]
   const face=(u,h,v,color,t)=>m.quad(pt(-u,-h,v),pt(u,-h,v),pt(u,h,v),pt(-u,h,v),color,t)
   // The van uses the rear camera. The other cars have a small stem.
-  m.beam(pt(-.016,.017,.014),[forward-.055,roof,.069],.009,black,M.solid,8)
+  m.beam(pt(-.016,.017,.014),[k===5?x+.149:forward-.055,roof,.069],.009,black,M.solid,8)
   face(.111,.036,0,black,M.solid)
   face(.106,.032,-.0018,lip,M.metal)
   face(.101,.028,-.0029,0xffffff,glass)
@@ -94,7 +99,7 @@ export function trimGeometry(k){
   }
   // Both wing mirrors sample their own portion of the same wide shot.
   // The outer housing is part of the original body mesh.
-  const [mx,my,mz,wide,tall,rake]=[
+  const [mx,my,mz,wide,tall,rake]=classics[k-4]?.mirror??[
     [.547,1.011,.855,.158,.097,-.317],[.596,1.0,.863,.157,.078,-.073],
     [.646,1.348,.866,.149,.219,-.301],[1.62,1.338,.866,.145,.11,-.12]
   ][k]
@@ -144,7 +149,7 @@ export class Fascia{
   // Keep the full-resolution scene on the windscreen. Looking behind
   // samples the real road and actors at a reduced rate and pixel budget.
   update(view,g){
-    const v=g.vehicles[g.driving],k=v.model%4,hip=cabins[k].hip
+    const v=g.vehicles[g.driving],k=(v.model||0),hip=cabins[k].hip
     if(this.mesh)this.mesh.visible=false
     const mesh=this.mesh=this.trim[k]??=new T.Mesh(trimGeometry(k),this.material)
     if(!mesh.parent)view.scene.add(mesh)
