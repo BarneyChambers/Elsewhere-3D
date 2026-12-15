@@ -2,6 +2,12 @@
 #panel .motorSheet{width:min(1050px,93vw);padding:clamp(18px,2.7vh,32px) clamp(20px,2.5vw,38px)}
 .motorSheet header{margin-bottom:12px}
 .motorSheet .tabs{margin:0 0 17px}
+/* Keep the guide and its controls readable on wide desktop displays.
+   Leave the render target capped when the CSS size grows. */
+@media(min-width:1920px) and (min-height:1080px){.motorSheet{zoom:1.2}}
+@media(min-width:2410px) and (min-height:1250px){.motorSheet{zoom:1.38}}
+@media(min-width:2560px) and (min-height:1440px){.motorSheet{zoom:1.55}}
+@media(min-width:3200px) and (min-height:1920px){.motorSheet{zoom:2}}
 .sheet:has(.tabs [data-do="group:Cars"]) .tabs{gap:3px}
 .sheet:has(.tabs [data-do="group:Cars"]) .tabs button{flex:auto;justify-content:center;padding:9px 6px;font-size:clamp(15px,1.47vw,19px)}
 .motorBook{display:grid;grid-template-columns:minmax(228px,.5fr) minmax(0,1fr);gap:clamp(16px,2.2vw,32px)}
