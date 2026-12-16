@@ -362,6 +362,9 @@ varying float cutaway;
 varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
+#ifdef TERRAIN
+ varying vec2 riverBank;
+#endif
 uniform float time;
 uniform vec2 windVelocity;
 #include <skinning_pars_vertex>
@@ -644,6 +647,11 @@ void main(){
  #else
   matID=int(surfaceData.x+.001);
  #endif
+ #ifdef TERRAIN
+  // Interpolate the height above the river and the footprint of the
+  // overhead road. Natural rock, snow and grass retain all three weights.
+  riverBank=matID==4||matID==5?vec2(fract(surfaceData.x)*14.-7.,float(matID-4)):vec2(8.,0.);
+ #endif
  uint v=uint(surfaceData.y);
  vc=vec3(float((v>>16u)&255u),float((v>>8u)&255u),float(v&255u))*(1./255.);
  // Keep authored surface IDs for rigid Batch instances such as the
@@ -821,6 +829,7 @@ uniform sampler2D signs;
  }
 #endif
 #ifdef TERRAIN
+ varying vec2 riverBank;
  uniform sampler2D splat,actorDepth,actorColor;
  uniform int pavement;
  uniform vec3 reveal;
@@ -894,6 +903,15 @@ void main(){
  float band=floor(surveyInk.a*255.+.5);
  bool shallows=band>=3.&&band<=210.;
  if(shallows&&band<=(band>=110.?110.+100.*waterStage.y:3.+100.*waterStage.x))m=5;
+ // A river's free surface carries its own interpolated sounding. Under it,
+ // the sloped terrain is gravel even if the flat map painted a blue pixel.
+ bool river=matID==31;
+ bool underBridge=riverBank.y>.27;
+ // Parcel fills stop above an exposed river slope, including industrial
+ // yards surveyed only in plan. Flat roads and engineered decks stay dry.
+ bool riverCut=riverBank.x<3.6&&n.y<.973&&m!=5;
+ if(river)m=5;
+ else if(underBridge||riverCut||((matID==4||matID==5)&&m==5&&band==255.))m=9;
  vec2 uv=worldXZ;
  float occl=clamp(mask.g*1.31,.12,1.28);
  float broad=noise2(uv*.086)*.3+noise2(uv*.39)*.16;
@@ -993,14 +1011,44 @@ void main(){
    spec=.08*damp;
    reflectivity=(m==29||m==30)?.137*damp:.012*damp;
  }else if(m==5){
-   vec2 drift=uv*vec2(.62,1.13)+vec2(time*.12,-time*.39);
-   float w=noise2(drift)+noise2(uv*vec2(3.,7.)+time*.93);
-   n=normalize(n+vec3(sin(w*3.14)*.057,0.,cos(w*4.1)*.072));
-   albedo=vec3(.095,.191,.198)*(.84+w*.14);
-   if(shallows)albedo=vec3(.168,.235,.192)*(.72+w*.24);
-   else if(band>=211.&&band<255.){
-     vec3 sounding=mix(vec3(.114,.285,.267),vec3(.037,.105,.16),(band-211.)/43.);
-     albedo=sounding*(.84+w*.14);
+   float w,edge=0.;
+   if(river){
+     float depth=max(.0,vc.r*8.25-1.5);
+     vec2 current=vc.gb*2.-1.;
+     current*=inversesqrt(max(.001,dot(current,current)));
+     // Swim two copies of a wave field along the surveyed reach. Each
+     // copy fades out before wrapping, so bends never stretch over time.
+     // All spatial frequencies repeat across the 1024 m origin wrap.
+     vec2 phase=fract(vec2(.0,.5)+time*.173);
+     float weight=smoothstep(.0,1.,abs(2.*phase.x-1.));
+     vec2 flow=current*(3.47+.77*rain);
+     vec2 a=uv-flow*phase.x,b=uv-flow*phase.y;
+     vec2 longA=textureLod(cloud,(a*1.5+.5)/256.,0.).rg;
+     vec2 longB=textureLod(cloud,(b*1.5+.5)/256.,0.).rg;
+     vec2 run=mix(longA,longB,weight)-.5;
+     float close=1.-smoothstep(14.,67.,d);
+     float riffle=(noise2(uv*vec2(4.5,6.75)+vec2(time*.32,-time*.71))-.5)*close;
+     w=1.+run.x+.58*riffle;
+     edge=1.-smoothstep(.012,.41,depth);
+     vec2 slope=current*(.072*run.x+.033*riffle)+vec2(current.y,-current.x)*(.048*run.y-.052*riffle);
+     n=normalize(n+vec3(slope.x,0.,slope.y)*(.84+.63*rain)*(1.-.62*edge));
+     // The bottom remains legible in ankle-deep water. Lose the gravel
+     // first, then the last green light over the centre of the channel.
+     vec3 gravel=tex(4,uv*.39+n.xz*.29)*vec3(.614,.654,.596);
+     vec3 channel=mix(vec3(.133,.276,.247),vec3(.047,.138,.167),smoothstep(.31,4.17,depth));
+     albedo=mix(gravel,channel,smoothstep(-.08,1.35,depth))*(.968+.192*run.x+.13*riffle);
+     float glint=(1.-smoothstep(.0,.074,abs(depth-.059-.122*run.x)))*close;
+     albedo+=vec3(.068,.077,.074)*glint;
+   }else{
+     vec2 drift=uv*vec2(.5,1.25)+vec2(time*.12,-time*.39);
+     w=noise2(drift)+noise2(uv*vec2(3.,7.)+time*.93);
+     n=normalize(n+vec3(sin(w*3.14)*.047,0.,cos(w*4.1)*.058));
+     albedo=vec3(.095,.191,.198)*(.84+w*.14);
+     if(shallows)albedo=vec3(.168,.235,.192)*(.72+w*.24);
+     else if(band>=211.&&band<255.){
+       vec3 sounding=mix(vec3(.114,.285,.267),vec3(.037,.105,.16),(band-211.)/43.);
+       albedo=sounding*(.84+w*.14);
+     }
    }
    float wake=0.;
    if(d<21.&&wakes[0].w>.01){
@@ -1020,7 +1068,8 @@ void main(){
      n=normalize(n+vec3(ripple.x,0.,ripple.y));
      albedo=mix(albedo,vec3(.75,.87,.89),wake);
    }
-   reflectivity=(.21+.75*pow(1.-sat(dot(-ray,n)),2.35))*(1.-wake);
+   float fres=pow(1.-sat(dot(-ray,n)),2.73);
+   reflectivity=(river?(.116+.766*fres)*(1.-edge*.758):.21+.75*fres)*(1.-wake);
    spec=.72;
  }else if(m==19){
    // Cover follows world coordinates across sectors. Existing fine noise
@@ -1051,7 +1100,7 @@ void main(){
  }else if(m==16)albedo=tex(6,uv*.34);
  else {
    albedo=tex(4,uv*.28);
-   if(m==10)albedo*=.97+.21*sin(uv.x*${furrowFrequency});
+   if(m==10)albedo*=.97+.21*sin(uv.x*${furrowFrequency})*smoothstep(2.6,4.8,riverBank.x);
    if(m==9)albedo*=.79;
  }
  bool canyon=(m==6||m==7)&&inkCell.b>.63;
@@ -1069,8 +1118,21 @@ void main(){
    float cliff=smoothstep(.094,.411,1.-abs(n.y));
    if(cliff>.01)albedo=mix(albedo,escarpment(vec3(uv.x,vp.y,uv.y),n),cliff);
  }
+ // Water leaves a dark stain on gravel below tufts of bank grass. Break
+ // the edge at two scales so furrows and urban paving stop above the river.
+ if(riverBank.x<3.9&&(m==0||m==1||m==2||m==9||m==10||m==18||m==19)){
+   float rise=riverBank.x;
+   float wetSilt=1.-smoothstep(.08,.77,rise+.13-broad*.76+grit*.51);
+   float beach=1.-smoothstep(.54,3.29,rise+.46-broad*2.39+grit);
+   vec3 gravel=tex(4,uv*.47)*vec3(.93,.842,.732);
+   vec3 soil=mix(gravel,vec3(.139,.116,.083),wetSilt*.67);
+   vec3 sod=tex(10,uv*.52)*vec3(.66,.71,.57);
+   soil=mix(soil,sod,smoothstep(.66,2.29,rise+broad*2.58+grit-.44));
+   albedo=mix(albedo,soil,beach);
+   spec+=.079*wetSilt;
+ }
  float marking=(mask.b-128./255.)*2.;
- if(!canyon&&m!=3&&abs(marking)>.012){
+ if(!river&&!underBridge&&!riverCut&&!canyon&&m!=3&&abs(marking)>.012){
    float chip=noise2(uv*7.8)*.673+noise2(uv*32.)*.327;
    float paint=abs(marking)*(.267+.733*smoothstep(.234,.5,chip));
    vec3 ink=marking>0.?vec3(1.,.694,.193):vec3(.934,.904,.762);
@@ -1095,7 +1157,9 @@ void main(){
    reflections=skyBase(rr)*.84;
    if(mirrorOn>.5){
      vec4 p=mirrorPV*vec4(vp,1.);
-     vec2 ru=p.xy/p.w*.5+.5+n.xz*(m==5?.54:.82);
+     // Keep the contact of a pier and its reflection close at long range.
+     float rippleDist=river?mix(.388,.135,smoothstep(9.,52.,d)):m==5?.377:.82;
+     vec2 ru=p.xy/p.w*.5+.5+n.xz*rippleDist;
      float inImage=smoothstep(.0,.075,min(min(ru.x,ru.y),min(1.-ru.x,1.-ru.y)));
      reflections=mix(reflections,texture(mirror,clamp(ru,0.,1.)).rgb,inImage*.92);
    }

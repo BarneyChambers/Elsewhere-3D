@@ -1,6 +1,7 @@
 import {clearLamp} from './streetlights.js'
 import {parkedShell,roadworthy,streetBays} from './parking.js'
 import {stoneRail,riverside} from './chinese-rivers.js'
+import {quayHeight} from './levels.js'
 import {signalHead} from './signals.js'
 import {socket} from './lamp-impact.js'
 import {roadSpace,guardRails,kerbs,travellers,roadSign,wreckModel} from './roadside.js'
@@ -375,6 +376,9 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
   }
   each(2.26,1,(x,r,ref)=>{
     if(hash(ref+'/cover',tile.seed)%10<(urban?3:rural?7:5))return
+    // A riverside approach can continue on an elevated deck. Don't
+    // stretch a flat leaf decal down the several-metre drop to the bed.
+    if(tile.crossings&&quayHeight(tile.crossings,q(x,0))!==undefined)return
     const side=r()<.5?-1:1,edge=side*(w/2+r(-.54,.84))
     const p=q(x,edge)
     if(!tile.owns(p))return

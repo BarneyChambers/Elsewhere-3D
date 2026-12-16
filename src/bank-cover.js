@@ -1,7 +1,9 @@
 import {sampleWaterscape} from '../Elsewhere/src/waterscapes.js'
-import {add,at,dir,dist2,dot,gridHash,hits,noise,normal,random,scale,sub,TAU,unit} from './geo.js'
+import {add,at,dir,dist2,dot,gridHash,hits,inShape,noise,normal,random,scale,sub,TAU,unit} from './geo.js'
 import {norm,T} from './mesh.js'
 import {slab} from './talus.js'
+import {riverDepth,riverSample} from './riverbed.js'
+import {roadSpace} from './roadside.js'
 
 // A stream rounds its gravel, unlike the exposed, fractured crag on
 // the shore. A low cap with a ring of washed shoulders needs 13 vertices.
@@ -78,6 +80,37 @@ function tuft(tile,p,y,r,kind,wind){
     tile.near.beam(at(root,y-.04),stem,reed?.017:.009,scale(c,1.08),T.solid,3,.008)
     const top=at(add([stem[0],stem[2]],wind,dune?.08:.012),stem[1]+(reed?.19:dune?.11:.065))
     tile.near.beam(stem,top,flower?.051:.029,bloom,T.solid,5,dune?.009:flower?.022:.025,true)
+  }
+}
+
+// A patch can straddle a sector. Keep the anchors in metre cells and
+// trim them against the actual slope, structures and mapped rights of way.
+export function buildRiverCover(tile){
+  const [x0,z0,x1,z1]=tile.box,step=2.29
+  const clear=roadSpace(tile)
+  for(let i=Math.floor(x0/step);i*step<x1;i++)for(let j=Math.floor(z0/step);j*step<z1;j++){
+    const seed=gridHash(tile.seed+391,i,j)
+    const p=[(i+.14+.72*(seed&255)/255)*step,(j+.14+.72*((seed>>8)&255)/255)*step]
+    if(!tile.owns(p))continue
+    const h=-riverDepth(tile,p)
+    if(!h||h<-.16||h>2.24)continue
+    const s=riverSample(tile.riverRows,...p)
+    if(!s||s.gap>5.4||s.gap< -1.6||!clear(p,1.23))continue
+    if(tile.blocks.some(b=>b.tags.building&&inShape(p,b)))continue
+    const r=random(seed),patch=noise(tile.seed+799,p[0]/15,p[1]/13)
+    if(r()>.89+.43*patch)continue
+    const y=tile.h(p),u=unit([s.row.dx,s.row.dz])
+    if(h<.82&&r()>.54+patch*.44){
+      gravel(tile,p,y,r,u,r()<.09?'bare_rock':'gravel')
+      if(h>.16&&r()<.071)driftwood(tile,p,y,r,u)
+    }else{
+      const kind=h<.72&&patch>.19?'reed':h<1.24?'rush':'grass'
+      tuft(tile,p,y,r,kind,u)
+      if(patch>-.13&&r()<.73){
+        const q=add(p,u,r(.49,1.27))
+        if(tile.owns(q)&&riverDepth(tile,q)<.07)tuft(tile,q,tile.h(q),r,'rush',u)
+      }
+    }
   }
 }
 

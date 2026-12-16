@@ -1,4 +1,5 @@
 import {HALF,SIZE,water,width,segDist2,clamp,mix} from './geo.js'
+import {riverDepth} from './riverbed.js'
 
 // Seasonal slot washes mark the drainage route through an otherwise
 // walkable canyon. Keep the route in the map but out of the wet mask.
@@ -29,7 +30,7 @@ export function shoreMask(d){
     if(openChannel(f))channels.push(f)
     if((f.tags.highway||f.tags.aeroway||f.tags.man_made==='pier')&&(f.tags.bridge||f.tags.man_made==='pier'))bridges.push(f)
   }
-  if(!areas.length&&!channels.length)return null
+  if(!areas.length&&!channels.length&&!d.riverFlow)return null
   const data=new Uint8Array(SIZE*SIZE)
   const x0=d.origin[0]-HALF,z0=d.origin[1]-HALF
   const spans=[]
@@ -65,7 +66,16 @@ export function shoreMask(d){
   }
   for(const f of areas)fill(f,1)
   for(const f of channels)draw(f,1)
+  if(d.riverDepth){
+    const p=[x0,z0]
+    for(let i=0;i<data.length;i++){
+      p[0]=x0+i%SIZE;p[1]=z0+Math.floor(i/SIZE)
+      const depth=riverDepth(d,p)
+      if(depth!==0)data[i]=depth>0?1:0
+    }
+  }
   for(const f of bridges)draw(f,0)
+  if(d.crossings)for(const deck of d.crossings)draw(deck,0)
   if(d.quays)for(const f of d.quays){
     if(f.r)draw(f,0)
     else fill(f,0)

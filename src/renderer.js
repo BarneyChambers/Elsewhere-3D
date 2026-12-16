@@ -2,6 +2,9 @@ import {cars} from './car-models.js'
 import * as THREE from 'three'
 import {T,Batch,STRIDE} from './mesh.js'
 import {inWell,stairCamera} from './stairs.js'
+import {riverCamera} from './river-bridges.js'
+import {riverDatum} from './riverbed.js'
+import {quayHeight} from './levels.js'
 import {opticFov,eyeHeight} from './optics.js'
 import {roomBatch,roomStock,upperRoom} from './interior.js'
 import {geometry} from './actors.js'
@@ -94,7 +97,7 @@ function mirrorInView(tiles,cam,wet){
     if(!group.visible||!floor.visible)continue
     // Bank surveys overwrite the repaired mask and can flood later.
     // Treat them and legacy packets as potential receivers at all times.
-    if(!d.bands&&d.terrainMaterials!=null&&!(d.terrainMaterials&wanted))continue
+    if(!d.bands&&!d.riverDepth&&d.terrainMaterials!=null&&!(d.terrainMaterials&wanted))continue
     if(!prepared){
       receiverClip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
       receiverFrustum.setFromProjectionMatrix(receiverClip,cam.coordinateSystem,cam.reversedDepth)
@@ -135,9 +138,69 @@ function template(){
   }
   return {data,indices}
 }
-export function ground({heights:a,cover:c}){
+// A river uses the existing terrain draw. The opaque water replaces fully
+// submerged triangles in place. Only a triangle cut by the waterline needs
+// both surfaces, which the depth buffer clips against one another. Keep the
+// original bed in the simulation for swimming and optical depth.
+function riverGrid(depth,roads,origin){
+  const src=grid.indices,lookup=new Uint16Array(coverSize)
+  let count=coverSize,added=0
+  if(depth)for(let t=0;t<src.length;t+=3){
+    const wet=depth[src[t]]>0
+    if(wet===(depth[src[t+1]]>0)&&wet===(depth[src[t+2]]>0))continue
+    added+=3
+    for(let j=t;j<t+3;j++)if(!lookup[src[j]])lookup[src[j]]=count++
+  }
+  let cursor=count
+  if(roads)for(const face of roads){
+    count+=face.length
+    added+=3*(face.length-2)
+  }
+  if(!added)return
+  const indices=new Uint16Array(src.length+added),data=new Float32Array(count*STRIDE)
+  indices.set(src)
+  let k=src.length
+  if(depth)for(let t=0;t<src.length;t+=3){
+    const a=src[t],b=src[t+1],c=src[t+2]
+    if(!lookup[a]&&!lookup[b]&&!lookup[c])continue
+    if(depth[a]>0&&depth[b]>0&&depth[c]>0){
+      indices[t]=lookup[a]||a;indices[t+1]=lookup[b]||b;indices[t+2]=lookup[c]||c
+    }else if(depth[a]>0||depth[b]>0||depth[c]>0){
+      indices[k++]=lookup[a];indices[k++]=lookup[b];indices[k++]=lookup[c]
+    }
+  }
+  data.set(grid.data)
+  // A paved river deck uses this sector's original road texture. Stitch
+  // its clipped convex polygons directly onto the terrain index buffer.
+  if(roads)for(const face of roads){
+    const base=cursor
+    const a=face[0],b=face[1],c=face.at(-1)
+    const x1=b[0]-a[0],z1=b[1]-a[1],y1=b[2]-a[2]
+    const x2=c[0]-a[0],z2=c[1]-a[1],y2=c[2]-a[2]
+    const area=x1*z2-z1*x2
+    const nx=area>1e-7?(z1*y2-y1*z2)/area:0,nz=area>1e-7?(y1*x2-x1*y2)/area:0
+    for(const [x,z,y] of face){
+      const off=cursor++*STRIDE
+      data[off]=x-origin[0];data[off+1]=y;data[off+2]=z-origin[1]
+      data[off+3]=nx;data[off+4]=1;data[off+5]=nz
+      data[off+6]=data[off]/SIZE+.5;data[off+7]=data[off+2]/SIZE+.5
+      data[off+8]=T.asphalt
+    }
+    for(let i=base+2;i<cursor;i++){
+      indices[k++]=base;indices[k++]=i;indices[k++]=i-1
+    }
+  }
+  return {data,indices,lookup}
+}
+// The river shader reads the downstream unit vector in green and blue.
+const riverBearing=Uint16Array.from({length:256},(_,i)=>{
+  const angle=i*Math.PI/128
+  return Math.round(127.5+127.5*Math.cos(angle))*256+Math.round(127.5+127.5*Math.sin(angle))
+})
+export function ground({heights:a,cover:c,riverDepth:depth,riverFlow,riverRoad,crossings,origin}){
   grid??=template()
-  const data=grid.data.slice(),alpine=c?.length>coverSize,r=GRID+1
+  const river=(depth||riverRoad)&&riverGrid(depth,riverRoad,origin)
+  const data=river?.data||grid.data.slice(),alpine=c?.length>coverSize,r=GRID+1
   let lo=Infinity,hi=-Infinity
   for(let j=0,k=0;j<=GRID;j++)for(let i=0;i<=GRID;i++,k++){
     const off=k*STRIDE
@@ -146,6 +209,31 @@ export function ground({heights:a,cover:c}){
     data[off+3]=(a[i?k-1:k]-a[i<GRID?k+1:k])/(i&&i<GRID?2:1)
     data[off+5]=(a[j?k-r:k]-a[j<GRID?k+r:k])/(j&&j<GRID?2:1)
     if(c)data[off+9]=(c[k]<<16)|(alpine?(c[k+coverSize]<<8)|c[k+2*coverSize]:0)
+    // In the terrain-only vertex shader a fractional material tag carries
+    // signed height above the river. Flag the underside of a bridge so the
+    // road stripe does not appear again on the slope below.
+    const fringe=river?.lookup[k]
+    if(depth?.[k]&&(depth[k]<0||fringe)){
+      let under=0
+      if(crossings){
+        const h=quayHeight(crossings,[origin[0]+data[off],origin[1]+data[off+2]])
+        if(h!==undefined&&h>a[k]+.14)under=1
+      }
+      data[off+8]=T.gravel+under+clamp((7-depth[k])/14,0,.99)
+    }
+    if(fringe||depth?.[k]>0){
+      const wet=(fringe||k)*STRIDE
+      data[wet]=data[off];data[wet+2]=data[off+2]
+      data[wet+1]=a[k]+depth[k]
+      lo=Math.min(lo,data[wet+1]);hi=Math.max(hi,data[wet+1])
+      data[wet+3]=0;data[wet+4]=1;data[wet+5]=0
+      data[wet+6]=data[off+6];data[wet+7]=data[off+7]
+      data[wet+8]=T.water
+      data[wet+9]=(Math.round(255*clamp((depth[k]+1.5)/8.25))<<16)|riverBearing[riverFlow?.[k]||0]
+    }
+  }
+  if(riverRoad)for(const face of riverRoad)for(const p of face){
+    lo=Math.min(lo,p[2]);hi=Math.max(hi,p[2])
   }
   const cy=(lo+hi)*.5
   let radius2=0
@@ -154,7 +242,7 @@ export function ground({heights:a,cover:c}){
     radius2=Math.max(radius2,x*x+y*y+z*z)
   }
   const sphere=[0,cy,0,Math.sqrt(radius2),HALF,(hi-lo)*.5,HALF]
-  return sectorGeometry({data,indices:grid.indices,sphere})
+  return sectorGeometry({data,indices:river?.indices||grid.indices,sphere})
 }
 function visibleMesh(geo,material,casts=true){
   const mesh=new THREE.Mesh(geo,material)
@@ -967,6 +1055,7 @@ export class View {
     }else{
       let bound=g.space.cast(center,smoothY,desired,smoothY+high,.21,g.driving||transfer?.id,false,false,trailer?.t.id)
       if(g.support||g.vault?.support)bound=roofCamera(g,center,smoothY,desired,high,bound)
+      if(g.swimming)bound=riverCamera(g.space,center,smoothY,desired,high,bound)
       const ratio=stairCamera(room?.stairs,center,smoothY,desired,high,g.y,bound)
       reach*=Math.max(.016,ratio)
       const low=g.space.ground(lerp(center,desired,ratio),g.y)+.23
@@ -1068,7 +1157,7 @@ export class View {
       return
     }
     const c=this.refCam,stats=gl.info.render
-    c.position.copy(cam.position);c.position.y=2*(g.space.height(g.p)+.004)-cam.position.y
+    c.position.copy(cam.position);c.position.y=2*(riverDatum(g.space,g.p)+.004)-cam.position.y
     c.rotation.set(-cam.rotation.x,cam.rotation.y,0,'YXZ')
     c.aspect=cam.aspect;c.fov=cam.fov;c.updateProjectionMatrix();c.updateMatrixWorld()
     u.mirrorPV.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)

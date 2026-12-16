@@ -5,8 +5,10 @@ import {buildLowlands} from './lowlands.js'
 import {buildHydro} from './hydropower.js'
 import {canyonIn} from '../Elsewhere/src/canyons.js'
 import {buildFjord} from './fjord.js'
-import {buildBankCover} from './bank-cover.js'
+import {buildBankCover,buildRiverCover} from './bank-cover.js'
 import {surveyBanks,updateShore} from './waterscapes.js'
+import {riverSections} from './riverbed.js'
+import {riverCrossings,buildRiverBridge} from './river-bridges.js'
 import {buildCanyons} from './canyons.js'
 import {karstMouth} from './karst.js'
 import {plungePool} from './falls.js'
@@ -69,7 +71,10 @@ function crop(points,box){
     for(const p of points){
       const cur=test(p)
       if(cur!==inLast){
-        const joint=lerp(last,p,(limit-last[axis])/(p[axis]-last[axis]))
+        const t=(limit-last[axis])/(p[axis]-last[axis])
+        const joint=lerp(last,p,t)
+        // A clipped river deck carries a third coordinate for its grade.
+        if(p.length===3)joint[2]=last[2]+t*(p[2]-last[2])
         joint[axis]=limit
         next.push(joint)
       }
@@ -187,11 +192,18 @@ class Sector {
     this.vertical=fs.filter(f=>f.transit&&hits(f.box,pad(this.box,64)))
     this.fs=fs.filter(f=>!f.transit&&hits(f.box,f.delta?.kind==='branch'?pad(this.box,72):sample))
     this.quays=quaySurfaces(this.fs)
+    this.riverRows=region.rows.filter(s=>hits(this.box,s.bounds))
+    this.riverDecks=region.decks
+    if(this.riverDecks){
+      this.crossings=[]
+      for(const deck of this.riverDecks.values())if(deck&&hits(sample,deck.surface.box))this.crossings.push(deck.surface)
+      if(!this.crossings.length)this.crossings=null
+    }
     this.courts=courtyards(this.fs,region,this.seed,this.box)
     this.ids=new Map(this.fs.map(f=>[f.id,f]))
     this.profiles=localProfiles(profiles,sample)
     this.airfields=airfields(region.fs,pad(this.box,34))
-    this.heights=relief.grid(this.origin,this.fs,this.ids,this.profiles,this.airfields)
+    this.heights=relief.grid(this.origin,this.fs,this.ids,this.profiles,this.airfields,this)
     this.entrances=this.fs.filter(f=>f.tags.entrance)
     this.pois=this.fs.filter(f=>f.kind==='point'&&(f.tags.shop||f.tags.amenity||f.tags.tourism))
     this.tracks=this.fs.filter(f=>f.kind==='line'&&f.tags.railway==='rail'&&!f.tags.tunnel)
@@ -205,6 +217,10 @@ class Sector {
     for(const name of ['solids','rooms','doors','containers','fixtures','labels','lights','outlets','shadows','spawns','vehicles','wrecks','scenery'])this[name]=[]
   }
   h(p){
+    if(this.crossings){
+      const h=quayHeight(this.crossings,p)
+      if(h!==undefined)return h
+    }
     if(this.quays.length){
       const h=quayHeight(this.quays,p)
       if(h!==undefined)return h
@@ -277,7 +293,8 @@ class Sector {
         plungePool(this,f,crop(f.p,this.box))
         continue
       }
-      if(f.split)hillsideDwelling(this,f)
+      if(f.tags.bridge&&this.riverDecks?.has(f.id))buildRiverBridge(this,this.riverDecks.get(f.id),crop)
+      else if(f.split)hillsideDwelling(this,f)
       else if(f.propertyId)continue
       else if(f.kind==='point')pointFeature(this,f)
       else if(f.kind==='area'&&f.tags.building){
@@ -288,11 +305,15 @@ class Sector {
         siteFeature(this,f)
       }
     }
+    if(this.crossings)for(const deck of this.riverDecks.values()){
+      if(deck?.extension&&hits(this.box,deck.surface.box))buildRiverBridge(this,deck,crop)
+    }
     freightYards(this)
     assignFleet(this)
     gardens(this)
     this.cover=groundCover(this)
     vegetation(this)
+    if(this.riverDepth)buildRiverCover(this)
     for(const site of this.waterscapes){
       if(site.stops[0].feature.waterscape.code==='fjord')buildFjord(this,site)
       else buildBankCover(this,site)
@@ -317,6 +338,10 @@ class Sector {
       p,kind,stalls:nodes.filter(n=>n.type==='stall').length
     }))
     if(this.quays.length)out.quays=this.quays
+    if(this.riverDepth)out.riverDepth=this.riverDepth
+    if(this.riverFlow)out.riverFlow=this.riverFlow
+    if(this.riverRoad)out.riverRoad=this.riverRoad
+    if(this.crossings)out.crossings=this.crossings
     out.shore=shoreMask(out)
     if(this.banks){
       out.bands=this.banks.bands
@@ -344,7 +369,9 @@ export class Land {
       if(this.regions.size>=9)this.regions.delete(this.regions.keys().next().value)
       const bounds=centerBox([a*3*SIZE,b*3*SIZE],SIZE*1.5+64+bankReach)
       const fs=streetFeatures(this.w,bounds)
-      this.regions.set(key,{fs,profiles:waterProfiles(this.relief,fs)})
+      const rows=riverSections(this.relief,fs,bounds)
+      const decks=riverCrossings(this.relief,fs,rows,bounds)
+      this.regions.set(key,{fs,profiles:waterProfiles(this.relief,fs),rows,decks})
     }
     return new Sector(this.w,this.relief,i,j,this.regions.get(key),pass).build(detail,pass)
   }
@@ -353,6 +380,8 @@ export function transferList(d){
   const result=[d.heights.buffer,d.base.data.buffer,d.base.indices.buffer,d.glass.data.buffer,d.glass.indices.buffer]
   if(d.near)result.push(d.near.data.buffer,d.near.indices.buffer)
   if(d.shore)result.push(d.shore.buffer)
+  if(d.riverDepth)result.push(d.riverDepth.buffer)
+  if(d.riverFlow)result.push(d.riverFlow.buffer)
   if(d.bands)result.push(d.bands.buffer)
   if(d.cover)result.push(d.cover.buffer)
   if(d.mask)result.push(d.mask.buffer)

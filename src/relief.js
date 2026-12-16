@@ -10,6 +10,8 @@ import {waterHeight,waterProfiles,localProfiles} from './basins.js'
 import {airfields,fieldHeight} from './airfield-grade.js'
 import {BuiltGround,gradeBlend as smooth,gradeStep as step,gradeEase as ease} from '../Elsewhere/src/grade.js'
 import {cutRoadbeds} from './roadbed.js'
+import {carveRiver} from './riverbed.js'
+import {bridgeApproaches} from './river-bridges.js'
 
 const stride=SIZE/GRID
 const neighbours=[[1,0],[0,1],[1,-1],[-1,0],[0,-1],[-1,1]]
@@ -59,7 +61,7 @@ export class Relief extends BuiltGround{
     const surface=sample?.height??base
     return fields?.length?fieldHeight(fields,[x,z],surface):surface
   }
-  grid(p,fs=[],ids,plans=localProfiles(waterProfiles(this,fs),centerBox(p,HALF+48)),fields=airfields(fs)){
+  grid(p,fs=[],ids,plans=localProfiles(waterProfiles(this,fs),centerBox(p,HALF+48)),fields=airfields(fs),tile){
     const heights=new Float32Array((GRID+1)**2)
     const x0=p[0]-HALF,z0=p[1]-HALF
     const knots=SIZE/step+4,rows=new Float64Array((GRID+1)*knots)
@@ -172,6 +174,8 @@ export class Relief extends BuiltGround{
       if(low[i]<=high[i])heights[i]=clamp(heights[i],low[i],high[i])
       else heights[i]=(low[i]+high[i])*.5
     }
+    if(tile?.riverRows.length)carveRiver(tile,heights,fixed,roadway)
+    if(tile?.crossings)bridgeApproaches(tile,heights,fixed)
     return heights
   }
 }

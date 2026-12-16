@@ -482,7 +482,14 @@ export function paint(tile,res=1024) {
   }
   if(beds)paintBeds(ctx,beds,o)
   loadingLines(ctx,tile,o)
-  for(const group of [roads,bridges])for(let stage=0;stage<=2;stage++)for(const [f,p] of group)curve(ctx,f,p,stage,o)
+  for(const group of [roads,bridges])for(let stage=0;stage<=2;stage++)for(const [f,p] of group){
+    // Through lanes continue across a raised river deck. A round end cap
+    // projects a white semicircle and erases the last metres of centreline.
+    const river=f.tags.bridge&&tile.riverDecks?.has(f.id)
+    if(river)ctx.lineCap='butt'
+    curve(ctx,f,p,stage,o)
+    if(river)ctx.lineCap='round'
+  }
   markCrossings(ctx,fs,o)
   paintAirfield(ctx,fs,o,groundColor,tile.airports,tile.box)
   // Contact darkening stays attached to the exact footprint, including its inner rings.

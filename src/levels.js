@@ -1,5 +1,5 @@
 import {structureAt} from '../Elsewhere/src/grade.js'
-import {add,bounds,inShape,inside,rect,segDist2,sub,unit,pad,width} from './geo.js'
+import {add,bounds,dist2,inShape,inside,rect,segDist2,sub,unit,pad,width} from './geo.js'
 
 // Keep full source geometry in the small halo of each sector. The owner
 // draws a stair just once, but a neighbouring sector must also support feet.
@@ -12,6 +12,9 @@ export function supportPoint(s,p){
   if(!s.r)return inShape(p,s)?structureAt(s.structure,p):undefined
   for(let i=1;i<s.p.length;i++){
     const a=s.p[i-1],b=s.p[i],dx=b[0]-a[0],dz=b[1]-a[1]
+    // Fill the outside of a bend in a mitered river deck. Keep the two
+    // end faces square so support changes over precisely at the joint.
+    if(s.slab&&i>1&&dist2(p,a)<=s.r*s.r)return structureAt(s.structure,p)
     const along=(p[0]-a[0])*dx+(p[1]-a[1])*dz
     if(along<-.00001||along>dx*dx+dz*dz+.00001)continue
     if(segDist2(p,a,b)<=s.r*s.r)return structureAt(s.structure,p)

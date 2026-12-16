@@ -8,6 +8,7 @@ import {platform} from './vehicle-surface.js'
 import {stairHeight,storey,inWell} from './stairs.js'
 import {surveyBand,updateShore} from './waterscapes.js'
 import {shoreMask,inBrook,openChannel} from './shore.js'
+import {riverDepth} from './riverbed.js'
 import {fallSection} from '../Elsewhere/src/falls.js'
 import {walkHeight,publicFloor,quayHeight} from './levels.js'
 function updateWall(s,a,b,y){
@@ -255,7 +256,9 @@ export class Space{
       const s=fallSection(fall,...p)
       if(s?.bankDistance<=0&&this.water(p,ref))return s.level
     }
-    return d?quayHeight(d.quays,p,ref)??surface(d.heights,d.origin,p[0],p[1]):0
+    if(!d)return 0
+    const deck=quayHeight(d.quays,p,ref)??quayHeight(d.crossings,p,ref)
+    return deck??surface(d.heights,d.origin,p[0],p[1])+Math.max(0,riverDepth(d,p))
   }
   publicFloor(p,ref){
     return publicFloor(this.get(p)?.surfaces,p,ref)
@@ -316,8 +319,11 @@ export class Space{
     const d=this.get(p)
     if(!d?.shore)return false
     if(quayHeight(d.quays,p,ref)!==undefined)return false
+    if(d.crossings&&quayHeight(d.crossings,p,ref)!==undefined)return false
     const within=f=>f.p.some((q,i)=>i>0&&(f.widths?inBrook(f,p,i):segDist2(p,f.p[i-1],q)<(width(f.tags)*.5)**2))
     const band=surveyBand(d,p)
+    const depth=riverDepth(d,p)
+    if(!band&&depth!==0)return depth>0
     if(band){
       if(band===1||band>d.wetLimit)return false
     }else if(!d.rivers.some(f=>inShape(p,f))&&!d.channels.some(within)&&

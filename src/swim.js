@@ -1,4 +1,5 @@
 import {add,clamp,dir,TAU,decay} from './geo.js'
+import {riverDepth} from './riverbed.js'
 
 const rays=Array.from({length:12},(_,k)=>dir(k*TAU/12))
 const range=2.68
@@ -9,6 +10,8 @@ const range=2.68
 export function depthAt(space,p,ref){
   if(!space.water(p,ref))return 0
   if(space.shallow?.(p))return .31
+  const depth=riverDepth(space.get?.(p),p)
+  if(depth>0)return clamp(depth/.89,.008,1)
   let distance=range
   for(const u of rays){
     if(space.water(add(p,u,distance),ref))continue
