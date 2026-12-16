@@ -920,7 +920,7 @@ export class Game extends Survival{
     if(!this.serverReplica){
       if(!this.trafficReplica)this.traffic.update(this,dt)
       tickWeather(this,dt)
-    }
+    }else this.traffic.advanceReplica(dt)
     if(this.dead)return
     // The seat follows its driver's chassis. Only needs and world time run
     // for this survivor until the car stops and a safe exit is available.

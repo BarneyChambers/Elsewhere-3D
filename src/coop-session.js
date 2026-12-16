@@ -235,6 +235,7 @@ export class CoopSession{
   prepare(g){
     if(this.dedicated){
       g.serverReplica=true
+      g.traffic.active=false
       if(!this.personal&&this.shared)applyState(g,this.shared)
       return
     }

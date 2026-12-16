@@ -14,6 +14,7 @@
 - Press **E** near an available car to drive. In Exploration use **Shift + V** to choose a model and spawn it on open ground. The server limits each world to 36 custom cars. Both players share parked cars, fuel, damage, cargo and trailers.
 - Have the driver stop. The second player stands next to the car and presses **Shift + E** to ride. Press **E** to get out after the driver stops. The driver keeps control of steering. A departing driver parks the vehicle and releases the passenger. Saved characters resume on foot.
 - **Esc → Export save** still makes a personal solo copy. Browser solo slots are separate. Local cosmetic preferences and photo prints stay outside online checkpoints.
+- Shelter maintenance and livestock care are shared. Garments, trade progress and trail packs are personal. The separate **Team** option in the solo journal starts a direct expedition.
 
 ## How the world runs
 
@@ -35,6 +36,8 @@ flowchart LR
 **Simulation.** Each player has their own character and a streaming ring of nine terrain sectors. A second worker generates and caches terrain using the pinned Elsewhere atlas. Actors in overlapping areas are assigned to one simulation step. Both characters refer to the same construction, drops, ordinary containers, vehicles and door state. A single simulation loop orders competing actions. Atlas travel is available in Exploration. Public transport resolves the ticket and time on the server, skipping the solo ride animation.
 
 **Rendering and traffic.** Browsers still generate visual terrain and predict their own movement and controls. Server frames reconcile predictions about ten times per second, with a full refresh every 16 frames. Peer motion is interpolated about 105 ms behind receipt. The server prioritizes nearby entities and limits each view to 56 infected within 93 m, 32 animals within 162 m, 128 structures within 220 m and up to 48 relevant cars. Dense areas can exceed these limits. Inbound messages are capped at 16 KiB. The gateway disconnects a client if outbound data accumulates past 1 MiB. A fresh connection gets a new baseline.
+
+**Street life.** Nearby players see the same moving cars and pedestrians. Separate areas share a single sequence of identifiers so a traffic collision can transfer a car to the persistent fleet exactly once. Each browser interpolates up to 48 traffic cars within 180 m and 64 pedestrians within 125 m.
 
 **Storage and recovery.** The gateway commits the shared world and all present characters together in one SQLite transaction. The revision check rejects stale writes. Saves run roughly every 12 seconds, after important actions, on demand and when leaving. A sudden crash can lose changes since the last successful commit. A recorded death starts a fresh character next time. Short outages can recover automatically. A longer failure may require reopening the shortcut or invite. A single node is still a failure domain.
 

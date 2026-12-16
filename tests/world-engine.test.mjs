@@ -147,6 +147,11 @@ test('the actual atlas worker starts two survivors and reopens their shared chec
   assert.ok(a.space.sectors.has(tileAt(a.p)))
   assert.ok(a.enemies.length>0)
   assert.ok(a.enemies.some(z=>b.enemies.includes(z)))
+  assert.ok(a.traffic.net.patches.size)
+  assert.ok(!a.trafficReplica&&b.trafficReplica)
+  assert.deepEqual([...a.traffic.cars.keys()],[...b.traffic.cars.keys()])
+  for(const [id,v] of b.traffic.cars)assert.strictEqual(a.traffic.cars.get(id),v)
+  assert.deepEqual(a.traffic.snapshot(),b.traffic.snapshot())
   assert.ok(dist2(a.p,b.p)>1&&dist2(a.p,b.p)<16)
   const inputs=new Map([['host',{input:{w:true}}],['guest',{input:{}}]])
   for(let i=0;i<15;i++){
@@ -157,4 +162,10 @@ test('the actual atlas worker starts two survivors and reopens their shared chec
   const saved=restoreState(game,checkpoint.personal,checkpoint.shared)
   assert.deepEqual(saved.p,b.p)
   assert.ok(saved.clock>0)
+  const serial=b.traffic.sim.serial
+  state.unbind('host')
+  engine.remove('host')
+  engine.step(1/30,new Map([['guest',{input:{}}]]))
+  assert.equal(b.trafficReplica,false)
+  assert.ok(b.traffic.sim.serial>=serial)
 })

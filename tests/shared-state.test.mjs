@@ -14,6 +14,7 @@ import {dist2} from '../src/geo.js'
 import {spawnCar} from '../src/exploration-cars.js'
 import {breakWindow} from '../src/windows.js'
 import {patchWindow} from '../src/window-repair.js'
+import {advanceShelter,shelterAction} from '../src/shelter-care.js'
 
 const config={seed:'Unit',mode:'explore',nonce:17}
 const profiles={host:{name:'Lion',outfit:'hiker'},guest:{name:'Tiger',outfit:'fisherman'}}
@@ -346,4 +347,67 @@ test('dedicated saves atomically commit both players and structures without allo
   assert.equal(store.commitWorld(id,1,{guest:null},shared),2)
   assert.equal(store.load(id,'guest',profiles.guest).personal,null)
   assert.deepEqual(store.load(id,'host',profiles.host).personal.p,a.p)
+})
+
+test('one shelter fire damages shared walls once, either player can repair, and care persists across restarts',()=>{
+  const game={...config,mode:'survival'},state=new SharedState(game)
+  const a=player(state,'host',null,false,game),b=player(state,'guest',null,false,game)
+  a.bag.bedroll=1;a.bag.wall=1;b.bag.wood=1
+  assert.ok(a.use('bedroll'))
+  a.camYaw=Math.PI/2
+  assert.ok(a.use('wall'))
+  assert.ok(shelterAction(a,'rescue'))
+  assert.equal(a.shelter,b.shelter)
+  const wall=b.structures.find(s=>s.type==='wall'),hp=wall.hp,start=a.clock
+  a.clock=b.clock=start+15
+  advanceShelter(a,start)
+  advanceShelter(b,start)
+  assert.equal(wall.hp,hp-45)
+  assert.ok(shelterAction(b,'douse/0'))
+  assert.ok(shelterAction(b,'repair/0'))
+  assert.equal(a.shelter[0].condition,60)
+  assert.equal(wall.hp,hp-5)
+  a.livestock.pastures['0:0']=a.day
+  a.garments={boots:{dirt:1,wet:2,wear:3}}
+  a.tradeskills={known:[],day:a.day,squares:['0:0']}
+  assert.equal(b.livestock,a.livestock)
+  const {personal,shared}=wire(state.checkpoint('host'))
+  assert.equal(personal.shelter,undefined)
+  assert.equal(personal.livestock,undefined)
+  assert.equal(shared.garments,undefined)
+  assert.equal(shared.tradeskills,undefined)
+  assert.deepEqual(personal.garments,a.garments)
+  assert.deepEqual(personal.tradeskills,a.tradeskills)
+  const next=new SharedState(game,shared),fresh=player(next,'guest',null,false,game)
+  assert.equal(fresh.shelter[0].condition,60)
+  assert.equal(fresh.livestock.pastures['0:0'],a.day)
+  const returning=player(next,'host',restoreState(game,personal,shared),false,game)
+  assert.ok(shelterAction(fresh,'release/0'))
+  next.sync()
+  assert.equal(returning.shelter.length,0)
+  assert.ok(shelterAction(returning,'claim'))
+  assert.equal(fresh.shelter.length,1)
+  const bad=structuredClone(shared)
+  bad.shelter[0].walls=[shared.structures.find(s=>s.type==='bedroll').id]
+  assert.throws(()=>restoreState(game,personal,bad))
+})
+
+test('a recovered car supersedes the same traveller in stale personal street saves',()=>{
+  const {state,a}=pair()
+  const id='street/14'
+  const car={id,type:'car',model:0,modified:true,hp:90,fuel:25,p:[2,7],u:[0,-1],yaw:0,y:0,v:0}
+  a.vehicles[id]=car
+  const row={id,edge:'main',at:0,speed:1,trips:0,metres:0,stopped:0,p:[2,7],u:[0,-1],
+    shift:0,walk:false,indicator:0,braking:false,prev:[],next:[]}
+  a.traffic.sim.serial=14
+  a.traffic.sim.pending=[row]
+  const {shared,personal}=wire(state.checkpoint('host'))
+  assert.deepEqual(personal.roadLife.agents,[])
+  personal.roadLife.agents=[row,{...row,id:'street/13'}]
+  const restored=restoreState(config,personal,shared)
+  assert.deepEqual(restored.roadLife.agents.map(a=>a.id),['street/13'])
+  assert.deepEqual(restored.vehicles[id],car)
+  assert.equal(personal.roadLife.agents.length,2)
+  const guest=player(new SharedState(config,shared),'guest')
+  assert.ok(guest.traffic.sim.serial>=14)
 })

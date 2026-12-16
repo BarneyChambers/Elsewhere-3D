@@ -5,6 +5,7 @@ import {controls,readControls,action,keyAction,menuAction,packAction} from '../s
 import {makeFrame,applyFrame} from '../src/server-frame.js'
 import {infected} from '../src/horde.js'
 import {makeAnimal} from '../src/habitats.js'
+import {finishCare} from '../src/livestock.js'
 
 const wire=x=>JSON.parse(JSON.stringify(x))
 function start(mode='explore'){
@@ -157,4 +158,74 @@ test('crowds, weather, glazing and nearby drops reconcile within the live frame 
   assert.equal(client.glassChanges.get('street/market'),1)
   assert.equal(client.drops.at(-1).kind,'dropped')
   assert.equal(client.cache[client.drops.at(-1).id].water,1)
+})
+
+test('street frames interpolate, then transfer a recovered car to a single persistent deck',()=>{
+  const server=start(),client=start(),tx={},rx={}
+  const pose={p:[...server.p],u:[0,1],y:server.y,yaw:0,v:3,travel:4}
+  const car={...pose,id:'street/70',type:'car',traffic:true,model:1,variant:11,gear:1,hp:100,fuel:35,wheelAngle:.1}
+  server.traffic.cars.set(car.id,car)
+  server.traffic.people.set('street/71',{...pose,id:'street/71',walk:true,seed:123})
+  const send=()=>applyFrame(client,wire(makeFrame(server,tx)),rx)
+  send()
+  const copy=client.traffic.cars.get(car.id)
+  assert.equal(copy.variant,11)
+  assert.equal(client.traffic.people.get('street/71').seed,123)
+  const x=copy.p[0]
+  car.p=[x+1,car.p[1]]
+  server.traffic.people.clear()
+  send()
+  assert.equal(client.traffic.cars.get(car.id),copy)
+  client.traffic.advanceReplica(.05)
+  assert.ok(Math.abs(client.traffic.pose(copy).p[0]-x-.5)<.001)
+  assert.equal(client.traffic.people.size,0)
+  server.traffic.recover(server,car,'collision')
+  send()
+  assert.ok(!client.traffic.cars.has(car.id))
+  assert.equal(client.vehicles[car.id].incident,'collision')
+  assert.equal(client.space.decks.get(car.id).v,client.vehicles[car.id])
+})
+
+test('journal actions spend real materials and reconcile garment care, study, shelter release and glazing',()=>{
+  const g=start('survival'),client=start('survival'),tx={},rx={}
+  g.bag={bedroll:1,boots:1,book:1,soap:2,water:2}
+  g.garments.boots={wet:0,dirt:80,wear:12}
+  assert.ok(action(g,menuAction('trade','read/pottery')))
+  assert.ok(!action(g,menuAction('trade','read/pottery')))
+  assert.ok(action(g,menuAction('garment','wash/boots')))
+  assert.ok(action(g,menuAction('use','bedroll')))
+  assert.ok(action(g,menuAction('shelter','claim')))
+  g.brokenPanes['house@1']=true
+  applyFrame(client,wire(makeFrame(g,tx)),rx)
+  assert.equal(client.garments.boots.dirt,0)
+  assert.equal(client.bag.soap,1)
+  assert.deepEqual(client.tradeskills.known,['pottery'])
+  assert.equal(client.shelter[0].id,g.structures[0].id)
+  assert.ok(action(g,menuAction('shelter','release/0')))
+  delete g.brokenPanes['house@1']
+  applyFrame(client,wire(makeFrame(g,tx)),rx)
+  assert.equal(client.shelter,undefined)
+  assert.equal(client.brokenPanes['house@1'],undefined)
+  for(const cmd of ['trade','shelter','herd','garment'])assert.equal(action(g,{cmd}),false)
+})
+
+test('herd actions recheck parents and replicate inherited size and colours',()=>{
+  const g=start(),client=start()
+  const a=makeAnimal('sheep',[0,-2.3],0,1),b=makeAnimal('sheep',[2,0],0,2)
+  g.equip={}
+  g.bag={cloth:2,thread:2,greens:5,empty:4,water:2}
+  g.wildlife.animals.push(a,b)
+  const pair=menuAction('herd','pair/1/2')
+  assert.equal(action(g,pair),false)
+  finishCare(g,a);finishCare(g,b);finishCare(g,a)
+  assert.ok(action(g,pair))
+  assert.equal(action(g,pair),false)
+  const family=g.livestock.families[0]
+  const lamb=makeAnimal('sheep',[2,-2],0,family.id)
+  lamb.family=family;lamb.size=.61
+  g.wildlife.animals.push(lamb)
+  applyFrame(client,wire(makeFrame(g)))
+  assert.deepEqual(client.livestock.families,g.livestock.families)
+  assert.equal(client.wildlife.animals.at(-1).size,.61)
+  assert.deepEqual(client.wildlife.animals.at(-1).tint,family.tint)
 })

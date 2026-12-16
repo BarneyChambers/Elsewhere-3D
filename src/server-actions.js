@@ -9,17 +9,21 @@ import {switchGun} from './field-kit.js'
 import {reloadField} from './field-state.js'
 import {listen} from './field-log.js'
 import {changeFlightSpeed,recall,toggleFlight} from './flight.js'
+import {garmentAction} from './garment-care.js'
 import {atPump,coats,fitHandling,garageVisit,liveries,serviceBay} from './garage.js'
 import {dist2} from './geo.js'
 import {shiftGear} from './gearbox.js'
 import {powerFridge} from './household.js'
+import {herdAction} from './husbandry.js'
 import {items,recipeFor} from './items.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
 import {stackSize} from './packing.js'
 import {deckCommand} from './recordings.js'
 import {recoverVehicle} from './rollover.js'
+import {shelterAction} from './shelter-care.js'
 import {couple} from './tow.js'
 import {exchange} from './trade.js'
+import {tradeAction} from './trade-school.js'
 import {changeLevel} from './transit.js'
 import {validSetup} from './tuning.js'
 import {finishHome} from './unfinished.js'
@@ -76,6 +80,7 @@ export function readControls(payload){
 const keys=new Set([...actionKeys,'KeyC','KeyE','KeyF','KeyO','KeyP','KeyQ','KeyR','KeyT','KeyU',
   'KeyV','KeyX','Backspace','BracketLeft','BracketRight','Home','NumpadAdd','NumpadSubtract','Comma','Period'])
 const menu=new Set(['drop','use','make','batch','take','stow','all','contactAction','buy','sell',
+  'trade','garment','shelter','herd',
   'camp','carSleep','finishHome','powerFridge','salvageWheel','service','bay','deck','personal','listen'])
 const pack=new Set(['drop','stack','use','wear','take','deposit','all','bind'])
 export function keyAction(key,shift=false){
@@ -256,9 +261,13 @@ export function action(g,m){
   }
   if(!menu.has(cmd))return false
   if(cmd==='make'||cmd==='batch'){
-    const recipe=recipeFor(k)
+    const recipe=recipeFor(k,g)
     return !!recipe&&g.craft(k,cmd==='batch'?maxBatch(g,recipe):1)
   }
+  if(cmd==='trade')return !!k&&tradeAction(g,k)
+  if(cmd==='garment')return !!k&&garmentAction(g,k)
+  if(cmd==='shelter')return !!k&&shelterAction(g,k)
+  if(cmd==='herd')return !!k&&herdAction(g,k)
   if(cmd==='contactAction')return !!speak(g,k)
   if(cmd==='listen')return !!listen(g)
   if(cmd==='deck')return !!k&&!!deckCommand(g,k)

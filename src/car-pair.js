@@ -46,6 +46,7 @@ export function carPair(v,deck,tune){
 }
 
 function wake(g,b,wreck){
+  if(g.serverReplica&&b.traffic)return false
   // An occupied car already has a physics owner. Apply the collision
   // impulse without zeroing its motion or integrating it a second time.
   if(g.driverOf?.(b.id))return true

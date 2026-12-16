@@ -9,13 +9,16 @@ import {Space} from './space.js'
 import {inGarage} from './garage-space.js'
 import {roadSpeed} from './chassis.js'
 import {cancelField} from './field-state.js'
+import {careHistory} from './livestock.js'
+import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 
 // One worker owns both actors. The original game mutates objects in place
 // but replaces several arrays during pruning. Such fields must follow the
 // room even after reassignment. Per-player packs never enter this list.
 const refs=['cache','storedExpiry','killed','structures','drops','vehicles','caravans','wreckage','garages',
   'crashed','salvaged','doorDamage','harvest','taps','fridges','finishedShelves','brokenPanes']
-const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','climateControl','planes','breaks']
+const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','climateControl','planes','breaks',
+  'shelter','livestock']
 const allowed=new Set([...worldKeys,'version','seed','nonce','mode'])
 const legacy=new WeakMap()
 const loaded=new WeakSet()
@@ -87,7 +90,20 @@ function parkPlane(v){
   parkBeforeTravel({pilot:v,planes:new Map()})
   v.crew=false
 }
+// Once a street traveller becomes a recoverable car, its persistent record
+// wins over either survivor's older ambient snapshot. Reserve the ID even
+// when a fresh survivor has no street snapshot of their own.
+function streets(vehicles,roadLife){
+  if(roadLife)check(validStreetSnapshot(roadLife))
+  let serial=roadLife?.serial??0
+  for(const id of Object.keys(vehicles))if(/^street\/[1-9]\d{0,9}$/.test(id))
+    serial=Math.max(serial,Number(id.slice(7)))
+  if(!roadLife&&!serial)return
+  return {serial,attempt:roadLife?.attempt??0,agents:(roadLife?.agents||[]).filter(a=>!Object.hasOwn(vehicles,a.id))}
+}
 function normalize(s){
+  const snapshot=streets(s.vehicles,s.roadLife)
+  if(snapshot)s.roadLife=snapshot
   if(s.driving&&s.vehicles[s.driving])park(s.vehicles[s.driving])
   if(s.pilot){
     const plane=s.planes?.find(v=>v.id===s.pilot)
@@ -142,11 +158,19 @@ function migrate(world,old){
       if(used.has(key)){
         if(!/^(camp|drop)\/\d+$/.test(key))continue
         do{item.id=prefix+ ++world.serial}while(used.has(item.id))
+        for(const site of old.shelter||[]){
+          if(site.camp&&site.id===key)site.id=item.id
+          site.walls=site.walls.map(id=>id===key?item.id:id)
+        }
       }
       world[field].push(item)
       used.add(item.id)
       for(const name of ['cache','storedExpiry'])if(old[name][key])world[name][item.id]=old[name][key]
     }
+  }
+  for(const site of old.shelter||[]){
+    world.shelter??=[]
+    if(!world.shelter.some(s=>s.id===site.id)&&world.shelter.length<4)world.shelter.push(site)
   }
   for(const field of ['vehicles','caravans','wreckage','garages','killed','brokenPanes','doorDamage','crashed',
     'salvaged','cache','storedExpiry','taps','fridges','finishedShelves']){
@@ -163,6 +187,7 @@ function migrate(world,old){
 // Version 1 is read-only in dedicated mode. The first committed tick upgrades
 // it. An absent second player keeps their original save until they next join.
 export function restoreState(game,personal,shared){
+  if(personal?.roadLife&&personal.vehicles)personal={...personal,roadLife:streets(personal.vehicles,personal.roadLife)}
   if(!shared||shared.version===1){
     const saved=restoreCheckpoint(game,personal,shared)
     if(saved){
@@ -211,6 +236,8 @@ export function applyState(g,shared){
   g.serial=s.serial
   g.issuedCamp=s.issuedCamp
   g.clock=s.clock
+  if(s.shelter)g.shelter=s.shelter
+  g.livestock=careHistory(g,s.livestock||g.livestock)
   g.climateControl=s.climateControl
   g.localWeather=null
   g.weatherFlow=s.weatherFlow
@@ -220,6 +247,14 @@ export function applyState(g,shared){
   g.space.blocked.clear();g.space.patches.clear()
   g.indexBarricades()
   restoreAircraft(g,s)
+  reserveStreets(g)
+}
+
+function reserveStreets(g){
+  const sim=g.traffic.sim
+  const snapshot=streets(g.vehicles,{serial:sim.serial,attempt:sim.attempt,agents:sim.pending})
+  sim.serial=snapshot.serial
+  sim.pending=snapshot.agents
 }
 
 function companion(g,role){
@@ -260,7 +295,8 @@ export class SharedState{
       this.initial=null
       this.body={serial:g.serial,issuedCamp:g.issuedCamp,open:g.space.open,blocked:g.space.blocked,
         patches:g.space.patches,planes:g.planes,breaks:g.breaks,doorTimers:g.doorTimers,
-        glassVersion:g.glassVersion,glassChanges:g.glassChanges}
+        glassVersion:g.glassVersion,glassChanges:g.glassChanges,livestock:g.livestock,
+        shelter:g.mode==='survival'?g.shelter||[]:undefined}
       for(const key of refs)this.body[key]=g[key]||{}
     }else{
       const b=this.body
@@ -277,10 +313,12 @@ export class SharedState{
     const b=this.body
     // Arrays such as structures and drops are replaced during pruning.
     // Accessors also make serial allocation atomic across the two actors.
-    for(const key of ['serial','issuedCamp','structures','drops','glassVersion']){
+    for(const key of ['serial','issuedCamp','structures','drops','glassVersion','livestock']){
       Object.defineProperty(g,key,{enumerable:true,configurable:true,get:()=>b[key],set:value=>{b[key]=value}})
     }
+    if(b.shelter)g.shelter=b.shelter
     for(const key of refs)if(key!=='structures'&&key!=='drops')g[key]=b[key]
+    reserveStreets(g)
     Object.assign(g.space,{open:b.open,blocked:b.blocked,patches:b.patches})
     g.doorTimers=b.doorTimers;g.breaks=b.breaks;g.planes=b.planes;g.glassChanges=b.glassChanges
     g.indexBarricades()
@@ -393,7 +431,13 @@ export class SharedState{
       this.pending.clear()
     }
     const rolling=new Set()
+    // Each shelter schedules its next absolute world minute, so both actors
+    // experience exposure but the same wall damage only happens once.
+    const latest=Math.max(...[...this.games.values()].map(g=>g.clock))
     for(const [role,g] of this.games){
+      if(g.clock<latest)g.clock=latest
+      // Releasing the final site deletes the local field in the solo game.
+      if(b.shelter&&g.shelter!==b.shelter)g.shelter=b.shelter
       companion(g,role)
       if(g.dead)this.release(g)
       if(g.passenger){
@@ -471,6 +515,7 @@ export class SharedState{
       for(const key of [...worldKeys,'slot','prints','pilot','driving'])delete personal[key]
       for(const key of ['cache','storedExpiry'])personal[key]=select(g[key],id=>crew(id)&&id.endsWith('/'+role))
       personal=structuredClone(personal)
+      if(personal.roadLife)personal.roadLife=streets(copy.vehicles,personal.roadLife)
       if(g.driving)personal.p=releasePosition(g,g.vehicles[g.driving])
       if(g.passenger)personal.p=releasePosition(g,g.vehicles[g.passenger],true)
       if(g.pilot)personal.p=copy.planes.find(p=>p.id===g.pilot.id).p.slice()

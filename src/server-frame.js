@@ -1,5 +1,5 @@
-import {dist2,turn} from './geo.js'
-import {makeAnimal} from './habitats.js'
+import {dist2,facing,turn} from './geo.js'
+import {makeAnimal,species} from './habitats.js'
 import {infected} from './horde.js'
 import {openSource,pendingPanel} from './server-actions.js'
 
@@ -10,7 +10,8 @@ const round=n=>Math.round(n*1000)/1000
 const point=p=>[round(p[0]),round(p[1])]
 const actorFields='health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow crouch swimming immersion air vertical stagger damage serial'.split(' ')
 const packFields='bag equip loaded actionBar perishable prepared order'.split(' ')
-const characterFields='skills stats wellbeing mission trades deck finds alarm notes records homePin livestock sightings fieldNotes salvaged'.split(' ')
+const characterFields='skills stats wellbeing mission trades deck finds alarm notes records homePin sightings fieldNotes salvaged'.split(' ')
+const journalFields=['tradeskills','garments','shelter','livestock','trailPack']
 const encode=new TextEncoder()
 const occupancy=new WeakSet()
 const near=(p,r)=>a=>dist2(p,a.p)<=r*r
@@ -41,15 +42,21 @@ function crowd(g,rows){
 function wildlife(g){
   return g.wildlife.animals.filter(near(g.p,162)).slice(0,32).map(a=>[
     a.id,a.kind,...point(a.p),round(a.y),round(a.yaw),round(a.pitch),round(a.bank),round(a.air),
-    a.action,round(a.phase),round(a.speed),a.group,a.down??null,a.alert||0,a.feeding||false])
+    a.action,round(a.phase),round(a.speed),a.group,a.down??null,a.alert||0,a.feeding||false,
+    a.sector??null,a.family?[a.family,a.size]:null])
 }
 function animals(g,rows){
   const current=new Map(g.wildlife.animals.map(a=>[a.id,a]))
-  g.wildlife.animals=rows.map(([id,kind,x,z,y,yaw,pitch,bank,air,action,phase,speed,group,down,alert,feeding])=>{
+  g.wildlife.animals=rows.map(([id,kind,x,z,y,yaw,pitch,bank,air,action,phase,speed,group,down,alert,feeding,sector,family])=>{
     const p=[x,z],a=current.get(id)||makeAnimal(kind,p,y,id,group)
     if(action!==a.action){a.last=a.action;a.previous=a.phase;a.blend=1}
     else a.blend=Math.max(0,a.blend-.5)
-    Object.assign(a,{p,y,yaw,pitch,bank,air,action,phase,speed,down,alert,feeding})
+    Object.assign(a,{p,y,yaw,pitch,bank,air,action,phase,speed,down,alert,feeding,sector})
+    if(family){
+      a.family=family[0];a.size=family[1]
+      a.radius=species[kind].radius*a.size
+      a.tint=a.family.tint.slice()
+    }
     return a
   })
 }
@@ -67,6 +74,50 @@ function stock(g,source){
   }
   return Array.from(ids,id=>[id,g.cache[id]??null,g.storedExpiry[id]??null,
     g.harvest.regrowth[id]??null,g.fridges[id]??null,g.finishedShelves[id]??null])
+}
+
+// Use fixed-width rows for moving street actors. Crashed cars leave this
+// channel and enter the persistent fleet in the same simulation step.
+function streets(g){
+  const rows=(pool,r,n)=>nearest(g.p,[...pool.values()].filter(near(g.p,r)),n).map(v=>{
+    const pose=[v.id,...point(v.p),round(v.y),round(v.yaw),round(v.v),round(v.travel)]
+    if(v.walk)return [...pose,v.seed]
+    return [...pose,v.model,v.variant,round(v.fuel),v.gear,round(v.wheelAngle),
+      !!v.parked,!!v.headlights,!!v.brake,v.signal||0,v.signalStart||0,v.signalUntil||0]
+  })
+  return [rows(g.traffic.cars,180,48),rows(g.traffic.people,125,64)]
+}
+function receiveStreets(g,[cars,people]){
+  const roads=g.traffic
+  let rebuild=false
+  function update(pool,rows,walk){
+    const ids=new Set()
+    for(const [id,x,z,y,yaw,v,travel,key,variant,fuel,gear,wheelAngle,parked,headlights,brake,signal,signalStart,signalUntil] of rows){
+      if(!walk&&g.vehicles[id])continue
+      ids.add(id)
+      let a=pool.get(id)
+      if(!a){
+        a=walk?{id,walk,seed:key}:{id,model:key,type:'car',traffic:true,hp:100,variant,fuel}
+        pool.set(id,a)
+        if(!walk)rebuild=true
+      }else{
+        roads.frames.set(a,{out:Object.create(a),p:a.p,y:a.y,yaw:a.yaw,travel:a.travel,t:-1})
+      }
+      Object.assign(a,{p:[x,z],u:facing(yaw),y,yaw,v,travel})
+      if(!walk){
+        Object.assign(a,{gear,wheelAngle,parked,headlights,brake,signal,signalStart,signalUntil,ride:undefined})
+        if(!rebuild)g.space.reposition(a)
+      }
+    }
+    for(const id of pool.keys())if(!ids.has(id)){
+      pool.delete(id)
+      if(!walk)rebuild=true
+    }
+  }
+  update(roads.cars,cars,false)
+  update(roads.people,people,true)
+  roads.acc=0
+  return rebuild
 }
 
 function transport(g){
@@ -112,16 +163,20 @@ export function makeFrame(g,context={}){
   const source=openSource(g),panel=pendingPanel(g)
   if(panel)frame.panel=panel
   channel('pack',select(g,packFields),22000)
+  // These actions spend materials. Reconcile the journal and pack together,
+  // including clearing a released shelter or a rejected predicted claim.
+  for(const key of journalFields)channel(key,g[key]??null,36000)
   channel('structures',nearest(g.p,g.structures.filter(near(g.p,220)),128),44000)
   channel('broken',Object.keys(g.brokenPanes))
   channel('transport',transport(g),75000)
+  channel('traffic',streets(g),24000)
   channel('doors',nearest(g.p,g.space.nearby(g.p,'doors',54),88).map(d=>[d.id,g.space.open.has(d.id)]))
   channel('drops',nearest(g.p,g.drops.filter(near(g.p,115)),56),21000)
   channel('stock',stock(g,source),22000)
   channel('enemies',actors(g),16000)
   channel('weather',[g.weatherFlow,g.climateControl??null])
   if(full||seq%2===0){
-    channel('wildlife',wildlife(g))
+    channel('wildlife',wildlife(g),26000)
     channel('partner',g.partner?{...g.partner,trail:[]}:null)
   }
   if(full||seq%5===0){
@@ -211,6 +266,7 @@ export function applyFrame(g,f,context={}){
   let refresh=false,rebuild=false
   const wasDriving=g.driving,wasPassenger=g.passenger
   if(f.transport)rebuild=receiveTransport(g,f.transport)
+  if(f.traffic)rebuild=receiveStreets(g,f.traffic)||rebuild
   const delta=dist2(g.p,f.p)
   const snap=first||wasDriving!==g.driving||wasPassenger!==g.passenger||
     delta>2.5**2||g.driving||g.passenger||g.pilot||!f.speed
@@ -239,9 +295,14 @@ export function applyFrame(g,f,context={}){
     g.space.blocked.clear();g.space.patches.clear();g.indexBarricades()
     rebuild=true
   }
-  if(f.broken)for(const id of f.broken)if(!g.brokenPanes[id]){
-    g.brokenPanes[id]=true
-    g.glassChanges.set(id.slice(0,id.lastIndexOf('@')),++g.glassVersion)
+  if(f.broken){
+    const broken=new Set(f.broken)
+    for(const id of new Set([...Object.keys(g.brokenPanes),...broken])){
+      if(!!g.brokenPanes[id]===broken.has(id))continue
+      if(broken.has(id))g.brokenPanes[id]=true
+      else delete g.brokenPanes[id]
+      g.glassChanges.set(id.slice(0,id.lastIndexOf('@')),++g.glassVersion)
+    }
   }
   if(f.doors)for(const [id,open] of f.doors){
     if(open===g.space.open.has(id))continue
@@ -269,6 +330,10 @@ export function applyFrame(g,f,context={}){
   const [count,alerted,nearest,pressure,tangle]=f.pressure
   Object.assign(g.horde,{count,alerted,nearest:nearest??Infinity,pressure,tangle})
   for(const k of characterFields)if(Object.hasOwn(f,k)&&f[k]!=null)g[k]=f[k]
+  for(const k of journalFields)if(Object.hasOwn(f,k)){
+    if(f[k]==null)delete g[k]
+    else g[k]=f[k]
+  }
   if(f.partner===null)g.partner=null
   if(Object.hasOwn(f,'flight'))g.flight=f.flight
   if(f.effects)g.effects.flying=f.effects

@@ -10,11 +10,11 @@ import {canTravel,finishTrip} from '../src/transit.js'
 // Atlas generation is CPU-bound. A second worker keeps a long sector query
 // from stalling an already active player in this room.
 class Terrain{
-  constructor({seed,nonce}){
+  constructor({seed,nonce,mode}){
     this.id=0
     this.pending=new Map()
     const worker=this.worker=new Worker(new URL('./terrain-worker.mjs',import.meta.url),{
-      workerData:{seed,nonce},resourceLimits:{maxOldGenerationSizeMb:512}})
+      workerData:{seed,nonce,mode},resourceLimits:{maxOldGenerationSizeMb:512}})
     worker.on('message',({id,data,error})=>{
       const request=this.pending.get(id)
       if(!request)return
@@ -131,6 +131,74 @@ export class WorldEngine{
     this.games=new Map()
     this.streams=new Map()
     this.loading=new Map()
+    this.streetSerial=0
+    this.roadSimulations=new WeakSet()
+  }
+  // All street simulations allocate from a single room sequence. Even
+  // distant cars may later become permanent vehicles after a collision.
+  registerTraffic(g){
+    const sim=g.traffic.sim
+    if(this.roadSimulations.has(sim))return
+    this.streetSerial=Math.max(this.streetSerial,sim.serial)
+    this.roadSimulations.add(sim)
+    Object.defineProperty(sim,'serial',{enumerable:true,configurable:true,
+      get:()=>this.streetSerial,set:n=>{this.streetSerial=Math.max(this.streetSerial,n)}})
+    const ids=new Set()
+    for(const peer of this.games.values())if(peer!==g&&!peer.trafficReplica){
+      for(const c of peer.traffic.sim.travellers)ids.add(c.id)
+      for(const c of peer.traffic.sim.pending)ids.add(c.id)
+    }
+    sim.pending=sim.pending.filter(c=>!ids.has(c.id)&&!Object.hasOwn(g.vehicles,c.id))
+  }
+  // Keep local sector graphs independent. The follower indexes the exact
+  // same moving vehicle objects in its own collision grid, so a collision
+  // by either driver transfers that car out of traffic exactly once.
+  mirrorTraffic(g,owner){
+    const roads=g.traffic,source=owner.traffic
+    if(g.streetOwner!==owner){
+      g.trafficReplica=true
+      g.streetOwner=owner
+      roads.snapshot=()=>source.sim.snapshot()
+      roads.recover=(_,v,kind)=>{
+        source.recover(owner,v,kind)
+        roads.cars.delete(v.id)
+      }
+    }
+    const changed=roads.cars.size!==source.cars.size||
+      [...source.cars].some(([id,v])=>roads.cars.get(id)!==v||g.space.decks.has(id)!==!!g.space.get(v.p))
+    if(changed){
+      roads.cars=new Map(source.cars)
+      g.reindex(false)
+    }else for(const v of roads.cars.values())if(g.space.get(v.p))g.space.reposition(v)
+    roads.people=new Map(source.people)
+  }
+  independentTraffic(g,inherit){
+    if(!g.streetOwner)return
+    const old=g.streetOwner,roads=g.traffic,saved=inherit?roads.snapshot():null
+    if(inherit)old.trafficReplica=true
+    delete roads.snapshot
+    delete roads.recover
+    g.streetOwner=null
+    g.trafficReplica=false
+    roads.reset(saved)
+    this.registerTraffic(g)
+    for(const d of g.space.sectors.values())roads.attach(d)
+    g.reindex(false)
+    roads.update(g,0)
+    if(inherit&&[...this.games.values()].includes(old))this.mirrorTraffic(old,g)
+  }
+  trafficPair(active){
+    const able=active.filter(({g})=>!g.dead&&!g.flight)
+    if(able.length===2){
+      let [{g:a},{g:b}]=able
+      if(a.streetOwner===b)[a,b]=[b,a]
+      if(dist2(a.p,b.p)<(b.streetOwner?145:115)**2){
+        this.independentTraffic(a,true)
+        this.mirrorTraffic(b,a)
+        return [a,b]
+      }
+    }
+    for(const {g} of able)this.independentTraffic(g,!able.some(({g:other})=>other===g.streetOwner))
   }
   async add(role,profile,saved){
     if(!['host','guest'].includes(role)||this.closed||this.games.has(role)||this.loading.has(role))
@@ -148,6 +216,8 @@ export class WorldEngine{
       if(this.loading.get(role)!==ticket)throw Error('Seat load cancelled.')
       this.bind?.(role,g)
       const other=this.games.values().next().value
+      this.registerTraffic(g)
+      g.trafficReplica=!!other&&dist2(g.p,other.p)<115**2
       if(other){
         g.clock=other.clock
         g.time=other.time
@@ -166,6 +236,7 @@ export class WorldEngine{
       g.wildlife.stream(g)
       this.games.set(role,g)
       this.startStream(g)
+      if(g.trafficReplica)this.mirrorTraffic(g,other)
       if(other)this.share(other,g)
       return g
     }finally{
@@ -225,12 +296,20 @@ export class WorldEngine{
       }
       if(this.loading.get(role)!==ticket||!check()||g.dead||g.driving||g.passenger||g.pilot)return null
       if(destination.trip&&(canTravel(g,destination.trip)||!finishTrip(g,destination.trip)))return null
+      const peer=this.games.get(otherRole(role))
+      if(peer?.streetOwner===g){
+        this.independentTraffic(peer,true)
+      }
+      if(g.streetOwner)this.independentTraffic(g,false)
       g.relocate(destination,{shared:true})
+      this.registerTraffic(g)
+      g.trafficReplica=!!peer&&dist2(g.p,peer.p)<115**2
       for(const d of tiles)g.integrate(d)
       g.readyAtSpawn(false,true)
       g.wildlife.stream(g)
       this.startStream(g)
       const other=this.games.get(otherRole(role))
+      if(g.trafficReplica)this.mirrorTraffic(g,other)
       if(other)this.share(other,g)
       return {p:g.p.slice(),town:g.town,centre:g.centre.slice()}
     }finally{
@@ -245,6 +324,7 @@ export class WorldEngine{
       if(controls&&g.ready&&!this.loading.has(role))active.push({g,controls})
     }
     if(!active.length)return
+    const traffic=this.trafficPair(active)
     // Keep substeps within Game's native physics tolerance even when the
     // outer server tick is slower. Player count never multiplies world time.
     const steps=Math.ceil(dt*35)
@@ -256,6 +336,7 @@ export class WorldEngine{
       for(const {g,controls} of active){
         if(g.clock!==clock)g.clock=clock
         update(g,controls,dt/steps)
+        if(traffic&&traffic[0]===g)this.mirrorTraffic(traffic[1],g)
       }
       const latest=Math.max(...active.map(({g})=>g.clock))
       const now=Math.max(...active.map(({g})=>g.time))
@@ -275,7 +356,10 @@ export class WorldEngine{
     if(!g)return
     this.streams.delete(g)
     this.games.delete(role)
-    for(const other of this.games.values())other.otherSimulation=null
+    for(const other of this.games.values()){
+      other.otherSimulation=null
+      if(other.streetOwner===g)this.independentTraffic(other,true)
+    }
   }
   close(){
     this.closed=true

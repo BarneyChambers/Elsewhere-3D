@@ -9,7 +9,7 @@ import {centerBox} from '../src/geo.js'
 // One atlas per active room. The simulation never waits synchronously for a
 // zoom-19 query. Reuse generated sectors when both survivors visit the same
 // neighbourhood, without sharing mutable door, obstacle or spawn records.
-const {seed,nonce}=workerData
+const {seed,nonce,mode}=workerData
 const atlas=createWorld(seed,{cacheScale:.21})
 const land=new Land(atlas)
 const recent=new Map()
@@ -18,7 +18,7 @@ function sector(i,j){
   let data=recent.get(key)
   if(data)recent.delete(key)
   else{
-    data=land.generate(i,j,0)
+    data=land.generate(i,j,0,mode)
     // Preserve road cover, the surveyed collision geometry, hydrology,
     // fixtures, wildlife habitat and all other data used by Game.
     for(const field of ['base','near','glass','mask'])delete data[field]
