@@ -80,10 +80,10 @@ function make(id,cost,n=1,fire=false,skill='craft',bench=false){
 make('cell',{parts:2,wire:1,scrap:1},1,false,'craft',true)
 make('ruck',{cloth:4,thread:3,tape:2,scrap:1},1,false,'craft',true)
 make('jacket',{cloth:3,thread:2,rag:1},1,false,'craft',true)
-provision('orchard','Dried orchard fruit',.16,24,-3,'Chewy apple and pear slices that travel without a fridge.',{mood:6})
-provision('trailcakes','Trail oatcakes',.14,20,-4,'Oats and wild berries pressed into a pocket ration.',{energy:6})
-provision('driedfish','River flakes',.15,28,-8,'A dry parcel of fish and herbs. Keeps in a warm pack.',{})
-provision('relish','Garden relish',.24,28,3,'A sharp tomato and onion preserve for the road.',{mood:7})
+provision('orchard','Dried orchard fruit',.16,24,-3,'Chewy slices of apple, pear or both. No fridge needed.',{mood:6})
+provision('trailcakes','Trail oatcakes',.14,20,-4,'Oats and fruit pressed into a pocket ration.',{energy:6})
+provision('driedfish','River flakes',.15,28,-8,'Fish dried with herbs or lemon. Keeps in a warm pack.',{})
+provision('relish','Garden relish',.24,28,3,'A sharp onion preserve with tomato or carrot for the road.',{mood:7})
 make('orchard',{apple:1,pear:1},1,true,'cook')
 make('trailcakes',{berries:2,cereal:1},2,true,'cook')
 make('driedfish',{freshfish:1,herbs:1},1,true,'cook')
@@ -118,6 +118,17 @@ registerGoods(item,make)
 registerMotoring(item,make)
 registerTapes(item)
 registerProducts(item,provision,make)
+// Each alternative uses the same food groups, heat, yield and stored item.
+// Select the costs explicitly so crafting never spends a different ingredient.
+const alternatives={
+  orchard:{apple:{apple:2},pear:{pear:2}},
+  trailcakes:{apple:{apple:1,cereal:1},pear:{pear:1,cereal:1}},
+  driedfish:{lemon:{freshfish:1,lemon:1}},
+  relish:{carrot:{carrot:2,onion:1,sugar:1}}
+}
+export const preparations=recipes.flatMap(r=>[r,...Object.entries(alternatives[r.id]||{}).map(([id,cost])=>
+  ({...r,cost,key:r.id+'-'+id,variant:items[id].name}))])
+export const recipeFor=key=>preparations.find(r=>(r.key??r.id)===key)
 for(const [outfit,reward] of Object.entries(rewards)){
   const {id,weight,art,...props}=reward
   item(id,outfits[outfit].rare.name,props.slot?'Equipment':'Finds',weight,items[art]?.icon||'map',

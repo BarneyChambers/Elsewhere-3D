@@ -1,10 +1,10 @@
-import {items,recipes} from './items.js'
+import {items,preparations,recipeFor} from './items.js'
 import {atBench,craftPlan,matchesRecipe,maxBatch} from './craft-plan.js'
 import {esc,icon,button} from './icons.js'
 import {stamp} from './inventory-art.js'
 
-export const recipeFor=id=>recipes.find(r=>r.id===id)
-export const ingredientIn=id=>recipes.some(r=>r.cost[id])
+export {recipeFor}
+export const ingredientIn=id=>preparations.some(r=>r.cost[id])
 const nutrients=[
   ['food','Food','food'],['water','Water','drop'],['energy','Energy','energy'],['warmth','Warmth','warm'],
   ['mood','Mood','plus'],['risk','Illness','skull'],['heal','Health','health'],['pain','Pain relief','cross'],
@@ -24,7 +24,7 @@ export function recipeState(g,r,fire=g.atFire){
 }
 export function recipeList(g,group,from,search=''){
   const fire=g.atFire,bench=atBench(g)
-  return recipes.filter(r=>group==='All'||group==='Available'||group==='Cooking'&&r.skill==='cook'||
+  return preparations.filter(r=>group==='All'||group==='Available'||group==='Cooking'&&r.skill==='cook'||
     group==='Workbench'&&r.bench||group==='Ingredient'&&r.cost[from]||items[r.id].group===group)
     .filter(r=>matchesRecipe(r,search))
     .map(r=>craftPlan(g,r,1,fire,bench)).filter(s=>group!=='Available'||!s.reason||maxBatch(g,s.r))
@@ -43,15 +43,16 @@ export function renderCraft(app,g){
   const from=app.data?.ingredient
   const groups=[...(from?['Ingredient']:[]),'All','Available','Camp','Equipment','Care','Cooking','Supplies','Workbench']
   const group=app.group||'All',list=recipeList(g,group,from,app.recipeSearch)
-  const selected=list.find(s=>s.r.id===app.selected)||list[0],r=selected?.r,it=items[r?.id]
+  const selected=list.find(s=>(s.r.key??s.r.id)===app.selected)||list[0],r=selected?.r,it=items[r?.id]
   const tabs=groups.map(name=>'<button class="'+(group===name?'active':'')+'" data-do="group:'+name+'">'+
     (name==='Ingredient'?esc(items[from].name):name)+'</button>').join('')
   const left=list.map(s=>{
     const i=items[s.r.id]
     const label=!s.reason?icon('check',17):s.cold&&!s.missing?icon('fire',15):
       s.missing?'<b>−'+s.missing+'</b>':icon('pack',15)
-    return '<button class="item '+(s===selected?'chosen ':'')+(s.reason?'':'ready')+'" data-do="select:'+i.id+'" title="'+
-      esc(s.reason||'Ready')+'">'+stamp(i.id,i.icon)+'<span>'+esc(i.name)+'</span>'+label+'</button>'
+    const choice=s.r.variant?' · '+s.r.variant:''
+    return '<button class="item '+(s===selected?'chosen ':'')+(s.reason?'':'ready')+'" data-do="select:'+(s.r.key??i.id)+'" title="'+
+      esc(s.reason||'Ready')+'">'+stamp(i.id,i.icon)+'<span>'+esc(i.name+choice)+'</span>'+label+'</button>'
   }).join('')
   let info=''
   if(it){
@@ -60,9 +61,10 @@ export function renderCraft(app,g){
       (g.atFire?icon('check',15):g.bag.fire?button('use:fire','Place','camp'):button('recipe:fire','Recipe','arrow'))+'</div>':''
     const made=g.prepared?.[r.id]
     const title=esc(it.name)+(r.n>1?' × '+r.n:'')
-    const make=selected.reason?'<span class="blocked">'+esc(selected.reason)+'</span>':button('make:'+it.id,'Make','craft','primary')
+    const key=r.key??r.id
+    const make=selected.reason?'<span class="blocked">'+esc(selected.reason)+'</span>':button('make:'+key,'Make','craft','primary')
     const count=maxBatch(g,r)
-    const batch=count?button('batch:'+it.id,'Make '+count+' batches · '+(count*r.n)+' total','craft'):''
+    const batch=count?button('batch:'+key,'Make '+count+' batches · '+(count*r.n)+' total','craft'):''
     const bench=r.bench?'<p class="note">'+(selected.needsBench?'Find a workbench in a workshop or garage.':'Workbench in reach')+'</p>':''
     const place=it.place&&g.bag[it.id]?button('use:'+it.id,'Place','camp'):''
     const note=(r.skill==='cook'?r.fire?hob?stove:'Fireside':'No fire needed':it.group)+(made?'  /  Made '+made:'')

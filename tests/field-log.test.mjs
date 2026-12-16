@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {world,flat} from './fixture.mjs'
+import {world,flat,advance} from './fixture.mjs'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {journeys,changeRule,journeyName,standardRules,rulesPanel,validRules} from '../src/world-rules.js'
 import {station,listen,fieldLog,writeNote,recallNote,outlook} from '../src/field-log.js'
@@ -50,6 +50,21 @@ test('encounter reduction uses stable individual identities across streaming ord
   const half=visit(.5)
   assert(half.length>0&&half.length<20)
   assert.deepEqual(visit(.5,true),half)
+})
+test('zero infected also clears both relay waves and leaves the broadcast playable',()=>{
+  const g=world({rules:{...standardRules,population:0},benchmark:true})
+  g.readyAtSpawn()
+  const f=g.drops.find(d=>d.id===g.mission.cache)
+  g.openLoot(f)
+  for(const [id,n] of Object.entries(g.cache[f.id]))g.transfer(f,id,n)
+  g.p=g.mission.tower.slice()
+  g.activateRelay()
+  assert.equal(g.mission.phase,2)
+  g.mission.timer=.1
+  advance(g,.2)
+  assert(g.mission.half)
+  assert.equal(g.enemies.length,0)
+  assert.equal(g.mission.phase,3)
 })
 test('each local programme teaches once, follows the weather and requires a carried receiver',()=>{
   const g=world()

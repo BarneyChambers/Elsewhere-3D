@@ -76,9 +76,7 @@ export function exchange(g,k,selling=false){
   if(!counter)return false
   const current=marketDay(g,counter),{amount,delta,error}=quote(g,current,k,selling)
   if(error){g.message(error);return false}
-  // Remove before adding to make room for a stack in the very last slot.
-  for(const [id,n] of Object.entries(delta))if(n<0&&!g.give(id,n))return false
-  for(const [id,n] of Object.entries(delta))if(n>0)g.give(id,n)
+  if(!g.exchange(delta))return false
   if(!selling){
     current.shelf[k]--
     // Buying a letter from a counter earns the same lead as picking one up.

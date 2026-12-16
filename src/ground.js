@@ -158,8 +158,12 @@ function curve(ctx,f,p,stage,o){
       stroke(ctx,p,m,w-.54,202)
       if(w>5&&linedRoute(t)){
         const edge=w-(t.highway==='motorway'&&w>15?2.68:w>=12?1.36:.84)
+        // The asphalt overlaps at joins. End both strokes of the edge
+        // marking squarely so the white line never loops across the mouth.
+        ctx.lineCap='butt'
         stroke(ctx,p,m,edge,193,w>=12?224:151)
         stroke(ctx,p,m,edge-.36,195)
+        ctx.lineCap='round'
       }
     }
     return

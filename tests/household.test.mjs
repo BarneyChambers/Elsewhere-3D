@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {advance,aimAt,flat,world} from './fixture.mjs'
 import {planRoom} from '../src/interior.js'
 import {items} from '../src/items.js'
+import {packing} from '../src/packing.js'
 import {vicinity} from '../src/vicinity.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {utilityCutoff,utilityReport,powerFridge,fridgeStatus,freshnessHours} from '../src/household.js'
@@ -109,6 +110,46 @@ test('a battery operates one fridge for twelve hours, accounting for unpowered g
   h.clock+=40
   assert(h.transfer(f,'freshfish'))
   assert.equal(h.perishable.freshfish,expiry+570)
+})
+
+test('a removed or replaced refrigerator cannot take a battery through an old search panel',()=>{
+  const {g,f}=house()
+  g.clock=utilityCutoff(g,'power')
+  g.reveal(f)
+  assert(g.give('cell'))
+  const checkpoint=validateSurvivor(structuredClone(g.snapshot()))
+  for(const replacement of [null,{...f,fitting:'rack'},{...f,p:[25,25]},{...f,y:f.y+3}]){
+    const tile=flat()
+    tile.rooms.push(g.space.room(g.p,g.y))
+    if(replacement)tile.containers.push(replacement)
+    const h=world({saved:structuredClone(checkpoint)},tile)
+    h.clock+=30
+    assert.equal(powerFridge(h,f),false)
+    assert.equal(h.bag.cell,1)
+    assert.deepEqual(h.fridges,checkpoint.fridges)
+    assert.deepEqual(h.storedExpiry,checkpoint.storedExpiry)
+  }
+})
+
+test('a sink can exchange a bottle in an overflowing pack without losing water or its reserve',()=>{
+  const {g,tap}=house()
+  g.clock=utilityCutoff(g,'water')
+  g.p=[tap.p[0]+1.3,tap.p[1]]
+  aimAt(g,tap.p,tap.y)
+  g.bag={}
+  for(const [id,n] of Object.entries({berries:6,empty:1,cloth:1,thread:1,wire:1,cell:1,fuse:1,
+    bandage:1,rag:1,soap:1,seed:1,tape:1}))assert(g.give(id,n))
+  assert.equal(packing(g).used,12)
+  g.perishable.berries=g.clock+1
+  g.advance(1)
+  assert.equal(packing(g).used,13)
+  const {empty,...rest}=g.bag
+  assert.equal(empty,1)
+  assert(g.use('empty',tap))
+  assert.deepEqual(g.bag,{...rest,water:1})
+  assert.equal(g.taps[tap.id],2)
+  assert(!g.use('empty',tap))
+  assert.equal(g.taps[tap.id],2)
 })
 
 test('a sink draws its own reserve only after cutoff and only for successful fills',()=>{

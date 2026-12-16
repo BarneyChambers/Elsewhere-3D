@@ -419,6 +419,10 @@ export class Game extends Survival{
     return companionGoal(this)||{title:'Signal established',hint:'Keep surviving  ·  Day '+this.day}
   }
   checkMission(){checkSupplies(this)}
+  relayWave(){
+    const count=Math.round(22*(this.rules?.population??1))
+    if(count)this.horde.wave(Math.min(MAX_INFECTED,this.enemies.length+count))
+  }
   activateRelay(){
     const m=this.mission
     if(this.mode!=='survival'){this.sound('radio');this.message('Emergency channel 88.4 FM');return}
@@ -426,7 +430,7 @@ export class Game extends Survival{
       if(!installRelay(this))return
       this.log('The relay is live. Hold the area for one minute.')
       this.message('Signal live · stay within 40 m',4);this.sound('radio')
-      this.horde.wave(Math.min(MAX_INFECTED,this.enemies.length+22))
+      this.relayWave()
     }else if(m.phase===3){
       m.phase=4;findCompany(this);this.log('Someone answered. A survivor station is listening on 88.4 FM.')
       this.message('Signal established · the line is open',5);this.sound('radio')
@@ -915,7 +919,7 @@ export class Game extends Survival{
     const m=this.mission
     if(m?.phase===2&&dist2(this.p,m.tower)<41**2){
       m.timer-=dt
-      if(!m.half&&m.timer<30){m.half=true;this.horde.wave(Math.min(MAX_INFECTED,this.enemies.length+22));this.sound('radio')}
+      if(!m.half&&m.timer<30){m.half=true;this.relayWave();this.sound('radio')}
       if(m.timer<=0){m.phase=3;this.message('Incoming broadcast');this.sound('radio')}
     }
     if(this.tick%61===0)for(const id in this.doorTimers)if(this.doorTimers[id].until<this.time)delete this.doorTimers[id]

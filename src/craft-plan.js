@@ -26,7 +26,7 @@ export function craftPlan(g,r,count=1,fire=g.atFire,bench){
   const needsBench=!!r.bench&&!(bench??atBench(g))
   const reason=missing?'Missing '+missing+(missing===1?' ingredient':' ingredients'):
     cold?'Find a fire, canteen or caravan':needsBench?'Stand beside a workbench':roomFor(g,delta)
-  return {r,reason,cold,needsBench,missing,have,total}
+  return {r,reason,cold,needsBench,missing,have,total,delta}
 }
 export function maxBatch(g,r){
   const ceiling=Math.min(12,...Object.entries(r.cost).map(([k,n])=>Math.floor((g.bag[k]||0)/n)))

@@ -87,8 +87,8 @@ export function finishCare(g,a,planned){
   const t=exchange(g,a)
   if(t.reason){g.message(t.reason);return}
   if(planned&&(planned.water!==t.water||planned.bonus!==t.bonus||planned.snack!==t.snack))return
+  if(!g.exchange(t.delta))return
   if(g.livestock.day!==g.day)g.livestock=careHistory(g)
-  for(const [k,qty] of Object.entries(t.delta))g.give(k,qty)
   if(t.water){
     g.livestock.pastures[pasture(a)]=g.day
     g.sound('pour',a.p)

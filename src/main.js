@@ -602,6 +602,7 @@ class App{
     else if(this.panelId==='journal'&&this.group==='Field'&&
       ['writeNote','editNote','cancelEdit','removeNote','recallNote','listen'].includes(cmd)){
       let changed=false
+      const draft=cmd==='listen'&&$('noteText')&&{text:$('noteText').value,kind:$('noteKind').value}
       if(cmd==='listen')changed=listen(g)
       else if(cmd==='editNote')this.editMark=Number(k)
       else if(cmd==='cancelEdit')this.editMark=undefined
@@ -616,6 +617,7 @@ class App{
       if(changed)this.save()
       if(cmd==='recallNote'&&changed)this.show('map',{fieldMark:true})
       else panel(this)
+      if(draft){$('noteText').value=draft.text;$('noteKind').value=draft.kind}
     }
     else if(cmd==='journalMap'){
       const p=journalPoint(g,k)

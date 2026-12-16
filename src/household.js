@@ -1,6 +1,5 @@
 import {dist} from './geo.js'
-import {roomFor} from './packing.js'
-import {withinReach} from './vicinity.js'
+import {withinReach,reachRadius} from './vicinity.js'
 import {standardRules} from './world-rules.js'
 
 const day=1440
@@ -52,8 +51,7 @@ export function fillBottle(g,source){
     return false
   }
   const kind=tap?'water':'dirty'
-  if(roomFor(g,{empty:-1,[kind]:1})){g.message('Backpack full');return false}
-  g.give('empty',-1);g.give(kind)
+  if(!g.exchange({empty:-1,[kind]:1})){g.message('Backpack full');return false}
   const n=tap?remaining(g,tap):Infinity
   if(n!==Infinity)g.taps[tap.id]=n-1
   g.gesture={name:'Interact',length:.76}
@@ -97,7 +95,12 @@ export function needsBattery(g,key){
 
 export function powerFridge(g,f){
   const unit=g.fridges[f?.id]
-  if(f?.fitting!=='fridge'||!unit||!needsBattery(g,f.id)||!withinReach(g,f)||!g.bag.cell)return false
+  if(f?.fitting!=='fridge'||!unit||!needsBattery(g,f.id)||!g.bag.cell)return false
+  // A streamed room may have new objects by the time a panel is used.
+  // Match the saved appliance by ID and check its current floor and reach.
+  const room=g.space.room(g.p,g.y)
+  const live=g.space.nearby(g.p,'containers',reachRadius,room).find(c=>c.id===f.id&&c.fitting==='fridge')
+  if(!withinReach(g,live,room)||live!==f&&!withinReach(g,f,room))return false
   g.checkStorage(f.id)
   if(!g.give('cell',-1))return false
   unit.backup=g.clock+batteryMinutes

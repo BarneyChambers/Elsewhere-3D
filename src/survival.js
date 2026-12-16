@@ -17,7 +17,7 @@ import {doorTarget,interactionView} from './targeting.js'
 import {placeCargo} from './mantle.js'
 import {celestial,climateAt,weatherNow,exposureRates,consumption,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
 import {clamp,random,hash,roll,dist2,add,sub,dir,normal,at,unit,lerp,facing,heading,pad2} from './geo.js'
-import {items,skills,recipes,level,weight,change,contents} from './items.js'
+import {items,skills,recipeFor,level,weight,change,contents} from './items.js'
 import {craftPlan} from './craft-plan.js'
 
 const illnessRecovery=.12,infectionGrowth=.031
@@ -102,7 +102,16 @@ export class Survival {
   }
   give(id,n=1,start=this.clock){
     if(!Object.hasOwn(items,id)||!Number.isSafeInteger(n)||!n)return false
-    if(roomFor(this,{[id]:n}))return false
+    return this.exchange({[id]:n},start)
+  }
+  // Judge capacity against the whole exchange. Rechecking each line after
+  // spending the inputs can strand the output when a save has overflow.
+  exchange(delta,start=this.clock){
+    if(roomFor(this,delta))return false
+    for(const [id,n] of Object.entries(delta))if(n)this.#applySupply(id,n,start)
+    return true
+  }
+  #applySupply(id,n,start){
     change(this.bag,id,n)
     if(n>0)offerAction(this,id)
     if(n>0&&this.deck){
@@ -118,7 +127,6 @@ export class Survival {
     }
     else if(items[id].perish)this.perishable[id]=Math.min(this.perishable[id]??Infinity,start+items[id].perish)
     if(this.loaded&&n<0&&(id==='ammo'||items[id].slot==='gun'))reconcileLoads(this)
-    return true
   }
   get activeFires(){return this.structures.filter(b=>b.type==='fire'&&b.until>this.clock)}
   canUseService(f){
@@ -213,13 +221,13 @@ export class Survival {
     this.checkMission()
     return true
   }
-  craft(id,count=1){
+  craft(key,count=1){
     if(this.dead||this.health<=0)return false
-    const r=recipes.find(o=>o.id===id)
-    const {reason,total}=craftPlan(this,r,count)
+    const r=recipeFor(key)
+    const {reason,total,delta}=craftPlan(this,r,count)
     if(reason){this.message(reason);return false}
-    for(const [k,n] of Object.entries(r.cost))this.give(k,-n*count)
-    this.give(r.id,total)
+    if(!this.exchange(delta))return false
+    const id=r.id
     this.prepared??={}
     this.prepared[id]=(this.prepared[id]||0)+total
     this.stats.crafted+=count;this.train(r.skill,4*count);this.sound('craft')
@@ -450,8 +458,8 @@ export class Survival {
       case 'collector':
         if(s.litres<1)this.message('Waiting for rain')
         else if(!this.bag.empty)this.message('Bring an empty bottle')
-        else if(roomFor(this,{water:1,empty:-1}))this.message('Backpack full')
-        else{s.litres--;this.give('empty',-1);this.give('water');this.message('Filled a water bottle');this.sound('pour')}
+        else if(!this.exchange({empty:-1,water:1}))this.message('Backpack full')
+        else{s.litres--;this.message('Filled a water bottle');this.sound('pour')}
         break
     }
   }

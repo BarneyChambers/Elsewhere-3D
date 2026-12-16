@@ -73,8 +73,7 @@ export function tendPlot(g,plot){
   if(g.clock>=harvestTime(plot)){
     const crop=plot.pear?{pear:3}:{[plot.crop??'greens']:plot.greens??3,seed:2}
     // Keep the whole crop on the plant if the seeds would not fit.
-    if(roomFor(g,crop)){g.message('Make room for the harvest');return}
-    for(const [id,n] of Object.entries(crop))g.give(id,n)
+    if(!g.exchange(crop)){g.message('Make room for the harvest');return}
     plot.created=g.clock;plot.ripe=false;plot.watered=false;g.train('forage',4)
     const name=vegetables[plot.crop]?.name??'greens'
     g.message(plot.pear?'Harvested winter pears':'Harvested '+(plot.greens??3)+' '+name+' and 2 seeds')

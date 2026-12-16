@@ -46,5 +46,5 @@ export function rulesPanel(r=standardRules,expanded=false){
   return '<details class="journey"'+(expanded?' open':'')+'><summary>Survival settings · '+name+'</summary>'+
     select('preset','Journey',name==='Custom'?['Custom',...Object.keys(journeys)]:Object.keys(journeys),name)+
     Object.entries(choices).map(([key,[title,values]])=>select(key,title,values,r[key])).join('')+
-    '<p class="note">Settings stay with this survivor. Presence controls how many of the usual infected appear.</p></details>'
+    '<p class="note">Settings stay with this survivor. Infected presence affects encounters and both relay waves.</p></details>'
 }

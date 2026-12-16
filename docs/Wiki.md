@@ -12,9 +12,9 @@ Use **W A S D** to move, the mouse or arrow keys to look and **E** to interact. 
 
 ## Survival settings
 
-Open **New game → Survival → Survival settings**. **Cross country** starts with five days of household power and eight of mains water. **Open roads** keeps both on, makes hunger and thirst slower and gives you more time to learn. **Last light** cuts power on day two and water on day four. **After the grid** starts without either service.
+Open **New game → Survival → Survival settings**. **Cross country** starts with five days of household power and eight of mains water. **Open roads** keeps both on, halves hunger and thirst rates, doubles skill gains and reduces infected presence to 25%. **Last light** cuts power on day two and water on day four. **After the grid** starts without either service.
 
-You can also adjust the two services, need rates, learning speed and infected presence separately. Each survivor keeps those choices, including on retry. Existing saves from before these settings keep their household services.
+You can also adjust the two services, need rates, learning speed and infected presence separately. The presence setting controls both local encounters and reinforcements at the relay. At 0% you can finish the broadcast in peace. Each survivor keeps those choices, including on retry. Existing saves from before these settings keep their household services.
 
 [World rules](../src/world-rules.js) · [Population](../src/horde.js) · [Checks](../tests/field-log.test.mjs)
 
@@ -32,7 +32,9 @@ Wild gathering sites regrow after you empty them. A fishing line uses bait and d
 
 At a refrigerator, press **E** to take food or store up to 24 kg. Power makes food age at a quarter of its usual rate. After an outage, fit a carried battery for 12 hours of cooling. Each domestic sink holds three more bottles once mains water stops. Public sources and rain barrels still work.
 
-Press **B** and search for either a product or an ingredient. A batch button appears when you have room and supplies for more than one. Try oatcakes, dried orchard fruit, river flakes or relish for a long trip. Workbenches let you make a battery, field jacket or expedition pack. Check the entrance shelves in houses for small unfinished jobs that earn practice and ease stress.
+Press **B** and search for a product or ingredient. A batch button appears when you have room and supplies for more than one. Try oatcakes, dried orchard fruit, river flakes or relish for a long trip. Pick a recipe with the ingredients you want to use. For example, dry two pears together or mix one with an apple.
+
+Workbenches let you make a battery, field jacket or expedition pack. Check the entrance shelves in houses for small unfinished jobs that earn practice and ease stress.
 
 [Household services](../src/household.js) · [Crafting checks](../src/craft-plan.js) · [Household jobs](../src/unfinished.js) · [Storage tests](../tests/household.test.mjs)
 

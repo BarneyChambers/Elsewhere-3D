@@ -137,13 +137,12 @@ function exchangeGoods(g,take,put,expires){
   const delta={...put}
   for(const [id,n] of Object.entries(take)){
     if(!(g.bag[id]>=n)){g.message('Need '+n+' '+items[id].name);return false}
-    delta[id]=-n
+    delta[id]=(delta[id]||0)-n
   }
   const blocked=roomFor(g,delta)
   if(blocked){g.message(blocked);return false}
-  for(const [id,n] of Object.entries(take))g.give(id,-n)
-  for(const [key,n] of Object.entries(put)){
-    g.give(key,n)
+  if(!g.exchange(delta))return false
+  for(const key of Object.keys(put)){
     if(expires!=null&&items[key].perish)g.perishable[key]=Math.min(expires,g.perishable[key])
   }
   g.checkMission()

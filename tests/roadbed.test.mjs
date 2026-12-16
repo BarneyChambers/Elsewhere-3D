@@ -3,8 +3,32 @@ import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
-import {tile,surface,centerBox,dist,sub,unit,normal,add,GRID,linedRoute,vergeWalk} from '../src/geo.js'
+import {tile,surface,centerBox,dist,sub,unit,normal,add,along,GRID,linedRoute,vergeWalk} from '../src/geo.js'
 import {mats,resolveSurface,groundInk} from '../src/ground.js'
+import {roadContact} from '../src/road-grip.js'
+
+test('Sable keeps the town approaches drivable and clears the empty hairpin across a sector seam',()=>{
+  const w=new World('Sable-15INVYF'),land=new Land(w),space=new Space()
+  const tip=[8496621.69,-11855311.86],[i,j]=tip.map(tile)
+  for(const z of [j,j+1]){
+    const sector=land.generate(i,z,0)
+    space.add(sector)
+    assert.equal(sector.roads.length,0,sector.key)
+    assert.ok(!sector.solids.some(s=>s.lamp),sector.key)
+  }
+  assert.equal(roadContact(space,tip,false,false).name,'grass')
+
+  // Sample just inside each surviving approach using the atlas routing geometry.
+  const roads=w.query(centerBox(tip,900),13,{roadsOnly:true})
+  for(const id of ['p1/541/-755/spine/0','p1/541/-755/spine/1']){
+    const road=roads.find(f=>f.id===id)
+    assert.ok(road,id)
+    const p=along(road.p,35)
+    space.add(land.generate(...p.map(tile),0))
+    assert.equal(space.road(p)?.feature.id,id)
+    assert.equal(roadContact(space,p,false,false).name,'asphalt')
+  }
+})
 
 test('Briar pass keeps its source climb without tilting the road across the hill',()=>{
   const w=new World('Briar-T5MRB6'),land=new Land(w),p=[1356352.6,3167378.3]
