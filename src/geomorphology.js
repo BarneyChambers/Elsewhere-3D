@@ -1,10 +1,22 @@
 // Geometry and lithology belong to Elsewhere. Here, translate the surveyed
 // cover into the material atlas and local map without a second site survey.
 import {formationModels,formationSample} from '../Elsewhere/src/landforms.js'
+import {formLocal} from '../Elsewhere/src/landform-math.js'
 import {vaultInterval} from '../Elsewhere/src/rock-volume.js'
 import {landformShape} from '../Elsewhere/src/landform-math.js'
 import {noise,clamp,HALF,SIZE} from './geo.js'
 import {passageLight,vaultInks} from './vaults.js'
+
+// The order also selects a palette in the shaders. Use the free low
+// three bits of the red mask channel for lithology, leaving the native
+// cover intact. The blue channel retains fractional exposure.
+export const strataInks=['limestone','sandstone','basalt','granite','shale','gravel','scree','sand']
+function exposure(s,q){
+  const kind=s.host?s.rock:q.cover==='scree'?'scree':q.cover==='gravel'?'gravel':q.cover==='sand'?'sand':q.material
+  const index=Math.max(0,strataInks.indexOf(kind))
+  const amount=q.exposure??1
+  return [index,Math.round(255*q.coverage*clamp(amount))]
+}
 
 const earthen={
   sand:0xdab077,bare_rock:0x9e8875,scree:0x927f68,scrub:0xaca367,grass:0x929451,
@@ -35,6 +47,10 @@ export function formationReport(world,p){
     ['Profile and plan',shape.shape+' · 4 m spacing'],
     ['Process',m.processes.join(' · ')]
   ]
+  if(s.structure){
+    facts.push(['Plate',s.climate.plate],['Marker bed',q.marker.toFixed(1)+' m'],
+      ['Bed spacing',s.structure.spacing.toFixed(1)+' m'],['Sediment fill',q.fill.toFixed(1)+' m'])
+  }
   if(s.volume){
     const below=world.subsurfaceAt(...p)
     if(below){
@@ -51,8 +67,18 @@ export function formationReport(world,p){
 export function formationCover(sites,p){
   if(sites?.length)for(const s of sites){
     const q=formationSample(s,...p,s.level)
-    if(q&&s.volume&&q.weight>.72)return 'passage'
-    if(q&&q.weight>.22)return q.water?'water':q.cover
+    if(!q)continue
+    if(s.volume){
+      const [u,v]=formLocal(s,...p)
+      const g=s.volume
+      if(q.roof!=null||Math.abs(u)<g.half+18&&Math.abs(v)<g.radius*1.85)return 'passage'
+      if(q.coverage<.54||q.cover==='native')continue
+    }
+    if(s.structure){
+      if(q.coverage<.35||q.exposure<.41&&q.cover!=='gravel')continue
+      if(q.exposure>.56)return 'bare_rock'
+    }
+    if(q.weight>.22)return q.water?'water':q.cover
   }
 }
 
@@ -63,10 +89,24 @@ function driftInk(s,q){
   return (angle<<3)|Math.round(7*q.coverage)
 }
 
+// Fraction through the bed on the atlas's measured section. In the
+// panorama use two low bits per colour channel. Value 63 means an
+// unlayered material. Ground masks have 44 codes on dry land above
+// the tidal range, the same codes carry water depth only in open water.
+function fraction(s,q,count){
+  const h=(q.level-q.marker)/s.structure.spacing-q.layer
+  return Math.floor(clamp(h)*count)%count
+}
 export function formationTone(s,q,background){
   if(s.family==='aeolian'&&!q.water&&q.coverage>.045){
     const type=q.cover==='sand'?181:q.cover==='scrub'?182:q.cover==='scree'?183:184
     return [driftInk(s,q),type]
+  }
+  if((s.structure||s.host)&&!q.water&&q.coverage>.015){
+    const [rock,weight]=exposure(s,q)
+    const phase=s.structure?fraction(s,q,63):63
+    const tint=(background&0xfcfcfc)|((phase&48)<<12)|((phase&12)<<6)|(phase&3)
+    return [tint,187+rock*8+Math.round(7*weight/255)]
   }
   return [landformTint(q,background),q.water?1:0]
 }
@@ -77,7 +117,7 @@ export function formationTone(s,q,background){
 export function slopeTones(colour,pos,width,height){
   for(let j=1;j<height-1;j++)for(let i=1;i<width-1;i++){
     const k=j*width+i,a=4*k+3
-    if(colour[a]<181||colour[a]>251)continue
+    if(colour[a]<181||colour[a]>184)continue
     const l=(k-1)*3,r=(k+1)*3,t=(k-width)*3,b=(k+width)*3
     const nx=(pos[l+1]-pos[r+1])/(pos[r]-pos[l])
     const nz=(pos[t+1]-pos[b+1])/(pos[b+2]-pos[t+2])
@@ -101,14 +141,21 @@ export function paintFormations(mask,res,tile,mats){
       const q=formationSample(s,x,z,s.level)
       if(!q)continue
       const patch=noise(s.seed+230,x/10,z/10)
-      if(!q.water&&q.coverage<(wind?.044:.29+patch*.28))continue
+      const minimum=wind?.044:(s.structure||s.host) ? .009 : .29+patch*.28
+      if(!q.water&&q.coverage<minimum)continue
       const loose=s.volume&&['scree','gravel','sand'].includes(q.cover)
       const ink=q.water?mats.water:loose?mats.sand:inks[q.cover]??mats.rock
-      const vault=s.volume&&q.coverage>.33
+      // The whole apron carries a fractional exposure, including open
+      // approaches. Only surfaces beneath the surveyed roof receive the
+      // passage lighting code. A change of unit cannot draw a sharp border.
+      const vault=s.volume&&q.roof!=null
       // The 2 m floor cuts the rock at a slightly different point than
       // the analytical bed. Carry shade into the overlapping abutment
       // so a side wall cannot acquire daylight below the roof.
-      const through=vault&&(q.roof!=null||vaultInterval(s,x,z))
+      const through=vault&&vaultInterval(s,x,z)
+      const stone=(s.structure||s.host&&!vault)&&!q.water
+      const pigment=stone?exposure(s,q):null
+      const horizon=s.structure?211+fraction(s,q,44):0
       const light=through?passageLight(s,x,z):1
       const code=wind?driftInk(s,q):vault?35+Math.round(212*light):128
       const lithology=vault?vaultInks.indexOf(s.rock):0
@@ -122,6 +169,12 @@ export function paintFormations(mask,res,tile,mats){
         for(let a=lo,k=4*(y*res+a);a<hi;a++,k+=4){
           const old=mask[k]>>3
           if(old===mats.paving||old===mats.asphalt||old===mats.rail||old===mats.runway||old===mats.water)continue
+          if(stone){
+            mask[k]=old*8+pigment[0]
+            mask[k+2]=pigment[1]
+            mask[k+3]=horizon
+            continue
+          }
           mask[k]=wind?(q.coverage<.52?old:ink)*8+group:ink*8+4+lithology
           mask[k+1]=Math.min(255,Math.round(mask[k+1]*gain))
           mask[k+2]=code

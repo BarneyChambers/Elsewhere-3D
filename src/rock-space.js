@@ -8,6 +8,8 @@ export function indexVault(d){
   const s=d.formations?.find(t=>t.volume)
   if(!s)return false
   const [x,z]=d.origin,box=[x-HALF,z-HALF,x+HALF,z+HALF]
+  const reach=s.volume.half+s.volume.radius*4+HALF+12
+  if(Math.abs(x-s.p[0])>reach||Math.abs(z-s.p[1])>reach)return false
   details.set(d,{s,box,deposits:vaultDeposits(s,[box[0]-2,box[1]-2,box[2]+2,box[3]+2])})
   return true
 }

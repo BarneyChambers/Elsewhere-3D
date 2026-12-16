@@ -320,7 +320,16 @@ export function vegetation(tile,treesOnly=null){
         const shore=kind==='sand'||kind==='beach'||kind==='dunes'
         if(choice<(shore?.024:.018+cluster*cluster*.29)){
           const limit=Math.min(shore?.56:2.08,clearance(tile,p,3.6)*.71)
-          if(limit>.16)rock(tile,p,r,.119+Math.pow(r(),1.55)*(limit-.119))
+          if(limit>.16){
+            const size=.119+Math.pow(r(),1.55)*(limit-.119)
+            if(tile.formations?.length){
+              const [x,z]=p
+              const dx=tile.h([x+size,z])-tile.h([x-size,z])
+              const dz=tile.h([x,z+size])-tile.h([x,z-size])
+              if(Math.hypot(dx,dz)>1.36*size)continue
+            }
+            rock(tile,p,r,size)
+          }
         }else if(!hard&&choice<.14&&kind!=='alpine')weeds(tile,p,r,.28)
       }else if(!hard&&choice<density){
         tree(tile,p,'oak/'+x+'/'+z,r(5.3,woods?16:11),style,true)

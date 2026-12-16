@@ -560,6 +560,10 @@ export class FieldMap{
       }else if(part==='passage'){
         c.save();c.setLineDash([4,3]);c.lineWidth=2.7;c.strokeStyle='#a9eff7'
         c.stroke(shape(f.p));c.restore()
+      }else if(part==='fault'||part==='fold-axis'||part==='section'){
+        c.save();c.setLineDash(part==='fault'?[9,2]:part==='section'?[2,4]:[11,3,2,3])
+        c.strokeStyle=part==='fault'?'#fc8d6d':part==='fold-axis'?'#7adfc7':'#dedeb9'
+        c.lineWidth=part==='section'?1.3:2.25;c.stroke(shape(f.p));c.restore()
       }else if(part==='contour'){
         c.strokeStyle='#ffcc8dbe';c.lineWidth=1.1;c.stroke(shape(f.p))
       }

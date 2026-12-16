@@ -2,7 +2,7 @@
 // deposits are reconstructed from the immutable atlas site descriptor.
 import {vaultFaces,vaultDeposits,depositRadius} from '../Elsewhere/src/rock-volume.js'
 import {formLocal} from '../Elsewhere/src/landform-math.js'
-import {faceNormal,T} from './mesh.js'
+import {faceNormal,norm,T} from './mesh.js'
 import {clamp} from './geo.js'
 
 const rocks={limestone:0xb8aa94,sandstone:0xd57a46,basalt:0x665957,granite:0x99857c}
@@ -65,6 +65,9 @@ function emitRock(batch,box,a,b,c,tone,material,light,part){
 
 function dripstone(batch,box,d,light){
   const count=Math.max(10,2*d.ribs)
+  const radius=Math.max(d.r0,d.r1)
+  const enclosed=d.p[0]-radius>box[0]&&d.p[0]+radius<box[2]&&d.p[1]-radius>box[1]&&d.p[1]+radius<box[3]
+  const first=batch.n
   let last
   for(let i=0;i<=7;i++){
     const t=i/7,y=d.y0+(d.y1-d.y0)*t,r=depositRadius(d,y)
@@ -72,10 +75,22 @@ function dripstone(batch,box,d,light){
     for(let j=0;j<count;j++){
       const a=2*Math.PI*j/count
       const radius=r*(.91+.09*Math.sin(d.phase+a*d.ribs+t*1.4))
-      row.push([d.p[0]+radius*Math.cos(a),y,d.p[1]+radius*Math.sin(a)])
+      const point=[d.p[0]+radius*Math.cos(a),y,d.p[1]+radius*Math.sin(a)]
+      if(enclosed){
+        // A full calcite ring shares every vertex between adjacent
+        // flutes and tiers. A border copy goes through the clipper.
+        const slope=(depositRadius(d,y-.04)-depositRadius(d,y+.04))/.08
+        const angle=a-.16*Math.cos(d.phase+a*d.ribs+t*1.4)
+        batch.vertex(point,norm([Math.cos(angle),slope,Math.sin(angle)]),light,t,T.calcite,0xe7bd88)
+      }else row.push(point)
     }
     if(last)for(let j=0;j<count;j++){
       const k=(j+1)%count
+      if(enclosed){
+        const a=first+(i-1)*count
+        batch.indices.push(a+j,a+count+j,a+k,a+k,a+count+j,a+count+k)
+        continue
+      }
       emitRock(batch,box,last[j],row[j],last[k],0xe7bd88,T.calcite,light,t)
       emitRock(batch,box,last[k],row[j],row[k],0xe7bd88,T.calcite,light,t)
     }
@@ -85,6 +100,8 @@ function dripstone(batch,box,d,light){
 
 export function buildVaults(tile){
   for(const s of tile.formations)if(s.volume){
+    const reach=s.volume.half+s.volume.radius*4+76
+    if(Math.abs(tile.origin[0]-s.p[0])>reach||Math.abs(tile.origin[1]-s.p[1])>reach)continue
     for(const {a,b,c,part} of vaultFaces(s,tile.box)){
       const underside=part==='soffit'
       const light=underside?passageLight(s,(a[0]+b[0]+c[0])/3,(a[2]+b[2]+c[2])/3):1

@@ -112,7 +112,15 @@ export function mapRecords(fs,box,canyons=[]){
     if(f.roadSurface)entry.roadSurface=f.roadSurface
     if(f.structure&&!f.karst)entry.structure=f.structure
     if(f.karst)entry.karst=f.karst
-    if(f.formation)entry.formation=f.formation
+    if(f.formation){
+      entry.formation=f.formation
+      if(f.formation.part==='section'||f.formation.part==='passage'){
+        // The local map displays the clipped path. Profiles for the full
+        // path belong to the atlas, not every sector the line traverses.
+        entry.tags=Object.fromEntries(Object.entries(t).filter(([k])=>
+          !k.endsWith(':profile')&&k!=='structure:marker'&&k!=='sediment:thickness'))
+      }
+    }
     if(f.canyon){
       // Workers send the clipped local line. Keep the full section and
       // station array in the atlas instead of duplicating them per tile.

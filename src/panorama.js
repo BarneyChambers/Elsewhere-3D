@@ -249,8 +249,8 @@ export function panorama(land,origin,res=0,moved){
       if(x<box[0]||z<box[1]||x>box[2]||z>box[3])continue
       const q=formationSample(site,x,z,h)
       if(!q)continue
-      if(!close)h=q.weight<1?r.height(x,z):q.top
-      if(q.weight===1&&visibleVault(site,origin))h=q.floor
+      if(!close)h=site.host||q.weight<1?r.height(x,z):q.top
+      if(q.roof!=null&&visibleVault(site,origin))h=q.floor
       if(q.water)h=q.waterLevel
       const tone=formationTone(site,q,c)
       c=tone[0];kind=tone[1]

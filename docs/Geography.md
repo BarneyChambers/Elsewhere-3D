@@ -204,6 +204,26 @@ Try an [M2 street entrance](http://localhost:4173/#seed=Ember-Field&x=2114.55118
 
 ![Hiker on the ferry pier on the Ember-Field seed](screens/ferry.jpg)
 
+## Folds, faults and exposed strata
+
+The tectonic Postcards show a cross-section normal to regional strike.
+The red line traces a marker bed. The atlas supplies contact elevations,
+erosion depth and the sediment cover. These contacts represent a relative
+stratigraphy without absolute dates. A loose apron and parallel outcrops
+share their host rock with nearby arches and caverns.
+
+The [terrain adapter](../src/geomorphology.js) packs the exposed fraction
+and geological pigment into unused material channels. It preserves the
+underlying land colour and road, rail and water masks. A flight uses the
+same fractions in eight steps. Dry structural ground uses codes 211 to
+254 for the position between displaced contacts. Water at those codes
+still carries depth. The horizon stores a matching phase in the low
+two bits of each colour channel. The shaders interpolate the two components
+of a unit vector so adjacent beds meet cleanly where the phase wraps.
+The grass renderer thins out tufts where the exposed fraction is high. [Sector tests](../tests/structures.test.mjs)
+exercise the reference sections, worker handoff, contacts and vegetation.
+The detailed roof remains a separate solid above a walkable floor.
+
 ## Checking a seed
 
 1. Use **New game** with the seed and select **Exploration**. At a road junction open **L** and note the east and south coordinates.
