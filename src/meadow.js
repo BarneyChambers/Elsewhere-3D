@@ -137,7 +137,7 @@ vec3 localLight(vec3 p){
  for(int j=0;j<6;j++){
    vec3 v=pools[j].xyz-p;
    float fall=max(0.,1.-dot(v,v)*.0094);
-   glow+=paintLight[j].rgb*(fall*fall*pools[j].w*.684);
+   if(paintLight[j].w>=0.)glow+=paintLight[j].rgb*(fall*fall*pools[j].w*.684);
  }
  if(lightOn>0.){
    vec3 v=p-lampOrigin;

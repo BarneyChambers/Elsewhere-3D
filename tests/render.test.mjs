@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {LampPool} from '../src/local-lights.js'
 import {doorLeaf} from '../src/door-leaf.js'
 import {doorHandle,doorHeight,doorSwing} from '../src/interaction.js'
 import {STRIDE,T} from '../src/mesh.js'
 import {patchBounds} from '../src/meadow.js'
-import {Matrix4,PerspectiveCamera,OrthographicCamera,Vector3,LinearFilter,LessEqualCompare} from 'three'
+import {Matrix4,PerspectiveCamera,OrthographicCamera,Vector3,Vector4,LinearFilter,LessEqualCompare} from 'three'
 import {View,doorInView,ground,placeSun,followRoom,shadowTarget} from '../src/renderer.js'
 import {groundInk,resolveSurface} from '../src/ground.js'
 import {photoOrbit} from '../src/orbit.js'
@@ -233,4 +234,48 @@ test('the follow camera blends both shoulder and distance through a threshold wi
   followRoom(state,false,false,1/30,false)
   assert.equal(state.side,.46)
   assert.equal(state.length,3.38)
+})
+
+test('six local lamps fade in place across a sector rebase and never jump to a new position at full strength',()=>{
+  const pool=new LampPool(),vectors=()=>({value:Array.from({length:6},()=>new Vector4())})
+  const u={pools:vectors(),paintLight:vectors(),lampBounds:vectors(),day:{value:0}}
+  const g={p:[62,0],y:55,time:1}
+  const sources=Array.from({length:7},(_,i)=>({p:[60+2*i,0],y:58,kind:'lamp'}))
+  const origin=[0,0]
+  const step=dt=>{g.time+=dt;pool.write(u,sources,g,origin)}
+  const visible=()=>u.pools.value.filter(v=>v.w>0).map(v=>v.x+origin[0])
+  step(1/60)
+  assert.deepEqual(visible().sort(),[60,62,64,66,68,70])
+  const initial=visible()
+  g.p=[64.3,0];origin[0]=128;sources.reverse()
+  step(1/60)
+  assert.deepEqual(visible(),initial)
+  g.p[0]=70
+  const brightest=u.pools.value.find(v=>v.x===-68)
+  const full=brightest.w
+  step(1/60)
+  assert(brightest.w>0&&brightest.w<full)
+  assert.equal(brightest.x,-68)
+  const frozen=brightest.w
+  step(0)
+  assert.equal(brightest.w,frozen)
+  for(let i=0;i<28;i++)step(1/60)
+  assert.deepEqual(visible().sort(),[62,64,66,68,70,72])
+  assert(u.pools.value.every(v=>v.w===full))
+  sources.length=0
+  g.p[0]+=192
+  step(1/60)
+  assert.deepEqual(visible(),[])
+})
+
+test('room light bounds are floor-specific and share the same origin as the lamp',()=>{
+  const pool=new LampPool(),vectors=()=>({value:Array.from({length:6},()=>new Vector4())})
+  const u={pools:vectors(),paintLight:vectors(),lampBounds:vectors(),day:{value:0}}
+  const g={p:[573,-326],y:250,time:0}
+  const room={p:[573,-325],y:252.32,kind:'room',bounds:[570,-329,577,-322],floor:250}
+  pool.write(u,[room],g,[512,-384])
+  assert.deepEqual(u.lampBounds.value[0].toArray(),[58,55,65,62])
+  assert(Math.abs(u.paintLight.value[0].w+2.32)<1e-6)
+  assert(u.pools.value[0].w>0)
+  assert(u.pools.value.slice(1).every(v=>v.w===0))
 })

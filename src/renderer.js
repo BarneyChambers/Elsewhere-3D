@@ -35,6 +35,7 @@ import {shutter,shutterWidth} from './garages.js'
 import {shutterHeight} from './garage-space.js'
 import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
+import {LampPool} from './local-lights.js'
 import {RoadEffects} from './road-effects.js'
 import {bendLamps} from './lamp-impact.js'
 import {bendTrees} from './tree-impact.js'
@@ -260,6 +261,7 @@ export class View {
       wakes:U(Array.from({length:9},()=>new V4())),
       tyres:U(Array.from({length:8},()=>new V4())),
       soles:U(Array.from({length:12},()=>new V4(0,0,0,0))),pools:U(Array.from({length:6},()=>new V4(0,0,0,0))),
+      lampBounds:U(Array.from({length:6},()=>new V4())),
       paintLight:U(Array.from({length:6},()=>new V4(1.4,.79,.32,0)))
     }
     this.sky=new THREE.Mesh(new THREE.SphereGeometry(410,32,18),new THREE.ShaderMaterial({
@@ -318,6 +320,8 @@ export class View {
       makeDoor(false,0x73473d),makeDoor(false,0x4a5541)]
     this.shutters=[]
     this.interiors=new Map()
+    this.lamps=new LampPool()
+    this.sources=[]
     this.flightFloors=new WeakMap()
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
     installSectorCulling(this.scene,this.tiles)
@@ -608,6 +612,8 @@ export class View {
   }
   reset(){
     this.clearPanorama();this.backdrop.value=0
+    this.sources.length=0
+    this.lamps=new LampPool()
     this.aircraft.clear()
     this.player?.reset()
     this.friend?.reset()
@@ -660,10 +666,16 @@ export class View {
     }
     const flight=g.flight
     let active=flight?null:g.room
+    const indoor=(room,p,kind='room',height=2.32)=>lights.push({
+      p,y:room.y+height,kind,bounds:room.box,floor:room.y,cold:room.finish?.cold
+    })
     const strips=room=>{
       for(let i=0;i<room.lamps.length;i++){
         const p=room.lamps[i]
-        if(i%3&&dist2(p,g.p)<126)lights.push({p,y:room.y+2.526,kind:'strip'})
+        if(i%3&&dist2(p,g.p)<126)indoor(room,p,'strip',2.64)
+      }
+      if(room.stockKeys?.length)for(const f of room.fittings){
+        if(f.type==='displayCase'&&dist2(f.p,g.p)<60)indoor(room,add(f.p,normal(f.u),f.d*.5-.074),'display',1.183)
       }
     }
     const landings=base=>{
@@ -671,9 +683,10 @@ export class View {
       if(base?.id!==s.id)return
       // Only the adjoining landings connect visually through a stairwell.
       for(const i of [index-1,index+1])show(flight?this.flightLevel(base,i):g.space.level(base,i))
-      if(index)lights.push({p:active.center,y:active.y+2.32,kind:'room'})
+      if(index)indoor(active,active.center)
       for(const i of [index,index-1]){
-        if(i>=0&&i<s.levels-1)lights.push({p:add(s.p,s.u,s.length-.383),y:s.y+(i+1)*s.rise,kind:'room'})
+        if(i>=0&&i<s.levels-1)lights.push({p:add(s.p,s.u,s.length-.383),y:s.y+(i+1)*s.rise,
+          kind:'room',bounds:active.box,floor:s.y+i*s.rise,cold:active.finish?.cold})
       }
     }
     show(active)
@@ -704,7 +717,7 @@ export class View {
           if(y>room.y+2.92+radius)continue
         }
         show(room)
-        if(room!==active&&dx*dx+dz*dz<235)lights.push({p:room.center,y:room.y+2.32,kind:'room'})
+        if(room!==active&&dx*dx+dz*dz<235)indoor(room,room.center)
         if(room===active||dx*dx+dz*dz<120)strips(room)
       }
     }
@@ -819,7 +832,8 @@ export class View {
     this.syncSkyline(g.flight||g.pilot?.airborne,dt)
     u.loadedSectors.value=0
     u.shift.value.set(origin[0]%1024,origin[1]%1024)
-    const lights=[]
+    const lights=this.sources
+    lights.length=0
     this.syncTiles(g,lights)
     let n=0
     for(const v of u.soles.value)v.w=0
@@ -874,15 +888,7 @@ export class View {
     this.halos.sync(this.tiles,p,origin)
     const room=this.roomDetails(g,lights)
     this.scenery.sync(this,g)
-    lights.sort((a,b)=>dist2(p,a.p)-dist2(p,b.p))
-    for(let i=0;i<6;i++){
-      const l=lights[i],v=u.pools.value[i]
-      const tint=u.paintLight.value[i],colour=l?.ink
-      if(colour)tint.set((colour>>16)/160,((colour>>8)&255)/160,(colour&255)/160,2.35-u.day.value*1.98)
-      else tint.set(1.4,.79,.32,0)
-      if(l)v.set(l.p[0]-origin[0],l.y,l.p[1]-origin[1],l.kind==='porch'?.437*(1-u.day.value):l.kind==='room'?.21:l.kind==='strip'?.315:l.kind==='fire'?(.91-.653*u.day.value)*(.96+.105*Math.sin(g.time*16)):l.kind==='beacon'?.65:l.kind==='neon'?.542-u.day.value*.49:1.22-u.day.value)
-      else v.w=0
-    }
+    this.lamps.write(u,lights,g,origin)
     return room
   }
   camera(g,dt){

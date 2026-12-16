@@ -1,0 +1,91 @@
+import {dist2} from './geo.js'
+
+// Only six lamps enter the world shaders. Score them in world metres,
+// retaining a small distance advantage for lights already on screen. A
+// departing lamp fades where it was mounted, never across the pavement.
+const count=6
+const same=(a,b)=>a&&b&&a.p[0]===b.p[0]&&a.p[1]===b.p[1]&&a.y===b.y&&a.kind===b.kind
+function power(l,day,time){
+  switch(l.kind){
+    case 'porch':return .504*(1-day)
+    case 'room':return .247
+    case 'display':return .573-.167*day
+    case 'strip':return .315
+    case 'fire':return (.91-.653*day)*(.96+.105*Math.sin(time*16))
+    case 'beacon':return .65
+    case 'neon':return .542-day*.49
+    default:return 1.22-day
+  }
+}
+export class LampPool{
+  constructor(){
+    this.slots=Array.from({length:count},()=>({lamp:null,alpha:0}))
+    this.chosen=Array(count)
+    this.score=new Float64Array(count)
+  }
+  select(lights,p,y,day){
+    const {slots,chosen,score}=this
+    chosen.fill(null)
+    score.fill(Infinity)
+    for(const l of lights){
+      // Underground rooms and strip lights several storeys away should
+      // not crowd out a lamp at the stairs or on the adjoining corner.
+      const planar=dist2(p,l.p),dy=l.y-y-1.34
+      if(planar>58**2||Math.abs(dy)>16)continue
+      let rank=planar+dy*dy*1.46
+      if(l.kind==='fire'||l.kind==='porch'||l.kind==='beacon')rank*=.53
+      else if(l.kind==='display')rank*=.758
+      else if(l.bounds)rank=rank*1.34+14
+      else if(l.kind==='neon')rank*=.78+day*.42
+      if(rank*.824>score[count-1])continue
+      for(let j=0;j<count;j++)if(same(l,slots[j].lamp)){rank*=.824;break}
+      let i=count
+      while(i>0&&rank<score[i-1])i--
+      if(i===count)continue
+      for(let j=count-1;j>i;j--){score[j]=score[j-1];chosen[j]=chosen[j-1]}
+      chosen[i]=l;score[i]=rank
+    }
+  }
+  write(u,lights,g,origin){
+    const {slots,chosen}=this,day=u.day.value,p=g.p,dt=g.time-this.time
+    const jump=this.time===undefined||dt<0||dt>.46||Math.abs(this.day-day)>.36||
+      (p[0]-this.x)**2+(p[1]-this.z)**2>24**2
+    this.time=g.time;this.day=day;this.x=p[0];this.z=p[1]
+    if(jump)for(const s of slots){s.lamp=null;s.alpha=0}
+    this.select(lights,p,g.flight?.y??g.y,day)
+    for(const s of slots){
+      if(!s.lamp)continue
+      let j=0
+      while(j<count&&!same(s.lamp,chosen[j]))j++
+      if(j<count){
+        s.lamp=chosen[j];chosen[j]=null
+        s.alpha=Math.min(1,s.alpha+dt*6.5)
+      }else{
+        s.alpha=Math.max(0,s.alpha-dt*8)
+        if(!s.alpha)s.lamp=null
+      }
+    }
+    const [x,z]=origin
+    let next=0
+    for(let i=0;i<count;i++){
+      const s=slots[i],v=u.pools.value[i],tint=u.paintLight.value[i]
+      if(!s.lamp){
+        while(next<count&&!chosen[next])next++
+        if(next===count){v.w=0;tint.w=0;continue}
+        s.lamp=chosen[next++]
+        s.alpha=jump?1:Math.min(.23,dt*6.5)
+      }
+      const l=s.lamp,c=l.ink,b=l.bounds
+      const energy=s.alpha*s.alpha*(3-2*s.alpha)
+      v.set(l.p[0]-x,l.y,l.p[1]-z,power(l,day,g.time)*energy)
+      if(b){
+        // Negative w reserves a volume inside this storey. Positive w
+        // is still the reflected colour strength of an outdoor sign.
+        u.lampBounds.value[i].set(b[0]-x,b[1]-z,b[2]-x,b[3]-z)
+        if(l.cold)tint.set(.836,1.015,1.122,l.floor-l.y)
+        else tint.set(1.37,.891,.443,l.floor-l.y)
+      }else if(c)tint.set((c>>16)/160,((c>>8)&255)/160,(c&255)/160,(2.35-day*1.98)*energy)
+      else tint.set(1.4,.812,.394,0)
+    }
+  }
+}

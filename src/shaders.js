@@ -23,7 +23,7 @@ uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
 uniform vec2 shift;
 uniform int loadedSectors;
 uniform float detailFade;
-uniform vec4 pools[6],paintLight[6];
+uniform vec4 pools[6],paintLight[6],lampBounds[6];
 uniform vec4 soles[12];
 uniform vec4 tyres[8],wakes[9];
 uniform vec4 beams,blastLight,rearLamps;
@@ -1979,7 +1979,7 @@ void main(){
  float diffuse=sat(dot(n,sun));
  float hemi=sat(n.y*.46+.55);
  vec3 shade=mix(vec3(.424,.366,.411),vec3(.69,.803,.92),hemi);
- vec3 light=mix(vec3(.138,.238,.362)*(.72+.44*hemi),shade,day);
+ vec3 light=mix(vec3(.181,.258,.366)*(.761+.421*hemi),shade,day);
  light+=vec3(.083,.126,.191)*moonlight*(.38+.62*sat(dot(n,moon)));
  light+=vec3(.318,.492,.642)*flash*(.28+.72*hemi);
  // Broad shapes of warm key light over a blue fill, with a narrower
@@ -1988,10 +1988,13 @@ void main(){
  vec3 incident=tintSun*keyLight*shadow*.967*directSun;
  if(roomLamp.w>.5&&abs(vp.y-roomLamp.y+.925)<1.55){
    vec2 inside=min(vp.xz-roomExtent.xy,roomExtent.zw-vp.xz);
-   float room=smoothstep(-.35,.13,min(inside.x,inside.y));
-   light*=1.-room*.255;
-   light+=room*vec3(.054,.048,.039)*(.39+.61*day);
+   float height=vp.y-roomLamp.y+2.33;
+   float room=smoothstep(-.067,.052,min(min(inside.x,inside.y),min(height,2.915-height)));
+   light*=1.-room*.239;
    vec3 bulb=roomLamp.w>1.5?vec3(.866,.935,1.):vec3(1.,.792,.527);
+   // Low reflected fill from the ceiling reaches the side of a tall
+   // cabinet even when its direct cone lies in the next aisle.
+   light+=room*(vec3(.063,.054,.044)+bulb*(1.-day)*(.118+.041*hemi));
    incident+=bulb*bulbLight(n)*(1.08-day*.216)*room;
    #ifndef TERRAIN
      if(matID==42||matID==43||matID==41||matID==44||matID==21||matID==101||(matID>=92&&matID<=96)){
@@ -2006,7 +2009,16 @@ void main(){
  #ifdef SURVIVOR
    // Keep warm rims while preserving the albedo of skin in direct light.
    incident*=mix(vec3(.748,.802,.876),vec3(.493,.627,.73),smoothstep(1.42,1.58,weave.y));
-   light+=vec3(.069,.081,.092)*(.52+.48*moonlight)*(1.-diffuse*directSun);
+   light+=vec3(.088,.088,.089)*(.703+.297*moonlight)*(1.-diffuse*directSun);
+ #endif
+ #ifdef INFECTED
+   // Cool skylight can turn a shaded face blue. Let warm pavement and
+   // walls bounce some of the daylight back under brows and collars.
+   float lowerSky=1.-.64*hemi;
+   float bounce=day*lowerSky*(1.-.74*shadow*diffuse);
+   light+=vec3(.177,.111,.055)*bounce;
+   light+=vec3(.048,.043,.036)*(.51+.49*hemi)*(1.-day);
+   incident*=vec3(.839,.857,.916);
  #endif
  if(foliage)incident+=tintSun*shadow*pow(sat(dot(ray,sun)),3.)*directSun*.581;
  vec3 col=albedo*(light+incident)*ao;
@@ -2027,6 +2039,11 @@ void main(){
  // The bright silhouette that reads well at a distance can wash out
  // knuckles and cuffs when the hands fill the foreground.
  grazing*=mix(.135,1.,smoothstep(.48,1.51,d));
+ #endif
+ #ifdef INFECTED
+   // Keep the distant silhouette while allowing close hair, sleeves
+   // and fingers to hold the colour of their own material.
+   grazing*=mix(.116,.73,smoothstep(1.07,14.,d))*(.494+.506*shadow);
  #endif
  vec3 edgeLight=mix(vec3(.056,.194,.227),tintSun*.51,day*sat(dot(n,sun)+.42));
  col+=grazing*edgeLight;
@@ -2088,6 +2105,22 @@ void main(){
      vec3 v=pools[j].xyz-vp;
      float fall=sat(1.-dot(v,v)*.0094);
      if(fall>0.&&pools[j].w>.0){
+       if(paintLight[j].w<0.){
+         #ifdef TERRAIN
+           continue;
+         #else
+           // Keep the secondary bulbs within the ceiling and floor of
+           // their own storey, even where two apartments share a wall.
+           vec4 box=lampBounds[j];
+           vec2 gap=min(vp.xz-box.xy,box.zw-vp.xz);
+           float above=-v.y-paintLight[j].w;
+           float volume=min(min(gap.x,gap.y),min(above,2.89-above));
+           fall*=smoothstep(-.045,.082,volume);
+           if(paintLight[j].w> -1.35){
+             fall*=sat(1.-dot(v,v)*.74)*smoothstep(-.049,.03,v.y);
+           }
+         #endif
+       }
        vec3 dir=v*inversesqrt(max(.00001,dot(v,v)));
        vec3 bulb=paintLight[j].xyz;
        col+=albedo*bulb*(fall*fall*pools[j].w)*(.35+.65*sat(dot(n,dir)));

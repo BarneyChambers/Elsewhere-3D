@@ -147,6 +147,12 @@ export function displayCase(m,f,y,style,visited){
   box(0,0,1.216,w,.052,d,trim)
   box(0,0,1.267,w-.012,.021,d-.009,0x806048)
   tag(0,front+.001,1.232,w-.091,.009,brass,T.brass)
+  // A recessed bulb behind each price rail gives the goods a soft edge
+  // while leaving the vendor and the room on their usual lighting.
+  for(const b of [.86,1.215]){
+    box(0,front-.074,b-.021,w*.728,.021,.043,steel,T.metal)
+    box(0,front-.082,b-.029,w*.706,.012,.023,0xffda9b,T.light)
+  }
 
   // The ticket strip and trays stay behind when a container is empty.
   const food=['coffee','restaurant','bakery','butcher','grocery'].includes(scene)

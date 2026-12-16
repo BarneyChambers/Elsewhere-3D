@@ -50,7 +50,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Change | Follow the code | Check it |
 | --- | --- | --- |
 | Load a playable sector | [Atlas · world](https://github.com/BarneyChambers/Elsewhere/blob/main/src/world.js) → [worker](src/worker.js) → [street-lots](src/street-lots.js) → [tiles](src/tiles.js) → [sector-packet](src/sector-packet.js) → [game](src/game.js) → [space](src/space.js) | [world](tests/world.test.mjs) · [sector-packet](tests/sector-packet.test.mjs) · [space-grid](tests/space-grid.test.mjs) |
-| Draw the scene | [tiles](src/tiles.js) → [mesh](src/mesh.js) → [renderer](src/renderer.js) → [shaders](src/shaders.js) → [sector-culling](src/sector-culling.js) | [mesh](tests/mesh.test.mjs) · [render](tests/render.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) |
+| Draw the scene | [tiles](src/tiles.js) → [mesh](src/mesh.js) → [renderer](src/renderer.js) → [shaders](src/shaders.js) → [local-lights](src/local-lights.js) → [sector-culling](src/sector-culling.js) | [mesh](tests/mesh.test.mjs) · [render](tests/render.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) |
 | Run the title screen | [shell.html](src/shell.html) → [files](src/files.js) → [main](src/main.js) → [game-pointer](src/game-pointer.js) → [panels](src/panels.js) | [game-pointer](tests/game-pointer.test.mjs) · [gameplay](tests/gameplay.test.mjs) |
 | Start from a Postcard | [field-guide](tools/field-guide.mjs) → [postcards](src/postcards.js) → [main](src/main.js) → [game](src/game.js) → [spawn](src/spawn.js) | [field-guide](tests/field-guide.test.mjs) · [postcards](tests/postcards.test.mjs) |
 | Build the offline wiki | [Wiki.md](docs/Wiki.md) → [wiki builder](tools/wiki.mjs) → [index.html](tools/wiki/index.html) → [wiki.css](tools/wiki/wiki.css) → [wiki viewer](tools/wiki/wiki.js) | [wiki](tests/wiki.test.mjs) |
@@ -130,7 +130,7 @@ Request sectors in travel order. Generate the visible streets, pack collision sh
 
 Build mesh batches, prepare texture and label atlases, shade the scene and cull sectors. Follow the distant view and the frame timing probes when investigating stutter.
 
-- **Source** [renderer](src/renderer.js) · [mesh](src/mesh.js) · [textures](src/textures.js) · [textures-worker](src/textures-worker.js) · [shaders](src/shaders.js) · [label-atlas](src/label-atlas.js) · [sector-culling](src/sector-culling.js) · [panorama](src/panorama.js)
+- **Source** [renderer](src/renderer.js) · [local-lights](src/local-lights.js) · [mesh](src/mesh.js) · [textures](src/textures.js) · [textures-worker](src/textures-worker.js) · [shaders](src/shaders.js) · [label-atlas](src/label-atlas.js) · [sector-culling](src/sector-culling.js) · [panorama](src/panorama.js)
 - **Source** [aerial](src/aerial.js) · [frame-times](src/frame-times.js) · [instance-upload](src/instance-upload.js) · [performance-trace](src/performance-trace.js) · [benchmark-camera](src/benchmark-camera.js)
 - **Tests** [render](tests/render.test.mjs) · [mesh](tests/mesh.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) · [panorama](tests/panorama.test.mjs) · [aerial](tests/aerial.test.mjs) · [frame-times](tests/frame-times.test.mjs) · [performance-trace](tests/performance-trace.test.mjs) · [benchmark-camera](tests/benchmark-camera.test.mjs)
 - **Docs** [Performance.md](docs/Performance.md)
