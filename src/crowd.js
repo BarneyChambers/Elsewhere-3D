@@ -114,9 +114,57 @@ function stance({mesh,hips,legs},style,model,clip,f){
     foot.quaternion.copy(knee.getWorldQuaternion(new Q()).invert().multiply(rotation))
   }
 }
+// Redirect the bind-space face axis through both cervical pivots. A turn
+// about the skull alone pinches the jaw into collars on a stooped rig.
+function followGaze({head,neck,inverse},aim){
+  const frame=head.matrixWorld.clone().multiply(inverse)
+  const forward=new V(0,0,1).transformDirection(frame)
+  const turn=new Q().setFromUnitVectors(forward,aim.normalize())
+  const neckTurn=new Q().slerp(turn,.59)
+  turnBone(neck,neckTurn)
+  turnBone(head,turn.multiply(neckTurn.invert()))
+}
+function restingGaze(body,model,slot,f){
+  // A recognisable silhouette even under a low brim. The gaze wanders
+  // between breaths, then leads the shoulders when a sound is noticed.
+  const {hips,head}=body
+  const side=model%2?-1:1
+  const beat=TAU*f
+  let x=side*.077,y=-.213,tilt=side*.069
+  if(slot===0){
+    // Lag one wrist behind the glance. Four different reach envelopes
+    // keep idle groups from settling into one repeated profile.
+    const scan=Math.sin(beat+model*1.427)
+    const lag=Math.sin(beat+model*1.427-.62)
+    const weight=smooth((lag+.67)/1.61)
+    body.back.rotateY(side*(.057+.114*weight))
+    hips.updateWorldMatrix(true,true)
+    const {upper,elbow,hand}=body.arms[model%2?0:1]
+    const height=[.984,1.171,1.238,.931][model]
+    const depth=[.37,.472,.282,.518][model]
+    if(weight>0){
+      const goal=hand.getWorldPosition(new V()).lerp(new V(-side*(.343+.039*lag),height,depth),weight*.74)
+      reach(upper,elbow,hand,goal,new V(-side*.413,-.351,-.189),weight*.79)
+    }
+    x+=.214*scan*(.86+.22*Math.cos(beat*2))
+    y+=.061*Math.sin(beat+.45)+.057*Math.cos(beat*2+model)
+    tilt+=.096*Math.sin(beat-.42+model)
+  }else if(slot===shove){
+    x+=side*.094*Math.sin(beat)
+    y+=.104*Math.cos(beat)
+  }else if(slot>=alertTurn){
+    const blocked=slot>=shuffle
+    const look=smooth(f/.279)*smooth((1-f)/.62)
+    x+=(slot%2?1:-1)*(blocked?.32:1.01)*look
+    y+=(blocked?-.206:.194)*look
+  }
+  hips.updateWorldMatrix(true,true)
+  followGaze(body,new V(x,y,1))
+  head.rotateZ(tilt)
+}
 function chasePose(rig,style,model,clip,f){
   stance(rig,style,model,clip,f)
-  const {head,back,arms,inverse}=rig
+  const {head,back,arms}=rig
   const beat=TAU*f,lean=Math.sin(beat*2+.4)
   const side=model%2===1?-1:1
   const fast=clip===3
@@ -127,11 +175,8 @@ function chasePose(rig,style,model,clip,f){
   back.updateWorldMatrix(true,true)
   // Preserve the animation's neck roll. Redirect the face in character
   // space so the eyes track the run direction even on a hunched torso.
-  const frame=head.matrixWorld.clone().multiply(inverse)
-  const forward=new V(0,0,1).transformDirection(frame)
-  const tilt=clip===1?-.28:style===1?-.177:style===0?-.06:.025
-  const aim=new V(.079*Math.sin(beat+model),tilt+.09*lean,1).normalize()
-  turnBone(head,new Q().setFromUnitVectors(forward,aim))
+  const tilt=clip===1?-.152:style===1?-.131:style===0?-.06:.025
+  followGaze(rig,new V(.083*Math.sin(beat+model),tilt+.083*lean,1))
   head.rotateZ(side*([.117,-.175,.021][style]+.053*Math.sin(beat)))
   for(let i=0;i<arms.length;i++){
     const {upper,hand}=arms[i],sign=i?-1:1
@@ -147,7 +192,7 @@ const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 // Pose the warning, reach and follow-through on the same 36-frame palette as
 // locomotion. No per-frame IK or extra texture rows for the 250 agents.
 function swipePose(rig,model,f,lead,low=false){
-  const {lower,back,head,arms,inverse}=rig
+  const {lower,back,arms}=rig
   const wind=smooth((f-.04)/.259)*(1-smooth((f-.317)/.223))
   const drive=smooth((f-.317)/.223)*(1-smooth((f-.564)/.238))
   const active=smooth((f-.04)/.251)*(1-smooth((f-.638)/.326))
@@ -157,10 +202,7 @@ function swipePose(rig,model,f,lead,low=false){
   back.rotateY(side*((low?.445:.539)*drive-.293*wind))
   if(low)back.rotateZ(-side*.212*active)
   lower.updateWorldMatrix(true,true)
-  const frame=head.matrixWorld.clone().multiply(inverse)
-  const forward=new V(0,0,1).transformDirection(frame)
-  const look=forward.clone().lerp(new V(0,-.087,1),active).normalize()
-  turnBone(head,new Q().setFromUnitVectors(forward,look))
+  followGaze(rig,new V(side*(.077-.16*wind)*(1-active),-.213+.126*active,1))
   for(const [i,{upper,elbow,hand}] of arms.entries()){
     const s=i?-1:1,leading=s!==side
     const pose=leading?new V(s*(.537-.494*drive),(low?1.298:1.529)-.39*drive,.113+.81*drive):
@@ -196,9 +238,9 @@ function searchPose(body,clip,f){
   lower.rotateX((blocked?-.102:.118)*load+.119*follow)
   back.rotateZ(side*load*(blocked?.126:-.074))
   back.rotateY(side*load*(blocked?-.22:.165))
-  head.rotateY(side*(blocked?.179:.543)*look)
+  head.rotateY(side*(blocked?.083:.156)*look)
   head.rotateZ(side*look*(blocked?.17:-.099))
-  head.rotateX(.159*look-.21*follow)
+  head.rotateX(-.057*look-.093*follow)
   hips.updateMatrixWorld(true)
   for(const {side:s,thigh,knee,foot,goal,rotation} of legs){
     reach(thigh,knee,foot,goal,new V(s*.074,0,.39))
@@ -268,10 +310,10 @@ export function bake(rig,model,data){
   const hips=root.getObjectByName('Hips'),rest=new V()
   const legs=['Left','Right'].map((s,i)=>({side:i?-1:1,sole:supports(mesh,i?-1:1),thigh:root.getObjectByName(s+'UpLeg'),
     knee:root.getObjectByName(s+'Leg'),foot:root.getObjectByName(s+'Foot'),goal:new V(),rotation:new Q()}))
-  const body={head,hips,legs,mesh,back:spine,lower:root.getObjectByName('Spine02'),inverse:sk.boneInverses[sk.bones.indexOf(head)],
+  const body={head,neck:head.parent,hips,legs,mesh,back:spine,lower:root.getObjectByName('Spine02'),inverse:sk.boneInverses[sk.bones.indexOf(head)],
     arms:['Left','Right'].map(side=>({upper:root.getObjectByName(side+'Arm'),
       elbow:root.getObjectByName(side+'ForeArm'),hand:root.getObjectByName(side+'Hand')}))}
-  const posed=[body.lower,spine,head,...body.arms.flatMap(a=>[a.upper,a.elbow])]
+  const posed=[body.lower,spine,body.neck,head,...body.arms.flatMap(a=>[a.upper,a.elbow])]
   const walking=[...posed,...legs.flatMap(l=>[l.thigh,l.knee,l.foot])]
   const grab=animations.find(a=>a.name===clips[1]).clone()
   grab.tracks=grab.tracks.filter(t=>arm(t.name))
@@ -297,13 +339,14 @@ export function bake(rig,model,data){
       if(pursuing)reach.time=(f+style*.178)%1*grab.duration
       mixer.update(0)
       if(stride||cue)rest.copy(hips.position)
-      const saved=i>=1&&i<=5||i===shove||cue?(stride||cue?walking:posed).map(b=>[b,b.quaternion.clone()]):null
+      const saved=i<=5||i===shove||cue?(stride||cue?walking:posed).map(b=>[b,b.quaternion.clone()]):null
       if(i===4)swipePose(body,model,f)
       else if(i===5)recoilPose(body,model,f)
       else if(i===shove)pressPose(body,model,f)
       else if(swipe)swipePose(body,model,f,i===reachPair?-1:1,i>reachPair)
       else if(cue)searchPose(body,i,f)
-      else if(saved)chasePose(body,style,model,i,f)
+      else if(stride)chasePose(body,style,model,i,f)
+      if(i===0||i===shove||cue&&!swipe)restingGaze(body,model,i,f)
       root.updateMatrixWorld(true);sk.update()
       data.set(sk.boneMatrices,(model*rows+slotStart(slot)+j)*offsets)
       if(stride||cue)hips.position.copy(rest)
@@ -466,7 +509,7 @@ export class Crowd{
       track.lod=lod
       const cue=chooseCue(z,track,g.time)
       let clip=track.gait,f=z.phase/TAU
-      if(clip===0)f+=g.time*.26
+      if(clip===0)f+=g.time*track.idleRate
       if(cue&&cue<reachPair){clip=cue;f=clamp((g.time-track.started)/track.length)}
       if(z.press){clip=shove;f=z.press.phase}
       if(z.attack>0){clip=cue>=reachPair?cue:4;f=1-z.attack}

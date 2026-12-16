@@ -18,7 +18,7 @@ export const alertTurn=15,shuffle=17,reachPair=19,lastCue=reachPair+1
 export const contact=.54
 export function motionTrack(z){
   const seed=hash(z.id)
-  return {style:seed%3,seed:(seed>>>8)/16777216,clip:0,gait:0,
+  return {style:seed%3,idleRate:.211+.102*((seed>>>11)&255)/255,seed:(seed>>>8)/16777216,clip:0,gait:0,
     from:0,fromFraction:0,since:-1,seen:!!z.see,detailUntil:-1,
     turn:(seed>>>4)&1,step:(seed>>>5)&1,reach:(seed>>>6)&1,attacking:false,
     cue:0,started:0,length:0,turnAt:0,stepAt:0}
@@ -61,7 +61,7 @@ export function transitionPose(track,z,time,lod){
   const left=lod<2&&track.since>=0?clamp(1-(time-track.since)/track.duration):0
   track.blend=left*left*(3-2*left)
   if(!left||track.source<0)return
-  const phase=(z.phase/TAU+(track.source===0?time*.26:0))%1
+  const phase=(z.phase/TAU+(track.source===0?time*track.idleRate:0))%1
   const source=Math.fround(track.sourceStart+phase*36)
   track.from=Math.floor(source)
   track.fromFraction=source-track.from

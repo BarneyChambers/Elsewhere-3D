@@ -96,6 +96,10 @@ test('all infected palette rows warn before contact and recoil from impact',asyn
       return new V().setFromMatrixPosition(m.multiply(sk.boneInverses[k].clone().invert()))
     }
     const hand=i%2?'LeftHand':'RightHand'
+    const idle=Array.from({length:37},(_,k)=>joint(0,k,hand))
+    assert(idle[0].distanceTo(idle[36])<1e-4)
+    assert(idle.every((p,k)=>Math.abs(p.x)>.22&&(!k||p.distanceTo(idle[k-1])<.102)))
+    assert(Math.max(...idle.map(p=>p.z))-Math.min(...idle.map(p=>p.z))>.192,name+' should visibly feel ahead while resting')
     const warning=joint(4,11,hand),reach=joint(4,19,hand)
     assert.ok(warning.y-reach.y>.24&&reach.z-warning.z>.33,name)
     assert.ok(joint(5,11,'Head').z<joint(5,19,'Head').z-.049,name)

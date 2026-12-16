@@ -601,6 +601,23 @@ test('three pursuit styles use directed gaze and seamless foot cycles on every c
     assert(atlas.every(Number.isFinite))
     assert(animations.some(a=>a.name==='ClimbUp_1m'))
     const stride=joints.length*16
+    // The face must still be visible under a brim during an idle, a
+    // window press or a search. Keep lateral glances and a natural dip.
+    const facingAt=(slot,key,bone=head)=>new Vector3(0,0,1).transformDirection(new Matrix4()
+      .fromArray(atlas,(i*rows+slotStart(slot)+key)*stride+bone*16))
+    const neck=joints.indexOf(joints[head].parent)
+    for(const [slot,end] of [[0,36],[13,7],[15,18],[16,18],[17,18],[18,18],[19,18],[20,18]]){
+      const xs=[]
+      for(let j=0;j<=end;j++){
+        const aim=facingAt(slot,j)
+        assert(aim.y>-.45&&aim.z>.57,name+' buried face in pose '+slot+' key '+j)
+        assert(aim.angleTo(facingAt(slot,j,neck))<.82,name+' bent at the skull instead of the neck')
+        if(j)assert(aim.angleTo(facingAt(slot,j-1))<(slot===13?.42:.32),name+' snapped between samples')
+        xs.push(aim.x)
+      }
+      if(slot===0||slot===13)assert(facingAt(slot,0).distanceTo(facingAt(slot,end))<.0001)
+      if(slot===0||slot===15||slot===16)assert(Math.max(...xs)-Math.min(...xs)>(slot?.48:.18))
+    }
     const takeoff=(i*rows+slotStart(14))*stride
     const brace=takeoff-8*stride
     for(const side of ['LeftHand','RightHand']){
