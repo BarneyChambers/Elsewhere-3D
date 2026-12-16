@@ -1,4 +1,10 @@
 import {fieldLog} from './field-log.js'
+import {shelterPanel} from './shelter-care.js'
+import {herdPanel} from './husbandry.js'
+import {garmentPanel} from './garment-care.js'
+import {tradePanel} from './trade-school.js'
+import {trailPanel} from './trail-library.js'
+import {expeditionPanel} from './expedition.js'
 import {rulesPanel} from './world-rules.js'
 import {galleryHTML,postcards} from './postcards.js'
 import {wildlifePanel} from './wildlife-panel.js'
@@ -80,7 +86,13 @@ export function settingsContent(s){
 }
 function journal(app,g){
   const obj=g.objective(),group=app.group||'Condition'
-  const tabs=groupTabs(group,['Condition','Skills','Field',...(g.partner?['Crew']:[]),'Finds','Shops','Cars','Tapes','Wildlife','Album','Log','Statistics'])
+  const tabs=groupTabs(group,['Condition','Skills','Field',...(g.mode==='survival'?['Shelter']:[]),
+    ...(g.mode!=='horde'?['Herd','Trades','Team','Add-ons']:[]),...(g.partner?['Crew']:[]),'Finds','Shops','Cars','Tapes','Wildlife','Album','Log','Statistics'])
+  if(group==='Trades')return tabs+tradePanel(g)
+  if(group==='Add-ons')return tabs+trailPanel(g)
+  if(group==='Shelter')return tabs+shelterPanel(g)
+  if(group==='Herd')return tabs+herdPanel(g)
+  if(group==='Team')return tabs+expeditionPanel(g)
   if(group==='Field')return tabs+fieldLog(g,app.editMark)
   if(group==='Finds')return tabs+findsPanel(g,app.data)
   if(group==='Shops')return tabs+directoryPanel(app,g)
@@ -92,14 +104,14 @@ function journal(app,g){
   if(group==='Condition'){
     const stats=['health','stamina','food','water','energy','warmth','mood','bleed','infection','illness','pain']
     html='<div class="statGrid">'+stats.map(k=>`<div><div class="split"><span>${k==='bleed'?'Bleeding':k[0].toUpperCase()+k.slice(1)}</span><small>${Math.round(g[k])}</small></div><span class="track"><i style="width:${k==='bleed'?g[k]*25:g[k]}%"></i></span></div>`).join('')+'</div>'
-    html+=conditionPanel(g)
+    html+=conditionPanel(g)+garmentPanel(g)
   }else if(group==='Skills')html='<div class="statGrid">'+Object.keys(skills).map(k=>{
     const level=g.skill(k),base=8*level*level,pct=level===10?100:100*((g.skills[k]||0)-base)/(8*(level+1)**2-base)
     return `<div><div class="split"><span>${skills[k]}</span><small>Level ${level}</small></div><span class="track"><i style="width:${pct}%"></i></span></div>`
   }).join('')+'</div>'+practicePanel(g,app.selected)
   else if(group==='Crew'&&g.partner)html=crewTab(g)
   else if(group==='Log')html='<div class="list">'+[...g.records].reverse().map(e=>`<p><small class="orange">Day ${e.day} / ${esc(e.time)}</small> &nbsp; ${esc(e.text)}</p>`).join('')+'</div>'
-  else html=Object.entries({Infected:g.stats.kills,Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,'Exchanges':g.stats.traded||0,'Different recipes made':Object.keys(g.prepared||{}).length,'Parcels found':g.finds.filter(n=>n.found).length,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+esc(b)+'</span>')).join('')
+  else html=Object.entries({Infected:g.stats.kills,Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,'Exchanges':g.stats.traded||0,'Different products made':Object.keys(g.prepared||{}).length,'Parcels found':g.finds.filter(n=>n.found).length,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+esc(b)+'</span>')).join('')
   const remote=remoteSignal(g)
   const note=remote?(remote.p?'Your current signal is '+readableDistance(dist(g.p,remote.p))+' away. ':'')+
     (remote.retune?'A local signal replaces the old destination. You keep your pack. Searched supplies and mast spares stay behind.':'The relay is already online. Open the atlas to return to it.'):relayNote(g)||obj.hint
@@ -262,7 +274,9 @@ export function panel(app){
         saved?'Open a separate copy of this survivor or explore the map with a new character. Existing saves stay intact.':
         'This file contains a world without a survivor. Start a new Exploration run at the saved location.'
       body=(saved?'<h3>'+esc(saved.town)+' · Day '+(1+Math.floor(saved.clock/1440))+'</h3>':'')+
-        '<p>'+esc(note)+'</p>'+actions(button('close','Cancel','back'),locked?'':button('worldOnly','Explore world only','globe',saved?'':'primary'),
+        '<p>'+esc(note)+'</p>'+
+        (app.data.omittedTrail?'<p>The trail pack and its progress stay in the original save. The new copy opens without them.</p>':'')+
+        actions(button('close','Cancel','back'),locked?'':button('worldOnly','Explore world only','globe',saved?'':'primary'),
           saved?button('copyRun','Open as a copy','play','primary'):'')
       break
     }

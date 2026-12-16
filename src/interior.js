@@ -11,6 +11,7 @@ import {household} from './outbreak.js'
 import {dressFurniture,placeFind} from './interior-props.js'
 import {shelves} from './interior-stock.js'
 import {Batch,T} from './mesh.js'
+import {weatherFacade} from './facade-age.js'
 import {onStair,stairMesh,reserved} from './stairs.js'
 import {furniture} from './furnishings.js'
 import {add,sub,normal,dot,unit,dist,centroid,rect,area,inShape,basis,scale,at,random,hash,clamp,TAU} from './geo.js'
@@ -331,8 +332,9 @@ export function upperRoom(base,level){
 
   return room
 }
-export function roomBatch(room,empty=false,brokenPanes){
+export function roomBatch(room,empty=false,brokenPanes,wear=0){
   const m=new Batch(room.center),r=random(room.salt)
+  if(wear)weatherFacade(m,room,wear)
   if(room.stairs)stairMesh(m,room)
   const style=interiorStyle(room)
   lining(m,room,r,style,brokenPanes)

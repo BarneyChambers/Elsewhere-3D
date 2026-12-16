@@ -100,6 +100,12 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Living off the land | [Atlas · field survey](https://github.com/BarneyChambers/Elsewhere/blob/main/app/field-survey.js) → [sectors](src/tiles.js) → [fieldwork](src/fieldwork.js) → [garden props](src/garden-props.js) | [Atlas · field survey](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/field-survey.test.js) · [fieldwork](tests/fieldwork.test.mjs) |
 | Survival settings and household supplies | [settings](src/world-rules.js) → [household](src/household.js) → [survival](src/survival.js) → [field log](src/field-log.js) | [household](tests/household.test.mjs) · [field log](tests/field-log.test.mjs) |
 | Survivor skills and recovery | [wellbeing](src/wellbeing.js) → [journal](src/wellbeing-panel.js) → [survivor saves](src/survivor-save.js) | [wellbeing](tests/wellbeing.test.mjs) |
+| Maintain homes and camp shelters | [shelter watch](src/shelter-care.js) → [ageing](src/facade-age.js) → [room geometry](src/interior.js) → [renderer](src/renderer.js) | [shelter care](tests/shelter-care.test.mjs) |
+| Raise pasture families | [livestock](src/livestock.js) → [husbandry](src/husbandry.js) → [wildlife](src/wildlife.js) | [families](tests/husbandry.test.mjs) |
+| Care for outdoor clothing | [garments](src/garment-care.js) → [exposure](src/climate.js) → [movement](src/pace.js) | [clothing care](tests/garment-care.test.mjs) |
+| Learn and use local trades | [Atlas · field survey](https://github.com/BarneyChambers/Elsewhere/blob/main/app/field-survey.js) → [trade lessons](src/trade-school.js) → [supplies](src/trade-goods.js) → [recipes](src/recipe-panel.js) → [window repair](src/window-repair.js) → [glazing](src/glazing.js) | [trades](tests/trade-school.test.mjs) |
+| Exchange trails and craft add-ons | [Atlas · trail format](https://github.com/BarneyChambers/Elsewhere/blob/main/app/trail-pack.js) → [pack library](src/trail-library.js) → [supplies](src/items.js) → [journal](src/panels.js) | [Atlas · trail editor](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/trail-pack.test.js) · [packs](tests/trail-library.test.mjs) |
+| Travel with a second player | [expedition link](src/expedition-link.js) → [teams](src/expedition.js) → [game loop](src/main.js) → [renderer](src/renderer.js) | [expeditions](tests/expedition.test.mjs) |
 | Verify both releases | [Atlas · pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/pair.mjs) → [check-atlas](tools/check-atlas.mjs) → [pin](tools/pin.mjs) → [build](tools/build.mjs) → [Atlas · publish-pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/publish-pair.mjs) | [Atlas · pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/pair.test.js) · [world](tests/world.test.mjs) |
 
 ## Build and verify
@@ -286,6 +292,10 @@ Update needs, injuries, vitals, wounds and medical effects. Preserve the state o
 - **Source** [survival](src/survival.js) · [injury](src/injury.js) · [injured-motion](src/injured-motion.js) · [wound-view](src/wound-view.js) · [vitals](src/vitals.js) · [vitals.css](src/vitals.css) · [provisions](src/provisions.js)
 - **Source** [wellbeing](src/wellbeing.js) · [journal controls](src/wellbeing-panel.js) · [household](src/household.js) · [fieldwork](src/fieldwork.js) · [unfinished work](src/unfinished.js)
 - **Tests** [wellbeing](tests/wellbeing.test.mjs) · [household](tests/household.test.mjs) · [fieldwork](tests/fieldwork.test.mjs) · [unfinished work](tests/unfinished.test.mjs)
+- **Source** [shelter care](src/shelter-care.js) · [ageing](src/facade-age.js) · [pasture families](src/husbandry.js) · [outdoor clothing](src/garment-care.js)
+- **Tests** [shelter care](tests/shelter-care.test.mjs) · [pasture families](tests/husbandry.test.mjs) · [outdoor clothing](tests/garment-care.test.mjs)
+- **Source** [direct connection](src/expedition-link.js) · [team controls](src/expedition.js)
+- **Tests** [teams and peer messages](tests/expedition.test.mjs)
 - **Tests** [injury](tests/injury.test.mjs) · [vitals](tests/vitals.test.mjs) · [time-skips](tests/time-skips.test.mjs)
 
 ### Crowds and encounters
@@ -314,6 +324,8 @@ Define goods and quantities, compute carried mass and stack limits, manage nearb
 - **Source** [recipe-panel](src/recipe-panel.js) · [workshop](src/workshop.js) · [finds](src/finds.js) · [action-bar](src/action-bar.js)
 - **Source** [batch plans and workbenches](src/craft-plan.js)
 - **Tests** [batch plans](tests/craft-plan.test.mjs)
+- **Source** [trade recipes](src/trade-goods.js) · [gathering and lessons](src/trade-school.js) · [trail library](src/trail-library.js)
+- **Tests** [trade school](tests/trade-school.test.mjs) · [custom packs](tests/trail-library.test.mjs)
 - **Tests** [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs) · [action-bar](tests/action-bar.test.mjs)
 
 ### Shops and deliveries

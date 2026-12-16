@@ -2,7 +2,7 @@ import {Batch,T} from './mesh.js'
 
 // Centres are the point gripped by the palm. The rim height is shared
 // with the hand-to-mouth animation so tall bottles and mugs both line up.
-const drinks=['water','dirty','tea','soda','soup','juice','milk','lemonade','brew','latte']
+const drinks=['water','waterjar','dirty','tea','soda','soup','juice','milk','lemonade','brew','latte']
 const mugs={tea:0x508378,soup:0x8e4a2a,brew:0x52667a,latte:0xac3723}
 export const sip=id=>drinks.includes(id)
 export const gripOffset=id=>mugs[id]? .071:id==='soda'?.069:sip(id)?.129:.058
@@ -29,6 +29,12 @@ export function rationBatch(id){
       m.beam([0,.054,0],[.013,.076,.003],.004,wood,T.wood,5)
       m.tri([.008,.063,.005],[.037,.082,.01],[.03,.064,-.017],leaf,T.cloth)
     }
+  }else if(id==='waterjar'){
+    tube(-.108,.034,.043,0xba744b,T.slab,.065)
+    tube(-.074,.11,.065,0x518882,T.slab,.059)
+    tube(.036,.048,.059,0xba744b,T.slab,.03)
+    tube(.084,.042,.03,cream,T.slab)
+    tube(.12,.009,.035,0x518882,T.slab)
   }else if(mugs[id]){
     tube(-.055,.119,.038,mugs[id],T.slab,.052)
     tube(-.033,.017,.042,cream,T.slab,.044)

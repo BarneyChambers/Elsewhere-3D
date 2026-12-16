@@ -31,6 +31,29 @@ for(const [name,items] of Object.entries(sheets)){
   }
 }
 export const stamp=(id,fallback='pack')=>illustrations.get(id)||icon(fallback)
+// Compact linework for workshop goods stays legible at both sizes of the
+// pack. Encode a complete SVG for each background so gradients stay local.
+function workshopStamp(id,light,dark,shape,detail,accent=''){
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'+
+    '<linearGradient id="g" x2="55%" y2="90%"><stop stop-color="'+light+'"/><stop offset="1" stop-color="'+dark+'"/></linearGradient>'+
+    '<g stroke-linejoin="round" stroke-linecap="round"><path d="'+shape+'" stroke="#382a21" stroke-width="2.2" fill="url(#g)"/>'+
+    '<path d="'+detail+'" stroke="#35281f" stroke-width="1.7" opacity=".72" fill="none"/>'+
+    '<path d="'+accent+'" stroke="#fff1c2" opacity=".84" stroke-width="2.3" fill="none"/></g></svg>'
+  illustrations.set(id,'<i aria-hidden="true" class="painted" style="background-image:url(data:image/svg+xml,'+encodeURIComponent(svg)+');background-size:contain"></i>')
+}
+workshopStamp('clay','#feb07d','#884329','M5 40L10 25 27 14 49 17 58 32 52 46 22 52Z','M10 25L26 33 49 17M22 52L26 33 43 39 58 32M38 24l7 4','M14 24L28 17 42 19M12 31l9 5')
+workshopStamp('gravel','#e4ddcc','#68696d','M8 42L15 28 23 29 28 17 44 14 50 26 43 33 53 33 60 46 47 53 29 49 18 54Z','M23 29L32 39 26 49M32 39L43 33M17 31l1 11 11 4M29 18l9 9 12-1M47 52l-2-10 9-4','M28 24l4-4 9-2M12 41l4-7M40 38l9-2')
+workshopStamp('sand','#ffda82','#b78244','M4 43Q18 26 22 23Q31 12 39 21L60 44Q40 56 4 43Z','M27 23L18 36M25 44l4-6M41 30l6 10M38 42h1M15 40h1M33 28h1','M13 37l12-13 6-3M23 34l4-5')
+workshopStamp('rush','#d5cc69','#4f703c','M9 50Q35 29 38 5L39 26 56 7 43 28 59 20 21 58Z','M13 51l25-26M18 54l30-27M20 41l10 9M22 38l11 10','M26 36l7 6M36 29l13-14')
+workshopStamp('brick','#f5a574','#9f412d','M4 29L39 12 59 22 59 37 24 55 4 44Z','M4 29l20 11 35-18M24 40v14M17 27l10 5 19-9-10-5Z','M8 29l17 8 28-14')
+workshopStamp('pane','#d8fdff','#4e959b','M16 9L55 15 49 55 9 49Z','M12 45l34 6 6-34M46 51l3 4','M20 27l10-10M18 38l20-20M36 39l8-8')
+workshopStamp('braid','#f5cc76','#965c2a','M6 44Q3 36 14 35Q10 26 21 25Q19 18 31 18Q28 9 47 7L57 20Q54 30 44 28Q48 37 37 39Q40 47 26 47Q21 59 10 55Z','M12 35l14 12M21 25l16 14M31 18l13 10M7 44l7 9M14 39l21-18M29 34l21-18','M10 42l7 5M16 32l9 6M25 23l9 7M35 15l8 6')
+workshopStamp('linen','#f9e9bd','#ad9678','M7 24L41 12 57 25 54 35 58 42 22 55 6 42 11 35Z','M7 24l17 14 33-13M24 38l-2 16M10 35l12 11 32-11M22 18l16 14','M12 25l26-9M29 40l21-8')
+workshopStamp('batterycase','#e9d595','#476663','M9 22L14 15 22 16 25 10 34 12 32 16 43 18 45 13 52 15 51 20 56 23 51 53 6 47Z','M9 22l40 7 7-6M49 29l-5 23M15 18l34 6M12 30l29 5-2 10-28-5Z','M16 25l26 4M16 34l14 3')
+for(const [id,light,dark] of [['unfired','#d9bba7','#754930'],['crock','#fcb578','#96422e'],['waterjar','#9edcd7','#286161']]){
+  workshopStamp(id,light,dark,'M19 10Q32 5 45 10L43 20Q59 30 47 53Q31 61 17 53Q5 30 21 20Z',
+    'M19 10Q32 17 45 10M20 20Q33 25 43 20M15 32Q32 40 49 32M17 47Q32 54 47 47','M24 11h15M21 27l-3 6M19 39l1 5'+(id==='waterjar'?'M26 42q4-4 7 0t7 0':''))
+}
 for(const {id,art} of Object.values(rewards))illustrations.set(id,illustrations.get(art))
 // A paper band identifies the shelf-stable version of a familiar ration.
 for(const [id,art] of Object.entries({orchard:'pear',trailcakes:'crackers',driedfish:'cookedfish',relish:'marmalade'})){

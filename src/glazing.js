@@ -15,8 +15,14 @@ export function syncGlass(tile,g){
     if(!w||seen.has(w))continue
     seen.add(w)
     for(let i=0;i<w.levels.length;i++)for(const cut of w.levels[i]||[]){
-      if(cut.door||!g.brokenPanes[paneKey(w,cut,i)]||attr.getX(cut.slot)===T.broken)continue
-      for(let j=0;j<4;j++)attr.setX(cut.slot+j,T.broken)
+      if(cut.door)continue
+      const broken=!!g.brokenPanes[paneKey(w,cut,i)],current=attr.getX(cut.slot)
+      if(broken===(current===T.broken))continue
+      if(broken)(tile.glassFinish??=new Map()).set(cut.slot,current)
+      const finish=broken?T.broken:tile.glassFinish?.get(cut.slot)
+      if(finish===undefined)continue
+      if(!broken)tile.glassFinish.delete(cut.slot)
+      for(let j=0;j<4;j++)attr.setX(cut.slot+j,finish)
       attr.data.addUpdateRange(cut.slot*attr.data.stride,4*attr.data.stride)
       attr.needsUpdate=true
     }

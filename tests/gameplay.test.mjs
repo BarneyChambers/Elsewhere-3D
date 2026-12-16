@@ -78,6 +78,7 @@ test('crafting and equipment enforce capacity and consume exactly the recipe',()
     const g=world()
     g.bag={...r.cost}
     const copy={...g.bag}
+    if(r.lesson)g.tradeskills={known:[r.lesson],day:g.day,squares:[]}
     if(r.bench){
       assert.equal(g.craft(r.id),false)
       assert.deepEqual(g.bag,copy)

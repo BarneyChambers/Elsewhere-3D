@@ -1,4 +1,5 @@
 import {items} from './items.js'
+import {trades} from './trade-goods.js'
 import {roomFor} from './packing.js'
 import {withinReach,reachRadius} from './vicinity.js'
 
@@ -24,7 +25,8 @@ export function craftPlan(g,r,count=1,fire=g.atFire,bench){
   delta[r.id]=(delta[r.id]||0)+total
   const cold=r.fire&&!fire
   const needsBench=!!r.bench&&!(bench??atBench(g))
-  const reason=missing?'Missing '+missing+(missing===1?' ingredient':' ingredients'):
+  const lesson=r.lesson&&!g.tradeskills?.known.includes(r.lesson)
+  const reason=lesson?'Study '+trades[r.lesson][0]+' in J → Trades':missing?'Missing '+missing+(missing===1?' ingredient':' ingredients'):
     cold?'Find a fire, canteen or caravan':needsBench?'Stand beside a workbench':roomFor(g,delta)
   return {r,reason,cold,needsBench,missing,have,total,delta}
 }
@@ -37,6 +39,7 @@ export function maxBatch(g,r){
 }
 export function matchesRecipe(r,query){
   if(!query)return true
-  const names=[r.id,...Object.keys(r.cost)].map(k=>items[k].name).join(' ')+(r.bench?' workbench':'')
+  const names=[r.id,...Object.keys(r.cost)].map(k=>items[k].name).join(' ')+(r.bench?' workbench':'')+
+    ' '+(r.edition||'')+' '+(r.trade?trades[r.trade][0]:'')
   return query.toLowerCase().trim().split(/\s+/).every(word=>names.toLowerCase().includes(word))
 }

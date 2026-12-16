@@ -7,6 +7,8 @@ import {sip} from './food-props.js'
 import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing,clockText} from './finds.js'
 import {addStock} from './local-stock.js'
 import {announceOutages,fillBottle,settleFridge} from './household.js'
+import {advanceShelter,shelterWarning} from './shelter-care.js'
+import {advanceGarments} from './garment-care.js'
 import {isWearable} from './infected-gear.js'
 import {outfits,profession,outfitLoot} from './professions.js'
 import {offerAction} from './action-bar.js'
@@ -223,7 +225,7 @@ export class Survival {
   }
   craft(key,count=1){
     if(this.dead||this.health<=0)return false
-    const r=recipeFor(key)
+    const r=recipeFor(key,this)
     const {reason,total,delta}=craftPlan(this,r,count)
     if(reason){this.message(reason);return false}
     if(!this.exchange(delta))return false
@@ -464,6 +466,8 @@ export class Survival {
     }
   }
   get restWarning(){
+    const warning=shelterWarning(this)
+    if(warning)return warning
     if(this.bleed)return 'Stop the bleeding first'
     if(this.mode==='explore'||this.benchmark)return ''
     // A small reserve leaves time to find supplies after waking. A full
@@ -517,6 +521,8 @@ export class Survival {
     this.clock=start+minutes
     recover(this,minutes,activity)
     announceOutages(this,start)
+    advanceShelter(this,start)
+    advanceGarments(this,start,activity)
     if(this.bag.departure&&this.stats.chimed!==this.day&&Math.floor(start)!==Math.floor(this.clock)){
       const {sunset}=celestial(this.seedInt,this.clock,this.p[1])
       if(Math.floor(start)%1440<Math.floor(sunset)-30&&Math.floor(this.clock)%1440>=Math.floor(sunset)-30){

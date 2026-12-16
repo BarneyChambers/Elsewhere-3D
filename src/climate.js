@@ -1,4 +1,5 @@
 import {clamp,mix,noise,roll,TAU,decay,SIZE,tileKey} from './geo.js'
+import {garmentFit} from './garment-care.js'
 
 export const skies=['Clear','Cloudy','Mist','Rain','Storm','Snow']
 export const MINUTES_PER_SECOND=1.19
@@ -223,10 +224,12 @@ export function exposureRates(g,running=g.speed>3){
   if(g.swimming)return {warmth:degrees<5?-.86:-.51,thirst:0}
   if(g.driving)return {warmth:.068,thirst:0}
   const coat=g.equip.body==='coat'
-  const heat=(coat?15:g.equip.body?4:0)+(g.equip.neck==='scarf'?5:0)+(running?3:0)
+  const fit=garmentFit(g,g.equip.body)
+  const heat=(coat?15:g.equip.body?4:0)*fit+(g.equip.neck==='scarf'?5*garmentFit(g,'scarf'):0)+(running?3:0)
   const cold=clamp((10-degrees-heat)/21)
-  const chill=coat?0:clamp((Math.hypot(...wind)-5)*.094)*cold*.113
-  const damp=coat?0:g.rain*.104+g.snow*.056
+  const exposed=coat?1-fit:1
+  const chill=exposed*clamp((Math.hypot(...wind)-5)*.094)*cold*.113
+  const damp=exposed*(g.rain*.104+g.snow*.056)
   return {warmth:.102-cold*.36-damp-chill,thirst:Math.max(0,degrees-26)*.00038}
 }
 export function exposure(g,awakeMinutes,running){

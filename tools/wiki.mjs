@@ -3,6 +3,7 @@ import {createServer} from 'node:http'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {join} from 'node:path'
 import {items,recipes,preparations,skills} from '../src/items.js'
+import {trades,deposits} from '../src/trade-goods.js'
 import {ingredients,dishes} from '../src/provisions.js'
 import {range} from '../src/range.js'
 import {roadRatings} from '../src/road-ratings.js'
@@ -31,13 +32,18 @@ const sources=(s,atlas)=>Array.from(s.matchAll(linkPattern),([,name,file])=>link
 // Use the same recipes for both directions of the ingredient index.
 const provisions=new Set([...ingredients,...dishes].map(([id])=>id))
 function itemPage(item,jobs){
-  const recipe=recipes.find(r=>r.id===item.id)
+  const recipe=recipes.find(r=>r.id===item.id)||preparations.find(r=>r.id===item.id)
   const uses=preparations.filter(r=>Object.hasOwn(r.cost,item.id))
   const facts=[['Group',item.group],['Weight',item.weight+' kg']]
   const links=[link('src/items.js'),link('src/survival.js')]
   const related=new Set()
   if(provisions.has(item.id))links.push(link('src/provisions.js'))
   if(item.slot)facts.push(['Wear or carry',item.slot])
+  if(deposits.includes(item.id)||item.id==='waterjar'){
+    facts.push(['Source',item.id==='waterjar'?'J → Trades · Fill a jar from two bottles':'J → Trades · Gather on open ground'])
+    links.push(link('src/trade-school.js'))
+    related.add('workshop-lessons')
+  }
   for(const key of ['food','water','energy','warmth','mood','risk']){
     if(item[key])facts.push([key==='risk'?'Illness':key[0].toUpperCase()+key.slice(1),item[key]])
   }
@@ -56,6 +62,13 @@ function itemPage(item,jobs){
     links.push(link('src/craft-plan.js'))
     for(const r of preparations)if(r.id===recipe.id){
       if(r.variant)facts.push(['With '+r.variant,costs(r)])
+      if(r.trade){
+        const name=trades[r.trade][0]
+        if(r!==recipe)facts.push([r.edition,costs(r)+' → '+r.n+' × '+item.name+' · '+(r.fire?'Heat':r.bench?'Workbench':'By hand')])
+        facts.push([r.lesson?'Lesson required':'Trade',name+(r!==recipe?' · '+r.edition:'')])
+        links.push(link('src/trade-goods.js'))
+        related.add('workshop-lessons')
+      }
       for(const id of Object.keys(r.cost))related.add('item-'+id)
     }
     related.add('keeping-a-household')

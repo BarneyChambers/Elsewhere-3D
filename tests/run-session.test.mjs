@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
 import {Records,RunStore,runId,saveKey} from '../src/saves.js'
-import {claimRun,copyRun,openRun,importOptions} from '../src/run-session.js'
+import {claimRun,copyRun,openRun,importOptions,validateLocalRun} from '../src/run-session.js'
+import {localTrail} from '../src/trail-library.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {panel} from '../src/panels.js'
 import {createWorld} from '../Elsewhere/src/world.js'
@@ -81,6 +82,34 @@ test('a changed generator offers a separate copy and keeps the old slot and map 
   assert.equal(copy.savedGenerator,current)
   assert.equal((await store.get(id)).savedGenerator,'0'.repeat(64))
   assert.equal((await records.list()).length,2)
+})
+test('local map upgrades leave old trail packs in the original slot and keep portable imports strict',async()=>{
+  for(const enabled of [true,false]){
+    const store=new Catalogue(),records=new Records(store,new Local()),manager=locks()
+    const original=state(),id=runId(original)
+    original.trailPack={enabled,next:1,data:localTrail(original)}
+    await records.put(original)
+    const current=await openRun(records,id,manager)
+    assert.deepEqual(copyRun(current.saved).trailPack,original.trailPack)
+    await current.release()
+    const old=store.runs.get(id).state
+    old.savedGenerator=old.trailPack.data.generator='0'.repeat(64)
+    const previous=structuredClone(old)
+    assert.throws(()=>validateSurvivor(old),/trail pack/)
+    const imported=importOptions({seed:old.seed,camera:{x:0,y:0},progress:old})
+    assert.match(imported.problem,/trail pack/)
+    assert.equal(imported.saved,undefined)
+    assert.throws(()=>validateLocalRun({...old,health:0}),/health/)
+    assert.throws(()=>validateLocalRun({...old,savedGenerator:'1'.repeat(64)}),/trail pack/)
+    const prior=await openRun(records,id,manager)
+    assert.ok(prior.changed&&prior.omittedTrail&&!prior.release)
+    assert.deepEqual({...prior.saved,trailPack:previous.trailPack},previous)
+    const copy=copyRun(prior.saved)
+    assert.equal(copy.trailPack,undefined)
+    await records.put(validateSurvivor(copy))
+    assert.deepEqual(await store.get(id),previous)
+    assert.equal((await store.get(runId(copy))).trailPack,undefined)
+  }
 })
 test('an undated legacy slot cannot eclipse newer indexed progress or poison the revision clock',async()=>{
   const store=new Catalogue(),local=new Local()
@@ -210,5 +239,8 @@ test('save failure and import panels expose explicit choices without a running b
   assert.deepEqual(actions('saveFailed'),['close','resume','quit','home','export'])
   assert.deepEqual(actions('runCopy',{problem:'Unsupported'}),['close','close','worldOnly'])
   assert.deepEqual(actions('runCopy',{saved:state(),locked:true}),['close','close','copyRun'])
+  assert.deepEqual(actions('runCopy',{saved:state(),locked:true,changed:true,omittedTrail:true}),['close','close','copyRun'])
+  assert.match(element.innerHTML,/trail pack and its progress stay in the original save/)
   assert.deepEqual(actions('runCopy',{saved:state()}),['close','close','worldOnly','copyRun'])
+  assert.doesNotMatch(element.innerHTML,/trail pack/)
 })

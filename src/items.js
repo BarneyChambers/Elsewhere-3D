@@ -1,6 +1,7 @@
 import {guns,gunIds} from './field-kit.js'
 import {registerFood} from './provisions.js'
 import {registerProducts} from './products.js'
+import {registerTrades} from './trade-goods.js'
 import {registerTapes} from './recordings.js'
 import {registerMotoring} from './motor-goods.js'
 import {registerGoods} from './goods.js'
@@ -47,7 +48,7 @@ for(const [id,name,w,note,icon='box'] of [
   ['fuse','Relay fuse',.08,'A spare part for the emergency relay.','bolt'],['radio','Handheld radio',.42,'Use it to check the emergency broadcast.','radio'],
   ['empty','Empty bottle',.06,'Refill near water or a collector.','drop'],['fuel','Fuel can',1.4,'Refuel a vehicle beside its door.','fuel'],
   ['seed','Vegetable seeds',.02,'Sow in a garden plot.','tree'],['herbs','Wild herbs',.05,'For tea and salve.','tree'],
-  ['thread','Twine',.09,'A strong binding.'],['soap','Soap',.13,'For clean bandages.'],['book','Field manual',.29,'Read for a random skill or choose one in Journal → Skills. Practice earns 50% more for at least four hours.','book'],
+  ['thread','Twine',.09,'A strong binding.'],['soap','Soap',.13,'For clean bandages and washing clothes.'],['book','Field manual',.29,'Learn a permanent lesson in J → Trades, choose a focus in J → Skills or read for a random skill. Focus earns 50% more for at least four hours.','book'],
   ['service','Vehicle repair kit',1.12,'Restore 45% condition and patch one puncture beside a stopped vehicle.','craft'],
   ['parts','Electronic parts',.21,'Components for a radio or an emergency fuse.','bolt'],
   ['lure','Noise lure',.25,'Throw to distract the infected.','sound'],['worms','Bait',.04,'Attracts fish.','food'],
@@ -118,6 +119,7 @@ registerGoods(item,make)
 registerMotoring(item,make)
 registerTapes(item)
 registerProducts(item,provision,make)
+const workshops=registerTrades(item,provision,recipes)
 // Each alternative uses the same food groups, heat, yield and stored item.
 // Select the costs explicitly so crafting never spends a different ingredient.
 const alternatives={
@@ -127,8 +129,16 @@ const alternatives={
   relish:{carrot:{carrot:2,onion:1,sugar:1}}
 }
 export const preparations=recipes.flatMap(r=>[r,...Object.entries(alternatives[r.id]||{}).map(([id,cost])=>
-  ({...r,cost,key:r.id+'-'+id,variant:items[id].name}))])
-export const recipeFor=key=>preparations.find(r=>(r.key??r.id)===key)
+  ({...r,cost,key:r.id+'-'+id,variant:items[id].name}))]).concat(workshops)
+export function recipesFor(g){
+  const pack=g?.trailPack
+  if(!pack?.enabled||!pack.data.recipes.length)return preparations
+  return preparations.concat(pack.data.recipes.map((r,i)=>({
+    id:r.product,key:'pack-'+i,edition:r.title,cost:r.cost,n:r.count,custom:true,
+    fire:r.station==='heat',bench:r.station==='bench',skill:'craft'
+  })))
+}
+export const recipeFor=(key,g)=>recipesFor(g).find(r=>(r.key??r.id)===key)
 for(const [outfit,reward] of Object.entries(rewards)){
   const {id,weight,art,...props}=reward
   item(id,outfits[outfit].rare.name,props.slot?'Equipment':'Finds',weight,items[art]?.icon||'map',
