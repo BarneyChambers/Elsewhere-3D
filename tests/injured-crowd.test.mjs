@@ -136,3 +136,87 @@ test('a turn changes the colour batch immediately without trimming shadow caster
     assert.equal(crowd.submitted,crowd.inFrustum)
   }
 })
+
+test('near transitions advance both phases, middle poses interpolate and distant actors keep one key',async()=>{
+  const {view,crowd,live}=await renderCrowd()
+  const g=world(),z=infected('wanderer',[0,-3],7)
+  g.enemies=[z];z.phase=.29;z.speed=1.22
+  const pose=(speed,dt=1/60)=>{
+    g.time+=dt;z.speed=speed;z.phase=(z.phase+dt*5.1)%(Math.PI*2)
+    crowd.sync(view,g)
+    return crowd.blends.get(z)
+  }
+  const t=pose(1.22)
+  for(const speed of [1.48,1.42,1.49,1.46])assert.equal(pose(speed).clip,1)
+  pose(1.86)
+  assert.equal(t.clip,2)
+  const old=t.from
+  pose(1.81,.065)
+  assert(t.from!==old&&t.blend>0&&t.blend<1&&t.fraction>0&&t.fromFraction>0)
+  const frozen=live.freeze(z),data=live.texture.image.data
+  for(let j=0;j<frozen.length;j++){
+    const at=(row,f)=>data[row*live.stride+j]*(1-f)+data[(row+1)*live.stride+j]*f
+    const sample=at(t.last,t.fraction)*(1-t.blend)+at(t.from,t.fromFraction)*t.blend
+    assert(Math.abs(frozen[j]-sample)<.00001)
+  }
+  pose(2.8,.18)
+  assert.equal(t.blend,0)
+  for(const speed of [3.42,3.36,3.5])assert.equal(pose(speed).clip,2)
+  assert.equal(pose(3.8).clip,3)
+  z.p=[0,-23];pose(4)
+  assert(t.fraction>0)
+  z.p=[0,-56];pose(4)
+  assert.equal(t.fraction,0)
+})
+
+test('an alert, two blocked recoveries and two reaches retain identity and yield to a reaction',async()=>{
+  const {view,crowd,live}=await renderCrowd()
+  const g=world(),z=infected('waiter',[.4,-3],10)
+  g.enemies=[z]
+  const sync=(dt=.04)=>{
+    g.time+=dt;crowd.sync(view,g)
+    return crowd.blends.get(z).clip
+  }
+  assert.equal(sync(),0)
+  z.see=true;z.alert=2
+  const alert=sync()
+  assert(alert>14)
+  assert.equal(sync(.68),0)
+  z.stuck=.5
+  const blocked=sync()
+  assert(blocked>14&&blocked!==alert)
+  sync(.94)
+  assert.notEqual(sync(.35),blocked)
+  z.stuck=0;z.attack=.98
+  const reach=sync()
+  assert(reach>14&&reach!==blocked&&reach!==alert)
+  z.attack=.46;sync(.38)
+  const a=live.capture(z)
+  z.attack=0;sync(.31)
+  z.attack=1
+  const other=sync(1.1)
+  assert(other>14&&other!==reach)
+  z.attack=.46;sync(.38)
+  const b=live.capture(z)
+  assert(a.points[14].distanceTo(b.points[14])>.19)
+  z.stagger=.36;z.attack=0
+  assert.equal(sync(),5)
+  assert(live.freeze(z).every(Number.isFinite))
+})
+
+test('the closest visible threat keeps detail as the quality budget fills',async()=>{
+  const {view,crowd}=await renderCrowd()
+  view.quality=0
+  const g=world()
+  g.enemies=Array.from({length:30},(_,i)=>infected('lane'+i,[(i-15)*.1,-2],7))
+  const threat=g.enemies[29];threat.p[1]=-3.48;threat.attack=.84;threat.see=true
+  crowd.sync(view,g)
+  const detailed=()=>crowd.visible.filter(e=>e.lod===0)
+  assert.equal(detailed().length,15)
+  assert(detailed().some(e=>e.z===threat))
+  const chosen=new Set(detailed().map(e=>e.z))
+  for(const z of g.enemies)z.p[1]+=chosen.has(z)?-.045:.045
+  g.time+=.06
+  crowd.sync(view,g)
+  assert(detailed().filter(e=>chosen.has(e.z)).length>=14)
+})

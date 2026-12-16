@@ -56,7 +56,10 @@ export class RagdollAtlas{
           const ix=16*i+k
           const a=matrix.elements[k]
           const b=a+(data[(row+1)*this.stride+ix]-a)*track.fraction
-          matrix.elements[k]=b+(data[track.from*this.stride+ix]-b)*track.blend
+          const source=track.from*this.stride+ix
+          const before=data[source],f=track.fromFraction||0
+          const old=f?before+(data[source+this.stride]-before)*f:before
+          matrix.elements[k]=b+(old-b)*track.blend
         }
       }
       return {point:bind.clone().applyMatrix4(matrix),rotation:new Q().setFromRotationMatrix(matrix).normalize()}
@@ -84,7 +87,12 @@ export class RagdollAtlas{
     if(track&&!(track.live>=0)){
       for(let i=0;i<stride;i++){
         if(track.fraction)sample[i]+=(data[(row+1)*stride+i]-sample[i])*track.fraction
-        if(track.blend)sample[i]+=(data[track.from*stride+i]-sample[i])*track.blend
+        if(track.blend){
+          const index=track.from*stride+i
+          let old=data[index]
+          if(track.fromFraction)old+=(data[index+stride]-old)*track.fromFraction
+          sample[i]+=(old-sample[i])*track.blend
+        }
       }
     }
     return sample

@@ -1,0 +1,68 @@
+import {clamp,hash,TAU} from './geo.js'
+
+// Interpolate angular velocity between the captured walking, jogging and
+// sprinting speeds, then convert it to radians per metre. A change of gait
+// cannot make the legs suddenly slow down as the body accelerates.
+export function strideRate(speed){
+  if(speed<=.9)return 4.71
+  if(speed<2.36)return (4.239+(speed-.9)*(5.7112-4.239)/1.46)/speed
+  if(speed<4.36)return (5.7112+(speed-2.36)*(8.4148-5.7112)/2)/speed
+  return 1.93
+}
+export function advanceStride(z,metres,low){
+  const rate=low?7.18:z.missing?4.54:strideRate(z.speed)
+  z.phase=(z.phase+metres*rate/z.scale)%TAU
+}
+
+export const alertTurn=15,shuffle=17,reachPair=19,lastCue=reachPair+1
+export const contact=.54
+export function motionTrack(z){
+  const seed=hash(z.id)
+  return {style:seed%3,seed:(seed>>>8)/16777216,clip:0,gait:0,
+    from:0,fromFraction:0,since:-1,seen:!!z.see,detailUntil:-1,
+    turn:(seed>>>4)&1,step:(seed>>>5)&1,reach:(seed>>>6)&1,attacking:false,
+    cue:0,started:0,length:0,turnAt:0,stepAt:0}
+}
+
+// All members of the nine-clip family use the same normalized support
+// centres. The asymmetric style's small phase bias is baked per body.
+export function gait(speed,previous){
+  if(speed>(previous===3?3.17:3.59))return 3
+  if(speed>(previous>=2?1.32:1.59))return 2
+  return speed>(previous>=1?.082:.154)?1:0
+}
+
+export function chooseCue(z,track,time){
+  track.gait=gait(z.speed,track.gait)
+  const spotted=z.see&&!track.seen
+  track.seen=!!z.see
+  const active=z.attack>0
+  if(active&&!track.attacking)track.reach^=1
+  track.attacking=active
+  if(active||z.missing||z.hp<=0||z.stagger>.02||z.press||z.vault||z.descent||z.ingress||z.ragdoll){
+    track.cue=0
+    return active&&!z.missing?reachPair+track.reach:0
+  }
+  if(z.speed>1.11||time>=track.started+track.length)track.cue=0
+  if(z.speed<.72&&z.stuck>.29&&time>=track.stepAt){
+    track.step^=1;track.cue=shuffle+track.step
+    track.started=time;track.length=.72+.14*track.seed;track.stepAt=time+1.06+.15*track.seed
+  }else if(spotted&&z.speed<.95&&time>=track.turnAt){
+    track.turn^=1;track.cue=alertTurn+track.turn
+    track.started=time;track.length=.48+.12*track.seed;track.turnAt=time+3.12
+  }
+  return track.cue
+}
+
+// Advance the source in the same support phase as the destination while
+// changing gaits. Pose numbers include a subframe for exactly one blend.
+// Recovery and interrupted actions keep their authoritative contact pose.
+export function transitionPose(track,z,time,lod){
+  const left=lod<2&&track.since>=0?clamp(1-(time-track.since)/track.duration):0
+  track.blend=left*left*(3-2*left)
+  if(!left||track.source<0)return
+  const phase=(z.phase/TAU+(track.source===0?time*.26:0))%1
+  const source=Math.fround(track.sourceStart+phase*36)
+  track.from=Math.floor(source)
+  track.fromFraction=source-track.from
+}

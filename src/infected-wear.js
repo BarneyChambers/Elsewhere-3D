@@ -97,12 +97,17 @@ export class InfectedPacks{
     if(!mesh||a[15]<=0)return
     const {texture,stride}=this.live,data=texture.image.data
     const offset=this.joints[model],first=a[3]*stride+offset
-    const other=cross.getX(i)*stride+offset,blend=cross.getY(i)
+    const source=cross.getX(i),whole=Math.floor(source),fraction=source-whole
+    const other=whole*stride+offset,blend=cross.getY(i)
     const pose=this.pose.fromArray(data,first)
     if(a[7]>.001||blend>.001)for(let k=0;k<16;k++){
       let v=pose.elements[k]
       if(a[7]>.001)v+=(data[first+stride+k]-v)*a[7]
-      if(blend>.001)v+=(data[other+k]-v)*blend
+      if(blend>.001){
+        let old=data[other+k]
+        if(fraction>.001)old+=(data[other+stride+k]-old)*fraction
+        v+=(old-v)*blend
+      }
       pose.elements[k]=v
     }
     const world=this.world.copy(m),w=world.elements

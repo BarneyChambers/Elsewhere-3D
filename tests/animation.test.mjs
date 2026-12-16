@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {bake,rows,library} from '../src/crowd.js'
+import {bake,rows,library,slotStart} from '../src/crowd.js'
 import {roofAt} from '../src/vehicle-surface.js'
 import {Matrix4,Quaternion} from 'three'
 import {lever} from '../src/gearbox.js'
@@ -559,7 +559,7 @@ test('each survivor plants a hand on the van lip and both boots clear it after a
 
 test('three pursuit styles use directed gaze and seamless foot cycles on every crowd rig',async()=>{
   const samples=37
-  assert(rows*library.length<=2048)
+  assert(Math.ceil(rows*library.length/2)<=2048)
   for(const [i,name] of library.entries()){
     const bytes=new Uint8Array(readFileSync('assets/characters/'+name+'.glb'))
     const {scene:root,animations}=await new GLTFLoader().parseAsync(bytes.buffer,'')
@@ -571,7 +571,7 @@ test('three pursuit styles use directed gaze and seamless foot cycles on every c
     assert(atlas.every(Number.isFinite))
     assert(animations.some(a=>a.name==='ClimbUp_1m'))
     const stride=joints.length*16
-    const takeoff=((i+1)*rows-19)*stride
+    const takeoff=(i*rows+slotStart(14))*stride
     const brace=takeoff-8*stride
     for(const side of ['LeftHand','RightHand']){
       const offset=brace+joints.findIndex(b=>b.name===side)*16

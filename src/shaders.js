@@ -528,7 +528,13 @@ void main(){
      mat4 bone=rig(frame,joint);
      float f=instanceMatrix[1].w;
      if(f>.001)bone=bone*(1.-f)+rig(frame+1,joint)*f;
-     if(crossPose.y>.001)bone=bone*(1.-crossPose.y)+rig(int(crossPose.x+.5),joint)*crossPose.y;
+     if(crossPose.y>.001){
+       int sourceFrame=int(crossPose.x);
+       mat4 previous=rig(sourceFrame,joint);
+       float subframe=fract(crossPose.x);
+       if(subframe>.001)previous=previous*(1.-subframe)+rig(sourceFrame+1,joint)*subframe;
+       bone=bone*(1.-crossPose.y)+previous*crossPose.y;
+     }
      transformed=mat3(instanceMatrix)*(bone*vec4(transformed,1.)).xyz+instanceMatrix[3].xyz;
      objectNormal=mat3(instanceMatrix)*mat3(bone)*normal;
      #ifdef INFECTED

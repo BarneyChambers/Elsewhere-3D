@@ -12,7 +12,8 @@ import {WoundView,fragmentLimit} from './wound-view.js'
 import {garments,wornGear} from './infected-gear.js'
 import {InfectedPacks} from './infected-wear.js'
 import {costumeRow,costumeTexture,fitCostumes} from './infected-costumes.js'
-import {TAU,clamp,dist2,facing,hash} from './geo.js'
+import {TAU,clamp,dist2,facing} from './geo.js'
+import {alertTurn,shuffle,reachPair,lastCue,contact,motionTrack,chooseCue,transitionPose} from './infected-motion.js'
 
 const capacity=MAX_INFECTED+fragmentLimit
 
@@ -25,14 +26,16 @@ const features=[
   [0,.133,.034,.082],[.004,.10,.034,.056],
   [0,.134,.034,.075],[-.002,.141,.033,.073]
 ]
-// Three locomotion styles per body. Sharing idle, hits and falls keeps
-// all four palettes below WebGL 2's minimum texture height of 2048.
-// The last slot is interpolated over half as many keys. Leave space
-// in the same texture for live ragdolls even on minimum-spec hardware.
-const shove=clips.length+6,climb=shove+1,climbFrames=18,pressFrames=7
-const slotStart=slot=>slot===climb?shove*(FRAMES+1)+pressFrames+1:slot*(FRAMES+1)
-const duration=slot=>slot===climb?climbFrames:slot===shove?pressFrames:FRAMES
-export const rows=slotStart(climb)+climbFrames+1
+// The 36-key loops retain their original offsets. Short reactions use
+// nineteen poses each. Two logical poses per row leave room for all 250
+// live bodies plus the detached pieces on a minimum-height WebGL 2 atlas.
+const shove=clips.length+6,climb=shove+1,climbFrames=18,pressFrames=7,cueFrames=18
+const climbStart=shove*(FRAMES+1)+pressFrames+1
+const cueStart=climbStart+climbFrames+1
+export const slotStart=slot=>slot>=alertTurn?cueStart+(slot-alertTurn)*(cueFrames+1):
+  slot===climb?climbStart:slot*(FRAMES+1)
+const duration=slot=>slot>=alertTurn?cueFrames:slot===climb?climbFrames:slot===shove?pressFrames:FRAMES
+export const rows=slotStart(lastCue)+cueFrames+1
 const V=THREE.Vector3,Q=THREE.Quaternion
 function turnBone(bone,rotation){
   const parent=bone.parent.getWorldQuaternion(new Q())
@@ -143,15 +146,16 @@ const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 // The stock scratch drops the hand below the waist before gameplay contact.
 // Pose the warning, reach and follow-through on the same 36-frame palette as
 // locomotion. No per-frame IK or extra texture rows for the 250 agents.
-function swipePose(rig,model,f){
+function swipePose(rig,model,f,lead,low=false){
   const {lower,back,head,arms,inverse}=rig
   const wind=smooth((f-.04)/.259)*(1-smooth((f-.317)/.223))
   const drive=smooth((f-.317)/.223)*(1-smooth((f-.564)/.238))
   const active=smooth((f-.04)/.251)*(1-smooth((f-.638)/.326))
-  const side=model%2?-1:1
-  lower.rotateX(.351*drive-.132*wind)
+  const side=lead??(model%2?-1:1)
+  lower.rotateX((low?.436:.351)*drive-.132*wind)
   back.rotateX(.147*drive)
-  back.rotateY(side*(.539*drive-.293*wind))
+  back.rotateY(side*((low?.445:.539)*drive-.293*wind))
+  if(low)back.rotateZ(-side*.212*active)
   lower.updateWorldMatrix(true,true)
   const frame=head.matrixWorld.clone().multiply(inverse)
   const forward=new V(0,0,1).transformDirection(frame)
@@ -159,10 +163,52 @@ function swipePose(rig,model,f){
   turnBone(head,new Q().setFromUnitVectors(forward,look))
   for(const [i,{upper,elbow,hand}] of arms.entries()){
     const s=i?-1:1,leading=s!==side
-    const pose=leading?new V(s*(.537-.494*drive),1.529-.39*drive,.113+.81*drive):
+    const pose=leading?new V(s*(.537-.494*drive),(low?1.298:1.529)-.39*drive,.113+.81*drive):
       new V(s*(.321+.124*drive),.921-.245*drive,.343-.388*drive)
     const goal=hand.getWorldPosition(new V()).lerp(pose,active)
     reach(upper,elbow,hand,goal,new V(s*.154,-.281,-.273),active)
+  }
+}
+// A glance leads with the eyes and shoulders. A blocked step transfers
+// weight first, lifts just the free foot and folds back onto both heels.
+// Keep the planted ankle fixed and restore all edited joints between keys.
+function searchPose(body,clip,f){
+  const {lower,back,head,hips,legs,arms}=body
+  const blocked=clip>=shuffle,side=clip%2?1:-1
+  const load=smooth(f/.29)*smooth((1-f)/.48)
+  const follow=smooth((f-.144)/.32)*smooth((1-f)/.34)
+  const look=smooth(f/.196)*smooth((1-f)/.65)
+  hips.updateWorldMatrix(true,true)
+  for(const leg of legs){
+    leg.foot.getWorldPosition(leg.goal)
+    leg.foot.getWorldQuaternion(leg.rotation)
+    if(blocked&&leg.side===side){
+      const tap=Math.sin(Math.PI*clamp((f-.121)/.714))**2
+      leg.goal.x+=side*.104*tap
+      leg.goal.y+=.119*tap
+      leg.goal.z-=.165*tap
+    }
+  }
+  hips.position.x-=side*load*(blocked?.062:.026)
+  hips.position.y-=load*(blocked?.064:.028)
+  hips.position.z+=(blocked?-.049:.025)*follow
+  lower.rotateY(side*follow*(blocked?.16:.271))
+  lower.rotateX((blocked?-.102:.118)*load+.119*follow)
+  back.rotateZ(side*load*(blocked?.126:-.074))
+  back.rotateY(side*load*(blocked?-.22:.165))
+  head.rotateY(side*(blocked?.179:.543)*look)
+  head.rotateZ(side*look*(blocked?.17:-.099))
+  head.rotateX(.159*look-.21*follow)
+  hips.updateMatrixWorld(true)
+  for(const {side:s,thigh,knee,foot,goal,rotation} of legs){
+    reach(thigh,knee,foot,goal,new V(s*.074,0,.39))
+    foot.quaternion.copy(knee.getWorldQuaternion(new Q()).invert().multiply(rotation))
+  }
+  for(const [i,{upper,elbow}] of arms.entries()){
+    const s=i?-1:1
+    upper.rotateX((s===side?.32:-.184)*follow)
+    upper.rotateZ(s*(blocked?.319:.119)*load)
+    elbow.rotateY(s*(blocked?.23:-.151)*follow)
   }
 }
 function recoilPose(rig,model,f){
@@ -230,33 +276,37 @@ export function bake(rig,model,data){
   const grab=animations.find(a=>a.name===clips[1]).clone()
   grab.tracks=grab.tracks.filter(t=>arm(t.name))
   const reach=mixer.clipAction(grab)
-  for(let slot=0;slot<=climb;slot++){
+  for(let slot=0;slot<=lastCue;slot++){
     const i=slot<7||slot>=shove?slot:(slot-7)%3+1
     const samples=duration(i)
     const style=slot<7?0:1+Math.floor((slot-7)/3)
-    const clip=animations.find(a=>a.name===(i===climb?'ClimbUp_1m':i===shove?clips[0]:clips[i]))
+    const cue=i>=alertTurn,swipe=i>=reachPair
+    const source=i===climb?'ClimbUp_1m':swipe?clips[4]:cue||i===shove?clips[0]:clips[i]
+    const clip=animations.find(a=>a.name===source)
     const action=mixer.clipAction(clip)
     action.reset().play();action.paused=true
     const pursuing=i===2||i===3
     if(pursuing){reach.reset().play();reach.paused=true;reach.weight=[1.22,4.39,2.62][style]}
     for(let j=0;j<=samples;j++){
       const phase=i<4?j%samples/samples:j/samples
-      const f=i===6?phase*.84:phase
+      const f=i===6?phase*.84:swipe?(j<=10?contact*j/10:contact+(1-contact)*(j-10)/8):phase
       // The first and last keys of the scratch share the resting pose. Use
       // the smaller weight shift at the start as a planted base for the reach.
       const stride=i>=1&&i<=3
-      action.time=(stride?gaitPhase(f,i,model,style):i===4?Math.sin(Math.PI*f)*.086:i===shove?0:f)*clip.duration
+      action.time=(stride?gaitPhase(f,i,model,style):i===4||swipe?Math.sin(Math.PI*f)*.086:cue||i===shove?0:f)*clip.duration
       if(pursuing)reach.time=(f+style*.178)%1*grab.duration
       mixer.update(0)
-      if(stride)rest.copy(hips.position)
-      const saved=i>=1&&i<=5||i===shove?(stride?walking:posed).map(b=>[b,b.quaternion.clone()]):null
+      if(stride||cue)rest.copy(hips.position)
+      const saved=i>=1&&i<=5||i===shove||cue?(stride||cue?walking:posed).map(b=>[b,b.quaternion.clone()]):null
       if(i===4)swipePose(body,model,f)
       else if(i===5)recoilPose(body,model,f)
       else if(i===shove)pressPose(body,model,f)
+      else if(swipe)swipePose(body,model,f,i===reachPair?-1:1,i>reachPair)
+      else if(cue)searchPose(body,i,f)
       else if(saved)chasePose(body,style,model,i,f)
       root.updateMatrixWorld(true);sk.update()
       data.set(sk.boneMatrices,(model*rows+slotStart(slot)+j)*offsets)
-      if(stride)hips.position.copy(rest)
+      if(stride||cue)hips.position.copy(rest)
       if(saved)for(const [b,q] of saved)b.quaternion.copy(q)
     }
     action.stop();reach.stop()
@@ -306,6 +356,7 @@ function group(source,view,map,lod,head,face,bloodOn,wardrobe){
   view.scene.add(mesh)
   return mesh
 }
+const byPriority=(a,b)=>a.priority-b.priority
 export class Crowd{
   async init(view){
     if(this.bands)return
@@ -334,6 +385,7 @@ export class Crowd{
     })
     this.tint=[new THREE.Color(.94,.89,.81),new THREE.Color(.88,.82,.86),new THREE.Color(.81,.82,.8),new THREE.Color(.88,.89,.8),
       new THREE.Color(.59,.79,.77),new THREE.Color(.53,.58,.63),new THREE.Color(.81,.61,.53),new THREE.Color(.92,.66,.48)]
+    this.pool=[]
     this.m=new THREE.Matrix4();this.lean=new THREE.Matrix4();this.visible=[];this.blends=new WeakMap()
     this.frustum=new THREE.Frustum()
     this.bounds=new THREE.Sphere()
@@ -363,38 +415,44 @@ export class Crowd{
     const near=[8,12,18][q]**2,mid=[21,35,50][q]**2,limit=crowdRange[q]**2
     const ahead=g.aim?.axis?[g.aim.axis[0],g.aim.axis[2]]:facing(g.camYaw),buffer=this.visible
     const cx=view.cam.position.x+origin[0],cz=view.cam.position.z+origin[1]
+    const cam=view.cam,frustum=cam.projectionMatrix&&this.frustum.setFromProjectionMatrix(
+      this.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),cam.coordinateSystem,cam.reversedDepth)
     buffer.length=0
+    this.inFrustum=this.visibleCount=0
     for(const z of g.enemies){
       const d=dist2(z.p,g.p)
       if(d>limit||!g.space.get(z.p))continue
       const depth=(z.p[0]-g.p[0])*ahead[0]+(z.p[1]-g.p[1])*ahead[1]
       if(depth< -22&&d>42**2&&!g.photo)continue
-      const dx=z.p[0]-cx,dz=z.p[1]-cz
-      const cameraDistance=dx*dx+dz*dz
-      const inView=dx*ahead[0]+dz*ahead[1]>=-.55
-      buffer.push({z,d,cameraDistance,lod:0,y:0,slot:-1,priority:cameraDistance+(inView?0:450)+.23*d})
+      const y=z.ragdoll?.origin.y??z.floorY??g.space.ground(z.p)
+      this.bounds.center.set(z.p[0]-origin[0],y,z.p[1]-origin[1])
+      this.bounds.radius=3*z.scale
+      const inside=!frustum||frustum.intersectsSphere(this.bounds)
+      if(inside)this.inFrustum++
+      const dx=z.p[0]-cx,dz=z.p[1]-cz,dy=y+.94*z.scale-cam.position.y
+      const cameraDistance=dx*dx+dz*dz+dy*dy
+      const forward=dx*ahead[0]+dz*ahead[1]>=-.55
+      const track=this.blends.get(z)
+      const entry=this.pool[buffer.length]??(this.pool[buffer.length]={})
+      entry.z=z;entry.y=y;entry.d=d;entry.cameraDistance=cameraDistance
+      entry.slot=-1;entry.inside=inside
+      // Distance divided by body height approximates projected size at
+      // fixed FOV. Protect an imminent contact, then a recent promotion.
+      const threat=z.hp>0&&(z.attack>0||z.see&&d<10)
+      const keep=track?.lod===0&&g.time<track.detailUntil
+      const area=cameraDistance/(z.scale*z.scale)+.17*d
+      entry.priority=area*(threat?.29:1)*(keep?.72:1)+(inside&&forward?0:inside?190:460)
+      if(z.attack>0&&inside&&d<16)entry.priority-=42
+      buffer.push(entry)
     }
-    buffer.sort((a,b)=>a.priority-b.priority)
-    const cam=view.cam,frustum=cam.projectionMatrix&&this.frustum.setFromProjectionMatrix(
-      this.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),cam.coordinateSystem,cam.reversedDepth)
-    this.visibleCount=0
-    this.inFrustum=0
+    buffer.sort(byPriority)
     let detailed=0,hits=1
-    // Preserve priority order for selecting detailed actors and posing.
-    // Reserve the front of each buffer for the colour pass. A generous
-    // sphere covers animation and costume motion. Physics can extend
-    // outside that sphere, so never restrict a live ragdoll.
     for(const entry of buffer){
-      const {z,d,cameraDistance}=entry
+      const {z,d,cameraDistance,inside}=entry
       const model=(z.model-1)%4
       const lod=cameraDistance<near&&detailed++<[15,32,54][q]?0:d<mid?1:2
       const b=this.bands[model*3+lod]
       entry.lod=lod
-      entry.y=z.ragdoll?.origin.y??z.floorY??g.space.ground(z.p)
-      this.bounds.center.set(z.p[0]-origin[0],entry.y,z.p[1]-origin[1])
-      this.bounds.radius=3*z.scale
-      const inside=!frustum||frustum.intersectsSphere(this.bounds)
-      if(inside)this.inFrustum++
       if(inside||z.ragdoll)entry.slot=b.inFrame++
       b.bodies++
     }
@@ -402,39 +460,43 @@ export class Crowd{
     for(const {z,d,lod,slot:reserved,y} of buffer){
       const model=(z.model-1)%4,b=this.bands[model*3+lod],i=reserved<0?b.count++:reserved
       this.visibleCount++
-      let clip=z.speed>3.4?3:z.speed>1.45?2:z.speed>.12?1:0, f=z.phase/TAU
+      let track=this.blends.get(z)
+      if(!track){track=motionTrack(z);this.blends.set(z,track)}
+      if(lod===0&&track.lod!==0)track.detailUntil=g.time+.22
+      track.lod=lod
+      const cue=chooseCue(z,track,g.time)
+      let clip=track.gait,f=z.phase/TAU
       if(clip===0)f+=g.time*.26
+      if(cue&&cue<reachPair){clip=cue;f=clamp((g.time-track.started)/track.length)}
       if(z.press){clip=shove;f=z.press.phase}
-      if(z.attack>0){clip=4;f=1-z.attack}
+      if(z.attack>0){clip=cue>=reachPair?cue:4;f=1-z.attack}
       if(z.stagger>.02){clip=5;f=1-clamp(z.stagger/.63)}
       if(z.vault){clip=climb;f=z.vault.progress}
       else if(z.descent){clip=climb;f=.58+.42*z.descent.progress}
       if(z.hp<=0){clip=6;f=z.fall}
-      let track=this.blends.get(z)
       const reaction=z.reaction,age=reaction?g.time-reaction.at-reaction.pause:Infinity
       const hold=age<=0&&track
       if(hold){clip=track.clip;f=track.f}
       else if(reaction&&(z.hp>0||age<.127)){clip=5;f=clamp(age/reaction.length)}
       const altered=injuryClip(z,clip,g.time)
       const samples=altered?sampleCount:duration(clip)
-      const frame=clamp((altered?altered[1]:clip<4?f%1:f)*samples,0,samples-.0001)
-      if(!track){
-        const seed=hash(z.id)
-        track={style:seed%3,seed:(seed>>>8)/16777216,clip,from:0,since:-1}
-        this.blends.set(z,track)
-      }
+      const key=altered?altered[1]*samples:clip>=reachPair?(f<=contact?10*f/contact:10+8*(f-contact)/(1-contact)):
+        (clip<4?f%1:f)*samples
+      const frame=clamp(key,0,samples-.0001)
       const slot=track.style&&clip>=1&&clip<=3?7+3*(track.style-1)+clip-1:clip
       const start=altered?injuryRow(rows*library.length,model,altered[0]):model*rows+slotStart(slot)
       const row=start+Math.floor(frame)
       if(track.last!==undefined&&(track.clip!==clip||track.altered!==altered?.[0]||reaction&&!hold&&track.reaction!==reaction)){
-        track.clip=clip;track.from=track.last
-        track.since=g.time;track.duration=clip===5?.047:clip>=4?.104:.159
+        track.from=track.last;track.fromFraction=track.fraction
+        track.source=track.clip<4&&!track.altered?track.clip:-1
+        track.sourceStart=track.start
+        track.since=g.time;track.duration=clip===5?.047:clip>=4?.104:.149
       }
       if(!hold)track.reaction=reaction
-      track.last=row;track.f=f;track.altered=altered?.[0]
-      const transition=lod===0&&track.since>=0?clamp(1-(g.time-track.since)/track.duration):0
-      track.blend=transition*transition*(3-2*transition)
-      track.fraction=lod===0?frame%1:0
+      track.clip=clip;track.last=row;track.start=start;track.f=f;track.altered=altered?.[0]
+      const interpolate=lod===0||lod===1&&q>0&&d<(q===2?28:18)**2
+      transitionPose(track,z,g.time,interpolate?lod:2)
+      track.fraction=interpolate?frame%1:0
       const live=z.ragdoll?this.live.write(z):-1
       track.live=live
       const gear=wornGear(g,z),garment=garments[gear]||0
@@ -443,7 +505,7 @@ export class Crowd{
         const recovery=z.ragdoll.gettingUp
         const rise=recovery?clamp((z.ragdoll.age-recovery.at-.719)/.263):0
         crossPose.setXYZ(i,row,rise*rise*(3-2*rise),garment)
-      }else crossPose.setXYZ(i,track.from,track.blend,garment)
+      }else crossPose.setXYZ(i,track.from+track.fromFraction,track.blend,garment)
       crossPose.setW(i,costumeRow(z.outfit,model))
       const scale=z.scale,m=this.m
       const roll=reaction?(reaction.side||.36)*.116*Math.sin(Math.PI*clamp(age/.248)):0

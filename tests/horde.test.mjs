@@ -213,3 +213,23 @@ test('movement and vision only pass through open gates',()=>{
   assert.equal(g.space.cast(g.p,1,z.p,1),1)
 })
 
+test('pursuit phase follows supported metres and cadence remains continuous through both gait boundaries',async()=>{
+  const {strideRate,advanceStride}=await import('../src/infected-motion.js')
+  let previous=0
+  for(let i=1;i<=600;i++){
+    const speed=i/100,rate=strideRate(speed)*speed
+    assert(rate>=previous&&rate-previous<=.048)
+    previous=rate
+  }
+  const z=enemy([2,3])
+  z.speed=1.45;z.scale=1.1
+  const phase=z.phase
+  advanceStride(z,0,false)
+  assert.equal(z.phase,phase)
+  for(let i=0;i<30;i++)advanceStride(z,.02,false)
+  const half=z.phase
+  z.phase=phase
+  for(let i=0;i<120;i++)advanceStride(z,.005,false)
+  assert(Math.abs(z.phase-half)<1e-9)
+  assert(Math.abs((half-phase+2*Math.PI)%(2*Math.PI)-.6*strideRate(1.45)/1.1)<1e-9)
+})

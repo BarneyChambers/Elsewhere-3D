@@ -85,7 +85,7 @@ for(const outfit of Object.keys(outfits)){
 }
 
 test('all infected palette rows warn before contact and recoil from impact',async()=>{
-  assert.ok(rows*library.length<=2048)
+  assert.ok(Math.ceil(rows*library.length/2)<=2048)
   for(const [i,name] of library.entries()){
     const rig=await load(name),sk=rig.mesh.skeleton,stride=sk.bones.length*16
     const atlas=new Float32Array(stride*rows*library.length)

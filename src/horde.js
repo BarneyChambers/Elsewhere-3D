@@ -1,3 +1,4 @@
+import {advanceStride,contact as reachContact} from './infected-motion.js'
 import {infectedInView,applyInjury,rememberImpact} from './infected-hit.js'
 import {crawling,disarmed,impaired,mobility,heightOf} from './injury.js'
 import {livestockInView} from './cattle.js'
@@ -734,9 +735,10 @@ export class Horde{
         const swing=z.attack
         z.attack=Math.max(0,z.attack-dt*1.37)
         speed*=.16
-        if(swing>.46&&z.attack<=.46&&z.onFriend){
+        const touch=swing>1-reachContact&&z.attack<=1-reachContact
+        if(touch&&z.onFriend){
           if(other&&dist2(z.p,friend.p)<(close?1.055:1.285)**2)wound(g,friend)
-        }else if(swing>.46&&z.attack<=.46&&Math.abs(dz)<heightLimit&&distance<(g.driving?1.68:contactRange)&&this.attackWait<=0&&g.space.cast(z.p,contactY,g.p,g.y+(low?.31:1),.065,g.driving)>.99){
+        }else if(touch&&Math.abs(dz)<heightLimit&&distance<(g.driving?1.68:contactRange)&&this.attackWait<=0&&g.space.cast(z.p,contactY,g.p,g.y+(low?.31:1),.065,g.driving)>.99){
           this.attackWait=.421
           if(g.driving)g.damageCar(infectedWear(g.vehicles[g.driving]))
           else g.bite(z)
@@ -810,9 +812,10 @@ export class Horde{
         p=[dry,along].find(q=>!g.space.water(q)&&!g.space.solid(q,g.space.height(q),.291))||z.p
       }
       // Agents pinned by their neighbours should shuffle rather than sprint in place.
-      z.speed=mix(z.speed,Math.min(z.pursuit,Math.abs(speed)+.56,dist(p,z.p)/dt),response)
-      const cadence=low?7.18:z.missing?4.54:z.speed>3.4?1.93:z.speed>1.45?2.42:4.71
-      z.phase=(z.phase+dt*Math.max(.5,z.speed*cadence/z.scale))%TAU
+      const metres=dist(p,z.p)
+      const actual=Math.min(z.pursuit,Math.abs(speed)+.56,metres/dt)
+      z.speed=mix(z.speed,actual,response)
+      advanceStride(z,Math.min(metres,actual*dt),low)
       if(speed>1&&dist2(p,z.p)<dt*dt*.18){
         z.stuck+=dt
         if(z.stuck>.56&&z.wait<=0&&chase){g.bash(z);z.wait=1.02}
