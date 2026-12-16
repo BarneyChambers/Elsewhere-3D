@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
+import {validateLocalRun} from '../src/run-session.js'
 import {World} from '../Elsewhere/src/world.js'
 import {streetTiles,streetPatch} from '../Elsewhere/src/traffic-network.js'
 import {tileAt,centerBox,dist,line} from '../src/geo.js'
@@ -30,6 +32,14 @@ test('the 3D worker sends the same Briar lanes, bays, pedestrian paths and timin
   assert(signals>8)
 })
 
+async function portable(state){
+  const progress=structuredClone(state)
+  validateSurvivor(progress)
+  const file=await saveWorld(new World(progress.seed),{progress})
+  const saved=await readWorldSave(file)
+  return validateSurvivor(saved.progress,saved.seed)
+}
+
 function localGame(options={}){
   const g=at([0,22],options)
   const fs=[]
@@ -48,7 +58,7 @@ function localGame(options={}){
   return g
 }
 
-test('moving cars have physical hulls, walkers stay on paths and saves restore the same crowd once',()=>{
+test('moving cars have physical hulls, walkers stay on paths and saves restore the same crowd once',async()=>{
   const g=localGame()
   const fleet=g.traffic.cars
   const people=g.traffic.people
@@ -61,7 +71,7 @@ test('moving cars have physical hulls, walkers stay on paths and saves restore t
   assert(dist(point,car.p)>1)
   assert(g.space.solid(car.p,car.y))
   for(const person of people.values())assert.equal((person.p[1]+48)%24,6)
-  const snap=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+  const snap=await portable(g.snapshot())
   assert(!snap.vehicles[car.id])
   const resumed=localGame({saved:snap})
   assert.equal(resumed.traffic.cars.size,fleet.size)
@@ -106,7 +116,7 @@ test('streaming past the Timber Row pull-in preserves the original detail offset
   assert.deepEqual(block.detailLayout,[near.data.length/STRIDE,near.indices.length])
 })
 
-test('a failure becomes a recoverable vehicle even after unloading, saving and travelling',()=>{
+test('a failure becomes a recoverable vehicle even after unloading, saving and travelling',async()=>{
   const g=localGame()
   const c=g.traffic.sim.travellers.find(t=>!t.walk)
   const v=g.traffic.cars.get(c.id)
@@ -117,7 +127,7 @@ test('a failure becomes a recoverable vehicle even after unloading, saving and t
   assert.equal(v.hp,0)
   assert.equal(v.signal,2)
   assert.equal(v.v,0)
-  const state=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+  const state=await portable(g.snapshot())
   assert(!state.roadLife.agents.some(a=>a.id===v.id))
   const h=localGame({saved:state})
   assert.equal(h.vehicles[v.id].incident,'breakdown')
@@ -129,6 +139,21 @@ test('a failure becomes a recoverable vehicle even after unloading, saving and t
   assert.equal(h.traffic.cars.size+h.traffic.people.size,0)
 })
 
+test('a stored roadside incident exports from Saved games without rewriting the original slot',async()=>{
+  const g=localGame()
+  const v=[...g.traffic.cars.values()][0]
+  g.traffic.recover(g,v,'abandoned')
+  const old=structuredClone(g.snapshot())
+  old.vehicles[v.id].ride=undefined
+  const saved=await portable(validateLocalRun(old))
+  assert.equal(saved.vehicles[v.id].incident,'abandoned')
+  assert.equal(saved.vehicles[v.id].fuel,0)
+  assert.equal(Object.hasOwn(old.vehicles[v.id],'ride'),true)
+  assert.equal(Object.hasOwn(saved.vehicles[v.id],'ride'),false)
+  old.vehicles[v.id].ride=NaN
+  assert.throws(()=>validateLocalRun(old),/saved values/)
+})
+
 test('no ambient travellers compete with horde or timed benchmarks',()=>{
   for(const options of [{mode:'horde'},{benchmark:true}]){
     const g=localGame(options)
@@ -137,7 +162,7 @@ test('no ambient travellers compete with horde or timed benchmarks',()=>{
   }
 })
 
-test('collision impulses hand control to the vehicle physics exactly once and conserve incoming speed',()=>{
+test('collision impulses hand control to the vehicle physics exactly once and conserve incoming speed',async()=>{
   const g=localGame()
   const v=[...g.traffic.cars.values()].find(v=>v.v>1),before=v.v
   const other={id:'other',model:0}
@@ -149,7 +174,7 @@ test('collision impulses hand control to the vehicle physics exactly once and co
   assert(!g.traffic.cars.has(v.id))
   assert(v.v>before)
   assert.equal(response.closing,17)
-  const state=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+  const state=await portable(g.snapshot())
   assert(!state.roadLife.agents.some(a=>a.id===v.id))
   assert(state.vehicles[v.id].rolling)
 })

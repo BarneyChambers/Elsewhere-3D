@@ -183,6 +183,9 @@ export class RoadLife{
     if(c)this.sim.remove(c)
     this.cars.delete(v.id)
     delete v.traffic
+    // A moving car invalidates its suspension every tick. A persistent
+    // car must omit that cache until it has a measured ride height.
+    if(v.ride===undefined)delete v.ride
     v.modified=true
     v.incident=kind
     if(kind==='breakdown')v.hp=0

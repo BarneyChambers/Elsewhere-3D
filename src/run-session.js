@@ -25,11 +25,20 @@ export function validateLocalRun(state,seed){
   const data=state?.trailPack?.data
   if(data&&mapChanged(state)&&data.seed===state.seed&&data.generator===state.savedGenerator&&
     typeof data.generator==='string'&&/^[a-f0-9]{64}$/.test(data.generator)){
-    const copy={...state}
-    delete copy.trailPack
-    return validateSurvivor(copy,seed)
+    state={...state}
+    delete state.trailPack
   }
-  return validateSurvivor(state,seed)
+  const saved=validateSurvivor(state,seed)
+  // Earlier IndexedDB checkpoints kept an explicitly undefined suspension
+  // cache on traffic incidents. Migrate only affected cars in a new copy.
+  let vehicles
+  for(const [id,v] of Object.entries(saved.vehicles)){
+    if(v.ride!==undefined||!Object.hasOwn(v,'ride'))continue
+    vehicles??={...saved.vehicles}
+    vehicles[id]={...v}
+    delete vehicles[id].ride
+  }
+  return vehicles?{...saved,vehicles}:saved
 }
 
 // Hold the lock until the last transaction completes, including on death.
