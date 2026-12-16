@@ -11,6 +11,7 @@ import {shiftGear} from './gearbox.js'
 import {DriverInput} from './drive-input.js'
 import {FlightYoke} from './air-input.js'
 import {GamePointer} from './game-pointer.js'
+import {CoopSession,inviteRoom} from './coop-session.js'
 import {FrameTimes} from './frame-times.js'
 import {drawFlightStick} from './aircraft-hud.js'
 import {aircraftKey,movedPlanes} from './aircraft.js'
@@ -83,6 +84,7 @@ document.documentElement.style.setProperty('--murals','url("'+GAME_FILES.images.
 class App{
   constructor(){
     const params=new URLSearchParams(location.search)
+    try{sessionStorage.removeItem('elsewhere-load')}catch{}
     this.wheel=new DriverInput()
     this.pointer=new GamePointer(canvas)
     this.dragOnly=params.get('capture')==='off'
@@ -99,6 +101,16 @@ class App{
     this.events();this.home()
     requestAnimationFrame(t=>this.loop(t))
     const linked=()=>{
+      const room=inviteRoom(location.hash)
+      if(this.online||this.loading||this.game)return
+      if(room){this.lobby(room);return}
+      const key=new URLSearchParams(location.hash.slice(1)).get('host')
+      if(/^[0-9a-f]{64}$/.test(key||'')){
+        this.hostKey=key
+        history.replaceState(null,'',location.pathname+location.search)
+        this.lobby()
+        return
+      }
       const siege=params.has('siege')
       const link=readLocation(location.hash)||(siege&&{seed:params.get('siege').trim().slice(0,80)||this.seed,point:null})
       if(link&&!this.loading&&!this.game){
@@ -144,6 +156,7 @@ class App{
     await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,release})
   }
   home(){
+    this.leaveRoom()
     this.releaseRun()
     this.endSurvey()
     this.fitting.clear()
@@ -154,6 +167,70 @@ class App{
     $('home').inert=false;$('home').hidden=false;$('panel').hidden=$('hud').hidden=$('loading').hidden=true
     mainMenu(this.saved,this.settings);update('messages','')
     document.title='Elsewhere 3D'
+  }
+  lobby(room=null){
+    this.show('multiplayer',{room,seed:randomSeed(),name:room?'Guest':'Host',
+      outfit:room?'female-mechanic':'hiker',mode:'explore'})
+  }
+  leaveRoom(){
+    this.online?.finish()
+    this.online=null
+    $('crewHud').textContent=''
+    if(this.panelId==='multiplayer'||this.game){
+      if(inviteRoom(location.hash))history.replaceState(null,'',location.pathname+location.search)
+    }
+  }
+  openRoom(){
+    if(this.panelId!=='multiplayer'||this.online&&this.online.state!=='closed')return
+    const d=this.data
+    d.name=$('crewName').value.trim()||(d.room?'Guest':'Host')
+    d.outfit=$('crewOutfit').value
+    if(!d.room){
+      d.seed=$('crewSeed').value.trim()||randomSeed()
+      d.mode=document.querySelector('input[name="crewMode"]:checked').value
+    }
+    const hello={build:GAME_FILES.build,name:d.name,outfit:d.outfit,...(d.room?
+      {type:'join',room:d.room}:{type:'host',seed:d.seed,mode:d.mode,hostKey:this.hostKey,
+        nonce:crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff})}
+    document.querySelector('[data-do="openRoom"]').disabled=true
+    $('crewProblem').textContent='Connecting…'
+    const session=this.online=new CoopSession({hello,origin:location.origin,change:()=>{
+      if(this.online!==session)return
+      if(this.panelId==='multiplayer'&&!session.host&&session.state==='online'){
+        this.setOut()
+      }else if(this.panelId==='multiplayer'||this.panelId==='pause')panel(this)
+      else if(this.game?.ready&&session.problem)this.game.message(session.problem,7)
+    }})
+    session.connect()
+  }
+  setOut(){
+    const s=this.online
+    if(this.panelId!=='multiplayer'||s?.state!=='online')return
+    this.outfit=s.hello.outfit
+    this.link=null
+    this.start({...s.settings,testKit:true})
+  }
+  roomFrame(t,dt){
+    const s=this.online
+    if(!s||this.loading)return
+    s.step(t,dt,!this.playing)
+    if(!this.game||t<this.nextCrewStatus)return
+    this.nextCrewStatus=t+300
+    const status=s.status,ping=s.state==='online'&&s.rtt!=null?s.rtt+' ms':''
+    const hud=$('crewHud')
+    hud.textContent=s.state==='closed'?'Offline · room closed':status
+    hud.toggleAttribute('data-wait',!this.game.peer)
+    if($('crewStatus'))$('crewStatus').textContent=status
+    if($('crewPing'))$('crewPing').textContent=ping
+  }
+  async copyInvite(){
+    const field=$('crewLink'),note=$('copyResult')
+    if(!field||!note)return
+    field.select()
+    try{
+      await navigator.clipboard.writeText(field.value)
+      note.textContent='Invite copied. Send it to your guest.'
+    }catch{note.textContent='Link selected. Use Copy to share it.'}
   }
   async initView(outfit,companion){
     this.view??=new View(canvas,this.settings)
@@ -178,7 +255,7 @@ class App{
     update('messages','');loading(seed,.06,'Finding a settlement…')
     if(!benchmark)this.lock()
     try{
-      this.releaseSlot=release||(!benchmark&&await claimRun(runId(saved||{seed,nonce,mode})))
+      this.releaseSlot=release||(!this.online&&!benchmark&&await claimRun(runId(saved||{seed,nonce,mode})))
       this.world?.close()
       const world=this.world=new Generator()
       const outfit=benchmark?'hiker':saved?.outfit||this.outfit
@@ -212,7 +289,7 @@ class App{
     g.sound=(ev,p,amp,y,follow)=>this.audio.play(ev,g,p,amp,y,follow)
     g.onDead=()=>{
       if(this.panelId)this.resume(false)
-      if(!g.benchmark){
+      if(!g.benchmark&&!this.online){
         if(this.saved&&runId(this.saved)===runId(g))this.saved=null
         this.lastWrite=this.records.died(runId(g)).catch(()=>{this.saveWarning=true})
         this.lastWrite.then(()=>this.prepareSaves())
@@ -222,6 +299,7 @@ class App{
     }
   }
   async populate(g,start,resume=false,travel=false,flyTo=null,attempt=0){
+    this.online?.suspend()
     this.tileStream=new SectorStream(this.world,g)
     const tiles=this.order(g,1)
     let lighting
@@ -239,6 +317,17 @@ class App{
     const error=await lighting
     if(error)throw error
     g.readyAtSpawn(resume,travel)
+    if(this.online){
+      // Offset only the arriving guest. Both players still generate the
+      // exact same starting area, mission and containers from seed + nonce.
+      if(!travel&&!this.online.host){
+        const spot=g.space.safeSpot([g.p[0]+Math.cos(g.yaw)*1.85,g.p[1]+Math.sin(g.yaw)*1.85],.46,true,3,null,g.y)
+        if(spot){g.p=spot;g.y=g.space.height(spot,g.y);g.room=g.space.room(spot,g.y);g.updateContext()}
+      }
+      this.online.attach(g,()=>{
+        if(this.game===g&&['loot','pack'].includes(this.panelId))panel(this)
+      })
+    }
     if(g.needsRally&&!g.flight){
       if(attempt>=3)throw Error('No streets can hold this horde. Try another starting point.')
       return this.rally(g,attempt)
@@ -363,6 +452,7 @@ class App{
   async travel(q=this.atlas.view){
     const g=this.game
     if(!q)return
+    if(this.online&&q.seed!==g.seed){this.show('pause');return}
     this.seed=q.seed;this.point=[q.x,q.y]
     if(!g||g.seed!==q.seed){this.atlas.hide();this.show('new');return}
     this.save()
@@ -381,6 +471,7 @@ class App{
   }
   save(){
     const g=this.game
+    if(this.online)return Promise.resolve(true)
     if(!g?.ready||g.dead||g.benchmark||this.loading||g.trainTrip||this.panelId==='error')return
     let state
     this.saveProblem=''
@@ -463,6 +554,7 @@ class App{
   }
   close(){
     if(this.opening||this.panelId==='saving')return
+    if(this.panelId==='multiplayer')this.leaveRoom()
     if(this.panelId==='new')this.fitting.clear()
     this.photo?.dispose();this.photo=null
     if(['results','death','error'].includes(this.panelId)){this.home();return}
@@ -503,6 +595,7 @@ class App{
     if(!this.dragOnly&&this.settings.captureMouse)this.pointer.request()
   }
   error(e){
+    if(this.online)this.online.finish()
     if(this.loading){
       this.endSurvey()
       // A partial arrival must never replace the last playable checkpoint.
@@ -517,7 +610,14 @@ class App{
     this.audio.unlock()
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
       this.audio.play(cmd==='close'||cmd==='resume'?'back':'ui')
-    if(cmd==='new'){
+    if(cmd==='multiplayer')this.lobby()
+    else if(cmd==='openRoom')this.openRoom()
+    else if(cmd==='setOut')this.setOut()
+    else if(cmd==='copyInvite')await this.copyInvite()
+    else if(cmd==='regroup'&&g?.peer){
+      const [x,y]=g.peer.p
+      await this.travel({seed:g.seed,x:x+1.8,y})
+    }else if(cmd==='new'){
       this.rules=standardRules;this.rulesOpen=false
       this.seed=randomSeed();this.point=null;this.siege=false;this.mode='survival';this.show('new')
     }else if(cmd==='begin'||cmd==='retry'){
@@ -887,7 +987,11 @@ class App{
       }
       if(!document.pointerLockElement&&this.playing&&performance.now()-this.pointer.requestedAt>380&&!this.game.benchmark)this.show('pause')
     })
-    addEventListener('pagehide',()=>{this.audio.active(false);if(this.panelId!=='saving')this.save()})
+    addEventListener('pagehide',e=>{
+      this.audio.active(false)
+      if(this.panelId!=='saving')this.save()
+      if(!e.persisted)this.online?.finish()
+    })
     addEventListener('blur',()=>{
       this.benchmark?.flag('Lost focus')
       this.release()
@@ -1221,6 +1325,7 @@ class App{
       const raw=Math.max(.00001,(t-this.last)*.001),dt=Math.min(raw,.082)
       this.last=t
       const tapes=this.panelId==='journal'&&this.group==='Tapes'
+      if(this.online)this.roomFrame(t,dt)
       this.audio.update(this.game,this.playing,this.playing||tapes||this.panelId==='pack'||this.panelId==='loot')
       if(tapes)turnDeck(this,panel)
       if(this.playing){

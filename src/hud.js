@@ -1,4 +1,5 @@
 import {throughGlasses} from './observations.js'
+import {peerMarker} from './peer-view.js'
 import {coastDisplay} from './coast-run.js'
 import {powerBar,tyreIndicator,wheelDisplay} from './motor-dash.js'
 import {fuelPercent} from './petrol.js'
@@ -40,8 +41,9 @@ export function mainMenu(saved,settings){
   update('menu',
     (saved?button('continue','Continue','play','primary',icon('arrow')):'')+
     button('new','New game','compass',!saved?'primary':'',saved?'':icon('arrow'))+
+    button('multiplayer','Multiplayer','crew')+
     button('saves','Saved games','save')+button('postcards','Postcards','postcard')+button('atlas','World atlas','map')+button('guide','Field guide','book')+button('settings','Settings','settings'))
-  update('home-footer',`<div class="version">Single player<i></i>V 0.2.0</div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
+  update('home-footer',`<div class="version">Solo &amp; co-op<i></i>V 0.2.0</div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
 }
 export function loading(text,fraction,detail){
   $('loading').hidden=false
@@ -282,6 +284,7 @@ export function drawHud(g,view,settings,metrics){
       markers+=`<i class="spark" style="left:${v.x*100}%;top:${v.y*100}%"></i>`
   }
   if(g.glasses)markers+='<div class="fieldGlass"><i></i><span>'+(animal?(g.sightings?.[animal.a.kind]?'✓ ':'')+animal.label+' &nbsp; · &nbsp; '+Math.round(animal.d)+' m &nbsp; / &nbsp; ':'')+g.glasses+'× &nbsp; / &nbsp; '+((Math.round(g.camYaw*180/Math.PI)%360+360)%360)+'°</span></div>'
+  if(g.peer)markers+=peerMarker(g,view)
   update('markers',markers)
   update('messages',g.messages.filter(m=>m.until>g.time).map(m=>'<span>'+esc(m.text)+'</span>').join(''))
   let timing=metrics.worst?'<br>Peak '+metrics.worst+' ms':''

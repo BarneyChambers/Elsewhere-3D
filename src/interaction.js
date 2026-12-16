@@ -31,7 +31,7 @@ function rollerBlocked(g,f){
   return false
 }
 
-function useDoor(g,f){
+export function useDoor(g,f){
   const before=openAmount(g,f)
   const open=g.space.open.has(f.id)
   if(g.space.blocked.has(f.id))return false
@@ -43,6 +43,7 @@ function useDoor(g,f){
   const length=f.roller?1.186:g.speed>1?.185:.409
   g.doorTimers[f.id]={from:before,to:open?0:1,until:g.time+length,length}
   g.sound(open?'doorShut':'door',f.p,1,f.y);g.navVersion++
+  g.coopWorld?.door(f.id,!open)
   return true
 }
 function finish(g,f){

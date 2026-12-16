@@ -1,6 +1,7 @@
 import {fieldLog} from './field-log.js'
 import {rulesPanel} from './world-rules.js'
 import {galleryHTML,postcards} from './postcards.js'
+import {lobby,roomPause} from './coop-menu.js'
 import {wildlifePanel} from './wildlife-panel.js'
 import {conditionPanel,practicePanel} from './wellbeing-panel.js'
 import {jobPanel} from './unfinished.js'
@@ -248,6 +249,11 @@ export function panel(app){
   const loc=g?g.town+'   /   Day '+pad2(g.day):'Elsewhere 3D'
   let title,tag=loc,body,size=''
   switch(id){
+    case 'multiplayer':
+      title=app.data.room?'Join world':app.online?.room&&app.online.state!=='closed'?'Invite a friend':'Multiplayer'
+      tag='Private co-op  /  2 players';size='crewMenu'
+      body=lobby(app)
+      break
     case 'postcards':
       title='Postcards';tag='Elsewhere travel bureau';size='wide trips'
       body=galleryHTML(app.data,GAME_FILES.trips)
@@ -307,6 +313,10 @@ export function panel(app){
         ${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}</div></div>`
       break
     case 'pause':
+      if(app.online){
+        title='Multiplayer';size='crewMenu';body=roomPause(app.online,g)
+        break
+      }
       title='Paused'
       body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','','<kbd>U</kbd>'))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`
       break
@@ -450,7 +460,7 @@ export function panel(app){
       title='You died';tag='Day '+pad2(g.day)+'  /  '+g.town
       body=(g.deathCause?`<h3>${esc(g.deathCause)} · ${g.date}</h3>`:'')+
         `<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(g.seed)}</p>`+
-        actions(button('quit','Main menu','back'),button('retry','New survivor','arrow','primary'));break
+        actions(button('quit',app.online?.host?'End session':'Main menu','back'),app.online?'':button('retry','New survivor','arrow','primary'));break
     case 'results':{
       const r=app.result
       title='Horde test';tag=r.status+'  /  '+g.round.size+' infected'

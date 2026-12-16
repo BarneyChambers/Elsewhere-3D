@@ -16,6 +16,7 @@ import {recoil} from './field-motion.js'
 import {Impact,contactKick} from './impact.js'
 import {companionPose} from './partner.js'
 import {Survivor,outfits} from './survivor.js'
+import {PeerView} from './peer-view.js'
 import {WildlifeView} from './wildlife-view.js'
 import {Crowd} from './crowd.js'
 import {loadTextures,noiseTexture,makeLabels} from './textures.js'
@@ -238,6 +239,7 @@ export class View {
     this.crowd=new Crowd()
     this.wildlife=new WildlifeView()
     this.fleet=new Fleet()
+    this.peerView=new PeerView()
     this.aircraft=new AircraftView()
     this.gear=new Gear()
     this.scenery=new Scenery()
@@ -499,6 +501,7 @@ export class View {
     this.aircraft.clear()
     this.player?.reset()
     this.friend?.reset()
+    this.peerView.reset()
     for(const {mesh} of this.interiors.values()){
       mesh.removeFromParent();mesh.geometry.dispose()
     }
@@ -718,7 +721,9 @@ export class View {
       }
       if(n<10&&show)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
     }
-    this.fleet.sync(this,g)
+    const ride=this.peerView.sync(this,g,dt,u.soles.value[n])
+    if(u.soles.value[n].w)n++
+    this.fleet.sync(this,g,ride)
     this.aircraft.sync(this,g,dt)
     if(g.flight||g.glasses||g.pilot||g.trainTrip)this.player.root.visible=false
     else body(this.player,g,g.y,!g.talking&&!g.photo?.hide&&!g.driving&&!g.board&&this.camDistance>.76)

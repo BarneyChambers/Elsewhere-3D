@@ -6,7 +6,9 @@ Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wi
 
 For a searchable offline map of both projects run `pnpm codemap` after installing dependencies in a recursive checkout. Open `dist/Code map.html` to explore a system, follow a change from the atlas into 3D, or look up a file, symbol or test.
 
-Single-player, third-person survival in [Elsewhere](https://github.com/BarneyChambers/Elsewhere). A seed generates the world. A new survivor gets a fresh start on a street in one of its settlements. Follow a weak radio signal through the town, set up camp, or take a vehicle out beyond the last houses.
+Third-person survival in [Elsewhere](https://github.com/BarneyChambers/Elsewhere), solo or in a private two-player world. A seed generates the world. A new survivor gets a fresh start on a street in one of its settlements. Follow a weak radio signal through the town, set up camp, or take a vehicle out beyond the last houses.
+
+For **Multiplayer**, open the hosted game, choose Exploration or Survival, then **Create room → Copy invite → Enter world**. The guest opens the copied URL and selects **Join world**. Keep the host tab open. [Multiplayer and hosting](docs/Multiplayer.md) covers what synchronises, local verification, Windows hosting and a persistent HTTPS deployment.
 
 ![The Hiker sprinting past a pizzeria](docs/screens/sprint.jpg)
 

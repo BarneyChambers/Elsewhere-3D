@@ -1,0 +1,126 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {once} from 'node:events'
+import {setTimeout as pause} from 'node:timers/promises'
+import {WebSocket} from 'ws'
+import {CoopSession,PeerMotion,pose,inviteRoom} from '../src/coop-session.js'
+import {createGameServer} from '../tools/serve.mjs'
+import {tunnelOrigin} from '../tools/online.mjs'
+import {world} from './fixture.mjs'
+
+const build='a'.repeat(64)
+const hello={type:'host',build,seed:'Kestrel',nonce:84,mode:'explore',name:'Rowan',outfit:'hiker'}
+function scene(){
+  const g=world({mode:'explore'})
+  g.ready=true
+  return g
+}
+
+test('room links keep host and reconnect credentials out of the invite',()=>{
+  const id='5a'.repeat(16)
+  assert.equal(inviteRoom('#join='+id),id)
+  for(const bad of ['#host='+id,'#join=12','#join='+id+'a','#seed=Rye','#join='+id+'/bad'])assert.equal(inviteRoom(bad),null)
+  assert.equal(tunnelOrigin(' | https://little-mountain-34.trycloudflare.com   |'),'https://little-mountain-34.trycloudflare.com')
+  assert.equal(tunnelOrigin(' https://wrong.trycloudflare.com.example.com '),undefined)
+  assert.equal(tunnelOrigin(' http://wrong.trycloudflare.com '),undefined)
+})
+
+test('sample movement across angle wrap, hold on stalls, discard old sequence and snap after travel',()=>{
+  const g=scene(),m=new PeerMotion()
+  g.yaw=Math.PI-.1;g.speed=5
+  g.p=[-11000001.1234,12100102.589]
+  const a={...pose(g,false),seq:1}
+  m.add(a,20)
+  assert.equal(m.sample(20).p[0],-11000001.123)
+  const b={...a,seq:2,p:[a.p[0]+2,a.p[1]],yaw:-Math.PI+.1}
+  m.add(b,100)
+  m.add({...a,p:[0,0]},101)
+  const half=m.sample(165)
+  assert.ok(Math.abs(half.yaw-Math.PI)<.001)
+  assert.equal(half.p[0],a.p[0]+1)
+  assert.equal(m.sample(510).speed,0)
+  assert.equal(m.sample(5200),null)
+  m.add({...a,seq:3,p:[1,2]},5300)
+  assert.deepEqual(m.sample(5300).p,[1,2])
+  g.driving='car'
+  g.vehicles.car={id:'car',model:4,v:12,ride:0,pitch:.2,bank:.7}
+  m.add({...pose(g,false),seq:4},5400)
+  g.vehicles.car.ride=.2
+  m.add({...pose(g,false),seq:5},5500)
+  assert.equal(m.sample(5555).car.ride,.1)
+  assert.equal(pose(g,true).speed,0)
+})
+
+test('pose rate is independent of rendering, skips idle duplicates and bounds buffered output',()=>{
+  const sent=[],g=scene()
+  const ws={readyState:1,bufferedAmount:0,send:data=>sent.push(JSON.parse(data)),close(){}}
+  const s=new CoopSession({hello,origin:'https://test.example',change(){},socket:url=>{
+    assert.equal(url,'wss://test.example/ws')
+    return ws
+  }})
+  s.connect();ws.onopen()
+  ws.onmessage({data:JSON.stringify({type:'welcome',room:'a'.repeat(32),role:'host',peer:{name:'Guest'}})})
+  s.attach(g)
+  const positions=()=>sent.filter(m=>m.type==='pose')
+  for(let i=0;i<240;i++){g.p[0]=i/60;s.step(i*1000/240,1/240,false)}
+  assert.equal(positions().length,15)
+  for(let i=240;i<960;i++)s.step(i*1000/240,1/240,false)
+  assert.equal(positions().length,18)
+  ws.bufferedAmount=64000
+  for(let i=960;i<1200;i++){g.p[0]=i/60;s.step(i*1000/240,1/240,false)}
+  assert.equal(positions().length,18)
+  ws.bufferedAmount=0
+  s.step(5200,.02,true)
+  assert.equal(positions().length,19)
+  assert.equal(positions().at(-1).paused,true)
+  s.finish()
+  assert.equal(sent.at(-1).type,'leave')
+  assert.ok(!g.coopWorld)
+})
+
+test('two real clients exchange world state and resume the same room across a lost socket',{timeout:15000},async t=>{
+  const tunnel={origin:'https://public.example'},key='b'.repeat(64)
+  const {server,stop}=createGameServer({hostKey:key,tunnel,maxRooms:1})
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(stop)
+  const origin='http://127.0.0.1:'+server.address().port
+  async function client(hello,external=false){
+    const session=new CoopSession({hello,origin:external?tunnel.origin:origin,change(){},
+      socket:()=>new WebSocket(origin.replace('http:','ws:')+'/ws',{origin:external?tunnel.origin:origin})})
+    t.after(()=>session.finish())
+    session.connect()
+    await until(()=>session.state!=='connecting')
+    return session
+  }
+  async function until(condition,step=()=>{}){
+    const end=Date.now()+6000
+    while(!condition()){
+      if(Date.now()>end)assert.fail('room update timed out')
+      step()
+      await pause(10)
+    }
+  }
+  assert.equal((await client(hello,true)).state,'closed')
+  const host=await client({...hello,hostKey:key})
+  assert.equal(host.invite,tunnel.origin+'/#join='+host.room)
+  assert.ok(!host.invite.includes(host.token)&&!host.invite.includes(key))
+  const guest=await client({type:'join',build,name:'Morgan',outfit:'fisherman',room:host.room},true)
+  const a=scene(),b=scene()
+  a.clock=821;b.p=[2,0]
+  host.attach(a);guest.attach(b)
+  const step=()=>{host.step(performance.now(),.02,false);guest.step(performance.now(),.02,false)}
+  await until(()=>a.peer&&b.peer&&b.clock===821,step)
+  assert.equal(a.peer.name,'Morgan')
+  assert.equal(b.peer.name,'Rowan')
+  assert.ok(!JSON.stringify(a.snapshot()).includes('Morgan'))
+  const token=guest.token
+  guest.ws.terminate()
+  await until(()=>guest.state==='retry'&&!a.peer,step)
+  a.clock=960
+  await until(()=>guest.state==='online'&&a.peer&&b.peer&&b.clock===960,step)
+  assert.equal(guest.token,token)
+  host.finish()
+  await until(()=>guest.state==='closed')
+  assert.ok(!b.peer&&!b.coopWorld)
+})

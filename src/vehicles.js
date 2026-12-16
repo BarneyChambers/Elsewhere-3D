@@ -102,7 +102,7 @@ export class Fleet{
     this.euler=new THREE.Euler()
     this.candidates=[]
   }
-  sync(view,g){
+  sync(view,g,peerCar){
     const origin=view.origin,q=view.quality,near=[23,37,58][q]**2,far=[88,126,169][q]**2
     for(const pair of this.bands)for(const m of pair)m.count=0
     this.detail.clear();this.trim.clear()
@@ -114,7 +114,13 @@ export class Fleet{
       list.push({v,d,drivable})
     }
     for(const tile of g.space.sectors.values())for(const v of tile.wrecks)addCandidate(v,false)
-    for(const v of Object.values(g.vehicles))addCandidate(v,true)
+    // At the shared spawn, avoid drawing a second body over the same car.
+    // Local boarding and driving retain their original cabin and doors.
+    const parked=peerCar&&g.vehicles[peerCar.source]
+    const overlap=parked&&Math.abs(parked.y-peerCar.y)<1&&dist2(parked.p,peerCar.p)<1.5**2
+    const local=overlap&&(parked.id===g.driving||parked.id===g.board?.id)
+    if(peerCar&&!local)addCandidate(peerCar,true)
+    for(const v of Object.values(g.vehicles))if(!overlap||local||v!==parked)addCandidate(v,true)
     for(const v of Object.values(g.wreckage))addCandidate(v,false)
     list.sort((a,b)=>a.d-b.d)
     let n=0,shade=0
