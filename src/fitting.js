@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {Expression,deformFace,facialDetail,jacketMask} from './expression.js'
 import {fingers} from './shaders.js'
+import {fitWorkwear,workcloth} from './workwear.js'
 import {fingerArcs} from './grip.js'
 import {sprintClip} from './stride.js'
 import {loadRig,outfits} from './survivor.js'
@@ -117,17 +118,18 @@ export class Fitting{
       this.face=new Expression(name,rig.patch)
       const bend=this.bend=new THREE.Vector2(.34,.36)
       const palmAxis=fingerArcs(mesh,name)
+      fitWorkwear(mesh,name)(true)
       mesh.material.customProgramCacheKey=()=>name
       mesh.material.onBeforeCompile=shader=>{
         Object.assign(shader.uniforms,{...this.face.uniforms,palmAxis:{value:palmAxis},fingerBend:{value:bend},gripStrength:{value:0}})
-        const marker='varying vec3 restSkin;\n'
-        shader.vertexShader=marker+deformFace+fingers+shader.vertexShader.replace('#include <beginnormal_vertex>',
-          '#include <beginnormal_vertex>\nrestSkin=position;vec3 handPosition=position;\nexpressions(handPosition);bendFingers(handPosition,objectNormal);')
+        const marker='varying vec3 restSkin; varying vec4 tailor;\n'
+        shader.vertexShader='attribute vec4 wearRegion;\n'+marker+deformFace+fingers+shader.vertexShader.replace('#include <beginnormal_vertex>',
+          '#include <beginnormal_vertex>\nrestSkin=position;tailor=vec4(wearRegion.rgb,step(7.,-uv.x));vec3 handPosition=position;\nexpressions(handPosition);bendFingers(handPosition,objectNormal);')
           .replace('#include <begin_vertex>','vec3 transformed=handPosition;')
-        shader.fragmentShader=marker+facialDetail+jacketMask+shader.fragmentShader.replace('#include <map_fragment>',`
+        shader.fragmentShader=marker+facialDetail+jacketMask+workcloth+shader.fragmentShader.replace('#include <map_fragment>',`
            #include <map_fragment>
            vec3 paint=pow(max(diffuseColor.rgb,vec3(0.)),vec3(.45455));
-           diffuseColor.rgb=pow(max(vec3(0.),expressionColor(paint,restSkin,3.)),vec3(2.2));`)
+           diffuseColor.rgb=pow(max(vec3(0.),mix(workCloth(expressionColor(paint,restSkin,3.),restSkin,${name==='hiker'?'1.':name==='fisherman'?'-1.':'0.'},false),tailor.rgb,tailor.w)),vec3(2.2));`)
         if(name==='hiker')shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
             #include <map_fragment>
             vec3 r=diffuseColor.rgb;

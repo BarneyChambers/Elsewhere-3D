@@ -1,3 +1,4 @@
+import {workcloth} from './workwear.js'
 import {deformFace,facialDetail,jacketMask} from './expression.js'
 import {canyonStone} from './mesh.js'
 import {signWidth} from './label-atlas.js'
@@ -417,6 +418,7 @@ void main(){
    float pigment=0.;
  #endif
  #ifdef SURVIVOR
+   if(uv.x>-7.){
    expressions(transformed);
    bendFingers(transformed,objectNormal);
    float closed=fist*fistNormal.w;
@@ -426,11 +428,12 @@ void main(){
    }
    transformed+=gripDelta*gripStrength;
    objectNormal=normalize(objectNormal+gripNormal*gripStrength);
+   float coat=worn.z>1.5?wearRegion.w:wearRegion.z;
+   float thick=worn.z>.5?coat*.014:0.;
+   transformed+=normal*(thick+.0067*wearRegion.x*worn.x+.0084*wearRegion.y*step(.5,worn.y));
+   }
    weave=position;
    clothing=wearRegion;
-   float coat=worn.z>1.5?clothing.w:clothing.z;
-   float thick=worn.z>.5?coat*.014:0.;
-   transformed+=normal*(thick+.0067*clothing.x*worn.x+.0084*clothing.y*step(.5,worn.y));
  #endif
  #include <skinbase_vertex>
  #include <skinnormal_vertex>
@@ -721,6 +724,7 @@ uniform sampler2D signs;
 #ifdef SURVIVOR
  ${facialDetail}
  ${jacketMask}
+ ${workcloth}
  uniform sampler2D clothColor;
  uniform sampler2D clothNormals;
  uniform float jacket;
@@ -1737,7 +1741,19 @@ void main(){
    }
    if(uniformRow<0){
      // A rigid accessory has its own pigment and no face or skin texture.
-     albedo*=.93;
+     float dyeFade=fract(identity*13.13);
+     float grey=dot(albedo,vec3(.28,.64,.08));
+     albedo=mix(albedo,grey*vec3(1.037,.974,.84),.117+.22*dyeFade);
+     albedo*=.77+.117*fract(identity*51.71);
+     #ifndef DISTANT
+       int fit=(-uniformRow-1)&3;
+       float height=rest.y-(fit==0?1.64:fit==1?1.443:fit==2?1.643:1.68);
+       float band=smoothstep(.058,.062,height)*(1.-smoothstep(.079,.083,height));
+       float welt=1.-smoothstep(.001,.0035,abs(.084-height));
+       albedo*=1.-band*.53+welt*.23;
+       float weather=noise2(rest.xz*39.+rest.y*19.+identity*213.);
+       albedo*=.86+.224*weather;
+     #endif
    }else{
    #ifndef DISTANT
      albedo*=texture(sickCloth,st).rgb;
@@ -1781,7 +1797,7 @@ void main(){
     sx+=vec2(identity*17.,fract(identity*31.7)*17.);
     float grime=fbm(sx*9.)*.51+noise2(sx*49.)*.31+noise2(sx*139.)*.18;
     float drip=noise2(sx*vec2(145.,14.))*.09;
-    float stain=smoothstep(.54,.69,grime+drip+.079*head-.067+.053*fract(identity*76.));
+    float stain=smoothstep(.563,.708,grime+drip+.063*head-.067+.048*fract(identity*76.));
     float faceFront=smoothstep(.044,.088,face.z);
     vec2 orbit=face.xy-anatomy.xy;
     float mouth=length((orbit+vec2(0.,anatomy.w))*vec2(.77,1.14));
@@ -1791,8 +1807,8 @@ void main(){
     float ring=length(iris);
     albedo*=1.-faceFront*.69*(1.-smoothstep(.007,.031,ring));
     float reflectEye=1.-smoothstep(.003,.008,ring);
-    albedo+=vec3(1.,.92,.45)*reflectEye*faceFront;
-    if(reflectEye*faceFront>.41)emissive=1.32+reflectEye*faceFront;
+    albedo+=vec3(.72,.691,.43)*reflectEye*faceFront;
+    if(reflectEye*faceFront>.41)emissive=1.02+.54*reflectEye*faceFront;
     albedo*=.77+grime*.42;
    #endif
    albedo*=.7+.3*smoothstep(.0,.58,rest.y);
@@ -1828,26 +1844,56 @@ void main(){
    shine=gearKind==2.?.13:.014;
  #endif
  #ifdef SURVIVOR
+   float replaceBack=0.;
+   if(st.x<-7.){
+     float grain=tex(9,vec2(weave.x+.47*weave.z,weave.y-.31*weave.z)*5.4).r;
+     vec3 cloth=clothing.rgb;
+     if(worn.z>1.5&&clothing.w>.5){
+       float value=dot(cloth,vec3(.25,.61,.14));
+       cloth=mix(cloth,value*(worn.z>2.5?vec3(1.19,.471,.28):vec3(.26,.61,.74)),.94);
+     }
+     float seam=1.-smoothstep(.001,.003,abs(weave.x+.008*cos(weave.y*26.)));
+     float faded=clothing.w*(noise2(weave.xy*63.+weave.z*31.)-.5);
+     albedo=cloth*(.862+.257*grain+.143*faded-.16*seam*clothing.w)*(1.-.118*worn.w);
+     spec=.039+.116*worn.w;
+     shine=.019+.033*worn.w;
+   }else{
    n=wovenNormal(n,vp,st);
    vec3 dye=expressionColor(texture(clothColor,st).rgb,weave,d);
    float fabricZone=shellZone(weave);
-   float red=jacket*fabricZone*smoothstep(.19,.45,dye.r-dye.g)*smoothstep(.24,.49,dye.r-dye.b);
+   float red=max(jacket,0.)*fabricZone*smoothstep(.19,.45,dye.r-dye.g)*smoothstep(.24,.49,dye.r-dye.b);
    // An ochre shell like the title art, with the original fleece weave.
-   dye=mix(dye,vec3(dye.r*1.032,dye.r*.46+dye.g*.72,dye.b*.45+dye.r*.048),red);
+   dye=mix(dye,vec3(dye.r*.923,dye.r*.391+dye.g*.714,dye.b*.49+dye.r*.068),red);
+   if(jacket<-.5){
+     float oilskin=smoothstep(.146,.31,min(dye.g,dye.r)-dye.b);
+     dye=mix(dye,vec3(.868*dye.r,.681*dye.g+.068*dye.r,.49*dye.b+.105*dye.g),oilskin);
+   }else if(jacket<.5){
+     float canvas=(1.-smoothstep(1.06,1.16,weave.y))*smoothstep(.09,.36,dye.r-dye.g);
+     dye=mix(dye,dye*vec3(.831,.869,.938),canvas);
+   }
    vec2 coord=vec2(weave.x+.48*weave.z,weave.y);
    float tone=dot(dye,vec3(.29,.61,.1));
    float thread=tex(9,coord*4.7).r;
    float fabric=.62+.58*tone+.27*thread;
-   float replaceBack=0.;
    if(jacket>.5){
-     float rear=(1.-smoothstep(-.021,.008,weave.z))*(1.-smoothstep(.179,.208,abs(weave.x)));
+     float rear=(1.-smoothstep(-.016,.034,weave.z))*(1.-smoothstep(.173,.215,abs(weave.x)));
      float region=rear*smoothstep(.994,1.032,weave.y)*(1.-smoothstep(1.544,1.59,weave.y));
      if(carry.x<1.5){
        float pock=sin(weave.x*25.+weave.y*4.)*.041+sin(weave.y*58.)*.024;
        float seam=1.-smoothstep(.001,.004,abs(weave.y-1.315+weave.x*weave.x*.88));
-       vec3 shell=vec3(.924,.55,.149)*(.86+thread*.27+pock-seam*.29);
+       float side=abs(weave.x);
+       float chest=1.-smoothstep(.006,.012,abs(weave.y-1.319+weave.x*weave.x*.81));
+       float edge=1.-smoothstep(.002,.006,abs(weave.y-1.307+weave.x*weave.x*.81));
+       float dart=1.-smoothstep(.001,.006,abs(side-.134+.018*cos(weave.y*12.)));
+       float seamShade=1.-smoothstep(.008,.114,abs(weave.y-1.368+weave.x*weave.x*.55));
+       float vent=(1.-smoothstep(.33,.4,abs(fract(weave.x*47.)-.5)))*edge;
+       vec3 shell=vec3(.831,.489,.136)*(.871+thread*.243+pock-seam*.19-.14*chest+.07*vent);
+       shell*=1.-.26*seamShade-.056*dart-.101*smoothstep(.134,.195,side);
+       shell=mix(shell,vec3(.25,.248,.193),smoothstep(.008,.036,1.091-weave.y)*.53);
        float strap=(1.-smoothstep(.21,.45,tone))*step(1.069,weave.y)*(1.-smoothstep(1.423,1.466,weave.y))*(1.-smoothstep(.149,.192,abs(weave.x)))*smoothstep(.062,.098,abs(weave.x));
-       dye=mix(dye,shell,max(region,strap*(1.-smoothstep(.207,.235,abs(weave.z)))));
+       float harness=smoothstep(.045,.107,weave.z)*smoothstep(.07,.108,side)*(1.-smoothstep(.173,.205,side));
+       harness*=smoothstep(1.066,1.22,weave.y)*(1.-smoothstep(1.411,1.492,weave.y));
+       dye=mix(dye,shell,max(region,max(strap,harness*(1.-smoothstep(.19,.4,tone)))));
        n=normalize(mix(n,normalize(vn),region*.93));
        replaceBack=region;
      }else if(carry.x>2.5)dye=mix(dye,vec3(.37,.394,.181)*(.42+tone*2.72),region*.88);
@@ -1875,11 +1921,18 @@ void main(){
      if(weave.y<.038)boot=worn.y>1.5?vec3(.53,.51,.436):vec3(.107,.094,.08);
      dye=mix(dye,boot*(.47+tone*1.28+.39*thread),clothing.y*.84);
    }
+   if(jacket>.5&&carry.x>1.5&&weave.z<-.149&&weave.y>1.004&&weave.y<1.62){
+     float edgeWear=1.-smoothstep(.002,.011,abs(abs(weave.x)-.124));
+     dye=mix(dye,vec3(.156,.199,.191)+dye*vec3(.58,.57,.52),.64);
+     dye*=.869+.21*thread+.109*edgeWear;
+   }
    float splash=(1.-smoothstep(.029,.31,weave.y))*smoothstep(.35,.69,fbm(coord*14.7)+thread*.27);
+   dye=workCloth(dye,weave,jacket,carry.x>1.5);
    dye=mix(dye,vec3(.24,.169,.104),splash*.44);
    albedo=dye*1.037*(1.-worn.w*.112);
    spec=.044+.166*worn.w;
    shine=.013+.065*worn.w;
+   }
  #endif
 #endif
  #ifdef TERRAIN

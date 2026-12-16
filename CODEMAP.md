@@ -240,7 +240,7 @@ Resolve prompts, travel speed, obstacles and water entry. Check foot placement, 
 
 Load the selected character and accessories. Blend movement, grip, body contact, expressions, clothing, portraits, impact poses and skin seams.
 
-- **Source** [survivor](src/survivor.js) · [fitting](src/fitting.js) · [body-motion](src/body-motion.js) · [expression](src/expression.js) · [grip](src/grip.js) · [outerwear](src/outerwear.js) · [gear](src/gear.js) · [portraits](src/portraits.js)
+- **Source** [survivor](src/survivor.js) · [fitting](src/fitting.js) · [body-motion](src/body-motion.js) · [expression](src/expression.js) · [grip](src/grip.js) · [outerwear](src/outerwear.js) · [workwear](src/workwear.js) · [gear](src/gear.js) · [portraits](src/portraits.js)
 - **Source** [ragdoll](src/ragdoll.js) · [ragdoll-pose](src/ragdoll-pose.js) · [skin-seams](src/skin-seams.js) · [shelter-eyes](src/shelter-eyes.js)
 - **Tests** [animation](tests/animation.test.mjs) · [body-motion](tests/body-motion.test.mjs) · [expression](tests/expression.test.mjs) · [knockdown](tests/knockdown.test.mjs) · [models](tests/models.test.mjs)
 - **Tools** [characters](tools/characters.mjs) · [gear](tools/gear.mjs) · [portraits](tools/portraits.mjs) · [retarget](tools/retarget.mjs)

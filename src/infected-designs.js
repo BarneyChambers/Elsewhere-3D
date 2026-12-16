@@ -2,9 +2,9 @@
 // space, like the rest of the world materials. Coverage and patterns are
 // evaluated in bind space so they stay put during a cross-fade or fall.
 const paints={
-  milk:0xc9bfab,snow:0xd1d2cb,sand:0xaf9978,ink:0x262931,navy:0x2c3c4d,slate:0x52626a,
+  milk:0xb6ab94,snow:0xb8beb7,sand:0xae9871,ink:0x262931,navy:0x2c3c4d,slate:0x52626a,
   teal:0x456e70,mint:0x85ab9e,sky:0x7391a0,blue:0x3c5770,jade:0x49695c,fir:0x2f4942,
-  moss:0x6d714e,lime:0xb0b05b,lemon:0xd3a335,amber:0xc88d3d,rust:0x954c38,fire:0xd77336,
+  moss:0x6d714e,lime:0x9d9e63,lemon:0xc5953f,amber:0xb58144,rust:0x954c38,fire:0xd77336,
   ruby:0xa3433b,wine:0x633844,rose:0xb37e80,plum:0x614960,bark:0x564035,clay:0x906b52,
   stone:0x8a8880,silver:0xafbab8,gold:0xe1b36d
 }
@@ -223,10 +223,10 @@ function headwear(key,top,trim,crown,brim,box){
     crown(0,105,0,245,116,274,color,.76)
     brim(0,53,85,210,14,232,band,.95)
   }
-  const hat=(color,width=416,height=128)=>{
-    crown(0,64+height/2,0,262,height,276,color,.74)
+  const hat=(color,width=342,height=116)=>{
+    crown(0,57+height/2,-6,253,height,266,color,.81)
     brim(0,52,0,width,17,width+12,color,.97)
-    box(0,75,123,167,35,26,trim)
+    box(-61,77,121,57,24,15,trim)
   }
   const hood=()=>{
     crown(0,75,-25,309,214,300,top,.55)
@@ -244,8 +244,8 @@ function headwear(key,top,trim,crown,brim,box){
   switch(key){
     case '-':break
     case 'toque':
-      crown(0,122,-6,244,139,266,snow,.91)
-      brim(0,211,-13,274,79,288,milk,.77)
+      crown(0,106,-6,243,113,268,snow,.97)
+      brim(0,176,-19,262,65,278,milk,.85)
       for(const s of [-1,1])box(s*47,125,116,10,99,14,silver)
       break
     case 'puff':crown(0,96,0,251,98,276,trim,.87);brim(0,163,-12,288,88,295,top,.73);break
@@ -273,8 +273,8 @@ function headwear(key,top,trim,crown,brim,box){
     case 'veil':hat(milk,373);box(0,-53,0,325,29,338,milk)
       for(const s of [-1,1])box(162*s,24,67,13,159,15,ink)
       break
-    case 'straw':hat(sand,358,119);break
-    case 'ranger':hat(bark,344,136);break
+    case 'straw':hat(sand,349,107);break
+    case 'ranger':hat(bark,337,124);break
     case 'top':hat(ink,319,212);break
     case 'rain':hat(amber,321);box(0,-54,-124,286,233,89,amber);break
     case 'beret':crown(-35,112,-12,283,129,298,trim,1.12);break
@@ -286,11 +286,11 @@ function headwear(key,top,trim,crown,brim,box){
     case 'shield':case 'comms':case 'hard':case 'brimhard':case 'fireman':case 'rescue':
       {
         const color=key==='fireman'?ruby:key==='rescue'?snow:key==='brimhard'?lemon:trim
-        crown(0,111,-6,263,145,286,color,.67)
+        crown(0,103,-6,263,126,281,color,.76)
         brim(0,54,12,key==='brimhard'?309:282,20,key==='fireman'?351:314,color,.97)
         if(key==='shield'||key==='fireman')visor()
         if(key==='comms'||key==='rescue')ears()
-        box(0,184,-4,39,21,154,color)
+        box(0,163,-11,36,19,142,color)
       }
       break
     case 'cycle':cap(trim,top);glasses();break
@@ -465,7 +465,7 @@ export const designs=styles.map(line=>{
     return value|(1<<bit)
   },0)
   const onBack=['tube','tripod','pack','survey','flag','violin','racket'].includes(carry)
-  return {id,onBack,palette:[top,paints[legs],trim,bits],draw(crown,brim,hat,upper,hip){
+  return {id,head,chest,carry,onBack,palette:[top,paints[legs],trim,bits],draw(crown,brim,hat,upper,hip){
     headwear(head,top,trim,crown,brim,hat)
     chestwear(chest,top,trim,upper)
     carrier(carry,top,trim,hip)
@@ -530,7 +530,29 @@ vec3 uniformDye(vec3 original,float lightness){
     if(wear_quilt&&jacket&&abs(fract(h*16.)-.5)>.427)fabric*=.7;
     if(wear_stripe&&fract(rest.x*24.)<.21)fabric=mix(fabric,milk,.55);
     if(longCoat&&front&&jacket&&x<.009)fabric*=.58;
+    // Anchor the durable details to the body under the clothing. Shoulder
+    // reinforcement, worn cuff edges and a folded collar still read when
+    // the hat is out of view. Keep the signs of the job on the chest clear.
+    if(!arm&&!leg&&h>.575){
+      float collar=abs(h-.916+.44*x);
+      float fold=1.-smoothstep(.009,.015,collar);
+      float neck=1.-smoothstep(.119,.143,x);
+      fabric*=1.-.37*fold*neck;
+      if(front&&jacket&&x<.006)fabric*=.77;
+      if(!front&&jacket){
+        float yoke=h+.031*smoothstep(.02,.145,x);
+        fabric*=1.-.18*smoothstep(.816,.842,yoke);
+        if(abs(yoke-.823)<.004)fabric=mix(fabric,trim,.38);
+      }
+    }
+    if(arm&&abs(h-(wear_short?.802:.647))<.009)fabric*=.63;
+    if(leg&&!wear_shorts){
+      float crease=abs(h-.347+.09*rest.x);
+      fabric*=1.-.161*(1.-smoothstep(.002,.019,crease));
+    }
   #endif
-  return fabric*(.78+.43*lightness);
+  float age=fract(identity*51.71);
+  vec3 weathered=mix(fabric,vec3(.38,.347,.297),.049+.11*age);
+  return weathered*(.71+.395*lightness+.08*fract(identity*19.));
 }
 `

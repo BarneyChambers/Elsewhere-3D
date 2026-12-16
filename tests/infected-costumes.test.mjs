@@ -90,3 +90,19 @@ test('work hats fit the eye pivot without oversized peaks or crowns',()=>{
     }
   }
 })
+
+test('a close work cap has a bevel and a shaped peak without adding accessory vertices',()=>{
+  const {data,width}=costumeTexture().image
+  for(const id of ['KIT-01','KIT-03','BLD-02','AGR-01'])for(let i=0;i<4;i++){
+    const row=costumeRow(id,i)*width
+    const sample=(offset,channel)=>Array.from({length:16},(_,j)=>data[(row+offset+j)*4+channel])
+    const height=sample(1,1)
+    const colours=sample(1,3)
+    assert(new Set(height.map(h=>Math.round(h*1000))).size>=3,id+' lacks a shoulder to the crown')
+    assert(new Set(colours).size>=2,id+' lacks lower shading')
+    const brim=sample(17,1)
+    assert(Math.max(...brim.slice(0,8))-Math.min(...brim.slice(0,8))>.003,id+' rigid brim')
+    assert(Math.min(...height)>1.43&&Math.max(...height)<1.96)
+    for(let j=0;j<8;j++)assert(brim[j+8]>brim[j])
+  }
+})

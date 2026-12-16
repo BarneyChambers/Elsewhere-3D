@@ -455,6 +455,36 @@ for(const name of Object.keys(outfits)){
       assert(Math.abs(held[i].dot(b.quaternion))>.99999,'changed '+b.name)
     }
   })
+  test(name+' binds workwear in the existing skin and hides loaded details from an empty pack',async()=>{
+    const a=await rig(name),g=world({mode:'explore',outfit:name})
+    const geo=a.mesh.geometry,n=geo.attributes.position.count
+    const {uv,skinWeight,skinIndex,wearRegion}=geo.attributes
+    const base=geo.index.count
+    const bonded=new Set()
+    let added=0
+    for(const attr of Object.values(geo.attributes))assert.equal(attr.count,n)
+    for(let i=0;i<n;i++)if(uv.getX(i)<-7){
+      added++
+      let total=0
+      for(let j=0;j<4;j++)total+=skinWeight.getComponent(i,j)
+      assert(Math.abs(total-1)<1e-5)
+      bonded.add(a.mesh.skeleton.bones[skinIndex.getX(i)].name)
+      assert(wearRegion.getX(i)>0&&wearRegion.getY(i)>0&&wearRegion.getZ(i)>0)
+    }
+    assert(added>=180&&added<4000,name+' fitted vertices '+added)
+    assert(bonded.has('LeftForeArm')&&bonded.has('RightForeArm'))
+    pose(a,g,{},0)
+    const empty=geo.drawRange.count
+    assert(Number.isFinite(empty)&&empty<=base)
+    g.equip.back='pack'
+    pose(a,g,{w:true},1)
+    assert.equal(geo.drawRange.count,base)
+    if(name==='hiker')assert(base-empty>0)
+    assert.equal(geo.groups.length,0)
+    assert(geo.index.array.every(i=>i<n))
+    assert(geo.attributes.position.array.every(Number.isFinite))
+    assert(geo.attributes.normal.array.every(Number.isFinite))
+  })
   test(name+' keeps the equipment fitted to the same joints across movement and rebases',async()=>{
     const actor=await rig(name)
     const g=world({mode:'explore'})

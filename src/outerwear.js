@@ -19,6 +19,7 @@ export function shellFit(mesh){
   const v=new Vector3()
   let compact=false
   for(let i=0;i<p.count;i++){
+    if(mesh.geometry.attributes.uv.getX(i)<-7)continue
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
     if(y<.995||y>1.617||z>-.012||Math.abs(x)>.204)continue
     const high=smooth((y-1.396)/.21)
