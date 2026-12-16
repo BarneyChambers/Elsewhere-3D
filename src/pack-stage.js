@@ -31,7 +31,7 @@ export class PackStage{
       crouch:false,air:false,sprint:false,stagger:0,health:100,driving:null,seat:null,board:null,flight:null,
       gesture:null,interaction:null,melee:{active:null,readyUntil:0},swimming:false,immersion:0,attack:0,focus:false,dead:false,
       effects:null,reload:null,dryAt:-1,cooldown:0,shotFX:null,prompt:null,evading:null,vault:null,damage:0,torch:false,
-      horde:{nearest:100},space:{height:()=>0,stepAt:()=>null,ground:()=>0},footfall:()=>{}
+      horde:{nearest:100},space:{get:()=>null,height:()=>0,stepAt:()=>null,ground:()=>0},footfall:()=>{}
     })
     Object.defineProperty(pose,'degrees',{value:18})
     actor.root.position.set(0,0,0)

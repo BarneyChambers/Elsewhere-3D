@@ -86,6 +86,10 @@ export function carveRiver(tile,heights,fixed,roads){
     if(!s)continue
     if(skip.length&&skip.some(b=>inside([x,z],b)))continue
     const {level,width}=s
+    // Once a reach joins the sea, its rounded end would otherwise raise
+    // an artificial bank across the surveyed mouth and delta outlets.
+    // The coastal grade already sets these vertices at the tidal datum.
+    if(level===0&&heights[k]<=0)continue
     if(fixed[k]===2){
       // Maintain the building floor, but continue its signed bank height.
       // A zero here would pull the free surface up to the foundation.

@@ -49,6 +49,20 @@ test('all shoreline destinations share the water mask, source elevations and fie
   }
 })
 
+test('each tidal arm opens from the river at sea level for swimmers and the navigation mask',()=>{
+  for(const f of s.arms){
+    const [a,b]=f.p
+    for(let j=0;j<=20;j++){
+      const p=lerp(a,b,j/20),q=p.map(Math.round),d=load(q)
+      load(p)
+      const x=q[0]-d.origin[0]+HALF,z=q[1]-d.origin[1]+HALF
+      assert.ok(space.water(p),f.id+' closed at '+p)
+      assert.ok(Math.abs(space.height(p))<.05,f.id+' changed height at '+p)
+      assert.ok(d.shore[x+z*SIZE],f.id+' chart gap at '+p)
+    }
+  }
+})
+
 test('one channel crosses multiple sectors without a dry sill and a cross-section reaches dry sand',()=>{
   let seams=0,prev
   for(const [i,b] of s.main.p.entries()){
