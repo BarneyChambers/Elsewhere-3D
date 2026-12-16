@@ -12,7 +12,10 @@ const period=.125,radius=96,visibility=56,maxActors=40,maxCommands=12
 const number=(n,lo,hi)=>Number.isFinite(n)&&n>=lo&&n<=hi
 const integer=(n,lo,hi)=>Number.isSafeInteger(n)&&n>=lo&&n<=hi
 const sequence=n=>integer(n,1,Number.MAX_SAFE_INTEGER)
-const key=s=>typeof s==='string'&&/^[A-Za-z0-9_.,:+/#@|=() -]{1,96}$/.test(s)&&s!=='prototype'&&!Object.hasOwn(Object.prototype,s)
+// Atlas building IDs include a tilde between the block and its lot.
+// Restrict keys to single-byte characters that need no JSON escaping so
+// the worst-case channel sizes remain within the room frame budget.
+const key=s=>typeof s==='string'&&/^[A-Za-z0-9_.,:+/#@|=() ~-]{1,96}$/.test(s)&&s!=='prototype'&&!Object.hasOwn(Object.prototype,s)
 const list=(a,n)=>Array.isArray(a)&&a.length<=n
 const quantize=n=>Math.round(n*100)
 const groundDrop=(g,f)=>key(f.id)&&f.id.startsWith('drop/')&&

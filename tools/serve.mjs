@@ -29,7 +29,7 @@ function acceptsGzip(header=''){
 // grants a download only. Room creation and seat recovery use distinct keys.
 const landing=`<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Elsewhere 3D · Private co-op</title>
+<title>Elsewhere 3D · Private co-op</title><link rel="icon" href="data:,">
 <style>
 body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#164353,#061523 75%);color:#ffedcf;font:18px/1.5 system-ui}
 main{max-width:30em;margin:2em;border-top:3px solid #ef9a42;padding:1.4em 0}

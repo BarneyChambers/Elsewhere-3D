@@ -5,6 +5,39 @@ import {infected} from '../src/horde.js'
 import {useDoor} from '../src/interaction.js'
 import {items} from '../src/items.js'
 import {world,flat,advance} from './fixture.mjs'
+import {World} from '../Elsewhere/src/world.js'
+import {Game} from '../src/game.js'
+import {Land} from '../src/tiles.js'
+import {tile,dist} from '../src/geo.js'
+import {chooseSpawn} from '../src/spawn.js'
+
+test('a generated town shares its real atlas IDs, doors and nearest infected',()=>{
+  const atlas=new World('Rye'),land=new Land(atlas),nonce=0
+  const start={...chooseSpawn(atlas,nonce),seed:atlas.seed}
+  const a=new Game(start,{nonce,mode:'survival'}),b=new Game(start,{nonce,mode:'survival'})
+  const [x,y]=start.p.map(tile)
+  for(let i=x-1;i<=x+1;i++)for(let j=y-1;j<=y+1;j++){
+    const data=land.generate(i,j,0)
+    a.integrate(data)
+    b.integrate(structuredClone(data))
+  }
+  a.readyAtSpawn();b.readyAtSpawn()
+  const guest=new CoopWorld(b,{host:false,send(){}})
+  guest.update(.13,player(a))
+  let sent
+  const host=new CoopWorld(a,{host:true,send:data=>{sent=wire(data);guest.receive(sent)}})
+  const near=a.enemies.filter(z=>dist(z.p,b.p)<=56)
+  assert.ok(near.some(z=>z.id.includes('~')))
+  const doors=a.space.nearby(b.p,'doors',32)
+  assert.ok(doors.length)
+  for(const f of doors)a.space.open.add(f.id)
+  host.update(.13,player(b))
+  assert.equal(sent.actors.length,Math.min(near.length,40))
+  assert.equal(sent.doors.length,Math.min(doors.length,20))
+  assert.ok(sent.doors.every(([id])=>b.space.open.has(id)))
+  assert.equal(b.enemies.length,sent.actors.length)
+  assert.ok(guest.following)
+})
 
 const wire=message=>JSON.parse(JSON.stringify(message))
 const player=g=>({p:g.p,y:g.y,name:'Friend',paused:false})
