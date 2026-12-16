@@ -6,9 +6,17 @@ Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wi
 
 For a searchable offline map of both projects run `pnpm codemap` after installing dependencies in a recursive checkout. Open `dist/Code map.html` to explore a system, follow a change from the atlas into 3D, or look up a file, symbol or test.
 
-Single-player, third-person survival in [Elsewhere](https://github.com/BarneyChambers/Elsewhere). A seed generates the world. A new survivor gets a fresh start on a street in one of its settlements. Follow a weak radio signal through the town, set up camp, or take a vehicle out beyond the last houses.
+Third-person survival in [Elsewhere](https://github.com/BarneyChambers/Elsewhere). A seed generates the world. Follow a weak radio signal through town, set up camp or explore beyond the last houses. Play offline on your own or use **J → Team** to meet another survivor through a direct connection. Teammates see each other and complete rallies together. Each keeps a separate simulation and save.
 
 ![The Hiker sprinting past a pizzeria](docs/screens/sprint.jpg)
+
+## Trails and trades
+
+Open **J → Trades** on dry ground to gather workshop supplies. Watch a lesson beside a television or spend a field manual to unlock a trade. Search **B → Trades** for a new way to make a satchel, fit glass, store water or reuse electronics.
+
+Try **J → Shelter** in a bedroom or near an outdoor bedroll. Monitor up to four sites as they age. In **J → Herd**, pair two fed adults in a watered pasture. Use **J → Condition** to wash and mend outdoor clothes.
+
+**J → Add-ons** accepts a local JSON trail from **Export → Trail packs** in the atlas. Use **Example from notes** to make an editable pack with your own route and a workshop recipe. [The guide](docs/Wiki.md#trail-packs) covers the file format, activation and removal.
 
 ## Fieldwork
 

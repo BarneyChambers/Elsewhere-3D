@@ -60,7 +60,7 @@ test('only a searched fixture changes state and an empty case stays clear after 
   for(const key of keys)assert(containers.some(([id])=>id===key))
   const saved=structuredClone(shop),cache={}
   const untouched=roomStock(room,cache)
-  const draw=states=>roomBatch(room,false,undefined,states)
+  const draw=states=>roomBatch(room,false,undefined,0,states)
   assert.deepEqual(draw(untouched),roomBatch(room))
   cache[room.id+'/shelf']={book:1}
   const opened=roomStock(room,cache,untouched)
@@ -94,7 +94,7 @@ test('the Starling Photo counter loses its camera as soon as it is taken, even w
   delete cache[key].camera
   const remaining=roomStock(room,cache,full)
   assert.notEqual(full,remaining)
-  const draw=states=>roomBatch(room,false,undefined,states).indices.length
+  const draw=states=>roomBatch(room,false,undefined,0,states).indices.length
   assert(draw(full)>draw(remaining))
   assert(draw(remaining)>draw(roomStock(room,{[key]:{}})))
 })

@@ -1,4 +1,9 @@
 import {validNotes} from './field-log.js'
+import {validFamilies} from './husbandry.js'
+import {validStudy} from './trade-school.js'
+import {validPack} from './trail-library.js'
+import {validGarments} from './garment-care.js'
+import {validShelter} from './shelter-care.js'
 import {validRules} from './world-rules.js'
 import {gameFormat} from './game.js'
 import {validCondition} from './wellbeing.js'
@@ -126,6 +131,7 @@ function checkTransport(s){
 }
 
 function checkActors(s){
+  if(s.livestock?.families!==undefined)check(validFamilies(s.livestock.families),'herd families')
   if(s.livestock?.pastures!==undefined){
     for(const [key,day] of entries(s.livestock.pastures,'pastures'))
       check(/^-?\d{1,11}:-?\d{1,11}$/.test(key)&&integer(day,1),'pasture care')
@@ -233,6 +239,10 @@ export function validateSurvivor(state,seed=state?.seed){
   check(finite(state,'time','clock')&&state.time>=0&&state.clock>=0,'world time')
   check(within(state.health)&&state.health>0,'health')
   if(state.wellbeing!==undefined)check(validCondition(state.wellbeing),'personal condition')
+  if(state.garments!==undefined)check(validGarments(state.garments),'clothing care')
+  if(state.tradeskills!==undefined)check(validStudy(state.tradeskills),'trades')
+  if(state.trailPack!==undefined)check(state.mode!=='horde'&&validPack(state.trailPack,state.seed),'trail pack')
+  if(state.shelter!==undefined)check(state.mode==='survival'&&validShelter(state.shelter,state),'shelter')
   if(state.finishedShelves!==undefined)for(const [key,day] of entries(state.finishedShelves,'household jobs')){
     check(key.endsWith('/shelf')&&Object.hasOwn(state.cache||{},key)&&
       integer(day,1,1+Math.floor(state.clock/1440)),'household jobs')

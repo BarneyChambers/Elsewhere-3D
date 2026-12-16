@@ -1,5 +1,6 @@
 import {throughGlasses} from './observations.js'
 import {minimap} from './minimap.js'
+import {teammate,rallyPoint} from './expedition.js'
 import {coastDisplay} from './coast-run.js'
 import {powerBar,tyreIndicator,wheelDisplay} from './motor-dash.js'
 import {fuelPercent} from './petrol.js'
@@ -42,7 +43,7 @@ export function mainMenu(saved,settings){
     (saved?button('continue','Continue','play','primary',icon('arrow')):'')+
     button('new','New game','compass',!saved?'primary':'',saved?'':icon('arrow'))+
     button('saves','Saved games','save')+button('postcards','Postcards','postcard')+button('atlas','World atlas','map')+button('guide','Field guide','book')+button('settings','Settings','settings'))
-  update('home-footer',`<div class="version">Single player<i></i>V 0.2.0</div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
+  update('home-footer',`<div class="version">Solo · J for Team<i></i>V 0.2.0</div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
 }
 export function loading(text,fraction,detail){
   $('loading').hidden=false
@@ -279,17 +280,21 @@ export function drawHud(g,view,settings,metrics){
     update('prompts',g.focus&&g.equip.gun?'':riposte?'<div class="action parry">Counter <kbd>Click</kbd> / <kbd>T</kbd></div>':g.interaction||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
   }
   let markers=''
-  function mark(p,y,cls,type,showOff=false){
+  function mark(p,y,cls,type,showOff=false,label=''){
     const projected=view.project(p,y)
     let x=projected?.x,y0=projected?.y
     const off=!projected||x<.04||x>.96||y0<.16||y0>.77
     if(off&&!showOff)return
     if(off){
       x=turn(g.camYaw,heading(sub(p,g.p)))<0?.055:.935
-      y0=.46
+      y0=cls==='teammate'?.34:cls==='rally'?.58:.46
     }
-    markers+=`<span class="target ${cls}" style="left:${x*100}%;top:${y0*100}%">${icon(type,19)}${readableDistance(dist(g.p,p))}</span>`
+    markers+=`<span class="target ${cls}" style="left:${x*100}%;top:${y0*100}%">${icon(type,19)}${label}${readableDistance(dist(g.p,p))}</span>`
   }
+  const peer=teammate(g),rally=rallyPoint(g)
+  if(peer)mark(peer.p,peer.y+2.28,'teammate','link',true,'Team · ')
+  if(rally&&!rally.done&&(!g.marker||dist(rally.p,g.marker)>1))
+    mark(rally.p,(rally.y??g.space.height(rally.p))+1.32,'rally','pin',true,'Rally · ')
   if(!g.flight&&!g.pilot&&g.directions)mark(g.directions.next,g.space.ground(g.directions.next)+1.25,'waypoint','pin',true)
   else if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
   else if(obj.p)mark(obj.p,g.space.height(obj.p)+(obj.p===g.mission?.tower?5:2.22),'','signal',true)

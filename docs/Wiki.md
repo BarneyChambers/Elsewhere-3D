@@ -28,6 +28,58 @@ Wild gathering sites regrow after you empty them. A fishing line uses bait and d
 
 [Land survey](../Elsewhere/app/field-survey.js) · [Crops and fish](../src/fieldwork.js) · [Pastures](../src/livestock.js) · [Field checks](../tests/fieldwork.test.mjs)
 
+## Workshop lessons
+
+Open **J → Trades** on dry, open ground. Choose clay, gravel, sand or rushes. Ten minutes of gathering uses that square for the day. Compare the next square with **L**. You can learn the five trades in any order by spending a field manual on each. Another option is to stand within four metres of a TV in the same room. The programme changes every four hours. Watching takes ten minutes and uses one battery if household power is off.
+
+Use **B → Trades** to check ingredients and workshops. Pottery turns clay into a jar. In **J → Trades** store two measures of spring water, drink from the jar or decant into two bottles. Weave rushes into linen for mending or a satchel. Use masonry for a lined crate or barrel. Glasswork supplies bottles and replacement panes. Electrical salvage gives batteries a second production route.
+
+Stand in front of a broken window with a pane and press **E** to fit it. Take down any boards first. With no pane in your pack, timber and door boards still work as temporary patches.
+
+[Recipes](../src/trade-goods.js) · [Lessons](../src/trade-school.js) · [Glass](../src/window-repair.js) · [Tests](../tests/trade-school.test.mjs)
+
+## Shelter watch
+
+In Survival stand in a bedroom or within three metres of a bedroll outdoors. Choose **J → Shelter → Adopt shelter**. You can monitor four sites. Storm rescue starts an optional emergency immediately. Older buildings may already show weathering when you move in.
+
+Check condition every six game hours. At 20% or below a fire starts. It can spread to bedding, damage nearby barricades and stop you resting. Smoke raises stress and drains energy. Return on foot and use a bottle of spring or untreated water in **J → Shelter**. A timber repair restores 40 percentage points and helps nearby barricades. End the watch when the shelter is above 40%.
+
+[Shelters](../src/shelter-care.js) · [Weathering](../src/facade-age.js) · [Tests](../tests/shelter-care.test.mjs)
+
+## Pasture families
+
+Find two unrelated adults of the same domestic species in one pasture. Feed each with **E** and offer water to a fed animal. Stand within 18 metres of both, open **J → Herd** and spend one cloth and one twine. Expect a birth the next game day. Each pasture supports one birth per day and up to four residents.
+
+The offspring inherits a frame size from one parent, a coat colour from the other and a family trait. Calm animals let you come closer. Early animals mature a day sooner. Feeding young accelerates growth. Use the family entry to mark the pasture. A youngster may wait for safe ground or a free wildlife slot before appearing.
+
+[Families](../src/husbandry.js) · [Care](../src/livestock.js) · [Tests](../tests/husbandry.test.mjs)
+
+## Clothing care
+
+Look in **J → Condition** for the condition of coats, field jackets, scarves and boots. Dirt, wear and moisture reduce warmth or running benefits. Wash with soap and spring water, dry under cover or near a fire, and mend using twine with cloth or linen. Each type shares one condition record across all copies.
+
+[Garments](../src/garment-care.js) · [Tests](../tests/garment-care.test.mjs)
+
+## Trail packs
+
+Choose **Export → Trail packs** in the atlas. Name each map centre, add up to 16 stops and download your pack before changing worlds. Open the matching seed and atlas version in 3D. In **J → Add-ons** open the JSON file or paste its contents, preview and enable it. Only one pack can be installed per survivor. Replacing it resets the previous trail progress. Export your installed copy first if you want to keep the definitions.
+
+Choose **Map next stop**, travel there, then return to Add-ons to check in within 15 metres. Disable a pack to pause it and hide its recipes. Disable then remove it to forget the pack. Items already made stay in your inventory.
+
+Try **Example from notes** for editable JSON made from up to 16 field notes. You can add up to 12 recipes to the recipes array. Each has a title, product, count, station and cost. Stations are hand, bench or heat. Use one to five supplies per recipe. Counts range from one to eight. The editor lists allowed item IDs. Preview again after editing. The game reads data only and runs no scripts from the pack.
+
+[Pack library](../src/trail-library.js) · [Recipe selection](../src/items.js) · [Tests](../tests/trail-library.test.mjs)
+
+## Two-player expeditions
+
+Start Survival or Exploration. Open **J → Team** and share your location with a trusted friend. They can use it in New game to start nearby. Use the same seed and generator. A direct connection can disclose network addresses. Only exchange codes privately. The game needs no microphone or camera.
+
+Choose **Create invitation** and send the code to your friend. They paste it into **Join team** and send their answer back. Paste that answer and choose **Connect**. Leave the optional STUN field blank on a local network. No relay is provided, so some networks cannot connect.
+
+Mark your teammate or set a rally here or at your waypoint. Meet within eight metres on foot. A rally set at your position also requires the same floor. Players share positions and rally progress. Time, creatures, items, fire and other world changes stay local. Leave the team to disconnect. Saving does not store connection codes.
+
+[Team](../src/expedition.js) · [Connection](../src/expedition-link.js) · [Tests](../tests/expedition.test.mjs)
+
 ## Keeping a household
 
 At a refrigerator, press **E** to take food or store up to 24 kg. Power makes food age at a quarter of its usual rate. After an outage, fit a carried battery for 12 hours of cooling. Each domestic sink holds three more bottles once mains water stops. Public sources and rain barrels still work.

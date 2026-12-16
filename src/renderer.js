@@ -2,6 +2,8 @@ import {cars} from './car-models.js'
 import * as THREE from 'three'
 import {T,Batch,STRIDE} from './mesh.js'
 import {buildPlot} from './garden-props.js'
+import {shelterObjects} from './shelter-care.js'
+import {visibleWear} from './facade-age.js'
 import {inWell,stairCamera} from './stairs.js'
 import {riverCamera} from './river-bridges.js'
 import {riverDatum} from './riverbed.js'
@@ -19,6 +21,7 @@ import {EyeView} from './eye-view.js'
 import {recoil} from './field-motion.js'
 import {Impact,contactKick} from './impact.js'
 import {companionPose} from './partner.js'
+import {teammate} from './expedition.js'
 import {Survivor,outfits} from './survivor.js'
 import {WildlifeView} from './wildlife-view.js'
 import {Crowd} from './crowd.js'
@@ -282,6 +285,17 @@ function objectGeometry(obj){
     for(let y of [.07,.48,.89])m.pole(p,y,.05,.42,0x68645e,T.metal,13)
   }
   if(obj.type==='plot')buildPlot(m,obj)
+  if(obj.type==='cinders'){
+    // Low, irregular layers of soot and flaked timber follow the top of
+    // each affected fitting. The live plume uses the shared fire material.
+    m.pole(p,.004,.011,.31,0x392c24,T.gravel,9,.258)
+    for(let i=0;i<9;i++){
+      const angle=i*2.4,r=.093+.035*i,u=[Math.cos(angle),Math.sin(angle)]
+      const q=[u[0]*r,u[1]*r*.74]
+      m.pole(q,.006,.018,.132,0x4a3932,T.gravel,6,.093)
+      m.box(q,.024,.067+.01*i,.019,.042,i%3?0x28201b:0x8b847e,T.wood,u,true)
+    }
+  }
   if(obj.type==='patch'){
     const w=obj.span+.145,h=obj.rise,n=Math.ceil(h/.27)
     // Slabs sit within the reveal so their silhouettes and fixings are
@@ -703,6 +717,8 @@ export class View {
     this.aircraft.clear()
     this.player?.reset()
     this.friend?.reset()
+    this.teamRig?.dispose()
+    this.teamRig=this.teamRequest=null
     for(const {mesh} of this.interiors.values()){
       mesh.removeFromParent();mesh.geometry.dispose()
     }
@@ -741,12 +757,13 @@ export class View {
       let t=near.get(room)
       const display=room.display,bag=display&&g.cache[display.id],empty=!!bag&&!bag[display.item]&&!bag.spoiled
       const glazing=g.glassChanges.get(room.stairs?.id||room.id)
+      const wear=visibleWear(g,room)
       const stock=roomStock(room,g.cache,t?.stock)
-      if(!t||t.empty!==empty||t.glazing!==glazing||t.stock!==stock){
+      if(!t||t.empty!==empty||t.glazing!==glazing||t.wear!==wear||t.stock!==stock){
         if(t){t.mesh.removeFromParent();t.mesh.geometry.dispose()}
-        const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined,stock)),this.mat,true)
+        const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined,wear,stock)),this.mat,true)
         this.scene.add(mesh)
-        near.set(room,t={mesh,empty,glazing,stock})
+        near.set(room,t={mesh,empty,glazing,wear,stock})
       }
       t.seen=g.time;t.frame=this.count
     }
@@ -911,6 +928,35 @@ export class View {
     // flight chart would otherwise draw coarse hills over the first street.
     u.detailFade.value=chart&&(q>0||flying)?this.backdrop.value:0
   }
+  drawTeammate(g,body){
+    const a=teammate(g)
+    if(!a){
+      this.teamRig?.dispose()
+      this.teamRig=this.teamRequest=null
+      return
+    }
+    const nearby=a.mode!=='travel'&&!g.photo&&dist2(a.p,g.p)<76**2&&g.space.get(a.p)
+    if(this.teamRig)this.teamRig.root.visible=false
+    if(!nearby)return
+    if(this.teamRig?.name!==a.outfit){
+      if(this.teamRequest?.name===a.outfit)return
+      const request=this.teamRequest={name:a.outfit}
+      Survivor.create(this,a.outfit).then(actor=>{
+        // A different run may have opened during local rig decoding.
+        if(this.teamRequest!==request){actor.dispose();return}
+        this.teamRig?.dispose()
+        actor.mesh.layers.disable(3);actor.root.visible=false
+        this.teamRig=actor
+        this.scene.add(actor.root)
+      }).catch(()=>{if(this.teamRequest===request)g.message('Teammate visible by marker only')})
+      return
+    }
+    const pose=companionPose(g,a)
+    pose.crouch=a.mode==='crouch'
+    pose.talking=false;pose.prompt=null
+    pose.footfall=()=>{}
+    body(this.teamRig,pose,a.y)
+  }
   sync(g,dt){
     const p=g.p,q=this.quality,origin=this.origin=[tile(p[0])*SIZE,tile(p[1])*SIZE],u=this.uniforms
     applyWeather(u,g,origin,this.settings)
@@ -947,6 +993,7 @@ export class View {
         body(this.friend,state,a.y,!(g.photo?.hide&&g.photo.subject==='free'))
       }
     }
+    this.drawTeammate(g,body)
     for(let i=0;i<2;i++){
       const shadow=this.player.feet.legs[i].shadow
       if(shadow&&this.player.root.visible)u.soles.value[10+i].set(shadow.x,shadow.y,shadow.z,shadow.opacity)
@@ -956,7 +1003,9 @@ export class View {
     this.splinters.sync(g,origin,u.day.value)
     this.debris.sync(g,origin)
     keep.clear()
-    for(const o of g.renderObjects()){
+    const placed=g.renderObjects()
+    if(g.shelter)placed.push(...shelterObjects(g))
+    for(const o of placed){
       if(dist2(o.p,p)>230**2&&o.type!=='tower')continue
       keep.add(o.id)
       let a=this.objects.get(o.id)
@@ -964,12 +1013,17 @@ export class View {
       if(!a||a.userData.ripe!==o.ripe||a.userData.crop!==crop||a.userData.watered!==o.watered){
         if(a){a.removeFromParent();a.geometry.dispose()}
         a=this.gear.object(o.type)||visibleMesh(objectGeometry(o),this.mat);a.userData.ripe=o.ripe
+        if(o.type==='cinders')a.add(this.gear.plume.clone())
         a.userData.crop=crop;a.userData.watered=o.watered
         this.objects.set(o.id,a);this.scene.add(a)
       }
       this.pos(o.p,o.y,a.position)
       a.rotation.y=-Math.atan2(o.u[1],o.u[0])
       if(o.type==='fire')a.children[0].visible=o.until>g.clock&&dist2(o.p,p)<62**2
+      if(o.type==='cinders'){
+        a.children[0].visible=o.lit
+        if(o.glow)lights.push({p:o.p,y:o.y+.45,kind:'fire'})
+      }
       if((o.type==='fire'&&o.until>g.clock)||o.type==='tower')lights.push({...o,y:o.y+(o.type==='fire'?.58:1.26),kind:o.type==='fire'?'fire':'beacon'})
     }
     for(const [id,a] of this.objects)if(!keep.has(id)){

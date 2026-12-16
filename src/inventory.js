@@ -11,6 +11,7 @@ import {fits,packing,placeStack,slotBonus,shoulder,stackSize,storedCount,onRack}
 import {canWear,collectNearby,takeNearby,vicinity} from './vicinity.js'
 import {showPackStage} from './pack-stage.js'
 import {benefitLine,ingredientIn} from './recipe-panel.js'
+import {garmentNote} from './garment-care.js'
 
 const titleOf={back:'Bag',body:'Outerwear',legs:'Trousers',hands:'Hands',feet:'Footwear',gun:'In hand',neck:'Neck'}
 const equipSlots=['body','back','legs','hands','feet','gun']
@@ -94,6 +95,7 @@ function detail(g,id,valueOf){
   if(!i)return '<div class="noVic">Select an item to inspect it.</div>'
   const value=valueOf(id)
   const n=g.bag[id],worn=i.slot&&g.equip[i.slot]===id
+  const care=garmentNote(g,id)
   const cmd=id==='seed'?'Sow':i.place?'Place':i.slot?(worn?'Remove':'Equip'):i.action||(i.group==='Provisions'?(sip(id)?'Drink':'Eat'):'Use')
   const freshness=i.perish&&g.perishable[id]?' · '+Math.max(0,Math.ceil((g.perishable[id]-g.clock)/60))+' h left':''
   const supply=i.slot==='gun'?' · '+(g.bag.ammo||0)+' ammo':''
@@ -101,9 +103,9 @@ function detail(g,id,valueOf){
     <div class="invIdentity">${stamp(id,i.icon)}<div><h3>${esc(i.name)}${amount(n)}</h3>
       <small>${meta(id)} · ${itemMass(n*i.weight)}${freshness}${supply}</small></div></div>
     <div class="saleNote" data-worth="${value.tone}">${value.unit?icon('coins',17):''}<span>${esc(saleSummary(g,id,value))}</span></div>
-    <p>${esc(id==='seed'?sowingPlan(g).note:i.note)}</p>${benefitLine(i)}
+    <p>${esc(id==='seed'?sowingPlan(g).note:i.note)}${care?'<br>'+care+' · J → Condition':''}</p>${benefitLine(i)}
     <div class="invActions">${canUse(i)?clickable(cmd,'use:'+id,cmd+' '+i.name,'gold'):''}
-    ${ingredientIn(id)?clickable('Recipes','recipes:'+id,'Recipes using '+i.name,canUse(i)?'':'gold'):''}
+    ${ingredientIn(id,g)?clickable('Recipes','recipes:'+id,'Recipes using '+i.name,canUse(i)?'':'gold'):''}
     ${clickable('Drop','drop:'+id,'Drop '+i.name)}
     ${n>1?clickable('Drop stack','stack:'+id,'Drop stack of '+i.name):''}</div>
   </div>`
@@ -208,7 +210,7 @@ export function inventory(app){
       return
     }
     if(cmd==='pick'){app.selected=k;g.sound('ui',null,.76)}
-    if(cmd==='recipes'||cmd==='use'&&!canUse(items[k])&&ingredientIn(k)){
+    if(cmd==='recipes'||cmd==='use'&&!canUse(items[k])&&ingredientIn(k,g)){
       app.show('craft',{group:'Ingredient',ingredient:k});return
     }
     if(cmd==='use'){

@@ -40,6 +40,10 @@ test('wiki recipes list actual costs, yields, skills, workstations and ingredien
   assert(byId.get('item-driedfish').related.includes('item-lemon'))
   assert(byId.get('item-lemon').related.includes('item-driedfish'))
   assert.equal(Object.fromEntries(byId.get('item-cell').facts).Workstation,'Workbench')
+  assert.equal(Object.fromEntries(byId.get('item-pane').facts)['Lesson required'],'Glasswork')
+  assert.match(Object.fromEntries(byId.get('item-thread').facts)['Rush twine'],/Rush braid/)
+  assert.match(Object.fromEntries(byId.get('item-empty').facts)['Ingredients per batch'],/Fine sand/)
+  assert(byId.get('item-rush').related.includes('workshop-lessons'))
   assert.equal(Object.fromEntries(byId.get('item-sandwich').facts).Workstation,'None')
 })
 test('wiki shelf lives agree with fresh stock, including constant power and preserved foods',()=>{

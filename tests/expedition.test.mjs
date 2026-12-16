@@ -1,0 +1,250 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {closeExpedition,expeditionAction,expeditionPanel,rallyPoint,stepExpedition,teammate} from '../src/expedition.js'
+import {readDescription} from '../src/expedition-link.js'
+import {readLocation} from '../src/location.js'
+import {panel} from '../src/panels.js'
+import {View} from '../src/renderer.js'
+import {Survivor} from '../src/survivor.js'
+import {world} from './fixture.mjs'
+
+const sdp=['v=0','m=application 9 UDP/DTLS/SCTP webrtc-datachannel','a=candidate:1 udp',''].join('\r\n')
+function peers(t){
+  const sockets=[]
+  class Peer{
+    constructor(options){
+      this.options=options;this.iceGatheringState='complete';sockets.push(this)
+    }
+    createDataChannel(label,options){
+      assert.deepEqual(options,{negotiated:true,id:0,ordered:true})
+      const data=[]
+      return this.channel={readyState:'connecting',bufferedAmount:0,data,
+        send:v=>data.push(v),close(){this.readyState='closed'}}
+    }
+    createOffer(){return {type:'offer',sdp}}
+    createAnswer(){return {type:'answer',sdp}}
+    setLocalDescription(desc){this.localDescription=desc}
+    setRemoteDescription(desc){this.remoteDescription=desc}
+    close(){this.closed=true}
+  }
+  const previous=globalThis.RTCPeerConnection
+  globalThis.RTCPeerConnection=Peer
+  const a=world(),b=world()
+  b.p=[38,0]
+  t.after(()=>{
+    closeExpedition(a);closeExpedition(b)
+    if(previous)globalThis.RTCPeerConnection=previous
+    else delete globalThis.RTCPeerConnection
+  })
+  const act=(g,action,code='',server='')=>expeditionAction(g,action,()=>{},{
+    getElementById:id=>({value:id==='teamServer'?server:code})
+  })
+  const output=g=>expeditionPanel(g).match(/id="teamOutput"[^>]*>([^<]+)/)?.[1].replaceAll('&quot;','"')
+  function drain(){
+    let pending=true
+    while(pending){
+      pending=false
+      for(const [from,to] of [[0,1],[1,0]]){
+        const {data}=sockets[from].channel
+        while(data.length){
+          sockets[to].channel.onmessage?.({data:data.shift()})
+          pending=true
+        }
+      }
+    }
+  }
+  async function connect(){
+    await act(a,'invite')
+    await act(b,'join',output(a))
+    await act(a,'accept',output(b))
+    for(const {channel} of sockets){
+      channel.readyState='open';channel.onopen()
+    }
+    drain()
+  }
+  return {a,b,act,output,sockets,drain,connect}
+}
+
+test('opening Team is offline, the start fragment works, and a mismatched world never creates a guest peer',async t=>{
+  const {a,b,act,output,sockets}=peers(t)
+  const html=expeditionPanel(a)
+  assert.match(html,/Create invitation/)
+  const fragment=html.match(/id="teamLocation"[^>]*value="([^"]+)/)[1].replaceAll('&amp;','&')
+  assert.deepEqual(readLocation(fragment),{seed:a.seed,point:a.p})
+  assert.equal(sockets.length,0)
+  await act(a,'invite','','https://untrusted.invalid')
+  assert.equal(sockets.length,0)
+  await act(a,'invite')
+  const invite=JSON.parse(output(a))
+  assert.deepEqual(sockets[0].options,{iceServers:[]})
+  for(const overwrite of [{seed:'different'},{generator:'another'},{type:'answer'},
+    {sdp:sdp+'m=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'},{sdp:'x'.repeat(66000)}]){
+    await act(b,'join',JSON.stringify({...invite,...overwrite}))
+    assert.equal(sockets.length,1)
+  }
+  assert.throws(()=>readDescription('null',a.seed),/complete/)
+  await act(b,'join',output(a),'stun.example.org:3478')
+  assert.deepEqual(sockets[1].options,{iceServers:[{urls:'stun:stun.example.org:3478'}]})
+  const bad={...JSON.parse(output(b)),room:'f'.repeat(32)}
+  await act(a,'accept',JSON.stringify(bad))
+  assert.equal(sockets[0].remoteDescription,undefined)
+  assert.match(expeditionPanel(a),/another invitation/)
+  await act(a,'accept',output(b))
+  assert.equal(sockets[0].remoteDescription.type,'answer')
+})
+
+test('a verified team exchanges positions, marks only by choice and visits a shared rally on foot',async t=>{
+  const {a,b,act,connect,sockets,drain}=peers(t)
+  await connect()
+  assert.deepEqual(teammate(a).p,b.p)
+  assert.deepEqual(teammate(b).p,a.p)
+  assert.match(expeditionPanel(a),/Two survivors connected/)
+  assert.doesNotMatch(expeditionPanel(a),/teamOutput/)
+  const before=structuredClone(b.bag)
+  await act(a,'ping');drain()
+  assert.deepEqual(rallyPoint(b).p,a.p)
+  assert(!b.marker)
+  await act(b,'mark');assert.deepEqual(b.marker,a.p)
+  assert.notEqual(b.marker,rallyPoint(b).p)
+  b.p=[3,0];b.driving='car'
+  stepExpedition(b,.12);drain()
+  assert(!rallyPoint(a).done)
+  b.driving=null;b.y=6
+  stepExpedition(b,.12);drain()
+  assert(!rallyPoint(a).done)
+  b.crouch=true;b.y=0
+  stepExpedition(b,.12);drain();stepExpedition(a,.12);drain()
+  assert(rallyPoint(a).done&&rallyPoint(b).done)
+  assert.equal(teammate(a).mode,'crouch')
+  assert.deepEqual(b.bag,before)
+  assert(!JSON.stringify(a.snapshot()).includes('webrtc-datachannel'))
+  assert(!Object.hasOwn(a.snapshot(),'team'))
+  await act(a,'follow')
+  assert.deepEqual(a.marker,b.p)
+  const channel=sockets[0].channel
+  channel.bufferedAmount=65536
+  stepExpedition(a,.11)
+  assert.deepEqual(channel.data,[])
+  await act(a,'leave')
+  assert(sockets[0].closed)
+  assert(!teammate(a)&&!rallyPoint(a))
+  sockets[1].channel.onclose()
+  assert(!teammate(b)&&sockets[1].closed)
+})
+
+test('J → Team is available in both open-world modes and never opens a connection on its own',t=>{
+  const {a,sockets}=peers(t)
+  const element={querySelectorAll:()=>[]}
+  globalThis.document={getElementById:()=>element}
+  t.after(()=>{delete globalThis.document})
+  for(const mode of ['survival','explore']){
+    a.mode=mode
+    panel({panelId:'journal',group:'Team',game:a})
+    assert.match(element.innerHTML,/data-do="group:Team"/)
+    assert.match(element.innerHTML,/data-do="expedition:invite"/)
+    assert.match(element.innerHTML,/data-do="expedition:join"/)
+  }
+  a.mode='horde'
+  panel({panelId:'journal',group:'Team',game:a})
+  assert.doesNotMatch(element.innerHTML,/data-do="group:Team"|data-do="expedition:/)
+  assert.equal(sockets.length,0)
+})
+
+test('expiry, network failure and cancellation each release the peer with no automatic rejoin',async t=>{
+  const {a,b,sockets,act}=peers(t)
+  let pulse
+  t.mock.method(globalThis,'setInterval',fn=>{pulse=fn;return 0})
+  let now=Date.now()
+  t.mock.method(Date,'now',()=>now)
+  await act(a,'invite')
+  now+=301000;pulse()
+  assert(sockets[0].closed)
+  assert.match(expeditionPanel(a),/expired/)
+  await act(a,'invite')
+  sockets[1].connectionState='failed'
+  sockets[1].onconnectionstatechange()
+  assert.match(expeditionPanel(a),/failed/)
+  assert(sockets[1].closed)
+  const creating=act(b,'invite')
+  closeExpedition(b)
+  await creating
+  assert(sockets[2].closed)
+  assert.equal(sockets.length,3)
+  assert.doesNotMatch(expeditionPanel(b),/teamOutput/)
+})
+
+test('the nearby teammate uses a real animated rig, never writes footsteps and releases on disconnect',async t=>{
+  const {a,b,connect,drain}=peers(t)
+  await connect()
+  globalThis.self=globalThis
+  globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
+  t.after(()=>{delete globalThis.self;delete globalThis.createImageBitmap})
+  const bytes=new Uint8Array(readFileSync('assets/characters/hiker.glb'))
+  const {scene,animations}=await new GLTFLoader().parseAsync(bytes.buffer,'')
+  const mesh=scene.getObjectByProperty('isSkinnedMesh',true)
+  const actor=new Survivor({material:()=>({defines:{}})},'hiker',{root:scene,mesh,animations})
+  const view={teamRig:actor}
+  const start=a.tracks.length
+  let frames=0
+  const pose=(rig,state,y)=>{
+    rig.root.position.set(state.p[0],y,state.p[1])
+    rig.pose(state,frames/60,1/60)
+    rig.root.updateMatrixWorld(true)
+    frames++
+  }
+  for(let i=0;i<40;i++){
+    b.speed=2;b.p[1]-=2/60
+    stepExpedition(b,1/60);drain();stepExpedition(a,1/60);drain()
+    View.prototype.drawTeammate.call(view,a,pose)
+  }
+  assert.equal(frames,40)
+  for(const bone of mesh.skeleton.bones)assert(bone.matrixWorld.elements.every(Number.isFinite))
+  assert.equal(a.tracks.length,start)
+  let disposed=false
+  actor.dispose=()=>{disposed=true}
+  closeExpedition(a)
+  View.prototype.drawTeammate.call(view,a,pose)
+  assert(disposed)
+})
+
+test('simultaneous rally points converge and a dead survivor disconnects without a retry',async t=>{
+  const {a,b,connect,act,drain,sockets}=peers(t)
+  await connect()
+  await act(a,'ping');await act(b,'ping');drain()
+  assert.deepEqual(rallyPoint(a).p,a.p)
+  assert.deepEqual(rallyPoint(b).p,a.p)
+  await act(b,'ping');drain()
+  assert.deepEqual(rallyPoint(a).p,b.p)
+  a.dead=true;stepExpedition(a,.01)
+  assert(sockets[0].closed)
+  await act(a,'invite')
+  assert.equal(sockets.length,2)
+})
+
+test('a forged handshake cannot start position sharing',async t=>{
+  const {a,act,sockets}=peers(t)
+  await act(a,'invite')
+  const {channel}=sockets[0]
+  channel.readyState='open';channel.onopen()
+  channel.onmessage({data:'["position",5,0,0,0,1,"walk","hiker",0]'})
+  assert(sockets[0].closed)
+  assert.equal(channel.data.length,1)
+  assert(!teammate(a))
+})
+for(const [title,data] of [
+  ['an unknown action','["changeInventory",100]'],
+  ['an invalid world coordinate','["position",1e32,0,0,0,2,"walk","hiker",0]'],
+  ['a malformed position','["position",0,null,0,0,2,"walk","hiker",0]'],
+  ['an unrecognised model','["position",0,0,0,0,2,"walk","unknown",0]'],
+  ['oversized input','x'.repeat(1200)]
+])test(title+' closes the link without mutating local resources',async t=>{
+  const {a,connect,sockets}=peers(t)
+  await connect()
+  const before=structuredClone(a.bag)
+  sockets[0].channel.onmessage({data})
+  assert(!teammate(a)&&sockets[0].closed)
+  assert.deepEqual(a.bag,before)
+  assert.equal(a.marker,null)
+})

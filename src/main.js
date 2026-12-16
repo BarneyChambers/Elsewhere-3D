@@ -2,6 +2,12 @@ import {maxBatch} from './craft-plan.js'
 import {recipeFor} from './recipe-panel.js'
 import {listen,recallNote,writeNote} from './field-log.js'
 import {changeRule,standardRules} from './world-rules.js'
+import {closeExpedition,expeditionAction,stepExpedition} from './expedition.js'
+import {herdAction} from './husbandry.js'
+import {shelterAction} from './shelter-care.js'
+import {garmentAction} from './garment-care.js'
+import {tradeAction} from './trade-school.js'
+import {previewPack,readPackFile,packAction,downloadPack} from './trail-library.js'
 import {recoverVehicle} from './rollover.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
 import {motorAction,motorInput} from './motor-panel.js'
@@ -62,7 +68,7 @@ import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
 const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {Records,runId,mapChanged} from './saves.js'
-import {claimRun,copyRun,openRun,importOptions} from './run-session.js'
+import {claimRun,copyRun,openRun,importOptions,validateLocalRun} from './run-session.js'
 import {validateSurvivor} from './survivor-save.js'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
@@ -118,7 +124,7 @@ class App{
     try{
       for(const entry of await this.records.list()){
         try{
-          const last=validateSurvivor(await this.records.get(entry),entry.seed)
+          const last=validateLocalRun(await this.records.get(entry),entry.seed)
           if((!this.game||this.game.dead)&&!this.loading&&this.saved===previous){
             this.saved=last;mainMenu(last,this.settings)
           }
@@ -131,14 +137,15 @@ class App{
     this.show('saves',await this.records.list())
   }
   releaseRun(){
+    closeExpedition(this.game)
     const release=this.releaseSlot
     this.releaseSlot=null
     if(release)Promise.resolve(this.lastWrite).then(release,release)
   }
   async continueRun(id){
-    const {saved,release,degraded,changed}=await openRun(this.records,id)
+    const {saved,release,degraded,changed,omittedTrail}=await openRun(this.records,id)
     if(!release){
-      this.show('runCopy',{saved,seed:saved.seed,locked:true,degraded,changed})
+      this.show('runCopy',{saved,seed:saved.seed,locked:true,degraded,changed,omittedTrail})
       return
     }
     await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,release})
@@ -536,7 +543,7 @@ class App{
       const saved=tripState(GAME_FILES.trips,k,this.data.survival,crypto.getRandomValues(new Uint32Array(1))[0])
       if(saved)await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved})
     }else if(cmd==='saves')await this.showSaves()
-    else if(cmd==='archive')await this.export(validateSurvivor(await this.records.get(this.data[+k])))
+    else if(cmd==='archive')await this.export(validateLocalRun(await this.records.get(this.data[+k])))
     else if(cmd==='continue'||cmd==='loadRun'){
       this.opening=true
       try{await this.continueRun(cmd==='continue'?runId(this.saved):this.data[+k].id)}
@@ -600,6 +607,33 @@ class App{
     }
     else if(cmd==='workbench'&&this.panelId==='loot')this.show('craft',{group:'Workbench'})
     else if(cmd==='markField'&&this.panelId==='map')this.show('journal',{group:'Field'})
+    else if(cmd==='openTrades'&&this.panelId==='craft')this.show('journal',{group:'Trades'})
+    else if(cmd==='tradeRecipes'&&this.panelId==='journal')this.show('craft',{group:'Trades'})
+    else if(cmd==='trail'&&this.panelId==='journal'&&this.group==='Add-ons'){
+      if(k==='open'){$('trailFile').click();return}
+      if(k==='recipes'){this.show('craft',{group:'Add-ons'});return}
+      if(k==='export'){downloadPack(g,document);return}
+      if(k==='preview')previewPack(g,$('trailText').value)
+      else if(packAction(g,k)){
+        this.save()
+        if(k==='mark'){this.show('map',{fieldMark:true});return}
+      }
+      panel(this)
+    }
+    else if(this.panelId==='journal'&&(cmd==='trade'&&this.group==='Trades'||cmd==='garment'&&(this.group||'Condition')==='Condition')){
+      const y=$('panel').querySelector('.sheet').scrollTop
+      if((cmd==='trade'?tradeAction:garmentAction)(g,k))this.save()
+      if(g.dead)return
+      panel(this)
+      $('panel').querySelector('.sheet').scrollTop=y
+    }
+    else if(cmd==='expedition'&&this.panelId==='journal'&&this.group==='Team'){
+      await expeditionAction(g,k,()=>{if(this.game===g&&this.panelId==='journal'&&this.group==='Team')panel(this)})
+    }
+    else if(this.panelId==='journal'&&(cmd==='herd'&&this.group==='Herd'||cmd==='shelter'&&this.group==='Shelter')){
+      if((cmd==='herd'?herdAction:shelterAction)(g,k))this.save()
+      panel(this)
+    }
     else if(this.panelId==='journal'&&this.group==='Field'&&
       ['writeNote','editNote','cancelEdit','removeNote','recallNote','listen'].includes(cmd)){
       let changed=false
@@ -670,7 +704,7 @@ class App{
       $('panel').querySelector('.item.chosen')?.scrollIntoView({block:'nearest'})
     }
     else if(cmd==='make'||cmd==='batch'){
-      const r=recipeFor(k)
+      const r=recipeFor(k,g)
       if(r&&g.craft(k,cmd==='batch'?maxBatch(g,r):1))this.save()
       this.selected=k;panel(this)
     }
@@ -841,6 +875,13 @@ class App{
         $('rule-'+key)?.focus({preventScroll:true})
         return
       }
+      if(e.target.id==='trailFile'&&this.panelId==='journal'&&this.group==='Add-ons'){
+        const g=this.game,file=e.target.files[0]
+        if(file)readPackFile(g,file).then(()=>{
+          if(this.game===g&&this.panelId==='journal'&&this.group==='Add-ons')panel(this)
+        })
+        return
+      }
       if(e.target.id==='tripShelf'&&this.panelId==='postcards'){
         this.cmd('shelf:'+e.target.value).then(()=>$('tripShelf')?.focus({preventScroll:true})).catch(err=>this.error(err))
       }else this.audio.preview(e.target.dataset?.option)
@@ -906,7 +947,7 @@ class App{
       }
       if(!document.pointerLockElement&&this.playing&&performance.now()-this.pointer.requestedAt>380&&!this.game.benchmark)this.show('pause')
     })
-    addEventListener('pagehide',()=>{this.audio.active(false);if(this.panelId!=='saving')this.save()})
+    addEventListener('pagehide',()=>{closeExpedition(this.game);this.audio.active(false);if(this.panelId!=='saving')this.save()})
     addEventListener('blur',()=>{
       this.benchmark?.flag('Lost focus')
       this.release()
@@ -1267,6 +1308,8 @@ class App{
           if(!g.driving)this.input.jump=false
           this.input.tap=this.input.shove=false
         }
+        if(g.dead)closeExpedition(g)
+        else stepExpedition(g,dt)
         const simulated=record?performance.now():0
         view.draw(g,dt)
         const drawn=record||this.input.mouseAt?performance.now():0
