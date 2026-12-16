@@ -6,7 +6,9 @@ Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wi
 
 For a searchable offline map of both projects run `pnpm codemap` after installing dependencies in a recursive checkout. Open `dist/Code map.html` to explore a system, follow a change from the atlas into 3D, or look up a file, symbol or test.
 
-Run `node tools/architecture-lab.mjs` and open **dist/Architecture.html** to rotate a generated building, change its climate, search a Getty branch or save a PNG. Try AAT `300005694` from seed 0 to find a ger. The links underneath the filters open Getty records. Hover over a term for its scope note. The viewer runs offline.
+Run `pnpm build` and then `node tools/architecture-lab.mjs`. Open **dist/Architecture.html** to rotate a generated building, change its climate, search a Getty branch or save a PNG. Try AAT `300005694` from seed 0 to find a ger. Use **Overhead** at seed 439 to see a riad garden. The links underneath the filters open Getty records. Hover over a term for its scope note. The viewer runs offline.
+
+**Visit a building** lists 21 examples in generated towns. These are separate from the single-parcel studies. Choose an address and open the atlas or the 3D exploration start. Keep all three HTML files together. The lab build checks each address against its named world, including the actual entrance, and stops if a site needs review.
 
 For reproducible exports, run `node tools/architecture-study.mjs house.png --seed 104` or intersect Getty branches with `node tools/architecture-study.mjs house.png 300005694 300014107`. Parcel seeds describe individual designs. See [the shared schema, coverage and construction references](Elsewhere/architecture/Architecture.md). The atlas pin check, integration tests and 4,096 image comparisons run in the atlas parity workflow.
 

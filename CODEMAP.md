@@ -269,10 +269,12 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 Resolve districts, neighbourhood styles and local signs. Turn footprints into urban shells, roof profiles, facades, shopfronts and region-specific details.
 
 - **Source** [AAT facade](src/aat-facades.js) · [substructure](src/aat-foundations.js) · [masonry](src/aat-masonry.js) · [roof](src/aat-roofs.js) · [terraces](src/aat-terraces.js) · [round dwellings](src/aat-round.js) · [styles](src/aat-styles.js)
+- **Source** [court gardens](src/aat-courts.js) · [entrances](src/aat-entrance.js) · [rainwater collection](src/aat-rain.js)
+- **Tests** [courts](tests/aat-courts.test.mjs) · [entrances](tests/aat-entrance.test.mjs) · [rainwater](tests/aat-rain.test.mjs)
 - **Source** [stair fittings](src/aat-stairs.js) · [room layout](src/aat-layouts.js)
 - **Tests** [integration](tests/architecture-integration.test.mjs) · [pixels](tests/architecture-pixels.json) · [facades](tests/aat-facades.test.mjs) · [masonry](tests/aat-masonry.test.mjs) · [terraces](tests/aat-terraces.test.mjs) · [roofs](tests/aat-roofs.test.mjs) · [round dwellings](tests/aat-round.test.mjs) · [interiors](tests/aat-interiors.test.mjs)
 - **Tools** [architectural studies](tools/architecture-study.mjs) · [CPU renderer](tools/architecture-render.mjs)
-- **Tools** [lab build](tools/architecture-lab.mjs) · [lab controls](tools/architecture-view.js) · [lab layout](tools/architecture-lab.html)
+- **Tools** [lab build](tools/architecture-lab.mjs) · [lab controls](tools/architecture-view.js) · [lab layout](tools/architecture-lab.html) · [world addresses](tools/architecture-places.json)
 - **Source** [regions](src/regions.js) · [neighbourhoods](src/neighbourhoods.js) · [regional-signs](src/regional-signs.js) · [regional-trim](src/regional-trim.js) · [chinese-rivers](src/chinese-rivers.js) · [chinese-roofs](src/chinese-roofs.js) · [chinese-streets](src/chinese-streets.js) · [medina](src/medina.js)
 - **Source** [souq](src/souq.js) · [buildings](src/buildings.js) · [city-finish](src/city-finish.js) · [city-roofs](src/city-roofs.js) · [fascia](src/fascia.js) · [house-trim](src/house-trim.js) · [roof-works](src/roof-works.js) · [roofline](src/roofline.js)
 - **Source** [skyline-shapes](src/skyline-shapes.js) · [service-wall](src/service-wall.js) · [windows](src/windows.js) · [glazing](src/glazing.js) · [shop-display](src/shop-display.js)

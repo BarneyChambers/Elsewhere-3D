@@ -116,11 +116,11 @@ function shade(sun,x,y,z,bias){
     ((depth[i+size]>d)*(1-a)+(depth[i+size+1]>d)*a)*b
 }
 
-export function renderBuilding(batches,size=96,azimuth=.63){
+export function renderBuilding(batches,size=96,azimuth=.63,pitch=.487){
   if(!Number.isInteger(size)||size<1||size>2048)throw RangeError('Invalid render size')
   const n=size*2,sun=projection(batches,n,-.51,.91)
   raster(sun)
-  const view=projection(batches,n,azimuth,.487)
+  const view=projection(batches,n,azimuth,pitch)
   const {right,down,eye,dx,dy,depth,scale,ground}=view
   const {colour,light}=raster(view,sun)
   const rgba=new Uint8ClampedArray(size*size*4)

@@ -1,5 +1,6 @@
 import {roofLife,roofLifeCatalog as ids} from '../Elsewhere/src/roof-life.js'
 import {T} from './mesh.js'
+import {parapetOutlet} from './aat-rain.js'
 import {add,area,at,contains,dist,normal,sub,unit} from './geo.js'
 
 // Prefer a front corner, leaving a central access strip for vents and
@@ -25,7 +26,8 @@ export function drawTerrace(tile,f,d,y){
     const a=ps[i],b=ps[(i+1)%ps.length],u=unit(sub(b,a)),len=dist(a,b)
     const p=x=>add(a,u,len*x)
     const cut=i===0&&len>2&&d.cover==='earth'
-    m.box(p(.5),y,len,.47,.144,c,T.plaster,u)
+    if(i===0&&len>=3.4)parapetOutlet(m,a,u,len,y,c)
+    else m.box(p(.5),y,len,.47,.144,c,T.plaster,u)
     if(cut){
       const count=Math.min(24,Math.ceil(len/.441))
       for(let j=0;j<=count;j++)m.box(p(j/count),y+.47,len/count*.49,.212,.144,c,T.plaster,u)

@@ -28,7 +28,7 @@ test('the study search follows branches and requires a real fitted stair',()=>{
 test('the pinned schema and every registered renderer and test agree',async()=>{
   assert.equal(FABRIC_VERSION,1)
   assert.equal(manifest.version,FABRIC_VERSION)
-  assert.equal(manifest.digest,'3197d1786f77eda32d9f856ad27a01cd9dd276c1404e9238f38f3e3f2febc516')
+  assert.equal(manifest.digest,'fcef68675aa9cef983f048f73d1fbe6b186120df5819eff7258a7fa0bf4c334c')
   for(const {geometry,test} of [...manifest.local,...Object.values(manifest.rows).flatMap(r=>r.generators)]){
     const [path,fn]=geometry.split('#')
     const module=await import(new URL(path,root))

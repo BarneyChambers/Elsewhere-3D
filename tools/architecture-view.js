@@ -1,4 +1,4 @@
-/* global AAT_TERMS, AAT_FILTERS */
+/* global AAT_TERMS, AAT_FILTERS, AAT_PLACES */
 import {fabricCatalog,roofForms} from '../Elsewhere/src/fabric.js'
 import {findBuilding} from './architecture-study.mjs'
 import {renderBuilding} from './architecture-render.mjs'
@@ -9,6 +9,19 @@ const text=s=>s.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[-_]/g,' ').replace(
 const names={suburban:'Suburban house',stilt:'Stilt house',terrace:'Terraced house',beehive:'Beehive house',
   ger:'Ger',courtyard:'Courtyard house',industrial:'Industrial building',commercial:'Office building',retail:'Shop'}
 const choices=Object.entries(AAT_FILTERS).sort((a,b)=>a[1][0].localeCompare(b[1][0]))
+const stops=get('place')
+for(const [i,p] of AAT_PLACES.entries()){
+  const description=p.outlet==='wind'?'Wind tower':(names[p.type]||text(p.type))+' · '+text(p.roof)
+  stops.add(new Option(description+' — '+p.address+', '+p.city,i))
+}
+function visit(){
+  const {seed,p,street}=AAT_PLACES[+stops.value]
+  const point=([x,y])=>'#'+new URLSearchParams({seed,x:x.toFixed(3),y:y.toFixed(3),z:19})
+  get('map').href='Elsewhere.html'+point(p)
+  get('game').href='Elsewhere%203D.html?capture=off'+point(street)
+}
+stops.onchange=visit
+visit()
 for(const [id,[label]] of choices)get('terms').append(new Option('',label+' · '+id))
 function subject(input){
   const match=input.match(/(?:^| · )(\d{9})$/)
@@ -25,9 +38,9 @@ const climates={
   wet:{heat:.81,wet:.84},dry:{heat:.84,wet:.17},
   cold:{heat:.16,wet:.63},mild:{heat:.45,wet:.51}
 }
-let batches,angle=.63,parcel,drag,frame
+let batches,angle=.63,parcel,drag,frame,overhead=false
 function draw(target,size){
-  const image=renderBuilding(batches,size,angle)
+  const image=renderBuilding(batches,size,angle,overhead?1.43:.487)
   target.width=target.height=size
   target.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(image.buffer),size),0,0)
 }
@@ -85,7 +98,14 @@ form.onreset=e=>{
 }
 for(const el of form.querySelectorAll('select'))el.onchange=()=>form.requestSubmit()
 get('next').onclick=()=>{if(form.reportValidity())update(+get('seed').value+1)}
-get('reset').onclick=()=>{angle=.63;preview(576)}
+function view(above){
+  overhead=above
+  get('above').setAttribute('aria-pressed',String(above))
+  get('above').textContent=above?'Street view':'Overhead'
+  preview(576)
+}
+get('above').onclick=()=>view(!overhead)
+get('reset').onclick=()=>{angle=.63;view(false)}
 canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId)
   drag={x:e.clientX,angle}

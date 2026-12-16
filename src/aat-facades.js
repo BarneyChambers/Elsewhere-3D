@@ -7,7 +7,7 @@ import {T} from './mesh.js'
 const iron=0x33393b
 const sides=[-1,1]
 
-function clearance(tile,f,{q,len,front}){
+export function clearance(tile,f,{q,len,front}){
   // Include both returns. Checking isolated points here would miss a
   // narrow neighbouring wing crossing the middle of a gallery.
   const d=front?1.32:.75

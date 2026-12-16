@@ -37,13 +37,16 @@ a:hover{text-decoration:underline}
 code{font:12px Consolas,monospace;color:#62716a}
 #status{color:#ac4625;font-size:14px}
 footer{padding:14px 0 24px;border-top:1px solid #bdc8c0}
+#tour{display:flex;align-items:center;gap:20px;border-top:1px solid #bdc8c0;padding:18px 0;flex-wrap:wrap}
+#tour select{width:auto;flex:1;min-width:200px}
+#tour a{font-weight:600}
 @media(max-width:830px){main{display:block;margin:15px 0}section{margin-bottom:22px}canvas{max-width:50vh}header{height:62px}footer,.legend{font-size:10px}nav,.legend{left:12px;right:12px}#facts{max-height:none}}
 @media(max-width:530px){strong{font-size:21px}small,.legend{font-size:10px}button{padding:8px}h1{font-size:23px}nav{align-items:flex-start}section{padding-top:90px}}
 </style>
 <header><strong>Elsewhere <small> / Architecture</small></strong><button id="save">Save PNG ↓</button></header>
 <main>
 <section>
-<nav><div><small id="serial"></small><h1 id="name"></h1></div><button id="reset">Reset view</button></nav>
+<nav><div><small id="serial"></small><h1 id="name"></h1></div><div class="row"><button id="above" aria-pressed="false">Overhead</button><button id="reset">Reset view</button></div></nav>
 <canvas width="576" height="576" tabindex="0" aria-label="Building model. Drag horizontally or use the left and right arrow keys to rotate."></canvas>
 <div class="legend"><span id="scale"></span><span>↔ Drag to rotate</span></div>
 </section>
@@ -61,6 +64,12 @@ footer{padding:14px 0 24px;border-top:1px solid #bdc8c0}
 <h3 id="count">Getty AAT</h3><div id="facts"></div>
 </aside>
 </main>
+<div id="tour">
+<strong>Visit a building</strong>
+<select id="place" aria-label="Choose an address in Elsewhere"></select>
+<a id="map" target="_blank" rel="noopener">Atlas ↗</a>
+<a id="game" target="_blank" rel="noopener">Explore in 3D ↗</a>
+</div>
 <footer><span>Elsewhere 3D · Architectural studies</span><span>Getty Art &amp; Architecture Thesaurus · CC0</span></footer>
 <script>/*bundle*/</script>
 </html>

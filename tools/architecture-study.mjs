@@ -6,7 +6,10 @@ import {pathToFileURL} from 'node:url'
 import {studyParcel,taxonomyIndex} from '../Elsewhere/tools/fabric-lab.mjs'
 import {fabricConcepts} from '../Elsewhere/src/fabric.js'
 import {stairConcepts,stairCatalog} from '../Elsewhere/src/stair-concepts.js'
-import {Batch} from '../src/mesh.js'
+import {Batch,STRIDE} from '../src/mesh.js'
+import {doorLeaf} from '../src/door-leaf.js'
+import {entranceLeaf} from '../src/aat-entrance.js'
+import {hash} from '../src/geo.js'
 import {building} from '../src/buildings.js'
 import {undercroft} from '../src/aat-foundations.js'
 import {renderBuilding} from './architecture-render.mjs'
@@ -28,9 +31,31 @@ export function construct(parcel){
   }
   building(tile,f)
   const room=tile.rooms[0]
-  return {room,door:tile.doors[0],solids:tile.solids,
+  const opening=tile.doors[0]
+  const batches=[tile.base.bake(),tile.near.bake(),tile.glass.bake()]
+  if(opening)batches.push(closedDoor(opening,origin))
+  return {room,door:opening,solids:tile.solids,
     concepts:fabricConcepts(design).concat(stairConcepts(room.stairs)),
-    batches:[tile.base.bake(),tile.near.bake(),tile.glass.bake()]}
+    batches}
+}
+
+// Moving leaves live outside the three static tile batches. Use the same
+// geometry and closed hinge pose as the live scene for visual comparisons.
+function closedDoor(f,origin){
+  const wood=f.store?0x384c55:[0x386162,0x62523f,0x73473d,0x4a5541][hash(f.id)%4]
+  const mesh=f.entrance?entranceLeaf(f.entrance):doorLeaf(f.store,wood)
+  const {data}=mesh,[c,s]=f.u
+  for(let i=0;i<data.length;i+=STRIDE){
+    for(const j of [i,i+3]){
+      const x=data[j],z=data[j+2]
+      data[j]=x*c-z*s
+      data[j+2]=x*s+z*c
+    }
+    data[i]+=f.a[0]-origin[0]
+    data[i+1]+=f.y
+    data[i+2]+=f.a[1]-origin[1]
+  }
+  return mesh
 }
 
 // Some components, such as stair fittings, are only known once a room

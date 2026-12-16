@@ -7,6 +7,10 @@ import {roundFrame} from './aat-round.js'
 import {drawTerrace} from './aat-terraces.js'
 import {masonryFinish,masonryCourses} from './aat-masonry.js'
 import {districtFinish,districtBays} from './aat-styles.js'
+import {entrancePlan} from '../Elsewhere/src/entrance.js'
+import {entranceDetail} from './aat-entrance.js'
+import {rainDetail} from './aat-rain.js'
+import {enclosedCourt} from './aat-courts.js'
 import {canalFront} from './lowlands.js'
 import {collegeUse,collegeEntrance} from './university.js'
 import {joinery,houseWindow,houseWall,threshold} from './house-trim.js'
@@ -351,6 +355,7 @@ export function building(tile,f){
     door={id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t}
     if(home)door.tier=tier
     if(fabric&&!store&&!parking&&fabric.portal!=='plain')door.fittedPortal=true
+    if(door.fittedPortal)door.entrance=entrancePlan(fabric)?.leaf
     tile.doors.push(door)
     tile.solid(a,b,y,2.37,f.id)
     tile.solid(a,b,y+2.37,height-2.37)
@@ -384,6 +389,7 @@ export function building(tile,f){
       const u=unit(sub(b,a)),out=normal(u).map(j=>j*flip),p=middle(a,b)
       const q=(x,d=0)=>add(add(a,u,x),out,d)
       const front=ring===ps&&i===e.wall&&accessible
+      const passage=ring!==ps&&i===2&&accessible&&fabric?.plan==='ring'&&home&&len>3
       const mid=front?dist(a,e.p):0
       const bay=front&&room.garage
       const interior=ring===ps&&accessible?room.walls[i]:null
@@ -453,6 +459,15 @@ export function building(tile,f){
           else if(!home)n.panel(q(mid-dw*.5-.61,.093),u,y+.844,.395,.55,0xffffff,T.paper)
           else paper=decor.stock
         }
+      }else if(passage){
+        // The front wing opens into the court. Leave a real gap in both
+        // the wall and the movement surface, with a solid lintel above.
+        const left=len/2-.82,right=len/2+.82
+        face(0,left);face(right,len)
+        m.wall(q(left),q(right),y+2.48,height-2.48,c,style.tex)
+        tile.solid(q(left),q(right),y+2.48,height-2.48)
+        for(const x of [left,right])n.box(q(x),y,.084,2.48,.23,frame,T.wood,u)
+        n.box(q(len/2),y+2.438,1.78,.126,.24,frame,T.wood,u)
       }else face(0,len)
       if(len<1.5){
         if(interior)m.wall(a,b,y,stairs?height:2.92,c,style.tex)
@@ -488,6 +503,7 @@ export function building(tile,f){
           const h=retail?1.83:style.industrial?.94:Math.min(dy-.87,1.7)
           const base=y+level*dy+(retail?.45:.81)
           if(front&&level===0&&Math.abs(x-mid)<w*.5+dw*.5+.24)continue
+          if(passage&&!level&&Math.abs(x-len/2)<w*.5+1)continue
           if(!level&&room.garage&&inBay(room.garage,q(x),u,w+.33,.276))continue
           if(w<.66||base+h>top-.1)continue
           if(round)continue
@@ -558,6 +574,8 @@ export function building(tile,f){
         const wall={q,u,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,bay,dock,windows:cuts}
         articulateFacade(tile,f,fabric,style,wall,interior?.holes||[])
         masonryCourses(tile,f,fabric,style,wall,interior?.holes||[])
+        if(front)entranceDetail(tile,f,fabric,style,wall,interior?.holes||[])
+        rainDetail(tile,f,fabric,wall,plan)
         if(front)districtBays(tile,fabric,style,wall)
       }
       if(interior){
@@ -590,7 +608,7 @@ export function building(tile,f){
           m.wall(q(l),q(h),y+base,top-base,c,style.tex,(h-l)/2.55,(top-base)/2.55,l/2.55,(y+base-low)/2.55)
         },ceiling)
       }
-      if(!round&&len>3.4&&r()<.73){
+      if(!round&&len>3.4&&r()<.73&&!fabric){
         n.pole(q(.24,.119),y-.3,height+.23,.066,0x434440,T.metal,7)
         for(let j=0;j<Math.min(levels,7);j++)n.pole(q(.24,.119),y+j*dy+.336,.077,.084,0x313532,T.metal,7)
         n.beam(at(q(.24,.119),y+.13),at(q(.24,.269),y+.036),.075,0x343630,T.metal)
@@ -609,6 +627,7 @@ export function building(tile,f){
   if(college)collegeEntrance(tile,f,e,y,top)
   if(f.wing)return
   if(round)roundFrame(tile,f,fabric,y,top,style)
+  if(fabric?.plan==='ring')enclosedCourt(tile,f,fabric,y)
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null)
   if(fabric)roofOutlet(tile,f,fabric,plan,top,e)
   if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,top)

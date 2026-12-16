@@ -1,9 +1,25 @@
 import {build} from 'esbuild'
-import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {copyFileSync,existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
 import {resolve} from 'node:path'
 import {readArchive} from '../Elsewhere/tools/fabric-lab.mjs'
+import {World} from '../Elsewhere/src/world.js'
+import {add,centerBox,normal,sub,unit} from '../Elsewhere/src/math.js'
+import {fabricFor} from '../Elsewhere/src/fabric.js'
 
 const root=resolve(import.meta.dirname,'..')
+const places=JSON.parse(readFileSync(resolve(root,'tools/architecture-places.json'),'utf8'))
+// Review stops on generation changes. The map centres on the building,
+// while exploration starts in front of its actual street door.
+for(const place of places){
+  const fs=new World(place.seed).query(centerBox(place.p,60),19)
+  const f=fs.find(f=>f.id===place.id),door=fs.find(f=>f.id===place.id+'/door')
+  const d=f&&fabricFor(f.tags)
+  if(!door||!d||['type','tradition','roof','foundation','outlet'].some(k=>d[k]!==place[k])||
+    f.tags['addr:city']!==place.city||f.tags['addr:housenumber']+' '+f.tags['addr:street']!==place.address)
+    throw Error('Review architecture stop '+place.id+' in '+place.seed)
+  place.street=add(door.p[0],normal(unit(sub(f.p[1],f.p[0]))),-2.7)
+}
 const coverage=readArchive('coverage')
 const nodes=readArchive('ontology').concepts
 const terms=Object.fromEntries(nodes
@@ -27,7 +43,8 @@ for(const id of Object.keys(terms)){
 // time if the CLI changes shape, rather than emulating Node in the browser.
 const result=await build({
   absWorkingDir:root,entryPoints:['tools/architecture-view.js'],bundle:true,format:'iife',target:'es2022',
-  write:false,minify:true,legalComments:'inline',define:{AAT_TERMS:JSON.stringify(terms),AAT_FILTERS:JSON.stringify(filters)},
+  write:false,minify:true,legalComments:'inline',define:{AAT_TERMS:JSON.stringify(terms),
+    AAT_FILTERS:JSON.stringify(filters),AAT_PLACES:JSON.stringify(places)},
   plugins:[{name:'study-browser',setup(b){
     b.onLoad({filter:/delaunator\.min\.js$/},({path})=>({
       contents:readFileSync(path,'utf8').replace('"object"==typeof exports','false')
@@ -47,5 +64,8 @@ const result=await build({
 const template=readFileSync(resolve(root,'tools/architecture-lab.html'),'utf8')
 const html=template.replace('/*bundle*/',()=>result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
 mkdirSync(resolve(root,'dist'),{recursive:true})
+if(!existsSync(resolve(root,'Elsewhere/Elsewhere.html')))
+  execFileSync(process.execPath,['Elsewhere/tools/build.mjs'],{cwd:root})
+copyFileSync(resolve(root,'Elsewhere/Elsewhere.html'),resolve(root,'dist/Elsewhere.html'))
 writeFileSync(resolve(root,'dist/Architecture.html'),html)
 console.log('Built dist/Architecture.html with '+Object.keys(terms).length+' Getty entries and '+Object.keys(filters).length+' searchable terms')
