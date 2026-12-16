@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {LampPool} from '../src/local-lights.js'
-import {doorLeaf} from '../src/door-leaf.js'
+import {doorLeaf,porchCamera} from '../src/door-leaf.js'
 import {doorHandle,doorHeight,doorSwing} from '../src/interaction.js'
 import {STRIDE,T} from '../src/mesh.js'
 import {patchBounds} from '../src/meadow.js'
@@ -81,6 +81,18 @@ test('an open leaf is hidden only if it obstructs the camera or player',()=>{
   assert(doorInView(door,[3,5],[4.9,5]))
   assert(!doorInView(door,[2,1],[7,3]))
   assert(!doorInView(door,[4,6],[4,7]))
+})
+
+test('the shoulder camera comes out in front of the lintel before the garden climb can bury it',()=>{
+  const f={p:[0,0],u:[1,0],out:[0,1],w:1.42,y:15.27}
+  const sight=(height,x=.17)=>porchCamera(f,[x,3.23],f.y+height,[x,-.15],.04,1)
+  assert.equal(sight(1.32),1,'normal walk through')
+  assert.equal(sight(2.4,3),1,'other bay')
+  assert.equal(sight(5.5),1,'floor above')
+  assert.ok(sight(2.44)*3.38<2.22,'does not sit inside porch')
+  assert.ok(sight(1.96)<1&&sight(1.96)>sight(2.44),'takes up distance before contact')
+  assert.equal(porchCamera(f,[0,3],f.y+2.42,[0,4],0,.92),.92)
+  assert.equal(porchCamera(f,[0,3],f.y+2.42,[0,-.4],0,.28),.28)
 })
 
 test('terrain metadata follows repaired material IDs, including short rows and fast runs',()=>{

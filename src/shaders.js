@@ -2321,16 +2321,24 @@ vec3 smoothEdge(vec3 c){
  float b=luma(textureLod(frame,st+pixel,0.).rgb);
  float e=luma(textureLod(frame,st-pixel,0.).rgb);
  float f=luma(textureLod(frame,st+pixel*vec2(1.,-1.),0.).rgb);
- float lo=min(luma(c),min(min(a,b),min(e,f)));
- float hi=max(luma(c),max(max(a,b),max(e,f)));
- if(hi-lo<max(.055,hi*.119))return c;
+ float center=luma(c);
+ float lo=min(center,min(min(a,b),min(e,f)));
+ float hi=max(center,max(max(a,b),max(e,f)));
+ // Preserve thin strokes and fabric grain. Luminance-only contrast is
+ // bounded to avoid a pale outline around a dark edge or a moving hand.
+ float mean=(a+b+e+f)*.25;
+ float contrast=clamp((center-mean)*.183,-.013,.013);
+ if(hi-lo<max(.067,hi*.139))return c+contrast;
  vec2 edge=vec2(e+f-a-b,b+f-a-e);
  float bias=max(.011,(a+b+e+f)*.03125);
- vec2 slope=clamp(edge/(min(abs(edge.x),abs(edge.y))+bias),-6.,6.)*pixel;
+ vec2 slope=clamp(edge/(min(abs(edge.x),abs(edge.y))+bias),-4.5,4.5)*pixel;
  vec3 inner=.5*(textureLod(frame,st+slope/6.,0.).rgb+textureLod(frame,st-slope/6.,0.).rgb);
  vec3 wide=inner*.5+.25*(textureLod(frame,st+slope*.5,0.).rgb+textureLod(frame,st-slope*.5,0.).rgb);
  float light=luma(wide);
- return mix(c,light>hi||light<lo?inner:wide,.86);
+ float slopeStrength=max(abs(edge.x),abs(edge.y));
+ float weight=smoothstep(.134,.927,slopeStrength/(hi-lo));
+ vec3 smoothed=light>hi||light<lo?inner:wide;
+ return mix(c,smoothed,.263+.49*weight)+contrast*(1.-weight);
 }
 // Depth-aware lens blur is restricted to dialogue and the still camera.
 // Reject foreground taps behind a silhouette to keep the subject in focus.
@@ -2362,17 +2370,22 @@ void main(){
  if(quality>0)c=smoothEdge(c);
  float center=z(st);
  float j=hash(gl_FragCoord.xy);
- if(quality>0&&center<58.){
+ if(quality>0&&center<48.){
+   // Compare opposite samples at each radius. Subtract the local slope
+   // so that a sloping sleeve or paved street does not shadow itself.
    float occlusion=0.;
-   float radius=clamp(92./center,2.2,23.);
-   float angle=j*6.283;
+   float radius=clamp(84./center,2.1,21.);
+   float angle=j*.865;
    vec2 r=vec2(cos(angle),sin(angle));
-   for(int k=0;k<10;k++){
-     r=mat2(-.737,.676,-.676,-.737)*r;
-     float dz=center-z(st+r*pixel*radius*(.33+.068*float(k)));
-     occlusion+=smoothstep(.017,.23,dz)*(1.-smoothstep(.13,1.25,dz));
+   for(int k=0;k<4;k++){
+     r=mat2(.383,.924,-.924,.383)*r;
+     vec2 offset=r*pixel*radius*(.234+.241*float(k));
+     vec2 dz=center-vec2(z(st+offset),z(st-offset));
+     vec2 raised=dz+max(min(dz.yx,0.),vec2(-.063));
+     vec2 influence=smoothstep(.008,.139,raised)*(1.-smoothstep(.109,.844,dz));
+     occlusion+=dot(influence,vec2(1.));
    }
-   c*=1.-.043*occlusion;
+   c*=1.-.041*occlusion*(1.-smoothstep(34.,48.,center));
  }
  if(quality>0&&sunFacing>.01){
    vec2 delta=sunScreen-st;
@@ -2397,7 +2410,7 @@ void main(){
  c*=1.-vignette*(.31+focus*.72);
  c=clamp(c*boost,0.,1.);
  c+=vec3(.58,.039,.014)*vignette*(damage*2.+lowLife*.62);
- c+=(j-.5)*.004;
+ c+=(j-.5)*.0019;
  gl_FragColor=vec4(c,1.);
 }
 `

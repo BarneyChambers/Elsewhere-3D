@@ -1,8 +1,28 @@
 import {Batch,T} from './mesh.js'
-import {scale} from './geo.js'
+import {clamp,scale} from './geo.js'
 import {doorHandle,doorHeight} from './interaction.js'
 
 const u=[1,0],brass=0xbc9154,iron=0x292e2d
+
+// The head of an open door can project much farther out than the wall.
+// Anticipate it as the survivor ascends the exterior flight, but leave the
+// opening and ordinary eye-level traversal at their full width.
+export function porchCamera(f,p,y,q,dy,limit){
+  const nx=f.out[0],nz=f.out[1]
+  const z=(p[0]-f.p[0])*nx+(p[1]-f.p[1])*nz
+  const toward=(p[0]-q[0])*nx+(p[1]-q[1])*nz
+  if(z<=0||toward<=0)return limit
+  const depth=f.store?1.62:1.08
+  const t=Math.max(0,(z-depth)/toward)
+  if(t>=limit)return limit
+  const dx=p[0]-f.p[0]+t*(q[0]-p[0]),dz=p[1]-f.p[1]+t*(q[1]-p[1])
+  if(Math.abs(dx*f.u[0]+dz*f.u[1])>f.w*.5+.66)return limit
+  const height=y+dy*t-f.y
+  const base=f.store?1.84:2.12
+  if(height<=base-.36||height>=3.67)return limit
+  const ramp=clamp((height-base+.36)/.36)*clamp((3.67-height)/.42)
+  return limit-(limit-t)*ramp*ramp*(3-2*ramp)
+}
 
 // Hinge-local coordinates. Both the handle and the character hand follow
 // the interaction model all the way through the arc of the door.

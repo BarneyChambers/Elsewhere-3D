@@ -32,7 +32,7 @@ import {AircraftView,aircraftCamera} from './aircraft-view.js'
 import {roofCamera,vehicleFit} from './vehicle-surface.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
-import {doorLeaf} from './door-leaf.js'
+import {doorLeaf,porchCamera} from './door-leaf.js'
 import {doorSwing,openAmount} from './interaction.js'
 import {shutter,shutterWidth} from './garages.js'
 import {shutterHeight} from './garage-space.js'
@@ -1054,6 +1054,7 @@ export class View {
       desired=solution.desired;high=solution.high
     }else{
       let bound=g.space.cast(center,smoothY,desired,smoothY+high,.21,g.driving||transfer?.id,false,false,trailer?.t.id)
+      if(!driving)for(const {f} of this.openLeaves)bound=porchCamera(f,center,smoothY,desired,high,bound)
       if(g.support||g.vault?.support)bound=roofCamera(g,center,smoothY,desired,high,bound)
       if(g.swimming)bound=riverCamera(g.space,center,smoothY,desired,high,bound)
       const ratio=stairCamera(room?.stairs,center,smoothY,desired,high,g.y,bound)
