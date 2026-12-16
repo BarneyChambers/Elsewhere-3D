@@ -408,6 +408,12 @@ export class FieldMap{
         c.fillStyle='#fac269';c.strokeStyle='#382b22';c.lineWidth=1.3
         c.beginPath();c.arc(x,y,3.88,0,TAU);c.fill();c.stroke()
         label(p,String(a.number).padStart(3,'0')+' · '+t.name,'#ffe4ad',2)
+      }else if(a.loop){
+        c.lineWidth=Math.max(1.7,k*1.8)
+        c.strokeStyle=t.tunnel?'#f6b17e':'#7ce7d0'
+        if(t.tunnel)c.setLineDash([5,4])
+        c.stroke(shape(f.p));c.setLineDash([])
+        if(a.loop.marks[0]===0)label(p,'S1 · Start / finish','#ffe4ad',4)
       }else if(a.role==='service'||a.role==='channel'||a.role==='wall'){
         c.lineWidth=a.role==='channel'?Math.max(1.44,a.width*k):a.role==='wall'?1.61:2.55
         c.strokeStyle=a.role==='channel'?'#609aaa':a.role==='wall'?(t.barrier==='hedge'?'#7a9757':'#bf9472'):

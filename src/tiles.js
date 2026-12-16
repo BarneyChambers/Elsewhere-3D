@@ -160,6 +160,14 @@ export function mapRecords(fs,box,canyons=[]){
         const c=add(a,u,s),d=add(a,u,e)
         if(prev&&dist2(prev.p.at(-1),c)<.00001)prev.p.push(d)
         else {prev={...entry,p:[c,d]};items.push(prev)}
+        // Keep the signed S1 distances aligned with the clipped road,
+        // including fragments which enter this sector midway round a bend.
+        if(f.isle?.loop){
+          const {marks,metres}=f.isle.loop
+          const first=marks[i-1],slope=(marks[i]-first)/len
+          if(prev.isle===f.isle)prev.isle={...f.isle,loop:{metres,marks:[first+s*slope]}}
+          prev.isle.loop.marks.push(first+e*slope)
+        }
         if(surveyed){
           const w=f.widths[i-1],slope=(f.widths[i]-w)/len
           prev.widths??=[w+s*slope]

@@ -92,7 +92,8 @@ function metrics(...options){
   return '<div class="motorFacts">'+options.map(([name,value])=>'<div><small>'+name+'</small>'+esc(value)+'</div>').join('')+'</div>'
 }
 function recordsPage(v){
-  const tips=['Start from rest and accelerate to 80.','Brake from above 80 to a standstill.','Slide sideways and straighten up on the move.']
+  const tips=['Start from rest and accelerate to 80.','Brake from above 80 to a standstill.','Slide sideways and straighten up on the move.',
+    'Cross the west portal in Meridian, then complete the S1 loop in either direction.']
   return '<div class="runList">'+events.map((key,i)=>{
     const r=v.runs?.[key],tag=runNames[i]
     const title=r?'Day '+r.day+' · '+r.time+' · '+setupName(r)+' · '+r.surface+' · '+r.place:tips[i]

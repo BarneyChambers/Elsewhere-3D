@@ -2,7 +2,7 @@ import {structureAt} from '../Elsewhere/src/grade.js'
 import {add,at,dist,lerp,mix,normal,scale,street,sub,unit } from './geo.js'
 import {T} from './mesh.js'
 import {lanternCourt} from './isle-squares.js'
-import {sections,ribbon,railing,reserve,crossing,upright,middleY,clampSpan} from './isle-craft.js'
+import {sections,ribbon,railing,reserve,crossing,upright,middleY,clampSpan,signboard} from './isle-craft.js'
 
 // A single sweep owns the deck edges. In particular at a spiral overlap
 // a pier may go either side of the lower carriageway, never down its middle.
@@ -133,9 +133,79 @@ function arch(tile,f){
     if(Math.min(a[1],b[1],c[1],d[1])<1.6)tile.solid(add(q,v,-5.6),add(q,v,5.6),-1.7,h+1.7,null,.46)
   }
 }
+// Surface paint and advance warnings use the surveyed road sections,
+// so the boards, timer and atlas all share the west portal datum.
+function coastFurniture(tile,f,e){
+  const {p,v,u,start,len}=e,k=f.isle,m=tile.base,n=tile.near
+  const deck=middleY(e),half=k.width*.5
+  if(k.role==='bore'){
+    const gantry=(along,label,colour)=>{
+      const q=lerp(e.a,e.b,(along-start)/len)
+      const h=deck+4.03
+      for(const i of [-1,1])m.pole(add(q,v,i*2.7),h+.73,.97,.058,0x555b57,T.metal,5)
+      signboard(tile,q,v,h,label,colour,6.38)
+    }
+    if(e.first){
+      const line=clampSpan(e,0,1)
+      for(let i=0;i<2;i++)for(let j=0;j<16;j++){
+        ribbon(n,clampSpan(line,.5*i,.5),.5,.095,0,(i+j)%2?0xfff5dc:0x1a2a32,T.mark,(j-7.5)*.5)
+      }
+      gantry(.18,'S1     MERIDIAN     '+(k.loop.metres/1000).toFixed(2)+' km',0x115458)
+    }
+    const length=k.loop.marks.at(-1)
+    for(const d of [63,length-63]){
+      if(d>=start&&d<start+len)gantry(d,'S1     BEND   200 m',0x95430e)
+    }
+    for(const d of [length/2-39,length/2+39]){
+      if(d>=start&&d<start+len)gantry(d,'S1     CROSSROADS',0x175570)
+    }
+    return
+  }
+  if(k.role!=='seaway')return
+  // The inner and outer bands protect the extra shoulder of the curve.
+  const out=k.bend?-k.bend:1
+  for(const side of [-1,1]){
+    const c=side===out?0xffc147:0x84e4d6
+    if(!k.crest){
+      ribbon(m,e,.55,.073,.25,0xa09d93,T.slab,side*(half-.23))
+      ribbon(m,e,.109,.099,0,0xf6edca,T.mark,side*(half-.78))
+    }
+    if(start%12<len){
+      const q=add(p,v,side*(half-.11))
+      n.box(q,deck+.06,.11,1.06,.089,0x455861,T.metal,u,true)
+      n.box(q,deck+.62,.145,.28,.142,0x152128,T.metal,u,true)
+      n.box(q,deck+.68,.154,.16,.093,c,T.light,u,true)
+    }
+  }
+  if(start%48<len&&!k.crest){
+    const q=add(p,v,out*(half-.14))
+    n.pole(q,deck,6.8,.069,0x536970,T.metal,6)
+    const arm=add(q,v,-out*1.68)
+    n.beam(at(q,deck+6.67),at(arm,deck+6.94),.074,0x536970,T.metal,5)
+    n.box(arm,deck+6.79,.51,.18,.86,0xbdecf4,T.light,u,true)
+    tile.lights.push({p:arm,y:deck+6.63,kind:'strip'})
+  }
+  if(!k.bend||e.i%5||e.j)return
+  const q=add(p,v,out*(half+.18))
+  m.pole(q,deck-.2,2.4,.062,0x6c6c6e,T.metal,5)
+  // A folded pair of arrow boards faces each direction of travel.
+  for(const dir of [-1,1]){
+    const back=add(q,u,dir*.44)
+    const left=add(q,v,-out*.47),right=add(back,v,out*.47)
+    const centre=lerp(left,right,.5),axis=unit(sub(right,left))
+    m.box(centre,deck+1.22,1.15,1.22,.08,0x213039,T.metal,axis,true)
+    const front=add(centre,normal(axis),-.086*out*dir)
+    const tip=at(add(front,axis,-.34),deck+1.82)
+    for(const y of [1.37,2.27])m.beam(tip,at(add(front,axis,.33),deck+y),.125,0xffb326,T.enamel,5)
+  }
+}
+
 export function islandRoad(tile,f){
   const k=f.isle,w=k.width,role=k.role,drive=street(f.tags),m=tile.base
   const timber=k.timber,routes=reserve(tile,f,w)
+  // Continuous approaches meet end to end. A swept endpoint must not
+  // be mistaken for an intersecting street and open both guard rails.
+  const gaps=k.loop?routes.filter(g=>!g.isle.loop):routes
   if(role==='arch')arch(tile,f)
   const raised=+f.tags.layer>0||timber||role==='arch'||k.glass
   const stairs=f.tags.highway==='steps'
@@ -172,9 +242,10 @@ export function islandRoad(tile,f){
     if(k.rail||role==='shelf'||role==='ramp'){
       for(const side of [-1,1]){
         if(role==='shelf'&&side*v[0]>0)continue
-        guard(tile,e,side*(w*.5-.09),routes,timber)
+        guard(tile,e,side*(w*.5-.09),gaps,timber)
       }
     }
+    if(k.loop)coastFurniture(tile,f,e)
     if(k.posts)feet(tile,f,e,routes)
     if(role==='shelf'||role==='ramp'){
       for(const side of [-1,1]){

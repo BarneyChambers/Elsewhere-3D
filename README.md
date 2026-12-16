@@ -244,7 +244,7 @@ Try [climbing a pickup](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3720931.49
 
 ### Try a high-speed drive
 
-Choose **Postcards → Outer Isles → Old town → The buried crossroads**. You start in an Acorn Mini facing the tunnel entrance in Meridian. Follow the blue stripe beneath Upper Avenue. The road ends beyond the far ramp.
+Choose **Postcards → Outer Isles → Old town → The buried crossroads**. You start in an Acorn Mini facing the tunnel entrance in Meridian. Follow the blue stripe beneath Upper Avenue. Cross the chequered stripe at the west portal to start the clock. Stay on S1 for a 3.56 km loop with two sweeping coastal bends and a long straight past the airport. The junction below the park has exits to the terminal and the old town.
 
 ### Opening a home garage
 
@@ -339,6 +339,7 @@ On the road, **Shift + P** shows current measurements. **Shift + V → My cars �
 * For a launch, accelerate from rest through 80 km/h.
 * For a braking distance, hold the service brake from above 80 km/h to a stop.
 * For a drift, start a slide and straighten up while moving. A collision, spin or jump interrupts the measurement.
+* For a lap, stay on S1 and return to the west portal in either direction. The clock shows four sectors. If you set your record in the same direction, it also shows how far ahead or behind you are at each split. Leaving the road, damaging the car, reversing or reloading interrupts the lap. Completed records survive a save.
 
 Courses, gradients, fuel, damage, loads and tyre choice vary during play. The Motor Book records actual runs and keeps the setup, date and location of each best result.
 

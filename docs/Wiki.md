@@ -130,7 +130,7 @@ Open **Postcards → Outer Isles**. Choose any of the 64 pictures and select **S
 
 At Meridian Central, take the stairs to the gold M2 or walk to the green T3 in the boulevard. In Exploration, press **E** at a boarding sign, pick a destination and select **Ride**. C4 climbs to Beacon Hill and A5 links the airport halls. Look for F1 on High Vine.
 
-Choose **Outer Isles → Old town → The buried crossroads** for a drive in an Acorn Mini. The tunnel takes you under Upper Avenue. The junction in the middle links to the north and south ramps.
+Choose **Outer Isles → Old town → The buried crossroads** for a drive in an Acorn Mini. The tunnel takes you under Upper Avenue. The junction in the middle links to the north and south ramps. Follow S1 straight through the junction to complete a 3.56 km lap. The chequered stripe at the west portal starts the timer. You can run the loop in either direction. Open **Shift + V → My cars → Road tests** to trace a personal best.
 
 On Windward Sound, compare the low causeway with the high crossing as the tide changes. In the mountains, try both the tunnel and the route above it. A parked car at a lay-by lets you explore the roads.
 

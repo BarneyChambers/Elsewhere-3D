@@ -38,9 +38,31 @@ export function islandSkyline(sites,origin,vertex,indices){
       }
     }
   }
+  // The street above a long bore hides its exterior, but the lining
+  // is visible end-on long before the far sectors finish streaming.
+  // Feed it into the horizon's built layer so each loaded tile replaces
+  // just its length of this shell. Keep ordinary buried ways invisible.
+  function bore(f,h){
+    const half=f.isle.width*.5
+    for(let i=1;i<f.p.length;i++){
+      const a=f.p[i-1],b=f.p[i],v=normal(unit(sub(b,a)))
+      const side=(p,s)=>add(p,v,s*half)
+      const band=(l,r,lo,hi,c)=>quad(put(side(a,l),h+lo,c),put(side(b,l),h+lo,c),
+        put(side(b,r),h+hi,c),put(side(a,r),h+hi,c))
+      band(-1,1,.06,.06,0x525864)
+      band(1,-1,5.5,5.5,0x64564f)
+      for(const sign of [-1,1]){
+        band(sign,sign,0,1.1,0x7c7165)
+        band(sign,sign,1.1,1.39,0x24818b)
+        band(sign,sign,1.39,5.55,0x82776b)
+      }
+    }
+  }
   for(const s of sites)for(const f of s.features){
-    if(!f.structure||!hits(bound,f.box)||f.tags.tunnel)continue
+    if(!f.structure||!hits(bound,f.box))continue
     const k=f.isle,h=f.structure.start,p=f.p[0],role=k.role
+    if(role==='bore'){bore(f,h);continue}
+    if(f.tags.tunnel)continue
     if(role==='stack'){
       const mid=f.p.map(q=>lerp(k.centre,q,.88)),tip=f.p.map(q=>lerp(k.centre,q,.51))
       stump(f.p,mid,-1,k.height*.67,0x756557)

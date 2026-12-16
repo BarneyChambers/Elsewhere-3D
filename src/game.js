@@ -219,6 +219,11 @@ export class Game extends Survival{
     this.landing=undefined
     const floor=resuming&&a.publicFloor(p,this.resumeFloor?.y)
     if(floor&&floor.id===this.resumeFloor?.id)this.y=floor.y
+    // A Postcard or an older save may only carry the vehicle's height.
+    // Match the surveyed lane before immersion and the first camera frame,
+    // including where a tunnel and an upper street share the same point.
+    const car=resuming&&this.driving&&this.vehicles[this.driving]
+    if(car&&Number.isFinite(car.y)&&dist2(p,car.p)<1)this.y=a.height(p,car.y)
     let perch
     if(resuming&&!this.driving&&!this.flight&&!this.pilot&&!this.support){
       // Reconstruct from regenerated props, even on legacy saves inside a
