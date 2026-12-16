@@ -109,3 +109,21 @@ test('a workshop pad at the Green Road junction leaves the tyre track level acro
   assert.ok(space.height(add(p,u,-5))-space.height(add(p,u,18))>.55)
   for(let x=0;x<=GRID;x++)assert.equal(a.heights[(GRID+1)*GRID+x],b.heights[x])
 })
+
+test('Timber Row keeps the atlas rise through a streamed boundary and agrees at every shared vertex',()=>{
+  const world=new World('Salt-1XQQGTC'),land=new Land(world)
+  const x=2239946,z=446727,i=tile(x),j=tile(z)
+  const south=land.generate(i,j,0,'explore'),north=land.generate(i,j-1,0,'explore','coarse')
+  const n=GRID+1
+  for(let k=0;k<n;k++)assert.equal(north.heights[GRID*n+k],south.heights[k])
+  const heights=[]
+  for(let dz=-128;dz<=32;dz+=8){
+    const p=[x,z+dz],t=tile(p[1])===j?south:north
+    assert.equal(land.relief.height(...p),world.groundAt(...p))
+    const h=surface(t.heights,t.origin,...p)
+    assert(Math.abs(h-world.groundAt(...p))<.65)
+    heights.push(h)
+  }
+  const rise=heights.at(-1)-heights[0]
+  assert(rise>1.65&&rise<5,'rise '+rise)
+})
