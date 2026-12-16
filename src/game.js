@@ -50,7 +50,7 @@ import {deckFloor,deckMove,landStep,restoreSupport,placeCargo,shedCargo} from '.
 import {Navigation} from './navigation.js'
 import {groundStep} from './ground-motion.js'
 import {Space,suppressWrecks} from './space.js'
-import {restoreParking} from './parking.js'
+import {recoverParking,restoreParking} from './parking.js'
 import {Survival} from './survival.js'
 import {Horde,MAX_INFECTED,infected,infectedState,infectedSnapshot} from './horde.js'
 import {profession} from './professions.js'
@@ -233,7 +233,10 @@ export class Game extends Survival{
     // Match the surveyed lane before immersion and the first camera frame,
     // including where a tunnel and an upper street share the same point.
     const car=resuming&&this.driving&&this.vehicles[this.driving]
-    if(car&&Number.isFinite(car.y)&&dist2(p,car.p)<1)this.y=a.height(p,car.y)
+    if(car&&Number.isFinite(car.y)&&dist2(p,car.p)<1){
+      this.p=recoverParking(a,car)||this.p
+      this.y=a.height(this.p,car.y)
+    }
     let perch
     if(resuming&&!this.driving&&!this.flight&&!this.pilot&&!this.support){
       // Reconstruct from regenerated props, even on legacy saves inside a

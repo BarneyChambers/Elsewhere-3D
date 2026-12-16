@@ -210,6 +210,37 @@ test('the three slot and three gorge starts retain their surveys, map points and
   }
 })
 
+test('Meadow Way has a clear launch and a persistent garden fence, including a stranded older start',()=>{
+  const state=tripState(files,'picket',false,53),land=new Land(new World(state.seed))
+  const [i,j]=state.p.map(tile)
+  const patches=[]
+  for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)patches.push(land.generate(i+x,j+y,0,'coarse'))
+  const resume=s=>{
+    const g=new Game(s,{saved:s,mode:s.mode,nonce:s.nonce})
+    for(const d of patches)g.integrate(structuredClone(d))
+    g.readyAtSpawn(true)
+    return g
+  }
+  for(const old of [false,true]){
+    const start=structuredClone(state),id=start.driving
+    if(old){
+      start.p=[-3720937.522392641,8773157.375856124]
+      start.vehicles[id].p=start.p.slice()
+    }
+    const g=resume(start),origin=g.p.slice()
+    assert.equal(g.space.road(origin)?.name,'Meadow Way')
+    assert.deepEqual(g.vehicles[id].p,origin)
+    assert(!g.breaks.size)
+    advance(g,1.34,{w:true})
+    assert(dist(g.p,origin)>6&&g.vehicles[id].hp>90)
+    assert(g.breaks.size>0)
+    const back=resume(g.snapshot())
+    assert.equal(back.driving,id)
+    assert.deepEqual([...back.breaks.keys()],[...g.breaks.keys()])
+    assert(dist(back.p,g.p)<.01)
+  }
+})
+
 test('Briar Pass still rolls on its actual guardrail, then saves in the new slot',async()=>{
   const state=tripState(files,'pass',true,57)
   const w=new World(state.seed),land=new Land(w),[x,y]=state.p

@@ -1,8 +1,9 @@
-import {add,dir,dist2,facing,hash,heading,random,rect,segDist2,width} from './geo.js'
+import {add,dir,dist2,facing,hash,heading,nearest,random,rect,segDist2,width} from './geo.js'
+import {bodyContact} from './body-contact.js'
 import {assignFleet,shipment} from './delivery.js'
 import {roadSpace} from './roadside.js'
 import {paintRoll} from './paint-range.js'
-import {assignSeries} from './range.js'
+import {assignSeries,carSpec} from './range.js'
 
 function frontage(tile,p){
   return tile.blocks.some(f=>f.tags.building&&f.box[0]<p[0]+32&&f.box[2]>p[0]-32&&
@@ -79,6 +80,39 @@ export function parkedShell(tile,v){
   const ps=rect(p,u,4.41,1.87),h=[1.46,1.72,1.74,2.04][model]
   for(let i=0;i<4;i++)tile.solids.push({a:ps[i],b:ps[(i+1)%4],y,h,door:null,r:.055,entity:id})
   tile.containers.push({id,p:add(p,u,-2.02),y:y+.9,kind:'car',...shipment(v.operator)})
+}
+
+// Old surveys sometimes run a garden fence through the stationary driver's
+// seat. Physics rejects corrections over 88 cm. Only recover these deep
+// overlaps onto a clear lane on the same level, never an ordinary contact.
+export function recoverParking(space,v){
+  if(v.tow||v.tumble||v.v||v.lateral||v.spin||v.airborne||!v.u)return
+  const {halfLength=2.164,halfWidth,roof}=carSpec(v)
+  const blocked=(p,y,original)=>space.each(p,3.3,s=>{
+    if(s.entity===v.id||s.y>y+roof||s.y+s.h<y+.142||original&&!s.span)return
+    const gap=original?0:.19
+    const c=bodyContact(p,v.u,s,halfLength+gap,halfWidth+gap)
+    return c&&(!original||c.depth>.88)
+  })
+  if(!blocked(v.p,v.y,true))return
+  const road=space.road(v.p)
+  if(!road||road.d>8)return
+  const points=road.feature.p
+  let p,closest=Infinity
+  for(let i=1;i<points.length;i++){
+    const q=nearest(v.p,points[i-1],points[i]),r=dist2(v.p,q)
+    if(r<closest){closest=r;p=q}
+  }
+  if(!p||!space.get(p))return
+  const y=space.height(p,v.y)
+  if(Math.abs(y-v.y)>.75||blocked(p,y,false))return
+  for(const x of [-halfLength,0,halfLength]){
+    const q=add(p,v.u,x)
+    if(!space.get(q)||space.water(q,y)||space.room(q,y)||Math.abs(space.height(q,y)-y)>.42)return
+  }
+  v.p=p;v.y=y
+  delete v.bank;delete v.pitch;delete v.springY;delete v.ride;delete v.lastGround
+  return p.slice()
 }
 
 export function restoreParking(g,d){

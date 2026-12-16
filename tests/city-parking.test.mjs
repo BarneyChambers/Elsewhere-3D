@@ -3,7 +3,8 @@ import test from 'node:test'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {add,dist,dot,facing,normal,sub,tile} from '../src/geo.js'
-import {aimAt,advance,world} from './fixture.mjs'
+import {aimAt,advance,flat,world} from './fixture.mjs'
+import {recoverParking} from '../src/parking.js'
 import {carSpec} from '../src/range.js'
 import {carPair} from '../src/car-pair.js'
 
@@ -11,6 +12,26 @@ const seed='Salt-1XQQGTC',gables=[2239946.151,446727.441]
 const pickup='p0/42/8/inner/3/22/2'
 const town=new Land(new World(seed))
 const street=()=>town.generate(...gables.map(tile),0,'coarse')
+
+test('correct a stranded driver only for a deep fence overlap beside a clear road',()=>{
+  const frozen={p:[0,0],u:[0,-1],y:0,model:0,id:'driver',hp:80,v:0}
+  const span=z=>({a:[-2,z],b:[2,z],span:['rail'],r:.055,y:0,h:.94})
+  const scene=(...obstacles)=>{
+    const d=flat(0,0,obstacles)
+    d.features=[{kind:'line',p:[[-12,-5],[12,-5]],tags:{highway:'residential'}}]
+    return world({mode:'explore'},d).space
+  }
+  for(const [obstacles,v] of [
+    [[span(-.44)],{v:.01}],[[span(-.44)],{tow:'trailer'}],[[span(-.44)],{tumble:{}}],
+    [[span(-2.11)],{}],[[span(-.44),span(-6.3)],{}],[[{...span(-.4),span:null}],{}]]){
+    const car={...frozen,...v}
+    assert.equal(recoverParking(scene(...obstacles),car),undefined)
+    assert.deepEqual(car,{...frozen,...v})
+  }
+  const v=structuredClone(frozen)
+  assert.deepEqual(recoverParking(scene(span(-.44)),v),[0,-5])
+  assert.deepEqual(v,{...frozen,p:[0,-5]})
+})
 
 test('the pickup on the Gables street can be entered and driven from the pavement',()=>{
   const d=street()

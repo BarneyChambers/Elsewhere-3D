@@ -13,7 +13,7 @@ export const postcards=[
     body:'A Mistral GT is waiting at the pumps. Try softer springs or a shorter final drive, then take it round the block.',
     hint:'Press T for Handling. Shift P shows wheel loads.'},
   {id:'picket',shelf:0,title:'Meadow Way',
-    body:'One pink Finch Rally, a picket fence and a neighbour who’s long gone. The gap you leave behind stays open.',
+    body:'One pink Finch Rally, a garden fence and a neighbour who’s long gone. The gap you leave behind stays open.',
     hint:'Drive straight ahead. Space pulls the handbrake.'},
   {id:'scout',shelf:0,title:'The spare',
     body:'The Scout’s front left tyre is losing air. There’s a spare in the boot and a service stop across the forecourt.',
