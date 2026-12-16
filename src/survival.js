@@ -542,6 +542,7 @@ export class Survival {
       }
     }
     for(const b of this.structures){
+      if(this.otherSimulation?.has(b))continue
       if(b.type==='collector')b.litres=Math.min(7,b.litres+minutes*this.rain*.031)
       if(b.type==='plot')b.ripe=this.clock>=harvestTime(b)
     }

@@ -1,5 +1,8 @@
 import {CoopWorld} from './coop-world.js'
 import {checkpoint,restoreCheckpoint,applyShared} from './coop-save.js'
+import {restoreState,applyState} from './shared-state.js'
+import {controls} from './server-actions.js'
+import {applyFrame} from './server-frame.js'
 import {turn,dist2,mix,clamp} from './geo.js'
 
 const round=n=>Math.round(n*1000)/1000
@@ -65,10 +68,12 @@ export class CoopSession{
     if(this.state==='closed')return this.problem||'Room closed'
     if(this.state==='connecting')return 'Connecting…'
     if(this.state==='retry')return 'Reconnecting…'
+    if(this.dedicated&&this.requested&&!this.simReady)return 'Loading world on server…'
     if(this.saveProblem)return 'Save failed · press Esc'
-    if(!this.other)return this.durable?'Online · 1 of 2':this.host?'Waiting for a guest':'Waiting for the host'
+    if(!this.other)return this.dedicated?'Dedicated server · 1 of 2':this.durable?'Online · 1 of 2':this.host?'Waiting for a guest':'Waiting for the host'
     const peer=this.game?.peer
-    return this.other.name+(peer?.dead?' · fallen':peer?.paused?' · in menu':this.game&&!peer?' · waiting':' · connected')
+    return this.other.name+(peer?.dead?' · fallen':peer?.passenger?' · passenger':this.game?.passenger?' · driving':
+      peer?.paused?' · in menu':this.game&&!peer?' · waiting':' · connected')
   }
   connect(){
     const url=new URL('/ws',this.origin)
@@ -79,6 +84,7 @@ export class CoopSession{
     const failed=()=>{
       if(this.ws!==socket)return
       this.ws=null
+      this.simReady=false
       clearTimeout(this.deadline)
       socket.close()
       if(!this.room)return this.finish('Could not reach the game server. Check the connection and try again.')
@@ -93,8 +99,9 @@ export class CoopSession{
     this.deadline=setTimeout(failed,10000)
     socket.onopen=()=>{
       if(this.ws!==socket)return
-      socket.send(JSON.stringify(this.reclaim?{...this.hello,room:this.room}:this.room?
-        {type:'resume',room:this.room,token:this.token,build:this.hello.build}:this.hello))
+      const hello=this.reclaim?{...this.hello,room:this.room}:this.room?
+        {type:'resume',room:this.room,token:this.token,build:this.hello.build}:this.hello
+      socket.send(JSON.stringify({...hello,protocol:2}))
     }
     socket.onclose=failed
     socket.onmessage=e=>{
@@ -116,17 +123,36 @@ export class CoopSession{
         this.room=m.room;this.token=m.token;this.host=m.role==='host';this.settings=m.game
         this.profile=m.profile||{name:this.hello.name,outfit:this.hello.outfit}
         this.durable=!!m.durable
+        this.dedicated=!!m.dedicated
         this.reclaim=false
         this.personal=m.personal
         this.inviteOrigin=m.inviteOrigin
         this.state='online';this.attempts=0;this.disconnected=null
         this.setPeer(m.peer)
-        this.authority(m,returning)
-        if(this.game&&this.durable){
+        if(this.dedicated){
+          this.shared=m.shared
+          this.revision=m.revision
+          if(this.requested)this.load()
+        }else this.authority(m,returning)
+        if(!this.dedicated&&this.game&&this.durable){
           this.active()
           this.save()
         }
         this.change()
+      }else if(m.type==='ready'&&this.dedicated){
+        this.simReady=true
+        this.loaded?.(true)
+        if(this.game&&!this.suspended)this.active()
+      }else if(m.type==='autosave'){
+        this.revision=m.revision
+        this.saveProblem=m.ok?'':'Server save failed. Retry before leaving.'
+        if(m.ok)this.savedAt=new Date()
+      }else if(m.type==='frame'&&this.game&&this.dedicated&&!this.suspended){
+        if(m.peer&&this.other)this.motion.add(m.peer,now)
+        try{applyFrame(this.game,m.data,this.replica)}
+        catch{return this.finish('Could not apply the server update. Reopen the world.')}
+      }else if(m.type==='destination'){
+        this.destination?.(m.point)
       }else if(m.type==='leader'){
         this.authority(m,true)
         this.change()
@@ -147,6 +173,45 @@ export class CoopSession{
       else if(this.other&&m.type==='world')this.world?.receive(m.data)
     }
   }
+  load(){
+    if(!this.dedicated)return
+    this.requested=true
+    this.simReady=false
+    if(ready(this.ws))this.ws.send('{"type":"load"}')
+  }
+  async waitReady(){
+    if(this.simReady||!this.dedicated)return
+    if(this.state==='closed')throw Error(this.problem)
+    const ok=await new Promise(resolve=>{
+      const timeout=setTimeout(()=>resolve(false),80000)
+      this.loaded=value=>{clearTimeout(timeout);resolve(value)}
+    })
+    this.loaded=null
+    if(!ok)throw Error(this.problem||'The world server took too long to load. Reopen your world.')
+  }
+  regroup(point,trip){
+    if(!this.simReady||!ready(this.ws)||this.destination)return null
+    return new Promise(resolve=>{
+      const timer=setTimeout(()=>this.destination?.(null),30000)
+      this.destination=p=>{this.destination=null;clearTimeout(timer);resolve(p)}
+      this.ws.send(JSON.stringify({type:'regroup',point,trip}))
+    })
+  }
+  command(data){
+    if(!this.dedicated||!this.game||!data||!this.simReady||!ready(this.ws)||this.suspended)return
+    this.ws.send(JSON.stringify({type:'action',seq:++this.seq,
+      data:{...data,camYaw:this.game.camYaw%(Math.PI*2),pitch:this.game.pitch}}))
+  }
+  input(input,paused,now){
+    if(!this.dedicated||!this.game||!this.simReady||!ready(this.ws)||this.suspended)return
+    const edge=!paused&&(input.tap||input.shove||input.jump&&!this.game.driving)
+    if(!edge&&paused===this.paused&&now<this.nextControl)return
+    if(this.ws.bufferedAmount>maxQueue)return
+    const data=controls(this.game,input,paused)
+    this.ws.send(JSON.stringify({type:'controls',seq:++this.seq,data}))
+    this.paused=paused
+    this.nextControl=now+(paused?400:1000/25)
+  }
   // Ownership controls invites. Simulation follows the server's choice of
   // active player, including when only the invited player is online.
   authority(m,returning){
@@ -164,12 +229,23 @@ export class CoopSession{
     }
   }
   restore(){
+    if(this.dedicated)return restoreState(this.settings,this.personal,this.shared)
     return this.durable?restoreCheckpoint(this.settings,this.personal,this.shared):null
   }
   prepare(g){
+    if(this.dedicated){
+      g.serverReplica=true
+      if(!this.personal&&this.shared)applyState(g,this.shared)
+      return
+    }
     if(this.durable&&this.shared)applyShared(g,this.shared,this.personal)
   }
   active(){
+    if(this.dedicated){
+      if(!this.simReady)return
+      this.nextControl=0
+      this.replica={refresh:this.refresh,panel:this.panel}
+    }
     if(this.durable&&ready(this.ws)&&this.state==='online')this.ws.send('{"type":"active"}')
   }
   get saveStatus(){
@@ -182,6 +258,7 @@ export class CoopSession{
   // keep revisions ordered, and Save and leave waits for the newest state.
   save(){
     if(!this.durable)return Promise.resolve(true)
+    if(this.dedicated&&(!this.simReady||this.suspended))return Promise.resolve(false)
     if(!this.game?.ready||this.state!=='online'||!ready(this.ws))return Promise.resolve(false)
     if(this.queued)return this.queued.promise
     let resolve
@@ -204,8 +281,8 @@ export class CoopSession{
     this.queued=null
     this.writeAfter=performance.now()+1100
     try{
-      const data=checkpoint(this.game,this.leader)
-      const raw=JSON.stringify({type:'checkpoint',seq,revision:this.revision,...data})
+      const raw=JSON.stringify(this.dedicated?{type:'save',seq}:
+        {type:'checkpoint',seq,revision:this.revision,...checkpoint(this.game,this.leader)})
       if(new TextEncoder().encode(raw).length>1048576)throw Error('Save exceeds 1 MB. Export a backup.')
       this.ws.send(raw)
       this.ackTimer=setTimeout(()=>{
@@ -235,13 +312,18 @@ export class CoopSession{
     if(this.game)this.game.peer=null
     this.world?.reset()
   }
-  attach(g,refresh){
-    if(this.game===g)return
+  attach(g,refresh,panel){
+    this.suspended=false
+    if(this.game===g){
+      if(this.dedicated)this.active()
+      return
+    }
     this.detach()
     this.game=g
     if(this.state==='closed')return
     this.refresh=refresh
-    this.bindWorld()
+    this.panel=panel
+    if(!this.dedicated)this.bindWorld()
     this.active()
   }
   bindWorld(){
@@ -254,6 +336,7 @@ export class CoopSession{
     this.lastPose=null;this.nextPose=0
   }
   suspend(){
+    this.suspended=true
     if(this.game)this.game.peer=null
     this.world?.stale()
     this.lastPose=null;this.nextPose=0
@@ -273,6 +356,13 @@ export class CoopSession{
     if(!g||!this.other)return
     const sample=this.motion.sample(now)
     g.peer=sample?{...this.other,...sample}:null
+    if(this.dedicated){
+      if(g.passenger&&sample?.car?.id===g.passenger){
+        // Follow the interpolated chassis on the same clock as its mesh.
+        g.p=sample.p.slice();g.y=sample.y;g.yaw=sample.yaw
+      }
+      return
+    }
     if(now>=this.nextPose){
       this.nextPose=Math.max(now+tick*.75,this.nextPose+tick)
       if(this.ws.bufferedAmount<maxQueue){
@@ -288,6 +378,7 @@ export class CoopSession{
   }
   finish(problem){
     clearTimeout(this.deadline);clearTimeout(this.retry)
+    this.loaded?.(false);this.destination?.(null)
     this.cancelSaves(problem||'Session closed.')
     if(ready(this.ws)&&!problem)this.ws.send(JSON.stringify({type:'leave'}))
     const socket=this.ws

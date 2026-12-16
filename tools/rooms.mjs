@@ -1,6 +1,7 @@
 import {randomBytes} from 'node:crypto'
 import {createRequire} from 'node:module'
 import {WebSocket,WebSocketServer} from 'ws'
+import {startRoom} from './dedicated-room.mjs'
 
 const id=bytes=>randomBytes(bytes).toString('hex')
 const isRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
@@ -57,7 +58,7 @@ function seat(role,member){
 // Keep live seats in memory, with optional durable worlds behind them.
 // Only the private token can replace a still-connected player.
 export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=45000,heartbeatMs=15000,helloMs=8000,
-  worldDir,maxWorlds=128}={}){
+  worldDir,maxWorlds=128,dedicated=false,serverBuild}={}){
   if(hostKey&&!/^[0-9a-f]{64}$/.test(hostKey))throw Error('HOST_KEY must be 64 lowercase hex characters.')
   if(origin){
     const url=new URL(origin)
@@ -66,9 +67,10 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
     origin=url.origin
   }
   if(!integer(maxRooms,10000)||!maxRooms)throw Error('MAX_ROOMS must be an integer from 1 to 10000.')
-  const store=worldDir&&createRequire(import.meta.url)('./world-store.mjs').openWorldStore(worldDir,maxWorlds)
+  if(dedicated&&!worldDir)throw Error('Dedicated simulation requires WORLD_DIR.')
+  const store=worldDir&&createRequire(import.meta.url)('./world-store.mjs').openWorldStore(worldDir,maxWorlds,dedicated)
   const rooms=new Map()
-  const sockets=new WebSocketServer({noServer:true,perMessageDeflate:false,maxPayload:store?checkpointLimit:packetLimit,
+  const sockets=new WebSocketServer({noServer:true,perMessageDeflate:false,maxPayload:store&&!dedicated?checkpointLimit:packetLimit,
     maxFragments:store?128:32,maxBufferedChunks:512,closeTimeout:3000})
 
   function release(room,slot){
@@ -76,7 +78,7 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
     if(store){
       if(room[slot.role]!==slot)return
       room[slot.role]=null
-      if(!room.host&&!room.guest)rooms.delete(room.id)
+      if(!room.host&&!room.guest&&!room.sim)rooms.delete(room.id)
       return
     }
     if(slot.role==='guest'){
@@ -109,11 +111,14 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
     slot.socket=null
     const other=room[otherRole(slot)]
     if(store||!leaving||slot.role==='guest')send(other?.socket,{type:'peer',peer:null})
-    if(store&&room.leader===slot.role)promote(room,open(other?.socket)?other.role:null)
+    if(dedicated&&ws.loaded)room.sim?.post(ws,'leave')
+    else if(!dedicated&&store&&room.leader===slot.role)promote(room,open(other?.socket)?other.role:null)
     if(leaving)release(room,slot)
     else slot.timer=setTimeout(()=>release(room,slot),graceMs).unref()
   }
   function welcome(ws,m){
+    if(dedicated&&(m.protocol!==2||serverBuild&&m.build!==serverBuild))
+      return reject(ws,'Reload Elsewhere 3D to connect to the dedicated server.')
     if(!['host','join','resume'].includes(m.type)||typeof m.build!=='string'||!/^[a-f0-9]{64}$/.test(m.build))
       return reject(ws,'Reload the game and try again.')
     const returning=store&&m.type==='host'&&invite(m.room)
@@ -160,8 +165,14 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
       room.revision=revision
       slot.profile=profile
       durable={durable:true,leader:room.leader===slot.role,profile,personal,shared,revision}
+      if(dedicated){
+        ws.epoch=id(8)
+        durable.dedicated=true
+        durable.leader=false
+      }
     }
     const previous=room[slot.role]
+    if(dedicated&&previous?.socket?.loaded)room.sim?.post(previous.socket,'leave')
     clearTimeout(previous?.timer)
     reject(previous?.socket,'This seat reconnected elsewhere.')
     clearTimeout(ws.hello)
@@ -175,6 +186,45 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
       ...(tunnel&&slot.role==='host'&&{inviteOrigin:tunnel.origin}),
       ...durable,peer:open(other?.socket)?other.profile:null})
     send(other?.socket,{type:'peer',peer:slot.profile})
+  }
+  function simulation(ws,m){
+    const {room,slot}=ws
+    if(slot.socket!==ws)return
+    if(m.type==='load'&&!ws.loaded){
+      try{
+        const saved=store.load(room.id,slot.role,slot.profile)
+        if(!room.sim)room.sim=startRoom(room,store,{send,reject,idle:failed=>{
+          room.sim=null
+          if(failed||!room.host&&!room.guest){
+            clearTimeout(room.host?.timer);clearTimeout(room.guest?.timer)
+            if(rooms.get(room.id)===room)rooms.delete(room.id)
+          }
+        }})
+        ws.loaded=true
+        room.sim.post(ws,'load',{profile:slot.profile,personal:saved.personal,shared:saved.shared})
+      }catch{reject(ws,'Cannot open the dedicated world. Try again shortly.')}
+      return
+    }
+    if(!ws.simReady||!room.sim)return reject(ws,'Wait for the world to finish loading.')
+    if(m.type==='active'&&ws.activations(0))return room.sim.post(ws,'active')
+    if(m.type==='save'&&integer(m.seq)&&m.seq>ws.saved){
+      if(!ws.saves(0))return send(ws,{type:'saveError',seq:m.seq,message:'Please wait a moment before saving again.'})
+      ws.saved=m.seq
+      return room.sim.post(ws,'save',{seq:m.seq})
+    }
+    if(m.type==='regroup'){
+      if(m.point!=null&&(room.game.mode!=='explore'||!Array.isArray(m.point)||m.point.length!==2||!m.point.every(n=>near(n,2**39))))
+        return send(ws,{type:'destination',point:null})
+      if(m.trip&&(!isRecord(m.trip)||!text(m.trip.source,256)||!text(m.trip.id,256)||m.trip.line!=null&&!text(m.trip.line,256)))
+        return send(ws,{type:'destination',point:null})
+      if(!ws.regroups(0))return send(ws,{type:'destination',point:null})
+      return room.sim.post(ws,'regroup',{point:m.point,trip:m.trip})
+    }
+    if((m.type==='controls'||m.type==='action')&&integer(m.seq)&&m.seq>ws.command&&isRecord(m.data)){
+      ws.command=m.seq
+      return room.sim.post(ws,m.type,{data:m.data,seq:m.seq})
+    }
+    reject(ws,'Invalid dedicated server command.')
   }
   function save(ws,m){
     const {room,slot}=ws
@@ -203,6 +253,12 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
     ws.hello=setTimeout(()=>reject(ws,'Room handshake timed out.'),helloMs).unref()
     const available=allowance(),checkpoints=allowance(5,1,5*checkpointLimit,checkpointLimit)
     ws.saved=-1
+    if(dedicated){
+      ws.command=0
+      ws.regroups=allowance(1,1/3)
+      ws.activations=allowance(3,.5)
+      ws.saves=allowance(3,1)
+    }
     let sequence=-1
     ws.on('pong',()=>{ws.alive=true})
     // ws already begins a close handshake for oversized frames. Give it a
@@ -217,7 +273,7 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
       let m
       try{m=JSON.parse(raw.toString())}catch{return reject(ws,'Unreadable update.')}
       if(!isRecord(m))return reject(ws,'Invalid message.')
-      if(store&&ws.slot&&m.type==='checkpoint'){
+      if(!dedicated&&store&&ws.slot&&m.type==='checkpoint'){
         if(!large&&!checkpoints(raw.length)){
           if(!available(raw.length))return reject(ws,'Too many updates. Reopen the game.')
           return send(ws,{type:'saveError',seq:integer(m.seq)?m.seq:0,message:'Saving too often. Try again shortly.'})
@@ -231,7 +287,7 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
         catch{return reject(ws,'Could not open the saved world. Please try again.')}
       }
       const {room,slot}=ws
-      if(store&&m.type==='active'){
+      if(!dedicated&&store&&m.type==='active'){
         ws.active=true
         if(!room[room.leader]?.socket?.active)promote(room,slot.role)
         return
@@ -241,6 +297,7 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
         return ws.close(1000,'Left room')
       }
       if(m.type==='ping'&&integer(m.t))return send(ws,{type:'pong',t:m.t})
+      if(dedicated)return simulation(ws,m)
       if(m.type==='pose'&&validPose(m)){
         if(m.seq<=sequence)return
         sequence=m.seq
@@ -283,8 +340,10 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
   server.on('upgrade',upgrade)
   function close(){
     clearInterval(heartbeat)
+    const simulations=[]
     server.off('upgrade',upgrade)
     for(const room of rooms.values()){
+      if(room.sim)simulations.push(room.sim.stop())
       clearTimeout(room.host?.timer)
       clearTimeout(room.guest?.timer)
     }
@@ -294,6 +353,7 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
       ws.close(1001,'Server restarting')
     }
     sockets.close()
+    if(simulations.length)return Promise.allSettled(simulations).then(()=>store.close())
     if(store)store.close()
   }
   function catalog(key){

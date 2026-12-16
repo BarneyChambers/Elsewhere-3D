@@ -1,54 +1,44 @@
-# Elsewhere 3D multiplayer
+# Elsewhere 3D dedicated multiplayer
 
 ## Play together
 
-1. Open the private host shortcut. Choose **New world** if you have worlds already. Pick your name, outfit and seed. **Exploration** is a good first trip. **Survival** adds infection, needs and nearby infected.
-2. Select **Create world → Copy invite**. Send that link to one trusted guest. Keep your private launcher to yourself. Your guest can bookmark the invite and return with it at any time. Anyone holding it can play as that guest.
-3. Select **Enter world**. Your guest opens their invite, chooses a name and outfit on the first visit and selects **Join world**. The first download is about 70 MiB per browser. Both need WebGL 2.
-4. Follow the mint name and distance marker. Walk with **W A S D**, interact with **E** and open your pack with **Tab**. Press **Esc** for the invite, save status, round-trip time or **Meet near** when both of you are on foot.
-5. Choose **Esc → Save and leave**. Wait until the menu returns. The other player can keep playing. Reopen the host shortcut and select **Play** beside the saved world. The guest uses the original invite. Reopen the shortcut if you refresh the host tab.
+1. Open the private host shortcut in Chrome. Choose **New world** if you have worlds already. **Exploration** is a good first trip. **Survival** adds infection, needs and nearby infected.
+2. Select **Create world → Copy invite**. Send the copied link to one trusted guest. Keep the owner launcher private. The guest can bookmark the link for later. Anyone holding it can play as that character.
+3. Select **Enter world**. Your guest opens the invite, chooses a name and outfit on the first visit and selects **Join world**. Both browsers need WebGL 2.
+4. Walk with **W A S D**, interact with **E** and open your pack with **Tab**. Press **Esc** for your invite, server status and **Meet near** when you’re both on foot. **The world keeps running in menus.** Find a safe place before opening one in Survival.
+5. Choose **Esc → Save and leave**. Wait for the menu. Either person may stay online. Reopen the host shortcut and select **Play** to continue. The guest uses the original invite. Reopen the shortcut if you refresh the host tab.
 
-**Server saves.** A world survives both players leaving and the server restarting. It waits while empty. Autosaves run about every 17 seconds of play, on pause and after important inventory changes. A sudden exit can lose progress since the last confirmation. An oversized save or a failed write leaves the previous checkpoint intact. Retry or use **Export save** for a solo copy. Joining again after a recorded death starts a fresh survivor in the same world. Online runs never overwrite local solo slots.
+### Build and drive together
 
-**Temporary servers.** Without `WORLD_DIR`, choose **Create room**. These sessions end when the owner leaves. Open the same tab again within 45 seconds of a brief disconnect to recover a reserved seat. Use **Export save** before leaving. Earlier temporary sessions cannot be converted from the server after they end.
+- In Exploration, find the **Camping supplies** near the starting point. Stand close, press **Tab**, take the barricade and place it while facing clear ground. Doors, repairs, player construction, drops and stash contents belong to the world. Either player can interact with them.
+- Press **E** near an available car to drive. In Exploration use **Shift + V** to choose a model and spawn it on open ground. The server limits each world to 36 custom cars. Both players share parked cars, fuel, damage, cargo and trailers.
+- Have the driver stop. The second player stands next to the car and presses **Shift + E** to ride. Press **E** to get out after the driver stops. The driver keeps control of steering. A departing driver parks the vehicle and releases the passenger. Saved characters resume on foot.
+- **Esc → Export save** still makes a personal solo copy. Browser solo slots are separate. Local cosmetic preferences and photo prints stay outside online checkpoints.
 
-## What is shared
-
-| System | Behaviour |
-| --- | --- |
-| Map and time | Both clients generate the same atlas with the same seed and spawn nonce. New guests start near the original spawn. The active simulation synchronizes time and weather. |
-| Presence | Both players see names, movement, crouching, swimming, pause state and driving. A menu pauses your movement. The active player's menu can pause nearby infected. Background tabs may be throttled. |
-| Nearby play | Within 96 m one browser resolves nearby doors, ordinary loot and infected. The other player can draw pursuit and help defeat infected. Door state, public supplies and defeated infected are included in world saves. |
-| Distant play | Local simulation takes over at distance. A follower's distant door and loot changes are saved personally until that player takes over. Simultaneous remote changes can diverge. |
-| Supplies | The active player can drop items for the other player. The simulation checks proximity, line of sight and quantity before confirming a pickup. Unsent transfers leave stock intact. A disconnect between transmission and both saves can still lose a pickup. |
-| Personal systems | Each saved character keeps position, condition, pack, construction, mission, private storage, companions and vehicles. Photo prints stay out of online saves. Cars show the other driver without shared seats, damage, cargo or cross-player collisions. |
-| Modes | Exploration and Survival support two people. Horde, benchmarks and existing local saves stay solo. |
-
-## Design and performance
+## How the world runs
 
 ```mermaid
 flowchart LR
-  H["Owner browser"] <-->|"WSS"| E["TLS proxy"]
-  G["Guest browser"] <-->|"WSS"| E
-  E <-->|"/ws"| R["Room server and simulation assignment"]
-  E -->|"GET /"| F["Precompressed game"]
-  E -->|"GET /worlds"| R
-  R <-->|"Validated checkpoints"| D[("SQLite WAL")]
-  D -->|"Daily online backup"| S["Seven local snapshots"]
-  H --> A["Atlas workers"]
-  G --> B["Atlas workers"]
+  H["Owner browser"] <-->|"Actions and frames"| E["HTTPS and WSS"]
+  G["Guest browser"] <-->|"Actions and frames"| E
+  E <--> R["Node gateway and seat admission"]
+  R <--> W["Room worker · 30 Hz"]
+  W <--> A["Atlas and terrain worker"]
+  W --> S["Shared entities and two personal saves"]
+  S --> R
+  R <-->|"One writer"| D[("SQLite WAL")]
+  D -->|"Daily backup"| B["Seven verified snapshots"]
 ```
 
-The server owns admission, presence, saved identities, simulation assignment, checkpoint validation and revision ordering. The first active player runs the shared simulation. On disconnect the remaining browser takes over without changing either player's credentials or avatar. Players keep local movement responsive. The trust model suits invited friends. A modified client could still misreport movement, inventory or actions. Competitive play would require server-side simulation and independent action verification.
+**Authority.** Each occupied world has one simulation worker. The gateway checks the browser protocol and packaged build, assigns private seats, enforces origin and message limits, and routes commands by connection generation. Browsers send held controls, camera direction and actions. The server runs the game rules, movement and collision, survival, weather, construction, vehicle physics, wildlife and infected. It rejects browser poses, shared-state snapshots and client-authored saves. A menu sends neutral controls. An absent input stream becomes neutral after 900 ms. Empty worlds save and unload.
 
-- **Checkpoints** use one personal row field per seat and a shared record. Only the current simulation leader can change the shared record. A conditional SQLite update checks its revision and commits the shared state and that player's character together. The server acknowledges successful commits, with WAL and full synchronization enabled. The client combines write bursts and permits one outstanding save. Checkpoints have a separate 1 MiB limit and a one-per-second sustained rate. Large personal photos and transient replicas are excluded.
-- **Recovery** uses a short-lived seat token, then the original host credential or invite if the server restarted. Live duplicate seats are denied. Reconnecting clients receive current authority and shared state. Persistent saves rely on the game and atlas remaining compatible. Test a copy before changing the atlas.
-- **Motion** uses absolute coordinates rounded to a millimetre. Moving players target 15 messages per second. Idle poses repeat about once a second. An eight-sample buffer renders 105 ms behind receipt time with shortest-arc rotation. Discontinuities snap. Five seconds without a pose removes the stale actor.
-- **World updates** run at up to 8 Hz. The simulation leader sends changed channels and a complete refresh about once a second. Each snapshot considers at most 40 infected within 56 m of the other player, 20 doors within 32 m and 16 sources within 6 m. If the link is congested, an unsent baseline stays dirty for the next tick.
-- **Rendering** reuses the existing rig and instanced vehicle batches. Skeleton updates slow beyond 14 and 35 m. Beyond 68 m the walking rig leaves the scene. Cars can remain visible out to 170 m in loaded terrain. No second terrain region is streamed for a distant player.
-- **Transport** uses a same-origin WebSocket. Live gameplay frames are limited to 16 KiB. Each connection gets 50 messages and 192 KiB per second with bounded bursts. Browsers skip sends above 32 KiB queued. The relay skips stale poses above 64 KiB and disconnects receivers above 256 KiB on temporary servers, with another 2 MiB of headroom for durable saves. Server pings run every 15 seconds. Browser pings estimate the round trip to the relay.
-- **Invites** carry a random 128-bit room ID in the URL fragment. The host key and 256-bit reconnect tokens are separate. A secure deployment with both `PUBLIC_ORIGIN` and `HOST_KEY` checks the fragment via a same-origin POST and sets an eight-hour, HTTP-only download cookie. The WebSocket still checks room admission on each connection. Avoid logging request headers, invite fragments or message bodies.
-- **Isolation** uses one process for all seats of a given room. Keep one replica. To scale out later, route both seats and reconnects to the same process by room identity and drain active rooms before maintenance. Independent browser session affinity is insufficient.
+**Simulation.** Each player has their own character and a streaming ring of nine terrain sectors. A second worker generates and caches terrain using the pinned Elsewhere atlas. Actors in overlapping areas are assigned to one simulation step. Both characters refer to the same construction, drops, ordinary containers, vehicles and door state. A single simulation loop orders competing actions. Atlas travel is available in Exploration. Public transport resolves the ticket and time on the server, skipping the solo ride animation.
+
+**Rendering and traffic.** Browsers still generate visual terrain and predict their own movement and controls. Server frames reconcile predictions about ten times per second, with a full refresh every 16 frames. Peer motion is interpolated about 105 ms behind receipt. The server prioritizes nearby entities and limits each view to 56 infected within 93 m, 32 animals within 162 m, 128 structures within 220 m and up to 48 relevant cars. Dense areas can exceed these limits. Inbound messages are capped at 16 KiB. The gateway disconnects a client if outbound data accumulates past 1 MiB. A fresh connection gets a new baseline.
+
+**Storage and recovery.** The gateway commits the shared world and all present characters together in one SQLite transaction. The revision check rejects stale writes. Saves run roughly every 12 seconds, after important actions, on demand and when leaving. A sudden crash can lose changes since the last successful commit. A recorded death starts a fresh character next time. Short outages can recover automatically. A longer failure may require reopening the shortcut or invite. A single node is still a failure domain.
+
+**Upgrades.** Back up the data volume first. Previous private online saves are merged as characters return. If two versions of the same generated vehicle conflict, the first loaded copy wins. Older releases cannot read the new dedicated save format. To revert, restore the matching pre-upgrade snapshot as well as the release. Keep the atlas and client build together. This deployment supports two trusted people per room. It has no public matchmaking, account recovery or multi-node failover.
 
 ## Build and verify
 
@@ -58,7 +48,7 @@ Use Node 24 for durable worlds and backups and pnpm with the pinned Elsewhere ch
 pnpm install --frozen-lockfile
 pnpm atlas:check
 pnpm build
-WORLD_DIR=.cache/worlds pnpm start
+DEDICATED=1 WORLD_DIR=.cache/worlds pnpm start
 ```
 
 Open [the local game](http://127.0.0.1:4173/?capture=off). A loopback invite works on that computer only. For an automated check, use separate browser contexts with `?capture=off` before the fragment. Check the two markers, walk, open a door, transfer a dropped stack, interrupt the guest connection, then save and leave as owner. Check that the guest can continue, save, leave and return after a server restart. Never request pointer lock in automated checks.
@@ -67,10 +57,10 @@ Open [the local game](http://127.0.0.1:4173/?capture=off). A loopback invite wor
 pnpm lint
 pnpm test
 pnpm codemap:check
-pnpm test:relay 20 8
+node --test tests/dedicated-room.test.mjs tests/server-actions.test.mjs tests/shared-state.test.mjs tests/world-engine.test.mjs
 ```
 
-The relay check uses actual loopback sockets and synthetic messages for the specified room count and duration. It reports received counts and pose latency percentiles. Test an actual hosted room from each player's network as well. If motion stutters, check server round-trip time, the local FPS display, the host tab's visibility and the distance between players.
+The dedicated room test starts real sockets and atlas workers, takes supplies, builds a barricade, spawns a car and reopens the world after restart. Check the round trip and local frame rate from each player’s network. The legacy relay benchmark measures a different workload.
 
 ## Hosting options
 
@@ -81,8 +71,8 @@ docker build -t elsewhere3d:coop .
 export PUBLIC_ORIGIN=https://play.example.com
 export HOST_KEY="$(openssl rand -hex 32)"
 docker run -d --name elsewhere3d --restart unless-stopped --read-only \
-  --memory=256m --cpus=1 -p 127.0.0.1:4173:4173 \
-  -v elsewhere-worlds:/data -e WORLD_DIR=/data \
+  --memory=4g --cpus=3 -p 127.0.0.1:4173:4173 \
+  -v elsewhere-worlds:/data -e DEDICATED=1 -e WORLD_DIR=/data \
   -e PUBLIC_ORIGIN -e HOST_KEY -e MAX_ROOMS=4 elsewhere3d:coop
 ```
 
@@ -95,5 +85,7 @@ Apply the rendered ingress and game manifests. Traefik dispatches only the named
 **Storage and recovery.** The single writer uses `WORLD_DIR/worlds.sqlite`. Set `MAX_WORLDS` to bound saved worlds (default 128) and `MAX_ROOMS` to limit concurrent rooms. K3s uses two local persistent volumes. A scheduled job at 04:27 UTC takes a consistent SQLite snapshot, runs an integrity check, then rotates the most recent seven dated files. The game cannot write to the snapshot volume. On Docker run `node tools/backup-worlds.mjs /data /snapshots` in a separately scheduled container with the data volume mounted read-only and a writable backup volume.
 
 For recovery, stop the writer and preserve the database and its WAL and SHM siblings together. Restore a verified dated copy into an empty data directory as `worlds.sqlite`, owned by the game user (UID 1000) with mode 0600. Start one writer on a compatible release. Check a saved world and its invitation. Keep the previous files until both characters are verified. Protect backups like invitations and arrange encrypted off-machine copies for disk failure recovery. The supplied deployment stores backups on the same server.
+
+**Legacy compatibility.** Set both `DEDICATED=1` and `WORLD_DIR` for server simulation. Omitting the dedicated flag runs the older browser-led relay. Use a separate data directory for legacy worlds. Without a directory the rooms are temporary.
 
 **Temporary Windows alternative.** Run `Host-online.cmd` from the built checkout or extracted server bundle. On Windows x64 the launcher verifies a pinned Cloudflare helper against the release digest and caches it under `.cache`. Other platforms require cloudflared on PATH. The launcher opens a private local host link and creates a temporary public game page. Only the host can create a room. Send the copied invite and keep the terminal open. Ctrl+C stops the tunnel. The public hostname changes on each launch. [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) are intended for temporary use.

@@ -117,7 +117,9 @@ export class Fleet{
     // At the shared spawn, avoid drawing a second body over the same car.
     // Local boarding and driving retain their original cabin and doors.
     const parked=peerCar&&g.vehicles[peerCar.source]
-    const overlap=parked&&Math.abs(parked.y-peerCar.y)<1&&dist2(parked.p,peerCar.p)<1.5**2
+    // Peer presentation is interpolated behind physics. At speed those
+    // positions can differ by several metres, but represent one car.
+    const overlap=parked&&(g.serverReplica||Math.abs(parked.y-peerCar.y)<1&&dist2(parked.p,peerCar.p)<1.5**2)
     const local=overlap&&(parked.id===g.driving||parked.id===g.board?.id)
     if(peerCar&&!local)addCandidate(peerCar,true)
     for(const v of Object.values(g.vehicles))if(!overlap||local||v!==parked)addCandidate(v,true)

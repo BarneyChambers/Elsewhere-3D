@@ -68,10 +68,11 @@ export function lobby(app){
 }
 
 export function roomPause(session,g){
-  const regroup=g.peer&&!g.peer.dead&&!g.driving&&!g.flight&&!g.pilot&&!g.peer.car&&!g.swimming
+  const regroup=g.peer&&!g.peer.dead&&!g.driving&&!g.passenger&&!g.flight&&!g.pilot&&!g.peer.car&&!g.swimming
   const guest=!session.host
   return roomInfo(session)+
     `<p class="note" role="status" id="saveStatus">${session.durable?esc(session.saveStatus):'Co-op doesn’t autosave. Export a solo copy before leaving.'}</p>
+    ${session.dedicated?note('The world keeps running in menus. Press Shift + E beside a stopped car to ride with your friend.'):''}
     <div class="stack">${button('resume','Resume','play','primary')+
       (regroup?button('regroup','Meet near '+g.peer.name,'pin'):'')+
       button('atlas','World atlas','globe')+button('guide','Field guide','book')+

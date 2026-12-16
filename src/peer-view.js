@@ -8,7 +8,7 @@ import {esc,icon} from './icons.js'
 // The HUD remains useful even when the other player is outside streamed land.
 export function peerMarker(g,view){
   const a=g.peer
-  if(!a||g.photo?.hide)return ''
+  if(!a||g.photo?.hide||a.passenger||g.passenger)return ''
   const at=view.project(a.p,a.y+(a.car?2.34:a.dead?.64:a.crouch?1.59:2.04))
   const off=!at||at.x<.04||at.x>.96
   const left=off&&turn(g.camYaw,heading(sub(a.p,g.p)))<0
@@ -71,7 +71,7 @@ export class PeerView{
   }
   sync(view,g,dt,shadow){
     const a=g.peer
-    if(!a){
+    if(!a||a.passenger){
       if(this.outfit)this.reset()
       return null
     }

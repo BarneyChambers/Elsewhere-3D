@@ -1,0 +1,52 @@
+import {parentPort,workerData} from 'node:worker_threads'
+import {createWorld} from '../Elsewhere/src/world.js'
+import {chooseSpawn} from '../src/spawn.js'
+import {Land} from '../src/tiles.js'
+import {packSectorObstacles} from '../src/sector-packet.js'
+import {departures,arrival} from '../src/transit.js'
+import {centerBox} from '../src/geo.js'
+
+// One atlas per active room. The simulation never waits synchronously for a
+// zoom-19 query. Reuse generated sectors when both survivors visit the same
+// neighbourhood, without sharing mutable door, obstacle or spawn records.
+const {seed,nonce}=workerData
+const atlas=createWorld(seed,{cacheScale:.21})
+const land=new Land(atlas)
+const recent=new Map()
+function sector(i,j){
+  const key=i+':'+j
+  let data=recent.get(key)
+  if(data)recent.delete(key)
+  else{
+    data=land.generate(i,j,0)
+    // Preserve road cover, the surveyed collision geometry, hydrology,
+    // fixtures, wildlife habitat and all other data used by Game.
+    for(const field of ['base','near','glass','mask'])delete data[field]
+    packSectorObstacles(data,[])
+    if(recent.size>=9)recent.delete(recent.keys().next().value)
+  }
+  recent.set(key,data)
+  return data
+}
+
+function destination({fixture,ticket}){
+  const trip=departures(atlas,fixture).trips.find(t=>t.id===ticket.id&&t.line===ticket.line)
+  if(!trip)return null
+  const p=arrival(atlas,trip)
+  const start=chooseSpawn(atlas,nonce,p)
+  if(trip.ride){
+    const station=atlas.query(centerBox(p,7),19).find(f=>f.id===trip.id&&f.isle?.role==='station')
+    if(station)start.landing=station.structure.start
+  }
+  return {...start,trip}
+}
+
+parentPort.on('message',request=>{
+  const {id,op,point,i,j}=request
+  try{
+    const data=op==='start'?{...chooseSpawn(atlas,nonce,point),seed}:op==='board'?destination(request):sector(i,j)
+    // postMessage clones even on the first visit so later requests always
+    // receive an untouched sector, never a transferred, detached buffer.
+    parentPort.postMessage({id,data})
+  }catch(error){parentPort.postMessage({id,error:error.message})}
+})

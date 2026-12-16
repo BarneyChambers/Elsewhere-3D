@@ -1,4 +1,5 @@
 import {sip} from './food-props.js'
+import {packAction} from './server-actions.js'
 import {sowingPlan} from './fieldwork.js'
 import {priceContext,appraise,saleSummary,lootOrder,itemMass} from './appraisal.js'
 import {esc,icon} from './icons.js'
@@ -164,6 +165,7 @@ export function bindNearby(g,index,id,source,one){
 }
 export function editAction(app,index,id,source,one){
   const g=app.game
+  app.online?.command(packAction('bind',id,source?.f,one,undefined,index))
   const before=g.messages.at(-1)
   const ok=source?bindNearby(g,index,id,source,one):bindAction(g,index,id)
   if(ok){
@@ -210,6 +212,10 @@ export function inventory(app){
     if(cmd==='pick'){app.selected=k;g.sound('ui',null,.76)}
     if(cmd==='recipes'||cmd==='use'&&!canUse(items[k])&&ingredientIn(k)){
       app.show('craft',{group:'Ingredient',ingredient:k});return
+    }
+    if(['take','wear','deposit','drop','stack','all','use'].includes(cmd)){
+      const item=cmd==='deposit'?selected:cmd==='take'||cmd==='wear'?id:k
+      app.online?.command(packAction(cmd,item,f,one,count))
     }
     if(cmd==='use'){
       if(!canUse(items[k])){notify(items[k].note);g.sound('deny');return}
@@ -307,6 +313,7 @@ export function inventory(app){
       if(target.zone==='store'){
         const f=sources[target.source]?.f
         if(f?.storage){
+          app.online?.command(packAction('deposit',held,f,e.shiftKey,count??Math.min(g.bag[held],stackSize(held))))
           g.reveal(f)
           if(!g.transfer(f,held,e.shiftKey?1:count??Math.min(g.bag[held],stackSize(held)),true))g.sound('deny')
           app.packChanged=true;inventory(app);notify(g.messages.at(-1)?.text||'')

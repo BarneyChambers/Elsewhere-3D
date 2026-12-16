@@ -525,7 +525,7 @@ export class Horde{
   }
   hurt(z,power,force=1,helper=null,melee=false,blast=false,shot=null){
     const g=this.g
-    if(z.hp<=0)return
+    if(z.hp<=0||g.serverReplica)return
     if(g.coopWorld?.hit(z,power,melee))return
     interruptEntry(z)
     const hit=applyInjury(g,z,power,shot,blast)
@@ -637,6 +637,9 @@ export class Horde{
     const response=decay(0,1,9,dt)
     let count=0,near=Infinity,alerted=0,pressureCount=0,contact=0
     for(const z of g.enemies){
+      // Two overlapping server sectors see the same actor. Only its
+      // nearest active simulation may move or attack with it this tick.
+      if(g.otherSimulation?.has(z))continue
       const tumbling=this.contacts.update(this,z,dt)
       if(z.ingress&&enterWindow(g,z,dt)){
         count++;alerted++

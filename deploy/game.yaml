@@ -57,6 +57,7 @@ spec:
             - {name: PORT, value: "4173"}
             - {name: PUBLIC_ORIGIN, value: "https://GAME_HOST"}
             - {name: MAX_ROOMS, value: "4"}
+            - {name: DEDICATED, value: "1"}
             - {name: MAX_WORLDS, value: "128"}
             - {name: WORLD_DIR, value: /data}
             - name: HOST_KEY
@@ -67,8 +68,8 @@ spec:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
           resources:
-            requests: {cpu: 50m, memory: 64Mi}
-            limits: {cpu: "1", memory: 256Mi}
+            requests: {cpu: 350m, memory: 512Mi}
+            limits: {cpu: "3", memory: 4Gi}
           volumeMounts:
             - {name: release, mountPath: /app, readOnly: true}
             - {name: worlds, mountPath: /data}

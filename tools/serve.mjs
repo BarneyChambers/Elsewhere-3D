@@ -1,6 +1,6 @@
 import {createServer} from 'node:http'
 import {randomBytes} from 'node:crypto'
-import {createReadStream,createWriteStream,existsSync,watch} from 'node:fs'
+import {createReadStream,createWriteStream,existsSync,watch,readFileSync} from 'node:fs'
 import {stat,rename,unlink} from 'node:fs/promises'
 import {pipeline} from 'node:stream/promises'
 import {createGzip} from 'node:zlib'
@@ -106,8 +106,9 @@ export function createGameServer({page=builtPage,...options}={}){
     cookie:'__Host-elsewhere='+randomBytes(32).toString('hex')
   }:null
   return {server,stop(){
-    rooms.close()
+    const flushed=rooms.close()
     server.close()
+    return flushed
   }}
 }
 
@@ -124,8 +125,11 @@ async function start(){
   }
   if(process.argv.includes('--compress'))return compressPage(builtPage)
   const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||4173)
+  const manifest=new URL('./release-id.txt',import.meta.url)
   const {server,stop}=createGameServer({origin:process.env.PUBLIC_ORIGIN,hostKey:process.env.HOST_KEY,
-    maxRooms:Number(process.env.MAX_ROOMS||100),worldDir:process.env.WORLD_DIR,maxWorlds:Number(process.env.MAX_WORLDS||128)})
+    serverBuild:existsSync(manifest)?readFileSync(manifest,'utf8').trim():undefined,
+    dedicated:process.env.DEDICATED==='1',maxRooms:Number(process.env.MAX_ROOMS||(process.env.DEDICATED==='1'?2:100)),
+    worldDir:process.env.WORLD_DIR,maxWorlds:Number(process.env.MAX_WORLDS||128)})
   server.listen(port,host,()=>console.log('Elsewhere 3D running at '+(process.env.PUBLIC_ORIGIN||'http://'+host+':'+server.address().port)))
   const shutdown=()=>{
     watcher?.close()

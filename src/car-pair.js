@@ -46,6 +46,9 @@ export function carPair(v,deck,tune){
 }
 
 function wake(g,b,wreck){
+  // An occupied car already has a physics owner. Apply the collision
+  // impulse without zeroing its motion or integrating it a second time.
+  if(g.driverOf?.(b.id))return true
   if(b.rolling)return true
   if(b.tow||g.rolling.size>=8)return false
   shedCargo(g,b)

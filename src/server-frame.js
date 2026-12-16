@@ -1,0 +1,280 @@
+import {dist2,turn} from './geo.js'
+import {makeAnimal} from './habitats.js'
+import {infected} from './horde.js'
+import {openSource,pendingPanel} from './server-actions.js'
+
+// Generate geometry and rigs independently. Only simulation results cross
+// the wire. A channel is a replacement within the current area of interest.
+// Refresh all channels periodically to correct failed client predictions.
+const round=n=>Math.round(n*1000)/1000
+const point=p=>[round(p[0]),round(p[1])]
+const actorFields='health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow crouch swimming immersion air vertical stagger damage serial'.split(' ')
+const packFields='bag equip loaded actionBar perishable prepared order'.split(' ')
+const characterFields='skills stats wellbeing mission trades deck finds alarm notes records homePin livestock sightings fieldNotes salvaged'.split(' ')
+const encode=new TextEncoder()
+const occupancy=new WeakSet()
+const near=(p,r)=>a=>dist2(p,a.p)<=r*r
+function nearest(p,rows,n){
+  if(rows.length<=n)return rows
+  return rows.sort((a,b)=>dist2(a.p,p)-dist2(b.p,p)).slice(0,n)
+}
+function select(g,fields){
+  const result={}
+  for(const k of fields)if(g[k]!==undefined)result[k]=g[k]
+  return result
+}
+function actors(g){
+  const rows=g.enemies.filter(z=>(z.hp>0||g.time-z.deadTime<5)&&dist2(z.p,g.p)<=93**2)
+  return nearest(g.p,rows,56).map(z=>[z.id,z.outfit,...point(z.p),z.floorY==null?null:round(z.floorY),
+    round(z.yaw),round(z.hp),round(z.speed),round(z.attack),round(z.fall),round(z.phase),round(z.stagger),
+    z.missing||0,z.deadTime??null,z.alert||0,z.gear??null])
+}
+function crowd(g,rows){
+  const current=new Map(g.enemies.map(z=>[z.id,z]))
+  g.enemies=rows.map(([id,outfit,x,z,floor,yaw,hp,speed,attack,fall,phase,stagger,missing,deadTime,alert,gear])=>{
+    const p=[x,z],a=current.get(id)||infected(id,p,g.seedInt,false,outfit)
+    Object.assign(a,{p,outfit,floorY:floor??undefined,yaw,hp,speed,attack,fall,phase,stagger,missing,alert,
+      gear:gear??undefined,deadTime:deadTime??undefined})
+    return a
+  })
+}
+function wildlife(g){
+  return g.wildlife.animals.filter(near(g.p,162)).slice(0,32).map(a=>[
+    a.id,a.kind,...point(a.p),round(a.y),round(a.yaw),round(a.pitch),round(a.bank),round(a.air),
+    a.action,round(a.phase),round(a.speed),a.group,a.down??null,a.alert||0,a.feeding||false])
+}
+function animals(g,rows){
+  const current=new Map(g.wildlife.animals.map(a=>[a.id,a]))
+  g.wildlife.animals=rows.map(([id,kind,x,z,y,yaw,pitch,bank,air,action,phase,speed,group,down,alert,feeding])=>{
+    const p=[x,z],a=current.get(id)||makeAnimal(kind,p,y,id,group)
+    if(action!==a.action){a.last=a.action;a.previous=a.phase;a.blend=1}
+    else a.blend=Math.max(0,a.blend-.5)
+    Object.assign(a,{p,y,yaw,pitch,bank,air,action,phase,speed,down,alert,feeding})
+    return a
+  })
+}
+
+// Only opened or reachable stock is relevant. Null clears an emptied or
+// predicted drop, so stale panels cannot offer it on a later visit.
+function stock(g,source){
+  const ids=new Set()
+  if(source)ids.add(source.id)
+  const boot=g.bootSource()
+  if(boot)ids.add(boot.id)
+  const room=g.space.room(g.p,g.y)
+  for(const list of [g.drops,g.structures,g.space.nearby(g.p,'containers',7,room)]){
+    for(const f of list)if(dist2(g.p,f.p)<49&&ids.size<32)ids.add(f.id)
+  }
+  return Array.from(ids,id=>[id,g.cache[id]??null,g.storedExpiry[id]??null,
+    g.harvest.regrowth[id]??null,g.fridges[id]??null,g.finishedShelves[id]??null])
+}
+
+function transport(g){
+  const cars=[],trailers=[],planes=[],drivers={}
+  for(const v of Object.values(g.vehicles)){
+    const seat=g.driverOf?.(v.id)
+    if(seat)drivers[v.id]=seat
+    const distance=dist2(g.p,v.p)
+    if(!seat&&v.id!==g.driving&&v.id!==g.passenger&&(!v.modified&&v.generated&&distance>6**2||distance>215**2&&!g.space.sectors.has(v.owner)))continue
+    // Time trials contain historical position traces unrelated to live motion.
+    const {runs,...state}=v
+    cars.push(state)
+  }
+  for(const t of Object.values(g.caravans))if(t.modified||t.puller||!t.generated)trailers.push(t)
+  for(const p of g.planes.values())if(p.modified||p===g.pilot)planes.push(p)
+  const occupied=cars.filter(v=>drivers[v.id]||v.id===g.driving||v.id===g.passenger)
+  const parked=cars.filter(v=>!drivers[v.id]&&v.id!==g.driving&&v.id!==g.passenger)
+  return {cars:occupied.concat(nearest(g.p,parked,48-occupied.length)),
+    trailers:nearest(g.p,trailers,16),planes:nearest(g.p,planes,8),drivers,pilot:g.pilot?.id??null,
+    driving:g.driving,passenger:g.passenger??null,board:g.board??null}
+}
+
+// Reserve headroom for the WebSocket envelope and the peer's motion sample.
+// Limits are per channel so a large diary or long vehicle history cannot
+// prevent corrections for movement or inventory. Dynamic lists are near-first.
+export function makeFrame(g,context={}){
+  const seq=context.seq=(context.seq||0)+1
+  const previous=context.previous??={}
+  const full=seq%16===1
+  let available=240*1024
+  const frame={seq,p:point(g.p),y:round(g.y),yaw:round(g.yaw),speed:round(g.speed),velocity:point(g.velocity),
+    time:round(g.time),clock:round(g.clock),dead:!!g.dead,actor:select(g,actorFields),
+    pressure:[g.horde.count,g.horde.alerted,g.horde.nearest,g.horde.pressure,g.horde.tangle]}
+  const channel=(key,data,limit=12000)=>{
+    const value=JSON.stringify(data)
+    if(value===undefined||value.length>limit||!full&&previous[key]===value)return
+    const bytes=encode.encode(value).length
+    if(bytes>available)return
+    available-=bytes
+    previous[key]=value
+    frame[key]=JSON.parse(value)
+  }
+  const source=openSource(g),panel=pendingPanel(g)
+  if(panel)frame.panel=panel
+  channel('pack',select(g,packFields),22000)
+  channel('structures',nearest(g.p,g.structures.filter(near(g.p,220)),128),44000)
+  channel('broken',Object.keys(g.brokenPanes))
+  channel('transport',transport(g),75000)
+  channel('doors',nearest(g.p,g.space.nearby(g.p,'doors',54),88).map(d=>[d.id,g.space.open.has(d.id)]))
+  channel('drops',nearest(g.p,g.drops.filter(near(g.p,115)),56),21000)
+  channel('stock',stock(g,source),22000)
+  channel('enemies',actors(g),16000)
+  channel('weather',[g.weatherFlow,g.climateControl??null])
+  if(full||seq%2===0){
+    channel('wildlife',wildlife(g))
+    channel('partner',g.partner?{...g.partner,trail:[]}:null)
+  }
+  if(full||seq%5===0){
+    for(const k of characterFields)channel(k,g[k]??null)
+    channel('flight',g.flight??null)
+    channel('effects',g.effects.snapshot())
+  }
+  const message=g.messages.at(-1)
+  if(message&&message!==context.message&&message.until>g.time){
+    context.message=message
+    frame.notice=message.text
+  }
+  return frame
+}
+
+function receiveTransport(g,t){
+  let rebuild=false
+  const drivers=t.drivers
+  g.driverOf=id=>drivers[id]||null
+  if(!occupancy.has(g)){
+    occupancy.add(g)
+    const reachable=g.canReachCar.bind(g)
+    g.canReachCar=v=>!!v&&(!g.driverOf(v.id)||v.id===g.driving)&&reachable(v)
+  }
+  const seen=new Set(t.cars.map(v=>v.id))
+  for(const v of Object.values(g.vehicles)){
+    if(v.id.startsWith('explore/car/')&&!seen.has(v.id)&&dist2(g.p,v.p)<195**2){
+      delete g.vehicles[v.id];rebuild=true
+    }
+  }
+  for(const data of t.cars){
+    const old=g.vehicles[data.id]
+    if(!old){g.vehicles[data.id]=data;rebuild=true;continue}
+    // Preserve references held by the renderer, a boot panel and collision
+    // decks. Clearing obsolete keys also releases a previous tow or rollover.
+    const moved=dist2(old.p,data.p)>.000001||Math.abs(old.yaw-data.yaw)>.0001
+    const changed=!!old.tumble!==!!data.tumble||!!old.tow!==!!data.tow
+    for(const key of Object.keys(old))if(key!=='runs'&&!Object.hasOwn(data,key))delete old[key]
+    Object.assign(old,data)
+    if(changed||moved&&!g.space.decks.has(old.id)&&g.space.get(old.p))rebuild=true
+    else if(moved)g.space.reposition(old)
+  }
+  for(const t1 of t.trailers){
+    const old=g.caravans[t1.id]
+    if(!old){g.caravans[t1.id]=t1;rebuild=true}
+    else{
+      if(!Object.hasOwn(t1,'puller'))delete old.puller
+      Object.assign(old,t1)
+      g.space.reposition(old)
+    }
+  }
+  for(const plane of t.planes){
+    const old=g.planes.get(plane.id)
+    if(!old||dist2(old.p,plane.p)>.05)rebuild=true
+    g.planes.set(plane.id,plane)
+  }
+  if((g.pilot?.id??null)!==t.pilot)rebuild=true
+  g.pilot=t.pilot?g.planes.get(t.pilot):null
+  if(g.driving!==t.driving||(g.passenger??null)!==t.passenger){
+    g.driving=t.driving
+    g.passenger=t.passenger
+    g.board=null;g.roadClock=null
+    g.interaction=g.seat=g.evading=g.vault=null
+    g.crouch=g.sprint=g.focus=g.firstPerson=false
+    rebuild=true
+  }
+  g.board=t.passenger?null:t.board
+  return rebuild
+}
+
+function receiveStock(g,rows){
+  let changed=false
+  for(const [id,bag,dates,regrowth,fridge,shelf] of rows){
+    if(JSON.stringify(g.cache[id]??null)!==JSON.stringify(bag))changed=true
+    for(const [entries,data] of [[g.cache,bag],[g.storedExpiry,dates],[g.harvest.regrowth,regrowth],
+      [g.fridges,fridge],[g.finishedShelves,shelf]]){
+      if(data==null)delete entries[id]
+      else entries[id]=data
+    }
+  }
+  return changed
+}
+export function applyFrame(g,f,context={}){
+  if(!f||!Number.isSafeInteger(f.seq)||f.seq<=(context.last||0))return false
+  const first=!context.last
+  context.last=f.seq
+  let refresh=false,rebuild=false
+  const wasDriving=g.driving,wasPassenger=g.passenger
+  if(f.transport)rebuild=receiveTransport(g,f.transport)
+  const delta=dist2(g.p,f.p)
+  const snap=first||wasDriving!==g.driving||wasPassenger!==g.passenger||
+    delta>2.5**2||g.driving||g.passenger||g.pilot||!f.speed
+  if(snap||delta>.16**2){
+    const k=snap?1:.32
+    g.p=[g.p[0]+(f.p[0]-g.p[0])*k,g.p[1]+(f.p[1]-g.p[1])*k]
+    g.yaw+=turn(g.yaw,f.yaw)*k
+  }
+  if(snap||Math.abs(g.y-f.y)>.3)g.y=f.y
+  // Match the peer renderer's interpolated car. The authoritative position
+  // covers the first frame and any period with no peer motion sample.
+  if(g.passenger&&g.vehicles[g.passenger]){
+    const car=g.peer?.car?.id===g.passenger?g.peer:g.vehicles[g.passenger]
+    g.p=car.p.slice();g.y=car.y;g.yaw=car.yaw
+  }
+  g.velocity=f.velocity;g.speed=f.speed
+  g.clock=f.clock;g.time=f.time
+  Object.assign(g,f.actor)
+  if(f.dead&&!g.dead)g.die()
+  if(f.pack){
+    refresh=JSON.stringify(g.bag)!==JSON.stringify(f.pack.bag)||JSON.stringify(g.equip)!==JSON.stringify(f.pack.equip)
+    Object.assign(g,f.pack)
+  }
+  if(f.structures){
+    g.structures=g.structures.filter(b=>dist2(g.p,b.p)>220**2&&!f.structures.some(a=>a.id===b.id)).concat(f.structures)
+    g.space.blocked.clear();g.space.patches.clear();g.indexBarricades()
+    rebuild=true
+  }
+  if(f.broken)for(const id of f.broken)if(!g.brokenPanes[id]){
+    g.brokenPanes[id]=true
+    g.glassChanges.set(id.slice(0,id.lastIndexOf('@')),++g.glassVersion)
+  }
+  if(f.doors)for(const [id,open] of f.doors){
+    if(open===g.space.open.has(id))continue
+    if(open)g.space.open.add(id)
+    else g.space.open.delete(id)
+    g.doorTimers[id]={from:+!open,to:+open,until:g.time+.32,length:.32}
+    g.navVersion++
+  }
+  if(f.drops){
+    const ids=new Set(f.drops.map(d=>d.id))
+    for(const d of g.drops)if(!ids.has(d.id)&&dist2(g.p,d.p)<=115**2){
+      delete g.cache[d.id];delete g.storedExpiry[d.id];refresh=true
+    }
+    g.drops=g.drops.filter(d=>!ids.has(d.id)&&dist2(g.p,d.p)>115**2).concat(f.drops)
+  }
+  if(f.stock)refresh=receiveStock(g,f.stock)||refresh
+  if(f.weather){
+    g.weatherFlow=f.weather[0]
+    if(f.weather[1])g.climateControl=f.weather[1]
+    else delete g.climateControl
+    g.localWeather=null
+  }
+  if(f.enemies)crowd(g,f.enemies)
+  if(f.wildlife)animals(g,f.wildlife)
+  const [count,alerted,nearest,pressure,tangle]=f.pressure
+  Object.assign(g.horde,{count,alerted,nearest:nearest??Infinity,pressure,tangle})
+  for(const k of characterFields)if(Object.hasOwn(f,k)&&f[k]!=null)g[k]=f[k]
+  if(f.partner===null)g.partner=null
+  if(Object.hasOwn(f,'flight'))g.flight=f.flight
+  if(f.effects)g.effects.flying=f.effects
+  if(rebuild)g.reindex()
+  if(f.notice&&g.messages.at(-1)?.text!==f.notice)g.message(f.notice)
+  if(f.panel)context.panel?.(f.panel.id,f.panel.data)
+  else if(refresh)context.refresh?.()
+  return true
+}

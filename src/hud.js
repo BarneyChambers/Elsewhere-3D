@@ -239,7 +239,10 @@ export function drawHud(g,view,settings,metrics){
     const towHint=!guide?'':guide.attached
       ?guide.ready?'<kbd>Backspace</kbd> Detach trailer':'Stop to detach trailer'
       :(guide.ready?'<kbd>'+(pump?'Shift T':'T')+'</kbd> ':'')+esc(guide.label)
-    const action=pump?(g.speed>.35?'Stop for service':'<kbd>T</kbd> '+esc(pump.name)):g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
+    const canRide=g.serverReplica&&!g.driving&&g.peer?.car&&Math.hypot(g.p[0]-g.peer.p[0],g.p[1]-g.peer.p[1])<3.75
+    const action=g.passenger?(Math.abs(g.speed)>.35?'Passenger · wait for a stop':'<kbd>E</kbd> Leave passenger seat'):
+      canRide?'<kbd>Shift + E</kbd> Ride with '+esc(g.peer.name):
+      pump?(g.speed>.35?'Stop for service':'<kbd>T</kbd> '+esc(pump.name)):g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
     const interact=rolled?(rolled.rest&&g.speed<=.12?'<kbd>R</kbd> Right vehicle &nbsp; <kbd>E</kbd> Climb out':rolled.recover!=null?'Righting vehicle':'Wait for the vehicle to stop'):[action,towHint].filter(Boolean).join(' &nbsp; ')
     const riposte=g.melee?.counter?.until>g.time&&settings.hints
     const boot=g.prompt?.action==='car'?'<kbd>O</kbd> Boot':''

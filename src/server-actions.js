@@ -1,0 +1,294 @@
+import {actionKeys,bindable,bindAction,useAction} from './action-bar.js'
+import {aircraftKey} from './aircraft.js'
+import {FlightYoke} from './air-input.js'
+import {campSource} from './caravan.js'
+import {canTalk,speak} from './company.js'
+import {maxBatch} from './craft-plan.js'
+import {spawnCar} from './exploration-cars.js'
+import {switchGun} from './field-kit.js'
+import {reloadField} from './field-state.js'
+import {listen} from './field-log.js'
+import {changeFlightSpeed,recall,toggleFlight} from './flight.js'
+import {atPump,coats,fitHandling,garageVisit,liveries,serviceBay} from './garage.js'
+import {dist2} from './geo.js'
+import {shiftGear} from './gearbox.js'
+import {powerFridge} from './household.js'
+import {items,recipeFor} from './items.js'
+import {salvageWheel,toggleTelemetry} from './motor-service.js'
+import {stackSize} from './packing.js'
+import {deckCommand} from './recordings.js'
+import {recoverVehicle} from './rollover.js'
+import {couple} from './tow.js'
+import {exchange} from './trade.js'
+import {changeLevel} from './transit.js'
+import {validSetup} from './tuning.js'
+import {finishHome} from './unfinished.js'
+import {indicate} from './vehicle-electrics.js'
+import {collectNearby,takeNearby,vicinity,withinReach} from './vicinity.js'
+import {personalAction} from './wellbeing.js'
+
+const flags='w a s d run slow rise sink jump hit tap primary shove looking focus firstPerson'.split(' ')
+const valid=(n,max)=>Number.isFinite(n)&&Math.abs(n)<=max
+const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
+const safe=s=>typeof s==='string'&&s.length<=256&&s!=='prototype'&&!Object.hasOwn(Object.prototype,s)
+const camera=(yaw,pitch)=>valid(yaw,1e5)&&valid(pitch,Math.PI/2+.01)
+const rounded=n=>Math.round(n*10000)/10000
+
+// Inputs are held controls and edge triggers only. Neither speed, position,
+// interaction distance, tick duration nor inventory is supplied by the client.
+export function controls(g,i,paused){
+  const input={}
+  if(!paused&&!g.passenger){
+    for(const k of flags)if(k==='focus'||k==='firstPerson'?g[k]:i[k])input[k]=true
+    if(i.pad&&g.driving){
+      const {gas,steer,opposed,lock,slow}=i.pad
+      input.pad={gas:rounded(gas||0),steer:rounded(steer||0),opposed:!!opposed,lock:!!lock,slow:!!slow}
+    }
+    if(i.yoke&&g.pilot){
+      const {x,y,power}=i.yoke
+      input.yoke={x:rounded(x),y:rounded(y),power:rounded(power)}
+    }
+  }
+  return {input,paused:!!paused,camYaw:rounded(g.camYaw%(2*Math.PI)),pitch:rounded(g.pitch)}
+}
+
+export function readControls(payload){
+  if(!record(payload)||!record(payload.input)||typeof payload.paused!=='boolean'||
+     !camera(payload.camYaw,payload.pitch))return null
+  const {input:i,paused,camYaw,pitch}=payload,input={}
+  for(const k of Object.keys(i)){
+    if(flags.includes(k)){
+      if(typeof i[k]!=='boolean')return null
+      input[k]=i[k]
+    }else if(k==='pad'&&record(i.pad)){
+      const {gas,steer,opposed,lock,slow}=i.pad
+      if(!valid(gas,1)||!valid(steer,1)||![opposed,lock,slow].every(b=>typeof b==='boolean'))return null
+      input.pad={gas,steer,opposed,lock,slow}
+    }else if(k==='yoke'&&record(i.yoke)){
+      const {x,y,power}=i.yoke
+      if(!valid(x,1)||!valid(y,1)||!valid(power,1)||power<0)return null
+      input.yoke=Object.assign(new FlightYoke(),{x,y,power})
+    }else return null
+  }
+  return {paused,input:paused?{}:input,camYaw,pitch}
+}
+
+const keys=new Set([...actionKeys,'KeyC','KeyE','KeyF','KeyO','KeyP','KeyQ','KeyR','KeyT','KeyU',
+  'KeyV','KeyX','Backspace','BracketLeft','BracketRight','Home','NumpadAdd','NumpadSubtract','Comma','Period'])
+const menu=new Set(['drop','use','make','batch','take','stow','all','contactAction','buy','sell',
+  'camp','carSleep','finishHome','powerFridge','salvageWheel','service','bay','deck','personal','listen'])
+const pack=new Set(['drop','stack','use','wear','take','deposit','all','bind'])
+export function keyAction(key,shift=false){
+  return keys.has(key)?{cmd:'key',k:key,shift:!!shift}:null
+}
+export function menuAction(cmd,k,data){
+  if(cmd==='motors'&&k==='spawn'&&data?.catalog)return {cmd:'spawnCar',model:data.model,scheme:data.preview?.scheme}
+  if(cmd==='lift')return {cmd,k,source:data?.fixture?.id}
+  if(cmd==='setup'&&k==='fit'&&data?.tuning)
+    return {cmd,source:data.pump?.id,k:data.tuning.id,steps:data.tuning.draft}
+  if(!menu.has(cmd))return null
+  const message={cmd,k}
+  if(typeof data?.id==='string')message.source=data.id
+  if(cmd==='bay'){
+    message.source=data?.pump?.id
+    message.finish=data?.finish;message.livery=data?.livery
+  }
+  return message
+}
+export function packAction(kind,id,source,one=false,count,index){
+  if(!pack.has(kind))return null
+  return {cmd:'pack',kind,k:id??null,source:source?.id,one:!!one,count,index}
+}
+
+const sessions=new WeakMap()
+function interactions(g){
+  let state=sessions.get(g)
+  if(state)return state
+  state={}
+  sessions.set(g,state)
+  const onPanel=g.onPanel
+  g.onPanel=(id,data)=>{
+    if(id==='loot'&&data){
+      state.open=data
+      state.pending=data
+    }
+    onPanel?.call(g,id,data)
+  }
+  return state
+}
+
+// Resolve every withdrawal against the live objects, including objects
+// removed by the other player while this player has the inventory open.
+export function openSource(g){
+  const f=sessions.get(g)?.open
+  if(!f||!Object.hasOwn(g.cache,f.id))return
+  if(f.vehicle){
+    const boot=g.bootSource()
+    if(boot?.id===f.id)return boot
+    return
+  }
+  if(f.caravan){
+    const camp=campSource(g)
+    return camp?.id===f.id?camp:undefined
+  }
+  if(f.companion)return g.partner?.id===f.id&&canTalk(g,g.partner)?f:undefined
+  if(f.type==='stash'&&!g.structures.includes(f))return
+  if(f.id.startsWith('drop/')&&!g.drops.includes(f))return
+  if(withinReach(g,f)||g.prompt?.item===f&&dist2(g.p,f.p)<3.5**2&&
+      g.space.cast(g.p,g.y+1.12,f.p,(f.y??g.y)+.28,.012,f.id)>.98)return f
+}
+export function pendingPanel(g){
+  const state=sessions.get(g)
+  if(!state?.pending)return
+  const f=state.pending
+  state.pending=null
+  if(openSource(g)?.id!==f.id)return
+  const data={}
+  for(const k of ['id','name','p','y','kind','type','storage','capacity','vehicle','caravan','companion',
+    'fitting','story','room','outfit','pickup','company','operator','station','brand']){
+    if(f[k]!==undefined)data[k]=f[k]
+  }
+  return {id:'loot',data}
+}
+
+function keyboard(g,key,shift){
+  if(!keys.has(key))return false
+  if(g.pilot){aircraftKey(g,key);return true}
+  if(key==='KeyU'){toggleFlight(g);return true}
+  if(g.flight){
+    if(key==='KeyR')g.flight.level=!g.flight.level
+    else if(key==='Home')recall(g)
+    else if(key==='Equal'||key==='NumpadAdd')changeFlightSpeed(g,-1)
+    else if(key==='Minus'||key==='NumpadSubtract')changeFlightSpeed(g,1)
+    else if(key==='KeyF')g.toggleLight(shift)
+    else return false
+    return true
+  }
+  const v=g.vehicles[g.driving]
+  if(v?.tumble&&key==='KeyR'&&!shift){recoverVehicle(g,v);return true}
+  if(key==='KeyE')g.interact()
+  else if(key==='KeyC'&&!g.seat&&!g.vault&&!g.evading&&!g.driving&&!g.swimming)g.crouch=!g.crouch
+  else if(v&&['KeyX','BracketLeft','BracketRight'].includes(key))shiftGear(g,key==='KeyX'?0:key==='BracketLeft'?-1:1)
+  else if(key==='KeyF')g.toggleLight(shift)
+  else if(key==='KeyQ')g.signal()
+  else if(key==='KeyO'){
+    if(v&&shift)g.sleepInCar()
+    else g.boot()
+  }else if(v&&['Comma','Period','KeyG'].includes(key))indicate(v,key==='KeyG'?2:key==='Comma'?-1:1,g.time)
+  else if(key==='KeyG'&&shift)g.use('lure')
+  else if(actionKeys.includes(key))return !!useAction(g,actionKeys.indexOf(key))
+  else if(v&&(key==='Backspace'&&v.tow||key==='KeyT'&&(shift||!atPump(g))))return !!couple(g)
+  else if(key==='KeyX')switchGun(g,key)
+  else if(key==='KeyR'){
+    if(g.equip.gun&&!shift&&!v)reloadField(g)
+    else g.use(g.bag.bandage?'bandage':g.bag.wrap?'wrap':'kit')
+  }else if(key==='KeyP'&&v&&shift)toggleTelemetry(g)
+  else if(key==='KeyV'&&!shift){
+    if(v)g.cockpit=!g.cockpit
+    else g.shoulder*=-1
+  }else return false
+  return true
+}
+function inventory(g,{kind,k,source,one,count,index}){
+  if(!pack.has(kind)||count!==undefined&&(!Number.isSafeInteger(count)||count<1||count>10000))return false
+  if(kind==='all')return !!collectNearby(g)
+  if(kind==='bind'){
+    if(!Number.isInteger(index)||index<0||index>=actionKeys.length||k!==null&&!bindable(k))return false
+    if(source){
+      const layout=g.actionBar.slice()
+      if(!takeNearby(g,source,k,one?1:10000))return false
+      g.actionBar=layout
+    }
+    return bindAction(g,index,k)
+  }
+  if(!Object.hasOwn(items,k))return false
+  if(kind==='use')return !!g.use(k)
+  if(kind==='drop'||kind==='stack'){
+    const amount=kind==='drop'?1:Math.min(count??stackSize(k),stackSize(k),g.bag[k]||0)
+    return !!g.drop(k,amount)
+  }
+  if(kind==='take'||kind==='wear')return !!takeNearby(g,source,k,one?1:10000,kind==='wear')
+  if(kind==='deposit'){
+    const f=vicinity(g).find(s=>s.f.id===source)?.f
+    if(!f?.storage)return false
+    g.reveal(f)
+    return !!g.transfer(f,k,one?1:Math.min(count??1,stackSize(k)),true)
+  }
+  return false
+}
+export function action(g,m){
+  if(!record(m)||!g.ready||g.dead||g.health<=0)return false
+  const {cmd,k,source,shift,camYaw,pitch}=m
+  if(!safe(cmd)||k!=null&&!safe(k)||source!==undefined&&!safe(source)||
+      shift!==undefined&&typeof shift!=='boolean')return false
+  if(camYaw!==undefined||pitch!==undefined){
+    if(!camera(camYaw,pitch))return false
+    g.camYaw=camYaw%(2*Math.PI);g.pitch=pitch
+  }
+  interactions(g)
+  // The server resolves the nearby seat. A passenger can look around but
+  // cannot steer, use storage, place a structure or interact through doors.
+  if(cmd==='rideAlong')return !!g.rideAlong?.()
+  if(g.passenger)return false
+  if(cmd==='key')return keyboard(g,k,shift)
+  if(cmd==='interact'){g.interact();return true}
+  if(cmd==='evade'&&['KeyW','KeyS','KeyA','KeyD'].includes(k)){g.evade(k);return true}
+  if(cmd==='shift'&&g.driving&&['-1','0','1'].includes(k)){shiftGear(g,+k);return true}
+  if(cmd==='pack')return inventory(g,m)
+  if(cmd==='spawnCar'){
+    if(!Number.isInteger(m.model)||m.model<0||m.model>=1000||
+      m.scheme!=null&&(!Number.isInteger(m.scheme)||m.scheme<0||m.scheme>99))return false
+    if(Object.keys(g.vehicles).filter(id=>id.startsWith('explore/car/')).length>=36){
+      g.message('This world already has 36 custom cars.')
+      return false
+    }
+    const result=spawnCar(g,m.model,m.scheme)
+    if(result.error)g.message(result.error)
+    return !!result.v
+  }
+  if(cmd==='lift'&&['0','1','-1'].includes(k)){
+    const f=g.space.nearby(g.p,'fixtures',3.5).find(a=>a.type==='transit'&&a.id===source)
+    return !!changeLevel(g,f,+k)
+  }
+  if(cmd==='setup'&&validSetup(m.steps)){
+    const pump=atPump(g)||g.space.nearby(g.p,'fixtures',6.6).find(f=>f.type==='garage'&&f.id===source)
+    return !!fitHandling(g,pump,k,m.steps)
+  }
+  if(!menu.has(cmd))return false
+  if(cmd==='make'||cmd==='batch'){
+    const recipe=recipeFor(k)
+    return !!recipe&&g.craft(k,cmd==='batch'?maxBatch(g,recipe):1)
+  }
+  if(cmd==='contactAction')return !!speak(g,k)
+  if(cmd==='listen')return !!listen(g)
+  if(cmd==='deck')return !!k&&!!deckCommand(g,k)
+  if(cmd==='personal')return !!k&&!!personalAction(g,k)
+  if(cmd==='camp')return k==='rest'&&!!campSource(g)&&!!g.sleep(240)
+  if(cmd==='carSleep')return !!g.sleepInCar()
+  if(cmd==='bay'){
+    const pump=atPump(g)||g.space.nearby(g.p,'fixtures',6.6).find(f=>f.type==='garage'&&f.id===source)
+    const {finish,livery}=m
+    if(!garageVisit(g,pump)||!['fill','can','repair','rack','paint','tour','tyres','wash'].includes(k))return false
+    if(k==='paint'&&(!Number.isInteger(finish)||!coats[finish]||!Number.isInteger(livery)||!liveries[livery]))return false
+    return !!serviceBay(g,pump,k,finish,livery)
+  }
+  if(cmd==='take'||cmd==='stow'||cmd==='all'||cmd==='powerFridge'||cmd==='finishHome'||
+     cmd==='salvageWheel'||cmd==='service'){
+    const f=openSource(g)
+    if(!f||f.id!==source)return false
+    if(cmd==='finishHome')return !!finishHome(g,f)
+    if(cmd==='powerFridge')return !!powerFridge(g,f)
+    if(cmd==='salvageWheel')return !!salvageWheel(g,f.id)
+    if(cmd==='service')return !!f.vehicle&&Object.hasOwn(items,k)&&!!g.serviceVehicle(k,f)
+    let moved=0
+    if(cmd==='all')for(const [item,n] of Object.entries(g.cache[f.id]))moved+=g.transfer(f,item,n)
+    else if(Object.hasOwn(items,k))moved=g.transfer(f,k,1,cmd==='stow')
+    g.cleanDrop(f)
+    return !!moved
+  }
+  if(!Object.hasOwn(items,k))return false
+  if(cmd==='use')return !!g.use(k)
+  if(cmd==='drop')return !!g.drop(k)
+  if(cmd==='buy'||cmd==='sell')return !!exchange(g,k,cmd==='sell')
+  return false
+}
