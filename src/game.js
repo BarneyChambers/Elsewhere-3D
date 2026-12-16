@@ -727,11 +727,11 @@ export class Game extends Survival{
     f.progress=next
     if(next===1||this.swimming)this.evading=null
   }
-  footfall(p,side=1){
+  footfall(p,side=1,tread){
     if(this.support){this.sound('roof',p,this.crouch?(this.sprint?.68:.42):this.speed>4?1.03:.77,this.y);return}
-    const road=this.room?null:this.space.road(p)
-    const pavement=road&&road.d<6.2
-    const type=this.room?'floor':this.packSnow>(pavement?.78:.32)?'snow':pavement?(this.wet>.61?'splash':'step'):'grass'
+    const road=this.room||tread?null:this.space.road(p)
+    const pavement=tread==='step'||road&&road.d<6.2
+    const type=this.room||tread==='floor'?'floor':this.packSnow>(pavement?.78:.32)?'snow':pavement?(this.wet>.61?'splash':'step'):'grass'
     const dust=type==='step'&&this.wet<.29&&this.speed>1.52&&road?.feature?.tags&&
       isLooseRoad(road.feature.tags,road.feature.roadSurface)&&road.d<roadWidth(road.feature.tags)*.5
     if(dust||type==='splash'||type==='snow'){

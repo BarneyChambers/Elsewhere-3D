@@ -137,6 +137,7 @@ export class Survivor{
     return action
   }
   reset(){
+    this.treads=null
     this.restore();this.feet.reset();this.face.reset();this.balance.reset()
     this.drive=0;this.exertion=0;this.breath=0;this.rest=0;this.lastSpeed=0
     this.phase=this.move=this.jog=this.sprint=this.crouch=this.swim=0
@@ -211,12 +212,12 @@ export class Survivor{
     loop('Crouch_Idle_Loop',this.crouch*(1-this.move))
     loop('Crouch_Fwd_Loop',this.crouch*this.move*(1-this.back),phase+.402)
     loop('Crouch_Fwd_Loop',this.crouch*this.move*this.back,.402-phase)
-    this.treads=stairGait(g)
+    this.treads=stairGait(g,this.treads)
     if(this.treads){
       const a=this.treads
       const weight=a.amount*this.move*(1-this.crouch*.57)
       overlay('walk',weight,mod(a.dir*a.t*.5+.54))
-      overlay('Idle_Loop',weight*.26,mod(t/this.clips.Idle_Loop.duration))
+      overlay('Idle_Loop',weight*(a.stride>1?.39:.32),mod(t/this.clips.Idle_Loop.duration))
     }
     this.balance.jump(this,g,dt,overlay)
     const seated=g.seat&&g.seat.phase!=='approach'
@@ -375,7 +376,9 @@ export class Survivor{
       const {amount:w,travel}=this.treads
       this.lowerBack.rotateX(w*(travel>0?.131:.053)*this.move)
       this.head.rotateX(w*(travel>0?.036:.19))
-      this.hips.position.y+=w*(g.crouch?.021:.046)
+      // Bend deeper on a fast descent. The pelvis is still above its
+      // support as the leading leg reaches for the lower tread.
+      this.hips.position.y+=w*((g.crouch?.021:.046)-(travel<0?.056:0)*this.sprint)
     }
     const upright=.078*this.relaxed+(free?lowRun*.115:0)
     this.lowerBack.rotateX(upright+this.drive+this.exertion*.069+(free?winded:0))

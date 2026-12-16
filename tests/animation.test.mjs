@@ -110,6 +110,42 @@ for(const name of Object.keys(outfits)){
       assert(steps>=8&&steps<=13)
     }
   })
+  test(name+' alternates footfalls at a jog and sprint across the split-level house',async()=>{
+    const actor=await rig(name),g=world({mode:'explore',outfit:name})
+    const s={p:[0,0],u:[0,-1],v:[1,0],y:0,rise:1.87,steps:11,half:.78,run:3.19,indoor:true}
+    g.space.get(g.p).surfaces=[{flight:s,box:[-.78,-s.run,.78,0],p:[[0,0],[0,-s.run]],r:.78,
+      structure:{a:s.p,b:[0,-s.run],start:0,end:s.rise}}]
+    for(const hz of [30,60,120,0])for(const dir of [1,-1])for(const speed of [1.48,3.03,5.69]){
+      actor.reset()
+      const strikes=[],hands=['LeftHand','RightHand'].map(n=>actor.root.getObjectByName(n))
+      let before,onSteps=false
+      g.yaw=g.camYaw=dir===1?0:Math.PI;g.speed=speed;g.sprint=speed>4
+      g.footfall=(p,side,material)=>{
+        if(-p[1]>=0&&-p[1]<=s.run)strikes.push({p,side,material})
+      }
+      for(let i=0,t=-.78/speed;t*speed<s.run+.66;i++){
+        const dt=hz?1/hz:i%7===0?.05:1/60
+        t+=dt
+        const x=dir>0?t*speed:s.run-t*speed
+        g.time=100+t
+        g.p=onStair(s,x,.03)
+        g.y=s.rise*Math.min(1,Math.max(0,x/s.run))
+        actor.root.position.set(g.p[0],g.y,g.p[1]);actor.pose(g,g.time,dt)
+        const at=hands.map(hand=>hand.getWorldPosition(new Vector3()))
+        if(speed<2&&before&&!!actor.treads!==onSteps){
+          for(const [j,p] of at.entries())assert.ok(p.distanceTo(before[j])/(60*dt)<.1,'abrupt hand transition at '+x)
+        }
+        before=at;onSteps=!!actor.treads
+      }
+      const stats=JSON.stringify({hz,dir,speed,strikes})
+      assert.ok(strikes.length>=(speed<2?10:speed<4?4:3),stats)
+      for(const [j,hit] of strikes.entries()){
+        assert.equal(hit.material,'floor',stats)
+        if(j)assert.notEqual(hit.side,strikes[j-1].side,stats)
+      }
+    }
+  })
+
   test(name+' steps through a moving vehicle door and stands back on the ground',async()=>{
     const actor=await rig(name)
     for(let k=0;k<cabins.length;k++){

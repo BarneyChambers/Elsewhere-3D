@@ -69,7 +69,7 @@ const flatAxis=new Vector3(1,0,0)
 // exactly one metre per metre travelled. Swing adds one smooth stride, so
 // neither position nor velocity jumps at wrap. Separate the passing knees
 // and point the toes slightly outward when crossing the line of travel.
-function fitStride(g,actor,leg,target,rotations,phase,ground){
+function fitStride(g,actor,leg,target,rotations,phase,ground,platform){
   const {goRight,goLeft,back,crouch,jog,sprint,move,stride,poseYaw:yaw}=actor
   const side=goRight+goLeft
   const across=(goRight-goLeft)/Math.sqrt(Math.max(side,.0001))
@@ -100,12 +100,15 @@ function fitStride(g,actor,leg,target,rotations,phase,ground){
   const x=sign*(width+arc*.019)+across*u
   const z=ahead*u-.033+.041*arc
   const dx=c*x+s*z,dz=s*x-c*z
-  if(!g.room)ground=g.space.height([g.p[0]+dx,g.p[1]+dz])
+  if(!g.room){
+    const foot=[g.p[0]+dx,g.p[1]+dz]
+    ground=platform?g.space.ground(foot,g.y):g.space.height(foot)
+  }
   const rise=(peak+(lowBack.lift+(lowSide.lift-lowBack.lift)*blend-peak)*crouch+.027*jog)*arc
   // A tilted heel extends below the rest-pose ankle during a release.
   // Give the sole room to roll through the blend. On a grade include the
   // actual high end of the boot, not just the sample below the ankle.
-  if(!g.room&&Math.abs(ground-g.y)>.006){
+  if(!g.room&&!platform&&Math.abs(ground-g.y)>.006){
     const px=g.p[0]+dx,pz=g.p[1]+dz
     ground=Math.max(ground,g.space.height([px+s*.17,pz-c*.17]),g.space.height([px-s*.09,pz+c*.09]))
   }
@@ -298,6 +301,7 @@ export class Footing{
     const vertex=new Vector3()
     const stair=g.room?.stairs&&inWell(g.room.stairs,g.p,.931)?g.room.stairs:null
     const doorstep=stair||g.room?.level?null:g.space.stepAt(g.p,.83)
+    const platform=!g.room&&g.space.get(g.p)?.surfaces?.length
     const sample=i=>mesh.applyBoneTransform(i,vertex.fromBufferAttribute(mesh.geometry.attributes.position,i)).applyMatrix4(mesh.matrixWorld)
     const rotations=[]
     this.previous={rotations,y:hips.position.y}
@@ -325,7 +329,7 @@ export class Footing{
       const foot=[ox+leg.shadow.x,oz+leg.shadow.z]
       const deck=g.support&&g.space.decks.get(g.support)
       const ground=deck?clamp(floor+this.deckLift(g,leg,deck,vertex,target),g.y-.22,g.y+.31):
-        stair?Math.max(g.y-.277,floor+stepCorrection):Math.max(floor+stepCorrection,g.room?g.room.y:g.space.height(foot))
+        stair?Math.max(g.y-.277,floor+stepCorrection):Math.max(floor+stepCorrection,g.room?g.room.y:platform?g.space.ground(foot,g.y):g.space.height(foot))
       const gap=floor-g.y
       const local=(actor.phase/TAU+leg.offset+.5)%1-.5
       const phase=Math.abs(local)
@@ -373,7 +377,7 @@ export class Footing{
       target.y+=clamp(correction*(correction>0?1:follow),g.seat?-.228:stair?-.227:-.108,stair?.364:deck?.318:.122)
       if(!stair&&!doorstep&&!actor.treads&&!g.seat&&!g.support&&!g.down&&!g.melee?.active&&!g.stagger&&!g.attack&&
         !g.interaction&&!actor.motion&&!actor.balance.brake&&actor.land<.02){
-        fitStride(g,actor,leg,target,rotations,local,ground)
+        fitStride(g,actor,leg,target,rotations,local,ground,platform)
       }
       if(actor.treads){
         const toe=leg.profile.toe
@@ -406,7 +410,8 @@ export class Footing{
       sink=Math.max(sink,h.y-target.y-Math.sqrt(Math.max(0,extent)))
       for(const b of [leg.upper,leg.lower,leg.boot])rotations.push([b,b.quaternion.clone()])
     }
-    this.sink=decay(this.sink,Math.min(stair?.15:.077,sink),sink>this.sink?31:13,dt)
+    const onSteps=stair||actor.treads
+    this.sink=decay(this.sink,Math.min(onSteps?.15:.077,sink),sink>this.sink?31:13,dt)
     hips.position.y-=this.sink
     hips.updateMatrixWorld(true)
     for(const leg of this.legs)solve(leg)

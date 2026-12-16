@@ -1,7 +1,7 @@
 import {buildingHeight} from '../Elsewhere/src/grade.js'
 import {building} from './buildings.js'
 import {T} from './mesh.js'
-import {add,at,basis,bounds,centroid,dist,hash,hits,lerp,normal,random,rect} from './geo.js'
+import {add,at,basis,bounds,centroid,dist,hash,hits,lerp,normal,random,rect,sub,unit} from './geo.js'
 import {walkSurface} from './levels.js'
 
 export function propertyFloors(tile){
@@ -9,7 +9,16 @@ export function propertyFloors(tile){
   for(const f of tile.fs){
     if(!f.propertyId||!f.structure||!(f.tags.highway||f.tags.leisure==='garden'))continue
     const surface=walkSurface(f)
-    if(hits(tile.box,surface.box))result.push(surface)
+    if(!hits(tile.box,surface.box))continue
+    // Keep the atlas ramp for collision. A second, discrete height is
+    // needed by the boot solver at the exact centres of the drawn steps.
+    if(f.tags.highway==='steps'&&+f.tags.step_count>0){
+      const {a,b,start,end}=f.structure
+      const u=unit(sub(b,a))
+      surface.flight={p:a,u,v:normal(u),run:dist(a,b),steps:+f.tags.step_count,
+        y:start,rise:end-start,half:surface.r,indoor:f.tags.indoor==='yes'}
+    }
+    result.push(surface)
   }
   return result
 }

@@ -276,7 +276,7 @@ export class BodyMotion{
   }
   posture(actor,g){
     if(g.attack||g.seat||g.board||g.vault||g.dead||g.swimming||g.down||g.air||g.evading||
-      g.interaction||g.effects?.toss||actor.motion||g.focus||actor.treads||g.melee?.active)return
+      g.interaction||g.effects?.toss||actor.motion||g.focus||g.melee?.active)return
     if(g.talking){
       const n=this.offset+actor.face.chat
       const nod=actor.face.listening*Math.sin(n*6.83)
@@ -285,7 +285,8 @@ export class BodyMotion{
       actor.chest.rotateY(.059*actor.face.listening)
       return
     }
-    const {listening,afterRun,huddle,urgent}=this
+    const free=1-(actor.treads?.amount||0)
+    const listening=this.listening*free,afterRun=this.afterRun*free,huddle=this.huddle*free,urgent=this.urgent*free
     if(Math.max(urgent,listening,afterRun,huddle)<.001)return
     const side=this.listens%2?1:-1
     const breath=afterRun*(.82+.18*Math.cos(actor.breath*1.31))
@@ -335,8 +336,12 @@ export class BodyMotion{
   }
   apply(actor,g,free){
     this.shiftX=this.shiftZ=0
-    if(!free||actor.treads||g.seat||g.down||g.interaction||actor.motion||g.talking||
+    if(!free||g.seat||g.down||g.interaction||actor.motion||g.talking||
        actor.blade||g.effects?.toss||g.melee?.active||g.reload||actor.brace>.12)return
+    // The hand follows the pelvis even when the stair layer has barely
+    // started. Crossfade launch, braking and lean on the same curve.
+    const w=1-(actor.treads?.amount||0)
+    if(w<=0)return
     const {hips,chest,lowerBack,head,move,crouch,breath}=actor
     const idle=this.brake?0:smooth((actor.rest-.126)/.67)*(1-move)
     const t=actor.time+.73*this.offset
@@ -352,18 +357,18 @@ export class BodyMotion{
     const plant=this.plantForce*pulse(this.plantClock,0,.108,.394)
     const push=this.inertia*(1-.59*crouch)
     const carry=actor.carry.x*.012
-    this.shiftX=sway+.012*ease*Math.sin(.566*t)+this.stopShift+this.pushShift
-    this.shiftZ=.056*push+.019*ease*Math.cos(.74*t)+.035*squat-.023*air-.061*plant
+    this.shiftX=w*(sway+.012*ease*Math.sin(.566*t)+this.stopShift+this.pushShift)
+    this.shiftZ=w*(.056*push+.019*ease*Math.cos(.74*t)+.035*squat-.023*air-.061*plant)
     hips.position.x+=this.shiftX
     hips.position.z+=this.shiftZ
-    hips.position.y-=.022*Math.abs(sway/.052)+.032*Math.abs(push)+.028*squat+load*move+.174*plant+.051*this.stopLoad+.041*this.pushLoad
+    hips.position.y-=w*(.022*Math.abs(sway/.052)+.032*Math.abs(push)+.028*squat+load*move+.174*plant+.051*this.stopLoad+.041*this.pushLoad)
     const lean=.067*push+.087*squat+carry+load+.091*this.chill*idle+.247*plant+.102*this.stopLoad
-    lowerBack.rotateX(lean)
-    lowerBack.rotateZ(sway*.987-.76*this.stopShift-.69*this.pushShift)
-    chest.rotateZ(-sway*.29+.42*this.stopShift)
-    chest.rotateY(-this.scan*.254+.147*this.stopTurn-.128*this.pushShift-.119*this.turnLoad)
-    if(this.stopTurn)head.rotateY(-.119*this.stopTurn)
-    head.rotateZ(-sway*.59)
-    head.rotateX(-.68*lean+.036*air)
+    lowerBack.rotateX(w*lean)
+    lowerBack.rotateZ(w*(sway*.987-.76*this.stopShift-.69*this.pushShift))
+    chest.rotateZ(w*(-sway*.29+.42*this.stopShift))
+    chest.rotateY(w*(-this.scan*.254+.147*this.stopTurn-.128*this.pushShift-.119*this.turnLoad))
+    if(this.stopTurn)head.rotateY(w*-.119*this.stopTurn)
+    head.rotateZ(w*-sway*.59)
+    head.rotateX(w*(-.68*lean+.036*air))
   }
 }

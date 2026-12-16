@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {stairGait} from '../src/treads.js'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {roomBatch} from '../src/interior.js'
@@ -33,6 +34,19 @@ test('front door, split rooms, rear landing and raised garden form one walk acro
       assert.ok(space.solid(q(0,d),h,.33))
       space.open.add(id)
       assert.equal(space.solid(q(0,d),h,.33),false)
+    }
+    for(const [a,b,steps,outdoor] of [[s.start,s.end,s.count,false],[s.foot,s.head,18-s.count,true]]){
+      for(const direction of [1,-1]){
+        const p=q(0,(a+b)*.5),y=space.ground(p)
+        const yaw=Math.atan2(-s.u[1]*direction,-s.u[0]*direction)
+        const gait=stairGait({space,p,y,yaw})
+        assert.ok(gait,home.id+' fails to follow the '+(outdoor?'garden':'inside')+' steps')
+        assert.equal(gait.s.steps,steps)
+        assert.equal(gait.travel,direction)
+        assert.ok(Math.abs(gait.width*steps-(b-a))<.0001)
+        assert.equal(gait.s.indoor,!outdoor)
+        assert.equal(stairGait({space,p,y:y+3.3,yaw}),undefined)
+      }
     }
     for(const direction of [1,-1]){
       const pathEnd=(s.head+s.endPlot)*.5
