@@ -1,34 +1,34 @@
-import {DynamicDrawUsage,InstancedMesh,Matrix4} from 'three'
+import {DynamicDrawUsage,InstancedMesh,Matrix4,Vector3} from 'three'
 import {uploadInstances} from './instance-upload.js'
 import {geometry} from './actors.js'
 import {Batch,T} from './mesh.js'
-import {satchelMesh} from './outerwear.js'
+import {fittings} from './infected-body.js'
 import {bags} from './infected-gear.js'
 
-// Fit the same straps to the four source bodies, in crowd.library order.
-// Width, height, depth, shoulder line and the offset of the spine.
-const fittings=[
-  [.99,1,1.035,1.44,-.034],[.89,.903,1.08,1.281,-.007],
-  [1.08,1.071,1.23,1.444,-.05],[1.06,1.034,1.095,1.474,-.004]
-].map(([x,y,z,h,d])=>new Matrix4().makeScale(x,y,z).setPosition(0,h-1.365*y,d)
-  // Angle the harness into the lumbar curve while the shoulders hunch.
-  .multiply(new Matrix4().makeTranslation(0,1.3,-.113))
-  .multiply(new Matrix4().makeRotationX(-.193))
-  .multiply(new Matrix4().makeTranslation(0,-1.3,.113)))
+// The two anchor points lie on the same shirt sections as the straps.
+// The case itself stays rigid while the woven harness follows the cloth.
+const mounts=fittings.map(({sx:width,sz:depth,z0,waist,rise})=>{
+  const lower=new Vector3(0,waist+rise*.156,z0-depth*126).multiplyScalar(.001)
+  const upper=new Vector3(0,waist+rise*.8+36,z0-depth*141).multiplyScalar(.001)
+  return {lower,upper,width,depth,height:lower.distanceTo(upper)/.354}
+})
 
-// The player's packs have over six thousand triangles each. A cloth shell,
-// pocket, folded webbing and roll keep the silhouette at crowd scale.
-function pack(large){
-  const b=new Batch(),cloth=large?0x626443:0xce8325,flap=large?0x868357:0xe8a436
-  const edge=0x352d24,brass=0xc79b5a
-  function panel(z,width,depth,base,height,color){
+// A tucked messenger flap or a canvas shell, two pockets, leather pulls
+// and a rolled bed. Seat the canvas at z = -.113 in the fitting frame.
+function pack(key){
+  const large=key==='ruck',satchel=key==='satchel'
+  const b=new Batch(),cloth=large?0x474a36:satchel?0x79502f:0x9e672d
+  const flap=large?0x606141:satchel?0x98693b:0xaf7934
+  const edge=0x392e24,brass=0xad864e
+  const centre=satchel?.091:0
+  function panel(x,z,width,depth,base,height,color){
     let last
     for(const [t,r] of [[0,0],[.022,.81],[.124,1],[.792,.97],[.963,.79],[1,0]]){
       const row=[]
       for(let j=0;j<12;j++){
         const a=j*Math.PI/6
         const side=n=>Math.sign(n)*Math.sqrt(Math.abs(n))*r
-        row.push([width*side(Math.cos(a)),base+t*height,z+depth*side(Math.sin(a))])
+        row.push([x+width*side(Math.cos(a)),base+t*height,z+depth*side(Math.sin(a))])
       }
       if(last)for(let j=0;j<12;j++){
         const k=(j+1)%12
@@ -39,48 +39,50 @@ function pack(large){
       last=row
     }
   }
-  const top=large?1.406:1.313
-  panel(-.222,large?.184:.157,.121,.88,top-.88,cloth)
-  panel(-.235,large?.193:.162,.128,top-.146,.151,flap)
-  panel(-.357,.12,.041,.923,.207,flap)
-  b.box([0,-.399],1.063,.214,.009,.009,edge,T.cloth)
-  b.box([.073,-.405],1.037,.013,.034,.008,brass,T.metal)
+  const top=large?1.336:satchel?1.166:1.277
+  const width=large?.164:satchel?.148:.134
+  const depth=large?.105:satchel?.062:.09
+  const back=-.099-2*depth
+  panel(centre,-.099-depth,width,depth,.915,top-.915,cloth)
+  panel(centre,-.099-depth,width+.006,depth+.009,top-.121,.127,flap)
+  if(!satchel){
+    panel(0,back-.022,.099,.044,.938,.176,flap)
+    b.box([0,back-.066],1.064,.158,.007,.008,edge,T.cloth)
+    b.box([.053,back-.072],1.048,.009,.025,.008,brass,T.metal)
+    for(const side of [-1,1])panel(side*width,-.112-depth,.026,.062,.951,.173,cloth)
+  }
   for(const side of [-1,1]){
-    const x=side*.084
-    // Load-bearing straps wrap over the shoulder, down the chest, then
-    // back under the arms. Two narrow leather pulls cinch the lid.
-    let prev
-    for(const [u,y,z] of [[.092,1.23,-.178],[.1,1.335,-.115],[.103,1.374,-.047],
-      [.114,1.372,.048],[.116,1.304,.113],[.109,1.224,.157],[.111,1.18,.161],
-      [.124,1.113,.145],[.168,1.054,.077],[.175,1.004,-.049],[.112,.959,-.194]]){
-      const w=y>1.114?.021:.015
-      const row=[[side*(u-w),y,z],[side*(u+w),y,z]]
-      if(prev)b.quad(...prev,row[1],row[0],y===1.18?brass:edge,T.cloth,.08,.18)
-      prev=row
-    }
-    b.box([x,-.361],top-.18,.024,.153,.014,edge,T.cloth)
-    b.box([x,-.375],top-.121,.042,.035,.014,brass,T.metal)
-    b.box([x,-.384],top-.114,.027,.021,.009,edge,T.cloth)
+    const x=centre+side*(satchel?.084:.067)
+    b.box([x,back-.009],top-.163,.018,.131,.014,edge,T.cloth)
+    b.box([x,back-.019],top-.121,.034,.03,.012,brass,T.metal)
+    b.box([x,back-.026],top-.115,.021,.018,.008,edge,T.cloth)
+    if(satchel)b.beam([centre+side*.132,1.106,-.159],[centre+side*.141,1.149,-.149],.009,brass,T.metal,6)
     if(large){
-      b.beam([side*.164,.9,-.125],[side*.164,1.489,-.125],.012,edge,T.metal,6)
-      b.beam([x-.017,top+.073,-.243],[x+.017,top+.073,-.243],.105,edge,T.cloth,12)
+      b.beam([side*.138,.92,-.126],[side*.138,1.376,-.126],.009,edge,T.metal,6)
+      b.beam([x-.014,top+.051,-.217],[x+.014,top+.051,-.217],.075,edge,T.cloth,12)
     }
   }
-  if(large)b.beam([-.235,top+.073,-.243],[.235,top+.073,-.243],.102,0xb69a69,T.cloth,12,.102,true)
+  if(large)b.beam([-.208,top+.051,-.217],[.208,top+.051,-.217],.071,0x947855,T.cloth,12,.071,true)
   return geometry(b.bake())
 }
 
-// One instanced draw per bag type. Read just Spine01 from the same atlas
-// and frame blend as the skinned body, including falls and recovery poses.
+// One instanced draw per bag type. Use the same frame interpolation,
+// transition and orientation as the wearer, including falls and recovery.
 export class InfectedPacks{
   constructor(view,live,capacity){
     this.live=live
-    this.joints=live.rigs.map(r=>16*r.joints.findIndex(b=>b.name==='Spine01'))
-    this.pose=new Matrix4();this.world=new Matrix4()
+    this.joints=live.rigs.map(r=>{
+      const at=key=>r.joints.findIndex(b=>b.name===key)
+      const spine=at('Spine02')<0?at('Spine01'):at('Spine02')
+      return {spine:spine*16,neck:(at('neck')<0?spine:at('neck'))*16}
+    })
+    this.pose=new Matrix4();this.world=new Matrix4();this.mount=new Matrix4()
+    this.neck=new Matrix4()
+    this.axis=new Vector3();this.rise=new Vector3();this.back=new Vector3()
+    this.low=new Vector3();this.high=new Vector3();this.tip=new Vector3()
     this.meshes=new Map()
     for(const key of bags){
-      const geo=key==='satchel'?satchelMesh('infected'):pack(key==='ruck')
-      if(key==='satchel')geo.translate(0,.028,-.009)
+      const geo=pack(key)
       const m=new InstancedMesh(geo,view.trimMat,capacity)
       m.instanceMatrix.setUsage(DynamicDrawUsage)
       m.layers.enable(1)
@@ -92,14 +94,12 @@ export class InfectedPacks{
   begin(){
     for(const mesh of this.meshes.values())mesh.count=0
   }
-  add(key,model,m,cross,i){
-    const mesh=this.meshes.get(key),a=m.elements
-    if(!mesh||a[15]<=0)return
+  sample(pose,offset,a,cross,i){
     const {texture,stride}=this.live,data=texture.image.data
-    const offset=this.joints[model],first=a[3]*stride+offset
+    const first=a[3]*stride+offset
     const source=cross.getX(i),whole=Math.floor(source),fraction=source-whole
     const other=whole*stride+offset,blend=cross.getY(i)
-    const pose=this.pose.fromArray(data,first)
+    pose.fromArray(data,first)
     if(a[7]>.001||blend>.001)for(let k=0;k<16;k++){
       let v=pose.elements[k]
       if(a[7]>.001)v+=(data[first+stride+k]-v)*a[7]
@@ -110,9 +110,28 @@ export class InfectedPacks{
       }
       pose.elements[k]=v
     }
+  }
+  add(key,model,m,cross,i){
+    const mesh=this.meshes.get(key),a=m.elements
+    if(!mesh||a[15]<=0)return
+    const joints=this.joints[model],fit=mounts[model]
+    const {pose,neck,axis,rise,back,low,high,tip,mount}=this
+    this.sample(pose,joints.spine,a,cross,i)
+    this.sample(neck,joints.neck,a,cross,i)
+    low.copy(fit.lower).applyMatrix4(pose)
+    high.copy(fit.upper).applyMatrix4(pose)
+    tip.copy(fit.upper).applyMatrix4(neck)
+    high.lerp(tip,.6543)
+    rise.subVectors(high,low).normalize()
+    axis.setFromMatrixColumn(pose,0).lerp(tip.setFromMatrixColumn(neck,0),.39)
+    back.crossVectors(axis,rise).normalize()
+    axis.crossVectors(rise,back).normalize()
+    mount.makeBasis(axis.multiplyScalar(fit.width),rise.multiplyScalar(fit.height),back.multiplyScalar(fit.depth))
+    low.addScaledVector(rise,-.945).addScaledVector(back,.113)
+    mount.setPosition(low)
     const world=this.world.copy(m),w=world.elements
     w[3]=w[7]=w[11]=0;w[15]=1
-    world.multiply(pose).multiply(fittings[model])
+    world.multiply(mount)
     // Collapse the bag into the torso through the same haze as the host.
     if(a[15]<1){
       const k=Math.sqrt(a[15])

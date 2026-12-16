@@ -13,6 +13,21 @@ export function crowdPresence(distance,quality,variation){
   return t*t*(3-2*t)
 }
 
+// The near plane can cut the skull of an actor chasing the survivor.
+// Fade the whole silhouette inside the shoulder camera's sightline.
+// Preserve actors on another storey and at the player's position.
+export function lensCoverage(dx,dz,height,scale,ax,az,reach){
+  const forward=dx*ax+dz*az
+  if(forward>=reach||height<-.4||height>2.55*scale)return 1
+  const side=Math.abs(dx*az-dz*ax)
+  const edge=clamp((side/scale-.37)/.42)
+  const vertical=clamp(Math.max(-height,(height/scale-1.98))/.41)
+  const near=clamp((forward-.74*scale)/.87)
+  const clear=clamp((forward-reach+.99)/.76)
+  const t=Math.max(edge,vertical,near,clear)
+  return t*t*(3-2*t)
+}
+
 // A cone around the entire screen diagonal covers rolled driver cameras,
 // shoulder views and ultrawide windows. Include the height of the head and
 // a little room to pan while a streamed sector is being admitted.

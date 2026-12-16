@@ -5,8 +5,8 @@ import {wallContact} from './windows.js'
 import {reach} from './grip.js'
 import {RagdollAtlas} from './ragdoll-pose.js'
 import {MAX_INFECTED} from './horde.js'
-import {crowdRange,crowdPresence} from './population.js'
-import {region} from './injury.js'
+import {crowdRange,crowdPresence,lensCoverage} from './population.js'
+import {bodyGeometry} from './infected-body.js'
 import {bakeInjuries,injuryClip,injuryRow,injuredRows,sampleCount} from './injured-motion.js'
 import {WoundView,fragmentLimit} from './wound-view.js'
 import {garments,wornGear} from './infected-gear.js'
@@ -20,12 +20,6 @@ const capacity=MAX_INFECTED+fragmentLimit
 const FRAMES=36
 const clips=['Zombie_Idle_Loop','Zombie_Walk_Fwd_Loop','Jog_Fwd_Loop','Sprint_Loop','Zombie_Scratch','Hit_Chest','Death01']
 export const library=['man-in-t-shirt','woman-in-sweater','construction-worker','mechanic']
-// Bind-space measurements relative to each model's head joint. Eye-line
-// centre, half pupil spacing and distance down to the mouth in metres.
-const features=[
-  [0,.133,.034,.082],[.004,.10,.034,.056],
-  [0,.134,.034,.075],[-.002,.141,.033,.073]
-]
 // The 36-key loops retain their original offsets. Short reactions use
 // nineteen poses each. Two logical poses per row leave room for all 250
 // live bodies plus the detached pieces on a minimum-height WebGL 2 atlas.
@@ -356,25 +350,10 @@ export function bake(rig,model,data){
   }
   mixer.uncacheRoot(root);sk.dispose()
 }
-// Two strongest weights are sufficient on ensemble models. Renormalise
-// after selection to avoid shrinking limbs at the elbow and knee.
-function group(source,view,map,lod,head,face,bloodOn,wardrobe){
-  const geo=source.geometry,attributes=geo.attributes
-  const j=attributes.skinIndex,w=attributes.skinWeight
-  const weights=new Float32Array(j.count*4)
-  const sectors=source.skeleton.bones.map(b=>region(b.name))
-  for(let i=0;i<j.count;i++){
-    let a=0,b=1
-    if(w.getComponent(i,a)<w.getComponent(i,b)){a=1;b=0}
-    for(let k=2;k<4;k++){
-      if(w.getComponent(i,k)>w.getComponent(i,a)){b=a;a=k}
-      else if(w.getComponent(i,k)>w.getComponent(i,b))b=k
-    }
-    const x=w.getComponent(i,a),y=w.getComponent(i,b)
-    weights[4*i]=j.getComponent(i,a);weights[4*i+1]=j.getComponent(i,b)
-    weights[4*i+2]=y/(x+y||1)
-    weights[4*i+3]=sectors[weights[4*i]]
-  }
+// Render new artwork on the four existing skeletons. The original meshes
+// still supply animation contacts, independent of the chosen detail band.
+function group(sk,model,view,lod,bloodOn,wardrobe){
+  const geo=bodyGeometry(sk,model,lod)
   const transitions=new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4)
   transitions.setUsage(THREE.DynamicDrawUsage)
   geo.setAttribute('crossPose',transitions)
@@ -382,11 +361,8 @@ function group(source,view,map,lod,head,face,bloodOn,wardrobe){
     const buffer=new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4)
     geo.setAttribute(name,buffer.setUsage(THREE.DynamicDrawUsage))
   }
-  geo.setAttribute('rigJoints',new THREE.BufferAttribute(weights,4))
-  geo.deleteAttribute('skinIndex');geo.deleteAttribute('skinWeight')
-  if(attributes.color){geo.setAttribute('dyed',attributes.color);geo.deleteAttribute('color')}
-  fitCostumes(geo,source.skeleton.bones,lod)
-  const mat=view.material({sickCloth:{value:map},headBase:{value:head},anatomy:{value:face},bloodOn,wardrobe})
+  fitCostumes(geo,sk.bones,lod)
+  const mat=view.material({bloodOn,wardrobe})
   mat.defines.INFECTED=1
   if(lod>0)mat.defines.DISTANT=1
   const mesh=new THREE.InstancedMesh(geo,mat,capacity)
@@ -417,15 +393,10 @@ export class Crowd{
     const poses=new THREE.DataTexture(data,joints*8,height,THREE.RGBAFormat,THREE.FloatType)
     poses.needsUpdate=true
     view.uniforms.poses.value=poses
-    const wardrobe={value:costumeTexture()}
+    const wardrobe={value:costumeTexture(rigs)}
     if(view.depthMat)view.depthMat.uniforms.wardrobe.value=wardrobe.value
-    this.bands=rigs.flatMap((rig,index)=>{
-      const sk=rig.mesh.skeleton
-      const inverse=sk.boneInverses[sk.bones.findIndex(b=>b.name==='Head')]
-      const head=new THREE.Vector3().setFromMatrixPosition(inverse.clone().invert())
-      const face=new THREE.Vector4(...features[index])
-      return rig.meshes.map((m,i)=>group(m,view,rig.mesh.material.map,i,head,face,this.bloodOn,wardrobe))
-    })
+    this.bands=rigs.flatMap(({mesh},model)=>[0,1,2]
+      .map(lod=>group(mesh.skeleton,model,view,lod,this.bloodOn,wardrobe)))
     this.tint=[new THREE.Color(.94,.89,.81),new THREE.Color(.88,.82,.86),new THREE.Color(.81,.82,.8),new THREE.Color(.88,.89,.8),
       new THREE.Color(.59,.79,.77),new THREE.Color(.53,.58,.63),new THREE.Color(.81,.61,.53),new THREE.Color(.92,.66,.48)]
     this.pool=[]
@@ -500,7 +471,7 @@ export class Crowd{
       b.bodies++
     }
     for(const b of this.bands)b.count=b.inFrame
-    for(const {z,d,lod,slot:reserved,y} of buffer){
+    for(const {z,d,cameraDistance,lod,slot:reserved,y} of buffer){
       const model=(z.model-1)%4,b=this.bands[model*3+lod],i=reserved<0?b.count++:reserved
       this.visibleCount++
       let track=this.blends.get(z)
@@ -542,7 +513,10 @@ export class Crowd{
       track.fraction=interpolate?frame%1:0
       const live=z.ragdoll?this.live.write(z):-1
       track.live=live
-      const gear=wornGear(g,z),garment=garments[gear]||0
+      // The fractional part encodes expression energy. Fallen bodies
+      // and unbound parts retain the relaxed pose without another clock.
+      const energy=z.hp<=0?0:z.attack>0?.41:z.see?.263:.149
+      const gear=wornGear(g,z),garment=(gear?garments[gear]||(gear==='satchel'?-1:-2):0)+energy
       const {facade,opening,crossPose}=b.geometry.attributes
       if(live>=0){
         const recovery=z.ragdoll.gettingUp
@@ -565,8 +539,11 @@ export class Crowd{
       a[3]=live>=0?live:row;a[7]=live>=0?0:track.fraction
       a[11]=-(1+(z.missing||0)+track.seed*.99999)
       a[15]=crowdPresence(Math.sqrt(d),q,track.seed)
+      if(cameraDistance<10&&!g.photo&&!g.flight&&!g.driving&&view.camDistance>.81&&z.hp>0){
+        a[15]*=lensCoverage(z.p[0]-cx,z.p[1]-cz,cam.position.y-y,scale,ahead[0],ahead[1],view.camDistance)
+      }
       a[12]=z.p[0]-origin[0];a[13]=y;a[14]=z.p[1]-origin[1]
-      if(gear&&!garment)this.packs.add(gear,model,m,crossPose,i)
+      if(gear&&garment<.5)this.packs.add(gear,model,m,crossPose,i)
       wallContact(g,z,y,facade,opening,i)
       if(z.missing&&lod<2)this.wounds.caps(this.live,z,m,b.geometry)
       b.setMatrixAt(i,m)

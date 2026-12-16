@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world,flat} from './fixture.mjs'
 import {infected} from '../src/horde.js'
-import {crowdRange,crowdPresence,lastVisible,spawnExposed} from '../src/population.js'
+import {crowdRange,crowdPresence,lensCoverage,lastVisible,spawnExposed} from '../src/population.js'
 import {dist} from '../src/geo.js'
 
 function drive(){
@@ -77,4 +77,21 @@ test('driver camera, ultrawide edges, look-back, wave spawns and returning pursu
   assert(g.horde.returnPursuer(z))
   assert(!spawnExposed(g,z.p))
   assert(z.p[1]<0)
+})
+
+test('a pursuer running through the shoulder camera fades as one body',()=>{
+  const at=(x,z,y=1.3)=>lensCoverage(x,z,y,1,0,-1,3.38)
+  assert.equal(at(0,0),0)
+  assert.equal(at(.2,-.72),0)
+  assert.equal(at(.1,-2.82),1,'keeps the immediate threat visible')
+  assert.equal(at(0,0,3.8),1,'body on a lower floor')
+  assert.equal(at(1.73,-.86),1,'a crowd beside the view')
+  assert.equal(lensCoverage(0,-1.52,1.45,1,0,-1,.89),1,'in front in tight spaces')
+  let last=0
+  for(let i=0;i<151;i++){
+    const value=at(0,-.67-.017*i)
+    assert(value>=last&&value-last<.066)
+    last=value
+  }
+  assert.equal(last,1)
 })

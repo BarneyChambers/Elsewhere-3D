@@ -366,7 +366,7 @@ uniform float time;
 uniform vec2 windVelocity;
 #include <skinning_pars_vertex>
 #ifdef USE_INSTANCING
- #ifdef DISTANT
+ #if defined(DISTANT) || defined(INFECTED)
   attribute vec3 dyed;
  #endif
  varying vec3 rest;
@@ -381,13 +381,16 @@ uniform vec2 windVelocity;
  #if defined(INFECTED) || defined(VEHICLE_DEPTH)
   uniform highp sampler2D wardrobe;
   attribute vec4 crossPose;
+  int shirtJoint=0;
+  float shirtWeight=0.;
+  float clothMotion=1.;
  #else
   attribute vec2 crossPose;
  #endif
  #ifdef INFECTED
   flat varying int uniformRow;
-  varying vec2 limbMask;
-  uniform vec3 headBase;
+  flat varying int cutPanel;
+  varying vec2 cutInfo;
   varying vec2 outerwear;
   varying float identity, crowdCoverage;
   attribute vec4 facade, opening;
@@ -405,7 +408,12 @@ uniform vec2 windVelocity;
  mat4 rig(int frame,int joint){
    mat4 a=poseOf(joint,frame);
    float w=rigJoints.z;
-   if(w>.003)a=a*(1.-w)+poseOf(int(rigJoints.y),frame)*w;
+   int other=int(rigJoints.y);
+   #if defined(INFECTED) || defined(VEHICLE_DEPTH)
+     if(w<0.){w=shirtWeight;other=shirtJoint;}
+     else w*=clothMotion;
+   #endif
+   if(w>.003)a=a*(1.-w)+poseOf(other,frame)*w;
    return a;
  }
  #endif
@@ -493,39 +501,105 @@ void main(){
            vec4 piece=texelFetch(wardrobe,ivec2(-rigJoints.z,crossPose.w),0);
            if(piece.w==0.||cutaway>.5){gl_Position=vec4(3.,3.,3.,1.);return;}
            transformed=piece.xyz;
-           if(piece.w<0.)joint=int(rigJoints.y);
+           if(piece.w<0.){
+             // Match each brass clip and canvas strap to the shoulder
+             // blend beneath it. A worn coat covers chest pins and a
+             // carried backpack takes the place of an attached case.
+             bool back=rigJoints.x==.0;
+             if(back?crossPose.z<0.:crossPose.z>.5){gl_Position=vec4(3.,3.,3.,1.);return;}
+             vec4 fit=texelFetch(wardrobe,ivec2(textureSize(wardrobe,0).x-1,crossPose.w),0);
+             float up=piece.y-fit.x;
+             float level=min(up/fit.y,.58+(up-.58*fit.y)/(fit.y+.166));
+             joint=int(fit.z);shirtJoint=int(fit.w);
+             shirtWeight=clamp((level-.156)*1.016,.0,1.);
+           }
            #ifdef INFECTED
              pigment=abs(piece.w);
              rest=piece.xyz;
            #endif
-         }else if(rigJoints.w==16.&&crossPose.w>0.){
-           // Fit the worker's built-in helmet and the short rig's high
-           // hair inside the new crowns, including in the shadow pass.
-           int fit=(int(crossPose.w)-1)&3;
-           if(fit==2&&position.y>1.654){
-             float tuck=smoothstep(1.654,1.685,position.y);
-             transformed.y-=.42*(position.y-1.654);
-             transformed.xz*=vec2(1.-.18*tuck,1.-.36*tuck);
-           }else if(fit==1&&position.y>1.491){
-             transformed.y-=.37*(position.y-1.491);
-             transformed.z+=max(0.,-.11-position.z)*.74;
+         }else if(uv.y>=4.){
+           // Finger pads and their nail beds share one curl parameter
+           // per digit. An attack opens the hand, then the grip settles.
+           float energy=fract(crossPose.z);
+           if(energy>.001){
+             float phase=fract(encoded)*9.7+uv.x;
+             float pinch=.0036*(1.-4.*abs(fract(time*.62+phase)-.5));
+             float close=.0075-.043*energy+.009*(fract(phase)-.5)+pinch;
+             float curl=(uv.y-4.)*(uv.y-4.)*uv.x*close;
+             transformed.xy+=vec2(-sign(position.x),.19)*curl;
            }
+         }else if(uv.y< -2.5){
+           float energy=fract(crossPose.z);
+           if(energy>.001){
+             float seed=fract(encoded)*51.37;
+             if(uv.y< -6.5){
+               float blink=1.-smoothstep(.003,.022,abs(fract(.189*time+seed)-.5));
+               transformed.y-=(uv.y+8.)*.091*blink;
+               transformed.z-=.009*blink;
+             }else{
+               float flex=sin(time*(3.3+energy*9.)+seed)+.33*sin(time*8.4+seed*3.);
+               float shift=energy*.014*flex*(1.-smoothstep(.3,.73,abs(uv.x)));
+               transformed.yz+=vec2(shift,.41*shift);
+             }
+           }
+         }else if(uv.x>2.5){
+           // Aprons and uncovered locks are sewn to the body, but only
+           // submitted for jobs that wear them. Match the depth pass.
+           int flags=int(texelFetch(wardrobe,ivec2(0,crossPose.w),0).w);
+           bool covered=(flags&4194304)!=0;
+           if(uv.x>10.5&&uv.x<14.5&&covered){
+             float tuck=smoothstep(.21,.694,uv.y);
+             transformed.xz*=1.-.124*tuck;
+             transformed.y-=max(0.,uv.y-.297)*.021;
+           }
+           bool sling=crossPose.z<0.&&crossPose.z> -1.5;
+           bool harness=crossPose.z< -1.5||(crossPose.z>=0.&&(flags&524288)!=0);
+           bool hem=uv.x>14.5&&uv.x<18.5;
+           bool longCoat=crossPose.z>1.5&&crossPose.z<2.5;
+           if(hem&&!longCoat){
+             float raised=(flags&65536)!=0?.415:(flags&262144)!=0?.81*smoothstep(-.54,.67,normal.z):0.;
+             transformed.y+=raised*.212*uv.y;
+             transformed.xz*=1.-.244*raised*uv.y;
+             clothMotion=1.-raised*min(1.,uv.y*3.);
+           }
+           bool hidden=false;
+           if(uv.x>34.5){
+             if((flags&256)!=0&&crossPose.z<1.5){
+               float cuff=smoothstep(.289,.389,uv.y)-1.357*smoothstep(.396,.413,uv.y);
+               transformed+=normal*.0115*cuff;
+             }
+           }else if(uv.x>30.5){
+             int motif=int(texelFetch(wardrobe,ivec2(textureSize(wardrobe,0).x-2,crossPose.w),0).w);
+             hidden=(flags&1048586)!=0||crossPose.z>.5||motif==1||motif==4;
+           }else if(uv.x>22.5){
+             hidden=uv.x>26.5?!sling:!harness;
+             if((flags&2)!=0)transformed.z+=.016*smoothstep(.029,.086,position.z);
+             if(crossPose.z>.5)transformed+=normal*.009;
+           }else if(uv.x>18.5)hidden=(flags&2)!=0||sling||harness;
+           else if(hem)hidden=!longCoat&&((flags&327681)==0||crossPose.z>.5);
+           else if(uv.x<6.)hidden=(flags&2)==0||crossPose.z>.5;
+           else if(uv.x<10.5){
+             hidden=covered;
+             float loose=smoothstep(.441,.933,abs(uv.x-8.))*(1.-smoothstep(.12,.891,uv.y));
+             transformed.x+=loose*.029*(fract(encoded*5.23)-.49);
+             transformed.y+=loose*.023*(fract(encoded*9.11)-.5);
+           }
+           if(hidden){gl_Position=vec4(3.,3.,3.,1.);return;}
          }
+         if(rigJoints.w==16.)transformed.x*=.956+.083*fract(encoded*7.17);
        #endif
      }
      #ifdef INFECTED
        uniformRow=int(pigment>0.?-crossPose.w:crossPose.w);
-       limbMask=vec2(rigJoints.w<=2.?1.:0.,rigJoints.w==4.||rigJoints.w==8.?1.:0.);
+       cutPanel=pigment>0.?(rigJoints.w==16.?(rigJoints.z>=-16.?101:rigJoints.z>=-32.?102:rigJoints.z>=-40.?101:103):rigJoints.x==0.?105:104):int(dyed.x+.01);
+       cutInfo=dyed.yz;
        identity=fract(encoded);
        crowdCoverage=instanceMatrix[3].w;
-       // Reuse the bound body regions. The short rig has a lower belt
-       // and cuffs, but the same proportions relative to the head joint.
-       float h=position.y/headBase.y;
-       float waist=crossPose.z>1.5?.574:.633;
-       float coverage=rigJoints.w==32.?smoothstep(waist,waist+.031,h)
-                     :rigJoints.w<=2.&&crossPose.z>1.5?smoothstep(.625,.657,h):0.;
-       outerwear=vec2(crossPose.z,coverage*(1.-smoothstep(.923,.956,h)));
-       if(crossPose.z>.5)transformed+=normal*outerwear.y*.014;
+       bool shirt=cutPanel==10||cutPanel==13||cutPanel==14||cutPanel==30;
+       bool arm=cutPanel==11||cutPanel==12||cutPanel==21;
+       float coverage=shirt?1.:arm&&crossPose.z>1.5?1.:0.;
+       outerwear=vec2(crossPose.z,coverage);
+       if(crossPose.z>.5)transformed+=normal*coverage*.009;
      #endif
      int frame=int(instanceMatrix[0].w+.5);
      mat4 bone=rig(frame,joint);
@@ -561,6 +635,10 @@ void main(){
  #endif
  vec4 p=modelMatrix*vec4(transformed,1.);
  st=uv;
+ #ifdef INFECTED
+   if(uv.y< -2.5)st.y+=uv.y< -6.5?8.:4.;
+   if(uv.x>6.)st.x-=uv.x>34.5?36.:uv.x>30.5?32.:uv.x>26.5?28.:uv.x>22.5?24.:uv.x>18.5?20.:uv.x>14.5?16.:uv.x>10.5?12.:8.;
+ #endif
  #ifdef USE_SKINNING
   matID=36;
  #else
@@ -702,14 +780,13 @@ uniform sampler2D signs;
 #ifdef INFECTED
  varying vec3 rest;
  flat varying int uniformRow;
- varying vec2 limbMask;
+ flat varying int cutPanel;
+ varying vec2 cutInfo;
  uniform highp sampler2D wardrobe;
- uniform sampler2D sickCloth,actorDepth,actorColor;
+ uniform sampler2D actorDepth,actorColor;
  uniform float bloodOn;
  varying float cutaway;
  uniform vec3 reveal;
- uniform vec3 headBase;
- uniform vec4 anatomy;
  varying float identity, crowdCoverage;
  varying vec2 outerwear;
  ${uniformCloth}
@@ -1743,86 +1820,52 @@ void main(){
    spec=.021;
  #endif
  #ifdef INFECTED
-   if(d<.66||cutaway>.5)discard;
+   if(d<.104||cutaway>.5)discard;
    if(crowdCoverage<1.){
      // Stable screen-space coverage retains the opaque depth and fog passes.
      float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
      if(grain>=crowdCoverage)discard;
    }
    if(uniformRow<0){
-     // A rigid accessory has its own pigment and no face or skin texture.
-     float dyeFade=fract(identity*13.13);
      float grey=dot(albedo,vec3(.28,.64,.08));
-     albedo=mix(albedo,grey*vec3(1.037,.974,.84),.117+.22*dyeFade);
-     albedo*=.77+.117*fract(identity*51.71);
+     albedo=mix(albedo,grey*vec3(1.05,1.,.902),.093+.161*fract(identity*13.13));
+     albedo*=.889+.118*fract(identity*51.71);
      #ifndef DISTANT
-       int fit=(-uniformRow-1)&3;
-       float height=rest.y-(fit==0?1.64:fit==1?1.443:fit==2?1.643:1.68);
-       float band=smoothstep(.058,.062,height)*(1.-smoothstep(.079,.083,height));
-       float welt=1.-smoothstep(.001,.0035,abs(.084-height));
-       albedo*=1.-band*.53+welt*.23;
-       float weather=noise2(rest.xz*39.+rest.y*19.+identity*213.);
-       albedo*=.86+.224*weather;
+       vec3 planes=cross(dFdx(vp),dFdy(vp));
+       if(dot(planes,planes)>1.e-18){
+         planes=normalize(planes);
+         if(dot(planes,n)<0.)planes=-planes;
+         n=normalize(mix(n,planes,cutPanel<=102?.404:.74));
+       }
+       float wear=noise2(vec2(rest.x-rest.z*.61,rest.y+rest.z*.29)*115.);
+       if(cutPanel<=102){
+         vec4 meta=texelFetch(wardrobe,ivec2(textureSize(wardrobe,0).x-2,-uniformRow),0);
+         float h=rest.y-meta.x;
+         float angle=atan(rest.x,rest.z-meta.y);
+         if(meta.z==1.){
+           float stitches=sin(angle*73.+.21*sin(h*940.));
+           albedo*=.992+.103*stitches+.058*sin(h*1492.)-.339*welt(h-.065,.004);
+           if(cutPanel==102)albedo*=.72+.249*welt(h-.057,.008);
+         }else if(meta.z==2.){
+           albedo*=1.-.42*welt(h-.054,.005);
+           spec=.184;
+         }else{
+           albedo*=1.-.259*welt(h-.054,.004);
+         }
+       }
+       albedo*=.889+.222*wear;
      #endif
    }else{
+   albedo=uniformDye();
    #ifndef DISTANT
-     albedo*=texture(sickCloth,st).rgb;
+     vec3 facet=cross(dFdx(vp),dFdy(vp));
+     if(dot(facet,facet)>1.e-18){
+       facet=normalize(facet);
+       if(dot(facet,n)<0.)facet=-facet;
+       n=normalize(mix(n,facet,cutPanel<10?.247:.357));
+     }
    #endif
-   vec3 face=rest-headBase;
-   float l=dot(albedo,vec3(.3,.59,.11));
-   float skin=smoothstep(.012,.13,albedo.r-albedo.b)*smoothstep(.23,.53,albedo.r);
-   float head=smoothstep(-.09,.005,face.y);
-   albedo=mix(albedo,vec3(l*.64,l*.872,l*.876),max(.17,skin*.89));
-   // Separate cloth palettes and stains per individual, stable across LODs.
-   vec3 accent=mix(vec3(.373,.85,.897),vec3(1.404,.533,.36),fract(identity*127.4));
-   accent=mix(accent,vec3(1.29,.965,.389),.64*fract(identity*851.));
-   float torso=smoothstep(.72,.83,rest.y)*(1.-head)*(1.-skin*.73);
-   albedo=mix(albedo,mix(vec3(l),albedo,.63)*accent*(.79+fract(identity*8.9)*.68),torso*.86);
-   albedo*=.89+head*.23;
-   if(uniformRow>0)albedo=uniformDye(albedo,l);
-   if(outerwear.x>.5){
-     // Match the player's equipment colours before applying infection
-     // and wear. Quilting, pocket flaps and zip stay on the bound torso.
-     bool coat=outerwear.x>1.5;
-     vec3 cloth=outerwear.x>2.5?vec3(.752,.243,.109):coat?vec3(.112,.349,.392):vec3(.334,.252,.129);
-     cloth*=.72+.65*l;
-     #ifndef DISTANT
-      float h=rest.y/headBase.y;
-      float front=smoothstep(.042,.097,rest.z);
-      float seam=smoothstep(.414,.487,abs(fract(h*(coat?13.:21.))-.5));
-      float pocket=(1.-smoothstep(.041,.054,abs(abs(rest.x)-.083)))*front;
-      float flap=1.-smoothstep(.009,.014,abs(h-.814));
-      cloth*=1.-.23*seam+.34*flap*pocket;
-      float zip=(1.-smoothstep(.004,.011,abs(rest.x)))*front;
-      float stud=(1.-smoothstep(.003,.008,abs(abs(rest.x)-.083)))*flap*front;
-      cloth=mix(cloth,vec3(.65,.58,.43),max(zip,stud));
-     #endif
-     albedo=mix(albedo,cloth,smoothstep(.24,.72,outerwear.y)*.93);
-   }
-   #ifdef DISTANT
-    albedo*=.79;
-   #endif
-   #ifndef DISTANT
-    vec2 sx=vec2(rest.x+rest.z*.69,rest.y-rest.z*.19);
-    sx+=vec2(identity*17.,fract(identity*31.7)*17.);
-    float grime=fbm(sx*9.)*.51+noise2(sx*49.)*.31+noise2(sx*139.)*.18;
-    float drip=noise2(sx*vec2(145.,14.))*.09;
-    float stain=smoothstep(.563,.708,grime+drip+.063*head-.067+.048*fract(identity*76.));
-    float faceFront=smoothstep(.044,.088,face.z);
-    vec2 orbit=face.xy-anatomy.xy;
-    float mouth=length((orbit+vec2(0.,anatomy.w))*vec2(.77,1.14));
-    stain=max(stain,faceFront*(1.-smoothstep(.012,.037,mouth+drip*.055)));
-    albedo=mix(albedo,vec3(.21,.061,.037)*(.61+l*.88),stain*.89);
-    vec2 iris=(vec2(abs(orbit.x),orbit.y)-vec2(anatomy.z,0.))*vec2(1.,1.31);
-    float ring=length(iris);
-    albedo*=1.-faceFront*.69*(1.-smoothstep(.007,.031,ring));
-    float reflectEye=1.-smoothstep(.003,.008,ring);
-    albedo+=vec3(.72,.691,.43)*reflectEye*faceFront;
-    if(reflectEye*faceFront>.41)emissive=1.02+.54*reflectEye*faceFront;
-    albedo*=.77+grime*.42;
-   #endif
-   albedo*=.7+.3*smoothstep(.0,.58,rest.y);
-   albedo+=vec3(.035,.045,.045)*head;
+   albedo*=.824+.176*smoothstep(.0,.461,rest.y);
    if(cutaway>.001){
      float edge=smoothstep(.005,.27,cutaway+.069*noise2(rest.zy*138.));
      vec3 seam=mix(vec3(.074,.062,.054),vec3(.39,.019,.012),bloodOn);
