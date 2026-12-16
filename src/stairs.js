@@ -4,6 +4,7 @@ import {T} from './mesh.js'
 import {local,onStair,inWell} from './stair-frame.js'
 import {layFloor} from './room-style.js'
 import {walkingGrid} from './floor-space.js'
+import {dressStair,stairGuard} from './aat-stairs.js'
 
 export {local,onStair,inWell}
 export function wellOpening(s){
@@ -28,6 +29,9 @@ function fits(s,f,e){
   return true
 }
 export function fitStairs(f,e,y,levels,rise,seed,hall=null){
+  return dressStair(fitWell(f,e,y,levels,rise,seed,hall),f)
+}
+function fitWell(f,e,y,levels,rise,seed,hall){
   if(!Number.isInteger(levels)||levels<2||rise<2.98||rise>(hall?8.2:4.28)||Math.abs(area(f.p))<39)return null
   const steps=Math.ceil(rise/.387)
   const ceiling=hall?Math.max(2.92,rise-.265):2.92
@@ -164,12 +168,12 @@ export function stairMesh(m,room){
       m.flat(p(a+tread*.5,z),s.u,y+h,tread+.002,W,room.store?0x908878:0x896848,mat)
       m.wall(p(line,z-W*.5),p(line,z+W*.5),y+h-riser,riser,0x5d5145,T.wood)
       m.flat(p(line+side*.022,z),s.u,y+h+.002,.043,W,edge,T.metal)
-      if(!(i%2)){
+      if(!s.railing&&!(i%2)){
         m.pole(p(a+tread*.5,side*.072),y+h-.042,.913,.022,iron,T.metal,5)
       }
     }
     const h=up?0:s.rise,mid=s.rise*.5
-    for(const offset of [.076,W-.066]){
+    if(!s.railing)for(const offset of [.076,W-.066]){
       m.beam(pt(.048,side*offset,h+.914),pt(R-.045,side*offset,mid+.914),.036,rail,T.wood,7,.036,true)
     }
     for(const offset of [.028,W-.012]){
@@ -177,5 +181,6 @@ export function stairMesh(m,room){
     }
     m.quad(pt(0,z-W*.5,h-.143),pt(0,z+W*.5,h-.143),pt(R,z+W*.5,mid-.143),pt(R,z-W*.5,mid-.143),paint,T.paperwall,1,1.7)
   }
+  if(s.railing)stairGuard(m,s,y)
 }
 

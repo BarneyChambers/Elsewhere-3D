@@ -5,7 +5,7 @@ import {T} from './mesh.js'
 // one plane of the largest wing, even when the entrance is in a recess.
 export function atticPlan(plan,face,r){
   const {span,rise,depth,ps,u,inset,pyramid}=plan
-  if(pyramid||!rise||span<4.2||rise<1.38||depth<4.31)return []
+  if(plan.shell||pyramid||!rise||span<4.2||rise<1.38||depth<4.31)return []
   const across=unit(sub(ps[3],ps[0]))
   if(Math.abs(dot(u,across))>.004)return []
   const front=dot(across,face)
@@ -117,7 +117,7 @@ function aerial(tile,p,u,y,r){
 export function attic(tile,f,plan,y,face,decor,scene,tex){
   const r=random(hash(f.id+'/roof joinery',tile.seed))
   const {u,left,right,rise,pyramid,span,inset}=plan
-  if(!rise||span<2.91)return
+  if(plan.shell||!rise||span<2.91)return
   const d=atticPlan(plan,face,r)
   if(scene==='painter'||scene==='birdwatch'||r()<.449){
     for(const a of d)light(tile,a,y,tex,plan.colour,decor)

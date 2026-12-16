@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture · Elsewhere</title>
+<style>
+*{box-sizing:border-box}
+body{color:#203c33;background:#fcfbf8;margin:0 auto;max-width:1600px;padding:0 4vw;font:15px/1.45 'Segoe UI',sans-serif}
+header,footer,.row,.legend,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{height:76px;border-bottom:1px solid #bdc8c0}
+strong{font:26px Georgia,serif;letter-spacing:-1px}
+small,.legend,footer,h3{font:12px/1.4 Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}
+main{display:grid;grid-template-columns:1fr minmax(315px,27%);gap:3vw;margin:28px 0}
+section{position:relative;background:#f5f3ed;min-width:0;display:grid;align-items:center;justify-items:center;overflow:hidden;padding:70px 0 42px}
+canvas{display:block;cursor:grab;touch-action:pan-y;width:min(100%,67vh);aspect-ratio:1}
+canvas:active{cursor:grabbing}
+nav,.legend{position:absolute;left:24px;right:24px}
+nav{top:18px}
+.legend{bottom:18px;color:#486457}
+h1{font:clamp(28px,3.1vw,53px)/1 Georgia,serif;margin:5px 0;letter-spacing:-.035em}
+h3{margin:21px 0 7px}
+button,select,input{border:1px solid #a6b4ac;border-radius:4px;padding:9px 11px;font:inherit;color:inherit;background:transparent;min-width:0}
+button,select{cursor:pointer}
+button{white-space:nowrap;flex-shrink:0}
+button:hover,select:hover{background:#e3ebe4}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid #b65630}
+button.primary{background:#204b40;color:white;border-color:#204b40;padding-inline:22px}
+button.primary:hover{background:#336353}
+label{display:grid;gap:5px;margin-bottom:12px;font-weight:600}
+input,select{font-weight:400;background:#fff;width:100%}
+#seed{font:18px Consolas,monospace}
+#facts{border-top:1px solid #bdc8c0;padding-top:7px;max-height:clamp(115px,67vh - 355px,35vh);overflow:auto;scrollbar-width:thin}
+.matched{background:#e5eee5;font-weight:600}
+a{color:#23634f;text-decoration:none}
+a:hover{text-decoration:underline}
+#facts a{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;padding:5px 3px}
+code{font:12px Consolas,monospace;color:#62716a}
+#status{color:#ac4625;font-size:14px}
+footer{padding:14px 0 24px;border-top:1px solid #bdc8c0}
+@media(max-width:830px){main{display:block;margin:15px 0}section{margin-bottom:22px}canvas{max-width:50vh}header{height:62px}footer,.legend{font-size:10px}nav,.legend{left:12px;right:12px}#facts{max-height:none}}
+@media(max-width:530px){strong{font-size:21px}small,.legend{font-size:10px}button{padding:8px}h1{font-size:23px}nav{align-items:flex-start}section{padding-top:90px}}
+</style>
+<header><strong>Elsewhere <small> / Architecture</small></strong><button id="save">Save PNG ↓</button></header>
+<main>
+<section>
+<nav><div><small id="serial"></small><h1 id="name"></h1></div><button id="reset">Reset view</button></nav>
+<canvas width="576" height="576" tabindex="0" aria-label="Building model. Drag horizontally or use the left and right arrow keys to rotate."></canvas>
+<div class="legend"><span id="scale"></span><span>↔ Drag to rotate</span></div>
+</section>
+<aside>
+<form>
+<label>Parcel seed <span class="row"><input id="seed" type="number" required min="0" max="4294967295" step="1" value="112"><button id="next" type="button" class="primary">Next →</button></span></label>
+<label>Getty concept or branch<input id="concept" type="search" list="terms" placeholder="Name or AAT ID" autocomplete="off"></label>
+<datalist id="terms"></datalist>
+<label>Building use<select id="use"><option value="">Any use</option></select></label>
+<label>Roof form<select id="roof"><option value="">Any form</option></select></label>
+<label>Climate<select id="climate"><option value="">From seed</option><option value="wet">Hot and humid</option><option value="dry">Hot and dry</option><option value="cold">Cold</option><option value="mild">Temperate</option></select></label>
+<div class="row"><button type="submit">Find design</button><button type="reset">Clear filters</button></div>
+</form>
+<p id="status" role="status"></p>
+<h3 id="count">Getty AAT</h3><div id="facts"></div>
+</aside>
+</main>
+<footer><span>Elsewhere 3D · Architectural studies</span><span>Getty Art &amp; Architecture Thesaurus · CC0</span></footer>
+<script>/*bundle*/</script>
+</html>

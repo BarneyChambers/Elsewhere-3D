@@ -185,7 +185,8 @@ test('Chinese doors retain the shop name and advertise the right trade',()=>{
 })
 
 test('themed streets respect Elsewhere parcels, levels, materials and roof geometry',t=>{
-  const mapped={brick:T.brick,stone:T.ashlar,wood:T.siding,concrete:T.slab,plaster:T.plaster,metal:T.rust}
+  const mapped={brick:T.brick,stone:T.ashlar,wood:T.siding,concrete:T.slab,plaster:T.plaster,metal:T.rust,
+    glass:T.curtain,cob:T.plaster,bamboo:T.wood,felt:T.cloth,adobe:T.limewash}
   let count=0,reskinned=0,walls=0,roofs=0
   for(const [family,id] of Object.entries(locations)){
     for(const f of world.query(centerBox(town(id).p,165),19)){

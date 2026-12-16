@@ -80,7 +80,7 @@ export const postcards=[
     body:'Take Lift A down to Wickhaven’s tiled arcade or go up to board the suspended train. Clevemere is four stops away.',
     hint:'Press E at the lift. In Exploration, choose Ride S1 upstairs.'},
   {id:'uphill',shelf:4,title:'The garden stair',
-    body:'Step inside number 64 on Yorkbridge Road. A flight of stairs cuts through the house and a second climbs to a garden above the street.',
+    body:'Step inside number 138 on Kirkden Street. A flight of stairs cuts through the house and a second climbs to a garden above the street.',
     hint:'Press E at the front door. Head up and out through the back.'},
   {id:'upper',shelf:4,title:'Chapel Way',
     body:'Two streets share the same strip of sky. Follow the ramp above the traffic, then look for the columns beneath the upper lane.',

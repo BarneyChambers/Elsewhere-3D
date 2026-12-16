@@ -78,7 +78,7 @@ test('an opening survives an Elsewhere export and allows a pursuer through witho
 })
 
 test('streamed fence damage updates only the matching triangles in the two shared mesh batches',()=>{
-  const p=[-3720927.76757,8773159.57664]
+  const p=[-3720927.93215,8773160.30612]
   const land=new Land(new World('Hollow-18PWFT0'))
   const d=land.generate(...p.map(tile),0)
   const s=d.solids.find(s=>s.span&&dist2(middle(s.a,s.b),p)<.001)
