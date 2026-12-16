@@ -196,3 +196,33 @@ test('a side street joining a bridge midstream has a continuous lane, an open ju
     y=next
   }
 })
+
+test('adjoining dry bridge heads share the corner and ramp, including an oblique approach',()=>{
+  // The two roads in each pair have different bearings and abutments.
+  // One crosses the side of the other before it reaches its own slab.
+  const cases=[
+    ['Halcyon',[20720.11,14929.76],'ku~ab/s/bridge/404696',1],
+    ['Halcyon',[-15976.65,-6302.23],'cz~bbbba/s/bridge/1626',0],
+    // These junctions lie one station back from the dry bearing.
+    ['Ember-Field',[8459.26,2682.5],'4p~abbba/s/bridge/470904',1],
+    ['Candlewick',[7186.29,-14393.71],'ea~bab/s/bridge/107201',0],
+  ]
+  for(const [seed,p,suffix,end] of cases){
+    const road='p0/0/0/ward/'+suffix
+    const {space,d,load,path}=reach(seed,p,road)
+    const a=path.at(-end),u=unit(sub(path.at(end?-2:1),a)),v=normal(u)
+    const s=d.crossings.find(s=>s.id===road)
+    assert(!(s.openEnds&(1<<end)))
+    for(const offset of [0,-1.65,1.65]){
+      let y
+      for(let i=-32;i<=32;i++){
+        const q=add(add(a,u,i*.25),v,offset)
+        load(q)
+        const h=space.height(q,y)
+        assert(!space.water(q,h))
+        if(y!=null)assert(Math.abs(h-y)<.093,`${road} at ${i*.25}, ${offset} rose by ${h-y}`)
+        y=h
+      }
+    }
+  }
+})

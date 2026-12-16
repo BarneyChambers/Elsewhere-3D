@@ -108,11 +108,19 @@ function joinSpans(a,b){
   }
   if(!overlap.length)return
   for(const {surface:s,seats} of [a,b]){
-    const {path,heights}=s.structure
+    const {path,heights}=s.structure,other=s===a.surface?b.surface:a.surface
+    const reach=Math.min(s.r,other.r)
     for(let i=0;i<path.length;i++){
-      if((i===0||i===path.length-1)&&seats[i?1:0]>s.r+1.2)continue
       let d=18
       for(const p of overlap)d=Math.min(d,dist(p,path[i]))
+      if(i===0||i===path.length-1){
+        // Only adjacent ends share a level apron. An approach that
+        // joins the middle of another deck must leave that deck's
+        // separate ramp free to descend to the street.
+        if(d<=reach&&Math.min(dist(path[i],other.p[0]),dist(path[i],other.p.at(-1)))<=reach)
+          s.cornerEnds=(s.cornerEnds||0)|(i?2:1)
+        else if(seats[i?1:0]>s.r+1.2)continue
+      }
       heights[i]=mix(heights[i],top,ease((18-d)/12))
     }
   }
@@ -181,10 +189,13 @@ export function bridgeApproaches(tile,heights,fixed){
   const {crossings,box,riverDepth}=tile
   if(!crossings)return
   const priority=crossings.length>1?new Float32Array(heights.length):null
-  for(const {structure:{path,heights:top},r,openEnds} of crossings){
+  for(const {structure:{path,heights:top},r,openEnds,cornerEnds} of crossings){
     for(const side of [0,-1]){
       if(openEnds&(side?2:1))continue
       const p=path.at(side),u=unit(sub(p,path.at(side? -2:1))),v=normal(u)
+      // Carry the level apron across the full lane of the adjoining
+      // deck before easing back into the street on dry ground.
+      const corner=cornerEnds&(side?2:1)
       const margin=r+19
       const left=Math.max(0,Math.ceil((p[0]-margin-box[0])/step)),right=Math.min(GRID,Math.floor((p[0]+margin-box[0])/step))
       const begin=Math.max(0,Math.ceil((p[1]-margin-box[1])/step)),end=Math.min(GRID,Math.floor((p[1]+margin-box[1])/step))
@@ -192,7 +203,7 @@ export function bridgeApproaches(tile,heights,fixed){
         const k=i+j*(GRID+1)
         const delta=[box[0]+i*step-p[0],box[1]+j*step-p[1]]
         const along=dot(delta,u),across=Math.abs(dot(delta,v))
-        const weight=ease((r+4.6-across)/3.7)*ease((along+4.7)/3.2)*ease((16-along)/14)
+        const weight=ease((r+4.6-across)/3.7)*ease((along+4.7)/3.2)*ease((16-along)/(corner?9:14))
         if(!weight)continue
         if(riverDepth?.[k]>0&&along< -1.7)continue
         const h=heights[k]
@@ -206,7 +217,7 @@ export function bridgeApproaches(tile,heights,fixed){
           if(tile.fs.some(f=>f.kind==='area'&&f.tags.building&&inShape(q,f)))continue
         }
         if(priority){
-          const score=weight/(1+.16*Math.abs(along)+.024*across)
+          const score=corner?weight:weight/(1+.16*Math.abs(along)+.024*across)
           if(score<=priority[k])continue
           priority[k]=score
         }
