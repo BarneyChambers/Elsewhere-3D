@@ -57,6 +57,27 @@ test('at arm’s length all four fittings show separate fingers on both hands',(
   }
 })
 
+test('each cuff shares a closed contour with the palm at every distance',()=>{
+  for(const [i,{mesh}] of rigs.entries())for(const lod of [0,1,2]){
+    const g=bodyGeometry(mesh.skeleton,i,lod),index=g.index.array
+    const {position:p,dyed:d,rigJoints:j}=g.attributes
+    for(const side of [-1,1]){
+      const label=library[i]+' '+lod+' '+side
+      const cuff=[panel.cuffTurn,panel.cuff,panel.arm][lod]
+      const cloth=new Set(),skin=new Set(),joint=side>0?'LeftHand':'RightHand'
+      const rim=k=>d.getX(k)===cuff&&mesh.skeleton.bones[j.getY(k)].name===joint&&g.attributes.uv.getY(k)>.966
+      for(let n=0;n<index.length;n+=3){
+        const [a,b,c]=index.subarray(n,n+3)
+        if(p.getX(a)*side<=0)continue
+        if(rim(b)&&rim(c))cloth.add(b+' '+c)
+        if(rim(a)&&rim(b)&&d.getX(c)===panel.palm)skin.add(b+' '+a)
+      }
+      assert.equal(cloth.size,[12,8,6][lod],label+' cuff rim')
+      assert.deepEqual(skin,cloth,label+' wrist contour')
+    }
+  }
+})
+
 test('boot soles preserve the stance, toe and heel contacts in all three detail bands',()=>{
   for(const [i,{mesh}] of rigs.entries())for(const lod of [0,1,2]){
     const geo=bodyGeometry(mesh.skeleton,i,lod)
@@ -287,7 +308,7 @@ test('the placket opens into a V and both folded edges stay on the shirt',()=>{
   }
 })
 
-test('each nail follows the same articulation as its finger without another bone',()=>{
+test('all five nail beds share the skin mesh and articulation of their digit',()=>{
   for(const [model,{mesh}] of rigs.entries()){
     const g=bodyGeometry(mesh.skeleton,model,0)
     const {dyed:d,uv,rigJoints:j}=g.attributes
@@ -299,8 +320,15 @@ test('each nail follows the same articulation as its finger without another bone
         if(d.getX(i)===panel.nail)nail.add(uv.getX(i))
         if(d.getX(i)===panel.palm)finger.add(uv.getX(i))
       }
-      assert.equal(nail.size,4)
+      assert.equal(nail.size,5)
       assert.deepEqual(nail,finger)
+      const joined=new Set()
+      for(let i=0;i<g.index.count;i+=3){
+        const corners=g.index.array.subarray(i,i+3)
+        if(!corners.some(k=>d.getX(k)===panel.palm))continue
+        for(const k of corners)if(j.getX(k)===hand&&d.getX(k)===panel.nail)joined.add(uv.getX(k))
+      }
+      assert.deepEqual(joined,finger)
     }
   }
 })

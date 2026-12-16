@@ -13,7 +13,19 @@ export const fittings=cuts.map(([sx,sz,z0],model)=>{
   return {sx,sz,z0,waist,rise}
 })
 
-function hand(b,id,side){
+// Advance the next angle on either contour. Keep the last vertex on
+// the second ring in both triangles so flat material IDs always agree.
+function stitch(b,from,to,offset=0){
+  const m=from.length,n=to.length
+  let i=0,j=0
+  while(i<m||j<n){
+    const a=from[(i+offset)%m],c=to[j%n]
+    if((i+1)*n<=(j+1)*m)b.triangles.push(from[(++i+offset)%m],a,c)
+    else b.triangles.push(a,c,to[++j%n])
+  }
+}
+
+function hand(b,id,side,wrist){
   const anchor=b.anchor[id+'Hand'],hand=id+'Hand'
   const scale=[.975,.91,1.08,1.03][b.model]
   // Thumb edge faces forward, palm faces the ribs. The finger spread
@@ -26,56 +38,56 @@ function hand(b,id,side){
     .addScaledVector(inside,bend*scale).addScaledVector(edge,u*scale)
   const bone=b.bone(hand)
   const points=b.far?[
-    [-18,31,21,0,0,.75],[156,35,12,6,16,.81]
+    [156,35,12,6,16,.81]
   ]:b.close?[
-    [-21,32,23,0,0,.69],[0,30,20,0,0,.86],[21,36,21,1,0,.95],
-    [46,45,23,4,1,1],[67,47,19,1,1,.94],[84,44,15,-2,3,1.06],[91,39,11,0,6,.78]
-  ]:[[-17,30,22,0,0,.73],[43,46,23,2,1,1],[87,43,15,-1,4,.85]]
+    [7,29,20,0,0,.87],[24,36,21,1,0,.95],
+    [46,43,23,4,1,1],[64,46,19,2,1,.968],[78,44,15,-1,3,1.038],[92,40,10,1,6,.834]
+  ]:[[38,43,23,2,1,1],[87,43,15,-1,4,.85]]
   const palm=points.map(([l,w,h,u,d,tint])=>ring(b.count(10,6,4),(s,c)=>{
     const x=signed(s,.77)
-    const y=l-7*x*x*Math.min(1,l/80)
+    const y=l-(8-4*x)*x*x*Math.min(1,l/80)
     const bend=d+h*signed(c,.8)+x*x*4
-    return b.pin(at(u+x*w,y,bend),l<0?b.bone(id+'ForeArm',hand,.31):bone,M.palm,
+    return b.pin(at(u+x*w,y,bend),l<10?b.bone(id+'ForeArm',hand,.743):bone,M.palm,
       tint*(c<0?1.03:.93),x,y*.01,c)
   }))
-  b.loft(palm)
+  b.loft(palm,2)
+  // Share the exact cuff vertices, including the coat displacement.
+  // The sleeve starts on the thumb edge, the hand on the inside.
+  stitch(b,wrist,palm[0],Math.round(wrist.length*.75))
   if(b.far)return
 
   // Index to little finger. Independent proximal, middle and terminal
   // segments, fleshy pads and a narrow nail bed on the dorsal plane.
   const fingers=[
-    [31,89,8,11,9.7],[10,95,2,21,10.3],[-11,86,-5,26,9.7],[-31,68,-12,31,8.7]
+    [30,89,8,11,9.7],[10,95,2,21,10.3],[-10,86,-5,26,9.7],[-29,68,-12,31,8.7]
   ]
   const curl=1+.14*side+.15*(b.model%2)
   for(const [k,[origin,length,splay,bend,radius]] of fingers.entries()){
     const pivot=78-Math.abs(k-1.3)*2
     const digit=.683+.159*k
     const tiers=b.close?[
-      [0,1.05,.78],[.094,1,1.065],[.36,.846,.95],[.421,.95,1.015],[.49,.83,.79],
-      [.705,.711,.94],[.759,.787,1.01],[.813,.719,.89],[.941,.68,.886],[1,.398,.777]
+      [0,1.32,.861],[.156,1.038,.978],[.36,.846,.961],[.421,.95,1.022],[.49,.83,.877],
+      [.705,.711,.944],[.759,.787,1.02],[.813,.719,.909],[.941,.68,.937],[1,.398,.808]
     ]:[[0,1,.93],[.54,.878,.88],[1,.487,.78]]
-    const center=t=>[origin+splay*t*1.45,pivot+length*t*(1-.124*t*t),
+    const center=t=>[origin+splay*t*1.31,pivot+length*t*(1-.124*t*t),
       1.5*k+3+3*Math.sin(t*4)+bend*curl*t*t]
     const rows=tiers.map(([t,size,shade])=>ring(b.close?6:4,(s,c)=>{
       const [x,y,z]=center(t),r=radius*size
-      return b.pin(at(x+s*r,y-c*r*t*t*.9,z+c*r*.944),bone,M.palm,shade,digit,t+4,c)
+      const part=b.close&&t>.8&&c<-.72?M.nail:M.palm
+      return b.pin(at(x+s*r,y-c*r*t*t*.9,z+c*r*.944),bone,part,shade,digit,t+4,c)
     }))
     b.loft(rows,2)
-    if(b.close){
-      const nails=[[.795,.46],[.864,.58],[.953,.424]].map(([t,w])=>{
-        const [x,y,z]=center(t)
-        return [-1,1].map(s=>b.pin(at(x+s*w*radius,y+4,z-.722*radius),bone,M.nail,.89+.08*s,digit,t+4))
-      })
-      for(let i=0;i<2;i++)b.join(nails[i],nails[i+1],true)
-      for(const i of nails.flat())b.normals[i].copy(inside).negate().addScaledVector(forward,.57).normalize()
-    }
   }
+  // The same dorsal surface carries each nail. An inset in the shader
+  // follows the final two courses, without a separate hovering plate.
   const thumb=b.close?[
-    [19,20,2,20,.75],[33,34,5,18,.91],[44,50,9,16,1.04],[55,57,13,13,.93],
-    [60,62,17,12,1.02],[64,69,20,10,.88],[67,81,24,10,.97],[66,90,27,6,.79]
+    [19,20,2,20,.78],[34,34,5,17,.945],[43,48,9,15,1.04],[52,56,13,13,.915],
+    [57,62,17,12,1.014],[62,69,20,10,.87],[66,81,24,10,.962],[66,90,27,6,.804]
   ]:[[22,21,3,21,.83],[52,52,10,15,.94],[68,90,23,8,.86]]
-  b.loft(thumb.map(([x,y,z,r,tint])=>ring(b.close?7:4,(s,c)=>
-    b.pin(at(x+s*r*.68,y-s*r*.74,z+r*c),bone,M.palm,tint,s,y/90,c))),2)
+  b.loft(thumb.map(([x,y,z,r,tint])=>ring(b.close?7:4,(s,c)=>{
+    const part=b.close&&y>=69&&c>.72?M.nail:M.palm
+    return b.pin(at(x+s*r*.68,y-s*r*.74,z-r*c),bone,part,tint,.524,4+(y-19)/71,-c)
+  })),2)
 }
 
 function arm(b,id,side,edge){
@@ -122,7 +134,7 @@ function arm(b,id,side,edge){
   ]:[[-.12,47,.73],[-.039,73,.96],[.065,79,1.04],[.226,69,.99],[.39,56,.95],
     [.501,52,.93],[.629,58,.98],[.77,51,1],[.864,44,.83],[.97,41,.95,M.cuff]]
   const rows=pattern.slice(b.close?3:b.far?0:2).map(row=>sleeve(...row))
-  b.loft(rows,edge?2:3)
+  b.loft(rows,edge?0:1)
   if(edge){
     let first=rows[0]
     if(b.close){
@@ -149,17 +161,9 @@ function arm(b,id,side,edge){
       b.normals[j].copy(b.normals[i]).lerp(b.normals[first[Math.round(k*first.length/edge.length)%first.length]],.406).normalize()
       return j
     })
-    // Join the oval and the lower-resolution sleeve by advancing the
-    // next angle on either ring. Both sides own exactly the same edge.
-    const m=seam.length,n=first.length
-    let i=0,j=0
-    while(i<m||j<n){
-      const a=seam[i%m],c=first[j%n]
-      if((i+1)*n<=(j+1)*m)b.triangles.push(a,c,seam[++i%m])
-      else b.triangles.push(a,c,first[++j%n])
-    }
+    stitch(b,seam,first)
   }
-  hand(b,id,side)
+  hand(b,id,side,rows.at(-1))
 }
 
 export function bodyGeometry(sk,model,lod){

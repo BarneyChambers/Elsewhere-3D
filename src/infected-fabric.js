@@ -164,7 +164,16 @@ vec3 uniformDye(){
   bool gearCoat=outerwear.x>1.5;
   bool hand=cutPanel==${M.palm}||cutPanel==${M.nail};
   if((hand&&!wear_gloves)||(sleeve&&wear_short&&y>.395&&!gearCoat)){
-    if(cutPanel==${M.nail})skin=mix(skin,vec3(.462,.414,.317),.759);
+    #ifndef DISTANT
+      if(hand&&y>=4.){
+        float t=y-4.;
+        float cool=smoothstep(.183,.981,t)*(.137+.191*cloud);
+        skin=mix(skin,skin.bgr*vec3(.819,.789,.926),cool);
+        float arc=(t-.886)*10.6;
+        float bed=1.-smoothstep(.194,.232,cutInfo.y+1.+.213*arc*arc);
+        skin=mix(skin,vec3(.503,.437,.342)*(.87+.231*pore),.834*bed);
+      }
+    #endif
     float dirt=(.029+.118*weather)*smoothstep(.35,.781,pore);
     float cuff=sleeve?.41*welt(y-.396,.023):0.;
     return skin*(.716+.283*cloud+.241*pore-dirt-cuff)*shade;
