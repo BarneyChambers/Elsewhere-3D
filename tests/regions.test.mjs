@@ -24,6 +24,24 @@ const locations={
 const world=new World('Salt-1XQQGTC')
 const town=id=>site(world,...id.slice(1).split('/').map(Number))
 
+test('a porch lamp and numbered threshold belong to the solid pier beside the same Yorkbridge opening',()=>{
+  const world=new World('Halcyon'),p=[836887.005,588966.926],land=new Land(world)
+  const sector=land.generate(tile(p[0]),tile(p[1]),256)
+  const f=sector.doors.find(f=>f.name==='64 Yorkbridge Road')
+  assert(f&&f.porch)
+  const room=sector.rooms.find(r=>r.id===f.id)
+  const wall=room.walls.find(w=>w.holes.some(h=>h.door))
+  const along=(f.porch.p[0]-wall.a[0])*wall.u[0]+(f.porch.p[1]-wall.a[1])*wall.u[1]
+  assert(f.porch.y-f.y>1.95&&f.porch.y-f.y<2.32)
+  for(const hole of wall.holes)assert(Math.abs(hole.x-along)>hole.w/2+.148)
+  assert(!sector.lights.some(l=>l.p===f.porch.p))
+  assert.equal(f.tags['addr:housenumber'],'64')
+  assert(Math.abs(dist(f.a,f.b)-1.42)<1e-6)
+  const layout=land.generate(tile(p[0]),tile(p[1]),256,'coarse')
+  assert.deepEqual(f.porch,layout.doors.find(o=>o.id===f.id).porch)
+  assert.deepEqual(layout.detailLayout,[sector.near.data.length/STRIDE,sector.near.indices.length])
+})
+
 test('each city keeps its own architectural family at every address and streaming distance',()=>{
   assert.deepEqual(Object.keys(locations).sort(),Object.keys(districts).sort())
   for(const [family,id] of Object.entries(locations)){

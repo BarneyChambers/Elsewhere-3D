@@ -1,7 +1,7 @@
 import {layFloor} from './room-style.js'
 import {canalFront} from './lowlands.js'
 import {collegeUse,collegeEntrance} from './university.js'
-import {joinery,houseWindow,houseWall} from './house-trim.js'
+import {joinery,houseWindow,houseWall,threshold} from './house-trim.js'
 import {attic} from './attics.js'
 import {identity} from './local-stock.js'
 import {tenant,tradeDesign} from './companies.js'
@@ -319,11 +319,11 @@ export function building(tile,f){
   if(t.tourism==='museum'||t.building==='museum')room.hall='gallery'
   else if(church)room.hall=['church','chapel','cathedral'].includes(t.building)?'nave':'hall'
   tile.rooms.push(room)
-  let lintel,ceiling=2.92
+  let lintel,door,ceiling=2.92
   if(accessible){
     const a=add(e.p,e.u,-dw/2),b=add(e.p,e.u,dw/2)
     const parking=home&&tile.garages?.get(f.id)
-    const door={id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t}
+    door={id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t}
     if(home)door.tier=tier
     tile.doors.push(door)
     tile.solid(a,b,y,2.37,f.id)
@@ -395,7 +395,7 @@ export function building(tile,f){
           n.panel(q((l+h)*.5,.039),u,y-.06,w,Math.min(.44,fade*.21),scale(c,.57),T.grime)
         }
       }
-      let notice=false
+      let notice=false,paper=false
       if(front){
         let left=0,right=len
         if(bay){
@@ -417,11 +417,12 @@ export function building(tile,f){
           storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||storeColor,shop,regional)
         }else{
           if(!home&&!church&&!style.noble&&!style.medina)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
-          if(t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)
+          if(!home&&t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)
         }
         if(r()<.55&&mid>dw*.5+.85){
           if(store)notice=true
-          else if(!home||decor.stock)n.panel(q(mid-dw*.5-.61,.093),u,y+.844,.395,.55,0xffffff,T.paper)
+          else if(!home)n.panel(q(mid-dw*.5-.61,.093),u,y+.844,.395,.55,0xffffff,T.paper)
+          else paper=decor.stock
         }
       }else face(0,len)
       if(len<1.5){
@@ -475,7 +476,7 @@ export function building(tile,f){
           if(level===0){
             const casing=retail&&!local?(shop?.ink||storeColor):frame
             for(const s of [-1,1]){
-              n.box(q(x+s*(w*.5+.031),.046),base-.013,.092,h+.065,.132,casing,T.wood,u)
+              n.box(q(x+s*(w*.5+.031),.046),base-.013,.092,h+.065,.132,casing,T.woodwork,u)
               if(retail)n.box(q(x+s*(w*.5+.031),.045),y,.127,base-y,.133,casing,T.wood,u)
             }
             if(retail){
@@ -530,6 +531,7 @@ export function building(tile,f){
           },dy)
         }
         interior.holes.sort((a,b)=>a.x-b.x)
+        if(front&&home&&!store)threshold(tile,f,door,room,interior,q,u,flip,y,mid,paper,style)
         // A two-sided print over glazing reads backwards from the inside
         // and hangs in the air once shattered. Use the widest solid pier.
         const display=localFace&&(style.medina?medinaDisplay:chineseDisplay)(tile,regional,facade,interior.holes)

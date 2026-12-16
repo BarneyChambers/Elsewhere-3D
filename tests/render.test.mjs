@@ -1,11 +1,41 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {doorLeaf} from '../src/door-leaf.js'
+import {doorHandle,doorHeight,doorSwing} from '../src/interaction.js'
+import {STRIDE,T} from '../src/mesh.js'
 import {patchBounds} from '../src/meadow.js'
 import {Matrix4,PerspectiveCamera,OrthographicCamera,Vector3,LinearFilter,LessEqualCompare} from 'three'
 import {View,doorInView,ground,placeSun,followRoom,shadowTarget} from '../src/renderer.js'
 import {groundInk,resolveSurface} from '../src/ground.js'
 import {photoOrbit} from '../src/orbit.js'
 import {world,flat} from './fixture.mjs'
+
+test('both faces of a swinging entrance present a real lever at the hand target',()=>{
+  for(const store of [false,true]){
+    const f={w:store?1.83:1.42,a:[0,0],out:[0,1],u:[1,0],y:0}
+    const {data,indices}=doorLeaf(store,0x466260)
+    assert(data.every(Number.isFinite)&&indices.length<420*3)
+    assert(indices.every(i=>i<data.length/STRIDE))
+    let grip=0
+    for(let k=0;k<data.length;k+=STRIDE){
+      assert(data[k]>=-.001&&data[k]<=f.w+.001)
+      assert(data[k+1]>=-.001&&data[k+1]<=doorHeight+.001)
+      assert(Math.abs(data[k+2])<.16)
+      if(data[k+8]===T.brass&&Math.abs(data[k+2])>.1)grip++
+    }
+    assert(grip>12)
+    for(const side of [-1,1])for(const opening of [0,.23,.77,1]){
+      const {p,y}=doorHandle(f,opening,side),angle=doorSwing*opening
+      const axes=[1,1,1].map(()=>[Infinity,-Infinity])
+      for(let i=0;i<data.length;i+=STRIDE)if(data[i+2]*side>.095&&data[i+8]===T.brass){
+        const x=data[i],z=data[i+2]
+        const a=[x*Math.cos(angle)+z*Math.sin(angle),data[i+1],z*Math.cos(angle)-x*Math.sin(angle)]
+        for(let j=0;j<3;j++){axes[j][0]=Math.min(axes[j][0],a[j]);axes[j][1]=Math.max(axes[j][1],a[j])}
+      }
+      ;[p[0],y,p[1]].forEach((value,i)=>assert(value>=axes[i][0]-.001&&value<=axes[i][1]+.001))
+    }
+  }
+})
 
 test('the photo orbit keeps the subject in view against a wall, rock or slope',()=>{
   for(const s of [

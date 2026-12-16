@@ -36,22 +36,52 @@ export const cityFinish=`
    ao=.68+.376*st.y;
    shine=.281;spec=.333;
  }
+ if(m==113){
+   // Fine straight grain beneath satin paint. The opening, not the noise
+   // on its moulding, should be the strongest line across a facade.
+   vec2 q=st*vec2(1.07,.297);
+   float grain=tex(6,q).g;
+   float chips=tex(2,st*1.195).g;
+   float wear=smoothstep(.536,.767,.56*grain+.624*chips);
+   albedo=vc*(.789+.347*grain+.151*chips);
+   albedo=mix(albedo,vec3(.524,.453,.362),wear*.469);
+   spec=.066+wet*.085;
+   shine=.017;
+ }
  if(m==80||m==81){
    bool stone=m==81;
-   vec2 courses=st*(stone?vec2(2.5,5.6):vec2(.855,.795));
-   if(stone)courses.x+=.5*mod(floor(courses.y),2.);
-   vec2 uv=fract(courses),f=clamp(fwidth(courses),.0001,.25);
-   vec2 gap=min(uv,1.-uv);
+   // Oxide courses use a shorter fired module than dressed limestone.
+   // Differentiate the joints before offsetting every other course.
+   bool fired=stone&&vc.r>vc.g*1.43;
+   vec2 courses=st*(fired?vec2(8.7,21.):stone?vec2(3.41,7.86):vec2(.855,.795));
+   vec2 f=clamp(fwidth(courses),.0001,.5);
+   float rolloff=1.-smoothstep(.044,.318,max(f.x,f.y));
+   float grit=tex(2,st*1.53).g;
+   float rainwash=tex(13,st*vec2(.93,.33)).g;
+   if(stone){
+     courses+=vec2(.034,.069)*(grit-.41);
+     courses.x+=.5*mod(floor(courses.y),2.);
+   }
+   vec2 uv=fract(courses),gap=min(uv,1.-uv);
    float seed=hash2(floor(courses)+vec2(.31,.45));
-   float grime=tex(2,st*.71).r*.65+tex(13,st*.27).g*.35;
-   vec2 s=vec2(stone?.013:.0045,stone?.029:.0045);
-   float joint=min(smoothstep(s,s+f,gap).x,smoothstep(s,s+f,gap).y);
-   float rolloff=1.-smoothstep(.036,.29,max(f.x,f.y));
-   float bevel=(1.-smoothstep(s.y,s.y+.046,1.-uv.y))*.106;
-   float stain=1.-.18*(1.-smoothstep(.0,.19,gap.x))*(1.-uv.y);
-   albedo*=(.645+.571*grime+seed*.105+bevel*rolloff)*mix(1.,stain,stone?.23:1.);
-   ao*=mix(1.,.59+.41*joint,rolloff);
-   spec=.075;
+   vec2 s=fired?vec2(.019,.043):stone?vec2(.009,.019):vec2(.0045);
+   vec2 mortar=smoothstep(s-.42*f,s+.58*f,gap);
+   float joint=min(mortar.x,mortar.y);
+   float bevel=(1.-smoothstep(s.y,s.y+.048,1.-uv.y))*.114;
+   float stain=(1.-smoothstep(.0,.19,gap.x))*(1.-uv.y);
+   vec3 paint=vc;
+   if(fired){
+     paint=mix(vc,vec3(.465,.327,.242),.213);
+     paint+=vec3(.116,.067,.029)*(seed-.5)*rolloff;
+     paint=mix(paint,vec3(.446,.377,.306),.539*(1.-joint)*rolloff);
+   }
+   float grime=.581*grit+.419*rainwash;
+   albedo=paint*(.659+.607*grime+.135*(seed-.379)*rolloff);
+   albedo*=1.+(bevel-(stone?.041:.162)*stain)*rolloff;
+   ao*=1.-(fired?.225:.357)*(1.-joint)*rolloff;
+   float damp=wet*smoothstep(.22,.636,grime+.083*seed);
+   albedo*=1.-.102*damp;
+   spec=.035+.075*damp;
  }
  if(m==82){
    // A second skin of glass around the clear opening. Tinted by the

@@ -1,0 +1,69 @@
+import {Batch,T} from './mesh.js'
+import {scale} from './geo.js'
+import {doorHandle,doorHeight} from './interaction.js'
+
+const u=[1,0],brass=0xbc9154,iron=0x292e2d
+
+// Hinge-local coordinates. Both the handle and the character hand follow
+// the interaction model all the way through the arc of the door.
+export function doorLeaf(store,wood){
+  const m=new Batch(),w=store?1.83:1.42,c=w/2
+  const leaf={a:[0,0],out:[0,1],u,y:0,w}
+  const dark=scale(wood,.47),lip=scale(wood,1.29)
+  m.box([c,0],0,w,doorHeight,.071,dark,T.solid,u,true)
+  for(const s of [-1,1]){
+    const panel=(x,a,b,h,z,tone,t=T.solid)=>m.panel([x,z*s],u,a,b,h,tone,t,b*.62,h*.45)
+    const strip=(x,a,b,h,z,depth,tone,t)=>m.box([x,z*s],a,b,h,depth,tone,t,u,true)
+    const edge=(x,y,d,h,depth,tone)=>{
+      const loop=(a,z)=>[[x-d+a,y+a,s*z],[x+d-a,y+a,s*z],[x+d-a,y+h-a,s*z],[x-d+a,y+h-a,s*z]]
+      const rim=loop(0,.05),inner=loop(.032,depth)
+      for(let k=0;k<4;k++){
+        const j=(k+1)%4
+        m.quad(rim[k],rim[j],inner[j],inner[k],k===2?dark:k===0?lip:tone,T.solid)
+      }
+    }
+    panel(c,0,w,doorHeight,.038,wood,T.woodwork)
+    for(const side of [-1,1]){
+      const x=c+side*(w-.154)*.25,d=(w-.387)*.25
+      // Moulded timber fields below the rail and a shaded, reeded light
+      // above it. The panes keep their reflection when the door swings.
+      for(const [a,h] of store?[[.232,.522]]:[[.181,.359],[.606,.456]]){
+        panel(x,a-.016,2*d+.032,h+.032,.043,dark)
+        edge(x,a,d,h,.071,wood)
+        panel(x,a+.032,2*d-.064,h-.064,.071,scale(wood,.904),T.woodwork)
+      }
+      const a=store?.851:1.337,h=doorHeight-a-.143
+      panel(x,a-.013,2*d+.026,h+.026,.041,dark)
+      edge(x,a,d,h,.042,lip)
+      panel(x,a+.032,2*d-.064,h-.064,.045,store?0x435357:0x38484a,T.frosted)
+      for(const k of (store?[1/3,2/3]:[.5])){
+        panel(x,a+k*h-.019,2*d-.027,.039,.054,dark)
+        panel(x,a+k*h-.011,2*d-.027,.026,.056,wood)
+      }
+      panel(x,a+.019,.041,h-.038,.057,dark)
+      panel(x,a+.019,.028,h-.038,.059,lip)
+      panel(x,a-.009,2*d+.024,.016,.052,lip)
+    }
+    const z=.047
+    if(store){
+      strip(c,.03,w-.044,.147,z,.023,0x897c63,T.metal)
+      panel(c,.148,w-.048,.015,.062,brass,T.brass)
+    }else{
+      // A rain lip over a dark letter slot. The escutcheon remains visible
+      // from both sides, with enough space for the hinge-side stiles.
+      panel(c,1.132,.423,.129,z,iron)
+      strip(c,1.144,.402,.106,.055,.026,brass,T.brass)
+      panel(c,1.155,.363,.049,.071,0x41372d)
+      strip(c,1.193,.391,.02,.075,.034,0xc49b5d,T.brass)
+    }
+    const {p:[x,v],y}=doorHandle(leaf,0,s)
+    const pivot=x+.066
+    panel(pivot,y-.161,.081,.218,.066,iron,T.metal)
+    panel(pivot,y-.149,.066,.192,.068,brass,T.brass)
+    panel(pivot,y-.116,.012,.033,.07,iron)
+    m.beam([pivot,y,s*.067],[pivot,y,v],.031,0x93784b,T.brass,6,.023,false)
+    m.beam([pivot+.016,y,v],[x-.085,y,v],.023,0xe0b570,T.brass,6,.018,true)
+    for(const a of [.15,1.051,2.03])panel(.017,a,.029,.119,.052,0x51473b,T.metal)
+  }
+  return m.bake()
+}

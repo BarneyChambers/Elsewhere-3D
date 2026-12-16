@@ -29,7 +29,8 @@ import {AircraftView,aircraftCamera} from './aircraft-view.js'
 import {roofCamera,vehicleFit} from './vehicle-surface.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
-import {doorHeight,doorSwing,openAmount} from './interaction.js'
+import {doorLeaf} from './door-leaf.js'
+import {doorSwing,openAmount} from './interaction.js'
 import {shutter,shutterWidth} from './garages.js'
 import {shutterHeight} from './garage-space.js'
 import {photoOrbit} from './orbit.js'
@@ -170,14 +171,7 @@ export function doorInView(door,p,camera){
   return Math.min(segDist2(a,p,camera),segDist2(b,p,camera),segDist2(camera,a,b),segDist2(p,a,b))<.31**2
 }
 function makeDoor(store,wood){
-  const m=new Batch(),w=store?1.83:1.42,center=[w/2,0]
-  m.box(center,0,w,doorHeight,.079,wood,T.solid,[1,0],true)
-  for(let s of [-1,1]){
-    m.panel([w/2,s*.044],[1,0],0,w,doorHeight,wood,T.door)
-    m.box([w-.145,s*.064],1.028,.062,.19,.042,0x403c37,T.metal,[1,0],true)
-    m.box([w-.199,s*.115],1.141,.16,.037,.078,0xb8a779,T.metal,[1,0],true)
-  }
-  return geometry(m.bake())
+  return geometry(doorLeaf(store,wood))
 }
 function objectGeometry(obj){
   const m=new Batch(),p=[0,0],u=[1,0]
@@ -320,7 +314,8 @@ export class View {
     this.eyeView=new EyeView()
     this.eyeBlend=0
     this.impact=new Impact(this)
-    this.doorGeo=[makeDoor(false,0x7e6853),makeDoor(false,0x435751),makeDoor(true,0x576061)]
+    this.doorGeo=[makeDoor(false,0x386162),makeDoor(false,0x62523f),makeDoor(true,0x384c55),
+      makeDoor(false,0x73473d),makeDoor(false,0x4a5541)]
     this.shutters=[]
     this.interiors=new Map()
     this.flightFloors=new WeakMap()
@@ -511,7 +506,7 @@ export class View {
     // Terrain never draws into its own reflected texture.
     floor.renderOrder=-2
     const doors=d.doors.map(f=>{
-      const model=f.roller?(this.shutters[f.finish]??=geometry(shutter(f.finish))):this.doorGeo[f.store?2:hash(f.id)%2]
+      const model=f.roller?(this.shutters[f.finish]??=geometry(shutter(f.finish))):this.doorGeo[f.store?2:[0,1,3,4][hash(f.id)%4]]
       const door=visibleMesh(model,this.mat)
       door.position.set(f.a[0]-d.origin[0],f.y,f.a[1]-d.origin[1])
       const yaw=-Math.atan2(f.u[1],f.u[0])
@@ -782,6 +777,7 @@ export class View {
         const {mesh,f}=door,distance=dist2(p,f.p)
         mesh.visible=distance<(f.roller?102:q===0?34:59)**2
         if(!mesh.visible)continue
+        if(f.porch&&distance<100&&u.day.value<.98&&!g.room)lights.push(f.porch)
         const open=openAmount(g,f)
         if(door.open!==open){
           door.open=open
@@ -878,7 +874,7 @@ export class View {
       const tint=u.paintLight.value[i],colour=l?.ink
       if(colour)tint.set((colour>>16)/160,((colour>>8)&255)/160,(colour&255)/160,2.35-u.day.value*1.98)
       else tint.set(1.4,.79,.32,0)
-      if(l)v.set(l.p[0]-origin[0],l.y,l.p[1]-origin[1],l.kind==='room'?.21:l.kind==='strip'?.315:l.kind==='fire'?(.91-.653*u.day.value)*(.96+.105*Math.sin(g.time*16)):l.kind==='beacon'?.65:l.kind==='neon'?.542-u.day.value*.49:1.22-u.day.value)
+      if(l)v.set(l.p[0]-origin[0],l.y,l.p[1]-origin[1],l.kind==='porch'?.437*(1-u.day.value):l.kind==='room'?.21:l.kind==='strip'?.315:l.kind==='fire'?(.91-.653*u.day.value)*(.96+.105*Math.sin(g.time*16)):l.kind==='beacon'?.65:l.kind==='neon'?.542-u.day.value*.49:1.22-u.day.value)
       else v.w=0
     }
     return room
