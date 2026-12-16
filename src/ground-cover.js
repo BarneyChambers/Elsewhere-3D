@@ -110,11 +110,45 @@ function blur(src,dst){
   }
 }
 
+// A wide, well-used approach has worn turf beside the paving. Use the
+// surveyed customer path, never the positions of vehicles or occupants.
+// Only the soft cover field changes. Paving, roads and water still win.
+function footfall(out,tile,{p:[a,b]}){
+  const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
+  if(len<7||len>32)return out
+  const ux=dx/len,uz=dz/len,span=Math.min(10,len*.58),pitch=SIZE/GRID
+  const x0=tile.origin[0]-HALF-a[0],z0=tile.origin[1]-HALF-a[1]
+  const left=Math.max(0,Math.ceil((Math.min(0,dx)-span-x0)/pitch))
+  const top=Math.max(0,Math.ceil((Math.min(0,dz)-span-z0)/pitch))
+  const right=Math.min(GRID,(Math.max(0,dx)+span-x0)/pitch)
+  const end=Math.min(GRID,(Math.max(0,dz)+span-z0)/pitch)
+  for(let j=top;j<=end;j++)for(let i=left;i<=right;i++){
+    const k=j*(GRID+1)+i
+    // Leave sand, existing earth, woods and wetlands alone.
+    if(out&&(out[k]<=soil||out[k]>160))continue
+    const x=x0+i*pitch,z=z0+j*pitch
+    const along=x*ux+z*uz,across=Math.abs(z*ux-x*uz)
+    const edge=Math.min(along-2,len-along,span-across)
+    if(edge<=0)continue
+    out??=new Uint8Array(coverSize).fill(grass)
+    const worn=soil+Math.round(5+5*noise(tile.seed+412,x*.37,z*.37))
+    out[k]=Math.min(out[k],Math.round(mix(160,worn,ease(Math.min(1,edge/3.35)))))
+  }
+  return out
+}
+
 export function groundCover(tile){
   const [x,z]=tile.origin,nodes=[],areas=[]
   for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)nodes.push(sample(tile,x+i*SIZE,z+j*SIZE))
   let varies=nodes.some(v=>v!==nodes[4]),extra=nodes.some(v=>v>=rock)
-  for(const f of tile.fs)if(f.kind==='area'){
+  let paths
+  for(const f of tile.fs){
+    if(f.kind!=='area'){
+      const t=f.tags
+      if(t.access==='customers'&&t.highway==='footway'&&!t.bridge&&!t.tunnel&&
+         f.kind==='line'&&f.p.length===2&&f.id.endsWith('/access'))(paths??=[]).push(f)
+      continue
+    }
     const value=softGround(f.tags)
     if(value===undefined)continue
     const coast=f.delta?.kind
@@ -123,7 +157,12 @@ export function groundCover(tile){
     if(value!==nodes[4])varies=true
     if(value>=rock)extra=true
   }
-  if(!varies)return null
+  if(!varies){
+    if(!paths||nodes[4]!==grass)return null
+    let out=null
+    for(const path of paths)out=footfall(out,tile,path)
+    return out
+  }
   const channels=extra?3:1,a=new Uint8Array(cells*channels),b=new Uint8Array(a.length)
   const x0=x-HALF-margin*step,z0=z-HALF-margin*step
   for(let k=0;k<channels;k++){
@@ -162,6 +201,7 @@ export function groundCover(tile){
       for(let i=j;i<=j+GRID;i+=d)out[i]=(out[i-half]+out[i+half]+1)>>1
     }
   }
+  if(paths)for(const path of paths)footfall(out,tile,path)
   // Independent rounding must never add more than 100% rock and snow.
   if(extra)for(let i=0;i<coverSize;i++){
     out[i+coverSize*2]=Math.min(255-out[i+coverSize],out[i+coverSize*2])

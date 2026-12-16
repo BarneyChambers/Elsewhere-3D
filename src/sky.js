@@ -160,7 +160,7 @@ vec3 cumulus(vec3 col,vec3 r){
  float skyHeight=smoothstep(.005,.112,r.y);
  float overhead=smoothstep(.0,349.,height);
  float pin=1.-smoothstep(.0,195.,abs(height));
- float opacity=mix(smoothstep(-.069,.065,d),1.,front*.96)*skyHeight*overhead;
+ float opacity=mix(smoothstep(-.09,.118,d),1.,front*.96)*skyHeight*overhead;
  opacity=max(opacity,pin*smoothstep(-.077,.081,d));
  if(opacity<.001)return col;
  float thick=smoothstep(.011,.281,d);
@@ -169,22 +169,22 @@ vec3 cumulus(vec3 col,vec3 r){
  vec2 stepSun=(sun.xz-r.xz*sun.y);
  vec4 exposed=texture(weatherField,(p+stepSun*219.)/8192.+cloudUV.xy);
  float contour=clamp((v.r-exposed.r-.049)*1.54,-.391,.485);
- float deckLight=sat(.837+contour+.211*(v.g-.53)-.765*thick);
- float edgeLight=burn*sat(.42+contour*.82+.54*toward);
- // Distinct coral half-tones and short ochre rims at low solar angles.
+ float deckLight=sat(.722+contour*.82+.16*(v.g-.53)-.481*thick);
+ float edgeLight=burn*sat(.08+contour*.63+.85*toward*toward);
+ // Silver lining follows the light source. Keep a soft bank elsewhere.
  vec3 gold=mix(cloudEdge,vec3(1.,.813,.36),twilight*.66);
- vec3 coral=mix(cloudBase,vec3(.89,.279,.133),twilight*.927*(1.-storm));
+ vec3 coral=mix(cloudBase,vec3(.87,.405,.254),twilight*.72*(1.-storm));
  vec3 pigment=mix(cloudBase,coral,smoothstep(.0,.423,deckLight));
  pigment=mix(pigment,cloudEdge,smoothstep(.322,1.,deckLight));
  pigment=mix(pigment,gold,edgeLight*(1.-storm*.62));
- pigment+=tintSun*pow(toward,9.)*burn*directSun*.441;
+ pigment+=tintSun*pow(toward,9.)*burn*directSun*.331;
  pigment+=vec3(.11,.191,.296)*moonlight*(deckLight+.091);
  vec3 bank=mix(cloudBase,cloudEdge,sat(.72-scud*.69+contour*.42-thick*.19));
  pigment=mix(pigment,bank,front*.738);
  pigment*=1.-front*smoothstep(.327,.647,scud)*.32;
  float stroke=(v.a-.5)*.081+(v.b-.5)*.093;
  pigment*=1.+stroke;
- vec3 obscured=mix(col,pigment,opacity*(.943+.056*front));
+ vec3 obscured=mix(col,pigment,opacity*(.829+.168*front));
  float haze=smoothstep(.031,.196,r.y);
  return mix(mix(airColor(r),obscured,.61),obscured,max(pin,haze));
 }

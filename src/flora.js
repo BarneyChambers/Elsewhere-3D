@@ -18,15 +18,19 @@ function clearance(tile,p,max){
   }
   return Math.sqrt(d)
 }
-function leafFan(mesh,a,b,w,c,twist=0,tex=T.leaf) {
+function leafFan(mesh,a,b,w,c,twist=0,floor=-Infinity,top=Infinity) {
   const v=norm(minus(b,a))
   const h=norm(cross3(v,Math.abs(v[1])>.98?[1,0,0]:[0,1,0]))
   const e=cross3(h,v)
   const u=plus(h.map(x=>x*Math.cos(twist)*w*.5),e,Math.sin(twist)*w*.5)
+  // A tilted spray may reach far beyond its twig. Keep both corners
+  // inside the crown without moving the junction on the branch.
+  const limit=Math.max(0,Math.min(a[1]-floor,b[1]-floor,top-a[1],top-b[1]))
+  u[1]=clamp(u[1],-limit,limit)
   // Shade the spray as a rounded mass facing out from the branch.
   // A shared world-space normal lights every tree from the same side.
-  const n=norm([v[0]*.71,.72+.21*v[1],v[2]*.71])
-  mesh.quad(plus(a,u,-1),plus(a,u),plus(b,u),plus(b,u,-1),c,tex,1,1,n)
+  const n=norm([v[0],.565+.295*v[1],v[2]])
+  mesh.quad(plus(a,u,-1),plus(a,u),plus(b,u),plus(b,u,-1),c,T.leaf,1,1,n)
 }
 // These sites grow their own plants on the surveyed ledges and banks.
 // Exclude the identical footprint for both real trunks and aerial crowns.
@@ -95,37 +99,52 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
   for(let i=0;i<4;i++){
     n.beam(trunk(.09),at(add(p,dir(i*1.57+r()),rad*2.9),y-.011),rad*.57,bark,T.bark,4,.044)
   }
+  // The broad crown fills in at the shoulder. Conifers keep a low tier
+  // and narrow towards the leader. Keep the random stream common with
+  // standing timber so forage and nearby props keep the same identities.
+  const floor=y+.088*h,top=y+1.096*h
   const count=ever?16:(decor?8:12)
   for(let i=0;i<count;i++){
     const phase=(i+.25)/count
     const d=dir(i*2.399+r(-.35,.35)),v=normal(d)
-    const t=(ever?.18:.24)+(ever?.78:.65)*phase
-    const spread=Math.min(gap*.365,h*(mode==='cypress'?.026+.068*Math.sin(.683+phase*2.44):ever?.23*(1-phase)+.04:r(.16,.34)*(1-.57*phase)))
+    const t=(ever?.217:.265)+(ever?.742:.59)*phase
+    const width=mode==='cypress'?.026+.068*Math.sin(.683+phase*2.44):
+      ever?.231*(1-phase)+.035:r(.196,.279)*(.71+.33*Math.sin(.45+phase*3.53))
+    const spread=Math.min(gap*.375,h*width)
     const a=trunk(t)
-    const b=plus(a,[spread*d[0],ever?h*.008:h*r(.08,.22),spread*d[1]])
+    const lift=ever?.014:r(.115,.231)*(1-.62*phase)
+    const b=plus(a,[spread*d[0],h*lift,spread*d[1]])
     const mid=plus(a,minus(b,a),.56)
-    mid[1]-=spread*.11
+    mid[1]-=spread*(ever?.044:.132)
     m.beam(a,mid,rad*(1-t)*.64,bark,T.bark,4,rad*.22)
-    n.beam(mid,b,rad*.25,bark,T.bark,4,.015)
+    n.beam(mid,b,rad*.25,bark,T.bark,3,.015)
     for(let j=-1;j<=1;j++){
-      const c=plus(b,[v[0]*spread*j*.49,r(.019,.15)*h,v[1]*spread*j*.49])
-      const end=plus(c,[d[0]*spread*.35,ever?-spread*.42:spread*r(.04,.46),d[1]*spread*.35])
+      const arm=spread*j*(ever?.41:.54)
+      const tip=ever?r(.0,.092):r(.052,.146)*(1-.57*phase)
+      const c=plus(b,[v[0]*arm,tip*h,v[1]*arm])
+      c[1]=Math.min(c[1],y+h*1.026)
+      const end=plus(c,[d[0]*spread*.39,ever?-spread*.332:spread*r(.141,.561),d[1]*spread*.39])
+      end[1]=Math.min(end[1],y+h*1.066)
       if(bare||j!==0)n.beam(mid,c,Math.max(.012,rad*.17),bark,T.bark,3,.009)
       if(bare){
         for(let k=-1;k<=1;k+=2)n.beam(c,plus(end,[v[0]*.47*k,.52,v[1]*.47*k]),.013,bark,T.bark,3,.003)
       }else{
-        const start=plus(mid,minus(c,mid),ever?-.3:.06)
-        leafFan(m,start,end,(ever?1.45:1.36)*spread,scale(tint,r(.75,1.13)*(.771+.28*phase)),r(-1.6,1.6))
-        if(!decor&&j&&gap>1.16)narrowLeaves(n,c,end,spread,r,tint)
+        const start=plus(mid,minus(c,mid),ever?-.51:-.38)
+        const colour=scale(tint,r(.802,1.105)*(.715+.34*phase))
+        leafFan(m,start,end,(ever?1.23:1.42)*spread,colour,j*1.02+r(-.5,.5),floor,top)
+        if(!decor&&j&&gap>1.16)narrowLeaves(n,c,end,spread,r,tint,floor,top)
       }
     }
   }
-  if(!bare)leafFan(m,trunk(.77),trunk(1.1),Math.min(h*(mode==='cypress'?.107:.23),gap*1.19),tint,r(-1,1))
+  if(!bare)leafFan(m,trunk(.689),trunk(1.074),Math.min(h*(mode==='cypress'?.102:ever?.175:.307),gap*1.19),tint,r(-1,1),floor,top)
   return finish()
 }
-function narrowLeaves(n,c,end,w,r,tint){
+function narrowLeaves(n,c,end,w,r,tint,floor,top){
   const d=plus(end,[r(-.55,.55),r(-.22,.51),r(-.55,.55)])
-  leafFan(n,plus(c,minus(c,d),.8),d,w*.84,scale(tint,r(.86,1.2)),r(-2,2))
+  d[1]=clamp(d[1],floor,top)
+  const start=plus(c,minus(c,d),.8)
+  start[1]=clamp(start[1],floor,top)
+  leafFan(n,start,d,w*.856,scale(tint,r(.86,1.2)),r(-2,2),floor,top)
 }
 export function weeds(tile,p,r,h=.48,w=.87,count=2){
   const y=tile.h(p)

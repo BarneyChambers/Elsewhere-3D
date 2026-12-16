@@ -287,3 +287,18 @@ test('a deep snowpack stops drawing short grass on either side of a streaming se
     assert(patchBounds(x,0,quality,g.packSnow))
   }
 })
+
+test('clear midday separates a pale horizon from blue overhead light and a warmer sun',()=>{
+  const g=world({mode:'explore'}),u=makeUniforms()
+  setWeather(g,{minute:720,sky:'Clear'})
+  applyWeather(u,g,[0,0],{})
+  const {horizon:{value:rim},zenith:{value:blue},tintSun:{value:sun},cloudBase:{value:base}}=u
+  assert.ok(Math.max(...rim)-Math.min(...rim)<.135)
+  assert.ok(blue.z>blue.y&&blue.y>blue.x&&blue.z<rim.z)
+  assert.ok(sun.x>sun.z&&base.x<rim.x&&base.z>base.x)
+  const clear=u.fog.value
+  setWeather(g,{minute:720,sky:'Storm'})
+  applyWeather(u,g,[0,0],{})
+  assert.ok(u.fog.value>clear*2)
+  u.weatherField.value.dispose()
+})

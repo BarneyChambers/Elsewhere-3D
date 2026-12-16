@@ -155,3 +155,26 @@ test('a mapped palm keeps its identity across generated sector detail changes at
   bendTrees(mesh(next),g.time)
   assert(s.tree.fall.complete)
 })
+
+test('standing crowns fit the distant tree and keep low sprays above the ground',()=>{
+  for(const mode of ['pine','green','cypress']){
+    for(let seed=0;seed<32;seed++){
+      const d={seed,box:centerBox([0,0],64),fs:[],blocks:[],shadows:[],solids:[],
+        env:{biome:'grassland',temperature:.4},base:new Batch(),near:new Batch(),
+        h:()=>0,solid(){this.solids.push({})},loot(){}}
+      const h=6+seed%9
+      assert.ok(tree(d,[0,0],'elm',h,mode))
+      const {data,indices}=d.base.bake()
+      assert.ok(indices.length/3<=(mode==='green'?211:267))
+      assert.ok(d.near.indices.length/3<=(mode==='green'?326:422))
+      let peak=0
+      for(let i=0;i<data.length;i+=STRIDE)if(data[i+8]===T.leaf){
+        peak=Math.max(peak,data[i+1])
+        // Distant billboards are centred at half height with 12.5%
+        // padding at each end. Reserve the lower trunk for bare bark.
+        assert.ok(data[i+1]>.06*h,mode+' base '+data[i+1]/h)
+      }
+      assert.ok(peak>=.95*h&&peak<=1.125*h,mode+' height '+peak/h)
+    }
+  }
+})

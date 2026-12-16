@@ -106,3 +106,28 @@ test('wet trails can straddle a transition, tarmac and runways retain hard edges
     assert.ok(Number.isFinite(s.drag)&&s.grip>0&&s.grip<1.1)
   }
 })
+
+test('customer footfall wears the turf on both sides of the same entrance, even across a sector seam',()=>{
+  const lawn=()=>'grass',yard=area('plot',[64,0],140,140,{landuse:'residential'})
+  const gate=line('plot/lot2/access',[[64,-10],[64,8]],{highway:'footway',access:'customers',surface:'paving_stones'})
+  assert.equal(sector([-SIZE,0],lawn,[gate]).cover,null)
+  const step=line('plot/lot3/access',[[0,0],[0,3]],gate.tags)
+  assert.equal(sector([0,0],lawn,[step]).cover,null)
+  const l=sector([0,0],lawn,[yard,gate]),r=sector([SIZE,0],lawn,[gate,yard])
+  assert.ok(l.cover&&r.cover)
+  assert.ok(sample(l,60,0)<88&&sample(l,60,0)>=64)
+  assert.ok(sample(r,68,0)<88&&sample(r,68,0)>=64)
+  assert.equal(sample(l,50,0),128)
+  assert.equal(sample(l,64,16),128)
+  assert.equal(sample(l,64,-14),128)
+  for(let j=0;j<=GRID;j++)assert.equal(l.cover[j*(GRID+1)+GRID],r.cover[j*(GRID+1)])
+  const road=line('road',[[0,-10],[100,-10]],{highway:'tertiary',width:7})
+  l.roads=[road];l.features=[yard,gate]
+  const space={get:()=>l,height:()=>0}
+  assert.equal(roadContact(space,[61,-10],false,true).name,'asphalt')
+  assert.equal(roadContact(space,[60,0],false,false).name,'grass')
+  for(const alt of [{access:'private'},{highway:'steps'},{bridge:'yes'},{tunnel:'yes'}]){
+    const g={...gate,tags:{...gate.tags,...alt}}
+    assert.equal(sector([0,0],lawn,[yard,g]).cover,null)
+  }
+})

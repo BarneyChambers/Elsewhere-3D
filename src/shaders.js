@@ -1197,10 +1197,15 @@ void main(){
    spec+=.079*wetSilt;
  }
  float marking=(mask.b-128./255.)*2.;
+ float footprint=max(fwidth(st.x),fwidth(st.y))*float(size.x);
  if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&m!=3&&abs(marking)>.012){
    float chip=noise2(uv*7.8)*.673+noise2(uv*32.)*.327;
-   float paint=abs(marking)*(.267+.733*smoothstep(.234,.5,chip));
-   vec3 ink=marking>0.?vec3(1.,.694,.193):vec3(.934,.904,.762);
+   // Reconstruct the painted edge when a mask texel spans several
+   // pixels. Keep fractional coverage on distant or fast-moving lines.
+   float close=1.-smoothstep(.3,1.36,footprint);
+   float line=mix(abs(marking),smoothstep(.218,.56,abs(marking)),close);
+   float paint=line*(.818+close*(.44*smoothstep(.268,.493,chip)-.353));
+   vec3 ink=marking>0.?vec3(.932,.682,.225):vec3(.925,.89,.766);
    albedo=mix(albedo,ink,paint);
    reflectivity*=1.-paint*.39;
  }
@@ -1281,7 +1286,7 @@ void main(){
    float avg=m==0?.562:m==2?.38:m==5?.272:m==6?.387:m==7?.48:m==8?.526:m==9?.692:m==12?.69:m==13?.45:.41;
    albedo*=mix(vec3(v),base,.49)/avg;
    if(m==0||m==2||m==13||m==12||m==6){
-     vec2 wall=vec2(dot(vec2(abs(n.z),abs(n.x)),worldXZ),vp.y);
+     vec2 wall=vec2(dot(vec2(vn.z,-vn.x),worldXZ),vp.y);
      float w=fbm(wall*vec2(.175,.29));
      float stain=tex(12,wall*vec2(.185,.083)).r;
      float runoff=tex(2,wall*vec2(.36,.087)).g;
@@ -1306,9 +1311,21 @@ void main(){
        albedo=vc*(.71+stain*.37)*mix(vec3(1.),vec3(.89,.82,.72)*albedo/max(vc,vec3(.12)),peel*.45);
      }
      float damp=.59+w*.38+stain*.198+runoff*.24;
+     if(m==0||m==13){
+       // Vertical washes and pale repairs collect on the masonry.
+       float streak=smoothstep(.464,.741,.81*w+.643*runoff-.193*stain);
+       float salt=smoothstep(.618,.83,.69*stain+.415*runoff-.227*w);
+       albedo=mix(albedo,vec3(.612,.557,.479),.215*salt);
+       damp*=.972-.224*streak;
+     }
      albedo*=m==12||m==6?mix(1.,damp,.632):damp;
    }
    if(m==5)spec=.11;
+   if(m==7){
+     float chalk=tex(12,worldXZ*.063).g;
+     albedo=mix(albedo,vc,.181)*(.751+.34*chalk);
+     spec=.064+.154*wet;
+   }
  }
  #endif
  #if !defined(WINDOW_PASS) && !defined(RIGID_TRIM)
@@ -1326,7 +1343,12 @@ void main(){
      foliage=true;
      n=normalize(vec3(n.x,abs(n.y)+.26,n.z));
      ao=.677+.378*st.y;
-     if(m==14)albedo*=mix(vec3(.704,.806,.849),vec3(1.018,1.,.93),smoothstep(.04,.93,st.y));
+     if(m==14){
+       // The outward branch normal applies to both faces of a spray.
+       // Flipping it with the camera swaps the lit side halfway through a turn.
+       n=normalize(vec3(vn.x,abs(vn.y)+.119,vn.z));
+       albedo*=mix(vec3(.71,.794,.846),vec3(1.075,1.039,.955),smoothstep(.04,.91,st.y));
+     }
    }
  }
  ${cityFinish}
@@ -1438,7 +1460,10 @@ void main(){
  if(m==55){
    vec3 tile=tex(26,st);
    float shade=tex(12,worldXZ*.061).g;
-   albedo*=mix(tile,vec3(tile.r*.917),.078)*vec3(1.28,2.52,3.43)*(.697+shade*.43);
+   vec3 fired=vc*tile*vec3(1.264,2.39,3.14);
+   float grey=dot(fired,vec3(.33,.54,.13));
+   float bloom=smoothstep(.456,.822,shade);
+   albedo=mix(fired,grey*vec3(1.103,.995,.887),.25+.295*bloom)*(.726+shade*.347);
    spec=.069+wet*.29;
  }
  if(m==56){
@@ -1446,7 +1471,8 @@ void main(){
    float wear=tex(13,st*vec2(.263,.518)).r;
    float knots=smoothstep(.143,.36,plank.r-plank.b);
    albedo=mix(albedo,vec3(.732,.457,.271),knots*.55);
-   albedo*=(.72+.506*wear)*(.135+plank.g*1.03);
+   albedo*=(.658+.573*wear)*(.135+plank.g*1.03);
+   albedo=mix(albedo,vec3(.511,.465,.398),.29*smoothstep(.574,.821,wear));
  }
  if(m==57){
    float t=st.x*7.7,seam=abs(fract(t)-.5);
@@ -1654,40 +1680,57 @@ void main(){
    vec3 old=tex(15,clamp(st,.013,.987)*.5+quadrant*.5);
    vec3 rr=reflect(ray,n);
    vec2 away=vec2(dot(rr,vec3(n.z,0.,-n.x)),rr.y);
-   vec2 roomUV=st-(.096+seed*.091)*away;
+   // Project the view through the reveal, then a little further onto
+   // the curtains. Both depths stay attached to the sash in motion.
+   float facing=sat(-dot(n,ray));
+   vec2 stepIn=away/max(.32,facing);
+   vec2 recess=st+stepIn*(shop?.027:.071);
+   vec2 roomUV=recess+stepIn*(.034+.057*seed);
    float dirt=tex(2,st*vec2(1.86,.4)+seed).r;
-   float aa=min(.025,.45*fwidth(st.x));
+   float aa=min(.031,.5*max(fwidth(st.x),fwidth(st.y)));
    float frame=1.-smoothstep(.02-aa,.032+aa,edge);
-   float sash=shop?.009:.016;
+   float sash=shop?.008:.013;
    float crossbar=min(abs(st.x-.5),abs(st.y-.61));
    if(!shop&&seed<.42)crossbar=min(crossbar,abs(abs(st.x-.5)-.25)*1.64);
    float clear=(1.-frame)*smoothstep(sash*.64-aa,sash+aa,crossbar);
    float value=roomUV.y;
-   vec3 room=mix(vec3(.064,.123,.161),vec3(.317,.364,.329),sat(value*.75+seed*.29));
-   if(seed<.67&&!shop){
-     float w=.147+seed*.29+.255*pow(abs(value-.362),1.52);
-     float x=min(roomUV.x,1.-roomUV.x);
-     float fold=.78+.225*sin(51.*roomUV.x+seed*9.+value*.94);
-     vec3 silk=mix(vec3(.988,.71,.409),vec3(.978,.897,.742),step(.22,seed));
-     room=mix(room,silk*fold,.88*(1.-smoothstep(w-.014,w+.018,x)));
-   }else if(seed>.61){
-     float blinds=smoothstep(.073,.935,fract(value*19.24));
-     room=mix(room,vec3(.853,.707,.479)*(.62+blinds*.44),smoothstep(.247+.31*seed,.277+.31*seed,value));
+   float type=fract(seed*8.91);
+   vec3 room=mix(vec3(.044,.058,.069),vec3(.257,.228,.195),type);
+   room*=.37+.68*smoothstep(.01,.73,1.-value);
+   if(!shop&&seed>.276&&seed<.71){
+     float w=.13+type*.27+.31*abs(value-.41);
+     float x=min(roomUV.x,1.-roomUV.x)+(.5-seed)*.198*(roomUV.x-.5);
+     float fold=.73+.214*sin(53.*roomUV.x+seed*9.+value*.94);
+     vec3 cloth=mix(vec3(.55,.422,.302),vec3(.727,.696,.621),step(.472,seed));
+     room=mix(room,cloth*fold,1.-smoothstep(w-.019-aa,w+.019+aa,x));
+   }else if(seed>=.71){
+     float bands=fract(value*22.);
+     float slat=(bands-.5)*(1.-smoothstep(.004,.023,aa));
+     vec3 blind=mix(vec3(.461,.427,.321),vec3(.595,.591,.56),type);
+     float end=.092+type*.726;
+     room=mix(room,blind*(.744+slat*.537),smoothstep(end-aa,end+.016+aa,value));
    }
-   vec3 glass=mix(room,old,.33);
-   float glancing=1.-sat(-dot(n,ray));
-   float tint=clamp(.15+glancing*.39+st.y*.19+wet*.06,.14,.72);
-   vec3 glow=mix(vec3(.155,.278,.315)*(.41+.59*day),skyBase(rr),smoothstep(-.17,.34,rr.y));
-   glow*=.55+.52*smoothstep(-.12,.28,rr.y+noise2(away*vec2(15.,4.))*.21);
+   vec2 reveal=min(recess,1.-recess);
+   float opening=min(reveal.x,reveal.y);
+   float jamb=smoothstep(.014-aa,.026+aa,opening);
+   float contact=smoothstep(.017,.144,min(edge,opening));
+   vec3 lining=mix(vec3(.109,.093,.078),vec3(.461,.429,.364),1.-smoothstep(-.012,.031,recess.y));
+   vec3 glass=mix(lining,mix(room,old,shop?.29:.116),jamb)*(.51+.49*contact);
+   float glancing=1.-facing;
+   float tint=clamp(.061+glancing*glancing*.663+st.y*.079+wet*.047+.079*type,.08,.79);
+   float reflectedEdge=noise2(away*vec2(9.,2.))+(.5-type)*.15;
+   vec3 groundTint=vec3(.147,.154,.153)*(.4+.6*day);
+   vec3 glow=mix(groundTint,skyBase(rr),smoothstep(.025,.37,rr.y+reflectedEdge*.22));
+   glow*=(.61+.35*reflectedEdge)*(.82+.18*contact);
    float dirtEdge=(1.-smoothstep(.0,.14,edge))*.28+dirt*.169;
    float fade=1.;
    if(openRoom){
      fade=quality==0?smoothstep(7.,12.,d):smoothstep(12.,19.5,d);
-     opacity=mix(.085+dirtEdge+tint*.63,1.,fade);
+     opacity=mix(.093+dirtEdge+tint*.79,1.,fade);
      opacity=mix(1.,min(opacity,1.),clear);
      glass=mix(vec3(.192,.263,.283)+dirt*.12,glass,fade);
    }
-   vec3 casing=mix(vec3(.884,.739,.532),vec3(.95,.898,.79),seed)*(.59+dirt*.63);
+   vec3 casing=mix(vec3(.589,.483,.369),vec3(.819,.78,.702),type)*(.62+dirt*.48);
    albedo=mix(casing,glass*(.78+vc.r*.354),clear);
    reflectivity=clear*tint;
    reflections=glow;
@@ -1695,7 +1738,7 @@ void main(){
      albedo=mix(vec3(.126,.159,.164),vec3(.099,.28,.324)*(.81+seed*.24),clear);
      reflectivity=clear*(.595+tint*.30);reflections*=vec3(.64,.81,.915);
    }
-   spec=.49*clear;shine=(.19+st.y*.28)*clear;
+   spec=.49*clear;shine=(.05+st.y*.093)*clear;
    if(seed>(vc.r>.917?.69:.882)&&clear>.01){
      float lamp=(1.-day)*fade*clear;
      reflectivity+=lamp*.422;
@@ -2173,6 +2216,11 @@ void main(){
  // Broad shapes of warm key light over a blue fill, with a narrower
  // painted transition on a turning cheek or fold of fabric.
  float keyLight=mix(diffuse,smoothstep(.03,.59,diffuse)*(.61+.39*diffuse),.39);
+ #if !defined(INFECTED) && !defined(SURVIVOR) && !defined(GEAR) && !defined(CITIZEN)
+   // Open sky fills exposed ground. Vertical recesses and covered
+   // pavements receive less of that fill in clear direct sunlight.
+   light*=1.-day*directSun*(.116+.168*(1.-hemi));
+ #endif
  vec3 incident=tintSun*keyLight*shadow*.967*directSun;
  if(roomLamp.w>.5&&abs(vp.y-roomLamp.y+.925)<1.55){
    vec2 inside=min(vp.xz-roomExtent.xy,roomExtent.zw-vp.xz);

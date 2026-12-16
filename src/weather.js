@@ -19,12 +19,12 @@ const stops=[
   [-1,         0x203857,0x051027,0x5d91be,0x152742,0x475e86],
   [-.241,      0x2c4362,0x091432,0x659acd,0x213250,0x576e99],
   [-.121,      0xa05d62,0x101f49,0xec764c,0x402f54,0xae655d],
-  [-.032,      0xf87940,0x102950,0xff7131,0x543452,0xff7c39],
-  [.106,       0xff9347,0x123d62,0xff983f,0x763c4c,0xffb546],
-  [.311,       0xf9bc7e,0x084867,0xffbf75,0x725266,0xffd473],
-  [.557,       0xe1d7b1,0x05577a,0xffe3b4,0x536982,0xffe5b6],
-  [.808,       0x86ccdf,0x095980,0xf6ecdd,0x536f8f,0xf9f1df],
-  [1,          0x7ac8df,0x085981,0xf5f0e8,0x507391,0xf7f1e1]
+  [-.032,      0xcf825b,0x172946,0xff8e5c,0x514057,0xfba463],
+  [.106,       0xf1af78,0x273e5a,0xffac66,0x785458,0xffbf78],
+  [.311,       0xecc59e,0x345270,0xffca8a,0x866f76,0xffdb9f],
+  [.557,       0xe6d8c3,0x41688c,0xffe0b5,0x777f8b,0xffe6c7],
+  [.808,       0xd3d8da,0x476e97,0xffebd1,0x8795a4,0xf8f0df],
+  [1,          0xc9d5df,0x436b97,0xffefd8,0x8798ac,0xf4f2ea]
 ].map(([altitude,...colors])=>[altitude,...colors.map(rgb)])
 const cover=[0xb3bfc2,0x30495c,0xc9d7e0,0x394756,0xc1cacc].map(rgb)
 const storm=[0x77838e,0x182837,0x9daebf,0x202934,0x7d8c99].map(rgb)
@@ -132,7 +132,7 @@ export function applyWeather(u,g,origin,settings){
   if(u.dialTime)u.dialTime.value=g.clock%720
   u.wet.value=g.wet;u.rain.value=rain;u.time.value=g.time
   setShelter(u,g,origin)
-  // Even a high-latitude town with a low noon sun sees clear cyan daylight.
+  // High latitudes still get a pale horizon at noon, even with a low sun.
   const key=mix(h,.961,midday)
   const index=stops.findIndex(([altitude])=>key<=altitude)
   const end=stops[Math.max(index,1)],start=stops[Math.max(index-1,0)]
@@ -145,7 +145,7 @@ export function applyWeather(u,g,origin,settings){
     color.lerp(frost[j],f.day*clamp(snow+.126*g.packSnow))
     color.multiplyScalar(1+(1-f.day)*(.138*moonlight-.14*squall))
   }
-  u.fog.value=.00396+rain*.0057+(1-day)*.00372+haze*.0137+squall*.00355
+  u.fog.value=.00273+rain*.00681+(1-day)*.00495+haze*.0137+squall*.00355
   return f
 }
 

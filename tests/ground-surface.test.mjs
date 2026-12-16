@@ -58,14 +58,19 @@ function floodplain(steps){
     hash.update(data).update(indices)
   }
   hash.update(JSON.stringify([crowns,tile.solids,tile.shadows,tile.containers]))
-  return {crowns,hash:hash.digest('hex')}
+  // Falling trees carry offsets into the two render buffers. Only those
+  // offsets and vertex counts should move when the branch meshes change.
+  const solids=tile.solids.map(s=>s.tree?{...s,tree:{h:s.tree.h,lx:s.tree.lx,lz:s.tree.lz}}:s)
+  const placement=createHash('sha256').update(JSON.stringify([crowns,solids,tile.shadows,tile.containers]))
+  return {crowns,hash:hash.digest('hex'),placement:placement.digest('hex')}
 }
 
 test('long river and forest edges preserve both detailed plants and distant crowns',()=>{
   const plain=floodplain(1),subdivided=floodplain(128)
   assert.ok(plain.crowns.length>30)
   assert.deepEqual(subdivided,plain)
-  // Outward-facing crown normals and sage weeds. Plant geometry, forage,
-  // clearance, shadows and the aerial canopy retain their original placement.
-  assert.equal(plain.hash,'1d30f4635bd3fe6f27de99455254799cfd6fe972e7436e018a7c681876fa54fc')
+  // Lock clearance, forage, shadows and the aerial canopy independently
+  // of the revised leaf fans and lighter branch tips.
+  assert.equal(plain.placement,'813991294e8fdd7a2b91b2070f49f2377bc1480a0ebf1d7b56d065e86570f0e2')
+  assert.equal(plain.hash,'2fca87e224e8b581271f4ff1c751ab6e79b2e56c766b6fede53b268324aacadd')
 })

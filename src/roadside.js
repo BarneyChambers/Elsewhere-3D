@@ -21,15 +21,21 @@ export function roadSpace(tile){
   for(const f of routes){
     if(f.tags.tunnel)continue
     const margin=width(f.tags)/2+(street(f.tags)?.366:.119)
+    const walk=f.tags.footway==='sidewalk'||f.tags.highway==='cycleway'
+    const split=walk?f.id.lastIndexOf('/pavement'):-1
+    const parent=split>0?f.id.slice(0,split):null
     segments(f,margin<=10?box:pad(tile.box,margin+2),(a,b,v,n,start,end,k,i)=>{
       const p=add(a,v,start),q=add(a,v,end)
-      gaps.push({a:p,b:q,margin,id:f.id,k:i,lo:Math.min(p[0],q[0])-margin,hi:Math.max(p[0],q[0])+margin})
+      gaps.push({a:p,b:q,margin,id:f.id,k:i,parent,axis:v,lo:Math.min(p[0],q[0])-margin,hi:Math.max(p[0],q[0])+margin})
     })
   }
   const crossings=tile.fs.filter(f=>f.kind==='point'&&['crossing','traffic_signals','turning_circle'].includes(f.tags.highway))
-  return tile.roadSpace=(p,margin=0,id,k=0)=>{
+  return tile.roadSpace=(p,margin=0,id,k=0,kerbAxis)=>{
     for(const x of gaps){
       if(p[0]+margin<x.lo||p[0]-margin>x.hi||id!==undefined&&id===x.id&&x.k===k)continue
+      // The pavement belonging to this segment runs along its kerb.
+      // A corner return, ramp or crossing still needs a dropped section.
+      if(kerbAxis&&x.parent===id&&Math.abs(dot(kerbAxis,x.axis))>.995)continue
       if(segDist2(p,x.a,x.b)<(margin+x.margin)**2)return false
     }
     for(const f of crossings){
@@ -93,7 +99,7 @@ export function kerbs(tile,f,u,q,s,e,len,k){
   const start=Math.max(0,Math.floor(s/pitch)-1)
   for(const side of [-1,1]){
     const v=w*.5*side
-    const clear=j=>j>=0&&j<count&&valid(q((j+.5)*pitch,v),pitch*.46,f.id,k)
+    const clear=j=>j>=0&&j<count&&valid(q((j+.5)*pitch,v),pitch*.46,f.id,k,u)
     let previous=clear(start-1),current=clear(start)
     for(let j=start;j<count&&j*pitch<e+1.74;j++){
       const x=(j+.5)*pitch,point=q(x,v)

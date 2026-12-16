@@ -75,8 +75,12 @@ export const cityFinish=`
      paint+=vec3(.116,.067,.029)*(seed-.5)*rolloff;
      paint=mix(paint,vec3(.446,.377,.306),.539*(1.-joint)*rolloff);
    }
+   // Rain softens the exposed face while the recessed joints hold
+   // a dark vertical wash. It follows the masonry UVs through openings.
    float grime=.581*grit+.419*rainwash;
-   if(stone&&!fired)grime=mix(.458,grime,.616);
+   float drain=smoothstep(.452,.752,.57*rainwash+.57*grit);
+   if(stone&&!fired)grime=mix(.458,grime,.776);
+   paint*=.987-.216*drain;
    albedo=paint*(.659+.607*grime+.135*(seed-.379)*rolloff);
    albedo*=1.+(bevel-(stone?.041:.162)*stain)*rolloff;
    ao*=1.-(fired?.225:.357)*(1.-joint)*rolloff;

@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {streetFeatures} from '../src/street-lots.js'
-import {centerBox,line,width} from '../src/geo.js'
+import {Batch} from '../src/mesh.js'
+import {kerbs,roadSpace} from '../src/roadside.js'
+import {centerBox,line,width,basis} from '../src/geo.js'
 import {roadSurface,roadSurfaces,roadWidths,surfaceRoads,isLooseRoad} from '../src/road-profile.js'
 import {lineColour} from '../src/aerial.js'
 import {groundInk,roadInk,paint,layer} from '../src/ground.js'
@@ -125,4 +127,24 @@ test('four lane roads have continuous shoulders, a double centre and two dashed 
   const dirt=render(0,line('track',path,{highway:'unclassified',surface:'dirt'}))
   assert.ok(dirt.every(s=>!s.dash.length&&s.ink.endsWith(',128)')))
   assert.ok(dirt.some(s=>s.ink.includes(',146,')))
+})
+
+test('parallel mapped sidewalks keep their kerb while gates, crossings and other roads still interrupt it',()=>{
+  const main=line('main',[[-26,0],[26,0]],{highway:'tertiary',maxspeed:'40',width:7.1,surface:'asphalt'})
+  const walk={highway:'footway',footway:'sidewalk'}
+  const side=line('main/pavement1/1',[[-26,4.47],[26,4.47]],walk)
+  const cut=line('entrance/access',[[0,0],[0,9]],{highway:'footway',access:'customers'})
+  const render=fs=>{
+    const t={fs:[main,...fs],box:centerBox([0,0],64),h:()=>0,seed:102,owns:()=>true,near:new Batch()}
+    kerbs(t,main,[1,0],basis(main.p[0],[1,0]),0,52,52,1)
+    return {data:t.near.bake().data,valid:roadSpace(t)}
+  }
+  const full=render([]),parallel=render([side])
+  assert.ok(full.data.length>0)
+  assert.deepEqual(parallel.data,full.data)
+  assert.equal(parallel.valid([5,4.47],.25,main.id,1),false,'props must still clear pedestrians')
+  assert.deepEqual(render([side,cut]).data,render([cut]).data)
+  assert.ok(render([cut]).data.length<full.data.length)
+  assert.ok(render([{...side,id:'other/pavement1/1'}]).data.length<full.data.length)
+  assert.ok(render([{...cut,id:side.id,tags:walk}]).data.length<full.data.length)
 })
