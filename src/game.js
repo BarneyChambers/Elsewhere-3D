@@ -10,7 +10,7 @@ import {Wildlife} from './wildlife.js'
 import {hasRegrown,plotPrompt} from './fieldwork.js'
 import {restoreRoll,recoverVehicle} from './rollover.js'
 import {cars} from './car-models.js'
-import {carSpec} from './range.js'
+import {carBounds} from './range.js'
 import {garageOccupied} from './garage-parking.js'
 import {inGarage} from './garage-space.js'
 import {restoreModel,visiblePaint,paintName} from './paint-range.js'
@@ -215,9 +215,7 @@ export class Game extends Survival{
   reindex(changed=true){
     const list=this.structures.filter(b=>b.w&&b.h>.33&&this.space.get(b.p))
     for(const v of [...Object.values(this.vehicles),...this.traffic.cars.values()])if(this.space.get(v.p)){
-      const spec=carSpec(v)
-      list.push({...v,vehicle:v,w:spec.halfLength?spec.halfLength*2+.132:4.46,
-        d:spec.halfLength?spec.halfWidth*2+.128:1.93,h:spec.roof})
+      list.push({...v,vehicle:v,...carBounds(v)})
     }
     for(const v of Object.values(this.wreckage))if(this.space.get(v.p))list.push({...v,vehicle:v,w:4.41,d:1.87,h:[1.46,1.72,1.74,2.04][v.model%4]})
     for(const t of Object.values(this.caravans))if(this.space.get(t.p))list.push(trailerShape(t))

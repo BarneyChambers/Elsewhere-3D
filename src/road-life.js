@@ -4,7 +4,7 @@ import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 import {add,clamp,dist2,facing,heading,lerp,mix,roll,tileAt,turn} from './geo.js'
 import {bodyContact} from './body-contact.js'
 import {camper} from './caravan.js'
-import {assignSeries} from './range.js'
+import {assignSeries,carBounds} from './range.js'
 import {indicate} from './vehicle-electrics.js'
 
 // Every traveller is owned by exactly one of the ambient simulation and
@@ -76,7 +76,10 @@ export class RoadLife{
     this.people.clear()
     this.net=new StreetNetwork()
     const serial=this.sim?.serial||0
-    this.sim=new StreetLife(this.net,this.seed,saved)
+    this.sim=new StreetLife(this.net,this.seed,saved,c=>{
+      const {w,d}=carBounds(traveller(c,this.seed))
+      return {length:w,width:d}
+    })
     this.sim.serial=Math.max(serial,this.sim.serial)
     this.frames=new WeakMap()
     this.acc=0

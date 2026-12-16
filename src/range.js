@@ -165,6 +165,13 @@ export function series(v){
 }
 export const carSpec=v=>series(v).tune
 
+// The lane solver and the physical deck need the same bumpers and mirrors.
+export function carBounds(v){
+  const spec=carSpec(v)
+  return {w:spec.halfLength?spec.halfLength*2+.132:4.46,
+    d:spec.halfLength?spec.halfWidth*2+.128:1.93,h:spec.roof}
+}
+
 // A separate stream leaves company ownership, physics and parked locations
 // untouched. Classification and streaming call this with the same plate ID.
 export function assignSeries(v,seed){

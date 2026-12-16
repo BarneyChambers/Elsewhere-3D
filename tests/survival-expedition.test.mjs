@@ -124,13 +124,17 @@ function restoreRelay(g){
   assert.equal(g.partner,undefined)
   // Break away, park, draw the crowd down the road and double back on foot.
   advance(g,1.75,{w:true},30)
-  advance(g,1.33,{w:true,a:true},30)
-  advance(g,2.2,{w:true},30)
-  advance(g,1.4,{jump:true},30)
+  advance(g,1.45,{w:true,a:true},30)
+  advance(g,2.75,{w:true},30)
+  advance(g,1.3,{jump:true},30)
+  g.signal()
+  advance(g,2,{},30)
+  advance(g,5.1,{s:true},30)
+  advance(g,1.7,{jump:true},30)
   g.interact()
   advance(g,.92)
   assert(!g.driving)
-  g.camYaw=2.16
+  g.camYaw=2
   assert(g.use('lure'))
   walk(g,m.tower,2.1,12)
   advance(g,.2)
@@ -210,6 +214,10 @@ test('First broadcast · walk, hold the relay, recruit, drive, recover the pack,
   g=await reopen(g)
   const car=recruit(g)
   const boot=escort(g,car)
+  if(g.bleed>0){
+    assert(g.use('bandage'))
+    assert.equal(g.bleed,0)
+  }
   const parked=car.p.slice(),door=g.p.slice(),cargo=structuredClone(g.cache[boot])
   const pack=structuredClone(g.cache[g.partner.id])
   assert.equal(cargo.beans,1)

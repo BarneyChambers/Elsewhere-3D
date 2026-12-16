@@ -4,14 +4,14 @@ import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {validateLocalRun} from '../src/run-session.js'
 import {World} from '../Elsewhere/src/world.js'
 import {streetTiles,streetPatch} from '../Elsewhere/src/traffic-network.js'
-import {tileAt,centerBox,dist,line} from '../src/geo.js'
+import {tile,tileAt,centerBox,dist,dist2,line} from '../src/geo.js'
 import {Land} from '../src/tiles.js'
 import {STRIDE} from '../src/mesh.js'
 import {Game} from '../src/game.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {trafficWheels} from '../src/vehicle-finish.js'
 import {trafficMix} from '../src/audio-space.js'
-import {exchange} from '../src/car-pair.js'
+import {carPair,exchange} from '../src/car-pair.js'
 import {carSpec} from '../src/range.js'
 import {flat,advance} from './fixture.mjs'
 
@@ -30,6 +30,43 @@ test('the 3D worker sends the same Briar lanes, bays, pedestrian paths and timin
     signals+=patch.lanes.filter(r=>r.end||r.start).length
   }
   assert(signals>8)
+})
+
+test('Loma Alta traffic keeps moving through real kerbside parking without touching bumpers',()=>{
+  const land=new Land(new World(seed)),g=at(p)
+  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+    const d=land.generate(tile(p[0])+i,tile(p[1])+j,0,'explore')
+    g.integrate(d)
+  }
+  g.clock=480
+  g.readyAtSpawn()
+  const {sim,cars}=g.traffic
+  assert(g.space.decks.size-cars.size>250,'dense street parking must be present')
+  // Keep the morning peak for three minutes. The original jam spread
+  // from the first blocked turn to almost the entire neighbourhood.
+  let samples=0,total=0
+  for(let tick=1;tick<=180*20;tick++){
+    g.time+=.05
+    g.traffic.update(g,.05)
+    if(tick%20)continue
+    if(tick>60*20)assert(cars.size>=40)
+    for(const c of sim.travellers){
+      if(c.walk)continue
+      const v=cars.get(c.id),body=g.space.decks.get(c.id)
+      assert.equal(body.v,v)
+      assert.equal(c.width,body.d)
+      assert.equal(c.length,body.w)
+      if(tick>120*20){total+=Math.max(0,v.v)*3.6;samples++}
+      for(const deck of g.space.decks.values()){
+        const b=deck.v
+        if(b===v||Math.abs(b.y-v.y)>2.1||dist2(b.p,v.p)>30)continue
+        assert(!carPair(v,deck,carSpec(v)),v.id+' touches '+b.id+' at '+tick/20+' s')
+      }
+    }
+  }
+  assert(total/samples>10,'mean speed in the last minute was '+(total/samples).toFixed(1)+' km/h')
+  assert(sim.travellers.filter(c=>!c.walk&&c.stopped>60).length<8,'several streets are gridlocked')
+  validateSurvivor(structuredClone(g.snapshot()))
 })
 
 async function portable(state){
