@@ -90,10 +90,10 @@ export function publicFloor(surfaces,p,ref,vehicle=false){
   if(!surfaces?.length||!Number.isFinite(ref))return
   let best,score=Infinity
   for(const s of surfaces){
-    if(!s.stacked||vehicle&&s.kind!=='viaduct')continue
+    if(!s.stacked||vehicle&&!s.pass&&s.kind!=='viaduct')continue
     const y=supportPoint(s,p)
-    if(y==null||Math.abs(y-ref)>.95)continue
-    if(!s.isle)return {id:s.id,kind:s.kind,y}
+    if(y==null||Math.abs(y-ref)>(s.pass?2.4:.95))continue
+    if(!s.isle&&!s.pass)return {id:s.id,kind:s.kind,y}
     // At a stair or ramp landing both floors can be reachable. Follow
     // the closest path in plan, using the height difference only to
     // settle ties. Otherwise the flat apron wins until the steps are

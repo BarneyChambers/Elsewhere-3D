@@ -1,3 +1,4 @@
+import {tunnelRoof} from './mountain-pass.js'
 import {waterCycle} from '../Elsewhere/src/waterscapes.js'
 import {Vector2,Vector3,Vector4,BufferAttribute,BufferGeometry,DynamicDrawUsage,ShaderMaterial,Points,AdditiveBlending} from 'three'
 import {sampleAtmosphere} from './climate.js'
@@ -57,11 +58,11 @@ const lastRoof=new WeakMap()
 function setShelter(u,g,origin){
   u.roofCount.value=0
   const active=g.room||(g.flight&&u.rain.value>.01?g.space?.room(g.p):null)
-  let room=active?.shelter||active
+  let room=active?.shelter||active||tunnelRoof(g)
   // Walking out of a building puts the body outside before the trailing
   // camera. Keep the same roof through the stair hall and the open door.
   const prior=lastRoof.get(g)
-  if(!room&&prior&&(inShape(g.p,prior)||g.aim?.p&&inShape(g.aim.p,prior)))room=prior
+  if(!room&&prior&&!prior.tunnel&&(inShape(g.p,prior)||g.aim?.p&&inShape(g.aim.p,prior)))room=prior
   if(!room?.box||!room.p||g.y>room.top+6){
     if(prior)lastRoof.delete(g)
     return

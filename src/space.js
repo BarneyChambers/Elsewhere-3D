@@ -10,7 +10,7 @@ import {surveyBand,updateShore} from './waterscapes.js'
 import {shoreMask,inBrook,openChannel} from './shore.js'
 import {riverDepth} from './riverbed.js'
 import {fallSection} from '../Elsewhere/src/falls.js'
-import {walkHeight,publicFloor,quayHeight} from './levels.js'
+import {walkHeight,publicFloor,quayHeight,supportPoint} from './levels.js'
 function updateWall(s,a,b,y){
   s.a=a;s.b=b;s.y=y
   s.x0=Math.min(a[0],b[0])-.05;s.x1=Math.max(a[0],b[0])+.05
@@ -215,7 +215,7 @@ export class Space{
     d.channels=d.features.filter(f=>f.tags.intermittent!=='yes'&&openChannel(f))
     d.falls=d.features.filter(f=>f.fall)
     d.roads=d.features.filter(f=>!f.transit&&f.kind==='line'&&(f.tags.highway||f.tags.aeroway||f.tags.man_made==='pier'))
-    d.waterAccess=d.roads.filter(f=>!f.isle&&(f.tags.bridge||f.tags.man_made==='pier'))
+    d.waterAccess=d.roads.filter(f=>!f.isle&&!f.pass&&(f.tags.bridge||f.tags.man_made==='pier'))
   }
   remove(k){
     const old=this.sectors.get(k)
@@ -259,6 +259,24 @@ export class Space{
     if(!d)return 0
     const deck=quayHeight(d.quays,p,ref)??quayHeight(d.crossings,p,ref)
     return deck??surface(d.heights,d.origin,p[0],p[1])+Math.max(0,riverDepth(d,p))
+  }
+  // An explicit map visit can name a road far below the player's last
+  // elevation. Ordinary movement and resume still require the saved level.
+  passArrival(p){
+    const d=this.get(p)
+    if(!d?.pass)return
+    let best,closest=Infinity
+    for(const f of d.surfaces)if(f.pass){
+      const y=supportPoint(f,p)
+      if(y==null)continue
+      for(let i=1;i<f.p.length;i++){
+        const delta=segDist2(p,f.p[i-1],f.p[i])
+        if(delta<closest&&delta<(f.r-.83)**2){
+          closest=delta;best={id:f.id,y,kind:f.kind}
+        }
+      }
+    }
+    return best
   }
   publicFloor(p,ref){
     return publicFloor(this.get(p)?.surfaces,p,ref)
@@ -325,7 +343,7 @@ export class Space{
     const d=this.get(p)
     if(!d?.shore)return false
     if(quayHeight(d.quays,p,ref)!==undefined)return false
-    if(d.isles&&ref!=null){
+    if((d.isles||d.pass)&&ref!=null){
       const floor=publicFloor(d.surfaces,p,ref)
       if(floor&&!floor.floodable)return false
     }
@@ -577,7 +595,7 @@ export class Space{
   safeSpot(p,r=.45,dry=true,max=38,parking=null,ref){
     for(let i=0;i<450;i++){
       const q=add(p,dir(i*2.39996),i===0?0:max*i/450)
-      if(!this.get(q)||dry&&this.water(q))continue
+      if(!this.get(q)||dry&&this.water(q,ref))continue
       const room=this.room(q)
       // A parked car may be inches from an exterior wall. Never eject
       // the driver through it by accepting an outdoor point first.

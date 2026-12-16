@@ -38,6 +38,7 @@ import {hillsideDwelling,propertyFloors} from './hillside.js'
 import {buildCityLevels,publicFloors} from './city-levels.js'
 import {buildPort} from './port.js'
 import {buildUniversity} from './university.js'
+import {mountainFloors,shapePasses} from './mountain-pass.js'
 import {quaySurfaces,quayHeight} from './levels.js'
 import {paint} from './ground.js'
 import {groundCover} from './ground-cover.js'
@@ -106,6 +107,7 @@ export function mapRecords(fs,box,canyons=[]){
       entry.isle=f.isle
       if(f.stratum)entry.stratum=f.stratum
     }
+    if(f.pass)entry.pass=f.pass
     if(f.roadSurface)entry.roadSurface=f.roadSurface
     if(f.structure&&!f.karst)entry.structure=f.structure
     if(f.karst)entry.karst=f.karst
@@ -226,6 +228,7 @@ class Sector {
     this.profiles=localProfiles(profiles,sample)
     this.airfields=this.isles?[]:airfields(region.fs,pad(this.box,34))
     this.heights=relief.grid(this.origin,this.fs,this.ids,this.profiles,this.airfields,this)
+    if(this.fs.some(f=>f.pass))shapePasses(this)
     this.entrances=this.fs.filter(f=>f.tags.entrance)
     this.pois=this.fs.filter(f=>f.kind==='point'&&(f.tags.shop||f.tags.amenity||f.tags.tourism))
     this.tracks=this.fs.filter(f=>f.kind==='line'&&f.tags.railway==='rail'&&!f.tags.tunnel)
@@ -367,6 +370,11 @@ class Sector {
     if(this.socks)out.socks=this.socks
     out.paving=pavingTypes[this.district?.family]||0
     out.surfaces=this.islandFloors??propertyFloors(this).concat(publicFloors(this))
+    if(this.fs.some(f=>f.pass)){
+      out.pass=true
+      if(this.openings)out.openings=this.openings
+      out.surfaces.push(...mountainFloors(this.fs))
+    }
     if(this.isles)out.isles=true
     if(this.motion?.length)out.motion=this.motion
     if(this.lines.length)out.lines=this.lines
