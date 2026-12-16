@@ -7,7 +7,7 @@ import {sampleWaterscape} from '../Elsewhere/src/waterscapes.js'
 import {dryWash} from './shore.js'
 import {groundCover,softGround} from './ground-cover.js'
 import {groundType,layer,mats,path,brookPath,roadInk} from './ground.js'
-import {SIZE,HALF,tile,tileKey,centerBox,pad,hits,inside,hash,gridHash,scale,dist2,width,lane,linedRoute} from './geo.js'
+import {SIZE,HALF,tile,tileKey,centerBox,pad,hits,inside,hash,gridHash,scale,dist2,width,lane,linedRoute,noise} from './geo.js'
 
 // A small colour map draped over the distant relief. Road widths, parcels,
 // shorelines, bridges and flight paths all use the same unscaled metre space.
@@ -167,13 +167,15 @@ export function canopy(land,fs,origin,radius=704){
   const list=[],cache=land.crowns??=new Map(),w=land.w
   const sites=w.waterscapesIn?.(centerBox(origin,radius+208))??[]
   for(let i=tile(origin[0]-radius);i<=tile(origin[0]+radius);i++){
+    let column
     for(let j=tile(origin[1]-radius);j<=tile(origin[1]+radius);j++){
       const center=[i*SIZE,j*SIZE],key=tileKey(i,j)
       if(dist2(center,origin)>(radius+93)**2)continue
       let trees=cache.get(key)
       if(!trees){
         const box=centerBox(center,HALF),halo=pad(box,48)
-        const sector=fs.filter(f=>hits(f.box,halo))
+        column??=fs.filter(f=>f.box[0]<=halo[2]&&f.box[2]>=halo[0])
+        const sector=column.filter(f=>hits(f.box,halo))
         const env=w.terrainAt(...center),city=streetDistrict(w,sector,center)
         const stations=sector.filter(f=>f.kind==='point'&&(f.tags.railway||f.tags.amenity==='ferry_terminal'))
         trees=[]
@@ -187,17 +189,29 @@ export function canopy(land,fs,origin,radius=704){
           const palette=leaves[tree]||broad
           const color=tree==='pine'?0x48553b:palette[(id>>>0)%palette.length]
           const variant=species[tree]??(tree==='pine'?2:0)
-          trees.push([p,h,variant,scale(color,.8+((id>>>8)%40)*.01)])
+          // Keep the very same trunks as the playable sector. Stagger
+          // their fade by identity and favour tall trees on the skyline.
+          const rank=.84*(id>>>16)/65536+.16*Math.min(1,h/14)
+          // 414–1080 m. The earliest fade begins at 268 m, outside
+          // even the 258 m high-quality ring of fully modelled trees.
+          const limit=46+Math.round(74*rank**3)
+          const stand=noise(w.s+5240,p[0]/73,p[1]/85)
+          trees.push([p,h,variant,scale(color,.81+((id>>>8)%29)*.01+.21*stand),limit])
         }
         for(const f of sector)if(f.kind==='point'&&f.tags.natural==='tree'&&inside(f.p[0],box)){
           const h=hash(f.id,w.s)
           emit(f.p[0],parseFloat(f.tags.height)||6+h%5,f.tags.leaf_type==='needleleaved'?'pine':'broad',h)
         }
         vegetation(tileData,emit)
-        if(cache.size>=420)cache.delete(cache.keys().next().value)
+        if(cache.size>=640)cache.delete(cache.keys().next().value)
         cache.set(key,trees)
       }
-      for(const crown of trees)if(dist2(crown[0],origin)<=radius*radius)list.push(crown)
+      // The eye can be 222 m off-centre along both axes. Hold a halo
+      // beyond every fade so a change of origin never cuts a visible row.
+      for(const crown of trees){
+        const reach=Math.min(radius,crown[4]*9+328)
+        if(dist2(crown[0],origin)<=reach*reach)list.push(crown)
+      }
     }
   }
   return list
