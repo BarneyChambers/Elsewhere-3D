@@ -54,6 +54,9 @@ export function floorSpace(room,e,grid){
   const available=ground-(room.stairs?(room.stairs.length+1.82)*room.stairs.half*2:0)
   const entrance=room.level?e.p:add(e.p,e.out,-.87)
   const clear=[{p:entrance,u:e.u,w:room.store?1.92:1.58,d:1.96}]
+  // Each half of a split house is a separate room. Preserve the continuous
+  // route between the two outside doors and the short internal flight.
+  if(room.propertyId)clear.push({p:add(e.p,e.out,-depth*.5),u:e.u,w:1.43,d:depth+.11})
   if(room.garage){
     const g=room.garage
     clear.push({p:add(add(g.door,g.out,-1.52),g.u,-Math.sign(g.offset)*(g.width*.5+.41)),u:g.u,w:1.34,d:1.82})
@@ -71,7 +74,7 @@ export function floorSpace(room,e,grid){
       walls.push({a:sign>0?a:b,u,len:dist(a,b),court:true,cuts:[]})
     }
   }
-  const safe=({p,u,w,d})=>!reserved(room.stairs,p,u,w,d,.155)&&!inBay(room.garage,p,u,w,d)
+  const safe=({p,u,w,d})=>!reserved(room.stairs,p,u,w,d)&&!inBay(room.garage,p,u,w,d)
     &&insideFloor(room,p,u,w+.024,d+.024)
   const free=(f,gap=.066)=>!blocks.some(b=>overlap(f,b,gap))&&!clear.some(b=>overlap(f,b,.035))
   const fits=(f,gap)=>free(f,gap)&&safe(f)

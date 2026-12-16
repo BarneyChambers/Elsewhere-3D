@@ -251,6 +251,7 @@ export class FieldMap{
     if(this.sheet?.fs===fs)return this.sheet
     const sheet={fs,utilities:[],freight:[],hydro:[],lowlands:[],campus:[],abbey:[],ghosts:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],falls:[],canyons:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
     sheet.waterscapes=[]
+    sheet.formations=[]
     sheet.isles=[]
     for(const f of fs){
       const t=f.tags
@@ -258,6 +259,7 @@ export class FieldMap{
         sheet.isles.push(f)
         if(['service','visit','parking'].includes(f.isle.role))continue
       }
+      if(f.formation){sheet.formations.push(f);continue}
       if(f.waterscape){
         sheet.waterscapes.push(f)
         continue
@@ -544,6 +546,35 @@ export class FieldMap{
           label(mid,f.tags.name+' · '+f.delta.percent+'%','#bdeefc')
         }
       }else label(f.p[0],f.tags.name,'#bdeefc',1)
+    }
+    for(const f of sheet.formations){
+      const part=f.formation.part
+      if(f.kind==='point'){
+        const [x,y]=point(f.p[0])
+        c.fillStyle=part==='portal'?'#8ae8ee':part==='shaft'?'#bef1a9':'#ffdfa1'
+        const small=part==='deposit'||part==='clast'
+        c.beginPath();c.arc(x,y,small?1.1:4,0,TAU);c.fill()
+        if(!small){
+          const text=part==='shaft'?'Roof opening':(part==='portal'?'Entrance':f.tags.name)+' · '+f.tags.ele+' m'
+          label(f.p[0],text,c.fillStyle,2)
+        }
+      }else if(part==='runout'||part==='depletion'||part==='accumulation'){
+        c.save()
+        if(part==='runout')c.setLineDash([4,3])
+        c.lineWidth=1.65
+        c.strokeStyle=part==='runout'?'#fff5c9':part==='depletion'?'#ff9671':'#90e3c8'
+        c.stroke(shape(f.p))
+        c.restore()
+      }else if(part==='passage'){
+        c.save();c.setLineDash([4,3]);c.lineWidth=2.7;c.strokeStyle='#a9eff7'
+        c.stroke(shape(f.p));c.restore()
+      }else if(part==='fault'||part==='fold-axis'||part==='section'){
+        c.save();c.setLineDash(part==='fault'?[9,2]:part==='section'?[2,4]:[11,3,2,3])
+        c.strokeStyle=part==='fault'?'#fc8d6d':part==='fold-axis'?'#7adfc7':'#dedeb9'
+        c.lineWidth=part==='section'?1.3:2.25;c.stroke(shape(f.p));c.restore()
+      }else if(part==='contour'){
+        c.strokeStyle='#ffcc8dbe';c.lineWidth=1.1;c.stroke(shape(f.p))
+      }
     }
     for(const f of sheet.canyons){
       const {part,kind}=f.canyon

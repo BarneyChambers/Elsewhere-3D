@@ -16,7 +16,7 @@ import {onStair,stairMesh,reserved} from './stairs.js'
 import {furniture} from './furnishings.js'
 import {floorBrief} from './interior-space.js'
 import {domesticPlan} from './domestic-plan.js'
-import {fittingFrame} from './fitting-tools.js'
+import {fittingFrame,streetFitting} from './fitting-tools.js'
 import {bedchamber,radialCeiling} from './bedchamber.js'
 import {lightingPlan,interiorLights} from './interior-services.js'
 import {kitchen} from './kitchen.js'
@@ -295,7 +295,7 @@ function lining(m,room,r,style,brokenPanes){
   }
   hangPictures(m,room,style)
 }
-function fitting(m,f,y,r,style,room,visited){
+function fitting(m,f,y,r,style,room,visited,coarse){
   const {u,w,d,h,type}=f,pt=basis(f.p,u),timber=r.pick(wood),iron=0x414444
   const box=(x,z,a,b,c,e,color,tex=T.wood)=>m.box(pt(x,z),y+a,b,c,e,color,tex,u,true)
   const pot=(x,z,base,size)=>{
@@ -311,6 +311,7 @@ function fitting(m,f,y,r,style,room,visited){
   floorShadow(m,room,f)
   if(room.zones){
     const frame=fittingFrame(m,f,y)
+    if(coarse&&streetFitting(frame,f,style))return
     const rng=random(hash(type+'/'+room.fittings.indexOf(f),room.brief.seed))
     if(bedchamber(frame,f,style,rng,room.stairs?.ceiling||2.92))return
     if(kitchen(frame,f,style,rng,room.stairs?.ceiling||2.92))return
@@ -352,12 +353,15 @@ function fitting(m,f,y,r,style,room,visited){
   if(type==='fridge'){
     box(0,0,0,w-.067,.074,d-.084,0x373b38,T.metal)
     box(0,-.033,.065,w,h-.065,d-.052,0xb9bfb9,T.metal)
-    box(0,d/2-.019,1.339,w-.024,.06,.051,0x414847,T.metal)
+    const split=h*.695
+    box(0,d/2-.019,split,w-.024,.06,.051,0x414847,T.metal)
     for(const k of [0,1]){
-      box(0,d/2-.011,k?1.39:.086,w-.015,k?.51:1.26,.073,0xb9bfb9,T.metal)
-      const b=k?1.49:.99
-      for(const y of [b,b+.266])box(-.331,d/2+.043,y,.035,.026,.059,iron,T.metal)
-      box(-.331,d/2+.079,b,.031,.292,.03,0x696e65,T.metal)
+      const start=k?split+.044:.086,end=k?h-.027:split-.016
+      box(0,d/2-.011,start,w-.015,end-start,.073,0xb9bfb9,T.metal)
+      const length=Math.min(.266,(end-start)*.65),x=.078-w*.5
+      const b=k?start+.049:end-length-.079
+      for(const y of [b,b+length])box(x,d/2+.043,y,.035,.026,.059,iron,T.metal)
+      box(x,d/2+.079,b,.031,length+.026,.03,0x696e65,T.metal)
     }
     return
   }
@@ -460,8 +464,8 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   }
   floorTextiles(m,room,style)
   bathFloor(m,room,style)
-  for(const f of room.fittings)fitting(m,f,y,r,style,room,stock?.[f.stock]||0)
-  dressFurniture(m,room,style,empty)
+  for(const f of room.fittings)fitting(m,f,y,r,style,room,stock?.[f.stock]||0,power?.coarse)
+  if(!power?.coarse)dressFurniture(m,room,style,empty)
   if(room.satchel)m.box(room.satchel,y+.025,.38,.28,.26,0x716245,T.cloth,room.u)
   // A small spill of papers by the entrance hints at a hurried exit.
   const papers=random(hash('papers',room.salt))

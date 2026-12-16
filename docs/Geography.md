@@ -4,6 +4,22 @@ The Git submodule pins the generator and the viewer together. [Land.generate](..
 
 **Postcards → Water & stone** starts at the dam, mill, West Gate, fish market, Pilgrim Way or Hauty. The last two pictures and their companion views in the field guide are illustrations rendered from the game meshes and textures. The game supplies live light, weather and vegetation when you arrive.
 
+## Geomorphology
+
+Choose **Postcards → Landforms**, then choose a formation family. Each card resolves an actual survey in the pinned atlas. **Walk here** starts an independent Exploration save at the survey centre. **Fly over** loads a fixed photographic view of that same site. Use H to hide the HUD and N for the atlas. In **Places → Geomorphology** choose a model, compare seeds, rotate the section or place the marker along it. The offline field guide also links to each card and map.
+
+The [catalogue](../assets/formations/visits.json) stores seed and feature ID plus an optional flight camera. It cannot force a site to appear. The build reads every survey from the pinned generator and refuses a mismatch. Surface sections sample the central 70% of the same profile. A passage section follows the walk or shows an incised cross section. Each graph labels its own vertical range. Atlas and 3D inspection give the substrate, cover and process. Bearings run clockwise from north.
+
+The 128 m streaming mesh samples the inherited spline and applies the surveyed floor at 2 m grid vertices. Surface contacts between those points use the actual rendered triangles. This leaves interpolation error near sharp crests. The flight panorama samples the same survey, refining locally to 4 m and interpolating normals through the transition. Only surveys intersecting the sector are sent. Material masks store local drift orientation in 32 directions and cover in eight steps on a metre lattice. The renderer supplies finer grain, ripples and bedding. Those shader details have no separate collision. The field evidence for these process approximations lives in the [atlas guide](../Elsewhere/docs/Geography.md).
+
+### Walking a passage
+
+Try the Halcyon chamber at 47477, −12454. **Walk from entrance** starts on the approach with the camera facing in. The local map traces the walk as a dashed line. Two dark contacts with daylight between them mark the ceiling and the floor in the atlas section. A keyhole passage also has a high relict shelf. A blind granite adit has one entrance. The lava tube has two skylights. These passages are dry.
+
+The [cap mesher](../src/vaults.js) clips the exact [survey triangles](../Elsewhere/src/rock-volume.js) in metre coordinates before subtracting the sector origin. The retaining ground shares the usual two-metre triangles. In the panorama a resolved opening receives the same cap, with the outermost kilometres returning to the upper surface. Portal light falloff and a local fill for the visitor approximate a lamp. Fluting and fine mineral relief are visual. A tapered collision envelope covers the flutes on each dripstone.
+
+The [contact index](../src/rock-space.js) evaluates the same interval for standing, overhead clearance, movement and vertical sight. Oblique views intersect actual triangles in a lazy 8 m index. The ordinary public floor ID remembers when the visitor is under the rock. The [walking tests](../tests/vaults.test.mjs) cross sectors, restore a save, hit a column and check a dedicated room's mesh-free sector against the client. This tests the shared worker contract. It does not measure live Internet latency or multi-user pathfinding.
+
 ## Outer Isles
 
 On **Halcyon**, open **N → Places → Outer Isles** to inspect the eight islands. Each [survey](../Elsewhere/src/isles.js) places its land, structures, routes and numbered visits together. The [atlas panel](../Elsewhere/app/isle-panel.js) samples a section through each site. The [3D sectors](../src/isles.js) use the same world coordinates for their ground, water, floors and distant silhouettes. Every island has at least one lay-by.
@@ -188,9 +204,54 @@ Try an [M2 street entrance](http://localhost:4173/#seed=Ember-Field&x=2114.55118
 
 ![Hiker on the ferry pier on the Ember-Field seed](screens/ferry.jpg)
 
+## Folds, faults and exposed strata
+
+The tectonic Postcards show a cross-section normal to regional strike.
+The red line traces a marker bed. The atlas supplies contact elevations,
+erosion depth and the sediment cover. These contacts represent a relative
+stratigraphy without absolute dates. A loose apron and parallel outcrops
+share their host rock with nearby arches and caverns.
+
+The [terrain adapter](../src/geomorphology.js) packs the exposed fraction
+and geological pigment into unused material channels. It preserves the
+underlying land colour and road, rail and water masks. A flight uses the
+same fractions in eight steps. Dry structural ground uses codes 211 to
+254 for the position between displaced contacts. Water at those codes
+still carries depth. The horizon stores a matching phase in the low
+two bits of each colour channel. The shaders interpolate the two components
+of a unit vector so adjacent beds meet cleanly where the phase wraps.
+The grass renderer thins out tufts where the exposed fraction is high. [Sector tests](../tests/structures.test.mjs)
+exercise the reference sections, worker handoff, contacts and vegetation.
+The detailed roof remains a separate solid above a walkable floor.
+
+## Mass movement
+
+Open **Postcards → Landforms → Slopes and weathering**. The section shows the
+reconstructed slope as a dashed line. Red areas lost material and green
+areas received it. Walk from the crown for a view along the displacement
+or fly above the whole site. Site inspection reports the source volume,
+bulking factor, mean travel, loss of elevation and local sediment thickness.
+
+The [adapter](../src/geomorphology.js) uses the same exposure field to thin
+vegetation and colour the apron. [Fallen blocks](../src/talus.js) come from
+the atlas survey. Each block belongs to the sector containing its centre.
+The visible radius and orientation follow the source record. The existing
+obstacle system approximates each substantial irregular block by an inner
+collision cylinder. Small chips have no individual collision. The [shared
+surface assertions](../tests/form-surface.mjs) and [slope tests](../tests/mass-movement.test.mjs)
+cover packet transfer, ownership, traversal and replay.
+
 ## Checking a seed
 
 1. Use **New game** with the seed and select **Exploration**. At a road junction open **L** and note the east and south coordinates.
 2. Open **N** and inspect that junction at street scale. Compare names, road bearings, building footprints and water. Use the atlas to pick a different place, then return to the 3D scene.
 3. Export the game via **Esc → Export save**. Use **New game → Load file** to restore it. Opening a 2D-only world save starts Exploration at its saved camera.
 4. Run `node --test tests/world.test.mjs` to check generator alignment, repeated seeds, seams, portals and placement. [Gameplay tests](../tests/gameplay.test.mjs) exercise native save-file round trips.
+
+## Land between landmarks
+
+Open **Ember-Field** at east 4,502 and south −41,656 for a rolling grassland road. On **Viridian** use east −39,848 and south 40,058 for a cut on the N11. The inspector reports the slope, fall line and local hillside position sampled by the [pinned generator](../Elsewhere/src/countryside.js). Its ground height is the terrain level before road and building work. A driver's tyres use the road surface.
+
+Both the distant terrain and the 128 m sectors inherit the same filtered divides from the atlas. A regional road may have a surveyed vertical alignment through a rise. The [roadbed](../src/roadbed.js) records how much soil is removed or filled at each verge while it cuts the narrow transverse bench. [Surface cover](../src/ground-cover.js) exposes soil on new banks and rock in the deeper cuttings before selecting vegetation. Pavement, water and snow retain their existing channels. The signed depth is temporary and adds no new packet or texture format.
+
+[Driving and streaming checks](../tests/countryside.test.mjs) cover four seeds, a real N11 traverse, clipping on either side of a shared sector edge, suspension and surface contact. Local tracks and short urban streets do not gain a separate design grade.

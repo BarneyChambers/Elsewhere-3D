@@ -96,3 +96,24 @@ test('the live renderer uses the installed lights and refreshes only the switche
   assert.equal(view.interiors.get(g.space.level(base,1)).mesh===other,true)
   assert.equal(first.parent,null)
 })
+
+test('the street keeps one low detail batch until the player approaches a furnished floor',()=>{
+  const {g,base,draw,view}=inspect()
+  g.flight=null
+  g.room=null
+  const [x,z,,end]=base.box
+  function from(distance){
+    g.p=[x-distance,(z+end)*.5]
+    draw()
+    return view.interiors.get(base)
+  }
+  const far=from(14)
+  assert(far.coarse)
+  const near=from(3)
+  assert(!near.coarse)
+  assert(near.mesh.geometry.index.count>far.mesh.geometry.index.count)
+  assert.equal(far.mesh.parent,null)
+  assert(from(8).mesh===near.mesh)
+  assert(from(13).coarse)
+  assert.equal(view.interiors.size,1)
+})

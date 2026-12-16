@@ -123,18 +123,20 @@ function restoreRelay(g){
   assert.equal(m.phase,3)
   assert.equal(g.partner,undefined)
   // Break away, park, draw the crowd down the road and double back on foot.
-  advance(g,1.75,{w:true},30)
-  advance(g,1.45,{w:true,a:true},30)
-  advance(g,2.75,{w:true},30)
+  // Follow Hill Lane even when a clear junction changes the traffic
+  // around the shelter car and the time it takes to pull away.
+  drive(g,shelter,-7,-101,35)
+  drive(g,shelter,32,-92,46,3)
   advance(g,1.3,{jump:true},30)
   g.signal()
   advance(g,2,{},30)
-  advance(g,5.1,{s:true},30)
+  drive(g,shelter,0,-105,-32,3.2)
   advance(g,1.7,{jump:true},30)
   g.interact()
   advance(g,.92)
   assert(!g.driving)
-  g.camYaw=2
+  // Draw the crowd east along Hill Lane, clear of the rendezvous and car.
+  g.camYaw=1.85
   assert(g.use('lure'))
   walk(g,m.tower,2.1,12)
   advance(g,.2)
@@ -158,7 +160,8 @@ function recruit(g){
   assert.equal(g.bag.water,bottles-1)
   assert(friend.joined&&friend.follow)
   assert.equal(friend.home.name,'17 Ashmouth Way')
-  const car=Object.values(g.vehicles).find(v=>dist(v.p,at(1,-94))<5)
+  // Use the kerbside car, independent of passing traffic at the rendezvous.
+  const car=Object.values(g.vehicles).find(v=>dist(v.p,at(6,-95))<3)
   assert(car,'no usable car near the rendezvous')
   walk(g,car.p,2.94)
   advance(g,.09)
@@ -172,11 +175,11 @@ function recruit(g){
 // Inputs are bounded like a gamepad. Use the car's measured yaw and speed
 // to follow Hill Lane onto Bridge Way and take the bend into Ashmouth Way.
 function drive(g,car,x,z,kph,radius=3.3){
-  const p=at(x,z)
+  const p=at(x,z),reverse=kph<0
   for(let i=0;i<300;i++){
     if(dist(car.p,p)<=radius)return
-    const error=heading(sub(p,car.p))-car.yaw-.22*(car.spin||0)
-    const steer=Math.max(-1,Math.min(1,Math.atan2(Math.sin(error),Math.cos(error))*2.5))
+    const error=heading(reverse?sub(car.p,p):sub(p,car.p))-car.yaw-.22*(car.spin||0)
+    const steer=(reverse?-1:1)*Math.max(-1,Math.min(1,Math.atan2(Math.sin(error),Math.cos(error))*2.5))
     const gas=Math.max(-1,Math.min(1,.64*(kph/3.6-car.v)+.08))
     g.update(1/30,{...input,pad:{steer,gas}})
   }
@@ -185,7 +188,11 @@ function drive(g,car,x,z,kph,radius=3.3){
 
 function escort(g,car){
   const fuel=car.fuel,from=car.p.slice()
-  for(const leg of [[-14,-101,37],[-28,-109,32],[-38,-113,22,3.8],[-42,-109,15,3.7],
+  // Reverse into the lane and brake before changing direction. A single
+  // fast arc can circle the parked shelter car as residents move outside.
+  drive(g,car,3,-101,-14,1.56)
+  advance(g,.91,{jump:true},30)
+  for(const leg of [[-14,-101,24],[-28,-109,32],[-38,-113,22,3.8],[-42,-109,15,3.7],
     [-50,-87,32],[-61,-53,48],[-68,-37,26],[-61,-34,20],[-45,-24,25]])drive(g,car,...leg)
   advance(g,1.5,{jump:true},30)
   assert(car.hp>0&&Math.abs(car.v)<.1&&car.fuel<fuel)

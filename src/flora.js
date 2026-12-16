@@ -2,6 +2,7 @@ import {planting,leaves,regionalTree} from './planting.js'
 import {plantCover} from './ground-cover.js'
 import {depositAt} from '../Elsewhere/src/sediment.js'
 import {canyonSample} from '../Elsewhere/src/canyons.js'
+import {formationCover} from './geomorphology.js'
 import {sampleWaterscape} from '../Elsewhere/src/waterscapes.js'
 import {rock} from './talus.js'
 import {roadSpace} from './roadside.js'
@@ -296,6 +297,11 @@ export function vegetation(tile,treesOnly=null){
         kind=f.tags.leisure||f.tags.landuse||f.tags.natural
       }
       if(pick)kind=pick(p,h,kind,area)
+      if(tile.formations?.length){
+        const cover=formationCover(tile.formations,p)
+        if(cover==='water'||cover==='ice'||cover==='snow'||cover==='passage'||cover==='runout')continue
+        if(cover)kind=cover
+      }
       const dry=arid||kind==='steppe'
       const woods=['wood','forest','taiga','rainforest'].includes(kind)
       const park=['garden','park','recreation_ground','grass','meadow','orchard','vineyard','grassland','heath','scrub'].includes(kind)
@@ -314,7 +320,16 @@ export function vegetation(tile,treesOnly=null){
         const shore=kind==='sand'||kind==='beach'||kind==='dunes'
         if(choice<(shore?.024:.018+cluster*cluster*.29)){
           const limit=Math.min(shore?.56:2.08,clearance(tile,p,3.6)*.71)
-          if(limit>.16)rock(tile,p,r,.119+Math.pow(r(),1.55)*(limit-.119))
+          if(limit>.16){
+            const size=.119+Math.pow(r(),1.55)*(limit-.119)
+            if(tile.formations?.length){
+              const [x,z]=p
+              const dx=tile.h([x+size,z])-tile.h([x-size,z])
+              const dz=tile.h([x,z+size])-tile.h([x,z-size])
+              if(Math.hypot(dx,dz)>1.36*size)continue
+            }
+            rock(tile,p,r,size)
+          }
         }else if(!hard&&choice<.14&&kind!=='alpine')weeds(tile,p,r,.28)
       }else if(!hard&&choice<density){
         tree(tile,p,'oak/'+x+'/'+z,r(5.3,woods?16:11),style,true)

@@ -1,4 +1,5 @@
-import {add,basis,clamp,dist,dot,hash,normal,random,sub} from './geo.js'
+import {add,basis,clamp,dist,hash,normal,random} from './geo.js'
+import {orientHome} from './aat-layouts.js'
 import {floorSpace,item} from './interior-space.js'
 import {alongRun,neighbour,privateRoom} from './room-runs.js'
 import {hearthPlan} from './hearth-plan.js'
@@ -12,20 +13,14 @@ const opposite=u=>[-u[0],-u[1]]
 // street coordinates even upstairs. A new extension pulls the quieter
 // spaces to its end. The court belongs to the public side of a ring house.
 function programme(site,pass){
-  const {room,origin,front,into,point,available}=site
+  const {room,point,available}=site
   const b=room.brief,r=random(hash('rooms',b.seed))
   const install=b.riser>0?1:0
   const reverse=pass===1||pass>2&&pass%2
   const pipe=reverse?1-install:install
   const service=r(.24,.57)
   const quietLeft=r()<.64?1-pipe:pipe
-  const away=room.p.map(p=>({p,z:dot(sub(p,origin),into)}))
-  const last=Math.max(...away.map(a=>a.z))
-  const back=away.filter(a=>a.z>last-.12)
-  const tip=back.reduce((n,a)=>n+dot(sub(a.p,origin),front),0)/back.length
-  let sleep=point(quietLeft,r(.83,1))
-  if(room.fabricPlan==='addition'||room.fabricPlan==='cross')sleep=add(add(origin,into,last),front,tip)
-  else if(room.fabricPlan==='ring')sleep=point(r(.22,.78),1)
+  let sleep=orientHome(site,quietLeft,r)
   if(pass===2)sleep=point(1-quietLeft,.92)
   if(pass>=3)sleep=point(pass%2,pass<5?.05:.74)
   const study=['writing','music','graphics','study','repair','photography','ceramics','textiles'].includes(b.activity)
@@ -289,7 +284,9 @@ function extras(site,p,seat,bed,desk){
   }
   if(!room.fittings.some(f=>f.type==='wardrobe')){
     const wardrobe=addOne('wardrobe',[r(1.23,1.96),.623,2.13],bed.p,{height:2.13})
-    if(!wardrobe)addOne('cabinet',[1.23,.552,.98],bed.p)
+    // Low clothes drawers carry the same persistent cache as a wardrobe.
+    // A window over a short run rules out tall doors, not clothes storage.
+    if(!wardrobe)addOne('wardrobe',[1.23,.552,.688],bed.p,{height:.688})
   }
   if(!desk&&available>43)workspace(site,p)
   if(available>59||garden)

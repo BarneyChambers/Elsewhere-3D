@@ -69,6 +69,7 @@ import {partnerRig,speak} from './company.js'
 import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
 const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
+import {surveyStart} from './formation-cards.js'
 import {Records,runId,mapChanged} from './saves.js'
 import {claimRun,copyRun,openRun,importOptions,validateLocalRun} from './run-session.js'
 import {validateSurvivor} from './survivor-save.js'
@@ -129,6 +130,8 @@ class App{
       linked()
       const card=params.get('postcard')
       if(!this.panelId&&postcards.some(c=>c.id===card))this.show('postcards',{card,survival:params.has('survival')})
+      const model=params.get('formation')
+      if(!this.panelId&&GAME_FILES.formations.some(c=>c.model===model))this.show('postcards',{model})
     }
     if(params.has('benchmark'))this.start({seed:params.get('benchmark')||'Ember-Field',mode:'horde',nonce:47,benchmark:true})
   }
@@ -300,11 +303,13 @@ class App{
       const world=this.world=new Generator()
       const outfit=benchmark?'hiker':saved?.outfit||this.outfit
       const flyTo=mode==='explore'&&!saved&&point&&point===this.link?.point&&seed===this.link.seed?this.link.view:null
+      const facing=!saved&&point===this.link?.point?this.link?.headingIn:undefined
       const begin=world.init().then(()=>world.ask('start',{seed,nonce,point:saved?.p||point}))
       // WebGL setup occupies the main thread. On larger systems dispatch the
       // flight worker first. Only the upload waits for setup, never vice versa.
       const eager=flyTo&&sectorWorkers(navigator)>2
       const create=begin.then(start=>{
+        if(Number.isFinite(facing))start.yaw=facing
         const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege,rules})
         this.online?.prepare(g)
         if(eager&&this.world===world&&this.loading)this.surveyFlight(g,setup)
@@ -700,7 +705,20 @@ class App{
         rules:retry?g.rules:this.rules,
         nonce:crypto.getRandomValues(new Uint32Array(1))[0],point:retry?null:this.point})
     }else if(cmd==='postcards')this.show('postcards',{card:postcards[0].id,survival:false})
-    else if(cmd==='shelf'||cmd==='pickCard'||cmd==='tripMode'){
+    else if((cmd==='surveyCard'||cmd==='sectionCard')&&this.panelId==='postcards'){
+      if(cmd==='sectionCard')this.data.profile=!this.data.profile
+      else {
+        this.data.model=GAME_FILES.formations.find(c=>c.model===k)?.model||GAME_FILES.formations[0].model
+        this.data.profile=false
+      }
+      panel(this)
+    }else if((cmd==='surveyVisit'||cmd==='surveyFly')&&this.panelId==='postcards'){
+      const card=GAME_FILES.formations.find(c=>c.model===k)
+      if(!card)return
+      this.link=surveyStart(card,cmd==='surveyFly')
+      await this.start({seed:card.seed,point:this.link.point,mode:'explore',nonce:crypto.getRandomValues(new Uint32Array(1))[0]})
+    }else if(cmd==='shelf'||cmd==='pickCard'||cmd==='tripMode'){
+      delete this.data.model
       if(cmd==='tripMode')this.data.survival=k==='survival'
       else this.data.card=postcards.find(t=>cmd==='shelf'?t.shelf===+k:t.id===k).id
       panel(this)
@@ -1049,6 +1067,9 @@ class App{
           if(this.game===g&&this.panelId==='journal'&&this.group==='Add-ons')panel(this)
         })
         return
+      }
+      if(e.target.id==='surveyFamily'&&this.panelId==='postcards'){
+        this.cmd('surveyCard:'+e.target.value).then(()=>$('surveyFamily')?.focus({preventScroll:true})).catch(err=>this.error(err))
       }
       if(e.target.id==='tripShelf'&&this.panelId==='postcards'){
         this.cmd('shelf:'+e.target.value).then(()=>$('tripShelf')?.focus({preventScroll:true})).catch(err=>this.error(err))

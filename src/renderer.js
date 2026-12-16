@@ -413,7 +413,7 @@ export class View {
     this.backdrop=U(0)
     this.uniforms.detailFade=U(0)
     this.skylineMaterial=new THREE.ShaderMaterial({
-      uniforms:{...this.uniforms,backdrop:this.backdrop,chart:U(null),sheetSpan:U(1)},vertexShader:GLSL.horizonVertex,
+      uniforms:{...this.uniforms,backdrop:this.backdrop,chart:U(null),sheetSpan:U(1),surveyPhase:U(new V2())},vertexShader:GLSL.horizonVertex,
       fragmentShader:GLSL.horizonFragment,side:THREE.DoubleSide
     })
     this.sky.renderOrder=100;this.sky.layers.enable(2);this.sky.frustumCulled=false;this.scene.add(this.sky)
@@ -747,6 +747,7 @@ export class View {
   }
   setPanorama(d){
     this.clearPanorama()
+    this.skylineMaterial.uniforms.surveyPhase.value.set(d.origin[0]%65536,d.origin[1]%65536)
     if(d.sheet){
       const t=new THREE.Texture(d.sheet)
       t.flipY=false;t.needsUpdate=true
@@ -757,6 +758,7 @@ export class View {
     geo.setIndex(new THREE.BufferAttribute(d.indices,1))
     geo.setAttribute('position',new THREE.BufferAttribute(d.position,3))
     geo.setAttribute('tone',new THREE.BufferAttribute(d.colour,4,true))
+    geo.setAttribute('slope',new THREE.BufferAttribute(d.slope,4,true))
     const mesh=this.skyline=new THREE.Mesh(geo,this.skylineMaterial)
     mesh.frustumCulled=false;mesh.renderOrder=89;mesh.layers.enable(2)
     this.panoramaOrigin=d.origin
@@ -810,20 +812,23 @@ export class View {
   roomDetails(g,lights){
     const near=this.interiors
     const outage=!mains(g)
-    const show=room=>{
+    const show=(room,distance2=0)=>{
       if(!room?.fittings)return
       let t=near.get(room)
+      // Hysteresis avoids rebuilding a whole room every time the camera
+      // bobs across the street threshold. Occupied floors stay detailed.
+      const coarse=!!room.zones&&!g.photo&&distance2>(t?.coarse===false?100:49)
       const display=room.display,bag=display&&g.cache[display.id],empty=!!bag&&!bag[display.item]&&!bag.spoiled
       const glazing=g.glassChanges.get(room.stairs?.id||room.id)
       const wear=visibleWear(g,room)
       const stock=roomStock(room,g.cache,t?.stock)
       const dark=switchedOff(g,room),off=!!room.zones&&outage
-      if(!t||t.empty!==empty||t.glazing!==glazing||t.wear!==wear||t.stock!==stock||t.dark!==dark||t.off!==off){
+      if(!t||t.coarse!==coarse||t.empty!==empty||t.glazing!==glazing||t.wear!==wear||t.stock!==stock||t.dark!==dark||t.off!==off){
         if(t){t.mesh.removeFromParent();t.mesh.geometry.dispose()}
         const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined,wear,stock,
-          {dark,outage:off})),this.mat,true)
+          {dark,outage:off,coarse})),this.mat,true)
         this.scene.add(mesh)
-        near.set(room,t={mesh,empty,glazing,wear,stock,dark,off})
+        near.set(room,t={mesh,empty,glazing,wear,stock,dark,off,coarse})
       }
       t.seen=g.time;t.frame=this.count
     }
@@ -880,7 +885,7 @@ export class View {
           }
           if(y>room.y+2.92+radius)continue
         }
-        show(room)
+        show(room,room===active?0:dx*dx+dz*dz)
         if(room!==active&&dx*dx+dz*dz<235&&!switchedOff(g,room))indoor(room,room.primary?.p||room.center)
         if(room===active||dx*dx+dz*dz<120)strips(room)
       }

@@ -1,5 +1,6 @@
 import {mountainStructure,mountainLink,passConnector} from './mountain-pass.js'
 import {clearLamp} from './streetlights.js'
+import {touchesJunction} from './junctions.js'
 import {parkedShell,roadworthy,streetBays} from './parking.js'
 import {stoneRail,riverside} from './chinese-rivers.js'
 import {quayHeight} from './levels.js'
@@ -214,6 +215,7 @@ export function placeCar(tile,p,u,id,r,drivable=false,wreck){
   if(r()<.34)bush(tile,add(p,u,2),r,.88)
 }
 function clear(tile,p,r=0,path=false){
+  if(path&&touchesJunction(tile.junctions,p,Math.max(1.15,r)))return false
   if(tile.stations.some(f=>dist2(f.p[0],p)<(3.6+r)**2))return false
   for(const line of tile.tracks)for(let i=1;i<line.p.length;i++)
     if(segDist2(p,line.p[i-1],line.p[i])<(1.96+r)**2)return false
@@ -367,7 +369,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
     each(26,4,(x,r)=>{
       if(w<4.8||r()>.745)return
       const d=r()<.5?-1:1,p=q(x,d*r(.598,w*.33))
-      if(!tile.owns(p))return
+      if(!tile.owns(p)||touchesJunction(tile.junctions,p,1.65))return
       if(r()<.48)n.drape(tile,p,dir(r()*TAU),.017,.872,.872,0x665846,T.hatch)
       else n.drape(tile,p,u,.013,r(1.04,3.21),r(.875,1.453),0x4c4949,T.patch)
     })
@@ -380,7 +382,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
     })
     if(urban)each(39,9,(x,r,ref)=>{
       const p=q(x,-w/2-.82)
-      if(tile.owns(p)&&!tile.stations.some(g=>g.transit&&dist2(g.p[0],p)<3.4**2)&&clearLamp(p,tile.fs)&&!tile.lampPoints.some(g=>dist2(g.p[0],p)<16**2))lamp(tile,p,v,ref)
+      if(tile.owns(p)&&!touchesJunction(tile.junctions,p,.58)&&!tile.stations.some(g=>g.transit&&dist2(g.p[0],p)<3.4**2)&&clearLamp(p,tile.fs)&&!tile.lampPoints.some(g=>dist2(g.p[0],p)<16**2))lamp(tile,p,v,ref)
     })
   }
   each(2.26,1,(x,r,ref)=>{
@@ -390,7 +392,9 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
     if(tile.crossings&&quayHeight(tile.crossings,q(x,0))!==undefined)return
     const side=r()<.5?-1:1,edge=side*(w/2+r(-.54,.84))
     const p=q(x,edge)
-    if(!tile.owns(p))return
+    // The litter strip can project two metres past its anchor. Keep both
+    // that strip and the scattering across the road clear of the turn.
+    if(!tile.owns(p)||!t.bridge&&(touchesJunction(tile.junctions,p,2)||touchesJunction(tile.junctions,q(x,0),1.2)))return
     n.drape(tile,p,u,.017,r(1.54,3.51),r(.85,1.94),r.pick([0xaf6b3a,0xd2a160,0x98532c,0xe0b674]),T.litter,r()<.35?-1:1,1)
     if(r()<.7&&!t.bridge)weeds(tile,p,r,r(.18,.5),r(.48,1.41),2)
     for(let j=0;j<r.int(1,4);j++){

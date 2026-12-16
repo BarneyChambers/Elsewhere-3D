@@ -3,6 +3,7 @@ import test from 'node:test'
 import {fieldTrip,fieldGuide,mapLink} from '../tools/field-guide.mjs'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {postcards} from '../src/postcards.js'
+import {formationCards} from '../tools/formation-guide.mjs'
 
 test('the offline guide connects all 112 starts and every S1 and W1 stop to the atlas',()=>{
   const trip=fieldTrip(),html=fieldGuide(trip)
@@ -12,6 +13,13 @@ test('the offline guide connects all 112 starts and every S1 and W1 stop to the 
   assert.doesNotMatch(text,/\b(?:undefined|NaN)\b/)
   assert.equal(html.match(/src="data:image\/webp;base64,/g).length,120)
   assert.equal(links.filter(href=>href.includes('?postcard=')).length,112)
+  for(const s of formationCards()){
+    assert(links.includes('Elsewhere%203D.html?capture=off&formation='+s.model))
+    const link=links.find(l=>l.includes('tour=geomorphology&feature='+encodeURIComponent(s.id)))
+    assert.ok(link,s.id)
+    const params=new URLSearchParams(link.split('#')[1])
+    assert.deepEqual([+params.get('x'),+params.get('y')],s.centre)
+  }
   assert.equal(new Set(links.filter(href=>href.includes('?postcard='))).size,112)
   for(const href of links){
     if(href.startsWith('#'))assert(html.includes('id="'+href.slice(1)+'"'))

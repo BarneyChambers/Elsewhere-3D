@@ -1,6 +1,54 @@
 import {T} from './mesh.js'
 import {add,at,basis,normal,scale,TAU} from './geo.js'
 
+// Street distance only. Preserve the installed dimensions, seat heights,
+// work surfaces and glazing while dropping small items behind the windows.
+export function streetFitting(g,f,s){
+  const {w,h,d,type}=f,{box,pole}=g
+  switch(type){
+    case 'partition':case 'hearth':return false
+    case 'cot':case 'bed':
+      box(0,0,0,w,h*.57,d,s.wood,T.wood)
+      box(0,0,h*.57,w,h*.43,d,s.fabric,T.cloth)
+      box(-w*.34,0,h,w*.19,.095,d*.84,0xe1dacb,T.cloth)
+      break
+    case 'sofa':case 'couch':case 'armchair':{
+      const level=f.seat||.438
+      box(0,0,0,w,level,d,s.fabric,T.cloth)
+      box(0,-d*.38,level,w,Math.max(.035,h-level),d*.24,s.fabric,T.cloth)
+      for(const hand of [-1,1])box(hand*w*.445,0,level,w*.11,.138,d,s.fabric,T.cloth)
+      break
+    }
+    case 'kitchen':case 'kitchenette':case 'sinkUnit':case 'worktop':case 'island':
+      box(0,0,0,w,h-.08,d,s.cabinets,T.wood)
+      box(0,0,h-.08,w,.08,d,s.counter,T.wood)
+      if(f.uppers)for(const upper of f.uppers){
+        if(upper.kind==='open')box(upper.x,-d*.27,1.521,upper.w,.047,.242,s.wood,T.wood)
+        else box(upper.x,-d*.26,1.523,upper.w,.7,.303,s.cabinets,T.wood)
+      }
+      break
+    case 'desk':case 'coffeeTable':case 'table':{
+      const desk=type==='desk',top=desk?.765:h
+      const depth=desk?Math.min(.84,d):f.chairs?.87:d
+      const z=desk?(depth-d)/2:0
+      for(const side of [-1,1])box(side*w*.42,z,0,.063,top-.077,depth*.86,s.trim,T.wood)
+      box(0,z,top-.077,w,.077,depth,s.wood,T.wood)
+      if(desk){
+        box(.083,z-.074,top,.588,.47,.167,0x393938,T.metal)
+        box(0,d*.379,.342,.504,.602,.166,s.fabric,T.cloth)
+      }
+      break
+    }
+    case 'lamp':case 'plant':
+      pole(0,0,0,h*.61,w*.112,s.trim,T.wood,5)
+      pole(0,0,h*.55,h*.45,w*.43,type==='plant'?0x527042:s.spot,T.solid,6,w*.29)
+      break
+    default:
+      box(0,0,0,w,h,d,type==='fridge'?0xb9bfb9:type==='television'?0x332e2b:s.wood,T.wood)
+  }
+  return true
+}
+
 // Each fitting has its own right-handed working plane. Along a wall the
 // positive depth points toward the player. Heights are above finished floor.
 export function fittingFrame(m,f,y){

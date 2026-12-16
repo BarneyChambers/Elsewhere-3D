@@ -78,6 +78,11 @@
   .tripFooter p{max-width:none}
   .tripFooter .primary{min-width:122px;padding-inline:10px}
 }
+.surveySelect{display:flex;align-items:center;justify-content:space-between;gap:10px;font:600 18px Barlow;color:#e6dcc3}
+.surveySelect select{min-width:0;max-width:65%;font:600 18px Barlow;color:#ffd36b;background:#0d2530;border:1px solid var(--line);padding:6px}
+.tripThumb svg{aspect-ratio:2.01;object-fit:cover}
+.tripPage:has(svg[role=img]) .tripPrint{max-height:31vh}
+.tripPrint svg[role=img]{max-height:31vh}
 @media(max-width:356px){
   .tripAlbum .tripSwitch button{padding:5px 1px;font-size:14px}
 }

@@ -9,7 +9,12 @@ export function walkSurface(f,stacked=false){
 }
 export function supportPoint(s,p){
   if(!inside(p,s.box))return
-  if(s.round&&s.r&&s.p.some(q=>(q[0]-p[0])**2+(q[1]-p[1])**2<s.r**2))return structureAt(s.structure,p)
+  // Fill the outer wedge at a bend. An exposed road bed finishes at its
+  // last station. Extending its level over the descending approach would
+  // create a step one lane radius beyond the joint.
+  if(s.round&&s.r&&s.p.some((q,i)=>
+    (!s.pass||s.kind!=='mountain'||(i>0&&i<s.p.length-1))&&
+    (q[0]-p[0])**2+(q[1]-p[1])**2<s.r**2))return structureAt(s.structure,p)
   if(!s.r)return inShape(p,s)?structureAt(s.structure,p):undefined
   for(let i=1;i<s.p.length;i++){
     const a=s.p[i-1],b=s.p[i],dx=b[0]-a[0],dz=b[1]-a[1]

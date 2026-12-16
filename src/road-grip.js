@@ -97,6 +97,10 @@ export function roadContact(space,p,winter,soaked,y){
       }else surface||=setts
     }
   }
+  // The turning surface extends past the old square intersection of the
+  // two lane strips. A car on a different deck keeps that deck's grip.
+  const junction=d.junctions?.find(j=>inShape(p,j))
+  if(junction&&(y==null||Math.abs(space.height(p)-y)<.95))surface=materials[junction.surface]
   if(surface)return winter?snow:surface.name==='gravel'&&soaked?mud:surface
   for(const f of c.land)if((winter||!d.cover||!f.tags.natural)&&inShape(p,f))return winter?snow:f.tags.natural?sand:f.tags.landuse?setts:tarmac
   if(winter)return slush

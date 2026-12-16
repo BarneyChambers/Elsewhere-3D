@@ -77,6 +77,10 @@ article,.notes,.valley{display:flex;flex-direction:column}
 .eyebrow{color:var(--teal)}
 section[aria-labelledby="utilities"] .pair{margin-top:24px}
 .pair figure{aspect-ratio:1000/498}
+.surveyChapter .pair figure{aspect-ratio:576/216}
+.surveyChapter article{box-shadow:inset 0 0 0 1px var(--line)}
+.surveyChapter .heading{margin:22px 0}
+.surveyChapter .notes{padding:18px}
 .valley{background:var(--light)}
 .valley>div{padding:5px 24px;flex:1;display:flex;flex-direction:column}
 .inset{display:flex;flex-direction:column;justify-content:center;flex:1;padding:11px 0;color:var(--mid);font-size:15px}

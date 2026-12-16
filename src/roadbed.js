@@ -8,7 +8,7 @@ const spacing=4
 // a narrow bench of earth. A falloff outside the shoulders returns the cut
 // and the fill to the hillside. Sample stations relative to the original
 // segment, including negative coordinates, so adjacent sectors always agree.
-export function cutRoadbeds(relief,origin,heights,features,plans){
+export function cutRoadbeds(relief,origin,heights,features,plans,tile){
   const x0=origin[0]-HALF,z0=origin[1]-HALF
   const box=centerBox(origin,HALF+23)
   let distance,targets,protection
@@ -50,6 +50,19 @@ export function cutRoadbeds(relief,origin,heights,features,plans){
         const mid=sample(s)*(1-t)+sample(s+1)*t
         const fade=clamp((r-d)/blend)
         targets[k]=heights[k]+(mid-heights[k]-.013*Math.min(d,edge))*fade*fade*(3-2*fade)
+        // Signed exposure follows the same nearest lane as the bed.
+        // A cutting can uncover rock. An embankment has loose earth.
+        if(tile){
+          if(tile.earthwork)tile.earthwork[k]=0
+          if(f.pass&&d>edge-.65){
+            const delta=heights[k]-mid
+            const amount=clamp((Math.abs(delta)-.39)/2.6)*clamp((d-edge+.65)/2.45)*clamp(fade*1.85)
+            if(amount>.012){
+              tile.earthwork??=new Int8Array(heights.length)
+              tile.earthwork[k]=Math.round(127*amount*Math.sign(delta))
+            }
+          }
+        }
         distance[k]=d2
       }
     })

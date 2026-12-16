@@ -20,7 +20,10 @@ function grows(mask,size,stride,x,z){
   const bottom=Math.max(0,Math.floor(z*stride-.001)),top=Math.min(size,Math.ceil((z+1)*stride+.001))
   for(let j=bottom;j<top;j++){
     for(let k=(j*size+left)*4,end=(j*size+right)*4;k<end;k+=4){
-      if(plantable[mask[k]]&&mask[k+1]>=minGreen)return true
+      if(!plantable[mask[k]]||mask[k+1]<minGreen)continue
+      const band=mask[k+3],code=mask[k+2]
+      if((band===0||band>=211&&band<255)&&code>=216||band===1&&code>24||band===2&&(code&7)>=4)continue
+      return true
     }
   }
   return false
@@ -171,7 +174,14 @@ void main(){
  float endRange=bladeFade.y+bladeFade.z*fract(r.x*7.19+r.y*13.73);
  if(range>=endRange)return;
  ivec2 size=textureSize(splat,0);
- vec3 cover=texelFetch(splat,clamp(ivec2((root/128.+.5)*vec2(size)),ivec2(0),size-1),0).rgb;
+ vec4 cover=texelFetch(splat,clamp(ivec2((root/128.+.5)*vec2(size)),ivec2(0),size-1),0);
+ float band=round(cover.a*255.);
+ // Fractional geological exposure preserves the original turf colour,
+ // but roots need actual soil. Taper density in the uncovered margin.
+ float rock=(band==0.||band>=211.&&band<255.)?smoothstep(.095,216./255.,cover.b):
+            band==1.&&cover.b>.094?1.:
+            band==2.?smoothstep(.0,4.,mod(round(cover.b*255.),8.)):0.;
+ if(rock>=1.||r.z<rock)return;
  int kind=int(floor(cover.r*255./8.));
  if(cover.g<${density} || !(${kinds.map(k=>'kind=='+k).join('||')}))return;
  vec2 mapXZ=root+modelMatrix[3].xz+shift;

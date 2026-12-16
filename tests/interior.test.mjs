@@ -34,7 +34,15 @@ test('visual dressing is deterministic and leaves all walkable space and interac
   assert(roomBatch(parcel.room,true).indices.length<a.indices.length)
   assert(a.data.every(Number.isFinite))
   assert(a.indices.every(i=>i<a.data.length/STRIDE))
-  assert(a.indices.length/3<8200)
+  // Detailed pieces are reserved for the occupied or approaching floor.
+  // The street view must still fit the original budget.
+  const distant=roomBatch(parcel.room,false,undefined,0,undefined,{coarse:true})
+  assert(distant.indices.length/3<8200)
+  assert(a.indices.length/3<24000)
+  assert(distant.indices.length<a.indices.length*.5)
+  assert(distant.data.every(Number.isFinite))
+  assert(distant.indices.every(i=>i<distant.data.length/STRIDE))
+  assert.deepEqual(parcel,saved)
   const identities=new Set()
   for(let n=0;n<192;n++){
     const {room}=example('house',n)

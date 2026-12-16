@@ -1,5 +1,6 @@
 import {add,normal,at,dir,scale,TAU,hash,random,clamp} from './geo.js'
 import {T,norm,plus,faceNormal} from './mesh.js'
+import {runoutClasts} from '../Elsewhere/src/mass-movement.js'
 
 // A broken slab has one dominant bedding plane, a few fractured faces and
 // scree that follows the same grain. All stones share the sector's draw call.
@@ -58,6 +59,29 @@ export function rock(tile,p,r,size){
       const b=tile.h(q)
       slab(tile.near,q,b,rand,axis,stone,stone*rand(.3,.76),scale(c,rand(.85,1.27)),true)
       if(stone>.15)tile.shadows.push([q,stone*1.4,stone*1.4,0])
+    }
+  }
+}
+
+const brokenRock={granite:0x8f8075,basalt:0x464144,limestone:0xb5a282,sandstone:0xb6754b,shale:0x625955}
+// The owner is the sector containing the surveyed centre even if the
+// fragments project over an edge. Space indexes the full collision disc.
+export function buildRunout(tile){
+  for(const s of tile.formations){
+    if(!s.slide?.angular)continue
+    for(const b of runoutClasts(s,tile.box)){
+      const {p,radius,height,angle}=b
+      if(!tile.owns(p))continue
+      const r=random(hash(b.id,s.seed))
+      const y=tile.h(p),direction=dir(angle)
+      const colour=scale(brokenRock[b.rock],r(.78,1.14))
+      const fine=radius<.44
+      slab(fine?tile.near:tile.base,p,y,r,direction,radius,height,colour,fine)
+      tile.shadows.push([p,radius*1.32,radius,angle])
+      if(!fine){
+        tile.solid(p,p,y-.1,height+.1,null,radius*.81)
+        tile.solids.at(-1).clast=b.id
+      }
     }
   }
 }

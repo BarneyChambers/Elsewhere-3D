@@ -13,6 +13,9 @@ import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
 import {canyonIn,canyonSample,canyonHeight} from '../Elsewhere/src/canyons.js'
 import {sampleWaterscape,riverStage} from '../Elsewhere/src/waterscapes.js'
 import {canyonTint} from './canyons.js'
+import {formationSample} from '../Elsewhere/src/landforms.js'
+import {formationTone,slopeTones} from './geomorphology.js'
+import {visibleVault,vaultSkyline} from './vaults.js'
 import {sedimentCoast,depositAt} from '../Elsewhere/src/sediment.js'
 import {basinField} from '../Elsewhere/src/geography.js'
 import {gradeStep} from '../Elsewhere/src/grade.js'
@@ -34,16 +37,19 @@ import {centerBox,hash,dist2,centroid,clamp,mix,scale,hits} from './geo.js'
 // snap to the global height lattice. Moving to another sector preserves the
 // samples both views have in common, including at negative coordinates.
 const samples=[0]
-for(const [step,end] of [[32,384],[64,1024],[128,2304],[256,5376]]){
+for(const [step,end] of [[32,640],[64,1536],[128,3072],[256,5376]]){
   for(let x=samples.at(-1)+step;x<=end;x+=step)samples.push(x)
 }
 const axis=[...samples.slice(1).reverse().map(n=>-n),...samples]
 const size=axis.length
+// Match the filtered grass, gravel and plaster sampled by the close
+// terrain shader. A bright ochre steppe would show a ring at the change
+// of mesh even on perfectly level ground.
 const terrain={
-  ocean:0x4a7480,water:0x53747b,lake:0x47777c,grass:0x7e8349,wood:0x46523c,
+  ocean:0x4a7480,water:0x53747b,lake:0x47777c,grass:0x787649,wood:0x46523c,
   taiga:0x364a3e,forest:0x4c5b3e,rainforest:0x3f5940,desert:0xb7a57b,dunes:0xcab487,
-  tundra:0x8a785b,alpine:0x858581,upland:0x7d794e,steppe:0xb49861,
-  savanna:0xa8955b,ice:0xedefed,glacier:0xdaddd8,scrub:0x878054
+  tundra:0x887451,alpine:0x858581,upland:0x777145,steppe:0x836d42,
+  savanna:0x93804d,ice:0xedefed,glacier:0xdaddd8,scrub:0x826e46
 }
 const facade={brick:0x8e6753,wood:0x837867,stone:0x958b79,plaster:0xb2ab96,concrete:0x97948b}
 const coastalTint={wetland:0x6d844f,grassland:0x9a9d5c,beach:0xddc697,sand:0xc7ae79}
@@ -65,7 +71,7 @@ function cell(v,axis){
 // Insert shore samples in both axes. Continuous rows avoid cracks, while
 // all extra samples interpolate the original lattice (no extra generator
 // calls for the distant slopes). A narrow bank can never tilt a lake.
-function shorelineAxis(plans,offset,k,res,sites,coast,canyons,waterscapes){
+function shorelineAxis(plans,offset,k,res,sites,coast,canyons,waterscapes,formations){
   const knots=new Set(axis)
   // A 256 m stride can skip an entire barrier island. Retain the common
   // survey lattice through the shelf, including beyond the chart edge.
@@ -83,7 +89,7 @@ function shorelineAxis(plans,offset,k,res,sites,coast,canyons,waterscapes){
       if(Math.abs(x)<=4992&&x%(!res||Math.abs(x)>2080?32:16)===0)knots.add(x)
     }
   }
-  if(res)for(let x=-480;x<=480;x+=16)knots.add(x)
+  if(res)for(let x=-544;x<=544;x+=16)knots.add(x)
   // Refine the channel and the benches on a world-anchored lattice.
   // A 32 m horizon cell would close a narrow cleft underneath a flight.
   for(const site of canyons){
@@ -104,6 +110,14 @@ function shorelineAxis(plans,offset,k,res,sites,coast,canyons,waterscapes){
       if(x%step===0)knots.add(x)
     }
   }
+  for(const {box} of formations){
+    const lo=Math.max(-4880,box[k]-offset),hi=Math.min(4880,box[k+2]-offset)
+    for(let x=Math.floor(lo/4)*4;x<=hi;x+=4){
+      const d=Math.abs(x)
+      const step=!res?16:d<480?4:d<1040?8:d<2100?16:48
+      if(x%step===0)knots.add(x)
+    }
+  }
   for(const {box,level} of plans){
     const a=box[k]-offset-68,b=box[k+2]-offset+68
     const stride=!res||level===0?32:b-a<330?4:b-a<960?8:16
@@ -117,6 +131,39 @@ function shorelineAxis(plans,offset,k,res,sites,coast,canyons,waterscapes){
     const span=Math.max(v-(row[i-1]??v),(row[i+1]??v)-v)
     return {v,index,t,span}
   })}
+}
+// The chart is an irregular lattice. A plain average of adjacent triangle
+// normals gives widely spaced rows too much influence at a detail change.
+// Measure both derivatives per metre and use a wider baseline for the sky
+// blocked by the opposite side of a hollow. A plane has zero shelter.
+function reliefLight(pos,xs,zs){
+  const out=new Int8Array(pos.length/3*4),stride=xs.length
+  function reach(axis){
+    return axis.map((x,i)=>{
+      let l=i,r=i
+      while(l>0&&axis[l]>x-160)l--
+      while(r<axis.length-1&&axis[r]<x+160)r++
+      return [i-l,r-i,1/(x-axis[l]||1),1/(axis[r]-x||1)]
+    })
+  }
+  const east=reach(xs),south=reach(zs)
+  for(let j=1;j<zs.length-1;j++){
+    const [up,down,n,s]=south[j]
+    for(let i=1;i<stride-1;i++){
+      const k=i+j*stride,p=3*k+1,y=pos[p]
+      const dx=.5*((pos[p-3]-y)/(xs[i]-xs[i-1])+(y-pos[p+3])/(xs[i+1]-xs[i]))
+      const dz=.5*((pos[p-3*stride]-y)/(zs[j]-zs[j-1])+(y-pos[p+3*stride])/(zs[j+1]-zs[j]))
+      const unit=127/Math.sqrt(1+dx*dx+dz*dz)
+      const [left,right,w,e]=east[i]
+      const xBowl=(pos[p-3*left]-y)*w+(pos[p+3*right]-y)*e
+      const zBowl=(pos[p-3*stride*up]-y)*n+(pos[p+3*stride*down]-y)*s
+      out[4*k]=Math.round(dx*unit)
+      out[4*k+1]=Math.round(unit)
+      out[4*k+2]=Math.round(dz*unit)
+      out[4*k+3]=Math.round(clamp((xBowl+zBowl)*1.8,-1,1)*127)
+    }
+  }
+  return out
 }
 export function panorama(land,origin,res=0,moved){
   const pos=[],colour=[],indices=[]
@@ -137,9 +184,10 @@ export function panorama(land,origin,res=0,moved){
   const shelf=sedimentCoast(land.w)
   const coast=shelf&&hits(shelf.box,centerBox(origin,4800))?shelf:null
   const outlines=reclaim?[...profiles,{box:reclaim.box,level:reclaim.crest}]:profiles
+  const formations=land.w.formationsIn?.(centerBox(origin,4992))??[]
   const edges=regions.length?waterscapes.concat(regions):waterscapes
-  const xs=shorelineAxis(outlines,x0,0,res,sites,coast,canyons,edges)
-  const zs=shorelineAxis(outlines,z0,1,res,sites,coast,canyons,edges),stride=xs.row.length
+  const xs=shorelineAxis(outlines,x0,0,res,sites,coast,canyons,edges,formations)
+  const zs=shorelineAxis(outlines,z0,1,res,sites,coast,canyons,edges,formations),stride=xs.row.length
   const coarse=new Array(size*size)
   function vertex(x,y,z,c,kind){
     colour.push(c>>16,(c>>8)&255,c&255,kind)
@@ -232,17 +280,30 @@ export function panorama(land,origin,res=0,moved){
       }
       break
     }
+    for(const site of formations){
+      const box=site.box
+      if(x<box[0]||z<box[1]||x>box[2]||z>box[3])continue
+      const q=formationSample(site,x,z,h)
+      if(!q)continue
+      if(!close)h=site.host||q.weight<1?r.height(x,z):q.top
+      if(q.roof!=null&&visibleVault(site,origin))h=q.floor
+      if(q.water)h=q.waterLevel
+      const tone=formationTone(site,q,c)
+      c=tone[0];kind=tone[1]
+    }
     const terrain=fields.length?fieldHeight(fields,[x,z],h):h
     const k=vertex(a.v,terrain-(res?0:.65),b.v,c,kind)
     if(i&&j)indices.push(k-stride-1,k-1,k-stride,k-1,k,k-stride)
   }
+  if(formations.length)slopeTones(colour,pos,stride,zs.row.length)
+  for(const s of formations)if(visibleVault(s,origin))vaultSkyline(s,origin,vertex,indices)
   function elevation(p){
     const [i,a]=cell(p[0]-x0,xs.row),[j,b]=cell(p[1]-z0,zs.row)
     const k=(i+j*stride)*3+1,u=k+3*stride
     return a+b<=1?pos[k]+a*(pos[k+3]-pos[k])+b*(pos[u]-pos[k]):
       pos[u+3]+(1-a)*(pos[u]-pos[u+3])+(1-b)*(pos[k+3]-pos[u+3])
   }
-  const trees=res&&!islandArea?canopy(land,fs,origin,res>1024?768:544):[]
+  const trees=res&&!islandArea?canopy(land,fs,origin,res>=1024?1408:544):[]
   const airports=fields.map(f=>fieldPlan(land.w,f.site)).filter(Boolean)
   const chart=waterscapes.filter(site=>hits(site.box,centerBox(origin,halfSpan)))
   const sheet=res?survey(land,fs,origin,res,trees,airports,chart):null
@@ -254,6 +315,7 @@ export function panorama(land,origin,res=0,moved){
   for(const site of ghosts)ghostSkyline(site,origin,vertex,indices)
   if(reclaim)lowlandSkyline(reclaim,origin,vertex,indices)
   for(const dam of dams)hydroSkyline(dam,origin,vertex,indices)
+  const treeStart=pos.length/3
   if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)
   let buildings=regions.length?islandSkyline(regions,origin,vertex,indices):0
   for(const f of fs){
@@ -294,7 +356,13 @@ export function panorama(land,origin,res=0,moved){
     if(plan.accent)distantRoof(plan.accent,h,origin,vertex,indices)
     buildings++
   }
-  return {origin,res,sheet,span:halfSpan*2,treeCount:trees.length,position:Float32Array.from(pos),colour:Uint8Array.from(colour),
+  const slope=reliefLight(pos,xs.row,zs.row)
+  // Billboard corners share the same fade distance in 9 m units.
+  for(let i=0;i<trees.length;i++){
+    const k=4*treeStart+16*i
+    slope[k+3]=slope[k+7]=slope[k+11]=slope[k+15]=trees[i][4]
+  }
+  return {origin,res,sheet,slope,span:halfSpan*2,treeCount:trees.length,position:Float32Array.from(pos),colour:Uint8Array.from(colour),
     indices:pos.length/3>65534?Uint32Array.from(indices):Uint16Array.from(indices),buildings}
 }
 

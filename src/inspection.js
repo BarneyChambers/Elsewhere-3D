@@ -1,6 +1,7 @@
 import {islandAt} from '../Elsewhere/src/isles.js'
 import {fieldSurvey} from '../Elsewhere/app/field-survey.js'
 import {karstSurvey} from './karst.js'
+import {formationReport} from './geomorphology.js'
 import {fallNames} from '../Elsewhere/src/falls.js'
 import {canyonAt,canyonSample,canyonPoint} from '../Elsewhere/src/canyons.js'
 import {sedimentCoast} from '../Elsewhere/src/sediment.js'
@@ -214,13 +215,14 @@ export function inspect(world,p){
       line:rail?.line,spur:rail?.metres}
   }
   const isle=islandReport(world,p,fs)
-  const canyon=canyonSurvey(world,p)
+  const canyon=canyonSurvey(world,p),formation=formationReport(world,p)
   const terrain=world.terrainAt(...p),waterscape=waterSurvey(world,p,terrain)
   const parcels=world.parcelsIn(centerBox(p,1.8))
   const lot=parcels.find(f=>inShape(p,f))||parcels.find(f=>f.buildingId===features[0]?.id)
   const c=world.countryAt(...p),l=world.languageAt(...p),h=world.habitatAt(...p),w=world.watercourseAt(...p)
   return {
     p,seed:world.seed,region:world.region(...p),terrain,habitat:h.natural,fieldwork:fieldSurvey(world,p),
+    hillside:world.hillsideAt(...p),
     country:c?.name,capital:c?.capital?.name,language:l.native===l.name?l.name:l.name+' · '+l.native,
     water:w&&{name:w.name||w.water,width:w.width,elevation:w.elevation},
     lot:lot&&{area:Math.round(lot.area),tenure:lot.ownership,use:lot.landuse,frontage:lot.frontage,id:lot.id,split:lot.split},
@@ -235,6 +237,7 @@ export function inspect(world,p){
     ...(ghost&&{ghost}),
     ...(waterfall&&{waterfall}),
     ...(canyon&&{canyon}),
+    ...(formation&&{formation}),
     ...(isle&&{isle}),
     ...(waterscape&&{waterscape}),
     ...(levels&&{levels}),features:features.slice(0,42)

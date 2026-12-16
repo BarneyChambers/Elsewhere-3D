@@ -14,6 +14,8 @@ import {surveyBanks,updateShore} from './waterscapes.js'
 import {riverSections} from './riverbed.js'
 import {riverCrossings,buildRiverBridge} from './river-bridges.js'
 import {buildCanyons} from './canyons.js'
+import {buildVaults} from './vaults.js'
+import {buildRunout} from './talus.js'
 import {karstMouth} from './karst.js'
 import {plungePool} from './falls.js'
 import {LabelAtlas,signWidth,signHeight} from './label-atlas.js'
@@ -41,8 +43,10 @@ import {buildUniversity} from './university.js'
 import {mountainFloors,shapePasses} from './mountain-pass.js'
 import {quaySurfaces,quayHeight} from './levels.js'
 import {paint} from './ground.js'
-import {groundCover} from './ground-cover.js'
+import {groundCover,earthworkCover} from './ground-cover.js'
 import {ways} from './streets.js'
+import {planJunctions} from './junctions.js'
+import {junctionKerbs} from './roadside.js'
 import {motorSite} from './motor-sites.js'
 import {pointFeature,siteFeature} from './sites.js'
 import {vegetation} from './flora.js'
@@ -53,7 +57,7 @@ import {SIZE,HALF,GRID,dist,dist2,at,add,rect,normal,dir,width,tileKey,tileAt,ti
 
 function representation(f) {
   const t=f.tags
-  if(f.canyon||f.waterscape)return 'landscape'
+  if(f.canyon||f.waterscape||f.formation)return 'landscape'
   if(t.building)return 'structure'
   if(t.place||t.boundary)return 'geography'
   if(t.aeroway)return 'airfield'
@@ -111,6 +115,15 @@ export function mapRecords(fs,box,canyons=[]){
     if(f.roadSurface)entry.roadSurface=f.roadSurface
     if(f.structure&&!f.karst)entry.structure=f.structure
     if(f.karst)entry.karst=f.karst
+    if(f.formation){
+      entry.formation=f.formation
+      if(['section','passage','runout'].includes(f.formation.part)){
+        // The local map displays the clipped path. Profiles for the full
+        // path belong to the atlas, not every sector the line traverses.
+        entry.tags=Object.fromEntries(Object.entries(t).filter(([k])=>
+          !k.endsWith(':profile')&&k!=='structure:marker'&&k!=='sediment:thickness'))
+      }
+    }
     if(f.canyon){
       // Workers send the clipped local line. Keep the full section and
       // station array in the atlas instead of duplicating them per tile.
@@ -211,6 +224,7 @@ class Sector {
     // The detail replay needs the same pull-in exclusions for roadside props.
     this.streets=streetPatch(region.source.filter(f=>hits(f.box,sample)),this.box)
     this.isles=onIslandShelf(w,this.box)
+    this.formations=this.isles?[]:w.formationsIn(this.box)
     this.canyons=this.isles?[]:canyonIn(w,sample)
     this.waterscapes=this.isles?[]:w.waterscapesIn(sample)
     this.vertical=fs.filter(f=>f.transit&&hits(f.box,pad(this.box,64)))
@@ -236,6 +250,7 @@ class Sector {
     for(const f of this.vertical)if(f.kind==='point')this.stations.push(f)
     this.lampPoints=this.fs.filter(f=>f.tags.highway==='street_lamp')
     this.paths=this.fs.filter(f=>f.kind==='line'&&f.tags.highway)
+    this.junctions=this.isles?[]:planJunctions(this.fs,this.box)
     this.blocks=this.fs.filter(f=>f.kind==='area'&&(f.tags.building||water(f.tags)))
     if(this.isles)this.garages=new Map()
     else{
@@ -307,6 +322,10 @@ class Sector {
     buildUniversity(this)
     buildHydro(this)
     buildCanyons(this)
+    if(this.formations.length){
+      buildVaults(this)
+      buildRunout(this)
+    }
     buildLowlands(this)
     buildAbbey(this)
     buildGhostTown(this)
@@ -314,7 +333,7 @@ class Sector {
     airfield(this)
     const box=pad(this.box,35)
     for(const f of this.fs){
-      if(f.canyon||f.yard||f.waterscape)continue
+      if(f.canyon||f.yard||f.waterscape||f.formation)continue
       if(f.ghost&&f.ghost.condition!=='roofed')continue
       if(f.delta||(f.port||f.hydro||f.abbey||f.polder&&f.polder.kind!=='tree')&&!f.tags.building||!hits(box,f.box))continue
       if(f.karst){
@@ -338,6 +357,7 @@ class Sector {
         siteFeature(this,f)
       }
     }
+    junctionKerbs(this)
     if(this.crossings)for(const deck of this.riverDecks.values()){
       if(deck?.extension&&hits(this.box,deck.surface.box))buildRiverBridge(this,deck,crop)
     }
@@ -345,7 +365,7 @@ class Sector {
     assignFleet(this)
     parkHomeCars(this)
     gardens(this)
-    this.cover=groundCover(this)
+    this.cover=earthworkCover(this,groundCover(this))
     vegetation(this)
     if(this.riverDepth)buildRiverCover(this)
     for(const site of this.waterscapes){
@@ -361,8 +381,10 @@ class Sector {
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box,this.canyons)}
     if(!out.near)out.detailLayout=[this.near.n,this.near.indices.length]
     if(mask)out.terrainMaterials=this.terrainMaterials
+    if(this.formations.length)out.formations=this.formations
     openParking(this,out.caravans)
     out.streets=this.streets
+    if(this.junctions.length)out.junctions=this.junctions.filter(j=>hits(j.box,this.box)).map(({p,box,surface})=>({p,box,surface}))
     out.fieldwork=fieldSurvey(this.world,this.origin)
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     if(this.planes)out.planes=this.planes

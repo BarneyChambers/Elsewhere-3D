@@ -136,3 +136,16 @@ test('both presets retain visible roots in original order through sector edges a
     dispose()
   }
 })
+
+test('a bare outcrop suppresses grass in the underlying meadow but preserves a soil margin',()=>{
+  for(const [band,code,empty] of [[0,245,true],[0,30,false],[1,169,true],[2,7,true],[2,1,false],[255,235,false]]){
+    const patch=field(128,12)
+    for(let i=0;i<patch.d.mask.length;i+=4){
+      patch.d.mask[i+2]=code
+      patch.d.mask[i+3]=band
+    }
+    patch.draw(0,0,2)
+    assert.equal(patch.grass.geometry.instanceCount===0,empty,[band,code].join('/'))
+    patch.dispose()
+  }
+})

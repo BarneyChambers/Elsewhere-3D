@@ -37,7 +37,7 @@ self.onmessage=async ({data:q})=>{
         land=new Land(world)
       }
       data=panorama(land,q.origin,q.res,q.moved)
-      files=[data.position.buffer,data.colour.buffer,data.indices.buffer]
+      files=[data.position.buffer,data.colour.buffer,data.indices.buffer,data.slope.buffer]
       if(data.sheet)files.push(data.sheet)
     }else if(op==='departures'){
       data=departures(world,q.fixture)
