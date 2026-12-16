@@ -116,6 +116,18 @@ function waterReport(site,clock,fact){
     site.facts.map(([key,value])=>fact(key,value)).join('')+hr
 }
 
+function islandPanel(q,clock,fact){
+  if(!q)return ''
+  const tide=q.threshold!=null&&localWaterStage('tideway',clock)
+  return '<h3>'+esc(q.island)+' · '+String(q.number).padStart(3,'0')+'</h3>'+
+    fact(q.name,q.metres?readableDistance(q.metres):'Here')+
+    '<p>'+esc(q.description)+'</p><p class="note">'+esc(q.hint)+'</p>'+
+    (q.levels.length?fact('Levels here',q.levels.map(y=>y+' m').join(' · ')):'')+
+    (q.stations?fact('Line '+q.line,q.stations.join(' → ')):'')+
+    (tide?fact('Tide',tide.percent+'% · '+tide.trend)+fact('Netmakers Strand',
+      tide.level>=q.threshold?'Flooded · Take the west road':'Low crossing open'):'')+hr
+}
+
 function survey(a,clock){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
   const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro,polder,abbey,ghost,waterfall,canyon,utility}=a
@@ -126,7 +138,7 @@ function survey(a,clock){
     '<details '+(i===0?'open':'')+'><summary>'+esc(f.name)+' <small>'+readableDistance(f.d)+'</small></summary>'+
     '<div class="attrs">'+Object.entries(f.tags).map(([k,v])=>fact(k,v)).join('')+'</div>'+
     '<p class="note">'+esc(f.id)+'</p></details>').join('')
-  return '<div class="survey"><div>'+waterReport(a.waterscape,clock,fact)+'<h3>Location</h3>'+
+  return '<div class="survey"><div>'+islandPanel(a.isle,clock,fact)+waterReport(a.waterscape,clock,fact)+'<h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Surface elevation',Number(t.elevation.toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
     (utility?hr+'<h3><bdi>'+esc(utility.name)+'</bdi></h3>'+
@@ -381,7 +393,7 @@ export function panel(app){
           '<div class="segment">'+[duration(to),readableDistance(to.metres),to.kind==='Ferry'?'Foot passengers':to.stops+' stop'+(to.stops===1?'':'s')].join('  ·  ')+'</div>'+
           '<div class="station"><b>'+arr+'</b>'+esc(to.name)+'</div></div>'+
           '<p class="note">'+esc(issue||'Take your backpack with you. Your parked vehicle will stay here. Time passes during the journey.')+'</p>'+
-          actions(button('trip:back','All stops','back'),issue?'':['Monorail','Waterbus'].includes(to.kind)&&g.mode==='explore'?
+          actions(button('trip:back','All stops','back'),issue?'':(to.ride||['Monorail','Waterbus'].includes(to.kind))&&g.mode==='explore'?
             button('board','Fast travel','arrow')+button('ride','Ride '+esc(to.ref),'arrow','primary'):
             button('board','Board '+to.kind.toLowerCase(),'arrow','primary'))
       }else{

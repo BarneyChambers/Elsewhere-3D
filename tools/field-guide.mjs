@@ -88,6 +88,11 @@ export function fieldTrip(){
     places.set(f.id,{...site,tour:'landforms'})
     add(code==='flats'?'creeks':code,f,near(f,.1))
   }
+  for(const site of w.islandDestinations()){
+    const f=site.feature
+    places.set(f.id,{...site,tour:'isles'})
+    add(f.isle.slug,f,near(f,.1))
+  }
   const more={pool:dam.pool,catwalk:dam.catwalk,hall:dam.hall,pump:l.pump,fields:l.region,drain:l.reach,
     quarter:l.town,circuit:l.waterbus,beacon:l.beacon,church:abbey.church,cell:abbey.cell,lookout:abbey.lookout,
     store:town.store,loading:town.loading,pit:town.pit}
@@ -144,6 +149,22 @@ export function fieldGuide(trip=fieldTrip()){
     const {name,description}=cards[id].site
     return chapter(id,String(i+41),name,name+'. '+description,esc(body))
   }).join('')
+  const groups=new Map()
+  for(const item of postcards.filter(item=>item.feature)){
+    const {site}=cards[item.id]
+    if(!groups.has(site.group))groups.set(site.group,[])
+    groups.get(site.group).push(item)
+  }
+  const index=Array.from(groups.keys(),(name,i)=>`<a target="_self" href="#isles-${i}">${esc(name)}</a>`).join('')
+  let n=49
+  const isles=Array.from(groups,([name,items],i)=>{
+    const first=n
+    const chapters=items.map(({id,body,hint,feature})=>chapter(id,String(n++),name+' · '+String(feature).padStart(3,'0'),
+      name+'. '+body,esc(body)+'<br><em>'+esc(hint)+'</em>')).join('')
+    return `<section><div class="heading"><h2 id="isles-${i}">${esc(name)}</h2><span>${first} — ${n-1}</span></div>
+      <div class="pair">${chapters}</div>
+      <a target="_self" class="find" href="#outer-isles">Back to the islands ↑</a></section>`
+  }).join('')
   const slot=cards.narrows.site.feature.canyon,gorge=cards.gorge.site.feature.canyon
   const route=station.stops
   const stairs=sites.split.feature.split
@@ -164,7 +185,7 @@ ${read('tools/field-guide.css')}</style></head>
     <div class="intro">
       <p class="eyebrow">Field guide &nbsp; / &nbsp; ${seed}</p>
       <h1 id="title">High <em>&amp;</em> low</h1>
-      <p>Ride above Northwick, follow the canals beneath the bridges or walk between the walls of Niederstadt Narrows. Choose from 48 places to start exploring.</p>
+      <p>Ride above Northwick, follow the canals beneath the bridges or walk between the walls of Niederstadt Narrows. Choose from ${Object.keys(cards).length} places to start exploring.</p>
       <div class="actions">${play('wickhaven','Start at '+station.name)}${locate(sites.station,'Station map')}</div>
     </div>
     <figure>${photo('postcards/wickhaven','A suspended train passes the platform at Wickhaven.')}<figcaption>01 &nbsp; / &nbsp; The hanging train</figcaption></figure>
@@ -174,7 +195,7 @@ ${read('tools/field-guide.css')}</style></head>
     <a target="_self" href="#port">Millham port</a><a target="_self" href="#campus">University</a>
     <a target="_self" href="#works">Waterworks</a><a target="_self" href="#canals">Canals</a>
     <a target="_self" href="#heritage">Heritage</a><a target="_self" href="#waterfalls">Waterfalls</a>
-    <a target="_self" href="#canyons">Canyons</a><a target="_self" href="#utilities">Utilities Way</a><a target="_self" href="#shores">Rivers &amp; coasts</a>
+    <a target="_self" href="#canyons">Canyons</a><a target="_self" href="#utilities">Utilities Way</a><a target="_self" href="#shores">Rivers &amp; coasts</a><a target="_self" href="#outer-isles">Outer Isles</a>
   </nav>
   <section class="line" aria-label="S1 station maps">
     <div class="roundel">S1</div><ol>${stopList(stops)}</ol>
@@ -322,6 +343,12 @@ ${read('tools/field-guide.css')}</style></head>
     <p>Follow the Marstead around its shingle bars, then cross the Birchway salt marshes at low tide. On the map, move the slider to see where the water will reach. In 3D, press <kbd>L</kbd> to read the local survey.</p>
     <div class="pair">${banks}</div>
   </section>
+  <section>
+    <div class="heading"><h2 id="outer-isles">Outer Isles</h2><span>49 — 112</span></div>
+    <p>Choose an island below. The three-digit number next to its name on each card is the geography feature number. Enter that number in Places → Outer Isles in the atlas to find the same view.</p>
+    <nav aria-label="Choose an island">${index}</nav>
+  </section>
+  ${isles}
 </main>
 <footer><div><b>Using the guide offline</b><p>Keep all three HTML files together in one folder. Open the guide in a desktop browser. The atlas and game open in separate tabs. In the game, press <kbd>N</kbd> for the atlas.</p></div>
  <div class="edition">Elsewhere &nbsp; / &nbsp; ${seed}<br>World &nbsp; ${GENERATOR_ID.slice(0,12)}</div></footer>

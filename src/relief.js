@@ -1,3 +1,4 @@
+import {islandSample,onIslandShelf} from '../Elsewhere/src/isles.js'
 import {polderGround,lowlandFrame} from '../Elsewhere/src/lowlands.js'
 import {hydroGround,damsIn} from '../Elsewhere/src/hydropower.js'
 import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
@@ -51,8 +52,15 @@ export function slotBarrier(tile,site,rows){
   }
 }
 
+// Roads and shops can be lower than a surveyed roof. The sector contains
+// both surfaces, with the lower one baked into the triangulated ground.
+function islandBase(w,x,z){
+  const t=islandSample(w,x,z)
+  return t?.excavation??t?.h??0
+}
 export class Relief extends BuiltGround{
   height(x,z,plans,fields){
+    if(onIslandShelf(this.w,[x,z,x,z]))return islandBase(this.w,x,z)
     const h=super.height(x,z)
     const base=plans?.length?waterHeight(plans,x,z,h,undefined,true):h
     const sample=this.w.waterscapesIn&&sampleWaterscape(waterscapeAt(this.w,x,z),x,z,base)
@@ -62,6 +70,11 @@ export class Relief extends BuiltGround{
   grid(p,fs=[],ids,plans=localProfiles(waterProfiles(this,fs),centerBox(p,HALF+48)),fields=airfields(fs)){
     const heights=new Float32Array((GRID+1)**2)
     const x0=p[0]-HALF,z0=p[1]-HALF
+    if(onIslandShelf(this.w,centerBox(p,HALF))){
+      for(let j=0;j<=GRID;j++)for(let i=0;i<=GRID;i++)
+        heights[i+j*(GRID+1)]=islandBase(this.w,x0+i*stride,z0+j*stride)
+      return heights
+    }
     const knots=SIZE/step+4,rows=new Float64Array((GRID+1)*knots)
     // The cubic field is separable. Reuse the horizontal pass for every
     // scanline of the same tile, including a complete halo on each side.

@@ -6,6 +6,7 @@ import {opticFov,eyeHeight} from './optics.js'
 import {roomBatch,upperRoom} from './interior.js'
 import {geometry} from './actors.js'
 import {sectorGeometry,installSectorCulling} from './sector-culling.js'
+import {islandCar} from './isle-carriages.js'
 import {monorailCar,monorailSchedule,trainPosition,carriagePose} from './monorail.js'
 import {waterbusHull,waterbusSchedule,waterbusPose} from './waterbus.js'
 import {FieldProps} from './field-props.js'
@@ -256,6 +257,7 @@ export class View {
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
     installSectorCulling(this.scene,this.tiles)
     this.trains=new Map()
+    this.carriages=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
     this.start=performance.now();this.particles=this.makeWeather();this.traces=new Traces(this)
     this.roadEffects=new RoadEffects(this)
@@ -615,8 +617,10 @@ export class View {
       let train=this.trains.get(f.id)
       if(!train){
         const boat=f.tags.route==='ferry'
-        const body=boat?(this.boatGeo??=geometry(waterbusHull())):(this.trainGeo??=geometry(monorailCar()))
-        const cars=(boat?[0]:[-1,1]).map(()=>{
+        const service=f.transit.service
+        if(service&&!this.carriages.has(service))this.carriages.set(service,geometry(islandCar(service)))
+        const body=service?this.carriages.get(service):boat?(this.boatGeo??=geometry(waterbusHull())):(this.trainGeo??=geometry(monorailCar()))
+        const cars=(boat||service?[0]:[-1,1]).map(()=>{
           const car=visibleMesh(body,this.mat)
           this.scene.add(car);return car
         })
@@ -627,7 +631,7 @@ export class View {
       train.seen=true
       const {at}=trainPosition(train.schedule,g.trainTrip?.route.id===f.id?g.trainTrip.phase:g.time)
       for(const [i,car] of train.cars.entries()){
-        const {p,y,u,pitch}=train.boat?waterbusPose(f,at):carriagePose(f,at+(i?5:-5))
+        const {p,y,u,pitch}=train.boat?waterbusPose(f,at):carriagePose(f,at+(f.transit.service?0:i?5:-5))
         this.pos(p,y,car.position)
         car.rotation.set(0,-Math.atan2(u[1],u[0]),pitch,'YXZ')
         car.visible=Math.hypot(p[0]-g.p[0],p[1]-g.p[1])<this.uniforms.drawLimit.value+20

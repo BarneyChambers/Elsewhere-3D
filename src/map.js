@@ -232,8 +232,13 @@ export class FieldMap{
     if(this.sheet?.fs===fs)return this.sheet
     const sheet={fs,utilities:[],freight:[],hydro:[],lowlands:[],campus:[],abbey:[],ghosts:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],falls:[],canyons:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
     sheet.waterscapes=[]
+    sheet.isles=[]
     for(const f of fs){
       const t=f.tags
+      if(f.isle){
+        sheet.isles.push(f)
+        if(['service','visit','parking'].includes(f.isle.role))continue
+      }
       if(f.waterscape){
         sheet.waterscapes.push(f)
         continue
@@ -258,7 +263,7 @@ export class FieldMap{
           const color=f.ghost?(t.railway?'#ba815e':t.highway==='track'?'#a69a7c':'#837a68'):
             f.abbey?(t.highway==='steps'?'#e7ae67':t.bridge?'#ebb98e':'#c2b58e'):
             f.polder?.kind==='bridge'?'#ddb580':t.railway?'#191d19':street(t)?'#787764':'#9695845e'
-          sheet.roads.push({p:f.p,box:bounds(f.p),width:width(t),color,bore:f.port?.kind==='bore',broken:f.ghost?.kind==='tram'})
+          sheet.roads.push({p:f.p,box:bounds(f.p),width:width(t),color,bore:f.port?.kind==='bore'||!!(f.isle&&t.tunnel),broken:f.ghost?.kind==='tram'})
         }
         if(t.aeroway)sheet.airport.push(f)
         if(t.name&&street(t)){
@@ -319,6 +324,9 @@ export class FieldMap{
       c.beginPath();shape(f.p,true,c)
       for(const ring of f.holes||[])shape(ring,true,c)
       c.fillStyle=building?(t.building==='retail'?'#867158':'#67695d'):water(t)?'#345561':t.aeroway==='apron'?'#535953':t.landuse==='industrial'?'#393b31':t.leisure?'#3a4f3c':'#343f37'
+      if(f.isle)c.fillStyle=({lava:'#4a3936',hazard:'#994036',quarry:'#b27950',deck:'#83725d',pitch:'#39633e',
+        crop:'#716336',crater:'#458984',paddock:'#546638',spring:'#56b7b5',grove:'#597952',fill:'#616157',
+        scar:'#966445',glacier:'#8eafb6',tidal:'#766347',stack:'#82664d',stadium:'#7a5638'})[f.isle.role]||c.fillStyle
       if(f.ghost)c.fillStyle=({roofed:'#b27a53',foundation:'#625a46',shell:'#855947',yard:'#524c43',
         pit:'#76543b',green:'#425038'})[f.ghost.condition||f.ghost.kind]||c.fillStyle
       c.fill('evenodd')
@@ -383,7 +391,7 @@ export class FieldMap{
       const [x,y]=point(p)
       if(x>=0&&x<=w&&y>=0&&y<=h)labels.push({x,y,text,color,priority})
     }
-    const stage=sheet.waterscapes.length&&waterChart(c,sheet.waterscapes,g.clock,shape,point,label,outside)
+    let stage=sheet.waterscapes.length&&waterChart(c,sheet.waterscapes,g.clock,shape,point,label,outside)
     for(const road of sheet.roads){
       const thickness=road.bore?1.9:Math.max(1,road.width*k)
       if(outside(road.box,(thickness/2+1)/k))continue
@@ -392,6 +400,31 @@ export class FieldMap{
       if(road.bore||road.broken)c.setLineDash([5,4])
       c.beginPath();shape(road.p,false,c);c.stroke()
       if(road.bore||road.broken)c.setLineDash([])
+    }
+    for(const f of sheet.isles){
+      const a=f.isle,t=f.tags,p=f.p[0]
+      if(a.role==='visit'){
+        const [x,y]=point(p)
+        c.fillStyle='#fac269';c.strokeStyle='#382b22';c.lineWidth=1.3
+        c.beginPath();c.arc(x,y,3.88,0,TAU);c.fill();c.stroke()
+        label(p,String(a.number).padStart(3,'0')+' · '+t.name,'#ffe4ad',2)
+      }else if(a.role==='service'||a.role==='channel'||a.role==='wall'){
+        c.lineWidth=a.role==='channel'?Math.max(1.44,a.width*k):a.role==='wall'?1.61:2.55
+        c.strokeStyle=a.role==='channel'?'#609aaa':a.role==='wall'?(t.barrier==='hedge'?'#7a9757':'#bf9472'):
+          ({M2:'#ffc154',T3:'#5ec494',C4:'#e06d59',F1:'#ee9581',A5:'#72d5ed'})[t.ref]
+        if(t.tunnel||t.aerialway)c.setLineDash([5,4])
+        c.stroke(shape(f.p));c.setLineDash([])
+      }else if(a.role==='tidal'){
+        stage=localWaterStage('tideway',g.clock)
+        const covered=stage.level>=a.inundation
+        if(covered){c.fillStyle='#4797c9c9';c.fill(shape(f.p,true))}
+        label(centroid(f.p),covered?'Flooded · West diversion':'Open crossing','#a9e9fb',4)
+      }else if(a.role==='parking'){
+        const [x,y]=point(p)
+        c.save()
+        c.fillStyle='#275b84';c.fillRect(x-6,y-6,12,12);c.fillStyle='#e0f2ff'
+        c.textAlign='center';c.font='bold 10px sans-serif';c.fillText('P',x,y+3.5);c.restore()
+      }
     }
     for(const f of sheet.tracks){
       const kind=f.transit.kind

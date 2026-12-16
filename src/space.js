@@ -211,10 +211,10 @@ export class Space{
       updateShore(d,this.waterClock)
     }
     d.rivers=d.features.filter(f=>f.kind==='area'&&water(f.tags))
-    d.channels=d.features.filter(openChannel)
+    d.channels=d.features.filter(f=>f.tags.intermittent!=='yes'&&openChannel(f))
     d.falls=d.features.filter(f=>f.fall)
     d.roads=d.features.filter(f=>!f.transit&&f.kind==='line'&&(f.tags.highway||f.tags.aeroway||f.tags.man_made==='pier'))
-    d.waterAccess=d.roads.filter(f=>f.tags.bridge||f.tags.man_made==='pier')
+    d.waterAccess=d.roads.filter(f=>!f.isle&&(f.tags.bridge||f.tags.man_made==='pier'))
   }
   remove(k){
     const old=this.sectors.get(k)
@@ -290,7 +290,13 @@ export class Space{
       // Do not accumulate cells from unmapped areas during high flights.
       if(this.slots.size>1&&this.slots.has(key(i,j)))this.buildings.set(k,candidates)
     }
-    for(const f of candidates)if(inShape(p,f))return !f.stairs||ref===undefined?f:this.level(f,storey(f.stairs,ref))
+    for(const f of candidates)if(inShape(p,f)){
+      if(f.island){
+        const level=ref??this.height(p)
+        if(level<f.y-.5||level>=f.top-.16)continue
+      }
+      return !f.stairs||ref===undefined?f:this.level(f,storey(f.stairs,ref))
+    }
     return null
   }
   stepAt(p,pad=0){
@@ -301,14 +307,14 @@ export class Space{
     if(Number.isFinite(ref)){
       const floor=this.publicFloor(p,ref)
       if(floor)return floor.y
-      const room=this.room(p)
+      const room=this.room(p,ref)
       if(room?.garage&&ref<room.y+1.4&&inGarage(room,p))return room.y-garageDrop
       if(room?.stairs)return stairHeight(room.stairs,p,ref)
       if(room)return room.y
     }
     const step=this.stepAt(p)
     if(step&&!step.roller)return Math.max(this.height(p),step.y+.01)
-    const room=this.room(p)
+    const room=this.room(p,ref)
     if(room?.garage&&inGarage(room,p))return room.y-garageDrop
     return room?.y??walkHeight(this.get(p)?.surfaces,p,ref,this.height(p,ref))
   }
@@ -316,6 +322,10 @@ export class Space{
     const d=this.get(p)
     if(!d?.shore)return false
     if(quayHeight(d.quays,p,ref)!==undefined)return false
+    if(d.isles&&ref!=null){
+      const floor=publicFloor(d.surfaces,p,ref)
+      if(floor&&!floor.floodable)return false
+    }
     const within=f=>f.p.some((q,i)=>i>0&&(f.widths?inBrook(f,p,i):segDist2(p,f.p[i-1],q)<(width(f.tags)*.5)**2))
     const band=surveyBand(d,p)
     if(band){

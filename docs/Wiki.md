@@ -80,6 +80,16 @@ Press **X** to switch between automatic and manual gears. In manual mode, shift 
 
 [Input](../src/main.js) · [Driving physics](../src/chassis.js) · [Gearbox](../src/gearbox.js) · [Rollover recovery](../src/rollover.js) · [Handling tests](../tests/handling.test.mjs)
 
+## Cars in garages
+
+Choose **Postcards → Mainland → On the road → The open garage**. Walk into the open bay in Wrenwall. Press **E** beside the car and hold **W** to drive out onto the apron.
+
+About seven in ten home garages with room for a car start occupied. The address and seed determine the model and paint. The car faces out and leaves space to walk past. Open the shutter before driving through.
+
+If you take the car away, it stays where you leave it. A save with another vehicle or a barricade in that spot keeps the space occupied.
+
+[Garage parking](../src/garage-parking.js) · [Garage layout](../src/garage-space.js) · [Garage tests](../tests/home-garages.test.mjs)
+
 ## Fuel and roadside stops
 
 Open the **Motor book** with **Shift+V** to compare tank capacity, rated range and UK miles per gallon. Two cars at the same fuel percentage can have different amounts left. Hard acceleration, heavy loads, rough surfaces and high speeds can reduce your range.
@@ -96,9 +106,11 @@ On foot with field glasses, press **Shift+B** and scroll to zoom. Centre an anim
 
 Approach a calm farm animal slowly with greens, carrots, an apple or a pear. Bring an empty bottle for milk. A fed animal remembers you for the rest of that day.
 
+Shots and vehicle impacts register on all ten species, including reindeer, moose, hares and foxes. Terrain and solid cover can interrupt a shot. A crow or bat above the roof clears the car.
+
 Slow down when a herd approaches the road. Animals can run across your path. A slow nudge can send one fleeing. A faster impact can bring it down, slow the car and damage it. Check both ends of the car and any trailer when manoeuvring.
 
-[Field glasses](../src/optics.js) · [Habitats](../src/habitats.js) · [Farm interactions](../src/livestock.js) · [Vehicle contact](../src/wildlife-contact.js) · [Collision tests](../tests/wildlife-contact.test.mjs)
+[Animal hit tests](../tests/fauna-hits.test.mjs) · [Field glasses](../src/optics.js) · [Habitats](../src/habitats.js) · [Farm interactions](../src/livestock.js) · [Vehicle contact](../src/wildlife-contact.js) · [Collision tests](../tests/wildlife-contact.test.mjs)
 
 ## Local maps and journeys
 
@@ -109,6 +121,16 @@ At a station or ferry terminal, press **E** to see departures and check the arri
 To try a short waterbus trip, open **Postcards**, choose **West Gate** in Exploration and start there. Press **E**, select **Weavers Steps** and choose **Ride W1**.
 
 [Local map](../src/map.js) · [Departures](../src/transit.js) · [Waterbus](../src/waterbus.js) · [Passenger tests](../tests/transit.test.mjs)
+
+## Outer Isles
+
+Open **Postcards → Outer Isles**. Choose any of the 64 pictures and select **Start here**. In the atlas, choose **Places → Outer Isles** to see the same stops by number. Use the cross section to compare the surface with the road or walkway.
+
+At Meridian Central, take the stairs to the gold M2 or walk to the green T3 in the boulevard. In Exploration, press **E** at a boarding sign, pick a destination and select **Ride**. C4 climbs to Beacon Hill and A5 links the airport halls. Look for F1 on High Vine.
+
+On Windward Sound, compare the low causeway with the high crossing as the tide changes. In the mountains, try both the tunnel and the route above it. A parked car at a lay-by lets you explore the roads.
+
+[Island geography](../docs/Geography.md) · [Island sectors](../src/isles.js) · [Transit](../src/isle-transit.js) · [Routes and doors](../tests/isles.test.mjs)
 
 ## Photography and free flight
 

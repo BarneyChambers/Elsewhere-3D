@@ -44,6 +44,8 @@ The two city albums start on foot with a camera. Each photograph comes from the 
 
 **Port & quad** adds six more Halcyon visits. Walk along the quay beside **Millham Trader**, look up at the gantries and follow the wagons to the rail shed. At **Northwick University** head for the clock, follow the covered walk or explore the library. Use **L** inside to compare routes from four gates. In the atlas, choose **Places → Infrastructure** for the plans of the port and the campus.
 
+**Outer Isles** adds 64 starts across eight islands. Choose **Up the incline** for a working funicular, **The underground market** for Meridian’s lower streets, or **Inside the paddock** for a dairy yard. [Tour the islands](docs/Geography.md#outer-isles)
+
 **Canyons** has six starts at Niederstadt Narrows and Banyu Raya Gorge. Walk through the slot, compare both rims in the atlas and swim across the river. Open **M** to check the trail or press **L** to measure the walls. [Read the terrain notes](docs/Geography.md#slots-and-gorges).
 
 **Waterfalls** takes you to a cascade, a plunge, a horsetail, tiered falls, a wide curtain and a steep single drop. Start with **Granite staircase**. Press **L** near the pool to inspect the lip and foot elevations, **M** for the channel or **N → Places → Landforms** for the section view. The field guide opens the game in drag-to-look mode.
@@ -80,7 +82,7 @@ Open [localhost:4173](http://localhost:4173/). The build also writes a self-cont
 
 **Utilities Way** has ten new starting points. Choose **Postcards → Power & radio** for the turbines, overhead lines, switchyard, solar farm and communications station. Choose **Service yards** for drinking water, wastewater, district heat, glasshouses and recycling. The two sides of the street join at Wrenington Avenue on Halcyon. Press **L** for the site survey and **N** for the atlas.
 
-For the offline **High & low** tour, run `pnpm guide`. Keep `Field guide.html`, `Elsewhere.html` and `Elsewhere 3D.html` together in `dist`. Open **Field guide.html** and choose a station on S1, board W1 or start a 3D visit at any of 48 locations. The guide reads the pinned generator and checks that each Postcard is still near the right place.
+For the offline **High & low** tour, run `pnpm guide`. Keep `Field guide.html`, `Elsewhere.html` and `Elsewhere 3D.html` together in `dist`. Open **Field guide.html** and choose a station on S1, board W1 or start a 3D visit at any of 112 locations. The guide reads the pinned generator and checks that each Postcard is still near the right place.
 
 If you already cloned the repository, run `git submodule update --init --recursive` to fetch the pinned world generator. `pnpm dev` watches the game source. Refresh the page after a rebuild. `pnpm lint` and `pnpm test` check the code and simulations.
 
@@ -172,6 +174,8 @@ If you have **Field glasses**, press **Shift+B** and zoom with the wheel. Centre
 
 Bring greens, carrots, apples or pears to a farm. Stand still near a calm cow, pig or sheep and use **E**. A cow fills an empty bottle with whole milk. A pig uncovers two mushrooms and loose sheep fleece gives two reels of thread. Each animal accepts one snack per game day. Your journal and feeding history travel with the save.
 
+All ten species can be hit in the game. Shots follow the animal’s animated shape, including reindeer on distant snowfields. Cars and trailers can catch a crossing animal in either direction. Birds and bats can clear the roof. [Wildlife interactions](docs/Wiki.md#wildlife)
+
 [Visit the flock](http://127.0.0.1:4173/#seed=barney&x=19231.9&y=20497.6&z=17&agl=2.15&yaw=265&pitch=-8&clock=604&sky=Clear&fov=41) in Exploration. Choose **Start game** and press **U** to land near five sheep. A hit scatters the flock. Look in **Tab → Vicinity** beside a fallen sheep for one raw steak and one reel of thread. If you already gathered its wool that day, only the steak remains.
 
 An injured cow can scatter a herd. A fallen cow leaves two raw steaks. Cook them with potatoes and carrots for Sunday dinner. Sheep and cattle remember injuries for the day. Uncollected food can spoil while you're away.
@@ -237,6 +241,10 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 Beds and bedrolls allow up to four hours of sleep. A seated rest lasts up to 30 minutes. Hunger and thirst pause while you sleep. Eat or drink before resting if either meter is at 12% or below. Cold or infection can still wake you early. The journal records why you woke. At rest while awake, food drops by about 0.46 percentage points per game hour and water by 0.61. Exertion and hot weather increase consumption. Fishing and travel also advance the clock. A fatal trip ends at the departure point. Fishing uses bait when you cast and awards a catch only if you survive.
 
 Try [climbing a pickup](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3720931.498&y=8773088.138&z=17) or [looking down on the Briar pass](http://127.0.0.1:4173/#seed=Briar-T5MRB6&x=1356352.6&y=3167378.3&z=17&alt=1418.3&yaw=2&pitch=-23&sky=Cloudy&clock=536&level=1). The same movement checks let infected and companions clamber after you.
+
+### Opening a home garage
+
+About seven in ten home garages with enough clearance contain a drivable car. **Postcards → Mainland → On the road → The open garage** starts at an open shutter. Press **E** beside the car and drive out. [How garage parking works](docs/Wiki.md#cars-in-garages)
 
 ## The Motor Book
 

@@ -1,3 +1,5 @@
+import {onIslandShelf} from '../Elsewhere/src/isles.js'
+import {buildIsles} from './isles.js'
 import {buildUtilities} from './utilities.js'
 import {buildAbbey} from './abbey.js'
 import {buildGhostTown} from './ghost.js'
@@ -25,6 +27,7 @@ import {freightYards} from './freight-yard.js'
 import {assignFleet} from './delivery.js'
 import {streetFeatures} from './street-lots.js'
 import {building} from './buildings.js'
+import {parkHomeCars} from './garage-parking.js'
 import {residentialDrives} from './garage-plans.js'
 import {hillsideDwelling,propertyFloors} from './hillside.js'
 import {buildCityLevels,publicFloors} from './city-levels.js'
@@ -91,6 +94,10 @@ export function mapRecords(fs,box,canyons=[]){
     if(f.localDrive||!hits(clip,f.box))continue
     const t=f.tags
     const entry={id:f.id,kind:f.kind,tags:t,group:representation(f)}
+    if(f.isle){
+      entry.isle=f.isle
+      if(f.stratum)entry.stratum=f.stratum
+    }
     if(f.roadSurface)entry.roadSurface=f.roadSurface
     if(f.structure&&!f.karst)entry.structure=f.structure
     if(f.karst)entry.karst=f.karst
@@ -179,15 +186,16 @@ class Sector {
     this.relief=relief
     this.base=new Batch(this.origin);this.near=new Batch(this.origin);this.glass=new Batch(this.origin)
     const sample=pad(this.box,48)
-    this.canyons=canyonIn(w,sample)
-    this.waterscapes=w.waterscapesIn(sample)
+    this.isles=onIslandShelf(w,this.box)
+    this.canyons=this.isles?[]:canyonIn(w,sample)
+    this.waterscapes=this.isles?[]:w.waterscapesIn(sample)
     this.vertical=fs.filter(f=>f.transit&&hits(f.box,pad(this.box,64)))
     this.fs=fs.filter(f=>!f.transit&&hits(f.box,f.delta?.kind==='branch'?pad(this.box,72):sample))
     this.quays=quaySurfaces(this.fs)
-    this.courts=courtyards(this.fs,region,this.seed,this.box)
+    this.courts=this.isles?[]:courtyards(this.fs,region,this.seed,this.box)
     this.ids=new Map(this.fs.map(f=>[f.id,f]))
     this.profiles=localProfiles(profiles,sample)
-    this.airfields=airfields(region.fs,pad(this.box,34))
+    this.airfields=this.isles?[]:airfields(region.fs,pad(this.box,34))
     this.heights=relief.grid(this.origin,this.fs,this.ids,this.profiles,this.airfields)
     this.entrances=this.fs.filter(f=>f.tags.entrance)
     this.pois=this.fs.filter(f=>f.kind==='point'&&(f.tags.shop||f.tags.amenity||f.tags.tourism))
@@ -197,8 +205,11 @@ class Sector {
     this.lampPoints=this.fs.filter(f=>f.tags.highway==='street_lamp')
     this.paths=this.fs.filter(f=>f.kind==='line'&&f.tags.highway)
     this.blocks=this.fs.filter(f=>f.kind==='area'&&(f.tags.building||water(f.tags)))
-    this.district=streetDistrict(w,this.blocks,this.origin)
-    residentialDrives(this,region)
+    if(this.isles)this.garages=new Map()
+    else{
+      this.district=streetDistrict(w,this.blocks,this.origin)
+      residentialDrives(this,region)
+    }
     for(const name of ['solids','rooms','doors','containers','fixtures','labels','lights','outlets','shadows','spawns','vehicles','wrecks','scenery'])this[name]=[]
   }
   h(p){
@@ -247,6 +258,7 @@ class Sector {
     this.scenery.push({key,p,y,theta,scale,tone,tilt})
   }
   build(detail){
+    if(this.isles)return this.finish(buildIsles(this,detail))
     // Reserve a label for each market stall before filling the per-sector
     // sign atlas with street numbers on the surrounding shops.
     furnishCourts(this)
@@ -287,6 +299,7 @@ class Sector {
     }
     freightYards(this)
     assignFleet(this)
+    parkHomeCars(this)
     gardens(this)
     this.cover=groundCover(this)
     vegetation(this)
@@ -296,21 +309,25 @@ class Sector {
     }
     this.banks=surveyBanks(this)
     streetPopulation(this)
-    const mask=paint(this,detail)
+    return this.finish(paint(this,detail))
+  }
+  finish(mask){
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box,this.canyons)}
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     if(this.planes)out.planes=this.planes
     if(this.cover)out.cover=this.cover
     if(this.socks)out.socks=this.socks
     out.paving=pavingTypes[this.district?.family]||0
-    out.surfaces=propertyFloors(this).concat(publicFloors(this))
+    out.surfaces=this.islandFloors??propertyFloors(this).concat(publicFloors(this))
+    if(this.isles)out.isles=true
+    if(this.motion?.length)out.motion=this.motion
     if(this.lines.length)out.lines=this.lines
     if(this.vertical.length)out.features.push(...mapRecords(this.vertical,this.box))
     out.squares=this.courts.filter(c=>this.owns(c.p)).map(({p,kind,nodes})=>({
       p,kind,stalls:nodes.filter(n=>n.type==='stall').length
     }))
     if(this.quays.length)out.quays=this.quays
-    out.shore=shoreMask(out)
+    out.shore=this.isles?new Uint8Array(SIZE*SIZE):shoreMask(out)
     if(this.banks){
       out.bands=this.banks.bands
       out.stages=this.banks.stages
@@ -337,7 +354,7 @@ export class Land {
       if(this.regions.size>=9)this.regions.delete(this.regions.keys().next().value)
       const bounds=centerBox([a*3*SIZE,b*3*SIZE],SIZE*1.5+64+bankReach)
       const fs=streetFeatures(this.w,bounds)
-      this.regions.set(key,{fs,profiles:waterProfiles(this.relief,fs)})
+      this.regions.set(key,{fs,profiles:onIslandShelf(this.w,bounds)?[]:waterProfiles(this.relief,fs)})
     }
     return new Sector(this.w,this.relief,i,j,this.regions.get(key)).build(detail)
   }

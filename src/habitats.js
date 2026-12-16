@@ -53,6 +53,15 @@ export function encounters(d,day,night){
     const key=hash(kind,base)
     result.push({kind,n,p,u,key})
   }
+  if(d.isles){
+    const field=fields.find(f=>f.tags.livestock==='cattle')
+    if(field){
+      // A single herd owns the paddock, even when the fence spans a seam.
+      const p=[(field.box[0]+field.box[2])*.5,(field.box[1]+field.box[3])*.5]
+      if(tileAt(p)===d.key)group('dairy-cow',5,p)
+      return result
+    }
+  }
   // Offshore sand and salt grass have no farm access. Foraging birds
   // can land on either island type, subject to the normal water mask.
   if(d.env.delta||d.env.tidal){

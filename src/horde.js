@@ -1,6 +1,6 @@
 import {infectedInView,applyInjury,rememberImpact} from './infected-hit.js'
 import {crawling,disarmed,impaired,mobility,heightOf} from './injury.js'
-import {livestockInView} from './cattle.js'
+import {animalsInView} from './cattle.js'
 import {guns} from './field-kit.js'
 import {frontRow} from './siege.js'
 import {populateAt,lastVisible,spawnExposed} from './population.js'
@@ -566,17 +566,28 @@ export class Horde{
     for(let d=.48;d<depth;d+=.48){
       if(world.height(at(d))>aim.y+d*ay){depth=d;break}
     }
+    // A distant visible animal can be beyond the local infected encounter
+    // radius. Extend only the wildlife query and only through loaded ground.
+    const self={p:g.p,y:height}
+    const canReach=(from,to)=>{
+      const span=dist(from.p,to.p)
+      if((1-world.project(from.p,from.y,to.p,to.y,.031))*span>.025)return false
+      for(let m=.5;m<span-.12;m+=.5){
+        const q=lerp(from.p,to.p,m/span)
+        if(!world.get(q)||world.height(q)>from.y+(to.y-from.y)*m/span+.02)return false
+      }
+      return true
+    }
+    const hits=[]
+    animalsInView(g,aim,self,depth<46?depth:229,canReach,hits)
     if(id==='comet'){
+      for(const hit of hits)depth=Math.min(depth===46?229:depth,hit.d)
       g.effects.launch(g,{p:at(depth),y:aim.y+ay*depth},height)
       g.shotFX={time:g.time,point:{p:at(depth),y:aim.y+ay*depth},hit:false,id,focused:g.focus}
       g.sound(id);this.hear(g.p,62,1.18)
       return
     }
-    const canReach=(from,to)=>world.project(from.p,from.y,to.p,to.y,.031)>.994
-    const self={p:g.p,y:height}
-    const hits=[]
-    infectedInView(g,aim,self,style,depth,canReach,hits)
-    livestockInView(g,aim,self,depth,canReach,hits)
+    infectedInView(g,aim,self,style,depth,(from,to)=>world.project(from.p,from.y,to.p,to.y,.031)>.994,hits)
     hits.sort((a,b)=>a.score-b.score)
     let point
     for(const {z,animal,contact,part} of hits.slice(0,style.limit)){

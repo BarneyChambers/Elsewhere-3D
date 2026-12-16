@@ -1,3 +1,4 @@
+import {animalFrame as frame,skinDepth} from './fauna-skin.js'
 import * as T from 'three'
 import {dist2} from './geo.js'
 import {compressed} from './files.js'
@@ -60,13 +61,9 @@ async function load(view,key){
     view.scene.add(mesh)
     return mesh
   })
-  return {clips,lod}
+  return {clips,lod,depth:skinDepth(model)}
 }
 
-function frame(clip,age){
-  if(clip.once)return clip.start+Math.min(clip.frames-.001,age*clip.frames/clip.duration)
-  return clip.start+age%clip.duration*clip.frames/clip.duration
-}
 const m=new T.Matrix4(),e=new T.Euler(),tint=new T.Color()
 export function pose(animal,clips,origin){
   // All originals face +Z. Elsewhere's zero heading faces north (-Z).
@@ -75,9 +72,10 @@ export function pose(animal,clips,origin){
   m.makeRotationFromEuler(e)
   const a=m.elements
   for(let j=0;j<12;j++)a[j]*=size
-  if(animal.slide&&phase<.4){
-    const s=animal.slide,t=1-(1-phase/.4)**2
-    m.setPosition(s.p[0]-origin[0]+(p[0]-s.p[0])*t,s.y+(y-s.y)*t,s.p[1]-origin[1]+(p[1]-s.p[1])*t)
+  const slide=animal.slide,duration=slide?.duration??.4
+  if(slide&&phase<duration){
+    const s=slide,f=phase/duration,t=1-(1-f)**2
+    m.setPosition(s.p[0]-origin[0]+(p[0]-s.p[0])*t,s.y+(y-s.y)*(s.duration?f*f:t),s.p[1]-origin[1]+(p[1]-s.p[1])*t)
   }else m.setPosition(p[0]-origin[0],y,p[1]-origin[1])
   const f=frame(clips[action],phase)
   a[3]=Math.floor(f);a[7]=f-a[3]
@@ -118,7 +116,8 @@ export class WildlifeView{
       }
       const {clips,lod}=rig
       const near=d2<((g.glasses||g.photo?119:view.quality?48:29)*a.size)**2
-      const mesh=lod[near?0:1],i=mesh.count++
+      a.skinDepth=rig.depth;a.lod=near?0:1
+      const mesh=lod[a.lod],i=mesh.count++
       const cross=mesh.geometry.attributes.crossPose
       mesh.setMatrixAt(i,pose(a,clips,view.origin))
       mesh.setColorAt(i,tint.fromArray(a.tint))

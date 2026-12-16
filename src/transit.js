@@ -1,3 +1,4 @@
+import {monorailSchedule} from './monorail.js'
 import {consumption} from './climate.js'
 import {waterbusLine,waterbusSchedule} from './waterbus.js'
 import {metroLayout} from '../Elsewhere/src/metro.js'
@@ -78,6 +79,22 @@ export function departures(w,fixture){
   const id=entry.stationId||entry.id.replace(/\/platform$/,'')
   const st=fs.find(f=>f.id===id)||entry
   const t=st.tags,trips=[]
+  if(st.isle?.role==='station'){
+    const route=fs.find(f=>f.id===st.isle.route)
+    if(!route)return {trips}
+    const {stops,service:kind}=route.isle,from=stops.findIndex(s=>s.id===id)
+    const {legs}=monorailSchedule({transit:route.isle})
+    if(from>=0)for(const [i,to] of stops.entries()){
+      if(i===from)continue
+      const sign=Math.sign(i-from),direction=stops.at(sign<0?0:-1).name
+      const first=legs.find(l=>l.from.id===id&&l.sign===sign),last=legs.find(l=>l.to.id===to.id&&l.sign===sign)
+      trips.push({id:to.id,p:to.p,name:to.name,kind,line:route.id,ref:t.ref,stops:Math.abs(i-from),direction,
+        minutes:Math.ceil((last.end-first.start)/60),metres:Math.round(Math.abs(to.at-stops[from].at)),
+        via:route.tags.name,ride:true})
+    }
+    trips.sort((a,b)=>a.metres-b.metres||a.id.localeCompare(b.id))
+    return {id,name:t.name,kind,ref:t.ref,trips}
+  }
   if(st.polder?.kind==='stop'){
     const route=waterbusLine(w.lowlands()),{legs}=waterbusSchedule(route)
     const start=legs.findIndex(l=>l.from.id===id)

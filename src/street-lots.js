@@ -1,3 +1,4 @@
+import {onIslandShelf} from '../Elsewhere/src/isles.js'
 import {add,area,bounds,centroid,contains,dist2,dot,hits,intersection,lerp,nearest,normal,pad,segDist2,street,sub,unit,vergeWalk,width} from './geo.js'
 import {surfaceRoads} from './road-profile.js'
 import {highwayStops} from './highway-stops.js'
@@ -140,6 +141,7 @@ function refit(f,near){
 }
 
 export function streetFeatures(world,box,zoom=19){
+  if(onIslandShelf(world,box))return world.query(box,zoom)
   const fs=highwayStops(world,surfaceRoads(world.query(box,zoom),world.s),box,zoom),conflicts=corridors(fs,box)
   if(!conflicts)return fs
   const lots=new Map()

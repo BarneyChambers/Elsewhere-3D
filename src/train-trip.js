@@ -1,4 +1,5 @@
 import {add,clamp,heading,normal,sub,turn} from './geo.js'
+import {serviceMotion} from './isle-carriages.js'
 import {trainPosition,monorailSchedule,carriagePose} from './monorail.js'
 import {waterbusSchedule,waterbusPose} from './waterbus.js'
 
@@ -7,13 +8,14 @@ import {waterbusSchedule,waterbusPose} from './waterbus.js'
 // Time, statistics and arrival all use the normal boarding transaction once.
 export function startTrainTrip(g,station,ticket){
   const boat=ticket?.kind==='Waterbus'
-  if(g.trainTrip||g.mode!=='explore'||!boat&&ticket?.kind!=='Monorail'||g.driving||g.flight||g.pilot)return false
+  if(g.trainTrip||g.mode!=='explore'||!boat&&!ticket?.ride&&ticket?.kind!=='Monorail'||g.driving||g.flight||g.pilot)return false
   let route
   for(const d of g.space.sectors.values()){
     route=d.lines?.find(f=>f.id===ticket.line)
     if(route)break
   }
   if(!route||boat!==(route.tags.route==='ferry'))return false
+  if(route.transit.service&&route.transit.service!==ticket.kind)return false
   const stops=route.transit.stops
   const a=stops.findIndex(s=>s.id===station),b=stops.findIndex(s=>s.id===ticket.id)
   if(a<0||b<0||a===b)return false
@@ -41,17 +43,19 @@ export function advanceTrainTrip(g,dt){
   g.time+=dt
   r.phase=phase;r.state=state
   const head=r.view===1
+  const info=serviceMotion[r.route.transit.service]
+  const offset=info?head?info.length*.5+.44:-info.length*.5-6:head?10.5:-17.2
   const pose=r.boat?waterbusPose(r.route,state.at+(head?3.96:-13.6)):
-    carriagePose(r.route,state.at+r.sign*(head?10.5:-17.2))
+    carriagePose(r.route,state.at+r.sign*offset)
   const eye=head||r.boat?pose.p:add(pose.p,normal(pose.u),-4.27*r.face)
   const vector=head?dir:sub(centre.p,eye)
-  const angle=heading(vector),tilt=(head?.045:.086)-r.sign*pose.pitch
+  const angle=heading(vector),tilt=(head?.045:.086)-r.sign*(pose.grade??pose.pitch)
   g.camYaw=dt?g.camYaw+turn(g.camYaw,angle)*clamp(dt*15):angle
   g.pitch=tilt;g.yaw=heading(dir)
   g.velocity=dir.map(k=>k*state.speed*r.rate)
   g.speed=state.speed*r.rate
-  g.p=centre.p;g.y=r.boat?1.12:centre.y-3.85
-  r.camera={p:eye,y:r.boat?(head?2.67:4.25):pose.y-(head?2.04:1.3)}
+  g.p=centre.p;g.y=r.boat?1.12:info?centre.y:centre.y-3.85
+  r.camera={p:eye,y:r.boat?(head?2.67:4.25):info?pose.y+(head?1.78:3.26):pose.y-(head?2.04:1.3)}
   g.street=state.stopped?state.from.name:state.to.name
   return phase>=r.end
 }
