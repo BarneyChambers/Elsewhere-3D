@@ -34,7 +34,7 @@ function chart(g){
     return el
   }
   const el=canvas()
-  return {el,sheets,listeners,paint:(enabled=true,goal)=>minimap(g,el,enabled,goal),...frames[0]}
+  return {el,sheets,listeners,paint:(enabled=true,...args)=>minimap(g,el,enabled,...args),...frames[0]}
 }
 
 test('the north-up minimap follows the camera, widens for driving and stays out of photos and instrument views',()=>{
@@ -169,4 +169,27 @@ test('a long trip draws a bounded window from current progress and leaves undisc
   assert(reads.length>3)
   reads.length=0;map.paint()
   assert.equal(reads.length,0)
+})
+
+test('nearby expedition partners and unpinned rallies update without a terrain refresh or a second route',()=>{
+  const g=world(),map=chart(g),peer=[20,-12],meet=[-24,20]
+  map.paint(true,null,peer,meet)
+  assert(map.points.some(([x,y])=>x===210&&y===130))
+  assert(map.points.some(([x,y])=>x===100&&y===210))
+  map.points.length=0
+  peer[0]+=.01
+  map.paint(true,null,peer,meet)
+  assert.equal(map.points.length,0,'skip subpixel updates')
+  peer[0]=32
+  map.paint(true,null,peer)
+  assert(map.points.some(([x,y])=>x===240&&y===130))
+  assert(!map.points.some(([x,y])=>x===100&&y===210))
+  peer[0]=1200
+  map.points.length=0
+  map.paint(true,null,peer)
+  assert.deepEqual(map.points,[[160,160]],'the existing world indicator takes over beyond the local map')
+  peer[0]++
+  map.paint(true,null,peer)
+  assert.equal(map.tiles.length,3,'skip updates when teammates move outside the window')
+  assert.equal(map.sheets.length,1)
 })

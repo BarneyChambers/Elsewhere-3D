@@ -248,7 +248,31 @@ function survivor(c,yaw){
   c.restore()
 }
 
-export function minimap(g,canvas,enabled=true,objective){
+// The compass handles distant expedition signals. Cache only the pixel
+// address so a moving teammate out of range costs no extra repaints.
+function localPixel(p,px,x,z){
+  if(!p)return 0
+  const i=centre+Math.round(p[0]*px)-x,j=centre+Math.round(p[1]*px)-z
+  return i>=13&&i<=side-13&&j>=13&&j<=side-13?j*side+i:0
+}
+
+function expeditionMark(c,pixel,flag){
+  c.save();c.translate(pixel%side,Math.floor(pixel/side));c.beginPath()
+  c.lineJoin='round';c.lineCap='round';c.strokeStyle=ink;c.lineWidth=6
+  if(flag){
+    c.moveTo(-5,10);c.lineTo(-5,-10);c.lineTo(10,-4);c.lineTo(-5,2)
+    c.stroke();c.fillStyle='#ffe082';c.fill()
+    c.strokeStyle=c.fillStyle;c.lineWidth=2;c.stroke()
+  }else{
+    c.arc(0,0,10,0,TAU);c.stroke()
+    c.fillStyle='#93f3c4';c.fill()
+    c.fillStyle=ink;c.beginPath();c.arc(0,-3,3.5,0,TAU);c.fill()
+    c.beginPath();c.arc(0,7,6,Math.PI,TAU);c.fill()
+  }
+  c.restore()
+}
+
+export function minimap(g,canvas,enabled=true,objective,partner,meeting){
   if(!enabled||g.glasses||g.photo||g.dead||g.driving&&g.telemetry){
     if(!canvas.hidden){
       canvas.hidden=true
@@ -266,7 +290,8 @@ export function minimap(g,canvas,enabled=true,objective){
   const pin=!!g.marker,goal=g.marker||objective
   const route=pin&&g.route,next=route&&g.directions?.next
   const index=route&&g.navigator?.path===route?Math.max(1,g.navigator.index):1
-  if(!changed&&chart.ready&&chart.x===x&&chart.z===z&&chart.wide===wide&&chart.yaw===g.camYaw&&
+  const team=localPixel(partner,px,x,z),rally=localPixel(meeting,px,x,z)
+  if(!changed&&chart.ready&&chart.team===team&&chart.rally===rally&&chart.x===x&&chart.z===z&&chart.wide===wide&&chart.yaw===g.camYaw&&
     chart.route===route&&chart.index===index&&chart.nextX===next?.[0]&&chart.nextZ===next?.[1]&&
     chart.pin===pin&&chart.goalX===goal?.[0]&&chart.goalZ===goal?.[1])return
   c.fillStyle=ink;c.fillRect(0,0,side,side)
@@ -279,6 +304,9 @@ export function minimap(g,canvas,enabled=true,objective){
     key(c,wide,mx,my)
     beacon(c,mx,my,pin?cyan:'#ff9a5b',k>1?Math.atan2(dx,-dz):null)
   }else key(c,wide)
+  if(rally)expeditionMark(c,rally,true)
+  if(team)expeditionMark(c,team,false)
+  chart.team=team;chart.rally=rally
   survivor(c,g.camYaw)
   chart.route=route;chart.index=index;chart.nextX=next?.[0];chart.nextZ=next?.[1]
   chart.pin=pin;chart.goalX=goal?.[0];chart.goalZ=goal?.[1]

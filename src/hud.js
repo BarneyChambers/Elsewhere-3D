@@ -224,7 +224,9 @@ export function drawHud(g,view,settings,metrics){
   else metrics.terrainSince??=g.time
   const obj=waiting&&g.time-metrics.terrainSince>=.15?
     {title:'Loading terrain',hint:'Waiting for the ground ahead'}:cockpit||g.objective()
-  minimap(g,$('minimap'),chart,obj.p)
+  const peer=teammate(g),rally=rallyPoint(g)
+  const meeting=rally&&!rally.done&&(!g.marker||dist(rally.p,g.marker)>1)?rally.p:null
+  minimap(g,$('minimap'),chart,obj.p,peer?.p,meeting)
   compass(g)
   const coords=g.flight?`<div class="flightFix"><span><i>X</i> ${g.p[0].toFixed(1)}</span><span><i>Y</i> ${g.p[1].toFixed(1)}</span><span><i>ALT</i> ${g.flight.y.toFixed(1)} m</span><span><i>VIEW</i> ${(Math.round(g.camYaw*180/Math.PI)%360+360)%360}° / ${Math.round(-g.pitch*180/Math.PI)}°</span><span><i>SEED</i> ${esc(g.seed)}</span></div>`:''
   update('objective',`<b>${esc(obj.title)}</b><small>${esc(obj.hint)}${obj.p?' · '+readableDistance(dist(g.p,obj.p)):''}</small>${coords}`)
@@ -291,9 +293,8 @@ export function drawHud(g,view,settings,metrics){
     }
     markers+=`<span class="target ${cls}" style="left:${x*100}%;top:${y0*100}%">${icon(type,19)}${label}${readableDistance(dist(g.p,p))}</span>`
   }
-  const peer=teammate(g),rally=rallyPoint(g)
   if(peer)mark(peer.p,peer.y+2.28,'teammate','link',true,'Team · ')
-  if(rally&&!rally.done&&(!g.marker||dist(rally.p,g.marker)>1))
+  if(meeting)
     mark(rally.p,(rally.y??g.space.height(rally.p))+1.32,'rally','pin',true,'Rally · ')
   if(!g.flight&&!g.pilot&&g.directions)mark(g.directions.next,g.space.ground(g.directions.next)+1.25,'waypoint','pin',true)
   else if(g.marker)mark(g.marker,g.space.height(g.marker)+1.95,'waypoint','pin',true)
