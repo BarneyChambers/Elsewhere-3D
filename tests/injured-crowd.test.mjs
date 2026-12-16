@@ -33,6 +33,25 @@ async function renderCrowd(){
   return {view,crowd,live:crowd.live}
 }
 
+test('only an intervening pursuer fades when the shoulder camera looks away from the movement axis',async()=>{
+  const {view,crowd}=await renderCrowd(),g=world()
+  const z=infected('close',[0,0],17,true)
+  z.scale=1;g.enemies=[z]
+  view.cam.position.set(0,1.31,1.24)
+  view.camDistance=1.24
+  const coverage=(at,aim)=>{
+    z.p=[0,at]
+    g.aim={axis:aim}
+    crowd.sync(view,g)
+    return crowd.bands.find(b=>b.bodies).instanceMatrix.array[15]
+  }
+  for(const aim of [[0,0,1],[0,-.96,-.28],[0,0,-1]]){
+    assert.equal(coverage(0,aim),1)
+    assert.equal(coverage(-.62,aim),1)
+    assert.equal(coverage(1.17,aim),0)
+  }
+})
+
 test('four complete rigs pack idle, injury, flight and detached rows on minimum WebGL2 hardware',async()=>{
   const {view,crowd,live}=await renderCrowd()
   const {data,width,height}=live.texture.image

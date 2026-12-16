@@ -433,6 +433,11 @@ export class Crowd{
     const near=[8,12,18][q]**2,mid=[21,35,50][q]**2,limit=crowdRange[q]**2
     const ahead=g.aim?.axis?[g.aim.axis[0],g.aim.axis[2]]:facing(g.camYaw),buffer=this.visible
     const cx=view.cam.position.x+origin[0],cz=view.cam.position.z+origin[1]
+    // Camera pitch, shoulder offsets and free look can all separate aim
+    // from the line to the player. Project onto the actual sightline once.
+    const sx=g.p[0]-cx,sz=g.p[1]-cz,reach=Math.sqrt(sx*sx+sz*sz)
+    const axisX=sx/(reach||1),axisZ=sz/(reach||1)
+    const shoulder=!g.photo&&!g.flight&&!g.driving&&view.camDistance>.81&&reach>.81
     const cam=view.cam,frustum=cam.projectionMatrix&&this.frustum.setFromProjectionMatrix(
       this.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),cam.coordinateSystem,cam.reversedDepth)
     buffer.length=0
@@ -543,8 +548,8 @@ export class Crowd{
       a[3]=live>=0?live:row;a[7]=live>=0?0:track.fraction
       a[11]=-(1+(z.missing||0)+track.seed*.99999)
       a[15]=crowdPresence(Math.sqrt(d),q,track.seed)
-      if(cameraDistance<10&&!g.photo&&!g.flight&&!g.driving&&view.camDistance>.81&&z.hp>0){
-        a[15]*=lensCoverage(z.p[0]-cx,z.p[1]-cz,cam.position.y-y,scale,ahead[0],ahead[1],view.camDistance)
+      if(cameraDistance<10&&shoulder&&z.hp>0){
+        a[15]*=lensCoverage(z.p[0]-cx,z.p[1]-cz,cam.position.y-y,scale,axisX,axisZ,reach)
       }
       a[12]=z.p[0]-origin[0];a[13]=y;a[14]=z.p[1]-origin[1]
       if(gear&&garment<.5)this.packs.add(gear,model,m,crossPose,i)
