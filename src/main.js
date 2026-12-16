@@ -809,6 +809,24 @@ class App{
     if(this.view&&key!=='mute'){this.view.scale=1;this.view.resize()}
   }
   events(){
+    // Three recreates the GL resources. Suspend play until it is safe to
+    // draw again, even if the browser keeps sending animation frames.
+    canvas.addEventListener('webglcontextlost',e=>{
+      e.preventDefault()
+      this.graphicsLost=true
+      this.benchmark?.flag('Graphics context lost')
+      this.audio.active(false)
+      this.keys.clear();this.input=input();this.wheel.reset();this.dragging=false
+      if(this.game)releaseFocus(this.game)
+      $('graphicsPause').hidden=false
+    })
+    canvas.addEventListener('webglcontextrestored',()=>{
+      this.graphicsLost=false
+      this.last=performance.now();this.frameTimes.reset()
+      if(this.view)this.view.uniforms.mirrorOn.value=0
+      if(this.pointer.foreground)this.audio.active(true)
+      $('graphicsPause').hidden=true
+    })
     // A direct link, keyboard-only navigation and the first settings
     // change are all valid first gestures. Never start sound on page load.
     document.addEventListener('pointerdown',()=>this.audio.unlock(),{capture:true,passive:true})
@@ -898,6 +916,7 @@ class App{
       if(this.game){releaseFocus(this.game);this.game.melee.queue=null}
     })
     addEventListener('keydown',e=>{
+      if(this.graphicsLost&&this.playing&&e.code!=='Escape')return
       if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)this.audio.unlock()
       const g=this.game,key=e.code
       if(this.loading||this.opening||this.panelId==='saving')return
@@ -1097,6 +1116,7 @@ class App{
     })
     canvas.oncontextmenu=e=>e.preventDefault()
     canvas.addEventListener('wheel',e=>{
+      if(this.graphicsLost)return
       if(this.playing)this.benchmark?.flag('Player input')
       if(this.playing&&this.game?.glasses&&!e.ctrlKey){
         e.preventDefault();zoomGlasses(this.game,-e.deltaY);return
@@ -1120,6 +1140,7 @@ class App{
       }
     },{passive:false})
     canvas.onmousedown=e=>{
+      if(this.graphicsLost)return
       if(this.playing)this.benchmark?.flag('Player input')
       if(!this.playing)return
       this.audio.unlock()
@@ -1155,7 +1176,7 @@ class App{
       }
     })
     addEventListener('mousemove',e=>{
-      if(!this.playing||(!this.dragging&&document.pointerLockElement!==canvas))return
+      if(this.graphicsLost||!this.playing||(!this.dragging&&document.pointerLockElement!==canvas))return
       if(Math.abs(e.movementX)>520||Math.abs(e.movementY)>520)return
       takeCamera(this.benchmark,e.movementX,e.movementY)
       if(this.settings.fps||this.benchmark)this.input.mouseAt=e.timeStamp
@@ -1218,6 +1239,11 @@ class App{
     }
   }
   loop(t){
+    if(this.graphicsLost){
+      this.last=t
+      requestAnimationFrame(t=>this.loop(t))
+      return
+    }
     try{
       const raw=Math.max(.00001,(t-this.last)*.001),dt=Math.min(raw,.082)
       this.last=t
