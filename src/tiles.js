@@ -13,6 +13,7 @@ import {plungePool} from './falls.js'
 import {LabelAtlas,signWidth,signHeight} from './label-atlas.js'
 import {streetDistrict,pavingTypes} from './regions.js'
 import {holidayTraffic} from './caravan.js'
+import {openParking} from './parking.js'
 import {Batch,BatchLayout,T} from './mesh.js'
 import {shoreMask} from './shore.js'
 import {gathering,streetPopulation} from './outbreak.js'
@@ -303,6 +304,7 @@ class Sector {
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box,this.canyons)}
     if(!out.near)out.detailLayout=[this.near.n,this.near.indices.length]
     if(mask)out.terrainMaterials=this.terrainMaterials
+    openParking(this,out.caravans)
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     if(this.planes)out.planes=this.planes
     if(this.cover)out.cover=this.cover

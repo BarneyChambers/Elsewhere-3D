@@ -82,6 +82,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Change the weather | [climate](src/climate.js) → [weather](src/weather.js) → [frost](src/frost.js) → [traces](src/traces.js) → [sky](src/sky.js) | [climate](tests/climate.test.mjs) · [climate-cycle](tests/climate-cycle.test.mjs) |
 | Locate a sound | [audio-cues](src/audio-cues.js) → [audio-space](src/audio-space.js) → [audio-mixer](src/audio-mixer.js) → [audio](src/audio.js) | [audio](tests/audio.test.mjs) |
 | Drive a car | [drive-input](src/drive-input.js) → [gearbox](src/gearbox.js) → [chassis](src/chassis.js) → [vehicle-contact](src/vehicle-contact.js) → [vehicles](src/vehicles.js) → [cockpit](src/cockpit.js) | [gearbox](tests/gearbox.test.mjs) · [handling](tests/handling.test.mjs) · [vehicle-contact](tests/vehicle-contact.test.mjs) · [cockpit](tests/cockpit.test.mjs) |
+| Find and enter parked cars | [streets](src/streets.js) → [parking](src/parking.js) → [tiles](src/tiles.js) → [vehicles](src/vehicles.js) → [game](src/game.js) | [city-parking](tests/city-parking.test.mjs) |
 | Match road width, surface and grip | [street-lots](src/street-lots.js) → [road-profile](src/road-profile.js) → [geo](src/geo.js) → [ground](src/ground.js) → [road-grip](src/road-grip.js) → [chassis](src/chassis.js) | [road-profile](tests/road-profile.test.mjs) · [road-grip](tests/road-grip.test.mjs) |
 | Measure fuel use and range | [range](src/range.js) → [petrol](src/petrol.js) → [chassis](src/chassis.js) → [motor-dash](src/motor-dash.js) → [motor-panel](src/motor-panel.js) | [petrol](tests/petrol.test.mjs) · [chassis](tests/chassis.test.mjs) |
 | Place highway fuel stops and motels | [street-lots](src/street-lots.js) → [highway-stops](src/highway-stops.js) → [forecourt](src/forecourt.js) → [interior](src/interior.js) → [game](src/game.js) | [highway-stops](tests/highway-stops.test.mjs) · [roadside-service](tests/roadside-service.test.mjs) |
@@ -199,7 +200,8 @@ Handle station departures and arrival points. Move between timed fast travel and
 
 Draw rights of way, roadside furniture, lights, boundaries and gardens. Place special sites, fountains and landmarks with room for foot traffic.
 
-- **Source** [streets](src/streets.js) · [roadside](src/roadside.js) · [streetlights](src/streetlights.js) · [frontage](src/frontage.js) · [boundaries](src/boundaries.js) · [plots](src/plots.js) · [gardens](src/gardens.js) · [garden-props](src/garden-props.js)
+- **Tests** [city-parking](tests/city-parking.test.mjs)
+- **Source** [streets](src/streets.js) · [parking](src/parking.js) · [roadside](src/roadside.js) · [streetlights](src/streetlights.js) · [frontage](src/frontage.js) · [boundaries](src/boundaries.js) · [plots](src/plots.js) · [gardens](src/gardens.js) · [garden-props](src/garden-props.js)
 - **Source** [fountains](src/fountains.js) · [landmarks](src/landmarks.js) · [sites](src/sites.js) · [worksite](src/worksite.js) · [market](src/market.js) · [courtyards](src/courtyards.js) · [grounds](src/grounds.js) · [signals](src/signals.js)
 - **Tests** [plots](tests/plots.test.mjs) · [streetlights](tests/streetlights.test.mjs) · [landmarks](tests/landmarks.test.mjs) · [courtyards](tests/courtyards.test.mjs) · [specials](tests/specials.test.mjs) · [works](tests/works.test.mjs) · [signals](tests/signals.test.mjs)
 
@@ -303,7 +305,8 @@ Choose tenants and stock. Connect household items, deliveries, shop and yard dis
 Assign a vehicle and its appearance. Build bodywork, glass, lights, cabins and dashboard details, then apply wear and surface changes.
 
 - **Source** [vehicles](src/vehicles.js) · [car-models](src/car-models.js) · [classics](src/classics.js) · [range](src/range.js) · [fleet-trim](src/fleet-trim.js) · [coachwork](src/coachwork.js) · [vehicle-electrics](src/vehicle-electrics.js) · [vehicle-finish](src/vehicle-finish.js)
-- **Source** [vehicle-style](src/vehicle-style.js) · [vehicle-surface](src/vehicle-surface.js) · [underbody](src/underbody.js) · [cabin](src/cabin.js) · [cockpit](src/cockpit.js) · [instruments](src/instruments.js) · [mirror-charms](src/mirror-charms.js) · [pendant](src/pendant.js)
+- **Source** [vehicle-style](src/vehicle-style.js) · [vehicle-surface](src/vehicle-surface.js) · [wreck-body](src/wreck-body.js) · [underbody](src/underbody.js) · [cabin](src/cabin.js) · [cockpit](src/cockpit.js) · [instruments](src/instruments.js) · [mirror-charms](src/mirror-charms.js) · [pendant](src/pendant.js)
+- **Tests** [fleet-fit](tests/fleet-fit.test.mjs)
 - **Source** [paint-range](src/paint-range.js) · [boarding](src/boarding.js) · [body-style](src/body-style.js) · [driver](src/driver.js)
 - **Tests** [classics](tests/classics.test.mjs) · [fleet](tests/fleet.test.mjs) · [range](tests/range.test.mjs) · [cockpit](tests/cockpit.test.mjs)
 - **Tools** [vehicles](tools/vehicles.mjs)

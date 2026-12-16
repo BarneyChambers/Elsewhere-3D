@@ -18,6 +18,14 @@ const up=new Vector3(0,1,0)
 const pairs=fn=>{fn(-1);fn(1)}
 const work=new Set(['trail','guard','crawl','raid'])
 const track=new Set(['race','circuit','flare','sport','muscle'])
+// Lower bumper, side sill and tailpipe heights in the converted bodies.
+// A single ride height leaves steps and valances suspended beneath vans
+// and off-road chassis. Mount the grille at the recessed lamp face too.
+const fittings=[
+  [.276,.259,.307],[.384,.314,.364],[.306,.29,.341],[.402,.438,.542],
+  [.343,.261,.346],[.264,.225,.311],[.544,.459,.56],[.538,.545,.588],
+  [.31,.283,.312],[.274,.251,.297]
+]
 export function trimPlan(record){
   const {number,model,shape,style,cut}=record
   if(cache.has(number))return cache.get(number)
@@ -27,6 +35,8 @@ export function trimPlan(record){
   const top=x=>shell(deck,x,0)
   const [front,light]=bodyPoint(shape,2.21,fit.nose[1])
   const [rear]=bodyPoint(shape,-2.215,.6)
+  const [lip,sill,outlet]=fittings[model]
+  const [face]=bodyPoint(shape,fit.nose[0]+.02,fit.nose[1])
   const [cx,cy]=bodyPoint(shape,carriers[model].x,carriers[model].h)
   const wide=record.tune.halfWidth
   const commercial=model===2,pickup=model===3
@@ -46,17 +56,17 @@ export function trimPlan(record){
     tube(x-.061,y,z,x+.033,y,z,r,iron)
     tube(x+.031,y,z,x+.04,y,z,r*.83,c)
   }
-  const chin=(y,c)=>{
-    box(front-.064,y,0,.226,.093+cut*.011,wide*1.77,c)
-    box(front-.044,y-.068,0,.234,.051,wide*1.83,rubber)
+  const chin=c=>{
+    box(front-.092,lip,0,.216,.068+cut*.006,wide*1.65,c)
+    box(front-.083,lip-.046,0,.212,.031,wide*1.68,rubber)
   }
   const grille=(w,h,c)=>{
-    box(front-.036,light,0,.123,h+.045,w+.042,c)
-    box(front+.025,light,0,.024,h,w,rubber)
+    box(face-.039,light,0,.135,h+.033,w+.042,c)
+    box(face+.025,light,0,.024,h,w,rubber)
     const n=style==='lux'?5+cut*2:2+cut%3
     for(let i=1;i<=n;i++){
-      if(style==='lux')box(front+.044,light,w*(i/(n+1)-.5),.022,h,.017,alloy)
-      else box(front+.043,light+h*(i/(n+1)-.5),0,.014,.016,w-.024,c)
+      if(style==='lux')box(face+.044,light,w*(i/(n+1)-.5),.022,h,.017,alloy)
+      else box(face+.043,light+h*(i/(n+1)-.5),0,.014,.016,w-.024,c)
     }
   }
   const rack=(c,lamps)=>{
@@ -73,12 +83,13 @@ export function trimPlan(record){
     })
     roof=false
   }
-  const steps=(h,c)=>{
+  const steps=c=>{
     const [a,b]=fit.axle
+    // The pickup has an open bed behind a short, forward cab.
+    const start=pickup?.275:a+.442,end=b-.438,mid=(start+end)*.5
     pairs(s=>{
-      const mid=(a+b)*.5
-      box(mid,h,wide*s*.976,b-a-.84,.088,.14,rubber)
-      box(mid,h+.059,wide*s*.998,b-a-.9,.038,.132,c)
+      box(mid,sill,wide*s*.929,end-start,.067,.223,rubber)
+      box(mid,sill+.039,wide*s*.988,end-start-.032,.025,.115,c)
     })
   }
   const spoiler=(height,c)=>{
@@ -95,7 +106,7 @@ export function trimPlan(record){
   if(work.has(style)){
     const high=style==='crawl'||style==='guard'
     const y=light+(high?.132:-.013)
-    chin(light*.56,iron)
+    chin(iron)
     // Wraparound nudge bar, with a skid plate under the nose.
     pairs(s=>{
       const z=s*(.288+cut*.044)
@@ -106,7 +117,7 @@ export function trimPlan(record){
     })
     tube(front+.068,y,-.324-cut*.044,front+.068,y,.324+cut*.044,.04,iron)
     box(front+.061,light*.49,0,.101,.192,.601,cut%2?alloy:rubber,-.17)
-    steps(.322,cut===1?alloy:iron)
+    steps(cut===1?alloy:iron)
     if(pickup){
       box(-.145,.972,0,.476,.419,1.27,iron)
       pairs(s=>{
@@ -124,8 +135,8 @@ export function trimPlan(record){
     }
   }else if(track.has(style)){
     const full=style==='circuit'||style==='race',big=style==='muscle'
-    steps(.246,cut===4?'accent':'body')
-    chin(.257,full?'accent':'body')
+    steps(cut===4?'accent':'body')
+    chin(full?'accent':pickup||commercial?iron:'body')
     grille(.65+cut*.054,.144+cut*.017,big?alloy:iron)
     if(!pickup&&!commercial)spoiler(full?.233+cut*.031:big?.118:.081+cut*.016,cut%2?'body':rubber)
     const x=1.483,bonnet=top(x)
@@ -142,16 +153,17 @@ export function trimPlan(record){
       })
     }
     pairs(s=>{
-      if(full||cut===4)box(front-.065,.284,wide*.835*s,.354,.114,.037,iron,-.224)
-      const z=.472*s
-      tube(rear+.19,.254,z,rear-.063,.254,z,.069,alloy)
-      tube(rear-.062,.254,z,rear-.069,.254,z,.054,rubber)
-      if(full)box(rear+.053,.279,.263*s,.275,.18,.026,rubber,.21)
+      if(full||cut===4)box(front-.107,lip+.025,wide*.8*s,.29,.091,.03,iron,-.224)
+      if(s===1&&(pickup||commercial))return
+      const z=.503*s
+      tube(rear+.313,outlet+.068,z,rear-.018,outlet,z,.045,alloy)
+      tube(rear-.016,outlet,z,rear-.024,outlet,z,.034,rubber)
+      if(full)box(rear+.106,outlet,.263*s,.275,.138,.026,rubber,.21)
     })
   }else if(style==='trade'||style==='cold'||style==='haul'){
-    chin(light*.508,iron)
+    chin(iron)
     grille(.918,.207,iron)
-    steps(.369,alloy)
+    steps(alloy)
     if(pickup){
       box(-.102,.954,0,.583,.435,1.344,iron)
       box(-.107,1.192,0,.62,.061,1.396,alloy)
@@ -171,12 +183,13 @@ export function trimPlan(record){
     const luxury=style==='lux',economy=style==='city'
     grille(luxury?.637+cut*.047:.69-cut*.055,luxury?.295:.159,luxury?alloy:iron)
     const c=luxury?alloy:economy?rubber:'body'
-    chin(.333,c)
+    chin(c)
     pairs(s=>{
       const z=s*(.521+cut*.022)
-      if(economy||luxury&&cut===1)spot(front-.006,light*.674,z,.069+cut*.007,lens)
-      else box(front-.028,light*.69,z,.13,.055,.241,lens)
-      box(rear+.067,.378,z,.213,.089,.363,c)
+      const fog=model===8||commercial?face:front
+      if(economy||luxury&&cut===1)spot(fog-.026,light*.674,z,.069+cut*.007,lens)
+      else box(fog-.058,light*.69,z,.143,.055,.241,lens)
+      box(rear+(model===6?.222:.089),outlet+.061,z,.212,.068,.31,c)
     })
     if(model===8&&economy){
       roof=true
@@ -184,7 +197,7 @@ export function trimPlan(record){
       box(cx,cy+.112,0,.21,.138,.454,amber)
     }else if(luxury){
       box(front-.13,top(front-.13)+.031,0,.067,.116,.041,alloy)
-      steps(.283,alloy)
+      steps(alloy)
     }else if(!economy&&(model===1||model===6||model===9))rack(iron,false)
     else if(model===9||model===5||cut===4)spoiler(.071,c)
   }

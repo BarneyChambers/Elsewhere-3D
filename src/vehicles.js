@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import {TouringFleet} from './caravan-view.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {FleetTrim} from './fleet-trim.js'
+import {crushWreck} from './wreck-body.js'
 import {Coachwork,vehicleFit} from './coachwork.js'
 import {carDoors} from './boarding.js'
 import {carRotation} from './driver.js'
@@ -16,7 +17,7 @@ import {visiblePaint,schemes} from './paint-range.js'
 import {series} from './range.js'
 import {arrivalHeight} from './exploration-cars.js'
 import {springUniforms,springPose,installDamage,setDamage,sidePanels} from './vehicle-finish.js'
-export {suspension}
+export {suspension,names as vehicleAssets}
 
 const names=['rusty-abandoned-car','rusty-abandoned-suv','rusty-old-pickup-truck','rusty-old-van',
   '1990s-family-sedan','1980s-boxy-station-wagon','compact-cargo-van','compact-pickup-truck',...classics.map(v=>v.file)]
@@ -58,26 +59,31 @@ async function vehicleType(name,view){
   const tex=parts[0].material.map
   tex.colorSpace=THREE.NoColorSpace;tex.anisotropy=4;tex.needsUpdate=true
   return parts.map((p,lod)=>{
-    const geo=p.geometry
+    const geo=p.geometry,k=names.indexOf(name)
+    if(k<4){
+      const mask=crushWreck(geo,k)
+      if(mask)geo.setAttribute('burn',new THREE.BufferAttribute(mask,2,true))
+    }
     if(geo.attributes.color){geo.setAttribute('dyed',geo.attributes.color);geo.deleteAttribute('color')}
     const material=view.material({vehiclePaint:{value:tex},
-      paintedSide:{value:new THREE.Vector4(...sidePanels[names.indexOf(name)])}})
+      paintedSide:{value:new THREE.Vector4(...sidePanels[k])}})
     material.defines.VEHICLE=1
+    if(geo.attributes.burn)material.defines.SALVAGE=1
     if(lod)material.defines.DISTANT=1
     const mesh=new THREE.InstancedMesh(geo,material,limit)
     mesh.setColorAt(0,tint[0]);mesh.count=0;mesh.frustumCulled=false
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
-    if(names.indexOf(name)>=4)installStyle(geo,limit,lod===0)
+    if(k>=4)installStyle(geo,limit,lod===0)
     if(lod===0){
       mesh.layers.enable(1);mesh.layers.enable(2)
-      const config=cabins[names.indexOf(name)-4]
+      const config=cabins[k-4]
       if(config){
         material.defines.CABIN=1
-        const fit=vehicleFit[names.indexOf(name)-4]
+        const fit=vehicleFit[k-4]
         installDamage(geo,limit,true)
         Object.assign(material.uniforms,{...springUniforms(),
           axleData:{value:new THREE.Vector4(...fit.axle,fit.hub,fit.z)},
-          carDoor:{value:new THREE.Vector4(...carDoors[names.indexOf(name)-4])},
+          carDoor:{value:new THREE.Vector4(...carDoors[k-4])},
           glassStops:{value:new THREE.Vector4(...(config.stops??[3,-3,0,0]))},
           faceWindows:{value:new THREE.Vector4(...config.wind)},sideWindows:{value:new THREE.Vector4(...config.sides)},
           posts:{value:new THREE.Vector4(...config.post)},rails:{value:new THREE.Vector2(config.sill,config.top)}

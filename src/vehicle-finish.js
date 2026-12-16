@@ -52,6 +52,9 @@ export function springPose(mat,v,fit){
 }
 
 export const chassisVertex=`
+#ifdef SALVAGE
+ attribute vec2 burn;
+#endif
 #if defined(CABIN) || defined(COACH)
  attribute vec4 damageZones,tyreState;
  uniform vec4 wheelMotion,deflection,tyrePhases;
@@ -146,6 +149,19 @@ export const tradePaint=`
       shine+=.067*cover;
     }
   }
+  #ifdef SALVAGE
+    // Both channels are free on unpowered shells. Keep a jagged lip of
+    // old glass at the edges of the openings and blacken the inner metal.
+    float opening=vehicleInfo.z+(mud-.5)*.33;
+    if(opening>.537)discard;
+    float soot=smoothstep(.21,.92,vehicleInfo.y+(mud-.437)*.85);
+    vec3 oxide=albedo*vec3(.878,.807,.738)+vec3(.086,.043,.03)*mud;
+    vec3 ash=vec3(.076,.074,.072)+oxide*(.115+.251*mud);
+    albedo=mix(oxide,ash,soot);
+    albedo=mix(albedo,vec3(.188,.225,.218),smoothstep(.38,.54,opening));
+    if(dot(vn,ray)>0.)albedo*=.188;
+    spec=.035;shine=.031;
+  #endif
 #endif
 `
 
@@ -233,6 +249,9 @@ export const windshieldFunctions=`
 
 
 export const chassisDeform=`
+#ifdef SALVAGE
+  vehicleInfo.yz=burn;
+#endif
 #ifdef CABIN
   residue=panelDirt;
   accent=coachAccent;

@@ -44,6 +44,7 @@ import {deckFloor,deckMove,landStep,restoreSupport,placeCargo,shedCargo} from '.
 import {Navigation} from './navigation.js'
 import {groundStep} from './ground-motion.js'
 import {Space,suppressWrecks} from './space.js'
+import {restoreParking} from './parking.js'
 import {Survival} from './survival.js'
 import {Horde,MAX_INFECTED,infected,infectedState,infectedSnapshot} from './horde.js'
 import {profession} from './professions.js'
@@ -152,6 +153,7 @@ export class Game extends Survival{
     }
   }
   integrate(d){
+    restoreParking(this,d)
     suppressWrecks(d,this.wreckage)
     restoreBreaks(this,d)
     this.space.add(d)
@@ -443,7 +445,13 @@ export class Game extends Survival{
     const view=interactionView(this)
     let best=windowTarget(this,2.4,false,view)||null
     const push=(item,action,label,range=2.66)=>{
-      const rank=action==='door'?doorTarget(this,view,item):objectTarget(this,view,item,action,range)
+      let rank=action==='door'?doorTarget(this,view,item):objectTarget(this,view,item,action,range)
+      // A salvage boot is still the real interaction point. Once it is
+      // reachable, aiming at the wreck's side should select it as well.
+      if(action==='search'&&item.kind==='car'&&a.decks.get(item.id)?.wreck){
+        rank??=objectTarget(this,view,a.decks.get(item.id).v,'car',3.74)
+        label='Search wreck  ·  '+item.name
+      }
       if(rank&&(!best||rank.tier<best.tier||rank.tier===best.tier&&rank.score<best.score))
         best={item,action,label,...rank}
     }

@@ -1,4 +1,5 @@
 import {clearLamp} from './streetlights.js'
+import {parkedShell,roadworthy,streetBays} from './parking.js'
 import {stoneRail,riverside} from './chinese-rivers.js'
 import {signalHead} from './signals.js'
 import {socket} from './lamp-impact.js'
@@ -198,9 +199,14 @@ export function placeCar(tile,p,u,id,r,drivable=false,wreck){
     return
   }
   const model=wreck??r.int(0,3)
-  tile.wrecks.push({id,p,y,u,model})
-  tile.obstacle(p,u,4.41,1.87,y,[1.46,1.72,1.74,2.04][model],id)
-  tile.loot(id,add(p,u,-2.02),y+.9,'car','Car boot')
+  parkedShell(tile,{id,p,y,u,model})
+  if(roadworthy(tile,p,id,wreck===undefined)){
+    const running=tile.roadworthy??=new Set()
+    running.add(id)
+    // Every street pitch has its own stream. Parking lots share one
+    // with neighbouring spaces, so keep the old vegetation draws there.
+    if(wreck!==undefined)return
+  }
   if(r()<.6)weeds(tile,add(p,normal(u),.93),r,.54,1.4)
   if(r()<.34)bush(tile,add(p,u,2),r,.88)
 }
@@ -224,9 +230,9 @@ const third=4.41/3,parkingRadius=Math.hypot(third/2,1.87/2)+.055
 const probes=[-third,0,third]
 function intervals(tile,id,s,e,len){
   // Anchor object intervals to the original feature, never to the clipping window.
-  return (pitch,margin,fn)=>{
+  return (pitch,margin,fn,halo=0)=>{
     const offset=margin+pitch*random(hash(id+'/'+pitch,tile.seed))()*.78
-    for(let j=Math.max(0,Math.floor((s-offset)/pitch));offset+j*pitch<Math.min(e,len-margin);j++){
+    for(let j=Math.max(0,Math.floor((s-halo-offset)/pitch));offset+j*pitch<Math.min(e+halo,len-margin);j++){
       const z=offset+j*pitch,r=random(hash(id+'/'+pitch+'/'+j,tile.seed))
       fn(z,r,id+'/'+pitch+'/'+j,j)
     }
@@ -235,34 +241,47 @@ function intervals(tile,id,s,e,len){
 
 function parking(tile,f,u,q,len,k,each,record){
   const t=f.tags,w=width(t),id=f.id+'/'+k
-  const rural=!vergeWalk(t)&&linedRoute(t)
+  const rural=!vergeWalk(t)&&linedRoute(t),sides=[]
   each(22,7,(x,r,ref,j)=>{
     const side=r()<.5?-1:1
     const p=q(x,side*(w/2-1.16)+r(-.24,.27))
-    if(!tile.owns(p)||w<5.2||!clear(tile,p))return
+    if(!tile.owns(p)){
+      // A neighbouring sector owns this station. Reserve its potential
+      // kerb on narrow streets, without creating another copy of the car.
+      if(!record&&w<7.1&&r()>=.26)sides[j]=side
+      return
+    }
+    if(w<5.2||!clear(tile,p))return
     const occupied=r()
     if(occupied<.26)return
     const d=r()<.83?r(-.102,.102):r(-.7,.7)
-    const ax=dir(Math.atan2(u[1],u[0])+d+(side===1?Math.PI:0))
+    const angle=Math.atan2(u[1],u[0])+(side===1?Math.PI:0)
+    const ax=dir(angle+d)
     const drive=r()<.115
     if(!drive&&(record||rural&&occupied<.76))return
     // A parked car spans several metres. Keep its end caps and the
     // centre clear of crossings, path mouths and other roads. Try
     // nearby stations in the same pitch to preserve the car and loot ID.
     const gap=roadSpace(tile)
+    const fits=(spot,axis)=>probes.every(d=>gap(add(spot,axis,d),parkingRadius,f.id,k))&&
+      rect(spot,axis,4.7,2.1).every(q=>clear(tile,q))
     for(const step of [0,3.13,-3.13,5.91,-5.91]){
       const spot=add(p,u,step)
       if(!tile.owns(spot)||x+step<3.76||x+step>len-3.76)continue
-      if(!probes.every(d=>gap(add(spot,ax,d),parkingRadius,f.id,k)))continue
-      if(!rect(spot,ax,4.7,2.1).every(q=>clear(tile,q)))continue
+      if(!fits(spot,ax))continue
       if(record)record(ref,spot,r)
       else{
-        placeCar(tile,spot,ax,ref,r,drive,wreckModel(id,j,tile.seed))
+        sides[j]=side
+        // The old layout could angle a vehicle 40° into a single lane.
+        // Retain its accepted position and recheck the parallel footprint.
+        const aligned=w<8.5&&Math.abs(d)>.104&&dir(angle+d*.123)
+        placeCar(tile,spot,aligned&&fits(spot,aligned)?aligned:ax,ref,r,drive,wreckModel(id,j,tile.seed))
         if(!drive)travellers(tile,f,q,x+step,side,u,ref)
       }
       break
     }
-  })
+  },record?0:11)
+  return sides
 }
 
 // Classifieds replay only the private-car pitches of a segment. In a
@@ -282,7 +301,8 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
   if(!t.bridge&&!t.tunnel){
     if(urban)kerbs(tile,f,u,q,s,e,len,k)
     else if(rural&&f.detour)guardRails(tile,f,u,v,q,s,e,len,k)
-    parking(tile,f,u,q,len,k,each)
+    const sides=parking(tile,f,u,q,len,k,each)
+    streetBays(tile,f,k,u,q,s,e,len,clear,sides)
     if(!rural)each(14,4,(x,r,ref)=>{
       const side=r()<.5?-1:1,ax=side===1?u:[-u[0],-u[1]]
       const p=q(x,side*(w/2+r(.78,1.71)))

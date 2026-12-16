@@ -1,5 +1,6 @@
 import {series} from './range.js'
 import {bodyPoint} from './body-style.js'
+import {wreckHeight} from './wreck-body.js'
 import {poseRoll} from './rollover.js'
 import {lowered} from './tyre-condition.js'
 import {classics} from './classics.js'
@@ -90,12 +91,13 @@ export function shell(deck,x,z){
     const carrier=deck.style?.carrier||carriers[deck.v.model||0]
     if(Math.abs(x-carrier.x)<carrier.length*.5&&Math.abs(z)<.629)return carrier.h+.338
   }
-  if(deck.bed&&x<deck.cab)return deck.bed
+  if(deck.bed&&x<deck.cab)return deck.wreck?wreckHeight(2,x,deck.bed,z):deck.bed
   const a=deck.style?.curve||profiles[deck.k]
   let i=2
   while(i<a.length-2&&x>a[i])i+=2
   const h=mix(a[i-1],a[i+1],clamp((x-a[i-2])/(a[i]-a[i-2])))
-  return h-.024*clamp((z/.53)**2)
+  const top=h-.024*clamp((z/.53)**2)
+  return deck.wreck?wreckHeight(deck.k-4,x,top,z):top
 }
 // Invert the same YZX suspension rotation as the renderer. The body
 // tilts around the axle plane, so both feet and ledges shift horizontally
