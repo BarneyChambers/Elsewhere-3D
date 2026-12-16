@@ -76,7 +76,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Assign and save action bar slots | [inventory](src/inventory.js) → [action-bar](src/action-bar.js) → [survival](src/survival.js) → [main](src/main.js) → [hud](src/hud.js) → [survivor-save](src/survivor-save.js) | [action-bar](tests/action-bar.test.mjs) · [inventory](tests/inventory.test.mjs) |
 | Set infected occupations and loot | [Zombie-outfits.json](docs/Zombie-outfits.json) → [professions](src/professions.js) → [outbreak](src/outbreak.js) → [horde](src/horde.js) → [survival](src/survival.js) → [finds](src/finds.js) | [professions](tests/professions.test.mjs) · [infected-gear](tests/infected-gear.test.mjs) |
 | Draw infected outfits | [infected-designs](src/infected-designs.js) → [infected-costumes](src/infected-costumes.js) → [crowd](src/crowd.js) → [shaders](src/shaders.js) → [wound-view](src/wound-view.js) | [infected-costumes](tests/infected-costumes.test.mjs) · [injured-crowd](tests/injured-crowd.test.mjs) |
-| Change an animation | [characters](tools/characters.mjs) → [survivor](src/survivor.js) → [body-motion](src/body-motion.js) → [footing](src/footing.js) → [stride](src/stride.js) | [models](tests/models.test.mjs) · [body-motion](tests/body-motion.test.mjs) · [animation](tests/animation.test.mjs) |
+| Change an animation | [characters](tools/characters.mjs) → [survivor](src/survivor.js) → [body-motion](src/body-motion.js) → [ground motion](src/ground-motion.js) → [footing](src/footing.js) → [stride](src/stride.js) | [models](tests/models.test.mjs) · [body-motion](tests/body-motion.test.mjs) · [animation](tests/animation.test.mjs) |
 | Track a wild animal | [habitats](src/habitats.js) → [wildlife](src/wildlife.js) → [observations](src/observations.js) → [wildlife-panel](src/wildlife-panel.js) | [wildlife](tests/wildlife.test.mjs) |
 | Resolve vehicle impacts with wildlife | [vehicle-contact](src/vehicle-contact.js) → [wildlife-contact](src/wildlife-contact.js) → [wildlife](src/wildlife.js) → [cattle](src/cattle.js) → [cattle-pose](src/cattle-pose.js) → [wildlife-view](src/wildlife-view.js) | [wildlife-contact](tests/wildlife-contact.test.mjs) · [wildlife](tests/wildlife.test.mjs) |
 | Change the weather | [climate](src/climate.js) → [weather](src/weather.js) → [frost](src/frost.js) → [traces](src/traces.js) → [sky](src/sky.js) | [climate](tests/climate.test.mjs) · [climate-cycle](tests/climate-cycle.test.mjs) |
@@ -233,7 +233,7 @@ Identify a field, grade the runway, assemble the terminal and paint the apron. F
 Resolve prompts, travel speed, obstacles and water entry. Check foot placement, window traversal, climbing, sitting and the camera at close range.
 
 - **Source** [interaction](src/interaction.js) · [pace](src/pace.js) · [traversal](src/traversal.js) · [mantle](src/mantle.js) · [swim](src/swim.js) · [window-entry](src/window-entry.js) · [window-repair](src/window-repair.js) · [climb-pose](src/climb-pose.js)
-- **Source** [footing](src/footing.js) · [stride](src/stride.js) · [treads](src/treads.js) · [eye-view](src/eye-view.js)
+- **Source** [ground-motion](src/ground-motion.js) · [footing](src/footing.js) · [stride](src/stride.js) · [treads](src/treads.js) · [eye-view](src/eye-view.js)
 - **Tests** [pace](tests/pace.test.mjs) · [climbing](tests/climbing.test.mjs) · [swim](tests/swim.test.mjs) · [traversal](tests/traversal.test.mjs) · [window-entry](tests/window-entry.test.mjs) · [eye-view](tests/eye-view.test.mjs) · [prop-climb](tests/prop-climb.test.mjs)
 
 ### Survivor and animation

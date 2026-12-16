@@ -1,3 +1,4 @@
+import {groundStep} from './ground-motion.js'
 import {finishCare} from './livestock.js'
 import {inWell} from './stairs.js'
 import {add,sub,clamp,clip,dist,dist2,dot,facing,right,unit,heading,turn,lerp} from './geo.js'
@@ -44,6 +45,14 @@ function useDoor(g,f){
   g.doorTimers[f.id]={from:before,to:open?0:1,until:g.time+length,length}
   g.sound(open?'doorShut':'door',f.p,1,f.y);g.navVersion++
   return true
+}
+// Fractions of the authored clips. The state change, container sound and
+// hand share one contact marker. Hold through a missed 50 ms display frame.
+export const reachMarkers={
+  Fixing_Kneeling:{length:1.18,approach:.068,contact:.345,hold:.462,release:.66},
+  Chest_Open:{length:.91,approach:.076,contact:.511,hold:.638,release:.815},
+  PickUp_Table:{length:.746,approach:.047,contact:.322,hold:.464,release:.654},
+  Interact:{length:.656,approach:.044,contact:.322,hold:.466,release:.651}
 }
 function finish(g,f){
   if(f.done)return
@@ -95,8 +104,9 @@ export function startInteraction(g,obj,door){
   if(wasOpen&&dist(g.p,obj.p)<.81){g.message('Step clear of the door');return}
   const height=obj.y-g.y
   const name=door?'Interact':height<.43?'Fixing_Kneeling':height<.79?'Chest_Open':height<1.16?'PickUp_Table':'Interact'
-  const length=name==='Interact'?.656:name==='Fixing_Kneeling'?1.18:name==='Chest_Open'?.91:.746
-  const f={obj,door,name,length,wasOpen,time:0,contactAt:name==='Chest_Open'?.511:name==='Fixing_Kneeling'?.345:.322}
+  const markers=reachMarkers[name]
+  const f={obj,door,name,markers,length:markers.length,wasOpen,time:0,contactAt:markers.contact}
+  const length=f.length
   // Don't pull the survivor off a stair tread to line up the latch animation.
   const onSteps=door&&g.room?.stairs&&inWell(g.room.stairs,g.p,.3)
   if(onSteps||g.air||g.swimming||g.stagger||g.speed>1.2||g.attack||g.horde.nearest<2.16||door&&!obj.a){
@@ -143,19 +153,21 @@ export function interactionStep(g,input,dt){
     const q=lerp(f.from,f.to,t)
     const next=g.space.move(g.p,sub(q,g.p),g.y,.33)
     if(dist2(next,q)>.01){g.interaction=null;g.speed=0;return false}
+    groundStep(g,g.p,next,sub(q,g.p))
     g.speed=dist(g.p,next)/dt;g.p=next;g.y=g.space.ground(next,g.y)
     const step=f.startYaw+turn(f.startYaw,f.step)*ease(t*2.7)
     g.yaw=step+turn(step,f.yaw)*ease((t-.41)/.59)
     return true
   }
   if(!f.gesture){
+    groundStep(g,g.p,f.to,sub(f.to,g.p))
     g.p=f.to.slice();g.y=g.space.ground(g.p,g.y);g.yaw=f.yaw;g.speed=0;g.volume=.32
     f.gesture=g.gesture={name:f.name,length:f.length,reach:true}
   }
   const t=f.progress=clamp((f.time-f.duration)/f.length)
   if(t>=f.contactAt&&!f.done)finish(g,f)
-  const after=t-f.contactAt
-  f.weight=ease((t-.047)/(f.contactAt-.063))*ease((.247-after)/.148)
+  const {approach,contact,hold,release}=f.markers
+  f.weight=ease((t-approach)/(contact-approach-.016))*ease((release-t)/(release-hold))
   if(f.door){
     const edge=openAmount(g,f.obj)
     f.target=doorHandle(f.obj,edge,f.side)

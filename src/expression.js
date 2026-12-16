@@ -34,7 +34,7 @@ export class Expression{
   }
   reset(){
     this.state.set(0,0,0,0)
-    this.chat=0
+    this.chat=this.listening=0
   }
   // Lids, horizontal and vertical saccades in millimetres and jaw opening.
   animate(t,dt,frame={},actor={}){
@@ -44,6 +44,9 @@ export class Expression{
     const dead=frame.dead?smooth((frame.time-frame.deathTime)*1.25):0
     if(frame.talking)this.chat+=dt
     else this.chat=0
+    const beat=this.chat%8.84
+    this.listening=frame.talking?smooth((beat-5.23)/.23)*smooth((5.93-beat)/.22)+
+      smooth((beat-7.69)/.24)*smooth((8.81-beat)/.31):0
     const calm=frame.focus?.12:frame.talking?.43:1
     const x=calm*(Math.sin(Math.floor(p*.81)*7.731)*1.29+.24*Math.cos(t*4.31))
     const y=calm*(Math.cos(Math.floor(p*1.26)*5.12)*.45+.091*Math.sin(t*3.2))

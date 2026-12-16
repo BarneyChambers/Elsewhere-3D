@@ -269,6 +269,55 @@ for(const name of Object.keys(outfits)){
       assert(!g.interaction)
     }
   })
+  test(name+' cancels before touch, releases the sampled pose and retries without a duplicate sound or reveal',async()=>{
+    const actor=await rig(name)
+    for(const y of [.18,.69,.99,1.36])for(const hz of [30,60,120]){
+      const tile=flat(),p=[0,-1.74]
+      tile.containers.push({id:'tin',p,y,kind:'food',name:'Shelf'})
+      tile.solids.push({a:p,b:p,y:0,h:y,r:.3})
+      const g=world({mode:'explore',outfit:name},tile)
+      actor.reset()
+      const events=[]
+      g.onPanel=id=>events.push([id,g.time])
+      g.sound=id=>{if(id==='pack')events.push([id,g.time])}
+      const tick=(keys={},dt=1/hz)=>{
+        const substeps=Math.ceil(35*dt)
+        advance(g,dt,keys,substeps/dt)
+        actor.root.position.set(g.p[0],g.y,g.p[1])
+        actor.pose(g,g.time,dt)
+        return actor.hand.getWorldPosition(new Vector3())
+      }
+      for(let i=0;i<hz*.39;i++)tick()
+      aimAt(g,p,y)
+      g.interact()
+      const first=g.interaction
+      assert(first)
+      while(first.progress<first.contactAt-.09&&first.time<2)tick()
+      const hand=actor.hand.getWorldPosition(new Vector3())
+      const z=g.p[1],after=tick({s:true})
+      assert(g.p[1]>z&&!g.interaction)
+      assert.equal(events.length,0)
+      assert(hand.distanceTo(after)*hz/60<.12,'one-frame release '+[y,hz,hand.distanceTo(after)])
+      for(let i=0;i<hz*.46;i++)tick()
+      aimAt(g,p,y);g.interact()
+      const retry=g.interaction
+      assert(retry)
+      let hit=false
+      for(let i=0;i<hz*3&&g.interaction;i++){
+        const stall=retry.time<retry.duration+retry.length*retry.contactAt&&
+          retry.time+.05>=retry.duration+retry.length*retry.contactAt
+        tick({},stall?.05:1/hz)
+        if(events.length&&!hit){
+          hit=true
+          assert(retry.progress>=retry.contactAt&&retry.progress<=retry.markers.hold)
+          assert(actor.grip.touchDistance<.04,'hand error '+[name,y,hz,actor.grip.touchDistance])
+        }
+      }
+      assert(hit&&!g.interaction)
+      assert.deepEqual(events.map(e=>e[0]),['pack','loot'])
+      assert.equal(events[0][1],events[1][1])
+    }
+  })
   test(name+' enters water gradually and breathes while swimming or treading',async()=>{
     const actor=await rig(name),t=flat()
     t.features.push({kind:'line',p:[[-64,-10],[64,-10]],tags:{waterway:'river',width:10}})

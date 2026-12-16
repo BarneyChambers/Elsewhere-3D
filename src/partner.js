@@ -4,6 +4,7 @@ import {inWell} from './stairs.js'
 import {boardingPartner} from './passenger.js'
 import {settle} from './company.js'
 import {depthAt} from './swim.js'
+import {groundStep} from './ground-motion.js'
 import {planVault,travelFrame} from './traversal.js'
 import {deckMove,deckFloor,dropFrame} from './mantle.js'
 
@@ -143,6 +144,7 @@ export function updatePartner(g,dt){
   const delta=add([0,0],movement,speed*dt),h=g.crouch?1.26:1.65
   const dest=a.support?deckMove(g.space,a,delta,a.y,.29,h,a.support===g.support?g.p:null):
     g.space.move(a.p,delta,a.y,.29,h)
+  groundStep(a,a.p,dest,delta,a.immersion<.28&&!a.descent)
   a.velocity=sub(dest,a.p).map(k=>k/dt)
   a.speed=Math.hypot(...a.velocity)
   const waiting=a.follow&&!guard&&!a.attack&&d>3.64&&a.speed<.09&&a.stagger<=0
@@ -161,7 +163,7 @@ export function updatePartner(g,dt){
 export function companionPose(g,a){
   const passenger=!a.approach&&(a.ride||a.board)&&g.vehicles[a.ride||a.board.id]
   const talking=!!g.talking,down=a.health<=0
-  return {...a,
+  return {...a,groundTravel:a.groundTravel,
     space:g.space,time:g.time,room:passenger?null:g.space.room(a.p,a.y),
     driving:passenger&&a.ride,passenger,vehicles:g.vehicles,
     camYaw:passenger?g.camYaw:a.yaw,pitch:down?.52:.12,stamina:100,

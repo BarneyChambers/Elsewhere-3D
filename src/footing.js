@@ -1,4 +1,5 @@
 import {Quaternion,Vector3} from 'three'
+import {steps} from './ground-motion.js'
 import {soleProfile,matchTread} from './treads.js'
 import {inWell,stairHeight} from './stairs.js'
 import {stepUnder} from './space.js'
@@ -61,6 +62,71 @@ function solve(leg){
   setRotation(boot,footOrientation)
 }
 
+const up=new Vector3(0,1,0)
+const flatAxis=new Vector3(1,0,0)
+
+// A cycle is centred on mid-stance. During support the ankle moves back
+// exactly one metre per metre travelled. Swing adds one smooth stride, so
+// neither position nor velocity jumps at wrap. Separate the passing knees
+// and point the toes slightly outward when crossing the line of travel.
+function fitStride(g,actor,leg,target,rotations,phase,ground){
+  const {goRight,goLeft,back,crouch,jog,sprint,move,stride,poseYaw:yaw}=actor
+  const side=goRight+goLeft
+  const across=(goRight-goLeft)/Math.sqrt(Math.max(side,.0001))
+  const ahead=(1-side-2*back)/Math.sqrt(Math.max(1-side,.0001))
+  const blend=side/Math.max(.001,side+back)
+  const {side:high,back:reverse,lowSide,lowBack}=steps
+  const plant=reverse.stance+(high.stance-reverse.stance)*blend
+  const peak=reverse.lift+(high.lift-reverse.lift)*blend
+  const sign=leg.offset?1:-1
+  const cross=smooth((side+back+crouch)/.41)
+  const load=smooth((move-.21)/.61)*smooth((actor.balance.launch-.185)/.486)
+  const run=1-cross
+  const planted=smooth((.226-.072*sprint-Math.abs(phase))/.096)
+  const weight=load*(cross+run*jog*planted)
+  const kick=load*run*jog*(1-sprint)
+  // Ease out the exaggerated heel kick of the source jog while keeping
+  // the moving knee and the faster sprint's natural flight phase.
+  target.y-=kick*Math.max(0,target.y-ground-.436)*.59
+  if(weight<.0001)return
+  const {root}=actor,{bottom,toe,localToe,bind}=leg.profile
+  const s=Math.sin(yaw),c=Math.cos(yaw),t=phase<0?1+phase:phase
+  const stance=plant+(lowBack.stance+(lowSide.stance-lowBack.stance)*blend-plant)*crouch-.049*Math.abs(across)
+  const swing=clamp((t-stance)/(1-2*stance))
+  const arc=Math.sin(Math.PI*swing)**2
+  const travel=stride*(smooth(swing)-t)
+  const u=travel+(clamp(travel,-.309,.339)-travel)*run
+  const width=.101+.039*crouch+.193*Math.abs(across)-.047*crouch*Math.abs(across)
+  const x=sign*(width+arc*.019)+across*u
+  const z=ahead*u-.033+.041*arc
+  const dx=c*x+s*z,dz=s*x-c*z
+  if(!g.room)ground=g.space.height([g.p[0]+dx,g.p[1]+dz])
+  const rise=(peak+(lowBack.lift+(lowSide.lift-lowBack.lift)*blend-peak)*crouch+.027*jog)*arc
+  // A tilted heel extends below the rest-pose ankle during a release.
+  // Give the sole room to roll through the blend. On a grade include the
+  // actual high end of the boot, not just the sample below the ankle.
+  if(!g.room&&Math.abs(ground-g.y)>.006){
+    const px=g.p[0]+dx,pz=g.p[1]+dz
+    ground=Math.max(ground,g.space.height([px+s*.17,pz-c*.17]),g.space.height([px-s*.09,pz+c*.09]))
+  }
+  const tx=root.position.x+dx,tz=root.position.z+dz
+  target.x+=(tx-target.x)*weight
+  target.z+=(tz-target.z)*weight
+  target.y+=(ground+bottom+.005+rise+.093*(1-weight)-target.y)*weight
+  const toeOut=sign*(.054+.142*side)+.051*across
+  const rotation=new Quaternion().setFromAxisAngle(up,Math.PI-yaw-toeOut)
+    .multiply(new Quaternion().setFromAxisAngle(flatAxis,arc*(.068+.243*(1-2*swing))*ahead)).multiply(bind)
+  leg.tread={rotation,weight,forward:new Vector3(s+sign*.21*c*side,0,-c+sign*.21*s*side)}
+  if(toe){
+    rotations.push([toe,toe.quaternion.clone()])
+    toe.quaternion.slerp(localToe,weight)
+  }
+  leg.shadow.x+=(tx+s*.052-leg.shadow.x)*weight
+  leg.shadow.z+=(tz-c*.052-leg.shadow.z)*weight
+  leg.shadow.y+=(ground-leg.shadow.y)*weight
+  leg.shadow.opacity+=(1-arc-leg.shadow.opacity)*weight
+}
+
 export class Footing{
   constructor(root,mesh){
     this.mesh=mesh
@@ -114,7 +180,7 @@ export class Footing{
     const step=this.pivot
     if(step){
       step.t=Math.min(1,step.t+dt/step.length)
-      const swing=smooth((step.t-.115)/.827)
+      const swing=smooth((step.t-steps.pivot.plant)/(steps.pivot.land-steps.pivot.plant))
       step.leg.plantedYaw=step.from+turn(step.from,yaw)*swing
       if(step.t===1)this.pivot=null
     }
@@ -261,7 +327,8 @@ export class Footing{
       const ground=deck?clamp(floor+this.deckLift(g,leg,deck,vertex,target),g.y-.22,g.y+.31):
         stair?Math.max(g.y-.277,floor+stepCorrection):Math.max(floor+stepCorrection,g.room?g.room.y:g.space.height(foot))
       const gap=floor-g.y
-      const phase=Math.abs((actor.phase/TAU+leg.offset+.5)%1-.5)
+      const local=(actor.phase/TAU+leg.offset+.5)%1-.5
+      const phase=Math.abs(local)
       const width=.12-.063*actor.sprint-.041*(actor.goLeft+actor.goRight)
       const support=1-smooth((phase-width)/.14)
       const idle=1-actor.move
@@ -271,10 +338,10 @@ export class Footing{
       const contact=gap<.056&&arc<.019&&planted>.82&&g.speed>.33&&actor.move>.55&&!actor.motion
       leg.shadow.y=ground
       leg.shadow.opacity=Math.max(g.seat?.weight||0,1-smooth(gap/.21))
-      if(!actor.treads&&contact&&!leg.standing&&g.time-this.lastStep>.158){
-        this.lastStep=g.time
-        g.footfall([ox+a.x,oz+a.z],leg.offset?1:-1)
-      }
+      // A slow frame may cross the whole contact window. Test the swept
+      // phase once, then emit effects from the solved foot position below.
+      const marker=(local+.11-.047*actor.sprint+1)%1
+      const hit=marker<actor.balance.advance&&g.speed>.33&&actor.move>.52&&!actor.motion
       leg.standing=contact
       if(contact&&!leg.anchor){
         leg.anchor={x:a.x+ox,z:a.z+oz,index:pick}
@@ -304,17 +371,26 @@ export class Footing{
       }
       const correction=ground+.004-floor
       target.y+=clamp(correction*(correction>0?1:follow),g.seat?-.228:stair?-.227:-.108,stair?.364:deck?.318:.122)
+      if(!stair&&!doorstep&&!actor.treads&&!g.seat&&!g.support&&!g.down&&!g.melee?.active&&!g.stagger&&!g.attack&&
+        !g.interaction&&!actor.motion&&!actor.balance.brake&&actor.land<.02){
+        fitStride(g,actor,leg,target,rotations,local,ground)
+      }
       if(actor.treads){
         const toe=leg.profile.toe
         if(toe)rotations.push([toe,toe.quaternion.clone()])
         matchTread(g,actor,leg,actor.treads,target)
       }
       actor.fight.sole(leg,actor,target)
+      if(hit&&!actor.treads&&g.time-this.lastStep>.15){
+        this.lastStep=g.time
+        g.footfall([ox+leg.shadow.x,oz+leg.shadow.z],leg.offset?1:-1)
+      }
       const {brake,takeoff,launch}=actor.balance
       const press=brake||takeoff
       if(press?.lead===leg&&Number.isFinite(press.x)){
         const x=press.x-ox-target.x,z=press.z-oz-target.z
-        const release=brake?(brake.age-.146)/.203:(launch-.206)/.318
+        const markers=brake?steps.brake:steps.push
+        const release=((brake?brake.age:launch)-markers.hold)/(markers.release-markers.hold)
         const hold=(1-smooth(release))*Math.min(1,.387/(Math.hypot(x,z)||1))
         target.x+=x*hold;target.z+=z*hold
         leg.shadow.x+=x*hold;leg.shadow.z+=z*hold

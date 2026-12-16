@@ -1,4 +1,5 @@
 import {clamp,decay,turn} from './geo.js'
+import {steps} from './ground-motion.js'
 import {deckFloor} from './mantle.js'
 
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
@@ -7,21 +8,70 @@ const gravity=12.25
 
 // These offsets are local to the imported skeleton. The camera, capsule,
 // interaction targets and saved character transform stay in world space.
+// Reuse the last *solved* local pose, including the hand IK. An interrupt
+// clears the interaction immediately. Only its visual residual decays, and
+// a new action always owns the bones on its first frame.
+export class ReachRelease{
+  constructor(actor){
+    this.bones=actor.mesh.skeleton.bones.map(b=>[b,b.quaternion.clone()])
+    this.root=actor.hips.position.clone()
+    this.reset()
+  }
+  reset(){this.pending=false;this.weight=0;this.age=Infinity}
+  advance(g,dt){
+    if(g.interaction||g.air||g.vault||g.dead||g.board||g.driving||g.evading||g.stagger||
+      g.attack||g.swimming||g.seat||g.focus||g.effects?.toss||g.melee?.active){this.reset();return}
+    if(this.pending){
+      this.age=0;this.pending=false
+    }
+    if(!Number.isFinite(this.age))return
+    this.age+=dt
+    this.weight=1-smooth(this.age/this.duration)
+  }
+  save(actor,f){
+    if(!f?.gesture||f.progress>=.92)return
+    for(const [bone,q] of this.bones)q.copy(bone.quaternion)
+    this.root.copy(actor.hips.position)
+    this.yaw=actor.poseYaw
+    this.duration=f.name==='Fixing_Kneeling'?.283:.206
+    this.pending=true
+  }
+  apply(actor){
+    if(!this.weight)return
+    actor.hips.position.lerp(this.root,this.weight)
+    for(const [bone,q] of this.bones)bone.quaternion.slerp(q,this.weight)
+  }
+}
+
 export class BodyMotion{
   constructor(actor){
     this.offset=actor.face.offset
+    this.release=new ReachRelease(actor)
     this.reset()
   }
   reset(){
+    this.release.reset()
     this.offsetYaw=this.inertia=this.cruise=this.scan=this.squat=0
     this.impact=this.landing=this.shield=this.chill=this.idle=0
     this.shiftX=this.shiftZ=0
     this.stopLoad=this.stopShift=this.stopTurn=0
     this.attention=null;this.checkAt=0
+    this.afterRun=this.urgent=this.listening=this.huddle=0
+    this.exhaleUntil=this.breathAt=this.warnUntil=this.warnAt=0
+    this.listenAt=3.6+this.offset*.64;this.listenStart=-4;this.listens=0
     this.standing=true;this.launch=Infinity;this.brake=this.takeoff=null
+    this.meter=this.facing=null;this.distance=this.travel=this.nextSide=0
+    this.pushLoad=this.pushShift=this.turnLoad=0
     this.plantClock=Infinity;this.plantForce=0
   }
   prepare(actor,g,dt){
+    const meter=g.groundTravel
+    if(this.meter!==meter){
+      this.meter=meter
+      this.distance=meter?meter.distance-meter.last:0
+    }
+    this.travel=meter?clamp(meter.distance-this.distance,0,.61):g.speed*dt
+    if(meter)this.distance=meter.distance
     const active=g.seat||g.board||g.driving||g.air||g.vault||g.swimming||g.evading||g.down||
       g.dead||g.attack||g.stagger||g.interaction||g.melee?.active||g.effects?.toss||g.talking
     // The eyes and shoulders can follow a small change of view alone.
@@ -41,7 +91,18 @@ export class BodyMotion{
       this.offsetYaw=side*delta>0?side*Math.max(0,Math.abs(this.offsetYaw)-.76*Math.abs(delta)):
         decay(this.offsetYaw,0,22,dt)
     }else this.offsetYaw=0
-    actor.poseYaw=g.yaw+this.offsetYaw
+    this.release.advance(g,dt)
+    let target=g.yaw+this.offsetYaw
+    if(this.release.weight)target+=turn(target,this.release.yaw)*this.release.weight
+    // A standing reversal needs two foot placements per quarter turn.
+    // Let the head lead, then accelerate the pelvis after the first load.
+    // Never delay a move, an interaction or an aiming action.
+    const pivot=loose&&g.speed<.12&&this.facing!==null&&!g.support
+    const angle=pivot?turn(this.facing,target):0
+    const large=Math.abs(angle)>steps.pivot.quarter
+    const pivotRate=large?6.57:5.64
+    this.turnLoad=decay(this.turnLoad,pivot?clamp(angle/.741,-1,1):0,18,dt)
+    this.facing=actor.poseYaw=pivot?this.facing+clamp(angle,-pivotRate*dt,pivotRate*dt):target
     // A constant-duration ease lets the knees flex progressively instead
     // of dropping most of the body height in the first frame.
     this.squat=clamp(this.squat+dt*(g.crouch?3.35:-2.89))
@@ -58,7 +119,7 @@ export class BodyMotion{
       this.brake=null
     }else if(this.brake){
       this.brake.age+=dt
-      if(this.brake.age>.391||speed>this.cruise+.42)this.brake=null
+      if(this.brake.age>steps.brake.end||speed>this.cruise+.42)this.brake=null
     }else if(this.cruise>1.11&&speed<this.cruise*.768&&actor.move>.69){
       // At sprint toe-off the lower boot can be half a metre behind the
       // pelvis and already out of reach. Let the incoming foot take the load.
@@ -66,17 +127,26 @@ export class BodyMotion{
       const c=Math.cos(g.yaw),s=Math.sin(g.yaw)
       const cost=l=>l.height+Math.max(0,(l.lastZ-g.p[1])*c-(l.lastX-g.p[0])*s-.24)
       const lead=cost(legs[0])<cost(legs[1])?legs[0]:legs[1]
+      this.nextSide=lead.offset?0:1
       this.brake={lead,age:0,x:lead.lastX,z:lead.lastZ,scale:clamp(this.cruise/4)}
       this.launch=Infinity
     }
-    if(free&&!actor.land&&this.standing&&speed>.075&&!g.crouch&&!g.support){
+    if(loose&&!actor.land&&this.standing&&speed>.075&&!g.crouch&&!g.support){
       this.brake=null
       this.launch=0
-      const lead=actor.feet.legs[0]
+      const [x,z]=g.velocity
+      const side=x*Math.cos(g.camYaw)+z*Math.sin(g.camYaw)
+      const pick=Math.abs(side)>.042?(side<0?1:0):this.nextSide
+      const lead=actor.feet.legs[pick]
+      this.pushSide=pick?-1:1
       this.takeoff={lead,x:lead.lastX,z:lead.lastZ}
     }
-    this.launch+=speed*dt
-    if(this.launch>.524||speed<.02)this.takeoff=null
+    this.launch+=this.travel
+    if(this.launch>steps.push.release||speed<.02)this.takeoff=null
+    if(!loose||g.support||g.crouch){this.launch=Infinity;this.takeoff=null}
+    const drive=this.takeoff?pulse(this.launch,0,.106,steps.push.release):0
+    this.pushLoad=decay(this.pushLoad,drive,37,dt)
+    this.pushShift=decay(this.pushShift,(this.pushSide||1)*drive*.046,39,dt)
     // Mirror a short braking phrase about the planted side. Load that knee
     // first, pass the weight to the catching foot, then let the chest settle.
     // An interrupted stop releases visually without delaying the controller.
@@ -91,14 +161,15 @@ export class BodyMotion{
   }
   // The foot about to push off is determined by the stance, never by
   // how long an idle loop happened to play before movement began.
-  phase(actor,speed,stride,dt){
+  phase(actor,speed,stride){
     const rest=speed<.075&&actor.move<.049
     if(rest)this.standing=true
     if(this.standing&&speed>.075){
-      actor.phase=Math.PI*1.867
+      actor.phase=Math.PI*(this.takeoff?.lead.offset?.867:1.867)
       this.standing=false
     }
-    return (actor.phase/(Math.PI*2)+(rest?0:speed*dt/stride))%1
+    this.advance=rest?0:this.travel/stride
+    return (actor.phase/(Math.PI*2)+this.advance)%1
   }
   // Offset only the swing leg during the transition out of a standing
   // pose. Distance controls the first arc even during a slow walk.
@@ -109,7 +180,7 @@ export class BodyMotion{
       const phase=clamp((b.age-(lead?.18:.004))/(lead?.201:.256))
       return Math.sin(Math.PI*phase)**2*(lead?.078:.103)*b.scale
     }
-    if(this.launch>=.933||!leg.offset)return 0
+    if(this.launch>=steps.push.end||(this.pushSide<0)===!!leg.offset)return 0
     const fraction=clamp(this.launch/(.479+.454*clamp(this.cruise/3)))
     return Math.sin(Math.PI*fraction**.713)*.142
   }
@@ -178,6 +249,55 @@ export class BodyMotion{
     const angle=turn(actor.poseYaw,Math.atan2(a.p[0]-g.p[0],g.p[1]-a.p[1]))
     return clamp(angle,-.74,.74)*smooth((1.731-Math.abs(angle))/.414)*(1-actor.sprint*.628)
   }
+  reactions(actor,g,dt,mobile,calm,cold){
+    const t=actor.time
+    const still=calm&&g.speed<.21&&!g.room?.stairs
+    const danger=mobile&&g.horde.alerted&&g.horde.nearest<6.5
+    if(danger&&t>=this.warnAt){
+      this.warnUntil=t+.92;this.warnAt=t+4.6
+    }
+    if(!danger)this.warnUntil=0
+    if(!still){this.exhaleUntil=0;this.listenStart=-4}
+    else if(actor.exertion>.45&&t>=this.breathAt){
+      this.exhaleUntil=t+2.56;this.breathAt=t+7.48
+    }
+    if(still&&t>=this.listenAt&&this.idle>1.12&&t>this.exhaleUntil&&actor.fold<.1&&this.shield<.1){
+      this.listenStart=t
+      this.listens++
+      this.listenAt=t+9.43+2.21*Math.sin(this.listens*2.385+this.offset)
+    }
+    const breath=pulse(t,this.exhaleUntil-2.56,this.exhaleUntil-2.11,this.exhaleUntil)
+    const listen=pulse(t,this.listenStart,this.listenStart+.44,this.listenStart+1.88)
+    const warn=pulse(t,this.warnUntil-.92,this.warnUntil-.74,this.warnUntil)
+    this.urgent=decay(this.urgent,danger?warn:0,danger?28:24,dt)
+    this.afterRun=decay(this.afterRun,still?breath:0,still?15:24,dt)
+    this.listening=decay(this.listening,still?listen:0,still?12:26,dt)
+    this.huddle=decay(this.huddle,still?cold*(1-breath)*(1-listen):0,still?5:18,dt)
+  }
+  posture(actor,g){
+    if(g.attack||g.seat||g.board||g.vault||g.dead||g.swimming||g.down||g.air||g.evading||
+      g.interaction||g.effects?.toss||actor.motion||g.focus||actor.treads||g.melee?.active)return
+    if(g.talking){
+      const n=this.offset+actor.face.chat
+      const nod=actor.face.listening*Math.sin(n*6.83)
+      actor.head.rotateX(.089*nod)
+      actor.head.rotateZ(.072*actor.face.listening)
+      actor.chest.rotateY(.059*actor.face.listening)
+      return
+    }
+    const {listening,afterRun,huddle,urgent}=this
+    if(Math.max(urgent,listening,afterRun,huddle)<.001)return
+    const side=this.listens%2?1:-1
+    const breath=afterRun*(.82+.18*Math.cos(actor.breath*1.31))
+    const dip=.176*breath+.097*urgent+.063*huddle
+    actor.lowerBack.rotateX(dip)
+    actor.chest.rotateZ(.039*breath-.051*side*listening)
+    actor.chest.rotateY(-.119*side*listening)
+    actor.head.rotateY(-.204*side*listening)
+    actor.head.rotateZ(.113*side*listening-.027*breath)
+    actor.head.rotateX(-.73*dip+.048*listening)
+    actor.hips.position.y-=.032*breath+.026*urgent+.009*huddle
+  }
   ambient(actor,g,dt){
     const mobile=!g.seat&&!g.driving&&!g.board&&!g.vault&&!g.air&&!g.stagger&&!g.attack&&
       !g.swimming&&!g.evading&&!g.dead&&!g.talking&&!g.down&&!g.focus&&!actor.motion&&!g.interaction&&!g.melee?.active
@@ -190,6 +310,7 @@ export class BodyMotion{
     // look around, shelter their eyes and fold their arms in unison.
     const period=19.8+this.offset*.61
     this.idle=calm&&g.speed<.18&&actor.crouch<.05?this.idle+dt:0
+    this.reactions(actor,g,dt,mobile,calm,cold)
     const rest=this.idle%period
     const after=7.03+.21*this.offset-4.41*this.chill
     const fold=calm&&g.speed<.18?smooth((rest-after)/1.1)*smooth((after+5.11+this.chill*3.9-rest)/1.31):0
@@ -210,7 +331,7 @@ export class BodyMotion{
       if(available&&calm&&g.speed<.19)look=smooth((r-.58)/.54)*scan
     }
     this.scan=decay(this.scan,look,!mobile?24:alert?11:6.4,dt)
-    return fold
+    return fold*(1-this.listening)*(1-this.afterRun)
   }
   apply(actor,g,free){
     this.shiftX=this.shiftZ=0
@@ -231,16 +352,16 @@ export class BodyMotion{
     const plant=this.plantForce*pulse(this.plantClock,0,.108,.394)
     const push=this.inertia*(1-.59*crouch)
     const carry=actor.carry.x*.012
-    this.shiftX=sway+.012*ease*Math.sin(.566*t)+this.stopShift
+    this.shiftX=sway+.012*ease*Math.sin(.566*t)+this.stopShift+this.pushShift
     this.shiftZ=.056*push+.019*ease*Math.cos(.74*t)+.035*squat-.023*air-.061*plant
     hips.position.x+=this.shiftX
     hips.position.z+=this.shiftZ
-    hips.position.y-=.022*Math.abs(sway/.052)+.032*Math.abs(push)+.028*squat+load*move+.174*plant+.051*this.stopLoad
+    hips.position.y-=.022*Math.abs(sway/.052)+.032*Math.abs(push)+.028*squat+load*move+.174*plant+.051*this.stopLoad+.041*this.pushLoad
     const lean=.067*push+.087*squat+carry+load+.091*this.chill*idle+.247*plant+.102*this.stopLoad
     lowerBack.rotateX(lean)
-    lowerBack.rotateZ(sway*.987-.76*this.stopShift)
+    lowerBack.rotateZ(sway*.987-.76*this.stopShift-.69*this.pushShift)
     chest.rotateZ(-sway*.29+.42*this.stopShift)
-    chest.rotateY(-this.scan*.254+.147*this.stopTurn)
+    chest.rotateY(-this.scan*.254+.147*this.stopTurn-.128*this.pushShift-.119*this.turnLoad)
     if(this.stopTurn)head.rotateY(-.119*this.stopTurn)
     head.rotateZ(-sway*.59)
     head.rotateX(-.68*lean+.036*air)

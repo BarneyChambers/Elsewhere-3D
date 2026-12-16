@@ -11,6 +11,7 @@ import {fistShape} from './fist.js'
 import {sprintClip} from './stride.js'
 import {stairGait} from './treads.js'
 import {Footing} from './footing.js'
+import {walkingStride} from './ground-motion.js'
 import {BodyMotion} from './body-motion.js'
 import {ShelterEyes} from './shelter-eyes.js'
 import {braceLedge} from './climb-pose.js'
@@ -102,7 +103,7 @@ export class Survivor{
     for(const a of Object.values(this.clips)){
       this.bindAction(a)
       // Prepare concurrent samples for stair entry and boarding before play.
-      if(a.name==='walk'||a.name==='Idle_Loop')this.bindAction(a,a.name+'#1')
+      if(a.name==='walk'||a.name==='Idle_Loop'||a.name==='Crouch_Fwd_Loop')this.bindAction(a,a.name+'#1')
     }
     this.head=root.getObjectByName('Head')
     this.chest=root.getObjectByName('Spine')
@@ -180,10 +181,9 @@ export class Survivor{
     this.back=decay(this.back,Math.max(0,backward)**2,15,dt)
     const side=this.goLeft+this.goRight
     const forward=Math.max(0,1-this.back-side)
-    const runStride=(1-this.jog)*1.42+this.jog*(2.69+this.sprint*.74)
     const lowRun=this.crouch*this.jog
-    const stride=this.crouch*(1.4+this.jog*.18)+(1-this.crouch)*(forward*runStride+side*2.27+this.back*1.8)
-    const phase=this.balance.phase(this,speed,stride,dt)
+    this.stride=walkingStride(this,forward,side)
+    const phase=this.balance.phase(this,speed,this.stride)
     this.phase=phase*TAU
     const layers=[]
     const loop=(name,weight,at=this.time/this.clips[name].duration)=>{
@@ -196,15 +196,18 @@ export class Survivor{
       layers.push({name,weight,f:clamp(f,0,.99998)})
     }
     const walk=(1-this.crouch)*this.move
-    loop('Idle_Loop',(1-this.crouch)*(1-this.move)+walk*side*.29)
-    loop('walk',walk*forward*(1-this.jog),phase+.54)
+    loop('Idle_Loop',(1-this.crouch)*(1-this.move))
+    loop('walk',walk*(forward+side)*(1-this.jog),phase+.54)
     loop('Walking_Backwards',walk*this.back,phase+.838)
-    loop('Running_Strafe_Left',walk*this.goLeft*.71,phase+.175)
-    loop('Running_Strafe_Right',walk*this.goRight*.71,phase+.175)
+    // At walking pace the base provides the arm swing. The legs follow
+    // measured side steps with an independent planted and passing foot.
+    loop('Running_Strafe_Left',walk*this.goLeft*this.jog,phase+.175)
+    loop('Running_Strafe_Right',walk*this.goRight*this.jog,phase+.175)
     loop('run',walk*forward*this.jog*(1-this.sprint),phase+.366)
     loop('Sprint_Loop',walk*forward*this.jog*this.sprint,phase+.107)
     loop('Crouch_Idle_Loop',this.crouch*(1-this.move))
-    loop('Crouch_Fwd_Loop',this.crouch*this.move,phase+.402)
+    loop('Crouch_Fwd_Loop',this.crouch*this.move*(1-this.back),phase+.402)
+    loop('Crouch_Fwd_Loop',this.crouch*this.move*this.back,.402-phase)
     this.treads=stairGait(g)
     if(this.treads){
       const a=this.treads
@@ -218,7 +221,7 @@ export class Survivor{
     this.fold=decay(this.fold,fold,fold>0?9:17,dt)
     this.foldTime+=dt
     if(this.fold>.001)overlay('Idle_FoldArms_Loop',this.fold,mod(this.foldTime/this.clips.Idle_FoldArms_Loop.duration))
-    this.talk=decay(this.talk,g.talking?1:0,g.talking?9:6,dt)
+    this.talk=decay(this.talk,g.talking?1-.86*this.face.listening:0,g.talking?11:6,dt)
     if(this.talk>.002)overlay('Idle_Talking_Loop',this.talk,mod(this.time/this.clips.Idle_Talking_Loop.duration))
     if(g.gesture&&g.gesture!==this.lastInteraction){
       this.lastInteraction=g.gesture
@@ -401,19 +404,22 @@ export class Survivor{
       this.hips.position.y+=clamp((line-air)*.83,-.343,.49)*smooth((this.swim-.08)/.77)
     }
     this.balance.apply(this,g,free)
+    this.balance.posture(this,g)
     seatedPose(g,this)
     this.swing.relax(this,this.relaxed)
     if(toss||blade)this.fight.reset()
     else this.fight.fit(this,g)
+    this.balance.release.apply(this)
     this.feet.step(g,this,dt)
     const arms=ready?(1-this.talk)*(1-this.fold)*(1-this.brace)*(1-this.fieldPose.blend)*(1-this.crouch):0
-    this.swing.fit(this,arms,dt)
+    this.swing.fit(this,arms*(1-this.balance.release.weight),dt)
     this.fight.hands(this,g)
     this.fieldPose.fit(this,g)
     if(blade||toss)this.bend.y=blade||!toss.released?.94:.08
     if(g.vault)braceLedge(this,g)
     else if(arms>.1&&!g.interaction&&this.balance.shield>.001)this.shade.fit(this,this.balance.shield*arms)
     if(g.interaction?.weight>.0001&&!active&&!carrying)this.grip.touch(this,g)
+    this.balance.release.save(this,g.interaction)
     if(this.motion?.name==='Consume'&&!active&&!carrying){
       this.grip.update(this,this.motion,(this.time-this.motion.start)/this.motion.length)
     }

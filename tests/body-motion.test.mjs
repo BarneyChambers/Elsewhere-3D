@@ -317,3 +317,135 @@ test('airborne anticipation uses the upstairs landing height',async()=>{
   a.balance.jump(a,g,dt,(name,weight)=>{if(name==='Jump_Land')reach=weight})
   assert(reach>.9)
 })
+
+for(const name of Object.keys(outfits)){
+  test(name+' uses supported travel exactly once, even over several simulation steps, a stall and a rebase',async()=>{
+    const a=await rig(name),g=field()
+    for(let i=0;i<91;i++)tick(a,g,{w:true,slow:true})
+    const phase=a.phase,x=g.p[1]
+    for(const amount of [.013,.017,.02])g.update(amount,{...input,w:true,slow:true})
+    pose(a,g,.05,128)
+    const delta=(a.phase-phase+Math.PI*2)%(Math.PI*2)
+    assert(Math.abs(delta-(x-g.p[1])/1.42*Math.PI*2)<.0001)
+    const held=a.phase
+    pose(a,g,.05,256)
+    assert.equal(a.phase,held,'second render spent the same travel twice')
+    g.p[0]+=73
+    g.space.move=p=>[p[0]+.061,p[1]]
+    tick(a,g,{w:true,slow:true},.025)
+    assert.equal(a.phase,held,'depenetration and teleport must not pay for a step')
+    g.air=true;g.vertical=3
+    tick(a,g,{w:true},.025)
+    assert.equal(a.phase,held)
+  })
+
+  test(name+' pushes from the outside boot for each lateral start and keeps turns planted',async()=>{
+    const a=await rig(name)
+    for(const side of [-1,1]){
+      const g=field()
+      a.reset()
+      for(let i=0;i<25;i++)tick(a,g)
+      const support=a.feet.legs[side===1?0:1]
+      const planted=position(support.boot).setY(0)
+      for(let i=0;i<4;i++){
+        tick(a,g,{a:side<0,d:side>0})
+        assert(a.balance.takeoff?.lead===support)
+        assert(position(support.boot).setY(0).distanceTo(planted)<.03)
+      }
+      assert(g.p[0]*side>.025)
+      for(let i=0;i<60;i++)tick(a,g)
+      for(const angle of [Math.PI/2,Math.PI-.0001]){
+        g.focus=true
+        g.camYaw=g.yaw+side*angle
+        let both=0,peak=0
+        const lifted=new Set()
+        for(let i=0;i<70;i++){
+          const prev=a.poseYaw
+          tick(a,g)
+          peak=Math.max(peak,Math.abs(Math.atan2(Math.sin(a.poseYaw-prev),Math.cos(a.poseYaw-prev))))
+          const h=soles(a)
+          if(Math.min(...h)>.029)both++
+          h.forEach((height,index)=>{if(height>.047)lifted.add(index)})
+        }
+        assert(peak<.152,'unloaded spin '+peak)
+        assert.equal(both,0)
+        assert.equal(lifted.size,2)
+        assert(Math.abs(Math.sin(a.poseYaw-g.camYaw))<.01)
+      }
+    }
+  })
+
+  test(name+' alternates measured side and backward steps, also crouched and across a 50ms stall',async()=>{
+    const a=await rig(name)
+    for(const hz of [30,60,120])for(const crouch of [false,true])for(const keys of [{a:true},{d:true},{s:true},{s:true,d:true}]){
+      const g=field(),contacts=[]
+      a.reset()
+      g.focus=true;g.crouch=crouch
+      const stance=[null,null]
+      let maxDrift=0
+      g.footfall=(p,side)=>contacts.push({p,side,t:g.time})
+      for(let i=0;i<3*hz;i++){
+        const d=i===hz?.05:1/hz
+        tick(a,g,keys,d)
+        if(i>hz)for(const [j,leg] of a.feet.legs.entries()){
+          const phase=(a.phase/(2*Math.PI)+leg.offset+.5)%1-.5
+          if(Math.abs(phase)>.12){stance[j]=null;continue}
+          const ankle=position(leg.boot).setY(0)
+          if(stance[j])maxDrift=Math.max(maxDrift,ankle.distanceTo(stance[j]))
+          else stance[j]=ankle
+        }
+        if(i>hz&&keys.a){
+          const planted=a.used.find(x=>x.getClip().name==='Idle_Loop')
+          assert(!planted||planted.weight<.01)
+          assert(Math.min(...soles(a))<.044)
+        }
+      }
+      assert(maxDrift<.03,JSON.stringify(keys)+' planted drift '+maxDrift)
+      assert(contacts.length>=4,JSON.stringify(keys)+' crouched '+crouch+' '+hz+'Hz '+contacts.length)
+      assert(contacts.every(({t,side},i)=>!i||(side!==contacts[i-1].side&&t-contacts[i-1].t>.152)))
+    }
+  })
+}
+
+test('a breath after travel yields to danger and focus, then a quiet glance without a recurring beat',async()=>{
+  const g=field(),a=await rig('hiker')
+  Object.defineProperty(g,'degrees',{value:16})
+  for(let i=0;i<140;i++)tick(a,g,{w:true,run:true})
+  for(let i=0;i<32;i++)tick(a,g)
+  assert(a.balance.afterRun>.5)
+  g.horde.alerted=1;g.horde.nearest=3
+  for(let i=0;i<10;i++)pose(a,g)
+  assert(a.balance.urgent>.5&&a.balance.afterRun<.12)
+  g.focus=true
+  for(let i=0;i<16;i++)pose(a,g)
+  assert(a.balance.urgent<.01&&a.balance.listening<.01)
+  g.focus=false;g.horde.alerted=0;g.horde.nearest=Infinity
+  const glances=[]
+  let last=false
+  for(let i=0;i<60*55;i++){
+    pose(a,g)
+    if(a.balance.listening>.52&&!last)glances.push(i)
+    last=a.balance.listening>.52
+  }
+  assert(glances.length>=3)
+  assert.notEqual(glances[1]-glances[0],glances[2]-glances[1])
+})
+
+test('a companion looks back, pauses between phrases and returns to travel without dragging the player camera',async()=>{
+  const a=await rig('fisherman'),g=field()
+  const friend={p:[.94,1.86],yaw:0,speed:0,velocity:[0,0],immersion:0,health:100,y:0,attack:0,stagger:0}
+  g.talking=true
+  const pause=[],speaking=[]
+  for(let i=0;i<600;i++){
+    pose(a,companionPose(g,friend))
+    if(a.face.state.w>.55)speaking.push(a.talk)
+    if(a.face.listening>.75)pause.push(a.face.state.w)
+  }
+  assert(pause.length>40&&Math.max(...pause)<.12)
+  assert(speaking.length>90&&Math.max(...speaking)>.92)
+  assert(a.look<-.16)
+  g.talking=false;friend.speed=2.5;friend.velocity=[0,-2.5]
+  for(let i=0;i<70;i++)pose(a,companionPose(g,friend))
+  assert(a.talk<.01&&Math.abs(a.look)<.05)
+  assert.equal(g.camYaw,0)
+})

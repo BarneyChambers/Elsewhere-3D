@@ -41,6 +41,7 @@ import {sit,stand,restStep} from './seating.js'
 import {climbHeight,headroom,planStep,startVault,vaultStep} from './traversal.js'
 import {deckFloor,deckMove,landStep,restoreSupport,placeCargo,shedCargo} from './mantle.js'
 import {Navigation} from './navigation.js'
+import {groundStep} from './ground-motion.js'
 import {Space,suppressWrecks} from './space.js'
 import {Survival} from './survival.js'
 import {Horde,MAX_INFECTED,infected,infectedState,infectedSnapshot} from './horde.js'
@@ -768,7 +769,7 @@ export class Game extends Survival{
     if(!this.attack&&(this.focus||this.cooldown>0))this.yaw+=turn(this.yaw,this.camYaw)*Math.min(1,dt*14)
     const friction=this.air?4:this.attack?24:vel?12:19
     for(let k=0;k<2;k++)this.velocity[k]=decay(this.velocity[k],motion[k]*vel,friction,dt)
-    const previous=this.p
+    const previous=this.p,grounded=!this.air&&!this.swimming
     const delta=this.melee.motion(this,this.velocity.map(x=>x*dt),input)
     const h=this.crouch?1.24:1.74
     this.p=this.support?deckMove(this.space,this,delta,this.y,.33,h):this.space.move(previous,delta,this.y,.33,h,null,a||b?this:null)
@@ -790,6 +791,7 @@ export class Game extends Survival{
       }
       if(this.y<=ground){this.air=false;this.y=ground;this.vertical=0;this.sound(this.swimming?'swim':'landing')}
     }else this.y=this.support?ground:decay(this.y,ground,26,dt)
+    groundStep(this,previous,this.p,delta,grounded&&!this.air&&!this.swimming&&!this.melee.active)
     if(this.swimming){
       this.foot+=path
       if(this.foot>1.12){this.foot=0;this.sound('splash')}
