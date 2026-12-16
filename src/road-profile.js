@@ -1,23 +1,6 @@
 import {hash} from '../Elsewhere/src/math.js'
 
-// Full travelled widths in metres. Private drives and mapped widths retain
-// their own dimensions. The top tier fits the 9 m half-bench on hillsides.
-export const roadWidths=[18,14.8,10.5,9,8,7.1,6.6,5.7,4,3.4]
-const widths={motorway:18,trunk:10.5,primary:9,secondary:8,tertiary:7.1,
-  unclassified:6.6,residential:6.6,living_street:5.7,motorway_link:5.7,service:4,track:3.4}
-export function roadWidth(t){
-  if(+t.width>0)return +t.width
-  const h=t.highway,n=+t.lanes
-  if(h==='service'&&t.service==='driveway')return 2.8
-  if(n>=4)return h==='motorway'?18:14.8
-  if(n===3)return 10.5
-  if(h==='motorway_link')return n===2?7.1:5.7
-  if(n===1)return 4
-  if(h==='motorway'&&n===2)return 10.5
-  if(h==='service'&&t.service==='alley')return 3.4
-  if(h==='residential'&&t.oneway==='yes')return 5.7
-  return widths[h]??(n===2?7.1:undefined)
-}
+export {roadWidths,roadWidth} from '../Elsewhere/src/traffic-rules.js'
 
 // The first two share existing terrain inks. Material IDs 20–31 occupy
 // the remaining red-channel slots. Green and blue keep AO and road paint.
