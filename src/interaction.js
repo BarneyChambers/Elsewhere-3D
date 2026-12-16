@@ -1,7 +1,7 @@
 import {groundStep} from './ground-motion.js'
 import {finishCare} from './livestock.js'
 import {inWell} from './stairs.js'
-import {add,sub,clamp,clip,dist,dist2,dot,facing,right,unit,heading,turn,lerp} from './geo.js'
+import {add,sub,clamp,clip,dist,dist2,dot,facing,right,normal,unit,heading,turn,lerp} from './geo.js'
 
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
 export const doorSwing=1.54,doorHeight=2.36
@@ -117,13 +117,22 @@ export function startInteraction(g,obj,door){
   }
   const side=door?handleSide(g,obj,wasOpen):1
   const target=door?doorHandle(obj,wasOpen?1:0,side):{p:obj.p,y:Math.max(obj.y,g.y+.328)}
+  // Approach the nearest part of the display case. A point along the
+  // centre ray can leave the palm in mid-air beside a long counter.
+  const lid=obj.counter&&g.room&&obj.room===g.room.id&&g.room.fittings?.find(f=>f.counter&&f.type==='displayCase')
+  if(lid){
+    const v=normal(lid.u),q=sub(g.p,lid.p),inset=.025
+    const x=clamp(dot(q,lid.u),inset-lid.w/2,lid.w/2-inset)
+    const z=clamp(dot(q,v),inset-lid.d/2,lid.d/2-inset)
+    target.p=add(add(lid.p,lid.u,x),v,z)
+  }
   const spot=findApproach(g,obj,door,side,wasOpen,target,name)
   if(!spot){
     finish(g,f)
     if(door)g.gesture={name,length}
     return
   }
-  if(!door){
+  if(!door&&!lid){
     // Bring the selected point onto the near edge of a counter or wide bin.
     const arm=add(spot.point,right(spot.yaw),-.165)
     const delta=sub(target.p,arm),d=dist(arm,target.p)

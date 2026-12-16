@@ -12,6 +12,7 @@ import {carRotation} from '../src/driver.js'
 import {Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Survivor,outfits} from '../src/survivor.js'
+import {basis,dot,normal,rect} from '../src/geo.js'
 import {world,advance,flat,aimAt} from './fixture.mjs'
 
 // Decode the real bones, curves and geometry in Node. Only the images and
@@ -293,6 +294,40 @@ for(const name of Object.keys(outfits)){
       assert(!g.interaction)
       advance(g,.74,{w:true})
       assert(g.p[1]<-2.28,'stuck at '+g.p)
+    }
+  })
+  test(name+' touches the display case itself when approaching a counter at an angle',async()=>{
+    const actor=await rig(name)
+    for(const [x,z,angle] of [[.58,1.4,2.08],[-.32,1.82,0],[1.51,1.19,-.42],[-1.48,.23,1.7]]){
+      const t=flat(),u=[Math.cos(angle),Math.sin(angle)],p=[0,0]
+      const item={id:'store/shelf',room:'store',p,y:1.29,fitting:'shelf',counter:true,kind:'parts',name:'Gift shop'}
+      const cabinet={type:'displayCase',p,u,w:1.92,d:.79,h:item.y,counter:true}
+      const edges=rect(p,u,cabinet.w,cabinet.d)
+      for(let i=0;i<4;i++)t.solids.push({a:edges[i],b:edges[(i+1)%4],y:0,h:item.y,r:.055,entity:item.id})
+      t.rooms.push({id:item.room,name:item.name,y:0,box:[-4,-4,4,4],p:rect(p,u,6,6),fittings:[cabinet]})
+      t.containers.push(item)
+      const g=world({mode:'explore',outfit:name},t)
+      g.p=basis(p,u)(x,z)
+      aimAt(g,p,item.y)
+      g.yaw=g.camYaw
+      let count=0
+      g.onPanel=(id,f)=>{assert.equal(id,'loot');assert.equal(f.id,item.id);count++}
+      actor.reset()
+      g.interact()
+      assert(g.interaction)
+      let gap
+      for(let i=0;i<150&&g.interaction;i++){
+        pose(actor,g,{},i)
+        if(count&&gap===undefined){
+          const hand=actor.grip.touchPosition,root=actor.root.position
+          const q=[hand.x-root.x+g.p[0],hand.z-root.z+g.p[1]]
+          // Check the top board in displayCase independently of the animation target.
+          gap=Math.hypot(Math.max(0,Math.abs(dot(q,u))-.954),Math.max(0,Math.abs(dot(q,normal(u)))-.3905),hand.y-1.288)
+        }
+      }
+      assert.equal(count,1)
+      assert(gap<.04,'gap from counter '+gap+' at '+[x,z])
+      assert.deepEqual(item.p,[0,0])
     }
   })
   test(name+' reaches each container before its contents appear',async()=>{
