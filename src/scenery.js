@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {compressed} from './files.js'
+import {uploadInstances} from './instance-upload.js'
 import {dist2,HALF,mix,clamp,turn} from './geo.js'
 
 const limit=256
@@ -35,8 +36,48 @@ function reserve(mesh,prop,time){
   mesh.changed=true
   return index
 }
-// Distance-cull small props individually and submit a single instance buffer
-// per model. Street and room materials share one texture atlas.
+// The last matrix row carries shader data, so Three's homogeneous
+// transform would halve the centre coordinates. Keep affine centres and
+// conservative radii alongside the unfiltered CPU instances instead.
+function bounds(group){
+  const a=group.instanceMatrix.array,b=group.spheres
+  const {center:{x,y,z},radius}=group.geometry.boundingSphere
+  for(let i=0;i<group.count;i++){
+    const k=i*16,t=i*4
+    b[t]=a[k]*x+a[k+4]*y+a[k+8]*z+a[k+12]
+    b[t+1]=a[k+1]*x+a[k+5]*y+a[k+9]*z+a[k+13]
+    b[t+2]=a[k+2]*x+a[k+6]*y+a[k+10]*z+a[k+14]
+    // Prop transforms are rigid with uniform scale, including falls.
+    b[t+3]=radius*Math.sqrt(a[k]**2+a[k+1]**2+a[k+2]**2)+.03
+  }
+}
+function select(group,mesh,frustum,sphere){
+  const a=group.spheres,ids=mesh.slots,version=group.instanceMatrix.version
+  let count=0,dirty=mesh.sourceVersion!==version
+  for(let i=0;i<group.count;i++){
+    sphere.center.fromArray(a,4*i)
+    sphere.radius=a[4*i+3]
+    if(!frustum.intersectsSphere(sphere))continue
+    if(ids[count]!==i)dirty=true
+    ids[count++]=i
+  }
+  mesh.visible=count>0
+  if(count&&(dirty||count>mesh.count)){
+    const from=group.instanceMatrix.array,to=mesh.instanceMatrix.array
+    const rgb=group.instanceColor.array,tint=mesh.instanceColor.array
+    for(let i=0;i<count;i++){
+      const old=ids[i]
+      for(let j=0;j<16;j++)to[i*16+j]=from[old*16+j]
+      for(let j=0;j<3;j++)tint[i*3+j]=rgb[old*3+j]
+    }
+    mesh.sourceVersion=version
+    uploadInstances(mesh.instanceMatrix,count)
+    uploadInstances(mesh.instanceColor,count)
+  }
+  mesh.count=count
+}
+// Keep one ordered list of nearby props per model. Each pass draws only
+// its visible subset. Street and room materials share one texture atlas.
 export class Scenery{
   async init(view){
     if(this.groups)return
@@ -54,15 +95,49 @@ export class Scenery{
     this.color=new THREE.Color()
     for(const prop of scene.children){
       const obj=new THREE.InstancedMesh(prop.geometry,mat,limit)
-      obj.frustumCulled=false;obj.count=0;obj.placed=[]
-      obj.layers.enable(1);obj.layers.enable(2)
+      obj.count=0;obj.placed=[]
       obj.setColorAt(0,this.color)
-      obj.instanceColor.setUsage(THREE.DynamicDrawUsage)
-      obj.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-      view.scene.add(obj)
       this.groups.set(prop.name,obj)
     }
+    this.preparePasses(view.scene)
     source.dispose()
+  }
+  // Reuse geometry, material and atlas. Separate live prefixes prevent
+  // the shadow and reflection draws from invalidating the main view.
+  preparePasses(scene){
+    this.sphere=new THREE.Sphere()
+    this.roots=[0,1,2].map(()=>{
+      const root=new THREE.Group()
+      root.matrixAutoUpdate=false
+      scene.add(root)
+      return root
+    })
+    for(const group of this.groups.values()){
+      if(!group.geometry.boundingSphere)group.geometry.computeBoundingSphere()
+      group.spheres=new Float32Array(limit*4)
+      group.passes=this.roots.map((root,i)=>{
+        const mesh=new THREE.InstancedMesh(group.geometry,group.material,limit)
+        mesh.setColorAt(0,this.color)
+        mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+        mesh.frustumCulled=mesh.matrixAutoUpdate=mesh.visible=false
+        mesh.count=0
+        mesh.slots=new Uint16Array(limit)
+        mesh.layers.set(i)
+        root.add(mesh)
+        return mesh
+      })
+    }
+  }
+  clip(frustum,mask){
+    if(!this.roots)return
+    const layer=mask&1?0:mask&2?1:2
+    for(let i=0;i<3;i++)this.roots[i].visible=i===layer
+    for(const group of this.groups.values()){
+      const mesh=group.passes[layer]
+      if(!group.count)mesh.visible=false
+      else select(group,mesh,frustum,this.sphere)
+    }
   }
   sync(view,g){
     const max=[42,63,86][view.quality],threshold=(max+HALF*1.42)**2
@@ -110,7 +185,11 @@ export class Scenery{
     for(const group of this.groups.values()){
       group.visible=group.count>0
       group.placed.length=group.count
-      if(group.changed){group.instanceMatrix.needsUpdate=true;group.instanceColor.needsUpdate=true}
+      if(group.changed){
+        group.instanceMatrix.needsUpdate=true
+        group.instanceColor.needsUpdate=true
+        if(group.spheres)bounds(group)
+      }
     }
   }
 }

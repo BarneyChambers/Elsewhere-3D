@@ -259,6 +259,41 @@ function visibleMesh(geo,material,casts=true){
   mesh.layers.enable(2)
   return mesh
 }
+// Footprints and closed hinge positions are static. Keep candidates within
+// the longest range on any preset, expanded by one short walk on each axis.
+// Use the real bounds rather than the sector centre for overhanging lots.
+const doorRadius=59,rollerRadius=102,roomRadius=26,photoExtra=10
+function nearbyRooms(t,x,z){
+  const a=t.neighbours??={x:Infinity,z:Infinity,doors:[],rooms:[]}
+  const margin=8
+  if(Math.abs(a.x-x)<=margin&&Math.abs(a.z-z)<=margin)return a
+  a.x=x;a.z=z
+  a.doors.length=a.rooms.length=0
+  for(const leaf of t.doors||[]){
+    const {p,roller}=leaf.f,reach=(roller?rollerRadius:doorRadius)+margin
+    if(Math.abs(p[0]-x)<=reach&&Math.abs(p[1]-z)<=reach)a.doors.push(leaf)
+    else leaf.mesh?.removeFromParent()
+  }
+  const reach=roomRadius+photoExtra+margin
+  for(const room of t.d.rooms){
+    if(!room.fittings)continue
+    const b=room.box
+    if(b[0]<=x+reach&&b[2]>=x-reach&&b[1]<=z+reach&&b[3]>=z-reach)a.rooms.push(room)
+  }
+  return a
+}
+function makeDoorMesh(view,t,leaf){
+  const {f}=leaf
+  const model=f.roller?(view.shutters[f.finish]??=geometry(shutter(f.finish))):view.doorGeo[f.store?2:[0,1,3,4][hash(f.id)%4]]
+  const mesh=leaf.mesh=visibleMesh(model,view.mat)
+  mesh.matrixAutoUpdate=false
+  mesh.position.set(f.a[0]-t.d.origin[0],f.y,f.a[1]-t.d.origin[1])
+  mesh.rotation.y=leaf.yaw=-Math.atan2(f.u[1],f.u[0])
+  leaf.inward=f.u[0]*f.out[1]-f.u[1]*f.out[0]
+  if(f.roller)mesh.scale.set(f.w/shutterWidth,1,leaf.inward)
+  mesh.updateMatrix()
+  return mesh
+}
 // A door no longer blocks movement when it is open. Its swinging leaf
 // can still fall between the shoulder camera and the survivor, though.
 export function doorInView(door,p,camera){
@@ -428,7 +463,7 @@ export class View {
     this.sources=[]
     this.flightFloors=new WeakMap()
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
-    installSectorCulling(this.scene,this.tiles)
+    installSectorCulling(this.scene,this.tiles,this.scenery)
     this.trains=new Map()
     this.carriages=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
@@ -520,6 +555,16 @@ export class View {
     const horizon=new THREE.Mesh(empty,this.skylineMaterial)
     horizon.frustumCulled=false
     sample.add(horizon)
+    // On a synchronous driver the first full-size infected can otherwise
+    // stall the chase for seconds. The first rig supplies both distinct
+    // programs. An empty, colour-instanced draw runs the same link path.
+    const infected=this.crowd.bands.slice(0,2).map(({material})=>{
+      const mesh=new THREE.InstancedMesh(empty,material,1)
+      mesh.setColorAt(0,new THREE.Color())
+      mesh.frustumCulled=false
+      sample.add(mesh)
+      return mesh
+    })
     if(this.wildSample){
       this.wildSample.geometry=empty
       this.wildSample.frustumCulled=false
@@ -529,11 +574,12 @@ export class View {
     try{
       gl.setRenderTarget(this.frame)
       gl.render(sample,cam)
-      empty.dispose()
-      this.wildSample?.dispose()
-      this.wildSample=null
     }finally{
       gl.setRenderTarget(previous)
+      empty.dispose()
+      for(const mesh of infected)mesh.dispose()
+      this.wildSample?.dispose()
+      this.wildSample=null
     }
     this.programsReady=true
   }
@@ -622,16 +668,7 @@ export class View {
     const floor=new THREE.Mesh(ground(d),this.material({splat:U(texture),pavement:U(d.paving||0)},true))
     // Terrain never draws into its own reflected texture.
     floor.renderOrder=-2
-    const doors=d.doors.map(f=>{
-      const model=f.roller?(this.shutters[f.finish]??=geometry(shutter(f.finish))):this.doorGeo[f.store?2:[0,1,3,4][hash(f.id)%4]]
-      const door=visibleMesh(model,this.mat)
-      door.position.set(f.a[0]-d.origin[0],f.y,f.a[1]-d.origin[1])
-      const yaw=-Math.atan2(f.u[1],f.u[0])
-      door.rotation.y=yaw
-      const inward=f.u[0]*f.out[1]-f.u[1]*f.out[0]
-      if(f.roller)door.scale.set(f.w/shutterWidth,1,inward)
-      group.add(door);return {mesh:door,f,yaw,inward,open:0}
-    })
+    const doors=d.doors.map(f=>({f,mesh:null,open:0}))
     const glass=d.glass.indices.length?visibleMesh(sectorGeometry(d.glass),this.windowMat,false):null
     if(glass)group.add(glass)
     group.add(floor,base)
@@ -804,12 +841,12 @@ export class View {
     if(active?.stairs)landings(g.space.room(g.p))
     // Find rooms by their footprint, including rooms whose doors are on
     // the opposite side of the building. Prewarm beyond the glass fade.
-    const radius=(this.quality===0?18:26)+(g.photo?10:g.driving?6:0)
+    const radius=(this.quality===0?18:roomRadius)+(g.photo?photoExtra:g.driving?6:0)
     const [x,z]=g.p
-    for(const {d,group} of this.tiles.values()){
-      if(!group.visible)continue
-      for(const room of d.rooms){
-        if(!room.fittings||flight&&(flight.y>=room.top+radius||flight.y<room.y-radius))continue
+    for(const t of this.tiles.values()){
+      if(!t.group.visible)continue
+      for(const room of nearbyRooms(t,x,z).rooms){
+        if(flight&&(flight.y>=room.top+radius||flight.y<room.y-radius))continue
         const b=room.box,dx=Math.max(b[0]-x,x-b[2],0),dz=Math.max(b[1]-z,z-b[3],0)
         if(dx*dx+dz*dz>radius*radius)continue
         if(flight){
@@ -905,10 +942,18 @@ export class View {
       const patch=patchBounds(px,pz,q,u.powder.value)
       if(patch&&!t.grass)t.grass=new Meadow(this,t)
       t.grass?.update(patch,px,g.y,pz,g.photo?.hide)
-      for(const door of t.doors){
-        const {mesh,f}=door,distance=dist2(p,f.p)
-        mesh.visible=distance<(f.roller?102:q===0?34:59)**2
-        if(!mesh.visible)continue
+      for(const door of nearbyRooms(t,p[0],p[1]).doors){
+        const {f}=door,distance=dist2(p,f.p)
+        if(distance>=(f.roller?rollerRadius:q===0?34:doorRadius)**2){
+          door.mesh?.removeFromParent()
+          continue
+        }
+        const mesh=door.mesh||makeDoorMesh(this,t,door)
+        if(!mesh.parent){
+          t.group.add(mesh)
+          mesh.matrixWorldNeedsUpdate=true
+        }
+        mesh.visible=true
         if(f.porch&&distance<100&&u.day.value<.98&&!g.room)lights.push(f.porch)
         const open=openAmount(g,f)
         if(door.open!==open){

@@ -74,3 +74,66 @@ test('doors keep their poses between passes and across a change of sector',()=>{
   assert.equal(writes,0)
   view.removeTile(d.key)
 })
+
+
+test('only nearby doors enter the scene graph, even with a quality switch or a long jump',()=>{
+  const scene=new Scene(),mat=new MeshBasicMaterial(),model=new BoxGeometry()
+  const view=Object.assign(Object.create(View.prototype),{
+    scene,mat,doorGeo:Array(5).fill(model),shutters:[],tiles:new Map(),openLeaves:[],
+    quality:0,origin:[0,0],uniforms:{drawLimit:{value:258},detailFade:{value:0},powder:{value:1}}
+  })
+  const doors=[0,33.9,34,59,66,97,108,111,117,185].map((x,i)=>({
+    id:String(i),p:[x,5],a:[x,5],u:[0,1],out:[-1,0],y:0,w:1.42,roller:i===7,finish:0
+  }))
+  const d={...flat(),labels:[],lights:[],doors,mask:new Uint8Array(4),
+    base:new Batch().bake(),near:new Batch().bake(),glass:new Batch().bake()}
+  const g={p:[0,5],time:0,space:{open:new Set()},doorTimers:{}}
+  view.addTile(d)
+  const t=view.tiles.get(d.key)
+  for(const [x,q] of [[0,0],[0,2],[7,2],[7.1,2],[9,0],[10,1],[110,2],[155,2],[181,2],[0,2]]){
+    g.p[0]=x;view.quality=q
+    view.syncTiles(g,[]);scene.updateMatrixWorld()
+    for(const {mesh,f} of t.doors){
+      const active=Math.abs(f.p[0]-x)<(f.roller?102:q?59:34)
+      assert.equal(mesh?.parent===t.group,active,'door '+f.id+' at '+x)
+      if(active){
+        assert(mesh.visible)
+        assert.equal(mesh.matrixWorld.elements[12],f.p[0])
+        mesh.visible=false // a close door can hide just for the current camera
+      }
+    }
+  }
+  view.removeTile(d.key)
+})
+
+
+test('the first close and distant infected shaders are linked before play without parallel shader support',async()=>{
+  const scene=new Scene(),seen=[],previous={},frame={}
+  const gl={
+    extensions:{has:()=>false},getRenderTarget:()=>previous,
+    setRenderTarget(t){this.target=t},
+    render(root){
+      assert.equal(this.target,frame)
+      root.traverse(m=>{
+        if(!m.material?.defines?.INFECTED)return
+        assert(m.isInstancedMesh&&m.instanceColor&&!m.frustumCulled)
+        assert.equal(m.geometry.getAttribute('position'),undefined)
+        seen.push(m.material)
+      })
+    }
+  }
+  const bands=[false,true,true].map(far=>{
+    const material=new MeshBasicMaterial()
+    material.defines={INFECTED:1,...(far?{DISTANT:1}:{})}
+    return {material}
+  })
+  const view=Object.assign(Object.create(View.prototype),{
+    gl,scene,frame,crowd:{bands},doorGeo:[new BoxGeometry()],
+    cockpit:{prepare:()=>new MeshBasicMaterial()},skylineMaterial:new MeshBasicMaterial()
+  })
+  await view.preparePrograms()
+  await view.preparePrograms()
+  assert.deepEqual(seen,[bands[0].material,bands[1].material])
+  assert.equal(gl.target,previous)
+  assert.equal(scene.children.length,0)
+})

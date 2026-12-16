@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Matrix4,Euler,Color,InstancedMesh,BufferGeometry,MeshBasicMaterial} from 'three'
+import {Matrix4,Euler,Color,InstancedMesh,BufferGeometry,MeshBasicMaterial,BoxGeometry,Frustum,Plane,Vector3,Scene} from 'three'
 import {Scenery} from '../src/scenery.js'
 
 function sample(){
@@ -15,7 +15,7 @@ function sample(){
   const sync=()=>scene.sync(view,game)
   const versions=()=>[group.instanceMatrix.version,group.instanceColor.version]
   const x=i=>group.instanceMatrix.array[i*16+12]
-  return {sector,view,game,group,sync,versions,x}
+  return {sector,view,game,group,scene,sync,versions,x}
 }
 
 const planter=(x,tone=0x90afa0)=>({key:'planter',p:[x,1],theta:.4,y:2,tone,scale:1,tilt:0})
@@ -79,4 +79,55 @@ test('an impact animates the same slot to rest and a second collision restarts m
   delete o.fall
   sync()
   assert.equal(x(0),1)
+})
+
+
+test('street batches keep separate camera, sun and mirror prefixes including scaled and falling props',()=>{
+  const {sector,game,group,sync,scene,view}=sample()
+  group.geometry=new BoxGeometry(1,1,1)
+  const root=new Scene()
+  scene.preparePasses(root)
+  const left=planter(-4,0x441122),right=planter(4,0x553311)
+  sector.scenery.push(left,right,{...planter(-1.25),scale:2})
+  const half=sign=>{
+    const frustum=new Frustum()
+    for(const plane of frustum.planes)plane.constant=500
+    frustum.planes[0]=new Plane(new Vector3(sign,0,0),0)
+    return frustum
+  }
+  function draw(sign,mask){
+    scene.clip(half(sign),mask)
+    const list=[]
+    root.traverseVisible(o=>{if(o.isInstancedMesh&&(o.layers.mask&mask))list.push(o)})
+    assert(list.length<=1)
+    return list[0]
+  }
+  sync()
+  const main=draw(1,1),sun=draw(-1,2),mirror=draw(1,4)
+  assert.equal(main.count,2)
+  assert.equal(sun.count,2)
+  assert.notEqual(mirror,main)
+  assert.equal(sun.instanceMatrix.array[12],-4)
+  assert.equal(main.instanceMatrix.array[12],4)
+  assert.equal(main.instanceMatrix.array[15],2)
+  assert.equal(main.instanceColor.array[0],Math.fround(85/255))
+  const version=main.instanceMatrix.version
+  sync()
+  assert.equal(draw(1,1).instanceMatrix.version,version)
+  assert(draw(-1,1).instanceMatrix.version>version)
+  assert.equal(main.instanceMatrix.array[12],-4)
+  assert.equal(mirror.instanceMatrix.array[12],4)
+  // Move one prop without changing its place or the other camera's cache.
+  left.fall={at:1,life:1,end:[6,1],h:.5,w:.3,d:.3,y:2,yaw:0,down:0,hop:0,spin:0}
+  game.time=2
+  sync()
+  assert.equal(draw(1,4).count,3)
+  assert.equal(mirror.instanceMatrix.array[12],6)
+  view.origin=[128,0]
+  sync()
+  assert.equal(draw(1,4),undefined)
+  assert.equal(draw(-1,2).instanceMatrix.array[12],-122)
+  game.p=[400,400]
+  sync()
+  assert.equal(draw(-1,2),undefined)
 })

@@ -38,7 +38,7 @@ function slab(){
 // Sectors only translate, so each local box is still axis-aligned after a
 // rebase. Keep Three's existing sphere check and sort key. Only suppress
 // meshes for this render pass, preserving the normal LOD and layer rules.
-export function installSectorCulling(scene,tiles){
+export function installSectorCulling(scene,tiles,scenery){
   const box=new Box3(),view=new Box3(),clip=new Matrix4(),frustum=new Frustum()
   const hidden=[],acrossX=slab(),acrossZ=slab()
   let mask,ortho
@@ -55,6 +55,7 @@ export function installSectorCulling(scene,tiles){
     if(!(mask&7))return
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(clip,camera.coordinateSystem,camera.reversedDepth)
+    scenery?.clip(frustum,mask)
     clip.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse)
     view.min.set(-1,-1,camera.reversedDepth?0:-1);view.max.set(1,1,1)
     view.applyMatrix4(clip)

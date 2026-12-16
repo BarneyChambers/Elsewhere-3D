@@ -437,7 +437,7 @@ Select a themed starting save and image. Link each stop in the offline field gui
 
 ### Art and scenery
 
-Turn models into static scene assets, keep asset credits and supply material textures, menu panels, portraits and background art.
+Turn models into static scene assets, keep asset credits and supply material textures, menu panels, portraits and background art. [Sector culling](src/sector-culling.js) passes the current camera frustum to scenery to filter street props for each reflection, shadow and main view. [The renderer](src/renderer.js) caches nearby room footprints and attaches door meshes within range.
 
 - **Source** [scenery](src/scenery.js)
 - **Tests** [scenery](tests/scenery.test.mjs)

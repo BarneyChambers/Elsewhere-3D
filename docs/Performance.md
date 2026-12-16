@@ -102,6 +102,16 @@ In 20 paired simulation trials the player flew at 107 m/s over Halcyon with abou
 
 Moving the transform update ahead of the individual rendering passes also reduced 151 traversals to 53 in a 53-frame sample. At 1,366 × 768 the same scene drew 6,305,787 triangles in 251 calls and produced a byte-identical image. The fixed-step crowd comparison measures CPU time, excluding GPU work. These measurements cover separate changes with different workloads. They cannot be added together.
 
+### Cold shader links and visible street props
+
+Use a fresh profile as well as **Run again**. On Firefox without parallel linking, the closest infected shader could first appear roughly three seconds into a chase on Performance. One run spent 1,986 ms in draw submission on that frame. The loader now submits both infected programs with empty geometry before play. Charge that work to startup. Check for any further first-use pauses by matching changes in the program count to long frames.
+
+The renderer caches room footprints and door hinges within reach of an 8 m walk on each axis. It keeps the exact display distances and rechecks door state every frame in that area. A closed door outside the draw radius has no mesh in the scene graph. The gameplay sector still owns the door and its collision.
+
+Each prop model keeps separate visible instances for the main camera, shadow depth and reflection, sharing its geometry and texture. A lamp or a rear-view mirror may replace that pass's current list. To check this independently, hold the simulation still, force a fresh reflection and render twice. First accept all prop spheres that passed distance checks, then enable frustum tests. Read back the same colour buffer after each draw and check every RGB channel.
+
+On the desktop Chrome development build based on `40b479c`, 24 views each at Gables, Club, Picket, Market, Forest and the Ember-Field horde produced identical colour at 960 × 540 High. Prop submissions fell from 117,224,152 triangles to 44,336,192 across all 144 views. Full scene draw calls fell from 30,572 to 26,658. These totals include extra views for reflections and shadows. They measure work submitted, not frame rate.
+
 ### Geometry and grass
 
 On 75 batches with 6,671,359 vertices across 25 sectors, the median time for generating bounding spheres fell from 72.36 to 35.19 ms over nine Node runs. Moving that work into the worker left about 0.009 ms of main-thread setup. All 75 matched the reference spheres.
