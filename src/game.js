@@ -7,6 +7,7 @@ import {Wildlife} from './wildlife.js'
 import {restoreRoll,recoverVehicle} from './rollover.js'
 import {cars} from './car-models.js'
 import {carSpec} from './range.js'
+import {garageOccupied} from './garage-parking.js'
 import {inGarage} from './garage-space.js'
 import {restoreModel,visiblePaint,paintName} from './paint-range.js'
 import {charms} from './motor-goods.js'
@@ -172,7 +173,10 @@ export class Game extends Survival{
       }
       v.y=ground
     }
-    for(const v of d.vehicles)if(!this.vehicles[v.id])this.vehicles[v.id]={...v,generated:true,type:'car',u:facing(v.yaw),fuel:30+roll(hash(v.id),17)*41,hp:100,v:0}
+    for(const v of d.vehicles){
+      if(this.vehicles[v.id]||(v.homeGarage||v.layby)&&garageOccupied(this,v))continue
+      this.vehicles[v.id]={...v,generated:true,type:'car',u:facing(v.yaw),fuel:30+roll(hash(v.id),17)*41,hp:100,v:0}
+    }
     integrateAircraft(this,d)
     integrateCaravans(this,d)
     for(const t of Object.values(this.caravans))if(tileAt(t.p)===d.key&&(!this.driving||this.driving!==t.puller)){
@@ -194,7 +198,7 @@ export class Game extends Survival{
     for(const s of this.tipping)if(s.owner===key)this.tipping.delete(s)
     for(const prop of this.tossing)if(prop.fall.owner===key)this.tossing.delete(prop)
     for(const [id,t] of Object.entries(this.caravans))if(t.generated&&!t.modified&&!this.vehicles[t.puller]?.modified&&tileAt(t.p)===key&&t.puller!==this.driving)delete this.caravans[id]
-    for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified&&id!==this.driving&&tileAt(v.p)===key)delete this.vehicles[id]
+    for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified&&id!==this.driving&&(v.owner??tileAt(v.p))===key)delete this.vehicles[id]
     if(rebuild)this.reindex()
   }
   reindex(changed=true){
@@ -215,8 +219,15 @@ export class Game extends Survival{
     const base=a.room(this.p)
     const restore=resuming&&this.resumeFloor?.id===base?.stairs?.id&&base?.stairs&&Number.isFinite(this.resumeFloor?.above)
     this.y=restore?base.y+clamp(this.resumeFloor.above,0,base.top-base.y-.5):a.ground(p)
+    const arrival=travelling&&a.publicFloor(p,this.landing)
+    this.landing=undefined
     const floor=resuming&&a.publicFloor(p,this.resumeFloor?.y)
     if(floor&&floor.id===this.resumeFloor?.id)this.y=floor.y
+    // A Postcard or an older save may only carry the vehicle's height.
+    // Match the surveyed lane before immersion and the first camera frame,
+    // including where a tunnel and an upper street share the same point.
+    const car=resuming&&this.driving&&this.vehicles[this.driving]
+    if(car&&Number.isFinite(car.y)&&dist2(p,car.p)<1)this.y=a.height(p,car.y)
     let perch
     if(resuming&&!this.driving&&!this.flight&&!this.pilot&&!this.support){
       // Reconstruct from regenerated props, even on legacy saves inside a
@@ -233,7 +244,8 @@ export class Game extends Survival{
     }
     this.resumeFloor=null
     let shelter
-    if(!resuming){
+    if(arrival&&!a.solid(p,arrival.y,.36))this.y=arrival.y
+    else if(!resuming){
       const q=a.safeSpot(p,.86,true,travelling?11:35)
       if(q)this.p=q
       if(this.round.siege&&!this.round.size&&!this.flight){
@@ -346,6 +358,7 @@ export class Game extends Survival{
     this.support=this.descent=null
     this.interaction=this.seat=this.evading=this.vault=null;this.air=false;this.vertical=0;this.focus=false;this.shotFX=this.gesture=null
     this.melee.reset(this);this.cooldown=0
+    this.landing=start.landing
     this.town=start.town;this.street='';this.centre=start.centre
     for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified)delete this.vehicles[id]
     for(const [id,t] of Object.entries(this.caravans))if(t.generated&&!t.modified&&!this.vehicles[t.puller]?.modified)delete this.caravans[id]

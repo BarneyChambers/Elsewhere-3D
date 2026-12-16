@@ -156,7 +156,7 @@ export class RoadEffects{
     const load=clamp((v.supported?.[i]??.25)*5)
     if(!sp.get(p)||load<.03){this.wheels[i]=null;return}
     const rear=i<2,speed=g.speed,wet=clamp(((g.wet||0)-.19)*1.49)
-    const surface=roadContact(sp,p,g.packSnow>.48,wet>.78).name
+    const surface=roadContact(sp,p,g.packSnow>.48,wet>.78,v.y).name
     const rough=surface!=='asphalt',snow=surface==='snow'
     const slip=rear?v.slip:Math.max(v.brake&&!v.handbrake?.73:0,v.slip*(v.handbrake?.24:.71))
     const ink=load*(rough?(snow?.674:.412)+.22*slip:clamp((slip-.141)*1.04)*(.748-.314*wet))
@@ -165,7 +165,7 @@ export class RoadEffects{
       const w=rear?.127:.113
       const edge=sign=>{
         const at=add(p,axis,sign*w)
-        const y=sp.get(at)?sp.height(at):sp.height(p)
+        const y=sp.get(at)?sp.height(at,v.y):sp.height(p,v.y)
         return [at[0],y+.016,at[1],sign,travel]
       }
       const mark={left:edge(-1),right:edge(1),p,ink}
@@ -185,7 +185,7 @@ export class RoadEffects{
     const tangent=add(add([0,0],v.u,v.v*r(.051,.121)),axis,sign*r(.62,2.27)+v.lateral*.22)
     const side=add(tangent,wind,.165)
     const hue=wake[surface]||(wet>.271?water:rubber)
-    const y=sp.height(p)+.112
+    const y=sp.height(p,v.y)+.112
     this.puff(g,p,y,side,r(.32,1.11),r(.42,.964),r(.363,.73),hue,(.224+.615*amount)*(rear?1:.53))
     if(!rough&&wet<.29)return
     const n=quality+(speed>16?2:1)
@@ -203,7 +203,7 @@ export class RoadEffects{
       const sign=i%2?1:-1
       const p=add(add(v.p,v.u,fit.axle[i>>1]),side,sign*(fit.z-.11))
       if(!sp.get(p))continue
-      const y=sp.height(p),surface=roadContact(sp,p,g.packSnow>.48,wet>.78).name
+      const y=sp.height(p,v.y),surface=roadContact(sp,p,g.packSnow>.48,wet>.78,y).name
       const angle=i<2?0:wheelSteer(v.wheelAngle,fit,sign)
       const along=facing(v.yaw+angle),across=normal(along)
       // Refresh a single short contact patch until the car moves.
@@ -213,7 +213,7 @@ export class RoadEffects{
           const at=add(p,along,x)
           const edge=z=>{
             const q=add(at,across,z*.145)
-            return [q[0],(sp.get(q)?sp.height(q):y)+.017,q[1],z,x]
+            return [q[0],(sp.get(q)?sp.height(q,v.y):y)+.017,q[1],z,x]
           }
           return {p:at,left:edge(-1),right:edge(1),ink:.79-.34*wet}
         }

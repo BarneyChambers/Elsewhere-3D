@@ -74,11 +74,23 @@ Sleep restores energy without using food or water. The world clock still advance
 
 Press **E** beside a usable car. Accelerate with **W**, steer with **A** and **D**, and hold **S** to brake and then reverse. Hold **Z** to creep. Use **Space** for the handbrake. Come to a stop before pressing **E** to get out.
 
+In **Shift+V → Model guide**, compare **Dry road** speeds. Every car starts from rest on two kilometres of level asphalt with automatic gears and factory tyres. Its fastest speed and time to 100 km/h are recorded in the guide. Load, gradients, tyre choice and weather change what you get on a journey.
+
 Use **V** to switch between driver and chase views. Hold **C** to look back. **F** toggles headlights and **Shift+F** selects high beams. Use comma and full stop for indicators and **G** for hazards.
 
 Press **X** to switch between automatic and manual gears. In manual mode, shift with the bracket keys or mouse wheel. If the car overturns, wait for it to settle and press **R** to right it.
 
-[Input](../src/main.js) · [Driving physics](../src/chassis.js) · [Gearbox](../src/gearbox.js) · [Rollover recovery](../src/rollover.js) · [Handling tests](../tests/handling.test.mjs)
+[Performance tests](../src/handling-run.js) · [Motor Book](../src/motor-panel.js) · [Input](../src/main.js) · [Driving physics](../src/chassis.js) · [Gearbox](../src/gearbox.js) · [Rollover recovery](../src/rollover.js) · [Handling tests](../tests/handling.test.mjs)
+
+## Cars in garages
+
+Choose **Postcards → Mainland → On the road → The open garage**. Walk into the open bay in Wrenwall. Press **E** beside the car and hold **W** to drive out onto the apron.
+
+About seven in ten home garages with room for a car start occupied. The address and seed determine the model and paint. The car faces out and leaves space to walk past. Open the shutter before driving through.
+
+If you take the car away, it stays where you leave it. A save with another vehicle or a barricade in that spot keeps the space occupied.
+
+[Garage parking](../src/garage-parking.js) · [Garage layout](../src/garage-space.js) · [Garage tests](../tests/home-garages.test.mjs)
 
 ## Fuel and roadside stops
 
@@ -96,9 +108,11 @@ On foot with field glasses, press **Shift+B** and scroll to zoom. Centre an anim
 
 Approach a calm farm animal slowly with greens, carrots, an apple or a pear. Bring an empty bottle for milk. A fed animal remembers you for the rest of that day.
 
+In **Postcards → Outer Isles → Rime ice → The high table**, look across the snow for a reindeer herd. A red pickup is parked on your left. Shots and vehicle impacts register on all ten species, including reindeer, moose, hares and foxes. Terrain and solid cover can interrupt a shot. A crow or bat above the roof clears the car.
+
 Slow down when a herd approaches the road. Animals can run across your path. A slow nudge can send one fleeing. A faster impact can bring it down, slow the car and damage it. Check both ends of the car and any trailer when manoeuvring.
 
-[Field glasses](../src/optics.js) · [Habitats](../src/habitats.js) · [Farm interactions](../src/livestock.js) · [Vehicle contact](../src/wildlife-contact.js) · [Collision tests](../tests/wildlife-contact.test.mjs)
+[Animal hit tests](../tests/fauna-hits.test.mjs) · [Field glasses](../src/optics.js) · [Habitats](../src/habitats.js) · [Farm interactions](../src/livestock.js) · [Vehicle contact](../src/wildlife-contact.js) · [Collision tests](../tests/wildlife-contact.test.mjs)
 
 ## Local maps and journeys
 
@@ -111,6 +125,18 @@ At a station or ferry terminal, press **E** to see departures and check the arri
 To try a short waterbus trip, open **Postcards**, choose **West Gate** in Exploration and start there. Press **E**, select **Weavers Steps** and choose **Ride W1**.
 
 [Local map](../src/map.js) · [Departures](../src/transit.js) · [Waterbus](../src/waterbus.js) · [Passenger tests](../tests/transit.test.mjs)
+
+## Outer Isles
+
+Open **Postcards → Outer Isles**. Choose any of the 64 pictures and select **Start here**. In the atlas, choose **Places → Outer Isles** to see the same stops by number. Use the cross section to compare the surface with the road or walkway.
+
+At Meridian Central, take the stairs to the gold M2 or walk to the green T3 in the boulevard. In Exploration, press **E** at a boarding sign, pick a destination and select **Ride**. C4 climbs to Beacon Hill and A5 links the airport halls. Look for F1 on High Vine.
+
+Choose **Outer Isles → Old town → The buried crossroads** for a drive in an Acorn Mini. The tunnel takes you under Upper Avenue. The junction in the middle links to the north and south ramps. Follow S1 straight through the junction to complete a 3.56 km lap. The chequered stripe at the west portal starts the timer. You can run the loop in either direction. Open **Shift + V → My cars → Road tests** to trace a personal best.
+
+On Windward Sound, compare the low causeway with the high crossing as the tide changes. In the mountains, try both the tunnel and the route above it. A parked car at a lay-by lets you explore the roads.
+
+[Island geography](../docs/Geography.md) · [Island sectors](../src/isles.js) · [Transit](../src/isle-transit.js) · [Routes and doors](../tests/isles.test.mjs)
 
 ## Photography and free flight
 

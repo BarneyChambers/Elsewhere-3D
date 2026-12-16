@@ -45,6 +45,7 @@ test('the paired code map resolves the 3D gitlink, file inventory, routes, refer
   assert.ok(trails.every(t=>t.steps.length>=2&&t.steps.every(i=>files[i])))
   const topics=trails.filter(t=>t.topic)
   assert.equal(topics.length,100)
+  assert.equal(topics.filter(t=>t.status==='Visit').length,100)
   for(const {steps,card,status,shelf} of topics){
     assert.deepEqual(steps.map(i=>files[i].kind),['Source','Source','Source','Source','Tests','Tests'])
     assert.deepEqual(steps.map(i=>files[i].repo),['atlas','atlas','game','game','atlas','game'])

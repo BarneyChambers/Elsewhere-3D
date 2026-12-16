@@ -1,10 +1,11 @@
 import {dist,dist2,clamp} from './geo.js'
+import {coastPosition,coastStep,lapTime} from './coast-run.js'
 import {factory,validSetup} from './tuning.js'
 
 const speed=80/3.6
-export const events=['launch','braking','drift']
-export const runNames=['0–80 km/h','80–0 km/h','Clean drift']
-export const runValue=(key,n)=>key==='launch'?n.toFixed(2)+' s':n.toFixed(1)+' m'
+export const events=['launch','braking','drift','coast']
+export const runNames=['0–80 km/h','80–0 km/h','Clean drift','S1 loop']
+export const runValue=(key,n)=>key==='coast'?lapTime(n):key==='launch'?n.toFixed(2)+' s':n.toFixed(1)+' m'
 
 export function restoreRuns(v){
   const keep={}
@@ -17,6 +18,12 @@ export function restoreRuns(v){
       r.line.some(p=>dist2(p,r.line[0])>3200**2))continue
     keep[key]={line:r.line,setup:r.setup,value:r.value,day:r.day,place:String(r.place||'').slice(0,90),
       surface:String(r.surface||'').slice(0,20),time:String(r.time||'').slice(0,5)}
+    if(key==='coast'){
+      const valid=(r.direction===1||r.direction===-1)&&Array.isArray(r.splits)&&r.splits.length===3&&
+        [...r.splits].every((s,i)=>Number.isFinite(s)&&s>(i?r.splits[i-1]:0)&&s<r.value)
+      if(!valid)delete keep[key]
+      else Object.assign(keep[key],{direction:r.direction,splits:r.splits.slice()})
+    }
   }
   if(Object.keys(keep).length)v.runs=keep
   else delete v.runs
@@ -42,6 +49,7 @@ function finish(tracker,v,key,r,p,value){
     const {line,day,time,place,surface,setup}=r
     if(dist2(line.at(-1),p)>1e-10)line.push(p.slice())
     runs[key]={line,day,time,place,surface,setup,value}
+    if(key==='coast')Object.assign(runs[key],{direction:r.direction,splits:r.splits})
     v.modified=true
   }
   tracker.last={key,value,best,life:4}
@@ -54,7 +62,7 @@ export function trackDrive(g,v,dt){
   const now=Math.hypot(v.v,v.lateral||0)
   const t=g.roadClock
   if(!t||v!==t.v){
-    g.roadClock={v,p:v.p,speed:now,hp:v.hp,armed:now<.15}
+    g.roadClock={v,p:v.p,speed:now,hp:v.hp,armed:now<.15,coast:coastPosition(g,v)}
     return
   }
   const was=t.speed,from=t.p,d=dist(from,v.p)
@@ -63,9 +71,16 @@ export function trackDrive(g,v,dt){
   t.p=v.p;t.speed=now;t.hp=v.hp;t.angle=angle
   if(t.last&&(t.last.life-=dt)<=0)t.last=null
   if(impact||v.airborne||v.v<-.25||!v.fuel){
-    t.launch=t.braking=t.drift=null;t.armed=false;t.last=null
+    t.launch=t.braking=t.drift=t.lap=t.coast=null;t.armed=false;t.last=null
     return
   }
+  const gate=coastStep(g,v,t,from,dt,d)
+  if(gate){
+    const {p,direction,fraction,extra,complete}=gate
+    if(complete)finish(t,v,'coast',t.lap,p,t.lap.elapsed+fraction*dt)
+    t.lap={...begin(g,v,p),direction,metres:extra,splits:[],place:'Meridian · '+(direction>0?'Clockwise':'Anticlockwise')}
+    advance(t.lap,v.p,(1-fraction)*dt)
+  }else if(t.lap)advance(t.lap,v.p,dt)
   const fraction=clamp((speed-was)/(now-was||1))
   const at=f=>[from[0]+(v.p[0]-from[0])*f,from[1]+(v.p[1]-from[1])*f]
   if(angle>9&&now>2)t.launch=t.braking=null

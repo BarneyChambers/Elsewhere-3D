@@ -35,7 +35,10 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   v.handbrake=lock
   const damper=clamp(1-(kg-tune.kg)/4600,.85,1)
   const power=.568+.432*clamp(v.hp/64)
-  const cap=Math.min(v.chains?21.1:Infinity,tune.max*(.737+.263*power)*damper) * (v.flats?1-.45*Math.max(...v.flats):1)
+  const limit=Math.min(v.chains?21.1:Infinity,tune.max*(.737+.263*power)*damper)
+  // Loss of pressure progressively limits the tyre itself. A longer
+  // sixth gear must not let the fastest cars cruise with a flat.
+  const cap=v.flats?mix(limit,Math.min(limit*.55,25),Math.max(...v.flats)):limit
   // Both pedals hold the car on the service brake. A tap of the
   // handbrake at speed still releases the rear for a sliding turn.
   const grounded=contactLoads(v,road)
@@ -59,13 +62,23 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const sideSlope=9.81*Math.sin(road.bank)*rolling
   const traction=clamp((front*tune.drive+(1-front)*(1-tune.drive))*2.54,.72,1.19)
   const pulling=clamp(engine,-available,available*traction)
-  const drag=(.416+(.00125+.00026*(tune.kg/1300))*speed**2+speed*.019)*road.drag+
+  // Cap low-gear mechanical losses as the transmission runs up the box.
+  // At speed, air resistance depends on frontal area per loaded kg.
+  // Leave extra tyre drag from ruts, loose ground and punctures intact.
+  // A closed throttle retains compression braking up to 90 km/h.
+  // Blend it out with pedal travel so a light lift still slows the car.
+  const rollingSpeed=Math.min(speed,mix(25,18,Math.abs(gas)))
+  const resistance=.00125+.00026*(tune.kg/1300)
+  const aero=.6*.26*2*tune.halfWidth*tune.roof/kg
+  const drag=.416+rollingSpeed*.019+rollingSpeed**2*resistance+
+    (speed**2-rollingSpeed**2)*aero+(road.drag-1)*(.416+resistance*speed**2+speed*.019)+
     (gas||brake||lock?0:1.11)+(v.hp?0:3.68)+(tow?.061+speed**2*.000425:0)
   const raw=grounded?pulling+slope:0
   const forward=approach(v.v+raw*dt,0,(grounded?brakeForce+drag:.16)*dt)
   const ax=(forward-v.v)/dt
   const fit=vehicleFit[v.model||0],[rear,nose]=fit.axle,span=nose-rear
-  const wanted=clamp(tune.front-cargo/kg*.47-(ax*(ax<0?.86:.63)+9.81*Math.sin(road.pitch))*tune.cg/(9.81*span),.241,.815)
+  const staticFront=tune.front-cargo/kg*.47
+  const wanted=clamp(staticFront-(ax*(ax<0?.86:.63)+9.81*Math.sin(road.pitch))*tune.cg/(9.81*span),.241,.815)
   v.frontLoad=decay(front,wanted,10.7,dt)
   v.accel=decay(v.accel||0,ax,12,dt)
   const rack=tune.rack??1,rotationBias=tune.rotation??0
@@ -75,7 +88,13 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   // ground speed in both directions, including a sideways slide.
   const parking=clamp(1-speed/15)
   const extra=parking*parking*(3-2*parking)
-  const maxAngle=clamp(Math.atan(span*13.7/(speed**2+43))+.044,.062,.546)+.235*extra
+  // Ease a held key into a gentler bend as speed rises. Allow for
+  // tyre deflection and leave deliberate handbrake turns unrestricted.
+  const pace=clamp((speed-22)/6)
+  const highway=pace*pace*(3-2*pace)*(1-rearLock)
+  const lockAngle=clamp(Math.atan(span*13.7/(speed**2+43))+.044,.062,.546)+.235*extra
+  const bend=Math.atan(span*11/(speed**2+43))+.026
+  const maxAngle=mix(lockAngle,bend,highway)
   const angle=v.steer*Math.min(.844,maxAngle*(1+rearLock*.38)*mix(rack,1,clamp(speed/56)*.83))
   v.wheelAngle=angle
   const sn=Math.sin(angle),cs=Math.cos(angle)
@@ -97,13 +116,19 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   // A dragging shoulder pulls the opposite way. Keep the self-aligning
   // moment at the steering rack so a split surface remains recoverable.
   const braking=Math.sign(v.v)*brakeForce
-  const gripYaw=road.splitGrip/Math.max(.32,road.grip)*(braking*.427-pulling*pull*.135)
+  const gripYaw=road.splitGrip/Math.max(.32,road.grip)*(braking*.38-pulling*pull*.135)
   const dragYaw=road.splitDrag*drag/Math.max(1,road.drag)*Math.sign(v.v)*.122
   const scrub=rolling*(fit.z-.11)*(gripYaw+dragYaw)
   // Compression on the drawbar under braking pushes the tail outward.
   // Under power, tension straightens the two bodies. Scales with payload.
   const tug=tow?clamp(ax+Math.sign(v.v)*drag,-8,8)*tow.mass/kg*Math.sin(tow.t.bend||0):0
-  const turnTorque=(nose*frontForce+rear*rearForce+scrub+tug*1.74)/tune.inertia
+  // Front-heavy cars can keep rotating after the driver straightens
+  // the wheel. Shift the yaw pivot towards the loaded front axle,
+  // including weight transfer on a lift or stop. Delay that support
+  // on drift setups and release it under handbrake.
+  const settle=clamp((long-9-9*Math.max(0,rotationBias))/10)*(1-rearLock)
+  const centre=Math.max(0,rear+span*(staticFront+.95*Math.max(0,front-staticFront)))*settle
+  const turnTorque=((nose-centre)*frontForce+(rear-centre)*rearForce+scrub+tug*1.74)/tune.inertia
   // A small restoring moment keeps released keyboard steering stable.
   const yawDamp=(mix(1.54,.574,rearLock)+clamp(speed/34)*.44)*(1-.184*rotationBias)
   const correcting=clamp((Math.abs(v.lateral)-1)/5)*clamp(speed/5)*(1-rearLock)
@@ -122,7 +147,9 @@ function planar(g,v,tune,road,kg,cargo,controls,dt,tow){
   const loadShift=clamp(v.corner*(tune.cg+(v.rack?.044:0))/17,-.441,.441)
   v.sideLoad=clamp(.5-loadShift+Math.sin(road.bank)*tune.cg*.433,.045,.955)
   const rollingSlip=clamp((Math.max(Math.abs(frontSlip),Math.abs(rearSlip))-.083)*2.9)
-  const sliding=clamp(Math.abs(v.lateral)/7)
+  // At high speed a small tyre slip angle can have appreciable lateral
+  // velocity. Report a slide by its angle above the low-speed threshold.
+  const sliding=clamp(Math.abs(v.lateral)/Math.max(7,long*.29))
   const spinSlip=clamp((Math.abs(engine)-Math.abs(pulling))/6)
   const skid=grounded?Math.max(v.burnout,clamp(Math.max(rollingSlip,sliding,spinSlip,rearLock,brake&&long>12?.58:0))*rolling):0
   v.slip=decay(v.slip||0,skid,skid>v.slip?15:6,dt)
@@ -238,7 +265,8 @@ export function driveStep(g,input,dt){
   const rollingMass=kg+(tow?tow.mass-tongue:0)
   let road=roadSamples(g,v,fit,tune.roughGrip),metres=0
   initialise(v,road,tune)
-  const n=Math.max(1,Math.ceil(dt*120)),step=dt/n
+  // Keep footprint sweeps below half a metre even with taller gearing.
+  const n=Math.max(1,Math.ceil(dt*clamp(roadSpeed(v)*2.1,120,240))),step=dt/n
   for(let i=0;i<n;i++){
     const travel=v.tumble?slideBody(g,v,tune,road,step):planar(g,v,tune,road,rollingMass,cargo,controls,step,tow)
     if(v.flats&&!v.tumble)rollFlat(g,v,travel,step,fit)

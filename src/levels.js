@@ -9,6 +9,7 @@ export function walkSurface(f,stacked=false){
 }
 export function supportPoint(s,p){
   if(!inside(p,s.box))return
+  if(s.round&&s.r&&s.p.some(q=>(q[0]-p[0])**2+(q[1]-p[1])**2<s.r**2))return structureAt(s.structure,p)
   if(!s.r)return inShape(p,s)?structureAt(s.structure,p):undefined
   for(let i=1;i<s.p.length;i++){
     const a=s.p[i-1],b=s.p[i],dx=b[0]-a[0],dz=b[1]-a[1]
@@ -87,9 +88,26 @@ export function quayHeight(quays,p,ref){
 // reach it. In particular, a surface query never jumps onto a viaduct.
 export function publicFloor(surfaces,p,ref,vehicle=false){
   if(!surfaces?.length||!Number.isFinite(ref))return
+  let best,score=Infinity
   for(const s of surfaces){
     if(!s.stacked||vehicle&&s.kind!=='viaduct')continue
     const y=supportPoint(s,p)
-    if(y!=null&&Math.abs(y-ref)<=.95)return {id:s.id,kind:s.kind,y}
+    if(y==null||Math.abs(y-ref)>.95)continue
+    if(!s.isle)return {id:s.id,kind:s.kind,y}
+    // At a stair or ramp landing both floors can be reachable. Follow
+    // the closest path in plan, using the height difference only to
+    // settle ties. Otherwise the flat apron wins until the steps are
+    // already too high to reach. A deck fills the gaps between paths.
+    let d=64
+    if(s.r){
+      d=Infinity
+      for(let i=1;i<s.p.length;i++)d=Math.min(d,segDist2(p,s.p[i-1],s.p[i]))
+    }
+    const rank=d+.03*(y-ref)**2
+    if(rank<score){
+      score=rank
+      best={id:s.id,kind:s.kind,y,floodable:s.floodable}
+    }
   }
+  return best
 }

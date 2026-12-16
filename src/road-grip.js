@@ -1,3 +1,4 @@
+import {structureAt} from '../Elsewhere/src/grade.js'
 import {springDrop,tread} from './tyre-condition.js'
 import {roadSurface} from './road-profile.js'
 import {add,clamp,mix,normal,width,segDist2,inShape,vergeWalk,surface as coverAt} from './geo.js'
@@ -10,12 +11,12 @@ function patch(d,p){
   const r=6,roads=[],land=[]
   for(const f of d.roads){
     const t=f.tags
-    if(t.tunnel||t.highway==='steps')continue
+    if(t.tunnel&&!f.isle||t.highway==='steps')continue
     const half=width(t)*.5,verge=vergeWalk(t)?2.05:.0
     const material=t.highway?materials[f.roadSurface||roadSurface(t)]||tarmac:tarmac
     for(let i=1;i<f.p.length;i++){
       const a=f.p[i-1],b=f.p[i]
-      if(segDist2(p,a,b)<(r+half+verge)**2)roads.push({a,b,half,verge,material})
+      if(segDist2(p,a,b)<(r+half+verge)**2)roads.push({a,b,half,verge,material,level:f.isle&&f.structure})
     }
   }
   for(const f of d.features){
@@ -68,7 +69,7 @@ function verge(to){
 const dryVerge=verge(grass),wetVerge=verge(mud)
 const trailPatches=new Map([...Object.values(materials),setts,snow,slush,...dryVerge,...wetVerge].map(s=>[s,{...s,
   grip:s.grip*(s.name==='asphalt'?.967:1.225),drag:s.drag*(s.name==='asphalt'?1.091:.819)}]))
-export function roadContact(space,p,winter,soaked){
+export function roadContact(space,p,winter,soaked,y){
   const d=space.get(p)
   if(!d||(!d.env&&!d.roads.length))return winter?snow:tarmac
   let c=patches.get(d)
@@ -77,6 +78,9 @@ export function roadContact(space,p,winter,soaked){
   for(const s of c.roads){
     const r=segDist2(p,s.a,s.b)
     if(r<(s.half+s.verge)**2){
+      // A tunnel and the street on its roof can share an entire block.
+      // The cache stores both plans. Only tyre height selects the layer.
+      if(s.level&&Math.abs(structureAt(s.level,p)-(y??space.height(p)))>.95)continue
       if(r<s.half*s.half){
         if(s.half>widest){surface=s.material;widest=s.half}
       }else surface||=setts
@@ -113,10 +117,11 @@ export function roadSamples(g,v,fit,roughGrip=1){
   let traction=0,resistance=0,roughness=0
   for(const x of fit.axle)for(const sign of [-1,1]){
     const p=add(add(v.p,v.u,x),side,sign*half)
-    const lane=roadContact(sp,p,winter,soaked)
+    const y=sp.get(p)?sp.height(p,v.y):undefined
+    const lane=roadContact(sp,p,winter,soaked,y)
     const s=tread(trailContact(v.trail?trailPatches.get(lane):lane,roughGrip),v.chains,v.flats?.[height.length])
     xy.push(p);patch.push(s)
-    height.push(sp.get(p)?sp.height(p,v.y)+rough(p,lane.bump):v.y)
+    height.push(y==null?v.y:y+rough(p,lane.bump))
     traction+=s.grip;resistance+=s.drag;roughness+=s.bump
   }
   const [a,b,c,d]=height,[rear,front]=fit.axle

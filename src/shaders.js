@@ -902,6 +902,7 @@ void main(){
  int m=int(floor(inkCell.r*255./8.));
  float band=floor(surveyInk.a*255.+.5);
  bool shallows=band>=3.&&band<=210.;
+ if(m==5&&band>=211.&&band<255.&&abs(inkCell.b-129./255.)<.001&&vp.y>.12)m=6;
  if(shallows&&band<=(band>=110.?110.+100.*waterStage.y:3.+100.*waterStage.x))m=5;
  // A river's free surface carries its own interpolated sounding. Under it,
  // the sloped terrain is gravel even if the flat map painted a blue pixel.
@@ -1103,8 +1104,63 @@ void main(){
    if(m==10)albedo*=.97+.21*sin(uv.x*${furrowFrequency})*smoothstep(2.6,4.8,riverBank.x);
    if(m==9)albedo*=.79;
  }
+ bool rockTint=band==1.&&inkCell.b<.04;
  bool canyon=(m==6||m==7)&&inkCell.b>.63;
- if(canyon&&m==6){
+ if(rockTint){
+   int pigment=int(inkCell.b*255.+.5);
+   float cracks=noise2(uv*.27+vec2(.12,.57)*noise2(uv*1.4));
+   if(pigment==1){
+     float fold=sin(uv.x*.64+sin(uv.y*.093)*2.4+cracks*2.);
+     float fracture=1.-smoothstep(.015,.09,abs(.47-cracks-.053*fold));
+     vec3 basalt=mix(vec3(.137,.116,.14),vec3(.37,.284,.225),smoothstep(.36,.91,cracks));
+     albedo=basalt*(.39+.29*cracks+grit+fold*.18+tex(2,uv*.36).r*.81)*(1.-.53*fracture);
+     spec=.19+.41*wet;
+   }else if(pigment==2){
+     albedo=mix(vec3(.92,.878,.716),vec3(.74,.44,.183),smoothstep(.58,.96,cracks))*(.78+grit*1.7);
+   }else if(pigment==3){
+     float veins=smoothstep(.41,.49,abs(cracks-.5)+.41*(1.-abs(n.y)));
+     vec3 ice=mix(vec3(.336,.51,.617),vec3(.61,.697,.716),.5*cracks+broad);
+     albedo=mix(ice,vec3(.155,.397,.523),veins*.91)*(.87+grit);
+     spec=.31;
+   }else if(pigment==4){
+     // Edges where the two closest frost centres compete. Wrap the
+     // lattice on the renderer's 1024 m floating origin.
+     vec2 q=uv*.125+vec2(noise2(uv*.0625),noise2(uv*.0625+vec2(38.,77.)))*.52;
+     q+=(cracks-.5)*.128;
+     float nearest=6.,second=6.;
+     for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+       vec2 offset=vec2(i,j);
+       vec2 key=mod(floor(q)+offset,128.);
+       vec2 seed=.14+.72*vec2(hash2(key),hash2(key+vec2(23.2,79.3)));
+       vec2 delta=offset+seed-fract(q);
+       float r=dot(delta,delta);
+       second=min(second,max(nearest,r));nearest=min(nearest,r);
+     }
+     float seam=1.-smoothstep(.01,.114,sqrt(second)-sqrt(nearest));
+     float peat=noise2(uv*.03125)*.74+.26*cracks;
+     vec3 heath=mix(vec3(.32,.346,.195),vec3(.52,.397,.248),smoothstep(.28,.76,peat));
+     albedo=mix(heath,vec3(.217,.202,.15),seam*(.76-.37*cracks))*(.59+broad+grit*1.93+.18*cracks);
+     albedo=mix(albedo,escarpment(vec3(uv.x,vp.y,uv.y),n)*.78,smoothstep(.11,.47,1.-abs(n.y)));
+   }else if(pigment==5){
+     float sand=sin(uv.x*12.+sin(uv.y*1.7)*2.1+3.*cracks);
+     float crest=smoothstep(-.37,.41,n.x);
+     vec3 dune=mix(vec3(.854,.641,.392),vec3(.619,.349,.198),crest);
+     albedo=dune*(.73+grit+.26*cracks+.09*sand*(1.-smoothstep(8.,46.,d)));
+   }else if(pigment==8||pigment==9){
+     vec3 scree=tex(2,uv*.56);
+     float streak=fbm(vec2(uv.x*.35+uv.y*.44,vp.y*.06)+cracks*.55);
+     vec3 rubble=mix(vec3(.406,.356,.331),vec3(.775,.713,.621),smoothstep(.25,.69,streak));
+     albedo=rubble*(.41+.55*scree+.43*cracks+grit*1.5)*(pigment==8?1.09:.81);
+   }else{
+     vec3 rock=pigment==6?vec3(.788,.42,.24):vec3(.461,.472,.51);
+     vec3 face=vec3(worldXZ.x,vp.y,worldXZ.y);
+     float vein=fbm(vec2(uv.x+.57*uv.y,vp.y)*.039);
+     vec3 strataInk=strata(face+vec3(0.,vein*5.,0.),n,rock,0.,d);
+     vec3 exposed=escarpment(face,n)*(pigment==6?vec3(1.34,.91,.62):vec3(.81,.87,.94));
+     albedo=mix(exposed,strataInk,pigment==6?.54:.28)*(.65+.25*vein);
+   }
+ }
+ else if(canyon&&m==6){
    const vec3 stone[5]=vec3[5](${Object.values(canyonStone).map(c=>'vec3('+(c>>16)+'.,'+((c>>8)&255)+'.,'+(c&255)+'.)/255.').join(',')});
    int rock=clamp(int(floor((inkCell.b*255.-162.)/8.)),0,9);
    vec3 pigment=stone[rock%5];
@@ -1132,7 +1188,7 @@ void main(){
    spec+=.079*wetSilt;
  }
  float marking=(mask.b-128./255.)*2.;
- if(!river&&!underBridge&&!riverCut&&!canyon&&m!=3&&abs(marking)>.012){
+ if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&m!=3&&abs(marking)>.012){
    float chip=noise2(uv*7.8)*.673+noise2(uv*32.)*.327;
    float paint=abs(marking)*(.267+.733*smoothstep(.234,.5,chip));
    vec3 ink=marking>0.?vec3(1.,.694,.193):vec3(.934,.904,.762);
@@ -2054,7 +2110,7 @@ void main(){
 #endif
  #ifdef TERRAIN
   bool canSettle=m!=5;
-  float icy=m==8?1.:powder;
+  float icy=m==8&&!rockTint?1.:powder;
   float gritCleared=m==4||m==14||m==15||m==13||m==3||(m>=20&&m<=26)?.42:0.;
  #else
   bool canSettle=m==74||m==75||m==73||m==50||m==55||m==57||m==7||m==14||m==16||m==8||m==18||m==52||m==58||m==59||m==60;

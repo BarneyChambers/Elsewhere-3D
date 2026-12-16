@@ -1,3 +1,5 @@
+import {islandSample,islandsIn,onIslandShelf} from '../Elsewhere/src/isles.js'
+import {islandSkyline,isleColour} from './isle-skyline.js'
 import {abbeySkyline} from './abbey.js'
 import {ghostGround,ghostTownsIn} from '../Elsewhere/src/ghost.js'
 import {utilitySkyline} from './utilities.js'
@@ -121,7 +123,9 @@ export function panorama(land,origin,res=0,moved){
   const [x0,z0]=origin,r=land.relief
   const cache=land.horizonSamples??=new Map()
   const fs=streetFeatures(land.w,centerBox(origin,res?halfSpan:1190),res?16:14)
-  const profiles=waterProfiles(r,fs),fields=airfields(fs)
+  const islandArea=onIslandShelf(land.w,centerBox(origin,halfSpan))
+  const regions=islandArea?islandsIn(land.w,centerBox(origin,4992)):[]
+  const profiles=islandArea?[]:waterProfiles(r,fs),fields=islandArea?[]:airfields(fs)
   const dams=damsIn(land.w,centerBox(origin,3820))
   const frame=lowlandFrame(land.w)
   const reclaim=frame&&hits(frame.box,centerBox(origin,2800))?land.w.lowlands():null
@@ -133,15 +137,16 @@ export function panorama(land,origin,res=0,moved){
   const shelf=sedimentCoast(land.w)
   const coast=shelf&&hits(shelf.box,centerBox(origin,4800))?shelf:null
   const outlines=reclaim?[...profiles,{box:reclaim.box,level:reclaim.crest}]:profiles
-  const xs=shorelineAxis(outlines,x0,0,res,sites,coast,canyons,waterscapes)
-  const zs=shorelineAxis(outlines,z0,1,res,sites,coast,canyons,waterscapes),stride=xs.row.length
+  const edges=regions.length?waterscapes.concat(regions):waterscapes
+  const xs=shorelineAxis(outlines,x0,0,res,sites,coast,canyons,edges)
+  const zs=shorelineAxis(outlines,z0,1,res,sites,coast,canyons,edges),stride=xs.row.length
   const coarse=new Array(size*size)
   function vertex(x,y,z,c,kind){
     colour.push(c>>16,(c>>8)&255,c&255,kind)
     pos.push(x,y,z)
     return pos.length/3-1
   }
-  for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+  if(!islandArea)for(let j=0;j<size;j++)for(let i=0;i<size;i++){
     const x=x0+axis[i],z=z0+axis[j]
     const key=x+':'+z
     let sample=cache.get(key)
@@ -159,6 +164,12 @@ export function panorama(land,origin,res=0,moved){
     const a=xs.points[i],b=zs.points[j],x=x0+a.v,z=z0+b.v
     const u=a.index+b.index*size
     const primary=coarse[u+(a.t>.5?1:0)+(b.t>.5?size:0)]
+    if(islandArea){
+      const t=islandSample(land.w,x,z)
+      const k=vertex(a.v,(t?.h??0)-(res?0:.65),b.v,t?isleColour(t):0x3d7486,t&&!t.water?0:1)
+      if(i&&j)indices.push(k-stride-1,k-1,k-stride,k-1,k,k-stride)
+      continue
+    }
     const close=res&&Math.max(Math.abs(a.v),Math.abs(b.v))<=608
     const mid=close?r.height(x,z):mix(mix(coarse[u].h,coarse[u+1].h,a.t),
       mix(coarse[u+size].h,coarse[u+size+1].h,a.t),b.t)
@@ -231,7 +242,7 @@ export function panorama(land,origin,res=0,moved){
     return a+b<=1?pos[k]+a*(pos[k+3]-pos[k])+b*(pos[u]-pos[k]):
       pos[u+3]+(1-a)*(pos[u]-pos[u+3])+(1-b)*(pos[k+3]-pos[u+3])
   }
-  const trees=res?canopy(land,fs,origin,res>1024?768:544):[]
+  const trees=res&&!islandArea?canopy(land,fs,origin,res>1024?768:544):[]
   const airports=fields.map(f=>fieldPlan(land.w,f.site)).filter(Boolean)
   const chart=waterscapes.filter(site=>hits(site.box,centerBox(origin,halfSpan)))
   const sheet=res?survey(land,fs,origin,res,trees,airports,chart):null
@@ -244,8 +255,9 @@ export function panorama(land,origin,res=0,moved){
   if(reclaim)lowlandSkyline(reclaim,origin,vertex,indices)
   for(const dam of dams)hydroSkyline(dam,origin,vertex,indices)
   if(trees.length)addCrowns(trees,origin,vertex,indices,elevation)
-  let buildings=0
+  let buildings=regions.length?islandSkyline(regions,origin,vertex,indices):0
   for(const f of fs){
+    if(f.isle)continue
     if(!f.tags.building||f.kind!=='area'||f.p.length<3)continue
     if(f.ghost&&f.tags.building==='ruins')continue
     if(f.airportId&&(f.tags.aeroway==='terminal'||f.tags.aeroway==='hangar')&&airports.some(p=>p.zone.id===f.airportId)){

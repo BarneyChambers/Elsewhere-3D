@@ -5,6 +5,7 @@ import {resetCar} from '../src/car-impact.js'
 import {cars} from '../src/car-models.js'
 import {world,flat} from './fixture.mjs'
 import {shiftGear,shiftHint} from '../src/gearbox.js'
+import {range} from '../src/range.js'
 function road(model=0,speed=0){
   const g=world({mode:'explore'}),sounds=[]
   for(let j=1;j<16;j++)g.integrate(flat(0,-j))
@@ -16,8 +17,33 @@ function road(model=0,speed=0){
   return {g,v,sounds,go}
 }
 
+test('economy hatchbacks still have gears in reserve at 107 km/h and reach highway speed on worn asphalt',()=>{
+  for(const [i,variant] of [59,69,79,89,99].entries()){
+    const {model,name}=range[variant]
+    const {v,g,go}=road(model)
+    for(const d of g.space.sectors.values())d.roads.push({
+      tags:{highway:'primary'},p:[[0,64],[0,-2048]],roadSurface:'worn_asphalt'
+    })
+    v.variant=variant
+    v.hp=97
+    const manual=i%2===1
+    if(manual)shiftGear(g)
+    let cruise,sixth
+    go(38,{w:true},60,()=>{
+      if(manual&&shiftHint(v)==='Shift up')shiftGear(g,1)
+      if(!sixth&&v.gear===6)sixth=g.speed*3.6
+      if(!cruise&&g.speed*3.6>=107)cruise={gear:v.gear,rpm:v.rpm}
+    })
+    assert.equal(v.roadLabel,'Worn asphalt')
+    assert.ok(cruise?.gear===4&&cruise.rpm<6000,name+' at 107 km/h '+JSON.stringify(cruise))
+    assert.ok(sixth>140&&sixth<156,name+' entered sixth at '+sixth)
+    assert.equal(v.gear,6)
+    assert.ok(g.speed*3.6>170&&g.speed*3.6<190,name+' reached '+g.speed*3.6)
+  }
+})
+
 test('each manual box holds first at the limiter and reaches road speed on the indicated shifts',()=>{
-  const limits=[155,139,108,127]
+  const limits=[191,185,143,163]
   for(let k=0;k<4;k++)for(const hz of [30,144]){
     const {v,g,go,sounds}=road(k)
     assert(shiftGear(g));go(3,{w:true},hz)

@@ -1,3 +1,4 @@
+import {serviceMotion} from './isle-carriages.js'
 import {Batch,T} from './mesh.js'
 import {clamp,dist,lerp,mix,sub,unit} from './geo.js'
 
@@ -6,7 +7,7 @@ import {clamp,dist,lerp,mix,sub,unit} from './geo.js'
 // Positions are evaluated from simulation time so that unloading and
 // reloading a station cannot spawn a second train or reset its journey.
 export function monorailSchedule(route){
-  return movementSchedule(route.transit.stops,{dwell:12,acceleration:1.42,cruise:15})
+  return movementSchedule(route.transit.stops,serviceMotion[route.transit.service]??{dwell:12,acceleration:1.42,cruise:15})
 }
 export function movementSchedule(stops,{dwell,acceleration,cruise,circuit}){
   const legs=[]
@@ -34,18 +35,25 @@ export function trainPosition(schedule,seconds){
     speed:Math.min(velocity,acceleration*t,acceleration*(duration-t))}
 }
 function sampleBeam(route,d){
-  const {distances}=route.transit,{path,heights}=route.structure
+  const {distances,service}=route.transit,{path,heights}=route.structure
   let lo=0,hi=path.length-1
   while(hi-lo>1){
     const k=(hi+lo)>>1
     if(distances[k]<d)lo=k;else hi=k
   }
-  const t=clamp((d-distances[lo])/(distances[hi]-distances[lo]||1))
+  const ratio=(d-distances[lo])/(distances[hi]-distances[lo]||1),t=service?ratio:clamp(ratio)
   return {p:lerp(path[lo],path[hi],t),y:mix(heights[lo],heights[hi],t)}
 }
 // Each car hangs from two independent bogies. Orient the body to the
 // chord through those actual contacts, even on a bend or vertical curve.
 export function carriagePose(route,at){
+  if(route.transit.service){
+    // Retain the surveyed door centre at a stop. Side-on cabins hang
+    // upright through every cable sag and the incline has stepped seats.
+    const {p,y}=sampleBeam(route,at)
+    const a=sampleBeam(route,at-1),b=sampleBeam(route,at+1)
+    return {p,y,u:unit(sub(b.p,a.p)),pitch:0,grade:Math.atan2(b.y-a.y,dist(a.p,b.p))}
+  }
   const a=sampleBeam(route,at-3.12),b=sampleBeam(route,at+3.12),u=unit(sub(b.p,a.p))
   return {p:lerp(a.p,b.p,.5),y:(a.y+b.y)*.5,u,pitch:Math.atan2(b.y-a.y,dist(a.p,b.p))}
 }

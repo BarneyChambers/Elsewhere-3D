@@ -99,8 +99,8 @@ test('a continuous launch, stop and recovered slide give consistent road tests a
     advance(.3,{},hz);advance(5,{w:true},hz);advance(3,{s:true},hz)
     advance(3,{w:true},hz);advance(.4,{jump:true,d:true},hz);advance(2.3,{},hz)
     const {launch,braking,drift}=v.runs
-    assert(Math.abs(launch.value-3.85)<.035)
-    assert(Math.abs(braking.value-21.35)<.1)
+    assert(Math.abs(launch.value-3.76)<.035)
+    assert(Math.abs(braking.value-21.45)<.1)
     assert(Math.abs(drift.value-14.6)<.6)
     assert.match(driveReadout(g.roadClock),/Best · Clean drift/)
     assert(Math.abs(dist(braking.line[0],braking.line.at(-1))-braking.value)<.05)

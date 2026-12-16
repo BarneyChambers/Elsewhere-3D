@@ -193,9 +193,16 @@ export class Wildlife{
       if(b!==a&&b.group===a.group&&nearby(a,b.p,29))startle(g,b,from)
     }
     if(hurt[a.id]>=health){
-      if(impact){a.slide=impact;a.y-=a.air;a.air=0}
+      if(impact||a.air>0){
+        a.slide=impact||{p:a.p.slice(),y:a.y}
+        if(a.air>0)a.slide.duration=clamp(Math.sqrt(2*a.air/9.81),.17,1.8)
+        a.y-=a.air;a.air=0
+      }
       fallLivestock(g,a,from)
-    }else startle(g,a,from)
+    }else{
+      startle(g,a,from)
+      if(impact)g.message(species[a.kind].label+' struck',1.1)
+    }
   }
   stream(g){
     this.refresh=.37
@@ -250,7 +257,7 @@ export class Wildlife{
       if(!g.space.get(a.p))continue
       const step=Math.min(.1,dt)
       if(a.down){
-        const contact=a.kind==='sheep'?.445:.57
+        const contact=a.slide?.duration??(a.kind==='sheep'?.445:.57)
         if(a.phase<contact&&a.phase+step>=contact)g.sound('bodyFall',a.p,a.kind==='sheep'?.69:1,a.y,a)
         a.phase=Math.min(2,a.phase+step)
         a.blend=Math.max(0,a.blend-step*5.5)

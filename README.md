@@ -44,6 +44,8 @@ The two city albums start on foot with a camera. Each photograph comes from the 
 
 **Port & quad** adds six more Halcyon visits. Walk along the quay beside **Millham Trader**, look up at the gantries and follow the wagons to the rail shed. At **Northwick University** head for the clock, follow the covered walk or explore the library. Use **L** inside to compare routes from four gates. In the atlas, choose **Places → Infrastructure** for the plans of the port and the campus.
 
+**Outer Isles** adds 64 starts across eight islands. Choose **Up the incline** for a working funicular, **The underground market** for Meridian’s lower streets, or **Inside the paddock** for a dairy yard. [Tour the islands](docs/Geography.md#outer-isles)
+
 **Canyons** has six starts at Niederstadt Narrows and Banyu Raya Gorge. Walk through the slot, compare both rims in the atlas and swim across the river. Open **M** to check the trail or press **L** to measure the walls. [Read the terrain notes](docs/Geography.md#slots-and-gorges).
 
 **Waterfalls** takes you to a cascade, a plunge, a horsetail, tiered falls, a wide curtain and a steep single drop. Start with **Granite staircase**. Press **L** near the pool to inspect the lip and foot elevations, **M** for the channel or **N → Places → Landforms** for the section view. The field guide opens the game in drag-to-look mode.
@@ -56,7 +58,7 @@ A link such as `?postcard=wickhaven`, `?postcard=gt` or `?postcard=market&surviv
 
 The [release assessment](docs/Production-readiness.md) and [worklist](docs/Production-backlog.json) cover 230 items across 29 disciplines. The first 221 findings use game revision `0b28c92`. Run `pnpm review` after installing dependencies to build a self-contained, searchable review in `dist/Elsewhere 3D - Production Review.html`. Filter by milestone, evidence or owner, open a work item for linked dependencies, and export a filtered CSV. **Follow-ups** shows later work against the original findings. A check mark records a personal review on this browser.
 
-In **Feature log**, search for **Geography Halcyon** to see the 36 features from the [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md). **Start at Postcard** opens a playable starting point with drag-to-look enabled for that visit.
+In **Feature log**, search for **Geography Halcyon** to see all 100 features from the [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md). **Start at Postcard** opens a playable starting point with drag-to-look enabled for that visit.
 
 Search for **building interiors** to see the five tasks added against `aa07870` and the original access checks. Open any of these tasks and expand **Compare interiors** to see the [12-stop sample](docs/Interior-sample.json). Run `pnpm review:interiors` to measure the current generator without overwriting that baseline.
 
@@ -80,7 +82,7 @@ Open [localhost:4173](http://localhost:4173/). The build also writes a self-cont
 
 **Utilities Way** has ten new starting points. Choose **Postcards → Power & radio** for the turbines, overhead lines, switchyard, solar farm and communications station. Choose **Service yards** for drinking water, wastewater, district heat, glasshouses and recycling. The two sides of the street join at Wrenington Avenue on Halcyon. Press **L** for the site survey and **N** for the atlas.
 
-For the offline **High & low** tour, run `pnpm guide`. Keep `Field guide.html`, `Elsewhere.html` and `Elsewhere 3D.html` together in `dist`. Open **Field guide.html** and choose a station on S1, board W1 or start a 3D visit at any of 48 locations. The guide reads the pinned generator and checks that each Postcard is still near the right place.
+For the offline **High & low** tour, run `pnpm guide`. Keep `Field guide.html`, `Elsewhere.html` and `Elsewhere 3D.html` together in `dist`. Open **Field guide.html** and choose a station on S1, board W1 or start a 3D visit at any of 112 locations. The guide reads the pinned generator and checks that each Postcard is still near the right place.
 
 If you already cloned the repository, run `git submodule update --init --recursive` to fetch the pinned world generator. `pnpm dev` watches the game source. Refresh the page after a rebuild. `pnpm lint` and `pnpm test` check the code and simulations.
 
@@ -172,6 +174,8 @@ If you have **Field glasses**, press **Shift+B** and zoom with the wheel. Centre
 
 Bring greens, carrots, apples or pears to a farm. Stand still near a calm cow, pig or sheep and use **E**. A cow fills an empty bottle with whole milk. A pig uncovers two mushrooms and loose sheep fleece gives two reels of thread. Each animal accepts one snack per game day. Your journal and feeding history travel with the save.
 
+In **Postcards → Outer Isles → Rime ice → The high table**, you start on the snowy plateau near a reindeer herd and a red pickup. All ten species can be hit in the game. Shots follow the animal’s animated shape, including reindeer on distant snowfields. Cars and trailers can catch a crossing animal in either direction. Birds and bats can clear the roof. [Wildlife interactions](docs/Wiki.md#wildlife)
+
 [Visit the flock](http://127.0.0.1:4173/#seed=barney&x=19231.9&y=20497.6&z=17&agl=2.15&yaw=265&pitch=-8&clock=604&sky=Clear&fov=41) in Exploration. Choose **Start game** and press **U** to land near five sheep. A hit scatters the flock. Look in **Tab → Vicinity** beside a fallen sheep for one raw steak and one reel of thread. If you already gathered its wool that day, only the steak remains.
 
 An injured cow can scatter a herd. A fallen cow leaves two raw steaks. Cook them with potatoes and carrots for Sunday dinner. Sheep and cattle remember injuries for the day. Uncollected food can spoil while you're away.
@@ -238,6 +242,14 @@ Beds and bedrolls allow up to four hours of sleep. A seated rest lasts up to 30 
 
 Try [climbing a pickup](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-3720931.498&y=8773088.138&z=17) or [looking down on the Briar pass](http://127.0.0.1:4173/#seed=Briar-T5MRB6&x=1356352.6&y=3167378.3&z=17&alt=1418.3&yaw=2&pitch=-23&sky=Cloudy&clock=536&level=1). The same movement checks let infected and companions clamber after you.
 
+### Try a high-speed drive
+
+Choose **Postcards → Outer Isles → Old town → The buried crossroads**. You start in an Acorn Mini facing the tunnel entrance in Meridian. Follow the blue stripe beneath Upper Avenue. Cross the chequered stripe at the west portal to start the clock. Stay on S1 for a 3.56 km loop with two sweeping coastal bends and a long straight past the airport. The junction below the park has exits to the terminal and the old town.
+
+### Opening a home garage
+
+About seven in ten home garages with enough clearance contain a drivable car. **Postcards → Mainland → On the road → The open garage** starts at an open shutter. Press **E** beside the car and drive out. [How garage parking works](docs/Wiki.md#cars-in-garages)
+
 ## The Motor Book
 
 ![Road guide and local listings](docs/screens/motor-book.jpg)
@@ -256,22 +268,27 @@ The 290 additional variants share the original ten chassis and use different pro
 
 New private variants roll a factory finish separately from the model. Across 52 paints, the odds are 64% common, 23% uncommon, 9.5% rare, 3% epic and 0.5% legendary. Company markings and the original ten factory liveries stay intact. A garage respray covers the factory finish. Your saved car keeps its original roll.
 
+In **Shift+V → Model guide**, **Dry road** shows the peak speed reached on a level two-kilometre run from rest. All 300 variants use the same test with factory tyres, automatic gears and an empty boot. The guide also shows the time to 100 km/h for every car that reaches it. After a physics change, run `node tools/road-ratings.mjs --write` to repeat the tests and refresh the figures.
+
 The condition of the roads, the gear you bring and how far you need to go all influence the choice. Both 4×4s come with trail tyres. The Vesper S is scarce and has just 15 kg of boot space. Check the boot for things the previous driver left behind. A luggage rack at a Sunray service station buys extra capacity.
 
 | Car | Character | Dry road speed (km/h) | Boot (kg) | With rack (kg) |
 | --- | --- | ---: | ---: | ---: |
-| Vesper S | Mid-engine sports car | 219 | 15 | 26 |
-| Mistral GT | V8 fastback | 190 | 31 | 48 |
-| Finch Rally | Front-wheel drive hatchback | 164 | 25 | 39 |
-| Sedan | Rear-wheel drive saloon | 156 | 28 | 46 |
-| Wildland 4×4 | Expedition wagon | 141 | 82 | 114 |
-| Estate | Family wagon | 140 | 47 | 71 |
-| Crown Deluxe | Two-tone cruiser | 139 | 51 | 72 |
-| Pickup | Open bed | 128 | 72 | 98 |
-| Karoo Scout | Short-wheelbase utility | 127 | 57 | 87 |
-| Cargo van | High-roof van | 111 | 86 | 118 |
+| Vesper S | Mid-engine sports car | 241 | 15 | 26 |
+| Mistral GT | V8 fastback | 219 | 31 | 48 |
+| Finch Rally | Front-wheel drive hatchback | 206 | 25 | 39 |
+| Sedan | Rear-wheel drive saloon | 191 | 28 | 46 |
+| Estate | Family wagon | 185 | 47 | 71 |
+| Acorn Mini | Economy hatchback | 180 | 25 | 39 |
+| Wildland 4×4 | Expedition wagon | 170 | 82 | 114 |
+| Pickup | Open bed | 163 | 72 | 98 |
+| Crown Deluxe | Two-tone cruiser | 160 | 51 | 72 |
+| Karoo Scout | Short-wheelbase utility | 151 | 57 | 87 |
+| Cargo van | High-roof van | 143 | 86 | 118 |
 
-These are rounded peaks on a 1.45 km run on Green Road with the automatic gearbox. Weather, road surface, damage, passengers, luggage and gradient affect handling. The instrument strip reports speed, gear, surface or traction state, engine revs, fuel and condition. Slow down before accessing the boot or getting out. A vehicle repair kit restores up to 45 points of condition and reduces dents. Damage to both cars survives a save. Tyre tracks, spray and fragments fade during play.
+At 107 km/h the stock Acorn Mini is still in fourth under full throttle. Sixth is for the open road. Steering becomes more gradual at speed and recentres after a bend. A handbrake turn still lets the rear slide.
+
+Weather, road surface, damage, passengers, luggage and gradient affect handling. The instrument strip reports speed, gear, surface or traction state, engine revs, fuel and condition. Slow down before accessing the boot or getting out. A vehicle repair kit restores up to 45 points of condition and reduces dents. Damage to both cars survives a save. Tyre tracks, spray and fragments fade during play.
 
 A parking tap leaves another car in place. Hit it harder and the bumper overlap, cargo weight and mass of each vehicle determine how far they slide or spin. Displaced wrecks can hit other cars and infected. Their boot contents and climbable roofs follow their new position, even after leaving town or reloading. Up to eight unoccupied vehicles can slide at once. A hard sideways impact can tip the car onto its side or roof. The live roll simulation applies to the driven vehicle without a caravan. Parked cars and trailers stay upright. Body panels deform but remain attached.
 
@@ -322,6 +339,7 @@ On the road, **Shift + P** shows current measurements. **Shift + V → My cars �
 * For a launch, accelerate from rest through 80 km/h.
 * For a braking distance, hold the service brake from above 80 km/h to a stop.
 * For a drift, start a slide and straighten up while moving. A collision, spin or jump interrupts the measurement.
+* For a lap, stay on S1 and return to the west portal in either direction. The clock shows four sectors. If you set your record in the same direction, it also shows how far ahead or behind you are at each split. Leaving the road, damaging the car, reversing or reloading interrupts the lap. Completed records survive a save.
 
 Courses, gradients, fuel, damage, loads and tyre choice vary during play. The Motor Book records actual runs and keeps the setup, date and location of each best result.
 

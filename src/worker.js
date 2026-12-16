@@ -11,7 +11,7 @@ import {lookUpShops} from './directory-world.js'
 import {nearestMotor} from './motor-sites.js'
 import {findAirfield} from './airfield-plan.js'
 import {streetFeatures} from './street-lots.js'
-import {dist,pad} from './geo.js'
+import {centerBox,dist,pad} from './geo.js'
 import {panorama} from './panorama.js'
 import {departures,arrival} from './transit.js'
 import {inspect} from './inspection.js'
@@ -44,6 +44,10 @@ self.onmessage=async ({data:q})=>{
     }else if(op==='board'){
       const point=arrival(world,q.trip)
       data=chooseSpawn(world,q.nonce,point)
+      if(q.trip.ride){
+        const station=world.query(centerBox(point,7),19).find(f=>f.id===q.trip.id&&f.isle?.role==='station')
+        if(station)data.landing=station.structure.start
+      }
     }else if(op==='tile'){
       // Startup helpers only build geometry. They never choose a spawn,
       // alter a save, or retain an independent game state.

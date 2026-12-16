@@ -26,7 +26,7 @@ function trip(model){
 }
 
 test('classics reach their own cruising speed with stable steering across step sizes',()=>{
-  const peaks=[190,219,141,127,139,164]
+  const peaks=[219,240,170,151,160,205]
   const sprint=[]
   for(let model=4;model<cars.length;model++){
     const title=cars[model].name

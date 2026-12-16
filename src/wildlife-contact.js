@@ -31,18 +31,53 @@ export function sweepAnimal(car,a,p=a.p,y=a.y,yaw=a.yaw){
   }
   if(!axis(car.axis,car.u)||!axis(normal(car.axis),normal(car.u))||
     !axis(u0,u)||!axis(normal(u0),normal(u)))return
-  const x=clamp(mix(dot(d0,car.axis),dot(d,car.u),enter),-car.length,car.length)
-  const z=clamp(mix(cross(car.axis,d0),cross(car.u,d),enter),-car.projected,car.projected)
-  const floor=car.y-car.travel.y*(1-enter)+x*car.front.y+(car.capsized?0:z*car.side.y)
-  const height=mix(y,a.y,enter)-floor
-  if(!Number.isFinite(height)||height>car.roofAt(x)+.02||height+b.height*a.size<-.06)return
+  // Along the horizontal overlap the deck and the roof are piecewise
+  // linear. Split only at changes of slope. A bird can clear the bonnet
+  // but meet the windscreen, or descend while over a moving roof.
+  const x0=dot(d0,car.axis),x1=dot(d,car.u),z0=cross(car.axis,d0),z1=cross(car.u,d)
+  const sample=t=>{
+    const x=clamp(mix(x0,x1,t),-car.length,car.length)
+    const z=clamp(mix(z0,z1,t),-car.projected,car.projected)
+    const floor=car.y-car.travel.y*(1-t)+x*car.front.y+(car.capsized?0:z*car.side.y)
+    const height=mix(y,a.y,t)-floor
+    return {x,z,floor,top:car.roofAt(x)+.02-height,bottom:height+b.height*a.size+.06}
+  }
+  let at=sample(enter)
+  if(!Number.isFinite(at.top))return
+  if(at.top<0||at.bottom<0){
+    const above=at.top<0,steps=[exit]
+    const split=t=>{if(t>enter&&t<exit)steps.push(t)}
+    for(const edge of [-car.length,car.length])split((edge-x0)/(x1-x0))
+    for(const edge of [-car.projected,car.projected])split((edge-z0)/(z1-z0))
+    for(const [edge] of car.profile)split((edge-x0)/(x1-x0))
+    steps.sort((a,b)=>a-b)
+    let left=enter,found=false
+    for(const right of steps){
+      const end=sample(right)
+      const k=at.top<0?'top':'bottom'
+      if(end[k]>=0){
+        enter=mix(left,right,-at[k]/(end[k]-at[k]))
+        at=sample(enter)
+        found=true
+        break
+      }
+      left=right;at=end
+    }
+    if(!found)return
+    if(above&&car.speed>0){
+      const v=normal(car.u)
+      n=add([car.u[0]*car.v/car.speed,car.u[1]*car.v/car.speed],v,car.lateral/car.speed)
+      push=0
+    }
+  }
+  const {x,z,floor}=at
   const speed=dot(n,car.u)*(car.v-car.spin*z)+cross(car.u,n)*(car.lateral+car.spin*x)
   if(speed<=.01)return
   return {n,push,speed,t:enter,floor}
 }
 
 function collide(g,car,a,dt,p,y,yaw){
-  if(!car||car.speed<.01&&Math.abs(car.spin)<.01||dist2(car.p,p)>(5.6+car.speed*dt)**2)return
+  if(!car||car.speed<.01&&Math.abs(car.spin)<.01||dist2(car.p,p)>(5.6+car.speed*dt+Math.hypot(p[0]-a.p[0],p[1]-a.p[1]))**2)return
   const hit=sweepAnimal(car,a,p,y,yaw)
   if(!hit)return
   const {n,push,speed,t,floor}=hit,b=animalBody[a.kind]

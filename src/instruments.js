@@ -1,12 +1,13 @@
 import {classics} from './classics.js'
 import * as T from 'three'
 import {recording,runTime} from './recordings.js'
+import {handling} from './tuning.js'
 import {shiftHint} from './gearbox.js'
 import {blink} from './vehicle-electrics.js'
 import {odometer} from './motor-record.js'
 import {clamp,random} from './geo.js'
 
-// A screen printed backplate is painted once per model. Only the needles,
+// A screen printed backplate is painted once per speed range and model. Only the needles,
 // tell-tales and counters move. The lower third of the same 640 × 288
 // texture drives the stereo so the cab needs no additional draw calls.
 export const clusters=[
@@ -38,12 +39,19 @@ function label(c,x,y,text,ink,px=12,font='Arial'){
   c.fillStyle=ink;c.fillText(text,x,y)
 }
 const centres=[[90,2],[225,0],[415,1],[550,3]]
-export function needles(v,speed){
-  const scale=clusters[v.model||0].limit
+// Face and pointer must share the same scale, even after fitting a
+// taller final drive or swapping between two trims of one model. Keep
+// the scale fixed when condition, cargo or snow chains reduce the cap.
+export function dialScale(v){
+  const ceiling=Math.max(clusters[v.model||0].limit,handling(v).max*3.6)
+  const step=ceiling<=200?20:ceiling<=300?30:40
+  return Math.ceil(ceiling/step)*step
+}
+export function needles(v,speed,scale=dialScale(v)){
   return [clamp(speed*3.6/scale),clamp((v.rpm||0)/8000),clamp(v.fuel/100),clamp(v.hp/100)]
 }
 const arc=i=>i<2?2.347:1.434
-function faces(c,k,lit){
+function faces(c,k,lit,scale){
   const style=clusters[k],ink=lit?style.lamp:style.ink
   c.fillStyle='#131717';c.fillRect(0,0,width,height)
   for(const [x,i] of centres){
@@ -58,7 +66,8 @@ function faces(c,k,lit){
     const shade=c.createRadialGradient(0,0,r*.4,0,0,r)
     shade.addColorStop(0,'#00000000');shade.addColorStop(.84,'#00000022');shade.addColorStop(1,'#000000ba')
     disc(c,r,shade)
-    const top=i===0?style.limit/20:i===1?8:2
+    const interval=scale<=200?20:scale<=300?30:40
+    const top=i===0?scale/interval:i===1?8:2
     const n=top*(big?5:4)
     for(let j=0;j<=n;j++){
       const angle=(j*2/n-1)*arc(i)
@@ -66,8 +75,8 @@ function faces(c,k,lit){
       const red=i===1&&j/n>.78||i>1&&j/n<.23
       tick(c,angle,r-(major?15:10),r-4,major?3.6:1.5,red?'#fa4c28':ink)
       if(!major)continue
-      const number=i===0?j*4:i===1?j/5:i===2?['E','½','F'][j/4]:['!','+','MAX'][j/4]
-      label(c,Math.sin(angle)*(r-26),-Math.cos(angle)*(r-26),number,ink,big?16:10)
+      const number=i===0?j*interval/5:i===1?j/5:i===2?['E','½','F'][j/4]:['!','+','MAX'][j/4]
+      label(c,Math.sin(angle)*(r-26),-Math.cos(angle)*(r-26),number,ink,i===0?14:big?16:10)
     }
     if(big)label(c,0,-25,i?'×1000':'km/h',ink,13)
     else label(c,0,24,i===2?'FUEL':'COND',ink,12)
@@ -93,16 +102,16 @@ export class Instruments{
   }
   update(g,v){
     const k=(v.model||0),lit=!!(v.headlights||g.dark)
-    const pointer=needles(v,g.speed)
+    const scale=dialScale(v),pointer=needles(v,g.speed,scale)
     const shift=shiftHint(v),gear=v.gear===-1?'R':v.manual?'M'+v.manual:v.gear||'N'
     const lamp=!!(v.handbrake||v.brake)
-    const code=String(k)+lit,trip=odometer(v)
+    const code=k+'/'+scale+'/'+lit,trip=odometer(v)
     const signal=blink(v,g.time)
     const tape=g.deck?.playing?recording(g.deck.id):null
     const key=[code,tape?.id,tape?Math.floor(g.deck.at):0,signal,v.highBeam,shift,gear,trip,g.date,lamp,v.fuel<15,v.hp<30,...pointer.map(n=>Math.round(n*345))].join('/')
     if(this.key===key||this.code===code&&this.last<=g.time&&g.time-this.last<.034)return
     const c=this.ctx
-    if(this.code!==code)faces(this.layout,k,lit)
+    if(this.code!==code)faces(this.layout,k,lit,scale)
     this.key=key;this.code=code;this.last=g.time
     const style=clusters[k]
     c.drawImage(this.layout.canvas,0,0)

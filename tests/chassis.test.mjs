@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {world,input,flat} from './fixture.mjs'
 import {roadSpeed,cars} from '../src/chassis.js'
 import {roadContact,roadSamples} from '../src/road-grip.js'
+import {range} from '../src/range.js'
 import {vehicleFit} from '../src/vehicle-surface.js'
 import {bodyContact,resetCar} from '../src/car-impact.js'
 import {facing,dist} from '../src/geo.js'
@@ -25,7 +26,7 @@ function drive(model=0,speed=0,solids=[],straight=false){
 }
 
 test('four drivetrains shift up the box and converge on distinct road speeds without runaway',()=>{
-  const limits=[155,139,108,127]
+  const limits=[191,185,143,163]
   for(let i=0;i<4;i++){
     const {v,go,g,sounds}=drive(i,0,[],true)
     go(32,{w:true})
@@ -34,6 +35,57 @@ test('four drivetrains shift up the box and converge on distinct road speeds wit
     assert.ok(v.rpm>4500&&v.rpm<=6710&&v.fuel<95&&v.fuel>80)
     assert.ok(Math.abs(g.stats.driven-dist([0,0],v.p))<.06)
     assert.ok(dist(g.p,v.p)<.001)
+  }
+})
+
+function wornRoad(variant,kmh){
+  const run=drive(range[variant].model,kmh/3.6)
+  run.v.variant=variant
+  run.v.trail=range[variant].trail
+  for(const d of run.g.space.sectors.values())d.roads.push({
+    tags:{highway:'motorway',width:'60'},p:[[0,64],[0,-192]],roadSurface:'worn_asphalt'
+  })
+  return run
+}
+
+test('a held turn on worn asphalt keeps road grip and settles after the key is released',()=>{
+  for(const [variant,speed] of [[59,107],[69,107],[89,144],[99,175],[1,115],[4,165],[5,210],[8,115]]){
+    const {name}=range[variant]
+    for(const side of [-1,1])for(const hz of [30,97,144]){
+      const {v,go}=wornRoad(variant,speed)
+      const label=name+' at '+speed+' km/h and '+hz+' Hz'
+      let slip=0,angle=0
+      const observe=()=>{
+        slip=Math.max(slip,v.skid)
+        angle=Math.max(angle,Math.abs(Math.atan2(v.lateral,v.v)))
+      }
+      go(1.2,{w:true,d:side>0,a:side<0},hz,observe)
+      const yaw=v.yaw*side
+      go(1,{w:true},hz,observe)
+      assert.equal(v.roadLabel,'Worn asphalt')
+      assert.ok(yaw>.08&&yaw<.42,label+' yaw '+yaw)
+      assert.ok(angle<.08&&slip<.4,label+' sideslip '+angle+' skid '+slip)
+      assert.ok(Math.abs(v.lateral)<.4&&Math.abs(v.spin)<.05,label+' residual slide '+v.lateral)
+      assert.ok(Math.abs(v.yaw*side-yaw)<.061,label+' carried on turning')
+      assert.ok(v.v*3.6>speed*.9&&v.hp===100,label+' lost speed')
+    }
+  }
+})
+
+test('lifting or braking in a bend settles the tail and rain still widens the turn',()=>{
+  for(const variant of [59,69,159])for(const brake of [false,true]){
+    const [dry,wet]=[0,1].map(rain=>{
+      const {g,v,go}=wornRoad(variant,107)
+      g.wet=rain
+      let peak=0
+      go(1.2,{d:true,s:brake},60,()=>{peak=Math.max(peak,Math.abs(Math.atan2(v.lateral,v.v)))})
+      const yaw=v.yaw
+      go(1)
+      assert.ok(peak<.075&&yaw>.15&&yaw<.45)
+      assert.ok(Math.abs(v.lateral)<.12&&Math.abs(v.spin)<.03&&Math.abs(v.yaw-yaw)<.15)
+      return yaw
+    })
+    assert.ok(wet<dry*.95)
   }
 })
 
@@ -159,6 +211,24 @@ test('at high speed a thin wall rebounds the car while a glancing scrape preserv
     side.go(.65,{},hz)
     assert.ok(side.v.hp>96&&side.v.v>22&&Math.abs(side.v.spin)>.1)
     assert.ok(side.v.dents[1]&&!side.v.dents[0])
+  }
+})
+
+test('top gear still checks the car footprint at least every half metre at low frame rates',()=>{
+  for(const hz of [15,30,60,144]){
+    const wall=barrier(),{g,v,go,sounds}=drive(5,75,[wall])
+    const each=g.space.each.bind(g.space)
+    let last=v.p
+    g.space.each=(p,...args)=>{
+      if(p===v.p&&!g.carImpact){
+        assert.ok(dist(last,p)<.5,hz+' Hz gap '+dist(last,p))
+        last=p
+      }
+      return each(p,...args)
+    }
+    go(.33,{},hz)
+    assert.ok(last[1]<-10&&v.p[1]>-14&&!bodyContact(v.p,v.u,wall))
+    assert.equal(sounds.filter(name=>name==='crash').length,1)
   }
 })
 

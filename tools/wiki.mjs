@@ -4,6 +4,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url'
 import {join} from 'node:path'
 import {items} from '../src/items.js'
 import {range} from '../src/range.js'
+import {roadRatings} from '../src/road-ratings.js'
 import {petrolSpec,rangeKm} from '../src/petrol.js'
 import {outfitRows} from './production/catalogue.mjs'
 import {roadWidths,roadSurfaces} from '../src/road-profile.js'
@@ -48,12 +49,15 @@ export function pages(){
   for(const car of range){
     const v={model:car.model,variant:car.number,fuel:100}
     const {mpg,litres}=petrolSpec(v)
+    const [peak,seconds]=roadRatings[car.number]
     rows.push({id:'car-'+car.number,title:car.name,group:'Cars',subtitle:car.label,
       body:['Open **Shift + V** in Exploration, search for this model and choose **Spawn in front of me** on clear ground.',
+        'Dry road speed is the peak reached from rest over two kilometres of level asphalt with automatic gears and factory tyres.',
         'The range estimate assumes steady travel on a level road. Cargo, hills, idling and acceleration affect the result.'],
       facts:[['Motor Book',car.label+' · '+car.style],['Economy',mpg+' UK mpg'],['Tank',litres+' L'],['Rated range',Math.round(rangeKm(v))+' km'],
+        ['Dry road',peak+' km/h'],['0–100 km/h',seconds?seconds.toFixed(1)+' s':'Below 100 km/h'],
         ['Road',car.road],['Off-road',car.terrain],['Mass',Math.round(car.tune.kg)+' kg']],
-      links:references('src/range.js','src/petrol.js','tests/petrol.test.mjs'),related:['driving','road-guide']})
+      links:references('src/range.js','src/handling-run.js','src/road-ratings.js','src/petrol.js','tests/petrol.test.mjs'),related:['driving','road-guide']})
   }
   for(const item of Object.values(items)){
     const facts=[['Group',item.group],['Weight',item.weight+' kg']]

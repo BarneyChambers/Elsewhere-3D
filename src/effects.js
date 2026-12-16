@@ -1,5 +1,5 @@
 import {crawling} from './injury.js'
-import {livestockHealth} from './cattle.js'
+import {animalBody,animalTime} from './cattle.js'
 import {species} from './habitats.js'
 import {add,sub,dot,unit,clamp,facing,lerp,mix,dist2,hash} from './geo.js'
 import {inWell,stairHeight} from './stairs.js'
@@ -116,7 +116,7 @@ export class Effects{
     const {ground:base,ceiling}=vertical(s,q,e.y)
     const floor=base+.078
     let t=s.project(e.p,e.y,q,h,r,panes)
-    if(e.fast)t=enemyTime(g,e,q,h,t)
+    if(e.fast)t=animalTime(g,e,q,h,enemyTime(g,e,q,h,t))
     const nearFloor=h<=floor
     const sliding=!e.fast&&nearFloor&&Math.abs(e.y-floor)<.017&&Math.abs(e.rise)<1.1
     const boundary=nearFloor?floor:e.y<=ceiling&&h>ceiling?ceiling:NaN
@@ -181,7 +181,7 @@ export class Effects{
       if(k>.001)hits.push({z,k})
     }
     for(const a of g.wildlife?.animals||[]){
-      if(!livestockHealth(a.kind)||a.down)continue
+      if(!animalBody[a.kind]||a.down)continue
       const k=probe(a.p,a.y+species[a.kind].focus*a.size)
       if(k<=.001)continue
       g.wildlife.strike(g,a,power*Math.pow(k,.724),p)

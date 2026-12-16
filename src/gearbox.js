@@ -3,7 +3,8 @@ import {handling} from './tuning.js'
 
 // Road speed at the end of each ratio as a fraction of final drive.
 // Engine braking, overrun protection and the instruments share the same range.
-const ratios=[0,.23,.408,.589,.741,.881,1.05]
+const ratios=[0,.208,.384,.573,.735,.881,1.05]
+const upshift=.874
 const throwTime=.14,returnTime=.47
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
 export function selector(v){
@@ -25,7 +26,7 @@ export function resetShift(v){
 }
 function gearFor(speed,cap,before){
   let gear=clamp(before,1,6)
-  while(gear<6&&speed>cap*ratios[gear]*.964)gear++
+  while(gear<6&&speed>cap*ratios[gear]*upshift)gear++
   while(gear>1&&speed<cap*ratios[gear-1]*.79)gear--
   return gear
 }
@@ -59,7 +60,7 @@ export function shiftGear(g,dir=0){
 export function shiftHint(v){
   if(!v.manual||v.nextGear||v.shift>0||v.gear<1||!v.hp||!v.fuel||v.handbrake||v.burnout)return ''
   const revs=v.v/(v.speedLimit||handling(v).max)
-  if(v.gear<6&&revs>ratios[v.gear]*.874)return 'Shift up'
+  if(v.gear<6&&revs>ratios[v.gear]*upshift)return 'Shift up'
   if(v.gear>1&&revs<ratios[v.gear-1]*.584&&v.load>.2)return 'Shift down'
   return ''
 }

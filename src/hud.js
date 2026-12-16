@@ -1,5 +1,6 @@
 import {throughGlasses} from './observations.js'
 import {minimap} from './minimap.js'
+import {coastDisplay} from './coast-run.js'
 import {powerBar,tyreIndicator,wheelDisplay} from './motor-dash.js'
 import {fuelPercent} from './petrol.js'
 import {recording,runTime} from './recordings.js'
@@ -171,7 +172,7 @@ function instruments(g){
     return `<span class="gauge ${value<20?'alert':''}" aria-label="${name} ${text}%">${icon(id,16)}${text}%</span>`
   }
   return `<div class="dash${g.cockpit&&!v.tumble&&!g.rearView?' inCab':''}">
-    <strong>${Math.round(g.speed*3.6)}</strong><small>km/h</small><b class="${shift?'change':''}">${gear}</b>
+    ${coastDisplay(g.roadClock)}<strong>${Math.round(g.speed*3.6)}</strong><small>km/h</small><b class="${shift?'change':''}">${gear}</b>
     <section><label>${esc(shift||state)}</label>${powerBar((v.rpm||0)/6700)}</section>
     ${tyreIndicator(v)}<div class="dashHealth">${gauge('fuel','Fuel',v.fuel)}${gauge('craft','Condition',v.hp)}</div>${hitchDial(g,v)}
   </div>`

@@ -1,0 +1,166 @@
+{
+  "format": "elsewhere3d/2",
+  "open": [],
+  "enemies": [],
+  "outfit": "hiker",
+  "seed": "Halcyon",
+  "nonce": 942043,
+  "mode": "explore",
+  "testKit": false,
+  "town": "Meridian",
+  "centre": [
+    -1979209,
+    -814643
+  ],
+  "street": "The buried crossroads",
+  "p": [
+    -1979209,
+    -814643
+  ],
+  "yaw": 1.5707963267948966,
+  "camYaw": 1.5707963267948966,
+  "pitch": 0.154,
+  "skyYaw": 1.1807963267948964,
+  "climateControl": {
+    "sky": "Clear",
+    "rate": 1
+  },
+  "weatherFlow": [
+    3098.014440536499,
+    670.5794334411621
+  ],
+  "shoulder": 1,
+  "crouch": false,
+  "clock": 676,
+  "time": 0,
+  "health": 100,
+  "stamina": 100,
+  "food": 83,
+  "water": 81,
+  "energy": 90,
+  "warmth": 87,
+  "mood": 78,
+  "bleed": 0,
+  "pain": 0,
+  "infection": 0,
+  "illness": 0,
+  "charge": 86,
+  "torch": false,
+  "wet": 0,
+  "rain": 0,
+  "snow": 0,
+  "packSnow": 0,
+  "equip": {
+    "feet": "boots"
+  },
+  "skills": {},
+  "finds": [],
+  "prints": [],
+  "sightings": {},
+  "livestock": {
+    "day": 1,
+    "ids": {},
+    "hurt": {}
+  },
+  "shopVisits": {},
+  "trades": {},
+  "alarm": -1,
+  "deck": {
+    "id": null,
+    "playing": false,
+    "at": 0,
+    "repeat": "off",
+    "found": 0,
+    "volume": 0.74
+  },
+  "perishable": {},
+  "storedExpiry": {},
+  "order": [],
+  "bag": {
+    "camera": 1,
+    "binoculars": 1,
+    "water": 3,
+    "beans": 2,
+    "bandage": 2,
+    "boots": 1,
+    "coins": 16
+  },
+  "stats": {
+    "kills": 0,
+    "distance": 0,
+    "searched": 0,
+    "crafted": 0,
+    "built": 0,
+    "driven": 0
+  },
+  "records": [],
+  "notes": 0,
+  "cache": {},
+  "killed": {},
+  "structures": [],
+  "drops": [],
+  "serial": 0,
+  "crashed": {},
+  "wave": 0,
+  "marker": null,
+  "vehicles": {
+    "isles/meridian/parking/bore/car": {
+      "id": "isles/meridian/parking/bore/car",
+      "model": 9,
+      "variant": 69,
+      "scheme": 16,
+      "paint": 4420440,
+      "p": [
+        -1979209,
+        -814643
+      ],
+      "y": 12,
+      "yaw": 1.5707963267948966,
+      "u": [
+        1,
+        0
+      ],
+      "v": 0,
+      "lateral": 0,
+      "hp": 100,
+      "fuel": 82,
+      "modified": true,
+      "type": "car",
+      "parked": false
+    }
+  },
+  "caravans": {},
+  "wreckage": {},
+  "garages": {},
+  "driving": "isles/meridian/parking/bore/car",
+  "doorDamage": {},
+  "round": {
+    "size": 0,
+    "cleared": false,
+    "start": 0,
+    "number": 1
+  },
+  "loaded": {
+    "courier": 0,
+    "warden": 0,
+    "grouse": 0,
+    "burst": 0,
+    "falcon": 0,
+    "comet": 0
+  },
+  "actionBar": [
+    "water",
+    "beans",
+    "bandage",
+    "lure",
+    "torch",
+    null,
+    "warden",
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+  ]
+}

@@ -113,7 +113,7 @@ export function moveCar(g,v,u,p,tune){
   for(const along of [-1.86,0,1.86]){
     const q=along?add(v.p,u,along):v.p
     if(!space.get(q))missing=q
-    else if(space.water(q)){wet=true;break}
+    else if(space.water(q,v.y)){wet=true;break}
   }
   if(wet||missing){
     if(!wet&&v.id===g.driving&&(dist2(oldP,v.p)>1e-14||dist2(oldU,u)>1e-14))g.waitingTerrain=missing

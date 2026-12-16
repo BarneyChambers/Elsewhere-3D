@@ -5,9 +5,8 @@ import {capsuleDepth,pointOnRay} from './actor-ray.js'
 // The herd is deterministic by pasture and day. Injuries outlive changes
 // of sector and the night cycle. A new day's herd gets its own IDs.
 export const cattleHealth=110,sheepHealth=60
-export const livestockHealth=kind=>kind==='dairy-cow'?cattleHealth:kind==='sheep'?sheepHealth:0
 // Solid body dimensions measured in the rigs' local frame. Exclude
-// antler tips, wing tips and tails. Keep livestock targeting separate.
+// antler tips, wing tips and tails from vehicle footprints.
 const body=(front,rear,width,height,kg,health,steak=0)=>({front,rear,width,height,kg,health,steak})
 export const animalBody={
   'hooded-crow':body(.19,.15,.06,.25,.5,8),
@@ -68,11 +67,40 @@ function herdDepth(a,aim,sheep){
   }
   return d
 }
-export function livestockInView(g,aim,self,depth,canReach,hits){
+// Use the visible pose, including mid-stride feet, a grazing neck, a
+// banked wing or a hopping hare. During an asset load, simulation and
+// headless play can still use the compact body model.
+export function animalDepth(a,aim,limit){
+  const body=animalBody[a.kind]
+  if(!body||a.down)return Infinity
+  const [u,v,w]=aim.axis,dx=a.p[0]-aim.p[0],dz=a.p[1]-aim.p[1]
+  const dy=a.y+species[a.kind].focus*a.size-aim.y
+  const radius=(Math.max(body.front,body.height)+.76)*a.size
+  const mid=clamp(dx*u+dy*v+dz*w,0,limit)
+  if((dx-u*mid)**2+(dy-v*mid)**2+(dz-w*mid)**2>radius*radius)return Infinity
+  if(a.skinDepth)return a.skinDepth(a,aim,a.lod)
+  if(a.kind==='sheep')return sheepDepth(a,aim)
+  if(a.kind==='dairy-cow')return cowDepth(a,aim)
+  const [fx,fz]=facing(a.yaw)
+  const q=(h,z)=>[dx+fx*z*a.size,a.y-aim.y+h*a.size,dz+fz*z*a.size]
+  const h=species[a.kind].focus,r=body.width
+  return Math.min(
+    capsuleDepth(aim.axis,q(h*.91,-body.rear*.72),q(h*.95,body.front*.47),r*a.size),
+    capsuleDepth(aim.axis,q(h*.87,body.front*.39),q(body.height*.87,body.front*.85),r*.76*a.size))
+}
+
+export function animalTime(g,e,q,h,end){
+  const x=q[0]-e.p[0],y=h-e.y,z=q[1]-e.p[1],d=Math.hypot(x,y,z)
+  if(!d)return end
+  const aim={p:e.p,y:e.y,axis:[x/d,y/d,z/d]}
+  for(const a of g.wildlife?.animals||[])end=Math.min(end,animalDepth(a,aim,d*end)/d)
+  return end
+}
+
+export function animalsInView(g,aim,self,depth,canReach,hits){
   for(const animal of g.wildlife?.animals||[]){
-    if(!livestockHealth(animal.kind)||animal.down||dist2(aim.p,animal.p)>(depth+2)**2)continue
-    const d=animal.kind==='sheep'?sheepDepth(animal,aim):cowDepth(animal,aim)
-    if(d<.1||d>depth)continue
+    const d=animalDepth(animal,aim,depth)
+    if(d<.1||d>depth||!Number.isFinite(d))continue
     const contact=pointOnRay(aim,d)
     if(!canReach(self,contact)||!canReach(aim,contact))continue
     hits.push({animal,contact,d,score:d*.031})

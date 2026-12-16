@@ -4,6 +4,25 @@ The Git submodule pins the generator and the viewer together. [Land.generate](..
 
 **Postcards → Water & stone** starts at the dam, mill, West Gate, fish market, Pilgrim Way or Hauty. The last two pictures and their companion views in the field guide are illustrations rendered from the game meshes and textures. The game supplies live light, weather and vegetation when you arrive.
 
+## Outer Isles
+
+On **Halcyon**, open **N → Places → Outer Isles** to inspect the eight islands. Each [survey](../Elsewhere/src/isles.js) places its land, structures, routes and numbered visits together. The [atlas panel](../Elsewhere/app/isle-panel.js) samples a section through each site. The [3D sectors](../src/isles.js) use the same world coordinates for their ground, water, floors and distant silhouettes. Every island has at least one lay-by.
+
+| Island | Start in Postcards | Try this |
+| --- | --- | --- |
+| Windward Sound | **The eye of the cape** | Follow the rock span, visit the fish houses and watch the lower crossing flood. |
+| Cinder Island | **The notched rim** | Follow the outlet to the sea, then cross the folded basalt west of the crater. |
+| Rime Massif | **At the saddle** | Take the pass road past the stream culvert to the avalanche gallery. |
+| Ochre Sands | **The date well** | Follow two rills from the well into the rows of palms. |
+| High Vine | **Up the incline** | Compare the road grade and stair flights with the F1 funicular. |
+| Meridian | **The underground market** | Visit a shop, return to street level and take the steps to M2. |
+| Foundry Reach | **Behind the pipe racks** | Trace the sidings from the yard to the works. |
+| Reed Vale | **Inside the paddock** | Leave through the yard gate and follow Grange Road to the silos. |
+
+The surface under the player matters. [Roads and stairs](../src/isle-roads.js) follow the survey heights, while [level selection](../src/levels.js) uses the last height to distinguish the street from an underpass or another turn of the same spiral. [Service schedules](../src/monorail.js) run on simulation time. Cabins retain their place along the route when a sector reloads.
+
+To check a change, run the [island traversal tests](../tests/isles.test.mjs) and [transit tests](../tests/island-transit.test.mjs), then open the same named place in the atlas and Postcards. The [geography index](../Elsewhere/docs/Feature-map.md) links each survey to the code and tests in both projects.
+
 ## Utilities Way
 
 The [shared district](../Elsewhere/src/utilities.js) chooses a dry roadside parcel, grades the plateau and connects all ten facilities. The [3D adapter](../src/utilities.js) places each asset once using its sector anchor. Tall objects use the same survey for the distant skyline. Read [the tour](Wiki.md#utilities-way) for the two Postcard collections.

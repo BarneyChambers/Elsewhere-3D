@@ -2,7 +2,7 @@
 
 [File guide](#file-guide) · [Change routes](#routes) · [Build and verify](#build-and-verify) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md)
 
-The [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md) links 100 ideas to both projects. Choose **Visits** for the 36 features with playable Postcards. **Plans** lists related modules and tests to extend. Use **Code** for the software routes alone.
+The [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md) links all 100 features to both projects. Choose **Visits** for their playable Postcards. Use **Code** for the software routes alone.
 
 Run `pnpm codemap` from a recursive checkout and open **dist/Code map.html**. Search by path, symbol, topic or test name. Choose a file to inspect its imports, users and related checks. The index works offline. Opening the exact source revision on GitHub requires a connection.
 
@@ -36,7 +36,7 @@ flowchart LR
 ## Systems
 
 - [Application and saves](#application-and-saves) · [Atlas and navigation](#atlas-and-navigation) · [Streaming and physics](#streaming-and-physics) · [Rendering and performance](#rendering-and-performance) · [Land and water](#land-and-water)
-- [Seasons and light](#seasons-and-light) · [City levels and stations](#city-levels-and-stations) · [Port and university](#port-and-university) · [Dam and canal quarter](#dam-and-canal-quarter) · [Abbey and old works](#abbey-and-old-works)
+- [Outer Isles](#outer-isles) · [Seasons and light](#seasons-and-light) · [City levels and stations](#city-levels-and-stations) · [Port and university](#port-and-university) · [Dam and canal quarter](#dam-and-canal-quarter) · [Abbey and old works](#abbey-and-old-works)
 - [Passenger travel](#passenger-travel) · [Streets and public spaces](#streets-and-public-spaces) · [Regional architecture](#regional-architecture) · [Interior plans](#interior-plans) · [Flight and airfields](#flight-and-airfields)
 - [Movement and interaction](#movement-and-interaction) · [Survivor and animation](#survivor-and-animation) · [Wildlife and vegetation](#wildlife-and-vegetation) · [Survival and health](#survival-and-health) · [Crowds and encounters](#crowds-and-encounters)
 - [Companions and objectives](#companions-and-objectives) · [Inventory and crafting](#inventory-and-crafting) · [Shops and deliveries](#shops-and-deliveries) · [Vehicle models](#vehicle-models) · [Driving dynamics](#driving-dynamics)
@@ -49,6 +49,10 @@ Follow a row from left to right when making a change. These are reading orders. 
 
 | Change | Follow the code | Check it |
 | --- | --- | --- |
+| Build an island sector | [Atlas · survey](https://github.com/BarneyChambers/Elsewhere/blob/main/src/isle-survey.js) → [tiles](src/tiles.js) → [isles](src/isles.js) → [roads](src/isle-roads.js) → [levels](src/levels.js) | [island routes](tests/isles.test.mjs) |
+| Ride between island platforms | [Atlas · rail](https://github.com/BarneyChambers/Elsewhere/blob/main/src/isle-rail.js) → [guideways](src/isle-transit.js) → [vehicles](src/isle-carriages.js) → [boarding](src/transit.js) → [trip](src/train-trip.js) | [return journeys](tests/island-transit.test.mjs) |
+| Park a household vehicle | [garage plans](src/garage-plans.js) → [garage allocation](src/garage-parking.js) → [tiles](src/tiles.js) → [saves](src/game.js) | [home garages](tests/home-garages.test.mjs) |
+| Match an animal to its animated pose | [view](src/wildlife-view.js) → [skinning](src/fauna-skin.js) → [contacts](src/cattle.js) → [wildlife](src/wildlife.js) | [animal interactions](tests/fauna-hits.test.mjs) |
 | Load a playable sector | [Atlas · world](https://github.com/BarneyChambers/Elsewhere/blob/main/src/world.js) → [worker](src/worker.js) → [street-lots](src/street-lots.js) → [tiles](src/tiles.js) → [sector-packet](src/sector-packet.js) → [game](src/game.js) → [space](src/space.js) | [world](tests/world.test.mjs) · [sector-packet](tests/sector-packet.test.mjs) · [space-grid](tests/space-grid.test.mjs) |
 | Draw the scene | [tiles](src/tiles.js) → [mesh](src/mesh.js) → [renderer](src/renderer.js) → [shaders](src/shaders.js) → [local-lights](src/local-lights.js) → [sector-culling](src/sector-culling.js) | [mesh](tests/mesh.test.mjs) · [render](tests/render.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) |
 | Run the title screen | [shell.html](src/shell.html) → [files](src/files.js) → [main](src/main.js) → [game-pointer](src/game-pointer.js) → [panels](src/panels.js) | [game-pointer](tests/game-pointer.test.mjs) · [gameplay](tests/gameplay.test.mjs) |
@@ -85,8 +89,10 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Change the weather | [climate](src/climate.js) → [weather](src/weather.js) → [frost](src/frost.js) → [traces](src/traces.js) → [sky](src/sky.js) | [climate](tests/climate.test.mjs) · [climate-cycle](tests/climate-cycle.test.mjs) |
 | Locate a sound | [audio-cues](src/audio-cues.js) → [audio-space](src/audio-space.js) → [audio-mixer](src/audio-mixer.js) → [audio](src/audio.js) | [audio](tests/audio.test.mjs) |
 | Find and enter parked cars | [streets](src/streets.js) → [parking](src/parking.js) → [tiles](src/tiles.js) → [vehicles](src/vehicles.js) → [game](src/game.js) | [city-parking](tests/city-parking.test.mjs) |
-| Drive a car | [drive-input](src/drive-input.js) → [gearbox](src/gearbox.js) → [chassis](src/chassis.js) → [vehicle-contact](src/vehicle-contact.js) → [vehicles](src/vehicles.js) → [cockpit](src/cockpit.js) | [gearbox](tests/gearbox.test.mjs) · [handling](tests/handling.test.mjs) · [vehicle-contact](tests/vehicle-contact.test.mjs) · [cockpit](tests/cockpit.test.mjs) |
+| Drive a car | [drive-input](src/drive-input.js) → [range](src/range.js) → [tuning](src/tuning.js) → [gearbox](src/gearbox.js) → [chassis](src/chassis.js) → [vehicle-contact](src/vehicle-contact.js) → [vehicles](src/vehicles.js) → [cockpit](src/cockpit.js) → [instruments](src/instruments.js) | [gearbox](tests/gearbox.test.mjs) · [handling](tests/handling.test.mjs) · [vehicle-contact](tests/vehicle-contact.test.mjs) · [cockpit](tests/cockpit.test.mjs) |
 | Match road width, surface and grip | [street-lots](src/street-lots.js) → [road-profile](src/road-profile.js) → [geo](src/geo.js) → [ground](src/ground.js) → [road-grip](src/road-grip.js) → [chassis](src/chassis.js) | [road-profile](tests/road-profile.test.mjs) · [road-grip](tests/road-grip.test.mjs) |
+| Time the Meridian circuit | [Atlas · Meridian](https://github.com/BarneyChambers/Elsewhere/blob/main/src/meridian.js) → [tiles](src/tiles.js) → [coast-run](src/coast-run.js) → [road-tests](src/road-tests.js) → [dash](src/hud.js) → [motor-panel](src/motor-panel.js) | [coast-run](tests/coast-run.test.mjs) · [isles](tests/isles.test.mjs) |
+| Compare stock speeds and acceleration | [handling-run](src/handling-run.js) → [road-ratings tool](tools/road-ratings.mjs) → [road-ratings](src/road-ratings.js) → [motor-panel](src/motor-panel.js) → [instruments](src/instruments.js) | [motor-book](tests/motor-book.test.mjs) · [gearbox](tests/gearbox.test.mjs) · [cockpit](tests/cockpit.test.mjs) |
 | Measure fuel use and range | [range](src/range.js) → [petrol](src/petrol.js) → [chassis](src/chassis.js) → [motor-dash](src/motor-dash.js) → [motor-panel](src/motor-panel.js) | [petrol](tests/petrol.test.mjs) · [chassis](tests/chassis.test.mjs) |
 | Place highway fuel stops and motels | [street-lots](src/street-lots.js) → [highway-stops](src/highway-stops.js) → [forecourt](src/forecourt.js) → [interior](src/interior.js) → [game](src/game.js) | [highway-stops](tests/highway-stops.test.mjs) · [roadside-service](tests/roadside-service.test.mjs) |
 | Plan a flight | [Atlas · aviation](https://github.com/BarneyChambers/Elsewhere/blob/main/src/aviation.js) → [airfield-plan](src/airfield-plan.js) → [airfield](src/airfield.js) → [aircraft](src/aircraft.js) → [flight-survey](src/flight-survey.js) | [airfields](tests/airfields.test.mjs) · [aircraft](tests/aircraft.test.mjs) · [flight-survey](tests/flight-survey.test.mjs) |
@@ -138,6 +144,14 @@ Build mesh batches, prepare texture and label atlases, shade the scene and cull 
 - **Tests** [render](tests/render.test.mjs) · [mesh](tests/mesh.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) · [panorama](tests/panorama.test.mjs) · [aerial](tests/aerial.test.mjs) · [frame-times](tests/frame-times.test.mjs) · [performance-trace](tests/performance-trace.test.mjs) · [benchmark-camera](tests/benchmark-camera.test.mjs)
 - **Docs** [Performance.md](docs/Performance.md)
 - **Tools** [update-timings](tools/update-timings.mjs)
+
+### Outer Isles
+
+Compare the walkable floors, road decks, skyline and one-metre water mask to the same atlas survey. Check the island station and the selected platform level when a passenger changes lines or resumes a save.
+
+- **Source** [isles](src/isles.js) · [spans](src/isle-craft.js) · [roads](src/isle-roads.js) · [landforms](src/isle-landforms.js) · [skyline](src/isle-skyline.js)
+- **Source** [halls](src/isle-buildings.js) · [plazas](src/isle-squares.js) · [industry](src/isle-industry.js) · [stadium](src/isle-stadium.js) · [transit](src/isle-transit.js) · [carriages](src/isle-carriages.js)
+- **Tests** [sectors and movement](tests/isles.test.mjs) · [services and arrivals](tests/island-transit.test.mjs)
 
 ### Floodplains and tidal surveys
 
@@ -258,8 +272,8 @@ Load the selected character and accessories. Blend movement, grip, body contact,
 Place plants and habitat-specific animals. Draw herds, update behaviour and preserve species observations in the journal.
 
 - **Source** [planting](src/planting.js) · [flora](src/flora.js) · [habitats](src/habitats.js) · [wildlife](src/wildlife.js) · [wildlife-panel](src/wildlife-panel.js) · [wildlife-view](src/wildlife-view.js) · [wildlife.css](src/wildlife.css) · [livestock](src/livestock.js)
-- **Source** [cattle](src/cattle.js) · [cattle-pose](src/cattle-pose.js) · [observations](src/observations.js) · [wildlife-contact](src/wildlife-contact.js)
-- **Tests** [wildlife](tests/wildlife.test.mjs) · [sheep](tests/sheep.test.mjs) · [cattle](tests/cattle.test.mjs) · [road-trees](tests/road-trees.test.mjs) · [wildlife-contact](tests/wildlife-contact.test.mjs)
+- **Source** [fauna skin](src/fauna-skin.js) · [cattle](src/cattle.js) · [cattle-pose](src/cattle-pose.js) · [observations](src/observations.js) · [wildlife-contact](src/wildlife-contact.js)
+- **Tests** [animal interactions](tests/fauna-hits.test.mjs) · [wildlife](tests/wildlife.test.mjs) · [sheep](tests/sheep.test.mjs) · [cattle](tests/cattle.test.mjs) · [road-trees](tests/road-trees.test.mjs) · [wildlife-contact](tests/wildlife-contact.test.mjs)
 - **Tools** [crowns](tools/crowns.mjs) · [wildlife](tools/wildlife.mjs)
 - **Assets** [assets/wildlife/](assets/wildlife/)
 
@@ -331,10 +345,11 @@ Read driver input and solve drivetrain, wheel contact, grip, body movement, coll
 
 Locate forecourts, service sites and stored vehicles. Follow car listings, track use and condition, tune cars and run measured driving trials.
 
-- **Source** [garage-panel](src/garage-panel.js) · [garage-plans](src/garage-plans.js) · [garage-space](src/garage-space.js) · [garage-stage](src/garage-stage.js) · [garage.css](src/garage.css) · [garage](src/garage.js) · [garages](src/garages.js) · [forecourt](src/forecourt.js)
+- **Source** [garage-panel](src/garage-panel.js) · [garage-plans](src/garage-plans.js) · [garage parking](src/garage-parking.js) · [garage-space](src/garage-space.js) · [garage-stage](src/garage-stage.js) · [garage.css](src/garage.css) · [garage](src/garage.js) · [garages](src/garages.js) · [forecourt](src/forecourt.js)
 - **Source** [motor-book.css](src/motor-book.css) · [motor-dash](src/motor-dash.js) · [motor-goods](src/motor-goods.js) · [motor-panel](src/motor-panel.js) · [motor-record](src/motor-record.js) · [motor-service](src/motor-service.js) · [motor-sites](src/motor-sites.js) · [tuning](src/tuning.js)
-- **Source** [handling-run](src/handling-run.js) · [road-tests](src/road-tests.js) · [classifieds-world](src/classifieds-world.js) · [classifieds](src/classifieds.js) · [exploration-cars](src/exploration-cars.js) · [petrol](src/petrol.js) · [highway-stops](src/highway-stops.js)
-- **Tests** [exploration-cars](tests/exploration-cars.test.mjs) · [garage](tests/garage.test.mjs) · [home-garages](tests/home-garages.test.mjs) · [motor-book](tests/motor-book.test.mjs) · [roadside-service](tests/roadside-service.test.mjs) · [petrol](tests/petrol.test.mjs) · [highway-stops](tests/highway-stops.test.mjs)
+- **Source** [handling-run](src/handling-run.js) · [road-ratings](src/road-ratings.js) · [road-tests](src/road-tests.js) · [coast-run](src/coast-run.js) · [classifieds-world](src/classifieds-world.js) · [classifieds](src/classifieds.js) · [exploration-cars](src/exploration-cars.js) · [petrol](src/petrol.js) · [highway-stops](src/highway-stops.js)
+- **Tests** [exploration-cars](tests/exploration-cars.test.mjs) · [garage](tests/garage.test.mjs) · [home-garages](tests/home-garages.test.mjs) · [coast-run](tests/coast-run.test.mjs) · [motor-book](tests/motor-book.test.mjs) · [roadside-service](tests/roadside-service.test.mjs) · [petrol](tests/petrol.test.mjs) · [highway-stops](tests/highway-stops.test.mjs)
+- **Tools** [measure dry-road speeds](tools/road-ratings.mjs)
 
 ### Audio and recordings
 

@@ -7,6 +7,9 @@ import {dist,tileAt} from '../src/geo.js'
 import {bootRecord,carName,drivenCars,nameCar,odometer,registration} from '../src/motor-record.js'
 import {adverts,advertAt,hasListings,readClassifieds} from '../src/classifieds.js'
 import {lookUpCars} from '../src/classifieds-world.js'
+import {range} from '../src/range.js'
+import {measureStock} from '../src/handling-run.js'
+import {roadRatings} from '../src/road-ratings.js'
 import {motorPanel,motorAction} from '../src/motor-panel.js'
 
 const saloon=()=>({id:'longroad/saloon',model:0,y:0,p:[2,0],u:[0,-1],v:0,yaw:0,hp:100,fuel:80})
@@ -109,5 +112,22 @@ test('the nearest ad of every model matches the streamed car and its plate in Mo
     assert.ok(v&&dist(v.p,a.p)<.001)
     assert.equal(v.model,a.model)
     assert.equal(registration(v),registration(a))
+  }
+})
+
+test('the Motor Book uses measured speed and acceleration for all trims, including economy hatches',()=>{
+  const g=world({mode:'explore'})
+  assert.equal(roadRatings.length,range.length)
+  for(const {number,model,name} of range){
+    const [peak,seconds]=roadRatings[number]
+    assert(Number.isInteger(peak)&&peak>0,name)
+    assert(seconds===null?peak<=100:seconds>0&&seconds<90,name)
+    const html=motorPanel({motors:{catalog:true,model:number}},g)
+    assert(html.includes('<small>Dry road</small>'+peak+' km/h'),name)
+    if(seconds)assert(html.includes('0–100 km/h in '+seconds.toFixed(1)+' s'),name)
+    else assert(!html.includes('0–100 km/h in '),name)
+    if(number<10||model===9&&number>=59&&number<=99||number===299){
+      assert.deepEqual(measureStock(range[number]),roadRatings[number],name)
+    }
   }
 })

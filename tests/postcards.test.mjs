@@ -19,11 +19,15 @@ const read=(id,suffix)=>readFileSync(new URL('../assets/postcards/'+id+'.'+suffi
 const files=Object.fromEntries(postcards.map(({id})=>[id,{start:JSON.parse(read(id,'json')),picture:id}]))
 test('postcards have a matching photograph, caption and independent starting equipment',()=>{
   assert.equal(Object.keys(files).length,postcards.length)
-  assert(collections.every((_,i)=>postcards.filter(t=>t.shelf===i).length===(i<9?6:i<11?5:4)))
-  for(const {id,title} of postcards){
+  assert.deepEqual(collections.map((_,i)=>postcards.filter(t=>t.shelf===i).length),
+    [7,6,6,6,6,6,6,6,6,5,5,4,4,5,4,4,6,5,5,4,4,6,6,6,3,6])
+  for(const {id,title,shelf} of postcards){
     const a=tripState(files,id,false,19),b=tripState(files,id,false,20),c=tripState(files,id,true,19)
     const html=galleryHTML({card:id,survival:false},files)
     assert(html.includes('data-do="visit:'+id+'"')&&html.includes('<h3>'+title+'</h3>'))
+    const choices=[...html.matchAll(/<option value="(\d+)"( selected)?>/g)]
+    assert.deepEqual(choices.map(m=>+m[1]),collections.map((_,i)=>i).filter(i=>(i>=13)===(shelf>=13)))
+    assert.deepEqual(choices.filter(m=>m[2]).map(m=>+m[1]),[shelf])
     assert.equal(read(id,'webp').toString('ascii',8,12),'WEBP')
     assert.equal(a.format,gameFormat)
     assert.equal(a.mode,'explore')

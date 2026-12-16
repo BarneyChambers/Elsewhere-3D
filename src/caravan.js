@@ -40,7 +40,7 @@ export function caravanHit(t,s,margin=0){
 export function holidayTraffic(tile){
   const trailers=[]
   for(const car of tile.vehicles){
-    if(hash(car.id+'/holiday',tile.seed)%7)continue
+    if(car.homeGarage||car.layby||hash(car.id+'/holiday',tile.seed)%7)continue
     const t=makeCaravan({...car,u:facing(car.yaw)},'tour/'+car.id)
     const ps=rect(t.p,t.u,5.375,2.683)
     if(!ps.every(p=>tile.owns(p))||tile.blocks.some(f=>ps.some(p=>inShape(p,f))))continue

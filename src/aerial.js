@@ -96,6 +96,7 @@ export function survey(land,fs,o,res,trees,airports,sites=[]){
   const roads=[],bridges=[]
   for(const f of ordered){
     const t=f.tags
+    if(f.isle&&(f.isle.role==='island'||f.tags.location==='underground'||+t.layer<0))continue
     if(f.port||f.hydro?.kind==='dam'||f.polder&&['waterbus','pipe','boat'].includes(f.polder.kind))continue
     if(f.kind==='area'){
       if(t.building){structures.push(path(f,o));continue}

@@ -1,3 +1,4 @@
+import {islandAt} from '../Elsewhere/src/isles.js'
 import {karstSurvey} from './karst.js'
 import {fallNames} from '../Elsewhere/src/falls.js'
 import {canyonAt,canyonSample,canyonPoint} from '../Elsewhere/src/canyons.js'
@@ -60,6 +61,22 @@ function waterSurvey(world,p,terrain){
   return {id:site.id,code,name:stop.name,facts,description:stop.description,
     depth:terrain.depth,inundation:terrain.inundation,
     bands:[...bands].sort((a,b)=>a[0]-b[0])}
+}
+
+function islandReport(world,p,fs){
+  const site=islandAt(world,...p)
+  if(!site)return
+  const visit=site.stops.reduce((a,b)=>dist(a.p,p)<=dist(b.p,p)?a:b)
+  const k=visit.feature.isle
+  const nearby=fs.filter(f=>f.isle&&f.structure&&distance(f,p)<(f.isle.width||0)*.5+1.25)
+  const levels=new Set(nearby.filter(f=>f.tags.highway||f.tags.building||['deck','service'].includes(f.isle.role))
+    .map(f=>Math.round(10*structureAt(f.structure,p))/10))
+  const station=fs.find(f=>f.isle?.role==='station'&&dist(f.p[0],p)<12)
+  const route=station&&site.features.find(f=>f.id===station.isle.route)
+  const tide=fs.find(f=>f.isle?.role==='tidal')
+  return {island:site.name,name:visit.name,id:visit.feature.id,number:k.number,slug:k.slug,hint:k.hint,
+    description:k.description,metres:Math.round(dist(p,visit.p)),levels:[...levels].sort((a,b)=>a-b),
+    stations:route?.isle.stops.map(s=>s.name),line:route?.tags.ref,threshold:tide?.isle.inundation}
 }
 
 export function inspect(world,p){
@@ -195,6 +212,7 @@ export function inspect(world,p){
       aboard:vessel?.port.count,vessel:vessel?.tags.name,stack:a.kind==='stack'?a.count:undefined,
       line:rail?.line,spur:rail?.metres}
   }
+  const isle=islandReport(world,p,fs)
   const canyon=canyonSurvey(world,p)
   const terrain=world.terrainAt(...p),waterscape=waterSurvey(world,p,terrain)
   const parcels=world.parcelsIn(centerBox(p,1.8))
@@ -216,6 +234,7 @@ export function inspect(world,p){
     ...(ghost&&{ghost}),
     ...(waterfall&&{waterfall}),
     ...(canyon&&{canyon}),
+    ...(isle&&{isle}),
     ...(waterscape&&{waterscape}),
     ...(levels&&{levels}),features:features.slice(0,42)
   }
