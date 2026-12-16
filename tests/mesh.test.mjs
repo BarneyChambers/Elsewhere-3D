@@ -96,3 +96,14 @@ test('live edits and batch reuse leave previous snapshots intact',()=>{
   for(const mesh of [reused,fresh])mesh.pole(mesh.origin,11,4,.11,0x484848)
   assert.deepEqual(reused.bake(),fresh.bake())
 })
+
+test('a port slab joint continues through the same point across clipped sector edges',()=>{
+  const p=[-16284494.625,-11106489.9375],axis=[.6,-.8],point=(x,z)=>[p[0]+x,p[1]+z]
+  function joint(a,b){
+    const m=new Batch(point(a,0))
+    m.poly([point(a,0),point(b,0),point(b,16),point(a,16)],4,0,T.quay,[],4,axis,p)
+    const i=(a===0?0:STRIDE)+6
+    return Array.from(m.bake().data.slice(i,i+2))
+  }
+  assert.deepEqual(joint(-16,0),joint(0,16))
+})

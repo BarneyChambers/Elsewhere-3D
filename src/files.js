@@ -1,4 +1,5 @@
 import {unpackObstacles} from './sector-packet.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 
 // A native decode avoids constructing a second, full-size binary string
 // for every model on browsers that provide typed-array base64.
@@ -43,6 +44,13 @@ export class Generator {
     w.onmessage=({data:q})=>{
       const promise=this.waiting.get(q.id)
       if(this.worker!==w||!promise){q.data?.sheet?.close();return}
+      // A helper or a restarted worker can begin with a tile or a survey.
+      // Reject incompatible data before decoding or integrating any part.
+      if(!q.error&&(q.generator!==GENERATOR_ID||promise.op==='start'&&q.data?.generator!==GENERATOR_ID)){
+        q.data?.sheet?.close()
+        this.disconnect(Error('World generator mismatch. Reopen a matching Elsewhere 3D build.'))
+        return
+      }
       clearTimeout(promise.timer)
       this.waiting.delete(q.id)
       if(q.error){console.error(q.trace);promise.reject(Error(q.error))}
@@ -65,7 +73,7 @@ export class Generator {
       if(op==='start')this.seed=params.seed
       const id=++this.next
       const timer=setTimeout(()=>this.disconnect(timeout(op)),this.deadline)
-      this.waiting.set(id,{resolve,reject,timer})
+      this.waiting.set(id,{resolve,reject,timer,op})
       try{this.worker.postMessage({...(restarting&&{seed:this.seed}),...params,op,id})}
       catch(err){clearTimeout(timer);this.waiting.delete(id);reject(err)}
     })

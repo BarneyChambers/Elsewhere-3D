@@ -1523,6 +1523,33 @@ void main(){
  }
  if(m==105){shine=.38;spec=.57;}
  if(m==109){shine=.14;spec=.21;}
+ if(m==111){
+   // Four-metre pours in quay space. Fade subpixel joints rather than
+   // sharpening their edges as the camera approaches the horizon.
+   vec2 aa=max(fwidth(st),vec2(.0003));
+   vec2 edge=abs(fract(st+.5)-.5);
+   vec2 seam=(1.-smoothstep(vec2(.001),.002+aa,edge))*min(.006/aa,1.);
+   float joint=max(seam.x,seam.y);
+   float grain=tex(12,st).r-.69;
+   float wash=tex(2,st*.24).r-.38;
+   float pour=hash2(floor(st))-.5;
+   albedo=vc*(1.+.54*grain+.42*wash+.092*pour-.39*joint);
+   spec=.035+.17*wet;
+ }
+ if(m==112){
+   // Plate courses and wash from the scuppers. The U offset follows
+   // the uncut ship edge beyond the current streamed sector.
+   vec2 plate=st*vec2(.143,.5);
+   vec2 aa=max(fwidth(plate),vec2(.0001));
+   vec2 lines=(1.-smoothstep(vec2(.001),.003+aa,abs(fract(plate+.5)-.5)))*min(.01/aa,1.);
+   float salt=tex(12,st*.15).r;
+   float run=tex(5,st*vec2(.6,.046)).r;
+   float foot=1.-smoothstep(.0,1.32,st.y-.75*salt);
+   float drip=smoothstep(.44,.78,run)*(.26+.74*foot);
+   albedo=vc*(.93+.14*salt+.086*(hash2(floor(plate))-.5)-.17*max(lines.x,lines.y));
+   albedo=mix(albedo,vec3(.42,.23,.14),.6*drip+.17*foot);
+   spec=.17;shine=.046;
+ }
  if(m==110){
    vec2 cell=st*vec2(6.,12.),aa=max(fwidth(cell),vec2(.001));
    vec2 edge=abs(fract(cell+.5)-.5);
@@ -2008,6 +2035,9 @@ void main(){
      }
    }
  }
+ // Keep the brightest sunlit surfaces separable before the byte target.
+ vec3 over=max(vec3(0.),col-.74);
+ col=min(col,vec3(.74))+over/(1.+3.85*over);
  float horizontal=length(vp.xz-cameraPosition.xz);
  float depthFog=1.-worldVisibility(horizontal,d);
  vec3 air=airColor(ray);
@@ -2068,10 +2098,9 @@ void main(){
 export const screenFragment=`
 uniform sampler2D frame;
 uniform sampler2D zBuffer;
-uniform sampler2D pigment;
 uniform vec2 pixel;
 uniform vec2 sunScreen,portraitLens;
-uniform float sunFacing,boost,damage,time,lowLife,wetLens,focus;
+uniform float sunFacing,boost,damage,lowLife,wetLens,focus;
 uniform int quality;
 varying vec2 st;
 float hash(vec2 p){
@@ -2154,39 +2183,17 @@ void main(){
  float vignette=dot(offset,offset);
  if(portraitLens.y>.001)c=lens(c,center,j);
  float mono=luma(c);
- // Short, directional bristle marks. Use a contrast test at the edge
- // of objects, so foliage, lettering and eye highlights remain distinct.
- vec2 paper=gl_FragCoord.xy;
- vec2 brush=mat2(.907,.422,-.422,.907)*paper;
- vec3 bristle=texture(pigment,brush*vec2(.00051,.00218)).rgb-.5;
- float edgeInk=0.;
- if(quality>0&&portraitLens.y<.23){
-   vec2 dir=vec2(.774+bristle.x,.554+bristle.y);
-   vec2 v=pixel*dir*(1.54+bristle.z*.73);
-   vec3 front=texture(frame,st+v).rgb;
-   vec3 back=texture(frame,st-v).rgb;
-   vec3 edge=abs(front-back);
-   float gap=dot(edge,vec3(.29,.58,.13));
-   float preserve=1.-smoothstep(.084,.21,gap);
-   c=mix(c,(front+back)*.5,preserve*.4);
-   edgeInk=smoothstep(.114,.453,gap)*smoothstep(.04,.34,luma(front+back)-mono*2.+.028);
- }
- float dark=1.-smoothstep(.09,.46,mono);
- float bright=smoothstep(.43,.91,mono);
- // Deep blue ink, warm paper and a vivid three-colour print curve.
- c=mix(vec3(mono),c,1.337-.21*bright);
- vec3 shadowColor=c*vec3(.823,1.03,1.19)+vec3(.004,.024,.047);
- c=mix(c,shadowColor,dark);
- c=mix(c,c*vec3(1.05,1.005,.926)+vec3(.032,.007,.0),bright);
- c=(c-.37)*1.167+.397;
- c=max(c,vec3(.026,.046,.094)+vec3(dark*.012));
- c=mix(c,vec3(.033,.058,.107),edgeInk*.38);
- float strokes=bristle.x*.58+bristle.y*.27+bristle.z*.15;
- c*=1.+strokes*.083;
- c*=1.-vignette*(.47+focus*.72);
+ // A cool toe and restrained warm sun. Keep material detail anchored
+ // to the world and let the scene's own edges describe its facets.
+ float shadow=1.-smoothstep(.06,.47,mono);
+ float sun=smoothstep(.48,.9,mono);
+ c=mix(vec3(mono),c,.91-.08*sun);
+ c=(c-.37)*1.045+.366;
+ c+=vec3(.022,.032,.046)*shadow+vec3(.018,.009,-.005)*sun;
+ c*=1.-vignette*(.31+focus*.72);
  c=clamp(c*boost,0.,1.);
  c+=vec3(.58,.039,.014)*vignette*(damage*2.+lowLife*.62);
- c+=(j-.5)*.037+(hash(gl_FragCoord.xy+mod(floor(time*12.),511.))-.5)*.008;
+ c+=(j-.5)*.004;
  gl_FragColor=vec4(c,1.);
 }
 `

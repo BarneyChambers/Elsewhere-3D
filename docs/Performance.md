@@ -6,6 +6,14 @@ Open [the horde benchmark with capture disabled](http://127.0.0.1:4173/?benchmar
 
 These development runs used High at 1,920 × 900, a Ryzen 9 5950X and a GeForce RTX 3090 Ti with Chrome through ANGLE D3D11. Each started a fresh headless Chrome process with frame limiting and GPU vsync disabled. The single HTML file came from a local HTTP server. User settings, power limits, refresh rate and background work all affect the result.
 
+### Separating the mirror from the rest of a frame
+
+On High the planar mirror is eligible outdoors on foot. A worker records terrain materials as it repairs the coverage mask. If no visible ground bounds can contain a receiving material, the renderer skips the mirror. Unsurveyed data and water banks remain conservative. An eligible photograph refreshes immediately, as does the first eligible frame after a skip, resize or rebase.
+
+For a dry control open [the inland heath](http://127.0.0.1:4173/?capture=off#seed=Ember-Field&x=1981312&y=-6192640&z=17). Repeat at Millham Trader and Neon rain. Turn back towards water, check both edges of the viewport and compare a photograph. A clear sky alone does not rule out wet road reflections.
+
+Each exported frame includes `mirrorPass` (drawn, reused, culled or off), `mirrorCalls` and `mirrorTriangles`. The latter two are included in total draw counts. The `pacing` block reports p99 frame time, counts over 33.3, 50 and 100 ms, drawn mirrors and culled mirrors. Existing trace fields and units are unchanged. For GPU timings, use a separate disjoint timer query run. Discard invalid samples. Never mix instrumented runs into the play-test distribution.
+
 ### Capturing a slowdown
 
 Turn on **P** before driving, flying or turning on foot. Immediately after the hitch press **Esc → Export timings**. The game retains up to 300 completed frames since enabling the display or resuming play. The export contains timing values and counts, no control contents or saved world. It stays local. The **Horde test** results offer the same export for the measured 20 seconds, with the test seed and nonce.

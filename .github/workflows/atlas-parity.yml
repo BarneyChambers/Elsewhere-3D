@@ -1,0 +1,36 @@
+name: Atlas parity
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '27 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate checkout, gitlink and generator identity
+        run: node tools/check-atlas.mjs
+      - name: Compare the released pin with the atlas default branch
+        if: github.ref == 'refs/heads/main'
+        run: node tools/check-atlas.mjs --remote
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - run: pnpm install --prod --frozen-lockfile --ignore-scripts
+      - name: Exercise the generator and embedded map handshakes
+        run: node --test tests/worker-deadline.test.mjs tests/field-map.test.mjs

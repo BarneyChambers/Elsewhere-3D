@@ -98,10 +98,11 @@ export class Survivor{
     this.clips.Sprint_Loop=sprintClip(this.clips.Sprint_Loop,this.clips.run)
     this.mixer=new THREE.AnimationMixer(root)
     this.actions={}
+    this.used=[]
     for(const a of Object.values(this.clips)){
-      const act=this.actions[a.name]=this.mixer.clipAction(a)
-      act.setEffectiveWeight(0).play()
-      act.paused=true
+      this.bindAction(a)
+      // Prepare concurrent samples for stair entry and boarding before play.
+      if(a.name==='walk'||a.name==='Idle_Loop')this.bindAction(a,a.name+'#1')
     }
     this.head=root.getObjectByName('Head')
     this.chest=root.getObjectByName('Spine')
@@ -122,6 +123,15 @@ export class Survivor{
     this.rootSample=this.hips.position.clone()
     this.poseSaved=false
     this.reset()
+  }
+  bindAction(clip,key=clip.name){
+    // The mixer caches one action per clip UUID and root. A second phase
+    // needs its own time and weight, but can share every keyframe buffer.
+    if(key!==clip.name)clip=new THREE.AnimationClip(key,clip.duration,clip.tracks,clip.blendMode)
+    const action=this.actions[key]=this.mixer.clipAction(clip)
+    action.setEffectiveWeight(0).play()
+    action.paused=true
+    return action
   }
   reset(){
     this.restore();this.feet.reset();this.face.reset();this.balance.reset()
@@ -285,10 +295,15 @@ export class Survivor{
       const elapsed=g.time-g.deathTime
       overlay('Death01',smooth(elapsed/.13),elapsed/Math.min(1.58,this.clips.Death01.duration))
     }
-    for(const action of this.used||[])action.setEffectiveWeight(0)
-    this.used=[]
+    for(const action of this.used)action.setEffectiveWeight(0)
+    this.used.length=0
     for(const {name,weight,f} of layers){
-      const action=this.actions[name]
+      if(!weight)continue
+      let action=this.actions[name]
+      for(let i=1;action.weight>0;i++){
+        const key=name+'#'+i
+        action=this.actions[key]||this.bindAction(this.clips[name],key)
+      }
       action.time=f*this.clips[name].duration
       action.setEffectiveWeight(weight)
       this.used.push(action)

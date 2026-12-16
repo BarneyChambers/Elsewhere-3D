@@ -42,6 +42,45 @@ function pose(actor,g,input,frame){
   actor.pose(g,g.time,1/60)
 }
 for(const name of Object.keys(outfits)){
+  test(name+' keeps both walk samples and a continuous pose on stair approach and exit',async()=>{
+    const actor=await rig(name),g=world({mode:'explore',outfit:name})
+    const s={id:'home',p:[0,0],u:[0,-1],v:[1,0],y:0,levels:3,rise:3.3,steps:9,half:1.383,run:9*.263,length:9*.263+1.42}
+    g.room={id:s.id,stairs:s,y:0}
+    g.footfall=()=>{}
+    const hands=['LeftHand','RightHand'].map(n=>actor.root.getObjectByName(n))
+    const position=()=>hands.map(h=>h.getWorldPosition(new Vector3()))
+    for(const hz of [60,30,120,0])for(const dir of [1,-1])for(const speed of [1.48,1.087,3.03]){
+      actor.reset()
+      g.speed=speed
+      g.yaw=g.camYaw=dir>0?0:Math.PI
+      let prev,inside=false,boundaries=0
+      // Start well outside the fade. The zero case injects occasional 50 ms frames.
+      for(let i=0,t=-80/60;t*speed<s.run+.85;i++){
+        const dt=hz?1/hz:i%13===0?.05:1/60
+        if(i)t+=dt
+        const x=dir>0?t*speed:s.run-t*speed
+        g.time=100+t
+        g.p=onStair(s,x,.691)
+        g.y=stairHeight(s,g.p,0)-dir*.023
+        actor.root.position.set(g.p[0],g.y,g.p[1])
+        actor.pose(g,g.time,dt)
+        const total=Object.values(actor.actions).reduce((n,a)=>n+a.getEffectiveWeight(),0)
+        assert(Math.abs(total-1)<.001,'action weight '+total+' at x='+x+' speed='+speed)
+        const current=position()
+        if(inside!==!!actor.treads){
+          inside=!!actor.treads
+          boundaries++
+          if(speed<=1.48)for(const [j,p] of current.entries()){
+            const travel=p.distanceTo(prev[j])/(60*dt)
+            assert(travel<.10,'hand moved '+travel+' m per 1/60 s at x='+x)
+          }
+        }
+        prev=current
+      }
+      assert.equal(boundaries,2)
+    }
+  })
+
   test(name+' places alternate boots on the actual steps of both flights in both directions',async()=>{
     const actor=await rig(name),g=world({mode:'explore',outfit:name})
     const s={id:'home',p:[0,0],u:[0,-1],v:[1,0],y:0,levels:3,rise:3.3,steps:9,half:1.383,run:9*.263,length:9*.263+1.42}

@@ -2,7 +2,7 @@ import earcut from 'earcut'
 import {at,add,normal,dist,sub,unit,scale,rect,clamp,TAU} from './geo.js'
 
 export const T = Object.freeze({
-  rotor:109,photovoltaic:110,
+  rotor:109,photovoltaic:110,quay:111,hull:112,
   slotWall:107,gorgeWall:108,
   fall:103,foam:104,spray:105,basin:106,
   signal:90,frond:91,
@@ -177,14 +177,14 @@ export class Batch {
     const [a,b,c,e]=rect(p,u,w,d)
     emitPlane(this,a,b,c,e,y,color,tex,uw,uh,[0,1,0],ox,oy)
   }
-  poly(points,y,color,tex=T.solid,holes=[],s=lengths[tex]||2,axis){
+  poly(points,y,color,tex=T.solid,holes=[],s=lengths[tex]||2,axis,anchor=points[0]){
     if(points.length<3)return
     const ps=points.slice(),hi=[]
     for(const h of holes){hi.push(ps.length);ps.push(...h)}
     const ids=earcut(ps.flat(),hi,2),base=this.n
     const [a,b]=axis||side
     for(const p of ps){
-      const x=(p[0]-points[0][0])/s,z=(p[1]-points[0][1])/s
+      const x=(p[0]-anchor[0])/s,z=(p[1]-anchor[1])/s
       this.vertex(at(p,y),[0,1,0],x*a+z*b,z*a-x*b,tex,color)
     }
     for(const i of ids)this.indices.push(base+i)

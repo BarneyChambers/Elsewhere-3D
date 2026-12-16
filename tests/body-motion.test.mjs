@@ -117,6 +117,51 @@ for(const name of Object.keys(outfits)){
     assert.equal(phases[0],phases[1])
   })
 
+  test(name+' brakes over either boot, shifts onto the catch step and can move again immediately',async()=>{
+    const a=await rig(name)
+    for(const hz of [30,60,120]){
+      const sides=new Set(),drift=[]
+      const step=1/hz
+      // Sample different release phases, including the end of toe-off in a sprint.
+      for(const frames of [.5,.68,.86,1.04])for(const keys of [{w:true,slow:true},{w:true},{w:true,run:true}]){
+        const g=field()
+        a.reset()
+        for(let i=0;i<hz*.3;i++)tick(a,g,{},step)
+        for(let i=0;i<Math.round(hz*frames);i++)tick(a,g,keys,step)
+        let load=0,catchStep=0,contact=Infinity
+        for(let i=0;i<hz*.47;i++){
+          tick(a,g,{},step)
+          const b=a.balance.brake
+          if(!b)continue
+          const side=b.lead.offset?-1:1
+          sides.add(side)
+          // Compare the solved hip with the sampled clip, in the rig's local frame.
+          const lean=(a.hips.position.x-a.rootSample.x)*side
+          if(b.age<.14){
+            load=Math.max(load,lean)
+            const p=position(b.lead.boot)
+            drift.push(Math.hypot(p.x-b.x,p.z-b.z))
+            contact=Math.min(contact,Math.abs(soles(a)[side===1?0:1]))
+          }
+          if(b.age>.2)catchStep=Math.max(catchStep,-lean)
+        }
+        assert(load>.009&&catchStep>.004,'expected transfer over both feet, got '+[load,catchStep])
+        assert(contact<.03,'braking foot missed floor by '+contact)
+        assert(!a.balance.brake)
+      }
+      assert.equal(sides.size,2)
+      assert(drift.sort((x,y)=>x-y)[Math.floor(drift.length*.95)]<.03,'planted ankle drift')
+      const g=field()
+      a.reset()
+      for(let i=0;i<hz;i++)tick(a,g,{w:true},step)
+      for(let i=0;i<Math.ceil(hz*.1);i++)tick(a,g,{},step)
+      assert(a.balance.brake)
+      const x=g.p[0]
+      tick(a,g,{d:true},step)
+      assert(g.p[0]>x)
+    }
+  })
+
   test(name+' prepares both feet before contact and compresses on landing across frame rates',async()=>{
     const a=await rig(name)
     for(const hz of [30,60,120]){

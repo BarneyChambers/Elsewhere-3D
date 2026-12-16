@@ -45,7 +45,74 @@ function reachOut(upper,end,want,weight){
   const target=current.clone().lerp(want.normalize(),weight).normalize()
   turnBone(upper,new Q().setFromUnitVectors(current,target))
 }
+// Retain the low corners of each boot for heel, flat and toe contact.
+function supports(mesh,side){
+  const p=mesh.geometry.attributes.position,points=new Set()
+  for(const roll of [-3,-1,-.3,0,.3,1,3])for(const edge of [-.42,.42]){
+    let low=Infinity,best
+    for(let i=0;i<p.count;i++){
+      if(p.getY(i)>.104||side*p.getX(i)<0)continue
+      const h=p.getY(i)+roll*p.getZ(i)+edge*p.getX(i)
+      if(h<low){low=h;best=i}
+    }
+    points.add(best)
+  }
+  return points
+}
+// Source walk loads five keys later than jog and sprint. Shift the
+// entire pose. The unbalanced gait favours one side, less at speed.
+const load=f=>Math.cos(TAU*(f-3/FRAMES))
+const delay=(clip,model,style)=>style===1?(model%2?-1:1)*(clip===1?1.8:clip===2?1.34:.93):0
+function gaitPhase(f,clip,model,style){
+  return (f+1+((clip===1?5:0)-delay(clip,model,style)*load(f))/FRAMES)%1
+}
+// Compute each stance once, while baking the shared atlas. Preserve the
+// captured foot angle through the knee solve so a planted toe stays down.
+function stance({mesh,hips,legs},style,model,clip,f){
+  const weight=load(f)
+  const heavy=style===0,uneven=style===1,lead=model%2?-1:1
+  const width=heavy?.17:uneven?.125:.083
+  const sway=heavy?.039:uneven?.049:.009
+  const drop=heavy?.05+.03*weight*weight:uneven?.034+.021*lead*weight:.017
+  // Match the distance clock in horde.js. Widen the support interval
+  // on the heavy beat and let the forward stride release early.
+  const step=TAU/FRAMES/(clip===1?4.71:clip===2?2.42:1.93)
+  const span=(clip===1?8.5:clip===2?3.3:2.55)+(heavy?.86:uneven?0:-.46)
+  const v=new V()
+  hips.updateWorldMatrix(true,true)
+  for(const leg of legs){
+    leg.foot.getWorldPosition(leg.goal)
+    leg.foot.getWorldQuaternion(leg.rotation)
+    const side=leg.side
+    const center=(side>0?3:21)+side*delay(clip,model,style)
+    const t=f*FRAMES-center,dt=t-FRAMES*Math.round(t/FRAMES)
+    const support=smooth((span+1.8-Math.abs(dt))/3)
+    const swing=smooth((Math.abs(dt)-span)/(FRAMES/2-span))
+    const goal=leg.goal
+    goal.x=side*(width+.019*swing)
+    goal.z+=support*((clip===1?-.08:-.04)-dt*step-goal.z)
+    if(support){
+      let low=Infinity
+      for(const i of leg.sole){
+        v.fromBufferAttribute(mesh.geometry.attributes.position,i)
+        low=Math.min(low,mesh.applyBoneTransform(i,v).applyMatrix4(mesh.matrixWorld).y)
+      }
+      goal.y+=(.007-low)*support
+    }
+    if(clip===1)goal.y+=swing*(uneven&&side===lead?.047:.088)
+    if(!heavy&&!uneven)goal.z-=.067*swing
+  }
+  hips.position.x=weight*sway
+  hips.position.y-=drop+(clip===3?.053*weight*weight:0)
+  if(uneven)hips.position.z+=.034*lead*weight
+  hips.updateMatrixWorld(true)
+  for(const {thigh,knee,foot,side,goal,rotation} of legs){
+    reach(thigh,knee,foot,goal,new V(side*.073,0,.41))
+    foot.quaternion.copy(knee.getWorldQuaternion(new Q()).invert().multiply(rotation))
+  }
+}
 function chasePose(rig,style,model,clip,f){
+  stance(rig,style,model,clip,f)
   const {head,back,arms,inverse}=rig
   const beat=TAU*f,lean=Math.sin(beat*2+.4)
   const side=model%2===1?-1:1
@@ -152,10 +219,14 @@ export function bake(rig,model,data){
   const offsets=sk.bones.length*16
   const arm=n=>/Arm|Shoulder|Hand|Neck|Head/.test(n)
   const spine=root.getObjectByName('Spine01'),head=root.getObjectByName('Head')
-  const body={head,back:spine,lower:root.getObjectByName('Spine02'),inverse:sk.boneInverses[sk.bones.indexOf(head)],
+  const hips=root.getObjectByName('Hips'),rest=new V()
+  const legs=['Left','Right'].map((s,i)=>({side:i?-1:1,sole:supports(mesh,i?-1:1),thigh:root.getObjectByName(s+'UpLeg'),
+    knee:root.getObjectByName(s+'Leg'),foot:root.getObjectByName(s+'Foot'),goal:new V(),rotation:new Q()}))
+  const body={head,hips,legs,mesh,back:spine,lower:root.getObjectByName('Spine02'),inverse:sk.boneInverses[sk.bones.indexOf(head)],
     arms:['Left','Right'].map(side=>({upper:root.getObjectByName(side+'Arm'),
       elbow:root.getObjectByName(side+'ForeArm'),hand:root.getObjectByName(side+'Hand')}))}
   const posed=[body.lower,spine,head,...body.arms.flatMap(a=>[a.upper,a.elbow])]
+  const walking=[...posed,...legs.flatMap(l=>[l.thigh,l.knee,l.foot])]
   const grab=animations.find(a=>a.name===clips[1]).clone()
   grab.tracks=grab.tracks.filter(t=>arm(t.name))
   const reach=mixer.clipAction(grab)
@@ -173,16 +244,19 @@ export function bake(rig,model,data){
       const f=i===6?phase*.84:phase
       // The first and last keys of the scratch share the resting pose. Use
       // the smaller weight shift at the start as a planted base for the reach.
-      action.time=(i===4?Math.sin(Math.PI*f)*.086:i===shove?0:f)*clip.duration
+      const stride=i>=1&&i<=3
+      action.time=(stride?gaitPhase(f,i,model,style):i===4?Math.sin(Math.PI*f)*.086:i===shove?0:f)*clip.duration
       if(pursuing)reach.time=(f+style*.178)%1*grab.duration
       mixer.update(0)
-      const saved=i>=1&&i<=5||i===shove?posed.map(b=>[b,b.quaternion.clone()]):null
+      if(stride)rest.copy(hips.position)
+      const saved=i>=1&&i<=5||i===shove?(stride?walking:posed).map(b=>[b,b.quaternion.clone()]):null
       if(i===4)swipePose(body,model,f)
       else if(i===5)recoilPose(body,model,f)
       else if(i===shove)pressPose(body,model,f)
       else if(saved)chasePose(body,style,model,i,f)
       root.updateMatrixWorld(true);sk.update()
       data.set(sk.boneMatrices,(model*rows+slotStart(slot)+j)*offsets)
+      if(stride)hips.position.copy(rest)
       if(saved)for(const [b,q] of saved)b.quaternion.copy(q)
     }
     action.stop();reach.stop()

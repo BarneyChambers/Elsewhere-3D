@@ -9,6 +9,10 @@ The atlas and 3D game ship together. This is a standing project requirement. Che
 - In this repo run `pnpm build`, `pnpm lint` and `pnpm test`. Commit the exact Elsewhere submodule revision with its corresponding 3D implementation and tests. An uncommitted submodule checkout cannot deliver the update.
 - In the independent source checkout, rehearse both pushes with `node tools/publish-pair.mjs`. With permission to publish, use `node tools/publish-pair.mjs --push` to send the source commit first, then this game commit. Verify the published pair with `node tools/pair.mjs --remote`. Report any drift instead of leaving it unnoticed.
 
+## Compatibility checks
+
+The [atlas parity workflow](.github/workflows/atlas-parity.yml) checks the committed submodule and both communication paths on pull requests. On main it also checks the remote atlas tip after pushes and every six hours. Investigate a mismatch through the paired release process above. The workflow has read-only permissions and never advances the pin. The packed atlas, save records and generation workers must identify the same world generator.
+
 ## Protect the user's mouse during development
 
 Run checks without capturing the user's cursor. Prefer Node tests, including the simulated pointer in `tests/game-pointer.test.mjs`. If a game preview is needed in a future session, keep it in the background and use `?capture=off` before the URL fragment. Never request pointer lock during automated tests.

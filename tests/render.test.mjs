@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {patchBounds} from '../src/meadow.js'
-import {doorInView} from '../src/renderer.js'
+import {Matrix4,PerspectiveCamera,Vector3} from 'three'
+import {View,doorInView,ground} from '../src/renderer.js'
+import {groundInk,resolveSurface} from '../src/ground.js'
 import {photoOrbit} from '../src/orbit.js'
 import {world,flat} from './fixture.mjs'
 
@@ -48,5 +50,110 @@ test('an open leaf is hidden only if it obstructs the camera or player',()=>{
   assert(doorInView(door,[3,5],[4.9,5]))
   assert(!doorInView(door,[2,1],[7,3]))
   assert(!doorInView(door,[4,6],[4,7]))
+})
+
+test('terrain metadata follows repaired material IDs, including short rows and fast runs',()=>{
+  for(const size of [1,3,8,27,128]){
+    const mask=new Uint8Array(size*size*4),sector={}
+    for(let i=0;i<size*size;i++)mask[i*4]=i%19?groundInk((i>>3)%32):i&255
+    mask[mask.length-4]=groundInk(5)
+    resolveSurface(mask,size,sector)
+    let expected=0
+    for(let i=0;i<mask.length;i+=4)expected|=1<<(mask[i]>>3)
+    assert.equal(sector.terrainMaterials,expected)
+  }
+})
+
+// Observe real pass selection and the uniform seen by the colour render.
+// Only unrelated scene setup and the WebGL driver are replaced.
+function mirrorScene(){
+  const cam=new PerspectiveCamera(57,16/9,.065,8200)
+  cam.position.y=1.6;cam.updateMatrixWorld()
+  const d=flat(),group={visible:true,position:new Vector3()}
+  const floor={geometry:ground(d),visible:true},events=[],render={}
+  const noop=()=>{},other={sync:noop,update:noop,draw:noop,sit:noop,hideBody:noop,colourPass:noop}
+  const view=Object.assign(Object.create(View.prototype),{
+    cam,refCam:cam.clone(),scene:{updateMatrixWorld:noop},frame:{},reflect:{},quality:2,lastQ:2,count:0,
+    settings:{quality:2},origin:[0,0],tiles:new Map([[d.key,{group,floor,d}]]),
+    uniforms:{wet:{value:.117},directSun:{value:0},roomLamp:{value:{}},beams:{value:{}},
+      reveal:{value:{}},inWater:{},mirrorOn:{value:0},mirrorPV:{value:new Matrix4()}},
+    sync:noop,camera:noop,atmosphere:noop,crowd:other,eyeView:other,cockpit:other,gear:other,
+    props:other,plumes:other,impact:other,traces:other,roadEffects:other,
+    gl:{info:{render,reset(){render.calls=render.triangles=0}},
+      setRenderTarget(t){this.target=t},
+      render(scene,camera){
+        if(this.target===view.reflect){
+          assert.equal(camera,view.refCam)
+          events.push('mirror');render.calls+=25;render.triangles+=412
+        }else if(this.target===view.frame)events.push(view.uniforms.mirrorOn.value?'reflected':'sky')
+        else events.push('screen')
+      }}
+  })
+  const game={p:[0,0],space:{height:()=>0}}
+  const draw=()=>{
+    events.length=0
+    view.draw(game,1/60)
+    return events.join(' ')
+  }
+  return {view,game,d,group,draw}
+}
+
+test('the High mirror only skips frames with no possible terrain receiver',()=>{
+  const {view,d,draw}=mirrorScene()
+  for(const material of [0,1,2,6,7,8,9,10,12,14,16,17,18,19]){
+    d.terrainMaterials=1<<material
+    view.uniforms.wet.value=1
+    assert.equal(draw(),'sky screen','non-receiver '+material)
+    assert.equal(view.mirrorPass,'culled')
+    assert.equal(view.mirrorCalls,0)
+  }
+  for(const material of [3,4,5,11,13,15,20,21,22,23,24,25,26,27,28,29,30,31]){
+    d.terrainMaterials=1<<material
+    view.uniforms.wet.value=material===5?0:1
+    assert.equal(draw(),'mirror reflected screen','receiver '+material)
+    assert.equal(view.mirrorCalls,25)
+    assert.equal(view.mirrorTriangles,412)
+    d.terrainMaterials=1<<1
+    assert.equal(draw(),'sky screen')
+    assert.equal(view.mirrorTriangles,0)
+  }
+  // The bank pass can add open water, tidal cells and floodplain after repair.
+  d.bands=new Uint8Array([3,110,2])
+  assert.equal(draw(),'mirror reflected screen')
+  delete d.bands
+  assert.equal(draw(),'sky screen')
+  delete d.terrainMaterials
+  assert.equal(draw(),'mirror reflected screen','unknown sector stays conservative')
+})
+
+test('reflection reuse survives snow, turns, world rebasing, photos and room changes',()=>{
+  const {view,game,group,d,draw}=mirrorScene()
+  d.terrainMaterials=1<<4
+  view.uniforms.wet.value=.06
+  assert.equal(draw(),'mirror reflected screen','snow does not rule out a wet road')
+  assert.equal(draw(),'reflected screen')
+  assert.equal(view.mirrorPass,'reused')
+  assert.equal(view.mirrorCalls,0)
+  assert.equal(draw(),'mirror reflected screen')
+  group.position.z=128
+  assert.equal(draw(),'sky screen','only receiver is behind the camera')
+  view.cam.rotation.y=Math.PI;view.cam.updateMatrixWorld()
+  assert.equal(draw(),'mirror reflected screen')
+  view.origin[0]+=128
+  assert.equal(draw(),'mirror reflected screen','never project a previous sector origin')
+  game.room={}
+  assert.equal(draw(),'sky screen')
+  assert.equal(view.mirrorPass,'off')
+  game.room=null
+  assert.equal(draw(),'mirror reflected screen')
+  game.flight={}
+  assert.equal(draw(),'sky screen')
+  game.flight=null
+  game.photo={}
+  d.terrainMaterials=1<<1
+  assert.equal(draw(),'mirror reflected screen')
+  assert.equal(draw(),'mirror reflected screen')
+  view.settings.quality=view.quality=view.lastQ=1
+  assert.equal(draw(),'sky screen')
 })
 

@@ -107,6 +107,75 @@ test('all infected palette rows warn before contact and recoil from impact',asyn
   }
 })
 
+test('heavy, uneven and forward pursuits differ in stance and weight transfer on every rig',async()=>{
+  for(const [i,name] of library.entries()){
+    const rig=await load(name),sk=rig.mesh.skeleton
+    const atlas=new Float32Array(sk.bones.length*16*rows*library.length)
+    bake(rig,i,atlas)
+    const joint=(clip,key,n)=>{
+      const k=sk.bones.findIndex(b=>b.name===n)
+      const offset=((i*rows+clip*37+key)*sk.bones.length+k)*16
+      return new V().setFromMatrixPosition(new Matrix4().fromArray(atlas,offset).multiply(sk.boneInverses[k].clone().invert()))
+    }
+    for(const gait of [1,2,3]){
+      const stats=[gait,gait+6,gait+9].map(clip=>{
+        let width=0,height=0,low=Infinity,high=-Infinity
+        for(let j=0;j<36;j++){
+          const hip=joint(clip,j,'Hips')
+          width+=joint(clip,j,'LeftFoot').x-joint(clip,j,'RightFoot').x
+          height+=hip.y
+          low=Math.min(low,hip.x);high=Math.max(high,hip.x)
+        }
+        return {width:width/36,height:height/36,sway:high-low}
+      })
+      const [heavy,uneven,forward]=stats
+      const label=name+' gait '+gait+' '+JSON.stringify(stats)
+      assert(heavy.width>uneven.width+.045&&uneven.width>forward.width+.04,label)
+      assert(heavy.height<forward.height-.03,label)
+      assert(uneven.sway>forward.sway+.03,label)
+    }
+  }
+})
+
+test('paired gait samples align the step and keep the supporting boot on the floor',async()=>{
+  for(const [i,name] of library.entries()){
+    const rig=await load(name),sk=rig.mesh.skeleton
+    const atlas=new Float32Array(sk.bones.length*16*rows*library.length)
+    bake(rig,i,atlas)
+    const {position,skinIndex,skinWeight}=rig.mesh.geometry.attributes
+    for(const [foot,side] of ['LeftFoot','RightFoot'].entries()){
+      const k=sk.bones.findIndex(b=>b.name===side)
+      const sole=[]
+      for(let n=0;n<position.count;n++)if(position.getY(n)<.1&&(position.getX(n)>0)===!foot)sole.push(n)
+      const pose=(slot,j,b)=>new Matrix4().fromArray(atlas,((i*rows+slot*37+j)*sk.bones.length+b)*16)
+      const ankle=(slot,j)=>new V().setFromMatrixPosition(pose(slot,j,k).multiply(sk.boneInverses[k].clone().invert()))
+      const clearance=(slot,j)=>{
+        const m=sk.bones.map((b,index)=>pose(slot,j,index)),p=new V()
+        let low=Infinity
+        for(const n of sole){
+          let y=0
+          for(let c=0;c<4;c++)y+=skinWeight.getComponent(n,c)*p.fromBufferAttribute(position,n)
+            .applyMatrix4(m[skinIndex.getComponent(n,c)]).y
+          low=Math.min(low,y)
+        }
+        return low
+      }
+      for(const first of [1,7,10]){
+        let delta=0
+        for(let j=0;j<36;j++)delta+=ankle(first,j).distanceTo(ankle(first+1,j))
+        assert(delta/36<.315,name+' '+side+' walk to jog '+delta/36)
+        for(const slot of [first,first+1,first+2]){
+          const heights=Array.from({length:36},(_,j)=>clearance(slot,j))
+          const label=name+' '+side+' slot '+slot
+          assert(Math.min(...heights)>-.017,label+' floor penetration')
+          assert(Math.max(...heights)>.04,label+' missing swing')
+          assert(Math.min(...heights.slice(foot*18,foot*18+7))<.019,label+' missed support')
+        }
+      }
+    }
+  }
+})
+
 test('one instanced contact burst expires on time and camera impulse leaves the controls alone',()=>{
   const g=world(),cam=new PerspectiveCamera()
   const view={scene:new Scene(),cam,pos:([x,z],y,p)=>p.set(x,y,z)}

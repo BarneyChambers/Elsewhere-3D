@@ -2,11 +2,11 @@
 // space, like the rest of the world materials. Coverage and patterns are
 // evaluated in bind space so they stay put during a cross-fade or fall.
 const paints={
-  milk:0xf2ecdb,snow:0xf2f6f8,sand:0xd2bc94,ink:0x232331,navy:0x293d60,slate:0x4e6377,
-  teal:0x308387,mint:0x75d3bc,sky:0x73adce,blue:0x305d9f,jade:0x347156,fir:0x244f42,
-  moss:0x6c7648,lime:0xd1df3a,lemon:0xf9cc2d,amber:0xe19e36,rust:0xbc502c,fire:0xfa7026,
-  ruby:0xc33435,wine:0x772d43,rose:0xdb8796,plum:0x673e67,bark:0x633f31,clay:0xa3744d,
-  stone:0x93938b,silver:0xbac8d1,gold:0xffcd64
+  milk:0xc9bfab,snow:0xd1d2cb,sand:0xaf9978,ink:0x262931,navy:0x2c3c4d,slate:0x52626a,
+  teal:0x456e70,mint:0x85ab9e,sky:0x7391a0,blue:0x3c5770,jade:0x49695c,fir:0x2f4942,
+  moss:0x6d714e,lime:0xb0b05b,lemon:0xd3a335,amber:0xc88d3d,rust:0x954c38,fire:0xd77336,
+  ruby:0xa3433b,wine:0x633844,rose:0xb37e80,plum:0x614960,bark:0x564035,clay:0x906b52,
+  stone:0x8a8880,silver:0xafbab8,gold:0xe1b36d
 }
 const patterns=['coat','bib','braces','reflect','stripe','check','vest','quilt','short','gloves',
   'boots','trainers','shorts','knees','cuffs','belt','tunic','piping','tails','sash','buttons','pads']
@@ -220,12 +220,12 @@ NBR-10 sky sand amber straw patch pack check short
 const {milk,snow,navy,ink,slate,sky,ruby,lemon,amber,fire,teal,silver,bark,clay,sand,gold}=paints
 function headwear(key,top,trim,crown,brim,box){
   const cap=(color=top,band=ink)=>{
-    crown(0,105,0,256,120,284,color,.83)
-    brim(0,51,79,231,21,254,band,.98)
+    crown(0,105,0,245,116,274,color,.76)
+    brim(0,53,85,210,14,232,band,.95)
   }
   const hat=(color,width=416,height=128)=>{
     crown(0,64+height/2,0,262,height,276,color,.74)
-    brim(0,52,0,width,29,width+18,color,1.02)
+    brim(0,52,0,width,17,width+12,color,.97)
     box(0,75,123,167,35,26,trim)
   }
   const hood=()=>{
@@ -244,19 +244,19 @@ function headwear(key,top,trim,crown,brim,box){
   switch(key){
     case '-':break
     case 'toque':
-      crown(0,158,0,254,214,276,snow,1.06)
-      brim(0,285,0,311,108,324,milk,.85)
-      for(const s of [-1,1])box(s*52,177,139,13,185,15,silver)
+      crown(0,122,-6,244,139,266,snow,.91)
+      brim(0,211,-13,274,79,288,milk,.77)
+      for(const s of [-1,1])box(s*47,125,116,10,99,14,silver)
       break
-    case 'puff':crown(0,106,0,268,121,294,trim,.84);brim(0,181,0,355,114,337,top,.66);break
+    case 'puff':crown(0,96,0,251,98,276,trim,.87);brim(0,163,-12,288,88,295,top,.73);break
     case 'scrub':case 'net':case 'wrap':
-      crown(0,105,0,264,154,280,key==='net'?milk:top,.76)
-      brim(0,46,-5,263,31,293,key==='wrap'?trim:top)
+      crown(0,102,-6,251,128,269,key==='net'?milk:top,.76)
+      brim(0,49,-5,251,23,276,key==='wrap'?trim:top)
       if(key!=='net')box(-45,3,-137,95,123,55,top,.38)
       break
     case 'police':case 'peaked':case 'master':case 'captain':
-      brim(0,51,79,231,21,254,ink,.98)
-      crown(0,113,0,256,123,279,key==='captain'?snow:top,1.21)
+      brim(0,53,81,212,14,231,ink,.94)
+      crown(0,104,0,245,107,271,key==='captain'?snow:top,1.12)
       box(0,88,140,201,30,32,key==='police'?milk:trim)
       box(0,123,159,45,55,14,gold)
       if(key==='police')for(const s of [-1,1])box(51*s,88,159,30,31,8,ink)
@@ -273,10 +273,10 @@ function headwear(key,top,trim,crown,brim,box){
     case 'veil':hat(milk,373);box(0,-53,0,325,29,338,milk)
       for(const s of [-1,1])box(162*s,24,67,13,159,15,ink)
       break
-    case 'straw':hat(sand,458);break
-    case 'ranger':hat(bark,382,152);break
-    case 'top':hat(ink,352,267);break
-    case 'rain':hat(amber,348);box(0,-54,-124,286,233,89,amber);break
+    case 'straw':hat(sand,358,119);break
+    case 'ranger':hat(bark,344,136);break
+    case 'top':hat(ink,319,212);break
+    case 'rain':hat(amber,321);box(0,-54,-124,286,233,89,amber);break
     case 'beret':crown(-35,112,-12,283,129,298,trim,1.12);break
     case 'mortar':crown(0,103,0,265,111,264,ink);box(0,171,0,355,29,355,ink);box(166,89,145,17,177,24,gold);break
     case 'shade':case 'visor':
@@ -286,11 +286,11 @@ function headwear(key,top,trim,crown,brim,box){
     case 'shield':case 'comms':case 'hard':case 'brimhard':case 'fireman':case 'rescue':
       {
         const color=key==='fireman'?ruby:key==='rescue'?snow:key==='brimhard'?lemon:trim
-        crown(0,119,0,298,168,318,color,.65)
-        brim(0,52,0,key==='brimhard'?370:310,34,key==='fireman'?395:338,color)
+        crown(0,111,-6,263,145,286,color,.67)
+        brim(0,54,12,key==='brimhard'?309:282,20,key==='fireman'?351:314,color,.97)
         if(key==='shield'||key==='fireman')visor()
         if(key==='comms'||key==='rescue')ears()
-        box(0,205,0,46,31,166,color)
+        box(0,184,-4,39,21,154,color)
       }
       break
     case 'cycle':cap(trim,top);glasses();break

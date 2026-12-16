@@ -5,12 +5,12 @@ import {T,span} from './mesh.js'
 import {add,at,basis,centerBox,hash,hits,middle,normal,rect,scale,segments,sub,unit,width} from './geo.js'
 
 const colours=cargoPalette.map(c=>parseInt(c.slice(1),16))
-const rail=0x727878,ink=0x283e46,concrete=0xb3b3a8,ivory=0xede8cd,orange=0xe56826
-const yellow=0xf3b441,waterline=0x9b4435,blue=0x1a606f,dark=0x343838
+const rail=0x686d69,ink=0x263b46,concrete=0x8d8171,ivory=0xc8c7bd,oxide=0x974b39
+const yellow=0xd29b46,waterline=0x723f36,blue=0x345c65,dark=0x282f32,funnel=0x723836
 
 function quay(tile,f,crop){
   const m=tile.base,n=tile.near,y=f.structure.start
-  m.poly(crop(f.p,tile.box),y,concrete,T.slab,[],5,f.port.u)
+  m.poly(crop(f.p,tile.box),y,concrete,T.quay,[],4,f.port.u,f.port.root)
   // Clip only the original rim. A cropped sector must never grow a wall
   // through the middle of a drive or a row of containers.
   segments({p:[...f.p,f.p[0]]},tile.box,(a,b,u,v,s,e,len)=>{
@@ -26,7 +26,10 @@ function quay(tile,f,crop){
       if(!tile.owns(foot))continue
       m.box(foot,-.38,1.3,y+.21,.6,dark,T.rust,u)
       const mooring=add(foot,v,1.74)
-      m.pole(mooring,y,.68,.22,ink,T.metal,7,.29)
+      m.pole(mooring,y,.68,.22,dark,T.metal,8,.26)
+      n.box(mooring,y+.008,.79,.087,.65,dark,T.metal,u)
+      // A low winding of hemp rope stays inside the mooring footprint.
+      n.pole(mooring,y+.102,.111,.283,0x94785b,T.wood,9,.289)
       n.box(mooring,y+.6,.93,.18,.42,yellow,T.metal,u)
       tile.obstacle(mooring,u,.67,.56,y,.83)
     }
@@ -94,7 +97,7 @@ function gantryPlan(f){
   const q=(x,d)=>add(add(p,u,x),across,d)
   const y=f.structure.start
   const a=-lane-5.21,b=reach-5,back=a-14,tip=reach+44
-  const tone=f.tags['crane:type']==='portal_crane'?orange:0x25838b
+  const tone=f.tags['crane:type']==='portal_crane'?oxide:0x476e72
   const foot=8,top=32,mast=54,head=reach-11
   return {u,across,q,y,a,b,back,tip,tone,foot,top,mast,head,code,reach,lane}
 }
@@ -112,6 +115,11 @@ function gantry(tile,f){
       m.box(pt,y+.99,4.72,.51,1.94,yellow,T.metal,u)
       tile.obstacle(pt,u,4.68,1.94,y,3.1)
       for(const k of [-1.58,0,1.58])n.beam(at(q(x+k,d-1),y+.54),at(q(x+k,d+1),y+.54),.53,dark,T.rust,10,.53,true)
+      // The joint plate, cap and bolt heads share the near batch.
+      n.box(pt,y+2.96,2.64,.89,1.96,scale(tone,.81),T.metal,u)
+      n.box(pt,y+3.86,2.71,.09,2.06,dark,T.metal,u)
+      for(const side of [-1,1])for(const k of [-.98,.98])
+        n.box(q(x+k,d+side),y+3.3,.16,.16,.09,rail,T.metal,u)
       arm(x,d,2,x*.42,d,top,1.07,tone)
       arm(x,d,2,-x*.6,d,23,.35,ivory)
     }
@@ -155,7 +163,7 @@ function vessel(tile,f,crop){
     if(e-s<.01)return
     const p=add(a,d,s),r=add(a,d,e)
     m.wall(p,r,-1.7,3.48,waterline,T.metal)
-    m.wall(p,r,1.78,y-1.57,ink,T.metal)
+    m.wall(p,r,1.78,y-1.57,ink,T.hull,e-s,y-1.57,s)
     m.wall(p,r,y+.21,.31,ivory,T.metal)
     tile.solid(p,r,-1.7,y+2.22)
     n.beam(at(p,y+1.37),at(r,y+1.37),.076,ivory,T.metal,4)
@@ -164,7 +172,7 @@ function vessel(tile,f,crop){
   cargo(tile,f)
   if(tile.owns(q(-.4))){
     // The wheelhouse overhangs both bridge wings at the aft end.
-    m.box(q(-.4),y,15,17,24,ivory,T.slab,u)
+    m.box(q(-.4),y,15,17,24,ivory,T.metal,u)
     m.box(q(-.4),y+16,18,1.24,33,ivory,T.metal,u,true)
     m.box(q(-.4),y+17.24,14,2.26,28,0x204753,T.glass,u)
     m.box(q(-.4),y+19.5,17,.81,31,ivory,T.metal,u,true)
@@ -175,8 +183,8 @@ function vessel(tile,f,crop){
         m.box(add(q(-.4,d),u,k),y+h,.56,1.38,.21,ivory,T.metal,u)
     }
     for(let d=-14;d<15;d+=2.8)m.box(add(q(-.4,d),u,7.12),y+17,.28,2.5,.23,ivory,T.metal,u)
-    m.box(q(-.462),y,7.1,12.9,10,orange,T.rust,u)
-    m.box(q(-.462),y+12.9,7.1,2.3,10,dark,T.metal,u)
+    m.box(q(-.462),y,7.1,12.9,10,funnel,T.metal,u)
+    m.box(q(-.462),y+12.9,7.26,2.3,10.16,dark,T.metal,u)
     for(const d of [-3,0,3])m.pole(q(-.462,d),y+15.2,2.7,1.01,dark,T.rust,8)
     m.pole(q(-.4),y+20,11,.36,ivory,T.metal,6,.12)
     for(const h of [24,27])m.box(q(-.4),y+h,.4,.36,8,ivory,T.metal,u)
@@ -325,7 +333,7 @@ export function portSkyline(port,origin,vertex,indices){
       box(wheel,u,15,24,y,17,ivory)
       box(wheel,u,14,28,y+17,2.5,ink)
       box(wheel,u,17,31,y+19.5,.81,ivory)
-      box(add(centre,u,-.462*metres),u,7.1,10,y,15,orange)
+      box(add(centre,u,-.462*metres),u,7.1,10,y,15,funnel)
     }
     if(kind==='stack'||kind==='ship')for(const {p,paint,tiers} of cargoStacks(f)){
       const roof=colours[(paint+tiers-1)%colours.length]

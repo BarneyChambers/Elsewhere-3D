@@ -1,4 +1,5 @@
 import {createWorld} from '../Elsewhere/src/world.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {route} from '../Elsewhere/src/path.js'
 import {chooseSpawn,rallyPoint} from './spawn.js'
@@ -75,7 +76,7 @@ self.onmessage=async ({data:q})=>{
     }else if(op==='details'){
       data=inspect(world,q.p)
     }else throw Error('Unknown world request')
-    self.postMessage({id,data},files)
+    self.postMessage({id,data,generator:GENERATOR_ID},files)
   }catch(err){self.postMessage({id,error:err.message,trace:err.stack})}
 }
 

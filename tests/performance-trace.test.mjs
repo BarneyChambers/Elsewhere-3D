@@ -7,6 +7,7 @@ function rig(benchmark=true){
   const trace=new PerformanceTrace(2600,benchmark)
   const g={mode:'horde',seed:'Example',nonce:47,horde:{count:250,alerted:250},space:{sectors:{size:25}}}
   const view={quality:2,canvas:{dataset:{resolution:'1600 × 900'}},crowd:{submitted:104,inFrustum:102},
+    mirrorPass:'drawn',mirrorCalls:41,mirrorTriangles:511240,
     gl:{info:{render:{calls:118,triangles:1300200}}}}
   const stream={pending:true,ready:[]}
   const frame=(t,input=null)=>{
@@ -24,7 +25,8 @@ test('horde timings pair work with the following interval and keep raw samples i
   const first=trace.frames[0]
   assert.deepEqual(first,{atMs:0,frameMs:80,activity:'foot',simulationMs:2,drawMs:4,hudMs:1,streamingMs:.5,
     inputToDrawMs:10.23,resolution:'1600 × 900',quality:'High',sectors:25,generating:true,waitingForGround:false,
-    queued:0,living:250,pursuing:250,submitted:104,inFrustum:102,drawCalls:118,triangles:1300200})
+    queued:0,living:250,pursuing:250,submitted:104,inFrustum:102,drawCalls:118,triangles:1300200,
+    mirrorPass:'drawn',mirrorCalls:41,mirrorTriangles:511240})
   for(let t=2700;t<=22600;t+=20)frame(t)
   const r=report()
   assert.equal(r.status,'Unattended')
@@ -38,6 +40,26 @@ test('horde timings pair work with the following interval and keep raw samples i
   assert.equal(r.seed,g.seed)
   assert.equal(r.generator,GENERATOR_ID)
   assert.equal(r.details['Render size'],view.canvas.dataset.resolution)
+})
+
+test('timing exports count completed mirror passes and frame intervals strictly over each limit',()=>{
+  const {view,frame,report}=rig(false)
+  assert.equal(report().pacing.p99Ms,null)
+  let t=2600
+  for(const [i,dt] of [10,33.3,33.4,50,100,101].entries()){
+    view.mirrorPass=['culled','off','reused','drawn','culled','drawn'][i]
+    view.mirrorCalls=view.mirrorPass==='drawn'?9:0
+    view.mirrorTriangles=view.mirrorCalls*12
+    frame(t)
+    t+=dt
+  }
+  frame(t)
+  const {pacing,frames}=report()
+  assert.deepEqual(pacing,{p99Ms:101,over33_3Ms:4,over50Ms:2,over100Ms:1,mirrorDrawn:2,mirrorCulled:2})
+  assert.equal(frames[0].mirrorPass,'culled')
+  assert.equal(frames[2].mirrorTriangles,0)
+  assert.equal(frames[3].mirrorTriangles,108)
+  assert.equal(frames[3].drawCalls,118)
 })
 
 test('interactive, hidden, resized, incomplete and reduced-load trials do not look like full runs',()=>{

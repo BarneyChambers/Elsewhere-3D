@@ -16,6 +16,7 @@ export class BodyMotion{
     this.offsetYaw=this.inertia=this.cruise=this.scan=this.squat=0
     this.impact=this.landing=this.shield=this.chill=this.idle=0
     this.shiftX=this.shiftZ=0
+    this.stopLoad=this.stopShift=this.stopTurn=0
     this.attention=null;this.checkAt=0
     this.standing=true;this.launch=Infinity;this.brake=this.takeoff=null
     this.plantClock=Infinity;this.plantForce=0
@@ -59,10 +60,12 @@ export class BodyMotion{
       this.brake.age+=dt
       if(this.brake.age>.391||speed>this.cruise+.42)this.brake=null
     }else if(this.cruise>1.11&&speed<this.cruise*.768&&actor.move>.69){
-      // Capture the last supporting ankle ahead of a rapid stop. Keep it
-      // planted as the trailing foot passes, then take a short catch step.
+      // At sprint toe-off the lower boot can be half a metre behind the
+      // pelvis and already out of reach. Let the incoming foot take the load.
       const legs=actor.feet.legs
-      const lead=legs[0].height<legs[1].height?legs[0]:legs[1]
+      const c=Math.cos(g.yaw),s=Math.sin(g.yaw)
+      const cost=l=>l.height+Math.max(0,(l.lastZ-g.p[1])*c-(l.lastX-g.p[0])*s-.24)
+      const lead=cost(legs[0])<cost(legs[1])?legs[0]:legs[1]
       this.brake={lead,age:0,x:lead.lastX,z:lead.lastZ,scale:clamp(this.cruise/4)}
       this.launch=Infinity
     }
@@ -74,6 +77,17 @@ export class BodyMotion{
     }
     this.launch+=speed*dt
     if(this.launch>.524||speed<.02)this.takeoff=null
+    // Mirror a short braking phrase about the planted side. Load that knee
+    // first, pass the weight to the catching foot, then let the chest settle.
+    // An interrupted stop releases visually without delaying the controller.
+    const b=this.brake,side=b?.lead.offset?-1:1
+    const load=b?pulse(b.age,0,.073,.205)*b.scale:0
+    const catchStep=b?pulse(b.age,.137,.239,.362)*b.scale:0
+    const turnBack=b?pulse(b.age,.022,.119,.375)*b.scale:0
+    const rate=b?51:24
+    this.stopLoad=decay(this.stopLoad,load+.46*catchStep,rate,dt)
+    this.stopShift=decay(this.stopShift,side*(.064*load-.039*catchStep),rate,dt)
+    this.stopTurn=decay(this.stopTurn,side*turnBack,rate,dt)
   }
   // The foot about to push off is determined by the stance, never by
   // how long an idle loop happened to play before movement began.
@@ -203,7 +217,7 @@ export class BodyMotion{
     if(!free||actor.treads||g.seat||g.down||g.interaction||actor.motion||g.talking||
        actor.blade||g.effects?.toss||g.melee?.active||g.reload||actor.brace>.12)return
     const {hips,chest,lowerBack,head,move,crouch,breath}=actor
-    const idle=smooth((actor.rest-.126)/.67)*(1-move)
+    const idle=this.brake?0:smooth((actor.rest-.126)/.67)*(1-move)
     const t=actor.time+.73*this.offset
     // Settle over one supporting leg. A slow, asymmetric weight transfer
     // and a much smaller chest counterbend keep the face relatively level.
@@ -217,16 +231,17 @@ export class BodyMotion{
     const plant=this.plantForce*pulse(this.plantClock,0,.108,.394)
     const push=this.inertia*(1-.59*crouch)
     const carry=actor.carry.x*.012
-    this.shiftX=sway+.012*ease*Math.sin(.566*t)
+    this.shiftX=sway+.012*ease*Math.sin(.566*t)+this.stopShift
     this.shiftZ=.056*push+.019*ease*Math.cos(.74*t)+.035*squat-.023*air-.061*plant
     hips.position.x+=this.shiftX
     hips.position.z+=this.shiftZ
-    hips.position.y-=.022*Math.abs(sway/.052)+.032*Math.abs(push)+.028*squat+load*move+.174*plant
-    const lean=.067*push+.087*squat+carry+load+.091*this.chill*idle+.247*plant
+    hips.position.y-=.022*Math.abs(sway/.052)+.032*Math.abs(push)+.028*squat+load*move+.174*plant+.051*this.stopLoad
+    const lean=.067*push+.087*squat+carry+load+.091*this.chill*idle+.247*plant+.102*this.stopLoad
     lowerBack.rotateX(lean)
-    lowerBack.rotateZ(sway*.987)
-    chest.rotateZ(-sway*.29)
-    chest.rotateY(-this.scan*.254)
+    lowerBack.rotateZ(sway*.987-.76*this.stopShift)
+    chest.rotateZ(-sway*.29+.42*this.stopShift)
+    chest.rotateY(-this.scan*.254+.147*this.stopTurn)
+    if(this.stopTurn)head.rotateY(-.119*this.stopTurn)
     head.rotateZ(-sway*.59)
     head.rotateX(-.68*lean+.036*air)
   }

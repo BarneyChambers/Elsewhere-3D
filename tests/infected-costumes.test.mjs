@@ -75,3 +75,18 @@ test('all 200 jobs fit all four rigs with distinct non-colour geometry at every 
     }
   }
 })
+
+test('work hats fit the eye pivot without oversized peaks or crowns',()=>{
+  // Millimetres from the shared eye line. Keep protective brims clear of
+  // the face and allow the cook and farm worker distinct silhouettes.
+  for(const [id,maxWidth,maxTop] of [['KIT-01',280,260],['KIT-03',290,208],
+    ['BLD-02',285,202],['BLD-06',312,202],['AGR-01',360,205]]){
+    const pieces=[],capture=(x,y,z,w,h,d,c,r=1)=>pieces.push([y-h/2,y+h/2,w*Math.max(1,r)])
+    const skip=()=>{}
+    designs.find(d=>d.id===id).draw(capture,capture,skip,skip,skip)
+    assert.equal(pieces.length,2)
+    for(const [bottom,top,width] of pieces){
+      assert(bottom>=24&&top<=maxTop&&width<=maxWidth,id+' '+[bottom,top,width])
+    }
+  }
+})

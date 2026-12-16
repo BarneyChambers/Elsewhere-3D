@@ -2,6 +2,28 @@
 
 A normal build reads the processed assets in this repository. Play, build and test work without an asset service, a creator account or a network connection once dependencies and the submodule are present.
 
+## Field guide for the first playable pass
+
+Millham sets the reference. Keep the graphic silhouette and let the light describe the planes. Protect a clear outline around the survivor even with the HUD and introduction visible.
+
+| Surface | Display-space paint | Shape and scale |
+| --- | --- | --- |
+| Quay | `#8d8171` | Four-metre concrete pours anchored to the survey. Break up the tone inside each panel and fade fine joints with distance. |
+| Crane and funnel | `#974b39` and `#723836` | Separate structural oxide from darker painted steel. Put hardware at connections and take it out of the far mesh. |
+| Hull and bridge | `#263b46` and `#c8c7bd` | Maintain long horizontal bands. Concentrate wear at the waterline and drainage streaks. |
+| Dock marking | `#d29b46` | Thin strip and cap. Reserve the strongest amber silhouette for the hiker. |
+| Infected workwear | `#d1d2cb`, `#3c5770`, `#a3433b` | Weathered cloth, muted whites, distinct occupational trims. Check all four fittings at every distance. |
+
+Keep grain and seams in the material's coordinate space. The screen pass applies restrained colour, a cooler dark range and a subtle vignette. The main shader compresses bright surfaces before writing the byte target. Check a face in shade, lettering against dark glass and wet road highlights after each change.
+
+### Review route
+
+1. Start the **Garden stair** postcard. Enter number 64 on Yorkbridge Road. Walk, run and brake on each foot, turn on the landing and reach the garden. Check the first riser in both directions on all three survivor rigs.
+2. Compare **Millham Trader**, **Forest watch**, **Neon rain** and **Blue hour** under fixed settings. Look for clipped surfaces, texture crawl, lost silhouettes and changes to reflective patches on a quick turn.
+3. Check the Ember-Field crowd both in motion and paused. The three families share existing pose slots. Compare the support foot and hips, then walk to jog transitions. Inspect job silhouettes before using fabric colour as a cue.
+
+Capture with `?capture=off` and an unchanging viewport. Keep asset conversion recipes below as source records. When producing new material, match the in-game values above under the target lighting.
+
 ## Survivors and infected
 
 The character sources are the CC0 rigged versions from [Grab3D](https://grab3d.com/). Each link gives the original model page. The file name is the one the converter expects.

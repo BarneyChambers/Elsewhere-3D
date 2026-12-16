@@ -2,19 +2,39 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Generator} from '../src/files.js'
 import {loadRing} from '../src/sector-stream.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 
 function harness(t,prepare=async()=>'test'){
   t.mock.timers.enable({apis:['setTimeout']})
   const workers=[]
   const world=new Generator({prepare,deadline:30,create(){
     const worker={jobs:[],postMessage(q){this.jobs.push(q)},terminate(){this.ended=true},
-      send(data,index=0){this.onmessage({data:{id:this.jobs[index].id,data}})}}
+      send(data,index=0,generator=GENERATOR_ID){this.onmessage({data:{id:this.jobs[index].id,generator,data}})}}
     workers.push(worker)
     return worker
   }})
   t.after(()=>world.close())
   return {world,workers}
 }
+
+test('a mismatched generator cannot start a game or supply a replacement worker sector',async t=>{
+  const {world,workers}=harness(t)
+  await world.init()
+  for(const generator of [undefined,'different']){
+    const start=assert.rejects(world.ask('start',{seed:'Trip'}),/generator/)
+    const queued=assert.rejects(world.ask('field'),/generator/)
+    workers.at(-1).send({generator})
+    await Promise.all([start,queued])
+    assert.equal(workers.at(-1).ended,true)
+    assert.equal(world.waiting.size,0)
+  }
+  const tile=assert.rejects(world.ask('tile',{i:0,j:0}),/generator/)
+  workers.at(-1).send({key:'0:0'},0,'different')
+  await tile
+  const start=world.ask('start',{seed:'Trip'})
+  workers.at(-1).send({generator:GENERATOR_ID})
+  assert.equal((await start).generator,GENERATOR_ID)
+})
 
 test('a stalled worker unpack has a deadline and a late result cannot create a worker',async t=>{
   let done
@@ -32,7 +52,7 @@ for(const op of ['start','tile','route','board','departures','save']){
     await world.init()
     if(op!=='start'){
       const start=world.ask('start',{seed:'Faraway'})
-      workers[0].send({});await start
+      workers[0].send({generator:GENERATOR_ID});await start
     }
     const first=assert.rejects(world.ask(op,op==='start'?{seed:'Faraway'}:{}),/took too long/)
     const pending=assert.rejects(world.ask('field'),/took too long/)

@@ -1,7 +1,7 @@
 // Inserted in the bundled 2D viewer only. When exported and opened as a
 // separate document, all controls and standalone operations remain native.
 if(window.parent!==window){
-  const sendView=()=>window.parent.postMessage({source:'elsewhere-atlas',seed:state.seed,x:state.x,y:state.y,z:state.z,
+  const sendView=()=>window.parent.postMessage({source:'elsewhere-atlas',generator:GENERATOR_ID,seed:state.seed,x:state.x,y:state.y,z:state.z,
     journey:journey?.p||null,mode:travelMode},'*')
   const marker=document.createElement('div'),target=document.createElement('div')
   marker.style.cssText='position:absolute;left:0;top:0;pointer-events:none;width:17px;height:17px;background:#146f77;border:2px solid white;box-shadow:0 0 0 2px #153f4d,0 2px 8px #0005;clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%);z-index:1'
@@ -23,7 +23,7 @@ if(window.parent!==window){
     if(previous!==key){previous=key;sendView();place()}
   },105)
   addEventListener('message',e=>{
-    if(e.source!==window.parent||e.data?.source!=='elsewhere-game')return
+    if(e.source!==window.parent||e.data?.source!=='elsewhere-game'||e.data.generator!==GENERATOR_ID)return
     if(e.data.action==='view')sendView()
     if(e.data.action==='progress'&&e.data.seed===state.seed){worldProgress=e.data.progress;place()}
     if(e.data.action==='focus')jumpTo(e.data.x,e.data.y,17.4)

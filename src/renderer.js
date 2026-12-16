@@ -46,6 +46,33 @@ import {weatherUniforms,applyWeather,LampHalos,shelterMask} from './weather.js'
 const V3=THREE.Vector3,V2=THREE.Vector2,V4=THREE.Vector4,M4=THREE.Matrix4
 const U=value=>({value})
 const rgb=a=>new V3((a>>16)/255,((a>>8)&255)/255,(a&255)/255)
+
+// Only the TERRAIN shader reads the planar mirror. Raised decks, glass
+// and waterfalls use their own sky reflection. Keep the material bits in
+// step with the splat branches in shaders.js, including regional pavers.
+const hardReceivers=[3,4,11,13,15,20,21,22,23,24,25,26,29,30].reduce((mask,m)=>mask|(1<<m),0)
+const faintReceivers=(1<<27)|(1<<28)|(1<<31)
+const receiverClip=new M4(),receiverFrustum=new THREE.Frustum(),receiverBox=new THREE.Box3()
+function mirrorInView(tiles,cam,wet){
+  // Gravel, fines and sand cap reflection at .012 * wet. The shader
+  // samples only above .006. Leave a little margin for float rounding.
+  const wanted=(1<<5)|(wet>0?hardReceivers:0)|(wet>.49?faintReceivers:0)
+  let prepared=false
+  for(const {d,group,floor} of tiles.values()){
+    if(!group.visible||!floor.visible)continue
+    // Bank surveys overwrite the repaired mask and can flood later.
+    // Treat them and legacy packets as potential receivers at all times.
+    if(!d.bands&&d.terrainMaterials!=null&&!(d.terrainMaterials&wanted))continue
+    if(!prepared){
+      receiverClip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+      receiverFrustum.setFromProjectionMatrix(receiverClip,cam.coordinateSystem,cam.reversedDepth)
+      prepared=true
+    }
+    const box=floor.geometry.boundingBox
+    if(!box||receiverFrustum.intersectsBox(receiverBox.copy(box).translate(group.position)))return true
+  }
+  return false
+}
 function target(w,h,depth=false){
   const t=new THREE.WebGLRenderTarget(w,h,{depthBuffer:true,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter})
   if(depth)t.depthTexture=new THREE.DepthTexture(w,h,THREE.UnsignedIntType)
@@ -232,7 +259,7 @@ export class View {
     }
     this.effect=new THREE.Scene()
     this.ortho=new THREE.Camera()
-    this.screen={time:this.uniforms.time,pigment:this.uniforms.cloud,quality:this.uniforms.quality,frame:U(this.frame.texture),zBuffer:U(this.frame.depthTexture),
+    this.screen={quality:this.uniforms.quality,frame:U(this.frame.texture),zBuffer:U(this.frame.depthTexture),
       pixel:U(new V2()),portraitLens:U(new V2()),sunScreen:U(new V2()),sunFacing:U(1),boost:U(1),damage:U(0),lowLife:U(0),wetLens:U(0),focus:U(0)}
     const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
       uniforms:this.screen,vertexShader:GLSL.screenVertex,fragmentShader:GLSL.screenFragment,depthTest:false,depthWrite:false
@@ -377,7 +404,7 @@ export class View {
     this.lastQ=q;this.quality=q
     this.uniforms.quality.value=q;this.uniforms.screenHeight.value=height
     this.uniforms.drawLimit.value=[146,216,258][q]
-    this.uniforms.mirrorOn.value=q===2?1:0
+    this.uniforms.mirrorOn.value=0
     this.canvas.dataset.resolution=width+' × '+height
   }
   makeWeather(){
@@ -929,6 +956,36 @@ export class View {
     this.screen.boost.value=this.settings.brightness
     this.screen.damage.value=g.damage||0;this.screen.lowLife.value=clamp(1-g.health/39)
   }
+  drawMirror(g){
+    const {gl,cam,uniforms:u,origin}=this
+    this.mirrorCalls=this.mirrorTriangles=0
+    const enabled=this.quality===2&&!g.room&&!g.flight
+    if(!enabled||(!g.photo&&!mirrorInView(this.tiles,cam,u.wet.value))){
+      u.mirrorOn.value=0
+      this.mirrorPass=enabled?'culled':'off'
+      return
+    }
+    // Refresh immediately on re-entry, resize or a coordinate rebase.
+    // Photograph every frame, then discard the still camera's view.
+    if(!g.photo&&u.mirrorOn.value&&this.lastMirror===this.count-1&&
+      this.mirrorX===origin[0]&&this.mirrorZ===origin[1]){
+      this.mirrorPass='reused'
+      return
+    }
+    const c=this.refCam,stats=gl.info.render
+    c.position.copy(cam.position);c.position.y=2*(g.space.height(g.p)+.004)-cam.position.y
+    c.rotation.set(-cam.rotation.x,cam.rotation.y,0,'YXZ')
+    c.aspect=cam.aspect;c.fov=cam.fov;c.updateProjectionMatrix();c.updateMatrixWorld()
+    u.mirrorPV.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
+    const calls=stats.calls,triangles=stats.triangles
+    gl.setRenderTarget(this.reflect);gl.render(this.scene,c)
+    this.mirrorPass='drawn'
+    this.mirrorCalls=stats.calls-calls
+    this.mirrorTriangles=stats.triangles-triangles
+    this.lastMirror=g.photo?null:this.count
+    this.mirrorX=origin[0];this.mirrorZ=origin[1]
+    u.mirrorOn.value=1
+  }
   draw(g,dt){
     if(this.lastQ!==this.settings.quality)this.resize()
     const gl=this.gl,cam=this.cam,u=this.uniforms,q=this.quality
@@ -986,15 +1043,7 @@ export class View {
       this.scene.overrideMaterial=null
     }
     u.reveal.value.z=u.inWater.value=0
-    if(q===2&&!g.room&&!g.flight&&(g.photo||this.count%2===1)){
-      const c=this.refCam
-      c.position.copy(cam.position);c.position.y=2*(g.space.height(g.p)+.004)-cam.position.y
-      c.rotation.set(-cam.rotation.x,cam.rotation.y,0,'YXZ')
-      c.aspect=cam.aspect;c.fov=cam.fov;c.updateProjectionMatrix();c.updateMatrixWorld()
-      u.mirrorPV.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
-      gl.setRenderTarget(this.reflect);gl.render(this.scene,c)
-    }
-    u.mirrorOn.value=q===2&&!g.room&&!g.flight?1:0
+    this.drawMirror(g)
     this.eyeView.hideBody(this)
     this.cockpit.sit(this,g)
     // Reuse the same reduced-resolution silhouette and depth for crowd

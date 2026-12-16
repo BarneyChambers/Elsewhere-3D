@@ -1,6 +1,39 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {FieldMap} from '../src/map.js'
+import {Atlas,FieldMap} from '../src/map.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+
+test('the embedded atlas requires a matching generator before enabling travel or sharing progress',t=>{
+  const nodes={where3d:{},atlasActions:{}},sent=[]
+  let receive
+  for(const [key,value] of Object.entries({
+    document:{getElementById:id=>nodes[id]},
+    addEventListener:(name,call)=>{if(name==='message')receive=call}
+  })){
+    const old=Object.getOwnPropertyDescriptor(globalThis,key)
+    t.after(()=>{if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key]})
+    globalThis[key]=value
+  }
+  const atlas=new Atlas({game:{seed:'Field',snapshot:()=>({seed:'Field'})}})
+  const source={postMessage:q=>sent.push(q)}
+  atlas.frame={contentWindow:source}
+  const view=generator=>receive({source,data:{source:'elsewhere-atlas',seed:'Field',x:1,y:2,generator}})
+  for(const id of [undefined,'mismatch']){
+    view(id)
+    assert.equal(atlas.view,null)
+    assert.equal(nodes.atlasActions.innerHTML,'')
+    assert.match(nodes.where3d.innerHTML,/generator/)
+    assert.equal(sent.length,0)
+  }
+  view(GENERATOR_ID)
+  assert.equal(atlas.view.seed,'Field')
+  assert.match(nodes.atlasActions.innerHTML,/Travel here/)
+  assert.equal(sent.length,1)
+  assert.equal(sent[0].generator,GENERATOR_ID)
+  view('different')
+  assert.equal(atlas.view,null)
+  assert.equal(nodes.atlasActions.innerHTML,'')
+})
 
 function field(t){
   const frames=new Map(),labels=[],strokes=[],changes=[]

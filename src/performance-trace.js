@@ -59,6 +59,10 @@ export class PerformanceTrace{
     f.inFrustum=view.crowd.inFrustum
     f.drawCalls=view.gl.info.render.calls
     f.triangles=view.gl.info.render.triangles
+    // These are subsets of the totals above, not estimates of GPU duration.
+    f.mirrorPass=view.mirrorPass
+    f.mirrorCalls=view.mirrorCalls
+    f.mirrorTriangles=view.mirrorTriangles
   }
   report(g,metrics){
     const frames=this.frames.slice(this.next).concat(this.frames.slice(0,this.next))
@@ -77,6 +81,15 @@ export class PerformanceTrace{
       flags.length?'Interactive':minimum<MAX_INFECTED||pursuit<MAX_INFECTED?'Reduced load':'Unattended'
     const meanTime=n&&mean(durations),meanFPS=meanTime?Math.round(1000/meanTime):null
     const tail=n&&mean(durations.slice(-Math.ceil(n*.01)))
+    const pacing={p99Ms:n?durations[Math.floor(n*.99)]:null,
+      over33_3Ms:0,over50Ms:0,over100Ms:0,mirrorDrawn:0,mirrorCulled:0}
+    for(const f of frames){
+      if(f.frameMs>33.3)pacing.over33_3Ms++
+      if(f.frameMs>50)pacing.over50Ms++
+      if(f.frameMs>100)pacing.over100Ms++
+      if(f.mirrorPass==='drawn')pacing.mirrorDrawn++
+      if(f.mirrorPass==='culled')pacing.mirrorCulled++
+    }
     const details={
       'Living infected (min / peak)':minimum+' / '+(n?Math.max(...frames.map(f=>f.living)):0),
       'Minimum pursuing':pursuit,
@@ -88,7 +101,7 @@ export class PerformanceTrace{
       'Frames':n,'Startup':ms(metrics.ready/1000)+' s','First draw':Math.round(metrics.first)+' ms'
     }
     return {format:'elsewhere-timings/1',status,flags,mean:meanFPS,low:tail?Math.round(1000/tail):null,
-      details,mode:g.mode,...(this.benchmark&&{seed:g.seed,nonce:g.nonce}),
+      details,pacing,mode:g.mode,...(this.benchmark&&{seed:g.seed,nonce:g.nonce}),
       generator:GENERATOR_ID,slowest:sorted.slice(-10).reverse(),frames}
   }
 }

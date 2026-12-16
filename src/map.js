@@ -6,6 +6,7 @@ import {movedPlanes} from './aircraft.js'
 import {icon,esc,button} from './icons.js'
 import {$,square,update} from './hud.js'
 import {unpack} from './files.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {waterCycle,waterStage,riverStage} from '../Elsewhere/src/waterscapes.js'
 import {TAU,clamp,dist,street,water,width,bounds,centroid,contains,readableDistance,tileAt,sub,add,facing,heading,turn,dir} from './geo.js'
 
@@ -81,6 +82,12 @@ export class Atlas{
       const q=e.data
       if(q?.source==='elsewhere-close'){app.close();return}
       if(q?.source!=='elsewhere-atlas'||!Number.isFinite(q.x)||!Number.isFinite(q.y)||typeof q.seed!=='string')return
+      if(q.generator!==GENERATOR_ID){
+        this.view=null
+        update('where3d','Atlas generator mismatch. Reopen a matching Elsewhere 3D build.')
+        update('atlasActions','')
+        return
+      }
       this.view=q
       const g=app.game
       const same=g&&g.seed===q.seed
@@ -91,7 +98,7 @@ export class Atlas{
       if(same&&!this.sent){this.send('progress',{seed:g.seed,progress:g.snapshot()});this.sent=true}
     })
   }
-  send(action,data={}){this.frame?.contentWindow?.postMessage({source:'elsewhere-game',action,...data},'*')}
+  send(action,data={}){this.frame?.contentWindow?.postMessage({source:'elsewhere-game',action,...data,generator:GENERATOR_ID},'*')}
   async show(seed,p){
     const el=$('atlas')
     this.view=null;this.sent=false

@@ -263,10 +263,10 @@ function repairTexel(data,k,v,row,stencil){
   data[k]=next
 }
 
-export function resolveSurface(data,res){
+export function resolveSurface(data,res,tile){
   const row=res*4,stencil=[-4,4,-row,row,-row-4,row+4,row-4,4-row]
   const last=data.length-row
-  let k=0
+  let k=0,materials=0
   for(;k<last;k+=4){
     const v=data[k]
     if(v!==data[k+4]||v!==data[k+row])repairTexel(data,k,v,row,stencil)
@@ -274,9 +274,16 @@ export function resolveSurface(data,res){
     // its right and lower neighbours. AO and line paint may still vary.
     else if(k+16<=last&&v===data[k+8]&&v===data[k+12]&&v===data[k+16]&&
       v===data[k+row+4]&&v===data[k+row+8]&&v===data[k+row+12])k+=12
+    // One bit per repaired ink. Fast runs share a material. Collect it
+    // here so the render thread never has to rescan a 4 MiB mask.
+    materials|=1<<(data[k]>>3)
   }
   // No row below the final scanline. Keep all hot-loop reads in range.
-  for(;k<data.length;k+=4)repairTexel(data,k,data[k],row,stencil)
+  for(;k<data.length;k+=4){
+    repairTexel(data,k,data[k],row,stencil)
+    materials|=1<<(data[k]>>3)
+  }
+  if(tile)tile.terrainMaterials=materials
   return data
 }
 // Paint on the mapped estate, including the part of a loading bay that
@@ -520,7 +527,7 @@ export function paint(tile,res=1024) {
   }
   ctx.restore()
   if(!ctx.isContextLost?.())brush=ctx
-  const mask=resolveSurface(new Uint8Array(ctx.getImageData(0,0,res,res).data.buffer),res)
+  const mask=resolveSurface(new Uint8Array(ctx.getImageData(0,0,res,res).data.buffer),res,tile)
   if(tile.banks)paintBanks(mask,res,tile.banks)
   return mask
 }

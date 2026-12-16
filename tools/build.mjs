@@ -23,6 +23,10 @@ function bundle(entry){
 export async function compile(){
   checkBuildPin()
   if(!existsSync(resolve(root,'Elsewhere/src/world.js')))throw Error('Missing Elsewhere. Run git submodule update --init --recursive first.')
+  // The standalone packer can regenerate revision.js. A game build must
+  // never silently repair a pinned or archived copy of the atlas.
+  const {syncIdentity}=await import('../Elsewhere/tools/identity.mjs')
+  syncIdentity(undefined,true)
   execFileSync(process.execPath,['Elsewhere/tools/build.mjs'],{cwd:root})
   const [worker,game,raster]=await Promise.all([bundle('src/worker.js'),bundle('src/main.js'),bundle('src/textures-worker.js')])
   const original=read('Elsewhere/Elsewhere.html')
