@@ -2,6 +2,7 @@ import {dist2,HALF,SIZE,tile,tileKey,tileAt,centerBox,pad,hits,water} from './ge
 import {bookRadius} from './shopbook.js'
 import {streetFeatures} from './street-lots.js'
 import {parkedOn} from './streets.js'
+import {planJunctions} from './junctions.js'
 import {assignFleet} from './delivery.js'
 
 // A single Elsewhere query with the same halo used by Sector. Index
@@ -39,6 +40,7 @@ export function lookUpCars(world,p){
     }
   }
   for(const sector of records.values()){
+    sector.junctions=planJunctions(sector.fs,sector.box)
     for(const f of sector.paths){
       if(!hits(sector.inner,f.box))continue
       parkedOn(sector,f,(id,q,r)=>{

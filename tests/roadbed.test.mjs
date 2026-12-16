@@ -31,6 +31,23 @@ test('Sable keeps the town approaches drivable and clears the empty hairpin acro
   }
 })
 
+test('Castilete stays at street level through both hillside junctions and across sectors',()=>{
+  const w=new World('Salt-1X5H1H9'),land=new Land(w),space=new Space()
+  const box=centerBox([3227714.1,-8911146.8],220)
+  const road=w.query(box,19,{roadsOnly:true}).find(f=>f.id==='p2/772/-2132~p2/773/-2132/limit/0')
+  const u=unit(sub(road.p.at(-1),road.p[0])),side=normal(u)
+  const height=p=>{
+    if(!space.get(p))space.add(land.generate(...p.map(tile),0,'explore'))
+    return space.height(p)
+  }
+  for(let s=110;s<=340;s+=2){
+    const p=add(road.p[0],u,s),ground=w.groundAt(...p),y=height(p)
+    assert.ok(Math.abs(y-ground)<.4,'road height at '+s+' m differs by '+(y-ground))
+    assert.ok(Math.abs(space.height(p,y)-y)<.3,'driving surface at '+s+' m')
+    for(const k of [-9,9])assert.ok(Math.abs(height(add(p,side,k))-y)<1,'verge at '+s+' m')
+  }
+})
+
 test('Briar pass keeps its source climb without tilting the road across the hill',()=>{
   const w=new World('Briar-T5MRB6'),land=new Land(w),p=[1356352.6,3167378.3]
   const f=w.query(centerBox(p,265),19).find(f=>f.id==='p2/324/758~p2/325/758/limit/1')

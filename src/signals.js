@@ -1,11 +1,13 @@
 import {add,at,centerBox,dist2,hits,inShape,normal,segments,segDist2,street,width} from './geo.js'
 import {approaches,lights} from '../Elsewhere/src/traffic-rules.js'
 import {T} from './mesh.js'
+import {planJunctions,touchesJunction} from './junctions.js'
 
 // The Elsewhere node marks an intersection of centre lines. Roads can be
 // continuous through it, end on it, or be split into two independent ways.
-export function signalPlan(node,fs){
+export function signalPlan(node,fs,junctions){
   const box=centerBox(node.p[0],node.controls?34:26)
+  junctions??=planJunctions(fs,box)
   const roads=[],ways=[],areas=[],keepOut=[]
   for(const f of fs){
     if(!hits(f.box,box)||f.tags.tunnel)continue
@@ -29,6 +31,7 @@ export function signalPlan(node,fs){
         for(const margin of [.74,1.14,1.56]){
           const p=add(line,axis,side*(w+margin))
           if(roads.some(r=>segDist2(p,r.a,r.b)<(r.w+.56)**2))continue
+          if(touchesJunction(junctions,p,.56))continue
           if(keepOut.some(a=>dist2(a,p)<1.28**2)||posts.some(a=>dist2(a.p,p)<1.55**2))continue
           if(areas.some(f=>inShape(p,f)||f.p.some((a,i)=>segDist2(p,a,f.p[(i+1)%f.p.length])<.55**2)))continue
           posts.push({p,u:axis,group,timing,id:node.id})

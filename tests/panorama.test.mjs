@@ -45,3 +45,27 @@ test('a distant street follows its source footprint and retains courtyard holes'
   assert.equal(roof,20*25-8*9)
 })
 
+test('slopes, hollow shelter and ridge lighting follow the same hillside across a rebase',()=>{
+  const [x,z]=panoramaOrigin([-12810355,8911885])
+  const height=(a,b)=>240+32*Math.sin((a-x)*Math.PI/320)+.08*(b-z)
+  const w={s:11,terrainAt:(a,b)=>({biome:'ice',elevation:height(a,b)}),query:()=>[]}
+  const land={w,relief:{height,sample:height}}
+  function profile(offset){
+    const {position,slope,colour}=panorama(land,[x+offset,z],256)
+    assert.equal(slope.length,colour.length)
+    const samples=new Map()
+    for(let i=0;i<position.length/3;i++){
+      if(position[3*i+2]!==0)continue
+      samples.set(position[3*i]+offset,Array.from(slope.slice(4*i,4*i+4)))
+    }
+    return [-160,0,160].map(a=>samples.get(a))
+  }
+  const a=profile(0)
+  assert.deepEqual(profile(256),a)
+  assert.ok(a[0][3]>80&&a[2][3]<-80)
+  const [east,up,south,shelter]=a[1]
+  assert.ok(Math.abs(east/up+Math.PI/10)<.01)
+  assert.ok(Math.abs(south/up+.08)<.01)
+  assert.equal(shelter,0)
+})
+

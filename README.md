@@ -6,6 +6,12 @@ Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wi
 
 For a searchable offline map of both projects run `pnpm codemap` after installing dependencies in a recursive checkout. Open `dist/Code map.html` to explore a system, follow a change from the atlas into 3D, or look up a file, symbol or test.
 
+Run `pnpm build` and then `node tools/architecture-lab.mjs`. Open **dist/Architecture.html** to rotate a generated building, change its climate, search a Getty branch or save a PNG. Try AAT `300005694` from seed 0 to find a ger. Use **Overhead** at seed 439 to see a riad garden. The links underneath the filters open Getty records. Hover over a term for its scope note. The viewer runs offline.
+
+**Visit a building** lists 21 examples in generated towns. These are separate from the single-parcel studies. Choose an address and open the atlas or the 3D exploration start. Keep all three HTML files together. The lab build checks each address against its named world, including the actual entrance, and stops if a site needs review.
+
+For reproducible exports, run `node tools/architecture-study.mjs house.png --seed 104` or intersect Getty branches with `node tools/architecture-study.mjs house.png 300005694 300014107`. Parcel seeds describe individual designs. See [the shared schema, coverage and construction references](Elsewhere/architecture/Architecture.md). The atlas pin check, integration tests and 4,096 image comparisons run in the atlas parity workflow.
+
 Third-person survival in [Elsewhere](https://github.com/BarneyChambers/Elsewhere), solo or in a private two-player world. A seed generates the world. A new survivor gets a fresh start on a street in one of its settlements. Follow a weak radio signal through the town, set up camp, or take a vehicle out beyond the last houses.
 
 For a persistent **Multiplayer** world, open the dedicated server, choose Exploration or Survival, then **Create world → Copy invite → Enter world**. The guest selects **Join world** and keeps the invite for future visits. Both players can build, share cars and return independently. [Multiplayer and hosting](docs/Multiplayer.md) covers controls, server setup and backup recovery.
@@ -457,7 +463,7 @@ Press **U** in play or choose **Noclip** in the pause menu. The camera can move 
 
 Explore **N → Places → Landforms** on `Halcyon` to visit [Brookfield Pinnacle and the disappearing stream](docs/Geography.md#limestone-karst) or the [six tidal channels and barrier islands of Brierwood Delta](docs/Geography.md#river-deltas-and-barrier-islands).
 
-Try **N → Places → City levels** on `Halcyon`. Choose **64 Yorkbridge Road** and **Travel here**. Follow the two flights through the split-level house to the raised garden, or inspect the [shared elevation model](Elsewhere/docs/Elevations.md) and the map section.
+Try **N → Places → City levels** on `Halcyon`. Choose **138 Kirkden Street** and **Travel here**. Follow the two flights through the split-level house to the raised garden, or inspect the [shared elevation model](Elsewhere/docs/Elevations.md) and the map section.
 
 At **Wickhaven**, press **E** at lift A. Visit the underground shops or take the lift up to **S1 platform**. Press **E** again and pick a stop. In Exploration, **Ride S1** follows the moving train through Northwick. Switch cameras with **V**, cycle through 1×, 3× and 6× with **R**, pause with **Esc** or finish immediately with **Space**. **Fast travel** takes the same route in one jump. [Chapel Way and the four station lifts](docs/Geography.md#city-levels) share the atlas's surveyed street heights.
 

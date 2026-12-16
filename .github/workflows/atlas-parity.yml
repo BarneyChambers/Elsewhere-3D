@@ -34,3 +34,8 @@ jobs:
       - run: pnpm install --prod --frozen-lockfile --ignore-scripts
       - name: Exercise the generator and embedded map handshakes
         run: node --test tests/worker-deadline.test.mjs tests/field-map.test.mjs
+      - name: Check Getty coverage, compatibility and rendered architecture
+        run: |
+          node Elsewhere/tools/fabric-coverage.mjs
+          python3 Elsewhere/architecture/test_aat.py
+          node --test Elsewhere/tests/fabric.test.js tests/aat-*.test.mjs tests/architecture-integration.test.mjs

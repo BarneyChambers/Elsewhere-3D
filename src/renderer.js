@@ -41,6 +41,7 @@ import {roofCamera,vehicleFit} from './vehicle-surface.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
 import {doorLeaf,porchCamera} from './door-leaf.js'
+import {entranceLeaf} from './aat-entrance.js'
 import {doorSwing,openAmount} from './interaction.js'
 import {shutter,shutterWidth} from './garages.js'
 import {shutterHeight} from './garage-space.js'
@@ -284,7 +285,9 @@ function nearbyRooms(t,x,z){
 }
 function makeDoorMesh(view,t,leaf){
   const {f}=leaf
-  const model=f.roller?(view.shutters[f.finish]??=geometry(shutter(f.finish))):view.doorGeo[f.store?2:[0,1,3,4][hash(f.id)%4]]
+  const model=f.roller?(view.shutters[f.finish]??=geometry(shutter(f.finish))):
+    f.entrance?(view.entranceGeo[f.entrance]??=geometry(entranceLeaf(f.entrance))):
+    view.doorGeo[f.store?2:[0,1,3,4][hash(f.id)%4]]
   const mesh=leaf.mesh=visibleMesh(model,view.mat)
   mesh.matrixAutoUpdate=false
   mesh.position.set(f.a[0]-t.d.origin[0],f.y,f.a[1]-t.d.origin[1])
@@ -409,7 +412,7 @@ export class View {
     this.backdrop=U(0)
     this.uniforms.detailFade=U(0)
     this.skylineMaterial=new THREE.ShaderMaterial({
-      uniforms:{...this.uniforms,backdrop:this.backdrop,chart:U(null),sheetSpan:U(1)},vertexShader:GLSL.horizonVertex,
+      uniforms:{...this.uniforms,backdrop:this.backdrop,chart:U(null),sheetSpan:U(1),surveyPhase:U(new V2())},vertexShader:GLSL.horizonVertex,
       fragmentShader:GLSL.horizonFragment,side:THREE.DoubleSide
     })
     this.sky.renderOrder=100;this.sky.layers.enable(2);this.sky.frustumCulled=false;this.scene.add(this.sky)
@@ -458,6 +461,7 @@ export class View {
     this.doorGeo=[makeDoor(false,0x386162),makeDoor(false,0x62523f),makeDoor(true,0x384c55),
       makeDoor(false,0x73473d),makeDoor(false,0x4a5541)]
     this.shutters=[]
+    this.entranceGeo=Object.create(null)
     this.interiors=new Map()
     this.lamps=new LampPool()
     this.sources=[]
@@ -742,6 +746,7 @@ export class View {
   }
   setPanorama(d){
     this.clearPanorama()
+    this.skylineMaterial.uniforms.surveyPhase.value.set(d.origin[0]%65536,d.origin[1]%65536)
     if(d.sheet){
       const t=new THREE.Texture(d.sheet)
       t.flipY=false;t.needsUpdate=true
@@ -752,6 +757,7 @@ export class View {
     geo.setIndex(new THREE.BufferAttribute(d.indices,1))
     geo.setAttribute('position',new THREE.BufferAttribute(d.position,3))
     geo.setAttribute('tone',new THREE.BufferAttribute(d.colour,4,true))
+    geo.setAttribute('slope',new THREE.BufferAttribute(d.slope,4,true))
     const mesh=this.skyline=new THREE.Mesh(geo,this.skylineMaterial)
     mesh.frustumCulled=false;mesh.renderOrder=89;mesh.layers.enable(2)
     this.panoramaOrigin=d.origin

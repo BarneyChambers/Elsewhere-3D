@@ -1,6 +1,7 @@
 import {add,basis,clamp,dist2,dot,hash,normal,random,sub} from './geo.js'
 import {placeKind} from './places.js'
 import {needsApproach} from './floor-space.js'
+import {chordPlacement,orientHome} from './aat-layouts.js'
 
 // Width along the wall, depth into the room and height, in metres.
 // The two larger bathrooms reserve the walking space inside their walls
@@ -126,7 +127,11 @@ function coveredSlots(pieces,edge,start,w,d,len,n){
 
 function geometry(room,e,place,sizes){
   const r=random(hash('alignment',room.salt))
-  const front=normal(e.out),into=normal(front)
+  // Use the exterior frontage on upper floors, where the interior
+  // entrance is a landing that can face an entirely different bearing.
+  const inward=room.fabricPlan&&room.fabricPlan!=='inherited'&&room.walls[0].inward
+  const front=inward?[inward[1],-inward[0]]:normal(e.out),into=normal(front)
+  const chord=room.fabricPlan==='radial'&&chordPlacement(room,place)
   const xs=room.p.map(p=>dot(sub(p,e.p),front)),zs=room.p.map(p=>dot(sub(p,e.p),into))
   const x=Math.min(...xs),z=Math.min(...zs),width=Math.max(...xs)-x,depth=Math.max(...zs)-z
   const hand=r()<.5?-1:1
@@ -148,12 +153,19 @@ function geometry(room,e,place,sizes){
         if(f)return f
       }
     }
+    if(chord&&!zone){
+      const placed=chord(type,goal,dimensions)
+      if(placed)return placed
+    }
     for(const edge of room.walls){
       const len=edge.len-w-.48
       if(len<0)continue
       const n=clamp(Math.ceil(len/1.19),1,18)
       const u=[edge.inward[1],-edge.inward[0]]
-      const start=add(edge.a,edge.inward,d*.5+(zone?.085:.197))
+      // A cot can tuck under the sill where the half-landing pinches a
+      // short cross wing. Retain the full cut and service-approach tests.
+      const compact=type==='cot'&&room.fabricPlan==='cross'&&room.stairs
+      const start=add(edge.a,edge.inward,d*.5+(zone?.085:compact?.121:.197))
       const blocked=coveredSlots(room.fittings,edge,start,w,d,len,n)
       for(let k=0;k<=n;k++){
         // Advance the seeded sequence even for a rejected position.
@@ -245,7 +257,9 @@ export function finishWashSpace(room,place,resident){
 }
 
 export function arrangeHome(room,e,plan,area,place,sizes){
-  const {r,front,into,wall,island,separate}=geometry(room,e,place,sizes)
+  const g=geometry(room,e,place,sizes)
+  if(room.fabricPlan)plan=orientHome(room,g,plan)
+  const {r,front,into,wall,island,separate}=g
   const {name,cook,wash,living}=plan
   const limit=clamp(Math.round(area/8.8),7,37)
   // Stack water services on the same side of the home where possible.

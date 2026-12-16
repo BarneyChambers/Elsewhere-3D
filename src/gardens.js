@@ -210,7 +210,7 @@ export function gardens(tile){
     if(tile.ids.get(d.id)?.split||tile.ids.get(d.id)?.ghost)continue
     const g=plot(tile,d)
     if(!g)continue
-    portico(tile,g,d)
+    if(!d.fittedPortal)portico(tile,g,d)
     frontage(tile,g,d)
     backGarden(tile,g)
     yardSale(tile,g,roomFor)

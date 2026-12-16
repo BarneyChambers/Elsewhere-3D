@@ -1,4 +1,5 @@
 import {worksPlan,worksHorizon} from './roof-works.js'
+import {aatRoofKind,aatRoofColour,aatHorizon,radialRoof} from './aat-roofs.js'
 import {add,sub,dot,unit,normal,centroid,dist,dist2,segDist2,middle,clamp,contains,hash,scale} from './geo.js'
 
 // Use a single section for the walkable model and the atlas skyline.
@@ -17,6 +18,8 @@ const tiles=[0xa95537,0xac6149,0x934634,0x914633,0x894d3d]
 const metal=[0x535e5b,0x685247,0x414e55,0x665f54,0x425d5a,0x704638]
 export function roofColour(f){
   const t=f.tags
+  const local=aatRoofColour(t['roof:material'],f.id)
+  if(local!=null)return local
   if(t['roof:material']==='copper')return 0x51736b
   if(religious(t)&&!t['roof:material'])return 0x454b51
   const paint=t['roof:material']==='roof_tiles'?tiles:metal
@@ -112,11 +115,17 @@ export function roofPlan(f,center=centroid(f.p)){
   const shape=t['roof:shape']||(church?(t.building==='mosque'?'flat':'gabled'):'flat')
   const colour=roofColour(f)
   let plan
-  if(pitched.has(shape)&&!f.holes?.length&&!industrial.has(t.building)){
-    if(ps.length===4&&contains(center,ps)){
+  // Split-level dwellings already have two independently graded roofs in
+  // hillside.js. The opera house has a drum in landmarkRoof.
+  const shell=!f.split&&!f.wing&&t['building:split_level']!=='yes'&&t['theatre:genre']!=='opera'&&aatRoofKind(shape)
+  const standard=pitched.has(shape)&&!industrial.has(t.building)
+  if((shell||standard)&&!f.holes?.length){
+    if(shell==='radial')plan=radialRoof(ps,center,colour,t['roof:height'])
+    else if(ps.length===4&&contains(center,ps)){
       if(dist2(ps[0],ps[3])>dist2(ps[0],ps[1]))ps=[ps[1],ps[2],ps[3],ps[0]]
       if(dist2(ps[0],ps[1])>1&&dist2(ps[0],ps[3])>1)plan=section(ps,shape,colour,t['roof:height'],church)
     }else if(!church&&!civic(t))plan=wings(ps,t,shape,colour)
+    if(plan&&shell)plan.shell={shape,cover:t['roof:material'],variation:hash(f.id+'/roof section')/4294967296}
   }
   plan??={ps,u:unit(sub(ps[1],ps[0])),span:dist(ps[0],ps[1]),depth:dist(ps[0],ps.at(-1)),rise:0,colour}
   plan.main=feature(f,center,ps,plan.u,plan.depth,plan.span,plan.rise)
@@ -130,7 +139,8 @@ export function roofPlan(f,center=centroid(f.p)){
 // stone trim, hands and louvers in the local tile only.
 export function skyline(plan,base,origin,vertex,indices){
   const point=(p,y,c)=>vertex(p[0]-origin[0],base+y,p[1]-origin[1],c,4)
-  if(plan.rise)for(const s of plan.parts||[plan]){
+  if(plan.shell)aatHorizon(plan,point,indices)
+  else if(plan.rise)for(const s of plan.parts||[plan]){
     const [a,b,c,d]=s.ps.map(p=>point(p,0,s.colour))
     const l=point(s.left,s.rise,s.colour)
     if(s.pyramid)indices.push(a,b,l,b,c,l,c,d,l,d,a,l)

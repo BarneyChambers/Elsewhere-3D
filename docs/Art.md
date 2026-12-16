@@ -18,7 +18,7 @@ Keep grain and seams in the material's coordinate space. The screen pass applies
 
 ### Review route
 
-1. Start the **Garden stair** postcard. Enter number 64 on Yorkbridge Road. Walk, run and brake on each foot, turn on the landing and reach the garden. Check the first riser in both directions on all three survivor rigs.
+1. Start the **Garden stair** postcard. Enter number 138 on Kirkden Street. Walk, run and brake on each foot, turn on the landing and reach the garden. Check the first riser in both directions on all three survivor rigs.
 2. Compare **Millham Trader**, **Forest watch**, **Neon rain** and **Blue hour** under fixed settings. Look for clipped surfaces, texture crawl, lost silhouettes and changes to reflective patches on a quick turn.
 3. Check the Ember-Field crowd both in motion and paused. The three families share existing pose slots. Compare the support foot and hips, then walk to jog transitions. Inspect job silhouettes before using fabric colour as a cue.
 

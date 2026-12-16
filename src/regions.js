@@ -114,6 +114,7 @@ export function streetDistrict(w,features,p){
 }
 
 const finishes={
+  adobe:T.limewash,cob:T.plaster,bamboo:T.wood,felt:T.cloth,
   brick:T.brick,stone:T.ashlar,wood:T.siding,concrete:T.slab,plaster:T.plaster,metal:T.rust,glass:T.curtain
 }
 export function wallSkin(material,fallback){

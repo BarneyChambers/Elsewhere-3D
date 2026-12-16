@@ -1,4 +1,6 @@
 import {islandSample,onIslandShelf} from '../Elsewhere/src/isles.js'
+import {fabricFor} from '../Elsewhere/src/fabric.js'
+import {undercroft} from './aat-foundations.js'
 import {polderGround,lowlandFrame} from '../Elsewhere/src/lowlands.js'
 import {hydroGround,damsIn} from '../Elsewhere/src/hydropower.js'
 import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
@@ -160,6 +162,7 @@ export class Relief extends BuiltGround{
       const [a,b,c,d]=pad(f.box,margin)
       if(c<x0||a>x0+SIZE||d<z0||b>z0+SIZE)continue
       const floor=this.floor(f,ids,plans,fields)
+      const foundation=fabricFor(f.tags)?.foundation
       const left=Math.max(0,Math.ceil((a-x0)/stride)),right=Math.min(GRID,Math.floor((c-x0)/stride))
       const top=Math.max(0,Math.ceil((b-z0)/stride)),bottom=Math.min(GRID,Math.floor((d-z0)/stride))
       const ps=f.p
@@ -173,7 +176,8 @@ export class Relief extends BuiltGround{
           distance=Math.sqrt(ds)
         }
         if(distance<=influence){
-          heights[key]=fixed[key]===2?Math.min(floor,heights[key]):floor
+          const padHeight=floor-(distance===0?undercroft(f,q,foundation):0)
+          heights[key]=fixed[key]===2?Math.min(padHeight,heights[key]):padHeight
           fixed[key]=2
         }else if(fixed[key]!==2){
           // A short falloff makes a flat foundation bulge into an angled

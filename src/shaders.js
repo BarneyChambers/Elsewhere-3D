@@ -270,6 +270,7 @@ export const horizonVertex=`
 ${bedPalette}
 ${rotorMotion}
 attribute vec4 tone;
+attribute vec4 slope;
 uniform vec2 waterStage;
 varying vec3 groundColor;
 varying vec3 worldPos;
@@ -278,9 +279,11 @@ varying vec2 chartUV;
 varying vec4 treeUV;
 varying vec4 driftSurvey;
 varying vec3 depositMix;
+varying vec4 hillside;
 uniform float sheetSpan,detailFade,drawLimit,time;
 void main(){
   worldPos=(modelMatrix*vec4(position,1.)).xyz;
+  hillside=slope;
   groundColor=tone.rgb;
   float k=floor(tone.a*255.+.5);
   coverage=vec2(k==1.?1.:0.,max(0.,k-1.));
@@ -327,6 +330,15 @@ void main(){
     coverage=vec2(k,-k);
   }else if(k>=8.){
     int kind=int(k)-8,corner=kind&3;
+    // Nine metres per signed byte step. Test all four corners at the
+    // trunk, before fetching any crown texels for the survey halo.
+    float limit=hillside.w*(127.*9.);
+    float treeRange=length(worldPos.xz-cameraPosition.xz);
+    if(treeRange>=limit){
+      gl_Position=vec4(2.,2.,2.,1.);
+      return;
+    }
+    hillside.w=smoothstep(limit-146.,limit,treeRange);
     float height=round(tone.r*255.)*.125;
     int rgb=int(round(tone.g*255.))*256+int(round(tone.b*255.));
     groundColor=vec3(float(rgb>>11)/31.,float((rgb>>5)&63)/63.,float(rgb&31)/31.);
@@ -350,19 +362,34 @@ void main(){
 }
 `
 export const horizonFragment=globals+`
-uniform float backdrop;
+uniform float backdrop,sheetSpan;
+uniform vec2 surveyPhase;
 uniform sampler2D chart;
 varying vec2 chartUV;
 varying vec4 treeUV;
 varying vec4 driftSurvey;
 varying vec3 depositMix;
+varying vec4 hillside;
 varying vec3 groundColor,worldPos;
 varying vec2 coverage;
+// Retain the same extinction through the last sector. Behind that,
+// clear air and the mist layer have different optical depths. Avoid
+// lifting fog on local objects while bringing back the distant ridges.
+float ridgeVisibility(float range,float d){
+ if(flight>.5){
+   float outer=max(range-258.,0.);
+   return airVisibility(range-outer,d)*exp(-outer*(.00038+.00071*rain+.00072*mistLevel));
+ }
+ float nearPath=min(d,258.);
+ float loss=.00052+max(0.,fog-.00273)*.43;
+ return worldVisibility(range,nearPath)*exp(-(d-nearPath)*loss);
+}
 void main(){
  vec3 v=worldPos-cameraPosition;
  float d=length(v),range=length(v.xz);
  vec3 ray=v/max(.001,d);
  vec3 n=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
+ float footprint=max(length(dFdx(worldPos)),length(dFdy(worldPos)));
  bool canopy=coverage.y>1.5&&coverage.y<2.5;
  bool roof=coverage.y>2.5&&coverage.y<3.5;
  vec3 mirror=vec3(0.);
@@ -388,7 +415,7 @@ void main(){
    vec4 a=texture(book,vec3(uv,layer));
    vec4 b=texture(book,vec3(uv+vec2(0.,.25),layer));
    vec4 crown=mix(a,b,smoothstep(.06,.94,treeUV.w-row));
-   if(crown.a<.31)discard;
+   if(crown.a<.27+.74*hillside.w)discard;
    vec3 leaf=crown.rgb/max(.32,crown.a);
    float light=sat(leaf.r);
    float foliage=smoothstep(.26,.75,leaf.g);
@@ -436,27 +463,39 @@ void main(){
      }
    }
  }else{
+   // Preserve sheer faces and breaklines, but smooth the highlights
+   // over the triangulated shoulders of ordinary hills.
+   float slopeWeight=smoothstep(.53,.92,n.y)*smoothstep(.18,.8,hillside.y);
+   n=normalize(mix(n,hillside.xyz,.96*slopeWeight));
+   brightness=sat(dot(n,sun));
    float high=smoothstep(2640.,3460.,worldPos.y);
    float stone=smoothstep(.14,.5,1.-n.y);
-   float field=fbm(p*.008);
+   // Whole texture periods per 65536 metres keep a field still across
+   // both the renderer's origin shift and a new worker survey.
+   vec2 fieldUV=((chartUV-.5)*sheetSpan+surveyPhase)/256.;
+   float field=.51*noise2(fieldUV*2.)+.32*noise2(mat2(4.,-3.,3.,4.)*fieldUV)+.17*noise2(fieldUV*13.);
+   float stand=smoothstep(.035,.073,base.g-base.r)*(1.-water);
    base=mix(base,vec3(.472,.428,.386),stone);
    base=mix(base,vec3(.78,.81,.826),high*(1.-stone*.77));
    if(detailFade>.0){
      vec4 ink=texture(chart,chartUV);
      // Keep the static chart from drying a newly flooded band.
      float amount=ink.a*(1.-smoothstep(.08,.65,-coverage.y))*(1.-smoothstep(.395,.495,max(abs(chartUV.x-.5),abs(chartUV.y-.5))));
-     float conifers=smoothstep(.015,.058,base.g-base.r);
-     base=mix(base,vec3(.48,.406,.305),conifers*(1.-water)*.94);
-     base=mix(base,ink.rgb*.84,amount);
+     base=mix(base,ink.rgb*.87,amount);
      water=mix(water,step(ink.r+.096,ink.b),amount);
-     float patchwork=noise2(p*.119)*.32+noise2(p*.051)*.29+noise2(p*.31)*.17;
-     base*=.506+patchwork;
+     float grain=(noise2(fieldUV*79.)-.5)*(1.-smoothstep(1.1,6.,footprint));
+     float patchwork=noise2(fieldUV*31.)*.32+noise2(fieldUV*13.)*.29+grain*.18;
+     base*=.594+patchwork;
+     base*=1.+stand*(.33*grain-.085);
      if(powder>.023){
        float clear=(1.-smoothstep(.028,.091,max(abs(ink.r-ink.b),abs(ink.g-ink.b))))*ink.a;
        base=mix(base,vec3(.77,.809,.852),settled(powder,snowDrift(p),clear*.39)*(1.-water));
      }
    }
-   base*=.664+field*.691;
+   float shelter=hillside.w*(1.-water)*slopeWeight;
+   float valley=max(shelter,0.);
+   base*=vec3(1.)-valley*vec3(.23,.16,.09)-min(shelter,0.)*vec3(.095,.081,.057);
+   base*=.683+field*.634;
    float cliff=smoothstep(.094,.411,1.-abs(n.y))*(1.-water);
    if(treeUV.z>.01){
      float gorge=smoothstep(1.,2.,treeUV.z);
@@ -503,8 +542,10 @@ void main(){
    float glitter=pow(sat(dot(rd,sun)),97.);
    col=mix(col,skyBase(rd)*.81,sat(.77-abs(rd.y)))+glitter*directSun*vec3(.52,.37,.18);
  }
- float visibility=worldVisibility(range,d)*(1.-smoothstep(3750.,5000.,range));
- if(built)visibility*=1.-smoothstep(958.,1435.,range);
+ float visibility=ridgeVisibility(range,d)*(1.-smoothstep(3750.,5000.,range));
+ // Let distant roofs reveal the hillside behind them instead of
+ // turning opaque sky-coloured rectangles in front of it.
+ if(built&&range>958.&&hash2(gl_FragCoord.xy)<smoothstep(958.,1435.,range))discard;
  col=mix(air,col,visibility*backdrop);
  gl_FragColor=vec4(aerialClouds(col,worldPos),1.);
 }

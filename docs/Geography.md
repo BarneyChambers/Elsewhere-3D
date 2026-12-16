@@ -116,7 +116,7 @@ Use the embedded atlas on `Halcyon` and open **Places → City levels**. The str
 
 | Destination | What to try |
 | --- | --- |
-| 64 Yorkbridge Road | Open the street door, cross the internal stair and walk through the raised rear door to the garden steps. |
+| 138 Kirkden Street | Open the street door, cross the internal stair and walk through the raised rear door to the garden steps. |
 | Wickhaven | Lift A serves the street, underground arcade and suspended railway. Press **E** beside a lift to choose a landing. |
 | Wickhaven · Arcade | Walk the gold line between lifts B and C. The short spur under the road leads to D. Shop fronts are scenery. |
 | Chapel Way · Upper | Approach from the north-west and drive up the centre ramp in the direction of the arrows. The outer lanes stay on the surface. |

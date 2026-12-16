@@ -226,6 +226,68 @@ function fallBed(ctx,f,o){
   ctx.fillStyle=groundColor(rock,142)
   ctx.fill(bed)
 }
+// Overwrite the independent road strokes with one unmarked turning area.
+// Shoulder lines stop at the mouth and the paving follows the kerb returns.
+function paintJunctions(ctx,junctions,o){
+  if(!junctions?.length)return
+  ctx.save()
+  ctx.lineCap='butt'
+  for(const j of junctions){
+    const m=roadMaterials[j.surface]
+    for(const c of j.corners){
+      const arc=path(c,o)
+      if(c.walkA||c.walkB){
+        // Wrap the pavement round the outside radius. Where the side
+        // street has only a shoulder, narrow the footway into that verge.
+        const outer=c.p.map((p,i)=>{
+          const t=i/(c.p.length-1)
+          const w=.32+1.76*((c.walkA?1-t:0)+(c.walkB?t:0))
+          return add(p,sub(c.centre,p),Math.min(.98,w/c.r))
+        })
+        ctx.fillStyle=groundColor(paving,202)
+        ctx.fill(path({kind:'area',p:c.p.concat(outer.reverse())},o))
+        stroke(ctx,arc,paving,.61,236)
+      }else stroke(ctx,arc,mud,.88,155)
+    }
+    ctx.fillStyle=groundColor(m,199)
+    ctx.fill(path({kind:'area',p:j.p},o))
+    for(const c of j.corners)stroke(ctx,path(c,o),m,.33,136)
+    for(const a of j.arms){
+      const point=basis(sub(j.centre,o),a.u)
+      // At a skew crossing one edge continues farther than the other.
+      // Run each white line exactly to the start of its own bend.
+      if(a.edges)for(let i=0;i<2;i++){
+        const start=a.edges[i],wide=a.w>=6
+        if(a.depth-start<.03)continue
+        const y=(i?1:-1)*(a.w-(wide?.77:.51)),edge=new Path2D()
+        edge.moveTo(...point(start,y));edge.lineTo(...point(a.depth,y))
+        stroke(ctx,edge,m,.18,193,wide?224:151)
+      }
+      // Incoming traffic keeps right. The give-way line belongs only on
+      // the lesser approach. Leave the outbound lane clear for turning cars.
+      if(!a.mark)continue
+      const w=a.w*(a.oneWay?2:1)
+      const y=a.oneWay?0:-a.w*.5,x=a.line
+      const line=new Path2D()
+      line.moveTo(...point(x,y-w*.5+.29));line.lineTo(...point(x,y+w*.5-.29))
+      const stop=a.mark==='stop'
+      stroke(ctx,line,m,stop?.36:.25,198,235,stop?[]:[.57,.34])
+      if(stop||x+2.76>a.depth)continue
+      if(!a.oneWay&&!a.lined){
+        const divider=new Path2D()
+        divider.moveTo(...point(x,0));divider.lineTo(...point(a.depth-.16,0))
+        stroke(ctx,divider,m,.14,195,184)
+      }
+      const triangle=new Path2D()
+      triangle.moveTo(...point(x+.85,y-.6))
+      triangle.lineTo(...point(x+.85,y+.6))
+      triangle.lineTo(...point(x+2.42,y))
+      triangle.closePath()
+      stroke(ctx,triangle,m,.183,196,223)
+    }
+  }
+  ctx.restore()
+}
 function markCrossings(ctx,fs,o){
   for(const f of fs){
     if(f.kind!=='point')continue
@@ -487,13 +549,16 @@ export function paint(tile,res=1024) {
   }
   if(beds)paintBeds(ctx,beds,o)
   loadingLines(ctx,tile,o)
-  for(const group of [roads,bridges])for(let stage=0;stage<=2;stage++)for(const [f,p] of group){
-    // Through lanes continue across a raised river deck. A round end cap
-    // projects a white semicircle and erases the last metres of centreline.
-    const river=f.tags.bridge&&tile.riverDecks?.has(f.id)
-    if(river)ctx.lineCap='butt'
-    curve(ctx,f,p,stage,o)
-    if(river)ctx.lineCap='round'
+  for(const group of [roads,bridges]){
+    for(let stage=0;stage<=2;stage++)for(const [f,p] of group){
+      // Through lanes continue across a raised river deck. A round end cap
+      // projects a white semicircle and erases the last metres of centreline.
+      const river=f.tags.bridge&&tile.riverDecks?.has(f.id)
+      if(river)ctx.lineCap='butt'
+      curve(ctx,f,p,stage,o)
+      if(river)ctx.lineCap='round'
+    }
+    if(group===roads)paintJunctions(ctx,tile.junctions,o)
   }
   markCrossings(ctx,fs,o)
   paintAirfield(ctx,fs,o,groundColor,tile.airports,tile.box)

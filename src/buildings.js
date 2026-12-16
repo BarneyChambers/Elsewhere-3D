@@ -1,4 +1,16 @@
 import {layFloor} from './room-style.js'
+import {fabricFor} from '../Elsewhere/src/fabric.js'
+import {drawAatRoof,aatRoofSkin} from './aat-roofs.js'
+import {fabricFinish,footing,roofOutlet} from './aat-foundations.js'
+import {articulateFacade} from './aat-facades.js'
+import {roundFrame} from './aat-round.js'
+import {drawTerrace} from './aat-terraces.js'
+import {masonryFinish,masonryCourses} from './aat-masonry.js'
+import {districtFinish,districtBays} from './aat-styles.js'
+import {entrancePlan} from '../Elsewhere/src/entrance.js'
+import {entranceDetail} from './aat-entrance.js'
+import {rainDetail} from './aat-rain.js'
+import {enclosedCourt} from './aat-courts.js'
 import {canalFront} from './lowlands.js'
 import {collegeUse,collegeEntrance} from './university.js'
 import {joinery,houseWindow,houseWall,threshold} from './house-trim.js'
@@ -157,10 +169,11 @@ function roof(tile,f,y,center,u,w,r,style,plan,home){
   const {rise}=plan
   const local=style.chinese||style.medina
   const c=local&&rise&&kind!=='copper'?style.roof:plan.colour
-  const tex=plan.skin??(kind==='metal'||kind==='copper'?T.seam:kind==='roof_tiles'?T.clay:T.roof)
-  if(!rise){
+  const tex=aatRoofSkin(kind)??plan.skin??(kind==='metal'||kind==='copper'?T.seam:kind==='roof_tiles'?T.clay:T.roof)
+  if(plan.shell)drawAatRoof(tile,plan,y,style)
+  else if(!rise){
     const works=['industrial','warehouse'].includes(t.building)
-    const skin=kind==='copper'?T.seam:works?T.tarRoof:T.concrete
+    const skin=aatRoofSkin(kind)??(kind==='copper'?T.seam:works?T.tarRoof:T.concrete)
     m.poly(f.p,y,c,skin,f.holes,undefined,works?plan.u:undefined)
     if(works){
       for(let i=0;i<f.p.length;i++){
@@ -173,7 +186,7 @@ function roof(tile,f,y,center,u,w,r,style,plan,home){
     }
     if(plan.utility)worksRoof(tile,plan.utility,y)
     else if(plan.accent)raisedRoof(tile,plan.accent,y)
-    else if(!plan.main&&w>6&&r()<.65&&inShape(center,f)){
+    else if(!style.designed&&!plan.main&&w>6&&r()<.65&&inShape(center,f)){
       m.box(center,y,2.2,.8,1.65,0x757973,T.rust,u)
       m.box(center,y+.71,2.35,.16,1.7,0x494c48,T.metal,u)
     }
@@ -236,6 +249,8 @@ export function building(tile,f){
   if(!f.wing&&!tile.owns(center))return
   const r=random(hash(f.id,tile.seed)),style=profile(t,r),e=entry(tile,f)
   const regional=architecture(tile.world,f,center)
+  const fabric=fabricFor(t)
+  const round=fabric?.plan==='radial'
   const {height,levels,dy}=massing(f)
   const plan=cityRoof(f,center,regional,levels)
   const business=businessAt(tile,f)
@@ -263,6 +278,16 @@ export function building(tile,f){
   const join=home?joinery(f,tile.seed,decor):null
   if(join){style.trim=join.trim;decor.stain=join.stain}
   localStyle(regional,style,join,decor)
+  if(fabric){
+    // A new shell replaces the district's default wall dress. The regional
+    // sign system and street palette still belong to the surrounding town.
+    style.chinese=style.medina=false
+    style.tex=wallSkin(fabric.wall,style.tex)
+    style.designed=true
+    fabricFinish(style,fabric,hash(f.id,tile.seed))
+    masonryFinish(fabric,style)
+    districtFinish(fabric,style)
+  }
   if(relic){
     const brick=f.ghost.product==='brick'
     style.tex=brick?T.brick:T.ashlar
@@ -285,6 +310,7 @@ export function building(tile,f){
   const dw=store?1.83:1.42
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
   if(regional)room.architecture=regional.family
+  if(fabric)room.fabricPlan=fabric.plan
   if(relic){
     room.ghost=relic
     room.hall='abandoned'
@@ -328,6 +354,8 @@ export function building(tile,f){
     const parking=home&&tile.garages?.get(f.id)
     door={id:f.id,p:e.p,u:e.u,out:e.out,a,b,y,w:dw,name,kind,store,tags:business?.tags||t}
     if(home)door.tier=tier
+    if(fabric&&!store&&!parking&&fabric.portal!=='plain')door.fittedPortal=true
+    if(door.fittedPortal)door.entrance=entrancePlan(fabric)?.leaf
     tile.doors.push(door)
     tile.solid(a,b,y,2.37,f.id)
     tile.solid(a,b,y+2.37,height-2.37)
@@ -351,6 +379,8 @@ export function building(tile,f){
     room.walls=roomWalls(f)
   }
   const low=Math.min(y-.47,...ps.map(q=>tile.h(q)-.3))
+  const elevated=fabric?.foundation==='piers'||fabric?.foundation==='posts'
+  if(elevated)m.poly(ps,y-.15,0x554638,T.boards,f.holes)
   for(const ring of [ps,...(f.holes||[])]){
     const flip=(area(ring)>0?-1:1)*(ring===ps?1:-1)
     for(let i=0;i<ring.length;i++){
@@ -359,6 +389,7 @@ export function building(tile,f){
       const u=unit(sub(b,a)),out=normal(u).map(j=>j*flip),p=middle(a,b)
       const q=(x,d=0)=>add(add(a,u,x),out,d)
       const front=ring===ps&&i===e.wall&&accessible
+      const passage=ring!==ps&&i===2&&accessible&&fabric?.plan==='ring'&&home&&len>3
       const mid=front?dist(a,e.p):0
       const bay=front&&room.garage
       const interior=ring===ps&&accessible?room.walls[i]:null
@@ -385,10 +416,10 @@ export function building(tile,f){
       const face=(l,h)=>{
         if(h-l<.01)return
         if(interior){
-          m.wall(q(l),q(h),low,y-low,c,style.tex,(h-l)/2.55,(y-low)/2.55,l/2.55)
+          if(!elevated)m.wall(q(l),q(h),low,y-low,c,style.tex,(h-l)/2.55,(y-low)/2.55,l/2.55)
           m.wall(q(l),q(h),y+ceiling,upperBase-ceiling,c,style.tex,(h-l)/2.55,(upperBase-ceiling)/2.55,l/2.55,(y+ceiling-low)/2.55)
         }else m.wall(q(l),q(h),low,top-low,c,style.tex,(h-l)/2.55,(top-low)/2.55,l/2.55)
-        m.wall(q(l,.024),q(h,.024),low,y-low+.39,0x68645c,T.concrete)
+        if(!fabric)m.wall(q(l,.024),q(h,.024),low,y-low+.39,0x68645c,T.concrete)
         tile.solid(q(l),q(h),low,top-low)
         if(glazing)tile.solids.at(-1).glazing=glazing
         if(h-l>2&&r()<.63){
@@ -398,6 +429,7 @@ export function building(tile,f){
           n.panel(q((l+h)*.5,.039),u,y-.06,w,Math.min(.44,fade*.21),scale(c,.57),T.grime)
         }
       }
+      if(fabric&&!bay)footing(tile,fabric,q,u,len,y,low,front,mid,dw)
       let notice=false,paper=false
       if(front){
         let left=0,right=len
@@ -419,7 +451,7 @@ export function building(tile,f){
         if(store){
           storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||storeColor,shop,regional)
         }else{
-          if(!home&&!church&&!style.noble&&!style.medina)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
+          if(!fabric&&!home&&!church&&!style.noble&&!style.medina)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
           if(!home&&t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)
         }
         if(r()<.55&&mid>dw*.5+.85){
@@ -427,14 +459,23 @@ export function building(tile,f){
           else if(!home)n.panel(q(mid-dw*.5-.61,.093),u,y+.844,.395,.55,0xffffff,T.paper)
           else paper=decor.stock
         }
+      }else if(passage){
+        // The front wing opens into the court. Leave a real gap in both
+        // the wall and the movement surface, with a solid lintel above.
+        const left=len/2-.82,right=len/2+.82
+        face(0,left);face(right,len)
+        m.wall(q(left),q(right),y+2.48,height-2.48,c,style.tex)
+        tile.solid(q(left),q(right),y+2.48,height-2.48)
+        for(const x of [left,right])n.box(q(x),y,.084,2.48,.23,frame,T.wood,u)
+        n.box(q(len/2),y+2.438,1.78,.126,.24,frame,T.wood,u)
       }else face(0,len)
       if(len<1.5){
         if(interior)m.wall(a,b,y,stairs?height:2.92,c,style.tex)
         continue
       }
       const localFace=local&&ring===ps&&len>=2.62
-      if(!localFace)cornice(m,add(p,out,.022),u,top-.226,len+.11,.249,.368,home?scale(frame,.72):0x645a4a,T.concrete)
-      if(home&&!localFace){
+      if(!localFace&&!round)cornice(m,add(p,out,.022),u,top-.226,len+.11,.249,.368,home?scale(frame,.72):0x645a4a,T.concrete)
+      if(home&&!localFace&&!round){
         cornice(n,add(p,out,.133),u,top-.068,len+.272,.083,.205,frame,T.wood)
         n.box(q(.056,.022),y+.024,.127,height-.194,.114,frame,T.wood,u)
         n.box(q(len-.056,.022),y+.024,.127,height-.194,.114,frame,T.wood,u)
@@ -442,14 +483,15 @@ export function building(tile,f){
       if(levels>1)n.wall(q(0,.047),q(len,.047),y+dy-.085,.14,frame,T.concrete)
       const cols=clamp(Math.floor(len/(style.industrial?4.5:2.7)),1,28)
       const streetside=home&&ring===ps&&dot(out,e.out)>.961
-      if(home&&ring===ps&&!local)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
+      if(home&&ring===ps&&!local&&!fabric)houseWall(tile,join,q,u,y,top,len,cols,levels,dy,streetside)
       const dock=design&&ring===ps&&!church&&!style.noble&&districtWall(tile,f,{i,q,u,flip,y,top,len,cols,dy,levels,front,mid,dw,bay,chinese:style.chinese,medina:style.medina},design)
       const facade=regional&&ring===ps&&len>=2.62?{
         q,u,flip,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,home,dock,bay,pitched:!!plan.rise,
         facing:dot(out,e.out),type:room.business,address,number:t['addr:housenumber'],title:business?.tags.name||t.name||localTenant(regional,shop)||shop?.name,
         chain:local&&!(business?.tags.name||t.name)?shop?.name:null
       }:null
-      if(facade)dressWall(tile,f,regional,facade)
+      if(facade&&(!fabric||store))dressWall(tile,f,regional,facade,!!fabric)
+      const cuts=fabric?[]:null
       for(let level=0;level<levels;level++){
         if(level>0&&style.industrial)break
         const retail=front&&store&&level===0
@@ -461,8 +503,11 @@ export function building(tile,f){
           const h=retail?1.83:style.industrial?.94:Math.min(dy-.87,1.7)
           const base=y+level*dy+(retail?.45:.81)
           if(front&&level===0&&Math.abs(x-mid)<w*.5+dw*.5+.24)continue
+          if(passage&&!level&&Math.abs(x-len/2)<w*.5+1)continue
           if(!level&&room.garage&&inBay(room.garage,q(x),u,w+.33,.276))continue
           if(w<.66||base+h>top-.1)continue
+          if(round)continue
+          if(cuts)cuts.push({x,w,h,base,level,k,retail})
           const glassColor=localPane(regional,(r.pick([0xbdbebb,0x989b99,0xe2e1db,0xcbc3ba,0xa4b0af,0x909392])&0xffff00)|decor.r.int(0,255),level)
           const cut=glazing&&(!level||stairs)?{x,w,b:base-y-level*dy,h,slot:tile.glass.n}:null
           if(interior&&level===0){
@@ -490,7 +535,7 @@ export function building(tile,f){
           }else if(level<5){
             for(const s of [-1,1])n.panel(q(x+s*(w/2+.024),.064),u,base-.02,.101,h+.028,scale(frame,.79),T.wood,.08,.58)
           }
-          if(facade)regionalWindow(tile,regional,facade,k,x,w,h,base,level)
+          if(facade&&!fabric)regionalWindow(tile,regional,facade,k,x,w,h,base,level)
           if(level<3){
             // Local sills and lintels come from the same window cut.
             if(!localFace||!facade.open){
@@ -498,7 +543,7 @@ export function building(tile,f){
               if(level===0||style.noble)n.box(q(x,.063),base+h,w+.15,.13,.17,frame,T.slab,u,true)
             }
             if(church)archedLight(n,q,x,base+h+.093,w,dy-h-.956)
-            if(home&&!local){
+            if(home&&!local&&!fabric){
               dressWindow(tile,decor,q,u,flip,x,dx,w,h,base,level,front,store,mid)
               houseWindow(tile,join,q,u,x,dx,w,h,base,level,dy,streetside,t.building==='apartments')
             }
@@ -517,13 +562,21 @@ export function building(tile,f){
               else notice=true
               decor.displayed=(decor.displayed||0)+1
             }
-            if(level>0&&t.building==='apartments'&&r()<.27&&!regional){
+            if(level>0&&t.building==='apartments'&&r()<.27&&!regional&&!fabric){
               n.box(q(x,.48),base-.64,w+.65,.15,1,0x86837b,T.concrete,u,true)
               n.beam(at(q(x-w*.64,.95),base+.32),at(q(x+w*.64,.95),base+.32),.037,0x383c3d)
               for(let j=0;j<8;j++)n.pole(q(x+w*.64*(j/3.5-1),.95),base-.55,.88,.02,0x454541,T.metal,4)
             }
           }
         }
+      }
+      if(fabric&&ring===ps&&(!round||front)){
+        const wall={q,u,out,index:i,y,top,len,cols,levels,dy,mid,dw,store,front,bay,dock,windows:cuts}
+        articulateFacade(tile,f,fabric,style,wall,interior?.holes||[])
+        masonryCourses(tile,f,fabric,style,wall,interior?.holes||[])
+        if(front)entranceDetail(tile,f,fabric,style,wall,interior?.holes||[])
+        rainDetail(tile,f,fabric,wall,plan)
+        if(front)districtBays(tile,fabric,style,wall)
       }
       if(interior){
         if(stairs)for(let level=1;level<levels;level++){
@@ -555,13 +608,13 @@ export function building(tile,f){
           m.wall(q(l),q(h),y+base,top-base,c,style.tex,(h-l)/2.55,(top-base)/2.55,l/2.55,(y+base-low)/2.55)
         },ceiling)
       }
-      if(len>3.4&&r()<.73){
+      if(!round&&len>3.4&&r()<.73&&!fabric){
         n.pole(q(.24,.119),y-.3,height+.23,.066,0x434440,T.metal,7)
         for(let j=0;j<Math.min(levels,7);j++)n.pole(q(.24,.119),y+j*dy+.336,.077,.084,0x313532,T.metal,7)
         n.beam(at(q(.24,.119),y+.13),at(q(.24,.269),y+.036),.075,0x343630,T.metal)
         n.pole(q(.24,.119),top-.43,.29,.07,0x333634,T.metal,7,.153)
       }
-      if(len>3&&r()<.57&&!bay&&tier<=0){
+      if(!round&&len>3&&r()<.57&&!bay&&tier<=0){
         trailingIvy(n,q,u,len,top,height,front?mid:null,r)
       }
       if((style.noble||church)&&ring===ps)civicWall(tile,f,{q,u,flip,y,top,len,cols,mid,front:front&&!store,dw,dy,church})
@@ -573,7 +626,11 @@ export function building(tile,f){
   }
   if(college)collegeEntrance(tile,f,e,y,top)
   if(f.wing)return
+  if(round)roundFrame(tile,f,fabric,y,top,style)
+  if(fabric?.plan==='ring')enclosedCourt(tile,f,fabric,y)
   roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null)
+  if(fabric)roofOutlet(tile,f,fabric,plan,top,e)
+  if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,top)
   if(plan.utility)serviceWall(tile,f,room,e,plan.utility)
 }
 

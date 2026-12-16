@@ -390,14 +390,18 @@ export function regionalWindow(tile,a,w,k,x,width,height,y,level){
   }
 }
 
-export function dressWall(tile,f,a,w){
+export function dressWall(tile,f,a,w,signsOnly=false){
   w.open=openFace(tile,f,w)
   w.plaza=!w.front&&w.open&&w.store&&w.len>4.28&&w.facing<-.71
   if(a.medina)return medinaWall(tile,a,w)
   if(a.chinese)return chineseWall(tile,a,w,f.p)
-  crest(tile,a,w)
-  piers(tile,a,w)
-  levels(tile,a,w)
-  if(w.front)portal(tile,a,w)
+  // New construction supplies its own joinery. Keep the tenant's regional
+  // signs on open frontages and shop walls facing the courtyard market.
+  if(!signsOnly){
+    crest(tile,a,w)
+    piers(tile,a,w)
+    levels(tile,a,w)
+    if(w.front)portal(tile,a,w)
+  }
   if(w.open&&(w.front||w.plaza))streetSigns(tile,a,w)
 }

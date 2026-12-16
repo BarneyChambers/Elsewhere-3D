@@ -36,3 +36,30 @@ test('aerial routes retain surface distinctions and hide underground travel',()=
     assert.equal(lineColour(t),undefined)
 })
 
+test('the forest skyline retains visible crowns through a diagonal survey change and leaves steppe open',()=>{
+  const w={s:245,query:()=>[],terrainAt(x,z){
+    return {elevation:201,biome:x>=512&&z>=128?'taiga':'steppe'}
+  }}
+  const sample=(x,z)=>201+.12*x-.05*z
+  function visible(offset){
+    const m=panorama({w,relief:{height:sample,sample}},[offset,offset],1024)
+    const visible=new Map()
+    let distant=0
+    for(let i=0;i<m.colour.length/4;i++){
+      const kind=m.colour[4*i+3]
+      if(kind<8||kind%4!==0)continue
+      const x=m.position[3*i]+offset,z=m.position[3*i+2]+offset
+      const limit=m.slope[4*i+3]*9,d=Math.hypot(x-222,z-222)
+      assert.ok(x>=448&&z>=64)
+      assert.ok(Math.abs(m.position[3*i+1]-sample(x,z))<.001)
+      for(let j=1;j<4;j++)assert.equal(m.slope[4*(i+j)+3]*9,limit)
+      if(d>limit)continue
+      if(d>875)distant++
+      visible.set(Math.round(x*4)+':'+Math.round(z*4),limit)
+    }
+    assert.ok(distant>10)
+    return visible
+  }
+  assert.deepEqual(visible(0),visible(256))
+})
+
