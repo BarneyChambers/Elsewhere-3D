@@ -5,7 +5,7 @@ import {existsSync} from 'node:fs'
 import {mkdir,readFile,writeFile,rename,stat} from 'node:fs/promises'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {join} from 'node:path'
-import {createGameServer,compressPage} from './serve.mjs'
+import {browserPage,createGameServer,compressedPath,compressPage} from './serve.mjs'
 
 // Keep the helper local to this checkout. Never install a Windows service,
 // change a firewall rule or use an existing account's tunnel credentials.
@@ -39,17 +39,18 @@ async function run(){
   if(!existsSync(page))throw Error('Build the game with pnpm build or use the packaged server folder.')
   const exe=await helper()
   console.log(execFileSync(exe,['--version'],{windowsHide:true,encoding:'utf8'}).trim())
-  const compressed=await stat(page+'.gz').catch(()=>null)
+  const web=await browserPage(page)
+  const compressed=await stat(compressedPath(page,web)).catch(()=>null)
   if(!compressed||compressed.mtimeMs<(await stat(page)).mtimeMs){
     console.log('Preparing the download for your guest…')
-    await compressPage(page)
+    await compressPage(page,web)
   }
   if(process.argv.includes('--check')){
     console.log('Game and tunnel helper ready. No public link opened.')
     return
   }
   const tunnel={},hostKey=randomBytes(32).toString('hex')
-  const {server,stop}=createGameServer({page,hostKey,tunnel,maxRooms:1})
+  const {server,stop}=createGameServer({page,web:()=>web,hostKey,tunnel,maxRooms:1})
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
   const address='http://127.0.0.1:'+server.address().port

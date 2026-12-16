@@ -34,6 +34,22 @@ A 360-degree sweep through a 250-infected ring at High, 57° vertical FOV and 16
 
 Across four warmed 250-pursuer trials on open ground and around walls, the average of median simulation times fell from 0.874 to 0.457 ms. The average of the 95th percentiles fell from 1.513 to 0.835 ms. Full-wave snapshots now copy each actor before omitting unfilled fields for export, adding about 0.4 ms per save in the CPU trial.
 
+### First web download
+
+The server keeps the playable starts for every Postcard in the HTML and sends each WebP on demand. The standalone file and the explicit `/Elsewhere%203D.html` download still contain all the pictures. The server prepares one shared copy of the photos and their index when loading the build. This took about 16.8 MiB of extra retained array storage on the host with 140 pictures.
+
+To compare the two responses, run `node tools/serve.mjs --compress` inside the portable server bundle, then start that server. Alternate five fresh Chrome processes per path between `/Elsewhere%203D.html?capture=off` and `/?capture=off`. Measure the Navigation Timing entry at the menu and use Chrome's heap counters after garbage collection. Open Postcards, check which pictures load, and start a trip. Use a private test profile.
+
+| Chrome 158 over loopback, client 18f6df7 | Inline | On demand |
+|---|---:|---:|
+| HTML bytes | 102,545,023 | 79,409,835 |
+| Gzip transfer bytes | 75,969,090 | 58,428,856 |
+| Median DOMContentLoaded end | 738 ms | 585 ms |
+| Median JavaScript heap at the menu | 87.35 MiB | 65.29 MiB |
+| Extra requests for the first Postcards shelf | 0 | 8 (585,610 bytes) |
+
+All 140 served pictures decoded in Chrome. The WebP bytes and starting states matched the inline file. These local timings include browser work and background load on one desktop. They exclude game startup after choosing a world. Network latency and photo cache hits affect the cost of browsing a shelf.
+
 ### Startup and frame pacing
 
 We compared four runs each of `d975c28` and `660db7a` in alternating order. The table shows the median of the four results for each build. The starting point for game startup is the play command, after the page itself has loaded.

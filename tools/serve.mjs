@@ -1,7 +1,7 @@
 import {createServer} from 'node:http'
-import {randomBytes} from 'node:crypto'
+import {createHash,randomBytes} from 'node:crypto'
 import {createReadStream,createWriteStream,existsSync,watch,readFileSync} from 'node:fs'
-import {stat,rename,unlink} from 'node:fs/promises'
+import {open,stat,rename,unlink} from 'node:fs/promises'
 import {pipeline} from 'node:stream/promises'
 import {createGzip} from 'node:zlib'
 import {fileURLToPath,pathToFileURL} from 'node:url'
@@ -9,12 +9,53 @@ import {attachRooms} from './rooms.mjs'
 
 const builtPage=fileURLToPath(new URL(process.env.PREVIEW?'../dist/preview.html':'../dist/Elsewhere 3D.html',import.meta.url))
 
-// Compress once at packaging time, never on the event loop during play.
-export async function compressPage(page){
-  const temp=page+'.gz.'+process.pid+'.tmp'
+// The offline game is always complete. Index its postcard block once when
+// starting the server. Keep the starting positions in the first response,
+// and serve the original WebPs by digest only when a gallery is opened.
+const trips=Buffer.from('<script type="application/json" data-payload="trips">')
+export async function browserPage(page){
+  const source=await open(page)
   try{
-    await pipeline(createReadStream(page),createGzip({level:6}),createWriteStream(temp))
-    await rename(temp,page+'.gz')
+    const {size,mtimeMs}=await source.stat()
+    const html=await source.readFile(),at=html.indexOf(trips)
+    if(at<0)return null
+    const start=at+trips.length,end=html.indexOf('</script>',start)
+    if(end<0)throw Error('Incomplete postcard payload.')
+    const cards=JSON.parse(html.toString('utf8',start,end)),photos=new Map()
+    const prefix='data:image/webp;base64,'
+    for(const card of Object.values(cards)){
+      if(!card.picture?.startsWith(prefix))continue
+      const image=Buffer.from(card.picture.slice(prefix.length),'base64')
+      const hash=createHash('sha256').update(image).digest('hex')
+      card.picture='/postcards/'+hash+'.webp'
+      photos.set(card.picture,image)
+    }
+    if(!photos.size)return null
+    const index=Buffer.from(JSON.stringify(cards).replaceAll('<','\\u003c'))
+    return {size,mtimeMs,start,end,index,photos,length:size-(end-start)+index.length}
+  }finally{await source.close()}
+}
+
+function current(web,stat){return web.size===stat.size&&web.mtimeMs===stat.mtimeMs}
+async function* browserStream(page,web){
+  // Use one open file across both ranges, even if a rebuild renames the HTML.
+  const source=await open(page)
+  try{
+    if(!current(web,await source.stat()))throw Error('Build changed during download.')
+    yield* source.createReadStream({end:web.start-1,autoClose:false})
+    yield web.index
+    yield* source.createReadStream({start:web.end,autoClose:false})
+  }finally{await source.close()}
+}
+const contents=(page,web)=>web?browserStream(page,web):createReadStream(page)
+export const compressedPath=(page,web)=>page+(web?'.play.gz':'.gz')
+
+// Compress once at packaging time, never on the event loop during play.
+export async function compressPage(page,web){
+  const target=compressedPath(page,web),temp=target+'.'+process.pid+'.tmp'
+  try{
+    await pipeline(contents(page,web),createGzip({level:6}),createWriteStream(temp))
+    await rename(temp,target)
   }finally{
     await unlink(temp).catch(()=>{})
   }
@@ -49,12 +90,12 @@ if(key&&/^[0-9a-f]{32}([0-9a-f]{32})?$/.test(key)){
       return
     }
     sessionStorage.setItem('elsewhere-load',Date.now())
-    notice.textContent='Opening your world… The first download is about 70 MB.'
+    notice.textContent='Opening your world… The first download may take a moment.'
     location.reload()
   }).catch(()=>{notice.textContent='Could not load the game. Check your connection and allow site data, then try again.'})
 }
 </script></html>`
-async function respond(page,req,res,gate,catalog,ready){
+async function respond(page,req,res,gate,catalog,ready,web){
   const path=req.url.split('?',1)[0]
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
@@ -74,8 +115,10 @@ async function respond(page,req,res,gate,catalog,ready){
     return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({worlds}))
   }
   if(path==='/healthz')return res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'}).end('ok\n')
-  if(!['/','/index.html','/Elsewhere%203D.html'].includes(path))return res.writeHead(404).end()
+  const photo=path.startsWith('/postcards/')
+  if(!photo&&!['/','/index.html','/Elsewhere%203D.html'].includes(path))return res.writeHead(404).end()
   if(gate&&!req.headers.cookie?.split(/;\s*/).includes(gate.cookie)){
+    if(photo)return res.writeHead(403,{'Cache-Control':'no-store'}).end()
     return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}).end(landing)
   }
 
@@ -84,22 +127,35 @@ async function respond(page,req,res,gate,catalog,ready){
     return res.end('The current build is not ready. Check the server output and refresh.')
   }
   const full=await stat(page)
-  const gz=acceptsGzip(req.headers['accept-encoding'])&&await stat(page+'.gz').catch(()=>null)
+  if(web&&!current(web,full))return res.writeHead(503,{'Cache-Control':'no-store'}).end()
+  if(photo){
+    const image=web?.photos.get(path)
+    if(!image)return res.writeHead(404).end()
+    const key='"'+path.slice('/postcards/'.length,-5)+'"'
+    res.setHeader('ETag',key)
+    res.setHeader('Cache-Control',gate?'private, no-cache':'private, max-age=31536000, immutable')
+    if(req.headers['if-none-match']===key)return res.writeHead(304).end()
+    res.writeHead(200,{'Content-Type':'image/webp','Content-Length':image.length})
+    return res.end(req.method==='HEAD'?undefined:image)
+  }
+  const compact=path==='/Elsewhere%203D.html'?null:web
+  const archive=compressedPath(page,compact)
+  const gz=acceptsGzip(req.headers['accept-encoding'])&&await stat(archive).catch(()=>null)
   const compressed=gz&&gz.mtimeMs>=full.mtimeMs
-  const file=compressed?gz:full
-  const etag='W/"'+file.size+'-'+file.mtimeMs+'"'
+  const size=compressed?gz.size:compact?.length??full.size
+  const etag='W/"'+(compact?'play-':'')+(compressed?'gz-':'')+size+'-'+(compressed?gz:full).mtimeMs+'"'
   res.setHeader('Vary','Accept-Encoding')
-  res.setHeader('Cache-Control','no-cache')
+  res.setHeader('Cache-Control',gate?'private, no-cache':'no-cache')
   res.setHeader('ETag',etag)
   if(req.headers['if-none-match']===etag)return res.writeHead(304).end()
   if(compressed)res.setHeader('Content-Encoding','gzip')
-  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':file.size})
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':size})
   if(req.method==='HEAD')return res.end()
-  await pipeline(createReadStream(compressed?page+'.gz':page),res)
+  await pipeline(compressed?createReadStream(archive):contents(page,compact),res)
 }
-export function createGameServer({page=builtPage,ready,...options}={}){
+export function createGameServer({page=builtPage,ready,web,...options}={}){
   const server=createServer({headersTimeout:10000,requestTimeout:30000},(req,res)=>{
-    respond(page,req,res,gate,rooms.catalog,ready).catch(()=>{
+    respond(page,req,res,gate,rooms.catalog,ready,web?.()).catch(()=>{
       if(!res.headersSent)res.writeHead(503).end()
       else res.destroy()
     })
@@ -119,7 +175,7 @@ export function createGameServer({page=builtPage,ready,...options}={}){
 async function start(){
   const dev=process.argv.includes('--watch')
   const watchers=[]
-  let pending,ready=true
+  let pending,ready=true,web
   // Source checkouts must rebuild against the pinned atlas before serving.
   // The self-contained server package has only the prebuilt game.
   if(dev||existsSync(new URL('./build.mjs',import.meta.url))){
@@ -134,17 +190,23 @@ async function start(){
         building=building.then(async()=>{
           if(version!==requested)return
           await compile()
+          web=await browserPage(builtPage)
           ready=version===requested
         }).catch(console.error)
       },200)
     }
     if(dev)for(const dir of ['src','Elsewhere/src','Elsewhere/app','Elsewhere/vendor'])
       watchers.push(watch(new URL('../'+dir+'/',import.meta.url),{recursive:true},changed))
-  }else await stat(builtPage)
-  if(process.argv.includes('--compress'))return compressPage(builtPage)
+  }
+  web=await browserPage(builtPage)
+  if(process.argv.includes('--compress')){
+    await compressPage(builtPage)
+    if(web)await compressPage(builtPage,web)
+    return
+  }
   const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||4173)
   const manifest=new URL('./release-id.txt',import.meta.url)
-  const {server,stop}=createGameServer({ready:()=>ready,origin:process.env.PUBLIC_ORIGIN,hostKey:process.env.HOST_KEY,
+  const {server,stop}=createGameServer({ready:()=>ready,web:()=>web,origin:process.env.PUBLIC_ORIGIN,hostKey:process.env.HOST_KEY,
     serverBuild:existsSync(manifest)?readFileSync(manifest,'utf8').trim():undefined,
     dedicated:process.env.DEDICATED==='1',maxRooms:Number(process.env.MAX_ROOMS||(process.env.DEDICATED==='1'?2:100)),
     worldDir:process.env.WORLD_DIR,maxWorlds:Number(process.env.MAX_WORLDS||128)})

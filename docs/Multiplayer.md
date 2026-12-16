@@ -67,6 +67,8 @@ The dedicated room test starts real sockets and atlas workers, takes supplies, b
 
 ## Hosting options
 
+**Browser and offline downloads.** The included server sends the game at `/` and `/index.html` with its Postcard images loaded from the same server when needed. The 3D assets, atlas and starting positions are present from the start. Private servers check the same download cookie for those pictures. For a complete single HTML file, keep the original `dist/Elsewhere 3D.html` or use `/Elsewhere%203D.html`. Saving the smaller browser response by itself omits the Postcard pictures.
+
 **Persistent HTTPS.** Run `pnpm pack:server` to create `dist/server` with the inline game, server scripts, ws runtime and licence. The portable server archive already contains these files. In that directory run the commands below, replacing the example hostname. Use the same private key again on restarts if you need existing host bookmarks to keep working.
 
 ```sh
@@ -81,7 +83,7 @@ docker run -d --name elsewhere3d --restart unless-stopped --read-only \
 
 Proxy the entire origin to port 4173 with HTTPS, WebSocket upgrades on `/ws` and an idle timeout above 60 seconds. The host link is `https://play.example.com/#host=<HOST_KEY>`. Keep the key out of source control and the game bundle. Use `GET /healthz` to check availability. Without a host key, anyone who can reach the server can create a room. Do not expose the development watcher.
 
-**Single-node K3s.** The manifests in `deploy/` assume Traefik's web and websecure entry points, its TCP routing CRD and a default storage class. Create namespace `elsewhere3d` and secret `creator` with a `key` field containing 64 random lowercase hex characters. Substitute the DNS name for `GAME_HOST` in both manifests and an immutable release directory name for `RELEASE_ID` in `game.yaml`. Stage `dist/Elsewhere 3D.html`, its `.gz` sibling, the packaged `tools` directory and `node_modules/ws` under `/opt/elsewhere3d/releases/RELEASE_ID`. Use `node tools/serve.mjs --compress` after updating the HTML. The gzip file must be at least as new as the HTML.
+**Single-node K3s.** The manifests in `deploy/` assume Traefik's web and websecure entry points, its TCP routing CRD and a default storage class. Create namespace `elsewhere3d` and secret `creator` with a `key` field containing 64 random lowercase hex characters. Substitute the DNS name for `GAME_HOST` in both manifests and an immutable release directory name for `RELEASE_ID` in `game.yaml`. Stage `dist/Elsewhere 3D.html`, its `.gz` and `.play.gz` siblings, the packaged `tools` directory and `node_modules/ws` under `/opt/elsewhere3d/releases/RELEASE_ID`. Use `node tools/serve.mjs --compress` after updating the HTML. The command prepares the complete and browser downloads. Both gzip files must be at least as new as the HTML.
 
 Apply the rendered ingress and game manifests. Traefik dispatches only the named host. Caddy terminates TLS with persistent certificate storage. The game runs unprivileged with a read-only release mount, no service account token, no egress and ingress limited to the edge pod. Check `kubectl -n elsewhere3d get pods,pvc`, the HTTPS health response and a two-client room. Use a new release path for each update. Roll back by reapplying the previous manifest while its directory remains available. Allow both players to save before planned restarts. Keep the data volume and host key across releases. Scale the game deployment to zero to pause play without deleting certificates or releases.
 

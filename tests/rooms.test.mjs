@@ -5,7 +5,7 @@ import {mkdtemp,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {WebSocket} from 'ws'
-import {compressPage,createGameServer} from '../tools/serve.mjs'
+import {browserPage,compressPage,createGameServer} from '../tools/serve.mjs'
 
 const build='a'.repeat(64)
 const game={mode:'explore',seed:'Kirkbridge',nonce:73}
@@ -80,6 +80,72 @@ test('serve only the game, support HEAD, gzip, conditional requests and health c
   assert.equal((await get('/.git/config')).status,404)
   assert.equal((await get('/',{method:'POST'})).status,405)
   assert.equal(await (await get('/healthz')).text(),'ok\n')
+})
+
+test('browser pages defer only the postcard photos and keep the standalone game complete',limit,async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'elsewhere-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const page=join(dir,'Elsewhere 3D.html')
+  const raw=Buffer.from('RIFF1234WEBP fixture')
+  const picture='data:image/webp;base64,'+raw.toString('base64')
+  const start={p:[43.6,741],town:'高湾 </script> Säveköping'}
+  const encode=trips=>JSON.stringify(trips).replaceAll('<','\\u003c')
+  const frame=trips=>'<!doctype html>Малинка<script type="application/json" data-payload="trips">'+
+    encode(trips)+'</script><p>'+picture+'</p>'
+  const html=frame({a:{picture,start},b:{picture,start}})
+  await writeFile(page,html)
+  const web=await browserPage(page)
+  await compressPage(page)
+  await compressPage(page,web)
+  const {base}=await fixture(t,{page,web:()=>web})
+  const get=(path,method='GET',enc='gzip',more={})=>fetch(base+path,{method,headers:{'Accept-Encoding':enc,...more}})
+  const compact=await get('/?capture=off')
+  assert.equal(compact.headers.get('content-encoding'),'gzip')
+  const content=await compact.text()
+  const url=content.match(/\/postcards\/[a-f0-9]{64}\.webp/)?.[0]
+  assert.ok(url)
+  assert.equal(content,frame({a:{picture:url,start},b:{picture:url,start}}))
+  const plain=await get('/index.html','GET','identity')
+  assert.equal(plain.headers.get('content-encoding'),null)
+  assert.equal(+plain.headers.get('content-length'),Buffer.byteLength(content))
+  assert.equal(await plain.text(),content)
+  const offline=await get('/Elsewhere%203D.html')
+  assert.notEqual(offline.headers.get('etag'),compact.headers.get('etag'))
+  assert.equal(await offline.text(),html)
+  const photo=await get(url)
+  assert.equal(photo.headers.get('content-type'),'image/webp')
+  assert.match(photo.headers.get('cache-control'),/private/)
+  assert.deepEqual(Buffer.from(await photo.arrayBuffer()),raw)
+  const head=await get(url,'HEAD')
+  assert.equal(+head.headers.get('content-length'),raw.length)
+  assert.equal(await head.text(),'')
+  assert.equal((await get(url,'GET','identity',{'If-None-Match':photo.headers.get('etag')})).status,304)
+  assert.equal((await get('/postcards/not-a-photo.webp')).status,404)
+  assert.equal((await get(url,'POST')).status,405)
+  await writeFile(page,'Next build')
+  assert.equal((await get('/')).status,503)
+  assert.equal((await get(url)).status,503)
+  assert.equal(await browserPage(page),null)
+})
+
+test('private postcard photos require the same download cookie as the game',limit,async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'elsewhere-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const page=join(dir,'Elsewhere 3D.html')
+  await writeFile(page,'<script type="application/json" data-payload="trips">'+
+    '{"one":{"picture":"data:image/webp;base64,d2VicA==","start":{}}}</script>')
+  const web=await browserPage(page),hostKey='b'.repeat(64),origin='https://game.example'
+  const {base}=await fixture(t,{page,web:()=>web,origin,hostKey})
+  const access=await fetch(base+'/access',{method:'POST',headers:{origin,authorization:'Bearer '+hostKey}})
+  const cookie=access.headers.get('set-cookie').split(';')[0]
+  const html=await (await fetch(base,{headers:{cookie}})).text()
+  const url=base+html.match(/\/postcards\/[a-f0-9]{64}\.webp/)[0]
+  const photo=await fetch(url,{headers:{cookie}})
+  assert.equal(await photo.text(),'webp')
+  assert.match(photo.headers.get('cache-control'),/no-cache/)
+  assert.equal((await fetch(url)).status,403)
+  assert.equal((await fetch(url,{method:'HEAD',headers:{'If-None-Match':photo.headers.get('etag')}})).status,403)
+  assert.equal((await fetch(url,{headers:{cookie:'unrelated=1'}})).status,403)
 })
 
 test('private HTTPS downloads require an active invite or owner key and issue a download-only cookie',limit,async t=>{
