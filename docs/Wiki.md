@@ -10,6 +10,48 @@ Use **W A S D** to move, the mouse or arrow keys to look and **E** to interact. 
 
 [Starting locations](../src/postcards.js) · [Modes and menus](../src/panels.js) · [Input](../src/main.js) · [Postcard tests](../tests/postcards.test.mjs)
 
+## Survival settings
+
+Open **New game → Survival → Survival settings**. **Cross country** starts with five days of household power and eight of mains water. **Open roads** keeps both on, makes hunger and thirst slower and gives you more time to learn. **Last light** cuts power on day two and water on day four. **After the grid** starts without either service.
+
+You can also adjust the two services, need rates, learning speed and infected presence separately. Each survivor keeps those choices, including on retry. Existing saves from before these settings keep their household services.
+
+[World rules](../src/world-rules.js) · [Population](../src/horde.js) · [Checks](../tests/field-log.test.mjs)
+
+## Living off the land
+
+Open the atlas and press **S** or Shift-click a spot. Compare the Fieldwork figures with **L** at the same location in 3D. Nearby beds share a survey in each 128 metre square. Actual catches and harvests belong to your survivor.
+
+Craft a vegetable plot with **B**. Place it outdoors from the backpack. To change one harvest, select another seed beside growing greens and check the sowing preview. Daylight and temperature determine whether the bed will grow potatoes, carrots, onions or tomatoes. Press **E** at the bed to use compost or draw one litre from a rain barrel within four metres. A full backpack leaves the crop on the plant.
+
+Wild gathering sites regrow after you empty them. A fishing line uses bait and draws on the local fish supply. Check **L** before returning. A herd can benefit from a drink after feeding. Press **E** a second time with spring water, then return to that pasture during the next two days for extra produce.
+
+[Land survey](../Elsewhere/app/field-survey.js) · [Crops and fish](../src/fieldwork.js) · [Pastures](../src/livestock.js) · [Field checks](../tests/fieldwork.test.mjs)
+
+## Keeping a household
+
+At a refrigerator, press **E** to take food or store up to 24 kg. Power makes food age at a quarter of its usual rate. After an outage, fit a carried battery for 12 hours of cooling. Each domestic sink holds three more bottles once mains water stops. Public sources and rain barrels still work.
+
+Press **B** and search for either a product or an ingredient. A batch button appears when you have room and supplies for more than one. Try oatcakes, dried orchard fruit, river flakes or relish for a long trip. Workbenches let you make a battery, field jacket or expedition pack. Check the entrance shelves in houses for small unfinished jobs that earn practice and ease stress.
+
+[Household services](../src/household.js) · [Crafting checks](../src/craft-plan.js) · [Household jobs](../src/unfinished.js) · [Storage tests](../tests/household.test.mjs)
+
+## Skills and condition
+
+Use **J → Skills** to preview an optional background and trait. Confirming one makes it permanent for that survivor. A background helps you learn two skills. Read a field manual here to choose a subject, or use it in the backpack for a surprise. Practise that skill while your focus lasts. Exercise takes 15 world minutes.
+
+Look in **J → Condition** for stress, strain, injuries and recent meals. Hands affect crafting practice, legs affect stride and chest injuries slow stamina recovery. Use your existing care supplies on a specific injury. Eat a mix of protein, produce and starch within 12 hours for better stamina recovery.
+
+[Personal history](../src/wellbeing.js) · [Journal](../src/wellbeing-panel.js) · [Recovery tests](../tests/wellbeing.test.mjs)
+
+## Local radio and field notes
+
+Carry a radio in Survival and open **J → Field**. A new programme begins every six game hours. Listen once per programme for skill practice. Check the local forecast now and three and six hours ahead. Using the radio directly still gives your relay objective.
+
+On **M**, select a waypoint and choose **Field notes**. Give it a category and a name. With no waypoint selected you mark your current position. Edit or remove marks from the journal and choose **Map** to return to a saved location. Each survivor can keep 48 marks.
+
+[Field journal](../src/field-log.js) · [Map](../src/map.js) · [Field journal tests](../tests/field-log.test.mjs)
+
 ## Moving through buildings
 
 Hold **Z** to walk slowly or **Shift** to sprint. Press **C** to toggle crouching. Approach a low wall, planter or parked vehicle and face the edge. Look for the **Space** prompt before jumping. **Climb on** means you can stand on the surface.

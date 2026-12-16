@@ -78,6 +78,11 @@ test('crafting and equipment enforce capacity and consume exactly the recipe',()
     const g=world()
     g.bag={...r.cost}
     const copy={...g.bag}
+    if(r.bench){
+      assert.equal(g.craft(r.id),false)
+      assert.deepEqual(g.bag,copy)
+      g.space.get(g.p).containers.push({id:'bench',p:[0,1],y:1,fitting:'bench'})
+    }
     if(r.fire){
       assert.equal(g.craft(r.id),false)
       assert.deepEqual(g.bag,copy)

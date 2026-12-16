@@ -1,6 +1,7 @@
 import {cars} from './car-models.js'
 import * as THREE from 'three'
 import {T,Batch,STRIDE} from './mesh.js'
+import {buildPlot} from './garden-props.js'
 import {inWell,stairCamera} from './stairs.js'
 import {opticFov,eyeHeight} from './optics.js'
 import {roomBatch,upperRoom} from './interior.js'
@@ -131,12 +132,7 @@ function objectGeometry(obj){
     m.pole(p,.906,.025,.377,0x68868a,T.water,13)
     for(let y of [.07,.48,.89])m.pole(p,y,.05,.42,0x68645e,T.metal,13)
   }
-  if(obj.type==='plot'){
-    m.box(p,0,1.83,.14,1.2,0x614231,T.gravel,u)
-    for(let side of [-1,1])m.box([0,side*.62],0,1.89,.23,.066,0x82593c,T.wood)
-    for(let j=-1;j<2;j++)for(let side of [-1,1])
-      m.panel([j*.58,side*.28],u,.14,.48,obj.ripe?.62:.23,0x5f8738,T.leaf)
-  }
+  if(obj.type==='plot')buildPlot(m,obj)
   if(obj.type==='patch'){
     const w=obj.span+.145,h=obj.rise,n=Math.ceil(h/.27)
     // Slabs sit within the reveal so their silhouettes and fixings are
@@ -748,9 +744,11 @@ export class View {
       if(dist2(o.p,p)>230**2&&o.type!=='tower')continue
       keep.add(o.id)
       let a=this.objects.get(o.id)
-      if(!a||a.userData.ripe!==o.ripe){
+      const crop=o.pear?'pear':o.crop
+      if(!a||a.userData.ripe!==o.ripe||a.userData.crop!==crop||a.userData.watered!==o.watered){
         if(a){a.removeFromParent();a.geometry.dispose()}
         a=this.gear.object(o.type)||visibleMesh(objectGeometry(o),this.mat);a.userData.ripe=o.ripe
+        a.userData.crop=crop;a.userData.watered=o.watered
         this.objects.set(o.id,a);this.scene.add(a)
       }
       this.pos(o.p,o.y,a.position)

@@ -10,6 +10,14 @@ Single-player, third-person survival in [Elsewhere](https://github.com/BarneyCha
 
 ![The Hiker sprinting past a pizzeria](docs/screens/sprint.jpg)
 
+## Fieldwork
+
+Start **New game → Survival** and expand **Survival settings**. Choose **After the grid** to start with household services already off. In **J → Field**, listen to the current programme and check the forecast. In **J → Skills**, preview an optional background and trait. Use **M → Field notes** to mark water, food, camps and routes.
+
+Use **S** in the standalone atlas or **L** in 3D to check what the surrounding land can support. The atlas supplies the land survey. The survivor save owns each harvest, the remaining fish, stored food and household services. The [player guide](docs/Wiki.md#living-off-the-land) covers local controls and the clocks behind them.
+
+Both main branches have a read-only published pair check on push and daily. It compares the published Elsewhere commit with the game's exact pin after a short grace period. Release changes together with the paired publisher. Neither standalone page contacts GitHub to start.
+
 ## Postcards
 
 ![The Postcards album with six places to try the cars](docs/screens/postcards.jpg)

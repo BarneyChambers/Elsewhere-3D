@@ -1,5 +1,5 @@
-import {items,recipes,canMake} from './items.js'
-import {roomFor} from './packing.js'
+import {items,recipes} from './items.js'
+import {atBench,craftPlan,matchesRecipe,maxBatch} from './craft-plan.js'
 import {esc,icon,button} from './icons.js'
 import {stamp} from './inventory-art.js'
 
@@ -20,25 +20,14 @@ export function benefitLine(i){
 }
 
 export function recipeState(g,r,fire=g.atFire){
-  let missing=0,have=0
-  const delta={}
-  for(const [id,n] of Object.entries(r.cost)){
-    const held=g.bag[id]||0
-    if(held<n)missing++
-    if(held)have++
-    delta[id]=-n
-  }
-  delta[r.id]=(delta[r.id]||0)+r.n
-  const cold=r.fire&&!fire
-  const reason=!canMake(g.bag,r)?'Missing '+missing+(missing===1?' ingredient':' ingredients'):
-    cold?'Find a fire, canteen or caravan':roomFor(g,delta)
-  return {r,reason,cold,missing,have}
+  return craftPlan(g,r,1,fire)
 }
-export function recipeList(g,group,from){
-  const fire=g.atFire
+export function recipeList(g,group,from,search=''){
+  const fire=g.atFire,bench=atBench(g)
   return recipes.filter(r=>group==='All'||group==='Available'||group==='Cooking'&&r.skill==='cook'||
-    group==='Ingredient'&&r.cost[from]||items[r.id].group===group)
-    .map(r=>recipeState(g,r,fire)).filter(s=>group!=='Available'||!s.reason)
+    group==='Workbench'&&r.bench||group==='Ingredient'&&r.cost[from]||items[r.id].group===group)
+    .filter(r=>matchesRecipe(r,search))
+    .map(r=>craftPlan(g,r,1,fire,bench)).filter(s=>group!=='Available'||!s.reason||maxBatch(g,s.r))
     .sort((a,b)=>Number(!!a.reason)-Number(!!b.reason)||a.missing-b.missing||b.have-a.have)
 }
 function requirement(g,id,n){
@@ -52,8 +41,8 @@ function requirement(g,id,n){
 
 export function renderCraft(app,g){
   const from=app.data?.ingredient
-  const groups=[...(from?['Ingredient']:[]),'All','Available','Camp','Equipment','Care','Cooking','Supplies']
-  const group=app.group||'All',list=recipeList(g,group,from)
+  const groups=[...(from?['Ingredient']:[]),'All','Available','Camp','Equipment','Care','Cooking','Supplies','Workbench']
+  const group=app.group||'All',list=recipeList(g,group,from,app.recipeSearch)
   const selected=list.find(s=>s.r.id===app.selected)||list[0],r=selected?.r,it=items[r?.id]
   const tabs=groups.map(name=>'<button class="'+(group===name?'active':'')+'" data-do="group:'+name+'">'+
     (name==='Ingredient'?esc(items[from].name):name)+'</button>').join('')
@@ -72,15 +61,20 @@ export function renderCraft(app,g){
     const made=g.prepared?.[r.id]
     const title=esc(it.name)+(r.n>1?' × '+r.n:'')
     const make=selected.reason?'<span class="blocked">'+esc(selected.reason)+'</span>':button('make:'+it.id,'Make','craft','primary')
+    const count=maxBatch(g,r)
+    const batch=count?button('batch:'+it.id,'Make '+count+' batches · '+(count*r.n)+' total','craft'):''
+    const bench=r.bench?'<p class="note">'+(selected.needsBench?'Find a workbench in a workshop or garage.':'Workbench in reach')+'</p>':''
     const place=it.place&&g.bag[it.id]?button('use:'+it.id,'Place','camp'):''
     const note=(r.skill==='cook'?r.fire?hob?stove:'Fireside':'No fire needed':it.group)+(made?'  /  Made '+made:'')
     info='<aside class="itemInfo craftDetail"><div class="craftHeading">'+stamp(it.id,it.icon)+
       '<div><small>'+esc(note)+'</small><h3>'+title+'</h3></div></div>'+
       '<p class="note">'+esc(it.note)+'</p>'+benefitLine(it)+
       Object.entries(r.cost).map(([id,n])=>requirement(g,id,n)).join('')+fire+
-      '<div class="actions">'+make+place+'</div></aside>'
+      bench+'<div class="actions">'+make+batch+place+'</div></aside>'
   }
-  const empty='<p class="note">Nothing ready yet. Open All to see the ingredients you still need.</p>'
-  return '<div class="tabs">'+tabs+'</div><div class="columns recipes"><section class="list">'+(left||empty)+'</section>'+
+  const empty=app.recipeSearch?'<p class="note">No matches here. Try All or clear the search.</p>':
+    '<p class="note">Nothing ready yet. Open All to see the ingredients you still need.</p>'
+  const search='<input id="recipeSearch" type="text" maxlength="60" aria-label="Search dishes, items and ingredients" placeholder="Search by item or ingredient" value="'+esc(app.recipeSearch)+'">'
+  return '<div class="tabs">'+tabs+'</div><div class="columns recipes"><div>'+search+'<section class="list">'+(left||empty)+'</section></div>'+
     info+'</div><div class="actions">'+button('pack','Backpack','pack')+'</div>'
 }

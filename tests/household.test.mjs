@@ -1,0 +1,162 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {advance,aimAt,flat,world} from './fixture.mjs'
+import {planRoom} from '../src/interior.js'
+import {items} from '../src/items.js'
+import {vicinity} from '../src/vicinity.js'
+import {validateSurvivor} from '../src/survivor-save.js'
+import {utilityCutoff,utilityReport,powerFridge,fridgeStatus,freshnessHours} from '../src/household.js'
+
+// Keep the actual furniture IDs, food tables and sink from a generated house.
+function house(saved){
+  const tile=flat()
+  const room={id:'parcel/0',type:'home',store:false,business:'house',y:0,
+    p:[[-6,-8],[6,-8],[6,8],[-6,8]],box:[-6,-8,6,8],u:[1,0],door:[0,-8]}
+  planRoom({seed:2286,fixtures:tile.fixtures,obstacle(){},
+    loot(id,p,y,kind,name,room,info){tile.containers.push({id,p,y,kind,name,room,...info})}},
+  room,room,{wall:0,w:12,p:room.door,out:[0,-1],u:room.u})
+  tile.rooms.push(room)
+  const f=tile.containers.find(o=>o.fitting==='fridge'),tap=tile.fixtures.find(o=>o.type==='water')
+  const g=world({testKit:false,saved},tile)
+  g.p=[f.p[0]+1.3,f.p[1]]
+  aimAt(g,f.p,f.y)
+  return {g,f,tap}
+}
+
+test('utility cutoffs respect the mode and the exact day boundary',()=>{
+  const g=world()
+  g.rules=undefined
+  assert.equal(utilityCutoff(g,'power'),5*1440)
+  assert.equal(utilityCutoff(g,'water'),8*1440)
+  g.rules={power:1,water:-1}
+  g.clock=1439
+  assert.match(utilityReport(g),/power until Day 2.*water on/)
+  g.advance(1)
+  assert.match(utilityReport(g),/power off.*water on/)
+  assert.match(g.records.at(-1).text,/Fridge power/)
+  g.rules={power:0,water:0}
+  for(g.mode of ['explore','horde'])assert.match(utilityReport(g),/power on.*water on/)
+})
+
+test('searching an actual fridge keeps its food stock and enables storage through both E and Vicinity',()=>{
+  const {g,f}=house()
+  assert(f.storage&&f.capacity===24)
+  assert.equal(g.prompt.item.id,f.id)
+  const preview=vicinity(g).find(o=>o.f.id===f.id).bag
+  assert.deepEqual(preview,g.peekLoot({...f,storage:false}))
+  assert(!g.cache[f.id]&&!g.fridges[f.id])
+  let opened
+  g.onPanel=(id,source)=>{opened=[id,source.id]}
+  g.interact()
+  advance(g,1.8)
+  assert.deepEqual(opened,['loot',f.id])
+  assert.deepEqual(g.cache[f.id],preview)
+  for(const [id,n] of Object.entries(preview))assert.equal(g.transfer(f,id,n),n)
+  g.updateContext()
+  assert(vicinity(g).some(o=>o.f.id===f.id))
+  assert.match(g.prompt.label,/Store/)
+  assert.equal(g.transfer(f,'water',1,true),1)
+  g.cache[f.id]={water:48}
+  const before=structuredClone(g.bag)
+  assert.equal(g.transfer(f,'water',1,true),0)
+  assert.deepEqual(g.bag,before)
+})
+
+test('sleep crosses a blackout exactly and opening or moving a stack never resets its age',()=>{
+  const {g,f}=house()
+  const cutoff=utilityCutoff(g,'power')
+  g.clock=cutoff-60
+  g.reveal(f)
+  assert(g.give('freshfish'))
+  const expiry=g.perishable.freshfish
+  assert(g.transfer(f,'freshfish',1,true))
+  assert.equal(freshnessHours(g,f.id,expiry),Math.ceil((items.freshfish.perish+45)/60))
+  assert.equal(g.sleep(120),120)
+  const h=house(validateSurvivor(structuredClone(g.snapshot()))).g
+  for(let i=0;i<5;i++){
+    h.peekLoot(f)
+    assert(h.transfer(f,'freshfish'))
+    assert.equal(h.perishable.freshfish,expiry+45)
+    assert(h.transfer(f,'freshfish',1,true))
+  }
+  h.clock=expiry+45
+  assert(!h.peekLoot(f).freshfish)
+  assert(h.cache[f.id].spoiled)
+})
+
+test('a battery operates one fridge for twelve hours, accounting for unpowered gaps and absence',()=>{
+  const {g,f}=house()
+  g.clock=utilityCutoff(g,'power')
+  g.reveal(f)
+  assert(!powerFridge(g,f))
+  g.give('cell',2)
+  assert(g.give('freshfish'))
+  const expiry=g.perishable.freshfish
+  assert(g.transfer(f,'freshfish',1,true))
+  g.clock+=30
+  assert(!powerFridge(g,{...f,p:[20,20]}))
+  assert(powerFridge(g,f))
+  assert(!powerFridge(g,f))
+  assert.equal(g.bag.cell,1)
+  assert.match(fridgeStatus(g,f.id),/12 h/)
+  assert.match(fridgeStatus(g,'other'),/No power/)
+  const h=house(validateSurvivor(structuredClone(g.snapshot()))).g
+  h.clock+=720+30
+  assert.match(fridgeStatus(h,f.id),/No power/)
+  assert(powerFridge(h,f))
+  assert(!h.bag.cell)
+  assert.equal(h.storedExpiry[f.id].freshfish,expiry+540)
+  h.clock+=40
+  assert(h.transfer(f,'freshfish'))
+  assert.equal(h.perishable.freshfish,expiry+570)
+})
+
+test('a sink draws its own reserve only after cutoff and only for successful fills',()=>{
+  const {g,tap}=house()
+  g.clock=utilityCutoff(g,'water')-1
+  g.p=[tap.p[0]+1.3,tap.p[1]]
+  aimAt(g,tap.p,tap.y)
+  g.bag={empty:5}
+  assert.equal(g.prompt.item.id,tap.id)
+  g.interact()
+  assert.deepEqual(g.taps,{})
+  g.clock++
+  g.bag={empty:4,water:34}
+  assert(!g.use('empty'))
+  assert.deepEqual(g.taps,{})
+  g.bag={empty:4}
+  g.interact()
+  assert.equal(g.taps[tap.id],2)
+  assert.match(g.prompt.label,/2 in reserve/)
+  const h=house(validateSurvivor(structuredClone(g.snapshot()))).g
+  h.p=g.p
+  aimAt(h,tap.p,tap.y)
+  for(let i=0;i<3;i++)h.interact()
+  assert.deepEqual(h.bag,{water:3,empty:1})
+  assert.match(h.prompt.label,/Sink empty/)
+  const d=flat()
+  d.fixtures.push({id:'fountain',p:[0,-1],y:.9,type:'water',name:'Fountain'})
+  const outdoor=world({saved:h.snapshot()},d)
+  outdoor.p=[0,0]
+  aimAt(outdoor,d.fixtures[0].p,.9)
+  assert.equal(outdoor.prompt.item.id,'fountain')
+  outdoor.interact()
+  assert.deepEqual(outdoor.bag,{water:4})
+})
+
+test('legacy saves start without cooling credit and invalid household records are rejected',()=>{
+  const {g,f}=house()
+  g.reveal(f)
+  const old=structuredClone(g.snapshot())
+  delete old.taps
+  delete old.fridges
+  old.storedExpiry[f.id]={milk:old.clock-1}
+  old.cache[f.id]={milk:1}
+  const h=house(validateSurvivor(old)).g
+  h.reveal(f)
+  assert.deepEqual(h.cache[f.id],{spoiled:1})
+  assert.throws(()=>validateSurvivor({...old,taps:{sink:4}}),/sink reserves/)
+  for(const unit of [null,{checked:'now'},{checked:20,backup:2000}]){
+    assert.throws(()=>validateSurvivor({...old,fridges:{[f.id]:unit}}),/refrigerator/)
+  }
+})

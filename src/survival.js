@@ -1,8 +1,12 @@
 import {campSource,campStock,rememberCaravan} from './caravan.js'
+import {fish,harvestTime,hasRegrown,newGrowth,pickedClean,sow,surveyPlot,tendPlot} from './fieldwork.js'
+import {freshCondition,nourish,dress,recover,learning,study} from './wellbeing.js'
+import {radioMessage} from './field-log.js'
 import {recording,noteTapes} from './recordings.js'
 import {sip} from './food-props.js'
 import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing,clockText} from './finds.js'
 import {addStock} from './local-stock.js'
+import {announceOutages,fillBottle,settleFridge} from './household.js'
 import {isWearable} from './infected-gear.js'
 import {outfits,profession,outfitLoot} from './professions.js'
 import {offerAction} from './action-bar.js'
@@ -12,8 +16,9 @@ import {reserved,inWell} from './stairs.js'
 import {doorTarget,interactionView} from './targeting.js'
 import {placeCargo} from './mantle.js'
 import {celestial,climateAt,weatherNow,exposureRates,consumption,evolveClimate,MINUTES_PER_SECOND} from './climate.js'
-import {clamp,random,hash,roll,dist2,dist,add,sub,dir,normal,at,unit,lerp,facing,heading,pad2} from './geo.js'
-import {items,skills,recipes,level,weight,canMake,change,contents} from './items.js'
+import {clamp,random,hash,roll,dist2,add,sub,dir,normal,at,unit,lerp,facing,heading,pad2} from './geo.js'
+import {items,skills,recipes,level,weight,change,contents} from './items.js'
+import {craftPlan} from './craft-plan.js'
 
 const illnessRecovery=.12,infectionGrowth=.031
 const untilEmpty=(amount,rate)=>amount<=0?0:rate>0?amount/rate:Infinity
@@ -59,6 +64,8 @@ function advanceHealth(g,minutes,food,water,warmth){
 
 export class Survival {
   constructor(){
+    this.wellbeing=freshCondition()
+    this.finishedShelves={}
     this.clock=475;this.time=0;this.health=100;this.stamina=100;this.food=83;this.water=81
     this.energy=90;this.warmth=87;this.mood=78;this.bleed=0;this.pain=0;this.infection=0
     this.illness=0;this.charge=86;this.torch=false;this.rain=0;this.snow=0;this.packSnow=0;this.wet=.84;this.damage=0
@@ -66,6 +73,8 @@ export class Survival {
     this.stats={kills:0,distance:0,searched:0,crafted:0,built:0,driven:0}
     this.finds=[];this.prints=[];this.alarm=-1;this.trades={}
     this.records=[];this.notes=0;this.cache={};this.killed={}
+    this.harvest={regrowth:{},shoals:{}}
+    this.fridges={};this.taps={}
     this.structures=[];this.drops=[];this.serial=0;this.crashed={}
     this.messages=[];this.available=true
   }
@@ -88,7 +97,7 @@ export class Survival {
   skill(key){return level(this.skills[key])}
   train(key,n){
     const a=this.skill(key)
-    this.skills[key]=(this.skills[key]||0)+n
+    this.skills[key]=(this.skills[key]||0)+n*learning(this,key)
     if(this.skill(key)>a)this.message(skills[key]+'  ·  Level '+this.skill(key))
   }
   give(id,n=1,start=this.clock){
@@ -121,7 +130,7 @@ export class Survival {
     return this.space.nearby(this.p,'fixtures',2.48).find(f=>f.type==='boiler'&&this.canUseService(f))||campSource(this)
   }
   get atFire(){return this.activeFires.some(b=>dist2(b.p,this.p)<25)||!!this.hob}
-  use(id){
+  use(id,source){
     if(this.dead||this.health<=0)return false
     if(!this.bag[id]){
       if(id==='empty')this.message('Bring an empty bottle')
@@ -138,9 +147,11 @@ export class Survival {
       this.food=clamp(this.food+(it.food||0),0,100)
       this.water=clamp(this.water+(it.water||0),0,100)
       this.illness=clamp(this.illness+(it.risk||0),0,100)
+      nourish(this,id)
       const drink=sip(id)
       this.sound(drink?'drink':'eat');this.gesture={name:'Consume',length:1.53,item:id,drink}
     }else if(it.group==='Care'){
+      if(it.bleed&&!dress(this,id,source?.area))return false
       this.health=clamp(this.health+(it.heal||0)*(1+this.skill('care')*.035),0,100)
       this.pain=Math.max(0,this.pain-(it.pain||0));this.infection=Math.max(0,this.infection-(it.infection||0))
       this.bleed=Math.max(0,this.bleed-(it.bleed||0));this.illness=Math.max(0,this.illness-(it.illness||0))
@@ -161,8 +172,10 @@ export class Survival {
       if(this.charge>98){this.message('Torch already charged');return false}
       this.charge=100;this.sound('light')
     }else if(id==='book'){
-      const key=Object.keys(skills)[Math.floor(roll(this.seedInt,++this.serial)*Object.keys(skills).length)]
-      this.train(key,22);this.message('Studied '+skills[key]);this.mood=Math.min(100,this.mood+6);this.sound('page')
+      const pool=Object.keys(skills).filter(k=>this.skill(k)<10)
+      if(!pool.length){this.message('All skills mastered');return false}
+      if(!study(this,source?.skill??pool[Math.floor(roll(this.seedInt,++this.serial)*pool.length)]))return false
+      this.mood=Math.min(100,this.mood+6);this.sound('page')
     }else if(id==='token'){
       const notes=['The last voice on 88.4 said to look for the red beacon above the rooftops.',
         'Keep an eye on the gutters when it rains. Barrels fill faster than you think.',
@@ -171,7 +184,7 @@ export class Survival {
         'The keeper took the last train. Someone else still answers the calls.']
       const text=notes[this.notes++%notes.length];this.log(text);this.message(text,6);this.sound('page')
     }else if(id==='radio'){
-      this.message(this.objective().title+' · '+this.objective().hint,6);this.sound('radio');return true
+      this.message(radioMessage(this),8);this.sound('radio');return true
     }else if(id==='lure'){
       const d=facing(this.camYaw),end=add(this.p,d,16)
       const r=this.space.cast(this.p,this.y+1.12,end,this.y+.55,.08)
@@ -180,30 +193,12 @@ export class Survival {
       this.gesture={name:'OverhandThrow',length:.76}
     }else if(id==='fuel'||id==='service'){
       return this.serviceVehicle(id)
+    }else if(id==='seed'){
+      return sow(this)
     }else if(id==='line'){
-      if(!this.nearWater()){this.message('Find a river, lake or coast');return false}
-      if(!this.bag.worms){this.message('Find bait by foraging');return false}
-      if(roomFor(this,{worms:-1,freshfish:1})){this.message('Backpack full');return false}
-      this.give('worms',-1)
-      if(!this.advance(12,'fishing'))return false
-      // An older stack can spoil during the cast, taking the last slot.
-      if(this.give('freshfish'))this.message('Caught a river fish')
-      else{
-        this.addDrop(this.p,'dropped',null,{freshfish:1})
-        this.message('Caught a river fish · Left at your feet')
-      }
-      this.train('forage',3);this.sound('swim')
-      return true
+      return fish(this)
     }else if(id==='empty'){
-      const tap=this.space.nearby(this.p,'fixtures',3.61,this.room).find(f=>f.type==='water'&&(!f.site||this.canUseService(f))&&
-        this.space.cast(this.p,this.y+1.2,f.p,f.y+.26,.025)>1-.71/Math.max(.8,dist(this.p,f.p)))
-      if(!tap&&!this.nearWater()){this.message('Move closer to water');return false}
-      const kind=tap?'water':'dirty'
-      if(roomFor(this,{empty:-1,[kind]:1})){this.message('Backpack full');return false}
-      this.give('empty',-1);this.give(kind)
-      this.gesture={name:'Interact',length:.76}
-      this.message(tap?'Filled a bottle':'Collected untreated water')
-      this.sound('pour');return true
+      return fillBottle(this,source)
     }else if(id==='rag'){return this.craft('cloth')}
     else {this.message(it.note);return false}
     this.energy=clamp(this.energy+(it.energy||0),0,100)
@@ -218,22 +213,17 @@ export class Survival {
     this.checkMission()
     return true
   }
-  craft(id){
+  craft(id,count=1){
+    if(this.dead||this.health<=0)return false
     const r=recipes.find(o=>o.id===id)
-    if(!r||!canMake(this.bag,r)){this.message('Missing materials');return false}
-    if(r.fire&&!this.atFire){this.message('Find a lit fire, canteen or caravan');return false}
-    const plan=Object.fromEntries(Object.entries(r.cost).map(([k,n])=>[k,-n]))
-    plan[r.id]=(plan[r.id]||0)+r.n
-    const problem=roomFor(this,plan)
-    if(problem){this.message(problem);return false}
-    for(const [k,n] of Object.entries(r.cost)){
-      this.give(k,-n)
-    }
-    this.give(r.id,r.n)
+    const {reason,total}=craftPlan(this,r,count)
+    if(reason){this.message(reason);return false}
+    for(const [k,n] of Object.entries(r.cost))this.give(k,-n*count)
+    this.give(r.id,total)
     this.prepared??={}
-    this.prepared[id]=(this.prepared[id]||0)+r.n
-    this.stats.crafted++;this.train(r.skill,4);this.sound('craft')
-    this.message('Made '+items[id].name+(r.n>1?' × '+r.n:''));this.checkMission();return true
+    this.prepared[id]=(this.prepared[id]||0)+total
+    this.stats.crafted+=count;this.train(r.skill,4*count);this.sound('craft')
+    this.message('Made '+items[id].name+(total>1?' × '+total:''));this.checkMission();return true
   }
   nearWater(){
     if(this.swimming)return true
@@ -267,6 +257,7 @@ export class Survival {
     times[id]=Math.min(times[id]??Infinity,expiry)
   }
   checkStorage(key){
+    settleFridge(this,key)
     const times=this.storedExpiry[key],bag=this.cache[key]
     if(!times||!bag)return
     for(const [id,expiry] of Object.entries(times)){
@@ -291,6 +282,7 @@ export class Survival {
   // A glance into Vicinity previews deterministic loot. Award search credit
   // and retain the cache only on interaction, never when opening a menu.
   peekLoot(f){
+    if(hasRegrown(this,f))return newGrowth(f)
     if(Object.hasOwn(this.cache,f.id)){
       this.checkStorage(f.id)
       return this.cache[f.id]
@@ -319,9 +311,13 @@ export class Survival {
     if(f.caravan)rememberCaravan(this,f)
     const car=f.vehicle&&this.vehicles[f.vehicle]
     if(car)car.modified=true
-    const fresh=!Object.hasOwn(this.cache,f.id)
-    if(fresh)this.stockContainer(f)
+    const fresh=!Object.hasOwn(this.cache,f.id)||hasRegrown(this,f)
+    if(fresh){
+      this.stockContainer(f)
+      delete this.harvest.regrowth[f.id]
+    }
     else this.checkStorage(f.id)
+    if(f.fitting==='fridge')this.fridges[f.id]??={checked:this.clock}
     if(fresh||car?.sealed){
       if(car)delete car.sealed
       markSearched(this,f)
@@ -389,6 +385,7 @@ export class Survival {
     this.checkStorage(f.id)
     this.sound(deposit?'stow':'take',null,1,undefined,{item:id})
     this.message((deposit?'Stowed ':'+ ')+n+' '+items[id].name)
+    if(!deposit)pickedClean(this,f)
     if(!deposit)transcribe(this,f,id)
     if(items[id].slot==='gun'&&!deposit&&!this.equip.gun&&!this.equip.blade)this.use(id)
     this.checkMission();return n
@@ -402,7 +399,7 @@ export class Survival {
       this.message('Keep the stairs clear')
       return false
     }
-    let obj={id:'camp/'+ ++this.serial,type:id,p,u,y:this.space.ground(p,this.y),name:items[id].name,created:this.clock,hp:145}
+    let obj={id:'camp/'+ ++this.serial,type:id,p,u,y:this.space.ground(p,this.y),name:items[id].name,created:this.clock,hp:145+5*this.skill('craft')}
     if(id==='board'){
       const view=interactionView(this)
       const door=this.space.nearby(this.p,'doors',3.6).find(d=>!this.space.open.has(d.id)&&doorTarget(this,view,d))
@@ -420,6 +417,7 @@ export class Survival {
       if(['fire','plot','collector'].includes(id)&&this.space.room(p)){this.message('Place this outdoors');return false}
       Object.assign(obj,{w,d,h})
       if(id==='fire')obj.until=this.clock+420
+      if(id==='plot')surveyPlot(this,obj)
       if(id==='collector')obj.litres=0
       if(id==='stash'){obj.storage=true;this.cache[obj.id]={}}
     }
@@ -443,16 +441,7 @@ export class Survival {
         break
       case 'stash':this.openLoot(s);break
       case 'bedroll':this.sleep(240);break
-      case 'plot':
-        if(this.clock-s.created>=1080){
-          if(!this.give(s.pear?'pear':'greens',3)){this.message('Make room for the harvest');break}
-          if(!s.pear)this.give('seed',2)
-          s.created=this.clock;s.ripe=false;this.train('forage',4)
-          this.message(s.pear?'Harvested winter pears':'Harvested garden greens');this.sound('take')
-        }else if(this.bag.compost){
-          this.give('compost',-1);s.created-=360;this.message('Added compost');this.sound('drop')
-        }else this.message('Harvest in '+Math.ceil((1080-this.clock+s.created)/60)+' hours')
-        break
+      case 'plot':tendPlot(this,s);break
       case 'fire':
         if(s.until>this.clock)this.onPanel('craft',{group:'Cooking'})
         else if(this.bag.wood){this.give('wood',-1);s.until=this.clock+420;this.message('Fire rekindled');this.sound('kindle')}
@@ -513,10 +502,13 @@ export class Survival {
     this.clock+=minutes
     const running=activity==='awake'&&(this.speed>3||this.crouch&&this.sprint&&this.speed>.36)
     const {warmth,thirst}=exposureRates(this,running)
-    const food=activity==='sleep'?0:consumption.food+(running?.0033:0)
-    const water=activity==='sleep'?0:consumption.water+thirst+(running?.0065:0)
+    const rate=activity==='sleep'?0:this.rules?.needs??1
+    const food=rate*(consumption.food+(running?.0033:0))
+    const water=rate*(consumption.water+thirst+(running?.0065:0))
     minutes=advanceHealth(this,minutes,food,water,warmth)
     this.clock=start+minutes
+    recover(this,minutes,activity)
+    announceOutages(this,start)
     if(this.bag.departure&&this.stats.chimed!==this.day&&Math.floor(start)!==Math.floor(this.clock)){
       const {sunset}=celestial(this.seedInt,this.clock,this.p[1])
       if(Math.floor(start)%1440<Math.floor(sunset)-30&&Math.floor(this.clock)%1440>=Math.floor(sunset)-30){
@@ -541,7 +533,7 @@ export class Survival {
     }
     for(const b of this.structures){
       if(b.type==='collector')b.litres=Math.min(7,b.litres+minutes*this.rain*.031)
-      if(b.type==='plot')b.ripe=this.clock-b.created>=1080
+      if(b.type==='plot')b.ripe=this.clock>=harvestTime(b)
     }
     if(this.torch){
       this.charge=Math.max(0,this.charge-minutes*.31)

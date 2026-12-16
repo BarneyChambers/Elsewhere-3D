@@ -3,6 +3,7 @@ import {recording,deckCommand} from './recordings.js'
 import {hash,random,dist,dist2,lerp,pad2} from './geo.js'
 import {factory,fitSetup,setupName,validSetup} from './tuning.js'
 import {celestial} from './climate.js'
+import {nearbyBed,harvestTime} from './fieldwork.js'
 import {noteAnimal} from './observations.js'
 import {lookThrough} from './optics.js'
 import {roomFor} from './packing.js'
@@ -170,10 +171,9 @@ function serviceLog(g){
   return true
 }
 function pearPlot(g){
-  const plot=g.structures.find(b=>b.type==='plot'&&!b.pear&&dist2(b.p,g.p)<2.75**2&&
-    Math.abs(g.y-b.y)<1.5&&g.space.cast(g.p,g.y+1.2,b.p,b.y+.35,.025)>.98)
-  if(!plot||g.driving||g.flight){g.message('Stand beside a vegetable plot');return false}
-  if(plot.ripe){g.message('Harvest your greens first');return false}
+  const plot=nearbyBed(g)
+  if(!plot){g.message('Stand beside a bed of growing greens');return false}
+  if(g.clock>=harvestTime(plot)){g.message('Harvest your greens first');return false}
   if(!g.give('winterpear',-1))return false
   plot.pear=true;plot.name='Winter pear plot';plot.created=g.clock
   g.sound('drop');g.message('Winter pears planted · first harvest in 18 hours')

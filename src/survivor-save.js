@@ -1,4 +1,7 @@
+import {validNotes} from './field-log.js'
+import {validRules} from './world-rules.js'
 import {gameFormat} from './game.js'
+import {validCondition} from './wellbeing.js'
 import {items} from './items.js'
 import {usedSlots} from './packing.js'
 import {guns} from './field-kit.js'
@@ -10,6 +13,8 @@ import {outfits} from './survivor.js'
 import {outfits as professions} from './professions.js'
 import {validBar} from './action-bar.js'
 import {skies} from './climate.js'
+import {seasonalCrop} from './fieldwork.js'
+import {batteryMinutes,reserveBottles} from './household.js'
 
 const record=v=>v!==null&&typeof v==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(v))
 const text=v=>typeof v==='string'&&!!v.trim()
@@ -67,6 +72,12 @@ function checkInventory(s){
   // bounding the work even when a tiny file claims billions of items.
   check(usedSlots(s.bag,s.equip,s.testKit)<=4096,'backpack size')
   for(const [,bag] of entries(s.cache,'stored inventory'))inventory(bag,'stored inventory')
+  if(s.taps!==undefined)for(const [,n] of entries(s.taps,'sink reserves'))
+    check(integer(n,0,reserveBottles),'sink reserves')
+  if(s.fridges!==undefined)for(const [key,unit] of entries(s.fridges,'refrigerators')){
+    check(Object.hasOwn(s.cache,key)&&record(unit)&&within(unit.checked,0,Number.MAX_SAFE_INTEGER)&&
+      (unit.backup===undefined||within(unit.backup,0,unit.checked+batteryMinutes)),'refrigerator settings')
+  }
   if(s.order!==undefined)check(list(s.order,'pack layout').every(k=>k===null||text(k)),'pack layout')
   // Older postcards carry unused allocations. restoreLoads reconciles
   // those with the quantities in the bag without issuing extra items.
@@ -115,6 +126,10 @@ function checkTransport(s){
 }
 
 function checkActors(s){
+  if(s.livestock?.pastures!==undefined){
+    for(const [key,day] of entries(s.livestock.pastures,'pastures'))
+      check(/^-?\d{1,11}:-?\d{1,11}$/.test(key)&&integer(day,1),'pasture care')
+  }
   const ids=new Set(),enemies=list(s.enemies,'infected')
   check(enemies.length<=MAX_INFECTED,'infected count')
   let living=0
@@ -165,10 +180,24 @@ function checkWorld(s){
       check(['fuse','cell'].includes(key)&&value===true,'relay spares')
   }
   if(s.weatherFlow!==undefined)check(point(s.weatherFlow),'weather position')
+  if(s.harvest!==undefined){
+    check(record(s.harvest),'harvest')
+    // Exploration can move the clock back after a catch or a harvest.
+    for(const [cell,until] of entries(s.harvest.shoals,'fishing stock'))
+      check(/^-?\d+:-?\d+$/.test(cell)&&within(until,0,Number.MAX_SAFE_INTEGER),'fishing stock')
+    for(const [key,until] of entries(s.harvest.regrowth,'wild regrowth'))
+      check(Object.hasOwn(s.cache,key)&&!Object.keys(s.cache[key]).length&&within(until,0,Number.MAX_SAFE_INTEGER),'wild regrowth')
+  }
   if(s.weatherMotion!==undefined)check(point(s.weatherMotion?.drift)&&Number.isFinite(s.weatherMotion.altitude),'weather movement')
   if(s.climateControl!=null)check(['',...skies].includes(s.climateControl.sky)&&within(s.climateControl.rate,0,60),'weather settings')
   for(const b of list(s.structures,'camp structures')){
     check(id(b?.id)&&point(b.p)&&direction(b.u)&&Number.isFinite(b.y),'camp position')
+    if(b.type==='plot'){
+      if(b.crop!==undefined)check(!b.pear&&typeof b.crop==='string'&&seasonalCrop(b.crop),'seasonal crop')
+      if(b.greens!==undefined||b.growHours!==undefined)
+        check(integer(b.greens,2,4)&&integer(b.growHours,14,22),'garden survey')
+      if(b.watered!==undefined)check(typeof b.watered==='boolean','garden irrigation')
+    }
     if(b.type==='patch')check(id(b.pane)&&within(b.span,.01,128)&&within(b.rise,.01,128),'window patch')
     else if(b.type==='board')check(id(b.door),'door boards')
     else check(id(b.type)&&items[b.type]?.place&&['w','d','h'].every(k=>within(b[k],.01,128)),'camp dimensions')
@@ -195,6 +224,7 @@ export function validateSurvivor(state,seed=state?.seed){
   checkTree(state)
   check(text(seed)&&seed===state.seed&&seed===seed.trim()&&seed.length<=80&&!/[\r\n]/.test(seed),'world seed')
   check(['survival','explore','horde'].includes(state.mode),'game mode')
+  if(state.rules!==undefined)check(state.mode==='survival'&&validRules(state.rules),'survival settings')
   check(integer(state.nonce)&&text(state.town),'survivor identity')
   if(state.slot!==undefined)check(typeof state.slot==='string'&&/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(state.slot),'save slot')
   if(state.savedAt!==undefined)check(integer(state.savedAt,1),'save date')
@@ -202,6 +232,11 @@ export function validateSurvivor(state,seed=state?.seed){
   check(point(state.p)&&(state.centre===undefined||point(state.centre))&&finite(state,'yaw','camYaw','pitch'),'survivor position')
   check(finite(state,'time','clock')&&state.time>=0&&state.clock>=0,'world time')
   check(within(state.health)&&state.health>0,'health')
+  if(state.wellbeing!==undefined)check(validCondition(state.wellbeing),'personal condition')
+  if(state.finishedShelves!==undefined)for(const [key,day] of entries(state.finishedShelves,'household jobs')){
+    check(key.endsWith('/shelf')&&Object.hasOwn(state.cache||{},key)&&
+      integer(day,1,1+Math.floor(state.clock/1440)),'household jobs')
+  }
   if(state.bleed!==undefined)check(within(state.bleed,0,4),'bleeding')
   for(const k of ['wet','rain','snow','packSnow'])if(state[k]!==undefined)check(within(state[k],0,1),k)
   for(const k of ['notes','serial','wave','kitRevision'])if(state[k]!==undefined)check(integer(state[k]),k)
@@ -213,6 +248,8 @@ export function validateSurvivor(state,seed=state?.seed){
     'sightings','livestock','shopVisits','trades','garages','caravans','wreckage','deck','salvaged'])
     if(state[k]!==undefined)check(record(state[k]),k)
   const stats=state.stats
+  if(state.fieldNotes!==undefined)check(validNotes(state.fieldNotes,point),'field notes')
+  if(stats?.broadcast!==undefined)check(integer(stats.broadcast,0,Math.floor(state.clock/360)),'local radio')
   check(record(stats)&&['kills','searched','built','crafted'].every(k=>integer(stats[k]))&&
     finite(stats,'distance','driven')&&stats.distance>=0&&stats.driven>=0,'statistics')
   checkInventory(state)

@@ -95,6 +95,9 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Diagnose frame time | [benchmark-camera](src/benchmark-camera.js) → [frame-times](src/frame-times.js) → [performance trace](src/performance-trace.js) → [sector-stream](src/sector-stream.js) → [sector-culling](src/sector-culling.js) → [renderer](src/renderer.js) | [frame-times](tests/frame-times.test.mjs) · [trace](tests/performance-trace.test.mjs) · [sector-stream](tests/sector-stream.test.mjs) · [terrain wait](tests/terrain-wait.test.mjs) |
 | Time driving, flight and horde simulation | [update-timings](tools/update-timings.mjs) → [fixture](tests/fixture.mjs) → [game](src/game.js) → [chassis](src/chassis.js) → [aircraft](src/aircraft.js) → [horde](src/horde.js) | [chassis](tests/chassis.test.mjs) · [aircraft](tests/aircraft.test.mjs) · [horde](tests/horde.test.mjs) |
 | Rebuild the developer map | [Atlas · codemap](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/codemap.mjs) → [graph](tools/codemap/graph.mjs) → [codemap](tools/codemap.mjs) → [map](tools/codemap/map.js) | [Atlas · codemap](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/codemap.test.js) · [codemap](tests/codemap.test.mjs) |
+| Living off the land | [Atlas · field survey](https://github.com/BarneyChambers/Elsewhere/blob/main/app/field-survey.js) → [sectors](src/tiles.js) → [fieldwork](src/fieldwork.js) → [garden props](src/garden-props.js) | [Atlas · field survey](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/field-survey.test.js) · [fieldwork](tests/fieldwork.test.mjs) |
+| Survival settings and household supplies | [settings](src/world-rules.js) → [household](src/household.js) → [survival](src/survival.js) → [field log](src/field-log.js) | [household](tests/household.test.mjs) · [field log](tests/field-log.test.mjs) |
+| Survivor skills and recovery | [wellbeing](src/wellbeing.js) → [journal](src/wellbeing-panel.js) → [survivor saves](src/survivor-save.js) | [wellbeing](tests/wellbeing.test.mjs) |
 | Verify both releases | [Atlas · pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/pair.mjs) → [check-atlas](tools/check-atlas.mjs) → [pin](tools/pin.mjs) → [build](tools/build.mjs) → [Atlas · publish-pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/publish-pair.mjs) | [Atlas · pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/pair.test.js) · [world](tests/world.test.mjs) |
 
 ## Build and verify
@@ -115,6 +118,7 @@ Unpack the inline payloads, claim a save slot or start a separate copy. Validate
 
 - **Source** [shell.html](src/shell.html) · [main](src/main.js) · [files](src/files.js) · [game](src/game.js) · [game-pointer](src/game-pointer.js) · [saves](src/saves.js) · [location](src/location.js) · [spawn](src/spawn.js)
 - **Source** [run-session](src/run-session.js) · [survivor-save](src/survivor-save.js)
+- **Source** [world rules](src/world-rules.js)
 - **Tests** [gameplay](tests/gameplay.test.mjs) · [game-pointer](tests/game-pointer.test.mjs) · [relocation](tests/relocation.test.mjs) · [sleep](tests/sleep.test.mjs) · [world](tests/world.test.mjs) · [run-session](tests/run-session.test.mjs) · [survivor-save](tests/survivor-save.test.mjs)
 
 ### Atlas and navigation
@@ -122,6 +126,8 @@ Unpack the inline payloads, claim a save slot or start a separate copy. Validate
 Open the pinned viewer inside the game. Inspect a named feature, set a waypoint and compare the local map with the original seed and route.
 
 - **Source** [atlas-bridge](src/atlas-bridge.js) · [inspection](src/inspection.js) · [map](src/map.js) · [navigation](src/navigation.js)
+- **Source** [field log](src/field-log.js)
+- **Tests** [field log and world settings](tests/field-log.test.mjs)
 - **Tests** [field-map](tests/field-map.test.mjs) · [discovery](tests/discovery.test.mjs)
 
 ### Streaming and physics
@@ -276,6 +282,8 @@ Place plants and habitat-specific animals. Draw herds, update behaviour and pres
 Update needs, injuries, vitals, wounds and medical effects. Preserve the state of the survivor across time advances.
 
 - **Source** [survival](src/survival.js) · [injury](src/injury.js) · [injured-motion](src/injured-motion.js) · [wound-view](src/wound-view.js) · [vitals](src/vitals.js) · [vitals.css](src/vitals.css) · [provisions](src/provisions.js)
+- **Source** [wellbeing](src/wellbeing.js) · [journal controls](src/wellbeing-panel.js) · [household](src/household.js) · [fieldwork](src/fieldwork.js) · [unfinished work](src/unfinished.js)
+- **Tests** [wellbeing](tests/wellbeing.test.mjs) · [household](tests/household.test.mjs) · [fieldwork](tests/fieldwork.test.mjs) · [unfinished work](tests/unfinished.test.mjs)
 - **Tests** [injury](tests/injury.test.mjs) · [vitals](tests/vitals.test.mjs) · [time-skips](tests/time-skips.test.mjs)
 
 ### Crowds and encounters
@@ -302,6 +310,8 @@ Define goods and quantities, compute carried mass and stack limits, manage nearb
 
 - **Source** [inventory](src/inventory.js) · [inventory-art](src/inventory-art.js) · [inventory.css](src/inventory.css) · [items](src/items.js) · [goods](src/goods.js) · [packing](src/packing.js) · [pack-stage](src/pack-stage.js) · [vicinity](src/vicinity.js)
 - **Source** [recipe-panel](src/recipe-panel.js) · [workshop](src/workshop.js) · [finds](src/finds.js) · [action-bar](src/action-bar.js)
+- **Source** [batch plans and workbenches](src/craft-plan.js)
+- **Tests** [batch plans](tests/craft-plan.test.mjs)
 - **Tests** [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs) · [action-bar](tests/action-bar.test.mjs)
 
 ### Shops and deliveries
@@ -391,7 +401,7 @@ Check the exact Elsewhere commit. Pack the game, workers and atlas into one page
 - **Tools** [build](tools/build.mjs) · [pin](tools/pin.mjs) · [check-atlas](tools/check-atlas.mjs) · [serve](tools/serve.mjs) · [codemap](tools/codemap.mjs) · [graph](tools/codemap/graph.mjs) · [index.html](tools/codemap/index.html) · [map.css](tools/codemap/map.css)
 - **Tools** [map](tools/codemap/map.js)
 - **Docs** [AGENTS.md](AGENTS.md) · [README.md](README.md) · [CODEMAP.md](CODEMAP.md)
-- **Project** [Elsewhere](Elsewhere) · [.gitmodules](.gitmodules) · [.gitattributes](.gitattributes) · [.gitignore](.gitignore) · [eslint.config](eslint.config.js) · [package.json](package.json) · [pnpm-lock.yaml](pnpm-lock.yaml) · [pnpm-workspace.yaml](pnpm-workspace.yaml)
+- **Project** [Elsewhere](Elsewhere) · [.gitmodules](.gitmodules) · [.gitattributes](.gitattributes) · [.gitignore](.gitignore) · [eslint.config](eslint.config.js) · [package.json](package.json) · [Published pair](.github/workflows/paired.yml) · [pnpm-lock.yaml](pnpm-lock.yaml) · [pnpm-workspace.yaml](pnpm-workspace.yaml)
 
 ### Review and roadmap
 
