@@ -448,7 +448,7 @@ void main(){
        }
        if(axle.z>2.){
          // The short throw lever pivots around Z, the wheel around its column.
-         if(fittings.y>.5){
+         if(fittings.y>.5&&fract(fittings.y)==0.){
            bool stick=axle.z>6.;
            vec3 pivot=axle-vec3(0.,0.,stick?8.:4.);
            vec3 axis=stick?vec3(0.,0.,1.):vec3(cos(.267),-sin(.267),0.);
@@ -561,7 +561,7 @@ void main(){
  vc=vec3(float((v>>16u)&255u),float((v>>8u)&255u),float(v&255u))*(1./255.);
  // Keep authored surface IDs for rigid Batch instances such as the
  // painted boards and valve caps. Rigged or atlas meshes supply one map.
- #if defined(USE_INSTANCING) && (defined(VEHICLE) || defined(INFECTED) || defined(WILDLIFE) || defined(GEAR))
+ #if defined(USE_INSTANCING) && (defined(VEHICLE) || defined(INFECTED) || defined(WILDLIFE) || defined(CITIZEN) || defined(GEAR))
    matID=37;
    #ifdef DISTANT
      vc=dyed;
@@ -687,7 +687,7 @@ uniform sampler2D signs;
  }
  #endif
 #endif
-#ifdef WILDLIFE
+#if defined(WILDLIFE) || defined(CITIZEN)
  uniform sampler2D coat;
 #endif
 #ifdef INFECTED
@@ -1097,7 +1097,7 @@ void main(){
  // Leave the entire static world surface library out of those programs.
  #if defined(GEAR)
  const int m=46;
- #elif defined(VEHICLE) || defined(INFECTED) || defined(WILDLIFE)
+ #elif defined(VEHICLE) || defined(INFECTED) || defined(WILDLIFE) || defined(CITIZEN)
  const int m=37;
  #elif defined(SURVIVOR)
  const int m=36;
@@ -1732,7 +1732,7 @@ void main(){
        albedo=mix(vec3(.144,.229,.258),vec3(.455,.401,.302),grime);
        shine=.39;spec=.73;
        opacity=.135+grazing*.49+grime*.44+edge*.095;
-       if(vehicleInfo.y>.5&&d<1.632)onGlass(albedo,emissive,opacity,shine,grime);
+       if(vehicleInfo.y>.5&&fract(vehicleInfo.y)==0.&&d<1.632)onGlass(albedo,emissive,opacity,shine,grime);
      #else
        albedo=mix(albedo,vec3(.087,.088,.091),smoothstep(-.029,-.018,opening));
        if(abs(vehicleInfo.z)>2.5&&vehicleInfo.z<3.5&&rest.y<rails.x&&dot(vn,ray)>0.){
@@ -1747,8 +1747,10 @@ void main(){
     #endif
    #endif
  #endif
- #ifdef WILDLIFE
-   albedo*=texture(coat,st).rgb;
+ #if defined(WILDLIFE) || defined(CITIZEN)
+   #ifndef DISTANT
+    albedo*=texture(coat,st).rgb;
+   #endif
    spec=.021;
  #endif
  #ifdef INFECTED

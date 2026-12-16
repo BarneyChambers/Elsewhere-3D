@@ -146,3 +146,21 @@ const surfaces={
   grass:['gravel',.88,.81,1230,.106], snow:['gravel',.813,.766,1890,.238],
   sand:['gravel',.94,.96,2290,.114], mud:['gravel',1.03,.746,2680,.144]
 }
+
+// Three nearby motors are enough to locate passing traffic. Keep each
+// voice with its own car as their distance order changes on the street.
+export function trafficMix(g){
+  if(!g.traffic?.cars?.size||g.flight||g.pilot)return []
+  const voices=[]
+  for(const v of g.traffic.cars.values()){
+    if(v.parked||dist2(g.p,v.p)>48**2||Math.abs(g.y-v.y)>13)continue
+    const {distance:d,pan,cutoff,gain}=distant(g,v.p)
+    const approach=((g.p[0]-v.p[0])*v.u[0]+(g.p[1]-v.p[1])*v.u[1])*v.v/Math.max(d,1)
+    const moving=clamp(Math.abs(v.v)/16)
+    const level=gain*(.029+.095*moving)*(1-d/48)**2/(1+.053*d)
+    if(level<.0025)continue
+    const rate=(.68+.52*moving)*(engineNotes[v.model]||1)*clamp(339/(339-approach),.88,1.14)
+    voices.push({id:v.id,pan,rate,gain:level,cutoff:Math.min(cutoff,1070+1850*moving)})
+  }
+  return voices.sort((a,b)=>b.gain-a.gain).slice(0,3)
+}

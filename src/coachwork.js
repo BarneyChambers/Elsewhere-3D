@@ -260,7 +260,7 @@ export class Coachwork{
     if(mesh.count>=24)return
     const a=matrix.elements
     a[3]=hash(v.id)%plates.length
-    a[11]=lampBits(v,g.time,v.id===g.driving,Object.keys(g.cache['boot/'+v.id]||{}).length)
+    a[11]=lampBits(v,g.time,v.id===g.driving||v.traffic,Object.keys(g.cache['boot/'+v.id]||{}).length)
     if(v.id===g.driving)springPose(mesh.material,v,vehicleFit[k])
     setStyle(mesh,mesh.count,v)
     setDamage(mesh,mesh.count,v)

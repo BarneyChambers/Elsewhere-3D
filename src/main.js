@@ -241,7 +241,7 @@ class App{
     if(capacity>1&&!this.survey&&(flyTo||g.flight||g.pilot?.airborne))this.surveyFlight(g)
     // Keep the existing worker cap even on a warm restart.
     const lanes=this.view.programsReady?Math.max(1,capacity-(this.survey&&!this.survey.failed?1:0)):1
-    await loadRing(this.world,g.seed,tiles,this.settings.quality===0?512:1024,arrived,lanes)
+    await loadRing(this.world,g.seed,tiles,this.settings.quality===0?512:1024,arrived,lanes,undefined,g.mode)
     loading(start.town,.88,'Preparing light and shadows…')
     const error=await lighting
     if(error)throw error

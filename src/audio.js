@@ -7,7 +7,7 @@ import {handling,material,planCue,wallEvents} from './audio-cues.js'
 import {TapePlayer} from './tape-player.js'
 import {Mixer} from './audio-mixer.js'
 import {Field} from './audio-field.js'
-import {centre,distant,spatial,closestThreats,shore,hearth,drivingMix} from './audio-space.js'
+import {centre,distant,spatial,closestThreats,shore,hearth,drivingMix,trafficMix} from './audio-space.js'
 
 // Audio has no authority over the game clock, random map generation, saves,
 // damage or AI hearing. It observes gameplay and may silently opt out.
@@ -202,6 +202,7 @@ export class Sound{
       this.environment(g,t,air)
       this.survivor(g,t)
       this.infected(g,t)
+      for(const v of trafficMix(g))m.loop(v.id,'motor',v.gain,v.rate,v.cutoff,v.pan,'effects',0,.083)
     }else if(!g){
       // A restrained outdoor bed behind the illustrated title.
       m.loop('west','wind',.063,.877,1880,-.482)

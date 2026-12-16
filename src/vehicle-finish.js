@@ -38,6 +38,14 @@ export function setDamage(mesh,i,v){
     else film.setXYZW(i,0,0,0,0)
   }
 }
+// Use the spare fraction below the next lamp threshold. Each car keeps
+// its own motion even when the player's model shares the same GPU batch.
+export function trafficWheels(v,fit){
+  const turns=(v.travel||0)/(fit.hub*2*Math.PI)
+  const phase=Math.min(.99975,turns-Math.floor(turns))
+  return (256+Math.round((v.wheelAngle||0)*256)+phase)/1024
+}
+
 export function springUniforms(){
   return {glassState:{value:new Vector4()},deflection:{value:new Vector4()},tyrePhases:{value:new Vector4()},wheelMotion:{value:new Vector4()}}
 }
@@ -77,21 +85,23 @@ export const chassisVertex=`
  }
  void articulatedWheel(inout vec3 p,inout vec3 n,vec3 hub,float influence,bool rotateDisc,bool driven){
    vec3 delta=p-hub;
+   float motion=fract(instanceMatrix[1].w)*1024.;
+   bool traffic=motion>1.;
    if(driven&&rotateDisc){
      vec2 pair=hub.x>0.?tyrePhases.zw:tyrePhases.xy;
-     float a=hub.z<0.?pair.x:pair.y;
+     float a=traffic?fract(motion)*6.2831853:(hub.z<0.?pair.x:pair.y);
      float c=cos(a),s=sin(a);
      mat2 spin=mat2(c,-s,s,c);
      delta.xy=spin*delta.xy;n.xy=spin*n.xy;
    }
    if(driven&&hub.x>0.){
-     float a=(hub.z<0.?wheelMotion.x:wheelMotion.y)*influence;
+     float a=(traffic?(floor(motion)-256.)/256.:(hub.z<0.?wheelMotion.x:wheelMotion.y))*influence;
      mat2 steer=mat2(cos(a),sin(a),-sin(a),cos(a));
      delta.xz=steer*delta.xz;n.xz=steer*n.xz;
    }
    vec4 loss=mod(floor(tyreState*255.+.5),64.)/63.;
    float puncture=cornerField(loss,hub);
-   float compression=driven?cornerField(deflection,hub):
+   float compression=driven&&!traffic?cornerField(deflection,hub):
      -.25*hub.y*.211*sign(hub.z*hub.x)*(loss.x-loss.y-loss.z+loss.w);
    if(puncture>0.){
      float squash=puncture*influence;
