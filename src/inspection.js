@@ -222,7 +222,7 @@ export function inspect(world,p){
   const c=world.countryAt(...p),l=world.languageAt(...p),h=world.habitatAt(...p),w=world.watercourseAt(...p)
   return {
     p,seed:world.seed,region:world.region(...p),terrain,habitat:h.natural,fieldwork:fieldSurvey(world,p),
-    hillside:world.hillsideAt(...p),
+    hillside:world.hillsideAt(...p),earthwork:world.earthworkAt(...p,fs),
     country:c?.name,capital:c?.capital?.name,language:l.native===l.name?l.name:l.name+' · '+l.native,
     water:w&&{name:w.name||w.water,width:w.width,elevation:w.elevation},
     lot:lot&&{area:Math.round(lot.area),tenure:lot.ownership,use:lot.landuse,frontage:lot.frontage,id:lot.id,split:lot.split},

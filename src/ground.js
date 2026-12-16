@@ -1,4 +1,4 @@
-import {area,hits,dist,SIZE,HALF,width,street,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,vergeWalk,basis} from './geo.js'
+import {area,hits,dist,SIZE,HALF,GRID,width,street,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,vergeWalk,basis} from './geo.js'
 
 import {paintAirfield} from './airfield-paint.js'
 import {riverEdge} from '../Elsewhere/src/drainage.js'
@@ -451,6 +451,25 @@ function squarePaving(ctx,plan,outline,o){
   }
   ctx.restore()
 }
+// A field in plan view may cross a road. Trim only its crop ink, retaining
+// asphalt, ditches, houses and water. Interpolate the surveyed disturbance
+// between the same two-metre vertices as the ground and rock mask.
+export function trimCrops(data,res,tile){
+  const a=tile.batter,step=GRID/res,w=GRID+1
+  const fieldInk=groundInk(field),soilInk=groundInk(tile.cover?mats.blend:grass)
+  for(let j=0,k=0;j<res;j++){
+    const z=(j+.5)*step,b=Math.floor(z),t=z-b
+    for(let i=0;i<res;i++,k+=4){
+      if(data[k]!==fieldInk)continue
+      const x=(i+.5)*step,c=Math.floor(x),u=x-c,q=b*w+c
+      const v=(1-t)*(a[q]*(1-u)+a[q+1]*u)+t*(a[q+w]*(1-u)+a[q+w+1]*u)
+      if(v<47)continue
+      data[k]=soilInk
+      tile.terrainMaterials|=1<<(soilInk>>3)
+    }
+  }
+}
+
 // Keep a single backing surface per worker. getImageData returns a fresh
 // transfer buffer, and the next sector fully repaints this canvas.
 let brush
@@ -605,6 +624,7 @@ export function paint(tile,res=1024) {
   ctx.restore()
   if(!ctx.isContextLost?.())brush=ctx
   const mask=resolveSurface(new Uint8Array(ctx.getImageData(0,0,res,res).data.buffer),res,tile)
+  if(tile.batter&&tile.terrainMaterials&(1<<field))trimCrops(mask,res,tile)
   if(tile.banks)paintBanks(mask,res,tile.banks)
   if(tile.formations?.length)paintFormations(mask,res,tile,mats)
   return mask

@@ -137,3 +137,133 @@ test('a graded trunk road meets both river approaches without a step or a submer
   }
   assert.ok(wet>5,'the river remains beneath the deck')
 })
+
+test('a 14 metre cut or embankment meets its hillside gradually across sectors',async()=>{
+  const {cutRoadbeds}=await import('../src/roadbed.js')
+  const road={id:'grade',kind:'line',tags:{highway:'primary',lanes:'2',surface:'asphalt'},pass:{limit:.08},p:[[-300,45],[300,45]]}
+  road.structure={path:road.p,heights:[115,115]}
+  road.box=[-300,45,300,45]
+  for(const ground of [129,101]){
+    const sectors=[0,128].map(z=>{
+      const t={origin:[0,z],env:{biome:'grass'},seed:6}
+      t.heights=new Float32Array(coverSize).fill(ground)
+      cutRoadbeds({},t.origin,t.heights,[road],[],t)
+      return t
+    })
+    const h=z=>sectors[tile(z)].heights[GRID/2+(GRID+1)*Math.round((z-128*tile(z)+HALF)*GRID/SIZE)]
+    for(let x=0;x<=GRID;x++){
+      const k=x+GRID*(GRID+1)
+      assert.equal(sectors[0].heights[k],sectors[1].heights[x])
+      assert.equal(sectors[0].earthwork[k],sectors[1].earthwork[x])
+    }
+    assert.ok(Math.abs(h(66)-ground)>4,'continues to grade beyond the narrow verge')
+    assert.equal(h(90),ground)
+    for(let z=46;z<88;z+=2)assert.ok(Math.abs(h(z+2)-h(z))<1.9,'incline at '+z)
+    const {earthworkSampler}=await import('../Elsewhere/src/road-verge.js')
+    const cross=earthworkSampler(6,[road],[-64,-64,64,192])
+    for(let z=46;z<90;z+=2)assert.ok(Math.abs((cross(0,z,ground)?.height??ground)-h(z))<.0001,'section at '+z)
+  }
+})
+
+test('a real cutting is the same underfoot, in the atlas and in the driving horizon',async()=>{
+  const {panorama,panoramaOrigin}=await import('../src/panorama.js')
+  const w=new World('Halcyon'),land=new Land(w),space=new Space()
+  const p=[-34638.46819,-41544.71926],o=panoramaOrigin(p)
+  const report=inspect(w,p)
+  assert.equal(report.earthwork?.part,'carriageway')
+  assert.ok(report.earthwork.depth>5)
+  assert.deepEqual(report.earthwork,w.earthworkAt(...p))
+  const sky=panorama(land,o),vertices=sky.position
+  let checked=0
+  for(let i=0;i<vertices.length;i+=3){
+    const v=[o[0]+vertices[i],o[1]+vertices[i+2]]
+    if(dist(p,v)>54)continue
+    const cut=w.earthworkAt(...v)
+    if(!cut||cut.part!=='carriageway')continue
+    if(!space.get(v))space.add(land.generate(...v.map(tile),0,'explore'))
+    assert.ok(Math.abs(space.ground(v)-cut.height)<.01,'ground at '+v)
+    assert.ok(Math.abs(vertices[i+1]+.65-cut.height)<.01,'distant at '+v)
+    checked++
+  }
+  assert.ok(checked>=8,'graded horizon knots '+checked)
+})
+
+test('cultivation and woody roots stop at fresh road banks without erasing road paint or water',async()=>{
+  const {plantingSpace}=await import('../src/flora.js')
+  const {trimCrops,groundInk,mats}=await import('../src/ground.js')
+  const f={id:'test',kind:'line',tags:{highway:'primary'},pass:{},p:[[-300,0],[300,0]],box:[-300,0,300,0]}
+  f.structure={path:f.p,heights:[90,90]}
+  const t={box:[-64,-64,64,64],origin:[0,0],fs:[f],blocks:[],world:{groundAt:()=>103},seed:427}
+  assert.equal(plantingSpace(t,[0,11]),false)
+  assert.equal(plantingSpace(t,[0,55]),true)
+  const res=128,data=new Uint8Array(4*res*res)
+  for(let k=0;k<data.length;k+=4)data[k]=groundInk(mats.field)
+  data[0]=groundInk(mats.asphalt)
+  data[4]=groundInk(mats.water)
+  t.cover=new Uint8Array(coverSize)
+  t.batter=new Uint8Array(coverSize)
+  t.batter.fill(255,0,coverSize/2)
+  trimCrops(data,res,t)
+  assert.equal(data[0],groundInk(mats.asphalt))
+  assert.equal(data[4],groundInk(mats.water))
+  assert.equal(data[8],groundInk(mats.blend))
+  assert.equal(data.at(-4),groundInk(mats.field))
+})
+
+test('roadside litter spans the streamed sector edge on the finished bank',async()=>{
+  const {STRIDE,T}=await import('../src/mesh.js')
+  const w=new World('Halcyon'),land=new Land(w),space=new Space()
+  const d=land.generate(-271,-325,0)
+  space.add(d)
+  space.add(land.generate(-270,-325,0))
+  const a=d.near.data
+  let count=0,outer=0
+  for(let i=0;i<a.length;i+=STRIDE){
+    if(a[i+8]!==T.litter)continue
+    const p=[d.origin[0]+a[i],d.origin[1]+a[i+2]]
+    if(dist(p,[-34624,-41564])>5)continue
+    const offset=a[i+1]-space.ground(p)
+    assert.ok(Math.abs(offset)<.11,'leaf at '+p+' is '+offset.toFixed(2)+' m off the cut')
+    count++
+    if(a[i]>HALF)outer++
+  }
+  assert.ok(count>=4&&outer>0,'measured a leaf patch owned by the western sector')
+})
+
+test('regrowth interrupts the exposed band in the same places on either side of a tile join',async()=>{
+  const {earthworkCover}=await import('../src/ground-cover.js')
+  const field=(x,n=57)=>earthworkCover({seed:n,env:{biome:'grass'},origin:[x,-128],
+    earthwork:new Int8Array(coverSize).fill(113)},null)
+  const a=field(-128),b=field(0),c=field(0,1123)
+  assert.notDeepEqual(b,c)
+  const grass=a.subarray(0,coverSize),rock=a.subarray(coverSize,coverSize*2)
+  assert.ok(Math.max(...grass)-Math.min(...grass)>26)
+  assert.ok(Math.max(...rock)-Math.min(...rock)>65)
+  for(let i=0;i<=GRID;i++)for(let j=0;j<3;j++){
+    const k=i*(GRID+1)+j*coverSize
+    assert.equal(a[k+GRID],b[k])
+  }
+})
+
+test('road-edge plants rooted along the Halcyon cut clear the traffic lanes',async()=>{
+  const {STRIDE,T}=await import('../src/mesh.js')
+  const {width}=await import('../src/geo.js')
+  const w=new World('Halcyon'),land=new Land(w)
+  const p=[-34638.46819,-41544.71926]
+  const roads=w.query(centerBox(p,82),17,{roadsOnly:true}).filter(f=>f.kind==='line'&&f.pass)
+  let examined=0
+  for(const i of [-271,-270]){
+    const d=land.generate(i,-325,0),a=d.near.data
+    for(let k=0;k<a.length;k+=STRIDE){
+      if(a[k+8]!==T.weeds)continue
+      const v=[d.origin[0]+a[k],d.origin[1]+a[k+2]]
+      if(dist(p,v)>48)continue
+      for(const f of roads){
+        const gap=width(f.tags)/2
+        for(let j=1;j<f.p.length;j++)assert.ok(segDist2(v,f.p[j-1],f.p[j])>=(gap-.001)**2,'weeds in lane at '+v)
+      }
+      examined++
+    }
+  }
+  assert.ok(roads.length&&examined>12)
+})
