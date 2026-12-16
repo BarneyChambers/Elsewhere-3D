@@ -1,3 +1,4 @@
+import {roadRatings} from './road-ratings.js'
 import {events,runNames,runValue} from './road-tests.js'
 import {setupName} from './tuning.js'
 import {averageMpg,fuelPercent,petrolSpec,rangeKm,tankText} from './petrol.js'
@@ -15,9 +16,6 @@ import {button,icon,esc} from './icons.js'
 import {stamp} from './inventory-art.js'
 import {dist,readableDistance} from './geo.js'
 
-// Measured automatically on the same 1.45 km stretch in Monkhaven, with
-// factory tyres, dry asphalt and no passenger. Tuning.max is the limiter.
-const speed=[156,140,111,128,190,219,141,127,139,164]
 const descriptions=['Family saloon','Station wagon','High-roof van','Open bed',...classics.map(c=>c.character)]
 const spec=[
   'A little throttle will loosen the rear. Lift early on wet bends to keep the tail in line.',
@@ -145,16 +143,18 @@ function classifieds(book,g){
     pages+button('motors:mark','Locate','pin','primary')+'</div>'
 }
 function standard(model,known,book,g){
-  const v=book.preview,m=range[model],{kg,drive,max}=m.tune
+  const v=book.preview,m=range[model],{kg,drive}=m.tune
+  const [peak,seconds]=roadRatings[model]
+  const sprint=seconds?'0–100 km/h in '+seconds.toFixed(1)+' s · ':''
   const {mpg,litres}=petrolSpec(v)
   const train=drive<.34?'Rear':drive>.66?'Front':'All four'
   const explain=model<10?spec[model]:m.label+' · '+train+' driven · '+kg+' kg · '+(m.trail?'Trail':'Road')+' tyres · '+(luggageLimit(v)+luggageGain(v))+' kg with rack'
   const call=g.mode==='explore'?button('motors:spawn','Spawn in front of me','car','primary'):''
   const msg=book.error?'<div role="alert" class="rangeError">'+esc(book.error)+'</div>':''
-  return metrics([model<10?'Dry road':'Limiter',(model<10?speed[model]:Math.round(max*3.6))+' km/h'],
+  return metrics(['Dry road',peak+' km/h'],
     ['Road',m.road+' / 100'],['Off-road',m.terrain+' / 100'],['Boot',luggageLimit(v)+' kg'])+
     '<div class="rangeActions">'+palette(book)+call+'</div>'+msg+
-    '<div class="rangeNote"><span>'+mpg+' UK mpg · '+litres+' L tank · '+Math.round(rangeKm(v))+' km rated range<br>'+esc(explain)+'</span>'+(known?button('motors:view','My car','car'):'')+'</div>'+
+    '<div class="rangeNote"><span>'+sprint+mpg+' UK mpg · '+litres+' L tank · '+Math.round(rangeKm(v))+' km rated range<br>'+esc(explain)+'</span>'+(known?button('motors:view','My car','car'):'')+'</div>'+
     classifieds(book,g)
 }
 function logSlip(records,seen){

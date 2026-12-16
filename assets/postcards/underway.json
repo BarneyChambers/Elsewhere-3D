@@ -19,7 +19,7 @@
   ],
   "yaw": 1.5707963267948966,
   "camYaw": 1.5707963267948966,
-  "pitch": 0.066,
+  "pitch": 0.154,
   "skyYaw": 1.1807963267948964,
   "climateControl": {
     "sky": "Clear",
@@ -103,11 +103,36 @@
   "crashed": {},
   "wave": 0,
   "marker": null,
-  "vehicles": {},
+  "vehicles": {
+    "isles/meridian/parking/bore/car": {
+      "id": "isles/meridian/parking/bore/car",
+      "model": 9,
+      "variant": 69,
+      "scheme": 16,
+      "paint": 4420440,
+      "p": [
+        -1979209,
+        -814643
+      ],
+      "y": 12,
+      "yaw": 1.5707963267948966,
+      "u": [
+        1,
+        0
+      ],
+      "v": 0,
+      "lateral": 0,
+      "hp": 100,
+      "fuel": 82,
+      "modified": true,
+      "type": "car",
+      "parked": false
+    }
+  },
   "caravans": {},
   "wreckage": {},
   "garages": {},
-  "driving": null,
+  "driving": "isles/meridian/parking/bore/car",
   "doorDamage": {},
   "round": {
     "size": 0,

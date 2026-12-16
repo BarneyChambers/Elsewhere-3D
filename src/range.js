@@ -125,6 +125,10 @@ function catalogue(){
           const [nose,tail,lift,crown,rake,sweep,width]=profiles[style]
           const alt=(cut-2)*.5
           const scale=power*(1+alt*.057+r(-.021,.022))
+          // Rated power determines final drive. At road speed the power
+          // needed to push through the air rises with the cube of speed.
+          // An economy package gives up more acceleration than top speed.
+          const output=scale<1?scale:scale**1.62
           const length=nose+alt*.041+r(-.047,.047)
           const boot=tail+alt*.036+r(-.052,.051)
           const flare=width+r(-.018,.018)
@@ -136,8 +140,8 @@ function catalogue(){
           shape=[length,boot,lift+r(-.032,.024),head,top,rake+r(-.075,.07),rear,flare]
           tune={...base,name,
             kg:Math.round(base.kg+mass+alt*41+r(-53,54)),
-            max:base.max*scale,launch:base.launch*(.45+.55*scale)*r(.94,1.065),
-            power:base.power*scale**1.62,grip:base.grip*grip*r(.975,1.03),
+            max:base.max*Math.cbrt(output),launch:base.launch*(.45+.55*scale)*r(.94,1.065),
+            power:base.power*output,grip:base.grip*grip*r(.975,1.03),
             drive:clamp(drive+r(-.057,.057)),inertia:base.inertia*(1+.23*(length+boot)),
             front:clamp(base.front+r(-.038,.035),.408,.664),
             spring:base.spring*(1+(grip-1)*1.08+r(-.061,.066)),

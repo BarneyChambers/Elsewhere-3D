@@ -7,7 +7,7 @@
 export const classics=[
   {
     file:'1960s-fastback-coupe',height:1.343,
-    tune:{name:'Mistral GT',max:56.7,kg:1358,drive:.04,launch:14.8,power:7.82,inertia:1.97,cg:.508,front:.568,grip:1.048,roof:1.327,halfWidth:.886,spring:13.91},
+    tune:{name:'Mistral GT',max:62.5,kg:1358,drive:.04,launch:14.8,power:7.82,inertia:1.97,cg:.508,front:.568,grip:1.048,roof:1.327,halfWidth:.886,spring:13.91},
     character:'V8 fastback',drive:'Rear',pitch:.781,hold:31,extra:17,cloth:0x754537,
     fit:{axle:[-1.18,1.4],hub:.316,radius:.214,z:.852,lamp:[-2.218,.742,.601,.371,.157],plate:[-2.172,.489],nose:[2.111,.61,.682],round:true,pair:true},
     cabin:{hip:[.016,.428,.342],roof:1.301,sill:.923,top:1.215,
@@ -19,7 +19,7 @@ export const classics=[
   },
   {
     file:'1980s-wedge-sports-car',height:1.273,
-    tune:{name:'Vesper S',max:65.1,kg:1136,drive:.09,launch:15.84,power:9.21,inertia:1.62,cg:.408,front:.451,grip:1.164,roof:1.267,halfWidth:.91,spring:16.76},
+    tune:{name:'Vesper S',max:68.5,kg:1136,drive:.09,launch:15.84,power:9.21,inertia:1.62,cg:.408,front:.451,grip:1.164,roof:1.267,halfWidth:.91,spring:16.76},
     character:'Mid-engine sports car',drive:'Rear',pitch:1.245,hold:15,extra:11,cloth:0x812726,
     fit:{axle:[-1.32,1.16],hub:.342,radius:.267,z:.929,lamp:[-2.208,.792,.586,.401,.152],plate:[-2.226,.528],nose:[2.034,.616,.554],lip:.339},
     cabin:{hip:[.01,.393,.342],column:.021,roof:1.241,sill:.902,top:1.192,
@@ -31,7 +31,7 @@ export const classics=[
   },
   {
     file:'1990s-boxy-suv',height:1.846,
-    tune:{name:'Wildland 4×4',max:43.15,kg:1984,drive:.47,launch:11.94,power:5.313,inertia:2.358,cg:.772,front:.545,grip:1.02,roof:1.831,halfWidth:.824,spring:11.73},
+    tune:{name:'Wildland 4×4',max:49.5,kg:1984,drive:.47,launch:11.94,power:5.313,inertia:2.358,cg:.772,front:.545,grip:1.02,roof:1.831,halfWidth:.824,spring:11.73},
     character:'Expedition wagon',drive:'Four wheels',pitch:.897,hold:82,extra:32,cloth:0x472d25,trail:true,
     fit:{axle:[-1.09,1.42],hub:.374,radius:.224,z:.765,lamp:[-1.907,.947,.694,.118,.247],plate:[-1.99,.519],nose:[2.079,1.003,.588],lip:.579},
     cabin:{hip:[.218,.876,.312],roof:1.804,sill:1.277,top:1.741,
@@ -43,7 +43,7 @@ export const classics=[
   },
   {
     file:'1970s-two-door-suv',height:1.832,
-    tune:{name:'Karoo Scout',max:38.75,kg:1662,drive:.4,launch:13.12,power:4.62,inertia:2.031,cg:.813,front:.562,grip:.962,roof:1.816,halfWidth:.873,spring:10.72},
+    tune:{name:'Karoo Scout',max:44.5,kg:1662,drive:.4,launch:13.12,power:4.62,inertia:2.031,cg:.813,front:.562,grip:.962,roof:1.816,halfWidth:.873,spring:10.72},
     character:'Short-wheelbase utility',drive:'Four wheels',pitch:.815,hold:57,extra:30,cloth:0xb27748,trail:true,
     fit:{axle:[-1.19,1.37],hub:.386,radius:.254,z:.892,lamp:[-2.126,1.006,.772,.112,.294],plate:[-2.12,.886],nose:[2.102,.966,.615],round:true,lip:.61},
     cabin:{hip:[.078,.856,.359],roof:1.784,sill:1.291,top:1.693,
@@ -55,7 +55,7 @@ export const classics=[
   },
   {
     file:'1950s-classic-sedan',height:1.558,
-    tune:{name:'Crown Deluxe',max:42.42,kg:1667,drive:.08,launch:9.83,power:4.688,inertia:2.364,cg:.644,front:.576,grip:.944,roof:1.552,halfWidth:.889,spring:9.715},
+    tune:{name:'Crown Deluxe',max:46.5,kg:1667,drive:.08,launch:9.83,power:4.688,inertia:2.364,cg:.644,front:.576,grip:.944,roof:1.552,halfWidth:.889,spring:9.715},
     character:'Two-tone cruiser',drive:'Rear',pitch:.74,hold:51,extra:21,cloth:0x76a59d,
     fit:{axle:[-1.15,1.46],hub:.318,radius:.206,z:.816,lamp:[-2.128,.789,.781,.139,.088],plate:[-2.099,.55],nose:[2.086,.85,.719],round:true},
     cabin:{hip:[.038,.55,.351],roof:1.498,sill:1.026,top:1.354,
@@ -67,7 +67,7 @@ export const classics=[
   },
   {
     file:'1980s-boxy-hatchback',height:1.431,
-    tune:{name:'Finch Rally',max:49.26,kg:978,drive:.937,launch:13.39,power:5.981,inertia:1.61,cg:.534,front:.611,grip:1.081,roof:1.421,halfWidth:.84,spring:14.773},
+    tune:{name:'Finch Rally',max:59.35,kg:978,drive:.937,launch:13.39,power:5.981,inertia:1.61,cg:.534,front:.611,grip:1.081,roof:1.421,halfWidth:.84,spring:14.773},
     character:'Hot hatch',drive:'Front',pitch:1.156,hold:25,extra:14,cloth:0x38445a,
     fit:{axle:[-1.37,1.33],hub:.288,radius:.186,z:.858,lamp:[-2.176,.771,.703,.252,.221],plate:[-2.173,.681],nose:[2.071,.647,.557],spots:true,lip:.319},
     cabin:{hip:[-.114,.494,.344],roof:1.371,sill:.934,top:1.327,

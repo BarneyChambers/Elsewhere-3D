@@ -7,7 +7,9 @@ import {atWheel,driverEye} from '../src/cockpit.js'
 import {carRotation} from '../src/driver.js'
 import {trimGeometry} from '../src/fascia.js'
 import {cabins} from '../src/cabin.js'
-import {needles} from '../src/instruments.js'
+import {range} from '../src/range.js'
+import {handling} from '../src/tuning.js'
+import {dialScale,needles} from '../src/instruments.js'
 import {blink,electrics,indicate,lampBits,lampPower,wiperAngle} from '../src/vehicle-electrics.js'
 
 function seat(k,yaw=.62){
@@ -113,5 +115,20 @@ test('rain speeds up wiper cycles, returning to park after a shower',()=>{
     g.rain=0
     for(let i=0;i<hz*2;i++)electrics(g,v,1/hz)
     assert.equal(wiperAngle(v),.061)
+  }
+})
+
+test('speedometer covers each trim and final drive without pinning the needle at the base-model limit',()=>{
+  for(const {model,number:variant,name} of range)for(const final of [-3,0,3]){
+    const v={model,variant,setup:[final,0,0,0,0],fuel:60,hp:97}
+    const scale=dialScale(v),top=handling(v).max
+    assert(scale>=top*3.6,name)
+    const interval=scale<=200?20:scale<=300?30:40
+    assert.equal(scale%interval,0,name)
+    assert(scale/interval<=10,name)
+    const speed=Math.min(top,180/3.6)
+    assert(Math.abs(needles(v,speed)[0]*scale-speed*3.6)<.001,name)
+    Object.assign(v,{hp:13,chains:true,speedLimit:21.1})
+    assert.equal(dialScale(v),scale,name)
   }
 })

@@ -21,10 +21,13 @@ test('postcards have a matching photograph, caption and independent starting equ
   assert.equal(Object.keys(files).length,postcards.length)
   assert.deepEqual(collections.map((_,i)=>postcards.filter(t=>t.shelf===i).length),
     [7,6,6,6,6,6,6,6,6,5,5,4,4,5,4,4,6,5,5,4,4,6,6,6,3,6])
-  for(const {id,title} of postcards){
+  for(const {id,title,shelf} of postcards){
     const a=tripState(files,id,false,19),b=tripState(files,id,false,20),c=tripState(files,id,true,19)
     const html=galleryHTML({card:id,survival:false},files)
     assert(html.includes('data-do="visit:'+id+'"')&&html.includes('<h3>'+title+'</h3>'))
+    const choices=[...html.matchAll(/<option value="(\d+)"( selected)?>/g)]
+    assert.deepEqual(choices.map(m=>+m[1]),collections.map((_,i)=>i).filter(i=>(i>=13)===(shelf>=13)))
+    assert.deepEqual(choices.filter(m=>m[2]).map(m=>+m[1]),[shelf])
     assert.equal(read(id,'webp').toString('ascii',8,12),'WEBP')
     assert.equal(a.format,gameFormat)
     assert.equal(a.mode,'explore')

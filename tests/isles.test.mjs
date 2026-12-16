@@ -7,8 +7,10 @@ import {structureAt} from '../Elsewhere/src/grade.js'
 import {Space} from '../src/space.js'
 import {Land} from '../src/tiles.js'
 import {Game} from '../src/game.js'
+import {switchGun} from '../src/field-kit.js'
 import {moveCar} from '../src/car-impact.js'
 import {carSpec} from '../src/range.js'
+import {roadContact,roadSamples} from '../src/road-grip.js'
 import {depthAt} from '../src/swim.js'
 import {add,dist,heading,lerp,street,tile} from '../src/geo.js'
 
@@ -97,6 +99,21 @@ test('the tidal road closes and reopens, with a dry detour and water under the h
     assert(!space.solid(q,deck,.32),id)
   }
 })
+test('contact patches follow the tunnel, ramp and street without projecting the bore onto the upper level',()=>{
+  const s=byKey('meridian'),space=new Space()
+  const fit={z:.84,axle:[-1.39,1.32]}
+  for(const [x,z,y] of [[-415,189,12-44*7/73],[-337,189,5],[0,189,5],[0,189,12],[0,213,5]]){
+    const p=s.at([x,z])
+    loadAround(space,p)
+    const road=roadSamples({space},{p,u:[1,0],y},fit)
+    assert(road.patch.every(c=>c.name==='asphalt'),[x,z,y].join('/'))
+  }
+  const p=byKey('rime').at([-11,-242])
+  loadAround(space,p)
+  for(const y of [207.27,251,207.27]){
+    assert.equal(roadContact(space,p,false,false,y).name,y===251?'grass':'asphalt')
+  }
+})
 test('the upper park, mountain spur, underground shops and lower streets each support the correct height',()=>{
   for(const [s,x,z,low,high] of [[byKey('meridian'),0,189,5,12],[byKey('meridian'),50,68,5,12],
     [byKey('meridian'),-152,89,12,17],[byKey('vine'),-285,120,29,41],[byKey('rime'),-11,-242,207.27,251]]){
@@ -123,6 +140,28 @@ function drive(g,v,q){
   g.space.reposition(v)
   return true
 }
+test('The high table starts on open snow with a reachable pickup and a visible wild reindeer herd',()=>{
+  const card=JSON.parse(readFileSync(new URL('../assets/postcards/tabletop.json',import.meta.url)))
+  const g=new Game(card,{mode:'explore',nonce:card.nonce,saved:card})
+  loadAround(g.space,g.p,109,g)
+  g.y=g.space.ground(g.p)
+  g.wildlife.stream(g)
+  const herd=g.wildlife.animals.filter(a=>a.kind==='reindeer'&&dist(a.p,g.p)<32)
+  assert(herd.length>=2&&g.packSnow>0)
+  const [v]=Object.values(g.vehicles)
+  assert(v.fuel&&v.parked&&v.hp>0&&dist(g.p,v.p)<5)
+  const a=herd[0],y=g.y+1.37
+  const x=a.p[0]-g.p[0],h=a.y+.85*a.size-y,z=a.p[1]-g.p[1]
+  const length=Math.hypot(x,h,z)
+  assert(Math.abs(heading([x,z])-g.camYaw)<.27)
+  switchGun(g,'Digit7')
+  g.aim={p:g.p,y,axis:[x/length,h/length,z/length]}
+  g.horde.shoot()
+  assert(g.shotFX.hit&&herd.some(a=>a.down))
+  const origin=v.p.slice()
+  for(let i=1;i<=40;i++)assert(drive(g,v,add(origin,v.u,i*.25)),'pickup step '+i)
+})
+
 test('each of the nineteen surveyed lay-bys has a usable vehicle with space to leave',()=>{
   let count=0
   for(const s of sites)for(const f of s.features.filter(f=>f.isle.role==='parking')){
@@ -144,4 +183,32 @@ test('a car can cross the open tidal race on the causeway without dropping to th
     if(x===46)near(v.y,5.3)
   }
   near(v.y,3.5)
+})
+
+test('the Acorn Mini crosses Meridian in sixth on the tunnel floor from the actual Postcard',()=>{
+  const card=JSON.parse(readFileSync(new URL('../assets/postcards/underway.json',import.meta.url)))
+  const g=new Game(card,{mode:'explore',nonce:card.nonce,saved:card})
+  const town=byKey('meridian'),v=g.vehicles[g.driving]
+  assert.equal(carSpec(v).name,'Acorn Mini')
+  const origin=v.p.slice()
+  loadAround(g.space,v.p,20,g)
+  const grades=new Set()
+  let at107,atCrossing
+  for(let i=0;i<32*60&&v.p[0]-town.o[0]<445;i++){
+    if(i%10===0)loadAround(g.space,v.p,18,g)
+    g.time+=1/60
+    g.tick++
+    g.motor({w:true},1/60)
+    if(v.hp<100||v.surface!=='asphalt'||v.airborne)assert.fail('Lost road contact at '+v.p)
+    const x=Math.abs(v.p[0]-town.o[0])
+    if(x<380)near(v.y,5,.06)
+    if(x<2)atCrossing=g.speed*3.6
+    if(g.speed*3.6>=107)at107??=v.gear
+    grades.add(v.gear)
+  }
+  assert.deepEqual([...grades],[1,2,3,4,5,6])
+  assert(at107>2&&at107<6)
+  assert(atCrossing>135&&v.peakSpeed*3.6>=170)
+  assert(v.p[0]-origin[0]>900)
+  near(v.p[1],origin[1],.05)
 })

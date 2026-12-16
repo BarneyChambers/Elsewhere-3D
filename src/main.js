@@ -760,7 +760,11 @@ class App{
     document.addEventListener('pointerdown',()=>this.audio.unlock(),{capture:true,passive:true})
     addEventListener('focus',()=>this.audio.active(!document.hidden))
     addEventListener('pageshow',()=>this.audio.active(!document.hidden))
-    document.addEventListener('change',e=>this.audio.preview(e.target.dataset?.option))
+    document.addEventListener('change',e=>{
+      if(e.target.id==='tripShelf'&&this.panelId==='postcards'){
+        this.cmd('shelf:'+e.target.value).then(()=>$('tripShelf')?.focus({preventScroll:true})).catch(err=>this.error(err))
+      }else this.audio.preview(e.target.dataset?.option)
+    })
     document.addEventListener('click',e=>{
       const b=e.target.closest('[data-do]')
       if(b){e.preventDefault();this.cmd(b.dataset.do).catch(err=>this.error(err))}

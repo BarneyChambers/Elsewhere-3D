@@ -263,7 +263,7 @@ export const postcards=[
     hint:'Look back south to see both feeders above the broad valley floor.'},
   {id:'tabletop',shelf:16,feature:21,title:'The high table',
     body:'A shallow tilt runs across the high plateau. Walk to its edge to see the abrupt break in slope.',
-    hint:'Find the open west rim in the relief view.'},
+    hint:'Watch for reindeer in the snow. A red pickup is parked on your left.'},
   {id:'scarp',shelf:16,feature:22,title:'The two benches',
     body:'Two tracks follow the same escarpment at different heights. The upper track stays on the lip above the lower bench.',
     hint:'Compare the paths on either side of the cliff symbol.'},
@@ -350,7 +350,7 @@ export const postcards=[
     hint:'Walk downstairs and step through a shop door beneath the street.'},
   {id:'underway',shelf:22,feature:47,title:'The buried crossroads',
     body:'Two roads meet below the park. Approach ramps descend seven metres and the upper streets cross without a junction.',
-    hint:'Follow the tunnel to the blue-lit junction, then turn towards the airport.'},
+    hint:'Start in an Acorn Mini. Follow the blue stripe through the junction and brake at the far ramp.'},
   {id:'gatehouse',shelf:22,feature:53,title:'Through the gatehouse',
     body:'Two wings carry a shared upper floor across the road. An open portal separates the traffic lane from both entrances.',
     hint:'Walk through the arch and return through the side door.'},
@@ -436,7 +436,10 @@ export function galleryHTML({card,survival},files){
   const index=postcards.indexOf(main)+1
   const isles=main.shelf>=13
   const volume=(i,name)=>`<button data-do="shelf:${i}" aria-pressed="${isles===(i===13)}">${name}</button>`
-  const tabs=collections.map((name,i)=>isles!==(i>=13)?'':
+  const shelves=collections.map((name,i)=>({name,i})).filter(({i})=>isles===(i>=13))
+  const choices=shelves.map(({name,i})=>
+    `<option value="${i}"${main.shelf===i?' selected':''}>${esc(name)}</option>`).join('')
+  const tabs=shelves.map(({name,i})=>
     `<button data-do="shelf:${i}" aria-pressed="${main.shelf===i}">${esc(name)}</button>`).join('')
   const strip=postcards.filter(t=>t.shelf===main.shelf).map(t=>
     `<button class="tripThumb" data-do="pickCard:${t.id}" aria-pressed="${main===t}"><img alt="" src="${files[t.id].picture}"><span>${esc(t.title)}</span></button>`).join('')
@@ -452,6 +455,7 @@ export function galleryHTML({card,survival},files){
     <div class="tripAlbum">
       <div class="tripSwitch tripVolumes" role="group" aria-label="Postcard collection">${volume(0,'Mainland')}${volume(13,'Outer Isles')}</div>
       <div class="tripSwitch tripShelves" role="group" aria-label="Places">${tabs}</div>
+      <label class="tripSelect">Places<select id="tripShelf">${choices}</select></label>
       <div class="tripThumbnails">${strip}</div>
     </div>
   </div>
