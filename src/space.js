@@ -6,7 +6,7 @@ import {garageDrop,inGarage} from './garage-space.js'
 import {openPane} from './windows.js'
 import {platform} from './vehicle-surface.js'
 import {stairHeight,storey,inWell} from './stairs.js'
-import {shoreMask,inBrook} from './shore.js'
+import {shoreMask,inBrook,openChannel} from './shore.js'
 import {fallSection} from '../Elsewhere/src/falls.js'
 import {walkHeight,publicFloor,quayHeight} from './levels.js'
 function updateWall(s,a,b,y){
@@ -195,7 +195,7 @@ export class Space{
   hydrology(d){
     if(d.shore===undefined)d.shore=shoreMask(d)
     d.rivers=d.features.filter(f=>f.kind==='area'&&water(f.tags))
-    d.channels=d.features.filter(f=>f.kind==='line'&&water(f.tags)&&!f.tags.tunnel&&!f.tags.covered)
+    d.channels=d.features.filter(openChannel)
     d.falls=d.features.filter(f=>f.fall)
     d.roads=d.features.filter(f=>!f.transit&&f.kind==='line'&&(f.tags.highway||f.tags.aeroway||f.tags.man_made==='pier'))
     d.waterAccess=d.roads.filter(f=>f.tags.bridge||f.tags.man_made==='pier')

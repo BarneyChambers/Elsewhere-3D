@@ -2,13 +2,53 @@ import {polderGround,lowlandFrame} from '../Elsewhere/src/lowlands.js'
 import {hydroGround,damsIn} from '../Elsewhere/src/hydropower.js'
 import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
 import {ghostGround,ghostTownsIn} from '../Elsewhere/src/ghost.js'
-import {clamp,mix,GRID,HALF,SIZE,centerBox,hits,contains,segDist2,pad} from './geo.js'
+import {canyonHeight,canyonIn,canyonSample} from '../Elsewhere/src/canyons.js'
+import {add,lerp,clamp,mix,GRID,HALF,SIZE,centerBox,hits,contains,segDist2,pad} from './geo.js'
 import {waterHeight,waterProfiles,localProfiles} from './basins.js'
 import {airfields,fieldHeight} from './airfield-grade.js'
 import {BuiltGround,gradeBlend as smooth,gradeStep as step,gradeEase as ease} from '../Elsewhere/src/grade.js'
 import {cutRoadbeds} from './roadbed.js'
 
 const stride=SIZE/GRID
+const neighbours=[[1,0],[0,1],[1,-1],[-1,0],[0,-1],[-1,1]]
+// An uphill vertex can lift a triangle through the base of the sculpted
+// walls. Clear its entire contact patch, including across sector edges.
+function slotHeight(site,x,z,h){
+  const s=canyonSample(site,x,z)
+  if(!s)return h
+  const d=Math.abs(s.lateral),sign=Math.sign(s.lateral)
+  if(d>=s.wall)return canyonHeight(site,x,z,h)
+  const floor=mix(h,s.level,s.weight)
+  let gap=d-s.width/2
+  if(gap<=.38)return floor
+  for(const [a,b] of neighbours){
+    const q=canyonSample(site,x+a*stride,z+b*stride)
+    if(q)gap=Math.min(gap,q.lateral*sign-q.width/2)
+  }
+  const t=ease(Math.max((gap-.38)/3,1+(d-s.wall)/2))
+  return mix(floor,canyonHeight(site,x,z,h),t)
+}
+
+// Use the same sections as the rock faces, so walking, camera collision
+// and AI all encounter the sides of the slot. Both ends stay open.
+export function slotBarrier(tile,site,rows){
+  for(const side of [-1,1]){
+    let prev
+    for(const row of rows){
+      const p=add(row.p,site.v,side*(row.width/2-.4))
+      if(prev&&tile.owns(lerp(prev.p,p,.5))){
+        const depth=side<0?row.left.depth:row.right.depth
+        const height=depth*Math.min(row.weight,prev.row.weight)
+        if(height>1.8){
+          const floor=Math.min(row.base,prev.row.base)
+          tile.solid(prev.p,p,floor-.3,height-.6,null,.08)
+        }
+      }
+      prev={p,row}
+    }
+  }
+}
+
 export class Relief extends BuiltGround{
   height(x,z,plans,fields){
     const h=super.height(x,z)
@@ -52,6 +92,13 @@ export class Relief extends BuiltGround{
     if(ghostTownsIn(this.w,centerBox(p,HALF)).length){
       for(let z=0,k=0;z<=GRID;z++)for(let x=0;x<=GRID;x++,k++)
         heights[k]=ghostGround(this.w,x0+x*stride,z0+z*stride,heights[k])
+    }
+    // The 16 m spline can bridge the whole slot. Reapply the surveyed
+    // cross sections to the 2 m vertices, including every sector edge.
+    for(const site of canyonIn(this.w,centerBox(p,HALF))){
+      const height=site.kind==='slot'?slotHeight:canyonHeight
+      for(let z=0,k=0;z<=GRID;z++)for(let x=0;x<=GRID;x++,k++)
+        heights[k]=height(site,x0+x*stride,z0+z*stride,heights[k])
     }
     if(fields.length){
       const q=[0,0]

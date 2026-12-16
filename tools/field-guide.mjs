@@ -75,6 +75,13 @@ export function fieldTrip(){
     places.set(f.id,{...site,tour:'landforms'})
     add(type,f,p=>dist(p,pool)>radius&&dist(p,pool)-radius<21)
   }
+  const canyonCards={slot:{trail:'bend',floor:'narrows',lookout:'slotrim'},
+    gorge:{lookout:'gorge',terrace:'terrace',bank:'riverbank'}}
+  for(const site of land.filter(a=>a.feature.canyon)){
+    const f=site.feature,{kind,part}=f.canyon
+    places.set(f.id,{...site,tour:'landforms'})
+    add(canyonCards[kind][part],f,near(f,1))
+  }
   const more={pool:dam.pool,catwalk:dam.catwalk,hall:dam.hall,pump:l.pump,fields:l.region,drain:l.reach,
     quarter:l.town,circuit:l.waterbus,beacon:l.beacon,church:abbey.church,cell:abbey.cell,lookout:abbey.lookout,
     store:town.store,loading:town.loading,pit:town.pit}
@@ -118,6 +125,12 @@ export function fieldGuide(trip=fieldTrip()){
     return chapter(id,String(19+i),fallNames[id],fallNames[id]+' at '+site.name+', illustrated with the terrain and water meshes from the game.',
       `<bdi>${esc(site.name)}</bdi> · ${measures}<br>${esc(body)}`)
   }).join('')
+  const canyonStart=(id,no,label)=>{
+    const {site,body}=cards[id],f=site.feature
+    return chapter(id,no,label,label+' at '+site.feature.canyon.name+', illustrated with the game terrain.',
+      `<bdi>${esc(f.canyon.name)}</bdi> · ${Number(f.tags.ele).toLocaleString('en-GB')} m above sea level<br>${esc(body)}`)
+  }
+  const slot=cards.narrows.site.feature.canyon,gorge=cards.gorge.site.feature.canyon
   const route=station.stops
   const stairs=sites.split.feature.split
   const road=sites.viaduct.feature.transit
@@ -137,7 +150,7 @@ ${read('tools/field-guide.css')}</style></head>
     <div class="intro">
       <p class="eyebrow">Field guide &nbsp; / &nbsp; ${seed}</p>
       <h1 id="title">High <em>&amp;</em> low</h1>
-      <p>Ride above Northwick, follow the canals below the bridges or walk to the foot of six waterfalls. Twenty-four places to start exploring.</p>
+      <p>Ride above Northwick, follow the canals beneath the bridges or walk between the walls of Niederstadt Narrows. Thirty places to start exploring.</p>
       <div class="actions">${play('wickhaven','Start at '+station.name)}${locate(sites.station,'Station map')}</div>
     </div>
     <figure>${photo('postcards/wickhaven','A suspended train passes the platform at Wickhaven.')}<figcaption>01 &nbsp; / &nbsp; The hanging train</figcaption></figure>
@@ -147,6 +160,7 @@ ${read('tools/field-guide.css')}</style></head>
     <a target="_self" href="#port">Millham port</a><a target="_self" href="#campus">University</a>
     <a target="_self" href="#works">Waterworks</a><a target="_self" href="#canals">Canals</a>
     <a target="_self" href="#heritage">Heritage</a><a target="_self" href="#waterfalls">Waterfalls</a>
+    <a target="_self" href="#canyons">Canyons</a>
   </nav>
   <section class="line" aria-label="S1 station maps">
     <div class="roundel">S1</div><ol>${stopList(stops)}</ol>
@@ -268,6 +282,21 @@ ${read('tools/field-guide.css')}</style></head>
     <div class="heading"><h2 id="waterfalls">Six ways down</h2><span>19 — 24</span></div>
     <p>Start on the bank and drag to look around. Press <kbd>L</kbd> to inspect the waterfall. On the map, select the lip or the pool to see the slope in section. Compare the first and fourth falls below. Both drop 12 metres, but the fourth has a long shelf halfway down.</p>
     <div class="pair">${falls}</div>
+  </section>
+  <section aria-labelledby="canyons">
+    <div class="heading"><h2 id="canyons">From rim to river</h2><span>25 — 30</span></div>
+    <p>At Niederstadt, a dry wash runs through a slot just ${slot.width.toFixed(1)} m across. Follow the shaded bends, then open the atlas and move the slider across the cut. The height difference from floor to rim is ${slot.depth} m.</p>
+    <div class="pair">
+      ${canyonStart('bend','25','The seasonal wash')}
+      ${canyonStart('narrows','26','Slot floor')}
+      ${canyonStart('slotrim','27','Sandstone rim')}
+    </div>
+    <p>The high rim of Banyu Raya Gorge stands ${gorge.depth} m above the water. Choose a separate start for each level. The terraces run along the valley and there is no marked trail down the cliffs.</p>
+    <div class="pair">
+      ${canyonStart('gorge','28','High overlook')}
+      ${canyonStart('terrace','29','Granite ledge')}
+      ${canyonStart('riverbank','30','River bank')}
+    </div>
   </section>
 </main>
 <footer><div><b>Using the guide offline</b><p>Keep all three HTML files together in one folder. Open the guide in a desktop browser. The atlas and game open in separate tabs. In the game, press <kbd>N</kbd> for the atlas.</p></div>

@@ -1,5 +1,10 @@
 import {HALF,SIZE,water,width,segDist2,clamp,mix} from './geo.js'
 
+// Seasonal slot washes mark the drainage route through an otherwise
+// walkable canyon. Keep the route in the map but out of the wet mask.
+export const dryWash=f=>f.canyon?.kind==='slot'&&f.tags.intermittent==='yes'
+export const openChannel=f=>f.kind==='line'&&water(f.tags)&&!f.tags.tunnel&&!f.tags.covered&&!dryWash(f)
+
 // A curtain widens before the lip and a horsetail widens below it.
 // A wet bank on either adjoining reach counts, even if the centre of
 // the narrower one is closer. Use the same rule for the navigation mask.
@@ -21,7 +26,7 @@ export function shoreMask(d){
     if(f.fall)channels.push({p:[f.fall.pool,f.fall.pool],r:f.fall.radius})
     if(f.kind==='area'&&water(f.tags))areas.push(f)
     if(f.kind!=='line')continue
-    if(water(f.tags)&&!f.tags.tunnel&&!f.tags.covered)channels.push(f)
+    if(openChannel(f))channels.push(f)
     if((f.tags.highway||f.tags.aeroway||f.tags.man_made==='pier')&&(f.tags.bridge||f.tags.man_made==='pier'))bridges.push(f)
   }
   if(!areas.length&&!channels.length)return null

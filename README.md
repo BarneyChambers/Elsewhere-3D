@@ -42,6 +42,8 @@ The two city albums start on foot with a camera. Each photograph comes from the 
 
 **Port & quad** adds six more Halcyon visits. Walk along the quay beside **Millham Trader**, look up at the gantries and follow the wagons to the rail shed. At **Northwick University** head for the clock, follow the covered walk or explore the library. Use **L** inside to compare routes from four gates. In the atlas, choose **Places → Infrastructure** for the plans of the port and the campus.
 
+**Canyons** has six starts at Niederstadt Narrows and Banyu Raya Gorge. Walk through the slot, compare both rims in the atlas and swim across the river. Open **M** to check the trail or press **L** to measure the walls. [Read the terrain notes](docs/Geography.md#slots-and-gorges).
+
 **Waterfalls** takes you to a cascade, a plunge, a horsetail, tiered falls, a wide curtain and a steep single drop. Start with **Granite staircase**. Press **L** near the pool to inspect the lip and foot elevations, **M** for the channel or **N → Places → Landforms** for the section view. The field guide opens the game in drag-to-look mode.
 
 **Water & stone** starts on Yorkhead Dam, by the drainage mill, at West Gate, outside the fish market, at the foot of Pilgrim Way or beside the abandoned brickworks in Hauty. For the waterbus, choose **Exploration → Start here** at West Gate. Press **E**, pick **Weavers Steps** and select **Ride W1**. For the two historic sites use **N → Places → Heritage**.
@@ -52,7 +54,7 @@ A link such as `?postcard=wickhaven`, `?postcard=gt` or `?postcard=market&surviv
 
 The [release assessment](docs/Production-readiness.md) and [worklist](docs/Production-backlog.json) cover 230 items across 29 disciplines. The first 221 findings use game revision `0b28c92`. Run `pnpm review` after installing dependencies to build a self-contained, searchable review in `dist/Elsewhere 3D - Production Review.html`. Filter by milestone, evidence or owner, open a work item for linked dependencies, and export a filtered CSV. **Follow-ups** shows later work against the original findings. A check mark records a personal review on this browser.
 
-In **Feature log**, search for **Geography Halcyon** to see the sixteen features from the [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md). **Start at Postcard** opens a playable starting point with drag-to-look enabled for that visit.
+In **Feature log**, search for **Geography Halcyon** to see the eighteen features from the [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md). **Start at Postcard** opens a playable starting point with drag-to-look enabled for that visit.
 
 Search for **building interiors** to see the five tasks added against `aa07870` and the original access checks. Open any of these tasks and expand **Compare interiors** to see the [12-stop sample](docs/Interior-sample.json). Run `pnpm review:interiors` to measure the current generator without overwriting that baseline.
 
@@ -74,7 +76,7 @@ pnpm start
 
 Open [localhost:4173](http://localhost:4173/). The build also writes a self-contained `dist/Elsewhere 3D.html`. For reliable local saves, play on the same browser and origin each time. A different hostname, port or local file may have separate storage.
 
-For the offline **High & low** tour, run `pnpm guide`. Keep `Field guide.html`, `Elsewhere.html` and `Elsewhere 3D.html` together in `dist`. Open **Field guide.html** and choose a station on S1, board W1 or start a 3D visit at any of twenty-four locations. The guide reads the pinned generator and checks that each Postcard is still near the right place.
+For the offline **High & low** tour, run `pnpm guide`. Keep `Field guide.html`, `Elsewhere.html` and `Elsewhere 3D.html` together in `dist`. Open **Field guide.html** and choose a station on S1, board W1 or start a 3D visit at any of thirty locations. The guide reads the pinned generator and checks that each Postcard is still near the right place.
 
 If you already cloned the repository, run `git submodule update --init --recursive` to fetch the pinned world generator. `pnpm dev` watches the game source. Refresh the page after a rebuild. `pnpm lint` and `pnpm test` check the code and simulations.
 

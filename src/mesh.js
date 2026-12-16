@@ -2,6 +2,7 @@ import earcut from 'earcut'
 import {at,add,normal,dist,sub,unit,scale,rect,clamp,TAU} from './geo.js'
 
 export const T = Object.freeze({
+  slotWall:107,gorgeWall:108,
   fall:103,foam:104,spray:105,basin:106,
   signal:90,frond:91,
   parquet:92,ceramic:93,carpet:94,terrazzo:95,fir:96,wallTile:97,porcelain:98,wainscot:99,limewash:100,rug:101,frosted:102,
@@ -11,6 +12,9 @@ export const T = Object.freeze({
   fence:51,hedge:52,bill:53,louver:54,clay:55,siding:56,seam:57,drain:58,hatch:59,patch:60,broken:61,pool:62,iron:63,illustration:71,shutter:72,tarRoof:73,enamel:74,awning:75,quoin:76,truss:77,lace:78,clock:79,
   precast:80,ashlar:81,curtain:82,azulejo:83,arch:84,neon:85,tube:86,screen:87,brass:88,fret:89
 })
+// Keep the order stable. The blue channel of unpainted canyon rock
+// stores this palette index for both the ground and exposed ledges.
+export const canyonStone={sandstone:0xc77a50,limestone:0xb7a080,shale:0x927567,granite:0x9d8e7e,basalt:0x79665d}
 export const STRIDE=10
 const side=[1,0]
 const axes=[[0,0],[1,0],[1,1],[0,1]]

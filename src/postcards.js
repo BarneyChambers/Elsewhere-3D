@@ -1,6 +1,6 @@
 import {button,esc,icon} from './icons.js'
 
-export const collections=['On the road','Local life','City walks','Side streets','High & low','Port & quad','Water & stone','Waterfalls']
+export const collections=['On the road','Local life','City walks','Side streets','High & low','Port & quad','Water & stone','Waterfalls','Canyons']
 export const postcards=[
   {id:'club',shelf:0,title:'Motor Club',
     body:'Six classics at the pub. The keys are still in them. Try the pink Finch or the Wildland 4×4.',
@@ -145,7 +145,25 @@ export const postcards=[
     hint:'Press L to compare the width of the lip with the diameter of the pool.'},
   {id:'drop',shelf:7,title:'Straight down',
     body:'The stream loses 18 metres in a single drop. From the far bank you can see where the outflow threads between the rocks.',
-    hint:'Press M to locate the lip and the channel below it.'}
+    hint:'Press M to locate the lip and the channel below it.'},
+  {id:'bend',shelf:8,title:'Upper bend',
+    body:'Look up at the strip of sky between the walls. The trail follows a dry seasonal stream into the sandstone at Niederstadt.',
+    hint:'Follow the sandy path downstream. M shows the bends ahead.'},
+  {id:'narrows',shelf:8,title:'Inside the narrows',
+    body:'The wash here is less than six metres across. As you round each bend, look for the bands of harder rock that stand out from the wall.',
+    hint:'Press L on the floor to measure the depth of the slot.'},
+  {id:'slotrim',shelf:8,title:'A cut in the hillside',
+    body:'From the high ground, trace the winding crack between the two lips. Look across the gap for the same layers on the opposite wall.',
+    hint:'Choose Inside the narrows for a separate start on the floor.'},
+  {id:'gorge',shelf:8,title:'Above the Banyu Raya',
+    body:'Start on the high rim. Almost 300 metres below, the river winds between cliffs and broad benches of granite.',
+    hint:'Press N for the atlas and pick the gorge to measure the section.'},
+  {id:'terrace',shelf:8,title:'The middle terrace',
+    body:'This shelf runs along the opposite wall. Walk along it and watch the river appear and disappear behind the lower ledges.',
+    hint:'Press L to compare your height with the water level.'},
+  {id:'riverbank',shelf:8,title:'At the waterline',
+    body:'The Banyu Raya is more than fifty metres across here. Stand on the gravel bank and look back up at the high rim, or swim across to the far side.',
+    hint:'Choose the river in the atlas to trace its course downstream.'}
 ]
 
 export function tripState(files,id,survival,nonce){

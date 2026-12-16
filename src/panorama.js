@@ -6,6 +6,8 @@ import {lowlandSkyline} from './lowlands.js'
 import {hydroGround,damsIn,poolWater} from '../Elsewhere/src/hydropower.js'
 import {hydroSkyline} from './hydropower.js'
 import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
+import {canyonIn,canyonSample,canyonHeight} from '../Elsewhere/src/canyons.js'
+import {canyonTint} from './canyons.js'
 import {sedimentCoast,depositAt} from '../Elsewhere/src/sediment.js'
 import {basinField} from '../Elsewhere/src/geography.js'
 import {gradeStep} from '../Elsewhere/src/grade.js'
@@ -58,7 +60,7 @@ function cell(v,axis){
 // Insert shore samples in both axes. Continuous rows avoid cracks, while
 // all extra samples interpolate the original lattice (no extra generator
 // calls for the distant slopes). A narrow bank can never tilt a lake.
-function shorelineAxis(plans,offset,k,res,sites,coast){
+function shorelineAxis(plans,offset,k,res,sites,coast,canyons){
   const knots=new Set(axis)
   // A 256 m stride can skip an entire barrier island. Retain the common
   // survey lattice through the shelf, including beyond the chart edge.
@@ -77,6 +79,16 @@ function shorelineAxis(plans,offset,k,res,sites,coast){
     }
   }
   if(res)for(let x=-480;x<=480;x+=16)knots.add(x)
+  // Refine the channel and the benches on a world-anchored lattice.
+  // A 32 m horizon cell would close a narrow cleft underneath a flight.
+  for(const site of canyons){
+    const lo=Math.max(-4992,site.box[k]-offset),hi=Math.min(4992,site.box[k+2]-offset)
+    for(let x=Math.floor(lo/4)*4;x<=hi;x+=4){
+      const d=Math.abs(x)
+      const step=!res||d>1664?32:d>768?16:d>384||site.kind==='gorge'?8:4
+      if(x%step===0)knots.add(x)
+    }
+  }
   for(const {box,level} of plans){
     const a=box[k]-offset-68,b=box[k+2]-offset+68
     const stride=!res||level===0?32:b-a<330?4:b-a<960?8:16
@@ -101,11 +113,12 @@ export function panorama(land,origin,res=0,moved){
   const frame=lowlandFrame(land.w)
   const reclaim=frame&&hits(frame.box,centerBox(origin,2800))?land.w.lowlands():null
   const sites=karstIn(land.w,centerBox(origin,3820))
+  const canyons=canyonIn(land.w,centerBox(origin,4992))
   const ghosts=ghostTownsIn(land.w,centerBox(origin,1660))
   const shelf=sedimentCoast(land.w)
   const coast=shelf&&hits(shelf.box,centerBox(origin,4800))?shelf:null
   const outlines=reclaim?[...profiles,{box:reclaim.box,level:reclaim.crest}]:profiles
-  const xs=shorelineAxis(outlines,x0,0,res,sites,coast),zs=shorelineAxis(outlines,z0,1,res,sites,coast),stride=xs.row.length
+  const xs=shorelineAxis(outlines,x0,0,res,sites,coast,canyons),zs=shorelineAxis(outlines,z0,1,res,sites,coast,canyons),stride=xs.row.length
   const coarse=new Array(size*size)
   function vertex(x,y,z,c,kind){
     colour.push(c>>16,(c>>8)&255,c&255,kind)
@@ -161,8 +174,22 @@ export function panorama(land,origin,res=0,moved){
       else if(h!==0){c=h<0?0x8fa34e:0xaab686;wet=false}
     }
     if(ghosts.length&&!close)h=ghostGround(land.w,x,z,h)
+    let kind=wet?1:0
+    for(const site of canyons){
+      const s=canyonSample(site,x,z)
+      if(!s)continue
+      const d=Math.abs(s.lateral)
+      // At either mouth, the profile fades into the surrounding hills.
+      // Use the same base slope there as the nearby sector grid.
+      if(!close)h=s.weight<1&&d<=s.wall?r.height(x,z):canyonHeight(site,x,z,h)
+      if(s.weight>.02&&d<=s.wall){
+        const river=site.kind==='gorge'&&d<=s.width/2
+        kind=river?1:site.kind==='slot'?254:255
+        c=river?0x397182:canyonTint(site,s)
+      }
+    }
     const terrain=fields.length?fieldHeight(fields,[x,z],h):h
-    const k=vertex(a.v,terrain-(res?0:.65),b.v,c,wet?1:0)
+    const k=vertex(a.v,terrain-(res?0:.65),b.v,c,kind)
     if(i&&j)indices.push(k-stride-1,k-1,k-stride,k-1,k,k-stride)
   }
   function elevation(p){

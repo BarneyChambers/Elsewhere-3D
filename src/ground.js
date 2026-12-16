@@ -3,6 +3,7 @@ import {area,hits,dist,SIZE,HALF,width,street,lane,water,hash,random,add,sub,uni
 import {paintAirfield} from './airfield-paint.js'
 import {riverEdge} from '../Elsewhere/src/drainage.js'
 import {softGround} from './ground-cover.js'
+import {dryWash} from './shore.js'
 import {motorSite,forecourtAxis} from './motor-sites.js'
 import {roadMaterials,roadSurface} from './road-profile.js'
 
@@ -181,6 +182,26 @@ function curve(ctx,f,p,stage,o){
 }
 export function brookPath(f,o){
   return path({kind:'area',p:riverEdge(f,-1).concat(riverEdge(f,1).reverse())},o)
+}
+function paintBeds(ctx,beds,o){
+  // Rock and sand have no lane markings. Their blue channel can
+  // distinguish the exposed formation, worn path and seasonal wash.
+  for(const {ring,code} of beds){
+    ctx.fillStyle='rgb('+groundInk(rock)+',193,'+(166+8*code)+')'
+    ctx.fill(path({kind:'area',p:ring},o))
+  }
+}
+function paintWash(ctx,f,p){
+  const trail=f.canyon.part==='trail'
+  if(!trail&&!dryWash(f))return
+  ctx.setLineDash([])
+  const w=trail?1.34:width(f.tags)
+  ctx.lineWidth=w+.32
+  ctx.strokeStyle='rgb('+groundInk(sand)+',168,174)'
+  ctx.stroke(p)
+  ctx.lineWidth=w*.81
+  ctx.strokeStyle=trail?'rgb('+groundInk(sand)+',218,234)':'rgb('+groundInk(sand)+',192,184)'
+  ctx.stroke(p)
 }
 // The sheet itself is a mesh. Expose the wet rock behind the spray,
 // leaving the ordinary stream above the lip and the pool at the foot.
@@ -377,9 +398,15 @@ export function paint(tile,res=1024) {
   // and submerged sidings must never be projected onto the water mask.
   const sorted=fs.filter(f=>f.kind!=='point'&&!f.tags.building&&!f.propertyId&&!f.port).sort((a,b)=>layer(a)-layer(b))
   const roads=[],bridges=[]
+  let beds=tile.canyonBeds
   for(const f of sorted){
+    if(beds&&layer(f)>=3){
+      paintBeds(ctx,beds,o)
+      beds=null
+    }
     const t=f.tags,p=path(f,o)
-    if(f.kind==='area'){
+    if(f.canyon)paintWash(ctx,f,p)
+    else if(f.kind==='area'){
       if(f.abbey?.kind==='close')continue
       if(f.ghost){
         const m={town:grass,green:grass,yard:mud,pit:rock}[f.ghost.kind]
@@ -429,13 +456,14 @@ export function paint(tile,res=1024) {
         ctx.restore()
       }
     } else if(lane(t)||t.bridge) (t.bridge?bridges:roads).push([f,p])
-    else if(f.cataract){
+    else if(f.cataract||tile.canyonBeds&&f.widths&&tile.canyons.some(s=>s.channel===f.id)){
       ctx.fillStyle=groundColor(sea,185)
       ctx.fill(brookPath(f,o))
-      fallBed(ctx,f,o)
+      if(f.cataract)fallBed(ctx,f,o)
     }
     else {curve(ctx,f,p,1,o);curve(ctx,f,p,2,o)}
   }
+  if(beds)paintBeds(ctx,beds,o)
   loadingLines(ctx,tile,o)
   for(const group of [roads,bridges])for(let stage=0;stage<=2;stage++)for(const [f,p] of group)curve(ctx,f,p,stage,o)
   markCrossings(ctx,fs,o)

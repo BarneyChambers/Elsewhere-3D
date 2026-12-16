@@ -1,5 +1,6 @@
 import {karstSurvey} from './karst.js'
 import {fallNames} from '../Elsewhere/src/falls.js'
+import {canyonAt,canyonSample,canyonPoint} from '../Elsewhere/src/canyons.js'
 import {sedimentCoast} from '../Elsewhere/src/sediment.js'
 import {campusWalk} from '../Elsewhere/src/university.js'
 import {structureAt} from '../Elsewhere/src/grade.js'
@@ -19,6 +20,25 @@ function distance(f,p){
 
 // A read-only view over the source features, including keys that need no 3D
 // geometry (language variants, parcel tenure, access, governance, etc.).
+function canyonSurvey(world,p){
+  const site=canyonAt(world,...p),q=site&&canyonSample(site,...p)
+  if(!q||q.weight<.03||Math.abs(q.lateral)>q.wall+45)return
+  const {kind,name,rock,riverName,channel}=site
+  const floor=canyonPoint(site,q.along)
+  const level=world.groundAt(...floor)
+  const rims=[-1,1].map(side=>{
+    const bank=canyonSample(site,...add(floor,site.v,side))
+    return world.groundAt(...add(floor,site.v,side*bank.wall))
+  })
+  const rise=world.groundAt(...p)-level
+  const position=Math.abs(q.lateral)
+  const flank=(position-q.width/2)/(q.wall-q.width/2)
+  const place=position>=q.wall-2?'Rim':position<=q.width/2?kind==='slot'?'Dry wash':'River':
+    kind==='gorge'&&position<q.width/2+22?'Bank':kind==='gorge'&&Math.abs(flank-.43)<.04?'Middle terrace':'Wall'
+  return {id:site.id,kind,name,rock,channel,riverName,place,width:q.width,level,
+    rise:Math.max(0,rise),depth:Math.max(...rims)-level}
+}
+
 export function inspect(world,p){
   const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
@@ -140,6 +160,7 @@ export function inspect(world,p){
       aboard:vessel?.port.count,vessel:vessel?.tags.name,stack:a.kind==='stack'?a.count:undefined,
       line:rail?.line,spur:rail?.metres}
   }
+  const canyon=canyonSurvey(world,p)
   const parcels=world.parcelsIn(centerBox(p,1.8))
   const lot=parcels.find(f=>inShape(p,f))||parcels.find(f=>f.buildingId===features[0]?.id)
   const c=world.countryAt(...p),l=world.languageAt(...p),h=world.habitatAt(...p),w=world.watercourseAt(...p)
@@ -157,6 +178,7 @@ export function inspect(world,p){
     ...(abbey&&{abbey}),
     ...(ghost&&{ghost}),
     ...(waterfall&&{waterfall}),
+    ...(canyon&&{canyon}),
     ...(levels&&{levels}),features:features.slice(0,42)
   }
 }
