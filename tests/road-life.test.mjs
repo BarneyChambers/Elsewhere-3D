@@ -216,6 +216,62 @@ test('collision impulses hand control to the vehicle physics exactly once and co
   assert(state.vehicles[v.id].rolling)
 })
 
+test('a car on its last few ticks in view still sees physical vehicles beyond the traffic radius',()=>{
+  const g=localGame(),{sim,net}=g.traffic
+  for(const c of sim.travellers.slice())sim.remove(c)
+  const lane=[...net.edges.values()].find(e=>e.way==='r0'&&e.u[0]>.99&&e.from.p[0]===64)
+  // The retirement sweep is periodic. An outbound driver can still be
+  // visible at 322 m with a vehicle just over 326 m from the player.
+  g.p=[-166,lane.offset]
+  sim.untilRefresh=.85
+  const ahead=sim.enter(lane,160.42-lane.from.p[0])
+  const driver=sim.enter(lane,151.8-lane.from.p[0],{speed:13})
+  g.traffic.update(g,0)
+  const v=g.traffic.cars.get(driver.id)
+  const stopped=g.traffic.cars.get(ahead.id)
+  g.traffic.recover(g,stopped,'breakdown')
+  const deck=g.space.decks.get(stopped.id)
+  assert(dist(stopped.p,g.p)>326 && dist(v.p,g.p)<318)
+  for(let i=0;i<15;i++){
+    g.time+=.05
+    g.traffic.update(g,.05)
+    assert(!carPair(v,deck,carSpec(v)),'touched the car before leaving the active area')
+  }
+  assert.equal(driver.waiting,'queue')
+  assert(v.v<2 && v.p[0]<stopped.p[0]-4.5,'slow to a crawl before reaching the stopped car')
+})
+
+test('a reversing queue keeps its wheel direction and hazard lights through a file save',async()=>{
+  const g=localGame(),{sim,net}=g.traffic
+  for(const c of sim.travellers.slice())sim.remove(c)
+  sim.untilRefresh=10
+  const lane=[...net.edges.values()].find(e=>e.way==='r0'&&e.u[0]>.99&&e.from.p[0]===-64)
+  const car=sim.enter(lane,40)
+  car.back=2
+  const start=car.p[0]
+  for(let k=0;k<5;k++){
+    g.time+=.05
+    g.traffic.update(g,.05)
+  }
+  const v=g.traffic.cars.get(car.id)
+  assert(v.p[0]<start-.4)
+  assert.equal(v.gear,-1)
+  assert.equal(v.signal,2)
+  assert(v.v<0 && v.travel<0)
+  assert(Math.abs(v.travel+car.metres)<1e-6,'signed wheel distance leaves the service odometer intact')
+  const saved=await portable(g.snapshot())
+  const restored=localGame({saved})
+  const resumed=restored.traffic.cars.get(car.id)
+  assert.equal(resumed.signal,2)
+  assert.equal(resumed.gear,-1)
+  assert.equal(resumed.travel,v.travel)
+  restored.traffic.update(restored,.05)
+  assert(resumed.travel<v.travel && resumed.p[0]<v.p[0])
+  const invalid=structuredClone(saved)
+  invalid.roadLife.agents.find(c=>c.id===car.id).reversed=40
+  assert.throws(()=>validateSurvivor(invalid),/street traffic/)
+})
+
 test('independent wheel phases and steering angles fit beside the shared lamp bit',()=>{
   const fit={hub:.32}
   for(const wheelAngle of [-.51,-.23,0,.17,.51])for(const travel of [0,3.5,23,352.4,5038]){

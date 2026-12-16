@@ -1,7 +1,7 @@
 import {StreetNetwork} from '../Elsewhere/src/traffic-network.js'
 import {StreetLife,streetRadius,streetStep} from '../Elsewhere/src/street-life.js'
 import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
-import {add,clamp,dist2,facing,heading,lerp,mix,roll,tileAt,turn} from './geo.js'
+import {add,clamp,facing,heading,lerp,mix,roll,tileAt,turn} from './geo.js'
 import {bodyContact} from './body-contact.js'
 import {camper} from './caravan.js'
 import {assignSeries,carBounds} from './range.js'
@@ -29,7 +29,9 @@ function blockers(g){
   // Decks already describe the loaded, physical fleet. A wreck moved
   // by the player has changed owners but still has only one footprint.
   for(const {v,w,d,wreck} of g.space.decks.values()){
-    if(v.traffic||dist2(v.p,g.p)>326**2)continue
+    // Traffic can drive beyond its spawn radius between retirements.
+    // Test distance from each approaching car in the shared solver.
+    if(v.traffic)continue
     const curb=!v.incident&&!v.rolling&&v.id!==g.driving&&(wreck||v.generated||v.parked)
     list.push({p:v.p,u:v.u,y:v.y,speed:v.v||0,curb,incident:v.incident,length:w,width:d})
   }
@@ -152,7 +154,9 @@ export class RoadLife{
         f.p=v.p;f.y=v.y;f.yaw=v.yaw;f.travel=v.travel;f.t=-1
       }
       const yaw=heading(c.u),steer=turn(v.yaw??yaw,yaw)
-      v.p=c.p;v.yaw=yaw;v.u=c.u;v.v=c.speed;v.travel=c.metres
+      v.p=c.p;v.yaw=yaw;v.u=c.u;v.v=c.speed
+      // Reversing adds to the odometer and subtracts from wheel rotation.
+      v.travel=c.metres-2*(c.reversed||0)
       if(c.waiting==='reversing'){
         v.v=-1.96
         v.gear=-1
@@ -167,7 +171,8 @@ export class RoadLife{
       v.ride=undefined
       v.headlights=dark&&!c.parked
       v.brake=!!c.braking&&!c.parked
-      v.wheelAngle=clamp(steer*2.55/Math.max(.09,streetStep*c.speed),-.51,.51)
+      const travel=v.v<0?v.v*streetStep:Math.max(.09,streetStep*v.v)
+      v.wheelAngle=clamp(steer*2.55/travel,-.51,.51)
       if((v.signal||0)!==(c.indicator||0))indicate(v,c.indicator||0,g.time)
       if(v.signal)v.signalUntil=g.time+1
       v.parked=!!c.parked
