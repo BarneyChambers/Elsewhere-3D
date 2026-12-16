@@ -384,6 +384,7 @@ export function dressFurniture(m,room,style,empty=false){
   const focus=focusTable(room)
   let others=0
   for(const [i,f] of room.fittings.entries()){
+    if(room.zones&&['bed','kitchen','desk','wardrobe','counter','files'].includes(f.type))continue
     const {type}=f,base=type==='wardrobe'&&!f.model?f.h:tops[type]
     if(base===undefined)continue
     const r=random(hash('details/'+i,room.salt)),s=surface(m,f,room.y+base,f===focus?r:null)

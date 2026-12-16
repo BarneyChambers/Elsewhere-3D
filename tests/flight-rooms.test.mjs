@@ -72,3 +72,27 @@ test('flyovers, underground views and corners outside a footprint never select a
   assert.equal(view.scene.children.length,0)
   assert(!view.flightFloors.get(s)?.[1])
 })
+
+test('the live renderer uses the installed lights and refreshes only the switched floor',()=>{
+  const {g,base,s,draw,view}=inspect()
+  g.flight=null
+  const r=g.room=g.space.level(base,2)
+  const lamp=r.luminaires.find(l=>l!==r.primary)||r.luminaires[0]
+  assert.ok(lamp)
+  g.y=s.y+2*s.rise
+  g.p=lamp.p
+  const lights=[]
+  draw(null,lights)
+  assert.ok(lights.some(l=>l.fitting&&l.p===lamp.p&&l.floor===g.y))
+  const first=view.interiors.get(r).mesh
+  const other=view.interiors.get(g.space.level(base,1)).mesh
+  draw()
+  assert.equal(view.interiors.get(r).mesh===first,true)
+  g.unlit={[r.id]:true}
+  const unlit=[]
+  draw(null,unlit)
+  assert.ok(!unlit.some(l=>l.fitting&&l.floor===g.y))
+  assert.equal(view.interiors.get(r).mesh!==first,true)
+  assert.equal(view.interiors.get(g.space.level(base,1)).mesh===other,true)
+  assert.equal(first.parent,null)
+})

@@ -59,7 +59,7 @@ export function renderCraft(app,g){
   }).join('')
   let info=''
   if(it){
-    const hob=g.hob,stove=hob?.caravan?'Caravan stove':'Steam hob'
+    const hob=g.hob,stove=hob?.caravan?'Caravan stove':hob?.hearth?'Hearth':hob?.type==='stove'?'Kitchen hob':'Steam hob'
     const fire=r.fire?'<div class="needItem '+(g.atFire?'enough':'')+'">'+icon('fire',21)+'<span>'+(hob?stove:'Lit campfire')+'</span>'+
       (g.atFire?icon('check',15):g.bag.fire?button('use:fire','Place','camp'):button('recipe:fire','Recipe','arrow'))+'</div>':''
     const made=g.prepared?.[r.id]

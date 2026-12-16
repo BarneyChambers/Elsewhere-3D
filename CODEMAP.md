@@ -282,7 +282,13 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 
 ### Interior plans
 
-Organise floor plans, access and stairs. Generate short and long interiors, attics, halls, fittings, furniture and room stock.
+Fit households and workplaces to the walkable polygon and the [shared household brief](https://github.com/BarneyChambers/Elsewhere/blob/main/src/dwellings.js). Check stairs, doorways and the line of sight to each appliance before furnishing the next space.
+
+- **Source** [usable floor](src/interior-space.js) · [wall runs and private rooms](src/room-runs.js) · [homes](src/domestic-plan.js) · [radial dwellings](src/hearth-plan.js) · [offices](src/office-plan.js)
+- **Source** [fitting geometry](src/fitting-tools.js) · [bedchambers](src/bedchamber.js) · [kitchens](src/kitchen.js) · [seating](src/sitting-room.js) · [personal collections](src/collections.js) · [workstations](src/workstations.js)
+- **Source** [palette](src/room-palette.js) · [partitions](src/partitions.js) · [ceiling](src/ceiling.js) · [services](src/interior-services.js) · [switches and hearths](src/room-power.js)
+- **Tests** [occupied floors](tests/occupied-floors.test.mjs) · [indoor actions](tests/indoor-actions.test.mjs)
+- **Tools** [study bundler](tools/study-bundle.mjs) · [interior build](tools/interiors.mjs) · [viewer](tools/interiors.html) · [controls](tools/interior-view.js) · [fitted parcels](tools/occupied-study.js) · [study lighting](tools/room-renderer.js)
 
 - **Source** [floor-path](src/floor-path.js) · [floor-plans](src/floor-plans.js) · [floor-space](src/floor-space.js) · [stair-frame](src/stair-frame.js) · [stairs](src/stairs.js) · [interior](src/interior.js) · [interior-art](src/interior-art.js) · [interior-fixtures](src/interior-fixtures.js) · [door-leaf](src/door-leaf.js)
 - **Source** [interior-props](src/interior-props.js) · [interior-stock](src/interior-stock.js) · [furnishings](src/furnishings.js) · [room-style](src/room-style.js) · [attics](src/attics.js) · [halls](src/halls.js) · [seating](src/seating.js) · [loose-props](src/loose-props.js)

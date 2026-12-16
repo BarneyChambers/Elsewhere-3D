@@ -80,6 +80,10 @@ function checkInventory(s){
   for(const [,bag] of entries(s.cache,'stored inventory'))inventory(bag,'stored inventory')
   if(s.taps!==undefined)for(const [,n] of entries(s.taps,'sink reserves'))
     check(integer(n,0,reserveBottles),'sink reserves')
+  if(s.hearths!==undefined)for(const [,until] of entries(s.hearths,'hearths'))
+    check(within(until,0,s.clock+420),'hearths')
+  if(s.unlit!==undefined)for(const [,off] of entries(s.unlit,'light switches'))
+    check(off===true,'light switches')
   if(s.fridges!==undefined)for(const [key,unit] of entries(s.fridges,'refrigerators')){
     check(Object.hasOwn(s.cache,key)&&record(unit)&&within(unit.checked,0,Number.MAX_SAFE_INTEGER)&&
       (unit.backup===undefined||within(unit.backup,0,unit.checked+batteryMinutes)),'refrigerator settings')

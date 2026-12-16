@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elsewhere · Interiors</title>
+<style>
+:root{--paper:#f1eee6;--ink:#252b25;--rule:#cbc9bb;--sage:#324e43}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:15px/1.38 "Segoe UI",sans-serif}
+body{display:grid;grid-template-columns:304px 1fr}
+aside{display:flex;flex-direction:column;padding:29px 27px;overflow:auto;gap:20px}
+header{border-bottom:1px solid var(--rule);padding-bottom:21px}
+h1{font:44px/.99 Georgia,serif;letter-spacing:-1.9px;margin:14px 0 0}
+sup{font:italic 16px Georgia;letter-spacing:0;color:#8e6246;vertical-align:top}
+.kicker,label.text{display:block;font-size:10px;font-weight:650;letter-spacing:1.65px;text-transform:uppercase}
+.kicker{letter-spacing:3px;display:flex;gap:11px;align-items:center}
+svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.4}
+label.text{margin-bottom:7px;color:#58655a}
+button,input,select{font:inherit;color:inherit;min-width:0;border:1px solid #c2c2b5;border-radius:5px;background:transparent;padding:9px 12px}
+button,select{cursor:pointer}select{width:100%;padding-right:4px;background:#f9f7f2}
+button:hover{background:#e2e4d9}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #dc8848;outline-offset:2px}
+form{display:grid;grid-template-columns:1fr 94px;gap:14px 10px}
+.wide{grid-column:1/-1}#seed{width:100%;font-variant-numeric:tabular-nums;background:#f9f7f2}
+.next{display:flex;align-items:center;justify-content:space-between;background:var(--sage);color:#fff;border:0;padding:11px 15px}
+.next:hover{background:#456559}.next span{font-size:18px}
+#views{display:flex;flex-wrap:wrap;gap:5px}
+#views button{font-size:13px;padding:6px 9px}
+#views [aria-pressed=true]{color:var(--paper);background:var(--ink);border-color:var(--ink)}
+.facts{border-top:1px solid var(--rule);padding-top:16px;font-variant-numeric:tabular-nums}
+.facts div{display:flex;align-items:center;justify-content:space-between;margin:4px 0;font-size:13px}
+.facts strong{font:24px/1.1 Georgia,serif}
+footer{margin-top:auto;color:#69716b;font-size:12px}footer div{margin-bottom:9px}
+main{min-width:0;min-height:0;position:relative;background:#242423;overflow:hidden}
+canvas{display:block;touch-action:none;width:100%;height:100%;cursor:grab}canvas:active{cursor:grabbing}
+main section{position:absolute;left:22px;right:22px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;gap:6px}
+main section>*{pointer-events:auto}
+.top{top:20px}.bottom{bottom:20px}
+.chip{color:#f8f6ef;background:rgba(24,28,25,.78);border-radius:7px;backdrop-filter:blur(9px);padding:9px 14px;font-size:13px}
+.controls{display:flex;gap:6px;align-items:center}
+.controls button{border-color:#ffffff3b;color:#fbf7f3;padding:6px 12px;font-size:13px}
+.controls button:hover{background:#ffffff24}
+#night{accent-color:#d16d37}#error{position:fixed;top:25%;left:30%;max-width:60%;color:white;background:#883b2b;padding:16px}
+.plate{display:block}.plate aside,.plate section{display:none}.plate main{height:100%}
+@media(max-height:750px){aside{padding:18px 21px;gap:14px}h1{font-size:36px;margin-top:9px}header{padding-bottom:14px}footer{font-size:11px}}
+@media(max-width:820px){body{grid-template-columns:242px 1fr}aside{padding:17px;gap:14px}main section{left:12px;right:12px}.hint{display:none}}
+@media(max-width:640px){body{grid-template-columns:1fr;grid-template-rows:49svh auto;overflow:auto}main{grid-row:1;position:sticky;top:0;z-index:1}
+aside{overflow:visible}header{display:flex;align-items:center;justify-content:space-between}h1{font-size:28px;margin:0}.bottom{bottom:10px}.top{top:10px}}
+</style></head>
+<body>
+<aside>
+<header><div class="kicker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20V8l10-5 10 5v12H2ZM2 8l10 5 10-5M12 13v7M7 10.5v-5m10 5v-5"/></svg>Elsewhere</div><h1>Interiors <sup>02</sup></h1></header>
+<form id="go">
+<div class="wide"><label class="text" for="category">Find a home or workplace</label>
+<select id="category">
+<option value="any">All homes</option>
+<optgroup label="Households"><option value="cooking">Kitchen &amp; island</option><option value="gaming">Game collection</option><option value="music">Music studio</option><option value="records">Record collection</option><option value="reading">Reading room</option><option value="garden">Indoor garden</option><option value="ceramics">Ceramics</option></optgroup>
+<optgroup label="Regional construction"><option value="felt">Felt &amp; timber</option><option value="reed">Thatch &amp; reeds</option><option value="clay">Earth &amp; lime</option><option value="carved">Carved wood</option><option value="zellij">Zellij</option><option value="tatami">Tatami</option><option value="cane">Cane &amp; bamboo</option><option value="lattice">Lattice screens</option><option value="log">Log construction</option></optgroup>
+<optgroup label="Workplaces"><option value="office">Office</option></optgroup></select></div>
+<div><label class="text" for="seed">Start at seed</label><input id="seed" type="number" required min="0" max="4294967295" step="1" value="7"></div>
+<div><label class="text" for="level">Storey</label><select id="level"></select></div>
+<div class="wide" style="display:flex;gap:7px"><button type="submit">Find</button><button class="next" id="next" type="button" style="flex:1">Next match <span>→</span></button></div>
+</form>
+<div><label class="text">Look around</label><div id="views"></div></div>
+<div class="facts">
+<div><strong id="name"></strong><span id="area"></span></div>
+<div><span id="family"></span><span id="year"></span></div>
+<div><span id="activity"></span><span id="people"></span></div>
+<div><span id="count"></span><span id="polys"></span></div></div>
+<footer><div>Each search fits a new floor using the game generator. The seed shows the first matching parcel.</div>Inspection lighting · Offline 3D study</footer>
+</aside>
+<main>
+<canvas id="frame" aria-label="Generated floor"></canvas>
+<section class="top"><span class="chip" id="focus">Building…</span><label class="chip"><input type="checkbox" id="night"> Evening</label></section>
+<section class="bottom"><span class="chip hint">Drag to look around · Scroll to zoom</span><div class="chip controls"><button id="reset">Reset view</button><button id="save">Save PNG</button></div></section>
+</main>
+<div id="error" role="alert" hidden></div>
+<script>/*bundle*/</script></body></html>

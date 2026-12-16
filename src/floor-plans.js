@@ -1,7 +1,7 @@
 import {add,basis,clamp,dist2,dot,hash,normal,random,sub} from './geo.js'
 import {placeKind} from './places.js'
 import {needsApproach} from './floor-space.js'
-import {chordPlacement,orientHome} from './aat-layouts.js'
+import {chordPlacement} from './aat-layouts.js'
 
 // Width along the wall, depth into the room and height, in metres.
 // The two larger bathrooms reserve the walking space inside their walls
@@ -30,32 +30,13 @@ export function upstairsUse(base,level){
   return 'office'
 }
 
-// Target positions are fractions of the footprint measured across and into
-// the building from the entry. The household activity determines which
-// spaces belong together. Each family has multiple possible arrangements.
-const homes={
-  studio:{bed:[.1,.89],cook:[.92,.44],wash:[.94,.96],living:[.13,.32],entry:'trunk',extra:'desk lamp armchair plant'},
-  galley:{bed:[.95,.88],cook:[.04,.42],wash:[.06,.94],living:[.84,.28],entry:'console',extra:'cabinet dining island plant'},
-  family:{bed:[.06,.94],cook:[.94,.15],wash:[.5,.96],living:[.06,.29],entry:'hallstand',second:[.94,.84],extra:'dining armchair bookcase lamp'},
-  shared:{bed:[.07,.16],cook:[.47,.95],wash:[.94,.87],living:[.14,.62],entry:'shelf',second:[.94,.12],extra:'desk wardrobe files plant'},
-  atelier:{bed:[.08,.48],cook:[.93,.17],wash:[.13,.96],living:[.86,.89],entry:'trunk',extra:'bench lamp bookcase cabinet'},
-  study:{bed:[.94,.59],cook:[.22,.96],wash:[.91,.98],living:[.09,.2],entry:'console',extra:'bookcase armchair desk bookcase'},
-  parlour:{bed:[.55,.98],cook:[.07,.71],wash:[.96,.63],living:[.8,.13],entry:'hallstand',extra:'television armchair lamp dining'},
-  terrace:{bed:[.9,.15],cook:[.88,.98],wash:[.08,.12],living:[.12,.91],entry:'console',extra:'plant armchair dining plant'},
-  lodgings:{bed:[.15,.97],cook:[.12,.07],wash:[.8,.07],living:[.93,.5],entry:'trunk',second:[.87,.95],extra:'wardrobe desk trunk bookcase'}
-}
+// Household descriptions still inform stories and save-compatible names.
+// The occupied floor solver derives positions directly from usable space.
+const homes=['studio','galley','family','shared','atelier','study','parlour','terrace','lodgings']
 const preferred={
   meal:'family',pieDay:'galley',bottling:'galley',traveller:'lodgings',departure:'shared',
   letters:'study',birdwatch:'study',garden:'terrace',seedlings:'terrace',cards:'parlour',lateShow:'parlour',
   sewingRoom:'atelier',clocks:'atelier',painter:'atelier',medic:'studio',radio:'studio'
-}
-
-// Keep the resident's activity visible beyond the one table carrying the
-// pickup. Fitting this replaces one optional piece from the same budget.
-const companions={
-  meal:'armchair',pieDay:'island',bottling:'rack',traveller:'trunk',departure:'trunk',
-  letters:'bookcase',birdwatch:'bookcase',garden:'plant',seedlings:'plant',cards:'armchair',
-  lateShow:'television',sewingRoom:'wardrobe',clocks:'files',painter:'cabinet',medic:'cabinet',radio:'desk'
 }
 
 const workplaces={
@@ -89,12 +70,12 @@ export function planFor(room,story,area){
   if(kind==='home'&&!room.store){
     if(room.campus==='residence'||room.abbey==='dormitory'){
       const name=r.pick(['shared','lodgings'])
-      return {name,home:true,story,...homes[name]}
+      return {name,home:true,story}
     }
     const suitable=area<81?['studio','galley','study','terrace']:room.tier>0?['parlour','family','study','terrace','galley']:
-      room.tier<0?['atelier','shared','lodgings','galley','family']:Object.keys(homes)
+      room.tier<0?['atelier','shared','lodgings','galley','family']:homes
     const name=suitable.includes(preferred[story])&&r()<.52?preferred[story]:r.pick(suitable)
-    return {name,home:true,story,...homes[name]}
+    return {name,home:true,story}
   }
   const academic=room.campus==='research'||(room.campus==='science'&&room.level)?'laboratory':
     room.campus==='pavilion'?'pavilion':kind
@@ -215,132 +196,6 @@ function geometry(room,e,place,sizes){
     }
   }
   return {r,front,into,x,z,width,depth,pos,hand,target,wall,island,separate}
-}
-
-const vanity=[.49,.33,1.78]
-const washSpace=new Set(['washroom','bathroom','washbasin','cloakroom'])
-
-// A full toilet and basin sometimes miss the last strip of solid wall
-// beside a staircase. Only search for a narrow hand basin in those homes.
-// The normal placement checks keep the entrance, stairs and cupboard
-// approaches clear. Avoid windows so the mirror always has a backing.
-export function finishWashSpace(room,place,resident){
-  const items=room.fittings
-  if(items.some(f=>washSpace.has(f.type)))return
-  const [w,d]=vanity,margin=w*.5+.148
-  const fit=()=>{
-    for(const wall of room.walls){
-      const span=wall.len-2*margin
-      if(span<0)continue
-      const start=add(wall.a,wall.inward,d*.5+.109)
-      const axis=[wall.inward[1],-wall.inward[0]],n=Math.max(1,Math.ceil(span/.08))
-      for(let i=0;i<=n;i++){
-        const x=margin+span*i/n
-        if(wall.holes.some(h=>Math.abs(h.x-x)<(w+h.w)*.5+.024))continue
-        const p=add(start,wall.u,x)
-        if(resident?.room===room.id&&dist2(resident.p,p)<.84**2)continue
-        const piece=place('washbasin',p,axis,vanity)
-        if(piece){piece.compact=true;return true}
-      }
-    }
-    return false
-  }
-  if(fit())return
-  // If necessary, replace a floor lamp with a light over the mirror.
-  // Keep every other item's original position and dressing index.
-  for(let i=0;i<items.length;i++){
-    if(items[i].type!=='lamp')continue
-    const [lamp]=items.splice(i,1)
-    if(fit()){items.splice(i,0,items.pop());return}
-    items.splice(i,0,lamp)
-  }
-}
-
-export function arrangeHome(room,e,plan,area,place,sizes){
-  const g=geometry(room,e,place,sizes)
-  if(room.fabricPlan)plan=orientHome(room,g,plan)
-  const {r,front,into,wall,island,separate}=g
-  const {name,cook,wash,living}=plan
-  const limit=clamp(Math.round(area/8.8),7,37)
-  // Stack water services on the same side of the home where possible.
-  const start=room.fittings.length
-  let bath=area>=98&&wall('washroom',wash)||area>=68&&wall('bathroom',wash)
-  const privateBed=anchor=>wall('bed',anchor,null,'bedroom')
-  let bed=area>=103&&name!=='studio'&&privateBed(plan.bed)||wall('bed',plan.bed)||wall('cot',plan.bed)
-  let kitchen=wall('kitchen',cook)||wall('kitchenette',cook)
-  bath||=area>=48&&wall('bathroom',wash)||wall('washbasin',wash)
-  if(!bed||!kitchen||!bath){
-    // Retry cramped flats before adding optional furniture. The stair, entry
-    // stash and player clearance stay fixed, including in existing saves.
-    const list=room.fittings
-    const quality=()=>Number(!!bed)*4+Number(!!kitchen)*2+Number(!!bath)
-    let best={bed,kitchen,bath,score:quality(),items:list.slice(start)}
-    for(const anchor of [plan.bed,cook,living,wash]){
-      list.length=start
-      bed=wall('cot',anchor)
-      kitchen=wall('kitchenette',cook)||wall('sinkUnit',cook)
-      bath=wall('washbasin',wash)||wall('cloakroom',wash)
-      if(quality()>best.score)best={bed,kitchen,bath,score:quality(),items:list.slice(start)}
-      if(best.score===7)break
-    }
-    list.splice(start,list.length-start,...best.items)
-    bed=best.bed;kitchen=best.kitchen;bath=best.bath
-  }
-  if(plan.second&&area>=89){
-    const second=area>=145&&privateBed(plan.second)||wall('bed',plan.second)||wall('cot',plan.second)
-    if(second)separate(second)
-  }
-  if(name==='galley'||name==='terrace')separate(kitchen)
-  else separate(bed,area<87||name==='studio'?'screen':'divider')
-  const cold=wall('fridge',cook,kitchen)
-  const towards=(a,b)=>a.map((v,i)=>v*.64+b[i]*.36)
-  const dining=towards(cook,[.5,.5])
-  const shared=['family','shared','galley','lodgings'].includes(name)
-  const work=['study','atelier'].includes(name)
-  const seat=work?'armchair':name==='parlour'||name==='terrace'?'sofa':'couch'
-  const angle=r()<.5?front:into
-  const table=island(work?'bench':shared?'dining':'table',work?towards(living,[.5,.5]):dining,angle)
-    ||wall(work?'bench':'table',work?living:cook)||bath&&wall('wallTable',living)
-  const sofa=wall(seat,living)
-  if(!cold&&room.fittings.length<limit)wall('cabinet',cook)
-  if(sofa&&area>85&&!work){
-    const n=normal(sofa.u)
-    place('coffeeTable',add(sofa.p,n,1.53),sofa.u)
-    if(name==='parlour'||name==='family'){
-      const other=[-sofa.u[0],-sofa.u[1]]
-      place('television',add(sofa.p,n,3.42),other)
-    }
-  }
-  if(room.fittings.length<limit)wall('wardrobe',plan.bed,bed)
-  if(table&&shared&&area>136)separate(kitchen,'screen')
-  if(table&&room.fittings.length<limit){
-    const type=companions[plan.story]
-    if(type==='armchair'){
-      const q=basis(table.p,table.u),side=normal(table.u)
-      if(!place(type,q(table.w/2+1.25,0),side))place(type,q(-table.w/2-1.25,0),[-side[0],-side[1]])
-    }else if(type&&!room.fittings.some(f=>f.type===type))wall(type,living,table)
-  }
-  const lounge=towards(living,[.5,.5])
-  const signature=room.tier>0?['armchair','bookcase','island']:room.tier<0?['trunk','bench']:[]
-  const extras=signature.concat(plan.extra.split(' '),['lamp','desk','cabinet','plant','bookcase','armchair','trunk'])
-  for(const type of extras){
-    if(room.fittings.length>=limit)break
-    if(type==='television'&&room.fittings.some(f=>f.type===type))continue
-    if(type==='dining'||type==='island')island(type,dining,angle)
-    else wall(type,type==='wardrobe'?plan.second:type==='desk'||type==='lamp'?plan.bed:lounge)
-  }
-  // Large flats have separate bedrooms and a shared dining or work space.
-  if(area<172)return
-  const corners=[[.22,.22],[.77,.23],[.24,.78],[.76,.77]]
-  for(const corner of corners){
-    if(room.fittings.length>=limit)break
-    const f=island(work?'desk':shared?'dining':'armchair',corner,angle)
-    if(f){
-      const q=basis(f.p,f.u)
-      place(work?'files':shared?'plant':'lamp',q(f.w*.5+.79,0),f.u)
-      if(!shared&&!work)place('coffeeTable',q(0,1.49),f.u)
-    }
-  }
 }
 
 const fixtures={

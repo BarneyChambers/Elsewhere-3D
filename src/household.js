@@ -12,7 +12,7 @@ export function utilityCutoff(g,key){
 }
 
 export function utilityReport(g){
-  return [['power','Fridge power'],['water','Mains water']].map(([key,name])=>{
+  return [['power','Mains power'],['water','Mains water']].map(([key,name])=>{
     const end=utilityCutoff(g,key)
     return name+(g.clock>=end?' off':end===Infinity?' on':' until Day '+(1+end/day))
   }).join(' · ')
@@ -23,7 +23,7 @@ export function announceOutages(g,start){
   for(const key of ['power','water']){
     const end=utilityCutoff(g,key)
     if(start>=end||g.clock<end)continue
-    const note=key==='power'?'Fridge power is off. Fit a battery for 12 hours of cooling.':
+    const note=key==='power'?'Mains power is off. Use a hearth for cooking and a battery for 12 hours of fridge cooling.':
       'Mains water is off. Each sink has three bottles in reserve.'
     g.log(note)
     g.message(note,6)

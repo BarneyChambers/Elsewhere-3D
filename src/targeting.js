@@ -89,6 +89,10 @@ export function objectTarget(g,view,item,action,range){
   // standing on it, even when facing away from that point.
   if(action==='water'||action==='transit'&&d<=(item.levels?2.45:1.16))return {tier:3,score:d,d}
   const y=item.y??g.space.height(p)
+  if(item.type==='switch'){
+    if(g.space.cast(g.p,g.y+1.2,p,y,.018)<.98)return
+    return hit(g,view,d,boxDepth(view,p,y-.137,item.u,.25,.274,.097))
+  }
   if(!['car','build','search','exchange'].includes(action)&&d>.76){
     const ratio=g.space.cast(g.p,g.y+1.2,p,y+.41,.026,item.id)
     if(ratio<1-.69/d)return

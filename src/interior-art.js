@@ -33,7 +33,7 @@ export function furnishingHeight(room,p,u,w,d){
     const dx=f.p[0]-p[0],dz=f.p[1]-p[1]
     const x=Math.abs(dot(f.u,u)),z=Math.abs(dot(f.u,v))
     if(Math.abs(dx*u[0]+dz*u[1])>(w+f.w*x+f.d*z)*.5||Math.abs(dx*v[0]+dz*v[1])>(d+f.w*z+f.d*x)*.5)continue
-    const top=f.type==='desk'||f.type==='kitchen'?1.38:f.h
+    const top=f.gallery||f.uppers?2.68:f.type==='desk'||f.type==='kitchen'?1.49:f.h
     height=Math.max(height,top)
   }
   return height

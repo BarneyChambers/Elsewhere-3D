@@ -1,0 +1,86 @@
+import {T} from './mesh.js'
+import {scale} from './geo.js'
+import {black,brass,ivory,metal,steel} from './fitting-tools.js'
+
+function partition(g,f,s){
+  const {w,h,d,kind}=f,{box,flat,face}=g
+  const glass=kind==='glass',tile=kind==='tile',paper=kind==='shoji'
+  const steelFrame=glass||kind==='steel'
+  const trim=steelFrame?metal:s.trim,post=glass?.057:.068
+  const patterned=paper||['lattice','woven','mashrabiya','jali'].includes(kind)
+  const wall=tile?0xc5c5b5:paper?0xf0e7cd:kind==='adobe'?0xccac86:s.wall
+  const base=glass?.873:patterned?.344:h-.01
+  const fabric=tile?T.wallTile:kind==='adobe'?T.clay:glass?T.wainscot:T.limewash
+  box(0,0,.006,w,base,d-.009,wall,fabric)
+  if(patterned||glass){
+    const n=Math.max(1,Math.round(w/(paper?.74:glass?1.37:.72)))
+    const interval=w/n
+    for(let i=0;i<n;i++){
+      const x=w*((i+.5)/n-.5)
+      const skin=glass?T.partitionGlass:paper?T.frosted:kind==='jali'?T.fret:kind==='woven'?T.knit:T.screen
+      const c=glass?0x91b2c0:paper?ivory:s.wood
+      face(x,0,base,interval,h-base,c,skin,0,1,paper?1:2)
+      if(i)box(x-interval/2,0,base,post,h-base,d+.004,trim,T.wood)
+      if(glass){
+        for(const y of [1.12,1.173])face(x,.001,y,interval,.024,0xcdcdc6,T.frosted)
+        for(const k of [-1,1])g.rod(x-.137*k,.003,1.55,x-.02*k,.003,1.71,.004,0xacc3c3,T.metal,4)
+      }
+      if(paper)for(let k=1;k<4;k++)box(x+(k/4-.5)*interval,0,base,.018,h-base,d*.414,trim,T.wood)
+    }
+    const spacing=paper?.386:.897
+    if(!glass)for(let y=base+spacing;y<h;y+=spacing)box(0,0,y,w,.021,d*.423,trim,T.wood)
+    box(0,0,base-.031,w,.066,d,trim,glass?T.metal:T.wood)
+  }
+  for(const y of [.016,h-.098])box(0,0,y,w,.079,d+.014,trim,steelFrame?T.metal:T.wood)
+  for(const sign of [-1,1])box(sign*(w-post)/2,0,0,post,h,d+.016,trim,steelFrame?T.metal:T.wood)
+  if(!f.frame)return
+  const door=1.38,x=(w+door)*.5
+  box(x,0,2.165,door,h-2.165,d-.018,glass?0x71878c:wall,glass?T.partitionGlass:fabric)
+  for(const hand of [-1,1])
+    box(x+hand*(door-.058)/2,0,0,.058,h,d+.057,trim,steelFrame?T.metal:T.wood)
+  box(x,0,2.117,door,.082,d+.052,trim,steelFrame?T.metal:T.wood)
+  flat(x,0,.021,door,.151,trim,T.wood)
+  if(paper||kind==='lattice'||tile){
+    // The pocket panel is drawn parked, clear of the walkable opening.
+    const width=Math.min(w-.16,1.326)
+    box(w/2-width/2-.094,d/2+.014,.026,width,2.067,.037,tile?0xaab7b6:s.wood,tile?T.frosted:T.wood)
+    box(w/2-.218,d/2+.041,.949,.037,.212,.029,steel,T.metal)
+  }else{
+    box(w/2-.172,d/2+.008,1.043,.102,.151,.02,ivory,T.porcelain)
+    box(w/2-.172,d/2+.025,1.079,.043,.068,.024,metal,T.enamel)
+  }
+}
+
+function files(g,f,r){
+  const {w,d,h}=f,{box,face}=g,z=d/2
+  const tint=r.pick([0x778179,0x787f80,0x66685b,0x695848,0xa3a090])
+  box(0,0,0,w,h,d,scale(tint,.74),T.metal)
+  const n=Math.max(2,Math.round(h/.376))
+  for(let i=0;i<n;i++){
+    const b=(i+.5)*h/n
+    box(0,z,b-h/n*.452,w-.026,h/n*.904,.021,tint,T.metal)
+    face(0,z+.012,b+.024,.142,.064,ivory,T.paper)
+    box(0,z+.021,b-.059,.196,.032,.041,black,T.metal)
+    g.disc(w*.323,z+.016,b+.034,.014,steel,T.metal,6)
+  }
+  for(let i=0;i<r.int(1,4);i++){
+    const a=r(-.154,.14)
+    box(.046,-.038,h+i*.041,.25,.04,.317,ivory,T.paper,a)
+    box(.046,-.038,h+i*.041+.04,.27,.004,.321,r.pick([0xb0804d,0x56687c,0x515d50]),T.cloth,a)
+  }
+}
+
+export function partitions(g,f,s,r){
+  if(f.type==='partition')partition(g,f,s)
+  else if(f.type==='files')files(g,f,r)
+  else if(f.type==='counter'&&f.service){
+    const {w,d,h}=f,{box}=g
+    box(0,0,0,w-.068,h-.078,d-.036,s.wood,T.wood)
+    box(0,0,h-.079,w,.079,d,0x526371,T.slab)
+    for(let j=0;j<5;j++)box(-.427,.098,h+j*.026,.238,.026,.304,j%2?ivory:s.ink,T.paper,r(-.089,.081))
+    box(.325,.091,h+.002,.298,.068,.189,black,T.enamel)
+    box(.325,.086,h+.071,.316,.063,.068,metal,T.enamel)
+    box(0,d*.5,h-.326,w*.37,.143,.016,brass,T.brass)
+  }else return false
+  return true
+}

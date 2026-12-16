@@ -7,6 +7,7 @@ import {sip} from './food-props.js'
 import {useFind,transcribe,isPaper,includeParcel,markSearched,nextRing,clockText} from './finds.js'
 import {addStock} from './local-stock.js'
 import {announceOutages,fillBottle,settleFridge} from './household.js'
+import {canCook} from './room-power.js'
 import {advanceShelter,shelterWarning} from './shelter-care.js'
 import {advanceGarments} from './garment-care.js'
 import {isWearable} from './infected-gear.js'
@@ -132,11 +133,14 @@ export class Survival {
   }
   get activeFires(){return this.structures.filter(b=>b.type==='fire'&&b.until>this.clock)}
   canUseService(f){
+    if(f.type==='stove')return !!this.room&&f.room===this.room.id&&!this.driving&&!this.flight&&
+      Math.abs(f.y-this.y-.8)<.93&&this.space.cast(this.p,this.y+1.19,f.p,f.y,.028,f.unit||f.id)>.96
     return !this.room&&!this.driving&&!this.flight&&Math.abs(f.y-this.y-1)<1.14&&
       this.space.cast(this.p,this.y+1.19,f.p,f.y,.028,f.id)>.96
   }
   get hob(){
-    if(this.room||this.driving||this.flight||!this.space?.nearby)return undefined
+    if(this.driving||this.flight||!this.space?.nearby)return undefined
+    if(this.room)return this.space.nearby(this.p,'fixtures',2.48,this.room).find(f=>f.type==='stove'&&canCook(this,f)&&this.canUseService(f))
     return this.space.nearby(this.p,'fixtures',2.48).find(f=>f.type==='boiler'&&this.canUseService(f))||campSource(this)
   }
   get atFire(){return this.activeFires.some(b=>dist2(b.p,this.p)<25)||!!this.hob}

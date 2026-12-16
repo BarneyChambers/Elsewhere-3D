@@ -39,6 +39,7 @@ import {boarding,tickBoard,exitPoint} from './boarding.js'
 import {interactionStep,startInteraction} from './interaction.js'
 import {windowTarget,patchWindow} from './window-repair.js'
 import {tapLabel} from './household.js'
+import {cookInside,stoveLabel,switchLabel,flipSwitch} from './room-power.js'
 import {airframes} from './airframes.js'
 import {restoreAircraft,integrateAircraft,unloadAircraft,parkedPlanes,parkBeforeTravel,aircraftSnapshot,boardAircraft,exitAircraft,aircraftStep} from './aircraft.js'
 import {aircraftTarget,doorScan,doorTarget,interactionView,objectTarget} from './targeting.js'
@@ -64,7 +65,7 @@ import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
 
-const fields=('seed nonce mode slot postcard testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments tradeskills trailPack finishedShelves prepared finds prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode slot postcard testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments tradeskills trailPack finishedShelves prepared finds prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   // Clock edits, sleep, travel and restored games all cross the same water levels.
@@ -530,10 +531,12 @@ export class Game extends Survival{
     for(const f of a.nearby(p,'fixtures',3.75,this.room)){
       if(f.levels&&Math.abs(f.y-this.y-1.29)>1.15)continue
       if(f.room&&f.room!==this.room?.id)continue
-      if(f.site&&!this.canUseService(f))continue
+      if((f.site||f.type==='stove')&&!this.canUseService(f))continue
       if(f.type==='garage')push(f,'garage',f.name,2.91)
       else if(f.type==='transit')push(f,'transit',f.name,3.47)
       else if(f.type==='water')push(f,'fixture',tapLabel(this,f),3.61)
+      else if(f.type==='stove')push(f,'fixture',stoveLabel(this,f),2.47)
+      else if(f.type==='switch')push(f,'fixture',switchLabel(this,f),1.91)
       else push(f,'fixture',f.name,2.47)
     }
     for(const s of this.structures){
@@ -593,6 +596,8 @@ export class Game extends Survival{
     if(f.action==='fixture'){
       if(obj.type==='seat')sit(this,obj)
       else if(obj.type==='water')this.use('empty',obj)
+      else if(obj.type==='stove')cookInside(this,obj)
+      else if(obj.type==='switch')flipSwitch(this,obj)
       else if(obj.type==='boiler'){
         if(this.hob)this.onPanel('craft',{group:'Cooking'})
       }else if(obj.type==='charger'){

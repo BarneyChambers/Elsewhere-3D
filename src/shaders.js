@@ -1,6 +1,6 @@
 import {workcloth} from './workwear.js'
 import {deformFace,facialDetail,jacketMask} from './expression.js'
-import {canyonStone} from './mesh.js'
+import {canyonStone,T} from './mesh.js'
 import {signWidth} from './label-atlas.js'
 import {signalGlass} from './signals.js'
 import {grimeFinish} from './road-dirt.js'
@@ -733,7 +733,7 @@ flat varying int matID;
 varying vec2 st;
 void main(){
  if(cutaway>.5)discard;
- if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44)discard;
+ if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44||matID==${T.partitionGlass})discard;
  if((matID==14||matID==16||matID==17)&&texture(book,vec3(st,float(matID))).a<.44)discard;
  if(matID==91&&frondGap(st))discard;
  if((matID==84||matID==87||matID==89)&&reliefGap(matID,st))discard;
@@ -1633,6 +1633,14 @@ void main(){
       max(1.-smoothstep(.023,.041,motif),1.-smoothstep(.009,.016,ridge));
    vec3 dye=mix(albedo,vec3(.657,.306,.157),1.-smoothstep(.161,.173,diamond));
    albedo=mix(dye,vec3(.854,.68,.427),pattern*.78)*(.49+.62*thread);
+ }
+ if(m==${T.partitionGlass}){
+   // Thin internal glass shares the opaque room batch. Retain a sparse
+   // ordered sample of highlights, without drawing the whole room twice.
+   float pane=mod(floor(gl_FragCoord.x)+3.*floor(gl_FragCoord.y),9.);
+   if(pane>0.)discard;
+   albedo*=.83+.16*cos(st.x*4.5+st.y*4.);
+   spec=.68;shine=.29;
  }
  if(m==102){
    albedo*=.83+.15*tex(13,st*.997)+.088*sin(st.x*149.37);

@@ -4,7 +4,7 @@ import {esc} from './icons.js'
 // costs and seeded encounters, never the positions of features on the map.
 const supply=[0,1,3,5,8,14,30,-1]
 const choices={
-  power:['Fridge power',supply],
+  power:['Mains power',supply],
   water:['Mains water',supply],
   needs:['Hunger and thirst',[.5,.75,1,1.5,2]],
   learning:['Skill gains',[.5,1,1.5,2,3]],

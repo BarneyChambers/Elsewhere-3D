@@ -6,7 +6,9 @@ import {dist2} from './geo.js'
 const count=6
 const same=(a,b)=>a&&b&&a.p[0]===b.p[0]&&a.p[1]===b.p[1]&&a.y===b.y&&a.kind===b.kind
 function power(l,day,time){
+  if(l.primary)return .12
   switch(l.kind){
+    case 'fitting':return .319-.104*day
     case 'porch':return .504*(1-day)
     case 'room':return .247
     case 'display':return .573-.167*day
@@ -34,7 +36,7 @@ export class LampPool{
       if(planar>58**2||Math.abs(dy)>16)continue
       let rank=planar+dy*dy*1.46
       if(l.kind==='fire'||l.kind==='porch'||l.kind==='beacon')rank*=.53
-      else if(l.kind==='display')rank*=.758
+      else if(l.kind==='display'||l.fitting)rank*=.758
       else if(l.bounds)rank=rank*1.34+14
       else if(l.kind==='neon')rank*=.78+day*.42
       if(rank*.824>score[count-1])continue

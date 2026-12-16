@@ -4,16 +4,28 @@ import {livingSpace,inBay} from './garage-space.js'
 import {arrangeHall,hallPiece,hallSizes} from './halls.js'
 import {interiorStyle,hangPictures,furnishingHeight} from './interior-art.js'
 import {insideFloor,walkingGrid,openRoutes,needsApproach,servicePiece} from './floor-space.js'
-import {planFor,arrangeHome,arrangeWorkplace,clearApproach,finishWashSpace,planSizes,upstairsUse} from './floor-plans.js'
+import {planFor,arrangeWorkplace,clearApproach,planSizes,upstairsUse} from './floor-plans.js'
 import {expandRooms,enclose,bathroomParts,drawFitting,bathFloor} from './interior-fixtures.js'
 import {identity} from './local-stock.js'
 import {household} from './outbreak.js'
 import {dressFurniture,placeFind} from './interior-props.js'
 import {shelves} from './interior-stock.js'
-import {Batch,T} from './mesh.js'
+import {Batch,STRIDE,T} from './mesh.js'
 import {weatherFacade} from './facade-age.js'
 import {onStair,stairMesh,reserved} from './stairs.js'
 import {furniture} from './furnishings.js'
+import {floorBrief} from './interior-space.js'
+import {domesticPlan} from './domestic-plan.js'
+import {fittingFrame} from './fitting-tools.js'
+import {bedchamber,radialCeiling} from './bedchamber.js'
+import {lightingPlan,interiorLights} from './interior-services.js'
+import {kitchen} from './kitchen.js'
+import {sittingRoom} from './sitting-room.js'
+import {workstation} from './workstations.js'
+import {officePlan} from './office-plan.js'
+import {partitions} from './partitions.js'
+import {officeCeiling,studioCeiling} from './ceiling.js'
+import {roomPalette,occupiedFinish} from './room-palette.js'
 import {add,sub,normal,dot,unit,dist,centroid,rect,area,inShape,basis,scale,at,random,hash,clamp,TAU} from './geo.js'
 
 // Rooms are planned once in the generation worker. Only lightweight footprints,
@@ -76,6 +88,13 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
   const bay=room.garage
   if(bay&&inBay(bay,room.center,e.u,.6,.6))room.center=add(door,e.out,-1.52)
   const areaM=Math.abs(area(ps))-(bay?bay.width*bay.d:0),plan=planFor(room,placeType,areaM)
+  room.brief=floorBrief(room,f)
+  room.zones=null
+  room.office=null
+  room.luminaires=null
+  room.switch=null
+  room.primary=null
+  room.bath=null
   room.layout=plan.name;room.variant=plan.variant||0
   room.finish=roomFinish(room)
   const threshold=room.hall?1.41:areaM<70?.64:e.w>5.2?1.06:.84
@@ -143,7 +162,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
     }
   }
   // An entrance-side container is guaranteed to have interaction space.
-  const shelf=along(plan.entry,true)||(plan.home&&along('trunk',true))
+  const shelf=plan.home?domesticPlan(room,e,grid):plan.name==='office'?officePlan(room,e,grid):along(plan.entry,true)
   const atDoor=add(door,e.out,-.57)
   const first=shelf?.p||(inShape(atDoor,f)?atDoor:room.center)
   room.counter=!!(shelf&&room.store&&!room.level&&!room.hall&&(placeType!=='office'||seed%4===0))
@@ -151,13 +170,19 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
   tile.loot(id+'/shelf',first,floor+(shelf?Math.min(1.37,shelf.h):.54),room.type,room.name,id,{place:placeType,fitting:'shelf',counter:room.counter,company:room.level?undefined:room.company})
   if(!shelf)room.satchel=first
   if(room.hall)arrangeHall(room,e,place,shapeOK,along,style)
+  else if(plan.home||room.office){
+    room.finish=occupiedFinish(room)
+    lightingPlan(room,grid)
+    if(room.switch){
+      const {p,u,h}=room.switch
+      tile.fixtures.push({p,u,y:floor+h,id:id+'/lighting',room:id,type:'switch',name:'Light switch'})
+    }
+    if(plan.home&&!room.level&&tile.spawns)household(tile,room,grid,e.out)
+  }
   else{
-    if(plan.home)arrangeHome(room,e,plan,areaM,place,sizes)
-    else arrangeWorkplace(room,e,plan,areaM,place,sizes)
+    arrangeWorkplace(room,e,plan,areaM,place,sizes)
 
     openRoutes(room,grid,shelf)
-    if(plan.home&&!room.level&&tile.spawns)household(tile,room,grid,e.out)
-    if(plan.home)finishWashSpace(room,place,tile.spawns?.at(-1))
     expandRooms(room)
     room.lamps=room.lamps.filter(p=>shapeOK(p,room.u,3.14,.76)&&furnishingHeight(room,p,room.u,3.14,.76)<2.64)
   }
@@ -181,7 +206,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
       tile.fixtures.push({id:key,p,y:floor+h,type:'bed',name:'Sleep 4 hours',room:id})
     }else if(type==='couch'||type==='sofa'||type==='armchair'){
       const arm=type==='armchair'
-      tile.fixtures.push({id:key,p,y:floor+(arm?.44:.546),floor,type:'seat',
+      tile.fixtures.push({id:key,p,y:floor+(piece.seat??(arm?.44:.546)),floor,type:'seat',
         name:arm?'Sit in chair':'Sit on sofa',front:normal(piece.u),depth:piece.d,span:arm?0:.62,room:id})
     }else if(type==='washbasin'||type==='bath'||type==='cloakroom'){
       const q=add(p,piece.u,piece.w*.25)
@@ -190,7 +215,12 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
       const name=type==='trunk'?'Travel trunk':type==='shelf'?'Wall shelves':'Display case'
       tile.loot(key,p,floor+Math.min(h,1.1),type==='trunk'?'bag':room.type,name,id,{place:placeType,fitting:type==='shelf'?'rack':type})
     }else if(type==='kitchen'||type==='kitchenette'||type==='sinkUnit'){
-      tile.fixtures.push({id:key,p,y:floor+h,type:'water',name:'Fill a bottle at the sink',room:id})
+      const tap=piece.sink==null?p:add(p,piece.u,piece.sink)
+      tile.fixtures.push({id:key,p:tap,y:floor+h,type:'water',name:piece.waterJar?'Fill a bottle from the water jar':'Fill a bottle at the sink',room:id})
+      if(piece.hob!=null&&!piece.waterJar)tile.fixtures.push({id:key+'/hob',unit:key,
+        p:add(p,piece.u,piece.hob),y:floor+h+.035,type:'stove',name:'Cook at the hob',room:id})
+    }else if(type==='hearth'){
+      tile.fixtures.push({id:key,p,y:floor+h,type:'stove',hearth:true,name:'Cook at the hearth',room:id})
     }else if(['market','till','industrial','files','counter','clothing','bookcase'].includes(type)){
       const kind=({market:room.type==='medical'?'medical':'food',till:'parts',industrial:'tools',files:'library',counter:'parts',clothing:'clothes',bookcase:'library'})[type]
       const label=({market:'Shop shelf',till:'Till',industrial:'Stock rack',files:'Filing cabinet',counter:'Counter',clothing:'Clothing rail',bookcase:'Bookcase'})[type]
@@ -279,6 +309,15 @@ function fitting(m,f,y,r,style,room,visited){
   const legs=(top,color=timber)=>{for(const s of [-1,1])for(const t of [-1,1])box(s*(w*.5-.09),t*(d*.5-.09),0,.083,top,.083,color)}
   // Furniture contact shadows are baked into the same small room batch.
   floorShadow(m,room,f)
+  if(room.zones){
+    const frame=fittingFrame(m,f,y)
+    const rng=random(hash(type+'/'+room.fittings.indexOf(f),room.brief.seed))
+    if(bedchamber(frame,f,style,rng,room.stairs?.ceiling||2.92))return
+    if(kitchen(frame,f,style,rng,room.stairs?.ceiling||2.92))return
+    if(sittingRoom(frame,f,style,rng,visited))return
+    if(partitions(frame,f,style,rng))return
+    if(type==='desk'){workstation(frame,f,style,rng);return}
+  }
   if(hallSizes[type]){hallPiece(m,f,y);return}
   if(drawFitting(m,f,y,style,timber,visited))return
   if(type==='plant'){pot(0,0,0,1.13);return}
@@ -391,15 +430,20 @@ export function roomStock(room,cache,previous){
   }
   return state
 }
-export function roomBatch(room,empty=false,brokenPanes,wear=0,stock){
+export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   const m=new Batch(room.center),r=random(room.salt)
   if(wear)weatherFacade(m,room,wear)
   if(room.stairs)stairMesh(m,room)
-  const style=interiorStyle(room)
+  const base=interiorStyle(room)
+  const style=room.zones?roomPalette(room,base):base
   lining(m,room,r,style,brokenPanes)
   const light=room.center,y=room.y
   const excess=(room.stairs?.ceiling||2.92)-2.92
-  ceilingLamp(m,room,style)
+  if(style.radial)radialCeiling(m,room,style)
+  else if(!room.office&&!room.luminaires?.some(l=>l.kind==='pendant'))ceilingLamp(m,room,style)
+  if(room.luminaires)interiorLights(m,room,style,power?.dark)
+  if(room.office)officeCeiling(m,room)
+  else if(room.zones&&!style.radial&&(room.brief.conversion||room.brief.activity==='music'))studioCeiling(m,room,style)
   for(const [i,p] of room.lamps.entries()){
     const u=room.u,pt=basis(p,u)
     m.box(p,y+2.719,2.34,.081,.343,0x444542,T.metal,u,true)
@@ -431,6 +475,19 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock){
       m.flat(p,u,y+.018+j*.001,.245,.331,0xc9b592,j===0&&notices?T.paper:T.cloth)
     }
   }
-  return m.bake()
+  const batch=m.bake()
+  if(power?.dark||power?.outage){
+    // Keep every fitting in one draw. Switching at night changes the
+    // bulbs, while a power cut also blanks the screens and audio racks.
+    const a=batch.data
+    for(let i=8;i<a.length;i+=STRIDE){
+      if(a[i]===T.light||a[i]===T.tube){
+        a[i]=T.solid;a[i+1]=0x94918a
+      }else if(power.outage&&(a[i]===T.neon||a[i]===T.screen)){
+        a[i]=T.solid;a[i+1]=0x22272b
+      }
+    }
+  }
+  return batch
 }
 

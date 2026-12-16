@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {advance,aimAt,flat,world} from './fixture.mjs'
 import {planRoom} from '../src/interior.js'
+import {recordDwelling} from '../Elsewhere/src/dwellings.js'
+import {walkingGrid} from '../src/floor-space.js'
 import {items} from '../src/items.js'
 import {packing} from '../src/packing.js'
 import {vicinity} from '../src/vicinity.js'
@@ -13,13 +15,19 @@ function house(saved){
   const tile=flat()
   const room={id:'parcel/0',type:'home',store:false,business:'house',y:0,
     p:[[-6,-8],[6,-8],[6,8],[-6,8]],box:[-6,-8,6,8],u:[1,0],door:[0,-8]}
+  room.tags={building:'house'}
+  recordDwelling({heat:.5,wet:.5,year:2019,wealth:.79,density:.52,lang:'en'},2286,room.tags)
   planRoom({seed:2286,fixtures:tile.fixtures,obstacle(){},
     loot(id,p,y,kind,name,room,info){tile.containers.push({id,p,y,kind,name,room,...info})}},
   room,room,{wall:0,w:12,p:room.door,out:[0,-1],u:room.u})
   tile.rooms.push(room)
   const f=tile.containers.find(o=>o.fitting==='fridge'),tap=tile.fixtures.find(o=>o.type==='water')
   const g=world({testKit:false,saved},tile)
-  g.p=[f.p[0]+1.3,f.p[1]]
+  const grid=walkingGrid(room,[0,-7.13])
+  assert(grid.walk(room.fittings))
+  const kitchen=room.fittings.find(f=>f.sink!=null)
+  tap.approach=grid.approach(kitchen,kitchen.sink)
+  g.p=grid.approach(room.fittings.find(f=>f.type==='fridge'))
   aimAt(g,f.p,f.y)
   return {g,f,tap}
 }
@@ -34,7 +42,7 @@ test('utility cutoffs respect the mode and the exact day boundary',()=>{
   assert.match(utilityReport(g),/power until Day 2.*water on/)
   g.advance(1)
   assert.match(utilityReport(g),/power off.*water on/)
-  assert.match(g.records.at(-1).text,/Fridge power/)
+  assert.match(g.records.at(-1).text,/Mains power/)
   g.rules={power:0,water:0}
   for(g.mode of ['explore','horde'])assert.match(utilityReport(g),/power on.*water on/)
 })
@@ -134,7 +142,7 @@ test('a removed or replaced refrigerator cannot take a battery through an old se
 test('a sink can exchange a bottle in an overflowing pack without losing water or its reserve',()=>{
   const {g,tap}=house()
   g.clock=utilityCutoff(g,'water')
-  g.p=[tap.p[0]+1.3,tap.p[1]]
+  g.p=tap.approach
   aimAt(g,tap.p,tap.y)
   g.bag={}
   for(const [id,n] of Object.entries({berries:6,empty:1,cloth:1,thread:1,wire:1,cell:1,fuse:1,
@@ -155,7 +163,7 @@ test('a sink can exchange a bottle in an overflowing pack without losing water o
 test('a sink draws its own reserve only after cutoff and only for successful fills',()=>{
   const {g,tap}=house()
   g.clock=utilityCutoff(g,'water')-1
-  g.p=[tap.p[0]+1.3,tap.p[1]]
+  g.p=tap.approach
   aimAt(g,tap.p,tap.y)
   g.bag={empty:5}
   assert.equal(g.prompt.item.id,tap.id)
@@ -197,6 +205,8 @@ test('legacy saves start without cooling credit and invalid household records ar
   h.reveal(f)
   assert.deepEqual(h.cache[f.id],{spoiled:1})
   assert.throws(()=>validateSurvivor({...old,taps:{sink:4}}),/sink reserves/)
+  assert.throws(()=>validateSurvivor({...old,hearths:{studio:old.clock+421}}),/hearths/)
+  assert.throws(()=>validateSurvivor({...old,unlit:{studio:41}}),/light switches/)
   for(const unit of [null,{checked:'now'},{checked:20,backup:2000}]){
     assert.throws(()=>validateSurvivor({...old,fridges:{[f.id]:unit}}),/refrigerator/)
   }

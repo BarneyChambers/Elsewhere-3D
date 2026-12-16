@@ -55,7 +55,7 @@ function itemPage(item,jobs){
     related.add('keeping-a-household')
   }else if(item.group==='Provisions')facts.push(['Shelf life',item.id==='spoiled'?'Already spoiled':'Does not spoil'])
   if(recipe){
-    const station=recipe.bench?'Workbench':recipe.fire?'Lit campfire, steam hob or caravan stove':'None'
+    const station=recipe.bench?'Workbench':recipe.fire?'Kitchen hob, hearth, lit campfire, steam hob or caravan stove':'None'
     const costs=r=>Object.entries(r.cost).map(([id,n])=>n+' × '+items[id].name).join(' · ')
     facts.push(['Ingredients per batch',costs(recipe)],['Makes',recipe.n+' × '+item.name],
       ['Workstation',station],['Skill practice',skills[recipe.skill]])

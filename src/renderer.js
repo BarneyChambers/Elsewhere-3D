@@ -48,6 +48,7 @@ import {shutterHeight} from './garage-space.js'
 import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
 import {LampPool} from './local-lights.js'
+import {burning,mains,switchedOff} from './room-power.js'
 import {RoadEffects} from './road-effects.js'
 import {bendLamps} from './lamp-impact.js'
 import {bendTrees} from './tree-impact.js'
@@ -808,6 +809,7 @@ export class View {
   }
   roomDetails(g,lights){
     const near=this.interiors
+    const outage=!mains(g)
     const show=room=>{
       if(!room?.fittings)return
       let t=near.get(room)
@@ -815,11 +817,13 @@ export class View {
       const glazing=g.glassChanges.get(room.stairs?.id||room.id)
       const wear=visibleWear(g,room)
       const stock=roomStock(room,g.cache,t?.stock)
-      if(!t||t.empty!==empty||t.glazing!==glazing||t.wear!==wear||t.stock!==stock){
+      const dark=switchedOff(g,room),off=!!room.zones&&outage
+      if(!t||t.empty!==empty||t.glazing!==glazing||t.wear!==wear||t.stock!==stock||t.dark!==dark||t.off!==off){
         if(t){t.mesh.removeFromParent();t.mesh.geometry.dispose()}
-        const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined,wear,stock)),this.mat,true)
+        const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined,wear,stock,
+          {dark,outage:off})),this.mat,true)
         this.scene.add(mesh)
-        near.set(room,t={mesh,empty,glazing,wear,stock})
+        near.set(room,t={mesh,empty,glazing,wear,stock,dark,off})
       }
       t.seen=g.time;t.frame=this.count
     }
@@ -842,7 +846,8 @@ export class View {
       if(base?.id!==s.id)return
       // Only the adjoining landings connect visually through a stairwell.
       for(const i of [index-1,index+1])show(flight?this.flightLevel(base,i):g.space.level(base,i))
-      if(index)indoor(active,active.center)
+      if(index&&!switchedOff(g,active))indoor(active,active.primary?.p||active.center)
+      if(outage&&active.zones)return
       for(const i of [index,index-1]){
         if(i>=0&&i<s.levels-1)lights.push({p:add(s.p,s.u,s.length-.383),y:s.y+(i+1)*s.rise,
           kind:'room',bounds:active.box,floor:s.y+i*s.rise,cold:active.finish?.cold})
@@ -876,9 +881,21 @@ export class View {
           if(y>room.y+2.92+radius)continue
         }
         show(room)
-        if(room!==active&&dx*dx+dz*dz<235)indoor(room,room.center)
+        if(room!==active&&dx*dx+dz*dz<235&&!switchedOff(g,room))indoor(room,room.primary?.p||room.center)
         if(room===active||dx*dx+dz*dz<120)strips(room)
       }
+    }
+    // Pool the floor's installed fixtures in the existing six shader slots.
+    // The shadow map follows the main source, never one per point light.
+    if(active?.luminaires&&!switchedOff(g,active)){
+      for(const f of active.luminaires)if(dist2(f.p,g.p)<144){
+        lights.push({p:f.p,y:active.y+f.h-.066,kind:f.kind==='panel'?'strip':'fitting',
+          fitting:true,bounds:active.box,floor:active.y,cold:!!f.cold,primary:f===active.primary})
+      }
+    }
+    if(active&&burning(g,active.id)){
+      const f=active.fittings?.find(f=>f.type==='hearth')
+      if(f)lights.push({kind:'fire',p:f.p,y:active.y+f.h+.12,bounds:active.box,floor:active.y})
     }
     for(const [room,t] of near){
       if(g.time-t.seen>2.7||!g.space.get(room.center)){
@@ -1325,9 +1342,9 @@ export class View {
       this.scene.overrideMaterial=null
     }
     u.roomLamp.value.w=0
-    if(room?.center&&room.fittings){
+    if(room?.center&&room.fittings&&!switchedOff(g,room)){
       const l=this.roomLight,b=room.box
-      this.pos(room.center,room.y+2.33,l.position)
+      this.pos(room.primary?.p||room.center,room.y+2.33,l.position)
       u.roomLamp.value.set(l.position.x,l.position.y,l.position.z,room.finish?.cold?2:1)
       u.roomExtent.value.set(b[0]-this.origin[0],b[1]-this.origin[1],b[2]-this.origin[0],b[3]-this.origin[1])
       if(q>0){

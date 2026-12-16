@@ -25,7 +25,7 @@ test('wiki recipes list actual costs, yields, skills, workstations and ingredien
     const page=byId.get('item-'+recipe.id),facts=Object.fromEntries(page.facts)
     assert.equal(facts.Makes,recipe.n+' × '+items[recipe.id].name)
     assert.equal(facts['Skill practice'],skills[recipe.skill])
-    assert.equal(facts.Workstation,recipe.bench?'Workbench':recipe.fire?'Lit campfire, steam hob or caravan stove':'None')
+    assert.equal(facts.Workstation,recipe.bench?'Workbench':recipe.fire?'Kitchen hob, hearth, lit campfire, steam hob or caravan stove':'None')
     const costs=Object.entries(recipe.cost)
     assert.equal(facts['Ingredients per batch'].split(' · ').length,costs.length)
     for(const [id,n] of costs){

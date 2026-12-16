@@ -105,7 +105,10 @@ export function walkingGrid(room,entry){
       }
     }
   }
-  function stamp({p,u,w,d}){
+  const dividers=[]
+  function stamp(f){
+    const {p,u,w,d}=f
+    if(f.type==='partition'||f.type==='screen'||f.type==='divider')dividers.push(f)
     const a=w/2+radius,c=d/2+radius
     const dx=(Math.abs(u[0])*a+Math.abs(u[1])*c)/step,dz=(Math.abs(u[1])*a+Math.abs(u[0])*c)/step
     const ix=(p[0]-ox)/step,iz=(p[1]-oz)/step
@@ -135,6 +138,7 @@ export function walkingGrid(room,entry){
 
   function walk(fittings){
     open.set(free)
+    dividers.length=0
     for(const piece of fittings){
       if(piece.parts)piece.parts.forEach(stamp)
       else stamp(piece)
@@ -152,24 +156,37 @@ export function walkingGrid(room,entry){
     }
     return !s||[-.7,.7].every(z=>closest(onStair(s,-.73,z),.54)>=0)
   }
-  function approach(f){
+  // A reachable cell can be in the bathroom on the far side of the
+  // partition. Test the actual segment from the approach to the control.
+  function clearSight(q,p){
+    for(const f of dividers){
+      const [a,b]=f.u,h=f.w*.5+.085,v=f.d*.5+.085
+      const x=q[0]-f.p[0],z=q[1]-f.p[1],dx=p[0]-q[0],dz=p[1]-q[1]
+      const l=x*a+z*b,t=z*a-x*b,w=dx*a+dz*b,d=dz*a-dx*b
+      if(Math.abs(l+w*.5)<=h+Math.abs(w)*.5&&Math.abs(t+d*.5)<=v+Math.abs(d)*.5&&
+        Math.abs(l*d-t*w)<=h*Math.abs(d)+v*Math.abs(w))return false
+    }
+    return true
+  }
+  function approach(f,offset=0){
     if(f.parts)return approach(f.parts[0])
     const v=normal(f.u),front=f.d*.5+.64
-    const pt=f.entrance||add(f.p,v,front)
-    let k=closest(pt,.42)
-    if(k<0&&!f.entrance){
-      const t=Math.max(.22,Math.min(f.w*.36,.84))
-      for(const a of [t,-t]){
-        k=closest(add(pt,f.u,a),.38)
-        if(k>=0)break
-      }
+    const target=offset?add(f.p,f.u,offset):f.p
+    const pt=f.entrance||add(target,v,front)
+    const t=Math.max(.22,Math.min(f.w*.36,offset?.53:.84))
+    for(let i=0;i<(f.entrance?1:3);i++){
+      const k=closest(i?add(pt,f.u,i===1?t:-t):pt,i?.38:.42)
+      if(k<0)continue
+      const q=[ox+k%cols*step,oz+Math.floor(k/cols)*step]
+      if(f.entrance||!dividers.length||clearSight(q,target))return q
     }
-    return k<0?null:[ox+k%cols*step,oz+Math.floor(k/cols)*step]
+    return null
   }
   return {walk,approach}
 }
 
-const decor=new Set(['plant','lamp','partition','divider','coffeeTable','island','noticeboard','shower'])
+const decor=new Set(['plant','lamp','partition','divider','coffeeTable','island','noticeboard','shower',
+  'nightstand','worktop','amplifier','radiator','benchSeat'])
 export const servicePiece=f=>!!f.entrance||['bed','cot','kitchen','kitchenette','sinkUnit','washbasin','cloakroom'].includes(f.type)
 export const needsApproach=f=>!decor.has(f.type)
 

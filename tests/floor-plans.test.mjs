@@ -74,7 +74,9 @@ test('larger households have individually accessible bedrooms and small studios 
     if(room.layout==='studio'){studios++;assert.equal(rooms.length,0)}
     if(rooms.length===2)double++
     for(const bed of rooms){
-      assert.equal(bed.model,'bed')
+      assert.equal(bed.type,'bed')
+      assert.ok(bed.sleep&&bed.d>=1.95&&bed.w>=.9)
+      assert.ok(room.zones.some(z=>z.role==='bedroom'&&z.door))
       assert(tile.fixtures.some(f=>f.type==='bed'&&f.p===bed.p))
     }
     const small=parcel(n,'house',6.4,8.1).room
