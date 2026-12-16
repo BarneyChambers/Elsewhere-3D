@@ -1,5 +1,6 @@
 import {standardRules} from './world-rules.js'
 import {button,esc,icon} from './icons.js'
+import {landformAlbum} from './formation-cards.js'
 
 export const collections=['On the road','Local life','City walks','Side streets','High & low','Port & quad','Water & stone','Waterfalls','Canyons','Power & radio','Service yards','River bends','Sea inlets',
   'Windward','High tide','Cinder','Rime ice','Rime pass','Ochre','Vine steps','Vine roads','City lines','Old town','Upstairs','Foundry','Reed Vale']
@@ -449,7 +450,8 @@ export function tripState(files,id,survival,nonce){
   return saved
 }
 
-export function galleryHTML({card,survival},files){
+export function galleryHTML({card,survival,model,profile},files,formations){
+  if(model&&formations?.length)return landformAlbum(formations,model,profile)
   const main=postcards.find(t=>t.id===card)||postcards[0]
   const {start,picture}=files[main.id]
   const index=postcards.indexOf(main)+1
@@ -472,7 +474,7 @@ export function galleryHTML({card,survival},files){
       <div class="tripCopy"><h3>${esc(main.title)}</h3><p>${esc(main.body)}</p><small>${icon('star',16)} ${esc(main.hint)}</small></div>
     </div>
     <div class="tripAlbum">
-      <div class="tripSwitch tripVolumes" role="group" aria-label="Postcard collection">${volume(0,'Mainland')}${volume(13,'Outer Isles')}</div>
+      <div class="tripSwitch tripVolumes" role="group" aria-label="Postcard collection">${volume(0,'Mainland')}${volume(13,'Outer Isles')}${formations?.length?'<button data-do="surveyCard" aria-pressed="false">Landforms</button>':''}</div>
       <div class="tripSwitch tripShelves" role="group" aria-label="Places">${tabs}</div>
       <label class="tripSelect">Places<select id="tripShelf">${choices}</select></label>
       <div class="tripThumbnails">${strip}</div>

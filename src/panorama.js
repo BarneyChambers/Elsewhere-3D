@@ -13,6 +13,8 @@ import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
 import {canyonIn,canyonSample,canyonHeight} from '../Elsewhere/src/canyons.js'
 import {sampleWaterscape,riverStage} from '../Elsewhere/src/waterscapes.js'
 import {canyonTint} from './canyons.js'
+import {formationSample} from '../Elsewhere/src/landforms.js'
+import {formationTone,slopeTones} from './geomorphology.js'
 import {sedimentCoast,depositAt} from '../Elsewhere/src/sediment.js'
 import {basinField} from '../Elsewhere/src/geography.js'
 import {gradeStep} from '../Elsewhere/src/grade.js'
@@ -65,7 +67,7 @@ function cell(v,axis){
 // Insert shore samples in both axes. Continuous rows avoid cracks, while
 // all extra samples interpolate the original lattice (no extra generator
 // calls for the distant slopes). A narrow bank can never tilt a lake.
-function shorelineAxis(plans,offset,k,res,sites,coast,canyons,waterscapes){
+function shorelineAxis(plans,offset,k,res,sites,coast,canyons,waterscapes,formations){
   const knots=new Set(axis)
   // A 256 m stride can skip an entire barrier island. Retain the common
   // survey lattice through the shelf, including beyond the chart edge.
@@ -104,6 +106,14 @@ function shorelineAxis(plans,offset,k,res,sites,coast,canyons,waterscapes){
       if(x%step===0)knots.add(x)
     }
   }
+  for(const {box} of formations){
+    const lo=Math.max(-4880,box[k]-offset),hi=Math.min(4880,box[k+2]-offset)
+    for(let x=Math.floor(lo/4)*4;x<=hi;x+=4){
+      const d=Math.abs(x)
+      const step=!res?16:d<480?4:d<1040?8:d<2100?16:48
+      if(x%step===0)knots.add(x)
+    }
+  }
   for(const {box,level} of plans){
     const a=box[k]-offset-68,b=box[k+2]-offset+68
     const stride=!res||level===0?32:b-a<330?4:b-a<960?8:16
@@ -137,9 +147,10 @@ export function panorama(land,origin,res=0,moved){
   const shelf=sedimentCoast(land.w)
   const coast=shelf&&hits(shelf.box,centerBox(origin,4800))?shelf:null
   const outlines=reclaim?[...profiles,{box:reclaim.box,level:reclaim.crest}]:profiles
+  const formations=land.w.formationsIn?.(centerBox(origin,4992))??[]
   const edges=regions.length?waterscapes.concat(regions):waterscapes
-  const xs=shorelineAxis(outlines,x0,0,res,sites,coast,canyons,edges)
-  const zs=shorelineAxis(outlines,z0,1,res,sites,coast,canyons,edges),stride=xs.row.length
+  const xs=shorelineAxis(outlines,x0,0,res,sites,coast,canyons,edges,formations)
+  const zs=shorelineAxis(outlines,z0,1,res,sites,coast,canyons,edges,formations),stride=xs.row.length
   const coarse=new Array(size*size)
   function vertex(x,y,z,c,kind){
     colour.push(c>>16,(c>>8)&255,c&255,kind)
@@ -232,10 +243,21 @@ export function panorama(land,origin,res=0,moved){
       }
       break
     }
+    for(const site of formations){
+      const box=site.box
+      if(x<box[0]||z<box[1]||x>box[2]||z>box[3])continue
+      const q=formationSample(site,x,z,h)
+      if(!q)continue
+      if(!close)h=q.weight<1?r.height(x,z):q.top
+      if(q.water)h=q.waterLevel
+      const tone=formationTone(site,q,c)
+      c=tone[0];kind=tone[1]
+    }
     const terrain=fields.length?fieldHeight(fields,[x,z],h):h
     const k=vertex(a.v,terrain-(res?0:.65),b.v,c,kind)
     if(i&&j)indices.push(k-stride-1,k-1,k-stride,k-1,k,k-stride)
   }
+  if(formations.length)slopeTones(colour,pos,stride,zs.row.length)
   function elevation(p){
     const [i,a]=cell(p[0]-x0,xs.row),[j,b]=cell(p[1]-z0,zs.row)
     const k=(i+j*stride)*3+1,u=k+3*stride

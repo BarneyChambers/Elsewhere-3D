@@ -1,0 +1,114 @@
+// Geometry and lithology belong to Elsewhere. Here, translate the surveyed
+// cover into the material atlas and local map without a second site survey.
+import {formationModels,formationSample} from '../Elsewhere/src/landforms.js'
+import {landformShape} from '../Elsewhere/src/landform-math.js'
+import {noise,clamp,HALF,SIZE} from './geo.js'
+
+const earthen={
+  sand:0xdab077,bare_rock:0x9e8875,scree:0x927f68,scrub:0xaca367,grass:0x929451,
+  wetland:0x557564,snow:0xe0e7eb,ice:0xa0c8da,soil:0xad855d,gravel:0xb19a79
+}
+
+export function landformTint(q,background){
+  const rgb=q.water?0x447d8b:earthen[q.cover]??earthen.bare_rock,t=q.water?1:q.coverage
+  let result=0
+  for(let shift=0;shift<=16;shift+=8){
+    const a=(background>>shift)&255
+    result|=Math.round(a+t*(((rgb>>shift)&255)-a))<<shift
+  }
+  return result
+}
+
+export function formationReport(world,p){
+  const s=world.formationAt?.(...p)
+  if(!s)return
+  const m=formationModels[s.model],sample=(x,z)=>world.groundAt(x,z)
+  const shape=landformShape(sample,...p),q=formationSample(s,...p,shape.elevation)
+  const bearing=((Math.atan2(s.axis[0],-s.axis[1])*180/Math.PI)+360)%360
+  const facts=[
+    ['Region',s.climate.province.replaceAll('-',' ')],['Bedrock',s.rock],
+    ['Position',q.unit.replaceAll('-',' ')],['Surface material',q.material],
+    [s.family==='aeolian'?'Sand drift towards':'Axis',Math.round(bearing)%360+'°'],
+    ['Slope',(Math.atan(shape.slope)*180/Math.PI).toFixed(1)+'°'],
+    ['Profile and plan',shape.shape+' · 4 m spacing'],
+    ['Process',m.processes.join(' · ')]
+  ]
+  return {id:s.id,model:s.model,name:m.name[0].toUpperCase()+m.name.slice(1),material:q.material,
+    centre:s.p,unit:q.unit,shape,facts,description:m.description,change:m.change}
+}
+
+export function formationCover(sites,p){
+  if(sites?.length)for(const s of sites){
+    const q=formationSample(s,...p,s.level)
+    if(q&&q.weight>.22)return q.water?'water':q.cover
+  }
+}
+
+// Drift bearing and the cover fraction fit in one byte. The same byte
+// reaches the panorama and the nearby material splat.
+function driftInk(s,q){
+  const angle=Math.round(Math.atan2(s.axis[1],s.axis[0])*16/Math.PI)&31
+  return (angle<<3)|Math.round(7*q.coverage)
+}
+
+export function formationTone(s,q,background){
+  if(s.family==='aeolian'&&!q.water&&q.coverage>.045){
+    const type=q.cover==='sand'?181:q.cover==='scrub'?182:q.cover==='scree'?183:184
+    return [driftInk(s,q),type]
+  }
+  return [landformTint(q,background),q.water?1:0]
+}
+
+// Each vertex of a continental deposit carries an interpolated normal
+// in the two spare colour channels. Measure adjacent survey heights on
+// the actual non-uniform grid, before adding trees and building vertices.
+export function slopeTones(colour,pos,width,height){
+  for(let j=1;j<height-1;j++)for(let i=1;i<width-1;i++){
+    const k=j*width+i,a=4*k+3
+    if(colour[a]<181||colour[a]>251)continue
+    const l=(k-1)*3,r=(k+1)*3,t=(k-width)*3,b=(k+width)*3
+    const nx=(pos[l+1]-pos[r+1])/(pos[r]-pos[l])
+    const nz=(pos[t+1]-pos[b+1])/(pos[b+2]-pos[t+2])
+    const scale=127/Math.hypot(1,nx,nz)
+    colour[a-3]=128+Math.round(nx*scale)
+    colour[a-2]=128+Math.round(nz*scale)
+  }
+}
+
+// Alpha 2 is a dry wind surface. The material is sampled once per metre,
+// independent of mask resolution. Retain existing cast shadows and roads.
+export function paintFormations(mask,res,tile,mats){
+  const [ox,oz]=tile.origin
+  const count=Math.min(res,SIZE),step=SIZE/count
+  const inks={sand:mats.sand,bare_rock:mats.rock,scree:mats.soil,scrub:mats.grass,grass:mats.grass,
+    ice:mats.snow,snow:mats.snow,gravel:mats.soil,soil:mats.soil,wetland:mats.wetland}
+  for(const s of tile.formations){
+    const wind=s.family==='aeolian'
+    for(let j=0;j<count;j++)for(let i=0;i<count;i++){
+      const x=ox-HALF+(i+.5)*step,z=oz-HALF+(j+.5)*step
+      const q=formationSample(s,x,z,s.level)
+      if(!q)continue
+      const patch=noise(s.seed+230,x/10,z/10)
+      if(!q.water&&q.coverage<(wind?.044:.29+patch*.28))continue
+      const ink=q.water?mats.water:inks[q.cover]??mats.rock
+      const code=wind?driftInk(s,q):128
+      // The low red bits are normally guard bits. Here they retain the
+      // deposit type while the thin margin shows its original substrate.
+      const group=ink===mats.sand?0:ink===mats.grass?1:ink===mats.soil?2:3
+      const lo=Math.floor(res*i/count),hi=Math.floor(res*(i+1)/count)
+      const end=Math.floor(res*(j+1)/count)
+      const gain=clamp(1+.071*patch-(q.unit==='slip-face'?.057:q.unit==='yardang-trough'?.115:0),.47,1.24)
+      for(let y=Math.floor(res*j/count);y<end;y++){
+        for(let a=lo,k=4*(y*res+a);a<hi;a++,k+=4){
+          const old=mask[k]>>3
+          if(old===mats.paving||old===mats.asphalt||old===mats.rail||old===mats.runway||old===mats.water)continue
+          mask[k]=wind?(q.coverage<.52?old:ink)*8+group:ink*8+4
+          mask[k+1]=Math.min(255,Math.round(mask[k+1]*gain))
+          mask[k+2]=code
+          mask[k+3]=wind?2:255
+        }
+      }
+      tile.terrainMaterials|=1<<ink
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "barchan-dune": ["Halcyon","formation/-60/80/barchan-dune",{"x":-589165,"y":801149,"alt":393,"yaw":-148,"pitch":-48,"fov":48,"clock":1010,"sky":"Clear","level":1}],
+  "parabolic-dune": ["Halcyon","formation/-47/85/parabolic-dune",{"x":-465629.995,"y":852621.757,"alt":432,"yaw":83,"pitch":-43.226,"fov":45,"clock":456,"sky":"Clear","level":1}],
+  "transverse-dune": ["Halcyon","formation/-58/62/transverse-dune",{"x":-572007.073,"y":623633.665,"alt":280,"yaw":-33,"pitch":-15.41,"fov":41,"clock":1005,"sky":"Clear","level":1}],
+  "longitudinal-dune": ["Halcyon","formation/-75/145/longitudinal-dune",{"x":-741099.599,"y":1451144.263,"alt":395,"yaw":-20,"pitch":-19.032,"fov":48,"clock":441,"sky":"Clear","level":1}],
+  "star-dune": ["Halcyon","formation/-61/46/star-dune",{"x":-599877.648,"y":463526.121,"alt":590,"yaw":28,"pitch":-70.775,"fov":53,"clock":1021,"sky":"Clear","level":1}],
+  "reversing-dune": ["Halcyon","formation/-52/77/reversing-dune",{"x":-515245.737,"y":768044.012,"alt":302,"yaw":137,"pitch":-20.739,"fov":56,"clock":1016,"sky":"Clear","level":1}],
+  "deflation-basin": ["Halcyon","formation/-53/123/deflation-basin",{"x":-525227.478,"y":1231351.028,"alt":275,"yaw":128,"pitch":-27.719,"fov":49,"clock":1022,"sky":"Clear","level":1}],
+  "yardang": ["Halcyon","formation/-88/109/yardang",{"x":-873215.125,"y":1088568.99,"alt":286,"yaw":30,"pitch":-15.139,"fov":48,"clock":434,"sky":"Clear","level":1}]
+}

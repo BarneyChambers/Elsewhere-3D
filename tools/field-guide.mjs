@@ -10,6 +10,8 @@ import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {postcards} from '../src/postcards.js'
 import {esc} from '../src/icons.js'
 import {compile} from './build.mjs'
+import {formationCards} from './formation-guide.mjs'
+import {sectionArt} from '../src/formation-cards.js'
 
 const root=fileURLToPath(new URL('..',import.meta.url))
 const read=p=>readFileSync(resolve(root,p),'utf8').replaceAll('\r\n','\n')
@@ -120,6 +122,20 @@ const hint=(label,site,content)=>`<a class="inset" href="${esc(mapLink(site))}">
 
 export function fieldGuide(trip=fieldTrip()){
   const {cards,sites,stops,landings,survey}=trip
+  const surveys=formationCards()
+  const headings=Array.from(new Set(surveys.map(t=>t.heading)))
+  const sections=headings.map(heading=>{
+    const group=surveys.filter(t=>t.heading===heading).map(c=>{
+      const params=new URLSearchParams({seed:c.seed,x:c.centre[0],y:c.centre[1],z:16,tour:'geomorphology',feature:c.id})
+      const visit=game+'?capture=off&formation='+encodeURIComponent(c.model)
+      return `<article id="form-${c.model}"><figure>${sectionArt(c)}</figure>
+        <div class="notes"><p class="eyebrow">${esc(c.seed)} · ${c.centre.join(', ')} m</p>
+        <h3>${esc(c.title)}</h3><p>${esc(c.text)} ${esc(c.change)}</p>
+        <div class="actions"><a class="play" href="${esc(visit)}">Postcard in 3D</a>
+        <a class="find" href="${map}#${esc(params)}">Atlas section ↗</a></div></div></article>`
+    }).join('')
+    return `<section class="surveyChapter"><div class="heading"><h3>${esc(heading)}</h3></div><div class="pair">${group}</div></section>`
+  }).join('')
   const fontCSS=fonts.map(([name,font,weight])=>`@font-face{font-family:${name};font-weight:${weight};font-display:swap;src:url(data:font/woff2;base64,${data('node_modules/@fontsource/'+font+'/files/'+font+'-latin-'+weight+'-normal.woff2')}) format('woff2')}`).join('\n')
   const licences=fonts.map(([,font])=>font+'\n'+read('node_modules/@fontsource/'+font+'/LICENSE')).join('\n\n')
   const station=cards.wickhaven.site.feature.transit
@@ -191,6 +207,7 @@ ${read('tools/field-guide.css')}</style></head>
     <figure>${photo('postcards/wickhaven','A suspended train passes the platform at Wickhaven.')}<figcaption>01 &nbsp; / &nbsp; The hanging train</figcaption></figure>
   </section>
   <nav class="contents" aria-label="Field trips">
+    <a target="_self" href="#survey">Geomorphology</a>
     <a target="_self" href="#city">City levels</a><a target="_self" href="#land">Rock to sea</a>
     <a target="_self" href="#port">Millham port</a><a target="_self" href="#campus">University</a>
     <a target="_self" href="#works">Waterworks</a><a target="_self" href="#canals">Canals</a>
@@ -349,6 +366,10 @@ ${read('tools/field-guide.css')}</style></head>
     <nav aria-label="Choose an island">${index}</nav>
   </section>
   ${isles}
+  <section><div class="heading"><h2 id="survey">Geomorphology</h2><span>${surveys.length} surveys</span></div>
+    <p>The section through each survey centre has its own vertical scale. Open the Postcard to walk or fly. Use Places → Geomorphology in the atlas to compare a second seed.</p>
+    ${sections}
+  </section>
 </main>
 <footer><div><b>Using the guide offline</b><p>Keep all three HTML files together in one folder. Open the guide in a desktop browser. The atlas and game open in separate tabs. In the game, press <kbd>N</kbd> for the atlas.</p></div>
  <div class="edition">Elsewhere &nbsp; / &nbsp; ${seed}<br>World &nbsp; ${GENERATOR_ID.slice(0,12)}</div></footer>

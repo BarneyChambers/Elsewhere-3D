@@ -115,6 +115,41 @@ vec3 strata(vec3 p,vec3 n,vec3 rock,float gorge,float range){
  }
  return c;
 }
+// Near and distant sand share wind, grain colours, slip-face contrast and
+// wave phase. Integer frequencies wrap exactly on the floating origin.
+vec3 driftSurface(vec3 p,inout vec3 n,vec2 wind,float amount,float material,float d){
+ vec2 uv=p.xz;
+ float drift=dot(n.xz,wind);
+ float gritWind=noise2(uv*2.);
+ float dust=noise2(uv*.03125+vec2(.22,.04)*gritWind);
+ float mottling=.25*noise2(uv*.0625)+.75*dust;
+ vec3 lag=mix(vec3(.463,.383,.289),vec3(.667,.588,.437),mottling);
+ vec3 result=lag;
+ if(material<.5){
+   vec2 freq=round(wind*3064.)*(6.2831853/1024.);
+   float phase=dot(uv,freq)+5.1*noise2(uv*.25)+1.64*noise2(uv);
+   float ridges=.71*sin(phase)+.29*sin(2.*phase+.6);
+   float closeRipples=(1.-smoothstep(.55,3.6,length(fwidth(uv))*18.))*(1.-smoothstep(9.,46.,d));
+   float lee=smoothstep(.015,.41,drift);
+   vec3 ochre=mix(vec3(.854,.571,.308),vec3(.947,.74,.419),mottling);
+   vec3 slip=mix(ochre,vec3(.585,.30,.145),lee*.69);
+   n=normalize(n+vec3(wind.x,0.,wind.y)*(.13*cos(phase)*closeRipples));
+   result=mix(lag,slip,amount)*(.883+.152*gritWind+.08*noise2(uv*.25)+.086*ridges*closeRipples);
+ }else if(material<1.5){
+   result=mix(lag,vec3(.52,.47,.242),amount)*(.61+.64*gritWind);
+ }else{
+   vec3 rubble=texture(book,vec3(uv*.5,4.)).rgb;
+   if(material<2.5){
+     result=mix(lag,rubble*vec3(1.14,.952,.791),.76*amount)*(.89+.22*gritWind);
+   }else{
+     vec3 bedding=strata(p,n,vec3(.751,.482,.256),.5,d);
+     float flutes=sin(dot(uv,round(vec2(-wind.y,wind.x)*136.)*(6.2831853/1024.))+gritWind*1.6);
+     vec3 rock=mix(bedding,rubble*vec3(.91,.76,.59),smoothstep(.77,.995,n.y)*.63);
+     result=mix(lag,rock,amount)*(.86+.2*gritWind+.057*flutes);
+   }
+ }
+ return result;
+}
 `
 // The UV is the original displacement in the rotor plane. Rotating this
 // vector around the hub works for the distant, playable and shadow passes.
@@ -135,6 +170,8 @@ varying vec3 worldPos;
 varying vec2 coverage;
 varying vec2 chartUV;
 varying vec4 treeUV;
+varying vec4 driftSurvey;
+varying vec3 depositMix;
 uniform float sheetSpan,detailFade,drawLimit,time;
 void main(){
   worldPos=(modelMatrix*vec4(position,1.)).xyz;
@@ -143,6 +180,8 @@ void main(){
   coverage=vec2(k==1.?1.:0.,max(0.,k-1.));
   chartUV=position.xz/sheetSpan+.5;
   treeUV=vec4(0.);
+  driftSurvey=vec4(0.);
+  depositMix=vec3(0.);
   if(k>=254.){
     coverage=vec2(0.);
     treeUV.z=k-253.;
@@ -152,6 +191,16 @@ void main(){
     worldPos+=rotorOffset(tone.rg*31.875-16.,vec2(cos(heading),sin(heading)),time);
     groundColor=k>252.5?vec3(.85,.36,.20):vec3(.89,.89,.855);
     coverage=vec2(0.,3.);
+  }else if(k>=181.&&k<=184.){
+    float ink=round(tone.b*255.);
+    float theta=floor(ink/8.)*(6.2831853/32.);
+    driftSurvey=vec4(cos(theta),sin(theta),mod(ink,8.)/7.,1.);
+    depositMix=vec3(k==182.?1.:0.,k==183.?1.:0.,k==184.?1.:0.);
+    treeUV.xy=(round(tone.rg*255.)-128.)/127.;
+    treeUV.w=1.;
+    coverage=vec2(0.);
+    groundColor=vec3(.722,.653,.492);
+    k=0.;
   }else if(k>=80.){
     float stage=mod(floor(tone.b*255.+.5),2.)>.5?waterStage.y:waterStage.x;
     k=step(k-80.,100.*stage);
@@ -185,6 +234,8 @@ uniform float backdrop;
 uniform sampler2D chart;
 varying vec2 chartUV;
 varying vec4 treeUV;
+varying vec4 driftSurvey;
+varying vec3 depositMix;
 varying vec3 groundColor,worldPos;
 varying vec2 coverage;
 void main(){
@@ -201,7 +252,7 @@ void main(){
    // lowered the playable ground. Its rear vertices have negative W, so
    // interpolating a depth offset alone leaves a band across the camera.
    // In the fully resolved inner area, trust only the loaded fine surface.
-   if((built||canopy||d<drawLimit*.46)&&fullDetail(worldPos))discard;
+   if((built||canopy||d<drawLimit*.46||(!canopy&&driftSurvey.w>0.))&&fullDetail(worldPos))discard;
  }else if(range<drawLimit*(built?.88:.68)&&(flight<.5||built))discard;
  vec3 air=airColor(ray);
  vec2 p=worldPos.xz+shift;
@@ -293,9 +344,30 @@ void main(){
      base=mix(base,stone,sat(treeUV.z)*(.74+.26*cliff));
    }else if(cliff>.01)base=mix(base,escarpment(vec3(p.x,worldPos.y,p.y),n),cliff);
    if(water>.0)base=mix(base,vec3(.105,.268,.294)*(.82+.28*field),water);
+   if(driftSurvey.w>0.){
+     float draw=smoothstep(.02,.90,treeUV.w)*smoothstep(.0,.56,driftSurvey.z);
+     vec3 face=vec3(treeUV.x,sqrt(max(.001,1.-dot(treeUV.xy,treeUV.xy))),treeUV.y);
+     n=normalize(mix(n,face,draw));
+     vec3 materialPoint=vec3(p.x,worldPos.y,p.y);
+     float solid=max(depositMix.x,max(depositMix.y,depositMix.z));
+     float type=depositMix.z>.0?3.:depositMix.y>.0?2.:1.;
+     vec3 sediment=vec3(0.);
+     if(solid<1.)sediment=driftSurface(materialPoint,n,driftSurvey.xy,driftSurvey.z,0.,d);
+     if(solid>0.){
+       vec3 exposed=driftSurface(materialPoint,n,driftSurvey.xy,driftSurvey.z,type,d);
+       sediment=mix(sediment,exposed,smoothstep(.08,.90,solid));
+     }
+     brightness=sat(dot(n,sun));
+     base=mix(base,sediment,draw);
+   }
  }
  float sunlit=brightness*cloudShadow(worldPos)*directSun;
  vec3 col=mirror+base*(vec3(.17,.261,.34)+day*vec3(.401,.409,.4)+sunlit*tintSun*.79+vec3(.19,.36,.53)*flash);
+ if(driftSurvey.w>0.){
+   vec3 lit=base*(mix(vec3(.205,.281,.39),vec3(.602,.69,.777),day)+tintSun*sunlit*.977);
+   vec3 over=max(vec3(0.),lit-.74);
+   col=mix(col,min(lit,vec3(.74))+over/(1.+3.85*over),smoothstep(.04,.79,treeUV.w)*smoothstep(.0,.56,driftSurvey.z));
+ }
  if(water>.32&&!built&&!canopy){
    vec3 rd=reflect(ray,vec3(0.,1.,0.));
    float glitter=pow(sat(dot(rd,sun)),97.);
@@ -1118,7 +1190,41 @@ void main(){
  }
  bool rockTint=band==1.&&inkCell.b<.04;
  bool canyon=(m==6||m==7)&&inkCell.b>.63;
- if(rockTint){
+ if(band==2.){
+   float ink=round(inkCell.b*255.);
+   float theta=floor(ink/8.)*(6.2831853/32.);
+   // Filter exposure, not categorical paint numbers. A rock/sand
+   // contact must not become a terraced strip of grass and gravel.
+   float span=min(float(size.x),128.);
+   vec2 lattice=st*span-.5;
+   vec2 f=fract(lattice);
+   float amount=0.;
+   vec3 exposure=vec3(0.);
+   for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){
+     vec2 offset=vec2(i,j);
+     ivec2 xy=ivec2((floor(lattice)+.5+offset)*float(size.x)/span);
+     vec4 tap=round(texelFetch(splat,clamp(xy,ivec2(0),size-1),0)*255.);
+     if(tap.a!=2.)continue;
+     vec2 diff=abs(f-offset);
+     vec2 kernel=max(vec2(0.),vec2(1.)-diff*.5)*.5;
+     float value=kernel.x*kernel.y;
+     float code=mod(tap.r,8.);
+     amount+=mod(tap.b,8.)*value/7.;
+     exposure+=vec3(code==1.?1.:0.,code==2.?1.:0.,code==3.?1.:0.)*value;
+   }
+   vec3 pos=vec3(uv.x,vp.y,uv.y);
+   vec2 direction=vec2(cos(theta),sin(theta));
+   float solid=max(exposure.x,max(exposure.y,exposure.z));
+   float kind=exposure.z>0.?3.:exposure.y>0.?2.:1.;
+   vec3 deposit=vec3(0.);
+   if(solid<.999)deposit=driftSurface(pos,n,direction,amount,0.,d);
+   if(solid>.001){
+     vec3 exposed=driftSurface(pos,n,direction,amount,kind,d);
+     deposit=mix(deposit,exposed,smoothstep(.08,.90,solid));
+   }
+   albedo=mix(albedo,deposit,smoothstep(.0,.56,amount));
+   spec=.056;
+ }else if(rockTint){
    int pigment=int(inkCell.b*255.+.5);
    float cracks=noise2(uv*.27+vec2(.12,.57)*noise2(uv*1.4));
    if(pigment==1){
@@ -1201,7 +1307,7 @@ void main(){
  }
  float marking=(mask.b-128./255.)*2.;
  float footprint=max(fwidth(st.x),fwidth(st.y))*float(size.x);
- if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&m!=3&&abs(marking)>.012){
+ if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&band!=2.&&m!=3&&abs(marking)>.012){
    float chip=noise2(uv*7.8)*.673+noise2(uv*32.)*.327;
    // Reconstruct the painted edge when a mask texel spans several
    // pixels. Keep fractional coverage on distant or fast-moving lines.

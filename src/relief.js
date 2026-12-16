@@ -2,6 +2,7 @@ import {islandSample,onIslandShelf} from '../Elsewhere/src/isles.js'
 import {polderGround,lowlandFrame} from '../Elsewhere/src/lowlands.js'
 import {hydroGround,damsIn} from '../Elsewhere/src/hydropower.js'
 import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
+import {formationSample} from '../Elsewhere/src/landforms.js'
 import {utilitiesIn,utilityGrade} from '../Elsewhere/src/utilities.js'
 import {ghostGround,ghostTownsIn} from '../Elsewhere/src/ghost.js'
 import {sampleWaterscape,waterscapeAt} from '../Elsewhere/src/waterscapes.js'
@@ -95,6 +96,14 @@ export class Relief extends BuiltGround{
     if(karstIn(this.w,centerBox(p,HALF)).length){
       for(let z=0,k=0;z<=GRID;z++)for(let x=0;x<=GRID;x++,k++)
         heights[k]=karstDetail(this.w,x0+x*stride,z0+z*stride,heights[k])
+    }
+    // The spline samples the inherited bed. Resolve each canonical
+    // section only once, at the actual shared mesh vertices.
+    for(const s of tile?.formations??this.w.formationsIn?.(centerBox(p,HALF))??[]){
+      for(let z=0,k=0;z<=GRID;z++)for(let x=0;x<=GRID;x++,k++){
+        const q=formationSample(s,x0+x*stride,z0+z*stride,heights[k])
+        if(q)heights[k]=q.floor
+      }
     }
     const roadway=cutRoadbeds(this,p,heights,fs,plans)
     // The valley survey already includes the reservoir, the stilling

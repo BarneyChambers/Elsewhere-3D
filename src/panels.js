@@ -169,6 +169,9 @@ function survey(a,g){
   return '<div class="survey"><div>'+islandPanel(a.isle,clock,fact)+waterReport(a.waterscape,clock,fact)+'<h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Surface elevation',Number(t.elevation.toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    (a.formation?hr+'<h3>'+esc(a.formation.name)+'</h3>'+
+      '<p>'+esc(a.formation.description)+'</p>'+a.formation.facts.map(([k,v])=>fact(k,v)).join('')+
+      '<p class="note">'+esc(a.formation.change)+'</p>'+fact('Site',a.formation.id):'')+
     (a.fieldwork?hr+'<h3>Fieldwork · 128 m square</h3>'+
       '<p class="note">Estimates for outdoor beds, wild plants and fishing water where present.</p>'+
       fieldRows(a.fieldwork).map(([label,value])=>fact(label,value)).join('')+
@@ -270,7 +273,7 @@ export function panel(app){
       break
     case 'postcards':
       title='Postcards';tag='Elsewhere travel bureau';size='wide trips'
-      body=galleryHTML(app.data,GAME_FILES.trips)
+      body=galleryHTML(app.data,GAME_FILES.trips,GAME_FILES.formations)
       break
     case 'runCopy':{
       const {saved,locked,seed,problem}=app.data
@@ -454,7 +457,7 @@ export function panel(app){
       break
     }
     case 'inspect':
-      title=app.data.waterscape?.name||app.data.features?.[0]?.name||app.data.terrain?.name||'Inspect location';tag='Elsewhere / Field survey'
+      title=app.data.formation?.name||app.data.waterscape?.name||app.data.features?.[0]?.name||app.data.terrain?.name||'Inspect location';tag='Elsewhere / Field survey'
       size='wide';body=survey(app.data,g);break
     case 'map':{
       const {ad,motor,shop,run}=app.data||{}

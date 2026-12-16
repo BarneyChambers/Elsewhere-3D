@@ -1,6 +1,7 @@
 import {packCharacters} from './character-pack.mjs'
 import {checkBuildPin} from './pin.mjs'
 import {postcards} from '../src/postcards.js'
+import {formationCards} from './formation-guide.mjs'
 import {build} from 'esbuild'
 import {readFileSync,writeFileSync,mkdirSync,readdirSync,existsSync,renameSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
@@ -71,7 +72,7 @@ export async function compile(){
   // contains a mix of scripts (place names, credits and street signs).
   const menu=Object.fromEntries(Object.entries(art).map(([k,n])=>[k,file('assets/'+n+'.webp')]))
   const build=createHash('sha256').update(game).update(worker).update(raster).update(css).update(atlas).update(report.sha256).digest('hex')
-  const data={build,art:menu,trips,images,rigs,townspeople,crowd,cars,gear,animals,scenery,audio,raster,worker:pack(worker),atlas:pack(atlas)}
+  const data={build,art:menu,trips,formations:formationCards(),images,rigs,townspeople,crowd,cars,gear,animals,scenery,audio,raster,worker:pack(worker),atlas:pack(atlas)}
   const blocks=Object.entries(data).map(([name,values])=>
     '<script type="application/json" data-payload="'+name+'">'+JSON.stringify(values).replaceAll('<','\\u003c')+'</script>'
   ).join('\n')

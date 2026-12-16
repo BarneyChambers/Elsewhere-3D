@@ -2,6 +2,7 @@ import {planting,leaves,regionalTree} from './planting.js'
 import {plantCover} from './ground-cover.js'
 import {depositAt} from '../Elsewhere/src/sediment.js'
 import {canyonSample} from '../Elsewhere/src/canyons.js'
+import {formationCover} from './geomorphology.js'
 import {sampleWaterscape} from '../Elsewhere/src/waterscapes.js'
 import {rock} from './talus.js'
 import {roadSpace} from './roadside.js'
@@ -296,6 +297,11 @@ export function vegetation(tile,treesOnly=null){
         kind=f.tags.leisure||f.tags.landuse||f.tags.natural
       }
       if(pick)kind=pick(p,h,kind,area)
+      if(tile.formations?.length){
+        const cover=formationCover(tile.formations,p)
+        if(cover==='water'||cover==='ice'||cover==='snow')continue
+        if(cover)kind=cover
+      }
       const dry=arid||kind==='steppe'
       const woods=['wood','forest','taiga','rainforest'].includes(kind)
       const park=['garden','park','recreation_ground','grass','meadow','orchard','vineyard','grassland','heath','scrub'].includes(kind)

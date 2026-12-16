@@ -251,6 +251,7 @@ export class FieldMap{
     if(this.sheet?.fs===fs)return this.sheet
     const sheet={fs,utilities:[],freight:[],hydro:[],lowlands:[],campus:[],abbey:[],ghosts:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],falls:[],canyons:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
     sheet.waterscapes=[]
+    sheet.formations=[]
     sheet.isles=[]
     for(const f of fs){
       const t=f.tags
@@ -258,6 +259,7 @@ export class FieldMap{
         sheet.isles.push(f)
         if(['service','visit','parking'].includes(f.isle.role))continue
       }
+      if(f.formation){sheet.formations.push(f);continue}
       if(f.waterscape){
         sheet.waterscapes.push(f)
         continue
@@ -544,6 +546,16 @@ export class FieldMap{
           label(mid,f.tags.name+' · '+f.delta.percent+'%','#bdeefc')
         }
       }else label(f.p[0],f.tags.name,'#bdeefc',1)
+    }
+    for(const f of sheet.formations){
+      if(f.kind==='point'){
+        const [x,y]=point(f.p[0])
+        c.fillStyle='#ffdfa1'
+        c.beginPath();c.arc(x,y,4,0,TAU);c.fill()
+        label(f.p[0],f.tags.name+' · '+f.tags.ele+' m',c.fillStyle,2)
+      }else if(f.formation.part==='contour'){
+        c.strokeStyle='#ffcc8dbe';c.lineWidth=1.1;c.stroke(shape(f.p))
+      }
     }
     for(const f of sheet.canyons){
       const {part,kind}=f.canyon

@@ -53,7 +53,7 @@ import {SIZE,HALF,GRID,dist,dist2,at,add,rect,normal,dir,width,tileKey,tileAt,ti
 
 function representation(f) {
   const t=f.tags
-  if(f.canyon||f.waterscape)return 'landscape'
+  if(f.canyon||f.waterscape||f.formation)return 'landscape'
   if(t.building)return 'structure'
   if(t.place||t.boundary)return 'geography'
   if(t.aeroway)return 'airfield'
@@ -111,6 +111,7 @@ export function mapRecords(fs,box,canyons=[]){
     if(f.roadSurface)entry.roadSurface=f.roadSurface
     if(f.structure&&!f.karst)entry.structure=f.structure
     if(f.karst)entry.karst=f.karst
+    if(f.formation)entry.formation=f.formation
     if(f.canyon){
       // Workers send the clipped local line. Keep the full section and
       // station array in the atlas instead of duplicating them per tile.
@@ -211,6 +212,7 @@ class Sector {
     // The detail replay needs the same pull-in exclusions for roadside props.
     this.streets=streetPatch(region.source.filter(f=>hits(f.box,sample)),this.box)
     this.isles=onIslandShelf(w,this.box)
+    this.formations=this.isles?[]:w.formationsIn(this.box)
     this.canyons=this.isles?[]:canyonIn(w,sample)
     this.waterscapes=this.isles?[]:w.waterscapesIn(sample)
     this.vertical=fs.filter(f=>f.transit&&hits(f.box,pad(this.box,64)))
@@ -314,7 +316,7 @@ class Sector {
     airfield(this)
     const box=pad(this.box,35)
     for(const f of this.fs){
-      if(f.canyon||f.yard||f.waterscape)continue
+      if(f.canyon||f.yard||f.waterscape||f.formation)continue
       if(f.ghost&&f.ghost.condition!=='roofed')continue
       if(f.delta||(f.port||f.hydro||f.abbey||f.polder&&f.polder.kind!=='tree')&&!f.tags.building||!hits(box,f.box))continue
       if(f.karst){
@@ -361,6 +363,7 @@ class Sector {
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box,this.canyons)}
     if(!out.near)out.detailLayout=[this.near.n,this.near.indices.length]
     if(mask)out.terrainMaterials=this.terrainMaterials
+    if(this.formations.length)out.formations=this.formations
     openParking(this,out.caravans)
     out.streets=this.streets
     out.fieldwork=fieldSurvey(this.world,this.origin)

@@ -179,6 +179,7 @@ export function canopy(land,fs,origin,radius=704){
         trees=[]
         const tileData={fs:sector,origin:center,env,stations,seed:w.s,box,world:w,canyons:canyonIn(w,halo)}
         if(sites.length)tileData.waterscapes=sites.filter(s=>hits(s.box,halo))
+        tileData.formations=w.formationsIn?.(box)
         tileData.cover=groundCover(tileData)
         const emit=(p,h,style,id)=>{
           if(!plantingSpace(tileData,p,h))return

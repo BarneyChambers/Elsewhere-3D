@@ -4,6 +4,7 @@ import {paintAirfield} from './airfield-paint.js'
 import {riverEdge} from '../Elsewhere/src/drainage.js'
 import {softGround} from './ground-cover.js'
 import {paintBanks} from './waterscapes.js'
+import {paintFormations} from './geomorphology.js'
 import {dryWash} from './shore.js'
 import {motorSite,forecourtAxis} from './motor-sites.js'
 import {roadMaterials,roadSurface} from './road-profile.js'
@@ -540,6 +541,7 @@ export function paint(tile,res=1024) {
   if(!ctx.isContextLost?.())brush=ctx
   const mask=resolveSurface(new Uint8Array(ctx.getImageData(0,0,res,res).data.buffer),res,tile)
   if(tile.banks)paintBanks(mask,res,tile.banks)
+  if(tile.formations?.length)paintFormations(mask,res,tile,mats)
   return mask
 }
 

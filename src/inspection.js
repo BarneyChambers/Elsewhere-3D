@@ -1,6 +1,7 @@
 import {islandAt} from '../Elsewhere/src/isles.js'
 import {fieldSurvey} from '../Elsewhere/app/field-survey.js'
 import {karstSurvey} from './karst.js'
+import {formationReport} from './geomorphology.js'
 import {fallNames} from '../Elsewhere/src/falls.js'
 import {canyonAt,canyonSample,canyonPoint} from '../Elsewhere/src/canyons.js'
 import {sedimentCoast} from '../Elsewhere/src/sediment.js'
@@ -214,7 +215,7 @@ export function inspect(world,p){
       line:rail?.line,spur:rail?.metres}
   }
   const isle=islandReport(world,p,fs)
-  const canyon=canyonSurvey(world,p)
+  const canyon=canyonSurvey(world,p),formation=formationReport(world,p)
   const terrain=world.terrainAt(...p),waterscape=waterSurvey(world,p,terrain)
   const parcels=world.parcelsIn(centerBox(p,1.8))
   const lot=parcels.find(f=>inShape(p,f))||parcels.find(f=>f.buildingId===features[0]?.id)
@@ -235,6 +236,7 @@ export function inspect(world,p){
     ...(ghost&&{ghost}),
     ...(waterfall&&{waterfall}),
     ...(canyon&&{canyon}),
+    ...(formation&&{formation}),
     ...(isle&&{isle}),
     ...(waterscape&&{waterscape}),
     ...(levels&&{levels}),features:features.slice(0,42)

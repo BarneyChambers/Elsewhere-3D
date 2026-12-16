@@ -4,6 +4,14 @@ The Git submodule pins the generator and the viewer together. [Land.generate](..
 
 **Postcards → Water & stone** starts at the dam, mill, West Gate, fish market, Pilgrim Way or Hauty. The last two pictures and their companion views in the field guide are illustrations rendered from the game meshes and textures. The game supplies live light, weather and vegetation when you arrive.
 
+## Geomorphology
+
+Choose **Postcards → Landforms**, then choose a formation family. Each card resolves an actual survey in the pinned atlas. **Walk here** starts an independent Exploration save at the survey centre. **Fly over** loads a fixed photographic view of that same site. Use H to hide the HUD and N for the atlas. In **Places → Geomorphology** choose a model, compare seeds, rotate the section or place the marker along it. The offline field guide also links to each card and map.
+
+The [catalogue](../assets/formations/visits.json) stores seed and feature ID plus an optional flight camera. It cannot force a site to appear. The build reads every survey from the pinned generator and refuses a mismatch. Each section samples the central 70% of the same profile and labels its own vertical range. Atlas and 3D inspection give the substrate, cover and process. Bearings run clockwise from north.
+
+The 128 m streaming mesh samples the inherited spline and applies the surveyed floor at 2 m grid vertices. Surface contacts between those points use the actual rendered triangles. This leaves interpolation error near sharp crests. The flight panorama samples the same survey, refining locally to 4 m and interpolating normals through the transition. Only surveys intersecting the sector are sent. Material masks store local drift orientation in 32 directions and cover in eight steps on a metre lattice. The renderer supplies finer grain, ripples and bedding. Those shader details have no separate collision. The field evidence for these process approximations lives in the [atlas guide](../Elsewhere/docs/Geography.md).
+
 ## Outer Isles
 
 On **Halcyon**, open **N → Places → Outer Isles** to inspect the eight islands. Each [survey](../Elsewhere/src/isles.js) places its land, structures, routes and numbered visits together. The [atlas panel](../Elsewhere/app/isle-panel.js) samples a section through each site. The [3D sectors](../src/isles.js) use the same world coordinates for their ground, water, floors and distant silhouettes. Every island has at least one lay-by.
