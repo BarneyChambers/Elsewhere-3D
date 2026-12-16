@@ -7,6 +7,47 @@ import {roomBatch} from '../src/interior.js'
 import {Space} from '../src/space.js'
 import {tile,centerBox,centroid,dist,basis} from '../src/geo.js'
 import {inspect} from '../src/inspection.js'
+import {STRIDE,T} from '../src/mesh.js'
+
+test('the Yorkbridge garden path connects the final riser to the seat and survives detail streaming',()=>{
+  const w=new World('Halcyon'),land=new Land(w)
+  const f=w.query(centerBox([836887,588966.9],64),19).find(f=>f.split&&f.tags['addr:housenumber']==='64'&&f.tags['addr:street']==='Yorkbridge Road')
+  const {u,origin,garden,head,endPlot,gardenId}=f.split,q=basis(origin,u)
+  const [i,j]=centroid(f.p).map(tile),d=land.generate(i,j,0)
+  const coarse=land.generate(i,j,0,'coarse'),close=land.generate(i,j,0,'near')
+  assert.deepEqual(close,d.near)
+  assert.deepEqual(coarse.detailLayout,[d.near.data.length/STRIDE,d.near.indices.length])
+  assert.deepEqual(coarse.containers,d.containers)
+  assert(d.containers.some(c=>c.id===gardenId+'/herbs'))
+  const space=new Space()
+  space.add(d)
+  const rooms=d.rooms.filter(r=>r.propertyId===f.id)
+  assert.equal(rooms.length,2)
+  for(const room of rooms)assert.deepEqual(room.shelter?.p,f.p)
+  for(let z=head+.1;z<endPlot-1.4;z+=.17){
+    const p=q(0,z)
+    if(!space.get(p))space.add(land.generate(...p.map(tile),0))
+    assert(!space.solid(p,garden,.33))
+    assert(Math.abs(space.ground(p,garden)-garden)<.025)
+  }
+  // Sample the actual dressing in the walkable strip, in house space.
+  const faces=new Set(),data=close.data
+  let first=Infinity,last=-Infinity,legs=0
+  for(let k=0;k<data.length;k+=STRIDE){
+    const x=d.origin[0]+data[k]-origin[0],z=d.origin[1]+data[k+2]-origin[1]
+    const along=z*u[0]-x*u[1],across=Math.abs(x*u[0]+z*u[1])
+    // The decorative iron fence material cuts holes in solid supports.
+    if(Math.abs(across-.79)<.05&&Math.abs(along-endPlot+.72)<.25&&Math.abs(data[k+1]-garden)<.025){
+      assert.equal(data[k+8],T.metal)
+      legs++
+    }
+    if(data[k+8]!==T.slab||data[k+4]<.99||Math.abs(data[k+1]-garden)>.025)continue
+    if(across>.779||along<head-.03||along>endPlot)continue
+    first=Math.min(first,along);last=Math.max(last,along);faces.add(data[k+9])
+  }
+  assert(legs>=4)
+  assert(first<head+.06&&last>endPlot-1.2&&faces.size>=3)
+})
 
 test('front door, split rooms, rear landing and raised garden form one walk across sector seams',()=>{
   const w=new World('barney'),land=new Land(w),space=new Space()

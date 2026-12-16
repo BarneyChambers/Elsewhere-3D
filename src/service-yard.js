@@ -54,7 +54,7 @@ function cooler({q,h,u,m,n,box}){
   box(0,0,0,9,3.1,6,0xc0c4bb,T.louver,true)
   for(const z of [-2.97,2.97])for(const x of [-4.4,0,4.4])box(x,z,0,.15,3.13,.15,teal)
   for(const x of [-2.2,2.2]){
-    m.pole(q(x,0),h+3.1,.17,1.88,iron,T.iron,14)
+    m.pole(q(x,0),h+3.1,.17,1.88,iron,T.metal,14)
     m.pole(q(x,0),h+3.26,.14,.38,zinc,T.metal,9)
     for(let i=0;i<4;i++){
       const t=i*Math.PI/4
@@ -211,7 +211,7 @@ function lattice({tile,q,u,h,m,n,box,beam}){
     }
     if(i===4||i===8){
       const span=b+.91
-      box(0,0,top,2*span,.28,2*span,iron,T.iron,true)
+      box(0,0,top,2*span,.28,2*span,iron,T.metal,true)
       for(const side of [-1,1]){
         for(const k of [-span,0,span])beam(side*span,k,top,side*span,k,top+1.24,.05,yellow)
         beam(side*span,-span,top+1.24,side*span,span,top+1.24,.064,yellow)

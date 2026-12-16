@@ -2,6 +2,7 @@ import earcut from 'earcut'
 import {at,add,normal,dist,sub,unit,scale,rect,clamp,TAU} from './geo.js'
 
 export const T = Object.freeze({
+  // iron is the cut-out fence pattern. Use metal for solid railings and posts.
   rotor:109,photovoltaic:110,quay:111,hull:112,woodwork:113,
   slotWall:107,gorgeWall:108,
   fall:103,foam:104,spray:105,basin:106,

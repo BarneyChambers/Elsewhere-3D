@@ -296,7 +296,10 @@ export function building(tile,f){
     if(abbey==='guest')room.business='guest_house'
   }
   if(home)room.tier=tier
-  if(f.wing)room.propertyId=f.wing.id
+  if(f.wing){
+    room.propertyId=f.wing.id
+    room.shelter=f.wing.shelter
+  }
   if(f.hydro?.kind==='hall'){
     room.hall='turbines'
     room.business='hydroelectric station'

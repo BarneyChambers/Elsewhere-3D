@@ -52,7 +52,7 @@ export function islandCar(service){
       const d=x*.65,base=incline?d*.25:0
       if(mono)box(d,-.99,0,1.46,.89,1.61,iron,T.metal)
       else if(!tram){
-        box(d,base-.52,0,2,.43,1.32,iron,T.iron)
+        box(d,base-.52,0,2,.43,1.32,iron,T.metal)
         for(const j of [-1,1])for(const s of [-1,1]){
           const p=d+j*.59,h=(incline?p*.25-.4:-.22)
           bar([p,h,.68*s],[p,h,.91*s],.282,iron)

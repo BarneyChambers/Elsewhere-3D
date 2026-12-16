@@ -18,7 +18,7 @@ function station(tile,f){
     m.box(a,y+.37,3.33,.21,.74,c,T.enamel,u,true)
     m.box(q(side*5.81,2.33),y+.54,3.33,.68,.16,c,T.metal,u,true)
     tile.obstacle(a,u,3.33,.81,y,1.17)
-    for(const d of [-1,1])n.box(add(a,u,d*1.31),y,.18,.46,.65,iron,T.iron,u)
+    for(const d of [-1,1])n.box(add(a,u,d*1.31),y,.18,.46,.65,iron,T.metal,u)
     n.box(q(side*5.8,-.5),y+3.46,4,.14,.31,cream,T.light,u,true)
   }
   m.box(p,y+3.61,19.04,.26,5.43,c,T.seam,u,true)
@@ -31,7 +31,7 @@ function station(tile,f){
 function cableWay(tile,f){
   const m=tile.base
   sections(tile,f,12,e=>{
-    for(const [dy,r] of [[4.74,.072],[5.22,.037]])m.beam(at(e.a,e.h+dy),at(e.b,e.y+dy),r,iron,T.iron,6)
+    for(const [dy,r] of [[4.74,.072],[5.22,.037]])m.beam(at(e.a,e.h+dy),at(e.b,e.y+dy),r,iron,T.metal,6)
   })
   const routes=reserve(tile,f)
   for(const i of [0,...f.isle.towers,f.p.length-1]){
@@ -44,13 +44,13 @@ function cableWay(tile,f){
       if(crossing(routes,q,y-1,h,.74)){
         const other=add(p,u,8.44*sign)
         if(crossing(routes,other,y-1,h,.72))continue
-        m.beam(at(q,h+.29),at(other,h+.29),.35,iron,T.iron)
+        m.beam(at(q,h+.29),at(other,h+.29),.35,iron,T.metal)
         q=other
       }
       upright(tile,q,tile.h(q)-1,h+.4,.43,zinc,T.metal)
-      m.beam(at(q,h-3.23),at(add(p,u,1.97*sign),h+.17),.159,iron,T.iron)
+      m.beam(at(q,h-3.23),at(add(p,u,1.97*sign),h+.17),.159,iron,T.metal)
     }
-    m.box(p,h-.72,.78,.78,2.67,iron,T.iron,u,true)
+    m.box(p,h-.72,.78,.78,2.67,iron,T.metal,u,true)
   }
 }
 function guideway(tile,f,mono){
@@ -63,7 +63,7 @@ function guideway(tile,f,mono){
     }else{
       ribbon(m,e,3.61,-.77,.88,0xb1b2aa,T.precast)
       for(const side of [-1,1]){
-        ribbon(m,e,.18,-.5,.27,iron,T.iron,side*.83)
+        ribbon(m,e,.18,-.5,.27,iron,T.metal,side*.83)
         ribbon(m,e,.19,-.38,.39,zinc,T.metal,side*1.76)
       }
     }
@@ -83,7 +83,7 @@ function tracks(tile,f){
     for(const sign of [-1,1])ribbon(m,e,.123,lift,.137,iron,T.metal,sign*.76)
     const {p,a,b,u,v,h,y}=e
     if(tram){
-      m.beam(at(a,h+4.45),at(b,y+4.45),.039,iron,T.iron)
+      m.beam(at(a,h+4.45),at(b,y+4.45),.039,iron,T.metal)
       if(e.j%2===0){
         const q=add(p,v,-3.5)
         if(crossing(routes,q,h-1,h+5,.5))return
@@ -95,7 +95,7 @@ function tracks(tile,f){
         n.box(lerp(a,b,j/e.len),mix(h,y,j/e.len)+lift-.146,.26,.11,2.63,0x5d4838,T.wood,u)
       if(incline){
         m.beam(at(a,h-.58),at(b,y-.58),.069,iron,T.metal)
-        n.box(p,middleY(e)-.76,.66,.19,.33,zinc,T.iron,u)
+        n.box(p,middleY(e)-.76,.66,.19,.33,zinc,T.metal,u)
       }
     }
   })

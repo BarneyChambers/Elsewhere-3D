@@ -136,7 +136,7 @@ function canopy(tile,q,u,out,y,span,ink){
   }
   for(const sign of [-1,1]){
     const a=add(q,u,sign*(.5*span-.09))
-    n.beam(at(a,y-.47),at(add(a,out,l),y),.042,0x383737,T.iron,5)
+    n.beam(at(a,y-.47),at(add(a,out,l),y),.042,0x383737,T.metal,5)
     n.beam(at(a,y+.59),at(add(a,out,l),y),.032,0x3e4144,T.metal,5)
   }
 }
@@ -163,7 +163,7 @@ function fishingHouse(tile,f,p,w,d,y){
     for(const sign of [-1,1]){
       const a=add(q,zAxis,sign*d*.42)
       m.beam(at(q,y-3.74),at(a,y-.42),.122,0x744a32,T.wood)
-      n.pole(a,.08,.69,.293,0x443a32,T.iron,7)
+      n.pole(a,.08,.69,.293,0x443a32,T.metal,7)
       n.pole(a,2,.15,.277,0xd7ad65,T.metal,7)
     }
     const anchor=add(q,xAxis,side*(w*.08+.16))

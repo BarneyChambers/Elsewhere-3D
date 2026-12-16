@@ -57,7 +57,7 @@ function pipe(tile,f){
     if(crossing(routes,p,1,h,1.84))return
     for(const s of [-1,1]){
       const q=add(p,v,s*1.1)
-      upright(tile,q,tile.h(q)-.2,h-.85,.18,steel,T.iron,5)
+      upright(tile,q,tile.h(q)-.2,h-.85,.18,steel,T.metal,5)
       n.beam(at(add(q,u,-2.1),h-.86),at(q,h-3.2),.082,iron,T.metal)
       n.beam(at(add(q,u,2.1),h-.86),at(q,h-3.2),.082,iron,T.metal)
     }
@@ -76,10 +76,10 @@ function gantry(tile,p,h,k){
     m.box(q,y-4.5,4,.39,.66,red,T.metal)
   }
   m.box(p,y,3.61,2.8,k.width,straw,T.truss,xAxis,true)
-  m.box(p,y-.37,3.72,.37,k.width,iron,T.iron,xAxis,true)
+  m.box(p,y-.37,3.72,.37,k.width,iron,T.metal,xAxis,true)
   m.box(add(p,zAxis,-19),y-3.44,3.1,3.2,4.8,straw,T.curtain,xAxis,true)
   const q=add(p,zAxis,6)
-  for(const s of [-1,1])n.pole(add(q,xAxis,s*.38),y-6.8,6.45,.046,iron,T.iron)
+  for(const s of [-1,1])n.pole(add(q,xAxis,s*.38),y-6.8,6.45,.046,iron,T.metal)
   m.box(q,y-6.92,1.56,.86,1.15,red,T.metal,xAxis,true)
 }
 function ore(tile,p,h,k){
@@ -113,11 +113,11 @@ function trailer(tile,p,h,k){
   const m=tile.base,n=tile.near,q=basis(p,xAxis),s=k.side
   m.box(p,h+1.18,13,3,2.64,s>0?0xa14c38:0x437d84,T.siding,zAxis,true)
   // A long box whose local span is north-south.
-  m.box(p,h+.91,12.9,.29,2.5,iron,T.iron,zAxis,true)
+  m.box(p,h+.91,12.9,.29,2.5,iron,T.metal,zAxis,true)
   m.box(q(0,6.52*s),h+1.26,2.58,2.71,.16,cream,T.shutter)
   for(const j of [-1,1]){
     n.box(q(.63*j,6.63*s),h+1.31,.078,2.56,.097,iron,T.metal)
-    n.box(q(j,-4.9*s),h,.21,1.08,.24,iron,T.iron)
+    n.box(q(j,-4.9*s),h,.21,1.08,.24,iron,T.metal)
     for(let l=0;l<3;l++){
       const a=q(j*1.19,s*(2.6+1.06*l))
       n.beam(at(add(a,xAxis,-.21),h+.51),at(add(a,xAxis,.21),h+.51),.51,0x252322,T.dark,9,.51,true)

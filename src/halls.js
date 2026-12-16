@@ -126,7 +126,7 @@ export function hallPiece(m,f,y){
   if(type==='pump'){
     const drum=(a,b,z,r,c,t=T.metal)=>m.beam(at(pt(a,0),y+z),at(pt(b,0),y+z),r,c,t,14,r,true)
     box(0,0,0,4.73,.28,2.25,0x626968,T.slab)
-    box(.76,0,.28,2.13,.44,1.24,metal,T.iron)
+    box(.76,0,.28,2.13,.44,1.24,metal,T.metal)
     drum(-2.26,2.24,1.19,.336,metal)
     drum(-1.61,-.67,1.19,.897,0x177667)
     drum(-.85,-.74,1.19,.921,gold)

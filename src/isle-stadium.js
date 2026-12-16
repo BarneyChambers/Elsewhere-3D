@@ -62,10 +62,10 @@ function stand(tile,atAngle,i,h){
   row(0,27,h+15.4,0xb8b8a9,T.seam)
   m.wall(left(27),right(27),h+14.23,1.17,i%5?white:gold,T.seam)
   const q=centre(8)
-  upright(tile,q,h,h+15.51,.34,steel,T.iron)
-  for(const s of [0,1])m.beam(at(q,h+10),at(centre(s?26:1),h+15.32),.19,steel,T.iron,5)
+  upright(tile,q,h,h+15.51,.34,steel,T.metal)
+  for(const s of [0,1])m.beam(at(q,h+10),at(centre(s?26:1),h+15.32),.19,steel,T.metal,5)
   if(i%20===9){
-    upright(tile,q,h+15,h+29,.38,steel,T.iron)
+    upright(tile,q,h+15,h+29,.38,steel,T.metal)
     m.box(q,h+27,9.4,3.7,.84,steel,T.metal,u,true)
     for(let j=-3;j<=3;j++)for(let k=0;k<3;k++)
       m.box(add(add(q,u,j*1.27),v,.48),h+27.21+1.1*k,1,.9,.2,white,T.light,u)

@@ -158,7 +158,7 @@ function factory(tile,f){
         const p=add(station,u,k*3.48)
         m.box(p,y,.38,4.83,.55,metal,T.rust,u)
       }
-      m.box(station,y+4.87,8.52,.671,.596,dark,T.iron,u,true)
+      m.box(station,y+4.87,8.52,.671,.596,dark,T.metal,u,true)
     }
   }
   plate(tile,p(0,d/2+.31),u,y+5.97,f.tags.name,9.6,1.02,0x714334)
@@ -202,7 +202,7 @@ function tower(tile,f){
   }
   m.pole(p,y,ring-y,.315,0x664539,T.rust)
   m.pole(p,ring-.48,.49,1.05,iron,T.rust,18,3.69)
-  m.pole(p,ring,4.39,3.71,patina,T.iron,20)
+  m.pole(p,ring,4.39,3.71,patina,T.metal,20)
   for(const a of [.13,1.14,2.18,3.21,4.24])m.pole(p,ring+a,.118,3.786,rust,T.rust,20)
   for(let i=0;i<19;i++){
     const a=add(p,dir(i*TAU/19),3.724)
@@ -227,7 +227,7 @@ function gantry(tile,f){
     if(i%2===1)m.beam(at(a,y+.98),at(b,y+3.97),.113,rust,T.rust)
   }
   m.pole(p,y+3.55,3.25,.674,rust,T.rust,8,3.007)
-  m.pole(p,y+6.73,.23,3.15,iron,T.iron,8)
+  m.pole(p,y+6.73,.23,3.15,iron,T.metal,8)
   m.pole(p,y+6.91,.093,2.869,soot,T.dark,8)
   m.box(p,y+3.21,1.341,.416,1.293,soot,T.rust,u,true)
   for(const side of [-1,1])m.box(q(0,side*1.81),y+7.12,8.27,.406,.34,iron,T.rust,u,true)
@@ -258,7 +258,7 @@ function tramway(tile,f){
       m.beam(at(add(hub,v,-.083),y+.331),at(add(hub,v,.088),y+.331),.304,soot,T.rust,8,.304,true)
     }
     tile.obstacle(p,u,2.64,1.66,y,1.74)
-    m.box(p,y+.542,2.697,.203,1.112,iron,T.iron,u,true)
+    m.box(p,y+.542,2.697,.203,1.112,iron,T.metal,u,true)
     const ring=(w,d,h)=>rect(p,u,w,d).map(p=>at(p,y+h))
     const bottom=ring(1.81,1.04,.69),top=ring(2.69,1.82,1.783)
     for(let j=0;j<4;j++){

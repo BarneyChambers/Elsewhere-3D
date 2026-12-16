@@ -2,7 +2,7 @@ import {waterCycle} from '../Elsewhere/src/waterscapes.js'
 import {Vector2,Vector3,Vector4,BufferAttribute,BufferGeometry,DynamicDrawUsage,ShaderMaterial,Points,AdditiveBlending} from 'three'
 import {sampleAtmosphere} from './climate.js'
 import {weatherTexture} from './density.js'
-import {clamp,dist2,mix} from './geo.js'
+import {clamp,dist2,inShape,mix} from './geo.js'
 
 const U=value=>({value})
 const rgb=n=>new Vector3((n>>16)/255,(n>>8&255)/255,(n&255)/255)
@@ -53,10 +53,20 @@ float exposed(vec3 p){
  return inside?0.:1.;
 }`
 
+const lastRoof=new WeakMap()
 function setShelter(u,g,origin){
   u.roofCount.value=0
-  const room=g.room||(g.flight&&u.rain.value>.01?g.space?.room(g.p):null)
-  if(!room?.box||!room.p||g.y>room.top+6)return
+  const active=g.room||(g.flight&&u.rain.value>.01?g.space?.room(g.p):null)
+  let room=active?.shelter||active
+  // Walking out of a building puts the body outside before the trailing
+  // camera. Keep the same roof through the stair hall and the open door.
+  const prior=lastRoof.get(g)
+  if(!room&&prior&&(inShape(g.p,prior)||g.aim?.p&&inShape(g.aim.p,prior)))room=prior
+  if(!room?.box||!room.p||g.y>room.top+6){
+    if(prior)lastRoof.delete(g)
+    return
+  }
+  if(prior!==room)lastRoof.set(g,room)
   const [x,z]=origin,b=room.box,ring=room.p
   u.roofBounds.value.set(b[0]-x,b[1]-z,b[2]-x,b[3]-z)
   u.roofHeight.value=room.top

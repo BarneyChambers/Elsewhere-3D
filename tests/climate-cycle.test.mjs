@@ -210,6 +210,27 @@ test('rain and snow both use the occupied footprint, relative to the current ren
   u.weatherField.value.dispose()
 })
 
+test('the camera stays dry across split-level stairs and until it clears the open back door',()=>{
+  const g=world({mode:'explore'}),u=makeUniforms()
+  const house={p:[[0,0],[7,0],[7,12],[0,12]],box:[0,0,7,12],top:6}
+  g.room={p:[[0,0],[7,0],[7,5],[0,5]],box:[0,0,7,5],top:4,shelter:house}
+  setWeather(g,{minute:620,sky:'Rain'})
+  const check=n=>{
+    applyWeather(u,g,[0,0],{})
+    assert.equal(u.roofCount.value,n)
+    if(n)assert.deepEqual(u.roofBounds.value.toArray(),house.box)
+  }
+  g.p=[3,4];g.y=1
+  check(4)
+  g.room=null;g.p=[3,6]
+  check(4)
+  g.p=[3,14];g.aim={p:[3,11]}
+  check(4)
+  g.aim.p=[3,12.5]
+  check(0)
+  u.weatherField.value.dispose()
+})
+
 test('lamp halos follow the same powered fixtures at night and require no draws during the day',()=>{
   const day={value:0}
   const batch=new LampHalos({day})

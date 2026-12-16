@@ -48,9 +48,9 @@ function quay(tile,f,site){
     m.box(q(.27),y-.24,w,.275,.644,0xb3a384,T.ashlar,u)
     m.box(q(-.012),-.19,w,.47,.18,0x635f4f,T.stone,u)
     m.box(q(-.156),-.19,.24,y+.24,.32,0x4d4c40,T.wood,u)
-    n.box(q(-.156),y-.44,.264,.165,.35,ink,T.iron,u)
+    n.box(q(-.156),y-.44,.264,.165,.35,ink,T.metal,u)
     n.pole(q(.49),y,.34,.121,ink,T.metal,8,.088)
-    n.box(q(.49),y+.311,.38,.093,.2,iron,T.iron,u)
+    n.box(q(.49),y+.311,.38,.093,.2,iron,T.metal,u)
     // The apron caps the sloping bank. Its masonry stops below walking
     // height so the high towpath remains open even along narrow canals.
     tile.solid(l,r,-1,y+.9,null,.059)
@@ -121,7 +121,7 @@ function landing(tile,f){
   for(const j of [-1,1]){
     const v=q(5.11*j,1.67*d)
     m.box(v,y,.143,3,.147,blue,T.metal,u)
-    m.box(q(5.11*j,-1.44*d),-.39,.21,y+.39,.34,ink,T.iron,u)
+    m.box(q(5.11*j,-1.44*d),-.39,.21,y+.39,.34,ink,T.metal,u)
     for(const k of [-1,1]){
       const r=q(8.65*j,(.28+1.79*k)*d)
       m.pole(r,-.26,y+1.15,.14,wood,T.wood)
@@ -176,8 +176,8 @@ function mooring(tile,f){
   m.poly([q(a,-2.21),q(a+1.78,0),q(a,2.21)],.83,wood,T.boards)
   box(a-2.34,0,.94,.147,1.89,.95,ink,T.wood)
   for(const j of [-1,1])box(-.43,j*1.07,3.31,3.97,.134,1.31,0x314256,T.curtain)
-  m.pole(q(-a+2.43,1),3.15,1.21,.16,iron,T.iron)
-  m.pole(q(-a+2.43,1),4.29,.196,.26,iron,T.iron,7,.168)
+  m.pole(q(-a+2.43,1),3.15,1.21,.16,iron,T.metal)
+  m.pole(q(-a+2.43,1),4.29,.196,.26,iron,T.metal,7,.168)
   box(a-.9,0,1.16,.096,.482,1.77,ink)
   tile.label(q(a-.83,0),normal(u),1.202,1.63,.408,f.tags.name,blue,-1,{ink:cream})
 }
@@ -189,16 +189,16 @@ function pump(tile,f,site){
     const v=side*3.43
     const high=y+1.85
     m.box(q(-20.1,v),sump-.41,1.06,y-sump+.68,6.98,stone,T.precast,u)
-    m.beam(at(q(-25.91,v),sump-.53),at(q(-25.91,v),y+.76),.758,teal,T.iron,12)
-    m.beam(at(q(-25.91,v),y+.76),at(q(-24.61,v),high),.768,teal,T.iron,12)
-    m.beam(at(q(-24.61,v),high),at(q(-14.94,v),high),.761,teal,T.iron,12)
+    m.beam(at(q(-25.91,v),sump-.53),at(q(-25.91,v),y+.76),.758,teal,T.metal,12)
+    m.beam(at(q(-25.91,v),y+.76),at(q(-24.61,v),high),.768,teal,T.metal,12)
+    m.beam(at(q(-24.61,v),high),at(q(-14.94,v),high),.761,teal,T.metal,12)
     tile.solid(q(-25.91,v),q(-15,v),sump,high-sump+.767,null,.76)
     for(let i=0;i<3;i++){
       const x=-24.28+i*3.66
       m.beam(at(q(x,v),high),at(q(x+.29,v),high),.946,ink,T.metal,12,.946,true)
       n.beam(at(q(x+.09,v),high),at(q(x+.19,v),high),.964,ochre,T.metal,12)
     }
-    for(let i=0;i<12;i++)n.pole(q(-20.64,v-3+i*.56),sump-.12,y-sump+.31,.056,ink,T.iron)
+    for(let i=0;i<12;i++)n.pole(q(-20.64,v-3+i*.56),sump-.12,y-sump+.31,.056,ink,T.metal)
     m.box(q(-18.17,v),y-.23,5.98,.41,6.94,stone,T.slab,u)
     m.box(q(-16.26,v),y,.83,1.24,1.43,iron,T.louver,u)
     lamp(tile,q(-18.43,v+side*2.88),y)
@@ -213,7 +213,7 @@ function discharge(tile,f){
   m.box(q(-5,0),-.68,8.11,2.22,10.2,stone,T.ashlar,u)
   for(const d of [-1,1]){
     m.box(q(-3,d*5),-.56,17.5,2.91,.78,stone,T.precast,u)
-    m.beam(at(q(-1.34,d*2.17),.37),at(q(1.27,d*2.17),.37),.91,ink,T.iron,12,.91,true)
+    m.beam(at(q(-1.34,d*2.17),.37),at(q(1.27,d*2.17),.37),.91,ink,T.metal,12,.91,true)
     m.beam(at(q(1.14,d*2.17),.37),at(q(1.36,d*2.17),.37),.786,0x222829,T.louver,12,.786,true)
     rail(tile,q(-11,d*5),q(5.67,d*5),2.35,2.35,ochre)
   }
@@ -390,7 +390,7 @@ export function canalFront(tile,f,plan,base,top,style){
         m.box(q(x+i*w*.036,2.44),base+2.85,w*.036,.42,.14,col,T.cloth,u,true)
         n.flat(q(x+i*w*.036,1.24),u,base+3.43,w*.036,2.42,col,T.cloth)
       }
-      for(const k of [-1,1])m.box(q(x+k*w*.184,2.36),base,.105,3.35,.117,teal,T.iron,u)
+      for(const k of [-1,1])m.box(q(x+k*w*.184,2.36),base,.105,3.35,.117,teal,T.metal,u)
     }
     m.box(q(0,.34),top-.068,14.46,1.424,.3,teal,T.metal,u,true)
     tile.label(q(0,.503),u,top+.073,14.24,1.19,f.tags.name,teal,1,{ink:cream})
@@ -410,6 +410,6 @@ export function canalFront(tile,f,plan,base,top,style){
   const y=top+rise-.37
   m.box(q(0,.98),y,.21,.225,2.08,ink,T.wood,u,true)
   n.beam(at(q(0,.42),y-.582),at(q(0,1.5),y),.088,ink,T.wood)
-  n.pole(q(0,1.79),y-.51,.51,.029,iron,T.iron)
+  n.pole(q(0,1.79),y-.51,.51,.029,iron,T.metal)
   n.box(q(0,1.79),y-.551,.149,.137,.209,ochre,T.metal,u)
 }

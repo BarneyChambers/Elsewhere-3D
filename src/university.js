@@ -49,7 +49,7 @@ function entranceGate(tile,f){
     m.pole(q,y+1.12,.32,.394,stone,T.slab,8,.23)
     lantern(tile,q,y+1.5)
   }
-  m.box(p,y,w,.97,.52,green,T.iron,u,true)
+  m.box(p,y,w,.97,.52,green,T.metal,u,true)
   for(const h of [y-.04,y+.87])m.box(p,h,w,.11,.68,brass,T.brass,u,true)
   tile.solid(add(p,u,-w/2),add(p,u,w/2),y,1)
   for(const sign of [-1,1]){
@@ -148,6 +148,6 @@ export function collegeEntrance(tile,f,e,y,top){
     m.quad(l,r,d,a,slate,T.seam,2,4)
     m.beam(r,d,.146,stone,T.ashlar,6)
   }
-  m.box(q(0,4.5),top+.86,7.58,1.04,.181,green,T.iron,u)
+  m.box(q(0,4.5),top+.86,7.58,1.04,.181,green,T.metal,u)
   tile.label(q(0,4.61),u,top+.899,7.34,.943,f.campus.name,green,-1,{ink:0xffedba})
 }

@@ -6,8 +6,8 @@ import {crossing,railing,reserve,signboard,upright} from './isle-craft.js'
 const iron=0x334f55,copper=0xb67336,cream=0xe6dcbd,east=[1,0]
 function lamp(tile,p,u,y,c){
   const n=tile.near,m=tile.base,v=normal(u),a=add(p,v,1.16)
-  upright(tile,p,y-.06,y+5.62,.105,iron,T.iron,6)
-  m.pole(p,y,.76,.195,iron,T.iron)
+  upright(tile,p,y-.06,y+5.62,.105,iron,T.metal,6)
+  m.pole(p,y,.76,.195,iron,T.metal)
   m.beam(at(p,y+5.46),at(a,y+5.46),.077,iron,T.metal,5)
   n.beam(at(p,y+4.8),at(a,y+5.46),.043,copper,T.brass,5)
   m.box(a,y+5.24,.51,.29,.86,iron,T.metal,u,true)
@@ -72,7 +72,7 @@ export function marketGate(tile,f){
   const m=tile.base
   for(const s of [-1,1]){
     const q=add(p,east,w*s)
-    upright(tile,q,h-.26,h+4.5,.159,iron,T.iron)
+    upright(tile,q,h-.26,h+4.5,.159,iron,T.metal)
     m.pole(q,h+4.15,.43,.24,0xffdda2,T.light,8)
     m.box(q,h,.72,.88,.72,0xb9ac9a,T.ashlar)
   }
@@ -95,13 +95,13 @@ export function lanternCourt(tile,f,routes){
       m.box(p,y-.41,dist(start,end),.61,.47,ink,T.enamel,u,true)
       if(f.isle.posts)railing(tile,start,end,y+.16,y+.16,iron)
       if(i%2||edge===3)continue
-      upright(tile,p,y,y+3.74,.096,iron,T.iron,6)
+      upright(tile,p,y,y+3.74,.096,iron,T.metal,6)
       m.pole(p,y+3.68,.19,.17,copper,T.brass,6)
       const q=add(p,[0,edge===0?1:-1],.85)
-      m.beam(at(p,y+3.57),at(q,y+3.57),.058,iron,T.iron)
+      m.beam(at(p,y+3.57),at(q,y+3.57),.058,iron,T.metal)
       m.pole(q,y+2.55,.84,.37,0xffbc67,T.light,8)
       for(const h of [2.48,3.36])n.pole(q,y+h,.094,.42,ink,T.enamel,8)
-      n.pole(q,y+3.42,.15,.045,iron,T.iron)
+      n.pole(q,y+3.42,.15,.045,iron,T.metal)
       if(i%4===0)tile.lights.push({p:q,y:y+2.83,kind:'room'})
       const planter=add(p,[0,edge===0?1:-1],2.5)
       if(crossing(routes,planter,y-2,y+2,2.2))continue

@@ -19,7 +19,7 @@ function feet(tile,f,e,routes){
     if(crossing(routes,p,base-2,y-1,.97))continue
     upright(tile,p,base-1,y,.21+(timber?0:.54),c,material,8)
     supported=true
-    if(timber)tile.near.pole(p,Math.max(.1,y-.58),.16,.234,0x494643,T.iron,8)
+    if(timber)tile.near.pole(p,Math.max(.1,y-.58),.16,.234,0x494643,T.metal,8)
   }
   if(!supported&&!timber){
     // Straddle a lower deck with an open portal.
