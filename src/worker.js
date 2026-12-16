@@ -55,7 +55,7 @@ self.onmessage=async ({data:q})=>{
         world=createWorld(q.seed,{cacheScale:.21})
         land=new Land(world)
       }
-      data=land.generate(q.i,q.j,q.detail,q.coarse?'coarse':'full')
+      data=land.generate(q.i,q.j,q.detail,q.mode,q.coarse?'coarse':'full')
       generated=performance.now()
       // Avoid scanning the full vertex buffers on the main thread when
       // a new sector arrives in the middle of a drive.
@@ -63,7 +63,7 @@ self.onmessage=async ({data:q})=>{
       files=transferList(data)
       packSectorObstacles(data,files)
     }else if(op==='near'){
-      data=land.generate(q.i,q.j,0,'near')
+      data=land.generate(q.i,q.j,0,q.mode,'near')
       generated=performance.now()
       data.sphere=batchSphere(data.data,true)
       files=[data.data.buffer,data.indices.buffer]

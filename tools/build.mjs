@@ -51,7 +51,7 @@ export async function compile(){
     read('src/ui.css')+read('src/marquee.css')+read('src/inventory.css')+read('src/garage.css')+read('src/tapes.css')+read('src/motor-book.css')+read('src/wildlife.css')+read('src/postcards.css')+read('src/vitals.css')
   const licenses=['three','earcut',...new Set(fonts.map(([,name])=>'@fontsource/'+name))]
     .map(n=>n+'\n'+read('node_modules/'+n+'/LICENSE')).join('\n\n')
-  const {rigs,crowd,report}=await packCharacters()
+  const {rigs,townspeople,crowd,report}=await packCharacters()
   const animals=Object.fromEntries(readdirSync(resolve(root,'assets/wildlife')).filter(n=>n.endsWith('.bin'))
     .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/wildlife/'+n)))]))
   const cars=Object.fromEntries(readdirSync(resolve(root,'assets/vehicles')).filter(n=>n.endsWith('.glb'))
@@ -71,7 +71,7 @@ export async function compile(){
   // contains a mix of scripts (place names, credits and street signs).
   const menu=Object.fromEntries(Object.entries(art).map(([k,n])=>[k,file('assets/'+n+'.webp')]))
   const build=createHash('sha256').update(game).update(worker).update(raster).update(css).update(atlas).update(report.sha256).digest('hex')
-  const data={build,art:menu,trips,images,rigs,crowd,cars,gear,animals,scenery,audio,raster,worker:pack(worker),atlas:pack(atlas)}
+  const data={build,art:menu,trips,images,rigs,townspeople,crowd,cars,gear,animals,scenery,audio,raster,worker:pack(worker),atlas:pack(atlas)}
   const blocks=Object.entries(data).map(([name,values])=>
     '<script type="application/json" data-payload="'+name+'">'+JSON.stringify(values).replaceAll('<','\\u003c')+'</script>'
   ).join('\n')

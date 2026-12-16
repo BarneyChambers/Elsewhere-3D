@@ -177,7 +177,7 @@ function checkCostumes(sources){
 }
 
 export async function packCharacters({retain=false}={}){
-  const rigs={},sources=[],io=new NodeIO(),loader=new GLTFLoader()
+  const rigs={},townspeople={},sources=[],io=new NodeIO(),loader=new GLTFLoader()
   const names=[...library,...Object.keys(outfits)]
   const files=readdirSync(folder).filter(n=>n.endsWith('.glb'))
   check(files.length===names.length&&names.every(n=>files.includes(n+'.glb')),'unexpected character inventory')
@@ -211,6 +211,19 @@ export async function packCharacters({retain=false}={}){
       item.mask=digest(array)
       rigs[name]=pack(bytes)
     }else{
+      // Drivers and pedestrians use the clean source clothing at three
+      // detail levels. They play survivor clips, never the infected bank.
+      const town=await io.readBinary(bytes),skin=town.getRoot()
+      for(const clip of skin.listAnimations())clip.dispose()
+      const keep=new Set([skin.listSkins()[0].getInverseBindMatrices()])
+      for(const part of skin.listMeshes()[0].listPrimitives()){
+        keep.add(part.getIndices())
+        for(const attr of part.listAttributes())keep.add(attr)
+      }
+      for(const a of skin.listAccessors())if(!keep.has(a))a.dispose()
+      const clean=await io.writeBinary(town)
+      townspeople[name]=pack(clean)
+      item.citizen={sha256:digest(clean),encoded:townspeople[name].length}
       item.body=checkBody(name,mesh.skeleton,sources.length)
       sources.push({root,mesh,animations})
     }
@@ -238,5 +251,5 @@ export async function packCharacters({retain=false}={}){
     bind:sources.map(r=>r.mesh.skeleton.boneInverses.flatMap(m=>m.toArray())),frames:pack(bytes)}
   report.crowd={count,sha256,bytes:reference.byteLength,encoded:JSON.stringify(crowd).length}
   report.sha256=digest(JSON.stringify(report))
-  return {rigs,crowd,report,reference:retain?reference:null}
+  return {rigs,townspeople,crowd,report,reference:retain?reference:null}
 }

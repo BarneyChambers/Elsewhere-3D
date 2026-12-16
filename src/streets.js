@@ -208,6 +208,7 @@ export function placeCar(tile,p,u,id,r,drivable=false,wreck){
     // with neighbouring spaces, so keep the old vegetation draws there.
     if(wreck!==undefined)return
   }
+  if(tile.explore&&wreck!==undefined)return
   if(r()<.6)weeds(tile,add(p,normal(u),.93),r,.54,1.4)
   if(r()<.34)bush(tile,add(p,u,2),r,.88)
 }
@@ -277,7 +278,7 @@ function parking(tile,f,u,q,len,k,each,record){
         // Retain its accepted position and recheck the parallel footprint.
         const aligned=w<8.5&&Math.abs(d)>.104&&dir(angle+d*.123)
         placeCar(tile,spot,aligned&&fits(spot,aligned)?aligned:ax,ref,r,drive,wreckModel(id,j,tile.seed))
-        if(!drive)travellers(tile,f,q,x+step,side,u,ref)
+        if(!drive&&(!tile.explore||tile.roadworthy?.has(ref)))travellers(tile,f,q,x+step,side,u,ref)
       }
       break
     }
@@ -294,6 +295,13 @@ export function parkedOn(tile,f,record){
   })
 }
 
+// Leave the surveyed sweep clear of newspaper boxes, bins and trees.
+function inPullIn(tile,p){
+  if(!tile.streets)return false
+  tile.pullIns??=tile.streets.lanes.flatMap(l=>[...l.fwdBays||[],...l.revBays||[]])
+  return tile.pullIns.some(b=>dist2(b.p,p)<8.35**2)
+}
+
 function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
   const t=f.tags,w=width(t),id=f.id+'/'+k
   const q=basis(a,u),n=tile.near
@@ -307,7 +315,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
     if(!rural)each(14,4,(x,r,ref)=>{
       const side=r()<.5?-1:1,ax=side===1?u:[-u[0],-u[1]]
       const p=q(x,side*(w/2+r(.78,1.71)))
-      if(!tile.owns(p)||!clear(tile,p,.18,true)||!roadSpace(tile)(p,.64,f.id,k))return
+      if(!tile.owns(p)||inPullIn(tile,p)||!clear(tile,p,.18,true)||!roadSpace(tile)(p,.64,f.id,k))return
       const a=r()
       if(a<.19)bin(tile,p,ax,ref,r)
       else if(a<.34){
@@ -323,7 +331,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       if(r()>.7||!tile.blocks.length)return
       const side=r()<.5?-1:1,ax=side===1?u:[-u[0],-u[1]]
       const p=q(x,side*(w/2+1.13))
-      if(!tile.owns(p)||!clear(tile,p,.42,true))return
+      if(!tile.owns(p)||inPullIn(tile,p)||!clear(tile,p,.42,true))return
       if(tile.entrances.some(f=>dist2(f.p[0],p)<3.8**2))return
       if(tile.scenery.some(f=>dist2(f.p,p)<2.1**2)||tile.lampPoints.some(f=>dist2(f.p[0],p)<2**2))return
       if(!rect(p,ax,2.23,1.48).every(q=>clear(tile,q)))return

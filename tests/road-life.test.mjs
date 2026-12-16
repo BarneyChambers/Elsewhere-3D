@@ -1,0 +1,183 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {World} from '../Elsewhere/src/world.js'
+import {streetTiles,streetPatch} from '../Elsewhere/src/traffic-network.js'
+import {tileAt,centerBox,dist,line} from '../src/geo.js'
+import {Land} from '../src/tiles.js'
+import {STRIDE} from '../src/mesh.js'
+import {Game} from '../src/game.js'
+import {validateSurvivor} from '../src/survivor-save.js'
+import {trafficWheels} from '../src/vehicle-finish.js'
+import {trafficMix} from '../src/audio-space.js'
+import {exchange} from '../src/car-pair.js'
+import {carSpec} from '../src/range.js'
+import {flat,advance} from './fixture.mjs'
+
+const seed='Briar-AFCQWT',p=[11945503.376,6504345.685]
+const start={seed,town:'Briar',centre:p,p,yaw:0}
+const at=(q,options={})=>new Game({...start,p:q,centre:q},{mode:'explore',testKit:false,...options})
+test('the 3D worker sends the same Briar lanes, bays, pedestrian paths and timings as the atlas',()=>{
+  const w=new World(seed),land=new Land(w)
+  const patches=streetTiles(w,p)
+  let signals=0
+  for(const {id,patch} of patches){
+    if(!patch.lanes.some(r=>r.start||r.end)&&id!==tileAt(p))continue
+    const d=land.generate(...id.split(':').map(Number),0)
+    assert.ok(d.streets)
+    assert.deepEqual(d.streets,patch,id)
+    signals+=patch.lanes.filter(r=>r.end||r.start).length
+  }
+  assert(signals>8)
+})
+
+function localGame(options={}){
+  const g=at([0,22],options)
+  const fs=[]
+  for(let i=-2;i<=2;i++){
+    const z=i*24
+    fs.push(line('r'+i,[[-192,z],[192,z]],{highway:'secondary',maxspeed:'50'}))
+    fs.push(line('w'+i,[[-192,z+6],[192,z+6]],{highway:'footway'}))
+  }
+  for(let i=-1;i<=1;i++){
+    const d=flat(i)
+    d.streets=streetPatch(fs,centerBox(d.origin,64))
+    d.streets.residents=930
+    g.integrate(d)
+  }
+  g.readyAtSpawn(!!options.saved)
+  return g
+}
+
+test('moving cars have physical hulls, walkers stay on paths and saves restore the same crowd once',()=>{
+  const g=localGame()
+  const fleet=g.traffic.cars
+  const people=g.traffic.people
+  assert(fleet.size>=8 && people.size>3)
+  const car=[...fleet.values()].find(v=>v.v>1)
+  const point=car.p.slice()
+  assert.equal(g.space.decks.get(car.id).v,car)
+  assert(g.space.solid(point,car.y))
+  advance(g,1)
+  assert(dist(point,car.p)>1)
+  assert(g.space.solid(car.p,car.y))
+  for(const person of people.values())assert.equal((person.p[1]+48)%24,6)
+  const snap=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+  assert(!snap.vehicles[car.id])
+  const resumed=localGame({saved:snap})
+  assert.equal(resumed.traffic.cars.size,fleet.size)
+  assert.equal(resumed.traffic.people.size,people.size)
+  assert.deepEqual(resumed.traffic.cars.get(car.id).p,car.p)
+  assert.equal(resumed.space.decks.get(car.id).v,resumed.traffic.cars.get(car.id))
+  const broken=structuredClone(snap)
+  broken.roadLife.agents[0].id='constructor'
+  assert.throws(()=>validateSurvivor(broken),/street traffic/)
+  resumed.unload(tileAt(car.p))
+  assert(!resumed.space.decks.has(car.id))
+})
+
+test('Exploration clears roadside wrecks but keeps the same usable cars and street graph',()=>{
+  const land=new Land(new World(seed))
+  // The centre block now has only intact cars. The next block east
+  // contains both salvage and driveable vehicles.
+  const xy=tileAt([p[0]+128,p[1]]).split(':').map(Number)
+  const abandoned=land.generate(...xy,0,'survival'),open=land.generate(...xy,0,'explore')
+  const kerb=d=>d.wrecks.filter(v=>/\/22\/\d+$/.test(v.id))
+  assert(kerb(abandoned).length>0)
+  assert.equal(kerb(open).length,0)
+  assert.deepEqual(open.vehicles,abandoned.vehicles)
+  assert.deepEqual(open.streets,abandoned.streets)
+  assert(open.vehicles.some(v=>v.former))
+  const coarse=land.generate(...xy,0,'explore','coarse')
+  const detail=land.generate(...xy,0,'explore','near')
+  assert.deepEqual(coarse.streets,open.streets)
+  assert.deepEqual(coarse.vehicles,open.vehicles)
+  assert.equal(kerb(coarse).length,0)
+  assert.deepEqual(detail.indices,open.near.indices)
+  assert.deepEqual(detail.data,open.near.data)
+  assert(!open.containers.some(o=>kerb(abandoned).some(w=>w.id===o.id)))
+})
+
+test('streaming past the Timber Row pull-in preserves the original detail offsets',()=>{
+  const land=new Land(new World('Salt-1XQQGTC'))
+  const xy=[17498,3491]
+  const block=land.generate(...xy,0,'survival','coarse')
+  assert(block.streets.lanes.some(l=>l.fwdBays?.length||l.revBays?.length))
+  const near=land.generate(...xy,0,'survival','near')
+  assert.deepEqual(block.detailLayout,[near.data.length/STRIDE,near.indices.length])
+})
+
+test('a failure becomes a recoverable vehicle even after unloading, saving and travelling',()=>{
+  const g=localGame()
+  const c=g.traffic.sim.travellers.find(t=>!t.walk)
+  const v=g.traffic.cars.get(c.id)
+  assert(g.traffic.sim.strand(c,'breakdown'))
+  advance(g,.2)
+  assert(!g.traffic.cars.has(v.id))
+  assert.equal(g.vehicles[v.id],v)
+  assert.equal(v.hp,0)
+  assert.equal(v.signal,2)
+  assert.equal(v.v,0)
+  const state=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+  assert(!state.roadLife.agents.some(a=>a.id===v.id))
+  const h=localGame({saved:state})
+  assert.equal(h.vehicles[v.id].incident,'breakdown')
+  h.unload(tileAt(v.p))
+  assert(h.vehicles[v.id])
+  h.relocate(start)
+  assert(h.traffic.sim.serial>=Number(v.id.split('/')[1]))
+  assert(h.vehicles[v.id])
+  assert.equal(h.traffic.cars.size+h.traffic.people.size,0)
+})
+
+test('no ambient travellers compete with horde or timed benchmarks',()=>{
+  for(const options of [{mode:'horde'},{benchmark:true}]){
+    const g=localGame(options)
+    assert.equal(g.traffic.net.edges.size+g.traffic.cars.size+g.traffic.people.size,0)
+    assert(!g.snapshot().roadLife)
+  }
+})
+
+test('collision impulses hand control to the vehicle physics exactly once and conserve incoming speed',()=>{
+  const g=localGame()
+  const v=[...g.traffic.cars.values()].find(v=>v.v>1),before=v.v
+  const other={id:'other',model:0}
+  const collision={other:v,forward:-1,side:0,lever:0,arm:0}
+  const response=exchange(g,other,carSpec(other),collision,17+v.v,0)
+  assert.equal(g.vehicles[v.id],v)
+  assert.equal(g.rolling.get(v.id),v)
+  assert.equal(v.incident,'collision')
+  assert(!g.traffic.cars.has(v.id))
+  assert(v.v>before)
+  assert.equal(response.closing,17)
+  const state=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+  assert(!state.roadLife.agents.some(a=>a.id===v.id))
+  assert(state.vehicles[v.id].rolling)
+})
+
+test('independent wheel phases and steering angles fit beside the shared lamp bit',()=>{
+  const fit={hub:.32}
+  for(const wheelAngle of [-.51,-.23,0,.17,.51])for(const travel of [0,3.5,23,352.4,5038]){
+    const f=Math.fround(2+trafficWheels({wheelAngle,travel},fit))-2
+    assert(f>.05 && f<.5)
+    const packed=f*1024
+    assert(Math.abs((Math.floor(packed)-256)/256-wheelAngle)<.002)
+    assert(Math.abs((packed%1)*Math.PI*2-(travel/fit.hub)%(Math.PI*2))<.002)
+  }
+})
+
+test('passing engines pan with the camera, fall in pitch after passing and stay within the voice budget',()=>{
+  const g=localGame(),fleet=g.traffic.cars
+  const v=[...fleet.values()][0]
+  fleet.clear()
+  Object.assign(v,{p:[8,22],u:[-1,0],v:15,y:0})
+  fleet.set(v.id,v)
+  const [approaching]=trafficMix(g)
+  v.p=[-8,22]
+  const [leaving]=trafficMix(g)
+  assert(approaching.pan>0 && leaving.pan<0 && approaching.rate>leaving.rate)
+  g.room={}
+  assert(trafficMix(g)[0].gain<leaving.gain*.5)
+  for(let j=0;j<23;j++)fleet.set('test/'+j,{...v,id:'test/'+j})
+  assert.equal(trafficMix(g).length,3)
+  assert.equal(trafficMix({...g,flight:{}}).length,0)
+})

@@ -151,16 +151,22 @@ export function openParking(tile,trailers){
     tile.vehicles.push(...vehicles)
   }
   const running=tile.roadworthy
-  if(!running)return
+  if(!running&&!tile.explore)return
+  // Reserve identical kerb space in both modes until the final vehicle
+  // survey. Exploration clears only the abandoned street shells.
+  const cleared=tile.explore?new Set(running):running
   for(const {id,p,y,u,model,operator} of tile.wrecks){
-    if(!running.has(id))continue
+    if(!running?.has(id)){
+      if(tile.explore&&/\/22\/\d+$/.test(id))cleared.add(id)
+      continue
+    }
     const v={id,p,y,yaw:heading(u),model:exchange(model),former:true}
     if(operator!=null)v.operator=operator
     else v.scheme=paintRoll(id,tile.seed)
     assignSeries(v,tile.seed)
     tile.vehicles.push(v)
   }
-  tile.wrecks=tile.wrecks.filter(v=>!running.has(v.id))
-  tile.solids=tile.solids.filter(s=>!running.has(s.entity))
-  tile.containers=tile.containers.filter(f=>!running.has(f.id))
+  tile.wrecks=tile.wrecks.filter(v=>!cleared.has(v.id))
+  tile.solids=tile.solids.filter(s=>!cleared.has(s.entity))
+  tile.containers=tile.containers.filter(f=>!cleared.has(f.id))
 }

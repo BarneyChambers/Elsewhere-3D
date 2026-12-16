@@ -77,7 +77,7 @@ export class SectorStream{
   requestDetail(d){
     const start=performance.now()
     this.pendingDetail=true
-    this.world.ask('near',{i:d.origin[0]/SIZE,j:d.origin[1]/SIZE}).then(data=>{
+    this.world.ask('near',{i:d.origin[0]/SIZE,j:d.origin[1]/SIZE,mode:this.game.mode}).then(data=>{
       this.pendingDetail=false
       if(this.space!==this.game.space||this.space.sectors.get(d.key)!==d)return
       this.measure(start)
@@ -138,7 +138,7 @@ export class SectorStream{
     const coarse=distance2(g.p,x*SIZE,z*SIZE)>this.detailRange**2&&!damaged(g,x,z)
     this.requested++
     if(coarse)this.deferred++
-    this.world.ask('tile',{i:x,j:z,detail,coarse}).then(data=>{
+    this.world.ask('tile',{i:x,j:z,detail,coarse,mode:g.mode}).then(data=>{
       this.pending=false
       if(this.space!==g.space)return
       this.measure(start)
@@ -192,13 +192,14 @@ export function sectorWorkers({hardwareConcurrency:cores=1,deviceMemory:memory=4
   return cores<6||memory<6?1:cores<12?2:3
 }
 
-export async function loadRing(world,seed,tiles,detail,apply,limit,create=()=>new Generator()){
+export async function loadRing(world,seed,tiles,detail,apply,limit,create=()=>new Generator(),mode){
   const helpers=[],lanes=Math.min(tiles.length,Math.max(1,limit)),queue=[]
   let active=true
   // A failed auxiliary worker should be indistinguishable from a browser
   // that only supports the primary worker. Never retry a primary error.
   async function generate(index){
     const [i,j]=tiles[index],request={i,j,detail}
+    if(mode)request.mode=mode
     const lane=index%lanes
     if(lane){
       let helper=helpers[lane]

@@ -162,9 +162,9 @@ class App{
     mainMenu(this.saved,this.settings);update('messages','')
     document.title='Elsewhere 3D'
   }
-  async initView(outfit,companion){
+  async initView(outfit,companion,traffic){
     this.view??=new View(canvas,this.settings)
-    await this.view.init(outfit,companion)
+    await this.view.init(outfit,companion,traffic)
   }
   async start({seed,nonce,mode='survival',point=null,saved,benchmark=false,testKit=this.testKit,siege=false,release,rules}){
     if(this.loading){release?.();return}
@@ -201,7 +201,7 @@ class App{
       })
       const setup=(eager?create:Promise.resolve()).then(async()=>{
         if(this.world!==world)return
-        await this.initView(outfit,mode==='horde'?null:saved?.partner?.outfit||partnerRig(seed,outfit))
+        await this.initView(outfit,mode==='horde'?null:saved?.partner?.outfit||partnerRig(seed,outfit),mode!=='horde'&&!benchmark)
         if(this.world===world)this.view.reset()
       })
       const [{start,g}]=await Promise.all([create,setup])
@@ -241,7 +241,7 @@ class App{
     if(capacity>1&&!this.survey&&(flyTo||g.flight||g.pilot?.airborne))this.surveyFlight(g)
     // Keep the existing worker cap even on a warm restart.
     const lanes=this.view.programsReady?Math.max(1,capacity-(this.survey&&!this.survey.failed?1:0)):1
-    await loadRing(this.world,g.seed,tiles,this.settings.quality===0?512:1024,arrived,lanes)
+    await loadRing(this.world,g.seed,tiles,this.settings.quality===0?512:1024,arrived,lanes,undefined,g.mode)
     loading(start.town,.88,'Preparing light and shadows…')
     const error=await lighting
     if(error)throw error

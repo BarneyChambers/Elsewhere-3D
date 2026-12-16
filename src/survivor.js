@@ -22,7 +22,7 @@ import {clamp,decay,turn,heading,sub,TAU} from './geo.js'
 
 export const outfits={hiker:'Hiker', 'female-mechanic':'Mechanic',fisherman:'Fisherman'}
 export async function loadRig(name){
-  const data=await compressed(GAME_FILES.rigs[name]).arrayBuffer()
+  const data=await compressed(GAME_FILES.rigs[name]??GAME_FILES.townspeople[name]).arrayBuffer()
   const gltf=await new GLTFLoader().parseAsync(data,'')
   const meshes=[]
   gltf.scene.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)})

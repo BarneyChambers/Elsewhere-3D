@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {gzipSync} from 'node:zlib'
+import {gzipSync,gunzipSync} from 'node:zlib'
 import {Matrix4,AnimationClip,VectorKeyframeTrack} from 'three'
 import {NodeIO} from '@gltf-transform/core'
 import {library,rows,stanceKeys} from '../src/crowd.js'
@@ -62,10 +62,20 @@ test('the animation pack round trips every float and leaves live rows free',()=>
   assert.throws(()=>shuffle(source,joints),/affine/)
 })
 
-test('the web payload excludes retired crowd meshes, keeps all joints and matches every offline frame',async()=>{
-  const {rigs,crowd,report,reference}=await packCharacters({retain:true})
+test('the web payload separates living town skins from the infected and matches every offline frame',async()=>{
+  const {rigs,crowd,townspeople,report,reference}=await packCharacters({retain:true})
   assert.deepEqual(Object.keys(rigs).sort(),['female-mechanic','fisherman','hiker'])
   assert.equal(report.characters.length,7)
+  assert.deepEqual(Object.keys(townspeople),library)
+  const io=new NodeIO()
+  for(const name of library){
+    const skin=(await io.readBinary(gunzipSync(Buffer.from(townspeople[name],'base64')))).getRoot()
+    assert.equal(skin.listAnimations().length,0,'retarget the living poses without shipping an unused animation set')
+    assert.equal(skin.listMeshes()[0].listPrimitives().length,3)
+    assert(skin.listTextures()[0].getImage().length)
+    assert.deepEqual(skin.listSkins()[0].listJoints().map(b=>b.getName()),report.joints)
+    assert(skin.listAccessors().every(a=>a.listParents().some(p=>p!==skin)))
+  }
   const count=(rows+injuredRows)*library.length
   const raw=library.reduce((s,n)=>s+gzipSync(readFileSync('assets/characters/'+n+'.glb'),{level:8}).length,0)
   assert(JSON.stringify(crowd).length<raw*4/3)

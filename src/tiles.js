@@ -1,3 +1,4 @@
+import {streetPatch} from '../Elsewhere/src/traffic-network.js'
 import {onIslandShelf} from '../Elsewhere/src/isles.js'
 import {fieldSurvey} from '../Elsewhere/app/field-survey.js'
 import {buildIsles} from './isles.js'
@@ -203,6 +204,10 @@ class Sector {
     this.near=pass==='coarse'?new BatchLayout(this.origin):new Batch(this.origin)
     this.glass=pass==='near'?new BatchLayout(this.origin):new Batch(this.origin)
     const sample=pad(this.box,48)
+    // Use the atlas features before refitting lots, adding service areas
+    // and applying visual road finishes. Each sector owns its actual lanes.
+    // The detail replay needs the same pull-in exclusions for roadside props.
+    this.streets=streetPatch(region.source.filter(f=>hits(f.box,sample)),this.box)
     this.isles=onIslandShelf(w,this.box)
     this.canyons=this.isles?[]:canyonIn(w,sample)
     this.waterscapes=this.isles?[]:w.waterscapesIn(sample)
@@ -285,7 +290,8 @@ class Sector {
     const theta=Math.PI-Math.atan2(u[1],u[0])
     this.scenery.push({key,p,y,theta,scale,tone,tilt})
   }
-  build(detail,pass){
+  build(detail,pass,mode){
+    this.explore=mode==='explore'
     if(this.isles){
       const mask=buildIsles(this,detail)
       return pass==='near'?this.near.bake():this.finish(mask)
@@ -353,6 +359,7 @@ class Sector {
     if(!out.near)out.detailLayout=[this.near.n,this.near.indices.length]
     if(mask)out.terrainMaterials=this.terrainMaterials
     openParking(this,out.caravans)
+    out.streets=this.streets
     out.fieldwork=fieldSurvey(this.world,this.origin)
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     if(this.planes)out.planes=this.planes
@@ -391,20 +398,20 @@ export class Land {
     this.w=w;this.relief=new Relief(w)
     this.regions=new Map()
   }
-  generate(i,j,detail=1024,pass='full'){
+  generate(i,j,detail=1024,mode,pass=mode==='near'||mode==='coarse'?mode:'full'){
     // Nearby tiles share a zoom-19 query with a halo for lake banks. Main-thread work is
     // limited to buffer upload and indexing, independent of settlement planning.
     const a=Math.floor((i+1)/3),b=Math.floor((j+1)/3),key=tileKey(a,b)
     if(!this.regions.has(key)){
       if(this.regions.size>=9)this.regions.delete(this.regions.keys().next().value)
       const bounds=centerBox([a*3*SIZE,b*3*SIZE],SIZE*1.5+64+bankReach)
-      const fs=streetFeatures(this.w,bounds)
+      const source=this.w.query(bounds,19),fs=streetFeatures(this.w,bounds,19,source)
       const islands=onIslandShelf(this.w,bounds)
       const rows=islands?[]:riverSections(this.relief,fs,bounds)
       const decks=islands?null:riverCrossings(this.relief,fs,rows,bounds)
-      this.regions.set(key,{fs,profiles:islands?[]:waterProfiles(this.relief,fs),rows,decks})
+      this.regions.set(key,{source,fs,profiles:islands?[]:waterProfiles(this.relief,fs),rows,decks})
     }
-    return new Sector(this.w,this.relief,i,j,this.regions.get(key),pass).build(detail,pass)
+    return new Sector(this.w,this.relief,i,j,this.regions.get(key),pass).build(detail,pass,mode)
   }
 }
 export function transferList(d){

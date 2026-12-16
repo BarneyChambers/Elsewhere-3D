@@ -22,9 +22,10 @@ import {recoil} from './field-motion.js'
 import {Impact,contactKick} from './impact.js'
 import {companionPose} from './partner.js'
 import {teammate} from './expedition.js'
-import {Survivor,outfits} from './survivor.js'
+import {Survivor,outfits,loadRig} from './survivor.js'
 import {WildlifeView} from './wildlife-view.js'
-import {Crowd} from './crowd.js'
+import {StreetActors} from './street-actors.js'
+import {Crowd,library} from './crowd.js'
 import {loadTextures,noiseTexture,makeLabels} from './textures.js'
 import {GRID,SIZE,HALF,TAU,tile,inShape,at,add,sub,unit,dist,dist2,clamp,facing,heading,right,turn,random,hash,lerp,mix,decay,dir,normal,segDist2} from './geo.js'
 import {Meadow,patchBounds} from './meadow.js'
@@ -437,10 +438,11 @@ export class View {
     this.prepareSurfaces()
     this.resize()
   }
-  async init(name,companion){
+  async init(name,companion,traffic=true){
     if(!Object.hasOwn(outfits,name))name='hiker'
     const surface=this.uniforms.book.value||loadTextures()
     const crowd=this.crowd.init(this)
+    const streets=traffic&&!this.citizens?Promise.all(library.map(loadRig)):null
     const fleet=this.fleet.init(this)
     const gear=this.gear.init(this)
     const scenery=this.scenery.init(this)
@@ -459,7 +461,8 @@ export class View {
       }
     }
     this.uniforms.book.value=await surface
-    await Promise.all([crowd,fleet,gear,scenery])
+    const [rigs]=await Promise.all([streets,crowd,fleet,gear,scenery])
+    if(rigs)this.citizens=new StreetActors(this,rigs)
   }
   prepareSurfaces(){
     // Submit the most expensive link jobs before decoding the models. Keep the
@@ -999,6 +1002,7 @@ export class View {
       if(shadow&&this.player.root.visible)u.soles.value[10+i].set(shadow.x,shadow.y,shadow.z,shadow.opacity)
     }
     const keep=new Set()
+    if(this.citizens)n=this.citizens.sync(this,g,n)
     this.wildlife.sync(this,g,n)
     this.splinters.sync(g,origin,u.day.value)
     this.debris.sync(g,origin)
