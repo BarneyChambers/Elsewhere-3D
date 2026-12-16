@@ -3,6 +3,7 @@ import {streetDistrict} from './regions.js'
 import {vegetation,plantingSpace} from './flora.js'
 import {paintAirfield} from './airfield-paint.js'
 import {canyonIn} from '../Elsewhere/src/canyons.js'
+import {sampleWaterscape} from '../Elsewhere/src/waterscapes.js'
 import {dryWash} from './shore.js'
 import {groundCover,softGround} from './ground-cover.js'
 import {groundType,layer,mats,path,brookPath,roadInk} from './ground.js'
@@ -16,6 +17,47 @@ const tones=['#917958','#818149','#877547','#aaa391','#46494a','#456b79','#88878
   '#333a43','#706c65','#514e49','#847d6c','#884c38','#656c70','#988b73','#817c70','#a88d63','#724f33','#9e492d','#cdb174']
 const district=['#888a53','#737b48','#7e8246','#91894f','#82844a']
 const farmland=['#988346','#b2a064','#82853e','#b9934d','#a4975c']
+const banks={mud:0x897961,sand:0xdac392,gravel:0xa69a84,wetland:0x708249,grassland:0x919650,
+  bare_rock:0x89888b,snow:0xe7eef0,wood:0x526749}
+export function waterscapeColour(q){
+  if(q.water)return q.water==='sea'?0x407982:0x457684
+  if(q.code==='fjord'&&q.cover==='gravel')return 0x706c6a
+  return banks[q.cover]??0x898653
+}
+
+// Draping a sea polygon over an entire coastline can drown a low spit
+// or put field colours on an alpine ridge. Replace only surveyed texels,
+// then trace the thin river threads and tidal creeks at full resolution.
+function aerialBanks(land,sites,fs,o,c){
+  const step=16,n=2*halfSpan/step
+  const chart=land.bankSheet??=new OffscreenCanvas(n,n)
+  const ctx=chart.getContext('2d'),image=ctx.createImageData(n,n),rgba=image.data
+  const x0=o[0]-halfSpan+step/2,z0=o[1]-halfSpan+step/2
+  for(const site of sites){
+    const [l,t,r,b]=site.box
+    for(let j=Math.max(0,Math.ceil((t-z0)/step));j<n&&z0+j*step<=b;j++){
+      for(let i=Math.max(0,Math.ceil((l-x0)/step));i<n&&x0+i*step<=r;i++){
+        const q=sampleWaterscape(site,x0+i*step,z0+j*step)
+        if(!q)continue
+        const k=4*(i+j*n),v=waterscapeColour(q)
+        rgba[k]=v>>16;rgba[k+1]=(v>>8)&255;rgba[k+2]=v&255;rgba[k+3]=255
+      }
+    }
+  }
+  ctx.putImageData(image,0,0)
+  c.drawImage(chart,-halfSpan,-halfSpan,2*halfSpan,2*halfSpan)
+  for(const f of fs){
+    if(!f.waterscape)continue
+    if(f.kind==='area'&&f.tags.natural==='water'){
+      c.fillStyle='#457684'
+      c.fill(path(f,o),'evenodd')
+    }
+    if(f.kind==='line'&&f.tags.waterway==='tidal_channel'){
+      c.lineWidth=width(f.tags);c.strokeStyle='#407982'
+      c.stroke(path(f,o))
+    }
+  }
+}
 function colour(f){
   const t=f.tags,m=groundType(t)
   if(f.delta)return {marsh:'#6d844f',levee:'#9a9d5c',barrier:'#ddc697',dune:'#c7ae79'}[f.delta.kind]
@@ -35,7 +77,7 @@ export function lineColour(t,surface){
   if(!t.highway)return
   return tones[roadInk(t,surface)]
 }
-export function survey(land,fs,o,res,trees,airports){
+export function survey(land,fs,o,res,trees,airports,sites=[]){
   if(typeof OffscreenCanvas==='undefined')return null
   const canvas=land.sheet?.width===res?land.sheet:land.sheet=new OffscreenCanvas(res,res)
   const c=canvas.getContext('2d')
@@ -93,6 +135,7 @@ export function survey(land,fs,o,res,trees,airports){
     c.drawImage(land.coverSheet,-halfSpan,-halfSpan,2*halfSpan,2*halfSpan)
     c.restore()
   }
+  if(sites.length)aerialBanks(land,sites,ordered,o,c)
   for(const set of [roads,bridges]){
     for(const [p,w] of set)stroke(p,w+4.1,'#9a9688')
     for(const [p,w,col,t,surface] of set){
@@ -121,6 +164,7 @@ const species={date:4,palm:5,umbrella:6,cypress:7}
 const broad=[0x995b39,0xb27634,0x965330,0xb68846,0x727037,0x927935,0xb48b38]
 export function canopy(land,fs,origin,radius=704){
   const list=[],cache=land.crowns??=new Map(),w=land.w
+  const sites=w.waterscapesIn?.(centerBox(origin,radius+208))??[]
   for(let i=tile(origin[0]-radius);i<=tile(origin[0]+radius);i++){
     for(let j=tile(origin[1]-radius);j<=tile(origin[1]+radius);j++){
       const center=[i*SIZE,j*SIZE],key=tileKey(i,j)
@@ -133,6 +177,7 @@ export function canopy(land,fs,origin,radius=704){
         const stations=sector.filter(f=>f.kind==='point'&&(f.tags.railway||f.tags.amenity==='ferry_terminal'))
         trees=[]
         const tileData={fs:sector,origin:center,env,stations,seed:w.s,box,world:w,canyons:canyonIn(w,halo)}
+        if(sites.length)tileData.waterscapes=sites.filter(s=>hits(s.box,halo))
         tileData.cover=groundCover(tileData)
         const emit=(p,h,style,id)=>{
           if(!plantingSpace(tileData,p,h))return

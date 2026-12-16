@@ -185,7 +185,7 @@ export class View {
     this.uniforms={
       ...weatherUniforms(),
       book:U(null),poses:U(null),cloud:U(noiseTexture()),flight:U(0),loadedSectors:U(0),time:U(0),dialTime:U(0),day:U(1),rain:U(0),snow:U(0),powder:U(0),screenHeight:U(0),wet:U(.8),fog:U(.008),
-      sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
+      waterStage:U(new V2()),sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
       roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.roomDepth.depthTexture),
       lightMatrix:U(new M4()),shadowDepth:U(this.depth.depthTexture),shadowStep:U(new V2(1/2048,1/2048)),
       rearLamps:U(new V4()),beams:U(new V4()),beamDirection:U(new V3()),blastLight:U(new V4()),

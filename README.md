@@ -38,6 +38,8 @@ The two city albums start on foot with a camera. Each photograph comes from the 
 | **Market square** · `centre` · stalls and a fountain in Govind Vihar | **Winter sun** · `winds` · shaded screens in Burj al-Raml |
 | **Blue tiles** · `porcelain` · patterned paving in Canto do Campo | **Tea lane** · `spice` · the café district of Govind Vihar |
 
+**River bends** opens the Marstead braids, oxbow and flood meadows, then the tidal Birchway Estuary. **Sea inlets** starts on a ledge above Kaldvik Fjord, the dune at Birchway Lagoon, the rock tied to shore by a tombolo or the marsh above the tidal creeks. Press **L** to inspect the terrain. In the atlas select **Places → Landforms** to compare low and high water.
+
 **High & low** opens six places on the same seed, `Halcyon`. Start with **The hanging train** at Wickhaven. Press **E** at lift A for the underground arcade or the S1 platform. **The garden stair** starts at number 64 and **Chapel Way** at an elevated street. For a walk away from town, choose **The lost stream**, **Six channels** or **Beyond the lagoon**.
 
 **Port & quad** adds six more Halcyon visits. Walk along the quay beside **Millham Trader**, look up at the gantries and follow the wagons to the rail shed. At **Northwick University** head for the clock, follow the covered walk or explore the library. Use **L** inside to compare routes from four gates. In the atlas, choose **Places → Infrastructure** for the plans of the port and the campus.
@@ -54,7 +56,7 @@ A link such as `?postcard=wickhaven`, `?postcard=gt` or `?postcard=market&surviv
 
 The [release assessment](docs/Production-readiness.md) and [worklist](docs/Production-backlog.json) cover 230 items across 29 disciplines. The first 221 findings use game revision `0b28c92`. Run `pnpm review` after installing dependencies to build a self-contained, searchable review in `dist/Elsewhere 3D - Production Review.html`. Filter by milestone, evidence or owner, open a work item for linked dependencies, and export a filtered CSV. **Follow-ups** shows later work against the original findings. A check mark records a personal review on this browser.
 
-In **Feature log**, search for **Geography Halcyon** to see the 28 features from the [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md). **Start at Postcard** opens a playable starting point with drag-to-look enabled for that visit.
+In **Feature log**, search for **Geography Halcyon** to see the 36 features from the [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md). **Start at Postcard** opens a playable starting point with drag-to-look enabled for that visit.
 
 Search for **building interiors** to see the five tasks added against `aa07870` and the original access checks. Open any of these tasks and expand **Compare interiors** to see the [12-stop sample](docs/Interior-sample.json). Run `pnpm review:interiors` to measure the current generator without overwriting that baseline.
 
@@ -78,7 +80,7 @@ Open [localhost:4173](http://localhost:4173/). The build also writes a self-cont
 
 **Utilities Way** has ten new starting points. Choose **Postcards → Power & radio** for the turbines, overhead lines, switchyard, solar farm and communications station. Choose **Service yards** for drinking water, wastewater, district heat, glasshouses and recycling. The two sides of the street join at Wrenington Avenue on Halcyon. Press **L** for the site survey and **N** for the atlas.
 
-For the offline **High & low** tour, run `pnpm guide`. Keep `Field guide.html`, `Elsewhere.html` and `Elsewhere 3D.html` together in `dist`. Open **Field guide.html** and choose a station on S1, board W1 or start a 3D visit at any of forty locations. The guide reads the pinned generator and checks that each Postcard is still near the right place.
+For the offline **High & low** tour, run `pnpm guide`. Keep `Field guide.html`, `Elsewhere.html` and `Elsewhere 3D.html` together in `dist`. Open **Field guide.html** and choose a station on S1, board W1 or start a 3D visit at any of 48 locations. The guide reads the pinned generator and checks that each Postcard is still near the right place.
 
 If you already cloned the repository, run `git submodule update --init --recursive` to fetch the pinned world generator. `pnpm dev` watches the game source. Refresh the page after a rebuild. `pnpm lint` and `pnpm test` check the code and simulations.
 

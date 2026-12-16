@@ -22,7 +22,7 @@ import {items,skills,weight,level} from './items.js'
 import {renderCraft} from './recipe-panel.js'
 import {pad2,readableDistance,clamp,dist} from './geo.js'
 import {canTravel,landingName} from './transit.js'
-import {FieldMap} from './map.js'
+import {FieldMap,localWaterStage} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {outfits} from './survivor.js'
 import {MAX_INFECTED} from './horde.js'
@@ -97,7 +97,26 @@ function journal(app,g){
       remote?.retune?button('retune','Tune local relay','radio','primary'):button('pack','Backpack','pack'))
 
 }
-function survey(a){
+function waterReport(site,clock,fact){
+  if(!site)return ''
+  const {name,level,trend,percent}=localWaterStage(site.code,clock)
+  const here=site.inundation==null?'':level>=site.inundation?'Submerged':'Exposed'
+  const bands=site.bands.map(([threshold,place])=>fact(place,
+    (level>=threshold?'Submerged':'Exposed')+' · '+Math.round(threshold*100)+'%')).join('')
+  const ticks=site.bands.map(([threshold])=>
+    '<span style="position:absolute;top:-2px;width:1px;height:9px;background:#ffe4b8;left:'+Math.round(100*threshold)+'%"></span>').join('')
+  return '<h3>Field conditions</h3>'+
+    '<p class="note">'+esc(site.description)+'</p>'+
+    fact(name,percent+'% · '+trend)+
+    '<span aria-hidden="true" class="track" style="position:relative;width:100%;height:5px;margin:9px 0 14px">'+
+      '<i style="width:'+percent+'%;background:#6ab9ca"></i>'+ticks+'</span>'+
+    (here?fact('Ground here',here):'')+
+    (site.depth>0?fact('Depth here',site.depth.toFixed(1)+' m'):'')+
+    (bands?'<p class="note">Water covers each area at the level shown.</p>'+bands:'')+
+    site.facts.map(([key,value])=>fact(key,value)).join('')+hr
+}
+
+function survey(a,clock){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
   const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro,polder,abbey,ghost,waterfall,canyon,utility}=a
   const coastal={delta:'River mouth',branch:'Tidal distributary',lagoon:'Lagoon',marsh:'Salt marsh',
@@ -107,7 +126,7 @@ function survey(a){
     '<details '+(i===0?'open':'')+'><summary>'+esc(f.name)+' <small>'+readableDistance(f.d)+'</small></summary>'+
     '<div class="attrs">'+Object.entries(f.tags).map(([k,v])=>fact(k,v)).join('')+'</div>'+
     '<p class="note">'+esc(f.id)+'</p></details>').join('')
-  return '<div class="survey"><div><h3>Location</h3>'+
+  return '<div class="survey"><div>'+waterReport(a.waterscape,clock,fact)+'<h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Surface elevation',Number(t.elevation.toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
     (utility?hr+'<h3><bdi>'+esc(utility.name)+'</bdi></h3>'+
@@ -374,8 +393,8 @@ export function panel(app){
       break
     }
     case 'inspect':
-      title=app.data.features?.[0]?.name||app.data.terrain?.name||'Inspect location';tag='Elsewhere / Field survey'
-      size='wide';body=survey(app.data);break
+      title=app.data.waterscape?.name||app.data.features?.[0]?.name||app.data.terrain?.name||'Inspect location';tag='Elsewhere / Field survey'
+      size='wide';body=survey(app.data,g?.clock);break
     case 'map':{
       const {ad,motor,shop,run}=app.data||{}
       const at=run?.line[0]||ad?.p||motor?.p||shop?.p||g.p

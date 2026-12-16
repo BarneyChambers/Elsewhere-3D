@@ -8,6 +8,7 @@ const range=2.68
 // bridge decks and piers exactly as the movement and navigation systems do.
 export function depthAt(space,p,ref){
   if(!space.water(p,ref))return 0
+  if(space.shallow?.(p))return .31
   let distance=range
   for(const u of rays){
     if(space.water(add(p,u,distance),ref))continue

@@ -1,6 +1,6 @@
 import {button,esc,icon} from './icons.js'
 
-export const collections=['On the road','Local life','City walks','Side streets','High & low','Port & quad','Water & stone','Waterfalls','Canyons','Power & radio','Service yards']
+export const collections=['On the road','Local life','City walks','Side streets','High & low','Port & quad','Water & stone','Waterfalls','Canyons','Power & radio','Service yards','River bends','Sea inlets']
 export const postcards=[
   {id:'club',shelf:0,title:'Motor Club',
     body:'Six classics at the pub. The keys are still in them. Try the pink Finch or the Wildland 4×4.',
@@ -193,7 +193,31 @@ export const postcards=[
     hint:'Trace the heating connection back to Copperline in the atlas.'},
   {id:'waste',shelf:10,title:'Sorting day',
     body:'Follow the truck loop past the weighbridge and through the open transfer hall. Four recycling bays sit beside two landfill cells.',
-    hint:'Look for the vents on top of the landfill cells.'}
+    hint:'Look for the vents on top of the landfill cells.'},
+  {id:'braids',shelf:11,title:'Among the gravel bars',
+    body:'Stand on a shingle bar in the Marstead. Four side channels peel away from the main flow and rejoin it downstream.',
+    hint:'Use the atlas to follow one thread from its split to its join.'},
+  {id:'oxbow',shelf:11,title:'The lost bend',
+    body:'Follow the crescent of reeds around a former bend of the Marstead. A dry neck of land separates the lake from the river.',
+    hint:'Look for the two ends of the lake nearest the river.'},
+  {id:'plain',shelf:11,title:'When the river rises',
+    body:'Cross the flood meadow towards the natural levee. The backswamp fills first and the higher meadow floods last.',
+    hint:'Move the river slider in the atlas to compare the flood limits.'},
+  {id:'estuary',shelf:11,title:'Where the waters meet',
+    body:'Look upstream from the salt marsh at the mouth of the Birchway. Follow the tidal channel out to brackish water.',
+    hint:'Find the two tidal creeks beside the main channel.'},
+  {id:'fjord',shelf:12,title:'Over Kaldvik',
+    body:'Look down the narrow arm of the sea between two granite walls. The basin deepens beyond a shallow sill at its mouth.',
+    hint:'Compare the height of the two summits in the atlas.'},
+  {id:'lagoon',shelf:12,title:'The sheltered shore',
+    body:'Stand on the outer dune and look back across Birchway Lagoon. A long sand spit shelters the shallows from the open sea.',
+    hint:'Trace the gap that lets sea water into the lagoon.'},
+  {id:'spit',shelf:12,title:'The sand bridge',
+    body:'Start on Birchway Crag. Find the narrow tombolo that ties the island to the shore, then trace the hook of the spit.',
+    hint:'Walk down from the rock to the sand neck.'},
+  {id:'creeks',shelf:12,title:'Between tides',
+    body:'Watch the tide cover the mudflats below the salt marsh. The tidal creeks carry water even at low tide.',
+    hint:'Move the tide slider in the atlas to see which banks flood first.'}
 ]
 
 export function tripState(files,id,survival,nonce){
@@ -204,7 +228,7 @@ export function tripState(files,id,survival,nonce){
   saved.mode=survival?'survival':'explore'
   saved.postcard=id
   const stamp=n=>String(n).padStart(2,'0')
-  saved.records=[{time:stamp(Math.floor(saved.clock/60)%24)+':'+stamp(Math.floor(saved.clock)%60),day:1,
+  saved.records=[{time:stamp(Math.floor(saved.clock/60)%24)+':'+stamp(Math.floor(saved.clock)%60),day:1+Math.floor(saved.clock/1440),
     text:'Arrived in '+saved.town+' · '+item.title+'. '+item.hint}]
   if(survival)delete saved.climateControl
   return saved

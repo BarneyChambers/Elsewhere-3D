@@ -4,6 +4,9 @@ import {buildGhostTown} from './ghost.js'
 import {buildLowlands} from './lowlands.js'
 import {buildHydro} from './hydropower.js'
 import {canyonIn} from '../Elsewhere/src/canyons.js'
+import {buildFjord} from './fjord.js'
+import {buildBankCover} from './bank-cover.js'
+import {surveyBanks,updateShore} from './waterscapes.js'
 import {buildCanyons} from './canyons.js'
 import {karstMouth} from './karst.js'
 import {plungePool} from './falls.js'
@@ -41,7 +44,7 @@ import {SIZE,HALF,GRID,dist,dist2,at,add,rect,normal,dir,width,tileKey,tileAt,ti
 
 function representation(f) {
   const t=f.tags
-  if(f.canyon)return 'landscape'
+  if(f.canyon||f.waterscape)return 'landscape'
   if(t.building)return 'structure'
   if(t.place||t.boundary)return 'geography'
   if(t.aeroway)return 'airfield'
@@ -81,7 +84,7 @@ export function mapRecords(fs,box,canyons=[]){
   const gorge=canyons.find(site=>site.kind==='gorge')
   for(const f of fs){
     // A shoulder or bank may cross a sector seam before its centreline.
-    const surveyed=f.widths&&(f.cataract||gorge&&f.id===gorge.channel)
+    const surveyed=f.widths&&(f.cataract||f.waterscape||gorge&&f.id===gorge.channel)
     const clip=f.kind==='line'&&f.tags.highway?pad(box,width(f.tags)/2+2.1):
       surveyed?pad(box,Math.max(...f.widths)/2):
       f.karst?.kind==='stream'||f.delta?.kind==='branch'||f.polder&&f.tags.waterway?pad(box,width(f.tags)/2):box
@@ -100,6 +103,11 @@ export function mapRecords(fs,box,canyons=[]){
     if(f.fall)entry.fall=f.fall
     if(f.cataract)entry.cataract=f.cataract
     if(t.water==='plunge_pool')entry.level=f.level
+    if(f.waterscape){
+      const {id,code,part,centre,facts,inundation}=f.waterscape
+      entry.waterscape={id,code,part,centre,facts,inundation}
+      if(f.width)entry.width=f.width
+    }
     if(f.delta)entry.delta=f.delta
     if(f.abbey){
       const {kind,centre,steps,index}=f.abbey
@@ -172,6 +180,7 @@ class Sector {
     this.base=new Batch(this.origin);this.near=new Batch(this.origin);this.glass=new Batch(this.origin)
     const sample=pad(this.box,48)
     this.canyons=canyonIn(w,sample)
+    this.waterscapes=w.waterscapesIn(sample)
     this.vertical=fs.filter(f=>f.transit&&hits(f.box,pad(this.box,64)))
     this.fs=fs.filter(f=>!f.transit&&hits(f.box,f.delta?.kind==='branch'?pad(this.box,72):sample))
     this.quays=quaySurfaces(this.fs)
@@ -253,7 +262,7 @@ class Sector {
     airfield(this)
     const box=pad(this.box,35)
     for(const f of this.fs){
-      if(f.canyon||f.yard)continue
+      if(f.canyon||f.yard||f.waterscape)continue
       if(f.ghost&&f.ghost.condition!=='roofed')continue
       if(f.delta||(f.port||f.hydro||f.abbey||f.polder&&f.polder.kind!=='tree')&&!f.tags.building||!hits(box,f.box))continue
       if(f.karst){
@@ -281,6 +290,11 @@ class Sector {
     gardens(this)
     this.cover=groundCover(this)
     vegetation(this)
+    for(const site of this.waterscapes){
+      if(site.stops[0].feature.waterscape.code==='fjord')buildFjord(this,site)
+      else buildBankCover(this,site)
+    }
+    this.banks=surveyBanks(this)
     streetPopulation(this)
     const mask=paint(this,detail)
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box,this.canyons)}
@@ -297,6 +311,12 @@ class Sector {
     }))
     if(this.quays.length)out.quays=this.quays
     out.shore=shoreMask(out)
+    if(this.banks){
+      out.bands=this.banks.bands
+      out.stages=this.banks.stages
+      out.shore??=new Uint8Array(SIZE*SIZE)
+      updateShore(out,0)
+    }
     out.cluster=gathering({...out,seed:this.seed})
     // A second door is not a second address for outdoor encounters.
     if(this.shutters)out.doors.push(...this.shutters)
@@ -325,6 +345,7 @@ export class Land {
 export function transferList(d){
   const result=[d.heights.buffer,d.base.data.buffer,d.base.indices.buffer,d.near.data.buffer,d.near.indices.buffer,d.glass.data.buffer,d.glass.indices.buffer]
   if(d.shore)result.push(d.shore.buffer)
+  if(d.bands)result.push(d.bands.buffer)
   if(d.cover)result.push(d.cover.buffer)
   if(d.mask)result.push(d.mask.buffer)
   return result

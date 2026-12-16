@@ -6,6 +6,7 @@ import {garageDrop,inGarage} from './garage-space.js'
 import {openPane} from './windows.js'
 import {platform} from './vehicle-surface.js'
 import {stairHeight,storey,inWell} from './stairs.js'
+import {surveyBand,updateShore} from './waterscapes.js'
 import {shoreMask,inBrook,openChannel} from './shore.js'
 import {fallSection} from '../Elsewhere/src/falls.js'
 import {walkHeight,publicFloor,quayHeight} from './levels.js'
@@ -82,7 +83,9 @@ function tallFootprint(walls,i){
 // Nearby-walls lookup is independent of total map area. Segments are shared
 // by locomotion, interaction reach, camera obstruction and infected sight.
 export class Space{
-  constructor(){
+  constructor(minutes=0){
+    this.waterClock=minutes
+    this.wetlands=new Set()
     this.sectors=new Map()
     this.slots=new Map()
     this.buildings=new Map()
@@ -192,8 +195,21 @@ export class Space{
     }
     return top
   }
+  setWaterClock(minutes){
+    this.waterClock=minutes
+    let changed=false
+    for(const d of this.wetlands)if(updateShore(d,minutes))changed=true
+    return changed
+  }
+  shallow(p){
+    return surveyBand(this.get(p),p)>2
+  }
   hydrology(d){
     if(d.shore===undefined)d.shore=shoreMask(d)
+    if(d.stages?.length){
+      this.wetlands.add(d)
+      updateShore(d,this.waterClock)
+    }
     d.rivers=d.features.filter(f=>f.kind==='area'&&water(f.tags))
     d.channels=d.features.filter(openChannel)
     d.falls=d.features.filter(f=>f.fall)
@@ -222,6 +238,7 @@ export class Space{
       }
     }
     for(const v of old.wrecks)this.decks.delete(v.id)
+    this.wetlands.delete(old)
     this.sectors.delete(k)
     this.slots.delete(key(tile(old.origin[0]),tile(old.origin[1])))
     this.buildings.clear()
@@ -300,7 +317,10 @@ export class Space{
     if(!d?.shore)return false
     if(quayHeight(d.quays,p,ref)!==undefined)return false
     const within=f=>f.p.some((q,i)=>i>0&&(f.widths?inBrook(f,p,i):segDist2(p,f.p[i-1],q)<(width(f.tags)*.5)**2))
-    if(!d.rivers.some(f=>inShape(p,f))&&!d.channels.some(within)&&
+    const band=surveyBand(d,p)
+    if(band){
+      if(band===1||band>d.wetLimit)return false
+    }else if(!d.rivers.some(f=>inShape(p,f))&&!d.channels.some(within)&&
       !d.falls.some(({fall})=>dist2(p,fall.pool)<fall.radius**2))return false
     for(const f of d.waterAccess){
       if(f.polder?.kind==='bridge'&&ref!=null&&ref<3.6)continue

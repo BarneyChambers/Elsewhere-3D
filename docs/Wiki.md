@@ -202,6 +202,16 @@ Open **N → Places → Landforms** on Halcyon. Select the gorge and move the A�
 
 [Atlas sections](../Elsewhere/app/canyon-panel.js) · [Shared geometry](../Elsewhere/src/canyons.js) · [3D walls](../src/canyons.js) · [Walking and swimming tests](../tests/canyon-ground.test.mjs)
 
+## Rivers and coasts
+
+Open **Postcards → River bends** or **Sea inlets**. The same eight places appear under **Places → Landforms** in Halcyon and as walks 41–48 in the field guide.
+
+On the Marstead, follow one of four side channels round the shingle and back to the main river. Follow the reeds around the cut-off bend to find the oxbow. The backswamp fills before the meadows during a six-day flood cycle. Use the raised levees to stay dry.
+
+At Birchway, follow the estuary past the salt marsh and look across the sheltered lagoon. The hooked spit extends into open water. The tombolo is the separate sand neck joining the crag to shore. The tide repeats every 12 hours 24 minutes of game time. Start at **Between tides** at 12:24 and compare the same bank at 18:36.
+
+The local ground, map and movement follow each surveyed flood threshold. In flight the same thresholds are sampled on a coarser grid. The atlas slider previews the bands independently of game time. At Kaldvik, the slider follows the fjord from mouth to head and reports depth below sea level.
+
 ## Utilities Way
 
 On Halcyon, this service road branches from Wrenington Avenue. Press **M** for the local map, **L** for the facility survey and **N** for the atlas. Choose **Places → Infrastructure** to see the plans. A coloured square locates each yard. Dashes show underground pipes and cables.

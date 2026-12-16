@@ -57,9 +57,15 @@ import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDis
 const fields=('seed nonce mode slot postcard testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints sightings livestock shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
+  // Clock edits, sleep, travel and restored games all cross the same water levels.
+  get clock(){return this.minutes}
+  set clock(value){
+    this.minutes=value
+    if(this.space?.setWaterClock(value))this.navVersion++
+  }
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false}={}){
     super()
-    this.space=new Space();this.enemies=[];this.horde=new Horde(this)
+    this.space=new Space(this.clock);this.enemies=[];this.horde=new Horde(this)
     this.wildlife=new Wildlife()
     this.seed=start.seed;this.nonce=nonce;this.seedInt=hash(this.seed);this.mode=mode
     this.outfit=saved?.outfit||outfit
@@ -351,7 +357,7 @@ export class Game extends Survival{
     noteTapes(this)
     this.marker=this.route=null;this.ready=false
     const opened=this.space.open
-    this.space=new Space();this.space.open=opened
+    this.space=new Space(this.clock);this.space.open=opened
     this.indexBarricades()
     this.horde=new Horde(this)
     this.log('Travelled to '+this.town)

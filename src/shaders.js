@@ -17,6 +17,7 @@ const globals=`
 uniform highp sampler2DArray book;
 uniform sampler2D cloud;
 uniform float time, dialTime, day, rain, snow, wet, fog, lightOn, drawLimit, powder, flight, inPack;
+uniform vec2 waterStage;
 uniform vec3 sun, tintSun, horizon, zenith, lampOrigin, lampAxis;
 uniform vec2 shift;
 uniform int loadedSectors;
@@ -127,6 +128,7 @@ vec3 rotorOffset(vec2 radius,vec2 right,float t){
 export const horizonVertex=`
 ${rotorMotion}
 attribute vec4 tone;
+uniform vec2 waterStage;
 varying vec3 groundColor;
 varying vec3 worldPos;
 varying vec2 coverage;
@@ -149,6 +151,10 @@ void main(){
     worldPos+=rotorOffset(tone.rg*31.875-16.,vec2(cos(heading),sin(heading)),time);
     groundColor=k>252.5?vec3(.85,.36,.20):vec3(.89,.89,.855);
     coverage=vec2(0.,3.);
+  }else if(k>=80.){
+    float stage=mod(floor(tone.b*255.+.5),2.)>.5?waterStage.y:waterStage.x;
+    k=step(k-80.,100.*stage);
+    coverage=vec2(k,-k);
   }else if(k>=8.){
     int kind=int(k)-8,corner=kind&3;
     float height=round(tone.r*255.)*.125;
@@ -265,7 +271,8 @@ void main(){
    base=mix(base,vec3(.78,.81,.826),high*(1.-stone*.77));
    if(detailFade>.0){
      vec4 ink=texture(chart,chartUV);
-     float amount=ink.a*(1.-smoothstep(.395,.495,max(abs(chartUV.x-.5),abs(chartUV.y-.5))));
+     // Keep the static chart from drying a newly flooded band.
+     float amount=ink.a*(1.-smoothstep(.08,.65,-coverage.y))*(1.-smoothstep(.395,.495,max(abs(chartUV.x-.5),abs(chartUV.y-.5))));
      float conifers=smoothstep(.015,.058,base.g-base.r);
      base=mix(base,vec3(.48,.406,.305),conifers*(1.-water)*.94);
      base=mix(base,ink.rgb*.84,amount);
@@ -792,8 +799,12 @@ void main(){
  vec3 mask=texture(splat,st).rgb;
  ivec2 size=textureSize(splat,0);
  ivec2 cell=clamp(ivec2(st*vec2(size)),ivec2(0),size-1);
- vec3 inkCell=texelFetch(splat,cell,0).rgb;
+ vec4 surveyInk=texelFetch(splat,cell,0);
+ vec3 inkCell=surveyInk.rgb;
  int m=int(floor(inkCell.r*255./8.));
+ float band=floor(surveyInk.a*255.+.5);
+ bool shallows=band>=3.&&band<=210.;
+ if(shallows&&band<=(band>=110.?110.+100.*waterStage.y:3.+100.*waterStage.x))m=5;
  vec2 uv=worldXZ;
  float occl=clamp(mask.g*1.31,.12,1.28);
  float broad=noise2(uv*.086)*.3+noise2(uv*.39)*.16;
@@ -897,6 +908,11 @@ void main(){
    float w=noise2(drift)+noise2(uv*vec2(3.,7.)+time*.93);
    n=normalize(n+vec3(sin(w*3.14)*.057,0.,cos(w*4.1)*.072));
    albedo=vec3(.095,.191,.198)*(.84+w*.14);
+   if(shallows)albedo=vec3(.168,.235,.192)*(.72+w*.24);
+   else if(band>=211.&&band<255.){
+     vec3 sounding=mix(vec3(.114,.285,.267),vec3(.037,.105,.16),(band-211.)/43.);
+     albedo=sounding*(.84+w*.14);
+   }
    float wake=0.;
    if(d<21.&&wakes[0].w>.01){
      vec2 ripple=vec2(.0);

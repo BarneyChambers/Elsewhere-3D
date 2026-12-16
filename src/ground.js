@@ -3,6 +3,7 @@ import {area,hits,dist,SIZE,HALF,width,street,lane,water,hash,random,add,sub,uni
 import {paintAirfield} from './airfield-paint.js'
 import {riverEdge} from '../Elsewhere/src/drainage.js'
 import {softGround} from './ground-cover.js'
+import {paintBanks} from './waterscapes.js'
 import {dryWash} from './shore.js'
 import {motorSite,forecourtAxis} from './motor-sites.js'
 import {roadMaterials,roadSurface} from './road-profile.js'
@@ -397,7 +398,7 @@ export function paint(tile,res=1024) {
   ctx.lineCap='round';ctx.lineJoin='round'
   // Draw the sea below a structural freight deck. Port pavement, stacks
   // and submerged sidings must never be projected onto the water mask.
-  const sorted=fs.filter(f=>f.kind!=='point'&&!f.tags.building&&!f.propertyId&&!f.port).sort((a,b)=>layer(a)-layer(b))
+  const sorted=fs.filter(f=>!f.waterscape&&f.kind!=='point'&&!f.tags.building&&!f.propertyId&&!f.port).sort((a,b)=>layer(a)-layer(b))
   const roads=[],bridges=[]
   let beds=tile.canyonBeds
   for(const f of sorted){
@@ -519,6 +520,8 @@ export function paint(tile,res=1024) {
   }
   ctx.restore()
   if(!ctx.isContextLost?.())brush=ctx
-  return resolveSurface(new Uint8Array(ctx.getImageData(0,0,res,res).data.buffer),res)
+  const mask=resolveSurface(new Uint8Array(ctx.getImageData(0,0,res,res).data.buffer),res)
+  if(tile.banks)paintBanks(mask,res,tile.banks)
+  return mask
 }
 

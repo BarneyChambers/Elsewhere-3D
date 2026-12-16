@@ -19,7 +19,7 @@ const read=(id,suffix)=>readFileSync(new URL('../assets/postcards/'+id+'.'+suffi
 const files=Object.fromEntries(postcards.map(({id})=>[id,{start:JSON.parse(read(id,'json')),picture:id}]))
 test('postcards have a matching photograph, caption and independent starting equipment',()=>{
   assert.equal(Object.keys(files).length,postcards.length)
-  assert(collections.every((_,i)=>postcards.filter(t=>t.shelf===i).length===(i<9?6:5)))
+  assert(collections.every((_,i)=>postcards.filter(t=>t.shelf===i).length===(i<9?6:i<11?5:4)))
   for(const {id,title} of postcards){
     const a=tripState(files,id,false,19),b=tripState(files,id,false,20),c=tripState(files,id,true,19)
     const html=galleryHTML({card:id,survival:false},files)

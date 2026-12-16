@@ -2,7 +2,7 @@
 
 [File guide](#file-guide) · [Change routes](#routes) · [Build and verify](#build-and-verify) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md)
 
-The [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md) links 100 ideas to both projects. Choose **Visits** for the 28 features with playable Postcards. **Plans** lists related modules and tests to extend. Use **Code** for the software routes alone.
+The [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md) links 100 ideas to both projects. Choose **Visits** for the 36 features with playable Postcards. **Plans** lists related modules and tests to extend. Use **Code** for the software routes alone.
 
 Run `pnpm codemap` from a recursive checkout and open **dist/Code map.html**. Search by path, symbol, topic or test name. Choose a file to inspect its imports, users and related checks. The index works offline. Opening the exact source revision on GitHub requires a connection.
 
@@ -134,6 +134,13 @@ Build mesh batches, prepare texture and label atlases, shade the scene and cull 
 - **Tests** [render](tests/render.test.mjs) · [mesh](tests/mesh.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) · [panorama](tests/panorama.test.mjs) · [aerial](tests/aerial.test.mjs) · [frame-times](tests/frame-times.test.mjs) · [performance-trace](tests/performance-trace.test.mjs) · [benchmark-camera](tests/benchmark-camera.test.mjs)
 - **Docs** [Performance.md](docs/Performance.md)
 - **Tools** [update-timings](tools/update-timings.mjs)
+
+### Floodplains and tidal surveys
+
+Match a wet or dry metre on the walkable terrain to its painted surface. The game clock drives both the shoreline used for movement and the shader. Check the Kaldvik horizon against the same survey as the nearby rock.
+
+- **Source** [waterscapes](src/waterscapes.js) · [bank cover](src/bank-cover.js) · [fjord](src/fjord.js)
+- **Tests** [waterscapes](tests/waterscapes.test.mjs) · [bank cover](tests/bank-cover.test.mjs) · [fjord](tests/fjord.test.mjs)
 
 ### Land and water
 

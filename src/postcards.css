@@ -17,7 +17,7 @@
 .tripSwitch button{color:#cec9b7;text-transform:uppercase;font:400 clamp(18px,1.55vw,25px) var(--credit);letter-spacing:.047em;flex:1 1 auto;justify-content:center;display:flex;align-items:center;gap:.48em;padding:8px 13px;border-bottom:2px solid transparent}
 .tripSwitch button[aria-pressed=true]{border-bottom-color:var(--warm);background:#eb962524;color:var(--warm)}
 .tripAlbum .tripSwitch{flex-wrap:wrap}
-.tripAlbum .tripSwitch button:nth-last-child(-n+2){flex-basis:48%}
+.tripAlbum .tripSwitch button:last-child{flex-basis:100%}
 .tripAlbum .tripSwitch button{flex:1 1 33%;min-width:0;padding:6px 3px;font-size:clamp(15px,1.31vw,18px);letter-spacing:.025em;text-wrap:balance;line-height:1.06}
 .tripSwitch button:hover{color:white;background:#f7e4ac1f}
 .tripThumbnails{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:clamp(7px,.8vw,12px)}

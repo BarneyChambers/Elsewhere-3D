@@ -2,6 +2,7 @@ import {karstSurvey} from './karst.js'
 import {fallNames} from '../Elsewhere/src/falls.js'
 import {canyonAt,canyonSample,canyonPoint} from '../Elsewhere/src/canyons.js'
 import {sedimentCoast} from '../Elsewhere/src/sediment.js'
+import {waterscapeAt} from '../Elsewhere/src/waterscapes.js'
 import {campusWalk} from '../Elsewhere/src/university.js'
 import {structureAt} from '../Elsewhere/src/grade.js'
 import {streetFeatures} from './street-lots.js'
@@ -37,6 +38,28 @@ function canyonSurvey(world,p){
     kind==='gorge'&&position<q.width/2+22?'Bank':kind==='gorge'&&Math.abs(flank-.43)<.04?'Middle terrace':'Wall'
   return {id:site.id,kind,name,rock,channel,riverName,place,width:q.width,level,
     rise:Math.max(0,rise),depth:Math.max(...rims)-level}
+}
+
+// The postcard starts on high ground, often outside the feature being
+// viewed. Show its survey within looking distance, but always read depth
+// and the inundation threshold from the ground at the inspection point.
+function waterSurvey(world,p,terrain){
+  if(!terrain.waterscape)return
+  const site=waterscapeAt(world,...p)
+  if(!site)return
+  const stop=site.stops.find(s=>dist(s.p,p)<=54)||
+    site.stops.find(s=>s.feature.waterscape.code===terrain.waterscape)
+  if(!stop)return
+  const {code,facts}=stop.feature.waterscape
+  const bands=new Map()
+  for(const f of site.features){
+    const {inundation,part}=f.waterscape
+    if(inundation==null)continue
+    bands.set(inundation,part==='marsh_edge'?'Marsh edges':f.tags.name)
+  }
+  return {id:site.id,code,name:stop.name,facts,description:stop.description,
+    depth:terrain.depth,inundation:terrain.inundation,
+    bands:[...bands].sort((a,b)=>a[0]-b[0])}
 }
 
 export function inspect(world,p){
@@ -115,7 +138,8 @@ export function inspect(world,p){
     const offset=f.kind==='line'?width(t)*.5:0,near=Math.max(0,d-offset)
     // A quay is drawn over a sea polygon. Keep the water in the feature
     // list, below the things actually occupying the deck.
-    const weight=f.hydro?.kind==='dam'?0:f.port?.kind==='deck'?1.5:f.port&&t.name?.05:
+    const weight=f.waterscape?.inundation!=null ? .2 : f.waterscape?.facts ? .4 :
+      f.hydro?.kind==='dam'?0:f.port?.kind==='deck'?1.5:f.port&&t.name?.05:
       f.campus?.kind==='campus'?7:t.building?.1:t.shop||t.amenity?.3:t.highway||t.railway||t.aeroway?1:t.place?2:t.landuse?9:5
     features.push({id:f.id,name:label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t})
   }
@@ -172,11 +196,12 @@ export function inspect(world,p){
       line:rail?.line,spur:rail?.metres}
   }
   const canyon=canyonSurvey(world,p)
+  const terrain=world.terrainAt(...p),waterscape=waterSurvey(world,p,terrain)
   const parcels=world.parcelsIn(centerBox(p,1.8))
   const lot=parcels.find(f=>inShape(p,f))||parcels.find(f=>f.buildingId===features[0]?.id)
   const c=world.countryAt(...p),l=world.languageAt(...p),h=world.habitatAt(...p),w=world.watercourseAt(...p)
   return {
-    p,seed:world.seed,region:world.region(...p),terrain:world.terrainAt(...p),habitat:h.natural,
+    p,seed:world.seed,region:world.region(...p),terrain,habitat:h.natural,
     country:c?.name,capital:c?.capital?.name,language:l.native===l.name?l.name:l.name+' · '+l.native,
     water:w&&{name:w.name||w.water,width:w.width,elevation:w.elevation},
     lot:lot&&{area:Math.round(lot.area),tenure:lot.ownership,use:lot.landuse,frontage:lot.frontage,id:lot.id,split:lot.split},
@@ -191,6 +216,7 @@ export function inspect(world,p){
     ...(ghost&&{ghost}),
     ...(waterfall&&{waterfall}),
     ...(canyon&&{canyon}),
+    ...(waterscape&&{waterscape}),
     ...(levels&&{levels}),features:features.slice(0,42)
   }
 }

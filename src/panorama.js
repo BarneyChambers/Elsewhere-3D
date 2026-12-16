@@ -9,6 +9,7 @@ import {hydroGround,damsIn,poolWater} from '../Elsewhere/src/hydropower.js'
 import {hydroSkyline} from './hydropower.js'
 import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
 import {canyonIn,canyonSample,canyonHeight} from '../Elsewhere/src/canyons.js'
+import {sampleWaterscape,riverStage} from '../Elsewhere/src/waterscapes.js'
 import {canyonTint} from './canyons.js'
 import {sedimentCoast,depositAt} from '../Elsewhere/src/sediment.js'
 import {basinField} from '../Elsewhere/src/geography.js'
@@ -24,7 +25,7 @@ import {airportSkyline} from './airfield-skyline.js'
 import {portSkyline} from './port.js'
 import {streetFeatures} from './street-lots.js'
 import {cityRoof,distantRoof} from './city-roofs.js'
-import {halfSpan,canopy,addCrowns,survey} from './aerial.js'
+import {halfSpan,canopy,addCrowns,survey,waterscapeColour} from './aerial.js'
 import {centerBox,hash,dist2,centroid,clamp,mix,scale,hits} from './geo.js'
 
 // The horizon uses a much coarser view of the same generator. Coordinates
@@ -62,7 +63,7 @@ function cell(v,axis){
 // Insert shore samples in both axes. Continuous rows avoid cracks, while
 // all extra samples interpolate the original lattice (no extra generator
 // calls for the distant slopes). A narrow bank can never tilt a lake.
-function shorelineAxis(plans,offset,k,res,sites,coast,canyons){
+function shorelineAxis(plans,offset,k,res,sites,coast,canyons,waterscapes){
   const knots=new Set(axis)
   // A 256 m stride can skip an entire barrier island. Retain the common
   // survey lattice through the shelf, including beyond the chart edge.
@@ -91,6 +92,16 @@ function shorelineAxis(plans,offset,k,res,sites,coast,canyons){
       if(x%step===0)knots.add(x)
     }
   }
+  // Keep the submerged sill, narrow valley and high horns distinct well
+  // beyond the walking mesh. Refine entire rows to avoid skirt cracks.
+  for(const {box} of waterscapes){
+    const lo=Math.max(-4096,box[k]-offset),hi=Math.min(4096,box[k+2]-offset)
+    for(let x=Math.floor(lo/8)*8;x<=hi;x+=8){
+      const d=Math.abs(x)
+      const step=d>2304?64:d>1216||!res&&d>576?32:d>448||!res?16:8
+      if(x%step===0)knots.add(x)
+    }
+  }
   for(const {box,level} of plans){
     const a=box[k]-offset-68,b=box[k+2]-offset+68
     const stride=!res||level===0?32:b-a<330?4:b-a<960?8:16
@@ -116,12 +127,14 @@ export function panorama(land,origin,res=0,moved){
   const reclaim=frame&&hits(frame.box,centerBox(origin,2800))?land.w.lowlands():null
   const sites=karstIn(land.w,centerBox(origin,3820))
   const canyons=canyonIn(land.w,centerBox(origin,4992))
+  const waterscapes=land.w.waterscapesIn?.(centerBox(origin,4096))??[]
   const works=utilitiesIn(land.w,centerBox(origin,2800))
   const ghosts=ghostTownsIn(land.w,centerBox(origin,1660))
   const shelf=sedimentCoast(land.w)
   const coast=shelf&&hits(shelf.box,centerBox(origin,4800))?shelf:null
   const outlines=reclaim?[...profiles,{box:reclaim.box,level:reclaim.crest}]:profiles
-  const xs=shorelineAxis(outlines,x0,0,res,sites,coast,canyons),zs=shorelineAxis(outlines,z0,1,res,sites,coast,canyons),stride=xs.row.length
+  const xs=shorelineAxis(outlines,x0,0,res,sites,coast,canyons,waterscapes)
+  const zs=shorelineAxis(outlines,z0,1,res,sites,coast,canyons,waterscapes),stride=xs.row.length
   const coarse=new Array(size*size)
   function vertex(x,y,z,c,kind){
     colour.push(c>>16,(c>>8)&255,c&255,kind)
@@ -192,6 +205,22 @@ export function panorama(land,origin,res=0,moved){
         c=river?0x397182:canyonTint(site,s)
       }
     }
+    for(const site of waterscapes){
+      const box=site.box
+      if(x<box[0]||z<box[1]||x>box[2]||z>box[3])continue
+      const q=sampleWaterscape(site,x,z,h)
+      if(!q)continue
+      h=q.height
+      c=waterscapeColour(q)
+      kind=q.water?1:0
+      // Above the tree range, store the same percentage used by the
+      // terrain mask. One bit of blue distinguishes river from tide.
+      if(q.inundation!=null){
+        kind=80+Math.round(q.inundation*100)
+        c=(c&0xfffffe)|(riverStage(q.code)?1:0)
+      }
+      break
+    }
     const terrain=fields.length?fieldHeight(fields,[x,z],h):h
     const k=vertex(a.v,terrain-(res?0:.65),b.v,c,kind)
     if(i&&j)indices.push(k-stride-1,k-1,k-stride,k-1,k,k-stride)
@@ -204,7 +233,8 @@ export function panorama(land,origin,res=0,moved){
   }
   const trees=res?canopy(land,fs,origin,res>1024?768:544):[]
   const airports=fields.map(f=>fieldPlan(land.w,f.site)).filter(Boolean)
-  const sheet=res?survey(land,fs,origin,res,trees,airports):null
+  const chart=waterscapes.filter(site=>hits(site.box,centerBox(origin,halfSpan)))
+  const sheet=res?survey(land,fs,origin,res,trees,airports,chart):null
   for(const plan of airports)airportSkyline(plan,origin,vertex,indices,moved)
   if(fs.some(f=>f.port&&f.port.kind!=='bore'&&f.port.kind!=='junction'))
     portSkyline(land.w.containerPort(),origin,vertex,indices)

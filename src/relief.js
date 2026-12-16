@@ -3,6 +3,7 @@ import {hydroGround,damsIn} from '../Elsewhere/src/hydropower.js'
 import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
 import {utilitiesIn,utilityGrade} from '../Elsewhere/src/utilities.js'
 import {ghostGround,ghostTownsIn} from '../Elsewhere/src/ghost.js'
+import {sampleWaterscape,waterscapeAt} from '../Elsewhere/src/waterscapes.js'
 import {canyonHeight,canyonIn,canyonSample} from '../Elsewhere/src/canyons.js'
 import {add,lerp,clamp,mix,GRID,HALF,SIZE,centerBox,hits,contains,segDist2,pad} from './geo.js'
 import {waterHeight,waterProfiles,localProfiles} from './basins.js'
@@ -54,7 +55,9 @@ export class Relief extends BuiltGround{
   height(x,z,plans,fields){
     const h=super.height(x,z)
     const base=plans?.length?waterHeight(plans,x,z,h,undefined,true):h
-    return fields?.length?fieldHeight(fields,[x,z],base):base
+    const sample=this.w.waterscapesIn&&sampleWaterscape(waterscapeAt(this.w,x,z),x,z,base)
+    const surface=sample?.height??base
+    return fields?.length?fieldHeight(fields,[x,z],surface):surface
   }
   grid(p,fs=[],ids,plans=localProfiles(waterProfiles(this,fs),centerBox(p,HALF+48)),fields=airfields(fs)){
     const heights=new Float32Array((GRID+1)**2)
@@ -104,6 +107,10 @@ export class Relief extends BuiltGround{
       const height=site.kind==='slot'?slotHeight:canyonHeight
       for(let z=0,k=0;z<=GRID;z++)for(let x=0;x<=GRID;x++,k++)
         heights[k]=height(site,x0+x*stride,z0+z*stride,heights[k])
+    }
+    for(const site of this.w.waterscapesIn?.(centerBox(p,HALF))||[]){
+      for(let z=0,k=0;z<=GRID;z++)for(let x=0;x<=GRID;x++,k++)
+        heights[k]=sampleWaterscape(site,x0+x*stride,z0+z*stride,heights[k])?.height??heights[k]
     }
     if(fields.length){
       const q=[0,0]

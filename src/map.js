@@ -6,7 +6,71 @@ import {movedPlanes} from './aircraft.js'
 import {icon,esc,button} from './icons.js'
 import {$,square,update} from './hud.js'
 import {unpack} from './files.js'
-import {TAU,clamp,dist,street,water,width,bounds,readableDistance,tileAt,sub,add,facing,heading,turn,dir} from './geo.js'
+import {waterCycle,waterStage,riverStage} from '../Elsewhere/src/waterscapes.js'
+import {TAU,clamp,dist,street,water,width,bounds,centroid,contains,readableDistance,tileAt,sub,add,facing,heading,turn,dir} from './geo.js'
+
+// Both views read the saved game clock on demand. A panel can remain
+// open while the simulation is paused without starting another timer.
+export function localWaterStage(code,clock=0){
+  const level=waterStage(code,waterCycle(clock))
+  const name=riverStage(code)?'River stage':'Tide'
+  const trend=level<.005?'Low':level>.995?'High':
+    waterStage(code,waterCycle(clock+1))>level?'Rising':'Falling'
+  // Match the whole-percentage bands used by updateShore on the ground.
+  const percent=Math.floor(100*level+1e-7)
+  return {name,level:percent/100,trend,percent}
+}
+
+const waterColours={
+  bar:'#a28e70',bank:'#34748e',river:'#34748e',oxbow:'#397b85',reeds:'#668567',
+  levee:'#637446',backswamp:'#486754',meadow:'#68764c',inlet:'#2e5e72',
+  estuary:'#356677',lagoon:'#357878',spit:'#bca16b',tombolo:'#baa272',
+  tied_island:'#7c7a6b',mudflat:'#93765a',saltmarsh:'#606f42',marsh_edge:'#7b824e'
+}
+
+function waterChart(c,features,clock,shape,point,label,outside){
+  const names=new Set()
+  const offMap=([x,y])=>outside([x,y,x,y],0)
+  let stage
+  for(const f of features){
+    if(f.box&&outside(f.box,1))continue
+    const {part,code,centre,inundation,facts}=f.waterscape
+    stage??=localWaterStage(code,clock)
+    const covered=inundation!=null&&stage.level>=inundation
+    if(f.kind==='area'){
+      const path=shape(f.p,true)
+      for(const hole of f.holes||[])shape(hole,true,path)
+      c.fillStyle=covered?'#428495':waterColours[part]||'#486754'
+      c.fill(path,'evenodd')
+    }else if(f.kind==='line'){
+      const cliff=part==='cliff'
+      c.lineWidth=cliff?2.5:1.5
+      c.strokeStyle=cliff?'#ddc4a6':'#93d8e7'
+      if(!cliff)c.setLineDash([7,5])
+      c.stroke(shape(f.p));c.setLineDash([])
+    }else{
+      const [x,y]=point(f.p[0])
+      c.beginPath();c.arc(x,y,facts?4.5:3,0,TAU)
+      c.fillStyle='#ffe49d';c.fill()
+      c.strokeStyle='#2e2920';c.lineWidth=1.5;c.stroke()
+    }
+    if(!f.tags.name||part==='marsh_edge'||part==='thread'||names.has(f.id))continue
+    let anchor=f.kind==='point'?f.p[0]:centre
+    // The chart can show a kilometre of beach without its survey
+    // centre. In that case label the visible piece of the clipped ring.
+    if(f.kind==='area'&&offMap(anchor)){
+      const mid=centroid(f.p)
+      if(contains(mid,f.p)&&!offMap(mid))anchor=mid
+    }
+    if(offMap(anchor))continue
+    names.add(f.id)
+    const state=inundation==null?'':covered?' · submerged':' · exposed'
+    const height=f.tags.ele?' · '+Math.round(+f.tags.ele)+' m':''
+    const wet=covered||f.kind==='line'||f.tags.water||f.tags.natural==='bay'
+    label(anchor,f.tags.name+height+state,wet?'#baf4ff':'#fff0bf',facts?3:1)
+  }
+  return stage
+}
 
 let viewerSource
 export class Atlas{
@@ -50,6 +114,13 @@ export class Atlas{
 export class FieldMap{
   constructor(app){
     this.g=app.game;this.app=app;this.zoom=1.28;this.source=app.data?.shop||app.data?.motor||app.data?.ad?app.data:undefined
+    if(!this.source&&this.g.space?.sectors){
+      // The walking-scale view can hide the opposite bank completely.
+      for(const d of this.g.space.sectors.values())if(d.features?.some(f=>f.waterscape)){
+        this.zoom=.46
+        break
+      }
+    }
     const line=this.source?.run?.line
     if(line)this.zoom=clamp(115/Math.max(1,...line.map(p=>dist(line[0],p))),.54,3.75)
     this.center=(line?.[0]||this.source?.motor?.p||this.source?.ad?.p||this.source?.shop?.p||this.g.p).slice()
@@ -160,8 +231,13 @@ export class FieldMap{
   layers(fs){
     if(this.sheet?.fs===fs)return this.sheet
     const sheet={fs,utilities:[],freight:[],hydro:[],lowlands:[],campus:[],abbey:[],ghosts:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],falls:[],canyons:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
+    sheet.waterscapes=[]
     for(const f of fs){
       const t=f.tags
+      if(f.waterscape){
+        sheet.waterscapes.push(f)
+        continue
+      }
       if(f.hydro)sheet.hydro.push(f)
       if(f.abbey)sheet.abbey.push(f)
       if(f.yard&&!t.highway){
@@ -200,6 +276,10 @@ export class FieldMap{
       if(f.canyon)sheet.canyons.push(f)
       if(f.motor)sheet.fuel.push(f)
     }
+    // A clipped marsh edge can arrive before its parent marsh from a
+    // neighbouring tile. Compose all base fills before tidal bands.
+    const order=f=>f.kind!=='area'?2:f.waterscape.inundation!=null?1:0
+    sheet.waterscapes.sort((a,b)=>order(a)-order(b))
     if(fs===this.extent)this.sheet=sheet
     return sheet
   }
@@ -297,6 +377,13 @@ export class FieldMap{
       c.lineWidth=Math.max(1.6,(kind==='dam'?14:kind==='penstock'?3:width(f.tags))*k)
       c.stroke(shape(f.p))
     }
+    const labels=[]
+    const label=(p,text,color='#eee8d8',priority=0)=>{
+      if(!text)return
+      const [x,y]=point(p)
+      if(x>=0&&x<=w&&y>=0&&y<=h)labels.push({x,y,text,color,priority})
+    }
+    const stage=sheet.waterscapes.length&&waterChart(c,sheet.waterscapes,g.clock,shape,point,label,outside)
     for(const road of sheet.roads){
       const thickness=road.bore?1.9:Math.max(1,road.width*k)
       if(outside(road.box,(thickness/2+1)/k))continue
@@ -319,12 +406,6 @@ export class FieldMap{
     c.lineWidth=.61;c.strokeStyle='#afb59d19'
     for(let x=0;x<w;x+=50*k){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke()}
     for(let z=0;z<h;z+=50*k){c.beginPath();c.moveTo(0,z);c.lineTo(w,z);c.stroke()}
-    const labels=[]
-    const label=(p,text,color='#eee8d8',priority=0)=>{
-      if(!text)return
-      const [x,y]=point(p)
-      if(x>=0&&x<=w&&y>=0&&y<=h)labels.push({x,y,text,color,priority})
-    }
     for(const f of freight)if(f.port.kind==='port'||f.port.kind==='berth'){
       label(f.p[0],f.port.code?'Berth '+f.port.code:f.tags.name,'#ffe8ac',1)
     }
@@ -569,7 +650,8 @@ export class FieldMap{
     c.fillStyle='#d9dacb';c.font='500 12px Mono';c.textAlign='left';c.fillText('N ↑',16,26)
     c.fillRect(18,h-18,50*k,2);c.fillText('50 m',18,h-27)
     c.restore()
-    update('routestatus',g.route?'Following route'+(g.directions?'  ·  '+readableDistance(g.directions.remaining):''):g.marker?'Waypoint  ·  '+readableDistance(dist(g.p,g.marker)):esc(g.street||g.town))
+    const route=g.route?'Following route'+(g.directions?'  ·  '+readableDistance(g.directions.remaining):''):g.marker?'Waypoint  ·  '+readableDistance(dist(g.p,g.marker)):esc(g.street||g.town)
+    update('routestatus',route+(stage?'  ·  '+stage.name+' '+stage.percent+'% · '+stage.trend:''))
   }
 }
 
