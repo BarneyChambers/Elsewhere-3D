@@ -1,3 +1,4 @@
+import {noteColours} from './field-log.js'
 import {carName,registration} from './motor-record.js'
 import {fuelPercent} from './petrol.js'
 import {tankCount} from './garage.js'
@@ -130,7 +131,7 @@ export class FieldMap{
     }
     const line=this.source?.run?.line
     if(line)this.zoom=clamp(115/Math.max(1,...line.map(p=>dist(line[0],p))),.54,3.75)
-    this.center=(line?.[0]||this.source?.motor?.p||this.source?.ad?.p||this.source?.shop?.p||this.g.p).slice()
+    this.center=(app.data?.fieldMark&&this.g.marker||line?.[0]||this.source?.motor?.p||this.source?.ad?.p||this.source?.shop?.p||this.g.p).slice()
     this.rect=null;this.pending=false;this.extent=null
   }
   html(){
@@ -138,7 +139,7 @@ export class FieldMap{
     return `<div class="split mapTools"><div class="note" id="mapNote" role="status">${this.source?.run?esc(this.source.runTitle)+' · Start pinned':ad?registration(ad)+' · '+esc(ad.road):v?registration(v)+' · '+esc(fuelPercent(v))+'% fuel · '+Math.ceil(v.hp)+'% condition':this.app.data?.shop?esc(this.app.data.shop.address)+' · Shop entrance':'Select a point to navigate. Drag to pan or scroll to zoom.'}</div>
       <div class="tools">${square('recenter','crosshair','Centre on survivor')}${square('motorsPage','car','Motor book')}${square('shops','book','Local shops')}${square('findFuel','fuel','Find fuel and repairs')}${square('findAirport','plane','Find nearest flyable plane')}${button('copyView','Copy view','link')}${button('atlas','World atlas','map')}</div></div>
       <canvas id="fieldmap" aria-label="Local street map"></canvas>
-      <div class="split" style="margin-top:14px;flex-wrap:wrap"><div class="tiny" id="routestatus"></div><div class="tools">${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${this.g.pilot?button('close','Resume flight','plane','primary'):button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
+      <div class="split" style="margin-top:14px;flex-wrap:wrap"><div class="tiny" id="routestatus"></div><div class="tools">${button('markField','Field notes','pin')}${button('inspect','Inspect','crosshair')}${button('clearPin','Clear','x')}${this.g.pilot?button('close','Resume flight','plane','primary'):button('navigate',this.g.driving?'Drive route':'Walk route',this.g.driving?'car':'run','primary')}</div></div>`
   }
   bind(){
     const canvas=$('fieldmap')
@@ -675,6 +676,11 @@ export class FieldMap{
       c.strokeStyle='#ffb348';c.lineWidth=3.4;c.stroke(path)
       dot(last,'#ffb348',5)
       label(last,'Finish','#ffe99c',3)
+    }
+    for(const note of g.fieldNotes||[]){
+      const colour=noteColours[note.kind]
+      dot(note.p,colour,5)
+      label(note.p,note.text,colour,3)
     }
     const atGoal=g.marker&&objective.p&&dist(g.marker,objective.p)*k<15
     if(objective.p){

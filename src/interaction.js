@@ -58,7 +58,7 @@ function finish(g,f){
   if(f.done)return
   f.done=true
   if(f.door)useDoor(g,f.obj)
-  else if(f.obj.feedTarget)finishCare(g,f.obj.feedTarget)
+  else if(f.obj.feedTarget)finishCare(g,f.obj.feedTarget,f.obj.care)
   else g.openLoot(f.obj)
 }
 function handleSide(g,f,open){

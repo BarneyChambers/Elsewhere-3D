@@ -1,0 +1,49 @@
+import {button,esc} from './icons.js'
+import {items,skills} from './items.js'
+import {backgrounds,traits,areas,foods,balanced,exerciseWarning,staminaRecovery} from './wellbeing.js'
+
+const rule='<hr class="rule">'
+const note=text=>'<p class="note">'+esc(text)+'</p>'
+const line=(label,value)=>'<div class="setting"><span>'+esc(label)+'</span>'+value+'</div>'
+const action=(code,label,icon)=>button('personal:'+code,label,icon)
+function choices(g,selected,kind,table){
+  const current=g.wellbeing[kind]
+  return Object.entries(table).filter(([key])=>!current||key===current).map(([key,choice])=>{
+    const id=kind+'/'+key
+    const label=choice.note||choice.skills.map(s=>skills[s]).join(' and ')+' earn 25% more XP.'
+    const preview=selected===id
+    return '<div class="setting"><div><strong>'+esc(choice.name)+'</strong>'+note(label)+'</div>'+
+      (current?'<b>Chosen</b>':preview?action(id,'Confirm','check'):button('select:'+id,'Select','arrow'))+'</div>'
+  }).join('')
+}
+
+export function practicePanel(g,selected){
+  const w=g.wellbeing,warning=exerciseWarning(g)
+  const study=Object.entries(skills).filter(([key])=>g.skill(key)<10)
+  const focus=w.until>g.clock?line('Focused practice · '+skills[w.focus],'<b>'+Math.ceil(w.until-g.clock)+' min left</b>'):''
+  const studyList=g.bag.book&&study.length?'<div class="actions">'+study.map(([key,label])=>
+    action('study/'+key,label,'book')).join('')+'</div>':''
+  const hint=!study.length?'All skills mastered.':g.bag.book?
+    'Spend one manual to study a skill. Your new focus replaces the previous one and earns 50% more XP.':
+    'Look for a field manual at a bookshop. Bring it here to choose a skill.'
+  return note('Crafting strengthens camp structures. Cooking lifts spirits at meals. Stealth quiets crouched steps. Driving improves wrench repairs.')+
+    rule+'<h3>Training</h3>'+line('Field manuals · '+(g.bag.book||0),'<b>Study</b>')+focus+note(hint)+studyList+
+    line('Circuit · 15 min · 8 energy · 25 stamina',warning?'<b>'+esc(warning)+'</b>':action('exercise','Exercise','energy'))+
+    note('Build fitness between journeys. Strain is '+Math.ceil(w.strain)+'%. Rest to recover.')+
+    rule+'<h3>Background</h3>'+note('Your background and trait are optional. Each choice is permanent for this survivor.')+
+    choices(g,selected,'background',backgrounds)+rule+'<h3>Trait</h3>'+choices(g,selected,'trait',traits)
+}
+
+export function conditionPanel(g){
+  const w=g.wellbeing,aid=['bandage','wrap','kit'].find(k=>g.bag[k])
+  const hurt=Object.entries(areas).filter(([key])=>w[key]>0).map(([key,[name,effect]])=>
+    line(name+' · '+Math.ceil(w[key])+'% · '+effect,aid?action('dress/'+key,items[aid].name,'cross'):'<b>Needs dressing</b>')).join('')
+  const meals=Object.entries(foods).map(([key,[name]])=>
+    line(name,'<b>'+(w[key]>g.clock?Math.ceil(w[key]-g.clock)+' min left':'Missing')+'</b>')).join('')
+  return hurt+line('Stress · '+Math.ceil(w.stress)+'%   /   Strain · '+Math.ceil(w.strain)+'%',
+    '<b>Stamina recovery '+Math.round(staminaRecovery(g)*100)+'%</b>')+
+    note('Nearby infected raise stress. Shelter settles nerves. Sleep relieves strain and speeds recovery.')+
+    rule+'<h3>'+(balanced(g)?'Balanced diet':'Meals in the last 12 hours')+'</h3>'+meals+
+    note('Eat from all three groups within 12 hours for faster stamina recovery and more fitness from exercise.')+
+    '<div class="actions">'+button('group:Skills','Background and training','book')+'</div>'
+}

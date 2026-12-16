@@ -77,7 +77,7 @@ export function identity(room){
 }
 export function addStock(f,base,seed){
   if(f.stall)return standStock(f,seed)
-  if(f.storage&&!f.vehicle)return base
+  if(f.storage&&!f.vehicle&&f.fitting!=='fridge')return base
   if(f.pickup)return {[f.pickup]:1}
   const r=random(hash(f.id+'/stock',seed))
   const {place,fitting}=f

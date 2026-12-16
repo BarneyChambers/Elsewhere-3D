@@ -269,6 +269,10 @@ export class Horde{
     const spawned=d.spawned??=new Set()
     const addOne=(f,group)=>{
       if(g.enemies.length>=MAX_INFECTED||spawned.has(f.id))return
+      if(g.rules?.population<1&&roll(hash(f.id,g.seedInt),731)>=g.rules.population){
+        spawned.add(f.id)
+        return
+      }
       const distance=dist2(f.p,g.p)
       if(distance>populateAt**2||!g.space.get(f.p))return
       if(d.deferred?.get(f.id)>g.time)return

@@ -178,7 +178,8 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
     }else if(['cabinet','fridge','pallet','desk','rack','wardrobe','bench'].includes(type)){
       const kind=({wardrobe:'clothes',fridge:'food',desk:'library',pallet:'crate',bench:'tools'})[type]||room.type
       const name=({wardrobe:'Wardrobe',fridge:'Refrigerator',desk:'Desk drawers',pallet:'Cargo',bench:'Workbench',rack:'Shelves',cabinet:'Drawers'})[type]
-      tile.loot(key,p,floor+Math.min(h,1.29),kind,name,id,{place:placeType,fitting:type})
+      tile.loot(key,p,floor+Math.min(h,1.29),kind,name,id,{place:placeType,fitting:type,
+        ...type==='fridge'&&{storage:true,capacity:24}})
     }
   }
   if(!room.ghost)placeFind(tile,room,placeType)

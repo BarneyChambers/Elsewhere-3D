@@ -1,0 +1,115 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {world,flat,advance} from './fixture.mjs'
+import {validateSurvivor} from '../src/survivor-save.js'
+import {journeys,changeRule,journeyName,standardRules,rulesPanel,validRules} from '../src/world-rules.js'
+import {station,listen,fieldLog,writeNote,recallNote,outlook} from '../src/field-log.js'
+import {utilityCutoff} from '../src/household.js'
+import {FieldMap} from '../src/map.js'
+import {forecast} from '../src/climate.js'
+
+const resume=g=>world({saved:validateSurvivor(structuredClone(g.snapshot()))})
+test('survival defaults, custom controls and old worlds stay independent across save slots',()=>{
+  const a=world(),b=world({rules:journeys['Open roads']})
+  assert.equal(utilityCutoff(a,'water'),8*1440)
+  assert.equal(utilityCutoff(b,'water'),Infinity)
+  assert.deepEqual(resume(b).rules,b.rules)
+  const old=a.snapshot()
+  delete old.rules
+  const c=world({saved:validateSurvivor(old)})
+  assert.equal(utilityCutoff(c,'power'),Infinity)
+  assert.equal(utilityCutoff(c,'water'),Infinity)
+  assert.equal(utilityCutoff(world({mode:'explore'}),'power'),Infinity)
+  const custom=changeRule(standardRules,'water','0')
+  assert(validRules(custom))
+  assert.match(rulesPanel(custom,true),/Custom/)
+  assert.equal(journeyName(changeRule(custom,'preset','Last light')),'Last light')
+  assert.equal(changeRule(custom,'needs','999'),custom)
+  assert.equal(utilityCutoff(world({rules:custom}),'water'),0)
+  assert.throws(()=>validateSurvivor({...old,rules:{...custom,learning:-1}}),/settings/)
+  assert.throws(()=>validateSurvivor({...old,rules:{...custom,population:'0'}}),/settings/)
+  const before=a.food
+  a.advance(60);b.advance(60)
+  assert(Math.abs(before-a.food-2*(before-b.food))<1e-8)
+  a.train('cook',4);b.train('cook',4)
+  assert.equal(b.skills.cook,a.skills.cook*2)
+})
+test('encounter reduction uses stable individual identities across streaming orders',()=>{
+  function visit(population,reverse=false){
+    const g=world({rules:{...standardRules,population}})
+    const t=flat(0,1)
+    g.integrate(t)
+    g.aim={p:[0,0],axis:[0,0,-1],y:2,fov:78,aspect:1.6}
+    t.spawns=Array.from({length:20},(_,i)=>({id:'place'+i,p:[i*2-20,80]}))
+    if(reverse)t.spawns.reverse()
+    g.horde.seedArea(t)
+    return g.enemies.map(z=>z.id).sort()
+  }
+  assert.equal(visit(0).length,0)
+  assert.equal(visit(1).length,20)
+  const half=visit(.5)
+  assert(half.length>0&&half.length<20)
+  assert.deepEqual(visit(.5,true),half)
+})
+test('zero infected also clears both relay waves and leaves the broadcast playable',()=>{
+  const g=world({rules:{...standardRules,population:0},benchmark:true})
+  g.readyAtSpawn()
+  const f=g.drops.find(d=>d.id===g.mission.cache)
+  g.openLoot(f)
+  for(const [id,n] of Object.entries(g.cache[f.id]))g.transfer(f,id,n)
+  g.p=g.mission.tower.slice()
+  g.activateRelay()
+  assert.equal(g.mission.phase,2)
+  g.mission.timer=.1
+  advance(g,.2)
+  assert(g.mission.half)
+  assert.equal(g.enemies.length,0)
+  assert.equal(g.mission.phase,3)
+})
+test('each local programme teaches once, follows the weather and requires a carried receiver',()=>{
+  const g=world()
+  g.clock=719
+  assert.equal(station(g).skill,'forage')
+  assert.match(fieldLog(g),/First light/)
+  const next=outlook(g)[1]
+  assert.equal(next.time,899)
+  assert.equal(next.sky,forecast(g.seedInt,899,g.p).sky)
+  assert(g.use('radio'))
+  assert.match(g.messages.at(-1).text,/J → Field/)
+  assert(listen(g))
+  const b=resume(g)
+  assert(!listen(b))
+  b.advance(1)
+  assert.equal(station(b).skill,'cook')
+  delete b.bag.radio
+  assert(!listen(b))
+  b.give('radio')
+  assert(listen(b))
+  assert.equal(b.skills.cook,5)
+  assert(!listen(world({mode:'explore'})))
+  assert.throws(()=>validateSurvivor({...g.snapshot(),stats:{...g.stats,broadcast:2}}),/radio/)
+})
+test('field notes keep independent coordinates and escaped names through edits, map selection and reload',()=>{
+  const g=world()
+  g.marker=[-75,210]
+  assert(writeNote(g,'Camp','  <Hill & bay>  '))
+  g.marker[0]=40
+  assert(writeNote(g,'Water','Well'))
+  assert(!writeNote(g,'Other','Bad'))
+  assert(!writeNote(g,'Food','  '))
+  assert.match(fieldLog(g),/&lt;Hill &amp; bay&gt;/)
+  const b=resume(g)
+  b.route=[[12,1]]
+  assert(recallNote(b,0))
+  assert.deepEqual(b.marker,[-75,210])
+  assert.equal(b.route,null)
+  const map=new FieldMap({game:b,data:{fieldMark:true}})
+  assert.deepEqual(map.center,b.marker)
+  assert.match(map.html(),/markField/)
+  assert(writeNote(b,'Trail','Old path',0))
+  assert.deepEqual(b.fieldNotes[0],{kind:'Trail',text:'Old path',p:[-75,210]})
+  assert(recallNote(b,1,true))
+  assert.equal(b.fieldNotes.length,1)
+  assert.throws(()=>validateSurvivor({...g.snapshot(),fieldNotes:[{kind:'toString',p:[0,0],text:'test'}]}),/field notes/)
+  assert.throws(()=>validateSurvivor({...g.snapshot(),fieldNotes:Array(49).fill(g.fieldNotes[0])}),/field notes/)
+})

@@ -296,6 +296,28 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 .creation header{margin-bottom:clamp(12px,2.5vh,26px)}
 .createGrid{display:grid;grid-template-columns:minmax(236px,35%) 1fr;gap:clamp(16px,2.4vw,40px)}
 .worldPick{min-width:0}
+.fieldLog{display:grid;grid-template-columns:1.12fr 1fr;gap:20px}
+.fieldLog section,.fieldLog input{min-width:0}
+.fieldLog .row,.fieldLog .tools{flex-wrap:wrap;margin:10px 0}
+.fieldLog input{flex:1 1 148px}
+.fieldLog .button{font-size:17px;min-height:34px}
+.fieldLog small{font:500 13px/1.45 Mono,monospace;color:#e6c391}
+.fieldLog p{margin:8px 0;overflow-wrap:anywhere}
+.savedMarks{max-height:32vh;overflow:auto;margin-bottom:12px}
+.savedMarks article{padding:10px 0;border-top:1px solid var(--line)}
+.airwaves{border:1px solid #ac956c85;background:#142e36;align-self:start;padding:18px}
+.airwaves .split{margin:12px 0 6px;flex-wrap:wrap;gap:9px}
+.outlook{display:flex;flex-wrap:wrap;gap:12px;border-block:1px solid var(--line);padding:12px 0;margin:16px 0}
+.outlook div{flex:auto;font-size:15px}
+.outlook b{display:block;margin:4px 0}
+#recipeSearch{width:100%;margin-bottom:10px}
+@media(max-width:740px){.fieldLog{grid-template-columns:1fr}}
+.journey{margin:14px 0 10px;padding:10px 14px;background:#152d36;border:1px solid #ddbc824f}
+.journey summary{cursor:pointer;color:var(--warm);font:400 19px var(--credit);letter-spacing:.04em}
+.journey .split{padding:5px 0;gap:12px}
+.journey .split:first-of-type{margin-top:12px}
+.journey select{min-width:145px;max-width:60%;font-size:16px}
+.journey .note{margin-top:8px}
 .creation .rule{margin:16px 0}
 .creation .choice{padding:clamp(9px,1.65vh,19px) 15px}
 .creation .actions{margin-top:18px}

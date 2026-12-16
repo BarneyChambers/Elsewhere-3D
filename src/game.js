@@ -1,9 +1,13 @@
 import {isLooseRoad,roadWidth} from './road-profile.js'
 import {restoreRuns,trackDrive} from './road-tests.js'
+import {standardRules,legacyRules} from './world-rules.js'
+import {injury,staminaRecovery} from './wellbeing.js'
+import {homeJob} from './unfinished.js'
 import {validSetup} from './tuning.js'
 import {careHistory,farmPrompt,offer} from './livestock.js'
 import {restoreSightings} from './observations.js'
 import {Wildlife} from './wildlife.js'
+import {hasRegrown,plotPrompt} from './fieldwork.js'
 import {restoreRoll,recoverVehicle} from './rollover.js'
 import {cars} from './car-models.js'
 import {carSpec} from './range.js'
@@ -34,6 +38,7 @@ import {inWell} from './stairs.js'
 import {boarding,tickBoard,exitPoint} from './boarding.js'
 import {interactionStep,startInteraction} from './interaction.js'
 import {windowTarget,patchWindow} from './window-repair.js'
+import {tapLabel} from './household.js'
 import {airframes} from './airframes.js'
 import {restoreAircraft,integrateAircraft,unloadAircraft,parkedPlanes,parkBeforeTravel,aircraftSnapshot,boardAircraft,exitAircraft,aircraftStep} from './aircraft.js'
 import {aircraftTarget,doorScan,doorTarget,interactionView,objectTarget} from './targeting.js'
@@ -58,7 +63,7 @@ import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
 
-const fields=('seed nonce mode slot postcard testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills prepared finds prints sightings livestock shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode slot postcard testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing finishedShelves prepared finds prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   // Clock edits, sleep, travel and restored games all cross the same water levels.
@@ -67,11 +72,12 @@ export class Game extends Survival{
     this.minutes=value
     if(this.space?.setWaterClock(value))this.navVersion++
   }
-  constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false}={}){
+  constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false,rules=standardRules}={}){
     super()
     this.space=new Space(this.clock);this.enemies=[];this.horde=new Horde(this)
     this.wildlife=new Wildlife()
     this.seed=start.seed;this.nonce=nonce;this.seedInt=hash(this.seed);this.mode=mode
+    if((saved?.mode??mode)==='survival')this.rules={...(saved?saved.rules??legacyRules:rules)}
     this.outfit=saved?.outfit||outfit
     this.testKit=!saved&&!benchmark&&testKit
     this.kitRevision=saved?.kitRevision||0
@@ -312,6 +318,7 @@ export class Game extends Survival{
     if(this.trainTrip)return this.trainTrip.checkpoint
     const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies.map(infectedSnapshot),outfit:this.outfit}
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
+    if(this.rules)state.rules={...this.rules}
     if(state.round?.travellers)state.round={...state.round,travellers:state.round.travellers.map(infectedSnapshot)}
     state.loaded={...this.loaded}
     state.actionBar=this.actionBar.slice()
@@ -387,6 +394,7 @@ export class Game extends Survival{
     this.horde.retireWaves()
     this.round={size:0,cleared:false,start:this.time,number:this.round.number+1,...(this.round.siege&&{siege:true})}
     this.health=this.stamina=100;this.bleed=this.pain=this.infection=0
+    Object.assign(this.wellbeing,{hands:0,chest:0,legs:0,stress:0,strain:0})
     this.bag.ammo=Math.max(hordeAmmo,this.bag.ammo||0)
     this.bag.warden||=1
     if(!this.equip.blade)this.equip.gun||='warden'
@@ -415,6 +423,10 @@ export class Game extends Survival{
     return companionGoal(this)||{title:'Signal established',hint:'Keep surviving  ·  Day '+this.day}
   }
   checkMission(){checkSupplies(this)}
+  relayWave(){
+    const count=Math.round(22*(this.rules?.population??1))
+    if(count)this.horde.wave(Math.min(MAX_INFECTED,this.enemies.length+count))
+  }
   activateRelay(){
     const m=this.mission
     if(this.mode!=='survival'){this.sound('radio');this.message('Emergency channel 88.4 FM');return}
@@ -422,7 +434,7 @@ export class Game extends Survival{
       if(!installRelay(this))return
       this.log('The relay is live. Hold the area for one minute.')
       this.message('Signal live · stay within 40 m',4);this.sound('radio')
-      this.horde.wave(Math.min(MAX_INFECTED,this.enemies.length+22))
+      this.relayWave()
     }else if(m.phase===3){
       m.phase=4;findCompany(this);this.log('Someone answered. A survivor station is listening on 88.4 FM.')
       this.message('Signal established · the line is open',5);this.sound('radio')
@@ -477,8 +489,14 @@ export class Game extends Survival{
     }
     for(const f of a.nearby(p,'containers',3.1,this.room).concat(this.drops)){
       if(!withinReach(this,f,this.room))continue
-      const cleared=this.cache[f.id]&&!Object.keys(this.cache[f.id]).length
+      const cleared=this.cache[f.id]&&!Object.keys(this.cache[f.id]).length&&!hasRegrown(this,f)
+      const job=homeJob(this,f)
+      if(job&&!job.day){
+        push(f,'search',(cleared?job.action:'Search · Unfinished work')+'  ·  '+f.name,2.73)
+        continue
+      }
       if(cleared&&!f.storage){
+        if(f.fitting==='bench')push(f,'workbench','Craft at workbench',2.73)
         if(f.counter)push(f,'exchange','Trade  ·  '+f.name,2.73)
         continue
       }
@@ -494,11 +512,16 @@ export class Game extends Survival{
       if(f.site&&!this.canUseService(f))continue
       if(f.type==='garage')push(f,'garage',f.name,2.91)
       else if(f.type==='transit')push(f,'transit',f.name,3.47)
-      else push(f,'fixture',f.name,f.type==='water'?3.61:2.47)
+      else if(f.type==='water')push(f,'fixture',tapLabel(this,f),3.61)
+      else push(f,'fixture',f.name,2.47)
     }
     for(const s of this.structures){
       if(s.pane||Math.abs(s.y-this.y)>2.44)continue
-      const label={wall:'Recover barricade',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',plot:s.pear?(s.ripe?'Harvest winter pears':'Tend winter pears'):s.ripe?'Harvest greens':'Tend garden',snare:'Recover mat',board:'Unseal door'}[s.type]
+      if(s.type==='plot'){
+        if(dist2(s.p,p)<=3**2)push(s,'build',plotPrompt(this,s),2.7)
+        continue
+      }
+      const label={wall:'Recover barricade',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',snare:'Recover mat',board:'Unseal door'}[s.type]
       push(s,'build',label,2.7)
     }
     if(!this.room&&!this.swimming)farmPrompt(this,push)
@@ -544,10 +567,11 @@ export class Game extends Survival{
     }
     if(f.action==='relay')this.activateRelay()
     if(f.action==='garage')this.onPanel('garage',{pump:obj})
+    if(f.action==='workbench')this.onPanel('craft',{group:'Workbench'})
     if(f.action==='transit')this.onPanel('departures',obj)
     if(f.action==='fixture'){
       if(obj.type==='seat')sit(this,obj)
-      else if(obj.type==='water')this.use('empty')
+      else if(obj.type==='water')this.use('empty',obj)
       else if(obj.type==='boiler'){
         if(this.hob)this.onPanel('craft',{group:'Cooking'})
       }else if(obj.type==='charger'){
@@ -641,7 +665,7 @@ export class Game extends Survival{
     else{this.message(patch?'One scrap required':repair?'Requires a vehicle repair kit':'Requires a fuel can');return false}
     if(tyre>=0)restoreTyre(car,tyre)
     car.modified=true
-    car[key]=patch?Math.min(65,car.hp+14):Math.min(100,car[key]+(repair?45:44))
+    car[key]=patch?Math.min(65,car.hp+14+this.skill('drive')):Math.min(100,car[key]+(repair?45:44))
     if(repair&&car.dents)car.dents=car.dents.map(n=>car.hp===100?0:Math.max(0,n-(patch?.115:.416)))
     this.train('drive',repair?3:1)
     if(!this.driving)this.gesture={name:'Fixing_Kneeling',length:1.16}
@@ -789,7 +813,7 @@ export class Game extends Survival{
       else if(this.crouch)this.train('stealth',dt*.19)
     }
     const regen=this.focus&&!this.equip.gun?.328:1
-    if(!run&&this.attack<=0&&!this.air)this.stamina=Math.min(this.staminaLimit,this.stamina+dt*(vel?7.3:15)*regen)
+    if(!run&&this.attack<=0&&!this.air)this.stamina=Math.min(this.staminaLimit,this.stamina+dt*(vel?7.3:15)*regen*staminaRecovery(this))
     if(!this.attack&&(this.focus||this.cooldown>0))this.yaw+=turn(this.yaw,this.camYaw)*Math.min(1,dt*14)
     const friction=this.air?4:this.attack?24:vel?12:19
     for(let k=0;k<2;k++)this.velocity[k]=decay(this.velocity[k],motion[k]*vel,friction,dt)
@@ -801,6 +825,7 @@ export class Game extends Survival{
     const path=dist(previous,this.p)
     this.speed=path/dt;this.stats.distance+=path
     this.volume=this.speed<.36?1.34:(this.crouch?(run?7:2.7):run?25:10)*(this.equip.feet==='trainers'?.64:1)
+    if(this.crouch&&this.speed>=.36)this.volume*=1-this.skill('stealth')*.025
     const ground=this.support?deckFloor(this.space,this):this.footing(dt)
     if(input.jump&&!this.air&&!this.crouch&&!this.swimming&&this.stamina>17&&!(this.room?.stairs&&inWell(this.room.stairs,this.p,.3))){
       this.air=true;this.vertical=4.08;this.stamina-=14;this.sound('jump')
@@ -833,6 +858,7 @@ export class Game extends Survival{
     this.pain=Math.min(100,this.pain+6);this.mood=Math.max(0,this.mood-4)
     if(r()<(armored?.08:.22))this.bleed=Math.min(4,this.bleed+1)
     if(r()<.15)this.infection=Math.min(100,this.infection+9)
+    if(this.health>0)injury(this,r())
     this.damage=1;this.stagger=.46;this.sound('hurt')
   }
   bash(z){
@@ -906,7 +932,7 @@ export class Game extends Survival{
     const m=this.mission
     if(m?.phase===2&&dist2(this.p,m.tower)<41**2){
       m.timer-=dt
-      if(!m.half&&m.timer<30){m.half=true;this.horde.wave(Math.min(MAX_INFECTED,this.enemies.length+22));this.sound('radio')}
+      if(!m.half&&m.timer<30){m.half=true;this.relayWave();this.sound('radio')}
       if(m.timer<=0){m.phase=3;this.message('Incoming broadcast');this.sound('radio')}
     }
     if(this.tick%61===0)for(const id in this.doorTimers)if(this.doorTimers[id].until<this.time)delete this.doorTimers[id]

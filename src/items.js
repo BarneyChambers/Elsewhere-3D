@@ -43,11 +43,11 @@ med('serum','Inhibitor',.22,'Reduces the fever by 65 points.',{infection:65})
 med('tonic','Electrolyte salts',.11,'Helps with sickness and fatigue.',{illness:48,energy:12})
 for(const [id,name,w,note,icon='box'] of [
   ['cloth','Spare cloth',.12,'A dry strip of cotton.'],['scrap','Scrap metal',.34,'Workshop salvage.'],['wood','Timber',.62,'Patch a broken window with E or build shelter and storage.','tree'],
-  ['wire','Wire',.13,'Useful for repairs.'],['tape','Duct tape',.13,'Binds fragile materials.'],['cell','Battery',.18,'Recharges your torch or a radio.','bolt'],
+  ['wire','Wire',.13,'Useful for repairs.'],['tape','Duct tape',.13,'Binds fragile materials.'],['cell','Battery',.18,'Recharges a torch or radio. Powers a fridge for 12 hours during an outage.','bolt'],
   ['fuse','Relay fuse',.08,'A spare part for the emergency relay.','bolt'],['radio','Handheld radio',.42,'Use it to check the emergency broadcast.','radio'],
   ['empty','Empty bottle',.06,'Refill near water or a collector.','drop'],['fuel','Fuel can',1.4,'Refuel a vehicle beside its door.','fuel'],
   ['seed','Vegetable seeds',.02,'Sow in a garden plot.','tree'],['herbs','Wild herbs',.05,'For tea and salve.','tree'],
-  ['thread','Twine',.09,'A strong binding.'],['soap','Soap',.13,'For clean bandages.'],['book','Field manual',.29,'Read to train a survival skill.','book'],
+  ['thread','Twine',.09,'A strong binding.'],['soap','Soap',.13,'For clean bandages.'],['book','Field manual',.29,'Read for a random skill or choose one in Journal → Skills. Practice earns 50% more for at least four hours.','book'],
   ['service','Vehicle repair kit',1.12,'Restore 45% condition and patch one puncture beside a stopped vehicle.','craft'],
   ['parts','Electronic parts',.21,'Components for a radio or an emergency fuse.','bolt'],
   ['lure','Noise lure',.25,'Throw to distract the infected.','sound'],['worms','Bait',.04,'Attracts fish.','food'],
@@ -74,9 +74,20 @@ for(const [id,name,w,note] of [
   ['plot','Vegetable plot',.83,'Grow food and harvest seeds.'],['snare','Hindrance mat',1.13,'Slows the infected and wears down.']
 ])item(id,name,'Camp',w,'camp',{note,place:true})
 export const recipes=[]
-function make(id,cost,n=1,fire=false,skill='craft'){
-  recipes.push({id,cost,n,fire,skill})
+function make(id,cost,n=1,fire=false,skill='craft',bench=false){
+  recipes.push({id,cost,n,fire,skill,bench})
 }
+make('cell',{parts:2,wire:1,scrap:1},1,false,'craft',true)
+make('ruck',{cloth:4,thread:3,tape:2,scrap:1},1,false,'craft',true)
+make('jacket',{cloth:3,thread:2,rag:1},1,false,'craft',true)
+provision('orchard','Dried orchard fruit',.16,24,-3,'Chewy slices of apple, pear or both. No fridge needed.',{mood:6})
+provision('trailcakes','Trail oatcakes',.14,20,-4,'Oats and fruit pressed into a pocket ration.',{energy:6})
+provision('driedfish','River flakes',.15,28,-8,'Fish dried with herbs or lemon. Keeps in a warm pack.',{})
+provision('relish','Garden relish',.24,28,3,'A sharp onion preserve with tomato or carrot for the road.',{mood:7})
+make('orchard',{apple:1,pear:1},1,true,'cook')
+make('trailcakes',{berries:2,cereal:1},2,true,'cook')
+make('driedfish',{freshfish:1,herbs:1},1,true,'cook')
+make('relish',{tomato:2,onion:1,sugar:1},1,true,'cook')
 make('cloth',{rag:1},3);make('thread',{cloth:2},2)
 make('wrap',{cloth:1},1,false,'care')
 make('bandage',{cloth:1,soap:1},2,false,'care')
@@ -107,6 +118,17 @@ registerGoods(item,make)
 registerMotoring(item,make)
 registerTapes(item)
 registerProducts(item,provision,make)
+// Each alternative uses the same food groups, heat, yield and stored item.
+// Select the costs explicitly so crafting never spends a different ingredient.
+const alternatives={
+  orchard:{apple:{apple:2},pear:{pear:2}},
+  trailcakes:{apple:{apple:1,cereal:1},pear:{pear:1,cereal:1}},
+  driedfish:{lemon:{freshfish:1,lemon:1}},
+  relish:{carrot:{carrot:2,onion:1,sugar:1}}
+}
+export const preparations=recipes.flatMap(r=>[r,...Object.entries(alternatives[r.id]||{}).map(([id,cost])=>
+  ({...r,cost,key:r.id+'-'+id,variant:items[id].name}))])
+export const recipeFor=key=>preparations.find(r=>(r.key??r.id)===key)
 for(const [outfit,reward] of Object.entries(rewards)){
   const {id,weight,art,...props}=reward
   item(id,outfits[outfit].rare.name,props.slot?'Equipment':'Finds',weight,items[art]?.icon||'map',

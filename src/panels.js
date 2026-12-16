@@ -1,7 +1,14 @@
+import {fieldLog} from './field-log.js'
+import {rulesPanel} from './world-rules.js'
 import {galleryHTML,postcards} from './postcards.js'
 import {wildlifePanel} from './wildlife-panel.js'
+import {conditionPanel,practicePanel} from './wellbeing-panel.js'
+import {jobPanel} from './unfinished.js'
+import {fieldRows} from '../Elsewhere/app/field-survey.js'
+import {fishingStock} from './fieldwork.js'
 import {carSpec,range as carRange} from './range.js'
 import {gearStrip,wreckStrip,conditionTag} from './motor-dash.js'
+import {fridgeStatus,needsBattery,freshnessHours} from './household.js'
 import {motorPanel} from './motor-panel.js'
 import {deckPanel,shelf} from './tapes-panel.js'
 import {directoryPanel} from './directory-panel.js'
@@ -38,10 +45,13 @@ const range=(key,a,b,step,val)=>`<div class="row"><b id="n-${key}">${val}</b><in
 const check=(k,val)=>`<input type="checkbox" aria-label="${k}" data-option="${k}" ${val?'checked':''}>`
 const groupTabs=(group,values)=>`<div class="tabs">${values.map(n=>`<button class="${n===group?'active':''}" data-do="group:${n}">${n}</button>`).join('')}</div>`
 const close=button('close','Back','back')
-function displayBag(g,bag,code,context){
+function displayBag(g,bag,code,context,source){
+  const dates=source?g.storedExpiry[source.id]:g.perishable
+  const fridge=source?.fitting==='fridge'&&source.id
   return Object.keys(bag).filter(k=>items[k]).map(k=>{
     const {label,price,status,tone}=appraise(g,k,context)
-    const note=[label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
+    const freshness=dates?.[k]?freshnessHours(g,fridge,dates[k])+' h left':''
+    const note=[freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
     return `<button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}">${stamp(k)}
       <span>${esc(items[k].name)}<small>${esc(note)}</small></span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>`
   }).join('')||'<p class="note">Empty</p>'
@@ -71,7 +81,8 @@ export function settingsContent(s){
 }
 function journal(app,g){
   const obj=g.objective(),group=app.group||'Condition'
-  const tabs=groupTabs(group,['Condition','Skills',...(g.partner?['Crew']:[]),'Finds','Shops','Cars','Tapes','Wildlife','Album','Log','Statistics'])
+  const tabs=groupTabs(group,['Condition','Skills','Field',...(g.partner?['Crew']:[]),'Finds','Shops','Cars','Tapes','Wildlife','Album','Log','Statistics'])
+  if(group==='Field')return tabs+fieldLog(g,app.editMark)
   if(group==='Finds')return tabs+findsPanel(g,app.data)
   if(group==='Shops')return tabs+directoryPanel(app,g)
   if(group==='Cars')return tabs+motorPanel(app,g)
@@ -82,10 +93,11 @@ function journal(app,g){
   if(group==='Condition'){
     const stats=['health','stamina','food','water','energy','warmth','mood','bleed','infection','illness','pain']
     html='<div class="statGrid">'+stats.map(k=>`<div><div class="split"><span>${k==='bleed'?'Bleeding':k[0].toUpperCase()+k.slice(1)}</span><small>${Math.round(g[k])}</small></div><span class="track"><i style="width:${k==='bleed'?g[k]*25:g[k]}%"></i></span></div>`).join('')+'</div>'
+    html+=conditionPanel(g)
   }else if(group==='Skills')html='<div class="statGrid">'+Object.keys(skills).map(k=>{
     const level=g.skill(k),base=8*level*level,pct=level===10?100:100*((g.skills[k]||0)-base)/(8*(level+1)**2-base)
     return `<div><div class="split"><span>${skills[k]}</span><small>Level ${level}</small></div><span class="track"><i style="width:${pct}%"></i></span></div>`
-  }).join('')+'</div>'
+  }).join('')+'</div>'+practicePanel(g,app.selected)
   else if(group==='Crew'&&g.partner)html=crewTab(g)
   else if(group==='Log')html='<div class="list">'+[...g.records].reverse().map(e=>`<p><small class="orange">Day ${e.day} / ${esc(e.time)}</small> &nbsp; ${esc(e.text)}</p>`).join('')+'</div>'
   else html=Object.entries({Infected:g.stats.kills,Walked:readableDistance(g.stats.distance),Driven:readableDistance(g.stats.driven),'By rail or ferry':readableDistance(g.stats.transit||0),'Containers searched':g.stats.searched,'Items crafted':g.stats.crafted,'Structures placed':g.stats.built,'Exchanges':g.stats.traded||0,'Different recipes made':Object.keys(g.prepared||{}).length,'Parcels found':g.finds.filter(n=>n.found).length,Seed:g.seed}).map(([a,b])=>row(a,'<span>'+esc(b)+'</span>')).join('')
@@ -129,12 +141,14 @@ function islandPanel(q,clock,fact){
       tide.level>=q.threshold?'Flooded · Take the west road':'Low crossing open'):'')+hr
 }
 
-function survey(a,clock){
+function survey(a,g){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
+  const clock=g?.clock
   const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro,polder,abbey,ghost,waterfall,canyon,utility}=a
   const coastal={delta:'River mouth',branch:'Tidal distributary',lagoon:'Lagoon',marsh:'Salt marsh',
     levee:'Natural levee',dune:'Dune ridge',barrier:'Barrier island'}
   const fact=(k,v)=>v==null||v===''?'':row(k,'<b>'+esc(v)+'</b>')
+  const fish=a.fieldwork&&g?.harvest?fishingStock(g,a.fieldwork):null
   const features=a.features.map((f,i)=>
     '<details '+(i===0?'open':'')+'><summary>'+esc(f.name)+' <small>'+readableDistance(f.d)+'</small></summary>'+
     '<div class="attrs">'+Object.entries(f.tags).map(([k,v])=>fact(k,v)).join('')+'</div>'+
@@ -142,6 +156,10 @@ function survey(a,clock){
   return '<div class="survey"><div>'+islandPanel(a.isle,clock,fact)+waterReport(a.waterscape,clock,fact)+'<h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Surface elevation',Number(t.elevation.toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    (a.fieldwork?hr+'<h3>Fieldwork · 128 m square</h3>'+
+      '<p class="note">Estimates for outdoor beds, wild plants and fishing water where present.</p>'+
+      fieldRows(a.fieldwork).map(([label,value])=>fact(label,value)).join('')+
+      (fish&&fish.available<fish.capacity?fact('Stock now',fish.available+' left · next in '+fish.next+' min'):''):'')+
     (utility?hr+'<h3><bdi>'+esc(utility.name)+'</bdi></h3>'+
       (utility.equipment?fact('Nearby',utility.equipment.name)+
         (utility.equipment.height?fact('Height',utility.equipment.height+' m'):''):'')+
@@ -283,6 +301,7 @@ export function panel(app){
         ${hr}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
         <p class="note" id="spawnNote">${app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+app.point.map(n=>n.toFixed(1)).join(', ')+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>
+        ${app.mode==='survival'?rulesPanel(app.rules,app.rulesOpen):''}
         ${app.mode==='horde'?`<label class="testKit"><input id="siege" type="checkbox" ${app.siege?'checked':''}> Start inside at a window if available <span>Siege</span></label>`:''}
         <label class="testKit"><input id="testKit" type="checkbox" ${app.testKit?'checked':''}> Start with the full combat kit <span>Playtest</span></label>
         ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':app.link&&app.point===app.link.point?'<button data-do="continue" class="unpin">Continue '+esc(app.saved.town)+'</button> &nbsp; Resume your last save.':'Each survivor has a separate autosave under Saved games.')+'</p>':''}
@@ -318,10 +337,14 @@ export function panel(app){
       const f=app.data,a=g.cache[f.id],context=priceContext(g)
       title=f.name;tag='Search   /   '+g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg';size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
-      const storage=f.capacity?(car?'Boot':f.caravan?'Locker':f.stall?'Storage':'Pack')+' · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
+      const fridge=f.fitting==='fridge'
+      const storage=f.capacity?(car?'Boot':f.caravan?'Locker':fridge?'Fridge':f.stall?'Storage':'Pack')+' · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
+      const cooling=fridge?'<p class="note" role="status">'+esc(fridgeStatus(g,f.id))+'</p>'+
+        (needsBattery(g,f.id)?g.bag.cell?button('powerFridge','Fit battery · 12 h','bolt'):
+          '<p class="note">Bring a battery in your backpack for 12 hours of cooling.</p>':''):''
       const action=(id,label,ico,amount)=>{
         if(id==='wrench')return g.bag.wrench&&amount<65?
-          '<button class="button" data-do="service:wrench" '+(g.bag.scrap||a.scrap?'':'disabled')+'>'+icon('craft')+'<span>'+(g.bag.scrap||a.scrap?'Patch +'+Math.min(14,Math.ceil(65-amount))+'% · 1 scrap':'Needs 1 scrap')+'</span></button>':''
+          '<button class="button" data-do="service:wrench" '+(g.bag.scrap||a.scrap?'':'disabled')+'>'+icon('craft')+'<span>'+(g.bag.scrap||a.scrap?'Patch +'+Math.min(14+g.skill('drive'),Math.ceil(65-amount))+'% · 1 scrap':'Needs 1 scrap')+'</span></button>':''
         const enough=g.bag[id]||a[id]
         const info=id==='service'?'Requires a repair kit':'Requires a fuel can'
         return `<button type="button" class="button" data-do="service:${id}" ${!enough||amount>=99.5?'disabled':''}>${icon(ico)}<span>${amount>=99.5?(id==='fuel'?'Tank full':'Good condition'):enough?label:info}</span></button>`
@@ -332,10 +355,10 @@ export function panel(app){
         button('camp:rest','Rest 4 h','camp')+button('camp:pin','Mark camp','map')+'</div>':''
       const rest=car&&g.driving===car.id?button('carSleep','Sleep in car · 2 h','camp','','<kbd>Shift O</kbd>'):''
       body=camp+wreckStrip(g,f)+(car?gearStrip(g,car,a)+`<div class="vehicleService">${action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
-        `<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}<div class="list">${displayBag(g,a,'take',context)}</div></section>
+        cooling+jobPanel(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}<div class="list">${displayBag(g,a,'take',context,f)}</div></section>
         ${f.storage?'<section><h3>Backpack · '+g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg</h3><div class="list">'+displayBag(g,g.bag,'stow',context)+'</div></section>':''}</div>`+
         (f.storage?'<p class="note">Select an item to move one between storage and your backpack.</p>':'')+
-        actions(close,f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary','<kbd>F</kbd>'))
+        actions(close,f.fitting==='bench'?button('workbench','Craft here','craft'):'',f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary','<kbd>F</kbd>'))
       break
     }
     case 'pack':return inventory(app)
@@ -345,7 +368,7 @@ export function panel(app){
     case 'alarm':title='Pocket watch';body=alarmPanel(g);break
     case 'journal':{
       title='Survivor journal';body=journal(app,g)
-      size=['Finds','Album','Shops'].includes(app.group)?'wide':'medium'
+      size=['Field','Finds','Album','Shops','Skills','Condition'].includes(app.group||'Condition')?'wide':'medium'
       if(app.group==='Wildlife'){
         title='Field guide';tag='Survivor journal   /   '+Object.keys(g.sightings).length+' of 10 seen'
         size='wide wildSheet'
@@ -407,7 +430,7 @@ export function panel(app){
     }
     case 'inspect':
       title=app.data.waterscape?.name||app.data.features?.[0]?.name||app.data.terrain?.name||'Inspect location';tag='Elsewhere / Field survey'
-      size='wide';body=survey(app.data,g?.clock);break
+      size='wide';body=survey(app.data,g);break
     case 'map':{
       const {ad,motor,shop,run}=app.data||{}
       const at=run?.line[0]||ad?.p||motor?.p||shop?.p||g.p

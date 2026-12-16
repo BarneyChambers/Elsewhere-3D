@@ -16,7 +16,7 @@ export function pursuitSpeed(id,seed){
   return RUN_SPEED*(percentage/100)
 }
 export function mobility(g){
-  return clamp(1-g.pain*.0032-(g.water<7?.17:0)-(g.load>g.capacity?.39:0),.52,1)
+  return clamp(1-g.pain*.0032-(g.wellbeing?.legs||0)*.0025-(g.water<7?.17:0)-(g.load>g.capacity?.39:0),.52,1)
 }
 export function exert(g,dt){
   g.stamina=Math.max(0,g.stamina-dt*(g.equip.feet==='boots'?.57:.839)/(1+.035*g.skill('fitness')))

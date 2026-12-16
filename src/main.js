@@ -1,3 +1,7 @@
+import {maxBatch} from './craft-plan.js'
+import {recipeFor} from './recipe-panel.js'
+import {listen,recallNote,writeNote} from './field-log.js'
+import {changeRule,standardRules} from './world-rules.js'
 import {recoverVehicle} from './rollover.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
 import {motorAction,motorInput} from './motor-panel.js'
@@ -11,6 +15,7 @@ import {FrameTimes} from './frame-times.js'
 import {drawFlightStick} from './aircraft-hud.js'
 import {aircraftKey,movedPlanes} from './aircraft.js'
 import {campSource} from './caravan.js'
+import {powerFridge} from './household.js'
 import {benchCommand} from './workshop.js'
 import {atPump,serviceBay,depotCoats} from './garage.js'
 import {indicate} from './vehicle-electrics.js'
@@ -25,6 +30,8 @@ import {Fitting} from './fitting.js'
 import {deckCommand} from './recordings.js'
 import {turnDeck,tuneDeck} from './tapes-panel.js'
 import {alarmSetting,journalPoint} from './finds.js'
+import {personalAction} from './wellbeing.js'
+import {finishHome} from './unfinished.js'
 import {animalPin} from './observations.js'
 import {zoomGlasses,lookThrough,markView} from './optics.js'
 import {countersNearby,exchange} from './trade.js'
@@ -152,7 +159,7 @@ class App{
     this.view??=new View(canvas,this.settings)
     await this.view.init(outfit,companion)
   }
-  async start({seed,nonce,mode='survival',point=null,saved,benchmark=false,testKit=this.testKit,siege=false,release}){
+  async start({seed,nonce,mode='survival',point=null,saved,benchmark=false,testKit=this.testKit,siege=false,release,rules}){
     if(this.loading){release?.();return}
     const active=this.game
     if(active?.ready&&!active.dead&&!active.benchmark){
@@ -181,7 +188,7 @@ class App{
       // flight worker first. Only the upload waits for setup, never vice versa.
       const eager=flyTo&&sectorWorkers(navigator)>2
       const create=begin.then(start=>{
-        const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege})
+        const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege,rules})
         if(eager&&this.world===world&&this.loading)this.surveyFlight(g,setup)
         return {start,g}
       })
@@ -437,6 +444,7 @@ class App{
     if(this.game)this.game.talking=id==='contact'
     this.shopBook=null;this.motors=id==='journal'?data?.motors:null
     this.data=data;this.selected=null;this.group=data?.group;this.panelId=id
+    this.editMark=undefined;this.recipeSearch=''
     $('hud').hidden=true
     if(id==='photo'){
       $('panel').hidden=true;update('messages','')
@@ -511,11 +519,13 @@ class App{
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
       this.audio.play(cmd==='close'||cmd==='resume'?'back':'ui')
     if(cmd==='new'){
+      this.rules=standardRules;this.rulesOpen=false
       this.seed=randomSeed();this.point=null;this.siege=false;this.mode='survival';this.show('new')
     }else if(cmd==='begin'||cmd==='retry'){
       const seed=cmd==='retry'?g.seed:$('seed').value.trim().slice(0,80)||randomSeed()
       const retry=cmd==='retry'
       await this.start({seed,testKit:retry?g.testKit:this.testKit,mode:retry?g.mode:this.mode,siege:retry?g.round.siege:this.siege,
+        rules:retry?g.rules:this.rules,
         nonce:crypto.getRandomValues(new Uint32Array(1))[0],point:retry?null:this.point})
     }else if(cmd==='postcards')this.show('postcards',{card:postcards[0].id,survival:false})
     else if(cmd==='shelf'||cmd==='pickCard'||cmd==='tripMode'){
@@ -588,6 +598,28 @@ class App{
       const p=animalPin(g,k)
       if(p){g.marker=p;g.route=null;this.show('map')}
     }
+    else if(cmd==='workbench'&&this.panelId==='loot')this.show('craft',{group:'Workbench'})
+    else if(cmd==='markField'&&this.panelId==='map')this.show('journal',{group:'Field'})
+    else if(this.panelId==='journal'&&this.group==='Field'&&
+      ['writeNote','editNote','cancelEdit','removeNote','recallNote','listen'].includes(cmd)){
+      let changed=false
+      const draft=cmd==='listen'&&$('noteText')&&{text:$('noteText').value,kind:$('noteKind').value}
+      if(cmd==='listen')changed=listen(g)
+      else if(cmd==='editNote')this.editMark=Number(k)
+      else if(cmd==='cancelEdit')this.editMark=undefined
+      else if(cmd==='writeNote'){
+        changed=writeNote(g,$('noteKind').value,$('noteText').value,this.editMark)
+        if(!changed){$('noteText').focus();return}
+        this.editMark=undefined
+      }else{
+        changed=recallNote(g,Number(k),cmd==='removeNote')
+        this.editMark=undefined
+      }
+      if(changed)this.save()
+      if(cmd==='recallNote'&&changed)this.show('map',{fieldMark:true})
+      else panel(this)
+      if(draft){$('noteText').value=draft.text;$('noteKind').value=draft.kind}
+    }
     else if(cmd==='journalMap'){
       const p=journalPoint(g,k)
       if(p){g.marker=p;g.route=null;this.show('map')}
@@ -621,12 +653,27 @@ class App{
       if(deckCommand(g,k))this.packChanged=true
       panel(this)
     }
-    else if(cmd==='group'){this.group=k;this.selected=null;panel(this)}
+    else if((cmd==='personal'||cmd==='select'&&this.group==='Skills')&&this.panelId==='journal'){
+      const scroll=$('panel').querySelector('.sheet').scrollTop
+      if(cmd==='select')this.selected=k
+      else{
+        if(personalAction(g,k))this.save()
+        if(g.dead)return
+        this.selected=null
+      }
+      panel(this)
+      $('panel').querySelector('.sheet').scrollTop=scroll
+    }
+    else if(cmd==='group'){this.group=k;this.selected=null;this.editMark=undefined;panel(this)}
     else if(cmd==='select'){this.selected=k;panel(this)}
-    else if(cmd==='recipe'){this.group='All';this.selected=k;panel(this)
+    else if(cmd==='recipe'){this.group='All';this.recipeSearch='';this.selected=k;panel(this)
       $('panel').querySelector('.item.chosen')?.scrollIntoView({block:'nearest'})
     }
-    else if(cmd==='make'){if(g.craft(k))this.save();this.selected=k;panel(this)}
+    else if(cmd==='make'||cmd==='batch'){
+      const r=recipeFor(k)
+      if(r&&g.craft(k,cmd==='batch'?maxBatch(g,r):1))this.save()
+      this.selected=k;panel(this)
+    }
     else if(cmd==='use'||cmd==='drop'){
       const result=cmd==='use'?g.use(k):g.drop(k)
       if(g.dead)return
@@ -643,6 +690,12 @@ class App{
       }
     }else if(cmd==='carSleep'&&this.panelId==='loot'&&this.data?.vehicle===g.driving){
       this.resume();g.sleepInCar()
+    }else if(cmd==='finishHome'&&this.panelId==='loot'){
+      if(finishHome(g,this.data))this.save()
+      panel(this)
+    }else if(cmd==='powerFridge'&&this.panelId==='loot'){
+      if(powerFridge(g,this.data))this.save()
+      panel(this)
     }else if(cmd==='salvageWheel'&&this.panelId==='loot'){
       if(salvageWheel(g,this.data.id)){this.save();panel(this)}
     }else if(cmd==='service'){
@@ -762,6 +815,14 @@ class App{
     addEventListener('focus',()=>this.audio.active(!document.hidden))
     addEventListener('pageshow',()=>this.audio.active(!document.hidden))
     document.addEventListener('change',e=>{
+      if(this.panelId==='new'&&e.target.dataset?.rule){
+        const key=e.target.dataset.rule
+        this.rules=changeRule(this.rules||standardRules,key,e.target.value)
+        this.rulesOpen=true
+        panel(this)
+        $('rule-'+key)?.focus({preventScroll:true})
+        return
+      }
       if(e.target.id==='tripShelf'&&this.panelId==='postcards'){
         this.cmd('shelf:'+e.target.value).then(()=>$('tripShelf')?.focus({preventScroll:true})).catch(err=>this.error(err))
       }else this.audio.preview(e.target.dataset?.option)
@@ -772,6 +833,14 @@ class App{
     })
     document.addEventListener('input',e=>{
       const el=e.target,k=el.dataset.option
+      if(el.id==='recipeSearch'&&this.panelId==='craft'&&!e.isComposing){
+        const pos=el.selectionStart
+        this.recipeSearch=el.value;this.selected=null;panel(this)
+        const input=$('recipeSearch')
+        input.focus({preventScroll:true});input.setSelectionRange(pos,pos)
+        $('panel').querySelector('.recipes .list').scrollTop=0
+        return
+      }
       if(this.panelId==='journal'&&this.group==='Tapes'&&tuneDeck(this.game,el))this.packChanged=true
       if(k){this.settings[k]=el.type==='checkbox'?el.checked:Number(el.value);this.options(k);if($('n-'+k))$('n-'+k).textContent=el.value}
       if(el.id.startsWith('motor'))motorInput(this,el,panel)
@@ -864,6 +933,7 @@ class App{
           }
           if(key==='KeyV'&&e.shiftKey&&!e.target.matches('input,select')){if(!e.repeat)this.close();return}
         }
+        if(key==='Enter'&&e.target.id==='noteText'&&!e.repeat&&!e.isComposing){this.cmd('writeNote');return}
         if(e.target.matches('input,select,textarea'))return
         if(this.panelId==='pack'&&!e.repeat&&!e.altKey&&!e.metaKey&&!e.ctrlKey){
           if(key==='KeyF')$('panel').querySelector('[data-inv="all"]')?.click()

@@ -3,6 +3,7 @@ import {recording,deckCommand} from './recordings.js'
 import {hash,random,dist,dist2,lerp,pad2} from './geo.js'
 import {factory,fitSetup,setupName,validSetup} from './tuning.js'
 import {celestial} from './climate.js'
+import {nearbyBed,harvestTime} from './fieldwork.js'
 import {noteAnimal} from './observations.js'
 import {lookThrough} from './optics.js'
 import {roomFor} from './packing.js'
@@ -136,13 +137,12 @@ function exchangeGoods(g,take,put,expires){
   const delta={...put}
   for(const [id,n] of Object.entries(take)){
     if(!(g.bag[id]>=n)){g.message('Need '+n+' '+items[id].name);return false}
-    delta[id]=-n
+    delta[id]=(delta[id]||0)-n
   }
   const blocked=roomFor(g,delta)
   if(blocked){g.message(blocked);return false}
-  for(const [id,n] of Object.entries(take))g.give(id,-n)
-  for(const [key,n] of Object.entries(put)){
-    g.give(key,n)
+  if(!g.exchange(delta))return false
+  for(const key of Object.keys(put)){
     if(expires!=null&&items[key].perish)g.perishable[key]=Math.min(expires,g.perishable[key])
   }
   g.checkMission()
@@ -170,10 +170,9 @@ function serviceLog(g){
   return true
 }
 function pearPlot(g){
-  const plot=g.structures.find(b=>b.type==='plot'&&!b.pear&&dist2(b.p,g.p)<2.75**2&&
-    Math.abs(g.y-b.y)<1.5&&g.space.cast(g.p,g.y+1.2,b.p,b.y+.35,.025)>.98)
-  if(!plot||g.driving||g.flight){g.message('Stand beside a vegetable plot');return false}
-  if(plot.ripe){g.message('Harvest your greens first');return false}
+  const plot=nearbyBed(g)
+  if(!plot){g.message('Stand beside a bed of growing greens');return false}
+  if(g.clock>=harvestTime(plot)){g.message('Harvest your greens first');return false}
   if(!g.give('winterpear',-1))return false
   plot.pear=true;plot.name='Winter pear plot';plot.created=g.clock
   g.sound('drop');g.message('Winter pears planted · first harvest in 18 hours')

@@ -9,7 +9,8 @@ export const gripOffset=id=>mugs[id]? .071:id==='soda'?.069:sip(id)?.129:.058
 const fruits={orange:0xef7811,apple:0xb53725,pear:0x9bab3a,lemon:0xe0c83d,tomato:0xd34f25,onion:0xc99c42,potato:0xb2834d,greens:0x698544}
 const jars={jam:0x953029,marmalade:0xe28229,beans:0xaa5427,fish:0x427275,stew:0x38594f,curry:0x9c761c,
   skillet:0x7e3725,roast:0x76372b,porridge:0x536453,berries:0x6f3650}
-const slices=['sandwich','toast','bread','cheese','omelette']
+const slices=['sandwich','toast','bread','cheese','omelette','trailcakes']
+Object.assign(jars,{relish:0xb44325,orchard:0xe2a047,driedfish:0x9f7559})
 const tins={juice:0xdd8a2d,milk:0xf6eae3,lemonade:0xdbc053}
 const snacks={chocolate:0x65331f,cereal:0xcb6c32,crackers:0x966742,eggs:0xe2d0b6,rice:0xab714b,sugar:0xf1e7c3,
   mushroom:0xb2896b,spoiled:0x677448,sausage:0xa34325,steak:0x852f26,cookedfish:0xb57254,freshfish:0x607d89}

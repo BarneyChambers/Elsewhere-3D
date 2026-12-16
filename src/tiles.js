@@ -1,4 +1,5 @@
 import {onIslandShelf} from '../Elsewhere/src/isles.js'
+import {fieldSurvey} from '../Elsewhere/app/field-survey.js'
 import {buildIsles} from './isles.js'
 import {buildUtilities} from './utilities.js'
 import {buildAbbey} from './abbey.js'
@@ -352,6 +353,7 @@ class Sector {
     if(!out.near)out.detailLayout=[this.near.n,this.near.indices.length]
     if(mask)out.terrainMaterials=this.terrainMaterials
     openParking(this,out.caravans)
+    out.fieldwork=fieldSurvey(this.world,this.origin)
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     if(this.planes)out.planes=this.planes
     if(this.cover)out.cover=this.cover
