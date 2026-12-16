@@ -120,6 +120,8 @@ To check, visit Timber Row (Gables) at 1280 × 720 High and wait for 25 loaded s
 
 In two Gables visits with Chrome 158 on Windows, build `f7bfa4d` retained all 25 sector records and ten base meshes after each return. With the reset those counts were both zero. Array backing storage reported by Chrome went from 328.00 to 126.94 MiB at the title screen. JavaScript heap went from 127.20 to 98.25 MiB on the first return. These counters exclude the cost of the full browser process and graphics driver. Shared models and compiled programs stay available for the next session.
 
+Repeat with the pack, field map, photo mode and pause menu before leaving. The field map keeps its game while a route request or a return from the journal is possible. Dispose it when the run ends. With the panels included, `e4bbe3c` still retained the last game and all 25 sector records at Yorkbridge, Meadow Way and Timber Row. After disposing the map, ten successive visits at 960 × 540 Performance left zero references to the prior game, space, sector records or position arrays in the weak-reference check after garbage collection.
+
 ### Geometry and grass
 
 On 75 batches with 6,671,359 vertices across 25 sectors, the median time for generating bounding spheres fell from 72.36 to 35.19 ms over nine Node runs. Moving that work into the worker left about 0.009 ms of main-thread setup. All 75 matched the reference spheres.

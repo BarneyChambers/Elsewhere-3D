@@ -127,3 +127,29 @@ test('pending local data follows the latest pan and cannot overwrite a replaced 
   app.map={};next.resolve([]);await Promise.resolve()
   assert.equal(draws(),previous)
 })
+
+test('leaving a world drops its field map even with a pan and a worker reply in flight',async t=>{
+  const {app,map,game,frames,canvas,draws}=field(t)
+  let reply
+  app.world={ask:()=>new Promise(resolve=>{reply=resolve})}
+  map.rect=null;map.draw()
+  canvas.onwheel({deltaY:-32,preventDefault(){}})
+  assert.equal(frames.size,1)
+  assert.equal(map.g,game)
+  map.dispose()
+  assert.equal(app.map,null)
+  assert.equal(map.g,null)
+  assert.equal(frames.size,0)
+  for(const name of ['onpointerdown','onpointermove','onpointerup','onpointercancel','onwheel'])assert.equal(canvas[name],null)
+  const next=app.map=new FieldMap(app)
+  next.rect=[-5000,-5000,5000,5000];next.extent=[]
+  next.bind()
+  const drawCount=draws()
+  map.dispose()
+  reply([])
+  await Promise.resolve()
+  assert.equal(draws(),drawCount)
+  assert.equal(map.extent,null)
+  assert.equal(app.map,next)
+  assert.equal(typeof canvas.onwheel,'function')
+})

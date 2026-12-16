@@ -179,6 +179,17 @@ export class FieldMap{
     }
     this.draw()
   }
+  // Keep the map for pending navigation and the journal's return path, but
+  // never let the last field view keep a released game and its sectors alive.
+  dispose(){
+    if(this.frame!=null)cancelAnimationFrame(this.frame)
+    if(this.app.map===this){
+      this.app.map=null
+      const el=$('fieldmap')
+      if(el)el.onpointerdown=el.onpointermove=el.onpointerup=el.onpointercancel=el.onwheel=null
+    }
+    this.frame=this.g=this.source=this.extent=this.sheet=null
+  }
   clearAddress(){
     if(this.source?.motor||this.source?.ad){
       $('panelTitle').textContent=this.g.street||this.g.town

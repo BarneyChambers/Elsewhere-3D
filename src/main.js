@@ -150,6 +150,7 @@ class App{
     this.show('saves',await this.records.list())
   }
   releaseRun(){
+    this.map?.dispose()
     closeExpedition(this.game)
     const release=this.releaseSlot
     this.releaseSlot=null
