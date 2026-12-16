@@ -1,5 +1,6 @@
 import {classics} from './classics.js'
 import * as THREE from 'three'
+import {VehicleShadows} from './vehicle-shadows.js'
 import {TouringFleet} from './caravan-view.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {FleetTrim} from './fleet-trim.js'
@@ -96,6 +97,7 @@ async function vehicleType(name,view){
   })
 }
 export class Fleet{
+  shadows=new VehicleShadows()
   async init(view){
     if(this.bands)return
     this.bands=await Promise.all(names.map(n=>vehicleType(n,view)))
@@ -132,11 +134,10 @@ export class Fleet{
     if(g.traffic)for(const v of g.traffic.cars.values())addCandidate(g.traffic.pose(v),true)
     for(const v of Object.values(g.wreckage))addCandidate(v,false)
     list.sort((a,b)=>a.d-b.d)
-    let n=0,shade=0
-    const shadows=view.uniforms.tyres.value
-    for(const s of shadows)s.set(0,0,0,0)
+    let n=0
+    const shadows=this.shadows
+    shadows.begin(origin,g.p)
     for(const {v,d,drivable} of list){
-      if(shade<shadows.length)shadows[shade++].set(v.p[0]-origin[0],v.p[1]-origin[1],v.u[0],v.u[1])
       const model=(v.model||0)+(drivable?4:0)
       const mesh=this.bands[model][d<near&&n++<[10,22,38][q]?0:1]
       if(mesh.count>=limit)continue
@@ -149,6 +150,7 @@ export class Fleet{
       const slide=v.tumble?.offset||0
       m.setPosition(v.p[0]-origin[0]-v.u[1]*slide,v.y+v.ride+(g.arrival?.id===v.id?arrivalHeight(g.time-g.arrival.time):0),v.p[1]-origin[1]+v.u[0]*slide)
       const a=m.elements
+      shadows.add(a[12],a[13],a[14],v,vehicleFit[v.model||0])
       // Bottom row is reserved by the vertex shader, outside the affine part.
       const detailed=drivable&&d<[15,26,39][q]**2&&this.detail.parts[v.model||0].count<24
       const shape=drivable&&series(v).shape
@@ -191,7 +193,8 @@ export class Fleet{
       }
     }
     this.detail.flush();this.trim.flush()
-    this.touring.sync(g,shadows,shade,origin)
+    this.touring.sync(g,shadows,origin)
+    shadows.finish()
     for(const pair of this.bands)for(const b of pair){
       b.visible=b.count>0
       if(b.glass)b.glass.count=b.count

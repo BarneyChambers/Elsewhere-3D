@@ -114,7 +114,6 @@ test('a moving peer joins the existing vehicle batch without overwriting a local
   const t=flat()
   t.vehicles=[{id:'same',model:0,yaw:0,p:[28,0],y:0}]
   const g=world({mode:'explore'},t),v=view()
-  v.uniforms={tyres:{value:[]}}
   const batch=()=>new InstancedMesh(undefined,new ShaderMaterial(),8)
   const fleet=Object.assign(new Fleet(),{
     m:new Matrix4(),euler:new Euler(),candidates:[],bands:Array.from({length:5},()=>[batch(),batch()]),
@@ -124,9 +123,11 @@ test('a moving peer joins the existing vehicle batch without overwriting a local
   const ride=remote.vehicle({...peer(),p:[28,0],car:{id:'same',model:0}})
   fleet.sync(v,g,ride)
   assert.equal(fleet.bands[4][0].count,1)
+  assert.equal(fleet.shadows.count,1)
   ride.p=[33,0]
   fleet.sync(v,g,ride)
   assert.equal(fleet.bands[4][0].count,2)
+  assert.equal(fleet.shadows.count,2)
   assert.deepEqual(g.vehicles.same.p,[28,0])
   fleet.sync(v,g,null)
   assert.equal(fleet.bands[4][0].count,1)

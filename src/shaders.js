@@ -25,7 +25,7 @@ uniform int loadedSectors;
 uniform float detailFade;
 uniform vec4 pools[6],paintLight[6],lampBounds[6];
 uniform vec4 soles[12];
-uniform vec4 tyres[8],wakes[9];
+uniform vec4 wakes[9];
 uniform vec4 beams,blastLight,rearLamps;
 uniform vec3 beamDirection;
 uniform mat4 lightMatrix;
@@ -840,6 +840,9 @@ uniform sampler2D signs;
 #ifdef TERRAIN
  varying vec2 riverBank;
  uniform sampler2D splat,actorDepth,actorColor;
+ uniform highp sampler2D vehicleGrid;
+ uniform vec3 vehicleOrigin;
+ vec4 vehicleData(int id){return texelFetch(vehicleGrid,ivec2(id&31,id>>5),0);}
  uniform int pavement;
  uniform vec3 reveal;
  uniform float inWater;
@@ -1234,28 +1237,37 @@ void main(){
      reflections=mix(reflections,texture(mirror,clamp(ru,0.,1.)).rgb,inImage*.92);
    }
  }
- if(d<54.){
+ // The grid contains only nearby vehicle footprints. Reject other levels
+ // of stacked roads and fade the patch when a car lifts away from the road.
+ vec2 block=vp.xz-vehicleOrigin.xy;
+ if(vehicleOrigin.z>0.&&d<114.&&max(abs(block.x),abs(block.y))<128.){
+   ivec2 cell=ivec2(floor(block*.125))+16;
+   ivec4 ids=ivec4(texelFetch(vehicleGrid,cell,0));
    float shade=0.;
-   for(int i=0;i<8;i++){
-     vec4 car=tyres[i];
-     float type=dot(car.zw,car.zw);
-     if(type<.5)break;
-     bool caravan=type>2.25;
-     if(caravan)car.zw*=.5;
+   for(int i=0;i<4;i++){
+     int id=ids[i];
+     if(id==0)break;
+     vec4 car=vehicleData(id);
      vec2 delta=vp.xz-car.xy;
      if(dot(delta,delta)>13.)continue;
-     vec2 pos=abs(vec2(dot(delta,car.zw),dot(delta,vec2(-car.w,car.z))));
-     vec2 edge=max(pos-(caravan?vec2(1.245,.623):vec2(1.44,.54)),vec2(0.));
-     vec2 wheel=pos-(caravan?vec2(.0,.929):vec2(1.31,.74));
-     shade=max(shade,.65*exp(-dot(edge,edge)*2.15)+.37*exp(-dot(wheel,wheel)*13.));
+     vec4 plane=vehicleData(id+1);
+     vec2 pos=vec2(dot(delta,car.zw),dot(delta,vec2(-car.w,car.z)));
+     float gap=abs(vp.y-plane.x-dot(pos,vec2(plane.y,-plane.z)));
+     if(gap>.79)continue;
+     vec4 axles=vehicleData(id+2);
+     vec2 edge=max(abs(pos)-axles.zw,vec2(0.));
+     vec2 wheel=vec2(min(abs(pos.x-axles.x),abs(pos.x-axles.y)),abs(pos.y)-plane.w);
+     float local=.685*exp(-dot(edge,edge)*2.15)+.41*exp(-dot(wheel,wheel)*13.);
+     shade=max(shade,local*(1.-smoothstep(.24,.79,gap)));
    }
-   float cover=1.-min(.94,shade)*(1.-smoothstep(34.,54.,d));
+   float cover=1.-min(.94,shade)*(1.-smoothstep(68.,114.,d));
    ao*=cover;
    reflections*=cover;
    spec*=cover;
  }
  for(int i=0;i<12;i++){
    vec4 s=soles[i];
+   if(s.w==0.)continue;
    vec3 dd=vp-s.xyz;
    ao*=1.-s.w*(i<10?.39:.43)*exp(-dot(dd,dd)*(i<10?4.75:63.));
  }

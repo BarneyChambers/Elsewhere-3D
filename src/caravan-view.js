@@ -53,7 +53,7 @@ export class TouringFleet{
     this.pool.push(model)
     return model
   }
-  sync(g,shadows,shade,origin){
+  sync(g,shadows,origin){
     const {view,order,pool}=this,[x,z]=origin
     const limit=[81,128,171][view.quality],fine=[24,42,59][view.quality]
     order.length=0
@@ -66,9 +66,7 @@ export class TouringFleet{
     for(let i=0;i<count;i++){
       const {t,d}=order[i],near=d<fine*fine
       const m=pool[i]||this.create(),color=t.paint,style=color+'/'+(near?'local':'far')
-      if(shade<shadows.length||i===0&&d<20*20){
-        shadows[Math.min(shade++,shadows.length-1)].set(t.p[0]-x,t.p[1]-z,t.u[0]*2,t.u[1]*2)
-      }
+      shadows.add(t.p[0]-x,t.y+(t.ride||0),t.p[1]-z,t)
       if(m.style!==style){
         m.style=style
         m.skin.geometry=this.part(style,()=>shell(color,near))

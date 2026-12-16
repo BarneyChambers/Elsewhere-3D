@@ -351,6 +351,7 @@ export class View {
     this.frame=target(4,4,true)
     this.bodyPass=target(4,4,true)
     this.reflect=target(4,4)
+    this.fleet=new Fleet()
     this.uniforms={
       ...weatherUniforms(),
       book:U(null),poses:U(null),cloud:U(noiseTexture()),flight:U(0),loadedSectors:U(0),time:U(0),dialTime:U(0),day:U(1),rain:U(0),snow:U(0),powder:U(0),screenHeight:U(0),wet:U(.8),fog:U(.008),
@@ -362,7 +363,7 @@ export class View {
       inWater:U(0),actorDepth:U(this.bodyPass.depthTexture),actorColor:U(this.bodyPass.texture),reveal:U(new V3()),
       mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),
       wakes:U(Array.from({length:9},()=>new V4())),
-      tyres:U(Array.from({length:8},()=>new V4())),
+      vehicleGrid:U(this.fleet.shadows.texture),vehicleOrigin:U(this.fleet.shadows.anchor),
       soles:U(Array.from({length:12},()=>new V4(0,0,0,0))),pools:U(Array.from({length:6},()=>new V4(0,0,0,0))),
       lampBounds:U(Array.from({length:6},()=>new V4())),
       paintLight:U(Array.from({length:6},()=>new V4(1.4,.79,.32,0)))
@@ -410,7 +411,6 @@ export class View {
     quad.frustumCulled=false;this.effect.add(quad)
     this.crowd=new Crowd()
     this.wildlife=new WildlifeView()
-    this.fleet=new Fleet()
     this.peerView=new PeerView()
     this.aircraft=new AircraftView()
     this.gear=new Gear()

@@ -375,8 +375,8 @@ Choose tenants and stock. Connect household items, deliveries, shop and yard dis
 
 Assign a vehicle and its appearance. Build bodywork, glass, lights, cabins and dashboard details, then apply wear and surface changes.
 
-- **Tests** [fleet-fit](tests/fleet-fit.test.mjs)
-- **Source** [vehicles](src/vehicles.js) · [car-models](src/car-models.js) · [classics](src/classics.js) · [range](src/range.js) · [fleet-trim](src/fleet-trim.js) · [coachwork](src/coachwork.js) · [vehicle-electrics](src/vehicle-electrics.js) · [vehicle-finish](src/vehicle-finish.js)
+- **Tests** [fleet-fit](tests/fleet-fit.test.mjs) · [vehicle-shadows](tests/vehicle-shadows.test.mjs)
+- **Source** [vehicles](src/vehicles.js) · [vehicle-shadows](src/vehicle-shadows.js) · [car-models](src/car-models.js) · [classics](src/classics.js) · [range](src/range.js) · [fleet-trim](src/fleet-trim.js) · [coachwork](src/coachwork.js) · [vehicle-electrics](src/vehicle-electrics.js) · [vehicle-finish](src/vehicle-finish.js)
 - **Source** [vehicle-style](src/vehicle-style.js) · [vehicle-surface](src/vehicle-surface.js) · [wreck-body](src/wreck-body.js) · [underbody](src/underbody.js) · [cabin](src/cabin.js) · [cockpit](src/cockpit.js) · [instruments](src/instruments.js) · [mirror-charms](src/mirror-charms.js) · [pendant](src/pendant.js)
 - **Source** [paint-range](src/paint-range.js) · [boarding](src/boarding.js) · [body-style](src/body-style.js) · [driver](src/driver.js)
 - **Tests** [classics](tests/classics.test.mjs) · [fleet](tests/fleet.test.mjs) · [range](tests/range.test.mjs) · [cockpit](tests/cockpit.test.mjs)
