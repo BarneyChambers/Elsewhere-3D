@@ -64,6 +64,13 @@ kbd{display:inline-block;border-radius:3px;border:1px solid #bcc2af;border-botto
 .heading{gap:14px;margin:30px 0 23px;padding-top:24px;border-top:2px solid var(--ink)}
 .heading span{white-space:nowrap;color:var(--mid)}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px}
+section[aria-labelledby="canyons"] .pair{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,2vw,28px)}
+section[aria-labelledby="canyons"] p+.pair{margin-top:23px}
+section[aria-labelledby="canyons"] .pair+p{margin-top:38px}
+@media(min-width:721px) and (max-width:960px){
+  section[aria-labelledby="canyons"] h3{font-size:22px}
+  section[aria-labelledby="canyons"] .notes{padding-inline:2px}
+}
 article,.notes,.valley{display:flex;flex-direction:column}
 .notes{flex:1;padding:20px 0 8px}
 .notes .actions{margin-top:auto;padding-top:20px}

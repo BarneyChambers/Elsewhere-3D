@@ -192,6 +192,16 @@ For a matched visit, choose **Places**, **Explore** and **Landforms** on Halcyon
 
 [River profiles](../Elsewhere/app/river.js) · [Ground survey](../Elsewhere/app/survey.js) · [Waterfalls](../Elsewhere/app/waterfall-panel.js) · [3D inspection](../src/inspection.js)
 
+## Slot canyons and grand river gorges
+
+Choose **Postcards → Canyons → Inside the narrows**. Follow the sandy floor through the winding slot. The seasonal wash stays dry. Press **L** to check the bedrock, floor width and depth. Use **M** to see the trail and the rims.
+
+Start **Above the Banyu Raya** for a view of the whole gorge. **The middle terrace** and **At the waterline** start lower down, on separate levels. The river is swimmable. There is no marked route down the cliffs.
+
+Open **N → Places → Landforms** on Halcyon. Select the gorge and move the A–B slider to read the heights on both sides. Follow the river to switch from a cross-section of the valley to its downstream profile.
+
+[Atlas sections](../Elsewhere/app/canyon-panel.js) · [Shared geometry](../Elsewhere/src/canyons.js) · [3D walls](../src/canyons.js) · [Walking and swimming tests](../tests/canyon-ground.test.mjs)
+
 ## Atlas saves and exports
 
 Press **E** and look under **World saves**. Choose **Save portable HTML** before upgrading if you want to keep this generator, seed, camera and layers together. Open the resulting file offline to return to that build.

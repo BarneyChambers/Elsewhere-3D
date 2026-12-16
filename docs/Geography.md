@@ -86,6 +86,12 @@ The [shuttle](../src/monorail.js) accelerates, cruises at up to 54 km/h and brak
 
 At the same XY position, the underground floor, street, upper lane or platform can each be valid. Use `space.ground(p, currentHeight)` for walking and `space.height(p, vehicleHeight)` for tyre contact. Unqualified surface queries remain at street level under a deck. The [interchange tests](../tests/interchange.test.mjs) exercise the platform and arcade paths, saves, both travel directions and a car crossing sector seams.
 
+## Slots and gorges
+
+Open **Postcards → Canyons**. In Halcyon, Niederstadt Narrows has a winding dry stream bed, a hiking path and 63 metres of sandstone above the central floor. At Banyu Raya Gorge, the high rim stands 291 metres above a 53-metre-wide river. Use the three starts at each site to compare the floor, shelf and rim.
+
+The [atlas](../Elsewhere/src/canyons.js) supplies the cross-section, the course of each wash and the original river levels. The [walking grid](../src/relief.js) keeps the trail open where steep rock shares a triangle with the sand. The [walls](../src/canyons.js) follow the same world coordinates across tile edges. Check the [dry route and water levels](../tests/canyon-ground.test.mjs) and [wall geometry](../tests/canyons.test.mjs) after changing either surface.
+
 ## Limestone karst
 
 Open **N → Places → Landforms** on `Halcyon`. Select **Brookfield Pinnacle** for the river section, or **Swallow hole** to see Brookfield Beck enter the limestone. **Travel here** takes you to the selected spot. The mouths are in the water. Select a bank to approach on foot.

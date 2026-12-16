@@ -180,6 +180,32 @@ test('all six waterfall starts have dry footing, face their own stream and open 
   }
 })
 
+test('the three slot and three gorge starts retain their surveys, map points and dry footing',()=>{
+  const w=new World('Halcyon'),land=new Land(w),rows=w.canyonDestinations()
+  const stops=postcards.filter(c=>c.shelf===8)
+  assert.equal(stops.length,6)
+  const positions=['Dry wash','Dry wash','Rim','Rim','Middle terrace','Bank']
+  for(const [i,{id}] of stops.entries()){
+    const s=tripState(files,id,false,40),g=new Game(s,{mode:s.mode,nonce:s.nonce,saved:s})
+    const row=rows[i],c=row.feature.canyon
+    assert.equal(s.seed,w.seed)
+    assert.deepEqual(s.p,row.p)
+    const tileData=land.generate(...s.p.map(tile),0)
+    const sheet=FieldMap.prototype.layers.call({},tileData.features)
+    assert.ok(sheet.canyons.some(f=>f.id===row.feature.id))
+    g.integrate(tileData)
+    g.readyAtSpawn(true)
+    assert.deepEqual(g.p,s.p,id)
+    assert.equal(g.space.water(g.p,g.y),false,id)
+    assert.deepEqual(g.space.safeSpot(g.p,.4,true,2),g.p,id)
+    const survey=inspect(w,g.p).canyon
+    assert.equal(survey.id,c.id)
+    assert.equal(survey.place,positions[i])
+    if(i!==0)assert.equal(Math.round(survey.depth),c.depth)
+    assert.ok(Math.abs(g.y-survey.level-survey.rise)<.15)
+  }
+})
+
 test('Briar Pass still rolls on its actual guardrail, then saves in the new slot',async()=>{
   const state=tripState(files,'pass',true,57)
   const w=new World(state.seed),land=new Land(w),[x,y]=state.p

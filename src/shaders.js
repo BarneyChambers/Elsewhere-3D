@@ -1,4 +1,5 @@
 import {deformFace,facialDetail,jacketMask} from './expression.js'
+import {canyonStone} from './mesh.js'
 import {signWidth} from './label-atlas.js'
 import {signalGlass} from './signals.js'
 import {grimeFinish} from './road-dirt.js'
@@ -83,6 +84,35 @@ vec3 escarpment(vec3 p,vec3 n){
  stone*=.774+.215*noise2(wall*vec2(.053,.998))+.21*noise2(p.yz*.246);
  return stone*(.73+.31*abs(n.y)+.15*rocks);
 }
+// Coordinates repeat over the renderer's 1024 m origin shift. The same
+// bedding crosses detailed walls, the underlying grid and the horizon.
+vec3 strata(vec3 p,vec3 n,vec3 rock,float gorge,float range){
+ vec2 phase=p.xz*.00613592315;
+ float warp=.7*sin(dot(phase,vec2(7.,-3.)))+.12*sin(dot(phase,vec2(26.,17.)));
+ float h=(p.y+warp)/mix(1.,4.,gorge);
+ float bed=h*.2+.04*sin(h*1.61);
+ float cap=smoothstep(.57,.81,noise2(vec2(bed*1.71,7.)));
+ float clay=smoothstep(.42,.76,noise2(vec2(bed*1.18,22.)));
+ float course=fract(.7142857*h+.03*sin(bed*8.1));
+ float seam=1.-smoothstep(.015,.084,abs(course-.18));
+ float fade=1.-smoothstep(112.,640.,range/mix(1.,4.,gorge));
+ vec3 c=mix(rock,rock*vec3(.81,.69,.61),clay*.85);
+ c=mix(c,vec3(.86,.736,.561),cap*.63);
+ c*=.87+.26*noise2(vec2(bed*3.,89.))+fade*(.12*course-.21*seam);
+ if(range<660.){
+   // Mineral seepage darkens vertical joints. Project the grain across
+   // each face, including the very steep reaches of a slot canyon.
+   vec2 wall=vec2(p.x*.5+p.z*.25,p.y);
+   float wetSeam=noise2(wall*vec2(2.,.061));
+   float grain=texture(book,vec3(p.zy*vec2(.25,.47),2.)).g;
+   float grit=texture(book,vec3(p.xy*vec2(.25,.47),2.)).g;
+   float detail=mix(grain,grit,abs(n.z));
+   float ribs=noise2(vec2(wall.x,h*6.31+detail));
+   float varnish=smoothstep(.58,.85,wetSeam)*(.35+.65*noise2(wall*vec2(.5,.17)));
+   c*=1.+(1.-smoothstep(48.,650.,range))*(.29*(ribs-.5)+.62*(detail-.34)-.37*varnish);
+ }
+ return c;
+}
 `
 export const horizonVertex=`
 attribute vec4 tone;
@@ -99,7 +129,11 @@ void main(){
   coverage=vec2(k==1.?1.:0.,max(0.,k-1.));
   chartUV=position.xz/sheetSpan+.5;
   treeUV=vec4(0.);
-  if(k>=8.){
+  if(k>=254.){
+    coverage=vec2(0.);
+    treeUV.z=k-253.;
+    k=0.;
+  }else if(k>=8.){
     int kind=int(k)-8,corner=kind&3;
     float height=round(tone.r*255.)*.125;
     int rgb=int(round(tone.g*255.))*256+int(round(tone.b*255.));
@@ -229,7 +263,11 @@ void main(){
    }
    base*=.664+field*.691;
    float cliff=smoothstep(.094,.411,1.-abs(n.y))*(1.-water);
-   if(cliff>.01)base=mix(base,escarpment(vec3(p.x,worldPos.y,p.y),n),cliff);
+   if(treeUV.z>.01){
+     float gorge=smoothstep(1.,2.,treeUV.z);
+     vec3 stone=strata(vec3(p.x,worldPos.y,p.y),n,groundColor,gorge,d);
+     base=mix(base,stone,sat(treeUV.z)*(.74+.26*cliff));
+   }else if(cliff>.01)base=mix(base,escarpment(vec3(p.x,worldPos.y,p.y),n),cliff);
    if(water>.0)base=mix(base,vec3(.105,.268,.294)*(.82+.28*field),water);
  }
  float sunlit=brightness*cloudShadow(worldPos)*directSun;
@@ -736,7 +774,8 @@ void main(){
  vec3 mask=texture(splat,st).rgb;
  ivec2 size=textureSize(splat,0);
  ivec2 cell=clamp(ivec2(st*vec2(size)),ivec2(0),size-1);
- int m=int(floor(texelFetch(splat,cell,0).r*255./8.));
+ vec3 inkCell=texelFetch(splat,cell,0).rgb;
+ int m=int(floor(inkCell.r*255./8.));
  vec2 uv=worldXZ;
  float occl=clamp(mask.g*1.31,.12,1.28);
  float broad=noise2(uv*.086)*.3+noise2(uv*.39)*.16;
@@ -892,12 +931,23 @@ void main(){
    if(m==10)albedo*=.97+.21*sin(uv.x*${furrowFrequency});
    if(m==9)albedo*=.79;
  }
- if(m==0||m==1||m==2||m==6||m==7||m==10||m==18||m==19){
+ bool canyon=(m==6||m==7)&&inkCell.b>.63;
+ if(canyon&&m==6){
+   const vec3 stone[5]=vec3[5](${Object.values(canyonStone).map(c=>'vec3('+(c>>16)+'.,'+((c>>8)&255)+'.,'+(c&255)+'.)/255.').join(',')});
+   int rock=clamp(int(floor((inkCell.b*255.-162.)/8.)),0,9);
+   vec3 pigment=stone[rock%5];
+   vec3 wall=strata(vec3(worldXZ.x,vp.y,worldXZ.y),n,pigment,step(5.,float(rock)),d);
+   vec3 dust=mix(pigment,vec3(.83,.69,.506),.31)*(.66+.87*tex(4,uv*.5).r);
+   albedo=mix(wall,dust,smoothstep(.56,.96,abs(n.y)));
+ }else if(canyon){
+   vec3 dust=inkCell.b>.81?vec3(.823,.664,.478):vec3(.582,.436,.308);
+   albedo=dust*(.56+.68*tex(4,uv*.5).r+.44*noise2(uv*2.));
+ }else if(m==0||m==1||m==2||m==6||m==7||m==10||m==18||m==19){
    float cliff=smoothstep(.094,.411,1.-abs(n.y));
    if(cliff>.01)albedo=mix(albedo,escarpment(vec3(uv.x,vp.y,uv.y),n),cliff);
  }
  float marking=(mask.b-128./255.)*2.;
- if(m!=3&&abs(marking)>.012){
+ if(!canyon&&m!=3&&abs(marking)>.012){
    float chip=noise2(uv*7.8)*.673+noise2(uv*32.)*.327;
    float paint=abs(marking)*(.267+.733*smoothstep(.234,.5,chip));
    vec3 ink=marking>0.?vec3(1.,.694,.193):vec3(.934,.904,.762);
@@ -1432,6 +1482,11 @@ void main(){
  ${signalGlass}
  if(m==30)emissive=.4+.96*smoothstep(.23,.5,sin(time*3.6));
  if(m==31){shine=.45;spec=.38;}
+ if(m==107||m==108){
+   albedo=strata(vec3(worldXZ.x,vp.y,worldXZ.y),n,vc,m==108?1.:0.,d);
+   ao*=.64+.36*smoothstep(0.,.19,st.y);
+   spec=.032+wet*.21;
+ }
  if(m==105){shine=.38;spec=.57;}
  if(m==103){
    // UVs run across the crest in metres and downhill in travel time.

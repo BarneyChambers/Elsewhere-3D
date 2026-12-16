@@ -1,6 +1,7 @@
 import {planting,leaves,regionalTree} from './planting.js'
 import {plantCover} from './ground-cover.js'
 import {depositAt} from '../Elsewhere/src/sediment.js'
+import {canyonSample} from '../Elsewhere/src/canyons.js'
 import {rock} from './talus.js'
 import {roadSpace} from './roadside.js'
 import { T,plus,norm,cross3,minus } from './mesh.js'
@@ -23,9 +24,20 @@ function leafFan(mesh,a,b,w,c,twist=0,tex=T.leaf) {
   const u=plus(h.map(x=>x*Math.cos(twist)*w*.5),e,Math.sin(twist)*w*.5)
   mesh.quad(plus(a,u,-1),plus(a,u),plus(b,u),plus(b,u,-1),c,tex,1,1,[0,.94,.35])
 }
+// Canyon vegetation follows the actual ledges. Random trees, boulders
+// and aerial crowns would otherwise float on the walls or block the wash.
+function canyonPlanting(tile,p){
+  if(tile.canyons?.length)for(const site of tile.canyons){
+    const s=canyonSample(site,...p)
+    if(s&&s.weight>.02&&Math.abs(s.lateral)<s.wall+3)return true
+  }
+  return false
+}
+
 // Check mapped trees, orchard rows and decorative plantings against the
 // same full-width roads before emitting geometry, collisions, loot or shade.
 export function plantingSpace(tile,p,height=6){
+  if(canyonPlanting(tile,p))return false
   const roots=clamp(height*.026,.079,.46)*2.96
   const margin=Math.max(.56,roots-.1)
   if(!roadSpace(tile)(p,margin))return false
@@ -243,7 +255,7 @@ export function vegetation(tile,treesOnly=null){
       const v=treesOnly?roll(h,3):undefined
       if(treesOnly&&v>=maxDensity)continue
       const p=[x+r(.22,3.78),z+r(.22,3.78)]
-      if(!freeSite(tile,p,obstacles,roads))continue
+      if(!freeSite(tile,p,obstacles,roads)||canyonPlanting(tile,p))continue
       if(mouths.length&&mouths.some(f=>dist2(f.p[0],p)<(f.karst.stream?12:3.2)**2))continue
       if(tidal){
         const deposit=depositAt(tile.world,...p)

@@ -2,6 +2,7 @@ import {add,clamp,dist2,hash,inShape,nearest,random,SIZE,tile,tileKey} from './g
 import {paneKey} from './windows.js'
 import {homeStory,placeKind} from './places.js'
 import {distant} from './audio-space.js'
+import {dryWash} from './shore.js'
 
 // The worker already clips feature records to their 128 m sectors. Cache
 // only references to acoustically relevant features, freed with each tile.
@@ -15,7 +16,7 @@ function sites(sector){
   const list=[]
   for(const feature of sector.features||[]){
     const t=feature.tags
-    if(!t||!feature.p||t.tunnel||t.covered)continue
+    if(!t||!feature.p||t.tunnel||t.covered||dryWash(feature))continue
     let kind
     if(canopy.has(t.natural)||canopy.has(t.landuse)||canopy.has(t.leisure))kind='trees'
     else if(industry.has(t.building)||industry.has(t.man_made)||industry.has(t.landuse)||

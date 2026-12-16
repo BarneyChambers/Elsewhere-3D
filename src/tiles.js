@@ -2,6 +2,8 @@ import {buildAbbey} from './abbey.js'
 import {buildGhostTown} from './ghost.js'
 import {buildLowlands} from './lowlands.js'
 import {buildHydro} from './hydropower.js'
+import {canyonIn} from '../Elsewhere/src/canyons.js'
+import {buildCanyons} from './canyons.js'
 import {karstMouth} from './karst.js'
 import {plungePool} from './falls.js'
 import {LabelAtlas,signWidth,signHeight} from './label-atlas.js'
@@ -38,6 +40,7 @@ import {SIZE,HALF,GRID,dist,dist2,at,add,rect,normal,dir,width,tileKey,tileAt,ti
 
 function representation(f) {
   const t=f.tags
+  if(f.canyon)return 'landscape'
   if(t.building)return 'structure'
   if(t.place||t.boundary)return 'geography'
   if(t.aeroway)return 'airfield'
@@ -72,12 +75,14 @@ function crop(points,box){
   }
   return points
 }
-export function mapRecords(fs,box){
+export function mapRecords(fs,box,canyons=[]){
   const items=[]
+  const gorge=canyons.find(site=>site.kind==='gorge')
   for(const f of fs){
     // A shoulder or bank may cross a sector seam before its centreline.
+    const surveyed=f.widths&&(f.cataract||gorge&&f.id===gorge.channel)
     const clip=f.kind==='line'&&f.tags.highway?pad(box,width(f.tags)/2+2.1):
-      f.cataract?pad(box,Math.max(width(f.tags),...f.cataract.steps.map(s=>s[2]))/2):
+      surveyed?pad(box,Math.max(...f.widths)/2):
       f.karst?.kind==='stream'||f.delta?.kind==='branch'||f.polder&&f.tags.waterway?pad(box,width(f.tags)/2):box
     if(f.localDrive||!hits(clip,f.box))continue
     const t=f.tags
@@ -85,6 +90,12 @@ export function mapRecords(fs,box){
     if(f.roadSurface)entry.roadSurface=f.roadSurface
     if(f.structure&&!f.karst)entry.structure=f.structure
     if(f.karst)entry.karst=f.karst
+    if(f.canyon){
+      // Workers send the clipped local line. Keep the full section and
+      // station array in the atlas instead of duplicating them per tile.
+      const {id,kind,part,side,name,rock,depth,width,channel}=f.canyon
+      entry.canyon={id,kind,part,side,name,rock,depth,width,channel}
+    }
     if(f.fall)entry.fall=f.fall
     if(f.cataract)entry.cataract=f.cataract
     if(t.water==='plunge_pool')entry.level=f.level
@@ -129,7 +140,7 @@ export function mapRecords(fs,box){
         const c=add(a,u,s),d=add(a,u,e)
         if(prev&&dist2(prev.p.at(-1),c)<.00001)prev.p.push(d)
         else {prev={...entry,p:[c,d]};items.push(prev)}
-        if(f.cataract){
+        if(surveyed){
           const w=f.widths[i-1],slope=(f.widths[i]-w)/len
           prev.widths??=[w+s*slope]
           prev.widths.push(w+e*slope)
@@ -155,6 +166,7 @@ class Sector {
     this.relief=relief
     this.base=new Batch(this.origin);this.near=new Batch(this.origin);this.glass=new Batch(this.origin)
     const sample=pad(this.box,48)
+    this.canyons=canyonIn(w,sample)
     this.vertical=fs.filter(f=>f.transit&&hits(f.box,pad(this.box,64)))
     this.fs=fs.filter(f=>!f.transit&&hits(f.box,f.delta?.kind==='branch'?pad(this.box,72):sample))
     this.quays=quaySurfaces(this.fs)
@@ -228,12 +240,14 @@ class Sector {
     buildPort(this,crop)
     buildUniversity(this)
     buildHydro(this)
+    buildCanyons(this)
     buildLowlands(this)
     buildAbbey(this)
     buildGhostTown(this)
     airfield(this)
     const box=pad(this.box,35)
     for(const f of this.fs){
+      if(f.canyon)continue
       if(f.ghost&&f.ghost.condition!=='roofed')continue
       if(f.delta||(f.port||f.hydro||f.abbey||f.polder&&f.polder.kind!=='tree')&&!f.tags.building||!hits(box,f.box))continue
       if(f.karst){
@@ -263,7 +277,7 @@ class Sector {
     vegetation(this)
     streetPopulation(this)
     const mask=paint(this,detail)
-    const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box)}
+    const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box,this.canyons)}
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     if(this.planes)out.planes=this.planes
     if(this.cover)out.cover=this.cover

@@ -4,15 +4,15 @@ import {fieldTrip,fieldGuide,mapLink} from '../tools/field-guide.mjs'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {postcards} from '../src/postcards.js'
 
-test('the offline guide connects all twenty-four starts and every S1 and W1 stop to the atlas',()=>{
+test('the offline guide connects all thirty starts and every S1 and W1 stop to the atlas',()=>{
   const trip=fieldTrip(),html=fieldGuide(trip)
   const links=Array.from(html.matchAll(/href="([^"]+)"/g),m=>m[1].replaceAll('&amp;','&'))
   assert(html.includes(GENERATOR_ID.slice(0,12)))
   const text=html.split('<body>')[1].split('<!--')[0].replace(/<[^>]+>/g,' ')
   assert.doesNotMatch(text,/\b(?:undefined|NaN)\b/)
-  assert.equal(html.match(/src="data:image\/webp;base64,/g).length,32)
-  assert.equal(links.filter(href=>href.includes('?postcard=')).length,24)
-  assert.equal(new Set(links.filter(href=>href.includes('?postcard='))).size,24)
+  assert.equal(html.match(/src="data:image\/webp;base64,/g).length,38)
+  assert.equal(links.filter(href=>href.includes('?postcard=')).length,30)
+  assert.equal(new Set(links.filter(href=>href.includes('?postcard='))).size,30)
   for(const href of links){
     if(href.startsWith('#'))assert(html.includes('id="'+href.slice(1)+'"'))
     else assert.match(href,/^Elsewhere(%203D)?\.html([?#]|$)/)
@@ -38,6 +38,10 @@ test('the offline guide connects all twenty-four starts and every S1 and W1 stop
     assert.equal(trip.cards[id].site.feature.fall.type,id)
   }
   assert.equal(trip.cards.waterbus.site.feature.id,trip.landings[0].feature.id)
+  for(const {id} of postcards.filter(c=>c.shelf===8)){
+    assert.equal(trip.cards[id].site.tour,'landforms')
+    assert.ok(trip.cards[id].site.feature.canyon)
+  }
   for(const k of ['arcade','delta','lagoon','conduit','tower','spring','harbour','university',
     'pool','catwalk','hall','pump','fields','drain','quarter','circuit','beacon','church','cell','lookout','store','loading','pit'])
     assert(links.includes(mapLink(trip.sites[k])),k)

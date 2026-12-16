@@ -2,6 +2,8 @@ import {planting,leaves} from './planting.js'
 import {streetDistrict} from './regions.js'
 import {vegetation,plantingSpace} from './flora.js'
 import {paintAirfield} from './airfield-paint.js'
+import {canyonIn} from '../Elsewhere/src/canyons.js'
+import {dryWash} from './shore.js'
 import {groundCover,softGround} from './ground-cover.js'
 import {groundType,layer,mats,path,brookPath,roadInk} from './ground.js'
 import {SIZE,HALF,tile,tileKey,centerBox,pad,hits,inside,hash,gridHash,scale,dist2,width,lane,linedRoute} from './geo.js'
@@ -69,6 +71,11 @@ export function survey(land,fs,o,res,trees,airports){
       }
     }else{
       if(t.aeroway)continue
+      if(f.canyon){
+        if(dryWash(f))stroke(path(f,o),width(t),'#c8a77a')
+        else if(f.canyon.part==='trail')stroke(path(f,o),1.6,'#e0c296')
+        continue
+      }
       const col=lineColour(t,f.roadSurface)
       if(!col)continue
       if(f.cataract){
@@ -125,7 +132,7 @@ export function canopy(land,fs,origin,radius=704){
         const env=w.terrainAt(...center),city=streetDistrict(w,sector,center)
         const stations=sector.filter(f=>f.kind==='point'&&(f.tags.railway||f.tags.amenity==='ferry_terminal'))
         trees=[]
-        const tileData={fs:sector,origin:center,env,stations,seed:w.s,box,world:w}
+        const tileData={fs:sector,origin:center,env,stations,seed:w.s,box,world:w,canyons:canyonIn(w,halo)}
         tileData.cover=groundCover(tileData)
         const emit=(p,h,style,id)=>{
           if(!plantingSpace(tileData,p,h))return

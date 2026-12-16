@@ -99,7 +99,7 @@ function journal(app,g){
 }
 function survey(a){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
-  const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro,polder,abbey,ghost,waterfall}=a
+  const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro,polder,abbey,ghost,waterfall,canyon}=a
   const coastal={delta:'River mouth',branch:'Tidal distributary',lagoon:'Lagoon',marsh:'Salt marsh',
     levee:'Natural levee',dune:'Dune ridge',barrier:'Barrier island'}
   const fact=(k,v)=>v==null||v===''?'':row(k,'<b>'+esc(v)+'</b>')
@@ -110,6 +110,14 @@ function survey(a){
   return '<div class="survey"><div><h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Surface elevation',Number(t.elevation.toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    (canyon?hr+'<h3><bdi>'+esc(canyon.name)+'</bdi></h3>'+
+      fact('Landform',canyon.kind==='slot'?'Slot canyon':'River gorge')+
+      fact('Position',canyon.place)+fact('Bedrock',canyon.rock)+
+      fact('Channel',canyon.channel?canyon.riverName||'River':'Seasonal stream · dry')+
+      fact(canyon.channel?'River width':'Floor width',canyon.width.toFixed(1)+' m')+
+      fact(canyon.channel?'River level':'Bed elevation',canyon.level.toFixed(1)+' m')+
+      fact(canyon.channel?'Above water':'Above the bed',canyon.rise.toFixed(1)+' m')+
+      fact('Depth to high rim',Math.round(canyon.depth)+' m'):'')+
     (waterfall?hr+'<h3><bdi>'+esc(waterfall.name)+'</bdi> · Waterfall</h3>'+
       fact('Form',waterfall.form)+fact('Bedrock',waterfall.rock)+
       fact('Drop',Math.round(waterfall.head-waterfall.tail)+' m')+
