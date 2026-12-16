@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {readWorldSave,saveWorld} from '../Elsewhere/src/saves.js'
 import {advance,aimAt,flat,world} from './fixture.mjs'
-import {SIZE,add,tile} from '../src/geo.js'
+import {SIZE,add,tile,facing,heading,sub} from '../src/geo.js'
 import {appraise,priceContext} from '../src/appraisal.js'
 import {takeNearby} from '../src/vicinity.js'
 import {relayNote,remoteSignal,retune} from '../src/relay.js'
@@ -242,4 +242,30 @@ test('a sealed cabinet is skipped and only the mast itself is ignored when check
   assert.notEqual(g.prompt?.action,'relay')
   assert.equal(g.mission.phase,0)
   assert(!g.mission.spares)
+})
+
+test('the reward stays within reach and outside the mast on every side of the relay',()=>{
+  let answered=0
+  for(const radius of [1.31,1.53,1.9,1.99,2.06,2.7,3.29])for(let i=0;i<16;i++){
+    const g=world({testKit:false})
+    g.readyAtSpawn()
+    const m=g.mission
+    m.phase=3
+    g.p=add(m.tower,facing(i*Math.PI/8),radius)
+    g.y=g.space.ground(g.p)
+    if(g.space.solid(g.p,g.y,.33))continue
+    g.yaw=heading(sub(m.tower,g.p))
+    aimAt(g,m.tower,m.y+1)
+    assert.equal(g.prompt?.action,'relay')
+    g.interact()
+    assert.equal(m.phase,4)
+    const reward=g.drops.at(-1)
+    assert(!g.space.solid(reward.p,reward.y,.17),'inside the mast at '+radius+' m, approach '+i)
+    assert.equal(takeNearby(g,reward.id,'kit'),1)
+    const count=g.drops.length
+    g.activateRelay()
+    assert.equal(g.drops.length,count)
+    answered++
+  }
+  assert(answered>=90)
 })

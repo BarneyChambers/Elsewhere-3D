@@ -1,0 +1,194 @@
+{
+  "format": "elsewhere3d/2",
+  "open": [],
+  "enemies": [],
+  "outfit": "hiker",
+  "seed": "Survey-76b9edeb",
+  "nonce": 128,
+  "mode": "explore",
+  "testKit": false,
+  "town": "Carretera de Puebla de los Olivos",
+  "centre": [
+    -499126.9347313309,
+    198645.2238252242
+  ],
+  "street": "N-297",
+  "p": [
+    -499126.9347313309,
+    198645.2238252242
+  ],
+  "yaw": 1.4124096254816951,
+  "camYaw": 1.4124096254816951,
+  "pitch": 0.075,
+  "skyYaw": 1.022409625481695,
+  "weatherFlow": [
+    75.33476257324219,
+    2734.30206489563
+  ],
+  "shoulder": 1,
+  "crouch": false,
+  "clock": 847,
+  "time": 0,
+  "health": 100,
+  "stamina": 100,
+  "food": 83,
+  "water": 81,
+  "energy": 90,
+  "warmth": 87,
+  "mood": 78,
+  "bleed": 0,
+  "pain": 0,
+  "infection": 0,
+  "illness": 0,
+  "charge": 86,
+  "torch": false,
+  "wet": 0.34,
+  "rain": 0,
+  "snow": 0,
+  "packSnow": 0,
+  "equip": {
+    "feet": "boots"
+  },
+  "skills": {},
+  "wellbeing": {
+    "background": "",
+    "trait": "",
+    "focus": "",
+    "until": 0,
+    "stress": 0,
+    "strain": 0,
+    "hands": 0,
+    "legs": 0,
+    "chest": 0,
+    "protein": 0,
+    "produce": 0,
+    "starch": 0
+  },
+  "garments": {},
+  "finishedShelves": {},
+  "finds": [],
+  "prints": [],
+  "sightings": {},
+  "livestock": {
+    "day": 1,
+    "ids": {},
+    "hurt": {},
+    "pastures": {},
+    "families": []
+  },
+  "harvest": {
+    "regrowth": {},
+    "shoals": {}
+  },
+  "shopVisits": {},
+  "trades": {},
+  "alarm": -1,
+  "deck": {
+    "id": null,
+    "playing": false,
+    "at": 0,
+    "repeat": "off",
+    "found": 0,
+    "volume": 0.74
+  },
+  "perishable": {},
+  "storedExpiry": {},
+  "fridges": {},
+  "taps": {},
+  "order": [],
+  "bag": {
+    "camera": 1,
+    "binoculars": 1,
+    "water": 3,
+    "beans": 2,
+    "bandage": 2,
+    "boots": 1,
+    "coins": 16
+  },
+  "stats": {
+    "kills": 0,
+    "distance": 0,
+    "searched": 0,
+    "crafted": 0,
+    "built": 0,
+    "driven": 0
+  },
+  "records": [],
+  "notes": 0,
+  "cache": {},
+  "killed": {},
+  "structures": [],
+  "drops": [],
+  "serial": 0,
+  "crashed": {},
+  "wave": 0,
+  "marker": null,
+  "vehicles": {
+    "postcard/n-297": {
+      "id": "postcard/n-297",
+      "model": 9,
+      "variant": 69,
+      "scheme": 16,
+      "paint": 4420440,
+      "p": [
+        -499126.9347313309,
+        198645.2238252242
+      ],
+      "y": 1326.5228236229755,
+      "yaw": 1.4124096254816951,
+      "u": [
+        0.9874830263735805,
+        -0.15772530749399213
+      ],
+      "v": 0,
+      "lateral": 0,
+      "hp": 100,
+      "fuel": 82,
+      "modified": true,
+      "type": "car",
+      "parked": false
+    }
+  },
+  "caravans": {},
+  "wreckage": {},
+  "garages": {},
+  "driving": "postcard/n-297",
+  "doorDamage": {},
+  "round": {
+    "size": 0,
+    "cleared": false,
+    "start": 0,
+    "number": 1
+  },
+  "loaded": {
+    "courier": 0,
+    "warden": 0,
+    "grouse": 0,
+    "burst": 0,
+    "falcon": 0,
+    "comet": 0
+  },
+  "actionBar": [
+    "water",
+    "beans",
+    "bandage",
+    "lure",
+    "torch",
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "climateControl": {
+    "sky": "Clear",
+    "rate": 1
+  },
+  "floor": {
+    "id": "p0/-8/3~p1/-32/13:501/grade/2",
+    "y": 1326.5228236229755
+  }
+}

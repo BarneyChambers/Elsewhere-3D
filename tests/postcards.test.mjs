@@ -20,7 +20,7 @@ const files=Object.fromEntries(postcards.map(({id})=>[id,{start:JSON.parse(read(
 test('postcards have a matching photograph, caption and independent starting equipment',()=>{
   assert.equal(Object.keys(files).length,postcards.length)
   assert.deepEqual(collections.map((_,i)=>postcards.filter(t=>t.shelf===i).length),
-    [7,6,6,6,6,6,6,6,6,5,5,4,4,5,4,4,6,5,5,4,4,6,6,6,3,6])
+    [8,8,6,6,6,6,6,6,6,5,5,4,4,5,4,4,6,5,5,4,4,6,6,6,3,6])
   for(const {id,title,shelf} of postcards){
     const a=tripState(files,id,false,19),b=tripState(files,id,false,20),c=tripState(files,id,true,19)
     const html=galleryHTML({card:id,survival:false},files)
@@ -260,3 +260,52 @@ test('Briar Pass still rolls on its actual guardrail, then saves in the new slot
   assert.equal(progress.vehicles[progress.driving].tumble.rest,true)
 })
 
+
+test('First broadcast repeats the Survival world with ordinary supplies and an independent slot',()=>{
+  const a=tripState(files,'broadcast',true,211)
+  const b=tripState(files,'broadcast',true,212)
+  assert.equal(a.nonce,47)
+  assert.equal(a.nonce,b.nonce)
+  assert.notEqual(runId(a),runId(b))
+  const fresh=new Game({...a,seed:a.seed},{mode:'survival',nonce:a.nonce,testKit:false})
+  assert.equal(a.testKit,false)
+  assert.deepEqual(a.rules,fresh.rules)
+  assert.deepEqual(a.bag,fresh.bag)
+  assert.equal(a.clock,fresh.clock)
+  assert(!a.mission&&!a.partner)
+  assert.equal(tripState(files,'broadcast',false,96).nonce,96)
+})
+
+function visitStreet(id){
+  const saved=tripState(files,id,false,47)
+  const g=new Game(saved,{mode:saved.mode,nonce:saved.nonce,saved})
+  const land=new Land(new World(g.seed)),[i,j]=g.p.map(tile)
+  for(let x=i-1;x<=i+1;x++)for(let z=j-1;z<=j+1;z++)g.integrate(land.generate(x,z,0,'explore'))
+  g.readyAtSpawn(true)
+  return g
+}
+
+test('Morning rush starts on dry pavement with moving cars and pedestrians',()=>{
+  const g=visitStreet('rushhour')
+  assert.equal(g.clock,480)
+  assert(!g.space.water(g.p)&&!g.space.solid(g.p,g.y,.32))
+  const street=g.traffic
+  assert(street.cars.size>3&&street.people.size>1)
+  const before=new Map([...street.cars,...street.people].map(([id,v])=>[id,v.p.slice()]))
+  advance(g,1)
+  for(const group of [street.cars,street.people])
+    assert([...group.values()].some(v=>before.has(v.id)&&dist(before.get(v.id),v.p)>.5))
+})
+
+test('Through the pass drives onto the actual N-297 tunnel floor from the viaduct',()=>{
+  const g=visitStreet('viaduct'),car=g.vehicles[g.driving]
+  assert.equal(g.space.publicFloor(g.p,g.y)?.kind,'viaduct')
+  const start=car.p.slice()
+  for(let i=0;i<300&&g.space.publicFloor(g.p,g.y)?.kind!=='tunnel';i++)advance(g,1/30,{w:true},30)
+  assert(dist(car.p,start)>50)
+  assert.equal(g.space.publicFloor(g.p,g.y)?.kind,'tunnel')
+  assert.equal(car.hp,100)
+  assert(!car.airborne)
+  assert.equal(car.surface,'asphalt')
+  assert.equal(g.snapshot().floor.id,g.space.publicFloor(g.p,g.y).id)
+})

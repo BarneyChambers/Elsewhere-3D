@@ -1,7 +1,7 @@
 import {structureAt} from '../Elsewhere/src/grade.js'
 import {springDrop,tread} from './tyre-condition.js'
-import {roadSurface} from './road-profile.js'
-import {add,clamp,mix,normal,width,segDist2,inShape,vergeWalk,surface as coverAt} from './geo.js'
+import {portalLength,roadSurface} from './road-profile.js'
+import {add,clamp,dot,mix,normal,sub,unit,width,segDist2,inShape,vergeWalk,surface as coverAt} from './geo.js'
 
 // The road paint is generated in a worker, never read back from the GPU.
 // Cache a few metres of the underlying mapped ways at a time instead. A car
@@ -15,8 +15,14 @@ function patch(d,p){
     const half=width(t)*.5,verge=vergeWalk(t)?2.05:.0
     const material=t.highway?materials[f.roadSurface||roadSurface(t)]||tarmac:tarmac
     for(let i=1;i<f.p.length;i++){
-      const a=f.p[i-1],b=f.p[i]
-      if(segDist2(p,a,b)<(r+half+verge)**2)roads.push({a,b,half,verge,material,level:(f.isle||f.pass)&&f.structure})
+      let a=f.p[i-1],b=f.p[i]
+      const covered=t.tunnel&&f.structure
+      const first=covered&&i===1&&f.pass?.entrance,last=covered&&i===f.p.length-1&&f.pass?.exit
+      const u=(first||last)&&unit(sub(b,a))
+      if(first)a=add(a,u,-portalLength)
+      if(last)b=add(b,u,portalLength)
+      if(segDist2(p,a,b)<(r+half+verge)**2)roads.push({a,b,half,verge,material,level:(f.isle||f.pass)&&f.structure,
+        covered:!!covered,entrance:first&&u,exit:last&&u})
     }
   }
   for(const f of d.features){
@@ -67,7 +73,8 @@ function verge(to){
   })
 }
 const dryVerge=verge(grass),wetVerge=verge(mud)
-const trailPatches=new Map([...Object.values(materials),setts,snow,slush,...dryVerge,...wetVerge].map(s=>[s,{...s,
+const sheltered=new Map(Object.values(materials).map(s=>[s,{...s,covered:true}]))
+const trailPatches=new Map([...Object.values(materials),...sheltered.values(),setts,snow,slush,...dryVerge,...wetVerge].map(s=>[s,{...s,
   grip:s.grip*(s.name==='asphalt'?.967:1.225),drag:s.drag*(s.name==='asphalt'?1.091:.819)}]))
 export function roadContact(space,p,winter,soaked,y){
   const d=space.get(p)
@@ -82,6 +89,10 @@ export function roadContact(space,p,winter,soaked,y){
       // The cache stores both plans. Only tyre height selects the layer.
       if(s.level&&Math.abs(structureAt(s.level,p)-(y??space.height(p)))>.95)continue
       if(r<s.half*s.half){
+        // Clip the rounded end of the road query to the portal face.
+        // The overlapping daylight connector is still exposed to snow.
+        if(s.covered&&!(s.entrance&&dot(sub(p,s.a),s.entrance)<0||s.exit&&dot(sub(p,s.b),s.exit)>0))
+          return sheltered.get(s.material)
         if(s.half>widest){surface=s.material;widest=s.half}
       }else surface||=setts
     }
@@ -114,11 +125,12 @@ export function roadSamples(g,v,fit,roughGrip=1){
   const sp=g.space,side=normal(v.u),half=fit.z-.11
   const winter=g.packSnow>.48,wet=clamp(((g.wet||0)-.25)*1.42),soaked=wet>.66
   const xy=[],height=[],patch=[]
-  let traction=0,resistance=0,roughness=0
+  let traction=0,resistance=0,roughness=0,exposed=0
   for(const x of fit.axle)for(const sign of [-1,1]){
     const p=add(add(v.p,v.u,x),side,sign*half)
     const y=sp.get(p)?sp.height(p,v.y):undefined
     const lane=roadContact(sp,p,winter,soaked,y)
+    if(!lane.covered)exposed++
     const s=tread(trailContact(v.trail?trailPatches.get(lane):lane,roughGrip),v.chains,v.flats?.[height.length])
     xy.push(p);patch.push(s)
     height.push(y==null?v.y:y+rough(p,lane.bump))
@@ -143,7 +155,7 @@ export function roadSamples(g,v,fit,roughGrip=1){
     rideBank=clamp(Math.atan((rl-rr+fl-fr)*.25/half*Math.cos(ridePitch)),-.443,.443)
     rideGround=v.y+clamp((rl+rr+fl+fr)*.25-grade*(front+rear)*.5-v.y,-.43,.43)-.013
   }
-  const grip=1-(winter?.038:.178)*wet
+  const grip=1-(winter?.038:.178)*wet*(exposed*.25)
   const frontGrip=(patch[2].grip+patch[3].grip)*.5*grip
   const rearGrip=(patch[0].grip+patch[1].grip)*.5*grip
   const surface=patch[0]===patch[1]?patch[0]:patch[2]===patch[3]?patch[2]:patch[0]

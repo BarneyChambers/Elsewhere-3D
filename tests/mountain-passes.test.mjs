@@ -5,7 +5,7 @@ import {structureAt} from '../Elsewhere/src/grade.js'
 import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
 import {Game} from '../src/game.js'
-import {roadContact} from '../src/road-grip.js'
+import {roadContact,roadSamples} from '../src/road-grip.js'
 import {suspension,vehicleFit} from '../src/vehicle-surface.js'
 import {tunnelRoof,portalIndices} from '../src/mountain-pass.js'
 import {STRIDE,T} from '../src/mesh.js'
@@ -57,6 +57,28 @@ test('N-297 tyres and walkers follow the surveyed grade through a portal and ont
       }
     }
   }
+})
+
+test('tyres cross from snow into dry tunnel grip without drying the viaduct or the hillside above',()=>{
+  const {load,space,tunnel,bridge}=crossing()
+  function wheels(f,p,u){
+    const y=structureAt(f.structure,p)
+    for(const s of [-2,0,2])load(add(p,u,s))
+    const car={p,u,y,model:9}
+    return roadSamples({space,packSnow:1,wet:1},car,vehicleFit[9])
+  }
+  const a=tunnel.p.at(-1),u=unit(sub(tunnel.p.at(-2),a))
+  const p=add(a,u,11),y=structureAt(tunnel.structure,p)
+  const inside=wheels(tunnel,p,u)
+  assert(inside.patch.every(s=>s.name==='asphalt'))
+  assert.equal(inside.friction,1)
+  assert.equal(roadContact(space,p,true,true,space.height(p)).name,'snow')
+  assert(space.height(p)>y+3)
+  const outside=wheels(bridge,along(bridge.p,45),unit(sub(bridge.p[1],bridge.p[0])))
+  assert(outside.patch.every(s=>s.name==='snow'))
+  assert(outside.grip<inside.grip)
+  const entering=wheels(tunnel,add(a,u,-4.55),u)
+  assert(entering.frontGrip>entering.rearGrip)
 })
 
 test('the road mesh, safety barriers and cut through the hillside match the physical lane',()=>{

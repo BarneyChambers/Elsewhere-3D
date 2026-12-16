@@ -1,3 +1,4 @@
+import {portalLength} from './road-profile.js'
 import {structureAt} from '../Elsewhere/src/grade.js'
 import {walkSurface,supportPoint} from './levels.js'
 import {add,along,at,bounds,clamp,dist,dist2,length,nearest,GRID,HALF,inside,lerp,mix,normal,pad,segments,segDist2,SIZE,sub,unit,width} from './geo.js'
@@ -184,7 +185,7 @@ function portal(tile,e,w,f,start){
   const m=tile.base,p=start?e.a:e.b,r=w/2
   const u=start?e.u:[-e.u[0],-e.u[1]],v=normal(u)
   const y=start?e.h:e.y,slope=(start?e.y-e.h:e.h-e.y)/e.len
-  const len=4.55,a=add(p,u,-len),h=y-len*slope,c=add(p,u,-len/2)
+  const len=portalLength,a=add(p,u,-len),h=y-len*slope,c=add(p,u,-len/2)
   const apron={p:c,a,b:p,left:v,right:v,h,y,u,v,start:-len,len,first:true,last:false}
   if(!tile.fs.some(g=>g.pass&&!g.tags.tunnel&&!g.tags.bridge&&
       (dist2(g.p[0],p)<.0001||dist2(g.p.at(-1),p)<.0001)&&passConnector(tile,g))){
@@ -255,8 +256,8 @@ export function tunnelRoof(g){
       offset+=dist(a,b)
     }
     const left=[],right=[]
-    const start=Math.max(at-33,s.portal.entrance?-4.5:-33)
-    const end=Math.min(at+33,span+(s.portal.exit?4.5:33))
+    const start=Math.max(at-33,s.portal.entrance?-portalLength:-33)
+    const end=Math.min(at+33,span+(s.portal.exit?portalLength:33))
     for(let i=0;i<8;i++){
       const x=mix(start,end,i/7),k=clamp(x,0,span)
       const u=unit(sub(along(s.p,Math.min(k+.7,span)),along(s.p,Math.max(k-.7,0))))

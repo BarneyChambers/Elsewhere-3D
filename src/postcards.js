@@ -1,3 +1,4 @@
+import {standardRules} from './world-rules.js'
 import {button,esc,icon} from './icons.js'
 
 export const collections=['On the road','Local life','City walks','Side streets','High & low','Port & quad','Water & stone','Waterfalls','Canyons','Power & radio','Service yards','River bends','Sea inlets',
@@ -413,7 +414,16 @@ export const postcards=[
     hint:'Walk upstream beside the wheel to see the split in the river.'},
   {id:'housekeys',shelf:0,title:'The open garage',
     body:'The shutter is up in Wrenwall. A car is parked between the workbench and the driveway, with fuel in the tank.',
-    hint:'Walk up to the car and press E. Take it out through the open shutter.'}
+    hint:'Walk up to the car and press E. Take it out through the open shutter.'},
+  {id:'viaduct',shelf:0,title:'Through the pass',
+    body:'The N-297 climbs out of the valley on a long viaduct. Follow the lit tunnel for 15.5 km through the mountain and slow down for the tight bends.',
+    hint:'Drive uphill in the Acorn Mini. Press F for lights and V for the view from the wheel.'},
+  {id:'rushhour',shelf:1,title:'Morning rush',
+    body:'It’s eight in Loma Alta. Cars are pulling away from the kerb as pedestrians head for the crossings.',
+    hint:'Press N and choose Live streets to inspect the crossing from above.'},
+  {id:'broadcast',shelf:1,title:'First broadcast',
+    body:'A weak signal on Prince Road. In Survival, search the letterbox, bring the parts to the mast and hold the line for a minute.',
+    hint:'Start in Survival. Take a spare bottle of water for whoever answers the call.'}
 ]
 
 export function tripState(files,id,survival,nonce){
@@ -426,7 +436,16 @@ export function tripState(files,id,survival,nonce){
   const stamp=n=>String(n).padStart(2,'0')
   saved.records=[{time:stamp(Math.floor(saved.clock/60)%24)+':'+stamp(Math.floor(saved.clock)%60),day:1+Math.floor(saved.clock/1440),
     text:'Arrived in '+saved.town+' · '+item.title+'. '+item.hint}]
-  if(survival)delete saved.climateControl
+  if(survival){
+    delete saved.climateControl
+    if(id==='broadcast'){
+      // The nonce fixes the relay, population and weather. A fresh slot
+      // keeps repeated runs independent, even in the same browser.
+      saved.nonce=files[id].start.nonce
+      saved.slot=crypto.randomUUID()
+      saved.rules={...standardRules}
+    }
+  }
   return saved
 }
 

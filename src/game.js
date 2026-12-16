@@ -24,7 +24,7 @@ import {restoreDeck,noteTapes} from './recordings.js'
 import {manifest,loadCargo,shipment} from './delivery.js'
 import {stampShop} from './shopbook.js'
 import {atPump,luggageLimit} from './garage.js'
-import {checkSupplies,installRelay,relayGoal,relayPrompt,siteRelay} from './relay.js'
+import {checkSupplies,installRelay,relayGoal,relayPrompt,relayReward,siteRelay} from './relay.js'
 import {withinReach} from './vicinity.js'
 import {grantKit,hordeAmmo,upgradeKit} from './field-kit.js'
 import {cancelField,restoreLoads,updateField} from './field-state.js'
@@ -460,7 +460,7 @@ export class Game extends Survival{
     }else if(m.phase===3){
       m.phase=4;findCompany(this);this.log('Someone answered. A survivor station is listening on 88.4 FM.')
       this.message('Signal established · the line is open',5);this.sound('radio')
-      this.addDrop(add(this.p,facing(this.yaw),.72),'cache',null,{kit:2,water:2,serum:2,book:1})
+      relayReward(this)
       this.mood=100;this.onPanel('success')
     }else this.message(this.objective().hint)
   }

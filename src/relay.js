@@ -172,6 +172,22 @@ function accessible(space,f){
   return false
 }
 
+// A player facing the radio can be closer to the cabinet than the usual
+// drop distance. Keep the parcel on the same side and test the loot ray.
+export function relayReward(g){
+  const a=g.space
+  let spot=g.p
+  for(const step of [0,1,-1,2,-2,3,-3,4]){
+    const p=add(g.p,facing(g.yaw+step*Math.PI/4),.72)
+    if(!a.get(p)||a.water(p,g.y))continue
+    const y=a.ground(p,g.y)
+    if(Math.abs(y-g.y)>.5||a.solid(p,y,.28,.7)||!withinReach(g,{p,y:y+.12}))continue
+    spot=p
+    break
+  }
+  return g.addDrop(spot,'cache',null,{kit:2,water:2,serum:2,book:1})
+}
+
 export function siteRelay(g){
   const s=g.space,previous=g.mission
   const forward=facing(g.camYaw),r=random(hash(g.seed,g.nonce))

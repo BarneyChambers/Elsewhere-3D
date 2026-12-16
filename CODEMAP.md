@@ -62,6 +62,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Return to a saved multiplayer world | [session](src/coop-session.js) → [checkpoint](src/coop-save.js) → [rooms](tools/rooms.mjs) → [SQLite](tools/world-store.mjs) → [snapshots](tools/backup-worlds.mjs) | [validation](tests/coop-save.test.mjs) · [persistence](tests/room-persistence.test.mjs) · [recovery](tests/coop-recovery.test.mjs) |
 | Run the dedicated world | [gateway](tools/dedicated-room.mjs) → [simulation](tools/simulation.mjs) → [engine](tools/world-engine.mjs) → [atlas worker](tools/terrain-worker.mjs) → [shared entities](src/shared-state.js) → [client frames](src/server-frame.js) | [real sockets](tests/dedicated-room.test.mjs) · [engine](tests/world-engine.test.mjs) · [actions](tests/server-actions.test.mjs) · [construction and cars](tests/shared-state.test.mjs) |
 | Start from a Postcard | [field-guide](tools/field-guide.mjs) → [postcards](src/postcards.js) → [main](src/main.js) → [game](src/game.js) → [spawn](src/spawn.js) | [field-guide](tests/field-guide.test.mjs) · [postcards](tests/postcards.test.mjs) |
+| Replay First broadcast | [postcards](src/postcards.js) → [relay](src/relay.js) → [company](src/company.js) → [passenger](src/passenger.js) → [transit](src/transit.js) → [run-session](src/run-session.js) | [survival-expedition](tests/survival-expedition.test.mjs) |
 | Build the offline wiki | [Wiki.md](docs/Wiki.md) → [wiki builder](tools/wiki.mjs) → [index.html](tools/wiki/index.html) → [wiki.css](tools/wiki/wiki.css) → [wiki viewer](tools/wiki/wiki.js) | [wiki](tests/wiki.test.mjs) |
 | Save and return | [game](src/game.js) → [saves](src/saves.js) → [worker](src/worker.js) → [Atlas · saves](https://github.com/BarneyChambers/Elsewhere/blob/main/src/saves.js) → [Atlas · revision](https://github.com/BarneyChambers/Elsewhere/blob/main/src/revision.js) | [gameplay](tests/gameplay.test.mjs) · [relocation](tests/relocation.test.mjs) · [Atlas · saves](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/saves.test.js) |
 | Protect and resume a survivor | [main](src/main.js) → [run-session](src/run-session.js) → [survivor-save](src/survivor-save.js) → [saves](src/saves.js) → [game](src/game.js) | [run-session](tests/run-session.test.mjs) · [survivor-save](tests/survivor-save.test.mjs) |
@@ -348,7 +349,7 @@ Populate a district, animate nearby actors and manage encounters, pursuit and ou
 Track the local relay, crew, conversations and partner movement, including travel in a vehicle.
 
 - **Source** [company](src/company.js) · [contact](src/contact.js) · [partner](src/partner.js) · [passenger](src/passenger.js) · [relay](src/relay.js)
-- **Tests** [company](tests/company.test.mjs) · [relay](tests/relay.test.mjs)
+- **Tests** [company](tests/company.test.mjs) · [relay](tests/relay.test.mjs) · [survival-expedition](tests/survival-expedition.test.mjs)
 
 ### Inventory and crafting
 

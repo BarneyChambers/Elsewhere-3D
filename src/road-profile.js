@@ -2,6 +2,9 @@ import {hash} from '../Elsewhere/src/math.js'
 
 export {roadWidths,roadWidth} from '../Elsewhere/src/traffic-rules.js'
 
+// The concrete barrel continues past the survey knot on both approaches.
+export const portalLength=4.55
+
 // The first two share existing terrain inks. Material IDs 20–31 occupy
 // the remaining red-channel slots. Green and blue keep AO and road paint.
 export const roadMaterials={asphalt:4,concrete:13,fresh_asphalt:20,worn_asphalt:21,patched_asphalt:22,

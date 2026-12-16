@@ -44,6 +44,8 @@ Select **Postcards** at the title screen. Choose a picture, then select **Start 
 | **Meadow Way** has a breakable fence in front of a rally car. | **Special orders** starts at Sunray Motors with a shop directory. |
 | **The spare** has a low front tyre and a replacement in the boot. | **Prince Road** has a market counter and goods to sell. |
 | **Briar Pass** starts with a van sliding into a guardrail. | **Lunch break** starts at a working canteen hob with ingredients. |
+| **The open garage** starts beside a parked car in Wrenwall. | **Morning rush** puts you on the pavement at 8 am in Loma Alta. |
+| **Through the pass** starts in an Acorn Mini on the N-297 viaduct, facing the tunnel. | **First broadcast** starts on Prince Road with ordinary supplies. Choose Survival for the rescue. |
 
 ![Twelve city stops in ten regions of Salt-1XQQGTC](docs/screens/city-walks.jpg)
 
@@ -115,6 +117,21 @@ Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, 
 - **Survival** follows a supply trail to a damaged radio relay. Pick up the marked supplies, restore the signal, defend the relay and follow the voice on the other end. Search buildings for equipment and materials. Carrying weight, exposure, thirst, hunger, energy, bleeding and infection affect the journey. After travelling over 2 km from the current signal, open **J**. **Locate signal** shows the original destination in the atlas. **Tune local relay** chooses a nearby mast until you activate one. It keeps your items and leaves already searched supplies behind. **J** lists nearby supplies you dropped or stored. If the marked cache runs out, follow the objective to the mast. Press **E** to open its service panel, then **E** again to start the broadcast. The spares stay at that mast.
 - **Horde** starts with up to 250 infected in pursuit and equipment ready. Each infected gets its own pursuit speed between 20% and 99% of your healthy sprint (1.14–5.63 m/s). It keeps that pace after dark and across saves. Fatigue and injuries can cost you the lead. Clear the streets and start the next round. Fallen supplies last through the following round. If your starting point has no reachable opponents, the game looks for a dry street in the same world before the round begins. Moving during a round preserves the number of surviving opponents. The counter shows this round’s defeats.
 - **Exploration** lets you walk, swim and drive without infected or lethal survival needs. Open the world atlas to travel. Try [the pickup in Wrenwall](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3721091.5&y=8773036.3&z=17) or [the vault beside Kirkbridge Close](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3721037.3055&y=8773145.3245&z=17) on a running local server.
+
+### First broadcast in Wrenwall
+
+Choose **Postcards → Local life → First broadcast → Survival**, then **Start here**. Each attempt gets a separate slot, the same wet morning on Prince Road and the standard Cross country rules. There is no field kit. Stand beside the marked letterbox and open **Tab** to take the fuse and battery. At the mast, stay within 40 metres for one minute. Keep a bottle of water for the survivor who answers.
+
+<details>
+<summary>Route and save checks for the expedition</summary>
+
+The [automated expedition](tests/survival-expedition.test.mjs) follows Prince Road to Hill Lane. It shelters in a parked car, answers the call, exports and reopens the file, and collects the reward. Meet Vik at 19 Hill Lane, offer water and drive together to 17 Ashmouth Way. Leave something in the boot and walk to the door together to recover the pack.
+
+For the rail leg, use the atlas to visit Monkhaven Station at east −3731786.76 and south 8774952.95. Choose the train to Fairhead at the platform. The journey advances the clock by 26 minutes. Save in Fairhead, reload and return to Ashmouth Way in the atlas. Vik, the pack and the parked car with its cargo should all be there.
+
+Run `node --test tests/survival-expedition.test.mjs` to repeat the journey with the shipped start, game inputs and native world files. The test generates the starting neighbourhood and station sectors without a graphics device.
+
+</details>
 
 ### Live streets
 
