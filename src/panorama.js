@@ -1,5 +1,7 @@
 import {abbeySkyline} from './abbey.js'
 import {ghostGround,ghostTownsIn} from '../Elsewhere/src/ghost.js'
+import {utilitySkyline} from './utilities.js'
+import {utilitiesIn,utilityGrade} from '../Elsewhere/src/utilities.js'
 import {ghostSkyline} from './ghost.js'
 import {polderGround,polderWater,lowlandFrame} from '../Elsewhere/src/lowlands.js'
 import {lowlandSkyline} from './lowlands.js'
@@ -114,6 +116,7 @@ export function panorama(land,origin,res=0,moved){
   const reclaim=frame&&hits(frame.box,centerBox(origin,2800))?land.w.lowlands():null
   const sites=karstIn(land.w,centerBox(origin,3820))
   const canyons=canyonIn(land.w,centerBox(origin,4992))
+  const works=utilitiesIn(land.w,centerBox(origin,2800))
   const ghosts=ghostTownsIn(land.w,centerBox(origin,1660))
   const shelf=sedimentCoast(land.w)
   const coast=shelf&&hits(shelf.box,centerBox(origin,4800))?shelf:null
@@ -173,6 +176,7 @@ export function panorama(land,origin,res=0,moved){
       if(flow){c=0x407583;wet=true}
       else if(h!==0){c=h<0?0x8fa34e:0xaab686;wet=false}
     }
+    if(works.length&&!close)for(const site of works)h=utilityGrade(site,x,z,h)
     if(ghosts.length&&!close)h=ghostGround(land.w,x,z,h)
     let kind=wet?1:0
     for(const site of canyons){
@@ -205,6 +209,7 @@ export function panorama(land,origin,res=0,moved){
   if(fs.some(f=>f.port&&f.port.kind!=='bore'&&f.port.kind!=='junction'))
     portSkyline(land.w.containerPort(),origin,vertex,indices)
   for(const site of sites)if(site.abbey)abbeySkyline(site.abbey,origin,vertex,indices)
+  for(const site of works)utilitySkyline(site,origin,vertex,indices)
   for(const site of ghosts)ghostSkyline(site,origin,vertex,indices)
   if(reclaim)lowlandSkyline(reclaim,origin,vertex,indices)
   for(const dam of dams)hydroSkyline(dam,origin,vertex,indices)

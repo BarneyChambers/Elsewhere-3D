@@ -2,7 +2,7 @@
 
 [File guide](#file-guide) · [Change routes](#routes) · [Build and verify](#build-and-verify) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md)
 
-The [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md) links 100 ideas to both projects. Choose **Visits** for the eighteen features with playable Postcards. **Plans** lists related modules and tests to extend. Use **Code** for the software routes alone.
+The [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md) links 100 ideas to both projects. Choose **Visits** for the 28 features with playable Postcards. **Plans** lists related modules and tests to extend. Use **Code** for the software routes alone.
 
 Run `pnpm codemap` from a recursive checkout and open **dist/Code map.html**. Search by path, symbol, topic or test name. Choose a file to inspect its imports, users and related checks. The index works offline. Opening the exact source revision on GitHub requires a connection.
 
@@ -162,6 +162,8 @@ Connect hillside thresholds, stair flights and raised gardens. Keep the arcade a
 
 Walk quays and customs offices, read berth markings and cargo. Traverse covered campus walks and the rooms around each quad.
 
+- **Source** [utilities](src/utilities.js) · [power-yard](src/power-yard.js) · [water-yard](src/water-yard.js) · [service-yard](src/service-yard.js)
+- **Tests** [utilities](tests/utilities.test.mjs) · [power-yard](tests/power-yard.test.mjs) · [water-yard](tests/water-yard.test.mjs) · [service-yard](tests/service-yard.test.mjs)
 - **Source** [port](src/port.js) · [freight-yard](src/freight-yard.js) · [university](src/university.js)
 - **Tests** [port](tests/port.test.mjs) · [university](tests/university.test.mjs)
 

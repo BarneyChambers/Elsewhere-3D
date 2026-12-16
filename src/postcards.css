@@ -17,9 +17,11 @@
 .tripSwitch button{color:#cec9b7;text-transform:uppercase;font:400 clamp(18px,1.55vw,25px) var(--credit);letter-spacing:.047em;flex:1 1 auto;justify-content:center;display:flex;align-items:center;gap:.48em;padding:8px 13px;border-bottom:2px solid transparent}
 .tripSwitch button[aria-pressed=true]{border-bottom-color:var(--warm);background:#eb962524;color:var(--warm)}
 .tripAlbum .tripSwitch{flex-wrap:wrap}
+.tripAlbum .tripSwitch button:nth-last-child(-n+2){flex-basis:48%}
 .tripAlbum .tripSwitch button{flex:1 1 33%;min-width:0;padding:6px 3px;font-size:clamp(15px,1.31vw,18px);letter-spacing:.025em;text-wrap:balance;line-height:1.06}
 .tripSwitch button:hover{color:white;background:#f7e4ac1f}
 .tripThumbnails{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:clamp(7px,.8vw,12px)}
+.tripThumb:last-child:nth-child(5){grid-column:span 2}
 .tripThumb{min-height:75px;display:block;position:relative;border:1px solid #ffe8bb80;overflow:hidden;text-align:left;color:var(--paper);background:#112639}
 .tripThumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .2s}
 .tripThumb span{position:absolute;inset:auto 0 0;background:linear-gradient(0deg,#06131bf7 4%,#04151abe 54%,transparent);padding:24px 11px 8px;font:400 clamp(18px,1.56vw,23px)/1 var(--credit);text-shadow:1px 1px #0b171e;text-transform:uppercase;letter-spacing:.06em}

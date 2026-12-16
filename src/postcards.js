@@ -1,6 +1,6 @@
 import {button,esc,icon} from './icons.js'
 
-export const collections=['On the road','Local life','City walks','Side streets','High & low','Port & quad','Water & stone','Waterfalls','Canyons']
+export const collections=['On the road','Local life','City walks','Side streets','High & low','Port & quad','Water & stone','Waterfalls','Canyons','Power & radio','Service yards']
 export const postcards=[
   {id:'club',shelf:0,title:'Motor Club',
     body:'Six classics at the pub. The keys are still in them. Try the pink Finch or the Wildland 4×4.',
@@ -163,7 +163,37 @@ export const postcards=[
     hint:'Press L to compare your height with the water level.'},
   {id:'riverbank',shelf:8,title:'At the waterline',
     body:'The Banyu Raya is more than fifty metres across here. Stand on the gravel bank and look back up at the high rim, or swim across to the far side.',
-    hint:'Choose the river in the atlas to trace its course downstream.'}
+    hint:'Choose the river in the atlas to trace its course downstream.'},
+  {id:'wind',shelf:9,title:'Into the wind',
+    body:'Four turbines stand in staggered pairs. Follow the gravel spur to a tower and look up at the three blades sweeping overhead.',
+    hint:'Follow the overhead lines behind the turbines towards the switchyard.'},
+  {id:'pylons',shelf:9,title:'Under the wires',
+    body:'Two circuits cross the rear of the site on lattice towers. Look for the bend where the lines turn towards the much shorter distribution poles.',
+    hint:'Press L beside a pylon to compare the two voltages.'},
+  {id:'grid',shelf:9,title:'East Switchyard',
+    body:'Trace the incoming wires down to the steel gantries. Walk along the centre lane between the banks of switches and four transformer bays.',
+    hint:'Open the atlas to see where the buried cables run.'},
+  {id:'solar',shelf:9,title:'Rows of blue',
+    body:'Look down the aisles between two banks of tilted panels. Each bank has its own inverter and an underground connection to the transformer.',
+    hint:'Press L to check the tilt and output of the array.'},
+  {id:'radio',shelf:9,title:'Relay Ridge',
+    body:'Three satellite dishes share this site with a cellular mast and a much taller broadcast tower. Walk around a dish to see its curved profile.',
+    hint:'Use the local map to find the operations building.'},
+  {id:'water',shelf:10,title:'Clear water',
+    body:'Follow the water from the pump house to the twin settling tanks. Two covered reservoirs store the filtered supply at the back of the site.',
+    hint:'Open the atlas to trace the buried mains.'},
+  {id:'sewage',shelf:10,title:'The settling circle',
+    body:'Find the six aeration lanes and the pair of circular clarifiers. Follow the access lane between them towards the outlet.',
+    hint:'Compare the two process layouts with Northbank Waterworks.'},
+  {id:'heat',shelf:10,title:'Twin stacks',
+    body:'Walk from the stacks towards the hot water store. A pair of buried mains carries heat next door to Sunfold Glasshouses.',
+    hint:'Find the inspection covers and follow the dashed line in the atlas.'},
+  {id:'glass',shelf:10,title:'Under glass',
+    body:'Step inside the glasshouses and walk between rows of crops. Outside, ten low polytunnels line the service road to the packing hall.',
+    hint:'Trace the heating connection back to Copperline in the atlas.'},
+  {id:'waste',shelf:10,title:'Sorting day',
+    body:'Follow the truck loop past the weighbridge and through the open transfer hall. Four recycling bays sit beside two landfill cells.',
+    hint:'Look for the vents on top of the landfill cells.'}
 ]
 
 export function tripState(files,id,survival,nonce){

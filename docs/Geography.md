@@ -4,6 +4,10 @@ The Git submodule pins the generator and the viewer together. [Land.generate](..
 
 **Postcards → Water & stone** starts at the dam, mill, West Gate, fish market, Pilgrim Way or Hauty. The last two pictures and their companion views in the field guide are illustrations rendered from the game meshes and textures. The game supplies live light, weather and vegetation when you arrive.
 
+## Utilities Way
+
+The [shared district](../Elsewhere/src/utilities.js) chooses a dry roadside parcel, grades the plateau and connects all ten facilities. The [3D adapter](../src/utilities.js) places each asset once using its sector anchor. Tall objects use the same survey for the distant skyline. Read [the tour](Wiki.md#utilities-way) for the two Postcard collections.
+
 ## Hydroelectric stations
 
 In **Halcyon**, open **N → Places → Infrastructure → Yorkhead Dam**. From the crest, cross the metal footbridge to the intake, or follow the switchback down to the three-storey turbine hall. Tailrace Walk ends beside the headwall where the water returns to the river. Press **L** for the head and the water levels. The switchyard is fenced.

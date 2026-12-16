@@ -99,7 +99,7 @@ function journal(app,g){
 }
 function survey(a){
   if(!a.features)return '<p>'+esc(a.error||'Reading the Elsewhere atlas…')+'</p>'+actions(close)
-  const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro,polder,abbey,ghost,waterfall,canyon}=a
+  const {terrain:t,lot,water,levels,karst,coast,port,campus,hydro,polder,abbey,ghost,waterfall,canyon,utility}=a
   const coastal={delta:'River mouth',branch:'Tidal distributary',lagoon:'Lagoon',marsh:'Salt marsh',
     levee:'Natural levee',dune:'Dune ridge',barrier:'Barrier island'}
   const fact=(k,v)=>v==null||v===''?'':row(k,'<b>'+esc(v)+'</b>')
@@ -110,6 +110,11 @@ function survey(a){
   return '<div class="survey"><div><h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
     fact('Surface elevation',Number(t.elevation.toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    (utility?hr+'<h3><bdi>'+esc(utility.name)+'</bdi></h3>'+
+      (utility.equipment?fact('Nearby',utility.equipment.name)+
+        (utility.equipment.height?fact('Height',utility.equipment.height+' m'):''):'')+
+      utility.facts.map(([label,value])=>fact(label,value)).join('')+
+      fact('Turn off',utility.road):'')+
     (canyon?hr+'<h3><bdi>'+esc(canyon.name)+'</bdi></h3>'+
       fact('Landform',canyon.kind==='slot'?'Slot canyon':'River gorge')+
       fact('Position',canyon.place)+fact('Bedrock',canyon.rock)+

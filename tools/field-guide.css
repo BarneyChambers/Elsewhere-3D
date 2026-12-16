@@ -75,6 +75,7 @@ article,.notes,.valley{display:flex;flex-direction:column}
 .notes{flex:1;padding:20px 0 8px}
 .notes .actions{margin-top:auto;padding-top:20px}
 .eyebrow{color:var(--teal)}
+section[aria-labelledby="utilities"] .pair{margin-top:24px}
 .pair figure{aspect-ratio:1000/498}
 .valley{background:var(--light)}
 .valley>div{padding:5px 24px;flex:1;display:flex;flex-direction:column}

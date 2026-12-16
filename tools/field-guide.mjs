@@ -82,6 +82,7 @@ export function fieldTrip(){
     places.set(f.id,{...site,tour:'landforms'})
     add(canyonCards[kind][part],f,near(f,1))
   }
+  for(const plot of w.utilityDistrict().plots)add(plot.code,plot.lot,near(plot.lot,.1))
   const more={pool:dam.pool,catwalk:dam.catwalk,hall:dam.hall,pump:l.pump,fields:l.region,drain:l.reach,
     quarter:l.town,circuit:l.waterbus,beacon:l.beacon,church:abbey.church,cell:abbey.cell,lookout:abbey.lookout,
     store:town.store,loading:town.loading,pit:town.pit}
@@ -130,6 +131,10 @@ export function fieldGuide(trip=fieldTrip()){
     return chapter(id,no,label,label+' at '+site.feature.canyon.name+', illustrated with the game terrain.',
       `<bdi>${esc(f.canyon.name)}</bdi> · ${Number(f.tags.ele).toLocaleString('en-GB')} m above sea level<br>${esc(body)}`)
   }
+  const works=postcards.filter(item=>item.shelf===9||item.shelf===10).map(({id,body},i)=>{
+    const {name,description}=cards[id].site
+    return chapter(id,String(i+31),name,name+' on Utilities Way. '+description,esc(body))
+  }).join('')
   const slot=cards.narrows.site.feature.canyon,gorge=cards.gorge.site.feature.canyon
   const route=station.stops
   const stairs=sites.split.feature.split
@@ -150,7 +155,7 @@ ${read('tools/field-guide.css')}</style></head>
     <div class="intro">
       <p class="eyebrow">Field guide &nbsp; / &nbsp; ${seed}</p>
       <h1 id="title">High <em>&amp;</em> low</h1>
-      <p>Ride above Northwick, follow the canals beneath the bridges or walk between the walls of Niederstadt Narrows. Thirty places to start exploring.</p>
+      <p>Ride above Northwick, follow the canals beneath the bridges or walk between the walls of Niederstadt Narrows. Forty places to start exploring.</p>
       <div class="actions">${play('wickhaven','Start at '+station.name)}${locate(sites.station,'Station map')}</div>
     </div>
     <figure>${photo('postcards/wickhaven','A suspended train passes the platform at Wickhaven.')}<figcaption>01 &nbsp; / &nbsp; The hanging train</figcaption></figure>
@@ -160,7 +165,7 @@ ${read('tools/field-guide.css')}</style></head>
     <a target="_self" href="#port">Millham port</a><a target="_self" href="#campus">University</a>
     <a target="_self" href="#works">Waterworks</a><a target="_self" href="#canals">Canals</a>
     <a target="_self" href="#heritage">Heritage</a><a target="_self" href="#waterfalls">Waterfalls</a>
-    <a target="_self" href="#canyons">Canyons</a>
+    <a target="_self" href="#canyons">Canyons</a><a target="_self" href="#utilities">Utilities Way</a>
   </nav>
   <section class="line" aria-label="S1 station maps">
     <div class="roundel">S1</div><ol>${stopList(stops)}</ol>
@@ -297,6 +302,11 @@ ${read('tools/field-guide.css')}</style></head>
       ${canyonStart('terrace','29','Granite ledge')}
       ${canyonStart('riverbank','30','River bank')}
     </div>
+  </section>
+  <section aria-labelledby="utilities">
+    <div class="heading"><h2 id="utilities">Utilities Way</h2><span>31 — 40</span></div>
+    <p>Turn off Wrenington Avenue for a walk through ten yards. Follow the power lines from one end of the road to the other, then cross over at Relay Ridge. On the way back, look for two heating pipes running from Copperline to the glasshouses.</p>
+    <div class="pair">${works}</div>
   </section>
 </main>
 <footer><div><b>Using the guide offline</b><p>Keep all three HTML files together in one folder. Open the guide in a desktop browser. The atlas and game open in separate tabs. In the game, press <kbd>N</kbd> for the atlas.</p></div>

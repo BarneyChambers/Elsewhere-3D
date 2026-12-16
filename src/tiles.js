@@ -1,3 +1,4 @@
+import {buildUtilities} from './utilities.js'
 import {buildAbbey} from './abbey.js'
 import {buildGhostTown} from './ghost.js'
 import {buildLowlands} from './lowlands.js'
@@ -103,6 +104,10 @@ export function mapRecords(fs,box,canyons=[]){
     if(f.abbey){
       const {kind,centre,steps,index}=f.abbey
       entry.abbey={kind,centre,steps,index}
+    }
+    if(f.yard){
+      const {id,type,code,centre}=f.yard
+      entry.yard={id,type,code,centre}
     }
     if(f.ghost){
       const {kind,centre,condition}=f.ghost
@@ -244,10 +249,11 @@ class Sector {
     buildLowlands(this)
     buildAbbey(this)
     buildGhostTown(this)
+    buildUtilities(this)
     airfield(this)
     const box=pad(this.box,35)
     for(const f of this.fs){
-      if(f.canyon)continue
+      if(f.canyon||f.yard)continue
       if(f.ghost&&f.ghost.condition!=='roofed')continue
       if(f.delta||(f.port||f.hydro||f.abbey||f.polder&&f.polder.kind!=='tree')&&!f.tags.building||!hits(box,f.box))continue
       if(f.karst){

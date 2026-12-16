@@ -42,7 +42,7 @@ function canyonSurvey(world,p){
 export function inspect(world,p){
   const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
-  let levels,limestone,coast,freight,college,hydro,polder,abbey,ghost,waterfall
+  let works,equipment,levels,limestone,coast,freight,college,hydro,polder,abbey,ghost,waterfall
   for(const f of fs){
     const t=f.tags
     let d=distance(f,p)
@@ -65,6 +65,11 @@ export function inspect(world,p){
       }
       if(near>21)continue
     }else if(d>21)continue
+    if(f.yard?.code){
+      if(f.yard.type==='lot'&&d<(works?.d??Infinity))works={code:f.yard.code,d,anchor:f.yard.centre}
+      else if(f.yard.type!=='lot'&&f.yard.type!=='road'&&t.name&&d<(equipment?.d??10))
+        equipment={d,name:t.name,code:f.yard.code,height:t.height}
+    }
     if(f.ghost){
       const {kind}=f.ghost
       const priority=d+({door:6,town:28,green:11,yard:18,pit:5,walk:6,lane:3,haul:1}[kind]??0)
@@ -116,6 +121,12 @@ export function inspect(world,p){
   }
   features.sort((a,b)=>a.rank-b.rank||a.d-b.d)
   let campus,port
+  let utility
+  if(works){
+    const site=world.utilityDistrict(works.anchor),plot=site?.plots.find(a=>a.code===works.code)
+    if(plot)utility={code:works.code,name:plot.name,road:site.roadName,facts:plot.facts,
+      equipment:equipment?.code===works.code?equipment:undefined}
+  }
   if(ghost){
     const site=world.ghostTown(ghost.anchor)
     ghost.road=site.roadName
@@ -176,6 +187,7 @@ export function inspect(world,p){
     ...(hydro&&{hydro}),
     ...(polder&&{polder}),
     ...(abbey&&{abbey}),
+    ...(utility&&{utility}),
     ...(ghost&&{ghost}),
     ...(waterfall&&{waterfall}),
     ...(canyon&&{canyon}),

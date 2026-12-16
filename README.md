@@ -54,7 +54,7 @@ A link such as `?postcard=wickhaven`, `?postcard=gt` or `?postcard=market&surviv
 
 The [release assessment](docs/Production-readiness.md) and [worklist](docs/Production-backlog.json) cover 230 items across 29 disciplines. The first 221 findings use game revision `0b28c92`. Run `pnpm review` after installing dependencies to build a self-contained, searchable review in `dist/Elsewhere 3D - Production Review.html`. Filter by milestone, evidence or owner, open a work item for linked dependencies, and export a filtered CSV. **Follow-ups** shows later work against the original findings. A check mark records a personal review on this browser.
 
-In **Feature log**, search for **Geography Halcyon** to see the eighteen features from the [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md). **Start at Postcard** opens a playable starting point with drag-to-look enabled for that visit.
+In **Feature log**, search for **Geography Halcyon** to see the 28 features from the [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md). **Start at Postcard** opens a playable starting point with drag-to-look enabled for that visit.
 
 Search for **building interiors** to see the five tasks added against `aa07870` and the original access checks. Open any of these tasks and expand **Compare interiors** to see the [12-stop sample](docs/Interior-sample.json). Run `pnpm review:interiors` to measure the current generator without overwriting that baseline.
 
@@ -76,7 +76,9 @@ pnpm start
 
 Open [localhost:4173](http://localhost:4173/). The build also writes a self-contained `dist/Elsewhere 3D.html`. For reliable local saves, play on the same browser and origin each time. A different hostname, port or local file may have separate storage.
 
-For the offline **High & low** tour, run `pnpm guide`. Keep `Field guide.html`, `Elsewhere.html` and `Elsewhere 3D.html` together in `dist`. Open **Field guide.html** and choose a station on S1, board W1 or start a 3D visit at any of thirty locations. The guide reads the pinned generator and checks that each Postcard is still near the right place.
+**Utilities Way** has ten new starting points. Choose **Postcards → Power & radio** for the turbines, overhead lines, switchyard, solar farm and communications station. Choose **Service yards** for drinking water, wastewater, district heat, glasshouses and recycling. The two sides of the street join at Wrenington Avenue on Halcyon. Press **L** for the site survey and **N** for the atlas.
+
+For the offline **High & low** tour, run `pnpm guide`. Keep `Field guide.html`, `Elsewhere.html` and `Elsewhere 3D.html` together in `dist`. Open **Field guide.html** and choose a station on S1, board W1 or start a 3D visit at any of forty locations. The guide reads the pinned generator and checks that each Postcard is still near the right place.
 
 If you already cloned the repository, run `git submodule update --init --recursive` to fetch the pinned world generator. `pnpm dev` watches the game source. Refresh the page after a rebuild. `pnpm lint` and `pnpm test` check the code and simulations.
 

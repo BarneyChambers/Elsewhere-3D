@@ -1,6 +1,7 @@
 import {polderGround,lowlandFrame} from '../Elsewhere/src/lowlands.js'
 import {hydroGround,damsIn} from '../Elsewhere/src/hydropower.js'
 import {karstDetail,karstIn} from '../Elsewhere/src/karst.js'
+import {utilitiesIn,utilityGrade} from '../Elsewhere/src/utilities.js'
 import {ghostGround,ghostTownsIn} from '../Elsewhere/src/ghost.js'
 import {canyonHeight,canyonIn,canyonSample} from '../Elsewhere/src/canyons.js'
 import {add,lerp,clamp,mix,GRID,HALF,SIZE,centerBox,hits,contains,segDist2,pad} from './geo.js'
@@ -88,6 +89,10 @@ export class Relief extends BuiltGround{
     if(reclaimed&&hits(reclaimed.box,centerBox(p,HALF))){
       for(let z=0,k=0;z<=GRID;z++)for(let x=0;x<=GRID;x++,k++)
         heights[k]=polderGround(this.w,x0+x*stride,z0+z*stride,heights[k])
+    }
+    for(const site of utilitiesIn(this.w,centerBox(p,HALF))){
+      for(let z=0,k=0;z<=GRID;z++)for(let x=0;x<=GRID;x++,k++)
+        heights[k]=utilityGrade(site,x0+x*stride,z0+z*stride,heights[k])
     }
     if(ghostTownsIn(this.w,centerBox(p,HALF)).length){
       for(let z=0,k=0;z<=GRID;z++)for(let x=0;x<=GRID;x++,k++)

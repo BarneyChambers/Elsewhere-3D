@@ -46,6 +46,7 @@ export function layer(f){
     if(f.delta)return f.delta.kind==='dune'||f.delta.kind==='levee'?4.7:4.6
     if(f.campus?.kind==='campus')return 2.8
     if(f.campus?.kind==='grove')return 3
+    if(f.yard)return f.yard.type==='lot'?3.2:4.1
     if(f.ghost)return f.ghost.kind==='town'?3:f.ghost.kind==='pit'?4.8:4
     if(t.building)return 14
     if(t.aeroway && t.aeroway!=='aerodrome')return 9
@@ -405,7 +406,15 @@ export function paint(tile,res=1024) {
       beds=null
     }
     const t=f.tags,p=path(f,o)
-    if(f.canyon)paintWash(ctx,f,p)
+    if(f.yard&&!t.highway){
+      if(f.kind!=='area')continue
+      const {code,type}=f.yard
+      const cover={wind:grass,pylons:grass,solar:grass,radio:grass,waste:mud,glass:soil}
+      const material=type==='lot'?cover[code]??concrete:type==='panels'?grass:type==='cell'?mud:concrete
+      ctx.fillStyle=groundColor(material,type==='lot'?199:158)
+      ctx.fill(p)
+    }
+    else if(f.canyon)paintWash(ctx,f,p)
     else if(f.kind==='area'){
       if(f.abbey?.kind==='close')continue
       if(f.ghost){

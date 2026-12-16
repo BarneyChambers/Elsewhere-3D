@@ -202,6 +202,18 @@ Open **N → Places → Landforms** on Halcyon. Select the gorge and move the A�
 
 [Atlas sections](../Elsewhere/app/canyon-panel.js) · [Shared geometry](../Elsewhere/src/canyons.js) · [3D walls](../src/canyons.js) · [Walking and swimming tests](../tests/canyon-ground.test.mjs)
 
+## Utilities Way
+
+On Halcyon, this service road branches from Wrenington Avenue. Press **M** for the local map, **L** for the facility survey and **N** for the atlas. Choose **Places → Infrastructure** to see the plans. A coloured square locates each yard. Dashes show underground pipes and cables.
+
+**Power & radio** follows four wind turbines, a line of lattice towers, East Switchyard and 1,280 solar modules. Finish by the three dishes and the 96 m broadcast tower at Relay Ridge.
+
+**Service yards** starts across the road at Northbank Waterworks. Compare the covered drinking water reservoirs with the clarifiers at Reedbed. From Copperline, follow the heat main to Sunfold and walk through the glasshouses. At Materials Recovery Park the weighbridge and transfer hall are on the lorry route.
+
+The diagrams show physical connections. Plants have no operating controls. Surface hatches mark the buried heat tunnel. The transfer hall and growing aisles are open, while enclosed plant buildings have exterior models.
+
+[District survey](../Elsewhere/src/utilities.js) · [Interactive site plan](../Elsewhere/app/utility-panel.js) · [Power equipment](../src/power-yard.js) · [Water and glasshouses](../src/water-yard.js) · [Radio and waste](../src/service-yard.js)
+
 ## Atlas saves and exports
 
 Press **E** and look under **World saves**. Choose **Save portable HTML** before upgrading if you want to keep this generator, seed, camera and layers together. Open the resulting file offline to return to that build.

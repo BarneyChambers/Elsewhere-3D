@@ -159,11 +159,15 @@ export class FieldMap{
   // ordered drawing lists once and keep live game markers separate.
   layers(fs){
     if(this.sheet?.fs===fs)return this.sheet
-    const sheet={fs,freight:[],hydro:[],lowlands:[],campus:[],abbey:[],ghosts:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],falls:[],canyons:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
+    const sheet={fs,utilities:[],freight:[],hydro:[],lowlands:[],campus:[],abbey:[],ghosts:[],land:[],buildings:[],roads:[],tracks:[],lifts:[],delta:[],karst:[],falls:[],canyons:[],airport:[],fuel:[],stops:[],shops:[],names:[]}
     for(const f of fs){
       const t=f.tags
       if(f.hydro)sheet.hydro.push(f)
       if(f.abbey)sheet.abbey.push(f)
+      if(f.yard&&!t.highway){
+        sheet.utilities.push(f)
+        continue
+      }
       if(f.ghost)sheet.ghosts.push(f)
       if(f.polder)sheet.lowlands.push(f)
       if(f.port)sheet.freight.push(f)
@@ -244,6 +248,16 @@ export class FieldMap{
         if(t.ruins)c.setLineDash([])
       }
     }
+    // Lot polygons can arrive after their machinery on a neighbouring
+    // sector. Paint all leased ground before the smaller footprints.
+    for(const base of [true,false])for(const f of sheet.utilities){
+      const {type,code}=f.yard
+      if(base!==(type==='lot')||f.kind!=='area')continue
+      c.fillStyle=base?(['wind','glass','solar'].includes(code)?'#40533d':'#514d41'):
+        ({panels:'#4281a5',glasshouse:'#87c7b2',polytunnel:'#bdd3ad',cell:'#90724b',clarifier:'#60888e',
+          settler:'#68a6bc',aeration:'#598288',tower:'#ffc680',turbine:'#eaf2cf',dish:'#efdebb'})[type]||'#948574'
+      c.fill(shape(f.p,true))
+    }
     const freight=sheet.freight
     for(const deck of [true,false])for(const f of freight){
       if(f.kind!=='area'||(f.port.kind==='deck')!==deck)continue
@@ -316,6 +330,20 @@ export class FieldMap{
     }
     const dams=new Set()
     const monastic=new Set()
+    const works=new Set()
+    for(const f of sheet.utilities){
+      const {type,centre}=f.yard
+      if(f.kind==='line'){
+        if(f.tags.location==='underground')c.setLineDash([3,3])
+        c.lineWidth=type==='main'?1.8:1.15
+        c.strokeStyle=type==='main'?(f.tags.substance==='water'?'#78d4ed':'#ec9671'):'#f1ce85'
+        c.stroke(shape(f.p))
+        c.setLineDash([])
+      }else if(f.tags.name&&!works.has(f.id)&&(type==='lot'||this.zoom>2&&f.tags.height)){
+        works.add(f.id)
+        label(centre,f.tags.name,type==='lot'?'#fff4c9':'#c7ded9',type==='lot'?1:3)
+      }
+    }
     const oldTown=new Set()
     for(const f of sheet.ghosts){
       const {kind,centre}=f.ghost

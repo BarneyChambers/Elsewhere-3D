@@ -114,14 +114,25 @@ vec3 strata(vec3 p,vec3 n,vec3 rock,float gorge,float range){
  return c;
 }
 `
+// The UV is the original displacement in the rotor plane. Rotating this
+// vector around the hub works for the distant, playable and shadow passes.
+const rotorMotion=`
+vec3 rotorOffset(vec2 radius,vec2 right,float t){
+  float angle=t*1.41+.119*sin(t*.67);
+  float c=cos(angle),s=sin(angle);
+  vec2 delta=mat2(c,s,-s,c)*radius-radius;
+  return vec3(right.x*delta.x,delta.y,right.y*delta.x);
+}
+`
 export const horizonVertex=`
+${rotorMotion}
 attribute vec4 tone;
 varying vec3 groundColor;
 varying vec3 worldPos;
 varying vec2 coverage;
 varying vec2 chartUV;
 varying vec4 treeUV;
-uniform float sheetSpan,detailFade,drawLimit;
+uniform float sheetSpan,detailFade,drawLimit,time;
 void main(){
   worldPos=(modelMatrix*vec4(position,1.)).xyz;
   groundColor=tone.rgb;
@@ -133,6 +144,11 @@ void main(){
     coverage=vec2(0.);
     treeUV.z=k-253.;
     k=0.;
+  }else if(k>=252.){
+    float heading=tone.b*6.2831853;
+    worldPos+=rotorOffset(tone.rg*31.875-16.,vec2(cos(heading),sin(heading)),time);
+    groundColor=k>252.5?vec3(.85,.36,.20):vec3(.89,.89,.855);
+    coverage=vec2(0.,3.);
   }else if(k>=8.){
     int kind=int(k)-8,corner=kind&3;
     float height=round(tone.r*255.)*.125;
@@ -314,6 +330,7 @@ export const fingers=`
  }
 `
 export const vertex=`
+${rotorMotion}
 ${chassisVertex}
 ${styleVertex}
 attribute vec2 surfaceData;
@@ -558,6 +575,7 @@ void main(){
    }
  #endif
  vn=mat3(modelMatrix)*objectNormal;
+ if(matID==109)p.xyz+=rotorOffset(st,vec2(vn.z,-vn.x),time);
  if(matID==105){
    // Packet UVs hold the launch bearing and the apex above the pool.
    float t=fract(time*sqrt(9.81/(8.*st.y))+st.x*17.);
@@ -1488,6 +1506,17 @@ void main(){
    spec=.032+wet*.21;
  }
  if(m==105){shine=.38;spec=.57;}
+ if(m==109){shine=.14;spec=.21;}
+ if(m==110){
+   vec2 cell=st*vec2(6.,12.),aa=max(fwidth(cell),vec2(.001));
+   vec2 edge=abs(fract(cell+.5)-.5);
+   vec2 wire=1.-smoothstep(vec2(.006),.008+aa,edge);
+   float grid=max(wire.x,wire.y)*(1.-smoothstep(.33,.95,max(aa.x,aa.y)));
+   albedo=vc*(.87+.19*hash2(floor(cell)))+grid*vec3(.19,.22,.24);
+   reflections=skyBase(reflect(ray,n));
+   reflectivity=.12+.53*pow(1.-sat(dot(-ray,n)),3.);
+   spec=.61;shine=.49;
+ }
  if(m==103){
    // UVs run across the crest in metres and downhill in travel time.
    // A parcel stretches into a streak as the sheet gathers speed.
