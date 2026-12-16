@@ -1,4 +1,5 @@
 import {tile,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir,contains} from './geo.js'
+import {rockHeight,rockSolid,rockCeiling,passageFloor,indexVault,castRock} from './rock-space.js'
 import {insideCaravan} from './caravan.js'
 import {shipment} from './delivery.js'
 import {upperRoom} from './interior.js'
@@ -96,6 +97,7 @@ export class Space{
     this.tops=new Map()
     this.dynamic=[]
     this.decks=new Map()
+    this.rockSectors=new Set()
     this.dynamicDecks=[]
     this.coaches=new Map()
     this.floors=new WeakMap()
@@ -108,6 +110,7 @@ export class Space{
   add(d){
     if(this.sectors.has(d.key))this.remove(d.key)
     this.sectors.set(d.key,d)
+    if(d.formations?.length&&indexVault(d))this.rockSectors.add(d)
     this.slots.set(key(tile(d.origin[0]),tile(d.origin[1])),d)
     this.buildings.clear()
     for(const v of d.wrecks)this.decks.set(v.id,platform(v,true))
@@ -185,6 +188,11 @@ export class Space{
   topAt(p,limit,r=.33,ignore){
     const cell=this.tops.get(key(Math.floor(p[0]/cellSize),Math.floor(p[1]/cellSize)))
     let top=-Infinity
+    if(this.rockSectors.size){
+      const d=this.get(p)
+      const roof=rockHeight(d,p,undefined,-Infinity)
+      if(roof<=limit)top=roof
+    }
     if(cell)for(const s of cell){
       if(!s.shape)continue
       const y=s.y+s.h
@@ -240,6 +248,7 @@ export class Space{
     }
     for(const v of old.wrecks)this.decks.delete(v.id)
     this.wetlands.delete(old)
+    this.rockSectors.delete(old)
     this.sectors.delete(k)
     this.slots.delete(key(tile(old.origin[0]),tile(old.origin[1])))
     this.buildings.clear()
@@ -258,7 +267,11 @@ export class Space{
     }
     if(!d)return 0
     const deck=quayHeight(d.quays,p,ref)??quayHeight(d.crossings,p,ref)
-    return deck??surface(d.heights,d.origin,p[0],p[1])+Math.max(0,riverDepth(d,p))
+    const floor=deck??surface(d.heights,d.origin,p[0],p[1])+Math.max(0,riverDepth(d,p))
+    return this.rockSectors.has(d)?rockHeight(d,p,ref,floor):floor
+  }
+  ceiling(p,ref,r=0){
+    return this.rockSectors.size?rockCeiling(this.get(p),p,ref,r):Infinity
   }
   // An explicit map visit can name a road far below the player's last
   // elevation. Ordinary movement and resume still require the saved level.
@@ -279,7 +292,8 @@ export class Space{
     return best
   }
   publicFloor(p,ref){
-    return publicFloor(this.get(p)?.surfaces,p,ref)
+    const d=this.get(p)
+    return publicFloor(d?.surfaces,p,ref)??(this.rockSectors.has(d)?passageFloor(d,p,ref):undefined)
   }
   level(base,index){
     if(!base?.stairs||!index||index>=base.stairs.levels||index<0)return index===0?base:null
@@ -472,6 +486,7 @@ export class Space{
     return false
   }
   solid(p,y,r=.32,h=1.68,ignore){
+    if(this.rockSectors.size&&rockSolid(this.get(p),p,y,r,h))return true
     if(this.insideObstacle(p,y,h,ignore))return true
     // Four thin sides enclose a car. A spawn, noclip landing or save
     // recovery can lie inside the box without touching any of its sides.
@@ -497,6 +512,20 @@ export class Space{
       if(!this.get(q)){
         if(player&&(delta[0]||delta[1]))player.waitingTerrain=q
         return old
+      }
+      if(this.rockSectors.size&&this.rockSectors.has(this.get(q))){
+        const obstructed=p=>{
+          const d=this.get(p)
+          if(!d)return true
+          const grade=this.height(p,y)
+          return grade>y+.44||rockSolid(d,p,Math.max(y,grade),r,h)
+        }
+        if(obstructed(q)){
+          const along=[q[0],old[1]],across=[old[0],q[1]]
+          if(!obstructed(along))q=along
+          else if(!obstructed(across))q=across
+          else return old
+        }
       }
       const proposed=q
       for(let k=0;k<3;k++){
@@ -530,7 +559,7 @@ export class Space{
   cast(p,y,q,z,r=.11,ignore,acrossFences=false,windows=false,alsoIgnore){
     // Segment vs a capsule, with vertical interpolation of sight line height.
     const dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
-    let slab=1
+    let slab=this.rockSectors.size?castRock(this.rockSectors,p,y,q,z,r):1
     if(Math.abs(y-z)>1.36){
       const room=this.room(p)||this.room(q)
       const s=room?.stairs

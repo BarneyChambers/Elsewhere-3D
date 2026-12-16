@@ -8,9 +8,17 @@ The Git submodule pins the generator and the viewer together. [Land.generate](..
 
 Choose **Postcards → Landforms**, then choose a formation family. Each card resolves an actual survey in the pinned atlas. **Walk here** starts an independent Exploration save at the survey centre. **Fly over** loads a fixed photographic view of that same site. Use H to hide the HUD and N for the atlas. In **Places → Geomorphology** choose a model, compare seeds, rotate the section or place the marker along it. The offline field guide also links to each card and map.
 
-The [catalogue](../assets/formations/visits.json) stores seed and feature ID plus an optional flight camera. It cannot force a site to appear. The build reads every survey from the pinned generator and refuses a mismatch. Each section samples the central 70% of the same profile and labels its own vertical range. Atlas and 3D inspection give the substrate, cover and process. Bearings run clockwise from north.
+The [catalogue](../assets/formations/visits.json) stores seed and feature ID plus an optional flight camera. It cannot force a site to appear. The build reads every survey from the pinned generator and refuses a mismatch. Surface sections sample the central 70% of the same profile. A passage section follows the walk or shows an incised cross section. Each graph labels its own vertical range. Atlas and 3D inspection give the substrate, cover and process. Bearings run clockwise from north.
 
 The 128 m streaming mesh samples the inherited spline and applies the surveyed floor at 2 m grid vertices. Surface contacts between those points use the actual rendered triangles. This leaves interpolation error near sharp crests. The flight panorama samples the same survey, refining locally to 4 m and interpolating normals through the transition. Only surveys intersecting the sector are sent. Material masks store local drift orientation in 32 directions and cover in eight steps on a metre lattice. The renderer supplies finer grain, ripples and bedding. Those shader details have no separate collision. The field evidence for these process approximations lives in the [atlas guide](../Elsewhere/docs/Geography.md).
+
+### Walking a passage
+
+Try the Halcyon chamber at 47477, −12454. **Walk from entrance** starts on the approach with the camera facing in. The local map traces the walk as a dashed line. Two dark contacts with daylight between them mark the ceiling and the floor in the atlas section. A keyhole passage also has a high relict shelf. A blind granite adit has one entrance. The lava tube has two skylights. These passages are dry.
+
+The [cap mesher](../src/vaults.js) clips the exact [survey triangles](../Elsewhere/src/rock-volume.js) in metre coordinates before subtracting the sector origin. The retaining ground shares the usual two-metre triangles. In the panorama a resolved opening receives the same cap, with the outermost kilometres returning to the upper surface. Portal light falloff and a local fill for the visitor approximate a lamp. Fluting and fine mineral relief are visual. A tapered collision envelope covers the flutes on each dripstone.
+
+The [contact index](../src/rock-space.js) evaluates the same interval for standing, overhead clearance, movement and vertical sight. Oblique views intersect actual triangles in a lazy 8 m index. The ordinary public floor ID remembers when the visitor is under the rock. The [walking tests](../tests/vaults.test.mjs) cross sectors, restore a save, hit a column and check a dedicated room's mesh-free sector against the client. This tests the shared worker contract. It does not measure live Internet latency or multi-user pathfinding.
 
 ## Outer Isles
 

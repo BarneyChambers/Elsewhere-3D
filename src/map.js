@@ -548,12 +548,19 @@ export class FieldMap{
       }else label(f.p[0],f.tags.name,'#bdeefc',1)
     }
     for(const f of sheet.formations){
+      const part=f.formation.part
       if(f.kind==='point'){
         const [x,y]=point(f.p[0])
-        c.fillStyle='#ffdfa1'
-        c.beginPath();c.arc(x,y,4,0,TAU);c.fill()
-        label(f.p[0],f.tags.name+' · '+f.tags.ele+' m',c.fillStyle,2)
-      }else if(f.formation.part==='contour'){
+        c.fillStyle=part==='portal'?'#8ae8ee':part==='shaft'?'#bef1a9':'#ffdfa1'
+        c.beginPath();c.arc(x,y,part==='deposit'?1.1:4,0,TAU);c.fill()
+        if(part!=='deposit'){
+          const text=part==='shaft'?'Roof opening':(part==='portal'?'Entrance':f.tags.name)+' · '+f.tags.ele+' m'
+          label(f.p[0],text,c.fillStyle,2)
+        }
+      }else if(part==='passage'){
+        c.save();c.setLineDash([4,3]);c.lineWidth=2.7;c.strokeStyle='#a9eff7'
+        c.stroke(shape(f.p));c.restore()
+      }else if(part==='contour'){
         c.strokeStyle='#ffcc8dbe';c.lineWidth=1.1;c.stroke(shape(f.p))
       }
     }

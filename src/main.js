@@ -303,11 +303,13 @@ class App{
       const world=this.world=new Generator()
       const outfit=benchmark?'hiker':saved?.outfit||this.outfit
       const flyTo=mode==='explore'&&!saved&&point&&point===this.link?.point&&seed===this.link.seed?this.link.view:null
+      const facing=!saved&&point===this.link?.point?this.link?.headingIn:undefined
       const begin=world.init().then(()=>world.ask('start',{seed,nonce,point:saved?.p||point}))
       // WebGL setup occupies the main thread. On larger systems dispatch the
       // flight worker first. Only the upload waits for setup, never vice versa.
       const eager=flyTo&&sectorWorkers(navigator)>2
       const create=begin.then(start=>{
+        if(Number.isFinite(facing))start.yaw=facing
         const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege,rules})
         this.online?.prepare(g)
         if(eager&&this.world===world&&this.loading)this.surveyFlight(g,setup)

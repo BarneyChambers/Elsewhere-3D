@@ -15,11 +15,12 @@ export function formationCards(){
     if(!s||s.model!==model)throw Error('Survey has moved: '+seed+' · '+id)
     const m=formationModels[model],file=asset(model+'.webp')
     const cross=m.cross??(model==='longitudinal-dune'||model==='yardang')
+    const passage=s.volume?world.formationRoute(id):null
     const half=.7*(cross?s.b:s.a),rows=[]
     for(let k=0;k<=96;k++){
       const d=half*(k/48-1)
       const p=formPoint(s,cross?0:d,cross?d:0)
-      const q=formationSample(s,...p,s.level)
+      const q=passage&&!cross?passage[Math.round(k*(passage.length-1)/96)]:formationSample(s,...p,s.level)
       rows.push([q.top,q.floor,q.ceiling,q.waterLevel].map(v=>v==null?null:+v.toFixed(2)))
     }
     const title=m.name[0].toUpperCase()+m.name.slice(1)
@@ -32,7 +33,9 @@ export function formationCards(){
     }
     out.push({id,seed,model,title,centre:s.p,rock:s.rock,heading:m.heading,family:m.family,
       text:m.description,change:m.change,processes:m.processes,needs:m.prerequisites,rows,
-      cross,span:Math.round(2*half),camera,
+      cross,span:Math.round(passage&&!cross?passage.at(-1).u-passage[0].u:2*half),camera,
+      ...(passage&&{walk:passage[0].p,headingIn:Math.atan2(passage[8].p[0]-passage[0].p[0],
+        passage[0].p[1]-passage[8].p[1])}),
       picture:existsSync(file)?'data:image/webp;base64,'+readFileSync(file).toString('base64'):null})
   }
   return out

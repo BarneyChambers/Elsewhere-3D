@@ -14,6 +14,7 @@ import {surveyBanks,updateShore} from './waterscapes.js'
 import {riverSections} from './riverbed.js'
 import {riverCrossings,buildRiverBridge} from './river-bridges.js'
 import {buildCanyons} from './canyons.js'
+import {buildVaults} from './vaults.js'
 import {karstMouth} from './karst.js'
 import {plungePool} from './falls.js'
 import {LabelAtlas,signWidth,signHeight} from './label-atlas.js'
@@ -309,6 +310,7 @@ class Sector {
     buildUniversity(this)
     buildHydro(this)
     buildCanyons(this)
+    if(this.formations.length)buildVaults(this)
     buildLowlands(this)
     buildAbbey(this)
     buildGhostTown(this)

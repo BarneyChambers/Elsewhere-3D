@@ -15,6 +15,7 @@ import {sampleWaterscape,riverStage} from '../Elsewhere/src/waterscapes.js'
 import {canyonTint} from './canyons.js'
 import {formationSample} from '../Elsewhere/src/landforms.js'
 import {formationTone,slopeTones} from './geomorphology.js'
+import {visibleVault,vaultSkyline} from './vaults.js'
 import {sedimentCoast,depositAt} from '../Elsewhere/src/sediment.js'
 import {basinField} from '../Elsewhere/src/geography.js'
 import {gradeStep} from '../Elsewhere/src/grade.js'
@@ -249,6 +250,7 @@ export function panorama(land,origin,res=0,moved){
       const q=formationSample(site,x,z,h)
       if(!q)continue
       if(!close)h=q.weight<1?r.height(x,z):q.top
+      if(q.weight===1&&visibleVault(site,origin))h=q.floor
       if(q.water)h=q.waterLevel
       const tone=formationTone(site,q,c)
       c=tone[0];kind=tone[1]
@@ -258,6 +260,7 @@ export function panorama(land,origin,res=0,moved){
     if(i&&j)indices.push(k-stride-1,k-1,k-stride,k-1,k,k-stride)
   }
   if(formations.length)slopeTones(colour,pos,stride,zs.row.length)
+  for(const s of formations)if(visibleVault(s,origin))vaultSkyline(s,origin,vertex,indices)
   function elevation(p){
     const [i,a]=cell(p[0]-x0,xs.row),[j,b]=cell(p[1]-z0,zs.row)
     const k=(i+j*stride)*3+1,u=k+3*stride

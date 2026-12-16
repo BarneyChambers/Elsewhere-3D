@@ -857,8 +857,9 @@ export class Game extends Survival{
     }
     if(this.air){
       this.vertical-=12.25*dt;this.y+=this.vertical*dt
-      if(this.vertical>0&&this.y>headroom(this.room)){
-        this.y=Math.max(ground,headroom(this.room));this.vertical=0
+      const limit=Math.min(headroom(this.room),this.space.ceiling(this.p,this.y-this.vertical*dt,.33)-h)
+      if(this.vertical>0&&this.y>limit){
+        this.y=Math.max(ground,limit);this.vertical=0
       }
       if(this.y<=ground){this.air=false;this.y=ground;this.vertical=0;this.sound(this.swimming?'swim':'landing')}
     }else this.y=this.support?ground:decay(this.y,ground,26,dt)

@@ -5,6 +5,7 @@ export const T = Object.freeze({
   // iron is the cut-out fence pattern. Use metal for solid railings and posts.
   rotor:109,photovoltaic:110,quay:111,hull:112,woodwork:113,
   slotWall:107,gorgeWall:108,
+  vault:114,calcite:115,
   fall:103,foam:104,spray:105,basin:106,
   signal:90,frond:91,
   parquet:92,ceramic:93,carpet:94,terrazzo:95,fir:96,wallTile:97,porcelain:98,wainscot:99,limewash:100,rug:101,frosted:102,

@@ -1,8 +1,10 @@
 // Geometry and lithology belong to Elsewhere. Here, translate the surveyed
 // cover into the material atlas and local map without a second site survey.
 import {formationModels,formationSample} from '../Elsewhere/src/landforms.js'
+import {vaultInterval} from '../Elsewhere/src/rock-volume.js'
 import {landformShape} from '../Elsewhere/src/landform-math.js'
 import {noise,clamp,HALF,SIZE} from './geo.js'
+import {passageLight,vaultInks} from './vaults.js'
 
 const earthen={
   sand:0xdab077,bare_rock:0x9e8875,scree:0x927f68,scrub:0xaca367,grass:0x929451,
@@ -33,6 +35,15 @@ export function formationReport(world,p){
     ['Profile and plan',shape.shape+' · 4 m spacing'],
     ['Process',m.processes.join(' · ')]
   ]
+  if(s.volume){
+    const below=world.subsurfaceAt(...p)
+    if(below){
+      facts.push(['Floor',below.floor.toFixed(2)+' m'],['Ceiling',below.ceiling.toFixed(2)+' m'],
+        ['Clearance',below.clearance.toFixed(2)+' m'],['Intact roof',below.thickness.toFixed(2)+' m'])
+      if(below.deposits.length)facts.push(['Dripstone',below.deposits.map(id=>id.split('/').at(-2)).join(' · ')])
+    }
+    facts.push(['Openings',(s.volume.blind?'1 portal':'2 portals')+(s.volume.windows.length?' · '+s.volume.windows.length+' overhead':'')])
+  }
   return {id:s.id,model:s.model,name:m.name[0].toUpperCase()+m.name.slice(1),material:q.material,
     centre:s.p,unit:q.unit,shape,facts,description:m.description,change:m.change}
 }
@@ -40,6 +51,7 @@ export function formationReport(world,p){
 export function formationCover(sites,p){
   if(sites?.length)for(const s of sites){
     const q=formationSample(s,...p,s.level)
+    if(q&&s.volume&&q.weight>.72)return 'passage'
     if(q&&q.weight>.22)return q.water?'water':q.cover
   }
 }
@@ -90,8 +102,16 @@ export function paintFormations(mask,res,tile,mats){
       if(!q)continue
       const patch=noise(s.seed+230,x/10,z/10)
       if(!q.water&&q.coverage<(wind?.044:.29+patch*.28))continue
-      const ink=q.water?mats.water:inks[q.cover]??mats.rock
-      const code=wind?driftInk(s,q):128
+      const loose=s.volume&&['scree','gravel','sand'].includes(q.cover)
+      const ink=q.water?mats.water:loose?mats.sand:inks[q.cover]??mats.rock
+      const vault=s.volume&&q.coverage>.33
+      // The 2 m floor cuts the rock at a slightly different point than
+      // the analytical bed. Carry shade into the overlapping abutment
+      // so a side wall cannot acquire daylight below the roof.
+      const through=vault&&(q.roof!=null||vaultInterval(s,x,z))
+      const light=through?passageLight(s,x,z):1
+      const code=wind?driftInk(s,q):vault?35+Math.round(212*light):128
+      const lithology=vault?vaultInks.indexOf(s.rock):0
       // The low red bits are normally guard bits. Here they retain the
       // deposit type while the thin margin shows its original substrate.
       const group=ink===mats.sand?0:ink===mats.grass?1:ink===mats.soil?2:3
@@ -102,10 +122,10 @@ export function paintFormations(mask,res,tile,mats){
         for(let a=lo,k=4*(y*res+a);a<hi;a++,k+=4){
           const old=mask[k]>>3
           if(old===mats.paving||old===mats.asphalt||old===mats.rail||old===mats.runway||old===mats.water)continue
-          mask[k]=wind?(q.coverage<.52?old:ink)*8+group:ink*8+4
+          mask[k]=wind?(q.coverage<.52?old:ink)*8+group:ink*8+4+lithology
           mask[k+1]=Math.min(255,Math.round(mask[k+1]*gain))
           mask[k+2]=code
-          mask[k+3]=wind?2:255
+          mask[k+3]=wind?2:vault?1:255
         }
       }
       tile.terrainMaterials|=1<<ink

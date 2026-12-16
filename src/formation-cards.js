@@ -51,14 +51,15 @@ export function landformAlbum(cards,model,profile=false){
     <div class="tripFooter">
       ${active.picture?button('sectionCard',image?'View section':'View photograph','map'):''}
       <p>Exploration · Separate save<br>Press N for the atlas.</p>
-      ${button('surveyVisit:'+id,'Walk here','compass')}
+      ${button('surveyVisit:'+id,active.walk?'Walk from entrance':'Walk here','compass')}
       ${button('surveyFly:'+id,'Fly over','play','primary')}
     </div>`
 }
 
 export function surveyStart(card,fly){
   const {seed,centre,camera}=card
-  return {seed,point:fly?[camera.x,camera.y]:centre.slice(),
+  return {seed,point:fly?[camera.x,camera.y]:(card.walk??centre).slice(),
+    ...(!fly&&card.walk&&{headingIn:card.headingIn}),
     ...(fly&&{view:{alt:camera.alt,yaw:camera.yaw,pitch:camera.pitch,clock:camera.clock,
       sky:camera.sky,fov:camera.fov,level:!!camera.level}})}
 }

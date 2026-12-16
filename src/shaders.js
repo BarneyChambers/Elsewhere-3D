@@ -115,6 +115,43 @@ vec3 strata(vec3 p,vec3 n,vec3 rock,float gorge,float range){
  }
  return c;
 }
+// Folded seams, leaching and pitting share the same world coordinates
+// above the entrance, under the cap and down the exposed wall.
+vec3 passageStone(vec3 p,inout vec3 n,vec3 host,float d,bool crystal){
+ vec2 wall=vec2(p.x*.5+p.z*.75,p.y);
+ float flatness=smoothstep(.45,.92,abs(n.y));
+ // Blending projected coordinates would race through the texture where
+ // the normal turns. Project onto a continuous oblique plane instead.
+ vec2 uv=p.xz+vec2(.625,-.375)*p.y;
+ float patchRock=noise2(uv*vec2(.25,.125))*.58+noise2(uv*.5)*.27+noise2(uv*2.)*.15;
+ float t=noise2(uv*vec2(2.,.125)+patchRock*2.);
+ float joint=smoothstep(.38,.48,t)*(1.-smoothstep(.49,.55,t));
+ float fissure=(1.-.81*flatness)*(1.-smoothstep(.008,.078,abs(fract(.72*p.y+patchRock*.615)-.34)));
+ float rough=texture(book,vec3(uv*.5,2.)).g;
+ float pit=noise2(uv*8.+t)*.56+noise2(uv*16.)*.44;
+ vec3 base=strata(p,n,host,.18,d);
+ vec3 dust=mix(host*vec3(.51,.487,.453),host*1.12,smoothstep(.14,.85,patchRock));
+ base=mix(base,dust,flatness*.8);
+ if(crystal){
+   float growth=smoothstep(.43,.66,noise2(wall*vec2(9.,.31)+pit*.27));
+   base=mix(host*vec3(.63,.49,.396),vec3(.99,.923,.782),growth);
+ }else if(host.r<.45){
+   base=mix(host*vec3(.59,.66,.792),vec3(.411,.319,.293),patchRock);
+   base*=.68+.46*smoothstep(.175,.45,pit);
+ }else{
+   base*=.8+.385*patchRock+.18*rough;
+   base=mix(base,host*vec3(.42,.43,.46),joint*.33);
+ }
+ float emergence=1.-smoothstep(44.,175.,d);
+ float micro=rough*.68+pit*.32;
+ float height=(micro*.012-.014*fissure-.009*joint+.165*patchRock)*emergence;
+ vec3 dx=dFdx(p),dy=dFdy(p);
+ vec3 u=cross(dy,n),v=cross(n,dx);
+ float det=dot(dx,u);
+ vec3 grad=sign(det)*(dFdx(height)*u+dFdy(height)*v);
+ n=normalize(n-grad/max(abs(det),.000001));
+ return base*mix(1.,.59+micro*.91+.23*t-fissure*(crystal?.05:.18),emergence);
+}
 // Near and distant sand share wind, grain colours, slip-face contrast and
 // wave phase. Integer frequencies wrap exactly on the floating origin.
 vec3 driftSurface(vec3 p,inout vec3 n,vec2 wind,float amount,float material,float d){
@@ -191,6 +228,9 @@ void main(){
     worldPos+=rotorOffset(tone.rg*31.875-16.,vec2(cos(heading),sin(heading)),time);
     groundColor=k>252.5?vec3(.85,.36,.20):vec3(.89,.89,.855);
     coverage=vec2(0.,3.);
+  }else if(k==185.||k==186.){
+    coverage=vec2(0.,3.);
+    groundColor*=k==186.?.38:1.;
   }else if(k>=181.&&k<=184.){
     float ink=round(tone.b*255.);
     float theta=floor(ink/8.)*(6.2831853/32.);
@@ -975,6 +1015,7 @@ void main(){
  bool foliage=false;
  vec2 worldXZ=vp.xz+shift;
  float shadow=visShadow(n)*cloudShadow(vp);
+ float shelter=0.;
  vec3 reflections=vec3(0.);
  float reflectivity=0.;
 #ifdef TERRAIN
@@ -1190,7 +1231,20 @@ void main(){
  }
  bool rockTint=band==1.&&inkCell.b<.04;
  bool canyon=(m==6||m==7)&&inkCell.b>.63;
- if(band==2.){
+ bool rockSection=band==1.&&inkCell.b>.10;
+ if(rockSection){
+   int pigment=int(mod(round(inkCell.r*255.),8.))-4;
+   vec3 host=pigment==1?vec3(.835,.478,.275):pigment==2?vec3(.40,.349,.341):pigment==3?vec3(.60,.52,.485):vec3(.72,.667,.58);
+   float openSky=sat((mask.b*255.-35.)/212.);
+   shelter=1.-openSky;
+   vec3 bedding=passageStone(vec3(worldXZ.x,vp.y,worldXZ.y),n,host,d,false);
+   float fill=m==6?.34:m==7?.7:.77;
+   vec3 rubble=tex(4,uv*.5).rgb*.92+tex(4,uv*1.47).rgb*.36;
+   if(m==7)albedo=mix(rubble*host*1.29,albedo,pigment==1?.47:.12);
+   albedo=mix(bedding,albedo,smoothstep(.61,.985,n.y)*fill);
+   ao*=.83+.18*openSky;
+   spec=.06+.09*shelter;
+ }else if(band==2.){
    float ink=round(inkCell.b*255.);
    float theta=floor(ink/8.)*(6.2831853/32.);
    // Filter exposure, not categorical paint numbers. A rock/sand
@@ -1307,7 +1361,7 @@ void main(){
  }
  float marking=(mask.b-128./255.)*2.;
  float footprint=max(fwidth(st.x),fwidth(st.y))*float(size.x);
- if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&band!=2.&&m!=3&&abs(marking)>.012){
+ if(!river&&!underBridge&&!riverCut&&!canyon&&!rockTint&&!rockSection&&band!=2.&&m!=3&&abs(marking)>.012){
    float chip=noise2(uv*7.8)*.673+noise2(uv*32.)*.327;
    // Reconstruct the painted edge when a mask texel spans several
    // pixels. Keep fractional coverage on distant or fast-moving lines.
@@ -1915,7 +1969,12 @@ void main(){
    n=normalize(n+vec3(chips.r-.25,0.,chips.b-.24)*.114);
    spec=.068+wet*.12;
  }
- if(m==107||m==108){
+ if(m==114||m==115){
+   shelter=1.-st.x;
+   albedo=passageStone(vec3(worldXZ.x,vp.y,worldXZ.y),n,vc,d,m==115);
+   ao=m==115?.89:.76+.22*st.y;
+   spec=m==115?.59:.048+.09*shelter;
+ }else if(m==107||m==108){
    albedo=strata(vec3(worldXZ.x,vp.y,worldXZ.y),n,vc,m==108?1.:0.,d);
    ao*=.64+.36*smoothstep(0.,.19,st.y);
    spec=.032+wet*.21;
@@ -2308,7 +2367,7 @@ void main(){
    // is currently being driven sheds them from the bonnet.
    canSettle=inPack<.5&&vehicleInfo.y<.5&&rest.y>.665;
  #endif
- if(icy>.023&&canSettle){
+ if(icy>.023&&canSettle&&shelter<.1){
    float drift=snowDrift(worldXZ);
    float coverage=settled(icy,drift,gritCleared)*smoothstep(.35,.91,n.y);
    #ifndef TERRAIN
@@ -2339,6 +2398,14 @@ void main(){
    // pavements receive less of that fill in clear direct sunlight.
    light*=1.-day*directSun*(.116+.168*(1.-hemi));
  #endif
+ // Weak reflected skylight plus close-range light from the visitor.
+ // Shadow maps already provide the direct component at a portal.
+ if(shelter>.001){
+   float bounce=.76*sat(dot(n,-ray))+.24;
+   vec3 local=vec3(1.,.795,.573)*bounce*1.39/(1.+.0046*d*d);
+   light=mix(light,vec3(.09,.122,.162)+local,shelter);
+   shadow*=1.-shelter;
+ }
  vec3 incident=tintSun*keyLight*shadow*.967*directSun;
  if(roomLamp.w>.5&&abs(vp.y-roomLamp.y+.925)<1.55){
    vec2 inside=min(vp.xz-roomExtent.xy,roomExtent.zw-vp.xz);
