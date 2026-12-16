@@ -1742,6 +1742,18 @@ void main(){
  ${signalGlass}
  if(m==30)emissive=.4+.96*smoothstep(.23,.5,sin(time*3.6));
  if(m==31){shine=.45;spec=.38;}
+ if(m==35){
+   // Sample continuously over the entire deck. Local ribbon coordinates
+   // restart at each mitre and would repeat the same wear every few metres.
+   vec2 road=worldXZ*.1953125;
+   vec3 chips=tex(1,road*2.);
+   vec3 coarse=tex(11,road*.25);
+   vec3 tar=tex(28,road+coarse.gb*.057);
+   float grain=.37+coarse.r*1.13+chips.g*.86;
+   albedo=mix(vc*.8,tar,.53)*grain*(.88+.215*noise2(road*3.));
+   n=normalize(n+vec3(chips.r-.25,0.,chips.b-.24)*.114);
+   spec=.068+wet*.12;
+ }
  if(m==107||m==108){
    albedo=strata(vec3(worldXZ.x,vp.y,worldXZ.y),n,vc,m==108?1.:0.,d);
    ao*=.64+.36*smoothstep(0.,.19,st.y);

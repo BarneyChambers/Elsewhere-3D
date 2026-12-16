@@ -1,3 +1,4 @@
+import {portalIndices} from './mountain-pass.js'
 import {cars} from './car-models.js'
 import * as THREE from 'three'
 import {T,Batch,STRIDE} from './mesh.js'
@@ -149,8 +150,8 @@ function template(){
 // submerged triangles in place. Only a triangle cut by the waterline needs
 // both surfaces, which the depth buffer clips against one another. Keep the
 // original bed in the simulation for swimming and optical depth.
-function riverGrid(depth,roads,origin){
-  const src=grid.indices,lookup=new Uint16Array(coverSize)
+function riverGrid(depth,roads,origin,src){
+  const lookup=new Uint16Array(coverSize)
   let count=coverSize,added=0
   if(depth)for(let t=0;t<src.length;t+=3){
     const wet=depth[src[t]]>0
@@ -204,9 +205,10 @@ const riverBearing=Uint16Array.from({length:256},(_,i)=>{
   const angle=i*Math.PI/128
   return Math.round(127.5+127.5*Math.cos(angle))*256+Math.round(127.5+127.5*Math.sin(angle))
 })
-export function ground({heights:a,cover:c,riverDepth:depth,riverFlow,riverRoad,crossings,origin}){
+export function ground({heights:a,cover:c,riverDepth:depth,riverFlow,riverRoad,crossings,origin,openings}){
   grid??=template()
-  const river=(depth||riverRoad)&&riverGrid(depth,riverRoad,origin)
+  const indices=portalIndices(grid.indices,openings)
+  const river=(depth||riverRoad)&&riverGrid(depth,riverRoad,origin,indices)
   const data=river?.data||grid.data.slice(),alpine=c?.length>coverSize,r=GRID+1
   let lo=Infinity,hi=-Infinity
   for(let j=0,k=0;j<=GRID;j++)for(let i=0;i<=GRID;i++,k++){
@@ -249,7 +251,7 @@ export function ground({heights:a,cover:c,riverDepth:depth,riverFlow,riverRoad,c
     radius2=Math.max(radius2,x*x+y*y+z*z)
   }
   const sphere=[0,cy,0,Math.sqrt(radius2),HALF,(hi-lo)*.5,HALF]
-  return sectorGeometry({data,indices:river?.indices||grid.indices,sphere})
+  return sectorGeometry({data,indices:river?.indices||indices,sphere})
 }
 function visibleMesh(geo,material,casts=true){
   const mesh=new THREE.Mesh(geo,material)

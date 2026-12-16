@@ -230,7 +230,7 @@ export class Game extends Survival{
     const base=a.room(this.p)
     const restore=resuming&&this.resumeFloor?.id===base?.stairs?.id&&base?.stairs&&Number.isFinite(this.resumeFloor?.above)
     this.y=restore?base.y+clamp(this.resumeFloor.above,0,base.top-base.y-.5):a.ground(p)
-    const arrival=travelling&&a.publicFloor(p,this.landing)
+    const arrival=(travelling&&a.publicFloor(p,this.landing))||(!resuming&&a.passArrival(p))
     this.landing=undefined
     const floor=resuming&&a.publicFloor(p,this.resumeFloor?.y)
     if(floor&&floor.id===this.resumeFloor?.id)this.y=floor.y

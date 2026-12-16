@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
+import {structureAt} from '../Elsewhere/src/grade.js'
 import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
 import {tile,surface,centerBox,dist,sub,unit,normal,add,along,GRID,linedRoute,vergeWalk} from '../src/geo.js'
@@ -45,8 +46,11 @@ test('Briar pass keeps its source climb without tilting the road across the hill
   const range=a=>Math.max(...a)-Math.min(...a)
   const source=path.map(q=>w.terrainAt(...q).elevation)
   assert.equal(range(source),12)
-  assert(range(path.map(mesh))>10)
-  assert(range(path.map(mesh))<13)
+  // The 12 m hillside rise is now slightly eased on the road. Check
+  // each deck height against the atlas, including both sector joins.
+  const survey=path.map(q=>structureAt(f.structure,q))
+  assert(range(survey)>9&&range(survey)<10)
+  for(const [i,q] of path.entries())assert(Math.abs(mesh(q)-survey[i])<.12)
   assert(parts.some(t=>t.solids.some(s=>s.fence===.82)))
   for(let i=1;i<path.length;i++){
     const a=path[i-1],b=path[i],v=normal(unit(sub(b,a)))

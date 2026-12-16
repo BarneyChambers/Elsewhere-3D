@@ -1,3 +1,4 @@
+import {mountainStructure,mountainLink,passConnector} from './mountain-pass.js'
 import {clearLamp} from './streetlights.js'
 import {parkedShell,roadworthy,streetBays} from './parking.js'
 import {stoneRail,riverside} from './chinese-rivers.js'
@@ -408,6 +409,8 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
 }
 export function ways(tile,f){
   const t=f.tags,w=width(t),m=tile.base,n=tile.near
+  if(f.pass&&(t.bridge||t.tunnel))return mountainStructure(tile,f)
+  if(f.pass&&passConnector(tile,f))return mountainLink(tile,f)
   const period=tile.district?.chinese
   if(period==='wharf'&&t.waterway)riverside(tile,f)
   segments(f,pad(tile.box,w/2+5),(a,b,u,v,s,e,len,k)=>{

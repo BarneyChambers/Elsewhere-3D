@@ -1,3 +1,4 @@
+import {structureAt} from '../Elsewhere/src/grade.js'
 import {add,clamp,centerBox,HALF,GRID,SIZE,segments,width,street,lane} from './geo.js'
 
 const stride=SIZE/GRID
@@ -28,7 +29,7 @@ export function cutRoadbeds(relief,origin,heights,features,plans){
       function sample(i){
         if(!profile.has(i)){
           const q=add(a,u,Math.min(length,i*spacing))
-          profile.set(i,relief.height(q[0],q[1],plans))
+          profile.set(i,f.pass?structureAt(f.structure,q):relief.height(q[0],q[1],plans))
         }
         return profile.get(i)
       }

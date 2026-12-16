@@ -11,12 +11,12 @@ function patch(d,p){
   const r=6,roads=[],land=[]
   for(const f of d.roads){
     const t=f.tags
-    if(t.tunnel&&!f.isle||t.highway==='steps')continue
+    if(t.tunnel&&!f.isle&&!f.pass||t.highway==='steps')continue
     const half=width(t)*.5,verge=vergeWalk(t)?2.05:.0
     const material=t.highway?materials[f.roadSurface||roadSurface(t)]||tarmac:tarmac
     for(let i=1;i<f.p.length;i++){
       const a=f.p[i-1],b=f.p[i]
-      if(segDist2(p,a,b)<(r+half+verge)**2)roads.push({a,b,half,verge,material,level:f.isle&&f.structure})
+      if(segDist2(p,a,b)<(r+half+verge)**2)roads.push({a,b,half,verge,material,level:(f.isle||f.pass)&&f.structure})
     }
   }
   for(const f of d.features){
