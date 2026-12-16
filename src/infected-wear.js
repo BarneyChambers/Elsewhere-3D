@@ -132,14 +132,9 @@ export class InfectedPacks{
     const world=this.world.copy(m),w=world.elements
     w[3]=w[7]=w[11]=0;w[15]=1
     world.multiply(mount)
-    // Collapse the bag into the torso through the same haze as the host.
-    if(a[15]<1){
-      const k=Math.sqrt(a[15])
-      for(let j=0;j<3;j++){
-        w[j+12]+=(1-k)*1.17*w[j+4]
-        w[j]*=k;w[j+4]*=k;w[j+8]*=k
-      }
-    }
+    // Share the carrier's visibility without changing its pose or size.
+    // Other rigid trim writes zero in this spare matrix element.
+    w[3]=1-a[15]
     w[15]=2 // rigid Batch instance in the shared world and depth shaders
     mesh.setMatrixAt(mesh.count++,world)
   }

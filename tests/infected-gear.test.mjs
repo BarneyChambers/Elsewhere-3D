@@ -104,6 +104,21 @@ test('three shared pack meshes follow the blended torso and release all instance
   }
   assert.equal(count,250)
   assert.equal(matrix.elements[7],.5)
+  const bag=view.scene.children[0]
+  bag.getMatrixAt(0,actual)
+  const full=actual.clone()
+  assert.equal(full.elements[3],0)
+  packs.begin()
+  matrix.elements[15]=.25
+  packs.add(bags[0],0,matrix,cross,0)
+  matrix.elements[15]=0
+  packs.add(bags[0],0,matrix,cross,0)
+  packs.flush()
+  assert.equal(bag.count,1,'a hidden carrier leaves no floating luggage')
+  bag.getMatrixAt(0,actual)
+  assert.equal(actual.elements[3],.75,'carry the hidden fraction in the rigid instance row')
+  actual.elements[3]=0
+  assert.deepEqual(actual,full,'partial coverage keeps the pack anchored at its original scale')
   packs.begin();packs.flush()
   assert(view.scene.children.every(m=>!m.visible&&!m.count))
 })

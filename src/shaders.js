@@ -373,6 +373,9 @@ uniform vec2 windVelocity;
   attribute vec3 dyed;
  #endif
  varying vec3 rest;
+ #ifdef DEBRIS
+  varying float crowdCoverage;
+ #endif
  #ifdef VEHICLE
   varying vec3 vehicleInfo;
  #endif
@@ -451,6 +454,9 @@ void main(){
  #include <skinning_vertex>
  #ifdef USE_INSTANCING
    rest=position;
+   #ifdef DEBRIS
+     crowdCoverage=1.-instanceMatrix[0].w;
+   #endif
    #if !defined(VEHICLE) && !defined(COACH)
    if(instanceMatrix[3].w>2.5){gl_Position=vec4(3.,3.,3.,1.);return;}
    if(instanceMatrix[3].w>1.5){
@@ -784,6 +790,9 @@ uniform sampler2D signs;
 #endif
 #ifdef WILDLIFE
  uniform sampler2D coat;
+#endif
+#ifdef DEBRIS
+ varying float crowdCoverage;
 #endif
 #ifdef INFECTED
  varying vec3 rest;
@@ -1939,13 +1948,15 @@ void main(){
    albedo*=texture(coat,st).rgb;
    spec=.021;
  #endif
- #ifdef INFECTED
-   if(d<.104||cutaway>.5)discard;
+ #if defined(INFECTED) || defined(DEBRIS)
    if(crowdCoverage<1.){
      // Stable screen-space coverage retains the opaque depth and fog passes.
      float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
      if(grain>=crowdCoverage)discard;
    }
+ #endif
+ #ifdef INFECTED
+   if(d<.104||cutaway>.5)discard;
    if(uniformRow<0){
      float grey=dot(albedo,vec3(.28,.64,.08));
      albedo=mix(albedo,grey*vec3(1.05,1.,.902),.093+.161*fract(identity*13.13));
