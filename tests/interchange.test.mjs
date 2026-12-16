@@ -91,7 +91,7 @@ test('passages, cross streets and platforms have real floors and accessible lift
 })
 
 test('lift entrances stay clear of kerb furniture and parked cars, including across sector edges',()=>{
-  for(const [seed,stops] of [['barney',['0C','4B']],['Ember-Field',['1B']],['Sea',['3D']]]){
+  for(const [seed,stops] of [['barney',['0C','4B']],['Ember-Field',['0D','1B']],['Sea',['3D']]]){
     const w=new World(seed),land=new Land(w),space=new Space()
     for(const stop of stops){
       const lift=w.cityLevels().find(f=>f.id.endsWith('/stop/'+stop[0]+'/lift/'+stop[1]))
@@ -104,7 +104,10 @@ test('lift entrances stay clear of kerb furniture and parked cars, including acr
       const apron=lobbies.find(f=>!f.level)
       assert.deepEqual(apron.p,door.p)
       assert.ok(!space.solid(apron.p,space.height(apron.p),.4))
-      assert.ok(Math.abs(space.height(apron.p)-apron.y+1.29)<.03)
+      const pavement=space.height(apron.p)
+      assert.equal(apron.y,pavement+1.29)
+      assert.equal(apron.levels.find(l=>!l.level).y,pavement)
+      assert(space.get(apron.p).fixtures.includes(apron))
     }
   }
 })

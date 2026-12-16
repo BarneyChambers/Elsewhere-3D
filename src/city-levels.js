@@ -186,16 +186,18 @@ function concourse(tile,f){
 
 function stationLift(tile,f){
   const s=f.p[0]
-  if(!tile.owns(s))return
   const {levels,u,code,side,z,name}=f.transit,v=normal(u),sign=side*z
-  const y=tile.h(s),upper=levels.find(l=>l.level===1),lower=levels.find(l=>l.level===-1)
+  // The centre of the shaft can be in the next sector. Only the sector
+  // under the front step knows the finished pavement after road cuts.
+  const apron=levels.find(l=>l.level===0).p
+  if(!tile.owns(apron))return
+  const y=tile.h(apron),upper=levels.find(l=>l.level===1),lower=levels.find(l=>l.level===-1)
   const base=lower?.y??y-.31,top=(upper?.y??y)+3.08
   const m=tile.base
   m.box(s,base,2.02,top-base,1.43,teal,T.metal,u,true)
   m.box(s,top-.24,2.13,.22,1.55,ochre,T.metal,u)
   tile.obstacle(s,u,2.02,1.43,base-.1,top-base+.1)
-  const apron=levels.find(l=>l.level===0).p
-  const landings=levels.map(l=>l.level===0?{...l,y:tile.h(apron),p:apron}:l)
+  const landings=levels.map(l=>l.level===0?{...l,y}:l)
   for(const l of landings){
     const inward=l.level?move(v,-sign):u,along=l.level?u:v
     const q=add(s,inward,l.level?.724:1.019),h=l.y
