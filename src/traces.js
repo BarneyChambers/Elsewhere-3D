@@ -103,6 +103,10 @@ export class Traces{
     this.marks.material.polygonOffsetUnits=-2
     this.breath=[];this.ripples=[];this.q=new Quaternion();this.lips=new Vector3()
   }
+  clear(scene=null){
+    this.breath.length=this.ripples.length=0
+    this.last=scene;this.emission=-1
+  }
   draw(view,g){
     const {player,quality}=view,[ox,oz]=view.origin
     const outdoor=!g.room&&!g.driving
@@ -115,7 +119,7 @@ export class Traces{
     // Emit from the animated mouth, retaining world-space positions. A puff
     // hangs in the air when the survivor turns away or sprints through it.
     const scene=g.photo?.game||g
-    if(this.last!==scene||this.now>g.time){this.breath.length=this.ripples.length=0;this.last=scene;this.emission=-1}
+    if(this.last!==scene||this.now>g.time)this.clear(scene)
     this.now=g.time
     const last=this.ripples.at(-1)
     if(!g.photo&&g.swimming&&!g.air&&(!last||g.time-last.t>(g.speed>.31?.237:.55))){

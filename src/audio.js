@@ -171,7 +171,10 @@ export class Sound{
     if(Object.hasOwn(cues,id))this.play(cues[id])
   }
   update(g,playing,listen=playing){
-    if(!this.live||!this.mixer||this.opts.mute||this.ctx.state!=='running')return
+    if(!this.live||!this.mixer||this.opts.mute||this.ctx.state!=='running'){
+      if(this.game&&this.game!==g){this.game=undefined;this.reset()}
+      return
+    }
     const m=this.mixer,t=this.ctx.currentTime
     if(g!==this.game){
       // A previous horde must not bleed through a new survivor's menu.

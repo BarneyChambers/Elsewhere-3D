@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,MeshBasicMaterial,Scene,Vector3} from 'three'
 import {View} from '../src/renderer.js'
+import {Traces} from '../src/traces.js'
+import {RoadEffects} from '../src/road-effects.js'
 import {SIZE} from '../src/geo.js'
 import {doorSwing} from '../src/interaction.js'
 import {shutterHeight} from '../src/garage-space.js'
@@ -136,4 +138,33 @@ test('the first close and distant infected shaders are linked before play withou
   assert.deepEqual(seen,[bands[0].material,bands[1].material])
   assert.equal(gl.target,previous)
   assert.equal(scene.children.length,0)
+})
+
+test('returning to the menu releases the last world and draw lists while keeping reusable effects',()=>{
+  const game={time:1,p:[0,0],vehicles:{},degrees:18,speed:0,yaw:0,swimming:true}
+  let drops=0
+  const view=Object.assign(Object.create(View.prototype),{
+    origin:[0,0],scene:new Scene(),quality:2,backdrop:{},sources:[],openLeaves:[{}],resize(){},
+    uniforms:{snow:{value:1},windVelocity:{value:{}},wakes:{value:[{set(){}},{}]}},
+    tiles:new Map(),interiors:new Map(),people:new Map(),objects:new Map(),trains:new Map(),
+    aircraft:new Map(),peerView:{reset(){}},gl:{renderLists:{dispose(){drops++}}}
+  })
+  const traces=view.traces=new Traces(view),road=view.roadEffects=new RoadEffects(view)
+  traces.draw(view,game)
+  road.draw(view,game)
+  assert.equal(traces.last,game)
+  assert.equal(road.scene,game)
+  assert.equal(traces.ripples.length,1)
+  const nodes=view.scene.children.slice()
+  view.reset()
+  assert(!traces.last&&!road.scene)
+  assert.equal(traces.ripples.length+view.openLeaves.length,0)
+  assert.equal(drops,1)
+  assert.deepEqual(view.scene.children,nodes)
+  const next={...game,time:2}
+  traces.draw(view,next)
+  road.draw(view,next)
+  assert.equal(traces.last,next)
+  assert.equal(road.scene,next)
+  assert.equal(traces.ripples.length,1)
 })

@@ -756,7 +756,8 @@ export class View {
   }
   reset(){
     this.clearPanorama();this.backdrop.value=0
-    this.sources.length=0
+    this.sources.length=this.openLeaves.length=0
+    this.traces.clear();this.roadEffects.clear(null)
     this.lamps=new LampPool()
     this.aircraft.clear()
     this.player?.reset()
@@ -775,6 +776,9 @@ export class View {
     this.people.clear();this.objects.clear()
     for(const train of this.trains.values())for(const car of train.cars)car.removeFromParent()
     this.trains.clear()
+    // The title screen may never render a replacement frame. Release
+    // references to the last visible sectors in all camera passes now.
+    this.gl.renderLists.dispose()
     this.origin=[0,0];this.framing={};this.lastHeight=undefined;this.camDistance=3.1;this.pressure=0;this.scale=1;this.resize()
   }
   pos(p,y,v=new V3()){return v.set(p[0]-this.origin[0],y,p[1]-this.origin[1])}

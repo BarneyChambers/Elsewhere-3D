@@ -112,6 +112,14 @@ Each prop model keeps separate visible instances for the main camera, shadow dep
 
 On the desktop Chrome development build based on `40b479c`, 24 views each at Gables, Club, Picket, Market, Forest and the Ember-Field horde produced identical colour at 960 × 540 High. Prop submissions fell from 117,224,152 triangles to 44,336,192 across all 144 views. Full scene draw calls fell from 30,572 to 26,658. These totals include extra views for reflections and shadows. They measure work submitted, not frame rate.
 
+### Returning to the title screen
+
+Drawing zero sectors can still leave a whole world in memory. After **Save and quit**, the trail effects previously held the last game and the renderer still had the last frame's draw lists. Both live past the end of a session. Reset the effects, open door references and lists before reusing this renderer. Muted audio also has to release its previous game when the title screen opens.
+
+To check, visit Timber Row (Gables) at 1280 × 720 High and wait for 25 loaded sectors. Take weak references to the simulation, space, sectors, base meshes and position arrays. Return to the title, allow another event loop turn, then request garbage collection with the Chrome DevTools Protocol. Check the weak references and `Runtime.getHeapUsage`. Repeat in the same tab and with the forest postcard.
+
+In two Gables visits with Chrome 158 on Windows, build `f7bfa4d` retained all 25 sector records and ten base meshes after each return. With the reset those counts were both zero. Array backing storage reported by Chrome went from 328.00 to 126.94 MiB at the title screen. JavaScript heap went from 127.20 to 98.25 MiB on the first return. These counters exclude the cost of the full browser process and graphics driver. Shared models and compiled programs stay available for the next session.
+
 ### Geometry and grass
 
 On 75 batches with 6,671,359 vertices across 25 sectors, the median time for generating bounding spheres fell from 72.36 to 35.19 ms over nine Node runs. Moving that work into the worker left about 0.009 ms of main-thread setup. All 75 matched the reference spheres.

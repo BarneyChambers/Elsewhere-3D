@@ -504,3 +504,17 @@ test('an unsupported powertrain bank keeps the original engine mix and does not 
   assert.equal(count,1)
   assert.ok(s.mixer.missing.has('engines'))
 })
+
+test('muting sound before leaving a world releases its simulation and resumes title audio on unmute',async()=>{
+  const ctx=audioContext(),opts=fakeSettings(),s=new Sound(opts,random)
+  await s.attach(ctx,banks)
+  const g=world({mode:'explore'})
+  g.readyAtSpawn()
+  s.update(g,true)
+  assert.equal(s.game,g)
+  opts.mute=true;s.volume()
+  s.update(null,false)
+  assert(!s.game)
+  opts.mute=false;ctx.currentTime=1;s.update(null,false)
+  assert(s.mixer.loops.has('west'))
+})

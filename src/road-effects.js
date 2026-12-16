@@ -128,7 +128,7 @@ export class RoadEffects{
     this.clear(null)
   }
   clear(scene){
-    this.scene=scene;this.time=-1;this.last=null;this.event=null
+    this.scene=scene;this.time=-1;this.last=null;this.event=null;this.lens=null
     this.marks=[];this.drops=[]
     this.wheels=[null,null,null,null]
     this.burning=null;this.scuffs=[null,null,null,null]
