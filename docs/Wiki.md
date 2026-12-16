@@ -212,6 +212,8 @@ At Birchway, follow the estuary past the salt marsh and look across the sheltere
 
 The local ground, map and movement follow each surveyed flood threshold. In flight the same thresholds are sampled on a coarser grid. The atlas slider previews the bands independently of game time. At Kaldvik, the slider follows the fjord from mouth to head and reports depth below sea level.
 
+[River survey](../Elsewhere/src/floodplain.js) · [Tidal shore](../Elsewhere/src/tidelands.js) · [Fjord sections](../Elsewhere/src/fjord.js) · [Atlas controls](../Elsewhere/app/waterscape-panel.js) · [Playable water levels](../src/waterscapes.js) · [Movement tests](../tests/waterscapes.test.mjs)
+
 ## Utilities Way
 
 On Halcyon, this service road branches from Wrenington Avenue. Press **M** for the local map, **L** for the facility survey and **N** for the atlas. Choose **Places → Infrastructure** to see the plans. A coloured square locates each yard. Dashes show underground pipes and cables.
