@@ -159,6 +159,114 @@ test('a backpack filled in transit leaves only the accepted overflow at the gues
   assert.deepEqual(a.cache[f.id],{})
 })
 
+test('a stalled link never charges an unsent pickup and retries against current stock',()=>{
+  const {a,b,guest,host,step,snapshots}=pair('explore')
+  const f=a.space.nearby(a.p,'containers',4)[0]
+  a.cache[f.id]={wood:3}
+  let writes=0
+  a.onSave=b.onSave=()=>writes++
+  step()
+  const send=host.send
+  host.send=()=>false
+  b.transfer(f,'wood',2)
+  b.transfer(f,'wood',2)
+  step()
+  assert.equal(a.cache[f.id].wood,3)
+  assert.equal(b.bag.wood,undefined)
+  assert.equal(writes,0)
+  assert.equal(a.transfer(f,'wood',1),1)
+  host.send=send
+  step()
+  assert.deepEqual(snapshots.at(-1).receipts,[[1,2,null],[2,0,null]])
+  assert.equal(a.bag.wood,1)
+  assert.equal(b.bag.wood,2)
+  assert.deepEqual(a.cache[f.id],{})
+  assert.deepEqual(b.cache[f.id],{})
+  assert.equal(writes,2)
+  a.drop('water')
+  step()
+  b.transfer(b.drops[0],'water')
+  host.send=()=>false
+  step()
+  guest.dispose()
+  host.reset()
+  assert.equal(a.cache[a.drops[0].id].water,1)
+  assert.equal(b.drops.length,0)
+})
+
+test('a stale pose preserves ticket guards and a delayed receipt settles once',()=>{
+  const {a,b,host,guest,step,intents}=pair()
+  const f=a.space.nearby(a.p,'containers',4)[0]
+  a.cache[f.id]={wood:2}
+  step()
+  b.transfer(f,'wood')
+  // No response can precede the actual send of its request.
+  guest.receive({kind:'snapshot',seq:2,receipts:[[1,1,null]]})
+  assert.equal(b.bag.wood,undefined)
+  host.sent=2
+  let delayed
+  const send=host.send
+  host.send=packet=>{delayed=wire(packet)}
+  step()
+  guest.update(.1,null)
+  host.update(.1,null)
+  assert.equal(b.transfer(f,'wood'),0)
+  guest.receive(delayed)
+  guest.receive(delayed)
+  assert.equal(b.bag.wood,1)
+  host.send=send
+  step()
+  host.receive(intents[0])
+  host.receive({...intents[0],seq:2})
+  step()
+  assert.equal(a.cache[f.id].wood,1)
+  assert.equal(b.cache[f.id].wood,1)
+  assert.equal(guest.pending.size,0)
+})
+
+test('distant changes persist across resets until a fresh row replaces them',()=>{
+  const {a,b,step,guest}=pair('explore')
+  const f=b.space.nearby(b.p,'containers',4)[0],door=b.space.nearby(b.p,'doors',4)[0]
+  a.p=[150,0]
+  a.cache[f.id]={wood:1}
+  b.cache[f.id]={wood:1}
+  step()
+  useDoor(b,door)
+  b.transfer(f,'wood')
+  guest.reset()
+  assert.ok(b.coopDirty.stock.has(f.id)&&b.coopDirty.doors.has(door.id))
+  b.harvest.regrowth[f.id]=b.clock+100
+  a.p=[0,0]
+  step()
+  assert.ok(!b.coopDirty.stock.size&&!b.coopDirty.doors.size)
+  assert.ok(b.coopLive.stock.has(f.id)&&b.coopLive.doors.has(door.id))
+  assert.ok(!Object.hasOwn(b.harvest.regrowth,f.id))
+})
+
+test('promotion keeps the latest actor state and personal drops, discarding temporary mirrors',()=>{
+  const {a,b,guest,step}=pair()
+  const z=infected('street/10',[1,-1],a.seedInt)
+  a.enemies.push(z)
+  a.drop('water')
+  b.drop('beans')
+  step()
+  z.p=[3,-1]
+  z.hp=18
+  step()
+  assert.notDeepEqual(b.enemies[0].p,z.p)
+  const mirror=b.drops.find(f=>f.id.startsWith('drop/party/'))
+  b.storeUntil(mirror.id,'water',b.clock+100)
+  guest.dispose()
+  const leader=new CoopWorld(b,{host:true,send(){}})
+  assert.deepEqual(b.enemies[0].p,z.p)
+  assert.equal(b.enemies[0].hp,18)
+  assert.equal(b.drops.length,1)
+  assert.equal(b.cache[b.drops[0].id].beans,1)
+  assert.ok(!Object.hasOwn(b.cache,mirror.id)&&!Object.hasOwn(b.storedExpiry,mirror.id))
+  assert.equal(b.transfer(mirror,'water'),0)
+  leader.dispose()
+})
+
 test('shared infected use host movement and health, then resume local simulation out of range',()=>{
   const {a,b,guest,step}=pair()
   const z=infected('house/1/front',[0,-2],a.seedInt)

@@ -1,5 +1,12 @@
 # Single-node K3s. Mount a versioned, immutable server bundle.
 apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: worlds, namespace: elsewhere3d}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
 kind: Service
 metadata: {name: game, namespace: elsewhere3d}
 spec:
@@ -38,6 +45,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
+        fsGroup: 1000
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: game
@@ -49,6 +57,8 @@ spec:
             - {name: PORT, value: "4173"}
             - {name: PUBLIC_ORIGIN, value: "https://GAME_HOST"}
             - {name: MAX_ROOMS, value: "4"}
+            - {name: MAX_WORLDS, value: "128"}
+            - {name: WORLD_DIR, value: /data}
             - name: HOST_KEY
               valueFrom:
                 secretKeyRef: {name: creator, key: key}
@@ -61,6 +71,7 @@ spec:
             limits: {cpu: "1", memory: 256Mi}
           volumeMounts:
             - {name: release, mountPath: /app, readOnly: true}
+            - {name: worlds, mountPath: /data}
           readinessProbe:
             httpGet: {path: /healthz, port: 4173}
             periodSeconds: 3
@@ -69,7 +80,76 @@ spec:
             periodSeconds: 15
             timeoutSeconds: 3
       volumes:
+        - name: worlds
+          persistentVolumeClaim: {claimName: worlds}
         - name: release
           hostPath:
             path: /opt/elsewhere3d/releases/RELEASE_ID
             type: Directory
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: snapshots, namespace: elsewhere3d}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 4Gi}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: snapshots, namespace: elsewhere3d}
+spec:
+  podSelector: {matchLabels: {app: snapshots}}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress: []
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: snapshots, namespace: elsewhere3d}
+spec:
+  schedule: "27 4 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels: {app: snapshots}
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: snapshot
+              image: docker.io/library/node@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+              command: [node, /app/tools/backup-worlds.mjs, /data, /snapshots]
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
+              resources:
+                requests: {cpu: 25m, memory: 32Mi}
+                limits: {cpu: "0.5", memory: 128Mi}
+              volumeMounts:
+                - {name: release, mountPath: /app, readOnly: true}
+                - {name: worlds, mountPath: /data, readOnly: true}
+                - {name: snapshots, mountPath: /snapshots}
+          volumes:
+            - name: release
+              hostPath:
+                path: /opt/elsewhere3d/releases/RELEASE_ID
+                type: Directory
+            - name: worlds
+              persistentVolumeClaim: {claimName: worlds}
+            - name: snapshots
+              persistentVolumeClaim: {claimName: snapshots}

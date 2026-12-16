@@ -54,7 +54,7 @@ if(key&&/^[0-9a-f]{32}([0-9a-f]{32})?$/.test(key)){
   }).catch(()=>{notice.textContent='Could not load the game. Check your connection and allow site data, then try again.'})
 }
 </script></html>`
-async function respond(page,req,res,gate){
+async function respond(page,req,res,gate,catalog){
   const path=req.url.split('?',1)[0]
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
@@ -65,6 +65,14 @@ async function respond(page,req,res,gate){
       'Set-Cookie':gate.cookie+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800'}).end()
   }
   if(!['GET','HEAD'].includes(req.method))return res.writeHead(405,{Allow:'GET, HEAD'}).end()
+  if(path==='/worlds'&&catalog){
+    res.setHeader('Cache-Control','no-store')
+    const auth=req.headers.authorization
+    const key=auth===undefined?undefined:auth.match(/^Bearer ([0-9a-f]{32}|[0-9a-f]{64})$/)?.[1]||null
+    const worlds=catalog(key)
+    if(!worlds)return res.writeHead(403).end()
+    return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({worlds}))
+  }
   if(path==='/healthz')return res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'}).end('ok\n')
   if(!['/','/index.html','/Elsewhere%203D.html'].includes(path))return res.writeHead(404).end()
   if(gate&&!req.headers.cookie?.split(/;\s*/).includes(gate.cookie)){
@@ -87,7 +95,7 @@ async function respond(page,req,res,gate){
 }
 export function createGameServer({page=builtPage,...options}={}){
   const server=createServer({headersTimeout:10000,requestTimeout:30000},(req,res)=>{
-    respond(page,req,res,gate).catch(()=>{
+    respond(page,req,res,gate,rooms.catalog).catch(()=>{
       if(!res.headersSent)res.writeHead(503).end()
       else res.destroy()
     })
@@ -116,7 +124,8 @@ async function start(){
   }
   if(process.argv.includes('--compress'))return compressPage(builtPage)
   const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||4173)
-  const {server,stop}=createGameServer({origin:process.env.PUBLIC_ORIGIN,hostKey:process.env.HOST_KEY,maxRooms:Number(process.env.MAX_ROOMS||100)})
+  const {server,stop}=createGameServer({origin:process.env.PUBLIC_ORIGIN,hostKey:process.env.HOST_KEY,
+    maxRooms:Number(process.env.MAX_ROOMS||100),worldDir:process.env.WORLD_DIR,maxWorlds:Number(process.env.MAX_WORLDS||128)})
   server.listen(port,host,()=>console.log('Elsewhere 3D running at '+(process.env.PUBLIC_ORIGIN||'http://'+host+':'+server.address().port)))
   const shutdown=()=>{
     watcher?.close()

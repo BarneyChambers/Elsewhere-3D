@@ -1,4 +1,5 @@
 import {CoopWorld} from './coop-world.js'
+import {checkpoint,restoreCheckpoint,applyShared} from './coop-save.js'
 import {turn,dist2,mix,clamp} from './geo.js'
 
 const round=n=>Math.round(n*1000)/1000
@@ -8,7 +9,7 @@ const ready=socket=>socket?.readyState===1
 const maxQueue=32768
 
 // Absolute doubles preserve precision across the atlas. Send millimetres
-// and milliradians, never animation bones, generated geometry or save files.
+// and milliradians. Checkpoints use a separate, acknowledged message.
 export function pose(g,paused){
   const v=g.driving&&g.vehicles[g.driving]
   return {p:g.p.map(round),y:round(g.y),yaw:round(g.yaw%(2*Math.PI)),
@@ -57,13 +58,15 @@ export class CoopSession{
     this.socket=socket
     this.state='connecting'
     this.seq=this.attempts=0
+    this.writeSeq=this.writeAfter=0
   }
   get invite(){return this.room?(this.inviteOrigin||this.origin)+'/#join='+this.room:''}
   get status(){
     if(this.state==='closed')return this.problem||'Room closed'
     if(this.state==='connecting')return 'Connecting…'
     if(this.state==='retry')return 'Reconnecting…'
-    if(!this.other)return this.host?'Waiting for a guest':'Waiting for the host'
+    if(this.saveProblem)return 'Save failed · press Esc'
+    if(!this.other)return this.durable?'Online · 1 of 2':this.host?'Waiting for a guest':'Waiting for the host'
     const peer=this.game?.peer
     return this.other.name+(peer?.dead?' · fallen':peer?.paused?' · in menu':this.game&&!peer?' · waiting':' · connected')
   }
@@ -79,6 +82,7 @@ export class CoopSession{
       clearTimeout(this.deadline)
       socket.close()
       if(!this.room)return this.finish('Could not reach the game server. Check the connection and try again.')
+      this.cancelSaves('Disconnected before the server confirmed the save.')
       this.setPeer(null)
       this.state='retry'
       this.disconnected??=performance.now()
@@ -89,7 +93,7 @@ export class CoopSession{
     this.deadline=setTimeout(failed,10000)
     socket.onopen=()=>{
       if(this.ws!==socket)return
-      socket.send(JSON.stringify(this.room?
+      socket.send(JSON.stringify(this.reclaim?{...this.hello,room:this.room}:this.room?
         {type:'resume',room:this.room,token:this.token,build:this.hello.build}:this.hello))
     }
     socket.onclose=failed
@@ -98,21 +102,131 @@ export class CoopSession{
       let m
       try{m=JSON.parse(e.data)}catch{return this.finish('Unreadable reply from the room server.')}
       const now=performance.now()
-      if(m.type==='error')return this.finish(m.message)
+      if(m.type==='error'){
+        // A restarted server remembers the world but has lost its live seat tokens.
+        if(this.durable&&m.code==='resumeExpired'&&!this.reclaim){
+          this.reclaim=true
+          return failed()
+        }
+        return this.finish(m.message)
+      }
       if(m.type==='welcome'){
         clearTimeout(this.deadline)
+        const returning=!!this.room
         this.room=m.room;this.token=m.token;this.host=m.role==='host';this.settings=m.game
+        this.profile=m.profile||{name:this.hello.name,outfit:this.hello.outfit}
+        this.durable=!!m.durable
+        this.reclaim=false
+        this.personal=m.personal
         this.inviteOrigin=m.inviteOrigin
         this.state='online';this.attempts=0;this.disconnected=null
         this.setPeer(m.peer)
+        this.authority(m,returning)
+        if(this.game&&this.durable){
+          this.active()
+          this.save()
+        }
         this.change()
+      }else if(m.type==='leader'){
+        this.authority(m,true)
+        this.change()
+      }else if(m.type==='shared'){
+        this.revision=m.revision
+        this.shared=m.shared
+        this.game?.coopLive?.doors.clear()
+        this.game?.coopLive?.stock.clear()
+      }else if(m.type==='saved'||m.type==='saveError'){
+        if(this.writing?.seq!==m.seq)return
+        if(m.type==='saved')this.revision=Math.max(this.revision,m.revision)
+        this.written(m.type==='saved'?'':m.message||'Server save failed.')
       }else if(m.type==='peer'){
         this.setPeer(m.peer)
         this.change()
       }else if(m.type==='pong')this.rtt=Math.max(0,Math.round(now-m.t))
       else if(this.other&&m.type==='pose')this.motion.add(m,now)
-      else if(this.other&&m.type==='world'&&this.game?.peer)this.world?.receive(m.data)
+      else if(this.other&&m.type==='world')this.world?.receive(m.data)
     }
+  }
+  // Ownership controls invites. Simulation follows the server's choice of
+  // active player, including when only the invited player is online.
+  authority(m,returning){
+    const changed=this.leader!==(m.leader??this.host)
+    const current=!changed&&this.leader&&this.revision===m.revision
+    this.leader=m.leader??this.host
+    this.revision=m.revision
+    this.shared=m.shared
+    if(!returning||!this.game||!this.durable)return
+    if(changed)this.bindWorld()
+    if(!current&&this.shared)applyShared(this.game,this.shared)
+    if(this.leader){
+      this.game.coopDirty?.stock.clear()
+      this.game.coopDirty?.doors.clear()
+    }
+  }
+  restore(){
+    return this.durable?restoreCheckpoint(this.settings,this.personal,this.shared):null
+  }
+  prepare(g){
+    if(this.durable&&this.shared)applyShared(g,this.shared,this.personal)
+  }
+  active(){
+    if(this.durable&&ready(this.ws)&&this.state==='online')this.ws.send('{"type":"active"}')
+  }
+  get saveStatus(){
+    if(this.state!=='online')return 'Offline · waiting for the world server'
+    if(this.saveProblem)return this.saveProblem
+    if(this.writing||this.queued)return 'Saving to server…'
+    return this.savedAt?'Saved to server · '+this.savedAt.toLocaleTimeString():'Server autosave enabled'
+  }
+  // Coalesce inventory bursts. One outstanding write and one pending request
+  // keep revisions ordered, and Save and leave waits for the newest state.
+  save(){
+    if(!this.durable)return Promise.resolve(true)
+    if(!this.game?.ready||this.state!=='online'||!ready(this.ws))return Promise.resolve(false)
+    if(this.queued)return this.queued.promise
+    let resolve
+    const promise=new Promise(r=>{resolve=r})
+    this.queued={promise,resolve}
+    this.flush()
+    return promise
+  }
+  flush(){
+    if(!this.queued||this.writing)return
+    const delay=this.writeAfter-performance.now()
+    if(delay>0){
+      this.writeTimer=setTimeout(()=>this.flush(),Math.ceil(delay))
+      return
+    }
+    if(!this.game?.ready||!ready(this.ws)||this.ws.bufferedAmount>262144)
+      return this.cancelSaves('Network busy. Retry the save before leaving.')
+    const seq=++this.writeSeq
+    this.writing={seq,resolve:this.queued.resolve}
+    this.queued=null
+    this.writeAfter=performance.now()+1100
+    try{
+      const data=checkpoint(this.game,this.leader)
+      const raw=JSON.stringify({type:'checkpoint',seq,revision:this.revision,...data})
+      if(new TextEncoder().encode(raw).length>1048576)throw Error('Save exceeds 1 MB. Export a backup.')
+      this.ws.send(raw)
+      this.ackTimer=setTimeout(()=>{
+        this.cancelSaves('Save timed out. Reconnecting…')
+        this.ws?.close(4000,'Save timeout')
+      },10000)
+    }catch(e){this.written(e.message||'Could not save this survivor.')}
+  }
+  written(problem){
+    clearTimeout(this.ackTimer)
+    this.saveProblem=problem
+    if(!problem)this.savedAt=new Date()
+    this.writing.resolve(!problem)
+    this.writing=null
+    this.flush()
+  }
+  cancelSaves(problem){
+    clearTimeout(this.writeTimer);clearTimeout(this.ackTimer)
+    if(this.writing||this.queued)this.saveProblem=problem
+    this.writing?.resolve(false);this.queued?.resolve(false)
+    this.writing=this.queued=null
   }
   setPeer(profile){
     this.other=profile
@@ -126,7 +240,13 @@ export class CoopSession{
     this.detach()
     this.game=g
     if(this.state==='closed')return
-    this.world=new CoopWorld(g,{host:this.host,refresh,send:data=>{
+    this.refresh=refresh
+    this.bindWorld()
+    this.active()
+  }
+  bindWorld(){
+    this.world?.dispose()
+    this.world=new CoopWorld(this.game,{host:this.leader,refresh:this.refresh,send:data=>{
       if(!this.other||!ready(this.ws)||this.ws.bufferedAmount>maxQueue)return false
       this.ws.send(JSON.stringify({type:'world',data}))
       return true
@@ -135,7 +255,7 @@ export class CoopSession{
   }
   suspend(){
     if(this.game)this.game.peer=null
-    this.world?.reset()
+    this.world?.stale()
     this.lastPose=null;this.nextPose=0
   }
   detach(){
@@ -152,7 +272,6 @@ export class CoopSession{
     const g=this.game
     if(!g||!this.other)return
     const sample=this.motion.sample(now)
-    if(!sample&&g.peer)this.world.reset()
     g.peer=sample?{...this.other,...sample}:null
     if(now>=this.nextPose){
       this.nextPose=Math.max(now+tick*.75,this.nextPose+tick)
@@ -169,6 +288,7 @@ export class CoopSession{
   }
   finish(problem){
     clearTimeout(this.deadline);clearTimeout(this.retry)
+    this.cancelSaves(problem||'Session closed.')
     if(ready(this.ws)&&!problem)this.ws.send(JSON.stringify({type:'leave'}))
     const socket=this.ws
     this.ws=null

@@ -250,7 +250,8 @@ export function panel(app){
   let title,tag=loc,body,size=''
   switch(id){
     case 'multiplayer':
-      title=app.data.room?'Join world':app.online?.room&&app.online.state!=='closed'?'Invite a friend':'Multiplayer'
+      title=app.data.room?'Join world':app.online?.room&&app.online.state!=='closed'?'Invite a friend':
+        app.data.pick?'Your worlds':app.data.worlds?'New world':'Multiplayer'
       tag='Private co-op  /  2 players';size='crewMenu'
       body=lobby(app)
       break
@@ -278,7 +279,7 @@ export function panel(app){
       break
     case 'saving':
       title='Saving…'
-      body='<p role="status">Waiting for local storage to confirm your progress.</p>'
+      body='<p role="status">'+(app.online?.durable?'Waiting for the world server to confirm your progress.':'Waiting for local storage to confirm your progress.')+'</p>'
       break
     case 'saveFailed':
       title='Progress not saved'
@@ -343,7 +344,7 @@ export function panel(app){
       title=g.partner.name;tag=profile(g.partner).trade+'  /  '+(g.partner.joined?'Companion':'88.4 FM')
       body=conversation(g);size='talk';break
     case 'loot':{
-      const f=app.data,a=g.cache[f.id],context=priceContext(g)
+      const f=app.data,a=g.cache[f.id]||{},context=priceContext(g)
       title=f.name;tag='Search   /   '+g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg';size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
       const fridge=f.fitting==='fridge'
@@ -460,7 +461,7 @@ export function panel(app){
       title='You died';tag='Day '+pad2(g.day)+'  /  '+g.town
       body=(g.deathCause?`<h3>${esc(g.deathCause)} · ${g.date}</h3>`:'')+
         `<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(g.seed)}</p>`+
-        actions(button('quit',app.online?.host?'End session':'Main menu','back'),app.online?'':button('retry','New survivor','arrow','primary'));break
+        actions(button('quit',app.online?.host&&!app.online.durable?'End session':'Main menu','back'),app.online?'':button('retry','New survivor','arrow','primary'));break
     case 'results':{
       const r=app.result
       title='Horde test';tag=r.status+'  /  '+g.round.size+' infected'

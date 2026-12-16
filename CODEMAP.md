@@ -59,6 +59,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Draw the scene | [tiles](src/tiles.js) → [mesh](src/mesh.js) → [renderer](src/renderer.js) → [shaders](src/shaders.js) → [sector-culling](src/sector-culling.js) | [mesh](tests/mesh.test.mjs) · [render](tests/render.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) |
 | Run the title screen | [shell.html](src/shell.html) → [files](src/files.js) → [main](src/main.js) → [game-pointer](src/game-pointer.js) → [panels](src/panels.js) | [game-pointer](tests/game-pointer.test.mjs) · [gameplay](tests/gameplay.test.mjs) |
 | Host or join a private room | [serve](tools/serve.mjs) → [rooms](tools/rooms.mjs) → [lobby](src/coop-menu.js) → [main](src/main.js) → [session](src/coop-session.js) → [world](src/coop-world.js) → [other survivor](src/peer-view.js) | [rooms](tests/rooms.test.mjs) · [session](tests/coop-session.test.mjs) · [shared state](tests/coop-world.test.mjs) · [animation](tests/peer-view.test.mjs) |
+| Return to a saved multiplayer world | [session](src/coop-session.js) → [checkpoint](src/coop-save.js) → [rooms](tools/rooms.mjs) → [SQLite](tools/world-store.mjs) → [snapshots](tools/backup-worlds.mjs) | [validation](tests/coop-save.test.mjs) · [persistence](tests/room-persistence.test.mjs) · [recovery](tests/coop-recovery.test.mjs) |
 | Start from a Postcard | [field-guide](tools/field-guide.mjs) → [postcards](src/postcards.js) → [main](src/main.js) → [game](src/game.js) → [spawn](src/spawn.js) | [field-guide](tests/field-guide.test.mjs) · [postcards](tests/postcards.test.mjs) |
 | Build the offline wiki | [Wiki.md](docs/Wiki.md) → [wiki builder](tools/wiki.mjs) → [index.html](tools/wiki/index.html) → [wiki.css](tools/wiki/wiki.css) → [wiki viewer](tools/wiki/wiki.js) | [wiki](tests/wiki.test.mjs) |
 | Save and return | [game](src/game.js) → [saves](src/saves.js) → [worker](src/worker.js) → [Atlas · saves](https://github.com/BarneyChambers/Elsewhere/blob/main/src/saves.js) → [Atlas · revision](https://github.com/BarneyChambers/Elsewhere/blob/main/src/revision.js) | [gameplay](tests/gameplay.test.mjs) · [relocation](tests/relocation.test.mjs) · [Atlas · saves](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/saves.test.js) |
@@ -131,8 +132,11 @@ Unpack the inline payloads, claim a save slot or start a separate copy. Validate
 Create a two-player room, join with a URL, reconcile the nearby simulation and draw the other survivor. Hosting packages keep the atlas inside the same pinned game build.
 
 - **Source** [lobby](src/coop-menu.js) · [session](src/coop-session.js) · [shared world](src/coop-world.js) · [other player](src/peer-view.js)
+- **Source** [online checkpoints](src/coop-save.js)
 - **Tests** [rooms](tests/rooms.test.mjs) · [session](tests/coop-session.test.mjs) · [world](tests/coop-world.test.mjs) · [other player](tests/peer-view.test.mjs)
+- **Tests** [checkpoint format](tests/coop-save.test.mjs) · [durable rooms](tests/room-persistence.test.mjs) · [restart and recovery](tests/coop-recovery.test.mjs)
 - **Tools** [rooms](tools/rooms.mjs) · [pack](tools/package-server.mjs) · [tunnel](tools/online.mjs) · [load test](tools/relay-benchmark.mjs) · [launcher](Host-online.cmd)
+- **Tools** [saved worlds](tools/world-store.mjs) · [daily backup](tools/backup-worlds.mjs)
 - **Project** [Dockerfile](deploy/Dockerfile) · [game](deploy/game.yaml) · [ingress](deploy/ingress.yaml)
 - **Docs** [Multiplayer](docs/Multiplayer.md)
 

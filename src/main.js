@@ -168,9 +168,29 @@ class App{
     mainMenu(this.saved,this.settings);update('messages','')
     document.title='Elsewhere 3D'
   }
-  lobby(room=null){
-    this.show('multiplayer',{room,seed:randomSeed(),name:room?'Guest':'Host',
-      outfit:room?'female-mechanic':'hiker',mode:'explore'})
+  async lobby(room=null){
+    const data={room,seed:randomSeed(),name:room?'Guest':'Host',
+      outfit:room?'female-mechanic':'hiker',mode:'explore',checking:location.protocol!=='file:'}
+    this.show('multiplayer',data)
+    if(!data.checking)return
+    try{
+      const key=room||this.hostKey
+      const response=await fetch('/worlds',{cache:'no-store',signal:AbortSignal.timeout(10000),
+        headers:key?{Authorization:'Bearer '+key}:{}})
+      if(response.ok){
+        const {worlds}=await response.json()
+        data.worlds=worlds
+        data.pick=!room&&worlds.length>0
+        if(room&&worlds[0]?.name){
+          data.returning=true
+          data.name=worlds[0].name;data.outfit=worlds[0].outfit
+        }
+      }else if(response.status===403){
+        data.error=room?'This invite is unavailable. Ask for a new link.':'Open your private host shortcut or use an invite to join a world.'
+      }else if(response.status!==404)throw Error()
+    }catch{data.error='Could not reach your worlds. Check your connection and try again.'}
+    data.checking=false
+    if(this.panelId==='multiplayer'&&this.data===data)panel(this)
   }
   leaveRoom(){
     this.online?.finish()
@@ -180,23 +200,30 @@ class App{
       if(inviteRoom(location.hash))history.replaceState(null,'',location.pathname+location.search)
     }
   }
-  openRoom(){
+  openRoom(index){
     if(this.panelId!=='multiplayer'||this.online&&this.online.state!=='closed')return
     const d=this.data
-    d.name=$('crewName').value.trim()||(d.room?'Guest':'Host')
-    d.outfit=$('crewOutfit').value
-    if(!d.room){
+    const selected=d.pick&&d.worlds[index]
+    if(d.checking||d.error||d.pick&&!selected)return
+    if(selected){
+      d.name=selected.name;d.outfit=selected.outfit
+    }else if(!d.returning){
+      d.name=$('crewName').value.trim()||(d.room?'Guest':'Host')
+      d.outfit=$('crewOutfit').value
+    }
+    if(!d.room&&!selected){
       d.seed=$('crewSeed').value.trim()||randomSeed()
       d.mode=document.querySelector('input[name="crewMode"]:checked').value
     }
     const hello={build:GAME_FILES.build,name:d.name,outfit:d.outfit,...(d.room?
-      {type:'join',room:d.room}:{type:'host',seed:d.seed,mode:d.mode,hostKey:this.hostKey,
+      {type:'join',room:d.room}:selected?{type:'host',room:selected.room,hostKey:this.hostKey}:
+      {type:'host',seed:d.seed,mode:d.mode,hostKey:this.hostKey,
         nonce:crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff})}
-    document.querySelector('[data-do="openRoom"]').disabled=true
+    for(const b of document.querySelectorAll('[data-do^="openRoom"],[data-do="newWorld"]'))b.disabled=true
     $('crewProblem').textContent='Connecting…'
     const session=this.online=new CoopSession({hello,origin:location.origin,change:()=>{
       if(this.online!==session)return
-      if(this.panelId==='multiplayer'&&!session.host&&session.state==='online'){
+      if(this.panelId==='multiplayer'&&(!session.host||selected)&&session.state==='online'){
         this.setOut()
       }else if(this.panelId==='multiplayer'||this.panelId==='pause')panel(this)
       else if(this.game?.ready&&session.problem)this.game.message(session.problem,7)
@@ -206,9 +233,10 @@ class App{
   setOut(){
     const s=this.online
     if(this.panelId!=='multiplayer'||s?.state!=='online')return
-    this.outfit=s.hello.outfit
+    this.outfit=s.profile.outfit
     this.link=null
-    this.start({...s.settings,testKit:true})
+    try{this.start({...s.settings,testKit:true,saved:s.restore()})}
+    catch(e){this.error(e)}
   }
   roomFrame(t,dt){
     const s=this.online
@@ -222,6 +250,7 @@ class App{
     hud.toggleAttribute('data-wait',!this.game.peer)
     if($('crewStatus'))$('crewStatus').textContent=status
     if($('crewPing'))$('crewPing').textContent=ping
+    if(s.durable&&this.panelId==='pause')this.saveStatus(s.saveStatus)
   }
   async copyInvite(){
     const field=$('crewLink'),note=$('copyResult')
@@ -266,6 +295,7 @@ class App{
       const eager=flyTo&&sectorWorkers(navigator)>2
       const create=begin.then(start=>{
         const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege,rules})
+        this.online?.prepare(g)
         if(eager&&this.world===world&&this.loading)this.surveyFlight(g,setup)
         return {start,g}
       })
@@ -288,6 +318,7 @@ class App{
     g.onSave=()=>this.save()
     g.sound=(ev,p,amp,y,follow)=>this.audio.play(ev,g,p,amp,y,follow)
     g.onDead=()=>{
+      if(this.online?.durable)this.online.save()
       if(this.panelId)this.resume(false)
       if(!g.benchmark&&!this.online){
         if(this.saved&&runId(this.saved)===runId(g))this.saved=null
@@ -320,7 +351,7 @@ class App{
     if(this.online){
       // Offset only the arriving guest. Both players still generate the
       // exact same starting area, mission and containers from seed + nonce.
-      if(!travel&&!this.online.host){
+      if(!travel&&!resume&&!this.online.host){
         const spot=g.space.safeSpot([g.p[0]+Math.cos(g.yaw)*1.85,g.p[1]+Math.sin(g.yaw)*1.85],.46,true,3,null,g.y)
         if(spot){g.p=spot;g.y=g.space.height(spot,g.y);g.room=g.space.room(spot,g.y);g.updateContext()}
       }
@@ -471,7 +502,7 @@ class App{
   }
   save(){
     const g=this.game
-    if(this.online)return Promise.resolve(true)
+    if(this.online)return this.online.save()
     if(!g?.ready||g.dead||g.benchmark||this.loading||g.trainTrip||this.panelId==='error')return
     let state
     this.saveProblem=''
@@ -495,8 +526,14 @@ class App{
   async saveAndQuit(){
     if(this.game?.benchmark){this.home();return}
     this.show('saving')
-    if(await this.save())this.home()
-    else this.show('saveFailed')
+    if(await this.save()){
+      const list=this.online?.durable&&this.online.host
+      this.home()
+      if(list)this.lobby()
+    }else{
+      if(this.online)this.saveProblem=this.online.saveProblem||'The world server did not confirm the save.'
+      this.show('saveFailed')
+    }
   }
   async export(selected){
     let world=selected?null:this.world
@@ -611,7 +648,13 @@ class App{
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
       this.audio.play(cmd==='close'||cmd==='resume'?'back':'ui')
     if(cmd==='multiplayer')this.lobby()
-    else if(cmd==='openRoom')this.openRoom()
+    else if(cmd==='openRoom')this.openRoom(k)
+    else if(cmd==='newWorld'||cmd==='myWorlds'){
+      if(this.panelId!=='multiplayer'||this.online&&this.online.state!=='closed')return
+      this.data.pick=cmd==='myWorlds'
+      panel(this)
+    }
+    else if(cmd==='reloadWorlds')this.lobby(this.data.room)
     else if(cmd==='setOut')this.setOut()
     else if(cmd==='copyInvite')await this.copyInvite()
     else if(cmd==='regroup'&&g?.peer){
@@ -801,7 +844,7 @@ class App{
       if(this.data?.vehicle&&g.serviceVehicle(k,this.data)){this.save();panel(this)}
     }else if(cmd==='take'||cmd==='stow'||cmd==='all'){
       const c=this.data
-      if(cmd==='all')for(const [id,n] of Object.entries(g.cache[c.id]))g.transfer(c,id,n)
+      if(cmd==='all')for(const [id,n] of Object.entries(g.cache[c.id]||{}))g.transfer(c,id,n)
       else g.transfer(c,k,1,cmd==='stow')
       if(!Object.keys(g.cache[c.id]||{}).length&&!c.storage){g.cleanDrop(c);this.resume()}
       else panel(this)

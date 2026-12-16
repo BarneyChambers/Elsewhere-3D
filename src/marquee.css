@@ -1,5 +1,12 @@
 /* Keep the private lobby in the title screen's existing type and palette. */
 .crewForm{display:grid;gap:17px}
+.crewWorlds{display:grid;gap:9px;margin:18px 0;max-height:45vh;overflow:auto}
+.crewWorld{display:grid;grid-template-columns:auto minmax(0,1fr) auto;text-align:left;align-items:center;gap:14px;padding:17px 14px;cursor:pointer;color:var(--warm);background:#04172299;border:1px solid var(--line);font:400 22px var(--credit);letter-spacing:.05em}
+.crewWorld:hover,.crewWorld:focus-visible{background:#75422466;border-color:var(--warm)}
+.crewWorld strong{font-weight:400;overflow-wrap:anywhere}
+.crewWorld small{display:block;font:500 15px/1.35 Barlow,sans-serif;color:var(--paper);letter-spacing:normal}
+.crewWorld .crewHere{color:#a9f5de}
+.crewWorld span:last-child{text-align:right}
 .crewPair,.crewModes,.crewLink{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .crewForm label{display:grid;gap:7px;min-width:0}
 .crewForm label>span,.crewStrip,.crewDetails{display:flex;align-items:center;gap:10px;color:var(--warm);font:400 20px var(--credit);letter-spacing:.06em}
