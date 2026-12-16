@@ -334,7 +334,7 @@ export function applyFrame(g,f,context={}){
     if(f[k]==null)delete g[k]
     else g[k]=f[k]
   }
-  if(f.partner===null)g.partner=null
+  if(Object.hasOwn(f,'partner'))g.partner=f.partner
   if(Object.hasOwn(f,'flight'))g.flight=f.flight
   if(f.effects)g.effects.flying=f.effects
   if(rebuild)g.reindex()

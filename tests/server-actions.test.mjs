@@ -160,6 +160,23 @@ test('crowds, weather, glazing and nearby drops reconcile within the live frame 
   assert.equal(client.cache[client.drops.at(-1).id].water,1)
 })
 
+test('companion motion and departure reconcile while skipped frames preserve the last pose',()=>{
+  const server=start(),client=start(),tx={},rx={}
+  const send=()=>applyFrame(client,wire(makeFrame(server,tx)),rx)
+  server.partner={id:'crew/25',p:[3,2],trail:[{p:[2,1]}],joined:true}
+  send()
+  assert.deepEqual(client.partner?.p,[3,2])
+  assert.deepEqual(client.partner.trail,[])
+  server.partner.p=[3,4]
+  send()
+  assert.deepEqual(client.partner.p,[3,4])
+  server.partner=null
+  send()
+  assert.deepEqual(client.partner.p,[3,4])
+  send()
+  assert.equal(client.partner,null)
+})
+
 test('street frames interpolate, then transfer a recovered car to a single persistent deck',()=>{
   const server=start(),client=start(),tx={},rx={}
   const pose={p:[...server.p],u:[0,1],y:server.y,yaw:0,v:3,travel:4}
