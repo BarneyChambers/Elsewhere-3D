@@ -152,12 +152,12 @@
     "200 occupation designs are integrated across four rigs and three detail levels. Review the silhouettes and costume details in motion and at dusk."
   ],
   "PRF-03": [
-    "ccda638",
-    "P displays a rolling frame p95, 1% low and mouse input to draw submission. It cannot measure presentation delay. Record live GPU timings before closing the issue."
+    "aaa5b0a",
+    "Export timings lists the ten slowest frames and separates simulation, draw submission, HUD and streaming CPU work. Input timestamps end at submission. GPU and presentation time are still unmeasured."
   ],
   "PRF-04": [
-    "ccda638",
-    "Sector preparation now runs with up to two jobs and one new dispatch after each draw. In the CPU sample, median mesh preparation fell from 0.423 to 0.095 ms. Verify fast travel on target hardware."
+    "aaa5b0a",
+    "Terrain blocking the player now takes priority over predicted scenery. Movement waits at the last loaded position and shows feedback after 150 ms on foot or in a car. Four-sector CPU trials measured 5.663 → 4.420 ms median receive, decode and integration. Verify sustained travel through delayed areas."
   ],
   "MOV-03": [
     "ccda638",
@@ -166,5 +166,21 @@
   "UX-08": [
     "ccda638",
     "The shared Elsewhere wiki links controls and game systems to implementation files and tests. The tracker and wiki link to each other online and offline. Review key changes alongside the guide."
+  ],
+  "PRF-02": [
+    "aaa5b0a",
+    "The 20-second Horde test records living, pursuing, submitted and in-frustum counts per frame. Export the JSON to check the sample. Four warmed CPU trials averaged 0.457 ms at the median with 250 pursuers. Repeat trials on both target devices."
+  ],
+  "PRF-08": [
+    "aaa5b0a",
+    "A 360-degree crowd sweep submitted 50% fewer body triangles in the main view and retained all shadow casters. Stationary vehicle bodies no longer request redundant uploads. Check other budgets and visibility on target hardware."
+  ],
+  "PRF-09": [
+    "aaa5b0a",
+    "The Horde test now labels player input, reduced pursuit, interruptions, resizing and incomplete samples. Timing exports include a code build ID and per-frame resolution. Compare matched runs on the same browser and hardware."
+  ],
+  "SAV-07": [
+    "aaa5b0a",
+    "The native exporter now drops unused keys on copies of horde actors and the travel roster. Round-trip tests cover a full wave and travel with wounded pursuers. Long campaign storage limits still need testing."
   ]
 }
