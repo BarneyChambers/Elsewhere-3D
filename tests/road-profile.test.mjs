@@ -90,7 +90,7 @@ test('four lane roads have continuous shoulders, a double centre and two dashed 
     getContext(){return this}
     save(){} restore(){} beginPath(){} setTransform(){} fillRect(){}
     setLineDash(d){this.dash=d}
-    stroke(p){strokes.push({points:p.points,ink:this.strokeStyle,width:this.lineWidth,dash:this.dash})}
+    stroke(p){strokes.push({points:p.points,ink:this.strokeStyle,width:this.lineWidth,dash:this.dash,cap:this.lineCap})}
     getImageData(){return {data:new Uint8ClampedArray(64)}}
     isContextLost(){return true}
   }
@@ -115,6 +115,13 @@ test('four lane roads have continuous shoulders, a double centre and two dashed 
       assert.equal(z,dividers[i].points[k][1])
     }
   }
+  // Keep the asphalt filled at a turn without painting a U across the junction.
+  const approach=render(0,line('approach',path,{highway:'tertiary',lanes:'2',surface:'asphalt'}))
+  const edge=approach.findIndex(s=>s.width>5&&s.ink.endsWith(',53)'))
+  assert.ok(edge>0)
+  assert.equal(approach[edge-1].cap,'round')
+  assert.equal(approach[edge].cap,'butt')
+  assert.equal(approach[edge+1].cap,'butt')
   const dirt=render(0,line('track',path,{highway:'unclassified',surface:'dirt'}))
   assert.ok(dirt.every(s=>!s.dash.length&&s.ink.endsWith(',128)')))
   assert.ok(dirt.some(s=>s.ink.includes(',146,')))
