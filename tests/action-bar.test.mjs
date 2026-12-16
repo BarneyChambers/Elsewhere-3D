@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {saveWorld,readWorldSave} from '../Elsewhere/src/saves.js'
 import {actionKeys,keyCaps,binding,bindAction,validBar,useAction} from '../src/action-bar.js'
-import {actionSlots} from '../src/hud.js'
+import {actionSlots,quietControls,wakeControls} from '../src/hud.js'
 import {bindNearby} from '../src/inventory.js'
 import {ammoReadout} from '../src/vitals.js'
 import {validateSurvivor} from '../src/survivor-save.js'
@@ -143,4 +143,49 @@ test('switch prompts follow the new key and fall back to Tab after clearing',()=
   assert.match(ammoReadout(g).message,/<kbd>3<\/kbd> Switch/)
   assert(bindAction(g,2,null))
   assert.match(ammoReadout(g).message,/<kbd>Tab<\/kbd> Switch/)
+})
+
+test('only learned controls fade while on foot and a new choice, danger or input brings them back',()=>{
+  const g=world(),settings={motion:true}
+  const quiet=()=>quietControls(g,settings)
+  g.time=75
+  assert(!quiet())
+  g.time+=9
+  assert(quiet())
+  const saved=actionSlots(g)
+  wakeControls(g)
+  assert(!quiet())
+  g.time+=8
+  assert(quiet())
+  assert.equal(actionSlots(g),saved)
+  g.prompt={action:'search',item:{id:'box'}}
+  assert(!quiet())
+  g.time+=8
+  assert(quiet())
+  g.prompt={action:'search',item:{id:'second'}}
+  assert(!quiet())
+  g.time+=9
+  g.horde.nearest=4
+  assert(!quiet())
+  g.horde.nearest=80
+  assert(!quiet())
+  g.time+=7
+  assert(quiet())
+  g.driving='a'
+  assert(!quiet())
+  g.time+=12
+  assert(quiet(),'learned driver hints can fade, the gauge is never a quick slot')
+  g.driving=null
+  assert(!quiet())
+  g.time+=12
+  g.bleed=1
+  assert(!quiet())
+  g.bleed=0
+  g.time+=12
+  assert(quiet())
+  settings.fadeControls=false
+  assert(!quiet())
+  settings.fadeControls=true
+  g.time=0
+  assert(!quiet())
 })

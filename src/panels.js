@@ -60,6 +60,7 @@ export function settingsContent(s){
     row('Capture mouse',check('captureMouse',s.captureMouse!==false))+
     row('Aircraft controls',`<select data-option="flightMouse" aria-label="Aircraft controls">${[[1,'Mouse up to climb'],[-1,'Pull back to climb'],[0,'Keyboard only']].map(([n,label])=>`<option value="${n}" ${n===s.flightMouse?'selected':''}>${label}</option>`).join('')}</select>`)+
     row('Camera movement',check('motion',s.motion))+row('Blood effects',check('blood',s.blood!==false))+row('Show controls',check('hints',s.hints))+row('Performance display',check('fps',s.fps))+
+    row('Fade idle controls',check('fadeControls',s.fadeControls!==false))+row('Minimap',check('minimap',s.minimap!==false))+
     row('Master volume',range('volume',0,1,.01,s.volume))+
     row('Ambient score',check('music',s.music))+row('Mute sound',check('mute',s.mute))+
     '<details class="audioMix"><summary>Sound mix</summary>'+

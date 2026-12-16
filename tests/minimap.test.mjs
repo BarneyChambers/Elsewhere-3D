@@ -1,0 +1,172 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {settingsContent} from '../src/panels.js'
+import {minimap} from '../src/minimap.js'
+import {flat,world} from './fixture.mjs'
+
+test('the minimap is available on older settings and can be switched off independently of controls',()=>{
+  const on=settingsContent({hints:false}),off=settingsContent({hints:true,minimap:false})
+  assert.match(on,/data-option="minimap" checked/)
+  assert.match(off,/data-option="minimap"/)
+  assert.doesNotMatch(off,/data-option="minimap" checked/)
+})
+
+function chart(g){
+  const frames=[],listeners={},sheets=[]
+  function canvas(offscreen=false){
+    const record={tiles:[],angles:[],labels:[],points:[],lines:[],wet:[],fills:[],starts:[]}
+    const c={
+      save(){},restore(){},setTransform(){},beginPath(){},closePath(){},lineTo(){},arc(){},setLineDash(){},
+      fillRect(){record.base=this.fillStyle},
+      moveTo(...p){record.starts.push(p)},
+      fill(rule){record.fills.push(rule)},
+      rect(...r){record.wet.push(r)},
+      stroke(){record.lines.push([this.lineWidth,this.strokeStyle])},
+      drawImage(sheet,...args){record.tiles.push([sheet,...args])},
+      translate(...point){record.points.push(point)},
+      rotate(angle){record.angles.push(angle)},
+      fillText(text){record.labels.push(text)}
+    }
+    const el={record,width:320,height:320,hidden:true,ownerDocument:{fonts:{status:'loaded'},createElement:()=>canvas(true)},
+      getContext(){return c},addEventListener(k,f){if(!offscreen)listeners[k]=f}}
+    if(offscreen)sheets.push(el)
+    else frames.push(record)
+    return el
+  }
+  const el=canvas()
+  return {el,sheets,listeners,paint:(enabled=true,goal)=>minimap(g,el,enabled,goal),...frames[0]}
+}
+
+test('the north-up minimap follows the camera, widens for driving and stays out of photos and instrument views',()=>{
+  const g=world(),map=chart(g)
+  g.camYaw=Math.PI/2
+  map.paint(false)
+  assert(map.el.hidden)
+  map.paint()
+  assert(!map.el.hidden)
+  assert.equal(map.angles.at(-1),Math.PI/2)
+  assert(map.labels.includes('25 m'))
+  g.driving='truck';map.paint()
+  assert(map.labels.includes('50 m'))
+  g.telemetry=true;map.paint()
+  assert(map.el.hidden)
+  g.driving=null;g.glasses=1;map.paint()
+  assert(map.el.hidden)
+  g.glasses=0;g.photo={};map.paint()
+  assert(map.el.hidden)
+  g.photo=null;map.paint()
+  assert(!map.el.hidden)
+})
+
+test('a seam places west and east charts side by side and refreshes on late terrain, a tide or a restored canvas',()=>{
+  const west=flat(-1,-1),east=flat(0,-1)
+  const g=world({},west),map=chart(g)
+  g.p=[-64,-128]
+  map.paint()
+  assert.deepEqual(map.tiles.map(t=>t.slice(1)),[[-160,0,320,320]])
+  g.integrate(east);map.paint()
+  assert.deepEqual(map.tiles.slice(-2).map(t=>t.slice(1)),[[-160,0,320,320],[160,0,320,320]])
+  for(let i=0;i<200;i++)map.paint()
+  assert.equal(map.tiles.length,3)
+  east.wetLimit=21;map.paint()
+  assert.equal(map.tiles.length,5)
+  map.listeners.contextrestored();map.paint()
+  assert.equal(map.tiles.length,7)
+  g.p[0]+=2;map.paint()
+  assert.deepEqual(map.tiles.slice(-2).map(t=>t.slice(1)),[[-165,0,320,320],[155,0,320,320]])
+  g.space.remove(east.key);map.paint()
+  assert.equal(map.tiles.length,10)
+  assert.equal(map.sheets.length,2,'no new backing canvases on a tide change, movement or partial unload')
+})
+
+test('the map shows a world pin at the correct distance, follows route changes and keeps distant destinations on the rim',()=>{
+  const g=world(),map=chart(g)
+  g.marker=[20,-12]
+  map.paint()
+  assert(map.points.some(([x,y])=>x===210&&y===130))
+  g.route=[[0,0],[12,0],[12,-12],g.marker]
+  g.directions={next:[12,0]}
+  map.paint()
+  assert.equal(map.tiles.length,2)
+  assert(map.points.some(([x,y])=>x===190&&y===160))
+  map.paint()
+  assert.equal(map.tiles.length,2)
+  g.marker=null;g.route=null
+  map.points.length=0;map.paint(true,[0,2000])
+  assert(map.points.some(([x,y])=>x===160&&y>280&&y<317))
+  assert(!map.points.some(([x,y])=>x===190&&y===160),'discard stale instructions with the old pin')
+  map.paint(true,[0,2000])
+  assert.equal(map.tiles.length,3)
+  map.paint()
+  assert.equal(map.tiles.length,4,'clearing the objective removes its arrow')
+})
+
+test('the chart replaces unloaded tiles even when a cached neighbour returns in the same frame',()=>{
+  const west=flat(-1,0),east=flat(0,0),g=world({},west),map=chart(g)
+  g.integrate(east)
+  g.p=[-64,0];map.paint()
+  g.space.remove(west.key);map.paint()
+  g.space.remove(east.key);g.integrate(west);map.paint()
+  assert.deepEqual(map.tiles.at(-1).slice(1),[-160,0,320,320])
+  g.driving='test'
+  for(let x=1;x<=24;x++){
+    for(let y=-1;y<=1;y++)g.integrate(flat(x,y))
+    g.p=[128*(x-1),0];map.paint()
+  }
+  assert.equal(map.sheets.length,9)
+})
+
+test('survey coordinates retain courtyards and deck widths above the river at large negative positions',()=>{
+  const d=flat(-62500,-62500),at=(x,z)=>[d.origin[0]+x,d.origin[1]+z]
+  d.features=[
+    {kind:'area',tags:{building:'apartments'},p:[at(-49,-20),at(-16,-20),at(-16,-46),at(-49,-46)],
+      holes:[[at(-44,-25),at(-21,-25),at(-21,-39),at(-44,-39)]]},
+    {id:'viaduct',kind:'line',tags:{highway:'primary',bridge:'yes',width:8},p:[at(12.5,15),at(36,15)]},
+    {kind:'line',tags:{highway:'primary',width:7},p:[at(-64,15),at(62,15)]},
+    {kind:'line',tags:{waterway:'river',width:18},p:[at(24,-64),at(24,64)]}
+  ]
+  d.crossings=[{id:'viaduct',p:d.features[1].p,r:6.1}]
+  const g=world({},d),map=chart(g)
+  g.p=at(0,0);map.paint()
+  const {fills,starts,wet,lines}=map.sheets[0].record
+  assert(fills.includes('evenodd'))
+  assert(starts.some(([x,z])=>x===-44&&z===-25))
+  assert(starts.some(([x,z])=>x===12.5&&z===15))
+  assert(wet.some(([x,z,w])=>z===-10&&x<24&&x+w>24),'river visible')
+  assert(!wet.some(([x,z,w])=>z===15&&x<24&&x+w>24),'dry walking surface')
+  assert(lines.some(([w])=>w===7))
+  assert(lines.at(-2)[0]>=12.2,'the deck includes the surveyed sidewalks')
+  assert.equal(lines.at(-1)[0],8,'the carriageway is drawn over the deck')
+  assert.notEqual(lines.at(-1)[1],lines.find(([w])=>w===7)[1])
+})
+
+test('dry, icy and alpine sectors have distinct ground tones, with green banks on coastal tiles',()=>{
+  const ground=(biome,wet=false)=>{
+    const d=flat()
+    d.env={biome}
+    if(wet)d.shore=new Uint8Array(128*128)
+    const map=chart(world({},d))
+    map.paint()
+    return map.sheets[0].record.base
+  }
+  assert.equal(new Set(['desert','grass','rainforest','alpine','ice','ocean'].map(b=>ground(b))).size,6)
+  assert.notEqual(ground('ocean',true),ground('ocean'))
+})
+
+test('a long trip draws a bounded window from current progress and leaves undiscovered entities alone',()=>{
+  const g=world(),map=chart(g),reads=[]
+  g.marker=[24000,10]
+  g.route=new Proxy({length:20000},{get(o,k){
+    if(k==='length')return o.length
+    reads.push(Number(k))
+    return [(Number(k)-5000)/2,0]
+  }})
+  g.navigator={path:g.route,index:5000}
+  g.horde.reports=()=>assert.fail('minimap must not scan encounters')
+  map.paint()
+  assert.equal(Math.min(...reads),4999)
+  assert(Math.max(...reads)<5128)
+  assert(reads.length>3)
+  reads.length=0;map.paint()
+  assert.equal(reads.length,0)
+})

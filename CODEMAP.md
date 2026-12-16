@@ -74,6 +74,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Place a shop and trade | [Atlas · commerce](https://github.com/BarneyChambers/Elsewhere/blob/main/src/commerce.js) → [companies](src/companies.js) → [shop-display](src/shop-display.js) → [trade](src/trade.js) → [trade-panel](src/trade-panel.js) | [shops](tests/shops.test.mjs) · [appraisal](tests/appraisal.test.mjs) |
 | Pack the inventory | [items](src/items.js) → [inventory](src/inventory.js) → [packing](src/packing.js) → [inventory-art](src/inventory-art.js) → [pack-stage](src/pack-stage.js) | [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs) |
 | Assign and save action bar slots | [inventory](src/inventory.js) → [action-bar](src/action-bar.js) → [survival](src/survival.js) → [main](src/main.js) → [hud](src/hud.js) → [survivor-save](src/survivor-save.js) | [action-bar](tests/action-bar.test.mjs) · [inventory](tests/inventory.test.mjs) |
+| Read the local minimap | [tiles](src/tiles.js) → [minimap](src/minimap.js) → [hud](src/hud.js) → [panels](src/panels.js) | [minimap](tests/minimap.test.mjs) |
 | Set infected occupations and loot | [Zombie-outfits.json](docs/Zombie-outfits.json) → [professions](src/professions.js) → [outbreak](src/outbreak.js) → [horde](src/horde.js) → [survival](src/survival.js) → [finds](src/finds.js) | [professions](tests/professions.test.mjs) · [infected-gear](tests/infected-gear.test.mjs) |
 | Draw infected outfits | [infected-designs](src/infected-designs.js) → [infected-costumes](src/infected-costumes.js) → [infected-motion](src/infected-motion.js) → [crowd](src/crowd.js) → [shaders](src/shaders.js) → [wound-view](src/wound-view.js) | [infected-costumes](tests/infected-costumes.test.mjs) · [injured-crowd](tests/injured-crowd.test.mjs) |
 | Change an animation | [characters](tools/characters.mjs) → [survivor](src/survivor.js) → [body-motion](src/body-motion.js) → [ground motion](src/ground-motion.js) → [footing](src/footing.js) → [stride](src/stride.js) | [models](tests/models.test.mjs) · [body-motion](tests/body-motion.test.mjs) · [animation](tests/animation.test.mjs) |
@@ -347,7 +348,8 @@ Resolve sound cues, spatial gain, the environmental sound field, engine audio an
 
 Draw the HUD and its panels, control cameras and optics, and save discoveries and prints. The shared style sheets also cover the title screen.
 
-- **Source** [hud](src/hud.js) · [panels](src/panels.js) · [icons](src/icons.js) · [ui.css](src/ui.css) · [marquee.css](src/marquee.css) · [photo](src/photo.js) · [optics](src/optics.js) · [journal-panel](src/journal-panel.js)
+- **Tests** [minimap](tests/minimap.test.mjs)
+- **Source** [minimap](src/minimap.js) · [hud](src/hud.js) · [panels](src/panels.js) · [icons](src/icons.js) · [ui.css](src/ui.css) · [marquee.css](src/marquee.css) · [photo](src/photo.js) · [optics](src/optics.js) · [journal-panel](src/journal-panel.js)
 - **Source** [orbit](src/orbit.js)
 - **Tests** [hud-compass](tests/hud-compass.test.mjs)
 

@@ -102,6 +102,8 @@ Slow down when a herd approaches the road. Animals can run across your path. A s
 
 ## Local maps and journeys
 
+The minimap keeps north at the top. The gold arrow shows which way you’re looking. Cyan marks your waypoint and route. Without a waypoint, orange marks your current objective. A triangle on the edge points towards a distant goal. The map spans 128 metres on foot and 256 metres while driving. Switch it off under **Settings → Minimap**.
+
 Press **M** to open the local map. Select a point and choose **Walk route** on foot or **Drive route** in a car. Use **Clear** to remove a destination. Press **L** during play to inspect the current location.
 
 At a station or ferry terminal, press **E** to see departures and check the arrival time. Passenger journeys advance the clock. Your parked vehicle stays behind.

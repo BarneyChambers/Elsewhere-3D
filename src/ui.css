@@ -167,6 +167,26 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 #objective b{display:block;font-size:clamp(17px,1.4vw,26px);font-weight:600}
 #objective small{display:block;margin-top:6px;color:#e8e2d6;letter-spacing:.08em;font-size:clamp(10px,.76vw,14px)}
 #compass{position:absolute;left:50%;top:-5px;width:min(34vw,540px);height:auto;transform:translateX(-50%);filter:drop-shadow(0 2px 3px #050605)}
+#minimap{
+  width:clamp(124px,min(19vh,15vw),222px);height:auto;aspect-ratio:1;
+  background:#0a202a;border:1px solid #e7d2a5bf;padding:3px;
+  box-shadow:0 1px 2px #081f28,0 5px 14px #03152275;
+  opacity:.95
+}
+#minimap:not([hidden])+#condition{min-height:1.36em;margin-top:5px}
+@media(max-width:1050px),(max-height:560px){
+  #minimap{width:clamp(108px,min(19vw,19vh),145px);padding:2px}
+}
+/* Short windows have a clear space between the vitals and equipment
+   underneath the raised item strip. Leave the turn instructions alone. */
+@media(max-width:1050px) and (max-height:545px){
+  #hud:has(#hotbar .slot) #minimap{position:fixed;bottom:3.5vh;left:calc(50% - 4px);width:86px}
+  #minimap:not([hidden])+#condition{margin:0;min-height:0}
+}
+@media(max-width:555px) and (max-height:545px){
+  #hud:has(#hotbar .slot) #minimap{left:auto;right:2.8vw}
+  #hud:has(#ammoHud:not(:empty)) #minimap{display:none}
+}
 .unpin{background:none;border:0;padding:0;text-decoration:underline;color:var(--warm);font:inherit}
 #reticle.hide{display:none}
 #flightStick{position:absolute;left:50%;top:38%;width:clamp(108px,14vh,212px);transform:translate(-50%,-50%);color:#fff1cf;filter:drop-shadow(0 1px 2px #101615)}

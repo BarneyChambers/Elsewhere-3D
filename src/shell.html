@@ -25,7 +25,11 @@
       <circle cx="60" cy="60" r="4.5" fill="#ffc45a" stroke="#172332"/>
     </svg>
   </div>
-  <div id="loadNotice" role="status"></div><div id="prompts"></div><div id="context"></div>
+  <div id="loadNotice" role="status"></div><div id="prompts"></div>
+  <div id="context">
+    <canvas id="minimap" width="320" height="320" hidden aria-label="Minimap, north up. Press M for the local map."></canvas>
+    <div id="condition"></div>
+  </div>
   <div id="bottom"><div id="needs"></div><div id="hotbar"></div><div id="gearCorner"><div id="hints"></div><div id="ammoHud"></div></div></div>
   <div id="wheelLoad"></div><div id="telemetry"></div>
 </div>

@@ -1,4 +1,5 @@
 import {throughGlasses} from './observations.js'
+import {minimap} from './minimap.js'
 import {powerBar,tyreIndicator,wheelDisplay} from './motor-dash.js'
 import {fuelPercent} from './petrol.js'
 import {recording,runTime} from './recordings.js'
@@ -122,6 +123,31 @@ export function actionSlots(g,editing=false){
   if(changed)cache.html=cache.cells.join('')
   return cache.html
 }
+// UI memory belongs to this live game only. Pausing, saving and loading
+// never consume a hint's visibility time or add fields to saved worlds.
+const guidance=new WeakMap()
+export function wakeControls(g){
+  const state=guidance.get(g)
+  if(state)state.until=g.time+5
+}
+export function quietControls(g,settings){
+  let s=guidance.get(g)
+  if(!s){
+    s={until:g.time+7}
+    guidance.set(g,s)
+  }
+  const action=g.prompt?.action,target=g.prompt?.item?.id
+  const transport=g.driving||g.pilot||g.flight||g.trainTrip||g.glasses||null
+  const danger=g.bleed>0||g.damage>.01||g.health<35||g.horde?.nearest<10||g.waitingTerrain
+  if(s.time>g.time||s.mode!==transport)s.until=g.time+7
+  if(danger||g.focus||g.interaction||g.reload||g.seat||g.vault||
+    action&&(s.target!==target||s.action!==action)||s.pad!==g.padHints||
+    s.cockpit!==g.cockpit||settings.fadeControls===false)s.until=Math.max(s.until,g.time+4.5)
+  s.time=g.time;s.mode=transport;s.target=target;s.action=action
+  s.pad=g.padHints;s.cockpit=g.cockpit
+  return g.time>=s.until
+}
+
 function hitchDial(g,v){
   const t=linked(g,v)
   if(!t)return ''
@@ -172,11 +198,17 @@ function helpKeys(g){
   return (g.mode==='explore'?'<div>Spawn car <kbd>Shift V</kbd></div>':'')+'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'
 }
 export function drawHud(g,view,settings,metrics){
+  const chart=settings.minimap!==false&&!$('hud').hidden
+  const quiet=quietControls(g,settings)
+  const bottom=$('bottom')
+  bottom.classList.toggle('quiet',quiet)
+  bottom.classList.toggle('still',settings.motion===false)
   if(g.trainTrip){
     const {ticket,state,rate,view:front,waiting}=g.trainTrip
     const next=waiting?'Loading route':state.stopped?state.from.name:'Next · '+state.to.name
     compass(g)
-    for(const id of ['needs','context','prompts','directions','markers','ammoHud','loadNotice','messages','wheelLoad'])update(id,'')
+    minimap(g,$('minimap'),chart)
+    for(const id of ['needs','condition','prompts','directions','markers','ammoHud','loadNotice','messages','wheelLoad'])update(id,'')
     update('objective','<b>'+esc(ticket.ref)+'   '+esc(ticket.name)+'</b><small>'+esc(next)+'</small>')
     update('time',Math.round(state.speed*3.6)+' km/h<div class="tiny">'+rate+'× · '+(front?g.trainTrip.boat?'Bow view':'Cab view':'Chase view')+'</div>')
     update('hotbar','<div class="action"><kbd>V</kbd> Camera &nbsp; <kbd>R</kbd> Speed &nbsp; <kbd>Space</kbd> Finish journey</div>')
@@ -190,6 +222,7 @@ export function drawHud(g,view,settings,metrics){
   else metrics.terrainSince??=g.time
   const obj=waiting&&g.time-metrics.terrainSince>=.15?
     {title:'Loading terrain',hint:'Waiting for the ground ahead'}:cockpit||g.objective()
+  minimap(g,$('minimap'),chart,obj.p)
   compass(g)
   const coords=g.flight?`<div class="flightFix"><span><i>X</i> ${g.p[0].toFixed(1)}</span><span><i>Y</i> ${g.p[1].toFixed(1)}</span><span><i>ALT</i> ${g.flight.y.toFixed(1)} m</span><span><i>VIEW</i> ${(Math.round(g.camYaw*180/Math.PI)%360+360)%360}° / ${Math.round(-g.pitch*180/Math.PI)}°</span><span><i>SEED</i> ${esc(g.seed)}</span></div>`:''
   update('objective',`<b>${esc(obj.title)}</b><small>${esc(obj.hint)}${obj.p?' · '+readableDistance(dist(g.p,obj.p)):''}</small>${coords}`)
@@ -206,18 +239,18 @@ export function drawHud(g,view,settings,metrics){
   if(g.reload&&readout)$('bottom').parentElement.style.setProperty('--loadProgress',pct(g.reload.progress*100)+'%')
   const animal=throughGlasses(g)
   if(g.glasses){
-    for(const id of ['needs','context','directions','prompts','hints'])update(id,'')
+    for(const id of ['needs','condition','directions','prompts','hints'])update(id,'')
     update('hotbar','<div class="action"><kbd>Scroll</kbd> Zoom &nbsp; <kbd>E</kbd> '+(animal?'Log sighting':'Mark')+' &nbsp; <kbd>K</kbd> Photo &nbsp; <kbd>X</kbd> Lower</div>')
     $('reticle').className='hide'
   }else if(cockpit){
     drawNeeds($('needs'),g,settings.motion)
-    update('context','');update('directions','')
+    update('condition','');update('directions','')
     $('reticle').className='hide'
     update('prompts',cockpit.guide)
     update('hotbar',cockpit.gauge)
     update('hints',settings.hints?cockpit.hints:'')
   }else if(g.flight){
-    update('needs','');update('context','');update('directions','');update('prompts','')
+    update('needs','');update('condition','');update('directions','');update('prompts','')
     update('hotbar','<div class="action"><kbd>Space</kbd> Up &nbsp; <kbd>C</kbd> Down &nbsp; <kbd>Shift</kbd> Fast &nbsp; <kbd>Z</kbd> Slow &nbsp; <kbd>U</kbd> Land</div>')
     $('reticle').className=''
     update('hints',settings.hints?'<div>Speed <kbd>Scroll</kbd></div><div>Level flight <kbd>R</kbd></div><div>Return <kbd>Home</kbd></div><div>Copy view <kbd>V</kbd></div>'+(g.mode==='explore'?'<div>Spawn car <kbd>Shift V</kbd></div>':'')+'<div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>':'')
@@ -229,7 +262,7 @@ export function drawHud(g,view,settings,metrics){
     mark.style.setProperty('--rise',Math.round((recoil(g)?.spread||0)*17)+'px')
     if(g.reload)mark.style.setProperty('--progress',pct(g.reload.progress*100)+'%')
     update('hints',settings.hints?helpKeys(g):'')
-    update('context',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?(g.sprint?'Crouch sprint':'Crouched'):g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun||g.vehicles[g.driving]?.tumble?'Shift R':'R')+' to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
+    update('condition',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?(g.sprint?'Crouch sprint':'Crouched'):g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun||g.vehicles[g.driving]?.tumble?'Shift R':'R')+' to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
     const rolled=g.vehicles[g.driving]?.tumble
     const pump=g.driving&&g.prompt?.pump
     const guide=g.driving&&g.speed<3.26&&hitchGuide(g,g.vehicles[g.driving])

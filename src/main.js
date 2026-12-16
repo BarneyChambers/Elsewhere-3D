@@ -37,7 +37,7 @@ import {Atlas} from './map.js'
 import {panel} from './panels.js'
 import {Sound} from './audio.js'
 import {mixDefaults} from './audio-mixer.js'
-import {embers,mainMenu,drawHud,loading,$,update} from './hud.js'
+import {embers,mainMenu,drawHud,loading,wakeControls,$,update} from './hud.js'
 import {esc,icon} from './icons.js'
 import {inspectionPoint} from './inspection.js'
 import {readLocation} from './location.js'
@@ -52,7 +52,7 @@ import {benchmarkCamera,takeCamera} from './benchmark-camera.js'
 import {PerformanceTrace,exportTrace} from './performance-trace.js'
 import {partnerRig,speak} from './company.js'
 import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
-const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
+const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {Records,runId,mapChanged} from './saves.js'
 import {claimRun,copyRun,openRun,importOptions} from './run-session.js'
@@ -470,6 +470,7 @@ class App{
     if(this.panelId==='pack'||this.panelId==='loot')this.audio.play('packClose')
     else if(['map','atlas','journal','inspect','craft'].includes(this.panelId))this.audio.play('page')
     this.game.talking=false
+    wakeControls(this.game)
     if(this.packChanged){this.save();this.packChanged=false}
     this.atlas.hide();this.playing=true;this.panelId='';this.parentPanel=null
     this.input=input();this.keys.clear();this.wheel.reset()
@@ -990,7 +991,7 @@ class App{
       }else if(key==='KeyG'&&e.shiftKey)g.use('lure')
       else{
         const index=actionKeys.indexOf(key)
-        if(index>=0){useAction(g,index);return}
+        if(index>=0){wakeControls(g);useAction(g,index);return}
       }
       if(key==='Backspace'&&g.driving&&g.vehicles[g.driving]?.tow){
         e.preventDefault()
@@ -1009,7 +1010,7 @@ class App{
         else g.use(g.bag.bandage?'bandage':g.bag.wrap?'wrap':'kit')
       }
       if(key==='KeyL')this.cmd('inspect').catch(e=>this.error(e))
-      if(key==='KeyH')$('hud').hidden=!$('hud').hidden
+      if(key==='KeyH'){wakeControls(g);$('hud').hidden=!$('hud').hidden}
       if(key==='KeyP'&&e.shiftKey&&g.driving){toggleTelemetry(g);return}
       if(key==='KeyP'){this.settings.fps=!this.settings.fps;write(optionKey,this.settings)}
       if(key==='Space')this.input.jump=true
