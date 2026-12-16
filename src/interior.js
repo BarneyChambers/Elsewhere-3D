@@ -45,7 +45,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
   const ps=f.p,flip=area(ps)>0?1:-1
   const pieces=room.fittings=[],walls=room.walls=outline,door=e.p
   const style=random(hash('furniture',seed))
-  room.bays=[];room.lamps=[]
+  room.bays=[];room.lamps=[];room.stockKeys=[]
   room.salt=seed
   const placeType=identity(room)
   const center=centroid(ps)
@@ -148,6 +148,10 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
     const n=counts[type]=(counts[type]||0)+1
     const key=piece===shelf?id+'/shelf':id+'/interior/'+(plan.home&&n===1&&previous[type]||type+'/'+n)
     tile.obstacle(p,piece.u,piece.w,piece.d,floor,h,key)
+    if(type==='displayCase'||type==='shelf'||type==='bookcase'||type==='industrial'||type==='rack'){
+      piece.stock=room.stockKeys.length
+      room.stockKeys.push(key)
+    }
     if(piece===shelf)continue
     if(room.store&&type!=='plant'&&type!=='divider'&&type!=='screen')room.bays.push(p)
     if(type==='pew'){
@@ -240,7 +244,7 @@ function lining(m,room,r,style,brokenPanes){
   }
   hangPictures(m,room,style)
 }
-function fitting(m,f,y,r,style,room){
+function fitting(m,f,y,r,style,room,visited){
   const {u,w,d,h,type}=f,pt=basis(f.p,u),timber=r.pick(wood),iron=0x414444
   const box=(x,z,a,b,c,e,color,tex=T.wood)=>m.box(pt(x,z),y+a,b,c,e,color,tex,u,true)
   const pot=(x,z,base,size)=>{
@@ -255,10 +259,10 @@ function fitting(m,f,y,r,style,room){
   // Furniture contact shadows are baked into the same small room batch.
   floorShadow(m,room,f)
   if(hallSizes[type]){hallPiece(m,f,y);return}
-  if(drawFitting(m,f,y,style,timber))return
+  if(drawFitting(m,f,y,style,timber,visited))return
   if(type==='plant'){pot(0,0,0,1.13);return}
   if(['bookcase','industrial','shelf','rack'].includes(type)){
-    shelves(m,f,y,style,r,timber)
+    shelves(m,f,y,style,r,timber,visited)
     return
   }
   if(f.model)return
@@ -330,7 +334,27 @@ export function upperRoom(base,level){
 
   return room
 }
-export function roomBatch(room,empty=false,brokenPanes){
+// The loot cache is authoritative. Never open a container to draw it.
+// Keep the same state array between changes, including for large shops.
+export function roomStock(room,cache,previous){
+  const keys=room.stockKeys
+  if(!keys?.length)return
+  let state=previous||new Uint8Array(keys.length)
+  for(let i=0;i<keys.length;i++){
+    const bag=cache[keys[i]]
+    let value=0
+    if(bag){
+      value=2
+      if(bag.camera&&i===0&&room.business==='art')value=3
+      else for(const id in bag)if(bag[id]){value=1;break}
+    }
+    if(state[i]===value)continue
+    if(state===previous)state=previous.slice()
+    state[i]=value
+  }
+  return state
+}
+export function roomBatch(room,empty=false,brokenPanes,stock){
   const m=new Batch(room.center),r=random(room.salt)
   if(room.stairs)stairMesh(m,room)
   const style=interiorStyle(room)
@@ -354,7 +378,7 @@ export function roomBatch(room,empty=false,brokenPanes){
   }
   floorTextiles(m,room,style)
   bathFloor(m,room,style)
-  for(const f of room.fittings)fitting(m,f,y,r,style,room)
+  for(const f of room.fittings)fitting(m,f,y,r,style,room,stock?.[f.stock]||0)
   dressFurniture(m,room,style,empty)
   if(room.satchel)m.box(room.satchel,y+.025,.38,.28,.26,0x716245,T.cloth,room.u)
   // A small spill of papers by the entrance hints at a hurried exit.

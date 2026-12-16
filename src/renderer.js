@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import {T,Batch,STRIDE} from './mesh.js'
 import {inWell,stairCamera} from './stairs.js'
 import {opticFov,eyeHeight} from './optics.js'
-import {roomBatch,upperRoom} from './interior.js'
+import {roomBatch,roomStock,upperRoom} from './interior.js'
 import {geometry} from './actors.js'
 import {sectorGeometry,installSectorCulling} from './sector-culling.js'
 import {nearRange} from './sector-stream.js'
@@ -648,11 +648,12 @@ export class View {
       let t=near.get(room)
       const display=room.display,bag=display&&g.cache[display.id],empty=!!bag&&!bag[display.item]&&!bag.spoiled
       const glazing=g.glassChanges.get(room.stairs?.id||room.id)
-      if(!t||t.empty!==empty||t.glazing!==glazing){
+      const stock=roomStock(room,g.cache,t?.stock)
+      if(!t||t.empty!==empty||t.glazing!==glazing||t.stock!==stock){
         if(t){t.mesh.removeFromParent();t.mesh.geometry.dispose()}
-        const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined)),this.mat,true)
+        const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined,stock)),this.mat,true)
         this.scene.add(mesh)
-        near.set(room,t={mesh,empty,glazing})
+        near.set(room,t={mesh,empty,glazing,stock})
       }
       t.seen=g.time;t.frame=this.count
     }

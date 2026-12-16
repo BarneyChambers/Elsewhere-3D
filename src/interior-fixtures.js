@@ -1,5 +1,6 @@
 import {at,basis,normal,scale} from './geo.js'
 import {T} from './mesh.js'
+import {displayCase} from './interior-stock.js'
 
 // Keep the full footprint free during planning. Navigation already uses
 // the individual parts, including the opening on the front right.
@@ -58,7 +59,7 @@ export function bathFloor(m,room,style){
   m.box(q(0,.15),y+2.371,.59,.045,.245,0xf8d496,T.light,u,true)
 }
 
-export function drawFitting(m,f,y,style,timber){
+export function drawFitting(m,f,y,style,timber,visited=0){
   const {type,p,u,w,d,h}=f,pt=basis(p,u)
   const {ink,spot,trim,wall}=style
   const box=(x,z,a,b,c,e,color,tex=T.wood)=>m.box(pt(x,z),y+a,b,c,e,color,tex,u,true)
@@ -317,18 +318,7 @@ export function drawFitting(m,f,y,style,timber){
     return true
   }
   if(type==='displayCase'){
-    box(0,0,0,w,.66,d,ink)
-    for(const k of [-1,1])for(const j of [-1,1])box(k*(w/2-.033),j*(d/2-.032),.657,.051,.591,.052,chrome,T.metal)
-    for(const k of [0,1]){
-      const base=.657+k*.277
-      box(0,0,base,w,.044,d,ivory,T.porcelain)
-      for(let i=0;i<5;i++){
-        const x=(i-2)*.346
-        if(['bakery','coffee','restaurant'].includes(style.scene))pole(x,.069,base+.042,.127,.153,0xbc8144,T.porcelain,7,.091)
-        else box(x,.019,base+.042,.232,.144,.379,i%2?spot:slate,T.cloth)
-      }
-    }
-    box(0,0,1.239,w,.048,d,trim)
+    displayCase(m,f,y,style,visited)
     return true
   }
   return false

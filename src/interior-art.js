@@ -20,8 +20,8 @@ export function interiorStyle(room){
   const [ink,spot,wall,trim]=palettes[r.int(0,palettes.length-1)]
   if(home&&room.tier<0)return {scene,ink:scale(ink,.77),spot,wall:scale(wall,.773),trim,home,sparse:r()<.474,print:r.int(0,3)}
   if(home&&room.tier>0)return {scene,ink,spot,wall:scale(wall,1.112),trim:0x523621,home,sparse:r()<.078,print:r.int(0,3)}
-  const shop=!room.level&&companies[room.company]
-  return {scene,ink:shop?.ink??ink,spot:shop?.trim??spot,wall,trim,home,sparse:r()<.24,print:r.int(0,3)}
+  const shop=room.level?undefined:companies[room.company]
+  return {scene,photo:!!shop?.stock.includes('camera'),ink:shop?.ink??ink,spot:shop?.trim??spot,wall,trim,home,sparse:r()<.24,print:r.int(0,3)}
 }
 
 // Project each fitting into wall space. Curtains must end above a worktop

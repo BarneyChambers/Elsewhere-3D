@@ -3,7 +3,7 @@ import test from 'node:test'
 import {NodeIO} from '@gltf-transform/core'
 import {Batch,STRIDE,T} from '../src/mesh.js'
 import {dir,dot,normal,random,sub} from '../src/geo.js'
-import {planRoom,roomBatch} from '../src/interior.js'
+import {planRoom,roomBatch,roomStock} from '../src/interior.js'
 import {furniture,surfaces} from '../src/furnishings.js'
 import {dressFurniture} from '../src/interior-props.js'
 import {furnishingHeight,hangPictures,interiorStyle,pictureSpots} from '../src/interior-art.js'
@@ -48,6 +48,55 @@ test('visual dressing is deterministic and leaves all walkable space and interac
     assert.equal(interiorStyle(room).scene,placeKind(room))
     assert(roomBatch(room).data.every(Number.isFinite))
   }
+})
+
+test('only a searched fixture changes state and an empty case stays clear after reload',()=>{
+  const shop=example('art')
+  const {room,containers}=shop,entrance=room.fittings.find(f=>f.counter)
+  assert.equal(entrance.type,'displayCase')
+  const keys=room.stockKeys
+  assert(keys.length>1)
+  assert.equal(keys[entrance.stock],room.id+'/shelf')
+  for(const key of keys)assert(containers.some(([id])=>id===key))
+  const saved=structuredClone(shop),cache={}
+  const untouched=roomStock(room,cache)
+  const draw=states=>roomBatch(room,false,undefined,states)
+  assert.deepEqual(draw(untouched),roomBatch(room))
+  cache[room.id+'/shelf']={book:1}
+  const opened=roomStock(room,cache,untouched)
+  assert.equal(opened[entrance.stock],1)
+  assert.equal(roomStock(room,cache,opened),opened)
+  assert.notDeepEqual(draw(opened),draw(untouched))
+  cache[room.id+'/shelf']={}
+  const empty=roomStock(room,cache,opened)
+  assert(empty!==opened&&opened[entrance.stock]===1)
+  assert.equal(empty[entrance.stock],2)
+  assert.equal(empty.reduce((a,b)=>a+b),2)
+  assert.deepEqual(roomStock(structuredClone(room),JSON.parse(JSON.stringify(cache))),empty)
+  assert(draw(empty).indices.length<draw(opened).indices.length)
+  assert.deepEqual(shop,saved)
+  for(const key of keys)cache[key]={}
+  const stripped=draw(roomStock(room,cache,empty))
+  assert(stripped.indices.length<draw(empty).indices.length)
+  assert(stripped.data.every(Number.isFinite))
+  // A large workplace can have more than 32 searchable shelves.
+  const big={stockKeys:Array.from({length:44},(_,i)=>'bay/'+i)}
+  const state=roomStock(big,{'bay/43':{}})
+  assert.equal(state[43],2)
+  assert.equal(state[11],0)
+})
+
+test('the Starling Photo counter loses its camera as soon as it is taken, even with other stock left',()=>{
+  const {room}=example('art')
+  room.company=4
+  const key=room.id+'/shelf',cache={[key]:{camera:1,slides:1}}
+  const full=roomStock(room,cache)
+  delete cache[key].camera
+  const remaining=roomStock(room,cache,full)
+  assert.notEqual(full,remaining)
+  const draw=states=>roomBatch(room,false,undefined,states).indices.length
+  assert(draw(full)>draw(remaining))
+  assert(draw(remaining)>draw(roomStock(room,{[key]:{}})))
 })
 
 test('decorated walls use clear piers for either winding and skip cupboards and stair landings',()=>{
