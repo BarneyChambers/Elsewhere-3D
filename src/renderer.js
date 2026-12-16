@@ -395,7 +395,7 @@ export class View {
       lightMatrix:U(new M4()),shadowDepth:U(this.emptyShadow),shadowStep:U(new V2(1/2048,1/2048)),
       rearLamps:U(new V4()),beams:U(new V4()),beamDirection:U(new V3()),blastLight:U(new V4()),
       lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),quality:U(1),inPack:U(0),signs:U(null),drawLimit:U(230),
-      inWater:U(0),actorDepth:U(this.bodyPass.depthTexture),actorColor:U(this.bodyPass.texture),reveal:U(new V3()),
+      inWater:U(0),actorDepth:U(null),actorColor:U(null),reveal:U(new V3()),
       mirror:U(this.reflect.texture),mirrorPV:U(new M4()),mirrorOn:U(0),
       wakes:U(Array.from({length:9},()=>new V4())),
       vehicleGrid:U(this.fleet.shadows.texture),vehicleOrigin:U(this.fleet.shadows.anchor),
@@ -590,11 +590,14 @@ export class View {
   resize(){
     const w=this.canvas.clientWidth||innerWidth,h=this.canvas.clientHeight||innerHeight
     const q=this.settings.quality
-    const scale=Math.min(devicePixelRatio||1,1.45,Math.sqrt([1152000,2073600,3686400][q]/(w*h)))*this.scale
+    const scale=Math.min(globalThis.devicePixelRatio||1,1.45,Math.sqrt([1152000,2073600,3686400][q]/(w*h)))*this.scale
     const width=Math.max(2,Math.round(w*scale)),height=Math.max(2,Math.round(h*scale))
     this.gl.setSize(width,height,false)
     this.frame.setSize(width,height)
     this.bodyPass.setSize(Math.ceil(width*.55),Math.ceil(height*.55))
+    // A reflection can bind these samplers before the survivor pass runs.
+    // Three would then allocate the resized target's depth at its old size.
+    this.uniforms.actorDepth.value=this.uniforms.actorColor.value=null
     this.uniforms.reveal.value.set(1/width,1/height,0)
     this.reflect.setSize(Math.max(2,Math.floor(width*.39)),Math.max(2,Math.floor(height*.39)))
     this.cam.aspect=w/h;this.cam.updateProjectionMatrix()
@@ -1359,6 +1362,8 @@ export class View {
       cam.layers.set(3)
       gl.setRenderTarget(this.bodyPass);gl.render(this.scene,cam)
       cam.layers.mask=layers
+      u.actorDepth.value=this.bodyPass.depthTexture
+      u.actorColor.value=this.bodyPass.texture
       u.reveal.value.z=mask
       u.inWater.value=water?1:0
     }

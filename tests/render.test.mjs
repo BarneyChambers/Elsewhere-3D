@@ -5,7 +5,7 @@ import {doorLeaf,porchCamera} from '../src/door-leaf.js'
 import {doorHandle,doorHeight,doorSwing} from '../src/interaction.js'
 import {STRIDE,T} from '../src/mesh.js'
 import {patchBounds} from '../src/meadow.js'
-import {Matrix4,PerspectiveCamera,OrthographicCamera,Vector3,Vector4,LinearFilter,LessEqualCompare} from 'three'
+import {Matrix4,PerspectiveCamera,OrthographicCamera,Vector3,Vector4,LinearFilter,LessEqualCompare,WebGLRenderTarget,DepthTexture} from 'three'
 import {View,doorInView,ground,placeSun,followRoom,shadowTarget} from '../src/renderer.js'
 import {groundInk,resolveSurface} from '../src/ground.js'
 import {photoOrbit} from '../src/orbit.js'
@@ -198,6 +198,50 @@ test('reflection reuse survives snow, turns, world rebasing, photos and room cha
   assert.equal(draw(),'mirror reflected screen')
   view.settings.quality=view.quality=view.lastQ=1
   assert.equal(draw(),'sky screen')
+})
+
+test('a resize keeps the previous survivor mask out of early reflections until its next draw',()=>{
+  const {view,game,d,draw}=mirrorScene()
+  d.terrainMaterials=1<<4
+  view.canvas={clientWidth:1920,clientHeight:1080,dataset:{}}
+  view.player={root:{visible:true}}
+  view.gl.setSize=()=>{}
+  view.screen={pixel:{value:new Vector3()}}
+  const mask=view.bodyPass=new WebGLRenderTarget(4,4,{depthTexture:new DepthTexture(4,4)})
+  view.frame=new WebGLRenderTarget(4,4)
+  view.reflect=new WebGLRenderTarget(4,4)
+  const u=view.uniforms
+  Object.assign(u,{quality:{},drawLimit:{},screenHeight:{},reveal:{value:new Vector3()},
+    actorDepth:{value:mask.depthTexture},actorColor:{value:mask.texture}})
+  const render=view.gl.render
+  const passes=[]
+  view.gl.render=function(scene,camera){
+    if(this.target===view.reflect)passes.push('reflection')
+    if(this.target===mask)passes.push('survivor')
+    if(this.target===view.frame)passes.push('scene')
+    render.call(this,scene,camera)
+  }
+  for(const scale of [1,.86,.67,.91,1]){
+    view.scale=scale
+    view.resize()
+    assert.equal(mask.width,Math.ceil(Math.round(1920*scale)*.55))
+    assert.equal(mask.height,Math.ceil(Math.round(1080*scale)*.55))
+    // Three can allocate a depth texture merely by binding a sampler,
+    // even if the shader branch that reads the previous size is off.
+    assert.equal(u.actorDepth.value,null)
+    assert.equal(u.actorColor.value,null)
+    view.pressure=0;game.immersion=0
+    passes.length=0;draw()
+    assert.deepEqual(passes,['reflection','scene'])
+    assert.equal(u.actorDepth.value,null)
+    if(scale<.9)game.immersion=.3
+    else view.pressure=.72
+    passes.length=0;draw()
+    assert.deepEqual(passes,['survivor','scene'])
+    assert.equal(u.actorDepth.value,mask.depthTexture)
+    assert.equal(u.actorColor.value,mask.texture)
+  }
+  mask.dispose();view.frame.dispose();view.reflect.dispose()
 })
 
 test('sun and local lights compare receiver depth before filtering the four neighbouring texels',()=>{
