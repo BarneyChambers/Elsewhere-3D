@@ -61,3 +61,40 @@ test('split and one-way approaches, invisible tunnels and blocked kerbs',()=>{
   const blocked=[...fs,road('obstacle',[-40,0],[40,0],{width:60})]
   assert.equal(signalPlan(node,blocked).length,0)
 })
+
+test('staggered Avenida del Olmo has one controller and a physical post per approach',()=>{
+  const w=new World('Survey-6e0e91da'),at=[10614697,1228601]
+  const fs=w.query(centerBox(at,105),19)
+  const nodes=fs.filter(f=>f.tags.highway==='traffic_signals'&&dist2(f.p[0],at)<100)
+  assert.equal(nodes.length,1)
+  const [node]=nodes,posts=signalPlan(node,fs)
+  assert.equal(posts.length,4)
+  assert.equal(new Set(posts.map(p=>p.timing)).size,2)
+  const land=new Land(w),seen=new Set()
+  for(const key of new Set(posts.map(p=>tileAt(p.p)))){
+    const tile=land.generate(...key.split(':').map(Number),0)
+    for(const item of tile.solids.filter(o=>o.lamp?.signal===node.id)){
+      outsideRoads(item.a,fs)
+      const post=posts.find(p=>dist2(p.p,item.a)<.01)
+      assert(post)
+      seen.add(post)
+    }
+  }
+  assert.equal(seen.size,4)
+})
+
+test('3D road tiles use the repaired bridge, walking link and bus platform from the atlas',()=>{
+  for(const [seed,at,check] of [
+    ['Survey-5ced7794',[0,0],fs=>assert.equal(fs.filter(f=>f.tags.bridge&&['花园大街','中峰南路'].includes(f.tags.name)).length,1)],
+    ['Survey-13f01103',[-19912622,8886531],fs=>assert(fs.some(f=>f.tags.name==='红湖路'&&f.tags.highway==='footway'))],
+    ['Survey-c2bc4733',[615750,7015453],fs=>assert(!fs.some(f=>f.id==='stop/615750098,7015453346'))],
+    ['Audit-85e371d7',[-14168,323966],fs=>{
+      assert(fs.some(f=>f.tags.bridge&&f.tags.name==='улица Леснское'))
+      assert(!fs.some(f=>f.tags.bridge&&f.tags.name==='улица Озеровский'))
+    }]
+  ]){
+    const w=new World(seed),land=new Land(w),key=tileAt(at)
+    const d=land.generate(...key.split(':').map(Number),0)
+    check(d.features)
+  }
+})
