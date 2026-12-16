@@ -8,6 +8,7 @@ import {animalLimit} from '../src/wildlife.js'
 import {pose,readAnimal,WildlifeView} from '../src/wildlife-view.js'
 import {animalPin,inLens,throughGlasses,speciesOrder,restoreSightings,noteAnimal} from '../src/observations.js'
 import {careHistory,offer,finishCare} from '../src/livestock.js'
+import {validateSurvivor} from '../src/survivor-save.js'
 
 function field(seed=1){
   return {...flat(),seed,env:{biome:'forest',temperature:.66},lights:[],roads:[]}
@@ -263,4 +264,59 @@ test('a crouched approach can complete the in-world reach action, including the 
   assert.equal(g.bag.milk,1)
   assert(!g.bag.carrot&&!g.bag.empty)
   assert(g.livestock.ids[a.id])
+})
+
+test('a second reach waters a pasture once, with a reusable bottle and a single bonus for a returning herd',()=>{
+  const g=meadow(),a=add(g,'dairy-cow',[0,-2.36])
+  g.crouch=true;g.equip={};g.bag={empty:1,carrot:1,water:2};a.timer=9
+  advance(g,.27)
+  g.interact()
+  advance(g,1.7)
+  assert.match(g.prompt.label,/Water pasture/)
+  g.interact()
+  advance(g,1.7)
+  assert.deepEqual(g.bag,{milk:1,water:1,empty:1})
+  assert.equal(offer(g,a),null)
+  assert.equal(g.livestock.pastures['0:0'],g.day)
+  const saved=structuredClone(g.snapshot())
+  const h=world({mode:'explore',saved:validateSurvivor(saved)})
+  h.clock+=1440
+  h.bag={greens:3,empty:4}
+  const cow=add(h,'dairy-cow',[0,-2],91),other=add(h,'dairy-cow',[0,-2],92)
+  finishCare(h,cow)
+  assert.deepEqual(h.bag,{greens:2,empty:2,milk:2})
+  finishCare(h,other)
+  assert.deepEqual(h.bag,{greens:1,empty:1,milk:3})
+  assert.deepEqual(h.livestock.pastures,{})
+  for(const pastures of [{'0:0':-1},{bad:1},{'2:-4':'1'}]){
+    saved.livestock.pastures=pastures
+    assert.throws(()=>validateSurvivor(saved),/pasture care/)
+  }
+})
+
+test('pasture care survives two dawns and is never spent on a different field or an interrupted action',()=>{
+  for(const gap of [2,3]){
+    const g=meadow(),sheep=add(g,'sheep',[0,-2])
+    g.bag={apple:5,water:2}
+    finishCare(g,sheep)
+    const planned=offer(g,sheep).care
+    sheep.alert=1
+    finishCare(g,sheep,planned)
+    assert.equal(g.bag.water,2)
+    sheep.alert=0
+    finishCare(g,sheep,planned)
+    assert.equal(g.bag.water,1)
+    g.clock+=gap*1440
+    const other=add(g,'pig',[0,-2],27)
+    other.sector='-1:0'
+    finishCare(g,other)
+    assert.equal(g.bag.mushroom,2)
+    const cow=add(g,'dairy-cow',[0,-2],24)
+    finishCare(g,cow)
+    assert.equal(g.bag.milk,1,'one bottle still gives the standard reward')
+    const pig=add(g,'pig',[0,-2],25)
+    finishCare(g,pig)
+    assert.equal(g.bag.mushroom,gap===2?5:4)
+    assert.deepEqual(g.livestock.pastures,{})
+  }
 })

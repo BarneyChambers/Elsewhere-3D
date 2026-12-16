@@ -1,4 +1,5 @@
 import {sip} from './food-props.js'
+import {sowingPlan} from './fieldwork.js'
 import {priceContext,appraise,saleSummary,lootOrder,itemMass} from './appraisal.js'
 import {esc,icon} from './icons.js'
 import {stamp} from './inventory-art.js'
@@ -93,14 +94,14 @@ function detail(g,id,valueOf){
   if(!i)return '<div class="noVic">Select an item to inspect it.</div>'
   const value=valueOf(id)
   const n=g.bag[id],worn=i.slot&&g.equip[i.slot]===id
-  const cmd=i.place?'Place':i.slot?(worn?'Remove':'Equip'):i.action||(i.group==='Provisions'?(sip(id)?'Drink':'Eat'):'Use')
+  const cmd=id==='seed'?'Sow':i.place?'Place':i.slot?(worn?'Remove':'Equip'):i.action||(i.group==='Provisions'?(sip(id)?'Drink':'Eat'):'Use')
   const freshness=i.perish&&g.perishable[id]?' · '+Math.max(0,Math.ceil((g.perishable[id]-g.clock)/60))+' h left':''
   const supply=i.slot==='gun'?' · '+(g.bag.ammo||0)+' ammo':''
   return `<div class="invInspect">
     <div class="invIdentity">${stamp(id,i.icon)}<div><h3>${esc(i.name)}${amount(n)}</h3>
       <small>${meta(id)} · ${itemMass(n*i.weight)}${freshness}${supply}</small></div></div>
     <div class="saleNote" data-worth="${value.tone}">${value.unit?icon('coins',17):''}<span>${esc(saleSummary(g,id,value))}</span></div>
-    <p>${esc(i.note)}</p>${benefitLine(i)}
+    <p>${esc(id==='seed'?sowingPlan(g).note:i.note)}</p>${benefitLine(i)}
     <div class="invActions">${canUse(i)?clickable(cmd,'use:'+id,cmd+' '+i.name,'gold'):''}
     ${ingredientIn(id)?clickable('Recipes','recipes:'+id,'Recipes using '+i.name,canUse(i)?'':'gold'):''}
     ${clickable('Drop','drop:'+id,'Drop '+i.name)}

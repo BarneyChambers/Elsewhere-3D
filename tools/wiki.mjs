@@ -2,7 +2,8 @@ import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {join} from 'node:path'
-import {items} from '../src/items.js'
+import {items,recipes,preparations,skills} from '../src/items.js'
+import {ingredients,dishes} from '../src/provisions.js'
 import {range} from '../src/range.js'
 import {roadRatings} from '../src/road-ratings.js'
 import {petrolSpec,rangeKm} from '../src/petrol.js'
@@ -26,6 +27,49 @@ function link(file,label,atlas=false){
   return {label:label||file,file:local,url:github+(atlas?'Elsewhere':'Elsewhere-3D')+'/blob/main/'+file}
 }
 const sources=(s,atlas)=>Array.from(s.matchAll(linkPattern),([,name,file])=>link(file,name,atlas))
+
+// Use the same recipes for both directions of the ingredient index.
+const provisions=new Set([...ingredients,...dishes].map(([id])=>id))
+function itemPage(item,jobs){
+  const recipe=recipes.find(r=>r.id===item.id)
+  const uses=preparations.filter(r=>Object.hasOwn(r.cost,item.id))
+  const facts=[['Group',item.group],['Weight',item.weight+' kg']]
+  const links=[link('src/items.js'),link('src/survival.js')]
+  const related=new Set()
+  if(provisions.has(item.id))links.push(link('src/provisions.js'))
+  if(item.slot)facts.push(['Wear or carry',item.slot])
+  for(const key of ['food','water','energy','warmth','mood','risk']){
+    if(item[key])facts.push([key==='risk'?'Illness':key[0].toUpperCase()+key.slice(1),item[key]])
+  }
+  if(item.ingredient)facts.push(['Use','Recipe ingredient only'])
+  if(item.returns)facts.push(['After use',items[item.returns].name])
+  if(item.perish){
+    facts.push(['Shelf life',item.perish/60+' h from fresh'],['Continuously powered fridge',item.perish*4/60+' h from fresh'])
+    links.push(link('src/household.js'))
+    related.add('keeping-a-household')
+  }else if(item.group==='Provisions')facts.push(['Shelf life',item.id==='spoiled'?'Already spoiled':'Does not spoil'])
+  if(recipe){
+    const station=recipe.bench?'Workbench':recipe.fire?'Lit campfire, steam hob or caravan stove':'None'
+    const costs=r=>Object.entries(r.cost).map(([id,n])=>n+' × '+items[id].name).join(' · ')
+    facts.push(['Ingredients per batch',costs(recipe)],['Makes',recipe.n+' × '+item.name],
+      ['Workstation',station],['Skill practice',skills[recipe.skill]])
+    links.push(link('src/craft-plan.js'))
+    for(const r of preparations)if(r.id===recipe.id){
+      if(r.variant)facts.push(['With '+r.variant,costs(r)])
+      for(const id of Object.keys(r.cost))related.add('item-'+id)
+    }
+    related.add('keeping-a-household')
+  }
+  if(uses.length){
+    facts.push(['Used to make',[...new Set(uses.map(r=>items[r.id].name))].join(' · ')])
+    for(const r of uses)related.add('item-'+r.id)
+  }
+  if(item.returns)related.add('item-'+item.returns)
+  related.add('action-bar')
+  for(const job of jobs)if(job.lootIds.includes(item.id)||job.rare?.id===item.id)related.add('role-'+job.id)
+  return {id:'item-'+item.id,title:item.name,group:'Items',subtitle:item.group,
+    body:[item.note||item.name],facts,links,related:[...related]}
+}
 
 export function pages(){
   const rows=[]
@@ -59,14 +103,7 @@ export function pages(){
         ['Road',car.road],['Off-road',car.terrain],['Mass',Math.round(car.tune.kg)+' kg']],
       links:references('src/range.js','src/handling-run.js','src/road-ratings.js','src/petrol.js','tests/petrol.test.mjs'),related:['driving','road-guide']})
   }
-  for(const item of Object.values(items)){
-    const facts=[['Group',item.group],['Weight',item.weight+' kg']]
-    if(item.slot)facts.push(['Wear or carry',item.slot])
-    for(const k of ['food','water','energy'])if(item[k])facts.push([k,item[k]])
-    const related=jobs.filter(j=>j.lootIds.includes(item.id)||j.rare?.id===item.id).map(j=>'role-'+j.id)
-    rows.push({id:'item-'+item.id,title:item.name,group:'Items',subtitle:item.group,
-      body:[item.note||item.name],facts,links:references('src/items.js','src/survival.js'),related:['action-bar',...related]})
-  }
+  for(const item of Object.values(items))rows.push(itemPage(item,jobs))
   for(const job of jobs){
     const rare=job.rare
     const body=[job.clothing,job.near,'Each encounter drops one item from the weighted list. Visible wearable gear can be recovered separately.']

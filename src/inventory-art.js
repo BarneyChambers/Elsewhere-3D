@@ -32,6 +32,10 @@ for(const [name,items] of Object.entries(sheets)){
 }
 export const stamp=(id,fallback='pack')=>illustrations.get(id)||icon(fallback)
 for(const {id,art} of Object.values(rewards))illustrations.set(id,illustrations.get(art))
+// A paper band identifies the shelf-stable version of a familiar ration.
+for(const [id,art] of Object.entries({orchard:'pear',trailcakes:'crackers',driedfish:'cookedfish',relish:'marmalade'})){
+  illustrations.set(id,illustrations.get(art).replace('class="painted"','class="painted preserved"'))
+}
 
 for(const [i,id] of ['burst','falcon','comet','sword','grenade','book'].entries()){
   illustrations.set(id,`<i aria-hidden="true" class="painted" style="background-image:var(--depot);background-size:300% 200%;background-position:${i%3*50}% ${i>=3?100:0}%"></i>`)

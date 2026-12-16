@@ -5,7 +5,7 @@ import {quickCode,quickLabel} from './field-kit.js'
 // is free for a pickup. A depleted binding stays put for the next refill.
 export const actionKeys=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal','KeyG']
 export const keyCaps=['1','2','3','4','5','6','7','8','9','0','−','=','G']
-const supplies=new Set(['service','cell','radio','book','token','lure','fuel','line','empty','rag'])
+const supplies=new Set(['service','cell','radio','book','token','lure','fuel','line','empty','rag','seed'])
 export const canUse=i=>!!i&&!i.ingredient&&(i.group!=='Supplies'||supplies.has(i.id))
 export const bindable=id=>id==='torch'||id==='grenade'||typeof id==='string'&&Object.hasOwn(items,id)&&canUse(items[id])
 export const actionName=id=>id==='torch'?'Torch':items[id]?.name||'Empty'

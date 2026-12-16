@@ -1,4 +1,5 @@
 import {islandAt} from '../Elsewhere/src/isles.js'
+import {fieldSurvey} from '../Elsewhere/app/field-survey.js'
 import {karstSurvey} from './karst.js'
 import {fallNames} from '../Elsewhere/src/falls.js'
 import {canyonAt,canyonSample,canyonPoint} from '../Elsewhere/src/canyons.js'
@@ -219,7 +220,7 @@ export function inspect(world,p){
   const lot=parcels.find(f=>inShape(p,f))||parcels.find(f=>f.buildingId===features[0]?.id)
   const c=world.countryAt(...p),l=world.languageAt(...p),h=world.habitatAt(...p),w=world.watercourseAt(...p)
   return {
-    p,seed:world.seed,region:world.region(...p),terrain,habitat:h.natural,
+    p,seed:world.seed,region:world.region(...p),terrain,habitat:h.natural,fieldwork:fieldSurvey(world,p),
     country:c?.name,capital:c?.capital?.name,language:l.native===l.name?l.name:l.name+' · '+l.native,
     water:w&&{name:w.name||w.water,width:w.width,elevation:w.elevation},
     lot:lot&&{area:Math.round(lot.area),tenure:lot.ownership,use:lot.landuse,frontage:lot.frontage,id:lot.id,split:lot.split},
