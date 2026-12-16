@@ -19,8 +19,8 @@ void main(){
   vec4 pos=viewMatrix*vec4(p,1.);
   float d=length(pos.xyz);
   gl_Position=projectionMatrix*pos;
-  gl_PointSize=clamp((.007+.002*cos(147.*seed))*screenHeight*projectionMatrix[1][1]/max(.3,-pos.z),1.45,23.);
-  opacity=snow*exposed(p)*(1.-smoothstep(4.,8.,d))*smoothstep(.27,1.,d)*(.61+.23*sin(6.*time+seed*217.));
+  gl_PointSize=clamp((.009+.0032*cos(147.*seed))*screenHeight*projectionMatrix[1][1]/max(.3,-pos.z),1.45,23.);
+  opacity=snow*exposed(p)*(1.-smoothstep(4.,8.,d))*smoothstep(.27,1.,d)*(.7+.178*sin(3.4*time+seed*217.));
 }`
 const snowFragment=`
 varying float opacity;
@@ -51,7 +51,8 @@ void main(){
     float grain=texture(cloud,q*.09+time*vec2(.013,.019)+profile.y).g;
     alpha*=max(0.,grain-.23)*(1.-smoothstep(.011,.48,f));
   }else alpha*=1.-smoothstep(.23,.49,f);
-  gl_FragColor=vec4(vec3(.824,.893,.909)*(.44+.56*day),alpha);
+  vec3 tint=profile.y< -2.?vec3(.65,.572,.453):vec3(.824,.893,.909);
+  gl_FragColor=vec4(tint*(.44+.56*day),alpha);
 }`
 const footprintVertex=`
 attribute vec3 stamp;
@@ -105,6 +106,7 @@ export class Traces{
   draw(view,g){
     const {player,quality}=view,[ox,oz]=view.origin
     const outdoor=!g.room&&!g.driving
+    const wind=view.uniforms.windVelocity.value
     this.flakes.visible=view.uniforms.snow.value>.011
     this.flakes.geometry.setDrawRange(0,[980,2480,3560][quality])
     const wake=this.wake.geometry,marks=this.marks.geometry
@@ -146,27 +148,47 @@ export class Traces{
     }
     while(this.breath.length&&this.breath[0].t<g.time-1.17)this.breath.shift()
     if(outdoor&&!g.photo?.hide)for(const b of this.breath){
+      if(k>=position.count)break
       const dt=g.time-b.t,h=b.t*157
       const flight=dt*(1.15-.46*dt)
-      position.setXYZ(k,b.x-ox+b.vx*flight+dt*(.22+Math.sin(h)*.058),
-        b.y+b.vy*dt+dt*(.17+Math.cos(h)*.05),b.z-oz+b.vz*flight+Math.cos(h)*dt*.086)
+      position.setXYZ(k,b.x-ox+b.vx*flight+dt*(wind.x*.058+Math.sin(h)*.058),
+        b.y+b.vy*dt+dt*(.17+Math.cos(h)*.05),b.z-oz+b.vz*flight+dt*(wind.y*.058+Math.cos(h)*.086))
       life.setXYZ(k++,Math.sin(dt*2.681)*b.a*.42,-1-(b.t%1),.036+dt*.268)
     }
     const {position:vertices,stamp}=marks.attributes
     const steps=g.tracks||[]
     for(let i=Math.max(0,steps.length-limit);i<steps.length;i++){
       const f=steps[i],age=g.time-f.t,snow=f.type==='snow'
+      if(age<0||dist2(f.p,g.p)>30*30)continue
+      // A foot scuff lives only in the existing effects batch. Keep it in
+      // world space when the player turns, crosses a sector or pauses.
+      if(f.type==='dust'){
+        if(!quality||age>=.563)continue
+        const phase=age/.563,drift=age*(.054+.11*phase)
+        const strength=phase*(1-phase)*(1-phase)
+        for(let j=0;j<(quality===2?5:3)&&k<position.count;j++){
+          const a=f.angle+f.side*(j-2)*.623
+          const trail=(.076+age*.398)*(1+.24*Math.cos(j*2.73+f.t))
+          position.setXYZ(k,f.p[0]-ox+wind.x*drift-Math.sin(a)*trail,
+            f.y+.026+age*(.22+.21*Math.sin(j*2.8))+.046*Math.sin(phase*3.142),
+            f.p[1]-oz+wind.y*drift+Math.cos(a)*trail)
+          life.setXYZ(k++,strength*2.045,-3-(f.t%1),.063+age*.569)
+        }
+        continue
+      }
       const alpha=clamp(1-age/(snow?51:7.4))
-      if(!alpha||dist2(f.p,g.p)>30*30)continue
+      if(!alpha)continue
       const front=facing(f.angle),side=right(f.angle)
       if(age<.38&&quality){
-        for(let j=0;j<15;j++){
+        for(let j=0;j<(quality===2?15:9)&&k<position.count;j++){
           const speed=.28+(j*1.474)%1.424
           const lift=age*(speed-4.45*age)
           if(lift<=0)continue
-          const a=j*2.399+f.angle
+          const a=j*2.399+f.angle+f.t*6.37
           const speed2=(.22+j*.073)*age
-          position.setXYZ(k,f.p[0]-ox+Math.cos(a)*speed2,f.y+lift+.024,f.p[1]-oz+Math.sin(a)*speed2)
+          const drift=age*age*(snow?.414:.102)
+          position.setXYZ(k,f.p[0]-ox+Math.cos(a)*speed2+wind.x*drift,f.y+lift+.024,
+            f.p[1]-oz+Math.sin(a)*speed2+wind.y*drift)
           life.setXYZ(k++,(.38-age)*1.72,1,snow?.017:.01)
         }
       }
@@ -180,8 +202,13 @@ export class Traces{
     }
     this.wake.visible=k>0;this.marks.visible=n>0
     wake.setDrawRange(0,k);marks.setDrawRange(0,n)
-    if(k)position.needsUpdate=life.needsUpdate=true
-    if(n)vertices.needsUpdate=stamp.needsUpdate=true
+    if(k){upload(position,k);upload(life,k)}
+    if(n){upload(vertices,n);upload(stamp,n)}
   }
 }
 
+function upload(attribute,count){
+  attribute.clearUpdateRanges()
+  attribute.addUpdateRange(0,count*3)
+  attribute.needsUpdate=true
+}

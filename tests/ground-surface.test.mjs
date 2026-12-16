@@ -65,6 +65,7 @@ test('long river and forest edges preserve both detailed plants and distant crow
   const plain=floodplain(1),subdivided=floodplain(128)
   assert.ok(plain.crowns.length>30)
   assert.deepEqual(subdivided,plain)
-  // Original plant positions, individual meshes, clearance, forage and shadows.
-  assert.equal(plain.hash,'614f19b1ae6fb7a7a44a9404c95ea7012a811572ebd07b3b954031b1b192a0e4')
+  // Outward-facing crown normals and sage weeds. Plant geometry, forage,
+  // clearance, shadows and the aerial canopy retain their original placement.
+  assert.equal(plain.hash,'1d30f4635bd3fe6f27de99455254799cfd6fe972e7436e018a7c681876fa54fc')
 })

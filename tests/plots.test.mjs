@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
-import {T} from '../src/mesh.js'
+import {dressWindow} from '../src/frontage.js'
+import {Batch,STRIDE,T} from '../src/mesh.js'
 import {contains,segDist2,lerp,width,tile} from '../src/geo.js'
 import {gardenProps} from '../src/garden-props.js'
 
@@ -54,4 +55,28 @@ test('the exterior material choices follow the mapped construction types',()=>{
     }
   }
   for(const mat of [T.brick,T.seam,T.siding,T.clay,T.fence,T.hedge,T.louver,T.bill])assert(ids.has(mat),String(mat))
+})
+
+test('window plants stay rooted in the near box independent of level and preserve its collision and trim rolls',()=>{
+  for(const level of [0,1]){
+    const near=new Batch(),solid=[],props=[]
+    let draws=0
+    const tile={base:new Batch(),near,seed:124,obstacle:(...args)=>solid.push(args),prop:(...args)=>props.push(args)}
+    const y=2+3*level,u=[1,0],q=(x,z)=>[x,z]
+    dressWindow(tile,{paint:0xf3eed4,stain:0x313227,r:()=>{draws++;return .124},box:true},q,u,1,0,2,1.32,1.4,y,level,false,false,0)
+    assert.equal(draws,1)
+    const [w,h,d]=gardenProps.planter
+    assert.deepEqual(props,[['planter',[0,.327],[-1,-0],y-.344,0xc5b79a]])
+    assert.deepEqual(solid,[[[0,.327],u,w,d,y-.344-.012,h]])
+    let tips=0,roots=0
+    for(let i=0;i<near.n*STRIDE;i+=STRIDE){
+      if(![T.weeds,T.leaf,T.ivy].includes(near.data[i+8]))continue
+      const [x,lift,z]=near.data.subarray(i,i+3)
+      assert(Math.abs(x)<=w*.54&&z>=.092&&z<=.61&&lift<y+.42)
+      if(lift>y+.058)tips++
+      if(lift>=y-.11&&lift<y)roots++
+    }
+    assert(tips>=6&&roots>=6,'sill planting connects with the soil')
+    assert(near.indices.length/3<112)
+  }
 })

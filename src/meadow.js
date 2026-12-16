@@ -103,7 +103,9 @@ uniform vec2 salt;
 uniform vec2 windVelocity,deck;
 uniform vec4 cloudUV;
 uniform float flash,skyCover,directSun;
-uniform float time,rain,day,stepWeight,powder;
+uniform float time,rain,day,stepWeight,powder,lightOn;
+uniform vec4 pools[6],paintLight[6],beams;
+uniform vec3 lampOrigin,lampAxis,beamDirection;
 uniform vec2 shift;
 ${frostField}
 uniform mat4 lightMatrix;
@@ -127,6 +129,33 @@ float ground(vec2 p){
  float nearCorner=a+(b-a)*f.x+(c-a)*f.y;
  float farCorner=d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y);
  return f.x+f.y<1.?nearCorner:farCorner;
+}
+// Match the falloffs of the lit terrain at each bend in the tuft. A soft
+// wrap term replaces the soil's normal, with no per-pixel light loop.
+vec3 localLight(vec3 p){
+ vec3 glow=vec3(0.);
+ for(int j=0;j<6;j++){
+   vec3 v=pools[j].xyz-p;
+   float fall=max(0.,1.-dot(v,v)*.0094);
+   glow+=paintLight[j].rgb*(fall*fall*pools[j].w*.684);
+ }
+ if(lightOn>0.){
+   vec3 v=p-lampOrigin;
+   float range2=dot(v,v);
+   float lit=smoothstep(.829,.968,dot(lampAxis,v)*inversesqrt(max(.0001,range2)));
+   glow+=vec3(1.,.93,.74)*(lit*lightOn*.632*min(1.8,21./(2.+range2*.42)));
+ }
+ if(beams.w>.5){
+   vec3 v=p-beams.xyz;
+   float ahead=dot(v,beamDirection);
+   if(ahead>.031){
+     float side=abs(dot(v.xz,vec2(-beamDirection.z,beamDirection.x)));
+     vec2 spread=vec2((side-.68)/(.33+ahead*.41),(v.y-ahead*beamDirection.y)/(.18+ahead*.24));
+     float cone=1.-smoothstep(.031,1.15,dot(spread,spread));
+     glow+=vec3(1.,.923,.715)*(cone*smoothstep(.0,1.45,ahead)*(.43+.144*beams.w)*(1.-day*.51));
+   }
+ }
+ return glow;
 }
 void main(){
  bladeKey=bladeLight=blade=vec3(0.);leaf=vec2(0.);keepTint=0.;
@@ -153,7 +182,9 @@ void main(){
  if(growth<=.0)return;
  vec2 xz=root+salt;
  float patchy=textureLod(cloud,xz*.00096,0.).r*.69+textureLod(cloud,xz*.005,0.).g*.31;
- if(r.z>(patchy+.31)*growth)return;
+ float tuft=smoothstep(.26,.711,patchy);
+ if(r.z>(.427+.606*tuft)*growth)return;
+ if(position.z>1.5&&tuft<.20&&kind!=10)return;
  float ice=0.;
  if(powder>.023){
    ice=settled(powder,snowDrift(mapXZ),0.);
@@ -167,7 +198,7 @@ void main(){
  vec2 across=vec2(cos(lean),sin(lean)),perp=vec2(-across.y,across.x);
  vec2 sway=vec2(sin(time*1.7+xz.x*.84+xz.y*.691),cos(time*2.3-xz.x*.49));
  float scale=1.-smoothstep(endRange-bladeFade.x,endRange,range);
- float height=(.089+.32*patchy+.105*r.x)*(.77+.35*sin(id*7.1+r.z*4.));
+ float height=(.113+.082*patchy+.113*tuft+.103*r.x)*(.822+.305*sin(id*7.1+r.z*4.));
  if(kind==10)height=.078+.064*r.x;
  if(kind==18)height*=1.66;
  if(kind==19)height*=(.32+.68*growth)*(1.+.66*smoothstep(3.,3.95,zone));
@@ -177,7 +208,7 @@ void main(){
  vec2 site=root+across*.071;
  float y=ground(site)-.019-.025*r.z-.011*position.x*scale*sin(7.*id+cell.x);
  float width=kind==10?.075+.053*r.z:.149+.121*r.z;
- vec2 offset=across*width*position.x*scale*(1.-ice*.38);
+ vec2 offset=across*width*position.x*scale*(1.-ice*.38)*(.71+.29*h);
  offset+=h*h*height*(perp*(.19+.32*r.y)+sway*(.091+.102*rain));
  offset+=h*h*height*windVelocity*(.023+.009*sway.x);
  offset+=.087*h*pressure*delta/max(.05,range);
@@ -191,19 +222,19 @@ void main(){
    float density=textureLod(weatherField,q/8192.+cloudUV.xy,1.25).r;
    light*=1.-.67*smoothstep(-.137,.113,density*.682+.196-mix(.708,.242,skyCover));
  }
- vec3 green=mix(vec3(.241,.286,.152),vec3(.505,.535,.284),patchy);
- vec3 straw=mix(vec3(.39,.345,.218),vec3(.51,.459,.285),r.y);
- float wilt=smoothstep(.52,1.04,r.x*.41+r.y*.24+patchy*.43);
- if(kind==2)wilt=.76+.21*r.z;
- if(kind==19)wilt=mix(.96,mix(wilt,.76+.21*r.z,1.-smoothstep(.0,1.,abs(zone-3.))),growth);
+ vec3 green=mix(vec3(.222,.273,.156),vec3(.437,.487,.275),tuft);
+ vec3 straw=mix(vec3(.351,.318,.212),vec3(.491,.444,.284),r.y);
+ float wilt=smoothstep(.51,1.,r.x*.36+r.y*.25+(1.-tuft)*.49);
+ if(kind==2)wilt=.55+.23*r.z+.18*(1.-tuft);
+ if(kind==19)wilt=mix(.96,mix(wilt,.57+.21*r.z,1.-smoothstep(.0,1.,abs(zone-3.))),growth);
  vec3 dye=kind==10?straw*vec3(.88,.79,.74):mix(green,straw,wilt);
  keepTint=kind==10?1.:ice;
  if(kind==17&&r.x>.74&&h>.81)dye=vec3(.71,.48,.16);
  dye=mix(dye,vec3(.73,.807,.881),ice*.96);
- float ao=mix(.73,1.135,h)*cover.g*1.29;
+ float ao=mix(.683,1.109,h)*cover.g*1.29;
  vec3 ambient=mix(vec3(.137,.186,.25),vec3(.76,.776,.707),day);
  float scatter=.47+.14*dot(across,sun.xz)+h*.16;
- blade=dye*ao*(ambient+vec3(.264,.398,.579)*flash);
+ blade=dye*ao*(ambient+localLight(p)+vec3(.264,.398,.579)*flash);
  bladeKey=dye*ao*tintSun*directSun*scatter*light*.93;
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }
@@ -216,10 +247,12 @@ varying vec2 leaf;
 varying float keepTint;
 void main(){
  vec4 tuft=texture(book,vec3(leaf,16.));
- float end=fract(sin(floor(leaf.x*196.)*43.73)*881.327)*.27;
- if(tuft.a<.32 || leaf.y<end)discard;
- vec3 color=(blade+bladeKey*texture(shadowDepth,bladeLight))*(.64+.71*tuft.g);
- gl_FragColor=vec4(mix(color.g*vec3(.806,.91,.703),color,max(keepTint,smoothstep(.04,.42,leaf.y))),1.);
+ // Break each cut-out's long straight baseline into short root groups.
+ float bunch=fract(floor(leaf.x*99.)*.1031);
+ float end=.208*fract((bunch+33.33)*bunch*3.9);
+ if(tuft.a<.33||leaf.y<end)discard;
+ vec3 color=(blade+bladeKey*texture(shadowDepth,bladeLight))*(.72+.54*tuft.g);
+ gl_FragColor=vec4(mix(color.g*vec3(.806,.91,.703),color,max(keepTint,smoothstep(.0,.25,leaf.y))),1.);
 }`
 
 export function patchBounds(x,z,quality,powder=0){

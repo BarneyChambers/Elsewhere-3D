@@ -454,7 +454,7 @@ export class View {
     for(let i=0;i<3456;i++){
       const x=r(-16,16),z=r(-16,16),y=r(0,16),v=r()
       for(let j=0;j<2;j++){
-        pos.push(x,y,z);meta.push(v,j,i<216?1:0)
+        pos.push(x,y,z);meta.push(v,j,i<216?1:i<1728?2:0)
       }
     }
     g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3))
@@ -469,20 +469,26 @@ export class View {
       void main(){
         float h=drop.x,a=drop.y;
         vec3 p=position;
-        bool leaf=drop.z>.5;
+        bool leaf=drop.z==1.;
+        bool localRain=drop.z==2.;
         p.y-=time*(leaf?.74+h*.62:13.+h*4.);
         p.xz+=windOffset*(leaf?.25:.5);
         if(leaf){p.z+=cos(h*73.+time*2.)*.72;p.x+=sin(time*1.4+h*23.)*.83;}
         p.xz-=shift;
-        p=mod(p-cameraPosition,vec3(32.,16.,32.))-vec3(16.,5.,16.)+cameraPosition;
+        // Spend the same line budget in two volumes. Most streaks seen
+        // from the kerb belong in front of the opposite facade.
+        vec3 cell=localRain?vec3(16.,8.,16.):vec3(32.,16.,32.);
+        p=mod(p-cameraPosition,cell)-cell*vec3(.5,.3125,.5)+cameraPosition;
         float outside=exposed(p);
-        p.y+=a*(leaf?.047:.35);
-        p.xz-=a*windVelocity*(leaf?.008:.0121);
+        float len=leaf?.047:localRain?.136+.094*h:.28+.125*h;
+        p.y+=a*len;
+        p.xz-=a*windVelocity*(leaf?.008:len*.036);
         p.x-=a*(leaf?sin(time*7.+h)*.067:.0);
-        float near=outside*(1.-smoothstep(9.,16.,distance(p,cameraPosition)));
-        float lit=.42+.58*day+.43*flash;
+        float range=distance(p,cameraPosition);
+        float near=outside*(1.-smoothstep(9.,16.,range*(localRain?2.:1.)))*smoothstep(.46,1.44,range);
+        float lit=.515+.485*day+.43*flash;
         color=leaf?vec4(vec3(1.,.69,.31)*lit,near*.75*(1.-rain)*step(flight,.1)):
-          vec4(vec3(.793,.88,.93)*lit,(.421+.126*storm)*near*max(.0,rain-snow));
+          vec4(vec3(.796,.882,.953)*lit,(.566+.14*storm)*(.687+.41*h)*(1.-.64*a)*near*max(.0,rain-snow));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,fragmentShader:`varying vec4 color;void main(){gl_FragColor=color;}`})
     const particles=new THREE.LineSegments(g,m);particles.frustumCulled=false

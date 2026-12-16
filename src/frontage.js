@@ -26,6 +26,31 @@ export function decoration(f,seed){
     stock:r()<.37,r:random(hash(f.id+'/trim',seed))}
 }
 
+// Plants share the near facade batch. Their seed is independent of the
+// openings so a change to a leaf cannot move a shutter or a collision.
+function windowGarden(m,q,u,x,y,seed){
+  const r=random(hash(q(x,.327).join('/')+'/sill',seed))
+  const green=r.pick([0x66774d,0x607553,0x737541,0x53694b])
+  const blooms=r.pick([0xad5341,0xd9b384,0xaf6046,0x937746])
+  m.flat(q(x,.327),u,y-.045,1.12,.337,0x40362b,T.gravel,.33,.23)
+  for(let i=-2;i<=2;i++){
+    const a=x+i*.196+r(-.023,.023),z=r(.278,.405),size=r(.21,.366)
+    m.panel(q(a,z),u,y-.085,.412,size*1.24,scale(green,r(.85,1.23)),T.weeds)
+    const p=(l,d,h)=>at(q(a+l,z+d),y+h)
+    m.quad(p(-.148,-.068,-.063),p(.148,-.068,-.063),p(.189,.137,size*.65),p(-.193,.137,size*.65),green,T.leaf,1,1,[0,.81,.46])
+    if(r()<.5)continue
+    // Short dry flower stems and two irregular heads on each stalk.
+    const point=p(.03,-.012,size*.73)
+    m.tri(p(-.01,0,-.052),p(.005,0,-.052),point,green)
+    for(const t of [-1,1]){
+      const top=p(.033+t*.03,-.015,size*.79)
+      m.tri(point,top,p(.012+t*.046,.022,size*.747),scale(blooms,t>0?.76:1.16))
+      m.tri(point,p(.008+t*.031,-.038,size*.85),top,blooms)
+    }
+  }
+  m.panel(q(x+r(-.28,.28),.558),u,y-.271,.63,.364,scale(green,.9),T.ivy)
+}
+
 // Flat slats are resolved in the material, with full-depth projecting
 // boards at close range. A separate random stream preserves all openings.
 export function dressWindow(tile,o,q,u,flip,x,dx,w,h,base,level,front,store,mid){
@@ -51,6 +76,7 @@ export function dressWindow(tile,o,q,u,flip,x,dx,w,h,base,level,front,store,mid)
     const p=q(x,.327),[width,height,depth]=gardenProps.planter,y=base-.344
     tile.prop('planter',p,flip===1?[-u[0],-u[1]]:u,y,0xc5b79a)
     tile.obstacle(p,u,width,depth,y-.012,height)
+    windowGarden(n,q,u,x,base,tile.seed)
     for(const s of [-.41,.41])n.box(q(x+s,.21),base-.408,.07,.078,.457,scale(stain,.73),T.metal,u)
   }
 }

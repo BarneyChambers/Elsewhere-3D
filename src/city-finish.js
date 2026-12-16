@@ -76,6 +76,7 @@ export const cityFinish=`
      paint=mix(paint,vec3(.446,.377,.306),.539*(1.-joint)*rolloff);
    }
    float grime=.581*grit+.419*rainwash;
+   if(stone&&!fired)grime=mix(.458,grime,.616);
    albedo=paint*(.659+.607*grime+.135*(seed-.379)*rolloff);
    albedo*=1.+(bevel-(stone?.041:.162)*stain)*rolloff;
    ao*=1.-(fired?.225:.357)*(1.-joint)*rolloff;
@@ -118,7 +119,7 @@ export const cityFinish=`
    if(m==84){
      vec2 q=vec2(st.x*2.-1.,st.y);
      float r=length(q),edge=abs(fract(atan(q.y,q.x)*3.50141)-.5);
-     albedo*=.74+.49*tex(2,st*vec2(.74,.31)).r;
+     albedo*=.847+.329*tex(2,st*vec2(.74,.31)).r;
      ao*=.75+.25*smoothstep(.67,.733,r)-.19*smoothstep(.449,.493,edge);
    }else{
      albedo*=.84+.39*tex(6,st*.17).r;

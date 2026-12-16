@@ -5,6 +5,8 @@ import {forecast,seedClimate,exposure} from '../src/climate.js'
 import {hash,random} from '../src/geo.js'
 import {rock} from '../src/talus.js'
 import {Batch,STRIDE,T} from '../src/mesh.js'
+import {Scene,Vector2,Vector4} from 'three'
+import {Traces} from '../src/traces.js'
 import {flat,world} from './fixture.mjs'
 
 test('seeded precipitation falls as rain at the port and snow on the ridge',()=>{
@@ -56,3 +58,46 @@ test('rock faces have valid relief, normals and triangle indices',()=>{
   }
 })
 
+test('loose-road footsteps lift a short dust plume and follow the wind without depositing bootprints',()=>{
+  const g=world()
+  g.space.road=()=>({feature:{tags:{highway:'residential'},roadSurface:'gravel'},d:1})
+  g.wet=0;g.packSnow=0;g.speed=3.7
+  g.footfall([0,0])
+  assert.equal(g.tracks.at(-1)?.type,'dust')
+  const wind=new Vector2(6,-2)
+  const view={player:{root:{visible:false}},quality:2,origin:[0,0],scene:new Scene(),
+    uniforms:{snow:{value:0},windVelocity:{value:wind},wakes:{value:Array.from({length:9},()=>new Vector4())}}}
+  const fx=new Traces(view),positions=fx.wake.geometry.attributes.position
+  g.time+=.13
+  fx.draw(view,g)
+  assert(!fx.marks.visible&&fx.wake.visible)
+  const x=positions.getX(0)
+  assert(Math.abs(x)<.39&&positions.getY(0)>.01)
+  fx.draw(view,g)
+  assert.equal(positions.getX(0),x,'pause cannot move the plume')
+  wind.x=-6
+  fx.draw(view,g)
+  assert(positions.getX(0)<x-.048)
+  view.quality=0
+  fx.draw(view,g)
+  assert(!fx.wake.visible)
+  view.quality=2;g.time+=1
+  fx.draw(view,g)
+  assert(!fx.wake.visible&&!fx.marks.visible)
+  g.wet=.4;g.footfall([.25,0])
+  assert.equal(g.tracks.length,1,'damp gravel stays down')
+  g.wet=.82;g.footfall([.25,0])
+  assert.equal(g.tracks.at(-1).type,'splash')
+  g.wet=0;g.space.road=()=>({feature:{tags:{highway:'primary',surface:'asphalt'}},d:1})
+  g.footfall([.25,0])
+  assert.equal(g.tracks.length,2)
+  g.time+=.05
+  g.tracks=Array.from({length:42},()=>g.tracks.at(-1))
+  fx.draw(view,g)
+  assert(fx.wake.visible&&fx.marks.visible)
+  assert(fx.wake.geometry.drawRange.count<=positions.count)
+  assert(fx.marks.geometry.drawRange.count<=fx.marks.geometry.attributes.position.count)
+  g.time+=8
+  fx.draw(view,g)
+  assert(!fx.wake.visible&&!fx.marks.visible)
+})

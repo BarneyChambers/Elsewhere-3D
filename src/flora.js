@@ -23,7 +23,10 @@ function leafFan(mesh,a,b,w,c,twist=0,tex=T.leaf) {
   const h=norm(cross3(v,Math.abs(v[1])>.98?[1,0,0]:[0,1,0]))
   const e=cross3(h,v)
   const u=plus(h.map(x=>x*Math.cos(twist)*w*.5),e,Math.sin(twist)*w*.5)
-  mesh.quad(plus(a,u,-1),plus(a,u),plus(b,u),plus(b,u,-1),c,tex,1,1,[0,.94,.35])
+  // Shade the spray as a rounded mass facing out from the branch.
+  // A shared world-space normal lights every tree from the same side.
+  const n=norm([v[0]*.71,.72+.21*v[1],v[2]*.71])
+  mesh.quad(plus(a,u,-1),plus(a,u),plus(b,u),plus(b,u,-1),c,tex,1,1,n)
 }
 // These sites grow their own plants on the surveyed ledges and banks.
 // Exclude the identical footprint for both real trunks and aerial crowns.
@@ -112,7 +115,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
         for(let k=-1;k<=1;k+=2)n.beam(c,plus(end,[v[0]*.47*k,.52,v[1]*.47*k]),.013,bark,T.bark,3,.003)
       }else{
         const start=plus(mid,minus(c,mid),ever?-.3:.06)
-        leafFan(m,start,end,(ever?1.45:1.36)*spread,scale(tint,r(.7,1.14)),r(-1.6,1.6))
+        leafFan(m,start,end,(ever?1.45:1.36)*spread,scale(tint,r(.75,1.13)*(.771+.28*phase)),r(-1.6,1.6))
         if(!decor&&j&&gap>1.16)narrowLeaves(n,c,end,spread,r,tint)
       }
     }
@@ -128,7 +131,7 @@ export function weeds(tile,p,r,h=.48,w=.87,count=2){
   const y=tile.h(p)
   for(let i=0;i<count;i++){
     const u=dir(r(0,TAU))
-    tile.near.panel(p,u,y-.08,w*r(.84,1.3),h*r(.8,1.34),r.pick([0x8a844a,0x797744,0x828747,0xc1a266,0x9c9153]),T.weeds)
+    tile.near.panel(p,u,y-.08,w*r(.84,1.3),h*r(.8,1.34),r.pick([0x777644,0x616a43,0x777d46,0x9d8959,0x8d8254]),T.weeds)
   }
 }
 export function bush(tile,p,r,h,solid=false){

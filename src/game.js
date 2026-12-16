@@ -1,3 +1,4 @@
+import {isLooseRoad,roadWidth} from './road-profile.js'
 import {restoreRuns,trackDrive} from './road-tests.js'
 import {validSetup} from './tuning.js'
 import {careHistory,farmPrompt,offer} from './livestock.js'
@@ -723,10 +724,12 @@ export class Game extends Survival{
     const road=this.room?null:this.space.road(p)
     const pavement=road&&road.d<6.2
     const type=this.room?'floor':this.packSnow>(pavement?.78:.32)?'snow':pavement?(this.wet>.61?'splash':'step'):'grass'
-    if(type==='splash'||type==='snow'){
+    const dust=type==='step'&&this.wet<.29&&this.speed>1.52&&road?.feature?.tags&&
+      isLooseRoad(road.feature.tags,road.feature.roadSurface)&&road.d<roadWidth(road.feature.tags)*.5
+    if(dust||type==='splash'||type==='snow'){
       const angle=this.yaw+side*.075
       const y=this.space.height(p)
-      this.tracks.push({p,side,y,angle,type,t:this.time,
+      this.tracks.push({p,side,y,angle,type:dust?'dust':type,t:this.time,
         sx:this.space.height(add(p,right(angle),.079))-y,sz:this.space.height(add(p,facing(angle),.182))-y})
       if(this.tracks.length>42)this.tracks.shift()
     }

@@ -4,19 +4,29 @@ import {random,TAU,clamp} from './geo.js'
 import {decodeBytes} from './files.js'
 
 function weedPatch(c,r){
-  for(let i=0;i<400;i++){
-    const x=r(112,410),h=r(52,460)*(1-Math.abs(x-256)*.0026),d=r(-98,98),w=r(1.4,5.8)
-    const g=c.createLinearGradient(0,512,0,512-h)
-    g.addColorStop(0,'#262624');g.addColorStop(.41,r.pick(['#928e80','#8c8874','#6b6a5b']));g.addColorStop(1,r.pick(['#d2d2c9','#b2b398','#ffffff']))
-    c.fillStyle=g;c.beginPath();c.moveTo(x,512)
-    c.quadraticCurveTo(x+d*.24,512-h*.91,x+d,512-h)
-    c.quadraticCurveTo(x+d*.33,512-h*.86,x+w,512);c.fill()
-    if(i%23===0){
-      c.lineWidth=1.8;c.strokeStyle='#d6c8b2'
-      c.beginPath();c.moveTo(x+d,512-h);c.lineTo(x+d*.7,512-h*.84);c.stroke()
-      for(let n=0;n<14;n++){
-        c.fillStyle='#e2d7bf'
-        c.beginPath();c.ellipse(x+d*(1-n*.019)+r(-5,5),512-h+n*h*.009,1.9,6.2,d*.01+r(-.55,.55),0,TAU);c.fill()
+  // Small bunches fan out from distinct roots. Broad folded blades retain
+  // their shape through the first mip levels and leave ground between them.
+  for(let i=0;i<13;i++){
+    const root=r(101,405),size=r(203,485)*(1-Math.abs(root-256)*.0021)
+    const tilt=(root-256)*.41+r(-39,39)
+    for(let j=-4;j<=4;j++){
+      const x=root+r(-14,14),d=clamp(tilt+16*j+r(-26,26),17-x,495-x)
+      const h=size*r(.62,1.06)*(1-.007*j*j),w=r(5.8,14.6)
+      const blade=c.createLinearGradient(0,512,0,512-h)
+      blade.addColorStop(0,'#37362e')
+      blade.addColorStop(.52,r.pick(['#a4a291','#8b8978','#777866']))
+      blade.addColorStop(1,r.pick(['#d4d0b7','#c4c7ad','#f1efd9']))
+      c.fillStyle=blade;c.beginPath();c.moveTo(x,512)
+      c.lineTo(x+d*.22,512-h*.66);c.lineTo(x+d,512-h)
+      c.lineTo(x+d*.25+w*.66,512-h*.67);c.lineTo(x+w,512)
+      c.fill()
+      if(j===0&&i%3===0){
+        c.strokeStyle='#c1b69c';c.lineWidth=2.5
+        c.beginPath();c.moveTo(x+d,512-h);c.lineTo(x+d*.4,512-h*.76);c.stroke()
+        for(let k=0;k<7;k++){
+          c.fillStyle=k%2?'#e0cfac':'#c9bb98'
+          c.beginPath();c.ellipse(x+d*(1-k*.066)+(k%2?3:-3),512-h+h*k*.024,2.8,7,d*.006+(k%2?.5:-.5),0,TAU);c.fill()
+        }
       }
     }
   }
@@ -186,20 +196,20 @@ function sheetCanvas(size){
 }
 
 export async function loadTextures(){
-  const size=768,bytes=size*size*4,r=random(16476)
+  const size=768,bytes=size*size*4
   const data=new Uint8Array(bytes*layers.length)
   const names=[...new Set(layers.filter(n=>typeof n==='string'))]
   const raster=drawSheets(names,size,(name,layer)=>{
     for(let i=0;i<layers.length;i++)if(layers[i]===name)data.set(layer,i*bytes)
   })
-  // Keep generated layers in seed order and use the document's typefaces.
+  // Stable independent layer seeds keep plant edits out of fabric and paper.
   await Promise.allSettled(['32px Bill','28px Slab'].map(f=>document.fonts.load(f)))
   const c=sheetCanvas(size)
   for(let index=0;index<layers.length;index++){
     const f=layers[index]
     if(typeof f==='string')continue
     c.clearRect(0,0,size,size)
-    c.save();c.scale(size/512,size/512);f(c,r);c.restore()
+    c.save();c.scale(size/512,size/512);f(c,random(16476+index));c.restore()
     data.set(c.getImageData(0,0,size,size).data,index*bytes)
   }
   await raster

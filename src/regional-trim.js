@@ -292,7 +292,7 @@ function portal(tile,a,w){
   if(clear<.193)return
   const span=dw+Math.min(.713,clear*1.91)
   const stone=g==='stone'||g==='brick',dark=g==='glass'||g==='lantern'
-  const mat=stone?T.ashlar:dark?T.metal:g==='timber'||g==='veranda'?T.wood:T.slab
+  const mat=stone?T.ashlar:dark?T.metal:g==='timber'||g==='veranda'?T.woodwork:T.slab
   const dye=stone?trim:ink
   for(const side of [-1,1]){
     const a=x+side*(dw*.5+.124)

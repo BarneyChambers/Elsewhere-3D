@@ -73,7 +73,7 @@ ${atmosphere}
 float worldVisibility(float horizontal,float distance3D){
  if(flight>.5)return airVisibility(horizontal,distance3D);
  float haze=distance3D*fog;
- return .77*exp(-haze*.94)+.23*exp(-haze*.31);
+ return .77*exp(-haze*1.14)+.23*exp(-haze*.31);
 }
 vec3 escarpment(vec3 p,vec3 n){
  // Project across the wall of a cliff instead of stretching its topsoil.
@@ -1089,11 +1089,18 @@ void main(){
          n=normalize(n+(vec3(vn.z,0.,-vn.x)*slope.x+vec3(0.,slope.y,0.))*(1.-smoothstep(19.,37.,d))*.76);
        }
      }
+     if(m==12||m==6){
+       // Small pale reveals and painted thresholds used to inherit the
+       // contrast of a whole weathered wall in a few centimetres.
+       float finish=smoothstep(.123,.78,max(vc.r,max(vc.g,vc.b)));
+       albedo=mix(albedo,vc,m==12?.27+.414*finish:.25+.326*finish);
+     }
      if(m==13){
        float peel=smoothstep(.395,.69,1.06-stain*.62-w*.58);
        albedo=vc*(.71+stain*.37)*mix(vec3(1.),vec3(.89,.82,.72)*albedo/max(vc,vec3(.12)),peel*.45);
      }
-     albedo*=.59+w*.38+stain*.198+runoff*.24;
+     float damp=.59+w*.38+stain*.198+runoff*.24;
+     albedo*=m==12||m==6?mix(1.,damp,.632):damp;
    }
    if(m==5)spec=.11;
  }
@@ -1112,7 +1119,8 @@ void main(){
    if(m==14||m==16||m==17){
      foliage=true;
      n=normalize(vec3(n.x,abs(n.y)+.26,n.z));
-     ao=.68+.38*st.y;
+     ao=.677+.378*st.y;
+     if(m==14)albedo*=mix(vec3(.704,.806,.849),vec3(1.018,1.,.93),smoothstep(.04,.93,st.y));
    }
  }
  ${cityFinish}
