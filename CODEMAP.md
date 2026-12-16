@@ -83,6 +83,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Set infected occupations and loot | [Zombie-outfits.json](docs/Zombie-outfits.json) → [professions](src/professions.js) → [outbreak](src/outbreak.js) → [horde](src/horde.js) → [survival](src/survival.js) → [finds](src/finds.js) | [professions](tests/professions.test.mjs) · [infected-gear](tests/infected-gear.test.mjs) |
 | Fit and light infected bodies | [infected-form](src/infected-form.js) → [infected-head](src/infected-head.js) → [infected-body](src/infected-body.js) → [infected-fabric](src/infected-fabric.js) → [crowd](src/crowd.js) → [shaders](src/shaders.js) | [infected-tailoring](tests/infected-tailoring.test.mjs) · [animation](tests/animation.test.mjs) |
 | Draw infected outfits | [infected-designs](src/infected-designs.js) → [infected-costumes](src/infected-costumes.js) → [infected-motion](src/infected-motion.js) → [crowd](src/crowd.js) → [shaders](src/shaders.js) → [wound-view](src/wound-view.js) | [infected-costumes](tests/infected-costumes.test.mjs) · [injured-crowd](tests/injured-crowd.test.mjs) |
+| Pack character assets | [characters](tools/characters.mjs) → [character pack](tools/character-pack.mjs) → [pose bank](src/pose-bank.js) → [crowd](src/crowd.js) | [character pack](tests/character-pack.test.mjs) · [models](tests/models.test.mjs) |
 | Change an animation | [characters](tools/characters.mjs) → [survivor](src/survivor.js) → [body-motion](src/body-motion.js) → [ground motion](src/ground-motion.js) → [footing](src/footing.js) → [stride](src/stride.js) | [models](tests/models.test.mjs) · [body-motion](tests/body-motion.test.mjs) · [animation](tests/animation.test.mjs) |
 | Track a wild animal | [habitats](src/habitats.js) → [wildlife](src/wildlife.js) → [observations](src/observations.js) → [wildlife-panel](src/wildlife-panel.js) | [wildlife](tests/wildlife.test.mjs) |
 | Resolve vehicle impacts with wildlife | [vehicle-contact](src/vehicle-contact.js) → [wildlife-contact](src/wildlife-contact.js) → [wildlife](src/wildlife.js) → [cattle](src/cattle.js) → [cattle-pose](src/cattle-pose.js) → [wildlife-view](src/wildlife-view.js) | [wildlife-contact](tests/wildlife-contact.test.mjs) · [wildlife](tests/wildlife.test.mjs) |
@@ -270,7 +271,7 @@ Load the selected character and accessories. Blend movement, grip, body contact,
 - **Source** [survivor](src/survivor.js) · [fitting](src/fitting.js) · [body-motion](src/body-motion.js) · [expression](src/expression.js) · [grip](src/grip.js) · [outerwear](src/outerwear.js) · [workwear](src/workwear.js) · [gear](src/gear.js) · [portraits](src/portraits.js)
 - **Source** [ragdoll](src/ragdoll.js) · [ragdoll-pose](src/ragdoll-pose.js) · [skin-seams](src/skin-seams.js) · [shelter-eyes](src/shelter-eyes.js)
 - **Tests** [animation](tests/animation.test.mjs) · [body-motion](tests/body-motion.test.mjs) · [expression](tests/expression.test.mjs) · [knockdown](tests/knockdown.test.mjs) · [models](tests/models.test.mjs)
-- **Tools** [characters](tools/characters.mjs) · [gear](tools/gear.mjs) · [portraits](tools/portraits.mjs) · [retarget](tools/retarget.mjs)
+- **Tools** [characters](tools/characters.mjs) · [gear](tools/gear.mjs) · [portraits](tools/portraits.mjs) · [retarget](tools/retarget.mjs) · [character pack](tools/character-pack.mjs)
 - **Docs** [Art.md](docs/Art.md) · [source-models.sha256](docs/source-models.sha256)
 - **Assets** [assets/characters/](assets/characters/) · [assets/gear/](assets/gear/)
 
@@ -299,7 +300,8 @@ Populate a district, animate nearby actors and manage encounters, pursuit and ou
 
 - **Source** [actors](src/actors.js) · [actor-ray](src/actor-ray.js) · [crowd](src/crowd.js) · [infected-motion](src/infected-motion.js) · [horde](src/horde.js) · [infected-gear](src/infected-gear.js) · [infected-hit](src/infected-hit.js) · [infected-wear](src/infected-wear.js) · [outbreak](src/outbreak.js)
 - **Source** [professions](src/professions.js) · [infected-designs](src/infected-designs.js) · [infected-costumes](src/infected-costumes.js) · [infected-kit](src/infected-kit.js) · [infected-form](src/infected-form.js) · [infected-body](src/infected-body.js) · [infected-head](src/infected-head.js) · [infected-fabric](src/infected-fabric.js)
-- **Tests** [infected-tailoring](tests/infected-tailoring.test.mjs)
+- **Source** [pose bank](src/pose-bank.js)
+- **Tests** [infected-tailoring](tests/infected-tailoring.test.mjs) · [character pack](tests/character-pack.test.mjs)
 - **Source** [population](src/population.js) · [pursuit-climb](src/pursuit-climb.js) · [siege](src/siege.js) · [combat](src/combat.js) · [fight-pose](src/fight-pose.js) · [targeting](src/targeting.js) · [fist](src/fist.js) · [swing](src/swing.js)
 - **Source** [field-kit](src/field-kit.js) · [field-motion](src/field-motion.js) · [field-pose](src/field-pose.js) · [field-props](src/field-props.js) · [field-state](src/field-state.js)
 - **Tests** [combat-animation](tests/combat-animation.test.mjs) · [combat](tests/combat.test.mjs) · [field-kit](tests/field-kit.test.mjs) · [field-state](tests/field-state.test.mjs) · [horde-neighbors](tests/horde-neighbors.test.mjs) · [horde](tests/horde.test.mjs) · [infected-gear](tests/infected-gear.test.mjs) · [injured-crowd](tests/injured-crowd.test.mjs)

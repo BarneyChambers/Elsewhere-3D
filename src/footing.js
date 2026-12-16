@@ -138,7 +138,7 @@ export class Footing{
     this.legs=['Left','Right'].map((side,i)=>({
       upper:root.getObjectByName(side+'UpLeg'),lower:root.getObjectByName(side+'Leg'),
       boot:root.getObjectByName(side+'Foot'),indices:sole(mesh,!i),
-      anchor:null,offset:i*.5,blend:0
+      anchor:null,offset:i*steps.contact.otherFoot,blend:0
     }))
     for(const leg of this.legs)leg.profile=soleProfile(leg,mesh)
     this.reset()
@@ -344,7 +344,7 @@ export class Footing{
       leg.shadow.opacity=Math.max(g.seat?.weight||0,1-smooth(gap/.21))
       // A slow frame may cross the whole contact window. Test the swept
       // phase once, then emit effects from the solved foot position below.
-      const marker=(local+.11-.047*actor.sprint+1)%1
+      const marker=(local+steps.contact.lead-steps.contact.sprintDelay*actor.sprint+1)%1
       const hit=marker<actor.balance.advance&&g.speed>.33&&actor.move>.52&&!actor.motion
       leg.standing=contact
       if(contact&&!leg.anchor){

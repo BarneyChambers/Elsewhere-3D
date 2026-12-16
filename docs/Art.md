@@ -36,7 +36,7 @@ The character sources are the CC0 rigged versions from [Grab3D](https://grab3d.c
 - [female-mechanic.glb](https://grab3d.com/models/characters/female-mechanic/)
 - [fisherman.glb](https://grab3d.com/models/characters/fisherman/)
 
-The hiker, female mechanic and fisherman are playable. A companion uses one of the other two rigs, including the imported talking and seated clips. [Portrait preparation](../tools/portraits.mjs) projects the front of each rig onto a small continuous texture. The runtime animates the eyelids, gaze, jaw and lips in bind space, including during conversations. Dialogue is text with animated gestures, without recorded voices. The other four meshes share infected animation sets. Their materials, clothes, scale and animation timing vary in game.
+The hiker, female mechanic and fisherman are playable. A companion uses one of the other two rigs, including the imported talking and seated clips. [Portrait preparation](../tools/portraits.mjs) projects the front of each rig onto a small continuous texture. The runtime animates the eyelids, gaze, jaw and lips in bind space, including during conversations. Dialogue is text with animated gestures, without recorded voices. The other four source rigs supply the infected animation sets. Their materials, clothes, scale and animation timing vary in game.
 
 ### Motion
 
@@ -44,7 +44,15 @@ The hiker, female mechanic and fisherman are playable. A companion uses one of t
 - [KayKit Character Animations](https://kaylousberg.itch.io/kaykit-character-animations) by Kay Lousberg, CC0. Use `Animations/gltf/Rig_Medium/Rig_Medium_MovementAdvanced.glb` from version 1.1 free. [Archive used](https://media.githubusercontent.com/media/MightyBubble/Ludots-Assets/main/animations/KayKit-Character-Animations-Free-1.1.zip).
 - The original survivor walk and run cycles are part of the Grab3D GLBs.
 
-[Retargeting](../tools/retarget.mjs) converts movement to the destination rest pose and removes horizontal root travel. [Character preparation](../tools/characters.mjs) reduces textures and meshes and packs the selected clips. The [player](../src/survivor.js) blends actions using distance travelled and a shared footfall phase. The [crowd renderer](../src/crowd.js) samples animations once, uploads joint matrices to a GPU texture and draws instanced characters at multiple levels of detail.
+### Character release checks
+
+Run `pnpm build` for the offline game and `dist/Character-report.json`. Keep that report beside the matching review captures. It records source GLB hashes, metre bounds and boot pivots, joint order, animation seam errors before and after playback correction, clothing mask hashes, timing markers, generated body triangle counts and the pose buffer hash. The rig and animation credits above apply to the input data. The fitted infected bodies, cuts, hair and facial construction are original geometry in this repository.
+
+The [packer](../tools/character-pack.mjs) validates all seven GLBs and all 800 outfit and rig combinations. Survivor clothing uses four continuous regions in bind space. The phase of the second planted foot is half a stride from the first. Infected locomotion has 36 samples per cycle plus a matching closing key. The bake also preserves the shorter gesture clips and the alternate injured motion. The joint matrices are affine. Their fourth row is fixed and each byte of the other twelve components is grouped across time before compression. The build rejects any change to a float after unpacking.
+
+The three playable characters ship with their original meshes. For the four infected rigs the standalone file contains the animation bank and inverse bind matrices. The [runtime reader](../src/pose-bank.js) fills the front of one joint texture on first use. The remaining rows stay available for live poses. All three levels of body geometry use the same palette index for each shared panel. See [the regression cases](../tests/character-pack.test.mjs) and [the fitted-body checks](../tests/infected-tailoring.test.mjs) when changing the cut, scale or skeleton.
+
+[Retargeting](../tools/retarget.mjs) converts movement to the destination rest pose and removes horizontal root travel. [Character preparation](../tools/characters.mjs) reduces textures and meshes and packs the selected clips. The [player](../src/survivor.js) blends actions using distance travelled and a shared footfall phase. The [crowd renderer](../src/crowd.js) loads the precomputed animation bank, uploads joint matrices to a GPU texture and draws instanced characters at multiple levels of detail.
 
 ## Vehicles
 

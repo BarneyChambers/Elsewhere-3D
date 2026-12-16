@@ -9,7 +9,7 @@ import {Driver} from './driver.js'
 import {ArmSwing} from './swing.js'
 import {FightPose,fitSleeves} from './fight-pose.js'
 import {fistShape} from './fist.js'
-import {sprintClip} from './stride.js'
+import {closeLoop,sprintClip,travelLoops} from './stride.js'
 import {stairGait} from './treads.js'
 import {Footing} from './footing.js'
 import {walkingStride} from './ground-motion.js'
@@ -96,6 +96,7 @@ export class Survivor{
     mesh.material.defines.SURVIVOR=1
     base.dispose()
     this.clips=Object.fromEntries(animations.map(a=>[a.name,a]))
+    for(const name of travelLoops)closeLoop(this.clips[name])
     this.clips.Sprint_Loop=sprintClip(this.clips.Sprint_Loop,this.clips.run)
     this.mixer=new THREE.AnimationMixer(root)
     this.actions={}

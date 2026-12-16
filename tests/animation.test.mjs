@@ -42,6 +42,19 @@ function pose(actor,g,input,frame){
   actor.pose(g,g.time,1/60)
 }
 for(const name of Object.keys(outfits)){
+  test(name+' carries the same joint transforms across every locomotion loop seam',async()=>{
+    const actor=await rig(name)
+    for(const id of ['walk','run','Sprint_Loop','Crouch_Fwd_Loop','Running_Strafe_Left','Running_Strafe_Right','Walking_Backwards']){
+      const clip=actor.clips[id]
+      for(const track of clip.tracks){
+        const values=track.values,d=track.getValueSize(),end=values.length-d
+        if(d===4){
+          const a=new Quaternion().fromArray(values).normalize(),b=new Quaternion().fromArray(values,end).normalize()
+          assert.ok(a.angleTo(b)<.00001,id+' '+track.name+' seam '+a.angleTo(b))
+        }else for(let j=0;j<d;j++)assert(Math.abs(values[j]-values[end+j])<.00001,id+' '+track.name)
+      }
+    }
+  })
   test(name+' keeps both walk samples and a continuous pose on stair approach and exit',async()=>{
     const actor=await rig(name),g=world({mode:'explore',outfit:name})
     const s={id:'home',p:[0,0],u:[0,-1],v:[1,0],y:0,levels:3,rise:3.3,steps:9,half:1.383,run:9*.263,length:9*.263+1.42}

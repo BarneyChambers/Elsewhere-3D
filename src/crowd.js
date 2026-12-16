@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {uploadInstances} from './instance-upload.js'
 import {loadRig} from './survivor.js'
+import {readBank} from './pose-bank.js'
 import {wallContact} from './windows.js'
 import {reach} from './grip.js'
 import {RagdollAtlas} from './ragdoll-pose.js'
@@ -17,7 +18,8 @@ import {alertTurn,shuffle,reachPair,lastCue,contact,motionTrack,chooseCue,transi
 
 const capacity=MAX_INFECTED+fragmentLimit
 
-const FRAMES=36
+export const FRAMES=36
+export const stanceKeys=[3,21]
 const clips=['Zombie_Idle_Loop','Zombie_Walk_Fwd_Loop','Jog_Fwd_Loop','Sprint_Loop','Zombie_Scratch','Hit_Chest','Death01']
 export const library=['man-in-t-shirt','woman-in-sweater','construction-worker','mechanic']
 // The 36-key loops retain their original offsets. Short reactions use
@@ -81,7 +83,7 @@ function stance({mesh,hips,legs},style,model,clip,f){
     leg.foot.getWorldPosition(leg.goal)
     leg.foot.getWorldQuaternion(leg.rotation)
     const side=leg.side
-    const center=(side>0?3:21)+side*delay(clip,model,style)
+    const center=stanceKeys[side>0?0:1]+side*delay(clip,model,style)
     const t=f*FRAMES-center,dt=t-FRAMES*Math.round(t/FRAMES)
     const support=smooth((span+1.8-Math.abs(dt))/3)
     const swing=smooth((Math.abs(dt)-span)/(FRAMES/2-span))
@@ -294,8 +296,8 @@ function pressPose(body,model,f){
     reach(upper,elbow,hand,goal,new V(s*(.324+wind*.19),-.393+.15*wind,-.217),1)
   }
 }
-// A compact palette of joint matrices per model. Only four rigs are sampled,
-// once at load time. Up to 250 independent phases use a single GPU texture.
+// The offline packer samples the four source rigs. Up to 250 independent
+// phases use a single GPU texture, including the live rows at the end.
 export function bake(rig,model,data){
   const {mesh,root,animations}=rig,sk=mesh.skeleton,mixer=new THREE.AnimationMixer(root)
   const offsets=sk.bones.length*16
@@ -379,14 +381,16 @@ const byPriority=(a,b)=>a.priority-b.priority
 export class Crowd{
   async init(view){
     if(this.bands)return
-    const rigs=await Promise.all(library.map(loadRig))
+    const count=(rows+injuredRows)*library.length
+    const bank=GAME_FILES.crowd?await readBank(GAME_FILES.crowd,count,capacity):null
+    const rigs=bank?.rigs??await Promise.all(library.map(loadRig))
     const joints=rigs[0].mesh.skeleton.bones.length
     // Store two poses side by side to keep every live body and the
     // additional gaits below WebGL 2's minimum 2048px texture limit.
-    const height=Math.ceil(((rows+injuredRows)*rigs.length+capacity)/2)
-    const data=new Float32Array(joints*32*height)
+    const height=Math.ceil((count+capacity)/2)
+    const data=bank?.data??new Float32Array(joints*32*height)
     this.bloodOn={value:1}
-    for(const [i,rig] of rigs.entries()){
+    if(!bank)for(const [i,rig] of rigs.entries()){
       if(rig.mesh.skeleton.bones.length!==joints)throw Error('Mismatched crowd bones')
       bake(rig,i,data)
     }
@@ -405,7 +409,7 @@ export class Crowd{
     this.bounds=new THREE.Sphere()
     this.live=new RagdollAtlas(poses,rigs,rows,this.blends,injuredRows*rigs.length)
     this.packs=new InfectedPacks(view,this.live,MAX_INFECTED)
-    bakeInjuries(this.live,rows*rigs.length,FRAMES+1)
+    if(!bank)bakeInjuries(this.live,rows*rigs.length,FRAMES+1)
     this.wounds=new WoundView(view)
   }
   // Shadows and reflections can see bodies behind the player. Only shorten

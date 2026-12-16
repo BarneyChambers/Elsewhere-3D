@@ -17,6 +17,7 @@ export function groundStep(actor,from,to,requested,supported=true){
 // sole in stance and a heel-leading arc in swing. Timings are expressed in
 // cycles so stops, crouch transitions and diagonals share a contact clock.
 export const steps={
+  contact:{lead:.11,sprintDelay:.047,otherFoot:.5},
   side:{stride:1.19,lift:.102,stance:.204},
   back:{stride:1.37,lift:.104,stance:.213},
   lowSide:{stride:.942,lift:.069,stance:.227},
