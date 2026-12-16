@@ -43,7 +43,7 @@ import {buildUniversity} from './university.js'
 import {mountainFloors,shapePasses} from './mountain-pass.js'
 import {quaySurfaces,quayHeight} from './levels.js'
 import {paint} from './ground.js'
-import {groundCover} from './ground-cover.js'
+import {groundCover,earthworkCover} from './ground-cover.js'
 import {ways} from './streets.js'
 import {motorSite} from './motor-sites.js'
 import {pointFeature,siteFeature} from './sites.js'
@@ -361,7 +361,7 @@ class Sector {
     assignFleet(this)
     parkHomeCars(this)
     gardens(this)
-    this.cover=groundCover(this)
+    this.cover=earthworkCover(this,groundCover(this))
     vegetation(this)
     if(this.riverDepth)buildRiverCover(this)
     for(const site of this.waterscapes){

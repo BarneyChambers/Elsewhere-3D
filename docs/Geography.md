@@ -247,3 +247,11 @@ cover packet transfer, ownership, traversal and replay.
 2. Open **N** and inspect that junction at street scale. Compare names, road bearings, building footprints and water. Use the atlas to pick a different place, then return to the 3D scene.
 3. Export the game via **Esc → Export save**. Use **New game → Load file** to restore it. Opening a 2D-only world save starts Exploration at its saved camera.
 4. Run `node --test tests/world.test.mjs` to check generator alignment, repeated seeds, seams, portals and placement. [Gameplay tests](../tests/gameplay.test.mjs) exercise native save-file round trips.
+
+## Land between landmarks
+
+Open **Ember-Field** at east 4,502 and south −41,656 for a rolling grassland road. On **Viridian** use east −39,848 and south 40,058 for a cut on the N11. The inspector reports the slope, fall line and local hillside position sampled by the [pinned generator](../Elsewhere/src/countryside.js). Its ground height is the terrain level before road and building work. A driver's tyres use the road surface.
+
+Both the distant terrain and the 128 m sectors inherit the same filtered divides from the atlas. A regional road may have a surveyed vertical alignment through a rise. The [roadbed](../src/roadbed.js) records how much soil is removed or filled at each verge while it cuts the narrow transverse bench. [Surface cover](../src/ground-cover.js) exposes soil on new banks and rock in the deeper cuttings before selecting vegetation. Pavement, water and snow retain their existing channels. The signed depth is temporary and adds no new packet or texture format.
+
+[Driving and streaming checks](../tests/countryside.test.mjs) cover four seeds, a real N11 traverse, clipping on either side of a shared sector edge, suspension and surface contact. Local tracks and short urban streets do not gain a separate design grade.

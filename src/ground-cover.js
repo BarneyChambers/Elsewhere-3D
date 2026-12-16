@@ -208,3 +208,32 @@ export function groundCover(tile){
   }
   return out
 }
+
+// Merge graded verges into the established cover channels before planting.
+// Neither the transient cut depth nor another texture goes over the wire.
+export function earthworkCover(tile,cover){
+  const slope=tile.earthwork
+  if(!slope)return cover
+  const climate=baseCover(tile.env.biome)
+  if(!cover&&climate>=rock)return cover
+  const cut=slope.some(x=>x>0)
+  if(!cover||cut&&cover.length===coverSize){
+    const field=new Uint8Array((cut?3:1)*coverSize)
+    if(cover)field.set(cover)
+    else field.fill(climate,0,coverSize)
+    cover=field
+  }
+  for(let k=0;k<coverSize;k++){
+    const change=slope[k]
+    if(!change)continue
+    const fraction=Math.abs(change)/127
+    const exposure=ease(fraction)
+    cover[k]=Math.round(mix(cover[k],soil,exposure*(change<0?.74:.9)))
+    if(change>0){
+      const room=255-cover[2*coverSize+k]
+      const strip=Math.round(room*.77*exposure*exposure)
+      cover[coverSize+k]=Math.max(cover[coverSize+k],strip)
+    }
+  }
+  return cover
+}

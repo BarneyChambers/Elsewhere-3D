@@ -105,7 +105,7 @@ export class Relief extends BuiltGround{
         if(q)heights[k]=q.floor
       }
     }
-    const roadway=cutRoadbeds(this,p,heights,fs,plans)
+    const roadway=cutRoadbeds(this,p,heights,fs,plans,tile)
     // The valley survey already includes the reservoir, the stilling
     // basin and the switchback. Apply it after ordinary road grading.
     if(damsIn(this.w,centerBox(p,HALF)).length){

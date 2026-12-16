@@ -168,7 +168,10 @@ function survey(a,g){
     '<p class="note">'+esc(f.id)+'</p></details>').join('')
   return '<div class="survey"><div>'+islandPanel(a.isle,clock,fact)+waterReport(a.waterscape,clock,fact)+'<h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
-    fact('Surface elevation',Number(t.elevation.toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    fact('Surface elevation',Number((a.hillside?.elevation??t.elevation).toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    (a.hillside?fact('Hillside',a.hillside.position)+fact('Slope',(100*a.hillside.slope).toFixed(1)+'%')+
+      fact('Fall line',a.hillside.aspect==null?'Level':Math.round(a.hillside.aspect)+'°')+
+      fact('Local relief',(a.hillside.relative>0?'+':'')+a.hillside.relative.toFixed(1)+' m vs neighbours at '+a.hillside.radius+' m'):'')+
     (a.formation?hr+'<h3>'+esc(a.formation.name)+'</h3>'+
       '<p>'+esc(a.formation.description)+'</p>'+a.formation.facts.map(([k,v])=>fact(k,v)).join('')+
       '<p class="note">'+esc(a.formation.change)+'</p>'+fact('Site',a.formation.id):'')+
