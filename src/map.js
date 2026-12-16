@@ -552,11 +552,19 @@ export class FieldMap{
       if(f.kind==='point'){
         const [x,y]=point(f.p[0])
         c.fillStyle=part==='portal'?'#8ae8ee':part==='shaft'?'#bef1a9':'#ffdfa1'
-        c.beginPath();c.arc(x,y,part==='deposit'?1.1:4,0,TAU);c.fill()
-        if(part!=='deposit'){
+        const small=part==='deposit'||part==='clast'
+        c.beginPath();c.arc(x,y,small?1.1:4,0,TAU);c.fill()
+        if(!small){
           const text=part==='shaft'?'Roof opening':(part==='portal'?'Entrance':f.tags.name)+' · '+f.tags.ele+' m'
           label(f.p[0],text,c.fillStyle,2)
         }
+      }else if(part==='runout'||part==='depletion'||part==='accumulation'){
+        c.save()
+        if(part==='runout')c.setLineDash([4,3])
+        c.lineWidth=1.65
+        c.strokeStyle=part==='runout'?'#fff5c9':part==='depletion'?'#ff9671':'#90e3c8'
+        c.stroke(shape(f.p))
+        c.restore()
       }else if(part==='passage'){
         c.save();c.setLineDash([4,3]);c.lineWidth=2.7;c.strokeStyle='#a9eff7'
         c.stroke(shape(f.p));c.restore()

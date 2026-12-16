@@ -12,7 +12,8 @@ import {passageLight,vaultInks} from './vaults.js'
 // cover intact. The blue channel retains fractional exposure.
 export const strataInks=['limestone','sandstone','basalt','granite','shale','gravel','scree','sand']
 function exposure(s,q){
-  const kind=s.host?s.rock:q.cover==='scree'?'scree':q.cover==='gravel'?'gravel':q.cover==='sand'?'sand':q.material
+  const kind=s.host?s.rock:q.cover==='scree'?'scree':q.cover==='gravel'?'gravel':
+    q.cover==='sand'?'sand':s.slide&&q.cover!=='bare_rock'?'gravel':q.material
   const index=Math.max(0,strataInks.indexOf(kind))
   const amount=q.exposure??1
   return [index,Math.round(255*q.coverage*clamp(amount))]
@@ -51,6 +52,13 @@ export function formationReport(world,p){
     facts.push(['Plate',s.climate.plate],['Marker bed',q.marker.toFixed(1)+' m'],
       ['Bed spacing',s.structure.spacing.toFixed(1)+' m'],['Sediment fill',q.fill.toFixed(1)+' m'])
   }
+  if(s.slide){
+    const g=s.slide
+    facts.push(['Before movement',q.previous.toFixed(2)+' m'],['Local cut',q.eroded.toFixed(2)+' m'],
+      ['Local deposit',q.deposited.toFixed(2)+' m'],['Volume moved',Math.round(g.volume).toLocaleString('en-GB')+' m³'],
+      ['Average displacement',g.runout.toFixed(1)+' m'],['Vertical drop',g.descent.toFixed(2)+' m'],
+      ['Bulking factor',g.bulk.toFixed(2)],['Surface wetness',Math.round(q.moisture*100)+'%'])
+  }
   if(s.volume){
     const below=world.subsurfaceAt(...p)
     if(below){
@@ -73,6 +81,13 @@ export function formationCover(sites,p){
       const g=s.volume
       if(q.roof!=null||Math.abs(u)<g.half+18&&Math.abs(v)<g.radius*1.85)return 'passage'
       if(q.coverage<.54||q.cover==='native')continue
+    }
+    if(s.slide){
+      if(q.coverage<.31||q.exposure<.25)continue
+      // Only small loose fragments are decorative. Angular runout blocks
+      // are supplied separately, with canonical positions and ownership.
+      if(s.slide.angular&&q.deposited>.13)return 'runout'
+      if(q.exposure<.47&&q.cover!=='bare_rock')return 'grass'
     }
     if(s.structure){
       if(q.coverage<.35||q.exposure<.41&&q.cover!=='gravel')continue
@@ -102,7 +117,7 @@ export function formationTone(s,q,background){
     const type=q.cover==='sand'?181:q.cover==='scrub'?182:q.cover==='scree'?183:184
     return [driftInk(s,q),type]
   }
-  if((s.structure||s.host)&&!q.water&&q.coverage>.015){
+  if((s.structure||s.host||s.slide)&&!q.water&&q.coverage>.015){
     const [rock,weight]=exposure(s,q)
     const phase=s.structure?fraction(s,q,63):63
     const tint=(background&0xfcfcfc)|((phase&48)<<12)|((phase&12)<<6)|(phase&3)
@@ -141,7 +156,7 @@ export function paintFormations(mask,res,tile,mats){
       const q=formationSample(s,x,z,s.level)
       if(!q)continue
       const patch=noise(s.seed+230,x/10,z/10)
-      const minimum=wind?.044:(s.structure||s.host) ? .009 : .29+patch*.28
+      const minimum=wind?.044:(s.structure||s.host||s.slide) ? .009 : .29+patch*.28
       if(!q.water&&q.coverage<minimum)continue
       const loose=s.volume&&['scree','gravel','sand'].includes(q.cover)
       const ink=q.water?mats.water:loose?mats.sand:inks[q.cover]??mats.rock
@@ -153,7 +168,7 @@ export function paintFormations(mask,res,tile,mats){
       // the analytical bed. Carry shade into the overlapping abutment
       // so a side wall cannot acquire daylight below the roof.
       const through=vault&&vaultInterval(s,x,z)
-      const stone=(s.structure||s.host&&!vault)&&!q.water
+      const stone=(s.structure||s.slide||s.host&&!vault)&&!q.water
       const pigment=stone?exposure(s,q):null
       const horizon=s.structure?211+fraction(s,q,44):0
       const light=through?passageLight(s,x,z):1

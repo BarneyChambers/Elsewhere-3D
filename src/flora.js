@@ -299,7 +299,7 @@ export function vegetation(tile,treesOnly=null){
       if(pick)kind=pick(p,h,kind,area)
       if(tile.formations?.length){
         const cover=formationCover(tile.formations,p)
-        if(cover==='water'||cover==='ice'||cover==='snow'||cover==='passage')continue
+        if(cover==='water'||cover==='ice'||cover==='snow'||cover==='passage'||cover==='runout')continue
         if(cover)kind=cover
       }
       const dry=arid||kind==='steppe'

@@ -6,10 +6,11 @@ import {formPoint} from '../Elsewhere/src/landform-math.js'
 import {formationModels,formationSample} from '../Elsewhere/src/landforms.js'
 
 const asset=name=>new URL('../assets/formations/'+name,import.meta.url)
-export function formationCards(){
+export function formationCards(engine){
   const index=JSON.parse(readFileSync(asset('visits.json'),'utf8'))
   const worlds=new Map(),out=[]
   for(const [model,[seed,id,view]] of Object.entries(index)){
+    if(engine&&(formationModels[model].engine??formationModels[model].family)!==engine)continue
     if(!worlds.has(seed))worlds.set(seed,new World(seed,{cacheScale:.15}))
     const world=worlds.get(seed),s=world.formation(id)
     if(!s||s.model!==model)throw Error('Survey has moved: '+seed+' · '+id)
@@ -23,6 +24,7 @@ export function formationCards(){
       const q=passage&&!cross?passage[Math.round(k*(passage.length-1)/96)]:formationSample(s,...p,s.level)
       const heights=[q.top,q.floor,q.ceiling,q.waterLevel]
       if(s.structure)heights.push(q.marker,q.fill)
+      if(s.slide)heights.push(q.previous)
       rows.push(heights.map(v=>v==null?null:+v.toFixed(2)))
     }
     const title=m.name[0].toUpperCase()+m.name.slice(1)
@@ -33,10 +35,12 @@ export function formationCards(){
       alt:+alt.toFixed(3),yaw:+(angle*180/Math.PI).toFixed(2),
       pitch:-Math.atan((alt-s.level-.32*s.h)/dist)*180/Math.PI,fov:52,clock:1012,sky:'Clear',level:1
     }
+    const walk=s.slide?formPoint(s,-.5*s.a,.275*s.b):undefined
     out.push({id,seed,model,title,centre:s.p,rock:s.rock,heading:m.heading,family:m.family,
       text:m.description,change:m.change,processes:m.processes,needs:m.prerequisites,rows,
       cross,span:Math.round(passage&&!cross?passage.at(-1).u-passage[0].u:2*half),camera,
       ...(s.structure&&{beds:s.structure.beds,spacing:s.structure.spacing}),
+      ...(s.slide&&{walk,headingIn:angle,volume:Math.round(s.slide.volume),runout:s.slide.runout}),
       ...(passage&&{walk:passage[0].p,headingIn:Math.atan2(passage[8].p[0]-passage[0].p[0],
         passage[0].p[1]-passage[8].p[1])}),
       picture:existsSync(file)?'data:image/webp;base64,'+readFileSync(file).toString('base64'):null})

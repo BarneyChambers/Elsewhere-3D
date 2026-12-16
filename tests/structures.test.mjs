@@ -14,7 +14,7 @@ import {sectionArt} from '../src/formation-cards.js'
 import {panorama,panoramaOrigin} from '../src/panorama.js'
 const w=new World('Halcyon')
 const land=new Land(w)
-const catalogue=formationCards()
+const catalogue=formationCards('structure')
 const cards=catalogue.filter(c=>c.family==='tectonic')
 test('all structural controls have real survey cards, marker beds and source records',()=>{
   assert.ok(cards.length>=20)

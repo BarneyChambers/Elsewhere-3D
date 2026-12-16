@@ -85,7 +85,7 @@ test('wind masks preserve direction and occlusion in both resolutions, without p
 })
 
 test('the flight panorama and the postcards resolve the same survey and share its relief',()=>{
-  const cards=formationCards(),w=new World('Halcyon'),land=new Land(w)
+  const cards=formationCards('aeolian'),w=new World('Halcyon'),land=new Land(w)
   for(const [model,x,z] of visits){
     const t=cards.find(t=>t.model===model)
     assert.deepEqual(surveyStart(t,false).point,[x,z])

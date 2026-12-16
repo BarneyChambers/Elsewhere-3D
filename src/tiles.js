@@ -15,6 +15,7 @@ import {riverSections} from './riverbed.js'
 import {riverCrossings,buildRiverBridge} from './river-bridges.js'
 import {buildCanyons} from './canyons.js'
 import {buildVaults} from './vaults.js'
+import {buildRunout} from './talus.js'
 import {karstMouth} from './karst.js'
 import {plungePool} from './falls.js'
 import {LabelAtlas,signWidth,signHeight} from './label-atlas.js'
@@ -114,7 +115,7 @@ export function mapRecords(fs,box,canyons=[]){
     if(f.karst)entry.karst=f.karst
     if(f.formation){
       entry.formation=f.formation
-      if(f.formation.part==='section'||f.formation.part==='passage'){
+      if(['section','passage','runout'].includes(f.formation.part)){
         // The local map displays the clipped path. Profiles for the full
         // path belong to the atlas, not every sector the line traverses.
         entry.tags=Object.fromEntries(Object.entries(t).filter(([k])=>
@@ -318,7 +319,10 @@ class Sector {
     buildUniversity(this)
     buildHydro(this)
     buildCanyons(this)
-    if(this.formations.length)buildVaults(this)
+    if(this.formations.length){
+      buildVaults(this)
+      buildRunout(this)
+    }
     buildLowlands(this)
     buildAbbey(this)
     buildGhostTown(this)

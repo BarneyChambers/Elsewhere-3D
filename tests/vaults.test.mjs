@@ -138,7 +138,7 @@ test('panorama retains both contacts and a clear approach at different ranges',(
 })
 
 test('each discoverable volume starts on a dry, surveyed approach and has a cutaway',()=>{
-  const cards=formationCards()
+  const cards=formationCards('vault')
   for(const [model,x,z] of locations){
     const s=world.formationAt(x,z),t=cards.find(c=>c.model===model)
     assert.deepEqual(surveyStart(t,false).point,world.formationRoute(s.id)[0].p)

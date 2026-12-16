@@ -4,8 +4,8 @@ import {esc,button} from './icons.js'
 // Each section stops at the edge of the surveyed analytical interior.
 export function sectionArt(card){
   const {rows,span,title}=card
-  const low=Math.min(...rows.map(r=>r[1]))-2.1*(card.spacing??0)
-  const high=Math.max(...rows.map(r=>Math.max(r[0],r[3]??r[0])))
+  const low=Math.min(...rows.map(r=>card.volume?Math.min(r[1],r[4]):r[1]))-2.1*(card.spacing??0)
+  const high=Math.max(...rows.map(r=>Math.max(r[0],r[3]??r[0],card.volume?r[4]:r[0])))
   const y=h=>(178-137*(h-low)/Math.max(high-low,.01)).toFixed(1)
   const coordinates=rows.map(([h],i)=>[i*6,y(h)].join(',')).join(' ')
   let rock='',surface='',geology=''
@@ -13,6 +13,17 @@ export function sectionArt(card){
     const l=6*(i-1),r=6*i,a=rows[i-1],b=rows[i]
     if(a[2]!=null&&b[2]!=null)rock+='<polygon points="'+[l,y(a[1]),l,y(a[2]),r,y(b[2]),r,y(b[1])].join(' ')+'"/>'
     if(a[3]!=null&&b[3]!=null)surface+='<polygon points="'+[l,y(a[1]),l,y(a[3]),r,y(b[3]),r,y(b[1])].join(' ')+'"/>'
+  }
+  if(card.volume){
+    const previous=rows.map((r,i)=>[i*6,y(r[4])].join(',')).join(' ')
+    const fill=[]
+    for(let i=1;i<rows.length;i++){
+      const a=rows[i-1],b=rows[i]
+      const ink=a[4]+b[4]>a[0]+b[0]?'#c66755':'#317166'
+      const poly=[6*(i-1),y(a[0]),6*i,y(b[0]),6*i,y(b[4]),6*(i-1),y(a[4])].join(' ')
+      fill.push('<polygon fill="'+ink+'" opacity=".73" stroke="'+ink+'" stroke-width=".4" points="'+poly+'"/>')
+    }
+    geology='<g data-change="cut-and-fill">'+fill.join('')+'<polyline fill="none" stroke="#9c372b" stroke-width="1.5" stroke-dasharray="4 3" points="'+previous+'"/></g>'
   }
   if(card.beds){
     const colours={limestone:'#b5b9ac',sandstone:'#d58e64',basalt:'#636674',shale:'#7d7b87',granite:'#b49a88'}
@@ -70,7 +81,7 @@ export function landformAlbum(cards,model,profile=false){
     <div class="tripFooter">
       ${active.picture?button('sectionCard',image?'View section':'View photograph','map'):''}
       <p>Exploration · Separate save<br>Press N for the atlas.</p>
-      ${button('surveyVisit:'+id,active.walk?'Walk from entrance':'Walk here','compass')}
+      ${button('surveyVisit:'+id,active.volume?'Walk from crown':active.walk?'Walk from entrance':'Walk here','compass')}
       ${button('surveyFly:'+id,'Fly over','play','primary')}
     </div>`
 }

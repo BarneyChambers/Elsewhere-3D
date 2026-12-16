@@ -224,6 +224,23 @@ The grass renderer thins out tufts where the exposed fraction is high. [Sector t
 exercise the reference sections, worker handoff, contacts and vegetation.
 The detailed roof remains a separate solid above a walkable floor.
 
+## Mass movement
+
+Open **Postcards → Landforms → Slopes and weathering**. The section shows the
+reconstructed slope as a dashed line. Red areas lost material and green
+areas received it. Walk from the crown for a view along the displacement
+or fly above the whole site. Site inspection reports the source volume,
+bulking factor, mean travel, loss of elevation and local sediment thickness.
+
+The [adapter](../src/geomorphology.js) uses the same exposure field to thin
+vegetation and colour the apron. [Fallen blocks](../src/talus.js) come from
+the atlas survey. Each block belongs to the sector containing its centre.
+The visible radius and orientation follow the source record. The existing
+obstacle system approximates each substantial irregular block by an inner
+collision cylinder. Small chips have no individual collision. The [shared
+surface assertions](../tests/form-surface.mjs) and [slope tests](../tests/mass-movement.test.mjs)
+cover packet transfer, ownership, traversal and replay.
+
 ## Checking a seed
 
 1. Use **New game** with the seed and select **Exploration**. At a road junction open **L** and note the east and south coordinates.
