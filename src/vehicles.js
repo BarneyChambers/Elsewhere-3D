@@ -15,7 +15,7 @@ import {installStyle,setStyle,uploadVehicle} from './vehicle-style.js'
 import {visiblePaint,schemes} from './paint-range.js'
 import {series} from './range.js'
 import {arrivalHeight} from './exploration-cars.js'
-import {springUniforms,springPose,installDamage,setDamage,sidePanels} from './vehicle-finish.js'
+import {trafficWheels,springUniforms,springPose,installDamage,setDamage,sidePanels} from './vehicle-finish.js'
 export {suspension}
 
 const names=['rusty-abandoned-car','rusty-abandoned-suv','rusty-old-pickup-truck','rusty-old-van',
@@ -123,6 +123,7 @@ export class Fleet{
     const local=overlap&&(parked.id===g.driving||parked.id===g.board?.id)
     if(peerCar&&!local)addCandidate(peerCar,true)
     for(const v of Object.values(g.vehicles))if(!overlap||local||v!==parked)addCandidate(v,true)
+    if(g.traffic)for(const v of g.traffic.cars.values())addCandidate(g.traffic.pose(v),true)
     for(const v of Object.values(g.wreckage))addCandidate(v,false)
     list.sort((a,b)=>a.d-b.d)
     let n=0,shade=0
@@ -145,7 +146,11 @@ export class Fleet{
       // Bottom row is reserved by the vertex shader, outside the affine part.
       const detailed=drivable&&d<[15,26,39][q]**2&&this.detail.parts[v.model||0].count<24
       const shape=drivable&&series(v).shape
-      a[15]=shape?2.25:2;a[3]=detailed?2:drivable?1:0;a[7]=v.id===g.driving?(v.headlights?2:1):0;a[11]=v.brake&&v.id===g.driving?1:0
+      a[15]=shape?2.25:2;a[3]=detailed?2:drivable?1:0;
+      const running=v.id===g.driving||v.traffic&&!v.parked
+      a[7]=running?(v.headlights?2:1):0
+      if(v.traffic&&running)a[7]+=trafficWheels(v,vehicleFit[v.model])
+      a[11]=v.brake&&running?1:0
       const variant=hash(v.id)
       const finish=drivable&&coats[v.finish]?v.finish:depotCoats[v.operator]
       const enamel=drivable&&visiblePaint(v)
@@ -173,7 +178,7 @@ export class Fleet{
       if(cuts)a[11]=cuts
       mesh.setMatrixAt(i,m)
       mesh.setColorAt(i,color)
-      a[11]=v.brake&&v.id===g.driving?1:0
+      a[11]=v.brake&&running?1:0
       if(detailed){
         if(shape&&mesh.material.defines.CABIN)this.trim.add(series(v),v,m,color,enamel)
         this.detail.add(g,v,m)

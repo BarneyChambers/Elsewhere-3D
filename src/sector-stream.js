@@ -66,7 +66,7 @@ export class SectorStream{
     }
     this.pending=true
     const detail=(g.flight||g.pilot)&&g.speed>68?512:this.detail
-    this.world.ask('tile',{i:pair[0],j:pair[1],detail}).then(data=>{
+    this.world.ask('tile',{i:pair[0],j:pair[1],detail,mode:g.mode}).then(data=>{
       this.pending=false
       if(this.space!==g.space)return
       this.ready.push({pair,data})
@@ -114,13 +114,14 @@ export function sectorWorkers({hardwareConcurrency:cores=1,deviceMemory:memory=4
   return cores<6||memory<6?1:cores<12?2:3
 }
 
-export async function loadRing(world,seed,tiles,detail,apply,limit,create=()=>new Generator()){
+export async function loadRing(world,seed,tiles,detail,apply,limit,create=()=>new Generator(),mode){
   const helpers=[],lanes=Math.min(tiles.length,Math.max(1,limit)),queue=[]
   let active=true
   // A failed auxiliary worker should be indistinguishable from a browser
   // that only supports the primary worker. Never retry a primary error.
   async function generate(index){
     const [i,j]=tiles[index],request={i,j,detail}
+    if(mode)request.mode=mode
     const lane=index%lanes
     if(lane){
       let helper=helpers[lane]

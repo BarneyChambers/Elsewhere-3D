@@ -56,6 +56,7 @@ import {findShelter} from './siege.js'
 import {driveStep,roadSpeed} from './chassis.js'
 import {updateLeaks,landProps} from './loose-props.js'
 import {restoreBreaks,settleBreaks} from './breakage.js'
+import {RoadLife} from './road-life.js'
 import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
@@ -142,6 +143,7 @@ export class Game extends Survival{
       this.clock=460+Math.floor(roll(this.seedInt,nonce)*66)
       seedClimate(this)
     }
+    this.traffic=new RoadLife(this,saved)
     this.actionBar=restoreBar(this,saved?.actionBar)
     restoreAircraft(this,saved)
     this.sightings=restoreSightings(saved?.sightings)
@@ -161,6 +163,7 @@ export class Game extends Survival{
     suppressWrecks(d,this.wreckage)
     restoreBreaks(this,d)
     this.space.add(d)
+    this.traffic.attach(d)
     // Align existing saves with regenerated geometry, including parked cars.
     if(this.mission&&tileAt(this.mission.tower)===d.key)this.mission.y=this.space.height(this.mission.tower)
     for(const obj of this.structures)if(tileAt(obj.p)===d.key&&!obj.story&&!obj.pane)obj.y=this.space.ground(obj.p)
@@ -195,6 +198,7 @@ export class Game extends Survival{
   }
   unload(key,rebuild=true){
     this.horde.groups.delete(this.space.sectors.get(key)?.cluster?.id)
+    this.traffic.detach(key)
     this.space.remove(key)
     unloadAircraft(this,key)
     for(const tap of this.leaks)if(tap.owner===key)this.leaks.delete(tap)
@@ -206,7 +210,7 @@ export class Game extends Survival{
   }
   reindex(changed=true){
     const list=this.structures.filter(b=>b.w&&b.h>.33&&this.space.get(b.p))
-    for(const v of Object.values(this.vehicles))if(this.space.get(v.p)){
+    for(const v of [...Object.values(this.vehicles),...this.traffic.cars.values()])if(this.space.get(v.p)){
       const spec=carSpec(v)
       list.push({...v,vehicle:v,w:spec.halfLength?spec.halfLength*2+.132:4.46,
         d:spec.halfLength?spec.halfWidth*2+.128:1.93,h:spec.roof})
@@ -282,6 +286,7 @@ export class Game extends Survival{
       this.issuedCamp=true
     }
     this.ready=true;this.reindex()
+    if(!this.serverReplica&&!this.trafficReplica)this.traffic.update(this,0)
     // Older snapshots have no occupation. Keep their already-rolled drops.
     if(resuming)for(const z of this.enemies)if(!z.outfit&&!z.dropped){
       const owner=a.get(z.home)
@@ -340,6 +345,7 @@ export class Game extends Survival{
     }
     // Untouched vehicles have stable IDs and regenerate with the same fuel.
     state.caravans=Object.fromEntries(Object.entries(this.caravans).filter(([,t])=>t.modified||!t.generated||this.vehicles[t.puller]?.modified))
+    if(this.traffic.active&&(this.traffic.net.patches.size||this.traffic.sim.serial))state.roadLife=this.traffic.snapshot()
     state.vehicles=Object.fromEntries(Object.entries(this.vehicles).filter(([id,v])=>v.modified||!v.generated||id===this.driving))
     return state
   }
@@ -350,6 +356,7 @@ export class Game extends Survival{
     this.roadClock=null
     this.leaks.clear();this.tossing.clear();this.tipping.clear()
     this.wildlife.reset()
+    this.traffic.reset()
     this.effects=new Effects()
     cancelField(this)
     this.flight=null
@@ -720,6 +727,7 @@ export class Game extends Survival{
       loadCargo(this,v)
       this.board=boarding(this,v)
       shedCargo(this,v)
+      if(v.incident){delete v.incident;v.signal=0}
       v.parked=false;v.headlights=this.dark||this.torch
       this.torch=false;this.focus=false;this.sprint=false
       v.modified=true;this.driving=v.id;this.p=v.p.slice();this.yaw=this.camYaw=v.yaw
@@ -909,7 +917,10 @@ export class Game extends Survival{
       return
     }
     this.time+=dt;this.tick++
-    if(!this.serverReplica)tickWeather(this,dt)
+    if(!this.serverReplica){
+      if(!this.trafficReplica)this.traffic.update(this,dt)
+      tickWeather(this,dt)
+    }
     if(this.dead)return
     // The seat follows its driver's chassis. Only needs and world time run
     // for this survivor until the car stops and a safe exit is available.

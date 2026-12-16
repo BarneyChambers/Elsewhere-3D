@@ -218,11 +218,13 @@ function group(source,view,map,lod,head,face,bloodOn,wardrobe){
   geo.setAttribute('rigJoints',new THREE.BufferAttribute(weights,4))
   geo.deleteAttribute('skinIndex');geo.deleteAttribute('skinWeight')
   if(attributes.color){geo.setAttribute('dyed',attributes.color);geo.deleteAttribute('color')}
+  const skinCount=geo.index.count
   fitCostumes(geo,source.skeleton.bones,lod)
   const mat=view.material({sickCloth:{value:map},headBase:{value:head},anatomy:{value:face},bloodOn,wardrobe})
   mat.defines.INFECTED=1
   if(lod>0)mat.defines.DISTANT=1
   const mesh=new THREE.InstancedMesh(geo,mat,capacity)
+  mesh.userData.skinCount=skinCount
   mesh.frustumCulled=false;mesh.count=0
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   if(lod<2)mesh.layers.enable(1)
@@ -236,6 +238,7 @@ export class Crowd{
   async init(view){
     if(this.bands)return
     const rigs=await Promise.all(library.map(loadRig))
+    this.streetRigs=rigs
     const joints=rigs[0].mesh.skeleton.bones.length
     // Store two poses side by side to keep every live body and the
     // additional gaits below WebGL 2's minimum 2048px texture limit.

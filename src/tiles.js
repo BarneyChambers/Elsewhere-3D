@@ -1,3 +1,4 @@
+import {streetPatch} from '../Elsewhere/src/traffic-network.js'
 import {onIslandShelf} from '../Elsewhere/src/isles.js'
 import {fieldSurvey} from '../Elsewhere/app/field-survey.js'
 import {buildIsles} from './isles.js'
@@ -195,6 +196,9 @@ class Sector {
     this.relief=relief
     this.base=new Batch(this.origin);this.near=new Batch(this.origin);this.glass=new Batch(this.origin)
     const sample=pad(this.box,48)
+    // Use the atlas features before refitting lots, adding service areas
+    // and applying visual road finishes. Each sector owns its actual lanes.
+    this.streets=streetPatch(region.source.filter(f=>hits(f.box,sample)),this.box)
     this.isles=onIslandShelf(w,this.box)
     this.canyons=this.isles?[]:canyonIn(w,sample)
     this.waterscapes=this.isles?[]:w.waterscapesIn(sample)
@@ -266,7 +270,8 @@ class Sector {
     const theta=Math.PI-Math.atan2(u[1],u[0])
     this.scenery.push({key,p,y,theta,scale,tone,tilt})
   }
-  build(detail){
+  build(detail,mode){
+    this.explore=mode==='explore'
     if(this.isles)return this.finish(buildIsles(this,detail))
     // Reserve a label for each market stall before filling the per-sector
     // sign atlas with street numbers on the surrounding shops.
@@ -322,6 +327,7 @@ class Sector {
   }
   finish(mask){
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box,this.canyons)}
+    out.streets=this.streets
     out.fieldwork=fieldSurvey(this.world,this.origin)
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     if(this.planes)out.planes=this.planes
@@ -356,17 +362,17 @@ export class Land {
     this.w=w;this.relief=new Relief(w)
     this.regions=new Map()
   }
-  generate(i,j,detail=1024){
+  generate(i,j,detail=1024,mode){
     // Nearby tiles share a zoom-19 query with a halo for lake banks. Main-thread work is
     // limited to buffer upload and indexing, independent of settlement planning.
     const a=Math.floor((i+1)/3),b=Math.floor((j+1)/3),key=tileKey(a,b)
     if(!this.regions.has(key)){
       if(this.regions.size>=9)this.regions.delete(this.regions.keys().next().value)
       const bounds=centerBox([a*3*SIZE,b*3*SIZE],SIZE*1.5+64+bankReach)
-      const fs=streetFeatures(this.w,bounds)
-      this.regions.set(key,{fs,profiles:onIslandShelf(this.w,bounds)?[]:waterProfiles(this.relief,fs)})
+      const source=this.w.query(bounds,19),fs=streetFeatures(this.w,bounds,19,source)
+      this.regions.set(key,{source,fs,profiles:onIslandShelf(this.w,bounds)?[]:waterProfiles(this.relief,fs)})
     }
-    return new Sector(this.w,this.relief,i,j,this.regions.get(key)).build(detail)
+    return new Sector(this.w,this.relief,i,j,this.regions.get(key)).build(detail,mode)
   }
 }
 export function transferList(d){

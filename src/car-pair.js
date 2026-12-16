@@ -51,9 +51,11 @@ function wake(g,b,wreck){
   if(g.driverOf?.(b.id))return true
   if(b.rolling)return true
   if(b.tow||g.rolling.size>=8)return false
+  const incoming=b.traffic?b.v:0
+  if(b.traffic)g.traffic.recover(g,b,'collision')
   shedCargo(g,b)
   b.rolling=true;b.modified=true;b.yaw??=heading(b.u)
-  b.v=b.lateral=b.spin=0
+  b.v=incoming;b.lateral=b.spin=0
   g.rolling.set(b.id,b)
   if(wreck){
     b.wreck=true

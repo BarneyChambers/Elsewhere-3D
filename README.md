@@ -116,6 +116,12 @@ Choose **New game** and preview the Hiker, Mechanic or Fisherman. Enter a seed, 
 - **Horde** starts with up to 250 infected in pursuit and equipment ready. Each infected gets its own pursuit speed between 20% and 99% of your healthy sprint (1.14–5.63 m/s). It keeps that pace after dark and across saves. Fatigue and injuries can cost you the lead. Clear the streets and start the next round. Fallen supplies last through the following round. If your starting point has no reachable opponents, the game looks for a dry street in the same world before the round begins. Moving during a round preserves the number of surviving opponents. The counter shows this round’s defeats.
 - **Exploration** lets you walk, swim and drive without infected or lethal survival needs. Open the world atlas to travel. Try [the pickup in Wrenwall](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3721091.5&y=8773036.3&z=17) or [the vault beside Kirkbridge Close](http://localhost:4173/#seed=Hollow-18PWFT0&x=-3721037.3055&y=8773145.3245&z=17) on a running local server.
 
+### Live streets
+
+Start [in Loma Alta at the morning peak](http://localhost:4173/#seed=Briar-AFCQWT&x=11945503.376&y=6504345.685&z=18.1) in Exploration. Drivers follow the generated streets, negotiate junctions and pull into surveyed bays. Watch the signals when you cross. Press **M** and zoom in to see traffic direction, or press **N** and select **Live streets** to inspect the paused vehicles and walkers. In the standalone atlas, press **T** to compare rush hour with the same roads at night.
+
+Survival has fewer drivers, more breakdowns and the usual roadside wrecks. Orange markers identify stranded vehicles. Refuel an abandoned car or repair a broken one before driving it. A collision transfers the car to the normal vehicle physics. The game saves recovered vehicles along with nearby traffic and queues. Horde and the performance benchmark keep their existing populations.
+
 ![Infected converging on a city street](docs/screens/horde.jpg)
 
 ## Infected in the sandbox

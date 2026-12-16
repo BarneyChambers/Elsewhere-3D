@@ -53,7 +53,7 @@ self.onmessage=async ({data:q})=>{
         world=createWorld(q.seed,{cacheScale:.21})
         land=new Land(world)
       }
-      data=land.generate(q.i,q.j,q.detail)
+      data=land.generate(q.i,q.j,q.detail,q.mode)
       // Avoid scanning the full vertex buffers on the main thread when
       // a new sector arrives in the middle of a drive.
       for(const mesh of [data.base,data.near,data.glass])mesh.sphere=batchSphere(mesh.data,true)

@@ -245,7 +245,9 @@ function parking(tile,f,u,q,len,k,each,record){
     const d=r()<.83?r(-.102,.102):r(-.7,.7)
     const ax=dir(Math.atan2(u[1],u[0])+d+(side===1?Math.PI:0))
     const drive=r()<.115
-    if(!drive&&(record||rural&&occupied<.76))return
+    // Exploration keeps the same private cars and garage inventory, but
+    // through lanes are open. Survival retains the entire abandoned fleet.
+    if(!drive&&(record||tile.explore||rural&&occupied<.76))return
     // A parked car spans several metres. Keep its end caps and the
     // centre clear of crossings, path mouths and other roads. Try
     // nearby stations in the same pitch to preserve the car and loot ID.
@@ -274,6 +276,13 @@ export function parkedOn(tile,f,record){
   })
 }
 
+// Leave the surveyed sweep clear of newspaper boxes, bins and trees.
+function inPullIn(tile,p){
+  if(!tile.streets)return false
+  tile.pullIns??=tile.streets.lanes.flatMap(l=>[...l.fwdBays||[],...l.revBays||[]])
+  return tile.pullIns.some(b=>dist2(b.p,p)<8.35**2)
+}
+
 function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
   const t=f.tags,w=width(t),id=f.id+'/'+k
   const q=basis(a,u),n=tile.near
@@ -286,7 +295,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
     if(!rural)each(14,4,(x,r,ref)=>{
       const side=r()<.5?-1:1,ax=side===1?u:[-u[0],-u[1]]
       const p=q(x,side*(w/2+r(.78,1.71)))
-      if(!tile.owns(p)||!clear(tile,p,.18,true)||!roadSpace(tile)(p,.64,f.id,k))return
+      if(!tile.owns(p)||inPullIn(tile,p)||!clear(tile,p,.18,true)||!roadSpace(tile)(p,.64,f.id,k))return
       const a=r()
       if(a<.19)bin(tile,p,ax,ref,r)
       else if(a<.34){
@@ -302,7 +311,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       if(r()>.7||!tile.blocks.length)return
       const side=r()<.5?-1:1,ax=side===1?u:[-u[0],-u[1]]
       const p=q(x,side*(w/2+1.13))
-      if(!tile.owns(p)||!clear(tile,p,.42,true))return
+      if(!tile.owns(p)||inPullIn(tile,p)||!clear(tile,p,.42,true))return
       if(tile.entrances.some(f=>dist2(f.p[0],p)<3.8**2))return
       if(tile.scenery.some(f=>dist2(f.p,p)<2.1**2)||tile.lampPoints.some(f=>dist2(f.p[0],p)<2**2))return
       if(!rect(p,ax,2.23,1.48).every(q=>clear(tile,q)))return

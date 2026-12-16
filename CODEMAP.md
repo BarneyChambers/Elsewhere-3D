@@ -91,6 +91,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Change the weather | [climate](src/climate.js) → [weather](src/weather.js) → [frost](src/frost.js) → [traces](src/traces.js) → [sky](src/sky.js) | [climate](tests/climate.test.mjs) · [climate-cycle](tests/climate-cycle.test.mjs) |
 | Locate a sound | [audio-cues](src/audio-cues.js) → [audio-space](src/audio-space.js) → [audio-mixer](src/audio-mixer.js) → [audio](src/audio.js) | [audio](tests/audio.test.mjs) |
 | Drive a car | [drive-input](src/drive-input.js) → [range](src/range.js) → [tuning](src/tuning.js) → [gearbox](src/gearbox.js) → [chassis](src/chassis.js) → [vehicle-contact](src/vehicle-contact.js) → [vehicles](src/vehicles.js) → [cockpit](src/cockpit.js) → [instruments](src/instruments.js) | [gearbox](tests/gearbox.test.mjs) · [handling](tests/handling.test.mjs) · [vehicle-contact](tests/vehicle-contact.test.mjs) · [cockpit](tests/cockpit.test.mjs) |
+| Simulate live streets | [shared streets](https://github.com/BarneyChambers/Elsewhere/blob/main/src/street-life.js) → [tiles](src/tiles.js) → [road life](src/road-life.js) → [street actors](src/street-actors.js) → [vehicles](src/vehicles.js) | [road life](tests/road-life.test.mjs) |
 | Match vehicle lanes to traffic signals | [shared rules](https://github.com/BarneyChambers/Elsewhere/blob/main/src/traffic-rules.js) → [signals](src/signals.js) → [sites](src/sites.js) → [shaders](src/shaders.js) | [signals](tests/signals.test.mjs) |
 | Match road width, surface and grip | [street-lots](src/street-lots.js) → [road-profile](src/road-profile.js) → [geo](src/geo.js) → [ground](src/ground.js) → [road-grip](src/road-grip.js) → [chassis](src/chassis.js) | [road-profile](tests/road-profile.test.mjs) · [road-grip](tests/road-grip.test.mjs) |
 | Time the Meridian circuit | [Atlas · Meridian](https://github.com/BarneyChambers/Elsewhere/blob/main/src/meridian.js) → [tiles](src/tiles.js) → [coast-run](src/coast-run.js) → [road-tests](src/road-tests.js) → [dash](src/hud.js) → [motor-panel](src/motor-panel.js) | [coast-run](tests/coast-run.test.mjs) · [isles](tests/isles.test.mjs) |
@@ -249,6 +250,8 @@ Handle station departures and arrival points. Move between timed fast travel and
 Draw rights of way, roadside furniture, lights, boundaries and gardens. Place special sites, fountains and landmarks with room for foot traffic.
 
 - **Source** [streets](src/streets.js) · [roadside](src/roadside.js) · [streetlights](src/streetlights.js) · [frontage](src/frontage.js) · [boundaries](src/boundaries.js) · [plots](src/plots.js) · [gardens](src/gardens.js) · [garden-props](src/garden-props.js)
+- **Source** [road life](src/road-life.js) · [street actors](src/street-actors.js)
+- **Tests** [road life](tests/road-life.test.mjs)
 - **Source** [fountains](src/fountains.js) · [landmarks](src/landmarks.js) · [sites](src/sites.js) · [worksite](src/worksite.js) · [market](src/market.js) · [courtyards](src/courtyards.js) · [grounds](src/grounds.js) · [signals](src/signals.js)
 - **Tests** [plots](tests/plots.test.mjs) · [streetlights](tests/streetlights.test.mjs) · [landmarks](tests/landmarks.test.mjs) · [courtyards](tests/courtyards.test.mjs) · [specials](tests/specials.test.mjs) · [works](tests/works.test.mjs) · [signals](tests/signals.test.mjs)
 

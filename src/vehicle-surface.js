@@ -83,7 +83,7 @@ export function platform(v,wreck=false){
   return {v,k,wreck,cab:beds[k]&&style?style.curve[0]:cab[k]||0,bed:beds[k]||0,style}
 }
 export function parked(deck,driver){
-  return deck&&deck.v.id!==driver&&!deck.v.rolling&&!deck.v.tumble&&Math.abs(deck.v.v||0)<.05
+  return deck&&!deck.v.traffic&&deck.v.id!==driver&&!deck.v.rolling&&!deck.v.tumble&&Math.abs(deck.v.v||0)<.05
 }
 export function shell(deck,x,z){
   if(deck.v.rack&&!deck.wreck){

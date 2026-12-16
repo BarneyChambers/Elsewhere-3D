@@ -1,3 +1,4 @@
+import {validRoadLife} from './road-life.js'
 import {validNotes} from './field-log.js'
 import {validFamilies} from './husbandry.js'
 import {validStudy} from './trade-school.js'
@@ -99,6 +100,7 @@ function checkTransport(s){
   const pose=v=>record(v)&&point(v.p)&&direction(v.u)&&finite(v,'yaw','y')
   for(const [key,v] of entries(vehicles,'vehicles')){
     check(pose(v)&&v.id===key&&integer(v.model,0,cars.length-1),'vehicle position or model')
+    if(v.incident!==undefined)check(['collision','breakdown','abandoned'].includes(v.incident),'vehicle incident')
     check(within(v.hp)&&within(v.fuel)&&Number.isFinite(v.v),'vehicle condition')
     if(v.fuelLog!==undefined)check(record(v.fuelLog)&&finite(v.fuelLog,'metres','litres')&&
       v.fuelLog.metres>=0&&v.fuelLog.litres>=0,'vehicle fuel log')
@@ -115,6 +117,7 @@ function checkTransport(s){
     if(v.puller!=null)check(id(v.puller)&&vehicles[v.puller]?.tow===key,'tow vehicle')
   }
   for(const [key,v] of entries(s.wreckage||{},'wreckage'))check(pose(v)&&v.id===key,'wreck position')
+  if(s.roadLife!==undefined)check(validRoadLife(s),'street traffic')
   if(s.driving!=null)check(id(s.driving)&&Object.hasOwn(vehicles,s.driving),'driven vehicle')
   const planes=new Set()
   for(const v of list(s.planes??[],'aircraft')){

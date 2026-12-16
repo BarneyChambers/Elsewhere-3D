@@ -647,7 +647,24 @@ export class FieldMap{
     }
     mapAircraft(c,g,point,k,label)
     for(const b of g.structures)dot(b.p,'#bbe1b4')
+    if(g.traffic&&k>.56){
+      for(const v of g.traffic.cars.values()){
+        const [x,y]=point(v.p)
+        const w=Math.min(6,2.2*k+1)
+        c.save();c.translate(x,y);c.rotate(v.yaw-Math.PI/2)
+        c.fillStyle=v.brake?'#f5b358':'#80d0bc'
+        c.strokeStyle='#142627';c.lineWidth=1
+        c.beginPath();c.moveTo(w,0);c.lineTo(-w,-w*.64);c.lineTo(-w,w*.64);c.closePath()
+        c.fill();c.stroke();c.restore()
+      }
+      if(k>1.32)for(const v of g.traffic.people.values())dot(v.p,'#f8edc6',2)
+    }
     for(const b of Object.values(g.vehicles)){
+      if(b.incident){
+        dot(b.p,'#fa8651',5)
+        label(b.p,carName(b)+' · '+({collision:'Crashed',breakdown:'Broken down',abandoned:'Out of fuel'})[b.incident],'#ffc07d',3)
+        continue
+      }
       dot(b.p,'#a4c7d5',b.parked?5:3)
       if(b.parked&&!b.tow)label(b.p,carName(b),'#bde5ff',3)
     }

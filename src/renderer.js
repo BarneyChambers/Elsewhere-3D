@@ -21,6 +21,7 @@ import {teammate} from './expedition.js'
 import {Survivor,outfits} from './survivor.js'
 import {PeerView} from './peer-view.js'
 import {WildlifeView} from './wildlife-view.js'
+import {StreetActors} from './street-actors.js'
 import {Crowd} from './crowd.js'
 import {loadTextures,noiseTexture,makeLabels} from './textures.js'
 import {GRID,SIZE,HALF,TAU,tile,inShape,at,add,sub,unit,dist,dist2,clamp,facing,heading,right,turn,random,hash,lerp,mix,decay,dir,normal,segDist2} from './geo.js'
@@ -302,6 +303,10 @@ export class View {
     }
     this.uniforms.book.value=await surface
     await Promise.all([crowd,fleet,gear,scenery])
+    if(!this.citizens){
+      this.citizens=new StreetActors(this,this.crowd.streetRigs)
+      this.crowd.streetRigs=null
+    }
   }
   prepareSurfaces(){
     // Submit the most expensive link jobs before decoding the models. Keep the
@@ -788,6 +793,7 @@ export class View {
       if(shadow&&this.player.root.visible)u.soles.value[10+i].set(shadow.x,shadow.y,shadow.z,shadow.opacity)
     }
     const keep=new Set()
+    n=this.citizens.sync(this,g,n)
     this.wildlife.sync(this,g,n)
     this.splinters.sync(g,origin,u.day.value)
     this.debris.sync(g,origin)

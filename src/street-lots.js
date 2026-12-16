@@ -140,9 +140,9 @@ function refit(f,near){
   return {updated,move}
 }
 
-export function streetFeatures(world,box,zoom=19){
-  if(onIslandShelf(world,box))return world.query(box,zoom)
-  const fs=highwayStops(world,surfaceRoads(world.query(box,zoom),world.s),box,zoom),conflicts=corridors(fs,box)
+export function streetFeatures(world,box,zoom=19,source=world.query(box,zoom)){
+  if(onIslandShelf(world,box))return source
+  const fs=highwayStops(world,surfaceRoads(source,world.s),box,zoom),conflicts=corridors(fs,box)
   if(!conflicts)return fs
   const lots=new Map()
   for(const f of fs){
