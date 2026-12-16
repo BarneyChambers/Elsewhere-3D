@@ -1154,7 +1154,7 @@ class App{
         this.frame++
         if(!this.settings.fps)this.trace=null
         const trace=this.benchmark||(this.settings.fps&&(this.trace??=new PerformanceTrace(t)))
-        const record=trace&&trace.begin(t)
+        const record=trace&&trace.begin(t,this.world)
         this.frameTimes.measure(raw,this.metrics,view,this.settings.adaptive&&!g.benchmark,this.settings.fps)
         const start=record?performance.now():0
         if(!g.dead&&!g.trainTrip)this.controls(dt)

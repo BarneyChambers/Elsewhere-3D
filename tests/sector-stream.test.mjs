@@ -199,3 +199,46 @@ test('primary failure stops the job without resubmitting cancelled requests',asy
   assert.equal(count,1)
   assert.equal(closed,2)
 })
+
+test('late detail cannot overwrite a replacement sector and never reseeds the world',async()=>{
+  const g=world({mode:'explore'})
+  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)if(i||j)g.integrate(flat(i,j))
+  const d=g.space.sectors.get('2:0')
+  d.detailLayout=[4,6]
+  const jobs=[],added=[]
+  const stream=new SectorStream({ask(op,{i,j}){
+    return new Promise(resolve=>jobs.push({op,i,j,resolve}))
+  }},g)
+  const view={addDetail(tile,data){added.push([tile,data])}}
+  stream.advance(view,1024)
+  assert.equal(jobs.length,0)
+  g.p=[63,0];g.speed=5;g.velocity=[5,0]
+  stream.advance(view,1024)
+  assert.equal(jobs.length,1)
+  assert.deepEqual([jobs[0].op,jobs[0].i,jobs[0].j],['near',2,0])
+  g.unload(d.key)
+  const replacement=flat(2,0)
+  replacement.detailLayout=[4,6]
+  g.integrate(replacement)
+  jobs[0].resolve({id:1})
+  await turn()
+  stream.advance(view,1024)
+  assert.equal(added.length,0)
+  jobs[1].resolve({id:2})
+  await turn()
+  stream.advance(view,1024)
+  assert.deepEqual(added,[[replacement,{id:2}]])
+  assert.equal(g.space.sectors.size,25)
+})
+
+test('coarse requests avoid distant mesh work and keep restored broken geometry together',async()=>{
+  const g=world({mode:'explore'}),jobs=[]
+  const stream=new SectorStream({ask(op,req){jobs.push(req);return Promise.resolve(flat(req.i,req.j))}},g)
+  g.breaks.set('2:0/lamp/test',[1])
+  const view={addTile(){},removeTile(){}}
+  for(let n=0;n<29;n++){stream.advance(view,1024);await turn()}
+  const find=(i,j)=>jobs.find(r=>r.i===i&&r.j===j)
+  assert.equal(find(2,2).coarse,true)
+  assert(!find(2,0).coarse)
+  assert(!find(1,1).coarse)
+})

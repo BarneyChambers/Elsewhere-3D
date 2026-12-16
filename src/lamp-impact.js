@@ -82,20 +82,21 @@ export function landLamp(g,s,b){
   g.horde.hear(p,39,1.04)
   g.lensImpact={time:g.time,p,y:g.space.height(p)+.208,out:u,intensity:.36}
 }
-export function bendLamps(t,time){
+export function bendLamps(t,time,detailOnly=false){
   const d=t.d
-  if(!d.struck||t.settled===d.lampRev)return
+  if(!d.struck||!detailOnly&&t.settled===d.lampRev)return
   let settled=0
   for(const post of d.struck){
     const l=post.lamp,b=l.bend
-    if(b.complete){settled++;continue}
+    if(b.complete&&!detailOnly){settled++;continue}
     const {a,angle,complete}=tiltAt(time,b,post.snapped)
     const twist=b.twist*a*(2-a)
     const px=post.a[0]-d.origin[0],pz=post.a[1]-d.origin[1]
     const u=dir(b.prev+turn(b.prev,b.yaw)*clamp(a*3.7))
     const params=[px,post.y+socket,pz,u,Math.cos(angle),Math.sin(angle),Math.cos(twist),Math.sin(twist)]
-    l.main=tiltRange(t.base.geometry.attributes.position.data,l.base,l.n,l.main,...params)
-    l.detail=tiltRange(t.near.geometry.attributes.position.data,l.near,l.m,l.detail,...params)
+    if(!detailOnly)l.main=tiltRange(t.base.geometry.attributes.position.data,l.base,l.n,l.main,...params)
+    if(t.near)l.detail=tiltRange(t.near.geometry.attributes.position.data,l.near,l.m,l.detail,...params)
+    if(detailOnly){if(complete&&post.snapped)l.detail=null;continue}
     if(complete){
       b.complete=true;settled++
       if(post.snapped)l.main=l.detail=null

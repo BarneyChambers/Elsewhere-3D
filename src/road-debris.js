@@ -19,7 +19,7 @@ export function syncBreaks(t){
   for(let i=t.missing||0;i<list.length;i++){
     const [,,a,n,b,m]=list[i].s.span
     erase(t.base,a,n)
-    erase(t.near,b,m)
+    if(t.near)erase(t.near,b,m)
   }
   t.missing=list.length
 }

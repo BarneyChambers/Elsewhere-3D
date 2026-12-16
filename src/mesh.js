@@ -226,6 +226,32 @@ export class Batch {
 }
 
 
+// The distant pass still runs all placement decisions. Preserve the
+// offsets of destructible fixtures without allocating their vertex pages.
+// Irregular polygons use Batch.poly so earcut handles collinear vertices.
+export class BatchLayout extends Batch{
+  constructor(origin){
+    super(origin)
+    this.indices={length:0,push(){this.length+=arguments.length}}
+  }
+  vertex(){return this.n++}
+  tri(){this.n+=3;this.indices.length+=3}
+  quad(){this.n+=4;this.indices.length+=6}
+  wall(){this.quad()}
+  panel(){this.quad()}
+  drape(){this.quad()}
+  flat(){this.quad()}
+  box(p,y,w,h,d,color,tex,u,bottom){
+    this.n+=bottom?24:20
+    this.indices.length+=bottom?36:30
+  }
+  beam(a,b,r,color,tex,sides=5,r2,cap){
+    this.n+=2*(sides+1)
+    this.indices.length+=6*sides+(cap==='base'?3*(sides-2):cap?6*(sides-1):0)
+  }
+  bake(){return null}
+}
+
 // All spans are extruded along a measured pair of points, with separate
 // soffit, side and wearing faces. Duplicate neither a beam nor its guards
 // where a span crosses a streamed sector edge.

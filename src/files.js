@@ -20,7 +20,7 @@ async function prepareWorker(){
   if(!workerURL)workerURL=URL.createObjectURL(new Blob([await unpack('worker')],{type:'application/javascript'}))
   return workerURL
 }
-const tasks={start:'Preparing the world',rally:'Finding a horde arena',tile:'Loading terrain',route:'Planning the route',
+const tasks={start:'Preparing the world',rally:'Finding a horde arena',tile:'Loading terrain',near:'Adding street detail',route:'Planning the route',
   board:'Boarding',departures:'Checking departures',save:'Creating a backup',field:'Loading the map'}
 function timeout(op){
   return Error((tasks[op]||'Loading the world')+' took too long. Try again or return to the main menu.')
@@ -28,6 +28,7 @@ function timeout(op){
 export class Generator {
   constructor({prepare=prepareWorker,create=url=>new Worker(url),deadline=30000}={}){
     this.waiting=new Map();this.next=0;this.stopped=false
+    this.messages=[]
     this.prepare=prepare;this.create=create;this.deadline=deadline
   }
   async init(){
@@ -55,7 +56,15 @@ export class Generator {
       this.waiting.delete(q.id)
       if(q.error){console.error(q.trace);promise.reject(Error(q.error))}
       else try{
+        const arrived=performance.now()
         if(q.data?.solids?.boxes)q.data.solids=unpackObstacles(q.data.solids)
+        // Bounded scalar data only. Never retain a message payload or
+        // subtract timestamps from workers with a different time origin.
+        if(q.cost){
+          const end=performance.now()
+          if(this.messages.length===32)this.messages.shift()
+          this.messages.push({op:promise.op,elapsed:end-promise.sent,build:q.cost[0],pack:q.cost[1],decode:end-arrived})
+        }
         promise.resolve(q.data)
       }catch(err){promise.reject(err)}
     }
@@ -73,7 +82,7 @@ export class Generator {
       if(op==='start')this.seed=params.seed
       const id=++this.next
       const timer=setTimeout(()=>this.disconnect(timeout(op)),this.deadline)
-      this.waiting.set(id,{resolve,reject,timer,op})
+      this.waiting.set(id,{resolve,reject,timer,op,sent:performance.now()})
       try{this.worker.postMessage({...(restarting&&{seed:this.seed}),...params,op,id})}
       catch(err){clearTimeout(timer);this.waiting.delete(id);reject(err)}
     })

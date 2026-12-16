@@ -107,3 +107,25 @@ test('gameplay timings retain only the latest 300 completed frames across a flig
   assert.equal(r.frames[270].resolution,'1280 × 720')
   assert(!/Example|secret/.test(JSON.stringify(r)))
 })
+
+test('a delayed worker message belongs to the preceding callback interval and never claims GPU time',()=>{
+  const {trace,g,view,stream}=rig(false)
+  const world={messages:[]}
+  stream.world=world
+  trace.begin(2600,world)
+  trace.record(g,view,stream,1,2,0,.3,null)
+  world.messages.push({op:'tile',elapsed:50,build:30,pack:5,decode:2})
+  trace.begin(2640,world)
+  trace.record(g,view,stream,1,2,0,.3,null)
+  trace.begin(2656,world)
+  const a=trace.report(g,{ready:1,first:1})
+  assert.equal(a.frames[0].frameMs,40)
+  assert.equal(a.frames[0].workers[0].decode,2)
+  assert.equal(a.frames[0].workers[0].build,30)
+  assert.equal(a.frames[0].workers[0].pack,5)
+  assert.equal(a.frames[1].workers,undefined)
+  assert.equal(world.messages.length,0)
+  assert.equal(a.budgets.mainP95,3.3)
+  assert.equal(a.budgets.waitingForGround,0)
+  assert.equal(a.budgets.unattributedP95,36.7)
+})

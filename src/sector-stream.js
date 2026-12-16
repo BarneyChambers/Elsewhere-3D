@@ -1,5 +1,17 @@
 import {Generator} from './files.js'
-import {SIZE,add,tile,tileKey} from './geo.js'
+import {SIZE,HALF,add,tile,tileKey} from './geo.js'
+
+export const nearRange=[48,76,108]
+function distance2(p,x,z){
+  const dx=Math.max(0,Math.abs(p[0]-x)-HALF),dz=Math.max(0,Math.abs(p[1]-z)-HALF)
+  return dx*dx+dz*dz
+}
+function damaged(g,x,z){
+  if(!g.breaks?.size)return false
+  const prefix=tileKey(x,z)+'/'
+  for(const key of g.breaks.keys())if(key.startsWith(prefix))return true
+  return false
+}
 
 // Crossing a corner drops as many as nine sectors at once. No simulation
 // step sees the intermediate states, so rebuild vehicle collision once.
@@ -49,6 +61,62 @@ export class SectorStream{
   constructor(world,g){
     this.world=world;this.game=g;this.space=g.space
     this.ready=[];this.pending=false;this.radius=2
+    this.latencies=[];this.lead=.45;this.detailReady=null;this.pendingDetail=false
+    this.detailRange=nearRange[2]+24
+    this.requested=0;this.deferred=0;this.promoted=0;this.discarded=0
+  }
+  measure(start){
+    // Include worker queueing and delivery. Size the prefetch window
+    // against the slow samples rather than a single fast open field.
+    const samples=this.latencies
+    if(samples.length===32)samples.shift()
+    samples.push((performance.now()-start)*.001)
+    const sorted=samples.slice().sort((a,b)=>a-b)
+    this.lead=Math.min(1.65,Math.max(.35,sorted[Math.floor(samples.length*.95)]*2+.15))
+  }
+  requestDetail(d){
+    const start=performance.now()
+    this.pendingDetail=true
+    this.world.ask('near',{i:d.origin[0]/SIZE,j:d.origin[1]/SIZE}).then(data=>{
+      this.pendingDetail=false
+      if(this.space!==this.game.space||this.space.sectors.get(d.key)!==d)return
+      this.measure(start)
+      this.detailReady={d,data}
+    },error=>{
+      this.pendingDetail=false
+      if(this.space===this.game.space&&this.space.sectors.get(d.key)===d)this.error=error
+    })
+  }
+  updateDetail(view,applied){
+    const g=this.game
+    const range=this.detailRange=nearRange[2]+24+Math.min(154,Math.abs(g.speed||0)*this.lead)
+    if(this.detailReady&&!applied){
+      const {d,data}=this.detailReady
+      this.detailReady=null
+      if(this.space.sectors.get(d.key)===d){
+        const before=performance.now()
+        view.addDetail(d,data,g.time)
+        this.activation={near:true,meshMs:performance.now()-before}
+        delete d.detailLayout
+        this.promoted++
+      }
+    }
+    // Keep the previous band through turns. Never drop a changed vertex
+    // range. A new full sector owns all of its collision and population.
+    let best=range*range,choice
+    for(const d of this.space.sectors.values()){
+      const d2=distance2(g.p,d.origin[0],d.origin[1])
+      if(d.detailLayout){
+        if(d.detailLayout[0]&&d2<best){best=d2;choice=d}
+      }else if(d2>(range+46)**2&&!d.struck&&!d.felled&&!d.breakage&&view.dropDetail?.(d)){
+        this.discarded++
+      }
+    }
+    if(choice&&!this.pendingDetail&&!this.detailReady&&!g.waitingTerrain){
+      // A single pending detail job may trail an existing terrain job.
+      // Prefer support in an incomplete ring except at the visible edge.
+      if(!this.pending||best<(nearRange[2]+12)**2)this.requestDetail(choice)
+    }
   }
   fill(){
     const g=this.game,r=this.radius
@@ -66,9 +134,14 @@ export class SectorStream{
     }
     this.pending=true
     const detail=(g.flight||g.pilot)&&g.speed>68?512:this.detail
-    this.world.ask('tile',{i:pair[0],j:pair[1],detail}).then(data=>{
+    const [x,z]=pair,start=performance.now()
+    const coarse=distance2(g.p,x*SIZE,z*SIZE)>this.detailRange**2&&!damaged(g,x,z)
+    this.requested++
+    if(coarse)this.deferred++
+    this.world.ask('tile',{i:x,j:z,detail,coarse}).then(data=>{
       this.pending=false
       if(this.space!==g.space)return
+      this.measure(start)
       this.ready.push({pair,data})
       if(!predict)this.fill()
     },error=>{
@@ -96,13 +169,18 @@ export class SectorStream{
       const {pair:[x,z],data}=this.ready[n]
       if(Math.abs(i-x)<=r&&Math.abs(j-z)<=r&&!this.space.sectors.has(data.key)){
         if(applied)break
-        g.integrate(data);view.addTile(data);applied=true
+        const start=performance.now()
+        g.integrate(data)
+        const indexMs=performance.now()-start
+        this.activation={indexMs,...view.addTile(data)}
+        applied=true
       }else if(this.space.sectors.size===(2*r+1)**2&&g.speed>=8){
         const ahead=add(g.p,g.velocity,Math.min(1.25,110/g.speed))
         if(Math.abs(tile(ahead[0])-x)<=r&&Math.abs(tile(ahead[1])-z)<=r){n++;continue}
       }
       this.ready.splice(n,1)
     }
+    this.updateDetail(view,applied)
     this.fill()
     return this.space.sectors.size===(2*r+1)**2
   }

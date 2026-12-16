@@ -6,6 +6,7 @@ import {opticFov,eyeHeight} from './optics.js'
 import {roomBatch,upperRoom} from './interior.js'
 import {geometry} from './actors.js'
 import {sectorGeometry,installSectorCulling} from './sector-culling.js'
+import {nearRange} from './sector-stream.js'
 import {monorailCar,monorailSchedule,trainPosition,carriagePose} from './monorail.js'
 import {waterbusHull,waterbusSchedule,waterbusPose} from './waterbus.js'
 import {FieldProps} from './field-props.js'
@@ -45,6 +46,35 @@ import {weatherUniforms,applyWeather,LampHalos,shelterMask} from './weather.js'
 
 const V3=THREE.Vector3,V2=THREE.Vector2,V4=THREE.Vector4,M4=THREE.Matrix4
 const U=value=>({value})
+const meshBytes=mesh=>mesh?mesh.geometry.attributes.position.data.array.byteLength+mesh.geometry.index.array.byteLength:0
+
+const sunRight=new V3(),sunUp=new V3(),worldCenter=new V3(),deltaCenter=new V3()
+// Transport the last shadow grid with the sun. Project a small difference
+// in metres, never a large world coordinate onto a rotating light basis.
+export function placeSun(light,anchor,origin,sun,resolution){
+  light.position.copy(anchor).addScaledVector(sun,145)
+  light.lookAt(anchor)
+  const center=worldCenter.set(anchor.x+origin[0],anchor.y,anchor.z+origin[1])
+  const last=light.userData.sunCenter??=center.clone()
+  deltaCenter.subVectors(center,last)
+  sunRight.set(1,0,0).applyQuaternion(light.quaternion)
+  sunUp.set(0,1,0).applyQuaternion(light.quaternion)
+  const step=(light.right-light.left)/resolution
+  const x=deltaCenter.dot(sunRight),y=deltaCenter.dot(sunUp)
+  const dx=step*Math.round(x/step)-x,dy=step*Math.round(y/step)-y
+  light.position.addScaledVector(sunRight,dx).addScaledVector(sunUp,dy)
+  last.copy(center).addScaledVector(sunRight,dx).addScaledVector(sunUp,dy)
+  light.updateMatrixWorld()
+}
+
+// Smooth the framing preference before casting against the room. The
+// collision limit itself must close immediately when the doorway is tight.
+export function followRoom(state,room,stair,dt,motion){
+  const length=stair?1.681:room?1.96:3.38,side=stair?.141:room?.31:.46
+  const snap=!motion||state.length===undefined
+  state.length=snap?length:decay(state.length,length,10.5,dt)
+  state.side=snap?side:decay(state.side,side,11,dt)
+}
 const rgb=a=>new V3((a>>16)/255,((a>>8)&255)/255,(a&255)/255)
 
 // Only the TERRAIN shader reads the planar mirror. Raised decks, glass
@@ -284,6 +314,8 @@ export class View {
     installSectorCulling(this.scene,this.tiles)
     this.trains=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
+    this.sectorBytes=0;this.maskBytes=0
+    this.framing={}
     this.start=performance.now();this.particles=this.makeWeather();this.traces=new Traces(this)
     this.roadEffects=new RoadEffects(this)
     this.debris=new RoadDebris(this)
@@ -448,9 +480,12 @@ export class View {
     this.scene.add(particles);return particles
   }
   addTile(d,warm=false){
+    const start=performance.now()
     const group=new THREE.Group(),signs=d.labels.length?makeLabels(d.labels):null
+    const labelled=performance.now()
     const mat=signs?this.material({signs:U(signs)}):this.mat
-    const base=visibleMesh(sectorGeometry(d.base,true),mat),near=visibleMesh(sectorGeometry(d.near,true),mat)
+    const base=visibleMesh(sectorGeometry(d.base,true),mat)
+    const near=d.near?visibleMesh(sectorGeometry(d.near,true),mat):null
     const size=Math.sqrt(d.mask.length/4)
     const texture=new THREE.DataTexture(d.mask,size,size,THREE.RGBAFormat)
     texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter
@@ -473,7 +508,8 @@ export class View {
     })
     const glass=d.glass.indices.length?visibleMesh(sectorGeometry(d.glass),this.windowMat,false):null
     if(glass)group.add(glass)
-    group.add(floor,base,near)
+    group.add(floor,base)
+    if(near)group.add(near)
     // Sector geometry stays in local coordinates. Only a change of origin
     // moves the group, and only a moving door needs a new local transform.
     group.matrixAutoUpdate=false
@@ -484,13 +520,45 @@ export class View {
     this.scene.add(group)
     d.base=null;d.near=null;d.glass=null
     this.tiles.set(d.key,{group,d,signs,mat,base,near,floor,doors,texture,glass})
+    this.sectorBytes+=meshBytes(base)+meshBytes(near)+meshBytes(glass)
+    this.maskBytes+=d.mask.byteLength
+    return {labelMs:labelled-start,meshMs:performance.now()-labelled}
+  }
+  addDetail(d,batch,time){
+    const t=this.tiles.get(d.key)
+    if(t?.d!==d||t.near)return
+    const [vertices,indices]=d.detailLayout
+    if(batch.data.length!==vertices*STRIDE||batch.indices.length!==indices)
+      throw Error('Sector detail differs from the original layout at '+d.key)
+    const near=t.near=visibleMesh(sectorGeometry(batch,true),t.mat)
+    this.sectorBytes+=meshBytes(near)
+    near.matrixAutoUpdate=false
+    near.updateMatrix()
+    t.group.add(near)
+    // A vehicle may have reached an unusually late sector in the meantime.
+    if(d.breakage){t.missing=0;syncBreaks(t)}
+    if(d.struck)bendLamps(t,time,true)
+    if(d.felled)bendTrees(t,time,true)
+  }
+  dropDetail(d){
+    const t=this.tiles.get(d.key)
+    if(t?.d!==d||!t.near)return false
+    const geo=t.near.geometry
+    this.sectorBytes-=meshBytes(t.near)
+    d.detailLayout=[geo.attributes.position.count,geo.index.count]
+    t.near.removeFromParent()
+    geo.dispose()
+    t.near=null
+    return true
   }
   removeTile(key){
     const t=this.tiles.get(key)
     if(!t)return
     t.grass?.dispose()
+    this.sectorBytes-=meshBytes(t.base)+meshBytes(t.near)+meshBytes(t.glass)
+    this.maskBytes-=t.texture.image.data.byteLength
     t.group.removeFromParent()
-    for(const mesh of [t.floor,t.base,t.near])mesh.geometry.dispose()
+    for(const mesh of [t.floor,t.base,t.near])mesh?.geometry.dispose()
     if(t.mat!==this.mat)t.mat.dispose()
     t.glass?.geometry.dispose();t.floor.material.dispose();t.signs?.dispose();t.texture.dispose()
     this.tiles.delete(key)
@@ -539,7 +607,7 @@ export class View {
     this.people.clear();this.objects.clear()
     for(const train of this.trains.values())for(const car of train.cars)car.removeFromParent()
     this.trains.clear()
-    this.origin=[0,0];this.lastHeight=undefined;this.camDistance=3.1;this.pressure=0;this.scale=1;this.resize()
+    this.origin=[0,0];this.framing={};this.lastHeight=undefined;this.camDistance=3.1;this.pressure=0;this.scale=1;this.resize()
   }
   pos(p,y,v=new V3()){return v.set(p[0]-this.origin[0],y,p[1]-this.origin[1])}
   project(p,y){
@@ -669,6 +737,7 @@ export class View {
   syncTiles(g,lights){
     const {origin,quality:q,uniforms:u}=this,p=g.p
     this.openLeaves.length=0
+    this.detailLate=0
     for(const t of this.tiles.values()){
       const d=t.d,x=d.origin[0]-origin[0],z=d.origin[1]-origin[1]
       const distX=Math.max(0,Math.abs(p[0]-d.origin[0])-HALF),distZ=Math.max(0,Math.abs(p[1]-d.origin[1])-HALF)
@@ -682,7 +751,8 @@ export class View {
         const i=x/SIZE+2,j=z/SIZE+2
         if(i>=0&&i<=4&&j>=0&&j<=4)u.loadedSectors.value|=1<<(i+5*j)
       }
-      t.near.visible=d2<[48**2,76**2,108**2][q]
+      if(t.near)t.near.visible=d2<nearRange[q]**2
+      else if(d.detailLayout?.[0]&&d2<nearRange[q]**2)this.detailLate++
       if(!t.group.visible)continue
       syncGlass(t,g)
       syncBreaks(t)
@@ -852,13 +922,15 @@ export class View {
       if(towing)pitch=mix(pitch,clamp(.219+pitch,.238,.97),towing)
     }
     const s=facing(h)
-    const offset=g.photo?0:g.shoulder*(stair?.141:room?.31:.46+focus*.135)*(1-carMix)
+    const framing=this.framing??={}
+    followRoom(framing,room,stair,dt,this.settings.motion&&!g.photo&&!driving)
+    const offset=g.photo?0:g.shoulder*(framing.side+(room?0:focus*.135))*(1-carMix)
     const seated=g.seat?.weight||0
     const onFoot=mix(g.crouch?.91:1.23+.19*focus,g.crouch?1.072:1.569,front)
     const liftCar=ride?.tumble ? .194 : ride?Math.max(-.13,ride.ride||0)*.73+(cars[ride.model||0].roof>=1.7?.319:.071):0
     const y=g.y+mix(onFoot,1.56+.068*towing,carMix)-.69*fall-.337*seated+liftCar+.13*pace
     const smoothY=this.lastHeight=g.photo?g.photo.base+g.photo.lift:this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
-    const length=g.photo?g.photo.distance:mix(stair?1.681:room?1.96:3.38+.72*lift,6.22+5.468*towing+pace*1.47,carMix)
+    const length=g.photo?g.photo.distance:mix(framing.length+(room?0:.72*lift),6.22+5.468*towing+pace*1.47,carMix)
     let reach=length*(1-.53*focus)
     let high=Math.sin(pitch)*reach
     const center=transfer?.target||trailer?.focus||g.p
@@ -1007,9 +1079,7 @@ export class View {
     if(q>0&&u.directSun.value>.012){
       const anchor=this.pos(g.p,g.flight&&g.space.get(g.p)?g.space.height(g.p):g.y)
       const l=this.lightCam
-      l.position.copy(anchor).addScaledVector(u.sun.value,145)
-      l.lookAt(anchor)
-      l.updateMatrixWorld()
+      placeSun(l,anchor,this.origin,u.sun.value,this.depth.width)
       u.lightMatrix.value.multiplyMatrices(l.projectionMatrix,l.matrixWorldInverse)
       this.scene.overrideMaterial=this.depthMat
       gl.setRenderTarget(this.depth)

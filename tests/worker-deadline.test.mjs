@@ -101,3 +101,21 @@ test('failed posts, unreadable responses and failed workers clear pending calls'
     assert.equal(world.waiting.size,0)
   }
 })
+
+test('sector timings are bounded, avoid world contents and distinguish construction from main-thread unpacking',async t=>{
+  const {world,workers}=harness(t)
+  await world.init()
+  for(let n=0;n<50;n++){
+    const job=world.ask('tile',{i:8,j:-2})
+    const w=workers[0]
+    w.onmessage({data:{id:w.jobs[n].id,generator:GENERATOR_ID,data:{key:'8:-2',privateData:'resident'},cost:[14,3]}})
+    await job
+  }
+  assert(world.messages.length>0&&world.messages.length<=32)
+  const latest=world.messages.at(-1)
+  assert.equal(latest.build,14)
+  assert.equal(latest.pack,3)
+  assert.equal(latest.op,'tile')
+  assert(latest.decode>=0&&latest.elapsed>=latest.decode)
+  assert(!JSON.stringify(latest).includes('resident'))
+})

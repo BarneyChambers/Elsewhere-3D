@@ -17,7 +17,8 @@ import {departures,arrival} from './transit.js'
 import {inspect} from './inspection.js'
 let land,world
 self.onmessage=async ({data:q})=>{
-  const {id,op}=q
+  const {id,op}=q,start=performance.now()
+  let generated
   try{
     let data,files=[]
     if(!world&&q.seed!==undefined&&op!=='start'&&op!=='survey'&&op!=='tile'){
@@ -50,12 +51,18 @@ self.onmessage=async ({data:q})=>{
         world=createWorld(q.seed,{cacheScale:.21})
         land=new Land(world)
       }
-      data=land.generate(q.i,q.j,q.detail)
+      data=land.generate(q.i,q.j,q.detail,q.coarse?'coarse':'full')
+      generated=performance.now()
       // Avoid scanning the full vertex buffers on the main thread when
       // a new sector arrives in the middle of a drive.
-      for(const mesh of [data.base,data.near,data.glass])mesh.sphere=batchSphere(mesh.data,true)
+      for(const mesh of [data.base,data.near,data.glass])if(mesh)mesh.sphere=batchSphere(mesh.data,true)
       files=transferList(data)
       packSectorObstacles(data,files)
+    }else if(op==='near'){
+      data=land.generate(q.i,q.j,0,'near')
+      generated=performance.now()
+      data.sphere=batchSphere(data.data,true)
+      files=[data.data.buffer,data.indices.buffer]
     }else if(op==='field'){
       data=mapRecords(streetFeatures(world,pad(q.box,64)),q.box)
     }else if(op==='classifieds'){
@@ -76,7 +83,9 @@ self.onmessage=async ({data:q})=>{
     }else if(op==='details'){
       data=inspect(world,q.p)
     }else throw Error('Unknown world request')
-    self.postMessage({id,data,generator:GENERATOR_ID},files)
+    const end=performance.now()
+    const cost=[(generated??end)-start,end-(generated??end)]
+    self.postMessage({id,data,generator:GENERATOR_ID,cost},files)
   }catch(err){self.postMessage({id,error:err.message,trace:err.stack})}
 }
 

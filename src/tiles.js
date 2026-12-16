@@ -13,7 +13,7 @@ import {plungePool} from './falls.js'
 import {LabelAtlas,signWidth,signHeight} from './label-atlas.js'
 import {streetDistrict,pavingTypes} from './regions.js'
 import {holidayTraffic} from './caravan.js'
-import {Batch,T} from './mesh.js'
+import {Batch,BatchLayout,T} from './mesh.js'
 import {shoreMask} from './shore.js'
 import {gathering,streetPopulation} from './outbreak.js'
 import {localProfiles,waterProfiles,bankReach} from './basins.js'
@@ -169,7 +169,7 @@ export function mapRecords(fs,box,canyons=[]){
   return items
 }
 class Sector {
-  constructor(w,relief,i,j,region){
+  constructor(w,relief,i,j,region,pass){
     const {fs,profiles}=region
     this.origin=[i*SIZE,j*SIZE];this.box=centerBox(this.origin,HALF)
     this.key=tileKey(i,j)
@@ -177,7 +177,9 @@ class Sector {
     this.world=w
     this.env=w.terrainAt(...this.origin)
     this.relief=relief
-    this.base=new Batch(this.origin);this.near=new Batch(this.origin);this.glass=new Batch(this.origin)
+    this.base=pass==='near'?new BatchLayout(this.origin):new Batch(this.origin)
+    this.near=pass==='coarse'?new BatchLayout(this.origin):new Batch(this.origin)
+    this.glass=pass==='near'?new BatchLayout(this.origin):new Batch(this.origin)
     const sample=pad(this.box,48)
     this.canyons=canyonIn(w,sample)
     this.waterscapes=w.waterscapesIn(sample)
@@ -246,7 +248,7 @@ class Sector {
     const theta=Math.PI-Math.atan2(u[1],u[0])
     this.scenery.push({key,p,y,theta,scale,tone,tilt})
   }
-  build(detail){
+  build(detail,pass){
     // Reserve a label for each market stall before filling the per-sector
     // sign atlas with street numbers on the surrounding shops.
     furnishCourts(this)
@@ -296,8 +298,10 @@ class Sector {
     }
     this.banks=surveyBanks(this)
     streetPopulation(this)
+    if(pass==='near')return this.near.bake()
     const mask=paint(this,detail)
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box,this.canyons)}
+    if(!out.near)out.detailLayout=[this.near.n,this.near.indices.length]
     if(mask)out.terrainMaterials=this.terrainMaterials
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     if(this.planes)out.planes=this.planes
@@ -330,7 +334,7 @@ export class Land {
     this.w=w;this.relief=new Relief(w)
     this.regions=new Map()
   }
-  generate(i,j,detail=1024){
+  generate(i,j,detail=1024,pass='full'){
     // Nearby tiles share a zoom-19 query with a halo for lake banks. Main-thread work is
     // limited to buffer upload and indexing, independent of settlement planning.
     const a=Math.floor((i+1)/3),b=Math.floor((j+1)/3),key=tileKey(a,b)
@@ -340,11 +344,12 @@ export class Land {
       const fs=streetFeatures(this.w,bounds)
       this.regions.set(key,{fs,profiles:waterProfiles(this.relief,fs)})
     }
-    return new Sector(this.w,this.relief,i,j,this.regions.get(key)).build(detail)
+    return new Sector(this.w,this.relief,i,j,this.regions.get(key),pass).build(detail,pass)
   }
 }
 export function transferList(d){
-  const result=[d.heights.buffer,d.base.data.buffer,d.base.indices.buffer,d.near.data.buffer,d.near.indices.buffer,d.glass.data.buffer,d.glass.indices.buffer]
+  const result=[d.heights.buffer,d.base.data.buffer,d.base.indices.buffer,d.glass.data.buffer,d.glass.indices.buffer]
+  if(d.near)result.push(d.near.data.buffer,d.near.indices.buffer)
   if(d.shore)result.push(d.shore.buffer)
   if(d.bands)result.push(d.bands.buffer)
   if(d.cover)result.push(d.cover.buffer)

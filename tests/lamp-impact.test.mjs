@@ -58,3 +58,17 @@ test('only the lamp vertices move, and a restored lamp rests in the same pose',(
   }
 })
 
+test('attaching a late detail batch replays damage without bending the base twice',()=>{
+  const {g}=run(19),saved=JSON.parse(JSON.stringify(g.snapshot()))
+  const compare=late=>{
+    const d=lampTile(),resumed=world({saved:structuredClone(saved)},d)
+    const t={d,base:{geometry:geometry(d.base)},near:late?null:{geometry:geometry(d.near)}}
+    bendLamps(t,resumed.time)
+    if(late){
+      t.near={geometry:geometry(d.near)}
+      bendLamps(t,resumed.time,true)
+    }
+    return [d.base.data,d.near.data]
+  }
+  assert.deepEqual(compare(true),compare(false))
+})

@@ -17,7 +17,12 @@ export class PerformanceTrace{
     this.flags=new Set()
   }
   flag(reason){this.flags.add(reason)}
-  begin(t){
+  begin(t,world){
+    const messages=world?.messages
+    if(messages?.length){
+      if(this.pending)this.pending.workers=messages.splice(0)
+      else messages.length=0
+    }
     if(this.pending){
       const interval=t-this.previous
       if(interval>0){
@@ -40,6 +45,7 @@ export class PerformanceTrace{
   record(g,view,stream,simulation,draw,hud,streaming,input){
     const f=this.pending=this.spare||{}
     this.spare=null
+    if(f.workers)delete f.workers
     f.atMs=ms(this.previous-this.t0)
     f.activity=g.pilot?(g.pilot.airborne?'flying':'taxi'):g.driving?'driving':g.flight?'noclip':g.trainTrip?'train':'foot'
     f.simulationMs=ms(simulation)
@@ -63,6 +69,18 @@ export class PerformanceTrace{
     f.mirrorPass=view.mirrorPass
     f.mirrorCalls=view.mirrorCalls
     f.mirrorTriangles=view.mirrorTriangles
+    if(view.sectorBytes!=null){
+      f.sectorBytes=view.sectorBytes
+      f.maskBytes=view.maskBytes
+      f.detailLate=view.detailLate
+      f.detailPending=!!stream.pendingDetail
+      f.activation=stream.activation!==this.lastActivation?stream.activation:undefined
+      this.lastActivation=stream.activation
+      f.qualityScale=view.scale
+      f.geometries=view.gl.info.memory.geometries
+      f.textures=view.gl.info.memory.textures
+      f.programs=view.gl.info.programs.length
+    }
   }
   report(g,metrics){
     const frames=this.frames.slice(this.next).concat(this.frames.slice(0,this.next))
@@ -90,6 +108,18 @@ export class PerformanceTrace{
       if(f.mirrorPass==='drawn')pacing.mirrorDrawn++
       if(f.mirrorPass==='culled')pacing.mirrorCulled++
     }
+    // These callback sections can overlap worker and GPU execution.
+    // Leave the time between callbacks explicitly unattributed.
+    const p95=list=>n?ms(list.sort((a,b)=>a-b)[Math.floor(n*.95)]):null
+    const main=frames.map(f=>f.simulationMs+f.drawMs+f.hudMs+f.streamingMs)
+    const budgets={
+      unattributedP95:p95(frames.map((f,i)=>Math.max(0,f.frameMs-main[i]))),
+      mainP95:p95(main),
+      waitingForGround:frames.filter(f=>f.waitingForGround).length,
+      lateDetailFrames:frames.filter(f=>f.detailLate).length,
+      peakSectorBytes:n?Math.max(...frames.map(f=>f.sectorBytes||0)):0,
+      peakMaskBytes:n?Math.max(...frames.map(f=>f.maskBytes||0)):0
+    }
     const details={
       'Living infected (min / peak)':minimum+' / '+(n?Math.max(...frames.map(f=>f.living)):0),
       'Minimum pursuing':pursuit,
@@ -101,7 +131,7 @@ export class PerformanceTrace{
       'Frames':n,'Startup':ms(metrics.ready/1000)+' s','First draw':Math.round(metrics.first)+' ms'
     }
     return {format:'elsewhere-timings/1',status,flags,mean:meanFPS,low:tail?Math.round(1000/tail):null,
-      details,pacing,mode:g.mode,...(this.benchmark&&{seed:g.seed,nonce:g.nonce}),
+      details,pacing,budgets,mode:g.mode,...(this.benchmark&&{seed:g.seed,nonce:g.nonce}),
       generator:GENERATOR_ID,slowest:sorted.slice(-10).reverse(),frames}
   }
 }

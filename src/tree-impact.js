@@ -124,19 +124,20 @@ function swing(geometry,start,count,source,s,px,pz,phase){
   return a
 }
 
-export function bendTrees(t,time){
+export function bendTrees(t,time,detailOnly=false){
   const d=t.d
-  if(!d.felled||t.restingTrees===d.felled.length)return
+  if(!d.felled||!detailOnly&&t.restingTrees===d.felled.length)return
   let resting=0
   for(const s of d.felled){
     const l=s.tree,b=l.fall
-    if(b.complete){resting++;continue}
+    if(b.complete&&!detailOnly){resting++;continue}
     const phase=tiltAt(time,b)
     const k=clamp((time-b.at)/b.kick)
     phase.kick=k*(2-k)
     const x=s.a[0]-d.origin[0],z=s.a[1]-d.origin[1]
-    b.main=swing(t.base.geometry,l.base,l.n,b.main,s,x,z,phase)
-    b.detail=swing(t.near.geometry,l.near,l.m,b.detail,s,x,z,phase)
+    if(!detailOnly)b.main=swing(t.base.geometry,l.base,l.n,b.main,s,x,z,phase)
+    if(t.near)b.detail=swing(t.near.geometry,l.near,l.m,b.detail,s,x,z,phase)
+    if(detailOnly){if(phase.complete)b.detail=null;continue}
     if(phase.complete){
       b.complete=true;resting++
       b.main=b.detail=null

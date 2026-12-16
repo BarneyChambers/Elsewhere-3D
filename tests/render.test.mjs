@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {patchBounds} from '../src/meadow.js'
-import {Matrix4,PerspectiveCamera,Vector3} from 'three'
-import {View,doorInView,ground} from '../src/renderer.js'
+import {Matrix4,PerspectiveCamera,OrthographicCamera,Vector3} from 'three'
+import {View,doorInView,ground,placeSun,followRoom} from '../src/renderer.js'
 import {groundInk,resolveSurface} from '../src/ground.js'
 import {photoOrbit} from '../src/orbit.js'
 import {world,flat} from './fixture.mjs'
@@ -157,3 +157,37 @@ test('reflection reuse survives snow, turns, world rebasing, photos and room cha
   assert.equal(draw(),'sky screen')
 })
 
+test('fixed sun projects substeps onto the same texel grid through a 128 metre sector rebase',()=>{
+  const camera=new OrthographicCamera(-40,40,40,-40,1,321)
+  const sun=new Vector3(.41,.65,.23).normalize(),ref=7731712
+  const sample=(step,angle=sun)=>{
+    const origin=[ref+(step<0?0:128),-ref]
+    const p=new Vector3(ref+64+step-origin[0],9.23,1.3)
+    placeSun(camera,p,origin,angle,2048)
+    const sample=new Vector3(ref+62-origin[0],10.33,5).project(camera)
+    return [sample.x*1024,sample.y*1024]
+  }
+  const first=sample(-1.5)
+  for(let n=-149;n<170;n++){
+    const p=sample(n*.01)
+    for(let k=0;k<2;k++)assert(Math.abs((p[k]-first[k])-Math.round(p[k]-first[k]))<1e-5)
+  }
+  const a=sample(1.7)
+  const b=sample(1.7,new Vector3(.410002,.65,.23).normalize())
+  assert(Math.hypot(a[0]-b[0],a[1]-b[1])<.02)
+})
+
+test('the follow camera blends both shoulder and distance through a threshold without forcing a motion-off sway',()=>{
+  const state={}
+  followRoom(state,false,false,1/60,true)
+  assert.equal(state.length,3.38)
+  const before=state.side
+  followRoom(state,true,false,1/60,true)
+  assert(state.side<before&&state.side>before-.055)
+  assert(state.length>3.10&&state.length<3.38)
+  for(let i=0;i<40;i++)followRoom(state,true,true,1/60,true)
+  assert(Math.abs(state.length-1.681)<.005&&Math.abs(state.side-.141)<.005)
+  followRoom(state,false,false,1/30,false)
+  assert.equal(state.side,.46)
+  assert.equal(state.length,3.38)
+})
