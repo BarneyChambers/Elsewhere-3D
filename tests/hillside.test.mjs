@@ -49,6 +49,46 @@ test('the Yorkbridge garden path connects the final riser to the seat and surviv
   assert(first<head+.06&&last>endPlot-1.2&&faces.size>=3)
 })
 
+test('a split home keeps its clothes cache below the sill and its appliances on the floor',()=>{
+  const w=new World('Halcyon'),land=new Land(w)
+  const f=w.query(centerBox([836887,588966.9],64),19).find(f=>f.split&&f.tags['addr:housenumber']==='64'&&f.tags['addr:street']==='Yorkbridge Road')
+  const d=land.generate(...centroid(f.p).map(tile),0)
+  const room=d.rooms.find(r=>r.propertyId===f.id&&r.id!==f.id)
+  const chest=room.fittings.find(c=>c.type==='wardrobe'),fridge=room.fittings.find(c=>c.type==='fridge')
+  const cache=d.containers.find(c=>c.id===room.id+'/interior/7')
+  assert(chest.h>.6&&chest.h<.74&&!chest.model)
+  assert.deepEqual(cache.p,chest.p)
+  assert(Math.abs(cache.y-room.y-chest.h)<.001)
+  assert.equal(cache.fitting,'wardrobe')
+  const walls=d.solids.filter(s=>s.entity===cache.id)
+  assert.equal(walls.length,4)
+  assert(walls.every(s=>s.h===chest.h))
+  assert.equal(room.finish.tex,T.fir)
+  const {data}=roomBatch(room)
+  let knots=0
+  for(let i=0;i<data.length;i+=STRIDE){
+    if(data[i+8]!==T.rug)continue
+    assert(data[i+6]>=0&&data[i+6]<=1&&data[i+7]>=0&&data[i+7]<=1)
+    knots++
+  }
+  assert(knots>=12)
+  for(const f of [fridge,chest]){
+    let bottom=Infinity,top=0
+    for(let i=0;i<data.length;i+=STRIDE){
+      const x=data[i]+room.center[0]-f.p[0],z=data[i+2]+room.center[1]-f.p[1]
+      const [a,b]=f.u
+      if(Math.abs(x*a+z*b)>f.w*.5+.01||Math.abs(z*a-x*b)>f.d*.5+.01)continue
+      if(data[i+8]!==T.wood&&data[i+8]!==T.metal)continue
+      const y=data[i+1]-room.y
+      if(y>f.h+.005)continue
+      bottom=Math.min(bottom,y)
+      top=Math.max(top,y)
+    }
+    assert(Math.abs(bottom)<.001,f.type+' plinth')
+    assert(Math.abs(top-f.h)<.001,f.type+' height')
+  }
+})
+
 test('front door, split rooms, rear landing and raised garden form one walk across sector seams',()=>{
   const w=new World('barney'),land=new Land(w),space=new Space()
   const fs=w.query(centerBox([224226,2485907],640),19)

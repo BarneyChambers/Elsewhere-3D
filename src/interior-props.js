@@ -384,14 +384,20 @@ export function dressFurniture(m,room,style,empty=false){
   const focus=focusTable(room)
   let others=0
   for(const [i,f] of room.fittings.entries()){
-    const {type}=f,base=tops[type]
+    const {type}=f,base=type==='wardrobe'&&!f.model?f.h:tops[type]
     if(base===undefined)continue
     const r=random(hash('details/'+i,room.salt)),s=surface(m,f,room.y+base,f===focus?r:null)
     if(type==='kitchen')kitchen(s,style,r)
     else if(type==='fridge')magnets(s,style,r)
-    else if(type==='bed'){
-      s.box(.659,0,.516,.322,.033,1.073,ink,T.plaid)
-      for(const x of [.547,.754])s.flat(x,0,.55,.021,1.061,cream)
+    else if(type==='wardrobe'){
+      linens(s,-.352,.033,ink)
+      if(!style.sparse)hardbacks(s,.417,.047,spot,r)
+    }else if(type==='bed'){
+      s.box(.659,0,.489,.435,.057,1.233,ink,T.plaid)
+      for(const x of [.51,.797]){
+        s.flat(x,0,.547,.016,1.231,cream)
+        s.flat(x+.028,0,.547,.009,1.231,cream)
+      }
     }else if(type==='cabinet'){
       if(scene==='medical'||scene==='medic')dispensary(s,-.027,0,ink)
       else if(['hotel','salon','clothes','sewingRoom','departure'].includes(scene))linens(s,-.058,0,ink)

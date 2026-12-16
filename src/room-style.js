@@ -46,7 +46,8 @@ export function roomFinish(room){
   const regional=tile?'glazed':room.architecture==='timber'?'timber':room.architecture==='glass'?'stone':null
   const upgraded=home&&room.tier>0,basic=home&&room.tier<0
   const finish=home&&regional&&r()<.39?regional:upgraded?r.pick(['parquet','stone','glazed']):basic?r.pick(['timber','carpet']):r.pick(kinds)
-  const [tex,...palette]=floors[finish]
+  // A narrow split landing shares the floor of its sleeping area.
+  const [tex,...palette]=floors[home&&room.shelter&&name==='galley'&&!tile?'timber':finish]
   const color=scale(r.pick(palette),upgraded?1.064:basic?.797:1)
   const shade=cold?'panel':room.hall?'lantern':basic?'pendant':upgraded?r.pick(['drum','lantern','globe']):r.pick(['pendant','drum','lantern','globe'])
   const wall=cold||basic?T.limewash:upgraded&&r()<.67?T.wainscot:tile?r.pick([T.limewash,T.paperwall,T.wainscot]):r.pick([T.wainscot,T.paperwall,T.limewash])
@@ -101,7 +102,16 @@ export function floorTextiles(m,room,style){
       const q=basis(room.door,wall.u)
       const dir=dot(normal(wall.u),wall.inward)
       const p=q(0,dir*.684),w=room.store?1.66:1.06
-      if(safe(p,wall.u,w,.694)){
+      const runner=room.shelter&&room.layout==='galley'&&q(0,dir*2.18)
+      if(runner&&safe(runner,wall.u,1.28,3.74)){
+        m.flat(runner,wall.u,y+.011,1.28,3.74,style.trim,T.cloth)
+        m.flat(runner,wall.u,y+.013,1.24,3.70,0xb9956c,T.knit,2,6)
+        // Each woven medallion has its own bounded edge pattern.
+        for(const z of [.97,2.18,3.39])
+          m.flat(q(0,dir*z),wall.u,y+.015,1.17,1.21,scale(style.ink,.9),T.rug)
+        for(const z of [.439,.486,3.874,3.921])
+          m.flat(q(0,dir*z),wall.u,y+.016,1.16,.018,0xc09e74,T.knit)
+      }else if(safe(p,wall.u,w,.694)){
         m.flat(p,wall.u,y+.019,w,.694,0x393232,T.cloth)
         m.flat(p,wall.u,y+.021,w-.066,.628,room.store?style.ink:0x926345,T.knit,2.5,.94)
         for(const z of [.443,.92])m.flat(q(0,dir*z),wall.u,y+.023,w-.173,.035,style.trim,T.cloth)

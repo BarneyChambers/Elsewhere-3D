@@ -40,6 +40,24 @@ export function roomWalls(f,windows=[]){
   })
 }
 const tones=[0xe7d9c7,0xddd5cc,0xb6bdc1,0xc3c59e,0xf1debb,0xe1e6e8]
+// Use a low linen press under a window. Keep the plan, approach, loot
+// key and horizontal footprint. Derive the obstacle and pickup from the
+// actual top, leaving room for the projecting 78 mm sill.
+function fitStorage(f,walls){
+  for(const {a,u,inward,holes} of walls){
+    if(Math.abs(dot(f.u,u))<.99)continue
+    const d=sub(f.p,a),gap=dot(d,inward)-f.d*.5
+    if(gap<0||gap>.47)continue
+    const x=dot(d,u)
+    for(const cut of holes){
+      if(cut.door||cut.b<.72||cut.b>=f.h||Math.abs(x-cut.x)>(cut.w+f.w)*.5)continue
+      f.model=null
+      f.h=Math.min(.91,cut.b-.104)
+      return
+    }
+  }
+}
+
 export function planRoom(tile,f,room,e,outline=roomWalls(f)){
   const id=f.id,seed=hash(id+'/layout',tile.seed),r=random(seed),floor=room.y
   const ps=f.p,flip=area(ps)>0?1:-1
@@ -144,6 +162,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
   }
   const counts={}
   for(const piece of pieces){
+    if(plan.home&&piece.type==='wardrobe')fitStorage(piece,walls)
     const {type,p,h}=piece
     const n=counts[type]=(counts[type]||0)+1
     const key=piece===shelf?id+'/shelf':id+'/interior/'+(plan.home&&n===1&&previous[type]||type+'/'+n)
@@ -177,7 +196,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
       tile.loot(key,p,floor+Math.min(h,1.29),kind,label,id,{place:placeType,fitting:type})
     }else if(['cabinet','fridge','pallet','desk','rack','wardrobe','bench'].includes(type)){
       const kind=({wardrobe:'clothes',fridge:'food',desk:'library',pallet:'crate',bench:'tools'})[type]||room.type
-      const name=({wardrobe:'Wardrobe',fridge:'Refrigerator',desk:'Desk drawers',pallet:'Cargo',bench:'Workbench',rack:'Shelves',cabinet:'Drawers'})[type]
+      const name=({wardrobe:piece.model?'Wardrobe':'Clothes drawers',fridge:'Refrigerator',desk:'Desk drawers',pallet:'Cargo',bench:'Workbench',rack:'Shelves',cabinet:'Drawers'})[type]
       tile.loot(key,p,floor+Math.min(h,1.29),kind,name,id,{place:placeType,fitting:type,
         ...type==='fridge'&&{storage:true,capacity:24}})
     }
@@ -291,10 +310,26 @@ function fitting(m,f,y,r,style,room,visited){
     return
   }
   if(type==='fridge'){
+    box(0,0,0,w-.067,.074,d-.084,0x373b38,T.metal)
     box(0,-.033,.065,w,h-.065,d-.052,0xb9bfb9,T.metal)
+    box(0,d/2-.019,1.339,w-.024,.06,.051,0x414847,T.metal)
     for(const k of [0,1]){
       box(0,d/2-.011,k?1.39:.086,w-.015,k?.51:1.26,.073,0xb9bfb9,T.metal)
-      box(-.331,d/2+.059,k?1.49:.99,.027,.29,.048,iron,T.metal)
+      const b=k?1.49:.99
+      for(const y of [b,b+.266])box(-.331,d/2+.043,y,.035,.026,.059,iron,T.metal)
+      box(-.331,d/2+.079,b,.031,.292,.03,0x696e65,T.metal)
+    }
+    return
+  }
+  if(type==='wardrobe'){
+    const body=scale(timber,.81),dy=(h-.146)/3
+    box(0,0,0,w-.144,.08,d-.122,scale(body,.62))
+    box(0,-.017,.076,w-.046,h-.116,d-.066,body)
+    box(0,0,h-.044,w,.044,d,scale(timber,1.15))
+    for(const side of [-1,1])for(let j=0;j<3;j++){
+      const x=side*(w*.25-.011),y=.089+j*dy
+      box(x,d*.5-.039,y,w*.5-.047,dy-.013,.047,scale(timber,1+.062*j))
+      box(x,d*.5-.014,y+dy*.4,.133,.031,.028,0xba9857,T.brass)
     }
     return
   }
