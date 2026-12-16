@@ -392,7 +392,14 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
     const p=q(x,edge)
     if(!tile.owns(p))return
     n.drape(tile,p,u,.017,r(1.54,3.51),r(.85,1.94),r.pick([0xaf6b3a,0xd2a160,0x98532c,0xe0b674]),T.litter,r()<.35?-1:1,1)
-    if(r()<.7&&!t.bridge)weeds(tile,p,r,r(.18,.5),r(.48,1.41),2)
+    if(r()<.7&&!t.bridge){
+      // Litter can blow over the edge stripe. Rooted stems need the
+      // verge, including the full width of the crossed leaf panels.
+      const grass=q(x,side*(w/2+1.68))
+      const height=r(.18,.5),span=r(.48,1.41)
+      if(tile.owns(grass)&&roadSpace(tile)(grass,.66*span)&&clear(tile,grass,.7*span))
+        weeds(tile,grass,r,height,span,2)
+    }
     for(let j=0;j<r.int(1,4);j++){
       const a=q(x+r(-1.18,1.18),side*r(.5,w/2+1.14)),l=r(.044,.16)
       n.drape(tile,a,dir(r(0,TAU)),.022,l,r(.048,.16),r.pick([0xbb7736,0xaf8036,0x80613f,0x6e4524,0x857950]),T.wood)

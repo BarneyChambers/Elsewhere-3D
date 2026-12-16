@@ -168,7 +168,9 @@ function survey(a,g){
     '<p class="note">'+esc(f.id)+'</p></details>').join('')
   return '<div class="survey"><div>'+islandPanel(a.isle,clock,fact)+waterReport(a.waterscape,clock,fact)+'<h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
-    fact('Surface elevation',Number((a.hillside?.elevation??t.elevation).toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    fact('Surface elevation',Number((a.earthwork?.height??a.hillside?.elevation??t.elevation).toFixed(2))+' m')+fact('Natural cover',a.habitat)+fact('Water',water?.name)+
+    (a.earthwork?fact('Road section',a.earthwork.part)+fact('From road axis',a.earthwork.distance.toFixed(1)+' m')+
+      fact('Original ground',a.earthwork.ground.toFixed(2)+' m')+fact(a.earthwork.depth<0?'Fill':'Cut',Math.abs(a.earthwork.depth).toFixed(2)+' m'):'')+
     (a.hillside?fact('Hillside',a.hillside.position)+fact('Slope',(100*a.hillside.slope).toFixed(1)+'%')+
       fact('Fall line',a.hillside.aspect==null?'Level':Math.round(a.hillside.aspect)+'°')+
       fact('Local relief',(a.hillside.relative>0?'+':'')+a.hillside.relative.toFixed(1)+' m vs neighbours at '+a.hillside.radius+' m'):'')+

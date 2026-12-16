@@ -18,6 +18,7 @@ import {formationTone,slopeTones} from './geomorphology.js'
 import {visibleVault,vaultSkyline} from './vaults.js'
 import {sedimentCoast,depositAt} from '../Elsewhere/src/sediment.js'
 import {basinField} from '../Elsewhere/src/geography.js'
+import {earthworkSampler} from '../Elsewhere/src/road-verge.js'
 import {gradeStep} from '../Elsewhere/src/grade.js'
 import earcut from 'earcut'
 import {T} from './mesh.js'
@@ -68,7 +69,7 @@ function cell(v,axis){
 // Insert shore samples in both axes. Continuous rows avoid cracks, while
 // all extra samples interpolate the original lattice (no extra generator
 // calls for the distant slopes). A narrow bank can never tilt a lake.
-function shorelineAxis(plans,offset,k,res,sites,coast,canyons,waterscapes,formations){
+function shorelineAxis(plans,offset,k,res,sites,coast,canyons,waterscapes,formations,grades){
   const knots=new Set(axis)
   // A 256 m stride can skip an entire barrier island. Retain the common
   // survey lattice through the shelf, including beyond the chart edge.
@@ -87,6 +88,12 @@ function shorelineAxis(plans,offset,k,res,sites,coast,canyons,waterscapes,format
     }
   }
   if(res)for(let x=-480;x<=480;x+=16)knots.add(x)
+  // Carry the open cut through the streamed ground / horizon join.
+  // Only rows crossing a surveyed road need the finer lattice.
+  for(const {box} of grades){
+    const lo=Math.max(-1088,box[k]-offset-48),hi=Math.min(1088,box[k+2]-offset+48)
+    for(let x=Math.floor(lo/8)*8;x<=hi;x+=8)if(Math.abs(x)<736||x%16===0)knots.add(x)
+  }
   // Refine the channel and the benches on a world-anchored lattice.
   // A 32 m horizon cell would close a narrow cleft underneath a flight.
   for(const site of canyons){
@@ -150,8 +157,11 @@ export function panorama(land,origin,res=0,moved){
   const outlines=reclaim?[...profiles,{box:reclaim.box,level:reclaim.crest}]:profiles
   const formations=land.w.formationsIn?.(centerBox(origin,4992))??[]
   const edges=regions.length?waterscapes.concat(regions):waterscapes
-  const xs=shorelineAxis(outlines,x0,0,res,sites,coast,canyons,edges,formations)
-  const zs=shorelineAxis(outlines,z0,1,res,sites,coast,canyons,edges,formations),stride=xs.row.length
+  const margin=centerBox(origin,1136)
+  const grades=fs.filter(f=>f.pass&&!f.tags.tunnel&&!f.tags.bridge&&hits(f.box,margin))
+  const grade=grades.length?earthworkSampler(land.w.s,grades,centerBox(origin,1088)):null
+  const xs=shorelineAxis(outlines,x0,0,res,sites,coast,canyons,edges,formations,grades)
+  const zs=shorelineAxis(outlines,z0,1,res,sites,coast,canyons,edges,formations,grades),stride=xs.row.length
   const coarse=new Array(size*size)
   function vertex(x,y,z,c,kind){
     colour.push(c>>16,(c>>8)&255,c&255,kind)
@@ -254,6 +264,13 @@ export function panorama(land,origin,res=0,moved){
       if(q.water)h=q.waterLevel
       const tone=formationTone(site,q,c)
       c=tone[0];kind=tone[1]
+    }
+    if(grade&&kind===0){
+      const distance=Math.max(Math.abs(a.v),Math.abs(b.v))
+      if(distance<1088){
+        const q=grade(x,z,h)
+        if(q)h=mix(h,q.height,clamp((1088-distance)/260))
+      }
     }
     const terrain=fields.length?fieldHeight(fields,[x,z],h):h
     const k=vertex(a.v,terrain-(res?0:.65),b.v,c,kind)

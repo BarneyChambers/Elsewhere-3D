@@ -1,20 +1,19 @@
-import {structureAt} from '../Elsewhere/src/grade.js'
+import {earthworkSampler} from '../Elsewhere/src/road-verge.js'
 import {add,clamp,centerBox,HALF,GRID,SIZE,segments,width,street,lane} from './geo.js'
 
 const stride=SIZE/GRID
 const spacing=4
 
-// Cut across the slope, never along it. Follow Elsewhere's centreline with
-// a narrow bench of earth. A falloff outside the shoulders returns the cut
-// and the fill to the hillside. Sample stations relative to the original
-// segment, including negative coordinates, so adjacent sectors always agree.
+// Unsurveyed streets still use a narrow bench and the existing local
+// profile. Sample stations relative to the original segment so adjacent
+// sectors agree. Surveyed roads use the atlas cross-section below.
 export function cutRoadbeds(relief,origin,heights,features,plans,tile){
   const x0=origin[0]-HALF,z0=origin[1]-HALF
   const box=centerBox(origin,HALF+23)
   let distance,targets,protection
   for(const f of features){
     const t=f.tags
-    if(f.kind!=='line'||!(lane(t)||f.ruralLink||f.detour)||!street(t)||t.tunnel||t.bridge)continue
+    if(f.pass||f.kind!=='line'||!(lane(t)||f.ruralLink||f.detour)||!street(t)||t.tunnel||t.bridge)continue
     const edge=Math.min(9,width(t)*.5)+.73,blend=8.5,r=edge+blend
     segments(f,box,(a,b,u,v,start,end,length)=>{
       distance??=new Float32Array(heights.length).fill(Infinity)
@@ -29,7 +28,7 @@ export function cutRoadbeds(relief,origin,heights,features,plans,tile){
       function sample(i){
         if(!profile.has(i)){
           const q=add(a,u,Math.min(length,i*spacing))
-          profile.set(i,f.pass?structureAt(f.structure,q):relief.height(q[0],q[1],plans))
+          profile.set(i,relief.height(q[0],q[1],plans))
         }
         return profile.get(i)
       }
@@ -50,23 +49,53 @@ export function cutRoadbeds(relief,origin,heights,features,plans,tile){
         const mid=sample(s)*(1-t)+sample(s+1)*t
         const fade=clamp((r-d)/blend)
         targets[k]=heights[k]+(mid-heights[k]-.013*Math.min(d,edge))*fade*fade*(3-2*fade)
-        // Signed exposure follows the same nearest lane as the bed.
-        // A cutting can uncover rock. An embankment has loose earth.
-        if(tile){
-          if(tile.earthwork)tile.earthwork[k]=0
-          if(f.pass&&d>edge-.65){
-            const delta=heights[k]-mid
-            const amount=clamp((Math.abs(delta)-.39)/2.6)*clamp((d-edge+.65)/2.45)*clamp(fade*1.85)
-            if(amount>.012){
-              tile.earthwork??=new Int8Array(heights.length)
-              tile.earthwork[k]=Math.round(127*amount*Math.sign(delta))
-            }
-          }
-        }
         distance[k]=d2
       }
     })
   }
+  // The same nearest centreline controls grade, exposure, planting and
+  // crop limits. The existing 48 m feature margin includes the entire cut.
+  const section=earthworkSampler(tile?.seed??relief.w?.s??0,features,centerBox(origin,HALF+12))
+  if(tile)tile.bankSample=section
+  if(section)for(let j=0,k=0;j<=GRID;j++)for(let i=0;i<=GRID;i++,k++){
+    const q=section(x0+i*stride,z0+j*stride,heights[k])
+    if(!q)continue
+    protection??=new Float32Array(heights.length)
+    const hold=clamp((q.edge+2.6-q.distance)/4)
+    protection[k]=Math.max(protection[k],hold*hold*(3-2*hold))
+    if(distance&&q.distance*q.distance>distance[k])continue
+    targets??=heights.slice()
+    targets[k]=q.height
+    if(!tile)continue
+    if(q.exposure>.012){
+      tile.earthwork??=new Int8Array(heights.length)
+      tile.earthwork[k]=Math.round(127*q.exposure*Math.sign(q.depth))
+    }
+    tile.batter??=new Uint8Array(heights.length)
+    tile.batter[k]=Math.round(255*(q.distance<q.edge+1.86?1:q.disturbance))
+  }
   if(targets)heights.set(targets)
   return protection
+}
+
+// Props owned by one sector may drape across the next one. Evaluate
+// the three vertices of the actual neighbouring triangle there. Calling
+// the ungraded relief directly can stretch a twig up an entire cutting.
+export function outsideBank(tile,p){
+  const raw=(x,z)=>tile.relief.height(x,z,tile.profiles,tile.airfields)
+  const section=tile.bankSample
+  if(!section||Math.max(Math.abs(tile.origin[0]-p[0]),Math.abs(tile.origin[1]-p[1]))>HALF+10)return raw(...p)
+  const i=Math.floor(p[0]/stride),j=Math.floor(p[1]/stride)
+  let bank=false
+  function vertex(a,b){
+    const x=(i+a)*stride,z=(j+b)*stride
+    const h=raw(x,z),q=section(x,z,h)
+    if(q)bank=true
+    return q?.height??h
+  }
+  const dx=p[0]/stride-i,dz=p[1]/stride-j
+  const right=vertex(1,0),down=vertex(0,1)
+  const high=dx+dz>1,t=high?vertex(1,1):vertex(0,0)
+  if(!bank)return raw(...p)
+  return t+(right-t)*(high?1-dz:dx)+(down-t)*(high?1-dx:dz)
 }
