@@ -29,9 +29,9 @@ uniform vec4 tyres[8],wakes[9];
 uniform vec4 beams,blastLight,rearLamps;
 uniform vec3 beamDirection;
 uniform mat4 lightMatrix;
-uniform sampler2D shadowDepth;
+uniform highp sampler2DShadow shadowDepth;
 uniform mat4 roomMatrix;
-uniform sampler2D roomDepth;
+uniform highp sampler2DShadow roomDepth;
 uniform vec4 roomLamp,roomExtent;
 uniform vec2 shadowStep;
 uniform int quality;
@@ -752,20 +752,27 @@ uniform sampler2D signs;
  uniform mat4 mirrorPV;
  uniform float mirrorOn;
 #endif
+// A continuous 1-2-1 tent in texel space. Combine adjacent taps into
+// four bilinear depth comparisons so the edge can move sub-texel distances
+// without blending a foreground depth into the background.
+float filteredShadow(highp sampler2DShadow map,vec2 uv,float depth,vec2 stepUV){
+ vec2 f=fract(uv/stepUV-.5);
+ vec2 w=3.-2.*f;
+ vec2 low=uv-((1.-f)/w+f)*stepUV;
+ vec2 high=uv+(1.+f/(4.-w)-f)*stepUV;
+ vec2 a=vec2(texture(map,vec3(low,depth)),texture(map,vec3(high.x,low.y,depth)));
+ vec2 b=vec2(texture(map,vec3(low.x,high.y,depth)),texture(map,vec3(high,depth)));
+ return dot(mix(b,a,w.y*.25),vec2(w.x,4.-w.x)*.25);
+}
 float visShadow(vec3 n) {
  if(quality<1||directSun<.012)return 1.;
- vec4 l=lightMatrix*vec4(vp+n*.048,1.);
+ vec4 l=lightMatrix*vec4(vp+n*.039,1.);
  vec3 p=l.xyz*.5+.5;
  float band=max(abs(p.x-.5),abs(p.y-.5))*2.;
  if(band>.999||p.z<=0.||p.z>=1.)return .92;
- float depth=p.z-.00019-.00018*(1.-sat(dot(n,sun)));
- float s=0.;
- vec2 stepUV=shadowStep;
- for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
-   vec2 offset=vec2(float(x),float(y))*stepUV;
-   s+=smoothstep(-.00008,.00008,textureLod(shadowDepth,p.xy+offset,0.).r-depth);
- }
- return mix(s/9.,.9,smoothstep(.72,.997,band));
+ float depth=p.z-.000094-.000183*(1.-sat(dot(n,sun)));
+ float s=filteredShadow(shadowDepth,p.xy,depth,shadowStep);
+ return mix(s,.9,smoothstep(.72,.997,band));
 }
 float bulbLight(vec3 n){
  vec3 delta=roomLamp.xyz-vp;
@@ -776,12 +783,7 @@ float bulbLight(vec3 n){
    vec4 p=roomMatrix*vec4(vp+n*.022,1.);
    vec3 uv=p.xyz/max(p.w,.001)*.5+.5;
    if(any(greaterThan(abs(uv.xy-.5),vec2(.497))))return 0.;
-   visible=0.;
-   float depth=uv.z-.00076;
-   for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-     float z=textureLod(roomDepth,uv.xy+vec2(i,j)*.00192,0.).r;
-     visible+=smoothstep(-.00068,.00068,z-depth)/9.;
-   }
+   visible=filteredShadow(roomDepth,uv.xy,uv.z-.00076,vec2(1./768.));
  }
  return (1.-smoothstep(49.,120.,d2))*(.15+visible*.85)*(.23+.77*sat(dot(n,normalize(delta))))*6.3/(d2+2.6);
 }
@@ -2040,13 +2042,8 @@ void main(){
        vec4 p=roomMatrix*vec4(vp+n*.038,1.);
        vec3 uv=p.xyz/max(p.w,.001)*.5+.5;
        if(all(lessThan(abs(uv.xy-.5),vec2(.497)))){
-         float vis=0.;
-         for(int i=0;i<4;i++){
-           vec2 tap=(vec2(i&1,i>>1)-.5)*.00211;
-           float depth=textureLod(roomDepth,uv.xy+tap,0.).r;
-           vis+=smoothstep(-.00013,.00002,depth-uv.z+.000144);
-         }
-         ramp*=.096+.226*vis;
+         float vis=filteredShadow(roomDepth,uv.xy,uv.z-.00019,vec2(1./768.));
+         ramp*=.096+.904*vis;
        }
      }
      col+=albedo*vec3(1.,.923,.715)*ramp*(.57+.46*sat(dot(n,-beamDirection)))*(.59+.75*(1.-day));

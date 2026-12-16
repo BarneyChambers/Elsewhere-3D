@@ -108,6 +108,15 @@ function target(w,h,depth=false){
   if(depth)t.depthTexture=new THREE.DepthTexture(w,h,THREE.UnsignedIntType)
   return t
 }
+// A shadow pass never writes colour. Keep the smallest renderable
+// attachment here and use the hardware depth comparison for soft edges.
+export function shadowTarget(size){
+  const t=target(size,size,true)
+  t.texture.format=THREE.RedFormat
+  t.depthTexture.compareFunction=THREE.LessEqualCompare
+  t.depthTexture.magFilter=t.depthTexture.minFilter=THREE.LinearFilter
+  return t
+}
 // All sectors share the same grid and UVs. Only sample heights, material
 // weights and slopes change while streaming. Each mesh owns its vertex data.
 let grid
@@ -228,13 +237,18 @@ export class View {
     this.refCam=this.cam.clone();this.refCam.layers.set(2)
     this.lightCam=new THREE.OrthographicCamera(-40,40,40,-40,1,321)
     this.lightCam.layers.set(1)
-    this.depth=target(2048,2048,true)
+    this.depth=shadowTarget(2048)
     this.roomLight=new THREE.PerspectiveCamera(151,1,.145,22)
     this.roomLight.rotation.x=-Math.PI/2
     this.roomLight.layers.set(1)
     this.beamCam=new THREE.PerspectiveCamera(57,2.14,.17,89)
     this.beamCam.layers.set(1)
-    this.roomDepth=target(768,768,true)
+    this.roomDepth=shadowTarget(768)
+    // A disabled or never-used light still needs a valid shadow sampler.
+    // Avoid allocating full-size render targets on the low preset.
+    this.emptyShadow=new THREE.DepthTexture(1,1,THREE.UnsignedShortType)
+    this.emptyShadow.compareFunction=THREE.LessEqualCompare
+    this.emptyShadow.needsUpdate=true
     this.openLeaves=[]
     this.frame=target(4,4,true)
     this.bodyPass=target(4,4,true)
@@ -243,8 +257,8 @@ export class View {
       ...weatherUniforms(),
       book:U(null),poses:U(null),cloud:U(noiseTexture()),flight:U(0),loadedSectors:U(0),time:U(0),dialTime:U(0),day:U(1),rain:U(0),snow:U(0),powder:U(0),screenHeight:U(0),wet:U(.8),fog:U(.008),
       waterStage:U(new V2()),sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
-      roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.roomDepth.depthTexture),
-      lightMatrix:U(new M4()),shadowDepth:U(this.depth.depthTexture),shadowStep:U(new V2(1/2048,1/2048)),
+      roomMatrix:U(new M4()),roomLamp:U(new V4()),roomExtent:U(new V4()),roomDepth:U(this.emptyShadow),
+      lightMatrix:U(new M4()),shadowDepth:U(this.emptyShadow),shadowStep:U(new V2(1/2048,1/2048)),
       rearLamps:U(new V4()),beams:U(new V4()),beamDirection:U(new V3()),blastLight:U(new V4()),
       lampOrigin:U(new V3()),lampAxis:U(new V3()),lightOn:U(0),quality:U(1),inPack:U(0),signs:U(null),drawLimit:U(230),
       inWater:U(0),actorDepth:U(this.bodyPass.depthTexture),actorColor:U(this.bodyPass.texture),reveal:U(new V3()),
@@ -1084,6 +1098,7 @@ export class View {
       this.scene.overrideMaterial=this.depthMat
       gl.setRenderTarget(this.depth)
       gl.render(this.scene,l)
+      u.shadowDepth.value=this.depth.depthTexture
       this.scene.overrideMaterial=null
     }
     u.roomLamp.value.w=0
@@ -1097,6 +1112,7 @@ export class View {
         u.roomMatrix.value.multiplyMatrices(l.projectionMatrix,l.matrixWorldInverse)
         this.scene.overrideMaterial=this.depthMat
         gl.setRenderTarget(this.roomDepth);gl.render(this.scene,l)
+        u.roomDepth.value=this.roomDepth.depthTexture
         this.scene.overrideMaterial=null
       }
     }
@@ -1110,6 +1126,7 @@ export class View {
       u.roomMatrix.value.multiplyMatrices(l.projectionMatrix,l.matrixWorldInverse)
       this.scene.overrideMaterial=this.depthMat
       gl.setRenderTarget(this.roomDepth);gl.render(this.scene,l)
+      u.roomDepth.value=this.roomDepth.depthTexture
       this.scene.overrideMaterial=null
     }
     u.reveal.value.z=u.inWater.value=0

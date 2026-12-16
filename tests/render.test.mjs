@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {patchBounds} from '../src/meadow.js'
-import {Matrix4,PerspectiveCamera,OrthographicCamera,Vector3} from 'three'
-import {View,doorInView,ground,placeSun,followRoom} from '../src/renderer.js'
+import {Matrix4,PerspectiveCamera,OrthographicCamera,Vector3,LinearFilter,LessEqualCompare} from 'three'
+import {View,doorInView,ground,placeSun,followRoom,shadowTarget} from '../src/renderer.js'
 import {groundInk,resolveSurface} from '../src/ground.js'
 import {photoOrbit} from '../src/orbit.js'
 import {world,flat} from './fixture.mjs'
@@ -155,6 +155,19 @@ test('reflection reuse survives snow, turns, world rebasing, photos and room cha
   assert.equal(draw(),'mirror reflected screen')
   view.settings.quality=view.quality=view.lastQ=1
   assert.equal(draw(),'sky screen')
+})
+
+test('sun and local lights compare receiver depth before filtering the four neighbouring texels',()=>{
+  for(const size of [2048,768]){
+    const target=shadowTarget(size)
+    assert.equal(target.width,size)
+    assert.equal(target.height,size)
+    assert.equal(target.depthTexture.compareFunction,LessEqualCompare)
+    assert.equal(target.depthTexture.minFilter,LinearFilter)
+    assert.equal(target.depthTexture.magFilter,LinearFilter)
+    assert.equal(target.depthTexture.generateMipmaps,false)
+    target.dispose()
+  }
 })
 
 test('fixed sun projects substeps onto the same texel grid through a 128 metre sector rebase',()=>{

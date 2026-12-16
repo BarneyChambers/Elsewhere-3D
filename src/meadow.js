@@ -94,7 +94,8 @@ class GrassRuns{
 }
 
 const vertex=`
-uniform sampler2D splat,heights,cloud,shadowDepth,weatherField,habitat;
+uniform sampler2D splat,heights,cloud,weatherField,habitat;
+varying vec3 bladeKey,bladeLight;
 uniform vec4 patchGrid;
 attribute vec2 rowStart;
 uniform vec3 observer,bladeFade;
@@ -128,7 +129,7 @@ float ground(vec2 p){
  return f.x+f.y<1.?nearCorner:farCorner;
 }
 void main(){
- blade=vec3(0.);leaf=vec2(0.);keepTint=0.;
+ bladeKey=bladeLight=blade=vec3(0.);leaf=vec2(0.);keepTint=0.;
  vec2 cell=rowStart+vec2(gl_InstanceID%${block},0);
  gl_Position=vec4(2.,2.,2.,1.);
  if(cell.x<patchGrid.x||cell.x>=patchGrid.z)return;
@@ -185,7 +186,7 @@ void main(){
  vec4 s=lightMatrix*vec4(p+vec3(0.,.075,0.),1.);
  vec3 uv=s.xyz*.5+.5;
  if(directSun>.012){
-   light=smoothstep(-.00045,.00045,textureLod(shadowDepth,uv.xy,0.).r-uv.z+.00031);
+   bladeLight=vec3(uv.xy,uv.z-.00031);
    vec2 q=p.xz+sun.xz*((deck.x-p.y)/max(.071,sun.y+.071));
    float density=textureLod(weatherField,q/8192.+cloudUV.xy,1.25).r;
    light*=1.-.67*smoothstep(-.137,.113,density*.682+.196-mix(.708,.242,skyCover));
@@ -202,11 +203,14 @@ void main(){
  float ao=mix(.73,1.135,h)*cover.g*1.29;
  vec3 ambient=mix(vec3(.137,.186,.25),vec3(.76,.776,.707),day);
  float scatter=.47+.14*dot(across,sun.xz)+h*.16;
- blade=dye*ao*(ambient+tintSun*directSun*scatter*light*.93+vec3(.264,.398,.579)*flash);
+ blade=dye*ao*(ambient+vec3(.264,.398,.579)*flash);
+ bladeKey=dye*ao*tintSun*directSun*scatter*light*.93;
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }
 `
 const fragment=`uniform highp sampler2DArray book;
+uniform highp sampler2DShadow shadowDepth;
+varying vec3 bladeKey,bladeLight;
 varying vec3 blade;
 varying vec2 leaf;
 varying float keepTint;
@@ -214,7 +218,7 @@ void main(){
  vec4 tuft=texture(book,vec3(leaf,16.));
  float end=fract(sin(floor(leaf.x*196.)*43.73)*881.327)*.27;
  if(tuft.a<.32 || leaf.y<end)discard;
- vec3 color=blade*(.64+.71*tuft.g);
+ vec3 color=(blade+bladeKey*texture(shadowDepth,bladeLight))*(.64+.71*tuft.g);
  gl_FragColor=vec4(mix(color.g*vec3(.806,.91,.703),color,max(keepTint,smoothstep(.04,.42,leaf.y))),1.);
 }`
 
