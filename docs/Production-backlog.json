@@ -1416,9 +1416,9 @@
     "priority": "P1",
     "phase": "Vertical slice",
     "owner": "Game design",
-    "evidence": "src/game.js#motor shares steering, target speed and collision samples. src/vehicles.js#suspension aligns the visible body to slopes.",
-    "gap": "Four usable body types offer different storage and styling but limited handling differentiation. Grip and terrain responses need a defined arcade or simulation model.",
-    "acceptance": "Measure turn circles, reverse, braking, slope access and stopping distances on a fixed road and field for each model. Verify consistent response across frame rates and explain intentional shared behavior.",
+    "evidence": "src/game.js#motor shares steering, target speed and collision samples. src/vehicles.js#suspension aligns the visible body to slopes. Playtest wet-road-surface recorded MUD on the dashboard at 0 km/h in neutral on a paved-looking approach to a town junction in rain. The seed and location were not captured.",
+    "gap": "Grip and terrain responses need a defined arcade or simulation model. Investigate whether the road material drawn by src/ground.js, per-tyre samples in src/road-grip.js and the label in src/hud.js disagree. The effect on handling is unknown.",
+    "acceptance": "Measure turn circles, reverse, braking, slope access and stopping distances on a fixed road and field for each model. Verify consistent response across frame rates and explain intentional shared behavior. Record a repeatable seed and location. Compare all four contacts, dashboard, grip and stopping distance at a junction and sector seam in dry weather and rain. With all wheels on asphalt, stopping and restarting must retain the paved classification. Cover wet gravel, real mud and a mixed verge in regression tests.",
     "dependencies": [
       "WLD-01"
     ],
