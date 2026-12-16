@@ -16,7 +16,7 @@ export function registerTrades(item,provision,recipes){
     ['crock','Stoneware jar',.45,'Use J → Trades to fill with two bottles of spring water.'],
     ['brick','Fired brick',.6,'For sturdy storage crates and rain barrels.'],
     ['pane','Window glass',.43,'E at an unboarded broken window to restore the glass.'],
-    ['braid','Rush braid',.11,'Braid two ropes into linen or unwind into twine.'],
+    ['braid','Rush braid',.11,'Weave two braids into linen or unwind one into twine.'],
     ['linen','Woven linen',.2,'A panel for a satchel, sewing or spare cloth.'],
     ['batterycase','Cell casing',.13,'Take to a workbench with electronic parts to assemble a battery.']
   ])item(id,name,'Supplies',w,'craft',{note})

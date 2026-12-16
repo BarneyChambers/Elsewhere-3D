@@ -62,7 +62,8 @@ export function packAction(g,cmd){
   return true
 }
 const act=(key,label,ico='book',css='')=>button('trail:'+key,label,ico,css)
-const card=data=>'<h3>'+esc(data.title)+'</h3><small>'+data.stops.length+' stops · '+data.recipes.length+' recipes</small>'
+const count=(n,name)=>n+' '+name+(n===1?'':'s')
+const card=data=>'<h3>'+esc(data.title)+'</h3><small>'+count(data.stops.length,'stop')+' · '+count(data.recipes.length,'recipe')+'</small>'
 function routePanel(g){
   const p=g.trailPack
   if(!p)return '<h3>Walk a custom trail</h3><p>In the atlas choose Export → Trail packs. Add map centres and download a JSON file. Open it here on the same seed.</p>'+

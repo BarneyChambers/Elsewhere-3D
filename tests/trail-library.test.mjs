@@ -16,6 +16,7 @@ test('portable add-ons stay local to a survivor and travel through the atlas for
   pack.recipes[0].title='<my & thread>'
   await readPackFile(g,new Blob([JSON.stringify(pack)]))
   assert.match(trailPanel(g),/&lt;my &amp; thread&gt;/)
+  assert.match(trailPanel(g),/1 stop · 1 recipe</)
   assert(!g.trailPack)
   assert(packAction(g,'install'))
   assert(!trailPanel(g).includes('My <stop>'))
