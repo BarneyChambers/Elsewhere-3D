@@ -18,6 +18,20 @@ export function copyRun(saved){
   return copy
 }
 
+// Only a local slot carries the map revision recorded by Records.put.
+// Leave the original slot intact. Older trail coordinates and recipes
+// cannot be installed on this map, even if the pack was disabled.
+export function validateLocalRun(state,seed){
+  const data=state?.trailPack?.data
+  if(data&&mapChanged(state)&&data.seed===state.seed&&data.generator===state.savedGenerator&&
+    typeof data.generator==='string'&&/^[a-f0-9]{64}$/.test(data.generator)){
+    const copy={...state}
+    delete copy.trailPack
+    return validateSurvivor(copy,seed)
+  }
+  return validateSurvivor(state,seed)
+}
+
 // Hold the lock until the last transaction completes, including on death.
 // If Web Locks are unavailable, only allow play from an independent copy.
 export function claimRun(id,locks=globalThis.navigator?.locks){
@@ -37,13 +51,14 @@ export async function openRun(records,id,locks){
   try{
     const entry=(await records.list()).find(e=>e.id===id)
     if(!entry)throw Error('That save is no longer available. Reopen Saved games.')
-    const saved=validateSurvivor(await records.get(entry),entry.seed)
+    const original=await records.get(entry)
+    const saved=validateLocalRun(original,entry.seed)
     if(runId(saved)!==id)throw Error('The selected survivor has changed. Reopen Saved games.')
     // If one source was unreadable we cannot prove that this revision is
     // current. A copy keeps a transient read failure from rolling it back.
     if(entry.degraded||mapChanged(saved)){
       release?.()
-      return {saved,degraded:entry.degraded,changed:mapChanged(saved)}
+      return {saved,degraded:entry.degraded,changed:mapChanged(saved),omittedTrail:!!original.trailPack&&!saved.trailPack}
     }
     return {release,saved}
   }catch(error){release?.();throw error}

@@ -8,9 +8,19 @@ For a searchable offline map of both projects run `pnpm codemap` after installin
 
 Third-person survival in [Elsewhere](https://github.com/BarneyChambers/Elsewhere), solo or in a private two-player world. A seed generates the world. A new survivor gets a fresh start on a street in one of its settlements. Follow a weak radio signal through the town, set up camp, or take a vehicle out beyond the last houses.
 
-For **Multiplayer**, open the hosted game, choose Exploration or Survival, then **Create room → Copy invite → Enter world**. The guest opens the copied URL and selects **Join world**. Keep the host tab open. [Multiplayer and hosting](docs/Multiplayer.md) covers what synchronises, local verification, Windows hosting and a persistent HTTPS deployment.
+For a persistent **Multiplayer** world, open the dedicated server, choose Exploration or Survival, then **Create world → Copy invite → Enter world**. The guest selects **Join world** and keeps the invite for future visits. Both players can build, share cars and return independently. [Multiplayer and hosting](docs/Multiplayer.md) covers controls, server setup and backup recovery.
+
+In a solo game, **J → Team** lets you meet another survivor through a direct connection. Teammates see each other and complete rallies together. Each keeps a separate simulation and save.
 
 ![The Hiker sprinting past a pizzeria](docs/screens/sprint.jpg)
+
+## Trails and trades
+
+Open **J → Trades** on dry ground to gather workshop supplies. Watch a lesson beside a television or spend a field manual to unlock a trade. Search **B → Trades** for a new way to make a satchel, fit glass, store water or reuse electronics.
+
+Try **J → Shelter** in a bedroom or near an outdoor bedroll. Monitor up to four sites as they age. In **J → Herd**, pair two fed adults in a watered pasture. Use **J → Condition** to wash and mend outdoor clothes.
+
+**J → Add-ons** accepts a local JSON trail from **Export → Trail packs** in the atlas. Use **Example from notes** to make an editable pack with your own route and a workshop recipe. [The guide](docs/Wiki.md#trail-packs) covers the file format, activation and removal.
 
 ## Fieldwork
 

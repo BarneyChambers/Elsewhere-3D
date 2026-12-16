@@ -2,6 +2,7 @@ import {add,clamp,decay,dist2,facing,heading,normal,roll,sub,turn,unit} from './
 import {animalBody,fallLivestock,restoreLivestock} from './cattle.js'
 import {vehicleAnimal} from './wildlife-contact.js'
 import {careHistory} from './livestock.js'
+import {streamFamilies} from './husbandry.js'
 import {celestial} from './climate.js'
 import {domestic,encounters,free,populate,species} from './habitats.js'
 
@@ -40,7 +41,7 @@ function danger(g,a,noise){
   if(a.kind==='bat')return
   if(noise&&noise.until>g.time&&nearby(a,noise.p,Math.min(noise.radius*.88,105)))return noise.p
   if(!g.flight&&!(a.stay>0)&&Math.abs(g.y-a.y)<(g.driving?6:3.6)){
-    const shy=species[a.kind].shy
+    const shy=species[a.kind].shy*(a.family?.trait==='Calm'?.6:1)
     const radius=g.driving?(g.speed>.76?Math.max(14,shy+8)+g.speed*1.14:shy*.61):
       g.crouch?shy*(g.speed>.17?g.sprint?.72:.38:.16):g.speed>3.4?shy*1.27+4:g.speed>.16?shy:shy*.45
     const familiar=g.livestock?.day===g.day&&g.livestock?.ids?.[a.id]&&!g.driving&&g.speed<3.46
@@ -198,6 +199,7 @@ export class Wildlife{
         if(a.air>0)a.slide.duration=clamp(Math.sqrt(2*a.air/9.81),.17,1.8)
         a.y-=a.air;a.air=0
       }
+      if(a.family)g.livestock.families=g.livestock.families.filter(r=>r.id!==a.id)
       fallLivestock(g,a,from)
     }else{
       startle(g,a,from)
@@ -221,6 +223,7 @@ export class Wildlife{
     this.animals=this.animals.filter(a=>g.space.get(a.p)&&dist2(a.p,g.p)<248**2&&
       (a.kind!=='bat'||night||nearby(a,g.p,32))&&(a.kind!==crow||!night||nearby(a,g.p,32)))
     restoreLivestock(g,this.animals,animalLimit)
+    streamFamilies(g,this.animals,animalLimit)
     const queue=[]
     for(const d of sectors.values()){
       if(!d.features||!d.env||this.visited.has(d.key)||dist2(d.origin,g.p)>211**2)continue
@@ -231,7 +234,7 @@ export class Wildlife{
       if(this.animals.length>=animalLimit)break
       for(const plan of encounters(d,g.day,night)){
         const birds=plan.kind===crow||plan.kind==='bat'
-        if(this.animals.some(a=>a.sector===d.key&&a.winged===birds&&
+        if(this.animals.some(a=>!a.family&&a.sector===d.key&&a.winged===birds&&
           (birds?a.kind===plan.kind:true)&&a.group!==plan.key))continue
         const n=this.animals.length
         populate(g.space,d,plan,this.animals,animalLimit)

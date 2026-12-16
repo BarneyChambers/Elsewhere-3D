@@ -1,6 +1,7 @@
 import {cattleHealth,sheepHealth} from './cattle.js'
 import {domestic,species} from './habitats.js'
-import {add,dist,sub,tileAt,unit} from './geo.js'
+import {add,dist,sub,unit} from './geo.js'
+import {herdName,juvenile,pasture,validFamilies} from './husbandry.js'
 import {roomFor} from './packing.js'
 import {noteAnimal} from './observations.js'
 
@@ -14,7 +15,6 @@ const product={
 }
 // Groups are reseeded every day. The pasture belongs to the herd's
 // original sector, even if an animal wanders across a streaming seam.
-const pasture=a=>a.sector??tileAt(a.home||a.p)
 export function careHistory(g,raw=g.livestock){
   const fed={},hurt={},pastures={}
   for(const [key,day] of Object.entries(raw?.pastures||{})){
@@ -28,7 +28,8 @@ export function careHistory(g,raw=g.livestock){
       if(/^\d{1,10}$/.test(key)&&Number.isFinite(damage)&&damage>0)hurt[key]=Math.min(maxHurt,damage)
     }
   }
-  return {day:g.day,ids:fed,hurt,pastures}
+  const families=validFamilies(raw?.families)?raw.families:[]
+  return {day:g.day,ids:fed,hurt,pastures,families}
 }
 
 function exchange(g,a){
@@ -38,14 +39,16 @@ function exchange(g,a){
   const watered=g.livestock.pastures?.[pasture(a)]
   const ready=watered<g.day&&watered>=g.day-2
   if(g.livestock.day===g.day&&g.livestock.ids[a.id]){
-    if(watered===g.day)return {reason:'Pasture watered · Return tomorrow'}
+    if(watered===g.day)return {reason:'Pasture watered · J → Herd to breed'}
     if(ready)return {reason:'Extra produce ready · Feed another animal'}
     if(!g.bag.water)return {reason:'Fed · Bring water for the pasture'}
     const delta={water:-1,empty:1}
     return {reason:roomFor(g,delta),water:true,delta}
   }
+  if(juvenile(g,a)&&a.family.mature<=g.day+1)return {reason:'Matures tomorrow'}
   const snack=feed.find(k=>g.bag[k]>0)
   if(!snack)return {reason:'Bring greens, carrots, an apple or a pear'}
+  if(juvenile(g,a))return {young:true,snack,delta:{[snack]:-1}}
   const bottle=a.kind==='dairy-cow'
   if(bottle&&!g.bag.empty)return {reason:'Bring an empty bottle for milk'}
   const delta={[snack]:-1,...(bottle&&{empty:-1}),[productInfo.id]:productInfo.count}
@@ -62,8 +65,9 @@ export function farmPrompt(g,push){
   for(const a of g.wildlife.animals){
     if(a.down||!domestic(a.kind)||a.alert||dist(a.p,g.p)>3.16||Math.abs(a.y-g.y)>1.2)continue
     const t=exchange(g,a)
-    const name=species[a.kind].label
-    const label=t.reason?name+'  ·  '+t.reason:t.water?'Water pasture · 1 bottle for extra produce':
+    const name=herdName(g,a)
+    const label=t.reason?name+'  ·  '+t.reason:t.young?name+' · Feed '+food[t.snack]+' to grow sooner':
+      t.water?'Water pasture · 1 bottle for extra produce':
       t.productInfo.verb+(t.bonus?(a.kind==='dairy-cow'?' × 2':' × 3'):'')+'  ·  Feed '+food[t.snack]+
       (t.ready?(a.kind==='dairy-cow'&&g.bag.empty<2?' · Extra needs two bottles':' · Extra needs space'):'')
     push(a,'feed',label,2.91)
@@ -86,13 +90,13 @@ export function finishCare(g,a,planned){
   if(a.down||!g.wildlife.animals.includes(a)||dist(g.p,a.p)>3.05||a.alert||g.dead||g.stagger>0)return
   const t=exchange(g,a)
   if(t.reason){g.message(t.reason);return}
-  if(planned&&(planned.water!==t.water||planned.bonus!==t.bonus||planned.snack!==t.snack))return
+  if(planned&&(planned.water!==t.water||planned.bonus!==t.bonus||planned.snack!==t.snack||planned.young!==t.young))return
   if(!g.exchange(t.delta))return
   if(g.livestock.day!==g.day)g.livestock=careHistory(g)
   if(t.water){
     g.livestock.pastures[pasture(a)]=g.day
     g.sound('pour',a.p)
-    g.message('Pasture watered · Feed here in the next two days for extra produce',6)
+    g.message('Pasture watered · J → Herd to breed, or return for extra produce',6)
     g.log('Watered the pasture. Return on Day '+(g.day+1)+' or '+(g.day+2)+' for extra produce.')
     g.onSave()
     return
@@ -101,6 +105,13 @@ export function finishCare(g,a,planned){
   g.livestock.ids[a.id]=true
   a.stay=5.1
   a.feeding=true
+  if(t.young){
+    a.family.mature--
+    g.message(herdName(g,a)+' fed · Matures on Day '+a.family.mature)
+    g.sound('eat',a.p)
+    g.onSave()
+    return
+  }
   noteAnimal(g,{a,label:species[a.kind].label,d:dist(g.p,a.p),activity:'Fed by hand'},false,true)
   g.sound(a.kind==='dairy-cow'?'refill':'eat',a.p,.73)
   g.sound({sheep:'bleat',pig:'oink','dairy-cow':'moo'}[a.kind],a.p,.86,a.y,a)

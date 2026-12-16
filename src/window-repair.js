@@ -32,7 +32,7 @@ export function windowTarget(g,range=2.4,breaking=false,view=interactionView(g))
     if(space.cast(p,eye,end,y,.016)<.996||space.cast(view.p,view.y,end,y,.013)<.996)return
     const base=w.y+level*w.rise+cut.b
     const item={id,q,p:add(w.a,w.u,cut.x),y:base,h:cut.h,w:cut.w,u:w.u,out:w.out,patch,hitY:y}
-    const label=patch?'Recover window boards':g.bag.wood?'Board window  ·  1 timber':
+    const label=patch?'Recover window boards':g.bag.pane?'Replace broken glass · 1 pane':g.bag.wood?'Board window  ·  1 timber':
       g.bag.board?'Patch window  ·  Use door boards':'Board window  ·  Need 1 timber'
     best={item,action:'window',tier:0,score:depth,d,label}
   })
@@ -56,6 +56,14 @@ export function patchWindow(g,window){
     g.space.patches.delete(id)
     g.structures=g.structures.filter(s=>s!==patch)
     g.message('Window unboarded');g.sound('stow',p)
+  }else if(g.bag.pane){
+    if(g.enemies.some(z=>z.ingress?.id===id)){g.message('Wait until the window is clear');return}
+    if(!g.give('pane',-1))return
+    delete g.brokenPanes[id]
+    g.glassVersion++
+    g.glassChanges?.set(id.slice(0,id.lastIndexOf('@')),g.glassVersion)
+    g.stats.built++;g.train('craft',4)
+    g.message('New glass fitted');g.sound('build',p)
   }else{
     const material=g.bag.wood?'wood':g.bag.board?'board':null
     if(!material){g.message('Find timber or door boards to patch this window');return}

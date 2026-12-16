@@ -1,10 +1,11 @@
-import {items,preparations,recipeFor} from './items.js'
+import {items,recipesFor,recipeFor} from './items.js'
+import {trades} from './trade-goods.js'
 import {atBench,craftPlan,matchesRecipe,maxBatch} from './craft-plan.js'
 import {esc,icon,button} from './icons.js'
 import {stamp} from './inventory-art.js'
 
 export {recipeFor}
-export const ingredientIn=id=>preparations.some(r=>r.cost[id])
+export const ingredientIn=(id,g)=>recipesFor(g).some(r=>r.cost[id])
 const nutrients=[
   ['food','Food','food'],['water','Water','drop'],['energy','Energy','energy'],['warmth','Warmth','warm'],
   ['mood','Mood','plus'],['risk','Illness','skull'],['heal','Health','health'],['pain','Pain relief','cross'],
@@ -24,7 +25,8 @@ export function recipeState(g,r,fire=g.atFire){
 }
 export function recipeList(g,group,from,search=''){
   const fire=g.atFire,bench=atBench(g)
-  return preparations.filter(r=>group==='All'||group==='Available'||group==='Cooking'&&r.skill==='cook'||
+  return recipesFor(g).filter(r=>g.mode!=='horde'||!r.trade).filter(r=>group==='All'||group==='Available'||group==='Cooking'&&r.skill==='cook'||
+    group==='Trades'&&r.trade||group==='Add-ons'&&r.custom||
     group==='Workbench'&&r.bench||group==='Ingredient'&&r.cost[from]||items[r.id].group===group)
     .filter(r=>matchesRecipe(r,search))
     .map(r=>craftPlan(g,r,1,fire,bench)).filter(s=>group!=='Available'||!s.reason||maxBatch(g,s.r))
@@ -33,15 +35,16 @@ export function recipeList(g,group,from,search=''){
 function requirement(g,id,n){
   const item=items[id],have=g.bag[id]||0,ok=have>=n
   const label=have+'/'+n
-  const more=!ok&&recipeFor(id)
+  const more=!ok&&recipesFor(g).find(r=>r.id===id&&(g.mode!=='horde'||!r.trade))
   const content=stamp(id,item.icon)+'<span>'+esc(item.name)+'</span><b>'+label+'</b>'+icon(ok?'check':more?'arrow':'x',15)
-  return more?'<button data-do="recipe:'+id+'" class="needItem needLink" aria-label="View recipe for '+esc(item.name)+'">'+content+'</button>':
+  return more?'<button data-do="recipe:'+(more.key??id)+'" class="needItem needLink" aria-label="View recipe for '+esc(item.name)+'">'+content+'</button>':
     '<div class="needItem '+(ok?'enough':'')+'">'+content+'</div>'
 }
 
 export function renderCraft(app,g){
   const from=app.data?.ingredient
-  const groups=[...(from?['Ingredient']:[]),'All','Available','Camp','Equipment','Care','Cooking','Supplies','Workbench']
+  const groups=[...(from?['Ingredient']:[]),'All','Available',...(g.mode!=='horde'?['Trades']:[]),...(g.trailPack?.enabled&&g.trailPack.data.recipes.length?['Add-ons']:[]),
+    'Camp','Equipment','Care','Cooking','Supplies','Workbench']
   const group=app.group||'All',list=recipeList(g,group,from,app.recipeSearch)
   const selected=list.find(s=>(s.r.key??s.r.id)===app.selected)||list[0],r=selected?.r,it=items[r?.id]
   const tabs=groups.map(name=>'<button class="'+(group===name?'active':'')+'" data-do="group:'+name+'">'+
@@ -50,7 +53,7 @@ export function renderCraft(app,g){
     const i=items[s.r.id]
     const label=!s.reason?icon('check',17):s.cold&&!s.missing?icon('fire',15):
       s.missing?'<b>−'+s.missing+'</b>':icon('pack',15)
-    const choice=s.r.variant?' · '+s.r.variant:''
+    const choice=s.r.variant||s.r.edition?' · '+(s.r.variant||s.r.edition):''
     return '<button class="item '+(s===selected?'chosen ':'')+(s.reason?'':'ready')+'" data-do="select:'+(s.r.key??i.id)+'" title="'+
       esc(s.reason||'Ready')+'">'+stamp(i.id,i.icon)+'<span>'+esc(i.name+choice)+'</span>'+label+'</button>'
   }).join('')
@@ -67,12 +70,12 @@ export function renderCraft(app,g){
     const batch=count?button('batch:'+key,'Make '+count+' batches · '+(count*r.n)+' total','craft'):''
     const bench=r.bench?'<p class="note">'+(selected.needsBench?'Find a workbench in a workshop or garage.':'Workbench in reach')+'</p>':''
     const place=it.place&&g.bag[it.id]?button('use:'+it.id,'Place','camp'):''
-    const note=(r.skill==='cook'?r.fire?hob?stove:'Fireside':'No fire needed':it.group)+(made?'  /  Made '+made:'')
+    const note=(r.edition||(r.trade?trades[r.trade][0]:r.skill==='cook'?r.fire?hob?stove:'Fireside':'No fire needed':it.group))+(made?'  /  Made '+made+' across recipes':'')
     info='<aside class="itemInfo craftDetail"><div class="craftHeading">'+stamp(it.id,it.icon)+
       '<div><small>'+esc(note)+'</small><h3>'+title+'</h3></div></div>'+
       '<p class="note">'+esc(it.note)+'</p>'+benefitLine(it)+
       Object.entries(r.cost).map(([id,n])=>requirement(g,id,n)).join('')+fire+
-      bench+'<div class="actions">'+make+batch+place+'</div></aside>'
+      bench+'<div class="actions">'+make+batch+place+(r.trade?button('openTrades','Gather and study','book'):'')+'</div></aside>'
   }
   const empty=app.recipeSearch?'<p class="note">No matches here. Try All or clear the search.</p>':
     '<p class="note">Nothing ready yet. Open All to see the ingredients you still need.</p>'
