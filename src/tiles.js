@@ -43,6 +43,8 @@ import {quaySurfaces,quayHeight} from './levels.js'
 import {paint} from './ground.js'
 import {groundCover} from './ground-cover.js'
 import {ways} from './streets.js'
+import {planJunctions} from './junctions.js'
+import {junctionKerbs} from './roadside.js'
 import {motorSite} from './motor-sites.js'
 import {pointFeature,siteFeature} from './sites.js'
 import {vegetation} from './flora.js'
@@ -236,6 +238,7 @@ class Sector {
     for(const f of this.vertical)if(f.kind==='point')this.stations.push(f)
     this.lampPoints=this.fs.filter(f=>f.tags.highway==='street_lamp')
     this.paths=this.fs.filter(f=>f.kind==='line'&&f.tags.highway)
+    this.junctions=this.isles?[]:planJunctions(this.fs,this.box)
     this.blocks=this.fs.filter(f=>f.kind==='area'&&(f.tags.building||water(f.tags)))
     if(this.isles)this.garages=new Map()
     else{
@@ -338,6 +341,7 @@ class Sector {
         siteFeature(this,f)
       }
     }
+    junctionKerbs(this)
     if(this.crossings)for(const deck of this.riverDecks.values()){
       if(deck?.extension&&hits(this.box,deck.surface.box))buildRiverBridge(this,deck,crop)
     }
@@ -363,6 +367,7 @@ class Sector {
     if(mask)out.terrainMaterials=this.terrainMaterials
     openParking(this,out.caravans)
     out.streets=this.streets
+    if(this.junctions.length)out.junctions=this.junctions.filter(j=>hits(j.box,this.box)).map(({p,box,surface})=>({p,box,surface}))
     out.fieldwork=fieldSurvey(this.world,this.origin)
     for(const name of ['key','seed','origin','heights','env','solids','rooms','doors','containers','fixtures','labels','lights','outlets','spawns','vehicles','wrecks','scenery'])out[name]=this[name]
     if(this.planes)out.planes=this.planes

@@ -58,7 +58,7 @@ export function pointFeature(tile,f) {
   if(t.highway==='street_lamp'){
     // Both sectors resolve the same world-space placement before ownership.
     // Leave the original survey point intact for the map and signal planner.
-    const post=vergeLamp(f,tile.fs)
+    const post=vergeLamp(f,tile.fs,tile.junctions)
     if(post&&tile.owns(post.p)&&!tile.solids.some(o=>segDist2(post.p,o.a,o.b)<(.38+o.r)**2))
       lamp(tile,post.p,post.u,id)
     return
@@ -66,7 +66,7 @@ export function pointFeature(tile,f) {
   if(t.highway==='traffic_signals'){
     // A pole can belong to the next streaming sector. Plan from the same
     // junction in both tiles and test ownership at the resolved position.
-    for(const post of signalPlan(f,tile.fs)){
+    for(const post of signalPlan(f,tile.fs,tile.junctions)){
       if(tile.owns(post.p)&&!tile.solids.some(o=>segDist2(post.p,o.a,o.b)<(.48+o.r)**2))
         lamp(tile,post.p,post.u,id,post)
     }

@@ -1,6 +1,7 @@
 import {T} from './mesh.js'
 import {add,at,basis,dist2,sub,unit,dot,lerp,dir,normal,random,hash,rect,pad,segments,width,segDist2,inShape,street,scale,TAU} from './geo.js'
 import {isLooseRoad} from './road-profile.js'
+import {touchesJunction} from './junctions.js'
 import {poster} from './frontage.js'
 
 // Keep a consistent selection while streaming either end of the same
@@ -36,13 +37,17 @@ export function roadSpace(tile){
       // The pavement belonging to this segment runs along its kerb.
       // A corner return, ramp or crossing still needs a dropped section.
       if(kerbAxis&&x.parent===id&&Math.abs(dot(kerbAxis,x.axis))>.995)continue
+      // A height survey can split an otherwise straight kerb at a corner.
+      if(kerbAxis&&x.id===id&&Math.abs(x.k-k)===1&&dot(kerbAxis,x.axis)>.999)continue
       if(segDist2(p,x.a,x.b)<(margin+x.margin)**2)return false
     }
     for(const f of crossings){
       const r=f.tags.highway==='turning_circle'?+f.tags.diameter*.5||7.5:3.21
       if(dist2(p,f.p[0])<(r+margin)**2)return false
     }
-    return true
+    // The kerb itself is trimmed at the tangent below. Everything else,
+    // including a parked vehicle's end caps, must clear the whole apron.
+    return !!kerbAxis||!touchesJunction(tile.junctions,p,margin)
   }
 }
 function available(tile,p,r){
@@ -91,6 +96,63 @@ export function guardRails(tile,f,u,v,q,s,e,len,k){
   }
 }
 
+// Straight blocks and curved returns share the same bevel. Adjacent arc
+// sections share the normal at each vertex, keeping their top faces joined.
+function kerbBlock(tile,a,b,na,nb,ha,hb,tint,caps){
+  const y=tile.h(a),z=tile.h(b),n=tile.near
+  if(Math.abs(z-y)>.404)return
+  const top=scale(0xbbad94,tint),lip=scale(0x867c72,tint),span=Math.sqrt(dist2(a,b))
+  const left=(d,h)=>at(add(a,na,d),y+h),right=(d,h)=>at(add(b,nb,d),z+h)
+  function strip(d,h,k,l,c){
+    n.quad(left(d,h(ha)),right(d,h(hb)),right(k,l(hb)),left(k,l(ha)),c,T.slab,
+      span*.48,Math.hypot(d-k,l(.106)-h(.106))*.51)
+  }
+  const bottom=()=>-.168,edge=t=>t*.72,level=t=>t
+  strip(-.055,bottom,-.055,edge,lip)
+  strip(-.055,edge,-.016,level,top)
+  strip(-.016,level,.214,level,top)
+  strip(.214,level,.252,bottom,lip)
+  if(caps)for(const [pt,rise] of [[left,ha],[right,hb]])n.quad(pt(-.055,-.112),pt(.241,-.112),
+    pt(.214,rise),pt(-.028,rise),0x57504b,T.concrete,.122,.063)
+  return true
+}
+
+export function junctionKerbs(tile){
+  if(!tile.junctions?.length)return
+  for(const junction of tile.junctions)for(const {p,walkA,walkB,centre} of junction.corners){
+    if(!walkA&&!walkB)continue
+    const last=p.length-1
+    const outward=i=>unit(sub(centre,p[i]))
+    const rise=i=>{
+      if(walkA&&walkB)return .106
+      const t=walkA?1-i/last:i/last
+      return .012+.094*t*t*(3-2*t)
+    }
+    for(let i=1;i<=last;i++){
+      const a=p[i-1],b=p[i]
+      if(!tile.owns(lerp(a,b,.5)))continue
+      kerbBlock(tile,a,b,outward(i-1),outward(i),rise(i-1),rise(i),.96,false)
+    }
+  }
+}
+
+// Each side of a skew junction meets its curve at a different station.
+// Project just those two tangent points which lie on this kerb line.
+function kerbCuts(tile,a,u){
+  const cuts=[],v=normal(u)
+  for(const junction of tile.junctions)for(const {p,walkA,walkB} of junction.corners){
+    function cut(end,next){
+      const d=sub(end,a)
+      if(Math.abs(dot(d,v))>.04)return
+      const dir=dot(unit(sub(next,end)),u)
+      if(Math.abs(dir)>.94)cuts.push({x:dot(d,u),enter:dir>0})
+    }
+    if(walkA)cut(p[0],p[1])
+    if(walkB)cut(p.at(-1),p.at(-2))
+  }
+  return cuts
+}
+
 export function kerbs(tile,f,u,q,s,e,len,k){
   const t=f.tags,w=width(t),n=tile.near
   if(t.bridge||t.tunnel||w<5||['motorway','trunk'].includes(t.highway)||isLooseRoad(t,f.roadSurface))return
@@ -98,36 +160,37 @@ export function kerbs(tile,f,u,q,s,e,len,k){
   const count=Math.max(1,Math.ceil(len/1.74)),pitch=len/count
   const start=Math.max(0,Math.floor(s/pitch)-1)
   for(const side of [-1,1]){
-    const v=w*.5*side
-    const clear=j=>j>=0&&j<count&&valid(q((j+.5)*pitch,v),pitch*.46,f.id,k,u)
+    const v=w*.5*side,out=normal([u[0]*side,u[1]*side])
+    const cuts=tile.junctions?.length&&kerbCuts(tile,q(0,v),u)
+    function clear(j){
+      if(j<0||j>=count)return
+      let lo=j*pitch,hi=(j+1)*pitch,joinA=false,joinB=false
+      if(cuts){
+        for(const {x,enter} of cuts){
+          if(x<lo||x>hi)continue
+          if(enter){hi=x;joinB=true}
+          else{lo=x;joinA=true}
+        }
+        // Test just outside the kerb. A straight edge between unequal
+        // tangent depths follows the apron boundary and remains visible.
+        if(hi-lo<.03||touchesJunction(tile.junctions,q((lo+hi)*.5,v+.01*side)))return
+      }
+      const x=(lo+hi)*.5
+      if(valid(q(x,v),(hi-lo)*.46,f.id,k,u))return {lo,hi,x,joinA,joinB}
+    }
     let previous=clear(start-1),current=clear(start)
     for(let j=start;j<count&&j*pitch<e+1.74;j++){
-      const x=(j+.5)*pitch,point=q(x,v)
       const left=previous,draw=current
       previous=current
       current=clear(j+1)
-      if(!draw||!tile.owns(point))continue
-      const a=q(j*pitch,v),b=q((j+1)*pitch-.012,v)
-      const y=tile.h(a),z=tile.h(b),transverse=normal(u)
-      if(Math.abs(z-y)>.404)continue
+      if(!draw||!tile.owns(q(draw.x,v)))continue
+      const {lo,hi,x,joinA,joinB}=draw
+      const a=q(lo,v),b=q(hi-(joinB?0:.012),v)
       const r=random(hash(f.id+'/kerb/'+k+'/'+j+'/'+side,tile.seed))
       const low=r()<.047,h=low?.045:.106
-      // Roll down into each opening. Clip the bottom deep enough that the
-      // lip never hangs over the pavement across a change of grade.
-      const ha=left?h:.016,hb=current?h:.016
-      const joint=r(.869,1.043),top=scale(0xbbad94,joint),lip=scale(0x867c72,joint)
-      const pt=(p,b,h)=>at(add(p,transverse,side*b),h)
-      const strip=(offset,lower,offset2,upper,c)=>n.quad(
-        pt(a,offset,y+lower(ha)),pt(b,offset,z+lower(hb)),pt(b,offset2,z+upper(hb)),pt(a,offset2,y+upper(ha)),
-        c,T.slab,pitch*.48,Math.hypot(offset-offset2,upper(h)-lower(h))*.51)
-      const bottom=()=>-.168,edge=t=>t*.72,level=t=>t
-      strip(-.055,bottom,-.055,edge,lip)
-      strip(-.055,edge,-.016,level,top)
-      strip(-.016,level,.214,level,top)
-      strip(.214,level,.252,bottom,lip)
-      for(const [p,base,rise] of [[a,y,ha],[b,z,hb]])n.quad(pt(p,-.055,base-.112),pt(p,.241,base-.112),
-        pt(p,.214,base+rise),pt(p,-.028,base+rise),0x57504b,T.concrete,.122,.063)
-      if(j%13===5&&!low){
+      const ha=joinA?.106:left?h:.016,hb=joinB?.106:current?h:.016
+      if(!kerbBlock(tile,a,b,out,out,ha,hb,r(.869,1.043),true))continue
+      if(j%13===5&&!low&&hi-lo>.8){
         const c=q(x,v-.28*side),drain=0x504841
         n.drape(tile,c,u,.019,.758,.372,drain,T.drain)
       }

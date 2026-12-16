@@ -1,4 +1,5 @@
 import {add,centerBox,clamp,dist2,dot,hits,inShape,normal,segDist2,street,sub,unit,width,water} from './geo.js'
+import {touchesJunction} from './junctions.js'
 
 // Elsewhere locates a light along a verge. The 3D carriageway can be
 // wider, especially on approach to a junction. Use the same metre width
@@ -21,7 +22,7 @@ export function clearLamp(p,features,id){
   return true
 }
 
-export function vergeLamp(node,features){
+export function vergeLamp(node,features,junctions){
   const origin=node.p[0],box=centerBox(origin,23)
   const parent=node.id.split('/lamp/')[0]
   let best,score=Infinity
@@ -50,7 +51,7 @@ export function vergeLamp(node,features){
     const line=add(a,u,s)
     for(const gap of [.84,1.27,.63]){
       const p=add(line,n,side*(w+gap))
-      if(clearLamp(p,features,node.id))return {p,u:arm}
+      if(!touchesJunction(junctions,p,clearance)&&clearLamp(p,features,node.id))return {p,u:arm}
     }
   }
 }
