@@ -95,6 +95,9 @@ export class RoadLife{
   }
   // Interpolate the rendered body and its occupant together. The
   // collision deck and the save always use the completed simulation step.
+  advanceReplica(dt){
+    this.acc=Math.min(streetStep,this.acc+dt*streetStep*10)
+  }
   pose(v){
     const f=this.frames.get(v)
     if(!f)return v

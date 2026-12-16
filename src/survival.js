@@ -354,6 +354,7 @@ export class Survival {
     const next={...this.equip,[slot]:id}
     const problem=roomFor(this,{[id]:1},next)
     if(problem){this.message(problem);return 0}
+    if(this.coopWorld?.requestLoot(f,id,1,true))return 0
     change(container,id,-1)
     change(this.bag,id,1)
     offerAction(this,id)
@@ -384,6 +385,7 @@ export class Survival {
       this.message(deposit?(f.companion?'Their pack is full':'Storage full'):roomFor(this,{[id]:1})||'Backpack full')
       return 0
     }
+    if(!deposit&&this.coopWorld?.requestLoot(f,id,n,false))return 0
     const expiry=deposit?this.perishable[id]:this.storedExpiry[f.id]?.[id]
     if(!this.give(id,deposit?-n:n,expiry?expiry-items[id].perish:this.clock)){
       this.message('Empty some pockets before stowing '+items[id].name)
@@ -546,6 +548,7 @@ export class Survival {
       }
     }
     for(const b of this.structures){
+      if(this.otherSimulation?.has(b))continue
       if(b.type==='collector')b.litres=Math.min(7,b.litres+minutes*this.rain*.031)
       if(b.type==='plot')b.ripe=this.clock>=harvestTime(b)
     }

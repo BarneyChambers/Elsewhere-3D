@@ -265,7 +265,7 @@ export class Horde{
   }
   seedArea(d){
     const g=this.g
-    if(g.mode==='horde'||g.mode==='explore')return
+    if(g.mode==='horde'||g.mode==='explore'||g.coopWorld?.following)return
     const spawned=d.spawned??=new Set()
     const addOne=(f,group)=>{
       if(g.enemies.length>=MAX_INFECTED||spawned.has(f.id))return
@@ -526,7 +526,8 @@ export class Horde{
   }
   hurt(z,power,force=1,helper=null,melee=false,blast=false,shot=null){
     const g=this.g
-    if(z.hp<=0)return
+    if(z.hp<=0||g.serverReplica)return
+    if(g.coopWorld?.hit(z,power,melee))return
     interruptEntry(z)
     const hit=applyInjury(g,z,power,shot,blast)
     z.hp-=hit.power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0;z.press=null
@@ -616,6 +617,7 @@ export class Horde{
     const g=this.g
     this.tick++
     if(g.attack>0)this.impact()
+    if(g.coopWorld?.following)return
     this.attackWait=Math.max(0,this.attackWait-dt)
     this.cooldown-=dt
     if(this.cooldown<=0||g.driving&&this.lastCheck&&dist2(this.lastCheck,g.p)>10**2){
@@ -629,12 +631,16 @@ export class Horde{
     this.flow.update(g)
     this.contacts.begin(g,dt)
     this.organize()
-    const friend=g.partner?.joined&&g.partner.health>0&&!g.partner.ride?g.partner:null
+    const companion=g.partner?.joined&&g.partner.health>0&&!g.partner.ride?g.partner:null
+    const visitor=g.coopWorld?.visitor
     const building=g.room?.stairs?g.space.room(g.p):null
     const waypoint=building?streetGoal(g):null
     const response=decay(0,1,9,dt)
     let count=0,near=Infinity,alerted=0,pressureCount=0,contact=0
     for(const z of g.enemies){
+      // Two overlapping server sectors see the same actor. Only its
+      // nearest active simulation may move or attack with it this tick.
+      if(g.otherSimulation?.has(z))continue
       const tumbling=this.contacts.update(this,z,dt)
       if(z.ingress&&enterWindow(g,z,dt)){
         count++;alerted++
@@ -684,6 +690,7 @@ export class Horde{
       if(z.sight<=0){
         z.sight=distance<9?.106:distance<32?.26:.69
         this.sense(z,distance,g,ground)
+        if(visitor)g.coopWorld.sense(z,ground,distance)
         const looking=!low&&windowSense(g,z,distance)
         const opening=seekWindow(g,z,distance)
         if((looking||opening&&(z.alert>0||z.force||distance<5))&&!z.see&&!z.decoy){
@@ -739,9 +746,11 @@ export class Horde{
         if(z.flight&&z.flight.i>=3&&z.flight.i<=6)speed=Math.min(3.06,speed)
         if(!z.decoy&&distance<(close?.817:1.01)&&z.see)speed=0
       }
-      const other=friend&&dist2(z.p,friend.p)<1.67**2&&
-        Math.abs(friend.y-ground)<1.08&&
-        g.space.cast(z.p,contactY,friend.p,friend.y+(low?.32:1),.065)>.99
+      // Farther away, reuse the staggered sight check. Always test the
+      // exact contact line again in reach of the visitor or companion.
+      const friend=visitor&&g.coopWorld.pursued.has(z)?visitor:companion
+      const other=friend&&Math.abs(friend.y-ground)<1.08&&
+        (dist2(z.p,friend.p)<1.67**2?g.space.cast(z.p,contactY,friend.p,friend.y+(low?.32:1),.065)>.99:friend===visitor)
       if(other&&distance>dist(z.p,friend.p)){
         u=unit(sub(friend.p,z.p))
         if(dist2(z.p,friend.p)<(close?.865:1.08)**2)speed=0
@@ -752,7 +761,10 @@ export class Horde{
         speed*=.16
         const touch=swing>1-reachContact&&z.attack<=1-reachContact
         if(touch&&z.onFriend){
-          if(other&&dist2(z.p,friend.p)<(close?1.055:1.285)**2)wound(g,friend)
+          if(other&&dist2(z.p,friend.p)<(close?1.055:1.285)**2){
+            if(friend===visitor)g.coopWorld.bite(z.id)
+            else wound(g,friend)
+          }
         }else if(touch&&Math.abs(dz)<heightLimit&&distance<(g.driving?1.68:contactRange)&&this.attackWait<=0&&g.space.cast(z.p,contactY,g.p,g.y+(low?.31:1),.065,g.driving)>.99){
           this.attackWait=.421
           if(g.driving)g.damageCar(infectedWear(g.vehicles[g.driving]))

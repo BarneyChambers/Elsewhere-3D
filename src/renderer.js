@@ -23,6 +23,7 @@ import {Impact,contactKick} from './impact.js'
 import {companionPose} from './partner.js'
 import {teammate} from './expedition.js'
 import {Survivor,outfits,loadRig} from './survivor.js'
+import {PeerView} from './peer-view.js'
 import {WildlifeView} from './wildlife-view.js'
 import {StreetActors} from './street-actors.js'
 import {Crowd,library} from './crowd.js'
@@ -408,6 +409,7 @@ export class View {
     this.crowd=new Crowd()
     this.wildlife=new WildlifeView()
     this.fleet=new Fleet()
+    this.peerView=new PeerView()
     this.aircraft=new AircraftView()
     this.gear=new Gear()
     this.scenery=new Scenery()
@@ -720,6 +722,7 @@ export class View {
     this.aircraft.clear()
     this.player?.reset()
     this.friend?.reset()
+    this.peerView.reset()
     this.teamRig?.dispose()
     this.teamRig=this.teamRequest=null
     for(const {mesh} of this.interiors.values()){
@@ -983,9 +986,11 @@ export class View {
       }
       if(n<10&&show)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
     }
-    this.fleet.sync(this,g)
+    const ride=this.peerView.sync(this,g,dt,u.soles.value[n])
+    if(u.soles.value[n].w)n++
+    this.fleet.sync(this,g,ride)
     this.aircraft.sync(this,g,dt)
-    if(g.flight||g.glasses||g.pilot||g.trainTrip)this.player.root.visible=false
+    if(g.flight||g.glasses||g.pilot||g.trainTrip||g.passenger)this.player.root.visible=false
     else body(this.player,g,g.y,!g.talking&&!g.photo?.hide&&!g.driving&&!g.board&&this.camDistance>.76)
     if(this.friend){
       const a=g.partner
@@ -1059,7 +1064,8 @@ export class View {
       this.particles.visible=this.uniforms.rain.value-this.uniforms.snow.value>.033
       return
     }
-    const moving=g.speed>.1,driving=!!g.driving,room=g.room
+    const vehicleId=g.driving||g.passenger
+    const moving=g.speed>.1,driving=!!vehicleId,room=g.room
     const entering=g.firstPerson&&g.focus&&g.equip.gun&&!g.photo&&!g.dead&&!driving&&!g.board&&!g.talking
     const first=this.eyeBlend=g.photo||g.dead||g.talking||!g.equip.gun||g.board||driving?0:
       clamp((this.eyeBlend||0)+(entering?1:-1)*(this.settings.motion===false?1:dt/.166))
@@ -1075,7 +1081,7 @@ export class View {
     const stair=room?.stairs&&inWell(room.stairs,g.p,.56)
     const transfer=g.photo?null:g.board
     const carMix=transfer?transfer.cam:driving?1:0
-    const ride=!g.photo&&driving&&!transfer?g.vehicles[g.driving]:null
+    const ride=!g.photo&&driving&&!transfer?g.vehicles[vehicleId]:null
     const trailer=ride&&towFraming(g,ride)
     const towing=trailer?.amount||0
     const pace=ride?clamp(g.speed/39):0
@@ -1113,7 +1119,7 @@ export class View {
       h=solution.h;pitch=solution.pitch;reach=solution.reach
       desired=solution.desired;high=solution.high
     }else{
-      let bound=g.space.cast(center,smoothY,desired,smoothY+high,.21,g.driving||transfer?.id,false,false,trailer?.t.id)
+      let bound=g.space.cast(center,smoothY,desired,smoothY+high,.21,vehicleId||transfer?.id,false,false,trailer?.t.id)
       if(!driving)for(const {f} of this.openLeaves)bound=porchCamera(f,center,smoothY,desired,high,bound)
       if(g.support||g.vault?.support)bound=roofCamera(g,center,smoothY,desired,high,bound)
       if(g.swimming)bound=riverCamera(g.space,center,smoothY,desired,high,bound)

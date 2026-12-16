@@ -198,7 +198,7 @@ export class Game extends Survival{
       if(drop.support)placeCargo(this,drop,drop.support)
       else drop.y=this.space.ground(drop.p)+(drop.kind==='crate'?.4:.12)
     }
-    if(this.ready&&!this.flight)this.horde.seedArea(d)
+    if(this.ready&&!this.flight&&!this.serverReplica)this.horde.seedArea(d)
   }
   unload(key,rebuild=true){
     this.horde.groups.delete(this.space.sectors.get(key)?.cluster?.id)
@@ -293,7 +293,7 @@ export class Game extends Survival{
       this.issuedCamp=true
     }
     this.ready=true;this.reindex()
-    this.traffic.update(this,0)
+    if(!this.serverReplica&&!this.trafficReplica)this.traffic.update(this,0)
     // Older snapshots have no occupation. Keep their already-rolled drops.
     if(resuming)for(const z of this.enemies)if(!z.outfit&&!z.dropped){
       const owner=a.get(z.home)
@@ -312,7 +312,7 @@ export class Game extends Survival{
         }
       }else if(!this.flight)this.round.size||=this.enemies.filter(z=>z.hp>0).length+this.stats.kills
     }
-    else if(this.mode==='survival'&&!this.flight){
+    else if(this.mode==='survival'&&!this.flight&&!this.serverReplica){
       for(const d of a.sectors.values())this.horde.seedArea(d)
     }
     this.horde.count=this.enemies.filter(z=>z.hp>0).length
@@ -356,10 +356,10 @@ export class Game extends Survival{
     state.vehicles=Object.fromEntries(Object.entries(this.vehicles).filter(([id,v])=>v.modified||!v.generated||id===this.driving))
     return state
   }
-  relocate(start){
+  relocate(start,{shared=false}={}){
     // Settle every fall before discarding the source space and its floors.
     this.horde.prune(true)
-    parkBeforeTravel(this)
+    if(!shared)parkBeforeTravel(this)
     this.roadClock=null
     this.leaks.clear();this.tossing.clear();this.tipping.clear()
     this.wildlife.reset()
@@ -378,8 +378,14 @@ export class Game extends Survival{
     this.melee.reset(this);this.cooldown=0
     this.landing=start.landing
     this.town=start.town;this.street='';this.centre=start.centre
-    for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified)delete this.vehicles[id]
-    for(const [id,t] of Object.entries(this.caravans))if(t.generated&&!t.modified&&!this.vehicles[t.puller]?.modified)delete this.caravans[id]
+    if(shared){
+      // The server's sector eviction keeps objects in the other player's
+      // streaming ring. Blanket purges would despawn occupied vehicles.
+      for(const key of this.space.sectors.keys())this.unload(key,false)
+    }else{
+      for(const [id,v] of Object.entries(this.vehicles))if(v.generated&&!v.modified)delete this.vehicles[id]
+      for(const [id,t] of Object.entries(this.caravans))if(t.generated&&!t.modified&&!this.vehicles[t.puller]?.modified)delete this.caravans[id]
+    }
     if(this.mode==='horde'){
       if(!this.needsRally&&!this.round.cleared){
         this.round.travellers=this.enemies.map(({id,outfit,hp,missing})=>({id,outfit,hp,missing}))
@@ -391,8 +397,13 @@ export class Game extends Survival{
     this.p=start.p;this.room=this.driving=this.board=null;this.enemies.length=0;this.velocity=[0,0];this.speed=0
     noteTapes(this)
     this.marker=this.route=null;this.ready=false
-    const opened=this.space.open
-    this.space=new Space(this.clock);this.space.open=opened
+    const previous=this.space
+    this.space=new Space(this.clock);this.space.open=previous.open
+    if(shared){
+      this.space.blocked=previous.blocked
+      this.space.patches=previous.patches
+      if(Object.hasOwn(previous,'detachWreck'))this.space.detachWreck=previous.detachWreck
+    }
     this.indexBarricades()
     this.horde=new Horde(this)
     this.log('Travelled to '+this.town)
@@ -454,6 +465,7 @@ export class Game extends Survival{
     }else this.message(this.objective().hint)
   }
   updateContext(){
+    if(this.passenger){this.room=this.prompt=null;this.vaultHint=false;return}
     if(this.pilot){this.room=this.prompt=null;return}
     const a=this.space,p=this.p
     this.room=a.room(p,this.y)
@@ -901,9 +913,11 @@ export class Game extends Survival{
     this.waitingTerrain=null
     if(this.needsRally)return
     if(this.glasses&&(this.dead||this.flight||this.stagger>.01||this.air||!this.bag.binoculars&&!this.bag.keeper))this.glasses=0
-    if(this.tipping.size)settleBreaks(this)
-    if(this.leaks.size)updateLeaks(this)
-    if(this.tossing.size)landProps(this)
+    if(!this.serverReplica){
+      if(this.tipping.size)settleBreaks(this)
+      if(this.leaks.size)updateLeaks(this)
+      if(this.tossing.size)landProps(this)
+    }
     if(this.health<=0&&!this.dead)this.die()
     if(this.dead){
       this.time+=dt
@@ -912,11 +926,21 @@ export class Game extends Survival{
       }
       return
     }
-    if(this.flight){tickWeather(this,dt);fly(this,dt,input);this.wildlife.update(this,dt);return}
+    if(this.flight){
+      if(!this.serverReplica)tickWeather(this,dt)
+      fly(this,dt,input)
+      if(!this.serverReplica)this.wildlife.update(this,dt)
+      return
+    }
     this.time+=dt;this.tick++
-    this.traffic.update(this,dt)
-    tickWeather(this,dt)
+    if(!this.serverReplica){
+      if(!this.trafficReplica)this.traffic.update(this,dt)
+      tickWeather(this,dt)
+    }else this.traffic.advanceReplica(dt)
     if(this.dead)return
+    // The seat follows its driver's chassis. Only needs and world time run
+    // for this survivor until the car stops and a safe exit is available.
+    if(this.passenger)return
     this.damage=Math.max(0,this.damage-dt*1.9);this.stagger=Math.max(0,this.stagger-dt*2.3)
     this.cooldown=Math.max(0,this.cooldown-dt)
     this.effects.update(this,dt)
@@ -932,10 +956,16 @@ export class Game extends Survival{
       if(this.pilot)aircraftStep(this,input,dt)
       else this.walk(input,dt)
       if(this.dead)return
-      if(this.rolling.size){
+      if(this.rolling.size&&!this.serverReplica){
         const n=Math.ceil(dt*120)
         for(let i=0;i<n;i++)looseStep(this,dt/n)
       }
+    }
+    // A dedicated client predicts local motion for responsiveness. The
+    // server owns NPCs, needs, mission progression and physical world changes.
+    if(this.serverReplica){
+      if(this.board)tickBoard(this,input,dt)
+      return
     }
     if(this.partner&&!this.pilot?.crew)updatePartner(this,dt)
     this.horde.update(dt)
@@ -951,7 +981,7 @@ export class Game extends Survival{
     if(this.tick%61===0)for(const id in this.doorTimers)if(this.doorTimers[id].until<this.time)delete this.doorTimers[id]
     if(this.tick%4===0){
       this.updateContext()
-      for(const s of this.structures)if(s.type==='snare'){
+      for(const s of this.structures)if(s.type==='snare'&&(!this.otherSimulation||!this.otherSimulation.has(s))){
         for(const z of this.enemies)if(dist2(z.p,s.p)<1.7&&!(z.slowUntil>this.time)){z.slowUntil=this.time+4;s.hp-=23}
         if(s.hp<=0)this.removeBuild(s,false)
       }

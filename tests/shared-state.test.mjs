@@ -1,0 +1,413 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtemp,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {Game} from '../src/game.js'
+import {SharedState,applyState,restoreState} from '../src/shared-state.js'
+import {checkpoint} from '../src/coop-save.js'
+import {openWorldStore} from '../tools/world-store.mjs'
+import {flat,advance} from './fixture.mjs'
+import {useDoor} from '../src/interaction.js'
+import {workshopTrailer} from '../src/tow.js'
+import {dist2} from '../src/geo.js'
+import {spawnCar} from '../src/exploration-cars.js'
+import {breakWindow} from '../src/windows.js'
+import {patchWindow} from '../src/window-repair.js'
+import {advanceShelter,shelterAction} from '../src/shelter-care.js'
+
+const config={seed:'Unit',mode:'explore',nonce:17}
+const profiles={host:{name:'Lion',outfit:'hiker'},guest:{name:'Tiger',outfit:'fisherman'}}
+const wire=value=>JSON.parse(JSON.stringify(value))
+function player(state,role,saved,cars=false,game=config){
+  const start={seed:game.seed,town:'Field',p:saved?.p||[0,0],centre:[0,0],yaw:0}
+  const g=new Game(start,{...game,saved,outfit:profiles[role].outfit})
+  state?.bind(role,g)
+  const tile=flat()
+  if(cars)tile.vehicles.push({id:'coupe',p:[0,-2.7],y:0,yaw:0,model:1})
+  g.integrate(tile)
+  g.readyAtSpawn(!!saved)
+  return g
+}
+function pair(cars=false){
+  const state=new SharedState(config)
+  const a=player(state,'host',null,cars),b=player(state,'guest',null,cars)
+  return {state,a,b}
+}
+
+test('camp structures, stash stock, dropped supplies and collision changes are shared immediately',()=>{
+  const {state,a,b}=pair()
+  assert.equal(b.drops.filter(d=>d.id==='drop/camp-kit').length,1)
+  a.bag.wall=1
+  assert.ok(a.use('wall'))
+  state.sync()
+  const wall=b.structures[0]
+  assert.equal(wall.type,'wall')
+  assert.ok(b.space.solid(wall.p,wall.y,.44,1.6))
+  assert.ok(b.removeBuild(wall))
+  assert.equal(a.removeBuild(wall),false)
+  assert.equal(b.bag.wall,1)
+  state.sync()
+  assert.equal(a.structures.length,0)
+  assert.ok(!a.space.solid(wall.p,wall.y,.44,1.6))
+  b.bag.stash=1
+  assert.ok(b.use('stash'))
+  const stash=a.structures[0]
+  assert.notEqual(stash.id,wall.id)
+  assert.equal(a.transfer(stash,'water',1,true),1)
+  assert.equal(b.cache[stash.id].water,1)
+  assert.equal(b.removeBuild(stash),false)
+  assert.equal(b.transfer(stash,'water'),1)
+  assert.equal(a.transfer(stash,'water'),0)
+  assert.ok(b.drop('water'))
+  const drop=a.drops.at(-1)
+  assert.equal(a.transfer(drop,'water'),1)
+  a.cleanDrop(drop)
+  assert.ok(!b.drops.includes(drop))
+  assert.equal(b.transfer(drop,'water'),0)
+  assert.equal(a.serial,b.serial)
+  const door={id:'house/door',p:[3,0]}
+  assert.ok(useDoor(a,door))
+  assert.ok(b.space.open.has(door.id))
+  assert.ok(useDoor(b,door))
+  assert.ok(!a.space.open.has(door.id))
+})
+
+test('a second driver cannot steal the same car and logout parks it without changing an active simulation',()=>{
+  const {state,a,b}=pair(true)
+  const car=a.vehicles.coupe
+  assert.equal(car,b.vehicles.coupe)
+  assert.ok(a.canReachCar(car)&&b.canReachCar(car))
+  a.drive(car)
+  assert.equal(a.driving,'coupe')
+  assert.equal(b.driverOf('coupe'),'host')
+  b.drive(car)
+  assert.equal(b.driving,null)
+  assert.equal(b.canReachCar(car),false)
+  const initial=car.p.slice()
+  advance(a,.25,{w:true})
+  state.sync()
+  assert.ok(dist2(b.vehicles.coupe.p,initial)>.001)
+  const {shared,personal}=wire(state.checkpoint('host'))
+  assert.ok(car.v>0)
+  assert.equal(shared.vehicles.coupe.v,0)
+  assert.equal(shared.vehicles.coupe.fuel,car.fuel)
+  assert.ok(!Object.hasOwn(personal,'vehicles'))
+  assert.ok(!Object.hasOwn(personal,'driving'))
+  assert.deepEqual(shared.vehicles.coupe.p,car.p)
+  state.unbind('host')
+  assert.equal(b.driverOf('coupe'),null)
+  assert.equal(car.v,0)
+  assert.ok(b.canReachCar(car))
+  b.drive(car)
+  assert.equal(b.driving,'coupe')
+  const restored=restoreState(config,personal,shared)
+  assert.equal(restored.driving,null)
+  assert.ok(dist2(restored.p,car.p)>1)
+})
+
+test('modified cars, boot contents and hitched trailers stay attached across both seat saves',()=>{
+  const {state,a,b}=pair(true)
+  const car=a.vehicles.coupe
+  const boot=a.boot()
+  assert.equal(boot.id,'boot/coupe')
+  a.cache[boot.id]={water:1}
+  assert.equal(b.transfer(b.boot(),'water'),1)
+  assert.equal(a.transfer(boot,'water'),0)
+  const trailer=workshopTrailer(a,car,'unit')
+  b.cache[trailer.id]={wood:3}
+  const {shared,personal}=wire(state.checkpoint('guest'))
+  assert.equal(shared.caravans[trailer.id].puller,car.id)
+  assert.deepEqual(shared.cache[trailer.id],{wood:3})
+  const fresh=new SharedState(config,shared)
+  const owner=player(fresh,'host',null,true)
+  assert.equal(owner.vehicles.coupe.tow,trailer.id)
+  const guest=player(fresh,'guest',restoreState(config,personal,shared),true)
+  assert.equal(guest.vehicles.coupe,owner.vehicles.coupe)
+  assert.equal(guest.caravans[trailer.id],owner.caravans[trailer.id])
+  assert.deepEqual(guest.cache[boot.id],{})
+  const client=player(null,'host')
+  applyState(client,shared)
+  assert.equal(client.vehicles.coupe.tow,trailer.id)
+})
+
+test('boarding a passenger requires a stopped occupied car in reach and line of sight',()=>{
+  const {a,b}=pair(true)
+  const car=a.vehicles.coupe
+  assert.equal(b.rideAlong(),false)
+  a.drive(car)
+  const original=b.p.slice()
+  b.p=[40,40]
+  assert.equal(b.rideAlong(),false)
+  b.p=original
+  const cast=b.space.cast
+  b.space.cast=()=>.4
+  assert.equal(b.rideAlong(),false)
+  b.space.cast=cast
+  car.v=4
+  assert.equal(b.rideAlong(),false)
+  car.v=0
+  b.swimming=true
+  assert.equal(b.rideAlong(),false)
+  b.swimming=false
+  assert.ok(b.rideAlong())
+  assert.equal(b.passenger,car.id)
+  assert.equal(b.driverOf(car.id),'host')
+  assert.equal(b.driving,null)
+  b.drive(car)
+  assert.equal(b.driving,null)
+})
+
+test('passengers follow the actual car, cannot steer or jump out at speed, and restore on foot',()=>{
+  const {state,a,b}=pair(true)
+  const car=a.vehicles.coupe
+  a.drive(car)
+  assert.ok(b.rideAlong())
+  advance(a,.45,{w:true})
+  state.sync()
+  assert.ok(car.v>.35)
+  assert.deepEqual(b.p,car.p)
+  assert.notEqual(b.p,car.p)
+  assert.equal(b.speed,a.speed)
+  assert.equal(b.yaw,a.yaw)
+  assert.deepEqual(b.velocity,a.velocity)
+  const prior=wire(car)
+  advance(b,.1,{s:true,a:true,jump:true})
+  assert.deepEqual(wire(car),prior)
+  assert.ok(b.rideAlong())
+  assert.equal(b.passenger,car.id)
+  const {personal,shared}=wire(state.checkpoint('guest'))
+  assert.ok(dist2(personal.p,car.p)>1)
+  assert.ok(!Object.hasOwn(personal,'passenger'))
+  assert.equal(restoreState(config,personal,shared).driving,null)
+  car.v=car.lateral=car.spin=0
+  assert.ok(b.rideAlong())
+  assert.equal(b.passenger,null)
+  assert.equal(a.driving,car.id)
+  assert.ok(dist2(b.p,car.p)>1)
+  assert.ok(!b.space.solid(b.p,b.y,.36,1.72))
+})
+
+test('parking, driver death and disconnect release riders, while rider logout leaves the car untouched',()=>{
+  for(const end of ['leave','death','park','rider']){
+    const {state,a,b}=pair(true)
+    const car=b.vehicles.coupe
+    b.drive(car)
+    assert.ok(a.rideAlong())
+    if(end==='park')b.drive(car)
+    else{
+      advance(b,.25,{w:true})
+      if(end==='leave')state.unbind('guest')
+      if(end==='death')b.die()
+      if(end==='rider')state.unbind('host')
+    }
+    state.sync()
+    assert.equal(a.passenger,null)
+    if(end==='rider'){
+      assert.equal(b.driving,car.id)
+      assert.ok(car.v>.35)
+      assert.equal(b.driverOf(car.id),'guest')
+    }else{
+      assert.equal(a.driverOf(car.id),null)
+      assert.equal(car.v,0)
+      assert.ok(dist2(a.p,car.p)>1)
+      assert.ok(dist2(a.p,b.p)>1)
+    }
+  }
+})
+
+test('one player leaving a sector does not unload another player’s vehicle',()=>{
+  const {a,b}=pair(true)
+  const car=b.vehicles.coupe
+  a.unload('0:0')
+  assert.equal(b.vehicles.coupe,car)
+  assert.ok(b.canReachCar(car))
+  b.unload('0:0')
+  assert.equal(b.vehicles.coupe,undefined)
+})
+
+test('exploration spawns update the other collision index and glass repairs cross both spaces',()=>{
+  const {state,a,b}=pair()
+  const {v}=spawnCar(a,0,1)
+  assert.ok(v)
+  state.sync()
+  assert.equal(b.space.decks.get(v.id)?.v,v)
+  assert.ok(b.space.solid(v.p,v.y,.5,1.2))
+  const pane={id:'parcel@2/0/120',p:[1,2],u:[1,0],out:[0,1],y:.5,w:1.2,h:1}
+  assert.ok(breakWindow(b,pane))
+  assert.equal(a.brokenPanes[pane.id],true)
+  assert.equal(a.glassVersion,b.glassVersion)
+  assert.equal(a.glassChanges.get('parcel'),1)
+  a.bag.wood=1
+  patchWindow(a,pane)
+  const patch=b.space.patches.get(pane.id)
+  assert.ok(patch)
+  state.sync()
+  const {shared}=wire(state.checkpoint('guest'))
+  const fresh=player(new SharedState(config,shared),'host')
+  assert.equal(fresh.brokenPanes[pane.id],true)
+  assert.equal(fresh.space.patches.get(pane.id).id,patch.id)
+  patchWindow(b,{...pane,patch})
+  assert.equal(a.space.patches.size,0)
+  assert.equal(a.structures.length,0)
+})
+
+test('version one room upgrades preserve both seats, including conflicting private stash IDs',()=>{
+  const a=player(null,'host'),b=player(null,'guest')
+  a.camYaw=0;b.camYaw=Math.PI
+  assert.ok(a.build('stash')&&b.build('stash'))
+  const original=a.structures[0].id
+  assert.equal(original,b.structures[0].id)
+  a.cache[original]={water:1};b.cache[original]={wood:1}
+  const host=wire(checkpoint(a,true)),guest=wire(checkpoint(b,false))
+  const first=new SharedState(config,host.shared)
+  player(first,'host',restoreState(config,host.personal,host.shared))
+  const saved=wire(first.checkpoint('host'))
+  const second=new SharedState(config,saved.shared)
+  const later=player(second,'guest',restoreState(config,guest.personal,saved.shared))
+  assert.equal(later.structures.length,2)
+  const [x,y]=later.structures
+  assert.notEqual(x.id,y.id)
+  assert.deepEqual(later.cache[x.id],{water:1})
+  assert.deepEqual(later.cache[y.id],{wood:1})
+  const current=wire(second.checkpoint('guest'))
+  assert.equal(restoreState(config,current.personal,current.shared).structures.length,2)
+  const simultaneous=player(first,'guest',restoreState(config,guest.personal,saved.shared))
+  assert.equal(simultaneous.structures.length,2)
+  assert.deepEqual(simultaneous.cache[y.id],{wood:1})
+})
+
+test('a new guest can restore a version one world and independent Exploration cars retain both boots',()=>{
+  const a=player(null,'host'),b=player(null,'guest')
+  a.space.open.add('station/door')
+  const first=spawnCar(a,0,1).v
+  b.camYaw=Math.PI
+  const second=spawnCar(b,2,3).v
+  assert.equal(first.id,second.id)
+  a.cache['boot/'+first.id]={wood:2}
+  b.cache['boot/'+second.id]={water:1}
+  const host=wire(checkpoint(a,true)),guest=wire(checkpoint(b,false))
+  const fresh=player(new SharedState(config,host.shared),'guest')
+  assert.ok(fresh.space.open.has('station/door'))
+  const state=new SharedState(config,host.shared)
+  player(state,'host',restoreState(config,host.personal,host.shared))
+  const {shared}=wire(state.checkpoint('host'))
+  const joined=player(state,'guest',restoreState(config,guest.personal,shared))
+  assert.equal(Object.keys(joined.vehicles).length,2)
+  const cars=Object.values(joined.vehicles)
+  assert.deepEqual(joined.cache['boot/'+cars[0].id],{wood:2})
+  assert.deepEqual(joined.cache['boot/'+cars[1].id],{water:1})
+  assert.notEqual(cars[0].id,cars[1].id)
+  assert.equal(cars[1].variant,2)
+  assert.ok(state.checkpoint('guest').shared.vehicles[cars[1].id])
+})
+
+test('an arriving peer preserves a running engine and does not save personal crew packs publicly',()=>{
+  const state=new SharedState(config)
+  const a=player(state,'host',null,true)
+  const car=a.vehicles.coupe
+  a.drive(car)
+  car.ride=.09;car.bank=.03
+  const guest=player(state,'guest',null,true)
+  assert.equal(car.ride,.09)
+  assert.equal(car.bank,.03)
+  assert.equal(guest.driverOf(car.id),'host')
+  a.cache['crew/one/host']={water:1}
+  guest.cache['crew/one/guest']={wood:1}
+  const host=state.checkpoint('host'),other=state.checkpoint('guest')
+  assert.deepEqual(host.personal.cache,{'crew/one/host':{water:1}})
+  assert.deepEqual(other.personal.cache,{'crew/one/guest':{wood:1}})
+  assert.ok(!Object.keys(other.shared.cache).some(k=>k.startsWith('crew/')))
+  assert.ok(!Object.keys(host.shared.cache).some(k=>k.startsWith('crew/')))
+})
+
+test('dedicated saves atomically commit both players and structures without allowing legacy client writes',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'elsewhere-shared-'))
+  let store=openWorldStore(dir,2,true)
+  t.after(async()=>{store.close();await rm(dir,{recursive:true,force:true,maxRetries:3})})
+  const {state,a,b}=pair()
+  const id='a'.repeat(32)
+  store.create(id,config,profiles.host)
+  store.load(id,'guest',profiles.guest)
+  assert.ok(a.build('wall'))
+  a.p=[3,0];b.p=[9,2]
+  const {shared,personal:host}=wire(state.checkpoint('host'))
+  const {personal:guest}=wire(state.checkpoint('guest'))
+  assert.ok(store.save({id},null,{}).message)
+  assert.equal(store.commitWorld(id,0,{host,guest},shared),1)
+  assert.throws(()=>store.commitWorld(id,0,{host:null},shared))
+  assert.throws(()=>store.commitWorld(id,1,{host:null,guest:{...guest,health:-1}},shared))
+  assert.throws(()=>store.commitWorld(id,1,{host:null},{...shared,structures:[{id:'bad'}]}))
+  store.close()
+  store=openWorldStore(dir,2,true)
+  const restored=store.load(id,'host',profiles.host)
+  assert.equal(restored.revision,1)
+  assert.deepEqual(restored.personal.p,a.p)
+  assert.equal(restored.shared.structures.length,1)
+  assert.equal(store.commitWorld(id,1,{guest:null},shared),2)
+  assert.equal(store.load(id,'guest',profiles.guest).personal,null)
+  assert.deepEqual(store.load(id,'host',profiles.host).personal.p,a.p)
+})
+
+test('one shelter fire damages shared walls once, either player can repair, and care persists across restarts',()=>{
+  const game={...config,mode:'survival'},state=new SharedState(game)
+  const a=player(state,'host',null,false,game),b=player(state,'guest',null,false,game)
+  a.bag.bedroll=1;a.bag.wall=1;b.bag.wood=1
+  assert.ok(a.use('bedroll'))
+  a.camYaw=Math.PI/2
+  assert.ok(a.use('wall'))
+  assert.ok(shelterAction(a,'rescue'))
+  assert.equal(a.shelter,b.shelter)
+  const wall=b.structures.find(s=>s.type==='wall'),hp=wall.hp,start=a.clock
+  a.clock=b.clock=start+15
+  advanceShelter(a,start)
+  advanceShelter(b,start)
+  assert.equal(wall.hp,hp-45)
+  assert.ok(shelterAction(b,'douse/0'))
+  assert.ok(shelterAction(b,'repair/0'))
+  assert.equal(a.shelter[0].condition,60)
+  assert.equal(wall.hp,hp-5)
+  a.livestock.pastures['0:0']=a.day
+  a.garments={boots:{dirt:1,wet:2,wear:3}}
+  a.tradeskills={known:[],day:a.day,squares:['0:0']}
+  assert.equal(b.livestock,a.livestock)
+  const {personal,shared}=wire(state.checkpoint('host'))
+  assert.equal(personal.shelter,undefined)
+  assert.equal(personal.livestock,undefined)
+  assert.equal(shared.garments,undefined)
+  assert.equal(shared.tradeskills,undefined)
+  assert.deepEqual(personal.garments,a.garments)
+  assert.deepEqual(personal.tradeskills,a.tradeskills)
+  const next=new SharedState(game,shared),fresh=player(next,'guest',null,false,game)
+  assert.equal(fresh.shelter[0].condition,60)
+  assert.equal(fresh.livestock.pastures['0:0'],a.day)
+  const returning=player(next,'host',restoreState(game,personal,shared),false,game)
+  assert.ok(shelterAction(fresh,'release/0'))
+  next.sync()
+  assert.equal(returning.shelter.length,0)
+  assert.ok(shelterAction(returning,'claim'))
+  assert.equal(fresh.shelter.length,1)
+  const bad=structuredClone(shared)
+  bad.shelter[0].walls=[shared.structures.find(s=>s.type==='bedroll').id]
+  assert.throws(()=>restoreState(game,personal,bad))
+})
+
+test('a recovered car supersedes the same traveller in stale personal street saves',()=>{
+  const {state,a}=pair()
+  const id='street/14'
+  const car={id,type:'car',model:0,modified:true,hp:90,fuel:25,p:[2,7],u:[0,-1],yaw:0,y:0,v:0}
+  a.vehicles[id]=car
+  const row={id,edge:'main',at:0,speed:1,trips:0,metres:0,stopped:0,p:[2,7],u:[0,-1],
+    shift:0,walk:false,indicator:0,braking:false,prev:[],next:[]}
+  a.traffic.sim.serial=14
+  a.traffic.sim.pending=[row]
+  const {shared,personal}=wire(state.checkpoint('host'))
+  assert.deepEqual(personal.roadLife.agents,[])
+  personal.roadLife.agents=[row,{...row,id:'street/13'}]
+  const restored=restoreState(config,personal,shared)
+  assert.deepEqual(restored.roadLife.agents.map(a=>a.id),['street/13'])
+  assert.deepEqual(restored.vehicles[id],car)
+  assert.equal(personal.roadLife.agents.length,2)
+  const guest=player(new SharedState(config,shared),'guest')
+  assert.ok(guest.traffic.sim.serial>=14)
+})

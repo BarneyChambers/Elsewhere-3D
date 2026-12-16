@@ -1,0 +1,380 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {CoopWorld} from '../src/coop-world.js'
+import {infected} from '../src/horde.js'
+import {useDoor} from '../src/interaction.js'
+import {items} from '../src/items.js'
+import {world,flat,advance} from './fixture.mjs'
+import {World} from '../Elsewhere/src/world.js'
+import {Game} from '../src/game.js'
+import {Land} from '../src/tiles.js'
+import {tile,dist} from '../src/geo.js'
+import {chooseSpawn} from '../src/spawn.js'
+
+test('a generated town shares its real atlas IDs, doors and nearest infected',()=>{
+  const atlas=new World('Rye'),land=new Land(atlas),nonce=0
+  const start={...chooseSpawn(atlas,nonce),seed:atlas.seed}
+  const a=new Game(start,{nonce,mode:'survival'}),b=new Game(start,{nonce,mode:'survival'})
+  const [x,y]=start.p.map(tile)
+  for(let i=x-1;i<=x+1;i++)for(let j=y-1;j<=y+1;j++){
+    const data=land.generate(i,j,0)
+    a.integrate(data)
+    b.integrate(structuredClone(data))
+  }
+  a.readyAtSpawn();b.readyAtSpawn()
+  const guest=new CoopWorld(b,{host:false,send(){}})
+  guest.update(.13,player(a))
+  let sent
+  const host=new CoopWorld(a,{host:true,send:data=>{sent=wire(data);guest.receive(sent)}})
+  const near=a.enemies.filter(z=>dist(z.p,b.p)<=56)
+  assert.ok(near.some(z=>z.id.includes('~')))
+  const doors=a.space.nearby(b.p,'doors',32)
+  assert.ok(doors.length)
+  for(const f of doors)a.space.open.add(f.id)
+  host.update(.13,player(b))
+  assert.equal(sent.actors.length,Math.min(near.length,40))
+  assert.equal(sent.doors.length,Math.min(doors.length,20))
+  assert.ok(sent.doors.every(([id])=>b.space.open.has(id)))
+  assert.equal(b.enemies.length,sent.actors.length)
+  assert.ok(guest.following)
+})
+
+const wire=message=>JSON.parse(JSON.stringify(message))
+const player=g=>({p:g.p,y:g.y,name:'Friend',paused:false})
+function scene(mode){
+  const tile=flat()
+  tile.doors.push({id:'hall/door',p:[0,-2],y:0,u:[1,0],out:[0,1],w:1.4,name:'Hall'})
+  tile.containers.push({id:'hall/shelf',p:[1,0],y:1,kind:'crate'})
+  const g=world({mode,testKit:false},tile)
+  g.ready=true
+  return g
+}
+function pair(mode='survival'){
+  const a=scene(mode),b=scene(mode),snapshots=[],intents=[]
+  const guest=new CoopWorld(b,{host:false,send:packet=>{
+    intents.push(wire(packet))
+    host.receive(wire(packet))
+  }})
+  const host=new CoopWorld(a,{host:true,send:packet=>{
+    snapshots.push(wire(packet))
+    guest.receive(wire(packet))
+  }})
+  function step(dt=.13){
+    guest.update(dt,player(a))
+    host.update(dt,player(b))
+  }
+  return {a,b,guest,host,step,snapshots,intents}
+}
+
+test('host clock and nearby doors converge, including denied and simultaneous use',()=>{
+  const {a,b,step}=pair('explore')
+  const door=a.space.nearby(a.p,'doors',4)[0]
+  a.clock=668
+  a.climateControl={sky:'Rain',rate:2}
+  step()
+  assert.equal(b.clock,668)
+  assert.deepEqual(b.climateControl,a.climateControl)
+  useDoor(a,door)
+  step()
+  assert.ok(b.space.open.has(door.id))
+  useDoor(b,door)
+  step()
+  assert.ok(!a.space.open.has(door.id))
+  a.space.blocked.add(door.id)
+  useDoor(b,door)
+  step()
+  assert.ok(!b.space.open.has(door.id))
+  a.space.blocked.delete(door.id)
+  useDoor(b,door);useDoor(a,door)
+  step()
+  assert.ok(a.space.open.has(door.id)&&b.space.open.has(door.id))
+})
+
+test('guest only receives committed stock, even across a simultaneous search and packet replay',()=>{
+  const {a,b,host,guest,step,intents,snapshots}=pair()
+  const f=a.space.nearby(a.p,'containers',4)[0]
+  a.cache[f.id]={wood:2,coat:1}
+  step()
+  assert.deepEqual(b.cache[f.id],a.cache[f.id])
+  b.transfer(f,'wood',2)
+  b.wearFrom(f,'coat')
+  assert.equal(b.bag.wood,undefined)
+  assert.equal(a.transfer(f,'wood',1),1)
+  step()
+  assert.equal(b.bag.wood,1)
+  assert.equal(b.equip.body,'coat')
+  assert.deepEqual(a.cache[f.id],{})
+  assert.deepEqual(b.cache[f.id],{})
+  host.receive(intents[0])
+  guest.receive(snapshots.at(-1))
+  assert.equal(b.bag.wood,1)
+  assert.equal(b.bag.coat,1)
+  assert.equal(a.bag.wood,1)
+})
+
+test('host can pass a dropped stack to the guest without colliding with local drop IDs',()=>{
+  const {a,b,step}=pair('explore')
+  a.drop('water');b.drop('beans')
+  step()
+  const f=b.drops.find(d=>d.name==='Shared supplies')
+  assert.ok(f)
+  assert.equal(b.drops.length,2)
+  b.transfer(f,'water')
+  step()
+  assert.equal(a.bag.water,1)
+  assert.equal(b.bag.water,3)
+  assert.equal(a.drops.length,0)
+  assert.equal(b.drops.length,1)
+  assert.equal(b.cache[b.drops[0].id].beans,1)
+})
+
+test('host and guest can search a defeated infected, while mission supplies stay private',()=>{
+  const {a,b,step}=pair()
+  const f=a.space.nearby(a.p,'containers',4)[0]
+  a.mission=b.mission={cache:f.id}
+  a.cache[f.id]={cell:1}
+  a.killed['street/1']=a.clock
+  a.addDrop([1,0],'infected','street/1',{soap:1})
+  step()
+  assert.equal(b.cache[f.id],undefined)
+  const shared=b.drops.find(d=>d.name==='Shared supplies')
+  b.transfer(shared,'soap')
+  step()
+  assert.equal(b.bag.soap,1)
+  assert.equal(a.drops.length,0)
+  assert.equal(b.drops.length,0)
+})
+
+test('a backpack filled in transit leaves only the accepted overflow at the guest’s feet',()=>{
+  const {a,b,step}=pair()
+  const f=a.space.nearby(a.p,'containers',4)[0]
+  a.cache[f.id]={wood:2}
+  step()
+  b.transfer(f,'wood',2)
+  b.bag.scrap=200
+  step()
+  assert.equal(b.bag.wood,undefined)
+  assert.equal(b.drops.length,1)
+  assert.equal(b.cache[b.drops[0].id].wood,2)
+  assert.deepEqual(a.cache[f.id],{})
+})
+
+test('a stalled link never charges an unsent pickup and retries against current stock',()=>{
+  const {a,b,guest,host,step,snapshots}=pair('explore')
+  const f=a.space.nearby(a.p,'containers',4)[0]
+  a.cache[f.id]={wood:3}
+  let writes=0
+  a.onSave=b.onSave=()=>writes++
+  step()
+  const send=host.send
+  host.send=()=>false
+  b.transfer(f,'wood',2)
+  b.transfer(f,'wood',2)
+  step()
+  assert.equal(a.cache[f.id].wood,3)
+  assert.equal(b.bag.wood,undefined)
+  assert.equal(writes,0)
+  assert.equal(a.transfer(f,'wood',1),1)
+  host.send=send
+  step()
+  assert.deepEqual(snapshots.at(-1).receipts,[[1,2,null],[2,0,null]])
+  assert.equal(a.bag.wood,1)
+  assert.equal(b.bag.wood,2)
+  assert.deepEqual(a.cache[f.id],{})
+  assert.deepEqual(b.cache[f.id],{})
+  assert.equal(writes,2)
+  a.drop('water')
+  step()
+  b.transfer(b.drops[0],'water')
+  host.send=()=>false
+  step()
+  guest.dispose()
+  host.reset()
+  assert.equal(a.cache[a.drops[0].id].water,1)
+  assert.equal(b.drops.length,0)
+})
+
+test('a stale pose preserves ticket guards and a delayed receipt settles once',()=>{
+  const {a,b,host,guest,step,intents}=pair()
+  const f=a.space.nearby(a.p,'containers',4)[0]
+  a.cache[f.id]={wood:2}
+  step()
+  b.transfer(f,'wood')
+  // No response can precede the actual send of its request.
+  guest.receive({kind:'snapshot',seq:2,receipts:[[1,1,null]]})
+  assert.equal(b.bag.wood,undefined)
+  host.sent=2
+  let delayed
+  const send=host.send
+  host.send=packet=>{delayed=wire(packet)}
+  step()
+  guest.update(.1,null)
+  host.update(.1,null)
+  assert.equal(b.transfer(f,'wood'),0)
+  guest.receive(delayed)
+  guest.receive(delayed)
+  assert.equal(b.bag.wood,1)
+  host.send=send
+  step()
+  host.receive(intents[0])
+  host.receive({...intents[0],seq:2})
+  step()
+  assert.equal(a.cache[f.id].wood,1)
+  assert.equal(b.cache[f.id].wood,1)
+  assert.equal(guest.pending.size,0)
+})
+
+test('distant changes persist across resets until a fresh row replaces them',()=>{
+  const {a,b,step,guest}=pair('explore')
+  const f=b.space.nearby(b.p,'containers',4)[0],door=b.space.nearby(b.p,'doors',4)[0]
+  a.p=[150,0]
+  a.cache[f.id]={wood:1}
+  b.cache[f.id]={wood:1}
+  step()
+  useDoor(b,door)
+  b.transfer(f,'wood')
+  guest.reset()
+  assert.ok(b.coopDirty.stock.has(f.id)&&b.coopDirty.doors.has(door.id))
+  b.harvest.regrowth[f.id]=b.clock+100
+  a.p=[0,0]
+  step()
+  assert.ok(!b.coopDirty.stock.size&&!b.coopDirty.doors.size)
+  assert.ok(b.coopLive.stock.has(f.id)&&b.coopLive.doors.has(door.id))
+  assert.ok(!Object.hasOwn(b.harvest.regrowth,f.id))
+})
+
+test('promotion keeps the latest actor state and personal drops, discarding temporary mirrors',()=>{
+  const {a,b,guest,step}=pair()
+  const z=infected('street/10',[1,-1],a.seedInt)
+  a.enemies.push(z)
+  a.drop('water')
+  b.drop('beans')
+  step()
+  z.p=[3,-1]
+  z.hp=18
+  step()
+  assert.notDeepEqual(b.enemies[0].p,z.p)
+  const mirror=b.drops.find(f=>f.id.startsWith('drop/party/'))
+  b.storeUntil(mirror.id,'water',b.clock+100)
+  guest.dispose()
+  const leader=new CoopWorld(b,{host:true,send(){}})
+  assert.deepEqual(b.enemies[0].p,z.p)
+  assert.equal(b.enemies[0].hp,18)
+  assert.equal(b.drops.length,1)
+  assert.equal(b.cache[b.drops[0].id].beans,1)
+  assert.ok(!Object.hasOwn(b.cache,mirror.id)&&!Object.hasOwn(b.storedExpiry,mirror.id))
+  assert.equal(b.transfer(mirror,'water'),0)
+  leader.dispose()
+})
+
+test('shared infected use host movement and health, then resume local simulation out of range',()=>{
+  const {a,b,guest,step}=pair()
+  const z=infected('house/1/front',[0,-2],a.seedInt)
+  a.enemies.push(z)
+  step()
+  assert.equal(b.enemies[0].id,z.id)
+  assert.equal(b.enemies[0].outfit,z.outfit)
+  z.p=[0,-1]
+  step()
+  guest.update(.04,player(a))
+  assert.ok(b.enemies[0].p[1]>-2&&b.enemies[0].p[1]<-1)
+  const before=z.hp
+  b.horde.hurt(b.enemies[0],23,1,null,true)
+  assert.equal(z.hp,before)
+  step()
+  assert.equal(z.hp,before-23)
+  assert.equal(b.enemies[0].hp,z.hp)
+  b.horde.hurt(b.enemies[0],110)
+  step()
+  assert.equal(b.enemies[0].hp,0)
+  assert.equal(a.stats.assists,1)
+  assert.ok(Object.hasOwn(b.killed,z.id))
+  a.p=[150,0]
+  step()
+  assert.ok(!guest.following)
+  guest.dispose()
+  assert.ok(!b.coopWorld)
+})
+
+test('host pursuit can target and injure a nearer guest without hurting the host',()=>{
+  const {a,b,step}=pair()
+  a.p=[8,0]
+  const z=infected('outside',[0,-.98],a.seedInt)
+  z.wait=z.sight=0
+  a.enemies.push(z)
+  step()
+  for(let i=0;i<10;i++){
+    advance(a,.13)
+    advance(b,.13)
+    step()
+  }
+  assert.ok(b.health<100)
+  assert.equal(a.health,100)
+})
+
+test('bounded world channels suppress idle traffic and recover from backpressure and one-sided resets',()=>{
+  const {a,b,host,step,snapshots}=pair()
+  for(let i=0;i<250;i++)a.enemies.push(infected(('test/'+i).padEnd(96,'a'),[i%20,i%15],a.seedInt))
+  for(let i=0;i<60;i++)step(1/60)
+  assert.equal(snapshots.length,1)
+  assert.equal(b.enemies.length,40)
+  const bytes=Buffer.byteLength(JSON.stringify({type:'world',data:snapshots[0]}))
+  assert.ok(bytes<16384)
+  const send=host.send
+  host.send=()=>false
+  a.enemies[0].hp=12
+  step()
+  host.send=send
+  step()
+  assert.equal(b.enemies.find(z=>z.id===a.enemies[0].id).hp,12)
+  host.reset()
+  a.clock=1277
+  step()
+  assert.equal(b.clock,a.clock)
+  a.p=[101,0]
+  step()
+  assert.equal(snapshots.at(-1).actors,null)
+})
+
+test('full replacement fits one relay message with 250 active actors, dense doors and stocked shelves',()=>{
+  const g=scene('survival'),tile=g.space.get(g.p)
+  for(let i=0;i<250;i++){
+    const id=String(i).padStart(96,'a')
+    g.enemies.push(infected(id,[i%21,i%9],g.seedInt))
+    if(i<25)tile.doors.push({id,p:[1,1],y:0})
+    if(i<16){
+      tile.containers.push({id,p:[1,0],y:1,kind:'crate'})
+      g.cache[id]=Object.fromEntries(Object.keys(items).slice(0,32).map(k=>[k,9999]))
+    }
+  }
+  let packet
+  const host=new CoopWorld(g,{host:true,send:data=>{packet=data}})
+  host.update(1/60,player(g))
+  assert.equal(packet.actors.length,40)
+  assert.equal(packet.doors.length,20)
+  assert.ok(packet.stock.length>0)
+  assert.ok(Buffer.byteLength(JSON.stringify({type:'world',data:packet}))<16384)
+})
+
+test('invalid roles, IDs, amounts, nonlocal actions and malformed records are ignored',()=>{
+  const {a,b,host,guest,step}=pair()
+  const f=a.space.nearby(a.p,'containers',4)[0]
+  a.cache[f.id]={wood:1}
+  step()
+  host.receive({kind:'snapshot',seq:2,clock:[1,'Rain',1]})
+  assert.notEqual(a.clock,1)
+  host.receive({kind:'intent',seq:2,commands:[['take',f.id,'wood',-1,1],['take',f.id,'__proto__',1,2],['door','constructor',true],[]]})
+  guest.receive({kind:'snapshot',seq:2,clock:[Infinity,'Rain',1],actors:[['invalid']],doors:[['__proto__',true]],stock:[
+    [f.id,JSON.parse('{"__proto__":{"polluted":true}}')],['prototype',{wood:1}],['drop/1',{},NaN,0,0]
+  ]})
+  assert.ok(Number.isFinite(b.clock))
+  assert.equal({}.polluted,undefined)
+  assert.deepEqual(b.cache[f.id],{wood:1})
+  assert.equal(b.space.open.size,0)
+  assert.equal(a.space.open.size,0)
+  b.p=[20,0]
+  host.update(.14,player(b))
+  host.receive({kind:'intent',seq:3,commands:[['take',f.id,'wood',1,3],['door','hall/door',true]]})
+  assert.equal(a.space.open.size,0)
+  assert.equal(a.cache[f.id].wood,1)
+})

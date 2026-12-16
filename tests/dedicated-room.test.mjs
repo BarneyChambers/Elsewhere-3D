@@ -1,0 +1,148 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {once} from 'node:events'
+import {mkdtemp,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {setTimeout as pause} from 'node:timers/promises'
+import {WebSocket} from 'ws'
+import {createGameServer} from '../tools/serve.mjs'
+
+const identity={build:'a'.repeat(64),protocol:2}
+const hostKey='e'.repeat(64)
+const owner={...identity,type:'host',name:'Ash',outfit:'hiker',hostKey}
+const create={...owner,seed:'Rye',nonce:2,mode:'explore'}
+const invite=room=>({...identity,type:'join',name:'Oak',outfit:'fisherman',room})
+
+async function server(t){
+  const worldDir=await mkdtemp(join(tmpdir(),'elsewhere-dedicated-'))
+  let service,origin
+  const connections=new Set()
+  async function restart(){
+    await stop()
+    service=createGameServer({hostKey,worldDir,dedicated:true,serverBuild:identity.build})
+    service.server.listen(0,'127.0.0.1')
+    await once(service.server,'listening')
+    origin='http://127.0.0.1:'+service.server.address().port
+  }
+  async function stop(){
+    if(!service)return
+    const closed=once(service.server,'close')
+    for(const ws of connections)ws.terminate()
+    connections.clear()
+    await service.stop()
+    await closed
+    service=null
+  }
+  t.after(async()=>{
+    await stop()
+    await rm(worldDir,{recursive:true,force:true,maxRetries:3})
+  })
+  await restart()
+  const open=async hello=>{
+    const socket=new WebSocket(origin.replace('http','ws')+'/ws',{origin})
+    connections.add(socket)
+    let seq=0
+    const client={state:{},out:[],frames:0}
+    socket.on('message',buffer=>{
+      const m=JSON.parse(buffer)
+      if(m.type==='frame'){
+        Object.assign(client.state,m.data)
+        client.peer=m.peer
+        client.frames++
+      }else client.out.push(m)
+    })
+    const send=m=>socket.send(JSON.stringify(m))
+    async function until(condition){
+      const end=Date.now()+45000
+      while(!condition()){
+        if(Date.now()>end||socket.readyState===3)throw Error('Server update failed: '+condition+' '+client.out.at(-1)?.message)
+        await pause(25)
+      }
+    }
+    async function next(type){
+      await until(()=>client.out.some(m=>m.type===type))
+      return client.out.splice(client.out.findIndex(m=>m.type===type),1)[0]
+    }
+    async function play(){
+      send({type:'load'})
+      await next('ready')
+      send({type:'active'})
+      await until(()=>client.frames)
+    }
+    const controls=(camYaw,input={})=>send({type:'controls',seq:++seq,data:{camYaw,input,paused:false,pitch:.15}})
+    const act=data=>send({type:'action',seq:++seq,data})
+    await once(socket,'open')
+    send(hello)
+    return Object.assign(client,{until,next,play,send,controls,act})
+  }
+  return {open,restart}
+}
+
+test('a dedicated room accepts inputs only, and requires a matching game and protocol',async t=>{
+  const {open}=await server(t)
+  for(const hello of [{...create,protocol:1},{...create,build:'b'.repeat(64)}]){
+    const c=await open(hello)
+    assert.match((await c.next('error')).message,/Reload/)
+  }
+  for(const type of ['pose','world','checkpoint']){
+    const c=await open(create)
+    const welcome=await c.next('welcome')
+    assert.ok(welcome.dedicated&&!welcome.leader)
+    c.send({type,p:[1,2],shared:{},personal:{}})
+    await c.next('error')
+  }
+})
+
+test('two independent clients gather, build and spawn a shared car, then restore from disk guest first',{timeout:120000},async t=>{
+  const {open,restart}=await server(t)
+  const a=await open(create),{room}=await a.next('welcome')
+  const b=await open(invite(room))
+  await b.next('welcome')
+  await Promise.all([a.play(),b.play()])
+  await a.until(()=>a.peer&&b.peer)
+  const camp=a.state.drops.find(f=>f.id==='drop/camp-kit')
+  assert.ok(camp)
+  const start=a.state.p
+  const angle=Math.atan2(camp.p[0]-start[0],start[1]-camp.p[1])
+  for(let i=0;i<40&&Math.hypot(a.state.p[0]-camp.p[0],a.state.p[1]-camp.p[1])>2.1;i++){
+    a.controls(angle,{w:true})
+    await pause(80)
+  }
+  a.controls(angle)
+  await a.until(()=>a.state.speed<.2)
+  a.act({cmd:'pack',kind:'take',source:camp.id,k:'wall'})
+  await a.until(()=>a.state.pack.bag.wall===1)
+  for(let i=0;i<8&&!a.state.structures.length;i++){
+    a.act({cmd:'use',k:'wall',camYaw:i*.76,pitch:.15})
+    await pause(180)
+  }
+  await b.until(()=>b.state.structures.some(s=>s.type==='wall'))
+  assert.equal(a.state.pack.bag.wall,undefined)
+  assert.equal(b.state.structures.length,1)
+  const car=c=>c.state.transport.cars.find(v=>v.id.startsWith('explore/car/'))
+  for(let i=0;i<8&&!car(a);i++){
+    a.act({cmd:'spawnCar',model:5,scheme:0,camYaw:3-i*.78,pitch:.15})
+    await pause(200)
+  }
+  await b.until(()=>car(b))
+  assert.equal(car(b).id,car(a).id)
+  assert.deepEqual(car(b).p,car(a).p)
+  a.send({type:'save',seq:1})
+  await a.next('saved')
+  a.send({type:'leave'})
+  await b.until(()=>!b.peer)
+  const clock=b.state.clock
+  await b.until(()=>b.state.clock>clock)
+  await restart()
+  const rejoined=await open(invite(room)),welcome=await rejoined.next('welcome')
+  assert.equal(welcome.shared.version,2)
+  assert.ok(welcome.shared.vehicles[car(b).id])
+  assert.equal(welcome.shared.structures[0].id,b.state.structures[0].id)
+  assert.equal(welcome.personal.outfit,'fisherman')
+  assert.equal(welcome.peer,null)
+  await rejoined.play()
+  await rejoined.until(()=>car(rejoined))
+  assert.equal(car(rejoined).id,car(b).id)
+  assert.equal(rejoined.state.structures.length,1)
+})

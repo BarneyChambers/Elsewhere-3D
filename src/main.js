@@ -17,6 +17,8 @@ import {shiftGear} from './gearbox.js'
 import {DriverInput} from './drive-input.js'
 import {FlightYoke} from './air-input.js'
 import {GamePointer} from './game-pointer.js'
+import {CoopSession,inviteRoom} from './coop-session.js'
+import {menuAction,keyAction} from './server-actions.js'
 import {FrameTimes} from './frame-times.js'
 import {drawFlightStick} from './aircraft-hud.js'
 import {aircraftKey,movedPlanes} from './aircraft.js'
@@ -89,6 +91,7 @@ document.documentElement.style.setProperty('--murals','url("'+GAME_FILES.images.
 class App{
   constructor(){
     const params=new URLSearchParams(location.search)
+    try{sessionStorage.removeItem('elsewhere-load')}catch{}
     this.wheel=new DriverInput()
     this.pointer=new GamePointer(canvas)
     this.dragOnly=params.get('capture')==='off'
@@ -105,6 +108,16 @@ class App{
     this.events();this.home()
     requestAnimationFrame(t=>this.loop(t))
     const linked=()=>{
+      const room=inviteRoom(location.hash)
+      if(this.online||this.loading||this.game)return
+      if(room){this.lobby(room);return}
+      const key=new URLSearchParams(location.hash.slice(1)).get('host')
+      if(/^[0-9a-f]{64}$/.test(key||'')){
+        this.hostKey=key
+        history.replaceState(null,'',location.pathname+location.search)
+        this.lobby()
+        return
+      }
       const siege=params.has('siege')
       const link=readLocation(location.hash)||(siege&&{seed:params.get('siege').trim().slice(0,80)||this.seed,point:null})
       if(link&&!this.loading&&!this.game){
@@ -151,6 +164,7 @@ class App{
     await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,release})
   }
   home(){
+    this.leaveRoom()
     this.releaseRun()
     this.endSurvey()
     this.fitting.clear()
@@ -161,6 +175,101 @@ class App{
     $('home').inert=false;$('home').hidden=false;$('panel').hidden=$('hud').hidden=$('loading').hidden=true
     mainMenu(this.saved,this.settings);update('messages','')
     document.title='Elsewhere 3D'
+  }
+  async lobby(room=null){
+    const data={room,seed:randomSeed(),name:room?'Guest':'Host',
+      outfit:room?'female-mechanic':'hiker',mode:'explore',checking:location.protocol!=='file:'}
+    this.show('multiplayer',data)
+    if(!data.checking)return
+    try{
+      const key=room||this.hostKey
+      const response=await fetch('/worlds',{cache:'no-store',signal:AbortSignal.timeout(10000),
+        headers:key?{Authorization:'Bearer '+key}:{}})
+      if(response.ok){
+        const {worlds}=await response.json()
+        data.worlds=worlds
+        data.pick=!room&&worlds.length>0
+        if(room&&worlds[0]?.name){
+          data.returning=true
+          data.name=worlds[0].name;data.outfit=worlds[0].outfit
+        }
+      }else if(response.status===403){
+        data.error=room?'This invite is unavailable. Ask for a new link.':'Open your private host shortcut or use an invite to join a world.'
+      }else if(response.status!==404)throw Error()
+    }catch{data.error='Could not reach your worlds. Check your connection and try again.'}
+    data.checking=false
+    if(this.panelId==='multiplayer'&&this.data===data)panel(this)
+  }
+  leaveRoom(){
+    this.online?.finish()
+    this.online=null
+    $('crewHud').textContent=''
+    if(this.panelId==='multiplayer'||this.game){
+      if(inviteRoom(location.hash))history.replaceState(null,'',location.pathname+location.search)
+    }
+  }
+  openRoom(index){
+    if(this.panelId!=='multiplayer'||this.online&&this.online.state!=='closed')return
+    const d=this.data
+    const selected=d.pick&&d.worlds[index]
+    if(d.checking||d.error||d.pick&&!selected)return
+    if(selected){
+      d.name=selected.name;d.outfit=selected.outfit
+    }else if(!d.returning){
+      d.name=$('crewName').value.trim()||(d.room?'Guest':'Host')
+      d.outfit=$('crewOutfit').value
+    }
+    if(!d.room&&!selected){
+      d.seed=$('crewSeed').value.trim()||randomSeed()
+      d.mode=document.querySelector('input[name="crewMode"]:checked').value
+    }
+    const hello={build:GAME_FILES.build,name:d.name,outfit:d.outfit,...(d.room?
+      {type:'join',room:d.room}:selected?{type:'host',room:selected.room,hostKey:this.hostKey}:
+      {type:'host',seed:d.seed,mode:d.mode,hostKey:this.hostKey,
+        nonce:crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff})}
+    for(const b of document.querySelectorAll('[data-do^="openRoom"],[data-do="newWorld"]'))b.disabled=true
+    $('crewProblem').textContent='Connecting…'
+    const session=this.online=new CoopSession({hello,origin:location.origin,change:()=>{
+      if(this.online!==session)return
+      if(this.panelId==='multiplayer'&&(!session.host||selected)&&session.state==='online'){
+        this.setOut()
+      }else if(this.panelId==='multiplayer'||this.panelId==='pause')panel(this)
+      else if(this.game?.ready&&session.problem)this.game.message(session.problem,7)
+    }})
+    session.connect()
+  }
+  setOut(){
+    const s=this.online
+    if(this.panelId!=='multiplayer'||s?.state!=='online')return
+    this.outfit=s.profile.outfit
+    this.link=null
+    s.load()
+    try{this.start({...s.settings,testKit:true,saved:s.restore()})}
+    catch(e){this.error(e)}
+  }
+  roomFrame(t,dt){
+    const s=this.online
+    if(!s||this.loading)return
+    s.step(t,dt,!this.playing)
+    if(s.dedicated&&!this.playing)s.input(this.input,true,t)
+    if(!this.game||t<this.nextCrewStatus)return
+    this.nextCrewStatus=t+300
+    const status=s.status,ping=s.state==='online'&&s.rtt!=null?s.rtt+' ms':''
+    const hud=$('crewHud')
+    hud.textContent=s.state==='closed'?'Offline · room closed':status
+    hud.toggleAttribute('data-wait',!this.game.peer)
+    if($('crewStatus'))$('crewStatus').textContent=status
+    if($('crewPing'))$('crewPing').textContent=ping
+    if(s.durable&&this.panelId==='pause')this.saveStatus(s.saveStatus)
+  }
+  async copyInvite(){
+    const field=$('crewLink'),note=$('copyResult')
+    if(!field||!note)return
+    field.select()
+    try{
+      await navigator.clipboard.writeText(field.value)
+      note.textContent='Invite copied. Send it to your guest.'
+    }catch{note.textContent='Link selected. Use Copy to share it.'}
   }
   async initView(outfit,companion,traffic){
     this.view??=new View(canvas,this.settings)
@@ -185,7 +294,7 @@ class App{
     update('messages','');loading(seed,.06,'Finding a settlement…')
     if(!benchmark)this.lock()
     try{
-      this.releaseSlot=release||(!benchmark&&await claimRun(runId(saved||{seed,nonce,mode})))
+      this.releaseSlot=release||(!this.online&&!benchmark&&await claimRun(runId(saved||{seed,nonce,mode})))
       this.world?.close()
       const world=this.world=new Generator()
       const outfit=benchmark?'hiker':saved?.outfit||this.outfit
@@ -196,6 +305,7 @@ class App{
       const eager=flyTo&&sectorWorkers(navigator)>2
       const create=begin.then(start=>{
         const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege,rules})
+        this.online?.prepare(g)
         if(eager&&this.world===world&&this.loading)this.surveyFlight(g,setup)
         return {start,g}
       })
@@ -218,8 +328,9 @@ class App{
     g.onSave=()=>this.save()
     g.sound=(ev,p,amp,y,follow)=>this.audio.play(ev,g,p,amp,y,follow)
     g.onDead=()=>{
+      if(this.online?.durable)this.online.save()
       if(this.panelId)this.resume(false)
-      if(!g.benchmark){
+      if(!g.benchmark&&!this.online){
         if(this.saved&&runId(this.saved)===runId(g))this.saved=null
         this.lastWrite=this.records.died(runId(g)).catch(()=>{this.saveWarning=true})
         this.lastWrite.then(()=>this.prepareSaves())
@@ -229,6 +340,7 @@ class App{
     }
   }
   async populate(g,start,resume=false,travel=false,flyTo=null,attempt=0){
+    this.online?.suspend()
     this.tileStream=new SectorStream(this.world,g)
     const tiles=this.order(g,1)
     let lighting
@@ -245,7 +357,24 @@ class App{
     loading(start.town,.88,'Preparing light and shadows…')
     const error=await lighting
     if(error)throw error
+    if(this.online?.dedicated&&!this.online.simReady){
+      loading(start.town,.91,'Joining the dedicated world…')
+      await this.online.waitReady()
+    }
     g.readyAtSpawn(resume,travel)
+    if(this.online){
+      // Offset only the arriving guest. Both players still generate the
+      // exact same starting area, mission and containers from seed + nonce.
+      if(!travel&&!resume&&!this.online.host){
+        const spot=g.space.safeSpot([g.p[0]+Math.cos(g.yaw)*1.85,g.p[1]+Math.sin(g.yaw)*1.85],.46,true,3,null,g.y)
+        if(spot){g.p=spot;g.y=g.space.height(spot,g.y);g.room=g.space.room(spot,g.y);g.updateContext()}
+      }
+      this.online.attach(g,()=>{
+        if(this.game===g&&['loot','pack'].includes(this.panelId))panel(this)
+      },(id,data)=>{
+        if(this.game===g&&this.playing&&!this.panelId&&!this.loading&&!g.dead)this.show(id,data)
+      })
+    }
     if(g.needsRally&&!g.flight){
       if(attempt>=3)throw Error('No streets can hold this horde. Try another starting point.')
       return this.rally(g,attempt)
@@ -255,7 +384,7 @@ class App{
     loading(start.town,.96,'Preparing the first frame…')
     // A link can change both position and time of day. Resolve its wildlife
     // only after applying the view, without advancing the simulation clock.
-    g.wildlife.stream(g)
+    if(!g.serverReplica)g.wildlife.stream(g)
     await Promise.all([new Promise(r=>requestAnimationFrame(r)),this.view.wildlife.prepare(this.view,g)])
     const first=performance.now()
     this.view.draw(g,.035)
@@ -345,6 +474,7 @@ class App{
     const ride=g.trainTrip
     const to=ride?ride.ticket:this.data?.selected
     if(!ride&&this.panelId!=='departures'||!to||canTravel(g,to))return
+    if(this.online?.dedicated)return this.travel({seed:g.seed,trip:{source:this.data.fixture.id,id:to.id,line:to.line}})
     this.endSurvey()
     if(ride)leaveTrainTrip(g)
     else this.save()
@@ -370,9 +500,20 @@ class App{
   async travel(q=this.atlas.view){
     const g=this.game
     if(!q)return
+    if(this.online&&q.seed!==g.seed){this.show('pause');return}
+    if(g&&this.online?.dedicated){
+      const target=await this.online.regroup(q.regroup||q.trip?null:[q.x,q.y],q.trip)
+      if(this.game!==g)return
+      if(!target){
+        this.show('pause')
+        g.message('Cannot travel there right now. Try again on foot.',4)
+        return
+      }
+      q={...q,x:target[0],y:target[1]}
+    }
     this.seed=q.seed;this.point=[q.x,q.y]
     if(!g||g.seed!==q.seed){this.atlas.hide();this.show('new');return}
-    this.save()
+    if(!this.online?.dedicated)this.save()
     this.endSurvey()
     this.loading=true;this.playing=false;this.panelId='';this.atlas.hide();this.lock()
     $('hud').hidden=$('panel').hidden=true;loading(g.seed,.09,'Travelling to the selected location…')
@@ -388,6 +529,7 @@ class App{
   }
   save(){
     const g=this.game
+    if(this.online)return this.online.save()
     if(!g?.ready||g.dead||g.benchmark||this.loading||g.trainTrip||this.panelId==='error')return
     let state
     this.saveProblem=''
@@ -411,8 +553,14 @@ class App{
   async saveAndQuit(){
     if(this.game?.benchmark){this.home();return}
     this.show('saving')
-    if(await this.save())this.home()
-    else this.show('saveFailed')
+    if(await this.save()){
+      const list=this.online?.durable&&this.online.host
+      this.home()
+      if(list)this.lobby()
+    }else{
+      if(this.online)this.saveProblem=this.online.saveProblem||'The world server did not confirm the save.'
+      this.show('saveFailed')
+    }
   }
   async export(selected){
     let world=selected?null:this.world
@@ -470,6 +618,7 @@ class App{
   }
   close(){
     if(this.opening||this.panelId==='saving')return
+    if(this.panelId==='multiplayer')this.leaveRoom()
     if(this.panelId==='new')this.fitting.clear()
     this.photo?.dispose();this.photo=null
     if(['results','death','error'].includes(this.panelId)){this.home();return}
@@ -511,6 +660,7 @@ class App{
     if(!this.dragOnly&&this.settings.captureMouse)this.pointer.request()
   }
   error(e){
+    if(this.online)this.online.finish()
     if(this.loading){
       this.endSurvey()
       // A partial arrival must never replace the last playable checkpoint.
@@ -522,10 +672,24 @@ class App{
   async cmd(raw){
     if(this.opening||this.panelId==='saving')return
     const [cmd,k]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
+    if(g&&this.online?.dedicated)this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data))
     this.audio.unlock()
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
       this.audio.play(cmd==='close'||cmd==='resume'?'back':'ui')
-    if(cmd==='new'){
+    if(cmd==='multiplayer')this.lobby()
+    else if(cmd==='openRoom')this.openRoom(k)
+    else if(cmd==='newWorld'||cmd==='myWorlds'){
+      if(this.panelId!=='multiplayer'||this.online&&this.online.state!=='closed')return
+      this.data.pick=cmd==='myWorlds'
+      panel(this)
+    }
+    else if(cmd==='reloadWorlds')this.lobby(this.data.room)
+    else if(cmd==='setOut')this.setOut()
+    else if(cmd==='copyInvite')await this.copyInvite()
+    else if(cmd==='regroup'&&g?.peer){
+      const [x,y]=g.peer.p
+      await this.travel({seed:g.seed,x:x+1.8,y,regroup:true})
+    }else if(cmd==='new'){
       this.rules=standardRules;this.rulesOpen=false
       this.seed=randomSeed();this.point=null;this.siege=false;this.mode='survival';this.show('new')
     }else if(cmd==='begin'||cmd==='retry'){
@@ -664,7 +828,10 @@ class App{
       if(k!=='off'&&!el.reportValidity())return
       if(alarmSetting(g,k==='off'?-1:el.valueAsNumber/60000)){this.save();this.show('pack')}
     }
-    else if(cmd==='motors')await motorAction(this,k,panel)
+    else if(cmd==='motors'&&k==='spawn'&&this.online?.dedicated&&this.motors?.catalog&&g.mode==='explore'){
+      this.lastCar={model:this.motors.model,scheme:this.motors.preview?.scheme}
+      this.resume()
+    }else if(cmd==='motors')await motorAction(this,k,panel)
     else if(cmd==='motorsPage')this.show('journal',{group:'Cars',motors:this.data?.motors})
     else if(cmd==='shops')this.show('journal',{group:'Shops'})
     else if(cmd==='searchShops'&&this.panelId==='journal'&&this.group==='Shops')await extendDirectory(this,panel)
@@ -736,7 +903,7 @@ class App{
       if(this.data?.vehicle&&g.serviceVehicle(k,this.data)){this.save();panel(this)}
     }else if(cmd==='take'||cmd==='stow'||cmd==='all'){
       const c=this.data
-      if(cmd==='all')for(const [id,n] of Object.entries(g.cache[c.id]))g.transfer(c,id,n)
+      if(cmd==='all')for(const [id,n] of Object.entries(g.cache[c.id]||{}))g.transfer(c,id,n)
       else g.transfer(c,k,1,cmd==='stow')
       if(!Object.keys(g.cache[c.id]||{}).length&&!c.storage){g.cleanDrop(c);this.resume()}
       else panel(this)
@@ -761,7 +928,7 @@ class App{
       panel(this)
     }else if(cmd==='ride'&&this.panelId==='departures'){
       this.save()
-      if(startTrainTrip(g,this.data.id,this.data.selected))this.resume()
+      if(!this.online?.dedicated&&startTrainTrip(g,this.data.id,this.data.selected))this.resume()
       else await this.board()
     }else if(cmd==='board')await this.board()
     else if(cmd==='inspect'){
@@ -947,7 +1114,12 @@ class App{
       }
       if(!document.pointerLockElement&&this.playing&&performance.now()-this.pointer.requestedAt>380&&!this.game.benchmark)this.show('pause')
     })
-    addEventListener('pagehide',()=>{closeExpedition(this.game);this.audio.active(false);if(this.panelId!=='saving')this.save()})
+    addEventListener('pagehide',e=>{
+      closeExpedition(this.game)
+      this.audio.active(false)
+      if(this.panelId!=='saving')this.save()
+      if(!e.persisted)this.online?.finish()
+    })
     addEventListener('blur',()=>{
       this.benchmark?.flag('Lost focus')
       this.release()
@@ -1000,7 +1172,7 @@ class App{
           if(key==='KeyB'||key==='KeyJ'){this.show(key==='KeyB'?'craft':'journal');return}
           const index=actionKeys.indexOf(key)
           if(index>=0){e.preventDefault();editAction(this,index,e.shiftKey?null:this.selected);return}
-          if(key==='KeyX'){switchGun(g,key);this.packChanged=true;panel(this);return}
+          if(key==='KeyX'){this.online?.command(keyAction(key));switchGun(g,key);this.packChanged=true;panel(this);return}
         }
         if(this.panelId==='loot'&&key==='Tab'){e.preventDefault();if(!e.repeat)this.show('pack');return}
         if(key==='KeyT'&&this.panelId==='garage'){this.close();return}
@@ -1019,6 +1191,11 @@ class App{
       this.benchmark?.flag('Player input')
       this.keys.add(key)
       if(e.repeat)return
+      if(g.serverReplica&&key==='KeyE'&&(g.passenger||e.shiftKey&&!g.driving&&g.peer?.car)){
+        this.online.command({cmd:'rideAlong'})
+        return
+      }
+      if(g.passenger&&!['Escape','KeyH','KeyM','KeyN','KeyP'].includes(key))return
       if(g.trainTrip){
         const r=g.trainTrip
         if(key==='Escape')this.show('pause')
@@ -1039,6 +1216,7 @@ class App{
           if(!['KeyW','KeyA','KeyS','KeyD','KeyM','KeyJ','KeyK','Tab','KeyI'].includes(key))return
         }
       }
+      if(this.online?.dedicated)this.online.command(keyAction(key,e.shiftKey))
       if(g.pilot&&!['Escape','KeyM','KeyN','KeyH','KeyP'].includes(key)){
         aircraftKey(g,key,this.input.yoke)
         if(!g.pilot)this.input=input()
@@ -1101,6 +1279,7 @@ class App{
       if(['KeyA','KeyW','KeyS','KeyD'].includes(key)){
         const now=performance.now(),previous=this.input.taps[key]
         if(previous&&now-previous<245&&now-previous>47){
+          this.online?.command({cmd:'evade',k:key})
           g.evade(key);delete this.input.taps[key]
         }else this.input.taps[key]=now
       }
@@ -1172,7 +1351,7 @@ class App{
         if(g.vehicles[g.driving]?.manual){
           e.preventDefault()
           const dir=this.wheel.notch(e)
-          if(dir)shiftGear(g,dir)
+          if(dir){this.online?.command({cmd:'shift',k:String(dir)});shiftGear(g,dir)}
         }
         return
       }
@@ -1240,6 +1419,12 @@ class App{
     const pad=i.pad=this.wheel.read(car&&document.hasFocus()&&car)
     if(pad?.used){
       if(pad.pause){this.show('pause');return}
+      if(this.online?.dedicated){
+        if(pad.shift||pad.auto)this.online.command({cmd:'shift',k:String(pad.auto?0:pad.shift)})
+        if(pad.horn)this.online.command(keyAction('KeyQ'))
+        if(pad.lights)this.online.command(keyAction('KeyF'))
+        if(pad.signal)this.online.command(keyAction(pad.signal===2?'KeyG':pad.signal<0?'Comma':'Period'))
+      }
       this.padUntil=g.time+3.7
       if(pad.view){g.cockpit=!g.cockpit;g.camYaw=g.yaw;g.pitch=.147}
       if(pad.shift||pad.auto)shiftGear(g,pad.auto?0:pad.shift)
@@ -1289,6 +1474,7 @@ class App{
       const raw=Math.max(.00001,(t-this.last)*.001),dt=Math.min(raw,.082)
       this.last=t
       const tapes=this.panelId==='journal'&&this.group==='Tapes'
+      if(this.online)this.roomFrame(t,dt)
       this.audio.update(this.game,this.playing,this.playing||tapes||this.panelId==='pack'||this.panelId==='loot')
       if(tapes)turnDeck(this,panel)
       if(this.playing){
@@ -1300,6 +1486,7 @@ class App{
         this.frameTimes.measure(raw,this.metrics,view,this.settings.adaptive&&!g.benchmark,this.settings.fps)
         const start=record?performance.now():0
         if(!g.dead&&!g.trainTrip)this.controls(dt)
+        if(this.online?.dedicated)this.online.input(this.input,!this.playing||g.dead,t)
         const steps=Math.ceil(dt/(1/35))
         for(let i=0;i<steps&&this.playing;i++){
           if(g.trainTrip){

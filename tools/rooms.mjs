@@ -1,0 +1,372 @@
+import {randomBytes} from 'node:crypto'
+import {createRequire} from 'node:module'
+import {WebSocket,WebSocketServer} from 'ws'
+import {startRoom} from './dedicated-room.mjs'
+
+const id=bytes=>randomBytes(bytes).toString('hex')
+const isRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
+const text=(value,max)=>typeof value==='string'&&value.trim()&&[...value].length<=max&&
+  !/[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(value)
+const integer=(value,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(value)&&value>=0&&value<=max
+const near=(value,bound)=>Number.isFinite(value)&&Math.abs(value)<=bound
+const outfits=['hiker','female-mechanic','fisherman']
+const otherRole=slot=>slot.role==='host'?'guest':'host'
+const open=ws=>ws?.readyState===WebSocket.OPEN
+const invite=key=>typeof key==='string'&&/^[a-f0-9]{32}$/.test(key)
+const packetLimit=16384,checkpointLimit=1048576
+
+function validPose(m){
+  const car=m.car
+  return Object.keys(m).length===12&&integer(m.seq)&&Array.isArray(m.p)&&m.p.length===2&&
+    m.p.every(n=>near(n,1e8))&&near(m.y,1e5)&&near(m.yaw,Math.PI*2+0.01)&&near(m.speed,1000)&&
+    typeof m.crouch==='boolean'&&typeof m.air==='boolean'&&near(m.immersion,1)&&m.immersion>=0&&
+    typeof m.dead==='boolean'&&typeof m.paused==='boolean'&&
+    (car===null||isRecord(car)&&Object.keys(car).length===7&&text(car.id,128)&&
+      !['__proto__','constructor','prototype'].includes(car.id)&&integer(car.model,9)&&
+      integer(car.variant,299)&&integer(car.scheme,51)&&near(car.ride,1e5)&&near(car.pitch,7)&&near(car.bank,32))
+}
+
+// Refill both limits independently. Large world packets and tiny control messages
+// consume different resources. Allow a short burst after a browser stalls.
+function allowance(burst=60,rate=50,capacity=262144,refill=196608){
+  let at=performance.now(),messages=burst,bytes=capacity
+  return size=>{
+    const now=performance.now(),dt=(now-at)/1000
+    at=now
+    messages=Math.min(burst,messages+dt*rate)
+    bytes=Math.min(capacity,bytes+dt*refill)
+    if(messages<1||bytes<size)return false
+    messages--
+    bytes-=size
+    return true
+  }
+}
+
+function send(ws,message){
+  if(open(ws))ws.send(JSON.stringify(message))
+}
+function reject(ws,message,code){
+  if(!open(ws))return
+  send(ws,{type:'error',message,code})
+  ws.close(1008,'Room unavailable')
+}
+function seat(role,member){
+  const profile=member&&{name:member.name.trim(),outfit:member.outfit}
+  return {role,profile,token:id(32),socket:null,timer:null}
+}
+
+// Keep live seats in memory, with optional durable worlds behind them.
+// Only the private token can replace a still-connected player.
+export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=45000,heartbeatMs=15000,helloMs=8000,
+  worldDir,maxWorlds=128,dedicated=false,serverBuild}={}){
+  if(hostKey&&!/^[0-9a-f]{64}$/.test(hostKey))throw Error('HOST_KEY must be 64 lowercase hex characters.')
+  if(origin){
+    const url=new URL(origin)
+    if(!['http:','https:'].includes(url.protocol)||url.pathname!=='/'||url.search||url.hash||url.username||url.password)
+      throw Error('PUBLIC_ORIGIN must be the public HTTP(S) origin, without a path.')
+    origin=url.origin
+  }
+  if(!integer(maxRooms,10000)||!maxRooms)throw Error('MAX_ROOMS must be an integer from 1 to 10000.')
+  if(dedicated&&!worldDir)throw Error('Dedicated simulation requires WORLD_DIR.')
+  const store=worldDir&&createRequire(import.meta.url)('./world-store.mjs').openWorldStore(worldDir,maxWorlds,dedicated)
+  const rooms=new Map()
+  const sockets=new WebSocketServer({noServer:true,perMessageDeflate:false,maxPayload:store&&!dedicated?checkpointLimit:packetLimit,
+    maxFragments:store?128:32,maxBufferedChunks:512,closeTimeout:3000})
+
+  function release(room,slot){
+    clearTimeout(slot.timer)
+    if(store){
+      if(room[slot.role]!==slot)return
+      room[slot.role]=null
+      if(!room.host&&!room.guest&&!room.sim)rooms.delete(room.id)
+      return
+    }
+    if(slot.role==='guest'){
+      room.guest=null
+      return
+    }
+    rooms.delete(room.id)
+    if(room.guest){
+      clearTimeout(room.guest.timer)
+      reject(room.guest.socket,'The host closed this room.')
+    }
+  }
+  // World authority follows the active simulation. Neither the invite nor
+  // the saved identities change when the first player leaves or reconnects.
+  function promote(room,role){
+    if(room.leader===role)return
+    const previous=room[room.leader]?.socket,next=room[role]?.socket
+    room.leader=role
+    if(!role)return
+    const state={type:'leader',revision:room.revision,shared:JSON.parse(room.sharedText)}
+    for(const ws of [previous,next])if(open(ws)){
+      ws.handoff=performance.now()
+      send(ws,{...state,leader:ws===next})
+    }
+  }
+  function detach(ws,leaving=false){
+    clearTimeout(ws.hello)
+    const {room,slot}=ws
+    if(!slot||slot.socket!==ws||rooms.get(room.id)!==room||room[slot.role]!==slot)return
+    slot.socket=null
+    const other=room[otherRole(slot)]
+    if(store||!leaving||slot.role==='guest')send(other?.socket,{type:'peer',peer:null})
+    if(dedicated&&ws.loaded)room.sim?.post(ws,'leave')
+    else if(!dedicated&&store&&room.leader===slot.role)promote(room,open(other?.socket)?other.role:null)
+    if(leaving)release(room,slot)
+    else slot.timer=setTimeout(()=>release(room,slot),graceMs).unref()
+  }
+  function welcome(ws,m){
+    if(dedicated&&(m.protocol!==2||serverBuild&&m.build!==serverBuild))
+      return reject(ws,'Reload Elsewhere 3D to connect to the dedicated server.')
+    if(!['host','join','resume'].includes(m.type)||typeof m.build!=='string'||!/^[a-f0-9]{64}$/.test(m.build))
+      return reject(ws,'Reload the game and try again.')
+    const returning=store&&m.type==='host'&&invite(m.room)
+    if(!returning&&m.type!=='resume'&&(!text(m.name,24)||!outfits.includes(m.outfit)))
+      return reject(ws,'Choose a name up to 24 characters and a valid outfit.')
+    let room,slot,durable
+    if(m.type==='host'){
+      if(hostKey&&m.hostKey!==hostKey)return reject(ws,'Only the server owner can create a room. Open your invitation link to join.')
+      if(tunnel&&!tunnel.origin)return reject(ws,'The public link is still starting. Please try again.')
+    }
+    if(m.type==='host'&&!Object.hasOwn(m,'room')){
+      if(!text(m.seed,64)||m.seed!==m.seed.trim()||!integer(m.nonce,2147483647)||!['explore','survival'].includes(m.mode))
+        return reject(ws,'Invalid world settings.')
+      if(rooms.size>=maxRooms)return reject(ws,'The server is full. Try again later.')
+      room={id:id(16),build:m.build,game:{seed:m.seed,mode:m.mode,nonce:m.nonce},leader:'host'}
+      slot=seat('host',m)
+      if(store&&!store.create(room.id,room.game,slot.profile))
+        return reject(ws,'Saved world limit reached. Open an existing world.')
+    }else{
+      if(!invite(m.room))return reject(ws,'Invalid world invitation.')
+      room=rooms.get(m.room)
+      if(room&&m.build!==room.build)return reject(ws,'Game versions differ. Both players should reload.')
+      if(m.type==='resume'){
+        slot=[room?.host,room?.guest].find(s=>s&&s.token===m.token)
+        if(!slot)return reject(ws,'Your seat expired. Reopen your world.',store?'resumeExpired':undefined)
+      }else if(store){
+        if(!room&&rooms.size>=maxRooms)return reject(ws,'The server is full. Try again later.')
+        slot=returning?seat('host'):seat('guest',m)
+        if(open(room?.[slot.role]?.socket))return reject(ws,'This player is already connected.')
+      }else{
+        if(!room||m.type!=='join')return reject(ws,'Room expired. Ask the host for a new invite.')
+        if(room.guest)return reject(ws,'This room is full.')
+        if(!open(room.host.socket))return reject(ws,'The host is reconnecting. Try again shortly.')
+        slot=seat('guest',m)
+      }
+    }
+    if(store){
+      const saved=store.load(room?.id??m.room,slot.role,slot.profile)
+      if(!saved)return reject(ws,'Unknown world. Check the invitation.')
+      const {game,profile,personal,shared,revision}=saved
+      room??={id:m.room,build:m.build,game}
+      if(!open(room[room.leader]?.socket))room.leader=slot.role
+      room.sharedText=JSON.stringify(shared)
+      room.revision=revision
+      slot.profile=profile
+      durable={durable:true,leader:room.leader===slot.role,profile,personal,shared,revision}
+      if(dedicated){
+        ws.epoch=id(8)
+        durable.dedicated=true
+        durable.leader=false
+      }
+    }
+    const previous=room[slot.role]
+    if(dedicated&&previous?.socket?.loaded)room.sim?.post(previous.socket,'leave')
+    clearTimeout(previous?.timer)
+    reject(previous?.socket,'This seat reconnected elsewhere.')
+    clearTimeout(ws.hello)
+    rooms.set(room.id,room)
+    room[slot.role]=slot
+    ws.room=room
+    ws.slot=slot
+    slot.socket=ws
+    const other=room[otherRole(slot)]
+    send(ws,{type:'welcome',room:room.id,token:slot.token,role:slot.role,game:room.game,
+      ...(tunnel&&slot.role==='host'&&{inviteOrigin:tunnel.origin}),
+      ...durable,peer:open(other?.socket)?other.profile:null})
+    send(other?.socket,{type:'peer',peer:slot.profile})
+  }
+  function simulation(ws,m){
+    const {room,slot}=ws
+    if(slot.socket!==ws)return
+    if(m.type==='load'&&!ws.loaded){
+      try{
+        const saved=store.load(room.id,slot.role,slot.profile)
+        if(!room.sim)room.sim=startRoom(room,store,{send,reject,idle:failed=>{
+          room.sim=null
+          if(failed||!room.host&&!room.guest){
+            clearTimeout(room.host?.timer);clearTimeout(room.guest?.timer)
+            if(rooms.get(room.id)===room)rooms.delete(room.id)
+          }
+        }})
+        ws.loaded=true
+        room.sim.post(ws,'load',{profile:slot.profile,personal:saved.personal,shared:saved.shared})
+      }catch{reject(ws,'Cannot open the dedicated world. Try again shortly.')}
+      return
+    }
+    if(!ws.simReady||!room.sim)return reject(ws,'Wait for the world to finish loading.')
+    if(m.type==='active'&&ws.activations(0))return room.sim.post(ws,'active')
+    if(m.type==='save'&&integer(m.seq)&&m.seq>ws.saved){
+      if(!ws.saves(0))return send(ws,{type:'saveError',seq:m.seq,message:'Please wait a moment before saving again.'})
+      ws.saved=m.seq
+      return room.sim.post(ws,'save',{seq:m.seq})
+    }
+    if(m.type==='regroup'){
+      if(m.point!=null&&(room.game.mode!=='explore'||!Array.isArray(m.point)||m.point.length!==2||!m.point.every(n=>near(n,2**39))))
+        return send(ws,{type:'destination',point:null})
+      if(m.trip&&(!isRecord(m.trip)||!text(m.trip.source,256)||!text(m.trip.id,256)||m.trip.line!=null&&!text(m.trip.line,256)))
+        return send(ws,{type:'destination',point:null})
+      if(!ws.regroups(0))return send(ws,{type:'destination',point:null})
+      return room.sim.post(ws,'regroup',{point:m.point,trip:m.trip})
+    }
+    if((m.type==='controls'||m.type==='action')&&integer(m.seq)&&m.seq>ws.command&&isRecord(m.data)){
+      ws.command=m.seq
+      return room.sim.post(ws,m.type,{data:m.data,seq:m.seq})
+    }
+    reject(ws,'Invalid dedicated server command.')
+  }
+  function save(ws,m){
+    const {room,slot}=ws
+    const fail=message=>send(ws,{type:'saveError',seq:integer(m.seq)?m.seq:0,message})
+    if(!integer(m.seq)||m.seq<=ws.saved||!integer(m.revision)||
+      m.personal!==null&&!isRecord(m.personal)||m.shared!==undefined&&!isRecord(m.shared))
+      return fail('Invalid or obsolete checkpoint.')
+    if(m.shared!==undefined){
+      if(room.leader!==slot.role)return fail('World authority changed. Retry your personal save.')
+      if(m.revision!==room.revision)return fail('World changed. Reopen the world before saving.')
+    }
+    let result
+    try{result=store.save(room,slot,m)}
+    catch{return fail('Could not write the checkpoint. Please try again.')}
+    if(result.message)return fail(result.message)
+    ws.saved=m.seq
+    send(ws,{type:'saved',seq:m.seq,revision:room.revision})
+    const peer=room[otherRole(slot)]?.socket
+    if(result.changed&&open(peer)){
+      if(peer.bufferedAmount>checkpointLimit)return peer.terminate()
+      send(peer,{type:'shared',shared:m.shared,revision:room.revision})
+    }
+  }
+  function connect(ws){
+    ws.alive=true
+    ws.hello=setTimeout(()=>reject(ws,'Room handshake timed out.'),helloMs).unref()
+    const available=allowance(),checkpoints=allowance(5,1,5*checkpointLimit,checkpointLimit)
+    ws.saved=-1
+    if(dedicated){
+      ws.command=0
+      ws.regroups=allowance(1,1/3)
+      ws.activations=allowance(3,.5)
+      ws.saves=allowance(3,1)
+    }
+    let sequence=-1
+    ws.on('pong',()=>{ws.alive=true})
+    // ws already begins a close handshake for oversized frames. Give it a
+    // chance to send the close code before the three-second timeout.
+    ws.on('error',()=>{if(open(ws))ws.terminate()})
+    ws.on('close',()=>detach(ws))
+    ws.on('message',(raw,binary)=>{
+      if(!open(ws))return
+      if(binary)return reject(ws,'Only text messages are supported.')
+      const large=raw.length>packetLimit
+      if(large&&(!store||!ws.slot||!checkpoints(raw.length)))return reject(ws,'Oversized or excessive update.')
+      let m
+      try{m=JSON.parse(raw.toString())}catch{return reject(ws,'Unreadable update.')}
+      if(!isRecord(m))return reject(ws,'Invalid message.')
+      if(!dedicated&&store&&ws.slot&&m.type==='checkpoint'){
+        if(!large&&!checkpoints(raw.length)){
+          if(!available(raw.length))return reject(ws,'Too many updates. Reopen the game.')
+          return send(ws,{type:'saveError',seq:integer(m.seq)?m.seq:0,message:'Saving too often. Try again shortly.'})
+        }
+        return save(ws,m)
+      }
+      if(large)return reject(ws,'Oversized game update.')
+      if(!available(raw.length))return reject(ws,'Too many updates. Reopen the game.')
+      if(!ws.slot){
+        try{return welcome(ws,m)}
+        catch{return reject(ws,'Could not open the saved world. Please try again.')}
+      }
+      const {room,slot}=ws
+      if(!dedicated&&store&&m.type==='active'){
+        ws.active=true
+        if(!room[room.leader]?.socket?.active)promote(room,slot.role)
+        return
+      }
+      if(m.type==='leave'){
+        detach(ws,true)
+        return ws.close(1000,'Left room')
+      }
+      if(m.type==='ping'&&integer(m.t))return send(ws,{type:'pong',t:m.t})
+      if(dedicated)return simulation(ws,m)
+      if(m.type==='pose'&&validPose(m)){
+        if(m.seq<=sequence)return
+        sequence=m.seq
+      }else if(m.type!=='world'||Object.keys(m).length!==2||!isRecord(m.data)){
+        return reject(ws,'Invalid game update.')
+      }else if(m.data.kind!==(slot.role===room.leader?'snapshot':'intent')){
+        // Allow in-flight packets from just before a handoff to drain.
+        if(ws.handoff!==undefined&&performance.now()-ws.handoff<3000)return
+        return reject(ws,'Invalid game update.')
+      }
+      const peer=room[otherRole(slot)]?.socket
+      if(!open(peer))return
+      // Poses are replaceable. A persistently stalled peer must reconnect
+      // for a fresh snapshot rather than accumulating an unbounded queue.
+      if(peer.bufferedAmount>(store?2*checkpointLimit+262144:262144))return peer.terminate()
+      if(m.type==='pose'&&peer.bufferedAmount>65536)return
+      peer.send(raw,{binary:false})
+    })
+  }
+  const heartbeat=setInterval(()=>{
+    for(const ws of sockets.clients){
+      if(!open(ws))continue
+      if(!ws.alive){ws.terminate();continue}
+      ws.alive=false
+      ws.ping()
+    }
+  },heartbeatMs).unref()
+
+  function upgrade(req,socket,head){
+    const expected=tunnel?'http://127.0.0.1:'+server.address().port:origin||'http://'+req.headers.host
+    function deny(status){
+      socket.once('error',()=>socket.destroy())
+      socket.end('HTTP/1.1 '+status+'\r\nConnection: close\r\n\r\n',()=>socket.destroy())
+    }
+    const fromTunnel=tunnel?.origin&&req.headers.origin===tunnel.origin
+    if(req.url!=='/ws'||(!fromTunnel&&req.headers.origin!==expected))return deny('403 Forbidden')
+    if(sockets.clients.size>=maxRooms*2+32)return deny('503 Service Unavailable')
+    sockets.handleUpgrade(req,socket,head,connect)
+  }
+  server.on('upgrade',upgrade)
+  function close(){
+    clearInterval(heartbeat)
+    const simulations=[]
+    server.off('upgrade',upgrade)
+    for(const room of rooms.values()){
+      if(room.sim)simulations.push(room.sim.stop())
+      clearTimeout(room.host?.timer)
+      clearTimeout(room.guest?.timer)
+    }
+    rooms.clear()
+    for(const ws of sockets.clients){
+      clearTimeout(ws.hello)
+      ws.close(1001,'Server restarting')
+    }
+    sockets.close()
+    if(simulations.length)return Promise.allSettled(simulations).then(()=>store.close())
+    if(store)store.close()
+  }
+  function catalog(key){
+    const owner=hostKey?key===hostKey:key===undefined
+    if(!owner&&!invite(key))return null
+    const list=store.list(owner?undefined:key)
+    if(!owner&&!list.length)return null
+    return list.map(world=>{
+      const room=rooms.get(world.room)
+      const online=[room?.host,room?.guest].filter(slot=>open(slot?.socket)).length
+      return {...world,online}
+    })
+  }
+  return {close,catalog:store?catalog:null,
+    canDownload:key=>!!key&&(key===hostKey||rooms.has(key)||!!(store&&invite(key)&&store.has(key)))}
+}

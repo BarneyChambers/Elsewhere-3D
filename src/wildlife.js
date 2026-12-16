@@ -185,7 +185,7 @@ export class Wildlife{
   }
   strike(g,a,damage,from=g.p,impact=null){
     const health=animalBody[a.kind]?.health
-    if(a.down||!health||!(damage>0))return
+    if(g.serverReplica||a.down||!health||!(damage>0))return
     if(g.livestock.day!==g.day)g.livestock=careHistory(g)
     const hurt=g.livestock.hurt
     hurt[a.id]=Math.min(health,(hurt[a.id]||0)+damage)
@@ -257,6 +257,7 @@ export class Wildlife{
     // that pass entirely, so take one shared sample for the whole herd.
     if(moving&&this.animals.length&&!g.enemies.length)g.horde.contacts.begin(g,dt)
     for(const a of this.animals){
+      if(g.otherSimulation?.has(a))continue
       if(!g.space.get(a.p))continue
       const step=Math.min(.1,dt)
       if(a.down){

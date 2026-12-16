@@ -12,6 +12,9 @@
     "codemap:check": "node tools/codemap.mjs --check",
     "atlas:check": "node tools/check-atlas.mjs",
     "start": "node tools/serve.mjs",
+    "host": "node tools/online.mjs",
+    "pack:server": "pnpm build && node tools/package-server.mjs",
+    "test:relay": "node tools/relay-benchmark.mjs",
     "review": "node tools/readiness.mjs",
     "review:interiors": "node tools/production/interiors.mjs",
     "dev": "node tools/serve.mjs --watch",
@@ -29,7 +32,8 @@
     "@fontsource/ibm-plex-mono": "^5.2.5",
     "@fontsource/special-elite": "^5.3.1",
     "earcut": "3.0.2",
-    "three": "0.180.0"
+    "three": "0.180.0",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

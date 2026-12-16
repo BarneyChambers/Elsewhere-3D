@@ -193,3 +193,20 @@ test('nearby expedition partners and unpinned rallies update without a terrain r
   assert.equal(map.tiles.length,3,'skip updates when teammates move outside the window')
   assert.equal(map.sheets.length,1)
 })
+
+test('a private co-op peer has its own local marker and shares the wide passenger view',()=>{
+  const g=world(),map=chart(g)
+  g.peer={p:[-28,8]}
+  map.paint(true,null,[20,-12])
+  assert(map.points.some(([x,y])=>x===90&&y===180))
+  assert(map.points.some(([x,y])=>x===210&&y===130))
+  map.points.length=0
+  g.peer.p[1]=12
+  map.paint(true,null,[20,-12])
+  assert(map.points.some(([x,y])=>x===90&&y===190))
+  g.passenger='van'
+  map.points.length=0
+  map.paint()
+  assert.deepEqual(map.points,[[160,160]])
+  assert(map.labels.includes('50 m'))
+})
