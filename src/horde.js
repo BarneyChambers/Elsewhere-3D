@@ -167,10 +167,12 @@ export class Flow{
     let head=0,tail=1
     while(head<tail){
       const k=queue[head++],next=d[k]+1
-      for(let j=0;j<4;j++){
-        const n=k+offsets[j]
-        if(!a[n]&&d[n]===INF){d[n]=next;queue[tail++]=n}
-      }
+      // The solid border keeps all four reads inside the grid. Fixed offsets
+      // spare a loop and lookup for each of up to 44,521 reachable cells.
+      if(!a[k+1]&&d[k+1]===INF){d[k+1]=next;queue[tail++]=k+1}
+      if(!a[k-1]&&d[k-1]===INF){d[k-1]=next;queue[tail++]=k-1}
+      if(!a[k+N]&&d[k+N]===INF){d[k+N]=next;queue[tail++]=k+N}
+      if(!a[k-N]&&d[k-N]===INF){d[k-N]=next;queue[tail++]=k-N}
     }
     this.reachable=tail
   }
@@ -216,12 +218,26 @@ export class Flow{
   }
 }
 
+// Keep one layout for the frequent crowd reads, regardless of which actor
+// first acquired gear, saw the player or joined a group. JSON omits unused
+// fields, so apply the same defaults on resume without re-rolling any state.
+export function infectedState(z){
+  return {gear:undefined,i:undefined,j:undefined,group:undefined,radius:undefined,
+    memory:undefined,reroute:undefined,decoy:undefined,press:undefined,onFriend:undefined,...z}
+}
+// The atlas checks native snapshots before JSON encoding. Strip unused
+// slots on a copy so saving never changes the live actor's property layout.
+export function infectedSnapshot(z){
+  const saved={...z}
+  for(const k in saved)if(saved[k]===undefined)delete saved[k]
+  return saved
+}
 export function infected(id,p,seed,aggressive=false,outfit=profession(id,seed)){
   const r=random(hash(id,seed))
   const swift=r()<.23,gear=infectedGear(id,seed)
-  return {id,p:p.slice(),home:p.slice(),outfit,...(gear&&{gear}),scale:r(.91,1.095),model:r.int(1,8),yaw:r(-Math.PI,Math.PI),
+  return infectedState({id,p:p.slice(),home:p.slice(),outfit,gear,scale:r(.91,1.095),model:r.int(1,8),yaw:r(-Math.PI,Math.PI),
     hp:swift?69:98,pursuit:pursuitSpeed(id,seed),speed:0,stagger:0,attack:0,fall:0,wind:0,phase:r()*TAU,pace:swift?r(3.87,4.75):r(2.18,3.53),
-    wander:r(0,8),sight:r(0,.18),alert:aggressive?60:0,wait:r(0,.8),see:false,stuck:0,force:aggressive}
+    wander:r(0,8),sight:r(0,.18),alert:aggressive?60:0,wait:r(0,.8),see:false,stuck:0,force:aggressive})
 }
 function dropBelongings(g,z){
   if(z.dropped)return

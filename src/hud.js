@@ -185,7 +185,11 @@ export function drawHud(g,view,settings,metrics){
     return
   }
   const cockpit=g.pilot&&aircraftHud(g.pilot,settings.flightMouse)
-  const obj=cockpit||g.objective()
+  const waiting=!!g.waitingTerrain&&!g.flight&&!cockpit
+  if(!waiting)metrics.terrainSince=null
+  else metrics.terrainSince??=g.time
+  const obj=waiting&&g.time-metrics.terrainSince>=.15?
+    {title:'Loading terrain',hint:'Waiting for the ground ahead'}:cockpit||g.objective()
   compass(g)
   const coords=g.flight?`<div class="flightFix"><span><i>X</i> ${g.p[0].toFixed(1)}</span><span><i>Y</i> ${g.p[1].toFixed(1)}</span><span><i>ALT</i> ${g.flight.y.toFixed(1)} m</span><span><i>VIEW</i> ${(Math.round(g.camYaw*180/Math.PI)%360+360)%360}° / ${Math.round(-g.pitch*180/Math.PI)}°</span><span><i>SEED</i> ${esc(g.seed)}</span></div>`:''
   update('objective',`<b>${esc(obj.title)}</b><small>${esc(obj.hint)}${obj.p?' · '+readableDistance(dist(g.p,obj.p)):''}</small>${coords}`)

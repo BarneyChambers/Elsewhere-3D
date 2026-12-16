@@ -27,9 +27,17 @@ function hit(space,t,puller,pad=0){
   })
   return best
 }
-function traversable(space,t,puller,setup=false){
+function traversable(space,t,puller,setup=false,driver){
   const ps=setup?rect(t.p,t.u,4.12,2.294):[t.p,add(t.p,t.u,-1.827),add(t.p,t.u,1.835)]
-  if(ps.some(p=>!space.get(p)||space.water(p)))return false
+  let missing
+  for(const p of ps){
+    if(!space.get(p))missing=p
+    else if(space.water(p))return false
+  }
+  if(missing){
+    if(driver)driver.waitingTerrain=missing
+    return false
+  }
   if(!setup)return true
   if(space.room(t.p)||space.water(t.p)||hit(space,t,puller,.153))return false
   const heights=ps.map(p=>space.height(p))
@@ -179,7 +187,8 @@ export function advanceTow(g,v,tow,old,dt){
   const next={...pose,y:t.y,id:t.id}
   const previous=turn(old.yaw,t.yaw)
   const folding=()=>Math.abs(turn(v.yaw,next.yaw))>topAngle&&Math.abs(turn(v.yaw,next.yaw))>Math.abs(previous)
-  if(folding()||!traversable(g.space,next,v.id)){
+  const moving=dist2(t.p,next.p)>1e-14||dist2(t.u,next.u)>1e-14
+  if(folding()||!traversable(g.space,next,v.id,false,moving&&g.driving===v.id?g:null)){
     const jack=folding()
     restore(v,old);t.v=t.lateral=t.angleRate=0
     if(jack&&g.time>=(g.bendAt||0)){

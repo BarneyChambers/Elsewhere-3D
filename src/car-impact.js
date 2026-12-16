@@ -109,12 +109,16 @@ export function moveCar(g,v,u,p,tune){
       return false
     }
   }
+  let missing,wet=false
   for(const along of [-1.86,0,1.86]){
     const q=along?add(v.p,u,along):v.p
-    if(!space.get(q)||space.water(q)){
-      v.p=oldP;v.u=oldU;v.v=0;v.lateral=0;v.spin=0
-      return false
-    }
+    if(!space.get(q))missing=q
+    else if(space.water(q)){wet=true;break}
+  }
+  if(wet||missing){
+    if(!wet&&v.id===g.driving&&(dist2(oldP,v.p)>1e-14||dist2(oldU,u)>1e-14))g.waitingTerrain=missing
+    v.p=oldP;v.u=oldU;v.v=0;v.lateral=0;v.spin=0
+    return false
   }
   v.y=space.height(v.p,v.y)
   return true

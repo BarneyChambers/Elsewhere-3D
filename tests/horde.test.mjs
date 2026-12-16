@@ -114,6 +114,39 @@ test('250 distinct actors pursue the survivor and share a navigation field',()=>
   assert(g.horde.nearest>0)
   assert(g.enemies.every(z=>z.p.every(Number.isFinite)&&z.hp>0))
 })
+test('mixed gear and awareness keep the same crowd layout across a JSON save',()=>{
+  const g=world({mode:'horde',benchmark:true})
+  g.readyAtSpawn()
+  const keys=Object.keys(g.enemies[0])
+  advance(g,8/90,{},90)
+  assert.ok(g.enemies.some(z=>z.gear)&&g.enemies.some(z=>!z.gear))
+  assert.ok(g.enemies.some(z=>z.memory)&&g.enemies.some(z=>!z.memory))
+  for(const z of g.enemies)assert.deepEqual(Object.keys(z),keys)
+  const saved=JSON.parse(JSON.stringify(g.snapshot()))
+  assert.ok(saved.enemies.some(z=>!Object.hasOwn(z,'gear')))
+  const resumed=world({mode:'horde',saved})
+  assert.deepEqual(resumed.enemies,g.enemies)
+  for(const z of resumed.enemies)assert.deepEqual(Object.keys(z),keys)
+})
+test('shared pursuit costs match a four-way flood around a wall and through its door',()=>{
+  const g=blocked({door:'gate'}),f=g.horde.flow
+  const width=Math.sqrt(f.wall.length)
+  for(const open of [false,true]){
+    if(open){g.space.open.add('gate');g.navVersion++}
+    f.update(g,true,g.p)
+    const expected=new Uint16Array(f.cost.length).fill(65535),goal=f.index(g.p)
+    expected[goal]=0
+    const queue=[goal]
+    for(const i of queue)for(const n of [i-1,i+1,i-width,i+width]){
+      if(f.wall[n]||expected[n]!==65535)continue
+      expected[n]=expected[i]+1
+      queue.push(n)
+    }
+    assert.equal(f.reachable,queue.length)
+    assert.deepEqual(f.cost,expected)
+    assert.equal(f.cost[f.index([0,-8])]===8,open)
+  }
+})
 test('an infected rounds a corner without passing through the wall',()=>{
   const g=blocked()
   const z=enemy([0,-8])

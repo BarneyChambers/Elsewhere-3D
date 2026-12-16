@@ -1,0 +1,87 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {PerformanceTrace} from '../src/performance-trace.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+
+function rig(benchmark=true){
+  const trace=new PerformanceTrace(2600,benchmark)
+  const g={mode:'horde',seed:'Example',nonce:47,horde:{count:250,alerted:250},space:{sectors:{size:25}}}
+  const view={quality:2,canvas:{dataset:{resolution:'1600 × 900'}},crowd:{submitted:104,inFrustum:102},
+    gl:{info:{render:{calls:118,triangles:1300200}}}}
+  const stream={pending:true,ready:[]}
+  const frame=(t,input=null)=>{
+    if(trace.begin(t))trace.record(g,view,stream,2,4,1,.5,input)
+  }
+  const report=()=>trace.report(g,{ready:2700,first:153.8})
+  return {trace,g,view,stream,frame,report}
+}
+test('horde timings pair work with the following interval and keep raw samples in order',()=>{
+  const {trace,g,view,frame,report}=rig()
+  frame(2400)
+  frame(2600,10.234)
+  frame(2680)
+  assert.equal(trace.frames.length,1)
+  const first=trace.frames[0]
+  assert.deepEqual(first,{atMs:0,frameMs:80,activity:'foot',simulationMs:2,drawMs:4,hudMs:1,streamingMs:.5,
+    inputToDrawMs:10.23,resolution:'1600 × 900',quality:'High',sectors:25,generating:true,waitingForGround:false,
+    queued:0,living:250,pursuing:250,submitted:104,inFrustum:102,drawCalls:118,triangles:1300200})
+  for(let t=2700;t<=22600;t+=20)frame(t)
+  const r=report()
+  assert.equal(r.status,'Unattended')
+  assert.equal(r.mean,50)
+  assert.equal(r.low,38)
+  assert.equal(r.frames.length,997)
+  assert.equal(r.slowest.length,10)
+  assert.equal(r.slowest[0].frameMs,80)
+  assert.equal(r.frames.at(-1).atMs,19980)
+  assert.equal(r.frames[1].inputToDrawMs,null)
+  assert.equal(r.seed,g.seed)
+  assert.equal(r.generator,GENERATOR_ID)
+  assert.equal(r.details['Render size'],view.canvas.dataset.resolution)
+})
+
+test('interactive, hidden, resized, incomplete and reduced-load trials do not look like full runs',()=>{
+  const trial=setup=>{
+    const r=rig()
+    for(let t=2600;t<=22600;t+=20){
+      if(t===3600)setup(r)
+      r.frame(t)
+    }
+    return r.report()
+  }
+  assert.equal(trial(({trace})=>trace.manualLook=true).status,'Interactive')
+  assert.equal(trial(({trace})=>trace.flag('Player input')).status,'Interactive')
+  assert.equal(trial(({view})=>view.quality=0).status,'Interrupted')
+  assert.equal(trial(({trace})=>trace.flag('Hidden tab')).status,'Interrupted')
+  assert.equal(trial(({g})=>g.horde.alerted=249).status,'Reduced load')
+  const r=rig()
+  r.frame(2600)
+  assert.equal(r.report().mean,null)
+  r.frame(22600)
+  assert.equal(r.report().status,'Interrupted')
+  assert(!JSON.stringify(r.report()).includes('NaN'))
+})
+
+test('gameplay timings retain only the latest 300 completed frames across a flight and omit the save and seed',()=>{
+  const {trace,g,view,frame,report}=rig(false)
+  g.bag={secret:5}
+  for(let n=0;n<=400;n++){
+    if(n===150)g.pilot={airborne:false}
+    if(n===183)g.pilot.waiting=true
+    if(n===200)g.pilot={airborne:true}
+    if(n===370)view.canvas.dataset.resolution='1280 × 720'
+    frame(2600+n*10,n===111?22:null)
+  }
+  const r=report()
+  assert.equal(trace.frames.length,300)
+  assert.equal(r.status,'Gameplay')
+  assert.equal(r.mean,100)
+  assert.equal(r.frames[0].atMs,1000)
+  assert.equal(r.frames.at(-1).atMs,3990)
+  assert.equal(r.frames[11].inputToDrawMs,22)
+  assert.equal(r.frames[50].activity,'taxi')
+  assert.equal(r.frames[83].waitingForGround,true)
+  assert.equal(r.frames[100].activity,'flying')
+  assert.equal(r.frames[270].resolution,'1280 × 720')
+  assert(!/Example|secret/.test(JSON.stringify(r)))
+})

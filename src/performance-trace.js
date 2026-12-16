@@ -1,0 +1,104 @@
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {MAX_INFECTED} from './horde.js'
+
+const ms=n=>Math.round(n*100)/100
+const mean=list=>list.reduce((sum,x)=>sum+x,0)/list.length
+const quality=['Performance','Balanced','High']
+
+// Match work begun in one animation callback with the interval to the
+// NEXT callback. The remaining interval includes scheduling and refresh
+// waits. It is not an estimate of how long the GPU spent rendering.
+export class PerformanceTrace{
+  constructor(start,benchmark=false){
+    this.t0=start
+    this.benchmark=benchmark
+    this.frames=[]
+    this.next=0
+    this.flags=new Set()
+  }
+  flag(reason){this.flags.add(reason)}
+  begin(t){
+    if(this.pending){
+      const interval=t-this.previous
+      if(interval>0){
+        this.pending.frameMs=ms(interval)
+        if(interval>1000)this.flag('Long interruption')
+        if(this.frames.length>=this.capacity){
+          const old=this.frames[this.next]
+          this.frames[this.next]=this.pending
+          this.next=(this.next+1)%this.capacity
+          this.spare=old
+          if(this.benchmark)this.flag('Sample limit reached')
+        }else this.frames.push(this.pending)
+      }else this.flag('Invalid frame timestamp')
+      this.pending=null
+    }
+    this.previous=t
+    return t>=this.t0
+  }
+  get capacity(){return this.benchmark?12000:300}
+  record(g,view,stream,simulation,draw,hud,streaming,input){
+    const f=this.pending=this.spare||{}
+    this.spare=null
+    f.atMs=ms(this.previous-this.t0)
+    f.activity=g.pilot?(g.pilot.airborne?'flying':'taxi'):g.driving?'driving':g.flight?'noclip':g.trainTrip?'train':'foot'
+    f.simulationMs=ms(simulation)
+    f.drawMs=ms(draw)
+    f.hudMs=ms(hud)
+    f.streamingMs=ms(streaming)
+    f.inputToDrawMs=input==null?null:ms(input)
+    f.resolution=view.canvas.dataset.resolution
+    f.quality=quality[view.quality]
+    f.sectors=g.space.sectors.size
+    f.generating=!!stream.pending
+    f.waitingForGround=!!(g.waitingTerrain||g.pilot?.waiting||g.flight?.pending||g.trainTrip?.waiting)
+    f.queued=stream.ready.length
+    f.living=g.horde.count
+    f.pursuing=g.horde.alerted||0
+    f.submitted=view.crowd.submitted
+    f.inFrustum=view.crowd.inFrustum
+    f.drawCalls=view.gl.info.render.calls
+    f.triangles=view.gl.info.render.triangles
+  }
+  report(g,metrics){
+    const frames=this.frames.slice(this.next).concat(this.frames.slice(0,this.next))
+    const sorted=frames.slice().sort((a,b)=>a.frameMs-b.frameMs)
+    const n=frames.length,durations=sorted.map(f=>f.frameMs)
+    const elapsed=n?frames[n-1].atMs+frames[n-1].frameMs-frames[0].atMs:0
+    const low=key=>n?Math.min(...frames.map(f=>f[key])):0
+    if(this.benchmark){
+      if(n<120||elapsed<19000)this.flag('Incomplete sample')
+      if(n&&(frames[0].atMs>1000||elapsed>21000))this.flag('Interrupted run')
+      if(frames.some(f=>f.resolution!==frames[0].resolution||f.quality!==frames[0].quality))this.flag('Render size or quality changed')
+      if(this.manualLook||this.clicked)this.flag('Player input')
+    }
+    const flags=[...this.flags],minimum=low('living'),pursuit=low('pursuing')
+    const status=!this.benchmark?'Gameplay':flags.some(reason=>reason!=='Player input')?'Interrupted':
+      flags.length?'Interactive':minimum<MAX_INFECTED||pursuit<MAX_INFECTED?'Reduced load':'Unattended'
+    const meanTime=n&&mean(durations),meanFPS=meanTime?Math.round(1000/meanTime):null
+    const tail=n&&mean(durations.slice(-Math.ceil(n*.01)))
+    const details={
+      'Living infected (min / peak)':minimum+' / '+(n?Math.max(...frames.map(f=>f.living)):0),
+      'Minimum pursuing':pursuit,
+      'Mean submitted / in frustum':n?Math.round(mean(frames.map(f=>f.submitted)))+' / '+Math.round(mean(frames.map(f=>f.inFrustum))):'—',
+      'Render size':frames[0]?.resolution||'—','Quality':frames[0]?.quality||'—',
+      'Median frame':n?durations[Math.floor(n/2)]+' ms':'—','95th percentile':n?durations[Math.floor(n*.95)]+' ms':'—',
+      'Mean simulation':n?ms(mean(frames.map(f=>f.simulationMs)))+' ms':'—',
+      'Mean draw submission':n?ms(mean(frames.map(f=>f.drawMs)))+' ms':'—',
+      'Frames':n,'Startup':ms(metrics.ready/1000)+' s','First draw':Math.round(metrics.first)+' ms'
+    }
+    return {format:'elsewhere-timings/1',status,flags,mean:meanFPS,low:tail?Math.round(1000/tail):null,
+      details,mode:g.mode,...(this.benchmark&&{seed:g.seed,nonce:g.nonce}),
+      generator:GENERATOR_ID,slowest:sorted.slice(-10).reverse(),frames}
+  }
+}
+
+export function exportTrace(report){
+  const a=document.createElement('a')
+  const data={...report,build:GAME_FILES.build,viewport:[innerWidth,innerHeight],pixelRatio:devicePixelRatio,
+    browser:navigator.userAgent.match(/(?:Firefox|Edg|Chrome|Version)\/\d+/g)}
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
+  a.download='Elsewhere-3D-timings.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}

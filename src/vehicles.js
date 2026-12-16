@@ -11,7 +11,7 @@ import {compressed} from './files.js'
 import {dist2,hash} from './geo.js'
 import {coats,paintCode,depotCoats} from './garage.js'
 import {suspension} from './vehicle-surface.js'
-import {installStyle,setStyle} from './vehicle-style.js'
+import {installStyle,setStyle,uploadVehicle} from './vehicle-style.js'
 import {visiblePaint,schemes} from './paint-range.js'
 import {series} from './range.js'
 import {arrivalHeight} from './exploration-cars.js'
@@ -176,7 +176,7 @@ export class Fleet{
     for(const pair of this.bands)for(const b of pair){
       b.visible=b.count>0
       if(b.glass)b.glass.count=b.count
-      if(b.count){b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true}
+      uploadVehicle(b)
     }
   }
 }

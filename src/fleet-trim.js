@@ -3,6 +3,7 @@ import {Batch,T} from './mesh.js'
 import {geometry} from './actors.js'
 import {vehicleFit,carriers,platform,shell} from './vehicle-surface.js'
 import {bodyPoint} from './body-style.js'
+import {uploadInstances} from './instance-upload.js'
 
 // One instanced extrusion and one turned tube cover the fleet. Recipes
 // are short lists of local transforms, built the first time a car is near.
@@ -244,9 +245,8 @@ export class FleetTrim{
     for(const b of this.groups){
       b.visible=b.count>0
       if(!b.count)continue
-      for(const a of [b.instanceMatrix,b.instanceColor]){
-        a.clearUpdateRanges();a.addUpdateRange(0,b.count*a.itemSize);a.needsUpdate=true
-      }
+      uploadInstances(b.instanceMatrix,b.count)
+      uploadInstances(b.instanceColor,b.count)
     }
   }
 }

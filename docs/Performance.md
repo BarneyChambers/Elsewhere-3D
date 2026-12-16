@@ -6,6 +6,26 @@ Open [the horde benchmark with capture disabled](http://127.0.0.1:4173/?benchmar
 
 These development runs used High at 1,920 × 900, a Ryzen 9 5950X and a GeForce RTX 3090 Ti with Chrome through ANGLE D3D11. Each started a fresh headless Chrome process with frame limiting and GPU vsync disabled. The single HTML file came from a local HTTP server. User settings, power limits, refresh rate and background work all affect the result.
 
+### Capturing a slowdown
+
+Turn on **P** before driving, flying or turning on foot. Immediately after the hitch press **Esc → Export timings**. The game retains up to 300 completed frames since enabling the display or resuming play. The export contains timing values and counts, no control contents or saved world. It stays local. The **Horde test** results offer the same export for the measured 20 seconds, with the test seed and nonce.
+
+Compare **Unattended** runs of the same build, browser, settings and render size. For a code comparison keep the other conditions fixed and alternate builds. Player input makes a run **Interactive**. Losing focus, resizing, opening a menu, changing quality or sampling too few frames makes a run **Interrupted**. A clean run with fewer than 250 active pursuers in any frame shows **Reduced load**. An empty sample has no FPS score.
+
+The JSON lists completed frames in order and repeats the ten longest under `slowest`. Each interval ends at the next animation callback. The four CPU measurements cover controls and simulation, draw submission, HUD and streaming. Time outside those sections includes scheduling and refresh waits. Neither draw submission nor the remainder measures GPU or monitor latency. The build ID hashes the bundled game, workers, styles and atlas.
+
+- **Living** and **pursuing** come from the simulation. **In frustum** uses conservative three-metre spheres scaled to each prepared body. Buildings may hide some of those bodies.
+- **Submitted** counts bodies sent to the main colour pass. A physics pose or detached pieces sharing a batch can keep extra bodies in that pass. Shadow and reflection passes retain all their casters.
+- **Generating** and **queued** describe the sector worker and pending replies. **Waiting for ground** records a blocked move, pending landing or delayed train.
+
+### Streaming and crowd measurements
+
+A Node trial used four generated sectors with 64 repetitions per site and version. Median receive, decode and integration time fell from 5.663 to 4.420 ms. The 95th percentile fell from 13.519 to 11.827 ms. Packing takes more worker time, from 0.256 to 0.563 ms at the median. The trial transferred a simulated 1024 × 1024 ground mask and actual meshes and records.
+
+A 360-degree sweep through a 250-infected ring at High, 57° vertical FOV and 16∶9 averaged 1,036,237 body triangles before main-view culling and 514,649 afterwards. Scheduled body attribute updates fell from 263,872 to 31,000 bytes per frame. A separate Halcyon trial with 38 stationary vehicles went from 465,600 bytes of repeated body updates per frame to zero after warmup. The measurements exclude initial allocations, vehicle fittings and actual display time.
+
+Across four warmed 250-pursuer trials on open ground and around walls, the average of median simulation times fell from 0.874 to 0.457 ms. The average of the 95th percentiles fell from 1.513 to 0.835 ms. Full-wave snapshots now copy each actor before omitting unfilled fields for export, adding about 0.4 ms per save in the CPU trial.
+
 ### Startup and frame pacing
 
 We compared four runs each of `d975c28` and `660db7a` in alternating order. The table shows the median of the four results for each build. The starting point for game startup is the play command, after the page itself has loaded.

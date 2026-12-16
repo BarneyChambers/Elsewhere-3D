@@ -406,7 +406,7 @@ At a rail platform, metro entrance or ferry terminal, press **E** for departures
 
 ## Performance
 
-Run [the 20-second horde benchmark](http://localhost:4173/?benchmark=Ember-Field) at a fixed window size. It reports average FPS, 1% low, frame timings, peak active infected and mean simulation time. The active count includes off-screen actors. Results depend on display refresh rate, renderer, resolution and settings. Adaptive resolution is suspended for the test. For slower machines, select **Balanced** or **Performance** in Settings. See [timings and limits](docs/Performance.md) for the comparison and how to read **P**.
+Press **P** during play to record the latest 300 frames. Reproduce a hitch, then use **Esc → Export timings**. The JSON stays on your computer. Run [the 20-second horde benchmark](http://127.0.0.1:4173/?benchmark=Ember-Field&capture=off) at a fixed window size. It reports FPS, 1% low, frame timings and crowd counts. Use **Export timings** on the results screen to keep the full run. The active count includes off-screen actors. Results depend on display refresh rate, renderer, resolution and settings. Adaptive resolution is suspended for the test. For slower machines, select **Balanced** or **Performance** in Settings. See [timings and limits](docs/Performance.md) for the comparison and how to read **P**.
 
 The terrain worker streams 128 m sectors. Instanced cars, scenery and infected share meshes. The survivor uses blended skeletal animation with foot placement and hand adjustments. The crowd samples precomputed bone transforms on the GPU and shares navigation work. See the [art, motion and sound sources](docs/Art.md).
 

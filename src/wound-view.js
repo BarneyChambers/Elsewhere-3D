@@ -4,6 +4,8 @@ import {arms,firstJoint,head,limbs} from './injury.js'
 import {SkinSeams} from './skin-seams.js'
 import {costumeRow} from './infected-costumes.js'
 
+import {uploadInstances} from './instance-upload.js'
+
 export const fragmentLimit=16
 const limit=768
 const Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1)
@@ -232,7 +234,8 @@ export class WoundView{
     for(const mesh of [this.pieces,this.marks]){
       mesh.visible=mesh.count>0
       if(!mesh.count)continue
-      mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true
+      uploadInstances(mesh.instanceMatrix,mesh.count)
+      uploadInstances(mesh.instanceColor,mesh.count)
     }
   }
 }

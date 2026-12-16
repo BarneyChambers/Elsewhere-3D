@@ -4,7 +4,7 @@ import {route} from '../Elsewhere/src/path.js'
 import {chooseSpawn,rallyPoint} from './spawn.js'
 import {Land,mapRecords,transferList} from './tiles.js'
 import {batchSphere} from './mesh.js'
-import {packObstacles} from './sector-packet.js'
+import {packSectorObstacles} from './sector-packet.js'
 import {lookUpCars} from './classifieds-world.js'
 import {lookUpShops} from './directory-world.js'
 import {nearestMotor} from './motor-sites.js'
@@ -54,7 +54,7 @@ self.onmessage=async ({data:q})=>{
       // a new sector arrives in the middle of a drive.
       for(const mesh of [data.base,data.near,data.glass])mesh.sphere=batchSphere(mesh.data,true)
       files=transferList(data)
-      data.solids=packObstacles(data.solids,files)
+      packSectorObstacles(data,files)
     }else if(op==='field'){
       data=mapRecords(streetFeatures(world,pad(q.box,64)),q.box)
     }else if(op==='classifieds'){

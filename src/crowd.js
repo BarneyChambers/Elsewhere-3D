@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {uploadInstances} from './instance-upload.js'
 import {loadRig} from './survivor.js'
 import {wallContact} from './windows.js'
 import {reach} from './grip.js'
@@ -260,10 +261,23 @@ export class Crowd{
     this.tint=[new THREE.Color(.94,.89,.81),new THREE.Color(.88,.82,.86),new THREE.Color(.81,.82,.8),new THREE.Color(.88,.89,.8),
       new THREE.Color(.59,.79,.77),new THREE.Color(.53,.58,.63),new THREE.Color(.81,.61,.53),new THREE.Color(.92,.66,.48)]
     this.m=new THREE.Matrix4();this.lean=new THREE.Matrix4();this.visible=[];this.blends=new WeakMap()
+    this.frustum=new THREE.Frustum()
+    this.bounds=new THREE.Sphere()
     this.live=new RagdollAtlas(poses,rigs,rows,this.blends,injuredRows*rigs.length)
     this.packs=new InfectedPacks(view,this.live,MAX_INFECTED)
     bakeInjuries(this.live,rows*rigs.length,FRAMES+1)
     this.wounds=new WoundView(view)
+  }
+  // Shadows and reflections can see bodies behind the player. Only shorten
+  // the instance list after those passes, and keep any detached pieces
+  // appended after the bodies in the same batch.
+  colourPass(){
+    this.submitted=0
+    for(const b of this.bands){
+      if(b.count===b.bodies)b.count=b.inFrame
+      b.visible=b.count>0
+      this.submitted+=Math.min(b.count,b.bodies)
+    }
   }
   sync(view,g){
     const q=view.quality,origin=view.origin
@@ -271,7 +285,7 @@ export class Crowd{
     this.bloodOn.value=view.settings.blood===false?0:1
     this.wounds.begin()
     this.packs.begin()
-    for(const m of this.bands)m.count=0
+    for(const m of this.bands)m.count=m.inFrame=m.bodies=0
     const near=[8,12,18][q]**2,mid=[21,35,50][q]**2,limit=crowdRange[q]**2
     const ahead=g.aim?.axis?[g.aim.axis[0],g.aim.axis[2]]:facing(g.camYaw),buffer=this.visible
     const cx=view.cam.position.x+origin[0],cz=view.cam.position.z+origin[1]
@@ -284,15 +298,35 @@ export class Crowd{
       const dx=z.p[0]-cx,dz=z.p[1]-cz
       const cameraDistance=dx*dx+dz*dz
       const inView=dx*ahead[0]+dz*ahead[1]>=-.55
-      buffer.push({z,d,depth,cameraDistance,priority:cameraDistance+(inView?0:450)+.23*d})
+      buffer.push({z,d,cameraDistance,lod:0,y:0,slot:-1,priority:cameraDistance+(inView?0:450)+.23*d})
     }
     buffer.sort((a,b)=>a.priority-b.priority)
+    const cam=view.cam,frustum=cam.projectionMatrix&&this.frustum.setFromProjectionMatrix(
+      this.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),cam.coordinateSystem,cam.reversedDepth)
     this.visibleCount=0
+    this.inFrustum=0
     let detailed=0,hits=1
-    for(const {z,d,cameraDistance} of buffer){
+    // Preserve priority order for selecting detailed actors and posing.
+    // Reserve the front of each buffer for the colour pass. A generous
+    // sphere covers animation and costume motion. Physics can extend
+    // outside that sphere, so never restrict a live ragdoll.
+    for(const entry of buffer){
+      const {z,d,cameraDistance}=entry
       const model=(z.model-1)%4
       const lod=cameraDistance<near&&detailed++<[15,32,54][q]?0:d<mid?1:2
-      const b=this.bands[model*3+lod],i=b.count++
+      const b=this.bands[model*3+lod]
+      entry.lod=lod
+      entry.y=z.ragdoll?.origin.y??z.floorY??g.space.ground(z.p)
+      this.bounds.center.set(z.p[0]-origin[0],entry.y,z.p[1]-origin[1])
+      this.bounds.radius=3*z.scale
+      const inside=!frustum||frustum.intersectsSphere(this.bounds)
+      if(inside)this.inFrustum++
+      if(inside||z.ragdoll)entry.slot=b.inFrame++
+      b.bodies++
+    }
+    for(const b of this.bands)b.count=b.inFrame
+    for(const {z,d,lod,slot:reserved,y} of buffer){
+      const model=(z.model-1)%4,b=this.bands[model*3+lod],i=reserved<0?b.count++:reserved
       this.visibleCount++
       let clip=z.speed>3.4?3:z.speed>1.45?2:z.speed>.12?1:0, f=z.phase/TAU
       if(clip===0)f+=g.time*.26
@@ -337,7 +371,7 @@ export class Crowd{
         crossPose.setXYZ(i,row,rise*rise*(3-2*rise),garment)
       }else crossPose.setXYZ(i,track.from,track.blend,garment)
       crossPose.setW(i,costumeRow(z.outfit,model))
-      const scale=z.scale,y=z.ragdoll?.origin.y??z.floorY??g.space.ground(z.p),m=this.m
+      const scale=z.scale,m=this.m
       const roll=reaction?(reaction.side||.36)*.116*Math.sin(Math.PI*clamp(age/.248)):0
       m.makeRotationY(Math.PI-z.yaw+roll*1.83)
       const a=m.elements
@@ -366,10 +400,11 @@ export class Crowd{
     for(const b of this.bands){
       b.visible=b.count>0
       if(!b.count)continue
-      b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true
-      b.geometry.attributes.crossPose.needsUpdate=true
-      b.geometry.attributes.facade.needsUpdate=true
-      b.geometry.attributes.opening.needsUpdate=true
+      uploadInstances(b.instanceMatrix,b.count)
+      uploadInstances(b.instanceColor,b.count)
+      uploadInstances(b.geometry.attributes.crossPose,b.count)
+      uploadInstances(b.geometry.attributes.facade,b.count)
+      uploadInstances(b.geometry.attributes.opening,b.count)
     }
   }
 }

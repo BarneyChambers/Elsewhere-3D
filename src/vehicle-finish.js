@@ -28,17 +28,14 @@ export function setDamage(mesh,i,v){
   // deflection or wheel rotation of another car in the same batch.
   const flags=(v.chains?128:0)+(v.wax>0?64:0),f=v.flats
   for(let j=0;j<4;j++)state.array[i*4+j]=flags+(f?Math.round(f[j]*63):0)
-  if(i===0)state.needsUpdate=true
   const d=v.dents
   if(d)a.setXYZW(i,d[0],d[1],d[2],d[3])
   else a.setXYZW(i,0,0,0,0)
-  if(i===0)a.needsUpdate=true
   const film=mesh.geometry.attributes.panelDirt
   if(film){
     const s=v.dirt
     if(s)film.setXYZW(i,s[0],s[1],s[2],s[3])
     else film.setXYZW(i,0,0,0,0)
-    if(i===0)film.needsUpdate=true
   }
 }
 export function springUniforms(){

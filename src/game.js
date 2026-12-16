@@ -43,7 +43,7 @@ import {deckFloor,deckMove,landStep,restoreSupport,placeCargo,shedCargo} from '.
 import {Navigation} from './navigation.js'
 import {Space,suppressWrecks} from './space.js'
 import {Survival} from './survival.js'
-import {Horde,MAX_INFECTED,infected} from './horde.js'
+import {Horde,MAX_INFECTED,infected,infectedState,infectedSnapshot} from './horde.js'
 import {profession} from './professions.js'
 import {restoreBar} from './action-bar.js'
 import {findShelter} from './siege.js'
@@ -109,7 +109,7 @@ export class Game extends Survival{
       this.resumeFloor=saved.floor
       this.support=saved.support||null
       this.space.open=new Set(saved.open||[])
-      this.enemies=(saved.enemies||[]).slice(0,MAX_INFECTED)
+      this.enemies=(saved.enemies||[]).slice(0,MAX_INFECTED).map(infectedState)
       for(const z of this.enemies){
         if(!Number.isFinite(z.pursuit)||z.pursuit<MIN_PURSUIT_SPEED||z.pursuit>PURSUIT_SPEED)z.pursuit=pursuitSpeed(z.id,this.seedInt)
         z.speed=Math.min(z.speed||0,z.pursuit)
@@ -288,8 +288,9 @@ export class Game extends Survival{
   }
   snapshot(){
     if(this.trainTrip)return this.trainTrip.checkpoint
-    const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies,outfit:this.outfit}
+    const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies.map(infectedSnapshot),outfit:this.outfit}
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
+    if(state.round?.travellers)state.round={...state.round,travellers:state.round.travellers.map(infectedSnapshot)}
     state.loaded={...this.loaded}
     state.actionBar=this.actionBar.slice()
     aircraftSnapshot(this,state)
@@ -701,7 +702,7 @@ export class Game extends Survival{
     const delta=2.27*(Math.cos(Math.PI*f.progress)-Math.cos(Math.PI*next))*.5
     this.yaw+=turn(this.yaw,this.camYaw)*Math.min(1,dt*16)
     const offset=f.u.map(x=>x*delta)
-    const p=this.support?deckMove(this.space,this,offset,this.y,.334,1.54):this.space.move(this.p,offset,this.y,.334,1.54)
+    const p=this.support?deckMove(this.space,this,offset,this.y,.334,1.54):this.space.move(this.p,offset,this.y,.334,1.54,null,this)
     if(this.descent){this.evading=null;landStep(this,dt);return}
     const path=dist(p,this.p)
     this.p=p;this.stats.distance+=path
@@ -764,7 +765,7 @@ export class Game extends Survival{
     const previous=this.p
     const delta=this.melee.motion(this,this.velocity.map(x=>x*dt),input)
     const h=this.crouch?1.24:1.74
-    this.p=this.support?deckMove(this.space,this,delta,this.y,.33,h):this.space.move(previous,delta,this.y,.33,h)
+    this.p=this.support?deckMove(this.space,this,delta,this.y,.33,h):this.space.move(previous,delta,this.y,.33,h,null,a||b?this:null)
     if(this.descent){landStep(this,dt);return}
     const path=dist(previous,this.p)
     this.speed=path/dt;this.stats.distance+=path
@@ -825,6 +826,9 @@ export class Game extends Survival{
     cancelField(this);this.stagger=0;this.melee.reset(this);this.sound('death');this.onDead()
   }
   update(dt,input){
+    // Only a rejected player move marks the frame. A pending sector in
+    // another direction, a parked car or a blocked NPC is not a delay.
+    this.waitingTerrain=null
     if(this.needsRally)return
     if(this.glasses&&(this.dead||this.flight||this.stagger>.01||this.air||!this.bag.binoculars&&!this.bag.keeper))this.glasses=0
     if(this.tipping.size)settleBreaks(this)

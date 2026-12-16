@@ -193,11 +193,19 @@ export function aircraftKey(g,key,yoke){
 
 function assistedTaxi(v,d,dt){
   const points=v.taxi,reverse=v.reverseSteps>0,count=reverse?v.reverseSteps:points.length
-  let left=0,previous=v.p
-  for(let i=0;i<count;i++){
-    left+=dist(previous,points[i]);previous=points[i]
+  const limit=reverse?6:d.prop?10:16,brake=2*d.brake*.81
+  // Once this much taxiway is left the speed cap wins. Distant curves
+  // cannot affect braking yet, and a paused pilot needs no lookahead.
+  let desired=0
+  if(!v.taxiPaused){
+    let left=0,previous=v.p
+    for(let i=0;i<count;i++){
+      const point=points[i]
+      left+=dist(previous,point);previous=point
+      if(brake*left>=limit*limit)break
+    }
+    desired=Math.min(limit,Math.sqrt(brake*left))
   }
-  const desired=v.taxiPaused?0:Math.min(reverse?6:d.prop?10:16,Math.sqrt(2*d.brake*.81*left))
   const current=Math.abs(v.v),pace=Math.max(0,current+clamp(desired-current,-d.brake*dt,d.thrust*dt*.64))
   let p=v.p,travel=pace*dt,yaw=v.yaw,used=0
   while(used<count&&travel>0){
@@ -278,6 +286,7 @@ export function aircraftStep(g,i,dt){
   if(!g.space.get(p)){
     // Streamer is catching up. Stay over the last known ground instead of
     // sampling a missing tile as sea level, and preserve momentum.
+    g.waitingTerrain=p
     v.waiting=true
     return
   }

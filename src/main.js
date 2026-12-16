@@ -49,6 +49,7 @@ import {randomSeed} from './spawn.js'
 import {readWorldSave} from '../Elsewhere/src/saves.js'
 import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
 import {benchmarkCamera,takeCamera} from './benchmark-camera.js'
+import {PerformanceTrace,exportTrace} from './performance-trace.js'
 import {partnerRig,speak} from './company.js'
 import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
 const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
@@ -142,6 +143,7 @@ class App{
     this.playing=false;this.release()
     this.atlas.hide();this.world?.close();this.world=null;this.view?.reset()
     this.game=null;this.tileStream=null;this.loading=false;this.panelId='';this.point=null
+    this.trace=this.benchmark=this.result=null
     $('home').inert=false;$('home').hidden=false;$('panel').hidden=$('hud').hidden=$('loading').hidden=true
     mainMenu(this.saved,this.settings);update('messages','')
     document.title='Elsewhere 3D'
@@ -246,9 +248,10 @@ class App{
     await new Promise(r=>requestAnimationFrame(r))
     this.loading=false;this.started=performance.now()
     this.metrics.ready=this.started-this.loadBegan;this.metrics.first=this.started-first
-    this.benchmark=g.benchmark?{frames:[],sim:[],t0:this.started+2600,previous:0,peak:0,manualLook:false}:null
+    this.benchmark=g.benchmark?new PerformanceTrace(this.started+2600,true):null
+    if(document.hidden)this.benchmark?.flag('Hidden tab')
     if(g.benchmark&&this.settings.hints&&document.pointerLockElement!==canvas)
-      g.message('Click or drag to look around · Arrow keys also turn',4)
+      g.message('Automatic sweep · Looking around marks this run as interactive',4)
     this.metrics.fps=this.metrics.worst=0;this.metrics.input=null
     g.introAt=g.flight||g.pilot||start.airfield?g.time-5:g.time
     if(start.airfield)g.message(start.airfield.name+'  ·  Stand '+start.airfield.stand,2.5)
@@ -416,6 +419,7 @@ class App{
   }
   show(id,data){
     if(id==='pause'&&this.game?.trainTrip)id='train'
+    if(this.playing)this.benchmark?.flag('Opened a menu')
     if(this.loading||this.game?.dead&&id!=='death'&&id!=='error')return
     $('home').inert=true
     this.audio.panel(id)
@@ -471,6 +475,8 @@ class App{
     this.input=input();this.keys.clear();this.wheel.reset()
     releaseFocus(this.game)
     this.frameTimes.reset()
+    this.metrics.terrainSince=null
+    this.trace=null
     this.last=performance.now()
     $('hud').hidden=false;$('panel').hidden=true;$('home').hidden=true
     // Loading can finish in the background. Never focus a canvas or
@@ -533,11 +539,14 @@ class App{
     }else if(cmd==='mode'){this.mode=k;panel(this)}
     else if(cmd==='unpin'){this.point=null;panel(this)}
     else if(cmd==='roll'){this.point=null;this.seed=randomSeed();panel(this)}
+    else if(cmd==='timings'){
+      const report=this.panelId==='results'?this.result:this.trace?.report(g,this.metrics)
+      if(report)exportTrace(report)
+    }
     else if(cmd==='bench'){
-      // Settings and Run again have a user gesture. A direct URL can
-      // request pointer lock on the first click once the canvas is ready.
-      this.lock()
-      await this.start({seed:'Ember-Field',mode:'horde',nonce:47,benchmark:true})
+      // An unattended test does not need to capture the pointer.
+      const seed=this.panelId==='results'?g.seed:'Ember-Field'
+      await this.start({seed,mode:'horde',nonce:47,benchmark:true})
     }
     else if(cmd==='close')this.close()
     else if(cmd==='resume')this.resume()
@@ -785,11 +794,12 @@ class App{
         this.show('runCopy',importOptions(data))
       }catch(e){this.show('importFailed',e.message)}finally{$('file').value=''}
     }
-    addEventListener('resize',()=>{this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this);if(this.panelId==='garage'||this.panelId==='journal'&&this.group==='Cars')showGarageStage(this)})
+    addEventListener('resize',()=>{this.benchmark?.flag('Window resized');this.view?.resize();this.photo?.change();this.fitting.force=true;if(this.panelId==='map')this.map.draw();if(this.panelId==='pack')showPackStage(this);if(this.panelId==='garage'||this.panelId==='journal'&&this.group==='Cars')showGarageStage(this)})
     document.addEventListener('fullscreenchange',()=>mainMenu(this.saved,this.settings))
     document.addEventListener('visibilitychange',()=>{
       this.audio.active(!document.hidden)
       if(document.hidden){
+        this.benchmark?.flag('Hidden tab')
         this.release()
         if(this.playing&&!this.game.benchmark)this.show('pause')
       }
@@ -806,6 +816,7 @@ class App{
     })
     addEventListener('pagehide',()=>{this.audio.active(false);if(this.panelId!=='saving')this.save()})
     addEventListener('blur',()=>{
+      this.benchmark?.flag('Lost focus')
       this.release()
       if(this.playing&&!this.game.benchmark)this.show('pause')
       this.audio.active(false)
@@ -870,6 +881,7 @@ class App{
       }
       if(!g||g.dead||e.ctrlKey||e.metaKey||e.altKey)return
       if(key==='Tab'||key==='Space'||key.startsWith('Arrow'))e.preventDefault()
+      this.benchmark?.flag('Player input')
       this.keys.add(key)
       if(e.repeat)return
       if(g.trainTrip){
@@ -1010,6 +1022,7 @@ class App{
     })
     canvas.oncontextmenu=e=>e.preventDefault()
     canvas.addEventListener('wheel',e=>{
+      if(this.playing)this.benchmark?.flag('Player input')
       if(this.playing&&this.game?.glasses&&!e.ctrlKey){
         e.preventDefault();zoomGlasses(this.game,-e.deltaY);return
       }
@@ -1032,6 +1045,7 @@ class App{
       }
     },{passive:false})
     canvas.onmousedown=e=>{
+      if(this.playing)this.benchmark?.flag('Player input')
       if(!this.playing)return
       this.audio.unlock()
       const locked=this.pointer.locked
@@ -1069,7 +1083,7 @@ class App{
       if(!this.playing||(!this.dragging&&document.pointerLockElement!==canvas))return
       if(Math.abs(e.movementX)>520||Math.abs(e.movementY)>520)return
       takeCamera(this.benchmark,e.movementX,e.movementY)
-      if(this.settings.fps)this.input.mouseAt=e.timeStamp
+      if(this.settings.fps||this.benchmark)this.input.mouseAt=e.timeStamp
       if(this.dragging)this.dragDistance+=Math.abs(e.movementX)+Math.abs(e.movementY)
       const g=this.game,k=.0024*this.settings.sensitivity*(g.glasses?1/g.glasses:g.firstPerson?.49:g.focus?.59:1)
       if(g.pilot&&this.input.yoke.move(g.pilot,e.movementX,e.movementY,this.keys.has('KeyW'),this.settings))return
@@ -1117,24 +1131,14 @@ class App{
     g.camYaw+=x*dt*2.11*turnRate
     g.pitch=clamp(g.pitch+y*dt*1.39*turnRate,g.flight?-1.566:-1.08,g.flight?1.566:1.27)
   }
-  test(t,ms){
+  test(t){
     const b=this.benchmark,g=this.game
-    if(!b)return
     const elapsed=(t-b.t0)/1000
     if(elapsed<0)return
     benchmarkCamera(g,b,elapsed)
-    if(b.previous)b.frames.push(t-b.previous)
-    b.previous=t;b.sim.push(ms);b.peak=Math.max(b.peak,g.horde.count)
     g.benchSeconds=Math.ceil(Math.max(0,20-elapsed))
     if(elapsed>=20){
-      const frames=b.frames.sort((a,b)=>a-b),n=frames.length
-      const mean=a=>a.reduce((sum,x)=>sum+x,0)/a.length
-      this.result={mean:Math.round(1000/mean(frames)),low:Math.round(1000/mean(frames.slice(-Math.ceil(n*.01)))),details:{
-        'Active infected':b.peak,'Render size':canvas.dataset.resolution,'Quality':['Performance','Balanced','High'][this.view.quality],
-        'Median frame':frames[Math.floor(n/2)].toFixed(2)+' ms','95th percentile':frames[Math.floor(n*.95)].toFixed(2)+' ms',
-        'Mean simulation':mean(b.sim).toFixed(2)+' ms','Frames':n,
-        'Startup':(this.metrics.ready/1000).toFixed(2)+' s','First draw':Math.round(this.metrics.first)+' ms'
-      }}
+      this.result=b.report(g,this.metrics)
       this.benchmark=null;this.show('results');update('messages','')
     }
   }
@@ -1148,8 +1152,11 @@ class App{
       if(this.playing){
         const g=this.game,view=this.view
         this.frame++
+        if(!this.settings.fps)this.trace=null
+        const trace=this.benchmark||(this.settings.fps&&(this.trace??=new PerformanceTrace(t)))
+        const record=trace&&trace.begin(t)
         this.frameTimes.measure(raw,this.metrics,view,this.settings.adaptive&&!g.benchmark,this.settings.fps)
-        const start=performance.now()
+        const start=record?performance.now():0
         if(!g.dead&&!g.trainTrip)this.controls(dt)
         const steps=Math.ceil(dt/(1/35))
         for(let i=0;i<steps&&this.playing;i++){
@@ -1159,10 +1166,12 @@ class App{
           if(!g.driving)this.input.jump=false
           this.input.tap=this.input.shove=false
         }
-        const spent=performance.now()-start
+        const simulated=record?performance.now():0
         view.draw(g,dt)
-        if(this.input.mouseAt){
-          this.frameTimes.submitted(this.input.mouseAt,performance.now())
+        const drawn=record||this.input.mouseAt?performance.now():0
+        const mouse=this.input.mouseAt
+        if(mouse){
+          this.frameTimes.submitted(mouse,drawn)
           this.input.mouseAt=0
         }
         drawFlightStick($('flightStick'),g.pilot,this.input,this.settings)
@@ -1173,8 +1182,11 @@ class App{
           if(!g.flight&&!g.dead&&!g.driving&&!g.trainTrip)g.updateContext()
           drawHud(g,view,this.settings,this.metrics)
         }
-        if(this.playing&&(this.frame%3===0||g.driving||g.flight||g.pilot||g.trainTrip||this.tileStream.ready.length))this.stream()
-        if(this.benchmark)this.test(t,spent)
+        const hud=record?performance.now():0
+        if(this.playing&&(this.frame%3===0||g.driving||g.flight||g.pilot||g.trainTrip||g.waitingTerrain||this.tileStream.ready.length))this.stream()
+        if(record&&this.playing)trace.record(g,view,this.tileStream,simulated-start,drawn-simulated,hud-drawn,
+          performance.now()-hud,mouse>0&&mouse<=drawn?drawn-mouse:null)
+        if(this.benchmark&&this.playing)this.test(t)
       }else if(this.panelId==='contact'&&this.game&&this.game.talking){
         if(t-(this.lastDialogue||0)>30){
           this.view.draw(this.game,Math.max(.002,Math.min(.045,(t-(this.lastDialogue||0))*.001)))

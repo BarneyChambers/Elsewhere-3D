@@ -19,6 +19,13 @@ export function pruneSectors(g,view,i,j,r){
 export function nextSector(g,i,j,r,skip){
   const {p,space:{sectors}}=g
   if(sectors.size===(2*r+1)**2)return
+  // A nose wheel, bumper or trailer can reach an unloaded tile before
+  // the player's centre. Prioritise that actual contact over prediction.
+  if(g.waitingTerrain&&sectors.has(tileKey(i,j))){
+    const x=tile(g.waitingTerrain[0]),z=tile(g.waitingTerrain[1])
+    if(Math.abs(x-i)<=r&&Math.abs(z-j)<=r&&!sectors.has(tileKey(x,z))&&
+      (!skip||x!==skip[0]||z!==skip[1]))return [x,z]
+  }
   const ahead=(g.flight||g.driving||g.pilot||g.trainTrip)&&g.speed?add(p,g.velocity,Math.min(.78,185/g.speed)):null
   let best=Infinity,nearest=Infinity,x0,z0
   for(let x=i-r;x<=i+r;x++)for(let z=j-r;z<=j+r;z++){
@@ -78,6 +85,11 @@ export class SectorStream{
     if(i!==this.i||j!==this.j){
       this.i=i;this.j=j
       pruneSectors(g,view,i,j,r)
+    }
+    // A blocked player need not wait another frame behind scenery.
+    if(g.waitingTerrain&&this.ready.length===2){
+      const [x,z]=this.ready[1].pair
+      if(x===tile(g.waitingTerrain[0])&&z===tile(g.waitingTerrain[1]))this.ready.reverse()
     }
     let applied=false
     for(let n=0;n<this.ready.length;){

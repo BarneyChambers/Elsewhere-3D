@@ -8,7 +8,7 @@ import {underbody} from './underbody.js'
 import {plates} from './motor-record.js'
 
 import {vehicleFit,carriers} from './vehicle-surface.js'
-import {installStyle,setStyle} from './vehicle-style.js'
+import {installStyle,setStyle,uploadVehicle} from './vehicle-style.js'
 import {bodyPoint} from './body-style.js'
 import {series} from './range.js'
 import {springUniforms,springPose,installDamage,setDamage} from './vehicle-finish.js'
@@ -283,7 +283,7 @@ export class Coachwork{
   flush(){
     for(const mesh of this.batches){
       mesh.visible=mesh.count>0
-      if(mesh.count)mesh.instanceMatrix.needsUpdate=true
+      uploadVehicle(mesh)
     }
   }
 }

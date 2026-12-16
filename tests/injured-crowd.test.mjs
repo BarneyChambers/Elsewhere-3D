@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {infected,MAX_INFECTED} from '../src/horde.js'
 import {readFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
-import {Scene,Vector3,Vector4,ShaderMaterial} from 'three'
+import {Scene,Vector3,Vector4,ShaderMaterial,PerspectiveCamera} from 'three'
 import {Crowd,library,rows} from '../src/crowd.js'
 import {costumeRow} from '../src/infected-costumes.js'
 import {outfits} from '../src/professions.js'
@@ -102,4 +102,37 @@ test('four complete rigs pack idle, injury, flight and detached rows on minimum 
   assert.equal(seams.mesh.material.uniforms.bleed.value,0)
   assert(!pieces.visible&&!crowd.wounds.marks.visible)
   assert(actors.every(z=>z.missing&&z.hp>0))
+})
+
+test('a turn changes the colour batch immediately without trimming shadow casters or mixing costumes',async()=>{
+  const {view,crowd}=await renderCrowd()
+  const g=world(),cam=view.cam=new PerspectiveCamera(60,1,.065,8200)
+  cam.position.y=1.6
+  // Alternate near and far bodies on both sides of the camera. One body
+  // straddles the frustum edge and should remain in the colour draw.
+  const ids=Object.keys(outfits)
+  g.enemies=[[0,12],[0,-26],[0,-12],[0,26],[7,-12]].map((p,i)=>({
+    ...infected('turn'+i,p,11,true),model:1,outfit:ids[i],scale:1
+  }))
+  for(const yaw of [0,Math.PI,0]){
+    cam.rotation.y=-yaw;cam.updateMatrixWorld()
+    g.camYaw=yaw
+    crowd.sync(view,g)
+    const rows=()=>crowd.bands.flatMap(b=>Array.from({length:b.count},(_,i)=>{
+      const a=b.instanceMatrix.array
+      const z=g.enemies.find(z=>z.p[0]===a[i*16+12]&&z.p[1]===a[i*16+14])
+      assert.equal(b.geometry.attributes.crossPose.getW(i),costumeRow(z.outfit,0))
+      return z.id
+    })).sort()
+    assert.deepEqual(rows(),g.enemies.map(z=>z.id))
+    for(const b of crowd.bands)if(b.count){
+      const {crossPose,facade,opening}=b.geometry.attributes
+      for(const a of [b.instanceMatrix,b.instanceColor,crossPose,facade,opening]){
+        assert.deepEqual(a.updateRanges,[{start:0,count:b.count*a.itemSize}])
+      }
+    }
+    crowd.colourPass()
+    assert.deepEqual(rows(),yaw?['turn0','turn3']:['turn1','turn2','turn4'])
+    assert.equal(crowd.submitted,crowd.inFrustum)
+  }
 })

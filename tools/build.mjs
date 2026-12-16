@@ -5,6 +5,7 @@ import {readFileSync,writeFileSync,mkdirSync,readdirSync,existsSync,renameSync} 
 import {fileURLToPath} from 'node:url'
 import {execFileSync} from 'node:child_process'
 import {gzipSync} from 'node:zlib'
+import {createHash} from 'node:crypto'
 import {resolve} from 'node:path'
 const root=fileURLToPath(new URL('..',import.meta.url))
 const read=name=>readFileSync(resolve(root,name),'utf8').replace(/\r\n/g,'\n')
@@ -65,7 +66,8 @@ export async function compile(){
   // Each independent block can stay one byte per character even if another
   // contains a mix of scripts (place names, credits and street signs).
   const menu=Object.fromEntries(Object.entries(art).map(([k,n])=>[k,file('assets/'+n+'.webp')]))
-  const data={art:menu,trips,images,rigs,cars,gear,animals,scenery,audio,raster,worker:pack(worker),atlas:pack(atlas)}
+  const build=createHash('sha256').update(game).update(worker).update(raster).update(css).update(atlas).digest('hex')
+  const data={build,art:menu,trips,images,rigs,cars,gear,animals,scenery,audio,raster,worker:pack(worker),atlas:pack(atlas)}
   const blocks=Object.entries(data).map(([name,values])=>
     '<script type="application/json" data-payload="'+name+'">'+JSON.stringify(values).replaceAll('<','\\u003c')+'</script>'
   ).join('\n')

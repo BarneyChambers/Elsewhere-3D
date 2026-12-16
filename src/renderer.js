@@ -1010,6 +1010,7 @@ export class View {
       u.reveal.value.z=mask
       u.inWater.value=water?1:0
     }
+    this.crowd.colourPass()
     gl.setRenderTarget(this.frame);gl.render(this.scene,cam)
     this.eyeView.draw(gl)
     gl.setRenderTarget(null);gl.render(this.effect,this.ortho)

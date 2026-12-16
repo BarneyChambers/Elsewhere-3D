@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {BufferGeometry,Color,Matrix4,Scene,ShaderMaterial} from 'three'
+import {BufferGeometry,Color,InstancedMesh,Matrix4,Scene,ShaderMaterial} from 'three'
+import {WebGLAttributes} from 'three/src/renderers/webgl/WebGLAttributes.js'
 import {flat,world,input} from './fixture.mjs'
 import {cars} from '../src/car-models.js'
 import {assignFleet} from '../src/delivery.js'
@@ -12,7 +13,9 @@ import {carName} from '../src/motor-record.js'
 import {adverts} from '../src/classifieds.js'
 import {FleetTrim,trimPlan} from '../src/fleet-trim.js'
 import {platform,shell,vehicleFit} from '../src/vehicle-surface.js'
-import {installStyle,setStyle} from '../src/vehicle-style.js'
+import {installStyle,setStyle,uploadVehicle} from '../src/vehicle-style.js'
+import {installDamage,setDamage} from '../src/vehicle-finish.js'
+import {uploadInstances} from '../src/instance-upload.js'
 import {VehicleHull} from '../src/vehicle-contact.js'
 import {roadSamples} from '../src/road-grip.js'
 import {handling} from '../src/tuning.js'
@@ -92,6 +95,68 @@ test('exact listings distinguish two cars on one platform and exclude already dr
   assert.deepEqual(rows[109],[two])
   g.vehicles.one={...one,metres:3}
   assert.equal(adverts(g,[one,two],true)[299].length,0)
+})
+test('instance updates replace pending ranges and ignore an empty batch',()=>{
+  const matrix=new InstancedMesh(new BufferGeometry(),new ShaderMaterial(),400).instanceMatrix
+  uploadInstances(matrix,76)
+  uploadInstances(matrix,2)
+  assert.deepEqual(matrix.updateRanges,[{start:0,count:32}])
+  const v=matrix.version
+  uploadInstances(matrix,0)
+  assert.deepEqual(matrix.updateRanges,[])
+  assert.equal(matrix.version,v)
+})
+test('parked vehicles skip unchanged uploads and rebuild visible data after hidden and skipped frames',()=>{
+  const geo=new BufferGeometry(),mesh=new InstancedMesh(geo,new ShaderMaterial(),400)
+  installStyle(geo,400,true);installDamage(geo,400,true)
+  mesh.setColorAt(0,new Color())
+  const attributes=[mesh.instanceMatrix,mesh.instanceColor,...Object.values(geo.attributes)]
+  // Exercise Three's actual range handling without a canvas or GPU.
+  let target
+  const writes=[]
+  const gl=WebGLAttributes({
+    createBuffer(){return {}},bindBuffer(type,b){target=b},
+    bufferData(type,a){target.data=a.slice()},
+    bufferSubData(type,offset,a,start=0,n=a.length){
+      writes.push(n*a.BYTES_PER_ELEMENT)
+      target.data.set(a.subarray(start,start+n),offset/a.BYTES_PER_ELEMENT)
+    }
+  })
+  const render=()=>{
+    writes.length=0
+    for(const a of attributes){
+      gl.update(a,1)
+      const n=mesh.count*a.itemSize
+      assert.deepEqual(gl.get(a).buffer.data.subarray(0,n),a.array.subarray(0,n))
+    }
+  }
+  const car={model:0,variant:10,scheme:51},other={model:0,variant:20,scheme:12}
+  const draw=(...cars)=>{
+    mesh.count=cars.length
+    cars.forEach((v,i)=>{
+      mesh.setMatrixAt(i,new Matrix4().makeTranslation(v.variant,i,0))
+      mesh.setColorAt(i,new Color(v.scheme))
+      setStyle(mesh,i,v);setDamage(mesh,i,v)
+    })
+    uploadVehicle(mesh)
+  }
+  draw(car,other);render()
+  draw(car,other);render()
+  assert.deepEqual(writes,[])
+  car.dents=[.5,0,0,0]
+  draw(car,other);render()
+  assert.deepEqual(writes,[8])
+  car.chains=true
+  draw(other,car)
+  draw()
+  draw(other)
+  other.dirt=[0,1,.12,0]
+  draw(other,car);render()
+  assert.ok(writes.length&&writes.every(bytes=>bytes<=128))
+  draw(car,other);draw(other,car);draw(other,car);render()
+  assert.ok(writes.length)
+  draw(other,car);render()
+  assert.deepEqual(writes,[])
 })
 test('two shared fitting meshes cover every design and the densest near-camera load',()=>{
   const scene=new Scene(),trimMat=new ShaderMaterial(),fleet=new FleetTrim({scene,trimMat})

@@ -120,14 +120,18 @@ export class AircraftView{
 export function aircraftCamera(view,g){
   const v=g.pilot,d=airframes[v.type],cam=view.cam,u=view.uniforms
   const reach=Math.max(11.8,d.length*1.34,d.span/(1.36*Math.min(1.1,cam.aspect)))
-  let pitch=clamp(g.pitch,-.64,1.14)
-  const start=v.y+d.axis+d.height*.29
-  const goal=add(v.p,facing(g.camYaw),-reach*Math.cos(pitch))
-  const height=Math.max(g.space.height(goal)+.91,start+Math.sin(pitch)*reach)
-  const clear=v.airborne&&v.agl>d.height*2?1:g.space.cast(v.p,start,goal,height,.21,v.id)
-  const t=Math.max(0,clear-.023)
-  let p=lerp(v.p,goal,t),y=start+(height-start)*t
-  const nose=v.nose||reach*t<d.length*.63
+  let pitch=clamp(g.pitch,-.64,1.14),nose=v.nose,p,y
+  // The nose camera is fixed to the fuselage. Probe for terrain and
+  // obstructions behind the aircraft only when using the chase camera.
+  if(!nose){
+    const start=v.y+d.axis+d.height*.29
+    const goal=add(v.p,facing(g.camYaw),-reach*Math.cos(pitch))
+    const height=Math.max(g.space.height(goal)+.91,start+Math.sin(pitch)*reach)
+    const clear=v.airborne&&v.agl>d.height*2?1:g.space.cast(v.p,start,goal,height,.21,v.id)
+    const t=Math.max(0,clear-.023)
+    nose=reach*t<d.length*.63
+    if(!nose){p=lerp(v.p,goal,t);y=start+(height-start)*t}
+  }
   if(nose){
     const offset=d.length*.511
     p=add(v.p,v.u,offset)

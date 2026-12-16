@@ -245,7 +245,7 @@ export function panel(app){
       break
     case 'pause':
       title='Paused'
-      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','','<kbd>U</kbd>'))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+button('export','Export save','load')+button('home','Save and quit','back')}</div>`
+      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','','<kbd>U</kbd>'))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`
       break
     case 'settings':
       title='Settings';body=settingsContent(settings)+actions(button('defaults','Reset','settings'),!g?button('bench','Horde test','skull'):'',button('close','Done','check','primary'));break
@@ -385,9 +385,13 @@ export function panel(app){
         `<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(g.seed)}</p>`+
         actions(button('quit','Main menu','back'),button('retry','New survivor','arrow','primary'));break
     case 'results':{
-      title='Horde test';tag=g.round.size+' infected  /  20 seconds';const r=app.result
-      body=`<div class="split"><h3>${r.mean} FPS average</h3><h3>${r.low} FPS 1% low</h3></div>${hr}${Object.entries(r.details).map(([k,v])=>row(k,'<b>'+esc(v)+'</b>')).join('')}`+
-        actions(button('quit','Main menu','back'),button('bench','Run again','arrow','primary'));break
+      const r=app.result
+      title='Horde test';tag=r.status+'  /  '+g.round.size+' infected'
+      const note=r.flags.join(' · ')||(r.status==='Reduced load'?'Fewer than 250 infected pursued you for part of this run.':'')
+      body=(note?'<p class="note">'+esc(note)+'</p>':'')+
+        (r.mean&&r.low?'<div class="split"><h3>'+r.mean+' FPS average</h3><h3>'+r.low+' FPS 1% low</h3></div>':'')+
+        hr+Object.entries(r.details).map(([k,v])=>row(k,'<b>'+esc(v)+'</b>')).join('')+
+        actions(button('quit','Main menu','back'),button('timings','Export timings','load'),button('bench','Run again','arrow','primary'));break
     }
     case 'error':title='Could not continue';tag='Elsewhere 3D';body='<p>'+esc(app.data)+'</p>'+actions(button('quit','Main menu','back'));break
     default:return

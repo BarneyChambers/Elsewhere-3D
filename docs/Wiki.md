@@ -252,6 +252,10 @@ Press **P** during 3D play and repeat the same route at the same window size and
 
 Move the mouse to collect **Input → draw** samples. These measure the delay from the input timestamp until the game submits drawing work. The compositor and monitor add further delay.
 
+To capture a hitch, turn on **P**, repeat the movement, then press **Esc** and choose **Export timings**. The file includes up to 300 recent frames and lists the ten longest first under `slowest`. It separates simulation, draw submission, HUD and streaming work. Turning the display off or resuming starts a fresh window.
+
+For a repeatable full run choose **Settings → Horde test** from the main menu. Leave the camera alone for 20 seconds after warmup. **Unattended** means all 250 infected pursued you throughout the sample. **Reduced load**, **Interactive** and **Interrupted** flag different conditions. Export the full timings from the results screen.
+
 For a repeatable simulation check, run `node tools/update-timings.mjs` from the game checkout. It measures driving, flight and horde updates on preloaded terrain. Use the in-game display to investigate rendering or streaming stalls that this CPU test leaves out.
 
-[Timing calculations](../src/frame-times.js) · [Performance display](../src/hud.js) · [Simulation timings](../tools/update-timings.mjs) · [Timing tests](../tests/frame-times.test.mjs) · [Performance notes](../docs/Performance.md)
+[Timing calculations](../src/frame-times.js) · [Timing export](../src/performance-trace.js) · [Export tests](../tests/performance-trace.test.mjs) · [Performance display](../src/hud.js) · [Simulation timings](../tools/update-timings.mjs) · [Timing tests](../tests/frame-times.test.mjs) · [Performance notes](../docs/Performance.md)

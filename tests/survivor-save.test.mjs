@@ -59,6 +59,32 @@ test('local, dated and copied survivors retain their identities and active actor
     assert(g.time>s.time)
   }
 })
+test('native Horde saves retain corpse loot and the remaining pursuers through a rally',async()=>{
+  const g=world({mode:'horde'})
+  g.readyAtSpawn()
+  const [fallen,injured]=g.enemies
+  injured.missing=1
+  g.horde.hurt(fallen,101)
+  advance(g,1.6)
+  assert.ok(fallen.dropped)
+  const saved=await roundTrip(g.snapshot())
+  assert.deepEqual(saved.enemies,JSON.parse(JSON.stringify(g.enemies)))
+  const h=world({saved})
+  h.readyAtSpawn(true)
+  assert.deepEqual(h.snapshot().enemies,saved.enemies)
+  const id='drop/'+fallen.id
+  assert.ok(Object.keys(g.cache[id]).length)
+  assert.deepEqual(h.cache[id],g.cache[id])
+  const remaining=h.enemies.slice(1).map(z=>z.id)
+  h.relocate({town:'Field',p:[0,0],centre:[0,0]})
+  const travelling=await roundTrip(h.snapshot())
+  assert.deepEqual(travelling.round.travellers.map(z=>z.id),remaining)
+  const arrived=world({saved:travelling})
+  arrived.readyAtSpawn(true)
+  assert.deepEqual(arrived.enemies.map(z=>z.id),remaining)
+  assert.equal(arrived.enemies[0].missing,1)
+  await roundTrip(arrived.snapshot())
+})
 test('legacy equipment and optional additions are left for the existing migration',async()=>{
   const s=start()
   for(const k of ['loaded','kitRevision','round','shopVisits','deck','caravans','weatherMotion','livestock','centre'])delete s[k]

@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {PerspectiveCamera,Vector2,Vector3} from 'three'
+import {aircraftCamera} from '../src/aircraft-view.js'
 import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
@@ -133,6 +135,33 @@ test('all aircraft bank with mouse, keyboard takes over per axis and the camera 
   }
 })
 
+test('nose view skips chase probes and switching back restores terrain and obstacle checks',()=>{
+  const v={type:'lark',p:[10,20],u:[0,-1],y:9,pitch:0,bank:0,yaw:0}
+  const view={cam:new PerspectiveCamera(),settings:{fov:64},screen:{focus:{},portraitLens:{value:new Vector2()}},
+    particles:{},uniforms:{lampOrigin:{value:new Vector3()},lampAxis:{value:new Vector3()},lightOn:{},rain:{value:0},snow:{value:0}},
+    pos(p,y,target){target.set(p[0],y,p[1])}}
+  let heights=0,casts=0,clear=1
+  const g={pilot:v,space:{height(){heights++;return 9},cast(){casts++;return clear}}}
+  aircraftKey(g,'KeyV')
+  aircraftCamera(view,g)
+  assert.deepEqual([heights,casts],[0,0])
+  assert.equal(g.aim.p[1],20-airframes.lark.length*.511)
+  assert.equal(g.aim.fov,72)
+  aircraftKey(g,'KeyV')
+  aircraftCamera(view,g)
+  assert.deepEqual([heights,casts],[1,1])
+  assert.ok(g.aim.p[1]>20)
+  assert.equal(g.aim.fov,64)
+  clear=.05
+  aircraftCamera(view,g)
+  assert.equal(g.aim.p[1],20-airframes.lark.length*.511)
+  assert.equal(g.aim.fov,72)
+  v.airborne=true;v.agl=50
+  aircraftCamera(view,g)
+  assert.deepEqual([heights,casts],[3,2])
+  assert.ok(g.aim.p[1]>20)
+})
+
 test('stick and help follow the selected flight mode, view and free look',()=>{
   const v={type:Object.keys(airframes)[0],airborne:true,agl:50,v:100,climb:0,throttle:.75,nose:false}
   const i={yoke:new FlightYoke()},el={hidden:true,firstElementChild:{lastElementChild:{setAttribute:(k,val)=>{el[k]=val}}}}
@@ -225,6 +254,26 @@ test('takeoff, midair restore, camera switch, landing and exit retain one moved 
   assert.ok(!restore.pilot)
   assert.deepEqual(restore.planes.get(place.id).p,pilot.p)
   assert.equal(restore.snapshot().planes.length,1)
+})
+
+test('taxiway lookahead stops at braking distance and respects the end of reverse travel',()=>{
+  const g=world({mode:'explore'})
+  let reads=0
+  const path=[[0,-32],[0,-42]]
+  Object.defineProperty(path,1,{get(){reads++;return [0,-42]}})
+  const v=g.pilot={id:'test',type:'solstice',p:[0,0],u:[0,-1],y:0,yaw:0,
+    bank:0,pitch:0,v:16,throttle:0,climb:0,reverseSteps:0,taxi:path}
+  aircraftStep(g,{},.05)
+  assert.equal(v.v,16)
+  assert.equal(reads,0)
+  v.p=[0,-30]
+  aircraftStep(g,{},.05)
+  assert.equal(reads,1)
+  assert.equal(v.v,16-airframes.solstice.brake*.05)
+  v.p=[0,-31];v.v=-6;v.reverseSteps=1
+  aircraftStep(g,{},.05)
+  assert.equal(reads,1)
+  assert.equal(v.v,-6+airframes.solstice.brake*.05)
 })
 
 test('missing terrain cannot consume waypoints or send a plane down to sea level',()=>{

@@ -434,13 +434,17 @@ export class Space{
   }
   // Discrete sweeps with a step smaller than the radius prevent tunnelling
   // at low FPS. Resolve against closest points, retaining tangential velocity.
-  move(p,delta,y,r=.32,h=1.66,ignore){
+  move(p,delta,y,r=.32,h=1.66,ignore,player){
     const steps=Math.max(1,Math.ceil(Math.hypot(...delta)/(r*.59)))
     let q=p.slice()
     for(let i=0;i<steps;i++){
       const old=q
       q=add(q,delta,1/steps)
-      if(!this.get(q))return old
+      if(!this.get(q)){
+        if(player&&(delta[0]||delta[1]))player.waitingTerrain=q
+        return old
+      }
+      const proposed=q
       for(let k=0;k<3;k++){
         let changed=false
         const bounds=centerBox(q,r)
@@ -454,6 +458,12 @@ export class Space{
           bounds[0]=q[0]-r;bounds[1]=q[1]-r;bounds[2]=q[0]+r;bounds[3]=q[1]+r
         },bounds)
         if(!changed)break
+      }
+      // A wall along a sector seam can push the corrected position over
+      // the edge even when the requested movement stayed on known ground.
+      if(q!==proposed&&!this.get(q)){
+        if(player&&(delta[0]||delta[1]))player.waitingTerrain=q
+        return old
       }
     }
     return q

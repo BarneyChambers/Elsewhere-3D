@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {packObstacles,unpackObstacles} from '../src/sector-packet.js'
+import {packObstacles,packSectorObstacles,unpackObstacles} from '../src/sector-packet.js'
 
 function block(n,h){
   const x=11945503.376+n,z=-11107917.4+n
@@ -61,4 +61,47 @@ test('sparse and unmodified packets need no additional transfer',()=>{
     assert.equal(packObstacles(solids,transfer),solids)
     assert.equal(transfer.length,0)
   }
+})
+
+test('anonymous low props pack without turning adjoining walls into obstacles',()=>{
+  const props=Array.from({length:16},(_,i)=>block(i,.52)).flat()
+  const walls=block(17,2),garden=block(18,1)
+  const solids=[...props,...walls,...garden],transfer=[]
+  for(const side of solids)delete side.entity
+  garden[2].garden=true
+  const packet=packObstacles(solids,transfer)
+  assert.equal(packet.boxes.length,160)
+  const copy=structuredClone({packet,walls,garden},{transfer})
+  const next=unpackObstacles(copy.packet)
+  assert.deepEqual(next,solids)
+  assert.equal(next[0].shape,next[3].shape)
+  assert.equal(next[2].a,next[0].shape[2])
+  assert.equal(next[64],copy.walls[0])
+  assert.equal(next[68],copy.garden[0])
+})
+
+test('worker transfers pane coordinates once, preserving shared floor and collision arrays',()=>{
+  const row=n=>Array.from({length:32},(_,i)=>({x:i*1.55,w:1.192,b:.82,h:1.41,slot:n+i*4}))
+  const holes=row(0),upper=row(128),mixed=row(256),boarded=row(384)
+  mixed[0]={x:0,w:1.1,b:0,h:2.37,door:true}
+  boarded[1].boards=[[.91,.15]]
+  const levels=[holes,upper]
+  levels[3]=mixed
+  levels[4]=boarded
+  const wall={...block(23,18)[0],glazing:{levels}}
+  const room={walls:[{holes}],stairs:{windows:[[],[upper]]}}
+  const data={solids:[wall,{...wall},...batch()],rooms:[room]}
+  const expected=structuredClone(data),transfer=[]
+  packSectorObstacles(data,transfer)
+  assert.equal(data.solids.panes.length,64*5)
+  assert.equal(data.solids.levels.length,2)
+  assert.equal(transfer.length,2)
+  const next=structuredClone(data,{transfer})
+  assert.equal(data.solids.panes.byteLength,0)
+  next.solids=unpackObstacles(next.solids)
+  assert.deepEqual(next,expected)
+  const cuts=next.solids[0].glazing.levels
+  assert.equal(cuts,next.solids[1].glazing.levels)
+  assert.equal(cuts[0],next.rooms[0].walls[0].holes)
+  assert.equal(cuts[1],next.rooms[0].stairs.windows[1][0])
 })

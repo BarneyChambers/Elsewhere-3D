@@ -46,6 +46,24 @@ test('the leading tile stays out of simulation until crossing a boundary',async(
     assert(g.space.sectors.size<=25)
   }
 })
+test('movement blocked by an unloaded tile beats prediction and does not enqueue duplicates',async()=>{
+  const {g,queue,view,calls,active}=moving()
+  g.waitingTerrain=[-65,0]
+  assert.deepEqual(nextSector(g,0,0,2),[-1,0])
+  assert.deepEqual(nextSector(g,0,0,2,[-1,0]),[1,0])
+  g.waitingTerrain=null
+  queue.advance(view,1024)
+  // Before the first reply, the trailing end reaches a different sector.
+  g.waitingTerrain=[-65,0]
+  await turn()
+  assert.deepEqual(calls,[[1,0],[-1,0]])
+  queue.advance(view,1024)
+  assert.deepEqual(active,['-1:0'])
+  assert.equal(queue.ready.length,1)
+  assert.deepEqual(nextSector(g,0,0,2),[1,0])
+  g.waitingTerrain=[5000,0]
+  assert.deepEqual(nextSector(g,0,0,2),[1,0])
+})
 test('normal streaming errors surface on the next tick',async()=>{
   const {queue,view,worker}=moving()
   worker.ask=async()=>{throw Error('terrain unavailable')}

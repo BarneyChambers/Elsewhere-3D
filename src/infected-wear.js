@@ -1,4 +1,5 @@
 import {DynamicDrawUsage,InstancedMesh,Matrix4} from 'three'
+import {uploadInstances} from './instance-upload.js'
 import {geometry} from './actors.js'
 import {Batch,T} from './mesh.js'
 import {satchelMesh} from './outerwear.js'
@@ -121,7 +122,7 @@ export class InfectedPacks{
   flush(){
     for(const mesh of this.meshes.values()){
       mesh.visible=mesh.count>0
-      if(mesh.visible)mesh.instanceMatrix.needsUpdate=true
+      if(mesh.visible)uploadInstances(mesh.instanceMatrix,mesh.count)
     }
   }
 }
