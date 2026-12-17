@@ -1,5 +1,6 @@
 import {planting,leaves,regionalTree} from './planting.js'
-import {plantCover} from './ground-cover.js'
+import {bankRegrowth,plantCover} from './ground-cover.js'
+import {earthworkSampler} from '../Elsewhere/src/road-verge.js'
 import {depositAt} from '../Elsewhere/src/sediment.js'
 import {canyonSample} from '../Elsewhere/src/canyons.js'
 import {formationCover} from './geomorphology.js'
@@ -46,6 +47,36 @@ function surveyedPlanting(tile,p){
   return false
 }
 
+// Aerial crowns and rooted trees must share the exclusions of the same
+// survey. Reject fresh rock or displaced soil even just outside the road
+// reservation. A generation-local index avoids surveying the entire map.
+function roadsideSection(tile,p){
+  if(tile.bankSample===undefined)tile.bankSample=tile.world?.groundAt&&tile.box?
+    earthworkSampler(tile.seed,tile.fs,tile.box):null
+  if(!tile.bankSample)return null
+  return tile.bankSample(p[0],p[1],(x,z)=>tile.world.groundAt(x,z))
+}
+function reservedBank(q){
+  return q.part==='carriageway'||q.part==='toe drain'||q.part==='shoulder'
+}
+function bankDetail(tile,p,r,q){
+  const lush=bankRegrowth(tile.seed,...p)
+  if(q.depth>0&&r()<(.89-.72*lush)*q.exposure){
+    // Small, partially buried fragments cannot block the lane. The
+    // texture carries the finer debris beyond the individual chips.
+    const size=r(.114,.342)
+    rock(tile,p,r,size)
+    const count=Math.floor(r(0,3.6))
+    for(let i=0;i<count;i++){
+      const at=add(p,dir(r()*TAU),r(.27,.96))
+      if(tile.owns(at))rock(tile,at,r,r(.059,.154))
+    }
+  }else if(r()<.22+.81*lush){
+    if(lush>.72&&r()<.21)bush(tile,p,r,r(.28,.71))
+    else weeds(tile,p,r,r(.18,.43),r(.68,1.27),3)
+  }
+}
+
 // Check mapped trees, orchard rows and decorative plantings against the
 // same full-width roads before emitting geometry, collisions, loot or shade.
 export function plantingSpace(tile,p,height=6){
@@ -53,6 +84,8 @@ export function plantingSpace(tile,p,height=6){
   const roots=clamp(height*.026,.079,.46)*2.96
   const margin=Math.max(.56,roots-.1)
   if(!roadSpace(tile)(p,margin))return false
+  const bank=roadsideSection(tile,p)
+  if(bank&&(reservedBank(bank)||bank.exposure>.12||Math.abs(bank.depth)>1))return false
   // A tree rooted under a garden podium can emerge through the lawn or
   // through the steps. Its planters are grown at structural height instead.
   const planted=tile.podiums??=tile.fs.filter(f=>f.propertyId&&f.tags.leisure==='garden'||f.hydro?.kind==='apron')
@@ -283,6 +316,14 @@ export function vegetation(tile,treesOnly=null){
       if(treesOnly&&v>=maxDensity)continue
       const p=[x+r(.22,3.78),z+r(.22,3.78)]
       if(!freeSite(tile,p,obstacles,roads)||surveyedPlanting(tile,p))continue
+      const bank=roadsideSection(tile,p)
+      if(bank){
+        if(reservedBank(bank))continue
+        if(bank.exposure>.12||Math.abs(bank.depth)>1){
+          if(!treesOnly)bankDetail(tile,p,r,bank)
+          continue
+        }
+      }
       if(mouths.length&&mouths.some(f=>dist2(f.p[0],p)<(f.karst.stream?12:3.2)**2))continue
       if(tidal){
         const deposit=depositAt(tile.world,...p)

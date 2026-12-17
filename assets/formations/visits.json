@@ -38,7 +38,7 @@
   "intermontane-basin": ["Halcyon","formation/262/-84/intermontane-basin",{"x":2613468.159,"y":-829234.879,"alt":1333.29,"yaw":-3,"pitch":-24.24,"fov":62,"clock":514,"sky":"Clear","level":1}],
   "jointed-cliff": ["Halcyon","formation/-287/191/jointed-cliff",{"x":-2848125.096,"y":1904596.509,"alt":1596.859,"yaw":28,"pitch":-12.86,"fov":64,"clock":945,"sky":"Clear","level":1}],
   "foreland-basin": ["Halcyon","formation/6/-7/foreland-basin",{"x":64676.089,"y":-61019.308,"alt":449.57,"yaw":25,"pitch":-26.43,"fov":55,"clock":945,"sky":"Clear","level":1}],
-  "rotational-slide": ["Halcyon","formation/74/-28/rotational-slide"],
+  "rotational-slide": ["Halcyon","formation/74/-28/rotational-slide",{"x":738812.272,"y":-272796.244,"alt":451,"yaw":6,"pitch":-32.569,"fov":57,"clock":488,"sky":"Clear","level":1}],
   "translational-slide": ["Halcyon","formation/24/104/translational-slide"],
   "rockslide": ["Halcyon","formation/224/-175/rockslide"],
   "slump-block": ["Halcyon","formation/230/434/slump-block"],
@@ -55,5 +55,5 @@
   "complex-landslide": ["Halcyon","formation/78/104/complex-landslide"],
   "block-glide": ["Halcyon","formation/1/9/block-glide"],
   "mudflow": ["Halcyon","formation/-11/-7/mudflow"],
-  "topple": ["Halcyon","formation/-36/635/topple"]
+  "topple": ["Halcyon","formation/-36/635/topple",{"x":-349804.932,"y":6321544.486,"alt":614,"yaw":260,"pitch":-31.442,"fov":57,"clock":968,"sky":"Clear","level":1}]
 }

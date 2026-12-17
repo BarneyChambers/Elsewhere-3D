@@ -209,6 +209,13 @@ export function groundCover(tile){
   return out
 }
 
+// Irregular patches of regrowth break up the fresh rock. Use the same
+// world coordinates for the cover lattice and the small verge clumps.
+export function bankRegrowth(seed,x,z){
+  const broad=noise(seed+8632,x/17,z/16),patch=noise(seed+8633,x/5.1,z/4.6)
+  return ease(Math.min(1,Math.max(0,.401+.94*broad+.58*patch)))
+}
+
 // Merge graded verges into the established cover channels before planting.
 // Neither the transient cut depth nor another texture goes over the wire.
 export function earthworkCover(tile,cover){
@@ -227,11 +234,14 @@ export function earthworkCover(tile,cover){
     const change=slope[k]
     if(!change)continue
     const fraction=Math.abs(change)/127
-    const exposure=ease(fraction)
+    const x=tile.origin[0]-HALF+(k%(GRID+1))*SIZE/GRID
+    const z=tile.origin[1]-HALF+Math.floor(k/(GRID+1))*SIZE/GRID
+    const recovery=bankRegrowth(tile.seed,x,z)
+    const exposure=ease(fraction)*(1-(change<0?.74:.67)*recovery)
     cover[k]=Math.round(mix(cover[k],soil,exposure*(change<0?.74:.9)))
     if(change>0){
       const room=255-cover[2*coverSize+k]
-      const strip=Math.round(room*.77*exposure*exposure)
+      const strip=Math.round(room*.92*exposure*exposure)
       cover[coverSize+k]=Math.max(cover[coverSize+k],strip)
     }
   }

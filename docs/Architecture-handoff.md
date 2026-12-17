@@ -19,6 +19,28 @@ This checkpoint adds a playable generation pass for homes and offices. The next 
 | `?theme=office&seed=22&view=plan` | Desk banks, aisle widths, meeting space and stair clearance |
 | `?theme=felt&seed=104` | Central hearth, roof crown, bedding and perimeter chests |
 
+## What this checkpoint verifies
+
+The independent atlas commit is `5ae9804efc2715506d5309d66688707f3b2b5589`. The paired game includes the mainline terrain changes through `d8fd170`. Use the commit containing this document to reproduce the game. Resolve its atlas pin with `git rev-parse HEAD:Elsewhere`. Old worlds can depend on earlier generator identities. Keep the matching old builds and saves together.
+
+| Check | Result and limits |
+| --- | --- |
+| Shipped starts | `pnpm review:interiors` sampled 405 buildings and checked 1,311 floors, including 906 upstairs. All 1,035 home floors had a bed or cot, a kitchen unit and a bathroom fixture. Of these, 306 were above stores. No blocked walks or missing fixture approaches were reported by the grid. An approach to a cabinet alone does not prove both controls can be used. |
+| Play | The action tests aim at the sink and hob separately, collect water, cook and check household power. Keep the expedition test running through the car, train and reload. Its test driver reverses slowly and brakes before turning to avoid circling a parked car when occupants move. Game driving physics are unchanged. |
+| Exterior references | The floor finish changed 192 of the 4,096 reference images. A comparison against the preceding terrain build checked the changed batches for identical vertex positions and index buffers. Only the floor colour and texture fields differed. The interiors still need their own image baselines. |
+| Street and room meshes | Occupied rooms stay detailed. A street view gains detail within 7 m of the footprint and keeps it until beyond 10 m. Photo mode keeps full detail. The reference parcel test limits the street mesh to fewer than 8,200 triangles and the detailed room to fewer than 24,000. These limits apply to that fixture. |
+
+### Live game comparison
+
+On the paired build, 764 atlas tests, five Python ontology tests and 1,380 game tests passed with no skipped Node tests. The game build, lint, inventories and both study builds also passed. The live measurements below used an instrumented copy of the running game, with the Explore simulation, real shaders, streaming and character. They compare against `d8fd170` with its own pinned atlas. The test used a headless browser, ANGLE D3D11, RTX 3090 Ti, 1280 × 720, High, near a 100 Hz limit. Each run warmed up for 4.7 seconds and turned the camera for 20 seconds. Both lots are in the Porcelain postcard, world `Salt-1XQQGTC`, under `p0/-102/16/b1x6qll8~aaaba/`.
+
+| Lot | World X, Z in metres | Yaw in radians | Fittings before → after | FPS before → after | p95 CPU draw time in ms before → after |
+| --- | --- | --- | --- | --- | --- |
+| `lot2-1` | −5464295.495, 836300.073 | 2.258518 | 15 → 19 | 100.0 → 99.7 | 2.6 → 3.4 |
+| `lot2-3` | −5464304.036, 836290.492 | −0.883075 | 8 → 15 | 100.0 → 99.9 | 2.8 → 2.5 |
+
+The p95 frame interval was 10.1 ms in all four runs. There were no ground waits, changes of room, quality changes or trace flags. This is a small warm sample. CPU submission time varied across runs. Do not infer a release budget from it. In the second spot, the camera can pull very close to the character by a partition. Include that pose when testing camera clearance and visibility of controls. The standard horde benchmark uses a different camera and scenario.
+
 ## Implementation map
 
 | Responsibility | Where to start |
@@ -36,9 +58,11 @@ This checkpoint adds a playable generation pass for homes and offices. The next 
 
 ### 1. Close the remaining playability gaps
 
+**First change to make** — extend `tests/indoor-actions.test.mjs` with a deterministic walk from the street to the upstairs Porcelain sink and back. Drive the actual character through the door and up the stair without teleporting. Fill a bottle, save, reload, verify inventory and power, then return outside. Log the first failed input with the room ID and position. Use this as the first complete test of a trip through a generated home. Keep the shorter component tests for diagnosis.
+
 - Save the smallest failing cases from rotated and concave footprints, rings with light wells, rooms above shops and stair-dominated flats. Explicitly check every habitable floor contains sleep, cooking and washing facilities. In `domesticPlan` the seven deterministic attempts can still return without a complete core. Make the last pass transactional. Pack compact alternatives or return a diagnosed unsuitable dwelling to the calling generator. Guard against leaking partial pieces from a failed attempt.
 - Test the route from the actual outside door to each required interaction and back. The grid currently checks walkable cells and partition sightlines. Exercise `Game.updateContext`, `Game.interact`, collision, seat entry and exit, sleeping, opening storage, cupboard stock, refilling and cooking. Add cases for a switch beside a door, occlusion by tall furniture, service access from adjacent rooms and upper-floor isolation. The previously failing upstairs sink is in the Porcelain postcard at `p0/-102/16/b1x6qll8~aaaab/lot2-0/level/1`.
-- Keep the hob and sink as distinct targets. A shared cabinet midpoint allowed a player standing in a bathroom to count as reaching the sink. Keep the per-control checks when adding new appliances. Ensure high-value fixtures have an approach after optional furniture is inserted.
+- Keep the hob and sink as distinct targets. A shared cabinet midpoint could pass the approach check even when the player was separated from the sink by a bathroom partition. Keep the per-control checks when adding new appliances. Ensure high-value fixtures have an approach after optional furniture is inserted.
 - Add real seating at islands, desks and dining tables, operable interior doors, a reason to use workstations, and storage on visible shelving. Reuse existing item, action and save systems. Most small objects, screens, instruments and office props are decorative today.
 - Reconcile legacy `homeStory` and loot with the new household activity. Check compatibility with existing chest and refrigerator IDs, old saves near moved partitions and online play. Preserve the old build for changed worlds. Do not silently remap an old container to a different function.
 
@@ -47,18 +71,18 @@ This checkpoint adds a playable generation pass for homes and offices. The next 
 - The current 4,096-seed pixel suite checks exterior parcels, including moving entrance geometry in its closed pose. Build an **interior** suite that uses `roomBatch` and real upper floors. Capture both a cutaway and a reachable eye position. Keep deterministic CPU baselines for geometry, plus a smaller browser suite for materials, lighting, glass and interaction prompts. Include dawn, night, blackout, broken panes, an emptied shelf and a reload.
 - Stratify by building use, culture, climate, wealth, density, construction era, renovation, geometry, floor and household size. Include the same building rotated at large world coordinates. Fail for missing fixtures, invalid vertices, overlaps, obstructed exits and unreachable controls. Save a reproducible case and a difference image. Review intentional changes before updating any baseline.
 - Use `P` in the live game and **Esc → Export timings**. Record GPU, quality, actual render size, exact world location and viewing direction. Compare the same site and settings on adjacent builds. Measure a cold entrance, crossing floors, turning in a furnished room, a crowded office, street streaming past many windows and a return visit. Track median, p95 and p99 frame intervals, CPU draw submission, peak sector bytes, missed detail deadlines, triangles and draw calls. The built-in horde benchmark exercises a different scene.
-- Profile `View.roomDetails`, `roomBatch` and the repeated flood in `floorSpace.commit` before optimising. Prioritise camera-visible detail, a lower-detail path through distant windows, bounded work when a building first comes into range and reuse on lighting changes. Test cache disposal on departure. Set thresholds from stable reference hardware.
+- Profile `View.roomDetails`, `roomBatch` and the repeated flood in `floorSpace.commit` before optimising. Prioritise camera-visible detail, profiling the new street meshes through distant windows, bounded work when a building first comes into range and reuse on lighting changes. Test cache disposal on departure. Set thresholds from stable reference hardware.
 
 ### 3. Improve spatial and cultural fidelity
 
 - Complete the seven reference directions with a genuinely connected double-height music loft, exposed structure, a linked mezzanine and stair, denser personal collections, original wall-art arrangements, older electronics, irregular desk groups, cabling, filing, acoustic treatment, under-cabinet details, worn timber and dark stone kitchens. Vary grouping, sightlines, age, wear and replacement history independently of colour. Preserve original artwork.
 - Extend beyond rectangular partitions and one household per floor. Implement several independently addressable flats, shared circulation and service cores, duplexes, courtyard galleries, attached and detached cooking spaces, mixed work and living areas, lofts, split levels and adaptable sleeping arrangements. Model privacy and cooking ventilation, actual wet stacks and outside access. The current riser is a preferred side.
-- Check that wall linings, side returns, glass, art and storage never cover a real opening. Verify the ceiling follows the shell and excludes stairs and courts. Add context outside the study windows and use real neighbouring geometry in a separate validation pass. The neutral study backdrop and selected viewpoints hide some faults.
+- Check that wall linings, side returns, glass, art and storage never cover a real opening. Verify the ceiling follows the shell and excludes stairs and courts. Add context outside the study windows and use real neighbouring geometry in a separate validation pass. The neutral study backdrop and selected viewpoints can hide faults. Also compare all 21 Architecture viewer visits to the actual street. The study derives its point from the atlas door, while `src/street-lots.js` may adjust the live frontage. An earlier survey found a difference of about 0.78 m at 31 Carretera de Manzana de los Olivos in `Audit-8ca3f7d7`. Recheck after terrain changes.
 - Replace remaining generic commercial and institutional programmes incrementally. Start with a physical room graph, equipment, access and a playable function per use. Share service and collision code with homes. Include older and low-resource construction, local adaptations, extensions and informal reuse. Keep geography probabilistic and research individual traditions.
 
 ### 4. Expand Getty coverage without overstating it
 
-The offline graph contains **59,414 records**. The coverage manifest marks **232 implemented Getty concepts**, **931 groups**, **25,005 unimplemented records within the selected branches** and **33,246 outside review**. There are **13 additional local forms**. Broad material and object branches include many unrelated descendants. These counts describe bindings, not a percentage of world architecture reproduced.
+The offline graph contains **59,414 records**. The coverage manifest marks **232 implemented Getty concepts**, **931 groups**, **25,005 unimplemented records within the selected branches** and **33,246 outside review**. There are **13 additional local forms**. Broad material and object branches include many unrelated descendants. These counts describe bindings. The share of world architecture reproduced is unknown.
 
 1. Audit roots, alternate parents and exclusions using the [Getty documentation](https://data.getty.edu/vocabularies/docs/) and [SPARQL endpoint](https://data.getty.edu/vocab/sparql). Preserve Getty IDs, definitions, provenance, parent edges, retrieval dates and missing-data flags. Use the cached offline graph and the existing importer before requesting more data.
 2. Give the new fitted interior elements their own evidenced concept bindings. Start with the actual sleeping surface, cooking fixture, storage, window treatment, light or partition placed on a floor. Count the fitted variant only when its geometry survives the solver. Most new interior parts have no direct Getty coverage entry yet.

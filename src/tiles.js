@@ -12,6 +12,7 @@ import {buildFjord} from './fjord.js'
 import {buildBankCover,buildRiverCover} from './bank-cover.js'
 import {surveyBanks,updateShore} from './waterscapes.js'
 import {riverSections} from './riverbed.js'
+import {outsideBank} from './roadbed.js'
 import {riverCrossings,buildRiverBridge} from './river-bridges.js'
 import {buildCanyons} from './canyons.js'
 import {buildVaults} from './vaults.js'
@@ -268,7 +269,7 @@ class Sector {
       const h=quayHeight(this.quays,p)
       if(h!==undefined)return h
     }
-    return inside(p,this.box)?surface(this.heights,this.origin,...p):this.relief.height(...p,this.profiles,this.airfields)
+    return inside(p,this.box)?surface(this.heights,this.origin,...p):outsideBank(this,p)
   }
   owns(p){return tileAt(p)===this.key}
   solid(a,b,y,h,door=null,r=.055){
