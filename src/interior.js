@@ -477,6 +477,9 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   m.dense=!!room.subdivision&&(room.units.length>=8||room.fittings.length>=121)
   m.streetBlock=!!(power?.coarse&&room.subdivision)
   m.coarse=!!power?.coarse
+  // Clinics and laboratories share basin models but have their own
+  // workplace mesh budget. Keep their detailed fittings intact.
+  const domestic=!m.coarse&&!room.workplace&&!room.office&&!room.hall
   // Optional audit of full-detail triangles. The stream, RNG and save data
   // are identical with the observer absent. Street stand-ins do not count.
   if(power?.installed&&!power.coarse)m.observe=(first,...keys)=>{
@@ -540,7 +543,7 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
     // Five independent wet rooms can add hundreds of drilled jets and
     // hose segments behind closed doors. Limit only that repeated kit.
     if(f.shower&&room.subdivision&&room.units.length>=5)m.lightDetail=true
-    m.plumbing=!power?.coarse&&!f.clinical&&(f.type==='shower'||f.type==='bath'||f.type==='washbasin')
+    m.plumbing=domestic&&(f.type==='shower'||f.type==='bath'||f.type==='washbasin')
     fitting(m,f,y,r,localStyle,localRoom,stock?.[f.stock]||0,power?.coarse)
     m.plumbing=false
     m.lightDetail=detail
