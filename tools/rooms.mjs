@@ -16,14 +16,34 @@ const invite=key=>typeof key==='string'&&/^[a-f0-9]{32}$/.test(key)
 const packetLimit=16384,checkpointLimit=1048576
 
 function validTrim(t){
-  return isRecord(t)&&Object.keys(t).length===8&&
+  return isRecord(t)&&Object.keys(t).length===(t.crank===undefined?8:11)&&
+    (t.crank===undefined||near(t.crank,6.284)&&integer(t.effort,2)&&typeof t.brake==='boolean')&&
     (t.operator===null||integer(t.operator,7))&&(t.finish===null||integer(t.finish,7))&&
     (t.livery===null||integer(t.livery,10))&&typeof t.rack==='boolean'&&
     typeof t.legacy==='boolean'&&typeof t.lights==='boolean'&&near(t.steer,4)&&near(t.travel,1e12)
 }
+// Keep this standalone for packaged relay servers without the game source.
+// Accept only the shipped visual ids and the matching animation channel.
+const originals=new Set(['courier','warden','grouse','burst','falcon','comet'])
+function validKit(k){
+  if(!Array.isArray(k)||k.length!==5&&k.length!==6)return false
+  const [id,pitch,focus,phase,t]=k
+  if(typeof id!=='string'||!near(pitch,1.58)||typeof focus!=='boolean'||!near(t,1)||t<0)return false
+  const number=/^fw[0-9]{3}$/.test(id)?Number(id.slice(2)):0
+  if(id==='grenade'||number>=151&&number<=175)return k.length===5&&phase==='toss'
+  if(id==='sword'||number>=101&&number<=150)return k.length===5&&['idle','rising','return','turn','riposte'].includes(phase)
+  return (originals.has(id)||number>=1&&number<=100||number>=176&&number<=190)&&
+    (phase==='idle'||phase==='load'||phase==='shot')&&
+    (k.length===5||['iron','reflex','scope','precision'].includes(k[5]))
+}
 function validPose(m){
   const car=m.car
-  return Object.keys(m).length===12&&integer(m.seq)&&Array.isArray(m.p)&&m.p.length===2&&
+  const custom=Object.hasOwn(m,'appearance')
+  const equipped=Object.hasOwn(m,'kit')
+  return (!custom||typeof m.appearance==='string'&&m.appearance.length<=8192)&&
+    Object.keys(m).length===12+Number(custom)+Number(equipped)&&
+    (!equipped||car===null&&!m.dead&&!m.air&&validKit(m.kit))&&
+    integer(m.seq)&&Array.isArray(m.p)&&m.p.length===2&&
     m.p.every(n=>near(n,1e8))&&near(m.y,1e5)&&near(m.yaw,Math.PI*2+0.01)&&near(m.speed,1000)&&
     typeof m.crouch==='boolean'&&typeof m.air==='boolean'&&near(m.immersion,1)&&m.immersion>=0&&
     typeof m.dead==='boolean'&&typeof m.paused==='boolean'&&

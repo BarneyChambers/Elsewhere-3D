@@ -1,3 +1,5 @@
+import {bikeInstruments,bikeKeys,rideDisplay} from './cycles/hud.js'
+import {bikeType,isBike,hasSidecar} from './cycles/catalogue.js'
 import {throughGlasses} from './observations.js'
 import {minimap} from './minimap.js'
 import {peerMarker} from './peer-view.js'
@@ -11,7 +13,7 @@ import {hitchGuide} from './tow.js'
 import {linked,camper} from './caravan.js'
 import {items,weight} from './items.js'
 import {actionName,keyCaps} from './action-bar.js'
-import {drawNeeds,ammoReadout} from './vitals.js'
+import {drawNeeds,drawBreath,ammoReadout} from './vitals.js'
 import {recoil} from './field-motion.js'
 import {stamp} from './inventory-art.js'
 import {icon,esc,button} from './icons.js'
@@ -45,7 +47,7 @@ export function mainMenu(saved,settings){
     button('new','New game','compass',!saved?'primary':'',saved?'':icon('arrow'))+
     button('multiplayer','Multiplayer','crew')+
     button('saves','Saved games','save')+button('postcards','Postcards','postcard')+button('atlas','World atlas','map')+button('guide','Field guide','book')+button('settings','Settings','settings'))
-  update('home-footer',`<div class="version">Solo &amp; co-op · J for Team<i></i>V 0.2.0</div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
+  update('home-footer',`<div class="version"><span>Solo &amp; co-op · J for Team</span><i></i>V 0.2.0<i></i><b title="${GAME_FILES.build}">Build ${GAME_FILES.build.slice(0,8)}</b></div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
 }
 export function loading(text,fraction,detail){
   $('loading').hidden=false
@@ -88,11 +90,17 @@ export function compass(g,canvas=$('compass')){
   previous.degrees=degrees;previous.x=x;previous.tint=tint
   previous.ready=canvas.ownerDocument.fonts?.status!=='loading'
 }
+import {dispersion} from './fire-control.js'
+import {gunSight} from './weapon-design.js'
 const pct=n=>Math.round(clamp(n,0,100))
 function combatSight(g){
   if(g.driving||g.seat)return 'hide'
-  if(g.equip.gun)return 'range '+g.equip.gun+(g.firstPerson?' eye':g.focus?' shoulder':'')+
-    (g.reload?' refilling':g.shotFX?.hit&&g.time-g.shotFX.time<.17||g.time-g.effects.lastHit<.17?' hit':!g.loaded[g.equip.gun]?' spent':'')
+  if(g.equip.gun){
+    const shot=g.shotFX?.hit&&g.time-g.shotFX.time<.17
+    const hit=shot||g.time-g.effects.lastHit<.17
+    return 'range '+g.equip.gun+(g.firstPerson?' eye '+gunSight(g).optic:g.focus?' shoulder':'')+
+      (g.reload?' refilling':hit?shot&&g.shotFX.down?' hit down':' hit':!g.loaded[g.equip.gun]?' spent':'')
+  }
   if(g.melee?.counter?.until>g.time)return 'counter'
   const hit=g.melee?.event
   if(hit&&g.time-hit.at<.145)return hit.kind==='guard'?'guarded':hit.down?'struck down':'struck'
@@ -110,7 +118,7 @@ export function actionSlots(g,editing=false){
   let changed=false
   for(let i=0;i<keyCaps.length;i++){
     const id=g.actionBar[i],slot=items[id]?.slot
-    const active=id==='torch'?g.torch:id==='grenade'?g.effects.toss:slot&&g.equip[slot]===id
+    const active=id==='torch'?g.torch:g.effects.toss&&id===(g.effects.toss.id||'grenade')||slot&&g.equip[slot]===id
     const state=!id?' empty':id!=='torch'&&!g.bag[id]?' missing':active?' active':''
     const count=!id?'':id==='torch'?pct(g.charge):!g.bag[id]?0:slot==='gun'?g.loaded[id]||0:slot?'':g.bag[id]
     if(cache.ids[i]===id&&cache.states[i]===state&&cache.counts[i]===count)continue
@@ -167,6 +175,7 @@ function hitchDial(g,v){
 }
 function instruments(g){
   const v=g.vehicles[g.driving]
+  if(isBike(v))return bikeInstruments(g,v)
   const shift=!v.tumble&&shiftHint(v)
   const gear=v.gear===-1?'R':v.manual?'M'+v.manual:v.gear||'N'
   const state=v.tumble?(v.tumble.rest?'Overturned':v.tumble.recover!=null?'Righting':'Rolling'):!v.hp?'Disabled':!v.fuel?'Empty':v.airborne?'Air':v.burnout?'Burnout':v.handbrake?'Handbrake':v.brake?'Braking':v.slip>.51?'Sliding':v.roadLabel||v.surface||'Parked'
@@ -182,6 +191,8 @@ function instruments(g){
 }
 function helpKeys(g){
   if(g.driving){
+    const v=g.vehicles[g.driving]
+    if(isBike(v))return bikeKeys(g,v)
     if(g.vehicles[g.driving]?.tumble)return '<div>Map <kbd>M</kbd></div><div>Horn <kbd>Q</kbd></div>'
     const unhitch=g.vehicles[g.driving]?.tow?'<div>Detach trailer <kbd>Backspace</kbd></div>':''
     const manual=g.vehicles[g.driving]?.manual
@@ -194,17 +205,19 @@ function helpKeys(g){
     const burn=g.speed<2.8&&!g.cockpit?'<div>Burnout <kbd>W + S</kbd></div>':''
     return rest+keys+burn+mode+log+load+'<div>Tapes <kbd>Shift J</kbd></div><div>Look back <kbd>C</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
   }
-  if(g.equip.gun)return '<div>'+(g.firstPerson?'Leave view':'First person')+' <kbd>Tap RMB</kbd></div><div>Shoulder <kbd>Hold RMB</kbd></div><div>Hands <kbd>X</kbd></div>'
+  if(g.equip.gun)return '<div>'+(g.firstPerson?'Leave view':gunSight(g).optic==='scope'?'Scope':'First person')+' <kbd>Tap RMB</kbd></div><div>Shoulder <kbd>Hold RMB</kbd></div><div>Hands <kbd>X</kbd></div>'
   if(!g.equip.gun&&(g.equip.blade||g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){
     const dodge=g.focus?'Dodge <kbd>Space</kbd>':'Guard <kbd>Y</kbd>'
     return '<div>'+(g.equip.blade?'Slash':'Strike')+' <kbd>T</kbd></div><div>Shove <kbd>Shift T</kbd></div><div>'+dodge+'</div>'
   }
   const camera=g.mode==='explore'&&(g.room||g.walkView)?
     '<div>'+(g.walkView?'Shoulder view':'Eye level')+' <kbd>Shift K</kbd></div>':''
-  return camera+(g.mode==='explore'?'<div>Spawn car <kbd>Shift V</kbd></div>':'')+'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'
+  return camera+(g.mode==='explore'?'<div>Cars & bikes <kbd>Shift V</kbd></div>':'')+'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'
 }
 export function drawHud(g,view,settings,metrics){
-  const chart=settings.minimap!==false&&!$('hud').hidden
+  const scope=!!view.eyeView?.scoped
+  $('hud').classList.toggle('scoped',scope)
+  const chart=settings.minimap!==false&&!scope&&!$('hud').hidden
   const quiet=quietControls(g,settings)
   const bottom=$('bottom')
   bottom.classList.toggle('quiet',quiet)
@@ -240,11 +253,19 @@ export function drawHud(g,view,settings,metrics){
   const tape=g.driving&&!g.flight&&g.deck?.playing?recording(g.deck.id):null
   const now=tape?`<div class="nowPlaying"><span>♪</span> ${esc(tape.name)} <b>${runTime(g.deck.at)}</b></div>`:''
   update('time',`${speed?'<span class="rateBadge">'+speed+'</span>':''}${icon(g.dark&&g.weather==='Clear'?'energy':g.weather.toLowerCase(),18)}${g.date}<div class="tiny">Day ${pad2(g.day)}  /  ${esc(g.weather)} · ${Math.round(g.degrees)}°C</div>${now}`)
-  update('wheelLoad',g.telemetry&&g.driving&&!g.vehicles[g.driving]?.tumble&&!g.flight?wheelDisplay(g.vehicles[g.driving],g.roadClock):'')
+  const vehicle=g.driving&&g.vehicles[g.driving]
+  const display=vehicle&&!vehicle.tumble&&!g.flight&&
+    (isBike(vehicle)?g.bikeTelemetry&&rideDisplay:g.telemetry&&wheelDisplay)
+  update('wheelLoad',display?display(vehicle,g.roadClock):'')
   const readout=!cockpit&&ammoReadout(g)
   update('ammoHud',readout?.bar||'')
+  if(readout&&g.focus&&g.equip.gun&&!g.reload)drawBreath($('ammoHud').firstElementChild,g,settings.hints)
   update('loadNotice',readout?.message||'')
   if(g.reload&&readout)$('bottom').parentElement.style.setProperty('--loadProgress',pct(g.reload.progress*100)+'%')
+  $('prompts').classList.toggle('seated',!!(g.seat||g.prompt?.item?.tip))
+  const lift=g.board?.pickup&&g.board
+  $('prompts').classList.toggle('lifting',!!lift)
+  if(lift)$('prompts').style.setProperty('--liftProgress',pct(100*lift.elapsed/(lift.travel+lift.pickup.time+lift.duration))+'%')
   const animal=throughGlasses(g)
   if(g.glasses){
     for(const id of ['needs','condition','directions','prompts','hints'])update(id,'')
@@ -261,15 +282,16 @@ export function drawHud(g,view,settings,metrics){
     update('needs','');update('condition','');update('directions','');update('prompts','')
     update('hotbar','<div class="action"><kbd>Space</kbd> Up &nbsp; <kbd>C</kbd> Down &nbsp; <kbd>Shift</kbd> Fast &nbsp; <kbd>Z</kbd> Slow &nbsp; <kbd>U</kbd> Land</div>')
     $('reticle').className=''
-    update('hints',settings.hints?'<div>Speed <kbd>Scroll</kbd></div><div>Level flight <kbd>R</kbd></div><div>Return <kbd>Home</kbd></div><div>Copy view <kbd>V</kbd></div>'+(g.mode==='explore'?'<div>Spawn car <kbd>Shift V</kbd></div>':'')+'<div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>':'')
+    update('hints',settings.hints?'<div>Speed <kbd>Scroll</kbd></div><div>Level flight <kbd>R</kbd></div><div>Return <kbd>Home</kbd></div><div>Copy view <kbd>V</kbd></div>'+(g.mode==='explore'?'<div>Cars & bikes <kbd>Shift V</kbd></div>':'')+'<div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>':'')
   }else{
     drawNeeds($('needs'),g,settings.motion)
     update('hotbar',g.driving?instruments(g):actionSlots(g))
     const mark=$('reticle')
-    mark.className=combatSight(g)
-    mark.style.setProperty('--rise',Math.round((recoil(g)?.spread||0)*17)+'px')
+    mark.className=lift?'hide':combatSight(g)
+    const spread=g.equip.gun?Math.min(64,dispersion(g)*700)+(recoil(g)?.spread||0)*8:0
+    mark.style.setProperty('--rise',Math.round(spread)+'px')
     if(g.reload)mark.style.setProperty('--progress',pct(g.reload.progress*100)+'%')
-    update('hints',settings.hints?helpKeys(g):'')
+    update('hints',settings.hints&&!lift?helpKeys(g):'')
     update('condition',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?(g.sprint?'Crouch sprint':'Crouched'):g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun||g.vehicles[g.driving]?.tumble?'Shift R':'R')+' to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
     const rolled=g.vehicles[g.driving]?.tumble
     const pump=g.driving&&g.prompt?.pump
@@ -277,15 +299,14 @@ export function drawHud(g,view,settings,metrics){
     const towHint=!guide?'':guide.attached
       ?guide.ready?'<kbd>Backspace</kbd> Detach trailer':'Stop to detach trailer'
       :(guide.ready?'<kbd>'+(pump?'Shift T':'T')+'</kbd> ':'')+esc(guide.label)
-    const canRide=g.serverReplica&&!g.driving&&g.peer?.car&&Math.hypot(g.p[0]-g.peer.p[0],g.p[1]-g.peer.p[1])<3.75
+    const canRide=g.serverReplica&&!g.driving&&!g.board&&g.peer?.car&&(!isBike(g.peer.car)||hasSidecar(g.peer.car))&&Math.hypot(g.p[0]-g.peer.p[0],g.p[1]-g.peer.p[1])<3.75
     const action=g.passenger?(Math.abs(g.speed)>.35?'Passenger · wait for a stop':'<kbd>E</kbd> Leave passenger seat'):
       canRide?'<kbd>Shift + E</kbd> Ride with '+esc(g.peer.name):
       pump?(g.speed>.35?'Stop for service':'<kbd>T</kbd> '+esc(pump.name)):g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
     const interact=rolled?(rolled.rest&&g.speed<=.12?'<kbd>R</kbd> Right vehicle &nbsp; <kbd>E</kbd> Climb out':rolled.recover!=null?'Righting vehicle':'Wait for the vehicle to stop'):[action,towHint].filter(Boolean).join(' &nbsp; ')
     const riposte=g.melee?.counter?.until>g.time&&settings.hints
-    const boot=g.prompt?.action==='car'?'<kbd>O</kbd> Boot':''
+    const boot=g.prompt?.action==='car'?'<kbd>O</kbd> '+(isBike(g.prompt.item)?'Luggage':'Boot'):''
     const vault=g.seat?.phase==='idle'?'<kbd>Space</kbd> Rest 30 min':g.vaultHint?'<kbd>Space</kbd> '+g.vaultLabel:''
-    $('prompts').classList.toggle('seated',!!g.seat)
     update('prompts',g.focus&&g.equip.gun?'':riposte?'<div class="action parry">Counter <kbd>Click</kbd> / <kbd>T</kbd></div>':g.interaction||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
   }
   let markers=''
@@ -316,12 +337,12 @@ export function drawHud(g,view,settings,metrics){
     }
     if(nearest&&range>4.2)mark(nearest.p,nearest.y+airframes[nearest.type].height+.66,'waypoint','plane')
   }
-  if(!g.flight&&!g.glasses&&!g.pilot&&!g.driving&&!g.firstPerson)for(const car of Object.values(g.vehicles)){
+  if(!lift&&!g.flight&&!g.glasses&&!g.pilot&&!g.driving&&!g.firstPerson)for(const car of Object.values(g.vehicles)){
     const d=dist(g.p,car.p)
     if(d>3.3&&d<(g.focus?44:15)&&g.space.cast(g.p,g.y+1.42,car.p,car.y+1.74,.03,car.id)>.98)
-      mark(car.p,car.y+2.17,'waypoint','car')
+      mark(car.p,car.y+(isBike(car)?1.71:2.17),'waypoint',bikeType(car)?.kind||'car')
   }
-  if(!g.flight&&!g.glasses&&!g.pilot&&!g.driving&&!g.firstPerson)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
+  if(!lift&&!g.flight&&!g.glasses&&!g.pilot&&!g.driving&&!g.firstPerson)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
     if(f.room&&g.room?.id!==f.room||g.cache[f.id]&&!Object.keys(g.cache[f.id]).length)continue
     const v=view.project(f.p,f.y+.19)
     if(v&&v.x>.02&&v.x<.98&&v.y>.1&&v.y<.87&&g.space.cast(g.p,g.y+1.25,f.p,f.y+.32,.025)>1-.59/v.d)

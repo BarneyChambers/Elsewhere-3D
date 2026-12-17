@@ -1,17 +1,20 @@
 import {add,dist,dot,facing,heading,normal,sub,turn,unit,clamp} from './geo.js'
+import {hasSidecar} from './cycles/catalogue.js'
+import {dismount} from './cycles/access.js'
 import {boarding,tickBoard} from './boarding.js'
 import {together} from './company.js'
 import {coachPlan,driverMount} from './coach/plan.js'
 
 function doorRoute(g,a,v){
   const route=(x,z)=>add(add(v.p,v.u,x),normal(v.u),z)
-  const {doorB,w,L}=coachPlan(v)
-  const goal=route(doorB-.129,-Math.max(1.49,w+.62))
+  const {doorB,w,L,seatX,sidecar}=coachPlan(v)
+  const sign=sidecar?1:-1
+  const goal=route(sidecar?seatX:doorB-.129,sign*Math.max(1.49,w+.62))
   if(g.space.water(goal)||g.space.solid(goal,g.space.ground(goal),.36))return
   const options=[[goal]]
   const end=Math.max(2.81,L*.5+.58)
   for(const x of [-end,end]){
-    const far=route(x,-Math.max(1.62,w+.7)),near=route(x,Math.max(1.59,w+.69))
+    const far=route(x,sign*Math.max(1.62,w+.7)),near=route(x,-sign*Math.max(1.59,w+.69))
     options.push([near,far,goal],[far,goal])
   }
   let path,best=Infinity
@@ -27,6 +30,7 @@ function doorRoute(g,a,v){
   return path
 }
 function begin(g,a,v,exit){
+  if(hasSidecar(v))return null
   const proxy={...a,space:g.space,speed:0,camYaw:v.yaw,horde:g.horde}
   return boarding(proxy,v,exit)
 }
@@ -47,7 +51,7 @@ export function boardingPartner(g,a,dt){
       const car=g.vehicles[a.ride]
       const seat=car&&driverMount(car)[0]
       const near=car?add(add(car.p,normal(car.u),-1.76),car.u,seat-.361):a.p
-      a.p=g.space.safeSpot(near,.39,true,5)||g.p.slice()
+      a.p=hasSidecar(car)?dismount(g,car,true)||g.p.slice():g.space.safeSpot(near,.39,true,5)||g.p.slice()
       a.y=g.space.ground(a.p);a.ride=null;a.trail=[];a.speed=0
       a.velocity=[0,0];a.approach=null
       const free=car&&!car.tumble&&dot(sub(a.p,car.p),normal(car.u))<-1.19
@@ -61,7 +65,7 @@ export function boardingPartner(g,a,dt){
     return false
   }
   if(!a.ride){
-    if(v.tumble||coachPlan(v).single)return false
+    if(v.tumble||coachPlan(v).single||hasSidecar(v)&&g.passengerOf?.(v.id))return false
     if(!together(g,9.4)||Math.abs(a.y-v.y)>1.61||g.space.cast(a.p,a.y+1,v.p,v.y+1,.129,v.id)<.985)return false
     a.ride=v.id;a.trail=[];a.attack=0;a.vault=a.support=a.descent=null;a.air=false;a.foe=null;a.board=null
     // A blocked door has no walking route. Keep this saved field JSON-safe.
@@ -80,7 +84,7 @@ export function boardingPartner(g,a,dt){
     }
     a.approach.shift()
     if(a.approach.length)return true
-    if(g.board?.side===-1){
+    if(!hasSidecar(v)&&g.board?.side===-1){
       a.approach.push(to);a.speed=0;a.velocity=[0,0];return true
     }
     a.approach=null;a.yaw=heading(facing(v.yaw+1.56))

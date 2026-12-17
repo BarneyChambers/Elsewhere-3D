@@ -1,6 +1,8 @@
+import {fitRider} from './cycles/rider.js'
+import {isBike} from './cycles/catalogue.js'
 import {Vector3 as V,Quaternion as Q,Euler,Matrix4} from 'three'
 import {carDoors,ease,latchPoint} from './boarding.js'
-import {driverMount} from './coach/plan.js'
+import {coachPlan,driverMount} from './coach/plan.js'
 import {decay,clamp,turn,heading,sub,lerp,mix} from './geo.js'
 import {reach,palmSocket} from './grip.js'
 import {selector,lever,clutch} from './gearbox.js'
@@ -37,6 +39,15 @@ export class Driver{
   }
   fit(actor,g,dt){
     const {root,hips}=actor,b=g.board,v=g.vehicles[g.driving||b.id]
+    if(isBike(v)){
+      fitRider(this,actor,g,v,coachPlan(v),new Q().setFromEuler(carRotation(v)),dt)
+      actor.bend.setScalar(b?.bike?.31+.6*b.hold:.91)
+      actor.feet.reset()
+      actor.swing.reset()
+      actor.phase=actor.lastSpeed=actor.speed=actor.move=actor.jog=actor.sprint=0
+      actor.motion=null;actor.lastYaw=g.yaw
+      return
+    }
     const cushion=driverMount(v)
     const hip=g.passenger?[cushion[0],cushion[1],-cushion[2]]:cushion
     const [forward,height]=adjust[actor.name]

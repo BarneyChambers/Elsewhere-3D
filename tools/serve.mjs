@@ -9,7 +9,11 @@ import {dirname,join} from 'node:path'
 import {attachRooms} from './rooms.mjs'
 
 const builtPage=fileURLToPath(new URL(process.env.PREVIEW?'../dist/preview.html':'../dist/Elsewhere 3D.html',import.meta.url))
-const motorPool=page=>join(dirname(page instanceof URL?fileURLToPath(page):page),'Motor Pool.html')
+const studios=new Map([
+  ['/motors','Motor Pool.html'],['/Motor%20Pool.html','Motor Pool.html'],
+  ['/wardrobe','Wardrobe.html'],['/Wardrobe.html','Wardrobe.html']
+])
+const studioPage=(page,file)=>join(dirname(page instanceof URL?fileURLToPath(page):page),file)
 
 // The offline game is always complete. Index its postcard block once when
 // starting the server. Keep the starting positions in the first response,
@@ -118,7 +122,7 @@ async function respond(page,req,res,gate,catalog,ready,web){
   }
   if(path==='/healthz')return res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'}).end('ok\n')
   const photo=path.startsWith('/postcards/')
-  const studio=path==='/motors'||path==='/Motor%20Pool.html'
+  const studio=studios.get(path)
   if(!photo&&!studio&&!['/','/index.html','/Elsewhere%203D.html'].includes(path))return res.writeHead(404).end()
   if(gate&&!req.headers.cookie?.split(/;\s*/).includes(gate.cookie)){
     if(photo)return res.writeHead(403,{'Cache-Control':'no-store'}).end()
@@ -130,7 +134,7 @@ async function respond(page,req,res,gate,catalog,ready,web){
     return res.end('The current build is not ready. Check the server output and refresh.')
   }
   if(studio){
-    page=motorPool(page)
+    page=studioPage(page,studio)
     if(!existsSync(page))return res.writeHead(404).end()
     web=null
   }
@@ -203,14 +207,17 @@ async function start(){
         }).catch(console.error)
       },200)
     }
-    if(dev)for(const dir of ['src','tools/motor-pool','Elsewhere/src','Elsewhere/app','Elsewhere/vendor'])
+    if(dev)for(const dir of ['src','tools/motor-pool','tools/wardrobe','Elsewhere/src','Elsewhere/app','Elsewhere/vendor'])
       watchers.push(watch(new URL('../'+dir+'/',import.meta.url),{recursive:true},changed))
   }
   web=await browserPage(builtPage)
   if(process.argv.includes('--compress')){
     await compressPage(builtPage)
     if(web)await compressPage(builtPage,web)
-    if(existsSync(motorPool(builtPage)))await compressPage(motorPool(builtPage))
+    for(const file of new Set(studios.values())){
+      const page=studioPage(builtPage,file)
+      if(existsSync(page))await compressPage(page)
+    }
     return
   }
   const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||4173)

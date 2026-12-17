@@ -114,7 +114,8 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
     plan.name==='office'?officePlan(room,e,grid):workplacePlan(room,e,grid,plan)
   const atDoor=add(door,e.out,-.57)
   const first=shelf?.p||(inShape(atDoor,f)?atDoor:room.center)
-  room.counter=!!(shelf&&room.store&&!room.level&&!room.hall&&plan.name!=='motel'&&(plan.name!=='office'||seed%4===0))
+  room.counter=!!(shelf&&room.store&&!room.level&&!room.hall&&plan.name!=='motel'&&
+    !['police','fire_station'].includes(room.business)&&(plan.name!=='office'||seed%4===0))
   if(room.counter)shelf.counter=true
   tile.loot(id+'/shelf',first,floor+(shelf?Math.min(1.37,shelf.h):.54),shelf?.type==='mailboxes'?'library':room.type,
     shelf?.type==='mailboxes'?'Residents’ mail':room.name,id,{place:placeType,fitting:'shelf',counter:room.counter,company:room.level?undefined:room.company})
@@ -458,6 +459,11 @@ class InteriorBatch extends Batch{
       // with eight or more flats, the smallest pins and wirework
       // elsewhere can use a three-sided section with smooth normals.
       n=Math.min(n,this.dense&&!this.stair&&radius<.014?3:radius<.045?4:radius<.117?5:7)
+    }else if(this.plumbing){
+      // Smooth normals keep thin pipes and curtain rings round. Preserve
+      // the wider profile of the shower head, basin and sanitary ware.
+      const radius=Math.max(r,r2)
+      n=Math.min(n,radius<.011?3:radius<.022?5:radius<.044?6:radius<.07?8:n)
     }
     super.beam(a,b,r,c,t,n,r2,cap===true?'ends':cap)
   }
@@ -471,6 +477,9 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   m.dense=!!room.subdivision&&(room.units.length>=8||room.fittings.length>=121)
   m.streetBlock=!!(power?.coarse&&room.subdivision)
   m.coarse=!!power?.coarse
+  // Clinics and laboratories share basin models but have their own
+  // workplace mesh budget. Keep their detailed fittings intact.
+  const domestic=!m.coarse&&!room.workplace&&!room.office&&!room.hall
   // Optional audit of full-detail triangles. The stream, RNG and save data
   // are identical with the observer absent. Street stand-ins do not count.
   if(power?.installed&&!power.coarse)m.observe=(first,...keys)=>{
@@ -534,7 +543,9 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
     // Five independent wet rooms can add hundreds of drilled jets and
     // hose segments behind closed doors. Limit only that repeated kit.
     if(f.shower&&room.subdivision&&room.units.length>=5)m.lightDetail=true
+    m.plumbing=domestic&&(f.type==='shower'||f.type==='bath'||f.type==='washbasin')
     fitting(m,f,y,r,localStyle,localRoom,stock?.[f.stock]||0,power?.coarse)
+    m.plumbing=false
     m.lightDetail=detail
     if(f.type==='fridge'&&!f.model)m.observe?.(first,'refrigerator')
     if(wing&&i+1===wing.last){

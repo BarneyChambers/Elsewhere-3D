@@ -539,9 +539,9 @@ export function rearFace(m,p){
   if(panel){
     for(const s of signs){
       const z=s*(p.glassW-.137)
-      for(const v of [tail-.263,p.top-.196])m.box(R-.026,v,z,.052,.123,.046,steel,M.steel)
+      m.box(R-.026,tail-.263,z,.052,.123,.046,steel,M.steel)
     }
-    m.bar([R-.028,by+.153,0],[p.cabEnd-.027,p.top,0],.021,.027,rubber,M.rubber)
+    m.bar([R-.028,by+.153,0],[R-.028,tail,0],.021,.027,rubber,M.rubber)
     m.box(R-.074,tail-.184,.137,.077,.067,.201,rubber,M.rubber)
   }else if(bed){
     tailgate(m,p,x,z,by)

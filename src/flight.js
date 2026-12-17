@@ -1,3 +1,4 @@
+import {cancelLift} from './cycles/mount.js'
 import {linked,settleCaravan} from './caravan.js'
 import {add,clamp,dist,dist2,facing,right,tileAt,unit} from './geo.js'
 import {resetCar} from './car-impact.js'
@@ -22,6 +23,7 @@ export function recall(g){
   g.message('Returned to takeoff',2)
 }
 function resetMovement(g){
+  cancelLift(g)
   g.support=g.descent=null
   cancelField(g)
   g.interaction=g.seat=g.board=g.evading=g.vault=g.shotFX=g.gesture=null

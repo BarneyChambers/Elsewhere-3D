@@ -1,3 +1,6 @@
+import {FittingRoom} from './wardrobe/live.js'
+import {infectedFemale,infectedRig} from './infected-identity.js'
+import {costumeFor} from './wardrobe/costume-loot.js'
 import * as THREE from 'three'
 import {uploadInstances} from './instance-upload.js'
 import {loadRig} from './survivor.js'
@@ -12,13 +15,15 @@ import {bakeInjuries,injuryClip,injuryRow,injuredRows,sampleCount} from './injur
 import {WoundView,fragmentLimit} from './wound-view.js'
 import {garments,wornGear} from './infected-gear.js'
 import {InfectedPacks} from './infected-wear.js'
-import {costumeRow,costumeTexture,fitCostumes} from './infected-costumes.js'
+import {crowdRow,costumeTexture,fitCostumes} from './infected-costumes.js'
 import {TAU,clamp,dist2,facing} from './geo.js'
-import {alertTurn,shuffle,reachPair,lastCue,contact,motionTrack,chooseCue,transitionPose} from './infected-motion.js'
+import {alertTurn,shuffle,reachPair,lastCue,contact,motionTrack,chooseCue,transitionPose,
+  gaitSlot,strideFrames,strides} from './infected-motion.js'
+import {preparePursuit,pursue,turnBone,followGaze,leadSide} from './infected-pursuit.js'
 
 const capacity=MAX_INFECTED+fragmentLimit
 
-export const FRAMES=36
+export const FRAMES=strideFrames
 export const stanceKeys=[3,21]
 const clips=['Zombie_Idle_Loop','Zombie_Walk_Fwd_Loop','Jog_Fwd_Loop','Sprint_Loop','Zombie_Scratch','Hit_Chest','Death01']
 export const library=['man-in-t-shirt','woman-in-sweater','construction-worker','mechanic']
@@ -33,12 +38,6 @@ export const slotStart=slot=>slot>=alertTurn?cueStart+(slot-alertTurn)*(cueFrame
 const duration=slot=>slot>=alertTurn?cueFrames:slot===climb?climbFrames:slot===shove?pressFrames:FRAMES
 export const rows=slotStart(lastCue)+cueFrames+1
 const V=THREE.Vector3,Q=THREE.Quaternion
-function turnBone(bone,rotation){
-  const parent=bone.parent.getWorldQuaternion(new Q())
-  const local=parent.clone().invert().multiply(rotation).multiply(parent)
-  bone.quaternion.premultiply(local).normalize()
-  bone.updateMatrixWorld(true)
-}
 function reachOut(upper,end,want,weight){
   const current=end.getWorldPosition(new V()).sub(upper.getWorldPosition(new V())).normalize()
   const target=current.clone().lerp(want.normalize(),weight).normalize()
@@ -60,36 +59,36 @@ function supports(mesh,side){
 }
 // Source walk loads five keys later than jog and sprint. Shift the
 // entire pose. The unbalanced gait favours one side, less at speed.
-const load=f=>Math.cos(TAU*(f-3/FRAMES))
-const delay=(clip,model,style)=>style===1?(model%2?-1:1)*(clip===1?1.8:clip===2?1.34:.93):0
+const load=f=>Math.cos(TAU*(f-stanceKeys[0]/FRAMES))
+const delay=(clip,model,style)=>style===1?leadSide(style,model)*(clip===1?1.8:clip===2?1.34:.93):0
 function gaitPhase(f,clip,model,style){
   return (f+1+((clip===1?5:0)-delay(clip,model,style)*load(f))/FRAMES)%1
 }
 // Compute each stance once, while baking the shared atlas. Preserve the
 // captured foot angle through the knee solve so a planted toe stays down.
-function stance({mesh,hips,legs},style,model,clip,f){
+function walkStance({mesh,hips,legs},style,model,f){
   const weight=load(f)
-  const heavy=style===0,uneven=style===1,lead=model%2?-1:1
+  const heavy=style===0,uneven=style===1,lead=leadSide(style,model)
   const width=heavy?.17:uneven?.125:.083
   const sway=heavy?.039:uneven?.049:.009
   const drop=heavy?.05+.03*weight*weight:uneven?.034+.021*lead*weight:.017
   // Match the distance clock in horde.js. Widen the support interval
   // on the heavy beat and let the forward stride release early.
-  const step=TAU/FRAMES/(clip===1?4.71:clip===2?2.42:1.93)
-  const span=(clip===1?8.5:clip===2?3.3:2.55)+(heavy?.86:uneven?0:-.46)
+  const step=strides[1]/FRAMES
+  const span=8.5+(heavy?.86:uneven?0:-.46)
   const v=new V()
   hips.updateWorldMatrix(true,true)
   for(const leg of legs){
     leg.foot.getWorldPosition(leg.goal)
     leg.foot.getWorldQuaternion(leg.rotation)
     const side=leg.side
-    const center=stanceKeys[side>0?0:1]+side*delay(clip,model,style)
+    const center=stanceKeys[side>0?0:1]+side*delay(1,model,style)
     const t=f*FRAMES-center,dt=t-FRAMES*Math.round(t/FRAMES)
     const support=smooth((span+1.8-Math.abs(dt))/3)
     const swing=smooth((Math.abs(dt)-span)/(FRAMES/2-span))
     const goal=leg.goal
     goal.x=side*(width+.019*swing)
-    goal.z+=support*((clip===1?-.08:-.04)-dt*step-goal.z)
+    goal.z+=support*(-.08-dt*step-goal.z)
     if(support){
       let low=Infinity
       for(const i of leg.sole){
@@ -98,27 +97,17 @@ function stance({mesh,hips,legs},style,model,clip,f){
       }
       goal.y+=(.007-low)*support
     }
-    if(clip===1)goal.y+=swing*(uneven&&side===lead?.047:.088)
+    goal.y+=swing*(uneven&&side===lead?.047:.088)
     if(!heavy&&!uneven)goal.z-=.067*swing
   }
   hips.position.x=weight*sway
-  hips.position.y-=drop+(clip===3?.053*weight*weight:0)
+  hips.position.y-=drop
   if(uneven)hips.position.z+=.034*lead*weight
   hips.updateMatrixWorld(true)
   for(const {thigh,knee,foot,side,goal,rotation} of legs){
     reach(thigh,knee,foot,goal,new V(side*.073,0,.41))
     foot.quaternion.copy(knee.getWorldQuaternion(new Q()).invert().multiply(rotation))
   }
-}
-// Redirect the bind-space face axis through both cervical pivots. A turn
-// about the skull alone pinches the jaw into collars on a stooped rig.
-function followGaze({head,neck,inverse},aim){
-  const frame=head.matrixWorld.clone().multiply(inverse)
-  const forward=new V(0,0,1).transformDirection(frame)
-  const turn=new Q().setFromUnitVectors(forward,aim.normalize())
-  const neckTurn=new Q().slerp(turn,.59)
-  turnBone(neck,neckTurn)
-  turnBone(head,turn.multiply(neckTurn.invert()))
 }
 function restingGaze(body,model,slot,f){
   // A recognisable silhouette even under a low brim. The gaze wanders
@@ -157,31 +146,6 @@ function restingGaze(body,model,slot,f){
   hips.updateWorldMatrix(true,true)
   followGaze(body,new V(x,y,1))
   head.rotateZ(tilt)
-}
-function chasePose(rig,style,model,clip,f){
-  stance(rig,style,model,clip,f)
-  const {head,back,arms}=rig
-  const beat=TAU*f,lean=Math.sin(beat*2+.4)
-  const side=model%2===1?-1:1
-  const fast=clip===3
-  if(clip>=2){
-    back.rotateX([.21,.36,.145][style]+.063*lean)
-    back.rotateZ(side*(style===1?.105:style===2?-.058:.022)*Math.cos(beat))
-  }
-  back.updateWorldMatrix(true,true)
-  // Preserve the animation's neck roll. Redirect the face in character
-  // space so the eyes track the run direction even on a hunched torso.
-  const tilt=clip===1?-.152:style===1?-.131:style===0?-.06:.025
-  followGaze(rig,new V(.083*Math.sin(beat+model),tilt+.083*lean,1))
-  head.rotateZ(side*([.117,-.175,.021][style]+.053*Math.sin(beat)))
-  for(let i=0;i<arms.length;i++){
-    const {upper,hand}=arms[i],sign=i?-1:1
-    const wave=sign*Math.sin(beat+.3)
-    const lead=sign===(model%2?1:-1)
-    if(style===0&&lead)reachOut(upper,hand,new V(sign*.29,-.42+.18*wave,1),fast?.68:.48)
-    if(style===1)reachOut(upper,hand,new V(sign*.45,-.85+.27*wave,lead?.24:-.33),.45)
-    if(style===2)reachOut(upper,hand,new V(sign*.26,-.18+.32*wave,1),lead?.92:.68)
-  }
 }
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 // The stock scratch drops the hand below the waist before gameplay contact.
@@ -298,10 +262,9 @@ function pressPose(body,model,f){
 }
 // The offline packer samples the four source rigs. Up to 250 independent
 // phases use a single GPU texture, including the live rows at the end.
-export function bake(rig,model,data){
+export function bake(rig,model,data,firstRow=model*rows){
   const {mesh,root,animations}=rig,sk=mesh.skeleton,mixer=new THREE.AnimationMixer(root)
   const offsets=sk.bones.length*16
-  const arm=n=>/Arm|Shoulder|Hand|Neck|Head/.test(n)
   const spine=root.getObjectByName('Spine01'),head=root.getObjectByName('Head')
   const hips=root.getObjectByName('Hips'),rest=new V()
   const legs=['Left','Right'].map((s,i)=>({side:i?-1:1,sole:supports(mesh,i?-1:1),thigh:root.getObjectByName(s+'UpLeg'),
@@ -310,10 +273,9 @@ export function bake(rig,model,data){
     arms:['Left','Right'].map(side=>({upper:root.getObjectByName(side+'Arm'),
       elbow:root.getObjectByName(side+'ForeArm'),hand:root.getObjectByName(side+'Hand')}))}
   const posed=[body.lower,spine,body.neck,head,...body.arms.flatMap(a=>[a.upper,a.elbow])]
-  const walking=[...posed,...legs.flatMap(l=>[l.thigh,l.knee,l.foot])]
-  const grab=animations.find(a=>a.name===clips[1]).clone()
-  grab.tracks=grab.tracks.filter(t=>arm(t.name))
-  const reach=mixer.clipAction(grab)
+  preparePursuit(body,model)
+  const walking=[...posed,...legs.flatMap(l=>[l.thigh,l.knee,l.foot,l.toe]),
+    ...body.arms.flatMap(a=>[a.upper.parent,a.hand])]
   for(let slot=0;slot<=lastCue;slot++){
     const i=slot<7||slot>=shove?slot:(slot-7)%3+1
     const samples=duration(i)
@@ -323,8 +285,6 @@ export function bake(rig,model,data){
     const clip=animations.find(a=>a.name===source)
     const action=mixer.clipAction(clip)
     action.reset().play();action.paused=true
-    const pursuing=i===2||i===3
-    if(pursuing){reach.reset().play();reach.paused=true;reach.weight=[1.22,4.39,2.62][style]}
     for(let j=0;j<=samples;j++){
       const phase=i<4?j%samples/samples:j/samples
       const f=i===6?phase*.84:swipe?(j<=10?contact*j/10:contact+(1-contact)*(j-10)/8):phase
@@ -332,7 +292,6 @@ export function bake(rig,model,data){
       // the smaller weight shift at the start as a planted base for the reach.
       const stride=i>=1&&i<=3
       action.time=(stride?gaitPhase(f,i,model,style):i===4||swipe?Math.sin(Math.PI*f)*.086:cue||i===shove?0:f)*clip.duration
-      if(pursuing)reach.time=(f+style*.178)%1*grab.duration
       mixer.update(0)
       if(stride||cue)rest.copy(hips.position)
       const saved=i<=5||i===shove||cue?(stride||cue?walking:posed).map(b=>[b,b.quaternion.clone()]):null
@@ -341,14 +300,17 @@ export function bake(rig,model,data){
       else if(i===shove)pressPose(body,model,f)
       else if(swipe)swipePose(body,model,f,i===reachPair?-1:1,i>reachPair)
       else if(cue)searchPose(body,i,f)
-      else if(stride)chasePose(body,style,model,i,f)
+      else if(stride){
+        if(i===1)walkStance(body,style,model,f)
+        pursue(body,style,model,i,phase*FRAMES-stanceKeys[0],delay(i,model,style))
+      }
       if(i===0||i===shove||cue&&!swipe)restingGaze(body,model,i,f)
       root.updateMatrixWorld(true);sk.update()
-      data.set(sk.boneMatrices,(model*rows+slotStart(slot)+j)*offsets)
+      data.set(sk.boneMatrices,(firstRow+slotStart(slot)+j)*offsets)
       if(stride||cue)hips.position.copy(rest)
       if(saved)for(const [b,q] of saved)b.quaternion.copy(q)
     }
-    action.stop();reach.stop()
+    action.stop()
   }
   mixer.uncacheRoot(root);sk.dispose()
 }
@@ -364,7 +326,7 @@ function group(sk,model,view,lod,bloodOn,wardrobe){
     geo.setAttribute(name,buffer.setUsage(THREE.DynamicDrawUsage))
   }
   fitCostumes(geo,sk.bones,lod)
-  const mat=view.material({bloodOn,wardrobe})
+  const mat=view.material({bloodOn,wardrobe,facialHair:{value:infectedFemale(model)?0:1}})
   mat.defines.INFECTED=1
   if(lod>0)mat.defines.DISTANT=1
   const mesh=new THREE.InstancedMesh(geo,mat,capacity)
@@ -385,6 +347,7 @@ export class Crowd{
     const bank=GAME_FILES.crowd?await readBank(GAME_FILES.crowd,count,capacity):null
     const rigs=bank?.rigs??await Promise.all(library.map(loadRig))
     const joints=rigs[0].mesh.skeleton.bones.length
+    this.fittings=new FittingRoom(view,rigs,true)
     // Store two poses side by side to keep every live body and the
     // additional gaits below WebGL 2's minimum 2048px texture limit.
     const height=Math.ceil((count+capacity)/2)
@@ -419,7 +382,7 @@ export class Crowd{
     this.submitted=0
     for(const b of this.bands){
       if(b.count===b.bodies)b.count=b.inFrame
-      b.visible=b.count>0
+      b.visible=b.count>(b.fittedCount||0)
       this.submitted+=Math.min(b.count,b.bodies)
     }
   }
@@ -429,7 +392,8 @@ export class Crowd{
     this.bloodOn.value=view.settings.blood===false?0:1
     this.wounds.begin()
     this.packs.begin()
-    for(const m of this.bands)m.count=m.inFrame=m.bodies=0
+    this.fittings?.begin()
+    for(const m of this.bands)m.count=m.inFrame=m.bodies=m.fittedCount=0
     const near=[8,12,18][q]**2,mid=[21,35,50][q]**2,limit=crowdRange[q]**2
     const ahead=g.aim?.axis?[g.aim.axis[0],g.aim.axis[2]]:facing(g.camYaw),buffer=this.visible
     const cx=view.cam.position.x+origin[0],cz=view.cam.position.z+origin[1]
@@ -466,13 +430,17 @@ export class Crowd{
       const area=cameraDistance/(z.scale*z.scale)+.17*d
       entry.priority=area*(threat?.29:1)*(keep?.72:1)+(inside&&forward?0:inside?190:460)
       if(z.attack>0&&inside&&d<16)entry.priority-=42
+      // A collectible must remain recognisable in a dense crowd. Keep
+      // the same draw budget and reserve a visible slot for its outfit.
+      entry.costume=costumeFor(z.attire&1023)
+      if(inside&&entry.costume)entry.priority=Math.min(entry.priority,1)
       buffer.push(entry)
     }
     buffer.sort(byPriority)
     let detailed=0,hits=1
     for(const entry of buffer){
       const {z,d,cameraDistance,inside}=entry
-      const model=(z.model-1)%4
+      const model=infectedRig(z.model)
       const lod=cameraDistance<near&&detailed++<[15,32,54][q]?0:d<mid?1:2
       const b=this.bands[model*3+lod]
       entry.lod=lod
@@ -480,8 +448,8 @@ export class Crowd{
       b.bodies++
     }
     for(const b of this.bands)b.count=b.inFrame
-    for(const {z,d,cameraDistance,lod,slot:reserved,y} of buffer){
-      const model=(z.model-1)%4,b=this.bands[model*3+lod],i=reserved<0?b.count++:reserved
+    for(const {z,d,cameraDistance,lod,slot:reserved,y,costume} of buffer){
+      const model=infectedRig(z.model),b=this.bands[model*3+lod],i=reserved<0?b.count++:reserved
       this.visibleCount++
       let track=this.blends.get(z)
       if(!track){track=motionTrack(z);this.blends.set(z,track)}
@@ -498,7 +466,7 @@ export class Crowd{
       else if(z.descent){clip=climb;f=.58+.42*z.descent.progress}
       if(z.hp<=0){clip=6;f=z.fall}
       const reaction=z.reaction,age=reaction?g.time-reaction.at-reaction.pause:Infinity
-      const hold=age<=0&&track
+      const hold=age<=0&&track.last!==undefined
       if(hold){clip=track.clip;f=track.f}
       else if(reaction&&(z.hp>0||age<.127)){clip=5;f=clamp(age/reaction.length)}
       const altered=injuryClip(z,clip,g.time)
@@ -506,19 +474,22 @@ export class Crowd{
       const key=altered?altered[1]*samples:clip>=reachPair?(f<=contact?10*f/contact:10+8*(f-contact)/(1-contact)):
         (clip<4?f%1:f)*samples
       const frame=clamp(key,0,samples-.0001)
-      const slot=track.style&&clip>=1&&clip<=3?7+3*(track.style-1)+clip-1:clip
+      const slot=gaitSlot(track.style,clip)
       const start=altered?injuryRow(rows*library.length,model,altered[0]):model*rows+slotStart(slot)
       const row=start+Math.floor(frame)
       if(track.last!==undefined&&(track.clip!==clip||track.altered!==altered?.[0]||reaction&&!hold&&track.reaction!==reaction)){
-        track.from=track.last;track.fromFraction=track.fraction
-        track.source=track.clip<4&&!track.altered?track.clip:-1
-        track.sourceStart=track.start
+        // A strike or reaction needs the second pose channel. Leave
+        // locomotion from the closer of the two blended source clips.
+        const shift=clip===0||clip>=4||altered?track.dominant:0
+        track.from=track.last+shift*(FRAMES+1);track.fromFraction=track.fraction
+        track.source=track.clip<4&&!track.altered?track.clip+shift:-1
+        track.sourceStart=track.start+shift*(FRAMES+1)
         track.since=g.time;track.duration=clip===5?.047:clip>=4?.104:.149
       }
       if(!hold)track.reaction=reaction
       track.clip=clip;track.last=row;track.start=start;track.f=f;track.altered=altered?.[0]
       const interpolate=lod===0||lod===1&&q>0&&d<(q===2?28:18)**2
-      transitionPose(track,z,g.time,interpolate?lod:2)
+      if(!hold||track.since===g.time)transitionPose(track,z,g.time,interpolate?lod:2)
       track.fraction=interpolate?frame%1:0
       const live=z.ragdoll?this.live.write(z):-1
       track.live=live
@@ -532,7 +503,12 @@ export class Crowd{
         const rise=recovery?clamp((z.ragdoll.age-recovery.at-.719)/.263):0
         crossPose.setXYZ(i,row,rise*rise*(3-2*rise),garment)
       }else crossPose.setXYZ(i,track.from+track.fromFraction,track.blend,garment)
-      crossPose.setW(i,costumeRow(z.outfit,model))
+      if(track.uniform===undefined||track.attire!==z.attire||track.outfit!==z.outfit){
+        track.uniform=crowdRow(z,model,g.seedInt)
+        track.attire=z.attire
+        track.outfit=z.outfit
+      }
+      crossPose.setW(i,track.uniform)
       const scale=z.scale,m=this.m
       const roll=reaction?(reaction.side||.36)*.116*Math.sin(Math.PI*clamp(age/.248)):0
       m.makeRotationY(Math.PI-z.yaw+roll*1.83)
@@ -552,10 +528,11 @@ export class Crowd{
         a[15]*=lensCoverage(z.p[0]-cx,z.p[1]-cz,cam.position.y-y,scale,axisX,axisZ,reach)
       }
       a[12]=z.p[0]-origin[0];a[13]=y;a[14]=z.p[1]-origin[1]
-      if(gear&&garment<.5)this.packs.add(gear,model,m,crossPose,i)
+      if(gear&&garment<.5&&!costume)this.packs.add(gear,model,m,crossPose,i)
       wallContact(g,z,y,facade,opening,i)
       if(z.missing&&lod<2)this.wounds.caps(this.live,z,m,b.geometry)
       b.setMatrixAt(i,m)
+      if(reserved>=0)this.fittings?.show(g,z,model,lod,b,i,m)
       b.setColorAt(i,this.tint[z.model-1])
       if(d<144&&hits<10)view.uniforms.soles.value[hits++].set(a[12],y,a[14],1)
     }
@@ -563,7 +540,7 @@ export class Crowd{
     this.packs.flush()
     this.live.flush()
     for(const b of this.bands){
-      b.visible=b.count>0
+      b.visible=b.count>b.fittedCount
       if(!b.count)continue
       uploadInstances(b.instanceMatrix,b.count)
       uploadInstances(b.instanceColor,b.count)

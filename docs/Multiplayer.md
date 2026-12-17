@@ -11,7 +11,8 @@
 ### Build and drive together
 
 - In Exploration, find the **Camping supplies** near the starting point. Stand close, press **Tab**, take the barricade and place it while facing clear ground. Doors, repairs, player construction, drops and stash contents belong to the world. Either player can interact with them.
-- Press **E** near an available car to drive. In Exploration use **Shift + V** to choose a model and spawn it on open ground. The server limits each world to 36 custom cars. Both players share parked cars, fuel, damage, cargo and trailers.
+- In Exploration use **Shift + V** to spawn a car, motorbike or bicycle on open ground. Press **E** to take the driver's seat or lift and mount a fallen bike. Press **Shift + E** when getting off a bike to leave it upright. Each world allows 36 custom vehicles. Both players share parked vehicles, fuel, damage, cargo and trailers.
+- Visit **/motors** or **/wardrobe** on the same host to browse the vehicle and clothing studios. Private hosts apply the game's invitation check to both pages.
 - Have the driver stop. The second player stands next to the car and presses **Shift + E** to ride. Press **E** to get out after the driver stops. The driver keeps control of steering. A departing driver parks the vehicle and releases the passenger. Saved characters resume on foot.
 - **Esc → Export save** still makes a personal solo copy. Browser solo slots are separate. Local cosmetic preferences and photo prints stay outside online checkpoints.
 - Shelter maintenance and livestock care are shared. Garments, trade progress and trail packs are personal. The separate **Team** option in the solo journal starts a direct expedition.

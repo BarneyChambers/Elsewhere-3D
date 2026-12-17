@@ -5,11 +5,13 @@ import {campSource} from './caravan.js'
 import {canTalk,speak} from './company.js'
 import {maxBatch} from './craft-plan.js'
 import {spawnCar} from './exploration-cars.js'
-import {switchGun} from './field-kit.js'
-import {reloadField} from './field-state.js'
+import {guns,switchGun} from './field-kit.js'
+import {opticChoices,weaponFit} from './weapon-design.js'
+import {reloadField,selectGun} from './field-state.js'
 import {listen} from './field-log.js'
 import {changeFlightSpeed,recall,toggleFlight} from './flight.js'
 import {garmentAction} from './garment-care.js'
+import {readAppearance,wearOutfit} from './wardrobe/gameplay.js'
 import {atPump,coats,fitHandling,garageVisit,liveries,serviceBay} from './garage.js'
 import {dist2} from './geo.js'
 import {shiftGear} from './gearbox.js'
@@ -40,6 +42,8 @@ const rounded=n=>Math.round(n*10000)/10000
 
 // Inputs are held controls and edge triggers only. Neither speed, position,
 // interaction distance, tick duration nor inventory is supplied by the client.
+// Shift (run) plus aim are sufficient. The simulation owns the breath cycle,
+// energy cost and sight motion, including the release after exhaustion.
 export function controls(g,i,paused){
   const input={}
   if(!paused&&!g.passenger){
@@ -82,12 +86,12 @@ const keys=new Set([...actionKeys,'KeyC','KeyE','KeyF','KeyO','KeyP','KeyQ','Key
 const menu=new Set(['drop','use','make','batch','take','stow','all','contactAction','buy','sell',
   'trade','garment','shelter','herd',
   'camp','carSleep','finishHome','powerFridge','salvageWheel','service','bay','deck','personal','listen'])
-const pack=new Set(['drop','stack','use','wear','take','deposit','all','bind'])
+const pack=new Set(['drop','stack','use','wear','take','deposit','all','bind','selectGun'])
 export function keyAction(key,shift=false){
   return keys.has(key)?{cmd:'key',k:key,shift:!!shift}:null
 }
 export function menuAction(cmd,k,data){
-  if(cmd==='motors'&&k==='spawn'&&data?.catalog)return {cmd:'spawnCar',model:data.model,scheme:data.preview?.scheme,...data.code&&{code:data.code}}
+  if(cmd==='motors'&&k==='spawn'&&data?.catalog)return {cmd:'spawnCar',model:data.model,scheme:data.preview?.scheme,...data.code&&{code:data.code},...data.stance&&{stance:data.stance}}
   if(cmd==='lift')return {cmd,k,source:data?.fixture?.id}
   if(cmd==='setup'&&k==='fit'&&data?.tuning)
     return {cmd,source:data.pump?.id,k:data.tuning.id,steps:data.tuning.draft}
@@ -171,7 +175,7 @@ function keyboard(g,key,shift){
   }
   const v=g.vehicles[g.driving]
   if(v?.tumble&&key==='KeyR'&&!shift){recoverVehicle(g,v);return true}
-  if(key==='KeyE')g.interact()
+  if(key==='KeyE')g.interact(shift)
   else if(key==='KeyC'&&!g.seat&&!g.vault&&!g.evading&&!g.driving&&!g.swimming)g.crouch=!g.crouch
   else if(v&&['KeyX','BracketLeft','BracketRight'].includes(key))shiftGear(g,key==='KeyX'?0:key==='BracketLeft'?-1:1)
   else if(key==='KeyF')g.toggleLight(shift)
@@ -196,6 +200,7 @@ function keyboard(g,key,shift){
 }
 function inventory(g,{kind,k,source,one,count,index}){
   if(!pack.has(kind)||count!==undefined&&(!Number.isSafeInteger(count)||count<1||count>10000))return false
+  if(kind==='selectGun')return selectGun(g,k)
   if(kind==='all')return !!collectNearby(g)
   if(kind==='bind'){
     if(!Number.isInteger(index)||index<0||index>=actionKeys.length||k!==null&&!bindable(k))return false
@@ -226,6 +231,15 @@ export function action(g,m){
   const {cmd,k,source,shift,camYaw,pitch}=m
   if(!safe(cmd)||k!=null&&!safe(k)||source!==undefined&&!safe(source)||
       shift!==undefined&&typeof shift!=='boolean')return false
+  // This command edits a private preference, even for a gun the survivor
+  // has yet to find. Never use it to change view angles or grant equipment.
+  if(cmd==='optic'){
+    const optic=m.optic
+    if(!Object.hasOwn(guns,k)||optic!==null&&!opticChoices(k).includes(optic))return false
+    if(optic===null||optic===weaponFit(k).opticKey)delete g.gunOptics[k]
+    else g.gunOptics[k]=optic
+    return true
+  }
   if(camYaw!==undefined||pitch!==undefined){
     if(!camera(camYaw,pitch))return false
     g.camYaw=camYaw%(2*Math.PI);g.pitch=pitch
@@ -240,14 +254,19 @@ export function action(g,m){
   if(cmd==='evade'&&['KeyW','KeyS','KeyA','KeyD'].includes(k)){g.evade(k);return true}
   if(cmd==='shift'&&g.driving&&['-1','0','1'].includes(k)){shiftGear(g,+k);return true}
   if(cmd==='pack')return inventory(g,m)
+  if(cmd==='wardrobe'){
+    try{return wearOutfit(g,readAppearance(m.appearance))}
+    catch{return false}
+  }
   if(cmd==='spawnCar'){
+    if(m.stance!==undefined&&!['mixed','stand','side'].includes(m.stance))return false
     if(!Number.isInteger(m.model)||m.model<0||m.model>=1000||
       m.scheme!=null&&(!Number.isInteger(m.scheme)||m.scheme<0||m.scheme>99))return false
     if(Object.keys(g.vehicles).filter(id=>id.startsWith('explore/car/')).length>=36){
-      g.message('This world already has 36 custom cars.')
+      g.message('This world already has 36 custom vehicles.')
       return false
     }
-    const result=spawnCar(g,m.model,m.scheme,m.code)
+    const result=spawnCar(g,m.model,m.scheme,m.code,m.stance)
     if(result.error)g.message(result.error)
     return !!result.v
   }
@@ -277,7 +296,7 @@ export function action(g,m){
   if(cmd==='bay'){
     const pump=atPump(g)||g.space.nearby(g.p,'fixtures',6.6).find(f=>f.type==='garage'&&f.id===source)
     const {finish,livery}=m
-    if(!garageVisit(g,pump)||!['fill','can','repair','rack','paint','tour','tyres','wash'].includes(k))return false
+    if(!garageVisit(g,pump)||!['fill','charge','can','repair','rack','paint','tour','tyres','wash'].includes(k))return false
     if(k==='paint'&&(!Number.isInteger(finish)||!coats[finish]||!Number.isInteger(livery)||!liveries[livery]))return false
     return !!serviceBay(g,pump,k,finish,livery)
   }

@@ -1,3 +1,4 @@
+import {reserveCycle} from './cycles/street.js'
 import {mountainStructure,mountainLink,passConnector} from './mountain-pass.js'
 import {clearLamp} from './streetlights.js'
 import {touchesJunction} from './junctions.js'
@@ -341,8 +342,8 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       const k=r.pick(['service','papers','hydrant','pallet','bike','dumpster','cone'])
       const y=tile.h(p),angle=Math.atan2(ax[1],ax[0])
       if(k==='bike'){
-        tile.prop('bike',p,normal(ax),y+.256,0xc2c6bc,1.41)
-        tile.loot(ref,p,y+.28,'bag','Bicycle basket')
+        reserveCycle(tile,ref,p,ax,true)
+        return
       }else if(k==='pallet'){
         tile.prop(k,p,dir(angle+r(-.14,.14)),y,0xc8b9a2)
         if(r()<.61)tile.prop(k,p,dir(angle+r(-.32,.32)),y+.147,0xc1b097)
@@ -363,7 +364,27 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
         if(k==='hydrant'||k==='papers')loose(tile,tile.scenery.at(-1),kind&&tile.containers.at(-1))
         if(k==='dumpster')tile.prop('sack',add(p,ax,1.15),dir(r(0,6.28)))
       }
-      tile.shadows.push([p,k==='bike'||k==='dumpster'?1.37:.75,.61,angle])
+      tile.shadows.push([p,k==='dumpster'?1.37:.75,.61,angle])
+    })
+    if((urban||rural||lane(t))&&!['motorway','trunk'].includes(t.highway))each(rural?173:69,6,(x,r,ref)=>{
+      if(r()>(rural?.364:.81))return
+      const side=r()<.5?-1:1,ax=side===1?u:[-u[0],-u[1]]
+      const p=q(x,side*(w/2+(rural?1.89:1.11)))
+      if(!tile.owns(p)||inPullIn(tile,p)||!clear(tile,p,.58,true))return
+      if(tile.entrances.some(f=>dist2(f.p[0],p)<4**2)||tile.lampPoints.some(f=>dist2(f.p[0],p)<2**2))return
+      // The lane check alone allows parking across the centre of a
+      // parallel footway. Clear the full length against every other path.
+      const gap=roadSpace(tile)
+      if(![-.93,0,.93].every(n=>gap(add(p,ax,n),.71,f.id,k)))return
+      if(!rect(p,ax,2.88,1.36).every(q=>clear(tile,q)))return
+      reserveCycle(tile,ref,p,ax,false,rural,()=>{
+        const chair=add(p,normal(ax),1.02)
+        return clear(tile,chair,.66,true)&&!inPullIn(tile,chair)&&
+          tile.entrances.every(f=>dist2(f.p[0],chair)>=4**2)&&
+          tile.lampPoints.every(f=>dist2(f.p[0],chair)>=2**2)&&
+          [-.93,0,.93].every(n=>gap(add(chair,ax,n),.71,f.id,k))&&
+          rect(chair,ax,2.92,1.36).every(q=>clear(tile,q))
+      })
     })
     each(89,10,(x,r,ref)=>roadSign(tile,f,q,x,u,ref,r))
     each(26,4,(x,r)=>{
@@ -419,6 +440,14 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
   })
 }
 export function ways(tile,f){
+  // No deck at this crossing. Rail meshes and their solids would cut
+  // straight across the traffic lanes below the mapped span.
+  if(f.atGrade){
+    if(vergeWalk(f.tags,true))segments(f,pad(tile.box,width(f.tags)/2+5),(a,b,u,v,s,e,len,k)=>{
+      kerbs(tile,f,u,basis(a,u),s,e,len,k)
+    })
+    return
+  }
   const t=f.tags,w=width(t),m=tile.base,n=tile.near
   if(f.pass&&(t.bridge||t.tunnel))return mountainStructure(tile,f)
   if(f.pass&&passConnector(tile,f))return mountainLink(tile,f)

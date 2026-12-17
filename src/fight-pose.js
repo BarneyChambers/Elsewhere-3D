@@ -1,6 +1,8 @@
-import {Quaternion as Q,Vector3 as V} from 'three'
-import {clamp,turn} from './geo.js'
+import {Quaternion as Q,Vector3 as V,Euler} from 'three'
+import {clamp,turn,mix,decay} from './geo.js'
 import {palmSocket,reach} from './grip.js'
+import {Contact} from './field-pose.js'
+import {blades} from './melee-kit.js'
 
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const pos=bone=>new V().setFromMatrixPosition(bone.matrixWorld)
@@ -79,6 +81,7 @@ function phase(a){
 }
 export class FightPose{
   constructor(actor){
+    this.weapon=new MeleePose()
     this.left=source(actor,'Punch_Jab')
     this.right=source(actor,'Punch_Cross')
     this.arms=[arm(actor,1),arm(actor,-1)]
@@ -237,5 +240,181 @@ export class FightPose{
       hand.quaternion.copy(rot(elbow).invert().multiply(desired)).normalize()
       hand.updateMatrixWorld(true)
     }
+  }
+}
+
+// Profiles in the survivor frame. Arc across the body, vertical arc,
+// roll into contact, grip travel on the wind-up and counter-rotation.
+// The longer arcs start in the shoulders, then the elbow and finally the
+// wrist. The simulation owns the clock, including pauses at contact.
+const strokes={
+  stab:   [.14,.23,.31,.128,.041,.29],
+  cut:    [1.02,.47,1.11,.092,.123,.43],
+  chop:   [.29,1.62,.14,.035,.376,.39],
+  sweep:  [1.34,.41,1.32,.056,.156,.57],
+  bash:   [.76,1.02,.68,.058,.244,.44],
+  stun:   [.54,.45,.52,.064,.093,.29],
+  fist:   [.09,.12,.47,.083,.062,.37],
+  thrust: [.17,.14,.16,.132,.042,.31],
+  saw:    [.32,.21,.19,.049,.029,.18],
+  chain:  [1.58,.73,1.26,.031,.268,.54]
+}
+const sword={family:'sweep',grip:0,length:907,mass:1.21}
+const bump=(x,peak,end)=>smooth(x/peak)*(1-smooth((x-peak)/(end-peak)))
+
+class MeleePose{
+  position=new V()
+  rotation=new Q()
+  left=new Contact()
+  right=new Contact()
+  angle=new Euler()
+  inverse=new Q()
+  mid=new V()
+  goal=new V()
+  anchor=new V()
+  shoulder=new V()
+  up=new V()
+  side=new V()
+  swivel=new Q()
+  lean=new Q()
+  guard=0
+  body(actor,g,dt){
+    const {fight,hips,root,lowerBack,chest,head}=actor
+    fight.reset()
+    const style=blades[g.equip.blade]||sword
+    const a=g.melee?.active,kind=a?.kind,f=style.family
+    const heavy=clamp(style.mass/2.6),saw=f==='saw',point=f==='thrust'||f==='stab'||f==='fist'
+    const wind=a?clamp(a.age/a.move.hit):0
+    const recover=a?clamp((a.age-a.move.hit)/(a.move.end-a.move.hit)):0
+    const reverse=kind==='return',final=kind==='turn',counter=kind==='riposte'
+    const dir=this.dir=reverse?-1:1
+    const size=(counter?.29:final?1.13:reverse?.91:1)*(.93+.13*heavy)
+    const anticipate=point?.35:f==='chain'?.56:.46
+    const coil=this.coil=bump(wind,anticipate,1)*size
+    const follow=this.follow=bump(recover,point?.16:saw?.32:.274,point?.67:.87)*size
+    const start=counter?0:point?.154:.239
+    const drive=this.drive=smooth((wind-start)/(1-start))*
+      (1-smooth((recover-(saw?.36:point?.028:.062))/(saw?.56:point?.59:.78)))
+    const guardTime=!a?1:1-smooth(wind/.47)*(1-smooth((recover-.56)/.44))
+    if(this.style!==style||actor.time<=dt){this.style=style;this.raised=0}
+    this.raised=decay(this.raised,g.focus?1:0,g.focus?14:13,dt)
+    const guard=this.guard=smooth(this.raised)*guardTime
+    const event=g.melee?.event
+    const block=this.block=event?.kind==='guard'||event?.kind==='parry'?
+      bump(g.time-event.at,.048,.247):0
+    const planted=(1-actor.move)*(1-actor.crouch)*(actor.treads?0:1)
+    const lift=clamp((g.y+1.06-(a?.point?.y??g.y+1.06))*1.38)*(1-actor.crouch)
+    const shift=(.075+.032*heavy+(point?.027:0))*drive-.035*coil-.041*block
+    const sway=.029*dir*(follow-coil)
+    const drop=coil*(.018+.036*heavy)+drive*(.014+.071*lift)+follow*(.019+.024*heavy)
+    hips.position.z+=shift*planted
+    hips.position.x+=sway*planted
+    hips.position.y-=drop*(1-.71*actor.crouch)
+    // Feed the existing terrain solver the inverse pelvis displacement.
+    // This prevents a second step when Combat already moved the root.
+    if(a&&planted>.02){
+      fight.heel[0].set(-sway*planted,0,-shift*planted).applyQuaternion(root.quaternion)
+      fight.heel[1].copy(fight.heel[0])
+      fight.plant={step:a.step||0,weight:planted,wind,recover}
+    }
+    const twist=strokes[f][5]
+    const windTorso=bump(wind,anticipate*.85,.93)*size
+    const press=smooth((wind-.19)/.74)*(1-smooth(recover/.85))
+    const turnIn=(style.grip?.51:point?.927:.794)*press+dir*(follow*.72-windTorso)*twist
+    const twistAngle=turnIn+.116*guard
+    const bend=drive*(.226+.073*heavy+.46*lift)+.089*follow-.063*coil-.12*block
+      -actor.crouch*(.24+.12*drive)
+    const up=this.up.set(0,1,0).applyQuaternion(root.quaternion)
+    const side=this.side.set(1,0,0).applyQuaternion(root.quaternion)
+    const lean=this.lean,swivel=this.swivel
+    // World axes avoid binding the move to a particular scan's spine roll.
+    for(const joint of [lowerBack,chest,head]){
+      const amount=joint===head?-.79:joint===chest?.43:.57
+      joint.parent.updateWorldMatrix(true,false)
+      lean.setFromAxisAngle(side,bend*amount)
+      swivel.setFromAxisAngle(up,twistAngle*amount)
+      turnJoint(joint,swivel.multiply(lean))
+    }
+  }
+  fit(actor,g){
+    const {root,driver}=actor,[off,main]=driver.arms
+    const {left,right,goal,angle,rotation,mid,anchor,style,guard,dir,drive,coil,follow,block}=this
+    const a=g.melee?.active,f=style.family,two=style.grip>0
+    const saw=f==='saw',fist=f==='fist',point=fist||f==='stab'||f==='thrust'
+    const overhead=f==='chop',sweep=f==='sweep',chain=f==='chain'
+    const [arc,lift,roll,pull,rise]=strokes[f]
+    const heavy=clamp(style.mass/2.6)
+    const step=Math.sin(actor.phase)*actor.move*(1-drive)
+    const breath=.006*Math.sin(actor.breath)
+    const buzz=saw?.004*Math.sin(g.time*(style.n===145?87:111))*(1+drive):0
+    root.updateMatrixWorld(true)
+    mid.setFromMatrixPosition(main.upper.matrixWorld).lerp(goal.setFromMatrixPosition(off.upper.matrixWorld),.5)
+    const length=style.length*.001,low=actor.crouch
+    if(a?.point){
+      goal.set(a.point.p[0]-g.p[0],a.point.y-g.y,a.point.p[1]-g.p[1]).add(root.position).sub(mid)
+      goal.applyQuaternion(this.inverse.copy(root.quaternion).invert())
+    }else goal.set(0,-.092-clamp(g.pitch,-.68,.84)*.65,.71+length)
+    // Aim along the remaining length after the grip is extended, rather
+    // than adding the full length to the shoulder-to-target distance.
+    // The crouch clip brings the head and shoulders forward. Pass the
+    // rear of the cue beside the ribs and the motor housing below the jaw.
+    const waist=low*(style.n===144?.139:two?.059:.023)
+    const contactX=clamp(goal.x*.61-(two?.074:.033)-waist,-.29,.235)
+    const contactY=clamp(goal.y*(point?.66:.49)-low*(two?.092:.024),-.389,.143)
+    const contactZ=clamp(goal.z-length*.91,two?.263:.301,two?.519:.656)
+    const forward=Math.max(.198,goal.z-contactZ)
+    const tilt=clamp(Math.atan2(contactY-goal.y,forward),-.49,1.07)
+    const aim=clamp(Math.atan2(goal.x-contactX,forward),-.84,.84)
+    const idle=(saw?.211:two?.344:fist?.513:chain?1.16:style.length<400?.759:.47)
+      -low*(chain?.62:two?.214:.107)
+    const back=dir<0
+    const cross=dir*(follow-coil)
+    // Strike with the face of the club or the taped blade of the
+    // hockey stick, both offset from the shaft after the wrist rolls.
+    const offset=style.n===143?.167:style.n===142?.082:0
+    const pitch=mix(idle-(saw?.29:two?.89:1.4)*guard,tilt-.22*offset,drive)
+      -lift*coil+lift*(overhead?.51:.62)*follow*(1-low*.52)+.034*step-.12*block+buzz
+    const yaw=mix(two?.516:-.191,aim-dir*offset,drive)+arc*cross+.19*guard+.041*step
+    const bank=.081+dir*roll*(drive+coil*.44+follow*.34)+.177*block
+    rotation.setFromEuler(angle.set(pitch,yaw,bank,'YXZ')).premultiply(root.quaternion)
+    const windX=back?(two?.195:.317):point?.052:two?.069:.143
+    const fan=dir*follow*(sweep||chain?.246:point?.038:.143)
+    const homeX=two?-.113:fist?-.179:-.264
+    const homeY=saw?-.317:two?-.249:fist?-.16:-.306
+    const high=guard*(saw?.069:two?.163:.241)
+    const homeZ=saw?.314:two?.286:.27
+    // Keep the butt of the long handles and the extinguisher body
+    // outside the chest as the wrists cross back over the shoulder.
+    const clearance=f==='thrust'||style.n===133?.322:style.n===125?.294:saw||style.n===150?.266:two?.21:.117
+    const radial=Math.max(clearance,low*(two?.356:.285),
+      mix(homeZ,contactZ,drive)-pull*coil-.061*block+.066*guard-.078*follow)
+    anchor.set(mix(homeX,contactX,drive)-dir*windX*coil+fan,
+      mix(homeY+high+low*(two?-.023:.051),contactY,drive)+rise*coil*(1-.51*low)
+        -(overhead?.183:.069)*follow*(1-low*.59)+.021*step+breath+.031*block+buzz,
+      radial).applyQuaternion(root.quaternion).add(mid)
+    // Keep the palm planted on the prop while the forearm pronates.
+    // A grip should not inherit the full backswing angle of a long lever.
+    const reachTurn=two?.29:point?.19:.39
+    right.prepare(main,rotation,angle.set(-pitch*.68+.096,reachTurn-yaw*.66,-bank*.57,'YXZ'),1)
+    right.constrain(anchor)
+    if(two){
+      left.socket.set(0,saw?.126:style.n===150?.082:0,style.grip*.001)
+      left.prepare(off,rotation,angle.set(-pitch*.67+.13,-.381-yaw*.61,.41-bank*.69,'YXZ'),1)
+      left.constrain(anchor);right.constrain(anchor)
+    }
+    right.solve(main,anchor,root,1)
+    this.position.copy(main.palm).applyMatrix4(main.hand.matrixWorld)
+    if(two)left.solve(off,this.position,root,1)
+    else{
+      // A counterweight for a long arc, a compact guard for short tools.
+      const brace=fist?1:guard+(1-guard)*(.43*coil+.82*drive+.53*follow)
+      const palm=this.shoulder.set(.251+.082*drive+.038*heavy,-.387+.362*brace,
+        .191+.142*brace-(sweep||chain?.136:.066)*drive).applyQuaternion(root.quaternion).add(mid)
+      left.socket.set(0,0,0)
+      left.prepare(off,root.quaternion,angle.set(.42-1.34*brace,-.29,.31,'YXZ'),1)
+      left.constrain(palm)
+      left.solve(off,palm,root,1)
+    }
+    actor.bend.set(two?.908:fist?1:.48+.32*guard+.15*drive,fist?1:.929)
   }
 }

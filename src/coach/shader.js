@@ -1,3 +1,5 @@
+import {dialShader} from '../cycles/instruments.js'
+
 // Shared by the studio and the world renderer. Morph only moving components,
 // preserving their coordinates in the rest frame for paint and weathering.
 export const motorVertex=`
@@ -20,6 +22,31 @@ bool coachMotion(inout vec3 p,inout vec3 n){
   vec4 doors=station(8);
   if((joint==5&&doors.w<.5)||(joint==6&&doors.z<.5))return false;
   if(joint==7&&station(13).w>1.5)return false;
+  if(joint>=8){
+    if(joint==13)return doors.x<.5;
+    vec4 pose=station(5),axle=station(6);
+    vec3 q=p-hub;
+    if(joint==9||joint==10||joint==11||joint==14){
+      mat2 spin=swivel(-(joint==9?pose.y:joint==11?pose.w:pose.z));
+      q.xy=spin*q.xy;n.xy=spin*n.xy;
+      p=hub+q;
+    }
+    if(joint==12){
+      p.xy+=(swivel(-pose.w)*vec2(1.,0.)-vec2(1.,0.))*sign(hub.z)*axle.z;
+    }
+    if(joint==8||joint==9){
+      vec3 axis=station(15).xyz;
+      float c=cos(pose.x),s=-sin(pose.x);
+      vec3 pivot=vec3(axle.xy,0.);
+      q=p-pivot;
+      p=pivot+c*q+s*cross(axis,q)+(1.-c)*axis*dot(axis,q);
+      n=c*n+s*cross(axis,n)+(1.-c)*axis*dot(axis,n);
+    }else if(joint==15){
+      q.xz=swivel(pose.x)*q.xz;n.xz=swivel(pose.x)*n.xz;
+      p=hub+q;
+    }
+    return true;
+  }
   if(joint==1){
     vec3 q=p-hub;
     mat2 spin=swivel(-cornerValue(station(6),hub));
@@ -102,6 +129,7 @@ float factoryStripe(float key,vec3 p,float side,float deck,float top){
   if(key<8.5)return max(side*bandEdge(abs(arc)-.088,.021),deck*bandEdge(foil,.046));
   return max(side*bandEdge(arc-.061,.021),max(.76*smoothstep(-.42,1.73,p.x-.65*p.y),deck*bandEdge(foil+.16,.111)));
 }
+${dialShader}
 // Painted metal, etched glass, tyres, lens flutes and die-cut decals. The
 // body coordinate projection is continuous across the wing/door joints.
 void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float gloss,
@@ -113,7 +141,14 @@ void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float glos
   bool metal=id==120||id==121;
   bool rubber=id==124||id==136;
   bool lens=id==49||id==48||(id>=68&&id<=70)||id==126||id==132||id==133||id==134;
-  float side=step(.63,sn.z)*step(.51,abs(p.z));
+  bool bike=station(15).w<0.;
+  if(id>=141&&id<=143){
+    instrumentFace(id,uv,base,station(7),lights.x>.5);
+    if(id!=142&&length(uv*2.-1.)>1.)discard;
+    emission=lights.x>.5?.79:0.;gloss=.083;spec=.176;
+    return;
+  }
+  float side=step(.63,sn.z)*step(bike?.024:.51,abs(p.z));
   float deck=smoothstep(.46,.765,sn.y)*step(.565,p.y);
   vec2 plane=vec2(p.x+p.z*.719,p.y+p.z*.137-p.x*.046);
   if(sn.y>.76)plane=vec2(p.x,p.z);
@@ -132,6 +167,7 @@ void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float glos
   if(metal){
     vec3 ink=body.rgb;
     float mask=id==121?1.:factoryStripe(body.w,p,side,deck,cab.y);
+    if(bike&&id==120)mask=factoryStripe(body.w,vec3(1.5*p.x,p.y-.076,2.07*p.z),side,deck,cab.y-.157);
     if(lights.w==1.)mask=max(mask,bandEdge(p.y-cab.x+.24,.016)*side);
     if(lights.w==2.)mask=max(mask,max(side*bandEdge(p.y-.636,.066),deck*bandEdge(abs(p.z)-.151,.087)));
     ink=mix(ink,trim.rgb,clamp(mask,0.,1.));
@@ -152,7 +188,7 @@ void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float glos
     float door=min(abs(p.x-seams.x),abs(p.x-seams.y));
     float belt=abs(p.y-cab.x+.036);
     float crease=min(door,belt);
-    float face=side*(1.-smoothstep(cab.x,cab.x+.018,p.y));
+    float face=(bike?0.:side)*(1.-smoothstep(cab.x,cab.x+.018,p.y));
     float foot=max(0.,p.y-seams.z);
     float arch=abs(wheel*fit.z-seams.w);
     float dirtLine=smoothstep(.616,.902,wear.b+grain*.17);
@@ -182,7 +218,7 @@ void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float glos
     base*=.805+.247*smoothstep(cab.x,cab.y,p.y);
     gloss=.227;spec=.445;
     #ifdef MOTOR_GLASS
-     opacity=clamp(.774+.183*f+age*dirt*.16,.452,.976);
+     opacity=bike?.47+.391*f:clamp(.774+.183*f+age*dirt*.16,.452,.976);
      if(station(13).w>.5&&length(cameraPosition-vp)<1.98){
        opacity=.058+.083*dirt;
        #ifdef GLAZING
@@ -224,7 +260,13 @@ void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float glos
     }
   }else if(id==127||id==28){
     spec=.211;gloss=.088;
-  }else if(id==128||id==9)base*=.841+.313*wear.g;
+  }else if(id==128||id==9){
+    // Aged cloth and leather lose dye in patches, with short pale
+    // creases concentrated on the exposed face of the upholstery.
+    float rubbed=smoothstep(.45,.92,age)*smoothstep(.44,.775,shade+.127*sn.y);
+    float crease=smoothstep(.7,.87,wear.b*.586+detail.g*.414);
+    base=base*(.841+.313*wear.g)+rubbed*(.097+.147*crease)*vec3(1.,.817,.597);
+  }
   if(lens){
     int flags=int(lights.y+.5);
     float groove=.5+.5*sin(plane.x*347.+p.z*219.);

@@ -71,10 +71,13 @@ export class CameraRig{
         studio.update({angle:from+(to-from)*u*u*(3-2*u)})
         if(u===1)this.finishDoor()
       }
+      this.preview?.tick(dt)
+      const rolling=studio.p.cycle&&studio.options.roll&&!this.preview?.active
+      if(rolling)studio.update({spin:(studio.options.spin||0)+dt*(studio.p.pedal?2.7:1.94)})
       if(this.turn)this.yaw-=dt*.436
       const px=Math.min(2,devicePixelRatio||1,Math.sqrt(4300000/(canvas.clientWidth*canvas.clientHeight)))
       studio.draw(Math.round(canvas.clientWidth*px),Math.round(canvas.clientHeight*px),this.yaw,this.pitch,this.zoom,this.time*.001,this.turntable)
-      if(this.turn||this.flashing||this.hinge)this.request()
+      if(this.turn||this.flashing||this.hinge||rolling)this.request()
     }
     document.addEventListener('visibilitychange',()=>this.request())
   }
@@ -98,7 +101,8 @@ export class CameraRig{
     this.rotate(false)
     this.turntable=false
     this.select(orientation)
-    ;[this.yaw,this.pitch]=preset[orientation]
+    const bike=this.studio.p?.cycle
+    ;[this.yaw,this.pitch]=bike&&orientation==='angle'?[1.052,.193]:bike&&orientation==='side'?[Math.PI*.5,.049]:preset[orientation]
     this.zoom=1
     this.request()
   }

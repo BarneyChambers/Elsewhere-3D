@@ -21,7 +21,8 @@ import {monorailCar,monorailSchedule,trainPosition,carriagePose} from './monorai
 import {waterbusHull,waterbusSchedule,waterbusPose} from './waterbus.js'
 import {FieldProps} from './field-props.js'
 import {EyeView} from './eye-view.js'
-import {recoil} from './field-motion.js'
+import {aimBreath,recoil} from './field-motion.js'
+import {gunSight} from './weapon-design.js'
 import {Impact,contactKick} from './impact.js'
 import {companionPose} from './partner.js'
 import {teammate} from './expedition.js'
@@ -40,6 +41,7 @@ import {towFraming} from './caravan.js'
 import {Fleet} from './vehicles.js'
 import {AircraftView,aircraftCamera} from './aircraft-view.js'
 import {roofCamera} from './vehicle-surface.js'
+import {hasSidecar} from './cycles/catalogue.js'
 import {coachPlan} from './coach/plan.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
@@ -475,7 +477,7 @@ export class View {
     this.effect=new THREE.Scene()
     this.ortho=new THREE.Camera()
     this.screen={quality:this.uniforms.quality,frame:U(this.frame.texture),zBuffer:U(this.frame.depthTexture),
-      pixel:U(new V2()),portraitLens:U(new V2()),sunScreen:U(new V2()),sunFacing:U(1),boost:U(1),damage:U(0),lowLife:U(0),wetLens:U(0),focus:U(0)}
+      pixel:U(new V2()),portraitLens:U(new V2()),sunScreen:U(new V2()),sunFacing:U(1),boost:U(1),damage:U(0),lowLife:U(0),wetLens:U(0),focus:U(0),lensPower:U(0)}
     const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
       uniforms:this.screen,vertexShader:GLSL.screenVertex,fragmentShader:GLSL.screenFragment,depthTest:false,depthWrite:false
     }))
@@ -557,7 +559,7 @@ export class View {
       if(colour)mesh.setColorAt(0,new THREE.Color())
       return mesh
     }
-    for(const material of [this.mat,terrain,this.windowMat,this.skylineMaterial,depthMat,this.cockpit.prepare(this)])group.add(new THREE.Mesh(geo,material))
+    for(const material of [this.mat,terrain,this.windowMat,this.skylineMaterial,depthMat,this.cockpit.prepare(this),this.props.material])group.add(new THREE.Mesh(geo,material))
     this.wildSample=instanced(wild,true)
     group.add(this.wildSample,instanced(depthMat,false),instanced(depthMat,true),new THREE.SkinnedMesh(geo,depthMat))
     try{
@@ -592,6 +594,9 @@ export class View {
     const horizon=new THREE.Mesh(empty,this.skylineMaterial)
     horizon.frustumCulled=false
     sample.add(horizon)
+    const finish=new THREE.Mesh(empty,this.props.material)
+    finish.frustumCulled=false
+    sample.add(finish)
     // On a synchronous driver the first full-size infected can otherwise
     // stall the chase for seconds. The first rig supplies both distinct
     // programs. An empty, colour-instanced draw runs the same link path.
@@ -1114,7 +1119,12 @@ export class View {
     if(u.soles.value[n].w)n++
     this.fleet.sync(this,g,ride)
     this.aircraft.sync(this,g,dt)
-    if(g.flight||g.glasses||g.pilot||g.trainTrip||g.passenger)this.player.root.visible=false
+    const passenger=g.passenger&&(ride?.source===g.passenger?ride:g.vehicles[g.passenger])
+    if(hasSidecar(passenger)){
+      const state=Object.assign(Object.create(g),{driving:passenger.id,vehicles:{[passenger.id]:passenger},
+        p:passenger.p,y:passenger.y,yaw:passenger.yaw})
+      body(this.player,state,passenger.y,!g.photo?.hide)
+    }else if(g.flight||g.glasses||g.pilot||g.trainTrip||g.passenger)this.player.root.visible=false
     else body(this.player,g,g.y,!g.talking&&!g.photo?.hide&&!g.driving&&!g.board&&this.camDistance>.76)
     if(this.friend){
       const a=g.partner
@@ -1169,6 +1179,7 @@ export class View {
     return room
   }
   camera(g,dt){
+    this.lensPower=0
     if(g.pilot)return aircraftCamera(this,g)
     if(g.flight||g.glasses||g.trainTrip){
       const cab=g.trainTrip?.camera
@@ -1196,15 +1207,35 @@ export class View {
       clamp((this.eyeBlend||0)+(entering?1:-1)*(this.settings.motion===false?1:dt/.166))
     const front=walking?1:first*first*(3-2*first)
     const response=!g.photo&&this.settings.motion!==false&&recoil(g)
+    const breath=!g.photo&&!driving&&!g.talking&&aimBreath(g,this.breath??={})
     const closeGuard=!g.equip.gun&&(g.horde.nearest<4.7||g.melee.readyUntil>g.time)
     const focus=this.screen.focus.value=g.photo?0:decay(this.screen.focus.value,g.focus?(closeGuard?.476:1):0,13,dt)
     const close=driving||room||g.focus?0:clamp(((g.horde.pressure||0)-3)/14)
     this.pressure=decay(this.pressure,close,close>this.pressure?3.3:1.87,dt)
     const lift=this.pressure*(1-focus)
     const fall=g.dead?clamp((g.time-g.deathTime)/1.55):0
-    let pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46)+fall*(.82-g.pitch)+(response?.pitch||0),-1.2,1.27)
+    let pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46)+fall*(.82-g.pitch)+(response?.pitch||0)+(breath?.pitch||0),-1.2,1.27)
     const stair=room?.stairs&&inWell(room.stairs,g.p,.56)
-    const transfer=g.photo?null:g.board
+    let transfer=g.photo?null:g.board
+    // Leave the tyre line in view through the rebound. Moving on or
+    // looking away releases this framing without turning the player's head.
+    const released=g.releasedBike
+    const dropping=released&&!driving&&!g.photo&&!front&&!g.dead&&this.settings.motion!==false&&
+      (!transfer||transfer.exit&&transfer.id===released.id)&&g.time-released.time<3.21&&g.vehicles[released.id]
+    let follow=0
+    if(dropping){
+      const t=g.time-released.time
+      const hold=clamp(1.27-dist(g.p,released.origin)*1.4)*clamp(1.287-Math.abs(turn(g.camYaw,released.yaw))*1.4)
+      // After letting go, ease out of the last pickup view. Control is
+      // already back on foot, so moving or looking away shortens the arc.
+      const b=released.from
+      const back=b&&!transfer?clamp(1-t/.765)*hold:0
+      const f=back*back*(3-2*back)
+      if(f)transfer={...b,target:lerp(g.p,b.target,f),frame:b.frame*f,cam:b.cam*f,
+        camYaw:g.camYaw+turn(g.camYaw,b.camYaw)*f}
+      follow=clamp((3.21-t)/.844)*clamp(t/.669)*(1-(transfer?.cam||0))*(1-focus)*hold*(1-f)
+      pitch=mix(pitch,.326,follow)
+    }
     const carMix=transfer?transfer.cam:driving?1:0
     const ride=!g.photo&&driving&&!transfer?g.vehicles[vehicleId]:null
     const trailer=ride&&towFraming(g,ride)
@@ -1215,8 +1246,15 @@ export class View {
     const impact=ride&&strike?.id===ride.id?strike:null
     const age=impact?g.time-impact.time:10
     const kick=movingCamera&&age<.54?impact.intensity*Math.exp(-8.43*age)*Math.sin(age*44):0
-    let h=g.camYaw+(response?.yaw||0)
-    if(transfer&&!transfer.exit)h+=turn(h,transfer.camYaw)*(1-carMix)
+    let h=g.camYaw+(response?.yaw||0)+(breath?.yaw||0)
+    if(transfer?.pickup){
+      // Stay outside the frame until both feet have cleared the ground.
+      const v=g.vehicles[transfer.id]
+      const pan=this.settings.motion===false?0:transfer.side*.895
+      // Follow one continuous arc, including when the bike faces away.
+      h=transfer.camYaw+turn(transfer.camYaw,v.yaw+pan)*((pan?transfer.frame:0)+carMix)-pan*carMix
+      pitch=mix(mix(pitch,.29,pan?transfer.frame:0),.189,carMix)
+    }else if(transfer&&!transfer.exit)h+=turn(h,transfer.camYaw)*(1-carMix)
     if(ride){
       if(g.rearView)h=ride.yaw+Math.PI
       const incline=Math.cos(h-ride.yaw)*(ride.pitch||0)
@@ -1227,29 +1265,37 @@ export class View {
     const framing=this.framing??={}
     followRoom(framing,room,stair,dt,this.settings.motion&&!g.photo&&!driving)
     const offset=g.photo?0:g.shoulder*(framing.side+(room?0:focus*.135))*(1-carMix)
+    const framingLift=this.settings.motion===false?0:transfer?.frame||0
     const seated=g.seat?.weight||0
     const onFoot=mix(g.crouch?.91:1.23+.19*focus,g.crouch?1.072:1.569,front)
-    const carPlan=ride&&coachPlan(ride)
+    const carPlan=transfer?.bike?coachPlan(g.vehicles[transfer.id]):ride&&coachPlan(ride)
     const roof=ride?carPlan.payload.top:0
-    const liftCar=ride?.tumble ? .194 : ride?Math.max(-.13,ride.ride||0)*.73+Math.max(roof-1.69,roof>=1.7?.319:.071):0
-    const y=g.y+mix(onFoot,1.56+.068*towing,carMix)-.69*fall-.337*seated+liftCar+.13*pace
+    const riding=carPlan?.cycle
+    const liftCar=riding?carMix*(carPlan.seat-.984+(ride?.ride||0)*.74):ride?.tumble ? .194 : ride?Math.max(-.13,ride.ride||0)*.73+Math.max(roof-1.69,roof>=1.7?.319:.071):0
+    const lower=framingLift?framingLift*(.411+.169*transfer.bend*(1-transfer.rise)):0
+    const y=g.y+mix(onFoot,1.56+.068*towing,carMix)-lower-.363*follow-.69*fall-.337*seated+liftCar+.13*pace
     const smoothY=this.lastHeight=g.photo?g.photo.base+g.photo.lift:this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
     const extra=ride?Math.max(0,carPlan.L-4.55)*.72:0
-    const length=g.photo?g.photo.distance:mix(framing.length+(room?0:.72*lift),6.22+extra+5.468*towing+pace*1.47,carMix)
+    const normalLength=mix(framing.length+(room?0:.72*lift),riding?4.19+pace*.837+(carPlan.L-2)*.24:6.22+extra+5.468*towing+pace*1.47,carMix)
+    const liftDistance=framingLift?3.55+.33*Math.max(0,carPlan.L-2.036):3.55
+    const length=g.photo?g.photo.distance:mix(normalLength,liftDistance,framingLift)
     let reach=length*(1-.53*focus)
     let high=Math.sin(pitch)*reach
-    const center=transfer?.target||trailer?.focus||g.p
+    let center=transfer?.target||trailer?.focus||g.p
+    if(follow)center=lerp(center,dropping.p,follow*.587)
     const target=g.photo?.center||(!seated?center:g.seat.seat.stand?
       lerp(g.p,add(g.seat.seat.p,g.seat.seat.front,.105),seated):
       add(g.p,g.seat.seat.front,-seated*(g.seat.depth-.23)))
-    const aim=add(target,right(h),offset*(1-.71*seated))
+    const aim=add(target,right(h),offset*(1-.71*seated)*(1-framingLift))
     let desired=add(aim,s,-reach*Math.cos(pitch))
     if(g.photo){
       const solution=photoOrbit(g,target,smoothY,h,pitch,reach)
       h=solution.h;pitch=solution.pitch;reach=solution.reach
       desired=solution.desired;high=solution.high
     }else{
-      let bound=g.space.cast(center,smoothY,desired,smoothY+high,.21,vehicleId||transfer?.id,false,false,trailer?.t.id)
+      // The focus can cross the bike's own changing collision footprint.
+      const ignore=vehicleId||transfer?.id||(follow?dropping.id:undefined)
+      let bound=g.space.cast(center,smoothY,desired,smoothY+high,.21,ignore,false,false,trailer?.t.id)
       if(!driving)for(const {f} of this.openLeaves)bound=porchCamera(f,center,smoothY,desired,high,bound)
       if(g.support||g.vault?.support)bound=roofCamera(g,center,smoothY,desired,high,bound)
       if(g.swimming)bound=riverCamera(g.space,center,smoothY,desired,high,bound)
@@ -1271,14 +1317,21 @@ export class View {
       hiddenDoors??=new Set()
       hiddenDoors.add(door.f)
     }
-    const bob=!g.photo&&this.settings.motion&&moving&&!driving?.021*Math.sin(this.player.phase*2)*this.player.move:0
+    const bob=!g.photo&&!g.holdingBreath&&this.settings.motion&&moving&&!driving?.021*Math.sin(this.player.phase*2)*this.player.move:0
     const cam=this.cam
     this.pos(loc,smoothY+high*k+bob*(1-.714*front),cam.position)
     const roll=movingCamera?clamp((ride.corner||0)*.00181,-.028,.028)+.045*kick*Math.sign(impact?.z||1):0
     cam.rotation.set(-pitch,-h,(response?.roll||0)+roll,'YXZ')
     if(this.settings.motion){contactKick(g,cam);blastKick(g,cam)}
-    const zoom=g.equip.gun?Math.min(15,this.settings.fov*.264)+front*6:15
-    cam.fov=g.photo?g.photo.fov:decay(cam.fov,this.settings.fov+(driving?3+pace*(movingCamera?9:3):g.speed>4?3:0)-zoom*focus,9,dt)
+    const angle=this.settings.fov
+    const zoom=g.equip.gun?Math.min(angle-19,Math.min(15,angle*.264)+front*6):15
+    // Use the actual scene camera for the glass. A second world render
+    // would duplicate the draw cost and could disagree with the hit ray.
+    const power=entering&&!g.reload&&this.eyeView?.obstructed<.36?gunSight(g).magnification:1
+    if(power>1&&first>=.87)this.lensPower=power
+    const normal=angle+(driving?3+pace*(movingCamera?9:3):g.speed>4?3:0)-zoom*focus
+    const targetFov=power>1&&first>.45?opticFov(angle,power):normal
+    cam.fov=g.photo?g.photo.fov:decay(cam.fov,targetFov,power>1?24:9,dt)
     const lensParams=this.screen.portraitLens.value
     lensParams.set(Math.max(.41,this.camDistance-.135),g.photo?g.photo.blur*.01:0)
     if(g.talking){
@@ -1319,7 +1372,7 @@ export class View {
     if(vehicle){
       lampPower(vehicle,g.time,rear)
       const plan=coachPlan(vehicle)
-      const reach=plan.F+.135,y=plan.nose-.145
+      const reach=plan.F+.135,y=plan.cycle?plan.barY-.112:plan.nose-.145
       beams.set(vehicle.p[0]-this.origin[0]+reach*vehicle.u[0],vehicle.y+(vehicle.ride||0)+y+reach*vehicle.pitch,
         vehicle.p[1]-this.origin[1]+reach*vehicle.u[1],vehicle.headlights?(vehicle.highBeam?2:1):0)
       this.uniforms.beamDirection.value.set(vehicle.u[0],Math.tan(vehicle.pitch)-(vehicle.highBeam?.018:.057),vehicle.u[1]).normalize()
@@ -1334,6 +1387,7 @@ export class View {
       this.screen.sunScreen.value.set(sun.x*.5+.5,sun.y*.5+.5)
     }
     this.screen.sunFacing.value=visibility
+    this.screen.lensPower.value=this.eyeView.scoped?this.lensPower:0
     this.screen.boost.value=this.settings.brightness
     this.screen.damage.value=g.damage||0;this.screen.lowLife.value=clamp(1-g.health/39)
   }

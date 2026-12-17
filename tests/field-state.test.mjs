@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {advance,world,input} from './fixture.mjs'
-import {gunIds,guns,quickCode,switchGun} from '../src/field-kit.js'
+import {starterIds,guns,quickCode,switchGun} from '../src/field-kit.js'
 import {holdFocus,holdThreshold,liftFocus,pressFocus,releaseFocus,reloadField,reserve,updateField} from '../src/field-state.js'
 import {recoil,reloadMotion} from '../src/field-motion.js'
+import {dispersion,fieldRay,startShot} from '../src/fire-control.js'
 
 function equip(id='courier'){
   const g=world({mode:'explore'})
@@ -12,13 +13,89 @@ function equip(id='courier'){
 }
 function checkCounts(g){
   let sum=reserve(g)
-  for(const id of gunIds){
+  for(const id of starterIds){
     assert(Number.isInteger(g.loaded[id])&&g.loaded[id]>=0&&g.loaded[id]<=guns[id].size)
     if(!g.bag[id])assert.equal(g.loaded[id],0)
     sum+=g.loaded[id]
   }
   assert.equal(sum,g.bag.ammo||0)
 }
+
+test('Shift freezes the current point in shoulder and eye aim without mutating look controls',()=>{
+  for(const eye of [false,true]){
+    const g=equip('falcon')
+    pressFocus(g,'mouse',0)
+    if(eye)liftFocus(g,'mouse',70)
+    const {camYaw,pitch}=g
+    const ray=()=>fieldRay(g,1.37).axis
+    const first=ray()
+    advance(g,.75)
+    const still=ray()
+    assert(Math.abs(first[1]-still[1])>.002)
+    const control=equip('falcon')
+    pressFocus(control,'mouse',0)
+    advance(control,.75)
+    advance(control,2,{w:true})
+    advance(g,2,{run:true,w:true})
+    assert(g.holdingBreath&&!g.sprint)
+    assert.deepEqual(ray(),still)
+    assert(Math.abs(g.energy-(control.energy-1))<1e-6)
+    assert(g.speed>0)
+    g.shotFX={id:'falcon',heat:1,time:g.time-.32}
+    assert.equal(dispersion(g),0)
+    const source=fieldRay(g,1.37)
+    assert.equal(startShot(g,source).aim,source)
+    assert.deepEqual([g.camYaw,g.pitch],[camYaw,pitch])
+    advance(g,.28)
+    assert(!g.holdingBreath)
+    assert.notDeepEqual(ray(),still)
+  }
+})
+
+test('a breath lasts eight seconds at any update rate, then needs recovery and a real Shift release',()=>{
+  for(const hz of [30,60,144]){
+    const g=equip('warden')
+    pressFocus(g,'key',1)
+    const control=equip('warden')
+    pressFocus(control,'key',1)
+    advance(control,8,{},hz)
+    advance(g,8,{run:true},hz)
+    assert(!g.holdingBreath&&g.breathLock)
+    assert.equal(g.breathLeft,0)
+    assert(Math.abs(control.energy-g.energy-4)<1e-7)
+    advance(g,4,{run:true},hz)
+    assert(!g.holdingBreath&&g.breathLock)
+    advance(g,1,{},hz)
+    advance(g,.5,{run:true},hz)
+    assert(g.holdingBreath)
+    releaseFocus(g)
+    assert(!g.holdingBreath)
+    advance(g,.2,{run:true,w:true},hz)
+    assert(g.sprint&&!g.holdingBreath)
+  }
+})
+
+test('reload, switching and depleted energy stop a hold, and Shift never charges for a holstered gun',()=>{
+  const g=equip()
+  pressFocus(g,'key',1)
+  g.loaded.courier--
+  advance(g,.2,{run:true})
+  assert(g.holdingBreath&&reloadField(g))
+  const after=g.energy
+  assert(!g.holdingBreath)
+  updateField(g,.4,{run:true})
+  assert.equal(g.energy,after)
+  switchGun(g,'Digit7')
+  assert(!g.focus&&!g.holdingBreath)
+  g.energy=.13;pressFocus(g,'key',2)
+  advance(g,.5,{run:true})
+  assert(!g.holdingBreath)
+  assert.equal(g.energy,0)
+  g.energy=20
+  switchGun(g,'KeyX')
+  updateField(g,.4,{run:true})
+  assert.equal(g.energy,20)
+})
 
 test('tap toggles the eye, a long hold borrows the shoulder, keyboard and mouse releases stay independent',()=>{
   for(const source of ['key','mouse']){
@@ -66,7 +143,7 @@ test('an unarmed survivor retains hold-to-guard and keyboard toggle',()=>{
   assert(!g.focus&&!g.firstPerson)
 })
 
-for(const id of gunIds){
+for(const id of starterIds){
   test(id+' can run empty, reload once and recover without earning extra inventory',()=>{
     const g=equip(id),events=[]
     g.sound=name=>events.push(name)

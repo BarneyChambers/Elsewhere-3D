@@ -648,6 +648,15 @@ export class FieldMap{
       if(x< -pad||x>w+pad||y< -pad||y>h+pad)return
       c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=c1;c.fill();c.lineWidth=1.5;c.strokeStyle='#11221d';c.stroke()
     }
+    // These civic tenants occupy existing commercial doors. The street
+    // map reads the same loaded door records that drive nearby encounters.
+    for(const d of g.space.sectors.values())for(const door of d.doors||[]){
+      const kind=door.tags?.amenity
+      if(kind!=='police'&&kind!=='fire_station')continue
+      const color=kind==='police'?'#91caff':'#ff9e84'
+      dot(door.p,color,5)
+      label(door.p,door.name,color,2)
+    }
     for(const d of g.space.sectors.values())for(const court of d.squares||[]){
       const {p,kind,stalls}=court
       if(!stalls&&this.zoom<1.25)continue

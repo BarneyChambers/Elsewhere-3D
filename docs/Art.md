@@ -313,7 +313,11 @@ The [rooftop advertising](../assets/murals.webp) and [special deliveries](../ass
 
 ## Field kit
 
-The fictional equipment models in [field-props.js](../src/field-props.js) are original solid silhouettes. [FieldPose](../src/field-pose.js) blends three retargeted upper-body clips from the same Quaternius pack credited above with the survivor’s leg motion and fits the animated palms. [Gameplay photo](screens/field-kit.jpg)
+The Armoury uses original procedural game interpretations of the named weapons. [Firearms](../src/weapon-model.js), [melee](../src/melee-model.js) and [throwables](../src/ordnance-model.js) share [indexed geometry](../src/weapon-mesh.js) and a [finish shader](../src/weapon-finish.js). Rebuild the inventory sheet with `node tools/armory-art.mjs` after changing a model. The paused turntable shares the live mesh cache and WebGL context.
+
+The [sight choices](../src/weapon-design.js) change the geometry in both the turntable and the field. Inventory icons show the original sight. The [scope view](../src/shaders.js) draws a circular lens and etched reticle in the existing screen pass. Magnification changes the projection of the same scene camera used for aiming. The sleeve pass returns when reloading or leaving the scope.
+
+[FieldPose](../src/field-pose.js) blends three retargeted upper-body clips from the same Quaternius pack credited above with the survivor’s leg motion. The two arm solvers follow per-model grips and reload paths. Moving parts use the same simulation clock as the hand poses. The inventory, shoulder view and first-person pass share each model.
 
 The [depot icon sheet](../assets/depot.webp) is original generated art for the expanded playtest rack. Its two rows contain the Kestrel, Falcon, Comet, Wayfarer, Orchard and a clothbound book. The sword and throw motion comes from the retargeted Quaternius animations. [Plumes](../src/plumes.js) draws the transient flash, embers and smoke as a bounded batch of camera-facing particles.
 

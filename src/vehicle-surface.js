@@ -1,3 +1,5 @@
+import {settleBike} from './cycles/contact.js'
+import {isBike} from './cycles/catalogue.js'
 import {series} from './range.js'
 import {bodyPoint} from './body-style.js'
 import {wreckHeight} from './wreck-body.js'
@@ -14,6 +16,7 @@ export {vehicleFit}
 // Plane of best fit through the four tyre contact points, correcting for
 // asymmetric wheelbase. A hub can straddle a still-streaming neighbour.
 export function suspension(space,v,fit){
+  if(isBike(v))return settleBike(space,v,coachPlan(v))
   const [rear,front]=fit.axle,width=fit.z-.11
   const side=normal(v.u)
   const elevation=(x,z)=>{
@@ -89,14 +92,14 @@ export function platform(v,wreck=false){
   return {v,k,wreck,style,plan:p,cab:bed?p.rear:0,bed:bed?p.bedY:0,span:p.L*.5,radius:p.w}
 }
 export function parked(deck,driver){
-  return deck&&!deck.v.traffic&&deck.v.id!==driver&&!deck.v.rolling&&!deck.v.tumble&&Math.abs(deck.v.v||0)<.05
+  return deck&&!deck.plan?.cycle&&!deck.v.traffic&&deck.v.id!==driver&&!deck.v.rolling&&!deck.v.tumble&&Math.abs(deck.v.v||0)<.05
 }
 export function shell(deck,x,z){
   if(deck.v.rack&&!deck.wreck){
     const carrier=deck.style?.carrier||carriers[deck.v.model||0]
     if(Math.abs(x-carrier.x)<carrier.length*.5&&Math.abs(z)<.629)return carrier.h+.338
   }
-  if(deck.plan&&!deck.wreck&&(deck.plan.kit.rack||deck.bed)){
+  if(deck.plan&&!deck.wreck&&(deck.plan.kit.rack||deck.plan.payload.duty||deck.bed)){
     const load=cargoHeight(deck.plan,x,z)
     if(load!=null)return load
   }

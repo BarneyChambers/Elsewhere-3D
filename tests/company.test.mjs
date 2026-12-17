@@ -3,6 +3,7 @@ import {World} from '../Elsewhere/src/world.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {partnerRig,canTalk,findCompany,speak,settle} from '../src/company.js'
+import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
 import {wound} from '../src/partner.js'
 import {dist,add} from '../src/geo.js'
 import {infected} from '../src/horde.js'
@@ -87,6 +88,32 @@ test('native export and resume keep a companion tracking a nearby infected',asyn
   const target=restored.enemies.find(f=>f.id===z.id)
   assert(target?.hp>0)
   assert(restored.partner.foe&&dist(restored.partner.foe,target.p)<.2)
+})
+
+test('a companion uses a sidecar, keeps the seat on reload and leaves a solo bicycle for its rider',async()=>{
+  for(const key of ['sidecar','outfit','citybike']){
+    const d=street(),source=orderVehicle(buildOrder('field crew',key))
+    const tile=()=>({...structuredClone(d),cycles:[{...source,p:[1.86,-5],yaw:Math.PI,y:0}]})
+    const [g,a]=recruit(tile())
+    const v=g.vehicles[source.id]
+    assert(v)
+    g.drive(v)
+    assert.equal(g.driving,v.id)
+    advance(g,5)
+    if(key==='citybike'){assert(!a.ride);continue}
+    assert.equal(a.ride,v.id)
+    assert(!a.board&&!a.approach)
+    advance(g,.49,{w:true})
+    const restored=await reopen(g,tile())
+    assert.equal(restored.partner.ride,restored.driving)
+    advance(restored,1.2,{jump:true})
+    restored.drive(restored.vehicles[v.id])
+    advance(restored,.09)
+    const friend=restored.partner
+    assert(!friend.ride&&!friend.board)
+    assert(dist(restored.p,friend.p)>1)
+    assert(!restored.space.solid(friend.p,friend.y))
+  }
 })
 
 test('native export while driving restores the passenger in the same car and allows exit',async()=>{

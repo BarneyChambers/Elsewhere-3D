@@ -180,6 +180,18 @@ Press **X** to switch between automatic and manual gears. In manual mode, shift 
 
 [Performance tests](../src/handling-run.js) · [Motor Book](../src/motor-panel.js) · [Input](../src/main.js) · [Driving physics](../src/chassis.js) · [Gearbox](../src/gearbox.js) · [Rollover recovery](../src/rollover.js) · [Handling tests](../tests/handling.test.mjs)
 
+## Riding bikes
+
+Use **Shift + V → Model guide** and choose **Motorbikes** or **Bicycles**. Mark the nearest available bike in Survival. In Exploration, enter a seed or paste an **EB1** build code from Motor Pool, press **Apply** and spawn on a clear street.
+
+Stand beside a bike and press **E**. Use **W** to pedal or accelerate and **A/D** to steer. Hold **Shift** on a bicycle to sprint. Release **W** to coast. Braking with **S** will walk the bike backwards if you keep holding it. **Space** holds it still. Stop before dismounting with **E**.
+
+Use **Q** for the bell or horn, **F** for lights, **V** to switch cameras and **C** to look behind. Use **X** for manual gears and shift with **[ ]** or the mouse wheel. Press **Shift + P** for ride readings. In **My rides**, open **Road tests** to see your best times, braking distance and routes.
+
+Open luggage with **O** at a stop. Luggage fittings change the weight limit. Petrol engines need fuel. Electric models recover some energy when braking and take spare batteries. Bicycles use stamina on hills and sprints. The military and touring sidecars have a second seat. Press **Shift + E** to join a co-op rider.
+
+[Bike catalogue](../src/cycles/catalogue.js) · [Riding](../src/cycles/riding.js) · [Drive and pedal force](../src/cycles/transmission.js) · [Ride checks](../tests/riding.test.mjs)
+
 ## Cars in garages
 
 Choose **Postcards → Mainland → On the road → The open garage**. Walk into the open bay in Wrenwall. Press **E** beside the car and hold **W** to drive out onto the apron.

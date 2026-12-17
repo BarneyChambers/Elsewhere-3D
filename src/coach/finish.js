@@ -5,6 +5,8 @@ import {plates,plateIndex} from '../motor-record.js'
 import {lampBits,wiperAngle} from '../vehicle-electrics.js'
 import {lever} from '../gearbox.js'
 import {wheelSteer} from '../tyres.js'
+import {redline} from '../cycles/transmission.js'
+import {wheelTurns} from '../cycles/rig.js'
 import {vehicleFit,sideHinge} from './mounts.js'
 
 // 512 x 96 legend cells above a 128-entry number-plate sheet. Only these
@@ -160,4 +162,15 @@ export function writeState(data,i,p,v,options={}){
   data[base+55]=options.cockpit?2:options.driver?1:0
   data[base+56]=p.doorB;data[base+57]=p.doorA;data[base+58]=p.floor;data[base+59]=p.arch
   four(data,base+60,p.motion??sideHinge)
+  if(p.cycle){
+    four(data,base+20,wheelTurns(p,v,running))
+    data[base+24]=p.front;data[base+25]=p.fr
+    data[base+26]=p.crankLength;data[base+27]=p.pedal?1:0
+    const kph=Math.abs(v.v||0)*3.6
+    const rpm=Math.abs(v.rpm||0)/(p.pedal?108:redline(p))
+    four(data,base+28,[kph,Math.min(rpm,1),v.gear||1,Math.ceil(p.max/20)*20])
+    data[base+32]=options.driver||options.rolling||v.riding||v.tip||v.fall?1:0
+    data[base+55]=options.cockpit?2:0
+    data[base+63]=-1
+  }
 }

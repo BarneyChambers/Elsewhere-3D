@@ -10,11 +10,13 @@ import {announceOutages,fillBottle,settleFridge} from './household.js'
 import {canCook} from './room-power.js'
 import {advanceShelter,shelterWarning} from './shelter-care.js'
 import {advanceGarments} from './garment-care.js'
+import {costumeCare,releaseCostume} from './wardrobe/costume-loot.js'
+import {dress as costumeOutfit} from './wardrobe/wardrobe.js'
 import {isWearable} from './infected-gear.js'
 import {outfits,profession,outfitLoot} from './professions.js'
 import {offerAction} from './action-bar.js'
 import {roomFor,kgLimit,fits,packMass} from './packing.js'
-import {cancelField,reconcileLoads} from './field-state.js'
+import {cancelField,reconcileLoads,returnLoan} from './field-state.js'
 import {reserved,inWell} from './stairs.js'
 import {doorTarget,interactionView} from './targeting.js'
 import {placeCargo} from './mantle.js'
@@ -84,7 +86,7 @@ export class Survival {
   get day(){return 1+Math.floor(this.clock/1440)}
   get date(){const m=Math.floor(this.clock)%1440;return pad2(Math.floor(m/60))+':'+pad2(m%60)}
   get dark(){return climateAt(this).dark}
-  get load(){return packMass(this.bag,this.testKit)}
+  get load(){return packMass(this.bag,this.testKit,this.loan,this.loanCount)}
   get capacity(){return kgLimit(this)}
   get weather(){return weatherNow(this)}
   get degrees(){return climateAt(this).degrees}
@@ -116,6 +118,7 @@ export class Survival {
   }
   #applySupply(id,n,start){
     change(this.bag,id,n)
+    if(n>0&&this.loaded&&items[id].slot==='gun')this.loaded[id]??=0
     if(n>0)offerAction(this,id)
     if(n>0&&this.deck){
       const tape=recording(id)
@@ -123,12 +126,15 @@ export class Survival {
     }
     if(!this.bag[id]){
       delete this.perishable[id]
+      if(this.loan===id){delete this.loan;delete this.loanCount}
+      if(items[id].costume)releaseCostume(this)
       const slot=items[id].slot
       if(slot==='gun'&&this.equip[slot]===id)cancelField(this)
       if(slot==='blade'&&this.equip[slot]===id)this.melee?.reset(this)
       if(slot&&this.equip[slot]===id)delete this.equip[slot]
     }
     else if(items[id].perish)this.perishable[id]=Math.min(this.perishable[id]??Infinity,start+items[id].perish)
+    if(id===this.loan&&n<0)this.loanCount=Math.min(this.loanCount,this.bag[id])
     if(this.loaded&&n<0&&(id==='ammo'||items[id].slot==='gun'))reconcileLoads(this)
   }
   get activeFires(){return this.structures.filter(b=>b.type==='fire'&&b.until>this.clock)}
@@ -151,6 +157,15 @@ export class Survival {
       return false
     }
     const it=items[id]
+    if(it.throwable)return this.effects.throw(this,id)
+    if(it.costume){
+      // The inventory command already runs on both the local replica and
+      // the authority. Never send a second wardrobe command for a pickup.
+      if(this.benchmark||this.trainTrip)return false
+      this.wardrobe=costumeCare(this,costumeOutfit(it.costume,this.wardrobe?.seed??0))
+      this.message('Wearing '+it.name)
+      return true
+    }
     if(it.group==='Finds')return useFind(this,id)
     let consume=true
     if(it.group==='Provisions'){
@@ -244,7 +259,7 @@ export class Survival {
     for(let n=0;n<8;n++)if(this.space.water(add(this.p,dir(n*Math.PI/4),2.7)))return true
     return false
   }
-  addDrop(p,kind,ref,bag,refY=this.y,support=p===this.p?this.support:null,gear,outfit){
+  addDrop(p,kind,ref,bag,refY=this.y,support=p===this.p?this.support:null,gear,outfit,costume){
     const id=ref?'drop/'+ref:'drop/'+(++this.serial)
     const f={id,p:p.slice(),kind,name:kind==='infected'?'Fallen infected':'Dropped supplies',y:this.space.ground(p,refY)+.12}
     if(this.space.room(p)?.stairs)f.story=this.space.room(p,refY)?.level||0
@@ -254,6 +269,10 @@ export class Survival {
       const row=outfits[f.outfit]
       f.name=(row.rare?'Rare · ':'')+row.role+' · belongings'
       bag=outfitLoot(ref,this.seedInt,f.outfit)
+      if(costume){
+        change(bag,costume.id,1)
+        f.name='Super rare · '+costume.name+' · '+row.role
+      }
     }
     const loot=bag||addStock(f,contents(id,kind,this.seedInt),this.seedInt)
     if(kind==='infected'&&isWearable(gear)){
@@ -284,6 +303,11 @@ export class Survival {
   }
   drop(id,n=1){
     if(!items[id]||n<=0||(this.bag[id]||0)<n)return false
+    if(id===this.loan){
+      if(!returnLoan(this))return false
+      this.message('Returned '+items[id].name+' to the rack')
+      return true
+    }
     const expires=this.perishable[id]
     if(!this.give(id,-n)){this.message('Empty some pockets before dropping '+items[id].name);return false}
     const f=this.addDrop(this.p,'dropped',null,{[id]:n})
@@ -303,7 +327,7 @@ export class Survival {
     }
     if(f.outfit)return {} // A stale menu cannot restock a collected body.
     if(f.caravan)return campStock(f)
-    const basic=f.pickup?{}:contents(f.id,f.kind,this.seedInt,this.skill('forage'))
+    const basic=f.pickup?{}:contents(f.stockId??f.id,f.kind,this.seedInt,this.skill('forage'))
     const bag=includeParcel(this,f,addStock(f,basic,this.seedInt))
     if(f.id===this.mission?.cache){
       change(bag,'fuse',1);change(bag,'cell',1);bag.warden=1;change(bag,'ammo',28)
@@ -347,6 +371,7 @@ export class Survival {
     this.onPanel('loot',f)
   }
   changeHand(id,slot){
+    if(slot==='gun')this.loaded[id]??=0
     this.lastGun=id
     cancelField(this)
     this.melee?.reset(this)
@@ -383,6 +408,10 @@ export class Survival {
     const container=this.cache[f.id],bag=deposit?this.bag:container
     if(!container||!bag[id]||!items[id]||deposit&&!f.storage||!Number.isSafeInteger(n)||n<=0)return 0
     n=Math.min(n,bag[id])
+    if(deposit&&id===this.loan){
+      n=Math.min(n,bag[id]-this.loanCount)
+      if(!n){this.message('Return this loan to the playtest rack');return 0}
+    }
     if(deposit&&f.capacity)n=Math.min(n,Math.floor((f.capacity+.00001-weight(container))/items[id].weight))
     if(!deposit)n=fits(this,id,n)
     if(n<=0){

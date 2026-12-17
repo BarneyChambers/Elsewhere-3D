@@ -113,6 +113,7 @@ function drag(m,p){
 function period(m,p){
   const {R,F,hip,axles,hub,track,design}=p
   const [x,y]=hip,[back,front]=axles,top=y+.504
+  const {coachwork:c,racingTail:h,racingScreen:screen}=p
   const nose=F-.124,end=x-.341,start=x+.474
   const coloured=design.index===2?brass:chrome
   const oval=(x,mid,h,rad,low=false)=>{
@@ -125,8 +126,30 @@ function period(m,p){
     return points
   }
   const bonnet=[oval(start,.626,.334,.457),oval(front-.218,.621,.358,.366),oval(nose,.57,.327,.307)]
-  const tank=[oval(R+.058,.619,.103,.092),oval(back,.643,.251,.317),
+  const tank=[oval(R+.058,c===2?.712:.619,c===3?.211:.103,c===3?.284:.092),
+    oval(back,.643,c===3?.314:c===0?.163:.251,c===3?.409:.317),
     oval(end-.121,.621,.377,.438),oval(end,.611,.341,.443)]
+  if(c===1||c===2){
+    const rise=(x,z,y,t)=>[[x,.724,-z],[x,.731+y*.66,-z*.747],[x,.724+y,-t],[x,.724+y,t],
+      [x,.731+y*.66,z*.747],[x,.724,z]]
+    const crest=[rise(R+.116,.102,.041,.031),rise(back,.267,(h-.724)*(c===2?.836:.36),.043),
+      rise(end-.114,.296,h-.724,c===2?.052:.159),rise(end,.282,h-.763,.134)]
+    sweep(m,crest,white,M.paint,true)
+    m.fan(crest.at(-1),0x64422b,M.fabric)
+    if(c===2)for(const s of signs){
+      const a=[R+.116,.68,.014*s],b=[R+.073,h-.066,.014*s],d=[back,h,s*.014]
+      m.quad(a,b,d,[end-.096,h-.054,.014*s],white,M.paint)
+      m.quad(b,d,[back,h-.036,s*.016],[R+.075,h-.104,s*.016],white,M.secondary)
+    }
+  }else if(c===3){
+    // Leather-bound spare laid flat on the tail for distance events.
+    const point=[back+.008,h-.189,0]
+    m.beam(point,[point[0],h-.04,0],.374,rubber,M.tread,20)
+    m.disk([back+.008,h-.036,0],.257,coloured,M.chrome,20,1)
+    m.disk([back+.008,h-.034,0],.208,iron,M.grille,16,1)
+    for(const s of signs)m.bar([back-.258,h-.027,s*.144],[back+.231,h-.027,s*.144],.047,.021,0x633823,M.fabric)
+    m.block(back,(h+.617)/2,0,.265,h-.973,.428,.042,0x4b3323,M.fabric)
+  }
   for(const shape of [bonnet,tank]){
     sweep(m,shape,white,M.paint,true)
     m.fan(shape[0],0x444444,M.paint)
@@ -154,7 +177,10 @@ function period(m,p){
       m.beam([a+.381,.363,s*.217],wheel,.021,coloured,M.steel,7)
       m.beam([a-.384,.354,s*.216],wheel,.018,iron,M.steel,7)
       m.beam([a-.057,.691,s*.37],wheel,.019,steel,M.steel,7)
-      if(design.index===1)mudguard(m,p,a,s,.204,white,M.paint,.039)
+      if(design.index===1||c===3){
+        mudguard(m,p,a,s,c===3?.247:.204,white,M.paint,.039)
+        for(const d of signs)m.beam(wheel,[a+.29*d,hub+p.arch*.692,s*track],.014,coloured,M.chrome)
+      }
     }
     if(design.index!==2){
       head(m,nose-.033,.691,s*.514,.106,M.head,ivory,coloured,.139)
@@ -172,10 +198,12 @@ function period(m,p){
     head(m,back-.116,.508,s*.308,.045,M.tail,0xc32928,coloured)
   }
   if(design.index!==2){
-    const base=start-.037
-    m.pane(()=>m.quad([base,.903,-.328],[base,.903,.328],[base-.053,1.089,.266],[base-.053,1.089,-.266],0x475560,M.screen))
-    for(const s of signs)m.beam([base,.881,s*.329],[base-.053,1.09,s*.266],.016,coloured,M.chrome)
-    m.beam([base-.053,1.09,-.266],[base-.053,1.09,.266],.012,coloured,M.chrome)
+    const base=start-.037,apex=base-(c===1?.159:c===3?.061:.089)
+    const z=c===0?.156:c===2?.22:.311
+    m.pane(()=>m.quad([base,.903,-.328],[base,.903,.328],[apex,screen,z],[apex,screen,-z],0x475560,M.screen))
+    for(const s of signs)m.beam([base,.881,s*.329],[apex,screen,s*z],.016,coloured,M.chrome)
+    m.beam([apex,screen,-z],[apex,screen,z],.012,coloured,M.chrome)
+    if(c===3)m.bar([base,.933,0],[apex,screen,0],.031,.031,coloured,M.chrome)
   }
 }
 export function racer(m,p){

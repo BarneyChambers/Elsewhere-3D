@@ -1,3 +1,5 @@
+import {rideStep} from './cycles/riding.js'
+import {isBike} from './cycles/catalogue.js'
 import {add,normal,clamp,facing,dist,decay,turn,mix} from './geo.js'
 import {vehicleFit} from './vehicle-surface.js'
 import {moveCar,looseStep} from './car-impact.js'
@@ -255,6 +257,7 @@ function slideBody(g,v,tune,road,dt){
 // Fixed upper bound on contact travel at both 30 and 144 Hz. No frame
 // accumulator, random forces or third-party physics scene to serialise.
 export function driveStep(g,input,dt){
+  if(isBike(g.vehicles[g.driving]))return rideStep(g,input,dt)
   const v=g.vehicles[g.driving],tune=handling(v),fit=vehicleFit[v.model||0]
   const forwardYaw=v.yaw
   const controls=driveControls(input)

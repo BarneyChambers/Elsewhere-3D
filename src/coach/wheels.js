@@ -4,7 +4,11 @@ import {M,joint,rubber,black,iron,chrome,steel,ivory,brass,signs,delta} from './
 // Lathe a section from the back bead to the hub, leaving spoke openings
 // and the dish of the wheel visible from oblique angles.
 export function wheel(m,p,x,y,s,track=p.track,rad=p.radius,spare=false){
-  const {kit,tyreWidth}=p,wood=kit.wheel==='wood'
+  let {kit}=p
+  const {tyreWidth}=p,wood=kit.wheel==='wood'
+  if(!spare&&p.owner.kind==='repair'&&s===p.owner.side&&x===p.axles[0]&&!p.order.spec?.metal){
+    kit={...kit,rim:p.owner.variation%2?0x414344:0xa69984}
+  }
   const thick=spare?tyreWidth*.82:tyreWidth
   const r=rad,t=thick*.5,n=m.fine?24:m.near?12:8
   const wire=kit.wheel==='wire'

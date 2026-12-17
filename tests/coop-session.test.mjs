@@ -51,6 +51,40 @@ test('sample movement across angle wrap, hold on stalls, discard old sequence an
   assert.equal(pose(g,true).speed,0)
 })
 
+test('equipment follows the delayed sample without blending unrelated weapons or crossing a shot reset',()=>{
+  const g=scene(),m=new PeerMotion()
+  g.equip={gun:'fw003'};g.pitch=.2;g.focus=true
+  g.reload={id:'fw003',progress:.1}
+  m.add({...pose(g,false),seq:1},20)
+  g.pitch=.4;g.reload.progress=.7
+  m.add({...pose(g,false),seq:2},100)
+  const sample=m.sample(165)
+  assert.equal(sample.kit[0],'fw003')
+  assert(Math.abs(sample.kit[1]-.3)<.001&&Math.abs(sample.kit[4]-.4)<.001)
+  g.equip={blade:'fw150'};g.reload=null
+  m.add({...pose(g,false),seq:3},180)
+  assert.equal(m.sample(245).kit[0],'fw003')
+  assert.equal(m.sample(285).kit[0],'fw150')
+  g.air=true
+  assert(!pose(g,false).kit)
+})
+
+test('only the active sight rides the delayed pose stream, with no blending across a swap',()=>{
+  const g=scene(),m=new PeerMotion()
+  g.equip={gun:'fw045'}
+  g.gunOptics={fw045:'scope',fw069:'precision'}
+  const before=pose(g,false)
+  assert.equal(before.kit[5],'scope')
+  assert(!JSON.stringify(before).includes('fw069'))
+  m.add({...before,seq:1},20)
+  delete g.gunOptics.fw045
+  m.add({...pose(g,false),seq:2},100)
+  assert.equal(m.sample(165).kit[5],'scope')
+  assert.equal(m.sample(205).kit.length,5)
+  g.effects.toss={id:'fw151',progress:.3}
+  assert.equal(pose(g,false).kit.length,5)
+})
+
 test('pose rate is independent of rendering, skips idle duplicates and bounds buffered output',()=>{
   const sent=[],g=scene()
   const ws={readyState:1,bufferedAmount:0,send:data=>sent.push(JSON.parse(data)),close(){}}

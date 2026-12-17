@@ -7,6 +7,7 @@ COPY tools/release-id.txt ./tools/
 COPY node_modules/ws/ ./node_modules/ws/
 COPY ["dist/Elsewhere 3D.html", "./dist/Elsewhere 3D.html"]
 COPY ["dist/Motor Pool.html", "./dist/Motor Pool.html"]
+COPY ["dist/Wardrobe.html", "./dist/Wardrobe.html"]
 RUN node tools/serve.mjs --compress && mkdir /data && chown node:node /data
 USER node
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=4173

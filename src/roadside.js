@@ -119,11 +119,20 @@ function kerbBlock(tile,a,b,na,nb,ha,hb,tint,caps){
 
 export function junctionKerbs(tile){
   if(!tile.junctions?.length)return
-  for(const junction of tile.junctions)for(const {p,walkA,walkB,centre} of junction.corners){
+  for(const j of tile.junctions)for(const a of j.arms){
+    if(a.sign&&tile.owns(a.sign)&&!touchesJunction(tile.junctions,a.sign,.45)&&
+      !tile.solids.some(s=>segDist2(a.sign,s.a,s.b)<(s.r+.4)**2)&&!tile.blocks.some(f=>inShape(a.sign,f)))
+      stopSign(tile,a.sign,a.u)
+  }
+  for(const junction of tile.junctions)for(const {p,walkA,walkB,centre,ramp} of junction.corners){
     if(!walkA&&!walkB)continue
     const last=p.length-1
     const outward=i=>unit(sub(centre,p[i]))
     const rise=i=>{
+      if(ramp){
+        const d=Math.abs(dot(sub(p[i],ramp.p),ramp.u))
+        return .012+.094*Math.max(0,Math.min(1,(d-.78)/.62))
+      }
       if(walkA&&walkB)return .106
       const t=walkA?1-i/last:i/last
       return .012+.094*t*t*(3-2*t)
@@ -155,7 +164,7 @@ function kerbCuts(tile,a,u){
 
 export function kerbs(tile,f,u,q,s,e,len,k){
   const t=f.tags,w=width(t),n=tile.near
-  if(t.bridge||t.tunnel||w<5||['motorway','trunk'].includes(t.highway)||isLooseRoad(t,f.roadSurface))return
+  if(t.bridge&&!f.atGrade||t.tunnel||w<5||['motorway','trunk'].includes(t.highway)||isLooseRoad(t,f.roadSurface))return
   const valid=roadSpace(tile)
   const count=Math.max(1,Math.ceil(len/1.74)),pitch=len/count
   const start=Math.max(0,Math.floor(s/pitch)-1)
@@ -228,6 +237,24 @@ export function travellers(tile,f,q,x,side,u,ref){
     }
   }
   tile.shadows.push([p,1.151,.744,phi])
+}
+
+function stopSign(tile,p,u){
+  const m=tile.base,y=tile.h(p),v=normal(u),z=y+2.18,red=0xb52e23
+  m.pole(p,y-.18,2.54,.045,0x848783,T.metal,8)
+  const vertex=(i,r,d)=>{
+    const a=(i+.5)*Math.PI/4
+    return at(add(add(p,u,d),v,r*Math.cos(a)),z+r*Math.sin(a))
+  }
+  for(let i=0;i<8;i++){
+    const j=i+1
+    m.tri(at(add(p,u,.05),z),vertex(i,.49,.05),vertex(j,.49,.05),0x898b83,T.metal)
+    m.quad(vertex(i,.49,.05),vertex(i,.49,.079),vertex(j,.49,.079),vertex(j,.49,.05),0x878780,T.metal)
+    m.quad(vertex(i,.49,.079),vertex(i,.45,.079),vertex(j,.45,.079),vertex(j,.49,.079),0xfff6de)
+    m.tri(at(add(p,u,.079),z),vertex(j,.45,.079),vertex(i,.45,.079),red)
+  }
+  tile.label(add(p,u,.084),v,z-.173,.74,.346,'STOP',red,-1)
+  tile.solid(p,p,y,2.6,null,.06)
 }
 
 export function roadSign(tile,f,q,x,u,ref,r){

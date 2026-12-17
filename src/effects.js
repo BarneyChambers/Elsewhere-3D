@@ -1,11 +1,14 @@
-import {crawling} from './injury.js'
-import {animalBody,animalTime} from './cattle.js'
+import {crawling,trunk} from './injury.js'
+import {animalBody,animalDepth,animalTime} from './cattle.js'
 import {species} from './habitats.js'
-import {add,sub,dot,unit,clamp,facing,lerp,mix,dist2,hash} from './geo.js'
+import {add,sub,dot,unit,clamp,facing,lerp,mix,dist2,hash,segDist2} from './geo.js'
 import {inWell,stairHeight} from './stairs.js'
 import {breakWindow} from './windows.js'
 import {cancelField} from './field-state.js'
 import {guns} from './field-kit.js'
+import {ordnance} from './ordnance.js'
+import {nearbyDoors} from './pocket-doors.js'
+import {doorPhase} from './interaction.js'
 
 // Small, bounded simulation shared by the hand-thrown and propelled game
 // objects. Only objects already released enter the save. The swipe, light,
@@ -14,9 +17,38 @@ const limit=6
 const canThrow=g=>!g.flight&&!g.swimming&&!g.dead&&!g.seat&&!g.driving&&!g.board&&!g.vault&&!g.evading&&
   !g.interaction&&!g.attack&&!g.air&&!g.reload&&g.stagger<=0&&!(g.handBusy>g.time)
 const pair=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)
+const scorch={zone:true,kind:'fire',radius:1.51,power:7,length:1.41}
+const spec=e=>typeof e.source==='string'&&(e.source==='fw188'?scorch:ordnance[e.source])
+const launcher=id=>typeof id==='string'&&(guns[id]?.family==='launcher'||id==='fw190')?id:'comet'
 const eventValid=e=>e&&pair(e.p)&&pair(e.v)&&[e.y,e.rise,e.age].every(Number.isFinite)&&
-  e.age>=0&&e.age<3&&Math.abs(e.rise)<70&&Math.hypot(...e.v)<70&&typeof e.fast==='boolean'
-const clone=e=>({p:[...e.p],v:[...e.v],rise:e.rise,y:e.y,fast:e.fast,age:e.age,bounced:!!e.bounced})
+  e.age>=0&&e.age<(e.stage&&spec(e)?.length||3)&&Math.abs(e.rise)<70&&Math.hypot(...e.v)<70&&
+  typeof e.fast==='boolean'&&(!e.stage||(e.stage==='zone'?spec(e)?.zone:
+    e.stage==='set'?spec(e)?.planted:e.stage==='jump'&&spec(e)?.kind==='bound'))
+function clone(e){
+  const out={p:[...e.p],v:[...e.v],rise:e.rise,y:e.y,fast:e.fast,age:e.age,bounced:!!e.bounced}
+  if(typeof e.source==='string'&&Object.hasOwn(ordnance,e.source)||e.stage==='zone'&&e.source==='fw188')out.source=e.source
+  else if(e.fast)out.source=launcher(e.source)
+  if(e.stage)out.stage=e.stage
+  if(Number.isFinite(e.heading))out.heading=e.heading
+  if(typeof e.lock==='string'&&e.lock.length<=192)out.lock=e.lock
+  return out
+}
+const arcing=id=>guns[id]?.number>=182&&guns[id]?.number<=186
+const inArc=(e,p)=>e.source!=='fw163'||dot(unit(sub(p,e.p)),facing(e.heading||0))>.44
+function visible(g,e,p,h,ignore){
+  return inArc(e,p)&&g.space.cast(e.p,e.y,p,h,.019,ignore,false,true)>.997
+}
+function breached(g,e){
+  for(const d of nearbyDoors(g.space,e,2.54)){
+    if(g.space.open.has(d.id)||g.space.blocked.has(d.id)||Math.abs(e.y-d.y)>1.81)continue
+    if(g.space.cast(e.p,e.y,d.p,d.y+1.12,.02,d.id)<.998)continue
+    g.space.open.add(d.id);g.navVersion++
+    g.doorDamage[d.id]=4
+    g.doorTimers[d.id]={from:doorPhase(g,d.id,false),to:1,until:g.time+.255,length:.255}
+    g.sound('doorBreak',d.p,1,d.y+1.16)
+    break
+  }
+}
 // A moving object has no foot position. Using the actor's nearest-floor
 // heuristic sends a rising throw upstairs halfway to the ceiling. Select
 // the last slab *under* it, including the opening above a stair flight.
@@ -42,7 +74,10 @@ function enemyTime(g,e,q,h,t){
     const f=clamp(dot(sub(z.p,e.p),v)/(len||1))
     const y=mix(e.y,h,f)-(z.floorY??g.space.height(z.p))
     if(y<-.04||y>z.scale*(crawling(z)?.65:1.88)||dist2(z.p,lerp(e.p,q,f))>.39**2)continue
-    t=Math.min(t,f)
+    if(f<t){
+      if(e.source==='fw190')e.victim=z
+      t=f
+    }
   }
   return t
 }
@@ -57,41 +92,169 @@ export class Effects{
   }
   get full(){return this.flying.length>=limit}
   snapshot(){return this.flying.map(clone)}
-  throw(g){
-    if(this.toss||!canThrow(g)||g.cooldown>0||this.full)return false
-    if(!g.bag.grenade){g.message('No grenades left');return false}
+  throw(g,id='grenade'){
+    if(this.toss||!canThrow(g)||g.cooldown>0)return false
+    if(id==='fw170'||id==='grenade'){
+      const index=this.flying.findIndex(e=>e.source==='fw170'&&e.stage==='set')
+      if(index>=0){
+        this.detonate(g,this.flying.splice(index,1)[0])
+        return true
+      }
+    }
+    if(id!=='grenade'&&!Object.hasOwn(ordnance,id))return false
+    if(this.full){g.message('Six active throws already');return false}
+    if(!g.bag[id]){g.message('No '+(ordnance[id]?.name||'grenades')+' left');return false}
     cancelField(g)
     g.yaw=g.camYaw
-    this.toss={at:g.time,progress:0,released:false}
+    this.toss={id,at:g.time,progress:0,released:false}
     return true
   }
   release(g){
-    if(!g.give('grenade',-1))return
+    const id=this.toss.id,style=ordnance[id]
+    if(this.full||!g.give(id,-1))return
     const forward=facing(g.camYaw),pitch=clamp(g.pitch,-.86,1.1)
     const shift=add(g.p,forward,.29)
     const y=g.y+(g.crouch?1.05:1.49)
     const k=g.space.cast(g.p,y,shift,y,.083)
-    this.flying.push({p:lerp(g.p,shift,k*.96),y,v:forward.map(n=>n*13.7*Math.cos(pitch)),
-      rise:4.6-Math.sin(pitch)*10,fast:false,age:0})
+    const lob=style?.kind==='lob',rocket=style?.kind==='rocket'
+    const speed=style?.planted?4.4:rocket?28:lob?id==='fw173'?14:19:13.7
+    const lift=style?.planted?1.1:rocket?0:lob?id==='fw173'?11:7.4:4.6
+    const e={p:lerp(g.p,shift,k*.96),y,v:forward.map(n=>n*speed*Math.cos(pitch)),
+      rise:lift-Math.sin(pitch)*(rocket?speed:10),fast:rocket,age:0}
+    if(style){e.source=id;e.heading=g.camYaw}
+    this.flying.push(e)
     g.sound('throw')
   }
-  launch(g,point,y){
+  launch(g,point,y,id='comet',target){
     if(this.full)return
     const delta=sub(point.p,g.p),dh=point.y-y,forward=facing(g.camYaw)
     const length=Math.hypot(...delta,dh)
     // A camera clipped behind the avatar must not aim an object backwards.
     const blocked=dot(forward,delta)<0||length<.15
-    const v=blocked?forward.map(x=>x*39):delta.map(x=>x*39/length)
-    this.flying.push({p:[...g.p],y,v,rise:blocked?0:dh*39/length,age:0,fast:true})
+    const source=launcher(id),speed=source==='fw190'?46:arcing(id)?24:39*clamp(guns.comet.weight/guns[source].weight,.85,1.14)
+    const v=blocked?forward.map(x=>x*speed):delta.map(x=>x*speed/length)
+    const lift=arcing(id)?Math.min(5.6,length*.19):0
+    const e={p:[...g.p],y,v,rise:blocked?0:dh*speed/length+lift,age:0,fast:true,source}
+    if(target&&(id==='fw180'||id==='fw181'))e.lock=target
+    this.flying.push(e)
+  }
+  // Fixed count, distance culled and only consulted when a sight probe
+  // would otherwise succeed. Concealment never blocks a physical shot.
+  obscured(a,b,y){
+    for(const e of this.flying){
+      if(e.stage!=='zone'||Math.abs(e.y-y)>2.6||e.source!=='fw158'&&e.source!=='fw159')continue
+      const r=spec(e).radius*clamp(e.age*1.8)*clamp((spec(e).length-e.age)*1.1)
+      if(segDist2(e.p,a,b)<r*r)return true
+    }
+    return false
+  }
+  stun(g,z,duration,push=0){
+    if(z.hp<=0||g.serverReplica||g.coopWorld?.following)return
+    z.attack=0;z.press=null;z.stagger=duration;z.wait=duration+.16
+    z.push??=facing(z.yaw)
+    z.reaction={at:g.time,pause:push?.027:duration-.18,length:push?duration:.18,side:.47,push}
+  }
+  scorch(g,point){
+    if(this.full||g.time<this.scorchAt||this.flying.some(e=>e.source==='fw188'&&dist2(e.p,point.p)<1.4))return
+    this.scorchAt=g.time+.29
+    this.flying.push({source:'fw188',stage:'zone',age:0,p:point.p.slice(),y:point.y+.09,v:[0,0],rise:0,fast:false})
+  }
+  // Persistent effects use a separate slow cadence. A row of smoke
+  // screens costs no actor scans or repeated physics collision sweeps.
+  stationary(g,e,dt){
+    const style=spec(e),before=e.age
+    e.age+=dt
+    if(e.stage==='jump'){
+      e.y+=dt*3.8
+      if(e.age<.31)return false
+      this.detonate(g,e)
+      return true
+    }
+    if(e.age>=style.length){
+      if(style.kind==='charge'||style.kind==='breach')this.detonate(g,e)
+      return true
+    }
+    if(e.stage==='zone'){
+      if(style.kind==='smoke')return false
+      if(before>0&&Math.floor(before/.32)===Math.floor(e.age/.32))return false
+      const burning=style.kind==='fire'
+      if(burning&&g.space.water(e.p))return true
+      const radius=style.radius
+      for(const z of g.enemies){
+        if(z.hp<=0||dist2(z.p,e.p)>radius*radius)continue
+        const y=(z.floorY??g.space.height(z.p))+(crawling(z)?.31:.84)
+        if(Math.abs(y-e.y)>1.94||!visible(g,e,z.p,y))continue
+        if(burning)g.horde.hurt(z,style.power,.28,null,false,true,{from:e.p})
+        else this.stun(g,z,.61)
+        this.lastHit=g.time
+      }
+      if(burning&&!g.serverReplica&&!g.benchmark&&g.mode!=='explore'&&!g.dead&&
+         dist2(g.p,e.p)<radius*radius&&Math.abs(g.y-e.y)<1.9&&visible(g,e,g.p,g.y+.85)){
+        g.health=Math.max(0,g.health-style.power*.28)
+        g.damage=Math.max(g.damage,.3)
+        if(!g.health)g.deathCause='Caught in the fire'
+      }
+      return false
+    }
+    if(style.kind==='remote')return false
+    if(style.category!=='Mine'){
+      if(Math.floor(e.age*2)!==Math.floor(before*2))g.sound('relayOn',e.p,1.28,e.y)
+      return false
+    }
+    if(e.age<.49||Math.floor(e.age*10)===Math.floor(before*10))return false
+    const vehicle=style.kind==='vehicle'
+    const actors=vehicle?Object.values(g.vehicles):g.enemies
+    for(const a of actors){
+      if(a.hp<=0||!a.p||dist2(a.p,e.p)>(vehicle?9:style.kind==='directional'?19:5.3))continue
+      const y=(a.floorY??a.y??g.space.height(a.p))+.39
+      if(Math.abs(e.y-y)>1.86||!visible(g,e,a.p,y,vehicle?a.id:null))continue
+      if(style.kind==='bound'){
+        e.stage='jump';e.age=0;g.sound('snapFence',e.p,.31,e.y)
+        return false
+      }
+      this.detonate(g,e)
+      return true
+    }
+    return false
+  }
+  settle(g,e){
+    const style=spec(e)
+    if(style?.planted||style?.zone){
+      if(style.kind!=='breach')e.y=vertical(g.space,e.p,e.y).ground+.078
+      e.stage=style.planted?'set':'zone'
+      e.age=0;e.rise=0;e.v=[0,0]
+      if(style.planted){
+        g.sound('relayOn',e.p,1.38,e.y)
+        if(style.kind==='remote')g.message('Charge ready · G to detonate')
+      }else{
+        if(e.source==='fw156')g.sound('shatter',e.p,.57,e.y)
+        g.sound(style.kind==='fire'?'kindle':'airRelease',e.p,1,e.y)
+        g.horde.hear(e.p,13,1.2)
+      }
+      return false
+    }
+    if(e.source==='fw190'){
+      const id=e.source,z=e.victim
+      if(z)g.horde.hurt(z,guns[id].power,guns[id].weight,null,false,false,{id,part:trunk,contact:e})
+      if(e.animal)g.wildlife.strike(g,e.animal,guns[id].power)
+      if(z||e.animal)this.lastHit=g.time
+      if(e.age<1.72)g.sound('boltStrike',e.p,.83,e.y)
+      return true
+    }
+    this.detonate(g,e)
+    return true
   }
   update(g,dt){
     const a=this.toss
     if(a){
       a.progress=clamp((g.time-a.at)/.694)
-      if(!canThrow(g)||a.progress>=1)this.toss=null
-      else if(!a.released&&a.progress>=.427){
-        a.released=true
-        this.release(g)
+      if(!canThrow(g))this.toss=null
+      else{
+        if(!a.released&&a.progress>=.427){
+          a.released=true
+          this.release(g)
+        }
+        if(a.progress>=1)this.toss=null
       }
     }
     while(this.impacts.length&&g.time-this.impacts[0].at>33)this.impacts.shift()
@@ -100,28 +263,54 @@ export class Effects{
     const steps=Math.max(1,Math.ceil(dt/.021))
     for(let i=this.flying.length-1;i>=0;i--){
       const e=this.flying[i]
+      if(e.stage){
+        if(this.stationary(g,e,dt))this.flying.splice(i,1)
+        continue
+      }
+      if(e.lock){
+        const z=g.enemies.find(z=>z.hp>0&&z.id===e.lock)
+        if(!z)delete e.lock
+        else{
+          const diff=sub(z.p,e.p),k=clamp(dt*7)
+          const y=(z.floorY??g.space.height(z.p))+.84-e.y
+          const scale=Math.hypot(...e.v,e.rise)/(Math.hypot(...diff,y)||1)
+          e.v[0]=mix(e.v[0],scale*diff[0],k)
+          e.v[1]=mix(e.v[1],scale*diff[1],k)
+          e.rise=mix(e.rise,scale*y,k)
+        }
+      }
       for(let k=0;k<steps;k++){
         if(this.step(g,e,dt/steps)){
-          this.detonate(g,e)
-          this.flying.splice(i,1)
+          if(this.settle(g,e))this.flying.splice(i,1)
           break
         }
       }
     }
   }
   step(g,e,dt,depth=0){
-    const acceleration=e.fast?0:-15.8
+    const style=spec(e),arc=arcing(e.source)
+    const acceleration=e.fast?arc?-9.2:0:-15.8
     const q=add(e.p,e.v,dt),h=e.y+(e.rise+.5*acceleration*dt)*dt
     const panes=[],s=g.space,r=.064
     const {ground:base,ceiling}=vertical(s,q,e.y)
     const floor=base+.078
     let t=s.project(e.p,e.y,q,h,r,panes)
-    if(e.fast)t=animalTime(g,e,q,h,enemyTime(g,e,q,h,t))
+    const contact=style?.kind==='impact'||style?.kind==='lob'||style?.kind==='fire'
+    if(e.source==='fw190'){
+      t=enemyTime(g,e,q,h,t)
+      const len=Math.hypot(q[0]-e.p[0],h-e.y,q[1]-e.p[1])||1
+      const aim={p:e.p,y:e.y,axis:[(q[0]-e.p[0])/len,(h-e.y)/len,(q[1]-e.p[1])/len]}
+      for(const animal of g.wildlife?.animals||[]){
+        const fraction=animalDepth(animal,aim,len*t)/len
+        if(fraction<t){t=fraction;e.victim=null;e.animal=animal}
+      }
+    }else if(e.fast||contact)t=animalTime(g,e,q,h,enemyTime(g,e,q,h,t))
     const nearFloor=h<=floor
     const sliding=!e.fast&&nearFloor&&Math.abs(e.y-floor)<.017&&Math.abs(e.rise)<1.1
     const boundary=nearFloor?floor:e.y<=ceiling&&h>ceiling?ceiling:NaN
     const cross=Number.isFinite(boundary)&&!sliding?clamp((boundary-e.y)/(h-e.y||1)):Infinity
     const ground=nearFloor&&cross<=t,overhead=!nearFloor&&cross<=t
+    if(cross<t&&e.source==='fw190')e.victim=e.animal=null
     t=Math.min(t,cross)
     for(const pane of panes)if(pane.t<=t+1e-5)breakWindow(g,pane)
     e.p=lerp(e.p,q,t)
@@ -133,7 +322,7 @@ export class Effects{
       e.v=e.v.map(x=>x*Math.exp(-dt*8.7))
     }
     if(t<1||ground||overhead){
-      if(e.fast)return true
+      if(e.fast||contact||style?.planted||style?.zone)return true
       const bounce=Math.abs(e.rise)>2.2||!e.bounced
       if(ground){
         e.y=floor
@@ -158,20 +347,27 @@ export class Effects{
         return this.step(g,e,rest,depth+1)
       }
     }
-    return e.age>=(e.fast?1.72:1.59)
+    return e.age>=(e.fast?arc?2.65:1.72:style?.zone||style?.planted?1.71:style?.length??1.59)
   }
   detonate(g,e){
-    const {p,y,fast}=e,seed=hash(p.join('/')+'/'+g.time),size=fast?1:.8
-    const radius=6.36*size,power=fast?guns.comet.power:161
+    const {p,y,fast}=e,seed=hash(p.join('/')+'/'+g.time)
+    // Retain the launcher's identity even after a weapon switch or save.
+    // Old snapshots default to the original Comet. Never trust damage data
+    // in a saved projectile, only the familiar catalogue key.
+    const style=spec(e),kind=style?.kind
+    const power=style?.power??(fast?guns[launcher(e.source)].power:161)
+    const size=style?style.radius/6.36:fast?clamp(Math.sqrt(power/guns.comet.power),.69,1.12):.8
+    const radius=6.36*size
     const {ground}=vertical(g.space,p,y),wet=g.space.water(p)&&y-ground<.43
     if(this.blasts.length>=limit)this.blasts.shift()
-    this.blasts.push({p:[...p],y,seed,size,time:g.time,ground,wet})
-    g.sound('boom',p,fast?1:.93,y);g.horde.hear(p,92,1.97)
-    const hits=[],probe=(q,h)=>{
+    this.blasts.push({p:[...p],y,seed,size,time:g.time,ground,wet,kind})
+    g.sound(!power?'flashPop':'boom',p,fast?1:.93,y);g.horde.hear(p,power?92:38,1.97)
+    if(kind==='breach'&&!g.serverReplica)breached(g,e)
+    const hits=[],probe=(q,h,ignore)=>{
       const d2=dist2(q,p)+(h-y)**2
-      if(d2>radius*radius)return 0
-      const panes=[],stop=g.space.project(p,y,q,h,.022,panes)
-      for(const pane of panes)if(pane.t<=stop+1e-6)breakWindow(g,pane)
+      if(d2>radius*radius||!inArc(e,q))return 0
+      const panes=[],stop=g.space.cast(p,y,q,h,.022,ignore,false,panes)
+      if(power)for(const pane of panes)if(pane.t<=stop+1e-6)breakWindow(g,pane)
       if(stop<.999)return 0
       return clamp(1-Math.sqrt(d2)/radius)
     }
@@ -179,6 +375,24 @@ export class Effects{
       if(z.hp<=0||dist2(z.p,p)>radius*radius)continue
       const k=probe(z.p,(z.floorY??g.space.height(z.p))+z.scale*(crawling(z)?.31:.875))
       if(k>.001)hits.push({z,k})
+    }
+    if(!power){
+      for(const {z,k} of hits){
+        z.push=unit(sub(z.p,p))
+        this.stun(g,z,kind==='flash'?1.89+1.84*k:.74+.71*k,kind==='stun'?k*1.26:0)
+      }
+      if(hits.length)this.lastHit=g.time
+      return
+    }
+    if(!g.serverReplica&&(kind==='vehicle'||kind==='rocket'||e.source==='fw178'||e.source==='fw179')){
+      for(const v of Object.values(g.vehicles)){
+        if(!v.p||v.wreck||!(v.hp>0)||v.id===g.driving||dist2(v.p,p)>radius*radius)continue
+        const k=probe(v.p,(v.y??g.space.height(v.p))+.57,v.id)
+        if(k>0){
+          v.hp=Math.max(0,v.hp-k*power*.53)
+          if(!v.hp){v.load=0;v.headlights=false}
+        }
+      }
     }
     for(const a of g.wildlife?.animals||[]){
       if(!animalBody[a.kind]||a.down)continue
@@ -200,7 +414,7 @@ export class Effects{
     const down=g.stats.kills-before
     if(down)g.message(down===1?'Infected down':down+' infected down',1.68)
     if(g.mode==='explore'||g.benchmark||g.dead)return
-    const k=probe(g.p,g.y+.91)
+    const k=probe(g.p,g.y+.91,g.driving)
     if(k>0){
       if(g.driving)g.damageCar(31*k)
       else{

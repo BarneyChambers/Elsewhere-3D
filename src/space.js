@@ -1,3 +1,4 @@
+import {bikeBounds} from './cycles/balance.js'
 import {tile,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir,contains} from './geo.js'
 import {rockHeight,rockSolid,rockCeiling,passageFloor,indexVault,castRock} from './rock-space.js'
 import {insideCaravan} from './caravan.js'
@@ -515,7 +516,7 @@ export class Space{
       const deck=s.entity&&this.decks.get(s.entity)
       if(!deck)return false
       const {v}=deck,dx=p[0]-v.p[0],dz=p[1]-v.p[1]
-      return Math.abs(dx*v.u[0]+dz*v.u[1])<(deck.w||4.46)*.5&&Math.abs(dz*v.u[0]-dx*v.u[1])<(deck.d||1.93)*.5
+      return Math.abs(dx*v.u[0]+dz*v.u[1])<(deck.w||4.46)*.5&&Math.abs(dz*v.u[0]-dx*v.u[1]-(deck.offset||0))<(deck.d||1.93)*.5
     })
   }
   // Discrete sweeps with a step smaller than the radius prevent tunnelling
@@ -670,7 +671,11 @@ export class Space{
   reposition(v){
     const deck=v.caravan?this.coaches.get(v.id):this.decks.get(v.id)
     if(deck?.start===undefined)return
-    const ps=rect(v.p,v.u,deck.w,v.tumble?v.tumble.width*2:deck.d)
+    if(deck.plan?.cycle){
+      const bounds=bikeBounds(deck.plan,v.tip,v.crank)
+      deck.d=bounds.d;deck.h=bounds.h;deck.offset=bounds.offset
+    }
+    const ps=rect(deck.offset?add(v.p,normal(v.u),deck.offset):v.p,v.u,deck.w,v.tumble?v.tumble.width*2:deck.d)
     for(let j=0;j<4;j++){
       const wall=this.dynamic[deck.start+j]
       if(deck.h)wall.h=v.tumble?.height||deck.h
@@ -690,13 +695,14 @@ export class Space{
       if(item.coach)this.coaches.set(id,{w,d,start:this.dynamic.length})
       if(item.vehicle){
         const deck=platform(item.vehicle,!!item.vehicle.wreck)
+        if(item.offset)deck.offset=item.offset
         deck.start=this.dynamic.length;deck.w=w;deck.d=d;deck.h=h
         if(item.vehicle.wreck)deck.boot={id,p:add(p,u,-2.02),y:y+.9,kind:'car',...shipment(item.vehicle.operator)}
         this.decks.set(id,deck)
         this.dynamicDecks.push(id)
       }
       const roll=item.vehicle?.tumble
-      const ps=rect(p,u,w,roll?roll.width*2:d)
+      const ps=rect(item.offset?add(p,normal(u),item.offset):p,u,w,roll?roll.width*2:d)
       for(let j=0;j<4;j++){
         const s={r:.05,h:roll?.height||h,entity:id}
         if(item.coach)s.coach=item.coach

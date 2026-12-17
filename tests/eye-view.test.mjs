@@ -5,8 +5,10 @@ import {Mesh,Object3D,PerspectiveCamera,ShaderMaterial,Vector2,Vector3 as V,Vect
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {world,input,flat} from './fixture.mjs'
 import {View} from '../src/renderer.js'
-import {gunIds,guns,quickCode,switchGun} from '../src/field-kit.js'
-import {pressFocus,liftFocus,reloadField,releaseFocus} from '../src/field-state.js'
+import {gunIds,guns,starterIds} from '../src/field-kit.js'
+import {pressFocus,liftFocus,reloadField,releaseFocus,selectGun} from '../src/field-state.js'
+import {weaponFit} from '../src/weapon-design.js'
+import {fieldRay} from '../src/fire-control.js'
 import {EyeView} from '../src/eye-view.js'
 import {outfits,Survivor} from '../src/survivor.js'
 import {propMesh} from '../src/field-props.js'
@@ -14,13 +16,15 @@ import {propMesh} from '../src/field-props.js'
 globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
 const unit=value=>({value})
-const propGeometry=new Map(gunIds.map(id=>[id,new Mesh(propMesh(id))]))
+const review=[...starterIds,...[2,10,21,28,30,37,48,51,72,74,77,85,91,93,94,100,176,182,185,186,188,189,190]
+  .map(n=>'fw'+String(n).padStart(3,'0'))]
+const propGeometry=new Map(review.map(id=>[id,new Mesh(propMesh(id))]))
 function fixture(player={root:new Object3D()}){
   const view=Object.create(View.prototype)
   return Object.assign(view,{
     player,eyeBlend:0,eyeView:new EyeView(),origin:[0,0],openLeaves:[],pressure:0,camDistance:3.38,
     settings:{fov:57,motion:true},cam:new PerspectiveCamera(57,16/9,.065,8200),
-    props:{meshes:propGeometry},gear:{root:new Object3D()},particles:{},
+    props:propGeometry,gear:{root:new Object3D()},particles:{},
     uniforms:{lampOrigin:unit(new V()),lampAxis:unit(new V()),beams:unit(new Vector4()),
       rearLamps:unit(new Vector4()),beamDirection:unit(new V()),rain:unit(0),snow:unit(0),lightOn:unit(0)},
     screen:{focus:unit(0),portraitLens:unit(new Vector2())}
@@ -60,6 +64,57 @@ test('interaction follows the rendered shoulder and pitch even with an unchanged
   g.interact()
   assert.equal(g.interaction.obj.id,'low-1')
 })
+test('interchangeable glass magnifies the central camera ray only at the eye and clears for reloads',()=>{
+  const g=world({mode:'explore'}),v=fixture()
+  g.use('warden')
+  g.camYaw=.7;g.pitch=.3
+  g.gunOptics={warden:'scope'}
+  pressFocus(g,'mouse',0);cam(v,g)
+  assert.equal(v.lensPower,0)
+  liftFocus(g,'mouse',85);cam(v,g)
+  for(const [key,power] of [['scope',4],['precision',8]]){
+    g.gunOptics.warden=key;cam(v,g)
+    assert.equal(v.lensPower,power)
+    assert(Math.abs(Math.tan(v.settings.fov*Math.PI/360)/Math.tan(g.aim.fov*Math.PI/360)-power)<.001)
+    assert(Math.abs(g.aim.axis[1]+Math.sin(g.pitch))<1e-6)
+    assert(Math.abs(g.aim.axis[0]-Math.sin(g.camYaw)*Math.cos(g.pitch))<1e-6)
+    g.reload={id:'warden'};cam(v,g)
+    assert.equal(v.lensPower,0)
+    assert(v.cam.fov>35)
+    g.reload=null
+  }
+  g.gunOptics.warden='iron';cam(v,g)
+  assert.equal(v.lensPower,0)
+  assert(v.cam.fov>35)
+})
+test('all weapons move the camera ray with breathing and match the server, including 8× glass',()=>{
+  const amplitudes=new Map()
+  for(const id of gunIds){
+    const g=world({mode:'explore'}),v=fixture()
+    assert(selectGun(g,id))
+    g.gunOptics[id]='precision'
+    tap(g)
+    const step=hold=>{
+      g.update(1/60,{...input,run:hold})
+      v.camera(g,1/60)
+      const {axis}=g.aim
+      g.aim=null
+      const server=fieldRay(g,1.37).axis
+      for(let j=0;j<3;j++)assert(Math.abs(server[j]-axis[j])<1e-6,id)
+      return axis
+    }
+    for(let i=0;i<24;i++)step(false)
+    const first=step(false)
+    for(let i=0;i<24;i++)step(false)
+    const point=step(false)
+    const delta=Math.hypot(...first.map((n,i)=>n-point[i]))
+    assert(delta>.0005&&delta<.02,id)
+    amplitudes.set(id,delta)
+    for(let i=0;i<10;i++)assert.deepEqual(step(true),point,id)
+  }
+  assert(amplitudes.get('warden')<amplitudes.get('comet'))
+  assert(new Set(amplitudes.values()).size>95)
+})
 test('eye and shoulder move on distinct unobstructed camera paths without changing the player',()=>{
   const g=world({mode:'explore'}),v=fixture()
   g.use('warden')
@@ -95,15 +150,16 @@ test('eye and shoulder move on distinct unobstructed camera paths without changi
 test('every camera sees a prompt kick and a full recovery that preserves concurrent look input',()=>{
   for(const type of ['free','shoulder','eye'])for(const id of gunIds){
     const g=world({mode:'explore'}),v=fixture()
-    switchGun(g,quickCode[id])
+    assert(selectGun(g,id),id)
     if(type==='eye')tap(g)
     if(type==='shoulder')pressFocus(g,'mouse',0)
     cam(v,g)
     const y0=g.aim.axis[1],start=g.pitch
     g.horde.shoot();cam(v,g,1)
-    assert(g.aim.axis[1]>y0+.014,id+' immediate '+type)
+    const scale=starterIds.includes(id)?1:guns[id].kick/.056
+    assert(g.aim.axis[1]>y0+.014*scale,id+' immediate '+type)
     g.time+=.048;cam(v,g,1)
-    assert(g.aim.axis[1]>y0+.042,id+' peak '+type)
+    assert(g.aim.axis[1]>y0+.042*scale,id+' peak '+type)
     assert.equal(g.pitch,start)
     g.pitch-=.13;g.camYaw+=.31
     g.time+=.67;cam(v,g,1)
@@ -132,50 +188,77 @@ async function load(name){
 function armBounds(eyeView){
   const {arms,cam}=eyeView
   const vertices=new Set(arms.geometry.index.array)
+  const arc=arms.geometry.attributes.fingerArc
   const p=new V()
-  let count=0,left=0,right=0,top=-Infinity
+  let count=0,left=0,right=0,top=-Infinity,clearance=Infinity
   for(const i of vertices){
     p.fromBufferAttribute(arms.geometry.attributes.position,i)
-    arms.applyBoneTransform(i,p).applyMatrix4(arms.matrixWorld).project(cam)
+    arms.applyBoneTransform(i,p).applyMatrix4(arms.matrixWorld).applyMatrix4(cam.matrixWorldInverse)
+    // Match the eye-only shoulder offset in the shared vertex program.
+    const w=Math.min(0,arc.getZ(i))
+    p.x+=w*.105*arc.getW(i);p.y+=w*.574;p.z-=w*.037
+    p.applyMatrix4(cam.projectionMatrix)
     assert([p.x,p.y,p.z].every(Number.isFinite))
     if(Math.abs(p.x)<1&&Math.abs(p.y)<1&&Math.abs(p.z)<1){
+      assert(w>-.99,'exposed shoulder edge')
       count++
       if(p.x<0)left++
       else right++
       top=Math.max(p.y,top)
+      clearance=Math.min(clearance,Math.hypot(p.x,p.y))
     }
   }
-  return {count,left,right,top}
+  return {count,left,right,top,clearance}
 }
 for(const outfit of Object.keys(outfits)){
   test(outfit+' projects the original sleeves and held prop through the eye pose, arc and origin shift',async()=>{
     const player=await load(outfit)
     const v=fixture(player),e=v.eyeView
-    for(const id of gunIds){
+    for(const id of review){
       const g=world({mode:'explore',outfit})
       player.reset()
-      switchGun(g,quickCode[id])
+      assert(selectGun(g,id),id)
       tap(g);render(v,g,45)
       assert(e.active&&!player.root.visible)
       assert.equal(e.arms.skeleton,player.mesh.skeleton)
       assert.equal(e.arms.material,player.mesh.material)
+      assert.notEqual(e.arms.geometry.attributes.fingerArc,player.mesh.geometry.attributes.fingerArc)
+      assert.equal(e.prop.material,propGeometry.get(id).material)
       assert(e.arms.geometry.index.count<player.mesh.geometry.index.count*.5)
       const box=armBounds(e)
       assert(box.count>90&&box.top<.04,JSON.stringify({id,...box}))
-      const tip=new V(0,.06,id==='courier'?.14:id==='warden'?.606:.5).applyMatrix4(e.prop.matrixWorld).project(e.cam)
-      // The larger Comet sits off the shoulder to leave the target visible.
-      assert(Math.abs(tip.x)<(id==='comet'?.19:.04)&&tip.y>-.2&&tip.y<.02,JSON.stringify({id,tip}))
+      const fit=weaponFit(id)
+      const tip=new V(...fit.muzzle).applyMatrix4(e.prop.matrixWorld).project(e.cam)
+      // Keep bulky pieces off the centreline. In particular, the minigun's
+      // rear casing used to obscure the entire target even at rest.
+      assert(Math.abs(tip.x)<(fit.tube||id==='fw100'?.19:.04)&&tip.y>-.2&&tip.y<.02,JSON.stringify({id,tip}))
+      if(id==='fw100'){
+        const pos=e.prop.geometry.attributes.position,p=new V()
+        for(let i=0;i<pos.count;i++){
+          p.fromBufferAttribute(pos,i).applyMatrix4(e.prop.matrixWorld).project(e.cam)
+          assert(Math.hypot(p.x,p.y)>.032,JSON.stringify({id,p}))
+        }
+      }
+      if(fit.optic!=='iron')for(const z of [0,fit.muzzle[2]]){
+        const bore=new V(0,fit.sight,z).applyMatrix4(e.prop.matrixWorld).project(e.cam)
+        assert(Math.hypot(bore.x,bore.y)<.006,JSON.stringify({id,bore}))
+      }
       const hand=e.prop.position.clone().project(e.cam)
       g.horde.shoot();render(v,g,4)
       const kicked=e.prop.position.clone().project(e.cam)
-      assert(kicked.distanceTo(hand)>.02)
+      assert(kicked.distanceTo(hand)>.02,id+' kick '+kicked.distanceTo(hand))
       render(v,g,8)
       assert(reloadField(g))
       render(v,g,Math.round(guns[id].reload*32))
       const clasp=e.prop.position.clone().project(e.cam)
       assert(clasp.distanceTo(hand)>.12)
+      assert(armBounds(e).count>0)
+      const work=Math.round(guns[id].reload*15)
+      render(v,g,work)
+      const working=armBounds(e)
+      assert(working.clearance>.045,JSON.stringify({id,...working}))
       v.origin=[128,-128];g.pitch=.98;g.camYaw=-1.09
-      render(v,g,Math.round(guns[id].reload*35))
+      render(v,g,Math.round(guns[id].reload*35)-work)
       assert(!g.reload&&g.loaded[id]===guns[id].size)
       assert(e.prop.position.clone().project(e.cam).distanceTo(hand)<.05)
       const box2=armBounds(e)

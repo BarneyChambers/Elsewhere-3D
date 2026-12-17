@@ -1,3 +1,4 @@
+import {isBike} from './cycles/catalogue.js'
 import {add,dist,dist2,facing,normal,sub} from './geo.js'
 import {doorHeight,doorSwing,openAmount} from './interaction.js'
 import {shutterHeight} from './garage-space.js'
@@ -126,6 +127,24 @@ export function objectTarget(g,view,item,action,range){
     }
   }else if(action==='car'&&commissioned(item)){
     const bounds=footprint(item)
+    if(isBike(item)){
+      // Give the narrow bars some leeway without selecting through a
+      // wall or an object under the centre of the reticle.
+      const point=bounds.offset?add(p,normal(u),bounds.offset):p
+      const rank=hit(g,view,d,boxDepth(view,point,y,u,bounds.w+.19,Math.max(bounds.h,1.44),bounds.d+.31))
+      if(rank)return rank
+      const [x,,z]=view.axis,[a,b]=sub(p,g.p)
+      if(d<2.76&&x*a+z*b>.57*d)return {tier:2,score:d,d}
+      // The player can be standing at the fallen handlebars, well over
+      // a metre from the tyre line. Keep the outer edge available as a
+      // last resort after a release. Aimed objects always take priority.
+      if(item.tip){
+        const across=Math.abs(b*u[0]-a*u[1]+(bounds.offset||0))
+        const beside=across<bounds.d*.5+.506&&Math.abs(a*u[0]+b*u[1])<bounds.w*.419
+        if(beside||d<1.46&&x*a+z*b>-.18*d)return {tier:3,score:d,d}
+      }
+      return
+    }
     base=y;h=bounds.h;w=bounds.w;depth=bounds.d
   }else if(action==='car'){
     const model=carSpec(item)

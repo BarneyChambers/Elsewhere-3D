@@ -12,6 +12,7 @@ import {add,basis,dist,dot,normal,sub,tile} from '../src/geo.js'
 import {unitAt} from '../src/room-power.js'
 import {walkingGrid} from '../src/floor-space.js'
 import {garmentAction,garmentPanel} from '../src/garment-care.js'
+import {costumes} from '../src/wardrobe/costume-loot.js'
 import {aimAt} from './fixture.mjs'
 
 const address='aat-300004239'
@@ -64,6 +65,32 @@ test('the shower visit opens on a usable mixer and Explore can run and stop the 
   g.interact()
   assert(!g.shower)
   assert.deepEqual(g.bag,bag)
+})
+
+test('washing a worn costume keeps its appearance, garment record and dedicated replica in sync',()=>{
+  const {g,tap}=dressed(),{g:client}=dressed()
+  const {id,name,pieces}=costumes[0]
+  g.equip={}
+  g.bag[id]=1
+  g.garments[id]={dirt:60,wear:10,wet:0}
+  assert(g.use(id))
+  g.updateContext()
+  assert.equal(g.prompt.label,'Wash '+name+' · 1 soap')
+  g.interact()
+  assert.equal(g.shower?.id,tap.id)
+  assert.equal(g.bag.soap,1)
+  assert.equal(g.garments.coat.dirt,91)
+  assert.deepEqual(g.garments[id],{dirt:0,wear:10,wet:100})
+  applyFrame(client,JSON.parse(JSON.stringify(makeFrame(g))))
+  assert.equal(client.shower.id,tap.id)
+  assert.deepEqual(client.wardrobe,g.wardrobe)
+  assert.deepEqual(client.garments[id],g.garments[id])
+  for(const key of pieces){
+    const {condition}=g.wardrobe.items.find(item=>item.id===key)
+    assert.equal(condition.dirty,0)
+    assert.equal(condition.wet,1)
+    assert.equal(condition.worn,.1)
+  }
 })
 
 test('the mixer names one worn garment before spending one soap, with no bottle exchange',()=>{
@@ -359,5 +386,37 @@ test('laundry hangs from its fixings and dry mats stay out of the level shower',
     assert(Math.abs(span(x)-.8)<.005&&Math.abs(span(z)-.5)<.005)
     assert(h[0]>.003&&h[1]<.03&&z[0]>.37)
     assert(x[0]>-w/2&&x[1]<w/2)
+  }
+})
+
+test('the folded shower curtain hangs from six light metal loops with clearance around the rail',async()=>{
+  const {showerFitting}=await import('../src/shower-fitting.js')
+  for(const kind of ['stall','bath']){
+    const f={type:'shower',p:[7,-5],u:[.6,-.8],w:.878,d:1.19,h:2.25,stack:87,fit:{kind}}
+    const m=new Batch(f.p)
+    let rings
+    m.observe=(first,key)=>{if(key==='curtainRing')rings=[first,m.n]}
+    showerFitting(m,f,0,{spot:0x859497,ink:0x494341})
+    const {indices,data}=m.bake(),[start,end]=rings
+    const triangles=[]
+    const point=i=>new Vector3().fromArray(data,i*STRIDE)
+    for(let i=0;i<indices.length;i+=3){
+      if(indices[i]>=start&&indices[i]<end)triangles.push([point(indices[i]),point(indices[i+1]),point(indices[i+2])])
+    }
+    // Probe through each fold from inside the 26 mm diameter pole.
+    // Both crossings must be outside the pole. A solid plate fails too.
+    const left=kind==='bath'?-.275:-.428
+    for(let i=0;i<6;i++){
+      const centre=left+(-.177-left)*(i+.5)/6
+      const [x,z]=basis([0,0],f.u)(centre,.459)
+      for(const sign of [-1,1]){
+        const origin=new Vector3(x,2.092,z),hit=new Vector3()
+        const ray=new Ray(origin,new Vector3(0,sign,0))
+        let nearest=Infinity
+        for(const tri of triangles)if(ray.intersectTriangle(...tri,false,hit))nearest=Math.min(nearest,hit.distanceTo(origin))
+        assert(nearest>.013&&nearest<.06,kind+' ring '+i+' clearance '+nearest)
+      }
+    }
+    assert(triangles.length<=120,kind+' ring budget exceeded by '+(triangles.length-120))
   }
 })

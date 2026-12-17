@@ -1,3 +1,8 @@
+import {fitHistory} from './history.js'
+import {coachLayout,upperDeck} from './proportions.js'
+import {bikeBounds} from '../cycles/balance.js'
+import {cyclePlan} from '../cycles/plan.js'
+import {cycleIndex} from '../cycles/catalogue.js'
 import {dropAt,roofCurve} from './passenger.js'
 import {clamp} from '../../Elsewhere/src/math.js'
 import {cabins} from '../cabin.js'
@@ -104,12 +109,14 @@ function equipment(o,r){
 // A single set of stations drives the body, openings, glazing, door pivots,
 // wheel wells, wearable surfaces, clearance checks and the far silhouette.
 export function draft(order,{street=!!order.fit,wreck=false,legacy=order.fit===2}={}){
+  if(cycleIndex.has(order.key))return cyclePlan(order)
   const type=bodyIndex.get(order.key),{key,model:k,form}=type
   const line=series({model:k,variant:order.variant}),bounds=carBounds({model:k,variant:order.variant})
   const r=stream(order,'stations'),fit=vehicleFit[k],c=cabins[k],has=names=>oneOf(key,names)
   const design=generation(order,type),index=design.index
   const era=chronology(key,form,stream(order,'era'),index)
   const [length,half]=sizes[key]
+  const layout=coachLayout(type,stream(order,'layout'),street,legacy),formCut=layout.cut
   const bus=form==='bus',rig=form==='rig',box=form==='box',truck=rig||box
   const high=bus||truck,panel=form==='panel',bed=form==='bed'
   const utility=high||panel||bed||form==='offroad'||form==='military'
@@ -119,12 +126,12 @@ export function draft(order,{street=!!order.fit,wreck=false,legacy=order.fit===2
   const open=has('speedster roadster convertible runabout safari buggy formula racer dragster cart forklift farm')||
     has('hotrod field crawler')&&r()>.58
   const modern=era>=2000
-  const scale=design.length*r(.955,1.05)
+  const scale=design.length*r(.955,1.05)*(legacy?1:layout.length)
   const L=street?Math.min(bounds.w,length*scale):length*scale
-  const w=clamp(half*design.width*r(.967,1.036),.622,street?bounds.d*.5-.036:1.295)
+  const w=clamp(half*design.width*(legacy?1:layout.width)*r(.967,1.036),.622,street?bounds.d*.5-.036:1.295)
   const F=L/2-.065,R=-F
   const stretch=Math.max(0,F-2.19)
-  const cabover=bus&&!has('school jeepney')||has('keivan keitruck surf food post refuse fire ladder airport sweeper')||
+  const cabover=bus&&(!has('school jeepney')||has('school')&&index===2)||has('keivan keitruck surf food post refuse fire ladder airport sweeper')||
     panel&&index===2||box&&(index===1||index===3||key==='box'&&index===2)||
     rig&&!has('convoy plough')&&index!==0&&index!==2
   const highCab=bus||rig&&!street&&!has('flatbed wrecker')||box&&!street&&k===3
@@ -133,11 +140,11 @@ export function draft(order,{street=!!order.fit,wreck=false,legacy=order.fit===2
     has('keitruck keivan surf')?F-1.002:bed&&k===3?F-r(1.64,1.892):
     has('limousine')?stretch+.14:panel?F-(cabover?1.13:1.877):
     has('micro')?-.068:c.hip[0]
-  const cabX=legacy?c.hip[0]:clamp(centre+design.seat+r(-.051,.048),R+.75,F-.875)
-  const lift=[0,-.064,.028,.103][order.spec?.stance||0]+(has('monster')?.671:has('farm')?.398:has('lowrider')?-.064:0)
+  const cabX=legacy?c.hip[0]:clamp(centre+design.seat+(cabover||bus?0:layout.hip)+r(-.051,.048),R+.75,F-.875)
+  const lift=[layout.stance,-.064,.028,.103][order.spec?.stance||0]+(has('monster')?.671:has('farm')?.398:has('lowrider')?-.064:0)
   const dx=cabX-c.hip[0],dy=legacy?0:(highCab?(bus?.243:.224):0)+lift
   const hip=[cabX,c.hip[1]+dy,oneOf(form,'formula racer machine')?0:c.hip[2]]
-  const sill=legacy?c.sill:c.sill+dy+r(-.033,.039)+design.lower+(form==='military'?.05:0)
+  const sill=legacy?c.sill:c.sill+dy+layout.sill+r(-.033,.039)+design.lower+(form==='military'?.05:0)
   const roofMin=c.top+.048+dy
   const highPanel=has('camper')||panel&&line.style==='haul'
   const height=bus?(has('double sightseeing')?4.066:key==='tourbus'?3.207:key==='jeepney'?2.369:r(2.688,2.981)):
@@ -145,22 +152,25 @@ export function draft(order,{street=!!order.fit,wreck=false,legacy=order.fit===2
     highPanel?r(2.137,2.39):has('kei mpv')?r(1.594,1.781):form==='bubble'?r(1.536,1.67):
     has('cab farm cart')?r(1.742,1.861):
     highCab?r(2.284,2.502):Math.max(roofMin,line.tune.roof+r(sport?-.047:-.018,sport?.021:.087))
-  const roof=Math.max(roofMin+.017,height+design.roof+(legacy?0:lift))
+  const roof=Math.max(roofMin+.017,height+design.roof+(legacy?0:lift+layout.roof))
   const top=legacy?c.top:(bus?Math.min(roof,2.536):roof)-(brass?.105:utility?.113:r(.067,.099))
   const archGap=rugged?.102:utility?.075:sport?.032:.052
   const nominalRadius=brass?key==='hotrod'?.337:r(.349,.413):
     rugged?r(.398,.453):highCab?r(.414,.472):bed&&k===3?r(.361,.426):compact?r(.269,.319):
     truck||panel?r(.336,.379):fins||form==='pontoon'?r(.351,.39):fit.hub*r(1.008,1.129)
-  const radius=Math.min((sill-.098-archGap)*.5,nominalRadius*(1+(order.spec?.tyre||0)*.00176))
+  // Leave a strip of sill between the wells even if a short chassis
+  // takes the largest permitted tyres and the narrowest wheelbase.
+  const radius=Math.min((F-.118)*.5-archGap,(sill-.098-archGap)*.5,nominalRadius*(legacy?1:layout.wheel)*(1+(order.spec?.tyre||0)*.00176))
   const hub=radius+.012
   const arch=radius+archGap
   const tyreWidth=brass&&key!=='hotrod'?.093:compact?.17:rugged?.294:sport?.282:high?.272:r(.203,.244)
   const track=w-tyreWidth*.5-(rugged||brass?.001:.014)
-  let axleFront=bus?F-(cabover?Math.max(1.882,L*.205):1.012):high?F-(cabover?.89:1.018):
-    brass?F-arch-.036:clamp(fit.axle[1]*L/4.46+r(-.099,.103)+design.base,.67,F-arch-.109)
-  const tandem=!street&&has('convoy mixer tanker tipper refuse tractor ladder logs')&&L>5.41
-  let axleRear=tandem?R+radius+.354:bus?R+L*.212:bed||high?R+Math.max(arch+.166,L*r(.165,.219)):
-    brass?R+arch+.125:clamp(fit.axle[0]*L/4.46+r(-.124,.128)-design.base,R+arch+.123,-.665)
+  let axleFront=bus?F-(cabover?Math.max(1.882,L*.205-layout.base*2.27):1.012):high?F-(cabover?.89:1.018):
+    brass?F-arch-.036:clamp(fit.axle[1]*L/4.46+r(-.099,.103)+design.base+(legacy?0:layout.base),.67,F-arch-.109)
+  const tandem=!street&&(has('convoy mixer tanker tipper refuse tractor ladder logs')&&L>5.41||
+    has('double citybus tourbus sightseeing')&&L>9.53&&(formCut===3||index===2))
+  let axleRear=tandem?R+radius+(bus?.815:.354):bus?R+L*.212-layout.base*2.18:bed||high?R+Math.max(arch+.166,L*r(.165,.219)):
+    brass?R+arch+.125:clamp(fit.axle[0]*L/4.46+r(-.124,.128)-design.base-(legacy?0:layout.base),R+arch+.123,-.665)
   if(order.spec?.base){
     const d=order.spec.base*.00218
     const gap=arch*(tandem?4:2)+.224
@@ -169,7 +179,7 @@ export function draft(order,{street=!!order.fit,wreck=false,legacy=order.fit===2
     axleFront=Math.min(F-arch-.032,axleFront+delta)
   }
   if(bus&&cabover)axleFront=Math.min(cabX-arch-.164,axleFront)
-  const axles=tandem?[axleRear,axleRear+2*radius+.121,axleFront]:[axleRear,axleFront]
+  const axles=tandem?[axleRear,axleRear+2*radius+(bus?.253:.121),axleFront]:[axleRear,axleFront]
   const floor=Math.max(.089,(rugged?r(.321,.406):high?.346:sport?r(.116,.156):brass?.385:
     bed?r(.256,.33)+(index===3?.078:0):panel?.241:r(.164,.245))+lift)
   const waist=rugged?.065:sport?.105:fins?.068:utility?.047:r(.05,.091)
@@ -195,7 +205,7 @@ export function draft(order,{street=!!order.fit,wreck=false,legacy=order.fit===2
   const nose=clamp(peak-design.dip-(sport?r(.239,.318):modern&&!utility?r(.127,.237):r(.04,.144)),floor+.345,sill+.03)
   const tail=bed?sill-.064:wagon?sill:clamp(sill+r(-.058,.075),floor+.43,sill+.126)
   const sillBase=doorB<axleRear+arch||doorA>axleFront-arch?hub+arch+.019:floor+.069
-  const more={type,key,form,model:k,order,design,era,modern,street,legacy,wreck,bus,rig,box,truck,panel,bed,utility,rugged,
+  const more={type,key,form,model:k,order,design,formCut,layout,era,modern,street,legacy,wreck,bus,rig,box,truck,panel,bed,utility,rugged,
     sport,brass,fins,compact,open,wagon,high,highCab,cabover,dx,dy,hip,sill,top,roof,front,crown,doorB,doorA,
     doorY:Math.max(floor+.05,Math.min(sill-.22,sillBase)),rear,cabEnd,roofW,glassW,cargoTop,bedY,
     L,w,F,R,floor,radius,hub,arch,tyreWidth,track,axles,tandem,peak,nose,tail,over,waist,
@@ -207,10 +217,15 @@ export function draft(order,{street=!!order.fit,wreck=false,legacy=order.fit===2
   more.face=nosePlan(more,stream(order,'facial'))
   more.kit=equipment(more,stream(order,'equipment'))
   more.motto=stream(order,'insignia').int(0,7)
+  if(bus||key==='racer')more.coachwork=stream(order,'craft').int(0,3)
   refine(more,stream(order,'refinements'))
+  fitHistory(more,stream(order,'history'))
   outfit(more,stream(order,'fittings'))
   roofCurve(more,stream(order,'canopy'))
   hingeMounts(more)
+  if(key==='double')more.upstairs=upperDeck(more)
+  if((key==='supercar'||key==='speedster'||key==='hypercar')&&formCut===3&&
+    order.spec?.scoop!==2&&!more.kit.sunroof&&more.kit.wings)more.ramAir=true
   more.payload=payload(more)
   return more
 }
@@ -240,6 +255,7 @@ export function doorMount(p){
 export function footprint(v){
   if(!commissioned(v))return carBounds(v)
   const p=coachPlan(v)
+  if(p.cycle)return bikeBounds(p,v.tip,v.crank)
   const top=v.rack?Math.max(p.payload.top,rackPosition(p).h+.343):p.payload.top
   return {w:p.L,d:p.payload.width*2+.132,h:top+.04}
 }
@@ -252,6 +268,7 @@ export function reachPoint(v,p){
   return [v.p[0]+x*along,v.p[1]+z*along]
 }
 export function rackPosition(p){
+  if(p.cycle)return {x:p.rear,h:p.seat,length:.34}
   const b=p.cabEnd,f=p.crown
   if(p.box)return {x:(p.R+p.rear)*.5,h:p.cargoTop+.025,length:Math.min(1.92,p.rear-p.R-.27)}
   if(p.open||p.key==='targa'){
@@ -263,13 +280,25 @@ export function rackPosition(p){
 }
 export function upperProfile(p){
   const {R,F,front,crown,top,roof,cabEnd,rear,sill,peak,nose,tail}=p
+  if(p.cycle)return [R,p.rr,rear,2*p.rr,p.seatX,p.seat,Math.min(p.barX,front-.02),top,front,2*p.fr,F,p.fr]
   const {a,b,deck,landing,h:base}=p.payload
   if(p.key==='airport')return [R,base,a+.231,base+.021,crown-.033,landing,F,landing]
   if(p.key==='ladder')return [R,roof-.186,a+.448,roof-.186,a+.617,deck,F,deck]
   if(p.key==='plough')return [R,deck,b,deck,cabEnd,roof,crown,roof,front,sill,F-.889,nose,F-.675,.448,F,1.11]
   if(p.key==='motorhome')return [R,deck,Math.min(front+.33,F-.053),deck,F,nose]
   if(p.key==='dragster')return [R,.733,p.hip[0]+1.11,.972,p.axles[1]-.44,.346,F,.26]
-  if(p.key==='racer')return [R,.691,p.hip[0]-.36,.994,p.axles[1]-.218,.981,F,.898]
+  if(p.key==='racer')return [R,.691,p.axles[0],p.coachwork===2?1.169:.967,p.hip[0]-.36,p.racingTail,
+    p.hip[0]+.444,p.racingScreen,p.axles[1]-.218,.981,F,.898]
+  if(p.key==='trolley'&&p.formCut===3){
+    const a=R+.082,b=front-.142,low=roof+.086
+    return [R,low,a+(b-a)*.089,low,a+(b-a)*.11,deck,a+(b-a)*.415,deck,
+      a+(b-a)*.44,low,b-(b-a)*.44,low,b-(b-a)*.415,deck,b-(b-a)*.11,deck,
+      b-(b-a)*.089,low,b,low,front,sill,F,nose]
+  }
+  if(p.upstairs){
+    const {terrace,base,a,back,wind}=p.upstairs
+    return [R,terrace?base:deck,...(terrace?[a,base,back,deck]:[]),wind,deck,front,sill,F,nose]
+  }
   if(p.bus&&p.cabover)return [R,deck,crown,deck,front,sill,F,nose]
   const h=p.open&&!p.kit.rollbar?sill+.017:roof
   const curve=[R,p.bed||p.truck||p.troopBed||p.bus?deck:tail]

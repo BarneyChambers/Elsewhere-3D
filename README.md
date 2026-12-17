@@ -1,12 +1,16 @@
 # Elsewhere 3D
 
+The **Build** code in the lower left of the title screen identifies the game and atlas used for multiplayer. To update a clean checkout on `main`, run `git pull --ff-only`, `git submodule update --init --recursive`, `pnpm install --frozen-lockfile` and `pnpm build`. Reopen `dist/Elsewhere 3D.html` and compare the code with your teammates. The build also writes the Wardrobe and Motor Pool beside the game.
+
+**[Wardrobe](docs/Wardrobe.md)** lets you inspect 140 looks, mix 369 pieces and preview civilian or infected populations. Run `pnpm wardrobe` and open `dist/Wardrobe.html`, or visit [/wardrobe](http://127.0.0.1:4173/wardrobe) after building and starting the game. Use **Face** for portraits and **Gallery → Rare costumes** for the twenty collectible sets. Use **J → Condition → Wardrobe** to change a survivor's appearance or paste a saved look.
+
 [Elsewhere Wiki](docs/Wiki.md) · [Code map](CODEMAP.md) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md) · [Geography](docs/Geography.md)
 
-Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wiki.html`. Open it offline, or run `pnpm wiki --serve` for [the local wiki](http://127.0.0.1:4176/). It pairs player guides with sources and tests in both projects. The car, item and occupation pages come from game data. The feature log and both code maps supply the implementation index. Rebuilding the production review also refreshes the wiki.
+Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wiki.html`. Open it offline, or run `pnpm wiki --serve` for [the local wiki](http://127.0.0.1:4176/). It pairs player guides with sources and tests in both projects. The car, bike, item and occupation pages come from game data. The feature log and both code maps supply the implementation index. Rebuilding the production review also refreshes the wiki.
 
 For a searchable offline map of both projects run `pnpm codemap` after installing dependencies in a recursive checkout. Open `dist/Code map.html` to explore a system, follow a change from the atlas into 3D, or look up a file, symbol or test.
 
-**[Motor Pool](docs/Motor-pool.md)** builds and previews procedural vehicles. Run `pnpm build` and open `dist/Motor Pool.html`, or visit [/motors](http://127.0.0.1:4173/motors) on the local game server. Start with the yellow wedge, try the 100 body styles or send your own build straight to Exploration.
+**[Motor Pool](docs/Motor-pool.md)** builds and previews procedural vehicles. Run `pnpm build` and open `dist/Motor Pool.html`, or visit [/motors](http://127.0.0.1:4173/motors) on the local game server. Choose from 100 cars and commercial vehicles, 60 motorbikes and 30 bicycles. Use **Customise → Fittings → Owner history** to choose a factory finish, repairs, club colours or signs of long service. Reroll compares the fitted bodies and keeps your manual choices. Send any build straight to Exploration.
 
 Run `pnpm build` and then `node tools/architecture-lab.mjs`. Open **dist/Architecture.html** to rotate a generated building, change its climate, search a Getty branch or save a PNG. Try AAT `300005694` from seed 0 to find a ger. Use **Overhead** at seed 439 to see a riad garden. The links underneath the filters open Getty records. Hover over a term for its scope note. The viewer runs offline.
 
@@ -167,6 +171,18 @@ Choose **New game → Horde → Start inside at a window** or try [the shop on K
 
 The survivor still uses doors. You can fire through a clear opening. Walls, sills and your boards give cover.
 
+## Armoury
+
+Press **Tab → Armoury** on foot. Search by name or category, select a row, drag the model to turn it and scroll to zoom. The first 190 entries comprise 100 firearms, 50 melee weapons, 25 explosives and throwables and 15 heavy or specialist weapons. **Originals** shows the six earlier guns. The Wayfarer sword and Orchard grenade remain available in the pack.
+
+With **Combat kit & Armoury loans** enabled, borrow one selection at a time. A new loan replaces the last one and draws on the existing ammo pouch. Selecting a throwable assigns **G** and gives a stack of three. Without the kit, search the world and use **Equip** for weapons already in the pack. The search and model viewer are available in either mode.
+
+Select a compatible weapon and choose an **Optic** below its preview. The model changes immediately. Iron sights, a red dot, a 4× scope and an 8× scope are available depending on the weapon. Choices are free and saved separately for each gun. Tap **Y** or the right mouse button to look through the fitted sight. The 4× glass has an open circle and the 8× has a fine graduated crosshair. Reloading lowers the scope until the weapon is ready.
+
+Tap **Y** or the right mouse button for first person. Hold for shoulder aim or to guard with a melee weapon. Moving and sustained fire open the reticle. Crouching, taking aim and letting the weapon settle tighten it. **R** reloads and **X** frees your hands. The current loan, remaining rounds and key bindings are saved.
+
+Hold **Shift** while aiming through any sight or over your shoulder to stop sway for up to eight seconds. Each second costs half a point of energy. Watch the eight segments above your ammo and the energy percentage alongside them. Release **Shift** early and the breath meter starts refilling right away. If you use the full eight seconds, release **Shift** and wait 3.5 seconds before holding again.
+
 ## Pockets and looting
 
 **Tab** and **E** show the price a trader normally pays for one item. A nearby counter includes its current bonus. A dash means the item has no buyer. **Value** sorts by coins each and **Per kg** puts the best return for the weight first within each container. Select a stack in your pockets to see its resale total. A till can run out of money.
@@ -179,7 +195,7 @@ Look for **Clock market** or **Street market** on the local map in town. Zoom in
 
 New survivors get 12 pocket slots and a 17 kg initial limit. The optional test kit leaves three slots free in Survival. New test characters start with 360 shared ammo in Survival and Exploration, or 540 in Horde. A pouch holds 600. Existing saves retain their own supplies. Sprinting now uses one tenth of its original stamina per second on level ground and stairs. Wear the canvas satchel straight from Vicinity to gain six slots, even when every pocket is full. Cargo trousers, a field jacket and an expedition pack together bring the total to 54 slots. Horde starts with a vest. Exploration leaves camping supplies near the starting point.
 
-In Tab, scroll below the pockets to reach the playtest rack. It holds the five additional test items separately. With the test kit off, the same items can turn up in ordinary supplies and use regular inventory space. Older test saves gain the rack once. Discarded items stay discarded on reload.
+Scroll below the pockets in Tab to reach the playtest rack. It holds the original five rack items and your current loan separately. With the test kit off, the same items can turn up in ordinary supplies and use regular inventory space. Older test saves gain the rack once. Discarded items stay discarded on reload.
 
 An explosion can also hurt the survivor. The game tracks released objects across saves, including ones still in flight.
 
@@ -261,6 +277,7 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | Shift, Z, C | Sprint, slow walk, toggle crouch. Hold Shift while crouched to sprint low. You spend stamina and make more noise than a crouch walk. |
 | Space, double-tap a direction | Jump, vault a fence, climb a parked vehicle or a clear solid surface up to 1.25 m high, or dodge |
 | Right mouse or Y, V | Tap to toggle first person with a ranged item, hold for shoulder view or guard with empty hands, V changes shoulders |
+| Hold Shift while aiming | Hold your breath to stop sway. Release to recover. |
 | E, F in a container | Interact, take all |
 | Left mouse or T | Attack |
 | 1–0, −, =, G | Use an assigned action. In Tab, select an item and press its slot key or drag it onto the bar. Right-click or Shift+key clears a slot. New weapon pickups fill empty slots in order. |
@@ -303,6 +320,30 @@ Choose **Postcards → Outer Isles → Old town → The buried crossroads**. You
 
 About seven in ten home garages with enough clearance contain a drivable car. **Postcards → Mainland → On the road → The open garage** starts at an open shutter. Press **E** beside the car and drive out. [How garage parking works](docs/Wiki.md#cars-in-garages)
 
+## Riding motorbikes and bicycles
+
+![A seeded selection of motorcycles and bicycles from the studio](docs/screens/bikes.jpg)
+
+Try **Motor Pool → Motorbikes** or **Bicycles**. Enter a seed and use **Customise** to pick bodywork, forks, tyres and luggage. Select a rider, spin the wheels or pedals, then choose **Ride** to open the build in a new Exploration game. In an existing game, press **Shift + V → Model guide** and paste the code. **Spawn in front of me** is available in Exploration. Use the nearest bike button to find one on a street in Survival.
+
+In Motor Pool, **Fall & lift** plays the pickup with your chosen rider. Pause, drag the timeline or try **Other side**. Exploration offers **Random position**, **Upright** and **On its side**. Street bikes can start on a stand or resting on either side. Sidecars stay upright.
+
+Press **E** beside a bike to mount it. With a fallen bike, you walk to the bars, crouch, lift the frame and swing a leg over before taking control. Press **E** again to cancel during the lift. Stop and press **E** to step off and let the bike fall where there is room. Use **Shift + E** to put it on its stand.
+
+**W** pedals or opens the throttle. Steer with **A/D**, use **S** to brake and keep holding it to walk backwards. **Space** holds the brakes. Press **Shift** while pedalling to sprint. Hills and sprints take stamina, so let the bike coast to recover. Fixed gears keep turning the pedals while the bike rolls.
+
+| Key | Action |
+| --- | --- |
+| **Q** / **F** | Bell or horn / lights |
+| **V** / **C** | Switch rider and chase views / look back |
+| **O** | Open luggage at rest. Store items, repair the bike, refuel a petrol engine or fit a battery to an electric bike. |
+| **X** / **[ ]** | Toggle manual gears / shift on a geared bike |
+| **Shift + P** | Ride computer with grade, lean, grip and timers |
+| **Shift + V** | Model guide, saved rides and road tests |
+| **Shift + E** | Join the other player in a sidecar |
+
+The touring and military sidecars have a second seat for a companion or co-op passenger. Other bikes carry one rider. The Motor Book saves personal bests for each bike, including a 100 m bicycle sprint or 400 m motorbike run, the start location and the route. See [Motor Pool](docs/Motor-pool.md) for seed examples and animated exports.
+
 ## The Motor Book
 
 ![A generated vehicle in the Motor Book](docs/screens/motor-book.jpg)
@@ -317,7 +358,7 @@ The ads cover street parking within 1.5 km. Listings match the selected chassis 
 
 In **Exploration**, open **Shift + V → Model guide**. Choose a body and click the dice, enter a seed, or paste a Motor Pool code and press **Apply**. Face a clear road or dry ground and choose **Spawn in front of me**. The car drops a short distance, lands facing forward and stays in the save. It arrives with a full tank and an empty boot. Stop first if you're already driving. In free flight, press **U** to land nearby.
 
-The [Motor Pool](docs/Motor-pool.md) builds the body from a seed. Its 100 styles each have four profiles, with independent variations in dimensions, glazing, lighting, trim, wheels and equipment. **My cars → Motor Pool** opens a vehicle you have driven for editing. Road and off-road scores still compare the 300 mechanical variants in the original ten families. Actual speed depends on tyres, surface, fuel, luggage and condition.
+The [Motor Pool](docs/Motor-pool.md) builds the body from a seed. Its 100 car styles each have four profiles, with independent variations in dimensions, glazing, lighting, trim, wheels and equipment. **My cars → Motor Pool** opens a vehicle you have driven for editing. Road and off-road scores still compare the 300 mechanical variants in the original ten families. Actual speed depends on tyres, surface, fuel, luggage and condition.
 
 Private street variants roll a factory finish separately from the body. Across 52 paints, the odds are 64% common, 23% uncommon, 9.5% rare, 3% epic and 0.5% legendary. Specialist vehicles have their own palettes. Company cars carry their employer’s markings. A garage respray covers the factory finish. Your saved car keeps its original roll.
 

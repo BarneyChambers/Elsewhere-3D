@@ -13,6 +13,7 @@ const stacks={
 }
 export function stackSize(id){
   const i=items[id]
+  if(i?.throwable)return 3
   return stacks[id]??(i?.slot||i?.place||i?.weight>=1||id==='radio'?1:4)
 }
 export const slotBonus=id=>items[id]?.slots||0
@@ -20,20 +21,21 @@ export const kgLimit=(g,equip=g.equip)=>17+(items[equip.back]?.carry||0)+g.skill
 export const slotLimit=equip=>clothing.reduce((total,key)=>total+slotBonus(equip[key]),pockets)
 // The optional test rack can only hold the newly issued props. It grants
 // no general storage and no bonus capacity after you put its contents down.
-export const onRack=(id,bag,testKit)=>testKit&&rack[id]?Math.min(rack[id],bag[id]||0):0
-export function packMass(bag,testKit){
+export const onRack=(id,bag,testKit,loan,loanCount=1)=>testKit?Math.min(id===loan?loanCount:rack[id]||0,bag[id]||0):0
+export function packMass(bag,testKit,loan,loanCount=1){
   let mass=weight(bag)
   if(testKit)for(const id in rack)mass-=onRack(id,bag,true)*items[id].weight
+  if(testKit&&loan&&bag[loan])mass-=items[loan].weight*Math.min(loanCount,bag[loan])
   return Math.max(0,mass)
 }
-export function storedCount(id,bag,equip,testKit=false){
+export function storedCount(id,bag,equip,testKit=false,loan,loanCount=1){
   const slot=items[id]?.slot
   const worn=shoulder.includes(id)||clothing.includes(slot)&&equip[slot]===id
-  return Math.max(0,(bag[id]||0)-(worn?1:0)-onRack(id,bag,testKit))
+  return Math.max(0,(bag[id]||0)-(worn?1:0)-onRack(id,bag,testKit,loan,loanCount))
 }
-export function usedSlots(bag,equip,testKit=false){
+export function usedSlots(bag,equip,testKit=false,loan,loanCount=1){
   let count=0
-  for(const id in bag)count+=Math.ceil(storedCount(id,bag,equip,testKit)/stackSize(id))
+  for(const id in bag)count+=Math.ceil(storedCount(id,bag,equip,testKit,loan,loanCount)/stackSize(id))
   return count
 }
 export function packing(g){
@@ -49,7 +51,7 @@ export function packing(g){
     if(!Object.hasOwn(items,id))continue
     const size=stackSize(id)
     let i=0
-    for(let n=storedCount(id,g.bag,g.equip,g.testKit);n>0;n-=size){
+    for(let n=storedCount(id,g.bag,g.equip,g.testKit,g.loan,g.loanCount);n>0;n-=size){
       const key=i?id+':'+i:id
       stacks.set(key,{id,n:Math.min(n,size),key})
       i++
@@ -100,10 +102,10 @@ export function roomFor(g,delta,equip=g.equip){
   }
   const after={...equip}
   for(const slot of clothing)if(!bag[after[slot]])delete after[slot]
-  const mass=packMass(bag,g.testKit)-kgLimit(g,after)
+  const mass=packMass(bag,g.testKit,g.loan,g.loanCount)-kgLimit(g,after)
   if(mass>.00001&&mass>g.load-g.capacity+.00001)return 'Weight limit reached'
-  const excess=usedSlots(bag,after,g.testKit)-slotLimit(after)
-  if(excess>0&&excess>usedSlots(g.bag,g.equip,g.testKit)-slotLimit(g.equip))return 'Pockets full · free '+excess+' slot'+(excess===1?'':'s')
+  const excess=usedSlots(bag,after,g.testKit,g.loan,g.loanCount)-slotLimit(after)
+  if(excess>0&&excess>usedSlots(g.bag,g.equip,g.testKit,g.loan,g.loanCount)-slotLimit(g.equip))return 'Pockets full · free '+excess+' slot'+(excess===1?'':'s')
   return ''
 }
 export function fits(g,id,n){

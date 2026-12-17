@@ -1,3 +1,5 @@
+import {coachPlan} from './coach/plan.js'
+import {isBike} from './cycles/catalogue.js'
 import {BufferGeometry,BufferAttribute,DoubleSide,DynamicDrawUsage,Mesh,Points,ShaderMaterial} from 'three'
 import {add,normal,dist,dist2,random,clamp,facing,mix,turn} from './geo.js'
 import {vehicleFit} from './vehicle-surface.js'
@@ -151,7 +153,7 @@ export class RoadEffects{
       if(i%4===0)this.puff(g,c.p,c.y-.17,speed,r(.27,1.19),r(.56,1.26),r(.282,.726),c.tree?bark[2]:rubber,.58)
     }
   }
-  tyre(g,v,i,p,axis,travel,wind,quality){
+  tyre(g,v,i,p,axis,travel,wind,quality,width){
     const sp=g.space
     const load=clamp((v.supported?.[i]??.25)*5)
     if(!sp.get(p)||load<.03){this.wheels[i]=null;return}
@@ -162,7 +164,7 @@ export class RoadEffects{
     const ink=load*(rough?(snow?.674:.412)+.22*slip:clamp((slip-.141)*1.04)*(.748-.314*wet))
     const prev=this.wheels[i]
     if(ink>.028&&(rear||slip>.32)){
-      const w=rear?.127:.113
+      const w=width??(rear?.127:.113)
       const edge=sign=>{
         const at=add(p,axis,sign*w)
         const y=sp.get(at)?sp.height(at,v.y):sp.height(p,v.y)
@@ -235,15 +237,16 @@ export class RoadEffects{
   emit(view,g,v){
     const w=view.uniforms.windVelocity.value
     const side=normal(v.u),wind=[w.x,w.y],fit=vehicleFit[v.model||0]
+    const bike=isBike(v)&&coachPlan(v)
     const lift=v.y+(v.tumble?0:v.ride||0),r=this.r
-    if(!v.tumble&&v.hp>0&&v.fuel>0&&g.speed<12&&g.time>this.idle){
-      const p=add(add(v.p,v.u,-2.206),side,-.451)
+    if(!bike.pedal&&!bike.electric&&!v.tumble&&v.hp>0&&v.fuel>0&&g.speed<12&&g.time>this.idle){
+      const p=bike?add(add(v.p,v.u,bike.rear-.14),side,bike.pegZ):add(add(v.p,v.u,-2.206),side,-.451)
       const temp=g.degrees??12
       this.puff(g,p,lift+.21-2.206*Math.sin(v.pitch||0),add(add([0,0],wind,.18),v.u,-.662),.193,
         r(.43,1.22),r(.21,.46),exhaust,clamp(.31-temp*.014,.043,.52)*(1-g.speed/12))
       this.idle=g.time+r(.085,.176)
     }
-    if(v.hp<42&&g.time>this.smoke){
+    if(!bike&&v.hp<42&&g.time>this.smoke){
       const p=add(add(v.p,v.u,1.67),side,r(-.42,.16))
       const bad=1-v.hp/42
       this.puff(g,p,lift+.9+1.66*Math.sin(v.pitch||0),add(add([0,0],v.u,.091*v.v),wind,.247),
@@ -267,6 +270,13 @@ export class RoadEffects{
     for(let k=1;k<=count;k++){
       const a=k/count,u=facing(this.last.yaw+delta*a),axis=normal(u)
       const p=[mix(this.last.p[0],v.p[0],a),mix(this.last.p[1],v.p[1],a)]
+      if(bike){
+        const along=this.last.travel+a*length
+        this.tyre(g,v,0,add(p,u,bike.rear),axis,along,wind,view.quality,bike.width*.5)
+        this.tyre(g,v,2,add(p,u,bike.front),axis,along,wind,view.quality,bike.frontWidth*.5)
+        if(bike.sidecar)this.tyre(g,v,1,add(add(p,u,bike.rear+.308),axis,bike.sideZ+.396),axis,along,wind,view.quality,bike.width*.5)
+        continue
+      }
       for(let i=0;i<4;i++){
         const q=add(add(p,u,fit.axle[i>>1]),axis,(i%2?1:-1)*(fit.z-.11))
         this.tyre(g,v,i,q,axis,this.last.travel+a*length,wind,view.quality)

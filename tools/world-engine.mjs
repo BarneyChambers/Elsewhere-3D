@@ -158,7 +158,7 @@ export class WorldEngine{
     if(g.streetOwner!==owner){
       g.trafficReplica=true
       g.streetOwner=owner
-      roads.snapshot=()=>source.sim.snapshot()
+      roads.snapshot=()=>source.snapshot()
       roads.recover=(_,v,kind)=>{
         source.recover(owner,v,kind)
         roads.cars.delete(v.id)

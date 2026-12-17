@@ -5,6 +5,10 @@ import {hash} from './geo.js'
 // fitted at the garage covers the factory paint without rerolling it.
 export const grades=['Common','Uncommon','Rare','Epic','Legendary']
 export const gradeInk=['#eaddc4','#9fd098','#82c4f6','#e0a2fa','#ffcb55']
+export const coats=[
+  ['Cinnabar',0xbd402a],['Taxi',0xf6b636],['Parchment',0xe8dfbf],['Verdigris',0x3f9284],
+  ['Kingfisher',0x4485b9],['Moss',0x6e8146],['Claret',0x803337],['Night',0x27333f]
+]
 const paints=[
   [
     ['Milk glass',0xe1dfcc,0x303a41,0],['Graphite',0x484949,0x9ca3a1,0],

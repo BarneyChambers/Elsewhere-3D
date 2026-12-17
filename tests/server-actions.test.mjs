@@ -30,6 +30,39 @@ test('wire controls carry bounded intentions and omit positions, health and spee
   assert.equal(action(g,{cmd:'pack',kind:'take',k:'wall',source:'drop/camp-kit'}),false)
 })
 
+test('holding breath sends only Shift and aim, with costs, recovery and sway controlled by the server',()=>{
+  const client=start(),server=start(),rx={},tx={}
+  client.focus=client.firstPerson=true
+  const claimed={holdingBreath:true,breathLeft:8,breathRecover:0,breathPhase:0,breathAmount:1,breathLock:false,energy:100}
+  const message=wire(controls(client,{run:true,...claimed},false))
+  assert.deepEqual(readControls(message).input,{run:true,focus:true,firstPerson:true})
+  assert.deepEqual(readControls({...message,paused:true}).input,{})
+  for(const [key,value] of Object.entries(claimed)){
+    assert.equal(readControls({...message,input:{...message.input,[key]:value}}),null)
+    assert(!Object.hasOwn(readControls({...message,[key]:value}),key))
+  }
+  const first={holdingBreath:true,breathLeft:2.183,breathRecover:0,breathPhase:6.277,breathAmount:.983,breathLock:false,energy:74.115}
+  Object.assign(server,first)
+  const active=wire(makeFrame(server,tx))
+  assert(applyFrame(client,active,rx))
+  const verify=state=>{
+    for(const [key,value] of Object.entries(state))assert.equal(client[key],value,key)
+  }
+  verify(first)
+  const exhausted={holdingBreath:false,breathLeft:0,breathRecover:2.1,breathPhase:.013,breathAmount:.121,breathLock:true,energy:70}
+  Object.assign(server,exhausted)
+  const next=wire(makeFrame(server,tx))
+  assert(!next.pack)
+  assert(applyFrame(client,next,rx))
+  verify(exhausted)
+  assert(!applyFrame(client,active,rx))
+  verify(exhausted)
+  // The next authoritative sample must correct even an unchanged value.
+  Object.assign(client,claimed)
+  assert(applyFrame(client,wire(makeFrame(server,tx)),rx))
+  verify(exhausted)
+})
+
 test('take the camping wall once, spend it, replicate collision and remove it',()=>{
   const server=start(),client=start(),tx={},rx={}
   const kit=server.drops.find(d=>d.id==='drop/camp-kit')
@@ -245,4 +278,53 @@ test('herd actions recheck parents and replicate inherited size and colours',()=
   assert.deepEqual(client.livestock.families,g.livestock.families)
   assert.equal(client.wildlife.animals.at(-1).size,.61)
   assert.deepEqual(client.wildlife.animals.at(-1).tint,family.tint)
+})
+
+test('the dedicated world validates and reconciles sight choices without trading or issuing items',()=>{
+  const server=start(),client=start(),tx={},rx={}
+  const source=wire([server.bag,server.equip,server.loaded])
+  const fit=(k,optic)=>action(server,{cmd:'optic',k,optic})
+  assert(!server.bag.fw045)
+  for(const [k,key] of [['constructor','iron'],['fw101','reflex'],['fw176','precision'],['fw045',false],['fw045','invalid'],['fw999',null]]){
+    assert(!fit(k,key))
+  }
+  assert.deepEqual(server.gunOptics,{})
+  assert(fit('fw045','scope'))
+  applyFrame(client,wire(makeFrame(server,tx)),rx)
+  assert.deepEqual(client.gunOptics,{fw045:'scope'})
+  assert(!makeFrame(server,tx).gunOptics)
+  assert(fit('fw045',null))
+  applyFrame(client,wire(makeFrame(server,tx)),rx)
+  assert.deepEqual(client.gunOptics,{})
+  assert.deepEqual(wire([server.bag,server.equip,server.loaded]),source)
+})
+
+test('authoritative packs reconcile predicted loans, rerouted keys and an empty rack',()=>{
+  const server=start(),client=start(),tx={},rx={}
+  const sync=()=>applyFrame(client,wire(makeFrame(server,tx)),rx)
+  const pick=id=>packAction('selectGun',id)
+  assert(action(client,pick('fw176')))
+  assert(action(server,pick('fw106')))
+  sync()
+  assert.equal(client.loan,'fw106')
+  assert.equal(client.equip.blade,'fw106')
+  assert.equal(client.lastGun,'fw106')
+  assert(!client.bag.fw176)
+  assert.deepEqual(client.loaded,server.loaded)
+  assert(action(server,pick('fw151')))
+  sync()
+  assert.equal(client.loan,'fw151')
+  assert.equal(client.loanCount,3)
+  assert.equal(client.actionBar.at(-1),'fw151')
+  assert(action(server,packAction('drop','fw151')))
+  sync()
+  assert(!client.loan&&!client.loanCount&&!client.bag.fw151)
+  assert.equal(client.load,server.load)
+  const plain=world({testKit:false,mode:'explore'})
+  plain.readyAtSpawn()
+  assert(action(client,pick('fw005')))
+  assert(!action(plain,pick('fw005')))
+  applyFrame(client,wire(makeFrame(plain)))
+  assert(!client.testKit&&!client.loan&&!client.loanCount&&!client.lastGun)
+  assert.deepEqual(client.bag,plain.bag)
 })

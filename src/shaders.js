@@ -1,3 +1,4 @@
+import {clothVertex,clothFragment} from './wardrobe/weave.js'
 import {workcloth} from './workwear.js'
 import {stairFinishes} from './stair-finishes.js'
 import {stairOcclusion} from './stair-shade.js'
@@ -594,6 +595,9 @@ ${rotorMotion}
 ${chassisVertex}
 ${styleVertex}
 attribute vec2 surfaceData;
+#ifdef TAILORED
+ ${clothVertex}
+#endif
 varying float cutaway;
 #ifdef COACH
  attribute vec3 axle;
@@ -636,6 +640,9 @@ uniform vec2 windVelocity;
  #if !defined(VEHICLE) && !defined(COACH)
  uniform highp sampler2D poses;
  attribute vec4 rigJoints;
+ #ifdef TAILORED_HORDE
+   attribute vec4 facade, opening;
+ #endif
  #if defined(INFECTED) || defined(VEHICLE_DEPTH)
   uniform highp sampler2D wardrobe;
   attribute vec4 crossPose;
@@ -679,6 +686,12 @@ uniform vec2 windVelocity;
 void main(){
  cutaway=0.;
  vec3 transformed=position;
+#ifdef TAILORED
+ tailor(transformed,time);
+ #ifdef USE_INSTANCING
+   coverage=instanceMatrix[3].w;
+ #endif
+#endif
  vec3 objectNormal=normal;
  #ifdef USE_BATCHING
    float row=getIndirectIndex(gl_DrawID);
@@ -888,8 +901,8 @@ void main(){
      }
      transformed=mat3(instanceMatrix)*(bone*vec4(transformed,1.)).xyz+instanceMatrix[3].xyz;
      objectNormal=mat3(instanceMatrix)*mat3(bone)*normal;
-     #ifdef INFECTED
-       // Roll the last part of a reach into the wall smoothly. Reserve
+ #if defined(INFECTED) || defined(TAILORED_HORDE)
+   // Roll the last part of a reach into the wall smoothly. Reserve
        // space for casing and diagonal boards. A broken opening admits
        // a reach only within its own sill, jambs and head.
        if(facade.z>.0){
@@ -947,6 +960,10 @@ void main(){
      vc=vec3(float(rgb>>16u),float((rgb>>8u)&255u),float(rgb&255u))*(1./255.);
    }
  #endif
+ #ifdef TAILORED
+   vc=dye;
+   matID=37;
+ #endif
  vn=mat3(modelMatrix)*objectNormal;
  if(matID==109)p.xyz+=rotorOffset(st,vec2(vn.z,-vn.x),time);
  if(matID==105){
@@ -962,6 +979,14 @@ void main(){
    float sway=sin(p.x*.45+p.z*.38+time*1.64)+.63*sin(p.y*2.7+time*2.31);
    p.xz+=h*(vec2(sway,.65*cos(time*1.35+p.z*.59))+windVelocity*(.106+.045*sway));
  }
+ #ifdef SURVIVOR
+   // Only the eye-view sleeves carry a negative curve. Keep the actual
+   // wrist and grip, letting the upper sleeve fall off the near frame.
+   if(fingerArc.z<0.){
+     vec3 drop=vec3(-.105*fingerArc.w,-.574,.037)*mat3(viewMatrix);
+     p.xyz-=drop*fingerArc.z;
+   }
+ #endif
  vp=p.xyz;
  gl_Position=projectionMatrix*viewMatrix*p;
 }
@@ -1010,6 +1035,10 @@ void main(){
 }
 `
 export const fragment=globals+ironwork+`
+#ifdef TAILORED
+ ${clothFragment}
+ varying float cutaway;
+#endif
 ${stairOcclusion}
 varying vec3 vp, vn, vc;
 varying vec2 st;
@@ -1617,8 +1646,31 @@ void main(){
      if(dot(delta,delta)>reach*reach)continue;
      vec4 plane=vehicleData(id+1);
      vec2 pos=vec2(dot(delta,car.zw),dot(delta,vec2(-car.w,car.z)));
-     float gap=abs(vp.y-plane.x-dot(pos,vec2(plane.y,-plane.z)));
+     bool tipped=axles.w<0.&&plane.w>0.&&plane.z!=0.;
+     float gap=abs(vp.y-plane.x-dot(pos,vec2(plane.y,tipped?0.:-plane.z)));
      if(gap>.79)continue;
+     // Negative half-width marks a single-track vehicle. Keep the
+     // contact patches on the centre line, including while leaning.
+     if(axles.w<0.){
+       vec2 tyre=vec2(min(abs(pos.x-axles.x),abs(pos.x-axles.y)),pos.y);
+       vec2 frame=max(abs(pos)-vec2(axles.z*.56,-axles.w*.52),vec2(0.));
+       float bike=(-1.25*axles.w+.078)*exp(-dot(frame,frame)*8.);
+       bike+=.593*exp(-dot(tyre,tyre*vec2(35.,54.)));
+       if(tipped){
+         vec2 offset=pos-vec2(0.,sign(plane.z)*(plane.w+axles.w)*.51);
+         vec2 body=max(abs(offset)-vec2(axles.z*.674,plane.w*.304),vec2(0.));
+         bike=.719*exp(-dot(body,body)*11.);
+         vec2 rubber=vec2(tyre.x,offset.y*.86+.117*sign(plane.z));
+         bike+=.472*exp(-dot(rubber,rubber)*9.2);
+       }else if(plane.w<0.){
+         vec2 carEdge=max(abs(pos-vec2(-.193,1.014))-vec2(.493,.246),vec2(0.));
+         bike+=.454*exp(-dot(carEdge,carEdge)*6.1);
+         vec2 extra=pos-vec2(axles.x+.308,1.41);
+         bike+=.514*exp(-dot(extra,extra)*32.);
+       }
+       shade=max(shade,bike*(1.-smoothstep(.146,.412,gap)));
+       continue;
+     }
      vec2 edge=max(abs(pos)-axles.zw,vec2(0.));
      float track=plane.w<0.&&pos.x>0.?0.:abs(plane.w);
      vec2 wheel=vec2(min(abs(pos.x-axles.x),abs(pos.x-axles.y)),abs(pos.y)-track);
@@ -1644,7 +1696,7 @@ void main(){
  finishCoach(matID,st,n,ray,albedo,shine,spec,emissive,opacity,ao);
  #elif defined(GEAR)
  const int m=46;
- #elif defined(VEHICLE) || defined(INFECTED) || defined(WILDLIFE) || defined(CITIZEN)
+ #elif defined(VEHICLE) || defined(INFECTED) || defined(WILDLIFE) || defined(CITIZEN) || defined(TAILORED)
  const int m=37;
  #elif defined(SURVIVOR)
  const int m=36;
@@ -2397,6 +2449,13 @@ void main(){
     #endif
    #endif
  #endif
+ #ifdef TAILORED
+   if(cutaway>.5||d<.104)discard;
+   if(coverage<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=coverage)discard;
+   albedo=printCloth(vc);
+   spec=.016+.315*surfaceFinish.y;
+   shine=.009+.12*surfaceFinish.y;
+ #endif
  #if defined(WILDLIFE) || defined(CITIZEN)
    #ifndef DISTANT
     albedo*=texture(coat,st).rgb;
@@ -2853,7 +2912,7 @@ uniform sampler2D frame;
 uniform sampler2D zBuffer;
 uniform vec2 pixel;
 uniform vec2 sunScreen,portraitLens;
-uniform float sunFacing,boost,damage,lowLife,wetLens,focus;
+uniform float sunFacing,boost,damage,lowLife,wetLens,focus,lensPower;
 uniform int quality;
 varying vec2 st;
 float hash(vec2 p){
@@ -2914,6 +2973,47 @@ vec3 lens(vec3 c,float center,float turn){
  }
  return mix(c,sum/weight,smoothstep(.65,1.81,radius));
 }
+// The ocular and the sight share an optical centre with the camera.
+// Work in square pixels so ultrawide and portrait views stay circular.
+vec3 sightGlass(vec3 c,float grain){
+ float unit=max(pixel.x,pixel.y)/.441;
+ vec2 p=(st-.5)/pixel*unit;
+ float r=length(p);
+ if(r>1.088)return vec3(.009,.011,.014);
+ float fresnel=smoothstep(.45,1.,r);
+ vec3 glass=c*vec3(.975,1.,.993)*(1.-fresnel*.235);
+ glass+=vec3(.025,.071,.084)*smoothstep(.85,1.,r)*(.5+.45*p.y);
+ glass*=1.-.86*smoothstep(.955,1.006,r);
+ // The long glass carries a fine ladder. The short glass uses heavy
+ // duplex posts and a small open circle for tracking moving subjects.
+ vec2 a=abs(p);
+ float hair=max(unit*.52,.00115);
+ float line=min(a.x,a.y);
+ float along=max(a.x,a.y);
+ float width=hair+smoothstep(.37,.46,along)*(lensPower>6.?.004:.008);
+ float mark=max(line-width,.016-along);
+ if(lensPower>6.){
+   float bar=abs(fract(along*20.+.5)-.5)/20.;
+   float major=1.-step(.025,abs(fract(along*10.+.5)-.5)/10.);
+   float len=.012+major*.012;
+   if(p.y<0.&&a.y>a.x)len+=major*along*.14;
+   if(along>.026&&along<.366)mark=min(mark,max(bar-hair,line-len));
+ }else{
+   if(min(a.x,a.y)>.018)mark=min(mark,abs(r-.083)-hair*1.65);
+   if(p.y<-.098&&p.y>-.39)mark=min(mark,max(abs(fract(p.y*8.+.5)-.5)/8.-hair,a.x-.022));
+ }
+ float ink=1.-smoothstep(-unit*.65,unit*.65,mark);
+ glass=mix(glass,vec3(.019,.016,.015),ink);
+ if(r<.988)return glass;
+ // Recessed glass, blued stepped retaining rings and brushed highlights.
+ float glint=pow(max(.0,dot(p,vec2(-.64,.65))),8.);
+ float rings=.12+.48*smoothstep(1.,1.014,r)-.47*smoothstep(1.014,1.022,r)
+   +.20*smoothstep(1.023,1.039,r)-.14*smoothstep(1.039,1.044,r);
+ float ridge=1.-smoothstep(.001,.004,abs(r-1.053));
+ rings+=ridge*.32+.043*cos(840.*r)+grain*.068;
+ vec3 rim=vec3(.009,.011,.014)+vec3(.27,.31,.34)*rings*(.33+glint+.16*p.y)*(1.-smoothstep(1.054,1.081,r));
+ return mix(glass,rim,smoothstep(.99,1.003,r));
+}
 void main(){
  vec3 c=texture(frame,st).rgb;
  if(quality>0)c=smoothEdge(c);
@@ -2958,6 +3058,7 @@ void main(){
  c+=vec3(.022,.032,.046)*shadow+vec3(.018,.009,-.005)*sun;
  c*=1.-vignette*(.31+focus*.72);
  c=clamp(c*boost,0.,1.);
+ if(lensPower>1.)c=sightGlass(c,j);
  c+=vec3(.58,.039,.014)*vignette*(damage*2.+lowLife*.62);
  c+=(j-.5)*.0019;
  gl_FragColor=vec4(c,1.);

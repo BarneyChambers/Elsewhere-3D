@@ -1,3 +1,4 @@
+import {isBike} from './cycles/catalogue.js'
 import {add,sub,normal,facing,clamp,dot,dist,dist2,turn,decay,rect} from './geo.js'
 import {camper,hitch,socket,makeCaravan,caravanHit,onAxle,settleCaravan,insideCaravan} from './caravan.js'
 import {impact} from './car-impact.js'
@@ -45,7 +46,7 @@ function traversable(space,t,puller,setup=false,driver){
   return space.cast(add(t.p,t.u,1.84),t.y+.437,add(t.p,t.u,3.11),t.y+.437,.139,t.id)>.988
 }
 export function vacantHitch(g,v){
-  if(!parked(v)||v.tow)return false
+  if(isBike(v)||!parked(v)||v.tow)return false
   const t=makeCaravan(v,'preview')
   if(!g.space.get(t.p))return false
   t.y=g.space.height(t.p)
@@ -64,7 +65,7 @@ export function workshopTrailer(g,v,station){
   return t
 }
 export function hitchGuide(g,v){
-  if(!v||g.board||g.dead||g.flight)return
+  if(!v||isBike(v)||g.board||g.dead||g.flight)return
   if(v.tow&&g.caravans[v.tow]){
     const t=g.caravans[v.tow]
     return {t,attached:true,label:'Unhitch',ready:parked(v)}

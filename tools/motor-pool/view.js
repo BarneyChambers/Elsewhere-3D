@@ -1,8 +1,11 @@
+import {liftControls} from './lift-controls.js'
+import {histories} from '../../src/coach/history.js'
 import {Studio} from './studio.js'
 import {CameraRig} from './camera.js'
 import {printIcons,icon} from './icons.js'
-import {Gallery,download,fileName,galleryEntry,lineUp,make,catalogueBuild,matches,savePNG,reroll} from './gallery.js'
-import {bodies,categories,orderCode,readOrder,fingerprint,adjustments} from '../../src/coach/catalogue.js'
+import {collections,Gallery,download,fileName,galleryEntry,ownerChoices,lineUp,make,catalogueBuild,matches,savePNG,reroll} from './gallery.js'
+import {bikeParts,cycleIndex} from '../../src/cycles/catalogue.js'
+import {orderCode,readOrder,seedLabel,adjustments} from '../../src/coach/catalogue.js'
 import {schemes,grades} from '../../src/paint-range.js'
 import {colours} from '../../src/coach/finish.js'
 import {profiles,rimNames,lampNames,grilles,stanceNames,wingNames} from '../../src/coach/design.js'
@@ -24,7 +27,11 @@ const storeKey='elsewhere/motor-pool/1'
 const gallery=new Gallery()
 let studio,rig,item,workspace='studio',group='',edition='',currentList=[],leaf=0,related=false
 let notice,exporting=false
-const options={angle:0,lights:false,wire:false,steer:0,rack:false,load:false,weather:'default',shade:0}
+const kindNames={car:'Cars',motorbike:'Motorbikes',bicycle:'Bicycles'}
+const defaults={car:'supercar',motorbike:'superbike',bicycle:'citybike'}
+const garage=new Map()
+let kind='',bodies=collections.car
+const options={roll:false,angle:0,lights:false,wire:false,steer:0,rack:false,load:false,weather:'default',shade:0}
 
 function toast(text){
   clearTimeout(notice)
@@ -40,8 +47,7 @@ function dialog(topic,content){
 function decode(code,seed){
   const order=readOrder(code)
   if(!order)return
-  const name=typeof seed==='string'&&seed.length<=96&&fingerprint(seed)===order.stamp?seed:''
-  return {order,seed:name}
+  return {order,seed:seedLabel(order,seed)}
 }
 function load(text){
   const builds=JSON.parse(text)
@@ -81,6 +87,56 @@ function pin(value){
   marks()
   if(workspace==='saved')library()
   toast(ok?(remove?'Removed from saved builds':'Saved on this device'):'Available in this tab only. Export saved builds to keep them.')
+}
+function selectKind(next){
+  if(kind===next)return
+  kind=next
+  bodies=collections[kind]
+  const categories=[...new Set(bodies.map(b=>b.group))]
+  el('stage').dataset.kind=kind
+  group='';el('find').value=''
+  el('type').replaceChildren()
+  el('groups').replaceChildren()
+  for(const category of categories){
+    const opt=document.createElement('optgroup')
+    opt.label=category
+    for(const b of bodies)if(b.group===category)opt.append(new Option(b.name,b.key))
+    el('type').append(opt)
+  }
+  for(const name of ['All',...categories]){
+    const b=document.createElement('button')
+    b.dataset.group=name==='All'?'':name
+    b.textContent=name
+    b.onclick=()=>{group=b.dataset.group;library()}
+    el('groups').append(b)
+  }
+  each('[data-kind-button]',b=>pressed(b,b.dataset.kindButton===kind))
+  el('allStyles').innerHTML='All '+bodies.length+' styles'+icon('arrow')
+  el('random').innerHTML=icon('shuffle')+(kind==='car'?'Random vehicle':'Random bike')
+  const ride=kind!=='car'
+  el('model').innerHTML=icon('cube')+(ride?'Animated bike · GLB':'3D model · GLB')
+  el('model').title=ride?'Bike with Ride and Steer clips. Riders are available in PNG previews.':'Export a textured model'
+  const title=(ride?'Ride':'Drive')+' this build in Elsewhere 3D'
+  el('help').innerHTML=(ride?'Ride':'Drive')+icon('arrow')
+  el('help').setAttribute('aria-label',title)
+  el('help').title=title
+  el('wear').querySelector('[value="wreck"]').disabled=ride
+  if(ride&&options.wreck){options.wreck=false;options.weather=el('wear').value='default'}
+  const spin=document.querySelector('[data-opt="roll"]')
+  document.querySelector('[data-opt="angle"]').hidden=ride
+  el('riderLine').hidden=!ride
+  spin.hidden=!ride
+  spin.innerHTML=icon('spin')+(kind==='bicycle'?'Pedal':'Spin')
+  spin.title=kind==='bicycle'?'Animate crank, pedals and wheels':'Spin the wheels'
+  options.roll=false;options.angle=0
+  pressed(spin,false)
+  leaf=0
+}
+function switchKind(next){
+  if(next===kind)return
+  item=garage.get(next)??catalogueBuild('',defaults[next])
+  related=false
+  page(workspace)
 }
 function route(){
   const args=new URLSearchParams(location.hash.slice(1))
@@ -142,6 +198,44 @@ function coloursDialog(){
     changeParts({paint:colour('primary'),accent:colour('accent'),mask:+el('pattern').value})
   }
 }
+function compareOwners(){
+  const [original,...choices]=ownerChoices(item)
+  const selected=item.order.spec?.history
+  const current=selected||original.p.owner.choice
+  let side=original.p.owner.side
+  dialog('Owner history','<section id="compare">'+
+    '<div class="row"><span id="ownerModel"></span><button class="outline" id="otherSide">'+icon('spin')+'Other side</button></div>'+
+    '<div id="ownerList"></div><div class="row"><p>Choose a history to keep it when you reroll.</p>'+
+    '<button class="outline" id="ownerSeed"></button></div></section>')
+  const panel=el('compare'),list=el('ownerList')
+  el('ownerModel').textContent=original.body.name+' · '+original.p.era
+  el('ownerSeed').textContent='From seed · '+original.p.owner.name
+  pressed(el('ownerSeed'),!selected)
+  const choose=history=>{
+    el('info').close()
+    changeParts({history})
+  }
+  el('ownerSeed').onclick=()=>choose(0)
+  function show(){
+    list.replaceChildren()
+    for(const {p,order} of choices){
+      const button=document.createElement('button')
+      button.innerHTML='<img alt="" draggable="false"><span></span>'
+      const img=button.firstChild
+      img.order=order
+      img.side=side
+      button.lastChild.textContent=p.owner.name
+      button.setAttribute('aria-label',p.owner.name)
+      pressed(button,current===p.owner.choice)
+      button.onclick=()=>choose(p.owner.choice)
+      list.append(button)
+      gallery.schedule(img)
+    }
+  }
+  show()
+  el('otherSide').onclick=()=>{side=-side;show()}
+  el('info').addEventListener('close',()=>panel.remove(),{once:true})
+}
 function changeParts(updates){
   const order={...item.order,spec:{...item.order.spec,...updates}}
   setItem({...item,order:readOrder(orderCode(order))},false)
@@ -168,6 +262,10 @@ function sliders(p){
     length:p.L,width:p.w*2,roof:p.open?p.top:p.roof,base:p.axles.at(-1)-p.axles[0],tyre:p.radius*2
   }
   if(p.open)names.roof='Screen height'
+  if(p.cycle){
+    Object.assign(names,{length:'Wheelbase',width:'Bar width',roof:'Seat height',rake:'Fork rake',base:'Grip height',tyre:'Rear tyre'})
+    Object.assign(actual,{length:p.base,width:2*p.handleW,roof:p.seat,base:p.barY,tyre:p.width})
+  }
   const tuning=el('tuning')
   for(const k of adjustments){
     const value=item.order.spec?.[k]||0
@@ -186,15 +284,16 @@ function sliders(p){
     control.parentNode.querySelector('span span').textContent=names[k]
     control.disabled=disabled
     control.value=value
-    const angle=Math.atan2(p.front-p.crown,p.top-p.sill)*180/Math.PI
-    control.parentNode.querySelector('output').value=disabled?'Fixed':k==='rake'?Math.round(angle)+'°':metres(actual[k])
+    const angle=p.cycle?p.rake*180/Math.PI:Math.atan2(p.front-p.crown,p.top-p.sill)*180/Math.PI
+    control.parentNode.querySelector('output').value=disabled?'Fixed':k==='rake'?Math.round(angle)+'°':p.cycle&&k==='tyre'?Math.round(p.width*1000)+' mm':metres(actual[k])
   }
   if(!el('limits')){
     const note=document.createElement('p')
     note.id='limits'
-    note.textContent='The body adapts around the driver and wheel arches. Some dimensions stop at the limits of the chassis.'
     tuning.append(note)
   }
+  el('limits').textContent=p.cycle?'Dimensions adjust together to keep the wheels clear and the rider in reach of the controls.':
+    'The body adapts around the driver and wheel arches. Some dimensions stop at the limits of the chassis.'
 }
 // Keep a live slider under the pointer. Only one history entry is added
 // at the end of a gesture, even when it runs over many animation frames.
@@ -204,13 +303,19 @@ function previewShape(key,value){
   item={...item,order:readOrder(orderCode(order))}
   if(!shapeFrame)shapeFrame=requestAnimationFrame(()=>{shapeFrame=0;display()})
 }
+function cycleControls(p,extras){
+  const parts=['profile','bodywork','fork','rim','bars','lamp','saddle','rubber']
+  return bikeParts(p.type).filter(([k])=>parts.includes(k)!==extras)
+    .sort(([a],[b])=>parts.indexOf(a)-parts.indexOf(b))
+    .map(([key,name,values])=>[key,name,['From seed',...values]])
+}
 function parts(p){
   const shape=tab==='dimensions',extras=tab==='fittings'
   el('equipment').hidden=shape||extras||[...el('equipment').querySelectorAll('button')].every(b=>b.disabled)
   if(shape){sliders(p);return}
   const custom=!p.bus&&!p.brass&&!p.fins&&!['bubble','formula','buggy','military','pontoon','racer','cart','machine'].includes(p.form)
-  const available=fits(p)
-  const setup=extras?fittings.filter(([key])=>available[key]):[
+  const available=p.cycle?{}:fits(p)
+  const setup=p.cycle?cycleControls(p,extras):extras?fittings.filter(([key])=>available[key]):[
     ['profile','Profile',['From seed',...profiles(p.type)]],
     ['rim','Wheels',rimNames],
     ['stance','Ride height',stanceNames],
@@ -218,9 +323,11 @@ function parts(p){
     ['grille','Grille',grilles.map((t,i)=>i?t[0].toUpperCase()+t.slice(1):'Factory'),custom&&!p.sport],
     ['wing','Spoiler',wingNames,custom&&!p.high&&!p.rugged&&!p.bed&&!p.panel]
   ]
+  if(extras)setup.unshift(['history','Owner history',histories])
   if(extras&&liftingDoors(p))setup.unshift(['hinge','Door hinges',hingeNames])
   const area=el('parts')
   area.classList.toggle('accessories',extras)
+  area.classList.toggle('bike',!!p.cycle)
   area.replaceChildren()
   for(const [key,title,names,enabled=true] of setup){
     const label=document.createElement('label')
@@ -229,7 +336,7 @@ function parts(p){
     const field=label.querySelector('select')
     if(enabled){
       names.forEach((name,i)=>{
-        if(key==='lamp'&&(p.sport?![0,1,7,8,9,10,11].includes(i):i===11&&p.F-p.front<=.601))return
+        if(!p.cycle&&key==='lamp'&&(p.sport?![0,1,7,8,9,10,11].includes(i):i===11&&p.F-p.front<=.601))return
         field.append(new Option(name,i))
       })
       field.value=item.order.spec?.[key]||0
@@ -246,26 +353,39 @@ function parts(p){
     area.append(label)
   }
   const note=document.createElement('p')
-  note.textContent=extras?'Only compatible fittings are shown. Roof loads replace the sunroof and aerial.':
+  note.textContent=p.cycle?(extras?'The game code keeps these fittings. Luggage changes how much you can carry.':
+    'Reroll keeps your choices. Select From seed to vary a part again.'):extras?'Only compatible fittings are shown. Roof loads replace the sunroof and aerial.':
     'Parts and paint are included in the game code. Reroll keeps your parts, proportions and custom paint mix.'
   area.append(note)
 }
 function display(){
+  rig.preview.close()
   rig.finishDoor()
+  const next=cycleIndex.get(item.order.key)?.kind??'car',change=kind!==next
+  selectKind(next)
+  garage.set(kind,item)
+  const sidecar=cycleIndex.get(item.order.key)?.flags.includes('side')
+  el('previewLift').hidden=kind==='car'||sidecar
+  el('crew').hidden=!sidecar
+  if(!sidecar&&options.rider==='crew')options.rider=el('rider').value='hiker'
   const p=studio.set(item.order,{...options})
+  if(change)rig.aim('angle')
   const {key,scheme,variant}=item.order
   el('name').textContent=p.type.name
   el('category').textContent=p.type.group
   el('era').textContent=p.era
   el('profile').textContent=p.design.name
+  el('ownerName').textContent=p.owner.name
+  el('owners').setAttribute('aria-label','Compare owner histories · '+p.owner.name)
   el('length').textContent=metres(p.L)
-  el('width').textContent=metres(p.w*2)
+  el('width').textContent=metres(p.sidecar?p.w+p.handleW+.127:p.w*2)
   el('wheelbase').textContent=metres(p.axles.at(-1)-p.axles[0])
   el('paintName').textContent=item.order.spec?.paint!=null?'Custom mix':schemes[scheme].name
   el('type').value=key
   el('seed').value=item.seed
   el('seed').placeholder=item.seed?'Seed':'Imported build'
-  el('status').textContent=range[variant].name+'   /   '+studio.triangles.toLocaleString('en-GB')+' triangles'
+  el('status').textContent=(p.cycle?(p.pedal?p.fixed?'Fixed gear':p.gears+' speed':p.electric?'Electric':p.max+' km/h')+
+    '   /   '+p.kg+' kg   /   '+p.capacity+' kg luggage':range[variant].name)+'   /   '+p.owner.name+'   /   '+studio.triangles.toLocaleString('en-GB')+' triangles'
   const palette=[...new Set([...p.type.palette,8,20,3,7,11,17,1,26,37,44])].slice(0,8)
   if(!palette.includes(scheme))palette[7]=scheme
   if(item.order.spec?.paint!=null)palette[7]=-1
@@ -291,10 +411,12 @@ function display(){
 function update(){
   rig.finishDoor()
   studio.update(options)
-  rig.flashing=options.lights&&['police','pursuit','sheriff','ambulance','fire','medic','rescue','patrol','wrecker','linesman','refuse','carrier','plough','sweeper','airport','ladder'].includes(item.order.key)
+  if(rig.preview.active)rig.preview.refresh()
+  rig.flashing=options.lights&&['police','pursuit','sheriff','ambulance','fire','medic','rescue','patrol','wrecker','linesman','refuse','carrier','plough','sweeper','airport','ladder','interceptor','response'].includes(item.order.key)
   rig.request()
 }
 function setItem(value,refresh=true){
+  if((cycleIndex.get(value.order.key)?.kind??'car')!==kind)refresh=true
   item=value
   if(refresh)leaf=0
   display()
@@ -313,7 +435,7 @@ function sameStyle(seed){
   return value
 }
 function parseInput(text){
-  if(/^em1-/i.test(text))return decode(text)
+  if(/^e[mb]1-/i.test(text))return decode(text)
   return sameStyle(text)
 }
 function alternative(){
@@ -327,7 +449,7 @@ function roll(){
 }
 function randomVehicle(){
   let value
-  do{value=make(newSeed())}while(value.order.key===item.order.key)
+  do{value=make(newSeed(),bodies[Math.floor(Math.random()*bodies.length)].key)}while(value.order.key===item.order.key)
   setItem(value)
 }
 function support(){
@@ -335,10 +457,14 @@ function support(){
   const game=new URL(location.protocol==='file:'?'./Elsewhere 3D.html':'/',location.href)
   if(new URLSearchParams(location.search).get('capture')==='off')game.searchParams.set('capture','off')
   game.searchParams.set('motor',code)
-  dialog('Drive this build',
+  if(item.seed)game.searchParams.set('motorSeed',item.seed)
+  const riding=studio.p.cycle
+  dialog(riding?'Ride this build':'Drive this build',
     '<p>Start a game in <b>Exploration</b>. The Motor Book will open with this vehicle ready. Face a clear road and choose <b>Spawn in front of me</b>.</p>'+
     '<a class="solid orange" id="launch" target="_blank" rel="noopener">Open Elsewhere 3D'+icon('arrow')+'</a>'+
     (game.protocol==='file:'?'<p>Keep <b>Elsewhere 3D.html</b> beside this file to open the game directly.</p>':'')+
+    (riding?'<p><b>W</b> '+(studio.p.pedal?'pedals. Hold <b>Shift</b> for a sprint':'opens the throttle')+
+      '. Use <b>A / D</b> to steer, <b>S</b> to brake and <b>E</b> to get on or off.</p>':'')+
     '<h3>Already playing?</h3><p>Press <b>Shift + V</b>, paste this code and choose <b>Apply</b>.</p>'+
     '<input aria-label="Game code" readonly id="buildCode"><button class="solid" id="again">'+icon('copy')+'Copy code</button>'+
     '<p>The code keeps the body, mechanical setup and paint. Preview lighting, pose and wear stay in the studio.</p>')
@@ -362,7 +488,7 @@ async function copy(field){
 }
 function importCode(){
   dialog('Load a build','<p>Paste a Motor Pool code to restore a vehicle and its paint.</p><form id="loadForm">'+
-    '<input id="source" aria-label="Build code" required autofocus maxlength="80" autocomplete="off" placeholder="EM1-…" spellcheck="false">'+
+    '<input id="source" aria-label="Build code" required autofocus maxlength="80" autocomplete="off" placeholder="EM1-… or EB1-…" spellcheck="false">'+
     '<p role="alert" id="invalid"></p><button class="solid orange" type="submit">Load build</button></form>')
   el('loadForm').onsubmit=e=>{
     e.preventDefault()
@@ -395,7 +521,7 @@ function showStrip(){
   pressed(el('variety'),!related)
   pressed(el('related'),related)
   const seed=related?item.seed||item.order.stamp:edition
-  cards(el('strip'),lineUp(leaf,seed,related?item.order.key:null,shelfSize()).map(galleryEntry),related?'profiles':false)
+  cards(el('strip'),lineUp(leaf,seed,related?item.order.key:null,shelfSize(),kind).map(galleryEntry),related?'profiles':false)
 }
 function library(){
   const shelf=workspace==='saved'
@@ -405,7 +531,8 @@ function library(){
   const list=all.map(galleryEntry).filter(entry=>matches(entry,group,el('find').value))
   el('collection').textContent=(shelf?'Saved':'Catalogue')+' / '+list.length
   each('[data-group]',b=>pressed(b,b.dataset.group===group))
-  el('groups').hidden=!all.length
+  el('ranges').hidden=shelf
+  el('groups').hidden=!all.length||shelf
   el('empty').hidden=!!list.length
   el('empty').textContent=all.length?'No matching styles. Try another name, year or category.':'Use the bookmark on a vehicle to save a build on this device.'
   cards(el('grid'),list,shelf)
@@ -414,6 +541,7 @@ function page(name,replace=false){
   const before=workspace
   workspace=name
   const main=name==='studio'
+  if(!main)rig.preview.close()
   el('studio').hidden=!main;el('library').hidden=main
   each('nav [data-page]',b=>{b.classList.toggle('active',b.dataset.page===name);b.setAttribute('aria-current',b.dataset.page===name?'page':'false')})
   if(before!==workspace){group='';el('find').value='';leaf=0}
@@ -427,7 +555,7 @@ function menu(visible){
   el('export').setAttribute('aria-expanded',String(visible))
 }
 function posterDialog(){
-  dialog('Catalogue poster','<p>Print all '+bodies.length+' styles on one PNG. Enter a seed for the whole catalogue or leave it blank for the factory selection.</p>'+
+  dialog('Catalogue poster','<p>Print '+kindNames[kind].toLowerCase()+' · all '+bodies.length+' styles on one PNG. Enter a seed for the whole catalogue or leave it blank for the factory selection.</p>'+
     '<form id="posterForm"><label class="label">Catalogue seed<input id="posterSeed" maxlength="96" placeholder="Factory selection" autocomplete="off"></label>'+
     '<button class="solid orange" type="submit">Export poster</button></form>')
   const field=el('posterSeed')
@@ -445,7 +573,8 @@ async function exportTo(action,start){
   try{
     if(action==='image'){
       const s=gallery.preview
-      s.set(item.order,{...options,shadow:false})
+      if(studio.p.cycle)await s.rider(studio.options.rider)
+      s.set(item.order,{...studio.options,shadow:false})
       s.draw(2560,1600,rig.yaw,rig.pitch,Math.min(1.04,rig.zoom),rig.time*.001)
       await savePNG(s.gl.domElement,fileName(item.order))
     }else if(action==='model'){
@@ -463,7 +592,7 @@ async function exportTo(action,start){
           meter.value=count
           status.textContent=count===meter.max?'Writing image…':'Rendering vehicles · '+count+' / '+meter.max
           return dialog.open&&meter.isConnected
-        })
+        },bodies)
         if(!canvas)return
         el('cancelPrint').hidden=true
         await savePNG(canvas,'Elsewhere-Motor-Pool')
@@ -494,11 +623,12 @@ async function exportTo(action,start){
   }finally{exporting=false}
 }
 function bind(){
-  for(const group of categories){
-    const opt=document.createElement('optgroup')
-    opt.label=group
-    for(const b of bodies)if(b.group===group)opt.append(new Option(b.name,b.key))
-    el('type').append(opt)
+  for(const elId of ['kinds','ranges'])for(const [id,title] of Object.entries(kindNames)){
+    const button=document.createElement('button')
+    button.dataset.kindButton=id
+    button.innerHTML=icon(id)+title
+    button.onclick=()=>switchKind(id)
+    el(elId).append(button)
   }
   el('type').onchange=e=>setItem(make(item.seed||newSeed(),e.target.value))
   el('random').onclick=randomVehicle
@@ -506,8 +636,9 @@ function bind(){
   el('done').onclick=()=>advanced(false)
   for(const id of ['components','dimensions','fittings'])el(id).onclick=()=>customise(id)
   el('factory').onclick=()=>{
-    const fields=tab==='dimensions'?adjustments:tab==='fittings'?['hinge',...fittings.map(([k])=>k)]:
+    const fields=tab==='dimensions'?adjustments:studio.p.cycle?cycleControls(studio.p,tab==='fittings').map(([k])=>k):tab==='fittings'?['hinge',...fittings.map(([k])=>k)]:
       ['profile','rim','lamp','wing','grille','stance']
+    if(tab==='fittings')fields.push('history')
     changeParts(Object.fromEntries(fields.map(k=>[k,0])))
   }
   el('seed').oninput=changeSeedText
@@ -517,6 +648,22 @@ function bind(){
     const wreck=options.weather==='wreck'
     if(wreck!==!!options.wreck){options.wreck=wreck;display()}
     else update()
+  }
+  el('rider').onchange=async()=>{
+    const field=el('rider'),name=field.value
+    try{
+      field.setAttribute('aria-busy','true')
+      await studio.rider(name)
+      if(name!==field.value)return
+      options.rider=name
+      update()
+    }catch(error){
+      console.error(error)
+      field.value=options.rider||''
+      toast('Could not load this rider.')
+    }finally{
+      if(name===field.value)field.removeAttribute('aria-busy')
+    }
   }
   el('night').onclick=()=>{
     options.shade=1-options.shade
@@ -534,6 +681,7 @@ function bind(){
     if(key==='angle')rig.doors(options.angle)
     else update()
   })
+  el('owners').onclick=compareOwners
   el('paints').onclick=coloursDialog
   el('copy').onclick=()=>copy()
   el('help').onclick=support
@@ -546,14 +694,6 @@ function bind(){
     if(e.target===el('info')&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))el('info').close()
   }
   each('[data-page]',b=>b.onclick=()=>page(b.dataset.page))
-  el('allStyles').innerHTML='All '+bodies.length+' styles'+icon('arrow')
-  for(const name of ['All',...categories]){
-    const b=document.createElement('button')
-    b.dataset.group=name==='All'?'':name
-    b.textContent=name
-    b.onclick=()=>{group=b.dataset.group;library()}
-    el('groups').append(b)
-  }
   el('variety').onclick=()=>{related=false;leaf=0;showStrip()}
   el('related').onclick=()=>{related=true;leaf=0;showStrip()}
   el('prev').onclick=()=>{leaf--;showStrip()}
@@ -577,7 +717,13 @@ function bind(){
     el('file').value=''
   }
   window.addEventListener('keydown',e=>{
-    if(e.altKey||e.metaKey||e.ctrlKey||el('info').open||e.target.matches('input,select,textarea'))return
+    if(e.altKey||e.metaKey||e.ctrlKey||el('info').open)return
+    if(e.key==='Escape'&&rig.preview.active&&el('downloads').hidden){
+      e.preventDefault()
+      el('liftClose').click()
+      return
+    }
+    if(e.target.matches('input,select,textarea'))return
     const k=e.key.length===1?e.key.toLowerCase():e.key
     if(k==='Escape'&&!el('downloads').hidden){menu(false);return}
     if(workspace!=='studio'||k===' '&&e.target.closest('button'))return
@@ -599,6 +745,7 @@ try{load(localStorage.getItem(storeKey)||'[]')}catch{}
 try{
   studio=new Studio(el('vehicle'))
   rig=new CameraRig(studio)
+  rig.preview=liftControls(studio,rig,options,toast)
   item=route()
   bind()
   page(workspace,true)

@@ -1,4 +1,4 @@
-import {add,dir,dist2,heading,normal,random,hash,sub,tileAt} from './geo.js'
+import {add,area,boxMid,centroid,contains,dir,dist2,heading,normal,random,hash,sub,tileAt} from './geo.js'
 import {domestic} from './plots.js'
 
 // Reuse the furnished floor's flood from its front door. A point sampled
@@ -20,7 +20,7 @@ export function household(tile,room,grid,out){
   }
 }
 
-// Every outdoor encounter has an address or a stranded vehicle. The
+// Each street spawn has an address or a stranded vehicle. The
 // building's sector owns the encounter even if its pavement crosses a
 // streaming boundary. A road on its own supplies no population.
 export function streetPopulation(tile){
@@ -58,9 +58,28 @@ export function gathering(d){
   const rng=random(hash('group/'+d.key,d.seed))
   const corner=!site&&d.doors.length>6&&d.spawns.find(s=>!s.room&&!s.wreck)
   if(corner)score=2
-  if(!score||rng()>.18+score*.087)return null
-  const anchor=site?.p[0]||corner.p
-  let best=32**2,p=anchor
+  let anchor=site?.p[0]||corner?.p
+  if(score){
+    if(rng()>.18+score*.087)return null
+  }else{
+    // Military facilities in the atlas consist of a single polygon with
+    // no doors or access roads. Sample the clipped area on the owning
+    // sector only. Keep point-based gatherings and their RNG unchanged.
+    const chance=rng()
+    for(const f of d.features){
+      if(f.kind!=='area'||!f.id)continue
+      const t=f.tags,military=t.landuse==='military'
+      const density=military?.115:t.landuse==='construction'||t.landuse==='quarry'?.07:t.natural==='beach'?.035:0
+      if(!density||Math.abs(area(f.p))<80)continue
+      const centre=military&&f.box&&tileAt(boxMid(f.box))===d.key
+      if(!centre&&chance>density)continue
+      const p=centroid(f.p)
+      if(tileAt(p)!==d.key||!contains(p,f.p)||f.holes?.some(h=>contains(p,h)))continue
+      site=f;anchor=p;score=military?3:1;break
+    }
+    if(!site)return null
+  }
+  let best=site?.kind==='area'?0:32**2,p=anchor
   for(const s of d.spawns){
     if(s.room||s.wreck)continue
     const q=dist2(anchor,s.p)

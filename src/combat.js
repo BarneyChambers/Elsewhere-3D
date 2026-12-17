@@ -1,5 +1,6 @@
 import {strikeWindow} from './window-repair.js'
 import {crawling} from './injury.js'
+import {blades,weaponMove} from './melee-kit.js'
 import {add,sub,unit,dot,dist,dist2,facing,heading,turn,clamp} from './geo.js'
 
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
@@ -22,10 +23,24 @@ const floor=(g,z)=>z.floorY??g.space.height(z.p)
 // The mechanic has a shorter arm span and a different hip origin. These
 // distances include the depth of the infected's animated upper body.
 const range=g=>g.outfit==='female-mechanic'?.878:g.outfit==='fisherman'?.937:.981
+// The front hand limits extension on long tools. At contact the two
+// wrists must still reach both grips without stretching the forearms.
+function toolReach(g,style){
+  const {family,grip,length,n}=style
+  const braced=family==='saw'||n===150
+  const inset=braced?.37:grip?.163+grip*.00081:
+    family==='cut'?.211-length*.0001:family==='stab'?.126:.153
+  const span=range(g)-(g.outfit==='female-mechanic'?.044:g.outfit==='fisherman'?.014:0)
+  const crouch=g.crouch?(grip?.209:.083):0
+  return Math.max(.748,span+style.reach-inset-crouch)
+}
 function mark(g,z){
   if(crawling(z))return {p:add(z.p,facing(z.yaw),.24),y:floor(g,z)+.38*z.scale}
   const y=floor(g,z)+(z.model%4===2?1.13:1.23)*z.scale
-  return {p:add(z.p,unit(sub(g.p,z.p)),.079*z.scale),y:clamp(y,g.y+.96,g.y+1.474)}
+  // From a low stance the same weapon meets the waist rather than
+  // reaching up above the survivor's head to strike the chest.
+  const low=g.crouch&&g.equip.blade?.315:0
+  return {p:add(z.p,unit(sub(g.p,z.p)),.079*z.scale),y:clamp(y,g.y+.96,g.y+1.474)-low}
 }
 function candidates(g,yaw,r,cone,preferred){
   const u=facing(yaw),out=[]
@@ -118,7 +133,8 @@ export class Melee{
     if(g.time>this.linkUntil)this.index=0
     const blade=!!g.equip.blade&&!shove
     const kind=shove?'shove':this.counter?(blade?'riposte':'counter'):(blade?cuts:chain)[this.index]
-    const move=moves[kind]
+    const style=blade&&blades[g.equip.blade]
+    const move=style?weaponMove(style,kind):moves[kind]
     const cost=move.cost*(g.equip.hands?.8:1)
     if(g.stamina<cost){
       if(this.queue)g.message('Catch your breath',1.22)
@@ -126,19 +142,20 @@ export class Melee{
       return
     }
     this.queue=null
-    const reach=range(g)+(blade?.785:shove?-.03:0)
-    const target=candidates(g,g.camYaw,reach+.555,shove?.31:.547,this.counter?.foe)[0]
+    const reach=style?toolReach(g,style):range(g)+(blade?.785:shove?-.03:0)
+    const target=candidates(g,g.camYaw,reach+.555,move.cone??(shove?.31:.547),this.counter?.foe)[0]
     const foe=target?.z
     const yaw=foe?heading(sub(foe.p,g.p)):g.camYaw
-    this.active={kind,move,foe,reach,from:g.yaw,yaw,start,age:0,previous:0,pause:0,
+    this.active={kind,move,foe,reach,style,from:g.yaw,yaw,start,age:0,previous:0,pause:0,
       step:0,budget:clamp((target?.d||0)-reach,0,.532),point:foe&&mark(g,foe)}
     this.index=shove||this.counter?0:(this.index+1)%chain.length
     this.linkUntil=start+move.end+.37
     this.readyUntil=start+move.end+1.22
     this.counter=null
     g.attack=1;g.stamina-=cost
-    g.sound(blade?'sword':'swing',null,kind==='jab'?.81:kind==='cross'?1:1.24)
-    g.horde.hear(g.p,shove?13:8)
+    if(style)g.sound('meleeSwing',null,.71+.21*style.mass)
+    else g.sound(blade?'sword':'swing',null,kind==='jab'?.81:kind==='cross'?1:1.24)
+    g.horde.hear(g.p,style?.family==='saw'?29:shove?13:8)
   }
   // Self-propelled motion uses the same swept capsule as walking. No step
   // on a miss, across a ledge, into water or against an explicit retreat.
@@ -168,7 +185,7 @@ export class Melee{
     const {kind,move}=a,shove=kind==='shove',blade=!!move.clip,sweep=kind==='hook'||blade
     // Test again at the contact frame. A doorway can close, another infected
     // can step in front, or the original target can already be down.
-    const targets=candidates(g,g.yaw,a.reach+(shove?.238:.126),shove?.273:sweep?.459:.726,a.foe)
+    const targets=candidates(g,g.yaw,a.reach+(shove?.238:a.style?.052:.126),move.cone??(shove?.273:sweep?.459:.726),a.foe)
     if(!targets.length){
       if(strikeWindow(g,a.reach+.159))a.pause=move.hold
       return
@@ -177,14 +194,15 @@ export class Melee{
     a.point=mark(g,z);a.pause=move.hold;a.age=move.hit;a.foe=z
     g.attack=1-a.age/move.end
     const damage=(move.damage+g.skill('fight')*(shove?.4:1.87))*(g.equip.hands?1.17:1)
-    const hits=Math.min(targets.length,shove?4:blade?kind==='turn'?4:3:sweep?2:1)
+    const hits=Math.min(targets.length,move.limit??(shove?4:blade?kind==='turn'?4:3:sweep?2:1))
     for(let i=0;i<hits;i++){
       const target=targets[i].z
       g.horde.hurt(target,damage*(i===0?1:shove?.76:blade?.72:.48),1,null,true)
       recoil(g,target,move,move.hand,i===0?1:shove?.81:.48)
     }
-    this.event={...a.point,at:g.time,kind,side:move.hand,hits,down:z.hp<=0}
-    g.sound(shove?'shove':blade?'clang':sweep||kind==='counter'?'heavy':'strike',z.p,kind==='jab'?.87:1)
+    this.event={...a.point,at:g.time,kind,side:move.hand,hits,down:z.hp<=0,weapon:a.style?g.equip.blade:null}
+    if(a.style)g.sound('meleeHit',z.p,.81+.16*a.style.mass)
+    else g.sound(shove?'shove':blade?'clang':sweep||kind==='counter'?'heavy':'strike',z.p,kind==='jab'?.87:1)
     g.horde.hear(g.p,shove||sweep?16:11)
   }
   block(g,z){

@@ -1,3 +1,4 @@
+import {isBike} from './cycles/catalogue.js'
 import {SIZE,HALF,GRID,TAU,tile,street,width,water} from './geo.js'
 
 // The chart is north up like the field map. One sector across on foot,
@@ -273,7 +274,7 @@ function expeditionMark(c,pixel,flag,colour='#93f3c4'){
 }
 
 export function minimap(g,canvas,enabled=true,objective,partner,meeting){
-  if(!enabled||g.glasses||g.photo||g.dead||g.driving&&g.telemetry){
+  if(!enabled||g.glasses||g.photo||g.dead||g.driving&&g.telemetry&&!isBike(g.vehicles?.[g.driving])){
     if(!canvas.hidden){
       canvas.hidden=true
       const chart=sheets.get(canvas)

@@ -1,3 +1,6 @@
+import {serviceKit} from './service-kit.js'
+import {personalDetails} from './personal.js'
+import {buildBike} from '../cycles/build.js'
 import {Sheet,joint,M,rubber,iron,signs} from './mesh.js'
 import {shell,seams,undercarriage} from './skin.js'
 import {greenhouse} from './glass.js'
@@ -46,6 +49,7 @@ function interior(m,p){
 }
 export function assemble(p,lod=0){
   const m=new Sheet(p,lod)
+  if(p.cycle)return buildBike(m,p)
   if(m.near&&p.key!=='trike'&&!['formula','racer','machine','cart','brass','buggy'].includes(p.form))undercarriage(m,p)
   if(p.bus)omnibus(m,p)
   else if(p.truck)lorry(m,p)
@@ -70,6 +74,8 @@ export function assemble(p,lod=0){
     if(p.key==='stepside')stepside(m,p)
     if(p.open&&p.rugged)cage(m,p)
   }
+  if(p.payload.duty)serviceKit(m,p)
+  personalDetails(m,p)
   options(m,p)
   if(!p.single&&p.form!=='cart')interior(m,p)
   wheels(m,p)

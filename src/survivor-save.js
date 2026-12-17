@@ -1,22 +1,28 @@
+import {isBike,hasSidecar} from './cycles/catalogue.js'
+import {readOrder,seedLabel} from './coach/catalogue.js'
 import {validRoadLife} from './road-life.js'
 import {validNotes} from './field-log.js'
 import {validFamilies} from './husbandry.js'
 import {validStudy} from './trade-school.js'
 import {validPack} from './trail-library.js'
 import {validGarments} from './garment-care.js'
+import {validate as validateWardrobe} from './wardrobe/wardrobe.js'
 import {validShelter} from './shelter-care.js'
 import {validRules} from './world-rules.js'
 import {gameFormat} from './game.js'
 import {validCondition} from './wellbeing.js'
 import {items} from './items.js'
 import {usedSlots} from './packing.js'
-import {guns} from './field-kit.js'
+import {guns,weapons,loanSize} from './field-kit.js'
+import {opticChoices} from './weapon-design.js'
 import {MAX_INFECTED} from './horde.js'
 import {cars} from './car-models.js'
 import {validSetup} from './tuning.js'
 import {airframes,liveries} from './airframes.js'
 import {outfits} from './survivor.js'
 import {outfits as professions} from './professions.js'
+import {validAttire} from './wardrobe/encounters.js'
+import {ownsOutfit} from './wardrobe/costume-loot.js'
 import {validBar} from './action-bar.js'
 import {skies} from './climate.js'
 import {seasonalCrop} from './fieldwork.js'
@@ -68,7 +74,11 @@ function inventory(bag,field){
 }
 function checkInventory(s){
   inventory(s.bag,'backpack inventory')
+  if(s.loan!==undefined||s.loanCount!==undefined)check(s.testKit===true&&text(s.loan)&&Object.hasOwn(weapons,s.loan)&&
+    integer(s.loanCount,1,Math.min(s.bag[s.loan]||0,loanSize(s.loan))),'playtest rack')
   if(s.actionBar!==undefined)check(validBar(s.actionBar),'action bar')
+  if(s.gunOptics!==undefined)for(const [gun,key] of entries(s.gunOptics,'weapon sights'))
+    check(Object.hasOwn(guns,gun)&&opticChoices(gun).includes(key),'weapon sights')
   for(const [slot,key] of entries(s.equip,'equipment')){
     const matches=slot==='pulse'?key==='pulse':typeof key==='string'&&Object.hasOwn(items,key)&&items[key].slot===slot
     check(matches&&Object.hasOwn(s.bag,key),'equipped items')
@@ -76,7 +86,7 @@ function checkInventory(s){
   check(!(s.equip.gun&&s.equip.blade),'equipped items')
   // packing() builds one cell per stack. Allow old overfull bags, while
   // bounding the work even when a tiny file claims billions of items.
-  check(usedSlots(s.bag,s.equip,s.testKit)<=4096,'backpack size')
+  check(usedSlots(s.bag,s.equip,s.testKit,s.loan,s.loanCount)<=4096,'backpack size')
   for(const [,bag] of entries(s.cache,'stored inventory'))inventory(bag,'stored inventory')
   if(s.taps!==undefined)for(const [,n] of entries(s.taps,'sink reserves'))
     check(integer(n,0,reserveBottles),'sink reserves')
@@ -104,6 +114,18 @@ function checkTransport(s){
   const pose=v=>record(v)&&point(v.p)&&direction(v.u)&&finite(v,'yaw','y')
   for(const [key,v] of entries(vehicles,'vehicles')){
     check(pose(v)&&v.id===key&&integer(v.model,0,cars.length-1),'vehicle position or model')
+      if(v.motorSeed!==undefined)check(seedLabel(readOrder(key.slice(key.lastIndexOf('~')+1)),v.motorSeed),'vehicle seed')
+    if(key.includes('~EB1-')){
+      check(isBike(v)&&!v.tow&&!v.tumble,'bike build')
+      if(v.crank!==undefined)check(within(v.crank,-2*Math.PI,2*Math.PI),'pedal angle')
+      if(v.lean!==undefined)check(within(v.lean,-Math.PI/2,Math.PI/2),'bike lean')
+    }
+    if(v.tip!==undefined||v.fall!==undefined){
+      check(isBike(v)&&!hasSidecar(v)&&s.driving!==key&&within(v.tip??0,-1.57,1.57),'bike position')
+      const f=v.fall
+      if(f!==undefined)check(record(f)&&[1,-1].includes(f.side)&&within(f.delay,0,2)&&within(f.speed,-8,12)&&
+        (f.hit===undefined||f.hit===true)&&(!v.tip||f.side===Math.sign(v.tip)),'bike fall')
+    }
     if(v.incident!==undefined)check(['collision','breakdown','abandoned'].includes(v.incident),'vehicle incident')
     check(within(v.hp)&&within(v.fuel)&&Number.isFinite(v.v),'vehicle condition')
     if(v.fuelLog!==undefined)check(record(v.fuelLog)&&finite(v.fuelLog,'metres','litres')&&
@@ -148,7 +170,8 @@ function checkActors(s){
   let living=0
   for(const z of enemies){
     check(record(z)&&id(z.id)&&!ids.has(z.id)&&point(z.p)&&point(z.home)&&finite(z,'hp','yaw','pace','scale')&&
-      integer(z.model,1,8)&&z.scale>0&&occupation(z.outfit),'infected')
+      integer(z.model,1,8)&&z.scale>0&&occupation(z.outfit)&&
+      (z.attire===undefined||validAttire(z.attire)),'infected')
     ids.add(z.id)
     if(z.hp>0)living++
   }
@@ -163,7 +186,8 @@ function checkActors(s){
       check(s.mode==='horde'&&!enemies.length&&list(r.travellers,'travellers').length===r.remaining,'travellers')
       for(const z of r.travellers){
         check(record(z)&&id(z.id)&&!ids.has(z.id)&&occupation(z.outfit)&&Number.isFinite(z.hp)&&z.hp>0&&
-          (z.missing===undefined||integer(z.missing,0,15)),'travelling infected')
+          (z.missing===undefined||integer(z.missing,0,15))&&
+          (z.attire===undefined||validAttire(z.attire)),'travelling infected')
         ids.add(z.id)
       }
     }
@@ -247,6 +271,7 @@ export function validateSurvivor(state,seed=state?.seed){
   check(within(state.health)&&state.health>0,'health')
   if(state.wellbeing!==undefined)check(validCondition(state.wellbeing),'personal condition')
   if(state.garments!==undefined)check(validGarments(state.garments),'clothing care')
+  if(state.wardrobe!==undefined)check(ownsOutfit(state,validateWardrobe(state.wardrobe)),'costume ownership')
   if(state.tradeskills!==undefined)check(validStudy(state.tradeskills),'trades')
   if(state.trailPack!==undefined)check(state.mode!=='horde'&&validPack(state.trailPack,state.seed),'trail pack')
   if(state.shelter!==undefined)check(state.mode==='survival'&&validShelter(state.shelter,state),'shelter')
@@ -268,7 +293,8 @@ export function validateSurvivor(state,seed=state?.seed){
   if(state.fieldNotes!==undefined)check(validNotes(state.fieldNotes,point),'field notes')
   if(stats?.broadcast!==undefined)check(integer(stats.broadcast,0,Math.floor(state.clock/360)),'local radio')
   check(record(stats)&&['kills','searched','built','crafted'].every(k=>integer(stats[k]))&&
-    finite(stats,'distance','driven')&&stats.distance>=0&&stats.driven>=0,'statistics')
+    finite(stats,'distance','driven')&&stats.distance>=0&&stats.driven>=0&&
+    ['cycled','motorcycled'].every(k=>stats[k]===undefined||Number.isFinite(stats[k])&&stats[k]>=0),'statistics')
   checkInventory(state)
   checkTransport(state)
   checkActors(state)

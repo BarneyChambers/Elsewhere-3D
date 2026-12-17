@@ -10,6 +10,10 @@ import {pages,wiki} from '../tools/wiki.mjs'
 test('the wiki connects both projects, every model, all item drops and eight rare occupations',()=>{
   const rows=pages(),group=name=>rows.filter(r=>r.group===name)
   assert.equal(group('Cars').length,range.length)
+  assert.equal(group('Motorbikes').length,60)
+  assert.equal(group('Bicycles').length,30)
+  assert(rows.some(row=>row.id==='riding-bikes'))
+  assert.match(Object.fromEntries(rows.find(r=>r.id==='bike-citybike').facts)['Build code'],/^EB1-citybike-/)
   assert.equal(group('Items').length,Object.keys(items).length)
   assert.equal(group('Infected').length,200)
   assert.equal(group('Infected').filter(r=>r.related.length===4).length,8)

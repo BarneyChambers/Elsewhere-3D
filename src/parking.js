@@ -1,3 +1,4 @@
+import {isBike} from './cycles/catalogue.js'
 import {add,dir,dist2,facing,hash,heading,nearest,random,rect,segDist2,width} from './geo.js'
 import {bodyContact} from './body-contact.js'
 import {assignFleet,shipment} from './delivery.js'
@@ -86,7 +87,7 @@ export function parkedShell(tile,v){
 // seat. Physics rejects corrections over 88 cm. Only recover these deep
 // overlaps onto a clear lane on the same level, never an ordinary contact.
 export function recoverParking(space,v){
-  if(v.tow||v.tumble||v.v||v.lateral||v.spin||v.airborne||!v.u)return
+  if(isBike(v)||v.tow||v.tumble||v.v||v.lateral||v.spin||v.airborne||!v.u)return
   const {halfLength=2.164,halfWidth,roof}=carSpec(v)
   const blocked=(p,y,original)=>space.each(p,3.3,s=>{
     if(s.entity===v.id||s.y>y+roof||s.y+s.h<y+.142||original&&!s.span)return

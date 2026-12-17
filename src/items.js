@@ -1,4 +1,7 @@
-import {guns,gunIds} from './field-kit.js'
+import {guns,gunIds,starterIds} from './field-kit.js'
+import {armory} from './armory.js'
+import {blades} from './melee-kit.js'
+import {ordnance} from './ordnance.js'
 import {registerFood} from './provisions.js'
 import {registerProducts} from './products.js'
 import {registerTrades} from './trade-goods.js'
@@ -7,6 +10,9 @@ import {registerMotoring} from './motor-goods.js'
 import {registerGoods} from './goods.js'
 import {outfits,rewards,profession,outfitLoot} from './professions.js'
 import {random,hash,clamp} from './geo.js'
+import {issued} from './wardrobe/ratings.js'
+import {costumes} from './wardrobe/costume-loot.js'
+import {dress,stats} from './wardrobe/wardrobe.js'
 
 export const items={}
 function item(id,name,group,weight,icon,properties={}){
@@ -56,17 +62,17 @@ for(const [id,name,w,note,icon='box'] of [
   ['matches','Matches',.03,'For lighting a campfire.','fire'],['rag','Old shirt',.26,'Can be torn into cloth.'],
   ['token','Station log',.03,'A page left by a radio operator.','book']
 ])item(id,name,'Supplies',w,icon,{note})
-for(const [id,name,w,slot,note] of [
-  ['satchel','Canvas satchel',.47,'back','An extra row of pockets. Easy to carry.'],
-  ['pack','Trail pack',1.14,'back','A sturdy walking pack with three rows of storage.'],
-  ['ruck','Expedition pack',1.68,'back','A large framed pack for the long road.'],
-  ['cargo','Cargo trousers',.61,'legs','Room for tools in the thigh pockets.'],
-  ['jacket','Field jacket',.81,'body','Four patch pockets and a windproof lining.'],['vest','Padded vest',1.26,'body','Reduces incoming damage.'],
-  ['coat','Insulated coat',.96,'body','Protects against cold and rain.'],['gloves','Work gloves',.31,'hands','Stronger strikes and less fatigue.'],
-  ['trainers','Quiet shoes',.43,'feet','Your footsteps carry less far.'],['boots','Walking boots',.78,'feet','Running costs less stamina.']
+for(const [id,name,slot,note,carry=0] of [
+  ['satchel','Canvas satchel','back','An extra row of pockets. Easy to carry.',3],
+  ['pack','Trail pack','back','A sturdy walking pack with three rows of storage.',8],
+  ['ruck','Expedition pack','back','A large framed pack for the long road.',12],
+  ['cargo','Cargo trousers','legs','Room for tools in the thigh pockets.'],
+  ['jacket','Field jacket','body','Four patch pockets and a windproof lining.'],['vest','Padded vest','body','Reduces incoming damage.'],
+  ['coat','Insulated coat','body','Protects against cold and rain.'],['gloves','Work gloves','hands','Stronger strikes and less fatigue.'],
+  ['trainers','Quiet shoes','feet','Your footsteps carry less far.'],['boots','Walking boots','feet','Running costs less stamina.']
 ]){
-  const [slots,carry]=({satchel:[6,3],pack:[18,8],ruck:[24,12],coat:[6,0],vest:[6,0],cargo:[6,0],jacket:[12,0]})[id]||[0,0]
-  item(id,name,'Equipment',w,'pack',{slot,note,slots,carry})
+  const {weight,storage:slots}=issued[id]
+  item(id,name,'Equipment',weight,'pack',{slot,note,slots,carry})
 }
 for(const [id,name,w,note] of [
   ['wall','Barricade',2.1,'Block a path. Infected can break through.'],['board','Door boards',1.26,'Seal a closed door or patch a broken window.'],
@@ -155,12 +161,24 @@ export function change(bag,k,n){
   else bag[k]=a
 }
 for(const id of gunIds){
-  const {name,mass,note}=guns[id]
-  item(id,name,'Equipment',mass,'bolt',{slot:'gun',note})
+  const {name,mass,note,familyName}=guns[id]
+  item(id,name,'Equipment',mass,'bolt',{slot:'gun',note:starterIds.includes(id)?note:familyName+' · '+note})
 }
 item('ammo','Ammo pouch','Supplies',.009,'pack',{note:'A shared reserve for ranged equipment. Your pack total includes the units already loaded.'})
 item('sword','Wayfarer sword','Equipment',.92,'bolt',{slot:'blade',note:'A chipped cavalry sword with a red silk knot. Chain sweeping cuts, guard and counter. Each swing costs stamina.'})
 item('grenade','Orchard grenade','Supplies',.19,'lure',{note:'A battered green souvenir from the orchard depot. Assign to the action bar to throw one. It bounces, then explodes. Keep clear.'})
+for(const {id,preset,name} of costumes){
+  const mass=Math.round(stats(dress(preset)).weight*100)/100
+  item(id,name,'Equipment',mass,'pack',{costume:preset,value:35,action:'Wear costume',
+    note:'Super rare fancy dress from a fallen infected. Keep the set in your pack to wear it or mix its pieces in J → Condition → Wardrobe.'})
+}
+for(const [id,{name,mass,note,category}] of Object.entries(blades)){
+  item(id,name,'Equipment',mass,'bolt',{slot:'blade',note:category+' · '+note})
+}
+for(const [id,{name,mass,note,category}] of Object.entries(ordnance)){
+  item(id,name,'Supplies',mass,'lure',{throwable:true,note:category+' · '+note})
+}
+const collection=Object.keys(armory),handTools=Object.keys(blades),throwables=Object.keys(ordnance)
 const pools={
   woodland:'wood wood wood herbs thread worms seed',
   crops:'greens greens seed worms',berry:'berries berries herbs seed',
@@ -196,9 +214,18 @@ export function contents(id,kind,seed,skill=0){
   if(kind==='garden')change(bag,'seed',1)
   if(kind==='medical'&&r()<.55)change(bag,'serum',1)
   if(['crate','parts','car','tools'].includes(kind)&&r()<.61){
-    if(r()<.19)change(bag,gunIds[hash(id,seed+327)%gunIds.length],1)
+    // Preserve every original gun and the next draw for the ammo pouch.
+    // A second stream places district pieces in otherwise unarmed stashes.
+    if(r()<.19)change(bag,starterIds[hash(id,seed+327)%starterIds.length],1)
+    else{
+      const depot=random(hash(id+'/field',seed))
+      if(depot()<.23)change(bag,depot.pick(collection),1)
+    }
     change(bag,'ammo',r.int(4,13))
   }
+  const equipment=random(hash(id+'/equipment',seed))
+  if(['tools','crate','home','bag'].includes(kind)&&equipment()<(kind==='tools'?.22:.083))change(bag,equipment.pick(handTools),1)
+  if(['crate','parts','car'].includes(kind)&&equipment()<(kind==='crate'?.17:.065))change(bag,equipment.pick(throwables),equipment.int(1,2))
   const extra=random(hash(id+'/depot',seed))
   if(['crate','tools','parts','car'].includes(kind)&&extra()<(kind==='crate'?.22:.083))change(bag,'grenade',extra.int(1,3))
   if(['tools','crate','home','bag'].includes(kind)&&extra()<(kind==='tools'?.103:.031))change(bag,'sword',1)

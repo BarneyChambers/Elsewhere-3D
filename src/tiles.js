@@ -1,3 +1,4 @@
+import {parkCycles} from './cycles/street.js'
 import {streetPatch} from '../Elsewhere/src/traffic-network.js'
 import {onIslandShelf} from '../Elsewhere/src/isles.js'
 import {fieldSurvey} from '../Elsewhere/app/field-survey.js'
@@ -34,7 +35,8 @@ import {Relief} from './relief.js'
 import {freightYards} from './freight-yard.js'
 import {assignFleet} from './delivery.js'
 import {streetFeatures} from './street-lots.js'
-import {building} from './buildings.js'
+import {building,serviceLocations} from './buildings.js'
+import {venueIndex,nearbyVenues} from './wardrobe/sites.js'
 import {parkHomeCars} from './garage-parking.js'
 import {residentialDrives} from './garage-plans.js'
 import {hillsideDwelling,propertyFloors} from './hillside.js'
@@ -214,6 +216,8 @@ class Sector {
     this.key=tileKey(i,j)
     this.seed=w.s
     this.world=w
+    this.serviceLocations=region.services
+    this.venues=region.venues
     this.env=w.terrainAt(...this.origin)
     this.relief=relief
     this.base=pass==='near'?new BatchLayout(this.origin):new Batch(this.origin)
@@ -384,6 +388,7 @@ class Sector {
     if(mask)out.terrainMaterials=this.terrainMaterials
     if(this.formations.length)out.formations=this.formations
     openParking(this,out.caravans)
+    parkCycles(this,out)
     out.streets=this.streets
     if(this.junctions.length)out.junctions=this.junctions.filter(j=>hits(j.box,this.box)).map(({p,box,surface})=>({p,box,surface}))
     out.fieldwork=fieldSurvey(this.world,this.origin)
@@ -392,6 +397,12 @@ class Sector {
     if(this.cover)out.cover=this.cover
     if(this.socks)out.socks=this.socks
     out.paving=pavingTypes[this.district?.family]||0
+    if(this.district){
+      const {key,lang,metro}=this.district
+      out.census={town:key,language:lang,metro}
+    }
+    const nearby=nearbyVenues(this.venues,this.box)
+    if(nearby.length)out.nearbySites=nearby
     out.surfaces=this.islandFloors??propertyFloors(this).concat(publicFloors(this))
     if(this.fs.some(f=>f.pass)){
       out.pass=true
@@ -418,6 +429,10 @@ class Sector {
       updateShore(out,0)
     }
     out.cluster=gathering({...out,seed:this.seed})
+    if(!out.census&&(out.cluster||out.spawns.length||out.streets?.residents)){
+      const language=this.world.languageAt?.(...this.origin)?.code
+      if(language)out.census={language}
+    }
     // A second door is not a second address for outdoor encounters.
     if(this.shutters)out.doors.push(...this.shutters)
     if(this.garages.size)out.drives=Array.from(this.garages.values(),job=>job.path).filter(f=>hits(f.box,pad(this.box,2)))
@@ -440,7 +455,9 @@ export class Land {
       const islands=onIslandShelf(this.w,bounds)
       const rows=islands?[]:riverSections(this.relief,fs,bounds)
       const decks=islands?null:riverCrossings(this.relief,fs,rows,bounds)
-      this.regions.set(key,{source,fs,profiles:islands?[]:waterProfiles(this.relief,fs),rows,decks})
+      const services=islands?null:serviceLocations(fs,this.w.s)
+      const venues=venueIndex(fs,services)
+      this.regions.set(key,{source,fs,services,venues,profiles:islands?[]:waterProfiles(this.relief,fs),rows,decks})
     }
     return new Sector(this.w,this.relief,i,j,this.regions.get(key),pass).build(detail,pass,mode)
   }

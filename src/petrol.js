@@ -1,3 +1,6 @@
+import {coachPlan} from './coach/plan.js'
+import {isBike} from './cycles/catalogue.js'
+import {motorTank} from './cycles/transmission.js'
 import {range,series} from './range.js'
 import {clamp} from './geo.js'
 
@@ -19,7 +22,7 @@ const ratings=range.map(({model,tune,style,number})=>{
   const litres=Math.round(capacity*(1+.45*mass+.12*power))
   return {mpg,litres,idle:idle*demand,perMetre:gallon/(mile*mpg),kg:tune.kg}
 })
-export const petrolSpec=v=>ratings[series(v).number]
+export const petrolSpec=v=>isBike(v)?motorTank(coachPlan(v)):ratings[series(v).number]
 export const remainingLitres=v=>petrolSpec(v).litres*v.fuel/100
 export const rangeKm=v=>remainingLitres(v)/petrolSpec(v).perMetre/1000
 export const fuelPercent=v=>v.fuel>0&&v.fuel<.1?'<0.1':String(Math.round(v.fuel*10)/10)

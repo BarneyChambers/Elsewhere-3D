@@ -8,12 +8,22 @@ import {lever} from '../src/gearbox.js'
 import {cabins,shiftPoint} from '../src/cabin.js'
 import {onStair,stairHeight} from '../src/stairs.js'
 import {carDoors} from '../src/boarding.js'
+import {coats} from '../src/paint-range.js'
+import {dress,equip} from '../src/wardrobe/wardrobe.js'
+import {restAngle} from '../src/cycles/balance.js'
+import {settleBike} from '../src/cycles/contact.js'
+import {mountBike} from '../src/cycles/mount.js'
+import {tickBoard} from '../src/boarding.js'
+import {cycles} from '../src/cycles/catalogue.js'
+import {footPoint,gripPoint} from '../src/cycles/rig.js'
+import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
+import {coachPlan} from '../src/coach/plan.js'
 import {carRotation} from '../src/driver.js'
 import {Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Survivor,outfits} from '../src/survivor.js'
 import {basis,dot,normal,rect} from '../src/geo.js'
-import {world,advance,flat,aimAt} from './fixture.mjs'
+import {world,advance,flat,aimAt,input} from './fixture.mjs'
 
 // Decode the real bones, curves and geometry in Node. Only the images and
 // material compilation need a browser. No renderer is used in this test.
@@ -25,6 +35,165 @@ async function rig(name){
   const mesh=scene.getObjectByProperty('isSkinnedMesh',true)
   return new Survivor({material:()=>({defines:{}})},name,{root:scene,mesh,animations})
 }
+test('riders keep both hands on steered grips and both boots on moving pedals or pegs',async()=>{
+  const heights={hiker:.161,fisherman:.151,'female-mechanic':.141}
+  for(const [name,height] of Object.entries(heights)){
+    const actor=await rig(name),g=world({mode:'explore',outfit:name})
+    for(const {key} of cycles){
+      const v=orderVehicle(buildOrder('low-tide',key))
+      const p=coachPlan(v)
+      Object.assign(v,{p:[0,0],y:0,u:[1,0],yaw:Math.PI/2,v:4,hp:100,fuel:100})
+      g.camYaw=g.yaw=v.yaw;g.driving=v.id;g.vehicles[v.id]=v
+      const label=name+' / '+key
+      for(const angle of [-.44,0,.44]){
+        for(let n=0;n<(p.pedal?6:1);n++){
+          v.wheelAngle=angle;v.crank=Math.PI*n/3;v.pedalling=p.pedal
+          actor.root.position.set(0,0,0)
+          actor.pose(g,n/10,1/60);actor.root.updateMatrixWorld(true)
+          for(const arm of actor.driver.arms){
+            const grip=arm.palm.clone().applyMatrix4(arm.hand.matrixWorld)
+            assert(grip.distanceTo(new Vector3(...gripPoint(p,arm.side,angle)))<.005,label+' hand')
+          }
+          for(const [i,leg] of actor.feet.legs.entries()){
+            const boot=new Vector3().setFromMatrixPosition(leg.boot.matrixWorld)
+            const [x,y,z]=footPoint(p,i?1:-1,v.crank)
+            assert(boot.distanceTo(new Vector3(x-(p.pedal?.061:.046),y+height,z))<.005,label+' foot')
+          }
+        }
+      }
+    }
+  }
+})
+
+test('all three survivor rigs brace the handlebar and saddle while lifting from either side',async()=>{
+  for(const name of ['hiker','fisherman','female-mechanic']){
+    const actor=await rig(name)
+    for(const key of ['chopper','superbike','scrambler','cargo','citybike','bmx','minimoto']){
+      for(const side of [-1,1]){
+        const g=world({mode:'explore',outfit:name})
+        const v=orderVehicle(buildOrder('light rain',key)),p=coachPlan(v)
+        Object.assign(v,{p:[0,0],y:0,u:[1,0],yaw:Math.PI/2,v:0,hp:100,fuel:100,tip:restAngle(p,side)})
+        g.p=[.1,side*1.8];g.camYaw=g.yaw=v.yaw;g.vehicles[v.id]=v
+        settleBike(g.space,v,p)
+        g.reindex()
+        const b=g.board=mountBike(g,v)
+        const k=b.pickup
+        for(const phase of [0,.25,.5,.75,1]){
+          tickBoard(g,input,b.travel+k.bend+k.lift*phase-b.elapsed)
+          actor.root.position.set(g.p[0],g.y,g.p[1])
+          actor.pose(g,b.elapsed,1/60)
+          actor.root.updateMatrixWorld(true)
+          const hands=actor.driver.arms.map(({hand,palm,goal})=>{
+            const grip=palm.clone().applyMatrix4(hand.matrixWorld)
+            assert(grip.distanceTo(goal)<.005,[name,key,side,phase].join(' / '))
+            return grip
+          })
+          assert(hands[0].distanceTo(hands[1])>.24)
+          assert(!g.driving)
+        }
+      }
+    }
+  }
+})
+
+test('an interrupted heave releases the last solved pose smoothly and hands control back immediately',async()=>{
+  const actor=await rig('hiker')
+  for(const phase of [.1,.57,.91]){
+    const g=world({mode:'explore'}),v=orderVehicle(buildOrder('2','superbike')),p=coachPlan(v)
+    Object.assign(v,{p:[0,0],y:0,u:[1,0],yaw:Math.PI/2,v:0,hp:100,fuel:100,tip:restAngle(p,1)})
+    g.p=[.1,1.8];g.camYaw=g.yaw=v.yaw;g.vehicles[v.id]=v
+    settleBike(g.space,v,p)
+    g.reindex()
+    const b=g.board=mountBike(g,v),k=b.pickup
+    tickBoard(g,input,b.travel+k.bend+k.lift*phase)
+    function pose(dt){
+      actor.root.position.set(g.p[0]+20,g.y,g.p[1]-70)
+      actor.pose(g,g.time,dt)
+      actor.root.updateMatrixWorld(true)
+      return [actor.hips,actor.head,...actor.driver.arms.map(a=>a.hand)].map(a=>a.getWorldPosition(new Vector3()))
+    }
+    const held=pose(1/60)
+    g.interact()
+    assert(!g.board&&!g.driving&&v.fall)
+    const letGo=pose(1/60)
+    for(let i=0;i<held.length;i++)assert(held[i].distanceTo(letGo[i])<.068)
+    for(let i=0;i<24;i++)pose(1/60)
+    assert.equal(actor.balance.release.weight,0)
+  }
+})
+
+test('a riding helmet replaces loose headwear only for the ride and respects fitted helmets',async()=>{
+  const actor=await rig('hiker'),g=world({mode:'explore'})
+  const base=dress(1,701),hat=equip(base,'stetson')
+  const shape=()=>actor.clothes.geometry.attributes.position.array.slice()
+  const fit=state=>{
+    g.wardrobe=state
+    actor.pose(g,g.time,1/60)
+    return shape()
+  }
+  const onFoot=fit(hat)
+  for(const key of ['citybike','superbike']){
+    const v=orderVehicle(buildOrder('bright sky',key))
+    Object.assign(v,{p:[0,0],y:0,u:[1,0],yaw:Math.PI/2,v:1,hp:100,fuel:50})
+    g.driving=v.id;g.vehicles[v.id]=v
+    const riding=fit(hat)
+    assert(actor.helmet.mesh&&!actor.mesh.visible)
+    assert.notEqual(riding.length,onFoot.length)
+    const same=actor.clothes
+    actor.pose(g,g.time,1/60)
+    assert.equal(actor.clothes,same)
+    assert.deepEqual(riding,fit(base))
+    const own=fit(equip(base,'hardHat'))
+    assert(!actor.helmet.mesh)
+    assert.notEqual(own.length,riding.length)
+    assert.deepEqual(fit(hat),riding)
+    g.driving=null
+    assert.deepEqual(fit(hat),onFoot)
+    assert(!actor.helmet.mesh)
+    assert.deepEqual(g.wardrobe,equip(base,'stetson'))
+  }
+})
+
+test('sidecar boots stay inside the footwell and taking the helmet off restores the head',async()=>{
+  for(const name of ['hiker','fisherman','female-mechanic']){
+    const actor=await rig(name),g=world({mode:'explore',outfit:name})
+    const {mesh}=actor,geo=mesh.geometry,original=geo.index.array.slice()
+    const feet=[]
+    for(let i=0;i<geo.attributes.position.count;i++){
+      const bone=mesh.skeleton.bones[geo.attributes.skinIndex.getX(i)]
+      if(/Foot|Toe/.test(bone.name))feet.push(i)
+    }
+    assert(feet.length)
+    for(const key of ['sidecar','outfit','superbike','citybike']){
+      const v=orderVehicle(buildOrder('10',key)),p=coachPlan(v)
+      Object.assign(v,{p:[0,0],y:0,u:[1,0],yaw:Math.PI/2,v:3,hp:100,fuel:100})
+      g.camYaw=g.yaw=v.yaw;g.driving=v.id;g.vehicles[v.id]=v
+      g.p=[0,0];g.y=0;g.passenger=p.sidecar
+      actor.root.position.set(0,0,0)
+      actor.pose(g,0,1/60);actor.root.updateMatrixWorld(true)
+      assert.equal(actor.helmet.mesh.parent,actor.head)
+      assert.notDeepEqual(geo.index.array,original)
+      if(p.sidecar){
+        for(const i of feet){
+          const a=new Vector3().fromBufferAttribute(geo.attributes.position,i)
+          mesh.applyBoneTransform(i,a).applyMatrix4(mesh.matrixWorld)
+          assert(a.y>.298&&a.x-p.seatX<.752&&Math.abs(a.z-p.sideZ)<.278,name+' / '+key)
+        }
+      }
+      const first=actor.helmet.mesh
+      v.finish=3
+      actor.pose(g,.25,1/60)
+      assert.notEqual(actor.helmet.mesh,first)
+      const paint=actor.helmet.mesh.geometry.attributes.surfaceData
+      assert(Array.from({length:paint.count},(_,i)=>paint.getY(i)).includes(coats[3][1]))
+      g.driving=null;g.passenger=false
+      actor.pose(g,.5,1/60)
+      assert(!actor.helmet.mesh)
+      assert.deepEqual(geo.index.array,original)
+    }
+  }
+})
+
 function clearance(actor,g){
   const mesh=actor.mesh,pos=mesh.geometry.attributes.position,v=new Vector3()
   actor.root.updateMatrixWorld(true)

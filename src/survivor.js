@@ -1,3 +1,5 @@
+import {Helmet} from './cycles/helmet.js'
+import {fitSurvivor,hasFittedHelmet} from './wardrobe/live.js'
 import {fitWorkwear} from './workwear.js'
 import {shellFit} from './outerwear.js'
 import {FieldPose} from './field-pose.js'
@@ -77,6 +79,7 @@ export class Survivor{
   }
   constructor(view,name,{root,mesh,animations,patch}){
     this.name=name;this.root=root;this.mesh=mesh
+    this.view=view
     const base=mesh.material
     mesh.layers.enable(1);mesh.layers.enable(3)
     if(name==='hiker')fitSleeves(mesh)
@@ -115,6 +118,7 @@ export class Survivor{
     this.fieldPose=new FieldPose(this)
     this.grip=new Grip(this)
     this.driver=new Driver(this)
+    this.helmet=new Helmet(this,view.mat)
     this.balance=new BodyMotion(this)
     this.shade=new ShelterEyes(this)
     this.fight=new FightPose(this)
@@ -139,6 +143,7 @@ export class Survivor{
   }
   reset(){
     this.treads=null
+    this.helmet.fit(null)
     this.restore();this.feet.reset();this.face.reset();this.balance.reset()
     this.drive=0;this.exertion=0;this.breath=0;this.rest=0;this.lastSpeed=0
     this.phase=this.move=this.jog=this.sprint=this.crouch=this.swim=0
@@ -157,6 +162,10 @@ export class Survivor{
     this.poseSaved=false
   }
   pose(g,t,dt){
+    const mounting=g.board?.bike
+    const ride=mounting?g.vehicles[g.board.id]:g.driving?g.vehicles[g.driving]:null
+    this.helmet.fit(ride&&!hasFittedHelmet(g.wardrobe)?ride:null)
+    fitSurvivor(this,g,this.helmet.coverage)
     const outfit=g.equip
     this.carry.set(({satchel:1,flightbag:1,postbag:1,pack:2,ruck:3})[outfit.back]||0,outfit.legs==='cargo'?1:0)
     this.fitCoat?.(this.carry.x<2)
@@ -247,16 +256,10 @@ export class Survivor{
     if(toss){
       const u=toss.progress
       overlay('OverhandThrow',smooth(u*6)*smooth((1-u)*4),u<.427?.265*u/.427:.265+.735*(u-.427)/.573)
-    }else if(blade&&cut?.move.clip){
-      const {clip,peak,hit,end}=cut.move
-      const wind=clamp(cut.age/hit),recover=clamp((cut.age-hit)/(end-hit))
-      const t=wind<1?wind*peak:peak+(1-peak)*recover*(clip==='C'?1:1.94)
-      const weight=smooth(wind*3.72)*smooth((1-recover)*4.5)
-      const name='Sword_Regular_'+clip
-      overlay(t>=1&&clip!=='C'?name+'_Rec':name,weight,t>=1&&clip!=='C'?t-1:t)
     }else if(blade){
-      if(g.focus)overlay('Sword_Block',.96-this.move*.49,.23+Math.sin(t*1.7)*.105)
-      else overlay('Sword_Idle',.85*(1-this.move),mod(t/1.67))
+      // The travelling sword clips contain their own steps. Keep the
+      // locomotion under the strike and let the contact solver place it.
+      overlay('Sword_Idle',.85*(1-this.move)*(1-this.crouch),.27)
     }
     if(seated){
       const {phase,time}=g.seat
@@ -290,11 +293,14 @@ export class Survivor{
     if(g.board){
       const {exit,stepping,travelled,progress:f}=g.board
       if(stepping)overlay('walk',stepping,mod(travelled/1.43+.54))
-      const weight=smooth(f/.128)
-      const seated=smooth((f-.167)/.646)
-      overlay(exit?'Sitting_Exit':'Sitting_Enter',weight,exit?1-seated:seated)
-      const stance=g.passenger?'Sitting_Idle_Loop':'Driving_Loop'
-      overlay(stance,smooth((f-.566)/.399),mod(t/this.clips[stance].duration))
+      if(mounting)overlay('Driving_Loop',smooth((f-.067)/.669),mod(t/this.clips.Driving_Loop.duration))
+      else{
+        const weight=smooth(f/.128)
+        const seated=smooth((f-.167)/.646)
+        overlay(exit?'Sitting_Exit':'Sitting_Enter',weight,exit?1-seated:seated)
+        const stance=g.passenger?'Sitting_Idle_Loop':'Driving_Loop'
+        overlay(stance,smooth((f-.566)/.399),mod(t/this.clips[stance].duration))
+      }
     }else if(g.driving){
       const name=g.passenger?'Sitting_Idle_Loop':'Driving_Loop'
       overlay(name,1,mod(t/this.clips[name].duration))
@@ -323,7 +329,10 @@ export class Survivor{
     if(g.driving||g.board){
       this.grip.enabled=false;this.gripWeight.value=0;this.fieldPose.reset()
       this.feet.reset()
+      const release=g.board?.pickup&&this.balance.release
+      if(release)release.startLift(this,g)
       this.driver.fit(this,g,dt)
+      if(release)release.finishLift(this,g.board)
       return
     }
     const carrying=this.fieldPose.layer(this,g,dt)||toss||blade
@@ -414,15 +423,17 @@ export class Survivor{
     this.balance.posture(this,g)
     seatedPose(g,this)
     this.swing.relax(this,this.relaxed)
-    if(toss||blade)this.fight.reset()
+    if(blade)this.fight.weapon.body(this,g,dt)
+    else if(toss)this.fight.reset()
     else this.fight.fit(this,g)
-    this.balance.release.apply(this)
+    this.balance.release.apply(this,g)
     this.feet.step(g,this,dt)
     const arms=ready?(1-this.talk)*(1-this.fold)*(1-this.brace)*(1-this.fieldPose.blend)*(1-this.crouch):0
     this.swing.fit(this,arms*(1-this.balance.release.weight),dt)
     this.fight.hands(this,g)
     this.fieldPose.fit(this,g)
-    if(blade||toss)this.bend.y=blade||!toss.released?.94:.08
+    if(blade)this.fight.weapon.fit(this,g)
+    if(toss)this.bend.y=!toss.released?.94:.08
     if(g.vault)braceLedge(this,g)
     else if(arms>.1&&!g.interaction&&this.balance.shield>.001)this.shade.fit(this,this.balance.shield*arms)
     if(g.interaction?.weight>.0001&&!active&&!carrying)this.grip.touch(this,g)
@@ -432,7 +443,10 @@ export class Survivor{
     }
   }
   dispose(){
+    this.clothes?.geometry.dispose()
+    this.outfitMaterial?.dispose()
     this.root.removeFromParent()
+    this.helmet.dispose()
     this.mixer.stopAllAction()
     this.mesh.skeleton.dispose()
     this.mesh.geometry.dispose()
@@ -441,4 +455,3 @@ export class Survivor{
     m.uniforms.clothColor.value.dispose();m.uniforms.clothNormals.value.dispose();m.dispose()
   }
 }
-

@@ -285,23 +285,55 @@ export function trackAero(m,p){
     }
   }
 }
+// Ram air enters above the engine cover on track builds. Keep the
+// intake on the spine, well clear of the hinges and shoulder belts.
+function airbox(m,p,open){
+  const x=open?Math.min(p.doorB-.051,p.hip[0]-.431):p.crown-.077
+  const h=(open?p.top:p.roof)+.198
+  const r=open?.135:.188
+  const row=(a,b,u,v,y)=>[[a,y,-u],[a,b,-u],[a,b+v,-u*.526],[a,b+v,u*.526],[a,b,u],[a,y,u]]
+  const start=row(x,h-.073,r,.073,open?p.sill-.014:p.roof-.027)
+  const end=p.R+.318
+  const root=open?p.rear-.19:p.cabEnd
+  const shell=[start,row(root,h-.129,.143,.054,p.sill-.037),row(end,topAt(p,end)+.056,.061,.021,p.tail-.065)]
+  sweep(m,shell,white,M.paint,true)
+  m.fan(start,white,M.paint)
+  m.fan(row(x+.003,h-.086,r-.023,.066,h-.158),black,M.grille)
+  if(m.near){
+    m.bar([x,h,0],[root,h-.069,0],.022,.073,white,M.secondary)
+    m.bar([root,h-.069,0],[end,topAt(p,end)+.092,0],.022,.048,white,M.secondary)
+  }
+}
+
 export function flyingButtress(m,p){
   const {cabEnd,rear,R,roofW,top,w,sill,key}=p
   const speedster=key==='speedster',prototype=key==='prototype'
-  if(!speedster&&!prototype&&key!=='hypercar')return
+  const wedge=key==='supercar',cut=p.formCut
+  if(p.ramAir)airbox(m,p,speedster)
+  if(!speedster&&!prototype&&key!=='hypercar'&&!(wedge&&p.open))return
+  if(speedster&&cut===2){
+    const x=p.doorB-.084,y=top+.029,z=p.roofW*.924
+    m.beam([x,y,-z],[x,y,z],.037,steel,M.steel,8)
+    for(const s of signs){
+      m.beam([x,sill-.078,s*(z+.031)],[x,y,s*z],.037,steel,M.steel,8)
+      const t=z*.819*s,u=(p.R+rear)/2
+      m.beam([u,topAt(p,u)-.032,t],[x,y,t],.032,iron,M.steel,8)
+    }
+    return
+  }
   for(const s of signs){
     const end=R+.223
-    const width=speedster?.229:prototype?.172:.122
+    const width=speedster?[.153,.289,0,.219][cut]:prototype?.172:p.open?.157:.122
     const z=s*(speedster?.393:roofW-.023)
     const arc=(x,mid,y,h,b)=>[[x,y,mid-b],[x,y+h*.752,mid-b*.741],[x,y+h,mid-b*.261],
       [x,y+h,mid+b*.261],[x,y+h*.752,mid+b*.741],[x,y,mid+b]]
     const base=topAt(p,end)+.021
-    const move=speedster?rear+.218:cabEnd+.021
-    const h=speedster?Math.min(.33,top-sill-.071):top-sill+.016
+    const move=speedster?Math.min(p.doorB-.052,rear+(cut===1?.276:.138)):cabEnd+(p.open?.135:.021)
+    const h=speedster?(cut===0?.123:cut===1?top-sill+.097:top-sill-.054):top-sill+.016
     const sections=[arc(end,z,base-.071,.097,.051),arc(mix(end,move,.58),z,sill-.072,h*.68,width*.785),arc(move,z,sill-.044,h+.036,width)]
     sweep(m,sections,white,M.paint,true)
     m.fan(sections[2],speedster?0x363637:white,speedster?M.fabric:M.paint)
-    if(m.near&&speedster){
+    if(m.near&&speedster&&cut!==1){
       const x=move+.019
       m.beam([x,sill-.026,z-.144],[x,top-.044,z-.109],.031,iron,M.steel,8)
       m.beam([x,sill-.026,z+.144],[x,top-.044,z+.109],.031,iron,M.steel,8)

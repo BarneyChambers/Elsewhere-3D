@@ -6,13 +6,15 @@ import {bodyContact} from './body-contact.js'
 import {camper} from './caravan.js'
 import {assignSeries,carBounds} from './range.js'
 import {indicate} from './vehicle-electrics.js'
+import {validAttire,spawnAttire} from './wardrobe/encounters.js'
 
 // Every traveller is owned by exactly one of the ambient simulation and
 // the player's persistent vehicle collection. Never store references to a
 // lane, its neighbours or the physics world on a recoverable vehicle.
 export function validRoadLife(s){
   return validStreetSnapshot(s.roadLife)&&s.roadLife.agents.every(a=>
-    /^street\/[1-9]\d*$/.test(a.id)&&!Object.hasOwn(s.vehicles,a.id))
+    /^street\/[1-9]\d*$/.test(a.id)&&!Object.hasOwn(s.vehicles,a.id)&&
+    (a.attire===undefined||a.walk&&validAttire(a.attire)))
 }
 
 function traveller(c,seed){
@@ -83,6 +85,7 @@ export class RoadLife{
       return {length:w,width:d}
     })
     this.sim.serial=Math.max(serial,this.sim.serial)
+    this.resuming=new Map(this.sim.pending.filter(a=>a.walk&&a.attire).map(a=>[a.id,a.attire]))
     this.frames=new WeakMap()
     this.acc=0
   }
@@ -120,7 +123,14 @@ export class RoadLife{
     return f.out
   }
   snapshot(){
-    return this.sim.snapshot()
+    const snapshot=this.sim.snapshot()
+    // Extend only the game's save. The atlas restores the exact same path
+    // and IDs, and never needs to know how the renderer dresses a walker.
+    for(const a of snapshot.agents)if(a.walk){
+      const person=this.people.get(a.id)
+      if(person?.attire)a.attire=person.attire
+    }
+    return snapshot
   }
   update(g,dt){
     if(!this.active||!this.net.patches.size)return
@@ -146,6 +156,10 @@ export class RoadLife{
       let v=pool.get(c.id)
       if(!v){
         v=traveller(c,this.seed)
+        if(c.walk){
+          v.attire=this.resuming.get(c.id)??spawnAttire(g,g.space.get(c.p),c.id,c.p)
+          this.resuming.delete(c.id)
+        }
         pool.set(v.id,v)
         if(!c.walk)changed=true
       }else{

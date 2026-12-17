@@ -1,5 +1,6 @@
 import {packCharacters} from './character-pack.mjs'
 import {motorPool} from './motor-pool.mjs'
+import {wardrobe} from './wardrobe.mjs'
 import {checkBuildPin} from './pin.mjs'
 import {postcards} from '../src/postcards.js'
 import {formationCards} from './formation-guide.mjs'
@@ -43,7 +44,7 @@ export async function compile({lightingCheck=false}={}){
     ? window.frameElement.dataset.link+'#'+new URLSearchParams({seed:state.seed,x:state.x.toFixed(2),y:state.y.toFixed(2),z:state.z.toFixed(2)})
     : location.href;`).replace(anchor,()=>read('src/atlas-bridge.js')+'\n'+anchor)
     .replace(link,'new URLSearchParams(cameraHash.slice(1) || window.frameElement?.dataset?.viewport || "")')
-  const art={picture:'epic',title:'word',kit:'kit',field:'field',depot:'depot',storage:'storage',pantry:'pantry',
+  const art={picture:'epic',title:'word',kit:'kit',field:'field',depot:'depot',armory:'armory',storage:'storage',pantry:'pantry',
     camp:'camp',aid:'aid',supply:'supply',market:'market',kitchen:'kitchen',keepsakes:'keepsakes',parcels:'parcels',sleeves:'sleeves',touring:'touring',motoring:'motoring',wildlife:'wildlife'}
   const uiImages=new Set(['dusk.webp','sky.webp',...Object.values(art).map(n=>n+'.webp')])
   const images=Object.fromEntries(readdirSync(resolve(root,'assets')).filter(x=>x.endsWith('.webp')&&!uiImages.has(x)).map(n=>[n.slice(0,-5),'data:image/webp;base64,'+file('assets/'+n)]))
@@ -92,6 +93,6 @@ export async function compile({lightingCheck=false}={}){
   writeFileSync(target+'.new',html)
   renameSync(target+'.new',target)
   console.log('Built '+target+' · '+(Buffer.byteLength(html)/1048576).toFixed(2)+' MiB · inline WebGL game + atlas')
-  if(!process.env.PREVIEW)await motorPool()
+  if(!process.env.PREVIEW)await Promise.all([motorPool(),wardrobe()])
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))await compile({lightingCheck:process.argv.includes('--lighting-check')})

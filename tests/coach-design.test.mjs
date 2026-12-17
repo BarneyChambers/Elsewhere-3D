@@ -3,12 +3,15 @@ import assert from 'node:assert/strict'
 import {range,series,carBounds} from '../src/range.js'
 import {schemes} from '../src/paint-range.js'
 import {bodies,bodyIndex,buildOrder,orderCode,readOrder,orderVehicle,adjustments,factoryOrder} from '../src/coach/catalogue.js'
+import {cycles} from '../src/cycles/catalogue.js'
+import {histories} from '../src/coach/history.js'
+import {signature} from '../src/coach/selection.js'
 import {profiles} from '../src/coach/design.js'
 import {coachPlan,draft,footprint,upperProfile} from '../src/coach/plan.js'
 import {colours} from '../src/coach/finish.js'
 import {fittings} from '../src/coach/fittings.js'
 import {shutterHeight} from '../src/garage-space.js'
-import {lineUp,catalogueBuild,reroll,make} from '../tools/motor-pool/gallery.js'
+import {lineUp,catalogueBuild,reroll,make,ownerChoices} from '../tools/motor-pool/gallery.js'
 
 test('a seed is stable, portable and independent of catalogue traversal',()=>{
   const expected='EM1-supercar-799d12d92cb21955-255-20'
@@ -55,7 +58,7 @@ test('controls, true colour and six independent dimensions survive compact build
 })
 test('every fitting fits a full-size build code alongside paint, chassis and shape controls',()=>{
   const spec=Object.fromEntries(fittings.map(([k,,names])=>[k,names.length-1]))
-  Object.assign(spec,{profile:4,rim:11,stance:3,lamp:11,grille:7,wing:4,
+  Object.assign(spec,{history:8,profile:4,rim:11,stance:3,lamp:11,grille:7,wing:4,
     paint:0x123456,accent:0xabcdef,mask:9,length:-100,width:100,roof:-100,base:100,rake:-100,tyre:100})
   let longest=0
   for(const b of bodies){
@@ -72,6 +75,69 @@ test('every fitting fits a full-size build code alongside paint, chassis and sha
     assert.deepEqual(readOrder(orderCode(order)),order,k)
   }
 })
+test('owner histories survive seed, paint and shape changes without enlarging legacy orders',()=>{
+  for(const {key} of [...bodies,...cycles]){
+    const order=buildOrder('Peak District',key,38)
+    const base=orderCode(order)
+    assert.equal(orderCode({...order,spec:{history:0}}),base)
+    assert.equal(draft(order).owner.kind,draft(readOrder(base)).owner.kind)
+    for(let history=1;history<histories.length;history++){
+      const edited={...order,spec:{history,length:-100,tyre:100,paint:0x180322,accent:0xec8888,mask:3}}
+      const code=orderCode(edited)
+      assert(code.length<=80)
+      const next=readOrder(code.toUpperCase())
+      assert.deepEqual(next,edited)
+      const p=draft(next)
+      assert.equal(p.owner.name,histories[history])
+      assert.equal(coachPlan(orderVehicle(next)).owner.kind,p.owner.kind)
+      assert.equal(orderCode(next),code)
+    }
+  }
+  const car=orderCode({...buildOrder('1','sedan'),spec:{history:8}})
+  assert(!readOrder(car.replace(/-w/,'-z')))
+  const bike=orderCode({...buildOrder('1','cargo'),spec:{history:8}})
+  assert(!readOrder(bike.slice(0,-13)+'9'+bike.slice(-12)))
+})
+
+test('comparing both sides of the eight histories preserves the build, including hand-picked parts',()=>{
+  for(const {key} of [...bodies,...cycles]){
+    const item=make('Light and shade',key,16)
+    item.order.spec={length:-21,rim:1,history:5,paint:0x407277,accent:0x327501,mask:2}
+    const before=structuredClone(item)
+    const [original,...choices]=ownerChoices(item)
+    assert.deepEqual(item,before)
+    assert.equal(original.order.spec.history,undefined)
+    assert.equal(original.code,orderCode({...item.order,spec:{...item.order.spec,history:0}}))
+    assert.deepEqual(choices.map(c=>c.p.owner.name),histories.slice(1))
+    for(const entry of choices){
+      assert.equal(entry.seed,item.seed)
+      assert.equal(entry.p.owner.side,original.p.owner.side)
+      assert.deepEqual({...entry.order,spec:{...entry.order.spec,history:5}},item.order)
+    }
+  }
+})
+
+test('bike rerolls score the fitted frame and respect locked parts and owner history',()=>{
+  for(const {key} of cycles){
+    const start=buildOrder('Ride-1',key)
+    const next=reroll(start,i=>make('Rest-1-'+(i+1),key))
+    const from=signature(start),to=signature(next.order)
+    assert.notEqual(from.frame,to.frame,key)
+    assert.notEqual(from.profile,to.profile,key)
+    assert.notEqual(from.scheme,to.scheme,key)
+    assert.deepEqual(buildOrder(next.seed,key),next.order)
+    const spec={bodywork:1,bars:1,history:3,profile:3,paint:0x627126,accent:0x791c28,mask:2}
+    const locked={...start,spec}
+    const custom=reroll(locked,i=>({order:{...buildOrder('Rest-2-'+i,key),spec}})).order
+    const before=draft(locked),after=draft(custom)
+    for(const k of ['bodywork','bars'])assert.equal(before.kit[k],after.kit[k],key)
+    assert.equal(before.design.index,after.design.index)
+    assert.equal(after.owner.kind,'repair')
+    assert.equal(signature(custom).paint,spec.paint)
+    assert.deepEqual(readOrder(orderCode(custom)),custom)
+  }
+})
+
 test('four neighbouring variations cover four profiles, and shared catalogue seeds reproduce in the game',()=>{
   for(const b of bodies){
     for(const page of [-1,0,1]){

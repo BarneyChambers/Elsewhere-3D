@@ -6,12 +6,13 @@ import {closeExpedition,expeditionAction,stepExpedition} from './expedition.js'
 import {herdAction} from './husbandry.js'
 import {shelterAction} from './shelter-care.js'
 import {garmentAction} from './garment-care.js'
+import {closetAction,closetInput} from './wardrobe/closet.js'
 import {tradeAction} from './trade-school.js'
 import {previewPack,readPackFile,packAction,downloadPack} from './trail-library.js'
 import {recoverVehicle} from './rollover.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
 import {motorAction,motorInput} from './motor-panel.js'
-import {bodyIndex,readOrder,orderCode} from './coach/catalogue.js'
+import {typeFor,readOrder,orderCode,seedLabel} from './coach/catalogue.js'
 import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
@@ -43,6 +44,7 @@ import {personalAction} from './wellbeing.js'
 import {finishHome} from './unfinished.js'
 import {animalPin} from './observations.js'
 import {zoomGlasses,lookThrough,markView} from './optics.js'
+import {gunSight} from './weapon-design.js'
 import {countersNearby,exchange} from './trade.js'
 import {Photo} from './photo.js'
 import {View} from './renderer.js'
@@ -138,7 +140,8 @@ class App{
       const motor=readOrder(params.get('motor'))
       if(!this.panelId&&motor){
         this.lastCar={model:motor.variant,scheme:motor.scheme,code:orderCode(motor)}
-        this.motorRequest=bodyIndex.get(motor.key).name
+        this.motorSeed=seedLabel(motor,params.get('motorSeed'))
+        this.motorRequest=typeFor(motor.key).name
         this.mode='explore'
         this.show('new')
       }
@@ -703,7 +706,7 @@ class App{
   async cmd(raw){
     if(this.opening||this.panelId==='saving')return
     const [cmd,k]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
-    if(g&&this.online?.dedicated)this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data))
+    if(g&&this.online?.dedicated&&cmd!=='closet')this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data))
     this.audio.unlock()
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
       this.audio.play(cmd==='close'||cmd==='resume'?'back':'ui')
@@ -828,6 +831,9 @@ class App{
         if(k==='mark'){this.show('map',{fieldMark:true});return}
       }
       panel(this)
+    }
+    else if(cmd==='closet'&&this.panelId==='journal'&&(this.group||'Condition')==='Condition'){
+      if(closetAction(g,k))this.save()
     }
     else if(this.panelId==='journal'&&(cmd==='trade'&&this.group==='Trades'||cmd==='garment'&&(this.group||'Condition')==='Condition')){
       const y=$('panel').querySelector('.sheet').scrollTop
@@ -1079,6 +1085,10 @@ class App{
     addEventListener('focus',()=>this.audio.active(!document.hidden))
     addEventListener('pageshow',()=>this.audio.active(!document.hidden))
     document.addEventListener('change',e=>{
+      if(this.panelId==='journal'&&e.target.id.startsWith('closet')){
+        closetInput(this.game,e.target.id)
+        return
+      }
       if(this.panelId==='new'&&e.target.dataset?.rule){
         const key=e.target.dataset.rule
         this.rules=changeRule(this.rules||standardRules,key,e.target.value)
@@ -1190,6 +1200,10 @@ class App{
         return
       }
       if(!this.playing){
+        if(this.panelId==='pack'&&$('panel').querySelector('.weaponRoom')){
+          if(key==='Escape'){e.preventDefault();$('panel').querySelector('[data-back]').click()}
+          return
+        }
         if(key==='Escape'&&this.panelId){e.preventDefault();this.close();return}
         if(this.photo){
           if(key==='KeyK'&&!e.repeat)this.close()
@@ -1323,7 +1337,7 @@ class App{
         if(['KeyV','KeyT','KeyX','BracketLeft','BracketRight'].includes(key))return
       }
       if(key==='KeyE'){
-        g.interact()
+        g.interact(e.shiftKey)
         if(g.pilot){this.input=input();this.lookAt=-Infinity}
       }
       if(key==='KeyK'&&!g.benchmark){
@@ -1459,7 +1473,7 @@ class App{
       takeCamera(this.benchmark,e.movementX,e.movementY)
       if(this.settings.fps||this.benchmark)this.input.mouseAt=e.timeStamp
       if(this.dragging)this.dragDistance+=Math.abs(e.movementX)+Math.abs(e.movementY)
-      const g=this.game,k=.0024*this.settings.sensitivity*(g.glasses?1/g.glasses:g.firstPerson?.49:g.focus?.59:1)
+      const g=this.game,k=.0024*this.settings.sensitivity*(g.glasses?1/g.glasses:g.firstPerson?Math.min(.49,1/(gunSight(g)?.magnification||1)):g.focus?.59:1)
       if(g.pilot&&this.input.yoke.move(g.pilot,e.movementX,e.movementY,this.keys.has('KeyW'),this.settings))return
       g.camYaw+=e.movementX*k
       g.pitch=clamp(g.pitch+e.movementY*k,g.flight?-1.566:-1.03,g.flight?1.566:1.25);this.lookAt=performance.now()
@@ -1507,7 +1521,7 @@ class App{
       const steering=this.settings.flightMouse&&i.yoke.active(g.pilot,i.w)
       i.looking=!!(i.yoke.look||x||y||(!steering&&i.looking))
     }
-    const turnRate=g.glasses?1/g.glasses:g.firstPerson?.56:g.equip.gun&&g.focus?.72:1
+    const turnRate=g.glasses?1/g.glasses:g.firstPerson?Math.min(.56,1/(gunSight(g)?.magnification||1)):g.equip.gun&&g.focus?.72:1
     g.camYaw+=x*dt*2.11*turnRate
     g.pitch=clamp(g.pitch+y*dt*1.39*turnRate,g.flight?-1.566:-1.08,g.flight?1.566:1.27)
   }

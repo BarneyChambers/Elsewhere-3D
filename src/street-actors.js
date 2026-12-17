@@ -1,3 +1,4 @@
+import {FittingRoom} from './wardrobe/live.js'
 import * as THREE from 'three'
 import {uploadInstances} from './instance-upload.js'
 import {carRotation} from './driver.js'
@@ -85,6 +86,7 @@ function citizens(view,source,poses,lod){
 
 export class StreetActors{
   constructor(view,rigs){
+    this.fittings=new FittingRoom(view,rigs,false)
     this.bands=rigs.flatMap(rig=>{
       const poses=townPoses(rig,view.player.clips)
       return rig.meshes.map((mesh,j)=>citizens(view,mesh,poses,j))
@@ -97,7 +99,8 @@ export class StreetActors{
     this.colour=new THREE.Color()
   }
   sync(view,g,n){
-    for(const b of this.bands)b.count=0
+    this.fittings?.begin()
+    for(const b of this.bands)b.count=b.fittedCount=0
     const q=view.quality,traffic=g.traffic
     const near=[13,19,24][q]**2,mid=[25,42,56][q]**2,far=[54,84,118][q]**2
     const m=this.frame,origin=view.origin
@@ -130,6 +133,7 @@ export class StreetActors{
       const a=m.elements,i=b.count++
       a[3]=Math.floor(frame);a[7]=frame-a[3];a[11]=0;a[15]=1
       b.setMatrixAt(i,m)
+      if(!driver)this.fittings?.show(g,body,model,lod,b,i,m)
       const light=driver?.76:1
       b.setColorAt(i,this.colour.setRGB(light*(.84+.26*roll(seed,21)),light*(.87+.2*roll(seed,22)),light*(.84+.25*roll(seed,23))))
     }
@@ -138,7 +142,7 @@ export class StreetActors{
       for(const person of traffic.people.values())show(person,false)
     }
     for(const b of this.bands){
-      b.visible=b.count>0
+      b.visible=b.count>b.fittedCount
       if(!b.count)continue
       uploadInstances(b.instanceMatrix,b.count)
       uploadInstances(b.instanceColor,b.count)

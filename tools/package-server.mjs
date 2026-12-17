@@ -9,7 +9,8 @@ const root=fileURLToPath(new URL('..',import.meta.url)),out=join(root,'dist','se
 for(const dir of ['dist','tools','node_modules','docs','deploy'])await mkdir(join(out,dir),{recursive:true})
 // Include only the runtime, its licence and deployment instructions. In
 // particular never copy the pnpm store, .git, local settings or host links.
-for(const file of ['dist/Elsewhere 3D.html','dist/Motor Pool.html','tools/serve.mjs','tools/rooms.mjs','tools/dedicated-room.mjs','tools/online.mjs',
+for(const file of ['dist/Elsewhere 3D.html','dist/Motor Pool.html','dist/Wardrobe.html',
+  'tools/serve.mjs','tools/rooms.mjs','tools/dedicated-room.mjs','tools/online.mjs',
   'Host-online.cmd','deploy/game.yaml','deploy/ingress.yaml','docs/Multiplayer.md','tools/backup-worlds.mjs']){
   await copyFile(join(root,file),join(out,file))
 }
