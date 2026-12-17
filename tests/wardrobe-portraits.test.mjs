@@ -6,6 +6,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {features,face} from '../src/wardrobe/portrait.js'
 import {outfitMesh} from '../src/wardrobe/outfit-mesh.js'
 import {Tailor} from '../src/wardrobe/tailor.js'
+import {leg} from '../src/wardrobe/patterns.js'
 import {dress} from '../src/wardrobe/wardrobe.js'
 import {presets} from '../src/wardrobe/catalogue.js'
 
@@ -118,5 +119,39 @@ test('all presets can dress both profiles on the same infected skeleton',()=>{
     const shapes=[false,true].map(female=>inspect(outfitMesh(tall,3,state,{lod:1,female})))
     assert.notEqual(...shapes)
     assert.deepEqual(state,before)
+  }
+})
+
+test('torn fitted trousers stay outside the skin at both thighs and below the knee',()=>{
+  for(const female of [false,true])for(const lod of [0,1,2]){
+    const outfit=dress(7,71,3)
+    const person=features(outfit,female)
+    const base=outfit.items.find(g=>g.id==='leggings')
+    // Compare the matching rings of the actual fitted meshes. The skin
+    // behind a torn knee must stay hidden underneath all intact panels.
+    for(const s of [-1,1]){
+      const make=g=>{
+        const b=new Tailor(tall,3,lod,71,true,person)
+        if(g)b.start(g)
+        leg(b,g||{color:person.skin},s,!g)
+        return b.points
+      }
+      const skin=make()
+      const widths=points=>{
+        const rings=new Map()
+        for(const {x,y} of points){
+          const row=rings.get(y)??[]
+          row.push(x)
+          rings.set(y,row)
+        }
+        return [...rings].filter(([y])=>y>300&&y<910).map(([,row])=>Math.max(...row)-Math.min(...row))
+      }
+      const bare=widths(skin)
+      assert(bare.length>=4)
+      for(const id of ['leggings','tightPants','skinnyJeans','danceTrousers'])for(const fit of [.8,.95,1.03]){
+        const dressed=widths(make({...base,id,fit,length:1,condition:{torn:.53}}))
+        for(const [i,width] of bare.entries())assert(dressed[i]>width+3,id+' at '+fit+' ring '+i+' LOD '+lod)
+      }
+    }
   }
 })

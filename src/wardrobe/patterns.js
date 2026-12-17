@@ -282,6 +282,13 @@ export function lower(b,g,isSkin=false){
   }
   if(trim==='draw'||trim==='piping')for(const s of sides)b.tube(hip,ivory,[[0,975,130],[s*27,887,148]],5)
 }
+// Keep fabric outside the same anatomical profile even at the tightest
+// fit. A knee tear reveals the underlying leg mesh between the cut edges.
+function legRadius(y,hem,cuff,ease){
+  if(y>=500)return 70+ease+(21+(ease>8?4:0))*limit((y-500)/286)
+  const t=limit((y-hem)/(501-hem))
+  return cuff+(70+ease-cuff)*t+10*Math.sin(t*Math.PI)
+}
 export function leg(b,g,s,skin=false,underHem=0){
   if(!skin&&g.id==='fishnets')return fishnet(b,g,s)
   const c=g.color,id=g.id,j=bone(s)+'UpLeg'
@@ -290,8 +297,15 @@ export function leg(b,g,s,skin=false,underHem=0){
   const hem=sock?64:Math.min(845,end+(1-(g.length||1))*(913-end))
   const top=underHem|| (sock?end:949)
   if(hem>=top)return
-  const easeAt=y=>(y<500?cuff+(70+ease-cuff)*limit((y-hem)/(501-hem))+10*Math.sin(limit((y-hem)/(501-hem))*Math.PI):
-    70+ease+(21+(ease>8?4:0))*limit((y-500)/286))+((g.fit||1)-1)*47
+  const fit=(g.fit||1)-1
+  const easeAt=y=>{
+    const bare=legRadius(y,67,39,-10)
+    if(skin)return bare
+    const outer=legRadius(y,hem,cuff,ease)+fit*47
+    // Leave space for the 1.8 mm folds on alternate courses. Below the
+    // minimum ease, compress the fabric instead of shrinking the body.
+    return Math.max(outer,bare+(sock?2.5:4.3)+fit*3)
+  }
   const rows=[hem,...[hem+22,226,341,424,474,526,581,675,779,847,902].filter((y,i)=>
     y>hem+1&&y<top-12&&(i<1||y>hem+35)&&(b.close||![0,2,4,6,8,10].includes(i))),top]
   const hole=!skin&&cutaway(b,g,'leg',s)
