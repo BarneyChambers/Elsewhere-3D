@@ -9,6 +9,7 @@ import {cabins,shiftPoint} from '../src/cabin.js'
 import {onStair,stairHeight} from '../src/stairs.js'
 import {carDoors} from '../src/boarding.js'
 import {coats} from '../src/paint-range.js'
+import {dress,equip} from '../src/wardrobe/wardrobe.js'
 import {restAngle} from '../src/cycles/balance.js'
 import {settleBike} from '../src/cycles/contact.js'
 import {mountBike} from '../src/cycles/mount.js'
@@ -118,6 +119,38 @@ test('an interrupted heave releases the last solved pose smoothly and hands cont
     for(let i=0;i<held.length;i++)assert(held[i].distanceTo(letGo[i])<.068)
     for(let i=0;i<24;i++)pose(1/60)
     assert.equal(actor.balance.release.weight,0)
+  }
+})
+
+test('a riding helmet replaces loose headwear only for the ride and respects fitted helmets',async()=>{
+  const actor=await rig('hiker'),g=world({mode:'explore'})
+  const base=dress(1,701),hat=equip(base,'stetson')
+  const shape=()=>actor.clothes.geometry.attributes.position.array.slice()
+  const fit=state=>{
+    g.wardrobe=state
+    actor.pose(g,g.time,1/60)
+    return shape()
+  }
+  const onFoot=fit(hat)
+  for(const key of ['citybike','superbike']){
+    const v=orderVehicle(buildOrder('bright sky',key))
+    Object.assign(v,{p:[0,0],y:0,u:[1,0],yaw:Math.PI/2,v:1,hp:100,fuel:50})
+    g.driving=v.id;g.vehicles[v.id]=v
+    const riding=fit(hat)
+    assert(actor.helmet.mesh&&!actor.mesh.visible)
+    assert.notEqual(riding.length,onFoot.length)
+    const same=actor.clothes
+    actor.pose(g,g.time,1/60)
+    assert.equal(actor.clothes,same)
+    assert.deepEqual(riding,fit(base))
+    const own=fit(equip(base,'hardHat'))
+    assert(!actor.helmet.mesh)
+    assert.notEqual(own.length,riding.length)
+    assert.deepEqual(fit(hat),riding)
+    g.driving=null
+    assert.deepEqual(fit(hat),onFoot)
+    assert(!actor.helmet.mesh)
+    assert.deepEqual(g.wardrobe,equip(base,'stetson'))
   }
 })
 

@@ -79,7 +79,15 @@ export function hand(b,g,s,skin=false){
   b.ball(j,c,s*346,789,62,w*.48,43,w*.61,7)
   if(big||id==='mittens')b.ball(j,c,s*390,751,35,w,79,d*1.18)
   else if(b.close)for(let k=0;k<4;k++){
-    b.tube(j,c,[[s*388,768,57-k*18],[s*396,724,58-k*18],[s*376,696+k*6,54-k*16]],11)
+    if(b.person?.loss>0){
+      // A reaching hand leaves the index extended while the smaller
+      // fingers hook in. Offset the grip on the two wrists independently.
+      const flex=(s===b.person.part?1:.58)+b.person.loss*.24
+      const curl=[9,19,28,31][k]*flex
+      const tip=[675,672,685,700][k]+curl*.49
+      b.tube(j,c,[[s*388,763,55-k*17],[s*400,723+k*3,66-k*24],
+        [s*(399-curl*.4),tip+14,74-k*29],[s*(395-curl),tip,77-k*31]],skin?9:10)
+    }else b.tube(j,c,[[s*388,768,57-k*18],[s*396,724,58-k*18],[s*376,696+k*6,54-k*16]],11)
     if(id==='gauntlets'||id==='tacticalGloves')b.ball(j,metal,s*417,758,61-20*k,11,16,10,6)
   }
   if(big)b.box(j,cream,s*365,842,81,81,39,9)

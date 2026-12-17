@@ -1,5 +1,7 @@
 import {BufferAttribute,DataTexture,FloatType,RGBAFormat} from 'three'
-import {designs} from './infected-designs.js'
+import {designs,fieldKits,streetFlags} from './infected-designs.js'
+import {basics,basicLayer,basicPalette} from './wardrobe/population.js'
+import {clothingKey,everyday,fallbackOccupation,militaryPreset} from './wardrobe/distributions.js'
 import {heads} from './infected-head.js'
 import {fittings} from './infected-body.js'
 import {fitKit,kitMesh} from './infected-kit.js'
@@ -8,15 +10,33 @@ import {scale} from './geo.js'
 
 // The only changing per-instance datum is the row number in crossPose.w.
 // A blank row keeps actors from older saves in their original clothes.
-const firstRow=Object.fromEntries(designs.map(({id},i)=>[id,i*4+1]))
+const uniforms=[...designs,...fieldKits]
+const firstRow=Object.fromEntries(uniforms.map(({id},i)=>[id,i*4+1]))
 export const costumeRow=(id,model)=>Object.hasOwn(firstRow,id)?firstRow[id]+model:0
+// Plain tops have no extra geometry. Their colour rows can be shared by
+// every skeleton. This keeps the entire costume texture under 2 MiB.
+const streetStart=1+uniforms.length*4
+export const costumeRows=streetStart+basics.length*2
+export function crowdRow({id,outfit,attire},model,seed){
+  const preset=attire&1023
+  if(everyday(preset)){
+    const key=clothingKey(seed,id)
+    const layered=preset===2||preset===7||preset===13||!!basicLayer(key,(attire>>15&3)===1,attire&1<<19)
+    return streetStart+basicPalette(key)*2+Number(layered)
+  }
+  if(militaryPreset(preset)){
+    const kit=preset===42?1:preset===43?2:[45,46,49,52,53,55,57,60].includes(preset)?3:0
+    return costumeRow(fieldKits[kit].id,model)
+  }
+  return costumeRow(fallbackOccupation(outfit,attire),model)
+}
 
 // The bind frame is shared by the shirt pattern and the signs of each
 // trade. Keep fitted objects on the chest through the same nape blend.
 function chestPanel(data,i,fit,design,x,t,z,w,h,depth,color,angle){
   const {sx,sz,z0,waist,rise}=fit
   const c=Math.cos(angle),s=Math.sin(angle),bib=design.palette[3]&2
-  const bust=fit.sx<.9
+  const bust=fit.female
   for(const end of [-.5,.5])for(const [u,v] of rings[4]){
     const px=x+w*u*c*.5-h*end*s
     const y=t+(h*end*c+w*u*s*.5)/rise
@@ -116,8 +136,12 @@ function joinCrown(indices,base,normals,weights,bone,spine,column,lod){
 // RGB24 fits exactly in a float. One vertex fetch per accessory vertex
 // supplies its complete bind position, pigment and optional spine override.
 export function costumeTexture(rigs){
-  const data=new Float32Array(width*4*(1+designs.length*4))
-  for(const design of designs){
+  const data=new Float32Array(width*4*costumeRows)
+  for(const [i,[shirt,pants,outer]] of basics.entries()){
+    data.set([shirt,pants,outer,streetFlags],(streetStart+2*i)*width*4)
+    data.set([outer,pants,shirt,0],(streetStart+2*i+1)*width*4)
+  }
+  for(const design of uniforms){
     for(let model=0;model<heads.length;model++){
       const fit=fittings[model]
       const bones=rigs?.[model].mesh.skeleton.bones
@@ -180,7 +204,7 @@ export function costumeTexture(rigs){
       }))
     }
   }
-  const texture=new DataTexture(data,width,1+designs.length*4,RGBAFormat,FloatType)
+  const texture=new DataTexture(data,width,costumeRows,RGBAFormat,FloatType)
   texture.needsUpdate=true
   return texture
 }

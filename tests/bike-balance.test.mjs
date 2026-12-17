@@ -17,7 +17,9 @@ import {tickBoard} from '../src/boarding.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {dist,normal,add,dot,sub} from '../src/geo.js'
 import {makeFrame,applyFrame} from '../src/server-frame.js'
-import {action,menuAction} from '../src/server-actions.js'
+import {action,menuAction,packAction} from '../src/server-actions.js'
+import {dress,equip} from '../src/wardrobe/wardrobe.js'
+import {appearanceCode,visibleWardrobe} from '../src/wardrobe/gameplay.js'
 import {pose,PeerMotion} from '../src/coop-session.js'
 import {PeerView} from '../src/peer-view.js'
 
@@ -340,6 +342,46 @@ test('falling saves retain momentum and interrupted lifts never save a phantom d
   assert.throws(()=>validateSurvivor(bad),/bike fall/)
   mid.vehicles[v.id].tip=4
   assert.throws(()=>validateSurvivor(mid),/bike position/)
+})
+
+test('appearance, equipment and the bike survive a lift, checkpoint and multiplayer update together',()=>{
+  const {g,v}=bike('citybike'),client=world({mode:'explore'})
+  g.readyAtSpawn()
+  const state=equip(dress(1,31),'stetson')
+  assert(action(g,{cmd:'wardrobe',appearance:appearanceCode(state)}))
+  assert(action(g,packAction('selectGun','fw045')))
+  assert(action(g,{cmd:'optic',k:'fw045',optic:'scope'}))
+  const walking=pose(g,false)
+  assert(walking.appearance)
+  assert.equal(walking.kit[5],'scope')
+  g.interact()
+  assert(g.board.pickup)
+  tickBoard(g,input,g.board.travel+g.board.pickup.bend+.15)
+  const peer=new PeerMotion()
+  peer.add(wire({...pose(g,false,true),seq:1}),0)
+  const lifting=peer.sample(112)
+  assert(!lifting.kit&&lifting.car.board.pickup)
+  assert.deepEqual(lifting.wardrobe,visibleWardrobe(g))
+  applyFrame(client,wire(makeFrame(g)))
+  assert.deepEqual(client.wardrobe,g.wardrobe)
+  assert.deepEqual(client.gunOptics,g.gunOptics)
+  assert.equal(client.loan,'fw045')
+  tickBoard(g,input,7)
+  assert.equal(g.driving,v.id)
+  const saved=validateSurvivor(wire(g.snapshot()))
+  const restored=world({saved})
+  restored.readyAtSpawn(true)
+  assert.deepEqual(restored.wardrobe,state)
+  assert.deepEqual(restored.gunOptics,{fw045:'scope'})
+  assert.equal(restored.loan,'fw045')
+  assert.equal(restored.driving,v.id)
+  assert.equal(coachPlan(restored.vehicles[v.id]).key,'citybike')
+  assert(!pose(restored,false).kit)
+  restored.interact()
+  tickBoard(restored,input,7)
+  const kit=pose(restored,false).kit
+  assert.equal(kit[0],walking.kit[0])
+  assert.equal(kit[5],walking.kit[5])
 })
 
 test('a peer sees a continuous lift, with a separate player position and a stationary bike',()=>{

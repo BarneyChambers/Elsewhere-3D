@@ -1,7 +1,7 @@
 import {clamp,pick,roll,scale} from '../geo.js'
 import {conflicts,dress,equip,infect,remove} from './wardrobe.js'
 import {garments} from './catalogue.js'
-import {clothingKey} from './distributions.js'
+import {clothingKey,everyday} from './distributions.js'
 import {attireCode,infectionStage,spawnAttire,unpackAttire,validAttire} from './encounters.js'
 import {regions} from './regions.js'
 export {environments} from './distributions.js'
@@ -19,12 +19,38 @@ const alternatives=[
   ['trainers','highTops','runners','designerShoes'],['loafers','dressShoes','heels'],
   ['cardigan','jumper','hoodie','fleece'],['daypack','fieldPack','rucksack']
 ]
+// Street basics use cotton, denim and knit colours. Retain contrast
+// between layers even on a grey day. Dyes precede blood and weathering.
+export const basics=[
+  [0x989999,0x334152,0x36494a],[0x464950,0x535b66,0x6c5d51],
+  [0x53687a,0x35383c,0x8c8a80],[0x868173,0x3c4750,0x554648],
+  [0xa4a195,0x515248,0x45434b],[0x744951,0x424045,0x626970],
+  [0x40474c,0x686158,0x5e685f],[0x495553,0x343941,0x817b6b],
+  [0x636765,0x454f5e,0x4e3c40],[0xaa9989,0x4b4844,0x415260],
+  [0x52695f,0x454445,0x807562],[0x7c6e7b,0x3f4854,0x575854]
+]
+export const basicPalette=key=>Math.floor(roll(key,121)*basics.length)
+// A downpour should not put a whole city in the same raincoat. Preserve
+// the occasional commuter caught in shirtsleeves and keep knitwear common.
+const showers=['raincoat','raincoat','raincoat','trench','parka','varsityJacket','hoodie','fleece','jumper',null,null]
+const winter=['parka','parka','parka','skiJacket','trench','greatcoat','varsityJacket','fleece','hoodie']
+const winterHats=['beanie','beanie','beanie','pomHat','baseballCap']
+export function basicLayer(key,cold,wet){
+  return cold?pick(winter,key,127):wet?pick(showers,key,127):null
+}
+const basicDye={shirt:0,undershirt:0,trousers:1,shorts:1,headwear:2,midlayer:2,jacket:2,coat:2,
+  neckwear:2,gloves:2,backpack:2,shoulderBag:2}
+const ordinaryCuts={tee:['tee','polo','rolledShirt'],trainers:['trainers','highTops','runners'],
+  loafers:['loafers','dressShoes','trainers'],daypack:['daypack']}
 
 // Fit the healthy clothes first. Infection always reaches the last layer,
 // even when the climate added sleeves or changed the regional headgear.
 function assemble(code,key,stage){
   const {preset,region,band,budget,wet,rural}=unpackAttire(code)
   const pack=regions[region]
+  const plain=stage>=0&&everyday(preset)
+  const palette=plain&&basics[basicPalette(key)]
+  const boots=plain&&pack.boots==='combatBoots'?'workBoots':pack.boots
   let state=dress(preset,key)
   const add=(id,chance=1,channel=0)=>{
     if(roll(key,channel)<chance&&!conflicts(state,id).length)state=equip(state,id)
@@ -62,44 +88,57 @@ function assemble(code,key,stage){
       if(!family)continue
       const channel=60+2*alternatives.indexOf(family)
       if(roll(key,channel)>.38)continue
-      const id=pick(family,key,channel+1)
+      const id=pick(plain&&ordinaryCuts[family[0]]||family,key,channel+1)
       if(id===item.id||conflicts(state,id).some(k=>garments[k].slot!==garments[id].slot))continue
       state=equip(state,id,{color:item.color})
     }
     if(!wet&&band==='mild'){
-      add(pick(['snapback','baseballCap','beanie','bandanna','fedora'],key,78),.31,79)
-      add(pick(['fleece','hoodie','cardigan'],key,80),.21,81)
-      add(pick(['fieldJacket','varsityJacket','designerJacket'],key,82),.14,83)
+      add(pick(plain?['baseballCap','beanie']:['snapback','baseballCap','beanie','bandanna','fedora'],key,78),plain?.08:.31,79)
+      add(pick(['fleece','hoodie','cardigan'],key,80),plain?.15:.21,81)
+      if(!plain)add(pick(['fieldJacket','varsityJacket','designerJacket'],key,82),.14,83)
     }
-    add(pick(['silverChain','pearls'],key,87),.115,88)
+    if(!plain)add(pick(['silverChain','pearls'],key,87),.115,88)
     add('belt',.22,89)
     add('socks',.32,90)
+    if(plain){
+      const layer=basicLayer(key,band==='cold',wet)
+      if(layer)add(layer)
+    }
     if(band==='cold'){
-      add('parka',.92,30)
-      add('beanie',.79,31)
-      add('scarf',.67,32)
-      add('mittens',.49,33)
+      if(!plain)add('parka',.92,30)
+      add(plain?pick(winterHats,key,128):'beanie',plain?.51:.79,31)
+      add('scarf',plain?.37:.67,32)
+      add('mittens',plain?.35:.49,33)
       if(state.items.some(i=>garments[i.id].slot==='shorts'))
         state=equip(remove(state,'shorts'),'chinos')
-      if(roll(key,34)<.68||[6,13,14].includes(preset))state=equip(state,pack.boots)
+      if(roll(key,34)<.68||[6,13,14].includes(preset))state=equip(state,boots)
     }else if(band==='hot'||band==='arid'){
-      add(band==='arid'?'bushHat':'sunHat',.39,35)
-      add('shades',.43,36)
+      add(band==='arid'?'bushHat':'sunHat',plain?.17:.39,35)
+      add('shades',plain?.11:.43,36)
     }
     if(wet){
-      add('raincoat',.68,37)
-      add('rainHat',.39,38)
+      if(!plain)add('raincoat',.68,37)
+      add('rainHat',plain?.09:.39,38)
       if(roll(key,39)<(rural?.74:.16))state=equip(state,'wellies')
-    }else if(rural&&roll(key,40)<.32)state=equip(state,pack.boots)
-    add(pick(['satchel','daypack','slingBag'],key,41),.19,42)
-    add('watch',.21,43)
-    add('spectacles',.11,44)
+    }else if(rural&&roll(key,40)<.32)state=equip(state,boots)
+    add(pick(['satchel','daypack','slingBag'],key,41),plain?.035:.19,42)
+    add('watch',plain?.09:.21,43)
+    add('spectacles',plain?.065:.11,44)
   }
   // All items belong to this fresh state. No mutations of the catalogue
   // or other actors. Vary individual lots within a coordinated uniform.
   for(const item of state.items){
     const slot=garments[item.id].slot
     if(dyes[item.id]!==undefined)item.color=scale(dyes[item.id],.92+.13*roll(key,51))
+    // Nomads and preppers can wear surplus equipment. Keep their prints
+    // separate from the camouflage used to identify an infected soldier.
+    if(stage>=0&&(preset===64||preset===66)&&item.pattern==='woodland')item.pattern='plain'
+    if(plain){
+      const channel=basicDye[slot]
+      if(channel!==undefined)item.color=scale(palette[channel],.88+.24*roll(key,122+channel))
+      if(slot==='footwear')item.color=pick([0x373739,0x575553,0x50473f,0x736f69,0xadaca5],key,125)
+      if(slot==='shirt'||slot==='midlayer')item.pattern=roll(key,126)<.09?'stripe':'plain'
+    }
     item.quality=clamp(item.quality+(budget-1)*.13)
     if((band==='hot'||band==='arid')&&slot==='shirt'&&roll(key,52)<.64)
       item.sleeve=Math.min(item.sleeve,.57)

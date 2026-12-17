@@ -397,7 +397,7 @@ function chestwear(key,top,trim,box){
   }
 }
 
-export const designs=styles.map(line=>{
+function design(line){
   const [id,shirt,legs,detail,head,chest,carry,...flags]=line.split(' ')
   if(!['-','specs','shades','loupe','mask','goggles','muffs','phones','band'].includes(head))flags.push('covered')
   if(carriesOnBack(carry))flags.push('harness')
@@ -417,6 +417,17 @@ export const designs=styles.map(line=>{
     headwear(head,top,trim,crown,brim,hat)
     chestwear(chest,top,trim,upper)
   }}
-})
+}
+
+export const designs=styles.map(design)
+// Restricted to the distant representation of a military outfit selected
+// by the encounter system. These are visual rows and have no loot IDs.
+export const fieldKits=[
+  'FIELD-1 moss fir moss comms pockets kit gloves boots belt vest',
+  'FIELD-2 sand taupe sand comms pockets kit gloves boots belt vest',
+  'FIELD-3 snow stone snow comms pockets kit gloves boots belt vest',
+  'FIELD-4 slate ink slate comms pockets kit gloves boots belt vest'
+].map(design)
+export const streetFlags=['short','trainers'].reduce((bits,key)=>bits|1<<patterns.indexOf(key),0)
 
 export const uniformCloth=weave(patterns)

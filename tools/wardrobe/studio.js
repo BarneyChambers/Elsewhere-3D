@@ -2,6 +2,10 @@ import {names,Preview} from './preview.js'
 import {presets,slots,paired,materials,patterns,garments,conditions,zones} from '../../src/wardrobe/catalogue.js'
 import {dress,edit,equip,remove,infect,conflicts,stats,serialize,deserialize} from '../../src/wardrobe/wardrobe.js'
 import {generateOutfit,environments,regions} from '../../src/wardrobe/population.js'
+import {infectedLocal,infectedRarity} from '../../src/wardrobe/distributions.js'
+import {infectedBuilds,infectedFemale,infectedRig,rollInfectedBody} from '../../src/infected-identity.js'
+import {hash,random} from '../../src/geo.js'
+import {strideRate} from '../../src/infected-motion.js'
 
 const $=id=>document.getElementById(id)
 const solve=(id,fn)=>$(id).onclick=fn
@@ -15,11 +19,11 @@ const collections=[[1,'Civilian'],[16,'Occupations'],[31,'Emergency'],[41,'Milit
   [76,'Sports & extremes'],[86,'Historic & formal'],[93,'Novelty'],[101,'Local roles'],[121,'Rare costumes']]
 const group=id=>collections.findLast(c=>id>=c[0])[1]
 const seed=()=>Math.trunc(+value('seed'))|0
-const bodies=['Classic','Compact','Broad','Tall','Hiker','Mechanic','Fisherman']
+const bodies=[...infectedBuilds.map(b=>b.label),'Male · Hiker','Female · Mechanic','Male · Fisherman']
 const stage=()=>+value('stage')
 make('collection',[['','All collections'],...collections.map(c=>c[1])])
 make('rig',names.map((n,i)=>[i,bodies[i]]))
-make('clip',[['Idle_Loop','Idle'],['walk','Walk'],['run','Run'],['Sprint_Loop','Sprint'],['Crouch_Fwd_Loop','Crouch'],
+make('clip',[['Idle_Loop','Idle'],['chase','Infected pursuit'],['walk','Walk'],['run','Run'],['Sprint_Loop','Sprint'],['Crouch_Fwd_Loop','Crouch'],
   ['ClimbUp_1m','Climb'],['Jump_Loop','Jump'],['Punch_Jab','Jab'],['Sword_Regular_A','Swing'],['Death01','Fall'],
   ['Driving_Loop','Seated'],['Swim_Fwd_Loop','Swim'],['Zombie_Idle_Loop','Infected idle'],['Zombie_Walk_Fwd_Loop','Shamble'],['Zombie_Scratch','Scratch'],
   ['crawl','Crawl'],['ragdoll','Ragdoll']])
@@ -121,18 +125,33 @@ function pieces(){
     ['storage','attachments'].includes(k)?String(x):Math.round(x*100)+'%')).join('')
 }
 function context(){
-  return {environment:value('place'),region:value('region'),stage:stage(),weather:value('weather'),
+  const mixed=mode==='crowd'&&value('day')
+  return {environment:value('place'),region:value('region'),stage:mixed?undefined:stage(),
+    infected:mixed?true:stage()>=0,days:mixed?Number(mixed)-1:0,weather:value('weather'),
     degrees:{Snow:-6,Clear:17,Rain:12,Heat:36}[value('weather')]}
 }
 function crowd(){
   const distribution=new Map(),settings=context()
+  const {infected}=settings
+  let women=0
   const actors=Array.from({length:+value('size')},(_,i)=>{
-    const state=generateOutfit(seed(),'studio/'+i,settings)
+    const id='studio/'+i,state=generateOutfit(seed(),id,settings)
+    const {model,scale}=rollInfectedBody(random(hash(id,seed())))
+    const rig=infectedRig(model)
+    if(infectedFemale(rig))women++
     const name=presets[state.preset-1].name
     distribution.set(name,(distribution.get(name)||0)+1)
-    return {state,rig:i%4}
+    return {state,rig,id,scale}
   })
-  $('counts').innerHTML=[...distribution].sort((a,b)=>b[1]-a[1]).map(([name,n])=>line(name,n)).join('')
+  $('odds').hidden=!infected
+  if(infected){
+    $('rolls').innerHTML=line('On-site role roll',infectedLocal[settings.environment]+'%')+
+      '<p>Street weights when no local role or special encounter wins</p>'+
+      infectedRarity.map(t=>line(t.name,(t.weight/100)+'%')).join('')+
+      '<p>Collectible costumes roll separately, 1 in 10,000 eligible infected. Events can boost novelty outfits.</p>'
+  }
+  $('counts').innerHTML=line('Women / men',women+' / '+(actors.length-women))+
+    [...distribution].sort((a,b)=>b[1]-a[1]).map(([name,n])=>line(name,n)).join('')
   return actors
 }
 async function refresh(){
@@ -140,7 +159,15 @@ async function refresh(){
   $('busy').hidden=false
   $('busy').textContent='Fitting garments…'
   const showCrowd=mode==='crowd',gallery=mode==='gallery',compare=mode==='compare'
+  $('chase').hidden=value('clip')!=='chase'
+  view.gait=+value('gait')
+  view.speed=+value('speed')
+  const seconds=Math.PI*2/(view.speed*strideRate(view.speed))
+  if(view.cycle)view.time*=seconds/view.cycle
+  view.cycle=seconds
+  $('pace').textContent=view.speed.toFixed(2)+' m/s'
   $('population').hidden=!showCrowd
+  $('stage').parentElement.hidden=showCrowd&&!!value('day')
   $('editor').hidden=showCrowd||gallery
   $('rig').parentElement.hidden=showCrowd
   $('pin').hidden=showCrowd||gallery
@@ -206,7 +233,8 @@ change('side',()=>{pieces();if(isolate)refresh()})
 solve('isolate',()=>{isolate=!isolate;refresh()})
 change('condition',tuning)
 for(const btn of $('modes').children)btn.onclick=()=>setMode(btn.dataset.mode)
-for(const id of ['rig','clip','place','region','weather','size'])change(id,refresh)
+for(const id of ['rig','clip','place','region','weather','size','gait','speed','day'])change(id,refresh)
+$('speed').oninput=()=>{$('pace').textContent=(+value('speed')).toFixed(2)+' m/s'}
 change('seed',()=>{state=dress(state.preset,seed(),stage());refresh()})
 change('stage',()=>{
   state=infect(state,stage())
@@ -298,7 +326,13 @@ solve('portrait',()=>{
 solve('home',()=>view.reset())
 solve('back',()=>view.reset(Math.PI))
 solve('rotate',()=>{view.spin=!view.spin;$('rotate').classList.toggle('active',view.spin)})
-solve('pause',()=>{view.paused=!view.paused;$('pause').textContent=view.paused?'Play':'Pause'})
+solve('pause',()=>{
+  view.paused=!view.paused
+  $('pause').textContent=view.paused?'Play':'Pause'
+  $('step').hidden=!view.paused
+  $('phase').value=Math.floor(view.time/view.cycle%1*36)
+})
+$('phase').oninput=()=>{view.time=+value('phase')/36*view.cycle}
 function transfer(save){
   $('transferTitle').textContent=save?'Save look':'Import a look'
   $('notice').textContent=''
@@ -356,7 +390,16 @@ function animate(now){
   }else{samples=0;mark=now}
   requestAnimationFrame(animate)
 }
+const pursuit=new URLSearchParams(location.search).has('pursuit')
+if(pursuit){
+  $('day').value=1
+  $('stage').value=0
+  $('place').value='residential'
+  $('size').value=10
+  $('clip').value='chase'
+  state=dress(1,seed(),stage())
+}
 looks()
-setMode('inspect',true)
+setMode(pursuit?'crowd':'inspect',true)
 $('looks').querySelector('.active')?.scrollIntoView({block:'center'})
 requestAnimationFrame(animate)

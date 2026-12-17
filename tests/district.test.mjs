@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
-import {companies,tenant} from '../src/companies.js'
+import {companies,serviceTenant,tenant} from '../src/companies.js'
+import {Game} from '../src/game.js'
+import {clothingContext} from '../src/wardrobe/encounters.js'
 import {T,Batch,STRIDE} from '../src/mesh.js'
 import {mural} from '../src/frontage.js'
 import {add,dist,centerBox,rect,segDist2,width} from '../src/geo.js'
@@ -27,6 +29,45 @@ test('only unnamed units acquire tenants and adjacent lots vary without dependin
     assert.equal(tenant(f,712),shop)
   }
   assert.equal(seen.size,8)
+})
+
+test('Wrenwall has staffed civic leases, stable across the street and streamed sector boundary',()=>{
+  const seed='Hollow-18PWFT0',w=new World(seed),land=new Land(w)
+  // Load the adjacent street first. Its police station is still off-screen.
+  const west=land.generate(-29072,68540,0)
+  const context=clothingContext(west,'visitor',[-3721156,8773106])
+  assert.equal(context.nearby,'police')
+  assert(context.proximity>.6&&context.proximity<.65)
+  const d=land.generate(-29071,68540,0),p=d.origin.slice()
+  const fs=w.query(centerBox(p,134),19)
+  for(const [kind,name,address] of [['police','Police station','552 Prince Road'],
+    ['fire_station','Fire station','22 Garden Street']]){
+    const room=d.rooms.find(r=>!r.level&&r.business===kind)
+    const parcel=fs.find(f=>f.id===room.id),entrance=fs.find(f=>f.id===room.id+'/door')
+    const door=d.doors.find(r=>r.id===room.id)
+    assert.equal(parcel.tags['addr:city'],'Wrenwall')
+    assert.equal(parcel.tags.name,undefined)
+    assert.equal(tenant(parcel,w.s),undefined)
+    assert.equal(serviceTenant(parcel,w.s,companies[0]),undefined)
+    assert.equal(serviceTenant({...parcel,tags:{...parcel.tags,amenity:'pharmacy'}},w.s),undefined)
+    assert.deepEqual(room.p,parcel.p)
+    assert(dist(door.p,entrance.p[0])<.1)
+    assert.equal(door.name,name)
+    assert.equal(door.tags.amenity,kind)
+    assert(d.labels.some(l=>l.text===name)&&d.labels.some(l=>l.text===address))
+    assert.equal(room.counter,false)
+    for(const type of ['counter','desk','files','shelf'])assert(room.fittings.some(f=>f.type===type))
+    assert.equal(clothingContext(d,room.id+'/front',room.door).environment,kind)
+    if(kind==='police'){
+      assert(!west.doors.some(a=>a.id===room.id))
+      assert.deepEqual(west.nearbySites.find(v=>v.id===room.id).p[0],door.p)
+    }
+  }
+  const g=new Game({seed,town:'Wrenwall',p,centre:p,yaw:0},{mode:'survival'})
+  g.integrate(d)
+  g.readyAtSpawn()
+  for(const [preset,role] of [[31,'CIV-01'],[32,'CIV-02'],[36,'CIV-04'],[37,'MED-03']])
+    assert(g.enemies.some(z=>(z.attire&1023)===preset&&z.outfit===role),role)
 })
 
 test('the eight ad panels have their own texels and read from the public side of either winding',()=>{

@@ -113,7 +113,8 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
     plan.name==='office'?officePlan(room,e,grid):workplacePlan(room,e,grid,plan)
   const atDoor=add(door,e.out,-.57)
   const first=shelf?.p||(inShape(atDoor,f)?atDoor:room.center)
-  room.counter=!!(shelf&&room.store&&!room.level&&!room.hall&&plan.name!=='motel'&&(plan.name!=='office'||seed%4===0))
+  room.counter=!!(shelf&&room.store&&!room.level&&!room.hall&&plan.name!=='motel'&&
+    !['police','fire_station'].includes(room.business)&&(plan.name!=='office'||seed%4===0))
   if(room.counter)shelf.counter=true
   tile.loot(id+'/shelf',first,floor+(shelf?Math.min(1.37,shelf.h):.54),shelf?.type==='mailboxes'?'library':room.type,
     shelf?.type==='mailboxes'?'Residents’ mail':room.name,id,{place:placeType,fitting:'shelf',counter:room.counter,company:room.level?undefined:room.company})

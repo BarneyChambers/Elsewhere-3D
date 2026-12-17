@@ -35,7 +35,8 @@ import {Relief} from './relief.js'
 import {freightYards} from './freight-yard.js'
 import {assignFleet} from './delivery.js'
 import {streetFeatures} from './street-lots.js'
-import {building} from './buildings.js'
+import {building,serviceLocations} from './buildings.js'
+import {venueIndex,nearbyVenues} from './wardrobe/sites.js'
 import {parkHomeCars} from './garage-parking.js'
 import {residentialDrives} from './garage-plans.js'
 import {hillsideDwelling,propertyFloors} from './hillside.js'
@@ -215,6 +216,8 @@ class Sector {
     this.key=tileKey(i,j)
     this.seed=w.s
     this.world=w
+    this.serviceLocations=region.services
+    this.venues=region.venues
     this.env=w.terrainAt(...this.origin)
     this.relief=relief
     this.base=pass==='near'?new BatchLayout(this.origin):new Batch(this.origin)
@@ -398,6 +401,8 @@ class Sector {
       const {key,lang,metro}=this.district
       out.census={town:key,language:lang,metro}
     }
+    const nearby=nearbyVenues(this.venues,this.box)
+    if(nearby.length)out.nearbySites=nearby
     out.surfaces=this.islandFloors??propertyFloors(this).concat(publicFloors(this))
     if(this.fs.some(f=>f.pass)){
       out.pass=true
@@ -450,7 +455,9 @@ export class Land {
       const islands=onIslandShelf(this.w,bounds)
       const rows=islands?[]:riverSections(this.relief,fs,bounds)
       const decks=islands?null:riverCrossings(this.relief,fs,rows,bounds)
-      this.regions.set(key,{source,fs,profiles:islands?[]:waterProfiles(this.relief,fs),rows,decks})
+      const services=islands?null:serviceLocations(fs,this.w.s)
+      const venues=venueIndex(fs,services)
+      this.regions.set(key,{source,fs,services,venues,profiles:islands?[]:waterProfiles(this.relief,fs),rows,decks})
     }
     return new Sector(this.w,this.relief,i,j,this.regions.get(key),pass).build(detail,pass,mode)
   }

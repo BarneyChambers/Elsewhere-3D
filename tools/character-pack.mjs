@@ -13,7 +13,7 @@ import {contact} from '../src/infected-motion.js'
 import {bodyGeometry} from '../src/infected-body.js'
 import {panel} from '../src/infected-form.js'
 import {designs} from '../src/infected-designs.js'
-import {costumeRow,costumeTexture} from '../src/infected-costumes.js'
+import {costumeRow,costumeRows,costumeTexture} from '../src/infected-costumes.js'
 import {RagdollAtlas} from '../src/ragdoll-pose.js'
 import {bakeInjuries,injuredRows} from '../src/injured-motion.js'
 import {unshuffle} from '../src/pose-bank.js'
@@ -167,7 +167,8 @@ export function checkBody(name,sk,model){
 
 function checkCostumes(sources){
   const texture=costumeTexture(sources),{width,height,data}=texture.image
-  check(height===801&&data.every(Number.isFinite)&&new Set(designs.map(d=>d.id)).size===200,'costume table')
+  check(height===costumeRows&&data.byteLength<=2*1024*1024&&data.every(Number.isFinite)&&
+    new Set(designs.map(d=>d.id)).size===200,'costume table')
   for(const d of designs)for(let i=0;i<sources.length;i++){
     const offset=costumeRow(d.id,i)*width*4
     check(d.palette.every((p,j)=>p===data[offset+j]&&Number.isInteger(p)&&p>=0&&p<=0xffffff),d.id+' palette')

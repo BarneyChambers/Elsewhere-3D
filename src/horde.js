@@ -8,8 +8,10 @@ import {gunSight} from './weapon-design.js'
 import {frontRow} from './siege.js'
 import {populateAt,lastVisible,spawnExposed} from './population.js'
 import {infectedGear} from './infected-gear.js'
+import {rollInfectedBody} from './infected-identity.js'
 import {outfits,profession} from './professions.js'
-import {spawnAttire,unpackAttire} from './wardrobe/encounters.js'
+import {restoredAttire,spawnAttire,unpackAttire} from './wardrobe/encounters.js'
+import {dutyRole} from './wardrobe/distributions.js'
 import {costumeFor} from './wardrobe/costume-loot.js'
 import {spendField} from './field-state.js'
 import {PURSUIT_SPEED,pursuitSpeed} from './pace.js'
@@ -239,8 +241,8 @@ export function infectedSnapshot(z){
 }
 export function infected(id,p,seed,aggressive=false,outfit=profession(id,seed)){
   const r=random(hash(id,seed))
-  const swift=r()<.23,gear=infectedGear(id,seed)
-  return infectedState({id,p:p.slice(),home:p.slice(),outfit,gear,scale:r(.91,1.095),model:r.int(1,8),yaw:r(-Math.PI,Math.PI),
+  const {swift,scale,model}=rollInfectedBody(r),gear=infectedGear(id,seed)
+  return infectedState({id,p:p.slice(),home:p.slice(),outfit,gear,scale,model,yaw:r(-Math.PI,Math.PI),
     hp:swift?69:98,pursuit:pursuitSpeed(id,seed),speed:0,stagger:0,attack:0,fall:0,wind:0,phase:r()*TAU,pace:swift?r(3.87,4.75):r(2.18,3.53),
     wander:r(0,8),sight:r(0,.18),alert:aggressive?60:0,wait:r(0,.8),see:false,stuck:0,force:aggressive})
 }
@@ -312,7 +314,8 @@ export class Horde{
       d.deferred?.delete(f.id)
       spawned.add(f.id)
       const z=infected(f.id,q,g.seedInt,false,profession(f.id,g.seedInt,d,f.p,group?.site))
-      z.attire=spawnAttire(g,d,z.id,f.p,z.outfit,group?.site)
+      z.attire=spawnAttire(g,d,z.id,f.p,z.outfit,group?.site,q)
+      z.outfit=dutyRole(z.outfit,z.attire)
       if(group)z.group=group.id
       if(f.room){
         z.resident={id:f.room,out:f.out}
@@ -385,7 +388,8 @@ export class Horde{
       const prior=g.round.travellers?.[g.enemies.length]
       const id=prior?.id||'wave/'+(g.wave+1)+'/'+g.enemies.length
       const z=infected(id,p,g.seedInt,forced,prior?.outfit||profession(id,g.seedInt,g.space.get(p),p))
-      z.attire=prior?.attire??spawnAttire(g,g.space.get(p),id,p,z.outfit)
+      z.attire=restoredAttire(g,g.space.get(p),prior?.attire?prior:z,p)
+      if(!prior)z.outfit=dutyRole(z.outfit,z.attire)
       if(prior){z.hp=prior.hp;z.missing=prior.missing}
       g.enemies.push(z)
     }

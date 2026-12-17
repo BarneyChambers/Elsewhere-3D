@@ -4,6 +4,7 @@ import {panel as M} from './infected-form.js'
 // head and torso follow their own topology, even during a fall. Colour
 // comes from the job palette and a per-actor wash, never from old UVs.
 export const weave=patterns=>`
+uniform float facialHair;
 vec3 fabricColor(float value){
   uint rgb=uint(value);
   return vec3(float(rgb>>16u),float((rgb>>8u)&255u),float(rgb&255u))*(1./255.);
@@ -70,7 +71,7 @@ vec3 agedSkin(vec3 skin,vec2 p,float front,float cloud,float pore){
     float chin=smoothstep(.61,.98,-p.y+p.x*p.x*.49);
     float growth=fract(identity*79.213);
     float stubble=(.134+.148*growth)*chin*(.569+.495*fleck+.202*pore);
-    skin*=1.-stubble*front;
+    skin*=1.-stubble*front*facialHair*step(.68,growth);
     // Discolouration follows the side of the cheek, cheekbone, forehead,
     // then jaw. Keep the eyes and the centre of the face unobscured.
     float mirror=step(.5,fract(identity*117.6))*2.-1.;

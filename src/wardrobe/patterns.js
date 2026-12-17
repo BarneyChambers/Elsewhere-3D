@@ -170,6 +170,17 @@ export function torso(b,g,inner,skin=false){
   jacketDetails(b,g,z,hem,neck,trim,inner)
   if(!b.far)b.loft(chest,tint(c,.8),[[hem,w+flare+2,d+13],[hem+13,w+flare+3,d+13]],16,.76,0)
 }
+
+// A body base is part of the actor, never granted loot. It closes the
+// openings when a top is removed or torn, without hiding the shoulders
+// and abdomen of open or cropped cuts. Follow the same stations as skin.
+export function foundation(b,exposed){
+  b.loft(chest,ink,[[1199,164,120],[1245,170,121],[1320,181,129],[1334,182,126]],16,.76,0)
+  if(!exposed)return
+  b.loft(chest,0x434650,[[1194,166,123],[1212,169,125]],16,.76,0)
+  for(const s of sides)b.tube(chest,ink,[[s*112,1313,115],[s*126,1392,101],[s*119,1445,34],
+    [s*118,1434,-69],[s*109,1315,-113]],15)
+}
 export function skirt(b,g,end,open=false){
   if(stageSkirts[g.id])return stageSkirt(b,g)
   const c=g.color,id=g.id

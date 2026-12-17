@@ -16,7 +16,19 @@ The [portrait generator](../src/wardrobe/portrait.js) uses the character seed to
 
 Preset IDs 121–140 are [recoverable costumes](Wardrobe-population.md#finding-and-wearing-fancy-dress). IDs 101–120 remain assigned to the original local roles. The game gives a visible rare infected priority in the existing detail budget so other crowd members do not hide its costume. Its normal occupation loot is preserved. To wear the set, recover it and keep it in your backpack. This unlocks its individual components for the journal editor and imported looks. The studio allows unrestricted inspection.
 
+## Infected population and movement
+
+Open `dist/Wardrobe.html?capture=off&pursuit` for a residential crowd on day one. **Outbreak** mixes stages using the same elapsed days and character seed as the game. Select **Fixed stage** to apply one stage to the entire group. **Infected outfit odds** shows the venue roll and the background table separately. The counts underneath are the realised sample. See [venue and rarity rules](Wardrobe-population.md) for the live geography checks.
+
+For a single character choose **Motion → Infected pursuit**. Rotate to profile to inspect foot contact. Drag **Speed** to move from a slow stagger into a sprint, or choose **Pause** and scrub the 36 stride keys. Compare three gait families with the same clothes and seed. Rake leads with an overhand pull, Hitch favours a leg and trails one hand, and Pounce folds forward into a two-handed reach. The actor's identity chooses a stable gait by default.
+
+The [body sampler](../src/infected-identity.js) preserves the eight saved model numbers, tint variants and random sequence, including scale, health and yaw. Two of the four crowd skeletons carry each appearance profile. The tall skeleton has a newly fitted female body. Asset filenames identify source bind poses only. Occupation and clothing rolls do not constrain a character's sex. The [portrait](../src/wardrobe/portrait.js) and [tailor](../src/wardrobe/tailor.js) share the seeded physique across skin and equipment. The 12 female and 10 male hairstyle choices include three shared cuts. Masks, headgear and packs constrain hair. A costume moustache is removable equipment.
+
+The [pursuit solver](../src/infected-pursuit.js) bakes the loaded boot, knee pole, toe roll, shoulder reach, wrist and gaze on each original rig. Close actors blend adjacent gaits at matching support phases as stride length changes. Higher distance bands use the existing cheaper pose sampling. Strike contact, climb, injury and ragdoll still override pursuit. The studio samples the same baker on demand. Player rigs borrow missing source clips for inspection only. Rebuild the game after motion changes to refresh its packed pose bank.
+
 ## Distance and performance
+
+The instanced fallback has 24 additional plain shirt and outer layer rows and 16 field-kit rows. Street dyes use the same palette draw as the fitted outfit. These rows reuse the existing batches and count separately from the 200 occupations and 140 wardrobe presets. The fallback simplifies faces, hair, sleeve cuts and accessories to stay within the existing mesh limits and 2 MiB costume texture budget.
 
 The game prepares a merged, skinned mesh using the active rig. The infected and street renderers reuse their current pose textures and give nearby actors priority. The `detail` record in `catalogue.js` controls the budgets for each renderer (10, 24 or 40 characters), new assemblies per frame (two), frames before downgrading detail (60), eviction time (100), small accessories to skip and silhouettes worth preserving at distance. The normal occupation bands handle overflow, cache misses and most distant actors. A change in clothing detail can be visible at the boundary. Seated traffic drivers keep the simpler representation.
 

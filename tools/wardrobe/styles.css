@@ -45,6 +45,12 @@ label>*{width:65%}label input,select{color:#fff;padding:5px 7px}input{accent-col
 #worn button{font-size:14px;padding:4px 7px}#issues{color:var(--gold)}#hint,#counts,#ratings{color:var(--mute)}
 #counts,#ratings{margin-top:14px}#counts div,#ratings div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #324043}
 #counts b,#ratings b{color:#fff}#tuning{margin-top:18px}
+#chase{background:#101d21;padding:6px 10px;margin:9px 0;border-left:2px solid var(--gold)}
+#pace{font:500 12px Mono,monospace;text-align:right;color:var(--gold)}
+#speed{width:100%;margin:2px 0 6px;padding:0}
+#rolls{font:500 11px/1.5 Mono,monospace;color:var(--mute)}
+#rolls div{display:flex;justify-content:space-between;padding:3px 0;color:var(--cream)}
+#rolls b{color:var(--gold)}#rolls p{margin:8px 0}
 dialog{background:#1d2c30;color:var(--cream);width:min(480px,90%);border:1px solid #54615c;padding:26px}
 dialog::backdrop{background:#17222999}textarea{width:100%;height:155px;font:12px Mono,monospace}
 [hidden]{display:none!important}

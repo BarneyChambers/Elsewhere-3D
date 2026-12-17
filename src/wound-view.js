@@ -2,7 +2,7 @@ import * as T from 'three'
 import {add,clamp,dist2,facing,hash,random,TAU} from './geo.js'
 import {arms,firstJoint,head,limbs} from './injury.js'
 import {SkinSeams} from './skin-seams.js'
-import {costumeRow} from './infected-costumes.js'
+import {crowdRow} from './infected-costumes.js'
 
 import {uploadInstances} from './instance-upload.js'
 
@@ -157,7 +157,7 @@ export class WoundView{
     this.scratch??=new Float32Array(live.stride)
     this.seams.add(geometry,live.freeze(z,this.scratch),matrix,z.missing)
   }
-  detached(e,part,age,crowd,origin,row){
+  detached(e,part,age,crowd,origin,row,seed){
     const {base,dir,reach,y,duration,u,floor,bit,flat}=part
     const t=Math.min(duration,age),f=clamp(t/duration)
     const bounce=Math.max(0,age-duration)
@@ -177,7 +177,7 @@ export class WoundView{
     const a=m.elements
     a[3]=row;a[7]=0;a[11]=-(1+(63^bit)+((hash(e.id)>>>8)/16777216)*.99999)
     const b=crowd.bands[((e.model-1)%4)*3+1],i=b.count++
-    b.geometry.attributes.crossPose.setXYZW(i,0,0,0,costumeRow(e.outfit,(e.model-1)%4))
+    b.geometry.attributes.crossPose.setXYZW(i,0,0,0,crowdRow(e,(e.model-1)%4,seed))
     b.geometry.attributes.facade.setXYZW(i,0,0,0,0)
     b.geometry.attributes.opening.setXYZW(i,0,0,0,0)
     b.setMatrixAt(i,m);b.setColorAt(i,crowd.tint[e.model-1])
@@ -202,7 +202,7 @@ export class WoundView{
         const row=crowd.live.writeFrozen(e.segment.frame)
         if(row>=0)for(const part of fx.parts){
           if(count>=fragmentLimit)break
-          this.detached(e,part,age,crowd,origin,row)
+          this.detached(e,part,age,crowd,origin,row,g.seedInt)
           count++
         }
       }

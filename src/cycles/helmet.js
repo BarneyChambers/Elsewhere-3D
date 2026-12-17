@@ -134,11 +134,13 @@ export class Helmet{
     this.mesh?.removeFromParent()
     this.mesh?.geometry.dispose()
     this.mesh=null
+    this.coverage=null
     if(!key){this.cover?.(0);return}
     const p=coachPlan(v)
     const style=p.pedal?'cycle':p.offroad?'trail':p.cruiser||p.old||p.step||p.form==='classic'?'open':'road'
     this.cover??=cover(this.actor)
-    this.cover(style==='open'||style==='cycle'?1:2)
+    this.coverage=style==='open'||style==='cycle'?'open':'closed'
+    this.cover(this.coverage==='open'?1:2)
     const {paint,accent}=colours(p,v,coats[v.finish]?.[1])
     const geo=shell(style,paint,accent)
     if(!this.world){

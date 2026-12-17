@@ -1,5 +1,5 @@
 import {Helmet} from './cycles/helmet.js'
-import {fitSurvivor} from './wardrobe/live.js'
+import {fitSurvivor,hasFittedHelmet} from './wardrobe/live.js'
 import {fitWorkwear} from './workwear.js'
 import {shellFit} from './outerwear.js'
 import {FieldPose} from './field-pose.js'
@@ -163,8 +163,9 @@ export class Survivor{
   }
   pose(g,t,dt){
     const mounting=g.board?.bike
-    this.helmet.fit(mounting?g.vehicles[g.board.id]:g.driving?g.vehicles[g.driving]:null)
-    fitSurvivor(this,g)
+    const ride=mounting?g.vehicles[g.board.id]:g.driving?g.vehicles[g.driving]:null
+    this.helmet.fit(ride&&!hasFittedHelmet(g.wardrobe)?ride:null)
+    fitSurvivor(this,g,this.helmet.coverage)
     const outfit=g.equip
     this.carry.set(({satchel:1,flightbag:1,postbag:1,pack:2,ruck:3})[outfit.back]||0,outfit.legs==='cargo'?1:0)
     this.fitCoat?.(this.carry.x<2)

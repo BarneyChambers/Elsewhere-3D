@@ -3,18 +3,29 @@ import {outfitMesh} from './outfit-mesh.js'
 import {actorOutfit} from './population.js'
 import {visibleWardrobe} from './gameplay.js'
 import {wornGear,bags} from '../infected-gear.js'
+import {infectedFemale} from '../infected-identity.js'
 import {garments,detail} from './catalogue.js'
 import {conflicts,equip} from './wardrobe.js'
 import {inventoryGear} from './ratings.js'
 import {costumeFor} from './costume-loot.js'
 
-export function fitSurvivor(actor,game){
+// A full costume has its own integrated head. Keep it and any helmet
+// selected by the player instead of drawing a second shell on top.
+export function hasFittedHelmet(state){
+  return state?.items.some(item=>{
+    const slot=garments[item.id].slot
+    return slot==='helmet'||slot==='costume'
+  })
+}
+
+export function fitSurvivor(actor,game,helmet=null){
   const state=visibleWardrobe(game)
   const blood=actor.view?.settings?.blood!==false
-  if(actor.fitted===state&&(!state||actor.fittedBlood===blood))return
+  if(actor.fitted===state&&(!state||actor.fittedBlood===blood&&actor.fittedHelmet===helmet))return
   const mesh=actor.mesh
   actor.fitted=state
   actor.fittedBlood=blood
+  actor.fittedHelmet=helmet
   if(actor.clothes){
     actor.clothes.removeFromParent()
     actor.clothes.geometry.dispose()
@@ -23,7 +34,7 @@ export function fitSurvivor(actor,game){
   mesh.visible=!state
   if(!state)return
   const model=actor.name==='female-mechanic'?1:actor.name==='fisherman'?2:0
-  const geometry=outfitMesh(mesh.skeleton,model,state,{skinned:true,blood})
+  const geometry=outfitMesh(mesh.skeleton,model,state,{skinned:true,blood,helmet})
   const material=actor.outfitMaterial??=actor.view.material()
   material.defines.TAILORED=1
   const skin=actor.clothes=new SkinnedMesh(geometry,material)
@@ -97,7 +108,8 @@ export class FittingRoom{
         this.promotions++
         if(entry)this.release(id,entry)
         const look=this.infected?overlay(game,actor,state):state
-        const geometry=outfitMesh(this.rigs[model].mesh.skeleton,model,look,{lod,blood})
+        const female=this.infected?infectedFemale(model):model===1
+        const geometry=outfitMesh(this.rigs[model].mesh.skeleton,model,look,{lod,blood,female})
         const material=this.materials[model]??=this.view.material({poses:band.material.uniforms.poses})
         material.defines.TAILORED=1
         if(this.infected)material.defines.TAILORED_HORDE=1

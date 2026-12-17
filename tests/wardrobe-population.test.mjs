@@ -13,8 +13,11 @@ import {validateSurvivor} from '../src/survivor-save.js'
 import {makeFrame,applyFrame} from '../src/server-frame.js'
 import {CoopWorld} from '../src/coop-world.js'
 import {regions,actorOutfit,environments,generateOutfit} from '../src/wardrobe/population.js'
-import {attireCode,clothingContext,featureEnvironment,unpackAttire,validAttire} from '../src/wardrobe/encounters.js'
-import {occupations,uniforms} from '../src/wardrobe/distributions.js'
+import {attireCode,catchment,clothingContext,featureEnvironment,inMilitaryZone,restoredAttire,spawnAttire,
+  unpackAttire,validAttire} from '../src/wardrobe/encounters.js'
+import {dutyRole,everyday,fallbackOccupation,infectedLocal,infectedRarity,militaryPreset,
+  occupations,uniforms} from '../src/wardrobe/distributions.js'
+import {nearbyVenues,venueIndex} from '../src/wardrobe/sites.js'
 import {presets,garments,patterns} from '../src/wardrobe/catalogue.js'
 import {serialize,deserialize,validate} from '../src/wardrobe/wardrobe.js'
 import {world,flat} from './fixture.mjs'
@@ -53,6 +56,128 @@ function distribution(context,size=2000){
   }
   return ids=>ids.reduce((sum,id)=>sum+(count.get(id)||0),0)/size
 }
+
+test('the background infected table is exhaustive, weighted and overwhelmingly everyday',()=>{
+  const observed=distribution({stage:0},50000)
+  assert.equal(infectedRarity.reduce((n,t)=>n+t.weight,0),10000)
+  const seen=new Set()
+  for(const tier of infectedRarity){
+    const ids=Object.keys(tier.presets).map(Number)
+    assert.equal(Object.values(tier.presets).reduce((a,b)=>a+b),100)
+    for(const id of ids){
+      assert(!seen.has(id)&&presets.some(p=>p.id===id&&!p.stagewear)&&!militaryPreset(id))
+      seen.add(id)
+    }
+    const share=tier.weight/10000
+    assert(Math.abs(observed(ids)-share)<4*Math.sqrt(share*(1-share)/50000),tier.name)
+  }
+  assert(observed([1,2,4,6,7,13])>.8)
+  assert.deepEqual(Object.keys(infectedLocal).sort(),[...environments].sort())
+  for(const [env,share] of Object.entries(infectedLocal)){
+    assert(share>=0&&share<=100)
+    if(env!=='military')assert(!Object.keys(occupations[env]).some(militaryPreset))
+  }
+  assert.equal(Object.values(occupations.military).reduce((a,b)=>a+b),10000)
+  const novelty=[93,94,95,96,97,98,99,100]
+  assert(distribution({stage:2,environment:'costume_shop'})(novelty)>.02)
+  assert(distribution({stage:2,environment:'festival'})(novelty)>.005)
+})
+
+test('everyday outfits have varied muted layers with occasional stripes',()=>{
+  const tops=[]
+  for(let i=0;i<180;i++){
+    const state=generateOutfit('Halcyon','person/'+i,{stage:0,degrees:16})
+    if(!everyday(state.preset))continue
+    for(const item of state.items){
+      const slot=garments[item.id].slot
+      assert.notEqual(slot,'jewellery')
+      if(!['shirt','midlayer'].includes(slot))continue
+      assert(['plain','stripe'].includes(item.pattern))
+      const color=item.color,rgb=[color>>16,color>>8&255,color&255]
+      assert(Math.max(...rgb)-Math.min(...rgb)<55)
+      tops.push(item)
+    }
+  }
+  assert(tops.filter(i=>i.pattern==='plain').length>.85*tops.length)
+  assert(new Set(tops.map(i=>i.color)).size>100)
+  assert(new Set(tops.map(i=>i.id)).size>=5)
+})
+
+test('station influence falls with distance, crosses a sector boundary and respects other workplaces',()=>{
+  const point={id:'precinct',kind:'point',p:[[0,0]],box:[0,0,0,0],tags:{amenity:'police'}}
+  const d={features:[point],doors:[{id:'home',tags:{building:'house'},p:[1,0]}]}
+  const officers=[31,32,33,34,35]
+  const at=(sector,x)=>distribution({...clothingContext(sector,'passerby',[x,0]),infected:true})(officers)
+  const shares=[0,24,48,64].map(x=>at(d,x))
+  assert(shares[0]>.48&&shares[1]>.27&&shares[1]<.42&&shares[2]>.08&&shares[2]<.19&&shares[3]<.006)
+  const edge={doors:d.doors,nearbySites:nearbyVenues(venueIndex([point]),[20,-64,148,64])}
+  assert.equal(at(edge,24),shares[1])
+  for(const landuse of ['industrial','construction','farmland']){
+    const zone={kind:'area',id:'district',p:[[-100,-100],[100,-100],[100,100],[-100,100]],tags:{landuse}}
+    const sector={features:[point,zone]}
+    assert.equal(clothingContext(sector,'wave/73',[83,0]).nearby,undefined)
+    for(const x of [22,23,24]){
+      const wave=clothingContext(sector,'wave/73',[x,0])
+      assert.equal(wave.nearby,'police')
+      assert.equal(wave.proximity,1-x/64)
+    }
+  }
+  assert.equal(clothingContext(d,'home/resident',[2,0]).nearby,undefined)
+  const clinic={features:[point],doors:[{id:'ward',p:[5,0],tags:{amenity:'clinic'}}]}
+  const ward=clothingContext(clinic,'ward/front',[5,0])
+  assert.equal(ward.environment,'hospital')
+  assert(!ward.nearby)
+  assert(distribution({...ward,stage:3})([101,102,103,37,38])>.55)
+  assert(distribution({environment:'fire_station',stage:3})([36,37,40])>.59)
+  assert.equal(catchment.police,64)
+  for(const [id,expected] of [[31,'CIV-01'],[36,'CIV-04'],[101,'MED-02'],[102,'MED-01']]){
+    const code=attireCode(1,'a',{preset:id})
+    assert.equal(dutyRole('NBR-01',code),expected)
+    assert.equal(fallbackOccupation('NBR-01',code),expected)
+    assert.equal(dutyRole('MED-10',code),'MED-10')
+  }
+  assert.equal(dutyRole('CIV-01',1),'NBR-01')
+  assert.equal(dutyRole('MED-07',4),'OFC-01')
+})
+
+test('soldiers require an actual military polygon at the final spawn and stay dressed while walking',()=>{
+  const square=r=>[[-r,-r],[r,-r],[r,r],[-r,r]]
+  const base={id:'base',kind:'area',p:square(20),holes:[square(5)],tags:{landuse:'military'}}
+  const d={features:[base,{id:'post',kind:'point',p:[[25,0]],tags:{military:'checkpoint'}}]}
+  const inside=[12,0],outside=[25,0],army=Array.from({length:20},(_,i)=>i+41)
+  assert(inMilitaryZone(d,inside))
+  assert(!inMilitaryZone(d,[0,0])&&!inMilitaryZone(d,outside))
+  const g={seedInt:11,space:{get:()=>d}}
+  const baseContext=clothingContext(d,'resident',inside)
+  assert(distribution({...baseContext,stage:3})(army)>.75)
+  for(const context of [clothingContext(d,'patrol',[0,0],'base'),clothingContext(d,'patrol',outside),
+    {environment:'military',militaryZone:false},{nearby:'military'},{faction:'army'},
+    {hazard:'chemical'},{environment:'ceremonial'}])assert.equal(distribution({...context,stage:2})(army),0)
+  assert.throws(()=>generateOutfit(11,'a',{stage:1,preset:41}),/military zone/)
+  for(let i=0;i<30;i++){
+    const code=spawnAttire(g,d,'resident/'+i,inside,'CIV-04','base',outside)
+    assert(!militaryPreset(code&1023))
+  }
+  const z={id:'guard',outfit:'NBR-01',p:outside,home:inside,attire:attireCode(11,'guard',{...baseContext,preset:41})}
+  assert.equal(restoredAttire(g,d,z,z.home),z.attire)
+  assert.equal(actorOutfit(g,z,true).preset,41)
+  assert(!militaryPreset(restoredAttire(g,d,z,outside)&1023))
+})
+
+test('relocating a wave keeps its pursuers but checks the new deployment before assigning uniforms',()=>{
+  const sector=flat()
+  sector.features.push({kind:'area',p:[[-64,-64],[64,-64],[64,64],[-64,64]],tags:{landuse:'military'},id:'army'})
+  const g=world({mode:'horde'},sector)
+  g.readyAtSpawn()
+  assert(g.enemies.some(z=>militaryPreset(z.attire&1023)))
+  const identities=g.enemies.map(({id,outfit,hp})=>({id,outfit,hp}))
+  const p=[0,0]
+  g.relocate({town:'Field',p,centre:p})
+  g.integrate(flat())
+  g.readyAtSpawn(false,true)
+  assert.deepEqual(g.enemies.map(({id,outfit,hp})=>({id,outfit,hp})),identities)
+  assert(g.enemies.every(z=>!militaryPreset(z.attire&1023)))
+})
 
 test('mixed visitors, staff, hazard response and celebration crowds remain distinct',()=>{
   const ward=distribution({environment:'hospital'}),medical=[101,102,103,37,38]

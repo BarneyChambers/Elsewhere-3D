@@ -3,7 +3,7 @@ import {stageSkirts} from './stagewear.js'
 import {costumeProps} from './costume-props.js'
 import {Tailor} from './tailor.js'
 import {garments,detail} from './catalogue.js'
-import {cuts,bottoms,torso,skirt,sides,sleeve,sleeveLength,onSide,lower,leg} from './patterns.js'
+import {cuts,bottoms,torso,foundation,skirt,sides,sleeve,sleeveLength,onSide,lower,leg} from './patterns.js'
 import {accessories,accessoriesIds,hand,gloves,foot,shoes} from './equipment.js'
 import {headgear} from './headgear.js'
 import {luggage} from './luggage.js'
@@ -17,14 +17,19 @@ const layers=['costume','coat','jacket','midlayer','suit','dress','shirt','under
 const bruised=g=>g&&Math.max(g.condition.torn||0,g.condition.burned||0,g.condition.punctured||0,g.condition.deteriorated||0)>.34
 const openShoe=g=>!g||['flipFlops','sandals'].includes(g.id)
 const part=g=>garments[g.id].slot
-function build(b,state,single){
-  const items=state.items
+function build(b,state,single,helmet){
+  // The loaned helmet is visual only. Leave the saved clothing and every
+  // layer's condition intact, including when the rider changes bikes.
+  const items=helmet?state.items.filter(g=>{
+    const slot=part(g)
+    return slot!=='headwear'&&(helmet==='open'||!['respirator','faceCovering','eyewear'].includes(slot))
+  }):state.items
   const at=(slot,s)=>items.find(g=>part(g)===slot&&(!s||onSide(g,s)))
   const stack=layers.map(slot=>at(slot)).filter(Boolean)
   const costume=at('costume'),full=at('suit'),main=stack.find(g=>g!==costume)
   const bottom=full||at('trousers')||at('shorts')||at('underwear')
   const kilt=at('skirt')||at('dress')
-  const person=features(state)
+  const person=b.person
   const skin={color:person.skin,condition:state.stage>=2?{blood:.47}:{},fit:1,length:1,sleeve:1}
   const emit=(item,draw,...args)=>{
     if(!item||single&&item.id!==single)return
@@ -34,15 +39,22 @@ function build(b,state,single){
   if(!single){
     b.start(skin)
     const sealed=['dinosaurHead','hazmatHood','eodHelmet','spaceHelmet','raceHelmet','powerHelmet','greatHelm','scrapHelmet']
-    if(!costume&&!sealed.includes(at('helmet')?.id)){
+    if(!costume&&helmet!=='closed'&&!sealed.includes(at('helmet')?.id)){
       // Keep skin damage legible without covering the eyes and lips.
       b.stain*=.25+.18*person.loss
-      face(b,person,!!(at('helmet')||at('headwear')||at('faceCovering')?.id==='balaclava'))
+      face(b,person,{
+        helmet:helmet||at('helmet')?.id,hat:at('headwear')?.id,mask:at('faceCovering')?.id,
+        glasses:!!at('eyewear'),respirator:!!at('respirator'),collar:!!at('neckwear'),
+        pack:!!at('backpack')||stack.some(g=>g.id==='hoodie')
+      })
       b.start(skin)
     }
     neck(b,skin.color)
-    if(!main&&!costume||bruised(main)||garments[main?.id]?.openChest)torso(b,skin,null,true)
-    if(!bottom)lower(b,skin,true)
+    if(!main&&!costume||bruised(main)||garments[main?.id]?.openChest){
+      torso(b,skin,null,true)
+      if(person.female&&(!main||bruised(main)))foundation(b,!main)
+    }
+    if(!bottom)lower(b,{...skin,color:0x262a35},true)
   }
   if(!costume)emit(main,torso,stack[1]?.color??skin.color)
   // Show the folded hood and the inner neck binding even when a jacket
@@ -82,6 +94,7 @@ function build(b,state,single){
       emit(skin,leg,s,true,kilt?.id==='weddingDress'?116:0)
     else if(!sock)emit(skin,leg,s,true,248)
     emit(bottom,leg,s)
+    if(!bottom&&!single)emit({...skin,id:'briefs',color:0x262a35},leg,s)
     if(sock)emit(sock,leg,s)
     if(openShoe(shoe)||bruised(shoe))emit(sock||skin,foot,s,true)
     emit(shoe,foot,s)
@@ -96,12 +109,12 @@ function build(b,state,single){
 
 // A complete character uses one indexed draw. Pass single only to inspect
 // a standalone pattern in tools, without skin or other worn layers.
-export function outfitMesh(sk,model,state,{lod=0,skinned=false,blood=true,single}={}){
-  const b=new Tailor(sk,model,lod,state.seed,blood)
+export function outfitMesh(sk,model,state,{lod=0,skinned=false,blood=true,single,female=model===1,helmet=null}={}){
+  const b=new Tailor(sk,model,lod,state.seed,blood,features(state,female))
   if(single){
     const items=state.items.filter(g=>g.id===single)
     if(!items.length)throw Error('Item is not equipped '+single)
     build(b,{...state,items},single)
-  }else build(b,state)
+  }else build(b,state,null,helmet)
   return b.finish(skinned)
 }
