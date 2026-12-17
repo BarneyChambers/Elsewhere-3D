@@ -7,7 +7,8 @@ import {Land} from '../src/tiles.js'
 import {add,dist2,tile} from '../src/geo.js'
 import {walkingGrid} from '../src/floor-space.js'
 import {fieldChecks} from '../tools/production/field-checks.js'
-import {visitRun,positionVisit} from '../src/benchmark-camera.js'
+import {stairVisits} from '../src/stair-visits.js'
+import {interiorVisits,visitRun,positionVisit} from '../src/benchmark-camera.js'
 import {viewAngle} from '../tools/inspection-projection.js'
 
 test('each installed term opens Explore with its real mesh in view from walkable ground',t=>{
@@ -17,7 +18,12 @@ test('each installed term opens Explore with its real mesh in view from walkable
   const smallest=Object.entries(views).map(([key,v])=>[key,v.pixels]).sort((a,b)=>a[1]-b[1]).slice(0,6)
   t.diagnostic(JSON.stringify({neighbourhoods,floors:Object.keys(floors).length,smallest}))
   assert.deepEqual(errors,[])
-  assert.equal(Object.keys(views).length,Object.keys(installationCatalog).length)
+  const choices=new Map(interiorVisits())
+  for(const [key,ref] of stairVisits){
+    assert.equal(choices.get(key),ref.label)
+    assert(views[key]?.pixels>=120,key+' stair hidden from approach')
+  }
+  assert.equal(Object.keys(views).length,Object.keys(installationCatalog).length+stairVisits.size)
 })
 
 test('roundoff in the campus street frame cannot move a class to the opposite end of its hall',async()=>{

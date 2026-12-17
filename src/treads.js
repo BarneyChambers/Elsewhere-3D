@@ -1,6 +1,7 @@
 import {Vector3,Quaternion} from 'three'
 import {local,onStair,stairHeight} from './stairs.js'
-import {clamp,dot,facing,heading,mix} from './geo.js'
+import {clamp,dot,facing,heading,mix,sub} from './geo.js'
+import {arc as sweep,beneath,flightList,spiralPoint,spiralTangent} from './stair-frame.js'
 
 const smooth=t=>clamp(t)**2*(3-2*clamp(t))
 const up=new Vector3(0,1,0)
@@ -19,14 +20,36 @@ export function soleProfile(leg,mesh){
   }
   return {heel,front,bottom,bind:new Quaternion().setFromRotationMatrix(axis),toe,localToe}
 }
+const segments=new WeakMap()
+function fittedGait(g,s,x,z,prior){
+  if(s.kind==='wind'){
+    const angle=Math.atan2(z,x-s.half),radius=Math.hypot(x-s.half,z)
+    if(Math.abs(angle)>sweep+.315||radius>s.half||radius<s.core)return
+    const t=(sweep-angle)/(2*sweep)
+    const level=clamp(Math.round((g.y-s.y)/s.rise-t),0,s.levels-2)
+    const path={indoor:true,source:s,y:s.y+level*s.rise,run:s.run,steps:s.steps,rise:s.rise,
+      u:spiralTangent(s,angle)}
+    return gait(g,path,s.run*t,radius,prior)
+  }
+  if(!segments.has(s))segments.set(s,flightList(s).map(f=>({...f,indoor:true,y:s.y+f.base})))
+  for(const f of segments.get(s)){
+    const [a,b]=local(f,g.p)
+    if(a<-.499||a>f.run+.592||Math.abs(b)>f.half||Math.abs(g.y-f.y-clamp(a/f.run)*f.rise)>.38)continue
+    const step=gait(g,f,a,b,prior)
+    if(step)return step
+  }
+}
 // Phase lock the prefab walk to alternate step centres. Give the lead boot
 // a head start on the vertical rise and delay its drop when descending.
 export function stairGait(g,prior){
   if(g.air||g.seat||g.evading||g.driving||g.swimming||g.support||g.vault)return
   const well=g.room?.stairs
-  if(well){
+  if(well&&!beneath(well,g.p,g.y)){
     const [x,z]=local(well,g.p)
-    if(x>=-.499&&x<=well.run+.592&&Math.abs(z)<=well.half)return gait(g,well,x,z,prior)
+    if(well.kind&&well.kind!=='dogleg'&&well.kind!=='well'){
+      const step=fittedGait(g,well,x,z,prior)
+      if(step)return step
+    }else if(x>=-.499&&x<=well.run+.592&&Math.abs(z)<=well.half)return gait(g,well,x,z,prior)
   }
   // A straight, single flight can border a room on either side. Use
   // height as well as the footprint so the floor above stays untouched.
@@ -46,7 +69,7 @@ function gait(g,s,x,z,prior){
   const width=s.run/s.steps
   // A running step clears more risers. Keep that set of landing centres
   // through the flight so a momentary speed change cannot swap the feet.
-  const same=prior?.s===s&&prior.dir===dir&&prior.amount>.37&&g.speed>.15
+  const same=(prior?.s===s||s.source&&prior?.s?.source===s.source)&&prior.dir===dir&&prior.amount>.37&&g.speed>.15
   const stride=same?prior.stride:g.speed>3.63?3:g.speed>1.76?2:1
   const t=(x/width-.5)/stride
   const travel=s.indoor==null?dir*Math.sign(z||1):dir
@@ -77,20 +100,24 @@ export function matchTread(g,actor,leg,gait,target){
   const plant=rise?smooth((swing+.024)/(1.024-delay)):smooth((swing-delay)/(1.024-delay))
   const lift=.149+(stride===3?.058:0)
   const ground=mix(height(rest),mix(h1,h2,plant)+Math.pow(arc,.82)*lift,moving)
-  const pose=new Vector3(actor.root.position.x+dx*s.u[0]+dz*s.v[0],ground+bottom+.009,
-    actor.root.position.z+dx*s.u[1]+dz*s.v[1])
+  // On a winder, rotate both the foot and its centre about the column.
+  const angleStep=s.source?sweep*(1-2*(x+dx)/s.run):0
+  const contact=s.source?spiralPoint(s.source,angleStep,z+dz):onStair(s,x+dx,z+dz)
+  const delta=sub(contact,g.p)
+  const pose=new Vector3(actor.root.position.x+delta[0],ground+bottom+.009,actor.root.position.z+delta[1])
   target.lerp(pose,w)
-  const rotation=new Quaternion().setFromAxisAngle(up,Math.PI-angle)
-  leg.tread={weight:w,rotation:rotation.multiply(bind),forward:new Vector3(dir*s.u[0],0,dir*s.u[1])}
+  const forward=s.source?spiralTangent(s.source,angleStep):s.u
+  const yaw=s.source?heading(forward)+(dir===1?0:Math.PI):angle
+  const rotation=new Quaternion().setFromAxisAngle(up,Math.PI-yaw)
+  leg.tread={weight:w,rotation:rotation.multiply(bind),forward:new Vector3(dir*forward[0],0,dir*forward[1])}
   if(toe)toe.quaternion.slerp(localToe,w)
   if(w>.32){
     const touch=arc<.05&&actor.move>.43&&g.speed>.115
     if(touch&&!leg.onTread&&g.time-actor.feet.lastStep>Math.min(.151,stride*width*.54/g.speed)){
       actor.feet.lastStep=g.time
-      g.footfall(onStair(s,x+dx,z+dz),side,s.indoor!==false?'floor':'step')
+      g.footfall(contact,side,s.indoor!==false?'floor':'step')
     }
     leg.onTread=touch
     leg.shadow={x:pose.x,y:ground,z:pose.z,opacity:1-arc*moving}
   }
 }
-

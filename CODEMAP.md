@@ -318,6 +318,16 @@ Fit households and workplaces to the walkable polygon and the [shared household 
 - **Source** [interior-props](src/interior-props.js) · [interior-stock](src/interior-stock.js) · [furnishings](src/furnishings.js) · [room-style](src/room-style.js) · [attics](src/attics.js) · [halls](src/halls.js) · [seating](src/seating.js) · [loose-props](src/loose-props.js)
 - **Tests** [attics](tests/attics.test.mjs) · [interior](tests/interior.test.mjs) · [floor-plans](tests/floor-plans.test.mjs) · [stairs](tests/stairs.test.mjs) · [compact-homes](tests/compact-homes.test.mjs)
 
+### Stairs inside buildings
+
+The [atlas stair rules](https://github.com/BarneyChambers/Elsewhere/blob/main/src/stair-concepts.js) choose a compatible section, finish and preferred plan. Fit the well to the real floor before assigning installed concepts. Start a walk with `?capture=off&visit=stair-timber` or time the same camera with `?capture=off&benchmark=interior&interior=stair-timber`. Run `node --test tests/stair-construction.test.mjs tests/stair-play.test.mjs` after changing the fit, mesh, collision, companion path or player gait.
+
+- **Source** [solid and open steps](src/stair-parts.js) · [timber sections](src/stair-timber.js) · [spiral](src/stair-wind.js) · [handrails](src/stair-rails.js) · [timber posts](src/stair-balustrade.js)
+- **Source** [platforms and lighting](src/stair-landing.js) · [hall and soffit](src/stair-hall.js) · [niches and supports](src/stair-casework.js) · [usable storage](src/stair-storage.js)
+- **Source** [sight lines](src/stair-sections.js) · [surface finishes](src/stair-finishes.js) · [camera addresses](src/stair-visits.js)
+- **Tests** [built sections](tests/stair-construction.test.mjs) · [player and AI routes](tests/stair-play.test.mjs) · [images](tests/stair-pixels.json) · [fitted concept examples](tests/stair-witnesses.json)
+- **Tools** [seeded staircase study](tools/stair-study.mjs)
+
 ### Flight and airfields
 
 Identify a field, grade the runway, assemble the terminal and paint the apron. Fly with the aircraft model, camera, controls and flight instruments.

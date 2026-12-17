@@ -16,7 +16,9 @@ import {dressFurniture,placeFind} from './interior-props.js'
 import {shelves} from './interior-stock.js'
 import {Batch,STRIDE,T} from './mesh.js'
 import {weatherFacade} from './facade-age.js'
-import {onStair,stairMesh,reserved} from './stairs.js'
+import {stairMesh,reserved} from './stairs.js'
+import {shaftEntry} from './stair-frame.js'
+import {stairStorage} from './stair-storage.js'
 import {floorBrief} from './interior-space.js'
 import {galleryLevels,galleryBay,deckSpace,suspendTrack,galleryLights} from './gallery.js'
 import {domesticPlan} from './domestic-plan.js'
@@ -85,7 +87,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
   room.center=inShape(center,f)?center:add(door,e.out,-1.52)
   if(room.stairs&&reserved(room.stairs,room.center,e.u,.57,.57)){
     const s=room.stairs
-    room.center=onStair(s,-1.14,0)
+    room.center=shaftEntry(s,room.level,1.14).p
   }
   const bay=room.garage
   if(bay&&inBay(bay,room.center,e.u,.6,.6))room.center=add(door,e.out,-1.52)
@@ -200,6 +202,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
     }
   }
   if(!room.ghost)placeFind(tile,room,placeType)
+  stairStorage(tile,room,reachable?grid:null)
 }
 
 // Emit complete panels between sorted openings. UVs remain continuous from
@@ -405,7 +408,7 @@ function makeUpper(base,level,bay,overlook){
   const id=base.id+'/level/'+level
   const business=upstairsUse(base,level),institution=base.campus||base.abbey
   const shop=!!business&&base.store&&!institution
-  const p=onStair(s,-.955,0),out=s.u
+  const {p,u,out}=shaftEntry(s,level)
   const room={...base,garage:null,runner:null,id,level,y,store:shop,name:base.name+' · Floor '+(level+1),door:p,
     type:institution?base.type:business?business==='office'?'library':base.type:'home',business:business||'apartment',satchel:null,
     fixtures:[],containers:[],solids:[]}
@@ -417,7 +420,7 @@ function makeUpper(base,level,bay,overlook){
     },
     loot(id,p,y,kind,name,roomId,info){room.containers.push({id,p,y,kind,name,room:roomId,...info})}
   }
-  planRoom(tile,room,room,{p,out,u:s.v,wall:s.wall},roomWalls(room,s.windows[level]),overlook)
+  planRoom(tile,room,room,{p,out,u,wall:s.wall},roomWalls(room,s.windows[level]),overlook)
 
   return room
 }
@@ -460,13 +463,23 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   m.lightDetail=!!room.subdivision&&(room.units.length>=6||room.fittings.length>=86)
   m.dense=!!room.subdivision&&(room.units.length>=8||room.fittings.length>=121)
   m.streetBlock=!!(power?.coarse&&room.subdivision)
+  m.coarse=!!power?.coarse
   // Optional audit of full-detail triangles. The stream, RNG and save data
   // are identical with the observer absent. Street stand-ins do not count.
   if(power?.installed&&!power.coarse)m.observe=(first,...keys)=>{
     for(const key of keys)power.installed.push(installationRecord(key,first,m.n))
   }
   if(wear)weatherFacade(m,room,wear)
-  if(room.stairs)stairMesh(m,room)
+  if(room.stairs){
+    // A long common balustrade can add hundreds of turned spindles.
+    // Keep their spacing and use the lighter profile on a full floor.
+    const detail=m.lightDetail
+    if(room.fittings.length>=64||room.subdivision)m.lightDetail=true
+    m.panes=power?.panes
+    stairMesh(m,room,stock,power?.stairOutline)
+    m.panes=null
+    m.lightDetail=detail
+  }
   const base=interiorStyle(room)
   const style=room.zones?roomPalette(room,base):base
   const clock=lining(m,room,r,style,brokenPanes)
@@ -555,4 +568,3 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   }
   return batch
 }
-

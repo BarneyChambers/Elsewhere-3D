@@ -1,5 +1,5 @@
 import {add,at,basis,clamp,contains,dist2,dot,hash,normal,random,sub} from './geo.js'
-import {onStair} from './stair-frame.js'
+import {shaftEntry} from './stair-frame.js'
 import {T} from './mesh.js'
 import {counterSpace} from './worktop.js'
 import {unitAt} from './room-power.js'
@@ -94,10 +94,18 @@ function wallControl(room,grid){
   // flights. The stair's middle barrier already occupies this footprint.
   const s=room.stairs
   if(!best&&s){
-    const p=onStair(s,-.106,0)
-    const piece={p,u:s.v,w:.149,d:.058,h:1.194,newel:true}
-    const q=grid.approach(piece)
-    if(q&&dot(sub(q,p),s.u)<-.397)return piece
+    const edge=s.kind==='elbow'?(room.level?1:-1)*s.turn/2:
+      s.kind==='straight'?s.half:s.split||s.gap||0
+    for(const pull of [false,true]){
+      if(!pull&&(s.kind==='wind'||s.design?.frame==='folded'))continue
+      // The upper exit can face a different wall. Where there is no
+      // newel, hang a pull on the solid side of the opening instead.
+      const entry=shaftEntry(s,room.level,pull?.35:.106)
+      const p=add(entry.p,entry.u,pull?.281:edge)
+      const piece={p,u:entry.u,w:.149,d:.058,h:pull?1.524:1.194,...(pull?{pull:true}:{newel:true})}
+      const q=grid.approach(piece)
+      if(q&&dot(sub(q,p),entry.out)<-.397)return piece
+    }
   }
   if(best)return best
   // A low trunk may fill the wall on both sides of a glazed entrance.

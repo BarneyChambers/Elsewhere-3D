@@ -27,7 +27,7 @@ function coat(g,x,z,top,c){
     m.quad(point(0,top,.023),point(.173,shoulder,.006),point(.145,b+.216,.03),point(.002,b+.207,.052),c,T.cloth)
     m.quad(point(.002,b+.207,.052),point(.145,b+.216,.03),point(.18,b,.022),point(.008,b+.011,.043),scale(c,.962),T.cloth)
     rod(edge,z,shoulder-.021,X,z+.014,b+.129,.061,darker,T.cloth,5,.041,true)
-    if(!m.compact){
+    if(!m.lightDetail){
       m.tri(point(0,top-.236,.054),point(.079,shoulder+.049,.041),point(.047,top-.024,.04),scale(c,1.49),T.knit)
       m.tri(point(0,top-.236,.053),point(.093,shoulder-.031,.045),point(.048,shoulder+.034,.042),darker,T.knit)
       face(x+hand*.093,z+.05,b+.171,.089,.019,darker,T.knit)
@@ -43,7 +43,7 @@ export function shoes(g,x,z,b,c){
     const f=g.subframe(x+k*.058,z+k*.014,b,-k*.087)
     f.box(0,0,0,.095,.022,.237,metal,T.slab)
     f.box(0,-.04,.021,.091,.086,.149,c,T.cloth)
-    if(g.m.compact)f.box(0,.073,.022,.094,.042,.091,c,T.cloth)
+    if(g.m.lightDetail)f.box(0,.073,.022,.094,.042,.091,c,T.cloth)
     else{
       f.cushion(0,.051,.019,.094,.051,.141,c,T.cloth,0,.021)
       f.flat(0,-.063,.109,.068,.077,0x211e1e,T.cloth)

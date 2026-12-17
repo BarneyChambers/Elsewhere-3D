@@ -61,7 +61,7 @@ export function bulletinBoard(m,room,s){
     if(sign===i)continue
     const head=b+height*.733
     face(x,z+.001,head,width*.86,height*.157,i%2?s.ink:s.trim)
-    if(!m.compact)lettering(m,gPoint(x,z+.003),f.u,room.y+head+height*.023,
+    if(!m.lightDetail)lettering(m,gPoint(x,z+.003),f.u,room.y+head+height*.023,
       width*.75,height*.103,cards[(start+i)%cards.length])
     for(let j=0;j<5;j++){
       const length=r(.535,.876)*width

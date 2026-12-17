@@ -7,6 +7,7 @@ import {add,dist2,facing,tile} from '../../src/geo.js'
 import {walkingGrid} from '../../src/floor-space.js'
 import {livingSpace} from '../../src/garage-space.js'
 import {fieldAddress,interiorRun,visitRun,positionVisit} from '../../src/benchmark-camera.js'
+import {stairVisits} from '../../src/stair-visits.js'
 import {visiblePixels} from '../inspection-projection.js'
 import {interactionView,doorTarget} from '../../src/targeting.js'
 
@@ -19,11 +20,12 @@ function requireView(ok,why){
 // on the same floor cannot hide disagreement between the two engines.
 export function fieldChecks(progress){
   const sites=new Map(),floors={},views={},errors=[]
-  for(const [key,id] of Object.entries(installationCatalog)){
+  const entries=[...Object.entries(installationCatalog),...stairVisits]
+  for(const [key,id] of entries){
     try{
       progress?.(key)
-      const visit='aat-'+id,run=visitRun(visit)
-      requireView(run&&run.mode==='explore'&&!run.benchmark&&!interiorRun(visit),'unexpected game mode')
+      const stair=stairVisits.has(key),visit=stair?key:'aat-'+id,run=visitRun(visit)
+      requireView(run&&run.mode==='explore'&&!run.benchmark&&!!interiorRun(visit)===stair,'unexpected game mode')
       const code=JSON.stringify([run.seed,run.point])
       if(!sites.has(code)){
         const start={seed:run.seed,p:run.point,yaw:0},g=new Game(start,run)
@@ -53,14 +55,14 @@ export function fieldChecks(progress){
       requireView(grid.walk(r.fittings),'blocked route')
       const at=grid.approach({p:g.p,u:r.u,entrance:g.p,w:.56,d:.56})
       requireView(at&&dist2(at,g.p)<.41**2,'player cut off')
-      const installed=[],batch=roomBatch(r,false,null,0,null,{installed})
-      const outline=[]
+      const installed=[],outline=[]
+      const batch=roomBatch(r,false,null,0,null,stair?{stairOutline:outline}:{installed})
       for(const f of installed)if(f.id===String(id))for(let i=0;i<f.count;i++)outline.push(f.first+i)
       requireView(outline.length,'missing geometry')
       const selected={eye:g.p,target:add(g.p,facing(g.yaw),1),height:1.569,focus:1.569-Math.tan(g.pitch),outline,fov:57}
       const pixels=visiblePixels({room:r,selected,batches:[batch]},224,126)
       views[key]={place,pixels}
-      requireView(pixels>=18,'only '+pixels+' visible pixels')
+      requireView(pixels>=(stair?120:18),'only '+pixels+' visible pixels')
     }catch(error){
       errors.push(key+' · '+error.message)
     }

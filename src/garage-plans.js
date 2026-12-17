@@ -138,7 +138,7 @@ function plan(tile,f,e,region){
     const {g}=choice
     if(stairs===undefined){
       const {levels,dy}=massing(f)
-      stairs=fitStairs(f,e,0,levels,dy,tile.seed)
+      stairs=fitStairs({...f,parkingArea:g.width*g.d},e,0,levels,dy,tile.seed)
     }
     if(stairs){
       if(reserved(stairs,g.p,e.u,g.width,g.d))continue

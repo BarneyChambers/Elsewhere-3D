@@ -5,6 +5,8 @@ import {World} from '../Elsewhere/src/world.js'
 import {FABRIC_VERSION,fabricCatalog,fabricDefects,fabricFor} from '../Elsewhere/src/fabric.js'
 import {studyParcel,readArchive,taxonomyIndex} from '../Elsewhere/tools/fabric-lab.mjs'
 import {INSTALLATION_VERSION} from '../Elsewhere/src/installation.js'
+import {STAIR_VERSION,stairCatalog,stairConcepts} from '../Elsewhere/src/stair-concepts.js'
+import {stairExample,stairExamples} from '../tools/stair-study.mjs'
 import {roomBatch} from '../src/interior.js'
 import {examples,replay} from '../tools/installed-study.mjs'
 import {Land} from '../src/tiles.js'
@@ -35,7 +37,8 @@ test('the pinned schema and every registered renderer and test agree',async()=>{
   assert.equal(FABRIC_VERSION,1)
   assert.equal(manifest.version,FABRIC_VERSION)
   assert.equal(manifest.installationVersion,INSTALLATION_VERSION)
-  assert.equal(manifest.digest,'d6ca66d821b1a73f10a58042d869d08c0fd7267c31c9c37a9f30e19148b257d3')
+  assert.equal(manifest.stairVersion,STAIR_VERSION)
+  assert.equal(manifest.digest,'7341bc8862f919fe90141b8dbff3b0b5766363a005735e4aa8bdc1873972fceb')
   for(const {geometry,test} of [...manifest.local,...Object.values(manifest.rows).flatMap(r=>r.generators)]){
     const [path,fn]=geometry.split('#')
     const module=await import(new URL(path,root))
@@ -154,6 +157,16 @@ test('4,096 rendered parcels match their pixel baselines and cover the full sele
     roomBatch(replay(ref).room,false,null,0,null,{installed})
     for(const {id} of installed)seen.add(id)
   }
+  const stairs=new Map()
+  for(const [key,ref] of Object.entries(stairExamples())){
+    if(!stairs.has(ref.seed))stairs.set(ref.seed,stairExample(ref.seed))
+    const {s,batch}=stairs.get(ref.seed)
+    const id=String(stairCatalog[key])
+    assert.equal(ref.id,id)
+    assert(batch.indices.length&&stairConcepts(s).includes(id),key)
+    assert(manifest.rows[id].generators.some(g=>g.example==='tests/stair-witnesses.json#'+key),key)
+    seen.add(id)
+  }
   for(const [id,row] of Object.entries(manifest.rows))if(row.status==='implemented')assert(seen.has(id),id)
-  t.diagnostic(seen.size+' Getty IDs including '+exterior+' on '+imageCount+' parcels plus '+rooms.size+' furnished floors')
+  t.diagnostic(seen.size+' Getty IDs including '+exterior+' on '+imageCount+' parcels plus '+rooms.size+' furnished floors and '+stairs.size+' staircase studies')
 })

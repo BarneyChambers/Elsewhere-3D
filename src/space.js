@@ -7,6 +7,7 @@ import {routePastPanels} from './pocket-doors.js'
 import {garageDrop,inGarage} from './garage-space.js'
 import {openPane} from './windows.js'
 import {platform} from './vehicle-surface.js'
+import {aboveGuard,stairTrace,throughBrace} from './stair-sections.js'
 import {stairHeight,storey,inWell} from './stairs.js'
 import {surveyBand,updateShore} from './waterscapes.js'
 import {shoreMask,inBrook,openChannel} from './shore.js'
@@ -576,11 +577,12 @@ export class Space{
     // Segment vs a capsule, with vertical interpolation of sight line height.
     const dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
     let slab=this.rockSectors.size?castRock(this.rockSectors,p,y,q,z,r):1
-    if(Math.abs(y-z)>1.36){
+    if(Math.abs(y-z)>1.36||r<.2){
       const room=this.room(p)||this.room(q)
       const s=room?.stairs
       if(s){
-        for(let i=1;i<s.levels;i++){
+        if(r<.2&&s.kind)slab=stairTrace(s,p,y,q,z,r,slab)
+        if(Math.abs(y-z)>1.36)for(let i=1;i<s.levels;i++){
           const t=(s.y+s.rise*i-.121-y)/(z-y)
           if(t<=0||t>=slab)continue
           const point=lerp(p,q,t)
@@ -601,7 +603,10 @@ export class Space{
     const test=(s,t)=>{
       if(t<0||t>=hit)return
       const h=y+(z-y)*t/len
-      if(h>s.y-r&&h<s.y+s.h+r)hit=t
+      if(h<=s.y-r||h>=s.y+s.h+r)return
+      if(s.guard&&aboveGuard(s,lerp(p,q,t/len),h,r))return
+      if(s.brace&&throughBrace(s,lerp(p,q,t/len),h,r))return
+      hit=t
     }
     this.each(lerp(p,q,.5),len*.5+r+.02,s=>{
       // A latch sight line ends on its own closed door. Keep the rest of

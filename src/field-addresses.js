@@ -94,7 +94,7 @@ export const destinations={
   peephole:[0,"p0/0/0/ward/2t~bbaaaba/lot3-1",5,63.965676,73.259148,-0.938052,0.04377,"33 Route de Charet"],
   pencil:[2,"p0/70/-93/bpoqi1z~bbbabbabab/lot1-5",1,3725723.679916,-4977961.743459,0.899061,0.237179,"鹿门便利店"],
   pendant:[0,"p0/0/0/ward/2t~bbaaaba/lot3-1",2,57.725676,74.559148,0.694895,-0.258774,"33 Route de Charet · Flat A"],
-  phone:[1,"p0/74/-25/b1g6twrv~babaabbb/lot1-1",1,3968250.423296,-1349039.508136,-2.166192,0.426556,"Одежда «Дубово»"],
+  phone:[1,"p0/74/-25/b1g6twrv~babaabba/lot2-12",1,3968276.820028,-1348969.271051,2.843277,0.434852,"Супермаркет «Светлин»"],
   pictureFrame:[0,"p0/0/0/ward/2t~bbaaaba/lot5-0",1,64.559262,127.494266,-2.759543,-0.060265,"Châteay Centre"],
   pillow:[0,"p0/0/0/ward/2t~bbaaaba/lot3-1",2,53.825676,76.119148,-1.252817,0.326998,"33 Route de Charet · Flat A"],
   pipeFitting:[1,"p0/74/-25/b1g6twrv~babaaba/lot3-3",0,3968263.458465,-1348939.174018,1.979294,-0.625386,"29 Кленовая улица · Studio A"],
@@ -103,7 +103,7 @@ export const destinations={
   poster:[0,"p0/0/0/ward/2t~bbaaaba/lot5-0",1,64.559262,127.494266,-2.758906,-0.060659,"Châteay Centre"],
   printer:[1,"p0/74/-25/b1g6twrv~babaabbb/lot1-1",1,3968250.943296,-1349039.768136,-2.79011,0.327871,"Одежда «Дубово»"],
   privateStudy:[0,"p0/0/0/ward/2t~bbaaaba/lot1-0",3,17.803492,96.627104,-1.817266,0.193272,"24 Rue de Neuvaumont"],
-  radiator:[2,"p0/70/-93/bpoqi1z~bbbabbabab/lot2-2",1,3725696.476189,-4977982.254696,-0.9579,0.361092,"215 中山大道"],
+  radiator:[2,"p0/70/-93/bpoqi1z~bbbabbabab/lot3-5",1,3725753.079361,-4977982.155101,2.512585,0.456621,"21 华台街"],
   recessedPull:[0,"p0/0/0/ward/2t~bbaaaba/lot3-1",1,57.465676,78.979148,1.701862,0.512573,"33 Route de Charet · Flat A"],
   record:[0,"p0/0/0/ward/2t~bbaaaba/lot3-1",5,63.445676,62.859148,0.79036,0.674162,"33 Route de Charet · Flat B"],
   recordPlayer:[0,"p0/0/0/ward/2t~bbaaabb/lot1-0",1,63.465271,186.620652,1.669382,0.35772,"37 Rue de Rosaumont · Studio C"],
@@ -130,7 +130,7 @@ export const destinations={
   typewriter:[0,"p0/0/0/ward/2t~bbaaaba/lot1-0",3,16.503492,98.447104,-0.812337,0.302519,"24 Rue de Neuvaumont"],
   umbrellaStand:[0,"p0/0/0/ward/2t~bbaaabb/lot1-0",3,57.225271,182.720652,-2.848408,0.377092,"37 Rue de Rosaumont"],
   wainscot:[2,"p0/70/-93/bpoqi1z~bbabbaabab/lot3-2",1,3725635.15366,-4977898.95399,-0.266048,0.229342,"天关披萨"],
-  wallClock:[1,"p0/74/-25/b1g6twrv~babaabba/lot2-12",1,3968274.480028,-1348964.851051,-1.917572,-0.207557,"Супермаркет «Светлин»"],
+  wallClock:[0,"p0/0/0/ward/2t~bbaaabb/lot6-2",1,52.002357,153.118956,-0.192029,-0.193607,"23 Rue de Fleurac"],
   wardrobe:[0,"p0/0/0/ward/2t~bbaaaba/lot3-1",3,70.725676,77.679148,-0.615063,0.155617,"33 Route de Charet · Studio C"],
   workbench:[0,"p0/0/0/ward/2t~bbaabb/lot4-3",0,-56.90957,74.075847,1.649868,0.313263,"30 Route de Leuvès"]
 }

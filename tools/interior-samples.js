@@ -1,5 +1,7 @@
 import {walkingGrid} from '../src/floor-space.js'
-import {basis,hash,random,dist2} from '../src/geo.js'
+import {visiblePixels} from './inspection-projection.js'
+import {livingSpace} from '../src/garage-space.js'
+import {basis,hash,random,dist2,add} from '../src/geo.js'
 import {STRIDE} from '../src/mesh.js'
 import {studyRoom,trades,inspection} from './occupied-study.js'
 
@@ -123,6 +125,30 @@ export function focusInstallation(study,key){
           focus:key==='fan'?room.stairs.ceiling-.943:key==='baluster'?.69:-1.04,extent:bay.w})
         return study
       }
+    }
+  }
+  return clearInspection(study,aim)
+}
+
+// A grid ray to the middle of a partition can pass through a tread,
+// landing or sloping string. Test the actual visible triangles before
+// keeping that pose. Limit the fallback to reachable cells on this floor.
+function clearInspection(study,aim){
+  const {room,door,selected:ref}=study
+  let best=visiblePixels(study)
+  if(best>=48)return study
+  const entry=room.level?room.door:add(room.door,door.out,-.87)
+  const grid=walkingGrid(livingSpace(room,room.garage),entry)
+  if(!grid.walk(room.fittings))return study
+  const q=basis(ref.target,aim.u),r=Math.min(3.8,Math.max(1.45,1.35*ref.extent))
+  for(const d of [r,r*.71,1.137]){
+    for(const a of [.19,2.97,-.48,-2.68,.953,-.953,2.28,-2.28]){
+      const pt=q(Math.sin(a)*d,Math.cos(a)*d)
+      const eye=grid.approach({p:pt,entrance:pt,w:.4,d:.4,u:aim.u})
+      if(!eye||dist2(eye,ref.target)<.58)continue
+      const count=visiblePixels({...study,selected:{...ref,eye}})
+      if(count>best){best=count;ref.eye=eye}
+      if(count>=132)return study
     }
   }
   return study

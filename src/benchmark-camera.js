@@ -1,3 +1,4 @@
+import {stairVisits} from './stair-visits.js'
 import {installationCatalog} from '../Elsewhere/src/installation.js'
 import {neighbourhoods,destinations} from './field-addresses.js'
 import {unitAt} from './room-power.js'
@@ -27,6 +28,7 @@ const field=new Map(Object.entries(installationCatalog).map(([label,id])=>{
   const [seed,a,b]=neighbourhoods[index]
   return ['aat-'+id,{label,id:parcel,level,p:[x,z],yaw,pitch,address,point:[a,b],seed}]
 }))
+for(const [key,ref] of stairVisits)field.set(key,ref)
 
 export function fieldAddress(key){
   const ref=field.get(key)
@@ -34,10 +36,12 @@ export function fieldAddress(key){
 }
 
 export function interiorVisits(){
-  return Object.entries(scenes).map(([key,{label}])=>[key,label])
+  return [...Object.entries(scenes),...stairVisits].map(([key,{label}])=>[key,label])
 }
 
 export function interiorRun(key){
+  const stop=stairVisits.get(key)
+  if(stop)return {seed:stop.seed,point:stop.point.slice(),mode:'explore',nonce:47,benchmark:true,interior:key}
   if(Object.hasOwn(scenes,key))return {seed:'Salt-1XQQGTC',point:scenes[key].point?.slice()||[10.348199007958826,135.59859704339453],
     mode:'explore',nonce:47,benchmark:true,interior:key}
 }
@@ -57,19 +61,19 @@ export function positionVisit(g,key){
 }
 
 export function positionInterior(g,key){
-  if(!g.benchmark||g.mode!=='explore'||!Object.hasOwn(scenes,key))throw Error('Expected an interior benchmark')
+  if(!g.benchmark||g.mode!=='explore'||!Object.hasOwn(scenes,key)&&!stairVisits.has(key))throw Error('Expected an interior benchmark')
   g.interiorTest=enterRoom(g,key)
 }
 
 function enterRoom(g,key){
-  const {label,p,id,yaw,level=0,activity,pitch=.13}=field.get(key)||scenes[key]
+  const {label,p,id,yaw,level=0,activity,pitch=.13,stair}=field.get(key)||scenes[key]
   let room
   for(const sector of g.space.sectors.values()){
     room=sector.rooms.find(r=>r.id===id)
     if(room)break
   }
   if(level&&room)room=g.space.level(room,level)
-  const expected=field.has(key)?room?.fittings?.length:key==='flat'?unitAt(room,p)?.letter==='B':key==='gallery'?room?.gallery?.deck:
+  const expected=stair?room?.stairs?.kind===stair:field.has(key)?room?.fittings?.length:key==='flat'?unitAt(room,p)?.letter==='B':key==='gallery'?room?.gallery?.deck:
     activity?(unitAt(room,p)?.brief||room?.brief)?.activity===activity:
     key==='office'?room?.layout==='office':room?.workplace
   if(!expected||g.space.room(p,room.y)!==room||g.space.solid(p,room.y,.36))

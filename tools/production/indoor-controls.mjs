@@ -28,6 +28,7 @@ export function checkControls(game,r,source,grid,report,postcard){
     }
   }
   if(!r.brief.radial)check(fixtures.find(f=>f.type==='switch'),r.switch&&grid.approach(r.switch),'switch')
+  if(r.stairStore)check(loot.find(i=>i.id===r.stairStore.id),grid.approach(r.stairStore),'stairStorage')
   for(const z of r.units||[]){
     check(fixtures.find(f=>f.circuit===z.unit),grid.approach(z.switch),'studioSwitch')
   }
