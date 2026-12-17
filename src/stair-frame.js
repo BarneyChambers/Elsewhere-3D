@@ -6,6 +6,16 @@ export const local=(s,p)=>[dot(sub(p,s.p),s.u),dot(sub(p,s.p),s.v)]
 export const onStair=(s,x,z)=>add(add(s.p,s.u,x),s.v,z)
 export const arc=3*Math.PI/4
 export const spiralPoint=(s,angle,r)=>onStair(s,s.half+r*Math.cos(angle),r*Math.sin(angle))
+// Bottom of the pendant, relative to the upper deck. Account for the
+// head reaching towards the next tread and for the diameter of the shade.
+// Only a straight or a winding, single-storey climb has an overhead drop.
+export function pendantHeight(s){
+  const t=s.kind==='wind'
+    ?.5+Math.asin((.22+.152)/(.559*s.half))/(2*arc)
+    :.396+(.22+.189+.03)/s.run
+  const tread=Math.min(1,Math.ceil(t*s.steps)/s.steps)
+  return Math.max(1.751+(s.design.seed%257)/1024,2.187-s.rise*(1-tread))
+}
 // First tread under which the supporting steel gives a full head height.
 export const windClear=s=>Math.floor(s.steps*2.31/s.rise)
 export function spiralTangent(s,angle){

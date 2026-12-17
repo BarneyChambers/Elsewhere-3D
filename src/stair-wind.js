@@ -1,6 +1,6 @@
 import {scale} from './geo.js'
 import {T} from './mesh.js'
-import {arc,spiralPoint,onStair,spiralTangent,windClear} from './stair-frame.js'
+import {arc,spiralPoint,onStair,spiralTangent,windClear,pendantHeight} from './stair-frame.js'
 
 // Sweep the round grasping section with a ring normal to the helix.
 // Shared vertices at the joints leave no cracks or exposed end grain.
@@ -127,11 +127,11 @@ export function spiral(m,s,y,c,level){
     }
     // Pendant over the inside curve. Clear of the slab, rail and head
     // of a person on the steepest part of the climb.
-    const q=point(n/2,w*.559)
-    m.pole(q,y+h+.412,s.ceiling-.413,.008,metal,T.metal,5)
+    const q=point(n/2,w*.559),base=pendantHeight(s)
+    m.pole(q,y+h+base+.198,s.ceiling-base-.202,.008,metal,T.metal,5)
     m.pole(q,y+h+s.ceiling-.052,.055,.079,metal,T.metal,9)
-    m.pole(q,y+h+.343,.079,.152,metal,T.metal,11,.029)
-    m.pole(q,y+h+.229,.118,.072,0xffdb9c,T.light,11,.124)
-    m.pole(q,y+h+.213,.021,.084,c.edge,T.brass,9)
+    m.pole(q,y+h+base+.13,.079,.152,metal,T.metal,11,.029)
+    m.pole(q,y+h+base+.016,.118,.072,0xffdb9c,T.light,11,.124)
+    m.pole(q,y+h+base,.021,.084,c.edge,T.brass,9)
   }
 }

@@ -4,7 +4,10 @@ import {readFileSync} from 'node:fs'
 import {stairExample,stairExamples,stairPixels,sampleCount} from '../tools/stair-study.mjs'
 import {stairConcepts,stairCatalog} from '../Elsewhere/src/stair-concepts.js'
 import {recordDwelling} from '../Elsewhere/src/dwellings.js'
-import {add,basis,dir,dist,heading,inShape,normal,polygon,segDist2,sub,dot} from '../src/geo.js'
+import {stairLight} from '../src/stair-landing.js'
+import {guardLevel} from '../src/stair-rails.js'
+import {stairFinish} from '../src/aat-stairs.js'
+import {add,area,unit,lerp,basis,dir,dist,heading,inShape,normal,polygon,segDist2,sub,dot} from '../src/geo.js'
 import {stairGait} from '../src/treads.js'
 import {Space} from '../src/space.js'
 import {Batch,STRIDE,T} from '../src/mesh.js'
@@ -113,6 +116,110 @@ test('every tread is under both feet at its exact walk height in close and stree
   }
   assert(frames.has('cane'))
   assert(seen.has(String(stairCatalog.spiral)))
+})
+
+// Trace the clearance envelope through both landings using the actual
+// interleaved mesh, including the next flight in a tall stairwell.
+function overhead(s){
+  const grid=new Map(),step=.204
+  const key=(x,z)=>x*2048+z
+  const q=basis(s.p,s.u),m=new Batch(s.p)
+  const p=[q(-6,-7),q(12,-7),q(12,7),q(-6,7)]
+  const floor=level=>stairMesh(m,{stairs:s,level,y:s.y+level*s.rise,p,u:s.u,finish:{tex:T.boards,color:0x92784f}})
+  floor(0)
+  floor(1)
+  const {data,indices}=m.bake()
+  const probe=(a,h)=>{
+    const [x,z]=sub(a,s.p),k=key(Math.floor(x/step),Math.floor(z/step))
+    if(!grid.has(k))grid.set(k,[])
+    grid.get(k).push({x,z,h})
+  }
+  for(const side of s.kind==='fork'?[-1,1]:[-1]){
+    const path=route(s,1,side)
+    let h=s.y
+    for(let i=1;i<path.length;i++){
+      const a=path[i-1],b=path[i],n=Math.ceil(dist(a,b)/.113)
+      for(let j=1;j<=n;j++){
+        const t=j/n,p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
+        h=stairHeight(s,p,h,true)
+        probe(p,h)
+        for(let d=0;d<8;d++)probe(add(p,dir(d*Math.PI/4),.214),h)
+      }
+    }
+  }
+  let min=Infinity,hit
+  for(let i=0;i<indices.length;i+=3){
+    const a=indices[i]*STRIDE,b=indices[i+1]*STRIDE,c=indices[i+2]*STRIDE
+    const x=data[a],z=data[a+2],y=data[a+1]
+    const u=data[b]-x,v=data[b+2]-z,p=data[c]-x,q=data[c+2]-z,det=u*q-v*p
+    if(Math.abs(det)<1e-9)continue
+    const x1=Math.floor((x+Math.max(0,u,p))/step),z1=Math.floor((z+Math.max(0,v,q))/step)
+    for(let X=Math.floor((x+Math.min(0,u,p))/step);X<=x1;X++){
+      for(let Z=Math.floor((z+Math.min(0,v,q))/step);Z<=z1;Z++){
+        const bucket=grid.get(key(X,Z))
+        if(!bucket)continue
+        for(const point of bucket){
+          const dx=point.x-x,dz=point.z-z
+          const l=(dx*q-dz*p)/det,r=(dz*u-dx*v)/det
+          if(l<0||r<0||l+r>1)continue
+          const height=y+l*(data[b+1]-y)+r*(data[c+1]-y)-point.h
+          if(height<.448||height>=min)continue
+          min=height
+          hit={at:[point.x*s.u[0]+point.z*s.u[1],point.x*s.v[0]+point.z*s.v[1],point.h-s.y],material:data[a+8]}
+        }
+      }
+    }
+  }
+  return {min,hit}
+}
+test('the walking line has overhead clearance beneath real slabs, rails and upper flights',()=>{
+  const shapes=new Set(),frames=new Set()
+  for(let i=0;i<192;i++){
+    const {s}=building(i,i%5?'house':'retail',i%4===1?4:2,[2.98,3.24,3.51,3.83,4.18][i%5])
+    assert(s)
+    const {min,hit}=overhead(s)
+    assert(min>2.01,s.id+' '+s.kind+' '+s.design.frame+' '+min+' m '+JSON.stringify(hit))
+    frames.add(s.design.frame)
+    shapes.add(s.kind)
+  }
+  assert.equal(shapes.size,6)
+  assert(frames.size>=6)
+})
+
+// Measure the luminous surface in the mesh, not the mathematical mount.
+// Sample a head on the uphill side too. The next tread on a spiral can
+// be substantially higher than the one directly below the pendant.
+test('landing lights clear the head on the adjacent treads and illuminate their own lenses',()=>{
+  const seen=new Set(),failures={}
+  for(let i=0;i<188;i++){
+    const {s}=building(i,i%5?'house':'retail',2,[2.98,3.24,3.52,3.87][i%4])
+    if(seen.has(s.kind+'/'+s.rise))continue
+    seen.add(s.kind+'/'+s.rise)
+    const m=new Batch(s.p),lamp=stairLight(s,0)
+    stairMesh(m,{stairs:s,y:s.y})
+    const {data}=m.bake()
+    let clearance=Infinity
+    const low=[Infinity,Infinity,Infinity],high=low.map(x=>-x)
+    for(let k=0;k<data.length;k+=STRIDE){
+      if(data[k+8]!==T.light)continue
+      const p=add(s.p,[data[k],data[k+2]]),y=data[k+1]
+      if(dist(p,lamp.p)>.34||Math.abs(y-lamp.y)>.38)continue
+      for(let j=0;j<3;j++){
+        low[j]=Math.min(low[j],data[k+j])
+        high[j]=Math.max(high[j],data[k+j])
+      }
+      for(let j=0;j<=16;j++){
+        const sample=j?add(p,dir(j*Math.PI/8),.22):p
+        if(dot(sub(sample,s.p),s.u)>s.length-.02)continue
+        clearance=Math.min(clearance,y-stairHeight(s,sample,s.y+s.rise*.5,true))
+      }
+    }
+    const [x,z]=sub(lamp.p,s.p)
+    assert(low.every((v,j)=>Math.abs((v+high[j])/2-[x,lamp.y,z][j])<.085),s.kind+' missing lens')
+    if(clearance<2.1)failures[s.kind]=Math.min(failures[s.kind]??Infinity,clearance)
+  }
+  assert.equal(new Set([...seen].map(k=>k.split('/')[0])).size,6)
+  assert.deepEqual(failures,{})
 })
 
 test('each Getty stair selector replays a fitted, rendered example from a building',()=>{
@@ -417,4 +524,77 @@ test('the space between diagonal braces transmits sight but still stops feet',()
     examined++
   }
   assert(examined>=2)
+})
+
+test('landing nosings close the slab gap on every edge without a second coplanar fascia',()=>{
+  const seen=new Set()
+  for(let seed=50000;seed<50400&&seen.size<6;seed++){
+    const s=stairExample(seed)?.s
+    if(!s||seen.has(s.kind))continue
+    seen.add(s.kind)
+    const q=basis(s.p,s.u),y=s.y+s.rise
+    const room={stairs:s,level:1,y,p:[q(-6,-7),q(12,-7),q(12,7),q(-6,7)],u:s.u,
+      finish:{tex:T.boards,color:0x92784f}}
+    const hole=wellOpening(s),direction=Math.sign(area(hole))
+    for(const coarse of [false,true]){
+      const m=new Batch(s.p),range={}
+      m.coarse=coarse
+      stairMesh(m,room,null,null,range)
+      const batch=m.bake(),covered=deck(batch)
+      for(let i=0;i<hole.length;i++){
+        const a=hole[i],b=hole[(i+1)%hole.length],u=unit(sub(b,a)),v=normal(u)
+        for(const k of [.025,.5,.975]){
+          const pt=add(lerp(a,b,k),v,.008*direction)
+          assert(covered(sub(pt,s.p),y),s.kind+' open strip at edge '+i+' fraction '+k)
+        }
+        let faces=0
+        const mid=sub(lerp(a,b,.5),s.p)
+        for(let j=0;j<range.start;j+=3){
+          const verts=[0,1,2].map(k=>batch.indices[j+k]*STRIDE)
+          if(!verts.every(k=>Math.abs(dot(sub([batch.data[k],batch.data[k+2]],mid),v))<.00005))continue
+          const heights=verts.map(k=>batch.data[k+1]-y)
+          if(Math.min(...heights)<-.034&&Math.max(...heights)>-.034)faces++
+        }
+        assert(faces<=2,s.kind+' overlapping fascia at edge '+i)
+      }
+    }
+  }
+  assert.equal(seen.size,6)
+})
+
+test('a plaster parapet bears on its landing and a steel guard has intermediate fixings',()=>{
+  for(const key of ['parapet','metal']){
+    const s=building(6).s
+    s.railing=s.design.rail=key
+    s.design.frame=key==='metal'?'steel':'masonry'
+    s.design.side='open'
+    const m=new Batch([0,0])
+    guardLevel(m,s,[0,0],[4.84,0],0,stairFinish(s),false)
+    const {data}=m.bake()
+    let feet=0,supports=0
+    for(let k=0;k<data.length;k+=STRIDE){
+      const x=data[k],y=data[k+1],z=data[k+2]
+      if(key==='parapet'&&data[k+8]===T.limewash&&y<=.001)feet++
+      if(key==='metal'&&x>.3&&x<4.54&&Math.abs(z)>.02&&y<.04)supports++
+    }
+    if(key==='parapet')assert(feet>=4,'open air below wall')
+    else assert(supports>=8,'unsupported long guard')
+  }
+})
+
+test('the intermediate floor has no buried posts poking through its closed landing wall',()=>{
+  const {s}=building(6,'house',3)
+  assert.equal(s.design.side,'open')
+  const q=basis(s.p,s.u),m=new Batch(s.p),h=s.y+s.rise
+  assert(['dogleg','well'].includes(s.kind))
+  const p=[q(-6,-7),q(12,-7),q(12,7),q(-6,7)]
+  stairMesh(m,{stairs:s,y:h,level:1,p,u:s.u,finish:{tex:T.boards,color:0x92784f}})
+  const {data}=m.bake()
+  let count=0
+  for(let i=0;i<data.length;i+=STRIDE){
+    const x=data[i]*s.u[0]+data[i+2]*s.u[1]
+    const z=data[i]*s.v[0]+data[i+2]*s.v[1]
+    if(Math.abs(z)<s.half-.25&&Math.abs(x-s.length)<.116&&data[i+1]>h+.031&&data[i+1]<h+.931)count++
+  }
+  assert.equal(count,0)
 })

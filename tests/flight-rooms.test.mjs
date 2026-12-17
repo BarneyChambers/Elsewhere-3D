@@ -4,6 +4,7 @@ import {Scene} from 'three'
 import {World} from '../Elsewhere/src/world.js'
 import {tile} from '../src/geo.js'
 import {View} from '../src/renderer.js'
+import {stairLight} from '../src/stair-landing.js'
 import {unitAt} from '../src/room-power.js'
 import {Land} from '../src/tiles.js'
 import {world} from './fixture.mjs'
@@ -48,7 +49,15 @@ test('noclip renders the camera floor and adjoining landings without activating 
   assert(hall.some(l=>l.kind==='room'&&l.y===active.y+2.32))
   assert(!hall.some(l=>l.fitting&&unitAt(active,l.p)))
   g.p=p
-  for(const i of [2,3])assert(lights.some(l=>l.kind==='room'&&l.y===s.y+i*s.rise))
+  assert(!lights.some(l=>l.kind==='stair'),'no light from the landing inside a private unit')
+  const landing=hall.filter(l=>l.kind==='stair')
+  assert.equal(landing.length,2)
+  for(const i of [1,2]){
+    const mount=stairLight(s,i)
+    const source=landing.find(l=>l.floor===s.y+i*s.rise)
+    assert.equal(source.y,mount.y)
+    assert.deepEqual(source.p,mount.p)
+  }
   assert.equal(draw(s.y+2*s.rise),active)
   assert.equal(draw(s.y+s.rise-.01),base)
   assert.deepEqual(visible(),[0,1])

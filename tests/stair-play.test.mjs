@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Scene,MeshBasicMaterial} from 'three'
+import {Scene,MeshBasicMaterial,Vector4} from 'three'
+import {StairShade} from '../src/stair-shade.js'
+import {LampPool} from '../src/local-lights.js'
 import {View} from '../src/renderer.js'
 import {stairMesh} from '../src/stairs.js'
 import {Batch,STRIDE,T} from '../src/mesh.js'
@@ -269,4 +271,82 @@ test('an open steel flight stands on posts and diagonal braces without a solid w
     braces++
   }
   assert(braces>=6)
+})
+
+test('contact shade samples the real treads, remains stable at an origin shift and skips glass and empty floors',()=>{
+  const g=atAddress('stair-floating'),room=g.room,s=room.stairs
+  const scene=new Scene(),tile=g.space.get(room.center)
+  const view=Object.assign(Object.create(View.prototype),{
+    origin:tile.origin,count:1,scene,quality:2,interiors:new Map(),flightFloors:new WeakMap(),
+    tiles:new Map([[tile.key,{d:{rooms:[room]},group:{visible:true}}]])
+  })
+  const shade=new StairShade()
+  const {wellMap,wellCenter}=shade.uniforms
+  view.roomDetails(g,[])
+  const entry=view.interiors.get(room),layers=view.interiors
+  shade.sync(room,layers,tile.origin,0)
+  assert.equal(wellMap.value,null)
+  shade.sync(room,layers,tile.origin,2)
+  const tex=wellMap.value
+  assert(tex?.isData3DTexture&&tex.generateMipmaps)
+  const {width:w,height:h,depth:d,data}=tex.image
+  assert.equal(data.byteLength,w*h*d)
+  assert(data.byteLength<1300000)
+  const c=wellCenter.value.clone()
+  function near(x,z,y){
+    const X=s.p[0]-tile.origin[0]-c.x+x*s.u[0]+z*s.v[0],Z=s.p[1]-tile.origin[1]-c.z+x*s.u[1]+z*s.v[1]
+    const i=Math.floor(w/2+X*c.w),k=Math.floor(d/2+Z*c.w),j=Math.floor(h/2+(y-c.y)*c.w)
+    let sum=0
+    for(let y=-1;y<2;y++)for(let z=-1;z<2;z++)for(let x=-1;x<2;x++)
+      sum+=data[(i+x)+w*((j+y)+h*(k+z))]
+    return sum
+  }
+  const a=s.run/s.steps,b=s.rise/s.steps
+  assert(near(1.5*a,0,s.y+2*b)>0,'second tread')
+  assert.equal(near(1.5*a,0,s.y+2*b+.83),0,'clear headroom')
+  assert.equal(near(1.5*a,-s.half,s.y+2*b+.51),0,'clear glass')
+  const version=tex.version
+  shade.sync(room,layers,[tile.origin[0]+300,tile.origin[1]-150],2)
+  assert.equal(tex.version,version)
+  assert.equal(wellMap.value,tex)
+  assert(Math.abs(wellCenter.value.x-c.x+300)<.000001)
+  assert(Math.abs(wellCenter.value.z-c.z-150)<.000001)
+  assert.equal(view.interiors.get(room),entry)
+  shade.sync(null,layers,tile.origin,2)
+  assert.equal(wellCenter.value.w,0)
+  let released=false
+  tex.addEventListener('dispose',()=>released=true)
+  shade.reset()
+  assert.equal(wellMap.value,null)
+  assert(released)
+})
+
+test('stair fittings light their own height through the opening and follow the landing switch',()=>{
+  const vectors=()=>({value:Array.from({length:6},()=>new Vector4())})
+  for(const key of ['stair-timber','stair-wind','stair-mill','stair-clinic']){
+    const g=atAddress(key),room=g.room,tile=g.space.get(room.center)
+    const view=Object.assign(Object.create(View.prototype),{
+      origin:tile.origin,count:1,scene:new Scene(),quality:2,interiors:new Map(),flightFloors:new WeakMap(),
+      tiles:new Map([[tile.key,{d:{rooms:[room]},group:{visible:true}}]])
+    })
+    const lights=[]
+    view.roomDetails(g,lights)
+    const lamp=lights.find(l=>l.kind==='stair')
+    assert(lamp?.bounds&&lamp.fitting,key)
+    assert(lamp.y>room.y+2.92)
+    const u={pools:vectors(),paintLight:vectors(),lampBounds:vectors(),day:{value:.48}}
+    const pool=new LampPool()
+    if(key==='stair-timber'){
+      pool.select(lights,g.p,g.y,.48)
+      assert(pool.chosen.includes(lamp),'the kitchen lamps swamp the landing in the entrance view')
+    }
+    pool.write(u,lights,{p:lamp.p,y:lamp.y-2.32,time:1},room.center)
+    const i=u.pools.value.findIndex(v=>v.y===lamp.y&&v.w>0)
+    assert(i>=0,key)
+    assert(Math.abs(-u.paintLight.value[i].w-16-(lamp.y-room.y))<.0001,key+' vertical lighting volume')
+    g.unlit={[room.id]:true}
+    const off=[]
+    view.roomDetails(g,off)
+    assert(!off.some(l=>l.kind==='stair'),key+' switch')
+  }
 })

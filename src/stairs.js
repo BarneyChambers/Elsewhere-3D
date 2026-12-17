@@ -8,7 +8,7 @@ import {walkingGrid} from './floor-space.js'
 import {dressStair,stairProposals,stairFinish} from './aat-stairs.js'
 import {flight} from './stair-parts.js'
 import {guardFlight} from './stair-rails.js'
-import {stairLanding} from './stair-landing.js'
+import {stairLanding,landingEdge} from './stair-landing.js'
 import {spiral} from './stair-wind.js'
 
 export {local,onStair,inWell,wellOpening}
@@ -232,7 +232,7 @@ export function stairCamera(s,p,y,q,dy,ref,limit=1){
   }
   return limit
 }
-export function stairMesh(m,room,stock,outline){
+export function stairMesh(m,room,stock,outline,range){
   const s=room.stairs,level=room.level||0,y=room.y,top=level===s.levels-1
   const ceiling=s.ceiling||2.92,c=stairFinish(s)
   if(level){
@@ -240,14 +240,11 @@ export function stairMesh(m,room,stock,outline){
     layFloor(m,room,[...galleryFloor(room),hole])
     if(room.gallery?.deck)galleryStructure(m,room)
     m.poly(room.p,y+ceiling,0xc7c5b9,T.ceiling,[...ceilingHoles(room),...(top?[]:[hole])])
-    for(let i=0;i<hole.length;i++){
-      const a=hole[i],b=hole[(i+1)%hole.length]
-      m.wall(a,b,y+ceiling-s.rise,s.rise-ceiling,c.string,c.solid?T.slab:c.skin)
-      if(!m.coarse)m.wall(a,b,y-.058,.056,c.edge,T.metal)
-    }
+    landingEdge(m,hole,y,s.rise-ceiling,c)
   }
   // Inspect just the stair. A view of the upper slab alone must fail.
   const first=m.n
+  if(range){range.first=first;range.start=m.indices.length}
   if(s.kind==='wind')spiral(m,s,y,c,level)
   else{
     stairLanding(m,room,c,stock)
@@ -256,5 +253,6 @@ export function stairMesh(m,room,stock,outline){
       guardFlight(m,s,f,y,c,level===s.levels-2)
     }
   }
+  if(range){range.last=m.n;range.end=m.indices.length}
   if(outline)for(let i=first;i<m.n;i++)outline.push(i)
 }

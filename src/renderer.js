@@ -1,6 +1,7 @@
 import {portalIndices} from './mountain-pass.js'
 import * as THREE from 'three'
 import {T,Batch,STRIDE} from './mesh.js'
+import {StairShade} from './stair-shade.js'
 import {buildPlot} from './garden-props.js'
 import {shelterObjects} from './shelter-care.js'
 import {visibleWear} from './facade-age.js'
@@ -406,7 +407,9 @@ export class View {
     this.bodyPass=target(4,4,true)
     this.reflect=target(4,4)
     this.fleet=new Fleet()
+    this.stairShade=new StairShade()
     this.uniforms={
+      ...this.stairShade.uniforms,
       ...weatherUniforms(),
       book:U(null),poses:U(null),cloud:U(noiseTexture()),flight:U(0),loadedSectors:U(0),time:U(0),dialTime:U(0),day:U(1),rain:U(0),snow:U(0),powder:U(0),screenHeight:U(0),wet:U(.8),fog:U(.008),
       waterStage:U(new V2()),sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
@@ -433,6 +436,7 @@ export class View {
     })
     this.sky.renderOrder=100;this.sky.layers.enable(2);this.sky.frustumCulled=false;this.scene.add(this.sky)
     this.mat=this.material()
+    this.mat.defines.STAIR_SHADE=1
     this.trimMat=this.material()
     this.trimMat.defines.DEBRIS=1
     this.windowMat=this.material()
@@ -691,6 +695,7 @@ export class View {
     const group=new THREE.Group(),signs=d.labels.length?makeLabels(d.labels):null
     const labelled=performance.now()
     const mat=signs?this.material({signs:U(signs)}):this.mat
+    if(signs)mat.defines.STAIR_SHADE=1
     const base=visibleMesh(sectorGeometry(d.base,true),mat)
     const near=d.near?visibleMesh(sectorGeometry(d.near,true),mat):null
     const size=Math.sqrt(d.mask.length/4)
@@ -804,6 +809,7 @@ export class View {
     this.teamRig=this.teamRequest=null
     for(const entry of this.interiors.values())disposeRoom(entry)
     this.interiors.clear()
+    this.stairShade.reset()
     this.flightFloors=new WeakMap()
     for(const k of [...this.tiles.keys()])this.removeTile(k)
     for(const a of this.people.values())a.dispose()
@@ -855,15 +861,16 @@ export class View {
         const d=room.stairs?.design
         const glazed=d&&(d.frame==='folded'||d.side==='screen')
         const panes=glazed?new Batch(room.center):null
+        const stairRange=room.stairs&&!coarse?{}:null
         const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined,wear,stock,
-          {dark,outage:off,coarse,circuitMask:circuits,motion,panes})),this.mat,true)
+          {dark,outage:off,coarse,circuitMask:circuits,motion,panes,stairRange})),this.mat,true)
         if(panes?.n){
           const sheets=visibleMesh(geometry(panes.bake()),this.stairMat,false)
           sheets.renderOrder=1
           mesh.add(sheets)
         }
         this.scene.add(mesh)
-        near.set(room,t={mesh,empty,glazing,wear,stock,dark,off,coarse,circuits,motion})
+        near.set(room,t={mesh,empty,glazing,wear,stock,dark,off,coarse,circuits,motion,stairRange})
       }
       if(t.motion&&t.frame!==this.count)movePockets(t.motion,t.mesh.geometry.attributes.position.data,g)
       t.seen=g.time;t.frame=this.count
@@ -887,7 +894,10 @@ export class View {
       if(base?.id!==s.id)return
       // Only the adjoining landings connect visually through a stairwell.
       for(const i of [index-1,index+1])show(flight?this.flightLevel(base,i):g.space.level(base,i))
-      if(index&&!unitAt(active,g.p)&&!switchedOff(g,active))indoor(active,active.primary?.p||active.center)
+      // Private flats have independent switches. A light outside the
+      // front door must not leak into a room or displace its own lamps.
+      if(unitAt(active,g.p))return
+      if(index&&!switchedOff(g,active))indoor(active,active.primary?.p||active.center)
       for(const i of [index,index-1]){
         if(i<0||i>=s.levels-1)continue
         const floor=i===index?active:flight?this.flightLevel(base,i):g.space.level(base,i)
@@ -1359,6 +1369,7 @@ export class View {
     const gl=this.gl,cam=this.cam,u=this.uniforms,q=this.quality
     this.count++;gl.info.reset()
     const room=this.sync(g,dt)
+    this.stairShade.sync(room,this.interiors,this.origin,q)
     this.camera(g,dt)
     this.crowd.sync(this,g)
     this.eyeView.sync(this,g,dt)

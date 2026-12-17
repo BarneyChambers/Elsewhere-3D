@@ -1,10 +1,10 @@
 import {bayWall,timberShell,underReturn} from './stair-hall.js'
 import {T} from './mesh.js'
-import {add,normal,scale} from './geo.js'
+import {add,area,at,dist,dot,normal,scale,sub,unit} from './geo.js'
 import {guardLevel,landingPost} from './stair-rails.js'
 import {fittingFrame} from './fitting-tools.js'
 import {lettering} from './interior-art.js'
-import {flightList,onStair} from './stair-frame.js'
+import {flightList,onStair,pendantHeight} from './stair-frame.js'
 import {sideWall} from './stair-casework.js'
 import {serviceFront,returnFaces,stairChest} from './stair-storage.js'
 
@@ -32,21 +32,26 @@ function sign(m,s,f,y,w,n,c,up){
     rod(.214*w,.044,b,.214*w+h*.143*side,.044,b+.141*k,.014,0xf0d69b,T.enamel,5)
 }
 
+// Centre a sconce over the half landing. The back of a tall hall can
+// continue well above eye level, so measure up from the actual platform.
+const sconceHeight=s=>s.rise*.5+(s.design.wayfinding?2.281:2.357)
+
 // Position the real local light just ahead of the shade. The same anchor
 // is used by the mesh and the existing six-slot interior lighting pool.
 export function stairLight(s,index){
   const elbow=s.kind==='elbow',straight=s.kind==='straight',wind=s.kind==='wind'
-  const x=straight?s.run*.396:wind?s.half*1.559:s.length-.318
+  const x=straight?s.run*.396:wind?s.half*1.559:s.length-(s.design.wayfinding?.244:.311)
   const z=elbow?s.half-s.turn/2:0
   const p=onStair(s,x,z),cold=s.design.clinic||s.design.frame==='precast'
-  return {p,y:s.y+(index+1)*s.rise+(straight?.651:wind?.212:0),kind:'room',cold}
+  const h=straight||wind?s.rise+pendantHeight(s)+.04:sconceHeight(s)-(s.design.wayfinding?0:.062)
+  return {p,y:s.y+index*s.rise+h,kind:'stair',fitting:true,cold}
 }
 
 function straightLight(m,s,y,c){
   const {pole}=fittingFrame(m,s,y)
-  const x=s.run*.396,h=s.rise+.703
+  const x=s.run*.396,h=s.rise+pendantHeight(s)+.059
   pole(x,0,s.rise+s.ceiling-.061,.062,.095,c.metal,T.metal,9)
-  pole(x,0,h+.132,s.ceiling-.841,.009,c.metal,T.metal,5)
+  pole(x,0,h+.132,s.rise+s.ceiling-h-.133,.009,c.metal,T.metal,5)
   pole(x,0,h+.069,.117,.037,c.metal,T.metal,8)
   pole(x,0,h+.041,.089,.189,c.metal,T.metal,12,.047)
   pole(x,0,h-.049,.103,.101,0xffe1a4,T.light,12,.139)
@@ -58,8 +63,17 @@ export function landingLight(m,s,y,c,level){
   const elbow=s.kind==='elbow',z=elbow?w-b/2:0
   const f={p:onStair(s,l-.069,z),u:s.v}
   const {box,pole,rod}=fittingFrame(m,f,y)
-  const h=s.rise-.094,ink=d.clinic||d.frame==='precast'?0xfff9e3:0xffc376
-  box(0,0,h-.228,.269,.454,.047,c.metal,T.metal)
+  const h=sconceHeight(s),ink=d.clinic||d.frame==='precast'?0xfff9e3:0xffc376
+  // The solid wall stops at the next floor. Anchor below its cap and
+  // carry the shade on a projecting upright in front of the upper guard.
+  const mount=level<s.levels-2?h:Math.min(h,s.rise-.263)
+  if(mount<h){
+    pole(0,.025,mount-.065,h-mount+.215,.023,c.edge,T.brass,8)
+    box(0,.002,mount-.121,.119,.232,.071,c.metal,T.metal)
+    if(!m.coarse)for(const k of [mount-.072,mount+.047,h-.256])
+      pole(0,.025,k,.034,.037,c.metal,T.metal,8)
+  }
+  box(0,.007,h-.186,d.wayfinding?.269:.139,.396,.074,c.metal,T.metal)
   if(d.wayfinding){
     box(0,.067,h-.135,.42,.293,.113,c.metal,T.metal,0,true)
     box(0,.127,h-.094,.356,.206,.057,ink,T.light,0,true)
@@ -79,6 +93,30 @@ export function landingLight(m,s,y,c,level){
 
 // Ground-level service fronts close the blind side. Beyond the last
 // flight that same footprint becomes a guarded overlook.
+// The slab stops 13–14 mm short of the stair. Mitre the nosing across
+// that joint, including the two radial ends of the spiral. The facing and
+// the timber or metal lip meet at one edge, never in the same plane.
+export function landingEdge(m,hole,y,depth,c){
+  const dir=Math.sign(area(hole)),n=hole.length
+  const under=y-Math.min(.049,depth*.64),top=y+.0035
+  const edge=c.timber?c.oak:c.solid?c.tread:c.cane?c.grip:c.edge
+  const skin=c.timber?T.banister:c.solid?T.slab:c.cane?T.wood:T.metal
+  const corners=hole.map((p,i)=>{
+    const a=normal(unit(sub(p,hole[(i+n-1)%n])))
+    const b=normal(unit(sub(hole[(i+1)%n],p)))
+    const bisect=unit(add(a,b)),f=dir/Math.max(.48,dot(a,bisect))
+    return {inset:add(p,bisect,f*.027),apron:add(p,bisect,-f*.042)}
+  })
+  for(const [i,a] of hole.entries()){
+    const j=(i+1)%n,b=hole[j],A=corners[i],B=corners[j],l=dist(a,b)
+    m.wall(a,b,y-depth,depth+under-y,c.string,c.solid?T.slab:c.skin)
+    m.wall(A.inset,B.inset,under,top-under,edge,skin,l,top-under)
+    m.quad(at(A.inset,top),at(B.inset,top),at(B.apron,top),at(A.apron,top),edge,skin,l,.069,[0,1,0])
+    if(!m.coarse)m.quad(at(a,under),at(b,under),at(B.inset,under),at(A.inset,under),
+      scale(edge,.64),skin,l,.027,[0,-1,0])
+  }
+}
+
 export function stairLanding(m,room,c,stock){
   const {stairs:s,y,level=0}=room
   const {run:r,length:l,rise:h,half:w,turn:b,design:d}=s
@@ -103,12 +141,13 @@ export function stairLanding(m,room,c,stock){
     }
   }
   if(level){
-    if(d.side!=='lined'||top){
-      line(0,w,l,w)
-      if(!straight){
-        line(l,w,l,-w)
-        if(!elbow)line(l,-w,0,-w)
-      }
+    // A guard belongs on a drop. Intermediate rear walls and continuous
+    // wall strings already close the edge. Newels inside them can leave
+    // a square of exposed plinth sticking through the finished plaster.
+    if(top||d.side!=='lined'&&!s.wallLow)line(0,w,l,w)
+    if(!straight){
+      if(top)line(l,w,l,-w)
+      if(!elbow&&(top||d.side!=='lined'&&!s.wallHigh))line(l,-w,0,-w)
     }
     if(straight)line(0,-w,l,-w)
     if(elbow){line(0,L,r,L);line(r,L,r,-w)}

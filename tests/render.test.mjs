@@ -121,7 +121,7 @@ function mirrorScene(){
     uniforms:{wet:{value:.117},directSun:{value:0},roomLamp:{value:{}},beams:{value:{}},
       reveal:{value:{}},inWater:{},mirrorOn:{value:0},mirrorPV:{value:new Matrix4()}},
     sync:noop,camera:noop,atmosphere:noop,crowd:other,eyeView:other,cockpit:other,gear:other,
-    props:other,plumes:other,impact:other,traces:other,roadEffects:other,
+    props:other,plumes:other,impact:other,traces:other,roadEffects:other,stairShade:other,
     gl:{info:{render,reset(){render.calls=render.triangles=0}},
       setRenderTarget(t){this.target=t},
       render(scene,camera){

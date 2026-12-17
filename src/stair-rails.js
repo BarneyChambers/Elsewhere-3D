@@ -51,7 +51,7 @@ function gripRail(m,s,c,p,q,v,y,h){
 
 function guardPanel(m,p,q,v,y,h,c,glass){
   if(!glass){
-    span(m,p,q,v,y-.038,h-.038,.126,.933,c.post,T.limewash)
+    span(m,p,q,v,y-.038,h-.038,.126,grip-.032,c.post,T.limewash)
     span(m,p,q,v,y-.025,h-.025,.16,.068,c.oak,T.wood)
     return
   }
@@ -176,7 +176,17 @@ export function guardLevel(m,s,a,b,y,c,posts=true){
     guardPanel(m,a,b,v,h,h,c,pane)
     if(!pane)return
   }
-  const n=Math.max(1,Math.ceil(w/(m.coarse||pane?.614:.116)))
-  for(let i=0;i<n;i++)spindle(m,s,c,add(a,u,(i+.5)*w/n),u,y,grip)
+  // Keep short rail ends tied into the corner newels. On a longer
+  // landing divide the work between foot plates anchored into the slab.
+  const metal=s.design.rail==='metal'
+  const bays=metal?Math.ceil(w/1.386):1
+  const gap=w/bays
+  for(let i=1;i<bays;i++)newel(m,s,add(a,u,i*gap),u,y,c)
+  if(metal&&w>.124){
+    const p=add(a,u,w/2)
+    m.box(p,y+.001,w-.097,.027,.095,c.metal,T.metal,u,true)
+  }
+  const n=Math.max(1,Math.ceil(gap/(m.coarse||pane?.614:.116)))
+  for(let i=0;i<bays*n;i++)spindle(m,s,c,add(a,u,(i+.5)*gap/n),u,y,grip)
   if(!m.coarse)span(m,a,b,v,y+.103,y+.103,.044,.031,c.post,c.cane?T.wood:T.metal)
 }

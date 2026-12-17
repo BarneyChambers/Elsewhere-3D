@@ -476,7 +476,7 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
     const detail=m.lightDetail
     if(room.fittings.length>=64||room.subdivision)m.lightDetail=true
     m.panes=power?.panes
-    stairMesh(m,room,stock,power?.stairOutline)
+    stairMesh(m,room,stock,power?.stairOutline,power?.stairRange)
     m.panes=null
     m.lightDetail=detail
   }

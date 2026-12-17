@@ -324,7 +324,7 @@ The [atlas stair rules](https://github.com/BarneyChambers/Elsewhere/blob/main/sr
 
 - **Source** [solid and open steps](src/stair-parts.js) · [timber sections](src/stair-timber.js) · [spiral](src/stair-wind.js) · [handrails](src/stair-rails.js) · [timber posts](src/stair-balustrade.js)
 - **Source** [platforms and lighting](src/stair-landing.js) · [hall and soffit](src/stair-hall.js) · [niches and supports](src/stair-casework.js) · [usable storage](src/stair-storage.js)
-- **Source** [sight lines](src/stair-sections.js) · [surface finishes](src/stair-finishes.js) · [camera addresses](src/stair-visits.js)
+- **Source** [sight lines](src/stair-sections.js) · [surface finishes](src/stair-finishes.js) · [contact shading](src/stair-shade.js) · [camera addresses](src/stair-visits.js)
 - **Tests** [built sections](tests/stair-construction.test.mjs) · [player and AI routes](tests/stair-play.test.mjs) · [images](tests/stair-pixels.json) · [fitted concept examples](tests/stair-witnesses.json)
 - **Tools** [seeded staircase study](tools/stair-study.mjs)
 

@@ -1,5 +1,6 @@
 import {workcloth} from './workwear.js'
 import {stairFinishes} from './stair-finishes.js'
+import {stairOcclusion} from './stair-shade.js'
 import {motorVertex,motorFragment} from './coach/shader.js'
 import {needlework} from './upholstery.js'
 import {deformFace,facialDetail,jacketMask} from './expression.js'
@@ -1009,6 +1010,7 @@ void main(){
 }
 `
 export const fragment=globals+ironwork+`
+${stairOcclusion}
 varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
@@ -2658,6 +2660,9 @@ void main(){
    incident*=vec3(.839,.857,.916);
  #endif
  if(foliage)incident+=tintSun*shadow*pow(sat(dot(ray,sun)),3.)*directSun*.581;
+ #ifdef STAIR_SHADE
+   ao*=stairContact(vp,n);
+ #endif
  vec3 col=albedo*(light+incident)*ao;
  col+=tintSun*pow(sat(dot(reflected,sun)),mix(22.,94.,spec))*shadow*spec*directSun;
  col+=vec3(.271,.414,.62)*pow(sat(dot(reflected,moon)),44.)*spec*moonlight;
@@ -2750,13 +2755,17 @@ void main(){
            // their own storey, even where two apartments share a wall.
            vec4 box=lampBounds[j];
            vec2 gap=min(vp.xz-box.xy,box.zw-vp.xz);
-           // An eight metre offset encodes a short-range, two-sided
-           // media light in the existing six storey-bounded uniforms.
+           // The same six slots serve floor lamps, media lights and
+           // stairwells. Allow a high lamp to light both sides of its
+           // opening. Fade out softly above the fixture and at the floor.
+           bool stair=paintLight[j].w< -16.;
            bool accent=paintLight[j].w< -8.;
-           float above=-v.y-paintLight[j].w-(accent?8.:0.);
-           float volume=min(min(gap.x,gap.y),min(above,2.89-above));
-           fall*=smoothstep(-.045,.082,volume);
-           if(accent){
+           float above=-v.y-paintLight[j].w-(stair?16.:accent?8.:0.);
+           float volume=min(min(gap.x,gap.y),min(above,stair?v.y+1.32:2.89-above));
+           fall*=smoothstep(-.045,stair?.416:.082,volume);
+           if(stair){
+             fall*=sat(1.-dot(v,v)*.068)/(1.+.338*dot(v,v));
+           }else if(accent){
              fall*=sat(1.-dot(v,v)*.369);
            }else if(paintLight[j].w> -1.35){
              fall*=sat(1.-dot(v,v)*.74)*smoothstep(-.049,.03,v.y);
