@@ -6,7 +6,10 @@ import {Game} from '../src/game.js'
 import {readLocation} from '../src/location.js'
 import {chooseSpawn} from '../src/spawn.js'
 import {Land} from '../src/tiles.js'
-import {tile,add,area,basis,normal} from '../src/geo.js'
+import {tile,add,area,basis,normal,dist,sub,dot,heading} from '../src/geo.js'
+import {spawnCar} from '../src/exploration-cars.js'
+import {readOrder,factoryOrder} from '../src/coach/catalogue.js'
+import {validateSurvivor} from '../src/survivor-save.js'
 import {walkingGrid,needsApproach} from '../src/floor-space.js'
 import {upstairsUse} from '../src/floor-plans.js'
 import {overlap} from '../src/interior-space.js'
@@ -60,8 +63,9 @@ test('locker rooms keep their shelves and a bench with an open approach',()=>{
 })
 
 const doctors='p0/0/0/ward/2t~bbaaaba/lot6-2'
+const clinicAddress='#seed=Salt-1XQQGTC&x=13.594418&y=132.054403'
 test('the shared clinic start opens onto a passable door and the player can walk in and back out',()=>{
-  const {seed,point}=readLocation('#seed=Salt-1XQQGTC&x=13.594418&y=132.054403')
+  const {seed,point}=readLocation(clinicAddress)
   const atlas=new World(seed),nonce=47
   const g=new Game({seed,...chooseSpawn(atlas,nonce,point)},{mode:'explore',nonce})
   const sector=new Land(atlas).generate(...point.map(tile),0)
@@ -82,6 +86,87 @@ test('the shared clinic start opens onto a passable door and the player can walk
   aimAt(g,door.p,door.y+1.2)
   advance(g,1.95,{w:true})
   assert(!g.room&&!g.space.solid(g.p,g.y,.33))
+})
+
+test('park a Motor Pool build outside the clinic, walk in, and recover both the car and the consulting room on reload',()=>{
+  const {seed,point}=readLocation(clinicAddress)
+  const atlas=new World(seed),nonce=47,start={seed,...chooseSpawn(atlas,nonce,point)}
+  const data=new Land(atlas).generate(...point.map(tile),0)
+  function load(saved){
+    const g=new Game(start,{mode:'explore',nonce,saved})
+    g.integrate(structuredClone(data))
+    g.readyAtSpawn(!!saved)
+    return g
+  }
+  let g=load()
+  const door=data.doors.find(f=>f.id===doctors)
+  function walk(p){
+    for(let i=0;i<290&&dist(g.p,p)>.136;i++){
+      g.camYaw=heading(sub(p,g.p))
+      advance(g,1/60,{w:true})
+    }
+    advance(g,.35)
+    assert(dist(g.p,p)<.26,'missed '+p+' at '+g.p)
+  }
+  function use(f,h){
+    aimAt(g,f.p,f.y+h)
+    assert.equal(g.prompt?.item?.id,f.id)
+    g.interact()
+    advance(g,1.85)
+  }
+  // Leave enough room to pass the nose of the car on the way back.
+  walk(add(point,door.out,8.42))
+  g.camYaw=heading(door.out.map(v=>-v))
+  const code='EM1-supercar-799d12d92cb21955-255-20',order=readOrder(code)
+  const {v,error}=spawnCar(g,order.variant,order.scheme,code)
+  assert(v,error)
+  assert(!g.space.room(v.p))
+  const edge=normal(v.u)
+  walk(add(g.p,edge,1.79))
+  walk(add(add(v.p,edge,1.79),v.u,-.34))
+  use(v,.935)
+  assert.equal(g.driving,v.id)
+  const delivered=v.p.slice()
+  advance(g,.54,{s:true})
+  advance(g,1.18,{jump:true})
+  assert(dist(delivered,v.p)>.25&&g.speed<.15)
+  g.interact()
+  advance(g,2.18)
+  assert(!g.driving&&!g.board)
+  const side=Math.sign(dot(sub(g.p,v.p),edge))
+  walk(add(point,edge,side*2.16))
+  walk(point)
+  use(door,1.24)
+  walk(add(door.p,door.out,-2.63))
+  assert.equal(g.room?.id,doctors)
+  assert.equal(g.room.workplace.kind,'medical')
+  const f=g.room.pockets.find(o=>o.role==='treatment')
+  assert(f)
+  const approach=add(f.p,f.out,.96)
+  walk(approach)
+  use(f,f.handle)
+  assert(g.space.open.has(f.id))
+  walk(approach)
+  walk(add(f.p,f.out,-.83))
+  const inside=spawnCar(g,order.variant,order.scheme,code)
+  assert(inside.error&&!inside.v)
+  const saved=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())),seed)
+  g=load(saved)
+  assert.equal(g.room?.id,doctors)
+  assert(g.space.open.has(door.id))
+  assert(g.room.pockets.some(o=>o.id===f.id)&&g.space.open.has(f.id))
+  assert.deepEqual(factoryOrder(g.vehicles[v.id]),order)
+  assert(dist(g.vehicles[v.id].p,v.p)<.001)
+  assert(!g.space.solid(g.p,g.y,.33))
+  walk(approach)
+  walk(add(door.p,door.out,-2.63))
+  walk(point)
+  assert(!g.room)
+  const car=g.vehicles[v.id]
+  walk(add(point,edge,side*2.16))
+  walk(add(car.p,edge,side*1.79))
+  use(car,.935)
+  assert.equal(g.driving,v.id)
 })
 
 test('named institutional floors without shop tenants keep their purpose above the entrance',()=>{

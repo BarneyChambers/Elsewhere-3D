@@ -8,11 +8,14 @@ import {INSTALLATION_VERSION} from '../Elsewhere/src/installation.js'
 import {roomBatch} from '../src/interior.js'
 import {examples,replay} from '../tools/installed-study.mjs'
 import {Land} from '../src/tiles.js'
+import {Game} from '../src/game.js'
+import {chooseSpawn} from '../src/spawn.js'
+import {advance,aimAt} from './fixture.mjs'
 import {STRIDE} from '../src/mesh.js'
-import {area,centroid,centerBox,dist,tile} from '../src/geo.js'
+import {add,area,centroid,centerBox,dist,tile,tileAt} from '../src/geo.js'
 import {roofPlan} from '../src/roofline.js'
 import {undercroft} from '../src/aat-foundations.js'
-import {construct,pixelDigest,imageCount,findBuilding} from '../tools/architecture-study.mjs'
+import {construct,pixelDigest,imageCount,findBuilding,streetStart} from '../tools/architecture-study.mjs'
 
 const root=new URL('../',import.meta.url)
 const manifest=readArchive('coverage')
@@ -68,6 +71,43 @@ test('a live worker tile has the same lot, entrance, plan and roof as the atlas'
     assert.deepEqual(coarse.detailLayout,[data.near.data.length/STRIDE,data.near.indices.length])
   }
   assert(count>10,'real parcels compared: '+count)
+})
+
+test('architecture links start outside each finished entrance and let the player walk in and out',()=>{
+  const places=JSON.parse(readFileSync(new URL('tools/architecture-places.json',root)))
+  assert(places.some(p=>p.id==='p2/-2429/1430/b4p0sgg~aa/lot1-7'),'retain the refitted terrace')
+  for(const place of places){
+    const {seed,id,address}=place,nonce=47
+    // The viewer writes millimetres. Replay the link with an independent worker world.
+    const p=streetStart(new World(seed),place).map(x=>+x.toFixed(3))
+    const world=new World(seed),land=new Land(world)
+    const g=new Game({seed,...chooseSpawn(world,nonce,p)},{mode:'explore',nonce})
+    const sector=land.generate(...place.p.map(tile),0)
+    const door=sector.doors.find(d=>d.id===id)
+    assert(door,address)
+    assert(dist(p,add(door.p,door.out,2.7))<.001,'street position at '+address)
+    g.integrate(sector)
+    if(tileAt(p)!==sector.key)g.integrate(land.generate(...p.map(tile),0))
+    g.readyAtSpawn()
+    assert.deepEqual(g.p,p,address)
+    assert(!g.room&&!g.space.solid(g.p,g.y,.33),address)
+    aimAt(g,door.p,door.y+1.2)
+    for(let i=0;i<46&&dist(g.p,door.p)>1.55;i++)advance(g,1/60,{w:true})
+    advance(g,.28)
+    aimAt(g,door.p,door.y+1.2)
+    assert.equal(g.prompt?.item?.id,id,address)
+    g.interact()
+    advance(g,1.25)
+    assert(g.space.open.has(id),address)
+    aimAt(g,door.p,door.y+1.2)
+    for(let i=0;i<140&&g.room?.id!==id;i++)advance(g,1/60,{w:true})
+    advance(g,.28)
+    assert.equal(g.room?.id,id,address)
+    assert(!g.space.solid(g.p,g.y,.33),address)
+    aimAt(g,p,door.y+1.2)
+    for(let i=0;i<120&&dist(g.p,p)>.5;i++)advance(g,1/60,{w:true})
+    assert(!g.room&&dist(g.p,p)<=.5&&!g.space.solid(g.p,g.y,.33),address)
+  }
 })
 
 test('terrain release preserves the approach and increases with depth for piers and piles',()=>{
