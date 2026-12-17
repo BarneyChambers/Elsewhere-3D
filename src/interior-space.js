@@ -41,6 +41,15 @@ export function overlap(a,b,margin=0){
 
 export const item=(type,p,u,w,d,h,details)=>({type,p,u,w,d,h,...details})
 
+// Map the parked stile to the same crossing line used by an actor. A
+// neighbouring bathroom wall can be close enough to touch the capsule
+// even when a nearby raster cell is free. Reject the precise contact.
+function clearLanding(p,f){
+  const x=p[0]-f.p[0],y=p[1]-f.p[1],[a,b]=f.u
+  const dx=Math.max(0,Math.abs(x*a+y*b)-f.w/2),dy=Math.max(0,Math.abs(y*a-x*b)-f.d/2)
+  return dx*dx+dy*dy>.396**2
+}
+
 // Reserve a whole room during search, test just the solid edges and fixtures
 // for walking. Only accepted objects are serialized. The grid is reused.
 export function floorSpace(room,e,grid,entryWidth=room.store?1.92:1.58){
@@ -85,6 +94,13 @@ export function floorSpace(room,e,grid,entryWidth=room.store?1.92:1.58){
   const walk=()=>grid.walk(pieces,pockets)&&pieces.every(f=>f.stools?usableIsland(f,grid):
     !needsApproach(f)||grid.approach(f)&&(f.hob==null||grid.approach(f,f.sink)&&grid.approach(f,f.hob)))&&
     gates.every(f=>grid.approach(f))
+  const thresholds=()=>pockets.every(door=>{
+    const mid=add(door.p,door.u,(door.w-door.travel)/2)
+    return [-1,1].every(side=>{
+      const entrance=add(mid,normal(door.u),.68*side)
+      return grid.approach({...door,entrance})&&pieces.every(f=>clearLanding(entrance,f))
+    })
+  })
   function commit(foot,parts=[foot],zone,passage){
     // A reachable prompt is not sufficient for sitting. seating.sit()
     // moves the capsule onto a precise spot before animating the pelvis.
@@ -109,7 +125,7 @@ export function floorSpace(room,e,grid,entryWidth=room.store?1.92:1.58){
       }
     }
     if(passage)gates.push(passage)
-    if(!walk()){
+    if(!walk()||foot.type==='flat'&&!thresholds()){
       pieces.length=n
       pockets.length=prior
       if(passage)gates.pop()
@@ -125,5 +141,5 @@ export function floorSpace(room,e,grid,entryWidth=room.store?1.92:1.58){
     return fits(f,gap)?commit(f,[f],zone):null
   }
   return {room,e,grid,pieces,blocks,zones,ceiling,walls,front,into,origin,point,available,ground,
-    width,depth,entrance,safe,free,fits,commit,accept,walk,reserve:f=>clear.push(f)}
+    width,depth,entrance,safe,free,fits,commit,accept,walk,thresholds,reserve:f=>clear.push(f)}
 }

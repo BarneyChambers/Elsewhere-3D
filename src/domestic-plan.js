@@ -5,6 +5,7 @@ import {alongRun,bathroom,neighbour,privateRoom} from './room-runs.js'
 import {hearthPlan} from './hearth-plan.js'
 import {chairFrame} from './fitted-seats.js'
 import {sharedRooms} from './shared-homes.js'
+import {apartmentPlan} from './apartment-plan.js'
 
 const sleeping={tatami:'futon',carved:'charpai',zellij:'divan',cane:'woven',clay:'platform',
   log:'pine',lattice:'platform',reed:'mat'}
@@ -383,6 +384,8 @@ function extras(site,p,seat,bed,desk){
 }
 
 export function domesticPlan(room,e,grid,overlook){
+  const block=apartmentPlan(room,e,grid,overlook)
+  if(block)return block.stash
   const layout=room.layout
   if(room.brief.radial){
     const stash=hearthPlan(floorSpace(room,e,grid))

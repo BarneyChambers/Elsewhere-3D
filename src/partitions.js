@@ -12,6 +12,14 @@ function partition(g,f,s){
   const trim=steelFrame?metal:s.trim,post=glass?.057:.068
   const patterned=paper||['lattice','woven','mashrabiya','jali'].includes(kind)
   const wall=tile?0xc5c5b5:paper?0xf0e7cd:kind==='adobe'?0xccac86:s.wall
+  // At street distance the glazing and openings still show through the
+  // exterior. The battens, latches and framing are below a pixel here.
+  if(g.m.streetBlock){
+    const cloth=paper?T.frosted:kind==='jali'?T.fret:kind==='woven'?T.knit:T.screen
+    box(0,0,.006,w,h-.01,d,wall,glass?T.partitionGlass:patterned?cloth:tile?T.wallTile:T.limewash)
+    if(f.frame)box((w+framedOpening)/2,0,2.117,framedOpening,h-2.117,d,wall,T.limewash)
+    return
+  }
   const base=glass?.873:patterned?.344:h-.01
   const fabric=tile?T.wallTile:kind==='adobe'?T.clay:glass?T.wainscot:T.limewash
   box(0,0,.006,w,base,d-.009,wall,fabric)
@@ -34,10 +42,15 @@ function partition(g,f,s){
     if(!glass)for(let y=base+spacing;y<h;y+=spacing)box(0,0,y,w,.021,d*.423,trim,T.wood)
     box(0,0,base-.031,w,.066,d,trim,glass?T.metal:T.wood)
   }
-  for(const y of [.016,h-.098])box(0,0,y,w,.079,d+.014,trim,steelFrame?T.metal:T.wood)
+  const band=steelFrame?T.metal:T.wood
+  for(const y of [.016,h-.098]){
+    if(g.m.lightDetail){
+      for(const sign of [-1,1])face(0,sign*(d/2+.007),y,w,.079,trim,band,sign===1?0:Math.PI,w/2,.04)
+    }else box(0,0,y,w,.079,d+.014,trim,band)
+  }
   // The capping posts project past the cut face. Flush end grain and
   // plaster at a return used to compete for the same depth samples.
-  for(const sign of [-1,1])box(sign*(w-post+.012)/2,0,0,post+.012,h,d+.016,trim,steelFrame?T.metal:T.wood)
+  for(const sign of [-1,1])box(sign*(w-post+.012)/2,0,0,post+.012,h,d+.016,trim,band)
   if(kind==='clinical')clinicalTrim(g,f,s)
   if(!f.frame)return
   const door=framedOpening,x=(w+door)*.5
@@ -46,7 +59,9 @@ function partition(g,f,s){
   for(const hand of [-1,1])
     box(x+hand*(door-.049)/2,0,0,.067,h,d+.057,trim,steelFrame?T.metal:T.wood)
   box(x,0,2.117,door,.082,d+.052,trim,steelFrame?T.metal:T.wood)
+  const threshold=g.m.n
   flat(x,0,.021,door,.151,trim,T.wood)
+  g.m.observe?.(threshold,'threshold')
   if(f.letter){
     box(x,d/2,2.232,.297,.239,.043,metal,T.metal,0,true)
     lettering(g.m,g.q(x,d/2+.023),g.u,g.y+2.268,.217,.171,f.letter)

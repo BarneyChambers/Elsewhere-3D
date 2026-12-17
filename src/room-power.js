@@ -1,5 +1,7 @@
 import {utilityCutoff} from './household.js'
 
+export const unitName=z=>(z.role==='apartment'?'Flat ':'Studio ')+z.letter
+
 // The shop above and the home below can share a service riser without
 // sharing a light switch. Keep only changed rooms in the save.
 export const mains=g=>g.clock<utilityCutoff(g,'power')

@@ -30,6 +30,7 @@ function power(l,day,time){
     case 'accent':return 1.28-.49*day
     case 'porch':return .504*(1-day)
     case 'room':return .247
+    case 'stair':return .82-.215*day
     case 'display':return .573-.167*day
     case 'strip':return .315
     case 'fire':return (.91-.653*day)*(.96+.105*Math.sin(time*16))
@@ -54,7 +55,10 @@ export class LampPool{
       const planar=dist2(p,l.p),dy=l.y-y-1.34
       if(planar>58**2||Math.abs(dy)>16)continue
       let rank=planar+dy*dy*1.46
-      if(l.kind==='fire'||l.kind==='porch'||l.kind==='beacon')rank*=.53
+      // One landing fitting serves the height of the opening. Keep it
+      // visible from the foot even in a kitchen full of small pendants.
+      if(l.kind==='stair')rank*=.178
+      else if(l.kind==='fire'||l.kind==='porch'||l.kind==='beacon')rank*=.53
       else if(l.kind==='display'||l.fitting)rank*=.758
       else if(l.bounds)rank=rank*1.34+14
       else if(l.kind==='neon')rank*=.78+day*.42
@@ -104,7 +108,11 @@ export class LampPool{
         // is still the reflected colour strength of an outdoor sign.
         u.lampBounds.value[i].set(b[0]-x,b[1]-z,b[2]-x,b[3]-z)
         if(l.kind==='accent')tint.set((c>>16)/155,((c>>8)&255)/155,(c&255)/155,l.floor-l.y-8)
-        else if(l.cold)tint.set(.836,1.015,1.122,l.floor-l.y)
+        else if(l.kind==='stair'){
+          const height=l.floor-l.y-16
+          if(l.cold)tint.set(.836,1.015,1.122,height)
+          else tint.set(1.462,.814,.364,height)
+        }else if(l.cold)tint.set(.836,1.015,1.122,l.floor-l.y)
         else tint.set(1.37,.891,.443,l.floor-l.y)
       }else if(c)tint.set((c>>16)/160,((c>>8)&255)/160,(c&255)/160,(2.35-day*1.98)*energy)
       else tint.set(1.4,.812,.394,0)

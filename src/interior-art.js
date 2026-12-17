@@ -78,6 +78,9 @@ const titles={coffee:'CAFE',restaurant:'MENU',pub:'ALES',bakery:'BAKERY',books:'
 // Hand-lettered shop cards. Stroke endpoints are pairs on a four by six
 // grid. The small alphabet shares the room material and works in workers.
 const strokes={
+  0:'103041453616050110',1:'052620 0040',2:'051636454433100040',3:'063645443323 3342413000',
+  4:'360242 3630',5:'460603334241301001',6:'4516050110304142330313',7:'064620',
+  8:'103041423313020110 1304051636454433',9:'1030414536160504133344',
   G:'45361605011030414323',P:'00063645443303',V:'062046',W:'0600234046',X:'0640 0046',
   J:'064641301001',Q:'103041453616050110 2240',Z:'06460040',
   A:'002640 1232',B:'00063645433303 33424000',C:'4536160501103041',D:'00062645412000',E:'46060040 0333',F:'460600 0333',H:'0006 4046 0343',
@@ -98,7 +101,7 @@ export function lettering(m,p,u,y,w,h,text){
 }
 // An original set of small screen prints. Pigment layers sit just above
 // the mat. Give the sun a round silhouette even on portrait-format cards.
-function print(m,p,u,y,w,h,style,r,scene){
+export function framedPrint(m,p,u,y,w,h,style,r,scene){
   const {ink,spot}=style,pt=basis(p,u)
   const q=(x,v,z)=>at(pt((x-.5)*w,z),y+h*v)
   const band=(x,b,width,height,z,c)=>m.panel(pt((x-.5)*w,z),u,y+h*b,w*width,h*height,c,T.cloth)
@@ -213,6 +216,6 @@ export function hangPictures(m,room,style){
     if(advertise)mural(m,pt(0,.026),u,y+.0425,w-.085,room.company)
     else if(bill)poster(m,pt(0,.026),u,y+.0425,w-.085,style.print,1,0xdfccaf)
     else if(notice)m.panel(pt(0,.027),u,y+.048,w-.096,h-.096,0xead7b5,T.paper)
-    else print(m,pt(0,.026),u,y+.051,w-.102,h-.102,style,r,clock?'clock':i?'traveller':tall||style.scene)
+    else framedPrint(m,pt(0,.026),u,y+.051,w-.102,h-.102,style,r,clock?'clock':i?'traveller':tall||style.scene)
   }
 }

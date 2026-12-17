@@ -1,5 +1,7 @@
 import {clothVertex,clothFragment} from './wardrobe/weave.js'
 import {workcloth} from './workwear.js'
+import {stairFinishes} from './stair-finishes.js'
+import {stairOcclusion} from './stair-shade.js'
 import {motorVertex,motorFragment} from './coach/shader.js'
 import {needlework} from './upholstery.js'
 import {deformFace,facialDetail,jacketMask} from './expression.js'
@@ -1013,7 +1015,7 @@ flat varying int matID;
 varying vec2 st;
 void main(){
  if(cutaway>.5)discard;
- if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44||matID==${T.partitionGlass})discard;
+ if(matID==24||matID==18||matID==29||matID==32||matID==38||matID==39||matID==41||matID==44||matID==${T.partitionGlass}||matID==${T.stairGlass})discard;
  if((matID==14||matID==16||matID==17)&&texture(book,vec3(st,float(matID))).a<.44)discard;
  if(matID==91&&frondGap(st))discard;
  if((matID==84||matID==87||matID==89)&&reliefGap(matID,st))discard;
@@ -1029,6 +1031,7 @@ export const fragment=globals+ironwork+`
  ${clothFragment}
  varying float cutaway;
 #endif
+${stairOcclusion}
 varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
@@ -2148,6 +2151,17 @@ void main(){
  }
  #endif
  #ifdef WINDOW_PASS
+ if(m==${T.stairGlass}){
+   // Light grazes the polished plane more strongly as it turns away.
+   // Reuse the existing room and sky lighting. No extra scene capture.
+   vec3 r=reflect(ray,n);
+   float skim=pow(1.-clamp(abs(dot(n,ray)),0.,1.),3.);
+   float glint=1.-smoothstep(.0,.074,abs(r.x*.39+r.y*.668+r.z*.415-.389));
+   opacity=.086+.253*skim+.066*glint;
+   reflections=mix(vc*.68,skyBase(r),.42);
+   reflectivity=.174+.421*skim+.106*glint;
+   spec=.51;shine=.39;
+ }
  if(m==104){
    // The same spray resolves into a wake on the water and mist above it.
    float r=length(st);
@@ -2174,6 +2188,9 @@ void main(){
  if(m==${T.needlework}){
    ${needlework}
  }
+ // Planed oak has no mortar lines or repeated plank seams. Across the
+ // tread uv.x follows the grain. Darken the sheltered joint at the back.
+ ${stairFinishes}
  if(m==26){
    spec=.6;shine=.22;
    albedo*=.56+tex(2,st*.65).r;
@@ -2671,6 +2688,9 @@ void main(){
    incident*=vec3(.839,.857,.916);
  #endif
  if(foliage)incident+=tintSun*shadow*pow(sat(dot(ray,sun)),3.)*directSun*.581;
+ #ifdef STAIR_SHADE
+   ao*=stairContact(vp,n);
+ #endif
  vec3 col=albedo*(light+incident)*ao;
  col+=tintSun*pow(sat(dot(reflected,sun)),mix(22.,94.,spec))*shadow*spec*directSun;
  col+=vec3(.271,.414,.62)*pow(sat(dot(reflected,moon)),44.)*spec*moonlight;
@@ -2763,13 +2783,17 @@ void main(){
            // their own storey, even where two apartments share a wall.
            vec4 box=lampBounds[j];
            vec2 gap=min(vp.xz-box.xy,box.zw-vp.xz);
-           // An eight metre offset encodes a short-range, two-sided
-           // media light in the existing six storey-bounded uniforms.
+           // The same six slots serve floor lamps, media lights and
+           // stairwells. Allow a high lamp to light both sides of its
+           // opening. Fade out softly above the fixture and at the floor.
+           bool stair=paintLight[j].w< -16.;
            bool accent=paintLight[j].w< -8.;
-           float above=-v.y-paintLight[j].w-(accent?8.:0.);
-           float volume=min(min(gap.x,gap.y),min(above,2.89-above));
-           fall*=smoothstep(-.045,.082,volume);
-           if(accent){
+           float above=-v.y-paintLight[j].w-(stair?16.:accent?8.:0.);
+           float volume=min(min(gap.x,gap.y),min(above,stair?v.y+1.32:2.89-above));
+           fall*=smoothstep(-.045,stair?.416:.082,volume);
+           if(stair){
+             fall*=sat(1.-dot(v,v)*.068)/(1.+.338*dot(v,v));
+           }else if(accent){
              fall*=sat(1.-dot(v,v)*.369);
            }else if(paintLight[j].w> -1.35){
              fall*=sat(1.-dot(v,v)*.74)*smoothstep(-.049,.03,v.y);

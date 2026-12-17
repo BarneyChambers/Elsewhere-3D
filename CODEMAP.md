@@ -300,11 +300,12 @@ Fit households and workplaces to the walkable polygon and the [shared household 
 - **Source** [fitting geometry](src/fitting-tools.js) · [bedchambers](src/bedchamber.js) · [kitchens](src/kitchen.js) · [seating](src/sitting-room.js) · [personal collections](src/collections.js) · [workstations](src/workstations.js)
 - **Source** [palette](src/room-palette.js) · [partitions](src/partitions.js) · [ceiling](src/ceiling.js) · [services](src/interior-services.js) · [switches and hearths](src/room-power.js)
 - **Source** [sliding door fit and occupancy](src/pocket-doors.js) · [tracks, pulls and moving leaves](src/pocket-panels.js)
+- **Source** [stacked apartments and public circulation](src/apartment-plan.js) · [per-household fit-out](src/apartment-fittings.js) · [landings, post and service stacks](src/common-hall.js) · [searchable entrance storage](src/hall-storage.js)
 - **Source** [studio apartments and side rooms](src/shared-homes.js) · [open galleries](src/gallery.js) · [wet areas](src/inlaid-floors.js) · [chair clearances](src/fitted-seats.js)
 - **Source** [padded furniture](src/upholstery.js) · [appliances and utensils](src/worktop.js) · [desk equipment](src/desk-objects.js) · [playable examples](src/field-addresses.js)
 - **Tests** [occupied floors](tests/occupied-floors.test.mjs) · [indoor actions](tests/indoor-actions.test.mjs) · [door movement, pursuit and shared access](tests/pocket-doors.test.mjs)
 - **Tests** [live workplaces](tests/workplaces.test.mjs) · [workplace sections](tests/workplace-views.test.mjs) · [reference images](tests/workplace-pixels.json)
-- **Tests** [studio circulation](tests/shared-homes.test.mjs) · [gallery edges](tests/gallery.test.mjs) · [material boundaries](tests/floor-finishes.test.mjs) · [light circuits](tests/fixture-lighting.test.mjs)
+- **Tests** [sealed circulation, apartment stacks and furniture access](tests/shared-homes.test.mjs) · [gallery edges](tests/gallery.test.mjs) · [material boundaries](tests/floor-finishes.test.mjs) · [light circuits](tests/fixture-lighting.test.mjs)
 - **Tests** [counter space](tests/counter-space.test.mjs) · [desks](tests/desk-objects.test.mjs) · [home sections](tests/residential-views.test.mjs) · [reference images](tests/residential-pixels.json)
 - **Tests** [mesh evidence](tests/installed-geometry.test.mjs) · [installed examples](tests/installation-witnesses.json) · [playable AAT links](tests/field-visits.test.mjs)
 - **Tools** [sample plots](tools/interior-samples.js) · [record examples](tools/installed-study.mjs) · [depth checks](tools/inspection-projection.js) · [world locations](tools/field-visits.mjs)
@@ -316,6 +317,17 @@ Fit households and workplaces to the walkable polygon and the [shared household 
 - **Source** [floor-path](src/floor-path.js) · [floor-plans](src/floor-plans.js) · [floor-space](src/floor-space.js) · [stair-frame](src/stair-frame.js) · [stairs](src/stairs.js) · [interior](src/interior.js) · [interior-art](src/interior-art.js) · [interior-fixtures](src/interior-fixtures.js) · [door-leaf](src/door-leaf.js)
 - **Source** [interior-props](src/interior-props.js) · [interior-stock](src/interior-stock.js) · [furnishings](src/furnishings.js) · [room-style](src/room-style.js) · [attics](src/attics.js) · [halls](src/halls.js) · [seating](src/seating.js) · [loose-props](src/loose-props.js)
 - **Tests** [attics](tests/attics.test.mjs) · [interior](tests/interior.test.mjs) · [floor-plans](tests/floor-plans.test.mjs) · [stairs](tests/stairs.test.mjs) · [compact-homes](tests/compact-homes.test.mjs)
+
+### Stairs inside buildings
+
+The [atlas stair rules](https://github.com/BarneyChambers/Elsewhere/blob/main/src/stair-concepts.js) choose a compatible section, finish and preferred plan. Fit the well to the real floor before assigning installed concepts. Start a walk with `?capture=off&visit=stair-timber` or time the same camera with `?capture=off&benchmark=interior&interior=stair-timber`. Try `Interiors.html?aat=300003316` to inspect the starter, then `?capture=off&visit=stair-aat-300003316` to use it in Explore. Run `node --test tests/stair-construction.test.mjs tests/stair-play.test.mjs tests/stair-inspection.test.mjs tests/field-visits.test.mjs` after changing the fit, mesh, collision, companion path or player gait.
+
+- **Source** [solid and open steps](src/stair-parts.js) · [timber sections](src/stair-timber.js) · [timber winders](src/stair-turn.js) · [spiral](src/stair-wind.js) · [turret steps](src/stair-turret.js) · [handrails](src/stair-rails.js) · [timber posts](src/stair-balustrade.js)
+- **Source** [platforms and lighting](src/stair-landing.js) · [hall and soffit](src/stair-hall.js) · [niches and supports](src/stair-casework.js) · [usable storage](src/stair-storage.js)
+- **Source** [sight lines](src/stair-sections.js) · [surface finishes](src/stair-finishes.js) · [contact shading](src/stair-shade.js) · [camera addresses](src/stair-visits.js)
+- **Tools** [stair selections](tools/stair-selection.js) · [inspection cameras](tools/stair-samples.js) · [shared menu](tools/inspection-terms.mjs)
+- **Tests** [view and mesh checks](tests/stair-inspection.test.mjs) · [built sections](tests/stair-construction.test.mjs) · [player and AI routes](tests/stair-play.test.mjs) · [images](tests/stair-pixels.json) · [fitted concept examples](tests/stair-witnesses.json)
+- **Tools** [seeded staircase study](tools/stair-study.mjs)
 
 ### Flight and airfields
 

@@ -67,7 +67,8 @@ export function visiblePixels(study,width=160,height=102){
     }
     for(let i=0;i<indices.length;i+=3){
       const p=indices[i],s=p*3,t=indices[i+1]*3,h=indices[i+2]*3
-      if(data[p*STRIDE+8]===T.partitionGlass)continue
+      const mat=data[p*STRIDE+8]
+      if(mat===T.partitionGlass||mat===T.stairGlass)continue
       if(a[s+2]<near&&a[t+2]<near&&a[h+2]<near)continue
       triangle(a[s],a[s+1],a[s+2],a[t],a[t+1],a[t+2],a[h],a[h+1],a[h+2],mark?selected[p]:0)
     }

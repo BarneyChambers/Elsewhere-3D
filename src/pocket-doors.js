@@ -1,4 +1,5 @@
 import {pocketEntry} from '../Elsewhere/src/installation.js'
+import {unitName} from './room-power.js'
 import {add,dist2,normal,segDist2,sub} from './geo.js'
 
 // A pursuer can plan to force a leaf. It must still collide with it,
@@ -12,6 +13,7 @@ const rooms={guestRoom:'Guest room',privateStudy:'Study',musicRoom:'Music room',
 // repeat one function several times along the same partition. Its address
 // is relative to this floor, independent of the order of the furniture.
 function entryKey(room,jamb,p){
+  if(jamb.chamber)return jamb.wing+'/bedroom/'+jamb.chamber+'/door'
   if(jamb.wing)return jamb.wing+(jamb.frame==='bathroom'?'/bathroom/door':'/door')
   const [x,y]=sub(p,room.center)
   return room.id+'/door/'+jamb.frame+'/'+Math.round(x*100)+'/'+Math.round(y*100)
@@ -38,7 +40,7 @@ export function fitPockets(tile,room){
     const design=pocketGuide(room.brief,jamb)
     if(!design)continue
     const {a,b,p,u}=design,id=entryKey(room,jamb,p),y=room.y
-    const name=jamb.letter?'Studio '+jamb.letter:rooms[jamb.frame]
+    const name=jamb.letter?unitName({letter:jamb.letter,role:jamb.frame}):rooms[jamb.frame]
     // The parked stile remains exposed. The moving segment retracts
     // towards it, never through the person standing beside the pull.
     const stop=add(b,u,-design.travel)

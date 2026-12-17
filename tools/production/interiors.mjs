@@ -25,7 +25,7 @@ for(const {id,title,shelf} of postcards){
   game.integrate(sector)
   const stats={buildings:0,floors:0,homes:0,commonStart:0,bath:0,upper:0,upperHomes:0,aboveStore:0,homesAboveStore:0,
     shower:0,beds:0,kitchens:0,garages:0,checked:0,blocked:0,outOfReach:0,
-    halls:0,wings:0,studios:0,privateDoors:0,blockedPrivateDoors:0,workFloors:0,fittedWorkFloors:0,workDoorways:0,blockedWorkDoorways:0,
+    halls:0,wings:0,studios:0,apartments:0,divided:0,privateDoors:0,blockedPrivateDoors:0,workFloors:0,fittedWorkFloors:0,workDoorways:0,blockedWorkDoorways:0,
     unlitWorkFloors:0,missingSwitches:0,unreachableSwitches:0}
   for(const base of sector.rooms){
     const key=s.seed+'/'+base.id
@@ -64,7 +64,9 @@ for(const {id,title,shelf} of postcards){
           if(z.wing){
             stats.wings++
             count(extensions,z.role)
-            if(z.unit)stats.studios++
+            if(z.role==='studioApartment')stats.studios++
+            if(z.role==='apartment')stats.apartments++
+            if(z.letter==='A')stats.divided++
           }
           if(!z.wing&&!z.unit)continue
           stats.privateDoors++

@@ -28,6 +28,7 @@ export function checkControls(game,r,source,grid,report,postcard){
     }
   }
   if(!r.brief.radial)check(fixtures.find(f=>f.type==='switch'),r.switch&&grid.approach(r.switch),'switch')
+  if(r.stairStore)check(loot.find(i=>i.id===r.stairStore.id),grid.approach(r.stairStore),'stairStorage')
   for(const z of r.units||[]){
     check(fixtures.find(f=>f.circuit===z.unit),grid.approach(z.switch),'studioSwitch')
   }
@@ -42,6 +43,8 @@ export function checkControls(game,r,source,grid,report,postcard){
     }
   }
   for(const f of r.fittings){
+    if(f.outerwear||f.type==='mailboxes'||f.type==='fridge'&&f.wing)
+      check(loot.find(i=>dist2(i.p,f.p)<1e-6),grid.approach(f),f.type)
     if(f.hob!=null){
       for(const [type,k] of [['water','sink'],['stove','hob']]){
         const p=add(f.p,f.u,f[k])

@@ -2,6 +2,33 @@ import {T} from './mesh.js'
 import {at,lerp,random,hash,scale} from './geo.js'
 import {black,ivory,brass,metal,steel,vessel} from './fitting-tools.js'
 
+// A pair of fixed berths. Keep the lower mattress at interaction
+// height. The high guard and ladder share a single collision footprint.
+export function bunk(g,f,s,r){
+  const {m,box,cushion}=g,{w,d,h}=f,start=m.n
+  const wood=s.wood,paint=r()<.5?metal:s.trim,tex=paint===metal?T.metal:T.wood
+  const x=w/2-.031,z=d/2-.032
+  for(const side of [-1,1]){
+    for(const back of [-1,1])box(side*x,back*z,0,.057,h,.061,paint,tex)
+    box(0,side*z,h-.245,w-.077,.219,.04,wood,T.wood)
+    box(-x,0,h-(side===1?.049:.192),.044,.04,d-.063,wood,T.wood)
+    box(x,-.211,h-(side===1?.049:.192),.044,.04,d-.48,wood,T.wood)
+  }
+  for(const top of [.414,h-.305]){
+    box(0,0,top-.211,w-.04,.092,d-.058,paint,tex,0,true)
+    cushion(0,0,top-.123,w-.088,.123,d-.149,ivory,T.cloth,0,.039)
+    cushion(0,.223,top,w-.088,.065,d-.675,top<1?s.ink:s.fabric,T.knit,0,.032)
+    box(0,-.378,top+.044,w-.077,.028,.161,s.spot,T.plaid)
+    const pil=m.n
+    cushion(0,-d*.337,top,w*.782,.123,.381,ivory,T.knit,r(-.049,.049),.048)
+    m.observe?.(pil,'pillow')
+  }
+  const end=z-.426
+  box(x,end,.041,.042,h-.05,.041,paint,tex)
+  for(let j=0;j<5;j++)box(x,end+.213,.189+j*.233,.048,.037,.422,wood,T.wood)
+  m.observe?.(start,'bunkBed')
+}
+
 function fittedBed(frame,f,s,r){
   const g=f.head?frame:frame.subframe(0,0,0,-Math.PI/2)
   const {box,cushion,flat,rod,pole,face}=g
@@ -48,8 +75,11 @@ function fittedBed(frame,f,s,r){
     else{
       box(0,-d/2+.052,deck,w,.387,.091,wood,T.wood)
       box(0,-d/2+.042,deck+.387,w,.045,.126,scale(wood,1.17),T.wood)
-      for(let i=0;i<6;i++)box(w*(i/6-.417),-d/2+.099,deck+.154,w*.131,.211,.016,
-        paint?i%2?0x1f6062:brass:scale(wood,.79),T.wood)
+      for(let i=0;i<6;i++){
+        const c=paint?i%2?0x1f6062:brass:scale(wood,.79)
+        if(g.m.lightDetail)face(w*(i/6-.417),-d/2+.107,deck+.154,w*.131,.211,c,T.wood)
+        else box(w*(i/6-.417),-d/2+.099,deck+.154,w*.131,.211,.016,c,T.wood)
+      }
     }
     if(paint)for(let i=0;i<5;i++)
       face(w*(i/5-.4),d/2+.002,deck*.47,w*.154,deck*.338,i%2?0x26555c:0xd69629,T.fret)
@@ -117,7 +147,8 @@ function waterJar(g,f,s,r){
 export function bedchamber(g,f,s,r,top){
   const witness=g.m.n
   const {box,pole}=g
-  if(f.type==='cot'||f.type==='bed')fittedBed(g,f,s,r)
+  if(f.berth)bunk(g,f,s,r)
+  else if(f.type==='cot'||f.type==='bed')fittedBed(g,f,s,r)
   else if(f.type==='hearth')hearth(g,f,s,top)
   else if(f.waterJar)waterJar(g,f,s,r)
   else if(f.basin&&s.radial){
@@ -144,7 +175,7 @@ export function bedchamber(g,f,s,r,top){
   if(g.m.observe){
     if(f.type==='bed'||f.type==='cot'){
       g.m.observe(witness,'bed')
-      if(f.sleep==='futon')g.m.observe(witness,'futon')
+      if(!f.berth&&f.sleep==='futon')g.m.observe(witness,'futon')
     }
   }
   return true

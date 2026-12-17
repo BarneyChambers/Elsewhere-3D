@@ -3,6 +3,7 @@ import {scale} from './geo.js'
 import {black,metal,ivory,brass,steel,potPlant,mug} from './fitting-tools.js'
 import {controller,gallery,shelving,tvUnit,speaker,acoustic} from './collections.js'
 import {chairFrame} from './fitted-seats.js'
+import {shoes} from './hall-storage.js'
 import {throwPillow} from './upholstery.js'
 
 function settee(g,f,s,r){
@@ -109,7 +110,8 @@ function dining(g,f,s){
     const wood=s.wood
     for(const a of [-1,1])for(const b of [-1,1])
       c.box(a*.179,b*.173,0,.047,b<0?.904:.444,.043,wood,T.wood)
-    c.cushion(0,0,.402,.437,.067,.411,s.ink,T.cloth)
+    if(g.m.lightDetail)c.box(0,0,.402,.437,.067,.411,s.ink,T.cloth,0,true)
+    else c.cushion(0,0,.402,.437,.067,.411,s.ink,T.cloth)
     for(const h of [.692,.832])c.box(0,-.173,h,.414,.083,.044,wood,T.wood)
     g.m.observe?.(chair,'chair')
     if(f.group==='dining')g.m.observe?.(chair,'diningChair')
@@ -172,7 +174,8 @@ export function sittingRoom(g,f,s,r,stock){
       box(0,0,.391,f.w,.059,f.d,s.wood,T.wood)
       for(const x of [-.511,.511]){
         box(x,0,0,.063,.391,.37,s.trim,T.wood)
-        for(const shift of [-.093,.062])box(x*.54+shift,0,0,.131,.109,.238,metal,T.cloth)
+        if(f.shared)shoes(g,x*.532,0,0,x<0?s.trim:s.ink)
+        else for(const shift of [-.093,.062])box(x*.54+shift,0,0,.131,.109,.238,metal,T.cloth)
       }
       break
     default:return false

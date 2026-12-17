@@ -1,5 +1,6 @@
 import {add,dist2,dot,sub,inShape,clamp,segDist2} from './geo.js'
-import {local,inWell,stairHeight,storey,onStair} from './stairs.js'
+import {local,stairHeight,storey} from './stairs.js'
+import {onFlight,route as stairRoute} from './stair-frame.js'
 import {routePastPanels} from './pocket-doors.js'
 
 // One small, lazy cost field per occupied storey. This is separate from the
@@ -23,7 +24,7 @@ class Field{
     const route=room.pockets?routePastPanels:null
     for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){
       const p=this.point(i+j*w)
-      if(inShape(p,room)&&!(room.stairs&&inWell(room.stairs,p,.09))&&!g.space.solid(p,room.y,.319,1.56,route))this.wall[i+j*w]=0
+      if(inShape(p,room)&&!(onFlight(room.stairs,p,room.y,.09))&&!g.space.solid(p,room.y,.319,1.56,route))this.wall[i+j*w]=0
     }
   }
   point(i){return [this.x+i%this.width*this.step,this.z+Math.floor(i/this.width)*this.step]}
@@ -73,14 +74,13 @@ class Field{
 }
 const fields=new WeakMap(),paths=new WeakMap()
 // Only pursuers need waypoints. Players steer both flights themselves.
-function stairRoute(s,sign){
-  const w=s.half*.5*sign,R=s.run
-  return [[-.853,w],[-.036,w],[R+.179,w],[R+.638,w*.62],[R+.733,0],
-    [R+.638,-w*.62],[R+.179,-w],[-.045,-w],[-1.108,-w]].map(([x,z])=>onStair(s,x,z))
+function lanes(s,side=-1){
+  let set=paths.get(s)
+  if(!set){set=[];paths.set(s,set)}
+  return set[side+1]??=[stairRoute(s,-1,side),stairRoute(s,1,side)]
 }
-function lanes(s){
-  if(!paths.has(s))paths.set(s,[stairRoute(s,-1),stairRoute(s,1)])
-  return paths.get(s)
+function nearerBranch(s,p){
+  return s.kind==='fork'&&local(s,p)[1]>0?1:-1
 }
 export function streetGoal(g){
   const s=g.room?.stairs
@@ -102,14 +102,25 @@ export function visitBuilding(g,z,here){
 }
 function followFlight(s,z,delta){
   if(!z.flight||z.flight.sign*delta<-.316){
-    const [x,lane]=local(s,z.p)
-    const sign=Math.sign(delta)||Math.sign(lane)
+    const [x,lane]=local(s,z.p),sign=Math.sign(delta)||Math.sign(lane)||1
+    const side=nearerBranch(s,z.p)
     let i=0
-    if(x>-.404)i=lane*sign>=0?2:7
-    if(x>s.run+.19)i=lane*sign>=0?3:6
-    z.flight={id:s.id,sign,i}
+    if(s.kind==='dogleg'||s.kind==='well'||!s.kind){
+      if(x>-.404)i=lane*sign>=0?2:7
+      if(x>s.run+.19)i=lane*sign>=0?3:6
+    }else{
+      // Rejoining mid-flight after a save or a reversal needs the
+      // nearest segment. A spiral can have twenty waypoints.
+      const path=lanes(s,side)[sign===1?1:0]
+      let best=Infinity
+      for(let j=1;j<path.length;j++){
+        const d=segDist2(z.p,path[j-1],path[j])
+        if(d<best){best=d;i=j}
+      }
+    }
+    z.flight={id:s.id,sign,i,side}
   }
-  const a=z.flight,points=lanes(s)[a.sign===1?1:0]
+  const a=z.flight,points=lanes(s,a.side)[a.sign===1?1:0]
   // A neighbour can push someone past their next corner. Re-project onto
   // the local lane so a missed waypoint cannot turn the whole queue around.
   for(let j=a.i;j<Math.min(points.length-1,a.i+3);j++){
@@ -124,13 +135,13 @@ export function floorDestination(g,z,base,here,aim){
   // The outdoor flood cannot start inside a closed building. When a
   // noise draws a resident out, approach the threshold from the room,
   // then cross it or push against the leaf until the latch gives way.
-  if(z.resident&&(!s||!z.flight&&z.floorY<=base.y+.1&&!inWell(s,z.p))&&!inShape(aim,base)){
+  if(z.resident&&(!s||!z.flight&&z.floorY<=base.y+.1&&!onFlight(s,z.p,z.floorY))&&!inShape(aim,base)){
     const out=z.resident.out
     if(dist2(z.p,base.door)<.95**2)return add(base.door,out,.85)
     return steerInside(g,z,base,add(base.door,out,-.74))
   }
   if(!s)return steerInside(g,z,base,aim)
-  const inside=inWell(s,z.p)
+  const inside=onFlight(s,z.p,z.floorY)
   const desired=base===here?g.y:s.y
   const delta=desired-z.floorY
   if(inside||z.flight){
@@ -142,7 +153,7 @@ export function floorDestination(g,z,base,here,aim){
   if(Math.abs(delta)>.39){
     const sign=Math.sign(delta)
     if(level+sign!==clamp(level+sign,0,s.levels-1))return null
-    target=lanes(s)[sign===1?1:0][0]
+    target=lanes(s,nearerBranch(s,z.p))[sign===1?1:0][0]
     if(dist2(z.p,target)<.343**2)return followFlight(s,z,delta)
   }else if(!level&&here!==base)return null
   const room=g.space.level(base,level)
@@ -171,4 +182,3 @@ function steerInside(g,z,room,target){
   }
   return next
 }
-

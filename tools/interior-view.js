@@ -1,4 +1,5 @@
 /* global INSTALLED_TERMS */
+import {stairStudy} from './stair-samples.js'
 import {installationStudy} from './interior-samples.js'
 import {fieldAddress,interiorVisits} from '../src/benchmark-camera.js'
 import {findRoom,trades} from './occupied-study.js'
@@ -29,7 +30,7 @@ function setView(key){
   const focused=selected||(key==='plan'?null:options.find(f=>f.station&&f.type==='bench')||options[0]||r.fittings[0])
   chosen=selected?'term':focused?.type||'plan'
   for(const button of $('views').children)button.setAttribute('aria-pressed',String(button.dataset.key===chosen))
-  $('focus').textContent=selected?title(INSTALLED_TERMS[selected.id].name):label(chosen)||'Floor plan'
+  $('focus').textContent=selected?title(active.term.name):label(chosen)||'Floor plan'
   $('mark-label').hidden=!active.selected
   stage.display(active,focused)
   $('frame').dataset.ready='yes'
@@ -40,7 +41,8 @@ function generate(seed=Number($('seed').value),level=0,view,id){
   $('frame').dataset.ready='no'
   try{
     const term=INSTALLED_TERMS[id]
-    active=term?installationStudy(term.ref,term.key):findRoom(seed>>>0,category,level)
+    active=term?.stair?stairStudy(term.ref,term.key):term?installationStudy(term.ref,term.key):findRoom(seed>>>0,category,level)
+    active.term=term
     $('mark').checked=!active.selected?.fullRoom
     stage.mark($('mark').checked)
     $('go').hidden=!!term
@@ -50,9 +52,9 @@ function generate(seed=Number($('seed').value),level=0,view,id){
     if(term){
       $('term').value=id
       $('note').textContent=term.note||'See the Getty record for this concept.'
-      $('source').textContent='Getty AAT '+id+' ↗'
-      $('source').href='https://vocab.getty.edu/aat/'+id
-      $('witness').textContent='Test plot '+term.ref.seed+' · Floor '+(term.ref.level+1)
+      $('source').textContent='Getty AAT '+term.id+' ↗'
+      $('source').href='https://vocab.getty.edu/aat/'+term.id
+      $('witness').textContent='Test plot '+term.ref.seed+' · Floor '+((term.ref.level||0)+1)
     }
     const {room,parcel,m2,storeys,batches}=active
     $('seed').value=parcel.seed
@@ -82,10 +84,12 @@ function generate(seed=Number($('seed').value),level=0,view,id){
     const initial=view||(scheme&&trades[room.business]?.[1])||targets[category]||targets[room.brief.activity]
     setView(term?'term':keys.includes(initial)?initial:keys[1])
     const destination=$('visit')
-    if(destination.options[0]?.value.startsWith('aat-'))destination.remove(0)
+    if(destination.options[0]?.dataset.feature)destination.remove(0)
     if(term){
-      destination.add(new Option('Find this feature in game','aat-'+id),0)
-      destination.value='aat-'+id
+      const choice=new Option('Find this feature in game',(term.stair?'stair-aat-':'aat-')+term.id)
+      choice.dataset.feature='yes'
+      destination.add(choice,0)
+      destination.value=choice.value
     }else{
       const visit=({doctors:'clinic',dentist:'clinic',veterinary:'clinic',hospital:'clinic',cooking:'kitchen',
         music:'loft',electronics:'gaming',restaurant:'cafe',bank:'office'})[category]||category

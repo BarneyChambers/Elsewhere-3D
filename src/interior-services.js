@@ -1,5 +1,5 @@
 import {add,at,basis,clamp,contains,dist2,dot,hash,normal,random,sub} from './geo.js'
-import {onStair} from './stair-frame.js'
+import {shaftEntry} from './stair-frame.js'
 import {T} from './mesh.js'
 import {counterSpace} from './worktop.js'
 import {unitAt} from './room-power.js'
@@ -94,10 +94,27 @@ function wallControl(room,grid){
   // flights. The stair's middle barrier already occupies this footprint.
   const s=room.stairs
   if(!best&&s){
-    const p=onStair(s,-.106,0)
-    const piece={p,u:s.v,w:.149,d:.058,h:1.194,newel:true}
-    const q=grid.approach(piece)
-    if(q&&dot(sub(q,p),s.u)<-.397)return piece
+    const edge=s.kind==='elbow'?(room.level?1:-1)*s.turn/2:
+      s.kind==='straight'?s.half:s.split||s.gap||0
+    for(const pull of [false,true]){
+      if(!pull&&(s.kind==='wind'||s.design?.frame==='folded'))continue
+      // The upper exit can face a different wall. Where there is no
+      // newel, hang a pull on the solid side of the opening instead.
+      const entry=shaftEntry(s,room.level,pull?.35:.106)
+      // A hanging grip is at face height. Put it beside the lane, on
+      // the closed side of the spiral on this floor. Keep it on the
+      // same side of the slab edge as the player who can reach it.
+      const wind=s.kind==='wind',side=(room.level?1:-1)*(s.half-.157)
+      const rim=s.kind==='elbow'?s.turn*.5-.106:s.kind==='straight'?s.half-.11:
+        s.kind==='fork'?(room.level?0:s.split+.175):0
+      const offsets=!pull?[edge]:wind?[side,-side]:rim?[rim,-rim]:[0]
+      for(const offset of offsets){
+        const p=add(entry.p,entry.u,offset)
+        const piece={p,u:entry.u,w:.149,d:.058,h:pull?1.524:1.194,...(pull?{pull:true}:{newel:true})}
+        const q=grid.approach(piece)
+        if(q&&dot(sub(q,p),entry.out)<-.397)return piece
+      }
+    }
   }
   if(best)return best
   // A low trunk may fill the wall on both sides of a glazed entrance.
@@ -167,6 +184,11 @@ export function lightingPlan(room,grid){
   const b=room.brief,r=random(hash('light plan',b.seed))
   const top=room.stairs?.ceiling||2.92
   const building=room.office||room.workplace
+  if(room.subdivision){
+    const {corridors,lobby}=room.subdivision
+    for(const {p} of corridors)out.push({p,h:top-.219,kind:'ceiling',group:'corridor',cold:!room.subdivision.warm})
+    if(lobby)out.push({p:lobby.p,h:top-.236,kind:'ceiling',group:'lobby'})
+  }
   if(building?.globe)
     out.push({p:building.globe,h:top-.143,kind:'ceiling',group:room.layout,cold:room.finish.cold})
   if(building)for(const p of building.panels)
@@ -203,11 +225,13 @@ export function lightingPlan(room,grid){
         if(building.panels.some(overlap)||building.globe&&overlap(building.globe)||
           building.fan&&dist2(building.fan,z.p)<1.19**2)continue
       }
-      out.push({p:z.p,h:top-.143,kind:'ceiling',group:z.role})
+      out.push({p:z.living||z.p,h:top-.143,kind:'ceiling',group:z.living?'living':z.role})
     }
   }
   let primary,nearest=Infinity
-  if(!building)equipmentLight(room,out)
+  if(room.subdivision){
+    for(const z of units)equipmentLight({brief:z.brief,fittings:room.fittings.slice(z.first,z.last)},out)
+  }else if(!building)equipmentLight(room,out)
   for(const light of out){
     const unit=unitAt(room,light.p)
     if(unit){light.circuit=unit.unit;continue}
@@ -244,6 +268,15 @@ function switchPlate(m,room,s,plate,dark){
 
 export function interiorLights(m,room,s,power){
   const ceiling=room.stairs?.ceiling||2.92
+  if(m.streetBlock){
+    for(const {p,h,kind,cold} of room.luminaires){
+      if(kind!=='pendant'&&kind!=='ceiling')continue
+      const y=room.y+h,down=kind==='pendant'
+      if(down)m.pole(p,y+.066,ceiling-h-.066,.011,0x262323,T.metal,4,.011,false)
+      m.pole(p,y-.027,down?.148:.126,.181,cold?0xd9eeff:0xffdfa6,T.light,6,down?.071:.181)
+    }
+    return
+  }
   if(room.switch)switchPlate(m,room,s,room.switch,power?.dark||power?.outage)
   for(const z of room.units||[]){
     const dark=power?.outage||(power?.circuitMask==null?power?.dark:z.bit&power.circuitMask)
@@ -253,8 +286,15 @@ export function interiorLights(m,room,s,power){
     const y=room.y+h
     if(kind==='ceiling'){
       const fixture=m.n
-      m.pole(p,y,.136,.206,s.trim,T.wood,10)
-      m.pole(p,y-.027,.043,.173,cold?0xd9eeff:0xffdfa6,T.light,10)
+      if(m.dense){
+        // The rose meets the ceiling. Only the bright underside needs
+        // a cap. Adjacent rings share the rim inside the housing.
+        m.pole(p,y,.136,.206,s.trim,T.wood,6,.206,false)
+        m.pole(p,y-.027,.03,.183,cold?0xd9eeff:0xffdfa6,T.light,6,.206,'base')
+      }else{
+        m.pole(p,y,.136,.206,s.trim,T.wood,10)
+        m.pole(p,y-.027,.043,.173,cold?0xd9eeff:0xffdfa6,T.light,10)
+      }
       m.observe?.(fixture,'ceilingFixture')
     }else if(kind==='pendant'){
       const pendant=m.n

@@ -22,19 +22,20 @@ function parcel(seed,levels,small=false){
   return {f,e,d:fabricFor(tags),seed}
 }
 
-test('dogleg stairs vary with construction while preserving the fitted well and landing',()=>{
+test('compact return stairs vary with construction while preserving the fitted well and landing',()=>{
   const guards=new Set(),runs=new Set(),widths=new Set(),covered=new Set()
   assert.deepEqual(stairConcepts(null),[])
   for(let i=0;i<200;i++){
-    const {f,e,d,seed}=parcel(i,2)
+    const {f,e,d,seed}=parcel(i,4)
     if(!d)continue
-    const s=fitStairs(f,e,37,2,3.3,seed)
+    const s=fitStairs(f,e,37,4,3.3,seed)
     assert.ok(s,i+' '+d.plan)
     assert.ok(s.railing)
+    assert(['dogleg','well'].includes(s.kind))
     guards.add(s.railing)
     runs.add(s.run)
     widths.add(s.half)
-    assert.deepEqual(fitStairs(f,e,37,2,3.3,seed),s)
+    assert.deepEqual(fitStairs(f,e,37,4,3.3,seed),s)
     assert.ok(wellOpening(s).every(p=>inShape(p,f)))
     assert.ok(s.run/s.steps>=.23&&s.length-s.run>=1.4)
     assert.ok(s.rise/(s.steps*2)<=.194)
@@ -58,7 +59,10 @@ test('dogleg stairs vary with construction while preserving the fitted well and 
     for(let i=1;i<=2*s.steps;i++)assert.ok(flats.has(Math.round((s.y+i*s.rise/(2*s.steps))*1000)))
   }
   assert.ok(guards.size>=3&&runs.size>60&&widths.size>60)
-  assert.deepEqual(covered,new Set(Object.values(stairCatalog).map(String)))
+  // Other configurations have their own replay witnesses in stair-construction.
+  for(const key of ['stairs','halfTurn','halfpace','dogleg','openNewel','flight','step','riser','tread',
+    'string','landing','stairwell','handrail','bracket','baluster','cap','collar','newel','landingNewel'])
+    assert(covered.has(String(stairCatalog[key])),key)
 })
 
 function furnish({f,e,d,seed}){
