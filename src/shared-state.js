@@ -8,6 +8,7 @@ import {restoreAircraft,parkBeforeTravel} from './aircraft.js'
 import {exitPoint} from './boarding.js'
 import {tileAt,add,dot,normal,sub} from './geo.js'
 import {Space} from './space.js'
+import {inPassage} from './pocket-doors.js'
 import {inGarage} from './garage-space.js'
 import {roadSpeed} from './chassis.js'
 import {cancelField} from './field-state.js'
@@ -301,7 +302,7 @@ export class SharedState{
       }
       this.initial=null
       this.body={serial:g.serial,issuedCamp:g.issuedCamp,open:g.space.open,blocked:g.space.blocked,
-        patches:g.space.patches,planes:g.planes,breaks:g.breaks,doorTimers:g.doorTimers,
+        patches:g.space.patches,planes:g.planes,breaks:g.breaks,doorTimers:g.doorTimers,closingPanels:g.closingPanels,
         glassVersion:g.glassVersion,glassChanges:g.glassChanges,livestock:g.livestock,
         shelter:g.mode==='survival'?g.shelter||[]:undefined}
       for(const key of refs)this.body[key]=g[key]||{}
@@ -328,8 +329,13 @@ export class SharedState{
     reserveStreets(g)
     Object.assign(g.space,{open:b.open,blocked:b.blocked,patches:b.patches})
     g.doorTimers=b.doorTimers;g.breaks=b.breaks;g.planes=b.planes;g.glassChanges=b.glassChanges
+    g.closingPanels=b.closingPanels
     g.indexBarricades()
     this.games.set(role,g)
+    g.occupiedByPeer=f=>{
+      for(const peer of this.games.values())if(peer!==g&&!peer.dead&&inPassage(f,peer.p,peer.y))return true
+      return false
+    }
     // Native spawn, towing, workshop and eviction paths all invalidate
     // dynamic collision via reindex. Batch the other player's refresh,
     // including when a new vehicle appears in an already loaded sector.

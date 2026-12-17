@@ -2,6 +2,7 @@ import {dist2,facing,turn} from './geo.js'
 import {makeAnimal,species} from './habitats.js'
 import {infected} from './horde.js'
 import {openSource,pendingPanel} from './server-actions.js'
+import {nearbyDoors} from './pocket-doors.js'
 
 // Generate geometry and rigs independently. Only simulation results cross
 // the wire. A channel is a replacement within the current area of interest.
@@ -170,7 +171,13 @@ export function makeFrame(g,context={}){
   channel('broken',Object.keys(g.brokenPanes))
   channel('transport',transport(g),75000)
   channel('traffic',streets(g),24000)
-  channel('doors',nearest(g.p,g.space.nearby(g.p,'doors',54),88).map(d=>[d.id,g.space.open.has(d.id)]))
+  channel('doors',nearest(g.p,nearbyDoors(g.space,g,54),88).map(d=>{
+    const row=[d.id,g.space.open.has(d.id)],timer=g.doorTimers[d.id]
+    // A sliding panel's occupied span changes throughout its travel.
+    // Share only active motion, in the same clock as the actor snapshot.
+    if(d.pocket&&timer&&timer.until>g.time)row.push(timer.from,timer.until,timer.length)
+    return row
+  }))
   channel('drops',nearest(g.p,g.drops.filter(near(g.p,115)),56),21000)
   channel('stock',stock(g,source),22000)
   channel('enemies',actors(g),16000)
@@ -304,12 +311,13 @@ export function applyFrame(g,f,context={}){
       g.glassChanges.set(id.slice(0,id.lastIndexOf('@')),++g.glassVersion)
     }
   }
-  if(f.doors)for(const [id,open] of f.doors){
-    if(open===g.space.open.has(id))continue
+  if(f.doors)for(const [id,open,from,until,length] of f.doors){
+    const changed=open!==g.space.open.has(id)
+    if(!changed&&!length)continue
     if(open)g.space.open.add(id)
     else g.space.open.delete(id)
-    g.doorTimers[id]={from:+!open,to:+open,until:g.time+.32,length:.32}
-    g.navVersion++
+    g.doorTimers[id]=length?{from,to:+open,until,length}:{from:+!open,to:+open,until:g.time+.32,length:.32}
+    if(changed)g.navVersion++
   }
   if(f.drops){
     const ids=new Set(f.drops.map(d=>d.id))

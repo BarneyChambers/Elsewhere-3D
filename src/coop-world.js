@@ -1,5 +1,6 @@
 import {dist2,turn,clamp} from './geo.js'
-import {useDoor} from './interaction.js'
+import {useDoor,openAmount,slideTime} from './interaction.js'
+import {nearbyDoors,canReachPanel} from './pocket-doors.js'
 import {skies} from './climate.js'
 import {items,change} from './items.js'
 import {infected,MAX_INFECTED} from './horde.js'
@@ -30,8 +31,8 @@ function checkedBag(bag){
   const keys=Object.keys(bag)
   if(keys.length<=32&&keys.every(id=>Object.hasOwn(items,id)&&integer(bag[id],1,10000)))return {...bag}
 }
-function standing(g,p){
-  const result=g.space.nearby(p,'doors',32).filter(f=>key(f.id)).sort((a,b)=>nearest(p,a,b))
+function standing(g,peer){
+  const result=nearbyDoors(g.space,peer,32).filter(f=>key(f.id)).sort((a,b)=>nearest(peer.p,a,b))
   return result.slice(0,20).map(f=>[f.id,g.space.open.has(f.id)])
 }
 function stock(g,peer,reserved){
@@ -152,7 +153,7 @@ export class CoopWorld{
     }
     const crowd=nearby&&g.mode==='survival'?actors(g,peer.p):null
     channel('actors',crowd)
-    channel('doors',nearby?standing(g,peer.p):[])
+    channel('doors',nearby?standing(g,peer):[])
     channel('stock',nearby?stock(g,peer,reserved):[])
     if(full)packet.clock=[g.clock,g.climateControl?.sky||'',g.climateControl?.rate??1]
     if(this.bitten)packet.bite=this.bitten
@@ -210,7 +211,7 @@ export class CoopWorld{
     else if(this.outbox.length<24)this.outbox.push(['door',id,open])
   }
   applyDoors(rows){
-    const g=this.g,local=new Map(g.space.nearby(g.p,'doors',42).map(f=>[f.id,f]))
+    const g=this.g,local=new Map(nearbyDoors(g.space,g,42).map(f=>[f.id,f]))
     for(const row of rows){
       if(!list(row,2)||!key(row[0])||typeof row[1]!=='boolean')continue
       const [id,open]=row,f=local.get(id)
@@ -218,10 +219,11 @@ export class CoopWorld{
       g.coopLive.doors.add(id)
       g.coopDirty.doors.delete(id)
       if(g.space.open.has(id)===open)continue
+      const from=openAmount(g,f)
       if(open)g.space.open.add(id)
       else g.space.open.delete(id)
-      const length=f.roller?1.186:.32
-      g.doorTimers[id]={from:+!open,to:+open,until:g.time+length,length}
+      const length=f.roller?1.186:f.pocket?slideTime:.32
+      g.doorTimers[id]={from,to:+open,until:g.time+length,length}
       g.navVersion++
       if(dist2(f.p,g.p)<12**2)g.sound(open?'door':'doorShut',f.p,1,f.y)
     }
@@ -236,8 +238,9 @@ export class CoopWorld{
     }
     if(!this.nearby||p.dead)return
     if(kind==='door'&&typeof value==='boolean'){
-      const f=g.space.nearby(p.p,'doors',6).find(d=>d.id===id)
-      if(f&&Math.abs(p.y-f.y)<2&&g.space.open.has(id)!==value)useDoor(g,f)
+      const f=nearbyDoors(g.space,p,6).find(d=>d.id===id)
+      if(f&&Math.abs(p.y-f.y)<2&&g.space.open.has(id)!==value&&
+        (!f.pocket||canReachPanel(g.space,p,f,!value)))useDoor(g,f)
       // Echo even a denied or simultaneous action to correct prediction.
       delete this.previous.doors
     }else if(kind==='hit'&&this.shared.has(id)&&number(value,0,140)&&typeof c[3]==='boolean'){

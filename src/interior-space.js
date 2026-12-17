@@ -4,6 +4,7 @@ import {insideFloor,needsApproach} from './floor-space.js'
 import {inBay} from './garage-space.js'
 import {reserved} from './stair-frame.js'
 import {usableIsland} from './fitted-seats.js'
+import {pocketGuide} from './pocket-doors.js'
 
 // Retain only the fields needed to reconstruct a tenant upstairs.
 // A landing can face a different way from the original street door.
@@ -80,7 +81,8 @@ export function floorSpace(room,e,grid,entryWidth=room.store?1.92:1.58){
     &&insideFloor(room,p,u,w+.024,d+.024)
   const free=(f,gap=.066)=>!blocks.some(b=>overlap(f,b,gap))&&!clear.some(b=>overlap(f,b,.035))
   const fits=(f,gap)=>free(f,gap)&&safe(f)
-  const walk=()=>grid.walk(pieces)&&pieces.every(f=>f.stools?usableIsland(f,grid):
+  const pockets=[]
+  const walk=()=>grid.walk(pieces,pockets)&&pieces.every(f=>f.stools?usableIsland(f,grid):
     !needsApproach(f)||grid.approach(f)&&(f.hob==null||grid.approach(f,f.sink)&&grid.approach(f,f.hob)))&&
     gates.every(f=>grid.approach(f))
   function commit(foot,parts=[foot],zone,passage){
@@ -98,11 +100,18 @@ export function floorSpace(room,e,grid,entryWidth=room.store?1.92:1.58){
       if(!safe(pad)||blocks.some(b=>overlap(b,pad))||parts.some(b=>b!==f&&overlap(b,pad)))return null
       landings.push(pad)
     }
-    const n=pieces.length
-    for(const f of parts)pieces.push(f)
+    const n=pieces.length,prior=pockets.length
+    for(const f of parts){
+      pieces.push(f)
+      if(f.frame){
+        const door=pocketGuide(room.brief,f)
+        if(door)pockets.push(door)
+      }
+    }
     if(passage)gates.push(passage)
     if(!walk()){
       pieces.length=n
+      pockets.length=prior
       if(passage)gates.pop()
       return null
     }

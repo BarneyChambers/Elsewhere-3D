@@ -633,7 +633,7 @@ export class Horde{
     this.organize()
     const companion=g.partner?.joined&&g.partner.health>0&&!g.partner.ride?g.partner:null
     const visitor=g.coopWorld?.visitor
-    const building=g.room?.stairs?g.space.room(g.p):null
+    const building=g.room?.stairs||g.room?.pockets?g.space.room(g.p):null
     const waypoint=building?streetGoal(g):null
     const response=decay(0,1,9,dt)
     let count=0,near=Infinity,alerted=0,pressureCount=0,contact=0

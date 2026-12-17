@@ -1,18 +1,24 @@
 import {groundStep} from './ground-motion.js'
+import {pocketObstructed,pocketPull} from './pocket-doors.js'
 import {finishCare} from './livestock.js'
 import {inWell} from './stairs.js'
 import {add,sub,clamp,clip,dist,dist2,dot,facing,right,normal,unit,heading,turn,lerp} from './geo.js'
 
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
 export const doorSwing=1.54,doorHeight=2.36
+export const slideTime=.568
 export function doorHandle(f,openness=0,side=1){
+  if(f.pocket)return pocketPull(f,openness,side)
   // The handle on both faces of the leaf is 199 mm from its free end.
   const a=doorSwing*openness,x=(f.w-.199)*Math.cos(a)+side*.115*Math.sin(a)
   const z=side*.115*Math.cos(a)-(f.w-.199)*Math.sin(a)
   return {p:add(add(f.a||add(f.p,f.u,-f.w/2),f.u,x),f.out,z),y:f.y+1.141}
 }
 export function openAmount(g,f){
-  const m=g.doorTimers[f.id],state=g.space.open.has(f.id)?1:0
+  return doorPhase(g,f.id,g.space.open.has(f.id))
+}
+export function doorPhase(g,id,open){
+  const m=g.doorTimers[id],state=open?1:0
   if(!m||state!==m.to||g.time>=m.until)return state
   const t=1-(m.until-g.time)/m.length
   return m.from+(m.to-m.from)*ease(t)
@@ -38,14 +44,28 @@ export function useDoor(g,f){
   if(g.space.blocked.has(f.id))return false
   if(open){
     if(f.roller&&rollerBlocked(g,f))return false
-    if(!f.roller&&dist(g.p,f.p)<.81){g.message('Step clear of the door');return false}
+    if(!f.roller&&(f.pocket?pocketObstructed(g,f):dist(g.p,f.p)<.81)){g.message('Step clear of the door');return false}
     g.space.open.delete(f.id)
   }else g.space.open.add(f.id)
-  const length=f.roller?1.186:g.speed>1?.185:.409
+  const length=f.roller?1.186:f.pocket?slideTime:g.speed>1?.185:.409
   g.doorTimers[f.id]={from:before,to:open?0:1,until:g.time+length,length}
+  if(f.pocket){
+    if(open)g.closingPanels.set(f.id,f)
+    else g.closingPanels.delete(f.id)
+  }
   g.sound(open?'doorShut':'door',f.p,1,f.y);g.navVersion++
   g.coopWorld?.door(f.id,!open)
   return true
+}
+
+// A second actor can enter after hand contact. Reverse at the last
+// collision-tested position before the next tick advances the leaf.
+export function guardPassages(g){
+  for(const [id,f] of g.closingPanels){
+    const motion=g.doorTimers[id]
+    if(!motion||motion.to||motion.until<=g.time||g.space.open.has(id))g.closingPanels.delete(id)
+    else if(pocketObstructed(g,f))useDoor(g,f)
+  }
 }
 // Fractions of the authored clips. The state change, container sound and
 // hand share one contact marker. Hold through a missed 50 ms display frame.
@@ -102,7 +122,7 @@ export function startInteraction(g,obj,door){
     if(useDoor(g,obj)&&!g.swimming&&!g.attack)g.gesture={name:'Interact',length:.656}
     return
   }
-  if(wasOpen&&dist(g.p,obj.p)<.81){g.message('Step clear of the door');return}
+  if(wasOpen&&(obj.pocket?pocketObstructed(g,obj):dist(g.p,obj.p)<.81)){g.message('Step clear of the door');return}
   const height=obj.y-g.y
   const name=door?'Interact':height<.43?'Fixing_Kneeling':height<.79?'Chest_Open':height<1.16?'PickUp_Table':'Interact'
   const markers=reachMarkers[name]
@@ -115,7 +135,7 @@ export function startInteraction(g,obj,door){
     if(door&&!g.swimming&&!g.attack)g.gesture={name,length}
     return
   }
-  const side=door?handleSide(g,obj,wasOpen):1
+  const side=door?handleSide(g,obj,wasOpen&&!obj.pocket):1
   const target=door?doorHandle(obj,wasOpen?1:0,side):{p:obj.p,y:Math.max(obj.y,g.y+.328)}
   // Approach the nearest part of the display case. A point along the
   // centre ray can leave the palm in mid-air beside a long counter.
@@ -126,7 +146,7 @@ export function startInteraction(g,obj,door){
     const z=clamp(dot(q,v),inset-lid.d/2,lid.d/2-inset)
     target.p=add(add(lid.p,lid.u,x),v,z)
   }
-  const spot=findApproach(g,obj,door,side,wasOpen,target,name)
+  const spot=findApproach(g,obj,door,side,wasOpen&&!obj.pocket,target,name)
   if(!spot){
     finish(g,f)
     if(door)g.gesture={name,length}

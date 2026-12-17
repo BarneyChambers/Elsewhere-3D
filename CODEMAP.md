@@ -276,7 +276,7 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 
 ### Regional architecture
 
-Resolve districts, neighbourhood styles and local signs. Turn footprints into urban shells, roof profiles, facades, shopfronts and region-specific details.
+Resolve districts, neighbourhood styles and local signs. Turn footprints into urban shells, roof profiles, facades, shopfronts and region-specific details. For street links, `streetStart` in the architectural studies uses the fitted lot and the same entrance placement as the game. The integration test walks into and back out of every study address.
 
 - **Source** [AAT facade](src/aat-facades.js) · [substructure](src/aat-foundations.js) · [masonry](src/aat-masonry.js) · [roof](src/aat-roofs.js) · [terraces](src/aat-terraces.js) · [round dwellings](src/aat-round.js) · [styles](src/aat-styles.js)
 - **Source** [court gardens](src/aat-courts.js) · [entrances](src/aat-entrance.js) · [rainwater collection](src/aat-rain.js)
@@ -301,9 +301,10 @@ Fit households and workplaces to the walkable polygon and the [shared household 
 - **Source** [clinical equipment](src/medical-fittings.js) · [shop displays](src/shop-fittings.js) · [public and industrial equipment](src/service-fittings.js)
 - **Source** [fitting geometry](src/fitting-tools.js) · [bedchambers](src/bedchamber.js) · [kitchens](src/kitchen.js) · [seating](src/sitting-room.js) · [personal collections](src/collections.js) · [workstations](src/workstations.js)
 - **Source** [palette](src/room-palette.js) · [partitions](src/partitions.js) · [ceiling](src/ceiling.js) · [services](src/interior-services.js) · [switches and hearths](src/room-power.js)
+- **Source** [sliding door fit and occupancy](src/pocket-doors.js) · [tracks, pulls and moving leaves](src/pocket-panels.js)
 - **Source** [studio apartments and side rooms](src/shared-homes.js) · [open galleries](src/gallery.js) · [wet areas](src/inlaid-floors.js) · [chair clearances](src/fitted-seats.js)
 - **Source** [padded furniture](src/upholstery.js) · [appliances and utensils](src/worktop.js) · [desk equipment](src/desk-objects.js) · [playable examples](src/field-addresses.js)
-- **Tests** [occupied floors](tests/occupied-floors.test.mjs) · [indoor actions](tests/indoor-actions.test.mjs)
+- **Tests** [occupied floors](tests/occupied-floors.test.mjs) · [indoor actions](tests/indoor-actions.test.mjs) · [door movement, pursuit and shared access](tests/pocket-doors.test.mjs)
 - **Tests** [live workplaces](tests/workplaces.test.mjs) · [workplace sections](tests/workplace-views.test.mjs) · [reference images](tests/workplace-pixels.json)
 - **Tests** [studio circulation](tests/shared-homes.test.mjs) · [gallery edges](tests/gallery.test.mjs) · [material boundaries](tests/floor-finishes.test.mjs) · [light circuits](tests/fixture-lighting.test.mjs)
 - **Tests** [counter space](tests/counter-space.test.mjs) · [desks](tests/desk-objects.test.mjs) · [home sections](tests/residential-views.test.mjs) · [reference images](tests/residential-pixels.json)

@@ -3,7 +3,7 @@
 import {readFileSync} from 'node:fs'
 import {World} from '../../Elsewhere/src/world.js'
 import {Land} from '../../src/tiles.js'
-import {tile,add} from '../../src/geo.js'
+import {tile,add,SIZE} from '../../src/geo.js'
 import {postcards} from '../../src/postcards.js'
 import {Game} from '../../src/game.js'
 import {checkControls} from './indoor-controls.mjs'
@@ -34,9 +34,11 @@ for(const {id,title,shelf} of postcards){
     stats.buildings++
     if(base.garage)stats.garages++
     // A sector owns a complete building even when the return wall is
-    // over a streaming boundary. Movement needs terrain on both sides.
-    for(const p of base.p)if(!game.space.get(p))
-      game.integrate(lands.get(s.seed).generate(...p.map(tile),0))
+    // over a streaming boundary. A diagonal entrance can cross the
+    // fourth sector of a junction without a building vertex in it.
+    const [west,north,east,south]=base.box.map(tile)
+    for(let x=west;x<=east;x++)for(let z=north;z<=south;z++)
+      if(!game.space.get([x*SIZE,z*SIZE]))game.integrate(lands.get(s.seed).generate(x,z,0))
     const door=sector.doors.find(d=>d.id===base.id)
     for(let level=0;level<(base.stairs?.levels||1);level++){
       const room=game.space.level(base,level)

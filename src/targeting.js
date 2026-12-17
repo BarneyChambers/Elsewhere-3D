@@ -45,14 +45,20 @@ export const doorScan=5.6 // 3.5 m to the swung leaf plus the widest shop door's
 export function doorTarget(g,view,f){
   if(g.space.blocked.has(f.id)||view.hiddenDoors?.has(f)||Math.abs(f.y-g.y)>1.58)return
   const open=g.space.open.has(f.id),lift=openAmount(g,f)
-  const depth=f.roller?shutterDepth(view,f,lift):swingDepth(view,f,lift)
+  const depth=f.pocket?pocketDepth(view,f,lift):f.roller?shutterDepth(view,f,lift):swingDepth(view,f,lift)
   if(!Number.isFinite(depth))return
   const [x,dy,z]=view.axis,point=add(view.p,[x,z],depth),y=view.y+dy*depth
   const d=dist(g.p,point),rank=hit(g,view,d,depth)
   if(!rank||d>(open?3.5:2.52))return
   const eye=g.y+(g.crouch?.94:1.33)
-  if(g.space.cast(view.p,view.y,point,y,.008,f)<.996||g.space.cast(g.p,eye,point,y,.012,f)<.996)return
+  const own=f.pocket?f.id:f
+  if(g.space.cast(view.p,view.y,point,y,.008,own)<.996||g.space.cast(g.p,eye,point,y,.012,own)<.996)return
   return rank
+}
+function pocketDepth(view,f,lift){
+  const travel=f.travel*lift
+  const p=add(f.p,f.u,-travel/2)
+  return boxDepth(view,p,f.y+.022,f.u,f.w-travel,2.051,f.leaves===2?.092:.05)
 }
 function shutterDepth(view,f,lift){
   const y=f.y+shutterHeight*lift
