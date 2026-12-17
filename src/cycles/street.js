@@ -1,4 +1,6 @@
-import {add,dist2,hash,heading,normal,random,rect} from '../geo.js'
+import {carBounds} from '../range.js'
+import {inBay} from '../garage-space.js'
+import {add,dist2,facing,hash,heading,normal,random,rect} from '../geo.js'
 import {bodyContact} from '../body-contact.js'
 import {buildOrder,orderVehicle} from '../coach/catalogue.js'
 import {motorbikes,bicycles} from './catalogue.js'
@@ -10,7 +12,7 @@ const solo=motorbikes.filter(t=>!t.flags.includes('side'))
 
 // Each pitch owns a private seed. These are reservations, kept out of the
 // car survey and holiday traffic until both have finished placing vehicles.
-export function reserveCycle(tile,ref,p,u,basket,trail=false){
+export function reserveCycle(tile,ref,p,u,basket,trail=false,wide){
   const seed=tile.seed+'/rider/'+ref
   const r=random(hash(seed))
   const pedal=basket||r()<(trail?.31:.377)
@@ -22,20 +24,42 @@ export function reserveCycle(tile,ref,p,u,basket,trail=false){
   const v={...orderVehicle(order,'bike/'+order.stamp),p,y:tile.h(p),yaw:heading(u)}
   if(basket)v.basket=ref
   const pitches=tile.cyclePitches??=[]
-  pitches.push({v,u})
+  // The chair sits outboard, away from traffic. Keep the original single
+  // bike as a fallback until the final tree, furniture and parking survey.
+  const chance=random(hash(seed+'/sidecar'))
+  let outfit
+  if(!pedal&&chance()<(trail?.14:.071)&&wide?.()){
+    const second=buildOrder(seed,chance()<(trail?.72:.36)?'outfit':'sidecar')
+    outfit={...orderVehicle(second,'bike/'+order.stamp),p,y:v.y,yaw:v.yaw}
+  }
+  pitches.push({v,u,outfit})
 }
 
 export function parkCycles(tile,out){
   if(!tile.cyclePitches)return
   const cycles=[]
-  const clear=(v,u,p)=>{
-    if(!tile.owns(p)||cycles.some(b=>dist2(b.p,p)<2.69**2))return false
-    if([...tile.vehicles,...tile.wrecks,...out.caravans||[]].some(b=>dist2(b.p,p)<2.29**2))return false
-    if(tile.scenery.some(b=>dist2(b.p,p)<1.29**2))return false
-    if(tile.solids.some(s=>s.y+s.h>v.y+.086&&s.y<v.y+1.93&&bodyContact(p,u,s,1.44,.526)))return false
-    return rect(p,u,2.57,1.02).every(q=>Math.abs(tile.h(q)-v.y)<.38)
+  const taken=[],cars=[...tile.vehicles,...tile.wrecks]
+  // The end of a parked estate can be more than two metres from its
+  // centre. Use the same oriented clearances as a garage parking bay.
+  const occupied=(b,bay,trailer=false)=>{
+    if(dist2(b.p,bay.p)>6.9**2)return false
+    const {w,d}=trailer?{w:5.38,d:2.69}:carBounds(b)
+    return inBay(bay,b.p,b.u||facing(b.yaw??0),w,d)
   }
-  for(const {v,u} of tile.cyclePitches.sort((a,b)=>Number(!!b.v.basket)-Number(!!a.v.basket))){
+  const clear=(v,u,p,chair=false)=>{
+    const center=chair?add(p,normal(u),.46):p
+    const half=chair?1.132:.594
+    if(!tile.owns(p)||taken.some(b=>dist2(b.p,center)<(chair||b.chair?3.43:2.69)**2))return false
+    const bay={p:center,u:normal(u),out:u,width:2*half,d:2.88}
+    if(cars.some(b=>occupied(b,bay))||out.caravans?.some(b=>occupied(b,bay,true)))return false
+    if(tile.scenery.some(b=>dist2(b.p,center)<(chair?1.93:1.29)**2))return false
+    if(tile.solids.some(s=>s.y+s.h>v.y+.086&&s.y<v.y+1.93&&bodyContact(center,u,s,1.44,half)))return false
+    if(!rect(center,u,2.88,2*half).every(q=>(!chair||tile.owns(q))&&Math.abs(tile.h(q)-v.y)<.38))return false
+    taken.push({p:center,chair})
+    return true
+  }
+  for(const {v,u,outfit} of tile.cyclePitches.sort((a,b)=>Number(!!b.v.basket)-Number(!!a.v.basket))){
+    if(outfit&&clear(outfit,u,outfit.p,true)){cycles.push(outfit);continue}
     const candidates=[v.p]
     if(v.basket)for(const sign of [1,-1]){
       candidates.push(add(v.p,u,sign*1.52),add(v.p,normal(u),sign*.37))

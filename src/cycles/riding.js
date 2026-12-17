@@ -92,7 +92,8 @@ export function rideStep(g,input,dt){
   const controls=driveControls(input)
   controls.sprint=!!(input.run||input.pad?.slow)
   if(p.pedal&&input.pad?.slow)controls.slow=!!input.slow
-  const kg=p.kg+74+g.load+weight(g.cache['boot/'+v.id]||{})
+  const occupied=p.sidecar&&(g.partner?.ride===v.id||g.passengerOf?.(v.id))
+  const kg=p.kg+(occupied?148:74)+g.load+weight(g.cache['boot/'+v.id]||{})
   const initial=v.yaw
   const n=Math.max(1,Math.ceil(dt*clamp(Math.abs(v.v)*3.1,120,320))),step=dt/n
   let road=contactPlane(g.space,v,p,g),metres=0

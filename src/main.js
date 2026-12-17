@@ -11,7 +11,7 @@ import {previewPack,readPackFile,packAction,downloadPack} from './trail-library.
 import {recoverVehicle} from './rollover.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
 import {motorAction,motorInput} from './motor-panel.js'
-import {typeFor,readOrder,orderCode} from './coach/catalogue.js'
+import {typeFor,readOrder,orderCode,seedLabel} from './coach/catalogue.js'
 import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
@@ -138,6 +138,7 @@ class App{
       const motor=readOrder(params.get('motor'))
       if(!this.panelId&&motor){
         this.lastCar={model:motor.variant,scheme:motor.scheme,code:orderCode(motor)}
+        this.motorSeed=seedLabel(motor,params.get('motorSeed'))
         this.motorRequest=typeFor(motor.key).name
         this.mode='explore'
         this.show('new')

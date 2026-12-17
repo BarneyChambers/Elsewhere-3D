@@ -46,6 +46,10 @@ In play, press **E** beside a bike to get on. Use **W** to pedal or accelerate, 
 
 An electric bike can recover energy under braking. Carry a battery to recharge it. A petrol bike takes fuel. Pedalling uses the rider's stamina on climbs and sprints. Fitted baskets, panniers, cases and cargo boxes change how much you can take with you. Single-track bikes lean into turns. A sidecar stays upright and seats a companion or a co-op rider. The guest uses **Shift + E** beside the sidecar.
 
+In Survival, look for bikes along town streets and rural verges. The Motor Book can mark the nearest usable motorbike or bicycle in the loaded area. Look for sidecars where there is space beside the road. The Journal keeps separate distances for walking, driving, riding a motorbike and cycling.
+
+For a named seed, use **Ride** in Motor Pool or enter the seed in the Model guide. When you spawn the bike in single-player Exploration, the spelling is saved with it. The **Motor Pool ↗** link in My rides reopens the same bike with that seed. A build code on its own reproduces the complete bike even when the original words are unknown.
+
 Press **Shift + P** for gradient, lean, grip, wheel speed and timing. Find the results under **Shift + V → My rides → Road tests**. Each bicycle records a 0–20 km/h launch, braking from 20 and a standing 100 m sprint. Motorbikes use 50 km/h and 400 m. Both can time the Meridian S1 loop. Select a result to see its route and mark the start on the map.
 
 ## Export

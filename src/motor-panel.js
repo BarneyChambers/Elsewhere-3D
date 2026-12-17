@@ -11,7 +11,7 @@ import {classics} from './classics.js'
 import {range,carFamilies,series} from './range.js'
 import {paintRoll,paintName,schemes,grades,gradeInk,visiblePaint} from './paint-range.js'
 import {spawnCar} from './exploration-cars.js'
-import {bodies,typeFor,categories,buildOrder,orderVehicle,factoryOrder,readOrder,orderCode} from './coach/catalogue.js'
+import {bodies,typeFor,categories,buildOrder,orderVehicle,factoryOrder,readOrder,orderCode,seedLabel} from './coach/catalogue.js'
 import {coachPlan} from './coach/plan.js'
 import {colours,enamelIndex} from './coach/finish.js'
 import {bootRecord,carName,drivenCars,nameCar,odometer,registration} from './motor-record.js'
@@ -236,6 +236,13 @@ export function studioOrder(v){
   if(finish)order.spec={...order.spec,...colours(p,v,finish[1])}
   return order
 }
+function recordStatus(g,v){
+  const type=bikeType(v)
+  if(v.id===g.driving)return type?'Riding':'Driving'
+  if(v.hp<=0)return 'Disabled'
+  if(type?.pedal||v.fuel>0)return 'Parked'
+  return type?.unit==='battery'?'Flat battery':'Empty tank'
+}
 export function motorPanel(app,g){
   const records=drivenCars(g)
   const seen=new Set(records.map(recordKey))
@@ -249,11 +256,15 @@ export function motorPanel(app,g){
   const k=v.model
   const list=catalog?[]:
     records.map((a,i)=>entry('car'+i,carName(a),a.favourite?icon('star'):a.id===g.driving?icon(bikeType(a)?.kind||'car'):readableDistance(dist(a.p,g.p)),
-      registration(a)+' · '+(a.id===g.driving?isBike(a)?'Riding':'Driving':a.hp<=0?'Disabled':a.fuel<=0?'Empty tank':'Parked'),a===v))
+      registration(a)+' · '+recordStatus(g,a),a===v))
   app.motorCount=[...seen].filter(Number.isInteger).length
   app.riddenCount=seen.size-app.motorCount
   const style=coachPlan(v).type.name
   const code=catalog?book.code:orderCode(studioOrder(v))
+  const seed=seedLabel(readOrder(code),v.motorSeed||app.motorSeed)
+  const link=new URLSearchParams({build:code})
+  if(seed)link.set('seed',seed)
+  const capture=new URLSearchParams(globalThis.location?.search).get('capture')==='off'?'?capture=off':''
   const info=bike?bike.group+' / '+coachPlan(v).era:catalog?'No. '+number(model+1)+' / '+style:style+' / '+odometer(v).toLocaleString('en-GB')+' km'
   return `<div class="motorBook"><div class="motorIndex">
     <div class="bookKeys">
@@ -266,7 +277,7 @@ export function motorPanel(app,g){
         <div class="motorHeading"><strong>${esc(carName(v))}</strong><small>${esc(info)}</small></div>
         ${catalog?'<b class="motorSeal">'+(known?bike?'Ridden':'Driven':'To find')+'</b>':'<b class="motorPlate">'+registration(v)+'</b>'}
         <canvas id="bayCar" tabindex="0" aria-label="Preview ${esc(carName(v))}. Drag or use left and right to rotate."></canvas>
-        <a class="motorStudio${catalog?'':' personal'}" href="./Motor%20Pool.html#build=${encodeURIComponent(code)}" target="_blank" rel="noopener">Motor Pool ↗</a>
+        <a class="motorStudio${catalog?'':' personal'}" href="./Motor%20Pool.html${capture}#${esc(link.toString())}" target="_blank" rel="noopener">Motor Pool ↗</a>
         ${catalog?'':'<button class="recordKey" data-do="motors:runs">'+icon(book.runs?bike?.kind||'car':'clock',16)+(book.runs?bike?'Bike details':'Car details':'Road tests')+'</button>'}
         ${catalog?'<span>Drag to rotate</span>':''}
       </div>
@@ -303,6 +314,8 @@ export function motorAction(app,key,render){
   if(key==='spawn'&&b.catalog&&g.mode==='explore'){
     const outcome=spawnCar(g,b.model,b.preview?.scheme,b.code)
     if(outcome.v){
+      const seed=seedLabel(readOrder(b.code),app.motorSeed)
+      if(seed)outcome.v.motorSeed=seed
       app.lastCar={model:b.model,scheme:outcome.v.scheme,code:b.code}
       app.save();app.resume()
       return
@@ -322,6 +335,7 @@ export function motorAction(app,key,render){
     if(!order)b.error='Paste a complete Motor Pool code or enter a seed.'
     else{
       Object.assign(b,{code:orderCode(order),model:order.variant,scheme:order.scheme})
+      app.motorSeed=seedLabel(order,input)||seedLabel(order,app.motorSeed)
       delete b.pending;delete b.family;delete b.query;delete b.offset
     }
     render(app)
@@ -348,6 +362,7 @@ export function motorAction(app,key,render){
   else if(key==='guide'||key==='browse'){
     if(!b.catalog&&v){
       const order=studioOrder(v)
+      app.motorSeed=seedLabel(order,v.motorSeed)
       Object.assign(b,{model:order.variant,scheme:order.scheme,code:orderCode(order)})
       delete b.pending
     }

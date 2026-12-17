@@ -3,7 +3,7 @@ import {CameraRig} from './camera.js'
 import {printIcons,icon} from './icons.js'
 import {collections,Gallery,download,fileName,galleryEntry,lineUp,make,catalogueBuild,matches,savePNG,reroll} from './gallery.js'
 import {bikeParts,cycleIndex} from '../../src/cycles/catalogue.js'
-import {orderCode,readOrder,fingerprint,adjustments} from '../../src/coach/catalogue.js'
+import {orderCode,readOrder,seedLabel,adjustments} from '../../src/coach/catalogue.js'
 import {schemes,grades} from '../../src/paint-range.js'
 import {colours} from '../../src/coach/finish.js'
 import {profiles,rimNames,lampNames,grilles,stanceNames,wingNames} from '../../src/coach/design.js'
@@ -45,8 +45,7 @@ function dialog(topic,content){
 function decode(code,seed){
   const order=readOrder(code)
   if(!order)return
-  const name=typeof seed==='string'&&seed.length<=96&&fingerprint(seed)===order.stamp?seed:''
-  return {order,seed:name}
+  return {order,seed:seedLabel(order,seed)}
 }
 function load(text){
   const builds=JSON.parse(text)
@@ -412,6 +411,7 @@ function support(){
   const game=new URL(location.protocol==='file:'?'./Elsewhere 3D.html':'/',location.href)
   if(new URLSearchParams(location.search).get('capture')==='off')game.searchParams.set('capture','off')
   game.searchParams.set('motor',code)
+  if(item.seed)game.searchParams.set('motorSeed',item.seed)
   const riding=studio.p.cycle
   dialog(riding?'Ride this build':'Drive this build',
     '<p>Start a game in <b>Exploration</b>. The Motor Book will open with this vehicle ready. Face a clear road and choose <b>Spawn in front of me</b>.</p>'+

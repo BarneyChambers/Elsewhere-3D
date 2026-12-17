@@ -377,7 +377,14 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       const gap=roadSpace(tile)
       if(![-.93,0,.93].every(n=>gap(add(p,ax,n),.71,f.id,k)))return
       if(!rect(p,ax,2.88,1.36).every(q=>clear(tile,q)))return
-      reserveCycle(tile,ref,p,ax,false,rural)
+      reserveCycle(tile,ref,p,ax,false,rural,()=>{
+        const chair=add(p,normal(ax),1.02)
+        return clear(tile,chair,.66,true)&&!inPullIn(tile,chair)&&
+          tile.entrances.every(f=>dist2(f.p[0],chair)>=4**2)&&
+          tile.lampPoints.every(f=>dist2(f.p[0],chair)>=2**2)&&
+          [-.93,0,.93].every(n=>gap(add(chair,ax,n),.71,f.id,k))&&
+          rect(chair,ax,2.92,1.36).every(q=>clear(tile,q))
+      })
     })
     each(89,10,(x,r,ref)=>roadSign(tile,f,q,x,u,ref,r))
     each(26,4,(x,r)=>{

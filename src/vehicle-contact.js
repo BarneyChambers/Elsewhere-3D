@@ -3,7 +3,7 @@ import {coachPlan,commissioned,upperProfile} from './coach/plan.js'
 import {bodyPoint} from './body-style.js'
 import {classics} from './classics.js'
 import {Vector3 as V,Euler} from 'three'
-import {add,clamp,dist2,hash,turn} from './geo.js'
+import {add,clamp,dist2,hash,normal,turn} from './geo.js'
 import {linked,camper} from './caravan.js'
 import {Ragdoll} from './ragdoll.js'
 
@@ -64,10 +64,15 @@ export class VehicleHull{
     this.length=plan?plan.L*.5:v.caravan?camper.x:model.shape?model.tune.halfLength+.066:halfLength
     this.lateral=v.lateral||0;this.speed=Math.hypot(this.v,this.lateral)
     this.width=plan?plan.payload.width:v.caravan?camper.z:model.shape?model.tune.halfWidth:widths[this.model]
-    this.p=v.p.slice();this.y=v.y+(v.tumble?0:v.ride||0);this.yaw=v.yaw
+    // The bike origin runs through the two main wheels. Sweep about the
+    // middle of its occupied span so the chair only extends to the right.
+    const offsetZ=plan?.sidecar?plan.offset:0
+    if(offsetZ)this.width-=offsetZ
+    this.p=offsetZ?add(v.p,normal(v.u),offsetZ):v.p.slice()
+    this.y=v.y+(v.tumble?0:v.ride||0);this.yaw=v.yaw
     this.capsized=!!v.tumble;this.projected=v.tumble?.width||this.width
     this.u=v.u
-    const continuous=previous?.id===v.id&&dist2(v.p,previous.p)<(1+this.speed*dt)**2
+    const continuous=previous?.id===v.id&&dist2(this.p,previous.p)<(1+this.speed*dt)**2
     this.from=continuous?previous.p:add(add(this.p,this.u,-this.v*dt),[-this.u[1],this.u[0]],-this.lateral*dt)
     this.axis=continuous?previous.u:this.u
     this.spin=continuous?turn(previous.yaw,v.yaw)/dt:0

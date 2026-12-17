@@ -24,6 +24,7 @@ import {luggageLimit,estimate} from '../src/garage.js'
 import {motorPanel,motorInput,motorAction} from '../src/motor-panel.js'
 import {dist,normal,add,facing} from '../src/geo.js'
 import {parked} from '../src/vehicle-surface.js'
+import {VehicleHull} from '../src/vehicle-contact.js'
 import {hitchGuide,vacantHitch} from '../src/tow.js'
 import {carName} from '../src/motor-record.js'
 
@@ -289,11 +290,15 @@ test('world export, checkpoint and peer pose keep an active rider and the crank 
     const {g,v,p}=ride(key)
     advance(g,1.62,{w:true,run:true})
     const progress=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+    const field=p.pedal?'cycled':'motorcycled'
+    assert(progress.stats[field]>1)
+    assert.throws(()=>validateSurvivor({...progress,stats:{...progress.stats,[field]:-2}}),/statistics/)
     const file=await saveWorld(new World(g.seed),{progress,camera:{x:g.p[0],y:g.p[1],z:17}})
     const {saved,problem}=importOptions(await readWorldSave(file))
     assert(saved,problem)
     const {personal,shared}=checkpoint(g,true)
     for(const copy of [saved,restoreCheckpoint(g,personal,shared)]){
+      assert.equal(copy.stats[field],progress.stats[field])
       assert.equal(copy.driving,v.id)
       const car=copy.vehicles[v.id]
       assert.equal(car.crank,v.crank)
@@ -344,6 +349,51 @@ test('street pitches use stable seeds, keep old basket contents and never duplic
   assert.equal(g.vehicles[v.id].p[0],14)
   assert.equal(Object.values(g.vehicles).length,2)
 })
+test('a sidecar adds passenger mass once and only sweeps the occupied side',()=>{
+  for(const key of ['sidecar','outfit']){
+    const {g,v,p,go}=ride(key)
+    const step=new VehicleHull(v,null,1/60)
+    assert(Math.abs(step.width+p.offset-p.w)<.0001)
+    const sense=z=>step.sweep({p:add(v.p,normal(v.u),z),id:'passing'},v.y)
+    assert(!sense(-p.left-.43))
+    assert(sense(-p.left+.06)&&sense(p.sideZ+.14))
+    assert(!sense(p.w+.43))
+    go(2,{w:true})
+    const loaded=isPeer=>{
+      const other=ride(key)
+      if(isPeer)other.g.passengerOf=id=>id===other.v.id?'guest':null
+      else other.g.partner={ride:other.v.id}
+      other.go(2,{w:true})
+      return other.v.v
+    }
+    const withPartner=loaded(false)
+    assert(withPartner>0&&withPartner<v.v)
+    assert.equal(loaded(true),withPartner)
+    assert.equal(g.driving,v.id)
+  }
+})
+test('both sidecars fit a clear verge and leave the solo bike when the chair would obstruct a path',()=>{
+  const place=(i,options={})=>{
+    const d=flat(),t={...d,seed:1258,owns:()=>true,h:()=>0,scenery:[]}
+    if(options.post)t.solids.push({a:[1.38,.35],b:[1.38,.35],r:.13,y:0,h:1.6})
+    if(options.bumper)t.vehicles.push({p:[0,3],yaw:0,model:1})
+    reserveCycle(t,'pitch-'+i,[0,0],facing(0),false,true,()=>!options.path)
+    parkCycles(t,d)
+    return d.cycles?.[0]
+  }
+  const styles=new Set()
+  for(let i=0;i<360&&styles.size<2;i++){
+    const v=place(i),p=coachPlan(v)
+    if(!p.sidecar)continue
+    styles.add(p.key)
+    assert.deepEqual(place(i),v)
+    const fallback=place(i,{path:true})
+    assert(!coachPlan(fallback).sidecar&&!isPedal(fallback))
+    assert.deepEqual(place(i,{post:true}),fallback)
+    assert.equal(place(i,{bumper:true}),undefined)
+  }
+  assert.deepEqual([...styles].sort(),['outfit','sidecar'])
+})
 test('Motor Book search, build codes and Exploration share a bike without adding a car achievement',()=>{
   const g=world({mode:'explore'})
   const app={game:g,panelId:'journal',motors:{model:5,catalog:true},group:'Cars',save(){},resume(){}}
@@ -377,6 +427,29 @@ test('Motor Book search, build codes and Exploration share a bike without adding
   assert.equal(app.motors.code,orderCode(bike))
   const target=orderVehicle(bike)
   assert.equal(coachPlan(target).L,coachPlan(v).L)
+})
+test('a named bike can return to the studio with its original seed after saving',()=>{
+  const g=world({mode:'explore'})
+  const app={game:g,panelId:'journal',motors:{model:5,catalog:true},group:'Cars',save(){},resume(){}}
+  const render=()=>motorPanel(app,g)
+  const select=key=>motorAction(app,key,render)
+  const label='Towpath / 7 + 田 & #1'
+  render();select('kind/bicycle')
+  motorInput(app,{id:'motorCode',value:label},render);select('apply')
+  const exact=app.motors.code
+  select('spawn')
+  const v=g.vehicles[g.arrival.id]
+  assert.equal(v.motorSeed,label)
+  g.drive(v)
+  const saved=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
+  const loaded=world({saved})
+  const html=motorPanel({game:loaded,panelId:'journal'},loaded)
+  const link=html.match(/Motor%20Pool.html#([^"]+)/)[1].replaceAll('&amp;','&')
+  const params=new URLSearchParams(link)
+  assert.equal(params.get('build'),exact)
+  assert.equal(params.get('seed'),label)
+  saved.vehicles[v.id].motorSeed='another bike'
+  assert.throws(()=>validateSurvivor(saved),/vehicle seed/)
 })
 test('generated motor, electric and freewheel loops are bounded, distinct and reused',()=>{
   const ctx={createBuffer(n,length,rate){

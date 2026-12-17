@@ -8,6 +8,7 @@ import {lever} from '../src/gearbox.js'
 import {cabins,shiftPoint} from '../src/cabin.js'
 import {onStair,stairHeight} from '../src/stairs.js'
 import {carDoors} from '../src/boarding.js'
+import {coats} from '../src/paint-range.js'
 import {cycles} from '../src/cycles/catalogue.js'
 import {footPoint,gripPoint} from '../src/cycles/rig.js'
 import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
@@ -85,6 +86,12 @@ test('sidecar boots stay inside the footwell and taking the helmet off restores 
           assert(a.y>.298&&a.x-p.seatX<.752&&Math.abs(a.z-p.sideZ)<.278,name+' / '+key)
         }
       }
+      const first=actor.helmet.mesh
+      v.finish=3
+      actor.pose(g,.25,1/60)
+      assert.notEqual(actor.helmet.mesh,first)
+      const paint=actor.helmet.mesh.geometry.attributes.surfaceData
+      assert(Array.from({length:paint.count},(_,i)=>paint.getY(i)).includes(coats[3][1]))
       g.driving=null;g.passenger=false
       actor.pose(g,.5,1/60)
       assert(!actor.helmet.mesh)

@@ -1,6 +1,7 @@
 import {Color,Mesh,Float32BufferAttribute,MeshStandardMaterial,DoubleSide,Vector3} from 'three'
 import {Batch,T} from '../mesh.js'
 import {geometry} from '../actors.js'
+import {coats} from '../paint-range.js'
 import {colours} from '../coach/finish.js'
 import {coachPlan} from '../coach/plan.js'
 import {isBike} from './catalogue.js'
@@ -138,7 +139,7 @@ export class Helmet{
     const style=p.pedal?'cycle':p.offroad?'trail':p.cruiser||p.old||p.step||p.form==='classic'?'open':'road'
     this.cover??=cover(this.actor)
     this.cover(style==='open'||style==='cycle'?1:2)
-    const {paint,accent}=colours(p,v)
+    const {paint,accent}=colours(p,v,coats[v.finish]?.[1])
     const geo=shell(style,paint,accent)
     if(!this.world){
       const surface=geo.attributes.surfaceData,colour=new Color(),tints=[]

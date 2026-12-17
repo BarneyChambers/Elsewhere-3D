@@ -8,15 +8,12 @@ import {dirtLevel} from './road-dirt.js'
 import {companies} from './companies.js'
 import {carSpec} from './range.js'
 import {fuelPercent} from './petrol.js'
-import {visiblePaint} from './paint-range.js'
+import {coats,visiblePaint} from './paint-range.js'
 import {change} from './items.js'
 import {roomFor} from './packing.js'
 import {dist2,normal,dot,sub,hash} from './geo.js'
 
-export const coats=[
-  ['Cinnabar',0xbd402a],['Taxi',0xf6b636],['Parchment',0xe8dfbf],['Verdigris',0x3f9284],
-  ['Kingfisher',0x4485b9],['Moss',0x6e8146],['Claret',0x803337],['Night',0x27333f]
-]
+export {coats}
 export const liveries=['Enamel','Coachline','Rally',...companies.map(c=>c.name)]
 export const depotCoats=[0,3,4,6,5,7,1,7]
 export const canPaint=(g,v,brand)=>!!companies[brand]&&(v.operator===brand||!!g.shopVisits?.[brand])

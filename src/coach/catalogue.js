@@ -142,6 +142,11 @@ const hex=n=>n.toString(16).padStart(8,'0')
 export function fingerprint(seed){
   return hex(hash('body/'+seed))+hex(hash('trim/'+seed,0x27d4eb2d))
 }
+// The stamp is authoritative. Carry the editable spelling of a named seed
+// only when it generates this exact build, including on a return trip.
+export function seedLabel(order,text){
+  return typeof text==='string'&&text.length<=96&&order?.stamp===fingerprint(text)?text:''
+}
 const randomAt=(stamp,key)=>roll(hash(key,parseInt(stamp.slice(0,8),16)),parseInt(stamp.slice(8),16))
 export function buildOrder(seed,key,paint){
   const stamp=fingerprint(seed)

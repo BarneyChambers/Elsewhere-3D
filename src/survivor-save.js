@@ -1,4 +1,5 @@
 import {isBike} from './cycles/catalogue.js'
+import {readOrder,seedLabel} from './coach/catalogue.js'
 import {validRoadLife} from './road-life.js'
 import {validNotes} from './field-log.js'
 import {validFamilies} from './husbandry.js'
@@ -105,6 +106,7 @@ function checkTransport(s){
   const pose=v=>record(v)&&point(v.p)&&direction(v.u)&&finite(v,'yaw','y')
   for(const [key,v] of entries(vehicles,'vehicles')){
     check(pose(v)&&v.id===key&&integer(v.model,0,cars.length-1),'vehicle position or model')
+      if(v.motorSeed!==undefined)check(seedLabel(readOrder(key.slice(key.lastIndexOf('~')+1)),v.motorSeed),'vehicle seed')
     if(key.includes('~EB1-')){
       check(isBike(v)&&!v.tow&&!v.tumble,'bike build')
       if(v.crank!==undefined)check(within(v.crank,-2*Math.PI,2*Math.PI),'pedal angle')
@@ -274,7 +276,8 @@ export function validateSurvivor(state,seed=state?.seed){
   if(state.fieldNotes!==undefined)check(validNotes(state.fieldNotes,point),'field notes')
   if(stats?.broadcast!==undefined)check(integer(stats.broadcast,0,Math.floor(state.clock/360)),'local radio')
   check(record(stats)&&['kills','searched','built','crafted'].every(k=>integer(stats[k]))&&
-    finite(stats,'distance','driven')&&stats.distance>=0&&stats.driven>=0,'statistics')
+    finite(stats,'distance','driven')&&stats.distance>=0&&stats.driven>=0&&
+    ['cycled','motorcycled'].every(k=>stats[k]===undefined||Number.isFinite(stats[k])&&stats[k]>=0),'statistics')
   checkInventory(state)
   checkTransport(state)
   checkActors(state)
