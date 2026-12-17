@@ -2,6 +2,7 @@ import {add,dist,dist2,facing,normal,sub} from './geo.js'
 import {doorHeight,doorSwing,openAmount} from './interaction.js'
 import {shutterHeight} from './garage-space.js'
 import {carSpec} from './range.js'
+import {commissioned,footprint,reachPoint} from './coach/plan.js'
 import {writingDepth} from './fitted-seats.js'
 
 // The renderer supplies the actual centre ray, including the shoulder offset,
@@ -90,7 +91,7 @@ export function aircraftTarget(g,view,v,d){
   return hit(g,view,reach,depth)
 }
 export function objectTarget(g,view,item,action,range){
-  const p=item.p,d=dist(g.p,p)
+  const p=item.p,d=dist(g.p,action==='car'?reachPoint(item,g.p):p)
   if(d>range)return
   // A platform surrounds its map point. Keep departures available while
   // standing on it, even when facing away from that point.
@@ -118,6 +119,9 @@ export function objectTarget(g,view,item,action,range){
       const top=writingDepth(piece)
       return hit(g,view,d,boxDepth(view,add(p,normal(u),(top-depth)/2),base,u,w,h,top))
     }
+  }else if(action==='car'&&commissioned(item)){
+    const bounds=footprint(item)
+    base=y;h=bounds.h;w=bounds.w;depth=bounds.d
   }else if(action==='car'){
     const model=carSpec(item)
     base=y;h=model.roof;w=2*(model.halfLength||2.16);depth=model.halfWidth*2

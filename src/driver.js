@@ -1,5 +1,6 @@
 import {Vector3 as V,Quaternion as Q,Euler,Matrix4} from 'three'
 import {carDoors,ease,latchPoint} from './boarding.js'
+import {driverMount} from './coach/plan.js'
 import {decay,clamp,turn,heading,sub,lerp,mix} from './geo.js'
 import {reach,palmSocket} from './grip.js'
 import {selector,lever,clutch} from './gearbox.js'
@@ -36,7 +37,7 @@ export class Driver{
   }
   fit(actor,g,dt){
     const {root,hips}=actor,b=g.board,v=g.vehicles[g.driving||b.id]
-    const cushion=cabins[v.model||0].hip
+    const cushion=driverMount(v)
     const hip=g.passenger?[cushion[0],cushion[1],-cushion[2]]:cushion
     const [forward,height]=adjust[actor.name]
     const steer=(v.steer||0)*turnRange
@@ -106,7 +107,7 @@ export class Driver{
         const lead=(i===0)===(b.side===1)
         const t=ease((b.progress-(lead?.322:.478))/(lead?.309:.343))
         if(!t&&b.progress<.158)continue
-        const [tail]=carDoors[b.k]
+        const [tail]=b.mount??carDoors[b.k]
         const step=at(new V(tail+(lead?.119:-.091),0,b.side*(lead?1.266:1.564)))
         step.y=g.space.ground(b.goal)+(actor.name==='female-mechanic'?.141:.159)
         const arc=ease((t-.042)/.958)

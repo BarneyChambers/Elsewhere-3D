@@ -63,7 +63,10 @@ export class PeerView{
     const car=a.car,v=this.car
     if(!car||!Number.isInteger(car.model)||!cars[car.model])return null
     if(v.source!==car.id){v.source=car.id;v.id='peer/'+car.id}
-    v.model=car.model;v.variant=car.variant;v.scheme=car.scheme
+    const trim=car.trim
+    v.model=car.model;v.variant=trim?.legacy?undefined:car.variant;v.scheme=car.scheme
+    v.operator=trim?.operator??undefined;v.finish=trim?.finish??undefined;v.livery=trim?.livery??undefined
+    v.rack=!!trim?.rack;v.headlights=!!trim?.lights;v.wheelAngle=trim?.steer||0;v.travel=trim?.travel||0
     v.ride=car.ride||0;v.pitch=car.pitch||0;v.bank=car.bank||0
     v.p=a.p;v.y=a.y;v.yaw=a.yaw
     v.u[0]=Math.sin(a.yaw);v.u[1]=-Math.cos(a.yaw)

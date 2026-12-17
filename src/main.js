@@ -11,6 +11,7 @@ import {previewPack,readPackFile,packAction,downloadPack} from './trail-library.
 import {recoverVehicle} from './rollover.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
 import {motorAction,motorInput} from './motor-panel.js'
+import {bodyIndex,readOrder,orderCode} from './coach/catalogue.js'
 import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
@@ -134,6 +135,13 @@ class App{
       if(!this.panelId&&postcards.some(c=>c.id===card))this.show('postcards',{card,survival:params.has('survival')})
       const model=params.get('formation')
       if(!this.panelId&&GAME_FILES.formations.some(c=>c.model===model))this.show('postcards',{model})
+      const motor=readOrder(params.get('motor'))
+      if(!this.panelId&&motor){
+        this.lastCar={model:motor.variant,scheme:motor.scheme,code:orderCode(motor)}
+        this.motorRequest=bodyIndex.get(motor.key).name
+        this.mode='explore'
+        this.show('new')
+      }
     }
     if(params.has('benchmark')){
       const name=params.get('benchmark')
@@ -420,6 +428,10 @@ class App{
     update('intro',`<small>${esc(g.mode==='horde'?'Horde  /  '+g.horde.count:g.street||g.seed)}</small><h2>${esc(start.town)}</h2>`)
     $('loading').hidden=true;this.resume(false)
     this.save()
+    if(this.motorRequest&&g.mode==='explore'&&!this.online){
+      this.motorRequest=null
+      if(this.playing)this.show('journal',{group:'Cars',motors:{catalog:true,...this.lastCar}})
+    }
   }
   async rally(g,attempt=0){
     this.loading=true;this.playing=false;this.panelId=''
@@ -862,7 +874,7 @@ class App{
       if(alarmSetting(g,k==='off'?-1:el.valueAsNumber/60000)){this.save();this.show('pack')}
     }
     else if(cmd==='motors'&&k==='spawn'&&this.online?.dedicated&&this.motors?.catalog&&g.mode==='explore'){
-      this.lastCar={model:this.motors.model,scheme:this.motors.preview?.scheme}
+      this.lastCar={model:this.motors.model,scheme:this.motors.preview?.scheme,code:this.motors.code}
       this.resume()
     }else if(cmd==='motors')await motorAction(this,k,panel)
     else if(cmd==='motorsPage')this.show('journal',{group:'Cars',motors:this.data?.motors})
@@ -1189,6 +1201,11 @@ class App{
           return
         }
         if(this.panelId==='journal'&&this.group==='Cars'){
+          if(e.target.id==='motorCode'&&key==='Enter'&&!e.isComposing){
+            e.preventDefault()
+            if(!e.repeat)this.cmd('motors:apply')
+            return
+          }
           if(e.target.id==='motorName'&&key==='Enter'&&!e.isComposing){
             e.preventDefault()
             if(!e.repeat)this.cmd('motors:name')

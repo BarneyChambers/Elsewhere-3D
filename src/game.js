@@ -10,7 +10,7 @@ import {Wildlife} from './wildlife.js'
 import {hasRegrown,plotPrompt} from './fieldwork.js'
 import {restoreRoll,recoverVehicle} from './rollover.js'
 import {cars} from './car-models.js'
-import {carBounds} from './range.js'
+import {footprint,reachPoint} from './coach/plan.js'
 import {garageOccupied} from './garage-parking.js'
 import {inGarage} from './garage-space.js'
 import {restoreModel,visiblePaint,paintName} from './paint-range.js'
@@ -218,7 +218,7 @@ export class Game extends Survival{
   reindex(changed=true){
     const list=this.structures.filter(b=>b.w&&b.h>.33&&this.space.get(b.p))
     for(const v of [...Object.values(this.vehicles),...this.traffic.cars.values()])if(this.space.get(v.p)){
-      list.push({...v,vehicle:v,...carBounds(v)})
+      list.push({...v,vehicle:v,...footprint(v)})
     }
     for(const v of Object.values(this.wreckage))if(this.space.get(v.p))list.push({...v,vehicle:v,w:4.41,d:1.87,h:[1.46,1.72,1.74,2.04][v.model%4]})
     for(const t of Object.values(this.caravans))if(this.space.get(t.p))list.push(trailerShape(t))
@@ -630,7 +630,7 @@ export class Game extends Survival{
     if(selected&&this.vehicles[selected.id]===selected&&this.canReachCar(selected))return selected
     let best=Infinity,result=null
     for(const v of Object.values(this.vehicles)){
-      const d=dist2(this.p,v.p)
+      const d=dist2(this.p,reachPoint(v,this.p))
       if(d<best&&this.canReachCar(v)){best=d;result=v}
     }
     return result
@@ -638,13 +638,14 @@ export class Game extends Survival{
   canReachCar(car){
     if(!car||car.rolling||this.seat||this.vault||this.support||this.evading||this.swimming)return false
     if(this.driving)return car.id===this.driving
-    if(dist2(this.p,car.p)>3.74**2||this.room&&!inGarage(this.room,this.p))return false
-    return this.space.cast(this.p,this.y+1.18,car.p,car.y+1.19,.055,car.id)>.976
+    const target=reachPoint(car,this.p)
+    if(dist2(this.p,target)>3.74**2||this.room&&!inGarage(this.room,this.p))return false
+    return this.space.cast(this.p,this.y+1.18,target,car.y+1.19,.055,car.id)>.976
   }
   bootSource(){
     const car=this.targetCar()
     if(!car||!this.canReachCar(car)||roadSpeed(car)>.35)return
-    return {...manifest(car),capacity:luggageLimit(car),p:add(car.p,car.u,-2.04),
+    return {...manifest(car),capacity:luggageLimit(car),p:add(car.p,car.u,.19-footprint(car).w*.5),
       ...shipment(car.operator,carName(car)+' · Boot')}
   }
   boot(){

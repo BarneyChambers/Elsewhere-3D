@@ -56,6 +56,10 @@ The three playable characters ship with their original meshes. The four infected
 
 ## Vehicles
 
+The playable fleet, garage previews and [Motor Pool](Motor-pool.md) use the same [procedural body builders](../src/coach/assembly.js). Sections of the body meet at the wheel openings and door hinges. Separate glass and solid meshes carry their own articulation. A [material shader](../src/coach/shader.js) combines enamel, chrome, dirt, chips, worn tyre walls, weathered panels and printed transfers. The game build excludes the original vehicle GLBs.
+
+### Original survey assets
+
 CC0 vehicle models from [Mint](https://mint.gg/free-3d-models/collection/wrecked-and-abandoned-cars/realistic). The [converter](../tools/vehicles.mjs) normalises orientation, grounds each shell, fits the simulation bounds and produces two detail levels. The distant geometry uses sampled vertex colours.
 
 - [rusty-abandoned-car.glb](https://mint.gg/free-3d-models/rusty-abandoned-car)
@@ -73,7 +77,7 @@ CC0 vehicle models from [Mint](https://mint.gg/free-3d-models/collection/wrecked
 - [1950s-classic-sedan.glb](https://mint.gg/free-3d-models/1950s-classic-sedan)
 - [1980s-boxy-hatchback.glb](https://mint.gg/free-3d-models/1980s-boxy-hatchback)
 
-The [classic fleet](../src/classics.js) keeps the original paint of six body shells in circulation. Each has a measured wheelbase, door hinges, independent windscreen and window cutouts, steering position, dashboard, light fittings, carrier dimensions and roof curve. Vehicle IDs stay stable across saved journeys. Conversions can target a subset by adding the model slugs after the source directory.
+The [classic fleet](../src/classics.js) supplies dimensions and tuning for six original chassis. The converted meshes and measurements remain available for comparison and legacy fit tests. Conversions can target a subset by adding the model slugs after the source directory.
 
 ## Equipment
 

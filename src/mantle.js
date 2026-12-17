@@ -32,25 +32,26 @@ export function planRoof(space,p,y,dir,hit,avoid){
   if(!parked(deck))return null
   const edge=roofAt(space,deck,add(p,dir,at))
   const end=Math.abs(dot(unit(wall),v.u))<.5
-  let x=end?(edge.x>0?deck.k===3||deck.k===7?1.35:1.643:-1.35):clamp(edge.x,-1.67,1.67)
+  const span=deck.span??2.23,width=deck.radius??.882
+  let x=end?(edge.x>0?deck.bed?span-.88:span-.587:.88-span):clamp(edge.x,.56-span,span-.56)
   const z=end?clamp(edge.z,-.39,.39):Math.sign(edge.z)*.085
   if(deck.bed)x=x<deck.cab-.19?Math.min(x,deck.cab-.56):Math.max(x,deck.cab+.48)
   // A pursuer climbing the same vehicle aims for the side of the
   // survivor, never straight through the centre of their capsule.
   if(avoid&&dist(roofPoint(space,deck,x,z),avoid)<.67){
     for(const offset of [.72,-.72]){
-      const a=end?x:clamp(x+offset,-1.7,1.7),b=end?clamp(z+offset,-.52,.52):z*3.9
+      const a=end?x:clamp(x+offset,.53-span,span-.53),b=end?clamp(z+offset,-.52,.52):z*3.9
       if(deck.bed&&(a<deck.cab)!==(x<deck.cab))continue
       if(dist(roofPoint(space,deck,a,b),avoid)<.6)continue
-      const rim=end?roofPoint(space,deck,Math.sign(edge.x)*2.055,b):
-        roofPoint(space,deck,a,Math.sign(edge.z)*.748)
+      const rim=end?roofPoint(space,deck,Math.sign(edge.x)*(span-.175),b):
+        roofPoint(space,deck,a,Math.sign(edge.z)*(width-.134))
       const plan=clamber(space,p,y,deck,rim,a,b,dir)
       if(plan)return plan
     }
     return null
   }
-  const ledge=end?roofPoint(space,deck,Math.sign(edge.x)*2.055,z):
-    roofPoint(space,deck,x,Math.sign(edge.z)*.748)
+  const ledge=end?roofPoint(space,deck,Math.sign(edge.x)*(span-.175),z):
+    roofPoint(space,deck,x,Math.sign(edge.z)*(width-.134))
   return clamber(space,p,y,deck,ledge,x,z,dir)
 }
 // A pickup has two possible landings. Pressing jump in its cargo bed
@@ -115,7 +116,7 @@ function departure(space,actor,y,deck,axis,drifting){
   // Clear the side of the body and the collision capsule before landing.
   // Only ignore the supporting vehicle, never another car, fence or wall.
   const a=deck.v,along=dot(sub(actor.p,a.p),axis)
-  const offset=(Math.abs(dot(axis,a.u))>.5?2.23:.965)+.468-along
+  const offset=(Math.abs(dot(axis,a.u))>.5?deck.span??2.23:deck.radius??.965)+.468-along
   const distance=clamp(offset,.56,2.41)
   for(const extra of [.449,0]){
     const q=add(actor.p,axis,distance+extra),floor=space.ground(q)
@@ -133,8 +134,8 @@ export function deckMove(space,actor,delta,y,r,h,avoid=null){
   if(!deck){actor.support=null;return actor.p}
   const q=space.move(actor.p,delta,y,r,h,actor.support)
   const loc=roofAt(space,deck,q),{x,z}=loc
-  const along=Math.abs(x)>1.994
-  if(along||Math.abs(z)>.674){
+  const along=Math.abs(x)>(deck.span??2.23)-.236
+  if(!onRoof(loc)){
     if(avoid)return actor.p
     const axis=along?deck.v.u:normal(deck.v.u),sign=Math.sign(along?x:z)
     departure(space,actor,y,deck,[axis[0]*sign,axis[1]*sign],false)

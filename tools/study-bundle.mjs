@@ -2,7 +2,7 @@ import {build} from 'esbuild'
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 
-export async function studyPage(name,script,templatePath,define={}){
+export async function studyPage(name,script,templatePath,define={},prepare=text=>text){
   const root=resolve(import.meta.dirname,'..')
   const result=await build({
     absWorkingDir:root,entryPoints:[script],bundle:true,format:'iife',target:'es2022',
@@ -23,7 +23,7 @@ export async function studyPage(name,script,templatePath,define={}){
       })
     }}]
   })
-  const template=readFileSync(resolve(root,templatePath),'utf8')
+  const template=prepare(readFileSync(resolve(root,templatePath),'utf8'))
   const html=template.replace('/*bundle*/',()=>result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
   mkdirSync(resolve(root,'dist'),{recursive:true})
   writeFileSync(resolve(root,'dist',name),html)

@@ -4,13 +4,19 @@ import {Batch,T} from './mesh.js'
 import {TAU} from './geo.js'
 import {geometry} from './actors.js'
 import {cabins} from './cabin.js'
+import {sightHeight} from './coach/mounts.js'
 import {charms} from './motor-goods.js'
 
 const brass=0xe7ab49,ivory=0xffeed7
 // A shared local pivot keeps the knot fixed on the bottom of each
 // differently placed rear-view mirror.
-export function mirrorMount(k){
+export function mirrorMount(k,plan){
   const {hip,top}=cabins[k]
+  if(plan){
+    const y=sightHeight(plan)+.149
+    const cap=plan.open||plan.single?y:Math.min(y,plan.top-.057)
+    return [hip[0]+(plan.single?.502:.417),cap-plan.dy,hip[2]-(plan.single?.372:.276)]
+  }
   return [hip[0]+(k===2?.353:.373),top-(k===2?.147:k===3?.082:k===6?.127:k===7?.098:.049),.074]
 }
 
@@ -84,14 +90,14 @@ export function charmGeometry(id){
 
 export class MirrorCharms{
   constructor(){this.cache=new Map()}
-  mount(parent,v,animate){
+  mount(parent,v,animate,plan){
     if(this.active?.parent!==parent||this.id!==v.charm){
       this.active?.removeFromParent()
       this.active=null;this.id=v.charm
       if(!charms.includes(v.charm))return
       if(!this.cache.has(v.charm))this.cache.set(v.charm,new Mesh(charmGeometry(v.charm),parent.material))
       const prop=this.active=this.cache.get(v.charm)
-      const [x,y,z]=mirrorMount(v.model||0)
+      const [x,y,z]=mirrorMount(v.model||0,plan)
       prop.position.set(x+.008,y-.034,z)
       parent.add(prop)
     }

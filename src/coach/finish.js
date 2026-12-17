@@ -1,0 +1,163 @@
+import {CanvasTexture,DataTexture,FloatType,RGBAFormat,LinearMipmapLinearFilter,RepeatWrapping} from 'three'
+import {random} from '../../Elsewhere/src/math.js'
+import {schemes} from '../paint-range.js'
+import {plates,plateIndex} from '../motor-record.js'
+import {lampBits,wiperAngle} from '../vehicle-electrics.js'
+import {lever} from '../gearbox.js'
+import {wheelSteer} from '../tyres.js'
+import {vehicleFit,sideHinge} from './mounts.js'
+
+// 512 x 96 legend cells above a 128-entry number-plate sheet. Only these
+// fixed labels are rasterised. No seed can grow the texture cache.
+const legends=[
+  'POLICE','SHERIFF','PARAMEDIC','RESCUE','AMBULANCE','FORESTRY','FIRE & RESCUE','EXPRESS',
+  'TAXI','PLUMBING','STREET EATS','COLD STORAGE','FUEL','SCHOOL BUS','E • 351','RECOVERY',
+  '32  DOWNTOWN','7  HIGH STREET','17  SEAFRONT','2  AIRPORT','11  CENTRAL','47  HARBOUR','3  STATION','8  NIGHT LINE',
+  'NORTHLINE','MOOR & CO.','AURORA','HARBOUR','PENN FREIGHT','BAY EXPRESS','VALLEY','RIVERLAND',
+  'SHUTTLE','RECYCLING','POWER','READY MIX','E • 702','HAULAGE','QUARRY','SPECIAL',
+  '24','17','08','55','37','92','11','63',
+  'Sunray Motors','Petrel Air Tours','Comet Cycle Works','Copper Kettle','Starling Photo','Northline Freight','Daybreak Fruit Co.','Night Owl Radio',
+  'CITY TRANSIT','ELSEWHERE','TOURS','FIRST AID','HOT DOGS','FRESH','DIESEL','ROAD CREW'
+]
+export function transfers(){
+  if(typeof document==='undefined')return new DataTexture(new Uint8Array(4),1,1)
+  const c=document.createElement('canvas')
+  c.width=c.height=2048
+  const g=c.getContext('2d')
+  g.textAlign='center';g.textBaseline='middle'
+  for(const [i,label] of legends.entries()){
+    const x=i%4*512,y=(i>>2)*96,route=i>=16&&i<24,police=i===0||i===1,number=i>=40&&i<48
+    g.fillStyle='#fff'
+    if(police){
+      g.save();g.translate(x+51,y+47)
+      g.fillStyle='#c59c55'
+      g.beginPath();g.moveTo(-38,-28);g.lineTo(0,-42);g.lineTo(38,-28)
+      g.quadraticCurveTo(38,29,0,43);g.quadraticCurveTo(-38,29,-38,-28);g.fill()
+      g.fillStyle='#2c4662';g.beginPath();g.arc(0,0,25,0,Math.PI*2);g.fill()
+      g.fillStyle='#f5d691';g.font='bold 33px Arial';g.fillText('★',0,2)
+      g.restore()
+    }
+    g.save()
+    g.translate(x+(police?299:256),y+53)
+    g.font=(route?'900 103px Arial':number?'italic 900 102px Arial':'900 94px Arial')
+    g.scale((police?389:number?382:472)/g.measureText(label).width,1)
+    g.fillText(label,0,0);g.restore()
+  }
+  for(const [i,text] of plates.entries()){
+    const x=(i%16)*128,y=1536+(i>>4)*64
+    g.fillStyle=i%3?'#d5b165':'#d6d8ce';g.fillRect(x,y,128,64)
+    g.fillStyle='#2b2924';g.font='900 39px Arial'
+    g.fillText(text,x+64,y+34,113)
+  }
+  const t=new CanvasTexture(c)
+  t.anisotropy=4
+  return t
+}
+
+// Tileable detail with clouds, splatter, vertical runs and fine grain in
+// independent channels. A single filtered sample stays stable at a distance.
+export function patina(){
+  const n=512,r=random(0x5e91bac),data=new Uint8Array(n*n*4)
+  const lattice=Float32Array.from({length:n*n},()=>r())
+  const sample=(x,y)=>lattice[(x&511)+n*(y&511)]
+  function noise(x,y,divX,divY=divX){
+    const a=x-x%divX,b=y-y%divY,u=(x-a)/divX,v=(y-b)/divY
+    return (sample(a,b)*(1-u)+sample(a+divX,b)*u)*(1-v)+
+      (sample(a,b+divY)*(1-u)+sample(a+divX,b+divY)*u)*v
+  }
+  for(let y=0,j=0;y<n;y++)for(let x=0;x<n;x++){
+    data[j++]=255*(noise(x,y,64)*.37+noise(x,y,32)*.23+noise(x,y,16)*.16+noise(x,y,8)*.14+noise(x,y,4)*.1)
+    data[j++]=255*(noise(x,y,8)*.37+noise(x,y,4)*.31+noise(x,y,2)*.17+r()*.15)
+    data[j++]=255*(noise(x,y,2,64)*.43+noise(x,y,8,128)*.35+noise(x,y,4,32)*.22)
+    data[j++]=255*r()
+  }
+  const t=new DataTexture(data,n,n,RGBAFormat)
+  t.wrapS=t.wrapT=RepeatWrapping
+  t.minFilter=LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true
+  return t
+}
+const accents={
+  citybus:0x225a98,double:0xf5d499,school:0x2b2b2a,ambulance:0xdd4222,medic:0x51ab38,
+  police:0xe2dfd4,sheriff:0xe7ddbe,rescue:0xf2d546,plumber:0x336c89,fire:0xf2d377,
+  patrol:0xe7db91,post:0xe3ce8b,surf:0xf6dfba,convertible:0xf7ddbc,belair:0xf4e5c9
+}
+const zero=[0,0,0,0]
+const services=new Set(('military field convoy police sheriff limousine hearse brass runabout cab depot school double '+
+  'fire ladder citybus tourbus sightseeing trolley jeepney ambulance rescue taxi medic patrol pursuit').split(' '))
+export function enamelIndex(p,v){
+  const index=v.scheme??p.order.scheme
+  return p.street&&!p.order.fit&&services.has(p.key)&&!p.type.palette.includes(index)?
+    p.type.palette[index%p.type.palette.length]:index
+}
+export function colours(p,v,coat){
+  const index=enamelIndex(p,v),role=services.has(p.key)
+  const enamel=schemes[index]??schemes[p.order.scheme]
+  let paint=enamel.body,accent=accents[p.key]??enamel.trim
+  const standard=p.type.palette.includes(index)
+  if(standard){
+    if(['police','pursuit','limousine','hearse','brass','runabout','cab','depot'].includes(p.key)){
+      paint=({1:0x2b2c2e,10:0x212b39,44:0x202126,5:0x462731,16:0x273931,19:0x4a3037})[index]??paint
+    }
+    if(p.key==='military'||p.key==='field'||p.key==='convoy')paint=({7:0x575d3d,13:0x7e764b,14:0x656659,16:0x495441})[index]
+    if(p.key==='tuner'&&index===33){paint=0xc4c6ca;accent=0x2c609e}
+    if(p.key==='citybus'&&index===0)paint=0xd6d3c6
+    if(p.key==='pickup'||p.key==='stepside')accent=0xd2bf9e
+    if(p.key==='sheriff'&&index===2)paint=0x574230
+    if(p.key==='ambulance'&&index===0)paint=0xe2dfd3
+  }
+  if(p.order.spec?.paint!=null&&coat==null&&index===p.order.scheme){
+    const {paint,accent,mask}=p.order.spec
+    return {paint,accent,mask}
+  }
+  const solidTop=p.sport&&enamel.mask===2
+  // The tuner's door flashes already cross the flanks. Apply the racing
+  // stripes to the deck alone so the two layouts cannot cross at the sill.
+  const mask=p.key==='tuner'&&enamel.mask===5?6:enamel.mask
+  return {paint:coat??paint,accent,mask:coat!=null||standard&&role||solidTop?0:mask}
+}
+export const columns=16
+export function stateTable(size=1){
+  const data=new Float32Array(columns*4*size)
+  const t=new DataTexture(data,columns,size,RGBAFormat,FloatType)
+  t.needsUpdate=true
+  return t
+}
+function rgb(data,i,c){
+  data[i]=(c>>16)/255;data[i+1]=((c>>8)&255)/255;data[i+2]=(c&255)/255
+}
+function four(data,i,v){
+  const a=v||zero
+  data[i]=a[0]||0;data[i+1]=a[1]||0;data[i+2]=a[2]||0;data[i+3]=a[3]||0
+}
+// One 16-texel row per active chassis, shared by solid metal and windows.
+// Kept separate from the immutable buffer so closing doors, cleaning, tyre
+// damage, cargo and repainting never trigger geometry generation.
+export function writeState(data,i,p,v,options={}){
+  const {paint,accent,mask}=colours(p,v,options.coat)
+  const base=i*columns*4
+  rgb(data,base,paint);data[base+3]=mask
+  rgb(data,base+4,accent);data[base+7]=options.wear??(p.wreck?1.72:p.wear)
+  four(data,base+8,v.dents);four(data,base+12,v.dirt);four(data,base+16,v.flats)
+  const fit=vehicleFit[p.model],running=!!options.running
+  const steer=running?v.wheelAngle||0:0
+  data[base+20]=wheelSteer(steer,fit,-1);data[base+21]=wheelSteer(steer,fit,1)
+  data[base+22]=v.steer||0;data[base+23]=.311*lever(v)
+  if(v.wheelPhases)four(data,base+24,v.wheelPhases)
+  else data.fill(((v.travel||0)/p.radius)%(Math.PI*2),base+24,base+28)
+  four(data,base+28,v.flex)
+  data[base+32]=options.left||0;data[base+33]=options.right||0
+  data[base+34]=v.rack?1:0;data[base+35]=options.loaded?1:0
+  data[base+36]=running?(v.headlights?2:1):0
+  data[base+37]=lampBits(v,options.time||0,running,options.loaded)
+  data[base+38]=plateIndex(v)
+  data[base+39]=v.finish!=null?(v.livery||0):v.operator!=null?3+v.operator:0
+  data[base+40]=p.sill;data[base+41]=p.top;data[base+42]=p.front;data[base+43]=p.crown
+  data[base+44]=p.axles[0];data[base+45]=p.axles.at(-1);data[base+46]=p.hub;data[base+47]=p.w
+  data[base+48]=p.wreck?1:0;data[base+49]=v.chains?1:0;data[base+50]=v.wax>0?1:0;data[base+51]=wiperAngle(v)
+  data[base+52]=p.panel?(p.R+p.doorB)/2:(p.doorB+p.doorA)/2
+  data[base+53]=p.panel?(p.sill+p.top)*.5:p.sill-.323
+  data[base+54]=p.panel?Math.min(1.33,p.doorB-p.R-.1):Math.min(.749,p.doorA-p.doorB-.08)
+  data[base+55]=options.cockpit?2:options.driver?1:0
+  data[base+56]=p.doorB;data[base+57]=p.doorA;data[base+58]=p.floor;data[base+59]=p.arch
+  four(data,base+60,p.motion??sideHinge)
+}

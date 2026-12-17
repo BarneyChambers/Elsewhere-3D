@@ -8,8 +8,11 @@ import {classics} from './classics.js'
 import {range,carFamilies,series} from './range.js'
 import {paintRoll,paintName,schemes,grades,gradeInk,visiblePaint} from './paint-range.js'
 import {spawnCar} from './exploration-cars.js'
+import {bodies,bodyIndex,categories,buildOrder,orderVehicle,factoryOrder,readOrder,orderCode} from './coach/catalogue.js'
+import {coachPlan} from './coach/plan.js'
+import {colours,enamelIndex} from './coach/finish.js'
 import {bootRecord,carName,drivenCars,nameCar,odometer,registration} from './motor-record.js'
-import {coats,liveries,luggageGain,luggageLimit} from './garage.js'
+import {coats,depotCoats,liveries,luggageGain,luggageLimit} from './garage.js'
 import {linked,camperName} from './caravan.js'
 import {items,weight} from './items.js'
 import {button,icon,esc} from './icons.js'
@@ -50,7 +53,7 @@ function guideList(book,seen){
   const {slice,current,pages,total}=page(book)
   const nav=(n,key,label,iconName)=>'<button type="button" data-do="motors:'+key+'" aria-label="'+label+'" '+(n?'':'disabled')+'>'+icon(iconName,16)+'</button>'
   const pager='<div class="rangeNav">'+nav(current,'older','Previous models','back')+
-    '<span>'+total+(total===1?' model':' models')+' &nbsp; · &nbsp; '+(current+1)+' / '+pages+'</span>'+
+    '<span>'+total+' chassis &nbsp; · &nbsp; '+(current+1)+' / '+pages+'</span>'+
     nav(pages-1-current,'newer','Next models','arrow')+'</div>'
   const list=slice.map(m=>entry('spec'+m.number,m.name,seen.has(m.number)?icon('check'):number(m.number+1),
     m.number<10?descriptions[m.model]:m.label,m.number===book.model))
@@ -62,12 +65,33 @@ function guideTools(book){
     '<select id="motorFamily" aria-label="Car category"><option value="">All cars</option>'+families.join('')+'</select></div>'
 }
 function colour(n){return '#'+n.toString(16).padStart(6,'0')}
+function design(book,world){
+  const variant=book.model,id='book/'+variant
+  const previous=readOrder(book.code)
+  const order=previous?.variant===variant?previous:factoryOrder({id,variant,model:range[variant].model})
+  if(order.spec&&book.scheme!=null&&order.scheme!==book.scheme){
+    delete order.spec.paint;delete order.spec.accent;delete order.spec.mask
+  }
+  order.scheme=book.scheme??(previous?.variant===variant?previous.scheme:paintRoll('guide/'+variant,world))
+  book.code=orderCode(order)
+  return {...orderVehicle(order,id),hp:100,fuel:100}
+}
+function workshop(book){
+  const order=readOrder(book.code)
+  const options=categories.map(group=>'<optgroup label="'+esc(group)+'">'+bodies.filter(b=>b.group===group)
+    .map(b=>'<option value="'+b.key+'" '+(order.key===b.key?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</optgroup>')
+  return '<div class="bodyTools"><select id="motorBody" aria-label="Body style">'+options.join('')+'</select>'+
+    '<button type="button" data-do="motors:reroll" aria-label="Generate another body of this style" title="New design">'+icon('dice',17)+'</button>'+
+    '<input id="motorCode" type="text" aria-label="Motor Pool code or seed" maxlength="96" autocomplete="off" spellcheck="false" placeholder="Paste Motor Pool code or enter seed" value="'+esc(book.pending??book.code)+'">'+
+    '<button type="button" data-do="motors:apply">Apply</button></div>'
+}
 function palette(book){
-  const p=schemes[book.preview.scheme]
+  const p=schemes[book.preview.scheme],plan=coachPlan(book.preview)
+  const {paint,accent}=colours(plan,book.preview),mixed=plan.order.spec?.paint!=null
   const options=grades.map((grade,i)=>'<optgroup label="'+grade+'">'+schemes.map((s,k)=>
-    s.grade===i?'<option value="'+k+'" '+(s===p?'selected':'')+'>'+s.name+'</option>':'').join('')+'</optgroup>')
-  return '<div class="rangePaint"><i style="--body:'+colour(p.body)+';--trim:'+colour(p.trim)+'"></i>'+
-    '<span style="color:'+gradeInk[p.grade]+'">'+grades[p.grade]+'</span>'+
+    s.grade===i?'<option value="'+k+'" '+(s===p?'selected':'')+'>'+(s===p&&mixed?'Custom mix':s.name)+'</option>':'').join('')+'</optgroup>')
+  return '<div class="rangePaint"><i style="--body:'+colour(paint)+';--trim:'+colour(accent)+'"></i>'+
+    '<span style="color:'+gradeInk[p.grade]+'">'+(mixed?'Paint':grades[p.grade])+'</span>'+
     '<select id="motorPaint" aria-label="Factory paint">'+options.join('')+'</select>'+
     '<button data-do="motors:shuffle" aria-label="Shuffle paint" title="Random paint">'+icon('dice',17)+'</button></div>'
 }
@@ -77,6 +101,8 @@ export function motorInput(app,el,render){
   const b=app.motors
   if(!b?.catalog||app.panelId!=='journal'||app.group!=='Cars')return
   if(el.id==='motorPaint')return motorAction(app,'paint'+el.value,render)
+  if(el.id==='motorBody'&&bodyIndex.has(el.value))return motorAction(app,'body/'+el.value,render)
+  if(el.id==='motorCode'){b.pending=el.value;return}
   if(el.id==='motorSearch')b.query=el.value
   else if(el.id==='motorFamily')b.family=el.value===''?null:Number(el.value)
   else return
@@ -131,16 +157,17 @@ function classifieds(book,g){
   const next=advertAt(book)
   if(!next){
     const note=book.ads?'No local listing. Try a different model or another town.':
-      book.status==='loading'?'Reading the local edition…':'Check the local listings for a car within 1.5 km.'
+      book.status==='loading'?'Reading the local edition…':'Find this chassis within 1.5 km. Body styles vary.'
     return '<div class="adNotice">'+stamp('roadbook','map')+note+
       (!book.ads&&book.status!=='loading'?button('motors:ads',book.status==='retry'?'Try again':'Classifieds','book'):'')+'</div>'
   }
   const total=book.ads[book.model].length
-  const paint=visiblePaint(next)
+  const listing=g.vehicles[next.id]??next,plan=coachPlan(listing)
+  const paint=!listing.fleet&&visiblePaint(listing)&&schemes[enamelIndex(plan,listing)]
   const details=registration(next)+' · '+readableDistance(dist(next.p,g.p))+(paint?' · '+paintName(paint):'')
   const arrow=(action,iconName,label)=>'<button aria-label="'+label+' listing" data-do="motors:'+action+'">'+icon(iconName,16)+'</button>'
   const pages=total>1?'<div class="adPages">'+arrow('prev','back','Previous')+(book.pages[book.model]+1)+' / '+total+arrow('next','arrow','Next')+'</div>':''
-  return '<div class="adStub"><div><small>Sunray classifieds</small><b>'+esc(next.road)+'</b><em>'+details+'</em></div>'+
+  return '<div class="adStub"><div><small>Sunray · '+esc(plan.type.name)+'</small><b>'+esc(next.road)+'</b><em>'+details+'</em></div>'+
     pages+button('motors:mark','Locate','pin','primary')+'</div>'
 }
 function standard(model,known,book,g){
@@ -154,7 +181,7 @@ function standard(model,known,book,g){
   const msg=book.error?'<div role="alert" class="rangeError">'+esc(book.error)+'</div>':''
   return metrics(['Dry road',peak+' km/h'],
     ['Road',m.road+' / 100'],['Off-road',m.terrain+' / 100'],['Boot',luggageLimit(v)+' kg'])+
-    '<div class="rangeActions">'+palette(book)+call+'</div>'+msg+
+    workshop(book)+'<div class="rangeActions">'+palette(book)+call+'</div>'+msg+
     '<div class="rangeNote"><span>'+sprint+mpg+' UK mpg · '+litres+' L tank · '+Math.round(rangeKm(v))+' km rated range<br>'+esc(explain)+'</span>'+(known?button('motors:view','My car','car'):'')+'</div>'+
     classifieds(book,g)
 }
@@ -171,20 +198,31 @@ function logSlip(records,seen){
     '</div>Distance &nbsp; '+readableDistance(km)+'<br>Best speed &nbsp; '+Math.round(peak*3.6)+' km/h'+
     '<button data-do="motors:browse">Look up a car '+icon('arrow',15)+'</button></div>'
 }
+// A restored street car keeps the dimensions of its original parking
+// bay. The plate, company decals and inventory belong to the actual car.
+export function studioOrder(v){
+  const p=coachPlan(v)
+  const order={...p.order,scheme:enamelIndex(p,v)}
+  if(p.street&&!order.fit)order.fit=Number.isInteger(v.variant)?1:2
+  const finish=coats[v.finish]??coats[depotCoats[v.operator]]
+  if(finish)order.spec={...order.spec,...colours(p,v,finish[1])}
+  return order
+}
 export function motorPanel(app,g){
   const records=drivenCars(g)
   const seen=new Set(records.map(v=>series(v).number))
   const book=app.motors??={catalog:!records.length,chosen:records[0]?.id,model:records.length?series(records[0]).number:5}
+  if(!records.length)book.catalog=true
   const {catalog,model}=book,own=records.find(v=>v.id===book.chosen)||records[0]
-  const row=range[model]
-  const v=book.preview=catalog?{model:row.model,id:'book/'+model,variant:model,trail:row.trail,hp:100,fuel:100,
-    scheme:book.scheme??paintRoll('guide/'+model,g.seedInt)}:own
+  const v=book.preview=catalog?design(book,g.seedInt):own
   const k=v.model
   const list=catalog?[]:
     records.map((a,i)=>entry('car'+i,carName(a),a.favourite?icon('star'):a.id===g.driving?icon('car'):readableDistance(dist(a.p,g.p)),
       registration(a)+' · '+(a.id===g.driving?'Driving':a.hp<=0?'Disabled':a.fuel<=0?'Empty tank':'Parked'),a===v))
   app.motorCount=seen.size
-  const info=catalog?'No. '+number(model+1)+' / '+carFamilies[k]:series(v).name+' / '+odometer(v).toLocaleString('en-GB')+' km'
+  const style=coachPlan(v).type.name
+  const code=catalog?book.code:orderCode(studioOrder(v))
+  const info=catalog?'No. '+number(model+1)+' / '+style:style+' / '+odometer(v).toLocaleString('en-GB')+' km'
   return `<div class="motorBook"><div class="motorIndex">
     <div class="bookKeys">
       <button data-do="motors:mine" aria-pressed="${!catalog}" ${records.length?'':'disabled'}>My cars · ${records.length}</button>
@@ -196,8 +234,9 @@ export function motorPanel(app,g){
         <div class="motorHeading"><strong>${esc(carName(v))}</strong><small>${esc(info)}</small></div>
         ${catalog?'<b class="motorSeal">'+(seen.has(model)?'Driven':'To find')+'</b>':'<b class="motorPlate">'+registration(v)+'</b>'}
         <canvas id="bayCar" tabindex="0" aria-label="Preview ${esc(carName(v))}. Drag or use left and right to rotate."></canvas>
+        <a class="motorStudio${catalog?'':' personal'}" href="./Motor%20Pool.html#build=${encodeURIComponent(code)}" target="_blank" rel="noopener">Motor Pool ↗</a>
         ${catalog?'':'<button class="recordKey" data-do="motors:runs">'+icon(book.runs?'car':'clock',16)+(book.runs?'Car details':'Road tests')+'</button>'}
-        <span>Drag to rotate</span>
+        ${catalog?'<span>Drag to rotate</span>':''}
       </div>
       ${catalog?standard(model,seen.has(model),book,g):book.runs?recordsPage(v):personal(g,v)}
     </div></div>`
@@ -211,13 +250,25 @@ export function motorAction(app,key,render){
   let reset=false
   delete b.error
   if(key==='spawn'&&b.catalog&&g.mode==='explore'){
-    const outcome=spawnCar(g,b.model,b.preview?.scheme)
+    const outcome=spawnCar(g,b.model,b.preview?.scheme,b.code)
     if(outcome.v){
-      app.lastCar={model:b.model,scheme:outcome.v.scheme}
+      app.lastCar={model:b.model,scheme:outcome.v.scheme,code:b.code}
       app.save();app.resume()
       return
     }
     b.error=outcome.error;render(app)
+    return
+  }
+  if(b.catalog&&(key==='apply'||key==='reroll'||key.startsWith('body/'))){
+    const body=key.startsWith('body/')?key.slice(5):readOrder(b.code)?.key
+    const input=key==='apply'?(b.pending??b.code).trim():String(Math.random())
+    const order=/^em1-/i.test(input)?readOrder(input):input&&bodyIndex.has(body)&&buildOrder(input,body)
+    if(!order)b.error='Paste a complete Motor Pool code or enter a seed.'
+    else{
+      Object.assign(b,{code:orderCode(order),model:order.variant,scheme:order.scheme})
+      delete b.pending;delete b.family;delete b.query;delete b.offset
+    }
+    render(app)
     return
   }
   if(b.catalog&&(key==='older'||key==='newer')){
@@ -243,7 +294,10 @@ export function motorAction(app,key,render){
   if(b.catalog&&(key==='next'||key==='prev'))advertAt(b,key==='next'?1:-1)
   else if(key==='mine'&&v){select(v);reset=true}
   else if(key==='guide'||key==='browse'){delete b.query;delete b.family;delete b.offset;b.catalog=true;reset=true}
-  else if(/^spec\d{1,3}$/.test(key)&&range[key.slice(4)]){b.model=Number(key.slice(4));b.catalog=true}
+  else if(/^spec\d{1,3}$/.test(key)&&range[key.slice(4)]){
+    b.model=Number(key.slice(4));b.catalog=true
+    delete b.pending;delete b.code;delete b.scheme
+  }
   else if(b.catalog&&/^paint\d{1,2}$/.test(key)&&schemes[key.slice(5)])b.scheme=+key.slice(5)
   else if(b.catalog&&key==='shuffle')b.scheme=(b.preview.scheme+1+Math.floor(Math.random()*(schemes.length-1)))%schemes.length
   else if(/^car\d+$/.test(key)&&records[key.slice(3)])select(records[key.slice(3)])

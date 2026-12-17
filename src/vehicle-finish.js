@@ -179,7 +179,9 @@ export const tradePaint=`
 // dislodges a droplet. The two arcs also define where water gets swept.
 export const windshieldFunctions=`
 #ifdef GLAZING
+ #ifndef MOTOR_GLASS
  uniform vec4 glassState;
+ #endif
  float bead(vec2 p,float speed,out float glint){
    vec2 grid=floor(p);
    float seed=hash2(grid);
@@ -192,9 +194,21 @@ export const windshieldFunctions=`
    return (1.-smoothstep(r*.7,r+.036,s))*smoothstep(.005,.061,r);
  }
  void onGlass(inout vec3 paint,inout float glow,inout float alpha,inout float gloss,float grime){
+   #ifdef MOTOR_GLASS
+   vec3 rest=coachLocal;
+   vec4 sideWindows=station(10);
+   vec2 rails=sideWindows.xy;
+   vec4 glassStops=vec4(0.,0.,rails.x,0.);
+   vec4 glassState=vec4(station(12).w,station(2).x,0.,0.);
+   bool wind=matID==131;
+   #else
    float h=rest.y-rails.x;
    float f=clamp(h/(rails.y-rails.x),0.,1.);
    bool wind=rest.x>mix(sideWindows.z,sideWindows.w,f)-.048;
+   #endif
+   #ifdef MOTOR_GLASS
+   float h=rest.y-rails.x;
+   #endif
    float rainFilm=max(0.,rain-snow*.63);
    float sparkle=0.,drop=0.,clear=0.,blade=0.,rim=0.;
    vec2 glass=vec2(rest.z,h);

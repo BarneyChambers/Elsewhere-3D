@@ -1,4 +1,5 @@
 import {carSpec,series} from './range.js'
+import {coachPlan,commissioned,upperProfile} from './coach/plan.js'
 import {bodyPoint} from './body-style.js'
 import {classics} from './classics.js'
 import {Vector3 as V,Euler} from 'three'
@@ -54,10 +55,15 @@ export class VehicleHull{
   constructor(v,previous,dt){
     this.id=v.id;this.v=v.v||0;this.model=v.caravan?widths.length:v.model||0
     const model=v.caravan?null:series(v)
-    this.profile=profileFor(model,this.model)
-    this.length=v.caravan?camper.x:model.shape?model.tune.halfLength+.066:halfLength
+    const plan=!v.caravan&&commissioned(v)?coachPlan(v):null
+    if(plan&&!plan.sections){
+      const curve=upperProfile(plan)
+      plan.sections=Array.from({length:curve.length/2},(_,i)=>curve.slice(i*2,i*2+2))
+    }
+    this.profile=plan?plan.sections:profileFor(model,this.model)
+    this.length=plan?plan.L*.5:v.caravan?camper.x:model.shape?model.tune.halfLength+.066:halfLength
     this.lateral=v.lateral||0;this.speed=Math.hypot(this.v,this.lateral)
-    this.width=v.caravan?camper.z:model.shape?model.tune.halfWidth:widths[this.model]
+    this.width=plan?plan.payload.width:v.caravan?camper.z:model.shape?model.tune.halfWidth:widths[this.model]
     this.p=v.p.slice();this.y=v.y+(v.tumble?0:v.ride||0);this.yaw=v.yaw
     this.capsized=!!v.tumble;this.projected=v.tumble?.width||this.width
     this.u=v.u

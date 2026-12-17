@@ -6,15 +6,10 @@ import {lowered} from './tyre-condition.js'
 import {classics} from './classics.js'
 import {add,normal,clamp,mix} from './geo.js'
 
-// Measured in the converted meshes, +x forward, +z to the driver's right.
-// The face of each wheel sits just beyond the original baked wheel centres.
-export const vehicleFit=[
-  {axle:[-1.26,1.25],hub:.306,radius:.212,z:.842,lamp:[-2.135,.817,.609,.306,.144],plate:[-2.221,.517],nose:[2.142,.656,.59]},
-  {axle:[-1.22,1.34],hub:.308,radius:.213,z:.82,lamp:[-2.169,.723,.733,.134,.25],plate:[-2.179,.668],nose:[2.122,.683,.584]},
-  {axle:[-1.49,1.38],hub:.321,radius:.189,z:.787,lamp:[-2.10,1.013,.626,.133,.319],plate:[-2.202,.811],nose:[2.122,.824,.589]},
-  {axle:[-1.24,1.28],hub:.301,radius:.248,z:.81,lamp:[-2.209,.727,.672,.187,.133],plate:[-2.218,.755],nose:[2.188,.876,.61]},
-  ...classics.map(v=>v.fit)
-]
+import {vehicleFit} from './coach/mounts.js'
+import {coachPlan,upperProfile,rackPosition} from './coach/plan.js'
+import {cargoHeight} from './coach/clearance.js'
+export {vehicleFit}
 
 // Plane of best fit through the four tyre contact points, correcting for
 // asymmetric wheelbase. A hub can straddle a still-streaming neighbour.
@@ -76,12 +71,22 @@ function shaped(v,k){
   shells.set(model,shell)
   return shell
 }
-export function platform(v,wreck=false){
+// Kept for the original unnumbered save records and the GLB survey.
+// A survey may have a variant but must never sample a new coach body.
+export function surveyPlatform(v,wreck=false){
   // Wrecks keep slots 4–7 in the walkable profiles.
   const model=v.model||0
   const k=wreck?4+model%4:model>=4?model+4:model
   const style=wreck?null:shaped(v,k)
   return {v,k,wreck,cab:beds[k]&&style?style.curve[0]:cab[k]||0,bed:beds[k]||0,style}
+}
+export function platform(v,wreck=false){
+  if(wreck?v.id==null:!Number.isInteger(v.variant))return surveyPlatform(v,wreck)
+  const p=coachPlan(v,wreck)
+  const style=p.deckStyle??={curve:upperProfile(p),carrier:rackPosition(p)}
+  const k=wreck?4+(v.model||0)%4:p.model<4?p.model:p.model+4
+  const bed=p.bed||p.troopBed
+  return {v,k,wreck,style,plan:p,cab:bed?p.rear:0,bed:bed?p.bedY:0,span:p.L*.5,radius:p.w}
 }
 export function parked(deck,driver){
   return deck&&!deck.v.traffic&&deck.v.id!==driver&&!deck.v.rolling&&!deck.v.tumble&&Math.abs(deck.v.v||0)<.05
@@ -90,6 +95,10 @@ export function shell(deck,x,z){
   if(deck.v.rack&&!deck.wreck){
     const carrier=deck.style?.carrier||carriers[deck.v.model||0]
     if(Math.abs(x-carrier.x)<carrier.length*.5&&Math.abs(z)<.629)return carrier.h+.338
+  }
+  if(deck.plan&&!deck.wreck&&(deck.plan.kit.rack||deck.bed)){
+    const load=cargoHeight(deck.plan,x,z)
+    if(load!=null)return load
   }
   if(deck.bed&&x<deck.cab)return deck.wreck?wreckHeight(2,x,deck.bed,z):deck.bed
   const a=deck.style?.curve||profiles[deck.k]
@@ -116,7 +125,7 @@ export function roofAt(space,deck,p){
     z=w/cb-h*tb
     h=shell(deck,x,z)
   }
-  return {x,z,y:v.y+v.ride+u*tp+(h/cb-w*tb)/cp}
+  return {x,z,y:v.y+v.ride+u*tp+(h/cb-w*tb)/cp,span:deck.span,radius:deck.radius}
 }
 export function roofPoint(space,deck,x,z){
   const {v}=deck
@@ -124,7 +133,7 @@ export function roofPoint(space,deck,x,z){
   const h=shell(deck,x,z),b=Math.cos(v.bank),s=Math.sin(v.bank)
   return add(add(v.p,v.u,x*Math.cos(v.pitch)-Math.sin(v.pitch)*(b*h-s*z)),normal(v.u),s*h+b*z)
 }
-export const onRoof=({x,z})=>Math.abs(x)<=1.994&&Math.abs(z)<=.674
+export const onRoof=({x,z,span=2.23,radius=.882})=>Math.abs(x)<=span-.236&&Math.abs(z)<=radius-.208
 
 // The four side walls protect a camera approaching from outdoors. When
 // orbiting from above, also sweep the body profile under the camera path.
@@ -136,7 +145,7 @@ export function roofCamera(g,start,y,end,rise,limit){
   for(let i=1;i<=steps;i++){
     const t=limit*i/steps
     const loc=roofAt(g.space,deck,[start[0]+dx*t,start[1]+dz*t])
-    if(Math.abs(loc.x)>2.21||Math.abs(loc.z)>.95)continue
+    if(Math.abs(loc.x)>(deck.span??2.23)-.02||Math.abs(loc.z)>(deck.radius??.882)+.068)continue
     if(y+rise*t<loc.y+.19)return limit*(i-1)/steps
   }
   return limit

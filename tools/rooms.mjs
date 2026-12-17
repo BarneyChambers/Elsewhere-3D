@@ -15,13 +15,20 @@ const open=ws=>ws?.readyState===WebSocket.OPEN
 const invite=key=>typeof key==='string'&&/^[a-f0-9]{32}$/.test(key)
 const packetLimit=16384,checkpointLimit=1048576
 
+function validTrim(t){
+  return isRecord(t)&&Object.keys(t).length===8&&
+    (t.operator===null||integer(t.operator,7))&&(t.finish===null||integer(t.finish,7))&&
+    (t.livery===null||integer(t.livery,10))&&typeof t.rack==='boolean'&&
+    typeof t.legacy==='boolean'&&typeof t.lights==='boolean'&&near(t.steer,4)&&near(t.travel,1e12)
+}
 function validPose(m){
   const car=m.car
   return Object.keys(m).length===12&&integer(m.seq)&&Array.isArray(m.p)&&m.p.length===2&&
     m.p.every(n=>near(n,1e8))&&near(m.y,1e5)&&near(m.yaw,Math.PI*2+0.01)&&near(m.speed,1000)&&
     typeof m.crouch==='boolean'&&typeof m.air==='boolean'&&near(m.immersion,1)&&m.immersion>=0&&
     typeof m.dead==='boolean'&&typeof m.paused==='boolean'&&
-    (car===null||isRecord(car)&&Object.keys(car).length===7&&text(car.id,128)&&
+    (car===null||isRecord(car)&&Object.keys(car).length===(car.trim===undefined?7:8)&&
+      (car.trim===undefined||validTrim(car.trim))&&text(car.id,128)&&
       !['__proto__','constructor','prototype'].includes(car.id)&&integer(car.model,9)&&
       integer(car.variant,299)&&integer(car.scheme,51)&&near(car.ride,1e5)&&near(car.pitch,7)&&near(car.bank,32))
 }

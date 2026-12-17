@@ -1,4 +1,5 @@
 import {workcloth} from './workwear.js'
+import {motorVertex,motorFragment} from './coach/shader.js'
 import {needlework} from './upholstery.js'
 import {deformFace,facialDetail,jacketMask} from './expression.js'
 import {canyonStone,T} from './mesh.js'
@@ -582,6 +583,11 @@ export const fingers=`
  }
 `
 export const vertex=`
+#include <batching_pars_vertex>
+#if defined(USE_BATCHING) && defined(VEHICLE_DEPTH)
+ #define MOTOR
+#endif
+${motorVertex}
 ${rotorMotion}
 ${chassisVertex}
 ${styleVertex}
@@ -672,6 +678,19 @@ void main(){
  cutaway=0.;
  vec3 transformed=position;
  vec3 objectNormal=normal;
+ #ifdef USE_BATCHING
+   float row=getIndirectIndex(gl_DrawID);
+   mat4 chassis=getBatchingMatrix(row);
+   #ifdef MOTOR
+     coachIndex=int(row);
+     if(!coachMotion(transformed,objectNormal)){
+       gl_Position=vec4(3.,3.,3.,1.);
+       return;
+     }
+   #endif
+   transformed=mat3(chassis)*transformed+chassis[3].xyz;
+   objectNormal=mat3(chassis)*objectNormal;
+ #endif
  #ifdef INFECTED
    float pigment=0.;
  #endif
@@ -1129,6 +1148,10 @@ float bulbLight(vec3 n){
  }
  return (1.-smoothstep(49.,120.,d2))*(.15+visible*.85)*(.23+.77*sat(dot(n,normalize(delta))))*6.3/(d2+2.6);
 }
+#ifdef MOTOR_GLASS
+ void onGlass(inout vec3 paint,inout float glow,inout float alpha,inout float gloss,float grime);
+#endif
+${motorFragment}
 ${windshieldFunctions}
 vec3 tex(int id,vec2 uv){return texture(book,vec3(uv,float(id))).rgb;}
 float lightCone(vec3 n,vec3 dv,float d){
@@ -1140,8 +1163,13 @@ void main(){
  float d=length(ray);
  if(detailFade>.0&&!fullDetail(vp))discard;
  ray/=max(d,.001);
+ #ifdef MOTOR
+ // Moving panels change curvature under suspension load and damage.
+ vec3 n=normalize(cross(dFdx(vp),dFdy(vp)));
+ #else
  vec3 n=normalize(vn);
  if(dot(n,ray)>0.)n=-n;
+ #endif
  vec3 albedo=vc;
  float spec=0.,shine=0.,emissive=0.,ao=1.,opacity=1.;
  bool foliage=false;
@@ -1576,14 +1604,16 @@ void main(){
      if(id==0)break;
      vec4 car=vehicleData(id);
      vec2 delta=vp.xz-car.xy;
-     if(dot(delta,delta)>13.)continue;
+     vec4 axles=vehicleData(id+2);
+     float reach=max(3.625,axles.z+1.804);
+     if(dot(delta,delta)>reach*reach)continue;
      vec4 plane=vehicleData(id+1);
      vec2 pos=vec2(dot(delta,car.zw),dot(delta,vec2(-car.w,car.z)));
      float gap=abs(vp.y-plane.x-dot(pos,vec2(plane.y,-plane.z)));
      if(gap>.79)continue;
-     vec4 axles=vehicleData(id+2);
      vec2 edge=max(abs(pos)-axles.zw,vec2(0.));
-     vec2 wheel=vec2(min(abs(pos.x-axles.x),abs(pos.x-axles.y)),abs(pos.y)-plane.w);
+     float track=plane.w<0.&&pos.x>0.?0.:abs(plane.w);
+     vec2 wheel=vec2(min(abs(pos.x-axles.x),abs(pos.x-axles.y)),abs(pos.y)-track);
      float local=.685*exp(-dot(edge,edge)*2.15)+.41*exp(-dot(wheel,wheel)*13.);
      shade=max(shade,local*(1.-smoothstep(.24,.79,gap)));
    }
@@ -1601,7 +1631,10 @@ void main(){
 #else
  // Rigged characters, car bodies and props have a single material family.
  // Leave the entire static world surface library out of those programs.
- #if defined(GEAR)
+ #if defined(MOTOR)
+ const int m=37;
+ finishCoach(matID,st,n,ray,albedo,shine,spec,emissive,opacity,ao);
+ #elif defined(GEAR)
  const int m=46;
  #elif defined(VEHICLE) || defined(INFECTED) || defined(WILDLIFE) || defined(CITIZEN)
  const int m=37;
@@ -2528,7 +2561,9 @@ void main(){
   float icy=powder;
   float gritCleared=m==58||m==59||m==60?.42:0.;
  #endif
- #if defined(VEHICLE) && !defined(GLAZING)
+ #if defined(MOTOR) && !defined(MOTOR_GLASS)
+   canSettle=inPack<.5&&station(9).x<.5&&coachLocal.y>.665;
+ #elif defined(VEHICLE) && !defined(GLAZING)
    // Fresh drifts collect on abandoned roofs. The warm vehicle that
    // is currently being driven sheds them from the bonnet.
    canSettle=inPack<.5&&vehicleInfo.y<.5&&rest.y>.665;
@@ -2899,4 +2934,3 @@ void main(){
  gl_FragColor=vec4(c,1.);
 }
 `
-

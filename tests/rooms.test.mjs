@@ -59,7 +59,7 @@ test('a source rebuild withholds stale HTML while the room server remains availa
   assert.equal((await fetch(base+'/healthz')).status,200)
 })
 
-test('serve only the game, support HEAD, gzip, conditional requests and health checks',limit,async t=>{
+test('serve the game and Motor Pool with HEAD, gzip, conditional requests and health checks',limit,async t=>{
   const dir=await mkdtemp(join(tmpdir(),'elsewhere-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
   const page=join(dir,'Elsewhere 3D.html'),html='<!doctype html>Elsewhere'
@@ -77,6 +77,16 @@ test('serve only the game, support HEAD, gzip, conditional requests and health c
   assert.equal(head.headers.get('content-encoding'),null)
   assert.equal(head.headers.get('content-length'),String(html.length))
   assert.equal(await head.text(),'')
+  assert.equal((await get('/motors')).status,404)
+  await writeFile(join(dir,'Motor Pool.html'),'<!doctype html>Motor Pool')
+  await compressPage(join(dir,'Motor Pool.html'))
+  const studio=await get('/motors')
+  assert.equal(studio.headers.get('content-encoding'),'gzip')
+  assert.equal(await studio.text(),'<!doctype html>Motor Pool')
+  assert.notEqual(studio.headers.get('etag'),res.headers.get('etag'))
+  const gallery=await get('/Motor%20Pool.html',{headers:{'If-None-Match':studio.headers.get('etag')}})
+  assert.equal(gallery.status,304)
+  assert.equal((await get('/motors/')).status,404)
   assert.equal((await get('/.git/config')).status,404)
   assert.equal((await get('/',{method:'POST'})).status,405)
   assert.equal(await (await get('/healthz')).text(),'ok\n')
@@ -139,6 +149,9 @@ test('private postcard photos require the same download cookie as the game',limi
   const access=await fetch(base+'/access',{method:'POST',headers:{origin,authorization:'Bearer '+hostKey}})
   const cookie=access.headers.get('set-cookie').split(';')[0]
   const html=await (await fetch(base,{headers:{cookie}})).text()
+  await writeFile(join(dir,'Motor Pool.html'),'<!doctype html>Private Motor Pool')
+  assert.match(await (await fetch(base+'/motors')).text(),/Checking the invitation/)
+  assert.equal(await (await fetch(base+'/motors',{headers:{cookie}})).text(),'<!doctype html>Private Motor Pool')
   const url=base+html.match(/\/postcards\/[a-f0-9]{64}\.webp/)[0]
   const photo=await fetch(url,{headers:{cookie}})
   assert.equal(await photo.text(),'webp')
@@ -206,6 +219,10 @@ test('private matching builds, distinct seat credentials, room isolation and bou
   b.send({...pose,seq:36})
   assert.deepEqual(await a.next(),{...pose,seq:35,car})
   assert.deepEqual(await a.next(),{...pose,seq:36})
+  const equipped={...car,id:'explore/car/1254~'+'a'.repeat(80),trim:{
+    operator:7,finish:0,livery:10,rack:true,legacy:false,lights:true,steer:-.224,travel:272.73}}
+  b.send({...pose,seq:37,car:equipped})
+  assert.deepEqual(await a.next(),{...pose,seq:37,car:equipped})
   for(const [from,to,kind] of [[a,b,'snapshot'],[b,a,'intent']]){
     const msg={type:'world',data:{kind,entries:[]}}
     from.send(msg)

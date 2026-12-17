@@ -1,7 +1,7 @@
 import {InstancedMesh,Matrix4,Vector3,Quaternion,Color,DynamicDrawUsage} from 'three'
 import {Batch,T} from './mesh.js'
 import {geometry} from './actors.js'
-import {vehicleFit,carriers,platform,shell} from './vehicle-surface.js'
+import {vehicleFit,carriers,surveyPlatform,shell} from './vehicle-surface.js'
 import {bodyPoint} from './body-style.js'
 import {uploadInstances} from './instance-upload.js'
 
@@ -31,7 +31,7 @@ export function trimPlan(record){
   if(cache.has(number))return cache.get(number)
   const plan=[]
   if(!shape)return plan
-  const deck=platform({model,variant:number}),fit=vehicleFit[model]
+  const deck=surveyPlatform({model,variant:number}),fit=vehicleFit[model]
   const top=x=>shell(deck,x,0)
   const [front,light]=bodyPoint(shape,2.21,fit.nose[1])
   const [rear]=bodyPoint(shape,-2.215,.6)

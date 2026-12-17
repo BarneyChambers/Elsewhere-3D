@@ -101,6 +101,8 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Change the weather | [climate](src/climate.js) → [weather](src/weather.js) → [frost](src/frost.js) → [traces](src/traces.js) → [sky](src/sky.js) | [climate](tests/climate.test.mjs) · [climate-cycle](tests/climate-cycle.test.mjs) |
 | Locate a sound | [audio-cues](src/audio-cues.js) → [audio-space](src/audio-space.js) → [audio-mixer](src/audio-mixer.js) → [audio](src/audio.js) | [audio](tests/audio.test.mjs) |
 | Find and enter parked cars | [streets](src/streets.js) → [parking](src/parking.js) → [tiles](src/tiles.js) → [vehicles](src/vehicles.js) → [game](src/game.js) | [city-parking](tests/city-parking.test.mjs) |
+| Build a car from a seed | [Motor Pool](tools/motor-pool/view.js) → [body catalogue](src/coach/catalogue.js) → [dimensions](src/coach/plan.js) → [body builders](src/coach/assembly.js) → [paint and wear](src/coach/shader.js) → [fleet](src/coach/pool.js) | [orders](tests/coach-design.test.mjs) · [mesh checks](tests/coach-geometry.test.mjs) |
+| Drive a Motor Pool build | [studio](tools/motor-pool/studio.js) → [Motor Book](src/motor-panel.js) → [delivery](src/exploration-cars.js) → [vehicle surface](src/vehicle-surface.js) → [boarding](src/boarding.js) → [co-op](src/coop-session.js) | [game and room tests](tests/coach-world.test.mjs) |
 | Drive a car | [drive-input](src/drive-input.js) → [range](src/range.js) → [tuning](src/tuning.js) → [gearbox](src/gearbox.js) → [chassis](src/chassis.js) → [vehicle-contact](src/vehicle-contact.js) → [vehicles](src/vehicles.js) → [cockpit](src/cockpit.js) → [instruments](src/instruments.js) | [gearbox](tests/gearbox.test.mjs) · [handling](tests/handling.test.mjs) · [vehicle-contact](tests/vehicle-contact.test.mjs) · [cockpit](tests/cockpit.test.mjs) |
 | Simulate live streets | [shared streets](https://github.com/BarneyChambers/Elsewhere/blob/main/src/street-life.js) → [tiles](src/tiles.js) → [road life](src/road-life.js) → [street actors](src/street-actors.js) → [vehicles](src/vehicles.js) | [road life and rush hour](tests/road-life.test.mjs) |
 | Match vehicle lanes to traffic signals | [shared rules](https://github.com/BarneyChambers/Elsewhere/blob/main/src/traffic-rules.js) → [signals](src/signals.js) → [sites](src/sites.js) → [shaders](src/shaders.js) | [signals](tests/signals.test.mjs) |
@@ -407,7 +409,15 @@ Choose tenants and stock. Connect household items, deliveries, shop and yard dis
 
 ### Vehicle models
 
-Assign a vehicle and its appearance. Build bodywork, glass, lights, cabins and dashboard details, then apply wear and surface changes.
+The Motor Pool and the game share a seed, a set of vehicle dimensions and three detail levels. Follow a build through its body, glass, lights, equipment and cabin into the street renderer. The original vehicle assets remain available for chassis survey tests.
+
+- **Source** [catalogue](src/coach/catalogue.js) · [plan](src/coach/plan.js) · [design](src/coach/design.js) · [passenger](src/coach/passenger.js) · [special-design](src/coach/special-design.js) · [fittings](src/coach/fittings.js) · [clearance](src/coach/clearance.js) · [mounts](src/coach/mounts.js)
+- **Source** [assembly](src/coach/assembly.js) · [mesh](src/coach/mesh.js) · [skin](src/coach/skin.js) · [glass](src/coach/glass.js) · [face](src/coach/face.js) · [coupés](src/coach/coupes.js) · [wheels](src/coach/wheels.js) · [aero](src/coach/aero.js) · [equipment](src/coach/equipment.js) · [bed-cargo](src/coach/bed-cargo.js) · [roof-cargo](src/coach/roof-cargo.js)
+- **Source** [heritage](src/coach/heritage.js) · [special](src/coach/special.js) · [options](src/coach/options.js) · [open-wheel](src/coach/open-wheel.js) · [machines](src/coach/machines.js) · [commercial](src/coach/commercial.js) · [payloads](src/coach/payloads.js) · [municipal](src/coach/municipal.js) · [transit](src/coach/transit.js)
+- **Source** [finish](src/coach/finish.js) · [shader](src/coach/shader.js) · [pool](src/coach/pool.js)
+- **Tests** [coach-design](tests/coach-design.test.mjs) · [coach-geometry](tests/coach-geometry.test.mjs) · [coach-world](tests/coach-world.test.mjs)
+- **Tools** [Motor Pool build](tools/motor-pool.mjs) · [page](tools/motor-pool/index.html) · [layout](tools/motor-pool/pool.css) · [view](tools/motor-pool/view.js) · [icons](tools/motor-pool/icons.js) · [studio](tools/motor-pool/studio.js) · [camera](tools/motor-pool/camera.js) · [gallery](tools/motor-pool/gallery.js) · [poster](tools/motor-pool/poster.js) · [model](tools/motor-pool/model.js)
+- **Docs** [Motor Pool](docs/Motor-pool.md)
 
 - **Tests** [fleet-fit](tests/fleet-fit.test.mjs) · [vehicle-shadows](tests/vehicle-shadows.test.mjs)
 - **Source** [vehicles](src/vehicles.js) · [vehicle-shadows](src/vehicle-shadows.js) · [car-models](src/car-models.js) · [classics](src/classics.js) · [range](src/range.js) · [fleet-trim](src/fleet-trim.js) · [coachwork](src/coachwork.js) · [vehicle-electrics](src/vehicle-electrics.js) · [vehicle-finish](src/vehicle-finish.js)
