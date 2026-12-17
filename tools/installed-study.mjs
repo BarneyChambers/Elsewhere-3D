@@ -14,16 +14,23 @@ export function examples(){
 
 function record(){
   const fittings={},pending=new Set(Object.keys(installationCatalog))
-  function consider(i,business){
-    const {room,parcel,installed}=replay({business,i},true)
+  function consider(i,business,ground){
+    const {room,parcel,installed}=replay({business,i,ground},true)
     for(const {selector} of installed){
       const key=selector.split('.')[1]
-      if(pending.delete(key))fittings[key]={business,i,seed:parcel.seed,room:room.id,level:room.level||0}
+      // These four references also exercise switching the whole home
+      // while leaving the media circuit live. Individual flats have a
+      // separate switch test in shared-homes and fixture-lighting.
+      if(room.subdivision&&['record','controller','console','amplifier'].includes(key))continue
+      if(pending.delete(key))fittings[key]={business,i,ground,seed:parcel.seed,room:room.id,level:room.level||0}
     }
   }
   for(let i=0;i<12;i++)for(const business of ['office','school','garage','pub','sports_centre','doctors'])
     consider(i,business)
-  for(let i=0;i<homeCount&&pending.size;i++)consider(i)
+  for(let i=0;i<homeCount&&pending.size;i++){
+    consider(i)
+    if(i%8===7&&pending.has('entranceHall'))consider(i,undefined,true)
+  }
   if(pending.size)throw Error('Missing rendered fixtures: '+[...pending].join(', '))
   const sorted=Object.fromEntries(Object.keys(fittings).sort().map(k=>[k,fittings[k]]))
   writeFileSync(path,JSON.stringify({version:INSTALLATION_VERSION,fittings:sorted},null,2)+'\n')

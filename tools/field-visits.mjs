@@ -8,7 +8,7 @@ import {Land} from '../src/tiles.js'
 import {roomBatch} from '../src/interior.js'
 import {add,clamp,dist,dist2,heading,sub,tile} from '../src/geo.js'
 import {livingSpace} from '../src/garage-space.js'
-import {unitAt} from '../src/room-power.js'
+import {unitAt,unitName} from '../src/room-power.js'
 import {doorTarget,interactionView} from '../src/targeting.js'
 import {walkingGrid} from '../src/floor-space.js'
 import {focusInstallation} from './interior-samples.js'
@@ -78,7 +78,7 @@ for(const [site,start] of sites.entries()){
         const pixels=visiblePixels({...study,selected},224,126)
         if(pixels>(best.get(key)?.pixels||0)){
           const flat=unitAt(r,p)
-          const address=base.name+(flat?' · Studio '+flat.letter:'')
+          const address=base.name+(flat?' · '+unitName(flat):'')
           best.set(key,{pixels,row:[site,base.id,level,...p,yaw,pitch,address]})
         }
       }

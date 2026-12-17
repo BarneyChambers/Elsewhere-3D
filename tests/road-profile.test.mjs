@@ -97,10 +97,10 @@ test('four lane roads have continuous shoulders, a double centre and two dashed 
     isContextLost(){return true}
   }
   t.after(()=>{delete globalThis.OffscreenCanvas;delete globalThis.Path2D})
-  const render=(x,road)=>{
+  const render=(x,...fs)=>{
     const origin=[x,0],box=centerBox(origin,64)
     strokes.length=0
-    paint({origin,box,fs:[road],shadows:[],env:{biome:'grass'}},4)
+    paint({origin,box,fs,shadows:[],env:{biome:'grass'}},4)
     return strokes.slice()
   }
   const motorway=line('motorway',path,{highway:'motorway',lanes:'4',surface:'fresh_asphalt'})
@@ -117,6 +117,15 @@ test('four lane roads have continuous shoulders, a double centre and two dashed 
       assert.equal(z,dividers[i].points[k][1])
     }
   }
+  // Dry approaches cover the verge but cannot stripe across the motorway.
+  const cross=line('cross',[[0,-22],[0,22]],{highway:'tertiary',lanes:'2',bridge:'yes',layer:'1'})
+  const fs=streetFeatures({query:()=>[motorway,cross]},centerBox([0,0],64))
+  const junction=render(0,...fs)
+  const shoulder=junction.findLastIndex(s=>s.width>width(motorway.tags))
+  const side=junction.findIndex(s=>s.width===width(cross.tags))
+  const through=junction.findIndex(s=>s.width===width(motorway.tags))
+  assert.ok(shoulder>=0&&shoulder<side&&side<through)
+  assert.deepEqual(junction.filter(s=>s.dash.length),dividers)
   // Keep the asphalt filled at a turn without painting a U across the junction.
   const approach=render(0,line('approach',path,{highway:'tertiary',lanes:'2',surface:'asphalt'}))
   const edge=approach.findIndex(s=>s.width>5&&s.ink.endsWith(',53)'))

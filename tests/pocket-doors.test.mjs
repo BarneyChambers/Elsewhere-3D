@@ -43,7 +43,9 @@ test('two staggered washroom panels or one full-width studio panel move inside t
     const fixed=m.n*STRIDE
     pocketLeaf(m,door,false,motion)
     assert.equal(motion.length,door.leaves)
-    assert.deepEqual(seen,new Set(['doorTrack','pocketDoor','slidingDoor','recessedPull']))
+    const installed=new Set(['doorTrack','pocketDoor','slidingDoor','recessedPull'])
+    if(role==='studioApartment')installed.add('peephole')
+    assert.deepEqual(seen,installed)
     const geo=geometry(m.bake()),buffer=geo.attributes.position.data,base=buffer.array.slice()
     let end=Infinity
     for(let i=0;i<fixed;i+=STRIDE){

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {centerBox,dist,inShape,line,point,tile} from '../src/geo.js'
 import {planJunctions,touchesJunction} from '../src/junctions.js'
+import {streetFeatures} from '../src/street-lots.js'
 import {roadContact} from '../src/road-grip.js'
 import {roadSpace} from '../src/roadside.js'
 import {Space} from '../src/space.js'
@@ -46,6 +47,40 @@ test('separate levels, driveways, paths and near misses do not interrupt the roa
     {highway:'motorway'},{junction:'roundabout'},{surface:'gravel'},{access:'private'}])
     assert.deepEqual(planJunctions([main,side(tags)],box),[])
   assert.deepEqual(planJunctions([main,side({},[[0,-55],[0,-7]])],box),[])
+})
+
+test('E37 and the parallel street get separate kerb returns across the old bridge seam',()=>{
+  const world=new World('Hollow-ULRIC6'),here=[2620653,-9941376],box=centerBox(here,48)
+  const fs=streetFeatures(world,box),junctions=planJunctions(fs,box)
+  const major=junctions.find(j=>inShape(here,j)),local=junctions.find(j=>inShape([2620674,-9941373],j))
+  assert.ok(major&&local&&major!==local)
+  assert.equal(major.surface,'concrete')
+  assert.equal(major.corners.length,4)
+  assert.equal(local.corners.length,4)
+  assert.ok(!major.p.some(p=>inShape(p,local)))
+  assert.ok(!local.p.some(p=>inShape(p,major)))
+  const stops=major.arms.filter(a=>a.mark==='stop')
+  assert.equal(stops.length,2)
+  for(const a of stops){
+    assert.ok(a.walk&&a.w<4&&a.line>9&&a.line<a.depth)
+    assert.ok(a.sign&&!touchesJunction(junctions,a.sign,.45))
+  }
+  assert.equal(major.arms.filter(a=>a.w===9&&!a.mark&&a.opening>3.55&&a.opening<a.depth).length,2)
+  assert.equal(local.arms.filter(a=>a.mark==='yield'&&a.crosswalk+1<a.line).length,2)
+  assert.ok(local.corners.every(c=>c.ramp))
+})
+
+test('the motorway opening is local to the dry span and identical across sector boundaries',()=>{
+  const motorway=line('road',[[63,-100],[63,100]],{highway:'motorway',lanes:'4'})
+  const dry=line('dry',[[38,0],[88,0]],{highway:'tertiary',bridge:'yes',layer:'1',maxspeed:'50'})
+  const wet=line('other',[[20,27],[100,27]],{highway:'secondary',bridge:'yes',layer:'1'})
+  const stream=line('water',[[41,22],[41,32]],{waterway:'stream'})
+  const road=line('straight',[[0,-28],[120,-28]],{highway:'secondary'})
+  const fs=streetFeatures({query:()=>[dry,motorway,wet,stream,road]},box)
+  const left=planJunctions(fs,box),right=planJunctions(fs,centerBox([128,0],64))
+  assert.equal(left.length,1)
+  assert.ok(inShape([63,0],left[0]))
+  assert.deepEqual(left,right)
 })
 
 test('a skew turn straddling a sector edge has one surface on both sides',()=>{

@@ -1,4 +1,4 @@
-import {area,hits,dist,SIZE,HALF,GRID,width,street,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,vergeWalk,basis} from './geo.js'
+import {area,hits,dist,SIZE,HALF,GRID,width,street,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,stripeSpan,vergeWalk,basis} from './geo.js'
 
 import {paintAirfield} from './airfield-paint.js'
 import {riverEdge} from '../Elsewhere/src/drainage.js'
@@ -42,6 +42,7 @@ export function groundType(t){
 }
 export function layer(f){
   const t=f.tags
+  if(f.atGrade)return lane(t)?9:6
   if(t.bridge || t.man_made==='pier'||t.man_made==='breakwater')return 12
   if(f.kind==='area'){
     if(water(t)) return 5
@@ -116,6 +117,8 @@ function laneDividers(f,o,offset){
 }
 function curve(ctx,f,p,stage,o){
   const t=f.tags,w=width(t)
+  // The junction pass supplies the approach markings on a dry span.
+  if(f.atGrade&&stage===2)return
   if(f.abbey&&['bridge','turn','flight','shelf-steps'].includes(f.abbey.kind))return
   if(f.polder&&['pipe','waterbus','bridge','gangway'].includes(f.polder.kind))return
   if(f.hydro&&['dam','crest','penstock','catwalk'].includes(f.hydro.kind))return
@@ -125,8 +128,12 @@ function curve(ctx,f,p,stage,o){
     t.man_made==='breakwater'?rock:t.waterway?sea:roadInk(t,f.roadSurface)
   if(!t.highway&&!t.railway&&!t.waterway&&!t.man_made)return
   if(stage===0){
-    if(vergeWalk(t)){
+    if(vergeWalk(t,f.atGrade)){
+      // Keep the dark verge from looping across the pavement where
+      // two lengths of the same mapped street join end to end.
+      if(f.source)ctx.lineCap='butt'
       stroke(ctx,p,soil,w+4.7,118)
+      ctx.lineCap='round'
       stroke(ctx,p,paving,w+4.15,202)
       // Light kerb lip and a narrow occlusion line against the carriageway.
       stroke(ctx,p,paving,w+.65,247)
@@ -158,7 +165,7 @@ function curve(ctx,f,p,stage,o){
     }else if(lane(t)){
       stroke(ctx,p,m,w-.54,202)
       if(w>5&&linedRoute(t)){
-        const edge=w-(t.highway==='motorway'&&w>15?2.68:w>=12?1.36:.84)
+        const edge=stripeSpan(t,w)
         // The asphalt overlaps at joins. End both strokes of the edge
         // marking squarely so the white line never loops across the mouth.
         ctx.lineCap='butt'
@@ -259,19 +266,44 @@ function paintJunctions(ctx,junctions,o){
       if(a.edges)for(let i=0;i<2;i++){
         const start=a.edges[i],wide=a.w>=6
         if(a.depth-start<.03)continue
-        const y=(i?1:-1)*(a.w-(wide?.77:.51)),edge=new Path2D()
+        const y=(i?1:-1)*(a.stripe/2-.09),edge=new Path2D()
         edge.moveTo(...point(start,y));edge.lineTo(...point(a.depth,y))
         stroke(ctx,edge,m,.18,193,wide?224:151)
       }
-      // Incoming traffic keeps right. The give-way line belongs only on
-      // the lesser approach. Leave the outbound lane clear for turning cars.
+      if(a.opening){
+        // Short white guides follow the existing four-lane dividers.
+        // Start the pattern at the centre so opposite halves line up.
+        for(const side of [-1,1]){
+          const guide=new Path2D(),y=side*a.stripe/4
+          guide.moveTo(...point(.82,y));guide.lineTo(...point(a.depth-.48,y))
+          stroke(ctx,guide,m,.165,195,190,[1.13,1.64])
+          if(a.opening>=a.depth)continue
+          const yellow=new Path2D()
+          yellow.moveTo(...point(a.opening,side*.33));yellow.lineTo(...point(a.depth,side*.33))
+          stroke(ctx,yellow,m,.20,195,-251)
+        }
+      }
+      if(a.crosswalk){
+        const bars=new Path2D(),n=Math.round(a.w*2/.96)
+        for(let i=0;i<n;i++){
+          const y=a.w*(2*(i+.5)/n-1)
+          bars.moveTo(...point(a.crosswalk-1,y));bars.lineTo(...point(a.crosswalk+1,y))
+        }
+        stroke(ctx,bars,m,.46,195,213)
+      }
+      // Incoming traffic keeps right. Leave the outbound lane clear.
+      if(a.connector&&a.mark==='stop'&&a.lined&&!a.oneWay){
+        const centre=new Path2D()
+        centre.moveTo(...point(a.line,0));centre.lineTo(...point(Math.min(a.span,a.depth+4),0))
+        stroke(ctx,centre,m,.19,195,-247)
+      }
       if(!a.mark)continue
       const w=a.w*(a.oneWay?2:1)
       const y=a.oneWay?0:-a.w*.5,x=a.line
       const line=new Path2D()
       line.moveTo(...point(x,y-w*.5+.29));line.lineTo(...point(x,y+w*.5-.29))
       const stop=a.mark==='stop'
-      stroke(ctx,line,m,stop?.36:.25,198,235,stop?[]:[.57,.34])
+      stroke(ctx,line,m,a.sign?.46:stop?.36:.25,198,235,stop?[]:[.57,.34])
       if(stop||x+2.76>a.depth)continue
       if(!a.oneWay&&!a.lined){
         const divider=new Path2D()
@@ -558,7 +590,7 @@ export function paint(tile,res=1024) {
         }
         ctx.restore()
       }
-    } else if(lane(t)||t.bridge) (t.bridge?bridges:roads).push([f,p])
+    } else if(lane(t)||t.bridge) (t.bridge&&!f.atGrade?bridges:roads).push([f,p])
     else if(f.cataract||tile.canyonBeds&&f.widths&&tile.canyons.some(s=>s.channel===f.id)){
       ctx.fillStyle=groundColor(sea,185)
       ctx.fill(brookPath(f,o))

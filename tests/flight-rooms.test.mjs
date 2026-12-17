@@ -4,6 +4,8 @@ import {Scene} from 'three'
 import {World} from '../Elsewhere/src/world.js'
 import {tile} from '../src/geo.js'
 import {View} from '../src/renderer.js'
+import {stairLight} from '../src/stair-landing.js'
+import {unitAt} from '../src/room-power.js'
 import {Land} from '../src/tiles.js'
 import {world} from './fixture.mjs'
 
@@ -36,8 +38,26 @@ test('noclip renders the camera floor and adjoining landings without activating 
   assert.equal(active.level,2)
   assert(active.fittings.length>0)
   assert.deepEqual(visible(),[1,2,3])
-  assert(lights.some(l=>l.kind==='room'&&l.y===active.y+2.32))
-  for(const i of [2,3])assert(lights.some(l=>l.kind==='room'&&l.y===s.y+i*s.rise))
+  const flat=unitAt(active,g.p)
+  assert.equal(flat.letter,'B')
+  const lamps=lights.filter(l=>l.fitting&&l.floor===active.y)
+  assert(lamps.length&&lamps.every(l=>unitAt(active,l.p)===flat))
+  assert(!lights.some(l=>l.kind==='room'&&l.y===active.y+2.32))
+  const hall=[]
+  g.p=active.door
+  assert.equal(draw(eye,hall),active)
+  assert(hall.some(l=>l.kind==='room'&&l.y===active.y+2.32))
+  assert(!hall.some(l=>l.fitting&&unitAt(active,l.p)))
+  g.p=p
+  assert(!lights.some(l=>l.kind==='stair'),'no light from the landing inside a private unit')
+  const landing=hall.filter(l=>l.kind==='stair')
+  assert.equal(landing.length,2)
+  for(const i of [1,2]){
+    const mount=stairLight(s,i)
+    const source=landing.find(l=>l.floor===s.y+i*s.rise)
+    assert.equal(source.y,mount.y)
+    assert.deepEqual(source.p,mount.p)
+  }
   assert.equal(draw(s.y+2*s.rise),active)
   assert.equal(draw(s.y+s.rise-.01),base)
   assert.deepEqual(visible(),[0,1])
@@ -77,7 +97,9 @@ test('the live renderer uses the installed lights and refreshes only the switche
   const {g,base,s,draw,view}=inspect()
   g.flight=null
   const r=g.room=g.space.level(base,2)
-  const lamp=r.luminaires.find(l=>l!==r.primary)||r.luminaires[0]
+  const accent=r.luminaires.find(l=>l.kind==='accent')
+  assert.ok(accent?.circuit)
+  const lamp=r.luminaires.find(l=>l.circuit===accent.circuit&&l.kind!=='accent')
   assert.ok(lamp)
   g.y=s.y+2*s.rise
   g.p=lamp.p
@@ -88,13 +110,18 @@ test('the live renderer uses the installed lights and refreshes only the switche
   const other=view.interiors.get(g.space.level(base,1)).mesh
   draw()
   assert.equal(view.interiors.get(r).mesh===first,true)
-  g.unlit={[r.id]:true}
+  g.unlit={[accent.circuit]:true}
   const unlit=[]
   draw(null,unlit)
   // A switch keeps a console on standby. A neighbouring studio is on
   // its own circuit and must not spend any of the six lights in this room.
   assert.ok(!unlit.some(l=>l.fitting&&l.kind!=='accent'&&l.floor===g.y))
-  assert.ok(unlit.some(l=>l.kind==='accent'&&l.floor===g.y))
+  assert.ok(unlit.some(l=>l.kind==='accent'&&l.p===accent.p&&l.floor===g.y))
+  const adjacent=[]
+  g.p=p
+  draw(null,adjacent)
+  assert.ok(adjacent.some(l=>l.fitting&&l.floor===g.y&&unitAt(r,l.p)?.letter==='B'))
+  assert.ok(!adjacent.some(l=>l.p===accent.p))
   assert.equal(view.interiors.get(r).mesh!==first,true)
   assert.equal(view.interiors.get(g.space.level(base,1)).mesh===other,true)
   assert.equal(first.parent,null)

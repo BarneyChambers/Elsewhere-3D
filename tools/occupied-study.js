@@ -55,14 +55,14 @@ function courtWalls(parcel,room,{data,indices}){
   return {data:new Float32Array(points),indices:new Uint32Array(out)}
 }
 
-export function studyRoom(seed,options={},level=0,observe=false){
+export function studyRoom(seed,options={},level=0,observe=false,trace){
   const parcel=studyParcel(seed,options)
   if(options.business)parcel.f.tags.shop=options.business
   const {room:base,door,batches}=construct(parcel)
   const storeys=base.stairs?.levels||1
   const room=level&&level<storeys?upperRoom(base,level):base
   const installed=observe?[]:null
-  const b=roomBatch(room,false,null,0,null,observe?{installed}:undefined)
+  const b=roomBatch(room,false,null,0,null,observe?{installed,...trace}:trace)
   let adjacent
   if(room.gallery){
     const other=upperRoom(base,room.level+(room.gallery.deck?-1:1))

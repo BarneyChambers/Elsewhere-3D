@@ -7,7 +7,7 @@ import {construct} from '../architecture-study.mjs'
 import {upperRoom} from '../../src/interior.js'
 import {walkingGrid,needsApproach} from '../../src/floor-space.js'
 import {livingSpace} from '../../src/garage-space.js'
-import {add,basis,dist2,roll} from '../../src/geo.js'
+import {add,basis,dist2,normal,roll} from '../../src/geo.js'
 
 const blocks=process.argv[4]==='--blocks'
 
@@ -35,12 +35,24 @@ function inspect(r,door){
   const grid=walkingGrid(livingSpace(r,r.garage),entry)
   const missing=[]
   if(!grid.walk(r.fittings))missing.push('stair')
-  // A second studio cannot supply a missing bed or hob in the main home.
-  const principal=r.fittings.filter(f=>!f.wing)
-  for(const group of [['bed','cot'],['kitchen','kitchenette','sinkUnit'],['bath','cloakroom','washbasin']]){
-    if(!principal.some(f=>group.includes(f.type)))missing.push(group.join('/'))
+  // A fixture must be in the household it serves. Seal all private
+  // entrances at once before testing the common escape route.
+  const common=r.fittings.filter(f=>!f.wing)
+  if(r.subdivision){
+    result.divided++
+    const publicGrid=walkingGrid(livingSpace(r,r.garage),entry)
+    if(r.units.length<2||!publicGrid.walk([...common,...r.units.map(z=>({...z,type:'partition',h:2.6}))],[]))
+      missing.push('sealed stair')
+    for(const z of r.units)if(!publicGrid.approach({...z,entrance:add(z.door,normal(z.u),.78)}))
+      missing.push('public threshold')
+    if(common.some(f=>['cot','bed','bath','kitchen','kitchenette','sinkUnit'].includes(f.type)))
+      missing.push('communal private fitting')
+  }else{
+    for(const group of [['bed','cot'],['kitchen','kitchenette','sinkUnit'],['bath','cloakroom','washbasin']]){
+      if(!common.some(f=>group.includes(f.type)))missing.push(group.join('/'))
+    }
+    if(!common.some(f=>f.hob!=null||f.type==='hearth'))missing.push('hob')
   }
-  if(!principal.some(f=>f.hob!=null||f.type==='hearth'))missing.push('hob')
   if(!r.brief.radial&&(!r.switch||!grid.approach(r.switch)))missing.push('switch')
   const doors=new Set()
   for(const f of r.pockets||[]){
@@ -54,13 +66,18 @@ function inspect(r,door){
   for(const z of r.zones||[]){
     if(z.wing)result.wings++
     if(z.wing&&z.unit){
-      result.studios++
-      if(!doors.has(z.unit+'/door')||!doors.has(z.unit+'/bathroom/door'))missing.push('studio doors')
-      if(!z.switch||!grid.approach(z.switch))missing.push('studio switch')
+      if(z.role==='studioApartment')result.studios++
+      else if(z.role==='apartment')result.apartments++
+      else missing.push('unknown dwelling')
+      for(let i=1;i<z.brief?.rooms;i++)if(!doors.has(z.unit+'/bedroom/'+i+'/door'))missing.push('bedroom door')
+      if(!doors.has(z.unit+'/door')||!doors.has(z.unit+'/bathroom/door'))missing.push('unit doors')
+      if(!z.switch||!grid.approach(z.switch))missing.push('unit switch')
       const pieces=r.fittings.slice(z.first,z.last)
-      for(const type of ['bath','bed','kitchenette','armchair'])
-        if(!pieces.some(p=>p.type===type&&p.wing===z.wing))missing.push('studio '+type)
-      if(!pieces.some(p=>p.wing===z.wing&&p.sink!=null&&p.hob!=null))missing.push('studio tap or hob')
+      for(const type of ['bath','bed'])
+        if(!pieces.some(p=>p.type===type&&p.wing===z.wing))missing.push('unit '+type)
+      if(!pieces.some(p=>['couch','armchair'].includes(p.type)&&p.wing===z.wing))missing.push('unit lounge')
+      if(!pieces.some(p=>['kitchenette','kitchen'].includes(p.type)&&p.wing===z.wing))missing.push('unit kitchen')
+      if(!pieces.some(p=>p.wing===z.wing&&p.sink!=null&&p.hob!=null))missing.push('unit tap or hob')
     }
     if((z.wing||z.unit)&&(!z.door||!grid.approach({p:z.door,u:z.gate||z.u,w:z.opening,d:.105,entrance:z.door})))
       missing.push(z.role+' passage')
@@ -75,7 +92,7 @@ function inspect(r,door){
 const count=Number(process.argv[2]??24000),start=Number(process.argv[3]??0)
 if(!Number.isInteger(count)||count<1||!Number.isInteger(start)||start<0||start+count>2**32)
   throw Error('Use [number of plots] [first seed] [--blocks] inside the 32-bit range.')
-const result={count,start,blocks,wings:0,studios:0,single:0,pairs:0,floors:0,ground:0,upper:0,aboveShop:0,other:0,issues:{},failed:0,examples:[]}
+const result={count,start,blocks,wings:0,studios:0,apartments:0,divided:0,single:0,pairs:0,floors:0,ground:0,upper:0,aboveShop:0,other:0,issues:{},failed:0,examples:[]}
 for(let seed=start;seed<start+count;seed++){
   const {room,door}=construct(parcel(seed))
   if(!room?.fittings)throw Error('Missing plan for seed '+seed)

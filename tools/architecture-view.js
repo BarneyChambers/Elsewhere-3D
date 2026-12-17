@@ -24,7 +24,7 @@ stops.onchange=visit
 visit()
 for(const [id,[label]] of choices)get('terms').append(new Option('',label+' · '+id))
 for(const [id,name] of Object.entries(AAT_INSTALLS).sort((a,b)=>a[1].localeCompare(b[1])))
-  get('fitting').add(new Option(name+' · '+id,id))
+  get('fitting').add(new Option(name+' · '+id.replace(/^stair-/,''),id))
 get('fitting').onchange=()=>{get('inside').href='Interiors.html?aat='+get('fitting').value}
 get('fitting').value='300004031'
 get('fitting').onchange()

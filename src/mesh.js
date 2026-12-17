@@ -2,6 +2,8 @@ import earcut from 'earcut'
 import {at,add,normal,dist,sub,unit,scale,rect,clamp,TAU} from './geo.js'
 
 export const T = Object.freeze({
+  oakTread:122,banister:123,paintedRiser:124,stairGlass:125,dressedStone:126,
+  stairCarpet:119,riserTile:120,treadPlate:121,
   partitionGlass:116,display:117,needlework:118,
   // iron is the cut-out fence pattern. Use metal for solid railings and posts.
   rotor:109,photovoltaic:110,quay:111,hull:112,woodwork:113,
@@ -215,9 +217,13 @@ export class Batch {
       writeVertex(data,index,a[0]+nx*r-ox,a[1]+ny*r,a[2]+nz*r-oz,nx,ny,nz,uv,0,tex,color)
       writeVertex(data,index+STRIDE,b[0]+nx*r2-ox,b[1]+ny*r2,b[2]+nz*r2-oz,nx,ny,nz,uv,h,tex,color)
       if(i>0)this.indices.push(k-2,k,k+1,k-2,k+1,k-1)
-      if(cap==='base'){
-        if(i>1&&i<sides)this.indices.push(base,k,k-2)
-      }else if(cap&&i>1)this.indices.push(base,k,k-2,base+1,k-1,k+1)
+      // The last ring vertex repeats the first one with u=1. Include
+      // that seam in the wall, never in the cap fan. Boolean true keeps
+      // the original index layout of the existing street and rig meshes.
+      if(cap&&i>1&&(i<sides||cap===true)){
+        this.indices.push(base,k,k-2)
+        if(cap!=='base')this.indices.push(base+1,k-1,k+1)
+      }
     }
   }
   pole(p,y,h,r,c,t=T.solid,n=7,r2=r,cap=true){this.beam(at(p,y),at(p,y+h),r,c,t,n,r2,cap)}

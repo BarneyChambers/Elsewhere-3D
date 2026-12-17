@@ -1,5 +1,5 @@
 import {add,dist,intersection,inShape,normal,rect,segDist2} from './geo.js'
-import {onStair} from './stair-frame.js'
+import {approaches,stairRects} from './stair-frame.js'
 
 // Corner tests alone can straddle a re-entrant corner, or enclose a small
 // courtyard. Clip every nearby boundary segment against the oriented box.
@@ -101,7 +101,9 @@ export function walkingGrid(room,entry){
       const pz=oz+j*step-s.p[1]
       for(let i=left;i<=right;i++){
         const px=ox+i*step-s.p[0],along=px*s.u[0]+pz*s.u[1]
-        if(along>=-radius&&along<=a&&Math.abs(px*s.v[0]+pz*s.v[1])<=c)free[j*cols+i]=0
+        const across=px*s.v[0]+pz*s.v[1]
+        if(s.kind==='elbow'&&along<s.run-radius&&across<s.half-s.turn-radius)continue
+        if(along>=-radius&&along<=a&&Math.abs(across)<=c)free[j*cols+i]=0
       }
     }
   }
@@ -124,7 +126,7 @@ export function walkingGrid(room,entry){
       outline.push({a,b,x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,length:dist(a,b)})
     }
   }
-  const dividers=s?[{p:onStair(s,s.length*.5,0),u:s.u,w:s.length,d:s.half*2}]:[]
+  const dividers=s?stairRects(s):[]
   const obstacles=dividers.slice()
   function stamp(f,pad=radius){
     const {p,u,w,d}=f
@@ -183,7 +185,7 @@ export function walkingGrid(room,entry){
       if(open[at+cols]===1){open[at+cols]=2;queue[count++]=at+cols}
       if(open[at-cols]===1){open[at-cols]=2;queue[count++]=at-cols}
     }
-    return !s||[-.7,.7].every(z=>closest(onStair(s,-.73,z),.54)>=0)
+    return !s||approaches(s).every(p=>closest(p,.54)>=0)
   }
   // A reachable cell can be in the bathroom on the far side of the
   // partition. Test the actual segment from the approach to the control.
@@ -248,5 +250,5 @@ export function walkingGrid(room,entry){
 }
 
 const decor=new Set(['plant','lamp','partition','divider','coffeeTable','island','noticeboard','shower',
-  'nightstand','worktop','amplifier','radiator'])
+  'nightstand','worktop','amplifier','radiator','airer'])
 export const needsApproach=f=>!decor.has(f.type)

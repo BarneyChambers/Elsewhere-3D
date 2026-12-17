@@ -1,0 +1,422 @@
+{
+  "stairs": {
+    "id": "300003228",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "halfTurn": {
+    "id": "300003232",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "halfpace": {
+    "id": "300003233",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "flight": {
+    "id": "300003291",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "step": {
+    "id": "300003312",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "riser": {
+    "id": "300003325",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "tread": {
+    "id": "300003326",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "landing": {
+    "id": "300069164",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "stairwell": {
+    "id": "300004324",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "handrail": {
+    "id": "300002022",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "bracket": {
+    "id": "300033605",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "baluster": {
+    "id": "300003287",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "newel": {
+    "id": "300003296",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "landingNewel": {
+    "id": "300003299",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "staircase": {
+    "id": "300451352",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "stairway": {
+    "id": "300451353",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "railing": {
+    "id": "300002018",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "nosing": {
+    "id": "300003324",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "flier": {
+    "id": "300003328",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "stone": {
+    "id": "300445245",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "spandrel": {
+    "id": "300003321",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "railBolt": {
+    "id": "300051489",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "newelBolt": {
+    "id": "300389660",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "wallLamp": {
+    "id": "300037646",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "sconce": {
+    "id": "300037589",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "doubleReturn": {
+    "id": "300073907",
+    "seed": 50000,
+    "shape": "fork",
+    "frame": "stone",
+    "rail": "metal"
+  },
+  "bullnose": {
+    "id": "300003316",
+    "seed": 50001,
+    "shape": "straight",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "commode": {
+    "id": "300003315",
+    "seed": 50001,
+    "shape": "straight",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "faceString": {
+    "id": "300003343",
+    "seed": 50001,
+    "shape": "straight",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "string": {
+    "id": "300003340",
+    "seed": 50001,
+    "shape": "straight",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "cap": {
+    "id": "300003293",
+    "seed": 50001,
+    "shape": "straight",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "collar": {
+    "id": "300003294",
+    "seed": 50001,
+    "shape": "straight",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "openString": {
+    "id": "300003349",
+    "seed": 50001,
+    "shape": "straight",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "straight": {
+    "id": "300003256",
+    "seed": 50001,
+    "shape": "straight",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "openNewel": {
+    "id": "300073855",
+    "seed": 50002,
+    "shape": "well",
+    "frame": "masonry",
+    "rail": "parapet"
+  },
+  "wallString": {
+    "id": "300003355",
+    "seed": 50003,
+    "shape": "elbow",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "newelStairs": {
+    "id": "300003273",
+    "seed": 50003,
+    "shape": "elbow",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "drop": {
+    "id": "300003295",
+    "seed": 50003,
+    "shape": "elbow",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "quarterpace": {
+    "id": "300003242",
+    "seed": 50003,
+    "shape": "elbow",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "dogleg": {
+    "id": "300003235",
+    "seed": 50004,
+    "shape": "dogleg",
+    "frame": "steel",
+    "rail": "metal"
+  },
+  "hanging": {
+    "id": "300003320",
+    "seed": 50009,
+    "shape": "well",
+    "frame": "folded",
+    "rail": "metal"
+  },
+  "flying": {
+    "id": "300081551",
+    "seed": 50009,
+    "shape": "well",
+    "frame": "folded",
+    "rail": "metal"
+  },
+  "geometrical": {
+    "id": "300003271",
+    "seed": 50009,
+    "shape": "well",
+    "frame": "folded",
+    "rail": "metal"
+  },
+  "carriage": {
+    "id": "300003290",
+    "seed": 50010,
+    "shape": "elbow",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "apron": {
+    "id": "300003285",
+    "seed": 50027,
+    "shape": "elbow",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "carpet": {
+    "id": "300186855",
+    "seed": 50027,
+    "shape": "elbow",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "runner": {
+    "id": "300186906",
+    "seed": 50027,
+    "shape": "elbow",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "rods": {
+    "id": "300033606",
+    "seed": 50027,
+    "shape": "elbow",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "quarterTurn": {
+    "id": "300003240",
+    "seed": 50042,
+    "shape": "elbow",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "winder": {
+    "id": "300003330",
+    "seed": 50042,
+    "shape": "elbow",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "threeQuarter": {
+    "id": "300003259",
+    "seed": 50057,
+    "shape": "wind",
+    "frame": "timber",
+    "rail": "slat"
+  },
+  "spiral": {
+    "id": "300003243",
+    "seed": 50057,
+    "shape": "wind",
+    "frame": "timber",
+    "rail": "slat"
+  },
+  "solidNewel": {
+    "id": "300003279",
+    "seed": 50057,
+    "shape": "wind",
+    "frame": "timber",
+    "rail": "slat"
+  },
+  "wreath": {
+    "id": "300073952",
+    "seed": 50057,
+    "shape": "wind",
+    "frame": "timber",
+    "rail": "slat"
+  },
+  "niche": {
+    "id": "300002704",
+    "seed": 50104,
+    "shape": "fork",
+    "frame": "masonry",
+    "rail": "parapet"
+  },
+  "voussoir": {
+    "id": "300001177",
+    "seed": 50104,
+    "shape": "fork",
+    "frame": "masonry",
+    "rail": "parapet"
+  },
+  "spandrelWall": {
+    "id": "300002665",
+    "seed": 50104,
+    "shape": "fork",
+    "frame": "masonry",
+    "rail": "parapet"
+  },
+  "pilaster": {
+    "id": "300002737",
+    "seed": 50104,
+    "shape": "fork",
+    "frame": "masonry",
+    "rail": "parapet"
+  },
+  "impost": {
+    "id": "300001158",
+    "seed": 50104,
+    "shape": "fork",
+    "frame": "masonry",
+    "rail": "parapet"
+  },
+  "turret": {
+    "id": "300003339",
+    "seed": 50426,
+    "shape": "wind",
+    "frame": "stone",
+    "rail": "metal"
+  }
+}

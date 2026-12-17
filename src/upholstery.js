@@ -12,7 +12,7 @@ export function throwPillow(g,x,z,b,w,h,cloth,yaw,roll,lean,print=0){
     return [along*a[0]+deep*s[0],up*co+z*sn,along*a[1]+deep*s[1]]
   }
   const p=g.pt(x,z,b+h*.477)
-  const N=6,row=N+1,side=row*row
+  const N=m.lightDetail?4:6,row=N+1,side=row*row
   for(const hand of [1,-1]){
     const start=m.n
     for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){

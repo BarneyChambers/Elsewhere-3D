@@ -1,6 +1,7 @@
 import {portalIndices} from './mountain-pass.js'
 import * as THREE from 'three'
 import {T,Batch,STRIDE} from './mesh.js'
+import {StairShade} from './stair-shade.js'
 import {buildPlot} from './garden-props.js'
 import {shelterObjects} from './shelter-care.js'
 import {visibleWear} from './facade-age.js'
@@ -51,6 +52,7 @@ import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
 import {LampPool,fixtureLights} from './local-lights.js'
 import {burning,circuitMask,mains,switchedOff,unitAt} from './room-power.js'
+import {stairLight} from './stair-landing.js'
 import {RoadEffects} from './road-effects.js'
 import {bendLamps} from './lamp-impact.js'
 import {bendTrees} from './tree-impact.js'
@@ -265,6 +267,11 @@ export function ground({heights:a,cover:c,riverDepth:depth,riverFlow,riverRoad,c
   const sphere=[0,cy,0,Math.sqrt(radius2),HALF,(hi-lo)*.5,HALF]
   return sectorGeometry({data,indices:river?.indices||indices,sphere})
 }
+function disposeRoom({mesh}){
+  mesh.removeFromParent()
+  mesh.geometry.dispose()
+  for(const pane of mesh.children)pane.geometry.dispose()
+}
 function visibleMesh(geo,material,casts=true){
   const mesh=new THREE.Mesh(geo,material)
   if(casts)mesh.layers.enable(1)
@@ -401,7 +408,9 @@ export class View {
     this.bodyPass=target(4,4,true)
     this.reflect=target(4,4)
     this.fleet=new Fleet()
+    this.stairShade=new StairShade()
     this.uniforms={
+      ...this.stairShade.uniforms,
       ...weatherUniforms(),
       book:U(null),poses:U(null),cloud:U(noiseTexture()),flight:U(0),loadedSectors:U(0),time:U(0),dialTime:U(0),day:U(1),rain:U(0),snow:U(0),powder:U(0),screenHeight:U(0),wet:U(.8),fog:U(.008),
       waterStage:U(new V2()),sun:U(new V3()),tintSun:U(rgb(0xffd6a0)),horizon:U(rgb(0xc2c7c3)),zenith:U(rgb(0x64849a)),shift:U(new V2()),
@@ -428,6 +437,7 @@ export class View {
     })
     this.sky.renderOrder=100;this.sky.layers.enable(2);this.sky.frustumCulled=false;this.scene.add(this.sky)
     this.mat=this.material()
+    this.mat.defines.STAIR_SHADE=1
     this.trimMat=this.material()
     this.trimMat.defines.DEBRIS=1
     this.windowMat=this.material()
@@ -435,6 +445,14 @@ export class View {
     this.windowMat.transparent=true
     this.windowMat.side=THREE.DoubleSide
     this.windowMat.forceSinglePass=true
+    // The same compiled window shader handles safety glass. Its depth
+    // must not hide a second panel, a window or the other flight.
+    this.stairMat=this.material()
+    this.stairMat.defines.WINDOW_PASS=1
+    this.stairMat.transparent=true
+    this.stairMat.depthWrite=false
+    this.stairMat.side=THREE.DoubleSide
+    this.stairMat.forceSinglePass=true
     this.splinters=new Splinters(this.scene)
     this.plumes=new Plumes(this)
     this.depthMat=new THREE.ShaderMaterial({vertexShader:GLSL.vertex,fragmentShader:GLSL.shadowFragment,uniforms:this.uniforms,side:THREE.DoubleSide,colorWrite:false})
@@ -678,6 +696,7 @@ export class View {
     const group=new THREE.Group(),signs=d.labels.length?makeLabels(d.labels):null
     const labelled=performance.now()
     const mat=signs?this.material({signs:U(signs)}):this.mat
+    if(signs)mat.defines.STAIR_SHADE=1
     const base=visibleMesh(sectorGeometry(d.base,true),mat)
     const near=d.near?visibleMesh(sectorGeometry(d.near,true),mat):null
     const size=Math.sqrt(d.mask.length/4)
@@ -789,10 +808,9 @@ export class View {
     this.peerView.reset()
     this.teamRig?.dispose()
     this.teamRig=this.teamRequest=null
-    for(const {mesh} of this.interiors.values()){
-      mesh.removeFromParent();mesh.geometry.dispose()
-    }
+    for(const entry of this.interiors.values())disposeRoom(entry)
     this.interiors.clear()
+    this.stairShade.reset()
     this.flightFloors=new WeakMap()
     for(const k of [...this.tiles.keys()])this.removeTile(k)
     for(const a of this.people.values())a.dispose()
@@ -839,12 +857,21 @@ export class View {
       const dark=switchedOff(g,room),off=!!room.zones&&outage
       const circuits=circuitMask(g,room)
       if(!t||t.coarse!==coarse||t.empty!==empty||t.glazing!==glazing||t.wear!==wear||t.stock!==stock||t.dark!==dark||t.off!==off||t.circuits!==circuits){
-        if(t){t.mesh.removeFromParent();t.mesh.geometry.dispose()}
+        if(t)disposeRoom(t)
         const motion=room.pockets?[]:null
+        const d=room.stairs?.design
+        const glazed=d&&(d.frame==='folded'||d.side==='screen')
+        const panes=glazed?new Batch(room.center):null
+        const stairRange=room.stairs&&!coarse?{}:null
         const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined,wear,stock,
-          {dark,outage:off,coarse,circuitMask:circuits,motion})),this.mat,true)
+          {dark,outage:off,coarse,circuitMask:circuits,motion,panes,stairRange})),this.mat,true)
+        if(panes?.n){
+          const sheets=visibleMesh(geometry(panes.bake()),this.stairMat,false)
+          sheets.renderOrder=1
+          mesh.add(sheets)
+        }
         this.scene.add(mesh)
-        near.set(room,t={mesh,empty,glazing,wear,stock,dark,off,coarse,circuits,motion})
+        near.set(room,t={mesh,empty,glazing,wear,stock,dark,off,coarse,circuits,motion,stairRange})
       }
       if(t.motion&&t.frame!==this.count)movePockets(t.motion,t.mesh.geometry.attributes.position.data,g)
       t.seen=g.time;t.frame=this.count
@@ -868,11 +895,14 @@ export class View {
       if(base?.id!==s.id)return
       // Only the adjoining landings connect visually through a stairwell.
       for(const i of [index-1,index+1])show(flight?this.flightLevel(base,i):g.space.level(base,i))
-      if(index&&!unitAt(active,g.p)&&!switchedOff(g,active))indoor(active,active.primary?.p||active.center)
-      if(outage&&active.zones)return
+      // Private flats have independent switches. A light outside the
+      // front door must not leak into a room or displace its own lamps.
+      if(unitAt(active,g.p))return
+      if(index&&!switchedOff(g,active))indoor(active,active.primary?.p||active.center)
       for(const i of [index,index-1]){
-        if(i>=0&&i<s.levels-1)lights.push({p:add(s.p,s.u,s.length-.383),y:s.y+(i+1)*s.rise,
-          kind:'room',bounds:active.box,floor:s.y+i*s.rise,cold:active.finish?.cold})
+        if(i<0||i>=s.levels-1)continue
+        const floor=i===index?active:flight?this.flightLevel(base,i):g.space.level(base,i)
+        if(floor&&!switchedOff(g,floor))lights.push({...stairLight(s,i),bounds:active.box,floor:s.y+i*s.rise})
       }
     }
     show(active)
@@ -918,7 +948,7 @@ export class View {
       if(g.time-t.seen>2.7||!g.space.get(room.center)){
         const floors=this.flightFloors.get(room.stairs)
         if(floors?.[room.level]===room)delete floors[room.level]
-        near.delete(room);t.mesh.removeFromParent();t.mesh.geometry.dispose()
+        near.delete(room);disposeRoom(t)
         continue
       }
       t.mesh.visible=t.frame===this.count
@@ -1379,6 +1409,7 @@ export class View {
     const gl=this.gl,cam=this.cam,u=this.uniforms,q=this.quality
     this.count++;gl.info.reset()
     const room=this.sync(g,dt)
+    this.stairShade.sync(room,this.interiors,this.origin,q)
     this.camera(g,dt)
     this.crowd.sync(this,g)
     this.eyeView.sync(this,g,dt)
@@ -1457,4 +1488,3 @@ export class View {
     gl.setRenderTarget(null);gl.render(this.effect,this.ortho)
   }
 }
-

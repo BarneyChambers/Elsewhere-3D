@@ -127,7 +127,7 @@ export function survey(land,fs,o,res,trees,airports,sites=[]){
         continue
       }
       const w=width(t),p=path(f,o)
-      if(t.bridge||lane(t))(t.bridge?bridges:roads).push([p,w,col,t,f.roadSurface])
+      if(t.bridge||lane(t))(t.bridge&&!f.atGrade?bridges:roads).push([p,w,col,t,f.roadSurface])
       else stroke(p,w,col)
     }
   }

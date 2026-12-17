@@ -1,14 +1,26 @@
 import {nodeLines} from '../Elsewhere/src/topology.js'
 import {direction,driveable} from '../Elsewhere/src/traffic-rules.js'
-import {add,bounds,clamp,dist,dist2,dot,hits,inShape,inside,key,linedRoute,normal,pad,segDist2,sub,unit,vergeWalk,width} from './geo.js'
+import {add,bounds,clamp,dist,dist2,dot,hits,inShape,inside,key,linedRoute,normal,pad,segDist2,stripeSpan,sub,unit,vergeWalk,width} from './geo.js'
 import {isLooseRoad,roadMaterials,roadSurface} from './road-profile.js'
 
-const ranks={trunk:6,primary:5,secondary:4,tertiary:3,unclassified:2,residential:1,living_street:1}
-const eligible=f=>{
+const ranks={motorway:7,trunk:6,primary:5,secondary:4,tertiary:3,unclassified:2,residential:1,living_street:1}
+const eligible=(f,crossings)=>{
   const t=f.tags
-  return f.kind==='line'&&ranks[t.highway]&&driveable(t)&&!t.bridge&&!t.tunnel&&!+t.layer&&!t.junction&&
+  const main=t.highway==='motorway'
+  return f.kind==='line'&&ranks[t.highway]&&(!main||crossings)&&
+    driveable(t)&&(f.atGrade||!t.bridge&&!+t.layer)&&!t.tunnel&&!t.junction&&
     !f.stratum&&!f.isle&&!f.ghost&&!f.port&&!f.transit&&!f.hydro&&!f.abbey&&!f.polder&&
-    width(t)>=4&&width(t)<=15&&!isLooseRoad(t,f.roadSurface)
+    width(t)>=4&&width(t)<=(main?20:15)&&!isLooseRoad(t,f.roadSurface)
+}
+
+// Divide the space between the facing edges of the two roads.
+// A four-lane road needs more of that distance than a parallel side street.
+function crossWidth(rays,u){
+  let w=0
+  for(const {f,i,step} of rays){
+    if(Math.abs(dot(u,unit(sub(f.p[i+step],f.p[i]))))<.8)w=Math.max(w,width(f.tags)/2)
+  }
+  return w
 }
 
 // A surveyed change of slope can be centimetres from a crossroads. Follow
@@ -16,15 +28,31 @@ const eligible=f=>{
 function approach(f,i,step,nodes){
   const t=f.tags,p=f.p[i],u=unit(sub(f.p[i+step],p)),v=normal(u)
   let span=0
-  for(let k=i+step;k>=0&&k<f.p.length;k+=step){
-    const q=f.p[k]
-    if(dot(sub(q,p),u)<=0||Math.abs(dot(sub(q,p),v))>.04)break
+  let way=f,k=i,dir=step,connector=!!f.atGrade
+  while(span<(connector?36:18)){
+    k+=dir
+    const q=way.p[k]
+    if(!q||dot(sub(q,p),u)<=0||Math.abs(dot(sub(q,p),v))>.04)break
+    if(connector&&dist2(p,q)<=span*span)break
     span=dist(p,q)
-    if(nodes.get(key(q,100))?.length>=3){span*=.5;break}
-    if(span>18)break
+    const next=nodes.get(key(q,100))
+    if(next?.length>=3){
+      span*=.5
+      if(connector)span+=(crossWidth(nodes.get(key(p,100)),u)-crossWidth(next,u))*.5
+      break
+    }
+    // A mapped span may end just centimetres before a second crossing.
+    if(!way.p[k+dir]&&way.source&&next?.length===2){
+      const link=next.find(r=>r.f!==way&&r.f.source===way.source)
+      if(!link||!way.atGrade&&!link.f.atGrade)break
+      way=link.f;k=link.i;dir=link.step
+      connector=true
+    }
   }
   const surface=f.roadSurface||roadSurface(t)
-  return {u,w:width(t)*.5,span,walk:vergeWalk(t),rank:ranks[t.highway],surface,
+  const w=width(t)
+  return {u,w:w*.5,span,walk:vergeWalk(t,f.atGrade),rank:ranks[t.highway],surface,connector,
+    stripe:stripeSpan(t,w),lanes:+t.lanes||(t.highway==='motorway'?4:2),
     inbound:direction(t)!==step,oneWay:!!direction(t),lined:linedRoute(t)&&roadMaterials[surface]<24}
 }
 
@@ -47,7 +75,7 @@ function corner(centre,a,b,angle){
   return {p,start,end,walkA:a.walk,walkB:b.walk,centre:c,r}
 }
 
-function layout(centre,arms,signals){
+function layout(centre,arms,signals,crosswalks){
   arms.sort((a,b)=>Math.atan2(a.u[1],a.u[0])-Math.atan2(b.u[1],b.u[0]))
   const n=arms.length,corners=[],p=[]
   for(let i=0;i<n;i++){
@@ -59,7 +87,8 @@ function layout(centre,arms,signals){
     corners.push(c)
   }
   const main=arms.slice().sort((a,b)=>b.rank-a.rank||b.w-a.w)[0]
-  const controlled=signals.some(q=>dist2(q,centre)<.25)
+  const controlled=signals.some(q=>dist2(q,centre)<.25),express=main.rank===ranks.motorway
+  const local=!express&&arms.some(a=>a.connector)&&arms.every(a=>a.walk)
   for(let i=0;i<n;i++){
     const a=arms[i],left=corners[(i+n-1)%n],right=corners[i]
     const depth=Math.max(left.end,right.start)
@@ -70,10 +99,28 @@ function layout(centre,arms,signals){
     p.push(...right.p)
     a.depth=depth
     if(a.lined)a.edges=[left.end,right.start]
+    if(express&&a.rank===main.rank&&a.lanes===4&&!a.oneWay&&a.lined){
+      // Leave an opening wide enough for the side street at the median.
+      a.opening=Math.max(arms[(i+n-1)%n].w,arms[(i+1)%n].w)+.9
+    }
     a.line=Math.min(depth-.4,Math.max(main.w+1,left.end))
     if(a.inbound&&a.w>=2.6&&roadMaterials[main.surface]<24){
       if(controlled)a.mark='stop'
-      else if(a.rank<main.rank&&main.rank>1)a.mark='yield'
+      else if(a.rank<main.rank&&main.rank>1){
+        a.mark=express?'stop':'yield'
+        if(express){
+          a.sign=add(add(centre,a.u,left.end),v,-a.w-.84)
+          a.line=Math.max(a.line,Math.min(depth-.4,main.w+2.25))
+        }else if(local&&left.p.length&&right.p.length&&a.line-main.w>=2.9){
+          // Carry both footways over the parallel street inside its yield
+          // lines. Drop the kerb at the same station as the painted bars.
+          const x=a.line-1.68,mid=add(centre,a.u,x)
+          if(!crosswalks.some(q=>dist2(q,mid)<5**2)){
+            a.crosswalk=x
+            left.ramp=right.ramp={p:mid,u:a.u}
+          }
+        }
+      }
     }
   }
   return {centre,p,box:bounds(p),surface:main.surface,arms,corners:corners.filter(c=>c.p.length)}
@@ -83,10 +130,13 @@ function layout(centre,arms,signals){
 // alone lose the opposite approach when a corner straddles a sector edge.
 export function planJunctions(fs,box){
   const reach=pad(box,24),limit=pad(reach,24)
-  const roads=fs.filter(f=>eligible(f)&&hits(f.box,limit))
+  // Only confirmed ground crossings may interrupt an expressway. The
+  // atlas keeps the original deck and route graph for navigation.
+  const crossings=fs.some(f=>f.atGrade&&ranks[f.tags.highway]&&hits(f.box,limit))
+  const roads=fs.filter(f=>eligible(f,crossings)&&hits(f.box,limit))
   if(roads.length<2)return []
   const nodes=new Map(),out=[]
-  for(const f of nodeLines(roads,{limit}).lines){
+  for(const f of nodeLines(roads,{limit,planar:crossings}).lines){
     for(let i=0;i<f.p.length;i++){
       const p=f.p[i]
       if(!inside(p,limit))continue
@@ -97,11 +147,17 @@ export function planJunctions(fs,box){
     }
   }
   const signals=fs.filter(f=>f.tags.highway==='traffic_signals').flatMap(f=>f.controls||f.p)
+  const crosswalks=crossings?fs.filter(f=>f.tags.highway==='crossing').map(f=>f.p[0]):[]
+  // Ignore incidental intersections with other roads in the same halo,
+  // including when measuring how much space a nearby corner can use.
+  if(crossings)for(const [id,rays] of nodes){
+    if(rays.length>=3&&rays.some(r=>r.f.tags.highway==='motorway')&&!rays.some(r=>r.f.atGrade))nodes.delete(id)
+  }
   for(const rays of nodes.values()){
     if(rays.length<3||rays.length>4)continue
     const centre=rays[0].f.p[rays[0].i]
     if(!inside(centre,reach))continue
-    const j=layout(centre,rays.map(({f,i,step})=>approach(f,i,step,nodes)),signals)
+    const j=layout(centre,rays.map(({f,i,step})=>approach(f,i,step,nodes)),signals,crosswalks)
     if(j&&hits(j.box,pad(box,6)))out.push(j)
   }
   return out

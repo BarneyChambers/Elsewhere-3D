@@ -44,7 +44,7 @@ import {interactionStep,startInteraction,doorPhase,guardPassages} from './intera
 import {nearbyDoors,canReachPanel} from './pocket-doors.js'
 import {windowTarget,patchWindow} from './window-repair.js'
 import {tapLabel} from './household.js'
-import {cookInside,stoveLabel,switchLabel,flipSwitch,unitAt} from './room-power.js'
+import {cookInside,stoveLabel,switchLabel,flipSwitch,unitAt,unitName} from './room-power.js'
 import {airframes} from './airframes.js'
 import {restoreAircraft,integrateAircraft,unloadAircraft,parkedPlanes,parkBeforeTravel,aircraftSnapshot,boardAircraft,exitAircraft,aircraftStep} from './aircraft.js'
 import {aircraftTarget,doorScan,doorTarget,interactionView,objectTarget} from './targeting.js'
@@ -497,7 +497,7 @@ export class Game extends Survival{
     const road=a.road(p)
     this.street=this.room?.stairs?this.room.name+(this.room.level?'':' · Floor 1'):road&&road.d<28?road.name||'':this.room?.name||''
     const flat=unitAt(this.room,p)
-    if(flat)this.street+=' · Studio '+flat.letter
+    if(flat)this.street+=' · '+unitName(flat)
     if(this.seat){
       this.vaultHint=false
       this.prompt={item:this.seat.seat,action:'rise',label:'Stand up'}

@@ -10,14 +10,17 @@ import {inspection} from './occupied-study.js'
 import {viewAngle} from './inspection-projection.js'
 import {clockFace} from '../src/city-finish.js'
 import {needlework} from '../src/upholstery.js'
+import {stairFinishes} from '../src/stair-finishes.js'
 
 // Inspection lighting is independent of the survival simulation clock. Read
 // the finished GPU batch, with its original indexed positions and surfaces.
-function geometry(batch,y,outline){
+function geometry(batch,y,materials,outline){
   const {data,indices}=batch,n=data.length/STRIDE
   const c=new Float32Array(n*3),color=new THREE.Color()
+  let glass=false
   for(let i=0;i<n;i++){
     const k=i*STRIDE
+    if(data[k+8]===T.stairGlass)glass=true
     color.setHex(data[k+9]).toArray(c,i*3)
   }
   const g=new THREE.BufferGeometry()
@@ -28,8 +31,22 @@ function geometry(batch,y,outline){
   const mask=new Uint8Array(n)
   if(outline)for(const i of outline)mask[i]=1
   g.setAttribute('picked',new THREE.BufferAttribute(mask,1))
-  g.setIndex(new THREE.BufferAttribute(indices,1))
-  const geometry=new THREE.Mesh(g)
+  // Study batches retain the original triangle order for picking. Split a
+  // private copy of the index only when we need the transparent draw.
+  if(glass){
+    const split=new indices.constructor(indices.length)
+    let head=0,tail=indices.length
+    for(let k=0;k<indices.length;k+=3){
+      const pane=data[indices[k]*STRIDE+8]===T.stairGlass
+      const at=pane?(tail-=3):head
+      if(!pane)head+=3
+      for(let i=0;i<3;i++)split[at+i]=indices[k+i]
+    }
+    g.setIndex(new THREE.BufferAttribute(split,1))
+    g.addGroup(0,head,0)
+    g.addGroup(head,indices.length-head,1)
+  }else g.setIndex(new THREE.BufferAttribute(indices,1))
+  const geometry=new THREE.Mesh(g,glass?materials:materials[0])
   geometry.position.y=-y
   geometry.castShadow=geometry.receiveShadow=true
   return geometry
@@ -48,6 +65,10 @@ float grain(vec2 p){
   vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(noise1(a),noise1(a+vec2(1,0)),f.x),
      mix(noise1(a+vec2(0,1)),noise1(a+1.),f.x),f.y);
+}
+// The offline viewer does not load the game's texture array.
+vec3 tex(int layer,vec2 uv){
+  return vec3(grain(uv*(layer==13?9.:37.)));
 }
 float blocks(vec2 p,float w){
   vec2 t=abs(fract(p)-.5);
@@ -79,7 +100,17 @@ function pigment(mark){
         vec3 dye=diffuseColor.rgb;
         float sheen=.68;
         if(id==${T.partitionGlass}&&mod(floor(gl_FragCoord.x)+3.*floor(gl_FragCoord.y),9.)>0.)discard;
-        if(id==${T.clock}){
+        if((id>=${T.stairCarpet}&&id<=${T.paintedRiser})||id==${T.dressedStone}){
+          int m=id;
+          vec2 worldXZ=rp.xz;
+          vec3 vp=rp;
+          vec2 st=chart;
+          vec3 albedo=dye;
+          float spec=0.,shine=0.;
+          ${stairFinishes}
+          dye=albedo;
+          sheen=.844-spec-shine;
+        }else if(id==${T.clock}){
           vec2 st=chart;
           float dialTime=608.;
           ${clockFace}
@@ -156,10 +187,21 @@ export function viewer(canvas){
   const base=new RenderPass(scene,camera)
   const ao=new GTAOPass(scene,camera,4,4,undefined,{radius:.33,distanceExponent:1.74,
     thickness:1.15,distanceFallOff:.92,scale:1.1,samples:16})
+  // Game batches include walls whose winding faces inward. The depth and
+  // normals used for contact shadows must see exactly the same faces as
+  // pigment(), otherwise solid posts appear to be hollow at close range.
+  ao.normalMaterial.side=THREE.DoubleSide
+  ao.normalMaterial.flatShading=true
   ao.blendIntensity=.94
   const glow=new UnrealBloomPass(new THREE.Vector2(4,4),.121,.32,1.012)
   for(const pass of [base,ao,glow,new OutputPass()])composer.addPass(pass)
-  const mark={value:1},material=pigment(mark)
+  const mark={value:1}
+  const railGlass=new THREE.MeshStandardMaterial({
+    vertexColors:true,roughness:.14,opacity:.17,
+    transparent:true,depthWrite:false,side:THREE.DoubleSide
+  })
+  railGlass.forceSinglePass=true
+  const materials=[pigment(mark),railGlass]
   const t=new THREE.Group()
   let companion
   const hemi=new THREE.HemisphereLight(0xfff5e7,0xe0c3a8,1.24)
@@ -290,19 +332,16 @@ export function viewer(canvas){
         companion=null
         for(const b of data.batches){
           if(!b.indices.length)continue
-          const obj=geometry(b,data.room.y,b===data.batches[0]?data.selected?.outline:null)
-          obj.material=material
+          const obj=geometry(b,data.room.y,materials,b===data.batches[0]?data.selected?.outline:null)
           t.add(obj)
         }
         if(data.court){
-          const shell=geometry(data.court,data.room.y)
-          shell.material=material
+          const shell=geometry(data.court,data.room.y,materials)
           t.add(shell)
         }
         if(data.adjacent){
           const {mesh,room}=data.adjacent
-          companion=geometry(mesh,data.room.y)
-          companion.material=material
+          companion=geometry(mesh,data.room.y,materials)
           companion.position.x=room.center[0]-data.room.center[0]
           companion.position.z=room.center[1]-data.room.center[1]
           t.add(companion)

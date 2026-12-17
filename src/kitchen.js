@@ -40,7 +40,8 @@ function lower(g,f,s,r,runDepth=f.d){
     const count=drawers?3:1
     for(let j=0;j<count;j++){
       const dy=(h-.202)/count,b=.13+dy*j
-      box(x,z-.032,b,step-.016,dy-.013,.045,tone,T.wood)
+      if(g.m.lightDetail)face(x,z-.0095,b,step-.016,dy-.013,tone,T.wood,0,step/2,dy/2)
+      else box(x,z-.032,b,step-.016,dy-.013,.045,tone,T.wood)
       if(!s.modern&&!drawers){
         face(x,z-.007,b+.051,step-.095,dy-.111,scale(tone,.81),T.wood)
         face(x,z-.006,b+.066,step-.124,dy-.139,scale(tone,1.028),T.wood)
@@ -103,8 +104,13 @@ function hob(g,f,s,r){
   const nx=w>1.79?2:1
   for(let i=0;i<nx;i++)for(let k=0;k<2;k++){
     const dx=width*((i+.5)/nx-.5),z=(k-.5)*.214
-    g.pole(x+dx,z,h+.019,.007,.092,gas?steel:0x8a8475,T.metal,10)
-    g.pole(x+dx,z,h+.026,.006,.08,black,T.metal,10)
+    if(g.m.lightDetail){
+      g.inset(x+dx,z,h+.026,.092,gas?steel:0x8a8475,T.metal)
+      g.inset(x+dx,z,h+.032,.08,black,T.metal)
+    }else{
+      g.pole(x+dx,z,h+.019,.007,.092,gas?steel:0x8a8475,T.metal,10)
+      g.pole(x+dx,z,h+.026,.006,.08,black,T.metal,10)
+    }
     if(gas){
       g.pole(x+dx,z,h+.032,.018,.053,0x404140,T.metal,8)
       for(const a of [0,Math.PI*.5])g.box(x+dx,z,h+.043,.204,.015,.016,metal,T.metal,a)
@@ -170,7 +176,7 @@ function cupboards(g,f,s,r,top){
     if(x<=edge+.008)return
     const width=x-edge
     face((edge+x)/2,z,h,width,1.666,s.tile,dark?T.wallTile:T.ceramic,0,width*1.31,2.43)
-    if(dark){
+    if(dark&&!g.m.lightDetail){
       for(let j=0;j<10;j++)face((edge+x)/2,z+.003,h+.154+j*.158,width,.004,scale(s.tile,1.51))
       for(let j=0;j<10;j++)for(let X=edge+.181+(j%2)*.197;X<x;X+=.394)
         face(X,z+.003,h+j*.158,.004,.153,scale(s.tile,1.36))
@@ -210,7 +216,8 @@ function cupboards(g,f,s,r,top){
       const n=Math.max(1,Math.round(w/.49))
       for(let j=0;j<n;j++){
         const at=x+w*((j+.5)/n-.5)
-        box(at,z+.329,1.501,w/n-.012,.892,.027,s.cabinets,T.wood)
+        if(g.m.lightDetail)face(at,z+.343,1.501,w/n-.012,.892,s.cabinets,T.wood,0,w/n/2,.446)
+        else box(at,z+.329,1.501,w/n-.012,.892,.027,s.cabinets,T.wood)
         box(at,z+.354,1.584,.14,.018,.027,s.hardware,T.brass)
       }
       box(x,z+.258,1.467,w-.052,.019,.041,0xffc678,T.light)

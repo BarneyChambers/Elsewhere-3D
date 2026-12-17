@@ -1,6 +1,6 @@
 import {RUN_SPEED,CROUCH_RUN_SPEED} from './pace.js'
 import {add,clamp,decay,dist,dist2,dot,facing,heading,right,sub,turn,unit} from './geo.js'
-import {inWell} from './stairs.js'
+import {onFlight} from './stair-frame.js'
 import {boardingPartner} from './passenger.js'
 import {settle} from './company.js'
 import {depthAt} from './swim.js'
@@ -123,7 +123,7 @@ export function updatePartner(g,dt){
     return
   }
   if(g.tick%7===0)settle(g)
-  const room=g.space.room(a.p,a.y),well=room?.stairs&&inWell(room.stairs,a.p,.26)
+  const room=g.space.room(a.p,a.y),well=room?.stairs&&onFlight(room.stairs,a.p,a.y,.26)
   const z=!g.driving&&a.immersion<.48&&!well&&enemy(g,a)
   a.foe=z?.p??null
   const guard=defend(g,a,z,dt)
@@ -174,4 +174,3 @@ export function companionPose(g,a){
       wet:g.wet,packSnow:g.packSnow,tracks:g.tracks,speed:a.speed,sound:(kind,q)=>g.sound(kind,q,.38)},p,side)
   }
 }
-

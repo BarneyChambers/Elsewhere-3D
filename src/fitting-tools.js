@@ -9,6 +9,11 @@ export function streetFitting(g,f,s){
   switch(type){
     case 'partition':case 'hearth':return false
     case 'cot':case 'bed':
+      if(f.berth){
+        for(const sign of [-1,1])box(0,sign*(d/2-.046),0,w,h,.081,s.wood,T.wood)
+        for(const b of [.198,h-.494])box(0,0,b,w,.205,d-.123,s.fabric,T.knit)
+        break
+      }
       box(0,0,0,w,h*.57,d,s.wood,T.wood)
       box(0,0,h*.57,w,h*.43,d,s.fabric,T.cloth)
       box(-w*.34,0,h,w*.19,.095,d*.84,0xe1dacb,T.cloth)
@@ -73,10 +78,20 @@ export function fittingFrame(m,f,y){
   const rod=(x,z,b,X,Z,B,r,c,t=T.metal,n=6,r2=r,cap=false)=>m.beam(pt(x,z,b),pt(X,Z,B),r,c,t,n,r2,cap)
   const pole=(x,z,b,h,r,c,t=T.solid,n=9,r2=r,cap=true)=>m.pole(q(x,z),y+b,h,r,c,t,n,r2,cap)
   const disc=(x,z,b,r,c,t=T.solid,n=12)=>{
+    if(m.lightDetail)n=Math.min(n,r<.036?5:r<.105?7:10)
     const start=m.n,dir=at(v,0)
     for(let i=0;i<n;i++){
       const a=Math.cos(TAU*i/n),s=Math.sin(TAU*i/n)
       m.vertex(pt(x+r*a,z,b+r*s),dir,(1+a)*.5,(1+s)*.5,t,c)
+      if(i>1)m.indices.push(start,start+i-1,start+i)
+    }
+  }
+  // A shallow ring flush with a surface, such as the inset of a hob.
+  function inset(x,z,b,r,c,t,n=10){
+    const start=m.n
+    for(let i=0;i<n;i++){
+      const a=Math.cos(TAU*i/n),s=Math.sin(TAU*i/n)
+      m.vertex(pt(x+r*a,z-r*s,b),[0,1,0],(1+a)*.5,(1+s)*.5,t,c)
       if(i>1)m.indices.push(start,start+i-1,start+i)
     }
   }
@@ -85,16 +100,16 @@ export function fittingFrame(m,f,y){
   function cushion(x,z,b,w,h,d,c,t=T.cloth,a=0,bevel=.065){
     const e=axis(a),s=normal(e),origin=q(x,z)
     const radius=Math.min(bevel,w*.16,d*.16,h*.39)
-    const n=12,base=m.n
+    const layers=m.lightDetail?3:4,steps=m.lightDetail?2:3,n=4*steps,base=m.n
     const point=(x,z,h)=>at(add(add(origin,e,x),s,z),y+b+h)
     const centre=point(0,0,h)
-    for(let j=0;j<4;j++){
-      const rim=j===0||j===3
-      const height=j===0?0:j===1?radius:j===2?h-radius:h-.006
+    for(let j=0;j<layers;j++){
+      const rim=j===0||j===layers-1
+      const height=j===0?0:j===layers-1?h-.006:layers===3?h*.5:j===1?radius:h-radius
       const r=rim?.39*radius:radius
       const color=j===0?scale(c,.74):j===1?scale(c,.93):c
       for(let i=0;i<n;i++){
-        const side=Math.floor(i/3),angle=(side+(i%3)*.5)*Math.PI/2
+        const side=Math.floor(i/steps),angle=(side+(i%steps)/(steps-1))*Math.PI/2
         const dx=Math.cos(angle),dz=Math.sin(angle)
         const x=(side===0||side===3?1:-1)*(w/2-radius)+r*dx
         const z=(side<2?1:-1)*(d/2-radius)+r*dz
@@ -103,14 +118,14 @@ export function fittingFrame(m,f,y){
         m.vertex(point(x,z,height),norm,.5+x/w,.5+z/d,t,color)
         const k=base+j*n+i,l=base+j*n+(i+1)%n
         if(j)m.indices.push(k-n,k,l,l,l-n,k-n)
-        if(j===3)m.indices.push(k,base+4*n,l)
+        if(j===layers-1)m.indices.push(k,base+layers*n,l)
         if(j===0&&i>1)m.indices.push(base,k-1,k)
       }
     }
     m.vertex(centre,[0,1,0],.5,.5,t,c)
   }
   const subframe=(x,z,b=0,a=0)=>fittingFrame(m,{p:q(x,z),u:axis(a)},y+b)
-  return {m,f,y,q,u,v,pt,axis,box,flat,face,rod,pole,disc,cushion,subframe}
+  return {m,f,y,q,u,v,pt,axis,box,flat,face,rod,pole,disc,inset,cushion,subframe}
 }
 
 export const metal=0x373636,ivory=0xe8dfcf,brass=0xc48e43,steel=0xa1a8a5,black=0x1d2022
@@ -176,7 +191,10 @@ export function books(g,x,z,b,w,h,r,flat=false){
     const height=h*r(.71,1),tone=r.pick(colors)
     if(width<.017)break
     const X=x+cursor+width/2,Z=z+r(-.016,.016)
-    box(X,Z,b,width-.005,height,.196,tone,T.cloth)
+    if(g.m.lightDetail&&j&&j+1<count&&w/2>cursor+width+.017){
+      face(X,Z+.098,b,width-.005,height,tone,T.cloth,0,width/2,height/2)
+      g.flat(X,Z,b+height,width-.005,.196,ivory,T.cloth)
+    }else box(X,Z,b,width-.005,height,.196,tone,T.cloth)
     face(X,Z+.099,b+height*.71,width*.74,.014,ivory)
     if(j%3===0)face(X,Z+.099,b+height*.147,width*.77,.008,brass)
     cursor+=width

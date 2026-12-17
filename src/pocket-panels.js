@@ -1,10 +1,17 @@
-import {basis,scale} from './geo.js'
+import {at as point,basis,scale} from './geo.js'
 import {T,STRIDE} from './mesh.js'
 import {openAmount} from './interaction.js'
 
 const lining=0x424846,seal=0x242a29
 const paint=[0x35575a,0x667064,0xb39870,0x6b4344]
 const grain=[0xa57143,0x895333,0x825b3d,0x75462e]
+
+// Preserve both exposed surfaces of a detail that sits flush against
+// solid timber. Its buried back and the 3 mm edges need no draw faces.
+function veneer(m,f,at,x,z,y,width,height,colour,texture,side){
+  const half=width*.5*side
+  m.wall(at(x-half,z),at(x+half,z),f.y+y,height,colour,texture)
+}
 
 export function doorTrack(m,f,coarse){
   const at=basis(f.p,f.u),width=f.w+.055,deep=f.leaves===2
@@ -18,15 +25,21 @@ export function doorTrack(m,f,coarse){
     for(const sign of [-1,1]){
       const z=sign*(depth/2+.006)
       const c=f.finish==='wet'?0xbac4bc:f.finish==='clinical'?0xc3ceca:grain[f.tone]
-      m.box(at(x,z),f.y+.044,f.pocket-.047,2.042,.008,c,
-        f.finish==='wet'?T.wallTile:f.finish==='clinical'?T.limewash:T.wood,f.u)
-      m.box(at(-.667,z),f.y+.023,.063,2.066,.028,lining,T.metal,f.u)
+      const t=f.finish==='wet'?T.wallTile:f.finish==='clinical'?T.limewash:T.wood
+      if(m.lightDetail){
+        veneer(m,f,at,x,z+sign*.004,.044,f.pocket-.047,2.042,c,t,sign)
+        veneer(m,f,at,-.667,z+sign*.014,.023,.063,2.066,lining,T.metal,sign)
+      }else{
+        m.box(at(x,z),f.y+.044,f.pocket-.047,2.042,.008,c,t,f.u)
+        m.box(at(-.667,z),f.y+.023,.063,2.066,.028,lining,T.metal,f.u)
+      }
     }
   }
   const start=m.n
   m.box(at(0,0),f.y+2.063,width,.058,depth+.012,metal,T.metal,f.u,true)
   if(!coarse)for(const z of deep?[-.023,.023]:[0]){
     m.box(at(0,z),f.y+2.057,width,.007,.018,seal,T.metal,f.u,true)
+    if(m.lightDetail)continue
     for(const hand of [-1,1]){
       m.box(at(0,z+hand*.016),f.y+2.049,width,.017,.011,lining,T.metal,f.u,true)
       m.box(at(hand*.573,z),f.y+2.038,.044,.027,.026,metal,T.metal,f.u,true)
@@ -39,7 +52,7 @@ function fingerPull(m,f,at,x,z){
   const first=m.n
   const alloy=f.steel?0xc0cac6:0xd7a765,lip=f.steel?0x576260:0x815837
   for(const s of [-1,1]){
-    const strip=(dx,dy,d,w,h,col)=>m.box(at(x+dx,z+s*d),f.y+f.handle+dy,w,h,.004,col,T.metal,f.u,true)
+    const strip=(dx,dy,d,w,h,col)=>veneer(m,f,at,x+dx,z+s*(d+.002),f.handle+dy,w,h,col,T.metal,s)
     // A recessed grip on each face, with a shadow, bevel, two fixings
     // and an exposed lip that remains outside the pocket when parked.
     strip(0,-.131,.021,.096,.262,lip)
@@ -50,6 +63,19 @@ function fingerPull(m,f,at,x,z){
     for(const y of [-.109,.101])strip(0,y,.028,.009,.009,lining)
   }
   m.observe?.(first,'recessedPull')
+}
+
+// Both bezels move with the leaf. The narrow bore sits inside the
+// raised face of fielded doors, with a dark barrel and a glass centre.
+export function viewer(m,f,at,x,z){
+  const start=m.n,y=f.y+1.548
+  const alloy=f.steel?0xbbc7c8:0xd6b274
+  for(const sign of [-1,1]){
+    const p=d=>point(at(x,z+d*sign),y)
+    m.beam(p(.018),p(.031),.019,alloy,T.metal,8,.015,true)
+    m.beam(p(.031),p(.033),.009,seal,T.glass,6,.007,true)
+  }
+  m.observe?.(start,'peephole')
 }
 
 export function pocketLeaf(m,f,coarse,motion){
@@ -66,7 +92,7 @@ export function pocketLeaf(m,f,coarse,motion){
     if(!coarse){
       for(const s of [-1,1]){
         const face=(dx,y,offset,b,h,c,t=skin)=>
-          m.box(at(x+dx,z+s*offset),f.y+y,b,h,.003,c,t,f.u,true)
+          veneer(m,f,at,x+dx,z+s*(offset+.0015),y,b,h,c,t,s)
         const field=w-.292
         if(screen){
           face(0,.34,.02,field,1.546,0xd9cbaa,T.frosted)
@@ -89,6 +115,7 @@ export function pocketLeaf(m,f,coarse,motion){
         for(const k of [-1,1])face(k*(w/2-.018),.041,.021,.022,1.988,trim)
       }
       if(lead)fingerPull(m,f,at,f.w/2-.074,z)
+      if(lead&&(f.role==='apartment'||f.role==='studioApartment'))viewer(m,f,at,x,z)
     }
     motion?.push({f,start,end:m.n,travel:lead?f.travel:f.travel/2,open:0})
   }

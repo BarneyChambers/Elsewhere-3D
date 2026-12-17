@@ -79,6 +79,7 @@ export function roomPalette(room,base){
 
 export function occupiedFinish(room){
   const b=room.brief,f=room.finish
+  if(room.subdivision)return {...f,wall:T.limewash,tex:T.terrazzo,color:room.subdivision.warm?0xbba886:0x8d9089}
   if(room.office)return {...f,cold:true,shade:'panel',wall:T.limewash}
   if(room.workplace){
     const t=room.workplace

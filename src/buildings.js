@@ -366,7 +366,7 @@ export function building(tile,f){
       door.bay=parking.g.offset
       openGarage(tile,room,parking.g,style)
     }
-    const s=room.stairs=parking?(parking.stairs?{...parking.stairs,y}:null):fitStairs(f,e,y,levels,dy,tile.seed,room.hall)
+    const s=room.stairs=parking?(parking.stairs?{...parking.stairs,y}:null):fitStairs(f,e,y,levels,dy,tile.seed,room.hall,room.business)
     if(s){
       ceiling=s.ceiling
       stairBarriers(tile,s)
