@@ -1,6 +1,6 @@
 # Multiplayer acceptance ledger
 
-17 December 2026 · deployment 8ba6d72023cb · atlas 6fab93b
+17 December 2026 · deployment 4797b7bd323d · atlas 6fab93b
 
 ## Verified on the deployed service
 
@@ -8,7 +8,7 @@
 - Two independent WebSocket clients on the public service saw each other move, switch weapons, aim, shoot, reload, jump, land and crouch. Both saved and the guest returned with the same ammunition.
 - In a different live Survival world, both clients shot infected. Each received one kill. Both saw both deaths and the guest reopened with the same kills and ammunition.
 - Two headless Chrome clients used the verified local HTML against the public WSS service. Both rendered the peer and received the other client's 11 shots exactly once. F8 opened and closed.
-- The three temporary test rooms were removed after the sessions. The two original catalogue entries retained their timestamps. No original character was used for gameplay tests.
+- The temporary test rooms were removed after the sessions. The two original catalogue entries retained their timestamps. No original character was used for gameplay tests.
 
 ## Scenario coverage
 
@@ -16,8 +16,8 @@
 | --- | --- | --- |
 | A · Two friends | Live two-way action, combat and graphical tests above. Automated local clients also gathered supplies, built a barricade, spawned a car and reopened guest-first. | Play through the entire sequence together in live browsers with different devices, including environmental interactions and audio. |
 | B · Cooperative combat | Ten simulated players fought roughly 100 infected in the same generated town in both local WSS and isolated Vultr runs. Kill visibility and restart were checked. | Coordinated indoor fights with human aim, varied weapons and simultaneous construction or looting. |
-| C · Dense town | Local 50-player WSS run reached 250 infected and 105 shared kills. Two Chrome clients also rendered 48 extra actors in Exploration. | Combine full-density infected with graphical play, varied routes and long sessions. The host did not sustain the requested 10 Hz at 50 in Survival. |
-| D · Large stress | Local 100-player WSS run reached 500 infected and 120 shared kills. The 200-player WSS run reached 1,000 infected but delivered only 0.75 snapshots per second. All 65 credited deaths converged. | The 100-player trial was overloaded. Neither 100 nor 200 is supported as a production population. |
+| C · Dense town | Local 50-player WSS run reached 250 infected and 105 shared kills. Two Chrome clients also rendered 48 extra actors in Exploration and in a separate Survival trial that reached 250 infected. | Exercise different weapons, moving vehicles, building interiors, longer sessions and more graphics hardware. The host did not sustain the requested 10 Hz at 50 in Survival. |
+| D · Large stress | Local 100-player WSS run reached 500 infected and 120 shared kills. At 100 seats an overloaded clock initially suppressed remote browser shots. After the timing fix, the other browser presented all 22 measured shots once. The 200-player WSS run reached 1,000 infected but delivered only 0.75 snapshots per second. All 65 credited deaths converged. | The 100-player trial was overloaded. Neither 100 nor 200 is supported as a production population. |
 | E · High latency | Two graphical clients at 100 and 250 ms retained immediate local firing feedback. A separate sweep included 0, 20, 50 and 150 ms. | Test lower-tier devices, different regions, full-size displays, moving vehicles and sustained physical input. |
 | F · Loss and jitter | 1%, 3%, 5% and 10% kernel drop trials passed with TLS and application jitter. Separate trials introduced ordered stalls, duplicates, bandwidth limits and reconnects. | Long-haul retransmission, correlated wireless loss, cellular handoff and realistic congestion during a firefight. |
 | G · Persistence | Existing backups opened, guests resumed, deaths survived restarts and stale sockets or failed revisions could not overwrite accepted state in regression tests. | Disaster recovery onto an independent host and prolonged inventory, seat and construction contention. |
@@ -33,6 +33,6 @@
 
 ## Regression and release checks
 
-The atlas suite passed 781 tests and the game suite passed 1,776. These tests cover far more than networking. Specific network evidence is in the [measurements](Network-results.md). The [operations guide](Multiplayer.md) describes reproduction and recovery.
+The atlas suite passed all 781 tests. The game passed all 1,776 initial tests and all 1,777 tests after adding the slow-clock regression. These tests cover far more than networking. Specific network evidence is in the [measurements](Network-results.md). The [operations guide](Multiplayer.md) describes reproduction and recovery.
 
 Extended soak testing remains open. Short diagnostic runs cannot establish long-term memory stability.

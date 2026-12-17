@@ -15,7 +15,7 @@ import {join} from 'node:path'
 import {setTimeout as pause} from 'node:timers/promises'
 import {parseArgs} from 'node:util'
 import {WebSocket} from 'ws'
-import {setEnvironmentData} from 'node:worker_threads'
+import {stressHorde} from './net-horde.mjs'
 
 const defaults={players:2,seconds:10,rtt:0,jitter:0,loss:0,kbps:0,duplicate:0,hz:30,snapHz:10,heap:1024,seed:17,horde:0}
 const options=Object.fromEntries(Object.keys(defaults).map(k=>[k,{type:'string'}]))
@@ -34,17 +34,7 @@ assert(!values.survival||!values.travel,'Travel requires Exploration')
 assert(!values.horde||(horde&&[250,500,1000].includes(values.horde)),'--horde requires Survival and 250, 500 or 1000 infected')
 // Replace only the worker constructor imported by this loopback room.
 // No test command, setting or bootstrap is exposed by the shipped gateway.
-let hook
-if(values.horde){
-  const {registerHooks}=await import('node:module')
-  const gateway=new URL('./dedicated-room.mjs',import.meta.url).href
-  setEnvironmentData('stressHorde',{players,count:values.horde})
-  hook=registerHooks({resolve(specifier,context,next){
-    if(context.parentURL===gateway&&specifier==='node:worker_threads')
-      return {url:new URL('./net-horde.mjs',import.meta.url).href,shortCircuit:true}
-    return next(specifier,context)
-  }})
-}
+const hook=values.horde?await stressHorde(players,values.horde):null
 const {attachRooms}=await import('./rooms.mjs')
 hook?.deregister()
 const now=()=>performance.now()

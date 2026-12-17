@@ -1,5 +1,19 @@
-// Loopback load fixture. Only net-sockets.mjs redirects a worker here.
-import {Worker as NativeWorker,isMainThread,getEnvironmentData} from 'node:worker_threads'
+// Loopback load fixture. Only the benchmark runners redirect workers here.
+import {Worker as NativeWorker,isMainThread,getEnvironmentData,setEnvironmentData} from 'node:worker_threads'
+
+// Intercept only the benchmark gateway while importing it. The server
+// package never imports this module or accepts fixture commands.
+export async function stressHorde(players,count){
+  if(![250,500,1000].includes(count))throw Error('Choose 250, 500 or 1000 infected')
+  const {registerHooks}=await import('node:module')
+  const gateway=new URL('./dedicated-room.mjs',import.meta.url).href
+  setEnvironmentData('stressHorde',{players,count})
+  return registerHooks({resolve(specifier,context,next){
+    if(context.parentURL===gateway&&specifier==='node:worker_threads')
+      return {url:import.meta.url,shortCircuit:true}
+    return next(specifier,context)
+  }})
+}
 
 export class Worker extends NativeWorker{
   constructor(url,options){

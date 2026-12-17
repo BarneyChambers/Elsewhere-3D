@@ -64,3 +64,24 @@ test('packet jitter does not alter time between server samples or reverse a stra
   assert.ok(motion.jitter>10&&motion.delay>105&&motion.delay<=180)
   assert.ok(motion.frames.length<=8)
 })
+
+test('sustained slow simulation cannot age out fresh shots or pin new remote movement',()=>{
+  const {g,motion,sample}=runner()
+  sample(0)
+  const serials=[]
+  let x=0
+  for(let i=1;i<=45;i++){
+    const at=100*i,arrival=250*i
+    g.shotFX={time:at/1000,id:'fw003',serial:i}
+    sample(at,arrival)
+    for(let j=0;j<250;j+=10){
+      const current=motion.sample(arrival+j)
+      assert.ok(current.p[0]>=x)
+      x=current.p[0]
+      serials.push(...current.events.filter(e=>e[2]==='shot').map(e=>e[4]))
+    }
+  }
+  assert.deepEqual(serials,Array.from({length:45},(_,i)=>i+1))
+  assert.equal(motion.sample(12000).speed,0)
+  assert.ok(x<=18.361)
+})

@@ -1,6 +1,6 @@
 // Run against a local built checkout only. Requires Playwright on NODE_PATH
 // (or installed locally) and Chrome. No hooks are shipped in the game.
-// node tools/net-browser.mjs [checkout] [report.json] [seconds per RTT] [players] [RTTs,ms]
+// node tools/net-browser.mjs [checkout] [report.json] [seconds per RTT] [players] [RTTs,ms] [Survival infected count]
 // Always two graphical clients. Extra seats are loopback WebSocket clients
 // with no artificial delay. They move, aim and fire from the same spawn.
 import {createRequire} from 'node:module'
@@ -11,6 +11,7 @@ import {resolve,join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {setTimeout as wait} from 'node:timers/promises'
 import {WebSocket as GuestSocket} from 'ws'
+import {stressHorde} from './net-horde.mjs'
 
 const {chromium}=createRequire(import.meta.url)('playwright')
 const root=resolve(process.argv[2]||fileURLToPath(new URL('..',import.meta.url)))
@@ -21,7 +22,12 @@ const latencies=(process.argv[6]||'0,20,50,100,150,250').split(',').map(Number)
 if(!Number.isInteger(players)||players<2||players>200)throw Error('Use 2–200 players.')
 if(latencies.some(n=>!Number.isInteger(n)||n<0||n>2000))throw Error('Enter RTTs in milliseconds.')
 if(!Number.isFinite(seconds)||seconds<1||seconds>3600)throw Error('Use 1–3600 seconds per measurement.')
+const horde=Number(process.argv[7]||0)
+if(![0,250,500,1000].includes(horde))throw Error('Choose 0, 250, 500 or 1000 infected')
+if(horde&&root!==fileURLToPath(new URL('..',import.meta.url)).slice(0,-1))throw Error('Use this checkout for Survival')
+const hook=horde?await stressHorde(players,horde):null
 const {createGameServer}=await import(pathToFileURL(join(root,'tools/serve.mjs')))
+hook?.deregister()
 const game=await readFile(join(root,'dist/Elsewhere 3D.html'),'utf8')
 const build=game.match(/data-payload="build">"([a-f0-9]{64})"/)?.[1]
 // Give the harness a reference to the actual running app. Fail closed if
@@ -31,25 +37,26 @@ if(!build||!marker.test(game))throw Error('Rebuild the game or update the net-br
 const dir=await mkdtemp(join(tmpdir(),'elsewhere-chrome-'))
 const page=join(dir,'game.html')
 await writeFile(page,game.replace(marker,';globalThis.__game=new $1;})();</script>'))
-const local=createGameServer({page,serverBuild:build,dedicated:true,worldDir:dir,maxPlayers:players})
+const heapMb=players>100?8192:players>50?4096:2048
+const local=createGameServer({page,serverBuild:build,dedicated:true,worldDir:dir,maxPlayers:players,heapMb})
 local.server.listen(0,'127.0.0.1')
 await once(local.server,'listening')
 const origin='http://127.0.0.1:'+local.server.address().port
 const viewport={width:960,height:540}
 const results={build,node:process.version,platform:platform(),cpu:cpus()[0].model,threads:cpus().length,
   ramGiB:Math.round(totalmem()/2**30),viewport,quality:0,adaptive:false,seconds,
-  players,graphical:2,mode:'explore',seed:'Rye',nonce:2,conditions:[]}
+  players,graphical:2,heapMb,horde,mode:horde?'survival':'explore',seed:'Rye',nonce:2,conditions:[]}
 
 // Synthetic DOM inputs traverse the normal canvas handlers in drag mode.
 // Measure to the end of render submission, not physical display scanout.
-function instrument(){
+function instrument(mode){
   window.__rtt=0
   localStorage.setItem('elsewhere-3d.options',JSON.stringify({captureMouse:false,quality:0,adaptive:false,mute:true,fps:true}))
   window.WebSocket=class extends WebSocket{
     send(data){
       if(typeof data==='string'&&data.includes('"type":"host"')){
         const hello=JSON.parse(data)
-        if(hello.type==='host')data=JSON.stringify({...hello,nonce:2})
+        if(hello.type==='host')data=JSON.stringify({...hello,nonce:2,mode})
       }
       const send=()=>{if(this.readyState===1)super.send(data)}
       if(window.__rtt)setTimeout(send,window.__rtt/2)
@@ -91,7 +98,7 @@ function exercise(){
     const trace=g.shots?.trace?.filter(e=>e.serial>r.serial)||[],p=app.online.replica?.prediction
     return {frames:r.frames,camera:r.camera,movement:r.movement,fire:r.fire,shots:r.shots,remoteShots:r.remoteShots,
       misses:r.misses,peerFrames:r.peerFrames,rigFrames:r.rigFrames,distance:r.distance,ping:app.online.rtt,
-      maxPeers:r.seen,projectedFrames:r.projected,maxBatched:r.batched,
+      maxPeers:r.seen,peakInterest:r.infected,peakActive:r.alive,dead:g.dead,projectedFrames:r.projected,maxBatched:r.batched,
       rigDecodes:view.peerView.decodes,rigReuses:view.peerView.reused,
       remote:r.remote,local:r.local,
       corrections:p&&p.corrections-r.corrections,visibleCorrections:p&&p.visible-r.visible,
@@ -120,6 +127,8 @@ function exercise(){
       const a=view.project(g.peer.p,g.peer.y+1)
       if(a&&a.x>0&&a.x<1&&a.y>0&&a.y<1)r.projected++
     }
+    r.infected=Math.max(r.infected||0,g.enemies.length)
+    r.alive=Math.max(r.alive||0,app.online.monitor?.net?.zombies||0)
     r.seen=Math.max(r.seen,g.peers?.length||Number(!!g.peer))
     r.batched=Math.max(r.batched,view.peerView.distant?.length||0)
     if(view.peerView.actor?.root.visible||view.peerView.order?.some(v=>v.actor?.root.visible))r.rigFrames++
@@ -192,6 +201,7 @@ function joinGuest(room,index){
     if(m.type==='welcome')send({type:'load'})
     if(m.type==='ready')send({type:'active'})
     if(m.type!=='frame')return
+    results.peakActive=Math.max(results.peakActive||0,m.net?.zombies||0)
     view=m.data.seq
     if(bot.timer)return
     const act=data=>send({type:'action',seq:++seq,data})
@@ -212,7 +222,7 @@ async function open(room){
   clients.push(client)
   client.setDefaultTimeout(120000)
   client.on('pageerror',e=>console.error('Browser exception',e.name,e.message.slice(0,140)))
-  await client.addInitScript(instrument)
+  await client.addInitScript(instrument,results.mode)
   await client.goto(origin+'/?capture=off'+(room?'#join='+room:''),{waitUntil:'domcontentloaded'})
   if(!room)await client.evaluate(()=>window.__game.lobby())
   await client.waitForFunction(()=>window.__game?.panelId==='multiplayer'&&!window.__game.data.checking)
@@ -240,8 +250,10 @@ try{
   await each(c=>c.waitForFunction(()=>window.__game.playing&&window.__game.game.peer))
   if(players>2)await each(c=>c.waitForFunction(n=>window.__game.game?.peers?.length===n-1,players))
   console.log('Two clients playing')
-  await each(c=>c.evaluate(()=>window.__game.online.command({cmd:'pack',kind:'selectGun',k:'fw003'})))
-  await each(c=>c.waitForFunction(()=>window.__game.game.equip.gun==='fw003'))
+  const gun=horde?'burst':'fw003'
+  if(horde&&await host.evaluate(()=>window.__game.game.mode)!=='survival')throw Error('Expected Survival world')
+  await each(c=>c.evaluate(k=>window.__game.online.command({cmd:'pack',kind:'selectGun',k}),gun))
+  await each(c=>c.waitForFunction(k=>window.__game.game.equip.gun===k,gun,{timeout:15000}))
   if(await host.evaluate(()=>!!window.__game.online.monitor)){
     await host.keyboard.press('F8')
     await host.waitForFunction(()=>{
@@ -273,6 +285,7 @@ try{
     results.conditions.push(row)
     console.log(JSON.stringify(row))
     await writeFile(target,JSON.stringify(results,null,2)+'\n')
+    if(horde&&row.clients.some(r=>r.dead||!r.peakInterest))throw Error('Missing live Survival sample.')
     if(row.clients.some(r=>!r.mouseToDrawMs.n||!r.rigFrames||r.maxPeers<players-1))throw Error('Missing camera or peer samples.')
   }
 }catch(error){

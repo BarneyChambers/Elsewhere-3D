@@ -68,12 +68,14 @@ node tools/net-sockets.mjs --tls --players 50 --heap 2048 --survival --horde 250
 node tools/net-sockets.mjs --tls --players 100 --heap 4096 --survival --horde 500 --together --seconds 12 --rtt 100 --jitter 10 --loss 3 --duplicate 5 --restart
 node tools/net-sockets.mjs --tls --players 200 --heap 8192 --survival --horde 1000 --together --seconds 12 --rtt 100 --jitter 10 --loss 3 --duplicate 5 --restart
 node tools/net-browser.mjs . report.json 12 2 0,20,50,100,150,250
+node tools/net-browser.mjs . dense.json 12 50 100 250
+node tools/net-browser.mjs . overload.json 12 100 100 0
 bash tools/net-loss.sh 5 --players 2 --seconds 12 --survival --restart --rtt 100 --jitter 10 --duplicate 3
 ```
 
 Run the benchmarks from the full checkout on Node 24. The 100- and 200-seat exercises are overload tests for a separate workstation with ample memory. The flat benchmark runs production physics against test geometry. The socket harness starts a loopback world and generates an ephemeral TLS certificate using OpenSSL. Its loss option holds ordered messages for another RTT. The optional horde fixture tops up reachable spawns once at first full attendance. Use --together to wait for every client's terrain before activation. These hooks live only in the load generator.
 
-The browser benchmark requires Playwright and Chrome. It instruments a copy of the built page in two separate headless WebGL contexts with pointer capture off. Extra seats are bots. The final shell command uses actual packet drops on loopback in an isolated Linux user and network namespace. It requires unprivileged namespaces, iproute2, iptables with conntrack and statistic, and an accessible Node installation. It exits if the network namespace is shared or anything besides loopback is present. The rule disappears with the namespace. Packet counts include acknowledgements and retransmissions.
+The browser benchmark requires Playwright and Chrome. It instruments a copy of the built page in two separate headless WebGL contexts with pointer capture off. Extra seats are bots. Arguments after the filename are duration per condition in seconds, total seats, comma-separated RTTs and optional infected count. A positive count selects Survival and the load fixture. The final shell command uses actual packet drops on loopback in an isolated Linux user and network namespace. It requires unprivileged namespaces, iproute2, iptables with conntrack and statistic, and an accessible Node installation. It exits if the network namespace is shared or anything besides loopback is present. The rule disappears with the namespace. Packet counts include acknowledgements and retransmissions.
 
 See [measurements](Network-results.md) for results and [acceptance](Network-checklist.md) for limits.
 

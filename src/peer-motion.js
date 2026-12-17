@@ -142,7 +142,10 @@ export class PeerMotion{
       at=data.stamp
       if(!reset){
         const span=at-last.at
-        this.offset=Math.min(this.offset+span*.01,now-at)
+        // Slow workers can advance 100 ms of world time in 250 ms of
+        // wall time. Never run the clock beyond the newest sample on
+        // arrival or freshly delivered events look seconds old.
+        this.offset=Math.max(now-at-this.delay,Math.min(this.offset+span*.01,now-at))
         this.jitter+=.15*(Math.abs(now-last.receipt-span)-this.jitter)
         this.interval+=.18*(clamp(span,20,150)-this.interval)
         const target=clamp(this.interval+5+this.jitter*1.5,45,180)
@@ -164,7 +167,11 @@ export class PeerMotion{
   sample(now){
     const frames=this.frames
     if(!frames.length||now-frames.at(-1).receipt>5000)return null
-    const t=this.playhead=Math.max(this.playhead,now-this.offset-this.delay)
+    const latest=frames.at(-1)
+    const target=now-this.offset-this.delay
+    // Bound playback to the motion horizon. Keep the extra millisecond
+    // so an exhausted extrapolation still reports a stopped actor.
+    const t=this.playhead=Math.max(this.playhead,Number.isFinite(latest.data.stamp)?Math.min(target,latest.at+91):target)
     while(frames.length>1&&frames[1].at<=t)frames.shift()
     const [a,b]=frames
     this.extrapolated=0
@@ -176,7 +183,7 @@ export class PeerMotion{
     while(this.pending.length&&this.pending[0][1]<=t){
       const event=this.pending.shift()
       this.eventAge=now-this.offset-event[1]
-      if(t-event[1]<=500)events.push(event)
+      if(t-event[1]<=500&&now-latest.receipt<=500)events.push(event)
     }
     if(b&&t>a.at){
       const s=blend(a.data,b.data,(t-a.at)/(b.at-a.at))

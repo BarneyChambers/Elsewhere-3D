@@ -2,15 +2,21 @@
 
 Unless specified, local tests used Windows, Node 24.22.3, Ryzen 9 5950X (32 logical processors) and 64 GiB RAM. The dedicated server uses 30 Hz simulation and 10 Hz snapshots unless labelled. Triples give p50, p95 and p99 in milliseconds. A completed run measures that workload only. Local tests shared one PC between clients, server and load generator. The Vultr trials are identified separately.
 
+## What to plan for
+
+The live build is 4797b7bd323d. It corrects the remote event timing issue found in the 100-seat browser trial. See [the final verification](#playback-correction-and-second-deployment) for the retest. Most of the following measurements describe release 8ba6d72023cb, which has the same simulation and gateway logic.
+
+Use 25 players as a provisional planning limit for Survival on the existing host. That is the largest tested short run that kept the default snapshot cadence. The server admits 50, and larger populations still overload it. Successful saves and consistent kills can coexist with unacceptable input and event delays.
+
 ## Before changing the code
 
 Game aa3eeb2 with atlas 68fc8bf. Two real sockets could persist and reopen a car and barricade. A third seat failed at admission, the engine and persistence. The old snapshot clipped the nearest infected at 56. A delayed stationary snapshot erased 150 ms of client movement. Server combat omitted the rendered shoulder offset and ignored target history. A 0.66 m offset changed a stationary false miss from 100 HP to 22 HP. Moving the target 0.75 m before receipt caused the miss again. An intervening reload hid a shot sampled as one weapon phase.
 
 Camera input was already local. With two headless Chrome WebGL contexts, even the older implementation had p95 mouse event to submitted draw under 11 ms at 250 ms simulated RTT. The original report of sustained camera lag was not reproduced in this light scene. Rig churn, input correction and main-thread work under density are separate sources of visible hitching.
 
-## Live release
+## First deployment
 
-Release 8ba6d72023cb is running on the existing Vultr K3s deployment. Before activation, two independent integrity-checked SQLite backups were made. Each staging job opened two existing worlds and two saved characters on a scratch copy and saved a fresh three-client Survival room. The final backup directory on the snapshots volume was /snapshots/before-8ba6d72023cb-1797545959. The previous manifest and release b5b6ec4b3736 remain on the node. The first health probe during replacement received HTTP 502 and the retry returned 200. The private gate then served the expected 56,002,639-byte gzip response on an authenticated HEAD request.
+The first release 8ba6d72023cb was deployed to the existing Vultr K3s deployment. Before activation, two independent integrity-checked SQLite backups were made. Each staging job opened two existing worlds and two saved characters on a scratch copy and saved a fresh three-client Survival room. Its activation backup directory on the snapshots volume was /snapshots/before-8ba6d72023cb-1797545959. The previous manifest and release b5b6ec4b3736 remain on the node. The first health probe during replacement received HTTP 502 and the retry returned 200. The private gate then served the expected 56,002,639-byte gzip response on an authenticated HEAD request.
 
 In a fresh public WSS Exploration room, two independent protocol clients observed movement, aiming, equipment switches, fire, reload, jumping, landing and crouching. Both saved at revision 4. The guest reopened with matching ammunition. In a separate Survival room, each shooter scored one kill. Both clients saw both deaths. The authoritative hits used 33 ms and 200 ms rewind. Both deaths and the guest score survived reopening. The original two catalogue entries retained their timestamps. Eight minutes after the rollout the game pod was ready with zero restarts and 47 MiB reported by Kubernetes at idle. Release checksums matched on the node. The daily job referenced the new release. Only the temporary trial worlds were removed.
 
@@ -34,7 +40,7 @@ Chrome 158.0.8127.108 used WebGL on an RTX 3090 Ti through ANGLE D3D11. Each 960
 | 150 | 10.7 / 10.7 | 10.6 / 10.7 | 10.5 / 10.2 | 10.4 / 10.3 |
 | 250 | 10.7 / 10.6 | 11.3 / 10.9 | 10.3 / 10.1 | 10.4 / 10.3 |
 
-The sweep used baseline build 5e6d67d and intermediate ed0e2dd. The final 8ba6d72 run below includes a drain interval to count delayed peer effects. Both clients together resolved 42 of 42 shots with no duplicate presentation. Mouse and trigger response stayed local. Network confirmation and peer presentation still took hundreds of milliseconds at high latency.
+The sweep used baseline build 5e6d67d and intermediate ed0e2dd. The first deployment’s 8ba6d72 run below includes a drain interval to count delayed peer effects. Both clients together resolved 42 of 42 shots with no duplicate presentation. Mouse and trigger response stayed local. Network confirmation and peer presentation still took hundreds of milliseconds at high latency.
 
 | Seat | Frame | Mouse to draw | Key to movement | Trigger to FX | Shot decision | Peer presentation |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -43,7 +49,7 @@ The sweep used baseline build 5e6d67d and intermediate ed0e2dd. The final 8ba6d7
 | 250 ms A | 10 / 10.6 / 10.8 | 10 / 10.6 / 10.7 | 10.1 / 10.5 / 10.6 | 10.1 / 10.6 / 10.6 | 331.4 / 361.2 / 361.2 | 370 / 399.7 / 399.7 |
 | 250 ms B | 10 / 10.7 / 11 | 10 / 10.7 / 11.1 | 10 / 10.7 / 10.7 | 10.2 / 11.1 / 11.1 | 320.7 / 389.5 / 389.5 | 369.3 / 399.4 / 399.4 |
 
-The final run counted 328 corrections above 4 cm. No blended step crossed the 16 cm diagnostic threshold. This threshold does not establish perceptual invisibility or exclude other forms of jitter.
+The first deployment’s two-seat benchmark counted 328 corrections above 4 cm. No blended step crossed the 16 cm diagnostic threshold. This threshold does not establish perceptual invisibility or exclude other forms of jitter.
 
 For crowded scenes, both graphical clients had 100 ms simulated RTT. Other seats were moving, firing, unimpaired bots in Exploration. Reusing detailed character rigs reduced frame-time tails in the 10-seat case. The 25- and 50-seat results used intermediate build 576a51d. These runs do not include infected.
 
@@ -53,6 +59,26 @@ For crowded scenes, both graphical clients had 100 ms simulated RTT. Other seats
 | 10 · 390c383 | 13.4 / 14 | 16.2 / 15.9 | 18.2 / 17.3 | 230.3 / 240.9 | 9 / 9 |
 | 25 · 576a51d | 16.9 / 16.9 | 16.8 / 17.6 | 16.3 / 16.6 | 251.1 / 239.8 | 24 / 24 |
 | 50 · 576a51d | 15.8 / 15.3 | 17.4 / 15.3 | 16.8 / 30.8 | 321.3 / 281.6 | 49 / 49 |
+
+### Combined graphical Survival test
+
+Release 8ba6d72 ran a separate 12-second local trial with two graphical seats, 48 moving and firing socket bots and an initial 250 active infected, on the same hardware and browser settings. Only the two browsers had 100 ms added RTT. The server reported a peak of 242 live infected during the measurement window after warm-up. The largest replicated interest sets were 181 and 182 infected. These counts include offscreen actors. Both browsers saw 49 peers and stayed alive. All 22 measured graphical shots were accepted and presented once on the other client. Neither crossed the 16 cm correction threshold. Peer effect delay and confirmation spikes remain visible despite smooth local frame timing.
+
+| Seat | Frame | Mouse to draw | Key to movement | Trigger to FX | Shot decision | Peer presentation |
+| --- | --- | --- | --- | --- | --- | --- |
+| Host | 10 / 10.7 / 15.5 | 10 / 10.9 / 12.8 | 9.9 / 10.4 / 19.3 | 10.3 / 19.3 / 19.3 | 203.2 / 412.3 / 412.3 | 219.6 / 421.8 / 421.8 |
+| Guest | 10 / 10.8 / 15.5 | 10 / 11.8 / 20.8 | 10 / 10.6 / 17.9 | 10.9 / 17.5 / 17.5 | 221.6 / 412.4 / 412.4 | 230.9 / 420.6 / 420.6 |
+
+A separate ten-seat WSS regression with synchronized activation requested 250 infected and peaked at 251 as natural spawning continued. It delivered 10 Hz and all ten observers saw all 47 kills. Restart verified the saved deaths. It used the same 12-second 100 ms RTT profile, ±10 ms jitter, 3% ordered stalls, 5% duplicates and 2048 MiB worker limit.
+
+### Graphical overload check
+
+A separate 100-seat Exploration trial used the same screen settings, two browsers with 100 ms added RTT, 98 bots without added delay and 4096 MiB worker heap. Peak peer counts were 99 and 99. Each browser generated 11 trigger samples. Both received every server confirmation, but neither displayed the other browser’s shots. This failure led to the playback correction described below. Incomplete decisions are excluded from latency percentiles.
+
+| Seat | Frame | Mouse to draw | Key to movement | Trigger to FX | Shot decision | Peer presentation |
+| --- | --- | --- | --- | --- | --- | --- |
+| Host | 10 / 11.2 / 15.3 | 10 / 11.1 / 17.7 | 10 / 11.1 / 17.1 | 10.3 / 17 / 17 | 433.4 / 562.3 / 562.3 |  /  /  |
+| Guest | 10 / 11.1 / 17.4 | 10 / 12.9 / 68.9 | 9.9 / 10.6 / 17.4 | 10.3 / 17 / 17 | 441.2 / 640.5 / 640.5 |  /  /  |
 
 ## Real sockets and persistence
 
@@ -178,3 +204,34 @@ Checkpoint construction, validation and database writes can still interrupt proc
 The existing node had about 13 GiB free before rollout. The old game used 53 MiB and the edge 11 MiB at idle with no restarts. The open-file limit was 1,048,576 and listen backlog 4,096. The observed constraint was room processing under load. These tests did not saturate the WAN or establish per-region latency. Keep a single owner and writer per world. Route separate worlds to separate workers or nodes only after measuring contention. Splitting a single world needs ownership transfer, boundary interest overlap and idempotent travel. Extra replicas sharing this SQLite volume are unsafe.
 
 See the [acceptance ledger](Network-checklist.md) for coverage and [operations guide](Multiplayer.md) for controls, rollback and recovery.
+
+## Playback correction and second deployment
+
+The first 100-seat graphical trial exposed a timing defect despite successful command delivery. The sender clock advanced more slowly than the receiver under sustained overload. The client extrapolated a visual position only briefly but advanced its event clock without a bound. It consequently discarded recently delivered actions as stale. In a deterministic replay with 100 ms of simulated motion arriving every 250 ms, the first implementation showed just four of 45 shot events. Bounding the playhead to the extrapolation window and correcting the clock offset on receipt restored all 45. Stale pauses still stop movement.
+
+The following tests used release 4797b7bd323d. Only remote playback changed in the game code after the earlier measurements. The earlier WSS, engine and isolated server tests use the same server logic. The repeated 100-seat Exploration test used the same two browsers, 98 bots and 100 ms application delay. The browsers attempted 22 shots. They confirmed 22 and reported 0 rejections. Across both screens there were 0 repeated events and 0 unmatched events after the drain interval. Corrections exceeding 16 cm were 4 and 4.
+
+| Seat | Frame | Mouse to draw | Movement | Trigger to FX | Decision | Remote presentation |
+| --- | --- | --- | --- | --- | --- | --- |
+| Host | 10 / 11.2 / 15.6 | 10 / 11.8 / 16.9 | 10 / 11.6 / 16.2 | 10.3 / 16.1 / 16.1 | 422.2 / 525.2 / 525.2 | 427.1 / 520.4 / 520.4 |
+| Guest | 10 / 11.1 / 17.2 | 10 / 11.4 / 17.2 | 9.9 / 11 / 16.5 | 10.4 / 16.1 / 16.1 | 425.9 / 520.5 / 520.5 | 435.3 / 539.2 / 539.2 |
+
+### Final local crowd test
+
+The repeated Survival test used two Chrome clients, 48 bots and a peak of 250 live infected at the same settings. The browsers attempted 22 shots. They confirmed 22 and reported 0 rejections. Across both screens there were 0 repeated events and 0 unmatched events after the drain interval. Corrections exceeding 16 cm were 4 and 3.
+
+| Seat | Frame | Mouse to draw | Movement | Trigger to FX | Decision | Remote presentation |
+| --- | --- | --- | --- | --- | --- | --- |
+| Host | 10 / 15.2 / 20.3 | 10.1 / 15.7 / 20.6 | 9.9 / 18.8 / 24.4 | 10.3 / 24.3 / 24.3 | 218.5 / 491.8 / 491.8 | 280.3 / 330.2 / 330.2 |
+| Guest | 10 / 14.9 / 20.9 | 10 / 16.1 / 22.4 | 10 / 12.2 / 17.1 | 10.6 / 85.9 / 85.9 | 222.9 / 544.3 / 544.3 | 290.4 / 555.1 / 555.1 |
+
+The guest's worst trigger sample reached 85.9 ms. With only 11 samples from that seat, the p95 and p99 both equal the maximum. This trial cannot establish consistent next-frame firing under load.
+
+### Final live verification
+
+The live service now runs 4797b7bd323d. Its immediate rollback release is 8ba6d72023cb. Both original worlds and their two characters loaded from the backup in /snapshots/before-4797b7bd323d-1797546976. The public WSS action and save checks passed again. The Survival guest reopened with 2 verified shared kills. Both original entries retained their timestamps after removing all new trial rooms. The live two-browser retest used the same pinned-page method as the first rollout. The browsers attempted 22 shots. They confirmed 22 and reported 0 rejections. Across both screens there were 0 repeated events and 0 unmatched events after the drain interval. The host had no corrections above 16 cm. The guest had ten. Further investigation should correlate individual corrections with input history, collision and frame arrival.
+
+| Seat | Frame | Mouse to draw | Movement | Trigger to FX | Decision | Remote presentation |
+| --- | --- | --- | --- | --- | --- | --- |
+| Host | 10 / 10.8 / 12.2 | 10 / 10.8 / 16.1 | 9.9 / 11 / 16.8 | 10.3 / 16.8 / 16.8 | 100.4 / 153.8 / 153.8 | 162.6 / 179.6 / 179.6 |
+| Guest | 10 / 10.6 / 11.9 | 10 / 10.5 / 16.7 | 10.1 / 10.6 / 16.3 | 10.6 / 15.8 / 15.8 | 116.6 / 161.8 / 161.8 | 150.3 / 179.7 / 179.7 |
