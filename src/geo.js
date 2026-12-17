@@ -40,7 +40,9 @@ export const lane = t => street(t) && t.highway!=='service'
 // pavement on every residential street, pass and intercity link.
 export const pavedRoute=t=>lane(t)&&canStripe(t)
 export const linedRoute=t=>pavedRoute(t)&&!['residential','living_street'].includes(t.highway)
-export const vergeWalk=t=>lane(t)&&!t.bridge&&!t.tunnel&&t.sidewalk!=='no'&&
+// Full span between the outside edges of the two white shoulder lines.
+export const stripeSpan=(t,w)=>w-(t.highway==='motorway'&&w>15?2.68:w>=12?1.36:.84)
+export const vergeWalk=(t,atGrade=false)=>lane(t)&&(!t.bridge||atGrade)&&!t.tunnel&&t.sidewalk!=='no'&&
   (['yes','both','left','right'].includes(t.sidewalk)||linedRoute(t)&&+t.maxspeed<=50)
 export const water = t => !!(t.water || t.natural==='water' || t.waterway && t.waterway!=='waterfall'&&t.waterway!=='dam')
 // Clip long intercity ways before placing individual objects at metre intervals.

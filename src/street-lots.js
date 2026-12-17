@@ -30,7 +30,7 @@ function corridors(fs,box){
     // A private driveway terminates on the facade.
     if(!t.highway||t.tunnel||t.service==='driveway')continue
     if(f.kind==='line'&&(street(t)||t.highway==='track')){
-      const r=width(t)/2+(vergeWalk(t)?2.1:.5)
+      const r=width(t)/2+(vergeWalk(t,f.atGrade)?2.1:.5)
       for(let i=1;i<f.p.length;i++)insert(f,i,f.p[i-1],f.p[i],r)
     }else if(f.kind==='point'&&t.highway==='turning_circle'){
       insert(f,0,f.p[0],f.p[0],(+t.diameter/2||7.5)+.5)
