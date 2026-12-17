@@ -7,7 +7,7 @@ function rig(benchmark=true){
   const trace=new PerformanceTrace(2600,benchmark)
   const g={mode:'horde',seed:'Example',nonce:47,horde:{count:250,alerted:250},space:{sectors:{size:25}}}
   const view={quality:2,canvas:{dataset:{resolution:'1600 × 900'}},crowd:{submitted:104,inFrustum:102},
-    mirrorPass:'drawn',mirrorCalls:41,mirrorTriangles:511240,
+    sunTriangles:330001,roomTriangles:22092,mirrorPass:'drawn',mirrorCalls:41,mirrorTriangles:511240,
     gl:{info:{render:{calls:118,triangles:1300200}}}}
   const stream={pending:true,ready:[]}
   const frame=(t,input=null)=>{
@@ -26,7 +26,7 @@ test('horde timings pair work with the following interval and keep raw samples i
   assert.deepEqual(first,{atMs:0,frameMs:80,activity:'foot',simulationMs:2,drawMs:4,hudMs:1,streamingMs:.5,
     inputToDrawMs:10.23,resolution:'1600 × 900',quality:'High',sectors:25,generating:true,waitingForGround:false,
     queued:0,living:250,pursuing:250,submitted:104,inFrustum:102,drawCalls:118,triangles:1300200,
-    mirrorPass:'drawn',mirrorCalls:41,mirrorTriangles:511240})
+    sunTriangles:330001,roomTriangles:22092,mirrorPass:'drawn',mirrorCalls:41,mirrorTriangles:511240})
   for(let t=2700;t<=22600;t+=20)frame(t)
   const r=report()
   assert.equal(r.status,'Unattended')
@@ -50,6 +50,8 @@ test('timing exports count completed mirror passes and frame intervals strictly 
     view.mirrorPass=['culled','off','reused','drawn','culled','drawn'][i]
     view.mirrorCalls=view.mirrorPass==='drawn'?9:0
     view.mirrorTriangles=view.mirrorCalls*12
+    view.sunTriangles=i===3?0:99150
+    view.roomTriangles=i===3?625:0
     frame(t)
     t+=dt
   }
@@ -60,6 +62,10 @@ test('timing exports count completed mirror passes and frame intervals strictly 
   assert.equal(frames[2].mirrorTriangles,0)
   assert.equal(frames[3].mirrorTriangles,108)
   assert.equal(frames[3].drawCalls,118)
+  assert.equal(frames[3].sunTriangles,0)
+  assert.equal(frames[3].roomTriangles,625)
+  assert.equal(frames[4].sunTriangles,99150)
+  assert.equal(frames[4].roomTriangles,0)
 })
 
 test('interactive, hidden, resized, incomplete and reduced-load trials do not look like full runs',()=>{

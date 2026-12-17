@@ -10,6 +10,7 @@ import {interiorStyle,hangPictures,furnishingHeight} from './interior-art.js'
 import {walkingGrid} from './floor-space.js'
 import {planFor,upstairsUse} from './floor-plans.js'
 import {drawFitting,bathFloor} from './interior-fixtures.js'
+import {showerFixture} from './shower.js'
 import {identity} from './local-stock.js'
 import {household} from './outbreak.js'
 import {dressFurniture,placeFind} from './interior-props.js'
@@ -176,9 +177,12 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
       const arm=type==='armchair'
       tile.fixtures.push({id:key,p,y:floor+(piece.seat??(arm?.44:.546)),floor,type:'seat',
         name:arm||piece.waiting?'Sit in chair':'Sit on sofa',front:normal(piece.u),depth:piece.d,span:arm?0:.62,room:id})
+    }else if(type==='shower'){
+      tile.fixtures.push(showerFixture(piece,floor,id,key))
     }else if(type==='washbasin'&&piece.clinical){
       tile.fixtures.push({id:key,p,y:floor+h,type:'water',name:'Fill a bottle at the basin',room:id})
     }else if(type==='washbasin'||type==='bath'||type==='cloakroom'){
+      if(piece.shower)tile.fixtures.push(showerFixture(piece.shower,floor,id,key+'/shower'))
       const q=add(p,piece.u,piece.w*.25)
       tile.loot(key,q,floor+.98,'wash','Washstand',id,{place:'wash',fitting:'washbasin'})
     }else if(type==='trunk'||type==='displayCase'||type==='shelf'){
@@ -304,7 +308,7 @@ function fitting(m,f,y,r,style,room,visited,coarse){
     if(type==='desk'){workstation(frame,f,style,rng);return}
   }
   if(hallSizes[type]){hallPiece(m,f,y);return}
-  if(drawFitting(m,f,y,style,timber,visited))return
+  if(drawFitting(m,f,y,style,timber,visited,room.brief))return
   if(type==='plant'){pot(0,0,0,1.13);return}
   if(['bookcase','industrial','shelf','rack'].includes(type)){
     shelves(m,f,y,style,r,timber,visited)
@@ -455,6 +459,11 @@ class InteriorBatch extends Batch{
       // with eight or more flats, the smallest pins and wirework
       // elsewhere can use a three-sided section with smooth normals.
       n=Math.min(n,this.dense&&!this.stair&&radius<.014?3:radius<.045?4:radius<.117?5:7)
+    }else if(this.plumbing){
+      // Smooth normals keep thin pipes and curtain rings round. Preserve
+      // the wider profile of the shower head, basin and sanitary ware.
+      const radius=Math.max(r,r2)
+      n=Math.min(n,radius<.011?3:radius<.022?5:radius<.044?6:radius<.07?8:n)
     }
     super.beam(a,b,r,c,t,n,r2,cap===true?'ends':cap)
   }
@@ -527,8 +536,14 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
       if(wing.brief)localRoom={...room,brief}
       localStyle=roomPalette({...room,brief},base)
     }
-    const first=m.n
+    const first=m.n,detail=m.lightDetail
+    // Five independent wet rooms can add hundreds of drilled jets and
+    // hose segments behind closed doors. Limit only that repeated kit.
+    if(f.shower&&room.subdivision&&room.units.length>=5)m.lightDetail=true
+    m.plumbing=!power?.coarse&&!f.clinical&&(f.type==='shower'||f.type==='bath'||f.type==='washbasin')
     fitting(m,f,y,r,localStyle,localRoom,stock?.[f.stock]||0,power?.coarse)
+    m.plumbing=false
+    m.lightDetail=detail
     if(f.type==='fridge'&&!f.model)m.observe?.(first,'refrigerator')
     if(wing&&i+1===wing.last){
       m.observe?.(firstVertex,wing.role)

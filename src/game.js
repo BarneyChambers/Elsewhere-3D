@@ -48,6 +48,8 @@ import {interactionStep,startInteraction,doorPhase,guardPassages} from './intera
 import {nearbyDoors,canReachPanel} from './pocket-doors.js'
 import {windowTarget,patchWindow} from './window-repair.js'
 import {tapLabel} from './household.js'
+import {showerLabel,useShower} from './garment-care.js'
+import {showerReach,showerRunning} from './shower.js'
 import {cookInside,stoveLabel,switchLabel,flipSwitch,unitAt,unitName} from './room-power.js'
 import {airframes} from './airframes.js'
 import {restoreAircraft,integrateAircraft,unloadAircraft,parkedPlanes,parkBeforeTravel,aircraftSnapshot,boardAircraft,exitAircraft,aircraftStep} from './aircraft.js'
@@ -507,6 +509,7 @@ export class Game extends Survival{
     if(this.room?.company!=null)stampShop(this,this.room)
     const road=a.road(p)
     this.street=this.room?.stairs?this.room.name+(this.room.level?'':' · Floor 1'):road&&road.d<28?road.name||'':this.room?.name||''
+    if(this.shower&&!showerRunning(this))this.shower=null
     const flat=unitAt(this.room,p)
     if(flat)this.street+=' · '+unitName(flat)
     if(this.seat){
@@ -575,6 +578,7 @@ export class Game extends Survival{
       if(f.type==='garage')push(f,'garage',f.name,2.91)
       else if(f.type==='transit')push(f,'transit',f.name,3.47)
       else if(f.type==='water')push(f,'fixture',tapLabel(this,f),3.61)
+      else if(f.type==='shower')push(f,'fixture',showerLabel(this,f),showerReach)
       else if(f.type==='stove')push(f,'fixture',stoveLabel(this,f),2.47)
       else if(f.type==='switch')push(f,'fixture',switchLabel(this,f),1.91)
       else push(f,'fixture',f.name,2.47)
@@ -638,6 +642,7 @@ export class Game extends Survival{
     if(f.action==='fixture'){
       if(obj.type==='seat')sit(this,obj)
       else if(obj.type==='water')this.use('empty',obj)
+      else if(obj.type==='shower')useShower(this,obj)
       else if(obj.type==='stove')cookInside(this,obj)
       else if(obj.type==='switch')flipSwitch(this,obj)
       else if(obj.type==='boiler'){

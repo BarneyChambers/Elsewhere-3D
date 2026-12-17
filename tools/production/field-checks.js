@@ -11,7 +11,8 @@ import {stairVisits} from '../../src/stair-visits.js'
 import {stairCatalog} from '../../Elsewhere/src/stair-concepts.js'
 import {stairInspection,stairOutline} from '../stair-selection.js'
 import {visiblePixels} from '../inspection-projection.js'
-import {interactionView,doorTarget} from '../../src/targeting.js'
+import {showerReach} from '../../src/shower.js'
+import {interactionView,doorTarget,objectTarget} from '../../src/targeting.js'
 
 function requireView(ok,why){
   if(!ok)throw Error(why)
@@ -46,6 +47,14 @@ export function fieldChecks(progress){
       const base=data.rooms.find(b=>b.id===(r.stairs?.id||r.id))
       requireView(base?.name&&fieldAddress(visit)?.startsWith(base.name+' · '),'address mismatch')
       requireView(g.walkView&&!g.space.solid(g.p,r.y,.36),'standing room')
+      if(['shower','showerBath','bathtub','showerHead'].includes(key)){
+        const tap=g.prompt?.item
+        requireView(tap?.type==='shower'&&g.prompt.label==='Run shower','mixer out of reach')
+        const eye={...interactionView(g),y:r.y+1.569}
+        requireView(objectTarget(g,eye,tap,'fixture',showerReach),'mixer missed by the first-person camera')
+        requireView(tap.bath===(key==='bathtub'||key==='showerBath')&&tap.levelEntry===(key==='showerHead'),
+          'wrong washing fixture')
+      }
       if(key==='pocketDoor'||key==='slidingDoor'||key==='recessedPull'){
         const view={...interactionView(g),y:r.y+1.569}
         const f=r.pockets?.find(f=>doorTarget(g,view,f))

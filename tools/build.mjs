@@ -24,7 +24,7 @@ export function bundle(entry){
       }))}
     }]}).then(out=>out.outputFiles[0].text)
 }
-export async function compile(){
+export async function compile({lightingCheck=false}={}){
   checkBuildPin()
   if(!existsSync(resolve(root,'Elsewhere/src/world.js')))throw Error('Missing Elsewhere. Run git submodule update --init --recursive first.')
   // The standalone packer can regenerate revision.js. A game build must
@@ -32,7 +32,7 @@ export async function compile(){
   const {syncIdentity}=await import('../Elsewhere/tools/identity.mjs')
   syncIdentity(undefined,true)
   execFileSync(process.execPath,['Elsewhere/tools/build.mjs'],{cwd:root})
-  const [worker,game,raster]=await Promise.all([bundle('src/worker.js'),bundle('src/main.js'),bundle('src/textures-worker.js')])
+  const [worker,game,raster]=await Promise.all([bundle('src/worker.js'),bundle(lightingCheck?'tools/production/light-replay.js':'src/main.js'),bundle('src/textures-worker.js')])
   const original=read('Elsewhere/Elsewhere.html')
   const anchor='const defaultLayers = {'
   if(!original.includes(anchor))throw Error('Check the atlas viewport bridge against this version of Elsewhere')
@@ -82,6 +82,12 @@ export async function compile(){
     .replace('/*GAME*/',()=>(unpack+game).replace(/<\/script/gi,t=>'<\\/'+t.slice(2)))
     .replace('<!--THIRD_PARTY-->',()=>'<!--\n'+(licenses+'\n\n'+read('assets/audio/credits.txt')).replaceAll('--','–')+'\n-->')
   mkdirSync(resolve(root,'dist'),{recursive:true})
+  if(lightingCheck){
+    const target=resolve(root,'dist/Light-checks.html')
+    writeFileSync(target,html)
+    console.log('Open '+target+'?benchmark=interior&capture=off&interior=stair-timber on High quality.')
+    return
+  }
   const target=resolve(root,process.env.PREVIEW?'dist/preview.html':'dist/Elsewhere 3D.html')
   if(!process.env.PREVIEW)writeFileSync(resolve(root,'dist/Character-report.json'),JSON.stringify(report,null,2)+'\n')
   writeFileSync(target+'.new',html)
@@ -89,5 +95,4 @@ export async function compile(){
   console.log('Built '+target+' · '+(Buffer.byteLength(html)/1048576).toFixed(2)+' MiB · inline WebGL game + atlas')
   if(!process.env.PREVIEW)await Promise.all([motorPool(),wardrobe()])
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))await compile()
-
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))await compile({lightingCheck:process.argv.includes('--lighting-check')})

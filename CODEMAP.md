@@ -194,9 +194,9 @@ Request sectors in travel order. Generate the visible streets, pack collision sh
 
 Build mesh batches, prepare texture and label atlases, shade the scene and cull sectors. Follow the distant view and the frame timing probes when investigating stutter.
 
-- **Source** [renderer](src/renderer.js) · [local-lights](src/local-lights.js) · [mesh](src/mesh.js) · [textures](src/textures.js) · [textures-worker](src/textures-worker.js) · [shaders](src/shaders.js) · [label-atlas](src/label-atlas.js) · [sector-culling](src/sector-culling.js) · [panorama](src/panorama.js)
+- **Source** [renderer](src/renderer.js) · [room shadow](src/room-shadow.js) · [local-lights](src/local-lights.js) · [mesh](src/mesh.js) · [textures](src/textures.js) · [textures-worker](src/textures-worker.js) · [shaders](src/shaders.js) · [label-atlas](src/label-atlas.js) · [sector-culling](src/sector-culling.js) · [panorama](src/panorama.js)
 - **Source** [aerial](src/aerial.js) · [frame-times](src/frame-times.js) · [instance-upload](src/instance-upload.js) · [performance-trace](src/performance-trace.js) · [benchmark-camera](src/benchmark-camera.js)
-- **Tests** [render](tests/render.test.mjs) · [mesh](tests/mesh.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) · [panorama](tests/panorama.test.mjs) · [aerial](tests/aerial.test.mjs) · [frame-times](tests/frame-times.test.mjs) · [performance-trace](tests/performance-trace.test.mjs) · [benchmark-camera](tests/benchmark-camera.test.mjs)
+- **Tests** [render](tests/render.test.mjs) · [mesh](tests/mesh.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) · [shadow replay](tests/lighting-replay.test.mjs) · [panorama](tests/panorama.test.mjs) · [aerial](tests/aerial.test.mjs) · [frame-times](tests/frame-times.test.mjs) · [performance-trace](tests/performance-trace.test.mjs) · [benchmark-camera](tests/benchmark-camera.test.mjs)
 - **Docs** [Performance.md](docs/Performance.md)
 - **Tools** [update-timings](tools/update-timings.mjs)
 
@@ -317,7 +317,7 @@ Fit households and workplaces to the walkable polygon and the [shared household 
 - **Tests** [counter space](tests/counter-space.test.mjs) · [desks](tests/desk-objects.test.mjs) · [home sections](tests/residential-views.test.mjs) · [reference images](tests/residential-pixels.json)
 - **Tests** [mesh evidence](tests/installed-geometry.test.mjs) · [installed examples](tests/installation-witnesses.json) · [playable AAT links](tests/field-visits.test.mjs)
 - **Tools** [sample plots](tools/interior-samples.js) · [record examples](tools/installed-study.mjs) · [depth checks](tools/inspection-projection.js) · [world locations](tools/field-visits.mjs)
-- **Tools** [field comparison](tools/production/field-checks.js) · [browser checker build](tools/production/browser-interiors.mjs) · [browser worker](tools/production/field-browser.js)
+- **Tools** [field comparison](tools/production/field-checks.js) · [browser checker build](tools/production/browser-interiors.mjs) · [browser worker](tools/production/field-browser.js) · [indoor light replay](tools/production/light-replay.js) · [frame comparison](tools/production/light-compare.js)
 - **Tools** [fixture targeting](tools/production/indoor-controls.mjs) · [irregular and high density plots](tools/production/residential-stress.mjs)
 - **Tools** [seeded workplace renderer](tools/workplace-study.mjs)
 - **Tools** [study bundler](tools/study-bundle.mjs) · [interior build](tools/interiors.mjs) · [viewer](tools/interiors.html) · [controls](tools/interior-view.js) · [fitted parcels](tools/occupied-study.js) · [study lighting](tools/room-renderer.js)
@@ -397,8 +397,8 @@ Update needs, injuries, vitals, wounds and medical effects. Preserve the state o
 - **Source** [survival](src/survival.js) · [injury](src/injury.js) · [injured-motion](src/injured-motion.js) · [wound-view](src/wound-view.js) · [vitals](src/vitals.js) · [vitals.css](src/vitals.css) · [provisions](src/provisions.js)
 - **Source** [wellbeing](src/wellbeing.js) · [journal controls](src/wellbeing-panel.js) · [household](src/household.js) · [fieldwork](src/fieldwork.js) · [unfinished work](src/unfinished.js)
 - **Tests** [wellbeing](tests/wellbeing.test.mjs) · [household](tests/household.test.mjs) · [fieldwork](tests/fieldwork.test.mjs) · [unfinished work](tests/unfinished.test.mjs)
-- **Source** [shelter care](src/shelter-care.js) · [ageing](src/facade-age.js) · [pasture families](src/husbandry.js) · [outdoor clothing](src/garment-care.js)
-- **Tests** [shelter care](tests/shelter-care.test.mjs) · [pasture families](tests/husbandry.test.mjs) · [outdoor clothing](tests/garment-care.test.mjs)
+- **Source** [shelter care](src/shelter-care.js) · [shower controls](src/shower.js) · [bath linen](src/bath-linen.js) · [shower fittings](src/shower-fitting.js) · [water spray](src/shower-water.js) · [ageing](src/facade-age.js) · [pasture families](src/husbandry.js) · [outdoor clothing](src/garment-care.js)
+- **Tests** [shelter care](tests/shelter-care.test.mjs) · [shower](tests/shower.test.mjs) · [pasture families](tests/husbandry.test.mjs) · [outdoor clothing](tests/garment-care.test.mjs)
 - **Source** [direct connection](src/expedition-link.js) · [team controls](src/expedition.js)
 - **Tests** [teams and peer messages](tests/expedition.test.mjs)
 - **Tests** [injury](tests/injury.test.mjs) · [vitals](tests/vitals.test.mjs) · [time-skips](tests/time-skips.test.mjs)

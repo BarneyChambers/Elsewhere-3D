@@ -27,7 +27,7 @@ test('observing fitted geometry leaves the production batch byte-identical and r
   const {room}=studyRoom(172,{use:'house',width:14,depth:15,levels:1})
   const plain=roomBatch(room)
   const {batch,installed,seen}=capture(room)
-  assert.equal(INSTALLATION_VERSION,1)
+  assert.equal(INSTALLATION_VERSION,2)
   assert.deepEqual(batch,plain)
   assert.deepEqual(capture(room).installed,installed)
   for(const key of ['bed','switch','basin','kitchen','sink','faucet'])assert(seen.has(key),key)

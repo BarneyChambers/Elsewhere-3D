@@ -3,6 +3,7 @@ import {makeAnimal,species} from './habitats.js'
 import {infected} from './horde.js'
 import {openSource,pendingPanel} from './server-actions.js'
 import {appearanceCode,readAppearance} from './wardrobe/gameplay.js'
+import {showerRunning} from './shower.js'
 import {nearbyDoors} from './pocket-doors.js'
 import {cleanOptics} from './weapon-design.js'
 
@@ -170,6 +171,9 @@ export function makeFrame(g,context={}){
   }
   const source=openSource(g),panel=pendingPanel(g)
   if(panel)frame.panel=panel
+  // Only the tap and expiry cross the wire. A missing value also
+  // cancels a predicted activation rejected by the host.
+  if(showerRunning(g))frame.shower={id:g.shower.id,until:round(g.shower.until)}
   channel('pack',select(g,packFields),22000)
   // Keep the complete preference map out of routine ammo updates.
   channel('gunOptics',g.gunOptics)
@@ -302,6 +306,9 @@ export function applyFrame(g,f,context={}){
   g.velocity=f.velocity;g.speed=f.speed
   g.clock=f.clock;g.time=f.time
   Object.assign(g,f.actor)
+  const fixture=f.shower&&g.space.nearby(g.p,'fixtures',12,g.space.room(g.p,g.y)).find(v=>
+    v.type==='shower'&&v.id===f.shower.id)
+  g.shower=fixture?{id:fixture.id,room:fixture.room,until:f.shower.until}:null
   if(f.dead&&!g.dead)g.die()
   if(f.pack){
     refresh=g.loan!==f.pack.loan||g.loanCount!==f.pack.loanCount||g.testKit!==f.pack.testKit||

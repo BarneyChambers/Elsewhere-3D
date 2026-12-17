@@ -1,3 +1,4 @@
+import {washroomFit} from '../Elsewhere/src/installation.js'
 import {add,basis,clamp,dist2,dot,hash,normal,random,sub} from './geo.js'
 import {item,overlap} from './interior-space.js'
 import {fitKitchen} from './interior-services.js'
@@ -180,7 +181,13 @@ export function bathroom(site,anchor){
   const make=(q,u,v,w,d)=>{
     const stall=w>2.77?.89:0
     const parts=[item('bath',q(stall/2,-d/2+.42),u,w-.29-stall,.74,1.99,{group:'bathroom'})]
-    if(stall)parts.push(item('shower',q(-w/2+.594,-d/2+.653),u,.878,1.19,2.18))
+    if(stall){
+      // Leave more than a metre of standing space before the door.
+      const fit=washroomFit(b,.878,d>2.74?1.2:1.19,!!room.workplace||room.type!=='home')
+      const depth=fit.kind==='bath'?1.2:1.19
+      parts.push(item('shower',q(-w/2+.594,-d/2+.058+depth/2),u,.878,depth,2.25,{stack:b.seed,fit}))
+    }else parts[0].shower=item('shower',q(-w/2+.1575,d/2-.686),flip(v),.846,.105,2.25,
+      {levelEntry:true,fit:washroomFit(b,.846,.916),stack:b.seed,entrance:q(-w/2+.817,d/2-.686)})
     return parts
   }
   return available>85&&privateRoom(site,'bathroom',anchor,r(2.91,3.48),r(2.53,3.05),make,'tile')||

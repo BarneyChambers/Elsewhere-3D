@@ -24,8 +24,10 @@ const scenes={
 
 // Field visits are a closed set of inspected addresses. A URL cannot
 // inject player coordinates or turn a tour into a performance benchmark.
-const field=new Map(Object.entries(installationCatalog).map(([label,id])=>{
-  const [index,parcel,level,x,z,yaw,pitch,address]=destinations[label]
+const field=new Map(Object.entries(destinations).map(([label,stop])=>{
+  const id=installationCatalog[label]
+  if(!id)throw Error('Unknown fitted detail '+label)
+  const [index,parcel,level,x,z,yaw,pitch,address]=stop
   const [seed,a,b]=neighbourhoods[index]
   return ['aat-'+id,{label,id:parcel,level,p:[x,z],yaw,pitch,address,point:[a,b],seed}]
 }))

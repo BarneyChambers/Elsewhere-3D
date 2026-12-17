@@ -66,6 +66,8 @@ export class PerformanceTrace{
     f.drawCalls=view.gl.info.render.calls
     f.triangles=view.gl.info.render.triangles
     // These are subsets of the totals above, not estimates of GPU duration.
+    f.sunTriangles=view.sunTriangles
+    f.roomTriangles=view.roomTriangles
     f.mirrorPass=view.mirrorPass
     f.mirrorCalls=view.mirrorCalls
     f.mirrorTriangles=view.mirrorTriangles

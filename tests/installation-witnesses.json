@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "fittings": {
     "amplifier": {
       "i": 2,
@@ -53,10 +53,40 @@
       "room": "study/lot10014-0",
       "level": 0
     },
+    "bathMat": {
+      "i": 1,
+      "seed": 30001,
+      "room": "study/lot30001-0",
+      "level": 0
+    },
+    "bathTowel": {
+      "i": 1,
+      "seed": 30001,
+      "room": "study/lot30001-0",
+      "level": 0
+    },
     "bathroom": {
       "i": 1,
       "seed": 30001,
       "room": "study/lot30001-0",
+      "level": 0
+    },
+    "bathroomHook": {
+      "i": 1,
+      "seed": 30001,
+      "room": "study/lot30001-0",
+      "level": 0
+    },
+    "bathroomSink": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
+    },
+    "bathtub": {
+      "i": 2,
+      "seed": 30002,
+      "room": "study/lot30002-0",
       "level": 0
     },
     "beam": {
@@ -208,6 +238,12 @@
       "room": "study/lot30000-0",
       "level": 0
     },
+    "curtainRing": {
+      "i": 1,
+      "seed": 30001,
+      "room": "study/lot30001-0",
+      "level": 0
+    },
     "curtainRod": {
       "i": 0,
       "seed": 30000,
@@ -295,6 +331,12 @@
       "room": "study/lot10006-0",
       "level": 0
     },
+    "drainCover": {
+      "i": 1,
+      "seed": 30001,
+      "room": "study/lot30001-0",
+      "level": 0
+    },
     "dryingRack": {
       "i": 4,
       "seed": 30004,
@@ -379,6 +421,12 @@
       "room": "study/lot30004-0/level/1",
       "level": 1
     },
+    "handTowel": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
+    },
     "handrail": {
       "i": 6,
       "seed": 30006,
@@ -456,6 +504,12 @@
       "seed": 30004,
       "room": "study/lot30004-0/level/1",
       "level": 1
+    },
+    "medicineCabinet": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
     },
     "microphone": {
       "i": 2,
@@ -664,6 +718,24 @@
       "room": "study/lot30001-0",
       "level": 0
     },
+    "showerBath": {
+      "i": 2,
+      "seed": 30002,
+      "room": "study/lot30002-0",
+      "level": 0
+    },
+    "showerCurtain": {
+      "i": 1,
+      "seed": 30001,
+      "room": "study/lot30001-0",
+      "level": 0
+    },
+    "showerHead": {
+      "i": 1,
+      "seed": 30001,
+      "room": "study/lot30001-0",
+      "level": 0
+    },
     "sink": {
       "business": "pub",
       "i": 0,
@@ -756,6 +828,12 @@
       "level": 2
     },
     "toilet": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
+    },
+    "towelBar": {
       "i": 0,
       "seed": 30000,
       "room": "study/lot30000-0",

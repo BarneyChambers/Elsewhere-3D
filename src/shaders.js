@@ -1167,18 +1167,23 @@ float visShadow(vec3 n) {
  float s=filteredShadow(shadowDepth,p.xy,depth,shadowStep);
  return mix(s,.9,smoothstep(.72,.997,band));
 }
+// Mask the edge after sampling. Exiting individual invocations before
+// filteredShadow made a stationary room change brightness on repeat
+// draws. Clamp out-of-cone taps and guard the normal at the lamp itself.
 float bulbLight(vec3 n){
  vec3 delta=roomLamp.xyz-vp;
- float d2=dot(delta,delta);
- if(delta.y<0.||d2>120.)return 0.;
- float visible=1.;
+ float d2=max(dot(delta,delta),.00001);
+ float cone=step(0.,delta.y),visible=1.;
  if(quality>0){
    vec4 p=roomMatrix*vec4(vp+n*.022,1.);
    vec3 uv=p.xyz/max(p.w,.001)*.5+.5;
-   if(any(greaterThan(abs(uv.xy-.5),vec2(.497))))return 0.;
-   visible=filteredShadow(roomDepth,uv.xy,uv.z-.00076,vec2(1./768.));
+   vec2 edge=abs(uv.xy-.5);
+   cone*=step(max(edge.x,edge.y),.497);
+   visible=filteredShadow(roomDepth,clamp(uv.xy,0.,1.),uv.z-.00076,vec2(1./768.));
  }
- return (1.-smoothstep(49.,120.,d2))*(.15+visible*.85)*(.23+.77*sat(dot(n,normalize(delta))))*6.3/(d2+2.6);
+ float range=cone*(1.-smoothstep(49.,120.,d2));
+ float normalLight=sat(dot(n,delta)*inversesqrt(d2));
+ return range*(.15+visible*.85)*(.23+.77*normalLight)*6.3/(d2+2.6);
 }
 #ifdef MOTOR_GLASS
  void onGlass(inout vec3 paint,inout float glow,inout float alpha,inout float gloss,float grime);
