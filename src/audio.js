@@ -4,6 +4,7 @@ import {worstTyre} from './tyre-condition.js'
 import {clamp} from './geo.js'
 import {sampleAtmosphere} from './climate.js'
 import {handling,material,planCue,wallEvents} from './audio-cues.js'
+import {weaponCues,reportLayers,actionFoley} from './audio-fire.js'
 import {TapePlayer} from './tape-player.js'
 import {Mixer} from './audio-mixer.js'
 import {Field} from './audio-field.js'
@@ -23,6 +24,7 @@ export class Sound{
     this.car=null;this.throttle=null;this.lastDrive=undefined;this.motorSpeed=0;this.sliding=false;this.last=undefined
     this.tension=0;this.side=false;this.crowd=null;this.motif=0;this.reel=null
     this.lastBolt=null;this.lure=null;this.field=new Field(this)
+    this.action=this.strokes=null
   }
   unlock(){
     const Context=globalThis.AudioContext
@@ -113,7 +115,22 @@ export class Sound{
     if(event==='bodyFall')plan.delay=.209
     const ok=this.mixer.play(plan,rel,follow)
     if(!ok)return false
+    if(Object.hasOwn(weaponCues,event)){
+      reportLayers(this,g,plan,rel,amp)
+      return true
+    }
     const layer=(family,gain,delay,rate=1)=>this.layer(family,gain*amp,rate,delay,plan.channel,3,rel,room)
+    if(event==='meleeSwing'||event==='meleeHit'){
+      const id=g?.equip?.blade
+      if(id==='fw136'){
+        layer('snap',.37,.024,1.43);layer('switch',.31,.085,1.7)
+      }
+      if(id==='fw145'||id==='fw146'){
+        layer('scrape',.34,.031,id==='fw145'?.76:1.47)
+        layer('rack',.19,.175,1.35)
+      }
+      if(event==='meleeHit')layer(id==='fw147'?'glass':'hit',.39,.023,.92)
+    }
     if(event==='drop'||event==='stow'){
       const sound=handling(follow)
       if(sound)layer(sound,event==='drop'?.209:.153,.031,this.randomBetween(.86,1.055))
@@ -181,6 +198,7 @@ export class Sound{
       for(const v of m.voices)if(v.channel!=='interface')m.stop(v,.143)
       this.game=g;this.reset()
     }
+    if(playing&&g)actionFoley(this,g)
     if(playing===this.playing&&this.last!=null&&t-this.last<.095){
       // Follow a clutch cut without running the weather and AI audio
       // directors at the same rate. The regular frame still retires loops.

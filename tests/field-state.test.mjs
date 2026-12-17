@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {advance,world,input} from './fixture.mjs'
-import {gunIds,guns,quickCode,switchGun} from '../src/field-kit.js'
+import {starterIds,guns,quickCode,switchGun} from '../src/field-kit.js'
 import {holdFocus,holdThreshold,liftFocus,pressFocus,releaseFocus,reloadField,reserve,updateField} from '../src/field-state.js'
 import {recoil,reloadMotion} from '../src/field-motion.js'
 
@@ -12,7 +12,7 @@ function equip(id='courier'){
 }
 function checkCounts(g){
   let sum=reserve(g)
-  for(const id of gunIds){
+  for(const id of starterIds){
     assert(Number.isInteger(g.loaded[id])&&g.loaded[id]>=0&&g.loaded[id]<=guns[id].size)
     if(!g.bag[id])assert.equal(g.loaded[id],0)
     sum+=g.loaded[id]
@@ -66,7 +66,7 @@ test('an unarmed survivor retains hold-to-guard and keyboard toggle',()=>{
   assert(!g.focus&&!g.firstPerson)
 })
 
-for(const id of gunIds){
+for(const id of starterIds){
   test(id+' can run empty, reload once and recover without earning extra inventory',()=>{
     const g=equip(id),events=[]
     g.sound=name=>events.push(name)

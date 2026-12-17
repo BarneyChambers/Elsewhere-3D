@@ -1,5 +1,7 @@
 import {clamp} from './geo.js'
 import {items} from './items.js'
+import {weaponCues} from './audio-fire.js'
+import {blades} from './melee-kit.js'
 
 // Family, dry gain, admission priority, minimum spacing in seconds,
 // base speed and relative pitch variation. Levels refer to the edited banks.
@@ -27,13 +29,15 @@ const effects={
   snapFence:['breach',.64,7,.102,1.068,.11],brush:['leaves',.526,6,.098,.656,.14],
   splinter:['boards',.557,6,.082,1.29,.15],
   crash:['crash',.688,8,.284,.877,.046],runover:['body',.806,7,.099,1,.108],
-  courier:['courier',.71,8,.11,1,.031],warden:['warden',.797,8,.159,1,.026],
-  burst:['burst',.483,7,.039,1,.037],falcon:['falcon',.605,8,.058,1,.043],
-  comet:['comet',.603,7,.164,1,.039],throw:['throw',.37,6,.163,1,.097],
+  ...weaponCues,
+  meleeSwing:['swing',.49,6,.081,1,.073],meleeHit:['strike',.72,8,.064,1,.079],
+  airRelease:['pour',.39,6,.22,1.25,.05],boltStrike:['knock',.57,7,.085,.84,.07],
+  flashPop:['burst',.72,8,.098,1.17,.063],
+  throw:['throw',.37,6,.163,1,.097],
   boom:['boom',.916,9,.107,1,.046],sword:['sword',.463,7,.118,1,.085],
   postBend:['scrape',.551,6,.132,.63,.071],
   clang:['clang',.592,8,.082,1,.063],
-  grouse:['grouse',.849,8,.166,1,.029],aimIn:['cloth',.183,5,.143,.981,.064],
+  aimIn:['cloth',.183,5,.143,.981,.064],
   aimOut:['cloth',.163,5,.151,.828,.081],reload:['draw',.328,6,.246,.942,.044],
   refill:['rack',.391,6,.162,1,.026],reloadDone:['snap',.363,6,.182,.92,.039],
   empty:['deny',.295,6,.306,.91,.036],radio:['radio',.334,7,.398,1,.009],
@@ -124,11 +128,25 @@ const flooring=room=>room?.store||room?.hall==='gallery'?'pave':'floor'
 // Prioritise feedback from the player's feet and hands over a nearby
 // companion using the same surface, including in first-person view.
 const starter=[1,1.056,.826,.94,.913,1.225,.91,.856,.88,1.173]
+const blows={
+  stab:['swing','strike',1.34],cut:['sword','clang',1.18],chop:['sword','heavy',.74],
+  bash:['swing','heavy',.91],sweep:['swing','boards',.83],thrust:['swing','knock',1.12],
+  fist:['swing','strike',.96],chain:['parts','clang',.79],saw:['scrape','breach',1.31],
+  stun:['switch','snap',1.23]
+}
 export function planCue(event,g,relative,amplitude,random=Math.random,actor){
   if(!Object.hasOwn(cues,event))return null
   if(event==='splash'&&g?.swimming)event='swim'
   const [base,level,priority,spacing,rate,variation]=cues[event]
   let family=base,speed=rate,levelScale=amplitude
+  if(event==='meleeSwing'||event==='meleeHit'){
+    const item=blades[g?.equip?.blade]
+    if(item){
+      const sound=blows[item.family]
+      family=sound[Number(event==='meleeHit')]
+      speed*=sound[2]*clamp(1.06-item.mass*.063,.73,1.05)
+    }
+  }
   if(event==='engineStart'||event==='engineStop'){
     const car=g?.vehicles?.[g.driving]
     speed*=(starter[car?.model]||1)*(car?.hp<34?.887:1)

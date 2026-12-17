@@ -167,6 +167,16 @@ Choose **New game → Horde → Start inside at a window** or try [the shop on K
 
 The survivor still uses doors. You can fire through a clear opening. Walls, sills and your boards give cover.
 
+## Armoury
+
+Press **Tab → Armoury** on foot. Search by name or category, select a row, drag the model to turn it and scroll to zoom. The first 190 entries comprise 100 firearms, 50 melee weapons, 25 explosives and throwables and 15 heavy or specialist weapons. **Originals** shows the six earlier guns. The Wayfarer sword and Orchard grenade remain available in the pack.
+
+With **Combat kit & Armoury loans** enabled, borrow one selection at a time. A new loan replaces the last one and draws on the existing ammo pouch. Selecting a throwable assigns **G** and gives a stack of three. Without the kit, search the world and use **Equip** for weapons already in the pack. The search and model viewer are available in either mode.
+
+Select a compatible weapon and choose an **Optic** below its preview. The model changes immediately. Iron sights, a red dot, a 4× scope and an 8× scope are available depending on the weapon. Choices are free and saved separately for each gun. Tap **Y** or the right mouse button to look through the fitted sight. The 4× glass has an open circle and the 8× has a fine graduated crosshair. Reloading lowers the scope until the weapon is ready.
+
+Tap **Y** or the right mouse button for first person. Hold for shoulder aim or to guard with a melee weapon. Moving and sustained fire open the reticle. Crouching, taking aim and letting the weapon settle tighten it. **R** reloads and **X** frees your hands. The current loan, remaining rounds and key bindings are saved.
+
 ## Pockets and looting
 
 **Tab** and **E** show the price a trader normally pays for one item. A nearby counter includes its current bonus. A dash means the item has no buyer. **Value** sorts by coins each and **Per kg** puts the best return for the weight first within each container. Select a stack in your pockets to see its resale total. A till can run out of money.
@@ -179,7 +189,7 @@ Look for **Clock market** or **Street market** on the local map in town. Zoom in
 
 New survivors get 12 pocket slots and a 17 kg initial limit. The optional test kit leaves three slots free in Survival. New test characters start with 360 shared ammo in Survival and Exploration, or 540 in Horde. A pouch holds 600. Existing saves retain their own supplies. Sprinting now uses one tenth of its original stamina per second on level ground and stairs. Wear the canvas satchel straight from Vicinity to gain six slots, even when every pocket is full. Cargo trousers, a field jacket and an expedition pack together bring the total to 54 slots. Horde starts with a vest. Exploration leaves camping supplies near the starting point.
 
-In Tab, scroll below the pockets to reach the playtest rack. It holds the five additional test items separately. With the test kit off, the same items can turn up in ordinary supplies and use regular inventory space. Older test saves gain the rack once. Discarded items stay discarded on reload.
+Scroll below the pockets in Tab to reach the playtest rack. It holds the original five rack items and your current loan separately. With the test kit off, the same items can turn up in ordinary supplies and use regular inventory space. Older test saves gain the rack once. Discarded items stay discarded on reload.
 
 An explosion can also hurt the survivor. The game tracks released objects across saves, including ones still in flight.
 

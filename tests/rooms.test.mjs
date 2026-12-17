@@ -223,6 +223,12 @@ test('private matching builds, distinct seat credentials, room isolation and bou
     operator:7,finish:0,livery:10,rack:true,legacy:false,lights:true,steer:-.224,travel:272.73}}
   b.send({...pose,seq:37,car:equipped})
   assert.deepEqual(await a.next(),{...pose,seq:37,car:equipped})
+  const held={...pose,seq:38,kit:['fw190',.17,true,'load',.53]}
+  b.send(held)
+  assert.deepEqual(await a.next(),held)
+  const sight={...pose,seq:39,kit:['fw045',.17,true,'idle',0,'reflex']}
+  b.send(sight)
+  assert.deepEqual(await a.next(),sight)
   for(const [from,to,kind] of [[a,b,'snapshot'],[b,a,'intent']]){
     const msg={type:'world',data:{kind,entries:[]}}
     from.send(msg)
@@ -296,6 +302,9 @@ test('invalid handshakes, malformed poses, role forgery, excessive frames and st
   const stalled=await connect()
   assert.match((await stalled.next()).message,/timed out/)
   for(const bad of [{...pose,p:[null,0]},{...pose,speed:1001},{...pose,car:{}},
+    {...pose,kit:['constructor',0,false,'idle',0]},{...pose,kit:['fw191',0,false,'idle',0]},
+    {...pose,kit:['fw005',0,false,'idle',0,'prototype']},{...pose,kit:['fw133',0,false,'idle',0,'iron']},
+    {...pose,kit:['fw101',0,false,'load',.49]},{...pose,kit:['fw154',0,false,'toss',2]},
     {type:'peer',peer:first},{type:'world',data:{kind:'intent'}}]){
     const client=await connect()
     await client.ask(host)

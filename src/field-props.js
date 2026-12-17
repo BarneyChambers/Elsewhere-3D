@@ -1,13 +1,21 @@
+import {meleeMesh} from './melee-model.js'
+import {ordnanceMesh} from './ordnance-model.js'
+import {blades} from './melee-kit.js'
+import {ordnance} from './ordnance.js'
+import {Cases} from './ejected-cases.js'
 import * as T from 'three'
 import {Batch,T as mat} from './mesh.js'
 import {geometry} from './actors.js'
 import {clamp,TAU} from './geo.js'
-import {gunIds,guns} from './field-kit.js'
+import {weaponFit} from './weapon-design.js'
+import {weaponMesh} from './weapon-model.js'
+import {weaponMaterial,setMechanism} from './weapon-finish.js'
+import {guns} from './field-kit.js'
 import {visibleProp} from './field-pose.js'
 
 // Nonfunctional, solid stage props. The silhouette is a sequence of
 // bevelled rings in art space. All the painted bands share one draw.
-const ink=0x282831,steel=0x464950,edge=0x706c63,brown=0x753e23,amber=0x9e5627,ivory=0xe4cea2
+const ink=0x282831,steel=0x464950,edge=0x706c63,brown=0x753e23,ivory=0xe4cea2
 function form(b,rows,rounded=false,offset=0){
   let prev
   for(const [z,low,high,r,c=ink,m=mat.metal] of rows){
@@ -27,26 +35,13 @@ function form(b,rows,rounded=false,offset=0){
   }
   for(let i=1;i<prev.length-1;i++)b.tri(prev[0],prev[i],prev[i+1],ink)
 }
-const gold=0xe6a545,olive=0x555433,teal=0x225059,scarlet=0xb2351d
-export const flareOffset={courier:.144,warden:.619,grouse:.518,burst:.288,falcon:.562,comet:.472}
-function emblem(b,shape,paint,offset){
-  for(const side of [-1,1]){
-    const pts=shape.map(([z,y])=>[side*offset,y*.001,z*.001])
-    const center=pts.reduce((p,v)=>v.map((n,i)=>p[i]+n/pts.length),[0,0,0])
-    for(let i=0;i<pts.length;i++)b.tri(center,pts[i],pts[(i+1)%pts.length],paint,mat.metal)
-  }
-}
-function depot(b,id){
-  if(id==='comet'){
-    form(b,[[-67,-98,-87,15],[-51,-101,60,21],[-12,-84,66,24,steel],[31,36,84,25]])
-    const ring=(z,r,c)=>[z,65-r,65+r,r,c]
-    form(b,[ring(-365,58,ink),ring(-357,78,steel),ring(-323,78,olive),ring(-32,72,olive),ring(-25,74,edge),
-      ring(50,74,olive),ring(62,75,gold),ring(304,75,olive),ring(332,75,0xd88126),ring(410,75,olive),
-      ring(420,81,edge),ring(436,81,olive),ring(459,78,ink)],true)
-    for(const z of [-302,-291,399])form(b,[ring(z,73),ring(z+3,78,ink),ring(z+8,78,edge)],true)
-    for(const z of [151,172,193,214])form(b,[ring(z,74),ring(z+5,77,brown),ring(z+21,77,0x543c26)],true)
-    emblem(b,[[119,63],[94,81],[126,76],[134,109],[141,81],[168,90],[148,66],[166,48],[141,53],[131,32],[123,56],[75,51]],gold,.074)
-  }else if(id==='sword'){
+const gold=0xe6a545,olive=0x555433,scarlet=0xb2351d
+export function propMesh(id,optic){
+  if(guns[id])return weaponMesh(id,optic)
+  if(blades[id])return meleeMesh(id)
+  if(ordnance[id])return ordnanceMesh(id)
+  const b=new Batch()
+  if(id==='sword'){
     b.beam([0,0,-.144],[0,0,.09],.022,brown,mat.wood,9,.021,true)
     for(let i=0;i<9;i++){
       const z=-.127+i*.024
@@ -70,59 +65,6 @@ function depot(b,id){
   }else if(id==='grenade'){
     form(b,[[-70,-27,27,25],[-44,-49,49,49,olive],[-13,-55,55,55,olive],[9,-55,55,55,gold],[38,-51,51,50,olive],[62,-34,34,34,olive],[72,-19,19,19,steel]],true)
     b.beam([0,0,.042],[0,.047,.078],.015,edge,mat.metal,8,.013,true)
-  }else{
-    const short=id==='burst',paint=short?teal:0x3b3837
-    form(b,[[-61,-87,-71,17],[-48,-86,33,21,brown,mat.wood],[-19,-84,48,22,short?amber:scarlet,mat.wood],[15,19,57,17,brown,mat.wood]])
-    form(b,[[-93,23,86,21],[-79,11,95,26,edge],[-66,12,97,27,paint],[142,14,97,26,paint],[154,22,93,25,steel],
-      [158,23,93,26,gold],[186,24,92,25,paint],[199,29,85,23,edge]])
-    form(b,[[54,12,21,17],[73,-107,40,22],[113,-115,37,22,steel],[126,25,43,17]])
-    if(short){
-      form(b,[[165,39,76,17],[249,41,74,16,steel],[258,37,81,22,edge],[277,37,81,22,ink]],true)
-      emblem(b,[[-52,61],[-19,68],[-34,93],[15,70],[73,89],[31,58],[44,37],[-1,50]],gold,.027)
-    }else{
-      form(b,[[-304,-58,53,26],[-292,-55,54,26,brown],[-282,-53,56,26,0x9e4122,mat.wood],
-        [-126,16,54,21,0x78281a,mat.wood],[-68,19,62,20,brown,mat.wood]])
-      form(b,[[144,37,76,17],[480,39,75,16,steel],[485,36,78,18,edge],[551,37,77,18,ink]],true)
-      form(b,[[174,9,85,20],[191,4,88,25,brown,mat.wood],[212,3,88,27,0x9c3822,mat.wood],
-        [356,8,86,24,0x89331e,mat.wood],[374,14,84,22,edge],[389,21,81,20,steel]])
-      emblem(b,[[-35,56],[-5,86],[24,56],[-5,26]],gold,.027)
-    }
-    for(const s of [-1,1])for(const j of [-53,100,126]){
-      b.beam([s*.025,.044,j*.001],[s*.029,.044,j*.001],.0044,edge,mat.metal,7,.004,true)
-    }
-  }
-}
-export function propMesh(id){
-  const b=new Batch()
-  if(['comet','burst','falcon','sword','grenade'].includes(id))depot(b,id)
-  else if(id==='courier'){
-    form(b,[[-54,-76,-65,13],[-39,-80,5,17],[-12,-68,59,19],[12,6,59,18],[28,31,58,16]])
-    form(b,[[-58,46,52,15],[-49,37,69,17,steel],[-11,35,71,18,steel],[96,38,71,17,steel],[131,42,70,16,steel],[134,45,67,15,edge]])
-    for(const s of [-1,1]){
-      form(b,[[-46,-63,-53,3],[-33,-65,0,5,brown,mat.wood],[-20,-54,24,5,amber,mat.wood],[11,13,24,4,brown,mat.wood]],true,s*16)
-      for(let j=0;j<7;j++)b.beam([s*.017,.041,j*.004-.039],[s*.017,.062,j*.004-.042],.0014,ink,mat.metal)
-      b.beam([s*.018,-.018,-.019],[s*.022,-.018,-.019],.009,0xd4a552,mat.metal,8,.007,true)
-    }
-  }else{
-    const large=id==='warden',wood=large?brown:amber
-    form(b,[[-332,-94,20,21],[-325,-94,29,26],[-317,-92,33,26,steel],[-273,-83,36,27,wood,mat.wood],
-      [-262,-80,37,27,large?wood:ivory,mat.wood],[-252,-76,38,27,wood,mat.wood],[-244,-74,39,27,large?wood:ivory,mat.wood],
-      [-135,-28,39,24,wood,mat.wood],[-73,-22,13,21,wood,mat.wood],[-21,-27,16,20,wood,mat.wood],
-      [31,0,53,22,wood,mat.wood],[40,0,52,23,edge],[132,8,58,22,steel],[139,10,53,22,ink]])
-    form(b,[[34,37,62,20],[122,35,62,20,steel],[153,34,61,16,ink],[large?603:502,37,59,13,steel],[large?608:507,37,59,13,edge]],true)
-    if(large){
-      form(b,[[123,6,38,23],[182,-6,42,25,wood,mat.wood],[275,-4,42,25,wood,mat.wood],[371,1,47,23,wood,mat.wood],[409,19,42,19,wood,mat.wood]],true)
-      for(let j=0;j<10;j++){
-        const z=235+9*j
-        form(b,[[z-2,-7,62,26],[z,-9,65,28,0x4e4934,mat.cloth],[z+8,-9,65,28,j===3?ivory:0x777344,mat.cloth]],true)
-      }
-    }else{
-      form(b,[[122,4,33,13],[395,5,29,13,ink]],true)
-      for(let j=0;j<12;j++){
-        const z=148+j*13
-        form(b,[[z-3,-3,36,23],[z,-6,38,26,brown,mat.wood],[z+9,-6,38,26,wood,mat.wood],[z+13,-3,37,24,brown,mat.wood]],true)
-      }
-    }
   }
   return geometry(b.bake())
 }
@@ -145,29 +87,55 @@ function haze(flash){
 }
 export class FieldProps{
   constructor(view){
-    this.meshes=new Map([...gunIds,'sword','grenade'].map(id=>{
-      const mesh=new T.Mesh(propMesh(id),view.mat)
-      mesh.layers.enable(1);mesh.layers.enable(3);mesh.visible=false
-      view.scene.add(mesh)
-      return [id,mesh]
-    }))
+    this.view=view
+    this.meshes=new Map()
+    this.material=weaponMaterial(view.uniforms)
+    this.cases=new Cases(view.scene)
     this.flash=haze(true);this.smoke=haze(false);this.dust=haze(false)
     this.flash.visible=this.smoke.visible=this.dust.visible=false
     view.scene.add(this.flash,this.smoke,this.dust)
     this.anchor=new T.Vector3()
   }
+  // The cache is bounded even if the whole catalogue is inspected. A
+  // retained model reuses its geometry in the shadow, eye and studio passes.
+  get(id,optic){
+    const key=optic&&guns[id]&&weaponFit(id).opticKey!==optic?id+'/'+optic:id
+    let mesh=this.meshes.get(key)
+    if(mesh){
+      if(this.recent!==key){this.meshes.delete(key);this.meshes.set(key,mesh);this.recent=key}
+      return mesh
+    }
+    if(this.meshes.size>=8){
+      const first=this.meshes.keys().next().value,old=this.meshes.get(first)
+      old.removeFromParent()
+      old.geometry.dispose()
+      this.meshes.delete(first)
+    }
+    mesh=new T.Mesh(propMesh(id,optic),id==='sword'||id==='grenade'?this.view.mat:this.material)
+    mesh.layers.enable(1);mesh.layers.enable(3);mesh.visible=false
+    this.view.scene.add(mesh)
+    this.meshes.set(key,mesh);this.recent=key
+    return mesh
+  }
   update(view,g){
+    this.cases?.update(view,g)
     const actor=view.player,pose=actor.fieldPose
     const id=g.equip.gun,mode=guns[id]
     const toss=g.effects?.toss
-    const extra=toss&&!toss.released?'grenade':actor.blade?'sword':null
-    const prop=actor.root.visible&&(extra?this.meshes.get(extra):visibleProp(g)&&pose.show&&this.meshes.get(id))
+    const extra=toss&&!toss.released?toss.id||'grenade':actor.blade?g.equip.blade:null
+    const prop=actor.root.visible&&(extra?this.get(extra):visibleProp(g)&&pose.show&&this.get(id,g.gunOptics?.[id]))
     if(this.last&&this.last!==prop)this.last.visible=false
     this.last=prop
     this.flash.visible=this.smoke.visible=this.dust.visible=false
     if(!prop)return
     prop.visible=true
     if(extra){
+      setMechanism(prop.material)
+      if(actor.blade&&extra!=='sword'&&!toss){
+        prop.position.copy(actor.fight.weapon.position)
+        prop.quaternion.copy(actor.fight.weapon.rotation)
+        return
+      }
       const hand=actor.driver.arms[1]
       hand.hand.updateWorldMatrix(true,false)
       prop.position.copy(hand.palm).applyMatrix4(hand.hand.matrixWorld)
@@ -188,28 +156,40 @@ export class FieldProps{
     }
     prop.position.copy(pose.position);prop.quaternion.copy(pose.rotation)
     const fx=g.shotFX,age=fx?g.time-fx.time:Infinity
-    if(!fx||fx.id!==id||age>.55)return
+    const active=fx?.id===id&&age>=0,quiet=id==='fw190'||id==='fw189'||id==='fw188'
+    const suppressed=id==='fw060'||id==='fw078'
+    const flash=active&&!quiet&&!suppressed&&view.settings.motion!==false?clamp(1-age/.074):0
+    if(id==='fw100'){
+      const delta=clamp(g.time-(this.rotorAt??g.time),0,.1)
+      this.rotorAt=g.time
+      this.rotation=((this.rotation||0)+delta*37*(active?clamp(1-age/.59):0))%TAU
+    }
+    setMechanism(prop.material,pose.mechanics,flash,id==='fw100'?this.rotation:0)
+    if(!active||age>.55||quiet)return
     const near=view.eyeView?.active
     if(this.fx!==fx){
       this.fx=fx
       const at=near?view.eyeView.prop:prop
-      this.anchor.set(0,.053,flareOffset[id]).applyQuaternion(at.quaternion).add(at.position)
+      if(view.settings.motion!==false)this.cases?.emit(view,fx,at,g,mode)
+      this.anchor.fromArray(weaponFit(id).muzzle).applyQuaternion(at.quaternion).add(at.position)
       this.anchor.x+=view.origin[0];this.anchor.z+=view.origin[1]
     }
     const p=this.flash.position.copy(this.anchor)
     p.x-=view.origin[0];p.z-=view.origin[1]
-    const k=mode.weight*(near?.585:1)
-    this.flash.visible=age<.066&&view.settings.motion!==false
+    const k=mode.weight*(near?.585:1)*(suppressed?.34:1)
+    this.flash.visible=flash>0&&!view.eyeView?.scoped
     this.flash.scale.setScalar((.25+age)*k)
     this.flash.material.opacity=clamp(1-age*15)
     this.flash.material.rotation=fx.time*41
-    this.smoke.visible=true
+    this.smoke.visible=!view.eyeView?.scoped
     this.smoke.position.copy(p);this.smoke.position.y+=age*.36
+    this.smoke.position.x+=age*.14*Math.sin(13*fx.time)
     this.smoke.scale.setScalar(k*(.17+age*.69))
     this.smoke.material.opacity=(near?.36:.58)*clamp(1-age/.55)
     this.smoke.material.rotation=fx.time*13+age
-    if(!fx.hit&&id!=='comet'){
+    if(!fx.hit&&fx.surface!=='projectile'&&fx.surface!=='air'){
       this.dust.visible=age<.36
+      this.dust.material.color.setHex(fx.surface==='water'?0x9ad4ef:fx.surface==='ground'?0xc9ac86:0xeeeeee)
       view.pos(fx.point.p,fx.point.y,this.dust.position)
       this.dust.position.y+=age*.28
       this.dust.scale.setScalar(k*(.191+age*.98))

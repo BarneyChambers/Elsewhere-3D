@@ -1,12 +1,14 @@
 import * as T from 'three'
-import {add,clamp,decay,turn} from './geo.js'
-import {dryResponse,recoil} from './field-motion.js'
+import {clamp,decay,turn} from './geo.js'
+import {stance} from './field-motion.js'
+import {weaponFit} from './weapon-design.js'
 import {visibleProp} from './field-pose.js'
 
-// Share the survivor's posed skeleton, skin, clothing and gloves. Only a
-// different triangle list is uploaded. Exclude shoulders, head and torso so
-// no part of a face or hood ever crosses the eye, even at extreme pitches.
-export function sleeveGeometry(mesh){
+// Share the survivor's posed skeleton, skin, clothing and gloves. Exclude
+// the shoulders, head and torso. In the eye pass the entire arm moves
+// with the weapon, which would otherwise expose the open shoulder seam
+// when the player rolls a piece onto its side.
+export function sleeveGeometry(mesh,eye=false){
   const src=mesh.geometry,geo=new T.BufferGeometry()
   for(const [k,attr] of Object.entries(src.attributes))geo.setAttribute(k,attr)
   const bones=mesh.skeleton.bones.map(b=>/Arm|Hand|Finger|Thumb|Index|Pinky/.test(b.name))
@@ -22,6 +24,31 @@ export function sleeveGeometry(mesh){
     const a=rows[i],b=rows[i+1],c=rows[i+2]
     if(mask[a]&&mask[b]&&mask[c])indices.push(a,b,c)
   }
+  if(eye){
+    // On the sleeve there are no finger joints. Reserve negative finger
+    // curvature on the eye copy for a smooth pull below the viewport from
+    // mid-forearm to elbow. Measure each side in its original bind pose.
+    const arc=src.attributes.fingerArc.clone()
+    const point=new T.Vector3()
+    const rest=name=>{
+      const i=mesh.skeleton.bones.findIndex(b=>b.name===name)
+      return new T.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[i].clone().invert())
+    }
+    for(const side of ['Left','Right']){
+      const wrist=rest(side+'Hand'),axis=rest(side+'ForeArm').sub(wrist)
+      const length=axis.length()
+      axis.normalize()
+      for(let i=0;i<mask.length;i++){
+        if(!mask[i])continue
+        point.fromBufferAttribute(src.attributes.position,i)
+        if(point.x*wrist.x<=0)continue
+        const t=point.sub(wrist).dot(axis)/length
+        const w=T.MathUtils.smoothstep(t,.29,1.17)
+        if(w>0)arc.setXYZW(i,0,0,-w,side==='Left'?1:-1)
+      }
+    }
+    geo.setAttribute('fingerArc',arc)
+  }
   geo.setIndex(indices)
   return geo
 }
@@ -31,6 +58,7 @@ export class EyeView {
     this.scene=new T.Scene()
     this.cam=new T.PerspectiveCamera(49,1,.045,3)
     this.matrix=new T.Matrix4()
+    this.probe=[0,0]
     this.sway=this.dip=this.obstructed=0
     this.active=false
   }
@@ -40,7 +68,7 @@ export class EyeView {
     this.scene.clear()
     this.actor=actor
     const {mesh}=actor
-    const arms=this.arms=new T.SkinnedMesh(sleeveGeometry(mesh),mesh.material)
+    const arms=this.arms=new T.SkinnedMesh(sleeveGeometry(mesh,true),mesh.material)
     arms.bindMode=T.DetachedBindMode
     arms.bind(mesh.skeleton,mesh.bindMatrix)
     arms.frustumCulled=false;arms.matrixAutoUpdate=false
@@ -52,6 +80,7 @@ export class EyeView {
     const {player,cam:eye,settings}=view
     const pose=player.fieldPose,id=g.equip.gun
     this.active=!!(!g.photo&&!g.talking&&visibleProp(g)&&pose.show&&!player.root.visible)
+    this.scoped=this.active&&view.lensPower>1
     if(!this.active){
       this.sway=this.dip=this.obstructed=0
       this.lastYaw=g.camYaw;this.lastPitch=g.pitch
@@ -60,10 +89,11 @@ export class EyeView {
     // Keep the real survivor for shadows. Hide this version in just the
     // colour and silhouette passes and draw the sleeves at the eye instead.
     player.root.visible=true
-    const source=view.props.meshes.get(id)
+    const optic=g.gunOptics?.[id],source=view.props.get(id,optic)
     this.attach(player,source)
     const {arms,prop,cam}=this
     prop.geometry=source.geometry
+    prop.material=source.material
     cam.position.copy(eye.position);cam.quaternion.copy(eye.quaternion)
     cam.aspect=eye.aspect
     cam.fov=clamp(49+(eye.fov-37)*.28,46,60)
@@ -74,28 +104,57 @@ export class EyeView {
     v[10]=v[10]*.29+.71;v[14]*=.29
 
     const {axis,p,y}=g.aim
-    const bound=g.space.project(p,y,add(p,[axis[0],axis[2]],1.03),y+axis[1]*1.03,.059)
-    this.obstructed=decay(this.obstructed,clamp((.88-bound)/.56),18,dt)
+    const fit=weaponFit(id,optic),hold=stance(fit)
+    const length=hold.eye+fit.muzzle[2]+.105
+    this.probe[0]=p[0]+axis[0]*length
+    this.probe[1]=p[1]+axis[2]*length
+    const bound=g.space.project(p,y,this.probe,y+axis[1]*length,.059)
+    this.obstructed=decay(this.obstructed,clamp((1-bound)*length/.39),18,dt)
     const enter=clamp((1-view.eyeBlend)*1.74)
     const lower=Math.max(this.obstructed,g.firstPerson?enter:g.focus?.34:.84)
-    const {cycle:r}=pose,small=id==='courier'
+    const {cycle:r,mechanics:m}=pose
     const motion=settings.motion!==false
-    this.sway=decay(this.sway,clamp(turn(g.camYaw,this.lastYaw??g.camYaw)/Math.max(.001,dt),-3,3),13,dt)
-    this.dip=decay(this.dip,clamp((g.pitch-(this.lastPitch??g.pitch))/Math.max(.001,dt),-2,2),13,dt)
+    const lag=hold.short?17:fit.tube?9:13
+    this.sway=decay(this.sway,clamp(turn(g.camYaw,this.lastYaw??g.camYaw)/Math.max(.001,dt),-3,3),lag,dt)
+    this.dip=decay(this.dip,clamp((g.pitch-(this.lastPitch??g.pitch))/Math.max(.001,dt),-2,2),lag,dt)
     this.lastYaw=g.camYaw;this.lastPitch=g.pitch
-    const x=motion?this.sway*.005+Math.sin(player.phase)*player.move*.006:0
-    const yBob=motion?this.dip*.005+Math.sin(player.phase*2)*player.move*.004+Math.sin(player.breath)*.0017:0
-    const response=recoil(g),kick=(response?.hand||0)+dryResponse(g)*.144
-    const lean=response?.yaw||0
-    const depth=small?.49:.509
-    // This offset is composed in camera space before the anatomical pose
-    // is remapped. A walk, a quick turn and the refill arc can all overlap.
-    const bulky=id==='comet'
-    prop.position.set((small?.009:bulky?.171:.047)+x+.078*lower+.063*r.turn,
-      (small?-.118:bulky?-.186:-.141)+yBob+.034*kick-.074*lower+.017*r.lower-.017*r.bounce,
-      -depth+.061*kick+.042*lower+.031*r.turn)
-    prop.rotation.set((small?-.056:-.075)-(small?.242:.157)*kick+.243*lower-.131*r.lower-.081*r.bounce,
-      Math.PI+(small?.048:bulky?.203:.077)+x*.51+.341*lower+.56*r.turn-lean,.024+.466*r.turn-.077*lower+lean,'YXZ')
+    // Line up open optics down their own axis. With irons, put the front
+    // post just below the centre so the target remains visible. The tube
+    // lives beside the eye, leaving a clear field above the shoulder.
+    const glass=fit.optic!=='iron',a=fit.action
+    const drift=motion?(glass?.33:1)*(g.crouch?.68:1):0
+    const x=(this.sway*.004+Math.sin(player.phase)*player.move*.005)*drift
+    const breath=Math.sin(player.breath)*(.0014+player.exertion*.002)
+    const bob=(this.dip*.004+Math.sin(player.phase*2-.43)*player.move*.004+breath)*drift
+    const lean=motion?pose.sway:0,kick=pose.lift*(motion?1:.44)
+    const rotary=id==='fw100'
+    const yaw=rotary?.241:fit.tube?.204:0
+    const tilt=rotary?.073:fit.tube?.069:glass?0:.005
+    const side=rotary?.206:fit.tube?.174:0
+    const rise=rotary?.203:fit.tube?.18:fit.sight+(glass?0:.005+tilt*fit.muzzle[2])
+    const withdraw=Math.max(lower,pose.draw)
+    const work=Math.max(m.cycle,m.cock)
+    const stroke=a==='lever'||a==='pump'||a==='bolt'?work:0
+    const hinge=a==='break'?m.open:0
+    const magazine=a==='slide'||a==='auto'
+    const cant=magazine?.94:a==='cylinder'?.84:fit.tube?.27:.48
+    const sweep=fit.tube?.27:fit.short?.44:.52
+    // Move the entire fitted rig away from the lens as the forearm comes
+    // across the receiver. Keep both hands attached and the centre clear
+    // even during the high part of the working hand's arc.
+    const returnHand=a==='break'||id==='fw189'?r.lower*(1-r.turn):0
+    const carry=id==='fw030'?1:fit.tube?.26:magazine?0:.43
+    const cross=Math.max(r.work,a==='bolt'?work:returnHand,r.clasp*carry)
+    const reveal=Math.max(r.lower,cross)
+    const lift=magazine?.041:-.018
+    const seat=r.clasp*(1-m.feed)*r.lower
+    const feedHeight=id==='fw030'?.069:magazine?.103:.029
+    prop.position.set(side+x+.092*withdraw+.113*r.turn+.119*cross+.048*m.open,
+      -rise+bob+.037*kick-.087*withdraw+lift*r.lower-.016*r.bounce-.092*cross-.035*m.open-.019*stroke-feedHeight*seat,
+      -hold.eye+hold.drive*pose.pull+.046*withdraw-.123*reveal-.052*cross+.012*stroke)
+    prop.rotation.set(-tilt-hold.rise*kick+.243*withdraw-.026*r.lower-.062*r.bounce+.056*stroke-.064*hinge,
+      Math.PI+yaw+x*.62+.327*withdraw+sweep*r.turn-lean+.044*stroke,
+      cant*r.turn-.094*withdraw+lean-.082*stroke+x*.44,'YXZ')
     prop.position.applyQuaternion(cam.quaternion).add(cam.position)
     prop.quaternion.premultiply(cam.quaternion)
     prop.updateMatrix()
@@ -111,7 +170,7 @@ export class EyeView {
     if(view.props.last)view.props.last.visible=false
   }
   draw(gl){
-    if(!this.active)return
+    if(!this.active||this.scoped)return
     const previous=gl.autoClear
     try{
       gl.autoClear=false

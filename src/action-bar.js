@@ -6,7 +6,7 @@ import {quickCode,quickLabel} from './field-kit.js'
 export const actionKeys=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal','KeyG']
 export const keyCaps=['1','2','3','4','5','6','7','8','9','0','−','=','G']
 const supplies=new Set(['service','cell','radio','book','token','lure','fuel','line','empty','rag','seed'])
-export const canUse=i=>!!i&&!i.ingredient&&(i.group!=='Supplies'||supplies.has(i.id))
+export const canUse=i=>!!i&&!i.ingredient&&(i.group!=='Supplies'||i.throwable===true||supplies.has(i.id))
 export const bindable=id=>id==='torch'||id==='grenade'||typeof id==='string'&&Object.hasOwn(items,id)&&canUse(items[id])
 export const actionName=id=>id==='torch'?'Torch':items[id]?.name||'Empty'
 export const binding=(g,id)=>g.actionBar?keyCaps[g.actionBar.indexOf(id)]:quickLabel(id)
@@ -42,7 +42,7 @@ export function bindAction(g,index,id){
   return true
 }
 export function offerAction(g,id){
-  if(!g.actionBar||!handItem(id)&&id!=='grenade'||g.actionBar.includes(id))return
+  if(!g.actionBar||!handItem(id)&&id!=='grenade'&&!items[id]?.throwable||g.actionBar.includes(id))return
   const free=g.actionBar.indexOf(null)
   if(free!==-1&&g.bag[id])g.actionBar[free]=id
 }
@@ -51,8 +51,8 @@ export function useAction(g,index){
   const id=g.actionBar[index]
   if(!id){g.message('Empty slot · assign an item in Tab',1.5);return false}
   if(id==='torch'){g.toggleLight();return true}
+  if(id==='grenade'||items[id]?.throwable)return g.effects.throw(g,id)
   if(!g.bag[id]){g.message('Out of '+actionName(id),1.5);return false}
-  if(id==='grenade')return g.effects.throw(g)
   if(g.driving&&handItem(id))return false
   return g.use(id)
 }

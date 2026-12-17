@@ -1,40 +1,91 @@
-import {guns,gunIds} from './field-kit.js'
-import {binding} from './action-bar.js'
+import {guns,starterIds,weapons,loanSize} from './field-kit.js'
+import {armory} from './armory.js'
+import {binding,bindAction,actionKeys} from './action-bar.js'
+import {ordnance} from './ordnance.js'
 import {clamp} from './geo.js'
 
 // The pouch owns every unit, including the ones assigned to the
 // quick slots. This keeps the existing weight, transfers, old saves and
 // stack counts consistent without a second copy of any item.
+// Keep the original six keys for older saves. Additional allocations live
+// only as long as their matching item. The HUD and each shot stay independent
+// of the size of the catalogue.
 export function restoreLoads(g,saved,expanded=false){
-  g.loaded={}
-  const defaults=Object.fromEntries(gunIds.map(id=>[id,guns[id].size]))
+  const defaults={}
+  for(const id of starterIds)defaults[id]=guns[id].size
+  for(const id in g.bag)if(Object.hasOwn(armory,id))defaults[id]=guns[id].size
+  g.loaded={...defaults}
   reconcileLoads(g,saved===undefined?defaults:saved)
   // Migrating the playtest kit may assign spare units to new slots only.
-  // Prior allocations and the inventory total belong to the existing save.
-  if(expanded&&saved)for(const id of gunIds){
+  if(expanded&&saved)for(const id of starterIds){
     if(g.bag[id]&&!Object.hasOwn(saved,id))g.loaded[id]=Math.min(defaults[id],reserve(g))
   }
 }
 function allocation(g,id,available,previous){
   if(!g.bag[id])return 0
-  const capacity=guns[id].size
   const requested=previous?.[id]
-  return Number.isSafeInteger(requested)?Math.max(0,Math.min(requested,capacity,available)):0
+  return Number.isSafeInteger(requested)?Math.max(0,Math.min(requested,guns[id].size,available)):0
 }
 export function reconcileLoads(g,previous=g.loaded){
   let available=g.bag.ammo||0
   const first=g.equip.gun
-  if(gunIds.includes(first)){
+  if(Object.hasOwn(guns,first)){
     g.loaded[first]=allocation(g,first,available,previous)
     available-=g.loaded[first]
   }
-  for(const id of gunIds)if(id!==first){
+  for(const id in g.loaded)if(id!==first){
+    if(!g.bag[id]&&!starterIds.includes(id)){delete g.loaded[id];continue}
     g.loaded[id]=allocation(g,id,available,previous)
     available-=g.loaded[id]
   }
   return available
 }
-export const reserve=g=>Math.max(0,(g.bag.ammo||0)-gunIds.reduce((sum,id)=>sum+(g.loaded?.[id]||0),0))
+export function reserve(g){
+  let remaining=g.bag.ammo||0
+  for(const id in g.loaded)remaining-=g.loaded[id]
+  return Math.max(0,remaining)
+}
+export function alternateGun(g){
+  for(const id in g.loaded)if(id!==g.equip.gun&&g.loaded[id]>0&&g.bag[id])return id
+}
+
+// Only a playtest survivor may borrow equipment. Swap the previous loan
+// before allocating spare ammo. Owned copies stay in the bag and keep their
+// key. A throwable selected in the armoury goes on G without firing.
+const throwKey=actionKeys.indexOf('KeyG')
+export function returnLoan(g,next=null){
+  const id=g.loan
+  if(!id||!g.give(id,-g.loanCount))return false
+  delete g.loan
+  delete g.loanCount
+  if(g.bag[id])return true
+  const slot=g.actionBar.indexOf(id)
+  if(slot>=0){
+    const restore=slot===throwKey&&Object.hasOwn(ordnance,id)
+    const replacement=restore?(g.bag.grenade?'grenade':null):next
+    g.actionBar[slot]=g.actionBar.includes(replacement)?null:replacement
+  }
+  return true
+}
+export function selectGun(g,id){
+  if(typeof id!=='string'||(!Object.hasOwn(weapons,id)&&!Object.hasOwn(guns,id))||
+     g.dead||g.health<=0||g.driving||g.board||g.flight||g.pilot||g.trainTrip||g.swimming||g.vault||g.effects?.toss)return false
+  const throwing=Object.hasOwn(ordnance,id)
+  if(!g.bag[id]){
+    if(!g.testKit||!Object.hasOwn(weapons,id))return false
+    if(g.loan&&!returnLoan(g,throwing?null:id))return false
+    g.loan=id
+    g.loanCount=g.bag[id]=loanSize(id)
+    if(guns[id])g.loaded[id]=Math.min(guns[id].size,reserve(g))
+  }
+  if(throwing){
+    if(!bindAction(g,throwKey,id))return false
+    g.message('G · '+ordnance[id].name)
+    return true
+  }
+  return g.equip.gun===id||g.equip.blade===id||g.use(id)
+}
+
 export const heldProp=g=>!!g.equip.gun&&!g.dead&&!g.flight&&!g.driving&&!g.board&&!g.swimming&&!g.vault&&!g.seat&&!g.evading&&!g.attack&&!g.effects?.toss
 export const fieldReady=g=>heldProp(g)&&!!g.bag[g.equip.gun]&&!g.interaction&&!g.air&&g.stagger<=0&&!(g.handBusy>g.time)
 export const holdThreshold=192
@@ -87,7 +138,7 @@ function empty(g,text){
   g.sound('empty');g.message(text,1.45)
 }
 function noReserve(g){
-  const alternate=gunIds.find(id=>id!==g.equip.gun&&g.loaded[id]>0)
+  const alternate=alternateGun(g)
   return !alternate?'Out of ammo':'No spare ammo · switch with '+(binding(g,alternate)||'Tab')
 }
 export function reloadField(g){

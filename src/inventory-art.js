@@ -1,3 +1,4 @@
+import {weapons} from './field-kit.js'
 import {recordings} from './recordings.js'
 import {icon} from './icons.js'
 import {rewards} from './professions.js'
@@ -62,4 +63,11 @@ for(const [id,art] of Object.entries({orchard:'pear',trailcakes:'crackers',dried
 
 for(const [i,id] of ['burst','falcon','comet','sword','grenade','book'].entries()){
   illustrations.set(id,`<i aria-hidden="true" class="painted" style="background-image:var(--depot);background-size:300% 200%;background-position:${i%3*50}% ${i>=3?100:0}%"></i>`)
+}
+
+// The 14 × 14 sheet is packed in save-number order by tools/armory-art.mjs.
+for(const id of Object.keys(weapons)){
+  const i=Number(id.slice(2))-1
+  const x=(i%14)*100/13,y=Math.floor(i/14)*100/13
+  illustrations.set(id,`<i aria-hidden="true" class="painted" style="background-image:var(--armory);background-size:1400%;background-position:${x}% ${y}%"></i>`)
 }

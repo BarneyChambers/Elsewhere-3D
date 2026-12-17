@@ -10,7 +10,8 @@ import {gameFormat} from './game.js'
 import {validCondition} from './wellbeing.js'
 import {items} from './items.js'
 import {usedSlots} from './packing.js'
-import {guns} from './field-kit.js'
+import {guns,weapons,loanSize} from './field-kit.js'
+import {opticChoices} from './weapon-design.js'
 import {MAX_INFECTED} from './horde.js'
 import {cars} from './car-models.js'
 import {validSetup} from './tuning.js'
@@ -68,7 +69,11 @@ function inventory(bag,field){
 }
 function checkInventory(s){
   inventory(s.bag,'backpack inventory')
+  if(s.loan!==undefined||s.loanCount!==undefined)check(s.testKit===true&&text(s.loan)&&Object.hasOwn(weapons,s.loan)&&
+    integer(s.loanCount,1,Math.min(s.bag[s.loan]||0,loanSize(s.loan))),'playtest rack')
   if(s.actionBar!==undefined)check(validBar(s.actionBar),'action bar')
+  if(s.gunOptics!==undefined)for(const [gun,key] of entries(s.gunOptics,'weapon sights'))
+    check(Object.hasOwn(guns,gun)&&opticChoices(gun).includes(key),'weapon sights')
   for(const [slot,key] of entries(s.equip,'equipment')){
     const matches=slot==='pulse'?key==='pulse':typeof key==='string'&&Object.hasOwn(items,key)&&items[key].slot===slot
     check(matches&&Object.hasOwn(s.bag,key),'equipped items')
@@ -76,7 +81,7 @@ function checkInventory(s){
   check(!(s.equip.gun&&s.equip.blade),'equipped items')
   // packing() builds one cell per stack. Allow old overfull bags, while
   // bounding the work even when a tiny file claims billions of items.
-  check(usedSlots(s.bag,s.equip,s.testKit)<=4096,'backpack size')
+  check(usedSlots(s.bag,s.equip,s.testKit,s.loan,s.loanCount)<=4096,'backpack size')
   for(const [,bag] of entries(s.cache,'stored inventory'))inventory(bag,'stored inventory')
   if(s.taps!==undefined)for(const [,n] of entries(s.taps,'sink reserves'))
     check(integer(n,0,reserveBottles),'sink reserves')

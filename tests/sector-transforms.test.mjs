@@ -109,14 +109,16 @@ test('only nearby doors enter the scene graph, even with a quality switch or a l
 })
 
 
-test('the first close and distant infected shaders are linked before play without parallel shader support',async()=>{
+test('weapon and infected shaders are linked before play without parallel shader support',async()=>{
   const scene=new Scene(),seen=[],previous={},frame={}
+  const finish=new MeshBasicMaterial()
   const gl={
     extensions:{has:()=>false},getRenderTarget:()=>previous,
     setRenderTarget(t){this.target=t},
     render(root){
       assert.equal(this.target,frame)
       root.traverse(m=>{
+        if(m.material===finish){seen.push(finish);return}
         if(!m.material?.defines?.INFECTED)return
         assert(m.isInstancedMesh&&m.instanceColor&&!m.frustumCulled)
         assert.equal(m.geometry.getAttribute('position'),undefined)
@@ -130,12 +132,12 @@ test('the first close and distant infected shaders are linked before play withou
     return {material}
   })
   const view=Object.assign(Object.create(View.prototype),{
-    gl,scene,frame,crowd:{bands},doorGeo:[new BoxGeometry()],
+    gl,scene,frame,crowd:{bands},props:{material:finish},doorGeo:[new BoxGeometry()],
     cockpit:{prepare:()=>new MeshBasicMaterial()},skylineMaterial:new MeshBasicMaterial()
   })
   await view.preparePrograms()
   await view.preparePrograms()
-  assert.deepEqual(seen,[bands[0].material,bands[1].material])
+  assert.deepEqual(seen,[finish,bands[0].material,bands[1].material])
   assert.equal(gl.target,previous)
   assert.equal(scene.children.length,0)
 })

@@ -3,6 +3,7 @@ import {makeAnimal,species} from './habitats.js'
 import {infected} from './horde.js'
 import {openSource,pendingPanel} from './server-actions.js'
 import {nearbyDoors} from './pocket-doors.js'
+import {cleanOptics} from './weapon-design.js'
 
 // Generate geometry and rigs independently. Only simulation results cross
 // the wire. A channel is a replacement within the current area of interest.
@@ -10,7 +11,8 @@ import {nearbyDoors} from './pocket-doors.js'
 const round=n=>Math.round(n*1000)/1000
 const point=p=>[round(p[0]),round(p[1])]
 const actorFields='health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow crouch swimming immersion air vertical stagger damage serial'.split(' ')
-const packFields='bag equip loaded actionBar perishable prepared order'.split(' ')
+const optionalPack=['loan','loanCount','lastGun']
+const packFields='bag equip loaded actionBar perishable prepared order testKit'.split(' ').concat(optionalPack)
 const characterFields='skills stats wellbeing mission trades deck finds alarm notes records homePin sightings fieldNotes salvaged'.split(' ')
 const journalFields=['tradeskills','garments','shelter','livestock','trailPack']
 const encode=new TextEncoder()
@@ -164,6 +166,8 @@ export function makeFrame(g,context={}){
   const source=openSource(g),panel=pendingPanel(g)
   if(panel)frame.panel=panel
   channel('pack',select(g,packFields),22000)
+  // Keep the complete preference map out of routine ammo updates.
+  channel('gunOptics',g.gunOptics)
   // These actions spend materials. Reconcile the journal and pack together,
   // including clearing a released shelter or a rejected predicted claim.
   for(const key of journalFields)channel(key,g[key]??null,36000)
@@ -294,8 +298,21 @@ export function applyFrame(g,f,context={}){
   Object.assign(g,f.actor)
   if(f.dead&&!g.dead)g.die()
   if(f.pack){
-    refresh=JSON.stringify(g.bag)!==JSON.stringify(f.pack.bag)||JSON.stringify(g.equip)!==JSON.stringify(f.pack.equip)
+    refresh=g.loan!==f.pack.loan||g.loanCount!==f.pack.loanCount||g.testKit!==f.pack.testKit||
+      JSON.stringify(g.bag)!==JSON.stringify(f.pack.bag)||JSON.stringify(g.equip)!==JSON.stringify(f.pack.equip)||
+      JSON.stringify(g.actionBar)!==JSON.stringify(f.pack.actionBar)
+    // Authoritative pack channels replace predicted rack assignments. A
+    // missing optional key means the server has no active loan or last item.
+    for(const key of optionalPack)if(!Object.hasOwn(f.pack,key))delete g[key]
     Object.assign(g,f.pack)
+  }
+  if(f.gunOptics){
+    const optics=cleanOptics(f.gunOptics)
+    const keys=Object.keys(optics)
+    if(keys.length!==Object.keys(g.gunOptics).length||keys.some(id=>g.gunOptics[id]!==optics[id])){
+      g.gunOptics=optics
+      refresh=true
+    }
   }
   if(f.structures){
     g.structures=g.structures.filter(b=>dist2(g.p,b.p)>220**2&&!f.structures.some(a=>a.id===b.id)).concat(f.structures)

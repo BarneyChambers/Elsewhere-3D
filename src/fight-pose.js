@@ -1,6 +1,8 @@
-import {Quaternion as Q,Vector3 as V} from 'three'
-import {clamp,turn} from './geo.js'
+import {Quaternion as Q,Vector3 as V,Euler} from 'three'
+import {clamp,turn,mix,decay} from './geo.js'
 import {palmSocket,reach} from './grip.js'
+import {Contact} from './field-pose.js'
+import {blades} from './melee-kit.js'
 
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const pos=bone=>new V().setFromMatrixPosition(bone.matrixWorld)
@@ -79,6 +81,7 @@ function phase(a){
 }
 export class FightPose{
   constructor(actor){
+    this.weapon=new MeleePose()
     this.left=source(actor,'Punch_Jab')
     this.right=source(actor,'Punch_Cross')
     this.arms=[arm(actor,1),arm(actor,-1)]
@@ -237,5 +240,80 @@ export class FightPose{
       hand.quaternion.copy(rot(elbow).invert().multiply(desired)).normalize()
       hand.updateMatrixWorld(true)
     }
+  }
+}
+
+// Retarget the same strike clock as combat.js after grounding and torso
+// animation. The main palm is the model origin. A long haft gets a second
+// constrained contact instead of dragging the free hand through the wood.
+class MeleePose{
+  position=new V()
+  rotation=new Q()
+  left=new Contact()
+  right=new Contact()
+  angle=new Euler()
+  inverse=new Q()
+  mid=new V()
+  goal=new V()
+  anchor=new V()
+  guard=0
+  fit(actor,g,dt){
+    const style=blades[g.equip.blade]
+    if(!style)return
+    const {root,driver}=actor,[off,main]=driver.arms
+    const {left,right,goal,angle,rotation,mid,anchor}=this
+    const a=g.melee?.active
+    const family=style.family,two=style.grip>0
+    const fist=family==='fist',thrust=fist||family==='thrust'||family==='stab'
+    const chop=family==='chop',saw=family==='saw',chain=family==='chain'
+    const direction=a?.kind==='return'?-1:1
+    const wind=a?clamp(a.age/a.move.hit):0
+    const recover=a?clamp((a.age-a.move.hit)/(a.move.end-a.move.hit)):0
+    const coil=Math.sin(Math.PI*(thrust?clamp(wind/.816):wind))
+    const drive=smooth((wind-.266)/.734)*(1-smooth((recover-(saw?.31:.074))/.648))
+    const follow=Math.sin(Math.PI*clamp(recover/(saw?.863:.738)))
+    const event=g.melee?.event
+    const block=event?.kind==='guard'||event?.kind==='parry'?Math.sin(Math.PI*clamp((g.time-event.at)/.236)):0
+    if(this.style!==style||actor.time<=dt){this.style=style;this.guard=0}
+    this.guard=decay(this.guard,g.focus?1:0,g.focus?23:17,dt)
+    // Unwind the guard before the backswing, otherwise the raised grip
+    // and a heavy overhead clip can pull the handle into the head.
+    const guard=this.guard*(1-smooth(wind/.367)*(1-smooth((recover-.58)/.42)))
+    const step=Math.sin(actor.phase)*actor.move*(1-drive)
+    const sweep=thrust?.132:chop?.38:saw?.41:chain?1.64:1.27
+    const lateral=direction*(follow-coil)*sweep
+    const height=chop?1.49:family==='bash'?.87:thrust?.19:.44
+    const buzz=saw?.006*Math.sin(g.time*101)*(1+drive):0
+    root.updateMatrixWorld(true)
+    mid.setFromMatrixPosition(main.upper.matrixWorld).lerp(goal.setFromMatrixPosition(off.upper.matrixWorld),.5)
+    if(a?.point){
+      goal.set(a.point.p[0]-g.p[0],a.point.y-g.y,a.point.p[1]-g.p[1]).add(root.position).sub(mid)
+      goal.applyQuaternion(this.inverse.copy(root.quaternion).invert())
+    }else goal.set(0,-.139-clamp(g.pitch,-.68,.84)*.58,1.08)
+    const tilt=clamp(Math.atan2(-goal.y,goal.z),-.61,1.02)
+    const aim=clamp(Math.atan2(goal.x,goal.z),-.79,.79)
+    const idle=two?.287:fist?.55:chain?1.18:style.length<400?.781:.498
+    const pitch=mix(idle-(saw?.54:two?1.13:1.51)*guard,tilt,drive)-height*coil+.609*height*follow
+      +.063*step-.208*block+buzz
+    const yaw=mix(two?.59:-.33,aim,drive)+lateral+.26*guard*(1-drive)+.061*step
+    const roll=(two?.13:.21)+direction*(chop?.13:thrust?.17:1.12)*drive+.19*block+.11*follow
+    rotation.setFromEuler(angle.set(pitch,yaw,roll,'YXZ')).premultiply(root.quaternion)
+    const forward=mix(two?.238:.253,clamp(goal.z-style.reach,two?.192:.22,two?.411:.558),drive)
+    anchor.set(mix(two?-.131:-.266,clamp(goal.x,-.29,.26),drive)+.112*lateral,
+      mix((two?-.221:-.307)+.248*guard,clamp(goal.y*.43,-.36,.136),drive)
+        +coil*(chop?.352:.116)-.101*follow+.017*step+.046*block+buzz,
+      forward-(saw?.047:.167)*coil-.104*block+.043*guard*(1-drive)).applyQuaternion(root.quaternion).add(mid)
+    // The knuckles lead with the wrist, the handles lie across the palm.
+    right.prepare(main,rotation,fist?angle.set(.037,.067,0,'XYZ'):angle.set(1.09,1.39,-.163,'XYZ'),1)
+    right.constrain(anchor)
+    if(two){
+      left.socket.set(0,saw?.126:style.n===150?.082:0,style.grip*.001)
+      left.prepare(off,rotation,angle.set(-.912,-1.264,.213,'XYZ'),1)
+      left.constrain(anchor);right.constrain(anchor)
+    }
+    right.solve(main,anchor,root,1)
+    this.position.copy(main.palm).applyMatrix4(main.hand.matrixWorld)
+    if(two)left.solve(off,this.position,root,1)
+    actor.bend.set(two?.91:guard?.82:.51,fist?1:.913)
   }
 }

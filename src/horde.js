@@ -3,6 +3,8 @@ import {infectedInView,applyInjury,rememberImpact} from './infected-hit.js'
 import {crawling,disarmed,impaired,mobility,heightOf} from './injury.js'
 import {animalsInView} from './cattle.js'
 import {guns} from './field-kit.js'
+import {fieldRay,handling,shotPower,startShot} from './fire-control.js'
+import {gunSight} from './weapon-design.js'
 import {frontRow} from './siege.js'
 import {populateAt,lastVisible,spawnExposed} from './population.js'
 import {infectedGear} from './infected-gear.js'
@@ -496,7 +498,7 @@ export class Horde{
     }
     const toward=check?g.space.cast(z.p,(ground??z.floorY??g.space.height(z.p))+heightOf(z)+.1,g.p,g.y+1.16,.069,g.driving):0
     const fresh=!z.see&&z.alert<=0
-    z.see=toward>=.999
+    z.see=toward>=.999&&!g.effects.obscured(z.p,g.p,g.y)
     z.reroute=z.see&&this.flow.crossesWater(z.p,g.p)
     if(fresh&&z.see&&!z.force&&!(noisy&&this.noise.decoy))this.warn(z)
     if(z.see||noisy||d<g.volume){
@@ -533,8 +535,8 @@ export class Horde{
     z.hp-=hit.power;z.stagger=.36*force;z.alert=10;z.wait=.57;z.attack=0;z.press=null
     const from=shot?.from||helper?.p||g.p
     z.push=unit(sub(z.p,from))
-    rememberImpact(g,z,hit,shot,from,blast,melee)
     z.reaction=null
+    rememberImpact(g,z,hit,shot,from,blast,melee)
     if(!melee&&!blast)g.sound('hit',z.p,1,z.floorY)
     if(z.hp<=0){
       if(!g.driving&&!blast)g.sound('bodyFall',z.p,1,z.floorY,z)
@@ -559,24 +561,43 @@ export class Horde{
   // survivor need a clear view, even at a doorway with the shoulder offset.
   shoot(){
     const g=this.g,id=g.equip.gun,style=guns[id]
-    if(!style||id==='comet'&&g.effects.full||!spendField(g))return
-    g.cooldown=style.period;g.yaw=g.camYaw
+    const projectile=id==='fw190'||style?.family==='launcher'&&id!=='fw188'
+    if(!style||projectile&&g.effects.full||!spendField(g))return
+    g.yaw=g.camYaw
     const height=g.y+(g.crouch?.97:1.37)
-    const aim=g.aim||{p:g.p,y:height,axis:[Math.sin(g.camYaw),0,-Math.cos(g.camYaw)]}
+    const {aim,fx}=startShot(g,fieldRay(g,height))
     const [ax,ay,az]=aim.axis
-    let depth=46
+    const control=handling[id]
+    const scoped=g.firstPerson&&!control.fan&&gunSight(g).magnification>1
     const origin=aim.p
+    const horizon=control.range?control.range+dist(g.p,origin):46
+    let depth=horizon
     const at=d=>[origin[0]+ax*d,origin[1]+az*d]
     const world=g.space
     depth*=world.project(origin,aim.y,at(depth),aim.y+ay*depth,.026)
-    for(let d=.48;d<depth;d+=.48){
-      if(world.height(at(d))>aim.y+d*ay){depth=d;break}
+    fx.surface=depth<horizon?'wall':'air'
+    // Refine the ground crossing so dust doesn't sit half a stride below
+    // the surface. Only a confirmed crossing pays for the extra samples.
+    for(let d=.48;d<depth+.48;d+=.48){
+      let end=Math.min(depth,d)
+      if(world.height(at(end))<=aim.y+end*ay)continue
+      let start=d-.48
+      for(let k=0;k<6;k++){
+        const m=(start+end)*.5
+        if(world.height(at(m))>aim.y+m*ay)end=m
+        else start=m
+      }
+      depth=start
+      fx.surface=world.water(at(depth))?'water':'ground'
+      break
     }
-    // A distant visible animal can be beyond the local infected encounter
-    // radius. Extend only the wildlife query and only through loaded ground.
+    // Extend the candidate search for a magnified sight. Only an actual
+    // candidate incurs a longer world ray. Empty lanes retain the short
+    // terrain sweep and no shot asks the streamer for more ground.
     const self={p:g.p,y:height}
     const canReach=(from,to)=>{
       const span=dist(from.p,to.p)
+      if(scoped&&!world.get(to.p))return false
       if((1-world.project(from.p,from.y,to.p,to.y,.031))*span>.025)return false
       for(let m=.5;m<span-.12;m+=.5){
         const q=lerp(from.p,to.p,m/span)
@@ -585,31 +606,55 @@ export class Horde{
       return true
     }
     const hits=[]
-    animalsInView(g,aim,self,depth<46?depth:229,canReach,hits)
-    if(id==='comet'){
-      for(const hit of hits)depth=Math.min(depth===46?229:depth,hit.d)
-      g.effects.launch(g,{p:at(depth),y:aim.y+ay*depth},height)
-      g.shotFX={time:g.time,point:{p:at(depth),y:aim.y+ay*depth},hit:false,id,focused:g.focus}
-      g.sound(id);this.hear(g.p,62,1.18)
-      return
-    }
-    infectedInView(g,aim,self,style,depth,(from,to)=>world.project(from.p,from.y,to.p,to.y,.031)>.994,hits)
+    const open=!control.range&&depth===horizon
+    animalsInView(g,aim,self,open?229:depth,canReach,hits)
+    infectedInView(g,aim,control,scoped&&open?lastVisible:depth,hits,scoped)
     hits.sort((a,b)=>a.score-b.score)
-    let point
-    for(const {z,animal,contact,part} of hits.slice(0,style.limit)){
-      point??=contact
-      breakCrossed(g,self,contact)
-      if(animal)g.wildlife.strike(g,animal,style.power)
-      else this.hurt(z,style.power,style.weight,null,false,false,{id,contact,part})
+    const clear=hit=>{
+      // The chase camera can see an actor between itself and the player.
+      // A contact behind the player's hands is never a forward shot.
+      const p=hit.contact.p
+      if(control.range&&dist2(g.p,p)+(height-hit.contact.y)**2>control.range**2)return false
+      if((p[0]-g.p[0])*ax+(p[1]-g.p[1])*az<-.15)return false
+      return hit.animal||canReach(self,hit.contact)&&canReach(aim,hit.contact)
     }
-    if(!point){
+    if(projectile){
+      // The moving object still owns impact and splash resolution. Aim it
+      // at the first visible body to remove the shoulder-camera parallax.
+      const target=hits.find(clear)
+      fx.point=target?.contact||{p:at(depth),y:aim.y+ay*depth}
+      fx.surface='projectile'
+      g.effects.launch(g,fx.point,height,id,target?.z?.id)
+    }else{
+      for(const hit of hits){
+        if(fx.count>=control.limit)break
+        if(!clear(hit))continue
+        const {z,animal,contact,part,outer}=hit
+        fx.point??=contact
+        fx.count++
+        breakCrossed(g,self,contact)
+        if(animal){
+          g.wildlife.strike(g,animal,style.power)
+          if(animal.down)fx.down++
+        }else{
+          const power=shotPower(id,dist(g.p,z.p),part,outer)
+          this.hurt(z,power,style.weight,null,false,false,{id,contact,part})
+          if(id==='fw189')g.effects.stun(g,z,2.26)
+          if(z.hp<=0)fx.down++
+        }
+      }
+      if(fx.count){fx.hit=true;fx.surface='actor'}
+    }
+    if(!fx.point){
       const to=at(depth),y=aim.y+ay*depth
       const fraction=world.project(g.p,height,to,y,.031)
-      point={p:lerp(g.p,to,fraction),y:mix(height,y,fraction)}
-      breakCrossed(g,self,point)
+      fx.point={p:lerp(g.p,to,fraction),y:mix(height,y,fraction)}
+      if(fraction<1)fx.surface='wall'
+      breakCrossed(g,self,fx.point)
     }
-    g.shotFX={time:g.time,point,hit:!!hits.length,id,focused:g.focus}
-    g.sound(id);this.hear(g.p,62,1.18)
+    if(id==='fw188'&&fx.surface==='ground')g.effects.scorch(g,fx.point)
+    g.shotFX=fx
+    g.sound(id);this.hear(g.p,control.noise,1.18)
   }
   strike(){this.g.melee.start(this.g)}
   impact(){this.g.melee.impact(this.g)}

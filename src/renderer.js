@@ -20,6 +20,7 @@ import {waterbusHull,waterbusSchedule,waterbusPose} from './waterbus.js'
 import {FieldProps} from './field-props.js'
 import {EyeView} from './eye-view.js'
 import {recoil} from './field-motion.js'
+import {gunSight} from './weapon-design.js'
 import {Impact,contactKick} from './impact.js'
 import {companionPose} from './partner.js'
 import {teammate} from './expedition.js'
@@ -456,7 +457,7 @@ export class View {
     this.effect=new THREE.Scene()
     this.ortho=new THREE.Camera()
     this.screen={quality:this.uniforms.quality,frame:U(this.frame.texture),zBuffer:U(this.frame.depthTexture),
-      pixel:U(new V2()),portraitLens:U(new V2()),sunScreen:U(new V2()),sunFacing:U(1),boost:U(1),damage:U(0),lowLife:U(0),wetLens:U(0),focus:U(0)}
+      pixel:U(new V2()),portraitLens:U(new V2()),sunScreen:U(new V2()),sunFacing:U(1),boost:U(1),damage:U(0),lowLife:U(0),wetLens:U(0),focus:U(0),lensPower:U(0)}
     const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
       uniforms:this.screen,vertexShader:GLSL.screenVertex,fragmentShader:GLSL.screenFragment,depthTest:false,depthWrite:false
     }))
@@ -538,7 +539,7 @@ export class View {
       if(colour)mesh.setColorAt(0,new THREE.Color())
       return mesh
     }
-    for(const material of [this.mat,terrain,this.windowMat,this.skylineMaterial,depthMat,this.cockpit.prepare(this)])group.add(new THREE.Mesh(geo,material))
+    for(const material of [this.mat,terrain,this.windowMat,this.skylineMaterial,depthMat,this.cockpit.prepare(this),this.props.material])group.add(new THREE.Mesh(geo,material))
     this.wildSample=instanced(wild,true)
     group.add(this.wildSample,instanced(depthMat,false),instanced(depthMat,true),new THREE.SkinnedMesh(geo,depthMat))
     try{
@@ -573,6 +574,9 @@ export class View {
     const horizon=new THREE.Mesh(empty,this.skylineMaterial)
     horizon.frustumCulled=false
     sample.add(horizon)
+    const finish=new THREE.Mesh(empty,this.props.material)
+    finish.frustumCulled=false
+    sample.add(finish)
     // On a synchronous driver the first full-size infected can otherwise
     // stall the chase for seconds. The first rig supplies both distinct
     // programs. An empty, colour-instanced draw runs the same link path.
@@ -1136,6 +1140,7 @@ export class View {
     return room
   }
   camera(g,dt){
+    this.lensPower=0
     if(g.pilot)return aircraftCamera(this,g)
     if(g.flight||g.glasses||g.trainTrip){
       const cab=g.trainTrip?.camera
@@ -1244,8 +1249,15 @@ export class View {
     const roll=movingCamera?clamp((ride.corner||0)*.00181,-.028,.028)+.045*kick*Math.sign(impact?.z||1):0
     cam.rotation.set(-pitch,-h,(response?.roll||0)+roll,'YXZ')
     if(this.settings.motion){contactKick(g,cam);blastKick(g,cam)}
-    const zoom=g.equip.gun?Math.min(15,this.settings.fov*.264)+front*6:15
-    cam.fov=g.photo?g.photo.fov:decay(cam.fov,this.settings.fov+(driving?3+pace*(movingCamera?9:3):g.speed>4?3:0)-zoom*focus,9,dt)
+    const angle=this.settings.fov
+    const zoom=g.equip.gun?Math.min(angle-19,Math.min(15,angle*.264)+front*6):15
+    // Use the actual scene camera for the glass. A second world render
+    // would duplicate the draw cost and could disagree with the hit ray.
+    const power=entering&&!g.reload&&this.eyeView?.obstructed<.36?gunSight(g).magnification:1
+    if(power>1&&first>=.87)this.lensPower=power
+    const normal=angle+(driving?3+pace*(movingCamera?9:3):g.speed>4?3:0)-zoom*focus
+    const targetFov=power>1&&first>.45?opticFov(angle,power):normal
+    cam.fov=g.photo?g.photo.fov:decay(cam.fov,targetFov,power>1?24:9,dt)
     const lensParams=this.screen.portraitLens.value
     lensParams.set(Math.max(.41,this.camDistance-.135),g.photo?g.photo.blur*.01:0)
     if(g.talking){
@@ -1301,6 +1313,7 @@ export class View {
       this.screen.sunScreen.value.set(sun.x*.5+.5,sun.y*.5+.5)
     }
     this.screen.sunFacing.value=visibility
+    this.screen.lensPower.value=this.eyeView.scoped?this.lensPower:0
     this.screen.boost.value=this.settings.brightness
     this.screen.damage.value=g.damage||0;this.screen.lowLife.value=clamp(1-g.health/39)
   }

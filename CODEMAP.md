@@ -377,6 +377,11 @@ Populate a district, animate nearby actors and manage encounters, pursuit and ou
 - **Tests** [infected-tailoring](tests/infected-tailoring.test.mjs) · [character pack](tests/character-pack.test.mjs)
 - **Source** [population](src/population.js) · [pursuit-climb](src/pursuit-climb.js) · [siege](src/siege.js) · [combat](src/combat.js) · [fight-pose](src/fight-pose.js) · [targeting](src/targeting.js) · [fist](src/fist.js) · [swing](src/swing.js)
 - **Source** [field-kit](src/field-kit.js) · [field-motion](src/field-motion.js) · [field-pose](src/field-pose.js) · [field-props](src/field-props.js) · [field-state](src/field-state.js)
+- **Source** [firearm catalogue](src/armory.js) · [melee catalogue](src/melee-kit.js) · [explosives and throwables](src/ordnance.js) · [Armoury and turntable](src/weapon-room.js)
+- **Source** [grip and sight positions](src/weapon-design.js) · [mesh construction](src/weapon-mesh.js) · [firearms](src/weapon-model.js) · [melee models](src/melee-model.js) · [ordnance models](src/ordnance-model.js) · [surface and moving parts](src/weapon-finish.js)
+- **Source** [fire control](src/fire-control.js) · [gun audio](src/audio-fire.js) · [spent cases](src/ejected-cases.js)
+- **Tools** [inventory sheet renderer](tools/armory-art.mjs)
+- **Tests** [field motion](tests/field-motion.test.mjs) · [fire control](tests/fire-control.test.mjs) · [melee](tests/melee-kit.test.mjs) · [ordnance](tests/ordnance.test.mjs) · [weapon rendering](tests/weapon-render.test.mjs)
 - **Tests** [combat-animation](tests/combat-animation.test.mjs) · [combat](tests/combat.test.mjs) · [field-kit](tests/field-kit.test.mjs) · [field-state](tests/field-state.test.mjs) · [horde-neighbors](tests/horde-neighbors.test.mjs) · [horde](tests/horde.test.mjs) · [infected-gear](tests/infected-gear.test.mjs) · [injured-crowd](tests/injured-crowd.test.mjs)
 - **Tests** [outbreak](tests/outbreak.test.mjs) · [population](tests/population.test.mjs) · [siege](tests/siege.test.mjs) · [targeting](tests/targeting.test.mjs) · [professions](tests/professions.test.mjs) · [infected-costumes](tests/infected-costumes.test.mjs)
 

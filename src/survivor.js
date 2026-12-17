@@ -247,6 +247,10 @@ export class Survivor{
     if(toss){
       const u=toss.progress
       overlay('OverhandThrow',smooth(u*6)*smooth((1-u)*4),u<.427?.265*u/.427:.265+.735*(u-.427)/.573)
+    }else if(blade&&cut?.move.thrust){
+      const {hit,end}=cut.move
+      const wind=clamp(cut.age/hit),recover=clamp((cut.age-hit)/(end-hit))
+      overlay('Punch_Cross',smooth(wind*3.7)*smooth((1-recover)*3),.292*wind+.706*recover)
     }else if(blade&&cut?.move.clip){
       const {clip,peak,hit,end}=cut.move
       const wind=clamp(cut.age/hit),recover=clamp((cut.age-hit)/(end-hit))
@@ -422,6 +426,7 @@ export class Survivor{
     this.swing.fit(this,arms*(1-this.balance.release.weight),dt)
     this.fight.hands(this,g)
     this.fieldPose.fit(this,g)
+    if(blade&&g.equip.blade!=='sword')this.fight.weapon.fit(this,g,dt)
     if(blade||toss)this.bend.y=blade||!toss.released?.94:.08
     if(g.vault)braceLedge(this,g)
     else if(arms>.1&&!g.interaction&&this.balance.shield>.001)this.shade.fit(this,this.balance.shield*arms)
@@ -441,4 +446,3 @@ export class Survivor{
     m.uniforms.clothColor.value.dispose();m.uniforms.clothNormals.value.dispose();m.dispose()
   }
 }
-

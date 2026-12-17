@@ -1,6 +1,9 @@
 import * as T from 'three'
-import {clamp,dist2,random,TAU} from './geo.js'
+import {clamp,dist2,hash,random,TAU} from './geo.js'
 import {propMesh} from './field-props.js'
+import {ordnance} from './ordnance.js'
+import {weaponFit} from './weapon-design.js'
+import {Forge,finish} from './weapon-mesh.js'
 
 // One streaming batch for the hot core, boiling smoke, dust, falling
 // cinders and the moving trail. The room and depth passes occlude it.
@@ -14,8 +17,18 @@ void main(){
   local=position.xy*2.;
   vec2 c=position.xy*shape.xy;
   vec4 p=viewMatrix*vec4(centre.xyz,1.);
-  float a=shape.z;
-  p.xy+=mat2(cos(a),sin(a),-sin(a),cos(a))*c;
+  if(shape.w<-1.5){
+    // Camera-facing ribbon. The second end lives in the spare sprite
+    // attributes. Compute its projected tangent even on head-on shots.
+    vec4 endPt=viewMatrix*vec4(shape.xyz,1.);
+    vec2 d=p.xy*endPt.z-endPt.xy*p.z;
+    vec2 t=d/max(length(d),.000001);
+    p=mix(p,endPt,position.x+.5);
+    p.xy+=centre.w*(vec2(-t.y,t.x)*position.y+t*position.x*.34);
+  }else{
+    float a=shape.z;
+    p.xy+=mat2(cos(a),sin(a),-sin(a),cos(a))*c;
+  }
   detail=vec3(centre.w,shape.w,-p.z);
   gl_Position=projectionMatrix*p;
   vInk=ink;
@@ -26,11 +39,15 @@ varying vec2 local;
 varying vec3 detail;
 varying vec4 vInk;
 void main(){
-  float rr=dot(local,local);
+  float rr=detail.y<-1.5?local.y*local.y:dot(local,local);
   if(rr>1.)discard;
   vec3 c=vInk.rgb;
   float alpha=vInk.a;
-  if(detail.y<-.5){
+  if(detail.y<-1.5){
+    float core=1.-smoothstep(.017,.13,rr);
+    c+=core*vec3(.71,.79,.69);
+    alpha*=mix(.61*(1.-rr)*(1.-rr),1.,core)*(1.-smoothstep(.89,1.,abs(local.x)));
+  }else if(detail.y<-.5){
     alpha*=pow(max(0.,1.-rr),2.);
   }else{
     vec2 p=local*.009+detail.x*vec2(.631,.274);
@@ -58,6 +75,14 @@ export function blastKick(g,cam){
   cam.rotation.x+=a*Math.sin(t*43.4)
   cam.rotation.z+=a*.47*Math.sin(t*73.9)
 }
+function boltGeometry(){
+  const b=new Forge(),shaft=[0x6a6151,finish.polymer],fletching=[0xca5d32,finish.paint]
+  b.tube(shaft,0,0,-213,214,4.1,9)
+  b.turn([0x797c81,finish.steel],0,0,[[209,6],[222,6],[241,.4]],8)
+  b.plate(fletching,0,2,[[-205,14],[-205,-14],[-154,-4],[-154,4]],.43)
+  b.block(fletching,0,0,-182,22,2,46,.35)
+  return b.geometry()
+}
 export class Plumes{
   constructor(view){
     const geo=new T.InstancedBufferGeometry(),square=new T.PlaneGeometry()
@@ -78,12 +103,14 @@ export class Plumes{
     this.pivot=new T.Object3D()
     view.scene.add(this.pieces)
     this.samples=new WeakMap()
+    this.props=[]
+    this.muzzle=new T.Vector3()
   }
   // Sample fixed local offsets once so pausing, frame pacing and world
   // rebasing cannot make the particles jump to a different distribution.
   offsets(e){
     if(!this.samples.has(e)){
-      const r=random(e.seed)
+      const r=random(e.seed??hash(e.source))
       this.samples.set(e,Array.from({length:82},(_,i)=>{
         const a=i*2.39996+r(-.38,.38)
         return {x:Math.cos(a),z:Math.sin(a),a:r(0,TAU),s:r(.64,1.34),k:r(),b:r()}
@@ -98,8 +125,103 @@ export class Plumes{
     this.shape.setXYZW(i,w,h,angle,heat)
     this.ink.setXYZW(i,r,g,b,opacity)
   }
+  ribbon(x,y,z,u,v,w,width,r,g,b,opacity){
+    if(this.count>=cap||opacity<=.005)return
+    const i=this.count++
+    this.centre.setXYZW(i,x,y,z,width)
+    this.shape.setXYZW(i,u,v,w,-2)
+    this.ink.setXYZW(i,r,g,b,opacity)
+  }
+  // Up to six active objects. Held, preview and world props share the
+  // same bounded cache. The original grenade still uses its instance batch.
+  object(e,view,x,y,z){
+    const bolt=e.source==='fw190'
+    const source=bolt?null:view.props.get(e.source)
+    const geo=bolt?(this.bolt??=boltGeometry()):source.geometry
+    const material=bolt?view.props.material:source.material
+    let mesh=this.props[this.shown++]
+    if(!mesh){
+      mesh=new T.Mesh(geo,material)
+      view.scene.add(mesh);this.props.push(mesh)
+    }
+    mesh.visible=true;mesh.geometry=geo;mesh.material=material
+    const grounded=e.stage==='set'||e.stage==='jump'
+    if(e.stage==='set')y+=-geo.boundingBox.min.y-.073
+    mesh.position.set(x,y,z)
+    if(grounded)mesh.rotation.set(0,Math.PI-(e.heading||0),0)
+    else if(e.fast||ordnance[e.source]?.kind==='lob'){
+      mesh.rotation.set(-Math.atan2(e.rise,Math.hypot(...e.v)),Math.atan2(e.v[0],e.v[1]),0,'YXZ')
+    }else mesh.rotation.set(e.age*9,e.age*5,e.age*3)
+    const pulse=view.settings.motion===false?.29:.28+.36*Math.sin(e.age*(grounded?6:24))**2
+    if(!bolt)this.puff(x,y+.058,z,0,.179,.179,0,-1,1.34,.32,.087,pulse)
+    if(bolt)for(let j=1;j<=5;j++){
+      const t=.002*j
+      if(e.age<t)break
+      this.puff(x-e.v[0]*t,y-e.rise*t,z-e.v[1]*t,0,.027,.027,0,-1,.93,.86,.58,.31)
+    }
+  }
+  zone(e,view,x,y,z){
+    const d=ordnance[e.source],burn=!d||d.kind==='fire',gas=d?.kind==='gas'
+    const life=d?.length||1.41,radius=d?.radius||1.51
+    const fade=clamp(e.age*7)*clamp((life-e.age)*1.5)
+    const samples=this.offsets(e),wind=view.uniforms.windVelocity.value
+    const count=burn?view.quality?32:17:view.quality?21:13
+    const light=.38+.62*view.uniforms.day.value
+    for(let i=0;i<count;i++){
+      const p=samples[i],f=(p.b+e.age*(burn?1.67:.19))%1
+      const k=burn?.47+.51*p.k:clamp(e.age*1.8)*(.17+.72*p.k)
+      const u=radius*k*p.x+f*wind.x*.063,v=radius*k*p.z+f*wind.y*.063
+      const w=(burn?.61+radius*.23:radius*1.13)*p.s*(.69+f*.46)
+      const alpha=fade*Math.sin(Math.PI*f)
+      if(burn){
+        this.puff(x+u,y+.18+f*.96,z+v,p.k,w,w*1.63,p.x*.19,1.24-f,.48,.19,.051,alpha)
+        if(i%3===0)this.puff(x+u,y+1+f*1.6,z+v,p.a,w*1.9,w*2.3,p.a+f*.34,0,.26,.24,.23,alpha*.52)
+      }else{
+        this.puff(x+u,y+.73+f*1.3,z+v,p.a,w,w*.97,p.a+.23*f,0,
+          light*(gas?.63:.77),light*(gas?.72:.76),light*(gas?.31:.72),alpha*.94)
+      }
+    }
+  }
+  stream(g,view){
+    const fx=g.shotFX
+    if(!fx||fx.id!==g.equip.gun||fx.id!=='fw188'&&fx.id!=='fw189')return
+    const age=g.time-fx.time,fire=fx.id==='fw188'
+    if(age<0||age>(fire?.34:.18))return
+    const prop=view.eyeView?.active?view.eyeView.prop:view.props.last
+    if(!prop)return
+    const at=this.muzzle.fromArray(weaponFit(fx.id).muzzle).applyQuaternion(prop.quaternion).add(prop.position)
+    const dx=fx.point.p[0]-view.origin[0]-at.x,dz=fx.point.p[1]-view.origin[1]-at.z,dy=fx.point.y-at.y
+    const time=view.settings.motion===false?0:g.time
+    const n=fire?view.quality?26:16:29
+    let px=at.x,py=at.y,pz=at.z
+    for(let i=0;i<=n;i++){
+      const f=i/n,wave=Math.sin(f*Math.PI)
+      const s=Math.sin(i*(fire?1.23:3.73)+time*32)*wave
+      const h=Math.cos(i*(fire?.92:4.2)-time*44)*wave
+      if(fire){
+        const w=(.192+f*1.05)*(1+s*.16)
+        const x=at.x+dx*f+s*.17,y=at.y+dy*f+h*.151+wave*.22+age*.43*wave,z=at.z+dz*f+h*.15
+        const alpha=clamp((.34-age)*6)*(1-.41*f)
+        if(i&&f<.85)this.ribbon(px,py,pz,x,y,z,w*1.21,2.57,1.28-f,.16,alpha*(1-f))
+        this.puff(x,y,z,f+time*.43,w,w*1.43,s,1.13-f*.53,.76,.24,.04,alpha)
+        if(i%3===0)this.puff(at.x+dx*f,y+.37,at.z+dz*f,f,w*1.62,w*1.87,h,0,.22,.19,.18,alpha*.34)
+        px=x;py=y;pz=z
+      }else{
+        const alpha=clamp(1-age/.18),x=at.x+dx*f+s*.086,y=at.y+dy*f+h*.115,z=at.z+dz*f+h*.085
+        if(i)this.ribbon(px,py,pz,x,y,z,.136,.14,1.23,2.87,alpha)
+        if(!i||i===n)this.puff(x,y,z,f,.55,.55,0,-1,.51,1.47,2.79,alpha)
+        if(i%5===3)this.ribbon(x,y,z,x+s*.13,y-h*.27,z-s*.24,.051,.32,.94,2.41,alpha*.8)
+        px=x;py=y;pz=z
+      }
+    }
+  }
   trail(e,view){
     const x=e.p[0]-view.origin[0],z=e.p[1]-view.origin[1],y=e.y
+    if(e.stage==='zone'){this.zone(e,view,x,y,z);return}
+    if(ordnance[e.source]||e.source==='fw190'){
+      this.object(e,view,x,y,z)
+      if(e.source!=='fw174')return
+    }
     if(!e.fast){
       if(this.pieces.count>=6)return
       const p=this.pivot
@@ -149,8 +271,10 @@ export class Plumes{
   update(view,g){
     const {mesh,pieces}=this,light=view.uniforms.blastLight.value
     const motion=view.settings.motion!==false
-    this.count=pieces.count=0;light.w=0
-    for(const e of g.effects.flying)this.trail(e,view)
+    this.count=pieces.count=this.shown=0;light.w=0
+    this.stream(g,view)
+    for(const e of g.effects.flying)if(dist2(e.p,g.p)<140**2)this.trail(e,view)
+    for(let i=this.shown;i<this.props.length;i++)this.props[i].visible=false
     let best=0
     for(const e of g.effects.blasts){
       const age=g.time-e.time,d=dist2(e.p,g.p),k=e.size
@@ -161,6 +285,19 @@ export class Plumes{
       const samples=this.offsets(e)
       const wet=e.wet
       const ambient=.46+.54*view.uniforms.day.value
+      if(e.kind==='flash'||e.kind==='stun'||e.kind==='concuss'){
+        if(age<.7){
+          const fade=clamp(1-age/.7),flash=e.kind==='flash'
+          const r=(1-fade**3)*k*4.3
+          if(motion)this.puff(x,y+.38,z,0,6*k,5*k,0,-1,1.7,1.86,2.42,clamp(1-age/.18))
+          for(let i=0;i<28;i++){
+            const p=samples[i],w=(.53+age*1.8)*p.s
+            this.puff(x+r*p.x,y+.28+age*p.b,z+r*p.z,p.a,w,w*.68,p.a,0,
+              flash?.86:.61,flash?.88:.54,flash?.96:.42,fade*.8)
+          }
+        }
+        continue
+      }
       // Low ground skirt, expanding dirt and water, then rising plumes.
       for(let i=0;i<15;i++){
         const p=samples[i],t=age*(1.16-p.b*.41),r=(1-Math.exp(-t*6.7))*4.15*k*p.s
