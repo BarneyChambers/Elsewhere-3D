@@ -1,3 +1,4 @@
+import {upholstery,tankTrim} from './personal.js'
 import {M,black,white,iron,rubber,chrome,ivory,steel,signs,delta,lerp3} from '../coach/mesh.js'
 import {band,strut,tube,coil,carbon,flank,mould,bolt} from './parts.js'
 import {engine} from './engine.js'
@@ -109,11 +110,13 @@ function tank(m,p){
     [[a,y-.063,rear,w*.415,0,.772],[X(.203),Math.min(b+.018,h+top*.271-.014),h+top*.271,w*.642,0,.764],
       [X(.425),b-.012,c-.021,w*.921,0,.727],[X(.701),b+.016,c,w,0,.72],
       [X(.91),b+.049,c-.041,w*.841,0,.7],[end,b+(old?.063:.076),c-(old?.034:.082),w*.567]]
+  const repair=p.owner.kind==='repair',colour=repair?p.owner.donor:white,finish=repair?M.steel:M.paint
   if(wide&&cruiser){
     // Twin pressed halves on either side of a polished console.
-    for(const s of signs)mould(m,body.map(([x,b,h,z])=>[x,b,h,z*.611,s*z*.389]),white,M.paint,.728)
+    for(const s of signs)mould(m,body.map(([x,b,h,z])=>[x,b,h,z*.611,s*z*.389]),repair&&s===p.owner.side?colour:white,repair&&s===p.owner.side?finish:M.paint,.728)
     mould(m,body.map(([x,b,h,z])=>[x,h-.071,h+.008,z*.153]),chrome,M.chrome,.462)
-  }else mould(m,body,white,M.paint,boxy||oldFlat?.436:angular?.572:small?.983:.836)
+  }else mould(m,body,colour,finish,boxy||oldFlat?.436:angular?.572:small?.983:.836)
+  tankTrim(m,p,body)
   if(!m.near)return
   const crown=body.find(pt=>pt[2]===c)||body[2]
   const centre=crown[0]
@@ -155,6 +158,7 @@ function bench(m,p){
   const line=[[rear,y+raised-.043,y+raised,.681*w],[rear+.052,y+raised-.077,y+raised+.016,w],
     [x-.063,y-.072,y+.004,w*.868],[x+.087,y-.058,y+.016,w*.604],[x+tip,y-.04,y+.028,w*.431]]
   mould(m,line,kit.leather,t,.631)
+  upholstery(m,p,line)
   if(m.near){
     const max=pan?4:offroad?3:8
     for(let i=0;i<max;i++){

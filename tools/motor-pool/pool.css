@@ -76,6 +76,29 @@ h2{font-size:32px}
 .hint{display:flex;align-items:center;letter-spacing:0;text-transform:none;font-size:11px;gap:7px;color:var(--quiet)}
 .hint em{font-size:18px}
 #riderLine{display:flex;align-items:center;gap:6px;padding:0 0 0 10px;pointer-events:all;color:var(--ink);background:#ffffff57;border:1px solid var(--edge);border-radius:4px}
+#previewLift,#liftBar{margin-left:auto;pointer-events:auto;display:flex;align-items:center;gap:7px;height:38px;white-space:nowrap;border:1px solid var(--edge);border-radius:4px;color:var(--ink);background:#ffffff57}
+#previewLift{font-size:15px;padding:0 11px}
+#liftBar{width:100%;padding:0 4px 0 3px;gap:10px}
+#liftBar button{height:30px;font-size:15px;border-radius:3px;gap:5px;padding:0 6px}
+#liftPlay{color:#fffef8;background:#142a31}
+#liftPhase{font:var(--mono);font-size:11px;width:10ch;letter-spacing:.057em;text-transform:uppercase}
+#liftSeek{appearance:auto;accent-color:#eb6e3e;min-width:28px;flex:1;cursor:ew-resize;padding:0}
+#previewLift:hover,#liftSide:hover,#liftClose:hover{background:#ffffff94}
+#previewLift svg,#liftBar svg{width:16px;height:16px}
+.dark #previewLift,.dark #liftBar{background:#182d34d6}
+.dark #liftPlay{color:#142a31;background:#fffef8}
+.stage.lifting :is(.readout,#previewLift,#riderLine,.hint){display:none}
+.stageFoot:has(#previewLift:not([hidden])){container-type:inline-size}
+@container (max-width:545px){
+  #previewLift{font-size:14px;padding:0 7px;gap:3px;height:32px}
+  .readout span:nth-child(2),#liftSide i{display:none}
+  #liftBar{gap:3px;height:33px}
+  #liftBar button{padding:0 5px;font-size:13px;height:26px}
+  #liftPhase{font-size:10px}
+}
+@container (max-width:360px){
+  .readout span:nth-child(3),#previewLift i{display:none}
+}
 #riderLine select{appearance:auto;background:transparent;border:0;cursor:pointer;color:inherit;height:36px;width:auto;padding:0 4px 0 0;font:600 16px var(--sans)}
 #riderLine option{background:#fbfaf4;color:#142a31}
 #riderLine:not([hidden])+.hint{display:none}
@@ -157,7 +180,9 @@ aside{display:flex;flex-direction:column;justify-content:space-between;gap:18px;
 .swatch[aria-pressed=true]{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--ink)}
 .swatch[aria-pressed=true] i{display:block}
 .swatch:hover:enabled{transform:translateY(-2px);color:white}
-.fittings{padding-top:13px;border-top:1px solid var(--line)}
+.fittings{padding-top:12px;border-top:1px solid var(--line)}
+.ownerLine{margin-bottom:8px;min-height:22px}
+#owners{font-size:17px}
 .mini{width:auto}
 .mini select{font-size:17px;border:0;background:none;padding:2px 23px 2px 4px;color:var(--ink);text-align:right;cursor:pointer}
 .mini i{right:2px}
@@ -241,6 +266,27 @@ footer i svg{width:22px}
 #empty{padding:15vh 1em;text-align:center;color:var(--quiet);font-size:22px}
 dialog{width:min(480px,92vw);background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:29px;box-shadow:0 20px 90px #0004}
 dialog::backdrop{background:#092125a8}
+dialog:has(#compare){width:min(1160px,94vw);padding:clamp(16px,2.2vw,32px)}
+dialog:has(#compare) h2{margin-bottom:8px}
+dialog:has(#compare) #close{top:clamp(16px,2.2vw,32px);right:clamp(16px,2.2vw,32px)}
+#ownerModel{font-size:22px;color:var(--quiet)}
+#compare .row{gap:10px}
+#compare .outline{font-size:16px;padding:0 12px;min-height:34px;white-space:nowrap}
+#ownerList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}
+#ownerList button{position:relative;display:block;border:1px solid var(--line);text-align:left;border-radius:5px;background:#f9f8f2;overflow:hidden}
+#ownerList img{display:block;width:100%;aspect-ratio:1.85;background:radial-gradient(ellipse at 50% 45%,#faf9f3,#eeede6)}
+#ownerList span{display:block;padding:10px 14px;font-size:20px}
+#ownerList button:hover{border-color:var(--quiet)}
+#ownerList button[aria-pressed=true]{border-color:var(--verm);box-shadow:0 0 0 1px var(--verm)}
+#ownerList button[aria-pressed=true]:before{content:"✓";position:absolute;top:7px;right:7px;background:var(--verm);color:white;text-align:center;border-radius:50%;width:23px;line-height:23px;font-size:15px}
+#ownerSeed[aria-pressed=true]{color:var(--white);background:var(--ink)}
+@media(max-width:835px){
+ #ownerList{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:13px 0}
+ #ownerList span{padding:7px 8px;font-size:16px}
+ #ownerModel{font-size:18px}
+ #compare .row:last-child{align-items:stretch;flex-direction:column}
+ #compare .row p{font-size:16px;margin:0}
+}
 dialog h2{font-size:29px;margin:2px 40px 25px 0}
 dialog h3{font:var(--mono);text-transform:uppercase;letter-spacing:.06em;margin-top:17px}
 dialog .chips{margin:10px 0 0;gap:12px}

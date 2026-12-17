@@ -1,3 +1,5 @@
+import {serviceKit} from './service-kit.js'
+import {personalDetails} from './personal.js'
 import {buildBike} from '../cycles/build.js'
 import {Sheet,joint,M,rubber,iron,signs} from './mesh.js'
 import {shell,seams,undercarriage} from './skin.js'
@@ -72,6 +74,8 @@ export function assemble(p,lod=0){
     if(p.key==='stepside')stepside(m,p)
     if(p.open&&p.rugged)cage(m,p)
   }
+  if(p.payload.duty)serviceKit(m,p)
+  personalDetails(m,p)
   options(m,p)
   if(!p.single&&p.form!=='cart')interior(m,p)
   wheels(m,p)

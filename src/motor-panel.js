@@ -1,3 +1,4 @@
+import {reroll} from './coach/selection.js'
 import {bikeType,cycleKey,isBike} from './cycles/catalogue.js'
 import {guides,sections,groups,sectionControls,bikeNote,drivetrain,nearBike} from './cycles/book.js'
 import {luggageName} from './cycles/access.js'
@@ -113,6 +114,7 @@ export function motorInput(app,el,render){
   if(!b?.catalog||app.panelId!=='journal'||app.group!=='Cars')return
   if(el.id==='motorPaint')return motorAction(app,'paint'+el.value,render)
   if(el.id==='motorBody'&&typeFor(el.value))return motorAction(app,'body/'+el.value,render)
+  if(el.id==='motorStance'){b.stance=el.value;return}
   if(el.id==='motorCode'){b.pending=el.value;return}
   if(el.id==='motorSearch')b.query=el.value
   else if(el.id==='motorFamily')b.family=el.value===''?null:guides[b.kind]?el.value:Number(el.value)
@@ -146,7 +148,7 @@ function personal(g,v){
   const tow=linked(g,v)
   const bike=isBike(v)&&coachPlan(v)
   const average=averageMpg(v),rated=petrolSpec(v).mpg
-  const details=bike?[bike.era,bike.design.name,drivetrain(bike),bike.kg+' kg',bike.kit.wheel+' wheels',bike.kit.bars+' bars'].join(' · '):[v.tumble?'Overturned':'',tankText(v),rated+' UK mpg rated',
+  const details=bike?[bike.era,bike.design.name,bike.owner.name,drivetrain(bike),bike.kg+' kg',bike.kit.wheel+' wheels',bike.kit.bars+' bars'].join(' · '):[v.tumble?'Overturned':'',coachPlan(v).owner.name,tankText(v),rated+' UK mpg rated',
     average!=null?average.toFixed(1)+' UK mpg average':'',readableDistance(rangeKm(v)*1000)+' at rated economy',
     v.setup?setupName(v)+' setup':'',v.flats?flatCount(v)+' low':'',v.trail?'Trail tyres':'Road tyres',v.chains?'Chains':'',
     v.airhorn?'Twin horns':'',v.charm?items[v.charm]?.name:'',v.rack?'Roof rack':null,coats[v.finish]?.[0],visiblePaint(v)&&paintName(visiblePaint(v)),
@@ -195,14 +197,17 @@ function standard(model,known,book,g){
   const msg=book.error?'<div role="alert" class="rangeError">'+esc(book.error)+'</div>':''
   if(isBike(v)){
     const p=coachPlan(v)
-    const ride=g.mode==='explore'?button('motors:spawn','Spawn in front of me',p.type.kind,'primary'):''
+    const stance=p.sidecar?'':'<select id="motorStance" aria-label="Bike starting position">'+
+      [['mixed','Random position'],['stand','Upright'],['side','On its side']].map(([key,label])=>
+        '<option value="'+key+'" '+(book.stance===key?'selected':'')+'>'+label+'</option>').join('')+'</select>'
+    const ride=g.mode==='explore'?stance+button('motors:spawn','Spawn bike',p.type.kind,'primary'):''
     return metrics([p.pedal?'Sprint':'Top speed',p.max+' km/h'],['Drive',drivetrain(p)],['Weight',p.kg+' kg'],['Luggage',p.capacity+' kg'])+
       workshop(book)+'<div class="rangeActions">'+palette(book)+ride+'</div>'+msg+bikeNote(g,p,known)
   }
   return metrics(['Dry road',peak+' km/h'],
     ['Road',m.road+' / 100'],['Off-road',m.terrain+' / 100'],['Boot',luggageLimit(v)+' kg'])+
     workshop(book)+'<div class="rangeActions">'+palette(book)+call+'</div>'+msg+
-    '<div class="rangeNote"><span>'+sprint+mpg+' UK mpg · '+litres+' L tank · '+Math.round(rangeKm(v))+' km rated range<br>'+esc(explain)+'</span>'+(known?button('motors:view','My car','car'):'')+'</div>'+
+    '<div class="rangeNote"><span>'+esc(coachPlan(v).owner.name)+' · '+sprint+mpg+' UK mpg · '+litres+' L tank · '+Math.round(rangeKm(v))+' km rated range<br>'+esc(explain)+'</span>'+(known?button('motors:view','My car','car'):'')+'</div>'+
     classifieds(book,g)
 }
 function logSlip(records,seen){
@@ -312,7 +317,7 @@ export function motorAction(app,key,render){
     delete b.pending;delete b.family;delete b.query;delete b.offset
   }
   if(key==='spawn'&&b.catalog&&g.mode==='explore'){
-    const outcome=spawnCar(g,b.model,b.preview?.scheme,b.code)
+    const outcome=spawnCar(g,b.model,b.preview?.scheme,b.code,b.stance)
     if(outcome.v){
       const seed=seedLabel(readOrder(b.code),app.motorSeed)
       if(seed)outcome.v.motorSeed=seed
@@ -329,9 +334,15 @@ export function motorAction(app,key,render){
     key=first.kind?'body/'+first.key:'spec'+first.number
   }
   if(b.catalog&&(key==='apply'||key==='reroll'||key.startsWith('body/'))){
-    const body=key.startsWith('body/')?key.slice(5):readOrder(b.code)?.key
-    const input=key==='apply'?(b.pending??b.code).trim():String(Math.random())
-    const order=/^e[mb]1-/i.test(input)?readOrder(input):input&&typeFor(body)&&buildOrder(input,body)
+    const current=readOrder(b.code)
+    const body=key.startsWith('body/')?key.slice(5):current?.key
+    const next=key==='reroll'&&current&&reroll(current,()=>{
+      const seed=String(Math.floor(Math.random()*1e10)),order=buildOrder(seed,body)
+      if(current.spec)order.spec={...current.spec}
+      return {seed,order}
+    })
+    const input=next?next.seed:key==='apply'?(b.pending??b.code).trim():String(Math.random())
+    const order=next?next.order:/^e[mb]1-/i.test(input)?readOrder(input):input&&typeFor(body)&&buildOrder(input,body)
     if(!order)b.error='Paste a complete Motor Pool code or enter a seed.'
     else{
       Object.assign(b,{code:orderCode(order),model:order.variant,scheme:order.scheme})

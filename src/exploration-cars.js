@@ -1,3 +1,4 @@
+import {parkBike} from './cycles/parking.js'
 import {range} from './range.js'
 import {readOrder,orderCode,orderVehicle,typeFor} from './coach/catalogue.js'
 import {footprint} from './coach/plan.js'
@@ -40,9 +41,10 @@ function landing(g,u,bounds){
     }
   }
 }
-export function spawnCar(g,number,scheme,code){
+export function spawnCar(g,number,scheme,code,stance){
   const model=range[number]
   if(g.mode!=='explore'||g.dead||!Number.isInteger(number)||!model)return {error:'Choose a car in Exploration.'}
+  if(g.board?.pickup)return {error:'Finish lifting the bike first.'}
   const order=readOrder(code)
   if(code!=null&&(!order||order.variant!==number||order.scheme!==scheme))return {error:'Check the Motor Pool code and paint.'}
   if(g.pilot||g.driving&&Math.abs(g.speed)>.35)return {error:'Stop driving or leave the aircraft first.'}
@@ -56,6 +58,10 @@ export function spawnCar(g,number,scheme,code){
   const paint=Number.isInteger(scheme)&&schemes[scheme]?scheme:paintRoll(id,g.seedInt)
   const v={id,model:model.model,variant:model.number,scheme:paint,trail:model.trail,
     p,u,y:g.space.height(p),yaw,type:'car',modified:true,hp:100,fuel:100,v:0}
+  if(bounds.bike){
+    parkBike(g,v,stance)
+    if(stance==='side'&&!v.tip&&!bounds.offset)return {error:'No room to lay the bike down. Try a clearer spot or choose Upright.'}
+  }
   g.cache['boot/'+id]={}
   g.vehicles[id]=v
   g.arrival={id,time:g.time}
@@ -66,7 +72,7 @@ export function spawnCar(g,number,scheme,code){
   }
   const description=order?typeFor(order.key).name:model.name
   const enamel=order?.spec?.paint!=null?'Custom mix':schemes[paint].name
-  g.message(description+' · '+enamel+(g.flight?' · U to land':bounds.bike?' · E to ride':' · E to drive'),3)
+  g.message(description+' · '+enamel+(g.flight?' · U to land':v.tip?' · E to pick up & ride':bounds.bike?' · E to ride':' · E to drive'),3)
   return {v}
 }
 

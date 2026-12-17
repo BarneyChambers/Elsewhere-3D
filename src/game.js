@@ -1,4 +1,5 @@
-import {mountBike} from './cycles/mount.js'
+import {fallingBikes,letGo} from './cycles/parking.js'
+import {mountBike,cancelLift} from './cycles/mount.js'
 import {isBike,isPedal} from './cycles/catalogue.js'
 import {bikePrompt,dismount,integrateCycles,luggageName} from './cycles/access.js'
 import {isLooseRoad,roadWidth} from './road-profile.js'
@@ -111,6 +112,7 @@ export class Game extends Survival{
     this.effects=new Effects(saved?.flying)
     this.shards=[]
     this.saveClock=0;this.vehicles={};this.caravans={};this.wreckage={};this.garages={};this.rolling=new Map();this.doorDamage={};this.doorTimers={};this.marker=null
+    this.fallingBikes=new Set()
     this.closingPanels=new Map()
     this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
     if(saved){
@@ -120,6 +122,7 @@ export class Game extends Survival{
         restoreModel(v)
         v.burnout=v.burnAxles=0
         restoreRoll(v)
+        if(v.fall&&isBike(v))this.fallingBikes.add(v)
         restoreRuns(v)
         if(!validSetup(v.setup))delete v.setup
         if(Object.hasOwn(v,'flats')){
@@ -359,9 +362,18 @@ export class Game extends Survival{
     state.caravans=Object.fromEntries(Object.entries(this.caravans).filter(([,t])=>t.modified||!t.generated||this.vehicles[t.puller]?.modified))
     if(this.traffic.active&&(this.traffic.net.patches.size||this.traffic.sim.serial))state.roadLife=this.traffic.snapshot()
     state.vehicles=Object.fromEntries(Object.entries(this.vehicles).filter(([id,v])=>v.modified||!v.generated||id===this.driving))
+    // A lift is transient. Resume a paused pickup on foot, at a spot
+    // clear of the bike, with the machine resting on its original side.
+    const b=this.board
+    if(b?.pickup&&state.vehicles[b.id]){
+      const v=state.vehicles[b.id]={...state.vehicles[b.id],tip:b.pickup.tip}
+      delete v.ride;delete v.bank
+      state.p=b.p.slice()
+    }
     return state
   }
   relocate(start,{shared=false}={}){
+    cancelLift(this)
     // Settle every fall before discarding the source space and its floors.
     this.horde.prune(true)
     if(!shared)parkBeforeTravel(this)
@@ -471,6 +483,12 @@ export class Game extends Survival{
     }else this.message(this.objective().hint)
   }
   updateContext(){
+    if(this.board?.pickup){
+      const b=this.board
+      this.vaultHint=false
+      this.prompt={item:this.vehicles[b.id],action:'cancelLift',label:'Cancel · '+(b.rise===1?'Mounting':b.approach<1?'Approaching bike':b.bend<1?'Taking hold':'Lifting bike')}
+      return
+    }
     if(this.passenger){this.room=this.prompt=null;this.vaultHint=false;return}
     if(this.pilot){this.room=this.prompt=null;return}
     const a=this.space,p=this.p
@@ -578,7 +596,8 @@ export class Game extends Survival{
     if(!this.room&&this.nearWater()&&this.bag.empty)push({p,y:this.y},'water','Fill bottle',1)
     this.prompt=best
   }
-  interact(){
+  interact(kickstand=false){
+    if(this.board?.pickup){cancelLift(this,true);this.updateContext();return}
     if(this.pilot){exitAircraft(this);return}
     if(this.vault||this.descent||this.interaction)return
     if(this.support){this.message('Walk off the edge to climb down',1.8);return}
@@ -621,7 +640,7 @@ export class Game extends Survival{
       }else this.sleep(obj.type==='bed'?240:30)
     }
     if(f.action==='water')this.use('empty')
-    if(f.action==='car'||f.action==='exit')this.drive(obj)
+    if(f.action==='car'||f.action==='exit')this.drive(obj,kickstand)
     if(f.action==='build'){
       const action=obj.type==='plot'?(obj.ripe?'Farm_Harvest':'Farm_Watering'):'Interact'
       this.gesture={name:action,length:obj.type==='plot'?1.42:.73}
@@ -641,7 +660,7 @@ export class Game extends Survival{
     return result
   }
   canReachCar(car){
-    if(!car||car.rolling||this.seat||this.vault||this.support||this.evading||this.swimming)return false
+    if(!car||car.rolling||car.fall||this.board?.pickup||this.seat||this.vault||this.support||this.evading||this.swimming)return false
     if(this.driving)return car.id===this.driving
     const target=reachPoint(car,this.p)
     if(dist2(this.p,target)>3.74**2||this.room&&!inGarage(this.room,this.p))return false
@@ -757,7 +776,7 @@ export class Game extends Survival{
     }else this.torch=this.charge>0&&!this.torch
     this.sound('light')
   }
-  drive(v){
+  drive(v,kickstand=false,recovered=false){
     const bike=isBike(v)&&coachPlan(v)
     if(this.driving){
       if(v.id!==this.driving)return
@@ -770,13 +789,27 @@ export class Game extends Survival{
       resetCar(v);v.headlights=v.highBeam=false;v.parked=true;this.velocity=[0,0]
       this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot,v.y)
       this.board=bike?mountBike(this,v,true):v.tumble?null:boarding(this,v,true)
-      if(bike)this.sprint=false
+      if(bike){
+        this.sprint=false
+        if(!kickstand)letGo(this,v,this.board?this.board.duration*.91:0)
+        if(v.fall)this.releasedBike={id:v.id,origin:spot.slice(),time:this.time,yaw:this.camYaw}
+      }
     }else{
       if(!this.canReachCar(v))return
       if(v.tumble){recoverVehicle(this,v);return}
       if(v.hp<=0||!bike.pedal&&v.fuel<=0){this.boot();return}
+      if(bike&&v.tip){
+        const board=mountBike(this,v)
+        if(!board){this.message('Make room beside the bike to lift it');return}
+        cancelField(this);this.melee.reset(this)
+        this.board=board;this.speed=0;this.velocity=[0,0]
+        this.crouch=this.sprint=this.focus=this.firstPerson=false
+        v.modified=true
+        this.updateContext()
+        return
+      }
       loadCargo(this,v)
-      this.board=bike?mountBike(this,v):boarding(this,v)
+      this.board=recovered?null:bike?mountBike(this,v):boarding(this,v)
       if(!bike)shedCargo(this,v)
       if(bike){
         this.y=v.y;this.speed=0;this.pitch=this.cockpit?.174:.189
@@ -949,6 +982,7 @@ export class Game extends Survival{
   }
   die(){
     if(this.dead)return
+    cancelLift(this)
     this.dead=true;this.deathTime=this.time;this.board=this.interaction=this.seat=this.evading=null;this.speed=0
     cancelField(this);this.stagger=0;this.melee.reset(this);this.sound('death');this.onDead()
   }
@@ -957,6 +991,7 @@ export class Game extends Survival{
     // another direction, a parked car or a blocked NPC is not a delay.
     this.waitingTerrain=null
     if(this.needsRally)return
+    if(this.fallingBikes.size&&!this.serverReplica)fallingBikes(this,dt)
     if(this.closingPanels.size&&!this.serverReplica)guardPassages(this)
     if(this.glasses&&(this.dead||this.flight||this.stagger>.01||this.air||!this.bag.binoculars&&!this.bag.keeper))this.glasses=0
     if(!this.serverReplica){
@@ -1000,7 +1035,7 @@ export class Game extends Survival{
     }
     else{
       if(this.pilot)aircraftStep(this,input,dt)
-      else this.walk(input,dt)
+      else if(!this.board?.pickup)this.walk(input,dt)
       if(this.dead)return
       if(this.rolling.size&&!this.serverReplica){
         const n=Math.ceil(dt*120)

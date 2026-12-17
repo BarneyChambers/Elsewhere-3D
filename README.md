@@ -6,7 +6,7 @@ Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wi
 
 For a searchable offline map of both projects run `pnpm codemap` after installing dependencies in a recursive checkout. Open `dist/Code map.html` to explore a system, follow a change from the atlas into 3D, or look up a file, symbol or test.
 
-**[Motor Pool](docs/Motor-pool.md)** builds and previews procedural vehicles. Run `pnpm build` and open `dist/Motor Pool.html`, or visit [/motors](http://127.0.0.1:4173/motors) on the local game server. Choose from 100 cars and commercial vehicles, 60 motorbikes and 30 bicycles. Send any build straight to Exploration.
+**[Motor Pool](docs/Motor-pool.md)** builds and previews procedural vehicles. Run `pnpm build` and open `dist/Motor Pool.html`, or visit [/motors](http://127.0.0.1:4173/motors) on the local game server. Choose from 100 cars and commercial vehicles, 60 motorbikes and 30 bicycles. Use **Customise → Fittings → Owner history** to choose a factory finish, repairs, club colours or signs of long service. Reroll compares the fitted bodies and keeps your manual choices. Send any build straight to Exploration.
 
 Run `pnpm build` and then `node tools/architecture-lab.mjs`. Open **dist/Architecture.html** to rotate a generated building, change its climate, search a Getty branch or save a PNG. Try AAT `300005694` from seed 0 to find a ger. Use **Overhead** at seed 439 to see a riad garden. The links underneath the filters open Getty records. Hover over a term for its scope note. The viewer runs offline.
 
@@ -309,7 +309,11 @@ About seven in ten home garages with enough clearance contain a drivable car. **
 
 Try **Motor Pool → Motorbikes** or **Bicycles**. Enter a seed and use **Customise** to pick bodywork, forks, tyres and luggage. Select a rider, spin the wheels or pedals, then choose **Ride** to open the build in a new Exploration game. In an existing game, press **Shift + V → Model guide** and paste the code. **Spawn in front of me** is available in Exploration. Use the nearest bike button to find one on a street in Survival.
 
-Press **E** beside the bike to get on. **W** pedals or opens the throttle. Steer with **A/D**, use **S** to brake and keep holding it to walk backwards. **Space** holds the brakes. Stop before dismounting with **E**. Press **Shift** while pedalling to sprint. Hills and sprints take stamina, so let the bike coast to recover. Fixed gears keep turning the pedals while the bike rolls.
+In Motor Pool, **Fall & lift** plays the pickup with your chosen rider. Pause, drag the timeline or try **Other side**. Exploration offers **Random position**, **Upright** and **On its side**. Street bikes can start on a stand or resting on either side. Sidecars stay upright.
+
+Press **E** beside a bike to mount it. With a fallen bike, you walk to the bars, crouch, lift the frame and swing a leg over before taking control. Press **E** again to cancel during the lift. Stop and press **E** to step off and let the bike fall where there is room. Use **Shift + E** to put it on its stand.
+
+**W** pedals or opens the throttle. Steer with **A/D**, use **S** to brake and keep holding it to walk backwards. **Space** holds the brakes. Press **Shift** while pedalling to sprint. Hills and sprints take stamina, so let the bike coast to recover. Fixed gears keep turning the pedals while the bike rolls.
 
 | Key | Action |
 | --- | --- |

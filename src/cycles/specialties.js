@@ -1,4 +1,5 @@
-import {M,white,chrome,steel,black,iron,ivory,delta,signs} from '../coach/mesh.js'
+import {upholstery} from './personal.js'
+import {M,white,chrome,steel,black,iron,ivory,delta,signs,sweep} from '../coach/mesh.js'
 import {strut,band,tube,mould,flank,arch,carbon} from './parts.js'
 import {headlight} from './steering.js'
 
@@ -44,11 +45,12 @@ export function scooter(m,p){
   if(!thin){
     const w=cut?.132:cub?.163:mod?.238:.216
     for(const s of signs){
+      const repair=p.owner.kind==='repair'&&s===p.owner.side
       const rows=[[bar-.021,cub?.392:.245,w*.746],[bar+.113,.543,w],[bar+.047,p.barY-.194,w*.96],
         [bar-.026,p.barY-.109,.109]]
       for(let k=1;k<rows.length;k++){
         const [a,h,z]=rows[k-1],[b,j,q]=rows[k]
-        m.quad([a,h,z*s],[a+.044,h,0],[b+.044,j,0],[b,j,q*s],cub?ivory:white,cub?M.matte:M.paint)
+        m.quad([a,h,z*s],[a+.044,h,0],[b+.044,j,0],[b,j,q*s],repair?p.owner.donor:cub?ivory:white,repair?M.steel:cub?M.matte:M.paint)
       }
       if(m.near)tube(m,rows.map(([a,h,z])=>[a,h,s*z]),.012,chrome,M.chrome)
     }
@@ -69,8 +71,10 @@ export function scooter(m,p){
   }
   m.block((rear+x)*.5,y-.111,0,x-rear+.069,.129,thin?.092:.173,.031,white,M.paint)
   const saddleEnd=cut?x-.192:end+.074
-  mould(m,[[saddleEnd,y-.077,y-.021,.079],[cut?x-.142:rear+.022,y-.092,y+(sport?.082:.021),cub?.131:.167],
-    [x-.018,y-.098,y,.149],[tip,y-.097,y-.019,.068]],kit.leather,kit.saddle==='Contrast'?M.secondary:M.fabric)
+  const line=[[saddleEnd,y-.077,y-.021,.079],[cut?x-.142:rear+.022,y-.092,y+(sport?.082:.021),cub?.131:.167],
+    [x-.018,y-.098,y,.149],[tip,y-.097,y-.019,.068]]
+  upholstery(m,p,line)
+  mould(m,line,kit.leather,kit.saddle==='Contrast'?M.secondary:M.fabric)
   if(m.near&&!cut)band(m,x-.184,y+(sport?.042:.003),0,.012,.309,carbon,M.fabric)
   if(trim){
     const back=rear-.059
@@ -87,54 +91,96 @@ export function scooter(m,p){
 }
 const rubberGrey=0x333335
 export function outfit(m,p){
-  const {rear,rr,has,sideZ:z}=p
-  const a=rear-.123,x=p.seatX-.126,b=Math.max(x+1.123,p.front+.126),w=.319
-  for(const d of [rear+.231,p.seatX+.219])strut(m,[d,.253,.074],[d,.253,z+.419],.031,iron)
-  mould(m,[[a,.342,.516,.237,z],[rear+.142,.234,.537,w,z],[x+.24,.218,.461,w,z],
-    [x+.337,.207,.276,w,z],[x+.856,.218,.278,w,z],[b-.121,.261,.48,w*.754,z],
-    [b,.367,.462,.124,z]],white,M.paint,.479)
-  const army=has('army'),seatTone=army?0x503b2e:0x362526
-  const front=x+.879,rim=army?iron:chrome
-  // A recessed footwell below the screen leaves the rider's knees clear.
-  mould(m,[[front,.268,.714,.296,z],[front+.088,.274,.713,.296,z],
-    [b-.107,.398,.603,.241,z],[b+.009,.407,.478,.125,z]],white,M.paint,army?.449:.811)
-  m.block(x+.605,.282,z,.529,.019,.566,.009,carbon,M.fabric)
-  if(m.fine)for(let j=-3;j<=3;j++)strut(m,[x+.361,.292,z+j*.063],[front,.292,z+j*.063],.005,iron)
-  m.block(front-.042,.618,z,.038,.138,.477,.019,iron,M.steel)
-  m.block(x+.177,.537,z,.372,.105,.443,.041,seatTone,M.fabric)
-  m.block(x-.021,.68,z,.097,.413,.487,.044,seatTone,M.fabric)
+  const {rear,rr,has,sideZ:z,style:i,formCut:j}=p
+  const army=has('army'),sport=i===1,canvas=i===2,boat=i===3
+  const rim=army?iron:chrome,hide=army?0x504032:0x3a2522
+  const x=p.seatX+.061,a=rear-(boat?.258:sport?.043:.126)
+  const b=Math.min(p.F-.044,Math.max(x+.863,p.front+(sport?.174:boat?.274:.064)))
+  const w=.31,front=Math.min(b-.19,x+[.618,.657,.649,.584][i])
+  const brow=[.739,.645,.819,.714][i]+[-.038,.057,-.012,.028][j]
+  const sill=[.631,.471,.662,.586][i],deck=canvas?.881:boat?.79:sport?.625:.734
+  // Draw the entire rolled lip and walk-in well as a U, open at the
+  // top. Keep the three passenger mount points fixed on all four tubs.
+  const profile=[[a,.329,deck-.088,boat?.046:sport?.171:.246],[x-.251,.232,deck,w],
+    [x-.025,.211,.671,w],[x+.164,.203,sill,w],[front-.193,.203,sill+.024,w],
+    [front,.221,brow,w],[front+.088,.246,brow-.013,w-.006],
+    [b-.082,sport?.362:.281,canvas?brow-.054:sport?.491:.563,boat?.142:canvas?.276:.214],
+    [b,sport?.402:.354,canvas?brow-.106:sport?.469:.487,boat?.033:canvas?.244:.119]]
+  const rings=profile.map(([u,l,h,d])=>{
+    const side=s=>[[u,l,z+s*d*.738],[u,l+.058,z+s*d],[u,h,z+s*d*.98],
+      [u,h,z+s*(d*.98-.022)],[u,l+.069,z+s*d*.806]]
+    return [...side(-1),...side(1).reverse()]
+  })
+  sweep(m,rings,white,M.paint,true)
+  for(const k of [0,5,8])m.fan([...rings[k].slice(0,3),...rings[k].slice(-3)],white,M.paint)
+  const cover=(from,to)=>sweep(m,rings.slice(from,to).map(row=>[row[2],row[7]]),white,M.paint)
+  cover(0,3);cover(5,9)
+  for(const d of [rear+.231,x+.109])strut(m,[d,.253,.074],[d,.253,z+.286],.031,iron)
+  m.block((x+front)*.5,.296,z,front-x,.029,.489,.009,carbon,M.fabric)
+  if(m.fine)for(let k=-3;k<=3;k++)strut(m,[x+.161,.312,z+k*.061],[front,.312,z+k*.061],.005,iron)
+  m.block(x,.379,z,.317,.19,.391,.016,carbon,M.steel)
+  m.block(x,.526,z,.356,.119,.439,.042,hide,M.fabric)
+  m.block(x-.184,.682,z,.091,sport?.366:.438,.484,.044,hide,M.fabric)
+  const high=canvas?1.724:brow+(sport?.132:j===3?.492:boat?.201:.328)
+  const end=front-(canvas?.191:sport?.108:boat?.144:.094)
+  const c=canvas?.278:.219
+  m.pane(()=>m.quad([front,brow,z-.278],[front,brow,z+.278],[end,high,z+c],[end,high,z-c],steel,M.glass))
   for(const s of signs){
-    const d=z+s*(w-.021)
-    const outside=z+s*(w+.004)
-    m.quad([a,.388,d],[x+.373,.243,d],[x+.373,.599,d],[a,.702,d],white,M.paint)
-    m.quad([x+.373,.243,d],[front+.082,.251,d],[front+.087,.704,d],[x+.373,.599,d],white,M.paint)
-    tube(m,[[a,.702,d],[x+.373,.599,d],[front,.714,d],[b-.124,.596,z+s*.235]],.014,rim,M.chrome)
-    if(m.fine){
-      tube(m,[[x+.249,.568,d],[x+.292,.629,d],[x+.414,.649,d],[x+.471,.588,d]],.012,rim,M.chrome)
-      for(let i=0;i<4;i++)strut(m,[x+.623+i*.036,.467,outside-.019*s],
-        [x+.649+i*.036,.535,outside-.019*s],.008,iron)
-    }
+    const outside=z+s*(w+.003)
+    tube(m,rings.map(row=>row[s>0?7:2]),.012,rim,M.chrome)
+    strut(m,[front,brow,z+s*.278],[end,high,z+s*c],.012,rim,M.chrome)
     if(m.near){
-      m.box(x+.18,.558,outside,.126,.031,.016,chrome,M.chrome)
-      m.box(x-.074,.44,outside,.201,.052,.019,white,M.secondary)
+      tube(m,profile.slice(1).map(([u,l,h,d])=>[u,l+(h-l)*.437,z+s*(d+.001)]),sport?.019:.011,white,M.secondary)
+      tube(m,[[x+.067,sill-.014,outside],[x+.096,sill+.043,outside],
+        [x+.21,sill+.043,outside],[x+.24,sill-.011,outside]],.012,rim,M.chrome)
+      if(!sport)for(let k=0;k<4;k++){
+        const u=front-.175+.042*k
+        strut(m,[u,.414,outside],[u+.021,.522,outside],.009,iron)
+      }
+      m.box(x+.319,sill-.057,outside,.121,.029,.017,rim,M.chrome)
     }
   }
-  m.pane(()=>m.quad([front,.718,z-.242],[front,.718,z+.242],
-    [front-.074,.946,z+.218],[front-.074,.946,z-.218],steel,M.glass))
-  if(m.near){
-    for(const s of signs)strut(m,[front,.711,z+s*.242],[front-.074,.951,z+s*.218],.011,rim,M.chrome)
-    strut(m,[front,.718,z-.27],[front,.718,z+.27],.009,rim,M.chrome)
-    strut(m,[b-.069,.364,z-.177],[b-.069,.364,z+.177],.021,rim,M.chrome)
-    m.block(a-.011,.458,z,.039,.065,.174,.011,0xab301d,M.tail)
+  strut(m,[front,brow,z-.302],[front,brow,z+.302],.011,rim,M.chrome)
+  if(canvas){
+    const colour=army?0x615943:0x393635,back=x-.317
+    mould(m,[[back-.09,high-.052,high-.006,.284,z],[back+.054,high-.041,high+.051,.341,z],
+      [end-.143,high-.024,high+.04,.339,z],[end+.091,high-.028,high+.009,.308,z]],colour,M.fabric,.318)
+    for(const s of signs){
+      const top=[back,high,z+s*.32]
+      tube(m,[[back-.073,deck,z+s*.28],top,[end,high,z+s*c]],.014,rim,M.chrome)
+      m.quad([back-.079,deck-.051,z+s*.287],top,[back+.183,high,z+s*.317],[back+.074,deck-.146,z+s*.306],colour,M.fabric)
+      if(m.fine)strut(m,[end+.007,high-.237,z+s*c],[back+.127,high-.237,z+s*.317],.012,colour,M.fabric)
+    }
+    m.quad([back-.07,deck,z-.284],[back-.07,deck,z+.284],[back,high,z+.32],[back,high,z-.32],colour,M.fabric)
+    strut(m,[end,high,z-.316],[end,high,z+.316],.014,rim,M.chrome)
   }
   const hub=[rear+.308,rr,z+.396]
-  arch(m,p,hub,rr+.029,p.width*.718,-1.572,1.443,.106)
-  headlight(m,p,delta(hub,.142,rr+.071),.071,'Round')
+  strut(m,delta(hub,0,0,-.306),hub,.046,iron)
+  arch(m,p,hub,rr+.029,p.width*.718,sport?-1.216:-1.756,boat?1.721:1.393,sport?.051:.106)
+  headlight(m,p,delta(hub,.142,rr+.071),.07,'Round')
+  if(m.near){
+    strut(m,[b-.055,.369,z-.194],[b-.055,.369,z+.194],.023,rim,M.chrome)
+    m.block(a-.009,deck-.16,z,.044,.056,boat?.074:.167,.011,0xab301d,M.tail)
+  }
   if(army){
-    const point=[a+.171,.724,z]
-    m.beam(point,delta(point,0,.111),rr*.873,rubberGrey,M.rubber,20)
-    m.disk(delta(point,0,.113),rr*.624,white,M.paint,18,1)
-    m.disk(delta(point,0,.116),rr*.341,iron,M.steel,12,1)
-    m.box(a,.55,z,.076,.251,.523,0x615843,M.fabric)
+    const point=[(a+x-.248)*.5,deck-.037,z]
+    m.beam(point,delta(point,0,.123),rr*.851,rubberGrey,M.rubber,20)
+    m.disk(delta(point,0,.124),rr*.624,white,M.paint,18,1)
+    m.disk(delta(point,0,.126),rr*.341,iron,M.steel,12,1)
+    if(m.near)for(const s of signs){
+      const q=z+s*.144
+      m.bar([a+.014,deck-.051,q],delta(point,0,.14,s*.149),.031,.014,hide,M.fabric)
+      m.bar(delta(point,0,.14,s*.149),[x-.248,deck,q],.031,.014,hide,M.fabric)
+    }
+    if(j===3){
+      strut(m,[front,brow-.024,z-.226],[front-.074,brow+.492,z-.226],.019,iron)
+      headlight(m,p,[front-.032,brow+.481,z-.226],.094,'Round')
+    }
+  }else if(boat){
+    for(const s of signs)strut(m,[a+.023,deck-.052,z+s*.018],[x-.228,deck+.014,z+s*.151],.011,chrome,M.chrome)
+  }else if(!sport){
+    const q=(a+x-.239)*.5
+    m.block(q,deck+.074,z,x-.22-a,.171,.523,.038,0x6d4332,M.fabric)
+    if(m.near)for(const s of signs)m.box(q,deck+.081,z+s*.16,x-.21-a,.164,.032,0x392920,M.fabric)
   }
 }

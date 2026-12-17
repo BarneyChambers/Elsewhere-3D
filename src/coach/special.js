@@ -136,7 +136,7 @@ export function armour(m,p){
     const u=(end+crown)/2
     m.beam([u,roof-.042,0],[u,roof+.046,0],.419,0xd8d8d8,M.paint,14)
     m.box(u,roof+.074,0,.063,.053,.275,iron,M.steel)
-    if(patrol||flat){
+    if((patrol||flat)&&!p.payload.duty){
       const t=roof+.115
       m.beam([u,t-.079,0],[u,t+.094,0],.389,0x9f9f9f,M.paint,14)
       m.beam([u,t+.094,0],[u,t+.146,0],.363,rubber,M.steel,14)

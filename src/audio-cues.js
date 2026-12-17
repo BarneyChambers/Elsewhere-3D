@@ -41,6 +41,8 @@ const effects={
   craft:['craft',.407,5,.217,1,.062],build:['build',.481,5,.432,.972,.071],
   mountBike:['buckle',.183,4,.124,1.168,.063],derailleur:['fastener',.079,3,.079,1.4,.093],
   bikeHorn:['horn',.399,6,.473,1.367,.038],bikeStart:['engineStart',.297,5,.616,1.382,.032],
+  bikeDrop:['parts',.391,5,.263,.856,.089],cycleDrop:['clang',.241,5,.221,1.344,.11],
+  bikeLift:['cloth',.239,3,.179,.848,.059],
   bikeShift:['shift',.153,4,.078,1.295,.061],
   cycleBell:['cycleBell',.247,6,.74,1,.021],winder:['winder',.229,5,1.29,1,.047],
   airhorn:['horn',.624,7,.571,.636,.012],horn:['horn',.517,7,.571,1,.009],door:['open',.38,5,.089,1,.073],

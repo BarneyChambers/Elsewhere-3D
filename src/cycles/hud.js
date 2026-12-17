@@ -51,6 +51,6 @@ export function bikeKeys(g,v){
   const gears=p.gears>1?key(v.manual?'Auto':'Manual','X')+(v.manual?key('Shift',pad?'LB RB':'[ ]'):''):''
   const aux=key(p.pedal?'Bell':'Horn',pad?'L3':'Q')+key('Lights',pad?'↑':'F')+
     key(g.cockpit?'Chase view':'Rider view',pad?'Y':'V')+key('Look back',pad?'R3':'C')
-  const stop=g.speed<.72?key(luggageName(p),'O')+key('Dismount','E'):''
+  const stop=g.speed<.72?key(luggageName(p),'O')+key('Dismount','E')+(p.sidecar?'':key('Park upright','Shift E')):''
   return input+gears+aux+stop
 }

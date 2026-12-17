@@ -1177,7 +1177,26 @@ export class View {
     const fall=g.dead?clamp((g.time-g.deathTime)/1.55):0
     let pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46)+fall*(.82-g.pitch)+(response?.pitch||0),-1.2,1.27)
     const stair=room?.stairs&&inWell(room.stairs,g.p,.56)
-    const transfer=g.photo?null:g.board
+    let transfer=g.photo?null:g.board
+    // Leave the tyre line in view through the rebound. Moving on or
+    // looking away releases this framing without turning the player's head.
+    const released=g.releasedBike
+    const dropping=released&&!driving&&!g.photo&&!front&&!g.dead&&this.settings.motion!==false&&
+      (!transfer||transfer.exit&&transfer.id===released.id)&&g.time-released.time<3.21&&g.vehicles[released.id]
+    let follow=0
+    if(dropping){
+      const t=g.time-released.time
+      const hold=clamp(1.27-dist(g.p,released.origin)*1.4)*clamp(1.287-Math.abs(turn(g.camYaw,released.yaw))*1.4)
+      // After letting go, ease out of the last pickup view. Control is
+      // already back on foot, so moving or looking away shortens the arc.
+      const b=released.from
+      const back=b&&!transfer?clamp(1-t/.765)*hold:0
+      const f=back*back*(3-2*back)
+      if(f)transfer={...b,target:lerp(g.p,b.target,f),frame:b.frame*f,cam:b.cam*f,
+        camYaw:g.camYaw+turn(g.camYaw,b.camYaw)*f}
+      follow=clamp((3.21-t)/.844)*clamp(t/.669)*(1-(transfer?.cam||0))*(1-focus)*hold*(1-f)
+      pitch=mix(pitch,.326,follow)
+    }
     const carMix=transfer?transfer.cam:driving?1:0
     const ride=!g.photo&&driving&&!transfer?g.vehicles[vehicleId]:null
     const trailer=ride&&towFraming(g,ride)
@@ -1189,7 +1208,14 @@ export class View {
     const age=impact?g.time-impact.time:10
     const kick=movingCamera&&age<.54?impact.intensity*Math.exp(-8.43*age)*Math.sin(age*44):0
     let h=g.camYaw+(response?.yaw||0)
-    if(transfer&&!transfer.exit)h+=turn(h,transfer.camYaw)*(1-carMix)
+    if(transfer?.pickup){
+      // Stay outside the frame until both feet have cleared the ground.
+      const v=g.vehicles[transfer.id]
+      const pan=this.settings.motion===false?0:transfer.side*.895
+      // Follow one continuous arc, including when the bike faces away.
+      h=transfer.camYaw+turn(transfer.camYaw,v.yaw+pan)*((pan?transfer.frame:0)+carMix)-pan*carMix
+      pitch=mix(mix(pitch,.29,pan?transfer.frame:0),.189,carMix)
+    }else if(transfer&&!transfer.exit)h+=turn(h,transfer.camYaw)*(1-carMix)
     if(ride){
       if(g.rearView)h=ride.yaw+Math.PI
       const incline=Math.cos(h-ride.yaw)*(ride.pitch||0)
@@ -1200,30 +1226,37 @@ export class View {
     const framing=this.framing??={}
     followRoom(framing,room,stair,dt,this.settings.motion&&!g.photo&&!driving)
     const offset=g.photo?0:g.shoulder*(framing.side+(room?0:focus*.135))*(1-carMix)
+    const framingLift=this.settings.motion===false?0:transfer?.frame||0
     const seated=g.seat?.weight||0
     const onFoot=mix(g.crouch?.91:1.23+.19*focus,g.crouch?1.072:1.569,front)
     const carPlan=transfer?.bike?coachPlan(g.vehicles[transfer.id]):ride&&coachPlan(ride)
     const roof=ride?carPlan.payload.top:0
     const riding=carPlan?.cycle
     const liftCar=riding?carMix*(carPlan.seat-.984+(ride?.ride||0)*.74):ride?.tumble ? .194 : ride?Math.max(-.13,ride.ride||0)*.73+Math.max(roof-1.69,roof>=1.7?.319:.071):0
-    const y=g.y+mix(onFoot,1.56+.068*towing,carMix)-.69*fall-.337*seated+liftCar+.13*pace
+    const lower=framingLift?framingLift*(.411+.169*transfer.bend*(1-transfer.rise)):0
+    const y=g.y+mix(onFoot,1.56+.068*towing,carMix)-lower-.363*follow-.69*fall-.337*seated+liftCar+.13*pace
     const smoothY=this.lastHeight=g.photo?g.photo.base+g.photo.lift:this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
     const extra=ride?Math.max(0,carPlan.L-4.55)*.72:0
-    const length=g.photo?g.photo.distance:mix(framing.length+(room?0:.72*lift),riding?4.19+pace*.837+(carPlan.L-2)*.24:6.22+extra+5.468*towing+pace*1.47,carMix)
+    const normalLength=mix(framing.length+(room?0:.72*lift),riding?4.19+pace*.837+(carPlan.L-2)*.24:6.22+extra+5.468*towing+pace*1.47,carMix)
+    const liftDistance=framingLift?3.55+.33*Math.max(0,carPlan.L-2.036):3.55
+    const length=g.photo?g.photo.distance:mix(normalLength,liftDistance,framingLift)
     let reach=length*(1-.53*focus)
     let high=Math.sin(pitch)*reach
-    const center=transfer?.target||trailer?.focus||g.p
+    let center=transfer?.target||trailer?.focus||g.p
+    if(follow)center=lerp(center,dropping.p,follow*.587)
     const target=g.photo?.center||(!seated?center:g.seat.seat.stand?
       lerp(g.p,add(g.seat.seat.p,g.seat.seat.front,.105),seated):
       add(g.p,g.seat.seat.front,-seated*(g.seat.depth-.23)))
-    const aim=add(target,right(h),offset*(1-.71*seated))
+    const aim=add(target,right(h),offset*(1-.71*seated)*(1-framingLift))
     let desired=add(aim,s,-reach*Math.cos(pitch))
     if(g.photo){
       const solution=photoOrbit(g,target,smoothY,h,pitch,reach)
       h=solution.h;pitch=solution.pitch;reach=solution.reach
       desired=solution.desired;high=solution.high
     }else{
-      let bound=g.space.cast(center,smoothY,desired,smoothY+high,.21,vehicleId||transfer?.id,false,false,trailer?.t.id)
+      // The focus can cross the bike's own changing collision footprint.
+      const ignore=vehicleId||transfer?.id||(follow?dropping.id:undefined)
+      let bound=g.space.cast(center,smoothY,desired,smoothY+high,.21,ignore,false,false,trailer?.t.id)
       if(!driving)for(const {f} of this.openLeaves)bound=porchCamera(f,center,smoothY,desired,high,bound)
       if(g.support||g.vault?.support)bound=roofCamera(g,center,smoothY,desired,high,bound)
       if(g.swimming)bound=riverCamera(g.space,center,smoothY,desired,high,bound)

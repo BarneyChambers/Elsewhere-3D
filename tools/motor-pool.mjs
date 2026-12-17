@@ -22,7 +22,7 @@ function print(template){
   return template.replace('/*printing*/',()=>face+'\n'+read('tools/motor-pool/pool.css'))
     .replace('<!--licenses-->',()=>'<!--\n'+licenses+'\n-->')
 }
-// A rider needs the game skeleton, a seated pose and one colour map.
+// A rider needs the game skeleton, seated and standing poses and one colour map.
 // Leave the rest of the animation bank and the normal map in the game.
 const io=new NodeIO()
 async function rider(name){
@@ -32,7 +32,7 @@ async function rider(name){
   map.setImage(await sharp(map.getImage()).resize(1024).jpeg({quality:84}).toBuffer())
   const keep=new Set([scene.listSkins()[0].getInverseBindMatrices()])
   for(const clip of scene.listAnimations()){
-    if(!['Driving_Loop','Sitting_Idle_Loop'].includes(clip.getName())){clip.dispose();continue}
+    if(!['Driving_Loop','Sitting_Idle_Loop','Idle_Loop'].includes(clip.getName())){clip.dispose();continue}
     for(const s of clip.listSamplers()){keep.add(s.getInput());keep.add(s.getOutput())}
   }
   for(const m of scene.listMeshes())for(const part of m.listPrimitives()){

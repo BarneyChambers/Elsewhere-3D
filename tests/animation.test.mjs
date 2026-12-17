@@ -9,6 +9,10 @@ import {cabins,shiftPoint} from '../src/cabin.js'
 import {onStair,stairHeight} from '../src/stairs.js'
 import {carDoors} from '../src/boarding.js'
 import {coats} from '../src/paint-range.js'
+import {restAngle} from '../src/cycles/balance.js'
+import {settleBike} from '../src/cycles/contact.js'
+import {mountBike} from '../src/cycles/mount.js'
+import {tickBoard} from '../src/boarding.js'
 import {cycles} from '../src/cycles/catalogue.js'
 import {footPoint,gripPoint} from '../src/cycles/rig.js'
 import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
@@ -18,7 +22,7 @@ import {Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Survivor,outfits} from '../src/survivor.js'
 import {basis,dot,normal,rect} from '../src/geo.js'
-import {world,advance,flat,aimAt} from './fixture.mjs'
+import {world,advance,flat,aimAt,input} from './fixture.mjs'
 
 // Decode the real bones, curves and geometry in Node. Only the images and
 // material compilation need a browser. No renderer is used in this test.
@@ -57,6 +61,63 @@ test('riders keep both hands on steered grips and both boots on moving pedals or
         }
       }
     }
+  }
+})
+
+test('all three survivor rigs brace the handlebar and saddle while lifting from either side',async()=>{
+  for(const name of ['hiker','fisherman','female-mechanic']){
+    const actor=await rig(name)
+    for(const key of ['chopper','superbike','scrambler','cargo','citybike','bmx','minimoto']){
+      for(const side of [-1,1]){
+        const g=world({mode:'explore',outfit:name})
+        const v=orderVehicle(buildOrder('light rain',key)),p=coachPlan(v)
+        Object.assign(v,{p:[0,0],y:0,u:[1,0],yaw:Math.PI/2,v:0,hp:100,fuel:100,tip:restAngle(p,side)})
+        g.p=[.1,side*1.8];g.camYaw=g.yaw=v.yaw;g.vehicles[v.id]=v
+        settleBike(g.space,v,p)
+        g.reindex()
+        const b=g.board=mountBike(g,v)
+        const k=b.pickup
+        for(const phase of [0,.25,.5,.75,1]){
+          tickBoard(g,input,b.travel+k.bend+k.lift*phase-b.elapsed)
+          actor.root.position.set(g.p[0],g.y,g.p[1])
+          actor.pose(g,b.elapsed,1/60)
+          actor.root.updateMatrixWorld(true)
+          const hands=actor.driver.arms.map(({hand,palm,goal})=>{
+            const grip=palm.clone().applyMatrix4(hand.matrixWorld)
+            assert(grip.distanceTo(goal)<.005,[name,key,side,phase].join(' / '))
+            return grip
+          })
+          assert(hands[0].distanceTo(hands[1])>.24)
+          assert(!g.driving)
+        }
+      }
+    }
+  }
+})
+
+test('an interrupted heave releases the last solved pose smoothly and hands control back immediately',async()=>{
+  const actor=await rig('hiker')
+  for(const phase of [.1,.57,.91]){
+    const g=world({mode:'explore'}),v=orderVehicle(buildOrder('2','superbike')),p=coachPlan(v)
+    Object.assign(v,{p:[0,0],y:0,u:[1,0],yaw:Math.PI/2,v:0,hp:100,fuel:100,tip:restAngle(p,1)})
+    g.p=[.1,1.8];g.camYaw=g.yaw=v.yaw;g.vehicles[v.id]=v
+    settleBike(g.space,v,p)
+    g.reindex()
+    const b=g.board=mountBike(g,v),k=b.pickup
+    tickBoard(g,input,b.travel+k.bend+k.lift*phase)
+    function pose(dt){
+      actor.root.position.set(g.p[0]+20,g.y,g.p[1]-70)
+      actor.pose(g,g.time,dt)
+      actor.root.updateMatrixWorld(true)
+      return [actor.hips,actor.head,...actor.driver.arms.map(a=>a.hand)].map(a=>a.getWorldPosition(new Vector3()))
+    }
+    const held=pose(1/60)
+    g.interact()
+    assert(!g.board&&!g.driving&&v.fall)
+    const letGo=pose(1/60)
+    for(let i=0;i<held.length;i++)assert(held[i].distanceTo(letGo[i])<.068)
+    for(let i=0;i<24;i++)pose(1/60)
+    assert.equal(actor.balance.release.weight,0)
   }
 })
 

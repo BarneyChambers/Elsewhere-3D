@@ -14,7 +14,7 @@ export function bikePrompt(v){
   if(!v.hp)return 'Disabled · '+carName(v)
   const label=p.pedal?p.gears===1?p.fixed?'Fixed gear':'Single speed':p.gears+' gears':
     fuelPercent(v)+(p.electric?'% charge':'% fuel')
-  return (!p.pedal&&!v.fuel?p.electric?'Flat battery':'Empty tank':'Ride')+'  ·  '+carName(v)+'  ·  '+label
+  return (!p.pedal&&!v.fuel?p.electric?'Flat battery':'Empty tank':v.tip?'Pick up & ride':'Ride')+'  ·  '+carName(v)+'  ·  '+label
 }
 export function integrateCycles(g,d){
   for(const v of d.cycles||[]){

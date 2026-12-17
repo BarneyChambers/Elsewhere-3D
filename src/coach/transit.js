@@ -1,5 +1,5 @@
 import {mix} from '../../Elsewhere/src/math.js'
-import {M,black,white,ivory,steel,rubber,iron,chrome,brass,signs} from './mesh.js'
+import {M,black,white,ivory,steel,rubber,iron,chrome,brass,signs,sweep} from './mesh.js'
 import {frontFace,head,inset,plate} from './face.js'
 import {window} from './glass.js'
 import {shell,handle} from './skin.js'
@@ -21,17 +21,131 @@ function busDoor(m,p,x,side,w,bottom,top){
     }
   }
 }
+function ventilators(m,p,a,b){
+  const {formCut:i,roof,w}=p
+  const l=b-a,mid=(a+b)/2
+  if(i===0){
+    for(let j=0;j<3;j++){
+      const x=mid+l*(j-1)*.316
+      m.block(x,roof+.063,0,.551,.16,w*1.326,.056,steel,M.steel)
+      m.block(x,roof+.144,0,.633,.058,w*1.431,.047,ivory,M.matte)
+    }
+    return
+  }
+  if(i===2){
+    for(const s of signs){
+      m.block(mid,roof+.081,w*.726*s,l*.826,.19,w*.267,.126,white,M.paint,.076)
+      if(m.near)for(let j=0;j<5;j++)m.box(mid+l*(j*.145-.29),roof+.181,w*.726*s,l*.128,.018,w*.162,rubber,M.grille)
+    }
+    m.block(mid,roof+.018,0,l*.711,.076,w*1.066,.15,0x334655,M.glass)
+    for(let j=0;j<4;j++)m.box(mid+l*(j*.179-.2685),roof+.061,0,.052,.026,w*1.066,chrome,M.chrome)
+    return
+  }
+  const x=mid+(i===1?-.18:.099)*l,span=l*(i===1?.483:.684)
+  m.block(x,roof+.114,0,span,.264,w*1.636,.224,i===1?0xb8bcb4:white,i===1?M.steel:M.paint,.09)
+  if(!m.near)return
+  for(const s of signs){
+    m.box(x,roof+.122,s*w*.821,span*.743,.102,.015,iron,M.grille)
+    for(let j=0;j<5;j++)m.box(x+span*(j-2)*.13,roof+.123,s*w*.829,.046,.121,.019,steel,M.steel)
+  }
+  for(let j=0;j<3;j++){
+    const u=x+(j-1)*span*.264
+    m.disk([u,roof+.247,0],.363,0x343832,M.grille,16,1)
+    m.disk([u,roof+.25,0],.103,steel,M.steel,9,1)
+  }
+}
+
+function upperSaloon(m,p){
+  const {a,b,back,wind,terrace,base,crown}=p.upstairs
+  const {w,roof,formCut:i}=p
+  const mid=(back+wind)/2,span=wind-back,full=i===0
+  m.block(mid,(roof+crown)*.5-.028,0,span+.105,roof-crown+.078,w*1.964,full?.142:.116,white,M.paint,.064)
+  for(const [x,u] of [[a,back],[b,wind]]){
+    window(m,[x,base,-w+.041],[x,base,w-.041],[u,crown,w-.045],[u,crown,-w+.045],
+      {trim:full?ivory:rubber,rail:full?M.matte:M.steel,frame:full?.074:.059,split:full||i===3})
+    for(const s of signs)m.bar([x,base,s*(w-.034)],[u,crown,s*(w-.056)],.11,.098,white,M.paint)
+  }
+  if(terrace){
+    // Open observation platform with a stair rail, two transverse benches
+    // and a glazed vestibule. The walkable roof also stops at this screen.
+    const x=a-terrace,q=(x+a)/2
+    m.box(q,base+.001,0,terrace,.036,w*1.893,0x624d35,M.wood)
+    for(const s of signs){
+      const z=s*(w-.064)
+      m.box(q,base+.148,z,terrace,.275,.112,white,M.paint)
+      m.box(q,base+.301,z,terrace,.051,.116,ivory,M.matte)
+      for(const h of [.476,.724])m.bar([x,base+h,z],[a,base+h,z],.046,.047,chrome,M.chrome)
+      for(let j=0;j<5;j++)m.box(x+terrace*j/4,base+.509,z,.047,.486,.047,chrome,M.chrome)
+      m.block(x+.232,base+.293,z*.641,.371,.133,.511,.037,0x613b28,M.fabric)
+      m.block(x+.117,base+.446,z*.641,.104,.441,.51,.047,0x613b28,M.fabric)
+      m.box(x+.231,base+.128,z*.641,.114,.244,.443,iron,M.steel)
+    }
+    m.box(x,base+.143,0,.099,.294,w*1.951,white,M.paint)
+    for(const h of [.476,.724])m.box(x,base+h,0,.051,.048,w*1.924,chrome,M.chrome)
+    m.box(x,base+.51,0,.048,.493,.049,chrome,M.chrome)
+    m.box(a-.017,(base+crown)*.5,0,.042,crown-base,.031,chrome,M.steel)
+    m.box(a-.041,base+.381,.181,.041,.057,.212,chrome,M.chrome)
+    m.box(q,base+.126,0,terrace*.789,.218,.182,iron,M.steel)
+    m.box(q,base+.426,0,terrace*.789,.047,.047,chrome,M.chrome)
+    for(const d of signs)m.box(q+terrace*.371*d,base+.297,0,.045,.26,.047,chrome,M.chrome)
+  }
+  for(const s of signs){
+    busRow(m,p,a,b,s,base,crown,p.upstairs)
+    m.box(mid,crown+.019,s*(w-.029),span,.066,.081,full?ivory:rubber,full?M.matte:M.rubber)
+    m.box((a+b)/2,base-.009,s*(w-.006),b-a,.053,.052,i===3?ivory:chrome,i===3?M.matte:M.chrome)
+    if(i===3&&m.near){
+      const x=(a+b)/2
+      m.block(x,base-.194,s*(w+.026),(b-a)*.619,.304,.049,.027,ivory,M.matte)
+      m.sideText(x,base-.194,s*(w+.054),Math.min(2.016,(b-a)*.412),.218,56,0x762924)
+    }
+  }
+  ventilators(m,p,back,wind)
+}
+
+function sunshade(m,p,a,b,h){
+  const {formCut:i,w}=p
+  if(i===0)return
+  const x=i===3?a+.159:b-(b-a)*(i===1?.286:.445),end=i===3?x+(b-a)*.421:b-.142
+  const y=Math.max(h+1.058,p.roof-.046)
+  const n=Math.round((end-x)/.311)
+  for(const s of signs){
+    const z=s*(w-.077)
+    for(const t of [x,(x+end)/2,end])m.bar([t,h+.257,z],[t,y,z],.049,.054,chrome,M.chrome)
+    m.box((x+end)/2,y-.048,z,end-x,.104,.047,ivory,M.fabric)
+  }
+  for(let j=0;j<n;j++){
+    const u=mix(x,end,j/n),v=mix(x,end,(j+1)/n)
+    for(const s of signs)m.quad([u,y,w*s],[u,y+.07,0],[v,y+.07,0],[v,y,w*s],
+      j%2?ivory:white,j%2?M.fabric:M.secondary)
+  }
+}
+
 function busRow(m,p,lo,hi,side,bottom,top,upper){
   const gap=hi-lo
   if(gap<.074)return
   const {w}=p
   const tram=p.key==='trolley',jeep=p.key==='jeepney'
-  const count=Math.max(1,Math.round(gap/(p.key==='school'||tram?.657:jeep?.811:1.017)))
+  const spacing=tram?[.657,.784,.988,.579][p.formCut]:p.key==='school'?.657:jeep?.811:[.861,1.118,1.451,1.037][p.formCut]
+  const count=Math.max(1,Math.round(gap/(spacing*p.layout.window)))
   const z=side*(w-.008)
   for(let j=0;j<count;j++){
     const x=lo+gap*j/count,end=lo+gap*(j+1)/count
     const a=[x,bottom,z],b=[end,bottom,z]
-    const c=[end,top,z-.047*side],d=[x,top,z-.047*side]
+    const r=upper?mix(upper.back,upper.wind,(j+1)/count):end,l=upper?mix(upper.back,upper.wind,j/count):x
+    const c=[r,top,z-.047*side],d=[l,top,z-.047*side]
+    if(tram&&p.formCut===2&&hi<=p.doorB+.011){
+      const post=0x783622
+      m.bar(a,d,.078,.092,post,M.wood)
+      m.bar(b,c,.034,.088,brass,M.chrome)
+      for(const h of [.112,.237])m.box((x+end)/2,bottom+h,z,end-x,.036,.038,brass,M.chrome)
+      const canvas=(j+p.motto)%3===0?.276:.132
+      m.box((x+end)/2,top-canvas/2,z-.044*side,end-x,canvas,.075,ivory,M.fabric)
+      if(m.near){
+        m.beam([x,top-canvas,z],[end,top-canvas,z],.047,0xac6c37,M.fabric)
+        for(const t of [.17,.83])m.box(mix(x,end,t),top-canvas*.52,z+.008*side,.041,canvas+.111,.024,post,M.fabric)
+      }
+      continue
+    }
     if(jeep&&hi<=p.doorB+.011){
       m.bar(a,d,.063,.069,chrome,M.chrome)
       for(const y of [bottom+.103,bottom+.221,top-.081])m.box((x+end)/2,y,z,end-x,.033,.032,chrome,M.chrome)
@@ -39,16 +153,17 @@ function busRow(m,p,lo,hi,side,bottom,top,upper){
     }
     window(m,a,b,c,d,{trim:tram?0x924523:iron,rail:tram?M.wood:M.steel,frame:tram?.072:.049,normal:[0,0,side]})
     if(tram)m.bar(a,d,.037,.044,brass,M.chrome)
-    if(m.near){
-      const h=upper?.69:.73
-      m.bar([x,mix(bottom,top,h),z-.023*side],[end,mix(bottom,top,h),z-.023*side],.028,.027,steel,M.steel)
-      if(upper)m.box(x+.044,(bottom+top)/2,z-.095*side,.104,top-bottom,.044,0x564d48,M.fabric)
+    if(m.near&&(p.formCut!==2||tram||p.key==='school')){
+      const h=upper?.69:.73,y=mix(bottom,top,h)
+      m.bar([mix(x,l,h),y,z-.023*side],[mix(end,r,h),y,z-.023*side],.028,.027,steel,M.steel)
+      if(upper)m.bar([x+.044,bottom,z-.087*side],[l+.044,top,z-.109*side],.104,.044,0x564d48,M.fabric)
     }
   }
 }
 function sightseeing(m,p,a,b){
   const {top,w}=p
   const x=(a+b)*.5,l=b-a,h=top+.36
+  sunshade(m,p,a,b,h)
   const fabric=[0xd0402a,0x2b5677,0xb56927,0x376f68][p.design.index]
   m.box(x,h-.095,0,l,.186,w*1.969,iron,M.tread)
   window(m,[b,h,-w+.073],[b,h,w-.073],[b-.191,h+.782,w-.096],[b-.191,h+.782,-w+.096],
@@ -87,19 +202,52 @@ function sightseeing(m,p,a,b){
     m.endText(a-.019,h+.263,0,w*1.096,.239,58,ivory)
   }
 }
+// The arched summer roof and the clerestories share a wooden cornice.
+// The open car has real openings between its posts and folded blinds.
 function clerestory(m,p,x,l){
-  const {roof,w}=p,mahogany=0x773f22
-  const y=roof+.211
+  const {roof,w,formCut:i}=p,mahogany=0x773f22
   m.block(x,roof+.034,0,l+.26,.105,w*2.131,.156,mahogany,M.wood,.046)
-  m.block(x,y,0,l*.902,.271,w*1.179,.052,0x2b393c,M.glass)
-  m.block(x,y+.164,0,l*.967,.116,w*1.331,.136,ivory,M.matte,.037)
   for(const s of signs){
     m.box(x,roof+.071,w*1.06*s,l-.086,.053,.034,brass,M.chrome)
-    m.box(x,y+.106,w*.599*s,l*.889,.047,.042,mahogany,M.wood)
-    for(let i=0;i<=14;i++)m.box(x+l*(i/14-.5)*.886,y,w*.589*s,.046,.26,.054,mahogany,M.wood)
     m.bar([x-l*.494,roof-.229,w*s],[x+l*.493,roof-.229,w*s],.087,.054,ivory,M.matte)
   }
-  if(m.near)for(const d of [-1,0,1])m.box(x,y+.23,w*.422*d,l*.856,.041,.048,mahogany,M.wood)
+  if(i===1){
+    // Barrel vault with a transverse brass band over each set of benches.
+    const row=u=>[-1,-.888,-.604,0,.604,.888,1].map(t=>[u,roof+.073+.259*Math.sqrt(1-t*t),w*t])
+    const a=x-l*.503,b=x+l*.503
+    const end=u=>m.fan([...row(u),[u,roof+.052,0]],mahogany,M.wood)
+    end(a);end(b)
+    sweep(m,[row(a),row(b)],ivory,M.matte)
+    if(m.near)for(let j=0;j<=6;j++){
+      const u=mix(a,b,j/6),edge=row(u)
+      for(let t=1;t<edge.length;t++)m.bar(edge[t-1],edge[t],.028,.053,brass,M.chrome)
+    }
+    return
+  }
+  if(i===2){
+    // A low, lightweight roof over an open-sided excursion car.
+    m.block(x,roof+.097,0,l+.096,.093,w*1.863,.122,ivory,M.matte,.048)
+    for(const s of signs)m.box(x,roof+.157,w*.769*s,l*.883,.076,.043,mahogany,M.wood)
+    for(const t of [-.3,0,.3]){
+      const u=x+l*t
+      m.beam([u,roof+.139,0],[u,roof+.258,0],.166,brass,M.chrome,8,.104)
+      m.beam([u,roof+.251,0],[u,roof+.306,0],.184,mahogany,M.wood,8,.126)
+    }
+    return
+  }
+  const span=i===3?l*.293:l*.902
+  for(const u of i===3?[x-l*.238,x+l*.238]:[x]){
+    const r=i===3?.719:.589,h=i===3?.454:.271
+    m.block(u,roof+.081+h*.5,0,span,h,w*r*2,.052,0x2b393c,M.glass)
+    m.block(u,roof+.091+h,0,span+.296,.116,w*(2*r+.171),.136,ivory,M.matte,.037)
+    const n=Math.round(span/.427)
+    for(const s of signs){
+      const z=s*w*r
+      m.box(u,roof+.071+h,z,span,.047,.042,mahogany,M.wood)
+      for(let j=0;j<=n;j++)m.box(u+span*(j/n-.5)*.984,roof+.075+.5*h,z,.046,h,.054,mahogany,M.wood)
+    }
+    if(m.near)for(const d of [-1,0,1])m.box(u,roof+.159+h,w*.422*d,span,.041,.048,mahogany,M.wood)
+  }
 }
 function roofBasket(m,p,x,l){
   const {roof,w}=p
@@ -167,9 +315,9 @@ function touring(m,p){
   const belt=[0xc28b30,0xaf322a,0x226994,0x2e837b][p.design.index]
   const high=sill+(top-sill)*.282
   const roofL=wind-rear+.204,mid=(rear+wind)/2
-  const panels=Math.max(3,Math.round(length/1.68))
+  const panels=Math.max(3,Math.round(length/([1.21,1.483,2.036,1.746][p.formCut]*p.layout.window)))
   m.block(mid,top+(roof-top)*.38,0,roofL,roof-top+.052,w*1.978,.132,white,M.paint,.087)
-  m.block(mid-.26,roof+.074,0,roofL*.519,.194,w*1.553,.192,0xbfc3be,M.steel,.087)
+  ventilators(m,p,rear,wind)
   m.box(start+length*.5,sill+.138,0,length,.299,w*1.92,iron,M.rubber)
   window(m,[front,sill,-w+.061],[front,sill,w-.061],[wind,top,w-.072],[wind,top,-w+.072],
     {trim:rubber,rail:M.rubber,screen:true,frame:.082})
@@ -218,8 +366,9 @@ function touring(m,p){
     m.block(front+.123,top-.537,z+s*.153,.179,.442,.174,.04,white,M.paint)
     m.box(front+.032,top-.531,z+s*.153,.017,.376,.143,0x596065,M.chrome)
     for(let j=0;j<4;j++){
-      const x=mix(p.axles[0]+p.arch+.058,p.axles.at(-1)-p.arch-.058,(j+.5)/4)
-      const l=(p.axles.at(-1)-p.axles[0]-2*p.arch-.116)/4
+      const rearWheel=p.axles.at(-2)
+      const x=mix(rearWheel+p.arch+.058,p.axles.at(-1)-p.arch-.058,(j+.5)/4)
+      const l=(p.axles.at(-1)-rearWheel-2*p.arch-.116)/4
       m.box(x,.688,z+.005*s,l-.021,.531,.033,white,M.paint)
       m.box(x,.842,z+.028*s,.183,.052,.023,iron,M.steel)
       m.box(x,.401,z+.015*s,l-.012,.051,.042,chrome,M.chrome)
@@ -246,7 +395,7 @@ export function omnibus(m,p){
   const h=double||open?top+.342:roof
   const mid=(x1+x2)/2,span=x2-x1
   m.block(mid,h-(h-top)*.5,0,span+.079,h-top+.044,w*1.962,.079,white,M.paint,.05)
-  if(!open)m.block(mid,roof-.047,0,span+.107,.146,1.993*w,.136,white,M.paint,.049)
+  if(!open&&!double)m.block(mid,roof-.047,0,span+.107,.146,1.993*w,.136,white,M.paint,.049)
   if(double){
     m.block(mid,top+.185,0,span+.099,.387,w*1.996,.047,white,M.paint)
     m.box(mid,top+.375,0,span,.071,w*1.905,0x4c4640,M.fabric)
@@ -265,11 +414,8 @@ export function omnibus(m,p){
   if(open)sightseeing(m,p,x1,x2)
   else if(tram)clerestory(m,p,mid,span)
   else if(jeep)roofBasket(m,p,mid,span)
-  else if(!school){
-    m.block(mid+.384,roof+.125,0,span*.359,.262,w*1.485,.143,0xbab9b3,M.steel,.08)
-    m.block(mid-span*.312,roof+.062,0,.671,.168,w*1.32,.064,steel,M.steel)
-  }
-  if(double)for(const [x,s] of [[x1,-1],[x2,1]])window(m,[x,top+.374,-w+.041],[x,top+.374,w-.041],[x-s*.028,roof-.103,w-.04],[x-s*.028,roof-.103,-w+.04],{trim:iron,rail:M.steel})
+  else if(double)upperSaloon(m,p)
+  else if(!school)ventilators(m,p,x1,x2)
   for(const s of signs){
     const z=s*w
     const gate=s<0&&p.cabover
@@ -315,13 +461,12 @@ export function omnibus(m,p){
       handle(m,p,doorB+.157,s)
       if(m.near)for(const x of [doorB,doorA])m.box(x,sill-.345,z+s*.034,.021,.672,.019,rubber,M.rubber)
     })
-    if(double)busRow(m,p,x1,x2,s,top+.382,roof-.109,true)
     if(m.near){
       const base=top-.246,ext=w+.167
       m.beam([front-.11,top-.079,z-s*.057],[front+.059,top-.067,s*ext],.022,iron,M.steel)
       m.box(front+.038,base,s*ext,.091,.361,.173,rubber,M.steel)
       m.box(front-.01,base,s*ext,.019,.311,.14,steel,M.chrome)
-      m.sideText(mid-span*.356,sill-.177,z+.044*s,Math.min(span*.218,1.326),.158,school?13:open?58:tram||jeep?57:56,tram||double||open||jeep?0x6c2821:ivory)
+      m.sideText(mid-span*.356,sill-.209,z+.053*s,Math.min(span*.218,1.326),.158,school?13:open?58:tram||jeep?57:56,tram||double||open||jeep?0x6c2821:ivory)
       for(let j=0;j<4;j++)m.box(mid+span*(j/3-.5)*.917,h-.129,s*(w-.009),.077,.066,.043,hazard,M.reflector)
       const count=Math.ceil(span/1.13)
       for(let i=1;i<count;i++){
@@ -340,7 +485,7 @@ export function omnibus(m,p){
           m.box(x+.237,y-.112,s*w*.673,.44,.073,.547,0x373f48,M.fabric)
         }
         seat(sill-.139)
-        if(double)seat(top+.316)
+        if(double&&x>p.upstairs.a+.231)seat(top+.823)
       }
     }
     m.box(R-.017,sill-.261,z*.872,.067,.358,.134,0xa11d18,M.tail)

@@ -228,6 +228,10 @@ input[type=text]{font:var(--mono);letter-spacing:.02em;font-size:15px;height:44p
 .station:before{content:"";flex:0 0 10px;height:10px;border-radius:50%;background:#90c9c2}
 .segment{margin-left:4px;padding:17px 25px;color:#acb7ae;font-size:17px;border-left:2px solid #78ada6}
 #prompts.seated{top:77%}
+#prompts.lifting{top:auto;left:auto;bottom:max(17%,88px);right:2.5%;transform:none;font-size:15px}
+#prompts.lifting .action{position:relative;background:linear-gradient(90deg,#0b141122,#0b1411dd 16%,#0b1411dd);border:none}
+#prompts.lifting .action::after{content:'';position:absolute;left:8%;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--paper) var(--liftProgress),#fff3 var(--liftProgress))}
+@media(max-width:760px){#prompts.lifting{right:1%;bottom:max(22%,78px);font-size:13px}#prompts.lifting .action{padding:6px 12px}}
 #prompts .action{display:flex;align-items:center;gap:9px;border-bottom:1px solid #f2ba8577;background:linear-gradient(90deg,#0b141100,#0b1411d6 18%,#0b1411cb 82%,#0b141100);padding:8px 31px 10px}
 #prompts kbd{color:#121715;background:var(--paper);font-size:14px;text-shadow:none;min-width:25px}
 #markers{position:absolute;inset:0}

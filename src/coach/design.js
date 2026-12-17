@@ -1,3 +1,4 @@
+import {bodyLines} from './proportions.js'
 import {specialist} from './special-design.js'
 import {passenger} from './passenger.js'
 import {hash,random,clamp} from '../../Elsewhere/src/math.js'
@@ -442,6 +443,7 @@ export function refine(p,r){
   if(p.bus)p.flatNose=true
   if(utility&&p.cabover)p.waist=.057
   specialist(p,r)
+  bodyLines(p)
   adjust(p,p.order.spec)
   if(!brass&&!p.high&&key!=='monster'){
     const outset=Math.min(p.street?.037:.105,p.fender*.85)

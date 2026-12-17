@@ -331,7 +331,10 @@ export class Survivor{
     if(g.driving||g.board){
       this.grip.enabled=false;this.gripWeight.value=0;this.fieldPose.reset()
       this.feet.reset()
+      const release=g.board?.pickup&&this.balance.release
+      if(release)release.startLift(this,g)
       this.driver.fit(this,g,dt)
+      if(release)release.finishLift(this,g.board)
       return
     }
     const carrying=this.fieldPose.layer(this,g,dt)||toss||blade
@@ -424,7 +427,7 @@ export class Survivor{
     this.swing.relax(this,this.relaxed)
     if(toss||blade)this.fight.reset()
     else this.fight.fit(this,g)
-    this.balance.release.apply(this)
+    this.balance.release.apply(this,g)
     this.feet.step(g,this,dt)
     const arms=ready?(1-this.talk)*(1-this.fold)*(1-this.brace)*(1-this.fieldPose.blend)*(1-this.crouch):0
     this.swing.fit(this,arms*(1-this.balance.release.weight),dt)

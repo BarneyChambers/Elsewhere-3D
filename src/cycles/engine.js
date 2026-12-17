@@ -1,3 +1,4 @@
+import {exhaustFit} from './rig.js'
 import {M,black,iron,chrome,steel,white,signs,delta,lerp3} from '../coach/mesh.js'
 import {band,tube,strut,hollow,alloy,carbon,bolt,ringAt} from './parts.js'
 
@@ -22,14 +23,12 @@ function cylinder(m,p,foot,top,width){
   if(!flat)tube(m,[delta(top,-.052,-.024),delta(top,-.087,.009),delta(foot,-.062,.143)],.006,black,M.rubber,4)
 }
 
-function exhaust(m,p,ports,x,y){
-  const {kit,rear,seat,width,old,offroad,cruiser,has}=p
+function exhaust(m,p,ports,{x,y,z:depth,wide,tipX,tipY,solo}){
+  const {kit,seat,has}=p
   const high=kit.exhaust==='High',twin=kit.exhaust==='Twin',short=kit.exhaust==='Short'
   const count=ports.length
-  const solo=offroad||old||p.form==='cub'
   const pipeR=solo?.019:count>2?.018:.022
   const steelPipe=p.vintage?chrome:kit.pipes
-  const depth=Math.max(width*.5+.079,solo?.147:.189)
   if(m.near)for(const [j,port] of ports.entries()){
     const s=twin&&j%2?-1:1,z=depth*s
     const low=y-.116+(j%2)*.031
@@ -42,11 +41,8 @@ function exhaust(m,p,ports,x,y){
   for(const s of twin&&!has('slash')?signs:[1]){
     const z=depth*s
     const start=[x-.169,y-.107,z]
-    const tipX=short?rear+.214:rear-(cruiser?.216:.056)
-    const tipY=high?seat-.023:short?y+.123:cruiser?y-.031:y+.206
     const tip=[tipX,tipY,z],neck=lerp3(start,tip,short?.181:high?.679:.448)
     tube(m,[start,lerp3(start,neck,.375),neck],pipeR*1.408,steelPipe,M.chrome)
-    const wide=solo?.044:p.sport?.069:.051
     const can=kit.can===0?0x353638:kit.can===1?kit.hardware:alloy
     hollow(m,neck,tip,wide*.864,wide,can,can===0x353638?M.steel:M.chrome)
     if(m.fine){
@@ -62,10 +58,9 @@ function exhaust(m,p,ports,x,y){
 }
 
 export function engine(m,p){
-  const {unit,kit,crank,seat,seatX,hubRear,has,offroad}=p
+  const {unit,kit,crank,seat,hubRear,has,offroad}=p
   const narrow=p.form==='cub'||has('mini')||has('pioneer')
-  const x=seatX+(p.step&&p.electric?-.176:p.cruiser?.289:p.old?.174:.188)
-  const y=p.old?.326:offroad?Math.max(.337,seat-.497):p.step?.298:Math.max(.318,seat-.472)
+  const fit=exhaustFit(p),{x,y}=fit
   const h=seat-.108,z=narrow?.081:p.old?.096:.142
   if(p.electric){
     const base=Math.max(.177,y-.159)
@@ -133,7 +128,7 @@ export function engine(m,p){
       }
     }
   }
-  exhaust(m,p,ports,x,y)
+  exhaust(m,p,ports,fit)
   if(!p.old&&!p.step&&m.near&&(p.sport||p.form==='road'||offroad||p.form==='tour')){
     const r=x+.206,h=y+.194
     m.block(r,h,0,.048,.211,.289,.012,carbon,M.grille)

@@ -1609,7 +1609,8 @@ void main(){
      if(dot(delta,delta)>reach*reach)continue;
      vec4 plane=vehicleData(id+1);
      vec2 pos=vec2(dot(delta,car.zw),dot(delta,vec2(-car.w,car.z)));
-     float gap=abs(vp.y-plane.x-dot(pos,vec2(plane.y,-plane.z)));
+     bool tipped=axles.w<0.&&plane.w>0.&&plane.z!=0.;
+     float gap=abs(vp.y-plane.x-dot(pos,vec2(plane.y,tipped?0.:-plane.z)));
      if(gap>.79)continue;
      // Negative half-width marks a single-track vehicle. Keep the
      // contact patches on the centre line, including while leaning.
@@ -1618,7 +1619,13 @@ void main(){
        vec2 frame=max(abs(pos)-vec2(axles.z*.56,-axles.w*.52),vec2(0.));
        float bike=(-1.25*axles.w+.078)*exp(-dot(frame,frame)*8.);
        bike+=.593*exp(-dot(tyre,tyre*vec2(35.,54.)));
-       if(plane.w<0.){
+       if(tipped){
+         vec2 offset=pos-vec2(0.,sign(plane.z)*(plane.w+axles.w)*.51);
+         vec2 body=max(abs(offset)-vec2(axles.z*.674,plane.w*.304),vec2(0.));
+         bike=.719*exp(-dot(body,body)*11.);
+         vec2 rubber=vec2(tyre.x,offset.y*.86+.117*sign(plane.z));
+         bike+=.472*exp(-dot(rubber,rubber)*9.2);
+       }else if(plane.w<0.){
          vec2 carEdge=max(abs(pos-vec2(-.193,1.014))-vec2(.493,.246),vec2(0.));
          bike+=.454*exp(-dot(carEdge,carEdge)*6.1);
          vec2 extra=pos-vec2(axles.x+.308,1.41);

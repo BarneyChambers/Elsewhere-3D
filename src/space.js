@@ -1,3 +1,4 @@
+import {bikeBounds} from './cycles/balance.js'
 import {tile,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir,contains} from './geo.js'
 import {rockHeight,rockSolid,rockCeiling,passageFloor,indexVault,castRock} from './rock-space.js'
 import {insideCaravan} from './caravan.js'
@@ -665,6 +666,10 @@ export class Space{
   reposition(v){
     const deck=v.caravan?this.coaches.get(v.id):this.decks.get(v.id)
     if(deck?.start===undefined)return
+    if(deck.plan?.cycle){
+      const bounds=bikeBounds(deck.plan,v.tip,v.crank)
+      deck.d=bounds.d;deck.h=bounds.h;deck.offset=bounds.offset
+    }
     const ps=rect(deck.offset?add(v.p,normal(v.u),deck.offset):v.p,v.u,deck.w,v.tumble?v.tumble.width*2:deck.d)
     for(let j=0;j<4;j++){
       const wall=this.dynamic[deck.start+j]

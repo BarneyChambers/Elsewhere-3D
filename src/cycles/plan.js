@@ -1,3 +1,4 @@
+import {fitHistory} from '../coach/history.js'
 import {clamp} from '../../Elsewhere/src/math.js'
 import {seedPart} from '../coach/design.js'
 import {bikeProfiles,bikeParts,cycleIndex,bikeSlot} from './catalogue.js'
@@ -47,14 +48,21 @@ export function cyclePlan(order){
     step?sculpt.pick(['Leading link','Telescopic']):sculpt.pick(['Inverted','Gaiters','Telescopic']))
   const short=has('short'),long=has('long'),wide=has('wide'),electric=unit==='battery'
   const road=pedal&&(unit==='drop'||unit==='aero')
-  const base=Math.max(type.rr+type.fr+(pedal?.25:.46),type.base*
-    (r(.978,1.028)+pick(0,-.034,.041,cruiser?.096:.02)+(s.length||0)*(pedal?.00068:.0011)))
-  const scale=r(.982,1.022)
-  const rr=type.rr*scale,fr=type.fr*scale
+  // A second, continuous frame choice sits under the four selectable
+  // bodies. Keep the axle, fork, drivetrain and contact patches in sync.
+  const layout=seedPart(order,'layout'),formCut=layout.int(0,3)
+  const stream=has('stream')||has('dustbin')
+  const cutBy=(...a)=>a[formCut]
+  const stretch=pedal?0:cutBy(-.036,-.012,.051,.016)+layout(-.024,.023)
+  const span=r(.978,1.028)+pick(0,-.034,.041,cruiser?.096:.02)+(s.length||0)*(pedal?.00068:.0011)
+  const scale=r(.982,1.022)*(pedal?1:1+layout(-.021,.018)+cutBy(-.034,.044,-.025,.013)*(step?2.18:1))
+  const rr=type.rr*scale
+  const fr=type.fr*scale*(pedal?1:1+cutBy(.011,.026,.031,-.046)+layout(-.016,.016))
+  const base=Math.max(rr+fr+(pedal?.25:.46),type.base*(span+stretch))
   const rear=-base/2,front=-rear
   const width=type.width*r(.941,1.081)*(1+.0034*(s.tyre||0))
   const frontWidth=Math.min(pedal?width:wide?.208:step?.125:cruiser||offroad?.109:.133,width*(pedal?1:wide?.93:step?.959:.819))
-  let rake=clamp(type.rake+r(-1.36,1.63)+(s.rake||0)*.061+pick(0,-1,1,cruiser?3:-1),13,49)*Math.PI/180
+  let rake=clamp(type.rake+r(-1.36,1.63)+(s.rake||0)*.061+pick(0,-1,1,cruiser?3:-1)+(pedal?0:cutBy(-2,1,2.8,-1.35)),13,49)*Math.PI/180
   const load=manual.cargo??(has('trunk')&&has('bags')||has('trunk')&&has('cases')?'Touring set':
     has('trunk')?'Top case':has('bags')||has('cases')||has('satchels')?'Panniers':
       has('basket')?'Front basket':has('touring')||has('rack')&&cut()>.43?'Roll':
@@ -94,7 +102,8 @@ export function cyclePlan(order){
     *r(.941,1.063)+.00071*(s.width||0),.15,.459)
   // Both the skin and rider use the same contact points. Leave room for
   // the crank circle at maximum saddle height and the stretched frames.
-  const seat=clamp(type.seat+r(-.016,.016)+pick(0,-.021,.01,cruiser?-.029:.014)+.0007*(s.roof||0),
+  const saddleRise=pedal?0:cutBy(-.024,.032,-.022,.028)+layout(-.011,.011)
+  const seat=clamp(type.seat+saddleRise+r(-.016,.016)+pick(0,-.021,.01,cruiser?-.029:.014)+.0007*(s.roof||0),
     Math.max(.606,rr*2+(pedal?.048:cruiser?-.132:-.071)),pedal?1.014:.972)
   const seatX=pedal?rear+(form==='longtail'?base-.776:form==='cargo'?.338:
     clamp(base*.32,.27,.396))+r(-.017,.014):
@@ -102,7 +111,7 @@ export function cyclePlan(order){
       has('long')?.445*base:(old?.354:.394)*base)+r(-.022,.026),rear+rr*.877,front-.54)
   const hip=[seatX,seat+(pedal?.089:.102),0]
   const barY=clamp(seat+(low?pedal?-.011:sport?.116:.075:bars==='Tall'?.589:upright?.306:
-    bars==='Riser'?.203:pedal?.082:.194)+.00096*(s.base||0)+stance*.025,
+    bars==='Riser'?.203:pedal?.082:.194)+.00096*(s.base||0)+stance*.025+(pedal?0:cutBy(.008,.048,-.036,.019)),
     Math.max(fr*2+.086,.785),1.398)
   const barX=seatX+reach
   const stemY=cruiser?Math.max(fr*2+.154,seat+.236+pick(.031,.006,.054,.013)):
@@ -121,10 +130,17 @@ export function cyclePlan(order){
   const left=Math.max(handleW+.061,mirrors==='None'?0:handleW+(mirrors==='Bar end'?.155:.089),
     panniers?(pedal?.348:.487):0,has('bat')?.456:0)
   const w=sidecar?sideZ+.485:left,offset=(w-left)*.5
-  const top=Math.max(seat+(has('sissy')?pedal?.469:.623:has('luxury')?.361:0),
+  const cowl=stream?{
+    crown:Math.max(seat+.093,fr*2+.139)+[.059,-.012,.129,.031][style]+cutBy(-.018,.046,-.033,.032),
+    rake:[.24,.289,.169,.341][style]+layout(-.036,.037),
+    glass:screen==='Touring'?.294:screen==='Flyscreen'?.176:has('stream')?0:[.156,.079,.212,.12][style],
+    fin:seat+[.203,.104,.436,.251][style]+layout(-.044,.041)
+  }:null
+  const top=Math.max(sidecar?(style===2?1.788:formCut===3?1.383:1.129):0,
+    stream?Math.max(cowl.crown+cowl.glass,has('stream')?cowl.fin:0):0,seat+(has('sissy')?pedal?.469:.623:has('luxury')?.361:0),
     barY+(mirrors==='None'?.074:.214),seat+(trunk?.481:.166),
     barY+(screen==='Touring'?.342:screen==='Flyscreen'?.148:0))
-  const L=base+2*Math.max(fr,rr)+.052+(has('spare')&&!sidecar?.27:0)
+  const L=base+2*Math.max(fr,rr)+.052+(has('spare')&&!sidecar?.27:stream?.176:0)
   const kit={fork,bodywork:shapes[style],wheel,tyres,guard,number,screen,mirrors,exhaust,saddle,metal,rimFinish,bars,
     carrier:load,cargo:load,panniers,trunk,guardRail:has('guard'),payload:unit,
     spokeCount:cut.pick([5,6,7,9]),tank:cut.int(0,3),stripe:cut.int(0,3),plate:cut.int(40,47),
@@ -138,10 +154,10 @@ export function cyclePlan(order){
   const max=Math.round(type.max*pick(1,1.015,.961,1.056)*r(.977,1.024))
   const tailX=style===1&&(sport||offroad||form==='road')?Math.max(rear-.071,seatX-.376):
     Math.max(rear-(sport?.104:.151),seatX-(long?.779:.648))
-  const tailH=seat+(offroad?[.056,.021,.074,.11][style]:has('club')||form==='classic'&&style===3?.13:
+  const tailH=seat+(pedal?0:cutBy(-.016,.021,-.022,.045))+(offroad?[.056,.021,.074,.11][style]:has('club')||form==='classic'&&style===3?.13:
     sport?[.142,.085,.091,.212][style]:[.101,.084,.111,.173][style])
   const fixed=has('fixed'),gears=pedal?(fixed||bmx||key==='banana'||key==='safety'?1:mtb||road?10:7):step||electric?1:old?3:cruiser||offroad?5:6
-  return {type,key,form,order,design,style,model:bikeSlot,cycle:true,single:!sidecar,pedal,unit,has,era,sidecar,sideZ,
+  const p={type,key,form,order,design,style,formCut,cowl,model:bikeSlot,cycle:true,single:!sidecar,pedal,unit,has,era,sidecar,sideZ,
     sport,cruiser,offroad,old,mtb,bmx,road,step,short,long,wide,vintage,trail,race,electric,cargoFork,
     L,w,left,offset,base,rr,fr,width,frontWidth,seat,seatX,tailX,tailH,hip,barX,barY,handleW,grip,head,stem,hubFront,hubRear,
     rear,front,axles:[rear,front],radius:rr,hub:rr,rearRadius:rr,frontRadius:fr,track:0,tyreWidth:width,
@@ -149,4 +165,6 @@ export function cyclePlan(order){
     face:{lamp,grille:unit},payload:{top,width:w},wear:r(.137,.606),
     sill:seat,crown:headX,floor:.11,arch:rr,doorB:rear,doorA:front,solo:singles.includes(key)||has('solo')||index===1,
     motion:[-Math.sin(rake),Math.cos(rake),0,1],capacity,kg,max,gears,fixed}
+  fitHistory(p,seedPart(order,'history'))
+  return p
 }

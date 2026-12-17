@@ -1,7 +1,9 @@
+import {liftControls} from './lift-controls.js'
+import {histories} from '../../src/coach/history.js'
 import {Studio} from './studio.js'
 import {CameraRig} from './camera.js'
 import {printIcons,icon} from './icons.js'
-import {collections,Gallery,download,fileName,galleryEntry,lineUp,make,catalogueBuild,matches,savePNG,reroll} from './gallery.js'
+import {collections,Gallery,download,fileName,galleryEntry,ownerChoices,lineUp,make,catalogueBuild,matches,savePNG,reroll} from './gallery.js'
 import {bikeParts,cycleIndex} from '../../src/cycles/catalogue.js'
 import {orderCode,readOrder,seedLabel,adjustments} from '../../src/coach/catalogue.js'
 import {schemes,grades} from '../../src/paint-range.js'
@@ -196,6 +198,44 @@ function coloursDialog(){
     changeParts({paint:colour('primary'),accent:colour('accent'),mask:+el('pattern').value})
   }
 }
+function compareOwners(){
+  const [original,...choices]=ownerChoices(item)
+  const selected=item.order.spec?.history
+  const current=selected||original.p.owner.choice
+  let side=original.p.owner.side
+  dialog('Owner history','<section id="compare">'+
+    '<div class="row"><span id="ownerModel"></span><button class="outline" id="otherSide">'+icon('spin')+'Other side</button></div>'+
+    '<div id="ownerList"></div><div class="row"><p>Choose a history to keep it when you reroll.</p>'+
+    '<button class="outline" id="ownerSeed"></button></div></section>')
+  const panel=el('compare'),list=el('ownerList')
+  el('ownerModel').textContent=original.body.name+' · '+original.p.era
+  el('ownerSeed').textContent='From seed · '+original.p.owner.name
+  pressed(el('ownerSeed'),!selected)
+  const choose=history=>{
+    el('info').close()
+    changeParts({history})
+  }
+  el('ownerSeed').onclick=()=>choose(0)
+  function show(){
+    list.replaceChildren()
+    for(const {p,order} of choices){
+      const button=document.createElement('button')
+      button.innerHTML='<img alt="" draggable="false"><span></span>'
+      const img=button.firstChild
+      img.order=order
+      img.side=side
+      button.lastChild.textContent=p.owner.name
+      button.setAttribute('aria-label',p.owner.name)
+      pressed(button,current===p.owner.choice)
+      button.onclick=()=>choose(p.owner.choice)
+      list.append(button)
+      gallery.schedule(img)
+    }
+  }
+  show()
+  el('otherSide').onclick=()=>{side=-side;show()}
+  el('info').addEventListener('close',()=>panel.remove(),{once:true})
+}
 function changeParts(updates){
   const order={...item.order,spec:{...item.order.spec,...updates}}
   setItem({...item,order:readOrder(orderCode(order))},false)
@@ -283,6 +323,7 @@ function parts(p){
     ['grille','Grille',grilles.map((t,i)=>i?t[0].toUpperCase()+t.slice(1):'Factory'),custom&&!p.sport],
     ['wing','Spoiler',wingNames,custom&&!p.high&&!p.rugged&&!p.bed&&!p.panel]
   ]
+  if(extras)setup.unshift(['history','Owner history',histories])
   if(extras&&liftingDoors(p))setup.unshift(['hinge','Door hinges',hingeNames])
   const area=el('parts')
   area.classList.toggle('accessories',extras)
@@ -318,11 +359,13 @@ function parts(p){
   area.append(note)
 }
 function display(){
+  rig.preview.close()
   rig.finishDoor()
   const next=cycleIndex.get(item.order.key)?.kind??'car',change=kind!==next
   selectKind(next)
   garage.set(kind,item)
   const sidecar=cycleIndex.get(item.order.key)?.flags.includes('side')
+  el('previewLift').hidden=kind==='car'||sidecar
   el('crew').hidden=!sidecar
   if(!sidecar&&options.rider==='crew')options.rider=el('rider').value='hiker'
   const p=studio.set(item.order,{...options})
@@ -332,6 +375,8 @@ function display(){
   el('category').textContent=p.type.group
   el('era').textContent=p.era
   el('profile').textContent=p.design.name
+  el('ownerName').textContent=p.owner.name
+  el('owners').setAttribute('aria-label','Compare owner histories · '+p.owner.name)
   el('length').textContent=metres(p.L)
   el('width').textContent=metres(p.sidecar?p.w+p.handleW+.127:p.w*2)
   el('wheelbase').textContent=metres(p.axles.at(-1)-p.axles[0])
@@ -340,7 +385,7 @@ function display(){
   el('seed').value=item.seed
   el('seed').placeholder=item.seed?'Seed':'Imported build'
   el('status').textContent=(p.cycle?(p.pedal?p.fixed?'Fixed gear':p.gears+' speed':p.electric?'Electric':p.max+' km/h')+
-    '   /   '+p.kg+' kg   /   '+p.capacity+' kg luggage':range[variant].name)+'   /   '+studio.triangles.toLocaleString('en-GB')+' triangles'
+    '   /   '+p.kg+' kg   /   '+p.capacity+' kg luggage':range[variant].name)+'   /   '+p.owner.name+'   /   '+studio.triangles.toLocaleString('en-GB')+' triangles'
   const palette=[...new Set([...p.type.palette,8,20,3,7,11,17,1,26,37,44])].slice(0,8)
   if(!palette.includes(scheme))palette[7]=scheme
   if(item.order.spec?.paint!=null)palette[7]=-1
@@ -366,6 +411,7 @@ function display(){
 function update(){
   rig.finishDoor()
   studio.update(options)
+  if(rig.preview.active)rig.preview.refresh()
   rig.flashing=options.lights&&['police','pursuit','sheriff','ambulance','fire','medic','rescue','patrol','wrecker','linesman','refuse','carrier','plough','sweeper','airport','ladder','interceptor','response'].includes(item.order.key)
   rig.request()
 }
@@ -495,6 +541,7 @@ function page(name,replace=false){
   const before=workspace
   workspace=name
   const main=name==='studio'
+  if(!main)rig.preview.close()
   el('studio').hidden=!main;el('library').hidden=main
   each('nav [data-page]',b=>{b.classList.toggle('active',b.dataset.page===name);b.setAttribute('aria-current',b.dataset.page===name?'page':'false')})
   if(before!==workspace){group='';el('find').value='';leaf=0}
@@ -591,6 +638,7 @@ function bind(){
   el('factory').onclick=()=>{
     const fields=tab==='dimensions'?adjustments:studio.p.cycle?cycleControls(studio.p,tab==='fittings').map(([k])=>k):tab==='fittings'?['hinge',...fittings.map(([k])=>k)]:
       ['profile','rim','lamp','wing','grille','stance']
+    if(tab==='fittings')fields.push('history')
     changeParts(Object.fromEntries(fields.map(k=>[k,0])))
   }
   el('seed').oninput=changeSeedText
@@ -633,6 +681,7 @@ function bind(){
     if(key==='angle')rig.doors(options.angle)
     else update()
   })
+  el('owners').onclick=compareOwners
   el('paints').onclick=coloursDialog
   el('copy').onclick=()=>copy()
   el('help').onclick=support
@@ -668,7 +717,13 @@ function bind(){
     el('file').value=''
   }
   window.addEventListener('keydown',e=>{
-    if(e.altKey||e.metaKey||e.ctrlKey||el('info').open||e.target.matches('input,select,textarea'))return
+    if(e.altKey||e.metaKey||e.ctrlKey||el('info').open)return
+    if(e.key==='Escape'&&rig.preview.active&&el('downloads').hidden){
+      e.preventDefault()
+      el('liftClose').click()
+      return
+    }
+    if(e.target.matches('input,select,textarea'))return
     const k=e.key.length===1?e.key.toLowerCase():e.key
     if(k==='Escape'&&!el('downloads').hidden){menu(false);return}
     if(workspace!=='studio'||k===' '&&e.target.closest('button'))return
@@ -690,6 +745,7 @@ try{load(localStorage.getItem(storeKey)||'[]')}catch{}
 try{
   studio=new Studio(el('vehicle'))
   rig=new CameraRig(studio)
+  rig.preview=liftControls(studio,rig,options,toast)
   item=route()
   bind()
   page(workspace,true)

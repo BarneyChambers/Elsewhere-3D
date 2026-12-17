@@ -1324,7 +1324,7 @@ class App{
         if(['KeyV','KeyT','KeyX','BracketLeft','BracketRight'].includes(key))return
       }
       if(key==='KeyE'){
-        g.interact()
+        g.interact(e.shiftKey)
         if(g.pilot){this.input=input();this.lookAt=-Infinity}
       }
       if(key==='KeyK'&&!g.benchmark){

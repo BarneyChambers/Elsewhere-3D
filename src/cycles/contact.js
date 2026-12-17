@@ -1,3 +1,4 @@
+import {tipPose} from './balance.js'
 import {add,clamp,dist2,normal} from '../geo.js'
 import {bodyContact} from '../body-contact.js'
 import {roadContact} from '../road-grip.js'
@@ -27,6 +28,17 @@ export function contactPlane(space,v,p,weather){
 }
 export function settleBike(space,v,p,road=contactPlane(space,v,p)){
   v.pitch=road.pitch
+  if(v.tip&&!p.sidecar){
+    const shoulder=add(v.p,normal(v.u),Math.sign(v.tip))
+    const high=space.get(shoulder)?space.height(shoulder,v.y):road.ground
+    const cross=clamp(Math.atan(high-road.ground),-.31,.31)*clamp(Math.abs(v.tip)*1.68)
+    v.bank=v.tip-Math.sign(v.tip)*cross
+    const support=tipPose(p,v.tip,v.crank)
+    v.pitch+=support.pitch
+    const lift=support.height/(Math.cos(cross)*Math.cos(road.pitch))
+    v.ride=clamp(road.ground-v.y,-.37,.37)+lift-.004
+    return
+  }
   v.bank=p.sidecar?road.roll:v.lean||0
   // The tyre sidewall raises the ground contact as the bike banks.
   v.ride=clamp(road.ground-v.y,-.37,.37)-.006+p.width*.45*(1-Math.cos(v.bank))

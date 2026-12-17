@@ -16,6 +16,16 @@ Build a car, motorbike or bicycle from a seed. Open **Motor Pool.html** beside *
 
 The model guide also accepts a seed for its selected style. A code preserves the whole specification, including custom parts, dimensions and paint. A seed alone calls up the factory settings. Preview effects such as mud, steering, lights and open doors stay in the studio. The driver controls them in play.
 
+### Bodywork and previous owners
+
+Each style combines its profile with independently seeded dimensions and equipment. Try a **Double-decker** with seeds `7`, `1` and `16` to compare the observation platform, swept windows and full upper deck. Try **Wedge supercar** with seeds `1`, `2` and `8` for a low wedge, open cockpit and winged track build.
+
+Click the name beside **Owner history** to compare all eight histories on your current build. Use **Other side** to see both flanks. Select one to keep it when you reroll.
+
+Under **Customise → Fittings → Owner history**, leave **From seed** selected for a finish suited to the vehicle's age and job. To tell a particular story, select **Factory original**, **Restored**, **Running repairs**, **Club racer**, **Custom build**, **Road trips**, **Fleet service** or **Well travelled**. Look on both sides for replacement panels, saddle seams, club numbers, luggage and window stickers. Details vary by body. This choice travels with the build code. The studio's **Condition** setting changes the preview.
+
+Reroll compares silhouettes, fitted dimensions, trim and colour before choosing a new seed. Your manual choices stay locked. Set a part back to **From seed** to vary it again. A seed always selects one build in the current generator. Older build codes still load, though new body shapes and detailing can change their appearance.
+
 ### Examples
 
 | Body style | Seed | Try this |
@@ -42,7 +52,19 @@ Try **Motorbikes → Superbike** with seed `2`. In **Customise**, switch **Bodyw
 
 In **Bicycles**, try **City bicycle** with seed `5`, **Time trial** with a beam frame, or **Front loader** with a canopy. Choose a rider and press **Pedal**. A steering head turns both the fork and the front wheel. The front loader has a separate handlebar pivot. The pedals stay level as they orbit the bottom bracket. Bike parts can include luggage, saddle upholstery, windscreens, exhausts, lights, mudguards, rims, race plates and hardware. The proportion sliders control wheelbase, handlebar width, saddle height, rake, bar rise and tyre width.
 
-In play, press **E** beside a bike to get on. Use **W** to pedal or accelerate, **Shift** to sprint on a bicycle, **A/D** to steer, **S** to brake and then walk backwards, and **Space** to hold the brake. With geared bikes use **X** to select manual shifting, then use **[ ]** or the mouse wheel. Press **F** for lights, **Q** for the bell or horn, **V** to change camera and **C** to look back. Stop to open luggage with **O** or dismount with **E**.
+### Picking up a bike
+
+In the studio, choose a rider and press **Fall & lift**. Use the timeline to inspect the impact, hand placement, lift, mounting and first pedal strokes. **Other side** mirrors the fall using the parts on that side. Press **Esc** or close the preview to restore spin and steering.
+
+In **Exploration → Shift + V → Model guide**, choose **Random position**, **Upright** or **On its side** before spawning a solo bike. On the street, bikes can already be down on either side. A tight space can keep a bike upright. Sidecars have a third wheel and stay up.
+
+* Press **E** beside a fallen bike to **Pick up & ride**. Allow space around the wheels and beside the handlebars. The rider plants their feet, takes the handlebar and saddle, lifts the bike and mounts. Heavier frames take longer. You can move off once the instruments appear.
+* Press **E** again during pickup to let go. Once the bike settles, you can retry from beside the handlebars. Saving during a lift puts you safely back on foot when you reload. A bike already falling continues from the saved angle and velocity.
+* At a stop, press **E** to step off. The bike tips away from you and settles after a bounce if there is space. **Shift + E** uses the stand. A bump from another vehicle can still knock it over.
+
+### Riding
+
+Press **E** beside an upright bike to get on. Use **W** to pedal or accelerate, **Shift** to sprint on a bicycle, **A/D** to steer, **S** to brake and then walk backwards, and **Space** to hold the brake. With geared bikes use **X** to select manual shifting, then use **[ ]** or the mouse wheel. Press **F** for lights, **Q** for the bell or horn, **V** to change camera and **C** to look back. Stop to open luggage with **O** or dismount with **E**.
 
 An electric bike can recover energy under braking. Carry a battery to recharge it. A petrol bike takes fuel. Pedalling uses the rider's stamina on climbs and sprints. Fitted baskets, panniers, cases and cargo boxes change how much you can take with you. Single-track bikes lean into turns. A sidecar stays upright and seats a companion or a co-op rider. The guest uses **Shift + E** beside the sidecar.
 
@@ -55,7 +77,7 @@ Press **Shift + P** for gradient, lean, grip, wheel speed and timing. Find the r
 ## Export
 
 - **PNG** saves a 2560 × 1600 transparent render from your camera, including any selected riders.
-- **GLB** saves the generated geometry with baked colour textures and separate meshes for the wheels, doors and controls that move. The export captures the current pose. Bike GLBs include **Ride** and **Steer** animation clips with named parts and pivots. The characters stay in the studio and game. Game scripts, simulation, dynamic lighting and live material effects stay in the game.
+- **GLB** saves the generated geometry with baked colour textures and separate meshes for the wheels, doors and controls that move. The export captures the current pose. Bike GLBs include **Ride** and **Steer** animation clips with named parts and pivots. The characters and the live fall and lift sequence stay in the studio and game. Game scripts, simulation, dynamic lighting and live material effects stay in the game.
 - **Line-up PNG** creates a contact sheet with the build codes. In the catalogue or saved list, choose a group of up to twelve vehicles. In the studio, the sheet includes your vehicle and the visible strip.
 - **Catalogue poster** prints the full selected range on one PNG. A blank seed prints the factory selection with individual seeds and paint names. A shared seed prints the corresponding builds with their profiles.
 - **Saved builds** writes a small JSON array of codes and original seed text when available. Shared links carry the current build in the URL fragment.
@@ -76,4 +98,6 @@ Add a body key and its compatible chassis styles to the catalogue. Define its di
 
 For bikes, start in [the bike catalogue](../src/cycles/catalogue.js) and [plan](../src/cycles/plan.js). One set of contact points drives the renderer, controls, rider, camera and GLB. The `EB1` suffix preserves the vehicle type, seed fingerprint, finish and manual settings. Bike orders share a compact vehicle record with the game and server. Only a valid bike code activates the riding simulation.
 
-Run `node --test tests/cycle-design.test.mjs tests/riding.test.mjs tests/animation.test.mjs tests/coach-design.test.mjs tests/coach-geometry.test.mjs tests/coach-world.test.mjs` to exercise code round trips, geometry, all detail levels, equipment, delivery, driving, saves and room replication. See the [vehicle code map](../CODEMAP.md#vehicle-models) for the full inventory.
+For a new bike fitting, check both sides of the [support points](../src/cycles/balance.js), the [lift contacts](../src/cycles/lifting.js) and the [studio sequence](../tools/motor-pool/lift.js). Keep the [owner history](../src/coach/history.js) choices and code tags in order.
+
+Run `node --test tests/bike-balance.test.mjs tests/cycle-design.test.mjs tests/riding.test.mjs tests/animation.test.mjs tests/coach-design.test.mjs tests/coach-geometry.test.mjs tests/coach-world.test.mjs` to exercise code round trips, geometry, all detail levels, equipment, delivery, driving, saves and room replication. See the [vehicle code map](../CODEMAP.md#vehicle-models) for the full inventory.

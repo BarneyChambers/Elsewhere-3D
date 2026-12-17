@@ -233,7 +233,9 @@ export function compatible(t,k){
 }
 export function bikeParts(type){
   const choices={
-    profile:bikeProfiles(type),bodywork:silhouettes[type.form],fork:type.pedal?forks.pedal:forks.motor,
+    profile:bikeProfiles(type),bodywork:type.flags.includes('stream')?['Torpedo','Dolphin','Jet fin','Twin pods']:
+      type.flags.includes('dustbin')?['Full shell','Dolphin','Flat front','Cutaway']:
+      type.flags.includes('side')?['Round tub','Skiff','All weather','Boat tail']:silhouettes[type.form],fork:type.pedal?forks.pedal:forks.motor,
     bars:bars.slice(0,3).concat(type.pedal?['Drop','Aero']:['Clip-on','Tall'])
   }
   return cycleFittings.filter(([k])=>compatible(type,k)).map(([k,label,values])=>
@@ -242,14 +244,15 @@ export function bikeParts(type){
 
 const hex=(n,d=1)=>n.toString(16).padStart(d,'0')
 export function bikeCode({key,stamp,scheme,spec={}}){
-  const fields=cycleFittings.slice(0,spec.bodywork||spec.fork?16:14).map(([k])=>hex(spec[k]||0)).join('')
+  const fields=cycleFittings.slice(0,spec.bodywork||spec.fork||spec.history?16:14).map(([k])=>hex(spec[k]||0)).join('')+
+    (spec.history?hex(spec.history):'')
   const dimensions=bikeDims.map(k=>hex(100+(spec[k]||0),2)).join('')
   const colour=spec.paint==null?'':hex(spec.paint,6)+hex(spec.accent,6)+spec.mask
   const extra=/[1-9a-f]/.test(fields)||colour||bikeDims.some(k=>spec[k])
   return ['EB1',key,stamp,scheme,...(extra?[fields+dimensions+colour]:[])].join('-')
 }
 export function readBikeCode(code,schemes){
-  const m=/^eb1-([a-z]+)-([0-9a-f]{16})-(\d{1,2})(?:-([0-9a-f]{14}(?:[0-9a-f]{2})?)([0-9a-f]{12})(?:([0-9a-f]{6})([0-9a-f]{6})([0-9]))?)?$/i.exec(code)
+  const m=/^eb1-([a-z]+)-([0-9a-f]{16})-(\d{1,2})(?:-([0-9a-f]{14}(?:[0-9a-f]{2}[1-8]?)?)([0-9a-f]{12})(?:([0-9a-f]{6})([0-9a-f]{6})([0-9]))?)?$/i.exec(code)
   if(!m)return
   const key=m[1].toLowerCase(),type=cycleIndex.get(key)
   if(!type||!schemes[+m[3]])return
@@ -261,6 +264,7 @@ export function readBikeCode(code,schemes){
     if(value>(choices.get(k)||0))return
     if(value)spec[k]=value
   }
+  if(m[4].length===17)spec.history=+m[4][16]
   for(const [i,k] of bikeDims.entries()){
     const n=parseInt(m[5].slice(i*2,i*2+2),16)-100
     if(n>100)return

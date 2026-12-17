@@ -95,6 +95,20 @@ export function specialist(p,r){
     p.track=w-p.tyreWidth*.5
     p.axles=lift?[R+.391,hip[0]+.692]:farm?[R+.882,F-.69]:
       cart?[R+.421,F-.409]:drag?[R+.689,F-.598]:[R+.562,F-.504]
+    if(key==='racer'){
+      // The mechanic can fit tall narrow wires or small balloon tyres,
+      // independently of the cockpit and tail treatment.
+      const c=p.coachwork
+      p.radius=Math.min((p.sill-.04)*.5,.409,Math.max(.301,.362*p.layout.wheel+(p.order.spec?.tyre||0)*.00042))
+      p.hub=p.radius+.012;p.arch=p.radius+.04
+      p.rearRadius=p.frontRadius=p.radius
+      p.tyreWidth=p.frontWidth=[.123,.157,.109,.131][c]
+      p.track=w-p.tyreWidth*.5
+      p.axles=[R+p.arch+.072+.93*p.layout.lip,F-p.arch-.046-p.layout.lip]
+      p.racingScreen=[1.021,1.189,1.074,1.271][c]+p.layout.sill
+      p.racingTail=[1.012,1.109,1.263,1.178][c]+p.layout.lip
+      if(i===2)p.racingScreen=.978
+    }
     p.front=hip[0]+(farm?.814:lift?.681:cart?.799:.636)
     p.crown=p.front-(cart?.177:.103)
     p.rear=hip[0]-(cart?.607:.492);p.cabEnd=p.rear+.091

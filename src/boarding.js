@@ -1,4 +1,4 @@
-import {bikeBoard} from './cycles/mount.js'
+import {bikeBoard,tickLift} from './cycles/mount.js'
 import {classics} from './classics.js'
 import {add,sub,dot,normal,clamp,dist,lerp} from './geo.js'
 import {cabins} from './cabin.js'
@@ -42,6 +42,7 @@ function updateBoard(b,v){
 }
 export function tickBoard(g,input,dt){
   const b=g.board,v=g.vehicles[b.id]
+  if(b.pickup)return tickLift(g,v,b,dt)
   if(!v||g.dead||g.stagger||g.interaction||g.vault||g.seat||g.evading||g.attack||g.air||g.focus||
      (b.exit&&(g.speed>.15||input.hit))||(!b.exit&&Math.abs(v.v)>.54)){
     g.board=null

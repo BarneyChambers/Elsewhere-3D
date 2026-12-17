@@ -99,7 +99,7 @@ export function shell(deck,x,z){
     const carrier=deck.style?.carrier||carriers[deck.v.model||0]
     if(Math.abs(x-carrier.x)<carrier.length*.5&&Math.abs(z)<.629)return carrier.h+.338
   }
-  if(deck.plan&&!deck.wreck&&(deck.plan.kit.rack||deck.bed)){
+  if(deck.plan&&!deck.wreck&&(deck.plan.kit.rack||deck.plan.payload.duty||deck.bed)){
     const load=cargoHeight(deck.plan,x,z)
     if(load!=null)return load
   }

@@ -62,7 +62,7 @@ function disconnect(c){
 }
 function display(c){
   const peer=clients.get(other(c.role))
-  const remote=peer?.active&&peer.g?{seq:tick,...pose(peer.g,inputs.get(peer.role)?.paused??true),
+  const remote=peer?.active&&peer.g?{seq:tick,...pose(peer.g,inputs.get(peer.role)?.paused??true,true),
     passenger:peer.g.passenger||null}:null
   const data=makeFrame(c.g,c.frame)
   emit(c,{type:'frame',tick,seq:c.seq,data,peer:remote})

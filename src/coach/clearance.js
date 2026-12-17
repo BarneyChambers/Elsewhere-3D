@@ -26,8 +26,8 @@ export function payload(p){
   switch(key){
     case 'prototype':rig.top=Math.max(rig.top,roof+.204,p.tail+.614);break
     case 'citybus':case 'double':case 'tourbus':lift(roof+.262,roof);break
-    case 'sightseeing':lift(p.top+1.18,p.top+.36);break
-    case 'trolley':lift(roof+.47,roof+.418);break
+    case 'sightseeing':lift(p.formCut?Math.max(roof+.029,p.top+1.49):p.top+1.18,p.top+.36);break
+    case 'trolley':lift(roof+[.46,.36,.32,.644][p.formCut],roof+[.424,.327,.142,.604][p.formCut]);break
     case 'jeepney':lift(roof+.396,roof+.084);break
     case 'tanker':
       rig.radius=Math.min(w*.886,(b-a)*.341)
@@ -64,6 +64,7 @@ export function payload(p){
     case 'food':rig.width=w+.428;break
     case 'ambulance':lift(cargoTop+.228,cargoTop);break
     case 'reefer':lift(cargoTop+.109,cargoTop);break
+    case 'racer':lift(Math.max(p.hip[1]+.935,p.racingTail+.021,p.racingScreen+.023),p.racingTail);break
     case 'dragster':lift(Math.max(p.hip[1]+.973,p.design.index?1.45+p.design.index*.097:0),.706);break
     case 'hillclimb':if(kit.wings)lift(roof+.486);break
     case 'monster':rig.width=p.track+p.tyreWidth*.54;break
@@ -71,6 +72,21 @@ export function payload(p){
       if(kit.wings&&p.wagon)rig.top=Math.max(roof+[.462,.382,.299,.119][kit.spoiler],rig.top)
       if(p.fins)rig.top=Math.max(p.tail+p.finHeight,rig.top)
       if(p.key==='desert'&&kit.rollbar)rig.top=Math.max(roof+.269,rig.top)
+  }
+  if(key==='speedster'){
+    if(p.formCut===1)rig.top=Math.max(rig.top,p.top+.101)
+    if(kit.wings)rig.top=Math.max(rig.top,p.tail+.483)
+  }
+  if(p.ramAir)rig.top=Math.max(rig.top,(p.open?p.top:roof)+.216)
+  if(key==='military'||key==='sheriff'){
+    const field=key==='military'
+    const span=p.crown-p.cabEnd,i=p.formCut
+    const height=field?[p.design.index%2?.307:.106,.568,.661,.62][i]:[.211,.453,.392,.541][i]
+    const l=span*(field?.856:.439),x=p.cabEnd+span*(field?.5:.257)
+    if(i&&l>.626&&!p.legacy&&(!p.street||roof+height<2.356)){
+      rig.duty={x,l,field,height}
+      rig.top=Math.max(rig.top,roof+height)
+    }else if(!p.street)rig.top=Math.max(rig.top,roof+(field?p.design.index%2?.307:.106:.211))
   }
   // The aerial is flexible. Keep it out of the solid collision envelope.
   if(p.key==='military'&&p.troopBed)rig.deck=Math.max(rig.deck,sill-.427)
@@ -81,6 +97,16 @@ export function payload(p){
 // underfoot as the one rendered. The regular roof rack is independent.
 export function cargoHeight(p,x,z){
   const {rear,R,crown,cabEnd,kit,roof}=p
+  const duty=p.payload.duty
+  if(duty){
+    const along=Math.abs(x-duty.x)
+    if(duty.field&&p.formCut===1)return Math.hypot(x-duty.x,z)<.43?roof+.528:undefined
+    if(along<duty.l*.5&&Math.abs(z)<p.roofW*.883){
+      if(p.formCut===3)return roof+(x<duty.x?.382:duty.field&&Math.abs(z)<.25?.52:.173)
+      if(p.formCut===2&&duty.field&&x<duty.x-duty.l*.25)return roof+.634
+      return roof+(p.formCut===2?z>0?.314:.38:.439)
+    }
+  }
   if(p.bed&&x<rear){
     const a=R+.116,b=rear-.024,l=b-a
     if(kit.payload===2&&x>b-.496)return p.sill+.136

@@ -1,3 +1,5 @@
+import {cyclePlan} from './plan.js'
+import {parkSide,bikeBounds,restAngle} from './balance.js'
 import {carBounds} from '../range.js'
 import {inBay} from '../garage-space.js'
 import {add,dist2,facing,hash,heading,normal,random,rect} from '../geo.js'
@@ -32,12 +34,12 @@ export function reserveCycle(tile,ref,p,u,basket,trail=false,wide){
     const second=buildOrder(seed,chance()<(trail?.72:.36)?'outfit':'sidecar')
     outfit={...orderVehicle(second,'bike/'+order.stamp),p,y:v.y,yaw:v.yaw}
   }
-  pitches.push({v,u,outfit})
+  pitches.push({v,u,outfit,order})
 }
 
 export function parkCycles(tile,out){
   if(!tile.cyclePitches)return
-  const cycles=[]
+  const cycles=[],parked=[]
   const taken=[],cars=[...tile.vehicles,...tile.wrecks]
   // The end of a parked estate can be more than two metres from its
   // centre. Use the same oriented clearances as a garage parking bay.
@@ -46,30 +48,48 @@ export function parkCycles(tile,out){
     const {w,d}=trailer?{w:5.38,d:2.69}:carBounds(b)
     return inBay(bay,b.p,b.u||facing(b.yaw??0),w,d)
   }
-  const clear=(v,u,p,chair=false)=>{
-    const center=chair?add(p,normal(u),.46):p
-    const half=chair?1.132:.594
-    if(!tile.owns(p)||taken.some(b=>dist2(b.p,center)<(chair||b.chair?3.43:2.69)**2))return false
+  const clear=(v,u,p,chair=false,bounds)=>{
+    const center=bounds?add(p,normal(u),bounds.offset):chair?add(p,normal(u),.46):p
+    const half=bounds?bounds.d*.5:chair?1.132:.594
+    if(!tile.owns(p)||taken.some(b=>b.v!==v&&dist2(b.p,center)<(chair||b.chair?3.43:2.69)**2))return false
     const bay={p:center,u:normal(u),out:u,width:2*half,d:2.88}
     if(cars.some(b=>occupied(b,bay))||out.caravans?.some(b=>occupied(b,bay,true)))return false
     if(tile.scenery.some(b=>dist2(b.p,center)<(chair?1.93:1.29)**2))return false
     if(tile.solids.some(s=>s.y+s.h>v.y+.086&&s.y<v.y+1.93&&bodyContact(center,u,s,1.44,half)))return false
     if(!rect(center,u,2.88,2*half).every(q=>(!chair||tile.owns(q))&&Math.abs(tile.h(q)-v.y)<.38))return false
-    taken.push({p:center,chair})
+    taken.push({p:center,chair,v})
     return true
   }
-  for(const {v,u,outfit} of tile.cyclePitches.sort((a,b)=>Number(!!b.v.basket)-Number(!!a.v.basket))){
+  for(const {v,u,outfit,order} of tile.cyclePitches.sort((a,b)=>Number(!!b.v.basket)-Number(!!a.v.basket))){
     if(outfit&&clear(outfit,u,outfit.p,true)){cycles.push(outfit);continue}
     const candidates=[v.p]
     if(v.basket)for(const sign of [1,-1]){
       candidates.push(add(v.p,u,sign*1.52),add(v.p,normal(u),sign*.37))
     }
     const p=candidates.find(p=>clear(v,u,p))
-    if(p)cycles.push({...v,p,y:tile.h(p)})
+    if(p){
+      const bike={...v,p,y:tile.h(p)}
+      cycles.push(bike)
+      const side=parkSide(v)
+      if(side)parked.push({bike,v,u,side,order})
+    }
     else if(v.basket){
       // Rare obstructed pitches still carry their original searchable loot.
       tile.prop('box',v.p,u,v.y,0x95764c,0,.64)
       tile.loot(v.basket,v.p,v.y+.28,'bag','Bicycle basket')
+    }
+  }
+  // Reserve the space occupied by the fallen frame only after choosing
+  // all pitches. No tile load order or nearby player changes the result.
+  for(const {bike,v,u,side,order} of parked){
+    const plan=cyclePlan(order)
+    for(const sign of [side,-side]){
+      const tip=restAngle(plan,sign)
+      const {offset,d}=bikeBounds(plan,tip)
+      const span=2*offset+sign*(d+1.418)
+      // Leave space at the bars for a survivor to crouch and lift.
+      const bounds={d:Math.abs(span)*.5+.49,offset:span*.25-sign*.245}
+      if(clear(v,u,bike.p,true,bounds)){bike.tip=tip;break}
     }
   }
   if(cycles.length)out.cycles=cycles

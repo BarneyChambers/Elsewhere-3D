@@ -1,3 +1,4 @@
+import {bikeBoard} from './cycles/mount.js'
 import {CoopWorld} from './coop-world.js'
 import {checkpoint,restoreCheckpoint,applyShared} from './coop-save.js'
 import {restoreState,applyState} from './shared-state.js'
@@ -15,12 +16,15 @@ const maxQueue=32768
 
 // Absolute doubles preserve precision across the atlas. Send millimetres
 // and milliradians. Checkpoints use a separate, acknowledged message.
-export function pose(g,paused){
-  const v=g.driving&&g.vehicles[g.driving]
+export function pose(g,paused,dedicated=false){
+  // Dedicated rooms own the board path and the shared vehicle. The
+  // lightweight relay keeps its original, fixed-size pose contract.
+  const board=dedicated&&g.board?.bike?g.board:null
+  const v=g.vehicles[g.driving||board?.id]
   return {p:g.p.map(round),y:round(g.y),yaw:round(g.yaw%(2*Math.PI)),
     speed:paused?0:round(v?v.v:g.speed),crouch:!!g.crouch,air:!!g.air,
     immersion:round(clamp(g.immersion)),dead:!!g.dead,paused,
-    car:v?{id:v.id,model:v.model??0,variant:v.variant??v.model??0,scheme:v.scheme??factoryOrder(v).scheme,
+    car:v?{id:v.id,...board?{board:{...board},p:v.p,y:v.y,yaw:v.yaw,tip:v.tip}: {},model:v.model??0,variant:v.variant??v.model??0,scheme:v.scheme??factoryOrder(v).scheme,
       trim:{operator:v.operator??null,finish:v.finish??null,livery:v.livery??null,
         rack:!!v.rack,legacy:!Number.isInteger(v.variant),lights:!!v.headlights,
         steer:round(v.wheelAngle||0),travel:round(v.travel||0),
@@ -49,6 +53,10 @@ export class PeerMotion{
     const f=(t-a.at)/(b.at-a.at),l=a.data,r=b.data
     const car=l.car?{...l.car,ride:mix(l.car.ride,r.car.ride,f),
       pitch:mix(l.car.pitch,r.car.pitch,f),bank:mix(l.car.bank,r.car.bank,f)}:null
+    if(car?.board&&r.car.board?.id===car.board.id&&car.board.exit===r.car.board.exit){
+      car.board={...car.board,elapsed:mix(car.board.elapsed,r.car.board.elapsed,f)}
+      bikeBoard(car.board,car)
+    }
     if(car?.trim&&r.car.trim)car.trim={...car.trim,
       steer:mix(car.trim.steer,r.car.trim.steer,f),travel:mix(car.trim.travel,r.car.trim.travel,f)}
     // Pedals cross angle zero every turn. Interpolating the raw angles

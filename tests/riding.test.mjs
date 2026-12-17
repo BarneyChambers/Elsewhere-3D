@@ -33,7 +33,7 @@ function ride(key='citybike',tiles=1,seed='10',solids=[]){
   for(let i=0;i<tiles;i++)g.integrate(flat(0,-1-i))
   const lane={p:[[0,64],[0,-128*tiles-62]],tags:{highway:'motorway',width:'114'}}
   for(const d of g.space.sectors.values())d.roads.push(lane)
-  const {v,error}=spawnCar(g,order.variant,order.scheme,orderCode(order))
+  const {v,error}=spawnCar(g,order.variant,order.scheme,orderCode(order),'stand')
   assert(!error,error)
   const p=coachPlan(v)
   assert.equal(p.key,key)
@@ -341,6 +341,7 @@ test('street pitches use stable seeds, keep old basket contents and never duplic
   assert(!Object.hasOwn(g.cache,'old-basket'))
   const v=g.vehicles[source.vehicle]
   g.drive(v)
+  if(g.board?.pickup)advance(g,6)
   assert(isPedal(v)&&g.driving)
   v.p=add(v.p,normal(v.u),14);g.p=v.p.slice()
   g.drive(v)
@@ -372,6 +373,29 @@ test('a sidecar adds passenger mass once and only sweeps the occupied side',()=>
     assert.equal(g.driving,v.id)
   }
 })
+test('street pitches mix both fall directions with upright bikes, preserving space to lift',()=>{
+  const park=(i,posts=[])=>{
+    const d=flat(),t={...d,seed:193,owns:()=>true,h:()=>0,scenery:[]}
+    for(const x of posts)t.solids.push({a:[x,0],b:[x,0],r:.078,y:0,h:1.6})
+    reserveCycle(t,'street-'+i,[0,0],facing(0),false)
+    parkCycles(t,d)
+    return d.cycles[0]
+  }
+  const count=[0,0,0]
+  for(let i=0;i<100;i++){
+    const v=park(i),sign=Math.sign(v.tip||0)
+    count[1+sign]++
+    if(!sign)continue
+    assert.deepEqual(park(i),v)
+    const other=park(i,[sign*.929])
+    assert.equal(Math.sign(other.tip),-sign)
+    const tight=park(i,[-.929,.929])
+    assert(!tight.tip)
+    assert.equal(tight.id,v.id)
+  }
+  assert(count.every(n=>n>6))
+})
+
 test('both sidecars fit a clear verge and leave the solo bike when the chair would obstruct a path',()=>{
   const place=(i,options={})=>{
     const d=flat(),t={...d,seed:1258,owns:()=>true,h:()=>0,scenery:[]}
@@ -417,6 +441,7 @@ test('Motor Book search, build codes and Exploration share a bike without adding
   const v=g.vehicles[g.arrival.id]
   assert.equal(carName(v),'Freestyle BMX')
   g.drive(v)
+  if(g.board?.pickup)advance(g,6)
   app.motors.catalog=false
   const log=render()
   assert(!/undefined/.test(log))
@@ -441,6 +466,7 @@ test('a named bike can return to the studio with its original seed after saving'
   const v=g.vehicles[g.arrival.id]
   assert.equal(v.motorSeed,label)
   g.drive(v)
+  if(g.board?.pickup)advance(g,6)
   const saved=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())))
   const loaded=world({saved})
   const html=motorPanel({game:loaded,panelId:'journal'},loaded)

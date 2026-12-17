@@ -87,7 +87,7 @@ export function keyAction(key,shift=false){
   return keys.has(key)?{cmd:'key',k:key,shift:!!shift}:null
 }
 export function menuAction(cmd,k,data){
-  if(cmd==='motors'&&k==='spawn'&&data?.catalog)return {cmd:'spawnCar',model:data.model,scheme:data.preview?.scheme,...data.code&&{code:data.code}}
+  if(cmd==='motors'&&k==='spawn'&&data?.catalog)return {cmd:'spawnCar',model:data.model,scheme:data.preview?.scheme,...data.code&&{code:data.code},...data.stance&&{stance:data.stance}}
   if(cmd==='lift')return {cmd,k,source:data?.fixture?.id}
   if(cmd==='setup'&&k==='fit'&&data?.tuning)
     return {cmd,source:data.pump?.id,k:data.tuning.id,steps:data.tuning.draft}
@@ -171,7 +171,7 @@ function keyboard(g,key,shift){
   }
   const v=g.vehicles[g.driving]
   if(v?.tumble&&key==='KeyR'&&!shift){recoverVehicle(g,v);return true}
-  if(key==='KeyE')g.interact()
+  if(key==='KeyE')g.interact(shift)
   else if(key==='KeyC'&&!g.seat&&!g.vault&&!g.evading&&!g.driving&&!g.swimming)g.crouch=!g.crouch
   else if(v&&['KeyX','BracketLeft','BracketRight'].includes(key))shiftGear(g,key==='KeyX'?0:key==='BracketLeft'?-1:1)
   else if(key==='KeyF')g.toggleLight(shift)
@@ -241,13 +241,14 @@ export function action(g,m){
   if(cmd==='shift'&&g.driving&&['-1','0','1'].includes(k)){shiftGear(g,+k);return true}
   if(cmd==='pack')return inventory(g,m)
   if(cmd==='spawnCar'){
+    if(m.stance!==undefined&&!['mixed','stand','side'].includes(m.stance))return false
     if(!Number.isInteger(m.model)||m.model<0||m.model>=1000||
       m.scheme!=null&&(!Number.isInteger(m.scheme)||m.scheme<0||m.scheme>99))return false
     if(Object.keys(g.vehicles).filter(id=>id.startsWith('explore/car/')).length>=36){
       g.message('This world already has 36 custom vehicles.')
       return false
     }
-    const result=spawnCar(g,m.model,m.scheme,m.code)
+    const result=spawnCar(g,m.model,m.scheme,m.code,m.stance)
     if(result.error)g.message(result.error)
     return !!result.v
   }

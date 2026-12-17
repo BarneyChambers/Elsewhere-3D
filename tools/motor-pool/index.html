@@ -57,6 +57,14 @@
             <span><b id="width"></b>Width</span>
             <span><b id="wheelbase"></b>Wheelbase</span>
           </div>
+          <button id="previewLift" title="Preview the fall, lift and ride with the selected rider" aria-label="Preview fall and lift" hidden><i data-icon="play"></i>Fall &amp; lift</button>
+          <div id="liftBar" aria-label="Pickup preview" role="group" hidden>
+            <button id="liftPlay" title="Play or pause pickup"></button>
+            <span id="liftPhase"></span>
+            <input id="liftSeek" type="range" aria-label="Pickup time" min="0" step="1" value="0">
+            <button id="liftSide" aria-label="Switch fall side"><i data-icon="spin"></i>Other side</button>
+            <button id="liftClose" aria-label="Close pickup preview" title="Close preview (Esc)"><i data-icon="close"></i></button>
+          </div>
           <label id="riderLine" hidden><i data-icon="rider"></i>
             <select id="rider" aria-label="Preview rider">
               <option value="">No rider</option>
@@ -101,9 +109,10 @@
           <div class="chips" id="chips" role="group" aria-label="Paint options"></div>
         </div>
         <div class="fittings">
+          <div class="label row ownerLine"><span>Owner history</span><button class="link" id="owners" aria-haspopup="dialog" title="Compare owner histories"><span id="ownerName"></span><i data-icon="arrow"></i></button></div>
           <div class="label row"><label for="wear">Condition</label>
             <div class="select mini"><select id="wear" aria-label="Condition">
-              <option value="default">Road worn</option><option value="new">Showroom</option>
+              <option value="default">As found</option><option value="new">Showroom</option>
               <option value="aged">Weathered</option><option value="mud">Muddy</option>
               <option value="snow">Snow</option><option value="wreck">Salvage</option>
             </select><i data-icon="down"></i></div>

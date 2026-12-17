@@ -1,3 +1,4 @@
+import {finishTags} from './history.js'
 // A body style selects construction rules and compatible mechanical mounts.
 // Never use the row number as a save key. New coachbuilders can be added in
 // any order without changing a vehicle already built from a stamped code.
@@ -179,7 +180,9 @@ export function orderCode({key,stamp,variant,scheme,spec,fit=0}){
     }).join('')
     const ink=spec.paint==null?'':colour(spec.paint)+colour(spec.accent)+spec.mask
     const shape=adjustments.some(k=>spec[k])
-    const extra=fittingCode(spec)
+    // The tag shares the fitting prefix. A maximum-size build still uses 80 characters.
+    const fittings=fittingCode(spec)
+    const extra=spec.history?finishTags[spec.history]+(fittings.slice(1)||'000000'):fittings
     if(ink||flags!=='000000'||shape||extra)parts.push(flags+ink)
     if(shape)parts.push(adjustments.map(k=>(100+(spec[k]||0)).toString(16).padStart(2,'0')).join(''))
     if(extra)parts.push(extra)
@@ -189,7 +192,7 @@ export function orderCode({key,stamp,variant,scheme,spec,fit=0}){
 export function readOrder(text){
   if(typeof text!=='string'||text.length>80)return
   if(/^eb1-/i.test(text.trim()))return readBikeCode(text.trim(),schemes)
-  const m=/^em1-([a-z]+)-([0-9a-f]{16})-(\d{1,3})-(\d{1,2})(?:-([0-9a-e][0-9ab][0-9a-f][0-9ab][0-7][0-4])(?:([0-9a-f]{6})([0-9a-f]{6})([0-9]))?(?:-([0-9a-f]{12}))?(?:-x([0-9a-f]{6}))?)?$/i.exec(text.trim())
+  const m=/^em1-([a-z]+)-([0-9a-f]{16})-(\d{1,3})-(\d{1,2})(?:-([0-9a-e][0-9ab][0-9a-f][0-9ab][0-7][0-4])(?:([0-9a-f]{6})([0-9a-f]{6})([0-9]))?(?:-([0-9a-f]{12}))?(?:-([xnrpcbtfw])([0-9a-f]{6}))?)?$/i.exec(text.trim())
   if(!m)return
   const key=m[1].toLowerCase(),variant=+m[3],scheme=+m[4],type=bodyIndex.get(key)
   if(!type||range[variant]?.model!==type.model||!schemes[scheme])return
@@ -212,7 +215,11 @@ export function readOrder(text){
       if(value)spec[k]=value
     }
     if(m[6])Object.assign(spec,{paint:parseInt(m[6],16),accent:parseInt(m[7],16),mask:+m[8]})
-    if(m[10]&&!unpackFittings(m[10],spec))return
+    if(m[10]){
+      const history=finishTags.indexOf(m[10].toLowerCase())
+      if(history<0||!unpackFittings(m[11],spec))return
+      if(history)spec.history=history
+    }
     if(!Object.keys(spec).length)delete order.spec
   }
   return order

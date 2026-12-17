@@ -260,7 +260,13 @@ void finishCoach(int id,vec2 uv,vec3 n,vec3 ray,inout vec3 base,inout float glos
     }
   }else if(id==127||id==28){
     spec=.211;gloss=.088;
-  }else if(id==128||id==9)base*=.841+.313*wear.g;
+  }else if(id==128||id==9){
+    // Aged cloth and leather lose dye in patches, with short pale
+    // creases concentrated on the exposed face of the upholstery.
+    float rubbed=smoothstep(.45,.92,age)*smoothstep(.44,.775,shade+.127*sn.y);
+    float crease=smoothstep(.7,.87,wear.b*.586+detail.g*.414);
+    base=base*(.841+.313*wear.g)+rubbed*(.097+.147*crease)*vec3(1.,.817,.597);
+  }
   if(lens){
     int flags=int(lights.y+.5);
     float groove=.5+.5*sin(plane.x*347.+p.z*219.);

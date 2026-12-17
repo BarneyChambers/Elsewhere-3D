@@ -2,23 +2,15 @@ import {Vector3 as V,Quaternion as Q,Euler} from 'three'
 import {clamp,decay,turn,mix} from '../geo.js'
 import {reach} from '../grip.js'
 import {footPoint,gripPoint} from './rig.js'
-
-const position=b=>new V().setFromMatrixPosition(b.matrixWorld)
-const rotation=b=>new Q().setFromRotationMatrix(b.matrixWorld)
-const forward=new Q().setFromAxisAngle(new V(0,1,0),Math.PI/2)
-function orient(bone,world){
-  bone.quaternion.copy(rotation(bone.parent).invert().multiply(world)).normalize()
-  bone.updateMatrixWorld(true)
-}
-const smooth=x=>clamp(x)**2*(3-2*clamp(x))
-const bootHeights={hiker:.161,'female-mechanic':.141,fisherman:.151}
+import {position,rotation,forward,orient,smooth,bootHeights,reachShoulders} from './limbs.js'
+import {liftRider} from './lifting.js'
 
 function approach(actor,g,q,b){
   const {root}=actor
-  const incoming=b.yaw+turn(b.yaw,b.direction)*b.stepping
+  const incoming=b.pickup?b.direction:b.yaw+turn(b.yaw,b.direction)*b.stepping
   const line=new Q().setFromEuler(new Euler(0,Math.PI-incoming,0))
   const face=q.clone().multiply(forward).multiply(new Q().setFromAxisAngle(new V(0,1,0),b.side*.39))
-  root.quaternion.copy(line).slerp(face,smooth((b.approach-.617)/.383))
+  root.quaternion.copy(line).slerp(face,b.pickup?0:smooth((b.approach-.617)/.383))
   root.position.x+=b.walk[0]-g.p[0]
   root.position.z+=b.walk[1]-g.p[1]
   root.position.y+=g.space.ground(b.walk,b.y)-g.y
@@ -72,6 +64,23 @@ function rideSidecar(actor,g,v,p,q,point){
   }
 }
 
+// Only the two brief handovers need two poses. Blend the solved limbs
+// in local space so an unusually tall or low saddle can't snap the hips
+// or feet to a new target on the first frame of the next phase.
+function capture(actor){
+  const {root,hips,lowerBack,chest,head,driver,feet}=actor
+  const bones=[root,hips,lowerBack,chest,head,
+    ...driver.arms.flatMap(a=>[a.upper.parent,a.upper,a.wrist,a.hand]),
+    ...feet.legs.flatMap(a=>[a.upper,a.lower,a.boot])]
+  const rotations=bones.map(b=>b.quaternion.clone())
+  const pos=root.position.clone()
+  return weight=>{
+    root.position.lerp(pos,weight)
+    for(let i=0;i<bones.length;i++)bones[i].quaternion.slerp(rotations[i],weight)
+    root.updateMatrixWorld(true)
+  }
+}
+
 // Start with the authored seated clip. Use the individual rig's limb
 // lengths to fold over the tank, then solve all four contact points in the
 // same banked frame as the rotating crank and the steering head.
@@ -81,8 +90,24 @@ export function fitRider(driver,actor,g,v,p,q,dt){
   const point=a=>new V(...a).applyQuaternion(q).add(origin)
   if(g.passenger&&p.sidecar)return rideSidecar(actor,g,v,p,q,point)
   const board=g.board?.bike?g.board:null
-  if(board&&!board.progress){approach(actor,g,q,board);return}
+  const level=board&&(board.pickup||board.exit)?new Q().setFromAxisAngle(new V(0,1,0),-Math.atan2(v.u[1],v.u[0])):q
+  if(board&&!board.progress){
+    approach(actor,g,level,board)
+    if(board.pickup&&board.approach===1){
+      const walk=board.bend<.453?capture(actor):null
+      liftRider(actor,g,v,p,board,level,point)
+      walk?.(1-smooth(board.bend/.453))
+    }
+    return
+  }
   const f=board?.progress??1,seated=board?.seated??1
+  let lifted
+  if(board?.pickup&&f<.212){
+    const standing=capture(actor)
+    liftRider(actor,g,v,p,board,level,point)
+    lifted=capture(actor)
+    standing(1)
+  }
   const speed=Math.abs(v.v||0),angle=v.wheelAngle||0
   const pedal=v.crank||0,sway=v.pedalling?Math.cos(pedal):0
   const footDown=p.sidecar?0:1-smooth((speed-.18)/1.11)
@@ -104,7 +129,8 @@ export function fitRider(driver,actor,g,v,p,q,dt){
   if(board){
     const h=actor.name==='hiker'?.967:short?.899:.885
     const over=Math.sin(smooth((f-.201)/.642)*Math.PI)
-    const from=point([p.seatX-.009,h,board.clearance*board.side])
+    const step=board.pickup?1-smooth(f/.53):0
+    const from=point([p.seatX-.009+.123*step,h-.049*step,(board.clearance-.049*step)*board.side])
     hipGoal.lerp(from,1-seated)
     hipGoal.y+=over*.105
   }
@@ -128,25 +154,13 @@ export function fitRider(driver,actor,g,v,p,q,dt){
     const curl=-.384-driver.brake*.135
     const orientation=q.clone().multiply(new Q().setFromEuler(
       new Euler(-side*Math.PI*.5,-angle+(yaw+angle)*extension,curl+(pitch-curl)*extension,'YZX'))).multiply(hand.offset)
-    if(board)orientation.slerp(rotation(hand.hand),1-board.hold)
+    const hold=board?.pickup&&side!==board.side?smooth((f-.123)/.42):board?.hold
+    if(board)orientation.slerp(rotation(hand.hand),1-hold)
     const goal=grip.clone().sub(hand.palm.clone().applyQuaternion(orientation))
-    if(board)goal.lerp(position(hand.hand),1-board.hold)
+    if(board)goal.lerp(position(hand.hand),1-hold)
     return {hand,orientation,goal,length}
   })
-  // Rotate the clavicle toward the outside grip. This allows a short
-  // rider to steer wide bars without folding their head into the tank.
-  for(const {hand,goal,length} of hands){
-    const shoulder=hand.upper.parent
-    for(let i=0;i<5;i++){
-      const start=position(shoulder),joint=position(hand.upper)
-      const gap=joint.distanceTo(goal)-length+.008
-      if(gap<=.001)break
-      const a=joint.sub(start).normalize(),b=goal.clone().sub(start).normalize()
-      const swing=new Q().setFromUnitVectors(a,b)
-      const step=new Q().slerp(swing,Math.min(.61,gap*12)).multiply(rotation(shoulder))
-      orient(shoulder,step)
-    }
-  }
+  reachShoulders(hands)
   const headAngle=g.dead?.51:clamp(g.pitch*.51,-.22,.45)-.043
   orient(head,q.clone().multiply(forward).multiply(new Q().setFromEuler(
     new Euler(headAngle,-driver.look,-sideLean*.4,'YXZ'))))
@@ -170,4 +184,5 @@ export function fitRider(driver,actor,g,v,p,q,dt){
     reach(hand.upper,hand.wrist,hand.hand,goal,pole)
     orient(hand.hand,orientation)
   }
+  lifted?.(1-smooth(f/.212))
 }

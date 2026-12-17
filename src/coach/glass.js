@@ -1,3 +1,4 @@
+import {windowDecals} from './personal.js'
 import {clamp,mix} from '../../Elsewhere/src/math.js'
 import {M,joint,rubber,iron,chrome,steel,white,ivory,signs,delta,lerp3,sweep} from './mesh.js'
 import {wingMirror} from './mounts.js'
@@ -203,6 +204,7 @@ export function screen(m,p,front=true){
   const closed=!front&&(p.truck||p.panel&&!['surf','minibus','keivan','camper'].includes(p.key))
   pane(m,at,{split,screen:front,blind:closed,trim,rail:tex,bowed,frame:p.brass?.058:p.open?.028:.045})
   if(!m.near)return
+  windowDecals(m,p,at,front)
   if(front||!p.open)for(const u of [0,1]){
     if(bowed){
       const n=m.fine?4:2
@@ -237,6 +239,12 @@ export function screen(m,p,front=true){
       m.box(x,y,z,.053,.075,.243,rubber,M.rubber)
       m.box(x-.027,y,z,.012,.053,.21,0x849191,M.chrome)
     })
+  }else if(p.panel){
+    // Locate the upper hinges and split seam on the rear glazing itself.
+    // Their offsets from the bumper change with the door rake.
+    for(const u of [.022,.978])m.bar(at(u,.67,.02),at(u,.815,.02),.052,.043,steel,M.steel)
+    m.bar(at(.5,0,.027),at(.5,1,.027),.027,.021,rubber,M.rubber)
+    m.bar([p.R-.028,p.tail,0],at(.5,0,.027),.027,.021,rubber,M.rubber)
   }
 }
 function mirror(m,p,s){

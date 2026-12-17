@@ -219,7 +219,7 @@ function receiveTransport(g,t){
     if(!old){g.vehicles[data.id]=data;rebuild=true;continue}
     // Preserve references held by the renderer, a boot panel and collision
     // decks. Clearing obsolete keys also releases a previous tow or rollover.
-    const moved=dist2(old.p,data.p)>.000001||Math.abs(old.yaw-data.yaw)>.0001
+    const moved=dist2(old.p,data.p)>.000001||Math.abs(old.yaw-data.yaw)>.0001||old.tip!==data.tip
     const changed=!!old.tumble!==!!data.tumble||!!old.tow!==!!data.tow
     for(const key of Object.keys(old))if(key!=='runs'&&!Object.hasOwn(data,key))delete old[key]
     Object.assign(old,data)

@@ -15,9 +15,11 @@ export class ReachRelease{
   constructor(actor){
     this.bones=actor.mesh.skeleton.bones.map(b=>[b,b.quaternion.clone()])
     this.root=actor.hips.position.clone()
+    this.origin=actor.root.position.clone()
+    this.turn=actor.root.quaternion.clone()
     this.reset()
   }
-  reset(){this.pending=false;this.weight=0;this.age=Infinity}
+  reset(){this.bike=this.pending=false;this.weight=0;this.age=Infinity}
   advance(g,dt){
     if(g.interaction||g.air||g.vault||g.dead||g.board||g.driving||g.evading||g.stagger||
       g.attack||g.swimming||g.seat||g.focus||g.effects?.toss||g.melee?.active){this.reset();return}
@@ -30,14 +32,36 @@ export class ReachRelease{
   }
   save(actor,f){
     if(!f?.gesture||f.progress>=.92)return
+    this.capture(actor,actor.poseYaw,f.name==='Fixing_Kneeling'?.283:.206)
+  }
+  // A lifted bike can drop back into the player's space. The capsule
+  // steps clear at once. Keep the visual position in world coordinates
+  // so the character can finish stepping back without a one-frame jump.
+  startLift(actor,g){
+    this.origin.set(g.p[0],g.y,g.p[1]).sub(actor.root.position)
+  }
+  finishLift(actor,b){
+    this.origin.add(actor.root.position)
+    this.turn.copy(actor.root.quaternion)
+    this.capture(actor,b.direction,.334,true)
+  }
+  capture(actor,yaw,duration,bike=false){
     for(const [bone,q] of this.bones)q.copy(bone.quaternion)
     this.root.copy(actor.hips.position)
-    this.yaw=actor.poseYaw
-    this.duration=f.name==='Fixing_Kneeling'?.283:.206
+    this.yaw=yaw
+    this.duration=duration
+    this.bike=bike
     this.pending=true
   }
-  apply(actor){
+  apply(actor,g){
     if(!this.weight)return
+    if(this.bike){
+      const p=actor.root.position
+      p.x+=(this.origin.x-g.p[0])*this.weight
+      p.y+=(this.origin.y-g.y)*this.weight
+      p.z+=(this.origin.z-g.p[1])*this.weight
+      actor.root.quaternion.slerp(this.turn,this.weight)
+    }
     actor.hips.position.lerp(this.root,this.weight)
     for(const [bone,q] of this.bones)bone.quaternion.slerp(q,this.weight)
   }

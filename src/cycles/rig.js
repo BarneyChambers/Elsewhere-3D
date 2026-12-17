@@ -1,3 +1,24 @@
+// Exhaust mounting points also support a bike laid on this side.
+// Keep these measurements available without building the engine mesh.
+export function exhaustFit(p){
+  const high=p.kit.exhaust==='High',short=p.kit.exhaust==='Short'
+  const solo=p.old||p.offroad||p.form==='cub'
+  const x=p.seatX+(p.step&&p.electric?-.176:p.cruiser?.289:p.old?.174:.188)
+  const y=p.old?.326:p.offroad?Math.max(.337,p.seat-.497):p.step?.298:Math.max(.318,p.seat-.472)
+  const z=Math.max(p.width*.5+.079,solo?.147:.189)
+  const wide=solo?.044:p.sport?.069:.051
+  const tipX=short?p.rear+.214:p.rear-(p.cruiser?.216:.056)
+  const tipY=high?p.seat-.023:short?y+.123:p.cruiser?y-.031:y+.206
+  return {x,y,z,wide,tipX,tipY,solo}
+}
+// Actual centre joint of the handlebars, also used as a lifting point.
+export function barCentre(p){
+  const {kit,head,barX:x,barY:y}=p
+  const raised=kit.bars==='Riser'||kit.bars==='Tall',drop=kit.bars==='Drop',swept=kit.bars==='Swept'
+  const link=kit.bars==='Tall'?.375:raised?.109:swept?.047:.015
+  return [p.cruiser?head[0]-.036:x+(swept?.126:drop?-.078:p.low?.044:.036),
+    kit.bars==='Tall'?head[1]+.031:y-link,0]
+}
 // Full bike coordinates. The steering axis passes through the front hub
 // and the head tube. Pedal platforms stay horizontal around the crank.
 export function steerPoint(p,position,angle){

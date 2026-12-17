@@ -24,22 +24,88 @@ function screen(m,p,x,y,z,w,height,rake){
     }
   }
 }
+// Separate nose, belly and tail stations for the early racers. Allow the
+// wheel to show through under the dolphin nose or behind a cutaway apron.
 function streamliner(m,p){
-  const {front,seat:y,fr,seatX:x,has,kit}=p
-  const land=has('stream'),tip=front+fr+(land?.047:.096),h=Math.max(y+.147,fr*2+.216)
-  const b=land?.178:.214
-  mould(m,[[x-.144,.256,y-.146,.159],[x+.209,.164,h-.159,.218],
-    [front-.056,b,h,.231],[front+.181,b+.055,h-.047,.201],[tip,fr+.054,h-.259,.058]],
-    white,M.paint,.86)
-  if(land)mould(m,[[p.rear-.337,.276,.424,.041],[p.rear-.06,.212,y+.147,.163],
-    [x-.268,.287,y+.141,.179],[x-.111,.37,y,.138]],white,M.paint)
-  if(kit.screen!=='None'||!land)screen(m,p,front+.052,h-.036,0,.162,kit.screen==='Touring'?.311:.197,.294)
-  if(kit.number==='Numbered')for(const s of signs){
-    const pt=[front-.211,y-.198,s*.232]
-    m.disk(pt,.122,ivory,M.matte,16,2)
-    m.sideText(pt[0],pt[1],pt[2]+s*.003,.144,.113,kit.plate,black)
+  const {front:f,rear:r,seat:y,fr,rr,seatX:x,has,kit,style:i,cowl}=p
+  const {crown:h,fin,glass,rake}=cowl
+  const land=has('stream'),dolphin=i===1,slab=i===2,split=i===3
+  const w=[.23,.202,.244,.219][i],tip=f+fr+[.068,-.021,.04,.033][i]
+  const b=[.196,fr*1.07,.14,.256][i],a=x+.061,u=f-fr-.075
+  const low=slab?.144:.177
+  const lamp=[.579,.691,.563,.618][i]*h
+  const nose=slab?.16:dolphin?.047:.095
+  if(dolphin||split){
+    mould(m,[[x-.11,.27,.377,.088],[a+.032,low,.346,.157],[u-.041,low,.436,.169],
+      [u+.067,.243,.604,.117]],white,split?M.secondary:M.paint,.51)
   }
-  if(m.near)headlight(m,p,[tip+.022,h-.349,0],.057)
+  const vent=split||dolphin
+  const pan=dolphin?fr+.163:b
+  const bottom=split?fr+.031:pan
+  const anchor=[f-.044,bottom,h,w]
+  const start=split?[[u-.024,.453,h-.196,.088],[u+.069,.326,h-.092,w]]:
+    [[x-.136,vent?.466:.269,y-.117,.121],[a,vent?.43:low,y-.029,.194],
+      [u,pan,h-(slab?.087:.146),w]]
+  const fwd=[f+fr*.679,pan+.026,h-(slab?.011:dolphin?.096:.061),w*(slab?.934:.833)]
+  mould(m,[...start,anchor,fwd,[tip,lamp-nose,lamp+nose,slab?.17:.062]],white,M.paint,slab?.378:split?.552:.82)
+  if(split){
+    // Two distinct blisters encase the lower fork legs.
+    for(const s of signs)mould(m,[[u+.086,.343,h-.211,.036,s*.114],[f-.083,.208,h-.139,.063,s*.158],
+      [f+.14,.236,h-.146,.064,s*.156],[tip-.025,.432,h-.246,.016,s*.095]],white,M.paint,.665)
+  }
+  if(land){
+    const end=r-rr-.044
+    if(dolphin){
+      mould(m,[[end,.661,.713,.043],[r-.038,rr+.101,fin,.129],
+        [x-.284,.473,fin-.047,.159],[x-.102,y-.193,y-.051,.119]],white,M.paint)
+    }else{
+      mould(m,[[end,slab?.263:.428,slab?y+.122:.532,.037],
+        [r-.117,slab?.136:.231,slab?y+.117:fin-.053,.172],[r+.113,.192,y+.176,.18],
+        [x-.263,.277,y+.121,.166],[x-.107,.336,y-.043,.107]],white,M.paint,slab?.406:.786)
+    }
+    if(slab||split){
+      for(const s of signs){
+        const z=s*(split?.084:.011),top=fin+(split?.079:0)
+        const A=[end+.041,y+.032,z],B=[end+.017,top,z],C=[r-.133,top,z],D=[x-.209,y+.028,z]
+        m.quad(A,B,C,D,white,M.paint)
+        m.quad(delta(B,0,-.037,.002*s),delta(B,0,0,.002*s),delta(C,0,0,.002*s),delta(C,.047,-.037,.002*s),white,M.secondary)
+        if(m.near)strut(m,C,D,.008,chrome,M.chrome)
+      }
+    }else if(m.near){
+      for(const s of signs)tube(m,[[end+.049,dolphin?.703:.49,.066*s],[r-.062,dolphin?fin-.111:.527,(dolphin?.133:.178)*s],
+        [x-.263,dolphin?fin-.19:.549,.168*s]],.009,white,M.secondary)
+    }
+  }else if(slab||dolphin){
+    mould(m,[[r-.091,y-.066,y+.062,.041],[r+.049,y-.091,y+(slab?.165:.094),.138],
+      [x-.162,y-.116,y+.031,.141]],white,M.paint,slab?.514:.846)
+  }
+  if(glass)screen(m,p,f+.036,h-.029,0,slab?.189:.158,glass,rake)
+  if(!m.near)return
+  const mx=split?f-.008:(f+u)*.5,my=(bottom+h)*.5
+  const z=w+.014
+  for(const s of signs){
+    const c=[mx,my,z*s],rad=split?.092:dolphin?.084:.115
+    if(kit.number==='Numbered'){
+      m.beam(delta(c,0,0,-s*.026),c,rad+.006,carbon,M.matte,16)
+      m.disk(delta(c,0,0,s*.001),rad,ivory,M.matte,16,2)
+      m.sideText(mx,my,(z+.003)*s,rad*1.242,rad*.945,kit.plate,black)
+    }
+    if(slab||!split&&!dolphin){
+      // Pressed louvres and a bright swage line following the tub.
+      for(let j=0;j<4;j++){
+        const q=[u-.021-j*.032,my-.063,s*(w-.002-j*.008)]
+        strut(m,q,delta(q,.023,.141,-.003*s),.011,carbon)
+        if(m.fine)strut(m,q,delta(q,.026,.136,.001*s),.006,chrome,M.chrome)
+      }
+    }
+    tube(m,[[u+.039,my+.032,s*w],[f-.054,my+.06,s*w],[fwd[0],(fwd[1]+fwd[2])*.5,s*fwd[3]],
+      [tip,lamp+.015,s*(slab?.171:.063)]],.008,white,M.secondary)
+  }
+  if(slab){
+    m.block(tip+.002,lamp-.091,0,.023,.071,.28,.014,carbon,M.grille)
+    if(m.fine)for(let j=-3;j<=3;j++)m.box(tip+.018,lamp-.091,j*.036,.009,.068,.007,chrome,M.chrome)
+  }
+  headlight(m,p,[tip+.017,lamp+(slab?.032:.006),0],slab?.089:.061)
 }
 function sportShell(m,p){
   const {kit,has,front,fr,seatX:x,seat:y,style}=p

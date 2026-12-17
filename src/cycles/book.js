@@ -33,6 +33,6 @@ export function bikeNote(g,p,known){
   const pin=nearest?button('motors:nearest','Nearest '+p.type.kind+' · '+readableDistance(dist(g.p,nearest.p)),'pin'):''
   const place=pin|| (g.mode==='explore'?'':'<span>Look for bikes along town streets.</span>')
   const personal=known?button('motors:view','My bike',p.type.kind):''
-  return '<div class="rangeNote"><span>'+esc([p.era,p.design.name,p.kit.wheel+' wheels',p.kit.bars+' bars',p.kit.tyres+' tyres',luggageName(p)].join(' · '))+
-    '<br>'+text+'</span>'+personal+'</div><div class="rangeNote">'+place+'</div>'
+  return '<div class="rangeNote"><span>'+esc([p.era,p.design.name,p.owner.name,p.kit.wheel+' wheels',p.kit.bars+' bars',p.kit.tyres+' tyres',luggageName(p)].join(' · '))+
+    '<br>'+text+(p.sidecar?'':' · Shift E park upright · E pick up & ride')+'</span>'+personal+'</div><div class="rangeNote">'+place+'</div>'
 }

@@ -35,6 +35,7 @@
 .rangePaint{flex:1 1 235px;font:17px/1.1 var(--credit);letter-spacing:.055em;text-transform:uppercase}
 .rangePaint i{display:block;width:32px;height:30px;background:linear-gradient(135deg,var(--body) 61%,var(--trim) 62%);border:1px solid #ffe7adc4;box-shadow:inset 0 0 0 2px #0a182a49}
 .rangePaint select{padding:5px 7px}
+#motorStance{font:500 16px/1.15 Barlow,sans-serif;padding:5px 7px;color:var(--paper);background:#0e2632;border:1px solid #e6c28d61;min-width:110px;max-width:100%}
 .rangeActions .button,.rangeNote .button{font-size:18px;min-height:39px;padding:7px 13px}
 .rangeNote{color:var(--paper);font-size:17px;line-height:1.19;margin-top:10px;min-height:2.32em}
 .rangeNote span{flex:1 1 170px}

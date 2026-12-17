@@ -1,4 +1,4 @@
-import {isBike} from './cycles/catalogue.js'
+import {isBike,hasSidecar} from './cycles/catalogue.js'
 import {readOrder,seedLabel} from './coach/catalogue.js'
 import {validRoadLife} from './road-life.js'
 import {validNotes} from './field-log.js'
@@ -111,6 +111,12 @@ function checkTransport(s){
       check(isBike(v)&&!v.tow&&!v.tumble,'bike build')
       if(v.crank!==undefined)check(within(v.crank,-2*Math.PI,2*Math.PI),'pedal angle')
       if(v.lean!==undefined)check(within(v.lean,-Math.PI/2,Math.PI/2),'bike lean')
+    }
+    if(v.tip!==undefined||v.fall!==undefined){
+      check(isBike(v)&&!hasSidecar(v)&&s.driving!==key&&within(v.tip??0,-1.57,1.57),'bike position')
+      const f=v.fall
+      if(f!==undefined)check(record(f)&&[1,-1].includes(f.side)&&within(f.delay,0,2)&&within(f.speed,-8,12)&&
+        (f.hit===undefined||f.hit===true)&&(!v.tip||f.side===Math.sign(v.tip)),'bike fall')
     }
     if(v.incident!==undefined)check(['collision','breakdown','abandoned'].includes(v.incident),'vehicle incident')
     check(within(v.hp)&&within(v.fuel)&&Number.isFinite(v.v),'vehicle condition')

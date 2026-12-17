@@ -1,8 +1,9 @@
-import {bodies,buildOrder,orderCode} from '../../src/coach/catalogue.js'
+import {histories} from '../../src/coach/history.js'
+import {bodies,buildOrder,orderCode,readOrder} from '../../src/coach/catalogue.js'
 import {bicycles,motorbikes} from '../../src/cycles/catalogue.js'
-import {seedPart} from '../../src/coach/design.js'
+import {choose,signature} from '../../src/coach/selection.js'
+export {reroll} from '../../src/coach/selection.js'
 import {draft} from '../../src/coach/plan.js'
-import {colours} from '../../src/coach/finish.js'
 import {Studio} from './studio.js'
 import {icon} from './icons.js'
 
@@ -48,44 +49,9 @@ export function catalogueBuild(seed,key){
   const choice=!seed&&showcase[key]
   return choice?make(choice[0],key,choice[1]):make(seed||'1168',key)
 }
-// Pick a seed, never modify its output. Compare real dimensions, equipment
-// and paint so a row of four distinct profiles doesn't read as four nearly
-// identical cars. Only the chosen builds ever need a mesh.
-function features(order){
-  const p=draft(order),{kit}=p,{paint,mask}=colours(p,order)
-  return {profile:p.design.index,scheme:order.scheme,
-    values:[p.L/2,p.roof*2,p.front-p.rear,p.radius*5,(paint>>16)/191,(paint>>8&255)/191,(paint&255)/191],
-    parts:[p.open,kit.wheel,p.face.lamp,p.face.grille,kit.carrier,kit.payload,kit.wings,kit.guard,mask]}
-}
-function difference(a,b){
-  let score=0
-  for(let i=0;i<a.values.length;i++)score+=Math.abs(a.values[i]-b.values[i])
-  for(let i=0;i<a.parts.length;i++)if(a.parts[i]!==b.parts[i])score+=.42
-  return score
-}
-function choose(next,previous,profile){
-  let result,highest=-Infinity,count=0
-  for(let k=0;k<112&&count<12;k++){
-    const item=next(k)
-    if(profile!=null&&seedPart(item.order,'profile').int(0,3)!==profile)continue
-    count++
-    const candidate=features(item.order)
-    const same=previous.filter(other=>other.scheme===candidate.scheme).length
-    const score=Math.min(...previous.map(other=>difference(candidate,other)))-12*same-
-      (previous.at(-1).scheme===candidate.scheme?5:0)-
-      (profile==null&&candidate.profile===previous[0].profile?20:0)
-    if(score>highest){highest=score;result={item,candidate}}
-  }
-  if(!result)return next(0)
-  previous.push(result.candidate)
-  return result.item
-}
-export function reroll(order,next){
-  return choose(next,[features(order)])
-}
 export function lineUp(page,seed,key,size,kind='car'){
   const sequence=sequences[kind]
-  const at=page*size,previous=key?[features(buildOrder(seed,key))]:[]
+  const at=page*size,previous=key?[signature(buildOrder(seed,key))]:[]
   return Array.from({length:size},(_,i)=>{
     const n=i+at
     if(key)return choose(k=>{
@@ -97,6 +63,14 @@ export function lineUp(page,seed,key,size,kind='car'){
     return catalogueBuild(seed,style)
   })
 }
+// Compare finishes on the exact same order, including hand-picked parts,
+// proportions, custom paint and the fit of a vehicle found in the world.
+export function ownerChoices({order,seed}){
+  return histories.map((_,history)=>{
+    const spec={...order.spec,history}
+    return galleryEntry({order:readOrder(orderCode({...order,spec})),seed})
+  })
+}
 export function galleryEntry(item){
   const p=draft(item.order)
   return {...item,p,code:orderCode(item.order),body:p.type}
@@ -106,7 +80,7 @@ export function matches(entry,group,term){
   const synonyms={military:'military army',brass:'antique veteran model t',field:'military army',
     convoy:'military army',kei:'key car',keivan:'key van',keitruck:'key truck',tuner:'street racing',
     limousine:'limo',plumber:'plumber work van',sedan:'saloon',pickup:'truck',stepside:'truck',citybus:'transit bus'}
-  const text=[body.name,body.key,body.group,seed,p.era,p.design.name,p.face.lamp,p.kit.wheel,body.kind,p.pedal?'cycle pedal bike':p.cycle?'motorcycle bike':'car',p.unit,synonyms[body.key]].join(' ').toLowerCase()
+  const text=[body.name,body.key,body.group,seed,p.era,p.design.name,p.owner.name,p.face.lamp,p.kit.wheel,body.kind,p.pedal?'cycle pedal bike':p.cycle?'motorcycle bike':'car',p.unit,synonyms[body.key]].join(' ').toLowerCase()
   return (!group||body.group===group)&&term.trim().toLowerCase().split(/\s+/).every(t=>text.includes(t))
 }
 export function fileName(order){
@@ -153,11 +127,12 @@ export class Gallery{
     for(const [img,order] of this.waiting){
       this.waiting.delete(img)
       if(!img.isConnected)continue
-      const code=orderCode(order)
+      const code=orderCode(order)+(img.side?'/'+img.side:'')
       if(!this.images.has(code)){
         const studio=this.preview
         studio.set(order)
-        studio.draw(440,238,studio.p.cycle?1.141:-.965,studio.p.cycle?.169:.219,1.067)
+        if(img.side)studio.draw(644,348,img.side*1.16,studio.p.cycle?.163:.214,studio.p.cycle?.994:1.075)
+        else studio.draw(440,238,studio.p.cycle?1.141:-.965,studio.p.cycle?.169:.219,1.067)
         this.images.set(code,studio.gl.domElement.toDataURL('image/webp',.92))
         if(this.images.size>132)this.images.delete(this.images.keys().next().value)
       }

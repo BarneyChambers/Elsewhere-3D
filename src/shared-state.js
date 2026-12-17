@@ -1,3 +1,4 @@
+import {cancelLift} from './cycles/mount.js'
 import {isBike,hasSidecar} from './cycles/catalogue.js'
 import {dismount} from './cycles/access.js'
 import {applyShared,restoreCheckpoint,validateCheckpoint} from './coop-save.js'
@@ -286,7 +287,7 @@ export class SharedState{
   }
   driverOf(id){
     if(!id)return null
-    for(const [role,g] of this.games)if(g.driving===id||g.pilot?.id===id)return role
+    for(const [role,g] of this.games)if(g.driving===id||g.board?.pickup&&g.board.id===id||g.pilot?.id===id)return role
     return null
   }
   bind(role,g){
@@ -430,7 +431,10 @@ export class SharedState{
       try{unload(key,false)}finally{g.vehicles=b.vehicles;g.caravans=b.caravans;g.planes=b.planes}
       if(rebuild)g.reindex()
     }
-    if(this.games.size>1)g.rolling.clear()
+    if(this.games.size>1){
+      g.rolling.clear()
+      g.fallingBikes.clear()
+    }
     this.reindex()
   }
   reindex(){
@@ -468,8 +472,8 @@ export class SharedState{
       }
       for(const peer of this.games.values()){
         if(peer===g)continue
-        const car=g.vehicles[peer.driving]
-        for(const object of [car,g.caravans[car?.tow],...peer.rolling.values()]){
+        const car=g.vehicles[peer.driving||peer.board?.id]
+        for(const object of [car,g.caravans[car?.tow],...peer.rolling.values(),...peer.fallingBikes]){
           if(!object)continue
           const index=object.caravan?g.space.coaches:g.space.decks
           if(index.has(object.id)!==!!g.space.get(object.p))this.indexes.get(g)()
@@ -479,6 +483,7 @@ export class SharedState{
     }
   }
   release(g){
+    cancelLift(g)
     if(g.passenger)disembark(g,true)
     if(g.driving&&g.vehicles[g.driving]){
       const v=g.vehicles[g.driving]
@@ -494,6 +499,11 @@ export class SharedState{
     if(!g)return
     this.release(g)
     for(const v of g.rolling.values())parkLoose(g,v)
+    // A fall can outlive the player who released the machine.
+    for(const peer of this.games.values())if(peer!==g){
+      for(const v of g.fallingBikes)peer.fallingBikes.add(v)
+      break
+    }
     this.games.delete(role)
     this.indexes.delete(g)
     this.pending.delete(g)
@@ -522,6 +532,11 @@ export class SharedState{
     for(const v of [...Object.values(copy.vehicles),...Object.values(copy.wreckage)])if(v.rolling)
       parkLoose({rolling:new Map(),navVersion:0},v)
     for(const actor of this.games.values()){
+      const b=actor.board
+      if(b?.pickup&&copy.vehicles[b.id]){
+        const bike=copy.vehicles[b.id]
+        bike.tip=b.pickup.tip;delete bike.ride;delete bike.bank
+      }
       if(actor.driving&&copy.vehicles[actor.driving])park(copy.vehicles[actor.driving])
       const v=copy.planes?.find(p=>p.id===actor.pilot?.id)
       if(v)parkPlane(v)

@@ -1,3 +1,4 @@
+import {replacement,bonnetStripe} from './personal.js'
 import {mix} from '../../Elsewhere/src/math.js'
 import {M,rubber,black,iron,chrome,steel,white,ivory,signs,rgb,between} from './mesh.js'
 
@@ -111,6 +112,7 @@ function topSheet(m,p,a,b,s){
   }
   m.quad(a.ring[4],b.ring[4],b.ridge,a.ridge,0xf7f7f7,M.paint)
   m.quad(a.ridge,b.ridge,b.spine,a.spine,white,M.paint)
+  bonnetStripe(m,p,a,b)
   if(m.fine&&x>p.front+.015){
     const f=p.face.hood
     const point=(row,u,v=.003)=>[row.spine[0],mix(row.spine[1],row.ridge[1],u)+v,row.ridge[2]*u]
@@ -138,6 +140,14 @@ function flankTrim(m,p,a,b,s,axle){
   const band=(u,v,col,tex,offset=.009)=>{
     if(Math.min(a.h,b.h)-u<Math.max(a.b,b.b)+.005)return
     m.quad(at(a,a.h-u,offset),at(b,b.h-u,offset),at(b,Math.max(b.b+.005,b.h-v),offset),at(a,Math.max(a.b+.005,a.h-v),offset),col,tex)
+  }
+  if(p.owner.kind==='restored'&&!p.bus&&!p.fins){
+    band(.069,.088,chrome,M.chrome,.014)
+    band(.093,.103,p.owner.ink,M.matte,.014)
+  }
+  if(p.owner.kind==='custom'&&!p.bus&&!p.fins&&!p.sport){
+    band(.149,.255,white,M.secondary,.02)
+    band(.26,.281,p.owner.ink,M.matte,.021)
   }
   if(p.fins){
     const accent=e=>{
@@ -210,7 +220,7 @@ export function shell(m,p,lo=p.R,hi=p.F){
     for(const s of signs){
       const a=flank(p,x1,axis,s),b=flank(p,x2,axis,s)
       const at=(x,h,z)=>[x,h,z*s]
-      const [c,t]=bodyColour(p,mid)
+      const [c,t]=replacement(p,mid,s)??bodyColour(p,mid)
       const side=()=>{
         const A=a.ring,B=b.ring
         if(m.fine){
@@ -313,7 +323,7 @@ export function shell(m,p,lo=p.R,hi=p.F){
     }
   }
   if(m.near)for(const s of signs){
-    const [ar,af]=[axles[0],axles.at(-1)]
+    const [ar,af]=[axles.at(-2),axles.at(-1)]
     const a=Math.max(lo,ar+arch),b=Math.min(hi,af-arch)
     if(b>a){
       const dark=p.era<1994||p.rugged||p.sport

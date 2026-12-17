@@ -1,3 +1,4 @@
+import {upholstery,cycleClips} from './personal.js'
 import {racePlate,headlight} from './steering.js'
 import {M,white,rubber,black,steel,iron,chrome,signs,delta,lerp3} from '../coach/mesh.js'
 import {tube,strut,mould,flank,band,coil,carbon} from './parts.js'
@@ -9,9 +10,10 @@ function seat(m,p,neck){
   const tip=[x,y-.041,0]
   strut(m,neck,tip,.014,kit.hardware,M.chrome)
   strut(m,neck,lerp3(neck,tip,.207),.019,iron,M.steel)
-  mould(m,[[x-back,y-.041,y+.019,w*.65],[x-back+.046,y-.051,y+.007,w],
-    [x+.017,y-.048,y,w*.682],[x+.087,y-.039,y-.004,.031],[x+.129,y-.031,y-.011,.023]],
-    kit.leather,kit.saddle==='Contrast'?M.secondary:M.fabric)
+  const line=[[x-back,y-.041,y+.019,w*.65],[x-back+.046,y-.051,y+.007,w],
+    [x+.017,y-.048,y,w*.682],[x+.087,y-.039,y-.004,.031],[x+.129,y-.031,y-.011,.023]]
+  upholstery(m,p,line)
+  mould(m,line,kit.leather,kit.saddle==='Contrast'?M.secondary:M.fabric)
   if(!m.near)return
   for(const s of signs){
     tube(m,[[x-back+.059,y-.029,s*w*.65],[x-.021,y-.067,s*.019],[x+.065,y-.033,s*.023]],
@@ -229,6 +231,7 @@ export function bicycle(m,p){
   const frame=(a,b,r=t,col=white,tex=M.paint)=>strut(m,a,b,r,col,tex)
   const lug=bicycleFrame(m,p,upper,neck,lower,h,t)
   seat(m,p,neck)
+  cycleClips(m,p,b,neck,t)
   band(m,...b,.035,.092,steel)
   const pivot=swing?delta(b,.029,.089):b
   for(const s of signs){

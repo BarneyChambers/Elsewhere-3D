@@ -71,7 +71,8 @@ export class CameraRig{
         studio.update({angle:from+(to-from)*u*u*(3-2*u)})
         if(u===1)this.finishDoor()
       }
-      const rolling=studio.p.cycle&&studio.options.roll
+      this.preview?.tick(dt)
+      const rolling=studio.p.cycle&&studio.options.roll&&!this.preview?.active
       if(rolling)studio.update({spin:(studio.options.spin||0)+dt*(studio.p.pedal?2.7:1.94)})
       if(this.turn)this.yaw-=dt*.436
       const px=Math.min(2,devicePixelRatio||1,Math.sqrt(4300000/(canvas.clientWidth*canvas.clientHeight)))

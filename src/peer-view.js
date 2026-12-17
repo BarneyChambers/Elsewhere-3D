@@ -71,8 +71,9 @@ export class PeerView{
     v.v=a.speed||0;v.crank=trim?.crank||0;v.brake=!!trim?.brake
     v.pedalling=!!trim?.effort;v.sprinting=trim?.effort===2
     v.ride=car.ride||0;v.pitch=car.pitch||0;v.bank=car.bank||0
-    v.p=a.p;v.y=a.y;v.yaw=a.yaw
-    v.u[0]=Math.sin(a.yaw);v.u[1]=-Math.cos(a.yaw)
+    v.p=car.p??a.p;v.y=car.y??a.y;v.yaw=car.yaw??a.yaw
+    v.tip=car.tip
+    v.u[0]=Math.sin(v.yaw);v.u[1]=-Math.cos(v.yaw)
     return v
   }
   sync(view,g,dt,shadow){
@@ -115,7 +116,8 @@ export class PeerView{
     s.crouch=a.crouch;s.air=a.air;s.immersion=a.immersion||0;s.swimming=s.immersion>.28
     s.vehicles.peer=chair?passenger:this.car
     s.passenger=chair
-    s.driving=car||chair?'peer':null
+    s.board=car&&a.car.board&&bikeType(car)?{...a.car.board,id:'peer'}:null
+    s.driving=s.board?.pickup||s.board?.exit?null:car||chair?'peer':null
     s.dead=a.dead;s.deathTime=a.dead?(s.deathTime??g.time):null
     s.rain=g.rain;s.dark=g.dark;s.degrees=g.degrees??16;s.space=g.space
     // Space.level registers collision and loot. Use the camera's read-only

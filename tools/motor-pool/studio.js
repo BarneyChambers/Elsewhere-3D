@@ -1,3 +1,4 @@
+import {mix} from '../../src/geo.js'
 import * as T from 'three'
 import {steerPoint} from '../../src/cycles/rig.js'
 import {Riders} from './rider.js'
@@ -49,11 +50,11 @@ void main(){
   vec3 p=position,n=normal;
   coachIndex=0;
   if(!coachMotion(p,n)){gl_Position=vec4(3.,3.,3.,1.);return;}
-  vp=p;vn=n;st=uv;
+  vp=(modelMatrix*vec4(p,1.)).xyz;vn=mat3(modelMatrix)*n;st=uv;
   uint v=uint(surfaceData.y);
   vc=vec3(float(v>>16u),float((v>>8u)&255u),float(v&255u))/255.;
   matID=int(surfaceData.x+.001);
-  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+  gl_Position=projectionMatrix*viewMatrix*vec4(vp,1.);
 }`
 const fragment=`
 uniform float time,shade;
@@ -125,7 +126,7 @@ export class Studio{
     this.riders??=new Riders(this.scene)
     await this.riders.load(name)
   }
-  contact(p){
+  contact(p,motion){
     const planes=this.ground.children
     let n=0
     const stamp=(x,z,l,w,a)=>{
@@ -140,15 +141,26 @@ export class Studio{
     }
     const {L,w,axles,radius,track}=p
     const bodyWidth=p.cycle?p.pedal?.184:.286:w
+    const tip=motion?.tip||0
+    const across=Math.sin(tip),amount=Math.abs(across)
+    if(motion){
+      const b=motion.board,y=b.bend*.5+.5,d=1-b.seated
+      const z=motion.side*mix(b.pickup.z,b.clearance,b.rise)
+      stamp(b.pickup.x,z*d,1.35,.89,d*(.24+.16*y))
+      for(const s of [-1,1])stamp(b.pickup.x+s*.161,z*d,.531,.369,d*.51)
+      stamp(p.barX,p.barY*across,.927,.892,.574*amount)
+      stamp(p.seatX,p.seat*across,1.03,.825,.619*amount)
+    }
     if(p.sidecar)stamp(0,p.sideZ,L*.879,1.123,.516)
     if(p.sidecar)stamp(p.rear+.308,p.sideZ+.396,.636,.339,1)
-    stamp(-.086,-.057,L*1.46,bodyWidth*4.16,p.pedal?.194:.327)
-    for(let j=-1;j<=1;j++)stamp(L*.222*j,0,.765*L,2.97*bodyWidth,p.pedal?.173:p.cycle?.394:.581)
+    stamp(-.086,-.057+across*.48,L*1.46,bodyWidth*4.16+.591*amount,p.pedal?.194:.327)
+    for(let j=-1;j<=1;j++)stamp(L*.222*j,across*.47,.765*L,2.97*bodyWidth+.456*amount,p.pedal?.173:p.cycle?.394:.581)
     for(const x of axles){
       const r=(x<0?p.rearRadius:p.frontRadius)??radius
       for(const side of p.cycle||p.key==='trike'&&x>0?[0]:[-1,1]){
-        stamp(x,track*side,2.77*r,(p.cycle?1.046:2.27)*r,p.cycle?.636:.899)
-        stamp(x,track*side,1.17*r,(p.cycle?.546:1.33)*r,1)
+        const z=track*side+r*across
+        stamp(x,z,2.77*r,((p.cycle?1.046:2.27)+amount*1.84)*r,p.cycle?.636:.899)
+        stamp(x,z,1.17*r,((p.cycle?.546:1.33)+amount)*r,1-.74*amount)
       }
     }
     for(;n<planes.length;n++)planes[n].visible=false
@@ -174,9 +186,10 @@ export class Studio{
     return p
   }
   frame(angle,rack,load){
+    const {motion}=this.options
     const rider=this.p.cycle&&this.options.rider
-    const steer=this.p.cycle&&this.options.steer||0
-    const key=[angle,rack,load,rider,steer].join('/')
+    const steer=this.p.cycle&&!motion&&this.options.steer||0
+    const key=[angle,rack,load,rider,steer,motion?.side].join('/')
     if(this.boundsKey===key)return
     this.boundsKey=key
     this.fit=null
@@ -225,6 +238,15 @@ export class Studio{
       this.box.max.z=Math.max(this.box.max.z,.451)
       this.box.min.z=Math.min(this.box.min.z,-.451)
     }
+    if(motion){
+      const {side,board:{pickup:k}}=motion
+      for(const dx of [-.314,.314]){
+        push(k.x+dx,2.018,side*(k.z+.176))
+        push(k.x+dx,.004,side*(k.z+.218))
+        push(k.x+dx,1.81,side*(k.z-.398))
+      }
+      this.box.expandByPoint(point.set(k.x,2.018,side*(k.z+.218)))
+    }
     this.box.getCenter(this.center)
     if(!rider)this.center.y=Math.min(this.center.y,Math.max(this.p.payload.top,this.p.roof)*.533)
   }
@@ -236,9 +258,19 @@ export class Studio{
     const v={...orderVehicle(this.order),wheelAngle:steer,steer:steer*1.6,travel:spin,crank:spin/(this.p.radius*2.26),headlights:lights,rack,brake,
       dirt:weather==='mud'?[.888,.723,0,0]:weather==='snow'?[.21,.28,.95,.92]:null,
       dents:damage?[.426,.35,.28,.417]:null}
-    const roll=this.p.cycle&&this.options.roll
+    const motion=this.options.motion,roll=this.p.cycle&&(motion?motion.roll:this.options.roll)
+    if(motion||this.posed){
+      this.posed=!!motion
+      for(const mesh of this.loaded){
+        mesh.rotation.set(motion?.tip||0,0,motion?.pitch||0,'YZX')
+        mesh.position.y=motion?.ride||0
+      }
+      this.contact(this.p,motion)
+    }
+    if(motion)Object.assign(v,{wheelAngle:0,steer:0,travel:motion.travel,crank:motion.travel/(this.p.rr*2.26),
+      bank:motion.tip,pitch:motion.pitch,ride:motion.ride})
     if(roll)Object.assign(v,this.p.pedal?{v:2.7,rpm:61,gear:1}:{v:11.6,rpm:3812,gear:Math.min(this.p.gears,2)})
-    this.riders?.update(this.p,v,this.options)
+    this.riders?.update(this.p,v,motion?{...this.options,roll}:this.options)
     writeState(this.table.image.data,0,this.p,v,{running:true,rolling:this.p.cycle&&!!(roll||this.options.rider),left:-angle,right:angle,loaded:load,
       wear:weather==='new'?.012:weather==='aged'?1.14:undefined})
     this.table.needsUpdate=true

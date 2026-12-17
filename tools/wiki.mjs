@@ -128,11 +128,13 @@ export function pages(){
       body:['In **Shift + V → Model guide → '+group+'**, choose **'+t.name+'**. Try seed **Sunrise** in Exploration to ride this example.',
         t.pedal?'Use **W** to pedal and hold **Shift** to sprint. '+(p.fixed?'On a fixed gear, the crank turns with the wheel.':'Ease off to coast.'):
           p.electric?'Braking recovers energy. Use **O** at a stop to fit a battery.':'Use **W** to accelerate and open luggage with **O** to refuel at a stop.',
+        p.sidecar?'This sidecar stays upright. A co-op passenger uses **Shift + E** beside the chair.':
+          'Press **E** beside a fallen bike to lift it and mount. Press **E** again to cancel. At a stop, **E** lets the bike tip over and **Shift + E** parks it upright. Preview either side with **Fall & lift** in Motor Pool.',
         'Try the '+bikeProfiles(t).join(', ').replace(/, ([^,]+)$/,' and $1')+' profiles in Motor Pool. The dimensions and equipment below are for the Sunrise build.'],
-      facts:[['Drive',drivetrain(p)],['Profile',p.design.name],[t.pedal?'Frame':'Bodywork',p.kit.bodywork],['Fork',p.kit.fork],
+      facts:[['Drive',drivetrain(p)],['Profile',p.design.name],['Owner history',p.owner.name],[t.pedal?'Frame':'Bodywork',p.kit.bodywork],['Fork',p.kit.fork],
         ['Wheelbase',p.base.toFixed(2)+' m'],['Seat height',p.seat.toFixed(2)+' m'],['Mass',p.kg+' kg'],
         [luggageName(p),p.capacity+' kg'],['Seats',p.sidecar?'2':'1'],['Build code',orderCode(order)]],
-      links:references('src/cycles/catalogue.js','src/cycles/plan.js','src/cycles/riding.js','tests/riding.test.mjs'),
+      links:references('src/cycles/catalogue.js','src/cycles/plan.js','src/cycles/riding.js','src/cycles/parking.js','src/cycles/mount.js','tests/bike-balance.test.mjs','tests/riding.test.mjs'),
       related:['riding-bikes','road-guide']})
   }
   for(const item of Object.values(items))rows.push(itemPage(item,jobs))

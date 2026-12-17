@@ -136,7 +136,7 @@ test('modified cars, boot contents and hitched trailers stay attached across bot
 test('bikes keep one rider, shared luggage and the same build across dedicated saves',()=>{
   const {state,a,b}=pair()
   const order=buildOrder('bicycle post','citybike')
-  const {v}=spawnCar(a,order.variant,order.scheme,orderCode(order))
+  const {v}=spawnCar(a,order.variant,order.scheme,orderCode(order),'stand')
   state.sync()
   a.drive(v)
   assert.equal(a.driving,v.id)
@@ -154,6 +154,39 @@ test('bikes keep one rider, shared luggage and the same build across dedicated s
   state.unbind('host')
   assert.equal(b.driverOf(v.id),null)
   b.drive(v)
+  assert.equal(b.driving,v.id)
+})
+
+test('both players see the lift, one owns the bars and dropping out releases the bike',()=>{
+  const {state,a,b}=pair()
+  const o=buildOrder('by the river','citybike')
+  const {v}=spawnCar(a,o.variant,o.scheme,orderCode(o),'side')
+  const angle=v.tip
+  assert.ok(angle)
+  state.sync()
+  a.drive(v)
+  assert.ok(a.board.pickup)
+  assert.equal(a.driving,null)
+  assert.equal(b.driverOf(v.id),'host')
+  b.drive(v)
+  assert.equal(b.board,null)
+  assert(!b.rideAlong())
+  advance(a,a.board.travel+a.board.pickup.bend+.32)
+  state.sync()
+  assert(Math.abs(v.tip)<Math.abs(angle)&&Math.abs(v.tip)>.04)
+  assert.equal(a.space.decks.get(v.id).offset,b.space.decks.get(v.id).offset)
+  for(const role of ['host','guest']){
+    const {personal,shared}=wire(state.checkpoint(role))
+    assert.equal(shared.vehicles[v.id].tip,angle)
+    assert(!restoreState(config,personal,shared).driving)
+  }
+  state.unbind('host')
+  assert.equal(b.driverOf(v.id),null)
+  assert(v.fall)
+  advance(b,1.8)
+  assert.equal(v.tip,angle)
+  b.drive(v)
+  advance(b,5)
   assert.equal(b.driving,v.id)
 })
 

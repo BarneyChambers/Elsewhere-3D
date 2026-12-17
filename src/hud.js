@@ -253,6 +253,10 @@ export function drawHud(g,view,settings,metrics){
   update('ammoHud',readout?.bar||'')
   update('loadNotice',readout?.message||'')
   if(g.reload&&readout)$('bottom').parentElement.style.setProperty('--loadProgress',pct(g.reload.progress*100)+'%')
+  $('prompts').classList.toggle('seated',!!(g.seat||g.prompt?.item?.tip))
+  const lift=g.board?.pickup&&g.board
+  $('prompts').classList.toggle('lifting',!!lift)
+  if(lift)$('prompts').style.setProperty('--liftProgress',pct(100*lift.elapsed/(lift.travel+lift.pickup.time+lift.duration))+'%')
   const animal=throughGlasses(g)
   if(g.glasses){
     for(const id of ['needs','condition','directions','prompts','hints'])update(id,'')
@@ -274,10 +278,10 @@ export function drawHud(g,view,settings,metrics){
     drawNeeds($('needs'),g,settings.motion)
     update('hotbar',g.driving?instruments(g):actionSlots(g))
     const mark=$('reticle')
-    mark.className=combatSight(g)
+    mark.className=lift?'hide':combatSight(g)
     mark.style.setProperty('--rise',Math.round((recoil(g)?.spread||0)*17)+'px')
     if(g.reload)mark.style.setProperty('--progress',pct(g.reload.progress*100)+'%')
-    update('hints',settings.hints?helpKeys(g):'')
+    update('hints',settings.hints&&!lift?helpKeys(g):'')
     update('condition',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?(g.sprint?'Crouch sprint':'Crouched'):g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun||g.vehicles[g.driving]?.tumble?'Shift R':'R')+' to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
     const rolled=g.vehicles[g.driving]?.tumble
     const pump=g.driving&&g.prompt?.pump
@@ -285,7 +289,7 @@ export function drawHud(g,view,settings,metrics){
     const towHint=!guide?'':guide.attached
       ?guide.ready?'<kbd>Backspace</kbd> Detach trailer':'Stop to detach trailer'
       :(guide.ready?'<kbd>'+(pump?'Shift T':'T')+'</kbd> ':'')+esc(guide.label)
-    const canRide=g.serverReplica&&!g.driving&&g.peer?.car&&(!isBike(g.peer.car)||hasSidecar(g.peer.car))&&Math.hypot(g.p[0]-g.peer.p[0],g.p[1]-g.peer.p[1])<3.75
+    const canRide=g.serverReplica&&!g.driving&&!g.board&&g.peer?.car&&(!isBike(g.peer.car)||hasSidecar(g.peer.car))&&Math.hypot(g.p[0]-g.peer.p[0],g.p[1]-g.peer.p[1])<3.75
     const action=g.passenger?(Math.abs(g.speed)>.35?'Passenger · wait for a stop':'<kbd>E</kbd> Leave passenger seat'):
       canRide?'<kbd>Shift + E</kbd> Ride with '+esc(g.peer.name):
       pump?(g.speed>.35?'Stop for service':'<kbd>T</kbd> '+esc(pump.name)):g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
@@ -293,7 +297,6 @@ export function drawHud(g,view,settings,metrics){
     const riposte=g.melee?.counter?.until>g.time&&settings.hints
     const boot=g.prompt?.action==='car'?'<kbd>O</kbd> '+(isBike(g.prompt.item)?'Luggage':'Boot'):''
     const vault=g.seat?.phase==='idle'?'<kbd>Space</kbd> Rest 30 min':g.vaultHint?'<kbd>Space</kbd> '+g.vaultLabel:''
-    $('prompts').classList.toggle('seated',!!g.seat)
     update('prompts',g.focus&&g.equip.gun?'':riposte?'<div class="action parry">Counter <kbd>Click</kbd> / <kbd>T</kbd></div>':g.interaction||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
   }
   let markers=''
@@ -324,12 +327,12 @@ export function drawHud(g,view,settings,metrics){
     }
     if(nearest&&range>4.2)mark(nearest.p,nearest.y+airframes[nearest.type].height+.66,'waypoint','plane')
   }
-  if(!g.flight&&!g.glasses&&!g.pilot&&!g.driving&&!g.firstPerson)for(const car of Object.values(g.vehicles)){
+  if(!lift&&!g.flight&&!g.glasses&&!g.pilot&&!g.driving&&!g.firstPerson)for(const car of Object.values(g.vehicles)){
     const d=dist(g.p,car.p)
     if(d>3.3&&d<(g.focus?44:15)&&g.space.cast(g.p,g.y+1.42,car.p,car.y+1.74,.03,car.id)>.98)
       mark(car.p,car.y+(isBike(car)?1.71:2.17),'waypoint',bikeType(car)?.kind||'car')
   }
-  if(!g.flight&&!g.glasses&&!g.pilot&&!g.driving&&!g.firstPerson)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
+  if(!lift&&!g.flight&&!g.glasses&&!g.pilot&&!g.driving&&!g.firstPerson)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
     if(f.room&&g.room?.id!==f.room||g.cache[f.id]&&!Object.keys(g.cache[f.id]).length)continue
     const v=view.project(f.p,f.y+.19)
     if(v&&v.x>.02&&v.x<.98&&v.y>.1&&v.y<.87&&g.space.cast(g.p,g.y+1.25,f.p,f.y+.32,.025)>1-.59/v.d)

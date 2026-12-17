@@ -1,14 +1,13 @@
+import {barTrim} from './personal.js'
+import {barCentre} from './rig.js'
 import {instruments} from './instruments.js'
 import {joint,M,black,iron,chrome,steel,white,rubber,signs,delta,lerp3} from '../coach/mesh.js'
 import {tube,coil,band,strut,arch,carbon,alloy,amber,bolt,burgundy} from './parts.js'
 
 function barSet(m,p){
-  const {kit,head,grip,barX:x,barY:y,handleW:w,pedal,has,offroad,low,step}=p
-  const raised=kit.bars==='Riser'||kit.bars==='Tall',drop=kit.bars==='Drop',swept=kit.bars==='Swept'
-  const link=kit.bars==='Tall'?.375:raised?.109:swept?.047:.015
-  const x0=p.cruiser?head[0]-.036:x+(swept?.126:drop?-.078:low?.044:.036)
-  const y0=kit.bars==='Tall'?head[1]+.031:y-link
-  const cross=[x0,y0,0]
+  const {kit,head,barX:x,barY:y,handleW:w,pedal,has,offroad,step}=p
+  const raised=kit.bars==='Riser'||kit.bars==='Tall',drop=kit.bars==='Drop'
+  const cross=barCentre(p),[x0,y0]=cross
   const colour=pedal&&p.vintage||p.cruiser?chrome:iron
   const radius=pedal?.013:.016
   if(head[1]<y0-.093){
@@ -70,6 +69,7 @@ function barSet(m,p){
       }
     }
   }
+  barTrim(m,p,cross)
   if(raised&&m.near)band(m,x+.018,y-.044,0,.019,w*1.196,offroad?carbon:chrome,M.steel)
 }
 
@@ -120,7 +120,8 @@ function fork(m,p){
   const heavy=inverted||dual||kit.fork==='Suspension'||offroad||p.form==='tour'
   const r=pedal?heavy?.018:.012:p.cruiser?.023:heavy?.026:.021
   const cap=lerp3(hub,stem,.971),neck=lerp3(hub,stem,.746)
-  const legs=pedal&&!heavy?white:kit.hardware
+  const repair=pedal&&p.owner.kind==='repair'
+  const legs=repair?p.owner.donor:pedal&&!heavy?white:kit.hardware
   const t=pedal&&!heavy?M.paint:M.chrome
   band(m,...hub,pedal?.014:.022,z*2+.044,steel,M.steel,7)
   for(const s of signs){

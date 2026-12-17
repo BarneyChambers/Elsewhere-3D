@@ -169,7 +169,7 @@ export function writeState(data,i,p,v,options={}){
     const kph=Math.abs(v.v||0)*3.6
     const rpm=Math.abs(v.rpm||0)/(p.pedal?108:redline(p))
     four(data,base+28,[kph,Math.min(rpm,1),v.gear||1,Math.ceil(p.max/20)*20])
-    data[base+32]=options.driver||options.rolling||v.riding?1:0
+    data[base+32]=options.driver||options.rolling||v.riding||v.tip||v.fall?1:0
     data[base+55]=options.cockpit?2:0
     data[base+63]=-1
   }

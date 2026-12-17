@@ -9,6 +9,7 @@ import {compressed} from '../../src/files.js'
 
 const world={p:[0,0],y:0,yaw:Math.PI/2,camYaw:Math.PI/2,pitch:.152}
 const rotation=new T.Quaternion()
+const space={ground:()=>0}
 
 async function mannequin(name){
   const bytes=await compressed(globalThis.MOTOR_RIDERS[name]).arrayBuffer()
@@ -16,9 +17,9 @@ async function mannequin(name){
   const mesh=root.getObjectByProperty('isSkinnedMesh',true)
   // These rigs bend the digits in the vertex shader. Match the curved
   // grip of the game hands on the studio's standard lit material.
-  const axis=fingerArcs(mesh,name)
+  const axis=fingerArcs(mesh,name),bend=new T.Vector2(.91,.91)
   mesh.material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{palmAxis:{value:axis},gripStrength:{value:0},fingerBend:{value:new T.Vector2(.91,.91)}})
+    Object.assign(shader.uniforms,{palmAxis:{value:axis},gripStrength:{value:0},fingerBend:{value:bend}})
     shader.vertexShader=fingers+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nbendFingers(transformed,objectNormal);')
   }
@@ -35,20 +36,29 @@ async function mannequin(name){
     feet:{legs:['Left','Right'].map(prefix=>({upper:bone(prefix+'UpLeg'),lower:bone(prefix+'Leg'),boot:bone(prefix+'Foot')}))}}
   const helmet=new Helmet(actor)
   actor.driver=new Driver(actor)
-  const drive=capture('Driving_Loop'),sit=capture('Sitting_Idle_Loop')
+  const idle=capture('Idle_Loop'),drive=capture('Driving_Loop'),sit=capture('Sitting_Idle_Loop')
   mesh.frustumCulled=false
   root.visible=false
   return {
     root,
-    fit(p,v,roll,passenger=false){
+    fit(p,v,roll,passenger=false,board=null){
       helmet.fit(v)
-      for(const [b,q,pos] of passenger?sit:drive){
+      const u=board?T.MathUtils.smoothstep(board.progress,.067,.736):1
+      bend.setScalar(board?.31+.6*board.hold:.91)
+      const stance=passenger?sit:drive
+      for(let i=0;i<stance.length;i++){
+        const [b,q,pos]=stance[i]
         b.quaternion.copy(q)
         b.position.copy(pos)
+        if(u<1){
+          b.quaternion.slerp(idle[i][1],1-u)
+          b.position.lerp(idle[i][2],1-u)
+        }
       }
       root.position.set(0,0,0)
-      const bike={...v,...world,v:roll?p.pedal?3:7:0,pedalling:p.pedal&&roll}
-      fitRider(actor.driver,actor,{...world,passenger},bike,p,rotation,.12)
+      const bike={...v,...world,u:[1,0],v:roll?p.pedal?3:7:0,pedalling:p.pedal&&roll}
+      rotation.setFromEuler(new T.Euler(v.bank||0,0,v.pitch||0,'YZX'))
+      fitRider(actor.driver,actor,{...world,space,board,passenger},bike,p,rotation,.12)
       root.updateMatrixWorld(true)
     },
     dispose(){
@@ -78,14 +88,14 @@ export class Riders{
     this.actors.set(name,actor)
     this.scene.add(actor.root)
   }
-  update(p,v,{rider,shade,roll}){
+  update(p,v,{rider,shade,roll,motion}){
     const selected=p.cycle&&this.actors.get(rider==='crew'?'hiker':rider)
     const companion=p.sidecar&&rider==='crew'&&this.actors.get('female-mechanic')
     for(const actor of this.actors.values())actor.root.visible=actor===selected||actor===companion
     if(!selected)return
     this.key.intensity=shade?.838:2.24
     this.sky.intensity=shade?.927:1.74
-    selected.fit(p,v,!!roll)
+    selected.fit(p,v,!!roll,false,motion?.board)
     if(companion)companion.fit(p,v,!!roll,true)
   }
   dispose(){
