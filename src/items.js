@@ -10,6 +10,9 @@ import {registerMotoring} from './motor-goods.js'
 import {registerGoods} from './goods.js'
 import {outfits,rewards,profession,outfitLoot} from './professions.js'
 import {random,hash,clamp} from './geo.js'
+import {issued} from './wardrobe/ratings.js'
+import {costumes} from './wardrobe/costume-loot.js'
+import {dress,stats} from './wardrobe/wardrobe.js'
 
 export const items={}
 function item(id,name,group,weight,icon,properties={}){
@@ -59,17 +62,17 @@ for(const [id,name,w,note,icon='box'] of [
   ['matches','Matches',.03,'For lighting a campfire.','fire'],['rag','Old shirt',.26,'Can be torn into cloth.'],
   ['token','Station log',.03,'A page left by a radio operator.','book']
 ])item(id,name,'Supplies',w,icon,{note})
-for(const [id,name,w,slot,note] of [
-  ['satchel','Canvas satchel',.47,'back','An extra row of pockets. Easy to carry.'],
-  ['pack','Trail pack',1.14,'back','A sturdy walking pack with three rows of storage.'],
-  ['ruck','Expedition pack',1.68,'back','A large framed pack for the long road.'],
-  ['cargo','Cargo trousers',.61,'legs','Room for tools in the thigh pockets.'],
-  ['jacket','Field jacket',.81,'body','Four patch pockets and a windproof lining.'],['vest','Padded vest',1.26,'body','Reduces incoming damage.'],
-  ['coat','Insulated coat',.96,'body','Protects against cold and rain.'],['gloves','Work gloves',.31,'hands','Stronger strikes and less fatigue.'],
-  ['trainers','Quiet shoes',.43,'feet','Your footsteps carry less far.'],['boots','Walking boots',.78,'feet','Running costs less stamina.']
+for(const [id,name,slot,note,carry=0] of [
+  ['satchel','Canvas satchel','back','An extra row of pockets. Easy to carry.',3],
+  ['pack','Trail pack','back','A sturdy walking pack with three rows of storage.',8],
+  ['ruck','Expedition pack','back','A large framed pack for the long road.',12],
+  ['cargo','Cargo trousers','legs','Room for tools in the thigh pockets.'],
+  ['jacket','Field jacket','body','Four patch pockets and a windproof lining.'],['vest','Padded vest','body','Reduces incoming damage.'],
+  ['coat','Insulated coat','body','Protects against cold and rain.'],['gloves','Work gloves','hands','Stronger strikes and less fatigue.'],
+  ['trainers','Quiet shoes','feet','Your footsteps carry less far.'],['boots','Walking boots','feet','Running costs less stamina.']
 ]){
-  const [slots,carry]=({satchel:[6,3],pack:[18,8],ruck:[24,12],coat:[6,0],vest:[6,0],cargo:[6,0],jacket:[12,0]})[id]||[0,0]
-  item(id,name,'Equipment',w,'pack',{slot,note,slots,carry})
+  const {weight,storage:slots}=issued[id]
+  item(id,name,'Equipment',weight,'pack',{slot,note,slots,carry})
 }
 for(const [id,name,w,note] of [
   ['wall','Barricade',2.1,'Block a path. Infected can break through.'],['board','Door boards',1.26,'Seal a closed door or patch a broken window.'],
@@ -164,6 +167,11 @@ for(const id of gunIds){
 item('ammo','Ammo pouch','Supplies',.009,'pack',{note:'A shared reserve for ranged equipment. Your pack total includes the units already loaded.'})
 item('sword','Wayfarer sword','Equipment',.92,'bolt',{slot:'blade',note:'A chipped cavalry sword with a red silk knot. Chain sweeping cuts, guard and counter. Each swing costs stamina.'})
 item('grenade','Orchard grenade','Supplies',.19,'lure',{note:'A battered green souvenir from the orchard depot. Assign to the action bar to throw one. It bounces, then explodes. Keep clear.'})
+for(const {id,preset,name} of costumes){
+  const mass=Math.round(stats(dress(preset)).weight*100)/100
+  item(id,name,'Equipment',mass,'pack',{costume:preset,value:35,action:'Wear costume',
+    note:'Super rare fancy dress from a fallen infected. Keep the set in your pack to wear it or mix its pieces in J → Condition → Wardrobe.'})
+}
 for(const [id,{name,mass,note,category}] of Object.entries(blades)){
   item(id,name,'Equipment',mass,'bolt',{slot:'blade',note:category+' · '+note})
 }

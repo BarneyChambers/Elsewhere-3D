@@ -46,14 +46,14 @@ const near=planes.map((_,i)=>i)
 const medium=[0,2,5,7,10,13,15,17,19,21,23]
 const distant=[1,7,11,17,20,23]
 
-export function portrait(b){
+export function portrait(b,relaxed=false,covered=false){
   const [x0,y0,z0,xs,ys,zs]=heads[b.model],bone=b.bone('Head')
   const point=(x,y,z)=>v(x0+x*xs,y0+y*ys,z0+z*zs)
   const pin=(x,y,z,part,shade=1,tag)=>{
     const mobile=tag==='jaw'||(!tag&&y<-63&&z>22)
     const open=mobile?Math.min(1,Math.max(0,z-14)/53)*Math.min(1,Math.max(.33,(-y-61)/9)):0
     const jawArc=tag==='jaw'?Math.max(.034,1-(Math.abs(x)/32)**2.64):open
-    const fall=jawArc*[22,17,18,25][b.model]
+    const fall=relaxed?0:jawArc*[22,17,18,25][b.model]
     const p=point(x-fall*.107,y-fall,z-fall*.398)
     const uvY=(y-fall)*.01-(tag==='eye'?8:mobile?4:0)
     return b.pin(p,bone,part,shade,x*.01+(tag==='lock'?8:y>24&&(part===M.skin||part===M.hair)?12:0),uvY,z*.01)
@@ -108,7 +108,7 @@ export function portrait(b){
     return pin(side+(b.model===1?-10:4)*lift,y,z,M.hair,shade*(k%2?.909:1))
   })),2)
   if(b.far)return
-  if(b.close){
+  if(b.close&&!covered){
     // Separate folded locks grow out of the crown and drape over one
     // temple. A work cap tucks them in as one group in both passes.
     const locks=[
@@ -221,6 +221,10 @@ export function portrait(b){
       b.loft([[-89,56,4,7],[-68,67,12,21],[-27,79,8,20],[13,82,11,21],[58,76,9,19]]
         .map(([y,x,w,d])=>ring(5,(s,c)=>pin(side*(x+s*w),y+6*c,-44+d*c,M.hair,.99-.146*s))))
     }
+  }
+  if(relaxed){
+    draw(M.lip,1,[[-26,-62,93],[0,-60,100],[26,-62,93],[0,-67,99]])
+    return
   }
   // A recessed, gently curved gum line keeps the upper and lower rows
   // together even when viewed from below. Only the lower arc follows

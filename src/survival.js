@@ -10,6 +10,8 @@ import {announceOutages,fillBottle,settleFridge} from './household.js'
 import {canCook} from './room-power.js'
 import {advanceShelter,shelterWarning} from './shelter-care.js'
 import {advanceGarments} from './garment-care.js'
+import {costumeCare,releaseCostume} from './wardrobe/costume-loot.js'
+import {dress as costumeOutfit} from './wardrobe/wardrobe.js'
 import {isWearable} from './infected-gear.js'
 import {outfits,profession,outfitLoot} from './professions.js'
 import {offerAction} from './action-bar.js'
@@ -125,6 +127,7 @@ export class Survival {
     if(!this.bag[id]){
       delete this.perishable[id]
       if(this.loan===id){delete this.loan;delete this.loanCount}
+      if(items[id].costume)releaseCostume(this)
       const slot=items[id].slot
       if(slot==='gun'&&this.equip[slot]===id)cancelField(this)
       if(slot==='blade'&&this.equip[slot]===id)this.melee?.reset(this)
@@ -155,6 +158,14 @@ export class Survival {
     }
     const it=items[id]
     if(it.throwable)return this.effects.throw(this,id)
+    if(it.costume){
+      // The inventory command already runs on both the local replica and
+      // the authority. Never send a second wardrobe command for a pickup.
+      if(this.benchmark||this.trainTrip)return false
+      this.wardrobe=costumeCare(this,costumeOutfit(it.costume,this.wardrobe?.seed??0))
+      this.message('Wearing '+it.name)
+      return true
+    }
     if(it.group==='Finds')return useFind(this,id)
     let consume=true
     if(it.group==='Provisions'){
@@ -248,7 +259,7 @@ export class Survival {
     for(let n=0;n<8;n++)if(this.space.water(add(this.p,dir(n*Math.PI/4),2.7)))return true
     return false
   }
-  addDrop(p,kind,ref,bag,refY=this.y,support=p===this.p?this.support:null,gear,outfit){
+  addDrop(p,kind,ref,bag,refY=this.y,support=p===this.p?this.support:null,gear,outfit,costume){
     const id=ref?'drop/'+ref:'drop/'+(++this.serial)
     const f={id,p:p.slice(),kind,name:kind==='infected'?'Fallen infected':'Dropped supplies',y:this.space.ground(p,refY)+.12}
     if(this.space.room(p)?.stairs)f.story=this.space.room(p,refY)?.level||0
@@ -258,6 +269,10 @@ export class Survival {
       const row=outfits[f.outfit]
       f.name=(row.rare?'Rare · ':'')+row.role+' · belongings'
       bag=outfitLoot(ref,this.seedInt,f.outfit)
+      if(costume){
+        change(bag,costume.id,1)
+        f.name='Super rare · '+costume.name+' · '+row.role
+      }
     }
     const loot=bag||addStock(f,contents(id,kind,this.seedInt),this.seedInt)
     if(kind==='infected'&&isWearable(gear)){

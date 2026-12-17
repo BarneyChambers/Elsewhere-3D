@@ -6,6 +6,7 @@ import {validFamilies} from './husbandry.js'
 import {validStudy} from './trade-school.js'
 import {validPack} from './trail-library.js'
 import {validGarments} from './garment-care.js'
+import {validate as validateWardrobe} from './wardrobe/wardrobe.js'
 import {validShelter} from './shelter-care.js'
 import {validRules} from './world-rules.js'
 import {gameFormat} from './game.js'
@@ -20,6 +21,8 @@ import {validSetup} from './tuning.js'
 import {airframes,liveries} from './airframes.js'
 import {outfits} from './survivor.js'
 import {outfits as professions} from './professions.js'
+import {validAttire} from './wardrobe/encounters.js'
+import {ownsOutfit} from './wardrobe/costume-loot.js'
 import {validBar} from './action-bar.js'
 import {skies} from './climate.js'
 import {seasonalCrop} from './fieldwork.js'
@@ -167,7 +170,8 @@ function checkActors(s){
   let living=0
   for(const z of enemies){
     check(record(z)&&id(z.id)&&!ids.has(z.id)&&point(z.p)&&point(z.home)&&finite(z,'hp','yaw','pace','scale')&&
-      integer(z.model,1,8)&&z.scale>0&&occupation(z.outfit),'infected')
+      integer(z.model,1,8)&&z.scale>0&&occupation(z.outfit)&&
+      (z.attire===undefined||validAttire(z.attire)),'infected')
     ids.add(z.id)
     if(z.hp>0)living++
   }
@@ -182,7 +186,8 @@ function checkActors(s){
       check(s.mode==='horde'&&!enemies.length&&list(r.travellers,'travellers').length===r.remaining,'travellers')
       for(const z of r.travellers){
         check(record(z)&&id(z.id)&&!ids.has(z.id)&&occupation(z.outfit)&&Number.isFinite(z.hp)&&z.hp>0&&
-          (z.missing===undefined||integer(z.missing,0,15)),'travelling infected')
+          (z.missing===undefined||integer(z.missing,0,15))&&
+          (z.attire===undefined||validAttire(z.attire)),'travelling infected')
         ids.add(z.id)
       }
     }
@@ -266,6 +271,7 @@ export function validateSurvivor(state,seed=state?.seed){
   check(within(state.health)&&state.health>0,'health')
   if(state.wellbeing!==undefined)check(validCondition(state.wellbeing),'personal condition')
   if(state.garments!==undefined)check(validGarments(state.garments),'clothing care')
+  if(state.wardrobe!==undefined)check(ownsOutfit(state,validateWardrobe(state.wardrobe)),'costume ownership')
   if(state.tradeskills!==undefined)check(validStudy(state.tradeskills),'trades')
   if(state.trailPack!==undefined)check(state.mode!=='horde'&&validPack(state.trailPack,state.seed),'trail pack')
   if(state.shelter!==undefined)check(state.mode==='survival'&&validShelter(state.shelter,state),'shelter')

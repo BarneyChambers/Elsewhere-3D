@@ -6,6 +6,7 @@ import {closeExpedition,expeditionAction,stepExpedition} from './expedition.js'
 import {herdAction} from './husbandry.js'
 import {shelterAction} from './shelter-care.js'
 import {garmentAction} from './garment-care.js'
+import {closetAction,closetInput} from './wardrobe/closet.js'
 import {tradeAction} from './trade-school.js'
 import {previewPack,readPackFile,packAction,downloadPack} from './trail-library.js'
 import {recoverVehicle} from './rollover.js'
@@ -705,7 +706,7 @@ class App{
   async cmd(raw){
     if(this.opening||this.panelId==='saving')return
     const [cmd,k]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
-    if(g&&this.online?.dedicated)this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data))
+    if(g&&this.online?.dedicated&&cmd!=='closet')this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data))
     this.audio.unlock()
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
       this.audio.play(cmd==='close'||cmd==='resume'?'back':'ui')
@@ -830,6 +831,9 @@ class App{
         if(k==='mark'){this.show('map',{fieldMark:true});return}
       }
       panel(this)
+    }
+    else if(cmd==='closet'&&this.panelId==='journal'&&(this.group||'Condition')==='Condition'){
+      if(closetAction(g,k))this.save()
     }
     else if(this.panelId==='journal'&&(cmd==='trade'&&this.group==='Trades'||cmd==='garment'&&(this.group||'Condition')==='Condition')){
       const y=$('panel').querySelector('.sheet').scrollTop
@@ -1081,6 +1085,10 @@ class App{
     addEventListener('focus',()=>this.audio.active(!document.hidden))
     addEventListener('pageshow',()=>this.audio.active(!document.hidden))
     document.addEventListener('change',e=>{
+      if(this.panelId==='journal'&&e.target.id.startsWith('closet')){
+        closetInput(this.game,e.target.id)
+        return
+      }
       if(this.panelId==='new'&&e.target.dataset?.rule){
         const key=e.target.dataset.rule
         this.rules=changeRule(this.rules||standardRules,key,e.target.value)

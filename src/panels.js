@@ -4,6 +4,7 @@ import {fieldLog} from './field-log.js'
 import {shelterPanel} from './shelter-care.js'
 import {herdPanel} from './husbandry.js'
 import {garmentPanel} from './garment-care.js'
+import {closetPanel} from './wardrobe/closet.js'
 import {tradePanel} from './trade-school.js'
 import {trailPanel} from './trail-library.js'
 import {expeditionPanel} from './expedition.js'
@@ -108,7 +109,7 @@ function journal(app,g){
   if(group==='Condition'){
     const stats=['health','stamina','food','water','energy','warmth','mood','bleed','infection','illness','pain']
     html='<div class="statGrid">'+stats.map(k=>`<div><div class="split"><span>${k==='bleed'?'Bleeding':k[0].toUpperCase()+k.slice(1)}</span><small>${Math.round(g[k])}</small></div><span class="track"><i style="width:${k==='bleed'?g[k]*25:g[k]}%"></i></span></div>`).join('')+'</div>'
-    html+=conditionPanel(g)+garmentPanel(g)
+    html+=conditionPanel(g)+closetPanel(g)+garmentPanel(g)
   }else if(group==='Skills')html='<div class="statGrid">'+Object.keys(skills).map(k=>{
     const level=g.skill(k),base=8*level*level,pct=level===10?100:100*((g.skills[k]||0)-base)/(8*(level+1)**2-base)
     return `<div><div class="split"><span>${skills[k]}</span><small>Level ${level}</small></div><span class="track"><i style="width:${pct}%"></i></span></div>`

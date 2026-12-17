@@ -1,0 +1,299 @@
+import * as T from 'three'
+import {physicsFrames} from './physics.js'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {compressed} from '../../src/files.js'
+import {outfitMesh} from '../../src/wardrobe/outfit-mesh.js'
+import {clothVertex,clothFragment} from '../../src/wardrobe/weave.js'
+
+// One clip texture per active rig. Every actor supplies a stable offset and
+// phase. The studio and the game share the bind-space vertex representation.
+const vertexShader=clothVertex+`
+attribute vec4 rigJoints;
+attribute vec4 seat;
+uniform highp sampler2D bank;
+uniform float frames,seconds,time,angle;
+varying vec3 colour,plane;
+mat4 joint(float id,int row){
+  int x=4*int(id);
+  return mat4(texelFetch(bank,ivec2(x,row),0),texelFetch(bank,ivec2(x+1,row),0),
+    texelFetch(bank,ivec2(x+2,row),0),texelFetch(bank,ivec2(x+3,row),0));
+}
+mat4 pose(int row){
+  mat4 first=joint(rigJoints.x,row);
+  return rigJoints.z<.001?first:first*(1.-rigJoints.z)+joint(rigJoints.y,row)*rigJoints.z;
+}
+void main(){
+  vec3 p=position;
+  tailor(p,time+seat.w);
+  float f=fract(time/seconds+seat.w)*frames;
+  mat4 skin=pose(int(f));
+  if(frames>12.)skin=skin*(1.-fract(f))+pose(int(f)+1)*fract(f);
+  float c=cos(angle),s=sin(angle);
+  mat3 turn=mat3(c,0.,-s,0.,1.,0.,s,0.,c);
+  p=turn*(skin*vec4(p,1.)).xyz+seat.xyz;
+  colour=dye;
+  plane=normalMatrix*turn*mat3(skin)*normal;
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+}
+`
+const fragmentShader=clothFragment+`
+varying vec3 colour,plane;
+void main(){
+  vec3 n=normalize(plane);
+  if(n.z<0.)n=-n;
+  vec3 sun=normalize(vec3(-.55,.84,.65));
+  float lit=max(0.,dot(n,sun));
+  float rim=pow(1.-max(0.,n.z),2.4);
+  vec3 shade=vec3(.53,.55,.59)+vec3(.51,.48,.42)*lit+.084*n.y;
+  float spec=pow(max(dot(normalize(sun+vec3(0,0,1)),n),0.),24.)*surfaceFinish.y;
+  vec3 dyed=printCloth(colour);
+  gl_FragColor=vec4(dyed*shade+.22*rim*vec3(.78,.92,1.)+.29*spec,1.);
+}
+`
+const files=JSON.parse(document.getElementById('files').textContent)
+document.getElementById('files').remove()
+export const names=Object.keys(files)
+const rigs=new Map()
+function load(name){
+  if(!rigs.has(name))rigs.set(name,(async()=>{
+    const bytes=await compressed(files[name]).arrayBuffer()
+    const {scene,animations}=await new GLTFLoader().parseAsync(bytes,'')
+    const mesh=scene.getObjectByProperty('isSkinnedMesh',true)
+    const sk=mesh.skeleton
+    return {scene,sk,clips:Object.fromEntries(animations.map(c=>[c.name,c]))}
+  })())
+  return rigs.get(name)
+}
+async function poseBank(index,action,frames){
+  const {scene,sk,clips}=await load(names[index])
+  if(action==='crawl'||action==='ragdoll'){
+    const data=new Float32Array((frames+1)*16*sk.bones.length)
+    const seconds=physicsFrames(action,sk,frames,data,index)
+    const texture=new T.DataTexture(data,sk.bones.length*4,frames+1,T.RGBAFormat,T.FloatType)
+    texture.needsUpdate=true
+    return {texture,sk,seconds}
+  }
+  let clip=clips[action]
+  if(!clip)clip=(await load(names[action.startsWith('Zombie')?0:4])).clips[action]
+  if(!clip)throw Error('Missing motion '+action)
+  const copy=clip.clone()
+  copy.tracks=copy.tracks.filter(t=>t.name.endsWith('.quaternion')||t.name==='Hips.position')
+  // The stock idle includes a long sideways neck stretch. Keep the
+  // fittings facing the camera while retaining breathing and weight shift.
+  if(action==='Idle_Loop')copy.tracks=copy.tracks.filter(t=>!/^((Head|neck)\.)/.test(t.name))
+  const mixer=new T.AnimationMixer(scene),act=mixer.clipAction(copy),hips=scene.getObjectByName('Hips')
+  const stride=sk.bones.length*16,matrices=new Float32Array((frames+1)*stride)
+  const start=hips.position.clone()
+  const head=sk.bones.findIndex(b=>b.name==='Head')
+  const neutral=new T.Quaternion().setFromRotationMatrix(sk.boneInverses[head].clone().invert())
+  const parentRotation=new T.Quaternion()
+  const savedHead=sk.bones[head].quaternion.clone()
+  const sole=[]
+  for(const [i,joint] of sk.bones.entries())if(joint.name.endsWith('Foot')){
+    const p=new T.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert())
+    for(const dz of [-.103,.136])sole.push([i*16,p.x,p.z+dz])
+  }
+  let origin
+  act.play();act.paused=true
+  for(let j=0;j<=frames;j++){
+    act.time=copy.duration*j/frames
+    mixer.update(0)
+    origin??=hips.position.clone()
+    const saved=hips.position.clone()
+    hips.position.sub(origin).add(start)
+    scene.updateMatrixWorld(true)
+    if(action==='Idle_Loop'){
+      // A clavicle/spine lean otherwise pitches the face under a cap.
+      // Neutralise it only in the studio's inspection stance.
+      const bone=sk.bones[head]
+      bone.parent.getWorldQuaternion(parentRotation)
+      bone.quaternion.copy(parentRotation.invert().multiply(neutral))
+      bone.updateMatrixWorld(true)
+    }
+    sk.update()
+    matrices.set(sk.boneMatrices,j*stride)
+    if(/Idle|walk|Walk|Jog|Sprint|Zombie|^run|Crouch|Punch/.test(action)){
+      const offset=j*stride
+      const low=Math.min(...sole.map(([k,x,z])=>x*matrices[offset+k+1]+z*matrices[offset+k+9]+matrices[offset+k+13]))
+      for(let k=offset+13;k<offset+stride;k+=16)matrices[k]-=low
+    }
+    hips.position.copy(saved)
+  }
+  act.stop()
+  sk.bones[head].quaternion.copy(savedHead)
+  mixer.uncacheRoot(scene)
+  const texture=new T.DataTexture(matrices,sk.bones.length*4,frames+1,T.RGBAFormat,T.FloatType)
+  texture.needsUpdate=true
+  return {texture,sk,seconds:copy.duration}
+}
+const bytesOf=geo=>Object.values(geo.attributes).reduce((n,a)=>n+a.array.byteLength,geo.index.array.byteLength)
+const wait=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+export class Preview{
+  constructor(canvas){
+    this.gl=new T.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true})
+    this.scene=new T.Scene()
+    this.camera=new T.OrthographicCamera(-1,1,1,-1,.1,300)
+    this.camera.position.z=120
+    this.generation=0
+    this.time=0
+    this.angle=-.26
+    this.size=1
+    this.pan=new T.Vector2()
+    this.resize()
+    this.canvas=canvas
+    new ResizeObserver(()=>this.resize()).observe(canvas)
+    let prev
+    canvas.onpointerdown=e=>{prev=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)}
+    canvas.oncontextmenu=e=>e.preventDefault()
+    canvas.onpointermove=e=>{
+      if(!prev)return
+      const dx=e.clientX-prev[0],dy=e.clientY-prev[1]
+      if(e.buttons===2||e.shiftKey)this.pan.add(new T.Vector2(-dx,dy).multiplyScalar(this.span/canvas.clientHeight/this.size))
+      else this.angle+=dx*.012
+      prev=[e.clientX,e.clientY]
+      this.resize()
+    }
+    canvas.onlostpointercapture=()=>{prev=null}
+    canvas.onwheel=e=>{
+      e.preventDefault()
+      this.size=T.MathUtils.clamp(this.size*Math.exp(-e.deltaY*.001),.5,10)
+      this.resize()
+    }
+  }
+  resize(){
+    const canvas=this.gl.domElement,w=canvas.clientWidth,h=canvas.clientHeight
+    if(!w||!h)return
+    const ratio=Math.min(devicePixelRatio,1.6)
+    if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
+      this.gl.setSize(Math.floor(w*ratio),Math.floor(h*ratio),false)
+    this.span=Math.max(this.height||2.94,(this.width||1.7)*h/w)
+    const sy=this.span/this.size/2,sx=sy*w/h,x=this.pan.x,y=this.pan.y+(this.focusY??1.01)+.038*this.span
+    this.aspect=w/h
+    Object.assign(this.camera,{left:x-sx,right:x+sx,bottom:y-sy,top:y+sy})
+    this.camera.updateProjectionMatrix()
+    this.onProjection?.(this.camera,w/(2*sx))
+  }
+  reset(angle=0){
+    this.size=1;this.angle=angle;this.pan.set(0,0);this.resize()
+  }
+  // Track the same joint and blend as the vertex shader so changing
+  // clip, rig or infection never loses the face outside the close-up.
+  followHead(){
+    const {texture,seconds,sk,origin,frames,joint,a,b,matrix}=this.head
+    const f=(this.time/seconds%1)*frames,row=Math.floor(f),stride=16*sk.bones.length
+    const index=row*stride+joint*16
+    a.copy(origin).applyMatrix4(matrix.fromArray(texture.image.data,index))
+    b.copy(origin).applyMatrix4(matrix.fromArray(texture.image.data,index+stride))
+    a.lerp(b,f-row)
+    const x=this.pan.x+Math.cos(this.angle)*a.x+Math.sin(this.angle)*a.z
+    const y=this.pan.y+a.y+.035
+    const dy=.238/this.size,dx=dy*this.aspect
+    Object.assign(this.camera,{left:x-dx,right:x+dx,bottom:y-dy,top:y+dy})
+    this.camera.updateProjectionMatrix()
+  }
+  hit(x,y){
+    if(!this.grid)return
+    const {left,right,top,bottom}=this.camera
+    const col=Math.round((left+(right-left)*x)/this.dx+(this.cols-1)/2)
+    const row=Math.round((1-top+(top-bottom)*y)/this.dy+(this.rows-1)/2)
+    if(row>=0&&col>=0&&col<this.cols)return this.grid[row*this.cols+col]
+  }
+  clear(){
+    for(const obj of [...this.scene.children]){
+      this.scene.remove(obj)
+      obj.geometry.dispose()
+      obj.material.uniforms?.bank?.value.dispose()
+      obj.material.dispose()
+      obj.dispose?.()
+    }
+  }
+  async show(grid,mode,action,progress){
+    const version=++this.generation
+    this.clear()
+    this.grid=grid
+    const group=mode==='crowd',gallery=mode==='gallery'
+    const n=grid.length,lod=gallery?1:group?n<=10?0:n<=100?1:2:0
+    const frames=lod===2?12:36
+    this.cols=gallery?(n>60?12:Math.ceil(Math.sqrt(n*1.25))):group?Math.ceil(Math.sqrt(n*1.56)):n
+    this.rows=Math.ceil(n/this.cols)
+    const prone=!gallery&&!group&&(action==='crawl'||action==='ragdoll')
+    this.focusY=prone&&action==='crawl'?.48:1.01
+    this.dx=gallery?1.45:group?1.32:prone?2.35:1.52
+    this.dy=gallery?2.42:group?2.08:2.24
+    this.height=prone?3.65:this.rows*this.dy*(gallery||group?1.28:1.31)
+    this.width=this.cols*this.dx*1.08
+    this.resize()
+    this.bytes=0
+    this.head=null
+    const poses=new Map()
+    const buckets=new Map()
+    const disks=new T.InstancedMesh(new T.CircleGeometry(1,22),new T.MeshBasicMaterial({
+      color:0x21362e,transparent:true,opacity:.20,depthWrite:false}),n)
+    const matrix=new T.Matrix4()
+    this.scene.add(disks)
+    let start=performance.now()
+    for(let i=0;i<n;i++){
+      const {state,rig,single}=grid[i]
+      if(!poses.has(rig)){
+        const bank=await poseBank(rig,action,frames)
+        if(version!==this.generation){bank.texture.dispose();return}
+        poses.set(rig,bank)
+        this.bytes+=bank.texture.image.data.byteLength
+      }
+      const {sk}=poses.get(rig)
+      if(mode==='inspect'&&!single){
+        const joint=sk.bones.findIndex(b=>b.name==='Head')
+        const origin=new T.Vector3().setFromMatrixPosition(sk.boneInverses[joint].clone().invert())
+        origin.add(new T.Vector3(0,.101,.054))
+        this.head={...poses.get(rig),frames,joint,origin,a:new T.Vector3(),b:new T.Vector3(),matrix:new T.Matrix4()}
+      }
+      const x=(i%this.cols-(this.cols-1)/2)*this.dx,y=((this.rows-1)/2-Math.floor(i/this.cols))*this.dy
+      disks.setMatrixAt(i,matrix.makeScale(.46,.069,1).setPosition(x,y,-1.08))
+      const geometry=outfitMesh(sk,rig%4,state,{lod,single})
+      const seat=new Float32Array(geometry.attributes.position.count*4)
+      const phase=group?(i*.618)%1:0
+      for(let j=0;j<seat.length;j+=4){seat[j]=x;seat[j+1]=y;seat[j+3]=phase}
+      geometry.setAttribute('seat',new T.BufferAttribute(seat,4))
+      if(!buckets.has(rig))buckets.set(rig,[])
+      const bucket=buckets.get(rig)
+      bucket.push(geometry)
+      // Limit scratch memory by flushing clusters as they fill.
+      if(bucket.length===64||i===n-1){
+        for(const [key,pieces] of buckets){
+          if(!pieces.length||pieces.length<64&&i<n-1)continue
+          const {texture,seconds}=poses.get(key)
+          const material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,
+            uniforms:{bank:{value:texture},seconds:{value:seconds},frames:{value:frames},angle:{value:this.angle},time:{value:this.time}}})
+          const merged=pieces.length===1?pieces[0]:mergeGeometries(pieces)
+          this.bytes+=bytesOf(merged)
+          const mesh=new T.Mesh(merged,material)
+          mesh.frustumCulled=false
+          this.scene.add(mesh)
+          pieces.length=0
+        }
+      }
+      if(performance.now()-start>65){
+        progress(i+1,n)
+        await wait()
+        if(version!==this.generation)return false
+        start=performance.now()
+      }
+    }
+    disks.instanceMatrix.needsUpdate=true
+    this.bytes+=bytesOf(disks.geometry)+disks.instanceMatrix.array.byteLength
+    this.lod=lod
+    return true
+  }
+  render(dt){
+    if(!this.paused)this.time+=dt
+    if(this.spin)this.angle+=dt*.58
+    if(this.portrait&&this.head)this.followHead()
+    for(const obj of this.scene.children){
+      const u=obj.material.uniforms
+      if(u){u.time.value=this.time;u.angle.value=this.angle}
+    }
+    this.gl.render(this.scene,this.camera)
+    return this.gl.info.render
+  }
+}

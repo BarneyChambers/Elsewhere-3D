@@ -9,6 +9,8 @@ import {frontRow} from './siege.js'
 import {populateAt,lastVisible,spawnExposed} from './population.js'
 import {infectedGear} from './infected-gear.js'
 import {outfits,profession} from './professions.js'
+import {spawnAttire,unpackAttire} from './wardrobe/encounters.js'
+import {costumeFor} from './wardrobe/costume-loot.js'
 import {spendField} from './field-state.js'
 import {PURSUIT_SPEED,pursuitSpeed} from './pace.js'
 import {recoilDistance} from './combat.js'
@@ -225,7 +227,7 @@ export class Flow{
 // first acquired gear, saw the player or joined a group. JSON omits unused
 // fields, so apply the same defaults on resume without re-rolling any state.
 export function infectedState(z){
-  return {gear:undefined,i:undefined,j:undefined,group:undefined,radius:undefined,
+  return {gear:undefined,attire:undefined,i:undefined,j:undefined,group:undefined,radius:undefined,
     memory:undefined,reroute:undefined,decoy:undefined,press:undefined,onFriend:undefined,...z}
 }
 // The atlas checks native snapshots before JSON encoding. Strip unused
@@ -245,7 +247,8 @@ export function infected(id,p,seed,aggressive=false,outfit=profession(id,seed)){
 function dropBelongings(g,z){
   if(z.dropped)return
   z.dropped=true
-  g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p),z.support,z.gear,z.outfit)
+  const costume=z.attire&&costumeFor(unpackAttire(z.attire).preset)
+  g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p),z.support,z.gear,z.outfit,costume)
 }
 // Reuse a small spatial hash. i,j remain the full cell coordinates, so a
 // distant pursuer carried over from a fast drive cannot alias a neighbour.
@@ -309,6 +312,7 @@ export class Horde{
       d.deferred?.delete(f.id)
       spawned.add(f.id)
       const z=infected(f.id,q,g.seedInt,false,profession(f.id,g.seedInt,d,f.p,group?.site))
+      z.attire=spawnAttire(g,d,z.id,f.p,z.outfit,group?.site)
       if(group)z.group=group.id
       if(f.room){
         z.resident={id:f.room,out:f.out}
@@ -381,6 +385,7 @@ export class Horde{
       const prior=g.round.travellers?.[g.enemies.length]
       const id=prior?.id||'wave/'+(g.wave+1)+'/'+g.enemies.length
       const z=infected(id,p,g.seedInt,forced,prior?.outfit||profession(id,g.seedInt,g.space.get(p),p))
+      z.attire=prior?.attire??spawnAttire(g,g.space.get(p),id,p,z.outfit)
       if(prior){z.hp=prior.hp;z.missing=prior.missing}
       g.enemies.push(z)
     }

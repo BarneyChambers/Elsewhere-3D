@@ -38,8 +38,12 @@ function validKit(k){
 }
 function validPose(m){
   const car=m.car
-  return Object.keys(m).length===(m.kit===undefined?12:13)&&
-    (m.kit===undefined||car===null&&!m.dead&&!m.air&&validKit(m.kit))&&integer(m.seq)&&Array.isArray(m.p)&&m.p.length===2&&
+  const custom=Object.hasOwn(m,'appearance')
+  const equipped=Object.hasOwn(m,'kit')
+  return (!custom||typeof m.appearance==='string'&&m.appearance.length<=8192)&&
+    Object.keys(m).length===12+Number(custom)+Number(equipped)&&
+    (!equipped||car===null&&!m.dead&&!m.air&&validKit(m.kit))&&
+    integer(m.seq)&&Array.isArray(m.p)&&m.p.length===2&&
     m.p.every(n=>near(n,1e8))&&near(m.y,1e5)&&near(m.yaw,Math.PI*2+0.01)&&near(m.speed,1000)&&
     typeof m.crouch==='boolean'&&typeof m.air==='boolean'&&near(m.immersion,1)&&m.immersion>=0&&
     typeof m.dead==='boolean'&&typeof m.paused==='boolean'&&

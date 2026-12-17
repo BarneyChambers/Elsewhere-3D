@@ -1,6 +1,7 @@
 import {button,esc} from './icons.js'
 import {decay,dist,dist2,facing,readableDistance,turn} from './geo.js'
 import {codeLimit,ExpeditionLink,readDescription} from './expedition-link.js'
+import {peerAppearance,readAppearance} from './wardrobe/gameplay.js'
 
 // A connection belongs to one live game. Descriptions, network addresses
 // and peer positions never enter the survivor or the exported world.
@@ -43,10 +44,20 @@ function broadcast(g,s,idle=false){
   checkRally(g,s)
   const [x,z]=g.p
   if(!point(x,z)||!Number.isFinite(g.y)||!Number.isFinite(g.yaw))return
+  if(s.link.wardrobe){
+    const code=peerAppearance(g)
+    if(code!==(s.appearance??'')&&s.link.send(['wardrobe',code]))s.appearance=code
+  }
   s.link.send(['position',x,z,g.y,radians(g.yaw),idle?0:Math.min(12,Math.max(0,g.speed||0)),style(g),
     suits.includes(g.outfit)?g.outfit:'hiker',s.goal?.id??0])
 }
 function receive(g,s,m){
+  if(m[0]==='wardrobe'){
+    if(!s.link.wardrobe||m.length!==2)return false
+    s.wardrobe=readAppearance(m[1])
+    if(s.actor)s.actor.wardrobe=s.wardrobe
+    return true
+  }
   if(m[0]==='rally'){
     const [,id,x,z,y]=m,last=s.goal?.id??0
     // Guest uses even numbers, host uses odd. Concurrent pings converge
@@ -66,7 +77,7 @@ function receive(g,s,m){
     !styles.includes(mode)||!suits.includes(outfit)||!Number.isSafeInteger(id)||id<0||
     s.actor&&s.actor.outfit!==outfit)return false
   const first=!s.actor
-  s.target={p:[x,z],y,yaw,speed,mode,outfit}
+  s.target={p:[x,z],y,yaw,speed,mode,outfit,wardrobe:s.wardrobe}
   if(first||dist2(s.actor.p,s.target.p)>25**2){
     s.actor={...s.target,p:[x,z],velocity:[0,0],attack:0,stagger:0,health:100,vertical:0}
   }

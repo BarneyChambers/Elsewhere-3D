@@ -118,7 +118,8 @@ async function respond(page,req,res,gate,catalog,ready,web){
   }
   if(path==='/healthz')return res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'}).end('ok\n')
   const photo=path.startsWith('/postcards/')
-  const studio=path==='/motors'||path==='/Motor%20Pool.html'
+  const wardrobe=path==='/wardrobe'||path==='/Wardrobe.html'
+  const studio=wardrobe||path==='/motors'||path==='/Motor%20Pool.html'
   if(!photo&&!studio&&!['/','/index.html','/Elsewhere%203D.html'].includes(path))return res.writeHead(404).end()
   if(gate&&!req.headers.cookie?.split(/;\s*/).includes(gate.cookie)){
     if(photo)return res.writeHead(403,{'Cache-Control':'no-store'}).end()
@@ -130,7 +131,7 @@ async function respond(page,req,res,gate,catalog,ready,web){
     return res.end('The current build is not ready. Check the server output and refresh.')
   }
   if(studio){
-    page=motorPool(page)
+    page=wardrobe?join(dirname(motorPool(page)),'Wardrobe.html'):motorPool(page)
     if(!existsSync(page))return res.writeHead(404).end()
     web=null
   }

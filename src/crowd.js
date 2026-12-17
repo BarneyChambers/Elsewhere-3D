@@ -1,3 +1,5 @@
+import {FittingRoom} from './wardrobe/live.js'
+import {costumeFor} from './wardrobe/costume-loot.js'
 import * as THREE from 'three'
 import {uploadInstances} from './instance-upload.js'
 import {loadRig} from './survivor.js'
@@ -385,6 +387,7 @@ export class Crowd{
     const bank=GAME_FILES.crowd?await readBank(GAME_FILES.crowd,count,capacity):null
     const rigs=bank?.rigs??await Promise.all(library.map(loadRig))
     const joints=rigs[0].mesh.skeleton.bones.length
+    this.fittings=new FittingRoom(view,rigs,true)
     // Store two poses side by side to keep every live body and the
     // additional gaits below WebGL 2's minimum 2048px texture limit.
     const height=Math.ceil((count+capacity)/2)
@@ -419,7 +422,7 @@ export class Crowd{
     this.submitted=0
     for(const b of this.bands){
       if(b.count===b.bodies)b.count=b.inFrame
-      b.visible=b.count>0
+      b.visible=b.count>(b.fittedCount||0)
       this.submitted+=Math.min(b.count,b.bodies)
     }
   }
@@ -429,7 +432,8 @@ export class Crowd{
     this.bloodOn.value=view.settings.blood===false?0:1
     this.wounds.begin()
     this.packs.begin()
-    for(const m of this.bands)m.count=m.inFrame=m.bodies=0
+    this.fittings?.begin()
+    for(const m of this.bands)m.count=m.inFrame=m.bodies=m.fittedCount=0
     const near=[8,12,18][q]**2,mid=[21,35,50][q]**2,limit=crowdRange[q]**2
     const ahead=g.aim?.axis?[g.aim.axis[0],g.aim.axis[2]]:facing(g.camYaw),buffer=this.visible
     const cx=view.cam.position.x+origin[0],cz=view.cam.position.z+origin[1]
@@ -466,6 +470,10 @@ export class Crowd{
       const area=cameraDistance/(z.scale*z.scale)+.17*d
       entry.priority=area*(threat?.29:1)*(keep?.72:1)+(inside&&forward?0:inside?190:460)
       if(z.attack>0&&inside&&d<16)entry.priority-=42
+      // A collectible must remain recognisable in a dense crowd. Keep
+      // the same draw budget and reserve a visible slot for its outfit.
+      entry.costume=costumeFor(z.attire&1023)
+      if(inside&&entry.costume)entry.priority=Math.min(entry.priority,1)
       buffer.push(entry)
     }
     buffer.sort(byPriority)
@@ -480,7 +488,7 @@ export class Crowd{
       b.bodies++
     }
     for(const b of this.bands)b.count=b.inFrame
-    for(const {z,d,cameraDistance,lod,slot:reserved,y} of buffer){
+    for(const {z,d,cameraDistance,lod,slot:reserved,y,costume} of buffer){
       const model=(z.model-1)%4,b=this.bands[model*3+lod],i=reserved<0?b.count++:reserved
       this.visibleCount++
       let track=this.blends.get(z)
@@ -552,10 +560,11 @@ export class Crowd{
         a[15]*=lensCoverage(z.p[0]-cx,z.p[1]-cz,cam.position.y-y,scale,axisX,axisZ,reach)
       }
       a[12]=z.p[0]-origin[0];a[13]=y;a[14]=z.p[1]-origin[1]
-      if(gear&&garment<.5)this.packs.add(gear,model,m,crossPose,i)
+      if(gear&&garment<.5&&!costume)this.packs.add(gear,model,m,crossPose,i)
       wallContact(g,z,y,facade,opening,i)
       if(z.missing&&lod<2)this.wounds.caps(this.live,z,m,b.geometry)
       b.setMatrixAt(i,m)
+      if(reserved>=0)this.fittings?.show(g,z,model,lod,b,i,m)
       b.setColorAt(i,this.tint[z.model-1])
       if(d<144&&hits<10)view.uniforms.soles.value[hits++].set(a[12],y,a[14],1)
     }
@@ -563,7 +572,7 @@ export class Crowd{
     this.packs.flush()
     this.live.flush()
     for(const b of this.bands){
-      b.visible=b.count>0
+      b.visible=b.count>b.fittedCount
       if(!b.count)continue
       uploadInstances(b.instanceMatrix,b.count)
       uploadInstances(b.instanceColor,b.count)

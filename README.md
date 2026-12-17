@@ -1,5 +1,7 @@
 # Elsewhere 3D
 
+**[Wardrobe](docs/Wardrobe.md)** lets you inspect 140 looks, mix 369 pieces and preview civilian or infected populations. Run `pnpm wardrobe` and open `dist/Wardrobe.html`, or visit [/wardrobe](http://127.0.0.1:4173/wardrobe) after building and starting the game. Use **Face** for portraits and **Gallery → Rare costumes** for the twenty collectible sets. Use **J → Condition → Wardrobe** to change a survivor's appearance or paste a saved look.
+
 [Elsewhere Wiki](docs/Wiki.md) · [Code map](CODEMAP.md) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md) · [Geography](docs/Geography.md)
 
 Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wiki.html`. Open it offline, or run `pnpm wiki --serve` for [the local wiki](http://127.0.0.1:4176/). It pairs player guides with sources and tests in both projects. The car, bike, item and occupation pages come from game data. The feature log and both code maps supply the implementation index. Rebuilding the production review also refreshes the wiki.

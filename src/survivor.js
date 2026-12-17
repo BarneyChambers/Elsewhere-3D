@@ -1,4 +1,5 @@
 import {Helmet} from './cycles/helmet.js'
+import {fitSurvivor} from './wardrobe/live.js'
 import {fitWorkwear} from './workwear.js'
 import {shellFit} from './outerwear.js'
 import {FieldPose} from './field-pose.js'
@@ -78,6 +79,7 @@ export class Survivor{
   }
   constructor(view,name,{root,mesh,animations,patch}){
     this.name=name;this.root=root;this.mesh=mesh
+    this.view=view
     const base=mesh.material
     mesh.layers.enable(1);mesh.layers.enable(3)
     if(name==='hiker')fitSleeves(mesh)
@@ -162,6 +164,7 @@ export class Survivor{
   pose(g,t,dt){
     const mounting=g.board?.bike
     this.helmet.fit(mounting?g.vehicles[g.board.id]:g.driving?g.vehicles[g.driving]:null)
+    fitSurvivor(this,g)
     const outfit=g.equip
     this.carry.set(({satchel:1,flightbag:1,postbag:1,pack:2,ruck:3})[outfit.back]||0,outfit.legs==='cargo'?1:0)
     this.fitCoat?.(this.carry.x<2)
@@ -439,6 +442,8 @@ export class Survivor{
     }
   }
   dispose(){
+    this.clothes?.geometry.dispose()
+    this.outfitMaterial?.dispose()
     this.root.removeFromParent()
     this.helmet.dispose()
     this.mixer.stopAllAction()

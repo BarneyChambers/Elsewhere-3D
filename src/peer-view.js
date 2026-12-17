@@ -202,6 +202,7 @@ export class PeerView{
       return null
     }
     s.p=at.p;s.y=at.y;s.yaw=s.camYaw=at.yaw;s.time=g.time
+    s.wardrobe=a.wardrobe
     s.speed=car||chair||a.paused?0:a.speed
     s.velocity[0]=Math.sin(a.yaw)*s.speed;s.velocity[1]=-Math.cos(a.yaw)*s.speed
     s.crouch=a.crouch;s.air=a.air;s.immersion=a.immersion||0;s.swimming=s.immersion>.28

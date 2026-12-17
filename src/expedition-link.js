@@ -16,7 +16,7 @@ export function readDescription(text,seed,room){
   if(a.generator!==GENERATOR_ID)throw Error('Different atlas version. Use matching builds.')
   if(a.type!==(room?'answer':'offer'))throw Error(room?'Paste the guest’s answer.':'Paste the host’s invitation.')
   if(room&&a.room!==room)throw Error('That answer belongs to another invitation.')
-  return {type:a.type,room:a.room,sdp:a.sdp}
+  return {type:a.type,room:a.room,sdp:a.sdp,wardrobe:a.wardrobe===1}
 }
 function servers(address){
   if(!address)return []
@@ -61,7 +61,8 @@ export class ExpeditionLink {
       const now=Date.now()
       if(now-start>=1000){start=now;count=0}
       try{
-        if(typeof data!=='string'||data.length>1024||++count>80)throw Error()
+        const max=this.open&&typeof data==='string'&&data.startsWith('["wardrobe",')?16384:1024
+        if(typeof data!=='string'||data.length>max||++count>80)throw Error()
         const m=JSON.parse(data)
         if(!Array.isArray(m))throw Error()
         if(!this.open){
@@ -85,7 +86,10 @@ export class ExpeditionLink {
   }
   async describe(offer){
     const peer=this.peer
-    if(offer)await peer.setRemoteDescription({type:'offer',sdp:offer.sdp})
+    if(offer){
+      this.wardrobe=offer.wardrobe
+      await peer.setRemoteDescription({type:'offer',sdp:offer.sdp})
+    }
     await peer.setLocalDescription(offer?await peer.createAnswer():await peer.createOffer())
     if(!this.closed&&peer.iceGatheringState!=='complete')await new Promise(resolve=>{
       const finish=this.finishGathering=()=>{
@@ -99,11 +103,12 @@ export class ExpeditionLink {
     if(this.closed)return
     const {type,sdp}=peer.localDescription
     if(!/^a=candidate:/m.test(sdp))throw Error('No network candidates')
-    const code=JSON.stringify({protocol,room:this.room,generator:GENERATOR_ID,seed:this.seed,type,sdp})
+    const code=JSON.stringify({protocol,room:this.room,generator:GENERATOR_ID,seed:this.seed,type,sdp,wardrobe:1})
     if(code.length>codeLimit)throw Error('Oversized invitation')
     return code
   }
   async accept(answer){
+    this.wardrobe=answer.wardrobe
     await this.peer.setRemoteDescription({type:'answer',sdp:answer.sdp})
     if(!this.open)this.deadline=Date.now()+45000
   }

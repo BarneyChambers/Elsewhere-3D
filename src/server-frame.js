@@ -2,6 +2,7 @@ import {dist2,facing,turn} from './geo.js'
 import {makeAnimal,species} from './habitats.js'
 import {infected} from './horde.js'
 import {openSource,pendingPanel} from './server-actions.js'
+import {appearanceCode,readAppearance} from './wardrobe/gameplay.js'
 import {nearbyDoors} from './pocket-doors.js'
 import {cleanOptics} from './weapon-design.js'
 
@@ -34,14 +35,14 @@ function actors(g){
   const rows=g.enemies.filter(z=>(z.hp>0||g.time-z.deadTime<5)&&dist2(z.p,g.p)<=93**2)
   return nearest(g.p,rows,56).map(z=>[z.id,z.outfit,...point(z.p),z.floorY==null?null:round(z.floorY),
     round(z.yaw),round(z.hp),round(z.speed),round(z.attack),round(z.fall),round(z.phase),round(z.stagger),
-    z.missing||0,z.deadTime??null,z.alert||0,z.gear??null])
+    z.missing||0,z.deadTime??null,z.alert||0,z.gear??null,z.attire??null])
 }
 function crowd(g,rows){
   const current=new Map(g.enemies.map(z=>[z.id,z]))
-  g.enemies=rows.map(([id,outfit,x,z,floor,yaw,hp,speed,attack,fall,phase,stagger,missing,deadTime,alert,gear])=>{
+  g.enemies=rows.map(([id,outfit,x,z,floor,yaw,hp,speed,attack,fall,phase,stagger,missing,deadTime,alert,gear,attire])=>{
     const p=[x,z],a=current.get(id)||infected(id,p,g.seedInt,false,outfit)
     Object.assign(a,{p,outfit,floorY:floor??undefined,yaw,hp,speed,attack,fall,phase,stagger,missing,alert,
-      gear:gear??undefined,deadTime:deadTime??undefined})
+      gear:gear??undefined,attire:attire??undefined,deadTime:deadTime??undefined})
     return a
   })
 }
@@ -87,7 +88,7 @@ function stock(g,source){
 function streets(g){
   const rows=(pool,r,n)=>nearest(g.p,[...pool.values()].filter(near(g.p,r)),n).map(v=>{
     const pose=[v.id,...point(v.p),round(v.y),round(v.yaw),round(v.v),round(v.travel)]
-    if(v.walk)return [...pose,v.seed]
+    if(v.walk)return [...pose,v.seed,v.attire??null]
     return [...pose,v.model,v.variant,round(v.fuel),v.gear,round(v.wheelAngle),
       !!v.parked,!!v.headlights,!!v.brake,v.signal||0,v.signalStart||0,v.signalUntil||0]
   })
@@ -110,6 +111,7 @@ function receiveStreets(g,[cars,people]){
         roads.frames.set(a,{out:Object.create(a),p:a.p,y:a.y,yaw:a.yaw,travel:a.travel,t:-1})
       }
       Object.assign(a,{p:[x,z],u:facing(yaw),y,yaw,v,travel})
+      if(walk)a.attire=variant??undefined
       if(!walk){
         Object.assign(a,{gear,wheelAngle,parked,headlights,brake,signal,signalStart,signalUntil,ride:undefined})
         if(!rebuild)g.space.reposition(a)
@@ -171,6 +173,7 @@ export function makeFrame(g,context={}){
   channel('pack',select(g,packFields),22000)
   // Keep the complete preference map out of routine ammo updates.
   channel('gunOptics',g.gunOptics)
+  channel('appearance',appearanceCode(g.wardrobe),65536)
   // These actions spend materials. Reconcile the journal and pack together,
   // including clearing a released shelter or a rejected predicted claim.
   for(const key of journalFields)channel(key,g[key]??null,36000)
@@ -316,6 +319,11 @@ export function applyFrame(g,f,context={}){
       g.gunOptics=optics
       refresh=true
     }
+  }
+  if(Object.hasOwn(f,'appearance')&&f.appearance!==appearanceCode(g.wardrobe)){
+    if(f.appearance)g.wardrobe=readAppearance(f.appearance,true)
+    else delete g.wardrobe
+    refresh=true
   }
   if(f.structures){
     g.structures=g.structures.filter(b=>dist2(g.p,b.p)>220**2&&!f.structures.some(a=>a.id===b.id)).concat(f.structures)

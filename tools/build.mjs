@@ -1,5 +1,6 @@
 import {packCharacters} from './character-pack.mjs'
 import {motorPool} from './motor-pool.mjs'
+import {wardrobe} from './wardrobe.mjs'
 import {checkBuildPin} from './pin.mjs'
 import {postcards} from '../src/postcards.js'
 import {formationCards} from './formation-guide.mjs'
@@ -86,7 +87,7 @@ export async function compile(){
   writeFileSync(target+'.new',html)
   renameSync(target+'.new',target)
   console.log('Built '+target+' · '+(Buffer.byteLength(html)/1048576).toFixed(2)+' MiB · inline WebGL game + atlas')
-  if(!process.env.PREVIEW)await motorPool()
+  if(!process.env.PREVIEW)await Promise.all([motorPool(),wardrobe()])
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))await compile()
 
