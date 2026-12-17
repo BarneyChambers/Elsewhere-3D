@@ -3,15 +3,15 @@
 ## Play together
 
 1. Open the private host shortcut in Chrome. Choose **New world** if you have worlds already. **Exploration** is a good first trip. **Survival** adds infection, needs and nearby infected.
-2. Select **Create world → Copy invite**. Send the copied link to one trusted guest. Keep the owner launcher private. The guest can bookmark the link for later. Anyone holding it can play as that character.
+2. Select **Create world → Copy invite**. Select a separate guest number for each trusted friend. Send each friend only their own link. Keep the owner launcher private. The guest can bookmark the link for later. Anyone holding it can play as that character.
 3. Select **Enter world**. Your guest opens the invite, chooses a name and outfit on the first visit and selects **Join world**. Both browsers need WebGL 2.
 4. Walk with **W A S D**, interact with **E** and open your pack with **Tab**. Press **Esc** for your invite, server status and **Meet near** when you’re both on foot. **The world keeps running in menus.** Find a safe place before opening one in Survival.
-5. Choose **Esc → Save and leave**. Wait for the menu. Either person may stay online. Reopen the host shortcut and select **Play** to continue. The guest uses the original invite. Reopen the shortcut if you refresh the host tab.
+5. Choose **Esc → Save and leave**. Wait for the menu. Other players may stay online. Reopen the host shortcut and select **Play** to continue. The guest uses the original invite. Reopen the shortcut if you refresh the host tab.
 
 ### Build and drive together
 
-- In Exploration, find the **Camping supplies** near the starting point. Stand close, press **Tab**, take the barricade and place it while facing clear ground. Doors, repairs, player construction, drops and stash contents belong to the world. Either player can interact with them.
-- In Exploration use **Shift + V** to spawn a car, motorbike or bicycle on open ground. Press **E** to take the driver's seat or lift and mount a fallen bike. Press **Shift + E** when getting off a bike to leave it upright. Each world allows 36 custom vehicles. Both players share parked vehicles, fuel, damage, cargo and trailers.
+- In Exploration, find the **Camping supplies** near the starting point. Stand close, press **Tab**, take the barricade and place it while facing clear ground. Doors, repairs, player construction, drops and stash contents belong to the world. Anyone in the world can interact with them.
+- In Exploration use **Shift + V** to spawn a car, motorbike or bicycle on open ground. Press **E** to take the driver's seat or lift and mount a fallen bike. Press **Shift + E** when getting off a bike to leave it upright. Each world allows 36 custom vehicles. Nearby players share parked vehicles, fuel, damage, cargo and trailers.
 - Visit **/motors** or **/wardrobe** on the same host to browse the vehicle and clothing studios. Private hosts apply the game's invitation check to both pages.
 - Have the driver stop. The second player stands next to the car and presses **Shift + E** to ride. Press **E** to get out after the driver stops. The driver keeps control of steering. A departing driver parks the vehicle and releases the passenger. Saved characters resume on foot.
 - **Esc → Export save** still makes a personal solo copy. Browser solo slots are separate. Local cosmetic preferences and photo prints stay outside online checkpoints.
@@ -26,45 +26,56 @@ flowchart LR
   E <--> R["Node gateway and seat admission"]
   R <--> W["Room worker · 30 Hz"]
   W <--> A["Atlas and terrain worker"]
-  W --> S["Shared entities and two personal saves"]
+  W --> S["Shared entities and private survivors"]
   S --> R
   R <-->|"One writer"| D[("SQLite WAL")]
   D -->|"Daily backup"| B["Seven verified snapshots"]
 ```
 
-**Authority.** Each occupied world has one simulation worker. The gateway checks the browser protocol and packaged build, assigns private seats, enforces origin and message limits, and routes commands by connection generation. Browsers send held controls, camera direction and actions. The server runs the game rules, movement and collision, survival, weather, construction, vehicle physics, wildlife and infected. It rejects browser poses, shared-state snapshots and client-authored saves. A menu sends neutral controls. An absent input stream becomes neutral after 900 ms. Empty worlds save and unload.
+### Inputs, simulation and authority
 
-**Simulation.** Each player has their own character and a streaming ring of nine terrain sectors. A second worker generates and caches terrain using the pinned Elsewhere atlas. Actors in overlapping areas are assigned to one simulation step. Both characters refer to the same construction, drops, ordinary containers, vehicles and door state. A single simulation loop orders competing actions. Atlas travel is available in Exploration. Public transport resolves the ticket and time on the server, skipping the solo ride animation.
+The browser owns the mouse, camera, local aiming, recoil, audio, particles, decals and speculative impacts. The game consumes input and advances the same movement routines offline and online before submitting each draw. Rendering follows requestAnimationFrame. Ordinary controls are sampled at up to 25 Hz with immediate edges. Only the latest held state matters. Discrete tap, shove and jump edges survive coalescing. A paused client sends neutral controls. After 900 ms of silence the server neutralizes input. The browser never waits for an acknowledgement to draw.
 
-**Rendering and traffic.** Browsers still generate visual terrain and predict their own movement and controls. Server frames reconcile predictions about ten times per second, with a full refresh every 16 frames. Peer motion is interpolated about 105 ms behind receipt. The server prioritizes nearby entities and limits each view to 56 infected within 93 m, 32 animals within 162 m, 128 structures within 220 m and up to 48 relevant cars. Dense areas can exceed these limits. Inbound messages are capped at 16 KiB. The gateway disconnects a client if outbound data accumulates past 1 MiB. A fresh connection gets a new baseline.
+The gateway checks the WebSocket origin, build, protocol, connection generation, sequence and limits. The room worker owns movement legality, terrain collision, health, ammunition, loot, AI, construction, vehicle seats and persistent changes. A separate atlas worker builds terrain. Each survivor streams a nine-sector collision ring. Predictive loading favors the destination of fast vehicles. Traffic, wildlife, doors, containers, structures and nearby infected share room objects. Cameras are never set by corrections.
 
-**Street life.** Nearby players see the same moving cars and pedestrians. Separate areas share a single sequence of identifiers so a traffic collision can transfer a car to the persistent fleet exactly once. Each browser interpolates up to 48 traffic cars within 180 m and 64 pedestrians within 125 m.
+A server step consumes only controls received for a live seat. The worker acknowledges the applied sequence and duration held, advances at 20, 30 or 60 Hz with physics substeps and caps accumulated lag at four ticks. Recipients have staggered send phases. At default rates they each get 10 snapshots per second. F8 shows the last observed step and replication batch cost, not a whole-room percentile. The simulation count and active seat count can differ from open sockets.
 
-**Storage and recovery.** The gateway commits the shared world and all present characters together in one SQLite transaction. The revision check rejects stale writes. Saves run roughly every 12 seconds, after important actions, on demand and when leaving. A sudden crash can lose changes since the last successful commit. A recorded death starts a fresh character next time. Short outages can recover automatically. A longer failure may require reopening the shortcut or invite. A single node is still a failure domain.
+The client records up to 240 substeps, discards acknowledged movement and replays at most one second of residual horizontal strides against local collision. It replays jump velocity and actual driven displacements, never purchases, shots, audio or loot. Small moving errors under 2.5 cm are tolerated. Normal corrections blend by 22%, larger ones by 55%. Errors above 2.5 m on foot or 6 m driving, death and seat transitions reset position. Vehicle replay approximates the travelled path. It does not run a second collision or damage simulation. Passengers follow the interpolated driver.
 
-**Upgrades.** Back up the data volume first. Previous private online saves are merged as characters return. If two versions of the same generated vehicle conflict, the first loaded copy wins. Older releases cannot read the new dedicated save format. To revert, restore the matching pre-upgrade snapshot as well as the release. Keep the atlas and client build together. This deployment supports two trusted people per room. It has no public matchmaking, account recovery or multi-node failover.
+### Protocol and convergence
 
-## Build and verify
+The gateway accepts ordered JSON over secure WebSockets on /ws. Protocol 2 retains the old envelope. The packaged SHA-256 build prevents older clients joining. The client sends the pinned atlas contract with the handshake. The dedicated welcome echoes its identity including seed, mode, nonce, 128 m sector size, east and south axes and generator digest. Sector coordinates use centre rounding on both sides. The existing atlas generator and save identity did not change in this networking patch. Browser builds and the worker must be deployed together.
 
-Use Node 24 for durable worlds and backups and pnpm with the pinned Elsewhere checkout.
+- A host or invited seat receives one private token. A reconnect supersedes the previous socket generation. A durable world can reclaim the original invitation after a server restart. On reconnect or travel the browser replaces its entire local baseline. Temporary loss retries for up to 45 seconds. A server restart into a new build requires reloading the game.
+- Controls and actions share a monotonic sequence. Repeats cannot apply a second time. Decisions accompany the next frame. Key, inventory and world edits invalidate affected channels so even a rejected prediction can converge. Saves carry a separate sequence and await a committed SQLite revision.
+- Each observer receives nearby poses on entry at 185 m and departure beyond 210 m, including the driver for a passenger. Two-person frames retain a named peer field. Larger rooms use compact rows with a public seat and connection generation. Outfit identity travels on change or refresh. Timestamped shot, reload, gesture, equipment, injury, vehicle and jump events have their own sequence. Clients adapt playback to sender cadence and jitter and extrapolate for at most 90 ms. Full rigs go to the closest 3, 5 or 7 actors by quality. Other visible characters use instanced animation.
+- Infected use receiver-local handles, explicit enter and remove rows and up to 256 absolute 24-byte records per frame wrapped in base64. Coordinates are centimetres relative to a double-precision observer. New identities are limited to 96 per frame. Health, attacks and reactions take priority over staggered distant updates. Interest enters at 93 m and leaves beyond 105 m. Dynamic presentation interpolates transforms for up to 110 ms. The rig bank draws up to 250 prioritized infected. An overloaded view can display fewer entities than the simulation owns.
+- The simulation assigns one target per infected, preserves a committed bite, shares gunshot awareness and collision bins and staggers distant updates. Each nearby player can attack the same object. A kill updates the shared killed set and creates loot only on the server. Dedicated players do not independently run the horde, mission, survival or wildlife loops.
+- A shot carries its serial, equipped weapon, camera-relative ray and server-issued view sequence. The browser predicts ammunition, recoil, sound and reaction immediately. The server bounds origin and direction, checks weapons, ammo, cooldown and obstacles, and reconstructs available target poses from up to 16 frames within 400 ms. Unavailable history uses current geometry. The shot cannot supply damage, loot or target authority. Results and authoritative rounds repeat for five snapshots. Projectile launches and terminal outcomes share the serial. Up to 64 recent traces remain on the client.
+- Ordinary state channels compare serialized values and periodically refresh. Infected and peer dictionaries depend on ordered delivery until a new connection or area baseline. A slow socket above 1 MiB is disconnected for recovery. Inputs coalesce above 32 KiB. Reliable WebSocket traffic still experiences TCP head-of-line blocking. A datagram migration would require independent baselines, retransmission for transactions and changes to the TLS edge. No production QUIC or WebRTC comparison was performed.
+- Private invitations are bearer credentials. Keep them off shared screens and out of logs. The first guest retains the original world link. Further guests have distinct random links in the additive world_members table. SQLite WAL commits the world and active characters together at one checked revision. Empty worlds unload. Commits run on request, on departure, roughly every 12 seconds and after dirty actions. One crash can lose uncommitted changes. There is no account service or public PvP trust profile.
+
+### Diagnostics and reproduction
+
+Press **F8** in a dedicated game to toggle timing, queue, actor and shot diagnostics. White and gold dots compare the local and server positions, blue marks peers, red marks infected. Fire while open to inspect sampled impact and hit capsules. Report the shot number, outcome and rewind together with build and RTT. Browser event-to-draw and audio dispatch measurements end at submission. They cannot measure monitor scan-out, speaker output or TCP packet loss. Frame sequence gaps are a separate diagnostic.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm atlas:check
-pnpm build
-DEDICATED=1 WORLD_DIR=.cache/worlds pnpm start
+node tools/net-load.mjs 50 250 30 300
+node tools/net-load.mjs 100 500 30 90 spread
+node tools/net-sockets.mjs --tls --players 10 --seconds 10 --rtt 100 --jitter 10 --loss 3 --duplicate 5 --survival --restart
+node tools/net-sockets.mjs --tls --players 2 --seconds 120 --rtt 250 --jitter 25 --loss 5 --kbps 1200 --sustain --restart
+node tools/net-sockets.mjs --tls --players 50 --heap 2048 --survival --horde 250 --seconds 12 --rtt 100 --jitter 10 --loss 3 --duplicate 5 --restart
+node tools/net-sockets.mjs --tls --players 100 --heap 4096 --survival --horde 500 --together --seconds 12 --rtt 100 --jitter 10 --loss 3 --duplicate 5 --restart
+node tools/net-sockets.mjs --tls --players 200 --heap 8192 --survival --horde 1000 --together --seconds 12 --rtt 100 --jitter 10 --loss 3 --duplicate 5 --restart
+node tools/net-browser.mjs . report.json 12 2 0,20,50,100,150,250
+bash tools/net-loss.sh 5 --players 2 --seconds 12 --survival --restart --rtt 100 --jitter 10 --duplicate 3
 ```
 
-Open [the local game](http://127.0.0.1:4173/?capture=off). A loopback invite works on that computer only. For an automated check, use separate browser contexts with `?capture=off` before the fragment. Check the two markers, walk, open a door, transfer a dropped stack, interrupt the guest connection, then save and leave as owner. Check that the guest can continue, save, leave and return after a server restart. Never request pointer lock in automated checks.
+Run the benchmarks from the full checkout on Node 24. The 100- and 200-seat exercises are overload tests for a separate workstation with ample memory. The flat benchmark runs production physics against test geometry. The socket harness starts a loopback world and generates an ephemeral TLS certificate using OpenSSL. Its loss option holds ordered messages for another RTT. The optional horde fixture tops up reachable spawns once at first full attendance. Use --together to wait for every client's terrain before activation. These hooks live only in the load generator.
 
-```sh
-pnpm lint
-pnpm test
-pnpm codemap:check
-node --test tests/dedicated-room.test.mjs tests/server-actions.test.mjs tests/shared-state.test.mjs tests/world-engine.test.mjs
-```
+The browser benchmark requires Playwright and Chrome. It instruments a copy of the built page in two separate headless WebGL contexts with pointer capture off. Extra seats are bots. The final shell command uses actual packet drops on loopback in an isolated Linux user and network namespace. It requires unprivileged namespaces, iproute2, iptables with conntrack and statistic, and an accessible Node installation. It exits if the network namespace is shared or anything besides loopback is present. The rule disappears with the namespace. Packet counts include acknowledgements and retransmissions.
 
-The dedicated room test starts real sockets and atlas workers, takes supplies, builds a barricade, spawns a car and reopens the world after restart. Check the round trip and local frame rate from each player’s network. The legacy relay benchmark measures a different workload.
+See [measurements](Network-results.md) for results and [acceptance](Network-checklist.md) for limits.
 
 ## Hosting options
 
@@ -79,18 +90,57 @@ export HOST_KEY="$(openssl rand -hex 32)"
 docker run -d --name elsewhere3d --restart unless-stopped --read-only \
   --memory=4g --cpus=3 -p 127.0.0.1:4173:4173 \
   -v elsewhere-worlds:/data -e DEDICATED=1 -e WORLD_DIR=/data \
-  -e PUBLIC_ORIGIN -e HOST_KEY -e MAX_ROOMS=4 elsewhere3d:coop
+  -e PUBLIC_ORIGIN -e HOST_KEY -e MAX_ROOMS=4 -e MAX_PLAYERS=50 \
+  -e SERVER_SEATS=50 -e ROOM_HEAP_MB=2048 -e NET_METRICS=1 elsewhere3d:coop
 ```
 
 Proxy the entire origin to port 4173 with HTTPS, WebSocket upgrades on `/ws` and an idle timeout above 60 seconds. The host link is `https://play.example.com/#host=<HOST_KEY>`. Keep the key out of source control and the game bundle. Use `GET /healthz` to check availability. Without a host key, anyone who can reach the server can create a room. Do not expose the development watcher.
 
-**Single-node K3s.** The manifests in `deploy/` assume Traefik's web and websecure entry points, its TCP routing CRD and a default storage class. Create namespace `elsewhere3d` and secret `creator` with a `key` field containing 64 random lowercase hex characters. Substitute the DNS name for `GAME_HOST` in both manifests and an immutable release directory name for `RELEASE_ID` in `game.yaml`. Stage `dist/Elsewhere 3D.html`, its `.gz` and `.play.gz` siblings, the packaged `tools` directory and `node_modules/ws` under `/opt/elsewhere3d/releases/RELEASE_ID`. Use `node tools/serve.mjs --compress` after updating the HTML. The command prepares the complete and browser downloads. Both gzip files must be at least as new as the HTML.
+### Single-node K3s
 
-Apply the rendered ingress and game manifests. Traefik dispatches only the named host. Caddy terminates TLS with persistent certificate storage. The game runs unprivileged with a read-only release mount, no service account token, no egress and ingress limited to the edge pod. Check `kubectl -n elsewhere3d get pods,pvc`, the HTTPS health response and a two-client room. Use a new release path for each update. Roll back by reapplying the previous manifest while its directory remains available. Allow both players to save before planned restarts. Keep the data volume and host key across releases. Scale the game deployment to zero to pause play without deleting certificates or releases.
+The deploy directory assumes Traefik's web and websecure entry points, its TCP routing CRD and a default storage class. The existing namespace is elsewhere3d. Keep the creator secret with its 64-character lowercase hexadecimal key. Keep its contents outside the checkout, shell history and deployment manifests. Traefik routes just the named host. Caddy terminates TLS using persistent certificate storage. The unprivileged game has a read-only release mount, no service account token, no egress and ingress limited to the edge pod.
+
+The current deployment limits the game pod to three CPUs and 4 GiB. MAX_PLAYERS limits each room to 2–200 seats. SERVER_SEATS caps simultaneously loaded seats across rooms. If omitted, it defaults to MAX_PLAYERS times MAX_ROOMS. The supplied manifest sets both player limits to 50, MAX_ROOMS to four and ROOM_HEAP_MB to 2048 per simulation worker. These are admission limits. They cannot guarantee frame rate or sufficient memory for four populated rooms. Treat 25 as the largest short Survival run here with full snapshot cadence on the current server at the default tick rate. SIM_HZ accepts 20, 30 or 60. SNAPSHOT_HZ accepts 5–20. Default settings are 30 and 10. Lower tick rates extend a simulation step and delay authority. Do not change them mid-session.
+
+Prepare each new release in the portable directory. Use a unique immutable release name even for server-only updates. A client hash may repeat when only server scripts change. Record the checksum of the archive independently and compare after transfer.
+
+```sh
+node tools/serve.mjs --compress
+node tools/check-release.mjs
+find deploy tools node_modules/ws dist -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+tar -cf ../server.tar SHA256SUMS deploy tools node_modules/ws dist
+sha256sum ../server.tar
+```
+
+On the node extract into a fresh /opt/elsewhere3d/releases/RELEASE_ID directory. The game runs as UID 1000. Grant read access to release assets only. The three HTML files, full gzip copies and compact play gzip must be together, with gzip times at least as new as the associated HTML. For a first installation create the namespace and creator secret, render GAME_HOST in both manifests and RELEASE_ID in game.yaml, keep the rendered game manifest in /opt/elsewhere3d/setup/game-RELEASE_ID.yaml and apply both manifests.
+
+For upgrades set NEW, OLD and HOST to the new directory name, previous directory name and public DNS name. Use a maintenance window. The script verifies the release, checks the live path and validates the manifest on the API server. It makes an integrity-checked SQLite backup under a distinct before- directory, opens characters on a private copy and tests three clients and a save. The optional activation repeats that preflight and refuses to switch with an established client on port 4173. The Recreate deployment has a brief availability gap. Have everyone save and leave first.
+
+```sh
+cd "/opt/elsewhere3d/releases/$NEW"
+bash deploy/release.sh "$NEW" "$OLD" "$HOST"
+bash deploy/release.sh "$NEW" "$OLD" "$HOST" --activate
+kubectl -n elsewhere3d get pods,pvc,jobs
+kubectl -n elsewhere3d top pods
+kubectl -n elsewhere3d logs deployment/game --since=10m | grep '"event"'
+curl --retry 4 --retry-delay 2 -fsS "https://$HOST/healthz"
+```
+
+Check the ready event against RELEASE and the complete build digest. Test the private download gate and use two fresh clients to verify visibility, shots, save and reconnect. Health alone checks HTTP availability. NET_METRICS=1 emits gateway utilization, sockets, queued bytes and process RSS every heartbeat, simulation samples about every five seconds and checkpoint status and write time. Watch for accumulating late counts, rising queues, failed checkpoints, missing daily jobs, memory pressure or restarts. Inspect the trend across active play, since the late count can also increment during initial loading. Each running room should be well inside its tick budget including replication work. Investigate if that cost repeatedly approaches 33 ms at 30 Hz. Avoid logging invitations, packet bodies or world identifiers.
+
+For rollback while preserving the current database, stop admissions and let all players save and leave. Keep the latest snapshot and previous immutable directory. Reapplying the prior manifest also reverts the backup job. Confirm the path and test after the switch. The original host and first guest columns remain readable. Older binaries cannot serve the extra seats. Avoid resuming general play on the old release until the impact on those characters has been reviewed.
+
+```sh
+kubectl -n elsewhere3d apply -f "/opt/elsewhere3d/setup/game-$OLD.yaml"
+kubectl -n elsewhere3d rollout status deployment/game --timeout=150s
+curl --retry 4 --retry-delay 2 -fsS "https://$HOST/healthz"
+```
+
+To pause service without removing storage or certificates, scale the game deployment to zero. Retain one writer on resumption. The normal 45-second termination window allows the server to stop admission, finish simulation checkpoints and close SQLite. A forced termination can lose the latest uncommitted changes.
 
 **Storage and recovery.** The single writer uses `WORLD_DIR/worlds.sqlite`. Set `MAX_WORLDS` to bound saved worlds (default 128) and `MAX_ROOMS` to limit concurrent rooms. K3s uses two local persistent volumes. A scheduled job at 04:27 UTC takes a consistent SQLite snapshot, runs an integrity check, then rotates the most recent seven dated files. The game cannot write to the snapshot volume. On Docker run `node tools/backup-worlds.mjs /data /snapshots` in a separately scheduled container with the data volume mounted read-only and a writable backup volume.
 
-For recovery, stop the writer and preserve the database and its WAL and SHM siblings together. Restore a verified dated copy into an empty data directory as `worlds.sqlite`, owned by the game user (UID 1000) with mode 0600. Start one writer on a compatible release. Check a saved world and its invitation. Keep the previous files until both characters are verified. Protect backups like invitations and arrange encrypted off-machine copies for disk failure recovery. The supplied deployment stores backups on the same server.
+For recovery, stop the writer and preserve the database and its WAL and SHM siblings together. Restore a verified dated copy into an empty data directory as `worlds.sqlite`, owned by the game user (UID 1000) with mode 0600. Start one writer on a compatible release. Check a saved world and its invitation. Keep the previous files until all characters are verified. Protect backups like invitations and arrange encrypted off-machine copies for disk failure recovery. The supplied deployment stores backups on the same server.
 
 **Legacy compatibility.** Set both `DEDICATED=1` and `WORLD_DIR` for server simulation. Omitting the dedicated flag runs the older browser-led relay. Use a separate data directory for legacy worlds. Without a directory the rooms are temporary.
 

@@ -1,108 +1,20 @@
-import {bikeBoard} from './cycles/mount.js'
 import {CoopWorld} from './coop-world.js'
 import {checkpoint,restoreCheckpoint,applyShared} from './coop-save.js'
 import {restoreState,applyState} from './shared-state.js'
 import {controls} from './server-actions.js'
 import {applyFrame} from './server-frame.js'
-import {turn,dist2,mix,clamp} from './geo.js'
-import {isBike} from './cycles/catalogue.js'
-import {factoryOrder} from './coach/catalogue.js'
-import {peerAppearance,readAppearance} from './wardrobe/gameplay.js'
+import {attachShooting} from './shot-network.js'
+import {pose,PeerMotion} from './peer-motion.js'
+import {unpackPeer} from './peer-wire.js'
+import {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
+import {NetworkMonitor} from './network-monitor.js'
+import {MovementHistory} from './prediction.js'
+import {advanceCrowd} from './horde-wire.js'
+export {pose,PeerMotion}
 
-const round=n=>Math.round(n*1000)/1000
 const tick=1000/15
-const delay=105
 const ready=socket=>socket?.readyState===1
 const maxQueue=32768
-
-// One optional visual sample rides the existing motion packet. Never
-// transfer inventory, ammunition, targets or gameplay events to this peer.
-function held(g){
-  if(g.dead||g.driving||g.passenger||g.board||g.seat||g.air||g.swimming||g.vault||g.evading||g.interaction||g.flight)return
-  const toss=g.effects?.toss,cut=g.melee?.active
-  if(cut?.kind==='shove')return
-  const id=toss?toss.id||'grenade':g.equip?.gun||g.equip?.blade
-  if(!id)return
-  let phase='idle',t=0
-  if(toss){phase='toss';t=toss.progress}
-  else if(cut&&g.equip.blade){phase=cut.kind;t=cut.age/cut.move.end}
-  else if(g.reload?.id===id){phase='load';t=g.reload.progress}
-  else if(g.shotFX?.id===id&&g.time-g.shotFX.time<1){phase='shot';t=g.time-g.shotFX.time}
-  const sample=[id,round(clamp(g.pitch||0,-1.58,1.58)),!!g.focus,phase,round(clamp(t))]
-  // Only the mounted sight is visible. Other saved preferences stay private.
-  if(g.equip?.gun===id&&g.gunOptics?.[id])sample.push(g.gunOptics[id])
-  return sample
-}
-
-// Absolute doubles preserve precision across the atlas. Send millimetres
-// and milliradians. Checkpoints use a separate, acknowledged message.
-export function pose(g,paused,dedicated=false){
-  // Dedicated rooms own the board path and the shared vehicle. The
-  // lightweight relay only accepts a vehicle once seated.
-  const board=dedicated&&g.board?.bike?g.board:null
-  const v=g.vehicles[g.driving||board?.id]
-  const kit=held(g),appearance=peerAppearance(g)
-  return {...kit&&{kit},p:g.p.map(round),y:round(g.y),yaw:round(g.yaw%(2*Math.PI)),
-    ...(appearance&&{appearance}),
-    speed:paused?0:round(v?v.v:g.speed),crouch:!!g.crouch,air:!!g.air,
-    immersion:round(clamp(g.immersion)),dead:!!g.dead,paused,
-    car:v?{id:v.id,...board?{board:{...board},p:v.p,y:v.y,yaw:v.yaw,tip:v.tip}: {},model:v.model??0,variant:v.variant??v.model??0,scheme:v.scheme??factoryOrder(v).scheme,
-      trim:{operator:v.operator??null,finish:v.finish??null,livery:v.livery??null,
-        rack:!!v.rack,legacy:!Number.isInteger(v.variant),lights:!!v.headlights,
-        steer:round(v.wheelAngle||0),travel:round(v.travel||0),
-        ...isBike(v)?{crank:round(v.crank||0),effort:v.sprinting?2:v.pedalling?1:0,brake:!!v.brake}:{}},
-      ride:round(v.ride||0),pitch:round(v.pitch||0),bank:round(v.bank||0)}:null}
-}
-
-// Use receipt time, since the other player's clock is not our clock. Keep
-// only the frames bracketing playback and a small allowance for bursts.
-export class PeerMotion{
-  frames=[]
-  add(data,now){
-    const last=this.frames.at(-1)
-    if(last&&data.seq<=last.data.seq)return
-    if(Object.hasOwn(data,'wardrobe'))return
-    if(data.appearance){
-      try{
-        const wardrobe=last?.data.appearance===data.appearance?last.data.wardrobe:readAppearance(data.appearance)
-        data={...data,wardrobe}
-      }catch{return}
-    }
-    if(last&&(now-last.at>450||dist2(last.data.p,data.p)>35**2||
-       last.data.car?.id!==data.car?.id||Math.abs(last.data.y-data.y)>15))this.frames.length=0
-    this.frames.push({data,at:now})
-    if(this.frames.length>8)this.frames.shift()
-  }
-  sample(now){
-    const frames=this.frames,t=now-delay
-    while(frames.length>1&&frames[1].at<=t)frames.shift()
-    const [a,b]=frames
-    if(!a||now-frames.at(-1).at>5000)return null
-    if(!b||t<=a.at)return now-a.at>350?{...a.data,speed:0}:a.data
-    const f=(t-a.at)/(b.at-a.at),l=a.data,r=b.data
-    const car=l.car?{...l.car,ride:mix(l.car.ride,r.car.ride,f),
-      pitch:mix(l.car.pitch,r.car.pitch,f),bank:mix(l.car.bank,r.car.bank,f)}:null
-    if(car?.board&&r.car.board?.id===car.board.id&&car.board.exit===r.car.board.exit){
-      car.board={...car.board,elapsed:mix(car.board.elapsed,r.car.board.elapsed,f)}
-      bikeBoard(car.board,car)
-    }
-    if(car?.trim&&r.car.trim)car.trim={...car.trim,
-      steer:mix(car.trim.steer,r.car.trim.steer,f),travel:mix(car.trim.travel,r.car.trim.travel,f)}
-    // Pedals cross angle zero every turn. Interpolating the raw angles
-    // would kick the remote rider backwards through a full revolution.
-    if(car?.trim?.crank!=null&&r.car.trim?.crank!=null)
-      car.trim.crank+=turn(car.trim.crank,r.car.trim.crank)*f
-    const left=l.kit,right=r.kit
-    let kit=left
-    if(left&&right&&left[0]===right[0]){
-      kit=left.slice()
-      kit[1]=mix(left[1],right[1],f)
-      if(left[3]===right[3]&&right[4]>=left[4])kit[4]=mix(left[4],right[4],f)
-    }
-    return {...l,...kit&&{kit},car,p:[mix(l.p[0],r.p[0],f),mix(l.p[1],r.p[1],f)],
-      y:mix(l.y,r.y,f),yaw:l.yaw+turn(l.yaw,r.yaw)*f,speed:mix(l.speed,r.speed,f)}
-  }
-}
 
 export function inviteRoom(hash){
   const id=new URLSearchParams(hash.replace(/^#/,'')).get('join')
@@ -116,17 +28,24 @@ export class CoopSession{
     this.change=change
     this.socket=socket
     this.state='connecting'
+    this.monitor=new NetworkMonitor()
+    this.remotes=new Map()
     this.seq=this.attempts=0
     this.writeSeq=this.writeAfter=0
   }
-  get invite(){return this.room?(this.inviteOrigin||this.origin)+'/#join='+this.room:''}
+  inviteFor(index){
+    const key=this.invites?.[index]??(index===0?this.room:null)
+    return key?(this.inviteOrigin||this.origin)+'/#join='+key:''
+  }
+  get invite(){return this.inviteFor(0)}
   get status(){
     if(this.state==='closed')return this.problem||'Room closed'
     if(this.state==='connecting')return 'Connecting…'
     if(this.state==='retry')return 'Reconnecting…'
     if(this.dedicated&&this.requested&&!this.simReady)return 'Loading world on server…'
     if(this.saveProblem)return 'Save failed · press Esc'
-    if(!this.other)return this.dedicated?'Dedicated server · 1 of 2':this.durable?'Online · 1 of 2':this.host?'Waiting for a guest':'Waiting for the host'
+    if(this.dedicated&&this.online>2)return this.online+' online · '+this.remotes.size+' nearby'
+    if(!this.other)return this.dedicated?'Dedicated server · 1 of '+(this.maxPlayers||2):this.durable?'Online · 1 of 2':this.host?'Waiting for a guest':'Waiting for the host'
     const peer=this.game?.peer
     return this.other.name+(peer?.dead?' · fallen':peer?.passenger?' · passenger':this.game?.passenger?' · driving':
       peer?.paused?' · in menu':this.game&&!peer?' · waiting':' · connected')
@@ -157,12 +76,13 @@ export class CoopSession{
       if(this.ws!==socket)return
       const hello=this.reclaim?{...this.hello,room:this.room}:this.room?
         {type:'resume',room:this.room,token:this.token,build:this.hello.build}:this.hello
-      socket.send(JSON.stringify({...hello,protocol:2}))
+      socket.send(JSON.stringify({...hello,protocol:2,worldContract}))
     }
     socket.onclose=failed
     socket.onmessage=e=>{
       if(this.ws!==socket)return
       let m
+      this.monitor.incoming+=e.data.length
       try{m=JSON.parse(e.data)}catch{return this.finish('Unreadable reply from the room server.')}
       const now=performance.now()
       if(m.type==='error'){
@@ -180,6 +100,9 @@ export class CoopSession{
         this.profile=m.profile||{name:this.hello.name,outfit:this.hello.outfit}
         this.durable=!!m.durable
         this.dedicated=!!m.dedicated
+        if(this.dedicated&&m.worldId!==worldIdentity(m.game))return this.finish('Incompatible atlas. Reload Elsewhere 3D.')
+        this.role=m.role;this.invites=m.invites;this.online=m.online
+        this.maxPlayers=m.maxPlayers;this.guestNames=m.guestNames||[]
         this.reclaim=false
         this.personal=m.personal
         this.inviteOrigin=m.inviteOrigin
@@ -204,8 +127,13 @@ export class CoopSession{
         this.saveProblem=m.ok?'':'Server save failed. Retry before leaving.'
         if(m.ok)this.savedAt=new Date()
       }else if(m.type==='frame'&&this.game&&this.dedicated&&!this.suspended){
-        if(m.peer&&this.other)this.motion.add(m.peer,now)
-        try{applyFrame(this.game,m.data,this.replica)}
+        if(m.data.seq<=(this.replica.last||0))return
+        try{
+          this.monitor.receive(m,now,this.replica)
+          this.peers(m,now)
+          this.replica.ack=m.seq;this.replica.held=m.held
+          applyFrame(this.game,m.data,this.replica)
+        }
         catch{return this.finish('Could not apply the server update. Reopen the world.')}
       }else if(m.type==='destination'){
         this.destination?.(m.point)
@@ -222,12 +150,37 @@ export class CoopSession{
         if(m.type==='saved')this.revision=Math.max(this.revision,m.revision)
         this.written(m.type==='saved'?'':m.message||'Server save failed.')
       }else if(m.type==='peer'){
-        this.setPeer(m.peer)
+        if(this.dedicated){
+          this.online=m.online;this.other=m.peer
+          if(this.host&&m.guestSeat)this.guestNames[m.guestSeat-1]=m.guestName
+        }else this.setPeer(m.peer)
         this.change()
       }else if(m.type==='pong')this.rtt=Math.max(0,Math.round(now-m.t))
       else if(this.other&&m.type==='pose')this.motion.add(m,now)
       else if(this.other&&m.type==='world')this.world?.receive(m.data)
     }
+  }
+  peers(m,now){
+    const next=new Map()
+    const accept=(role,epoch,decode)=>{
+      const prior=this.remotes.get(role)
+      const motion=prior&&prior.epoch===epoch?prior:new PeerMotion()
+      motion.epoch=epoch
+      const sample=decode(motion.frames.at(-1)?.data)
+      if(!sample)return
+      motion.add(sample,now)
+      next.set(role,motion)
+    }
+    if(m.peer)accept(m.peer.role,m.peer.epoch,()=>m.peer)
+    if(m.peers)for(const row of m.peers)
+      accept(row[0],row[1],last=>unpackPeer(row,m.tick,Math.round(m.data.time*1000),last))
+    this.remotes=next
+    this.motion=next.values().next().value||this.motion
+  }
+  sendPacket(packet){
+    const raw=JSON.stringify(packet)
+    this.monitor.sent+=raw.length
+    this.ws.send(raw)
   }
   load(){
     if(!this.dedicated)return
@@ -239,7 +192,7 @@ export class CoopSession{
     if(this.simReady||!this.dedicated)return
     if(this.state==='closed')throw Error(this.problem)
     const ok=await new Promise(resolve=>{
-      const timeout=setTimeout(()=>resolve(false),80000)
+      const timeout=setTimeout(()=>resolve(false),120000)
       this.loaded=value=>{clearTimeout(timeout);resolve(value)}
     })
     this.loaded=null
@@ -255,17 +208,25 @@ export class CoopSession{
   }
   command(data){
     if(!this.dedicated||!this.game||!data||!this.simReady||!ready(this.ws)||this.suspended)return false
-    this.ws.send(JSON.stringify({type:'action',seq:++this.seq,
-      data:{...data,camYaw:this.game.camYaw%(Math.PI*2),pitch:this.game.pitch}}))
+    if(this.ws.bufferedAmount>262144){
+      this.ws.close(4000,'Action queue congested')
+      return false
+    }
+    this.monitor.action(++this.seq,data)
+    this.sendPacket({type:'action',seq:this.seq,
+      data:{...data,camYaw:this.game.camYaw%(Math.PI*2),pitch:this.game.pitch}})
     return true
   }
   input(input,paused,now){
     if(!this.dedicated||!this.game||!this.simReady||!ready(this.ws)||this.suspended)return
     const edge=!paused&&(input.tap||input.shove||input.jump&&!this.game.driving)
     if(!edge&&paused===this.paused&&now<this.nextControl)return
-    if(this.ws.bufferedAmount>maxQueue)return
+    if(this.ws.bufferedAmount>maxQueue&&!edge)return
+    if(this.ws.bufferedAmount>262144)return this.ws.close(4000,'Input queue congested')
     const data=controls(this.game,input,paused)
-    this.ws.send(JSON.stringify({type:'controls',seq:++this.seq,data}))
+    this.controlSeq=++this.seq
+    this.monitor.inputs++
+    this.sendPacket({type:'controls',seq:this.controlSeq,data})
     this.paused=paused
     this.nextControl=now+(paused?400:1000/25)
   }
@@ -302,7 +263,11 @@ export class CoopSession{
     if(this.dedicated){
       if(!this.simReady)return
       this.nextControl=0
-      this.replica={refresh:this.refresh,panel:this.panel}
+      this.controlSeq=0
+      this.remotes.clear()
+      this.monitor.pending.clear()
+      this.replica={refresh:this.refresh,panel:this.panel,prediction:new MovementHistory()}
+      if(this.game)attachShooting(this.game,data=>this.command(data))
     }
     if(this.durable&&ready(this.ws)&&this.state==='online')this.ws.send('{"type":"active"}')
   }
@@ -364,6 +329,10 @@ export class CoopSession{
     this.writing=this.queued=null
   }
   setPeer(profile){
+    if(this.dedicated){
+      this.remotes.clear()
+      if(this.game)this.game.peers=[]
+    }
     this.other=profile
     this.motion=new PeerMotion()
     this.lastPose=null;this.nextPose=this.nextPing=0
@@ -396,32 +365,41 @@ export class CoopSession{
   }
   suspend(){
     this.suspended=true
-    if(this.game)this.game.peer=null
+    if(this.game){this.game.peer=null;this.game.peers=[]}
     this.world?.stale()
     this.lastPose=null;this.nextPose=0
   }
   detach(){
     this.world?.dispose()
-    if(this.game){this.game.peer=null;delete this.game.sendWardrobe}
+    this.monitor.hide()
+    this.remotes.clear()
+    if(this.game){this.game.peer=null;this.game.peers=[];delete this.game.sendWardrobe;delete this.game.shots;delete this.game.motionHistory}
     this.game=this.world=null
   }
   step(now,dt,paused){
     if(this.state!=='online'||!ready(this.ws))return
     if(now>=this.nextPing&&this.ws.bufferedAmount<maxQueue){
       this.ws.send(JSON.stringify({type:'ping',t:Math.round(now)}))
-      this.nextPing=now+4000
+      this.nextPing=now+(this.dedicated?1000:4000)
     }
     const g=this.game
-    if(!g||!this.other)return
-    const sample=this.motion.sample(now)
-    g.peer=sample?{...this.other,...sample}:null
+    if(!g)return
     if(this.dedicated){
-      if(g.passenger&&sample?.car?.id===g.passenger){
-        // Follow the interpolated chassis on the same clock as its mesh.
-        g.p=sample.p.slice();g.y=sample.y;g.yaw=sample.yaw
+      advanceCrowd(g,this.replica,performance.now())
+      this.monitor.frame(this,now,dt)
+      const peers=g.peers=[]
+      for(const motion of this.remotes.values()){
+        const sample=motion.sample(now)
+        if(sample)peers.push(sample)
       }
+      const driver=g.passenger&&peers.find(peer=>peer.car?.id===g.passenger)
+      g.peer=driver||peers[0]||null
+      if(driver){g.p=driver.p.slice();g.y=driver.y;g.yaw=driver.yaw}
       return
     }
+    if(!this.other)return
+    const sample=this.motion.sample(now)
+    g.peer=sample?{...this.other,...sample}:null
     if(now>=this.nextPose){
       this.nextPose=Math.max(now+tick*.75,this.nextPose+tick)
       if(this.ws.bufferedAmount<maxQueue){

@@ -3,7 +3,10 @@ import {WorldEngine} from './world-engine.mjs'
 import {SharedState,restoreState} from '../src/shared-state.js'
 import {action,readControls} from '../src/server-actions.js'
 import {makeFrame} from '../src/server-frame.js'
-import {pose} from '../src/coop-session.js'
+import {pose,trackPeer} from '../src/peer-motion.js'
+import {packPeer} from '../src/peer-wire.js'
+import {dist2} from '../src/geo.js'
+import {Grid} from './population-grid.mjs'
 
 // A worker owns one world. The HTTP process alone can write SQLite and
 // bind a connection to a seat. Nothing received over the wire sets time,
@@ -14,10 +17,13 @@ const engine=new WorldEngine(settings,{bind:(role,g)=>state.bind(role,g)})
 const clients=new Map(),inputs=new Map(),lastPersonal=new Map()
 const send=message=>parentPort.postMessage(message)
 const emit=(c,message)=>send({op:'emit',role:c.role,epoch:c.epoch,message})
-const other=role=>role==='host'?'guest':'host'
-const dt=1/30
+const {hz=30,snapHz=10,metrics=false}=workerData
+const dt=1/hz
+let serial=0,nextReport=0
+const net={hz,snapHz,stepMs:0,frameMs:0,late:0,heap:0,active:0,zombies:0}
 let last=performance.now(),elapsed=0,tick=0,dirty=false,lastCommit=last,nextAuto=last+12000
 let stopped=false
+const saveRequests=new Map()
 function fail(error){
   if(stopped)return
   stopped=true
@@ -27,24 +33,28 @@ function fail(error){
   console.error('Simulation stopped',error?.name,line)
   send({op:'failure'})
 }
-function persist(request){
+function persist(){
+  const requests=Array.from(saveRequests.values())
+  saveRequests.clear()
+  const began=performance.now()
   const personal={}
   let shared
   try{
     for(const c of clients.values()){
       if(!c.g)continue
-      const snapshot=state.checkpoint(c.role)
+      const snapshot=state.checkpoint(c.role,shared)
       personal[c.role]=snapshot.personal
       lastPersonal.set(c.role,snapshot.personal)
       shared=snapshot.shared
     }
     if(!shared)return
-    send({op:'commit',personal,shared,request})
+    send({op:'commit',personal,shared,requests})
     lastCommit=performance.now()
+    net.checkpointMs=+(lastCommit-began).toFixed(2)
     nextAuto=lastCommit+12000
     dirty=false
   }catch(error){
-    send({op:'invalid',request})
+    send({op:'invalid',requests})
     console.error('Server checkpoint rejected',error.name,error.stack?.split('\n')[1]?.trim().slice(-140))
     nextAuto=performance.now()+5000
     dirty=false
@@ -60,17 +70,84 @@ function disconnect(c){
   clients.delete(c.role)
   inputs.delete(c.role)
 }
-function display(c){
-  const peer=clients.get(other(c.role))
-  const remote=peer?.active&&peer.g?{seq:tick,...pose(peer.g,inputs.get(peer.role)?.paused??true,true),
-    passenger:peer.g.passenger||null}:null
-  const data=makeFrame(c.g,c.frame)
-  emit(c,{type:'frame',tick,seq:c.seq,data,peer:remote})
+function samples(){
+  const grid=new Grid(180),zombies=new Set()
+  grid.drivers=new Map()
+  grid.dense=clients.size>=16
+  net.active=0
+  for(const c of clients.values()){
+    if(!c.g||!c.active||c.travelling)continue
+    net.active++
+    const g=c.g
+    for(const id of [g.driving,g.board?.pickup&&g.board.id,g.pilot?.id])if(id)grid.drivers.set(id,c.role)
+    for(const z of g.enemies)if(z.hp>0)zombies.add(z.id)
+    const data={seq:tick,...pose(g,inputs.get(c.role)?.paused??true,true),passenger:g.passenger||null,
+      role:c.role,epoch:c.epoch,name:c.profile.name,outfit:c.profile.outfit}
+    if(clients.size>2){
+      data.meta={name:data.name,outfit:data.outfit,appearance:data.appearance,wear:data.wear}
+      data.identity=JSON.stringify(data.meta)
+    }
+    grid.add(g.p,data)
+  }
+  net.zombies=zombies.size
+  net.heap=Math.round(process.memoryUsage().heapUsed/1048576)
+  return grid
+}
+function display(c,grid=samples()){
+  const data=makeFrame(c.g,c.frame,grid)
+  const known=c.frame.known??=new Map(),near=[],visible=new Set()
+  grid.near(c.g.p,210,v=>{
+    if(c.role===v.role)return
+    const d=dist2(c.g.p,v.p)
+    if(d>(known.has(v.role)?210:185)**2&&!(c.g.passenger&&v.car?.id===c.g.passenger))return
+    near.push({d,v})
+  })
+  near.sort((a,b)=>a.d-b.d)
+  const message={type:'frame',tick,seq:c.applied||0,held:c.held||0,actionAck:c.actionAck||0,
+    decisions:c.decisions?.splice(0),data,net}
+  if(clients.size<=2){
+    message.peer=near[0]?.v||null
+    known.clear()
+    if(message.peer)known.set(message.peer.role,{})
+  }else{
+    const peers=[]
+    for(const {v} of near){
+      let cache=known.get(v.role)
+      if(cache?.epoch!==v.epoch)known.set(v.role,cache={epoch:v.epoch})
+      visible.add(v.role)
+      // A sender usually has only one pose and one event tail for all
+      // recipients. Serialize each variant once, including the optional
+      // subscriber baseline. Never reuse across different event cursors.
+      const full=data.seq%16===1||v.identity!==cache.identity
+      const cursor=cache.event||0
+      const key=full?'full':'delta'
+      const versions=v[key]??=new Map()
+      let raw=versions.get(cursor)
+      if(!raw){
+        raw=JSON.stringify(packPeer(v,cache,full))
+        versions.set(cursor,raw)
+      }else{
+        cache.identity=v.identity
+        if(v.events?.length)cache.event=v.events.at(-1)[0]
+      }
+      peers.push(raw)
+    }
+    for(const id of known.keys())if(!visible.has(id))known.delete(id)
+    // Only JSON.stringify output is joined here. The gateway never clones
+    // or parses the numerical rows a second time.
+    const raw=JSON.stringify(message).slice(0,-1)+',"peers":['+peers.join(',')+']}'
+    send({op:'frame',role:c.role,epoch:c.epoch,raw})
+    return
+  }
+  send({op:'frame',role:c.role,epoch:c.epoch,raw:JSON.stringify(message)})
 }
 function idle(g){return {input:{},paused:true,camYaw:g.camYaw,pitch:g.pitch}}
 function simulate(){
   const now=performance.now()
-  elapsed+=Math.min(.17,(now-last)/1000)
+  if(saveRequests.size&&now-lastCommit>=100)persist()
+  const gap=(now-last)/1000
+  if(gap>4*dt)net.late++
+  elapsed=Math.min(4*dt,elapsed+gap)
   last=now
   if(!clients.size||![...clients.values()].some(c=>c.active&&c.g&&!c.travelling)){
     elapsed=0
@@ -84,21 +161,42 @@ function simulate(){
   let render=false
   while(elapsed>=dt){
     elapsed-=dt
+    const start=performance.now()
     engine.step(dt,inputs)
     state.sync()
     tick++
+    for(const c of clients.values())if(c.g&&c.active&&!c.travelling){
+      trackPeer(c.g)
+      c.held=c.seq===c.applied?(c.held||0)+dt:dt
+      c.applied=c.seq
+      // Distribute fan-out over the tick interval. A catch-up burst only
+      // schedules one fresh snapshot per receiver, never a stale backlog.
+      c.phase+=snapHz
+      if(c.phase>=hz){c.phase-=hz;c.due=true;render=true}
+    }
+    net.stepMs=+(performance.now()-start).toFixed(2)
     for(const [role,{input}] of inputs){
       input.tap=input.shove=false
       if(!clients.get(role)?.g?.driving)input.jump=false
     }
-    if(tick%3===0)render=true
   }
-  if(render)for(const c of clients.values())if(c.g&&c.active&&!c.travelling)display(c)
+  if(render){
+    const start=performance.now(),grid=samples()
+    for(const c of clients.values())if(c.due&&c.g&&c.active&&!c.travelling){
+      c.due=false
+      display(c,grid)
+    }
+    net.frameMs=+(performance.now()-start).toFixed(2)
+    if(metrics&&now>=nextReport){
+      console.log(JSON.stringify({event:'simulation',tick,...net}))
+      nextReport=now+5000
+    }
+  }
   if(now>=nextAuto||dirty&&now-lastCommit>1500)persist()
 }
 const clock=setInterval(()=>{
   if(!stopped)try{simulate()}catch(error){fail(error)}
-},12)
+},Math.floor(1000/hz/3))
 
 async function lifecycle(m){
   if(stopped)return
@@ -114,12 +212,12 @@ async function lifecycle(m){
     // Resume the live object on same-seat reconnection. A delayed leave
     // from a superseded connection cannot evict the replacement.
     if(c?.g){
-      Object.assign(c,{epoch,seq:0,active:false,frame:{}})
+      Object.assign(c,{epoch,seq:0,applied:0,actionAck:0,held:0,decisions:[],active:false,frame:{}})
       inputs.delete(role)
       emit(c,{type:'ready'})
       return
     }
-    const client={role,epoch,seq:0,active:false,frame:{}}
+    const client={role,epoch,profile:m.profile,phase:serial++*snapHz%hz,seq:0,active:false,frame:{}}
     clients.set(role,client)
     const personal=lastPersonal.has(role)?lastPersonal.get(role):m.personal
     const saved=restoreState(settings,personal,m.shared)
@@ -134,7 +232,7 @@ async function lifecycle(m){
     if(c?.epoch===epoch)disconnect(c)
     if(!clients.size)send({op:'idle'})
   }else if(c?.g&&epoch===c.epoch&&m.op==='regroup'){
-    if(!c.active||!m.trip&&!m.point&&!clients.get(other(role))?.active||c.g.dead||c.g.driving||c.g.pilot){
+    if(!c.active||!m.trip&&!m.point&&![...clients.values()].some(v=>v!==c&&v.active)||c.g.dead||c.g.driving||c.g.pilot){
       emit(c,{type:'destination',point:null})
       return
     }
@@ -162,7 +260,10 @@ parentPort.on('message',m=>{
       c.frame={}
       display(c)
     }else if(m.op==='save'){
-      persist({role:c.role,epoch:c.epoch,seq:m.seq})
+      // A simultaneous group save needs one coherent world revision. The
+      // browser already waits for a reply before issuing its next request.
+      if(saveRequests.has(c.role))emit(c,{type:'saveError',seq:m.seq,message:'Save already in progress.'})
+      else saveRequests.set(c.role,{role:c.role,epoch:c.epoch,seq:m.seq})
     }else if(c.active&&m.op==='controls'){
       const data=readControls(m.data)
       if(!data||m.seq<=c.seq)return
@@ -176,13 +277,26 @@ parentPort.on('message',m=>{
     }else if(c.active&&m.op==='action'&&!c.g.dead){
       // Reject individual invalid requests without taking down the world
       // or exposing one player's data to another participant.
-      try{action(c.g,m.data)}
+      try{
+        const ok=!!action(c.g,m.data)
+        trackPeer(c.g)
+        c.actionAck=m.seq
+        const decisions=c.decisions??=[]
+        if(decisions.length>=64)decisions.shift()
+        decisions.push([m.seq,ok])
+        // A rejected optimistic edit may leave the server channel unchanged.
+        // Refresh just the affected state without resetting motion or shots.
+        if(m.data.cmd!=='shot'&&c.frame.previous){
+          const old=c.frame.previous
+          for(const key of ['pack','stock','doors','transport','drops','appearance'])delete old[key]
+        }
+      }
       catch{
         emit(c,{type:'error',message:'That action was invalid. Reopen the world.'})
         return
       }
       state.sync()
-      dirty=true
+      if(m.data.cmd!=='shot')dirty=true
     }
   }catch(error){fail(error)}
 })

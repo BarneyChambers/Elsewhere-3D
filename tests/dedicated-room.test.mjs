@@ -128,6 +128,26 @@ test('two independent clients gather, build and spawn a shared car, then restore
   await b.until(()=>car(b))
   assert.equal(car(b).id,car(a).id)
   assert.deepEqual(car(b).p,car(a).p)
+  // A retransmitted prediction, even in a fresh transport envelope, must
+  // neither spend a second round nor create a second observer event.
+  const ammo=a.state.pack.bag.ammo
+  a.act({cmd:'pack',kind:'selectGun',k:'courier'})
+  // The barricade construction gesture occupies both hands for 1.07 s.
+  const built=a.state.time
+  await a.until(()=>a.state.pack.equip.gun==='courier'&&a.state.time>built+1.1)
+  const shot={cmd:'shot',serial:1,id:'courier',view:a.state.seq,
+    ray:[0,1.37,0,0,0,-1],focus:false,eye:false,camYaw:0,pitch:0}
+  a.act(shot);a.act(shot)
+  await a.until(()=>a.state.shots?.some(r=>r.serial===1))
+  assert(!a.state.shots[0].rejected,a.state.shots[0].reason)
+  assert.equal(a.state.pack.bag.ammo,ammo-1)
+  const fired=()=>b.peer?.events?.filter(e=>e[2]==='shot'&&e[3]==='courier'&&e[4]===1)
+  await b.until(()=>fired()?.length)
+  assert.equal(fired().length,1)
+  a.act({cmd:'key',k:'KeyR'})
+  await b.until(()=>b.peer?.events?.some(e=>e[2]==='reload'&&e[3]==='courier'))
+  await a.until(()=>a.state.pack.loaded.courier===10)
+  assert.equal(a.state.pack.bag.ammo,ammo-1)
   a.send({type:'save',seq:1})
   await a.next('saved')
   a.send({type:'leave'})

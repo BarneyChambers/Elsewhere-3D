@@ -82,7 +82,7 @@ body{margin:0;min-height:100svh;display:grid;place-items:center;background:radia
 main{max-width:30em;margin:2em;border-top:3px solid #ef9a42;padding:1.4em 0}
 strong{font:600 .78em monospace;text-transform:uppercase;letter-spacing:.2em;color:#9cdbcb}
 h1{font:bold clamp(2.1em,7vw,4em) Georgia,serif;color:#ffce65;text-shadow:2px 3px #882810;margin:.25em 0}
-</style><main><strong>Private co-op &nbsp; / &nbsp; Two players</strong><h1>Elsewhere 3D</h1>
+</style><main><strong>Private co-op</strong><h1>Elsewhere 3D</h1>
 <p id="notice" role="status">Open your host link or the invite you received to play.</p></main>
 <script>
 const params=new URLSearchParams(location.hash.slice(1)),key=params.get('host')||params.get('join')
@@ -225,8 +225,15 @@ async function start(){
   const {server,stop}=createGameServer({ready:()=>ready,web:()=>web,origin:process.env.PUBLIC_ORIGIN,hostKey:process.env.HOST_KEY,
     serverBuild:existsSync(manifest)?readFileSync(manifest,'utf8').trim():undefined,
     dedicated:process.env.DEDICATED==='1',maxRooms:Number(process.env.MAX_ROOMS||(process.env.DEDICATED==='1'?2:100)),
+    maxPlayers:Number(process.env.MAX_PLAYERS||50),heapMb:Number(process.env.ROOM_HEAP_MB||2048),
+    seatBudget:process.env.SERVER_SEATS?Number(process.env.SERVER_SEATS):undefined,
+    hz:Number(process.env.SIM_HZ||30),snapHz:Number(process.env.SNAPSHOT_HZ||10),metrics:process.env.NET_METRICS==='1',
     worldDir:process.env.WORLD_DIR,maxWorlds:Number(process.env.MAX_WORLDS||128)})
-  server.listen(port,host,()=>console.log('Elsewhere 3D running at '+(process.env.PUBLIC_ORIGIN||'http://'+host+':'+server.address().port)))
+  server.listen(port,host,()=>{
+    console.log('Elsewhere 3D running at '+(process.env.PUBLIC_ORIGIN||'http://'+host+':'+server.address().port))
+    if(process.env.NET_METRICS==='1')console.log(JSON.stringify({event:'ready',release:process.env.RELEASE,
+      build:existsSync(manifest)?readFileSync(manifest,'utf8').trim():undefined,node:process.version}))
+  })
   const shutdown=()=>{
     for(const watcher of watchers)watcher.close()
     clearTimeout(pending)

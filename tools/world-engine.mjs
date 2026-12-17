@@ -1,7 +1,7 @@
 import {Worker} from 'node:worker_threads'
 import {Game} from '../src/game.js'
-import {MAX_INFECTED} from '../src/horde.js'
-import {animalLimit} from '../src/wildlife.js'
+import {validSeat} from '../src/shared-state.js'
+import {partition} from './population-grid.mjs'
 import {SIZE,dist2,tile} from '../src/geo.js'
 import {unpackObstacles} from '../src/sector-packet.js'
 import {SectorStream,loadRing} from '../src/sector-stream.js'
@@ -52,59 +52,6 @@ function ring(p){
   const [i,j]=p.map(tile),list=[]
   for(let x=i-1;x<=i+1;x++)for(let z=j-1;z<=j+1;z++)list.push([x,z])
   return list.sort(([a,b],[x,z])=>dist2([a*SIZE,b*SIZE],p)-dist2([x*SIZE,z*SIZE],p))
-}
-
-// Within overlapping terrain, an actor has one body and is stepped exactly
-// once. Leave the same reference visible to both players for interactions.
-// Outside the overlap, each populated area keeps its own bounded population.
-function overlap(a,b,left,right,limit,radius){
-  const seen=new Map()
-  for(const actor of left)seen.set(actor.id,actor)
-  const common=new Set()
-  function assign(actor){
-    common.add(actor.id)
-    const farther=dist2(a.p,actor.p)<=dist2(b.p,actor.p)?b:a
-    farther.otherSimulation.add(actor)
-  }
-  for(let i=0;i<right.length;i++){
-    const actor=right[i],other=seen.get(actor.id)
-    if(other){
-      right[i]=other
-      assign(other)
-    }else if(left.length<limit&&dist2(a.p,actor.p)<radius**2&&a.space.get(actor.p)){
-      left.push(actor)
-      assign(actor)
-    }
-  }
-  for(const actor of left){
-    if(right.length>=limit)break
-    if(!common.has(actor.id)&&dist2(b.p,actor.p)<radius**2&&b.space.get(actor.p)){
-      right.push(actor)
-      assign(actor)
-    }
-  }
-}
-
-function partition(a,b){
-  if(a.passenger||b.passenger){
-    // A passenger shares the driver's view of the local population.
-    // Never split vehicle contacts between two simulations of one car.
-    const [driver,rider]=a.passenger?[b,a]:[a,b]
-    rider.enemies=driver.enemies.slice()
-    rider.wildlife.animals=driver.wildlife.animals.slice()
-    rider.otherSimulation=new Set(rider.structures)
-    driver.otherSimulation=null
-    return
-  }
-  a.otherSimulation=new Set()
-  b.otherSimulation=new Set()
-  for(const obj of a.structures){
-    const farther=dist2(a.p,obj.p)<=dist2(b.p,obj.p)?b:a
-    farther.otherSimulation.add(obj)
-  }
-  if(dist2(a.p,b.p)>520**2)return
-  overlap(a,b,a.enemies,b.enemies,MAX_INFECTED,180)
-  overlap(a,b,a.wildlife.animals,b.wildlife.animals,animalLimit,210)
 }
 
 function update(g,controls,dt){
@@ -164,13 +111,21 @@ export class WorldEngine{
         roads.cars.delete(v.id)
       }
     }
-    const changed=roads.cars.size!==source.cars.size||
-      [...source.cars].some(([id,v])=>roads.cars.get(id)!==v||g.space.decks.has(id)!==!!g.space.get(v.p))
+    let changed=roads.cars.size!==source.cars.size
+    if(!changed)for(const [id,v] of source.cars){
+      if(roads.cars.get(id)!==v||g.space.decks.has(id)!==!!g.space.get(v.p)){changed=true;break}
+    }
     if(changed){
       roads.cars=new Map(source.cars)
-      g.reindex(false)
+      // This is the local street mirror. A shared vehicle mutation already
+      // invalidates the whole group through SharedState.
+      if(g.indexStreet)g.indexStreet(false)
+      else g.reindex(false)
     }else for(const v of roads.cars.values())if(g.space.get(v.p))g.space.reposition(v)
-    roads.people=new Map(source.people)
+    if(roads.people.size!==source.people.size)roads.people=new Map(source.people)
+    else for(const [id,a] of source.people)if(roads.people.get(id)!==a){
+      roads.people=new Map(source.people);break
+    }
   }
   independentTraffic(g,inherit){
     if(!g.streetOwner)return
@@ -187,21 +142,24 @@ export class WorldEngine{
     roads.update(g,0)
     if(inherit&&[...this.games.values()].includes(old))this.mirrorTraffic(old,g)
   }
-  trafficPair(active){
-    const able=active.filter(({g})=>!g.dead&&!g.flight)
-    if(able.length===2){
-      let [{g:a},{g:b}]=able
-      if(a.streetOwner===b)[a,b]=[b,a]
-      if(dist2(a.p,b.p)<(b.streetOwner?145:115)**2){
-        this.independentTraffic(a,true)
-        this.mirrorTraffic(b,a)
-        return [a,b]
+  trafficGroups(active){
+    const leaders=[],groups=new Map()
+    for(const {g} of active){
+      if(g.dead||g.flight)continue
+      const leader=leaders.find(l=>dist2(g.p,l.p)<(g.streetOwner===l?145:115)**2)
+      if(leader){
+        if(g.streetOwner!==leader)this.mirrorTraffic(g,leader)
+        groups.get(leader).push(g)
+      }else{
+        this.independentTraffic(g,!!g.streetOwner&&!active.some(v=>v.g===g.streetOwner))
+        leaders.push(g)
+        groups.set(g,[])
       }
     }
-    for(const {g} of able)this.independentTraffic(g,!able.some(({g:other})=>other===g.streetOwner))
+    return groups
   }
   async add(role,profile,saved){
-    if(!['host','guest'].includes(role)||this.closed||this.games.has(role)||this.loading.has(role))
+    if(!validSeat(role)||this.closed||this.games.has(role)||this.loading.has(role))
       throw Error('Seat unavailable.')
     const ticket={}
     this.loading.set(role,ticket)
@@ -214,6 +172,7 @@ export class WorldEngine{
       const tiles=[]
       await loadRing(this.terrain,g.seed,ring(g.p),0,d=>tiles.push(d),1)
       if(this.loading.get(role)!==ticket)throw Error('Seat load cancelled.')
+      g.seatId=role
       this.bind?.(role,g)
       const other=this.games.values().next().value
       this.registerTraffic(g)
@@ -226,8 +185,10 @@ export class WorldEngine{
       }
       for(const d of tiles)g.integrate(d)
       g.readyAtSpawn(!!saved)
-      if(!saved&&role==='guest'){
-        const p=g.space.safeSpot([g.p[0]+Math.cos(g.yaw)*1.85,g.p[1]+Math.sin(g.yaw)*1.85],.46,true,3,null,g.y)
+      if(!saved&&role!=='host'){
+        const index=this.games.size,theta=g.yaw+Math.max(0,index-1)*2.39996
+        const r=1.85*Math.sqrt(Math.max(1,index))
+        const p=g.space.safeSpot([g.p[0]+Math.cos(theta)*r,g.p[1]+Math.sin(theta)*r],.46,true,3,null,g.y)
         if(p){
           g.p=p;g.y=g.space.height(p,g.y)
           g.updateContext()
@@ -249,7 +210,7 @@ export class WorldEngine{
     this.streams.set(g,stream)
   }
   share(a,b){
-    partition(a,b)
+    partition([a,b])
     a.otherSimulation=b.otherSimulation=null
   }
   // Fast travel belongs to Exploration. Survival can only use an actual
@@ -269,12 +230,12 @@ export class WorldEngine{
     }))
   }
   async regroup(role){
-    const other=this.games.get(otherRole(role))
+    const other=this.games.get(otherRole(role))||[...this.games.values()].find(g=>g!==this.games.get(role)&&available(g))
     if(!available(other)||!available(this.games.get(role)))return null
     const p=other.space.safeSpot([other.p[0]+1.8,other.p[1]],.46,true,4,null,other.y)
     if(!p||dist2(other.p,p)<.8**2)return null
     return this.move(role,()=>({p,town:other.town,centre:other.centre.slice()}),
-      ()=>this.games.get(otherRole(role))===other&&available(other)&&dist2(other.p,p)<=6**2)
+      ()=>this.games.get(other.seatId)===other&&available(other)&&dist2(other.p,p)<=6**2)
   }
   async move(role,start,check=()=>true){
     const g=this.games.get(role)
@@ -324,19 +285,22 @@ export class WorldEngine{
       if(controls&&g.ready&&!this.loading.has(role))active.push({g,controls})
     }
     if(!active.length)return
-    const traffic=this.trafficPair(active)
+    const traffic=this.trafficGroups(active)
+    const living=active.map(v=>v.g).filter(g=>!g.dead)
+    if(living.length>1)partition(living)
+    else for(const g of living){
+      g.otherSimulation=null;g.simulatedCount=undefined
+    }
     // Keep substeps within Game's native physics tolerance even when the
     // outer server tick is slower. Player count never multiplies world time.
     const steps=Math.ceil(dt*35)
     for(let n=0;n<steps;n++){
-      const living=active.filter(({g})=>!g.dead)
-      if(living.length===2)partition(living[0].g,living[1].g)
-      else for(const {g} of active)g.otherSimulation=null
       const clock=Math.max(...active.map(({g})=>g.clock))
       for(const {g,controls} of active){
         if(g.clock!==clock)g.clock=clock
         update(g,controls,dt/steps)
-        if(traffic&&traffic[0]===g)this.mirrorTraffic(traffic[1],g)
+        const followers=traffic.get(g)
+        if(followers)for(const rider of followers)this.mirrorTraffic(rider,g)
       }
       const latest=Math.max(...active.map(({g})=>g.clock))
       const now=Math.max(...active.map(({g})=>g.time))
@@ -345,7 +309,7 @@ export class WorldEngine{
         // Food and health wait until the player has actually entered.
         // Shared actor animation and door timers use one room timebase.
         g.time=now
-        g.otherSimulation=null
+        if(n===steps-1)g.otherSimulation=null
       }
     }
     for(const {g} of active)this.streams.get(g).advance(view,0)
@@ -358,7 +322,10 @@ export class WorldEngine{
     this.games.delete(role)
     for(const other of this.games.values()){
       other.otherSimulation=null
-      if(other.streetOwner===g)this.independentTraffic(other,true)
+      if(other.streetOwner===g){
+        this.independentTraffic(other,true)
+        for(const follower of this.games.values())if(follower.streetOwner===g)this.mirrorTraffic(follower,other)
+      }
     }
   }
   close(){

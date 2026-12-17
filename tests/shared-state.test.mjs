@@ -4,6 +4,7 @@ import {mkdtemp,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {Game} from '../src/game.js'
+import {infected} from '../src/horde.js'
 import {SharedState,applyState,restoreState} from '../src/shared-state.js'
 import {checkpoint} from '../src/coop-save.js'
 import {openWorldStore} from '../tools/world-store.mjs'
@@ -19,7 +20,7 @@ import {patchWindow} from '../src/window-repair.js'
 import {advanceShelter,shelterAction} from '../src/shelter-care.js'
 
 const config={seed:'Unit',mode:'explore',nonce:17}
-const profiles={host:{name:'Lion',outfit:'hiker'},guest:{name:'Tiger',outfit:'fisherman'}}
+const profiles={host:{name:'Lion',outfit:'hiker'},guest:{name:'Tiger',outfit:'fisherman'},guest2:{name:'Lynx',outfit:'hiker'}}
 const wire=value=>JSON.parse(JSON.stringify(value))
 function player(state,role,saved,cars=false,game=config){
   const start={seed:game.seed,town:'Field',p:saved?.p||[0,0],centre:[0,0],yaw:0}
@@ -122,6 +123,70 @@ test('a second driver cannot steal the same car and logout parks it without chan
   const restored=restoreState(config,personal,shared)
   assert.equal(restored.driving,null)
   assert.ok(dist2(restored.p,car.p)>1)
+})
+
+test('the passenger seat has one winner across three players and can be reclaimed after logout',()=>{
+  const {state,a,b}=pair(true)
+  const c=player(state,'guest2',null,true)
+  a.drive(a.vehicles.coupe)
+  assert(b.rideAlong())
+  assert(!c.rideAlong())
+  assert.equal(c.passenger,null)
+  state.unbind('guest')
+  assert(c.rideAlong())
+  assert.equal(a.passengerOf('coupe'),'guest2')
+  state.unbind('host')
+  assert.equal(c.passenger,null)
+})
+
+test('one checkpoint snapshots each live infected once and isolates the next checkpoint',()=>{
+  const {state,a,b}=pair()
+  const enemy=infected('wave/1/1',[3,4],42,true)
+  a.enemies.push(enemy)
+  b.enemies.push(enemy)
+  const first=state.checkpoint('host')
+  const second=state.checkpoint('guest',first.shared)
+  assert.equal(first.personal.enemies[0],second.personal.enemies[0])
+  enemy.p[0]=9
+  assert.deepEqual(second.personal.enemies[0].p,[3,4])
+  assert.deepEqual(state.checkpoint('host').personal.enemies[0].p,[9,4])
+})
+
+test('dedicated extra seats commit atomically with the original two and reject unknown seats',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'elsewhere-group-'))
+  const id='f'.repeat(32)
+  let store=openWorldStore(dir,1,true)
+  t.after(async()=>{store.close();await rm(dir,{recursive:true,force:true,maxRetries:3})})
+  store.create(id,config,profiles.host)
+  const invites=store.invites(id,3)
+  const {state,a,b}=pair()
+  const c=player(state,'guest2')
+  c.p=[12,0]
+  c.cache['crew/pet/guest2']={wood:1}
+  a.p=[3,0]
+  b.p=[8,0]
+  const {shared,personal:host}=state.checkpoint('host')
+  const {personal:guest}=state.checkpoint('guest',shared)
+  const third=state.checkpoint('guest2',shared)
+  assert.equal(third.shared,shared)
+  assert.deepEqual(third.personal.cache,{'crew/pet/guest2':{wood:1}})
+  assert.deepEqual(host.cache,{})
+  store.load(id,'guest',profiles.guest)
+  store.load(id,'guest2',profiles.guest2)
+  assert.equal(store.commitWorld(id,0,{host,guest,guest2:third.personal},shared),1)
+  assert.throws(()=>store.commitWorld(id,0,{host:null,guest2:null},shared))
+  assert.throws(()=>store.commitWorld(id,1,{host:null,guest3:null},shared))
+  assert.throws(()=>store.commitWorld(id,1,{host:null,guest2:{...third.personal,health:-1}},shared))
+  store.close()
+  store=openWorldStore(dir,1,true)
+  assert.deepEqual(store.invites(id,3),invites)
+  assert.equal(store.load(id,'guest2').revision,1)
+  assert.deepEqual(store.load(id,'guest2').personal.p,c.p)
+  assert.deepEqual(store.load(id,'guest').personal.p,b.p)
+  assert.deepEqual(store.load(id,'host').personal.p,a.p)
+  assert.equal(store.commitWorld(id,1,{guest2:null},shared),2)
+  assert.equal(store.load(id,'guest2').personal,null)
+  assert.deepEqual(store.load(id,'host').personal.p,a.p)
 })
 
 test('modified cars, boot contents and hitched trailers stay attached across both seat saves',()=>{

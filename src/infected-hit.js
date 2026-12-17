@@ -32,6 +32,11 @@ export function regionHit(z,aim,y,palette,precise=false){
       if(extra<soft){soft=extra;near=bit}
     }
   }
+  regions(z,check)
+  return part?{d,part}:{d:soft,part:near,assist:true}
+}
+
+function regions(z,check){
   check(trunk,0,1,.197)
   check(trunk,3,7,.139)
   check(trunk,11,15,.121)
@@ -43,15 +48,28 @@ export function regionHit(z,aim,y,palette,precise=false){
     check(bit,i+1,i+2,arm?.083:.095)
     check(bit,i+2,i+3,arm?.071:.088)
   }
-  return part?{d,part}:{d:soft,part:near,assist:true}
+}
+
+// Diagnostic projection onto a plane perpendicular to the actual shot.
+// Only the first contacted body is sampled, only on request. Centimetres
+// keep this small and independent of the atlas's very large coordinates.
+export function contactProfile(z,aim,y,palette){
+  const [a,b,c]=aim.axis,h=Math.hypot(a,c)||1
+  const points=relativePoints(z,aim,y,palette).map(([x,y,z])=>[
+    Math.round(100*(a*z-c*x)/h),Math.round(100*(h*y-b*(a*x+c*z)/h))])
+  const rows=[]
+  regions(z,(_,i,j,r)=>rows.push([...points[i],...points[j],Math.round(100*r*z.scale)]))
+  return rows
 }
 // Collect geometric candidates only. Resolve occlusion in score order in
 // Horde.shoot so actors behind the first contact cost no further world rays.
-export function infectedInView(g,aim,style,depth,hits,precise=false){
+export function infectedInView(g,aim,style,depth,hits,precise=false,history){
   const [ax,ay,az]=aim.axis,wide=style.limit>1
   const assistScale=1-.79*clamp((aim.spread||0)/.036)
-  for(const z of g.enemies){
-    if(z.hp<=0||dist2(z.p,aim.p)>(depth+1.9)**2)continue
+  for(const actor of g.enemies){
+    if(actor.hp<=0)continue
+    const z=history?history.get(actor):actor
+    if(dist2(z.p,aim.p)>(depth+1.9)**2)continue
     const x=z.p[0]-aim.p[0],v=z.p[1]-aim.p[1]
     const side=Math.abs(x*az-v*ax)
     if(side>(wide?2.42:1.68)||precise&&!g.space.get(z.p))continue
@@ -62,7 +80,7 @@ export function infectedInView(g,aim,style,depth,hits,precise=false){
       const {d,part,assist}=regionHit(z,aim,y,g.horde.contacts.palette,precise)
       if(d>=.08&&d<=depth){
         const contact=pointOnRay(aim,d)
-        hits.push({z,contact,d,part,score:d*.031+(assist?1.51:0)})
+        hits.push({z:actor,contact,d,part,score:d*.031+(assist?1.51:0)})
         continue
       }
     }
@@ -74,7 +92,7 @@ export function infectedInView(g,aim,style,depth,hits,precise=false){
     const error=(side*side+Math.max(0,Math.abs(h-mid*ay)-.58)**2)/radius**2
     if(error>1)continue
     const contact={p:z.p.slice(),y:aim.y+h+clamp(mid*ay-h,-.52,.47)}
-    hits.push({z,contact,d:mid,part:trunk,score:2+error+mid*.031,outer:true})
+    hits.push({z:actor,contact,d:mid,part:trunk,score:2+error+mid*.031,outer:true})
   }
 }
 function chooseLoss(z,shot,distance,blast,damage){
@@ -118,6 +136,12 @@ export function rememberImpact(g,z,hit,shot,from,blast,melee){
   }
   if(list.length>=64)list.shift()
   list.push(event)
+  if(g.serverReplica){
+    event.down=hit.power>=z.hp
+    z.predictedReaction={at:g.time,pause:.022,length:.32,side:event.seed&1?.5:-.5,
+      down:event.down,serial:shot?.serial}
+    return
+  }
   if(hit.knock){
     const side=dot([yaw[1],-yaw[0]],aim)
     const sign=Math.abs(side)>.15?Math.sign(side):event.seed&1?1:-1

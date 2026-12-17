@@ -1,11 +1,13 @@
-import {dist2,facing,turn} from './geo.js'
+import {dist2,facing} from './geo.js'
+import {MovementHistory} from './prediction.js'
 import {makeAnimal,species} from './habitats.js'
-import {infected} from './horde.js'
+import {encodeHorde,decodeHorde} from './horde-wire.js'
 import {openSource,pendingPanel} from './server-actions.js'
 import {appearanceCode,readAppearance} from './wardrobe/gameplay.js'
 import {showerRunning} from './shower.js'
 import {nearbyDoors} from './pocket-doors.js'
 import {cleanOptics} from './weapon-design.js'
+import {recordShots,reconcileShots} from './shot-network.js'
 
 // Generate geometry and rigs independently. Only simulation results cross
 // the wire. A channel is a replacement within the current area of interest.
@@ -31,21 +33,6 @@ function select(g,fields){
   const result={}
   for(const k of fields)if(g[k]!==undefined)result[k]=g[k]
   return result
-}
-function actors(g){
-  const rows=g.enemies.filter(z=>(z.hp>0||g.time-z.deadTime<5)&&dist2(z.p,g.p)<=93**2)
-  return nearest(g.p,rows,56).map(z=>[z.id,z.outfit,...point(z.p),z.floorY==null?null:round(z.floorY),
-    round(z.yaw),round(z.hp),round(z.speed),round(z.attack),round(z.fall),round(z.phase),round(z.stagger),
-    z.missing||0,z.deadTime??null,z.alert||0,z.gear??null,z.attire??null])
-}
-function crowd(g,rows){
-  const current=new Map(g.enemies.map(z=>[z.id,z]))
-  g.enemies=rows.map(([id,outfit,x,z,floor,yaw,hp,speed,attack,fall,phase,stagger,missing,deadTime,alert,gear,attire])=>{
-    const p=[x,z],a=current.get(id)||infected(id,p,g.seedInt,false,outfit)
-    Object.assign(a,{p,outfit,floorY:floor??undefined,yaw,hp,speed,attack,fall,phase,stagger,missing,alert,
-      gear:gear??undefined,attire:attire??undefined,deadTime:deadTime??undefined})
-    return a
-  })
 }
 function wildlife(g){
   return g.wildlife.animals.filter(near(g.p,162)).slice(0,32).map(a=>[
@@ -129,12 +116,13 @@ function receiveStreets(g,[cars,people]){
   return rebuild
 }
 
-function transport(g){
+function transport(g,driversByVehicle){
   const cars=[],trailers=[],planes=[],drivers={}
   for(const v of Object.values(g.vehicles)){
-    const seat=g.driverOf?.(v.id)
-    if(seat)drivers[v.id]=seat
     const distance=dist2(g.p,v.p)
+    if(distance>235**2&&v.id!==g.driving&&v.id!==g.passenger)continue
+    const seat=driversByVehicle?driversByVehicle.get(v.id):g.driverOf?.(v.id)
+    if(seat)drivers[v.id]=seat
     if(!seat&&v.id!==g.driving&&v.id!==g.passenger&&(!v.modified&&v.generated&&distance>6**2||distance>215**2&&!g.space.sectors.has(v.owner)))continue
     // Time trials contain historical position traces unrelated to live motion.
     const {runs,...state}=v
@@ -144,7 +132,7 @@ function transport(g){
   for(const p of g.planes.values())if(p.modified||p===g.pilot)planes.push(p)
   const occupied=cars.filter(v=>drivers[v.id]||v.id===g.driving||v.id===g.passenger)
   const parked=cars.filter(v=>!drivers[v.id]&&v.id!==g.driving&&v.id!==g.passenger)
-  return {cars:occupied.concat(nearest(g.p,parked,48-occupied.length)),
+  return {cars:occupied.concat(nearest(g.p,parked,Math.max(0,48-occupied.length))),
     trailers:nearest(g.p,trailers,16),planes:nearest(g.p,planes,8),drivers,pilot:g.pilot?.id??null,
     driving:g.driving,passenger:g.passenger??null,board:g.board??null}
 }
@@ -152,7 +140,7 @@ function transport(g){
 // Reserve headroom for the WebSocket envelope and the peer's motion sample.
 // Limits are per channel so a large diary or long vehicle history cannot
 // prevent corrections for movement or inventory. Dynamic lists are near-first.
-export function makeFrame(g,context={}){
+export function makeFrame(g,context={},batch){
   const seq=context.seq=(context.seq||0)+1
   const previous=context.previous??={}
   const full=seq%16===1
@@ -163,11 +151,13 @@ export function makeFrame(g,context={}){
   const channel=(key,data,limit=12000)=>{
     const value=JSON.stringify(data)
     if(value===undefined||value.length>limit||!full&&previous[key]===value)return
-    const bytes=encode.encode(value).length
+    const bytes=typeof Buffer==='function'?Buffer.byteLength(value):encode.encode(value).length
     if(bytes>available)return
     available-=bytes
     previous[key]=value
-    frame[key]=JSON.parse(value)
+    // The worker serializes the payload before the next step. Isolated
+    // callers still need a point-in-time copy when retaining frames.
+    frame[key]=batch?data:JSON.parse(value)
   }
   const source=openSource(g),panel=pendingPanel(g)
   if(panel)frame.panel=panel
@@ -183,8 +173,8 @@ export function makeFrame(g,context={}){
   for(const key of journalFields)channel(key,g[key]??null,36000)
   channel('structures',nearest(g.p,g.structures.filter(near(g.p,220)),128),44000)
   channel('broken',Object.keys(g.brokenPanes))
-  channel('transport',transport(g),75000)
-  channel('traffic',streets(g),24000)
+  channel('transport',transport(g,batch?.drivers),75000)
+  if(full||!batch?.dense||seq%2===0)channel('traffic',streets(g),24000)
   channel('doors',nearest(g.p,nearbyDoors(g.space,g,54),88).map(d=>{
     const row=[d.id,g.space.open.has(d.id)],timer=g.doorTimers[d.id]
     // A sliding panel's occupied span changes throughout its travel.
@@ -194,7 +184,7 @@ export function makeFrame(g,context={}){
   }))
   channel('drops',nearest(g.p,g.drops.filter(near(g.p,115)),56),21000)
   channel('stock',stock(g,source),22000)
-  channel('enemies',actors(g),16000)
+  encodeHorde(g,frame,context)
   channel('weather',[g.weatherFlow,g.climateControl??null])
   if(full||seq%2===0){
     channel('wildlife',wildlife(g),26000)
@@ -210,6 +200,7 @@ export function makeFrame(g,context={}){
     context.message=message
     frame.notice=message.text
   }
+  recordShots(g,frame,context)
   return frame
 }
 
@@ -288,24 +279,19 @@ export function applyFrame(g,f,context={}){
   const wasDriving=g.driving,wasPassenger=g.passenger
   if(f.transport)rebuild=receiveTransport(g,f.transport)
   if(f.traffic)rebuild=receiveStreets(g,f.traffic)||rebuild
-  const delta=dist2(g.p,f.p)
-  const snap=first||wasDriving!==g.driving||wasPassenger!==g.passenger||
-    delta>2.5**2||g.driving||g.passenger||g.pilot||!f.speed
-  if(snap||delta>.16**2){
-    const k=snap?1:.32
-    g.p=[g.p[0]+(f.p[0]-g.p[0])*k,g.p[1]+(f.p[1]-g.p[1])*k]
-    g.yaw+=turn(g.yaw,f.yaw)*k
-  }
-  if(snap||Math.abs(g.y-f.y)>.3)g.y=f.y
+  const reset=first||wasDriving!==g.driving||wasPassenger!==g.passenger
+  const localCrouch=g.crouch
+  Object.assign(g,f.actor)
+  if(context.pendingCrouch&&!f.dead&&!g.driving)g.crouch=localCrouch
+  const prediction=context.prediction??=new MovementHistory()
+  prediction.reconcile(g,f,context.ack??0,context.held,reset)
   // Match the peer renderer's interpolated car. The authoritative position
   // covers the first frame and any period with no peer motion sample.
   if(g.passenger&&g.vehicles[g.passenger]){
     const car=g.peer?.car?.id===g.passenger?g.peer:g.vehicles[g.passenger]
     g.p=car.p.slice();g.y=car.y;g.yaw=car.yaw
   }
-  g.velocity=f.velocity;g.speed=f.speed
   g.clock=f.clock;g.time=f.time
-  Object.assign(g,f.actor)
   const fixture=f.shower&&g.space.nearby(g.p,'fixtures',12,g.space.room(g.p,g.y)).find(v=>
     v.type==='shower'&&v.id===f.shower.id)
   g.shower=fixture?{id:fixture.id,room:fixture.room,until:f.shower.until}:null
@@ -368,7 +354,7 @@ export function applyFrame(g,f,context={}){
     else delete g.climateControl
     g.localWeather=null
   }
-  if(f.enemies)crowd(g,f.enemies)
+  if(f.hordeDelta)decodeHorde(g,f,context)
   if(f.wildlife)animals(g,f.wildlife)
   const [count,alerted,nearest,pressure,tangle]=f.pressure
   Object.assign(g.horde,{count,alerted,nearest:nearest??Infinity,pressure,tangle})
@@ -379,7 +365,7 @@ export function applyFrame(g,f,context={}){
   }
   if(Object.hasOwn(f,'partner'))g.partner=f.partner
   if(Object.hasOwn(f,'flight'))g.flight=f.flight
-  if(f.effects)g.effects.flying=f.effects
+  reconcileShots(g,f)
   if(rebuild)g.reindex()
   if(f.notice&&g.messages.at(-1)?.text!==f.notice)g.message(f.notice)
   if(f.panel)context.panel?.(f.panel.id,f.panel.data)

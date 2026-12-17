@@ -273,6 +273,7 @@ export class Plumes{
     const motion=view.settings.motion!==false
     this.count=pieces.count=this.shown=0;light.w=0
     this.stream(g,view)
+    view.peerView?.drawBursts?.(this,view,g)
     for(const e of g.effects.flying)if(dist2(e.p,g.p)<140**2)this.trail(e,view)
     for(let i=this.shown;i<this.props.length;i++)this.props[i].visible=false
     let best=0

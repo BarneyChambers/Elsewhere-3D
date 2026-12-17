@@ -172,7 +172,11 @@ Create a two-player room, join with a URL, reconcile the nearby simulation and d
 - **Tools** [rooms](tools/rooms.mjs) · [pack](tools/package-server.mjs) · [tunnel](tools/online.mjs) · [load test](tools/relay-benchmark.mjs) · [launcher](Host-online.cmd)
 - **Tools** [saved worlds](tools/world-store.mjs) · [daily backup](tools/backup-worlds.mjs)
 - **Project** [Dockerfile](deploy/Dockerfile) · [game](deploy/game.yaml) · [ingress](deploy/ingress.yaml)
-- **Docs** [Multiplayer](docs/Multiplayer.md)
+- **Source** [motion replay](src/prediction.js) · [action timeline](src/peer-motion.js) · [peer rows](src/peer-wire.js) · [infected deltas](src/horde-wire.js) · [rewind and feedback](src/shot-network.js) · [F8 diagnostics](src/network-monitor.js)
+- **Tools** [population grid](tools/population-grid.mjs) · [engine benchmark](tools/net-load.mjs) · [socket harness](tools/net-sockets.mjs) · [crowd load fixture](tools/net-horde.mjs) · [isolated packet loss](tools/net-loss.sh) · [Chrome benchmark](tools/net-browser.mjs) · [release verification](tools/check-release.mjs)
+- **Tests** [prediction](tests/net-prediction.test.mjs) · [protocol](tests/network-contract.test.mjs) · [peer motion](tests/peer-motion.test.mjs) · [crowd presentation](tests/peer-crowd.test.mjs) · [combat](tests/shot-network.test.mjs) · [shared infected](tests/shared-horde.test.mjs)
+- **Project** [K3s release](deploy/release.sh)
+- **Docs** [Multiplayer](docs/Multiplayer.md) · [implementation and acceptance](docs/Network-checklist.md) · [performance](docs/Network-results.md)
 
 ### Atlas and navigation
 

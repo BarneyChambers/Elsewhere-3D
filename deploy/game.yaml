@@ -40,7 +40,7 @@ spec:
       labels: {app: game}
     spec:
       automountServiceAccountToken: false
-      terminationGracePeriodSeconds: 20
+      terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -57,6 +57,13 @@ spec:
             - {name: PORT, value: "4173"}
             - {name: PUBLIC_ORIGIN, value: "https://GAME_HOST"}
             - {name: MAX_ROOMS, value: "4"}
+            - {name: MAX_PLAYERS, value: "50"}
+            - {name: SERVER_SEATS, value: "50"}
+            - {name: ROOM_HEAP_MB, value: "2048"}
+            - {name: SIM_HZ, value: "30"}
+            - {name: SNAPSHOT_HZ, value: "10"}
+            - {name: NET_METRICS, value: "1"}
+            - {name: RELEASE, value: "RELEASE_ID"}
             - {name: DEDICATED, value: "1"}
             - {name: MAX_WORLDS, value: "128"}
             - {name: WORLD_DIR, value: /data}

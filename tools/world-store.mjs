@@ -1,11 +1,13 @@
 import {chmodSync,mkdirSync} from 'node:fs'
+import {randomBytes} from 'node:crypto'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {validateCheckpoint} from '../src/coop-save.js'
-import {restoreState} from '../src/shared-state.js'
+import {restoreState,validSeat} from '../src/shared-state.js'
+export {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
 
 // One database per dedicated server. Credentials for the host and live seats
-// never go to disk. The invitation is the key for the guest's saved character.
+// never go to disk. Invitations are durable bearer keys, one per guest.
 export function openWorldStore(directory,capacity,dedicated=false){
   if(!Number.isSafeInteger(capacity)||capacity<1||capacity>10000)
     throw Error('MAX_WORLDS must be an integer from 1 to 10000.')
@@ -30,6 +32,14 @@ export function openWorldStore(directory,capacity,dedicated=false){
       revision INTEGER NOT NULL DEFAULT 0,
       updated INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS world_members (
+      room TEXT NOT NULL REFERENCES worlds(room),
+      seat INTEGER NOT NULL CHECK(seat BETWEEN 2 AND 199),
+      invite TEXT UNIQUE NOT NULL,
+      profile TEXT,
+      personal TEXT,
+      PRIMARY KEY(room,seat)
+    );
   `)
   const count=db.prepare('SELECT count(*) AS total FROM worlds')
   const create=db.prepare('INSERT INTO worlds (room,game,host,updated) VALUES (?,?,?,?)')
@@ -41,6 +51,23 @@ export function openWorldStore(directory,capacity,dedicated=false){
     shared=?, updated=?, revision=revision+1 WHERE room=? AND revision=?`)
   const catalog=db.prepare('SELECT room,game,host AS profile,updated FROM worlds ORDER BY updated DESC,room')
   const invitation=db.prepare('SELECT room,game,guest AS profile,updated FROM worlds WHERE room=?')
+  // The original guest keeps the world key. The host alone can enumerate
+  // additional keys. No schema rewrite, and lowering capacity keeps saves.
+  const memberByInvite=db.prepare('SELECT room,seat FROM world_members WHERE invite=?')
+  const memberList=db.prepare('SELECT seat,invite,profile FROM world_members WHERE room=? ORDER BY seat')
+  const addMember=db.prepare('INSERT INTO world_members (room,seat,invite) VALUES (?,?,?)')
+  const memberWorld=db.prepare(`SELECT m.invite AS room, w.game,m.profile,w.updated
+    FROM worlds w JOIN world_members m ON w.room=m.room WHERE m.invite=?`)
+  const memberLoad=db.prepare(`SELECT w.game,m.profile,m.personal,w.shared,w.revision
+    FROM worlds w JOIN world_members m ON w.room=m.room WHERE m.room=? AND m.seat=?`)
+  const memberIdentify=db.prepare('UPDATE world_members SET profile=? WHERE room=? AND seat=?')
+  const memberProfile=db.prepare('SELECT profile FROM world_members WHERE room=? AND seat=?')
+  const memberSave=db.prepare('UPDATE world_members SET personal=? WHERE room=? AND seat=?')
+  function transaction(write){
+    db.exec('BEGIN IMMEDIATE')
+    try{write();db.exec('COMMIT')}
+    catch(error){db.exec('ROLLBACK');throw error}
+  }
   // Prepare both seats at startup. A client can never choose a column name.
   const seats={}
   for(const role of ['host','guest']){
@@ -54,8 +81,28 @@ export function openWorldStore(directory,capacity,dedicated=false){
   return {
     close:()=>db.close(),
     has:key=>!!exists.get(key),
+    member:key=>dedicated?memberByInvite.get(key):undefined,
+    guestNames(room,limit){
+      const names=[JSON.parse(gameFor.get(room).guest)?.name??null]
+      for(const {seat,profile} of memberList.all(room))if(seat<limit)names[seat-1]=JSON.parse(profile)?.name??null
+      return names
+    },
+    invites(room,limit){
+      if(!dedicated||!exists.get(room)||!Number.isInteger(limit)||limit<2||limit>200)
+        throw Error('Invalid room capacity.')
+      const keys=[room]
+      for(const {seat,invite} of memberList.all(room))if(seat<limit)keys[seat-1]=invite
+      if(keys.length<limit-1)transaction(()=>{
+        for(let seat=keys.length+1;seat<limit;seat++){
+          const key=randomBytes(16).toString('hex')
+          addMember.run(room,seat,key)
+          keys.push(key)
+        }
+      })
+      return keys
+    },
     list(key){
-      const rows=key?[invitation.get(key)].filter(Boolean):catalog.all()
+      const rows=key?[invitation.get(key)??(dedicated?memberWorld.get(key):null)].filter(Boolean):catalog.all()
       return rows.map(({room,game,profile,updated})=>{
         const member=JSON.parse(profile)
         return {room,game:JSON.parse(game),updated,name:member?.name??null,outfit:member?.outfit??null}
@@ -67,7 +114,9 @@ export function openWorldStore(directory,capacity,dedicated=false){
       return true
     },
     load(room,role,profile){
-      const seat=seats[role],record=seat.load.get(room)
+      if(!validSeat(role))return
+      const seat=seats[role],index=Number(role.slice(5))
+      const record=seat?seat.load.get(room):dedicated&&memberLoad.get(room,index)
       if(!record)return
       const personal=JSON.parse(record.personal),game=JSON.parse(record.game),shared=JSON.parse(record.shared)
       if(dedicated)restoreState(game,personal,shared)
@@ -75,7 +124,8 @@ export function openWorldStore(directory,capacity,dedicated=false){
       // Returning players keep the name and appearance normally shown in
       // their lobby. Only a guest joining for the first time fills a profile.
       if(record.profile)profile=JSON.parse(record.profile)
-      else seat.identify.run(JSON.stringify(profile),room)
+      else if(seat)seat.identify.run(JSON.stringify(profile),room)
+      else memberIdentify.run(JSON.stringify(profile),room,index)
       return {game,profile,personal,shared,revision:record.revision}
     },
     commitWorld(roomId,revision,personalByRole,shared){
@@ -84,23 +134,30 @@ export function openWorldStore(directory,capacity,dedicated=false){
       const record=gameFor.get(roomId)
       if(!record)throw Error('Unknown world.')
       const game=JSON.parse(record.game),args=[]
-      if(!Object.keys(personalByRole).length||Object.keys(personalByRole).some(role=>!Object.hasOwn(seats,role)))
-        throw Error('Invalid world membership.')
-      for(const role of ['host','guest']){
-        const present=Object.hasOwn(personalByRole,role),player=personalByRole[role]
-        if(present){
-          const profile=JSON.parse(record[role])
-          if(!profile||player!==null&&(player?.worldFormat!==2||player.outfit!==profile.outfit))
-            throw Error('Invalid saved survivor.')
-          restoreState(game,player,shared)
-        }
-        // An absent seat retains its save. An explicit null records death.
-        args.push(Number(present),present&&player?JSON.stringify(player):null)
+      const roles=Object.keys(personalByRole)
+      if(!roles.length||!roles.every(validSeat))throw Error('Invalid world membership.')
+      const extra=[]
+      for(const role of roles){
+        const player=personalByRole[role],index=Number(role.slice(5))
+        const profile=JSON.parse(seats[role]?record[role]:memberProfile.get(roomId,index)?.profile??null)
+        if(!profile||player!==null&&(player?.worldFormat!==2||player.outfit!==profile.outfit))
+          throw Error('Invalid saved survivor.')
+        restoreState(game,player,shared)
+        if(!seats[role])extra.push([player?JSON.stringify(player):null,roomId,index])
       }
-      // One statement commits the world, both packs and every shared transfer.
-      // CAS rejects delayed writes from a previous worker after a restart.
-      if(!commit.run(...args,JSON.stringify(shared),Date.now(),roomId,revision).changes)
-        throw Error('Stale dedicated checkpoint.')
+      // An absent seat retains its save. An explicit null records death.
+      for(const role of ['host','guest']){
+        const player=personalByRole[role]
+        args.push(Number(Object.hasOwn(personalByRole,role)),player?JSON.stringify(player):null)
+      }
+      // Validate and serialize before acquiring a lock. One revision gates
+      // the world, every joining or departing survivor and all transfers.
+      const encoded=JSON.stringify(shared)
+      transaction(()=>{
+        if(!commit.run(...args,encoded,Date.now(),roomId,revision).changes)
+          throw Error('Stale dedicated checkpoint.')
+        for(const row of extra)if(!memberSave.run(...row).changes)throw Error('Unknown survivor.')
+      })
       return revision+1
     },
     save(room,slot,{personal,shared,revision}){

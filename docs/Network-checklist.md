@@ -1,0 +1,38 @@
+# Multiplayer acceptance ledger
+
+17 December 2026 · deployment 8ba6d72023cb · atlas 6fab93b
+
+## Verified on the deployed service
+
+- The current HTTPS endpoint returned success after rollout. The key-protected browser response was accessible to the owner. Both existing worlds and both saved characters loaded from verified backup copies before the rollout.
+- Two independent WebSocket clients on the public service saw each other move, switch weapons, aim, shoot, reload, jump, land and crouch. Both saved and the guest returned with the same ammunition.
+- In a different live Survival world, both clients shot infected. Each received one kill. Both saw both deaths and the guest reopened with the same kills and ammunition.
+- Two headless Chrome clients used the verified local HTML against the public WSS service. Both rendered the peer and received the other client's 11 shots exactly once. F8 opened and closed.
+- The three temporary test rooms were removed after the sessions. The two original catalogue entries retained their timestamps. No original character was used for gameplay tests.
+
+## Scenario coverage
+
+| Scenario | Evidence | Remaining verification |
+| --- | --- | --- |
+| A · Two friends | Live two-way action, combat and graphical tests above. Automated local clients also gathered supplies, built a barricade, spawned a car and reopened guest-first. | Play through the entire sequence together in live browsers with different devices, including environmental interactions and audio. |
+| B · Cooperative combat | Ten simulated players fought roughly 100 infected in the same generated town in both local WSS and isolated Vultr runs. Kill visibility and restart were checked. | Coordinated indoor fights with human aim, varied weapons and simultaneous construction or looting. |
+| C · Dense town | Local 50-player WSS run reached 250 infected and 105 shared kills. Two Chrome clients also rendered 48 extra actors in Exploration. | Combine full-density infected with graphical play, varied routes and long sessions. The host did not sustain the requested 10 Hz at 50 in Survival. |
+| D · Large stress | Local 100-player WSS run reached 500 infected and 120 shared kills. The 200-player WSS run reached 1,000 infected but delivered only 0.75 snapshots per second. All 65 credited deaths converged. | The 100-player trial was overloaded. Neither 100 nor 200 is supported as a production population. |
+| E · High latency | Two graphical clients at 100 and 250 ms retained immediate local firing feedback. A separate sweep included 0, 20, 50 and 150 ms. | Test lower-tier devices, different regions, full-size displays, moving vehicles and sustained physical input. |
+| F · Loss and jitter | 1%, 3%, 5% and 10% kernel drop trials passed with TLS and application jitter. Separate trials introduced ordered stalls, duplicates, bandwidth limits and reconnects. | Long-haul retransmission, correlated wireless loss, cellular handoff and realistic congestion during a firefight. |
+| G · Persistence | Existing backups opened, guests resumed, deaths survived restarts and stale sockets or failed revisions could not overwrite accepted state in regression tests. | Disaster recovery onto an independent host and prolonged inventory, seat and construction contention. |
+| H · World traversal | Both clients use the same generator identity and sector contract. Automated relocation crossed sector boundaries in rooms of 2, 5, 10 and 25. | Long continuous driving across biomes with passengers, streamed terrain, fast interest changes and a changing server load. |
+
+## Implemented with limits
+
+- The client replays recent strides and blends authoritative corrections. Driven vehicles replay estimated displacement. Full rollback of contact, suspension, trailer and passenger physics has not been demonstrated.
+- Nearby characters receive equipment, posture and timed actions. Distant actors share cheaper animation. Car entry, vaults, transitions between seats and some specialized actions still lack detailed animation parity.
+- The server coordinates combat, inventory, vehicles, construction, AI and saves. Tests cover rejected inputs, occlusion, past poses, simultaneous kills and projectile terminal outcomes. Historical target poses do not rewind all moving obstacles and world changes.
+- Private cooperative trust is the shipped policy. Public PvE hardening, PvP, player accounts, moderation, cross-region transfers and alternative datagram transports remain open.
+- The game service has release identification, health and readiness probes, resource limits, shutdown flushing, periodic diagnostics, backups and a rollback procedure. A complete rollback on the live service was not attempted. Both backup and live data still depend on one machine.
+
+## Regression and release checks
+
+The atlas suite passed 781 tests and the game suite passed 1,776. These tests cover far more than networking. Specific network evidence is in the [measurements](Network-results.md). The [operations guide](Multiplayer.md) describes reproduction and recovery.
+
+Extended soak testing remains open. Short diagnostic runs cannot establish long-term memory stability.

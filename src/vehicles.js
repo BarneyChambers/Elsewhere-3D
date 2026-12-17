@@ -21,6 +21,7 @@ export class Fleet{
   m=new Matrix4()
   euler=new Euler()
   candidates=[]
+  remote=new Set()
   async init(view){
     if(this.bands)return
     const textures={coachPatina:{value:patina()},coachTransfers:{value:transfers()}}
@@ -41,13 +42,19 @@ export class Fleet{
     for(const tile of g.space.sectors.values())for(const v of tile.wrecks)addCandidate(v,false)
     // At the shared spawn, avoid drawing a second body over the same car.
     // Local boarding and driving retain their original cabin and doors.
-    const parked=peerCar&&g.vehicles[peerCar.source]
+    const remote=this.remote
+    remote.clear()
     // Peer presentation is interpolated behind physics. At speed those
     // positions can differ by several metres, but represent one car.
-    const overlap=parked&&(g.serverReplica||Math.abs(parked.y-peerCar.y)<1&&dist2(parked.p,peerCar.p)<1.5**2)
-    const local=overlap&&(parked.id===g.driving||parked.id===g.board?.id)
-    if(peerCar&&!local)addCandidate(peerCar,true)
-    for(const v of Object.values(g.vehicles))if(!overlap||local||v!==parked)addCandidate(v,true)
+    if(peerCar)for(const car of Array.isArray(peerCar)?peerCar:[peerCar]){
+      const parked=g.vehicles[car.source]
+      if(parked&&(g.serverReplica||Math.abs(parked.y-car.y)<1&&dist2(parked.p,car.p)<1.5**2)){
+        if(parked.id===g.driving||parked.id===g.board?.id||remote.has(parked))continue
+        remote.add(parked)
+      }
+      addCandidate(car,true)
+    }
+    for(const v of Object.values(g.vehicles))if(!remote.has(v))addCandidate(v,true)
     if(g.traffic)for(const v of g.traffic.cars.values())addCandidate(g.traffic.pose(v),true)
     for(const v of Object.values(g.wreckage))addCandidate(v,false)
     list.sort((a,b)=>a.d-b.d)
@@ -73,9 +80,10 @@ export class Fleet{
       const slide=v.tumble?.offset||0
       m.setPosition(v.p[0]-origin[0]-v.u[1]*slide,v.y+v.ride+(g.arrival?.id===v.id?arrivalHeight(g.time-g.arrival.time):0),v.p[1]-origin[1]+v.u[0]*slide)
       const a=m.elements
-      const running=driver||!!v.traffic&&!v.parked||v===peerCar
+      const rolling=!!v.source&&v.id==='peer/'+v.source
+      const running=driver||!!v.traffic&&!v.parked||rolling
       const finish=coats[v.finish]?v.finish:depotCoats[v.operator]
-      const options={running,driver,rolling:v===peerCar,cockpit:driver&&g.cockpit&&!g.rearView&&!g.photo,time:g.time,coat:coats[finish]?.[1],
+      const options={running,driver,rolling,cockpit:driver&&g.cockpit&&!g.rearView&&!g.photo,time:g.time,coat:coats[finish]?.[1],
         loaded:!!Object.keys(g.cache?.['boot/'+v.id]||{}).length}
       for(const door of [g.board,g.partner?.board]){
         if(door?.id===v.id&&door.door)options[door.side<0?'left':'right']=door.angle

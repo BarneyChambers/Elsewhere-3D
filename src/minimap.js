@@ -293,7 +293,19 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting){
   const index=route&&g.navigator?.path===route?Math.max(1,g.navigator.index):1
   const team=localPixel(partner,px,x,z),rally=localPixel(meeting,px,x,z)
   const peer=g.peer&&!g.peer.passenger&&!g.passenger?localPixel(g.peer.p,px,x,z):0
-  if(!changed&&chart.ready&&chart.peer===peer&&chart.team===team&&chart.rally===rally&&chart.x===x&&chart.z===z&&chart.wide===wide&&chart.yaw===g.camYaw&&
+  // Nearby players get dots. Keep the larger, labelled marker for the
+  // current partner only, and reuse the canvas when no dot crossed a pixel.
+  const dots=chart.dots??=[]
+  let count=0,moved=false
+  if(g.peers?.length>1)for(const a of g.peers){
+    if(a.passenger||a===g.peer)continue
+    const pixel=localPixel(a.p,px,x,z)
+    if(!pixel||pixel===peer)continue
+    if(dots[count]!==pixel)moved=true
+    dots[count++]=pixel
+  }
+  if(dots.length!==count){moved=true;dots.length=count}
+  if(!changed&&!moved&&chart.ready&&chart.peer===peer&&chart.team===team&&chart.rally===rally&&chart.x===x&&chart.z===z&&chart.wide===wide&&chart.yaw===g.camYaw&&
     chart.route===route&&chart.index===index&&chart.nextX===next?.[0]&&chart.nextZ===next?.[1]&&
     chart.pin===pin&&chart.goalX===goal?.[0]&&chart.goalZ===goal?.[1])return
   c.fillStyle=ink;c.fillRect(0,0,side,side)
@@ -308,6 +320,10 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting){
   }else key(c,wide)
   if(rally)expeditionMark(c,rally,true)
   if(team)expeditionMark(c,team,false)
+  if(dots.length){
+    c.fillStyle='#9bdcff'
+    for(const pixel of dots)c.fillRect(pixel%side-2,Math.floor(pixel/side)-2,4,4)
+  }
   if(peer)expeditionMark(c,peer,false,'#9bdcff')
   chart.team=team;chart.rally=rally;chart.peer=peer
   survivor(c,g.camYaw)

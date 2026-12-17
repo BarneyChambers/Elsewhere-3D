@@ -437,6 +437,9 @@ export class Crowd{
       buffer.push(entry)
     }
     buffer.sort(byPriority)
+    // Overlapping survival sectors can exceed a single solo wave. Keep the
+    // closest visible threats ahead of dormant bodies in the shared rig bank.
+    if(buffer.length>MAX_INFECTED)buffer.length=MAX_INFECTED
     let detailed=0,hits=1
     for(const entry of buffer){
       const {z,d,cameraDistance,inside}=entry
@@ -465,9 +468,12 @@ export class Crowd{
       if(z.vault){clip=climb;f=z.vault.progress}
       else if(z.descent){clip=climb;f=.58+.42*z.descent.progress}
       if(z.hp<=0){clip=6;f=z.fall}
-      const reaction=z.reaction,age=reaction?g.time-reaction.at-reaction.pause:Infinity
+      const predicted=z.predictedReaction
+      const reaction=z.reaction||(predicted&&g.time-predicted.at<.36?predicted:null)
+      const age=reaction?g.time-reaction.at-reaction.pause:Infinity
       const hold=age<=0&&track.last!==undefined
       if(hold){clip=track.clip;f=track.f}
+      else if(reaction?.down&&z.hp>0&&age>.08){clip=6;f=clamp(age*.78)}
       else if(reaction&&(z.hp>0||age<.127)){clip=5;f=clamp(age/reaction.length)}
       const altered=injuryClip(z,clip,g.time)
       const samples=altered?sampleCount:duration(clip)

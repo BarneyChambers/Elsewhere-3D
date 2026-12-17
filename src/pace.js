@@ -1,4 +1,4 @@
-import {clamp,hash} from './geo.js'
+import {clamp,hash,decay} from './geo.js'
 import {garmentFit} from './garment-care.js'
 import {issued} from './wardrobe/ratings.js'
 
@@ -10,6 +10,13 @@ export const CROUCH_SPEED=1.22
 export const CROUCH_RUN_SPEED=2.76
 export const MIN_PURSUIT_SPEED=RUN_SPEED*.2
 export const PURSUIT_SPEED=RUN_SPEED*.99
+
+// Pure horizontal integration shared by ordinary walking and replay. Callers
+// own collisions and any effects, exertion or other consequential state.
+export function stride(velocity,motion,vel,air,attack,dt){
+  const friction=air?4:attack?24:vel?12:19
+  for(let k=0;k<2;k++)velocity[k]=decay(velocity[k],motion[k]*vel,friction,dt)
+}
 
 // One inclusive roll per identity, independent of model, health and time of day.
 // The same hash upgrades existing saves without changing any other spawn rolls.

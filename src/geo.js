@@ -2,10 +2,11 @@
 export * from '../Elsewhere/src/math.js'
 import { clamp, mix, contains, inside, dist, add, sub, unit, normal } from '../Elsewhere/src/math.js'
 import {roadWidth,canStripe} from './road-profile.js'
-export const SIZE = 128
+import {sectorMetres,sectorIndex,sectorId} from '../Elsewhere/src/world-contract.js'
+export const SIZE = sectorMetres
 export const HALF = SIZE / 2
-export const tile = x => Math.floor((x + HALF) / SIZE)
-export const tileKey = (i, j) => i + ':' + j
+export const tile = sectorIndex
+export const tileKey = sectorId
 export const tileAt = p => tileKey(tile(p[0]), tile(p[1]))
 export const at = (p, y) => [p[0], y, p[1]]
 export const facing = a => [Math.sin(a), -Math.cos(a)]

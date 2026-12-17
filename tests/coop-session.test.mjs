@@ -4,6 +4,7 @@ import {once} from 'node:events'
 import {setTimeout as pause} from 'node:timers/promises'
 import {WebSocket} from 'ws'
 import {CoopSession,PeerMotion,pose,inviteRoom} from '../src/coop-session.js'
+import {roomInfo} from '../src/coop-menu.js'
 import {createGameServer} from '../tools/serve.mjs'
 import {tunnelOrigin} from '../tools/online.mjs'
 import {world} from './fixture.mjs'
@@ -23,6 +24,21 @@ test('room links keep host and reconnect credentials out of the invite',()=>{
   assert.equal(tunnelOrigin(' | https://little-mountain-34.trycloudflare.com   |'),'https://little-mountain-34.trycloudflare.com')
   assert.equal(tunnelOrigin(' https://wrong.trycloudflare.com.example.com '),undefined)
   assert.equal(tunnelOrigin(' http://wrong.trycloudflare.com '),undefined)
+})
+
+test('host invitation picker distinguishes reserved guests and escapes their character names',()=>{
+  const origin='https://private.example'
+  const s=new CoopSession({hello,origin})
+  const first='a'.repeat(32),second='b'.repeat(32)
+  Object.assign(s,{inviteOrigin:origin,state:'online',room:first,host:true,dedicated:true,
+    token:'7'.repeat(64),invites:[first,second],guestNames:['<first>',null]})
+  const view=roomInfo(s)
+  assert(view.includes('Guest 1 · &lt;first&gt;'))
+  assert(view.includes('value="'+origin+'/#join='+second+'" selected'))
+  assert.equal(s.invite,origin+'/#join='+first)
+  assert(!view.includes(s.token))
+  s.host=false
+  assert(!roomInfo(s).includes('#join='))
 })
 
 test('sample movement across angle wrap, hold on stalls, discard old sequence and snap after travel',()=>{

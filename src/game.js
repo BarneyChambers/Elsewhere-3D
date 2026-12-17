@@ -41,7 +41,7 @@ import {Melee} from './combat.js'
 import {Effects} from './effects.js'
 import {arriveTogether,canTalk,companionGoal,findCompany,together} from './company.js'
 import {updatePartner} from './partner.js'
-import {RUN_SPEED,WALK_SPEED,CROUCH_SPEED,CROUCH_RUN_SPEED,mobility,exert,pursuitSpeed,MIN_PURSUIT_SPEED,PURSUIT_SPEED} from './pace.js'
+import {RUN_SPEED,WALK_SPEED,CROUCH_SPEED,CROUCH_RUN_SPEED,mobility,exert,pursuitSpeed,MIN_PURSUIT_SPEED,PURSUIT_SPEED,stride} from './pace.js'
 import {inWell} from './stairs.js'
 import {boarding,tickBoard,exitPoint} from './boarding.js'
 import {interactionStep,startInteraction,doorPhase,guardPassages} from './interaction.js'
@@ -144,7 +144,7 @@ export class Game extends Survival{
       this.resumeFloor=saved.floor
       this.support=saved.support||null
       this.space.open=new Set(saved.open||[])
-      this.enemies=(saved.enemies||[]).slice(0,MAX_INFECTED).map(infectedState)
+      this.enemies=(saved.enemies||[]).slice(0,this.mode==='horde'?MAX_INFECTED:1000).map(infectedState)
       for(const z of this.enemies){
         if(!Number.isFinite(z.pursuit)||z.pursuit<MIN_PURSUIT_SPEED||z.pursuit>PURSUIT_SPEED)z.pursuit=pursuitSpeed(z.id,this.seedInt)
         z.speed=Math.min(z.speed||0,z.pursuit)
@@ -342,9 +342,9 @@ export class Game extends Survival{
       this.y=this.pilot.y;this.room=this.prompt=null
     }else{this.checkMission();this.updateContext()}
   }
-  snapshot(){
+  snapshot(encodeInfected=infectedSnapshot){
     if(this.trainTrip)return this.trainTrip.checkpoint
-    const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies.map(infectedSnapshot),outfit:this.outfit}
+    const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies.map(encodeInfected),outfit:this.outfit}
     if(this.wardrobe)state.wardrobe=this.wardrobe
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
     if(this.rules)state.rules={...this.rules}
@@ -931,8 +931,8 @@ export class Game extends Survival{
     const regen=this.focus&&!this.equip.gun?.328:1
     if(!run&&this.attack<=0&&!this.air)this.stamina=Math.min(this.staminaLimit,this.stamina+dt*(vel?7.3:15)*regen*staminaRecovery(this))
     if(!this.attack&&(this.focus||this.cooldown>0))this.yaw+=turn(this.yaw,this.camYaw)*Math.min(1,dt*14)
-    const friction=this.air?4:this.attack?24:vel?12:19
-    for(let k=0;k<2;k++)this.velocity[k]=decay(this.velocity[k],motion[k]*vel,friction,dt)
+    this.motionHistory?.stride(motion,vel,this.air,this.attack)
+    stride(this.velocity,motion,vel,this.air,this.attack,dt)
     const previous=this.p,grounded=!this.air&&!this.swimming
     const delta=this.melee.motion(this,this.velocity.map(x=>x*dt),input)
     const h=this.crouch?1.24:1.74
@@ -1063,6 +1063,7 @@ export class Game extends Survival{
     // A dedicated client predicts local motion for responsiveness. The
     // server owns NPCs, needs, mission progression and physical world changes.
     if(this.serverReplica){
+      if(this.attack>0)this.horde.impact()
       if(this.board)tickBoard(this,input,dt)
       return
     }

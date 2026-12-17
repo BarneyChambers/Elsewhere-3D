@@ -166,7 +166,9 @@ function checkActors(s){
       check(/^-?\d{1,11}:-?\d{1,11}$/.test(key)&&integer(day,1),'pasture care')
   }
   const ids=new Set(),enemies=list(s.enemies,'infected')
-  check(enemies.length<=MAX_INFECTED,'infected count')
+  // Multiple nearby survival populations can merge. The solo challenge
+  // retains its fixed round size independently of the network view.
+  check(enemies.length<=(s.mode==='horde'?MAX_INFECTED:1000),'infected count')
   let living=0
   for(const z of enemies){
     check(record(z)&&id(z.id)&&!ids.has(z.id)&&point(z.p)&&point(z.home)&&finite(z,'hp','yaw','pace','scale')&&

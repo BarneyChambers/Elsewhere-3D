@@ -8,6 +8,7 @@ import {WebSocket} from 'ws'
 import {createGameServer} from '../tools/serve.mjs'
 import {checkpoint} from '../src/coop-save.js'
 import {world} from './fixture.mjs'
+import {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
 
 const limit={timeout:10000}
 const origin='https://worlds.example',hostKey='f'.repeat(64),build='a'.repeat(64)
@@ -220,4 +221,57 @@ test('only authenticated checkpoints may exceed 16 KiB and individual frames sta
   await c.ask(create)
   c.send({type:'checkpoint',personal:{padding:padding.repeat(64)}})
   assert.equal((await c.closed)[0],1009)
+})
+
+test('dedicated invitations isolate each saved survivor through resume and server restarts',limit,async t=>{
+  const {connect,list,request,restart}=await fixture(t,{dedicated:true,maxPlayers:4})
+  const hello=m=>({worldContract,...m,protocol:2})
+  const ask=async m=>(await connect()).ask(hello(m))
+  assert.match((await ask({...create,worldContract:'obsolete'})).message,/generator/)
+  let nested=[]
+  for(let i=0;i<16;i++)nested=[nested]
+  assert.match((await ask({...create,nested})).message,/Invalid message/)
+  const host=await ask(create)
+  assert.equal(host.worldId,worldIdentity(game))
+  assert.equal(host.maxPlayers,4)
+  assert.equal(host.invites.length,3)
+  assert.equal(new Set(host.invites).size,3)
+  const [first,second,third]=host.invites
+  assert.equal(first,host.room)
+  const b=await ask(joinWorld(first))
+  const c=await ask({...joinWorld(second),name:'Marmot',role:'host'})
+  assert.equal(c.role,'guest2')
+  assert.equal(c.room,second)
+  assert.equal(c.invites,undefined)
+  assert.equal(c.online,3)
+  assert(!JSON.stringify(c).includes(first))
+  assert.equal((await request(second,'/access')).status,204)
+  const [mine]=await list(second)
+  assert.equal(mine.room,second)
+  assert.equal(mine.name,'Marmot')
+  assert.equal(mine.online,3)
+  assert.equal((await list(first))[0].name,visitor.name)
+  assert.equal((await list(third))[0].name,null)
+  assert.equal((await ask(joinWorld(second))).type,'error')
+  assert.equal((await ask({...resume(b),room:second})).type,'error')
+  assert.equal((await ask({...resume(c),room:first})).type,'error')
+  assert.equal((await ask(resume(c))).role,'guest2')
+  const d=await ask(joinWorld(third))
+  assert.equal(d.role,'guest3')
+  assert.equal(d.online,4)
+  await restart()
+  assert.equal((await ask(resume(c))).code,'resumeExpired')
+  const rejoined=await ask(joinWorld(second))
+  assert.equal(rejoined.profile.name,'Marmot')
+  assert.equal(rejoined.online,1)
+  const returned=await ask(reopen(first))
+  assert.deepEqual(returned.invites,host.invites)
+  assert.deepEqual(returned.guestNames,[visitor.name,'Marmot',visitor.name])
+  assert.equal((await ask(reopen(second))).type,'error')
+})
+
+test('server refuses invalid dedicated timing and memory bounds before opening the store',()=>{
+  for(const option of [{maxPlayers:1},{maxPlayers:201},{maxPlayers:3.5},{hz:100},{snapHz:99},{heapMb:10240}]){
+    assert.throws(()=>createGameServer({worldDir:'unused',dedicated:true,...option}),/MAX_PLAYERS|SIM_HZ|SNAPSHOT_HZ|ROOM_HEAP_MB/)
+  }
 })

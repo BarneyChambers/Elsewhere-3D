@@ -214,6 +214,13 @@ function helpKeys(g){
     '<div>'+(g.walkView?'Shoulder view':'Eye level')+' <kbd>Shift K</kbd></div>':''
   return camera+(g.mode==='explore'?'<div>Cars & bikes <kbd>Shift V</kbd></div>':'')+'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'
 }
+export function drawReticle(g){
+  const mark=$('reticle')
+  mark.className=g.board?.pickup?'hide':combatSight(g)
+  const spread=g.equip.gun?Math.min(64,dispersion(g)*700)+(recoil(g)?.spread||0)*8:0
+  mark.style.setProperty('--rise',Math.round(spread)+'px')
+  if(g.reload)mark.style.setProperty('--progress',pct(g.reload.progress*100)+'%')
+}
 export function drawHud(g,view,settings,metrics){
   const scope=!!view.eyeView?.scoped
   $('hud').classList.toggle('scoped',scope)
@@ -286,11 +293,7 @@ export function drawHud(g,view,settings,metrics){
   }else{
     drawNeeds($('needs'),g,settings.motion)
     update('hotbar',g.driving?instruments(g):actionSlots(g))
-    const mark=$('reticle')
-    mark.className=lift?'hide':combatSight(g)
-    const spread=g.equip.gun?Math.min(64,dispersion(g)*700)+(recoil(g)?.spread||0)*8:0
-    mark.style.setProperty('--rise',Math.round(spread)+'px')
-    if(g.reload)mark.style.setProperty('--progress',pct(g.reload.progress*100)+'%')
+    drawReticle(g)
     update('hints',settings.hints&&!lift?helpKeys(g):'')
     update('condition',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?(g.sprint?'Crouch sprint':'Crouched'):g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun||g.vehicles[g.driving]?.tumble?'Shift R':'R')+' to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
     const rolled=g.vehicles[g.driving]?.tumble

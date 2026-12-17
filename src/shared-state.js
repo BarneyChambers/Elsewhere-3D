@@ -4,6 +4,7 @@ import {dismount} from './cycles/access.js'
 import {applyShared,restoreCheckpoint,validateCheckpoint} from './coop-save.js'
 import {validateSurvivor} from './survivor-save.js'
 import {gameFormat} from './game.js'
+import {infectedSnapshot} from './horde.js'
 import {resetCar,parkLoose} from './car-impact.js'
 import {restoreAircraft,parkBeforeTravel} from './aircraft.js'
 import {exitPoint} from './boarding.js'
@@ -16,7 +17,7 @@ import {cancelField} from './field-state.js'
 import {careHistory} from './livestock.js'
 import {validStreetSnapshot} from '../Elsewhere/src/street-archive.js'
 
-// One worker owns both actors. The original game mutates objects in place
+// One worker owns all actors. The original game mutates objects in place
 // but replaces several arrays during pruning. Such fields must follow the
 // room even after reassignment. Per-player packs never enter this list.
 const refs=['cache','storedExpiry','killed','structures','drops','vehicles','caravans','wreckage','garages',
@@ -26,10 +27,12 @@ const worldKeys=[...refs,'serial','issuedCamp','open','clock','weatherFlow','cli
 const allowed=new Set([...worldKeys,'version','seed','nonce','mode'])
 const legacy=new WeakMap()
 const loaded=new WeakSet()
+const savedActors=new WeakMap()
 const crew=id=>id.startsWith('crew/')
 const select=(obj,fn)=>Object.fromEntries(Object.entries(obj||{}).filter(([id])=>fn(id)))
 const common=obj=>select(obj,id=>!crew(id))
-const seatKey=(id,role)=>id.replace(/\/(host|guest)$/,'')+'/'+role
+export const validSeat=role=>typeof role==='string'&&/^(?:host|guest(?:[2-9]|[1-9]\d|1\d\d)?)$/.test(role)
+const seatKey=(id,role)=>id.replace(/\/(host|guest\d*)$/,'')+'/'+role
 const identity=({seed,nonce,mode})=>({seed,nonce,mode})
 function check(ok){
   if(!ok)throw Error('Invalid dedicated world save.')
@@ -291,7 +294,7 @@ export class SharedState{
     return null
   }
   bind(role,g){
-    check((role==='host'||role==='guest')&&!this.games.has(role))
+    check(validSeat(role)&&!this.games.has(role))
     const old=legacy.get(g.structures)
     companion(g,role)
     if(!this.body){
@@ -321,7 +324,7 @@ export class SharedState{
     }
     const b=this.body
     // Arrays such as structures and drops are replaced during pruning.
-    // Accessors also make serial allocation atomic across the two actors.
+    // Accessors also make serial allocation atomic across all actors.
     for(const key of ['serial','issuedCamp','structures','drops','glassVersion','livestock']){
       Object.defineProperty(g,key,{enumerable:true,configurable:true,get:()=>b[key],set:value=>{b[key]=value}})
     }
@@ -341,6 +344,7 @@ export class SharedState{
     // dynamic collision via reindex. Batch the other player's refresh,
     // including when a new vehicle appears in an already loaded sector.
     const index=g.reindex.bind(g)
+    g.indexStreet=index
     this.indexes.set(g,index)
     g.reindex=changed=>{
       index(changed)
@@ -371,7 +375,7 @@ export class SharedState{
         const v=b.vehicles[peer.driving]
         // Use the original range, garage and line-of-sight checks. Only
         // the occupied-driver restriction differs for a passenger.
-        if(!v||v.parked||v.tumble||!stopped(v)||!reach(v))continue
+        if(!v||v.parked||v.tumble||!stopped(v)||!reach(v)||g.passengerOf(v.id))continue
         if(isBike(v)&&(!hasSidecar(v)||peer.partner?.ride===v.id))continue
         g.passenger=v.id
         g.passengerOrigin=g.p.slice()
@@ -409,17 +413,12 @@ export class SharedState{
     g.integrate=d=>{
       // Native terrain arrival settles parked vehicles against the ground.
       // A passenger's new ring must not reset the other driver's suspension.
+      const moving=[]
       for(const peer of this.games.values())if(peer!==g&&peer.driving){
         const car=b.vehicles[peer.driving],trailer=b.caravans[car?.tow]
-        const moving=[car,trailer].filter(v=>v&&tileAt(v.p)===d.key)
-        if(moving.length){
-          const copies=moving.map(v=>({...v}))
-          integrate(d)
-          moving.forEach((v,i)=>Object.assign(v,copies[i]))
-          return
-        }
+        for(const v of [car,trailer])if(v&&tileAt(v.p)===d.key)moving.push([v,{...v}])
       }
-      integrate(d)
+      try{integrate(d)}finally{for(const [v,copy] of moving)Object.assign(v,copy)}
     }
     const unload=g.unload.bind(g)
     g.unload=(key,rebuild=true)=>{
@@ -451,7 +450,7 @@ export class SharedState{
       for(const g of this.pending)this.indexes.get(g)()
       this.pending.clear()
     }
-    const rolling=new Set()
+    const rolling=new Set(),moving=new Map()
     // Each shelter schedules its next absolute world minute, so both actors
     // experience exposure but the same wall damage only happens once.
     const latest=Math.max(...[...this.games.values()].map(g=>g.clock))
@@ -470,16 +469,21 @@ export class SharedState{
         if(this.driverOf(id)||rolling.has(id)){g.rolling.delete(id);if(this.driverOf(id))delete v.rolling}
         else rolling.add(id)
       }
-      for(const peer of this.games.values()){
-        if(peer===g)continue
-        const car=g.vehicles[peer.driving||peer.board?.id]
-        for(const object of [car,g.caravans[car?.tow],...peer.rolling.values(),...peer.fallingBikes]){
-          if(!object)continue
-          const index=object.caravan?g.space.coaches:g.space.decks
-          if(index.has(object.id)!==!!g.space.get(object.p))this.indexes.get(g)()
-          else g.space.reposition(object)
-        }
+      // Only vehicles in motion need a cross-player collision update.
+      // On foot, this avoids rebuilding an empty array for every pair.
+      const car=g.vehicles[g.driving||g.board?.id]
+      if(car){
+        moving.set(car,g)
+        if(car.tow&&g.caravans[car.tow])moving.set(g.caravans[car.tow],g)
       }
+      for(const v of g.rolling.values())moving.set(v,g)
+      for(const bike of g.fallingBikes)moving.set(bike,g)
+    }
+    if(moving.size)for(const g of this.games.values())for(const [object,owner] of moving){
+      if(g===owner)continue
+      const index=object.caravan?g.space.coaches:g.space.decks
+      if(index.has(object.id)!==!!g.space.get(object.p)){this.indexes.get(g)();break}
+      if(index.has(object.id))g.space.reposition(object)
     }
   }
   release(g){
@@ -518,10 +522,7 @@ export class SharedState{
       g.planes.delete(id)
     this.reindex()
   }
-  checkpoint(role){
-    const g=this.games.get(role)
-    check(g)
-    const raw=g.snapshot()
+  worldSnapshot(g,raw){
     const shared={version:2,...this.settings}
     for(const key of worldKeys)if(raw[key]!==undefined)shared[key]=raw[key]
     shared.serial=g.serial
@@ -537,16 +538,45 @@ export class SharedState{
         const bike=copy.vehicles[b.id]
         bike.tip=b.pickup.tip;delete bike.ride;delete bike.bank
       }
-      if(actor.driving&&copy.vehicles[actor.driving])park(copy.vehicles[actor.driving])
+      if(actor.driving&&g.vehicles[actor.driving]){
+        copy.vehicles[actor.driving]??=structuredClone(g.vehicles[actor.driving])
+        park(copy.vehicles[actor.driving])
+      }
       const v=copy.planes?.find(p=>p.id===actor.pilot?.id)
       if(v)parkPlane(v)
     }
+    return copy
+  }
+  // The worker passes the first immutable world snapshot to every remaining
+  // character in the same save. No simulation step can interleave this loop.
+  checkpoint(role,shared){
+    const g=this.games.get(role)
+    check(g)
+    // Cache by live object within this one immutable checkpoint, never by
+    // procedural ID across checkpoints. The worker can transfer one actor
+    // graph even if every survivor can see the same infected.
+    const cache=savedActors.get(shared)??new WeakMap()
+    const raw=g.snapshot(actor=>{
+      let snapshot=cache.get(actor)
+      if(!snapshot){
+        snapshot=structuredClone(infectedSnapshot(actor))
+        cache.set(actor,snapshot)
+      }
+      return snapshot
+    })
+    const copy=shared??this.worldSnapshot(g,raw)
+    savedActors.set(copy,cache)
     let personal=null
     if(!g.dead&&g.health>0){
       personal={...raw,worldFormat:2}
       for(const key of [...worldKeys,'slot','prints','pilot','driving'])delete personal[key]
       for(const key of ['cache','storedExpiry'])personal[key]=select(g[key],id=>crew(id)&&id.endsWith('/'+role))
-      personal=structuredClone(personal)
+      if(g.trainTrip)personal=structuredClone(personal)
+      else{
+        delete personal.enemies
+        personal=structuredClone(personal)
+        personal.enemies=raw.enemies
+      }
       if(personal.roadLife)personal.roadLife=streets(copy.vehicles,personal.roadLife)
       if(g.driving)personal.p=releasePosition(g,g.vehicles[g.driving])
       if(g.passenger)personal.p=releasePosition(g,g.vehicles[g.passenger],true)

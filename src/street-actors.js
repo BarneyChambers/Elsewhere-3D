@@ -8,30 +8,38 @@ import {dist2,hash,roll} from './geo.js'
 // Reuse the four town outfits, their three detail meshes and the survivor's
 // healthy locomotion. Retarget rotations only so each body's proportions
 // survive. A seated pose is relative to the hips, not the floor.
-const frames=24,stride=frames+1,seat=stride*2,rows=seat+1
-const capacity=100
+const frames=24,stride=frames+1,seat=stride*2
+const samples=[['Driving_Loop',0],['Jump_Loop',.2],['Crouch_Fwd_Loop',.2],['Death01',.999],
+  ['Pistol_Aim_Neutral',.1],['Pistol_Shoot',.16],['Interact',.42],['Punch_Jab',.41],['Hit_Chest',.23],
+  ['OverhandThrow',.34],['Sword_Regular_A',.55],['Pistol_Idle_Loop',.33]]
+const rows=seat+samples.length
+const capacity=256
 function townPoses({root,mesh},clips){
   const sk=mesh.skeleton,mixer=new THREE.AnimationMixer(root)
   const hips=root.getObjectByName('Hips'),anchor=new THREE.Vector3()
   const data=new Float32Array(sk.bones.length*16*rows)
   const standing=hips.position.clone()
-  for(const [index,name] of ['walk','Idle_Loop','Driving_Loop'].entries()){
+  let neutral
+  for(const [index,[name,phase]] of [['walk'],['Idle_Loop'],...samples].entries()){
     const clip=clips[name].clone()
     clip.tracks=clip.tracks.filter(t=>t.name.endsWith('.quaternion')||t.name==='Hips.position')
     const action=mixer.clipAction(clip)
     const driver=index===2
     action.play();action.paused=true
     let base
-    for(let i=0;i<(driver?1:stride);i++){
-      action.time=clip.duration*(i%frames)/frames
+    for(let i=0;i<(index>=2?1:stride);i++){
+      action.time=clip.duration*(phase??(i%frames)/frames)
       mixer.update(0)
       // Cancel forward drift while keeping the vertical gait and sway.
       base??=hips.position.clone()
+      if(index===1&&!i)neutral=hips.position.y
       const old=hips.position.clone()
       hips.position.sub(base).add(standing)
+      // A single sampled crouch or death still needs its pelvis drop.
+      if(index>=3)hips.position.y+=old.y-neutral
       root.updateMatrixWorld(true)
       sk.update()
-      const at=(index*stride+i)*sk.boneMatrices.length
+      const at=(index>=2?seat+index-2:index*stride+i)*sk.boneMatrices.length
       data.set(sk.boneMatrices,at)
       if(driver){
         anchor.setFromMatrixPosition(hips.matrixWorld)
@@ -98,7 +106,7 @@ export class StreetActors{
     this.point=new THREE.Vector3()
     this.colour=new THREE.Color()
   }
-  sync(view,g,n){
+  sync(view,g,n,peers){
     this.fittings?.begin()
     for(const b of this.bands)b.count=b.fittedCount=0
     const q=view.quality,traffic=g.traffic
@@ -133,9 +141,31 @@ export class StreetActors{
       const a=m.elements,i=b.count++
       a[3]=Math.floor(frame);a[7]=frame-a[3];a[11]=0;a[15]=1
       b.setMatrixAt(i,m)
+      b.geometry.attributes.crossPose.setXY(i,0,0)
       if(!driver)this.fittings?.show(g,body,model,lod,b,i,m)
       const light=driver?.76:1
       b.setColorAt(i,this.colour.setRGB(light*(.84+.26*roll(seed,21)),light*(.87+.2*roll(seed,22)),light*(.84+.25*roll(seed,23))))
+    }
+    // Distant teammates share the healthy skinning palette with traffic.
+    // Stable stride and identity survive a quality change or origin shift.
+    if(peers)for(const entry of peers){
+      const a=entry.sample
+      const model=a.outfit==='female-mechanic'?1:a.outfit==='fisherman'?3:0
+      const lod=entry.distance<mid?1:2,b=this.bands[model*3+lod]
+      if(!b||b.count>=capacity)continue
+      const frame=a.dead?seat+3:a.air?seat+1:a.crouch?seat+2:a.speed>.1?entry.phase*frames:
+        stride+g.time*.31%1*frames
+      m.makeRotationY(Math.PI-a.yaw)
+      m.setPosition(a.p[0]-origin[0],a.y,a.p[1]-origin[1])
+      const e=m.elements,i=b.count++
+      e[3]=Math.floor(frame);e[7]=frame-e[3];e[11]=0;e[15]=1
+      b.setMatrixAt(i,m);b.setColorAt(i,this.colour.setRGB(.86,1,1))
+      const phase=a.kit?.[3]
+      const overlay=a.dead||a.air?0:a.stagger?8:a.reach?6:a.fist?7:
+        phase==='toss'?9:phase==='shot'&&a.kit[4]<.15?5:phase==='load'?11:
+        phase&&phase!=='idle'&&phase!=='shot'?10:a.focus&&a.kit?4:0
+      b.geometry.attributes.crossPose.setXY(i,seat+overlay,!overlay?0:a.crouch?.24:a.speed>.1?.43:.93)
+      if(a.wardrobe)this.fittings.show(g,a,model,lod,b,i,m,a.wardrobe)
     }
     if(traffic){
       for(const car of traffic.cars.values())show(car,true)
@@ -146,6 +176,7 @@ export class StreetActors{
       if(!b.count)continue
       uploadInstances(b.instanceMatrix,b.count)
       uploadInstances(b.instanceColor,b.count)
+      uploadInstances(b.geometry.attributes.crossPose,b.count)
     }
     return n
   }

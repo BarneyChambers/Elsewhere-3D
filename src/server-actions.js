@@ -8,6 +8,7 @@ import {spawnCar} from './exploration-cars.js'
 import {guns,switchGun} from './field-kit.js'
 import {opticChoices,weaponFit} from './weapon-design.js'
 import {reloadField,selectGun} from './field-state.js'
+import {queueShot} from './shot-network.js'
 import {listen} from './field-log.js'
 import {changeFlightSpeed,recall,toggleFlight} from './flight.js'
 import {garmentAction} from './garment-care.js'
@@ -48,6 +49,11 @@ export function controls(g,i,paused){
   const input={}
   if(!paused&&!g.passenger){
     for(const k of flags)if(k==='focus'||k==='firstPerson'?g[k]:i[k])input[k]=true
+    // Firearms use one reliable request per locally executed shot. A held
+    // bit cannot keep spending ammunition after a connection stalls.
+    if(g.shots&&g.equip.gun){
+      delete input.hit;delete input.tap;delete input.primary
+    }
     if(i.pad&&g.driving){
       const {gas,steer,opposed,lock,slow}=i.pad
       input.pad={gas:rounded(gas||0),steer:rounded(steer||0),opposed:!!opposed,lock:!!lock,slow:!!slow}
@@ -242,8 +248,9 @@ export function action(g,m){
   }
   if(camYaw!==undefined||pitch!==undefined){
     if(!camera(camYaw,pitch))return false
-    g.camYaw=camYaw%(2*Math.PI);g.pitch=pitch
+    if(cmd!=='shot'){g.camYaw=camYaw%(2*Math.PI);g.pitch=pitch}
   }
+  if(cmd==='shot')return queueShot(g,m)
   interactions(g)
   // The server resolves the nearby seat. A passenger can look around but
   // cannot steer, use storage, place a structure or interact through doors.

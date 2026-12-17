@@ -1,9 +1,10 @@
 import {advanceStride,contact as reachContact} from './infected-motion.js'
-import {infectedInView,applyInjury,rememberImpact} from './infected-hit.js'
+import {infectedInView,applyInjury,rememberImpact,contactProfile} from './infected-hit.js'
 import {crawling,disarmed,impaired,mobility,heightOf} from './injury.js'
 import {animalsInView} from './cattle.js'
 import {guns} from './field-kit.js'
 import {fieldRay,handling,shotPower,startShot} from './fire-control.js'
+import {processShots,sendShot} from './shot-network.js'
 import {gunSight} from './weapon-design.js'
 import {frontRow} from './siege.js'
 import {populateAt,lastVisible,spawnExposed} from './population.js'
@@ -153,8 +154,11 @@ export class Flow{
     }
     return false
   }
-  update(g,force=false,goalPoint){
+  prepare(g){
     if(Math.abs(g.p[0]-this.ox-HALF)>11||Math.abs(g.p[1]-this.oz-HALF)>11||g.navVersion!==this.version||this.support!==g.support)this.raster(g)
+  }
+  update(g,force=false,goalPoint){
+    this.prepare(g)
     const target=this.index(goalPoint||streetGoal(g))
     if(target<0||(!force&&(g.time<this.updated||target===this.target)))return
     this.updated=g.time+.17;this.target=target
@@ -236,6 +240,10 @@ export function infectedState(z){
 // slots on a copy so saving never changes the live actor's property layout.
 export function infectedSnapshot(z){
   const saved={...z}
+  delete saved.predictedReaction
+  delete saved.blendPose
+  delete saved.netAt
+  delete saved.targetSeat
   for(const k in saved)if(saved[k]===undefined)delete saved[k]
   return saved
 }
@@ -256,6 +264,83 @@ function dropBelongings(g,z){
 // distant pursuer carried over from a fast drive cannot alias a neighbour.
 const CELL=1.52, binsPerAxis=128, mask=binsPerAxis-1
 const key=(x,z)=>(x&mask)*binsPerAxis+(z&mask)
+const origin=[0,0]
+const schedules=new WeakMap(),swept=new WeakMap()
+
+function assignTarget(z,seat){
+  if(z.targetSeat&&z.targetSeat!==seat){
+    if(z.attack>0){z.attack=0;z.wait=Math.max(z.wait,.24)}
+    z.sight=0
+    z.see=false
+  }
+  z.targetSeat=seat
+}
+
+// The dedicated worker calls this once per outer tick. Each observer keeps
+// every local target for combat, but the physics loop walks only its own
+// actors. One world-space hash supplies avoidance across ownership borders.
+export function prepareHorde(games,entries){
+  const room=games[0].horde.shared||{bins:new Array(binsPerAxis**2).fill(null),
+    pool:[],used:[],actors:[],climbs:new Climbers(),windowQueue:new Set(),sounds:[]}
+  room.actors.length=room.sounds.length=0
+  for(const g of games){
+    const h=g.horde
+    h.shared=room
+    h.climbs=room.climbs
+    h.windowQueue=room.windowQueue
+    h.owned??=[]
+    h.owned.length=0
+    g.simulatedCount=0
+    if(h.noise&&h.published!==h.noise&&h.noise.until>g.time){
+      h.published=h.noise
+      room.sounds.push(h.noise)
+    }
+  }
+  for(const {a:z,owner,source} of entries){
+    if(!owner){
+      if(z.hp<=0&&!z.dropped)dropBelongings(source,z)
+      continue
+    }
+    assignTarget(z,owner.seatId)
+    owner.horde.owned.push(z)
+    owner.simulatedCount++
+    room.actors.push(z)
+    if(z.hp<=0)continue
+    let plan=schedules.get(z)
+    if(!plan){
+      plan={phase:hash(z.id)>>>0,elapsed:0,sound:null}
+      schedules.set(z,plan)
+    }
+    for(const noise of room.sounds){
+      if(dist2(z.p,noise.p)>=noise.radius**2)continue
+      if(plan.sound?.decoy&&plan.sound.until>owner.time&&!noise.decoy&&noise.radius<26)continue
+      plan.sound=noise
+      if(!z.see&&z.alert<=0||noise.decoy)z.sight=0
+    }
+  }
+  games[0].horde.organize(room,room.actors,origin)
+}
+
+// No time is banked for close combat. Running, attacking and falling
+// bodies in reach, special transitions and vehicle sweeps stay at physics
+// frequency. Distant walking integrates only the actual skipped interval.
+function distantStep(g,z,dt){
+  const plan=schedules.get(z)
+  if(!plan)return dt
+  const d=dist2(g.p,z.p)
+  if(d<=15**2||z.hp<=0||z.attack||z.stagger||z.ingress||z.vault||z.descent||
+    z.ragdoll||z.support||z.flight||z.press||z.reaction){
+    plan.elapsed=0
+    return dt
+  }
+  const every=Math.max(1,Math.round((d<35**2?.05:.1)/dt))
+  plan.elapsed+=dt
+  if((Math.round(g.time/dt)+plan.phase)%every&&plan.elapsed<.1)return 0
+  const step=Math.min(plan.elapsed,.1)
+  plan.elapsed=0
+  return step
+}
+
 export class Horde{
   constructor(g){
     this.g=g;this.flow=new Flow();this.tick=0
@@ -457,22 +542,22 @@ export class Horde{
     }
   }
   windowQueue=new Set()
-  organize(){
-    const g=this.g
-    this.climbs.begin()
-    this.windowQueue.clear()
-    for(const k of this.used){
-      const bucket=this.bins[k]
-      bucket.length=0;this.pool.push(bucket);this.bins[k]=null
+  organize(index=this,actors=this.g.enemies,p=this.g.p){
+    const {climbs,windowQueue,bins,used,pool}=index
+    climbs.begin()
+    windowQueue.clear()
+    for(const k of used){
+      const bucket=bins[k]
+      bucket.length=0;pool.push(bucket);bins[k]=null
     }
-    this.used.length=0
-    for(const z of g.enemies){
+    used.length=0
+    for(const z of actors){
       if(z.hp<=0||z.ragdoll)continue
-      if(z.ingress)this.windowQueue.add(z.ingress.id)
-      if(z.vault||z.support)this.climbs.reserve(z)
-      const i=Math.floor((z.p[0]-g.p[0])/CELL),j=Math.floor((z.p[1]-g.p[1])/CELL),k=key(i,j)
-      let bucket=this.bins[k]
-      if(!bucket){this.used.push(k);this.bins[k]=bucket=this.pool.pop()||[]}
+      if(z.ingress)windowQueue.add(z.ingress.id)
+      if(z.vault||z.support)climbs.reserve(z)
+      const i=Math.floor((z.p[0]-p[0])/CELL),j=Math.floor((z.p[1]-p[1])/CELL),k=key(i,j)
+      let bucket=bins[k]
+      if(!bucket){used.push(k);bins[k]=bucket=pool.pop()||[]}
       bucket.push(z);z.i=i;z.j=j
     }
   }
@@ -480,10 +565,11 @@ export class Horde{
     // Reject distant pairs before reading the neighbor's changing movement
     // state. Bucket order and live positions matter as earlier actors move.
     const px=z.p[0],py=z.p[1],row=z.i,col=z.j
+    const bins=this.shared?.bins||this.bins
     const floor=z.floorY,support=z.support
     let x=0,y=0
     for(let i=row-1;i<=row+1;i++)for(let j=col-1;j<=col+1;j++){
-      const b=this.bins[key(i,j)]
+      const b=bins[key(i,j)]
       if(!b)continue
       for(let k=0;k<b.length;k++){
         const v=b[k],p=v.p
@@ -498,7 +584,9 @@ export class Horde{
     return [x,y]
   }
   sense(z,d,g,ground){
-    const noisy=this.noise&&g.time<this.noise.until&&dist2(z.p,this.noise.p)<this.noise.radius**2
+    const shared=this.shared&&schedules.get(z)?.sound
+    const noise=shared&&shared.until>g.time?shared:this.noise
+    const noisy=noise&&g.time<noise.until&&dist2(z.p,noise.p)<noise.radius**2
     let check=d<6||z.force&&d<32
     if(!check){
       const arc=dot(unit(sub(g.p,z.p)),facing(z.yaw))
@@ -509,11 +597,11 @@ export class Horde{
     const fresh=!z.see&&z.alert<=0
     z.see=toward>=.999&&!g.effects.obscured(z.p,g.p,g.y)
     z.reroute=z.see&&this.flow.crossesWater(z.p,g.p)
-    if(fresh&&z.see&&!z.force&&!(noisy&&this.noise.decoy))this.warn(z)
+    if(fresh&&z.see&&!z.force&&!(noisy&&noise.decoy))this.warn(z)
     if(z.see||noisy||d<g.volume){
       z.alert=z.see?11:Math.max(z.alert,5.8)
-      z.memory=(noisy&&this.noise.decoy&&d>3.6?this.noise.p:g.p).slice()
-      z.decoy=noisy&&this.noise.decoy&&d>3.6
+      z.memory=(noisy&&(noise.decoy&&d>3.6||shared&&!z.see)?noise.p:g.p).slice()
+      z.decoy=noisy&&noise.decoy&&d>3.6
       if(z.see&&d<12&&g.time>this.groan){
         this.groan=g.time+1.3+roll(hash(z.id),this.tick)*1.7;g.sound('groan',z.p,1,z.floorY,z)
       }
@@ -525,8 +613,9 @@ export class Horde{
     // reported position only and cannot pass the report on without seeing.
     const g=this.g
     const reach=z.group?11:7.7,steps=Math.ceil(reach/CELL)
+    const bins=this.shared?.bins||this.bins
     for(let x=z.i-steps;x<=z.i+steps;x++)for(let y=z.j-steps;y<=z.j+steps;y++){
-      const nearby=this.bins[key(x,y)]
+      const nearby=bins[key(x,y)]
       if(!nearby)continue
       for(const other of nearby){
         if(other===z||other.i!==x||other.j!==y||other.alert>0||other.force||dist2(other.p,z.p)>reach**2)continue
@@ -537,7 +626,15 @@ export class Horde{
   }
   hurt(z,power,force=1,helper=null,melee=false,blast=false,shot=null){
     const g=this.g
-    if(z.hp<=0||g.serverReplica)return
+    if(z.hp<=0||g.seatId&&Object.hasOwn(g.killed,z.id))return
+    if(g.serverReplica){
+      // Evaluate injury on a scratch actor. Prediction may start the visual
+      // fall, but never changes hit points, lost limbs, loot or progression.
+      const hit=applyInjury(g,Object.create(z),power,shot,blast)
+      rememberImpact(g,z,{power:hit.power,lost:0},shot,shot?.from||g.p,blast,melee)
+      if(!melee&&!blast)g.sound('hit',z.p,1,z.floorY)
+      return
+    }
     if(g.coopWorld?.hit(z,power,melee))return
     interruptEntry(z)
     const hit=applyInjury(g,z,power,shot,blast)
@@ -549,7 +646,11 @@ export class Horde{
     if(!melee&&!blast)g.sound('hit',z.p,1,z.floorY)
     if(z.hp<=0){
       if(!g.driving&&!blast)g.sound('bodyFall',z.p,1,z.floorY,z)
-      z.deadTime=g.time;g.killed[z.id]=g.clock;if(helper){
+      z.deadTime=g.time;g.killed[z.id]=g.clock
+      // The seat may leave before the fall completes. Keep the world drop
+      // and terminal identity in the same authoritative checkpoint.
+      if(g.seatId)dropBelongings(g,z)
+      if(helper){
         g.stats.assists=(g.stats.assists||0)+1
         g.message(helper.name+' downed an infected',1.37)
       }else{
@@ -568,13 +669,17 @@ export class Horde{
   }
   // Resolve a crosshair event against game actors. Both the camera and
   // survivor need a clear view, even at a doorway with the shoulder offset.
-  shoot(){
+  shoot(request){
     const g=this.g,id=g.equip.gun,style=guns[id]
+    if(g.shots?.history&&!request)return
+    const started=g.shots?.pending&&performance.now()
     const projectile=id==='fw190'||style?.family==='launcher'&&id!=='fw188'
     if(!style||projectile&&g.effects.full||!spendField(g))return
     g.yaw=g.camYaw
     const height=g.y+(g.crouch?.97:1.37)
-    const {aim,fx}=startShot(g,fieldRay(g,height))
+    const source=request?.aim||fieldRay(g,height)
+    const {aim,fx}=startShot(g,source)
+    if(g.shots)fx.serial=request?.serial??++g.shots.serial
     const [ax,ay,az]=aim.axis
     const control=handling[id]
     const scoped=g.firstPerson&&!control.fan&&gunSight(g).magnification>1
@@ -617,7 +722,7 @@ export class Horde{
     const hits=[]
     const open=!control.range&&depth===horizon
     animalsInView(g,aim,self,open?229:depth,canReach,hits)
-    infectedInView(g,aim,control,scoped&&open?lastVisible:depth,hits,scoped)
+    infectedInView(g,aim,control,scoped&&open?lastVisible:depth,hits,scoped,!projectile&&request?.history)
     hits.sort((a,b)=>a.score-b.score)
     const clear=hit=>{
       // The chase camera can see an actor between itself and the player.
@@ -634,6 +739,7 @@ export class Horde{
       fx.point=target?.contact||{p:at(depth),y:aim.y+ay*depth}
       fx.surface='projectile'
       g.effects.launch(g,fx.point,height,id,target?.z?.id)
+      if(fx.serial)g.effects.flying.at(-1).shot=fx.serial
     }else{
       for(const hit of hits){
         if(fx.count>=control.limit)break
@@ -647,9 +753,14 @@ export class Horde{
           if(animal.down)fx.down++
         }else{
           const power=shotPower(id,dist(g.p,z.p),part,outer)
-          this.hurt(z,power,style.weight,null,false,false,{id,contact,part})
+          if(!fx.capsules&&(g.shots?.inspect||request?.inspect)){
+            const body=request?.history?.get(z)||z
+            fx.capsules=contactProfile(body,aim,body.floorY??world.height(body.p),this.contacts.palette)
+          }
+          this.hurt(z,power,style.weight,null,false,false,{id,contact,part,serial:fx.serial})
+          if(fx.serial)(fx.targets??=[]).push([z.id,Math.max(0,Math.round(z.hp))])
           if(id==='fw189')g.effects.stun(g,z,2.26)
-          if(z.hp<=0)fx.down++
+          if(z.hp<=0||g.serverReplica&&z.predictedReaction?.down)fx.down++
         }
       }
       if(fx.count){fx.hit=true;fx.surface='actor'}
@@ -663,12 +774,20 @@ export class Horde{
     }
     if(id==='fw188'&&fx.surface==='ground')g.effects.scorch(g,fx.point)
     g.shotFX=fx
+    if(g.shots?.pending)fx.audioAt=performance.now()
     g.sound(id);this.hear(g.p,control.noise,1.18)
+    if(g.shots?.pending)sendShot(g,fx,source,started)
   }
   strike(){this.g.melee.start(this.g)}
   impact(){this.g.melee.impact(this.g)}
   update(dt){
     const g=this.g
+    if(this.shared&&!g.otherSimulation){
+      this.shared=this.owned=this.observed=undefined
+      this.climbs=new Climbers()
+      this.windowQueue=new Set()
+    }
+    if(g.shots?.queue?.length)processShots(g)
     this.tick++
     if(g.attack>0)this.impact()
     if(g.coopWorld?.following)return
@@ -679,23 +798,35 @@ export class Horde{
       this.prune()
       for(const d of g.space.sectors.values())this.seedArea(d)
     }
-    if(!g.enemies.length){
-      this.tangle=this.count=this.alerted=this.pressure=0;this.nearest=Infinity;return
+    const vehicle=g.driving||g.rolling?.size
+    if(!g.enemies.length||g.simulatedCount===0&&g.otherSimulation&&!vehicle){
+      this.tangle=this.count=this.alerted=this.pressure=0;this.nearest=Infinity
+      if(this.shared)Object.assign(this,this.observed)
+      return
     }
-    this.flow.update(g)
+    let flowPending=!!this.shared
+    if(flowPending)this.flow.prepare(g)
+    else this.flow.update(g)
     this.contacts.begin(g,dt)
-    this.organize()
+    if(!this.shared)this.organize()
+    else if(vehicle){
+      // An occupied or coasting car can cross another survivor's actors.
+      // Only a fresh collision hands the victim to the ragdoll simulator.
+      for(const z of g.enemies)if(z.targetSeat!==g.seatId&&!z.ragdoll&&this.contacts.update(this,z,dt))swept.set(z,g.time)
+    }
     const companion=g.partner?.joined&&g.partner.health>0&&!g.partner.ride?g.partner:null
     const visitor=g.coopWorld?.visitor
     const building=g.room?.stairs||g.room?.pockets?g.space.room(g.p):null
     const waypoint=building?streetGoal(g):null
     const response=decay(0,1,9,dt)
     let count=0,near=Infinity,alerted=0,pressureCount=0,contact=0
-    for(const z of g.enemies){
-      // Two overlapping server sectors see the same actor. Only its
-      // nearest active simulation may move or attack with it this tick.
-      if(g.otherSimulation?.has(z))continue
-      const tumbling=this.contacts.update(this,z,dt)
+    const tickDt=dt
+    for(const z of this.shared?this.owned:g.enemies){
+      if(!this.shared&&g.otherSimulation?.has(z))continue
+      if(!this.shared&&g.seatId)assignTarget(z,g.seatId)
+      const dt=this.shared?distantStep(g,z,tickDt):tickDt
+      if(!dt)continue
+      const tumbling=this.shared&&swept.get(z)===g.time||this.contacts.update(this,z,dt)
       if(z.ingress&&enterWindow(g,z,dt)){
         count++;alerted++
         const distance=dist(z.p,g.p)
@@ -790,6 +921,7 @@ export class Horde{
           g.space.cast(z.p,g.space.height(z.p)+.88,waypoint,building.y+.88,.28)>.994)u=unit(sub(waypoint,z.p))
         else if(!z.support&&!(g.support&&distance<5)&&(!z.see&&!z.decoy||z.reroute||z.stuck>.32)){
           // The shared field follows terrain, even underneath an upper floor.
+          if(flowPending){this.flow.update(g);flowPending=false}
           const steer=this.flow.toward(z.p,g,z.floorY===undefined?ground:undefined)
           if(steer&&dist2(g.p,aim)<19**2)u=steer
         }
@@ -899,7 +1031,7 @@ export class Horde{
       // Agents pinned by their neighbours should shuffle rather than sprint in place.
       const metres=dist(p,z.p)
       const actual=Math.min(z.pursuit,Math.abs(speed)+.56,metres/dt)
-      z.speed=mix(z.speed,actual,response)
+      z.speed=mix(z.speed,actual,dt===tickDt?response:decay(0,1,9,dt))
       advanceStride(z,Math.min(metres,actual*dt),low)
       if(speed>1&&dist2(p,z.p)<dt*dt*.18){
         z.stuck+=dt
@@ -910,6 +1042,7 @@ export class Horde{
     }
     this.tangle=decay(this.tangle,clamp((contact-1)*.22,0,.61),8,dt)
     this.count=count;this.nearest=near;this.alerted=alerted;this.pressure=pressureCount
+    if(this.shared)Object.assign(this,this.observed)
   }
 }
 

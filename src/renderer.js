@@ -27,7 +27,7 @@ import {Impact,contactKick} from './impact.js'
 import {companionPose} from './partner.js'
 import {teammate} from './expedition.js'
 import {Survivor,outfits,loadRig} from './survivor.js'
-import {PeerView} from './peer-view.js'
+import {PeerPlayers} from './peer-view.js'
 import {WildlifeView} from './wildlife-view.js'
 import {StreetActors} from './street-actors.js'
 import {Crowd,library} from './crowd.js'
@@ -484,7 +484,7 @@ export class View {
     quad.frustumCulled=false;this.effect.add(quad)
     this.crowd=new Crowd()
     this.wildlife=new WildlifeView()
-    this.peerView=new PeerView()
+    this.peerView=new PeerPlayers()
     this.aircraft=new AircraftView()
     this.gear=new Gear()
     this.scenery=new Scenery()
@@ -1115,11 +1115,11 @@ export class View {
       }
       if(n<10&&show)u.soles.value[n++].set(root.position.x,h,root.position.z,1)
     }
-    const ride=this.peerView.sync(this,g,dt,u.soles.value[n])
-    if(u.soles.value[n].w)n++
-    this.fleet.sync(this,g,ride)
+    const rides=this.peerView.sync(this,g,dt,u.soles.value)
+    n+=this.peerView.shadows
+    this.fleet.sync(this,g,rides)
     this.aircraft.sync(this,g,dt)
-    const passenger=g.passenger&&(ride?.source===g.passenger?ride:g.vehicles[g.passenger])
+    const passenger=g.passenger&&(rides.find(v=>v.source===g.passenger)||g.vehicles[g.passenger])
     if(hasSidecar(passenger)){
       const state=Object.assign(Object.create(g),{driving:passenger.id,vehicles:{[passenger.id]:passenger},
         p:passenger.p,y:passenger.y,yaw:passenger.yaw})
@@ -1141,7 +1141,7 @@ export class View {
       if(shadow&&this.player.root.visible)u.soles.value[10+i].set(shadow.x,shadow.y,shadow.z,shadow.opacity)
     }
     const keep=new Set()
-    if(this.citizens)n=this.citizens.sync(this,g,n)
+    if(this.citizens)n=this.citizens.sync(this,g,n,this.peerView.distant)
     this.wildlife.sync(this,g,n)
     this.splinters.sync(g,origin,u.day.value)
     this.debris.sync(g,origin)

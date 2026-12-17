@@ -86,18 +86,18 @@ export class FittingRoom{
     mesh.dispose()
     this.cache.delete(id)
   }
-  show(game,actor,model,lod,band,index,matrix){
-    if(!actor.attire||this.used>=detail.budgets[this.view.quality])return false
+  show(game,actor,model,lod,band,index,matrix,peer){
+    if(!peer&&!actor.attire||this.used>=detail.budgets[this.view.quality])return false
     // Preserve large, otherwise unmistakable silhouettes into the far
     // band. Most distant workers can use the existing occupation atlas.
-    const preset=actor.attire&1023
+    const preset=peer?peer.preset:actor.attire&1023
     if(lod===2&&!detail.silhouettes.has(preset))return false
-    const id=actor.id
+    const id=peer?'remote/'+actor.role:actor.id
     const gear=this.infected?wornGear(game,actor):null
     const blood=this.view.settings?.blood!==false
-    const state=actorOutfit(game,actor,this.infected)
+    const state=peer||actorOutfit(game,actor,this.infected)
     let entry=this.cache.get(id)
-    if(entry&&(entry.model!==model||entry.blood!==blood||entry.gear!==gear||
+    if(entry&&(peer&&entry.state!==peer||entry.model!==model||entry.blood!==blood||entry.gear!==gear||
       entry.state.seed!==state.seed||entry.state.stage!==state.stage||entry.code!==actor.attire)){
       this.release(id,entry)
       entry=null
@@ -129,6 +129,11 @@ export class FittingRoom{
     mesh.visible=true
     mesh.setMatrixAt(0,matrix)
     mesh.instanceMatrix.needsUpdate=true
+    if(peer){
+      const pose=band.geometry.attributes.crossPose,target=mesh.geometry.attributes.crossPose
+      target.setXY(0,pose.getX(index),pose.getY(index))
+      target.needsUpdate=true
+    }
     if(this.infected)for(const key of ['crossPose','facade','opening']){
       const a=mesh.geometry.attributes[key]
       a.copyAt(0,band.geometry.attributes[key],index)

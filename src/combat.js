@@ -6,7 +6,7 @@ import {add,sub,unit,dot,dist,dist2,facing,heading,turn,clamp} from './geo.js'
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 // Each time is measured in simulation seconds. The contact hold affects the
 // two actors, never the camera, player input or the rest of the horde.
-const moves={
+export const moves={
   jab:    {hand: 1,hit:.116,end:.302,hold:.034,cost: 8,damage:28,push:.117,stun:.301},
   cross:  {hand:-1,hit:.143,end:.365,hold:.041,cost:10,damage:36,push:.182,stun:.375},
   hook:   {hand: 1,hit:.185,end:.478,hold:.059,cost:13,damage:49,push:.794,stun:.547},
@@ -198,7 +198,7 @@ export class Melee{
     for(let i=0;i<hits;i++){
       const target=targets[i].z
       g.horde.hurt(target,damage*(i===0?1:shove?.76:blade?.72:.48),1,null,true)
-      recoil(g,target,move,move.hand,i===0?1:shove?.81:.48)
+      if(!g.serverReplica)recoil(g,target,move,move.hand,i===0?1:shove?.81:.48)
     }
     this.event={...a.point,at:g.time,kind,side:move.hand,hits,down:z.hp<=0,weapon:a.style?g.equip.blade:null}
     if(a.style)g.sound('meleeHit',z.p,.81+.16*a.style.mass)

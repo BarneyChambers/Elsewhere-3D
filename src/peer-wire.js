@@ -1,0 +1,26 @@
+// A role is a public seat identifier. Never include invitation or resume keys.
+// Heavy or infrequent fields ride only the first pose or a change.
+export function packPeer(v,previous,full){
+  const meta=v.meta??{name:v.name,outfit:v.outfit,appearance:v.appearance,wear:v.wear}
+  const identity=v.identity??JSON.stringify(meta)
+  const changed=previous.identity!==identity||full
+  previous.identity=identity
+  const flags=+v.dead+2*v.paused+4*v.crouch+8*v.air+16*v.focus
+  const row=[v.role,v.epoch,v.p[0],v.p[1],v.y,v.yaw,v.speed,...v.velocity,v.camYaw,v.pitch,flags,
+    v.immersion,v.vertical||0,v.kit||null,v.car,v.passenger,v.stagger||0,v.fist||null,v.evade||null,v.reach||null]
+  const events=v.events?.filter(e=>e[0]>(previous.event||0))
+  if(events?.length)previous.event=events.at(-1)[0]
+  if(changed||events?.length)row.push(events||null)
+  if(changed)row.push(meta)
+  return row
+}
+export function unpackPeer(row,seq,stamp,last){
+  const [role,epoch,x,z,y,yaw,speed,vx,vz,camYaw,pitch,flags,immersion,vertical,kit,
+    car,passenger,stagger,fist,evade,reach,events,meta]=row
+  const profile=meta||last
+  if(!profile)return null
+  return {role,epoch,seq,stamp,p:[x,z],y,yaw,speed,velocity:[vx,vz],camYaw,pitch,
+    dead:!!(flags&1),paused:!!(flags&2),crouch:!!(flags&4),air:!!(flags&8),focus:!!(flags&16),
+    immersion,vertical,kit,car,passenger,stagger,fist,evade,reach,events,name:profile.name,
+    outfit:profile.outfit,wear:profile.wear,appearance:profile.appearance}
+}

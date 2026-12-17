@@ -5,6 +5,7 @@ import {add,sub,dot,unit,clamp,facing,lerp,mix,dist2,hash,segDist2} from './geo.
 import {inWell,stairHeight} from './stairs.js'
 import {breakWindow} from './windows.js'
 import {cancelField} from './field-state.js'
+import {finishProjectile} from './shot-network.js'
 import {guns} from './field-kit.js'
 import {ordnance} from './ordnance.js'
 import {nearbyDoors} from './pocket-doors.js'
@@ -239,6 +240,8 @@ export class Effects{
       if(e.animal)g.wildlife.strike(g,e.animal,guns[id].power)
       if(z||e.animal)this.lastHit=g.time
       if(e.age<1.72)g.sound('boltStrike',e.p,.83,e.y)
+      finishProjectile(g,e,e.age>=1.72?'expired':z||e.animal?'actor':'surface',
+        z||e.animal?1:0,z?.hp<=0||e.animal?.down?1:0)
       return true
     }
     this.detonate(g,e)
@@ -378,7 +381,7 @@ export class Effects{
     }
     if(!power){
       for(const {z,k} of hits){
-        z.push=unit(sub(z.p,p))
+        if(!g.serverReplica)z.push=unit(sub(z.p,p))
         this.stun(g,z,kind==='flash'?1.89+1.84*k:.74+.71*k,kind==='stun'?k*1.26:0)
       }
       if(hits.length)this.lastHit=g.time
@@ -394,10 +397,12 @@ export class Effects{
         }
       }
     }
+    let animalsHit=0
     for(const a of g.wildlife?.animals||[]){
       if(!animalBody[a.kind]||a.down)continue
       const k=probe(a.p,a.y+species[a.kind].focus*a.size)
       if(k<=.001)continue
+      animalsHit++
       g.wildlife.strike(g,a,power*Math.pow(k,.724),p)
       this.lastHit=g.time
     }
@@ -406,14 +411,16 @@ export class Effects{
     let bodies=0
     for(const {z,k} of hits){
       g.horde.hurt(z,power*Math.pow(k,.724),.67+k,null,false,true,{from:p})
+      if(g.serverReplica)continue
       const wave=dist2(z.p,p)<.004?facing(hash(z.id)%17):unit(sub(z.p,p))
       z.push=wave
       if(k>.16&&bodies<12&&g.horde.contacts.scatter(g,z,wave,3.27+k*5.4,hash(z.id)%2?1:-1))bodies++
     }
     if(hits.length)this.lastHit=g.time
     const down=g.stats.kills-before
+    finishProjectile(g,e,'blast',hits.length+animalsHit,down)
     if(down)g.message(down===1?'Infected down':down+' infected down',1.68)
-    if(g.mode==='explore'||g.benchmark||g.dead)return
+    if(g.serverReplica||g.mode==='explore'||g.benchmark||g.dead)return
     const k=probe(g.p,g.y+.91,g.driving)
     if(k>0){
       if(g.driving)g.damageCar(31*k)

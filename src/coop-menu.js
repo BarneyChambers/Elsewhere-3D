@@ -19,11 +19,17 @@ function worldList(worlds){
 export function roomInfo(session){
   const local=!session.inviteOrigin&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)
   const copy=session.host&&session.state==='online'
+  const group=copy&&session.invites?.length>1
+  const next=group&&session.invites.findIndex((_,i)=>!session.guestNames?.[i])
+  const picker=group?'<select id="crewLink" aria-label="Private guest invitation">'+session.invites.map((_,i)=>
+    `<option value="${esc(session.inviteFor(i))}" ${i===next?'selected':''}>Guest ${i+1} · ${esc(session.guestNames?.[i]||'Unclaimed')}</option>`
+  ).join('')+'</select>':`<input type="text" id="crewLink" aria-label="Private invite link" readonly value="${esc(session.invite)}">`
   return `<div class="crewStrip">${icon('crew',23)}<strong id="crewStatus" role="status">${esc(session.status)}</strong>
     <span id="crewPing">${session.state==='online'&&session.rtt!=null?session.rtt+' ms':''}</span></div>`+(copy?
-    `<div class="crewLink"><input type="text" id="crewLink" aria-label="Private invite link" readonly value="${esc(session.invite)}">
+    `<div class="crewLink">${picker}
       ${button('copyInvite','Copy invite','copy')}</div>
-    <p id="copyResult" class="note" role="status">${local?'This address works on this computer only. Use your public game URL to invite someone online.':
+    <p id="copyResult" class="note" role="status">${local?'This address works on this computer only. ':''}${group?
+      'Choose a separate guest number for each friend. Each link gives access to that character and pack.':
       session.durable?'Only share this link with your guest. They can return with it while you’re offline.':'Only send this link to your guest.'}</p>`:'')
 }
 
@@ -34,7 +40,7 @@ export function lobby(app){
   if(session?.room&&session.state!=='closed'){
     const mode=session.settings.mode==='survival'?'Survival':'Exploration'
     return roomInfo(session)+`<div class="crewDetails"><strong>${mode}</strong><span>${esc(session.settings.seed)}</span></div>`+
-      note('You can set out before your guest arrives. Press Esc in the world to copy the invite again.')+
+      note('You can set out now. Press Esc in the world to copy an invite again.')+
       action(button('close',session.durable?'Back':'Close room','back'),session.state==='online'?button('setOut','Enter world','play','primary'):'')
   }
   const d=app.data,join=!!d.room
@@ -60,7 +66,7 @@ export function lobby(app){
     </div>
     ${tabs}
     ${join?'':label('World seed','<input id="crewSeed" type="text" maxlength="64" value="'+esc(d.seed)+'" autocomplete="off">')}
-    ${note(d.worlds?'The server saves your position and pack separately. Either player can come back at any time.':
+    ${note(d.worlds?'The server saves your position and pack separately. You can come back at any time.':
       'Your pack and progress are personal. This server has no autosave. Use Export save to keep a solo copy.')}
     ${problem(session)}</div>`+
     action(button(!join&&d.worlds?.length?'myWorlds':'close','Back','back'),

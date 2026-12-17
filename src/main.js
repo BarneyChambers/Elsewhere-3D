@@ -55,7 +55,7 @@ import {Atlas} from './map.js'
 import {panel} from './panels.js'
 import {Sound} from './audio.js'
 import {mixDefaults} from './audio-mixer.js'
-import {embers,mainMenu,drawHud,loading,wakeControls,$,update} from './hud.js'
+import {embers,mainMenu,drawHud,drawReticle,loading,wakeControls,$,update} from './hud.js'
 import {esc,icon} from './icons.js'
 import {inspectionPoint} from './inspection.js'
 import {readLocation} from './location.js'
@@ -286,11 +286,19 @@ class App{
   async copyInvite(){
     const field=$('crewLink'),note=$('copyResult')
     if(!field||!note)return
-    field.select()
+    const link=field.value,index=field.selectedIndex
     try{
-      await navigator.clipboard.writeText(field.value)
-      note.textContent='Invite copied. Send it to your guest.'
-    }catch{note.textContent='Link selected. Use Copy to share it.'}
+      await navigator.clipboard.writeText(link)
+      note.textContent=index>=0?'Guest '+(index+1)+' invite copied. Use a different number for each friend.':'Invite copied. Send it to your guest.'
+    }catch{
+      note.textContent='Link selected. Use Copy to share it.'
+      const manual=document.createElement('input')
+      manual.readOnly=true
+      manual.value=link
+      manual.setAttribute('aria-label','Private invitation to copy')
+      note.append(manual)
+      manual.select()
+    }
   }
   async initView(outfit,companion,traffic){
     this.view??=new View(canvas,this.settings)
@@ -1190,6 +1198,13 @@ class App{
       if(this.graphicsLost&&this.playing&&e.code!=='Escape')return
       if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)this.audio.unlock()
       const g=this.game,key=e.code
+      if(key==='F8'&&this.online?.dedicated&&g){
+        e.preventDefault()
+        if(!e.repeat)this.online.monitor.toggle()
+        return
+      }
+      if(!e.repeat&&this.playing&&this.online?.dedicated&&['KeyW','KeyS','KeyA','KeyD','Space'].includes(key))
+        this.online.monitor.moveAt=e.timeStamp
       if(this.loading||this.opening||this.panelId==='saving')return
       if(g&&!e.repeat&&!g.dead&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&
         (this.playing&&!g.flight||this.panelId==='journal'&&this.group==='Tapes')&&
@@ -1388,7 +1403,10 @@ class App{
         if(e.shiftKey||!pump){if(couple(g))this.save()}
         else if(pump&&g.speed<=.35)this.show('garage',{pump})
         else if(pump)g.message('Stop between the pumps')
-      }else if(key==='KeyT')this.input.tap=true
+      }else if(key==='KeyT'){
+        this.input.tap=true
+        if(g.shots)this.input.shotAt=e.timeStamp
+      }
       if(key==='KeyX')switchGun(g,key)
       if(key==='KeyR'){
         if(g.equip.gun&&!e.shiftKey&&!g.driving)reloadField(g)
@@ -1449,6 +1467,7 @@ class App{
         return
       }
       if(e.button===0){
+        if(this.game.shots)this.input.shotAt=e.timeStamp
         if(locked)this.input.primary=this.input.tap=true
         else if(this.benchmark&&!this.benchmark.clicked)this.benchmark.clicked=true
         else this.input.maybeTap=true
@@ -1471,7 +1490,7 @@ class App{
       if(this.graphicsLost||!this.playing||(!this.dragging&&document.pointerLockElement!==canvas))return
       if(Math.abs(e.movementX)>520||Math.abs(e.movementY)>520)return
       takeCamera(this.benchmark,e.movementX,e.movementY)
-      if(this.settings.fps||this.benchmark)this.input.mouseAt=e.timeStamp
+      if(this.settings.fps||this.benchmark||this.online?.dedicated)this.input.mouseAt=e.timeStamp
       if(this.dragging)this.dragDistance+=Math.abs(e.movementX)+Math.abs(e.movementY)
       const g=this.game,k=.0024*this.settings.sensitivity*(g.glasses?1/g.glasses:g.firstPerson?Math.min(.49,1/(gunSight(g)?.magnification||1)):g.focus?.59:1)
       if(g.pilot&&this.input.yoke.move(g.pilot,e.movementX,e.movementY,this.keys.has('KeyW'),this.settings))return
@@ -1563,7 +1582,17 @@ class App{
         for(let i=0;i<steps&&this.playing;i++){
           if(g.trainTrip){
             if(advanceTrainTrip(g,dt/steps))this.board()
-          }else g.update(dt/steps,this.input)
+          }else{
+            const session=this.online?.dedicated?this.online:null
+            const history=session?.replica?.prediction
+            if(g.shots){
+              g.shots.triggerAt=this.input.tap?this.input.shotAt:undefined
+              g.shots.inspect=!!session?.monitor?.box
+            }
+            history?.record(g,this.input,dt/steps,session.controlSeq)
+            g.update(dt/steps,this.input)
+            history?.finish(g)
+          }
           if(!g.driving)this.input.jump=false
           this.input.tap=this.input.shove=false
         }
@@ -1571,9 +1600,21 @@ class App{
         else stepExpedition(g,dt)
         const simulated=record?performance.now():0
         view.draw(g,dt)
+        const monitor=this.online?.monitor
+        // The rest of the HUD runs at a lower cadence. Do not defer the
+        // hit marker to that update, or re-run the minimap for every shot.
+        if(g.shots?.reticle){
+          const shot=g.shots.trace.at(-1)
+          if(shot&&shot.drawMs==null)shot.drawMs=performance.now()-shot.triggerAt
+          if(!g.glasses&&!g.pilot&&!g.flight&&!g.trainTrip)drawReticle(g)
+          if(shot?.predictedHit&&shot.hitMs==null)shot.hitMs=performance.now()-shot.triggerAt
+          g.shots.reticle=false
+        }
+        if(monitor?.moveAt){monitor.move=performance.now()-monitor.moveAt;monitor.moveAt=0}
         const drawn=record||this.input.mouseAt?performance.now():0
         const mouse=this.input.mouseAt
         if(mouse){
+          if(monitor)monitor.mouse=drawn-mouse
           this.frameTimes.submitted(mouse,drawn)
           this.input.mouseAt=0
         }

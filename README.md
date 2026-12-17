@@ -18,7 +18,7 @@ Run `pnpm build` and then `node tools/architecture-lab.mjs`. Open **dist/Archite
 
 For reproducible exports, run `node tools/architecture-study.mjs house.png --seed 104` or intersect Getty branches with `node tools/architecture-study.mjs house.png 300005694 300014107`. Parcel seeds describe individual designs. See [the shared schema, coverage and construction references](Elsewhere/architecture/Architecture.md). The atlas pin check, integration tests and 4,096 image comparisons run in the atlas parity workflow.
 
-Third-person survival in [Elsewhere](https://github.com/BarneyChambers/Elsewhere), solo or in a private two-player world. A seed generates the world. A new survivor gets a fresh start on a street in one of its settlements. Follow a weak radio signal through the town, set up camp, or take a vehicle out beyond the last houses.
+Third-person survival in [Elsewhere](https://github.com/BarneyChambers/Elsewhere), solo or in an [invite-only multiplayer world](docs/Multiplayer.md). A seed generates the world. A new survivor gets a fresh start on a street in one of its settlements. Follow a weak radio signal through the town, set up camp, or take a vehicle out beyond the last houses.
 
 For a persistent **Multiplayer** world, open the dedicated server, choose Exploration or Survival, then **Create world → Copy invite → Enter world**. The guest selects **Join world** and keeps the invite for future visits. Both players can build, share cars and return independently. [Multiplayer and hosting](docs/Multiplayer.md) covers controls, server setup and backup recovery.
 
