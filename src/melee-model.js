@@ -46,6 +46,18 @@ function knives(b,{n,length:l}){
     if(dark||n===115)for(let i=0;i<10;i++)b.block(iron,0,0,-38+8*i,w*2+1,radius*2,2,.32)
   }
   if(n===103)b.ring(iron,0,-78,-8,8,19,5,24,0)
+  if([101,102,106,107,110,111,112].includes(n)){
+    b.loft(n===102||n===111?brass:iron,[[-71,-12,10,11],[-69,-17,16,13],[-59,-17,16,13]])
+    for(const s of sides){
+      b.ring(brass,0,-49,s*13-1,s*13+1,6,2,14,0)
+      b.tube(black,0,-49,s*14-1,s*14+1,3.7,12,0)
+      b.plate(tape,s*12,1.4,[[-35,10],[-6,9],[15,-9],[-26,-10]],.48)
+    }
+  }
+  if(n===105||n===114){
+    stud(b,w+1,stop-6,0,5,brass)
+    b.plate(silver,w+1,2,[[-54,8],[13,7],[24,2],[13,0],[-54,-2]],.6)
+  }
   if(n===113){
     b.block(iron,0,7,9,13,7,34)
     b.block(black,0,12,17,16,6,21)
@@ -80,7 +92,10 @@ function knives(b,{n,length:l}){
   const inner=profile.map(([z,y])=>[stop+(z-stop)*.972,y*.84+1.2])
   for(const s of sides){
     b.plate(dark?iron:silver,s*gauge*.5,.93,inner,.32)
-    if([101,102,106,107,112].includes(n))b.plate(iron,s*3.34,.6,[[82,8],[l*.67,7],[l*.747,3],[87,2]],.21)
+    if([101,102,106,107,112].includes(n)){
+      b.plate(dark?silver:iron,s*2.93,.56,[[82,8],[l*.67,7],[l*.747,3],[87,2]],.21)
+      b.plate(dark?iron:edge,s*3.24,.28,[[86,7],[l*.67,6],[l*.715,4],[88,4]],0)
+    }
   }
   if(n===109)stud(b,4.3,292,14,8,black)
   if(n===106||n===113)for(let i=0;i<6;i++)for(const s of sides){
@@ -117,6 +132,12 @@ function axes(b,{n,length:l}){
   b.block(paint,0,0,z,49,51,64,4)
   stud(b,25,z,0,9,silver)
   stud(b,25,z-18,0,3,silver)
+  b.loft(m,[[z+27,-15,14,17],[z+35,-15,14,16]])
+  b.block(iron,0,0,z+35,5,24,3,.6)
+  if(n===118||n===116)for(const s of sides){
+    b.plate(iron,s*20,2,[[z-25,-54],[z,-71],[z+25,-54],[z,-37]],.7)
+    b.plate(brass,s*21,1,[[z-15,-55],[z,-65],[z+15,-55],[z,-46]],.3)
+  }
 }
 function hammers(b,{n,length:l}){
   const long=n===125,z=l-(long?39:23)
@@ -124,7 +145,13 @@ function hammers(b,{n,length:l}){
   if(n!==127)wrap(b,-61,12,long?21:17)
   if(long){
     b.turn(iron,z,0,[[-114,37],[-106,46,.75],[-65,45],[-36,41],[37,41],[66,45],[106,46],[114,37,.8]],8,1)
-    for(const s of sides)b.tube(silver,z,0,s*112-3,s*112+3,37,8,1)
+    for(const s of sides){
+      b.tube(silver,z,0,s*112-3,s*112+3,37,8,1)
+      b.tube(iron,z,0,s*115-1,s*115+1,31,8,1)
+      b.ring(black,z,0,s*76-3,s*76+3,46.2,5,8,1)
+      b.plate(black,s*41,3,[[z-14,-28],[z+14,-28],[z+14,28],[z-14,28]],1)
+      for(const y of [-17,17])b.block(brass,s*43,y,z,2,4,16,.6)
+    }
   }else{
     b.turn(silver,z,0,[[-83,18],[-78,20,.7],[-62,19],[-54,14],[-39,15],[-29,23],[27,23],[34,14]],16,1)
     if(n===126)for(const s of sides)b.plate(iron,s*9,13,[[z-21,18],[z+22,18],[z+17,46],[z+1,73],[z-24,91],[z-10,65],[z-7,49]],2)
@@ -150,10 +177,15 @@ function wrenches(b,{n,length:l}){
 }
 function fieldTools(b,{n,length:l}){
   const fork=n===139,fold=n===138,z=l-(fork?291:fold?174:247)
-  shaft(b,fold?olive:ash,z+27,17,-45)
+  b.turn(fold?olive:ash,0,0,[[81,13],[109,18],[161,17],[z-62,14],[z+27,18]],16)
   // D grip and the riveted metal collar at the working end.
-  for(const s of sides)b.plate(fold?olive:iron,0,18,[[-33,0],[-11,57*s],[27,57*s],[104,9*s],[93,0],[17,37*s],[2,37*s],[-18,0]],2)
-  b.tube(grip,-14,0,-53,53,13,16,1)
+  for(const s of sides){
+    b.plate(fold?olive:iron,0,22,[[-14,47*s],[-9,62*s],[32,62*s],[108,13*s],[96,0],[23,46*s]],2)
+    b.tube(silver,0,0,s*52-4,s*52+4,17,16,1)
+  }
+  b.tube(grip,0,0,-53,53,16,16,1)
+  for(let y=-40;y<=40;y+=10)b.tube(black,0,0,y-1,y+1,16.8,12,1)
+  band(b,iron,83,20,48);stud(b,20,111,0,5,silver)
   band(b,iron,z-84,23,94)
   stud(b,23,z-56,0,6,silver)
   if(fork){
@@ -192,10 +224,12 @@ function sports(b,{n,length:l}){
     shaft(b,silver,l-23,9)
     wrap(b,-68,22,15)
     b.plate(iron,0,41,[[l-55,0],[l-46,12],[l-23,6],[l,-84],[l-16,-119],[l-42,-117],[l-56,-99]],4)
+    b.turn(iron,0,0,[[l-95,10],[l-76,13],[l-43,14]],16)
     for(let i=0;i<7;i++)b.block(silver,0,-47-i*9,l-56,34,2,2,.47)
   }else if(n===143){
     b.block(blue,0,0,517,22,34,1234,3)
     for(let i=0;i<11;i++)b.block(tape,0,0,-82+i*15,25,37,14,1)
+    for(let i=0;i<7;i++)b.block(tape,0,0,177+i*15,25,37,14,1)
     b.plate(wood,0,23,[[1103,-17],[1124,17],[1166,0],[l,-296],[l-18,-326],[l-67,-326]],2)
     for(let i=0;i<10;i++){
       const z=1148+6*i
@@ -257,7 +291,7 @@ function fists(b,{n}){
     b.block(red,0,38,-45,24,3,5)
   }
 }
-function motor(b,{n,length:l}){
+function motor(b,{n,length:l,grip:rail}){
   const saw=n===145,color=saw?orange:green
   b.block(black,0,0,-28,41,39,153,5)
   b.plate(iron,0,39,[[-101,1],[-96,-77],[94,-85],[95,-65],[-72,-55],[-79,1]],3)
@@ -269,20 +303,29 @@ function motor(b,{n,length:l}){
     b.block(iron,s*93,0,189,13,113,163,4)
     for(let i=0;i<7;i++)b.block(black,s*101,31-11*i,181,4,6,94,1)
     for(const z of [111,264])stud(b,103,z,-38,6,silver)
-    b.block(black,s*107,43,218,27,177,26,5)
+    b.block(black,s*107,43,rail,27,177,26,5)
     b.plate(black,s*73,16,[[246,53],[283,132],[295,133],[284,36]],3)
   }
-  b.tube(grip,126,218,-118,118,15,18,0)
+  b.tube(grip,126,rail,-118,118,15,18,0)
+  for(const x of [-102,-56,56,102])b.tube(iron,126,rail,x-3,x+3,17,16,0)
+  for(let i=0;i<5;i++)b.block(black,0,88,101+17*i,77,19,8,1)
   b.block(black,0,122,291,162,37,17,3)
   b.tube(black,132,0,94,113,27,14,1)
   b.block(ivory,0,21,329,156,36,9,2)
   if(saw){
     b.plate(silver,0,21,[[302,-69],[l-55,-69],[l-21,-57],[l,-24],[l,8],[l-22,36],[l-54,45],[302,45]],3)
     for(const s of sides){
+      b.part=0
       b.plate(iron,s*11,2,[[391,-28],[671,-28],[722,-4],[416,-4]],.5)
+      b.tube(iron,-12,740,11*s-1,11*s+1,33,18,0)
+      b.tube(silver,-12,740,12*s-1,12*s+1,27,18,0)
+      b.tube(iron,-12,740,13*s-1,13*s+1,7,10,0)
       b.part=s>0?11:12
       b.block(iron,0,-12+s*57,534,23,12,424,2)
-      for(let i=0;i<17;i++)b.block(iron,s*3,-12+s*64,346+24*i,21,11,14,2)
+      for(let i=0;i<17;i++){
+        const z=346+24*i,a=-12+s*59
+        b.plate(i%3?iron:silver,s*3,21,[[z-8,a],[z-6,a+s*10],[z+9,a+s*13],[z+4,a]],1)
+      }
     }
   }else{
     b.block(iron,0,-12,569,21,33,552,2)
@@ -316,6 +359,9 @@ function salvage(b,{n,length:l}){
     b.tube(silver,0,0,59,l-16,5,12)
     b.loft(silver,[[l-21,-4,4,4],[l,-2,2,7,.6]])
     for(const y of [-17,17])b.block(black,0,y,-5,8,7,77,2)
+    for(const x of [-17,17])b.block(black,x,0,-5,7,8,77,2)
+    b.tube(iron,0,0,59,73,9,14)
+    b.tube(brass,0,0,68,72,10,14)
   }else if(n===141){
     b.tube(iron,0,0,-78,l-13,13,12)
     b.tube(iron,l-13,0,-17,105,13,12,1)
@@ -324,15 +370,20 @@ function salvage(b,{n,length:l}){
     b.loft(silver,[[-141,-3,3,13,1],[-77,-12,12,12]])
   }else if(n===147){
     const glass=[0x276042,f.polymer]
-    b.turn(glass,0,0,[[-68,14],[-61,16],[-48,13],[12,16],[51,32],[67,34],[143,34]],20)
+    b.turn(glass,0,0,[[-68,14],[-61,16],[-48,13],[12,16],[51,32],[67,34],[143,34]],28,2,false)
     band(b,green,-62,17)
+    b.tube(black,0,0,-68,-65,12,18)
     b.tube(ivory,0,0,71,131,35,20)
     b.tube(red,0,0,83,98,36,20)
-    for(let i=0;i<14;i++){
-      const at=(index,z)=>[34*Math.cos(index*Math.PI/7),34*Math.sin(index*Math.PI/7),z]
-      const a=at(i,142),d=at(i+1,142),top=at(i+.5,l-((i*23)%87))
-      b.quad(a,d,top,at(i+.46,top[2]-3),glass,.81)
-      b.quad(d,a,at(i+.46,top[2]-3),top,green,.72)
+    // Close the thickness of each broken shard around the open rim.
+    const at=(i,z,r)=>[r*Math.cos(i*Math.PI/14),r*Math.sin(i*Math.PI/14),z]
+    const rim=i=>i%2?l-((i-1)*19%63):151+((i%28)*17%32)
+    for(let i=0;i<28;i++){
+      const a=at(i,rim(i),34),d=at(i+1,rim(i+1),34)
+      const c=at(i,rim(i),31),e=at(i+1,rim(i+1),31)
+      b.quad(at(i,143,34),at(i+1,143,34),d,a,glass)
+      b.quad(at(i+1,130,31),at(i,130,31),c,e,green)
+      b.quad(a,d,e,c,[0x9fc7a5,f.polymer],.83)
     }
   }else if(n===148){
     b.part=13
@@ -353,12 +404,29 @@ function salvage(b,{n,length:l}){
     b.ring(silver,322,0,27,32,141,6,36,1)
     b.tube(brass,204,0,-28,14,7,16,1)
     b.tube(black,322,0,-24,-19,98,32,1)
+    b.ring(iron,322,0,-24,-21,93,4,32,1)
+    b.ring(silver,322,0,-24,-21,68,3,32,1)
+    b.ring(iron,0,-75,-9,9,22,6,20,0)
   }else{
     b.tube(black,0,0,-85,96,18)
     b.plate(iron,0,25,[[-79,37],[1,24],[59,19],[96,4],[96,-29],[47,-4],[-79,21]],2)
     b.tube(brass,0,0,52,139,34)
     b.tube(silver,62,49,-16,16,31,24,0);stud(b,18,49,62,24,ivory)
+    b.ring(brass,0,18,-26,-21,21,4,18,0)
+    b.tube(silver,0,18,-24,24,4,12,0)
+    for(const s of sides){
+      const x=s*19.2
+      b.plate(red,x,.8,[[47,61],[64,75],[51,59]],0)
+      b.tube(iron,62,49,x-1,x+1,3,10,0)
+      for(let j=-3;j<=3;j++){
+        const y=62+18*Math.cos(j*.6),z=49+18*Math.sin(j*.6)
+        b.tube(Math.abs(j)<2?green:red,y,z,x-.5,x+.5,2.8,10,0)
+      }
+    }
     b.turn(red,0,0,[[101,29],[117,62],[147,82],[173,85],[l-31,85],[l-11,73],[l,57]],28)
+    band(b,black,172,87,14);band(b,black,238,87,14)
+    b.block(grip,0,83,211,34,10,77,2)
+    for(let j=0;j<7;j++)b.block(black,0,88,181+j*10,29,3,5,.9)
     b.tube(ivory,0,0,270,433,86,28)
     for(let i=0;i<5;i++)b.tube(i?black:red,0,0,294+23*i,301+23*i,87,26)
     b.tube(black,0,-99,51,440,16,16)

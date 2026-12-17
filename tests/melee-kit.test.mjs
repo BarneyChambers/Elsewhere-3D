@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {ShaderMaterial,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {world,flat} from './fixture.mjs'
+import {world,flat,input} from './fixture.mjs'
 import {outfits,Survivor} from '../src/survivor.js'
 import {blades,weaponMove} from '../src/melee-kit.js'
 import {meleeMesh} from '../src/melee-model.js'
@@ -68,6 +68,18 @@ test('each tool costs stamina, has a contact frame and cannot hit twice or throu
   assert.equal(g.melee.event,null)
 })
 
+test('crowd spacing cannot force a miss with a short weapon at point-blank range',()=>{
+  for(const id of ['fw113','fw134','fw135'])for(const rate of [30,60,144]){
+    const g=world({mode:'explore',outfit:'female-mechanic'})
+    assert(selectGun(g,id))
+    const z=infected('guest0',[0,-.74],42,true)
+    Object.assign(z,{hp:198,yaw:Math.PI,wait:8,scale:1})
+    g.enemies.push(z)
+    for(let i=0;i<.18*rate;i++)g.update(1/rate,{...input,tap:i===0})
+    assert(z.hp<198,id+' at '+rate+' Hz')
+  }
+})
+
 for(const name of Object.keys(outfits))test(name+' keeps the handle planted at rest, during the wind-up and through contact',async()=>{
   const bytes=new Uint8Array(readFileSync('assets/characters/'+name+'.glb'))
   const {scene:root,animations}=await new GLTFLoader().parseAsync(bytes.buffer,'')
@@ -93,6 +105,36 @@ for(const name of Object.keys(outfits))test(name+' keeps the handle planted at r
       }
     }
     sample('rest',0)
+    const position=bone=>bone.getWorldPosition(new Vector3()).sub(root.position)
+    const feet=actor.feet.legs.map(leg=>position(leg.boot))
+    const head=position(actor.head)
+    // At the actual limit of the lunge, a surface of the weapon must
+    // reach the near side of the target. Check the mesh, including
+    // offset heads and curved tools, rather than an imaginary tip.
+    const geo=meleeMesh(id),vertices=geo.attributes.position,v=new Vector3()
+    const contact=(y,tolerance)=>{
+      g.stamina=100
+      g.melee.start(g)
+      const strike=g.melee.active,near=strike.reach-.079
+      strike.point={p:[0,-near],y}
+      strike.age=strike.move.hit
+      g.attack=1-strike.age/strike.move.end
+      sample(strike.kind,strike.age)
+      const local=new Vector3(0,y,-near).add(root.position).sub(pose.position)
+        .applyQuaternion(pose.rotation.clone().invert())
+      let nearest=Infinity
+      for(let i=0;i<vertices.count;i++)nearest=Math.min(nearest,v.fromBufferAttribute(vertices,i).distanceTo(local))
+      assert(nearest<tolerance,id+' gap at contact '+nearest)
+      g.melee.reset(g)
+    }
+    contact(1.21,.118)
+    if(style.family==='saw'||style.n===150){
+      g.focus=true
+      for(let i=0;i<12;i++)sample('guard',i)
+      const grip=pose.position.clone().sub(root.position)
+      assert(grip.distanceTo(position(actor.head))>.293,id+' guard clearance')
+      g.focus=false
+    }
     for(const kind of ['rising','return','turn','riposte']){
       const move=weaponMove(style,kind)
       for(const age of [move.hit*.54,move.hit,move.hit+(move.end-move.hit)*.36]){
@@ -100,8 +142,34 @@ for(const name of Object.keys(outfits))test(name+' keeps the handle planted at r
         g.attack=1-age/move.end
         root.position.set(age>=move.hit?128:0,0,0)
         sample(kind,age)
+        // Stationary attacks must not inherit travel or a second crouch
+        // from a stepping clip, even when the GPU origin changes mid-cut.
+        const height=position(actor.head).y
+        assert(height>head.y-.192,id+' '+kind+' head drop '+(head.y-height))
+        for(const [i,leg] of actor.feet.legs.entries()){
+          const p=position(leg.boot),q=feet[i]
+          const drift=Math.hypot(p.x-q.x,p.z-q.z)
+          assert(drift<.044,id+' '+kind+' planted boot '+drift)
+        }
       }
     }
     g.melee.reset(g)
+    g.crouch=true
+    for(let i=0;i<32;i++)sample('crouch',i)
+    contact(.895,.149)
+    const move=weaponMove(style,'turn')
+    for(const t of [0,.27,.54,.82,1]){
+      const age=move.hit+(move.end-move.hit)*t
+      g.melee.active={kind:'turn',style,move,age,step:0}
+      g.attack=1-age/move.end
+      sample('low',age)
+      let base=Infinity
+      for(let i=0;i<vertices.count;i++)
+        base=Math.min(base,v.fromBufferAttribute(vertices,i).applyQuaternion(pose.rotation).y+pose.position.y)
+      assert(base>-.005,id+' through floor '+base)
+    }
+    g.crouch=false
+    g.melee.reset(g)
+    geo.dispose()
   }
 })

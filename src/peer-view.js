@@ -3,7 +3,7 @@ import {guns} from './field-kit.js'
 import {opticChoices} from './weapon-design.js'
 import {blades,weaponMove} from './melee-kit.js'
 import {ordnance} from './ordnance.js'
-import {setMechanism} from './weapon-finish.js'
+import {setMechanism,setMelee} from './weapon-finish.js'
 import {Survivor,outfits} from './survivor.js'
 import {cars} from './car-models.js'
 import {dist2,heading,sub,turn,readableDistance} from './geo.js'
@@ -149,7 +149,7 @@ export class PeerView{
     prop.geometry=src.geometry
     prop.material=src.material===view.props.material?(this.finish??=peerFinish(src.material)):src.material
     prop.visible=true
-    if(gun||this.pose.equip.blade&&id!=='sword'){
+    if(gun||this.pose.equip.blade){
       const fitted=gun?fieldPose:fight.weapon
       prop.position.copy(fitted.position);prop.quaternion.copy(fitted.rotation)
     }else{
@@ -160,7 +160,8 @@ export class PeerView{
     }
     root.worldToLocal(prop.position)
     prop.quaternion.premultiply(this.inverse.copy(root.quaternion).invert())
-    setMechanism(prop.material,gun?fieldPose.mechanics:null)
+    if(gun)setMechanism(prop.material,fieldPose.mechanics)
+    else setMelee(prop.material,id,this.pose.melee.active)
   }
   sync(view,g,dt,shadow){
     const a=g.peer

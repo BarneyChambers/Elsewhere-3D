@@ -846,7 +846,11 @@ export class Horde{
         if(repel>0){const away=unit(sub(z.p,friend.p));side[0]+=repel*away[0];side[1]+=repel*away[1]}
       }
       const sharing=z.support&&z.support===g.support
-      const personal=sharing?.678:close?.742:.91
+      // Crowd spacing alone must not push the intended target out of a
+      // short tool's reach between the start of a lunge and contact.
+      const strike=g.melee?.active
+      const personal=sharing?.678:close?.742:
+        strike?.style&&strike.foe===z&&!strike.checked?Math.min(.91,strike.reach):.91
       if(distance<personal){
         const away=unit(sub(z.p,g.p))
         side[0]+=away[0]*(personal-distance)*9;side[1]+=away[1]*(personal-distance)*9

@@ -30,6 +30,39 @@ test('wire controls carry bounded intentions and omit positions, health and spee
   assert.equal(action(g,{cmd:'pack',kind:'take',k:'wall',source:'drop/camp-kit'}),false)
 })
 
+test('holding breath sends only Shift and aim, with costs, recovery and sway controlled by the server',()=>{
+  const client=start(),server=start(),rx={},tx={}
+  client.focus=client.firstPerson=true
+  const claimed={holdingBreath:true,breathLeft:8,breathRecover:0,breathPhase:0,breathAmount:1,breathLock:false,energy:100}
+  const message=wire(controls(client,{run:true,...claimed},false))
+  assert.deepEqual(readControls(message).input,{run:true,focus:true,firstPerson:true})
+  assert.deepEqual(readControls({...message,paused:true}).input,{})
+  for(const [key,value] of Object.entries(claimed)){
+    assert.equal(readControls({...message,input:{...message.input,[key]:value}}),null)
+    assert(!Object.hasOwn(readControls({...message,[key]:value}),key))
+  }
+  const first={holdingBreath:true,breathLeft:2.183,breathRecover:0,breathPhase:6.277,breathAmount:.983,breathLock:false,energy:74.115}
+  Object.assign(server,first)
+  const active=wire(makeFrame(server,tx))
+  assert(applyFrame(client,active,rx))
+  const verify=state=>{
+    for(const [key,value] of Object.entries(state))assert.equal(client[key],value,key)
+  }
+  verify(first)
+  const exhausted={holdingBreath:false,breathLeft:0,breathRecover:2.1,breathPhase:.013,breathAmount:.121,breathLock:true,energy:70}
+  Object.assign(server,exhausted)
+  const next=wire(makeFrame(server,tx))
+  assert(!next.pack)
+  assert(applyFrame(client,next,rx))
+  verify(exhausted)
+  assert(!applyFrame(client,active,rx))
+  verify(exhausted)
+  // The next authoritative sample must correct even an unchanged value.
+  Object.assign(client,claimed)
+  assert(applyFrame(client,wire(makeFrame(server,tx)),rx))
+  verify(exhausted)
+})
+
 test('take the camping wall once, spend it, replicate collision and remove it',()=>{
   const server=start(),client=start(),tx={},rx={}
   const kit=server.drops.find(d=>d.id==='drop/camp-kit')

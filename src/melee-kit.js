@@ -67,8 +67,8 @@ export function weaponMove(style,kind){
   const point=f==='stab'||f==='thrust'||f==='fist'
   const broad=f==='sweep'||f==='chain'||f==='saw'
   const heavy=f==='chop'||f==='bash'
-  const end=period*(counter?.84:last?1.29:back?1.07:1)
-  const hit=end*(counter?.29:f==='chain'?.54:f==='saw'?.28:heavy?.449:broad?.416:.382)
+  const end=Math.max(.26,period*(counter?.84:last?1.29:back?1.07:1))
+  const hit=Math.max(.105,end*(counter?.29:f==='chain'?.54:f==='saw'?.28:heavy?.449:broad?.416:.382))
   const cost=Math.ceil((4.7+period*10+mass*1.21)*(counter?.53:last?1.18:1))
   const damage=power*(counter?1.68:last?1.31:back?1.07:1)
   const stagger=f==='stun'?1.42:.185+period*.25+(heavy?.14:0)

@@ -3,7 +3,7 @@ import {clamp,decay,mix} from './geo.js'
 import {guns} from './field-kit.js'
 import {reach} from './grip.js'
 import {heldProp} from './field-state.js'
-import {dryResponse,recoil,reloadMotion,mechanism,stance} from './field-motion.js'
+import {aimBreath,dryResponse,recoil,reloadMotion,mechanism,stance} from './field-motion.js'
 import {weaponFit} from './weapon-design.js'
 
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
@@ -74,6 +74,7 @@ export class FieldPose{
   cycle=reloadMotion()
   mechanics={}
   response={}
+  breathing={}
 
   constructor(actor){
     const [idle,aim,shot]=this.clips=['Pistol_Idle_Loop','Pistol_Aim_Neutral','Pistol_Shoot'].map(name=>clipLayer(actor,name))
@@ -162,7 +163,8 @@ export class FieldPose{
     const a=style.action,small=hold.short,run=actor.sprint*rest
     const stride=Math.sin(actor.phase)*actor.move
     const bob=Math.sin(actor.phase*2-.43)*actor.move
-    const breath=Math.sin(actor.breath)*(.0016+actor.exertion*.0027)
+    const sway=aimBreath(g,this.breathing)
+    const breath=g.focus?sway?.pitch||0:Math.sin(actor.breath)*(.0016+actor.exertion*.0027)
     const rack=Math.max(m.cycle,m.cock)
     const lever=a==='lever'?rack:0,slide=a==='pump'?rack:0
     const open=a==='break'?m.open:0
@@ -170,7 +172,7 @@ export class FieldPose{
     const pitch=mix(rest*hold.drop+action*clamp(g.pitch,-.95,1.08),.034,r.lower)
       -t*hold.rise-.091*r.bounce+draw*.49+.064*slide+.071*lever-.074*open
       +.106*run+.037*run*bob+breath
-    const yaw=rest*hold.yaw+stride*(.009+.028*run)+r.turn*(small?.39:.51)-this.sway
+    const yaw=rest*hold.yaw+stride*(.009+.028*run)+r.turn*(small?.39:.51)-this.sway-(sway?.yaw||0)
       +.29*run-.16*draw
     const roll=rest*.11+r.turn*cant+this.sway+draw*.28+run*(.31+.065*stride)-.091*lever
     rotation.copy(root.quaternion).multiply(this.sample.setFromEuler(angle.set(pitch,yaw,roll)))

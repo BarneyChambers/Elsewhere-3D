@@ -243,9 +243,25 @@ export class FightPose{
   }
 }
 
-// Retarget the same strike clock as combat.js after grounding and torso
-// animation. The main palm is the model origin. A long haft gets a second
-// constrained contact instead of dragging the free hand through the wood.
+// Profiles in the survivor frame. Arc across the body, vertical arc,
+// roll into contact, grip travel on the wind-up and counter-rotation.
+// The longer arcs start in the shoulders, then the elbow and finally the
+// wrist. The simulation owns the clock, including pauses at contact.
+const strokes={
+  stab:   [.14,.23,.31,.128,.041,.29],
+  cut:    [1.02,.47,1.11,.092,.123,.43],
+  chop:   [.29,1.62,.14,.035,.376,.39],
+  sweep:  [1.34,.41,1.32,.056,.156,.57],
+  bash:   [.76,1.02,.68,.058,.244,.44],
+  stun:   [.54,.45,.52,.064,.093,.29],
+  fist:   [.09,.12,.47,.083,.062,.37],
+  thrust: [.17,.14,.16,.132,.042,.31],
+  saw:    [.32,.21,.19,.049,.029,.18],
+  chain:  [1.58,.73,1.26,.031,.268,.54]
+}
+const sword={family:'sweep',grip:0,length:907,mass:1.21}
+const bump=(x,peak,end)=>smooth(x/peak)*(1-smooth((x-peak)/(end-peak)))
+
 class MeleePose{
   position=new V()
   rotation=new Q()
@@ -256,64 +272,149 @@ class MeleePose{
   mid=new V()
   goal=new V()
   anchor=new V()
+  shoulder=new V()
+  up=new V()
+  side=new V()
+  swivel=new Q()
+  lean=new Q()
   guard=0
-  fit(actor,g,dt){
-    const style=blades[g.equip.blade]
-    if(!style)return
-    const {root,driver}=actor,[off,main]=driver.arms
-    const {left,right,goal,angle,rotation,mid,anchor}=this
-    const a=g.melee?.active
-    const family=style.family,two=style.grip>0
-    const fist=family==='fist',thrust=fist||family==='thrust'||family==='stab'
-    const chop=family==='chop',saw=family==='saw',chain=family==='chain'
-    const direction=a?.kind==='return'?-1:1
+  body(actor,g,dt){
+    const {fight,hips,root,lowerBack,chest,head}=actor
+    fight.reset()
+    const style=blades[g.equip.blade]||sword
+    const a=g.melee?.active,kind=a?.kind,f=style.family
+    const heavy=clamp(style.mass/2.6),saw=f==='saw',point=f==='thrust'||f==='stab'||f==='fist'
     const wind=a?clamp(a.age/a.move.hit):0
     const recover=a?clamp((a.age-a.move.hit)/(a.move.end-a.move.hit)):0
-    const coil=Math.sin(Math.PI*(thrust?clamp(wind/.816):wind))
-    const drive=smooth((wind-.266)/.734)*(1-smooth((recover-(saw?.31:.074))/.648))
-    const follow=Math.sin(Math.PI*clamp(recover/(saw?.863:.738)))
+    const reverse=kind==='return',final=kind==='turn',counter=kind==='riposte'
+    const dir=this.dir=reverse?-1:1
+    const size=(counter?.29:final?1.13:reverse?.91:1)*(.93+.13*heavy)
+    const anticipate=point?.35:f==='chain'?.56:.46
+    const coil=this.coil=bump(wind,anticipate,1)*size
+    const follow=this.follow=bump(recover,point?.16:saw?.32:.274,point?.67:.87)*size
+    const start=counter?0:point?.154:.239
+    const drive=this.drive=smooth((wind-start)/(1-start))*
+      (1-smooth((recover-(saw?.36:point?.028:.062))/(saw?.56:point?.59:.78)))
+    const guardTime=!a?1:1-smooth(wind/.47)*(1-smooth((recover-.56)/.44))
+    if(this.style!==style||actor.time<=dt){this.style=style;this.raised=0}
+    this.raised=decay(this.raised,g.focus?1:0,g.focus?14:13,dt)
+    const guard=this.guard=smooth(this.raised)*guardTime
     const event=g.melee?.event
-    const block=event?.kind==='guard'||event?.kind==='parry'?Math.sin(Math.PI*clamp((g.time-event.at)/.236)):0
-    if(this.style!==style||actor.time<=dt){this.style=style;this.guard=0}
-    this.guard=decay(this.guard,g.focus?1:0,g.focus?23:17,dt)
-    // Unwind the guard before the backswing, otherwise the raised grip
-    // and a heavy overhead clip can pull the handle into the head.
-    const guard=this.guard*(1-smooth(wind/.367)*(1-smooth((recover-.58)/.42)))
+    const block=this.block=event?.kind==='guard'||event?.kind==='parry'?
+      bump(g.time-event.at,.048,.247):0
+    const planted=(1-actor.move)*(1-actor.crouch)*(actor.treads?0:1)
+    const lift=clamp((g.y+1.06-(a?.point?.y??g.y+1.06))*1.38)*(1-actor.crouch)
+    const shift=(.075+.032*heavy+(point?.027:0))*drive-.035*coil-.041*block
+    const sway=.029*dir*(follow-coil)
+    const drop=coil*(.018+.036*heavy)+drive*(.014+.071*lift)+follow*(.019+.024*heavy)
+    hips.position.z+=shift*planted
+    hips.position.x+=sway*planted
+    hips.position.y-=drop*(1-.71*actor.crouch)
+    // Feed the existing terrain solver the inverse pelvis displacement.
+    // This prevents a second step when Combat already moved the root.
+    if(a&&planted>.02){
+      fight.heel[0].set(-sway*planted,0,-shift*planted).applyQuaternion(root.quaternion)
+      fight.heel[1].copy(fight.heel[0])
+      fight.plant={step:a.step||0,weight:planted,wind,recover}
+    }
+    const twist=strokes[f][5]
+    const windTorso=bump(wind,anticipate*.85,.93)*size
+    const press=smooth((wind-.19)/.74)*(1-smooth(recover/.85))
+    const turnIn=(style.grip?.51:point?.927:.794)*press+dir*(follow*.72-windTorso)*twist
+    const twistAngle=turnIn+.116*guard
+    const bend=drive*(.226+.073*heavy+.46*lift)+.089*follow-.063*coil-.12*block
+      -actor.crouch*(.24+.12*drive)
+    const up=this.up.set(0,1,0).applyQuaternion(root.quaternion)
+    const side=this.side.set(1,0,0).applyQuaternion(root.quaternion)
+    const lean=this.lean,swivel=this.swivel
+    // World axes avoid binding the move to a particular scan's spine roll.
+    for(const joint of [lowerBack,chest,head]){
+      const amount=joint===head?-.79:joint===chest?.43:.57
+      joint.parent.updateWorldMatrix(true,false)
+      lean.setFromAxisAngle(side,bend*amount)
+      swivel.setFromAxisAngle(up,twistAngle*amount)
+      turnJoint(joint,swivel.multiply(lean))
+    }
+  }
+  fit(actor,g){
+    const {root,driver}=actor,[off,main]=driver.arms
+    const {left,right,goal,angle,rotation,mid,anchor,style,guard,dir,drive,coil,follow,block}=this
+    const a=g.melee?.active,f=style.family,two=style.grip>0
+    const saw=f==='saw',fist=f==='fist',point=fist||f==='stab'||f==='thrust'
+    const overhead=f==='chop',sweep=f==='sweep',chain=f==='chain'
+    const [arc,lift,roll,pull,rise]=strokes[f]
+    const heavy=clamp(style.mass/2.6)
     const step=Math.sin(actor.phase)*actor.move*(1-drive)
-    const sweep=thrust?.132:chop?.38:saw?.41:chain?1.64:1.27
-    const lateral=direction*(follow-coil)*sweep
-    const height=chop?1.49:family==='bash'?.87:thrust?.19:.44
-    const buzz=saw?.006*Math.sin(g.time*101)*(1+drive):0
+    const breath=.006*Math.sin(actor.breath)
+    const buzz=saw?.004*Math.sin(g.time*(style.n===145?87:111))*(1+drive):0
     root.updateMatrixWorld(true)
     mid.setFromMatrixPosition(main.upper.matrixWorld).lerp(goal.setFromMatrixPosition(off.upper.matrixWorld),.5)
+    const length=style.length*.001,low=actor.crouch
     if(a?.point){
       goal.set(a.point.p[0]-g.p[0],a.point.y-g.y,a.point.p[1]-g.p[1]).add(root.position).sub(mid)
       goal.applyQuaternion(this.inverse.copy(root.quaternion).invert())
-    }else goal.set(0,-.139-clamp(g.pitch,-.68,.84)*.58,1.08)
-    const tilt=clamp(Math.atan2(-goal.y,goal.z),-.61,1.02)
-    const aim=clamp(Math.atan2(goal.x,goal.z),-.79,.79)
-    const idle=two?.287:fist?.55:chain?1.18:style.length<400?.781:.498
-    const pitch=mix(idle-(saw?.54:two?1.13:1.51)*guard,tilt,drive)-height*coil+.609*height*follow
-      +.063*step-.208*block+buzz
-    const yaw=mix(two?.59:-.33,aim,drive)+lateral+.26*guard*(1-drive)+.061*step
-    const roll=(two?.13:.21)+direction*(chop?.13:thrust?.17:1.12)*drive+.19*block+.11*follow
-    rotation.setFromEuler(angle.set(pitch,yaw,roll,'YXZ')).premultiply(root.quaternion)
-    const forward=mix(two?.238:.253,clamp(goal.z-style.reach,two?.192:.22,two?.411:.558),drive)
-    anchor.set(mix(two?-.131:-.266,clamp(goal.x,-.29,.26),drive)+.112*lateral,
-      mix((two?-.221:-.307)+.248*guard,clamp(goal.y*.43,-.36,.136),drive)
-        +coil*(chop?.352:.116)-.101*follow+.017*step+.046*block+buzz,
-      forward-(saw?.047:.167)*coil-.104*block+.043*guard*(1-drive)).applyQuaternion(root.quaternion).add(mid)
-    // The knuckles lead with the wrist, the handles lie across the palm.
-    right.prepare(main,rotation,fist?angle.set(.037,.067,0,'XYZ'):angle.set(1.09,1.39,-.163,'XYZ'),1)
+    }else goal.set(0,-.092-clamp(g.pitch,-.68,.84)*.65,.71+length)
+    // Aim along the remaining length after the grip is extended, rather
+    // than adding the full length to the shoulder-to-target distance.
+    // The crouch clip brings the head and shoulders forward. Pass the
+    // rear of the cue beside the ribs and the motor housing below the jaw.
+    const waist=low*(style.n===144?.139:two?.059:.023)
+    const contactX=clamp(goal.x*.61-(two?.074:.033)-waist,-.29,.235)
+    const contactY=clamp(goal.y*(point?.66:.49)-low*(two?.092:.024),-.389,.143)
+    const contactZ=clamp(goal.z-length*.91,two?.263:.301,two?.519:.656)
+    const forward=Math.max(.198,goal.z-contactZ)
+    const tilt=clamp(Math.atan2(contactY-goal.y,forward),-.49,1.07)
+    const aim=clamp(Math.atan2(goal.x-contactX,forward),-.84,.84)
+    const idle=(saw?.211:two?.344:fist?.513:chain?1.16:style.length<400?.759:.47)
+      -low*(chain?.62:two?.214:.107)
+    const back=dir<0
+    const cross=dir*(follow-coil)
+    // Strike with the face of the club or the taped blade of the
+    // hockey stick, both offset from the shaft after the wrist rolls.
+    const offset=style.n===143?.167:style.n===142?.082:0
+    const pitch=mix(idle-(saw?.29:two?.89:1.4)*guard,tilt-.22*offset,drive)
+      -lift*coil+lift*(overhead?.51:.62)*follow*(1-low*.52)+.034*step-.12*block+buzz
+    const yaw=mix(two?.516:-.191,aim-dir*offset,drive)+arc*cross+.19*guard+.041*step
+    const bank=.081+dir*roll*(drive+coil*.44+follow*.34)+.177*block
+    rotation.setFromEuler(angle.set(pitch,yaw,bank,'YXZ')).premultiply(root.quaternion)
+    const windX=back?(two?.195:.317):point?.052:two?.069:.143
+    const fan=dir*follow*(sweep||chain?.246:point?.038:.143)
+    const homeX=two?-.113:fist?-.179:-.264
+    const homeY=saw?-.317:two?-.249:fist?-.16:-.306
+    const high=guard*(saw?.069:two?.163:.241)
+    const homeZ=saw?.314:two?.286:.27
+    // Keep the butt of the long handles and the extinguisher body
+    // outside the chest as the wrists cross back over the shoulder.
+    const clearance=f==='thrust'||style.n===133?.322:style.n===125?.294:saw||style.n===150?.266:two?.21:.117
+    const radial=Math.max(clearance,low*(two?.356:.285),
+      mix(homeZ,contactZ,drive)-pull*coil-.061*block+.066*guard-.078*follow)
+    anchor.set(mix(homeX,contactX,drive)-dir*windX*coil+fan,
+      mix(homeY+high+low*(two?-.023:.051),contactY,drive)+rise*coil*(1-.51*low)
+        -(overhead?.183:.069)*follow*(1-low*.59)+.021*step+breath+.031*block+buzz,
+      radial).applyQuaternion(root.quaternion).add(mid)
+    // Keep the palm planted on the prop while the forearm pronates.
+    // A grip should not inherit the full backswing angle of a long lever.
+    const reachTurn=two?.29:point?.19:.39
+    right.prepare(main,rotation,angle.set(-pitch*.68+.096,reachTurn-yaw*.66,-bank*.57,'YXZ'),1)
     right.constrain(anchor)
     if(two){
       left.socket.set(0,saw?.126:style.n===150?.082:0,style.grip*.001)
-      left.prepare(off,rotation,angle.set(-.912,-1.264,.213,'XYZ'),1)
+      left.prepare(off,rotation,angle.set(-pitch*.67+.13,-.381-yaw*.61,.41-bank*.69,'YXZ'),1)
       left.constrain(anchor);right.constrain(anchor)
     }
     right.solve(main,anchor,root,1)
     this.position.copy(main.palm).applyMatrix4(main.hand.matrixWorld)
     if(two)left.solve(off,this.position,root,1)
-    actor.bend.set(two?.91:guard?.82:.51,fist?1:.913)
+    else{
+      // A counterweight for a long arc, a compact guard for short tools.
+      const brace=fist?1:guard+(1-guard)*(.43*coil+.82*drive+.53*follow)
+      const palm=this.shoulder.set(.251+.082*drive+.038*heavy,-.387+.362*brace,
+        .191+.142*brace-(sweep||chain?.136:.066)*drive).applyQuaternion(root.quaternion).add(mid)
+      left.socket.set(0,0,0)
+      left.prepare(off,root.quaternion,angle.set(.42-1.34*brace,-.29,.31,'YXZ'),1)
+      left.constrain(palm)
+      left.solve(off,palm,root,1)
+    }
+    actor.bend.set(two?.908:fist?1:.48+.32*guard+.15*drive,fist?1:.929)
   }
 }

@@ -10,7 +10,10 @@ import {cleanOptics} from './weapon-design.js'
 // Refresh all channels periodically to correct failed client predictions.
 const round=n=>Math.round(n*1000)/1000
 const point=p=>[round(p[0]),round(p[1])]
-const actorFields='health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow crouch swimming immersion air vertical stagger damage serial'.split(' ')
+// Include the current breath cycle with every energy sample, even on
+// release and exhaustion. Replace prediction with these absolute values.
+const actorFields=('health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow crouch swimming immersion air vertical stagger damage serial '+
+  'holdingBreath breathLeft breathRecover breathPhase breathAmount breathLock').split(' ')
 const optionalPack=['loan','loanCount','lastGun']
 const packFields='bag equip loaded actionBar perishable prepared order testKit'.split(' ').concat(optionalPack)
 const characterFields='skills stats wellbeing mission trades deck finds alarm notes records homePin sightings fieldNotes salvaged'.split(' ')

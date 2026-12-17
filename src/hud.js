@@ -11,7 +11,7 @@ import {hitchGuide} from './tow.js'
 import {linked,camper} from './caravan.js'
 import {items,weight} from './items.js'
 import {actionName,keyCaps} from './action-bar.js'
-import {drawNeeds,ammoReadout} from './vitals.js'
+import {drawNeeds,drawBreath,ammoReadout} from './vitals.js'
 import {recoil} from './field-motion.js'
 import {stamp} from './inventory-art.js'
 import {icon,esc,button} from './icons.js'
@@ -251,6 +251,7 @@ export function drawHud(g,view,settings,metrics){
   update('wheelLoad',g.telemetry&&g.driving&&!g.vehicles[g.driving]?.tumble&&!g.flight?wheelDisplay(g.vehicles[g.driving],g.roadClock):'')
   const readout=!cockpit&&ammoReadout(g)
   update('ammoHud',readout?.bar||'')
+  if(readout&&g.focus&&g.equip.gun&&!g.reload)drawBreath($('ammoHud').firstElementChild,g,settings.hints)
   update('loadNotice',readout?.message||'')
   if(g.reload&&readout)$('bottom').parentElement.style.setProperty('--loadProgress',pct(g.reload.progress*100)+'%')
   const animal=throughGlasses(g)

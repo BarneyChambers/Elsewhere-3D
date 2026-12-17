@@ -247,20 +247,10 @@ export class Survivor{
     if(toss){
       const u=toss.progress
       overlay('OverhandThrow',smooth(u*6)*smooth((1-u)*4),u<.427?.265*u/.427:.265+.735*(u-.427)/.573)
-    }else if(blade&&cut?.move.thrust){
-      const {hit,end}=cut.move
-      const wind=clamp(cut.age/hit),recover=clamp((cut.age-hit)/(end-hit))
-      overlay('Punch_Cross',smooth(wind*3.7)*smooth((1-recover)*3),.292*wind+.706*recover)
-    }else if(blade&&cut?.move.clip){
-      const {clip,peak,hit,end}=cut.move
-      const wind=clamp(cut.age/hit),recover=clamp((cut.age-hit)/(end-hit))
-      const t=wind<1?wind*peak:peak+(1-peak)*recover*(clip==='C'?1:1.94)
-      const weight=smooth(wind*3.72)*smooth((1-recover)*4.5)
-      const name='Sword_Regular_'+clip
-      overlay(t>=1&&clip!=='C'?name+'_Rec':name,weight,t>=1&&clip!=='C'?t-1:t)
     }else if(blade){
-      if(g.focus)overlay('Sword_Block',.96-this.move*.49,.23+Math.sin(t*1.7)*.105)
-      else overlay('Sword_Idle',.85*(1-this.move),mod(t/1.67))
+      // The travelling sword clips contain their own steps. Keep the
+      // locomotion under the strike and let the contact solver place it.
+      overlay('Sword_Idle',.85*(1-this.move)*(1-this.crouch),.27)
     }
     if(seated){
       const {phase,time}=g.seat
@@ -418,7 +408,8 @@ export class Survivor{
     this.balance.posture(this,g)
     seatedPose(g,this)
     this.swing.relax(this,this.relaxed)
-    if(toss||blade)this.fight.reset()
+    if(blade)this.fight.weapon.body(this,g,dt)
+    else if(toss)this.fight.reset()
     else this.fight.fit(this,g)
     this.balance.release.apply(this)
     this.feet.step(g,this,dt)
@@ -426,8 +417,8 @@ export class Survivor{
     this.swing.fit(this,arms*(1-this.balance.release.weight),dt)
     this.fight.hands(this,g)
     this.fieldPose.fit(this,g)
-    if(blade&&g.equip.blade!=='sword')this.fight.weapon.fit(this,g,dt)
-    if(blade||toss)this.bend.y=blade||!toss.released?.94:.08
+    if(blade)this.fight.weapon.fit(this,g)
+    if(toss)this.bend.y=!toss.released?.94:.08
     if(g.vault)braceLedge(this,g)
     else if(arms>.1&&!g.interaction&&this.balance.shield>.001)this.shade.fit(this,this.balance.shield*arms)
     if(g.interaction?.weight>.0001&&!active&&!carrying)this.grip.touch(this,g)

@@ -23,10 +23,24 @@ const floor=(g,z)=>z.floorY??g.space.height(z.p)
 // The mechanic has a shorter arm span and a different hip origin. These
 // distances include the depth of the infected's animated upper body.
 const range=g=>g.outfit==='female-mechanic'?.878:g.outfit==='fisherman'?.937:.981
+// The front hand limits extension on long tools. At contact the two
+// wrists must still reach both grips without stretching the forearms.
+function toolReach(g,style){
+  const {family,grip,length,n}=style
+  const braced=family==='saw'||n===150
+  const inset=braced?.37:grip?.163+grip*.00081:
+    family==='cut'?.211-length*.0001:family==='stab'?.126:.153
+  const span=range(g)-(g.outfit==='female-mechanic'?.044:g.outfit==='fisherman'?.014:0)
+  const crouch=g.crouch?(grip?.209:.083):0
+  return Math.max(.748,span+style.reach-inset-crouch)
+}
 function mark(g,z){
   if(crawling(z))return {p:add(z.p,facing(z.yaw),.24),y:floor(g,z)+.38*z.scale}
   const y=floor(g,z)+(z.model%4===2?1.13:1.23)*z.scale
-  return {p:add(z.p,unit(sub(g.p,z.p)),.079*z.scale),y:clamp(y,g.y+.96,g.y+1.474)}
+  // From a low stance the same weapon meets the waist rather than
+  // reaching up above the survivor's head to strike the chest.
+  const low=g.crouch&&g.equip.blade?.315:0
+  return {p:add(z.p,unit(sub(g.p,z.p)),.079*z.scale),y:clamp(y,g.y+.96,g.y+1.474)-low}
 }
 function candidates(g,yaw,r,cone,preferred){
   const u=facing(yaw),out=[]
@@ -128,7 +142,7 @@ export class Melee{
       return
     }
     this.queue=null
-    const reach=range(g)+(style?style.reach:blade?.785:shove?-.03:0)
+    const reach=style?toolReach(g,style):range(g)+(blade?.785:shove?-.03:0)
     const target=candidates(g,g.camYaw,reach+.555,move.cone??(shove?.31:.547),this.counter?.foe)[0]
     const foe=target?.z
     const yaw=foe?heading(sub(foe.p,g.p)):g.camYaw
@@ -171,7 +185,7 @@ export class Melee{
     const {kind,move}=a,shove=kind==='shove',blade=!!move.clip,sweep=kind==='hook'||blade
     // Test again at the contact frame. A doorway can close, another infected
     // can step in front, or the original target can already be down.
-    const targets=candidates(g,g.yaw,a.reach+(shove?.238:.126),move.cone??(shove?.273:sweep?.459:.726),a.foe)
+    const targets=candidates(g,g.yaw,a.reach+(shove?.238:a.style?.052:.126),move.cone??(shove?.273:sweep?.459:.726),a.foe)
     if(!targets.length){
       if(strikeWindow(g,a.reach+.159))a.pause=move.hold
       return

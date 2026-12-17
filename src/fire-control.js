@@ -1,7 +1,7 @@
 import {guns} from './field-kit.js'
 import {clamp,hash,roll,TAU} from './geo.js'
 import {head} from './injury.js'
-import {recoil} from './field-motion.js'
+import {aimBreath,recoil} from './field-motion.js'
 
 // Fictional game tuning. Movement error, impulse per shot, error at full
 // bloom, start of damage fade, horde hearing distance and optional fan.
@@ -55,7 +55,7 @@ function remaining(g,id){
 }
 export function dispersion(g){
   const id=g.equip.gun,style=handling[id]
-  if(!style)return 0
+  if(!style||g.focus&&g.holdingBreath)return 0
   const movement=clamp(((g.speed||0)-.08)/3,0,1.65)
   const cone=movement*style.move+remaining(g,id)*style.bloom
   return cone*(g.focus?.37:1)*(g.crouch?.67:1)
@@ -68,8 +68,9 @@ export function fieldRay(g,height){
   if(g.aim)return g.aim
   const focused=g.focus||g.firstPerson
   const response=focused&&recoil(g)
-  const yaw=g.camYaw+(response?.yaw||0)
-  const pitch=focused?clamp(g.pitch+(response?.pitch||0),-1.2,1.27):0
+  const breath=aimBreath(g)
+  const yaw=g.camYaw+(response?.yaw||0)+(breath?.yaw||0)
+  const pitch=focused?clamp(g.pitch+(response?.pitch||0)+(breath?.pitch||0),-1.2,1.27):0
   const y=g.firstPerson?g.y+(g.crouch?1.072:1.569):height
   const c=Math.cos(pitch)
   return {p:g.p,y,axis:[Math.sin(yaw)*c,-Math.sin(pitch),-Math.cos(yaw)*c]}

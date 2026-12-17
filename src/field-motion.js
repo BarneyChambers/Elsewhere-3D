@@ -1,4 +1,4 @@
-import {clamp} from './geo.js'
+import {clamp,decay,TAU} from './geo.js'
 import {guns} from './field-kit.js'
 
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
@@ -26,6 +26,63 @@ const handling={
   launcher:     {reach:.271,eye:.486,drop:.34,yaw: .73,rise:.118,drive:.061,draw:.379}
 }
 export const stance=style=>handling[style.family]
+
+// Maximum vertical travel in milliradians and seconds per relaxed breath.
+// The stock, mass and balance matter more than the zoom. Magnification
+// already makes the same angular movement cover more of the screen.
+const sway={
+  pistol:[13,3.25], revolver:[14,3.16], machinepistol:[15,3.12],
+  smg:[10,3.44], pdw:[9,3.54], carbine:[8.6,3.71], assault:[9.3,3.58],
+  bullpup:[7.9,3.77], support:[15,3.08], lever:[10.1,3.43],
+  bolt:[6.8,3.96], marksman:[7.4,3.88], pump:[11,3.31],
+  double:[12,3.26], launcher:[17,2.92]
+}
+const breathing=Object.fromEntries(Object.entries(guns).map(([id,style])=>{
+  const [arc,seconds]=sway[style.family]
+  const balance=clamp(style.mass*.073+style.weight*.71,.55,1.55)
+  return [id,{arc:.001*arc*(.69+.35*balance),rate:TAU/seconds*(.91+.11*balance)}]
+}))
+export const fullBreath=8
+export function resetBreath(g){
+  g.breathLeft=fullBreath
+  g.breathRecover=g.breathPhase=g.breathAmount=0
+  g.breathLock=g.holdingBreath=false
+}
+export function updateBreath(g,dt,shift,aiming){
+  if(!shift)g.breathLock=false
+  const profile=aiming&&breathing[g.equip.gun]
+  const holding=profile&&shift&&!g.breathLock&&g.breathRecover<=0&&g.energy>0
+  if(holding){
+    // Freeze the current angle. Pulling the sight back to a nominal
+    // centre here would knock it off a target the player has lined up.
+    const used=Math.min(dt,g.breathLeft,g.energy*2)
+    g.breathLeft=Math.max(0,g.breathLeft-used)
+    if(!g.serverReplica)g.energy=Math.max(0,g.energy-.5*used)
+    g.holdingBreath=g.breathLeft>1e-7&&g.energy>0
+    if(!g.holdingBreath){
+      g.breathLock=true
+      if(g.breathLeft<=1e-7){g.breathLeft=0;g.breathRecover=3.5}
+    }
+    return
+  }
+  g.holdingBreath=false
+  if(g.breathLeft<fullBreath)g.breathLeft=Math.min(fullBreath,g.breathLeft+dt*1.6)
+  if(g.breathRecover>0)g.breathRecover=Math.max(0,g.breathRecover-dt)
+  if(!profile){g.breathAmount=0;return}
+  const tired=clamp(1-g.stamina/g.staminaLimit)
+  const effort=clamp(tired*.64+clamp(g.speed/2.8)*.44+(1-g.energy*.01)*.24+g.breathRecover*.12)
+  g.breathPhase=(g.breathPhase+dt*profile.rate*(1+effort*.78))%TAU
+  g.breathAmount=decay(g.breathAmount,(g.crouch?.37:.59)*(1+.68*effort),6,dt)
+}
+// Sample once per pose or ray, without accumulating changes in the look
+// controls. The second harmonic gives a slower pause at the exhale.
+export function aimBreath(g,out={}){
+  if(!g.breathAmount||!g.focus||g.reload||!g.equip.gun)return null
+  const t=g.breathPhase,a=breathing[g.equip.gun].arc*g.breathAmount
+  out.pitch=a*(Math.sin(t)+.19*Math.sin(2*t+.65)+.055*Math.sin(5*t))
+  out.yaw=a*(.46*Math.sin(t+.86)+.21*Math.sin(2*t-.58)+.063*Math.sin(3*t))
+  return out
+}
 
 // All channels sample the same simulation clock as the ammo transfer.
 // A hand can be on the feed, away at the belt, or working the action.

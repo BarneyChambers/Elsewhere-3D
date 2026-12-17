@@ -5,6 +5,29 @@ import {gunIds,weapons} from '../src/field-kit.js'
 import {weaponFit,opticChoices,cleanOptics} from '../src/weapon-design.js'
 import {FieldProps,propMesh} from '../src/field-props.js'
 import {Cases} from '../src/ejected-cases.js'
+import {setMelee,weaponMaterial} from '../src/weapon-finish.js'
+import {blades,weaponMove} from '../src/melee-kit.js'
+
+test('chain and powered tools follow the attack clock, freeze on impact and reset at rest',()=>{
+  const material=weaponMaterial({})
+  const travel=material.uniforms.travel.value
+  for(const id of ['fw145','fw146','fw148']){
+    const move=weaponMove(blades[id],'rising')
+    const action={move,age:move.hit*.72,kind:'rising'}
+    setMelee(material,id,action)
+    assert(travel.length()>.0001,id)
+    action.age=move.hit
+    setMelee(material,id,action)
+    const frozen=travel.clone()
+    setMelee(material,id,action)
+    assert(travel.equals(frozen),id)
+    if(id==='fw148')assert(travel.distanceTo(new Vector3(0,1,0))<1e-6)
+    setMelee(material,id,null)
+    assert.equal(travel.length(),0,id)
+  }
+  material.uniforms.wearSheet.value.dispose()
+  material.dispose()
+})
 
 test('every optic has a clear centre through all collars and mountings',()=>{
   const surface=new MeshBasicMaterial({side:DoubleSide})

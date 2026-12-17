@@ -9,7 +9,7 @@ import {geometry} from './actors.js'
 import {clamp,TAU} from './geo.js'
 import {weaponFit} from './weapon-design.js'
 import {weaponMesh} from './weapon-model.js'
-import {weaponMaterial,setMechanism} from './weapon-finish.js'
+import {weaponMaterial,setMechanism,setMelee} from './weapon-finish.js'
 import {guns} from './field-kit.js'
 import {visibleProp} from './field-pose.js'
 
@@ -130,8 +130,8 @@ export class FieldProps{
     if(!prop)return
     prop.visible=true
     if(extra){
-      setMechanism(prop.material)
-      if(actor.blade&&extra!=='sword'&&!toss){
+      setMelee(prop.material,extra,g.melee?.active)
+      if(actor.blade&&!toss){
         prop.position.copy(actor.fight.weapon.position)
         prop.quaternion.copy(actor.fight.weapon.rotation)
         return
@@ -140,18 +140,6 @@ export class FieldProps{
       hand.hand.updateWorldMatrix(true,false)
       prop.position.copy(hand.palm).applyMatrix4(hand.hand.matrixWorld)
       prop.quaternion.setFromRotationMatrix(hand.hand.matrixWorld).multiply(this.handOffset??=hand.offset.clone().invert())
-      if(extra==='sword'){
-        const a=g.melee.active
-        const phase=a?clamp(a.age/a.move.hit):0,settle=a?clamp((a.age-a.move.hit)/(a.move.end-a.move.hit)):0
-        const side=a?.kind==='return'?-1:1
-        const swing=phase<1?phase-1:Math.min(1,settle*2.86)
-        const reach=a?Math.sin(Math.PI*phase*.5)*(1-clamp((settle-.23)*1.36)):0
-        const rot=this.swing??=new T.Quaternion(),angle=this.angle??=new T.Euler()
-        const sweep=reach>0?-.28+.54*swing:g.focus?-1.16:.24
-        const yaw=reach>0?side*swing*1.87:g.focus?.72:-.28
-        rot.setFromEuler(angle.set(sweep,yaw,side*.29,'YXZ')).premultiply(actor.root.quaternion)
-        prop.quaternion.slerp(rot,g.focus?.96:reach>.001?.86:.78)
-      }
       return
     }
     prop.position.copy(pose.position);prop.quaternion.copy(pose.rotation)

@@ -8,6 +8,7 @@ import {View} from '../src/renderer.js'
 import {gunIds,guns,starterIds} from '../src/field-kit.js'
 import {pressFocus,liftFocus,reloadField,releaseFocus,selectGun} from '../src/field-state.js'
 import {weaponFit} from '../src/weapon-design.js'
+import {fieldRay} from '../src/fire-control.js'
 import {EyeView} from '../src/eye-view.js'
 import {outfits,Survivor} from '../src/survivor.js'
 import {propMesh} from '../src/field-props.js'
@@ -85,6 +86,34 @@ test('interchangeable glass magnifies the central camera ray only at the eye and
   g.gunOptics.warden='iron';cam(v,g)
   assert.equal(v.lensPower,0)
   assert(v.cam.fov>35)
+})
+test('all weapons move the camera ray with breathing and match the server, including 8× glass',()=>{
+  const amplitudes=new Map()
+  for(const id of gunIds){
+    const g=world({mode:'explore'}),v=fixture()
+    assert(selectGun(g,id))
+    g.gunOptics[id]='precision'
+    tap(g)
+    const step=hold=>{
+      g.update(1/60,{...input,run:hold})
+      v.camera(g,1/60)
+      const {axis}=g.aim
+      g.aim=null
+      const server=fieldRay(g,1.37).axis
+      for(let j=0;j<3;j++)assert(Math.abs(server[j]-axis[j])<1e-6,id)
+      return axis
+    }
+    for(let i=0;i<24;i++)step(false)
+    const first=step(false)
+    for(let i=0;i<24;i++)step(false)
+    const point=step(false)
+    const delta=Math.hypot(...first.map((n,i)=>n-point[i]))
+    assert(delta>.0005&&delta<.02,id)
+    amplitudes.set(id,delta)
+    for(let i=0;i<10;i++)assert.deepEqual(step(true),point,id)
+  }
+  assert(amplitudes.get('warden')<amplitudes.get('comet'))
+  assert(new Set(amplitudes.values()).size>95)
 })
 test('eye and shoulder move on distinct unobstructed camera paths without changing the player',()=>{
   const g=world({mode:'explore'}),v=fixture()

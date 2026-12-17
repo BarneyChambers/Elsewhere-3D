@@ -33,7 +33,7 @@ attribute vec4 partData;
 attribute vec3 alloy;
 uniform vec4 movement;
 uniform vec3 travel;
-uniform float spin,time;
+uniform float spin,inPack;
 varying vec3 p,n,v,localN,albedo;
 varying vec3 surface;
 mat2 rotate(float a){float s=sin(a),c=cos(a);return mat2(c,s,-s,c);}
@@ -57,8 +57,22 @@ void main(){
     N.yz=r*N.yz;
   }
   if(part==${bone.cover})q.z-=.116*movement.y;
-  if(part==11||part==12)q.z+=(part==11?.012:-.012)*sin(time*95.);
-  if(part==13)q.xy+=vec2(.064*sin(8.*q.z-6.*time),-.074)*smoothstep(.025,.705,q.z);
+  if(part==11||part==12)q.z+=part==11?travel.x:-travel.x;
+  if(part==13&&inPack<.5){
+    // Bend about the palm with a circular arc. Gravity is in world
+    // space. A trailing wave peaks as the wrist starts to reverse.
+    float z=max(0.,q.z-.025),t=z/.70;
+    vec2 gravity=-vec2(modelMatrix[0].y,modelMatrix[1].y);
+    vec2 bend=gravity*(1.35-1.32*travel.y)+vec2(travel.x*(.61+.49*t),travel.z);
+    float strength=max(.001,length(bend)),angle=t*strength;
+    vec2 axis=bend/strength;
+    float co=cos(angle),si=sin(angle),r=.70/strength;
+    float x=dot(axis,q.xy),nx=dot(axis,N.xy);
+    q.xy+=axis*(r-x)*(1.-co);
+    q.z+=si*(r-x)-z;
+    N.xy+=axis*(nx*(co-1.)+si*N.z);
+    N.z=co*N.z-si*nx;
+  }
   if(part==10){
     mat2 r=rotate(spin);
     q.xy=r*(q.xy-vec2(0.,.071))+vec2(0.,.071);
@@ -139,7 +153,7 @@ void main(){
 export function weaponMaterial(u){
   const {sun,tintSun,zenith,day,rain,lightOn,inPack}=u
   return new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,uniforms:{
-    sun,tintSun,zenith,day,rain,lightOn,inPack,time:u.time,quality:u.quality,
+    sun,tintSun,zenith,day,rain,lightOn,inPack,quality:u.quality,
     directSun:u.directSun,lightMatrix:u.lightMatrix,shadowDepth:u.shadowDepth,
     movement:{value:new T.Vector4(0,0,0,0)},travel:{value:new T.Vector3()},spin:{value:0},wearSheet:{value:patina()}
   }})
@@ -150,4 +164,22 @@ export function setMechanism(material,m,flash=0,spin=0){
   u.movement.value.set(m?.cycle||0,m?.open||0,m?.cock||0,flash)
   u.travel.value.set(m?.travelX||0,m?.travelY||0,m?.travelZ||0)
   u.spin.value=spin
+}
+
+// Tie the teeth and chain to the action clock, including hit pauses.
+export function setMelee(material,id,action){
+  setMechanism(material)
+  if(!action||!material.uniforms?.movement||id!=='fw145'&&id!=='fw146'&&id!=='fw148')return
+  const {move,age,kind}=action
+  const travel=material.uniforms.travel.value,t=Math.min(1,Math.max(0,age/move.end))
+  if(id==='fw148'){
+    const phase=(age-move.hit)/move.end
+    const pulse=Math.sin(Math.PI*.5*(age<move.hit?age/move.hit:(1-t)/(1-move.hit/move.end)))
+    const lag=(kind==='return'?-1:1)*Math.sin(2*Math.PI*phase)*pulse
+    travel.set(lag,pulse*pulse,.51*pulse*Math.sin(8*phase))
+  }else{
+    const cycles=Math.round(move.end*(id==='fw145'?19:12))
+    const spin=(t-Math.sin(t*Math.PI*2)/(2*Math.PI))*cycles
+    travel.x=id==='fw145'?(spin-Math.round(spin))*.024:Math.sin(spin*Math.PI*2)*.011
+  }
 }

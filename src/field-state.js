@@ -3,6 +3,7 @@ import {armory} from './armory.js'
 import {binding,bindAction,actionKeys} from './action-bar.js'
 import {ordnance} from './ordnance.js'
 import {clamp} from './geo.js'
+import {updateBreath} from './field-motion.js'
 
 // The pouch owns every unit, including the ones assigned to the
 // quick slots. This keeps the existing weight, transfers, old saves and
@@ -92,12 +93,15 @@ export const holdThreshold=192
 
 function focus(g,on,first=false){
   if(!!g.focus!==on&&g.equip.gun)g.sound(on?'aimIn':'aimOut')
+  if(!on){releaseFocus(g);return}
   g.focus=on
   g.firstPerson=on&&first
 }
 export function releaseFocus(g){
   g.focus=g.firstPerson=false
   g.aimPress=null
+  g.holdingBreath=false
+  g.breathAmount=0
 }
 export function cancelField(g){
   releaseFocus(g)
@@ -148,6 +152,8 @@ export function reloadField(g){
   if(g.loaded[id]===style.size){g.message('Already full',1.3);return false}
   if(!available){empty(g,noReserve(g));return false}
   g.reload={id,elapsed:0,length:style.reload,progress:0}
+  g.holdingBreath=false
+  g.breathAmount=0
   g.sound('reload')
   g.emptyUntil=0
   return true
@@ -157,8 +163,10 @@ export function updateField(g,dt,input){
     g.lastHandGesture=g.gesture
     g.handBusy=g.time+g.gesture.length
   }
+  const ready=fieldReady(g)
+  updateBreath(g,dt,input.run,ready&&g.focus&&!g.reload&&!input.jump)
   if(!g.equip.gun&&!g.reload&&!g.firstPerson&&!g.aimPress)return
-  if(!fieldReady(g)||!g.focus&&(g.aimPress||g.firstPerson)){
+  if(!ready||!g.focus&&(g.aimPress||g.firstPerson)){
     cancelField(g)
     return
   }

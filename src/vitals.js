@@ -56,6 +56,36 @@ export function drawNeeds(panel,g,motion){
   }
 }
 
+// Keep the meter separate from the ammo count. Only the fill moves
+// continuously, so neither the label nor the key cap needs rebuilding.
+const breathMeter=`<div class="breathDial" role="meter" aria-label="Breath available in seconds" aria-valuemin="0" aria-valuemax="8">
+  <b></b><kbd>Shift</kbd><span></span><em>${icon('energy',15)}<i></i></em><div></div></div>`
+export function drawBreath(dial,g,hints){
+  const energy=clamp(g.energy??100,0,100),left=clamp(g.breathLeft??8,0,Math.min(8,energy*2))
+  const recovering=g.breathRecover>0
+  const label=!energy?'Out of energy':g.holdingBreath?'Steady':g.breathLock&&hints?'Release':recovering?'Recovering':g.breathLock?'Locked':hints?'Hold breath':'Breath'
+  const seconds=Math.ceil(recovering?g.breathRecover:left)
+  const key=hints&&energy&&!g.holdingBreath&&(g.breathLock||!recovering)
+  const [action,cap,time,rest]=dial.children
+  const tone=!energy?'empty':recovering||g.breathLock?'recover':left<=2?'low':g.holdingBreath?'held':'ready'
+  if(dial.tone!==tone){
+    dial.tone=tone
+    dial.className='breathDial '+tone
+  }
+  if(dial.label!==label)action.textContent=dial.label=label
+  if(cap.hidden===!!key)cap.hidden=!key
+  const count=energy&&!key&&seconds?seconds+'s':''
+  if(dial.count!==count)time.textContent=dial.count=count
+  const amount=energy>0&&energy<1?'<1%':value(energy)+'%'
+  if(dial.amount!==amount)rest.lastElementChild.textContent=dial.amount=amount
+  const ticks=Math.round(left*20)
+  if(dial.ticks!==ticks){
+    dial.ticks=ticks
+    dial.style.setProperty('--breath',ticks/160)
+    dial.setAttribute('aria-valuenow',ticks/20)
+  }
+}
+
 export function ammoReadout(g){
   const id=g.equip.gun,kit=guns[id]
   if(!kit||g.glasses||!heldProp(g))return null
@@ -67,7 +97,8 @@ export function ammoReadout(g){
   const message=action?'<div class="loadCue '+state+'">'+action+'</div>':''
   const note=g.reload?'Loading':!loaded?'Empty':low?'Low':'Loaded'
   const view=g.firstPerson?(gunSight(g).optic==='scope'?gunSight(g).magnification+'× scope':'First person'):g.focus?'Shoulder':''
-  const bar=`<div class="ammoDial ${state}" style="--rounds:${size};--amount:${100*loaded/size}%">
+  const breath=g.focus&&!g.reload?breathMeter:''
+  const bar=`${breath}<div class="ammoDial ${state}" style="--rounds:${size};--amount:${100*loaded/size}%">
     <div class="equippedTitle">${kit.name}${view?'<small>'+view+'</small>':''}</div>
     <div class="ammunition"><strong>${loaded}</strong><span>${note}</span><div><b>${spare}</b> Reserve</div></div>
     <div class="capacity"><i></i></div></div>`

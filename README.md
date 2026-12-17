@@ -177,6 +177,8 @@ Select a compatible weapon and choose an **Optic** below its preview. The model 
 
 Tap **Y** or the right mouse button for first person. Hold for shoulder aim or to guard with a melee weapon. Moving and sustained fire open the reticle. Crouching, taking aim and letting the weapon settle tighten it. **R** reloads and **X** frees your hands. The current loan, remaining rounds and key bindings are saved.
 
+Hold **Shift** while aiming through any sight or over your shoulder to stop sway for up to eight seconds. Each second costs half a point of energy. Watch the eight segments above your ammo and the energy percentage alongside them. Release **Shift** early and the breath meter starts refilling right away. If you use the full eight seconds, release **Shift** and wait 3.5 seconds before holding again.
+
 ## Pockets and looting
 
 **Tab** and **E** show the price a trader normally pays for one item. A nearby counter includes its current bonus. A dash means the item has no buyer. **Value** sorts by coins each and **Per kg** puts the best return for the weight first within each container. Select a stack in your pockets to see its resale total. A till can run out of money.
@@ -271,6 +273,7 @@ Try [meeting Ari on the Rye seed](http://localhost:4173/#seed=Rye&x=-3959355.630
 | Shift, Z, C | Sprint, slow walk, toggle crouch. Hold Shift while crouched to sprint low. You spend stamina and make more noise than a crouch walk. |
 | Space, double-tap a direction | Jump, vault a fence, climb a parked vehicle or a clear solid surface up to 1.25 m high, or dodge |
 | Right mouse or Y, V | Tap to toggle first person with a ranged item, hold for shoulder view or guard with empty hands, V changes shoulders |
+| Hold Shift while aiming | Hold your breath to stop sway. Release to recover. |
 | E, F in a container | Interact, take all |
 | Left mouse or T | Attack |
 | 1–0, −, =, G | Use an assigned action. In Tab, select an item and press its slot key or drag it onto the bar. Right-click or Shift+key clears a slot. New weapon pickups fill empty slots in order. |

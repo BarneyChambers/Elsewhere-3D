@@ -41,6 +41,8 @@ const rounded=n=>Math.round(n*10000)/10000
 
 // Inputs are held controls and edge triggers only. Neither speed, position,
 // interaction distance, tick duration nor inventory is supplied by the client.
+// Shift (run) plus aim are sufficient. The simulation owns the breath cycle,
+// energy cost and sight motion, including the release after exhaustion.
 export function controls(g,i,paused){
   const input={}
   if(!paused&&!g.passenger){

@@ -29,6 +29,7 @@ import {withinReach} from './vicinity.js'
 import {grantKit,hordeAmmo,upgradeKit} from './field-kit.js'
 import {cleanOptics} from './weapon-design.js'
 import {cancelField,restoreLoads,updateField} from './field-state.js'
+import {resetBreath} from './field-motion.js'
 import {fly,eye} from './flight.js'
 import {Melee} from './combat.js'
 import {Effects} from './effects.js'
@@ -159,6 +160,7 @@ export class Game extends Survival{
     this.deck=restoreDeck(saved?.deck)
     noteTapes(this)
     restoreLoads(this,saved?.loaded,!!saved&&this.testKit&&!(saved.kitRevision>=2))
+    resetBreath(this)
     cancelField(this)
   }
   indexBarricades(){
@@ -425,7 +427,7 @@ export class Game extends Survival{
     this.bag.warden||=1
     if(!this.equip.blade)this.equip.gun||='warden'
     if(this.testKit)this.bag.grenade=Math.max(this.bag.grenade||0,5)
-    cancelField(this);restoreLoads(this)
+    resetBreath(this);cancelField(this);restoreLoads(this)
     this.needsRally=!this.horde.startRound()
     if(this.needsRally){this.ready=false;return}
     this.sound('radio');this.onSave()

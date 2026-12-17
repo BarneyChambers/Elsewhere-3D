@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {WorldEngine} from '../tools/world-engine.mjs'
 import {SharedState,restoreState} from '../src/shared-state.js'
 import {infected} from '../src/horde.js'
+import {action,controls,packAction,readControls} from '../src/server-actions.js'
+import {applyFrame,makeFrame} from '../src/server-frame.js'
+import {aimBreath} from '../src/field-motion.js'
 import {dist2,tileAt} from '../src/geo.js'
 import {MINUTES_PER_SECOND} from '../src/climate.js'
 import {flat,world,input} from './fixture.mjs'
@@ -45,6 +48,57 @@ test('dedicated controls move only their seat and time progresses once while men
   const empty=a.clock
   engine.step(1/30,input)
   assert.equal(a.clock,empty)
+})
+
+test('a dedicated player predicts steady aim while the server alone spends energy and enforces recovery',async t=>{
+  const {engine}=testRoom(t,{mode:'survival'})
+  const server=await engine.add('host',host)
+  const client=world({mode:'survival'})
+  client.serverReplica=true
+  client.readyAtSpawn()
+  assert(action(server,packAction('selectGun','fw069')))
+  const tx={},rx={}
+  const sync=()=>applyFrame(client,JSON.parse(JSON.stringify(makeFrame(server,tx))),rx)
+  sync()
+  client.focus=client.firstPerson=true
+  const held={...input,run:true}
+  const rested=server.energy
+  const seats=new Map([['host',readControls(controls(client,input,false))]])
+  engine.step(.2,seats)
+  sync()
+  const sight=aimBreath(server)
+  assert(sight&&server.breathAmount>0)
+  assert.deepEqual(aimBreath(client),sight)
+  seats.set('host',readControls(controls(client,held,false)))
+  const initial=server.energy
+  for(let frame=0;frame<10;frame++){
+    const energy=client.energy
+    for(let step=0;step<6;step++)client.update(1/60,held)
+    assert.equal(client.energy,energy,'replica charged for predicted steady aim')
+    engine.step(.1,seats)
+    sync()
+    for(const field of ['energy','holdingBreath','breathLeft','breathRecover','breathAmount','breathPhase','breathLock'])
+      assert.equal(client[field],server[field],field)
+  }
+  assert(server.holdingBreath)
+  assert(server.breathLeft>0&&server.breathLeft<8)
+  assert.deepEqual(aimBreath(client),sight)
+  assert.deepEqual(aimBreath(server),sight)
+  // Subtract the ordinary Survival drain measured during the unheld .2 s.
+  const ambient=(rested-initial)*5
+  assert(Math.abs(initial-server.energy-ambient-.5)<1e-6)
+  assert(!server.sprint)
+  for(let i=0;i<80&&server.holdingBreath;i++)engine.step(.1,seats)
+  sync()
+  assert(!client.holdingBreath&&client.breathLock&&client.breathRecover>0)
+  engine.step(.1,seats)
+  sync()
+  assert.deepEqual(aimBreath(client),aimBreath(server))
+  assert.notDeepEqual(aimBreath(client),sight)
+  seats.set('host',readControls(controls(client,input,false)))
+  engine.step(.1,seats)
+  sync()
+  assert(!client.holdingBreath&&!client.breathLock)
 })
 
 test('an overlapping actor and a collector receive one simulation step across two seats',async t=>{

@@ -19,7 +19,7 @@ import {monorailCar,monorailSchedule,trainPosition,carriagePose} from './monorai
 import {waterbusHull,waterbusSchedule,waterbusPose} from './waterbus.js'
 import {FieldProps} from './field-props.js'
 import {EyeView} from './eye-view.js'
-import {recoil} from './field-motion.js'
+import {aimBreath,recoil} from './field-motion.js'
 import {gunSight} from './weapon-design.js'
 import {Impact,contactKick} from './impact.js'
 import {companionPose} from './partner.js'
@@ -1168,13 +1168,14 @@ export class View {
       clamp((this.eyeBlend||0)+(entering?1:-1)*(this.settings.motion===false?1:dt/.166))
     const front=walking?1:first*first*(3-2*first)
     const response=!g.photo&&this.settings.motion!==false&&recoil(g)
+    const breath=!g.photo&&!driving&&!g.talking&&aimBreath(g,this.breath??={})
     const closeGuard=!g.equip.gun&&(g.horde.nearest<4.7||g.melee.readyUntil>g.time)
     const focus=this.screen.focus.value=g.photo?0:decay(this.screen.focus.value,g.focus?(closeGuard?.476:1):0,13,dt)
     const close=driving||room||g.focus?0:clamp(((g.horde.pressure||0)-3)/14)
     this.pressure=decay(this.pressure,close,close>this.pressure?3.3:1.87,dt)
     const lift=this.pressure*(1-focus)
     const fall=g.dead?clamp((g.time-g.deathTime)/1.55):0
-    let pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46)+fall*(.82-g.pitch)+(response?.pitch||0),-1.2,1.27)
+    let pitch=clamp(g.pitch+lift*clamp(.69-g.pitch,0,.46)+fall*(.82-g.pitch)+(response?.pitch||0)+(breath?.pitch||0),-1.2,1.27)
     const stair=room?.stairs&&inWell(room.stairs,g.p,.56)
     const transfer=g.photo?null:g.board
     const carMix=transfer?transfer.cam:driving?1:0
@@ -1187,7 +1188,7 @@ export class View {
     const impact=ride&&strike?.id===ride.id?strike:null
     const age=impact?g.time-impact.time:10
     const kick=movingCamera&&age<.54?impact.intensity*Math.exp(-8.43*age)*Math.sin(age*44):0
-    let h=g.camYaw+(response?.yaw||0)
+    let h=g.camYaw+(response?.yaw||0)+(breath?.yaw||0)
     if(transfer&&!transfer.exit)h+=turn(h,transfer.camYaw)*(1-carMix)
     if(ride){
       if(g.rearView)h=ride.yaw+Math.PI
@@ -1243,7 +1244,7 @@ export class View {
       hiddenDoors??=new Set()
       hiddenDoors.add(door.f)
     }
-    const bob=!g.photo&&this.settings.motion&&moving&&!driving?.021*Math.sin(this.player.phase*2)*this.player.move:0
+    const bob=!g.photo&&!g.holdingBreath&&this.settings.motion&&moving&&!driving?.021*Math.sin(this.player.phase*2)*this.player.move:0
     const cam=this.cam
     this.pos(loc,smoothY+high*k+bob*(1-.714*front),cam.position)
     const roll=movingCamera?clamp((ride.corner||0)*.00181,-.028,.028)+.045*kick*Math.sign(impact?.z||1):0

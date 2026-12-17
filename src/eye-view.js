@@ -122,9 +122,9 @@ export class EyeView {
     // post just below the centre so the target remains visible. The tube
     // lives beside the eye, leaving a clear field above the shoulder.
     const glass=fit.optic!=='iron',a=fit.action
-    const drift=motion?(glass?.33:1)*(g.crouch?.68:1):0
+    const drift=motion&&!g.holdingBreath?(glass?.33:1)*(g.crouch?.68:1):0
     const x=(this.sway*.004+Math.sin(player.phase)*player.move*.005)*drift
-    const breath=Math.sin(player.breath)*(.0014+player.exertion*.002)
+    const breath=g.focus?0:Math.sin(player.breath)*(.0014+player.exertion*.002)
     const bob=(this.dip*.004+Math.sin(player.phase*2-.43)*player.move*.004+breath)*drift
     const lean=motion?pose.sway:0,kick=pose.lift*(motion?1:.44)
     const rotary=id==='fw100'
