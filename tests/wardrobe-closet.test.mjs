@@ -4,7 +4,7 @@ import {world} from './fixture.mjs'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {closetPanel,changeOutfit} from '../src/wardrobe/closet.js'
 import {visibleWardrobe,readAppearance} from '../src/wardrobe/gameplay.js'
-import {dress,damage,serialize} from '../src/wardrobe/wardrobe.js'
+import {dress,damage,serialize,deserialize} from '../src/wardrobe/wardrobe.js'
 import {slots,presets} from '../src/wardrobe/catalogue.js'
 
 test('the journal offers every look, preserves edits and leaves inventory in control',()=>{
@@ -31,6 +31,18 @@ test('the journal offers every look, preserves edits and leaves inventory in con
   assert.equal(h.wardrobe,undefined)
   assert.equal(h.equip.feet,'boots')
 })
+test('the studio link includes the selected rig and exact custom outfit without save data',()=>{
+  const g=world({outfit:'female-mechanic'})
+  g.wardrobe=damage(dress(1,98),'shirt','torn',.7,'rightElbow')
+  const href=closetPanel(g).match(/href="(\.\/Wardrobe\.html[^"]+)"/)[1].replaceAll('&amp;','&')
+  const link=new URL(href,'file:///dist/Elsewhere%203D.html')
+  const params=new URLSearchParams(link.hash.slice(1))
+  assert.equal(link.pathname,'/dist/Wardrobe.html')
+  assert.deepEqual([...params.keys()],['rig','look'])
+  assert.equal(params.get('rig'),g.outfit)
+  assert.deepEqual(deserialize(params.get('look')),g.wardrobe)
+})
+
 test('a showcase export transfers condition and survives recolouring and multiplayer encoding',()=>{
   const messages=[]
   const g={serverReplica:true,sendWardrobe:code=>messages.push(code)}

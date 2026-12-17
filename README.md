@@ -1,5 +1,7 @@
 # Elsewhere 3D
 
+The **Build** code in the lower left of the title screen identifies the game and atlas used for multiplayer. To update a clean checkout on `main`, run `git pull --ff-only`, `git submodule update --init --recursive`, `pnpm install --frozen-lockfile` and `pnpm build`. Reopen `dist/Elsewhere 3D.html` and compare the code with your teammates. The build also writes the Wardrobe and Motor Pool beside the game.
+
 **[Wardrobe](docs/Wardrobe.md)** lets you inspect 140 looks, mix 369 pieces and preview civilian or infected populations. Run `pnpm wardrobe` and open `dist/Wardrobe.html`, or visit [/wardrobe](http://127.0.0.1:4173/wardrobe) after building and starting the game. Use **Face** for portraits and **Gallery → Rare costumes** for the twenty collectible sets. Use **J → Condition → Wardrobe** to change a survivor's appearance or paste a saved look.
 
 [Elsewhere Wiki](docs/Wiki.md) · [Code map](CODEMAP.md) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md) · [Geography](docs/Geography.md)

@@ -47,6 +47,13 @@ function editor(g,slot,side){
     '<div id="closetChoices">'+choices(g,slot,side)+'</div>'
 }
 
+function studioLink(g){
+  const capture=new URLSearchParams(globalThis.location?.search).get('capture')==='off'?'?capture=off':''
+  const look=new URLSearchParams({rig:g.outfit||'hiker'})
+  if(g.wardrobe)look.set('look',serialize(g.wardrobe))
+  return '<a target="_blank" rel="noopener" href="./Wardrobe.html'+capture+'#'+esc(look.toString())+'">Open in Wardrobe ↗</a>'
+}
+
 function content(g,slot='shirt',side='both'){
   const state=g.wardrobe,preset=state?.preset??1
   const active=state?presets[preset-1].name+' · '+state.items.length+' pieces':'Original outfit'
@@ -55,7 +62,7 @@ function content(g,slot='shirt',side='both'){
     return option(key,title(key)+(selected?' · '+selected:''),slot)
   }).join(''):''
   return '<summary>Wardrobe · '+esc(active)+'</summary>'+
-    '<p class="note">Choose a look and return to the game to see it. Equipped backpack items take priority and provide the gameplay bonuses.</p>'+
+    '<p class="note">Choose a look and return to the game to see it. Equipped backpack items take priority and provide the gameplay bonuses. '+studioLink(g)+'</p>'+
     row('Outfit',picker('Preset',presets.map(p=>hasPreset(g,p.id)?option(p.id,p.id+' · '+p.name,preset):
       '<option disabled>'+esc(p.name)+' · find costume first</option>').join('')))+
     row('Variation seed','<input id="closetSeed" type="number" step="1" style="width:150px;user-select:text" value="'+(state?.seed??0)+'">')+

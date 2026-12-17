@@ -2,6 +2,10 @@
 
 Build the offline clothing studio with `pnpm wardrobe` or the full game with `pnpm build`. Open **dist/Wardrobe.html** directly or use **/wardrobe** on the local game server. No art download or network service is required at runtime.
 
+In the game, choose **J → Condition → Wardrobe → Open in Wardrobe**. The studio opens with the survivor rig and saved look, including piece edits, seed and condition. The link keeps the outfit in the URL fragment and leaves your save alone. Use **Save look** in the studio and **Wear pasted outfit** in the journal to bring changes back. Your pack still determines which collectible costumes you can wear.
+
+Riding temporarily hides hats under the bike helmet. Characters in full costumes or their own helmets keep that headgear. Getting off restores the original look.
+
 ## Using the studio
 
 Search by number, occupation or garment. Select a worn piece to edit its finish, or use Slot to browse available pieces. The inspector lists conflicts before you equip a piece. Set Side before equipping a different glove or boot. Use the controls to remove, layer or recolour garments. Intensity only affects the selected condition channel. Choose a site to cut a sleeve or tear a knee. Set a different material to see the surface response under the studio light. A covered item can be revealed by removing the outer layers.

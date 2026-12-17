@@ -398,6 +398,21 @@ if(pursuit){
   $('size').value=10
   $('clip').value='chase'
   state=dress(1,seed(),stage())
+}else{
+  // Journal links carry only the clothing export and survivor rig. Load
+  // the same validated format as Import, without modifying a game save.
+  const link=new URLSearchParams(location.hash.slice(1))
+  const rig=names.indexOf(link.get('rig'))
+  if(rig!==-1)$('rig').value=rig
+  if(link.has('look')){
+    try{
+      state=deserialize(link.get('look'))
+      $('seed').value=state.seed
+      $('stage').value=state.stage
+    }catch{
+      $('hint').textContent='Could not read the linked outfit. Showing a sample instead.'
+    }
+  }
 }
 looks()
 setMode(pursuit?'crowd':'inspect',true)

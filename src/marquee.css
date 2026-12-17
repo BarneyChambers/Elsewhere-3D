@@ -60,6 +60,8 @@
 #menu .button:not(.primary):hover:before,#menu .button:not(.primary):focus-visible:before{background:linear-gradient(90deg,#9a2e21da,#d83d220c);border:0;box-shadow:inset 3px 0 #ffb747}
 #home-footer{bottom:max(22px,4.1vh);right:3.3vw;align-items:end}
 #home .version{font:400 clamp(14px,1.11vw,22px) var(--credit);color:#f1d9b5c9;letter-spacing:.134em}
+#home .version b{font-weight:400;color:#ffe9c5;text-shadow:0 1px 3px #160d07,0 0 7px #160d07;user-select:text}
+@media(max-width:620px){#home .version span,#home .version span+i{display:none}}
 .version i{height:5px;width:5px;border-radius:0;transform:rotate(45deg);background:#f87936}
 .square{color:var(--paper);background:#041e2ace;border-color:#f7ba6091;border-radius:1px}
 .square:hover{background:#79231e}
