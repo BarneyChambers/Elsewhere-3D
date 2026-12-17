@@ -1,3 +1,4 @@
+import {cycleSample} from './cycles/sound.js'
 import {clamp} from './geo.js'
 import {decodeBytes} from './files.js'
 import {actionLimit,loopLimit,victim,variation} from './audio-cues.js'
@@ -166,6 +167,7 @@ export class Mixer{
     v.source.stop(t+duration)
   }
   pick(name,i){
+    if(name.startsWith('cycle/'))return cycleSample(this.ctx,name.slice(6))
     const {index}=this.assets
     const count=index.cues[name]?.length
     if(!count)return

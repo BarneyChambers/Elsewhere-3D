@@ -75,7 +75,7 @@ export class Fleet{
       const a=m.elements
       const running=driver||!!v.traffic&&!v.parked||v===peerCar
       const finish=coats[v.finish]?v.finish:depotCoats[v.operator]
-      const options={running,driver,cockpit:driver&&g.cockpit&&!g.rearView&&!g.photo,time:g.time,coat:coats[finish]?.[1],
+      const options={running,driver,rolling:v===peerCar,cockpit:driver&&g.cockpit&&!g.rearView&&!g.photo,time:g.time,coat:coats[finish]?.[1],
         loaded:!!Object.keys(g.cache?.['boot/'+v.id]||{}).length}
       for(const door of [g.board,g.partner?.board]){
         if(door?.id===v.id&&door.door)options[door.side<0?'left':'right']=door.angle

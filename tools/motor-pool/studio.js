@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {steerPoint} from '../../src/cycles/rig.js'
+import {Riders} from './rider.js'
 import {assemble} from '../../src/coach/assembly.js'
 import {draft} from '../../src/coach/plan.js'
 import {orderVehicle} from '../../src/coach/catalogue.js'
@@ -6,6 +8,37 @@ import {patina,transfers,stateTable,writeState} from '../../src/coach/finish.js'
 import {motorVertex,motorFragment} from '../../src/coach/shader.js'
 import {joint} from '../../src/coach/mesh.js'
 import {doorRotation,swingPoint} from '../../src/coach/mounts.js'
+
+// A box around an upright bike includes large empty corners above both
+// tyres. Fit the projected silhouette instead. Each frustum plane gives
+// a lower bound for distance, and centring balances the opposite planes.
+// Cache the fit while wheels, crank, lights or the rider are animated.
+function cycleView(studio,yaw,pitch,h,aspect,spinning){
+  const {points,center}=studio
+  const key=[spinning?'spin':yaw,pitch,aspect].join('/')
+  if(studio.fit?.key===key)return studio.fit
+  const sy=Math.sin(yaw),cy=Math.cos(yaw),s=Math.sin(pitch),c=Math.cos(pitch)
+  const w=aspect*h
+  let left=-Infinity,right=-Infinity,up=-Infinity,down=-Infinity
+  for(let i=0;i<studio.used;i+=3){
+    const x=points[i]-center.x,y=points[i+1]-center.y,z=points[i+2]-center.z
+    if(spinning){
+      const r=Math.hypot(x,z)
+      left=right=Math.max(left,s*y+r*Math.hypot(c,1/w))
+      up=Math.max(up,s*y+c*y/h+r*Math.abs(c-s/h))
+      down=Math.max(down,s*y-c*y/h+r*Math.abs(c+s/h))
+    }else{
+      const a=x*cy+z*sy,d=c*a+s*y
+      const u=(x*sy-z*cy)/w,v=(c*y-s*a)/h
+      left=Math.max(left,d-u);right=Math.max(right,d+u)
+      up=Math.max(up,d+v);down=Math.max(down,d-v)
+    }
+  }
+  const u=(right-left)*w*.5,v=(up-down)*h*.5
+  const focus=new T.Vector3(u*sy-v*s*cy,v*c,-u*cy-v*s*sy).add(center)
+  const distance=Math.max(right+left,up+down)*.5
+  return studio.fit={key,focus,distance}
+}
 
 const vertex=motorVertex+`
 attribute vec2 surfaceData;
@@ -87,6 +120,11 @@ export class Studio{
     this.loaded=[]
     this.options={}
   }
+  async rider(name){
+    if(!name)return
+    this.riders??=new Riders(this.scene)
+    await this.riders.load(name)
+  }
   contact(p){
     const planes=this.ground.children
     let n=0
@@ -101,13 +139,16 @@ export class Studio{
       b.material.opacity=a;b.visible=true
     }
     const {L,w,axles,radius,track}=p
-    stamp(-.086,-.057,L*1.46,w*4.16,.327)
-    for(let j=-1;j<=1;j++)stamp(L*.222*j,0,.765*L,2.97*w,.581)
+    const bodyWidth=p.cycle?p.pedal?.184:.286:w
+    if(p.sidecar)stamp(0,p.sideZ,L*.879,1.123,.516)
+    if(p.sidecar)stamp(p.rear+.308,p.sideZ+.396,.636,.339,1)
+    stamp(-.086,-.057,L*1.46,bodyWidth*4.16,p.pedal?.194:.327)
+    for(let j=-1;j<=1;j++)stamp(L*.222*j,0,.765*L,2.97*bodyWidth,p.pedal?.173:p.cycle?.394:.581)
     for(const x of axles){
       const r=(x<0?p.rearRadius:p.frontRadius)??radius
-      for(const side of p.key==='trike'&&x>0?[0]:[-1,1]){
-        stamp(x,track*side,2.77*r,2.27*r,.899)
-        stamp(x,track*side,1.17*r,1.33*r,1)
+      for(const side of p.cycle||p.key==='trike'&&x>0?[0]:[-1,1]){
+        stamp(x,track*side,2.77*r,(p.cycle?1.046:2.27)*r,p.cycle?.636:.899)
+        stamp(x,track*side,1.17*r,(p.cycle?.546:1.33)*r,1)
       }
     }
     for(;n<planes.length;n++)planes[n].visible=false
@@ -133,9 +174,18 @@ export class Studio{
     return p
   }
   frame(angle,rack,load){
-    const key=[angle,rack,load].join('/')
+    const rider=this.p.cycle&&this.options.rider
+    const steer=this.p.cycle&&this.options.steer||0
+    const key=[angle,rack,load,rider,steer].join('/')
     if(this.boundsKey===key)return
     this.boundsKey=key
+    this.fit=null
+    this.used=0
+    if(this.p.cycle){
+      const required=3*(this.loaded.reduce((n,m)=>n+m.geometry.attributes.position.count,0)+32)
+      if(!this.points||this.points.length<required)this.points=new Float32Array(required)
+    }
+    const push=(x,y,z)=>{this.points[this.used++]=x;this.points[this.used++]=y;this.points[this.used++]=z}
     const point=new T.Vector3()
     const left=doorRotation(this.p.motion,-1,-angle),right=doorRotation(this.p.motion,1,angle)
     this.box.makeEmpty()
@@ -150,21 +200,46 @@ export class Studio{
           const [a,b,c]=swingPoint(point.x-x,point.y-y,point.z-z,z<0?left:right)
           point.set(x+a,y+b,z+c)
         }
+        if(this.p.cycle){
+          if(steer&&(type===joint.fork||type===joint.front))point.fromArray(steerPoint(this.p,[point.x,point.y,point.z],steer))
+          if(steer&&type===joint.tiller){
+            const x=point.x-this.p.head[0],z=point.z
+            point.x=this.p.head[0]+x*Math.cos(steer)-z*Math.sin(steer)
+            point.z=x*Math.sin(steer)+z*Math.cos(steer)
+          }
+          push(point.x,point.y,point.z)
+        }
         this.box.expandByPoint(point)
       }
     }
+    if(rider){
+      const p=this.p,top=p.seat+(p.low?.871:.963)
+      for(const side of [-1,1]){
+        for(const dx of [-.067,.289])push(p.seatX+dx+(p.low?.188:0),top,.164*side)
+        push(p.seatX-.367,p.seat+.679,.243*side)
+        push(p.seatX+.058,p.seat+.638,.401*side)
+        push(p.seatX-.132,0,.428*side)
+        if(rider==='crew')push(p.seatX+.083,1.54,p.sideZ+.256*side)
+      }
+      this.box.max.y=Math.max(this.box.max.y,top)
+      this.box.max.z=Math.max(this.box.max.z,.451)
+      this.box.min.z=Math.min(this.box.min.z,-.451)
+    }
     this.box.getCenter(this.center)
-    this.center.y=Math.min(this.center.y,Math.max(this.p.payload.top,this.p.roof)*.533)
+    if(!rider)this.center.y=Math.min(this.center.y,Math.max(this.p.payload.top,this.p.roof)*.533)
   }
   update(opts={}){
     Object.assign(this.options,opts)
     const {angle=0,steer=0,lights=false,weather,spin=0,load=false,rack=false,shade=0,brake=false,damage=false}=this.options
     this.ink.shade.value=shade
     this.frame(angle,rack,load)
-    const v={...orderVehicle(this.order),wheelAngle:steer,steer:steer*1.6,travel:spin,headlights:lights,rack,brake,
+    const v={...orderVehicle(this.order),wheelAngle:steer,steer:steer*1.6,travel:spin,crank:spin/(this.p.radius*2.26),headlights:lights,rack,brake,
       dirt:weather==='mud'?[.888,.723,0,0]:weather==='snow'?[.21,.28,.95,.92]:null,
       dents:damage?[.426,.35,.28,.417]:null}
-    writeState(this.table.image.data,0,this.p,v,{running:true,left:-angle,right:angle,loaded:load,
+    const roll=this.p.cycle&&this.options.roll
+    if(roll)Object.assign(v,this.p.pedal?{v:2.7,rpm:61,gear:1}:{v:11.6,rpm:3812,gear:Math.min(this.p.gears,2)})
+    this.riders?.update(this.p,v,this.options)
+    writeState(this.table.image.data,0,this.p,v,{running:true,rolling:this.p.cycle&&!!(roll||this.options.rider),left:-angle,right:angle,loaded:load,
       wear:weather==='new'?.012:weather==='aged'?1.14:undefined})
     this.table.needsUpdate=true
     this.ground.visible=this.options.shadow!==false
@@ -177,8 +252,12 @@ export class Studio{
     camera.updateProjectionMatrix()
     const h=Math.tan(camera.fov*Math.PI/360)
     const dx=Math.cos(yaw)*Math.cos(pitch),dz=Math.sin(yaw)*Math.cos(pitch),dy=Math.sin(pitch)
-    let distance=0
-    for(const x of [box.min.x-center.x,box.max.x-center.x])for(const z of [box.min.z-center.z,box.max.z-center.z])for(const y of [box.min.y-center.y,box.max.y-center.y]){
+    let distance=0,focus=center
+    if(this.p.cycle){
+      const fit=cycleView(this,yaw,pitch,h,camera.aspect,turntable)
+      distance=fit.distance*1.049
+      focus=fit.focus
+    }else for(const x of [box.min.x-center.x,box.max.x-center.x])for(const z of [box.min.z-center.z,box.max.z-center.z])for(const y of [box.min.y-center.y,box.max.y-center.y]){
       if(turntable){
         // Maximise the projection over all azimuths so a rotating model
         // stays at a fixed distance, even on a long coach or a limousine.
@@ -195,8 +274,8 @@ export class Studio{
       distance=Math.max(distance,depth+Math.max(u/camera.aspect,v)/h)
     }
     distance*=1.071/zoom
-    camera.position.set(dx,dy,dz).multiplyScalar(distance).add(center)
-    camera.lookAt(center)
+    camera.position.set(dx,dy,dz).multiplyScalar(distance).add(focus)
+    camera.lookAt(focus)
     this.ink.time.value=time
     this.gl.render(this.scene,camera)
   }
@@ -205,6 +284,7 @@ export class Studio{
     for(const child of this.ground.children)child.material.dispose()
     this.solid.dispose();this.glass.dispose();this.quad.dispose();this.table.dispose()
     this.ink.coachTransfers.value.dispose();this.ink.coachPatina.value.dispose();this.shade.dispose()
+    this.riders?.dispose()
     this.gl.dispose()
   }
 }

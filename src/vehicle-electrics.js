@@ -16,7 +16,7 @@ export function wiperAngle(v){
   const f=Math.min(1,(v.sweep||0)/.94)
   return .061+.825*(1-Math.cos(f*2*Math.PI))
 }
-export function electrics(g,v,dt){
+export function electrics(g,v,dt,bike=false){
   if(v.signal){
     if(v.signal!==2&&v.steer*v.signal>.36&&Math.abs(v.v)>1.8)v.turned=true
     if(g.time>=v.signalUntil||v.turned&&v.steer*v.signal<.115)v.signal=0
@@ -24,6 +24,7 @@ export function electrics(g,v,dt){
     if(lit!==v.ticked)g.sound(lit?'relayOn':'relayOff')
     v.ticked=lit
   }
+  if(bike)return
   const rain=clamp((g.rain||0)-.71*(g.snow||0))
   if(!v.sweep&&rain<.031)return
   const prev=v.sweep||0

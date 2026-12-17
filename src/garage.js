@@ -1,3 +1,5 @@
+import {coachPlan} from './coach/plan.js'
+import {isBike} from './cycles/catalogue.js'
 import {fitSetup,setupName} from './tuning.js'
 import {restoreTyres,flatCount} from './tyre-condition.js'
 import {classics} from './classics.js'
@@ -20,7 +22,7 @@ export const depotCoats=[0,3,4,6,5,7,1,7]
 export const canPaint=(g,v,brand)=>!!companies[brand]&&(v.operator===brand||!!g.shopVisits?.[brand])
 const hold=[28,47,86,72,...classics.map(v=>v.hold)],extra=[18,24,32,26,...classics.map(v=>v.extra)]
 export const luggageGain=v=>extra[v.model||0]
-export const luggageLimit=v=>hold[v.model||0]+(v.rack?luggageGain(v):0)
+export const luggageLimit=v=>isBike(v)?coachPlan(v).capacity:hold[v.model||0]+(v.rack?luggageGain(v):0)
 export const paintCode=v=>coats[v.finish]?16+(liveries[v.livery]?v.livery:0):
   companies[v.operator]?19+v.operator:visiblePaint(v)?16:v.model>=4?15:(hash(v.id)>>>8)%16
 
@@ -56,7 +58,7 @@ export function garageVisit(g,pump){
 // can never fit a previous selection to the next car parked in this lane.
 export function fitHandling(g,pump,id,steps){
   const v=garageVisit(g,pump)?.v
-  if(!v||v.id!==id||!fitSetup(v,steps))return false
+  if(!v||isBike(v)||v.id!==id||!fitSetup(v,steps))return false
   g.sound('craft')
   g.message(carSpec(v).name+' · '+setupName(v)+' setup fitted')
   if(!g.driving)g.gesture={name:'Fixing_Kneeling',length:1.14}
@@ -65,15 +67,22 @@ export function fitHandling(g,pump,id,steps){
 
 export const tankCount=amount=>(amount/100).toFixed(2)+' tanks'
 function priceText(k,n){
-  const name=k==='parts'?'spare part':k==='coins'?'coin':k==='wood'?'timber':k
+  const name=k==='cell'?'battery':k==='parts'?'spare part':k==='coins'?'coin':k==='wood'?'timber':k
   return n+' '+name+((k==='parts'||k==='coins')&&n!==1?'s':'')
 }
 export function estimate(g,visit,job,finish,livery){
   if(!visit)return {error:'Move closer to the pump'}
   const {v,boot,stock}=visit
   if(!v&&job!=='can')return {error:'Park in the centre lane'}
+  const bike=isBike(v)&&coachPlan(v)
+  if(bike&&(!['can','fill','repair','paint','wash','charge'].includes(job)||job==='fill'&&(bike.pedal||bike.electric)))return {error:'Unavailable for this bike'}
   let error='',cost={},amount=0,label
-  if(job==='fill'){
+  if(job==='charge'&&bike.electric){
+    amount=100-v.fuel
+    if(amount<.5)error='Battery full'
+    label='Recharge battery'
+    cost={cell:1}
+  }else if(job==='fill'){
     amount=Math.min(100-v.fuel,stock.fuel)
     if(amount<.5)error=stock.fuel<.5?'Pump dry':'Tank full'
     label=error?'Fill tank':'Top up '+Math.round(amount)+'%'
@@ -90,7 +99,7 @@ export function estimate(g,visit,job,finish,livery){
     label='Wash bodywork'
     if(dirtLevel(v)<.015)error='Clean'
   }else if(job==='repair'){
-    label=v.flats?'Repair body & tyres':'Restore body & engine'
+    label=bike?'Repair bike':v.flats?'Repair body & tyres':'Restore body & engine'
     if(!flatCount(v)&&v.hp>=99.99&&!v.dents?.some(Boolean))error='Good condition'
     else if(!stock.repairs)error='No spares left'
     cost={scrap:1,parts:1}
@@ -133,6 +142,7 @@ export function serviceBay(g,pump,job,finish,livery){
     stock.fuel-=order.amount
     if(job==='fill')v.fuel+=order.amount
   }
+  if(job==='charge')v.fuel=100
   if(job==='repair'){
     stock.repairs--;v.hp=100;v.dents=[0,0,0,0];restoreTyres(v)
   }
@@ -152,8 +162,8 @@ export function serviceBay(g,pump,job,finish,livery){
   if(!g.driving)g.gesture={name:'Fixing_Kneeling',length:1.14}
   if(job==='wash'){g.message('Bodywork washed');return true}
   if(job==='rack'||job==='repair'||job==='fill'&&order.amount>=20)g.train('drive',2)
-  const report=job==='can'?'Fuel can packed':carSpec(v).name+' · '+
-    ({fill:'Tank '+fuelPercent(v)+'%',repair:'Restored',rack:'Boot '+(v&&luggageLimit(v))+' kg',
+  const report=job==='can'?'Fuel can packed':(isBike(v)?coachPlan(v).type.name:carSpec(v).name)+' · '+
+    ({charge:'Charged',fill:'Tank '+fuelPercent(v)+'%',repair:'Restored',rack:'Boot '+(v&&luggageLimit(v))+' kg',
       tour:'Caravan hitched',tyres:order.label,paint:coats[finish]?.[0]+' '+liveries[livery]})[job]
   g.message(report)
   if(job!=='tyres'||order.price)g.log(pump.name+' · '+report)

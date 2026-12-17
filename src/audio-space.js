@@ -1,3 +1,4 @@
+import {isBike} from './cycles/catalogue.js'
 import {classics} from './classics.js'
 import {clamp,dist2,right,facing,tile,SIZE} from './geo.js'
 const engineNotes=[.972,1.035,.924,.874,...classics.map(v=>v.pitch)]
@@ -27,7 +28,7 @@ export function spatial(g,p,sourceY,critical=false,wallContact=false){
     obstructed=cut<end
     if(!obstructed&&panes)glass=panes.some(h=>h.t<end&&!g.brokenPanes?.[h.id])
   }
-  const cab=!!g.driving&&distance>1.28
+  const cab=!!g.driving&&!isBike(g.vehicles?.[g.driving])&&distance>1.28
   let cutoff=17200/(1+.054*Math.max(0,distance-3)+2.2*behind)
   if(cab)cutoff=Math.min(cutoff,2380)
   if(vertical)cutoff=Math.min(cutoff,height>0?2870:1540)
@@ -44,7 +45,7 @@ export function spatial(g,p,sourceY,critical=false,wallContact=false){
 export function distant(g,p){
   const dx=p[0]-g.p[0],dz=p[1]-g.p[1],distance=Math.hypot(dx,dz)
   const pan=(dx*Math.cos(g.camYaw)+dz*Math.sin(g.camYaw))/Math.max(3,distance)
-  const cover=g.room?.32:g.driving?.42:1
+  const cover=g.room?.32:g.driving&&!isBike(g.vehicles?.[g.driving])?.42:1
   return {distance,pan:pan*.80,cutoff:cover<1?2010:14200/(1+distance*.019),
     gain:cover/(1+.019*Math.max(0,distance-12)),obstructed:cover<1}
 }

@@ -1,5 +1,8 @@
+import {bikeType,cycleKey,isBike} from './cycles/catalogue.js'
+import {guides,sections,groups,sectionControls,bikeNote,drivetrain,nearBike} from './cycles/book.js'
+import {luggageName} from './cycles/access.js'
 import {roadRatings} from './road-ratings.js'
-import {events,runNames,runValue} from './road-tests.js'
+import {roadTests,runValue} from './road-tests.js'
 import {setupName} from './tuning.js'
 import {averageMpg,fuelPercent,petrolSpec,rangeKm,tankText} from './petrol.js'
 import {hasListings,advertAt,readClassifieds} from './classifieds.js'
@@ -8,7 +11,7 @@ import {classics} from './classics.js'
 import {range,carFamilies,series} from './range.js'
 import {paintRoll,paintName,schemes,grades,gradeInk,visiblePaint} from './paint-range.js'
 import {spawnCar} from './exploration-cars.js'
-import {bodies,bodyIndex,categories,buildOrder,orderVehicle,factoryOrder,readOrder,orderCode} from './coach/catalogue.js'
+import {bodies,typeFor,categories,buildOrder,orderVehicle,factoryOrder,readOrder,orderCode} from './coach/catalogue.js'
 import {coachPlan} from './coach/plan.js'
 import {colours,enamelIndex} from './coach/finish.js'
 import {bootRecord,carName,drivenCars,nameCar,odometer,registration} from './motor-record.js'
@@ -35,15 +38,18 @@ const spec=[
 const pageSize=10
 const number=n=>String(n).padStart(3,'0')
 const guide=range.map(m=>({...m,find:(m.name+' '+carFamilies[m.model]+' '+m.label+' '+number(m.number+1)).toLowerCase()}))
+const recordKey=v=>cycleKey(v)??series(v).number
+const currentKey=b=>cycleKey(b.preview)??b.model
 function page(book){
   const text=(book.query||'').toLowerCase().trim(),query=text.split(/\s+/)
-  const rows=guide.filter(m=>(book.family==null||m.model===book.family)&&query.every(q=>m.find.includes(q)))
+  const active=guides[book.kind]||guide
+  const rows=active.filter(m=>(book.family==null||(m.kind?m.group:m.model)===book.family)&&query.every(q=>m.find.includes(q)))
   if(text){
     const id=/^\d+$/.test(text)?Number(text)-1:-1
     const best=rows.findIndex(m=>m.number===id||m.name.toLowerCase()===text)
     if(best>0)rows.unshift(...rows.splice(best,1))
   }
-  const index=rows.findIndex(m=>m.number===book.model)
+  const index=rows.findIndex(m=>(m.key??m.number)===currentKey(book))
   const pages=Math.max(1,Math.ceil(rows.length/pageSize))
   const current=Math.min(pages-1,book.offset??Math.max(0,Math.floor(index/pageSize)))
   const slice=rows.slice(current*pageSize,(current+1)*pageSize)
@@ -53,16 +59,20 @@ function guideList(book,seen){
   const {slice,current,pages,total}=page(book)
   const nav=(n,key,label,iconName)=>'<button type="button" data-do="motors:'+key+'" aria-label="'+label+'" '+(n?'':'disabled')+'>'+icon(iconName,16)+'</button>'
   const pager='<div class="rangeNav">'+nav(current,'older','Previous models','back')+
-    '<span>'+total+' chassis &nbsp; · &nbsp; '+(current+1)+' / '+pages+'</span>'+
+    '<span>'+total+(guides[book.kind]?' styles':' chassis')+' &nbsp; · &nbsp; '+(current+1)+' / '+pages+'</span>'+
     nav(pages-1-current,'newer','Next models','arrow')+'</div>'
-  const list=slice.map(m=>entry('spec'+m.number,m.name,seen.has(m.number)?icon('check'):number(m.number+1),
-    m.number<10?descriptions[m.model]:m.label,m.number===book.model))
+  const list=slice.map(m=>entry(m.kind?'body/'+m.key:'spec'+m.number,m.name,seen.has(m.key??m.number)?icon('check'):number(m.number+1),
+    m.kind?m.group+' · '+m.max+' km/h':m.number<10?descriptions[m.model]:m.label,(m.key??m.number)===currentKey(book)))
   return pager+'<div class="motorList list">'+(list.join('')||'<p>No match. Try a different model or category.</p>')+'</div>'
 }
 function guideTools(book){
-  const families=carFamilies.map((label,i)=>'<option value="'+i+'" '+(i===book.family?'selected':'')+'>'+label+'</option>')
-  return '<div class="rangeTools"><input id="motorSearch" type="search" placeholder="Name or No." aria-label="Search cars" autocomplete="off" maxlength="48" value="'+esc(book.query||'')+'">'+
-    '<select id="motorFamily" aria-label="Car category"><option value="">All cars</option>'+families.join('')+'</select></div>'
+  const bike=guides[book.kind]
+  const families=(bike?groups(book.kind):carFamilies).map((label,i)=>{
+    const id=bike?label:i
+    return '<option value="'+esc(id)+'" '+(id===book.family?'selected':'')+'>'+esc(label)+'</option>'
+  })
+  return sectionControls(book.kind)+'<div class="rangeTools"><input id="motorSearch" type="search" placeholder="Name or No." aria-label="Search models" autocomplete="off" maxlength="48" value="'+esc(book.query||'')+'">'+
+    '<select id="motorFamily" aria-label="Model category"><option value="">All '+sections[book.kind].toLowerCase()+'</option>'+families.join('')+'</select></div>'
 }
 function colour(n){return '#'+n.toString(16).padStart(6,'0')}
 function design(book,world){
@@ -78,7 +88,8 @@ function design(book,world){
 }
 function workshop(book){
   const order=readOrder(book.code)
-  const options=categories.map(group=>'<optgroup label="'+esc(group)+'">'+bodies.filter(b=>b.group===group)
+  const active=guides[book.kind]
+  const options=(active?groups(book.kind):categories).map(group=>'<optgroup label="'+esc(group)+'">'+(active||bodies).filter(b=>b.group===group)
     .map(b=>'<option value="'+b.key+'" '+(order.key===b.key?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</optgroup>')
   return '<div class="bodyTools"><select id="motorBody" aria-label="Body style">'+options.join('')+'</select>'+
     '<button type="button" data-do="motors:reroll" aria-label="Generate another body of this style" title="New design">'+icon('dice',17)+'</button>'+
@@ -101,14 +112,14 @@ export function motorInput(app,el,render){
   const b=app.motors
   if(!b?.catalog||app.panelId!=='journal'||app.group!=='Cars')return
   if(el.id==='motorPaint')return motorAction(app,'paint'+el.value,render)
-  if(el.id==='motorBody'&&bodyIndex.has(el.value))return motorAction(app,'body/'+el.value,render)
+  if(el.id==='motorBody'&&typeFor(el.value))return motorAction(app,'body/'+el.value,render)
   if(el.id==='motorCode'){b.pending=el.value;return}
   if(el.id==='motorSearch')b.query=el.value
-  else if(el.id==='motorFamily')b.family=el.value===''?null:Number(el.value)
+  else if(el.id==='motorFamily')b.family=el.value===''?null:guides[b.kind]?el.value:Number(el.value)
   else return
   b.offset=0
   const target=document.getElementById('motorOptions')
-  if(target)target.innerHTML=guideList(b,new Set(drivenCars(app.game).map(v=>series(v).number)))
+  if(target)target.innerHTML=guideList(b,new Set(drivenCars(app.game).map(recordKey)))
 }
 function entry(action,title,extra,detail,active){
   return `<button type="button" data-do="motors:${action}" aria-pressed="${active}">
@@ -118,21 +129,24 @@ function metrics(...options){
   return '<div class="motorFacts">'+options.map(([name,value])=>'<div><small>'+name+'</small>'+esc(value)+'</div>').join('')+'</div>'
 }
 function recordsPage(v){
-  const tips=['Start from rest and accelerate to 80.','Brake from above 80 to a standstill.','Slide sideways and straighten up on the move.',
+  const {events,names,target,distance}=roadTests(v)
+  const tips=['Start from rest and accelerate to '+target+'.','Brake from above '+target+' to a standstill.',
+    distance?'Ride '+distance+' m from a standing start.':'Slide sideways and straighten up on the move.',
     'Cross the west portal in Meridian, then complete the S1 loop in either direction.']
   return '<div class="runList">'+events.map((key,i)=>{
-    const r=v.runs?.[key],tag=runNames[i]
-    const title=r?'Day '+r.day+' · '+r.time+' · '+setupName(r)+' · '+r.surface+' · '+r.place:tips[i]
+    const r=v.runs?.[key],tag=names[i]
+    const title=r?'Day '+r.day+' · '+r.time+' · '+(distance?'':setupName(r)+' · ')+r.surface+' · '+r.place:tips[i]
     return '<button data-do="motors:trace'+i+'" '+(r?'':'disabled')+'>'+icon('clock',18)+
       '<b>'+tag+'</b><span>'+esc(title)+'</span><strong>'+(r?runValue(key,r.value):'—')+'</strong>'+icon('map',19)+'</button>'
-  }).join('')+'</div><p class="note">Best runs for this car. Select a result to map the start. Shift + P shows live readings.</p>'
+  }).join('')+'</div><p class="note">Best runs for this '+(distance?'bike':'car')+'. Select a result to map the start. Shift + P shows live readings.</p>'
 }
 function personal(g,v){
   const here=g.driving===v.id
   const addr=here?[g.street,g.town]:[v.lastRoad,v.lastTown]
   const tow=linked(g,v)
+  const bike=isBike(v)&&coachPlan(v)
   const average=averageMpg(v),rated=petrolSpec(v).mpg
-  const details=[v.tumble?'Overturned':'',tankText(v),rated+' UK mpg rated',
+  const details=bike?[bike.era,bike.design.name,drivetrain(bike),bike.kg+' kg',bike.kit.wheel+' wheels',bike.kit.bars+' bars'].join(' · '):[v.tumble?'Overturned':'',tankText(v),rated+' UK mpg rated',
     average!=null?average.toFixed(1)+' UK mpg average':'',readableDistance(rangeKm(v)*1000)+' at rated economy',
     v.setup?setupName(v)+' setup':'',v.flats?flatCount(v)+' low':'',v.trail?'Trail tyres':'Road tyres',v.chains?'Chains':'',
     v.airhorn?'Twin horns':'',v.charm?items[v.charm]?.name:'',v.rack?'Roof rack':null,coats[v.finish]?.[0],visiblePaint(v)&&paintName(visiblePaint(v)),
@@ -140,15 +154,15 @@ function personal(g,v){
   const bag=bootRecord(g,v)
   const cargo=bag&&Object.entries(bag).filter(([k,n])=>items[k]&&n>0)
   const contents=cargo?.length?cargo.map(([k,n])=>'<span>'+stamp(k,items[k].icon)+esc(items[k].name)+(n>1?' × '+n:'')+'</span>').join(''):
-    bag?'Empty boot':'Open the boot in person to record its contents.'
+    bag?bike?'Empty':'Empty boot':bike?'Open your luggage to record its contents.':'Open the boot in person to record its contents.'
   const data=metrics(['Your trip',readableDistance(v.metres||0)],['Fastest',Math.round((v.peakSpeed||0)*3.6)+' km/h'],
-    ['Fuel',fuelPercent(v)+'%'],['Condition',Math.ceil(v.hp)+'%'])
-  const action=here?button('close','Drive','car','primary'):button('motors:pin','Locate','pin','primary')
+    bike.pedal?['Gears',drivetrain(bike)]:[bike.electric?'Charge':'Fuel',fuelPercent(v)+'%'],['Condition',Math.ceil(v.hp)+'%'])
+  const action=here?button('close',bike?'Ride':'Drive',bike?bike.type.kind:'car','primary'):button('motors:pin','Locate','pin','primary')
   return `${data}
     <div class="motorNote">${icon('pin',16)} ${esc(addr.filter(Boolean).join(', ')||'Parked')} · ${esc(details)}</div>
-    <div class="motorPacking"><b>Boot &nbsp; ${bag?weight(bag).toFixed(1)+' / ':''}${luggageLimit(v)} kg</b><div>${contents}</div></div>
+    <div class="motorPacking"><b>${bike?luggageName(bike):'Boot'} &nbsp; ${bag?weight(bag).toFixed(1)+' / ':''}${luggageLimit(v)} kg</b><div>${contents}</div></div>
     <div class="motorActions">
-      <input type="text" id="motorName" placeholder="Nickname" aria-label="Car nickname" maxlength="24" autocomplete="off" value="${esc(v.nick)}">
+      <input type="text" id="motorName" placeholder="Nickname" aria-label="Vehicle nickname" maxlength="24" autocomplete="off" value="${esc(v.nick)}">
       ${button('motors:name','Name','save')}${button('motors:star',v.favourite?'Unstar':'Star','star',v.favourite?'starred':'')}${action}
     </div>`
 }
@@ -179,6 +193,12 @@ function standard(model,known,book,g){
   const explain=model<10?spec[model]:m.label+' · '+train+' driven · '+kg+' kg · '+(m.trail?'Trail':'Road')+' tyres · '+(luggageLimit(v)+luggageGain(v))+' kg with rack'
   const call=g.mode==='explore'?button('motors:spawn','Spawn in front of me','car','primary'):''
   const msg=book.error?'<div role="alert" class="rangeError">'+esc(book.error)+'</div>':''
+  if(isBike(v)){
+    const p=coachPlan(v)
+    const ride=g.mode==='explore'?button('motors:spawn','Spawn in front of me',p.type.kind,'primary'):''
+    return metrics([p.pedal?'Sprint':'Top speed',p.max+' km/h'],['Drive',drivetrain(p)],['Weight',p.kg+' kg'],['Luggage',p.capacity+' kg'])+
+      workshop(book)+'<div class="rangeActions">'+palette(book)+ride+'</div>'+msg+bikeNote(g,p,known)
+  }
   return metrics(['Dry road',peak+' km/h'],
     ['Road',m.road+' / 100'],['Off-road',m.terrain+' / 100'],['Boot',luggageLimit(v)+' kg'])+
     workshop(book)+'<div class="rangeActions">'+palette(book)+call+'</div>'+msg+
@@ -189,6 +209,14 @@ function logSlip(records,seen){
   if(!records.length||records.length>3)return ''
   const km=records.reduce((total,v)=>total+(v.metres||0),0)
   const peak=Math.max(...records.map(v=>v.peakSpeed||0))
+  const bikes=records.filter(isBike)
+  if(bikes.length){
+    const motors=bikes.filter(v=>!bikeType(v).pedal).length
+    return '<div class="logSlip"><b>'+icon('motorbike',18)+' Riding record</b>'+
+      (records.length-bikes.length)+' cars · '+motors+' motorbikes · '+(bikes.length-motors)+' bicycles<br>'+
+      'Distance &nbsp; '+readableDistance(km)+'<br>Best speed &nbsp; '+Math.round(peak*3.6)+' km/h'+
+      '<button data-do="motors:browse">Open model guide '+icon('arrow',15)+'</button></div>'
+  }
   const stamps=carFamilies.map((name,i)=>{
     let n=0
     for(const k of seen)if(range[k].model===i)n++
@@ -210,38 +238,48 @@ export function studioOrder(v){
 }
 export function motorPanel(app,g){
   const records=drivenCars(g)
-  const seen=new Set(records.map(v=>series(v).number))
+  const seen=new Set(records.map(recordKey))
   const book=app.motors??={catalog:!records.length,chosen:records[0]?.id,model:records.length?series(records[0]).number:5}
   if(!records.length)book.catalog=true
   const {catalog,model}=book,own=records.find(v=>v.id===book.chosen)||records[0]
   const v=book.preview=catalog?design(book,g.seedInt):own
+  const bike=bikeType(v)
+  book.kind=bike?.kind||'car'
+  const known=seen.has(recordKey(v))
   const k=v.model
   const list=catalog?[]:
-    records.map((a,i)=>entry('car'+i,carName(a),a.favourite?icon('star'):a.id===g.driving?icon('car'):readableDistance(dist(a.p,g.p)),
-      registration(a)+' · '+(a.id===g.driving?'Driving':a.hp<=0?'Disabled':a.fuel<=0?'Empty tank':'Parked'),a===v))
-  app.motorCount=seen.size
+    records.map((a,i)=>entry('car'+i,carName(a),a.favourite?icon('star'):a.id===g.driving?icon(bikeType(a)?.kind||'car'):readableDistance(dist(a.p,g.p)),
+      registration(a)+' · '+(a.id===g.driving?isBike(a)?'Riding':'Driving':a.hp<=0?'Disabled':a.fuel<=0?'Empty tank':'Parked'),a===v))
+  app.motorCount=[...seen].filter(Number.isInteger).length
+  app.riddenCount=seen.size-app.motorCount
   const style=coachPlan(v).type.name
   const code=catalog?book.code:orderCode(studioOrder(v))
-  const info=catalog?'No. '+number(model+1)+' / '+style:style+' / '+odometer(v).toLocaleString('en-GB')+' km'
+  const info=bike?bike.group+' / '+coachPlan(v).era:catalog?'No. '+number(model+1)+' / '+style:style+' / '+odometer(v).toLocaleString('en-GB')+' km'
   return `<div class="motorBook"><div class="motorIndex">
     <div class="bookKeys">
-      <button data-do="motors:mine" aria-pressed="${!catalog}" ${records.length?'':'disabled'}>My cars · ${records.length}</button>
+      <button data-do="motors:mine" aria-pressed="${!catalog}" ${records.length?'':'disabled'}>My ${app.riddenCount?'rides':'cars'} · ${records.length}</button>
       <button data-do="motors:guide" aria-pressed="${catalog}">Model guide</button>
     </div>
     ${catalog?guideTools(book)+'<div id="motorOptions">'+guideList(book,seen)+'</div>':'<div class="motorList list">'+list.join('')+'</div>'+logSlip(records,seen)}</div>
     <div class="motorPage">
       <div class="carPrint" style="--landscape:${[2,2,3,3,0,1,0,3,1,2][k]}">
         <div class="motorHeading"><strong>${esc(carName(v))}</strong><small>${esc(info)}</small></div>
-        ${catalog?'<b class="motorSeal">'+(seen.has(model)?'Driven':'To find')+'</b>':'<b class="motorPlate">'+registration(v)+'</b>'}
+        ${catalog?'<b class="motorSeal">'+(known?bike?'Ridden':'Driven':'To find')+'</b>':'<b class="motorPlate">'+registration(v)+'</b>'}
         <canvas id="bayCar" tabindex="0" aria-label="Preview ${esc(carName(v))}. Drag or use left and right to rotate."></canvas>
         <a class="motorStudio${catalog?'':' personal'}" href="./Motor%20Pool.html#build=${encodeURIComponent(code)}" target="_blank" rel="noopener">Motor Pool ↗</a>
-        ${catalog?'':'<button class="recordKey" data-do="motors:runs">'+icon(book.runs?'car':'clock',16)+(book.runs?'Car details':'Road tests')+'</button>'}
+        ${catalog?'':'<button class="recordKey" data-do="motors:runs">'+icon(book.runs?bike?.kind||'car':'clock',16)+(book.runs?bike?'Bike details':'Car details':'Road tests')+'</button>'}
         ${catalog?'<span>Drag to rotate</span>':''}
       </div>
-      ${catalog?standard(model,seen.has(model),book,g):book.runs?recordsPage(v):personal(g,v)}
+      ${catalog?standard(model,known,book,g):book.runs?recordsPage(v):personal(g,v)}
     </div></div>`
 }
 
+function centreSelection(){
+  const list=globalThis.document?.querySelector('.motorList')
+  if(!list)return
+  const current=list.querySelector('[aria-pressed=true]')
+  list.scrollTop=current?Math.max(0,current.offsetTop-list.clientHeight/2+current.offsetHeight/2):0
+}
 export function motorAction(app,key,render){
   const {game:g,motors:b}=app
   if(!b||app.panelId!=='journal'||app.group!=='Cars')return
@@ -249,6 +287,19 @@ export function motorAction(app,key,render){
   const select=a=>{b.chosen=a.id;b.model=series(a).number;b.catalog=false;delete b.offset}
   let reset=false
   delete b.error
+  if(key==='nearest'&&b.catalog){
+    const ride=nearBike(g,b.kind)
+    if(ride){g.marker=ride.p.slice();g.route=null;app.show('map',{motor:ride,motors:b})}
+    return
+  }
+  if(b.catalog&&key.startsWith('kind/')){
+    const kind=key.slice(5)
+    if(kind===b.kind)return
+    if(kind==='car')key='spec5'
+    else if(Object.hasOwn(guides,kind))key='body/'+(kind==='bicycle'?'citybike':'superbike')
+    else return
+    delete b.pending;delete b.family;delete b.query;delete b.offset
+  }
   if(key==='spawn'&&b.catalog&&g.mode==='explore'){
     const outcome=spawnCar(g,b.model,b.preview?.scheme,b.code)
     if(outcome.v){
@@ -259,29 +310,30 @@ export function motorAction(app,key,render){
     b.error=outcome.error;render(app)
     return
   }
+  if(b.catalog&&key==='first'){
+    const first=page(b).slice[0]
+    if(!first)return
+    key=first.kind?'body/'+first.key:'spec'+first.number
+  }
   if(b.catalog&&(key==='apply'||key==='reroll'||key.startsWith('body/'))){
     const body=key.startsWith('body/')?key.slice(5):readOrder(b.code)?.key
     const input=key==='apply'?(b.pending??b.code).trim():String(Math.random())
-    const order=/^em1-/i.test(input)?readOrder(input):input&&bodyIndex.has(body)&&buildOrder(input,body)
+    const order=/^e[mb]1-/i.test(input)?readOrder(input):input&&typeFor(body)&&buildOrder(input,body)
     if(!order)b.error='Paste a complete Motor Pool code or enter a seed.'
     else{
       Object.assign(b,{code:orderCode(order),model:order.variant,scheme:order.scheme})
       delete b.pending;delete b.family;delete b.query;delete b.offset
     }
     render(app)
+    centreSelection()
     return
   }
   if(b.catalog&&(key==='older'||key==='newer')){
     const {current,pages}=page(b)
     b.offset=Math.max(0,Math.min(pages-1,current+(key==='older'?-1:1)))
     const target=document.getElementById('motorOptions')
-    if(target)target.innerHTML=guideList(b,new Set(records.map(a=>series(a).number)))
+    if(target)target.innerHTML=guideList(b,new Set(records.map(recordKey)))
     return
-  }
-  if(b.catalog&&key==='first'){
-    const first=page(b).slice[0]
-    if(!first)return
-    key='spec'+first.number
   }
   if(key==='ads'&&b.catalog)return readClassifieds(app,render)
   if(key==='mark'&&b.catalog){
@@ -293,7 +345,14 @@ export function motorAction(app,key,render){
   }
   if(b.catalog&&(key==='next'||key==='prev'))advertAt(b,key==='next'?1:-1)
   else if(key==='mine'&&v){select(v);reset=true}
-  else if(key==='guide'||key==='browse'){delete b.query;delete b.family;delete b.offset;b.catalog=true;reset=true}
+  else if(key==='guide'||key==='browse'){
+    if(!b.catalog&&v){
+      const order=studioOrder(v)
+      Object.assign(b,{model:order.variant,scheme:order.scheme,code:orderCode(order)})
+      delete b.pending
+    }
+    delete b.query;delete b.family;delete b.offset;b.catalog=true;reset=true
+  }
   else if(/^spec\d{1,3}$/.test(key)&&range[key.slice(4)]){
     b.model=Number(key.slice(4));b.catalog=true
     delete b.pending;delete b.code;delete b.scheme
@@ -302,16 +361,17 @@ export function motorAction(app,key,render){
   else if(b.catalog&&key==='shuffle')b.scheme=(b.preview.scheme+1+Math.floor(Math.random()*(schemes.length-1)))%schemes.length
   else if(/^car\d+$/.test(key)&&records[key.slice(3)])select(records[key.slice(3)])
   else if(key==='view'){
-    const vehicle=records.find(a=>series(a).number===b.model)
+    const vehicle=records.find(a=>recordKey(a)===currentKey(b))
     if(!vehicle)return
     select(vehicle);reset=true
   }else if(!b.catalog&&v){
     if(key==='runs'){b.runs=!b.runs;render(app);return}
-    if(/^trace[0-2]$/.test(key)){
+    if(/^trace[0-3]$/.test(key)){
+      const {events,names}=roadTests(v)
       const i=+key.slice(5),run=v.runs?.[events[i]]
       if(run){
         g.marker=run.line[0].slice();g.route=null
-        app.show('map',{motor:v,motors:b,run,runTitle:runNames[i]+' · '+runValue(events[i],run.value)})
+        app.show('map',{motor:v,motors:b,run,runTitle:names[i]+' · '+runValue(events[i],run.value)})
       }
       return
     }
@@ -325,10 +385,5 @@ export function motorAction(app,key,render){
     app.save()
   }else return
   render(app)
-  const list=document.querySelector('.motorList')
-  if(list&&(reset||key==='star')){
-    if(reset)list.scrollTop=0
-    const current=list.querySelector('[aria-pressed=true]')
-    if(current)list.scrollTop=Math.max(0,current.offsetTop-list.clientHeight/2+current.offsetHeight/2)
-  }
+  if(reset||key==='star'||key.startsWith('spec'))centreSelection()
 }

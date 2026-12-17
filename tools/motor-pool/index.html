@@ -57,6 +57,15 @@
             <span><b id="width"></b>Width</span>
             <span><b id="wheelbase"></b>Wheelbase</span>
           </div>
+          <label id="riderLine" hidden><i data-icon="rider"></i>
+            <select id="rider" aria-label="Preview rider">
+              <option value="">No rider</option>
+              <option value="hiker">Hiker</option>
+              <option value="female-mechanic">Mechanic</option>
+              <option value="fisherman">Fisherman</option>
+              <option id="crew" value="crew" hidden>Two riders</option>
+            </select>
+          </label>
           <div class="hint"><i data-icon="orbit"></i> Drag to orbit <em>·</em> Scroll to zoom</div>
         </div>
         <div class="viewBar">
@@ -77,6 +86,7 @@
       </article>
       <aside id="basic">
         <div class="asideTop"><h2>Build</h2><button id="random" class="solid orange" title="New random style and seed (N)"><i data-icon="shuffle"></i>Random vehicle</button></div>
+        <div class="kinds" id="kinds" role="group" aria-label="Vehicle type"></div>
         <div class="fields">
           <div class="label row"><label for="type">Body style</label><button id="details" class="link">Customise<i data-icon="arrow"></i></button></div>
           <div class="select"><select id="type"></select><i data-icon="down"></i></div>
@@ -101,6 +111,7 @@
           <div id="inspect" aria-label="Preview controls">
             <button data-opt="lights" aria-pressed="false"><i data-icon="lamp"></i>Lights</button>
             <button data-opt="angle" aria-pressed="false"><i data-icon="door"></i>Doors</button>
+            <button data-opt="roll" aria-pressed="false" hidden><i data-icon="spin"></i>Spin</button>
             <button data-opt="steer" aria-pressed="false"><i data-icon="wheel"></i>Steer</button>
             <button data-opt="wire" aria-pressed="false"><i data-icon="wire"></i>Mesh</button>
           </div>
@@ -142,7 +153,10 @@
       <button class="outline" id="import"><i data-icon="upload"></i>Import builds</button>
       <button class="solid orange" id="remix"><i data-icon="shuffle"></i>Reroll all</button>
     </div>
-    <div id="groups" aria-label="Vehicle categories"></div>
+    <div class="collectionBar">
+      <div class="kinds" id="ranges" role="group" aria-label="Catalogue type"></div>
+      <div id="groups" aria-label="Vehicle categories"></div>
+    </div>
     <div id="grid" class="cards"></div>
     <p id="empty" hidden></p>
     <input type="file" id="file" accept=".json,application/json" hidden>

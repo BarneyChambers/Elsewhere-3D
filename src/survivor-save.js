@@ -1,3 +1,4 @@
+import {isBike} from './cycles/catalogue.js'
 import {validRoadLife} from './road-life.js'
 import {validNotes} from './field-log.js'
 import {validFamilies} from './husbandry.js'
@@ -104,6 +105,11 @@ function checkTransport(s){
   const pose=v=>record(v)&&point(v.p)&&direction(v.u)&&finite(v,'yaw','y')
   for(const [key,v] of entries(vehicles,'vehicles')){
     check(pose(v)&&v.id===key&&integer(v.model,0,cars.length-1),'vehicle position or model')
+    if(key.includes('~EB1-')){
+      check(isBike(v)&&!v.tow&&!v.tumble,'bike build')
+      if(v.crank!==undefined)check(within(v.crank,-2*Math.PI,2*Math.PI),'pedal angle')
+      if(v.lean!==undefined)check(within(v.lean,-Math.PI/2,Math.PI/2),'bike lean')
+    }
     if(v.incident!==undefined)check(['collision','breakdown','abandoned'].includes(v.incident),'vehicle incident')
     check(within(v.hp)&&within(v.fuel)&&Number.isFinite(v.v),'vehicle condition')
     if(v.fuelLog!==undefined)check(record(v.fuelLog)&&finite(v.fuelLog,'metres','litres')&&

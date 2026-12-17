@@ -1,3 +1,4 @@
+import {isBike} from './cycles/catalogue.js'
 import {items,weight,change} from './items.js'
 import {charms} from './motor-goods.js'
 import {roomFor} from './packing.js'
@@ -43,6 +44,11 @@ export function studyHandbook(g){
   return true
 }
 export function toggleTelemetry(g){
+  if(isBike(g.vehicles?.[g.driving])){
+    g.bikeTelemetry=!g.bikeTelemetry
+    g.message(g.bikeTelemetry?'Ride computer on · Shift P to hide':'Ride computer off')
+    return true
+  }
   if(!g.telemetryKnown&&g.mode!=='explore'){
     if(g.bag.handbook)return studyHandbook(g)
     g.message('Read a driver’s handbook to see live suspension data')
@@ -55,6 +61,7 @@ export function toggleTelemetry(g){
 
 export const installedPart=(v,id)=>charms.includes(id)?v.charm===id:(id==='chains'||id==='airhorn')&&!!v[id]
 export function installPart(g,v,id,access){
+  if(isBike(v))return false
   const tyre=worstTyre(v)
   const charm=charms.includes(id)
   const takeOff=installedPart(v,id)&&!!access

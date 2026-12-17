@@ -1,18 +1,18 @@
 import {range} from './range.js'
-import {readOrder,orderCode,orderVehicle,bodyIndex} from './coach/catalogue.js'
+import {readOrder,orderCode,orderVehicle,typeFor} from './coach/catalogue.js'
 import {footprint} from './coach/plan.js'
 import {schemes,paintRoll} from './paint-range.js'
 import {add,dist2,facing,normal} from './geo.js'
 
 // Sweep overlapping circles across the full length, including both
 // bumpers. The extra headroom covers the short drop onto the suspension.
-function clear(g,p,u,{h:roof,w:span,d:width}){
+function clear(g,p,u,{h:roof,w:span,d:width,bike,offset}){
   const a=g.space,y=a.height(p),side=normal(u)
   const extra=Math.max(0,span*.5-2.23)
   if(!a.get(p)||!Number.isFinite(y)||g.partner?.p&&dist2(g.partner.p,p)<(3.4+extra)**2)return false
   if(g.enemies.some(z=>z.hp>0&&dist2(z.p,p)<(3.2+extra)**2))return false
   if(g.wildlife.animals.some(a=>a.y<y+roof+1.4&&dist2(a.p,p)<(3.7+extra)**2))return false
-  const bound=Math.max(1.04,width*.5),reach=span*.5-.23,steps=Math.ceil(reach)
+  const bound=Math.max(bike?.36:1.04,width*.5+(offset||0)),reach=span*.5-.23,steps=Math.ceil(reach)
   for(let i=-steps;i<=steps;i++){
     const x=reach*i/steps
     const q=add(p,u,x)
@@ -29,7 +29,7 @@ function landing(g,u,bounds){
   const side=normal(u)
   // Work out from the sight line. Never spiral behind the player or
   // through a house just to find a place that happens to be empty.
-  const start=(g.driving?8:5)+Math.max(0,bounds.w*.5-2.23)
+  const start=(g.driving?8:bounds.bike?2.74:5)+Math.max(0,bounds.w*.5-2.23)
   for(let n=0;n<6;n++){
     const ahead=add(g.p,u,start+n*1.79)
     for(const k of [0,1,-1,2,-2,3,-3]){
@@ -48,6 +48,7 @@ export function spawnCar(g,number,scheme,code){
   if(g.pilot||g.driving&&Math.abs(g.speed)>.35)return {error:'Stop driving or leave the aircraft first.'}
   if(!g.flight&&(g.room||g.swimming||g.vault||g.seat||g.air))return {error:'Stand outside on clear ground first.'}
   const bounds=order?footprint(orderVehicle(order)):{w:4.46,d:2.08,h:model.tune.roof}
+  if(order&&typeFor(order.key).kind)bounds.bike=true
   const yaw=g.camYaw,u=facing(yaw),p=landing(g,u,bounds)
   if(!p)return {error:'No clear landing spot. Face an open road or flat, dry ground.'}
   let id
@@ -63,9 +64,9 @@ export function spawnCar(g,number,scheme,code){
     g.pitch=Math.atan2(g.flight.y-v.y-bounds.h*.5,Math.sqrt(dist2(g.p,p)))
     g.flight.level=false
   }
-  const description=order?bodyIndex.get(order.key).name:model.name
+  const description=order?typeFor(order.key).name:model.name
   const enamel=order?.spec?.paint!=null?'Custom mix':schemes[paint].name
-  g.message(description+' · '+enamel+(g.flight?' · U to land':' · E to drive'),3)
+  g.message(description+' · '+enamel+(g.flight?' · U to land':bounds.bike?' · E to ride':' · E to drive'),3)
   return {v}
 }
 

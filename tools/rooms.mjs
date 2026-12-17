@@ -16,7 +16,8 @@ const invite=key=>typeof key==='string'&&/^[a-f0-9]{32}$/.test(key)
 const packetLimit=16384,checkpointLimit=1048576
 
 function validTrim(t){
-  return isRecord(t)&&Object.keys(t).length===8&&
+  return isRecord(t)&&Object.keys(t).length===(t.crank===undefined?8:11)&&
+    (t.crank===undefined||near(t.crank,6.284)&&integer(t.effort,2)&&typeof t.brake==='boolean')&&
     (t.operator===null||integer(t.operator,7))&&(t.finish===null||integer(t.finish,7))&&
     (t.livery===null||integer(t.livery,10))&&typeof t.rack==='boolean'&&
     typeof t.legacy==='boolean'&&typeof t.lights==='boolean'&&near(t.steer,4)&&near(t.travel,1e12)

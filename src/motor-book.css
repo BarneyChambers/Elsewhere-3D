@@ -26,7 +26,9 @@
 .rangeNav button,.rangePaint button{justify-content:center;width:32px;height:30px;color:#ffcf7e;border:1px solid #e6c28d61}
 .rangeNav button:hover:enabled,.rangePaint button:hover{background:#ffca68;color:#13202b}
 .rangeNav button:disabled{opacity:.35}
-#motorOptions .motorList{max-height:clamp(195px,calc(91vh - 319px),456px)}
+.bookKeys.modelKinds button{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:5px;padding:6px 4px;font-size:15px}
+.bookKeys.modelKinds [aria-pressed=true]{color:#102733;background:#a4d5cc}
+#motorOptions .motorList{max-height:clamp(145px,calc(91vh - 374px),418px)}
 #motorOptions .motorList button{padding:8px 11px;font-size:20px;text-align:left}
 #motorOptions .motorList small{white-space:normal}
 .rangeActions,.rangeNote{flex-wrap:wrap;gap:8px 14px}
@@ -188,6 +190,21 @@
  .dash .flatLight,.dash .winterGear{font-size:14px}
 }
 
+/* Keep the small ride computer beside the live map. In a narrow view the
+   computer takes the map's place, as it does for car instruments. */
+@media(min-width:861px) and (min-height:561px){
+  #hud:has(#minimap:not([hidden])) #wheelLoad:has(.bikeMeasurements){
+    left:calc(2.8vw + clamp(145px,min(19vh,15vw),222px) + 14px);
+    bottom:calc(4.2vh + clamp(78px,4.8vw,95px) + 29px)
+  }
+}
+@media(max-width:860px),(max-height:560px){
+  #hud:has(.bikeMeasurements) #minimap{display:none}
+}
+#wheelLoad .bikeMeasurements{gap:9px 84px}
+.bikeMeasurements>div:nth-child(even){text-align:right}
+.bikeMeasurements small{display:block;color:#b9d6dc;font-size:10px;margin-bottom:3px}
+.bikeMeasurements strong{font:18px/1 var(--credit)}
 .roadClock{color:#ffd078;padding-top:7px;text-align:center}
 .recordKey{display:flex;align-items:center;gap:6px;position:absolute;bottom:5%;left:3%;z-index:1;background:#152733f5;border:1px solid #ffe8b5aa;color:var(--paper);font:17px/1 var(--credit);text-transform:uppercase;letter-spacing:.05em;padding:8px 12px}
 .recordKey:hover,.recordKey:focus-visible{color:#142433;background:#ffcc70}

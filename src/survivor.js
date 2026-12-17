@@ -1,3 +1,4 @@
+import {Helmet} from './cycles/helmet.js'
 import {fitWorkwear} from './workwear.js'
 import {shellFit} from './outerwear.js'
 import {FieldPose} from './field-pose.js'
@@ -115,6 +116,7 @@ export class Survivor{
     this.fieldPose=new FieldPose(this)
     this.grip=new Grip(this)
     this.driver=new Driver(this)
+    this.helmet=new Helmet(this,view.mat)
     this.balance=new BodyMotion(this)
     this.shade=new ShelterEyes(this)
     this.fight=new FightPose(this)
@@ -139,6 +141,7 @@ export class Survivor{
   }
   reset(){
     this.treads=null
+    this.helmet.fit(null)
     this.restore();this.feet.reset();this.face.reset();this.balance.reset()
     this.drive=0;this.exertion=0;this.breath=0;this.rest=0;this.lastSpeed=0
     this.phase=this.move=this.jog=this.sprint=this.crouch=this.swim=0
@@ -157,6 +160,8 @@ export class Survivor{
     this.poseSaved=false
   }
   pose(g,t,dt){
+    const mounting=g.board?.bike
+    this.helmet.fit(mounting?g.vehicles[g.board.id]:g.driving?g.vehicles[g.driving]:null)
     const outfit=g.equip
     this.carry.set(({satchel:1,flightbag:1,postbag:1,pack:2,ruck:3})[outfit.back]||0,outfit.legs==='cargo'?1:0)
     this.fitCoat?.(this.carry.x<2)
@@ -290,11 +295,14 @@ export class Survivor{
     if(g.board){
       const {exit,stepping,travelled,progress:f}=g.board
       if(stepping)overlay('walk',stepping,mod(travelled/1.43+.54))
-      const weight=smooth(f/.128)
-      const seated=smooth((f-.167)/.646)
-      overlay(exit?'Sitting_Exit':'Sitting_Enter',weight,exit?1-seated:seated)
-      const stance=g.passenger?'Sitting_Idle_Loop':'Driving_Loop'
-      overlay(stance,smooth((f-.566)/.399),mod(t/this.clips[stance].duration))
+      if(mounting)overlay('Driving_Loop',smooth((f-.067)/.669),mod(t/this.clips.Driving_Loop.duration))
+      else{
+        const weight=smooth(f/.128)
+        const seated=smooth((f-.167)/.646)
+        overlay(exit?'Sitting_Exit':'Sitting_Enter',weight,exit?1-seated:seated)
+        const stance=g.passenger?'Sitting_Idle_Loop':'Driving_Loop'
+        overlay(stance,smooth((f-.566)/.399),mod(t/this.clips[stance].duration))
+      }
     }else if(g.driving){
       const name=g.passenger?'Sitting_Idle_Loop':'Driving_Loop'
       overlay(name,1,mod(t/this.clips[name].duration))
@@ -433,6 +441,7 @@ export class Survivor{
   }
   dispose(){
     this.root.removeFromParent()
+    this.helmet.dispose()
     this.mixer.stopAllAction()
     this.mesh.skeleton.dispose()
     this.mesh.geometry.dispose()

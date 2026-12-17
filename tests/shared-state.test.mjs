@@ -11,6 +11,8 @@ import {flat,advance} from './fixture.mjs'
 import {useDoor} from '../src/interaction.js'
 import {workshopTrailer} from '../src/tow.js'
 import {dist2} from '../src/geo.js'
+import {orderCode,buildOrder} from '../src/coach/catalogue.js'
+import {coachPlan} from '../src/coach/plan.js'
 import {spawnCar} from '../src/exploration-cars.js'
 import {breakWindow} from '../src/windows.js'
 import {patchWindow} from '../src/window-repair.js'
@@ -129,6 +131,54 @@ test('modified cars, boot contents and hitched trailers stay attached across bot
   const client=player(null,'host')
   applyState(client,shared)
   assert.equal(client.vehicles.coupe.tow,trailer.id)
+})
+
+test('bikes keep one rider, shared luggage and the same build across dedicated saves',()=>{
+  const {state,a,b}=pair()
+  const order=buildOrder('bicycle post','citybike')
+  const {v}=spawnCar(a,order.variant,order.scheme,orderCode(order))
+  state.sync()
+  a.drive(v)
+  assert.equal(a.driving,v.id)
+  assert.equal(b.rideAlong(),false)
+  assert(!b.canReachCar(v))
+  assert.equal(b.driverOf(v.id),'host')
+  a.cache['boot/'+v.id]={water:1}
+  advance(a,.61,{w:true})
+  const {shared,personal}=wire(state.checkpoint('host'))
+  const restored=restoreState(config,personal,shared)
+  assert.equal(restored.driving,null)
+  assert.equal(coachPlan(shared.vehicles[v.id]).key,order.key)
+  assert.equal(shared.vehicles[v.id].v,0)
+  assert.equal(shared.cache['boot/'+v.id].water,1)
+  state.unbind('host')
+  assert.equal(b.driverOf(v.id),null)
+  b.drive(v)
+  assert.equal(b.driving,v.id)
+})
+
+test('a sidecar carries the other player, locks out a third rider and separates the exit points',()=>{
+  const {state,a,b}=pair()
+  const order=buildOrder('out & back','sidecar')
+  const {v}=spawnCar(a,order.variant,order.scheme,orderCode(order))
+  state.sync()
+  a.drive(v)
+  assert.equal(a.driving,v.id)
+  a.partner={ride:v.id}
+  assert(!b.rideAlong())
+  a.partner=null
+  assert(b.rideAlong())
+  assert.equal(a.passengerOf(v.id),'guest')
+  advance(a,.65,{w:true});state.sync()
+  assert.deepEqual(b.p,v.p)
+  b.rideAlong()
+  assert.equal(b.passenger,v.id)
+  advance(a,2,{jump:true});state.sync()
+  b.rideAlong()
+  assert(!b.passenger)
+  a.drive(v)
+  assert(!a.driving)
+  assert(dist2(a.p,b.p)>1)
 })
 
 test('boarding a passenger requires a stopped occupied car in reach and line of sight',()=>{

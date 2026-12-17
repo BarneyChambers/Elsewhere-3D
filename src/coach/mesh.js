@@ -8,10 +8,11 @@ import {wreckHeight} from '../wreck-body.js'
 export const M=Object.freeze({
   paint:120,secondary:121,chrome:122,glass:123,rubber:124,grille:125,
   reflector:126,steel:127,fabric:128,wood:129,letter:130,screen:131,blue:132,
-  beacon:133,amber:134,matte:135,tread:136,diamond:137,slat:138,logo:139,edge:140,
+  beacon:133,amber:134,matte:135,tread:136,diamond:137,slat:138,logo:139,edge:140,speedo:141,lcd:142,revCounter:143,
   plate:T.plate,tail:T.tail,head:T.headlamp,left:68,right:69,reverse:70
 })
-export const joint={fixed:0,wheel:1,door:2,rim:3,shift:4,load:5,carrier:6,trim:7}
+export const joint={fixed:0,wheel:1,door:2,rim:3,shift:4,load:5,carrier:6,trim:7,
+  fork:8,front:9,rear:10,crank:11,pedal:12,stand:13,sidecar:14,tiller:15}
 export const rubber=0x1d2023,black=0x131719,iron=0x484c4c,chrome=0xc8cac6,
   steel=0x898f91,ivory=0xf0e6cb,brass=0xd49c4e,white=0xffffff
 export const signs=[-1,1]

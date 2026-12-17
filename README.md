@@ -2,11 +2,11 @@
 
 [Elsewhere Wiki](docs/Wiki.md) · [Code map](CODEMAP.md) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md) · [Geography](docs/Geography.md)
 
-Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wiki.html`. Open it offline, or run `pnpm wiki --serve` for [the local wiki](http://127.0.0.1:4176/). It pairs player guides with sources and tests in both projects. The car, item and occupation pages come from game data. The feature log and both code maps supply the implementation index. Rebuilding the production review also refreshes the wiki.
+Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wiki.html`. Open it offline, or run `pnpm wiki --serve` for [the local wiki](http://127.0.0.1:4176/). It pairs player guides with sources and tests in both projects. The car, bike, item and occupation pages come from game data. The feature log and both code maps supply the implementation index. Rebuilding the production review also refreshes the wiki.
 
 For a searchable offline map of both projects run `pnpm codemap` after installing dependencies in a recursive checkout. Open `dist/Code map.html` to explore a system, follow a change from the atlas into 3D, or look up a file, symbol or test.
 
-**[Motor Pool](docs/Motor-pool.md)** builds and previews procedural vehicles. Run `pnpm build` and open `dist/Motor Pool.html`, or visit [/motors](http://127.0.0.1:4173/motors) on the local game server. Start with the yellow wedge, try the 100 body styles or send your own build straight to Exploration.
+**[Motor Pool](docs/Motor-pool.md)** builds and previews procedural vehicles. Run `pnpm build` and open `dist/Motor Pool.html`, or visit [/motors](http://127.0.0.1:4173/motors) on the local game server. Choose from 100 cars and commercial vehicles, 60 motorbikes and 30 bicycles. Send any build straight to Exploration.
 
 Run `pnpm build` and then `node tools/architecture-lab.mjs`. Open **dist/Architecture.html** to rotate a generated building, change its climate, search a Getty branch or save a PNG. Try AAT `300005694` from seed 0 to find a ger. Use **Overhead** at seed 439 to see a riad garden. The links underneath the filters open Getty records. Hover over a term for its scope note. The viewer runs offline.
 
@@ -303,6 +303,26 @@ Choose **Postcards → Outer Isles → Old town → The buried crossroads**. You
 
 About seven in ten home garages with enough clearance contain a drivable car. **Postcards → Mainland → On the road → The open garage** starts at an open shutter. Press **E** beside the car and drive out. [How garage parking works](docs/Wiki.md#cars-in-garages)
 
+## Riding motorbikes and bicycles
+
+![A seeded selection of motorcycles and bicycles from the studio](docs/screens/bikes.jpg)
+
+Try **Motor Pool → Motorbikes** or **Bicycles**. Enter a seed and use **Customise** to pick bodywork, forks, tyres and luggage. Select a rider, spin the wheels or pedals, then choose **Ride** to open the build in a new Exploration game. In an existing game, press **Shift + V → Model guide** and paste the code. **Spawn in front of me** is available in Exploration. Use the nearest bike button to find one on a street in Survival.
+
+Press **E** beside the bike to get on. **W** pedals or opens the throttle. Steer with **A/D**, use **S** to brake and keep holding it to walk backwards. **Space** holds the brakes. Stop before dismounting with **E**. Press **Shift** while pedalling to sprint. Hills and sprints take stamina, so let the bike coast to recover. Fixed gears keep turning the pedals while the bike rolls.
+
+| Key | Action |
+| --- | --- |
+| **Q** / **F** | Bell or horn / lights |
+| **V** / **C** | Switch rider and chase views / look back |
+| **O** | Open luggage at rest. Store items, repair the bike, refuel a petrol engine or fit a battery to an electric bike. |
+| **X** / **[ ]** | Toggle manual gears / shift on a geared bike |
+| **Shift + P** | Ride computer with grade, lean, grip and timers |
+| **Shift + V** | Model guide, saved rides and road tests |
+| **Shift + E** | Join the other player in a sidecar |
+
+The touring and military sidecars have a second seat for a companion or co-op passenger. Other bikes carry one rider. The Motor Book saves personal bests for each bike, including a 100 m bicycle sprint or 400 m motorbike run, the start location and the route. See [Motor Pool](docs/Motor-pool.md) for seed examples and animated exports.
+
 ## The Motor Book
 
 ![A generated vehicle in the Motor Book](docs/screens/motor-book.jpg)
@@ -317,7 +337,7 @@ The ads cover street parking within 1.5 km. Listings match the selected chassis 
 
 In **Exploration**, open **Shift + V → Model guide**. Choose a body and click the dice, enter a seed, or paste a Motor Pool code and press **Apply**. Face a clear road or dry ground and choose **Spawn in front of me**. The car drops a short distance, lands facing forward and stays in the save. It arrives with a full tank and an empty boot. Stop first if you're already driving. In free flight, press **U** to land nearby.
 
-The [Motor Pool](docs/Motor-pool.md) builds the body from a seed. Its 100 styles each have four profiles, with independent variations in dimensions, glazing, lighting, trim, wheels and equipment. **My cars → Motor Pool** opens a vehicle you have driven for editing. Road and off-road scores still compare the 300 mechanical variants in the original ten families. Actual speed depends on tyres, surface, fuel, luggage and condition.
+The [Motor Pool](docs/Motor-pool.md) builds the body from a seed. Its 100 car styles each have four profiles, with independent variations in dimensions, glazing, lighting, trim, wheels and equipment. **My cars → Motor Pool** opens a vehicle you have driven for editing. Road and off-road scores still compare the 300 mechanical variants in the original ten families. Actual speed depends on tyres, surface, fuel, luggage and condition.
 
 Private street variants roll a factory finish separately from the body. Across 52 paints, the odds are 64% common, 23% uncommon, 9.5% rare, 3% epic and 0.5% legendary. Specialist vehicles have their own palettes. Company cars carry their employer’s markings. A garage respray covers the factory finish. Your saved car keeps its original roll.
 

@@ -37,6 +37,7 @@ import {towFraming} from './caravan.js'
 import {Fleet} from './vehicles.js'
 import {AircraftView,aircraftCamera} from './aircraft-view.js'
 import {roofCamera} from './vehicle-surface.js'
+import {hasSidecar} from './cycles/catalogue.js'
 import {coachPlan} from './coach/plan.js'
 import {tower} from './sites.js'
 import {Scenery} from './scenery.js'
@@ -1078,7 +1079,12 @@ export class View {
     if(u.soles.value[n].w)n++
     this.fleet.sync(this,g,ride)
     this.aircraft.sync(this,g,dt)
-    if(g.flight||g.glasses||g.pilot||g.trainTrip||g.passenger)this.player.root.visible=false
+    const passenger=g.passenger&&(ride?.source===g.passenger?ride:g.vehicles[g.passenger])
+    if(hasSidecar(passenger)){
+      const state=Object.assign(Object.create(g),{driving:passenger.id,vehicles:{[passenger.id]:passenger},
+        p:passenger.p,y:passenger.y,yaw:passenger.yaw})
+      body(this.player,state,passenger.y,!g.photo?.hide)
+    }else if(g.flight||g.glasses||g.pilot||g.trainTrip||g.passenger)this.player.root.visible=false
     else body(this.player,g,g.y,!g.talking&&!g.photo?.hide&&!g.driving&&!g.board&&this.camDistance>.76)
     if(this.friend){
       const a=g.partner
@@ -1193,13 +1199,14 @@ export class View {
     const offset=g.photo?0:g.shoulder*(framing.side+(room?0:focus*.135))*(1-carMix)
     const seated=g.seat?.weight||0
     const onFoot=mix(g.crouch?.91:1.23+.19*focus,g.crouch?1.072:1.569,front)
-    const carPlan=ride&&coachPlan(ride)
+    const carPlan=transfer?.bike?coachPlan(g.vehicles[transfer.id]):ride&&coachPlan(ride)
     const roof=ride?carPlan.payload.top:0
-    const liftCar=ride?.tumble ? .194 : ride?Math.max(-.13,ride.ride||0)*.73+Math.max(roof-1.69,roof>=1.7?.319:.071):0
+    const riding=carPlan?.cycle
+    const liftCar=riding?carMix*(carPlan.seat-.984+(ride?.ride||0)*.74):ride?.tumble ? .194 : ride?Math.max(-.13,ride.ride||0)*.73+Math.max(roof-1.69,roof>=1.7?.319:.071):0
     const y=g.y+mix(onFoot,1.56+.068*towing,carMix)-.69*fall-.337*seated+liftCar+.13*pace
     const smoothY=this.lastHeight=g.photo?g.photo.base+g.photo.lift:this.lastHeight===undefined?y:decay(this.lastHeight,y,22,dt)
     const extra=ride?Math.max(0,carPlan.L-4.55)*.72:0
-    const length=g.photo?g.photo.distance:mix(framing.length+(room?0:.72*lift),6.22+extra+5.468*towing+pace*1.47,carMix)
+    const length=g.photo?g.photo.distance:mix(framing.length+(room?0:.72*lift),riding?4.19+pace*.837+(carPlan.L-2)*.24:6.22+extra+5.468*towing+pace*1.47,carMix)
     let reach=length*(1-.53*focus)
     let high=Math.sin(pitch)*reach
     const center=transfer?.target||trailer?.focus||g.p
@@ -1283,7 +1290,7 @@ export class View {
     if(vehicle){
       lampPower(vehicle,g.time,rear)
       const plan=coachPlan(vehicle)
-      const reach=plan.F+.135,y=plan.nose-.145
+      const reach=plan.F+.135,y=plan.cycle?plan.barY-.112:plan.nose-.145
       beams.set(vehicle.p[0]-this.origin[0]+reach*vehicle.u[0],vehicle.y+(vehicle.ride||0)+y+reach*vehicle.pitch,
         vehicle.p[1]-this.origin[1]+reach*vehicle.u[1],vehicle.headlights?(vehicle.highBeam?2:1):0)
       this.uniforms.beamDirection.value.set(vehicle.u[0],Math.tan(vehicle.pitch)-(vehicle.highBeam?.018:.057),vehicle.u[1]).normalize()

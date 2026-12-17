@@ -1,3 +1,5 @@
+import {coachPlan} from './coach/plan.js'
+import {isBike} from './cycles/catalogue.js'
 import {benchPanel} from './workshop.js'
 import {linked,camperName} from './caravan.js'
 import {companies} from './companies.js'
@@ -49,11 +51,20 @@ export function garagePanel(app){
     '<button data-do="setup:handling" aria-pressed="'+tune+'">'+icon('settings',18)+'Handling</button></nav>'
   const tour=linked(g,v)
   const rig=tour&&data.rig!==false
-  const label=rig?camperName(tour):carSpec(v).name
+  const bike=isBike(v)&&coachPlan(v)
+  const label=bike?bike.type.name:rig?camperName(tour):carSpec(v).name
   const swap=tour?'<button class="bayAngle" data-do="rigView">'+(rig?'Car only':'Show caravan')+'</button>':''
   const enamel=visiblePaint(v)
   const bay='<div class="bayPreview"><span>'+esc(label+(enamel&&!rig?' · '+paintName(enamel):''))+'</span><small>Drag to rotate</small>'+
     '<canvas id="bayCar" tabindex="0" aria-label="Vehicle preview. Drag or use left and right to rotate."></canvas>'+swap+'</div>'
+  if(bike){
+    const energy=bike.pedal?gauge('Drive','Pedals',''):bike.electric?gauge('Charge',Math.ceil(v.fuel),'%'):gauge('Fuel',esc(tankText(v)),'')
+    const service=bike.pedal?'':bike.electric?job('charge','Full recharge','bolt'):job('fill',petrolSpec(v).mpg+' UK mpg rated','fuel')
+    const readout=energy+gauge('Condition',Math.ceil(v.hp),'%')+gauge('Luggage',weight(boot).toFixed(1),' / '+bike.capacity+' kg')
+    return '<div class="bayTop">'+header+'</div><div class="bayColumns"><section>'+bay+'<div class="bayReadout">'+readout+
+      '</div>'+paintJob(data,job,g,v)+'</section><section class="workOrder">'+service+job('repair','Service your bike','craft')+can+
+      '</section></div><div class="bayFoot"><span>Parts come from your luggage first, then your pack.</span>'+close+'</div>'
+  }
   if(tune)return benchPanel(data.tuning,v,bay,tabs,close)
   const info='<div class="bayReadout">'+gauge('Fuel · '+esc(fuelPercent(v))+'%',esc(tankText(v)),'')+gauge('Condition',Math.ceil(v.hp),'%')+
     gauge('Cargo',weight(boot).toFixed(1),' / '+luggageLimit(v)+' kg')+'</div>'

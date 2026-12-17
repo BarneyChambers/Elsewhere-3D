@@ -223,6 +223,10 @@ test('private matching builds, distinct seat credentials, room isolation and bou
     operator:7,finish:0,livery:10,rack:true,legacy:false,lights:true,steer:-.224,travel:272.73}}
   b.send({...pose,seq:37,car:equipped})
   assert.deepEqual(await a.next(),{...pose,seq:37,car:equipped})
+  const bike={...car,id:'bike/1~EB1-roadcycle-96d24207dc350fd5-25',variant:9,
+    trim:{...equipped.trim,crank:6.282,effort:2,brake:false}}
+  b.send({...pose,seq:38,car:bike})
+  assert.deepEqual(await a.next(),{...pose,seq:38,car:bike})
   for(const [from,to,kind] of [[a,b,'snapshot'],[b,a,'intent']]){
     const msg={type:'world',data:{kind,entries:[]}}
     from.send(msg)

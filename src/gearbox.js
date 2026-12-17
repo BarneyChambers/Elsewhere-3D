@@ -1,3 +1,5 @@
+import {bikeShift} from './cycles/transmission.js'
+import {isBike,isPedal} from './cycles/catalogue.js'
 import {clamp,mix,decay} from './geo.js'
 import {handling} from './tuning.js'
 
@@ -38,7 +40,8 @@ function blocked(g,v,gear){
 }
 export function shiftGear(g,dir=0){
   const v=g.vehicles[g.driving]
-  if(!v||g.dead||g.flight||g.board||!v.hp||!v.fuel)return false
+  if(!v||g.dead||g.flight||g.board||!v.hp||!v.fuel&&!isPedal(v))return false
+  if(isBike(v))return bikeShift(g,v,dir)
   if(v.manual&&!dir){
     v.manual=0;resetShift(v)
     g.message('Automatic transmission',1.55)

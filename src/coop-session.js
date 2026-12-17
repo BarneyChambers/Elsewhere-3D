@@ -4,6 +4,7 @@ import {restoreState,applyState} from './shared-state.js'
 import {controls} from './server-actions.js'
 import {applyFrame} from './server-frame.js'
 import {turn,dist2,mix,clamp} from './geo.js'
+import {isBike} from './cycles/catalogue.js'
 import {factoryOrder} from './coach/catalogue.js'
 
 const round=n=>Math.round(n*1000)/1000
@@ -22,7 +23,8 @@ export function pose(g,paused){
     car:v?{id:v.id,model:v.model??0,variant:v.variant??v.model??0,scheme:v.scheme??factoryOrder(v).scheme,
       trim:{operator:v.operator??null,finish:v.finish??null,livery:v.livery??null,
         rack:!!v.rack,legacy:!Number.isInteger(v.variant),lights:!!v.headlights,
-        steer:round(v.wheelAngle||0),travel:round(v.travel||0)},
+        steer:round(v.wheelAngle||0),travel:round(v.travel||0),
+        ...isBike(v)?{crank:round(v.crank||0),effort:v.sprinting?2:v.pedalling?1:0,brake:!!v.brake}:{}},
       ride:round(v.ride||0),pitch:round(v.pitch||0),bank:round(v.bank||0)}:null}
 }
 
@@ -49,6 +51,10 @@ export class PeerMotion{
       pitch:mix(l.car.pitch,r.car.pitch,f),bank:mix(l.car.bank,r.car.bank,f)}:null
     if(car?.trim&&r.car.trim)car.trim={...car.trim,
       steer:mix(car.trim.steer,r.car.trim.steer,f),travel:mix(car.trim.travel,r.car.trim.travel,f)}
+    // Pedals cross angle zero every turn. Interpolating the raw angles
+    // would kick the remote rider backwards through a full revolution.
+    if(car?.trim?.crank!=null&&r.car.trim?.crank!=null)
+      car.trim.crank+=turn(car.trim.crank,r.car.trim.crank)*f
     return {...l,car,p:[mix(l.p[0],r.p[0],f),mix(l.p[1],r.p[1],f)],
       y:mix(l.y,r.y,f),yaw:l.yaw+turn(l.yaw,r.yaw)*f,speed:mix(l.speed,r.speed,f)}
   }

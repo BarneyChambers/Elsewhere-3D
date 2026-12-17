@@ -244,7 +244,7 @@ export function action(g,m){
     if(!Number.isInteger(m.model)||m.model<0||m.model>=1000||
       m.scheme!=null&&(!Number.isInteger(m.scheme)||m.scheme<0||m.scheme>99))return false
     if(Object.keys(g.vehicles).filter(id=>id.startsWith('explore/car/')).length>=36){
-      g.message('This world already has 36 custom cars.')
+      g.message('This world already has 36 custom vehicles.')
       return false
     }
     const result=spawnCar(g,m.model,m.scheme,m.code)
@@ -277,7 +277,7 @@ export function action(g,m){
   if(cmd==='bay'){
     const pump=atPump(g)||g.space.nearby(g.p,'fixtures',6.6).find(f=>f.type==='garage'&&f.id===source)
     const {finish,livery}=m
-    if(!garageVisit(g,pump)||!['fill','can','repair','rack','paint','tour','tyres','wash'].includes(k))return false
+    if(!garageVisit(g,pump)||!['fill','charge','can','repair','rack','paint','tour','tyres','wash'].includes(k))return false
     if(k==='paint'&&(!Number.isInteger(finish)||!coats[finish]||!Number.isInteger(livery)||!liveries[livery]))return false
     return !!serviceBay(g,pump,k,finish,livery)
   }

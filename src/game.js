@@ -1,3 +1,6 @@
+import {mountBike} from './cycles/mount.js'
+import {isBike,isPedal} from './cycles/catalogue.js'
+import {bikePrompt,dismount,integrateCycles,luggageName} from './cycles/access.js'
 import {isLooseRoad,roadWidth} from './road-profile.js'
 import {restoreRuns,trackDrive} from './road-tests.js'
 import {standardRules,legacyRules} from './world-rules.js'
@@ -10,7 +13,7 @@ import {Wildlife} from './wildlife.js'
 import {hasRegrown,plotPrompt} from './fieldwork.js'
 import {restoreRoll,recoverVehicle} from './rollover.js'
 import {cars} from './car-models.js'
-import {footprint,reachPoint} from './coach/plan.js'
+import {coachPlan,footprint,reachPoint} from './coach/plan.js'
 import {garageOccupied} from './garage-parking.js'
 import {inGarage} from './garage-space.js'
 import {restoreModel,visiblePaint,paintName} from './paint-range.js'
@@ -65,7 +68,7 @@ import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
 
-const fields=('seed nonce mode slot postcard testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments tradeskills trailPack finishedShelves prepared finds prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode slot postcard testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments tradeskills trailPack finishedShelves prepared finds prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   // Clock edits, sleep, travel and restored games all cross the same water levels.
@@ -188,6 +191,7 @@ export class Game extends Survival{
       if(this.vehicles[v.id]||(v.homeGarage||v.layby)&&garageOccupied(this,v))continue
       this.vehicles[v.id]={...v,generated:true,type:'car',u:facing(v.yaw),fuel:30+roll(hash(v.id),17)*41,hp:100,v:0}
     }
+    integrateCycles(this,d)
     integrateAircraft(this,d)
     integrateCaravans(this,d)
     for(const t of Object.values(this.caravans))if(tileAt(t.p)===d.key&&(!this.driving||this.driving!==t.puller)){
@@ -276,7 +280,7 @@ export class Game extends Survival{
     if(!this.mission&&this.mode!=='explore'){
       siteRelay(this)
       const fwd=facing(this.camYaw)
-      if(!Object.values(this.vehicles).some(v=>dist2(v.p,this.p)<100**2)){
+      if(!Object.values(this.vehicles).some(v=>!isBike(v)&&dist2(v.p,this.p)<100**2)){
         const spot=a.safeSpot(add(this.p,fwd,34),2.53,true,28)
         if(spot)this.vehicles['car/'+this.nonce]={id:'car/'+this.nonce,p:spot,y:a.height(spot),yaw:this.camYaw,u:fwd,type:'car',paint:0x765443,model:1,fuel:52,hp:100,v:0}
       }
@@ -490,7 +494,7 @@ export class Game extends Survival{
     if(this.driving){
       const car=this.vehicles[this.driving]
       const pump=atPump(this)
-      this.prompt={item:car,action:'exit',label:'Leave vehicle',pump};return
+      this.prompt={item:car,action:'exit',label:isBike(car)?'Dismount':'Leave vehicle',pump};return
     }
     const view=interactionView(this)
     let best=windowTarget(this,2.4,false,view)||null
@@ -561,6 +565,7 @@ export class Game extends Survival{
     if(camp)push(camp,'camper',camp.name+'  ·  Make camp',2)
     if(!this.room||inGarage(this.room,this.p))for(const car of Object.values(this.vehicles)){
       if(!this.canReachCar(car))continue
+      if(isBike(car)){push(car,'car',bikePrompt(car),3.74);continue}
       const action=car.tumble?'Right vehicle':car.hp<=0?'Disabled':car.fuel<=0?'Out of fuel':'Drive'
       const paint=visiblePaint(car)
       const badge=paint?'  ·  '+paintName(paint):''
@@ -641,20 +646,25 @@ export class Game extends Survival{
   bootSource(){
     const car=this.targetCar()
     if(!car||!this.canReachCar(car)||roadSpeed(car)>.35)return
+    if(isBike(car)){
+      const plan=coachPlan(car)
+      return {...manifest(car),capacity:plan.capacity,p:car.p,name:carName(car)+' · '+luggageName(plan)}
+    }
     return {...manifest(car),capacity:luggageLimit(car),p:add(car.p,car.u,.19-footprint(car).w*.5),
       ...shipment(car.operator,carName(car)+' · Boot')}
   }
   boot(){
     const car=this.targetCar()
     if(!this.canReachCar(car)){this.message('Move closer to a drivable vehicle');return}
-    if(roadSpeed(car)>.35){this.message('Stop to access the boot');return}
+    if(roadSpeed(car)>.35){this.message(isBike(car)?'Stop to access luggage':'Stop to access the boot');return}
     const f=this.bootSource()
-    this.sound('boot');this.openLoot(f)
+    this.sound(isBike(car)?'pack':'boot');this.openLoot(f)
     return f
   }
   get carRestWarning(){
     const v=this.vehicles[this.driving]
     if(!v||this.flight||this.pilot||this.board)return 'Get settled in the driver’s seat first'
+    if(isBike(v))return 'Dismount and find a place to rest'
     if(v.tumble)return 'Right the car before sleeping'
     const trailer=linked(this,v)
     if(v.airborne||v.rolling||v.burnout||this.speed>.12||roadSpeed(v)>.12||Math.abs(v.spin)>.018||
@@ -674,33 +684,42 @@ export class Game extends Survival{
   }
   serviceVehicle(item,fromBoot){
     const equipment=items[item]?.vehiclePart
-    if(!equipment&&!['service','fuel','wrench'].includes(item))return false
+    if(!equipment&&!['service','fuel','wrench','cell'].includes(item))return false
     const car=fromBoot?this.vehicles[fromBoot.vehicle]:this.targetCar()
     if(!this.canReachCar(car)){this.message('Stand beside a usable vehicle');return false}
     if(car.tumble){this.message('Right the vehicle before servicing it');return false}
     if(roadSpeed(car)>.35){this.message('Stop before servicing the vehicle');return false}
+    const charge=item==='cell'
+    if(charge&&(!isBike(car)||!coachPlan(car).electric))return false
+    if(isBike(car)){
+      const p=coachPlan(car)
+      if(equipment){this.message('That part fits cars only');return false}
+      if(item==='fuel'&&(p.pedal||p.electric)){
+        this.message(p.pedal?'Bicycles use pedal power':'Open luggage to fit a battery');return false
+      }
+    }
     if(equipment)return installPart(this,car,item,fromBoot)
     const tyre=item==='service'?worstTyre(car):-1
-    const patch=item==='wrench',repair=item!=='fuel',key=repair?'hp':'fuel'
+    const patch=item==='wrench',repair=item!=='fuel'&&!charge,key=repair?'hp':'fuel'
     if(patch){
       if(!this.bag.wrench){this.message('Carry a workshop wrench');return false}
       if(car.hp>=65){this.message('Use a repair kit above 65% condition');return false}
       if(!this.bag.scrap&&!fromBoot){this.message('One scrap required');return false}
       item='scrap'
     }
-    if(tyre<0&&car[key]>=99.5){this.message(repair?'Vehicle already in good condition':'Tank already full');return false}
+    if(tyre<0&&car[key]>=99.5){this.message(charge?'Battery full':repair?'Vehicle already in good condition':'Tank already full');return false}
     const boot=this.cache['boot/'+car.id]
     if(this.bag[item])this.give(item,-1)
     else if(fromBoot&&boot?.[item])change(boot,item,-1)
-    else{this.message(patch?'One scrap required':repair?'Requires a vehicle repair kit':'Requires a fuel can');return false}
+    else{this.message(charge?'Requires a battery':patch?'One scrap required':repair?'Requires a vehicle repair kit':'Requires a fuel can');return false}
     if(tyre>=0)restoreTyre(car,tyre)
     car.modified=true
-    car[key]=patch?Math.min(65,car.hp+14+this.skill('drive')):Math.min(100,car[key]+(repair?45:44))
+    car[key]=charge?100:patch?Math.min(65,car.hp+14+this.skill('drive')):Math.min(100,car[key]+(repair?45:44))
     if(repair&&car.dents)car.dents=car.dents.map(n=>car.hp===100?0:Math.max(0,n-(patch?.115:.416)))
     this.train('drive',repair?3:1)
     if(!this.driving)this.gesture={name:'Fixing_Kneeling',length:1.16}
-    this.sound(repair?'craft':'pour')
-    this.message((repair?'Condition  ·  '+Math.round(car.hp):'Fuel  ·  '+fuelPercent(car))+'%')
+    this.sound(charge?'light':repair?'craft':'pour')
+    this.message(charge?'Battery recharged':(repair?'Condition  ·  '+Math.round(car.hp):'Fuel  ·  '+fuelPercent(car))+'%')
     this.updateContext()
     return true
   }
@@ -708,9 +727,13 @@ export class Game extends Survival{
     if(this.driving){
       if(this.hornUntil>this.time)return
       this.hornUntil=this.time+.93
-      const twin=this.vehicles[this.driving].airhorn
+      const v=this.vehicles[this.driving]
+      if(isPedal(v)){
+        this.horde.hear(this.p,27,1.7);this.sound('cycleBell');return
+      }
+      const twin=v.airhorn
       this.horde.hear(this.p,twin?186:119,twin?5:4)
-      this.sound(twin?'airhorn':'horn');this.message(twin?'Twin air horns':'Sounded horn',1.36)
+      this.sound(isBike(v)?'bikeHorn':twin?'airhorn':'horn');this.message(twin?'Twin air horns':'Sounded horn',1.36)
     }else{
       this.horde.hear(this.p,74,2);this.sound('call');this.message('Called out')
     }
@@ -731,22 +754,31 @@ export class Game extends Survival{
     this.sound('light')
   }
   drive(v){
+    const bike=isBike(v)&&coachPlan(v)
     if(this.driving){
+      if(v.id!==this.driving)return
+      if(bike&&roadSpeed(v)>.71){this.message('Brake to a stop before dismounting');return}
       if(v.tumble&&(!v.tumble.rest||roadSpeed(v)>.12)){this.message('Wait for the vehicle to stop');return}
       if(roadSpeed(v)>1.48||v.airborne){this.message('Stop before getting out');return}
       const room=this.space.room(v.p)
-      const spot=this.space.safeSpot(exitPoint(v),.41,true,5,inGarage(room,v.p)?room:null,this.space.publicFloor(v.p,v.y)?.y)
-      if(!spot){this.message('No room beside the car');return}
+      const spot=bike?dismount(this,v):this.space.safeSpot(exitPoint(v),.41,true,5,inGarage(room,v.p)?room:null,this.space.publicFloor(v.p,v.y)?.y)
+      if(!spot){this.message(bike?'No room to dismount':'No room beside the car');return}
       resetCar(v);v.headlights=v.highBeam=false;v.parked=true;this.velocity=[0,0]
       this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot,v.y)
-      this.board=v.tumble?null:boarding(this,v,true)
+      this.board=bike?mountBike(this,v,true):v.tumble?null:boarding(this,v,true)
+      if(bike)this.sprint=false
     }else{
       if(!this.canReachCar(v))return
       if(v.tumble){recoverVehicle(this,v);return}
-      if(v.hp<=0||v.fuel<=0){this.boot();return}
+      if(v.hp<=0||!bike.pedal&&v.fuel<=0){this.boot();return}
       loadCargo(this,v)
-      this.board=boarding(this,v)
-      shedCargo(this,v)
+      this.board=bike?mountBike(this,v):boarding(this,v)
+      if(!bike)shedCargo(this,v)
+      if(bike){
+        this.y=v.y;this.speed=0;this.pitch=this.cockpit?.174:.189
+        v.gear=v.manual||1
+        this.message(bike.pedal?'W pedal · Shift sprint · Space brake · Q bell':'W throttle · S brake · V rider view',3)
+      }
       if(v.incident){delete v.incident;v.signal=0}
       v.parked=false;v.headlights=this.dark||this.torch
       this.torch=false;this.focus=false;this.sprint=false
@@ -757,7 +789,7 @@ export class Game extends Survival{
     const t=linked(this,v)
     if(t){t.modified=true;settleCaravan(this.space,t,v)}
     noteTapes(this)
-    this.sound(this.board?'carOpen':'carClose');this.reindex()
+    this.sound(bike?this.driving&&!bike.pedal&&!bike.electric?'bikeStart':'mountBike':this.board?'carOpen':'carClose');this.reindex()
   }
   damageCar(n){
     const v=this.vehicles[this.driving]

@@ -111,7 +111,7 @@ export class MotorBand{
     const p=coachPlan(v,wreck),geom=assemble(p,this.lod)
     const record={key,p,frame:-1,matrix:new Matrix4(),active:true,
       solid:solid.put(geom.solid,oldest?.solid),glass:glass?.put(geom.glass,oldest?.glass),
-      shadow:{axle:[p.axles[0],p.axles.at(-1)],z:p.track+p.tyreWidth*.5,centreWheel:p.key==='trike',span:p.L*.5-.46}}
+      shadow:{axle:[p.axles[0],p.axles.at(-1)],cycle:p.cycle,sidecar:p.sidecar,z:p.cycle?p.pedal?.094:.182:p.track+p.tyreWidth*.5,centreWheel:p.key==='trike',span:p.L*.5-.46}}
     records.set(key,record)
     return record
   }

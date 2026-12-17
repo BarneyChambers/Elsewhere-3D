@@ -8,6 +8,10 @@ import {lever} from '../src/gearbox.js'
 import {cabins,shiftPoint} from '../src/cabin.js'
 import {onStair,stairHeight} from '../src/stairs.js'
 import {carDoors} from '../src/boarding.js'
+import {cycles} from '../src/cycles/catalogue.js'
+import {footPoint,gripPoint} from '../src/cycles/rig.js'
+import {buildOrder,orderVehicle} from '../src/coach/catalogue.js'
+import {coachPlan} from '../src/coach/plan.js'
 import {carRotation} from '../src/driver.js'
 import {Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -25,6 +29,70 @@ async function rig(name){
   const mesh=scene.getObjectByProperty('isSkinnedMesh',true)
   return new Survivor({material:()=>({defines:{}})},name,{root:scene,mesh,animations})
 }
+test('riders keep both hands on steered grips and both boots on moving pedals or pegs',async()=>{
+  const heights={hiker:.161,fisherman:.151,'female-mechanic':.141}
+  for(const [name,height] of Object.entries(heights)){
+    const actor=await rig(name),g=world({mode:'explore',outfit:name})
+    for(const {key} of cycles){
+      const v=orderVehicle(buildOrder('low-tide',key))
+      const p=coachPlan(v)
+      Object.assign(v,{p:[0,0],y:0,u:[1,0],yaw:Math.PI/2,v:4,hp:100,fuel:100})
+      g.camYaw=g.yaw=v.yaw;g.driving=v.id;g.vehicles[v.id]=v
+      const label=name+' / '+key
+      for(const angle of [-.44,0,.44]){
+        for(let n=0;n<(p.pedal?6:1);n++){
+          v.wheelAngle=angle;v.crank=Math.PI*n/3;v.pedalling=p.pedal
+          actor.root.position.set(0,0,0)
+          actor.pose(g,n/10,1/60);actor.root.updateMatrixWorld(true)
+          for(const arm of actor.driver.arms){
+            const grip=arm.palm.clone().applyMatrix4(arm.hand.matrixWorld)
+            assert(grip.distanceTo(new Vector3(...gripPoint(p,arm.side,angle)))<.005,label+' hand')
+          }
+          for(const [i,leg] of actor.feet.legs.entries()){
+            const boot=new Vector3().setFromMatrixPosition(leg.boot.matrixWorld)
+            const [x,y,z]=footPoint(p,i?1:-1,v.crank)
+            assert(boot.distanceTo(new Vector3(x-(p.pedal?.061:.046),y+height,z))<.005,label+' foot')
+          }
+        }
+      }
+    }
+  }
+})
+
+test('sidecar boots stay inside the footwell and taking the helmet off restores the head',async()=>{
+  for(const name of ['hiker','fisherman','female-mechanic']){
+    const actor=await rig(name),g=world({mode:'explore',outfit:name})
+    const {mesh}=actor,geo=mesh.geometry,original=geo.index.array.slice()
+    const feet=[]
+    for(let i=0;i<geo.attributes.position.count;i++){
+      const bone=mesh.skeleton.bones[geo.attributes.skinIndex.getX(i)]
+      if(/Foot|Toe/.test(bone.name))feet.push(i)
+    }
+    assert(feet.length)
+    for(const key of ['sidecar','outfit','superbike','citybike']){
+      const v=orderVehicle(buildOrder('10',key)),p=coachPlan(v)
+      Object.assign(v,{p:[0,0],y:0,u:[1,0],yaw:Math.PI/2,v:3,hp:100,fuel:100})
+      g.camYaw=g.yaw=v.yaw;g.driving=v.id;g.vehicles[v.id]=v
+      g.p=[0,0];g.y=0;g.passenger=p.sidecar
+      actor.root.position.set(0,0,0)
+      actor.pose(g,0,1/60);actor.root.updateMatrixWorld(true)
+      assert.equal(actor.helmet.mesh.parent,actor.head)
+      assert.notDeepEqual(geo.index.array,original)
+      if(p.sidecar){
+        for(const i of feet){
+          const a=new Vector3().fromBufferAttribute(geo.attributes.position,i)
+          mesh.applyBoneTransform(i,a).applyMatrix4(mesh.matrixWorld)
+          assert(a.y>.298&&a.x-p.seatX<.752&&Math.abs(a.z-p.sideZ)<.278,name+' / '+key)
+        }
+      }
+      g.driving=null;g.passenger=false
+      actor.pose(g,.5,1/60)
+      assert(!actor.helmet.mesh)
+      assert.deepEqual(geo.index.array,original)
+    }
+  }
+})
+
 function clearance(actor,g){
   const mesh=actor.mesh,pos=mesh.geometry.attributes.position,v=new Vector3()
   actor.root.updateMatrixWorld(true)

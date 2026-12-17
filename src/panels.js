@@ -1,3 +1,5 @@
+import {coachPlan} from './coach/plan.js'
+import {isBike} from './cycles/catalogue.js'
 import {fieldLog} from './field-log.js'
 import {shelterPanel} from './shelter-care.js'
 import {herdPanel} from './husbandry.js'
@@ -371,8 +373,9 @@ export function panel(app){
       const f=app.data,a=g.cache[f.id]||{},context=priceContext(g)
       title=f.name;tag='Search   /   '+g.load.toFixed(1)+' of '+g.capacity.toFixed(1)+' kg';size=f.storage?'wide':''
       const car=f.vehicle&&g.vehicles[f.vehicle]
+      const bike=car&&isBike(car)&&coachPlan(car)
       const fridge=f.fitting==='fridge'
-      const storage=f.capacity?(car?'Boot':f.caravan?'Locker':fridge?'Fridge':f.stall?'Storage':'Pack')+' · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
+      const storage=f.capacity?(bike?'Luggage':car?'Boot':f.caravan?'Locker':fridge?'Fridge':f.stall?'Storage':'Pack')+' · '+weight(a).toFixed(1)+' / '+f.capacity+' kg':'Storage'
       const cooling=fridge?'<p class="note" role="status">'+esc(fridgeStatus(g,f.id))+'</p>'+
         (needsBattery(g,f.id)?g.bag.cell?button('powerFridge','Fit battery · 12 h','bolt'):
           '<p class="note">Bring a battery in your backpack for 12 hours of cooling.</p>':''):''
@@ -380,15 +383,18 @@ export function panel(app){
         if(id==='wrench')return g.bag.wrench&&amount<65?
           '<button class="button" data-do="service:wrench" '+(g.bag.scrap||a.scrap?'':'disabled')+'>'+icon('craft')+'<span>'+(g.bag.scrap||a.scrap?'Patch +'+Math.min(14+g.skill('drive'),Math.ceil(65-amount))+'% · 1 scrap':'Needs 1 scrap')+'</span></button>':''
         const enough=g.bag[id]||a[id]
-        const info=id==='service'?'Requires a repair kit':'Requires a fuel can'
-        return `<button type="button" class="button" data-do="service:${id}" ${!enough||amount>=99.5?'disabled':''}>${icon(ico)}<span>${amount>=99.5?(id==='fuel'?'Tank full':'Good condition'):enough?label:info}</span></button>`
+        const info=id==='cell'?'Requires a battery':id==='service'?'Requires a repair kit':'Requires a fuel can'
+        return `<button type="button" class="button" data-do="service:${id}" ${!enough||amount>=99.5?'disabled':''}>${icon(ico)}<span>${amount>=99.5?(id==='cell'?'Battery full':id==='fuel'?'Tank full':'Good condition'):enough?label:info}</span></button>`
       }
       if(f.caravan)tag='Touring  /  '+(f.attached?'Hitched':'Parked')+'   ·   Sleeps two'
-      if(car){tag=conditionTag(car);size='wide bootSheet'}
+      if(car){
+        tag=bike?bike.type.name+'   /   '+Math.ceil(car.hp)+'% condition'+(bike.pedal?'':'   ·   '+Math.ceil(car.fuel)+(bike.electric?'% charge':'% fuel')):conditionTag(car)
+        size='wide bootSheet'
+      }
       const camp=f.caravan?'<div class="vehicleService">'+button('camp:cook','Cook on stove','fire')+
         button('camp:rest','Rest 4 h','camp')+button('camp:pin','Mark camp','map')+'</div>':''
-      const rest=car&&g.driving===car.id?button('carSleep','Sleep in car · 2 h','camp','','<kbd>Shift O</kbd>'):''
-      body=camp+wreckStrip(g,f)+(car?gearStrip(g,car,a)+`<div class="vehicleService">${action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
+      const rest=car&&!bike&&g.driving===car.id?button('carSleep','Sleep in car · 2 h','camp','','<kbd>Shift O</kbd>'):''
+      body=camp+wreckStrip(g,f)+(car?(bike?'':gearStrip(g,car,a))+`<div class="vehicleService">${bike.electric?action('cell','Fit battery','bolt',car.fuel):bike.pedal?'':action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
         cooling+jobPanel(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}<div class="list">${displayBag(g,a,'take',context,f)}</div></section>
         ${f.storage?'<section><h3>Backpack · '+g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg</h3><div class="list">'+displayBag(g,g.bag,'stow',context)+'</div></section>':''}</div>`+
         (f.storage?'<p class="note">Select an item to move one between storage and your backpack.</p>':'')+
@@ -408,7 +414,7 @@ export function panel(app){
         size='wide wildSheet'
       }
       if(app.group==='Cars'){
-        title='Motor book';tag='Survivor journal   /   '+app.motorCount+' of '+carRange.length+' chassis driven'
+        title='Motor book';tag='Survivor journal   /   '+app.motorCount+' of '+carRange.length+' chassis driven · '+app.riddenCount+' of 90 bikes ridden'
         size='wide motorSheet'
       }
       if(app.group==='Tapes'){

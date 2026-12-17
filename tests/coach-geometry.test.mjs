@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {DoubleSide,Matrix4,Mesh,MeshBasicMaterial,Raycaster,Scene,ShaderMaterial,Vector3} from 'three'
 import {bodies,buildOrder,orderVehicle,orderCode,readOrder} from '../src/coach/catalogue.js'
 import {draft} from '../src/coach/plan.js'
+import {cycles} from '../src/cycles/catalogue.js'
+import {wheelTurns} from '../src/cycles/rig.js'
 import {assemble} from '../src/coach/assembly.js'
 import {M,joint} from '../src/coach/mesh.js'
 import {MotorBand} from '../src/coach/pool.js'
@@ -69,6 +71,53 @@ test('all body builders emit finite indexed geometry, grounded wheels and consis
   assert.ok(middle<near*.55)
   assert.ok(far<middle*.4)
 })
+test('every bike keeps its rolling radius, steering and pedal pivots through three detail levels',()=>{
+  let close=0,middle=0,far=0
+  for(const {key} of cycles){
+    const order=buildOrder('Field',key),p=draft(order),v=orderVehicle(order)
+    const counts=[]
+    for(let lod=0;lod<3;lod++){
+      const {solid,glass}=assemble(p,lod)
+      counts.push(inspect(solid,p,lod)+inspect(glass,p,lod))
+      const {position, jointData:j}=solid.attributes
+      const floor=new Map(),parts=new Set()
+      for(let i=0;i<position.count;i++){
+        const k=j.getW(i)
+        parts.add(k)
+        if(k===joint.front||k===joint.rear||k===joint.sidecar){
+          floor.set(k,Math.min(floor.get(k)??Infinity,position.getY(i)))
+          const [x,y]=k===joint.front?p.hubFront:p.hubRear
+          if(Math.abs(j.getY(i)-y)>.001||k!==joint.sidecar&&Math.abs(j.getX(i)-x)>.001)
+            assert.fail(key+' shifted axle')
+        }
+      }
+      assert.equal(floor.size,p.sidecar?3:2,key)
+      for(const value of floor.values())assert(Math.abs(value)<.008,key+' tyre height')
+      if(!lod){
+        assert(parts.has(joint.fork))
+        assert.equal(parts.has(joint.tiller),p.cargoFork)
+        assert.equal(parts.has(joint.crank),p.pedal,key)
+        assert.equal(parts.has(joint.pedal),p.pedal,key)
+      }
+      solid.dispose();glass?.dispose()
+    }
+    assert(counts[2]<counts[1]&&counts[1]<counts[0]&&counts[0]<18000,key+' triangle budget')
+    close+=counts[0];middle+=counts[1];far+=counts[2]
+    Object.assign(v,{crank:1.14,travel:16.37,wheelAngle:-.299,v:12.75,rpm:91,gear:4})
+    const state=new Float32Array(columns*4)
+    writeState(state,0,p,v,{running:true,driver:true,cockpit:true})
+    assert(state.every(Number.isFinite))
+    assert.deepEqual(state.slice(20,24),new Float32Array(wheelTurns(p,v,true)))
+    assert(Math.abs(state[28]-45.9)<.001)
+    assert.equal(state[30],4)
+    assert.equal(state[32],1)
+    assert.equal(state[55],2)
+    writeState(state,0,p,v)
+    assert.equal(state[32],0)
+  }
+  assert(middle<close*.56)
+  assert(far<middle*.39)
+})
 test('a seed rebuilds identical parts, including its wreck. Repainting leaves every vertex in place',()=>{
   for(const key of ['sedan','supercar','military','pickup','ambulance','brass','citybus']){
     const order=buildOrder('Ember',key)
@@ -88,9 +137,10 @@ test('a seed rebuilds identical parts, including its wreck. Repainting leaves ev
 })
 test('articulated loads, wheel joints, cabin controls, glazing, emergency and working lights are emitted',()=>{
   const types=new Set(),pivots=new Set()
-  for(const key of ['pickup','police','ambulance','citybus','wrecker','supercar','plough']){
+  for(const key of ['pickup','police','ambulance','citybus','wrecker','supercar','plough','outfit','cargo']){
     const {solid,glass}=assemble(draft(buildOrder('1',key)))
     for(const geo of [solid,glass]){
+      if(!geo)continue
       const {surfaceData:paint,jointData:links}=geo.attributes
       for(let i=0;i<paint.count;i++){
         types.add(paint.getX(i))

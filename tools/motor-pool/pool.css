@@ -75,6 +75,19 @@ h2{font-size:32px}
 .readout>span+span{border-left:1px solid var(--edge);padding-left:18px}
 .hint{display:flex;align-items:center;letter-spacing:0;text-transform:none;font-size:11px;gap:7px;color:var(--quiet)}
 .hint em{font-size:18px}
+#riderLine{display:flex;align-items:center;gap:6px;padding:0 0 0 10px;pointer-events:all;color:var(--ink);background:#ffffff57;border:1px solid var(--edge);border-radius:4px}
+#riderLine select{appearance:auto;background:transparent;border:0;cursor:pointer;color:inherit;height:36px;width:auto;padding:0 4px 0 0;font:600 16px var(--sans)}
+#riderLine option{background:#fbfaf4;color:#142a31}
+#riderLine:not([hidden])+.hint{display:none}
+.dark #riderLine{background:#182d34d6}
+@media(max-width:550px){
+  #riderLine{gap:0;padding-left:6px}
+  #riderLine i{display:none}
+  #riderLine select{font-size:14px;height:30px;max-width:94px}
+}
+@media(max-width:367px){
+  .stage:not([data-kind="car"]) .readout span:nth-child(2){display:none}
+}
 .viewBar{grid-row:4;justify-content:space-between;padding:0 18px;height:57px;background:#fbfaf4;border-top:1px solid var(--line);color:#142a31}
 .viewBar button{font-size:16px;border-radius:3px;padding:6px 11px}
 .viewBar button:hover:enabled{background:#e9e7dd;color:#142a31}
@@ -196,7 +209,30 @@ footer i svg{width:22px}
 #batch{display:flex;gap:6px;width:min(24vw,283px)}
 #batch input{width:0;flex:1}
 #batch button{padding:0 13px}
-#groups{gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:20px;padding-bottom:18px}
+.kinds{display:flex;align-items:stretch;gap:2px;border:1px solid var(--line);padding:3px;background:#e5e5db;border-radius:5px;min-height:41px;grid-column:1/-1}
+.kinds button{flex:1;font-size:16px;border-radius:3px;gap:6px;padding:4px;color:#435354}
+.kinds button i svg{width:21px;height:21px}
+.kinds button[aria-pressed=true]{background:var(--ink);color:#fff}
+.kinds button[aria-pressed=true] i{color:#ff8b64}
+#basic{gap:14px}
+.collectionBar{display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:20px;padding-bottom:18px}
+#ranges{width:342px}
+#groups{gap:8px;flex-wrap:wrap}
+#stage[data-kind=motorbike] h1,#stage[data-kind=bicycle] h1{font-size:clamp(34px,3.8vw,68px)}
+#stage[data-kind=motorbike] #vehicle,#stage[data-kind=bicycle] #vehicle{height:calc(100% - 163px);top:76px}
+#parts.bike{gap:7px}
+#parts.bike select{padding-block:7px}
+@media(min-width:761px) and (max-height:851px){#basic{gap:10px}#basic .asideTop{padding-bottom:9px}.kinds{min-height:37px}}
+@media(max-width:940px){.kinds button{font-size:15px;gap:4px}}
+@media(max-width:760px){
+ #basic .fields{grid-row:3/5}
+ #stage[data-kind=motorbike] h1,#stage[data-kind=bicycle] h1{font-size:clamp(25px,5vw,33px)}
+ #stage[data-kind=motorbike] #vehicle,#stage[data-kind=bicycle] #vehicle{height:calc(100% - 138px);top:56px}
+ #ranges{width:100%}.kinds button{font-size:17px}
+}
+@media(max-width:570px){#basic .fields{grid-row:auto}.kinds button{font-size:16px}}
+@media(max-width:405px){#stage[data-kind=motorbike] h1,#stage[data-kind=bicycle] h1{font-size:24px}.kinds button{gap:3px}.kinds button i svg{width:18px}}
+
 #groups button{padding:8px 14px;background:#ffffff4d;border-radius:3px;border:1px solid var(--line)}
 #groups button[aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink)}
 #grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,263px),1fr));gap:19px}

@@ -1,3 +1,4 @@
+import {isBike} from './cycles/catalogue.js'
 import {clamp,heading} from './geo.js'
 import {carSpec} from './range.js'
 import {shedCargo} from './mantle.js'
@@ -7,7 +8,7 @@ import {weight} from './items.js'
 // that a straight rear impact is centred even if one corner is seen first.
 export function carPair(v,deck,tune){
   const b=deck.v
-  const dx=b.p[0]-v.p[0],dz=b.p[1]-v.p[1]
+  const dx=b.p[0]-v.p[0]-b.u[1]*(deck.offset||0),dz=b.p[1]-v.p[1]+b.u[0]*(deck.offset||0)
   const x=dx*v.u[0]+dz*v.u[1],z=dz*v.u[0]-dx*v.u[1]
   const c=v.u[0]*b.u[0]+v.u[1]*b.u[1],s=v.u[0]*b.u[1]-v.u[1]*b.u[0]
   const l=tune.halfLength||2.164,w=v.tumble?.width||tune.halfWidth
@@ -46,7 +47,7 @@ export function carPair(v,deck,tune){
 }
 
 function wake(g,b,wreck){
-  if(g.serverReplica&&b.traffic)return false
+  if(isBike(b)||g.serverReplica&&b.traffic)return false
   // An occupied car already has a physics owner. Apply the collision
   // impulse without zeroing its motion or integrating it a second time.
   if(g.driverOf?.(b.id))return true

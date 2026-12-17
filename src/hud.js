@@ -1,3 +1,5 @@
+import {bikeInstruments,bikeKeys,rideDisplay} from './cycles/hud.js'
+import {bikeType,isBike,hasSidecar} from './cycles/catalogue.js'
 import {throughGlasses} from './observations.js'
 import {minimap} from './minimap.js'
 import {peerMarker} from './peer-view.js'
@@ -167,6 +169,7 @@ function hitchDial(g,v){
 }
 function instruments(g){
   const v=g.vehicles[g.driving]
+  if(isBike(v))return bikeInstruments(g,v)
   const shift=!v.tumble&&shiftHint(v)
   const gear=v.gear===-1?'R':v.manual?'M'+v.manual:v.gear||'N'
   const state=v.tumble?(v.tumble.rest?'Overturned':v.tumble.recover!=null?'Righting':'Rolling'):!v.hp?'Disabled':!v.fuel?'Empty':v.airborne?'Air':v.burnout?'Burnout':v.handbrake?'Handbrake':v.brake?'Braking':v.slip>.51?'Sliding':v.roadLabel||v.surface||'Parked'
@@ -182,6 +185,8 @@ function instruments(g){
 }
 function helpKeys(g){
   if(g.driving){
+    const v=g.vehicles[g.driving]
+    if(isBike(v))return bikeKeys(g,v)
     if(g.vehicles[g.driving]?.tumble)return '<div>Map <kbd>M</kbd></div><div>Horn <kbd>Q</kbd></div>'
     const unhitch=g.vehicles[g.driving]?.tow?'<div>Detach trailer <kbd>Backspace</kbd></div>':''
     const manual=g.vehicles[g.driving]?.manual
@@ -201,7 +206,7 @@ function helpKeys(g){
   }
   const camera=g.mode==='explore'&&(g.room||g.walkView)?
     '<div>'+(g.walkView?'Shoulder view':'Eye level')+' <kbd>Shift K</kbd></div>':''
-  return camera+(g.mode==='explore'?'<div>Spawn car <kbd>Shift V</kbd></div>':'')+'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'
+  return camera+(g.mode==='explore'?'<div>Cars & bikes <kbd>Shift V</kbd></div>':'')+'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'
 }
 export function drawHud(g,view,settings,metrics){
   const chart=settings.minimap!==false&&!$('hud').hidden
@@ -240,7 +245,10 @@ export function drawHud(g,view,settings,metrics){
   const tape=g.driving&&!g.flight&&g.deck?.playing?recording(g.deck.id):null
   const now=tape?`<div class="nowPlaying"><span>♪</span> ${esc(tape.name)} <b>${runTime(g.deck.at)}</b></div>`:''
   update('time',`${speed?'<span class="rateBadge">'+speed+'</span>':''}${icon(g.dark&&g.weather==='Clear'?'energy':g.weather.toLowerCase(),18)}${g.date}<div class="tiny">Day ${pad2(g.day)}  /  ${esc(g.weather)} · ${Math.round(g.degrees)}°C</div>${now}`)
-  update('wheelLoad',g.telemetry&&g.driving&&!g.vehicles[g.driving]?.tumble&&!g.flight?wheelDisplay(g.vehicles[g.driving],g.roadClock):'')
+  const vehicle=g.driving&&g.vehicles[g.driving]
+  const display=vehicle&&!vehicle.tumble&&!g.flight&&
+    (isBike(vehicle)?g.bikeTelemetry&&rideDisplay:g.telemetry&&wheelDisplay)
+  update('wheelLoad',display?display(vehicle,g.roadClock):'')
   const readout=!cockpit&&ammoReadout(g)
   update('ammoHud',readout?.bar||'')
   update('loadNotice',readout?.message||'')
@@ -261,7 +269,7 @@ export function drawHud(g,view,settings,metrics){
     update('needs','');update('condition','');update('directions','');update('prompts','')
     update('hotbar','<div class="action"><kbd>Space</kbd> Up &nbsp; <kbd>C</kbd> Down &nbsp; <kbd>Shift</kbd> Fast &nbsp; <kbd>Z</kbd> Slow &nbsp; <kbd>U</kbd> Land</div>')
     $('reticle').className=''
-    update('hints',settings.hints?'<div>Speed <kbd>Scroll</kbd></div><div>Level flight <kbd>R</kbd></div><div>Return <kbd>Home</kbd></div><div>Copy view <kbd>V</kbd></div>'+(g.mode==='explore'?'<div>Spawn car <kbd>Shift V</kbd></div>':'')+'<div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>':'')
+    update('hints',settings.hints?'<div>Speed <kbd>Scroll</kbd></div><div>Level flight <kbd>R</kbd></div><div>Return <kbd>Home</kbd></div><div>Copy view <kbd>V</kbd></div>'+(g.mode==='explore'?'<div>Cars & bikes <kbd>Shift V</kbd></div>':'')+'<div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>':'')
   }else{
     drawNeeds($('needs'),g,settings.motion)
     update('hotbar',g.driving?instruments(g):actionSlots(g))
@@ -277,13 +285,13 @@ export function drawHud(g,view,settings,metrics){
     const towHint=!guide?'':guide.attached
       ?guide.ready?'<kbd>Backspace</kbd> Detach trailer':'Stop to detach trailer'
       :(guide.ready?'<kbd>'+(pump?'Shift T':'T')+'</kbd> ':'')+esc(guide.label)
-    const canRide=g.serverReplica&&!g.driving&&g.peer?.car&&Math.hypot(g.p[0]-g.peer.p[0],g.p[1]-g.peer.p[1])<3.75
+    const canRide=g.serverReplica&&!g.driving&&g.peer?.car&&(!isBike(g.peer.car)||hasSidecar(g.peer.car))&&Math.hypot(g.p[0]-g.peer.p[0],g.p[1]-g.peer.p[1])<3.75
     const action=g.passenger?(Math.abs(g.speed)>.35?'Passenger · wait for a stop':'<kbd>E</kbd> Leave passenger seat'):
       canRide?'<kbd>Shift + E</kbd> Ride with '+esc(g.peer.name):
       pump?(g.speed>.35?'Stop for service':'<kbd>T</kbd> '+esc(pump.name)):g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
     const interact=rolled?(rolled.rest&&g.speed<=.12?'<kbd>R</kbd> Right vehicle &nbsp; <kbd>E</kbd> Climb out':rolled.recover!=null?'Righting vehicle':'Wait for the vehicle to stop'):[action,towHint].filter(Boolean).join(' &nbsp; ')
     const riposte=g.melee?.counter?.until>g.time&&settings.hints
-    const boot=g.prompt?.action==='car'?'<kbd>O</kbd> Boot':''
+    const boot=g.prompt?.action==='car'?'<kbd>O</kbd> '+(isBike(g.prompt.item)?'Luggage':'Boot'):''
     const vault=g.seat?.phase==='idle'?'<kbd>Space</kbd> Rest 30 min':g.vaultHint?'<kbd>Space</kbd> '+g.vaultLabel:''
     $('prompts').classList.toggle('seated',!!g.seat)
     update('prompts',g.focus&&g.equip.gun?'':riposte?'<div class="action parry">Counter <kbd>Click</kbd> / <kbd>T</kbd></div>':g.interaction||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
@@ -319,7 +327,7 @@ export function drawHud(g,view,settings,metrics){
   if(!g.flight&&!g.glasses&&!g.pilot&&!g.driving&&!g.firstPerson)for(const car of Object.values(g.vehicles)){
     const d=dist(g.p,car.p)
     if(d>3.3&&d<(g.focus?44:15)&&g.space.cast(g.p,g.y+1.42,car.p,car.y+1.74,.03,car.id)>.98)
-      mark(car.p,car.y+2.17,'waypoint','car')
+      mark(car.p,car.y+(isBike(car)?1.71:2.17),'waypoint',bikeType(car)?.kind||'car')
   }
   if(!g.flight&&!g.glasses&&!g.pilot&&!g.driving&&!g.firstPerson)for(const f of g.space.nearby(g.p,'containers',g.focus?18:5,g.room)){
     if(f.room&&g.room?.id!==f.room||g.cache[f.id]&&!Object.keys(g.cache[f.id]).length)continue

@@ -1611,6 +1611,22 @@ void main(){
      vec2 pos=vec2(dot(delta,car.zw),dot(delta,vec2(-car.w,car.z)));
      float gap=abs(vp.y-plane.x-dot(pos,vec2(plane.y,-plane.z)));
      if(gap>.79)continue;
+     // Negative half-width marks a single-track vehicle. Keep the
+     // contact patches on the centre line, including while leaning.
+     if(axles.w<0.){
+       vec2 tyre=vec2(min(abs(pos.x-axles.x),abs(pos.x-axles.y)),pos.y);
+       vec2 frame=max(abs(pos)-vec2(axles.z*.56,-axles.w*.52),vec2(0.));
+       float bike=(-1.25*axles.w+.078)*exp(-dot(frame,frame)*8.);
+       bike+=.593*exp(-dot(tyre,tyre*vec2(35.,54.)));
+       if(plane.w<0.){
+         vec2 carEdge=max(abs(pos-vec2(-.193,1.014))-vec2(.493,.246),vec2(0.));
+         bike+=.454*exp(-dot(carEdge,carEdge)*6.1);
+         vec2 extra=pos-vec2(axles.x+.308,1.41);
+         bike+=.514*exp(-dot(extra,extra)*32.);
+       }
+       shade=max(shade,bike*(1.-smoothstep(.146,.412,gap)));
+       continue;
+     }
      vec2 edge=max(abs(pos)-axles.zw,vec2(0.));
      float track=plane.w<0.&&pos.x>0.?0.:abs(plane.w);
      vec2 wheel=vec2(min(abs(pos.x-axles.x),abs(pos.x-axles.y)),abs(pos.y)-track);

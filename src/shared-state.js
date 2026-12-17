@@ -1,3 +1,5 @@
+import {isBike,hasSidecar} from './cycles/catalogue.js'
+import {dismount} from './cycles/access.js'
 import {applyShared,restoreCheckpoint,validateCheckpoint} from './coop-save.js'
 import {validateSurvivor} from './survivor-save.js'
 import {gameFormat} from './game.js'
@@ -47,6 +49,10 @@ function verifyShared(game,s){
 }
 
 function releasePosition(g,v,passenger=false,forced=true){
+  if(isBike(v)){
+    const spot=dismount(g,v,passenger)
+    if(spot||!forced)return spot
+  }
   const room=g.space.room(v.p),garage=inGarage(room,v.p)?room:null
   const floor=g.space.publicFloor(v.p,v.y)?.y
   const door=exitPoint(v),side=normal(v.u)
@@ -78,7 +84,7 @@ function disembark(g,forced=false){
   delete g.passengerOrigin
   g.speed=g.vertical=0;g.velocity=[0,0]
   if(spot){g.p=spot;g.y=g.space.ground(spot,v?.y)}
-  g.sound('carClose')
+  g.sound(hasSidecar(v)?'mountBike':'carClose')
   if(!g.dead)g.updateContext()
 }
 function park(v){
@@ -127,7 +133,8 @@ function migrate(world,old){
   for(const [key,v] of Object.entries(old.vehicles)){
     if(!world.vehicles[key]||!key.startsWith('explore/car/'))continue
     let id
-    do{id='explore/car/'+ ++world.serial}while(world.vehicles[id]||old.vehicles[id])
+    const build=key.includes('~')?key.slice(key.lastIndexOf('~')):''
+    do{id='explore/car/'+ ++world.serial+build}while(world.vehicles[id]||old.vehicles[id])
     delete old.vehicles[key]
     old.vehicles[id]=v
     v.id=id
@@ -340,6 +347,9 @@ export class SharedState{
       }
     }
     g.driverOf=id=>this.driverOf(id)
+    g.passengerOf=id=>{
+      for(const [r,player] of this.games)if(player.passenger===id)return r
+    }
     g.passenger=null
     const reach=g.canReachCar.bind(g),context=g.updateContext.bind(g)
     g.canReachCar=v=>!g.passenger&&!!v&&g.vehicles[v.id]===v&&(!g.driverOf(v.id)||g.driverOf(v.id)===role)&&reach(v)
@@ -355,13 +365,14 @@ export class SharedState{
         // Use the original range, garage and line-of-sight checks. Only
         // the occupied-driver restriction differs for a passenger.
         if(!v||v.parked||v.tumble||!stopped(v)||!reach(v))continue
+        if(isBike(v)&&(!hasSidecar(v)||peer.partner?.ride===v.id))continue
         g.passenger=v.id
         g.passengerOrigin=g.p.slice()
         cancelField(g);g.melee.reset(g)
         g.crouch=g.sprint=g.torch=false
         g.vertical=0;g.camYaw=v.yaw
         followDriver(g,v)
-        g.sound('carOpen')
+        g.sound(hasSidecar(v)?'mountBike':'carOpen')
         g.message('Riding as passenger · E to leave when stopped')
         return true
       }

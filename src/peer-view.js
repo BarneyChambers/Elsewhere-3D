@@ -1,3 +1,4 @@
+import {bikeType,hasSidecar} from './cycles/catalogue.js'
 import {Sphere,Vector3} from 'three'
 import {Survivor,outfits} from './survivor.js'
 import {cars} from './car-models.js'
@@ -15,7 +16,7 @@ export function peerMarker(g,view){
   const place=off?(left?'left':'right')+':3%;top:37%;transform:translateY(-50%)':
     'left:clamp(min(42vw,132px),'+(at.x*100).toFixed(2)+'%,max(58vw,100% - 132px));top:clamp(14%,'+(at.y*100).toFixed(2)+'%,79%)'
   const distance=readableDistance(Math.sqrt(dist2(a.p,g.p)+(a.y-g.y)**2))
-  const glyph=off?left?'back':'arrow':a.dead?'skull':a.car?'car':'crew'
+  const glyph=off?left?'back':'arrow':a.dead?'skull':a.car?bikeType(a.car)?.kind||'car':'crew'
   const arrowRight=off&&!left
   return '<span class="target peer" style="'+place+';color:#a9f5de;background:#041c29e6;border-bottom:2px solid #79d9b2;padding:4px 8px;white-space:nowrap">'+
     (arrowRight?'':icon(glyph,16))+'<b style="max-width:min(25vw,14ch);overflow:hidden;text-overflow:ellipsis">'+esc(a.name)+'</b>'+
@@ -67,6 +68,8 @@ export class PeerView{
     v.model=car.model;v.variant=trim?.legacy?undefined:car.variant;v.scheme=car.scheme
     v.operator=trim?.operator??undefined;v.finish=trim?.finish??undefined;v.livery=trim?.livery??undefined
     v.rack=!!trim?.rack;v.headlights=!!trim?.lights;v.wheelAngle=trim?.steer||0;v.travel=trim?.travel||0
+    v.v=a.speed||0;v.crank=trim?.crank||0;v.brake=!!trim?.brake
+    v.pedalling=!!trim?.effort;v.sprinting=trim?.effort===2
     v.ride=car.ride||0;v.pitch=car.pitch||0;v.bank=car.bank||0
     v.p=a.p;v.y=a.y;v.yaw=a.yaw
     v.u[0]=Math.sin(a.yaw);v.u[1]=-Math.cos(a.yaw)
@@ -74,12 +77,15 @@ export class PeerView{
   }
   sync(view,g,dt,shadow){
     const a=g.peer
-    if(!a||a.passenger){
+    const passenger=a?.passenger&&a.passenger===g.driving&&g.vehicles[g.driving]
+    const chair=hasSidecar(passenger)
+    if(!a||a.passenger&&!chair){
       if(this.outfit)this.reset()
       return null
     }
-    const d=dist2(a.p,g.p)+(a.y-g.y)**2
-    const loaded=d<170**2&&g.space.get(a.p)
+    const at=chair?passenger:a
+    const d=dist2(at.p,g.p)+(at.y-g.y)**2
+    const loaded=d<170**2&&g.space.get(at.p)
     const car=loaded?this.vehicle(a):null
     // Beyond the detailed cabin only the instanced body is visible.
     if(!loaded||d>(car?[15,26,39][view.quality]:68)**2||g.photo?.hide&&g.photo.subject==='free'){
@@ -93,26 +99,28 @@ export class PeerView{
     if(!this.actor)return car
     const {root}=this.actor,s=this.pose,visible=root.visible
     if(!visible)view.scene.add(root)
-    view.pos(a.p,a.y,root.position)
+    view.pos(at.p,at.y,root.position)
     root.visible=true
-    if(!car)shadow.set(root.position.x,a.y,root.position.z,1)
+    if(!car&&!chair)shadow.set(root.position.x,a.y,root.position.z,1)
     // Keep the interpolated root at display rate. Sample the expensive
     // skeleton and boot placement less often when it occupies few pixels.
     this.elapsed+=dt
-    if(!car&&!s.driving&&visible&&this.elapsed<(d>35**2?1/12:d>14**2?1/24:0)){
+    if(!car&&!chair&&!s.driving&&visible&&this.elapsed<(d>35**2?1/12:d>14**2?1/24:0)){
       root.rotation.y=Math.PI-a.yaw
       return null
     }
-    s.p=a.p;s.y=a.y;s.yaw=s.camYaw=a.yaw;s.time=g.time
-    s.speed=car||a.paused?0:a.speed
+    s.p=at.p;s.y=at.y;s.yaw=s.camYaw=at.yaw;s.time=g.time
+    s.speed=car||chair||a.paused?0:a.speed
     s.velocity[0]=Math.sin(a.yaw)*s.speed;s.velocity[1]=-Math.cos(a.yaw)*s.speed
     s.crouch=a.crouch;s.air=a.air;s.immersion=a.immersion||0;s.swimming=s.immersion>.28
-    s.driving=car?'peer':null
+    s.vehicles.peer=chair?passenger:this.car
+    s.passenger=chair
+    s.driving=car||chair?'peer':null
     s.dead=a.dead;s.deathTime=a.dead?(s.deathTime??g.time):null
     s.rain=g.rain;s.dark=g.dark;s.degrees=g.degrees??16;s.space=g.space
     // Space.level registers collision and loot. Use the camera's read-only
     // floor cache instead, even if the peer is standing upstairs.
-    const room=car?null:g.space.room(a.p)
+    const room=car||chair?null:g.space.room(a.p)
     s.room=room?.stairs?view.flightLevel(room,storey(room.stairs,a.y)):room
     this.actor.pose(s,g.time,this.elapsed)
     this.elapsed=0

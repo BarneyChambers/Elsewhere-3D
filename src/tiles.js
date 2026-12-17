@@ -1,3 +1,4 @@
+import {parkCycles} from './cycles/street.js'
 import {streetPatch} from '../Elsewhere/src/traffic-network.js'
 import {onIslandShelf} from '../Elsewhere/src/isles.js'
 import {fieldSurvey} from '../Elsewhere/app/field-survey.js'
@@ -384,6 +385,7 @@ class Sector {
     if(mask)out.terrainMaterials=this.terrainMaterials
     if(this.formations.length)out.formations=this.formations
     openParking(this,out.caravans)
+    parkCycles(this,out)
     out.streets=this.streets
     if(this.junctions.length)out.junctions=this.junctions.filter(j=>hits(j.box,this.box)).map(({p,box,surface})=>({p,box,surface}))
     out.fieldwork=fieldSurvey(this.world,this.origin)

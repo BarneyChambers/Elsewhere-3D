@@ -1,3 +1,4 @@
+import {isBike} from './cycles/catalogue.js'
 import {assignSeries} from './range.js'
 import {paintRoll} from './paint-range.js'
 import {classics} from './classics.js'
@@ -88,6 +89,7 @@ export function deliveryStock(f,stock,seed){
 // The initial freight is part of the vehicle's mass even before the first
 // transfer. Searching or painting a vehicle later never rerolls the cargo.
 export function manifest(v){
+  if(isBike(v))return {id:'boot/'+v.id,vehicle:v.id,kind:'bag',storage:true,stockId:v.basket}
   return {id:'boot/'+v.id,vehicle:v.id,kind:'car',storage:true,operator:v.operator,...(v.model>=4?{model:v.model}:{})}
 }
 export function loadCargo(g,v){

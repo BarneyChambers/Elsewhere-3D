@@ -1,3 +1,4 @@
+import {bikeType} from './cycles/catalogue.js'
 import {hash,random} from './geo.js'
 import {carSpec} from './range.js'
 
@@ -11,7 +12,7 @@ const makePlates=()=>{
 export const plates=makePlates()
 export function plateIndex(v){
   const id=typeof v.source==='string'?v.source:String(v.id??'')
-  const at=id.lastIndexOf('~EM1-')
+  const at=Math.max(id.lastIndexOf('~EM1-'),id.lastIndexOf('~EB1-'))
   // Match the style and stamp across the studio, garage, save and room.
   // A fleet made from one catalogue seed still gets different plates.
   const end=at<0?-1:id.indexOf('-',at+5)
@@ -19,7 +20,7 @@ export function plateIndex(v){
 }
 export const registration=v=>plates[plateIndex(v)]
 export const odometer=v=>2000+hash(v.id)%97000+Math.floor((v.metres||0)/1000)
-export const carName=v=>v.nick||carSpec(v).name
+export const carName=v=>v.nick||bikeType(v)?.name||carSpec(v).name
 
 export function nameCar(v,label){
   const value=String(label||'').replace(/\s+/g,' ').trim().slice(0,24)

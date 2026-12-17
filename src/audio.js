@@ -1,3 +1,5 @@
+import {bikeSound} from './cycles/sound.js'
+import {isBike,isPedal} from './cycles/catalogue.js'
 import {revs} from './engine-sound.js'
 import {airframes} from './airframes.js'
 import {worstTyre} from './tyre-condition.js'
@@ -20,7 +22,7 @@ export class Sound{
   reset(){
     this.tapes?.stop()
     this.cool.clear();this.timers={};this.shore=null;this.fire=null
-    this.car=null;this.throttle=null;this.lastDrive=undefined;this.motorSpeed=0;this.sliding=false;this.last=undefined
+    this.car=null;this.rideId=null;this.throttle=null;this.lastDrive=undefined;this.motorSpeed=0;this.sliding=false;this.last=undefined
     this.tension=0;this.side=false;this.crowd=null;this.motif=0;this.reel=null
     this.lastBolt=null;this.lure=null;this.field=new Field(this)
   }
@@ -108,7 +110,7 @@ export class Sound{
     const plan=planCue(event,g,rel,amp,this.random,follow)
     if(!plan||t<(this.cool.get(plan.key)??0))return false
     this.cool.set(plan.key,t+plan.spacing)
-    const room=g?.room?(g.room.hall?.811:g.room.store?.649:.467):g?.driving?.146:.031
+    const room=g?.room?(g.room.hall?.811:g.room.store?.649:.467):g?.driving&&!isBike(g.vehicles?.[g.driving])?.146:.031
     plan.room=room
     if(event==='bodyFall')plan.delay=.209
     const ok=this.mixer.play(plan,rel,follow)
@@ -216,7 +218,7 @@ export class Sound{
     m.finish()
   }
   environment(g,t,air){
-    const m=this.mixer,indoor=!!g.room,cab=!!g.driving
+    const m=this.mixer,indoor=!!g.room,cab=!!g.driving&&!isBike(g.vehicles?.[g.driving])
     const elevation=g.flight?g.flight.y-air.elevation:0,low=elevation<73
     if(low&&this.due('local',t,.496)){
       this.shore=shore(g);this.fire=hearth(g)
@@ -265,6 +267,12 @@ export class Sound{
     const m=this.mixer,v=g.vehicles[g.driving]
     const mix=drivingMix(v,((v?.v||0)-this.motorSpeed)/dt)
     this.motorSpeed=v?.v||0
+    if(isBike(v)){
+      this.car=this.throttle=null;this.sliding=false
+      bikeSound(this,g,v,mix,t)
+      return
+    }
+    this.rideId=null
     if(mix?.running){
       if(this.car!==v.id){
         if(mix.speed<1)this.play('engineStart',g)
@@ -303,7 +311,7 @@ export class Sound{
   survivor(g,t){
     if(g.flight||g.dead)return
     if(g.health<34&&this.due('heart',t,.638+g.health*.009))this.play('heart',g)
-    if(!g.driving&&g.stamina<43&&this.due('breath',t,.753+g.stamina*.009,1.031+g.stamina*.014)){
+    if((!g.driving||isPedal(g.vehicles?.[g.driving]))&&g.stamina<43&&this.due('breath',t,.753+g.stamina*.009,1.031+g.stamina*.014)){
       this.play('breath',g,null,clamp((54-g.stamina)/40))
     }
     if(g.lure?.until>g.time){

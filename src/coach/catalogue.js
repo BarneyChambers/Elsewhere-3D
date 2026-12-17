@@ -2,6 +2,7 @@
 // Never use the row number as a save key. New coachbuilders can be added in
 // any order without changing a vehicle already built from a stamped code.
 import {hash,roll} from '../../Elsewhere/src/math.js'
+import {cycles,cycleIndex,bikeSlot,bikeChassis,bikeCode,readBikeCode} from '../cycles/catalogue.js'
 import {range,series} from '../range.js'
 import {schemes,paintRoll} from '../paint-range.js'
 import {fittingCode,unpackFittings} from './fittings.js'
@@ -131,6 +132,8 @@ export const bodies=Object.entries(sections).flatMap(([group,rows])=>rows.map(
 ))
 export const bodyIndex=new Map(bodies.map(b=>[b.key,b]))
 export const categories=Object.keys(sections)
+export const collection=[...bodies,...cycles]
+export const typeFor=key=>bodyIndex.get(key)??cycleIndex.get(key)
 const models=bodies.map(b=>range.filter(m=>m.model===b.model&&b.styles.includes(m.style)))
 const hex=n=>n.toString(16).padStart(8,'0')
 
@@ -142,9 +145,9 @@ export function fingerprint(seed){
 const randomAt=(stamp,key)=>roll(hash(key,parseInt(stamp.slice(0,8),16)),parseInt(stamp.slice(8),16))
 export function buildOrder(seed,key,paint){
   const stamp=fingerprint(seed)
-  const type=bodyIndex.get(key)??bodies[Math.floor(randomAt(stamp,'body')*bodies.length)]
+  const type=typeFor(key)??bodies[Math.floor(randomAt(stamp,'body')*bodies.length)]
   const pool=models[bodies.indexOf(type)]
-  const variant=pool[Math.floor(randomAt(stamp,'line/'+type.key)*pool.length)].number
+  const variant=type.kind?bikeSlot:pool[Math.floor(randomAt(stamp,'line/'+type.key)*pool.length)].number
   const scheme=Number.isInteger(paint)&&schemes[paint]?paint:
     type.palette[Math.floor(randomAt(stamp,'enamel/'+type.key)*type.palette.length)]
   return {key:type.key,stamp,variant,scheme}
@@ -158,6 +161,7 @@ const fields=['profile','rim','stance','lamp','grille','wing']
 export const adjustments=['length','width','roof','rake','base','tyre']
 const colour=n=>n.toString(16).padStart(6,'0')
 export function orderCode({key,stamp,variant,scheme,spec,fit=0}){
+  if(cycleIndex.has(key))return bikeCode({key,stamp,scheme,spec})
   const parts=['EM1',key,stamp,variant,scheme]
   if(spec||fit){
     spec??={}
@@ -179,6 +183,7 @@ export function orderCode({key,stamp,variant,scheme,spec,fit=0}){
 }
 export function readOrder(text){
   if(typeof text!=='string'||text.length>80)return
+  if(/^eb1-/i.test(text.trim()))return readBikeCode(text.trim(),schemes)
   const m=/^em1-([a-z]+)-([0-9a-f]{16})-(\d{1,3})-(\d{1,2})(?:-([0-9a-e][0-9ab][0-9a-f][0-9ab][0-7][0-4])(?:([0-9a-f]{6})([0-9a-f]{6})([0-9]))?(?:-([0-9a-f]{12}))?(?:-x([0-9a-f]{6}))?)?$/i.exec(text.trim())
   if(!m)return
   const key=m[1].toLowerCase(),variant=+m[3],scheme=+m[4],type=bodyIndex.get(key)
@@ -236,7 +241,7 @@ export function customOrder(v){
   const at=id.lastIndexOf('~')
   if(at<0)return
   const order=readOrder(id.slice(at+1))
-  if(order&&order.variant===series(v).number)return order
+  if(order&&(cycleIndex.has(order.key)?bikeChassis(v):order.variant===series(v).number))return order
 }
 export function factoryOrder(v,wreck=false){
   const id=coachID(v),line=series(v),k=line.model

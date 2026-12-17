@@ -303,7 +303,7 @@ export class Survival {
     }
     if(f.outfit)return {} // A stale menu cannot restock a collected body.
     if(f.caravan)return campStock(f)
-    const basic=f.pickup?{}:contents(f.id,f.kind,this.seedInt,this.skill('forage'))
+    const basic=f.pickup?{}:contents(f.stockId??f.id,f.kind,this.seedInt,this.skill('forage'))
     const bag=includeParcel(this,f,addStock(f,basic,this.seedInt))
     if(f.id===this.mission?.cache){
       change(bag,'fuse',1);change(bag,'cell',1);bag.warden=1;change(bag,'ammo',28)

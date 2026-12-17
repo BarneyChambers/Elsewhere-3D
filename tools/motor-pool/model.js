@@ -4,6 +4,7 @@ import {orderCode} from '../../src/coach/catalogue.js'
 import {motorFragment} from '../../src/coach/shader.js'
 import {joint,M} from '../../src/coach/mesh.js'
 import {doorRotation} from '../../src/coach/mounts.js'
+import {mountPart,bikeClips} from './motion.js'
 import {download,fileName} from './gallery.js'
 
 // Bake the real finish into a portable texture. Each triangle gets a padded
@@ -39,6 +40,7 @@ void main(){
   gl_FragColor=vec4(base*ao,opacity);
 }`
 
+const names={8:'Fork',9:'Front wheel',10:'Rear wheel',11:'Crank',13:'Stand',14:'Sidecar wheel',15:'Bars'}
 function charts(studio,opts){
   const out=[],a=new T.Vector3(),b=a.clone(),c=a.clone(),ab=a.clone(),ac=a.clone()
   for(const mesh of studio.loaded){
@@ -48,6 +50,7 @@ function charts(studio,opts){
       let A=ix[i],B=ix[i+1],C=ix[i+2]
       const component=part.getW(A)
       if(component===joint.carrier&&!opts.rack||component===joint.load&&!opts.load)continue
+      if(component===joint.stand&&opts.roll)continue
       a.fromBufferAttribute(pos,A);b.fromBufferAttribute(pos,B);c.fromBufferAttribute(pos,C)
       if(ab.subVectors(b,a).cross(ac.subVectors(c,a)).lengthSq()<1e-16)continue
       const u=b.distanceTo(c),v=c.distanceTo(a),w=a.distanceTo(b)
@@ -60,8 +63,8 @@ function charts(studio,opts){
       const glass=mesh.material===studio.glass
       const layer=glass?'Window':mat===M.letter||mat===M.logo?'Transfer':mat===M.chrome?'Chrome':'Paint'
       const side=part.getZ(A)<0?'left':'right'
-      const name=component===joint.wheel?'Wheel '+side+' '+part.getX(A).toFixed(2):
-        component===joint.door?'Door '+side:component===joint.rim?'Steering wheel':component===joint.shift?'Gear lever':'Body'
+      const name=component===joint.pedal?'Pedal '+side:names[component]??(component===joint.wheel?'Wheel '+side+' '+part.getX(A).toFixed(2):
+        component===joint.door?'Door '+side:component===joint.rim?'Steering wheel':component===joint.shift?'Gear lever':'Body')
       out.push({geo,A,B,C,sx,sy,layer,name})
     }
   }
@@ -146,7 +149,25 @@ function exportedMesh(list,studio,order,map){
       if(kind===joint.wheel&&anchor.x>0)rotation.setFromAxisAngle(up,-state[anchor.z<0?20:21])
       if(kind===joint.rim)rotation.setFromAxisAngle(steering,state[22]*.799)
       if(kind===joint.shift)rotation.setFromAxisAngle(new T.Vector3(0,0,1),state[23])
-      nodes.set(key,{name,layer,anchor,rotation,positions:[],uv:[]})
+      if(studio.p.cycle){
+        const spin=new T.Vector3(0,0,1)
+        if(kind===joint.fork||kind===joint.front){
+          const [x,y]=studio.p.motion
+          rotation.setFromAxisAngle(new T.Vector3(x,y,0),-state[20])
+        }
+        if(kind===joint.tiller)rotation.setFromAxisAngle(up,-state[20])
+        if(kind===joint.front||kind===joint.sidecar||kind===joint.rear||kind===joint.crank){
+          const angle=kind===joint.front?state[21]:kind===joint.crank?state[23]:state[22]
+          rotation.multiply(new T.Quaternion().setFromAxisAngle(spin,-angle))
+        }
+      }
+      const pivot=anchor.clone()
+      if(kind===joint.pedal){
+        const d=Math.sign(anchor.z)*studio.p.crankLength
+        pivot.x+=d*(Math.cos(state[23])-1)
+        pivot.y-=d*Math.sin(state[23])
+      }
+      nodes.set(key,{kind,name,layer,anchor,pivot,rotation,positions:[],uv:[]})
     }
     const group=nodes.get(key),pos=geo.attributes.position
     for(const id of [A,B,C]){
@@ -156,7 +177,9 @@ function exportedMesh(list,studio,order,map){
     const margin=pad+.5,l=(x+margin)/size,r=(x+w-margin)/size,b=(y+margin)/size,t=(y+h-margin)/size
     group.uv.push(l,b,r,b,r,t)
   }
-  for(const {name,layer,anchor,rotation,positions,uv} of nodes.values()){
+  const parts=new Map()
+  for(const part of nodes.values()){
+    const {name,layer,pivot,rotation,positions,uv}=part
     if(!materials.has(layer)){
       const glass=layer==='Window',chrome=layer==='Chrome'
       const mat=new T.MeshStandardMaterial({map,side:T.DoubleSide,metalness:chrome?.65:.067,
@@ -170,9 +193,13 @@ function exportedMesh(list,studio,order,map){
     geo.computeVertexNormals()
     const mesh=new T.Mesh(geo,materials.get(layer))
     mesh.name=name+' / '+layer
-    mesh.position.copy(anchor);mesh.quaternion.copy(rotation)
-    root.add(mesh)
+    if(studio.p.cycle)mountPart(parts,root,mesh,part)
+    else{
+      mesh.position.copy(pivot);mesh.quaternion.copy(rotation)
+      root.add(mesh)
+    }
   }
+  if(studio.p.cycle)root.animations=bikeClips(root,parts,studio.p,state)
   root.updateMatrixWorld(true)
   return root
 }
@@ -181,7 +208,7 @@ export async function saveModel(studio,order,opts){
   arrange(list)
   const map=artwork(list,studio),root=exportedMesh(list,studio,order,map)
   try{
-    const bytes=await new GLTFExporter().parseAsync(root,{binary:true})
+    const bytes=await new GLTFExporter().parseAsync(root,{binary:true,animations:root.animations})
     download(new Blob([bytes],{type:'model/gltf-binary'}),fileName(order)+'.glb')
   }finally{
     root.traverse(node=>{node.geometry?.dispose();node.material?.dispose()})

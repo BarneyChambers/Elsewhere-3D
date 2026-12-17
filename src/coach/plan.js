@@ -1,3 +1,5 @@
+import {cyclePlan} from '../cycles/plan.js'
+import {cycleIndex} from '../cycles/catalogue.js'
 import {dropAt,roofCurve} from './passenger.js'
 import {clamp} from '../../Elsewhere/src/math.js'
 import {cabins} from '../cabin.js'
@@ -104,6 +106,7 @@ function equipment(o,r){
 // A single set of stations drives the body, openings, glazing, door pivots,
 // wheel wells, wearable surfaces, clearance checks and the far silhouette.
 export function draft(order,{street=!!order.fit,wreck=false,legacy=order.fit===2}={}){
+  if(cycleIndex.has(order.key))return cyclePlan(order)
   const type=bodyIndex.get(order.key),{key,model:k,form}=type
   const line=series({model:k,variant:order.variant}),bounds=carBounds({model:k,variant:order.variant})
   const r=stream(order,'stations'),fit=vehicleFit[k],c=cabins[k],has=names=>oneOf(key,names)
@@ -240,6 +243,7 @@ export function doorMount(p){
 export function footprint(v){
   if(!commissioned(v))return carBounds(v)
   const p=coachPlan(v)
+  if(p.cycle)return p.sidecar?{w:p.L,d:p.w+p.left,h:p.top,offset:p.offset}:{w:p.L,d:2*p.w,h:p.top}
   const top=v.rack?Math.max(p.payload.top,rackPosition(p).h+.343):p.payload.top
   return {w:p.L,d:p.payload.width*2+.132,h:top+.04}
 }
@@ -252,6 +256,7 @@ export function reachPoint(v,p){
   return [v.p[0]+x*along,v.p[1]+z*along]
 }
 export function rackPosition(p){
+  if(p.cycle)return {x:p.rear,h:p.seat,length:.34}
   const b=p.cabEnd,f=p.crown
   if(p.box)return {x:(p.R+p.rear)*.5,h:p.cargoTop+.025,length:Math.min(1.92,p.rear-p.R-.27)}
   if(p.open||p.key==='targa'){
@@ -263,6 +268,7 @@ export function rackPosition(p){
 }
 export function upperProfile(p){
   const {R,F,front,crown,top,roof,cabEnd,rear,sill,peak,nose,tail}=p
+  if(p.cycle)return [R,p.rr,rear,2*p.rr,p.seatX,p.seat,Math.min(p.barX,front-.02),top,front,2*p.fr,F,p.fr]
   const {a,b,deck,landing,h:base}=p.payload
   if(p.key==='airport')return [R,base,a+.231,base+.021,crown-.033,landing,F,landing]
   if(p.key==='ladder')return [R,roof-.186,a+.448,roof-.186,a+.617,deck,F,deck]

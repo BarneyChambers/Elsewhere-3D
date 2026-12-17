@@ -1,3 +1,4 @@
+import {isBike} from './cycles/catalogue.js'
 import {trip,rollStep,settleRoll} from './rollover.js'
 import {clipWheel,wheels} from './tyre-condition.js'
 import {vehicleFit} from './vehicle-surface.js'
@@ -40,7 +41,7 @@ export function impact(g,v,c,speed,sliding,attenuation){
   if(other&&other.id!==v.id){
     const local=sub(p,other.p)
     const x=dot(local,other.u),z=dot(local,normal(other.u))
-    clipWheel(other,vehicleFit[other.model||0],x,z,loss*.73)
+    if(!isBike(other))clipWheel(other,vehicleFit[other.model||0],x,z,loss*.73)
     dent(other,x,z,Math.sqrt(loss/84)*.681)
     other.hp=Math.max(0,other.hp-loss*.73)
   }
@@ -165,6 +166,10 @@ export function looseStep(g,dt){
 }
 
 export function resetCar(v){
+  if(isBike(v)){
+    v.pedalling=v.pushing=v.sprinting=false
+    v.pushTime=v.watts=v.lean=0
+  }
   settleRoll(v)
   if(v.manual)v.manual=1
   delete v.throwAge;delete v.throwDir;delete v.nextGear
