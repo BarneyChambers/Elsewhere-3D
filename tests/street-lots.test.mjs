@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
+import {Space} from '../src/space.js'
 import {layer} from '../src/ground.js'
 import {streetFeatures} from '../src/street-lots.js'
-import {area,bounds,centerBox,contains,dist,intersection,line,point,polygon,segDist2,tile,width} from '../src/geo.js'
+import {add,area,bounds,centerBox,contains,dist,intersection,line,point,polygon,segDist2,sub,tile,unit,width} from '../src/geo.js'
 
 function clearance(ps,road){
   let d=Infinity
@@ -40,7 +41,50 @@ test('angled Salt road keeps a full sidewalk beside the house at every detail le
   assert.deepEqual(original,prior)
 })
 
+test('E37 and its crossing street stay open in Hollow-ULRIC6',()=>{
+  const world=new World('Hollow-ULRIC6'),p=[2620672.5,-9941382],box=centerBox(p,65)
+  const id='p1/167/-633/spine/2/bridge/488998'
+  const space=new Space(),sector=new Land(world).generate(...p.map(tile),0)
+  space.add(sector)
+  const main=sector.roads.find(f=>f.tags.ref==='E37')
+  const street=sector.roads.find(f=>f.id===id)
+  const i=main.p.findIndex((b,i)=>i&&intersection(main.p[i-1],b,...street.p))
+  assert.ok(i>0,'E37 crosses the full width of the street')
+  const a=main.p[i-1],b=main.p[i],crossing=intersection(a,b,...street.p).p
+  for(const axis of [unit(sub(b,a)),unit(sub(street.p[1],street.p[0]))]){
+    for(const direction of [-1,1]){
+      const start=add(crossing,axis,-14*direction),end=add(crossing,axis,14*direction)
+      const reached=space.move(start,sub(end,start),space.height(start),1.1,3.4)
+      assert.ok(dist(reached,end)<.01,'road blocked '+dist(reached,end).toFixed(2)+' m before the target')
+    }
+  }
+  for(const zoom of [14,16,19]){
+    const fs=streetFeatures(world,box,zoom),through=fs.find(f=>f.tags.ref==='E37')
+    const ways=fs.filter(f=>f.id===id||f.id===id+'/pavement1')
+    assert.equal(ways.length,zoom===14?1:2)
+    for(const f of ways)assert.ok(layer(f)<layer(through),f.id)
+  }
+  assert.equal(world.query(box,19).find(f=>f.id===id).tags.bridge,'yes')
+})
+
 const read=fs=>streetFeatures({query:()=>fs},centerBox([0,0],80))
+test('water bridges, surveyed decks and ramps ending at a motorway keep their bridge layer',()=>{
+  const motorway=line('E37',[[0,-60],[0,60]],{highway:'motorway'})
+  const tags={highway:'secondary',bridge:'yes',layer:'1'}
+  const deck=line('deck',[[-25,0],[25,0]],tags)
+  const ramp=line('ramp',[[-25,0],[0,0]],{...tags,highway:'motorway_link'})
+  const surveyed={...deck,structure:{start:6}}
+  const stream=line('stream',[[8,-12],[8,12]],{waterway:'stream'})
+  const pond=polygon('pond',[[-14,-5],[-8,-5],[-8,5],[-14,5]],{natural:'water'})
+  for(const fs of [[surveyed,motorway],[ramp,motorway],[deck,motorway,stream],[deck,motorway,pond],[deck,stream]]){
+    assert.ok(layer(read(fs)[0])>layer(motorway))
+  }
+  const [crossing]=read([deck,motorway])
+  assert.ok(layer(crossing)<layer(motorway))
+  assert.equal(layer(deck),12)
+  assert.deepEqual(crossing.tags,deck.tags)
+})
+
 test('junctions respect explicit widths, parking aisles, courtyard holes and entrance pins',()=>{
   const lot=polygon('shop',[[2,2],[20,2],[20,18],[2,18]],{building:'retail'},
     {holes:[[[7,7],[7,11],[11,11],[11,7]]]})

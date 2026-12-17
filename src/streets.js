@@ -419,6 +419,9 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
   })
 }
 export function ways(tile,f){
+  // No deck at this crossing. Rail meshes and their solids would cut
+  // straight across the traffic lanes below the mapped span.
+  if(f.atGrade)return
   const t=f.tags,w=width(t),m=tile.base,n=tile.near
   if(f.pass&&(t.bridge||t.tunnel))return mountainStructure(tile,f)
   if(f.pass&&passConnector(tile,f))return mountainLink(tile,f)

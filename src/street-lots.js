@@ -1,5 +1,5 @@
 import {onIslandShelf} from '../Elsewhere/src/isles.js'
-import {add,area,bounds,centroid,contains,dist2,dot,hits,intersection,lerp,nearest,normal,pad,segDist2,street,sub,unit,vergeWalk,width} from './geo.js'
+import {add,area,bounds,centroid,contains,dist2,dot,hits,inShape,intersection,lerp,nearest,normal,pad,segDist2,street,sub,unit,vergeWalk,water,width} from './geo.js'
 import {surfaceRoads} from './road-profile.js'
 import {highwayStops} from './highway-stops.js'
 
@@ -140,9 +140,45 @@ function refit(f,near){
   return {updated,move}
 }
 
+function crosses(deck,f){
+  if(!hits(deck.box,f.box))return false
+  const area=f.kind==='area'
+  if(area&&inShape(deck.p[0],f))return true
+  for(let i=1;i<deck.p.length;i++){
+    for(let j=area?0:1;j<f.p.length;j++){
+      const hit=intersection(deck.p[i-1],deck.p[i],f.p.at(j-1),f.p[j])
+      if(!hit)continue
+      // A slip road meeting the motorway at its tip is not a crossing.
+      if(!f.tags.highway||dist2(hit.p,deck.p[0])>1e-6&&dist2(hit.p,deck.p.at(-1))>1e-6)return true
+    }
+  }
+  return false
+}
+
+// The atlas splits ways at motorways for routing and map stacking. Without
+// a surveyed deck both roads share the terrain. Resolve the full ways here,
+// before sector clipping, including any parallel pavement or cycleway.
+function groundCrossings(fs){
+  const roads=fs.filter(f=>f.kind==='line'&&f.tags.highway==='motorway'&&!f.tags.bridge&&!f.tags.tunnel)
+  if(!roads.length)return fs
+  let wet,out=fs
+  for(let i=0;i<fs.length;i++){
+    const f=fs[i]
+    if(f.kind!=='line'||!f.tags.highway||!f.tags.bridge||f.structure||f.transit||f.stratum||f.pass)continue
+    if(!roads.some(road=>crosses(f,road)))continue
+    // A single span can cross both a carriageway and an open channel.
+    wet??=fs.filter(g=>g.kind!=='point'&&water(g.tags)&&!g.tags.tunnel&&!g.tags.covered)
+    if(wet.some(g=>crosses(f,g)))continue
+    if(out===fs)out=fs.slice()
+    out[i]={...f,atGrade:true}
+  }
+  return out
+}
+
 export function streetFeatures(world,box,zoom=19,source=world.query(box,zoom)){
   if(onIslandShelf(world,box))return source
-  const fs=highwayStops(world,surfaceRoads(source,world.s),box,zoom),conflicts=corridors(fs,box)
+  const roads=groundCrossings(surfaceRoads(source,world.s))
+  const fs=highwayStops(world,roads,box,zoom),conflicts=corridors(fs,box)
   if(!conflicts)return fs
   const lots=new Map()
   for(const f of fs){

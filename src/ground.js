@@ -42,6 +42,7 @@ export function groundType(t){
 }
 export function layer(f){
   const t=f.tags
+  if(f.atGrade)return lane(t)?9:6
   if(t.bridge || t.man_made==='pier'||t.man_made==='breakwater')return 12
   if(f.kind==='area'){
     if(water(t)) return 5
@@ -116,6 +117,9 @@ function laneDividers(f,o,offset){
 }
 function curve(ctx,f,p,stage,o){
   const t=f.tags,w=width(t)
+  // Lay the approach over the shoulder, then let the through road paint
+  // its uninterrupted surface and markings across the junction.
+  if(f.atGrade&&stage!==1)return
   if(f.abbey&&['bridge','turn','flight','shelf-steps'].includes(f.abbey.kind))return
   if(f.polder&&['pipe','waterbus','bridge','gangway'].includes(f.polder.kind))return
   if(f.hydro&&['dam','crest','penstock','catwalk'].includes(f.hydro.kind))return
@@ -558,7 +562,7 @@ export function paint(tile,res=1024) {
         }
         ctx.restore()
       }
-    } else if(lane(t)||t.bridge) (t.bridge?bridges:roads).push([f,p])
+    } else if(lane(t)||t.bridge) (t.bridge&&!f.atGrade?bridges:roads).push([f,p])
     else if(f.cataract||tile.canyonBeds&&f.widths&&tile.canyons.some(s=>s.channel===f.id)){
       ctx.fillStyle=groundColor(sea,185)
       ctx.fill(brookPath(f,o))
