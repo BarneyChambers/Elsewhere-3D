@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs'
 import {World} from '../Elsewhere/src/world.js'
 import {readWorldSave,saveWorld} from '../Elsewhere/src/saves.js'
 import {Game} from '../src/game.js'
+import {gunIds} from '../src/field-kit.js'
+import {opticChoices,weaponFit} from '../src/weapon-design.js'
 import {postcards,tripState} from '../src/postcards.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {world,advance} from './fixture.mjs'
@@ -33,6 +35,28 @@ function reject(source,change,reason){
   assert.throws(()=>validateSurvivor(clone),reason)
   assert.deepEqual(clone,before)
 }
+
+test('optional sight preferences survive native export independently of ownership and reject malformed records',async()=>{
+  const legacy=start()
+  assert(!legacy.gunOptics)
+  const g=world({saved:legacy})
+  assert.deepEqual(g.gunOptics,{})
+  const selections={}
+  for(const id of gunIds){
+    const choice=opticChoices(id).find(key=>key!==weaponFit(id).opticKey)
+    if(choice)selections[id]=choice
+  }
+  assert(Object.keys(selections).length>0)
+  Object.assign(g.gunOptics,selections)
+  const snapshot=g.snapshot()
+  g.gunOptics.fw045='invalid'
+  const restored=world({saved:await roundTrip(snapshot)})
+  assert.deepEqual(restored.gunOptics,selections)
+  assert.deepEqual(restored.bag,g.bag)
+  for(const bad of [null,[],{fw105:'reflex'},{fw176:'precision'},{fw001:123},{fw044:'invalid'},{fw404:'scope'}]){
+    reject(legacy,s=>{s.gunOptics=bad},/sight/)
+  }
+})
 
 test('every postcard in both modes survives native export, validation and restoration',async()=>{
   for(const {id} of postcards)for(const survival of [false,true]){

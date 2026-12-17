@@ -962,6 +962,14 @@ void main(){
    float sway=sin(p.x*.45+p.z*.38+time*1.64)+.63*sin(p.y*2.7+time*2.31);
    p.xz+=h*(vec2(sway,.65*cos(time*1.35+p.z*.59))+windVelocity*(.106+.045*sway));
  }
+ #ifdef SURVIVOR
+   // Only the eye-view sleeves carry a negative curve. Keep the actual
+   // wrist and grip, letting the upper sleeve fall off the near frame.
+   if(fingerArc.z<0.){
+     vec3 drop=vec3(-.105*fingerArc.w,-.574,.037)*mat3(viewMatrix);
+     p.xyz-=drop*fingerArc.z;
+   }
+ #endif
  vp=p.xyz;
  gl_Position=projectionMatrix*viewMatrix*p;
 }
@@ -2871,7 +2879,7 @@ uniform sampler2D frame;
 uniform sampler2D zBuffer;
 uniform vec2 pixel;
 uniform vec2 sunScreen,portraitLens;
-uniform float sunFacing,boost,damage,lowLife,wetLens,focus;
+uniform float sunFacing,boost,damage,lowLife,wetLens,focus,lensPower;
 uniform int quality;
 varying vec2 st;
 float hash(vec2 p){
@@ -2932,6 +2940,47 @@ vec3 lens(vec3 c,float center,float turn){
  }
  return mix(c,sum/weight,smoothstep(.65,1.81,radius));
 }
+// The ocular and the sight share an optical centre with the camera.
+// Work in square pixels so ultrawide and portrait views stay circular.
+vec3 sightGlass(vec3 c,float grain){
+ float unit=max(pixel.x,pixel.y)/.441;
+ vec2 p=(st-.5)/pixel*unit;
+ float r=length(p);
+ if(r>1.088)return vec3(.009,.011,.014);
+ float fresnel=smoothstep(.45,1.,r);
+ vec3 glass=c*vec3(.975,1.,.993)*(1.-fresnel*.235);
+ glass+=vec3(.025,.071,.084)*smoothstep(.85,1.,r)*(.5+.45*p.y);
+ glass*=1.-.86*smoothstep(.955,1.006,r);
+ // The long glass carries a fine ladder. The short glass uses heavy
+ // duplex posts and a small open circle for tracking moving subjects.
+ vec2 a=abs(p);
+ float hair=max(unit*.52,.00115);
+ float line=min(a.x,a.y);
+ float along=max(a.x,a.y);
+ float width=hair+smoothstep(.37,.46,along)*(lensPower>6.?.004:.008);
+ float mark=max(line-width,.016-along);
+ if(lensPower>6.){
+   float bar=abs(fract(along*20.+.5)-.5)/20.;
+   float major=1.-step(.025,abs(fract(along*10.+.5)-.5)/10.);
+   float len=.012+major*.012;
+   if(p.y<0.&&a.y>a.x)len+=major*along*.14;
+   if(along>.026&&along<.366)mark=min(mark,max(bar-hair,line-len));
+ }else{
+   if(min(a.x,a.y)>.018)mark=min(mark,abs(r-.083)-hair*1.65);
+   if(p.y<-.098&&p.y>-.39)mark=min(mark,max(abs(fract(p.y*8.+.5)-.5)/8.-hair,a.x-.022));
+ }
+ float ink=1.-smoothstep(-unit*.65,unit*.65,mark);
+ glass=mix(glass,vec3(.019,.016,.015),ink);
+ if(r<.988)return glass;
+ // Recessed glass, blued stepped retaining rings and brushed highlights.
+ float glint=pow(max(.0,dot(p,vec2(-.64,.65))),8.);
+ float rings=.12+.48*smoothstep(1.,1.014,r)-.47*smoothstep(1.014,1.022,r)
+   +.20*smoothstep(1.023,1.039,r)-.14*smoothstep(1.039,1.044,r);
+ float ridge=1.-smoothstep(.001,.004,abs(r-1.053));
+ rings+=ridge*.32+.043*cos(840.*r)+grain*.068;
+ vec3 rim=vec3(.009,.011,.014)+vec3(.27,.31,.34)*rings*(.33+glint+.16*p.y)*(1.-smoothstep(1.054,1.081,r));
+ return mix(glass,rim,smoothstep(.99,1.003,r));
+}
 void main(){
  vec3 c=texture(frame,st).rgb;
  if(quality>0)c=smoothEdge(c);
@@ -2976,6 +3025,7 @@ void main(){
  c+=vec3(.022,.032,.046)*shadow+vec3(.018,.009,-.005)*sun;
  c*=1.-vignette*(.31+focus*.72);
  c=clamp(c*boost,0.,1.);
+ if(lensPower>1.)c=sightGlass(c,j);
  c+=vec3(.58,.039,.014)*vignette*(damage*2.+lowLife*.62);
  c+=(j-.5)*.0019;
  gl_FragColor=vec4(c,1.);

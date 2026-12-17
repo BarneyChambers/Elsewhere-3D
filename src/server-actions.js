@@ -5,8 +5,9 @@ import {campSource} from './caravan.js'
 import {canTalk,speak} from './company.js'
 import {maxBatch} from './craft-plan.js'
 import {spawnCar} from './exploration-cars.js'
-import {switchGun} from './field-kit.js'
-import {reloadField} from './field-state.js'
+import {guns,switchGun} from './field-kit.js'
+import {opticChoices,weaponFit} from './weapon-design.js'
+import {reloadField,selectGun} from './field-state.js'
 import {listen} from './field-log.js'
 import {changeFlightSpeed,recall,toggleFlight} from './flight.js'
 import {garmentAction} from './garment-care.js'
@@ -40,6 +41,8 @@ const rounded=n=>Math.round(n*10000)/10000
 
 // Inputs are held controls and edge triggers only. Neither speed, position,
 // interaction distance, tick duration nor inventory is supplied by the client.
+// Shift (run) plus aim are sufficient. The simulation owns the breath cycle,
+// energy cost and sight motion, including the release after exhaustion.
 export function controls(g,i,paused){
   const input={}
   if(!paused&&!g.passenger){
@@ -82,7 +85,7 @@ const keys=new Set([...actionKeys,'KeyC','KeyE','KeyF','KeyO','KeyP','KeyQ','Key
 const menu=new Set(['drop','use','make','batch','take','stow','all','contactAction','buy','sell',
   'trade','garment','shelter','herd',
   'camp','carSleep','finishHome','powerFridge','salvageWheel','service','bay','deck','personal','listen'])
-const pack=new Set(['drop','stack','use','wear','take','deposit','all','bind'])
+const pack=new Set(['drop','stack','use','wear','take','deposit','all','bind','selectGun'])
 export function keyAction(key,shift=false){
   return keys.has(key)?{cmd:'key',k:key,shift:!!shift}:null
 }
@@ -196,6 +199,7 @@ function keyboard(g,key,shift){
 }
 function inventory(g,{kind,k,source,one,count,index}){
   if(!pack.has(kind)||count!==undefined&&(!Number.isSafeInteger(count)||count<1||count>10000))return false
+  if(kind==='selectGun')return selectGun(g,k)
   if(kind==='all')return !!collectNearby(g)
   if(kind==='bind'){
     if(!Number.isInteger(index)||index<0||index>=actionKeys.length||k!==null&&!bindable(k))return false
@@ -226,6 +230,15 @@ export function action(g,m){
   const {cmd,k,source,shift,camYaw,pitch}=m
   if(!safe(cmd)||k!=null&&!safe(k)||source!==undefined&&!safe(source)||
       shift!==undefined&&typeof shift!=='boolean')return false
+  // This command edits a private preference, even for a gun the survivor
+  // has yet to find. Never use it to change view angles or grant equipment.
+  if(cmd==='optic'){
+    const optic=m.optic
+    if(!Object.hasOwn(guns,k)||optic!==null&&!opticChoices(k).includes(optic))return false
+    if(optic===null||optic===weaponFit(k).opticKey)delete g.gunOptics[k]
+    else g.gunOptics[k]=optic
+    return true
+  }
   if(camYaw!==undefined||pitch!==undefined){
     if(!camera(camYaw,pitch))return false
     g.camYaw=camYaw%(2*Math.PI);g.pitch=pitch

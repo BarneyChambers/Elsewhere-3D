@@ -1,4 +1,7 @@
-import {guns,gunIds} from './field-kit.js'
+import {guns,gunIds,starterIds} from './field-kit.js'
+import {armory} from './armory.js'
+import {blades} from './melee-kit.js'
+import {ordnance} from './ordnance.js'
 import {registerFood} from './provisions.js'
 import {registerProducts} from './products.js'
 import {registerTrades} from './trade-goods.js'
@@ -155,12 +158,19 @@ export function change(bag,k,n){
   else bag[k]=a
 }
 for(const id of gunIds){
-  const {name,mass,note}=guns[id]
-  item(id,name,'Equipment',mass,'bolt',{slot:'gun',note})
+  const {name,mass,note,familyName}=guns[id]
+  item(id,name,'Equipment',mass,'bolt',{slot:'gun',note:starterIds.includes(id)?note:familyName+' · '+note})
 }
 item('ammo','Ammo pouch','Supplies',.009,'pack',{note:'A shared reserve for ranged equipment. Your pack total includes the units already loaded.'})
 item('sword','Wayfarer sword','Equipment',.92,'bolt',{slot:'blade',note:'A chipped cavalry sword with a red silk knot. Chain sweeping cuts, guard and counter. Each swing costs stamina.'})
 item('grenade','Orchard grenade','Supplies',.19,'lure',{note:'A battered green souvenir from the orchard depot. Assign to the action bar to throw one. It bounces, then explodes. Keep clear.'})
+for(const [id,{name,mass,note,category}] of Object.entries(blades)){
+  item(id,name,'Equipment',mass,'bolt',{slot:'blade',note:category+' · '+note})
+}
+for(const [id,{name,mass,note,category}] of Object.entries(ordnance)){
+  item(id,name,'Supplies',mass,'lure',{throwable:true,note:category+' · '+note})
+}
+const collection=Object.keys(armory),handTools=Object.keys(blades),throwables=Object.keys(ordnance)
 const pools={
   woodland:'wood wood wood herbs thread worms seed',
   crops:'greens greens seed worms',berry:'berries berries herbs seed',
@@ -196,9 +206,18 @@ export function contents(id,kind,seed,skill=0){
   if(kind==='garden')change(bag,'seed',1)
   if(kind==='medical'&&r()<.55)change(bag,'serum',1)
   if(['crate','parts','car','tools'].includes(kind)&&r()<.61){
-    if(r()<.19)change(bag,gunIds[hash(id,seed+327)%gunIds.length],1)
+    // Preserve every original gun and the next draw for the ammo pouch.
+    // A second stream places district pieces in otherwise unarmed stashes.
+    if(r()<.19)change(bag,starterIds[hash(id,seed+327)%starterIds.length],1)
+    else{
+      const depot=random(hash(id+'/field',seed))
+      if(depot()<.23)change(bag,depot.pick(collection),1)
+    }
     change(bag,'ammo',r.int(4,13))
   }
+  const equipment=random(hash(id+'/equipment',seed))
+  if(['tools','crate','home','bag'].includes(kind)&&equipment()<(kind==='tools'?.22:.083))change(bag,equipment.pick(handTools),1)
+  if(['crate','parts','car'].includes(kind)&&equipment()<(kind==='crate'?.17:.065))change(bag,equipment.pick(throwables),equipment.int(1,2))
   const extra=random(hash(id+'/depot',seed))
   if(['crate','tools','parts','car'].includes(kind)&&extra()<(kind==='crate'?.22:.083))change(bag,'grenade',extra.int(1,3))
   if(['tools','crate','home','bag'].includes(kind)&&extra()<(kind==='tools'?.103:.031))change(bag,'sword',1)

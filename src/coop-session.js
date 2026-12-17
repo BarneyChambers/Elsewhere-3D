@@ -14,14 +14,34 @@ const delay=105
 const ready=socket=>socket?.readyState===1
 const maxQueue=32768
 
+// One optional visual sample rides the existing motion packet. Never
+// transfer inventory, ammunition, targets or gameplay events to this peer.
+function held(g){
+  if(g.dead||g.driving||g.passenger||g.board||g.seat||g.air||g.swimming||g.vault||g.evading||g.interaction||g.flight)return
+  const toss=g.effects?.toss,cut=g.melee?.active
+  if(cut?.kind==='shove')return
+  const id=toss?toss.id||'grenade':g.equip?.gun||g.equip?.blade
+  if(!id)return
+  let phase='idle',t=0
+  if(toss){phase='toss';t=toss.progress}
+  else if(cut&&g.equip.blade){phase=cut.kind;t=cut.age/cut.move.end}
+  else if(g.reload?.id===id){phase='load';t=g.reload.progress}
+  else if(g.shotFX?.id===id&&g.time-g.shotFX.time<1){phase='shot';t=g.time-g.shotFX.time}
+  const sample=[id,round(clamp(g.pitch||0,-1.58,1.58)),!!g.focus,phase,round(clamp(t))]
+  // Only the mounted sight is visible. Other saved preferences stay private.
+  if(g.equip?.gun===id&&g.gunOptics?.[id])sample.push(g.gunOptics[id])
+  return sample
+}
+
 // Absolute doubles preserve precision across the atlas. Send millimetres
 // and milliradians. Checkpoints use a separate, acknowledged message.
 export function pose(g,paused,dedicated=false){
   // Dedicated rooms own the board path and the shared vehicle. The
-  // lightweight relay keeps its original, fixed-size pose contract.
+  // lightweight relay only accepts a vehicle once seated.
   const board=dedicated&&g.board?.bike?g.board:null
   const v=g.vehicles[g.driving||board?.id]
-  return {p:g.p.map(round),y:round(g.y),yaw:round(g.yaw%(2*Math.PI)),
+  const kit=held(g)
+  return {...kit&&{kit},p:g.p.map(round),y:round(g.y),yaw:round(g.yaw%(2*Math.PI)),
     speed:paused?0:round(v?v.v:g.speed),crouch:!!g.crouch,air:!!g.air,
     immersion:round(clamp(g.immersion)),dead:!!g.dead,paused,
     car:v?{id:v.id,...board?{board:{...board},p:v.p,y:v.y,yaw:v.yaw,tip:v.tip}: {},model:v.model??0,variant:v.variant??v.model??0,scheme:v.scheme??factoryOrder(v).scheme,
@@ -63,7 +83,14 @@ export class PeerMotion{
     // would kick the remote rider backwards through a full revolution.
     if(car?.trim?.crank!=null&&r.car.trim?.crank!=null)
       car.trim.crank+=turn(car.trim.crank,r.car.trim.crank)*f
-    return {...l,car,p:[mix(l.p[0],r.p[0],f),mix(l.p[1],r.p[1],f)],
+    const left=l.kit,right=r.kit
+    let kit=left
+    if(left&&right&&left[0]===right[0]){
+      kit=left.slice()
+      kit[1]=mix(left[1],right[1],f)
+      if(left[3]===right[3]&&right[4]>=left[4])kit[4]=mix(left[4],right[4],f)
+    }
+    return {...l,...kit&&{kit},car,p:[mix(l.p[0],r.p[0],f),mix(l.p[1],r.p[1],f)],
       y:mix(l.y,r.y,f),yaw:l.yaw+turn(l.yaw,r.yaw)*f,speed:mix(l.speed,r.speed,f)}
   }
 }

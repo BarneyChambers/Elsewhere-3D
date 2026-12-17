@@ -31,7 +31,9 @@ import {atPump,luggageLimit} from './garage.js'
 import {checkSupplies,installRelay,relayGoal,relayPrompt,relayReward,siteRelay} from './relay.js'
 import {withinReach} from './vicinity.js'
 import {grantKit,hordeAmmo,upgradeKit} from './field-kit.js'
+import {cleanOptics} from './weapon-design.js'
 import {cancelField,restoreLoads,updateField} from './field-state.js'
+import {resetBreath} from './field-motion.js'
 import {fly,eye} from './flight.js'
 import {Melee} from './combat.js'
 import {Effects} from './effects.js'
@@ -70,7 +72,7 @@ import {resetCar,looseStep,parkLoose} from './car-impact.js'
 import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
 
-const fields=('seed nonce mode slot postcard testKit lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments tradeskills trailPack finishedShelves prepared finds prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
+const fields=('seed nonce mode slot postcard testKit loan loanCount lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments tradeskills trailPack finishedShelves prepared finds prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
 export const gameFormat='elsewhere3d/2'
 export class Game extends Survival{
   // Clock edits, sleep, travel and restored games all cross the same water levels.
@@ -157,12 +159,14 @@ export class Game extends Survival{
     }
     this.traffic=new RoadLife(this,saved)
     this.actionBar=restoreBar(this,saved?.actionBar)
+    this.gunOptics=cleanOptics(saved?.gunOptics)
     restoreAircraft(this,saved)
     this.sightings=restoreSightings(saved?.sightings)
     this.livestock=careHistory(this,saved?.livestock)
     this.deck=restoreDeck(saved?.deck)
     noteTapes(this)
     restoreLoads(this,saved?.loaded,!!saved&&this.testKit&&!(saved.kitRevision>=2))
+    resetBreath(this)
     cancelField(this)
   }
   indexBarricades(){
@@ -338,6 +342,7 @@ export class Game extends Survival{
     if(this.rules)state.rules={...this.rules}
     if(state.round?.travellers)state.round={...state.round,travellers:state.round.travellers.map(infectedSnapshot)}
     state.loaded={...this.loaded}
+    if(Object.keys(this.gunOptics).length)state.gunOptics={...this.gunOptics}
     state.actionBar=this.actionBar.slice()
     aircraftSnapshot(this,state)
     if(this.kitRevision)state.kitRevision=this.kitRevision
@@ -438,7 +443,7 @@ export class Game extends Survival{
     this.bag.warden||=1
     if(!this.equip.blade)this.equip.gun||='warden'
     if(this.testKit)this.bag.grenade=Math.max(this.bag.grenade||0,5)
-    cancelField(this);restoreLoads(this)
+    resetBreath(this);cancelField(this);restoreLoads(this)
     this.needsRally=!this.horde.startRound()
     if(this.needsRally){this.ready=false;return}
     this.sound('radio');this.onSave()
@@ -947,7 +952,7 @@ export class Game extends Survival{
       if(this.foot>1.12){this.foot=0;this.sound('splash')}
     }
     if(this.swimming&&this.attack)this.melee.reset(this)
-    if(input.hit&&this.equip.gun)this.horde.shoot()
+    if((input.hit||input.tap)&&this.equip.gun)this.horde.shoot()
   }
   bite(z){
     if(this.melee.block(this,z))return

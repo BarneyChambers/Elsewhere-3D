@@ -1,3 +1,4 @@
+import {weaponRoom} from './weapon-room.js'
 import {sip} from './food-props.js'
 import {packAction} from './server-actions.js'
 import {sowingPlan} from './fieldwork.js'
@@ -85,9 +86,9 @@ function slots(g,selection,groups,valueOf){
     return `<section><div class="invSub"><strong>${title}</strong><small>${test?'No pocket space used':ids.filter(k=>g.bag[k]).length+' / '+ids.length}</small></div>
     <div class="shoulders">${ids.map(id=>g.bag[id]?
       `<button class="shoulderSlot${flag(id===selection,'selected')}${flag(equipped(g)===id,'worn')}" data-inv="pick:${id}" data-held="${id}" draggable="false">
-      ${stamp(id)}<span>${items[id].name}${test?amount(onRack(id,g.bag,true)):''}</span>${binding(g,id)?'<kbd>'+binding(g,id)+'</kbd>':''}</button>`:'<div class="shoulderSlot empty">Empty</div>').join('')}</div></section>`
+      ${stamp(id)}<span>${items[id].name}${test?amount(onRack(id,g.bag,true,g.loan,g.loanCount)):''}</span>${binding(g,id)?'<kbd>'+binding(g,id)+'</kbd>':''}</button>`:'<div class="shoulderSlot empty">Empty</div>').join('')}</div></section>`
   }
-  return grids+section('Shoulders',shoulder)+(g.testKit?section('Playtest rack',Object.keys(rack),true):'')
+  return grids+section('Shoulders',shoulder)+(g.testKit?section('Playtest rack',Object.keys(rack).concat(g.loan||[]),true):'')
 }
 function detail(g,id,valueOf){
   if(id==='torch')return `<div class="invInspect"><div class="invIdentity">${stamp(id)}<div><h3>Torch</h3>
@@ -107,7 +108,7 @@ function detail(g,id,valueOf){
     <p>${esc(id==='seed'?sowingPlan(g).note:i.note)}${care?'<br>'+care+' · J → Condition':''}</p>${benefitLine(i)}
     <div class="invActions">${canUse(i)?clickable(cmd,'use:'+id,cmd+' '+i.name,'gold'):''}
     ${ingredientIn(id,g)?clickable('Recipes','recipes:'+id,'Recipes using '+i.name,canUse(i)?'':'gold'):''}
-    ${clickable('Drop','drop:'+id,'Drop '+i.name)}
+    ${clickable(g.loan===id?'Return':'Drop','drop:'+id,'Drop '+i.name)}
     ${n>1?clickable('Drop stack','stack:'+id,'Drop stack of '+i.name):''}</div>
   </div>`
 }
@@ -124,7 +125,7 @@ function inventoryHTML(g,state,near,selected,sort){
   const label=free<0?(-free)+' over':free?free+' free':'Full'
   return `<div class="locker" role="dialog" aria-modal="true" aria-label="Inventory">
     <div class="invBar"><div><span class="invInlay">${icon('compass',20)} DAY ${String(g.day).padStart(2,'0')}</span><span>${esc(region)}</span></div>
-      <nav><button data-do="craft">${icon('craft',16)} Crafting <kbd>B</kbd></button><button data-do="journal">${icon('book',16)} Journal <kbd>J</kbd></button>
+      <nav><button data-inv="armory" class="armoryButton">Armoury</button><button data-do="craft">${icon('craft',16)} Crafting <kbd>B</kbd></button><button data-do="journal">${icon('book',16)} Journal <kbd>J</kbd></button>
       <button data-do="close" aria-label="Close inventory">Close <kbd>Tab</kbd> ${icon('x',19)}</button></nav></div>
     <div class="invColumns">
       <section class="vicinity invPane" data-zone="drop">
@@ -204,6 +205,11 @@ export function inventory(app){
     g.order=layout.order
     const [cmd,k,id]=key.split(':'),before=g.messages.at(-1)
     const f=sources[Number(k)]?.f
+    if(cmd==='armory'){
+      root.oncontextmenu=root.onpointerdown=root.onpointerup=root.onpointermove=null
+      weaponRoom(app,root,()=>inventory(app))
+      return
+    }
     if(cmd==='bind'){editAction(app,Number(k),one?null:selected);return}
     if(cmd==='sort'){
       app.packSort=k
@@ -224,7 +230,7 @@ export function inventory(app){
       const result=g.use(k)
       if(g.dead)return
       if(!result)g.sound('deny')
-      if(result&&(items[k].place||g.glasses)){app.resume();return}
+      if(result&&(items[k].place||items[k].throwable||g.glasses)){app.resume();return}
     }
     if(cmd==='drop'||cmd==='stack')g.drop(k,cmd==='stack'?count??Math.min(stackSize(k),g.bag[k]):1)
     if(cmd==='all'&&!collectNearby(g))g.sound('deny')
@@ -324,7 +330,7 @@ export function inventory(app){
       if(target.zone==='wear'&&items[held]?.slot&&g.equip[items[held].slot]!==held)perform('use:'+held)
       if(target.zone==='pack'){
         const slot=items[held]?.slot
-        if(slot&&g.equip[slot]===held&&storedCount(held,g.bag,g.equip,g.testKit)===0)perform('use:'+held)
+        if(slot&&g.equip[slot]===held&&storedCount(held,g.bag,g.equip,g.testKit,g.loan,g.loanCount)===0)perform('use:'+held)
         else{
           if(placeStack(g,held,cell,source)){app.packChanged=true;g.sound('moveItem')}
           app.selected=held;inventory(app)

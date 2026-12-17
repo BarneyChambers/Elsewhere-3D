@@ -5,6 +5,8 @@ import {Group,Matrix4,Scene,ShaderMaterial,Vector4} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {PeerView,peerMarker} from '../src/peer-view.js'
 import {Survivor,outfits} from '../src/survivor.js'
+import {propMesh} from '../src/field-props.js'
+import {weaponMaterial} from '../src/weapon-finish.js'
 import {View} from '../src/renderer.js'
 import {Fleet} from '../src/vehicles.js'
 import {world,flat} from './fixture.mjs'
@@ -81,6 +83,50 @@ for(const outfit of Object.keys(outfits))test('remote '+outfit+' walks, jumps, s
   await remote.pending
   assert.equal(mesh.layers.isEnabled(3),false)
   assert(mesh.frustumCulled)
+  const cache=new Map(),before=JSON.stringify([g.bag,g.equip,g.loaded,g.gunOptics])
+  v.props={meshes:cache,material:weaponMaterial({}),get(id,optic){
+    const key=optic?id+'/'+optic:id
+    if(!cache.has(key))cache.set(key,{geometry:propMesh(id,optic),material:this.material})
+    return cache.get(key)
+  }}
+  for(const [id,phase,t] of [['fw190','shot',.08],['fw190','load',.41],['fw107','rising',.41],
+    ['fw144','return',.52],['fw151','toss',.34],['grouse','idle',0]]){
+    g.peer.kit=[id,.1,true,phase,t]
+    v.origin[0]+=100
+    for(let i=0;i<12;i++){
+      g.time+=dt
+      remote.sync(v,g,dt,shadow)
+      root.updateMatrixWorld(true)
+      assert(remote.prop.visible)
+      assert.equal(remote.prop.geometry,cache.get(id).geometry)
+      assert(remote.prop.matrixWorld.elements.every(Number.isFinite))
+      const at=remote.prop.getWorldPosition(root.position.clone())
+      assert(at.distanceTo(root.position)<2.5)
+      if(remote.pose.equip.gun)assert(at.distanceTo(actor.fieldPose.position)<.0001)
+    }
+  }
+  assert.equal(cache.size,5)
+  g.peer.kit=['fw190',.1,true,'idle',0,'precision']
+  remote.sync(v,g,dt,shadow)
+  assert.equal(remote.prop.geometry,cache.get('fw190/precision').geometry)
+  assert.equal(remote.pose.gunOptics.fw190,'precision')
+  g.peer.kit=['fw190',.1,true,'idle',0]
+  remote.sync(v,g,dt,shadow)
+  assert.equal(remote.prop.geometry,cache.get('fw190').geometry)
+  assert(!remote.pose.gunOptics.fw190)
+  assert.deepEqual(v.props.material.uniforms.movement.value.toArray(),[0,0,0,0])
+  assert.equal(JSON.stringify([g.bag,g.equip,g.loaded,g.gunOptics]),before)
+  for(const kit of [undefined,['constructor',0,false,'idle',0],['fw151',0,false,'toss',.6],
+    ['fw176',0,false,'idle',0,'precision'],['fw123',0,false,'idle',0,'reflex']]){
+    g.peer.kit=kit
+    remote.sync(v,g,dt,shadow)
+    assert(!remote.prop.visible)
+  }
+  v.origin[0]=0
+  g.peer.p=[36,0];g.peer.kit=['fw055',0,false,'idle',0]
+  remote.sync(v,g,.2,shadow)
+  assert(!remote.prop.visible)
+  assert.equal(cache.size,6)
   const car={id:'parked',model:2,variant:22,scheme:4,ride:.04,bank:.1,pitch:-.11}
   for(const state of [{},{air:true,y:.53},{crouch:true},{immersion:1,y:-.81},{car},{dead:true}]){
     g.peer={...peer(),outfit,...state}

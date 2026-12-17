@@ -13,7 +13,7 @@ import {hitchGuide} from './tow.js'
 import {linked,camper} from './caravan.js'
 import {items,weight} from './items.js'
 import {actionName,keyCaps} from './action-bar.js'
-import {drawNeeds,ammoReadout} from './vitals.js'
+import {drawNeeds,drawBreath,ammoReadout} from './vitals.js'
 import {recoil} from './field-motion.js'
 import {stamp} from './inventory-art.js'
 import {icon,esc,button} from './icons.js'
@@ -90,11 +90,17 @@ export function compass(g,canvas=$('compass')){
   previous.degrees=degrees;previous.x=x;previous.tint=tint
   previous.ready=canvas.ownerDocument.fonts?.status!=='loading'
 }
+import {dispersion} from './fire-control.js'
+import {gunSight} from './weapon-design.js'
 const pct=n=>Math.round(clamp(n,0,100))
 function combatSight(g){
   if(g.driving||g.seat)return 'hide'
-  if(g.equip.gun)return 'range '+g.equip.gun+(g.firstPerson?' eye':g.focus?' shoulder':'')+
-    (g.reload?' refilling':g.shotFX?.hit&&g.time-g.shotFX.time<.17||g.time-g.effects.lastHit<.17?' hit':!g.loaded[g.equip.gun]?' spent':'')
+  if(g.equip.gun){
+    const shot=g.shotFX?.hit&&g.time-g.shotFX.time<.17
+    const hit=shot||g.time-g.effects.lastHit<.17
+    return 'range '+g.equip.gun+(g.firstPerson?' eye '+gunSight(g).optic:g.focus?' shoulder':'')+
+      (g.reload?' refilling':hit?shot&&g.shotFX.down?' hit down':' hit':!g.loaded[g.equip.gun]?' spent':'')
+  }
   if(g.melee?.counter?.until>g.time)return 'counter'
   const hit=g.melee?.event
   if(hit&&g.time-hit.at<.145)return hit.kind==='guard'?'guarded':hit.down?'struck down':'struck'
@@ -112,7 +118,7 @@ export function actionSlots(g,editing=false){
   let changed=false
   for(let i=0;i<keyCaps.length;i++){
     const id=g.actionBar[i],slot=items[id]?.slot
-    const active=id==='torch'?g.torch:id==='grenade'?g.effects.toss:slot&&g.equip[slot]===id
+    const active=id==='torch'?g.torch:g.effects.toss&&id===(g.effects.toss.id||'grenade')||slot&&g.equip[slot]===id
     const state=!id?' empty':id!=='torch'&&!g.bag[id]?' missing':active?' active':''
     const count=!id?'':id==='torch'?pct(g.charge):!g.bag[id]?0:slot==='gun'?g.loaded[id]||0:slot?'':g.bag[id]
     if(cache.ids[i]===id&&cache.states[i]===state&&cache.counts[i]===count)continue
@@ -199,7 +205,7 @@ function helpKeys(g){
     const burn=g.speed<2.8&&!g.cockpit?'<div>Burnout <kbd>W + S</kbd></div>':''
     return rest+keys+burn+mode+log+load+'<div>Tapes <kbd>Shift J</kbd></div><div>Look back <kbd>C</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
   }
-  if(g.equip.gun)return '<div>'+(g.firstPerson?'Leave view':'First person')+' <kbd>Tap RMB</kbd></div><div>Shoulder <kbd>Hold RMB</kbd></div><div>Hands <kbd>X</kbd></div>'
+  if(g.equip.gun)return '<div>'+(g.firstPerson?'Leave view':gunSight(g).optic==='scope'?'Scope':'First person')+' <kbd>Tap RMB</kbd></div><div>Shoulder <kbd>Hold RMB</kbd></div><div>Hands <kbd>X</kbd></div>'
   if(!g.equip.gun&&(g.equip.blade||g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){
     const dodge=g.focus?'Dodge <kbd>Space</kbd>':'Guard <kbd>Y</kbd>'
     return '<div>'+(g.equip.blade?'Slash':'Strike')+' <kbd>T</kbd></div><div>Shove <kbd>Shift T</kbd></div><div>'+dodge+'</div>'
@@ -209,7 +215,9 @@ function helpKeys(g){
   return camera+(g.mode==='explore'?'<div>Cars & bikes <kbd>Shift V</kbd></div>':'')+'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'
 }
 export function drawHud(g,view,settings,metrics){
-  const chart=settings.minimap!==false&&!$('hud').hidden
+  const scope=!!view.eyeView?.scoped
+  $('hud').classList.toggle('scoped',scope)
+  const chart=settings.minimap!==false&&!scope&&!$('hud').hidden
   const quiet=quietControls(g,settings)
   const bottom=$('bottom')
   bottom.classList.toggle('quiet',quiet)
@@ -251,6 +259,7 @@ export function drawHud(g,view,settings,metrics){
   update('wheelLoad',display?display(vehicle,g.roadClock):'')
   const readout=!cockpit&&ammoReadout(g)
   update('ammoHud',readout?.bar||'')
+  if(readout&&g.focus&&g.equip.gun&&!g.reload)drawBreath($('ammoHud').firstElementChild,g,settings.hints)
   update('loadNotice',readout?.message||'')
   if(g.reload&&readout)$('bottom').parentElement.style.setProperty('--loadProgress',pct(g.reload.progress*100)+'%')
   $('prompts').classList.toggle('seated',!!(g.seat||g.prompt?.item?.tip))
@@ -279,7 +288,8 @@ export function drawHud(g,view,settings,metrics){
     update('hotbar',g.driving?instruments(g):actionSlots(g))
     const mark=$('reticle')
     mark.className=lift?'hide':combatSight(g)
-    mark.style.setProperty('--rise',Math.round((recoil(g)?.spread||0)*17)+'px')
+    const spread=g.equip.gun?Math.min(64,dispersion(g)*700)+(recoil(g)?.spread||0)*8:0
+    mark.style.setProperty('--rise',Math.round(spread)+'px')
     if(g.reload)mark.style.setProperty('--progress',pct(g.reload.progress*100)+'%')
     update('hints',settings.hints&&!lift?helpKeys(g):'')
     update('condition',[g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?(g.sprint?'Crouch sprint':'Crouched'):g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun||g.vehicles[g.driving]?.tumble?'Shift R':'R')+' to bandage':'',g.infection>0?'Infected':'',g.pain>45?'In pain':'',g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))

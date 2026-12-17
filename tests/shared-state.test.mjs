@@ -37,6 +37,22 @@ function pair(cars=false){
   return {state,a,b}
 }
 
+test('sight selections stay with each survivor through both multiplayer checkpoint formats',()=>{
+  const {state,a,b}=pair()
+  a.gunOptics.fw045='scope'
+  b.gunOptics.fw045='iron'
+  for(const [role,g] of [['host',a],['guest',b]]){
+    const relay=wire(checkpoint(g,true))
+    assert.deepEqual(relay.personal.gunOptics,g.gunOptics)
+    assert(!relay.shared.gunOptics)
+    const {personal,shared}=wire(state.checkpoint(role))
+    assert(!shared.gunOptics)
+    const saved=restoreState(config,personal,shared)
+    const restored=player(new SharedState(config,shared),role,saved)
+    assert.deepEqual(restored.gunOptics,g.gunOptics)
+  }
+})
+
 test('camp structures, stash stock, dropped supplies and collision changes are shared immediately',()=>{
   const {state,a,b}=pair()
   assert.equal(b.drops.filter(d=>d.id==='drop/camp-kit').length,1)
