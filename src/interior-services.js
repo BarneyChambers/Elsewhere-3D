@@ -1,6 +1,8 @@
-import {add,at,basis,clamp,dist2,dot,hash,normal,random,sub} from './geo.js'
+import {add,at,basis,clamp,contains,dist2,dot,hash,normal,random,sub} from './geo.js'
 import {onStair} from './stair-frame.js'
 import {T} from './mesh.js'
+import {counterSpace} from './worktop.js'
+import {unitAt} from './room-power.js'
 
 // The worktop and the interaction use the same bowl centre. Unbroken spans
 // of wall above it may carry full cupboards, a hood or open shelf runs.
@@ -10,6 +12,7 @@ export function fitKitchen(f,brief){
   const blocked=(x,radius)=>windows.some(([a,b])=>x+radius>a-.072&&x-radius<b+.072)
   const hand=r()<.5?1:-1
   f.modules=Math.max(2,Math.round(width/.604))
+  f.worktopKit=[]
   if(f.type==='sinkUnit'){
     f.sink=.203
     f.hob=-.241
@@ -33,6 +36,7 @@ export function fitKitchen(f,brief){
   }
   f.hob=hob
   if(f.mobile){f.uppers=[];return}
+  if(full)f.worktopKit=counterSpace(f,brief)
   const mask=windows.map(([l,h])=>[l-.08,h+.08])
   const uppers=f.uppers=[]
   if(full&&!blocked(hob,gap))uppers.push({kind:'hood',x:hob,w:.774})
@@ -59,7 +63,7 @@ export function fitKitchen(f,brief){
 // Pick a clear wall strip near this floor's entrance, including the upper
 // landing. Reject glazing and never mount a switch behind a cupboard.
 function wallControl(room,grid){
-  if(room.brief.radial||!grid?.walk(room.fittings))return
+  if(room.brief.radial||!grid)return
   let best,score=Infinity
   for(const {a,u,inward,len,holes} of room.walls){
     const pos=clamp(dot(sub(room.door,a),u),.226,len-.226)
@@ -68,6 +72,7 @@ function wallControl(room,grid){
       if(x<.21||x>len-.21)return
       const p=add(origin,u,x),rank=dist2(p,room.door)
       if(rank>=score||holes.some(c=>c.b<1.37&&Math.abs(c.x-x)<c.w*.5+.228))return
+      if(unitAt(room,p))return
       for(const f of room.fittings){
         const dx=p[0]-f.p[0],dz=p[1]-f.p[1]
         if(Math.abs(dx*f.u[0]+dz*f.u[1])<f.w*.5+.244&&Math.abs(dz*f.u[0]-dx*f.u[1])<f.d*.5+.244)return
@@ -88,18 +93,75 @@ function wallControl(room,grid){
   // bays. Mount its control on a newel at the closed centre of the two
   // flights. The stair's middle barrier already occupies this footprint.
   const s=room.stairs
-  if(!best&&s&&(room.workplace||room.office)){
+  if(!best&&s){
     const p=onStair(s,-.106,0)
     const piece={p,u:s.v,w:.149,d:.058,h:1.194,newel:true}
     const q=grid.approach(piece)
     if(q&&dot(sub(q,p),s.u)<-.397)return piece
   }
-  return best
+  if(best)return best
+  // A low trunk may fill the wall on both sides of a glazed entrance.
+  // Try a shallow plate on the trim, then a ceiling pull just inside
+  // the jamb if both mounting points are covered.
+  for(const pull of [false,true])for(const {a,u,inward,holes} of room.walls){
+    for(const c of holes)if(c.door)for(const side of [-1,1]){
+      const p=add(add(a,u,c.x+side*(c.w/2+(pull?-.146:.107))),inward,pull?.438:.169)
+      if(room.fittings.some(f=>{
+        if(f.h<(pull?1.29:.91))return false
+        const d=sub(p,f.p)
+        return Math.abs(dot(d,f.u))<f.w/2+.139&&Math.abs(dot(d,normal(f.u)))<f.d/2+.139
+      }))continue
+      const piece={p,u:[inward[1],-inward[0]],w:.149,d:.058,h:pull?1.524:1.194,pull}
+      const q=grid.approach(piece)
+      if(q&&dot(sub(q,p),inward)>(pull?.24:.397))return piece
+    }
+  }
+}
+
+// Small powered sources belong to the equipment circuit. Give the media
+// wall priority over a second set of shelves or a television opposite it.
+function equipmentLight(room,out){
+  const {activity}=room.brief
+  if(!['gaming','records','music'].includes(activity))return
+  const wall=room.fittings.find(f=>f.gallery&&f.facing)
+  if(wall&&activity==='gaming'){
+    const q=basis(wall.p,wall.u)
+    for(const hand of [-1,1])out.push({p:q(wall.w*.344*hand,-wall.d*.5+.212),
+      h:1.071,kind:'accent',group:'media',ink:hand===1?0xff4287:0x446eff})
+    return
+  }
+  const source=room.fittings.find(f=>f.type==='bookcase'&&f.activity===activity&&activity!=='music')||
+    room.fittings.find(f=>f.type==='desk'&&f.activity===activity)||
+    room.fittings.find(f=>f.type==='television')
+  if(!source)return
+  const {p,u,w,d,type}=source,q=basis(p,u)
+  const light=(x,z,h,ink)=>out.push({p:q(x,z),h,kind:'accent',group:'media',ink})
+  if(type==='bookcase'){
+    if(activity==='records')light(-w*.18,d*.5+.078,1.17,0xff973a)
+    else{
+      light(-w*.361,d*.5+.104,1.528,0x426bff)
+      light(w*.361,d*.5+.104,.872,0xff429d)
+    }
+  }else if(type==='desk')light(0,-d*.5+.418,1.132,0x5d8cff)
+  else light(0,.199,1.004,activity==='records'?0xff9951:0x8c6dff)
 }
 
 // A compact list doubles as the electrical plan for meshing and the pool
 // list consumed by the renderer. Heights are relative to this storey.
 export function lightingPlan(room,grid){
+  const units=room.zones.filter(z=>z.unit&&z.wing)
+  if(units.length)room.units=units
+  for(const [i,z] of units.entries()){
+    z.bit=1<<i
+    const axis=[-z.u[0],-z.u[1]],q=basis(z.door,axis)
+    // Against the inward jamb, or a ceiling pull in the clear part
+    // of the entrance when built-in storage fills that strip of wall.
+    const plate={p:q(.926,.121),u:axis,w:.149,d:.058,h:1.194}
+    const blocked=room.fittings.some(f=>f.type==='wardrobe'&&f.wing===z.unit)
+    const landing=!blocked&&grid?.approach(plate)
+    z.switch=landing&&unitAt(room,landing)===z?plate:
+      {p:q(.301,.552),u:axis,w:.149,d:.058,h:1.32,pull:true}
+  }
   room.switch=wallControl(room,grid)
   const out=room.luminaires=[]
   const b=room.brief,r=random(hash('light plan',b.seed))
@@ -120,7 +182,7 @@ export function lightingPlan(room,grid){
       const y=clamp(top-r(.78,1.03),1.9,2.17)
       for(let j=0;j<f.pendants;j++){
         const x=length*(j/(f.pendants-1)-.5)
-        const p=basis(f.p,f.u)(x,-.067)
+        const p=basis(f.p,f.u)(x,(f.counterDepth-f.d)/2-.067)
         out.push({p,h:y,kind:'pendant',group:'kitchen'})
       }
     }
@@ -131,11 +193,24 @@ export function lightingPlan(room,grid){
       out.push({p:f.p,h:2.099,kind:'pendant',group:'dining'})
   }
   if(!b.radial){
-    for(const z of room.zones)if(z.door)
+    for(const z of room.zones)if(z.door){
+      if(building){
+        const u=room.street.u
+        const overlap=p=>{
+          const d=sub(p,z.p)
+          return Math.abs(dot(d,u))<.84&&Math.abs(dot(d,normal(u)))<.53
+        }
+        if(building.panels.some(overlap)||building.globe&&overlap(building.globe)||
+          building.fan&&dist2(building.fan,z.p)<1.19**2)continue
+      }
       out.push({p:z.p,h:top-.143,kind:'ceiling',group:z.role})
+    }
   }
   let primary,nearest=Infinity
+  if(!building)equipmentLight(room,out)
   for(const light of out){
+    const unit=unitAt(room,light.p)
+    if(unit){light.circuit=unit.unit;continue}
     if(light.kind!=='pendant'&&light.kind!=='panel'&&light.p!==building?.globe)continue
     const d=dist2(light.p,room.center)
     if(d<nearest){primary=light;nearest=d}
@@ -143,10 +218,18 @@ export function lightingPlan(room,grid){
   room.primary=primary
 }
 
-export function interiorLights(m,room,s,dark){
-  if(room.switch){
-    const {p,u,h}=room.switch,y=room.y+h
-    if(room.switch.newel){
+function switchPlate(m,room,s,plate,dark){
+  const witness=m.n
+  const ceiling=room.stairs?.ceiling||2.92
+  if(plate.pull){
+    const {p,h}=plate,y=room.y+h,top=room.y+ceiling
+    m.pole(p,top-.054,.048,.082,0xefe9d6,T.enamel,10)
+    m.pole(p,y,top-y-.054,.007,0xd2bb91,T.cloth,5)
+    m.pole(p,y-.076,.151,.036,s.trim,T.wood,9,.021)
+    m.pole(p,y-.092,.024,.042,dark?0xc16935:0x548669,T.enamel,9)
+  }else{
+    const {p,u,h}=plate,y=room.y+h
+    if(plate.newel){
       const post=add(p,normal(u),-.106)
       m.box(post,room.y,.134,1.371,.134,0x404449,T.metal,u,true)
       m.box(post,room.y+1.371,.159,.046,.159,s.trim,T.wood,u,true)
@@ -156,19 +239,33 @@ export function interiorLights(m,room,s,dark){
     m.box(add(p,normal(u),.02),y-(dark?.061:.031),.079,.092,.022,0xbebcb7,T.enamel,u,true)
     m.box(add(p,normal(u),.032),y+(dark?.041:-.056),.052,.011,.008,dark?0xa85c34:0x548669,T.solid,u,true)
   }
+  m.observe?.(witness,'switch')
+}
+
+export function interiorLights(m,room,s,power){
   const ceiling=room.stairs?.ceiling||2.92
+  if(room.switch)switchPlate(m,room,s,room.switch,power?.dark||power?.outage)
+  for(const z of room.units||[]){
+    const dark=power?.outage||(power?.circuitMask==null?power?.dark:z.bit&power.circuitMask)
+    switchPlate(m,room,s,z.switch,dark)
+  }
   for(const {p,h,kind,group,cold} of room.luminaires||[]){
     const y=room.y+h
     if(kind==='ceiling'){
+      const fixture=m.n
       m.pole(p,y,.136,.206,s.trim,T.wood,10)
       m.pole(p,y-.027,.043,.173,cold?0xd9eeff:0xffdfa6,T.light,10)
+      m.observe?.(fixture,'ceilingFixture')
     }else if(kind==='pendant'){
+      const pendant=m.n
       const glass=group==='kitchen'&&s.scheme<3
-      m.pole(p,room.y+ceiling-.063,.061,.081,0x242323,T.metal,10)
-      m.pole(p,y+.127,ceiling-h-.142,.011,0x1f1f23,T.metal,5)
+      const top=ceiling+(room.gallery&&!room.gallery.deck&&contains(p,room.gallery.ring)?room.stairs.rise:0)
+      m.pole(p,room.y+top-.063,.061,.081,0x242323,T.metal,10)
+      m.pole(p,y+.127,top-h-.142,.011,0x1f1f23,T.metal,5)
       m.pole(p,y+.055,.123,.041,0x382f28,T.brass,9,.032)
       m.pole(p,y-.039,.102,.064,0xffd092,T.light,10,.031)
       m.pole(p,y-.083,.044,.024,0xffce78,T.light,10,.064)
+      m.observe?.(pendant,'pendant')
       if(glass){
         // Thin wire cradle and rolled glass lip, kept in the opaque batch.
         // The filament stays visible with no blended draw per pendant.

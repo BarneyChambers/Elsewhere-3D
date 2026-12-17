@@ -1,14 +1,32 @@
-# Elsewhere architecture and interiors handoff
+# Architecture and interiors handoff
 
-The live game now fits homes, offices, clinics and ordinary workplaces to each usable floor. Start with the Arcades clinic below. The next milestone is a continuous walk from the street to an upstairs fixture, through a save and reload, and back outside.
+## Start here
 
-## First session
+**This checkpoint runs in Explore.** The game generates an occupied floor on site, including workplaces, homes above shops, double-height conversions and additional studios. The inspection tools can identify individual pieces in the mesh and take you to real examples. The next work is to connect private entrances, storage and service runs to household ownership, extend the activity rules and test whole buildings under play.
 
-1. Start at the two `main` branches. Read both `AGENTS.md` files and code maps. Confirm the game gitlink, the game’s `Elsewhere` checkout and the independent atlas checkout agree. Keep new generator work in the independent atlas repository.
-2. In the game, run `pnpm atlas:check`, `pnpm build`, `node tools/interiors.mjs` and `node tools/architecture-lab.mjs`. Use Node 22 or later with the locked pnpm dependencies. The study pages are separate builds.
-3. Open `dist/Interiors.html`. Start with the study URLs below. Inspect the floor plan, switch levels, rotate the camera and compare daytime and evening. A theme searches forward from the requested seed. Record the **returned** parcel seed, theme, level and view for an exact repro. Parcel seeds and world seeds have different meanings.
-4. For actual play, use `dist/Elsewhere 3D.html` with `?capture=off` before any location fragment. The geometry comes from the game. The study viewer adds inspection lights, a neutral background, shadows and post-processing. It cannot establish frame rate or prove that an interaction works.
-5. Start the focused tests below, then run the shipped-world survey. Reproduce a failed layout using the world seed, postcard, lot ID and level before changing the solver.
+Use the game revision containing this document together with its atlas pin `80fd0bc5cec099b50aac8330dc6ce4d62e55b9ff`. The shared generator ID is `fa8ac6bcfa4a335183bdb2bc061625e839dfaf15c897701e5067a8d2ceb72f86`. The earlier clinic release was game `3771ece` with atlas `5ae9804`. Keep its build and save data together. A new generator revision can change a room, an interaction target or the eligibility of a save for loading. This checkpoint does not migrate all old saves.
+
+1. Read both `AGENTS.md` files and code maps. Keep the independent atlas and game repositories side by side. Check the game submodule with `pnpm atlas:check` and `git rev-parse HEAD:Elsewhere`. Use Node 22 or later and install the locked game dependencies.
+2. In the game run `pnpm build`, `node tools/interiors.mjs` and `node tools/architecture-lab.mjs`. Start a local server with `pnpm start` or open the self-contained `dist/Elsewhere 3D.html`. Keep game previews in the background and put `?capture=off` before any fragment. Local files and each host and port have separate browser storage.
+3. Start with the following queries on the **game** URL. Each visit starts a separate Explore run. Use **Shift K** to switch between eye level and shoulder view. Use the normal load menu to resume an existing save. Coordinates and floor numbers are pinned so a changed site will fail its tests.
+4. In `dist/Interiors.html` use **Getty AAT**, pick a term, inspect its highlighted triangles and try **Play in Explore**. The viewer labels the test plot separately from the real game address. These examples share a feature, and can have different neighbours, layouts and light. Full rooms start with highlighting off so the contents are readable.
+
+| Game query | What to check |
+| --- | --- |
+| `?capture=off&visit=clinic` | Cabinet Médical Lorier in Louvault. The entrance faces waiting seats and consulting rooms. |
+| `?capture=off&visit=loft` and `?capture=off&visit=gallery` | Music studio over the tailor and its connected upper gallery. Check both sides of the opening and the walk back to the stair. |
+| `?capture=off&visit=kitchen` and `?capture=off&visit=flat` | Shared island kitchen and private Studio B, floor 2 at 24 Rue de Neuvaumont. Operate both switches and leave through the marked doorway. |
+| `?capture=off&visit=gaming` | The Blue Hour lounge. Check original prints, controllers and the light from equipment with the main lights off. |
+| `?capture=off&visit=office` | Desk banks, seated clearances, filing and glass partitions on an upper floor. |
+| `?capture=off&visit=aat-300422959` | Chalkboard at the School of Music in Northwick. A useful browser determinism case. |
+| `?capture=off&visit=aat-300424702` | Futon on the second floor at 148 川台街道. |
+| `?capture=off&visit=aat-300004071` | Studio B at 33 Route de Charet, floor 3. This is a different tenancy from the `flat` shortcut. |
+
+The remaining named visits are `cafe`, `tailor`, `music`, `records` and `collecting`. See `src/benchmark-camera.js`. For a street approach, load `?capture=off#seed=Salt-1XQQGTC&x=13.594418&y=132.054403` in Exploration, open the door ahead with **E** and enter. The clinic lot is `p0/0/0/ward/2t~bbaaaba/lot6-2` with business tag `doctors`. It previously displayed the retail name Lorier Boutique. The original screenshot lacked a world seed, so this is a reproducible example of the reported problem.
+
+### Room studies
+
+These queries belong on **Interiors.html**. A theme searches forward from a parcel seed. Record the returned seed, theme, floor and view. The viewer uses additional lights and a neutral exterior. Validate gameplay and frame timing in the game itself.
 
 | Study query | Inspect |
 | --- | --- |
@@ -23,48 +41,52 @@ The live game now fits homes, offices, clinics and ordinary workplaces to each u
 | `?theme=garage&seed=7&view=tyres` | Tyre racks and a working bay |
 | `?theme=felt&seed=104` | Central hearth, roof crown, bedding and perimeter chests |
 
-## What this checkpoint verifies
+## What the tests establish
 
-The independent atlas commit is `5ae9804efc2715506d5309d66688707f3b2b5589`. This game builds on the paired homes and offices release at `88a5b9a`. Use the commit containing this document to reproduce the game. Resolve its atlas pin with `git rev-parse HEAD:Elsewhere`. Old worlds can depend on earlier generator identities. Keep the matching old builds and saves together.
-
-| Check | Result and limits |
+| Sample | Checks and limitations |
 | --- | --- |
-| Shipped starts | `pnpm review:interiors` sampled 405 buildings and checked 1,311 floors, including 906 upstairs. All 1,035 home floors had a bed or cot, a kitchen unit and a bathroom fixture. Of these, 306 were above stores. No blocked walks or missing fixture approaches were reported by the grid. An approach to a cabinet alone does not prove both controls can be used. |
-| Play | The action tests aim at the sink and hob separately, collect water, cook and check household power. Keep the expedition test running through the car, train and reload. Its test driver reverses slowly and brakes before turning to avoid circling a parked car when occupants move. Game driving physics are unchanged. |
-| Exterior references | The floor finish changed 192 of the 4,096 reference images. A comparison against the preceding terrain build checked the changed batches for identical vertex positions and index buffers. Only the floor colour and texture fields differed. The workplace image baselines are separate. |
-| Street and room meshes | Occupied rooms stay detailed. A street view gains detail within 7 m of the footprint and keeps it until beyond 10 m. Photo mode keeps full detail. The reference parcel test limits the street mesh to fewer than 8,200 triangles and the detailed room to fewer than 24,000. These limits apply to that fixture. |
+| 12 postcard starts | 405 unique buildings and 1,311 floors including 906 upper storeys. The 1,035 home floors include 306 above shops. All had sleep, washing and cooking fixtures. All 276 workplaces used fitted plans, including 23 clinical floors. All 131 internal workplace doorways were reachable. The sample contained no special halls. |
+| Extra rooms | 504 rooms fitted on the postcard floors. These comprised 179 studios, 120 guest rooms, 63 private studies, 62 libraries, 58 dens and 22 music rooms. The 683 entrance and washroom openings passed the walking grid. On 72 additional large plots, 107 studios used 59 distinct widths to the nearest centimetre and four combinations of sleeping wall and lounge or work area. |
+| Real controls | 15,331 successful targeting checks including 1,329 sinks, 1,329 hobs, 179 studio switches, 1,508 seated desks and their 1,508 drawer targets. The survey places the character at computed approaches. Separate input tests walk in from Rua do Porto, climb, operate a switch, draw water, reload and leave, and use Studio B and return to its shared landing. |
+| Stress plots | On 24,000 plots starting at seed 0, the sweep checked 29,542 residential floors including narrow plots, cut corners, central light wells and homes over shops. A second run of 3,072 dense blocks from seed 55000 checked 12,263 floors, including 8,830 studios. No missing essential fixtures, disconnected stairs or inaccessible tested controls. These are deterministic samples. |
+| Visual baselines | 4,096 building renders, 2,048 residential cutaways and 2,400 workplace cutaways. These compare software-rendered images of generated meshes. They cannot detect every shader, streaming, shadow or HUD fault. Residential sections include 1,277 upper floors, 55 galleries, 30 double-height rooms, 302 conversation groups, 10,811 fitted chairs, 13 crafts and 17 layouts. Workplace sections span 30 tags, 330 upper floors, 1,867 enclosed rooms and 6,490 seats. |
+| Mesh budgets | Largest near and street meshes in these samples were 59,146 and 14,585 triangles for homes and 50,651 and 9,484 for workplaces. The active storey keeps full detail. Street views change near the footprint with a 7 m entry and 10 m exit threshold. |
+| Evidence and field views | 105 installed selectors replay on 22 controlled floors. The smallest highlighted feature covers 61 pixels after depth testing at 160 × 102. All 105 game visits were also compared between Node and a Chromium worker over 38 floors in six neighbourhoods. The smallest target covers 38 pixels at 224 × 126 and a 57° vertical field of view. This is a geometry and visibility test. Use actual play for materials and interactions. |
 
-### Reproduce the clinic in the game
+### Live game speed
 
-In game commit `88a5b9a`, only homes and ordinary offices used the occupied floor solver. A newly built clinic still used the old commercial furnishing list. The fix routes businesses from `planRoom` through the fitted floor system, including floors generated later on the stairs. It consumes the existing atlas tags. The atlas schema, world identity and gitlink are unchanged.
+Measured on 17 December 2026 in a background Chromium session, High, 1856 × 1044. Each location uses the same camera and 4.7 s warm-up followed by a 20 s sweep. The game reports rounded FPS with a ceiling near 100 Hz on this system. The p95 draw timing measures CPU submission. Hardware, display caps, cold entry and streaming all affect the result.
 
-1. Run `pnpm start` and open [the Arcades clinic entrance](http://127.0.0.1:4173/?capture=off#seed=Salt-1XQQGTC&x=13.594418&y=132.054403). For a different port or the standalone game, append `?capture=off#seed=Salt-1XQQGTC&x=13.594418&y=132.054403` to the game URL. Select **Start game** in Exploration. A server and a local file have separate browser storage.
-2. Face the door just ahead, press **E**, then walk in. The address has display name **Lorier Boutique**, business tag `doctors` and lot ID `p0/0/0/ward/2t~bbaaaba/lot6-2`. Use the tag and ID to identify the clinic. The original screenshot had no seed. This is a repeatable five-storey example.
-3. On the 387 m² ground floor, check reception, waiting seats, central nursing point and five enclosed treatment rooms. The total rose from 21 to 56 fittings, including partitions. The four floors above also use clinical layouts. Check that switching off the ground floor leaves upper floors lit. Test sleep upstairs, water at the basin and standing up after sitting down.
-4. For a non-saving timing run, use [clinic](http://127.0.0.1:4173/?capture=off&benchmark=workplace&interior=clinic), [café](http://127.0.0.1:4173/?capture=off&benchmark=workplace&interior=cafe) or [clothing shop](http://127.0.0.1:4173/?capture=off&benchmark=workplace&interior=tailor). Leave the game visible and untouched. After the 4.7 second warm-up and 20 second camera sweep, check **Unattended** and export timings. Camera input takes over the sweep. A hidden tab, quality change or departure from the room invalidates a comparison. The game rejects missing or obstructed reference poses.
+| Location | Fittings | Frames | Mean FPS | 1% low FPS | p95 frame, ms | p95 draw, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Clinic | 56 | 1,999 | 100 | 99 | 10.1 | 3.0 |
+| Loft | 23 | 2,000 | 100 | 98 | 10.1 | 2.9 |
+| Gallery | 17 | 1,993 | 100 | 73 | 10.1 | 2.9 |
+| Studio B | 63 | 1,999 | 100 | 98 | 10.1 | 3.1 |
+| Games lounge | 48 | 2,000 | 100 | 99 | 10.1 | 3.1 |
+| Kitchen | 63 | 2,000 | 100 | 99 | 10.1 | 2.9 |
+| Office | 53 | 1,996 | 100 | 86 | 10.1 | 2.5 |
+| Café | 24 | 1,998 | 100 | 89 | 10.1 | 2.9 |
+| Clothing shop | 25 | 1,998 | 100 | 90 | 10.1 | 2.7 |
+| Analogue studio | 45 | 2,000 | 100 | 98 | 10.1 | 2.8 |
+| Record room | 52 | 1,996 | 100 | 82 | 10.1 | 2.6 |
+| Collector’s flat | 40 | 1,997 | 100 | 86 | 10.1 | 3.0 |
 
-### Workplace checks on 17 December 2026
+All 23,976 sampled frames were in unattended runs with zero recorded waits for ground. Repeat runs gave 1% lows of 98 FPS in the gallery, 86 in the record room and 86 in the office. The variation merits testing on other hardware. Fitting counts refer to the full floor, so Studio B and the adjoining kitchen have the same count. The results caption changed from Workplace to Interior after this timing pass. Reproduce with `?capture=off&benchmark=interior&interior=gallery` on the game URL, or replace `gallery` with another named visit. Allow the camera to finish without input. Use **Export timings** to compare the same route and quality settings. The benchmark does not create a play save.
 
-The [atlas parity workflow](../.github/workflows/atlas-parity.yml) runs the occupied floor, indoor action, motel and workplace tests, including all 2,400 workplace views. It also runs the shipped survey, which exits with an error on a missing workplace plan or light, an unreachable switch or an obstructed approach. The WebGL benchmarks still need a live browser.
+## Where to change the generator
 
-| Check | Result and boundary |
+| Change | Main path and invariant |
 | --- | --- |
-| Shipped buildings | The 12-stop survey found 276 working floors including 23 clinical floors. All 276 used a fitted plan, lights and a reachable switch. All 131 interior doorways passed the walking grid. The sample contained no special halls. |
-| Play | The street test loads the location fragment, opens the door, walks in and returns outside. Further tests position the player at grid approaches to check aiming, seat entry and exit, a water refill, sleep, a saved switch, cooking in the café, and depletion of displayed stock. Separate tests cover both E97 motel units and the upper bakery switch at `p1/871/91/be9m08f~abbbb/lot2-2/level/1` in Spice. |
-| Geometry | The 2,400 CPU cutaways cover 30 business tags × 80 rotated parcels, including 330 upper floors. The tests check 1,867 enclosed rooms, clear space at 6,502 seats, fixture approaches, stairs, switch access, bed clearances in hotels, overlaps, indices and finite vertices. Maximum detailed and street meshes were 51,802 and 9,484 triangles. The test caps are 65,000 and 10,500 on this sample. |
-| Rendering | The 80 × 80 pixel references use worker geometry, floor slabs and a ceiling cut at 2.184 m. Each entry in `tests/workplace-pixels.json` is a truncated SHA-256 digest. For changes, inspect `sectionPixels(sample(business, i), 512)` from `tools/workplace-study.mjs` and the corresponding in-game view. Run `node tools/workplace-study.mjs --record` only for reviewed changes, then inspect the diff. Keep the independent 4,096 exterior baselines intact. |
+| Shared inputs | In the independent atlas, `src/fabric.js`, `src/stair-concepts.js`, `src/dwellings.js` and `src/installation.js` own the versioned contracts. The dwelling seed, household, local climate, settlement, year, wealth and craft guide choices on a given floor. `floorWings` and `galleryLevel` propose uses. The game accepts geometry only when it fits. |
+| Routes and collision | `src/interior.js` generates the ground floor and lazy upper floors. `src/interior-space.js`, `src/floor-space.js` and `src/room-runs.js` check the actual polygon, openings, garage, stairs, oriented solid footprints and paths. World XZ is horizontal and Y is height in metres. Reserve access before later decoration. |
+| Homes | `src/domestic-plan.js` fits essential uses and connected seating. `src/gallery.js` proposes an opening only when both levels accept it. `src/shared-homes.js` uses exterior piers and real glazing for extra studios. A smaller space can become a bedroom, study, library, music room or den. `src/hearth-plan.js` handles radial plans. `src/inlaid-floors.js` cuts the wet floor from the surrounding finish. |
+| Equipment | `src/worktop.js`, `src/desk-objects.js`, `src/collections.js`, `src/fitted-seats.js` and `src/upholstery.js` build objects within the parent fitting and its clearance. Period, wear and activity influence office stations, electronics, bedding and collections. `roomBatch` builds a single static mesh per furnished floor. Keep the street approximation and close view separate. |
+| Player controls | `src/interior-services.js` places control points on the same geometry. `src/targeting.js`, `src/seating.js`, `src/game.js` and `src/room-power.js` implement taps, hobs, hearths, seats, drawers and switches. A studio has a stable wing key, letter on the HUD and its own circuit. Outages affect equipment too. `src/space.js` handles saved positions over a gallery opening or inside displaced furniture. |
+| Lighting | `src/renderer.js` keys meshes on switch masks. `src/local-lights.js` budgets six secondary lights and separates tenants. The main shadow follows the active space. On a gaming floor, the light switch leaves the electronic accent lights on standby. An outage extinguishes both. |
+| Visual comparison | `tools/interior-samples.js` and `tools/installed-study.mjs` reproduce fitted test plots. `tools/field-visits.mjs` discovers actual positions in generated sectors. `src/field-addresses.js` is the reviewed result. `tools/inspection-projection.js` tests depth against the room mesh. `tools/production/field-checks.js` replays each game address under Node and in a browser worker. |
 
-Each row below is a single warm run of the packaged game at 1856 × 1044, High, ANGLE D3D11 on an RTX 3090 Ti near a 100 Hz display limit. All three showed a 10.0 ms median, 10.1 ms p95 frame interval and zero frames waiting for terrain. The figures are rounded by the results screen. CPU draw submission is one part of frame time. Other hardware, cold streaming and long sessions still need measurements.
-
-| Room | Position X, Z | Initial yaw in radians | Fittings | Frames | Mean FPS | 1% low FPS | CPU draw p95 in ms |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Clinic | 14.704, 125.945 | 0.180 | 56 | 1,999 | 100 | 99 | 2.5 |
-| Café | −15.067, 120.992 | 0.048 | 24 | 2,000 | 100 | 98 | 2.5 |
-| Clothing shop | −30.606, 119.556 | 1.661 | 22 | 1,997 | 100 | 90 | 2.3 |
-
-A separate instrumented comparison at the same clinic pose gave 99.5 FPS before and 100.0 FPS after, with a p95 frame interval of 10.1 ms in both runs. This comparison cannot establish a speedup.
-
-### Workplace design and scope
+### Workplaces and specialised uses
 
 - `src/places.js` classifies the actual tenant. `src/floor-plans.js` keeps institutions on upper floors and lets many shops have housing above. `src/workplace-plan.js` dispatches to medical, food, retail, workshop and public building plans. Offices keep their desk and meeting-room solver. Post offices and banks have public counters and service areas. A small highway motel unit gets its own bed, bathroom and luggage storage.
 - `src/workplace-space.js` scores perimeter runs, tries nearby and freestanding alternatives and fits rows around circulation. `src/room-runs.js` can span real window piers. `src/interior-space.js` commits complete groups only after checking the walk, previous approaches and doorways. Waiting seats need a place to stand. Hotel beds reserve the foot of the bed. A stair newel can carry a switch when all external walls are inaccessible.
@@ -72,68 +94,41 @@ A separate instrumented comparison at the same clinic pose gave 99.5 FPS before 
 - The nominal 4.14 × 3.91 m consulting bay follows the 16 m² module in [NHS England HBN 11-01, figure 2](https://www.england.nhs.uk/wp-content/uploads/2021/05/HBN_11-01_Final.pdf#page=25). The [FAO market layouts](https://www.fao.org/4/V8390E/V8390E08.htm) informed stall placement and circulation. The [Department for Education secondary school plan](https://assets.publishing.service.gov.uk/media/6968f9ec5fd54abe6531a7fc/SEC-DFE-XX-00-D-X-0201-Secondary_School_GA_Plan_Level_00-A-C01.pdf#page=1) illustrates teaching, specialist and service areas. These are design references for a game. Furniture dimensions, aisle clearances and reduced alternatives are gameplay choices.
 - Halls, naves, galleries, refectories, lecture theatres, abandoned buildings, fish markets and hydro plant retain their specialised rules in `src/halls.js`. A small or difficult footprint can omit optional functions. The clinic supports current game actions such as searching, trading where available, resting, lighting and water. Diagnosis, staff schedules and functioning specialist machinery remain open.
 
-### Earlier home comparison
-
-At `88a5b9a`, 764 atlas tests, five Python ontology tests and 1,380 game tests passed with no skipped Node tests. The game build, lint, inventories and both study builds also passed. The live measurements below used an instrumented copy of the running game, with the Explore simulation, real shaders, streaming and character. They compare against `d8fd170` with its own pinned atlas. The test used a headless browser, ANGLE D3D11, RTX 3090 Ti, 1280 × 720, High, near a 100 Hz limit. Each run warmed up for 4.7 seconds and turned the camera for 20 seconds. Both lots are in the Porcelain postcard, world `Salt-1XQQGTC`, under `p0/-102/16/b1x6qll8~aaaba/`.
-
-| Lot | World X, Z in metres | Yaw in radians | Fittings before → after | FPS before → after | p95 CPU draw time in ms before → after |
-| --- | --- | --- | --- | --- | --- |
-| `lot2-1` | −5464295.495, 836300.073 | 2.258518 | 15 → 19 | 100.0 → 99.7 | 2.6 → 3.4 |
-| `lot2-3` | −5464304.036, 836290.492 | −0.883075 | 8 → 15 | 100.0 → 99.9 | 2.8 → 2.5 |
-
-The p95 frame interval was 10.1 ms in all four runs. There were no ground waits, changes of room, quality changes or trace flags. This is a small warm sample. CPU submission time varied across runs. Do not infer a release budget from it. In the second spot, the camera can pull very close to the character by a partition. Include that pose when testing camera clearance and visibility of controls. The standard horde benchmark uses a different camera and scenario.
-
-## Implementation map
-
-| Responsibility | Where to start |
-| --- | --- |
-| Source data and coverage | The atlas keeps `architecture/ontology.json.gz`, `evidence.json.gz` and `coverage.json.gz`. Read `architecture/Architecture.md` and `architecture/ONTOLOGY.md`. |
-| Shared contract | Atlas `src/fabric.js`, `src/stair-concepts.js`, `src/dwellings.js`, `src/blocks.js`, `src/display.js` and `app/viewer.js`. The versioned `elsewhere:dwelling` tag carries a seed, environmental and economic inputs and a year. `householdBrief` derives each tenant’s activity, craft, occupants and fittings era. The service side stays stable across floors. |
-| Floor generation | `src/interior.js` dispatches the ground floor and creates lazy upper floors. `src/interior-space.js`, `src/floor-space.js` and `src/room-runs.js` check the shell, holes, garage, stair, openings, oriented footprints, flood connectivity and approach sightlines. Positions are in metres on the world XZ plane. Floor heights are world Y. |
-| Programmes | `src/domestic-plan.js` fits essential uses before secondary pieces. `src/hearth-plan.js` and `src/aat-layouts.js` handle radial homes. `src/office-plan.js` fits desk banks, glazed offices and meeting areas. Legacy use and story names still appear in `src/floor-plans.js`. Ordinary residential placement no longer uses the old coordinate lists. The workplace dispatcher and special halls are described above. |
-| Mesh generation | `src/fitting-tools.js`, `bedchamber.js`, `kitchen.js`, `sitting-room.js`, `collections.js`, `workstations.js`, `partitions.js`, `ceiling.js` and `room-palette.js` feed `roomBatch`. One static batch per furnished floor keeps individual props out of the draw-call list. |
-| Play and persistence | `src/interior-services.js` puts the bowl, burner, switch and lamps on the same geometry the player sees. `src/game.js`, `survival.js`, `targeting.js`, `household.js`, `room-power.js` and `survivor-save.js` handle aiming, water, cooking, outages, switches, fuel and validation. The timber hearth uses the campfire’s seven in-game hours. Old saves can omit `hearths` and `unlit`. |
-| Live rendering | `src/renderer.js` manages visible floors, adjacent landings and cached batches. `src/local-lights.js` shares six secondary light slots. The room shadow light follows the primary installation. `src/mesh.js` owns material numbers. Reference the constant in shaders and in the study viewer. |
-| Tests and views | `tests/workplaces.test.mjs`, `workplace-views.test.mjs`, `occupied-floors.test.mjs`, `indoor-actions.test.mjs`, `compact-homes.test.mjs`, `flight-rooms.test.mjs`, `household.test.mjs` and `architecture-integration.test.mjs`. The two offline viewers share `tools/study-bundle.mjs`. |
-
 ## What to implement next
 
-### 1. Close the remaining playability gaps
+### 1. Turn private entrances into working doors
 
-**First change to make** — extend `tests/indoor-actions.test.mjs` with a deterministic walk from the street to the upstairs Porcelain sink and back. Reuse the street entry from `tests/workplaces.test.mjs`. Drive the actual character through the door and up the stair without teleporting. Fill a bottle, save, reload, verify inventory and power, then return outside. Log the first failed input with the room ID and position. Use this as the first complete test of a trip through a generated home. Keep the shorter component tests for diagnosis.
+Start with `visit=flat`. The studio is a physically enclosed room with an open entrance, private fixtures and a light circuit. There is no lockable leaf at that opening yet. The adjoining principal household still shares its living space with the route to other units.
 
-- Save the smallest failing cases from rotated and concave footprints, rings with light wells, rooms above shops and stair-dominated flats. Explicitly check every habitable floor contains sleep, cooking and washing facilities. In `domesticPlan` the seven deterministic attempts can still return without a complete core. Make the last pass transactional. Pack compact alternatives or return a diagnosed unsuitable dwelling to the calling generator. Guard against leaking partial pieces from a failed attempt.
-- Test the route from the actual outside door to each required interaction and back. The grid currently checks walkable cells and partition sightlines. Exercise `Game.updateContext`, `Game.interact`, collision, seat entry and exit, sleeping, opening storage, cupboard stock, refilling and cooking. Add cases for a switch beside a door, occlusion by tall furniture, service access from adjacent rooms and upper-floor isolation. The previously failing upstairs sink is in the Porcelain postcard at `p0/-102/16/b1x6qll8~aaaab/lot2-0/level/1`.
-- Keep the hob and sink as distinct targets. A shared cabinet midpoint could pass the approach check even when the player was separated from the sink by a bathroom partition. Keep the per-control checks when adding new appliances. Ensure high-value fixtures have an approach after optional furniture is inserted.
-- Extend the working bench and barstool interactions to desk and dining chairs. Add operable interior doors, a reason to use workstations, and more storage on visible shelving. Reuse existing item, action and save systems. Most small objects, screens, instruments and office props are decorative today.
-- Reconcile legacy `homeStory` and loot with the new household activity. Check compatibility with existing chest and refrigerator IDs, old saves near moved partitions and online play. Preserve the old build for changed worlds. Do not silently remap an old container to a different function.
+- Extend `tests/indoor-actions.test.mjs` first. Walk from the common floor to B, open and close its door, use the sink, sit, stand, save and reload. Exit, enter C and verify its switch, door and contents are independent. Recheck B on the return. Include an obstructed closing sweep and an old save against the jamb.
+- Model a leaf, swing or slide path, frame clearance, opening state and handling side on the same seeded plan. Reserve the sweep during placement. Reuse the main door interaction and save systems where appropriate. Test player, companion, infected navigation, camera clipping, prompts, sound and co-op state through each transition.
+- Preserve the street door and main shop `/shelf` IDs. Keep wing, room, circuit and container identities stable across furniture reorderings. The current studio letter depends on successful placements, so persistence needs the wing key. Exercise reloads near a moved wall and inside a previously open stair or loft.
 
-### 2. Automate interior visuals and performance
+### 2. Improve the building as a whole
 
-- Extend the workplace cutaways to homes and specialised halls. Add reachable eye views in both suites. Keep a smaller browser suite for materials, lighting, glass and interaction prompts. Include dawn, night, blackout, broken panes, an emptied shelf and a reload.
-- Stratify by building use, culture, climate, wealth, density, construction era, renovation, geometry, floor and household size. Include the same building rotated at large world coordinates. Fail for missing fixtures, invalid vertices, overlaps, obstructed exits and unreachable controls. Save a reproducible case and a difference image. Review intentional changes before updating any baseline.
-- Use `P` in the live game and **Esc → Export timings**. Record GPU, quality, actual render size, exact world location and viewing direction. Compare the same site and settings on adjacent builds. Measure a cold entrance, crossing floors, turning in a furnished room, a crowded office, street streaming past many windows and a return visit. Track median, p95 and p99 frame intervals, CPU draw submission, peak sector bytes, missed detail deadlines, triangles and draw calls. The built-in horde benchmark exercises a different scene.
-- Profile `View.roomDetails`, `roomBatch` and the repeated flood in `floorSpace.commit` before optimising. Prioritise camera-visible detail, profiling the new street meshes through distant windows, bounded work when a building first comes into range and reuse on lighting changes. Test cache disposal on departure. Set thresholds from stable reference hardware.
+- Give larger blocks a circulation and service plan before dividing up the remainder. Fit apartment entries off a hall, then verify all front doors reach the stair without crossing a private bedroom. Add family units, connected duplexes, courtyard landings and shared or detached cooking areas. The current service side is only a preference. Verify wet stacks and ventilation against the floors above and below.
+- Test small and irregular primary homes **separately** from any fitted studios. Prove continued access to each unit's own bed, bathroom, taps and hob even when the neighbour has identical equipment. Include blocked upper landings, diagonal plots, wells, split floors, stepped sites and dwellings acquired through extensions.
+- Continue the reference-driven work with acoustic construction, varied cable and storage runs, older electronics, denser informal workspaces, timber and stone kitchen construction, reused parts and evidence of renovation. Preserve original artwork. Match individual fixtures and their use to place and period. Most tiny props, screens, appliances and instruments remain scenic.
+- Split larger clinics, schools and offices into connected departments with staff access, queues, shared washrooms, more than one teaching bay and service circulation. Special halls and rare sites need their own stress samples. Include tiny workplaces where the current fitter drops optional rooms.
 
-### 3. Improve spatial and cultural fidelity
+### 3. Catch rendering and save regressions
 
-- Complete the seven reference directions with a genuinely connected double-height music loft, exposed structure, a linked mezzanine and stair, denser personal collections, original wall-art arrangements, older electronics, irregular desk groups, cabling, filing, acoustic treatment, under-cabinet details, worn timber and dark stone kitchens. Vary grouping, sightlines, age, wear and replacement history independently of colour. Preserve original artwork.
-- Extend beyond rectangular partitions and one household per floor. Implement several independently addressable flats, shared circulation and service cores, duplexes, courtyard galleries, attached and detached cooking spaces, mixed work and living areas, lofts, split levels and adaptable sleeping arrangements. Model privacy and cooking ventilation, actual wet stacks and outside access. The current riser is a preferred side.
-- Check that wall linings, side returns, glass, art and storage never cover a real opening. Verify the ceiling follows the shell and excludes stairs and courts. Add context outside the study windows and use real neighbouring geometry in a separate validation pass. The neutral study backdrop and selected viewpoints can hide faults. Also compare all 21 Architecture viewer visits to the actual street. The study derives its point from the atlas door, while `src/street-lots.js` may adjust the live frontage. An earlier survey found a difference of about 0.78 m at 31 Carretera de Manzana de los Olivos in `Audit-8ca3f7d7`. Recheck after terrain changes.
-- Deepen the commercial and institutional layouts. Give individual tenants service loops, queue positions and staff routes. Add connected departments, paired sanitary facilities in hotels and separate staff entrances. Split shared trade families where their equipment differs. Check very small lots and street names that conflict with the business tag. Keep specialised halls covered while extending them. Include low-resource construction, local adaptations, extensions and informal reuse.
+- Run `node tools/production/browser-interiors.mjs` after regenerating the examples. Open `dist/Interior-checks.html` in the target browser and wait for `#report[data-result="pass"]`. A renderer-independent CPU check can miss a browser-specific placement difference. For example, in Northwick an origin perturbation of 1e-11 m used to decide between two symmetric chalkboard locations 17 m apart. Preserve the stable ranking in `byPlacementScore`. Keep physical collision coordinates at full precision.
+- Add a small fixed-camera WebGL comparison for morning, evening, blackout, a stair transition, broken glass, an empty shelf and a reload. Use the same locations across GPU profiles and retain failures with the matching camera, worker output and frame trace. Measure cold entry, crossing floors, street streaming past many windows and repeated entry on integrated graphics. The measured sweeps start after warm-up.
+- For an intentional visual change, inspect full-size `sectionPixels` from `tools/workplace-study.mjs` for both home and work samples and compare them with the game. Check what was lost, any changed approaches and the surrounding structure. Then update only the affected sets using `node tools/installed-study.mjs --record-views` or `node tools/workplace-study.mjs --record`. Use `--record` on `tools/installed-study.mjs` for controlled installation examples and on `tools/field-visits.mjs` for actual addresses. Inspect changed addresses from eye level, including small objects and controls.
 
-### 4. Expand Getty coverage without overstating it
+### 4. Expand architectural coverage
 
-The offline graph contains **59,414 records**. The coverage manifest marks **232 implemented Getty concepts**, **931 groups**, **25,005 unimplemented records within the selected branches** and **33,246 outside review**. There are **13 additional local forms**. Broad material and object branches include many unrelated descendants. These counts describe bindings. The share of world architecture reproduced is unknown.
+The cached Getty graph contains **59,414 concepts** and **64,152 parent links**. The machine-readable manifest identifies **335 distinct implemented AAT concepts** across 232 shell and structure bindings and 105 installed features. Two concepts occur in both sets. There are 1,129 grouping concepts, 29,444 unimplemented entries inside the selected branches, 28,506 outside review and 13 additional local forms. Some branches include objects outside architecture. These counts do not measure the share of human building traditions represented.
 
-1. Audit roots, alternate parents and exclusions using the [Getty documentation](https://data.getty.edu/vocabularies/docs/) and [SPARQL endpoint](https://data.getty.edu/vocab/sparql). Preserve Getty IDs, definitions, provenance, parent edges, retrieval dates and missing-data flags. Use the cached offline graph and the existing importer before requesting more data.
-2. Give the new fitted interior elements their own evidenced concept bindings. Start with the actual sleeping surface, cooking fixture, storage, window treatment, light or partition placed on a floor. Count the fitted variant only when its geometry survives the solver. Most new interior parts have no direct Getty coverage entry yet.
-3. Research use, material, shape, dimensions and climate or period constraints from primary local references and documented examples. Distinguish measured values, derived ranges and artistic defaults. Many present dimensions are design parameters. Local variants can remain under `ew-` IDs when there is no exact Getty concept.
-4. Add new selectors to the atlas and their visual and gameplay adapters in the same paired change. Update `tools/fabric-coverage.mjs`, the generator and test paths, rendering witnesses and selector digest. Review the wire version, compact map attributes, study search and save identity. Check real-world frequency in addition to successful study seeds. Full worldwide coverage remains open.
+1. Review root selection, additional parents, missing definitions and exclusions with the [Getty documentation](https://data.getty.edu/vocabularies/docs/) and [SPARQL endpoint](https://data.getty.edu/vocab/sparql). Read the atlas files `architecture/ONTOLOGY.md`, `architecture/Architecture.md` and `architecture/Installed-interiors.md` before changing the import. Preserve identifiers, source notes, edges, missing-data flags and provenance in the versioned archives.
+2. Add scoped primary references for geometry, local construction practice, proportions, climate, distribution and chronology. Prioritise underrepresented everyday housing, indigenous and mobile dwellings, informal additions and mixed home businesses. Keep local extensions distinct when there is no precise Getty equivalent. Synthetic benchmark dimensions are gameplay choices.
+3. Update the independent atlas contract, `architecture/coverage.json.gz`, `architecture/evidence.json.gz` and the game adapter together. Every implemented selector needs actual geometry, an indexed witness and a relevant test. Verify a corresponding field visit for new installed concepts. The game checks the manifest digest and generator paths. Avoid broad labels that do not imply a particular shape.
+4. Check the 21 exterior study visits against their street frontage. An earlier audit measured a 0.78 m door difference at 31 Carretera de Manzana de los Olivos in `Audit-8ca3f7d7`. Recheck that address after terrain or frontage changes.
 
-## Reproduction and release checks
+## Reproduce and release
 
-In the independent atlas checkout, with the paired game next to it, run
+In the independent atlas checkout, run
 
 ```sh
 node tools/build.mjs
@@ -143,19 +138,18 @@ node tools/fabric-coverage.mjs
 node tools/codemap.mjs
 ```
 
-In the game checkout, using its pinned atlas, run
+In the game, after installing dependencies and building the paired revision, run
 
 ```sh
-pnpm atlas:check
-pnpm build
-pnpm lint
-node --test tests/occupied-floors.test.mjs tests/indoor-actions.test.mjs tests/compact-homes.test.mjs tests/flight-rooms.test.mjs tests/household.test.mjs
-node --test tests/workplaces.test.mjs tests/workplace-views.test.mjs tests/highway-stops.test.mjs
+node --test tests/indoor-actions.test.mjs tests/shared-homes.test.mjs tests/gallery.test.mjs tests/flight-rooms.test.mjs
+node --test tests/installed-geometry.test.mjs tests/field-visits.test.mjs tests/fixture-lighting.test.mjs
 pnpm review:interiors
+node tools/production/residential-stress.mjs 24000 0
+node tools/production/residential-stress.mjs 3072 55000 --blocks
+node tools/production/browser-interiors.mjs
+pnpm lint
 pnpm test
-node tools/interiors.mjs
-node tools/architecture-lab.mjs
 pnpm codemap:check
 ```
 
-For a generator change, commit the independent atlas and its refreshed identity first. Use `node tools/pair.mjs --stage` in the atlas checkout, then test and commit the exact game gitlink with the corresponding implementation. Refresh the game code map via `pnpm codemap`. Run `node tools/pair.mjs` and rehearse via `node tools/publish-pair.mjs`. With permission to publish, use the paired publisher’s `--push` option and verify `node tools/pair.mjs --remote`. If either remote advances, fetch, integrate and retest. Never force the pin.
+For a shared change, commit the independent atlas and its regenerated identity first. Run `node tools/pair.mjs --stage` there. Test the game with that index, commit its exact gitlink and check `pnpm atlas:check`. Before the game commit, a comparison against its previous HEAD can show the staged pin change. Rebuild `pnpm codemap` after committing. In the atlas rehearse with `node tools/publish-pair.mjs`, then use its `--push` option when publishing is authorised. Verify both tips with `node tools/pair.mjs --remote` and the game's `pnpm atlas:check --remote`. Integrate and retest if a remote advances.

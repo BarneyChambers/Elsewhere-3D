@@ -2,6 +2,7 @@ import {add,dist,dist2,facing,normal,sub} from './geo.js'
 import {doorHeight,doorSwing,openAmount} from './interaction.js'
 import {shutterHeight} from './garage-space.js'
 import {carSpec} from './range.js'
+import {writingDepth} from './fitted-seats.js'
 
 // The renderer supplies the actual centre ray, including the shoulder offset,
 // camera collision and pitch. Before the first draw use the survivor's view.
@@ -93,6 +94,12 @@ export function objectTarget(g,view,item,action,range){
     if(g.space.cast(g.p,g.y+1.2,p,y,.018)<.98)return
     return hit(g,view,d,boxDepth(view,p,y-.137,item.u,.25,.274,.097))
   }
+  if(item.type==='seat'&&item.stand){
+    // Stand behind the chair, never reach through a table or a wall.
+    if(dist2(item.stand,g.p)>1.15**2||g.space.cast(g.p,g.y+1.2,p,y,.026,item.unit)<.99)return
+    const desk=item.place==='desk'
+    return hit(g,view,d,boxDepth(view,p,item.floor+.33,normal(item.front),desk?.552:.448,desk?.763:.586,item.depth))
+  }
   if(!['car','build','search','exchange'].includes(action)&&d>.76){
     const ratio=g.space.cast(g.p,g.y+1.2,p,y+.41,.026,item.id)
     if(ratio<1-.69/d)return
@@ -101,6 +108,10 @@ export function objectTarget(g,view,item,action,range){
   let base=y-.22,h=.48,w=.49,depth=.49,u=item.u||[1,0]
   if(piece){
     base=g.room.y;h=piece.h;w=piece.w;depth=piece.d;u=piece.u
+    if(piece.type==='desk'&&piece.chair){
+      const top=writingDepth(piece)
+      return hit(g,view,d,boxDepth(view,add(p,normal(u),(top-depth)/2),base,u,w,h,top))
+    }
   }else if(action==='car'){
     const model=carSpec(item)
     base=y;h=model.roof;w=2*(model.halfLength||2.16);depth=model.halfWidth*2

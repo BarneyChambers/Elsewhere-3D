@@ -39,7 +39,8 @@ code{font:12px Consolas,monospace;color:#62716a}
 footer{padding:14px 0 24px;border-top:1px solid #bdc8c0}
 #tour{display:flex;align-items:center;gap:20px;border-top:1px solid #bdc8c0;padding:18px 0;flex-wrap:wrap}
 #tour select{width:auto;flex:1;min-width:200px}
-#tour a{font-weight:600}
+#tour a,#inside{font-weight:600}
+#inside{white-space:nowrap}
 @media(max-width:830px){main{display:block;margin:15px 0}section{margin-bottom:22px}canvas{max-width:50vh}header{height:62px}footer,.legend{font-size:10px}nav,.legend{left:12px;right:12px}#facts{max-height:none}}
 @media(max-width:530px){strong{font-size:21px}small,.legend{font-size:10px}button{padding:8px}h1{font-size:23px}nav{align-items:flex-start}section{padding-top:90px}}
 </style>
@@ -60,6 +61,9 @@ footer{padding:14px 0 24px;border-top:1px solid #bdc8c0}
 <label>Climate<select id="climate"><option value="">From seed</option><option value="wet">Hot and humid</option><option value="dry">Hot and dry</option><option value="cold">Cold</option><option value="mild">Temperate</option></select></label>
 <div class="row"><button type="submit">Find design</button><button type="reset">Clear filters</button></div>
 </form>
+<h3>Interiors · Getty AAT</h3>
+<div class="row"><select id="fitting" aria-label="Installed concept"></select>
+<a id="inside" target="_blank" rel="noopener">Inspect ↗</a></div>
 <p id="status" role="status"></p>
 <h3 id="count">Getty AAT</h3><div id="facts"></div>
 </aside>

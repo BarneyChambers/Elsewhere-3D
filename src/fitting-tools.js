@@ -1,5 +1,6 @@
 import {T} from './mesh.js'
 import {add,at,basis,normal,scale,TAU} from './geo.js'
+import {chairFrame,writingDepth} from './fitted-seats.js'
 
 // Street distance only. Preserve the installed dimensions, seat heights,
 // work surfaces and glazing while dropping small items behind the windows.
@@ -19,7 +20,17 @@ export function streetFitting(g,f,s){
       for(const hand of [-1,1])box(hand*w*.445,0,level,w*.11,.138,d,s.fabric,T.cloth)
       break
     }
-    case 'kitchen':case 'kitchenette':case 'sinkUnit':case 'worktop':case 'island':
+    case 'island':{
+      const z=(f.counterDepth-d)/2
+      box(0,z-.13,0,w,h-.08,f.counterDepth-.26,s.cabinets,T.wood)
+      box(0,z,h-.08,w,.08,f.counterDepth,s.counter,T.wood)
+      for(let i=0;i<f.stools;i++){
+        const c=chairFrame(f,i)
+        box(c.x,c.z,c.h-.087,.413,.087,.37,s.wood,T.wood)
+      }
+      break
+    }
+    case 'kitchen':case 'kitchenette':case 'sinkUnit':case 'worktop':
       box(0,0,0,w,h-.08,d,s.cabinets,T.wood)
       box(0,0,h-.08,w,.08,d,s.counter,T.wood)
       if(f.uppers)for(const upper of f.uppers){
@@ -29,13 +40,14 @@ export function streetFitting(g,f,s){
       break
     case 'desk':case 'coffeeTable':case 'table':case 'dining':{
       const desk=type==='desk',top=desk?.765:h
-      const depth=desk?Math.min(.84,d):f.chairs?.87:d
+      const depth=desk?writingDepth(f):f.chairs?.821:d
       const z=desk?(depth-d)/2:0
       for(const side of [-1,1])box(side*w*.42,z,0,.063,top-.077,depth*.86,s.trim,T.wood)
       box(0,z,top-.077,w,.077,depth,s.wood,T.wood)
       if(desk){
-        box(.083,z-.074,top,.588,.47,.167,0x393938,T.metal)
-        box(0,d*.379,.342,.504,.602,.166,s.fabric,T.cloth)
+        if(f.stationKit?.machine==='typewriter')box(0,z,top,.385,.159,.336,0x627371,T.enamel)
+        else box(.083,z-.074,top,.588,.47,.167,0x393938,T.metal)
+        if(f.chair)box(0,d/2-.096,.342,.504,.602,.166,s.fabric,T.cloth)
       }
       break
     }
@@ -103,6 +115,15 @@ export function fittingFrame(m,f,y){
 
 export const metal=0x373636,ivory=0xe8dfcf,brass=0xc48e43,steel=0xa1a8a5,black=0x1d2022
 export const stains=[0x8d5430,0xa77145,0x94593c,0xc8955e,0x795039,0x724530]
+
+export function mug(g,x,z,b,c=ivory){
+  const start=g.m.n
+  g.pole(x,z,b,.109,.051,c,T.porcelain,9,.056)
+  g.pole(x,z,b+.109,.003,.047,0x54311f)
+  for(const dy of [.026,.087])g.box(x+.068,z,b+dy,.053,.014,.014,c,T.porcelain)
+  g.box(x+.092,z,b+.026,.011,.076,.014,c,T.porcelain)
+  g.m.observe?.(start,'mug')
+}
 
 export function vessel(g,x,z,b,h,r,c,t=T.porcelain){
   const {pole}=g

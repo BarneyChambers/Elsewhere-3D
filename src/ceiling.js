@@ -1,5 +1,6 @@
 import {add,at,basis,dir,dot,hash,normal,random,scale,sub,TAU} from './geo.js'
 import {T} from './mesh.js'
+import {ceilingHoles} from './gallery.js'
 import {wellOpening} from './stairs.js'
 import {metal,steel,ivory} from './fitting-tools.js'
 
@@ -9,7 +10,7 @@ function crossSections(room,axis,pitch,offset,emit){
   const [x,z]=room.box
   const origin=[(x+room.box[2])/2,(z+room.box[3])/2],v=normal(axis)
   const frame=basis(origin,axis)
-  const rings=[room.p,...(room.holes||[])]
+  const rings=[room.p,...ceilingHoles(room)]
   if(room.stairs&&(room.level||0)+1<room.stairs.levels)rings.push(wellOpening(room.stairs))
   const local=rings.map(ring=>ring.map(p=>[dot(sub(p,origin),axis),dot(sub(p,origin),v)]))
   const low=Math.min(...local[0].map(p=>p[1])),high=Math.max(...local[0].map(p=>p[1]))
@@ -29,6 +30,7 @@ function crossSections(room,axis,pitch,offset,emit){
 }
 
 function fan(m,p,y,u){
+  const witness=m.n
   m.pole(p,y-.262,.261,.021,metal,T.metal)
   m.pole(p,y-.321,.108,.124,0x505754,T.enamel,12,.109)
   for(let j=0;j<4;j++){
@@ -38,6 +40,7 @@ function fan(m,p,y,u){
     m.box(add(blade,a,.311),y-.292,.046,.008,.147,steel,T.metal,a)
   }
   m.pole(p,y-.441,.132,.063,ivory,T.porcelain,11,.121)
+  m.observe?.(witness,'fan')
 }
 
 // Service spaces use suspended twin tubes. Hospitality and retail use
@@ -67,7 +70,7 @@ function tradeCeiling(m,room,y,u,v,scheme,style,coarse){
   }
 }
 
-export function officeCeiling(m,room,coarse=false,style){
+export function officeCeiling(m,room,coarse=false,style,clock){
   const y=room.y+(room.stairs?.ceiling||2.92)
   const scheme=room.office||room.workplace
   const u=room.street.u,v=normal(u)
@@ -80,6 +83,7 @@ export function officeCeiling(m,room,coarse=false,style){
       m.flat(p,u,y-.086,1.152,.533,0xd9eeff,T.light)
       continue
     }
+    const fixture=m.n
     m.box(p,y-.084,1.221,.057,.602,0x777c7a,T.metal,u,true)
     m.flat(p,u,y-.085,1.152,.533,0xd2d8d2,T.enamel)
     const worn=room.brief.wear>.52&&i%7===6
@@ -87,8 +91,16 @@ export function officeCeiling(m,room,coarse=false,style){
       m.flat(add(p,v,a*.159),u,y-.087,1.104,.112,worn?0xa8a79d:i%4?0xd9eeff:0xffefcd,worn?T.enamel:T.light)
     }
     for(let k=-4;k<=4;k++)m.flat(add(p,u,k*.114),u,y-.091,.013,.519,0x737c7b,T.metal)
+    m.observe?.(fixture,'fluorescent')
   }
   if(coarse)return
+  if(clock){
+    const {p,u,w}=clock,z=normal(u),start=m.n
+    const size=Math.min(w,.478),level=Math.min(y-.54,room.y+2.133)
+    m.beam(at(p,level),at(add(p,z,.077),level),size*.5,metal,T.enamel,24,size*.5,true)
+    m.panel(add(p,z,.079),u,level-size*.46,size*.92,size*.92,ivory,T.clock)
+    m.observe?.(start,'wallClock')
+  }
   if(scheme.fan)fan(m,scheme.fan,y,u)
   if(room.workplace&&!['medical','school','laboratory','books','office','bank'].includes(room.workplace.kind))return
   const r=random(hash('blinds',room.salt))
@@ -97,7 +109,7 @@ export function officeCeiling(m,room,coarse=false,style){
     for(const {x,w,b,h,door} of wall.holes){
       if(door||w<.53)continue
       const p=add(add(wall.a,wall.u,x),wall.inward,.172)
-      const high=room.y+b+h
+      const witness=m.n,high=room.y+b+h
       m.box(p,high-.086,w,.077,.094,metal,T.metal,dir)
       const n=Math.floor(r(.274,.86)*h/.082)
       for(let i=0;i<n;i++){
@@ -105,6 +117,7 @@ export function officeCeiling(m,room,coarse=false,style){
         m.panel(p,dir,at,w-.031,.043,0x979f96,T.metal)
         m.flat(p,dir,at,w-.031,.063,0xb8bbae,T.metal)
       }
+      if(n)m.observe?.(witness,'blinds')
       for(const k of [-.329,.329]){
         const cord=add(p,dir,w*k)
         m.pole(cord,high-n*.082-.105,n*.082+.068,.004,0x61605c,T.cloth,4)
@@ -113,13 +126,30 @@ export function officeCeiling(m,room,coarse=false,style){
   }
 }
 
-export function studioCeiling(m,room,s){
+export function studioCeiling(m,room,s,coarse=false){
   const y=room.y+(room.stairs?.ceiling||2.92)
   const r=random(hash('studio ceiling',room.salt))
   const u=room.u
+  if(room.gallery?.deck){
+    const bay=room.gallery,q=basis(bay.p,bay.u)
+    const p=q(0,bay.d*.114)
+    m.box(p,y-.112,bay.w+.16,.105,.144,metal,T.metal,bay.u,true)
+    m.pole(p,y-.673,.591,.032,metal,T.metal)
+    fan(m,p,y-.67,bay.u)
+  }
   crossSections(room,u,r(2.83,3.38),.281,(p,a,w,i)=>{
+    const witness=m.n
+    if(coarse){
+      m.box(p,y-.206,w,.206,.138,metal,T.metal,u)
+      if(!(i%2)&&w>=3.7)m.flat(p,u,y-.209,w-.2,.014,0xefbd85,T.light)
+      return
+    }
+    // Close the installation tolerance at each end with a bearing plate.
+    for(const side of [-1,1])
+      m.box(add(p,u,side*(w/2+.027)),y-.225,.094,.222,.25,metal,T.metal,u,true)
     m.box(p,y-.192,w,.193,.061,metal,T.metal,u)
     m.box(p,y-.217,w,.041,.186,0x343434,T.metal,u,true)
+    m.observe?.(witness,'beam')
     // A bowed cable draped between steel beams. The same sample points
     // carry the sockets, making a continuous run even on short returns.
     if(i%2||w<3.7)return
@@ -135,8 +165,23 @@ export function studioCeiling(m,room,s){
   })
   if(room.brief.conversion){
     crossSections(room,normal(u),5.31,1.331,(p,a,w)=>{
-      m.beam(at(add(p,a,w/2),y-.344),at(add(p,a,-w/2),y-.344),.098,
-        scale(s.trim,.83),T.metal,9)
+      const color=scale(s.trim,.83)
+      if(coarse){
+        m.box(p,y-.436,w,.184,.184,color,T.metal,a)
+        return
+      }
+      const line=t=>at(add(p,a,t),y-.344)
+      const brass=0x987346
+      m.beam(line(w/2),line(-w/2),.098,color,T.metal,9,.098,true)
+      // Pipe clips at each cut end, even on the short returns at a
+      // gallery edge. Intermediate hangers never cross the missing slab.
+      const n=w<.55?0:Math.ceil(w/3.41),length=Math.max(0,w-.3)
+      for(let j=0;j<=n;j++){
+        const t=n?length*(j/n-.5):0,anchor=add(p,a,t)
+        m.beam(line(t-.033),line(t+.033),.115,brass,T.brass,9,.115,true)
+        m.box(anchor,y-.25,.041,.245,.047,brass,T.brass,a)
+        m.box(anchor,y-.031,.114,.031,.125,metal,T.metal,a,true)
+      }
     })
   }
 }

@@ -47,8 +47,8 @@ import {shutter,shutterWidth} from './garages.js'
 import {shutterHeight} from './garage-space.js'
 import {photoOrbit} from './orbit.js'
 import {Traces} from './traces.js'
-import {LampPool} from './local-lights.js'
-import {burning,mains,switchedOff} from './room-power.js'
+import {LampPool,fixtureLights} from './local-lights.js'
+import {burning,circuitMask,mains,switchedOff,unitAt} from './room-power.js'
 import {RoadEffects} from './road-effects.js'
 import {bendLamps} from './lamp-impact.js'
 import {bendTrees} from './tree-impact.js'
@@ -80,6 +80,14 @@ export function placeSun(light,anchor,origin,sun,resolution){
   light.position.addScaledVector(sunRight,dx).addScaledVector(sunUp,dy)
   last.copy(center).addScaledVector(sunRight,dx).addScaledVector(sunUp,dy)
   light.updateMatrixWorld()
+}
+
+// A local inspection view in Explore. Keep combat aim, the photo lens
+// and vehicle cameras independent of the walking camera preference.
+export function walkView(g){
+  return !!(g.walkView&&g.mode==='explore'&&!g.benchmark&&!g.photo&&!g.glasses&&!g.flight&&
+    !g.dead&&!g.talking&&!g.driving&&!g.passenger&&!g.board&&!g.pilot&&!g.focus&&
+    !g.equip.gun&&!g.equip.blade)
 }
 
 // Smooth the framing preference before casting against the room. The
@@ -823,12 +831,13 @@ export class View {
       const wear=visibleWear(g,room)
       const stock=roomStock(room,g.cache,t?.stock)
       const dark=switchedOff(g,room),off=!!room.zones&&outage
-      if(!t||t.coarse!==coarse||t.empty!==empty||t.glazing!==glazing||t.wear!==wear||t.stock!==stock||t.dark!==dark||t.off!==off){
+      const circuits=circuitMask(g,room)
+      if(!t||t.coarse!==coarse||t.empty!==empty||t.glazing!==glazing||t.wear!==wear||t.stock!==stock||t.dark!==dark||t.off!==off||t.circuits!==circuits){
         if(t){t.mesh.removeFromParent();t.mesh.geometry.dispose()}
         const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined,wear,stock,
-          {dark,outage:off,coarse})),this.mat,true)
+          {dark,outage:off,coarse,circuitMask:circuits})),this.mat,true)
         this.scene.add(mesh)
-        near.set(room,t={mesh,empty,glazing,wear,stock,dark,off,coarse})
+        near.set(room,t={mesh,empty,glazing,wear,stock,dark,off,coarse,circuits})
       }
       t.seen=g.time;t.frame=this.count
     }
@@ -851,7 +860,7 @@ export class View {
       if(base?.id!==s.id)return
       // Only the adjoining landings connect visually through a stairwell.
       for(const i of [index-1,index+1])show(flight?this.flightLevel(base,i):g.space.level(base,i))
-      if(index&&!switchedOff(g,active))indoor(active,active.primary?.p||active.center)
+      if(index&&!unitAt(active,g.p)&&!switchedOff(g,active))indoor(active,active.primary?.p||active.center)
       if(outage&&active.zones)return
       for(const i of [index,index-1]){
         if(i>=0&&i<s.levels-1)lights.push({p:add(s.p,s.u,s.length-.383),y:s.y+(i+1)*s.rise,
@@ -892,12 +901,7 @@ export class View {
     }
     // Pool the floor's installed fixtures in the existing six shader slots.
     // The shadow map follows the main source, never one per point light.
-    if(active?.luminaires&&!switchedOff(g,active)){
-      for(const f of active.luminaires)if(dist2(f.p,g.p)<144){
-        lights.push({p:f.p,y:active.y+f.h-.066,kind:f.kind==='panel'?'strip':'fitting',
-          fitting:true,bounds:active.box,floor:active.y,cold:!!f.cold,primary:f===active.primary})
-      }
-    }
+    fixtureLights(lights,g,active)
     if(active&&burning(g,active.id)){
       const f=active.fittings?.find(f=>f.type==='hearth')
       if(f)lights.push({kind:'fire',p:f.p,y:active.y+f.h+.12,bounds:active.box,floor:active.y})
@@ -1147,9 +1151,10 @@ export class View {
     const vehicleId=g.driving||g.passenger
     const moving=g.speed>.1,driving=!!vehicleId,room=g.room
     const entering=g.firstPerson&&g.focus&&g.equip.gun&&!g.photo&&!g.dead&&!driving&&!g.board&&!g.talking
+    const walking=walkView(g)
     const first=this.eyeBlend=g.photo||g.dead||g.talking||!g.equip.gun||g.board||driving?0:
       clamp((this.eyeBlend||0)+(entering?1:-1)*(this.settings.motion===false?1:dt/.166))
-    const front=first*first*(3-2*first)
+    const front=walking?1:first*first*(3-2*first)
     const response=!g.photo&&this.settings.motion!==false&&recoil(g)
     const closeGuard=!g.equip.gun&&(g.horde.nearest<4.7||g.melee.readyUntil>g.time)
     const focus=this.screen.focus.value=g.photo?0:decay(this.screen.focus.value,g.focus?(closeGuard?.476:1):0,13,dt)
@@ -1191,7 +1196,9 @@ export class View {
     let reach=length*(1-.53*focus)
     let high=Math.sin(pitch)*reach
     const center=transfer?.target||trailer?.focus||g.p
-    const target=g.photo?.center||(seated?add(g.p,g.seat.seat.front,-seated*(g.seat.depth-.23)):center)
+    const target=g.photo?.center||(!seated?center:g.seat.seat.stand?
+      lerp(g.p,add(g.seat.seat.p,g.seat.seat.front,.105),seated):
+      add(g.p,g.seat.seat.front,-seated*(g.seat.depth-.23)))
     const aim=add(target,right(h),offset*(1-.71*seated))
     let desired=add(aim,s,-reach*Math.cos(pitch))
     if(g.photo){
@@ -1214,7 +1221,7 @@ export class View {
     }
     this.camDistance=g.photo?reach:Math.min(reach,decay(this.camDistance,reach,9,dt))
     const k=this.camDistance/length/(1-.53*focus)*(1-front)
-    const loc=lerp(g.photo?.center||center,desired,k)
+    const loc=walking?target:lerp(g.photo?.center||center,desired,k)
     let hiddenDoors
     for(const door of this.openLeaves)if(doorInView(door,g.p,loc)){
       door.mesh.visible=false
@@ -1347,9 +1354,10 @@ export class View {
       this.scene.overrideMaterial=null
     }
     u.roomLamp.value.w=0
-    if(room?.center&&room.fittings&&!switchedOff(g,room)){
+    const unit=unitAt(room,g.p)
+    if(room?.center&&room.fittings&&(unit?mains(g)&&!g.unlit?.[unit.unit]:!switchedOff(g,room))){
       const l=this.roomLight,b=room.box
-      this.pos(room.primary?.p||room.center,room.y+2.33,l.position)
+      this.pos(unit?.p||room.primary?.p||room.center,room.y+2.33,l.position)
       u.roomLamp.value.set(l.position.x,l.position.y,l.position.z,room.finish?.cold?2:1)
       u.roomExtent.value.set(b[0]-this.origin[0],b[1]-this.origin[1],b[2]-this.origin[0],b[3]-this.origin[1])
       if(q>0){

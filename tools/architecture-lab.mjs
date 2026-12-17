@@ -22,8 +22,12 @@ for(const place of places){
 }
 const coverage=readArchive('coverage')
 const nodes=readArchive('ontology').concepts
+const installs=Object.fromEntries(nodes
+  .filter(c=>coverage.rows[c.id]?.generators?.some(g=>g.selector.startsWith('installed.')))
+  .map(c=>[c.id,c.label]))
 const terms=Object.fromEntries(nodes
-  .filter(c=>coverage.rows[c.id]?.status==='implemented')
+  .filter(c=>coverage.rows[c.id]?.status==='implemented'&&
+    coverage.rows[c.id].generators.some(g=>!g.selector.startsWith('installed.')))
   .map(c=>[c.id,[c.label,c.definition]]))
 // Keep all reachable branches, including secondary parents. Only ship the
 // projection onto modelled descendants, never the full research archive.
@@ -42,7 +46,7 @@ for(const id of Object.keys(terms)){
 // Ship only the synchronous parcel and mesh entry points. Fail at build
 // time if the CLI changes shape, rather than emulating Node in the browser.
 await studyPage('Architecture.html','tools/architecture-view.js','tools/architecture-lab.html',{
-  AAT_TERMS:JSON.stringify(terms),AAT_FILTERS:JSON.stringify(filters),AAT_PLACES:JSON.stringify(places)
+  AAT_INSTALLS:JSON.stringify(installs),AAT_TERMS:JSON.stringify(terms),AAT_FILTERS:JSON.stringify(filters),AAT_PLACES:JSON.stringify(places)
 })
 if(!existsSync(resolve(root,'Elsewhere/Elsewhere.html')))
   execFileSync(process.execPath,['Elsewhere/tools/build.mjs'],{cwd:root})

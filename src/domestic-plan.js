@@ -3,6 +3,8 @@ import {orientHome} from './aat-layouts.js'
 import {floorSpace,item} from './interior-space.js'
 import {alongRun,bathroom,neighbour,privateRoom} from './room-runs.js'
 import {hearthPlan} from './hearth-plan.js'
+import {chairFrame} from './fitted-seats.js'
+import {sharedRooms} from './shared-homes.js'
 
 const sleeping={tatami:'futon',carved:'charpai',zellij:'divan',cane:'woven',clay:'platform',
   log:'pine',lattice:'platform',reed:'mat'}
@@ -62,6 +64,10 @@ function openBed(site,p,compact=false,index=0){
   const r=random(hash('open bed/'+index,b.seed))
   const height=p.type==='futon'?.16:p.type==='charpai'?.52:r(.44,.57)
   const options={zone:'sleep',wantsLight:.69,params:{group:'sleep',sleep:p.type,head:false},exhaustive:p.pass>=2}
+  // A long single camp bed still fits beside a full doorway when a
+  // standard cot would steal part of the approach to a light well.
+  if(p.pass>=7)return alongRun(site,'cot',[1.834,.668,height],p.sleep,
+    {...options,step:.097,pad:.118,gap:.017})
   const at=size=>alongRun(site,size[1]>1.22?'bed':'cot',size,p.sleep,options)
   return !compact&&at([r(1.99,2.17),r(1.31,1.65),height])||
     p.pass<2&&at([r(1.88,2.02),r(.814,.96),height])||
@@ -85,7 +91,7 @@ function openWash(site,p,compact){
   return !compact&&alongRun(site,'washbasin',[1.249,.61,1.78],p.wash,options)||
     alongRun(site,'washbasin',[.49,.33,1.78],p.wash,
       {...options,params:{basin:true,compact:true},step:.18,pad:.118,gap:.026,solid:true})||
-    alongRun(site,'washbasin',[.46,.327,.91],p.wash,
+    alongRun(site,'washbasin',[.46,.327,1.054],p.wash,
       {...options,params:{basin:true,compact:true},step:.098,pad:.12,gap:.012,attempts:26})
 }
 
@@ -93,10 +99,11 @@ function essentials(site,p){
   const {available,room}=site,compact=available<37||p.pass>=2
   const enclose=p.pass===0&&available>=66&&!room.shelter
   const open=room.layout==='studio'||room.brief.conversion&&room.brief.people===1
+  const first=p.pass>=9&&kitchenRun(site,p,true)
   const bed=enclose&&!open&&bedroom(site,p,p.sleep,0)||openBed(site,p,compact)
   if(!bed)return
   const wash=enclose&&bathroom(site,p.wash)
-  const cook=kitchenRun(site,p,compact)
+  const cook=first||kitchenRun(site,p,compact)
   if(!cook)return
   const basin=wash||openWash(site,p,compact)
   if(!basin)return
@@ -133,8 +140,11 @@ function kitchenGroup(site,cook){
     for(const dx of [0,hand*.49,-hand*.49,hand*.95]){
       const gap={p:pt(dx,(cook.d+aisle)/2),u:cook.u,w,d:aisle-.07}
       if(!site.fits(gap,.01))continue
-      const island=item('island',pt(dx,z),cook.u,w,depth,.957,
-        {group:'kitchen',stools:Math.max(2,Math.min(4,Math.floor(w/.706))),pendants:w>=2.13?3:2})
+      // The cook's edge stays aligned with the service aisle. Reserve
+      // the extra depth on the dining side for the pulled-out stools.
+      const extension=.586
+      const island=item('island',pt(dx,z+extension/2),cook.u,w,depth+extension,.957,
+        {group:'kitchen',counterDepth:depth,stools:Math.max(2,Math.min(4,Math.floor(w/.706))),pendants:w>=2.13?3:2})
       if(site.accept(island)){
         cook.island=true
         // Do not let a later furniture pass occupy the approved work aisle.
@@ -161,6 +171,37 @@ function kitchenGroup(site,cook){
     const near=neighbour(site,cook,'fridge',size,{group:'kitchen'},.034,-hand)
     if(!near)alongRun(site,'fridge',size,cook.p,{height:size[2],params:{group:'kitchen'}})
   }else if(full)neighbour(site,cook,'cabinet',[1.13,.58,.98],{larder:true},.043,-hand)
+}
+
+// Treat the rug, sofas and coffee table as one group. Reserve the aisles
+// between them as well as checking their edges against the whole walk grid.
+// Low floor seating and opposing media walls have their own arrangement.
+function conversation(site,bay){
+  const {room,available,point,front}=site,b=room.brief
+  if(available<82||['gaming','records','collecting'].includes(b.activity)||
+    ['tatami','zellij','carved','cane','clay'].includes(b.craft))return
+  const r=random(hash('conversation',b.seed))
+  if(!bay&&b.activity!=='music'&&(available<132||r()>.52))return
+  const centre=bay?.p||point(.5,.5),axis=bay?.u||front
+  const q=basis(centre,axis),width=r(2.09,2.715),depth=r(.922,1.026)
+  const dz=r(1.868,2.09),w=width+.4,d=dz*2+depth
+  const split=!bay&&r()<.45,seat=r(.442,.486),jitter=r(-.15,.15)
+  for(const [x,z] of [[0,0],[.7,0],[-.7,0],[0,.6],[0,-.6],[1.72,0],[-1.72,0],[0,1.79],[0,-1.79]]){
+    for(const u of [axis,normal(axis)]){
+      const p=q(x,z),foot={p,u,w,d}
+      if(!site.fits(foot,.184))continue
+      const pt=basis(p,u),params={group:'living',pair:true,seat}
+      const main=item('couch',pt(0,-dz),u,width,depth,1.009,params)
+      const parts=[main]
+      if(split){
+        for(const side of [-1,1])parts.push(item('armchair',pt(side*.653,dz),opposite(u),
+          1.036,depth-.042,.971,{...params,contrast:true}))
+      }else parts.push(item('sofa',pt(jitter,dz),opposite(u),width-.166,depth-.063,.993,
+        {...params,contrast:true,slatted:b.activity==='music'||r()<.46}))
+      parts.push(item('coffeeTable',pt(-jitter,0),u,width*.63,.753,r(.378,.447),{group:'living',pair:true}))
+      if(site.commit(foot,parts,{role:'conversation',...foot}))return main
+    }
+  }
 }
 
 function lounge(site,p){
@@ -226,13 +267,54 @@ function meals(site,cook,p){
   const {room,front,available,point}=site,b=room.brief,r=random(hash('dining',b.seed))
   const central=point(.5,.5),aim=add(cook.p,normal(cook.u),cook.island?4.77:2.61)
   const w=clamp(.85+.31*b.people+r(0,.34),1.51,2.61)
-  const chairs=available>61&&!(b.craft==='tatami'&&!b.renovated)
+  const chairs=available>48&&!(b.craft==='tatami'&&!b.renovated)
   const d=chairs?1.826:.874
-  for(const goal of [aim,central,add(central,front,1.47),add(central,front,-1.47)]){
+  const options=[],covers=chairs?Math.min(6,2*Math.floor(w/.74)):0
+  function place({table,aisles}){
+    if(!site.commit(table,[table],{role:'dining',p:table.p,u:table.u,w,d}))return
+    for(const pad of aisles)site.reserve(pad)
+    return table
+  }
+  function consider(goal){
     for(const u of [cook.u,normal(cook.u)]){
-      const table=item('table',goal,u,w,d,.805,{chairs:chairs?Math.min(6,2*Math.floor(w/.74)):0,group:'dining'})
-      if(site.accept(table,{role:'dining',p:goal,u,w,d}))return table
+      const table=item('table',goal,u,w,d,.805,{chairs:covers,group:'dining'})
+      if(!site.fits(table))continue
+      const q=basis(goal,u),aisles=[]
+      for(let i=0;i<table.chairs;i++){
+        const {x,hand}=chairFrame(table,i)
+        const pad={p:q(x,hand*(d/2+.51)),u,w:.808,d:.808}
+        if(site.fits(pad,.012))aisles.push(pad)
+      }
+      const option={table,aisles}
+      if(aisles.length===covers){
+        if(place(option))return table
+      }else options.push(option)
     }
+  }
+  for(const goal of [aim,central,add(central,front,1.47),add(central,front,-1.47)]){
+    const table=consider(goal)
+    if(table)return table
+  }
+  // A conversation group occupies the centre. Try the ends of the
+  // kitchen and each free side of the rug before shrinking to a wall
+  // table. Search nearest the cook first, preserving every pull-out.
+  if(chairs&&available>=61){
+    const goals=[],run=basis(cook.p,cook.u)
+    for(const sign of [-1,1])for(const z of [2.36,4.61]){
+      goals.push(run(sign*(cook.w+w+1.88)/2,z))
+    }
+    for(const z of [.21,.36,.5,.64,.79])for(const x of [.21,.36,.5,.64,.79]){
+      if(x!==.5||z!==.5)goals.push(point(x,z))
+    }
+    goals.sort((a,b)=>dist(a,aim)-dist(b,aim))
+    for(const goal of goals){
+      const table=consider(goal)
+      if(table)return table
+    }
+  }
+  for(const option of options.sort((a,b)=>b.aisles.length-a.aisles.length)){
+    const table=place(option)
+    if(table)return table
   }
   return alongRun(site,'table',[Math.min(w,1.72),.809,.805],cook.p,{zone:'dining',params:{group:'dining'}})||
     alongRun(site,'table',[1.338,.72,.805],p.lounge,{zone:'dining',params:{group:'dining'}})
@@ -282,7 +364,7 @@ function extras(site,p,seat,bed,desk){
   if(room.brief.heat<.24&&available>79){
     addOne('radiator',[1.19,.214,.731],corner,{wantsLight:3.66})
   }else if(room.brief.coast||room.brief.hillside){
-    addOne('benchSeat',[1.36,.42,.46],site.entrance,{params:{boots:true}})
+    addOne('benchSeat',[1.36,.42,.46],site.entrance,{params:{boots:true,seat:.45}})
   }
   if(available<78)return
   addOne('bookcase',[r(1.11,1.66),.464,r(1.36,2.2)],desk?.p||corner,{height:1.41})
@@ -300,21 +382,39 @@ function extras(site,p,seat,bed,desk){
   }
 }
 
-export function domesticPlan(room,e,grid){
-  if(room.brief.radial)return hearthPlan(floorSpace(room,e,grid))
+export function domesticPlan(room,e,grid,overlook){
+  const layout=room.layout
+  if(room.brief.radial){
+    const stash=hearthPlan(floorSpace(room,e,grid))
+    const has=type=>room.fittings.some(f=>f.type===type)
+    if(has('hearth')&&has('cot')&&has('sinkUnit')&&has('washbasin'))return stash
+    // A clipped or extended footprint may keep its former survey tags.
+    // Keep the household craft, but retire the missing circular canopy.
+    room.layout=layout
+    room.brief={...room.brief,radial:false}
+  }
   let site,p,core
-  for(let pass=0;pass<7;pass++){
+  for(let pass=0;pass<11;pass++){
     room.fittings.length=0
-    site=floorSpace(room,e,grid)
+    site=floorSpace(room,e,grid,pass>=7?1.42:undefined)
     p=programme(site,pass)
     core=essentials(site,p)
     if(core)break
   }
-  if(!core)return
+  if(!core){
+    // Nothing from the last failed search is a real fitting, obstacle,
+    // loot source or service. Keep the entrance and its existing bag.
+    room.fittings.length=room.zones.length=0
+    room.layout='unfurnished'
+    room.unsuitable='no accessible sleeping, cooking and washing arrangement'
+    grid.walk(room.fittings)
+    return
+  }
   const {bed,cook}=core
   const {available,entrance}=site
   const brief=room.brief
-  if(brief.conversion&&available>76&&room.layout!=='parlour')room.layout='loft'
+  if(room.gallery?.deck)room.layout='gallery'
+  else if(brief.conversion&&available>76&&room.layout!=='parlour')room.layout='loft'
   else if(room.holes?.length)room.layout='courtyard'
   else if(brief.craft==='tatami')room.layout='washitsu'
   else if(room.fabricPlan==='addition'&&room.layout!=='parlour'&&room.layout!=='shared')room.layout='extended'
@@ -323,9 +423,11 @@ export function domesticPlan(room,e,grid){
   kitchenGroup(site,cook)
   const priority=p.study
   const desk=priority&&available>37&&workspace(site,p)
-  const seat=lounge(site,p)
+  const bay=overlook?.(room)
+  const seat=conversation(site,bay)||lounge(site,p)
   const archive=!desk&&['gaming','collecting','records'].includes(brief.activity)&&workspace(site,p)
   meals(site,cook,p)
+  sharedRooms(site,p,bay)
   extras(site,p,seat,bed,desk||archive)
   return stash
 }

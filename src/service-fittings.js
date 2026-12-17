@@ -34,8 +34,8 @@ function register(g,f,s,r,kind){
   for(let i=0;i<6;i++)box(x-.136+i*.053,-.097,h+.156,.041,.013,.128,i===5?0xb14229:black,T.solid)
   box(x,.092,h+.087,.074,.256,.067,metal,T.metal)
   box(x,.099,h+.263,.407,.173,.065,black,T.enamel)
-  face(x,.133,h+.287,.366,.119,0x376956,T.screen)
-  for(let i=0;i<4;i++)face(x+.123-i*.055,.134,h+.312,.031,.067,0xabdaa6,T.solid)
+  face(x,.133,h+.287,.366,.119,0x376956,T.display)
+  for(let i=0;i<4;i++)face(x+.123-i*.055,.134,h+.312,.031,.067,0xabdaa6,T.display)
   if(f.teller){
     const u=-w*.216
     for(const side of [-1,1])box(side*(w/2-.056),.169,h,.058,1.107,.057,metal,T.metal)
@@ -60,7 +60,7 @@ function timetable(g,f,s,r){
     face(0,.072,y-.014,f.w-.112,.008,steel,T.metal)
     for(let i=0;i<6;i++){
       const x=(i-2.5)*.42
-      face(x,.073,y+.037,r(.112,.352),.04,i<2?s.spot:i===5&&row===2?0xc64a34:ivory,T.neon)
+      face(x,.073,y+.037,r(.112,.352),.04,i<2?s.spot:i===5&&row===2?0xc64a34:ivory,T.display)
     }
   }
 }
@@ -168,6 +168,7 @@ function bench(g,f,s,r){
 }
 
 export function serviceFitting(g,f,s,r,kind){
+  const witness=g.m.n
   const {box,face,pole}=g
   if(f.type==='counter'||f.type==='till')register(g,f,s,r,kind)
   else if(f.type==='tyres')wheels(g,f)
@@ -190,5 +191,12 @@ export function serviceFitting(g,f,s,r,kind){
     box(0,.121,.223,.289,.024,.025,brass,T.brass)
     box(0,.065,.223,.022,.024,.124,metal,T.metal)
   }else return false
+  if(g.m.observe){
+    if(f.type==='counter')g.m.observe(witness,'counter')
+    else if(f.type==='bench')g.m.observe(witness,'workbench')
+    else if(f.lockers)g.m.observe(witness,'locker')
+    else if(f.type==='noticeboard'&&!f.departures)g.m.observe(witness,'board')
+    else if(f.type==='barstool')g.m.observe(witness,'barstool')
+  }
   return true
 }

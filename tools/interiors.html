@@ -12,6 +12,18 @@ header{border-bottom:1px solid var(--rule);padding-bottom:21px}
 h1{font:44px/.99 Georgia,serif;letter-spacing:-1.9px;margin:14px 0 0}
 sup{font:italic 16px Georgia;letter-spacing:0;color:#8e6246;vertical-align:top}
 .kicker,label.text{display:block;font-size:10px;font-weight:650;letter-spacing:1.65px;text-transform:uppercase}
+[hidden]{display:none!important}
+a{color:var(--sage);text-underline-offset:3px}
+.modes{display:flex;border-bottom:1px solid var(--rule);gap:20px}
+.modes button{padding:0 1px 9px;font-size:14px;border:0;border-radius:0;color:#64685e}
+.modes [aria-pressed=true]{box-shadow:0 2px var(--sage);color:var(--sage);font-weight:650}
+#catalogue p{font-size:13px;color:#555d55;margin:10px 0}
+#catalogue a{font-size:13px}
+#play{border-top:1px solid var(--rule);padding-top:14px}
+#where:empty{display:none}
+#play .next{text-decoration:none;margin-top:7px;border-radius:5px;font-size:14px}
+#play small{display:block;margin-top:7px;color:#596156}
+#mark{accent-color:#efaf4a}
 .kicker{letter-spacing:3px;display:flex;gap:11px;align-items:center}
 svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.4}
 label.text{margin-bottom:7px;color:#58655a}
@@ -47,7 +59,13 @@ aside{overflow:visible}header{display:flex;align-items:center;justify-content:sp
 </style></head>
 <body>
 <aside>
-<header><div class="kicker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20V8l10-5 10 5v12H2ZM2 8l10 5 10-5M12 13v7M7 10.5v-5m10 5v-5"/></svg>Elsewhere</div><h1>Interiors <sup>02</sup></h1></header>
+<header><div class="kicker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20V8l10-5 10 5v12H2ZM2 8l10 5 10-5M12 13v7M7 10.5v-5m10 5v-5"/></svg>Elsewhere</div><h1>Interiors <sup>03</sup></h1></header>
+<div class="modes"><button id="search" aria-pressed="true">Room search</button><button id="inspect" aria-pressed="false">Getty AAT</button></div>
+<div id="catalogue" hidden>
+<label class="text" for="term">Installed feature</label><select id="term"></select>
+<p id="note"></p><a id="source" rel="noopener noreferrer" target="_blank"></a>
+<p id="witness"></p>
+</div>
 <form id="go">
 <div class="wide"><label class="text" for="category">Find a home or workplace</label>
 <select id="category">
@@ -60,16 +78,21 @@ aside{overflow:visible}header{display:flex;align-items:center;justify-content:sp
 <div class="wide" style="display:flex;gap:7px"><button type="submit">Find</button><button class="next" id="next" type="button" style="flex:1">Next match <span>→</span></button></div>
 </form>
 <div><label class="text">Look around</label><div id="views"></div></div>
+<div id="play"><label class="text" for="visit">Visit a real address in the game</label>
+<select id="visit"></select>
+<a class="next" id="launch" target="_blank" rel="noopener">Play in Explore <span>↗</span></a>
+<small id="where"></small>
+<small>Starts a separate Explore save. Test plots use a different seed.</small></div>
 <div class="facts">
 <div><strong id="name"></strong><span id="area"></span></div>
 <div><span id="family"></span><span id="year"></span></div>
 <div><span id="activity"></span><span id="people"></span></div>
 <div><span id="count"></span><span id="polys"></span></div></div>
-<footer><div>Each search fits a new floor using the game generator. The seed shows the first matching parcel.</div>Inspection lighting · Offline 3D study</footer>
+<footer><div>Each search fits a new floor using the game generator. The seed shows the first matching parcel.</div><a href="Architecture.html">Architecture</a> · Offline study lighting</footer>
 </aside>
 <main>
 <canvas id="frame" aria-label="Generated floor"></canvas>
-<section class="top"><span class="chip" id="focus">Building…</span><label class="chip"><input type="checkbox" id="night"> Evening</label></section>
+<section class="top"><span class="chip" id="focus">Building…</span><div class="chip"><label id="mark-label" hidden><input type="checkbox" checked id="mark"> Highlight &nbsp;</label><label><input type="checkbox" id="night"> Evening</label></div></section>
 <section class="bottom"><span class="chip hint">Drag to look around · Scroll to zoom</span><div class="chip controls"><button id="reset">Reset view</button><button id="save">Save PNG</button></div></section>
 </main>
 <div id="error" role="alert" hidden></div>

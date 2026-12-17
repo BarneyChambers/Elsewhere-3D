@@ -199,7 +199,9 @@ function helpKeys(g){
     const dodge=g.focus?'Dodge <kbd>Space</kbd>':'Guard <kbd>Y</kbd>'
     return '<div>'+(g.equip.blade?'Slash':'Strike')+' <kbd>T</kbd></div><div>Shove <kbd>Shift T</kbd></div><div>'+dodge+'</div>'
   }
-  return (g.mode==='explore'?'<div>Spawn car <kbd>Shift V</kbd></div>':'')+'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'
+  const camera=g.mode==='explore'&&(g.room||g.walkView)?
+    '<div>'+(g.walkView?'Shoulder view':'Eye level')+' <kbd>Shift K</kbd></div>':''
+  return camera+(g.mode==='explore'?'<div>Spawn car <kbd>Shift V</kbd></div>':'')+'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'
 }
 export function drawHud(g,view,settings,metrics){
   const chart=settings.minimap!==false&&!$('hud').hidden

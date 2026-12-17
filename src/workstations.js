@@ -2,8 +2,11 @@ import {T} from './mesh.js'
 import {scale,TAU} from './geo.js'
 import {black,brass,ivory,metal,steel,books,potPlant,vessel} from './fitting-tools.js'
 import {speaker} from './collections.js'
+import {chairFrame,writingDepth} from './fitted-seats.js'
+import {officeKit,studioKit} from './desk-objects.js'
 
 function taskChair(g,cloth){
+  const witness=g.m.n
   const {rod,pole,cushion,box}=g
   pole(0,0,.067,.375,.037,steel,T.metal)
   pole(0,0,.149,.264,.053,metal,T.metal)
@@ -19,9 +22,11 @@ function taskChair(g,cloth){
     pole(.23*side,.024,.417,.277,.017,metal,T.metal)
     box(.23*side,.024,.685,.057,.044,.339,black,T.enamel)
   }
+  g.m.observe?.(witness,'officeChair','chair')
 }
 
 function monitor(g,x,z,b,w,crt,music,r){
+  const witness=g.m.n
   const {box,face}=g
   const h=w*(crt?.831:.562),C=crt?0xc4c3b5:black
   const front=z+(crt?.173:.032)
@@ -30,30 +35,31 @@ function monitor(g,x,z,b,w,crt,music,r){
   const y=b+(crt?.044:.14)
   box(x,z,y,w,h,crt?.361:.064,C,T.enamel,0,true)
   const inset=crt?.064:.023,W=w-inset*2,H=h-inset*2
-  face(x,front+.01,y+inset,W,H,music?0x152743:0x275477,T.neon)
-  face(x,front+.013,y+inset+H*.86,W,H*.14,0x78aab9,T.neon)
+  face(x,front+.01,y+inset,W,H,music?0x152743:0x275477,T.display)
+  face(x,front+.013,y+inset+H*.86,W,H*.14,0x78aab9,T.display)
   if(music){
     for(let i=0;i<7;i++){
       const total=r(.3,.94),v=H*(.029+i*.113)
       const c=[0xd67a74,0xe3ad57,0x8a75cc,0x6397c1,0x3d9679][i%5]
-      face(x-W*.48+W*total*.5,front+.014,y+inset+v,W*total,H*.091,c,T.neon)
+      face(x-W*.48+W*total*.5,front+.014,y+inset+v,W*total,H*.091,c,T.display)
       for(let j=0;j<7;j++)
-        face(x-W*.445+W*total*j/7,front+.016,y+inset+v+.006,.005,H*r(.012,.062),0x222e51)
+        face(x-W*.445+W*total*j/7,front+.016,y+inset+v+.006,.005,H*r(.012,.062),0x222e51,T.display)
     }
-    face(x+W*.133,front+.017,y+inset,.003,H,ivory,T.light)
+    face(x+W*.133,front+.017,y+inset,.003,H,ivory,T.display)
   }else{
     const X=x+W*r(-.12,.12),v=y+inset+.021
-    face(X,front+.015,v,W*.666,H*.696,0xb7cdce,T.neon)
+    face(X,front+.015,v,W*.666,H*.696,0xb7cdce,T.display)
     for(let i=0;i<6;i++){
       const len=W*r(.203,.54)
-      face(X-W*.268+len*.5,front+.018,v+H*(.121+i*.071),len,.006,0x2e4653)
+      face(X-W*.268+len*.5,front+.018,v+H*(.121+i*.071),len,.006,0x2e4653,T.display)
     }
-    face(x-W*.38,front+.018,v+H*.38,.014,.014,ivory,T.light)
-    face(x,front+.019,y+inset+.006,W,.017,0x4e94ac,T.neon)
+    face(x-W*.38,front+.018,v+H*.38,.014,.014,ivory,T.display)
+    face(x,front+.019,y+inset+.006,W,.017,0x4e94ac,T.display)
     for(let i=0;i<3;i++)face(x+W*(.31+i*.049),front+.02,y+inset+.007,.012,.012,
-      i===1?0x86c8a4:ivory,T.light)
+      i===1?0x86c8a4:ivory,T.display)
   }
   if(crt)for(let i=0;i<3;i++)face(x+.126+.024*i,front+.012,y+.018,.014,.014,0x4d5b54)
+  g.m.observe?.(witness,'monitor')
 }
 
 function records(g,x,z,b,r,count){
@@ -78,19 +84,41 @@ function mixer(g,x,z,b,w){
   const n=Math.max(9,Math.round(w/.037))
   for(let i=0;i<n;i++){
     const at=x+w*((i+.5)/n-.5)
-    flat(at,z-.064,b+.066,w/n*.77,.041,i%4?steel:0xff7446,i%4?T.metal:T.neon)
+    flat(at,z-.064,b+.066,w/n*.77,.041,i%4?steel:0xff7446,i%4?T.metal:T.display)
     flat(at,z+.031,b+.066,.01,.107,black)
     box(at,z+.03+Math.cos(i*1.93)*.038,b+.065,w/n*.724,.016,.024,ivory,T.enamel)
   }
 }
 
 function taskLight(g,x,z,b){
+  const witness=g.m.n
   const {pole,rod}=g
   pole(x,z,b,.026,.086,metal,T.metal)
   rod(x,z,b,x-.072,z-.036,b+.299,.011,steel)
   rod(x-.072,z-.036,b+.299,x+.13,z+.028,b+.398,.013,metal)
   pole(x+.131,z+.028,b+.298,.106,.086,metal,T.enamel,8,.037,false)
   pole(x+.131,z+.028,b+.291,.018,.074,0xffcf8a,T.light)
+  g.m.observe?.(witness,'deskLamp')
+}
+
+function typewriter(g,color){
+  const {m,box,face,flat,rod}=g,first=m.n
+  box(0,0,0,.384,.071,.331,color,T.enamel)
+  box(0,-.092,.07,.365,.071,.137,color,T.enamel)
+  rod(-.223,-.105,.157,.223,-.105,.157,.026,black,T.enamel,8,.026,true)
+  for(const hand of [-1,1]){
+    rod(.201*hand,-.105,.157,.232*hand,-.105,.157,.039,metal,T.metal,7,.039,true)
+    g.pole(.089*hand,-.049,.141,.018,.034,black,T.enamel,8)
+  }
+  rod(-.174,-.097,.177,-.211,-.017,.219,.008,steel)
+  face(0,-.126,.152,.219,.16,ivory,T.paper)
+  face(0,-.127,.152,.219,.16,ivory,T.paper,Math.PI)
+  for(let j=0;j<6;j++)face(-.013,-.124,.208+j*.014,.151-j%3*.018,.003,metal)
+  flat(0,.071,.072,.346,.159,black)
+  for(let j=0;j<4;j++)for(let i=0;i<11;i++)
+    flat((i-5)*.029+(j%2)*.008,.012+j*.031,.074,.022,.022,ivory,T.enamel)
+  box(0,.139,.073,.211,.012,.021,steel,T.enamel)
+  m.observe?.(first,'typewriter')
 }
 
 function deskEquipment(g,f,s,r){
@@ -103,10 +131,7 @@ function deskEquipment(g,f,s,r){
       for(const x of [-.46,.453])vessel(g,x,-.078,0,r(.131,.284),.079,r.pick([s.ink,s.spot,ivory]))
     }else if(activity==='writing'){
       records(g,-.29,.031,0,r,1)
-      box(.2,-.023,0,.384,.081,.293,metal,T.metal)
-      box(.2,-.111,.08,.365,.097,.116,metal,T.enamel)
-      g.face(.2,-.151,.145,.233,.212,ivory,T.paper)
-      for(let j=0;j<4;j++)flat(.186,.014+j*.029,.083,.284,.017,ivory)
+      typewriter(g.subframe(.2,-.029),metal)
     }else if(activity==='textiles'){
       box(.039,0,0,.427,.068,.273,ivory,T.enamel)
       box(.193,0,.066,.109,.24,.186,ivory,T.enamel)
@@ -124,12 +149,21 @@ function deskEquipment(g,f,s,r){
     taskLight(g,-w*.393,-.179,0)
     return
   }
+  if(f.stationKit?.machine==='typewriter'){
+    typewriter(g,0x627371)
+    officeKit(g,f,records)
+    return
+  }
   const crt=f.crt??(!s.modern&&business)
   const mw=music?Math.min(w*.373,.946):crt?.473:Math.min(.68,w*.46)
   monitor(g,0,-.158,0,mw,crt,music,r)
+  const keys=g.m.n
   box(0,.149,.001,Math.min(.477,w*.437),.034,.143,crt?ivory:metal,T.enamel)
   for(let j=0;j<4;j++)flat(-.021,.097+.031*j,.037,.366,.018,crt?steel:black)
+  g.m.observe?.(keys,'keyboard')
+  const mouse=g.m.n
   g.cushion(.32,.149,.004,.074,.041,.103,crt?ivory:metal,T.enamel,.106)
+  g.m.observe?.(mouse,'mouse')
   if(music){
     const offset=w*.31
     for(const side of [-1,1]){
@@ -139,14 +173,9 @@ function deskEquipment(g,f,s,r){
       rod(x,-.396,-.295,0,-.38,-.491,.008,black)
     }
     if(w>1.9)mixer(g,-w*.261,.164,0,.509)
-    if(w>2.21){
-      const X=w*.421
-      box(X,.086,.011,.284,.182,.28,metal,T.metal)
-      for(let i=0;i<3;i++){
-        g.face(X,.228,.023+i*.061,.249,.052,black)
-        g.face(X+.07,.232,.036+i*.061,.035,.014,0xe76a34,T.neon)
-      }
-    }
+    if(w>2.21)studioKit(g,w)
+  }else if(f.stationKit){
+    officeKit(g,f,records)
   }else if(business){
     if(w>1.34)records(g,-w*.333,.066,0,r,r.int(2,6))
     const x=w*.344
@@ -162,8 +191,9 @@ function deskEquipment(g,f,s,r){
 }
 
 export function workstation(g,f,s,r){
+  const witness=g.m.n
   const {w,d}=f,{box}=g
-  const thickness=f.chair?Math.min(.773,d-.502):d
+  const thickness=writingDepth(f)
   const z=(thickness-d)/2,wood=s.office?0x968268:s.wood,legs=s.office?0x5e615a:metal
   box(0,z,.723,w,.057,thickness,wood,T.wood,0,true)
   if(s.office)box(0,z,.779,w-.032,.012,thickness-.025,0xcbc5af,T.slab)
@@ -181,14 +211,18 @@ export function workstation(g,f,s,r){
     }else for(const a of [-1,1])box(side*(w/2-.073),z+a*(thickness*.5-.096),.003,.062,.724,.059,legs,T.metal)
   }
   deskEquipment(g.subframe(0,z,s.office?.791:.781),f,s,r)
-  if(f.chair)taskChair(g.subframe(r(-.052,.052),d/2-.279,0,r(-.139,.139)),
-    f.activity==='music'?0xbc4d45:r.pick([s.fabric,0x3d4247,0x3e586a,0x707853]))
+  if(f.chair){
+    const {x,z,angle}=chairFrame(f)
+    taskChair(g.subframe(x,z,0,angle),
+      f.activity==='music'?0xbc4d45:r.pick([s.fabric,0x3d4247,0x3e586a,0x707853]))
+  }
   if(f.screen){
     box(0,-d/2+.026,.717,w,.526,.044,0x657787,T.cloth)
     box(0,-d/2+.026,1.243,w,.024,.049,metal,T.metal)
-    for(let j=0;j<4;j++){
+    if(!f.stationKit)for(let j=0;j<4;j++){
       const x=-w*.341+r(-.164,.152)
       g.face(x,-d/2+.05+j*.003,.844+j*.082,.086,.087,j%2?0xead88c:ivory,T.paper)
     }
   }
+  g.m.observe?.(witness,'desk')
 }

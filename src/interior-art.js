@@ -197,6 +197,8 @@ function print(m,p,u,y,w,h,style,r,scene){
 export function hangPictures(m,room,style){
   const r=random(hash('frames',room.salt))
   for(const [i,spot] of pictureSpots(room).entries()){
+    // Give the second solid pier to the clock in a clerical office.
+    if(room.office&&i===1)return spot
     const {p,u}=spot,pt=basis(p,u),notice=i===1&&style.scene==='radio'
     const advertise=i===0&&room.company!=null&&!room.level
     const bill=i===1&&!notice&&(!style.home||style.print%2===1)

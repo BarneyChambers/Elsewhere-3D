@@ -138,13 +138,13 @@ test('media and production rooms group original art, instrument or display equip
     checkAccess(r,door)
     assert.ok(m.data.every(Number.isFinite))
     if(b.activity==='music'){
-      assert.ok(sample(m,r,desk,.86,1.65,T.neon)>16)
+      assert.ok(sample(m,r,desk,.86,1.65,T.display)>16)
       assert.ok(sample(m,r,desk,.78,1.65,T.metal)>120)
     }else{
       assert.ok(seat.gallery.length>=3)
       assert.ok(!seat.windows)
       assert.ok(sample(m,r,seat,1.1,2.57,null)>150)
-      assert.ok(sample(m,r,tv,.62,1.58,T.neon)>=4)
+      assert.ok(sample(m,r,tv,.62,1.58,T.display)>=4)
       assert.ok(dot(tv.u,seat.u)<-.996)
     }
     seen.add(b.activity)
@@ -176,11 +176,35 @@ test('office banks, screen dividers and private meeting rooms share real aisles 
     assert.ok(lights.length>=4)
     const model=roomBatch(r)
     assert.ok(model.data.every(Number.isFinite))
-    assert.ok(sample(model,r,desks[0],.84,1.48,T.neon)>12)
+    const typing=desks[0].stationKit.machine==='typewriter'
+    if(typing){
+      assert.ok(sample(model,r,desks[0],.92,1.13,T.paper)>=8,'two-sided paper in carriage')
+      assert.ok(sample(model,r,desks[0],.92,1.13,T.metal)>12,'typewriter carriage')
+    }else assert.ok(sample(model,r,desks[0],.84,1.48,T.display)>12)
     const panel={p:lights[0].p,u:r.u,w:1.26,d:.69}
     assert.ok(sample(model,r,panel,lights[0].h-.069,lights[0].h+.069,T.light)>=12,'missing strip lamps')
     checked++
   }
   assert.equal(checked,18)
   assert.ok(patterns.size>=3&&era.size===2&&privateOffices>=14)
+})
+
+test('computer and TV pixels retain their own colours until a power cut leaves only the physical controls',async()=>{
+  const {examples,replay}=await import('../tools/installed-study.mjs')
+  for(const key of ['television','desk','monitor','console']){
+    const {room:r}=replay(examples()[key])
+    const on=roomBatch(r),unlit=roomBatch(r,false,null,0,null,{dark:true})
+    const off=roomBatch(r,false,null,0,null,{outage:true})
+    const colors=new Set()
+    for(let i=8;i<on.data.length;i+=STRIDE){
+      assert.notEqual(on.data[i],T.neon,'a device sampled the shop sign atlas')
+      if(on.data[i]===T.screen)assert.equal(off.data[i],T.screen,'architectural fretwork changed in the outage')
+      if(on.data[i]!==T.display)continue
+      colors.add(on.data[i+1])
+      assert.equal(unlit.data[i],T.display)
+      assert.equal(off.data[i],T.solid)
+      assert.equal(off.data[i+1],0x22272b)
+    }
+    assert(colors.size>=3,key+' lacks a multicolour image')
+  }
 })

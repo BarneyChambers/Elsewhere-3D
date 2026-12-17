@@ -57,6 +57,24 @@ test('the exterior material choices follow the mapped construction types',()=>{
   for(const mat of [T.brick,T.seam,T.siding,T.clay,T.fence,T.hedge,T.louver,T.bill])assert(ids.has(mat),String(mat))
 })
 
+test('a planter cannot project through a party wall or clip a neighbouring return',()=>{
+  // A narrow return clips the left end. The centre still sees open air.
+  for(const [x,w,expected] of [[-1,2,0],[-.74,.25,0],[-2,1,1]]){
+    const block={tags:{building:'house'},p:[[x,.03],[x+w,.03],[x+w,2],[x,2]],box:[x,.03,x+w,2]}
+    const near=new Batch(),solid=[],props=[]
+    const tile={base:new Batch(),near,seed:124,blocks:[block],
+      obstacle:(...args)=>solid.push(args),prop:(...args)=>props.push(args)}
+    let draws=0
+    dressWindow(tile,{paint:0,stain:0,r:()=>{draws++;return .124},box:true},
+      (a,z)=>[a,z],[1,0],1,0,2,1.32,1.4,5,1,false,false,0)
+    assert.equal(draws,1)
+    assert.equal(props.length,expected)
+    assert.equal(solid.length,props.length)
+    // The lintel panel stays in both versions.
+    assert.equal(near.bake().indices.length>6,props.length>0)
+  }
+})
+
 test('window plants stay rooted in the near box independent of level and preserve its collision and trim rolls',()=>{
   for(const level of [0,1]){
     const near=new Batch(),solid=[],props=[]

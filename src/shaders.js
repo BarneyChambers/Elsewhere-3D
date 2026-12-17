@@ -1,4 +1,5 @@
 import {workcloth} from './workwear.js'
+import {needlework} from './upholstery.js'
 import {deformFace,facialDetail,jacketMask} from './expression.js'
 import {canyonStone,T} from './mesh.js'
 import {signWidth} from './label-atlas.js'
@@ -7,7 +8,7 @@ import {grimeFinish} from './road-dirt.js'
 import {styleVertex} from './body-style.js'
 import {windshieldFunctions,chassisVertex,chassisDeform,enamelFinish,tradePaint} from './vehicle-finish.js'
 import {dashFragment} from './fascia.js'
-import {cityFinish,reliefCuts,shopReflections,localPavers} from './city-finish.js'
+import {cityFinish,reliefCuts,shopReflections,localPavers,clockFace} from './city-finish.js'
 import {frostField} from './frost.js'
 import {furrowFrequency} from './ground-cover.js'
 import {atmosphere,dome} from './sky.js'
@@ -2116,11 +2117,17 @@ void main(){
  if(m==22||m==21||m==20){
    albedo*=tex(m,st)*(m==22?1.8:1.96);
  }
+ if(m==${T.needlework}){
+   ${needlework}
+ }
  if(m==26){
    spec=.6;shine=.22;
    albedo*=.56+tex(2,st*.65).r;
  }
  if(m==27)emissive=1.15;
+ // Electronics have vertex-painted displays. Neon advertisements sample
+ // the sign atlas and architectural screens use cut-out geometry.
+ if(m==${T.display})emissive=.984+.187*(1.-day);
  if(m==28){
    spec=.36;
    albedo*=.7+.64*tex(2,st*.41).r;
@@ -2234,22 +2241,7 @@ void main(){
  #ifndef RIGID_TRIM
  if(m==79){
    // Enamel public clocks run on the same minutes as the sky and HUD.
-   vec2 q=(st-.5)*2.;
-   float r=length(q);
-   if(r>1.)discard;
-   float feather=clamp(.58*fwidth(r),.003,.12);
-   float angle=atan(q.x,q.y);
-   vec2 a=dialTime*vec2(.1047197551,.00872664626);
-   vec2 H=sin(a)*q.x+cos(a)*q.y;
-   vec2 W=cos(a)*q.x-sin(a)*q.y;
-   vec2 arm=max(abs(W)-vec2(.028,.047),max(-.14-H,H-vec2(.81,.55)));
-   float hands=min(min(arm.x,arm.y),r-.082);
-   vec2 phase=abs(fract(angle*vec2(1.909859,9.549297)+.5)-.5);
-   float numerals=max(phase.x-.074,.72-r);
-   float ticks=max(phase.y*.2-.021,.836-r);
-   float rim=min(abs(r-.936)-.018,abs(r-.665)-.007);
-   float detail=mix(min(ticks,numerals),.25,smoothstep(.012,.046,feather));
-   float ink=1.-smoothstep(-feather,feather,min(hands,min(rim,detail)));
+   ${clockFace}
    albedo=mix(vec3(.997,.846,.601),vec3(.086,.145,.15),ink);
    emissive=(1.-ink)*(.42+.36*(1.-day));
    spec=.23;
@@ -2708,10 +2700,15 @@ void main(){
            // their own storey, even where two apartments share a wall.
            vec4 box=lampBounds[j];
            vec2 gap=min(vp.xz-box.xy,box.zw-vp.xz);
-           float above=-v.y-paintLight[j].w;
+           // An eight metre offset encodes a short-range, two-sided
+           // media light in the existing six storey-bounded uniforms.
+           bool accent=paintLight[j].w< -8.;
+           float above=-v.y-paintLight[j].w-(accent?8.:0.);
            float volume=min(min(gap.x,gap.y),min(above,2.89-above));
            fall*=smoothstep(-.045,.082,volume);
-           if(paintLight[j].w> -1.35){
+           if(accent){
+             fall*=sat(1.-dot(v,v)*.369);
+           }else if(paintLight[j].w> -1.35){
              fall*=sat(1.-dot(v,v)*.74)*smoothstep(-.049,.03,v.y);
            }
          #endif

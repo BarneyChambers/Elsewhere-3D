@@ -482,6 +482,30 @@ for(const name of Object.keys(outfits)){
     for(let i=0;i<61;i++)pose(actor,g,{},141+i)
     assert(!g.seat&&actor.hips.position.y>.86)
   })
+  test(name+' reaches a tucked chair from behind and returns to the aisle',async()=>{
+    const actor=await rig(name),t=flat()
+    // The physics body stays on the aisle side of the shared desk footprint.
+    // Simulate a chair slightly off centre, with the survivor facing the work.
+    const chair={p:[.173,-.817],stand:[0,0],type:'seat',id:'desk/chair/0',name:'Sit at desk',
+      place:'desk',unit:'desk',front:[0,-1],span:0,depth:.478,floor:0,y:.493}
+    t.solids.push({a:[-.93,-.53],b:[.93,-.53],h:1.34,y:0,r:.055,entity:'desk'})
+    t.fixtures.push(chair)
+    const g=world({mode:'explore'},t)
+    aimAt(g,chair.p,chair.y)
+    assert.equal(g.prompt?.item.id,chair.id)
+    g.interact()
+    for(let i=0;i<122;i++)pose(actor,g,{},i)
+    assert.equal(g.seat.phase,'idle')
+    const hip=actor.hips.getWorldPosition(new Vector3()).sub(actor.root.position)
+    assert(Math.abs(hip.x-chair.p[0])<.052,'hip x '+hip.x)
+    assert(hip.z<chair.p[1]&&hip.z>chair.p[1]-.191,'hip z '+hip.z)
+    assert(hip.y>.637&&hip.y<.761,'hip y '+hip.y)
+    assert(clearance(actor,g).every(d=>Math.abs(d)<.029),'boot gap '+clearance(actor,g))
+    g.interact()
+    for(let i=0;i<61;i++)pose(actor,g,{},141+i)
+    assert(!g.seat&&!g.space.solid(g.p,g.y,.33))
+    assert(actor.hips.position.y>.86)
+  })
   test(name+' brings a bottle rim to the moving face using a fixed arm length',async()=>{
     const actor=await rig(name),g=world({mode:'explore'})
     g.water=10

@@ -344,6 +344,7 @@ export class Space{
       if(floor)return floor.y
       const room=this.room(p,ref)
       if(room?.garage&&ref<room.y+1.4&&inGarage(room,p))return room.y-garageDrop
+      if(room?.gallery?.deck&&contains(p,room.gallery.ring))return room.y-room.stairs.rise
       if(room?.stairs)return stairHeight(room.stairs,p,ref)
       if(room)return room.y
     }
@@ -568,7 +569,12 @@ export class Space{
           const t=(s.y+s.rise*i-.121-y)/(z-y)
           if(t<=0||t>=slab)continue
           const point=lerp(p,q,t)
-          if(inShape(point,room)&&!inWell(s,point))slab=t
+          if(!inShape(point,room)||inWell(s,point))continue
+          if(i===s.levels-1){
+            const bay=this.level(room,i)?.gallery
+            if(bay?.deck&&contains(point,bay.ring))continue
+          }
+          slab=t
         }
       }
     }
@@ -614,12 +620,15 @@ export class Space{
       const dx=q[0]-f.p[0],dz=q[1]-f.p[1]
       return Math.abs(dx*f.u[0]+dz*f.u[1])<f.w/2+.32&&Math.abs(dz*f.u[0]-dx*f.u[1])<f.d/2+.32
     })
-    if(!overlaps(p)&&(!room.stairs||!inWell(room.stairs,p)||Number.isFinite(ref)&&!this.solid(p,ref,.32)))return p
+    // Old coordinates may lie over air after a loft conversion. Prefer a
+    // place on the original storey, with the stair lobby as a last resort.
+    const overVoid=room.gallery?.deck&&!inShape(p,room)
+    if(!overVoid&&!overlaps(p)&&(!room.stairs||!inWell(room.stairs,p)||Number.isFinite(ref)&&!this.solid(p,ref,.32)))return p
     for(let i=1;i<260;i++){
       const q=add(p,dir(i*2.39996),.32+.025*i)
       if(!overlaps(q)&&inShape(q,room)&&(!room.stairs||!inWell(room.stairs,q))&&!this.solid(q,room.y,.35))return q
     }
-    return p
+    return overVoid?room.door.slice():p
   }
   safeSpot(p,r=.45,dry=true,max=38,parking=null,ref){
     for(let i=0;i<450;i++){

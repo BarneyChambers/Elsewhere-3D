@@ -3,6 +3,7 @@ import {add,area,basis,dist,dot,hash,normal,roll,sub,unit} from './geo.js'
 import {insideFloor,needsApproach} from './floor-space.js'
 import {inBay} from './garage-space.js'
 import {reserved} from './stair-frame.js'
+import {usableIsland} from './fitted-seats.js'
 
 // Retain only the fields needed to reconstruct a tenant upstairs.
 // A landing can face a different way from the original street door.
@@ -41,7 +42,7 @@ export const item=(type,p,u,w,d,h,details)=>({type,p,u,w,d,h,...details})
 
 // Reserve a whole room during search, test just the solid edges and fixtures
 // for walking. Only accepted objects are serialized. The grid is reused.
-export function floorSpace(room,e,grid){
+export function floorSpace(room,e,grid,entryWidth=room.store?1.92:1.58){
   const pieces=room.fittings,blocks=[],gates=[]
   const zones=room.zones=[],ceiling=room.stairs?.ceiling||2.92
   const {p:origin,u:front}=room.street,into=normal(front),local=basis(origin,front)
@@ -53,7 +54,7 @@ export function floorSpace(room,e,grid){
     -(room.garage?room.garage.width*room.garage.d:0)
   const available=ground-(room.stairs?(room.stairs.length+1.82)*room.stairs.half*2:0)
   const entrance=room.level?e.p:add(e.p,e.out,-.87)
-  const clear=[{p:entrance,u:e.u,w:room.store?1.92:1.58,d:1.96}]
+  const clear=[{p:entrance,u:e.u,w:entryWidth,d:1.96}]
   // Each half of a split house is a separate room. Preserve the continuous
   // route between the two outside doors and the short internal flight.
   if(room.propertyId)clear.push({p:add(e.p,e.out,-depth*.5),u:e.u,w:1.43,d:depth+.11})
@@ -67,7 +68,8 @@ export function floorSpace(room,e,grid){
     return {a:flip?add(a,u,len):a,u:axis,len,wall,
       cuts:flip?holes.map(c=>({...c,x:len-c.x})):holes}
   })
-  for(const ring of room.holes||[]){
+  // A guardrail around a void cannot support a wall cabinet or a bathroom.
+  for(const ring of room.gallery?.deck?room.holes.slice(0,-1):room.holes||[]){
     const sign=area(ring)>0?-1:1
     for(const [i,a] of ring.entries()){
       const b=ring[(i+1)%ring.length],u=unit(sub(b,a)).map(x=>x*sign)
@@ -78,8 +80,8 @@ export function floorSpace(room,e,grid){
     &&insideFloor(room,p,u,w+.024,d+.024)
   const free=(f,gap=.066)=>!blocks.some(b=>overlap(f,b,gap))&&!clear.some(b=>overlap(f,b,.035))
   const fits=(f,gap)=>free(f,gap)&&safe(f)
-  const walk=()=>grid.walk(pieces)&&pieces.every(f=>!needsApproach(f)||grid.approach(f)&&
-    (f.hob==null||grid.approach(f,f.sink)&&grid.approach(f,f.hob)))&&
+  const walk=()=>grid.walk(pieces)&&pieces.every(f=>f.stools?usableIsland(f,grid):
+    !needsApproach(f)||grid.approach(f)&&(f.hob==null||grid.approach(f,f.sink)&&grid.approach(f,f.hob)))&&
     gates.every(f=>grid.approach(f))
   function commit(foot,parts=[foot],zone,passage){
     // A reachable prompt is not sufficient for sitting. seating.sit()

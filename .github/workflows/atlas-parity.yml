@@ -14,7 +14,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,8 +38,16 @@ jobs:
         run: |
           node Elsewhere/tools/fabric-coverage.mjs
           python3 Elsewhere/architecture/test_aat.py
-          node --test Elsewhere/tests/fabric.test.js tests/aat-*.test.mjs tests/architecture-integration.test.mjs
+          node --test Elsewhere/tests/fabric.test.js Elsewhere/tests/dwellings.test.js tests/aat-*.test.mjs tests/architecture-integration.test.mjs
       - name: Check occupied floors, playable interiors and workplace cutaways
         run: |
           node --test tests/occupied-floors.test.mjs tests/indoor-actions.test.mjs tests/highway-stops.test.mjs tests/workplaces.test.mjs tests/workplace-views.test.mjs
           node tools/production/interiors.mjs
+      - name: Verify installed Getty examples and reachable game visits
+        run: node --test tests/installed-geometry.test.mjs tests/field-visits.test.mjs
+      - name: Check homes, galleries, studio circuits and residential cutaways
+        run: |
+          node --test tests/residential-views.test.mjs tests/compact-homes.test.mjs tests/shared-homes.test.mjs tests/gallery.test.mjs tests/flight-rooms.test.mjs
+          node --test tests/fixture-lighting.test.mjs tests/floor-finishes.test.mjs tests/desk-objects.test.mjs tests/counter-space.test.mjs
+          node tools/production/residential-stress.mjs 768 0
+          node tools/production/residential-stress.mjs 192 55000 --blocks

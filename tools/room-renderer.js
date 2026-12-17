@@ -7,10 +7,13 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js'
 import {T,STRIDE} from '../src/mesh.js'
 import {add,dist2} from '../src/geo.js'
 import {inspection} from './occupied-study.js'
+import {viewAngle} from './inspection-projection.js'
+import {clockFace} from '../src/city-finish.js'
+import {needlework} from '../src/upholstery.js'
 
 // Inspection lighting is independent of the survival simulation clock. Read
 // the finished GPU batch, with its original indexed positions and surfaces.
-function geometry(batch,y){
+function geometry(batch,y,outline){
   const {data,indices}=batch,n=data.length/STRIDE
   const c=new Float32Array(n*3),color=new THREE.Color()
   for(let i=0;i<n;i++){
@@ -22,6 +25,9 @@ function geometry(batch,y){
   for(const [name,stride,offset] of [['position',3,0],['normal',3,3],['uv',2,6],['surface',1,8]])
     g.setAttribute(name,new THREE.InterleavedBufferAttribute(buf,stride,offset))
   g.setAttribute('color',new THREE.BufferAttribute(c,3))
+  const mask=new Uint8Array(n)
+  if(outline)for(const i of outline)mask[i]=1
+  g.setAttribute('picked',new THREE.BufferAttribute(mask,1))
   g.setIndex(new THREE.BufferAttribute(indices,1))
   const geometry=new THREE.Mesh(g)
   geometry.position.y=-y
@@ -50,13 +56,20 @@ float blocks(vec2 p,float w){
   return 1.-max(line.x,line.y);
 }
 `
-function pigment(){
+function pigment(mark){
   const m=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.71})
   m.shadowSide=THREE.DoubleSide
   m.onBeforeCompile=shader=>{
-    shader.vertexShader='attribute float surface; varying float surfaceId; varying vec3 rp; varying vec2 chart;\n'+
-      shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsurfaceId=surface;rp=position;chart=uv;')
-    shader.fragmentShader=pattern+shader.fragmentShader
+    shader.uniforms.showFeature=mark
+    shader.vertexShader='attribute float picked; varying float selected; attribute float surface; varying float surfaceId; varying vec3 rp; varying vec2 chart;\n'+
+      shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsurfaceId=surface;rp=position;chart=uv;selected=picked;')
+    shader.fragmentShader='varying float selected;uniform float showFeature;\n'+pattern+shader.fragmentShader
+      .replace('#include <opaque_fragment>',`
+        // Tint only selected triangles after scene lighting. A second
+        // coincident overlay would corrupt the ambient occlusion buffer.
+        outgoingLight+=selected*showFeature*vec3(.84,.285,.009);
+        #include <opaque_fragment>
+      `)
       .replace('#include <color_fragment>',`
         #include <color_fragment>
         int id=int(surfaceId+.5);
@@ -66,7 +79,19 @@ function pigment(){
         vec3 dye=diffuseColor.rgb;
         float sheen=.68;
         if(id==${T.partitionGlass}&&mod(floor(gl_FragCoord.x)+3.*floor(gl_FragCoord.y),9.)>0.)discard;
-        if(id==6||id==96||id==92||id==42||id==113){
+        if(id==${T.clock}){
+          vec2 st=chart;
+          float dialTime=608.;
+          ${clockFace}
+          dye=mix(vec3(.997,.846,.601),vec3(.036,.045,.05),ink);
+          sheen=.32;
+        }else if(id==${T.needlework}){
+          vec3 albedo=dye;
+          vec2 st=chart;
+          ${needlework}
+          dye=albedo;
+          sheen=.85;
+        }else if(id==6||id==96||id==92||id==42||id==113){
           if(id==96||id==92||id==42){
             vec2 planks=q*vec2(.61,6.75);
             planks.x+=noise1(vec2(94.,floor(planks.y)));
@@ -110,7 +135,7 @@ function pigment(){
       .replace('#include <emissivemap_fragment>',`
         #include <emissivemap_fragment>
         if(id==27||id==86)totalEmissiveRadiance+=diffuseColor.rgb*4.71;
-        if(id==85)totalEmissiveRadiance+=diffuseColor.rgb*2.12;
+        if(id==85||id==${T.display})totalEmissiveRadiance+=diffuseColor.rgb*1.71;
       `)
   }
   return m
@@ -134,8 +159,9 @@ export function viewer(canvas){
   ao.blendIntensity=.94
   const glow=new UnrealBloomPass(new THREE.Vector2(4,4),.121,.32,1.012)
   for(const pass of [base,ao,glow,new OutputPass()])composer.addPass(pass)
-  const material=pigment()
+  const mark={value:1},material=pigment(mark)
   const t=new THREE.Group()
+  let companion
   const hemi=new THREE.HemisphereLight(0xfff5e7,0xe0c3a8,1.24)
   const lamps=Array.from({length:12},()=>new THREE.PointLight(0xffcf9b,0,6,1.69))
   const sun=new THREE.DirectionalLight(0xffe3bb,2.76)
@@ -169,8 +195,8 @@ export function viewer(canvas){
       for(const l of r.luminaires||[]){
         const task=l.kind==='under'||l.kind==='task'
         const h=l.h-(l.kind==='pendant'?.119:.078)
-        lights.push({p:l.p,h,color:l.cold?0xe9f4ff:task?0xffc38e:0xffc68d,
-          power:task?1.54:l.kind==='ceiling'?2.87:2.54})
+        lights.push({p:l.p,h,color:l.ink||(l.cold?0xe9f4ff:task?0xffc38e:0xffc68d),
+          power:l.kind==='accent'?1.062:task?1.54:l.kind==='ceiling'?2.87:2.54})
       }
       const windows=[]
       for(const w of r.walls)for(const c of w.holes){
@@ -203,6 +229,7 @@ export function viewer(canvas){
     if(!study)return
     const r=study.room,[x,z]=r.center,b=r.box
     camera.aspect=width/height
+    if(companion)companion.visible=!plan
     if(plan){
       camera.fov=18
       const extent=Math.max((b[2]-b[0])/camera.aspect,b[3]-b[1])*1.126
@@ -215,8 +242,9 @@ export function viewer(canvas){
     }else{
       camera.near=.037
       camera.far=92
-      camera.fov=THREE.MathUtils.clamp(71.8/Math.sqrt(camera.aspect),49,84)
-      const {eye,height:h,target,focus:y}=inspection(study,focus||r.fittings[0])
+      const ref=focus?.outline?focus:inspection(study,focus||r.fittings[0])
+      const {eye,height:h,target,focus:y}=ref
+      camera.fov=viewAngle(camera.aspect,ref)
       camera.position.set(eye[0]-x,h,eye[1]-z)
       camera.lookAt(target[0]-x,y,target[1]-z)
       ao.enabled=true
@@ -259,15 +287,30 @@ export function viewer(canvas){
       if(study!==data){
         for(const mesh of t.children)mesh.geometry.dispose()
         t.clear()
+        companion=null
         for(const b of data.batches){
           if(!b.indices.length)continue
-          const obj=geometry(b,data.room.y)
+          const obj=geometry(b,data.room.y,b===data.batches[0]?data.selected?.outline:null)
           obj.material=material
           t.add(obj)
+        }
+        if(data.court){
+          const shell=geometry(data.court,data.room.y)
+          shell.material=material
+          t.add(shell)
+        }
+        if(data.adjacent){
+          const {mesh,room}=data.adjacent
+          companion=geometry(mesh,data.room.y)
+          companion.material=material
+          companion.position.x=room.center[0]-data.room.center[0]
+          companion.position.z=room.center[1]-data.room.center[1]
+          t.add(companion)
         }
       }
       study=data;focus=f;plan=!f;pose()
     },
+    mark(flag){mark.value=Number(flag);draw()},
     light(flag){evening=flag;changeLights();draw()},
     reset:pose
   }

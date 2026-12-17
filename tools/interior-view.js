@@ -1,3 +1,6 @@
+/* global INSTALLED_TERMS */
+import {installationStudy} from './interior-samples.js'
+import {fieldAddress,interiorVisits} from '../src/benchmark-camera.js'
 import {findRoom,trades} from './occupied-study.js'
 import {viewer} from './room-renderer.js'
 const $=id=>document.getElementById(id)
@@ -22,19 +25,35 @@ function label(key){
 function setView(key){
   const r=active.room
   const options=r.fittings.filter(f=>f.type===key)
-  const focused=key==='plan'?null:options.find(f=>f.station&&f.type==='bench')||options[0]||r.fittings[0]
-  chosen=focused?.type||'plan'
+  const selected=key==='term'&&active.selected
+  const focused=selected||(key==='plan'?null:options.find(f=>f.station&&f.type==='bench')||options[0]||r.fittings[0])
+  chosen=selected?'term':focused?.type||'plan'
   for(const button of $('views').children)button.setAttribute('aria-pressed',String(button.dataset.key===chosen))
-  $('focus').textContent=label(chosen)||'Floor plan'
+  $('focus').textContent=selected?title(INSTALLED_TERMS[selected.id].name):label(chosen)||'Floor plan'
+  $('mark-label').hidden=!active.selected
   stage.display(active,focused)
   $('frame').dataset.ready='yes'
 }
-function generate(seed=Number($('seed').value),level=0,view){
+function generate(seed=Number($('seed').value),level=0,view,id){
   const category=$('category').value
   $('error').hidden=true
   $('frame').dataset.ready='no'
   try{
-    active=findRoom(seed>>>0,category,level)
+    const term=INSTALLED_TERMS[id]
+    active=term?installationStudy(term.ref,term.key):findRoom(seed>>>0,category,level)
+    $('mark').checked=!active.selected?.fullRoom
+    stage.mark($('mark').checked)
+    $('go').hidden=!!term
+    $('catalogue').hidden=!term
+    $('inspect').setAttribute('aria-pressed',String(!!term))
+    $('search').setAttribute('aria-pressed',String(!term))
+    if(term){
+      $('term').value=id
+      $('note').textContent=term.note||'See the Getty record for this concept.'
+      $('source').textContent='Getty AAT '+id+' ↗'
+      $('source').href='https://vocab.getty.edu/aat/'+id
+      $('witness').textContent='Test plot '+term.ref.seed+' · Floor '+(term.ref.level+1)
+    }
     const {room,parcel,m2,storeys,batches}=active
     $('seed').value=parcel.seed
     $('name').textContent=title(room.layout)
@@ -52,15 +71,27 @@ function generate(seed=Number($('seed').value),level=0,view){
     $('level').disabled=storeys<2
     $('views').replaceChildren()
     const keys=['plan',...new Set(room.fittings.map(f=>f.type).filter(t=>labels[t]))]
+    if(term)keys.unshift('term')
     for(const key of keys){
       const b=document.createElement('button')
-      b.textContent=label(key)||'Plan'
+      b.textContent=key==='term'?'Feature':label(key)||'Plan'
       b.dataset.key=key
       b.onclick=()=>setView(key)
       $('views').append(b)
     }
     const initial=view||(scheme&&trades[room.business]?.[1])||targets[category]||targets[room.brief.activity]
-    setView(keys.includes(initial)?initial:keys[1])
+    setView(term?'term':keys.includes(initial)?initial:keys[1])
+    const destination=$('visit')
+    if(destination.options[0]?.value.startsWith('aat-'))destination.remove(0)
+    if(term){
+      destination.add(new Option('Find this feature in game','aat-'+id),0)
+      destination.value='aat-'+id
+    }else{
+      const visit=({doctors:'clinic',dentist:'clinic',veterinary:'clinic',hospital:'clinic',cooking:'kitchen',
+        music:'loft',electronics:'gaming',restaurant:'cafe',bank:'office'})[category]||category
+      destination.value=interiorVisits().some(([key])=>key===visit)?visit:'loft'
+    }
+    destination.onchange()
   }catch(error){
     $('error').hidden=false
     $('error').textContent=error.message
@@ -72,6 +103,18 @@ try{
   stage=viewer($('frame'))
   for(const [value,[name]] of Object.entries(trades))$('trades').append(new Option(name,value))
   $('category').value=params.get('theme')||'cooking'
+  for(const [value,t] of Object.entries(INSTALLED_TERMS).sort((a,b)=>a[1].name.localeCompare(b[1].name)))
+    $('term').add(new Option(title(t.name),value))
+  $('term').value='300004031'
+  $('term').onchange=$('inspect').onclick=()=>generate(0,0,null,$('term').value)
+  $('search').onclick=()=>generate(0)
+  $('mark').onchange=()=>stage.mark($('mark').checked)
+  for(const [value,name] of interiorVisits())$('visit').add(new Option(name,value))
+  $('visit').onchange=()=>{
+    const value=$('visit').value
+    $('where').textContent=fieldAddress(value)||''
+    $('launch').href='Elsewhere%203D.html?capture=off&visit='+value
+  }
   $('go').onsubmit=e=>{e.preventDefault();generate()}
   $('next').onclick=()=>generate(active.parcel.seed+1)
   $('category').onchange=()=>generate(0)
@@ -84,7 +127,7 @@ try{
     a.href=$('frame').toDataURL()
     a.click()
   }
-  generate(Number(params.get('seed')||7),Number(params.get('level')||0),params.get('view'))
+  generate(Number(params.get('seed')||7),Number(params.get('level')||0),params.get('view'),Object.hasOwn(INSTALLED_TERMS,params.get('aat'))?params.get('aat'):null)
   if(params.has('evening')){$('night').checked=true;stage.light(true)}
 }catch(error){
   $('error').hidden=false

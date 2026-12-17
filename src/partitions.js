@@ -2,6 +2,7 @@ import {T} from './mesh.js'
 import {scale} from './geo.js'
 import {black,brass,ivory,metal,steel} from './fitting-tools.js'
 import {clinicalTrim} from './medical-fittings.js'
+import {lettering} from './interior-art.js'
 
 function partition(g,f,s){
   const {w,h,d,kind}=f,{box,flat,face}=g
@@ -43,6 +44,10 @@ function partition(g,f,s){
     box(x+hand*(door-.058)/2,0,0,.058,h,d+.057,trim,steelFrame?T.metal:T.wood)
   box(x,0,2.117,door,.082,d+.052,trim,steelFrame?T.metal:T.wood)
   flat(x,0,.021,door,.151,trim,T.wood)
+  if(f.letter){
+    box(x,d/2,2.232,.297,.239,.043,metal,T.metal,0,true)
+    lettering(g.m,g.q(x,d/2+.023),g.u,g.y+2.268,.217,.171,f.letter)
+  }
   if(paper||kind==='lattice'||tile){
     // The pocket panel is drawn parked, clear of the walkable opening.
     const width=Math.min(w-.16,1.326)
@@ -74,8 +79,15 @@ function files(g,f,r){
 }
 
 export function partitions(g,f,s,r){
-  if(f.type==='partition')partition(g,f,s)
-  else if(f.type==='files')files(g,f,r)
+  const witness=g.m.n
+  if(f.type==='partition'){
+    partition(g,f,s)
+    g.m.observe?.(witness,f.partial?'divider':'partition')
+    if(f.frame==='bedroom'||f.frame==='bathroom')g.m.observe?.(witness,f.frame)
+  }else if(f.type==='files'){
+    files(g,f,r)
+    g.m.observe?.(witness,'files')
+  }
   else if(f.type==='counter'&&f.service){
     const {w,d,h}=f,{box}=g
     box(0,0,0,w-.068,h-.078,d-.036,s.wood,T.wood)

@@ -5,24 +5,12 @@ import {createHash} from 'node:crypto'
 import {writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {STRIDE} from '../src/mesh.js'
-import {random,hash} from '../src/geo.js'
-import {studyRoom,trades} from './occupied-study.js'
+import {sample,businesses} from './interior-samples.js'
 import {renderBuilding} from './architecture-render.mjs'
 
 export const repetitions=80
-export const businesses=Object.keys(trades)
+export {sample,businesses}
 export const baseline=new URL('../tests/workplace-pixels.json',import.meta.url)
-const upstairs=['hospital','doctors','dentist','laboratory','hotel','library','school','townhall','office','bank']
-export function sample(business,i){
-  const seed=10000+i*businesses.length+businesses.indexOf(business)
-  const r=random(hash('workplace section',seed)),angle=r(-Math.PI,Math.PI)
-  const height=r.int(1,5)
-  const options={business,use:i%3?'commercial':'retail',levels:height,width:r(9,19),depth:r(10,22),
-    u:[Math.cos(angle),Math.sin(angle)],origin:[r(-2e6,2e6),r(-1.3e6,1.3e6)]}
-  const level=i%2&&upstairs.includes(business)?height-1:0
-  return studyRoom(seed,options,level)
-}
-
 export function sectionPixels({room,batches},size=80){
   const limit=room.y+2.184
   const cut=batches.map(({data,indices})=>{

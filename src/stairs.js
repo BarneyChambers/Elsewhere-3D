@@ -2,6 +2,7 @@ import {add,sub,dot,dist,unit,normal,rect,inShape,area,clamp,at,centroid,hash} f
 import {T} from './mesh.js'
 
 import {local,onStair,inWell} from './stair-frame.js'
+import {ceilingHoles,galleryFloor,galleryStructure} from './gallery.js'
 import {layFloor} from './room-style.js'
 import {walkingGrid} from './floor-space.js'
 import {dressStair,stairGuard} from './aat-stairs.js'
@@ -144,9 +145,10 @@ export function stairMesh(m,room){
   if(!level)wall(0,-W,0,0,s.rise-.32,0x59635d)
   if(top)wall(0,0,0,W,ceiling-.005,paint)
   if(level){
-    layFloor(m,room,[...(room.holes||[]),wellOpening(s)])
+    layFloor(m,room,[...galleryFloor(room),wellOpening(s)])
+    if(room.gallery?.deck)galleryStructure(m,room)
 
-    m.poly(room.p,y+ceiling,0xc7c5b9,T.ceiling,[...(room.holes||[]),...(top?[]:[wellOpening(s)])])
+    m.poly(room.p,y+ceiling,0xc7c5b9,T.ceiling,[...ceilingHoles(room),...(top?[]:[wellOpening(s)])])
     if(top)m.flat(p(L/2,0),s.u,y+ceiling-.007,L,2*W,paint,T.ceiling)
     for(let i=0;i<4;i++){
       const hole=wellOpening(s)

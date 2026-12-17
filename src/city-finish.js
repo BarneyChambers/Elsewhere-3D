@@ -218,3 +218,23 @@ export const localPavers=`
        albedo=mix(pigment*chips*(1.-cut-joint),albedo,smoothstep(.02,.35,abs(enamel)));
      }
 `
+
+// Enamel dials share their tick marks and hands with the inspection lens.
+export const clockFace=`
+   vec2 q=(st-.5)*2.;
+   float r=length(q);
+   if(r>1.)discard;
+   float feather=clamp(.58*fwidth(r),.003,.12);
+   float angle=atan(q.x,q.y);
+   vec2 a=dialTime*vec2(.1047197551,.00872664626);
+   vec2 H=sin(a)*q.x+cos(a)*q.y;
+   vec2 W=cos(a)*q.x-sin(a)*q.y;
+   vec2 arm=max(abs(W)-vec2(.028,.047),max(-.14-H,H-vec2(.81,.55)));
+   float hands=min(min(arm.x,arm.y),r-.082);
+   vec2 phase=abs(fract(angle*vec2(1.909859,9.549297)+.5)-.5);
+   float numerals=max(phase.x-.074,.72-r);
+   float ticks=max(phase.y*.2-.021,.836-r);
+   float rim=min(abs(r-.936)-.018,abs(r-.665)-.007);
+   float detail=mix(min(ticks,numerals),.25,smoothstep(.012,.046,feather));
+   float ink=1.-smoothstep(-feather,feather,min(hands,min(rim,detail)));
+`

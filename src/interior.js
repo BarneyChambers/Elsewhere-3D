@@ -1,3 +1,5 @@
+import {installationRecord} from '../Elsewhere/src/installation.js'
+import {unitAt} from './room-power.js'
 import {roomFinish,roomTrim,floorShadow,ceilingLamp,floorTextiles} from './room-style.js'
 import {paneKey} from './windows.js'
 import {livingSpace,inBay} from './garage-space.js'
@@ -14,13 +16,16 @@ import {Batch,STRIDE,T} from './mesh.js'
 import {weatherFacade} from './facade-age.js'
 import {onStair,stairMesh,reserved} from './stairs.js'
 import {floorBrief} from './interior-space.js'
+import {galleryLevels,galleryBay,deckSpace,suspendTrack,galleryLights} from './gallery.js'
 import {domesticPlan} from './domestic-plan.js'
 import {fittingFrame,streetFitting} from './fitting-tools.js'
 import {bedchamber,radialCeiling} from './bedchamber.js'
+import {wetFloors} from './inlaid-floors.js'
 import {lightingPlan,interiorLights} from './interior-services.js'
 import {kitchen} from './kitchen.js'
 import {sittingRoom} from './sitting-room.js'
 import {workstation} from './workstations.js'
+import {fittedSeats} from './fitted-seats.js'
 import {officePlan} from './office-plan.js'
 import {workplacePlan} from './workplace-plan.js'
 import {clinicFitting} from './medical-fittings.js'
@@ -65,7 +70,7 @@ function fitStorage(f,walls){
   }
 }
 
-export function planRoom(tile,f,room,e,outline=roomWalls(f)){
+export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
   const id=f.id,seed=hash(id+'/layout',tile.seed),floor=room.y
   const ps=f.p
   const pieces=room.fittings=[],walls=room.walls=outline,door=e.p
@@ -83,18 +88,20 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
   const areaM=Math.abs(area(ps))-(bay?bay.width*bay.d:0),plan=planFor(room,placeType,areaM)
   room.brief=floorBrief(room,f)
   room.zones=null
+  room.unsuitable=null
   room.office=null
   room.workplace=null
   room.luminaires=null
   room.switch=null
   room.primary=null
+  room.units=null
   room.bath=null
   room.layout=plan.name;room.variant=plan.variant||0
   room.finish=roomFinish(room)
   const entry=room.level?door:add(door,e.out,-.87)
   const grid=room.hall?null:walkingGrid(livingSpace(room,bay),entry)
   // Keep the shelf key even when a small floor only has room for a bag.
-  const shelf=room.hall?hallPlan(room,e,f):plan.home?domesticPlan(room,e,grid):
+  const shelf=room.hall?hallPlan(room,e,f):plan.home?domesticPlan(room,e,grid,overlook):
     plan.name==='office'?officePlan(room,e,grid):workplacePlan(room,e,grid,plan)
   const atDoor=add(door,e.out,-.57)
   const first=shelf?.p||(inShape(atDoor,f)?atDoor:room.center)
@@ -102,22 +109,40 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
   if(room.counter)shelf.counter=true
   tile.loot(id+'/shelf',first,floor+(shelf?Math.min(1.37,shelf.h):.54),room.type,room.name,id,{place:placeType,fitting:'shelf',counter:room.counter,company:room.level?undefined:room.company})
   if(!shelf)room.satchel=first
+  // A rejected last candidate can leave the search grid stamped with
+  // pieces that did not survive. Finalise it once for all live controls.
+  const reachable=room.zones&&grid.walk(pieces)
   if(room.zones){
     room.finish=occupiedFinish(room)
-    lightingPlan(room,grid)
+    lightingPlan(room,reachable?grid:null)
+    wetFloors(room)
     if(room.switch){
       const {p,u,h}=room.switch
-      tile.fixtures.push({p,u,y:floor+h,id:id+'/lighting',room:id,type:'switch',name:'Light switch'})
+      const name=room.switch.pull?'Light pull':'Light switch'
+      tile.fixtures.push({p,u,y:floor+h,id:id+'/lighting',room:id,type:'switch',name})
+    }
+    for(const z of room.units||[]){
+      const {p,u,h}=z.switch
+      tile.fixtures.push({p,u,y:floor+h,id:z.unit+'/lighting',room:id,type:'switch',circuit:z.unit,
+        name:'Studio '+z.letter+' light switch'})
     }
     if(plan.home&&!room.level&&tile.spawns)household(tile,room,grid,e.out)
   }
-  const counts={}
+  const counts={},wingCounts=new Map()
   for(const piece of pieces){
     if(plan.home&&piece.type==='wardrobe')fitStorage(piece,walls)
     const {type,p,h}=piece
-    const n=counts[type]=(counts[type]||0)+1
-    const key=piece===shelf?id+'/shelf':id+'/interior/'+(plan.home&&n===1&&previous[type]||type+'/'+n)
+    let list=counts
+    if(piece.wing){
+      if(!wingCounts.has(piece.wing))wingCounts.set(piece.wing,{})
+      list=wingCounts.get(piece.wing)
+    }
+    const n=list[type]=(list[type]||0)+1
+    const key=piece===shelf?id+'/shelf':piece.wing?piece.wing+'/'+type+'/'+n:
+      id+'/interior/'+(plan.home&&n===1&&previous[type]||type+'/'+n)
     tile.obstacle(p,piece.u,piece.w,piece.d,floor,h,key)
+    if(reachable&&(type==='desk'&&piece.chair||(type==='table'||type==='dining')&&piece.chairs||piece.stools))
+      fittedSeats(tile,room,piece,key,grid)
     if(type==='displayCase'||type==='shelf'||type==='bookcase'||type==='industrial'||type==='rack'||type==='market'||type==='clothing'){
       piece.stock=room.stockKeys.length
       room.stockKeys.push(key)
@@ -191,7 +216,9 @@ function lining(m,room,r,style,brokenPanes){
       const panel=(b,t,z,c,tex,repeat)=>m.wall(p(l,z),p(h,z),y+b,t-b,c,tex,(h-l)/repeat,(t-b)/2.92,l/repeat,b/2.92)
       panel(b,t,.087,paint,room.finish.wall,2.4)
       if(b===0){
+        const base=m.n
         panel(.01,.14,.102,trim,T.wood,2)
+        m.observe?.(base,'baseboard')
         if(t>.96&&room.store)panel(.88,.94,.101,drape,T.metal,1)
       }
       if(t===ceiling){
@@ -213,18 +240,22 @@ function lining(m,room,r,style,brokenPanes){
       }
       if(!room.store&&!room.hall&&!room.office&&!room.workplace&&r()<.64){
         const bar=y+b+h+.131
+        const rod=m.n
         m.beam(at(p(L-.18,.28),bar),at(p(R+.18,.28),bar),.021,0x534334,T.metal,6)
+        m.observe?.(rod,'curtainRod')
         for(const s of [-1,1]){
           const width=r(.13,.35)*w,lo=s>0?R-width+.09:L-.09
           const limit=furnishingHeight(room,p(lo+width*.5,.28),u,width+.024,.126)
           const base=room.y+Math.max(r(.18,.64),limit+.094)
           if(bar-base<.32)continue
+          const witness=m.n
           for(let j=0;j<9;j++)m.wall(p(lo+j*width/9,.256+j%2*.049),p(lo+(j+1)*width/9,.256+(j+1)%2*.049),base,bar-.01-base,scale(drape,j%2?.77:1.28),T.cloth,.2,1.7)
+          m.observe?.(witness,'curtain')
         }
       }
     }
   }
-  hangPictures(m,room,style)
+  return hangPictures(m,room,style)
 }
 function fitting(m,f,y,r,style,room,visited,coarse){
   const {u,w,d,h,type}=f,pt=basis(f.p,u),timber=r.pick(wood),iron=0x414444
@@ -328,7 +359,33 @@ function fitting(m,f,y,r,style,room,visited,coarse){
 }
 // Upstairs interiors are deterministic, but only allocate objects and
 // collision segments for visited buildings. Windows use the worker's cuts.
+// The two room solves are a single transaction. The roof can be requested
+// first by a camera, an NPC or a save. Cache by the same immutable, streamed
+// building object and discard the proposal if the upper core does not fit.
+const galleries=new WeakMap()
 export function upperRoom(base,level){
+  if(!level||level<base.stairs.levels-2)return makeUpper(base,level)
+  let pair=galleries.get(base)
+  if(!pair){
+    const first=galleryLevels(base)
+    pair=[]
+    if(first){
+      let bay
+      const studio=pair[first]=makeUpper(base,first,null,room=>bay=galleryBay(room))
+      if(bay){
+        const deck=makeUpper(base,first+1,bay)
+        if(deck.zones&&deck.switch&&!deck.unsuitable){
+          suspendTrack(studio,bay)
+          pair[first+1]=deck
+        }
+      }
+    }
+    galleries.set(base,pair)
+  }
+  return pair[level]||makeUpper(base,level)
+}
+
+function makeUpper(base,level,bay,overlook){
   const s=base.stairs,y=s.y+level*s.rise
   const id=base.id+'/level/'+level
   const business=upstairsUse(base,level),institution=base.campus||base.abbey
@@ -337,6 +394,7 @@ export function upperRoom(base,level){
   const room={...base,garage:null,runner:null,id,level,y,store:shop,name:base.name+' · Floor '+(level+1),door:p,
     type:institution?base.type:business?business==='office'?'library':base.type:'home',business:business||'apartment',satchel:null,
     fixtures:[],containers:[],solids:[]}
+  if(bay)deckSpace(room,bay)
   const tile={seed:s.seed,fixtures:room.fixtures,
     obstacle(p,u,w,d,y,h,entity){
       const ps=rect(p,u,w,d)
@@ -344,7 +402,7 @@ export function upperRoom(base,level){
     },
     loot(id,p,y,kind,name,roomId,info){room.containers.push({id,p,y,kind,name,room:roomId,...info})}
   }
-  planRoom(tile,room,room,{p,out,u:s.v,wall:s.wall},roomWalls(room,s.windows[level]))
+  planRoom(tile,room,room,{p,out,u:s.v,wall:s.wall},roomWalls(room,s.windows[level]),overlook)
 
   return room
 }
@@ -370,18 +428,24 @@ export function roomStock(room,cache,previous){
 }
 export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   const m=new Batch(room.center),r=random(room.salt)
+  // Optional audit of full-detail triangles. The stream, RNG and save data
+  // are identical with the observer absent. Street stand-ins do not count.
+  if(power?.installed&&!power.coarse)m.observe=(first,...keys)=>{
+    for(const key of keys)power.installed.push(installationRecord(key,first,m.n))
+  }
   if(wear)weatherFacade(m,room,wear)
   if(room.stairs)stairMesh(m,room)
   const base=interiorStyle(room)
   const style=room.zones?roomPalette(room,base):base
-  lining(m,room,r,style,brokenPanes)
+  const clock=lining(m,room,r,style,brokenPanes)
   const light=room.center,y=room.y
   const excess=(room.stairs?.ceiling||2.92)-2.92
   if(style.radial)radialCeiling(m,room,style)
+  else if(room.gallery&&!room.gallery.deck)galleryLights(m,room)
   else if(!room.office&&!room.workplace&&!room.luminaires?.some(l=>l.kind==='pendant'))ceilingLamp(m,room,style)
-  if(room.luminaires)interiorLights(m,room,style,power?.dark)
-  if(room.office||room.workplace)officeCeiling(m,room,!!power?.coarse,style)
-  else if(room.zones&&!style.radial&&(room.brief.conversion||room.brief.activity==='music'))studioCeiling(m,room,style)
+  if(room.luminaires)interiorLights(m,room,style,power)
+  if(room.office||room.workplace)officeCeiling(m,room,!!power?.coarse,style,clock)
+  else if(room.zones&&!style.radial&&(room.gallery||room.brief.conversion||room.brief.activity==='music'))studioCeiling(m,room,style,!!power?.coarse)
   for(const [i,p] of room.lamps.entries()){
     const u=room.u,pt=basis(p,u)
     m.box(p,y+2.719,2.34,.081,.343,0x444542,T.metal,u,true)
@@ -398,7 +462,26 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   }
   floorTextiles(m,room,style)
   bathFloor(m,room,style)
-  for(const f of room.fittings)fitting(m,f,y,r,style,room,stock?.[f.stock]||0,power?.coarse)
+  let wing,firstVertex,localStyle=style
+  for(const [i,f] of room.fittings.entries()){
+    if(f.wing&&!wing){
+      wing=room.zones.find(z=>z.first===i)
+      firstVertex=m.n
+      const activity=wing.role==='musicRoom'?'music':wing.role==='libraryRoom'?'reading':
+        wing.role==='privateStudy'?'study':wing.role==='den'?'records':'travel'
+      const brief={...room.brief,activity,seed:hash(wing.wing,room.brief.seed)}
+      localStyle=roomPalette({...room,brief},base)
+    }
+    const first=m.n
+    fitting(m,f,y,r,localStyle,room,stock?.[f.stock]||0,power?.coarse)
+    if(f.type==='fridge'&&!f.model)m.observe?.(first,'refrigerator')
+    if(wing&&i+1===wing.last){
+      m.observe?.(firstVertex,wing.role)
+      if(wing.unit)m.observe?.(firstVertex,'suite','apartment')
+      localStyle=style
+      wing=null
+    }
+  }
   if(!power?.coarse)dressFurniture(m,room,style,empty)
   if(room.satchel)m.box(room.satchel,y+.025,.38,.28,.26,0x716245,T.cloth,room.u)
   // A small spill of papers by the entrance hints at a hurried exit.
@@ -414,14 +497,18 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
     }
   }
   const batch=m.bake()
-  if(power?.dark||power?.outage){
+  if(power?.dark||power?.outage||power?.circuitMask){
     // Keep every fitting in one draw. Switching at night changes the
     // bulbs, while a power cut also blanks the screens and audio racks.
     const a=batch.data
     for(let i=8;i<a.length;i+=STRIDE){
       if(a[i]===T.light||a[i]===T.tube){
+        if(!power.outage&&power.circuitMask!=null){
+          const unit=room.units&&unitAt(room,[a[i-8]+room.center[0],a[i-6]+room.center[1]])
+          if(unit?!(unit.bit&power.circuitMask):!power.dark)continue
+        }
         a[i]=T.solid;a[i+1]=0x94918a
-      }else if(power.outage&&(a[i]===T.neon||a[i]===T.screen)){
+      }else if(power.outage&&a[i]===T.display){
         a[i]=T.solid;a[i+1]=0x22272b
       }
     }

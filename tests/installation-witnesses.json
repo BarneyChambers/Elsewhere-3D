@@ -1,0 +1,690 @@
+{
+  "version": 1,
+  "fittings": {
+    "amplifier": {
+      "i": 2,
+      "seed": 30002,
+      "room": "study/lot30002-0",
+      "level": 0
+    },
+    "apartment": {
+      "i": 6,
+      "seed": 30006,
+      "room": "study/lot30006-0/level/2",
+      "level": 2
+    },
+    "armchair": {
+      "business": "garage",
+      "i": 0,
+      "seed": 10021,
+      "room": "study/lot10021-0",
+      "level": 0
+    },
+    "baluster": {
+      "i": 6,
+      "seed": 30006,
+      "room": "study/lot30006-0/level/2",
+      "level": 2
+    },
+    "balustrade": {
+      "i": 6,
+      "seed": 30006,
+      "room": "study/lot30006-0/level/2",
+      "level": 2
+    },
+    "barstool": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "baseboard": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "basin": {
+      "business": "sports_centre",
+      "i": 0,
+      "seed": 10014,
+      "room": "study/lot10014-0",
+      "level": 0
+    },
+    "bathroom": {
+      "i": 1,
+      "seed": 30001,
+      "room": "study/lot30001-0",
+      "level": 0
+    },
+    "beam": {
+      "i": 2,
+      "seed": 30002,
+      "room": "study/lot30002-0",
+      "level": 0
+    },
+    "bed": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
+    },
+    "bedroom": {
+      "i": 1,
+      "seed": 30001,
+      "room": "study/lot30001-0",
+      "level": 0
+    },
+    "bench": {
+      "business": "sports_centre",
+      "i": 0,
+      "seed": 10014,
+      "room": "study/lot10014-0",
+      "level": 0
+    },
+    "binder": {
+      "business": "office",
+      "i": 1,
+      "seed": 10036,
+      "room": "study/lot10036-0/level/2",
+      "level": 2
+    },
+    "blinds": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "board": {
+      "business": "school",
+      "i": 0,
+      "seed": 10011,
+      "room": "study/lot10011-0",
+      "level": 0
+    },
+    "bookcase": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "bulb": {
+      "i": 101,
+      "seed": 30101,
+      "room": "study/lot30101-0/level/3",
+      "level": 3
+    },
+    "cabinet": {
+      "business": "garage",
+      "i": 0,
+      "seed": 10021,
+      "room": "study/lot10021-0",
+      "level": 0
+    },
+    "ceilingFixture": {
+      "business": "garage",
+      "i": 0,
+      "seed": 10021,
+      "room": "study/lot10021-0",
+      "level": 0
+    },
+    "chair": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "coffeeMaker": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "coffeeTable": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
+    },
+    "console": {
+      "i": 14,
+      "seed": 30014,
+      "room": "study/lot30014-0/level/4",
+      "level": 4
+    },
+    "controller": {
+      "i": 24,
+      "seed": 30024,
+      "room": "study/lot30024-0",
+      "level": 0
+    },
+    "counter": {
+      "business": "school",
+      "i": 0,
+      "seed": 10011,
+      "room": "study/lot10011-0",
+      "level": 0
+    },
+    "counterTop": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "curtain": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
+    },
+    "curtainRod": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
+    },
+    "cuttingBoard": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "den": {
+      "i": 7,
+      "seed": 30007,
+      "room": "study/lot30007-0/level/4",
+      "level": 4
+    },
+    "desk": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "deskFan": {
+      "business": "office",
+      "i": 1,
+      "seed": 10036,
+      "room": "study/lot10036-0/level/2",
+      "level": 2
+    },
+    "deskLamp": {
+      "business": "garage",
+      "i": 0,
+      "seed": 10021,
+      "room": "study/lot10021-0",
+      "level": 0
+    },
+    "diningChair": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "diningTable": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "dishRack": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
+    },
+    "dishTowel": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "divider": {
+      "i": 2,
+      "seed": 30002,
+      "room": "study/lot30002-0",
+      "level": 0
+    },
+    "doormat": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "fan": {
+      "business": "office",
+      "i": 1,
+      "seed": 10036,
+      "room": "study/lot10036-0/level/2",
+      "level": 2
+    },
+    "faucet": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "files": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "floorLamp": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "fluorescent": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "futon": {
+      "i": 50,
+      "seed": 30050,
+      "room": "study/lot30050-0",
+      "level": 0
+    },
+    "gallery": {
+      "i": 6,
+      "seed": 30006,
+      "room": "study/lot30006-0/level/2",
+      "level": 2
+    },
+    "guard": {
+      "i": 6,
+      "seed": 30006,
+      "room": "study/lot30006-0/level/2",
+      "level": 2
+    },
+    "guestRoom": {
+      "i": 6,
+      "seed": 30006,
+      "room": "study/lot30006-0/level/2",
+      "level": 2
+    },
+    "guitar": {
+      "i": 2,
+      "seed": 30002,
+      "room": "study/lot30002-0",
+      "level": 0
+    },
+    "handrail": {
+      "i": 6,
+      "seed": 30006,
+      "room": "study/lot30006-0/level/2",
+      "level": 2
+    },
+    "headphones": {
+      "i": 2,
+      "seed": 30002,
+      "room": "study/lot30002-0",
+      "level": 0
+    },
+    "hood": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
+    },
+    "kettle": {
+      "business": "pub",
+      "i": 11,
+      "seed": 10350,
+      "room": "study/lot10350-0",
+      "level": 0
+    },
+    "keyboard": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "kitchen": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "kitchenCabinet": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "kitchenette": {
+      "business": "office",
+      "i": 2,
+      "seed": 10066,
+      "room": "study/lot10066-0",
+      "level": 0
+    },
+    "lampShade": {
+      "i": 3,
+      "seed": 30003,
+      "room": "study/lot30003-0/level/1",
+      "level": 1
+    },
+    "libraryRoom": {
+      "i": 2,
+      "seed": 30002,
+      "room": "study/lot30002-0",
+      "level": 0
+    },
+    "locker": {
+      "business": "sports_centre",
+      "i": 0,
+      "seed": 10014,
+      "room": "study/lot10014-0",
+      "level": 0
+    },
+    "microphone": {
+      "i": 2,
+      "seed": 30002,
+      "room": "study/lot30002-0",
+      "level": 0
+    },
+    "monitor": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "mouse": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "mug": {
+      "business": "office",
+      "i": 1,
+      "seed": 10036,
+      "room": "study/lot10036-0/level/2",
+      "level": 2
+    },
+    "musicRoom": {
+      "i": 2,
+      "seed": 30002,
+      "room": "study/lot30002-0",
+      "level": 0
+    },
+    "nightTable": {
+      "i": 3,
+      "seed": 30003,
+      "room": "study/lot30003-0/level/1",
+      "level": 1
+    },
+    "officeChair": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "opening": {
+      "i": 6,
+      "seed": 30006,
+      "room": "study/lot30006-0/level/2",
+      "level": 2
+    },
+    "oven": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "paperTray": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "partition": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "pencil": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "pendant": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "phone": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "pictureFrame": {
+      "i": 13,
+      "seed": 30013,
+      "room": "study/lot30013-0/level/2",
+      "level": 2
+    },
+    "pillow": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
+    },
+    "poster": {
+      "i": 13,
+      "seed": 30013,
+      "room": "study/lot30013-0/level/2",
+      "level": 2
+    },
+    "printer": {
+      "business": "office",
+      "i": 1,
+      "seed": 10036,
+      "room": "study/lot10036-0/level/2",
+      "level": 2
+    },
+    "privateStudy": {
+      "i": 6,
+      "seed": 30006,
+      "room": "study/lot30006-0/level/2",
+      "level": 2
+    },
+    "radiator": {
+      "i": 1,
+      "seed": 30001,
+      "room": "study/lot30001-0",
+      "level": 0
+    },
+    "record": {
+      "i": 45,
+      "seed": 30045,
+      "room": "study/lot30045-0/level/1",
+      "level": 1
+    },
+    "recordPlayer": {
+      "i": 45,
+      "seed": 30045,
+      "room": "study/lot30045-0/level/1",
+      "level": 1
+    },
+    "recordSleeve": {
+      "i": 45,
+      "seed": 30045,
+      "room": "study/lot30045-0/level/1",
+      "level": 1
+    },
+    "refrigerator": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "rug": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
+    },
+    "saucepan": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "shower": {
+      "i": 1,
+      "seed": 30001,
+      "room": "study/lot30001-0",
+      "level": 0
+    },
+    "sink": {
+      "business": "pub",
+      "i": 0,
+      "seed": 10020,
+      "room": "study/lot10020-0",
+      "level": 0
+    },
+    "sofa": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
+    },
+    "speaker": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
+    },
+    "stool": {
+      "i": 1,
+      "seed": 30001,
+      "room": "study/lot30001-0",
+      "level": 0
+    },
+    "studioApartment": {
+      "i": 6,
+      "seed": 30006,
+      "room": "study/lot30006-0/level/2",
+      "level": 2
+    },
+    "suite": {
+      "i": 6,
+      "seed": 30006,
+      "room": "study/lot30006-0/level/2",
+      "level": 2
+    },
+    "switch": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "table": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "tableLamp": {
+      "i": 3,
+      "seed": 30003,
+      "room": "study/lot30003-0/level/1",
+      "level": 1
+    },
+    "television": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
+    },
+    "throwPillow": {
+      "business": "garage",
+      "i": 0,
+      "seed": 10021,
+      "room": "study/lot10021-0",
+      "level": 0
+    },
+    "tileFloor": {
+      "business": "doctors",
+      "i": 3,
+      "seed": 10090,
+      "room": "study/lot10090-0/level/2",
+      "level": 2
+    },
+    "toilet": {
+      "i": 0,
+      "seed": 30000,
+      "room": "study/lot30000-0",
+      "level": 0
+    },
+    "typewriter": {
+      "business": "office",
+      "i": 3,
+      "seed": 10096,
+      "room": "study/lot10096-0",
+      "level": 0
+    },
+    "wallClock": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
+      "level": 0
+    },
+    "wardrobe": {
+      "i": 1,
+      "seed": 30001,
+      "room": "study/lot30001-0",
+      "level": 0
+    },
+    "workbench": {
+      "business": "garage",
+      "i": 0,
+      "seed": 10021,
+      "room": "study/lot10021-0",
+      "level": 0
+    }
+  }
+}

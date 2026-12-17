@@ -1,4 +1,22 @@
 import {dist2} from './geo.js'
+import {mains,switchedOff,unitAt} from './room-power.js'
+
+// Add only installed lights on the occupied floor. Switching off a lamp
+// leaves the screens and audio equipment on their separate circuit.
+export function fixtureLights(lights,g,room){
+  if(!room?.luminaires||!mains(g))return
+  const dark=switchedOff(g,room),circuit=unitAt(room,g.p)?.unit
+  for(const f of room.luminaires){
+    // Opaque returns separate the adjacent studios. Their glowing
+    // fixtures remain in the mesh but cannot light this side of a wall.
+    if(f.circuit!==circuit)continue
+    const off=f.circuit?g.unlit?.[f.circuit]:dark
+    if((off&&f.kind!=='accent')||dist2(f.p,g.p)>=144)continue
+    const kind=f.kind==='panel'?'strip':f.kind==='accent'?'accent':'fitting'
+    lights.push({p:f.p,y:room.y+f.h-.066,kind,ink:f.ink,
+      fitting:true,bounds:room.box,floor:room.y,cold:!!f.cold,primary:f===room.primary})
+  }
+}
 
 // Only six lamps enter the world shaders. Score them in world metres,
 // retaining a small distance advantage for lights already on screen. A
@@ -9,6 +27,7 @@ function power(l,day,time){
   if(l.primary)return .12
   switch(l.kind){
     case 'fitting':return .319-.104*day
+    case 'accent':return 1.28-.49*day
     case 'porch':return .504*(1-day)
     case 'room':return .247
     case 'display':return .573-.167*day
@@ -84,7 +103,8 @@ export class LampPool{
         // Negative w reserves a volume inside this storey. Positive w
         // is still the reflected colour strength of an outdoor sign.
         u.lampBounds.value[i].set(b[0]-x,b[1]-z,b[2]-x,b[3]-z)
-        if(l.cold)tint.set(.836,1.015,1.122,l.floor-l.y)
+        if(l.kind==='accent')tint.set((c>>16)/155,((c>>8)&255)/155,(c&255)/155,l.floor-l.y-8)
+        else if(l.cold)tint.set(.836,1.015,1.122,l.floor-l.y)
         else tint.set(1.37,.891,.443,l.floor-l.y)
       }else if(c)tint.set((c>>16)/160,((c>>8)&255)/160,(c&255)/160,(2.35-day*1.98)*energy)
       else tint.set(1.4,.812,.394,0)
