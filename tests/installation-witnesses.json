@@ -8,10 +8,10 @@
       "level": 0
     },
     "apartment": {
-      "i": 6,
-      "seed": 30006,
-      "room": "study/lot30006-0/level/2",
-      "level": 2
+      "i": 4,
+      "seed": 30004,
+      "room": "study/lot30004-0/level/1",
+      "level": 1
     },
     "armchair": {
       "business": "garage",
@@ -118,6 +118,18 @@
       "room": "study/lot30101-0/level/3",
       "level": 3
     },
+    "bulletinBoard": {
+      "i": 4,
+      "seed": 30004,
+      "room": "study/lot30004-0/level/1",
+      "level": 1
+    },
+    "bunkBed": {
+      "i": 37,
+      "seed": 30037,
+      "room": "study/lot30037-0/level/1",
+      "level": 1
+    },
     "cabinet": {
       "business": "garage",
       "i": 0,
@@ -138,6 +150,12 @@
       "seed": 10006,
       "room": "study/lot10006-0",
       "level": 0
+    },
+    "coatTree": {
+      "i": 7,
+      "seed": 30007,
+      "room": "study/lot30007-0/level/4",
+      "level": 4
     },
     "coffeeMaker": {
       "business": "pub",
@@ -163,6 +181,12 @@
       "seed": 30024,
       "room": "study/lot30024-0",
       "level": 0
+    },
+    "corridor": {
+      "i": 4,
+      "seed": 30004,
+      "room": "study/lot30004-0/level/1",
+      "level": 1
     },
     "counter": {
       "business": "school",
@@ -198,9 +222,9 @@
       "level": 0
     },
     "den": {
-      "i": 7,
-      "seed": 30007,
-      "room": "study/lot30007-0/level/4",
+      "i": 30,
+      "seed": 30030,
+      "room": "study/lot30030-0/level/4",
       "level": 4
     },
     "desk": {
@@ -271,6 +295,19 @@
       "room": "study/lot10006-0",
       "level": 0
     },
+    "dryingRack": {
+      "i": 4,
+      "seed": 30004,
+      "room": "study/lot30004-0/level/1",
+      "level": 1
+    },
+    "entranceHall": {
+      "i": 7,
+      "ground": true,
+      "seed": 30007,
+      "room": "study/lot30007-0",
+      "level": 0
+    },
     "fan": {
       "business": "office",
       "i": 1,
@@ -335,6 +372,12 @@
       "seed": 30002,
       "room": "study/lot30002-0",
       "level": 0
+    },
+    "hallStand": {
+      "i": 4,
+      "seed": 30004,
+      "room": "study/lot30004-0/level/1",
+      "level": 1
     },
     "handrail": {
       "i": 6,
@@ -407,6 +450,12 @@
       "seed": 10014,
       "room": "study/lot10014-0",
       "level": 0
+    },
+    "mailbox": {
+      "i": 4,
+      "seed": 30004,
+      "room": "study/lot30004-0/level/1",
+      "level": 1
     },
     "microphone": {
       "i": 2,
@@ -481,6 +530,12 @@
       "room": "study/lot10006-0",
       "level": 0
     },
+    "peephole": {
+      "i": 4,
+      "seed": 30004,
+      "room": "study/lot30004-0/level/1",
+      "level": 1
+    },
     "pencil": {
       "business": "office",
       "i": 0,
@@ -513,6 +568,18 @@
       "seed": 30000,
       "room": "study/lot30000-0",
       "level": 0
+    },
+    "pipeFitting": {
+      "i": 4,
+      "seed": 30004,
+      "room": "study/lot30004-0/level/1",
+      "level": 1
+    },
+    "plumbingPipe": {
+      "i": 4,
+      "seed": 30004,
+      "room": "study/lot30004-0/level/1",
+      "level": 1
     },
     "pocketDoor": {
       "business": "doctors",
@@ -630,16 +697,16 @@
       "level": 0
     },
     "studioApartment": {
-      "i": 6,
-      "seed": 30006,
-      "room": "study/lot30006-0/level/2",
-      "level": 2
+      "i": 4,
+      "seed": 30004,
+      "room": "study/lot30004-0/level/1",
+      "level": 1
     },
     "suite": {
-      "i": 6,
-      "seed": 30006,
-      "room": "study/lot30006-0/level/2",
-      "level": 2
+      "i": 4,
+      "seed": 30004,
+      "room": "study/lot30004-0/level/1",
+      "level": 1
     },
     "switch": {
       "business": "office",
@@ -665,6 +732,13 @@
       "i": 0,
       "seed": 30000,
       "room": "study/lot30000-0",
+      "level": 0
+    },
+    "threshold": {
+      "business": "office",
+      "i": 0,
+      "seed": 10006,
+      "room": "study/lot10006-0",
       "level": 0
     },
     "throwPillow": {
@@ -693,6 +767,18 @@
       "seed": 10096,
       "room": "study/lot10096-0",
       "level": 0
+    },
+    "umbrellaStand": {
+      "i": 15,
+      "seed": 30015,
+      "room": "study/lot30015-0/level/3",
+      "level": 3
+    },
+    "wainscot": {
+      "i": 37,
+      "seed": 30037,
+      "room": "study/lot30037-0/level/1",
+      "level": 1
     },
     "wallClock": {
       "business": "office",

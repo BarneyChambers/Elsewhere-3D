@@ -248,5 +248,5 @@ export function walkingGrid(room,entry){
 }
 
 const decor=new Set(['plant','lamp','partition','divider','coffeeTable','island','noticeboard','shower',
-  'nightstand','worktop','amplifier','radiator'])
+  'nightstand','worktop','amplifier','radiator','airer'])
 export const needsApproach=f=>!decor.has(f.type)

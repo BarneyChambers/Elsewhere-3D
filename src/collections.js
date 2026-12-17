@@ -114,12 +114,17 @@ export function controller(g,x,z,y,a,c=ivory){
   const witness=g.m.n
   const body=g.subframe(x,z,y,a)
   body.cushion(0,0,0,.209,.047,.108,c,T.enamel)
-  for(const k of [-1,1])body.cushion(.081*k,.046,.001,.057,.048,.122,c,T.solid,-k*.224)
+  for(const k of [-1,1]){
+    if(g.m.lightDetail)body.box(.081*k,.046,.001,.057,.048,.122,c,T.solid,-k*.224)
+    else body.cushion(.081*k,.046,.001,.057,.048,.122,c,T.solid,-k*.224)
+  }
   for(const d of [0,1])body.box(-.053,.002,.046,d?.016:.051,.007,d?.05:.016,black)
   for(let j=0;j<4;j++){
     const angle=j*Math.PI/2
-    body.pole(.056+.018*Math.cos(angle),.018*Math.sin(angle),.046,.009,.009,
-      [0xc64332,0x479873,0x2b5798,0xe0a52c][j],T.enamel,6)
+    const x=.056+.018*Math.cos(angle),z=.018*Math.sin(angle)
+    const tone=[0xc64332,0x479873,0x2b5798,0xe0a52c][j]
+    if(g.m.lightDetail)body.inset(x,z,.055,.009,tone,T.enamel,6)
+    else body.pole(x,z,.046,.009,.009,tone,T.enamel,6)
   }
   g.m.observe?.(witness,'controller')
 }

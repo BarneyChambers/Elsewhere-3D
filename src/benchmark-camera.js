@@ -13,11 +13,11 @@ const scenes={
   gallery:{label:'Studio gallery',id:'p0/0/0/ward/2t~bbaabb/lot2-2',level:3,p:[-35.985,123.799],yaw:1.022,pitch:.506},
   kitchen:{label:'Island kitchen',id:'p0/0/0/ward/2t~bbaaaba/lot1-0',level:1,p:[17.803,104.947],yaw:-2.332,activity:'cooking'},
   flat:{label:'Studio B beside the kitchen',id:'p0/0/0/ward/2t~bbaaaba/lot1-0',level:1,p:[23.097,102.299],yaw:1.644,pitch:.148},
-  music:{label:'Analogue studio',id:'p0/0/0/ward/2t~bbaaabb/lot1-0',level:2,p:[58.005,186.361],yaw:-2.896,activity:'music'},
-  records:{label:'Record room',id:'p0/0/0/ward/2t~bbaaabb/lot1-0',level:3,p:[61.125,187.401],yaw:-2.214,activity:'records'},
+  music:{label:'Analogue studio',id:'p0/0/0/ward/2t~bbaaabb/lot1-0',level:2,p:[57.1239,177.0844],yaw:-.2705,activity:'music'},
+  records:{label:'Record room',id:'p0/0/0/ward/2t~bbaaabb/lot1-0',level:3,p:[56.5908,174.5882],yaw:-2.0107,activity:'records'},
   collecting:{label:'Collector’s flat',id:'p0/0/0/ward/2t~bbaaaba/lot5-0',level:1,p:[64.559,127.494],yaw:-2.505,activity:'collecting'},
-  gaming:{label:'Games lounge',id:'p0/74/-25/b1g6twrv~babaaba/lot1-7',level:1,p:[3968198.093,-1348937.592],
-    yaw:1.823,activity:'gaming',point:[3968279.491496423,-1348942.2283717173]}
+  gaming:{label:'Games lounge',id:'p0/74/-25/b1g6twrv~babaaba/lot1-7',level:1,p:[3968207.6724,-1348942.3809],
+    yaw:.974,pitch:.154,activity:'gaming',point:[3968279.491496423,-1348942.2283717173]}
 }
 
 // Field visits are a closed set of inspected addresses. A URL cannot
@@ -69,7 +69,8 @@ function enterRoom(g,key){
     if(room)break
   }
   if(level&&room)room=g.space.level(room,level)
-  const expected=field.has(key)?room?.fittings?.length:key==='flat'?unitAt(room,p)?.letter==='B':key==='gallery'?room?.gallery?.deck:activity?room?.brief?.activity===activity:
+  const expected=field.has(key)?room?.fittings?.length:key==='flat'?unitAt(room,p)?.letter==='B':key==='gallery'?room?.gallery?.deck:
+    activity?(unitAt(room,p)?.brief||room?.brief)?.activity===activity:
     key==='office'?room?.layout==='office':room?.workplace
   if(!expected||g.space.room(p,room.y)!==room||g.space.solid(p,room.y,.36))
     throw Error('Reference room missing or blocked · '+label)

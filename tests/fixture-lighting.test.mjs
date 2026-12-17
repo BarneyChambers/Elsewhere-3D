@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Vector4} from 'three'
 import {dist2,dot,normal,sub} from '../src/geo.js'
 import {LampPool} from '../src/local-lights.js'
+import {unitAt} from '../src/room-power.js'
 import {sample} from '../tools/interior-samples.js'
 import {examples,replay} from '../tools/installed-study.mjs'
 
@@ -70,7 +71,9 @@ test('the games lounge above the Blue Hour shop lights the framed prints and kee
   g.integrate(new Land(new World(run.seed)).generate(...start.p.map(tile),0))
   g.readyAtSpawn(false)
   positionVisit(g,'gaming')
-  const r=g.room,a=r.fittings.find(f=>f.gallery)
+  const r=g.room,u=unitAt(r,g.p)
+  assert.equal(u.brief.activity,'gaming')
+  const a=r.fittings.find(f=>f.gallery&&f.wing===u.unit)
   assert.equal(a.gallery.length,6)
   const installed=[],mesh=roomBatch(r,false,null,0,null,{installed})
   const pads=installed.filter(c=>c.selector==='installed.throwPillow')
@@ -83,7 +86,7 @@ test('the games lounge above the Blue Hour shop lights the framed prints and kee
     normals.add(v[i+4].toFixed(3))
   }
   assert(uv.size>=7&&normals.size>=7,'vertical fabric grain and curved crown')
-  const lights=r.luminaires.filter(l=>l.kind==='accent')
+  const lights=r.luminaires.filter(l=>l.kind==='accent'&&l.circuit===u.unit)
   assert.equal(lights.length,2)
   for(const l of lights){
     const delta=sub(l.p,a.p)

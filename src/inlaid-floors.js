@@ -9,6 +9,7 @@ import {overlap} from './interior-space.js'
 // strictly inside the living area and disjoint so the surrounding floor
 // can be triangulated with a real cut for each material change.
 export function wetFloors(room){
+  if(room.subdivision)return apartmentFloors(room)
   const main=room.finish,b=room.brief
   if(room.store||room.office||room.workplace||b.radial||room.type!=='home')return
   const r=random(hash('wet finishes',b.seed)),fields=[]
@@ -66,4 +67,32 @@ export function wetFloors(room){
     }
   }
   if(fields.length)main.fields=fields
+}
+
+// One continuous slab, several owners. Split the L round each washroom
+// into disjoint cuts with the material joints tucked beneath the walls.
+function apartmentFloors(room){
+  const fields=[]
+  for(const flat of room.units){
+    const {p,u,w,d,unit,brief:b}=flat,q=basis(p,u)
+    const wet=room.zones.find(z=>z.unit===unit&&z.role==='bathroom')
+    const r=random(hash('stain',b.seed))
+    const [tex,color]=({
+      tile:[T.ceramic,r.pick([0xc0aa93,0x7e9394,0xb6b2a2])],
+      mat:[T.knit,0xb9a273],oak:[T.parquet,r.pick([0xa7724e,0x905f3b,0x7a5035])],
+      pine:[T.fir,r.pick([0xce9d6e,0xb88353,0x926d4a])],
+      linoleum:[T.slab,r.pick([0x838e7c,0x938779,0xa99d89])]
+    })[b.finish]
+    const part=(x0,z0,x1,z1,role,tex,color)=>{
+      fields.push({p:q((x0+x1-w)/2,(z0+z1-d)/2),u,w:x1-x0,d:z1-z0,unit,role,tex,color})
+    }
+    const x=wet.w+.0525,z=d-wet.d-.105,k=w-1.596
+    part(.055,.024,k-.003,z-.003,'living',tex,color)
+    part(.055,z+.003,x-.003,d-.056,'bathroom',b.fittingsYear>1974?T.ceramic:T.terrazzo,
+      r.pick([0x9ab3b1,0x93a499,0xc6bbae]))
+    part(x+.003,z+.003,k-.003,d-.056,'entry',tex,color)
+    part(k+.003,.024,w-.055,d-.056,'kitchen',b.wealth>.54?T.terrazzo:T.ceramic,
+      r.pick([0x938b7b,0xa9ae9c,0x758b89,0xb6a187]))
+  }
+  room.finish.fields=fields
 }

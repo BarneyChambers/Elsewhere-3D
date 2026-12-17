@@ -1,7 +1,7 @@
 import {installationRecord} from '../Elsewhere/src/installation.js'
 import {fitPockets} from './pocket-doors.js'
 import {doorTrack,pocketLeaf} from './pocket-panels.js'
-import {unitAt} from './room-power.js'
+import {unitAt,unitName} from './room-power.js'
 import {roomFinish,roomTrim,floorShadow,ceilingLamp,floorTextiles} from './room-style.js'
 import {paneKey} from './windows.js'
 import {livingSpace,inBay} from './garage-space.js'
@@ -22,6 +22,8 @@ import {galleryLevels,galleryBay,deckSpace,suspendTrack,galleryLights} from './g
 import {domesticPlan} from './domestic-plan.js'
 import {fittingFrame,streetFitting} from './fitting-tools.js'
 import {bedchamber,radialCeiling} from './bedchamber.js'
+import {outerwear} from './hall-storage.js'
+import {commonHall,airer,letterBoxes} from './common-hall.js'
 import {wetFloors} from './inlaid-floors.js'
 import {lightingPlan,interiorLights} from './interior-services.js'
 import {kitchen} from './kitchen.js'
@@ -97,6 +99,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
   room.switch=null
   room.primary=null
   room.units=null
+  room.subdivision=null
   room.pockets=null
   room.bath=null
   room.layout=plan.name;room.variant=plan.variant||0
@@ -110,7 +113,8 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
   const first=shelf?.p||(inShape(atDoor,f)?atDoor:room.center)
   room.counter=!!(shelf&&room.store&&!room.level&&!room.hall&&plan.name!=='motel'&&(plan.name!=='office'||seed%4===0))
   if(room.counter)shelf.counter=true
-  tile.loot(id+'/shelf',first,floor+(shelf?Math.min(1.37,shelf.h):.54),room.type,room.name,id,{place:placeType,fitting:'shelf',counter:room.counter,company:room.level?undefined:room.company})
+  tile.loot(id+'/shelf',first,floor+(shelf?Math.min(1.37,shelf.h):.54),shelf?.type==='mailboxes'?'library':room.type,
+    shelf?.type==='mailboxes'?'Residents’ mail':room.name,id,{place:placeType,fitting:'shelf',counter:room.counter,company:room.level?undefined:room.company})
   if(!shelf)room.satchel=first
   // A rejected last candidate can leave the search grid stamped with
   // pieces that did not survive. Finalise it once for all live controls.
@@ -128,7 +132,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
     for(const z of room.units||[]){
       const {p,u,h}=z.switch
       tile.fixtures.push({p,u,y:floor+h,id:z.unit+'/lighting',room:id,type:'switch',circuit:z.unit,
-        name:'Studio '+z.letter+' light switch'})
+        name:unitName(z)+' light switch'})
     }
     if(plan.home&&!room.level&&tile.spawns)household(tile,room,grid,e.out)
   }
@@ -147,17 +151,20 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
     tile.obstacle(p,piece.u,piece.w,piece.d,floor,h,key)
     if(reachable&&(type==='desk'&&piece.chair||(type==='table'||type==='dining')&&piece.chairs||piece.stools))
       fittedSeats(tile,room,piece,key,grid)
-    if(type==='displayCase'||type==='shelf'||type==='bookcase'||type==='industrial'||type==='rack'||type==='market'||type==='clothing'){
+    if(piece.outerwear||type==='displayCase'||type==='shelf'||type==='bookcase'||type==='industrial'||type==='rack'||type==='market'||type==='clothing'){
       piece.stock=room.stockKeys.length
       room.stockKeys.push(key)
     }
     if(piece===shelf)continue
     if(room.store&&type!=='plant'&&type!=='divider'&&type!=='screen'&&type!=='partition')room.bays.push(p)
-    if(type==='pew'){
+    if(piece.outerwear){
+      const label={hallStand:'Hall stand',coatTree:'Coat pockets',umbrellaStand:'Rain gear'}
+      tile.loot(key,p,floor+Math.min(h-.09,1.302),'clothes',label[type],id,{place:placeType,fitting:'clothing'})
+    }else if(type==='pew'){
       const name=piece.lecture?'Take a lecture seat':'Sit on pew'
       tile.fixtures.push({id:key,p,y:floor+.503,floor,type:'seat',name,front:normal(piece.u),depth:piece.d,span:1.01,room:id})
     }else if(type==='bed'||type==='cot'){
-      tile.fixtures.push({id:key,p,y:floor+h,type:'bed',name:'Sleep 4 hours',room:id})
+      tile.fixtures.push({id:key,p,y:floor+(piece.berth?.414:h),type:'bed',name:'Sleep 4 hours',room:id})
     }else if(type==='barstool'||type==='benchSeat'&&piece.seat){
       tile.fixtures.push({id:key,p,y:floor+piece.seat,floor,type:'seat',
         name:type==='barstool'?'Sit on stool':'Sit on bench',front:normal(piece.u),
@@ -253,7 +260,8 @@ function lining(m,room,r,style,brokenPanes){
           const base=room.y+Math.max(r(.18,.64),limit+.094)
           if(bar-base<.32)continue
           const witness=m.n
-          for(let j=0;j<9;j++)m.wall(p(lo+j*width/9,.256+j%2*.049),p(lo+(j+1)*width/9,.256+(j+1)%2*.049),base,bar-.01-base,scale(drape,j%2?.77:1.28),T.cloth,.2,1.7)
+          const folds=m.streetBlock?3:m.lightDetail?6:9
+          for(let j=0;j<folds;j++)m.wall(p(lo+j*width/folds,.256+j%2*.049),p(lo+(j+1)*width/folds,.256+(j+1)%2*.049),base,bar-.01-base,scale(drape,j%2?.77:1.28),T.cloth,1.8/folds,1.7)
           m.observe?.(witness,'curtain')
         }
       }
@@ -279,6 +287,9 @@ function fitting(m,f,y,r,style,room,visited,coarse){
     const frame=fittingFrame(m,f,y)
     if(coarse&&streetFitting(frame,f,style))return
     const rng=random(hash(type+'/'+room.fittings.indexOf(f),room.brief.seed))
+    if(f.outerwear){outerwear(frame,f,style,rng,visited);return}
+    if(type==='airer'){airer(frame,f,style);return}
+    if(type==='mailboxes'){letterBoxes(frame,f,style);return}
     if(room.workplace&&room.layout==='clinic'&&clinicFitting(frame,f,style,rng,visited,room.stairs?.ceiling||2.92))return
     if(room.workplace&&shopFitting(frame,f,style,rng,visited))return
     if(room.workplace&&serviceFitting(frame,f,style,rng,room.workplace.kind))return
@@ -430,8 +441,25 @@ export function roomStock(room,cache,previous){
   }
   return state
 }
+// Match the silhouette to the size of small round parts. Local to the
+// interior so structural meshes and streamed damage ranges stay unchanged.
+class InteriorBatch extends Batch{
+  beam(a,b,r,c,t,n=5,r2=r,cap){
+    if(this.lightDetail){
+      const radius=Math.max(r,r2)
+      n=Math.min(n,radius<.045?4:radius<.117?5:7)
+    }
+    super.beam(a,b,r,c,t,n,r2,cap)
+  }
+}
+
 export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
-  const m=new Batch(room.center),r=random(room.salt)
+  const m=new InteriorBatch(room.center),r=random(room.salt)
+  // One mesh per floor, including behind closed doors. Reduce the
+  // tessellation of upholstery and small hardware in busy blocks.
+  m.lightDetail=!!room.subdivision&&(room.units.length>=6||room.fittings.length>=86)
+  m.dense=!!room.subdivision&&(room.units.length>=8||room.fittings.length>=121)
+  m.streetBlock=!!(power?.coarse&&room.subdivision)
   // Optional audit of full-detail triangles. The stream, RNG and save data
   // are identical with the observer absent. Street stand-ins do not count.
   if(power?.installed&&!power.coarse)m.observe=(first,...keys)=>{
@@ -444,12 +472,13 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   const clock=lining(m,room,r,style,brokenPanes)
   const light=room.center,y=room.y
   const excess=(room.stairs?.ceiling||2.92)-2.92
-  if(style.radial)radialCeiling(m,room,style)
+  if(room.subdivision)commonHall(m,room,style,!!power?.coarse)
+  else if(style.radial)radialCeiling(m,room,style)
   else if(room.gallery&&!room.gallery.deck)galleryLights(m,room)
   else if(!room.office&&!room.workplace&&!room.luminaires?.some(l=>l.kind==='pendant'))ceilingLamp(m,room,style)
   if(room.luminaires)interiorLights(m,room,style,power)
   if(room.office||room.workplace)officeCeiling(m,room,!!power?.coarse,style,clock)
-  else if(room.zones&&!style.radial&&(room.gallery||room.brief.conversion||room.brief.activity==='music'))studioCeiling(m,room,style,!!power?.coarse)
+  else if(room.zones&&!room.subdivision&&!style.radial&&(room.gallery||room.brief.conversion||room.brief.activity==='music'))studioCeiling(m,room,style,!!power?.coarse)
   for(const [i,p] of room.lamps.entries()){
     const u=room.u,pt=basis(p,u)
     m.box(p,y+2.719,2.34,.081,.343,0x444542,T.metal,u,true)
@@ -466,22 +495,25 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   }
   floorTextiles(m,room,style)
   bathFloor(m,room,style)
-  let wing,firstVertex,localStyle=style
+  let wing,firstVertex,localStyle=style,localRoom=room
   for(const [i,f] of room.fittings.entries()){
     if(f.wing&&!wing){
       wing=room.zones.find(z=>z.first===i)
       firstVertex=m.n
       const activity=wing.role==='musicRoom'?'music':wing.role==='libraryRoom'?'reading':
         wing.role==='privateStudy'?'study':wing.role==='den'?'records':'travel'
-      const brief={...room.brief,activity,seed:hash(wing.wing,room.brief.seed)}
+      const brief=wing.brief||{...room.brief,activity,seed:hash(wing.wing,room.brief.seed)}
+      if(wing.brief)localRoom={...room,brief}
       localStyle=roomPalette({...room,brief},base)
     }
     const first=m.n
-    fitting(m,f,y,r,localStyle,room,stock?.[f.stock]||0,power?.coarse)
+    fitting(m,f,y,r,localStyle,localRoom,stock?.[f.stock]||0,power?.coarse)
     if(f.type==='fridge'&&!f.model)m.observe?.(first,'refrigerator')
     if(wing&&i+1===wing.last){
       m.observe?.(firstVertex,wing.role)
-      if(wing.unit)m.observe?.(firstVertex,'suite','apartment')
+      if(wing.unit)m.observe?.(firstVertex,'suite')
+      if(wing.unit&&wing.role!=='apartment')m.observe?.(firstVertex,'apartment')
+      localRoom=room
       localStyle=style
       wing=null
     }

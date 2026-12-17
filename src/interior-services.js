@@ -167,6 +167,11 @@ export function lightingPlan(room,grid){
   const b=room.brief,r=random(hash('light plan',b.seed))
   const top=room.stairs?.ceiling||2.92
   const building=room.office||room.workplace
+  if(room.subdivision){
+    const {corridors,lobby}=room.subdivision
+    for(const {p} of corridors)out.push({p,h:top-.219,kind:'ceiling',group:'corridor',cold:!room.subdivision.warm})
+    if(lobby)out.push({p:lobby.p,h:top-.236,kind:'ceiling',group:'lobby'})
+  }
   if(building?.globe)
     out.push({p:building.globe,h:top-.143,kind:'ceiling',group:room.layout,cold:room.finish.cold})
   if(building)for(const p of building.panels)
@@ -203,11 +208,13 @@ export function lightingPlan(room,grid){
         if(building.panels.some(overlap)||building.globe&&overlap(building.globe)||
           building.fan&&dist2(building.fan,z.p)<1.19**2)continue
       }
-      out.push({p:z.p,h:top-.143,kind:'ceiling',group:z.role})
+      out.push({p:z.living||z.p,h:top-.143,kind:'ceiling',group:z.living?'living':z.role})
     }
   }
   let primary,nearest=Infinity
-  if(!building)equipmentLight(room,out)
+  if(room.subdivision){
+    for(const z of units)equipmentLight({brief:z.brief,fittings:room.fittings.slice(z.first,z.last)},out)
+  }else if(!building)equipmentLight(room,out)
   for(const light of out){
     const unit=unitAt(room,light.p)
     if(unit){light.circuit=unit.unit;continue}
@@ -244,6 +251,15 @@ function switchPlate(m,room,s,plate,dark){
 
 export function interiorLights(m,room,s,power){
   const ceiling=room.stairs?.ceiling||2.92
+  if(m.streetBlock){
+    for(const {p,h,kind,cold} of room.luminaires){
+      if(kind!=='pendant'&&kind!=='ceiling')continue
+      const y=room.y+h,down=kind==='pendant'
+      if(down)m.pole(p,y+.066,ceiling-h-.066,.011,0x262323,T.metal,4,.011,false)
+      m.pole(p,y-.027,down?.148:.126,.181,cold?0xd9eeff:0xffdfa6,T.light,6,down?.071:.181)
+    }
+    return
+  }
   if(room.switch)switchPlate(m,room,s,room.switch,power?.dark||power?.outage)
   for(const z of room.units||[]){
     const dark=power?.outage||(power?.circuitMask==null?power?.dark:z.bit&power.circuitMask)
@@ -253,8 +269,15 @@ export function interiorLights(m,room,s,power){
     const y=room.y+h
     if(kind==='ceiling'){
       const fixture=m.n
-      m.pole(p,y,.136,.206,s.trim,T.wood,10)
-      m.pole(p,y-.027,.043,.173,cold?0xd9eeff:0xffdfa6,T.light,10)
+      if(m.dense){
+        // The rose meets the ceiling. Only the bright underside needs
+        // a cap. Adjacent rings share the rim inside the housing.
+        m.pole(p,y,.136,.206,s.trim,T.wood,6,.206,false)
+        m.pole(p,y-.027,.03,.183,cold?0xd9eeff:0xffdfa6,T.light,6,.206,'base')
+      }else{
+        m.pole(p,y,.136,.206,s.trim,T.wood,10)
+        m.pole(p,y-.027,.043,.173,cold?0xd9eeff:0xffdfa6,T.light,10)
+      }
       m.observe?.(fixture,'ceilingFixture')
     }else if(kind==='pendant'){
       const pendant=m.n

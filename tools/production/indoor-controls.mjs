@@ -42,6 +42,8 @@ export function checkControls(game,r,source,grid,report,postcard){
     }
   }
   for(const f of r.fittings){
+    if(f.outerwear||f.type==='mailboxes'||f.type==='fridge'&&f.wing)
+      check(loot.find(i=>dist2(i.p,f.p)<1e-6),grid.approach(f),f.type)
     if(f.hob!=null){
       for(const [type,k] of [['water','sink'],['stove','hob']]){
         const p=add(f.p,f.u,f[k])

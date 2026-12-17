@@ -19,7 +19,7 @@ export const homeCount=2048
 
 // A rotated, geographically varied set of small houses, large apartments
 // and conversions. The generators still have to accept the requested plan.
-export function residence(i,observe=false){
+export function residence(i,observe=false,ground=false){
   const seed=30000+i,r=random(hash('occupied house',seed))
   const a=r(-Math.PI,Math.PI),u=[Math.cos(a),Math.sin(a)],origin=[r(-5e6,5e6),r(-2e6,2e6)]
   const size=i%8,apt=size>=4,levels=apt?r.int(3,6):size<2?1:2
@@ -30,11 +30,11 @@ export function residence(i,observe=false){
   }
   if(size===7)options.context={year:r(1944,2024),wealth:r(.34,.9),rural:false,density:r(.56,.97)}
   const level=apt?size===4?1:size===5?levels-2:levels-1:size===3?1:0
-  return studyRoom(seed,options,level,observe)
+  return studyRoom(seed,options,ground?0:level,observe)
 }
 
-export function replay({business,i},observe=false){
-  return business?sample(business,i,observe):residence(i,observe)
+export function replay({business,i,ground},observe=false){
+  return business?sample(business,i,observe):residence(i,observe,ground)
 }
 
 // Focus the camera on a single occurrence, and show all the pieces made
@@ -77,6 +77,28 @@ export function focusInstallation(study,key){
   const {eye,height}=inspection(study,aim,{target,focus,goal:detail?1.58:small?1.8:undefined,
     height:table?1.685:printed?1.63:record?1.556:counter||key==='sink'?1.78:key==='faucet'?1.53:undefined})
   study.selected={id,key,outline,target,focus,eye,height,extent,minimumAngle:detail?14:25}
+  if(key==='bunkBed'){
+    const bunk=room.fittings.filter(f=>f.berth).reduce((a,b)=>dist(a)<dist(b)?a:b)
+    const q=basis(bunk.p,bunk.u)
+    Object.assign(study.selected,{eye:q(bunk.w/2+.782,.762),height:1.44,focus:1.024,fov:77})
+    return study
+  }
+  // The room centre may be across several closed doors. Inspect small
+  // hardware from its own landing and the exposed pipe above the tiling
+  // from inside the washroom. The stack continues behind the wall panel.
+  if(key==='peephole'){
+    const entry=room.pockets.filter(p=>p.role==='apartment'||p.role==='studioApartment')
+      .reduce((a,b)=>dist(a)<dist(b)?a:b)
+    Object.assign(study.selected,{eye:basis(entry.p,entry.u)(.083,.79),height:1.561,fov:19})
+    return study
+  }
+  if(key==='plumbingPipe'||key==='pipeFitting'){
+    const flat=room.units.reduce((a,b)=>dist2(a.shaft,target)<dist2(b.shaft,target)?a:b)
+    const top=room.stairs.ceiling
+    Object.assign(study.selected,{eye:basis(flat.shaft,flat.u)(1.36,-.58),target:flat.shaft,
+      height:1.684,focus:top-.327,fov:key==='plumbingPipe'?39:21})
+    return study
+  }
   // The centroid of a fitted room is often above a table or behind
   // the bathroom return. Its entrance already has a clear aisle.
   const role=key==='suite'||key==='apartment'?'studioApartment':key
