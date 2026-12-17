@@ -57,7 +57,10 @@ test('private rooms relay compact outfit changes and cap their size',limit,async
   const update={...pose,seq:1,appearance:'[1,17,-1,0,1,2]'}
   a.send(update)
   assert.deepEqual(await b.next(),update)
-  a.send({...pose,seq:2,appearance:'x'.repeat(8193)})
+  const armed={...update,seq:2,kit:['fw045',.22,false,'idle',0,'reflex']}
+  a.send(armed)
+  assert.deepEqual(await b.next(),armed)
+  a.send({...armed,seq:3,appearance:'x'.repeat(8193)})
   assert.equal((await a.next()).type,'error')
 })
 
@@ -69,7 +72,7 @@ test('a source rebuild withholds stale HTML while the room server remains availa
   assert.equal((await fetch(base+'/healthz')).status,200)
 })
 
-test('serve the game and Motor Pool with HEAD, gzip, conditional requests and health checks',limit,async t=>{
+test('serve the game and both studios with HEAD, gzip, conditional requests and health checks',limit,async t=>{
   const dir=await mkdtemp(join(tmpdir(),'elsewhere-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
   const page=join(dir,'Elsewhere 3D.html'),html='<!doctype html>Elsewhere'
@@ -87,16 +90,19 @@ test('serve the game and Motor Pool with HEAD, gzip, conditional requests and he
   assert.equal(head.headers.get('content-encoding'),null)
   assert.equal(head.headers.get('content-length'),String(html.length))
   assert.equal(await head.text(),'')
-  assert.equal((await get('/motors')).status,404)
-  await writeFile(join(dir,'Motor Pool.html'),'<!doctype html>Motor Pool')
-  await compressPage(join(dir,'Motor Pool.html'))
-  const studio=await get('/motors')
-  assert.equal(studio.headers.get('content-encoding'),'gzip')
-  assert.equal(await studio.text(),'<!doctype html>Motor Pool')
-  assert.notEqual(studio.headers.get('etag'),res.headers.get('etag'))
-  const gallery=await get('/Motor%20Pool.html',{headers:{'If-None-Match':studio.headers.get('etag')}})
-  assert.equal(gallery.status,304)
-  assert.equal((await get('/motors/')).status,404)
+  for(const [path,name] of [['/motors','Motor Pool'],['/wardrobe','Wardrobe']]){
+    const file=name+'.html',body='<!doctype html>'+name
+    assert.equal((await get(path)).status,404)
+    await writeFile(join(dir,file),body)
+    await compressPage(join(dir,file))
+    const studio=await get(path)
+    assert.equal(studio.headers.get('content-encoding'),'gzip')
+    assert.equal(await studio.text(),body)
+    assert.notEqual(studio.headers.get('etag'),res.headers.get('etag'))
+    const gallery=await get('/'+encodeURIComponent(file),{headers:{'If-None-Match':studio.headers.get('etag')}})
+    assert.equal(gallery.status,304)
+    assert.equal((await get(path+'/')).status,404)
+  }
   assert.equal((await get('/.git/config')).status,404)
   assert.equal((await get('/',{method:'POST'})).status,405)
   assert.equal(await (await get('/healthz')).text(),'ok\n')
@@ -159,9 +165,12 @@ test('private postcard photos require the same download cookie as the game',limi
   const access=await fetch(base+'/access',{method:'POST',headers:{origin,authorization:'Bearer '+hostKey}})
   const cookie=access.headers.get('set-cookie').split(';')[0]
   const html=await (await fetch(base,{headers:{cookie}})).text()
-  await writeFile(join(dir,'Motor Pool.html'),'<!doctype html>Private Motor Pool')
-  assert.match(await (await fetch(base+'/motors')).text(),/Checking the invitation/)
-  assert.equal(await (await fetch(base+'/motors',{headers:{cookie}})).text(),'<!doctype html>Private Motor Pool')
+  for(const [path,name] of [['/motors','Motor Pool'],['/wardrobe','Wardrobe']]){
+    const body='<!doctype html>Private '+name
+    await writeFile(join(dir,name+'.html'),body)
+    assert.match(await (await fetch(base+path)).text(),/Checking the invitation/)
+    assert.equal(await (await fetch(base+path,{headers:{cookie}})).text(),body)
+  }
   const url=base+html.match(/\/postcards\/[a-f0-9]{64}\.webp/)[0]
   const photo=await fetch(url,{headers:{cookie}})
   assert.equal(await photo.text(),'webp')
@@ -235,8 +244,9 @@ test('private matching builds, distinct seat credentials, room isolation and bou
   assert.deepEqual(await a.next(),{...pose,seq:37,car:equipped})
   const bike={...car,id:'bike/1~EB1-roadcycle-96d24207dc350fd5-25',variant:9,
     trim:{...equipped.trim,crank:6.282,effort:2,brake:false}}
-  b.send({...pose,seq:38,car:bike})
-  assert.deepEqual(await a.next(),{...pose,seq:38,car:bike})
+  const dressedRider={...pose,seq:38,car:bike,appearance:'[1,17,-1,0,1,2]'}
+  b.send(dressedRider)
+  assert.deepEqual(await a.next(),dressedRider)
   const held={...pose,seq:39,kit:['fw190',.17,true,'load',.53]}
   b.send(held)
   assert.deepEqual(await a.next(),held)
