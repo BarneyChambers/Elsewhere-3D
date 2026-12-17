@@ -1,4 +1,6 @@
 import {installationRecord} from '../Elsewhere/src/installation.js'
+import {fitPockets} from './pocket-doors.js'
+import {doorTrack,pocketLeaf} from './pocket-panels.js'
 import {unitAt} from './room-power.js'
 import {roomFinish,roomTrim,floorShadow,ceilingLamp,floorTextiles} from './room-style.js'
 import {paneKey} from './windows.js'
@@ -95,6 +97,7 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
   room.switch=null
   room.primary=null
   room.units=null
+  room.pockets=null
   room.bath=null
   room.layout=plan.name;room.variant=plan.variant||0
   room.finish=roomFinish(room)
@@ -111,7 +114,8 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f),overlook){
   if(!shelf)room.satchel=first
   // A rejected last candidate can leave the search grid stamped with
   // pieces that did not survive. Finalise it once for all live controls.
-  const reachable=room.zones&&grid.walk(pieces)
+  fitPockets(tile,room)
+  const reachable=room.zones&&grid.walk(pieces,room.pockets)
   if(room.zones){
     room.finish=occupiedFinish(room)
     lightingPlan(room,reachable?grid:null)
@@ -495,6 +499,10 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
     if(rect(p,u,.26,.35).every(q=>inShape(q,room))&&!reserved(room.stairs,p,u,.26,.35)){
       m.flat(p,u,y+.018+j*.001,.245,.331,0xc9b592,j===0&&notices?T.paper:T.cloth)
     }
+  }
+  for(const f of room.pockets||[]){
+    doorTrack(m,f,power?.coarse)
+    pocketLeaf(m,f,power?.coarse,power?.motion)
   }
   const batch=m.bake()
   if(power?.dark||power?.outage||power?.circuitMask){

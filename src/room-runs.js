@@ -1,6 +1,7 @@
 import {add,basis,clamp,dist2,dot,hash,normal,random,sub} from './geo.js'
 import {item,overlap} from './interior-space.js'
 import {fitKitchen} from './interior-services.js'
+import {framedOpening} from './pocket-doors.js'
 
 // Symmetric piers can have the same squared distance on opposite ends
 // of a wall. Floating point noise in the street frame varies between JS
@@ -113,7 +114,7 @@ function betweenPiers(site,anchor,minimum,d,make){
 // The partition nearest the circulation route has a real opening. The sides
 // continue to the exterior lining. No invisible collider spans the threshold.
 export function privateRoom(site,role,anchor,w,d,contents,kind='stud',wing){
-  const t=.105,opening=1.38
+  const t=.105,opening=framedOpening
   const piers=site.room.workplace||wing
   let attempts=0
   function make(foot,x,edge){

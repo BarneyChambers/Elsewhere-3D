@@ -3,6 +3,7 @@ import {random} from './geo.js'
 import {item,overlap} from './interior-space.js'
 import {privateRoom} from './room-runs.js'
 import {fitKitchen} from './interior-services.js'
+import {framedOpening} from './pocket-doors.js'
 
 const reverse=u=>[-u[0],-u[1]]
 const casing=.105
@@ -44,7 +45,7 @@ function studio(wing,b,ceiling,bedKind){
     put('fridge',w-.513,run+.852,v,.694,.637,1.774)
     // Wet room on the opposite side of the entrance. Its opening is
     // perpendicular to the main one and the two leaves have separate sills.
-    const wc=r(2.186,2.328),depth=r(2.356,2.48),opening=1.38
+    const wc=r(2.186,2.328),depth=r(2.356,2.48),opening=framedOpening
     const front=d-depth,runWidth=depth-opening-1.5*casing
     put('bath',.536,d-depth/2,reverse(v),1.926,.737,1.988,{group:'bathroom'})
     put('partition',(wc+casing)/2,front,u,wc-casing,casing,ceiling,{kind:'tile'})

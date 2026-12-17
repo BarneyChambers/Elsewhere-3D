@@ -36,7 +36,8 @@ import {updatePartner} from './partner.js'
 import {RUN_SPEED,WALK_SPEED,CROUCH_SPEED,CROUCH_RUN_SPEED,mobility,exert,pursuitSpeed,MIN_PURSUIT_SPEED,PURSUIT_SPEED} from './pace.js'
 import {inWell} from './stairs.js'
 import {boarding,tickBoard,exitPoint} from './boarding.js'
-import {interactionStep,startInteraction} from './interaction.js'
+import {interactionStep,startInteraction,doorPhase,guardPassages} from './interaction.js'
+import {nearbyDoors,canReachPanel} from './pocket-doors.js'
 import {windowTarget,patchWindow} from './window-repair.js'
 import {tapLabel} from './household.js'
 import {cookInside,stoveLabel,switchLabel,flipSwitch,unitAt} from './room-power.js'
@@ -76,7 +77,7 @@ export class Game extends Survival{
   }
   constructor(start,{mode='survival',nonce=0,saved,benchmark=false,outfit='hiker',testKit=true,siege=false,rules=standardRules}={}){
     super()
-    this.space=new Space(this.clock);this.enemies=[];this.horde=new Horde(this)
+    this.space=new Space(this.clock,(id,open)=>doorPhase(this,id,open));this.enemies=[];this.horde=new Horde(this)
     this.wildlife=new Wildlife()
     this.seed=start.seed;this.nonce=nonce;this.seedInt=hash(this.seed);this.mode=mode
     if((saved?.mode??mode)==='survival')this.rules={...(saved?saved.rules??legacyRules:rules)}
@@ -107,6 +108,7 @@ export class Game extends Survival{
     this.effects=new Effects(saved?.flying)
     this.shards=[]
     this.saveClock=0;this.vehicles={};this.caravans={};this.wreckage={};this.garages={};this.rolling=new Map();this.doorDamage={};this.doorTimers={};this.marker=null
+    this.closingPanels=new Map()
     this.onPanel=()=>{};this.sound=()=>{};this.onSave=()=>{};this.onDead=()=>{}
     if(saved){
       for(const k of fields)if(Object.hasOwn(saved,k))this[k]=saved[k]
@@ -397,7 +399,7 @@ export class Game extends Survival{
     noteTapes(this)
     this.marker=this.route=null;this.ready=false
     const previous=this.space
-    this.space=new Space(this.clock);this.space.open=previous.open
+    this.space=new Space(this.clock,previous.panelPhase);this.space.open=previous.open
     if(shared){
       this.space.blocked=previous.blocked
       this.space.patches=previous.patches
@@ -508,6 +510,8 @@ export class Game extends Survival{
     if(!this.room?.level)for(const f of a.nearby(p,'doors',doorScan)){
       push(f,'door',(a.open.has(f.id)?'Close':'Open')+'  ·  '+f.name)
     }
+    for(const f of this.room?.pockets||[])if(dist2(p,f.p)<doorScan*doorScan)
+      push(f,'door',(a.open.has(f.id)?'Close':'Open')+'  ·  '+f.name)
     for(const item of this.planes.values()){
       const d=airframes[item.type],rank=aircraftTarget(this,view,item,d)
       if(rank&&(!best||best.tier>0||rank.score<best.score))best={item,action:'pilot',label:'Pilot  ·  '+d.name,...rank}
@@ -899,11 +903,12 @@ export class Game extends Survival{
       if(b.hp<=0){this.removeBuild(b,false);this.message('A barricade gave way')}
       this.sound('bash',b.p);return
     }
-    for(const d of this.space.nearby(z.p,'doors',1.76))if(!this.space.open.has(d.id)&&!this.space.blocked.has(d.id)){
+    for(const d of nearbyDoors(this.space,z,1.76))if(!this.space.open.has(d.id)&&!this.space.blocked.has(d.id)){
+      if(d.pocket?!canReachPanel(this.space,z,d,false):Math.abs(d.y-z.floorY)>1.8)continue
       this.doorDamage[d.id]=(this.doorDamage[d.id]||0)+1;this.sound('bash',d.p)
       if(this.doorDamage[d.id]>=4){
         this.space.open.add(d.id);this.navVersion++
-        this.doorTimers[d.id]={from:0,to:1,until:this.time+.255,length:.255}
+        this.doorTimers[d.id]={from:doorPhase(this,d.id,false),to:1,until:this.time+.255,length:.255}
         this.sound('doorBreak',d.p,1,d.y+1.16)
       }
       return
@@ -919,6 +924,7 @@ export class Game extends Survival{
     // another direction, a parked car or a blocked NPC is not a delay.
     this.waitingTerrain=null
     if(this.needsRally)return
+    if(this.closingPanels.size&&!this.serverReplica)guardPassages(this)
     if(this.glasses&&(this.dead||this.flight||this.stagger>.01||this.air||!this.bag.binoculars&&!this.bag.keeper))this.glasses=0
     if(!this.serverReplica){
       if(this.tipping.size)settleBreaks(this)

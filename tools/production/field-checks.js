@@ -8,6 +8,7 @@ import {walkingGrid} from '../../src/floor-space.js'
 import {livingSpace} from '../../src/garage-space.js'
 import {fieldAddress,interiorRun,visitRun,positionVisit} from '../../src/benchmark-camera.js'
 import {visiblePixels} from '../inspection-projection.js'
+import {interactionView,doorTarget} from '../../src/targeting.js'
 
 function requireView(ok,why){
   if(!ok)throw Error(why)
@@ -39,6 +40,13 @@ export function fieldChecks(progress){
       const base=data.rooms.find(b=>b.id===(r.stairs?.id||r.id))
       requireView(base?.name&&fieldAddress(visit)?.startsWith(base.name+' · '),'address mismatch')
       requireView(g.walkView&&!g.space.solid(g.p,r.y,.36),'standing room')
+      if(key==='pocketDoor'||key==='slidingDoor'||key==='recessedPull'){
+        const view={...interactionView(g),y:r.y+1.569}
+        const f=r.pockets?.find(f=>doorTarget(g,view,f))
+        requireView(f&&g.prompt?.item===f,'door out of reach')
+        if(key==='pocketDoor')requireView(f.role==='studioApartment','missing studio entrance')
+        if(key==='slidingDoor')requireView(f.role==='treatment','missing consulting room')
+      }
       floors[place]??=r.fittings.map(f=>[f.type,...f.p,...f.u,f.w,f.d,f.h])
       const entry=r.level?r.door:add(r.door,data.doors.find(d=>d.id===r.id).out,-.87)
       const grid=walkingGrid(livingSpace(r,r.garage),entry)

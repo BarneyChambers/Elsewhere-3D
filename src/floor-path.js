@@ -1,14 +1,18 @@
-import {add,dist2,inShape,clamp,segDist2} from './geo.js'
+import {add,dist2,dot,sub,inShape,clamp,segDist2} from './geo.js'
 import {local,inWell,stairHeight,storey,onStair} from './stairs.js'
+import {routePastPanels} from './pocket-doors.js'
 
 // One small, lazy cost field per occupied storey. This is separate from the
 // town-scale flood so objects on other floors can't stamp the street grid.
-const step=.435,inf=65535
+const inf=65535
 class Field{
   constructor(g,room){
     this.version=g.navVersion
     this.room=room
     const [a,b,c,d]=room.box
+    // Resolve the clear width between the pull and the far jamb even
+    // for oblique walls. Retain the same memory cap on large halls.
+    const step=this.step=room.pockets&&(c-a)*(d-b)<4100?.312:.435
     this.x=a-step;this.z=b-step
     const w=this.width=Math.ceil((c-a)/step)+3,h=this.height=Math.ceil((d-b)/step)+3
     if(w*h>46000)return
@@ -16,14 +20,15 @@ class Field{
     this.wall=new Uint8Array(w*h).fill(1)
     this.queue=new Uint16Array(w*h)
     this.neighbors=[-1,1,-w,w]
+    const route=room.pockets?routePastPanels:null
     for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){
       const p=this.point(i+j*w)
-      if(inShape(p,room)&&!(room.stairs&&inWell(room.stairs,p,.09))&&!g.space.solid(p,room.y,.319,1.56))this.wall[i+j*w]=0
+      if(inShape(p,room)&&!(room.stairs&&inWell(room.stairs,p,.09))&&!g.space.solid(p,room.y,.319,1.56,route))this.wall[i+j*w]=0
     }
   }
-  point(i){return [this.x+i%this.width*step,this.z+Math.floor(i/this.width)*step]}
+  point(i){return [this.x+i%this.width*this.step,this.z+Math.floor(i/this.width)*this.step]}
   cell(p){
-    return Math.round((p[0]-this.x)/step)+Math.round((p[1]-this.z)/step)*this.width
+    return Math.round((p[0]-this.x)/this.step)+Math.round((p[1]-this.z)/this.step)*this.width
   }
   flood(target){
     const {wall,cost,queue,width}=this
@@ -87,7 +92,7 @@ export function visitBuilding(g,z,here){
   else if(z.floorY!==undefined)base=g.space.room(z.p)
   if(z.resident&&base?.id!==z.resident.id)delete z.resident
   if(!base?.stairs){
-    if(z.resident){z.floorY=base.y;return base}
+    if(z.resident||base?.pockets){z.floorY=base.y;return base}
     if(z.floorY!==undefined){delete z.floorY;delete z.flight}
     return null
   }
@@ -144,10 +149,26 @@ export function floorDestination(g,z,base,here,aim){
   return steerInside(g,z,room,target)
 }
 function steerInside(g,z,room,target){
-  const clear=q=>g.space.cast(z.p,z.floorY+.82,q,z.floorY+.82,.301)>.995
-  if(clear(target))return target
-  let field=fields.get(room)
-  if(!field||field.version!==g.navVersion)fields.set(room,field=new Field(g,room))
-  return field.steer(z.p,target,clear)
+  // Query the same walkable aperture at every instant of the slide.
+  // Stay just inside the movement radius when starting against a jamb.
+  const route=room.pockets?routePastPanels:null
+  const clear=q=>g.space.cast(z.p,z.floorY+.82,q,z.floorY+.82,route?.286:.301,route)>.995
+  let next=target
+  if(!clear(target)){
+    let field=fields.get(room)
+    if(!field||field.version!==g.navVersion)fields.set(room,field=new Field(g,room))
+    next=field.steer(z.p,target,clear)
+  }
+  // A diagonal cost gradient can alternate between two cells on the
+  // far side. Approach the middle of the clear span squarely so the
+  // usual contact timer counts sustained pressure on a closed door.
+  if(next&&room.pockets)for(const f of room.pockets){
+    if(dist2(z.p,f.p)>.88**2||g.space.open.has(f.id))continue
+    const side=dot(sub(z.p,f.p),f.out)
+    if(side*dot(sub(next,f.p),f.out)>=0)continue
+    const middle=add(f.p,f.u,(f.w-f.travel)/2)
+    if(clear(middle))return middle
+  }
+  return next
 }
 

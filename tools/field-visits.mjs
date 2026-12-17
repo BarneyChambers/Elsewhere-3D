@@ -9,6 +9,7 @@ import {roomBatch} from '../src/interior.js'
 import {add,clamp,dist,dist2,heading,sub,tile} from '../src/geo.js'
 import {livingSpace} from '../src/garage-space.js'
 import {unitAt} from '../src/room-power.js'
+import {doorTarget,interactionView} from '../src/targeting.js'
 import {walkingGrid} from '../src/floor-space.js'
 import {focusInstallation} from './interior-samples.js'
 import {visiblePixels} from './inspection-projection.js'
@@ -42,8 +43,20 @@ for(const [site,start] of sites.entries()){
       }
       tries.set(key,n+1)
       const {selected:v}=focusInstallation(study,key)
+      // Show two different uses of the mechanism. Approach from the
+      // public side and leave the leaf directly under the centre ray.
+      if(key==='pocketDoor'||key==='slidingDoor'){
+        const role=key==='pocketDoor'?'studioApartment':'treatment'
+        const f=r.pockets?.find(d=>d.role===role)
+        if(!f)continue
+        v.eye=add(add(f.p,f.out,2.174),f.u,.735)
+        v.target=add(f.p,f.u,-.074)
+        v.focus=1.372
+      }
       const {target,focus}=v
-      for(const [side,step] of [[0,0],[0,.43],[.52,.21],[-.52,.21],[0,.84],[.83,-.12],[-.83,-.12]]){
+      const steps=key==='pocketDoor'||key==='slidingDoor'?[[0,0],[0,.232],[-.314,.318]]:
+        [[0,0],[0,.43],[.52,.21],[-.52,.21],[0,.84],[.83,-.12],[-.83,-.12]]
+      for(const [side,step] of steps){
         if(side||step){
           if((best.get(key)?.pixels||0)>196)break
         }
@@ -56,6 +69,11 @@ for(const [site,start] of sites.entries()){
         if(g.space.room(p,r.y)!==r||g.space.solid(p,r.y,.36)||dist(p,target)<.47)continue
         const yaw=round(heading(sub(target,p)))
         const pitch=round(clamp(Math.atan2(1.569-focus,dist(p,target)),-1,1.1))
+        if(key==='pocketDoor'||key==='slidingDoor'||key==='recessedPull'){
+          const actor={space:g.space,doorTimers:{},p,y:r.y,camYaw:yaw,pitch}
+          const view={...interactionView(actor),y:r.y+1.569}
+          if(!r.pockets.some(f=>doorTarget(actor,view,f)&&doorTarget(actor,interactionView(actor),f)))continue
+        }
         const selected={...v,eye:p,height:1.569,focus:1.569-dist(p,target)*Math.tan(pitch),fov:57}
         const pixels=visiblePixels({...study,selected},224,126)
         if(pixels>(best.get(key)?.pixels||0)){

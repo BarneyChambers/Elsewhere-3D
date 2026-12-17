@@ -7,7 +7,7 @@ import {construct} from '../architecture-study.mjs'
 import {upperRoom} from '../../src/interior.js'
 import {walkingGrid,needsApproach} from '../../src/floor-space.js'
 import {livingSpace} from '../../src/garage-space.js'
-import {add,basis,roll} from '../../src/geo.js'
+import {add,basis,dist2,roll} from '../../src/geo.js'
 
 const blocks=process.argv[4]==='--blocks'
 
@@ -35,19 +35,32 @@ function inspect(r,door){
   const grid=walkingGrid(livingSpace(r,r.garage),entry)
   const missing=[]
   if(!grid.walk(r.fittings))missing.push('stair')
+  // A second studio cannot supply a missing bed or hob in the main home.
+  const principal=r.fittings.filter(f=>!f.wing)
   for(const group of [['bed','cot'],['kitchen','kitchenette','sinkUnit'],['bath','cloakroom','washbasin']]){
-    if(!r.fittings.some(f=>group.includes(f.type)))missing.push(group.join('/'))
+    if(!principal.some(f=>group.includes(f.type)))missing.push(group.join('/'))
   }
-  if(!r.fittings.some(f=>f.hob!=null||f.type==='hearth'))missing.push('hob')
+  if(!principal.some(f=>f.hob!=null||f.type==='hearth'))missing.push('hob')
   if(!r.brief.radial&&(!r.switch||!grid.approach(r.switch)))missing.push('switch')
+  const doors=new Set()
+  for(const f of r.pockets||[]){
+    if(doors.has(f.id))missing.push('duplicate doorway')
+    doors.add(f.id)
+    if(f.leaves===1)result.single++
+    else result.pairs++
+    if(f.travel<=1||f.y!==r.y||!f.name||!r.zones.some(z=>z.role===f.role&&z.door&&dist2(z.door,f.p)<1e-8))
+      missing.push('misplaced panel')
+  }
   for(const z of r.zones||[]){
     if(z.wing)result.wings++
     if(z.wing&&z.unit){
       result.studios++
+      if(!doors.has(z.unit+'/door')||!doors.has(z.unit+'/bathroom/door'))missing.push('studio doors')
       if(!z.switch||!grid.approach(z.switch))missing.push('studio switch')
       const pieces=r.fittings.slice(z.first,z.last)
       for(const type of ['bath','bed','kitchenette','armchair'])
         if(!pieces.some(p=>p.type===type&&p.wing===z.wing))missing.push('studio '+type)
+      if(!pieces.some(p=>p.wing===z.wing&&p.sink!=null&&p.hob!=null))missing.push('studio tap or hob')
     }
     if((z.wing||z.unit)&&(!z.door||!grid.approach({p:z.door,u:z.gate||z.u,w:z.opening,d:.105,entrance:z.door})))
       missing.push(z.role+' passage')
@@ -62,7 +75,7 @@ function inspect(r,door){
 const count=Number(process.argv[2]??24000),start=Number(process.argv[3]??0)
 if(!Number.isInteger(count)||count<1||!Number.isInteger(start)||start<0||start+count>2**32)
   throw Error('Use [number of plots] [first seed] [--blocks] inside the 32-bit range.')
-const result={count,start,blocks,wings:0,studios:0,floors:0,ground:0,upper:0,aboveShop:0,other:0,issues:{},failed:0,examples:[]}
+const result={count,start,blocks,wings:0,studios:0,single:0,pairs:0,floors:0,ground:0,upper:0,aboveShop:0,other:0,issues:{},failed:0,examples:[]}
 for(let seed=start;seed<start+count;seed++){
   const {room,door}=construct(parcel(seed))
   if(!room?.fittings)throw Error('Missing plan for seed '+seed)

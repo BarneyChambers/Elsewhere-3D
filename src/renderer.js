@@ -11,6 +11,7 @@ import {riverDatum} from './riverbed.js'
 import {quayHeight} from './levels.js'
 import {opticFov,eyeHeight} from './optics.js'
 import {roomBatch,roomStock,upperRoom} from './interior.js'
+import {movePockets} from './pocket-panels.js'
 import {geometry} from './actors.js'
 import {sectorGeometry,installSectorCulling} from './sector-culling.js'
 import {nearRange} from './sector-stream.js'
@@ -834,11 +835,13 @@ export class View {
       const circuits=circuitMask(g,room)
       if(!t||t.coarse!==coarse||t.empty!==empty||t.glazing!==glazing||t.wear!==wear||t.stock!==stock||t.dark!==dark||t.off!==off||t.circuits!==circuits){
         if(t){t.mesh.removeFromParent();t.mesh.geometry.dispose()}
+        const motion=room.pockets?[]:null
         const mesh=visibleMesh(geometry(roomBatch(room,empty,g.glassVersion?g.brokenPanes:undefined,wear,stock,
-          {dark,outage:off,coarse,circuitMask:circuits})),this.mat,true)
+          {dark,outage:off,coarse,circuitMask:circuits,motion})),this.mat,true)
         this.scene.add(mesh)
-        near.set(room,t={mesh,empty,glazing,wear,stock,dark,off,coarse,circuits})
+        near.set(room,t={mesh,empty,glazing,wear,stock,dark,off,coarse,circuits,motion})
       }
+      if(t.motion&&t.frame!==this.count)movePockets(t.motion,t.mesh.geometry.attributes.position.data,g)
       t.seen=g.time;t.frame=this.count
     }
     const flight=g.flight

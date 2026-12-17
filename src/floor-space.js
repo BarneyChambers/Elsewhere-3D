@@ -126,11 +126,11 @@ export function walkingGrid(room,entry){
   }
   const dividers=s?[{p:onStair(s,s.length*.5,0),u:s.u,w:s.length,d:s.half*2}]:[]
   const obstacles=dividers.slice()
-  function stamp(f){
+  function stamp(f,pad=radius){
     const {p,u,w,d}=f
     if(f.h>=1.12||f.type==='partition'||f.type==='screen'||f.type==='divider')dividers.push(f)
     if(f.h>=.43)obstacles.push(f)
-    const a=w/2+radius,c=d/2+radius
+    const a=w/2+pad,c=d/2+pad
     const dx=(Math.abs(u[0])*a+Math.abs(u[1])*c)/step,dz=(Math.abs(u[1])*a+Math.abs(u[0])*c)/step
     const ix=(p[0]-ox)/step,iz=(p[1]-oz)/step
     const left=Math.max(1,Math.ceil(ix-dx)),right=Math.min(cols-2,ix+dx)
@@ -157,12 +157,20 @@ export function walkingGrid(room,entry){
     return best
   }
 
-  function walk(fittings){
+  let pockets
+  function walk(fittings,doors=room.pockets){
+    pockets=doors
     open.set(free)
     obstacles.length=dividers.length=s?1:0
     for(const piece of fittings){
       if(piece.parts)piece.parts.forEach(stamp)
       else stamp(piece)
+    }
+    // Flood through open doorways, allowing for the projecting pull
+    // stile. Fixture approaches below must also work with the door shut.
+    if(pockets)for(const f of pockets){
+      const w=f.w-f.travel
+      stamp({p:add(f.a,f.u,w/2),u:f.u,w,d:.001},.378)
     }
     const start=closest(entry,.8,1)
     if(start<0)return false
@@ -180,6 +188,9 @@ export function walkingGrid(room,entry){
   // A reachable cell can be in the bathroom on the far side of the
   // partition. Test the actual segment from the approach to the control.
   function clearSight(q,p,target,blocking=dividers){
+    if(pockets)for(const f of pockets){
+      if(segDist2(q,f.a,f.b)<.414**2||intersection(q,p,f.a,f.b))return false
+    }
     if(outline.length){
       const cx=(q[0]+p[0])/2,cz=(q[1]+p[1])/2,reach=dist(q,p)/2+.082
       for(const edge of outline){

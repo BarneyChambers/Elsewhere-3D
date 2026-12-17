@@ -3,6 +3,7 @@ import {rockHeight,rockSolid,rockCeiling,passageFloor,indexVault,castRock} from 
 import {insideCaravan} from './caravan.js'
 import {shipment} from './delivery.js'
 import {upperRoom} from './interior.js'
+import {routePastPanels} from './pocket-doors.js'
 import {garageDrop,inGarage} from './garage-space.js'
 import {openPane} from './windows.js'
 import {platform} from './vehicle-surface.js'
@@ -85,7 +86,8 @@ function tallFootprint(walls,i){
 // Nearby-walls lookup is independent of total map area. Segments are shared
 // by locomotion, interaction reach, camera obstruction and infected sight.
 export class Space{
-  constructor(minutes=0){
+  constructor(minutes=0,panelPhase){
+    this.panelPhase=panelPhase
     this.waterClock=minutes
     this.wetlands=new Set()
     this.sectors=new Map()
@@ -150,7 +152,7 @@ export class Space{
           this.indexTop(d,s)
         }
       }
-      if(s.door)s.step=d.doors.find(f=>f.id===s.door)
+      if(s.door&&!s.pocket)s.step=d.doors.find(f=>f.id===s.door)
       const m=s.step?1.72:s.r+.1
       this.endPad=Math.max(this.endPad,s.r*Math.SQRT2-m+.00001)
       const x0=Math.min(s.a[0],s.b[0]),x1=Math.max(s.a[0],s.b[0])
@@ -464,7 +466,20 @@ export class Space{
             s.pass=id
           }
           if(boxes&&(boxes[4*k]>query[2]||boxes[4*k+2]<query[0]||boxes[4*k+1]>query[3]||boxes[4*k+3]<query[1]))continue
-          if(s.snapped||s.door&&this.open.has(s.door)&&!this.blocked.has(s.door))continue
+          if(s.snapped)continue
+          if(s.door){
+            const open=this.open.has(s.door)&&!this.blocked.has(s.door)
+            if(s.pocket&&this.panelPhase){
+              const lift=this.panelPhase(s.door,open)
+              if(lift===1)continue
+              // Keep the full span indexed. The partial segment only
+              // exists for this query and shares the rendered easing.
+              if(lift>0){
+                if(fn({...s,b:lerp(s.b,s.a,lift)}))return true
+                continue
+              }
+            }else if(open)continue
+          }
           if(fn(s))return true
         }
       }
@@ -493,7 +508,7 @@ export class Space{
     // recovery can lie inside the box without touching any of its sides.
     const search=this.coaches.size?Math.max(1.06,r):this.decks.size?Math.max(1,r):r
     return this.each(p,search,s=>{
-      if(ignore&&(s.entity===ignore||s.shape===ignore)||s.y>=y+h||s.y+s.h<=y+.02)return false
+      if(ignore&&(s.entity===ignore||s.shape===ignore||ignore===routePastPanels&&s.pocket)||s.y>=y+h||s.y+s.h<=y+.02)return false
       if(segDist2(p,s.a,s.b)<(r+s.r)**2)return true
       if(s.coach)return insideCaravan(s.coach,p)
       const deck=s.entity&&this.decks.get(s.entity)
@@ -591,7 +606,7 @@ export class Space{
     this.each(lerp(p,q,.5),len*.5+r+.02,s=>{
       // A latch sight line ends on its own closed door. Keep the rest of
       // the wall, its lintel and all other doors solid.
-      if(ignore&&(s.entity===ignore||s.step===ignore)||alsoIgnore&&s.entity===alsoIgnore||acrossFences&&s.fence)return
+      if(ignore&&(s.entity===ignore||s.step===ignore||ignore===routePastPanels&&s.pocket)||alsoIgnore&&s.entity===alsoIgnore||acrossFences&&s.fence)return
       if(Math.max(y,z)<s.y-r||Math.min(y,z)>s.y+s.h+r)return
       const radius=s.r+r
       const ax=s.a[0]-p[0],az=s.a[1]-p[1],bx=s.b[0]-p[0],bz=s.b[1]-p[1]
@@ -623,7 +638,8 @@ export class Space{
     // Old coordinates may lie over air after a loft conversion. Prefer a
     // place on the original storey, with the stair lobby as a last resort.
     const overVoid=room.gallery?.deck&&!inShape(p,room)
-    if(!overVoid&&!overlaps(p)&&(!room.stairs||!inWell(room.stairs,p)||Number.isFinite(ref)&&!this.solid(p,ref,.32)))return p
+    if(!overVoid&&!overlaps(p)&&(!room.stairs||!inWell(room.stairs,p)||Number.isFinite(ref)&&!this.solid(p,ref,.32))&&
+      (!room.pockets||!this.solid(p,room.y,.34)))return p
     for(let i=1;i<260;i++){
       const q=add(p,dir(i*2.39996),.32+.025*i)
       if(!overlaps(q)&&inShape(q,room)&&(!room.stairs||!inWell(room.stairs,q))&&!this.solid(q,room.y,.35))return q

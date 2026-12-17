@@ -257,6 +257,13 @@
       "room": "study/lot30002-0",
       "level": 0
     },
+    "doorTrack": {
+      "business": "doctors",
+      "i": 0,
+      "seed": 10000,
+      "room": "study/lot10000-0",
+      "level": 0
+    },
     "doormat": {
       "business": "office",
       "i": 0,
@@ -507,6 +514,13 @@
       "room": "study/lot30000-0",
       "level": 0
     },
+    "pocketDoor": {
+      "business": "doctors",
+      "i": 0,
+      "seed": 10000,
+      "room": "study/lot10000-0",
+      "level": 0
+    },
     "poster": {
       "i": 13,
       "seed": 30013,
@@ -521,15 +535,22 @@
       "level": 2
     },
     "privateStudy": {
-      "i": 6,
-      "seed": 30006,
-      "room": "study/lot30006-0/level/2",
-      "level": 2
+      "i": 1,
+      "seed": 30001,
+      "room": "study/lot30001-0",
+      "level": 0
     },
     "radiator": {
       "i": 1,
       "seed": 30001,
       "room": "study/lot30001-0",
+      "level": 0
+    },
+    "recessedPull": {
+      "business": "doctors",
+      "i": 0,
+      "seed": 10000,
+      "room": "study/lot10000-0",
       "level": 0
     },
     "record": {
@@ -581,6 +602,13 @@
       "i": 0,
       "seed": 10020,
       "room": "study/lot10020-0",
+      "level": 0
+    },
+    "slidingDoor": {
+      "business": "doctors",
+      "i": 0,
+      "seed": 10000,
+      "room": "study/lot10000-0",
       "level": 0
     },
     "sofa": {

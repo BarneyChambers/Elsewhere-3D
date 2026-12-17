@@ -2,6 +2,7 @@ import {T} from './mesh.js'
 import {scale} from './geo.js'
 import {black,brass,ivory,metal,steel} from './fitting-tools.js'
 import {clinicalTrim} from './medical-fittings.js'
+import {framedOpening} from './pocket-doors.js'
 import {lettering} from './interior-art.js'
 
 function partition(g,f,s){
@@ -34,20 +35,23 @@ function partition(g,f,s){
     box(0,0,base-.031,w,.066,d,trim,glass?T.metal:T.wood)
   }
   for(const y of [.016,h-.098])box(0,0,y,w,.079,d+.014,trim,steelFrame?T.metal:T.wood)
-  for(const sign of [-1,1])box(sign*(w-post)/2,0,0,post,h,d+.016,trim,steelFrame?T.metal:T.wood)
+  // The capping posts project past the cut face. Flush end grain and
+  // plaster at a return used to compete for the same depth samples.
+  for(const sign of [-1,1])box(sign*(w-post+.012)/2,0,0,post+.012,h,d+.016,trim,steelFrame?T.metal:T.wood)
   if(kind==='clinical')clinicalTrim(g,f,s)
   if(!f.frame)return
-  const door=1.38,x=(w+door)*.5
+  const door=framedOpening,x=(w+door)*.5
   const transom=kind==='clinical'
   box(x,0,2.165,door,h-2.165,d-.018,glass?0x71878c:transom?0xb4c6c2:wall,glass?T.partitionGlass:transom?T.frosted:fabric)
   for(const hand of [-1,1])
-    box(x+hand*(door-.058)/2,0,0,.058,h,d+.057,trim,steelFrame?T.metal:T.wood)
+    box(x+hand*(door-.049)/2,0,0,.067,h,d+.057,trim,steelFrame?T.metal:T.wood)
   box(x,0,2.117,door,.082,d+.052,trim,steelFrame?T.metal:T.wood)
   flat(x,0,.021,door,.151,trim,T.wood)
   if(f.letter){
     box(x,d/2,2.232,.297,.239,.043,metal,T.metal,0,true)
     lettering(g.m,g.q(x,d/2+.023),g.u,g.y+2.268,.217,.171,f.letter)
   }
+  if(f.pocket)return
   if(paper||kind==='lattice'||tile){
     // The pocket panel is drawn parked, clear of the walkable opening.
     const width=Math.min(w-.16,1.326)

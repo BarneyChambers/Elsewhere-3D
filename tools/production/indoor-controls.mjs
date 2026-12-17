@@ -1,10 +1,13 @@
-import {add,dist2} from '../../src/geo.js'
+import {pocketPull} from '../../src/pocket-doors.js'
+import {useDoor} from '../../src/interaction.js'
+import {add,dist2,sub} from '../../src/geo.js'
 import {sit,stand} from '../../src/seating.js'
 import {aimAt} from '../../tests/fixture.mjs'
 
 // Exercise real targeting against indexed geometry. This is a point survey,
 // separate from the continuous street-to-street walk in indoor-actions.
 export function checkControls(game,r,source,grid,report,postcard){
+  checkPockets(game,r,report,postcard)
   const fixtures=source.fixtures.filter(f=>f.room===r.id)
   const loot=source.containers.filter(f=>f.room===r.id)
   function check(item,p,kind){
@@ -48,4 +51,45 @@ export function checkControls(game,r,source,grid,report,postcard){
     if(f.type==='bed'||f.type==='cot')
       check(fixtures.find(i=>i.type==='bed'&&dist2(i.p,f.p)<1e-6),grid.approach(f),f.type)
   }
+}
+
+// Separate the static fixture survey from moving obstructions. Test both
+// sides, the parked pull and the real capsule sweep on each streamed floor.
+function checkPockets(game,room,report,postcard){
+  const start=game.time
+  for(const f of room.pockets||[]){
+    const stats=report.checks[f.leaves===1?'singleDoor':'doubleDoor']??={checked:0,failed:0}
+    const center=add(f.p,f.u,(f.w-f.travel)*.5)
+    const point=side=>add(center,f.out,side*.68)
+    const clear=side=>{
+      const a=point(side),b=point(-side)
+      return dist2(game.space.move(a,sub(b,a),f.y,.334),b)<.001
+    }
+    for(const side of [-1,1]){
+      stats.checked++
+      function fail(reason){
+        stats.failed++
+        report.errors.push({postcard,room:room.id,kind:f.role,id:f.id,side,p:game.p,reason})
+      }
+      game.p=point(side);game.y=f.y;game.room=game.space.room(game.p,game.y)
+      game.space.open.delete(f.id)
+      delete game.doorTimers[f.id]
+      if(game.room!==room||game.space.solid(game.p,f.y,.334)){fail('no clear landing');continue}
+      if(clear(side)){fail('closed crossing');continue}
+      aimAt(game,f.p,f.y+f.handle)
+      if(game.prompt?.item?.id!==f.id){fail('open target');continue}
+      if(!useDoor(game,f)){fail('open');continue}
+      game.time+=1
+      if(!clear(side))fail('open crossing')
+      const pull=pocketPull(f,1,side)
+      aimAt(game,pull.p,pull.y)
+      if(game.prompt?.item?.id!==f.id)fail('close target')
+      if(!useDoor(game,f))fail('close')
+      game.time+=1
+    }
+    game.space.open.delete(f.id)
+    delete game.doorTimers[f.id]
+    game.closingPanels.delete(f.id)
+  }
+  game.time=start
 }
