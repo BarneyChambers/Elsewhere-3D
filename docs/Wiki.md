@@ -172,6 +172,8 @@ Press **E** beside a usable car. Accelerate with **W**, steer with **A** and **D
 
 In **Shift+V → Model guide**, compare **Dry road** speeds. Every car starts from rest on two kilometres of level asphalt with automatic gears and factory tyres. Its fastest speed and time to 100 km/h are recorded in the guide. Load, gradients, tyre choice and weather change what you get on a journey.
 
+In **Exploration**, pick a body and enter a seed or paste a [Motor Pool](Motor-pool.md) build code. Press **Apply** and choose **Spawn in front of me** on open ground. Use the **Motor Pool** link on a preview to edit its proportions, paint and fittings. Save a copy with the bookmark.
+
 Use **V** to switch between driver and chase views. Hold **C** to look back. **F** toggles headlights and **Shift+F** selects high beams. Use comma and full stop for indicators and **G** for hazards.
 
 Press **X** to switch between automatic and manual gears. In manual mode, shift with the bracket keys or mouse wheel. If the car overturns, wait for it to settle and press **R** to right it.

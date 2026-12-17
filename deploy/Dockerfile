@@ -6,6 +6,7 @@ COPY tools/dedicated-room.mjs tools/simulation.mjs tools/terrain-worker.mjs ./to
 COPY tools/release-id.txt ./tools/
 COPY node_modules/ws/ ./node_modules/ws/
 COPY ["dist/Elsewhere 3D.html", "./dist/Elsewhere 3D.html"]
+COPY ["dist/Motor Pool.html", "./dist/Motor Pool.html"]
 RUN node tools/serve.mjs --compress && mkdir /data && chown node:node /data
 USER node
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=4173

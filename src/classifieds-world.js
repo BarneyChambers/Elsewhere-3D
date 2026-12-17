@@ -50,5 +50,9 @@ export function lookUpCars(world,p){
   }
   // Ownership rolls precede the decision to place a classic model.
   assignFleet({seed:world.s,rooms:[],vehicles:ads,wrecks:[]})
-  return ads.map(({id,p,model,variant,scheme,finish,livery,road})=>({id,p,model,variant,scheme,finish,livery,road}))
+  // Company identity can be local, but fleet status decides the body
+  // pool. Reproduce that without claiming a particular local sponsor.
+  return ads.map(({id,p,model,variant,scheme,finish,livery,road,operator})=>({
+    id,p,model,variant,scheme,finish,livery,road,...(operator!=null?{fleet:true}:{})
+  }))
 }

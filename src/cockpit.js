@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {clamp,turn} from './geo.js'
-import {cabins} from './cabin.js'
+import {coachPlan} from './coach/plan.js'
+import {sightHeight} from './coach/mounts.js'
 import {Fascia} from './fascia.js'
 import {carRotation} from './driver.js'
 import {sleeveGeometry} from './eye-view.js'
@@ -13,14 +14,14 @@ export function atWheel(g){
 }
 export function driverEye(cam,g,view,kick){
   const v=g.vehicles[g.driving]
-  const {hip,sill,top}=cabins[v.model||0]
+  const plan=coachPlan(v),{hip}=plan
   const yaw=clamp(turn(v.yaw,g.camYaw),-1.65,1.65)
   const motion=view.settings.motion!==false
   const brake=motion?clamp(-(v.accel||0)/11,-1,1):0
   const sway=motion?clamp((v.corner||0)*.0025,-.028,.028):0
   const pitch=clamp(g.pitch,-.42,.873)-.012+.024*brake+.079*kick
   cam.quaternion.setFromEuler(carRotation(v))
-  cam.position.set(hip[0]-.016+.026*brake+.021*kick,sill+(top-sill)*.55-.013*brake,hip[2]-sway+.029*Math.sin(yaw))
+  cam.position.set(hip[0]-.016+.026*brake+.021*kick,sightHeight(plan)-.013*brake,hip[2]-sway+.029*Math.sin(yaw))
   cam.position.applyQuaternion(cam.quaternion)
   cam.position.x+=v.p[0]-view.origin[0]
   cam.position.y+=v.y+(v.ride||0)
@@ -47,7 +48,7 @@ export class Cockpit{
     const car=g.driving&&g.vehicles[g.driving]
     if(!car)return
     this.prepare(view)
-    this.fascia.fit(car.model||0)
+    this.fascia.fit(car.model||0,coachPlan(car))
     if(this.actor===view.player)return
     this.arms?.removeFromParent()
     this.arms?.geometry.dispose()

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import {uploadInstances} from './instance-upload.js'
 import {carRotation} from './driver.js'
-import {cabins} from './cabin.js'
+import {coachPlan} from './coach/plan.js'
 import {dist2,hash,roll} from './geo.js'
 
 // Reuse the four town outfits, their three detail meshes and the survivor's
@@ -110,7 +110,7 @@ export class StreetActors{
       if(!b||b.count>=capacity)return
       let frame
       if(driver){
-        const cabin=cabins[v.model]
+        const cabin=coachPlan(v)
         m.makeRotationFromEuler(carRotation(v,this.euler))
         this.point.fromArray(cabin.hip).applyMatrix4(m)
         this.point.x+=v.p[0]-origin[0]

@@ -87,7 +87,7 @@ export function keyAction(key,shift=false){
   return keys.has(key)?{cmd:'key',k:key,shift:!!shift}:null
 }
 export function menuAction(cmd,k,data){
-  if(cmd==='motors'&&k==='spawn'&&data?.catalog)return {cmd:'spawnCar',model:data.model,scheme:data.preview?.scheme}
+  if(cmd==='motors'&&k==='spawn'&&data?.catalog)return {cmd:'spawnCar',model:data.model,scheme:data.preview?.scheme,...data.code&&{code:data.code}}
   if(cmd==='lift')return {cmd,k,source:data?.fixture?.id}
   if(cmd==='setup'&&k==='fit'&&data?.tuning)
     return {cmd,source:data.pump?.id,k:data.tuning.id,steps:data.tuning.draft}
@@ -247,7 +247,7 @@ export function action(g,m){
       g.message('This world already has 36 custom cars.')
       return false
     }
-    const result=spawnCar(g,m.model,m.scheme)
+    const result=spawnCar(g,m.model,m.scheme,m.code)
     if(result.error)g.message(result.error)
     return !!result.v
   }

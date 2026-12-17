@@ -8,11 +8,11 @@ import {weight} from './items.js'
 export function carPair(v,deck,tune){
   const b=deck.v
   const dx=b.p[0]-v.p[0],dz=b.p[1]-v.p[1]
-  if(dx*dx+dz*dz>30)return
   const x=dx*v.u[0]+dz*v.u[1],z=dz*v.u[0]-dx*v.u[1]
   const c=v.u[0]*b.u[0]+v.u[1]*b.u[1],s=v.u[0]*b.u[1]-v.u[1]*b.u[0]
   const l=tune.halfLength||2.164,w=v.tumble?.width||tune.halfWidth
   const L=deck.wreck?2.205:(deck.w||4.46)*.5,W=b.tumble?.width||(deck.wreck?.935:(deck.d||1.93)*.5)
+  if(dx*dx+dz*dz>(Math.hypot(l,w)+Math.hypot(L,W)+.08)**2)return
   let nx=0,nz=0,depth=Infinity
   for(let i=0;i<4;i++){
     const a=i===0?1:i===1?0:i===2?c:-s

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Euler,Group,InstancedMesh,Matrix4,Scene,ShaderMaterial,Vector4} from 'three'
+import {Group,Matrix4,Scene,ShaderMaterial,Vector4} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {PeerView,peerMarker} from '../src/peer-view.js'
 import {Survivor,outfits} from '../src/survivor.js'
@@ -110,26 +110,26 @@ for(const outfit of Object.keys(outfits))test('remote '+outfit+' walks, jumps, s
   assert.equal(v.scene.children.length,0)
 })
 
-test('a moving peer joins the existing vehicle batch without overwriting a local car',()=>{
+test('a moving peer joins the existing vehicle batch without overwriting a local car',async()=>{
   const t=flat()
   t.vehicles=[{id:'same',model:0,yaw:0,p:[28,0],y:0}]
   const g=world({mode:'explore'},t),v=view()
-  const batch=()=>new InstancedMesh(undefined,new ShaderMaterial(),8)
-  const fleet=Object.assign(new Fleet(),{
-    m:new Matrix4(),euler:new Euler(),candidates:[],bands:Array.from({length:5},()=>[batch(),batch()]),
-    detail:{clear(){},flush(){},parts:[]},trim:{clear(){},flush(){}},touring:{sync(){}}
-  })
+  const fleet=new Fleet()
+  await fleet.init(v)
   const remote=new PeerView()
   const ride=remote.vehicle({...peer(),p:[28,0],car:{id:'same',model:0}})
   fleet.sync(v,g,ride)
-  assert.equal(fleet.bands[4][0].count,1)
+  assert.equal(fleet.bands[1].count,1)
   assert.equal(fleet.shadows.count,1)
   ride.p=[33,0]
   fleet.sync(v,g,ride)
-  assert.equal(fleet.bands[4][0].count,2)
+  assert.equal(fleet.bands[1].count,2)
   assert.equal(fleet.shadows.count,2)
   assert.deepEqual(g.vehicles.same.p,[28,0])
   fleet.sync(v,g,null)
-  assert.equal(fleet.bands[4][0].count,1)
-  assert.equal(fleet.bands[4][0].instanceMatrix.array[12],28)
+  assert.equal(fleet.bands[1].count,1)
+  const band=fleet.bands[1]
+  const record=band.records.get(band.key(g.vehicles.same,false))
+  const matrix=band.solid.mesh.getMatrixAt(record.solid.row,new Matrix4())
+  assert.equal(matrix.elements[12],28)
 })

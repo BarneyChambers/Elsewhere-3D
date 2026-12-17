@@ -6,6 +6,8 @@ Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wi
 
 For a searchable offline map of both projects run `pnpm codemap` after installing dependencies in a recursive checkout. Open `dist/Code map.html` to explore a system, follow a change from the atlas into 3D, or look up a file, symbol or test.
 
+**[Motor Pool](docs/Motor-pool.md)** builds and previews procedural vehicles. Run `pnpm build` and open `dist/Motor Pool.html`, or visit [/motors](http://127.0.0.1:4173/motors) on the local game server. Start with the yellow wedge, try the 100 body styles or send your own build straight to Exploration.
+
 Run `pnpm build` and then `node tools/architecture-lab.mjs`. Open **dist/Architecture.html** to rotate a generated building, change its climate, search a Getty branch or save a PNG. Try AAT `300005694` from seed 0 to find a ger. Use **Overhead** at seed 439 to see a riad garden. The links underneath the filters open Getty records. Hover over a term for its scope note. The viewer runs offline.
 
 **Visit a building** lists 21 examples in generated towns. These are separate from the single-parcel studies. Choose an address and open the atlas or the 3D exploration start. Keep all three HTML files together. The lab build checks each address against its named world, including the actual entrance, and stops if a site needs review.
@@ -303,21 +305,21 @@ About seven in ten home garages with enough clearance contain a drivable car. **
 
 ## The Motor Book
 
-![Road guide and local listings](docs/screens/motor-book.jpg)
+![A generated vehicle in the Motor Book](docs/screens/motor-book.jpg)
 
 Press **Shift + V**. Under **Model guide**, select a car, open **Classifieds** and pick **Locate**. Choose a walking or driving route on the map, then close it for directions. The car button brings you back to the same listing. Check the registration when you arrive. A second car can have the same plate elsewhere.
 
-The ads cover street parking within 1.5 km. The local edition skips cars you have driven, those already displaced by a crash and disabled vehicles. Explore includes the listings. In Survival, find a Sunray road atlas and carry it in your pack or the current car’s open boot.
+The ads cover street parking within 1.5 km. Listings match the selected chassis and name the actual body. The local edition skips cars you have driven, those already displaced by a crash and disabled vehicles. Explore includes the listings. In Survival, find a Sunray road atlas and carry it in your pack or the current car’s open boot.
 
 **My cars** keeps the exact cars you drive, even if you leave town. Drag the picture to turn the car, give it a nickname, star it and check condition, fuel, last location, your distance, peak speed and the contents of a boot you have opened. The odometer includes the previous owner’s mileage.
 
-![Six classics in Monkhaven](docs/screens/motors.jpg)
+![A selection of seeded Motor Pool builds](docs/screens/motor-pool.jpg)
 
-There are **300 cars** in ten families, including the original models below. In **Exploration**, open **Shift + V**, search by name or number and press **Enter** to preview the first match. Pick a paint and choose **Spawn in front of me**. Face a clear road or dry ground. The car drops a short distance, lands facing forward and stays in the save. It arrives with a full tank and an empty boot. Stop first if you're already driving. In free flight, press **U** to land nearby.
+In **Exploration**, open **Shift + V → Model guide**. Choose a body and click the dice, enter a seed, or paste a Motor Pool code and press **Apply**. Face a clear road or dry ground and choose **Spawn in front of me**. The car drops a short distance, lands facing forward and stays in the save. It arrives with a full tank and an empty boot. Stop first if you're already driving. In free flight, press **U** to land nearby.
 
-The 290 additional variants share the original ten chassis and use different proportions, rooflines, lighting, grilles, racks, protective bars, spoilers and performance settings. The road and off-road scores compare the stock cars. Actual speed depends on tyres, surface, fuel, luggage and condition. The [GTABase vehicle guide](https://www.gtabase.com/gta-6/vehicles/) informed the range of vehicle classes. The cars, handling values and paint schemes are Elsewhere designs.
+The [Motor Pool](docs/Motor-pool.md) builds the body from a seed. Its 100 styles each have four profiles, with independent variations in dimensions, glazing, lighting, trim, wheels and equipment. **My cars → Motor Pool** opens a vehicle you have driven for editing. Road and off-road scores still compare the 300 mechanical variants in the original ten families. Actual speed depends on tyres, surface, fuel, luggage and condition.
 
-New private variants roll a factory finish separately from the model. Across 52 paints, the odds are 64% common, 23% uncommon, 9.5% rare, 3% epic and 0.5% legendary. Company markings and the original ten factory liveries stay intact. A garage respray covers the factory finish. Your saved car keeps its original roll.
+Private street variants roll a factory finish separately from the body. Across 52 paints, the odds are 64% common, 23% uncommon, 9.5% rare, 3% epic and 0.5% legendary. Specialist vehicles have their own palettes. Company cars carry their employer’s markings. A garage respray covers the factory finish. Your saved car keeps its original roll.
 
 In **Shift+V → Model guide**, **Dry road** shows the peak speed reached on a level two-kilometre run from rest. All 300 variants use the same test with factory tyres, automatic gears and an empty boot. The guide also shows the time to 100 km/h for every car that reaches it. After a physics change, run `node tools/road-ratings.mjs --write` to repeat the tests and refresh the figures.
 

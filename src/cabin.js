@@ -24,7 +24,7 @@ export function ringPoint(radius,angle,depth=0){
   const up=radius*Math.cos(angle),sin=Math.sin(wheelTilt),cos=Math.cos(wheelTilt)
   return [up*sin+depth*cos,up*cos-depth*sin,radius*Math.sin(angle)]
 }
-function steering(m,ranges,seat,k){
+export function steering(m,ranges,seat,k){
   const deco=k===8,leather=k===4||k===7,sport=k===5||k===9
   const hide=deco?0xf1dbb5:leather?0x753b23:sport?0x231c23:0x1d2121
   const mark=deco?0x72b4a5:sport?0xf04324:0x997955
@@ -84,12 +84,19 @@ function shifter(m,ranges,seat){
   for(let i=1;i<7;i++)m.tri(cap(0),cap(i+1),cap(i),0xe7c47f,T.metal)
   ranges.push([start,m.n,x,y,8])
 }
-export function cabinGeometry(m,ranges,k){
-  const {hip,roof,sill}=cabins[k]
+export function cabinGeometry(m,ranges,k,body){
+  const {hip,roof}=cabins[k]
+  const sill=body?body.sill-body.dy:cabins[k].sill
   const [x,y,z]=hip
-  const rearSeats=k<2||k>=6
+  const rearSeats=body?body.hip[0]-body.rear>1.272&&body.fourDoor:k<2||k>=6
   const frame=0x242626,fabric=classics[k-4]?.cloth??(k===1?0x564332:k===0?0x3d4642:0x3b4047)
   const box=(a,b,c,w,h,d,color,t=T.solid)=>m.box([a,c],b,w,h,d,color,t,[1,0],true)
+  if(body&&(body.brass||body.fins||body.form==='pontoon')){
+    // Upholstery, scuttle and bench widths depend on the actual coach.
+    steering(m,ranges,hip,k)
+    shifter(m,ranges,hip)
+    return
+  }
   for(const side of [-1,1]){
     const sz=side*z
     box(x+.074,y-.254,sz,.521,.126,.506,frame,T.cloth)
@@ -116,7 +123,7 @@ export function cabinGeometry(m,ranges,k){
   box(x+.184,deck-.061,0,1.143,.064,1.36,frame,T.cloth)
   box(x-.039,deck,0,.443,y-deck-.246,1.242,frame)
   const dash=x+.767
-  if(k===7||k===8){
+  if(!body&&(k===7||k===8)){
     // The high bonnets sit above the door sills. A curved scuttle closes
     // the space between the demister vents and the foot of the glass.
     const sillY=cabins[k].stops[2],lip=k===8?.932:.894
@@ -136,8 +143,9 @@ export function cabinGeometry(m,ranges,k){
   box(x+.226,y+.021,0,.179,.046,.15,fabric,T.cloth)
   // Keep the visor tucked into the headliner. The detailed cabin
   // adds the mirror and its live surface when viewed from the seat.
-  const wind=x+(k===2?.24:.18)
-  box(wind-.056,roof-.039,-.325,.185,.024,.347,0x565656,T.cloth)
+  const wind=body?body.crown-body.dx-.064:x+(k===2?.24:.18)
+  const lining=body?body.top-body.dy:roof
+  if(!body||!body.open&&body.key!=='targa'&&!body.brass)box(wind-.056,lining-.039,-.325,.185,.024,.347,0x565656,T.cloth)
   steering(m,ranges,hip,k)
   shifter(m,ranges,hip)
 }

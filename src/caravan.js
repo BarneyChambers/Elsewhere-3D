@@ -1,12 +1,14 @@
 import {lerp,add,clamp,dist2,dot,facing,hash,inShape,normal,rect,sub,turn} from './geo.js'
 import {bodyContact} from './body-contact.js'
+import {commissioned,coachPlan} from './coach/plan.js'
 
 // Centre of the axle is also the local origin of the coachwork. +X points
 // to the socket and +Z to the door. Values are in metres on the map.
 export const camper={x:1.89,z:1.019,roof:2.334,arm:3.163,ball:2.429,eye:.437,
   mass:641,capacity:124,limit:1.142,wheel:.325,track:.927}
 export const socket=t=>add(t.p,t.u,camper.arm)
-export const hitch=v=>add(v.p,v.u,-camper.ball)
+export const hitchLength=v=>commissioned(v)?coachPlan(v).L*.5+.199:camper.ball
+export const hitch=v=>add(v.p,v.u,-hitchLength(v))
 export const linked=(g,v)=>v?.tow?g.caravans?.[v.tow]:undefined
 
 export function makeCaravan(v,id){
@@ -63,7 +65,7 @@ export function onAxle(space,t,v){
   const left=height(add(t.p,w,-k)),right=height(add(t.p,w,k))
   const floor=(left+right)*.5
   const bank=clamp(Math.atan((left-right)/(k*2)),-.41,.41)
-  const atEye=v?v.y+(v.ride||0)-Math.sin(v.pitch||0)*camper.ball:height(socket(t))
+  const atEye=v?v.y+(v.ride||0)-Math.sin(v.pitch||0)*hitchLength(v):height(socket(t))
   const pitch=clamp(Math.atan((atEye-floor)/camper.arm),-.56,.56)
   return {floor,pitch,bank}
 }

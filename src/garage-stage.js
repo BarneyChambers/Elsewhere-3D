@@ -1,9 +1,8 @@
-import {carSpec} from './range.js'
+import {coachPlan} from './coach/plan.js'
 import {PerspectiveCamera,WebGLRenderTarget,Vector3} from 'three'
 import {garageVisit} from './garage.js'
 
-import {camper,linked,makeCaravan} from './caravan.js'
-import {vehicleFit} from './vehicle-surface.js'
+import {camper,linked,makeCaravan,hitchLength} from './caravan.js'
 
 const initialAngle=.503
 function groundShadow(ctx,camera,fit,xCar,xTrailer){
@@ -23,8 +22,8 @@ function groundShadow(ctx,camera,fit,xCar,xTrailer){
     brush.addColorStop(0,'#21171a');brush.addColorStop(.48,'#281718b2');brush.addColorStop(1,'#40221300')
     ctx.globalAlpha=a;ctx.fillStyle=brush;ctx.fillRect(-1,-1,2,2)
   }
-  for(const x of [-1.11,0,1.11])stamp(x+xCar,0,1.86,1.37,.51)
-  for(const x of fit.axle)for(const s of [-1,1])stamp(x+xCar,s*(fit.z-.08),.505,.34,.91)
+  for(const x of [-1,0,1])stamp(x*fit.L*.25+xCar,0,fit.L*.417,fit.z*1.53,.51)
+  for(const x of fit.axle)for(const s of fit.centreWheel&&x>0?[0]:[-1,1])stamp(x+xCar,s*(fit.z-.08),.505,.34,.91)
   if(xTrailer!==undefined){
     for(const x of [-.89,0,.89])stamp(xTrailer+x,0,1.86,1.43,.51)
     for(const s of [-1,1])stamp(xTrailer,s*camper.track,.511,.348,.9)
@@ -54,12 +53,16 @@ class GarageStage{
     camera.aspect=w/h;camera.updateProjectionMatrix()
     const tow=linked(g,v)
     const rig=tow&&data.rig!==false
-    const xCar=rig?(camper.ball+camper.arm+camper.x-2.18)*.5:0
-    const roof=carSpec(v).roof
-    const radius=rig?Math.max(11.78,21.82/camera.aspect):Math.max(6.48,10.27/camera.aspect)*(roof>1.7?1.067:1)
-    const aim=rig?1.049:(v.model===3?.81:roof*.495)+(v.rack?.174:0)
+    const plan=coachPlan(v)
+    const xCar=rig?(hitchLength(v)+camper.arm+camper.x-plan.F)*.5:0
+    const roof=plan.payload.top
+    const aim=Math.max(rig?1.049:0,roof*.495)+(v.rack?.174:0)
     const angle=data.angle??(rig?.311:initialAngle)
-    camera.position.set(radius*Math.sin(angle),aim+radius*.229,radius*Math.cos(angle))
+    const depth=plan.L*.5*Math.abs(Math.sin(angle))+plan.w*Math.abs(Math.cos(angle))
+    const vertical=Math.max(aim,roof-aim+.137)+.169*depth
+    const radius=rig?Math.max(11.78,21.82/camera.aspect)*(plan.L+5.59)/10.05:
+      Math.max(vertical*4.67+depth,plan.L*1.286,plan.L*2.46/camera.aspect)
+    camera.position.set(radius*Math.sin(angle),aim+radius*.169,radius*Math.cos(angle))
     camera.lookAt(0,aim,0);camera.updateMatrixWorld()
     const sample={...v,p:[xCar,0],y:0,ride:0,pitch:0,bank:0,u:[1,0],yaw:Math.PI/2}
     if(v.tumble){sample.bank=v.tumble.angle;sample.ride=v.tumble.rise}
@@ -82,7 +85,7 @@ class GarageStage{
       const image=new ImageData(new Uint8ClampedArray(this.pixels.buffer),w,h)
       const ctx=canvas.getContext('2d')
       ctx.putImageData(image,0,0)
-      groundShadow(ctx,camera,vehicleFit[v.model||0],xCar,coach?.p[0])
+      groundShadow(ctx,camera,{axle:plan.axles,z:plan.track+.08,L:plan.L,centreWheel:plan.key==='trike'},xCar,coach?.p[0])
     }finally{
       uniforms.inPack.value=0
       gl.setRenderTarget(previous);gl.setClearAlpha(alpha)

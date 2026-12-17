@@ -1,4 +1,5 @@
 import {packCharacters} from './character-pack.mjs'
+import {motorPool} from './motor-pool.mjs'
 import {checkBuildPin} from './pin.mjs'
 import {postcards} from '../src/postcards.js'
 import {formationCards} from './formation-guide.mjs'
@@ -55,8 +56,6 @@ export async function compile(){
   const {rigs,townspeople,crowd,report}=await packCharacters()
   const animals=Object.fromEntries(readdirSync(resolve(root,'assets/wildlife')).filter(n=>n.endsWith('.bin'))
     .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/wildlife/'+n)))]))
-  const cars=Object.fromEntries(readdirSync(resolve(root,'assets/vehicles')).filter(n=>n.endsWith('.glb'))
-    .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/vehicles/'+n)))]))
   const gear=Object.fromEntries(readdirSync(resolve(root,'assets/gear')).filter(n=>n.endsWith('.glb'))
     .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/gear/'+n)))]))
   const scenery=pack(readFileSync(resolve(root,'assets/scenery.glb')))
@@ -72,7 +71,7 @@ export async function compile(){
   // contains a mix of scripts (place names, credits and street signs).
   const menu=Object.fromEntries(Object.entries(art).map(([k,n])=>[k,file('assets/'+n+'.webp')]))
   const build=createHash('sha256').update(game).update(worker).update(raster).update(css).update(atlas).update(report.sha256).digest('hex')
-  const data={build,art:menu,trips,formations:formationCards(),images,rigs,townspeople,crowd,cars,gear,animals,scenery,audio,raster,worker:pack(worker),atlas:pack(atlas)}
+  const data={build,art:menu,trips,formations:formationCards(),images,rigs,townspeople,crowd,gear,animals,scenery,audio,raster,worker:pack(worker),atlas:pack(atlas)}
   const blocks=Object.entries(data).map(([name,values])=>
     '<script type="application/json" data-payload="'+name+'">'+JSON.stringify(values).replaceAll('<','\\u003c')+'</script>'
   ).join('\n')
@@ -87,6 +86,7 @@ export async function compile(){
   writeFileSync(target+'.new',html)
   renameSync(target+'.new',target)
   console.log('Built '+target+' · '+(Buffer.byteLength(html)/1048576).toFixed(2)+' MiB · inline WebGL game + atlas')
+  if(!process.env.PREVIEW)await motorPool()
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))await compile()
 

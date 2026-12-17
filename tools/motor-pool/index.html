@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#13282f">
+<title>Motor Pool · Elsewhere 3D</title>
+<style>/*printing*/</style>
+</head>
+<body>
+<header class="mast">
+  <div class="bar wrap">
+    <button class="brand" data-page="studio" aria-label="Elsewhere 3D Motor Pool">
+      <svg viewBox="0 0 58 40" width="51" fill="none" aria-hidden="true">
+        <path fill="#ff5a32" d="M1 4h55l-5 8H7zm9 12h38l-5 8H16zm9 12h21l-5 8H25z"/>
+        <path fill="#15282e" d="M10 4h5l21 32h-5z"/>
+      </svg>
+      <span>Elsewhere<sup>3D</sup></span><b>Motor Pool</b>
+    </button>
+    <nav aria-label="Workspace">
+      <button data-page="studio"><i data-icon="cube"></i>Studio</button>
+      <button data-page="catalogue"><i data-icon="grid"></i>Catalogue</button>
+      <button data-page="saved"><i data-icon="bookmark"></i>Saved <small id="count">0</small></button>
+    </nav>
+    <div class="export">
+      <button class="solid light" id="export" aria-expanded="false" aria-controls="downloads"><i data-icon="download"></i>Export<i data-icon="down"></i></button>
+      <div id="downloads" class="menu" hidden>
+        <button id="image"><i data-icon="photo"></i>Transparent PNG</button>
+        <button id="model"><i data-icon="cube"></i>3D model · GLB</button>
+        <button id="sheet"><i data-icon="grid"></i>Line-up PNG</button>
+        <button id="poster"><i data-icon="poster"></i>Catalogue poster</button>
+        <button id="saveFile"><i data-icon="archive"></i>Saved builds · JSON</button>
+      </div>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section id="studio" aria-label="Vehicle studio">
+    <div class="workbench">
+      <article class="stage" id="stage" aria-label="3D preview">
+        <div class="stageTop">
+          <div class="idBlock">
+            <div class="category"><span id="category"></span><span id="era"></span><span id="profile"></span></div>
+            <h1 id="name">Motor Pool</h1>
+          </div>
+          <div class="tools">
+            <button id="night" class="square" title="Switch to night lighting" aria-label="Night lighting" aria-pressed="false"><i data-icon="moon"></i></button>
+            <button id="expand" class="square" title="Expand preview (F)" aria-label="Expand preview" aria-pressed="false"><i data-icon="expand"></i></button>
+            <button id="pin" class="square" title="Save build (S)" aria-label="Save build" aria-pressed="false"><i data-icon="bookmark"></i></button>
+          </div>
+        </div>
+        <canvas id="vehicle" tabindex="0" aria-label="Drag to orbit. Scroll to zoom. Use the arrow keys to turn the vehicle."></canvas>
+        <div id="fallback" role="alert" hidden></div>
+        <div class="stageFoot">
+          <div class="readout">
+            <span><b id="length"></b>Length</span>
+            <span><b id="width"></b>Width</span>
+            <span><b id="wheelbase"></b>Wheelbase</span>
+          </div>
+          <div class="hint"><i data-icon="orbit"></i> Drag to orbit <em>·</em> Scroll to zoom</div>
+        </div>
+        <div class="viewBar">
+          <button class="turn" id="turn" aria-pressed="false" title="Toggle auto rotate (Space)"><i data-icon="play"></i><span>Rotate</span></button>
+          <div class="camera" aria-label="Camera positions">
+            <button data-angle="angle" aria-pressed="true">3/4</button>
+            <button data-angle="front">Front</button>
+            <button data-angle="side">Side</button>
+            <button data-angle="rear">Rear</button>
+            <button data-angle="top">Top</button>
+          </div>
+          <div class="zoom">
+            <button id="out" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+            <button id="in" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+            <button id="home" title="Reset camera (R)" aria-label="Reset camera"><i data-icon="reset"></i></button>
+          </div>
+        </div>
+      </article>
+      <aside id="basic">
+        <div class="asideTop"><h2>Build</h2><button id="random" class="solid orange" title="New random style and seed (N)"><i data-icon="shuffle"></i>Random vehicle</button></div>
+        <div class="fields">
+          <div class="label row"><label for="type">Body style</label><button id="details" class="link">Customise<i data-icon="arrow"></i></button></div>
+          <div class="select"><select id="type"></select><i data-icon="down"></i></div>
+          <div class="label row"><label for="seed">Seed</label><button class="link" id="paste" title="Enter a Motor Pool build code">Load code</button></div>
+          <form id="seedForm">
+            <input id="seed" maxlength="96" autocomplete="off" spellcheck="false" placeholder="Type a seed">
+            <button id="roll" class="outline" title="New seed, same style (D)" type="submit"><i data-icon="dice"></i><span>Reroll</span></button>
+          </form>
+        </div>
+        <div class="paint">
+          <div class="row"><label class="label">Paint <span id="paintName"></span></label><button class="link" id="paints">All colours<i data-icon="arrow"></i></button></div>
+          <div class="chips" id="chips" role="group" aria-label="Paint options"></div>
+        </div>
+        <div class="fittings">
+          <div class="label row"><label for="wear">Condition</label>
+            <div class="select mini"><select id="wear" aria-label="Condition">
+              <option value="default">Road worn</option><option value="new">Showroom</option>
+              <option value="aged">Weathered</option><option value="mud">Muddy</option>
+              <option value="snow">Snow</option><option value="wreck">Salvage</option>
+            </select><i data-icon="down"></i></div>
+          </div>
+          <div id="inspect" aria-label="Preview controls">
+            <button data-opt="lights" aria-pressed="false"><i data-icon="lamp"></i>Lights</button>
+            <button data-opt="angle" aria-pressed="false"><i data-icon="door"></i>Doors</button>
+            <button data-opt="steer" aria-pressed="false"><i data-icon="wheel"></i>Steer</button>
+            <button data-opt="wire" aria-pressed="false"><i data-icon="wire"></i>Mesh</button>
+          </div>
+        </div>
+        <div class="transfer">
+          <button id="copy" class="solid"><i data-icon="copy"></i>Copy game code</button>
+          <button id="help" class="outline" aria-label="Drive this build in Elsewhere 3D" title="Drive this build in Elsewhere 3D">Drive<i data-icon="arrow"></i></button>
+        </div>
+      </aside>
+      <aside id="advanced" hidden>
+        <div class="asideTop"><h2>Customise</h2><button class="outline" id="factory">Reset parts</button></div>
+        <div class="tabs" aria-label="Customise vehicle"><button id="components" aria-pressed="true">Parts</button><button id="dimensions" aria-pressed="false">Proportions</button><button id="fittings" aria-pressed="false">Fittings</button></div>
+        <div class="parts" id="parts"></div>
+        <div id="tuning" hidden></div>
+        <div id="equipment">
+          <div class="label">Preview equipment</div>
+          <div class="row"><button data-opt="load" class="outline" aria-pressed="false">Bed cargo</button><button data-opt="rack" class="outline" aria-pressed="false">Luggage rack</button></div>
+        </div>
+        <button id="done" class="solid">Done<i data-icon="check"></i></button>
+      </aside>
+    </div>
+    <div class="shelf">
+      <div class="shelfTitle">
+        <div class="tabs"><button id="variety" aria-pressed="true">Line-up</button><button id="related" aria-pressed="false">Variations</button></div>
+        <button class="link" data-page="catalogue" id="allStyles">All styles<i data-icon="arrow"></i></button>
+        <div class="pageNav">
+          <button id="prev" class="square" aria-label="Previous line-up"><i data-icon="prev"></i></button>
+          <button id="next" class="square" aria-label="Next line-up"><i data-icon="next"></i></button>
+        </div>
+      </div>
+      <div id="strip" class="cards"></div>
+    </div>
+  </section>
+  <section id="library" hidden>
+    <div class="libraryTitle">
+      <h2 id="collection"></h2>
+      <div class="find"><i data-icon="search"></i><input id="find" type="search" autocomplete="off" placeholder="Search by style or year" aria-label="Search vehicles"></div>
+      <form id="batch"><input id="edition" autocomplete="off" maxlength="96" placeholder="Catalogue seed" aria-label="Catalogue seed"><button type="submit" class="outline">Apply</button></form>
+      <button class="outline" id="import"><i data-icon="upload"></i>Import builds</button>
+      <button class="solid orange" id="remix"><i data-icon="shuffle"></i>Reroll all</button>
+    </div>
+    <div id="groups" aria-label="Vehicle categories"></div>
+    <div id="grid" class="cards"></div>
+    <p id="empty" hidden></p>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </section>
+  <footer><span>Elsewhere 3D &nbsp; / &nbsp; Motor Pool</span><span id="status"></span><button id="keys">Keyboard shortcuts <i data-icon="keyboard"></i></button></footer>
+</main>
+<dialog id="info" aria-labelledby="topic">
+  <button class="square" id="close" aria-label="Close"><i data-icon="close"></i></button>
+  <h2 id="topic"></h2><div id="content"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script>/*bundle*/</script>
+<!--licenses-->
+</body></html>

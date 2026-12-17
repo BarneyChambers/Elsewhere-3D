@@ -2,6 +2,7 @@ import {trip,rollStep,settleRoll} from './rollover.js'
 import {clipWheel,wheels} from './tyre-condition.js'
 import {vehicleFit} from './vehicle-surface.js'
 import {carSpec} from './range.js'
+import {commissioned,footprint} from './coach/plan.js'
 import {carPair,exchange} from './car-pair.js'
 import {indicate} from './vehicle-electrics.js'
 import {add,sub,dot,normal,clamp,dist2,facing} from './geo.js'
@@ -88,17 +89,20 @@ function resolve(g,v,c,tune){
 // Resolve contacts in order of penetration, then recheck the corners.
 export function moveCar(g,v,u,p,tune){
   const space=g.space,oldP=v.p,oldU=v.u
+  const bounds=commissioned(v)?footprint(v):null
+  const hull=bounds?{halfLength:bounds.w*.5-.066,halfWidth:bounds.d*.5-.066,roof:bounds.h}:tune
+  const radius=bounds?Math.hypot(hull.halfLength,hull.halfWidth)+.43:tune.halfLength?2.81:2.61
   v.p=p;v.u=u
   for(let pass=0;pass<4;pass++){
     let best
     const y=v.y+(v.tumble?0:clamp(v.ride||0,-.17,1.9))
-    space.each(v.p,tune.halfLength?2.81:2.61,s=>{
-      if(s.entity===v.id||v.tow&&s.entity===v.tow||s.y>y+(v.tumble?.height||tune.roof)||s.y+s.h<y+.142)return
+    space.each(v.p,radius,s=>{
+      if(s.entity===v.id||v.tow&&s.entity===v.tow||s.y>y+(v.tumble?.height||hull.roof)||s.y+s.h<y+.142)return
       // The driven body solves this pair first. The secondary step still
       // resolves walls and other parked bodies, including chain collisions.
       if(v.rolling&&g.driving&&s.entity===g.driving)return
       const deck=s.entity&&space.decks.get(s.entity)
-      const c=deck?carPair(v,deck,tune):bodyContact(v.p,u,s,tune.halfLength||2.164,v.tumble?.width||tune.halfWidth)
+      const c=deck?carPair(v,deck,hull):bodyContact(v.p,u,s,hull.halfLength||2.164,v.tumble?.width||hull.halfWidth)
       if(c){c.height=s.fence||s.y+s.h-y;if(s.span||s.loose||s.lamp||s.tree)c.span=s}
       if(c&&(!best||c.depth>best.depth))best=c
     })
@@ -110,7 +114,8 @@ export function moveCar(g,v,u,p,tune){
     }
   }
   let missing,wet=false
-  for(const along of [-1.86,0,1.86]){
+  const edge=bounds?bounds.w*.5-.37:1.86
+  for(const along of [-edge,0,edge]){
     const q=along?add(v.p,u,along):v.p
     if(!space.get(q))missing=q
     else if(space.water(q,v.y)){wet=true;break}

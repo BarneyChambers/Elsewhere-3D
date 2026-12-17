@@ -2,6 +2,7 @@ import {add,dist,dist2,facing,normal,sub} from './geo.js'
 import {doorHeight,doorSwing,openAmount} from './interaction.js'
 import {shutterHeight} from './garage-space.js'
 import {carSpec} from './range.js'
+import {commissioned,footprint,reachPoint} from './coach/plan.js'
 
 // The renderer supplies the actual centre ray, including the shoulder offset,
 // camera collision and pitch. Before the first draw use the survivor's view.
@@ -83,7 +84,7 @@ export function aircraftTarget(g,view,v,d){
   return hit(g,view,reach,depth)
 }
 export function objectTarget(g,view,item,action,range){
-  const p=item.p,d=dist(g.p,p)
+  const p=item.p,d=dist(g.p,action==='car'?reachPoint(item,g.p):p)
   if(d>range)return
   // A platform surrounds its map point. Keep departures available while
   // standing on it, even when facing away from that point.
@@ -101,6 +102,9 @@ export function objectTarget(g,view,item,action,range){
   let base=y-.22,h=.48,w=.49,depth=.49,u=item.u||[1,0]
   if(piece){
     base=g.room.y;h=piece.h;w=piece.w;depth=piece.d;u=piece.u
+  }else if(action==='car'&&commissioned(item)){
+    const bounds=footprint(item)
+    base=y;h=bounds.h;w=bounds.w;depth=bounds.d
   }else if(action==='car'){
     const model=carSpec(item)
     base=y;h=model.roof;w=2*(model.halfLength||2.16);depth=model.halfWidth*2

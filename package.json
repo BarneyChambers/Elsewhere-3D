@@ -6,6 +6,7 @@
   "description": "Third-person survival in the procedural world of Elsewhere",
   "scripts": {
     "build": "node tools/build.mjs",
+    "motors": "node tools/motor-pool.mjs",
     "guide": "node tools/field-guide.mjs",
     "wiki": "node tools/wiki.mjs",
     "codemap": "node tools/codemap.mjs",

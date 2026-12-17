@@ -5,9 +5,11 @@ import {open,stat,rename,unlink} from 'node:fs/promises'
 import {pipeline} from 'node:stream/promises'
 import {createGzip} from 'node:zlib'
 import {fileURLToPath,pathToFileURL} from 'node:url'
+import {dirname,join} from 'node:path'
 import {attachRooms} from './rooms.mjs'
 
 const builtPage=fileURLToPath(new URL(process.env.PREVIEW?'../dist/preview.html':'../dist/Elsewhere 3D.html',import.meta.url))
+const motorPool=page=>join(dirname(page instanceof URL?fileURLToPath(page):page),'Motor Pool.html')
 
 // The offline game is always complete. Index its postcard block once when
 // starting the server. Keep the starting positions in the first response,
@@ -116,7 +118,8 @@ async function respond(page,req,res,gate,catalog,ready,web){
   }
   if(path==='/healthz')return res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'}).end('ok\n')
   const photo=path.startsWith('/postcards/')
-  if(!photo&&!['/','/index.html','/Elsewhere%203D.html'].includes(path))return res.writeHead(404).end()
+  const studio=path==='/motors'||path==='/Motor%20Pool.html'
+  if(!photo&&!studio&&!['/','/index.html','/Elsewhere%203D.html'].includes(path))return res.writeHead(404).end()
   if(gate&&!req.headers.cookie?.split(/;\s*/).includes(gate.cookie)){
     if(photo)return res.writeHead(403,{'Cache-Control':'no-store'}).end()
     return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}).end(landing)
@@ -125,6 +128,11 @@ async function respond(page,req,res,gate,catalog,ready,web){
   if(ready&&!ready()){
     res.writeHead(503,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'})
     return res.end('The current build is not ready. Check the server output and refresh.')
+  }
+  if(studio){
+    page=motorPool(page)
+    if(!existsSync(page))return res.writeHead(404).end()
+    web=null
   }
   const full=await stat(page)
   if(web&&!current(web,full))return res.writeHead(503,{'Cache-Control':'no-store'}).end()
@@ -195,13 +203,14 @@ async function start(){
         }).catch(console.error)
       },200)
     }
-    if(dev)for(const dir of ['src','Elsewhere/src','Elsewhere/app','Elsewhere/vendor'])
+    if(dev)for(const dir of ['src','tools/motor-pool','Elsewhere/src','Elsewhere/app','Elsewhere/vendor'])
       watchers.push(watch(new URL('../'+dir+'/',import.meta.url),{recursive:true},changed))
   }
   web=await browserPage(builtPage)
   if(process.argv.includes('--compress')){
     await compressPage(builtPage)
     if(web)await compressPage(builtPage,web)
+    if(existsSync(motorPool(builtPage)))await compressPage(motorPool(builtPage))
     return
   }
   const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||4173)
