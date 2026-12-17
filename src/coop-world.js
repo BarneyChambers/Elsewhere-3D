@@ -5,6 +5,7 @@ import {skies} from './climate.js'
 import {items,change} from './items.js'
 import {infected,MAX_INFECTED} from './horde.js'
 import {outfits} from './professions.js'
+import {validAttire} from './wardrobe/encounters.js'
 import {hasRegrown,pickedClean} from './fieldwork.js'
 
 // Here "host" means the current simulation leader. Either seat can lead.
@@ -57,10 +58,11 @@ function actors(g,p){
   return g.enemies.filter(z=>dist2(z.p,p)<=visibility**2&&key(z.id)&&(z.hp>0||g.time-z.deadTime<4))
     .sort((a,b)=>nearest(p,a,b)).slice(0,maxActors)
     .map(z=>[z.id,z.outfit,quantize(z.p[0]),quantize(z.p[1]),z.floorY===undefined?null:quantize(z.floorY),
-      quantize(turn(0,z.yaw)),Math.ceil(Math.max(z.hp,0)),quantize(z.speed),quantize(z.attack),quantize(z.fall),z.missing||0])
+      quantize(turn(0,z.yaw)),Math.ceil(Math.max(z.hp,0)),quantize(z.speed),quantize(z.attack),quantize(z.fall),z.missing||0,
+      ...(z.attire?[z.attire]:[])])
 }
 function validActor(row){
-  if(!Array.isArray(row)||row.length!==11)return false
+  if(!Array.isArray(row)||row.length!==11&&!(row.length===12&&validAttire(row[11])))return false
   const [id,outfit,x,z,y,yaw,hp,speed,attack,fall,missing]=row
   return key(id)&&typeof outfit==='string'&&Object.hasOwn(outfits,outfit)&&integer(x,-5e9,5e9)&&integer(z,-5e9,5e9)&&
     (y===null||integer(y,-2e6,2e6))&&integer(yaw,-315,315)&&integer(hp,0,1000)&&integer(speed,0,5000)&&
@@ -405,10 +407,11 @@ export class CoopWorld{
       this.dormant=g.enemies
       this.following=true
     }
-    for(const [id,outfit,x,z,y,yaw,hp,speed,attack,fall,missing] of rows){
+    for(const [id,outfit,x,z,y,yaw,hp,speed,attack,fall,missing,attire] of rows){
       const p=[x/100,z/100]
       if(dist2(p,g.p)>(visibility+20)**2||next.has(id)||hp>0&&Object.hasOwn(g.killed,id))continue
       const a=this.targets?.get(id)?.actor||infected(id,p,g.seedInt,false,outfit)
+      a.attire=attire
       if(!hp&&a.hp>0){a.deadTime=g.time;g.killed[id]=g.clock;a.dropped=true}
       if(dist2(a.p,p)>4**2)a.p=p
       a.hp=hp;a.floorY=y===null?undefined:y/100;a.speed=speed/100;a.attack=attack/100;a.fall=fall/100;a.missing=missing

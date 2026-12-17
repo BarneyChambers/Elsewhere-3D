@@ -1,4 +1,5 @@
 import {button} from './icons.js'
+import {weatherOutfit} from './wardrobe/gameplay.js'
 
 // The backpack counts copies by item type. Keep one care record per type
 // across changes of outfit, with no changes to pocket or carrying capacity.
@@ -31,6 +32,10 @@ export function advanceGarments(g,start,activity){
   const walking=activity==='awake'&&!g.driving&&!g.pilot&&!g.flight&&!g.trainTrip&&!g.swimming&&g.speed>.36
   const effort=walking?(g.speed>3||g.sprint?2:1):0
   let drying
+  if(g.wardrobe){
+    drying=g.atFire?4:sheltered?1.5:.85
+    weatherOutfit(g,minutes,rain,drying,effort)
+  }
   for(const id of types){
     if(!g.bag[id])continue
     const worn=g.equip[clothing[id].slot]===id

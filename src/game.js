@@ -1,4 +1,6 @@
 import {isLooseRoad,roadWidth} from './road-profile.js'
+import {biteOutfit} from './wardrobe/gameplay.js'
+import {issued} from './wardrobe/ratings.js'
 import {restoreRuns,trackDrive} from './road-tests.js'
 import {standardRules,legacyRules} from './world-rules.js'
 import {injury,staminaRecovery} from './wellbeing.js'
@@ -56,6 +58,7 @@ import {recoverParking,restoreParking} from './parking.js'
 import {Survival} from './survival.js'
 import {Horde,MAX_INFECTED,infected,infectedState,infectedSnapshot} from './horde.js'
 import {profession} from './professions.js'
+import {spawnAttire} from './wardrobe/encounters.js'
 import {restoreBar} from './action-bar.js'
 import {findShelter} from './siege.js'
 import {driveStep,roadSpeed} from './chassis.js'
@@ -82,6 +85,7 @@ export class Game extends Survival{
     this.seed=start.seed;this.nonce=nonce;this.seedInt=hash(this.seed);this.mode=mode
     if((saved?.mode??mode)==='survival')this.rules={...(saved?saved.rules??legacyRules:rules)}
     this.outfit=saved?.outfit||outfit
+    if(saved?.wardrobe)this.wardrobe=saved.wardrobe
     this.testKit=!saved&&!benchmark&&testKit
     this.kitRevision=saved?.kitRevision||0
     this.town=start.town;this.centre=start.centre;this.street=start.street||''
@@ -296,9 +300,10 @@ export class Game extends Survival{
     this.ready=true;this.reindex()
     if(!this.serverReplica&&!this.trafficReplica)this.traffic.update(this,0)
     // Older snapshots have no occupation. Keep their already-rolled drops.
-    if(resuming)for(const z of this.enemies)if(!z.outfit&&!z.dropped){
-      const owner=a.get(z.home)
-      z.outfit=profession(z.id,this.seedInt,owner,z.home,z.group&&owner?.cluster?.site)
+    if(resuming)for(const z of this.enemies)if((!z.outfit||!z.attire)&&!z.dropped){
+      const owner=a.get(z.home),source=z.group&&owner?.cluster?.site
+      z.outfit??=profession(z.id,this.seedInt,owner,z.home,source)
+      z.attire??=spawnAttire(this,owner,z.id,z.home,z.outfit,source)
     }
     if(resuming)restoreSupport(this)
     arriveTogether(this);findCompany(this)
@@ -327,6 +332,7 @@ export class Game extends Survival{
   snapshot(){
     if(this.trainTrip)return this.trainTrip.checkpoint
     const state={format:gameFormat,open:[...this.space.open],enemies:this.enemies.map(infectedSnapshot),outfit:this.outfit}
+    if(this.wardrobe)state.wardrobe=this.wardrobe
     for(const k of fields)if(this[k]!==undefined)state[k]=this[k]
     if(this.rules)state.rules={...this.rules}
     if(state.round?.travellers)state.round={...state.round,travellers:state.round.travellers.map(infectedSnapshot)}
@@ -389,7 +395,7 @@ export class Game extends Survival{
     }
     if(this.mode==='horde'){
       if(!this.needsRally&&!this.round.cleared){
-        this.round.travellers=this.enemies.map(({id,outfit,hp,missing})=>({id,outfit,hp,missing}))
+        this.round.travellers=this.enemies.map(({id,outfit,hp,missing,attire})=>({id,outfit,hp,missing,attire}))
         this.round.remaining=this.round.travellers.length
         this.round.origin??=this.wave
       }
@@ -859,7 +865,7 @@ export class Game extends Survival{
     if(this.descent){landStep(this,dt);return}
     const path=dist(previous,this.p)
     this.speed=path/dt;this.stats.distance+=path
-    this.volume=this.speed<.36?1.34:(this.crouch?(run?7:2.7):run?25:10)*(this.equip.feet==='trainers'?.64:1)
+    this.volume=this.speed<.36?1.34:(this.crouch?(run?7:2.7):run?25:10)*(issued[this.equip.feet]?.audibility??1)
     if(this.crouch&&this.speed>=.36)this.volume*=1-this.skill('stealth')*.025
     const ground=this.support?deckFloor(this.space,this):this.footing(dt)
     if(input.jump&&!this.air&&!this.crouch&&!this.swimming&&this.stamina>17&&!(this.room?.stairs&&inWell(this.room.stairs,this.p,.3))){
@@ -889,7 +895,9 @@ export class Game extends Survival{
     if(this.benchmark||this.mode==='explore'||this.evading&&this.evading.progress>.13&&this.evading.progress<.8)return
     const r=random(hash(z.id,++this.serial))
     const armored=this.equip.body==='vest'
-    this.health=Math.max(0,this.health-r(6.2,11.5)*(armored?.61:1))
+    const mitigation=issued[this.equip.body]?.mitigation??0
+    this.health=Math.max(0,this.health-r(6.2,11.5)*(1-mitigation))
+    biteOutfit(this)
     if(!this.health&&!this.deathCause)this.deathCause='Infected attack'
     this.pain=Math.min(100,this.pain+6);this.mood=Math.max(0,this.mood-4)
     if(r()<(armored?.08:.22))this.bleed=Math.min(4,this.bleed+1)
@@ -1028,4 +1036,3 @@ export class Game extends Survival{
     return out
   }
 }
-

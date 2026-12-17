@@ -10,6 +10,7 @@ import {reloadField} from './field-state.js'
 import {listen} from './field-log.js'
 import {changeFlightSpeed,recall,toggleFlight} from './flight.js'
 import {garmentAction} from './garment-care.js'
+import {readAppearance,wearOutfit} from './wardrobe/gameplay.js'
 import {atPump,coats,fitHandling,garageVisit,liveries,serviceBay} from './garage.js'
 import {dist2} from './geo.js'
 import {shiftGear} from './gearbox.js'
@@ -240,6 +241,10 @@ export function action(g,m){
   if(cmd==='evade'&&['KeyW','KeyS','KeyA','KeyD'].includes(k)){g.evade(k);return true}
   if(cmd==='shift'&&g.driving&&['-1','0','1'].includes(k)){shiftGear(g,+k);return true}
   if(cmd==='pack')return inventory(g,m)
+  if(cmd==='wardrobe'){
+    try{return wearOutfit(g,readAppearance(m.appearance))}
+    catch{return false}
+  }
   if(cmd==='spawnCar'){
     if(!Number.isInteger(m.model)||m.model<0||m.model>=1000||
       m.scheme!=null&&(!Number.isInteger(m.scheme)||m.scheme<0||m.scheme>99))return false

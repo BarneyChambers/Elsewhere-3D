@@ -392,6 +392,10 @@ class Sector {
     if(this.cover)out.cover=this.cover
     if(this.socks)out.socks=this.socks
     out.paving=pavingTypes[this.district?.family]||0
+    if(this.district){
+      const {key,lang,metro}=this.district
+      out.census={town:key,language:lang,metro}
+    }
     out.surfaces=this.islandFloors??propertyFloors(this).concat(publicFloors(this))
     if(this.fs.some(f=>f.pass)){
       out.pass=true
@@ -418,6 +422,10 @@ class Sector {
       updateShore(out,0)
     }
     out.cluster=gathering({...out,seed:this.seed})
+    if(!out.census&&(out.cluster||out.spawns.length||out.streets?.residents)){
+      const language=this.world.languageAt?.(...this.origin)?.code
+      if(language)out.census={language}
+    }
     // A second door is not a second address for outdoor encounters.
     if(this.shutters)out.doors.push(...this.shutters)
     if(this.garages.size)out.drives=Array.from(this.garages.values(),job=>job.path).filter(f=>hits(f.box,pad(this.box,2)))

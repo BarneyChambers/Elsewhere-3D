@@ -51,6 +51,16 @@ async function pair(connect){
 }
 const limit={timeout:10000}
 
+test('private rooms relay compact outfit changes and cap their size',limit,async t=>{
+  const {connect}=await fixture(t)
+  const {a,b}=await pair(connect)
+  const update={...pose,seq:1,appearance:'[1,17,-1,0,1,2]'}
+  a.send(update)
+  assert.deepEqual(await b.next(),update)
+  a.send({...pose,seq:2,appearance:'x'.repeat(8193)})
+  assert.equal((await a.next()).type,'error')
+})
+
 test('a source rebuild withholds stale HTML while the room server remains available',limit,async t=>{
   const {base}=await fixture(t,{ready:()=>false,page:import.meta.filename})
   const old=await fetch(base+'/')

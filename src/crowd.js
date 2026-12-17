@@ -1,3 +1,4 @@
+import {FittingRoom} from './wardrobe/live.js'
 import * as THREE from 'three'
 import {uploadInstances} from './instance-upload.js'
 import {loadRig} from './survivor.js'
@@ -385,6 +386,7 @@ export class Crowd{
     const bank=GAME_FILES.crowd?await readBank(GAME_FILES.crowd,count,capacity):null
     const rigs=bank?.rigs??await Promise.all(library.map(loadRig))
     const joints=rigs[0].mesh.skeleton.bones.length
+    this.fittings=new FittingRoom(view,rigs,true)
     // Store two poses side by side to keep every live body and the
     // additional gaits below WebGL 2's minimum 2048px texture limit.
     const height=Math.ceil((count+capacity)/2)
@@ -419,7 +421,7 @@ export class Crowd{
     this.submitted=0
     for(const b of this.bands){
       if(b.count===b.bodies)b.count=b.inFrame
-      b.visible=b.count>0
+      b.visible=b.count>(b.fittedCount||0)
       this.submitted+=Math.min(b.count,b.bodies)
     }
   }
@@ -429,7 +431,8 @@ export class Crowd{
     this.bloodOn.value=view.settings.blood===false?0:1
     this.wounds.begin()
     this.packs.begin()
-    for(const m of this.bands)m.count=m.inFrame=m.bodies=0
+    this.fittings?.begin()
+    for(const m of this.bands)m.count=m.inFrame=m.bodies=m.fittedCount=0
     const near=[8,12,18][q]**2,mid=[21,35,50][q]**2,limit=crowdRange[q]**2
     const ahead=g.aim?.axis?[g.aim.axis[0],g.aim.axis[2]]:facing(g.camYaw),buffer=this.visible
     const cx=view.cam.position.x+origin[0],cz=view.cam.position.z+origin[1]
@@ -556,6 +559,7 @@ export class Crowd{
       wallContact(g,z,y,facade,opening,i)
       if(z.missing&&lod<2)this.wounds.caps(this.live,z,m,b.geometry)
       b.setMatrixAt(i,m)
+      if(reserved>=0)this.fittings?.show(g,z,model,lod,b,i,m)
       b.setColorAt(i,this.tint[z.model-1])
       if(d<144&&hits<10)view.uniforms.soles.value[hits++].set(a[12],y,a[14],1)
     }
@@ -563,7 +567,7 @@ export class Crowd{
     this.packs.flush()
     this.live.flush()
     for(const b of this.bands){
-      b.visible=b.count>0
+      b.visible=b.count>b.fittedCount
       if(!b.count)continue
       uploadInstances(b.instanceMatrix,b.count)
       uploadInstances(b.instanceColor,b.count)

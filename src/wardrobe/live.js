@@ -1,0 +1,130 @@
+import {InstancedMesh,InstancedBufferAttribute,SkinnedMesh} from 'three'
+import {outfitMesh} from './outfit-mesh.js'
+import {actorOutfit} from './population.js'
+import {visibleWardrobe} from './gameplay.js'
+import {wornGear,bags} from '../infected-gear.js'
+import {garments,detail} from './catalogue.js'
+import {conflicts,equip} from './wardrobe.js'
+import {inventoryGear} from './ratings.js'
+
+export function fitSurvivor(actor,game){
+  const state=visibleWardrobe(game)
+  const blood=actor.view?.settings?.blood!==false
+  if(actor.fitted===state&&(!state||actor.fittedBlood===blood))return
+  const mesh=actor.mesh
+  actor.fitted=state
+  actor.fittedBlood=blood
+  if(actor.clothes){
+    actor.clothes.removeFromParent()
+    actor.clothes.geometry.dispose()
+    actor.clothes=null
+  }
+  mesh.visible=!state
+  if(!state)return
+  const model=actor.name==='female-mechanic'?1:actor.name==='fisherman'?2:0
+  const geometry=outfitMesh(mesh.skeleton,model,state,{skinned:true,blood})
+  const material=actor.outfitMaterial??=actor.view.material()
+  material.defines.TAILORED=1
+  const skin=actor.clothes=new SkinnedMesh(geometry,material)
+  skin.layers.mask=mesh.layers.mask
+  skin.bind(mesh.skeleton,mesh.bindMatrix)
+  skin.frustumCulled=false
+  skin.position.copy(mesh.position)
+  skin.quaternion.copy(mesh.quaternion)
+  skin.scale.copy(mesh.scale)
+  mesh.parent.add(skin)
+}
+
+function overlay(game,actor,state){
+  const gear=wornGear(game,actor)
+  if(!gear)return state
+  // Lootable bags have their own pose-driven draw in InfectedPacks.
+  if(bags.includes(gear))return {...state,items:state.items.filter(i=>garments[i.id].slot!=='backpack')}
+  const id=inventoryGear[gear]
+  if(!id)return state
+  const slot=garments[id].slot
+  if(conflicts(state,id).some(k=>garments[k].slot!==slot))return state
+  return equip(state,id)
+}
+
+// Detailed bodies reuse the pose matrix already prepared by Crowd or
+// StreetActors. One merged draw replaces a slot, including in shadow passes.
+// Cap promotions per frame. The regular instanced bands cover cache misses.
+export class FittingRoom{
+  constructor(view,rigs,infected){
+    this.view=view
+    this.rigs=rigs
+    this.infected=infected
+    this.materials=[]
+    this.cache=new Map()
+    this.tick=0
+  }
+  begin(){
+    this.tick++
+    this.promotions=0
+    this.used=0
+    for(const [id,entry] of this.cache){
+      entry.mesh.visible=false
+      if(this.tick-entry.last>detail.retention)this.release(id,entry)
+    }
+  }
+  release(id,{mesh}){
+    mesh.removeFromParent()
+    mesh.geometry.dispose()
+    mesh.dispose()
+    this.cache.delete(id)
+  }
+  show(game,actor,model,lod,band,index,matrix){
+    if(!actor.attire||this.used>=detail.budgets[this.view.quality])return false
+    // Preserve large, otherwise unmistakable silhouettes into the far
+    // band. Most distant workers can use the existing occupation atlas.
+    const preset=actor.attire&1023
+    if(lod===2&&!detail.silhouettes.has(preset))return false
+    const id=actor.id
+    const gear=this.infected?wornGear(game,actor):null
+    const blood=this.view.settings?.blood!==false
+    const state=actorOutfit(game,actor,this.infected)
+    let entry=this.cache.get(id)
+    if(entry&&(entry.model!==model||entry.blood!==blood||entry.gear!==gear||
+      entry.state.seed!==state.seed||entry.state.stage!==state.stage||entry.code!==actor.attire)){
+      this.release(id,entry)
+      entry=null
+    }
+    if(!entry||entry.lod>lod||entry.lod<lod&&this.tick-entry.changed>detail.demotion){
+      if(this.promotions>=detail.assemblies&&!entry)return false
+      if(this.promotions<detail.assemblies){
+        this.promotions++
+        if(entry)this.release(id,entry)
+        const look=this.infected?overlay(game,actor,state):state
+        const geometry=outfitMesh(this.rigs[model].mesh.skeleton,model,look,{lod,blood})
+        const material=this.materials[model]??=this.view.material({poses:band.material.uniforms.poses})
+        material.defines.TAILORED=1
+        if(this.infected)material.defines.TAILORED_HORDE=1
+        const mesh=new InstancedMesh(geometry,material,1)
+        mesh.frustumCulled=false
+        mesh.layers.mask=band.layers.mask
+        for(const name of this.infected?['crossPose','facade','opening']:['crossPose'])
+          geometry.setAttribute(name,new InstancedBufferAttribute(new Float32Array(4),4))
+        this.view.scene.add(mesh)
+        entry={mesh,model,blood,state,lod,gear,code:actor.attire,changed:this.tick}
+        this.cache.set(id,entry)
+      }
+    }
+    this.used++
+    entry.last=this.tick
+    const {mesh}=entry
+    mesh.visible=true
+    mesh.setMatrixAt(0,matrix)
+    mesh.instanceMatrix.needsUpdate=true
+    if(this.infected)for(const key of ['crossPose','facade','opening']){
+      const a=mesh.geometry.attributes[key]
+      a.copyAt(0,band.geometry.attributes[key],index)
+      a.needsUpdate=true
+    }
+    // Keep the original pose slot for caps and detached fragments. The
+    // depth and colour programs already skip reserved instance rows.
+    band.instanceMatrix.array[16*index+15]=3
+    band.fittedCount=(band.fittedCount||0)+1
+    return true
+  }
+}

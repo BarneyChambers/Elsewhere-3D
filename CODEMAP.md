@@ -337,6 +337,18 @@ Resolve prompts, travel speed, obstacles and water entry. Check foot placement, 
 
 Load the selected character and accessories. Blend movement, grip, body contact, expressions, clothing, portraits, impact poses and skin seams.
 
+The wardrobe takes sector metadata through weighted clothing selection and validated equipment slots to fitted geometry. The offline studio renders the same patterns.
+
+- **Tools** [physical poses](tools/wardrobe/physics.js)
+- **Tests** [physical poses](tests/wardrobe-physics.test.mjs)
+- **Source** [catalogue](src/wardrobe/catalogue.js) · [equipment state](src/wardrobe/wardrobe.js) · [ratings](src/wardrobe/ratings.js) · [gameplay](src/wardrobe/gameplay.js) · [journal](src/wardrobe/closet.js)
+- **Source** [encounters](src/wardrobe/encounters.js) · [distributions](src/wardrobe/distributions.js) · [regions](src/wardrobe/regions.js) · [population](src/wardrobe/population.js)
+- **Source** [live](src/wardrobe/live.js) · [outfit mesh](src/wardrobe/outfit-mesh.js) · [tailor](src/wardrobe/tailor.js) · [weave](src/wardrobe/weave.js) · [patterns](src/wardrobe/patterns.js)
+- **Source** [equipment](src/wardrobe/equipment.js) · [headgear](src/wardrobe/headgear.js) · [luggage](src/wardrobe/luggage.js) · [costumes](src/wardrobe/costumes.js)
+- **Tools** [wardrobe](tools/wardrobe.mjs) · [studio](tools/wardrobe/studio.js) · [preview](tools/wardrobe/preview.js) · [index](tools/wardrobe/index.html) · [styles](tools/wardrobe/styles.css)
+- **Tests** [wardrobe core](tests/wardrobe-core.test.mjs) · [outfit mesh](tests/wardrobe-mesh.test.mjs) · [population](tests/wardrobe-population.test.mjs) · [closet](tests/wardrobe-closet.test.mjs)
+- **Docs** [Wardrobe](docs/Wardrobe.md) · [equipment data](docs/Wardrobe-data.md) · [population](docs/Wardrobe-population.md)
+
 - **Source** [survivor](src/survivor.js) · [fitting](src/fitting.js) · [body-motion](src/body-motion.js) · [expression](src/expression.js) · [grip](src/grip.js) · [outerwear](src/outerwear.js) · [workwear](src/workwear.js) · [gear](src/gear.js) · [portraits](src/portraits.js)
 - **Source** [ragdoll](src/ragdoll.js) · [ragdoll-pose](src/ragdoll-pose.js) · [skin-seams](src/skin-seams.js) · [shelter-eyes](src/shelter-eyes.js)
 - **Tests** [animation](tests/animation.test.mjs) · [body-motion](tests/body-motion.test.mjs) · [expression](tests/expression.test.mjs) · [knockdown](tests/knockdown.test.mjs) · [models](tests/models.test.mjs)

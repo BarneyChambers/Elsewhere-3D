@@ -1,3 +1,4 @@
+import {clothVertex,clothFragment} from './wardrobe/weave.js'
 import {workcloth} from './workwear.js'
 import {motorVertex,motorFragment} from './coach/shader.js'
 import {needlework} from './upholstery.js'
@@ -592,6 +593,9 @@ ${rotorMotion}
 ${chassisVertex}
 ${styleVertex}
 attribute vec2 surfaceData;
+#ifdef TAILORED
+ ${clothVertex}
+#endif
 varying float cutaway;
 #ifdef COACH
  attribute vec3 axle;
@@ -634,6 +638,9 @@ uniform vec2 windVelocity;
  #if !defined(VEHICLE) && !defined(COACH)
  uniform highp sampler2D poses;
  attribute vec4 rigJoints;
+ #ifdef TAILORED_HORDE
+   attribute vec4 facade, opening;
+ #endif
  #if defined(INFECTED) || defined(VEHICLE_DEPTH)
   uniform highp sampler2D wardrobe;
   attribute vec4 crossPose;
@@ -677,6 +684,12 @@ uniform vec2 windVelocity;
 void main(){
  cutaway=0.;
  vec3 transformed=position;
+#ifdef TAILORED
+ tailor(transformed,time);
+ #ifdef USE_INSTANCING
+   coverage=instanceMatrix[3].w;
+ #endif
+#endif
  vec3 objectNormal=normal;
  #ifdef USE_BATCHING
    float row=getIndirectIndex(gl_DrawID);
@@ -886,8 +899,8 @@ void main(){
      }
      transformed=mat3(instanceMatrix)*(bone*vec4(transformed,1.)).xyz+instanceMatrix[3].xyz;
      objectNormal=mat3(instanceMatrix)*mat3(bone)*normal;
-     #ifdef INFECTED
-       // Roll the last part of a reach into the wall smoothly. Reserve
+ #if defined(INFECTED) || defined(TAILORED_HORDE)
+   // Roll the last part of a reach into the wall smoothly. Reserve
        // space for casing and diagonal boards. A broken opening admits
        // a reach only within its own sill, jambs and head.
        if(facade.z>.0){
@@ -944,6 +957,10 @@ void main(){
      uint rgb=uint(pigment);
      vc=vec3(float(rgb>>16u),float((rgb>>8u)&255u),float(rgb&255u))*(1./255.);
    }
+ #endif
+ #ifdef TAILORED
+   vc=dye;
+   matID=37;
  #endif
  vn=mat3(modelMatrix)*objectNormal;
  if(matID==109)p.xyz+=rotorOffset(st,vec2(vn.z,-vn.x),time);
@@ -1008,6 +1025,10 @@ void main(){
 }
 `
 export const fragment=globals+ironwork+`
+#ifdef TAILORED
+ ${clothFragment}
+ varying float cutaway;
+#endif
 varying vec3 vp, vn, vc;
 varying vec2 st;
 flat varying int matID;
@@ -1636,7 +1657,7 @@ void main(){
  finishCoach(matID,st,n,ray,albedo,shine,spec,emissive,opacity,ao);
  #elif defined(GEAR)
  const int m=46;
- #elif defined(VEHICLE) || defined(INFECTED) || defined(WILDLIFE) || defined(CITIZEN)
+ #elif defined(VEHICLE) || defined(INFECTED) || defined(WILDLIFE) || defined(CITIZEN) || defined(TAILORED)
  const int m=37;
  #elif defined(SURVIVOR)
  const int m=36;
@@ -2374,6 +2395,13 @@ void main(){
      #endif
     #endif
    #endif
+ #endif
+ #ifdef TAILORED
+   if(cutaway>.5||d<.104)discard;
+   if(coverage<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=coverage)discard;
+   albedo=printCloth(vc);
+   spec=.016+.315*surfaceFinish.y;
+   shine=.009+.12*surfaceFinish.y;
  #endif
  #if defined(WILDLIFE) || defined(CITIZEN)
    #ifndef DISTANT

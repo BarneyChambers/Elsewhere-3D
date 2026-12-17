@@ -5,6 +5,7 @@ import {controls} from './server-actions.js'
 import {applyFrame} from './server-frame.js'
 import {turn,dist2,mix,clamp} from './geo.js'
 import {factoryOrder} from './coach/catalogue.js'
+import {peerAppearance,readAppearance} from './wardrobe/gameplay.js'
 
 const round=n=>Math.round(n*1000)/1000
 const tick=1000/15
@@ -16,7 +17,9 @@ const maxQueue=32768
 // and milliradians. Checkpoints use a separate, acknowledged message.
 export function pose(g,paused){
   const v=g.driving&&g.vehicles[g.driving]
+  const appearance=peerAppearance(g)
   return {p:g.p.map(round),y:round(g.y),yaw:round(g.yaw%(2*Math.PI)),
+    ...(appearance&&{appearance}),
     speed:paused?0:round(v?v.v:g.speed),crouch:!!g.crouch,air:!!g.air,
     immersion:round(clamp(g.immersion)),dead:!!g.dead,paused,
     car:v?{id:v.id,model:v.model??0,variant:v.variant??v.model??0,scheme:v.scheme??factoryOrder(v).scheme,
@@ -33,6 +36,13 @@ export class PeerMotion{
   add(data,now){
     const last=this.frames.at(-1)
     if(last&&data.seq<=last.data.seq)return
+    if(Object.hasOwn(data,'wardrobe'))return
+    if(data.appearance){
+      try{
+        const wardrobe=last?.data.appearance===data.appearance?last.data.wardrobe:readAppearance(data.appearance)
+        data={...data,wardrobe}
+      }catch{return}
+    }
     if(last&&(now-last.at>450||dist2(last.data.p,data.p)>35**2||
        last.data.car?.id!==data.car?.id||Math.abs(last.data.y-data.y)>15))this.frames.length=0
     this.frames.push({data,at:now})
@@ -204,9 +214,10 @@ export class CoopSession{
     })
   }
   command(data){
-    if(!this.dedicated||!this.game||!data||!this.simReady||!ready(this.ws)||this.suspended)return
+    if(!this.dedicated||!this.game||!data||!this.simReady||!ready(this.ws)||this.suspended)return false
     this.ws.send(JSON.stringify({type:'action',seq:++this.seq,
       data:{...data,camYaw:this.game.camYaw%(Math.PI*2),pitch:this.game.pitch}}))
+    return true
   }
   input(input,paused,now){
     if(!this.dedicated||!this.game||!this.simReady||!ready(this.ws)||this.suspended)return
@@ -328,6 +339,7 @@ export class CoopSession{
     this.detach()
     this.game=g
     if(this.state==='closed')return
+    if(this.dedicated)g.sendWardrobe=appearance=>this.command({cmd:'wardrobe',appearance})
     this.refresh=refresh
     this.panel=panel
     if(!this.dedicated)this.bindWorld()
@@ -350,7 +362,7 @@ export class CoopSession{
   }
   detach(){
     this.world?.dispose()
-    if(this.game)this.game.peer=null
+    if(this.game){this.game.peer=null;delete this.game.sendWardrobe}
     this.game=this.world=null
   }
   step(now,dt,paused){

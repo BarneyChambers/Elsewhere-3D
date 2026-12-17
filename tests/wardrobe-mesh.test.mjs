@@ -1,0 +1,151 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {NodeIO} from '@gltf-transform/core'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {AnimationMixer,Vector3,Scene,ShaderMaterial,InstancedMesh,Matrix4,BoxGeometry} from 'three'
+import {fitSurvivor,FittingRoom} from '../src/wardrobe/live.js'
+import {attireCode} from '../src/wardrobe/encounters.js'
+import {hasPattern,outfitMesh} from '../src/wardrobe/outfit-mesh.js'
+import {dress,equip,validateCatalogue,damage,remove} from '../src/wardrobe/wardrobe.js'
+import {garments,presets} from '../src/wardrobe/catalogue.js'
+import {library} from '../src/crowd.js'
+import {outfits} from '../src/survivor.js'
+
+async function rig(name){
+  const io=new NodeIO()
+  const doc=await io.read('assets/characters/'+name+'.glb')
+  for(const image of doc.getRoot().listTextures())image.dispose()
+  const {scene,animations}=await new GLTFLoader().parseAsync(new Uint8Array(await io.writeBinary(doc)).buffer,'')
+  const mesh=scene.getObjectByProperty('isSkinnedMesh',true)
+  return {scene,animations,mesh,sk:mesh.skeleton}
+}
+const baseline=await rig(library[0])
+const signature=geo=>createHash('sha256').update(geo.attributes.position.array).update(geo.index.array).digest('hex')
+function check(geo,name){
+  const n=geo.attributes.position.count
+  assert(n>=3&&geo.index.count>0&&geo.index.count%3===0,name)
+  for(const [k,attr] of Object.entries(geo.attributes)){
+    assert.equal(attr.count,n,name+' '+k)
+    assert(attr.array.every(Number.isFinite),name+' '+k)
+  }
+  assert(geo.index.array.every(x=>x<n),name)
+  assert(geo.boundingSphere.radius<3,name)
+}
+test('each asset resolves to actual finite indexed geometry, independent of dye',t=>{
+  validateCatalogue(hasPattern)
+  const shapes=new Map()
+  for(const g of Object.values(garments)){
+    const state=equip({...dress(1),items:[]},g.id)
+    const geo=outfitMesh(baseline.sk,0,state,{single:g.id})
+    check(geo,g.id)
+    const key=signature(geo)
+    if(shapes.has(key))t.diagnostic(g.id+' shares geometry with '+shapes.get(key))
+    shapes.set(key,g.id)
+    geo.dispose()
+  }
+  t.diagnostic(shapes.size+' distinct position/index buffers, '+Object.keys(garments).length+' asset definitions')
+  assert.equal(shapes.size,Object.keys(garments).length)
+})
+test('player outfits share the animated skeleton and reset cleanly',()=>{
+  const actor={mesh:baseline.mesh,view:{material:()=>new ShaderMaterial(),settings:{blood:true}}}
+  const game={wardrobe:dress(36,812)}
+  fitSurvivor(actor,game)
+  const original=actor.clothes
+  let disposed=false
+  original.geometry.addEventListener('dispose',()=>{disposed=true})
+  assert.equal(original.skeleton,baseline.sk)
+  assert(!actor.mesh.visible)
+  fitSurvivor(actor,game)
+  assert.equal(actor.clothes,original)
+  actor.view.settings.blood=false
+  fitSurvivor(actor,game)
+  assert(disposed&&!original.parent)
+  assert.notEqual(actor.clothes,original)
+  fitSurvivor(actor,{})
+  assert(!actor.clothes&&actor.mesh.visible)
+  actor.outfitMaterial.dispose()
+})
+test('street fittings reuse active poses, throttle promotions and release stale actors',()=>{
+  const view={scene:new Scene(),quality:1,material:uniforms=>new ShaderMaterial({uniforms})}
+  const band=new InstancedMesh(new BoxGeometry(),view.material({poses:{value:{}}}),4)
+  const room=new FittingRoom(view,[baseline],false)
+  const world={seedInt:888},transform=new Matrix4().makeTranslation(2,3,4)
+  const show=i=>room.show(world,{id:i,attire:attireCode(888,i)},0,0,band,i,transform)
+  room.begin()
+  assert(show(0)&&show(1)&&!show(2))
+  assert.equal(band.fittedCount,2)
+  assert.equal(band.instanceMatrix.array[15],3)
+  const {mesh}=room.cache.get(0)
+  assert.equal(mesh.material.uniforms.poses,band.material.uniforms.poses)
+  assert.deepEqual(Array.from(mesh.instanceMatrix.array),transform.elements)
+  room.begin()
+  assert(!mesh.visible)
+  assert(show(0)&&show(2))
+  assert.equal(mesh,room.cache.get(0).mesh)
+  for(let i=0;i<101;i++)room.begin()
+  assert.equal(room.cache.size,0)
+  assert.equal(view.scene.children.length,0)
+  band.geometry.dispose()
+  band.material.dispose()
+  mesh.material.dispose()
+  band.dispose()
+})
+test('all complete presets render both healthy and decomposed at three detail levels',t=>{
+  const sums=[0,0,0],shapes=new Set()
+  for(const {id,name} of presets)for(const stage of [-1,5]){
+    const state=dress(id,318,stage)
+    for(const lod of [0,1,2]){
+      const geo=outfitMesh(baseline.sk,0,state,{lod})
+      check(geo,name)
+      if(stage<0){
+        sums[lod]+=geo.index.count/3
+        if(!lod)shapes.add(signature(geo))
+      }
+      geo.dispose()
+    }
+  }
+  t.diagnostic('Average triangles '+sums.map(n=>Math.ceil(n/presets.length))+' · '+shapes.size+' unique preset meshes')
+  assert(sums[2]<sums[1]&&sums[1]<sums[0])
+  assert.equal(shapes.size,presets.length)
+})
+test('ripped knees, one shoe, missing sleeves, and coat layers affect geometry',()=>{
+  const state=equip(equip(equip(equip(dress(1),'hoodie'),'fieldJacket'),'plateCarrier'),'rucksack')
+  const seen=new Set()
+  for(const next of [state,remove(state,'footwear','left'),damage(state,'trousers','torn',1,'leftKnee'),
+    damage(state,'jacket','torn',1,'rightSleeve')]){
+    seen.add(signature(outfitMesh(baseline.sk,0,next)))
+  }
+  assert.equal(seen.size,4)
+})
+test('all seven rigs skin near clothing through native locomotion, combat, climb and falls',async t=>{
+  let count=0
+  for(const [i,name] of [...library,...Object.keys(outfits)].entries()){
+    const {scene,animations,mesh,sk}=await rig(name),mixer=new AnimationMixer(scene)
+    const v=new Vector3()
+    for(const id of [2,36,49,86,91,93]){
+      const geo=outfitMesh(sk,i%4,dress(id,73,i<4?3:-1),{skinned:true})
+      check(geo,name)
+      mesh.geometry=geo
+      for(const clip of animations.filter(c=>/walk|sprint|jog|crouch|jump|death|climb|punch|zombie|^run$/i.test(c.name))){
+        const action=mixer.clipAction(clip).play()
+        for(const f of [.2,.56,.88]){
+          action.time=f*clip.duration
+          mixer.update(0)
+          scene.updateMatrixWorld(true)
+          sk.update()
+          const p=geo.attributes.position
+          for(let j=0;j<p.count;j+=31){
+            mesh.applyBoneTransform(j,v.fromBufferAttribute(p,j))
+            assert(Number.isFinite(v.length())&&v.length()<7,name+' '+id+' '+clip.name)
+          }
+          count++
+        }
+        action.stop()
+      }
+      geo.dispose()
+    }
+    mixer.uncacheRoot(scene)
+  }
+  t.diagnostic(count+' posed frames')
+})

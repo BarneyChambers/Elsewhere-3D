@@ -1,5 +1,6 @@
 import {clamp,hash} from './geo.js'
 import {garmentFit} from './garment-care.js'
+import {issued} from './wardrobe/ratings.js'
 
 // Horizontal metres per second. Pursuit is tied to the survivor's healthy
 // sprint, never to an instantaneous velocity that falls to zero when idle.
@@ -20,7 +21,7 @@ export function mobility(g){
   return clamp(1-g.pain*.0032-(g.wellbeing?.legs||0)*.0025-(g.water<7?.17:0)-(g.load>g.capacity?.39:0),.52,1)
 }
 export function exert(g,dt){
-  const cost=g.equip.feet==='boots'?.57+.269*(1-garmentFit(g,'boots')):.839
+  const cost=.839-(issued[g.equip.feet]?.staminaSaving??0)*garmentFit(g,g.equip.feet)
   g.stamina=Math.max(0,g.stamina-dt*cost/(1+.035*g.skill('fitness')))
   g.train('fitness',dt*.49)
 }

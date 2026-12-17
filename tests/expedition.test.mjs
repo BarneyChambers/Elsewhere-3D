@@ -9,6 +9,8 @@ import {panel} from '../src/panels.js'
 import {View} from '../src/renderer.js'
 import {Survivor} from '../src/survivor.js'
 import {world} from './fixture.mjs'
+import {dress} from '../src/wardrobe/wardrobe.js'
+import {wearOutfit,visibleWardrobe} from '../src/wardrobe/gameplay.js'
 
 const sdp=['v=0','m=application 9 UDP/DTLS/SCTP webrtc-datachannel','a=candidate:1 udp',''].join('\r\n')
 function peers(t){
@@ -131,6 +133,23 @@ test('a verified team exchanges positions, marks only by choice and visits a sha
   assert(sockets[0].closed)
   assert(!teammate(a)&&!rallyPoint(a))
   sockets[1].channel.onclose()
+  assert(!teammate(b)&&sockets[1].closed)
+})
+
+test('Team negotiates custom clothing, sends changes once and refuses malformed attire',async t=>{
+  const {a,b,connect,drain,sockets}=peers(t)
+  assert(wearOutfit(a,dress(36,123)))
+  await connect()
+  assert.deepEqual(teammate(b).wardrobe,visibleWardrobe(a))
+  assert(wearOutfit(a,dress(86,37,3)))
+  stepExpedition(a,.11);drain()
+  assert.deepEqual(teammate(b).wardrobe,visibleWardrobe(a))
+  stepExpedition(a,.11)
+  assert.deepEqual(sockets[0].channel.data.map(v=>JSON.parse(v)[0]),['position'])
+  assert(wearOutfit(a,null))
+  stepExpedition(a,.11);drain()
+  assert.equal(teammate(b).wardrobe,undefined)
+  sockets[1].channel.onmessage({data:JSON.stringify(['wardrobe','[12,0,-1,9999]'])})
   assert(!teammate(b)&&sockets[1].closed)
 })
 
