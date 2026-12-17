@@ -1,4 +1,5 @@
 import {Box3,Frustum,Matrix4,Vector3} from 'three'
+import {RoomShadow} from './room-shadow.js'
 import {geometry} from './actors.js'
 import {batchSphere} from './mesh.js'
 
@@ -38,19 +39,22 @@ function slab(){
 // Sectors only translate, so each local box is still axis-aligned after a
 // rebase. Keep Three's existing sphere check and sort key. Only suppress
 // meshes for this render pass, preserving the normal LOD and layer rules.
-export function installSectorCulling(scene,tiles,scenery){
+export function installSectorCulling(scene,tiles,scenery,lamp,roomExtent){
+  const room=new RoomShadow(lamp,roomExtent)
   const box=new Box3(),view=new Box3(),clip=new Matrix4(),frustum=new Frustum()
   const hidden=[],acrossX=slab(),acrossZ=slab()
-  let mask,ortho
-  function test(mesh,offset){
+  let mask,ortho,local
+  function test(mesh,offset,staticBatch=false){
     if(!mesh||!mesh.visible||!(mesh.layers.mask&mask)||!mesh.geometry.boundingBox)return
     box.copy(mesh.geometry.boundingBox).translate(offset)
     if(view.intersectsBox(box)&&frustum.intersectsBox(box)&&
-      (!ortho||acrossX.overlaps(box)&&acrossZ.overlaps(box)))return
+      (!ortho||acrossX.overlaps(box)&&acrossZ.overlaps(box))&&
+      (!local||!staticBatch||room.visible(mesh,offset)))return
     mesh.visible=false
     hidden.push(mesh)
   }
   scene.onBeforeRender=(_renderer,_scene,camera)=>{
+    local=room.begin(camera)
     mask=camera.layers.mask
     if(!(mask&7))return
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
@@ -71,10 +75,11 @@ export function installSectorCulling(scene,tiles,scenery){
       test(t.floor,p);test(t.glass,p)
       // Animated and restored impacts can cross the baked bounds.
       if(t.d.struck||t.d.felled)continue
-      test(t.base,p);test(t.near,p)
+      test(t.base,p,!t.d.breakage);test(t.near,p,!t.d.breakage)
     }
   }
   scene.onAfterRender=()=>{
+    if(local)room.end()
     for(const mesh of hidden)mesh.visible=true
     hidden.length=0
   }

@@ -38,7 +38,7 @@ test('the pinned schema and every registered renderer and test agree',async()=>{
   assert.equal(manifest.version,FABRIC_VERSION)
   assert.equal(manifest.installationVersion,INSTALLATION_VERSION)
   assert.equal(manifest.stairVersion,STAIR_VERSION)
-  assert.equal(manifest.digest,'37bf44047ed826346a78a27c2ec9221b51ac3bd85272c6df1f8b42630f150cf4')
+  assert.equal(manifest.digest,'ec2e3ec1f40d2ccbad5e3de32f58ac45d8a97f1df89b47eb5cb6a3af52dad8c6')
   for(const {geometry,test} of [...manifest.local,...Object.values(manifest.rows).flatMap(r=>r.generators)]){
     const [path,fn]=geometry.split('#')
     const module=await import(new URL(path,root))

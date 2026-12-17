@@ -6,7 +6,7 @@ import {installationCatalog} from '../Elsewhere/src/installation.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
 import {roomBatch} from '../src/interior.js'
-import {add,clamp,dist,dist2,heading,sub,tile} from '../src/geo.js'
+import {add,clamp,dist,dist2,facing,heading,sub,tile} from '../src/geo.js'
 import {livingSpace} from '../src/garage-space.js'
 import {unitAt,unitName} from '../src/room-power.js'
 import {doorTarget,interactionView} from '../src/targeting.js'
@@ -19,6 +19,18 @@ const campus=new World('Halcyon').university()
 const sites=[read('arcades'),read('bluehour'),read('lanterns'),{seed:'Architecture-55',p:[-278.623,278.542]},
   ...campus.buildings.filter(b=>['pavilion','arts'].includes(b.campus.role))
     .map(b=>({seed:'Halcyon',p:b.campus.centre}))]
+// Keep the reviewed framing for these rooms. The four bathing visits
+// also need to start within reach of the mixer, even at the widest angle.
+const reviewed={
+  bed:[0,'p0/0/0/ward/2t~bbaaaba/lot3-1',1,53.825676,76.119148,-1.227203,.478552],
+  recordSleeve:[0,'p0/0/0/ward/2t~bbaaaba/lot3-1',5,63.185676,64.159148,.436962,.559701],
+  speaker:[0,'p0/0/0/ward/2t~bbaaaba/lot5-0',1,64.039262,129.054266,-.351793,.263217],
+  throwPillow:[0,'p0/0/0/ward/2t~bbaaaba/lot5-0',1,64.559262,127.494266,-2.746288,.336779],
+  shower:[0,'p0/0/0/ward/2t~bbaaaba/lot5-0',1,55.979262,135.814266,-2.967608,-.023],
+  showerBath:[0,'p0/0/0/ward/2t~bbaaaba/lot5-0',4,50.120579,135.331538,-1.360689,.022],
+  bathtub:[0,'p0/0/0/ward/2t~bbaaabb/lot6-0',1,2.427808,145.029514,-1.414596,.383],
+  showerHead:[0,'p0/0/0/ward/2t~bbaaaba/lot3-1',1,57.800694,79.339659,-.896723,.003]
+}
 const best=new Map(),tries=new Map(),round=n=>Number(n.toFixed(6))
 for(const [site,start] of sites.entries()){
   const land=new Land(new World(start.seed)),g=new Game({...start,yaw:0},{mode:'explore',nonce:47})
@@ -34,6 +46,8 @@ for(const [site,start] of sites.entries()){
     const study={room:r,batches:[mesh],door,installed}
     let grid
     for(const key of keys){
+      const fixed=reviewed[key]
+      if(fixed&&(site!==fixed[0]||base.id!==fixed[1]||level!==fixed[2]))continue
       const score=best.get(key)?.pixels||0,n=tries.get(key)||0
       if(score>1650||score>185&&n>=4||score>=36&&n>=10)continue
       if(!grid){
@@ -43,6 +57,15 @@ for(const [site,start] of sites.entries()){
       }
       tries.set(key,n+1)
       const {selected:v}=focusInstallation(study,key)
+      if(fixed){
+        const [,,,x,z,yaw,pitch]=fixed,eye=[x,z]
+        const target=add(eye,facing(yaw),1)
+        const selected={...v,eye,target,height:1.569,focus:1.569-Math.tan(pitch),fov:57}
+        const pixels=visiblePixels({...study,selected},224,126)
+        const flat=unitAt(r,eye)
+        best.set(key,{pixels,row:[...fixed,base.name+(flat?' · '+unitName(flat):'')]})
+        continue
+      }
       // Show two different uses of the mechanism. Approach from the
       // public side and leave the leaf directly under the centre ray.
       if(key==='pocketDoor'||key==='slidingDoor'){

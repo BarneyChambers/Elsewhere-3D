@@ -113,7 +113,10 @@ option{background:var(--ink)}
 .slot.active{background:#852419e3;color:#ffdb71;border-color:#ffcb70}
 .slot b,.slot em{font:400 13px/1 var(--credit);color:#ffce71}
 kbd{background:#071c2ad6;color:#ffda90;border:1px solid #e7a45f99;border-radius:0}
-#prompts .action{background:linear-gradient(90deg,transparent,#082233ea 13%,#082233ea 87%,transparent);border-color:#f9bb55}
+/* A 512 × 1 swatch of #082233 at alpha 234, fading to zero over
+   13% at each end. Reuse the strip at any label width. Painting a
+   new gradient here stalls the first interaction on some GPUs. */
+#prompts .action{background:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAABCAYAAACouxZ2AAAANElEQVR42mPkUDJmYmBgYGZgYGChgGahghmDwe5RMApGwSgYBcMf/GFgYPhLJZqaZtHVbgAcoUJhrw5NAQAAAABJRU5ErkJggg==") center/100% 100% no-repeat;border-color:#f9bb55}
 #prompts kbd{color:#2d1a1b;background:#ffcc62}
 #messages>div,.photoTools,.photoFocus{background:#061e2be8;border-color:#f6b65080;color:#ffebc8}
 @media(min-aspect-ratio:18/10){

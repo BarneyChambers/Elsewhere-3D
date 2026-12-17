@@ -1,3 +1,4 @@
+import {supplied,washSource,showerRunning,runShower} from './shower.js'
 import {button} from './icons.js'
 
 // The backpack counts copies by item type. Keep one care record per type
@@ -52,24 +53,54 @@ export function advanceGarments(g,start,activity){
   }
 }
 
-export function garmentAction(g,command){
+// Prefer a worn garment. A player can choose another dirty item from
+// the backpack. The prompt always describes the exact cost of this press.
+function washItem(g){
+  if(g.mode!=='survival'||!g.bag.soap||g.benchmark)return
+  const dirty=id=>g.bag[id]&&g.garments[id]?.dirt
+  return types.find(id=>dirty(id)&&g.equip[clothing[id].slot]===id)||types.find(dirty)
+}
+export function showerLabel(g,f){
+  if(!supplied(g))return 'Shower · No water'
+  if(showerRunning(g)&&g.shower.id===f.id)return 'Turn shower off'
+  const id=washItem(g)
+  return id?'Wash '+clothing[id].name+' · 1 soap':f.name
+}
+export function useShower(g,f){
+  if(g.dead||g.health<=0)return
+  if(!supplied(g)){g.message('Mains water is off');return}
+  if(!washSource(g,f))return
+  if(showerRunning(g)&&g.shower.id===f.id){
+    g.shower=null
+    g.sound('light')
+    return
+  }
+  const id=washItem(g)
+  if(id)return garmentAction(g,'shower/'+id,f)
+  runShower(g,f)
+}
+
+export function garmentAction(g,command,fixture){
   if(g.mode!=='survival'||g.dead||g.health<=0||g.benchmark||g.trainTrip||typeof command!=='string')return false
   const [action,id]=command.split('/')
   if(command!==action+'/'+id||!types.includes(id)||!g.bag[id])return false
-  const row=g.garments[id],wash=action==='wash'
+  const row=g.garments[id],shower=action==='shower',wash=shower||action==='wash'
   if(!row||(wash?!row.dirt:!row.wear||!['cloth','linen'].includes(action)))return false
   if(g.swimming||g.air||g.flight||g.driving||g.pilot||g.attack||g.horde.nearest<2.16){
     g.message('Find a safe place on foot first')
     return false
   }
-  const cost=wash?{soap:-1,water:-1,empty:1}:{[action]:-1,thread:-1}
+  const tap=shower&&washSource(g,fixture)
+  if(shower&&!tap){g.message('Stand at a shower with running water');return false}
+  const cost=tap?{soap:-1}:wash?{soap:-1,water:-1,empty:1}:{[action]:-1,thread:-1}
   if(!g.exchange(cost)){
-    g.message(wash?'Need soap, clean water and room for an empty bottle':'Need twine and '+action)
+    g.message(tap?'Need soap':wash?'Need soap, clean water and room for an empty bottle':'Need twine and '+action)
     return false
   }
   if(wash){row.dirt=0;row.wet=100}
   else row.wear=0
-  g.sound(wash?'pour':'craft')
+  if(tap)runShower(g,tap)
+  else g.sound(wash?'pour':'craft')
   g.message(clothing[id].name+(wash?' washed · Dry it indoors or near a fire':' mended'))
   return true
 }
@@ -82,12 +113,14 @@ export function garmentNote(g,id){
 
 export function garmentPanel(g){
   if(g.mode!=='survival')return ''
+  const shower=types.some(id=>g.bag[id]&&g.garments[id]?.dirt)&&washSource(g)
   const rows=types.filter(id=>g.bag[id]).map(id=>{
     const r=g.garments[id]||fresh,info=clothing[id],bonus=id==='boots'?'running bonus':'insulation'
     const mend=material=>button('garment:'+material+'/'+id,'Mend with '+material,'craft')
     return '<div class="setting"><strong>'+info.name+(g.equip[info.slot]===id?' · Worn':'')+
       '</strong><b>'+Math.round(garmentFit(g,id)*100)+'% '+bonus+'</b></div>'+
       '<p class="note">'+garmentNote(g,id)+'</p>'+
+      (r.dirt&&shower?button('garment:shower/'+id,'Wash at shower · 1 soap','drop'):'')+
       (r.dirt?button('garment:wash/'+id,'Wash · 1 soap + 1 clean water','drop'):'')+
       (r.wear?mend('cloth')+mend('linen'):'')
   })

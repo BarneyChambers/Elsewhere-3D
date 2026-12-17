@@ -1,6 +1,7 @@
 import {portalIndices} from './mountain-pass.js'
 import * as THREE from 'three'
 import {T,Batch,STRIDE} from './mesh.js'
+import {syncShower,clearShower} from './shower-water.js'
 import {StairShade} from './stair-shade.js'
 import {buildPlot} from './garden-props.js'
 import {shelterObjects} from './shelter-care.js'
@@ -499,7 +500,7 @@ export class View {
     this.sources=[]
     this.flightFloors=new WeakMap()
     this.tiles=new Map();this.people=new Map();this.objects=new Map()
-    installSectorCulling(this.scene,this.tiles,this.scenery)
+    installSectorCulling(this.scene,this.tiles,this.scenery,this.roomLight,this.uniforms.roomExtent.value)
     this.trains=new Map()
     this.carriages=new Map()
     this.origin=[0,0];this.count=0;this.camDistance=3.18;this.scale=1;this.lastHeight=undefined
@@ -810,6 +811,7 @@ export class View {
     for(const entry of this.interiors.values())disposeRoom(entry)
     this.interiors.clear()
     this.stairShade.reset()
+    clearShower(this)
     this.flightFloors=new WeakMap()
     for(const k of [...this.tiles.keys()])this.removeTile(k)
     for(const a of this.people.values())a.dispose()
@@ -1096,6 +1098,7 @@ export class View {
     const lights=this.sources
     lights.length=0
     this.syncTiles(g,lights)
+    syncShower(this,g)
     let n=0
     for(const v of u.soles.value)v.w=0
     const body=(actor,state,h,show=true)=>{
@@ -1383,6 +1386,7 @@ export class View {
     this.roadEffects.draw(this,g)
     this.scene.updateMatrixWorld()
     if(g.photo&&g.torch&&g.photo.game.aim)u.lampAxis.value.fromArray(g.photo.game.aim.axis)
+    this.sunTriangles=this.roomTriangles=0
     if(q>0&&u.directSun.value>.012){
       const anchor=this.pos(g.p,g.flight&&g.space.get(g.p)?g.space.height(g.p):g.y)
       const l=this.lightCam
@@ -1390,7 +1394,9 @@ export class View {
       u.lightMatrix.value.multiplyMatrices(l.projectionMatrix,l.matrixWorldInverse)
       this.scene.overrideMaterial=this.depthMat
       gl.setRenderTarget(this.depth)
+      const before=gl.info.render.triangles
       gl.render(this.scene,l)
+      this.sunTriangles=gl.info.render.triangles-before
       u.shadowDepth.value=this.depth.depthTexture
       this.scene.overrideMaterial=null
     }
@@ -1405,7 +1411,9 @@ export class View {
         l.updateMatrixWorld()
         u.roomMatrix.value.multiplyMatrices(l.projectionMatrix,l.matrixWorldInverse)
         this.scene.overrideMaterial=this.depthMat
+        const before=gl.info.render.triangles
         gl.setRenderTarget(this.roomDepth);gl.render(this.scene,l)
+        this.roomTriangles=gl.info.render.triangles-before
         u.roomDepth.value=this.roomDepth.depthTexture
         this.scene.overrideMaterial=null
       }

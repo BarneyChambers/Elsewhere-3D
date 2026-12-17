@@ -94,7 +94,7 @@ for(const {id,title,shelf} of postcards){
       stats.homes++
       if(types[0]==='shelf'&&types[1]==='bed'&&types[2]==='kitchen')stats.commonStart++
       if(types.some(t=>/bath|toilet|shower|washbasin|cloakroom/i.test(t)))stats.bath++
-      if(types.includes('shower'))stats.shower++
+      if(types.includes('shower')||room.fittings?.some(f=>f.shower))stats.shower++
       if(types.includes('bed')||types.includes('cot'))stats.beds++
       if(types.some(t=>['kitchen','kitchenette','sinkUnit'].includes(t)))stats.kitchens++
     }

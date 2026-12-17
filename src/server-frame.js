@@ -2,6 +2,7 @@ import {dist2,facing,turn} from './geo.js'
 import {makeAnimal,species} from './habitats.js'
 import {infected} from './horde.js'
 import {openSource,pendingPanel} from './server-actions.js'
+import {showerRunning} from './shower.js'
 import {nearbyDoors} from './pocket-doors.js'
 
 // Generate geometry and rigs independently. Only simulation results cross
@@ -163,6 +164,9 @@ export function makeFrame(g,context={}){
   }
   const source=openSource(g),panel=pendingPanel(g)
   if(panel)frame.panel=panel
+  // Only the tap and expiry cross the wire. A missing value also
+  // cancels a predicted activation rejected by the host.
+  if(showerRunning(g))frame.shower={id:g.shower.id,until:round(g.shower.until)}
   channel('pack',select(g,packFields),22000)
   // These actions spend materials. Reconcile the journal and pack together,
   // including clearing a released shelter or a rejected predicted claim.
@@ -292,6 +296,9 @@ export function applyFrame(g,f,context={}){
   g.velocity=f.velocity;g.speed=f.speed
   g.clock=f.clock;g.time=f.time
   Object.assign(g,f.actor)
+  const fixture=f.shower&&g.space.nearby(g.p,'fixtures',12,g.space.room(g.p,g.y)).find(v=>
+    v.type==='shower'&&v.id===f.shower.id)
+  g.shower=fixture?{id:fixture.id,room:fixture.room,until:f.shower.until}:null
   if(f.dead&&!g.dead)g.die()
   if(f.pack){
     refresh=JSON.stringify(g.bag)!==JSON.stringify(f.pack.bag)||JSON.stringify(g.equip)!==JSON.stringify(f.pack.equip)

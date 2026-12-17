@@ -1,3 +1,4 @@
+import {washroomFit} from '../Elsewhere/src/installation.js'
 import {basis,hash,normal,random} from './geo.js'
 import {item,overlap} from './interior-space.js'
 import {fitKitchen} from './interior-services.js'
@@ -164,7 +165,10 @@ export function flatFittings(z,splits,ceiling,pass){
   // landing. Its shaft and the kitchen supply use the building seed.
   const wc=stack(2.24,2.37),wet=stack(2.322,2.391),back=d-wet
   const returnWidth=wet-gap-1.5*t
-  put('bath',.605,d-wet/2,reverse(v),1.93,.737,1.988,{group:'bathroom',stack:b.stack})
+  const bath=put('bath',.605,d-wet/2,reverse(v),1.93,.737,1.988,{group:'bathroom',stack:b.stack})
+  // Shower over a flush drain. It shares the tiled wall and the bath's
+  // ID, without adding an obstacle between the vanity and the door.
+  bath.shower=item('shower',pos(wc-.665,back+t),u,.85,t,2.25,{levelEntry:true,fit:washroomFit(b,.85,.916),stack:b.stack,wing:unit,entrance:pos(wc-.665,back+.81)})
   partition((wc+t)/2,back,u,wc-t,'tile')
   partition(wc-t/2,back+(t+returnWidth)/2,v,returnWidth,'tile',{frame:'bathroom'})
   rooms.push({role:'bathroom',unit,p:pos((wc+t)/2,d-wet/2),u,w:wc-t,d:wet-t,gate:v,kind:'tile',

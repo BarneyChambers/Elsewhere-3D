@@ -159,3 +159,102 @@ test('all rejected boxes really miss the sun, mirror, camera, room or beam frust
   }
   assert(rejected>300&&kept>100)
 })
+
+function litCorner(){
+  const scene=new Scene(),group=new Group(),m=new Batch()
+  scene.add(group)
+  // A stair, a whole lower floor, and the adjoining houses.
+  m.box([0,0],2.95,1,.54,2,0xaa8877)
+  m.box([0,0],-.3,3,2,3,0x444444)
+  for(let i=0;i<400;i++)m.box([(i%20)-10,7+(i/20|0)],0,.49,4,.49,0x997733)
+  const base=new Mesh(sectorGeometry(m.bake(),true))
+  base.layers.enable(1)
+  group.add(base)
+  const light=new PerspectiveCamera(151,1,.145,22)
+  light.position.set(0,5.33,0)
+  light.layers.set(1);light.rotation.x=-Math.PI/2
+  const extent={x:-3,y:-3,z:3,w:3}
+  const tile={group,d:{},base}
+  installSectorCulling(scene,new Map([['0:0',tile]]),undefined,light,extent)
+  return {scene,tile,light,extent}
+}
+
+test('an upstairs lamp submits the local stair and drops geometry beyond the receivers only on its own pass',()=>{
+  const {scene,tile,light,extent}=litCorner()
+  const {base,group}=tile,g=base.geometry
+  const clip=()=>{
+    const part=base.geometry
+    assert.ok(base.visible)
+    assert(part.attributes.position===g.attributes.position)
+    assert.equal(part.index.count,30)
+    assert.deepEqual(part.index.array,g.index.array.slice(0,30))
+    return part
+  }
+  let cut
+  pass(scene,light,()=>{cut=clip()})
+  assert(base.geometry===g)
+  pass(scene,light,()=>assert(clip()===cut))
+  pass(scene,light.clone(),()=>assert(base.geometry===g))
+  group.position.set(128,0,-128)
+  light.position.add(group.position)
+  extent.x+=128;extent.z+=128;extent.y-=128;extent.w-=128
+  pass(scene,light,()=>assert(clip()===cut))
+  for(const key of ['felled','struck','breakage']){
+    tile.d[key]=[{}]
+    pass(scene,light,()=>assert(base.geometry===g))
+    delete tile.d[key]
+  }
+  let released=false
+  cut.addEventListener('dispose',()=>{released=true;assert.equal(Object.keys(cut.attributes).length,0)})
+  light.position.y-=3
+  pass(scene,light,()=>{
+    assert.equal(base.geometry.index.array[0],g.index.array[30])
+    assert(released)
+  })
+  let last
+  pass(scene,light,()=>{last=base.geometry})
+  released=false
+  last.addEventListener('dispose',()=>{released=true})
+  g.dispose()
+  assert(released)
+  assert(base.geometry===g)
+})
+
+test('large sectors keep crossing triangles, storm margin and original indices while an upstairs cut is built',()=>{
+  const {scene,tile,light,extent}=litCorner()
+  const {base}=tile,m=new Batch()
+  // These faces straddle the light without a vertex in its footprint.
+  m.box([0,0],3.1,50,.18,49,0x111111)
+  m.box([3.63,0],4,.21,.4,.2,0x222222,T.frond)
+  for(let i=0;i<6500;i++)m.box([12+i%34,7+(i%12)],3,.5,2,.5,0x444444)
+  m.box([0,-2],3,.75,.21,.61,0x111111)
+  const full=base.geometry=sectorGeometry(m.bake(),true),indices=full.index.array
+  assert(indices instanceof Uint32Array)
+  // All four vertical faces of the oversize box are outside the beam.
+  const expected=new Uint32Array([...indices.slice(24,60),...indices.slice(-30)])
+  let seen=0
+  for(let i=0;i<7;i++)pass(scene,light,()=>{
+    assert(base.visible)
+    if(base.geometry===full){assert.equal(seen,0);return}
+    assert(i>0)
+    const cut=base.geometry.index
+    assert.equal(cut.count,expected.length)
+    assert.deepEqual(cut.array,expected)
+    seen++
+  })
+  assert(seen>0)
+  assert(base.geometry===full)
+  // Invalidate after a move and again while the rebuild is under way.
+  extent.z=57;extent.w=37
+  pass(scene,light,()=>assert(base.geometry===full))
+  extent.z=12.5
+  for(let i=0;i<7;i++)pass(scene,light,()=>{
+    if(i===6){
+      assert(base.geometry.index.count>expected.length)
+      assert(base.geometry.index.count<indices.length*.3)
+    }
+  })
+  full.attributes.position.data.needsUpdate=true
+  pass(scene,light,()=>assert(base.geometry===full))
+  full.dispose()
+})

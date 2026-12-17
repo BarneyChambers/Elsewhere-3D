@@ -1,5 +1,8 @@
-import {at,basis,scale} from './geo.js'
+import {at,basis,scale,TAU} from './geo.js'
 import {T} from './mesh.js'
+import {bathLinen} from './bath-linen.js'
+import {fittingFrame} from './fitting-tools.js'
+import {showerFitting} from './shower-fitting.js'
 import {displayCase} from './interior-stock.js'
 
 const ivory=0xede4cd,chrome=0xb0bcbc,iron=0x383d40,glass=0x748e91,slate=0x526562
@@ -20,11 +23,89 @@ export function bathFloor(m,room,style){
   m.box(q(0,.15),y+2.371,.59,.045,.245,0xf8d496,T.light,u,true)
 }
 
-export function drawFitting(m,f,y,style,timber,visited=0){
+// A rounded vessel with a rolled edge, a sloping inside and a button waste.
+// Crowded floors retain the outline and waste with fewer concentric rings.
+function vanityBowl(m,f,y,cx){
+  const {pt,inset}=fittingFrame(m,f,y)
+  const n=m.dense?7:m.lightDetail?9:22,first=m.n
+  const profiles=m.lightDetail?[[.199,.133,.848],[.26,.178,.937],[.214,.129,.937],[.081,.05,.857]]:
+    [[.196,.122,.848],[.237,.16,.87],[.259,.178,.922],[.259,.178,.943],
+     [.247,.165,.947],[.236,.15,.933],[.179,.13,.88],[.069,.06,.856]]
+  let last
+  for(const [rx,rz,height] of profiles){
+    const ring=[]
+    for(let i=0;i<n;i++){
+      const a=i*TAU/n
+      ring.push(pt(cx+rx*Math.cos(a),-.01+rz*Math.sin(a),height))
+    }
+    if(last)for(let i=0;i<n;i++){
+      const j=(i+1)%n
+      m.quad(last[i],ring[i],ring[j],last[j],ivory,T.porcelain)
+    }
+    last=ring
+  }
+  const centre=pt(cx,-.01,.854)
+  for(let i=0;i<n;i++)m.tri(last[i],centre,last[(i+1)%n],ivory,T.porcelain)
+  inset(cx,-.01,.857,.029,iron,T.metal,8)
+  inset(cx,-.01,.859,.023,chrome,T.metal,8)
+  m.observe?.(first,'bathroomSink')
+}
+
+// The handle and pump sit where a hand can reach them from the aisle.
+// Drop small trim first in a subdivided block.
+function mixer(g,cx,spot,detail){
+  const {pole,rod,disc,box}=g
+  const bottle=cx+.296
+  pole(cx,-.229,.851,.186,.024,chrome,T.metal,9)
+  rod(cx,-.229,1.017,cx,-.046,1.014,.019,chrome,T.metal,9)
+  pole(cx,-.046,.986,.046,.019,chrome,T.metal,8)
+  pole(bottle,.084,.852,.11,.034,spot,T.glass,8)
+  pole(bottle,.084,.957,.038,.018,iron,T.metal,7)
+  if(!detail)return
+  pole(cx,-.229,.851,.014,.04,chrome,T.metal,12,.033)
+  pole(cx,-.229,1.037,.005,.022,iron,T.metal,10)
+  pole(cx,-.229,1.042,.024,.023,chrome,T.metal,10)
+  box(cx,-.184,1.056,.035,.012,.121,chrome,T.metal,0,true)
+  disc(cx-.005,-.204,1.049,.0036,0xa73423,T.enamel,6)
+  disc(cx+.005,-.204,1.049,.0036,0x2b5c86,T.enamel,6)
+  pole(cx,-.046,.982,.005,.017,iron,T.metal,8)
+  box(bottle,.101,.992,.022,.012,.066,iron,T.metal,0,true)
+  g.face(bottle,.119,.876,.042,.049,ivory,T.paper)
+}
+
+function toiletSeat(g,x){
+  const {pt,m,inset,pole,box}=g
+  // Water set below the seat. Connect the inner rim to the bowl instead
+  // of painting a dark circle across a solid top.
+  const n=g.m.lightDetail?9:18
+  const profiles=[[.197,.185,.408],[.209,.212,.419],[.207,.209,.455],
+    [.15,.163,.458],[.143,.157,.436],[.119,.122,.36],[.076,.086,.311]]
+  let last
+  for(const [rx,rz,h] of profiles){
+    const ring=[]
+    for(let i=0;i<n;i++){
+      const a=i*TAU/n
+      ring.push(pt(x+rx*Math.cos(a),.096+rz*Math.sin(a),h))
+    }
+    if(last)for(let i=0;i<n;i++){
+      const j=(i+1)%n
+      const color=h<.38?0xbbbdb6:h<.436?ivory:0xf5edda
+      m.quad(last[i],ring[i],ring[j],last[j],color,T.porcelain)
+    }
+    last=ring
+  }
+  inset(x,.096,.314,.089,0x637576,T.glass,n)
+  for(const s of [-1,1])pole(x+s*.104,-.09,.398,.055,.018,chrome,T.metal,6)
+  box(x,-.1,.447,.342,.346,.026,0xe2dccb,T.porcelain,0,true)
+  g.face(x,-.086,.477,.304,.295,ivory,T.porcelain)
+}
+
+export function drawFitting(m,f,y,style,timber,visited=0,brief){
   const witness=m.n
   const {type,p,u,w,d,h}=f,pt=basis(p,u)
   const {ink,spot,trim}=style
-  const box=(x,z,a,b,c,e,color,tex=T.wood)=>m.box(pt(x,z),y+a,b,c,e,color,tex,u,true)
+  const underside=!(f.shower&&m.dense)
+  const box=(x,z,a,b,c,e,color,tex=T.wood)=>m.box(pt(x,z),y+a,b,c,e,color,tex,u,underside)
   const pole=(x,z,a,height,r,c,tex=T.metal,n=8,r2=r)=>m.pole(pt(x,z),y+a,height,r,c,tex,n,r2)
   const beam=(x,z,a,X,Z,A,r,c)=>m.beam(at(pt(x,z),y+a),at(pt(X,Z),y+A),r,c,T.metal,6)
   const pad=(x,z,a,b,e,c,tex=T.cloth)=>m.flat(pt(x,z),u,y+a,b,e,c,tex)
@@ -120,12 +201,21 @@ export function drawFitting(m,f,y,style,timber,visited=0){
   if(type==='bath'||type==='washbasin'){
     const compact=type==='washbasin',back=-d/2
     const cx=w*.228,tx=-w*.245
+    const g=fittingFrame(m,f,y),detail=!m.lightDetail&&!f.wing
     // Tiled service wall and a mirrored medicine cabinet.
     box(0,back+.038,0,w,h,.066,compact?slate:0xc0c7bd,T.wallTile)
     box(0,back+.081,1.038,w,.056,.021,ink,T.porcelain)
+    const cabinet=m.n
     box(cx,back+.133,1.139,.646,.677,.127,trim)
     box(cx,back+.204,1.176,.587,.605,.021,glass,T.glass)
     box(cx,back+.22,1.133,.68,.039,.164,ivory,T.porcelain)
+    if(!m.lightDetail){
+      // Two separate leaves, routed pulls and a small top valance.
+      g.face(cx-.093,back+.216,1.176,.005,.605,iron,T.metal)
+      for(const s of [-1,1])box(cx-.093+s*.024,back+.222,1.215,.009,.109,.013,chrome,T.metal)
+      box(cx,back+.171,1.806,.67,.035,.197,trim)
+    }
+    m.observe?.(cabinet,'medicineCabinet')
     const basin=m.n
     // Vanity, enamel basin and steel mixer.
     box(cx,-.038,.064,.673,.709,.514,timber)
@@ -134,43 +224,32 @@ export function drawFitting(m,f,y,style,timber,visited=0){
       box(cx+.162*a,.226,.117,.31,.576,.028,ink)
       box(cx+.061*a,.25,.56,.029,.084,.027,chrome,T.metal)
     }
-    box(cx,-.01,.849,.521,.064,.357,0xdfe1d5,T.porcelain)
-    pad(cx,-.01,.916,.436,.274,glass,T.glass)
-    pole(cx,-.213,.851,.188,.021,chrome)
-    beam(cx,-.213,1.036,cx,-.058,1.036,.019,chrome)
-    pole(cx+.274,.078,.857,.116,.037,spot,T.glass)
-    pole(cx+.274,.078,.96,.045,.021,ivory)
+    vanityBowl(m,f,y,cx)
+    mixer(g,cx,spot,detail)
     m.observe?.(basin,'basin')
     const toilet=m.n
     // Cistern, flush button and a flared ceramic pedestal.
     box(tx,back+.183,.308,.427,.482,.202,ivory,T.porcelain)
     box(tx,back+.184,.789,.46,.044,.213,ivory,T.porcelain)
     pole(tx,back+.184,.834,.01,.042,chrome)
-    pole(tx,.107,.017,.303,.152,ivory,T.porcelain,10,.113)
-    pole(tx,.107,.21,.206,.125,ivory,T.porcelain,12,.218)
-    pole(tx,.107,.416,.04,.228,0xe1dfd1,T.porcelain,12)
-    pole(tx,.107,.456,.002,.159,0x556265,T.glass,12)
-    box(tx,-.115,.418,.366,.043,.108,ivory,T.porcelain)
+    if(detail){
+      g.pole(tx,.096,.017,.24,.151,ivory,T.porcelain,14,.112,false)
+      g.pole(tx,.096,.218,.197,.112,ivory,T.porcelain,18,.196,false)
+      toiletSeat(g,tx)
+    }else{
+      pole(tx,.107,.017,.303,.152,ivory,T.porcelain,10,.113)
+      pole(tx,.107,.21,.206,.125,ivory,T.porcelain,12,.218)
+      pole(tx,.107,.416,.04,.228,0xe1dfd1,T.porcelain,12)
+      pole(tx,.107,.456,.002,.159,0x768783,T.glass,12)
+      box(tx,-.115,.418,.366,.043,.108,ivory,T.porcelain)
+    }
     m.observe?.(toilet,'toilet')
-    beam(tx-.214,back+.138,1.434,tx+.214,back+.138,1.434,.018,chrome)
-    box(tx,back+.15,1.123,.29,.33,.044,spot,T.knit)
-    box(tx,back+.175,1.157,.291,.024,.008,ivory,T.cloth)
+    bathLinen(m,f,y,style,brief)
+    if(f.shower)showerFitting(m,f.shower,y,style,brief)
     return true
   }
   if(type==='shower'){
-    box(0,0,.018,w,.088,d,ivory,T.porcelain)
-    pad(0,0,.108,w-.094,d-.11,slate,T.wallTile)
-    pole(.175,.269,.109,.009,.051,chrome)
-    box(0,-d/2+.04,.097,w,h-.1,.068,0x86a9a3,T.wallTile)
-    pole(.056,-.412,.921,1.067,.018,chrome)
-    beam(.056,-.412,1.978,.056,-.16,1.978,.018,chrome)
-    pole(.056,-.16,1.896,.092,.118,chrome,T.metal,9,.025)
-    box(.056,-.397,.89,.25,.074,.066,chrome,T.metal)
-    for(const z of [-.45,.46])pole(w/2-.021,z,.108,1.99,.019,chrome)
-    box(w/2-.021,0,.115,.022,1.946,.915,glass,T.frosted)
-    beam(-.415,.451,2.092,.415,.451,2.092,.015,chrome)
-    for(let j=0;j<6;j++)box(-.39+j*.041,.449+.034*(j%2),.179,.06,1.911,.038,j%2?ink:scale(ink,1.27),T.curtain)
-    m.observe?.(witness,'shower')
+    showerFitting(m,f,y,style,brief)
     return true
   }
   if(type==='screen'){

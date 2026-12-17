@@ -45,6 +45,11 @@ export function checkControls(game,r,source,grid,report,postcard){
   for(const f of r.fittings){
     if(f.outerwear||f.type==='mailboxes'||f.type==='fridge'&&f.wing)
       check(loot.find(i=>dist2(i.p,f.p)<1e-6),grid.approach(f),f.type)
+    if(f.type==='shower'||f.shower){
+      const mixer=f.shower||f
+      const control=fixtures.find(i=>i.type==='shower'&&dist2(i.p,mixer.p)<.46**2)
+      check(control,grid.approach(mixer),mixer.levelEntry?'wetRoom':mixer.fit.kind==='bath'?'showerBath':'shower')
+    }
     if(f.hob!=null){
       for(const [type,k] of [['water','sink'],['stove','hob']]){
         const p=add(f.p,f.u,f[k])

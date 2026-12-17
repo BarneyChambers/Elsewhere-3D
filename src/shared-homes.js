@@ -1,4 +1,4 @@
-import {floorWings} from '../Elsewhere/src/installation.js'
+import {floorWings,washroomFit} from '../Elsewhere/src/installation.js'
 import {random} from './geo.js'
 import {item,overlap} from './interior-space.js'
 import {privateRoom} from './room-runs.js'
@@ -47,7 +47,9 @@ function studio(wing,b,ceiling,bedKind){
     // perpendicular to the main one and the two leaves have separate sills.
     const wc=r(2.186,2.328),depth=r(2.356,2.48),opening=framedOpening
     const front=d-depth,runWidth=depth-opening-1.5*casing
-    put('bath',.536,d-depth/2,reverse(v),1.926,.737,1.988,{group:'bathroom'})
+    const bath=put('bath',.536,d-depth/2,reverse(v),1.926,.737,1.988,{group:'bathroom'})
+    bath.shower=item('shower',pos(wc-.654,front+casing),u,.85,casing,2.25,
+      {levelEntry:true,fit:washroomFit({...b,seed:wing.seed},.85,.916),stack:wing.seed,wing:wing.key,entrance:pos(wc-.654,front+.81)})
     put('partition',(wc+casing)/2,front,u,wc-casing,casing,ceiling,{kind:'tile'})
     put('partition',wc-casing/2,front+(casing+runWidth)/2,v,
       runWidth,casing,ceiling,{kind:'tile',frame:'bathroom'})
