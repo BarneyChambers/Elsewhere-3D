@@ -298,7 +298,7 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 
 ### Interior plans
 
-- **Docs** [Architecture and interiors handoff](docs/Architecture-handoff.md)
+- **Docs** [Architecture and interiors handoff](docs/Architecture-handoff.md) · [Fitted floor survey](docs/Interior-fitted.json)
 
 Fit households and workplaces to the walkable polygon and the [shared household brief](https://github.com/BarneyChambers/Elsewhere/blob/main/src/dwellings.js). Check stairs, doorways and the line of sight to each appliance before furnishing the next space.
 
