@@ -1,16 +1,17 @@
 import {Form,mix,panel as M,ring,signed,v} from './infected-form.js'
 
 import {portrait} from './infected-head.js'
+import {infectedFemale} from './infected-identity.js'
 
 // Width of the chest, torso depth, forward shift, and limb girth.
 // The four patterns fit the four armatures in crowd.library order.
 export const cuts=[
-  [1,1,-16,.97],[.86,.93,-4,.88],[1.13,1.15,-25,1.1],[1.065,1.09,4,1.03]
+  [1,1,-16,.97],[.86,.93,-4,.88],[1.13,1.15,-25,1.1],[.954,1,4,.966]
 ]
 
 export const fittings=cuts.map(([sx,sz,z0],model)=>{
   const waist=[987,909,964,1004][model],rise=[1429,1265,1431,1460][model]-waist
-  return {sx,sz,z0,waist,rise}
+  return {sx,sz,z0,waist,rise,female:infectedFemale(model)}
 })
 
 // Advance the next angle on either contour. Keep the last vertex on
@@ -183,7 +184,7 @@ const boots=[
   [-136,172,65,-51],[-104,133,55,-23],[-155,199,79,-58],[-148,150,72,-59]
 ]
 
-function boot(b,id,side){
+export function boot(b,id,side){
   const foot=id+'Foot',toe=id+'ToeBase'
   const ankle=b.anchor[foot],[heel,tip,wide,z0]=boots[b.model]
   const n=b.count(14,8,4)
@@ -373,14 +374,14 @@ function coat(b,seam,waist){
 function torso(b){
   const {model}=b,[width,depth,z0]=cuts[model]
   const waist=b.anchor.Hips.y+[6,7,32,12][model],nape=b.anchor.neck.y
-  const rise=nape-waist,hips=b.bone('Hips'),female=model===1
+  const rise=nape-waist,hips=b.bone('Hips'),female=infectedFemale(model)
   const lift=t=>waist+rise*t+Math.max(0,t-.58)*166
   // The source shoulder joint can pitch through almost eighty degrees.
   // Blend ribcage and nape instead of folding the placket back through
   // the stomach when a pursuer hunches.
   const body=t=>t<.156?b.bone('Hips','Spine02',Math.max(0,t/.156)):
     b.bone('Spine02','neck',Math.min(1,(t-.156)*1.016))
-  const arc=b.count(20,12,8),scale=female?.889:width
+  const arc=b.count(20,12,8),scale=female?width*1.034:width
   const spine=b.bone('neck','Head',.342)
   const trouser=(t,w,d,shade)=>ring(b.count(16,10,6),(s,c)=>{
     const u=signed(s,.818)

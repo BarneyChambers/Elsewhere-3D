@@ -1,79 +1,23 @@
-import {contains,dist2,hash,clamp,roll} from '../geo.js'
+import {contains,dist2,hash,clamp,roll,segDist2} from '../geo.js'
 import {celestial,forecast} from '../climate.js'
 import {climate} from '../regions.js'
 import {outfits} from '../professions.js'
 import {presets} from './catalogue.js'
-import {clothingKey,selectPreset} from './distributions.js'
+import {clothingKey,militaryPreset,selectPreset} from './distributions.js'
 import {regions,regionFor,regionName} from './regions.js'
-
-// The atlas already has an extensible tag contract. Look at the purpose of
-// a site before the shell of its building, then the surrounding land use.
-const aliases={
-  residential:'house apartments terrace residential detached semidetached_house bungalow',
-  hospital:'hospital clinic veterinary medical pharmacy doctors dentist healthcare',
-  airport:'airport terminal aerodrome helipad heliport hangar',
-  military:'military barracks base naval_base airbase',
-  construction:'construction builder builders_yard',
-  police:'police police_station sheriff',
-  prison:'prison jail detention_centre',
-  farm:'farm farmhouse farmyard farmland orchard vineyard allotments barn stable meadow',
-  restaurant:'restaurant pub cafe refectory dining canteen bakery kitchen',
-  fast_food:'fast_food ice_cream',
-  beach:'beach beach_resort swimming_pool',
-  church:'church cathedral chapel abbey',
-  ski:'ski ski_resort ski_school skiing snowboard snowboarding',
-  financial:'financial financial_district bank office insurance commercial government',
-  retail:'retail supermarket clothes electronics books mall marketplace convenience',
-  industrial:'industrial factory workshop warehouse mill plant substation wastewater_plant',
-  wedding:'wedding wedding_venue banquet_hall',
-  stadium:'stadium sports_centre pitch ice_rink arena',
-  research:'science research laboratory research_institute',
-  spaceport:'spaceport cosmodrome launchpad space_centre',
-  fire_station:'fire_station ambulance_station',
-  university:'university college library school campus dormitory',
-  mine:'mine mineshaft quarry',
-  garage:'garage garages auto car_repair car_parts tyres car_wash fuel',
-  maritime:'harbour marina pier dock lighthouse ferry_terminal shipyard port',
-  post_office:'post_office post_box depot sorting_office',
-  transit:'station subway_entrance bus_station train_station tram_stop bus_stop halt',
-  gym:'gym fitness_centre martial_arts boxing',
-  circuit:'raceway karting motocross motor',
-  alpine:'alpine_hut mountain_pass',
-  wilderness:'wood forest camp_site cabin nature_reserve ranger_station',
-  festival:'festival fairground',
-  costume_shop:'costume costume_shop fancy_dress',
-  amusement_park:'amusement_park theme_park',
-  entertainment:'bar cinema theatre studio nightclub concert_hall arts_centre music_venue',
-  ceremonial:'memorial museum palace monument'
-}
-const trades=new Map()
-for(const [environment,names] of Object.entries(aliases)){
-  for(const name of names.split(' '))trades.set(name,environment)
-}
-export function featureEnvironment(t,feature={}){
-  if(t.military||t.landuse==='military')return 'military'
-  if(t.amenity==='place_of_worship'&&t.religion==='christian')return 'church'
-  if(t.aeroway==='spaceport'||t['space:facility'])return 'spaceport'
-  if(t.aeroway)return 'airport'
-  if(t['piste:type']||t.aerialway)return 'ski'
-  for(const value of [feature.campus?.role,t.amenity,t.shop,t.office,t.tourism,t.leisure,t.sport,
-    t.man_made,t.highway,t.railway,t.building,t.natural,t.landuse,t.historic]){
-    if(trades.has(value))return trades.get(value)
-  }
-  if(feature.port)return 'maritime'
-  if(feature.campus)return 'university'
-  if(t.shop)return 'retail'
-  if(t.office)return 'financial'
-  if(t.power)return 'industrial'
-  if(t.railway)return 'transit'
-}
+import {featureEnvironment,catchment,trades} from './sites.js'
+export {featureEnvironment,catchment}
 
 // Build once per owning sector. Use exact source IDs for household and
 // gathering spawns before trying distance. Never inspect adjoining sectors.
 const surveys=new WeakMap()
+const generic=new Set(['residential','retail','financial'])
+const enclosed=(p,f)=>contains(p,f.p)&&!f.holes?.some(h=>contains(p,h))
+const restricted=t=>t.landuse==='military'||['barracks','military'].includes(t.building)||
+  !!t.military&&!['no','abandoned','disused'].includes(t.military)
 function survey(d){
   if(surveys.has(d))return surveys.get(d)
-  const sites=[],areas=[],byId=new Map()
+  const sites=[],areas=[],bases=[],byId=new Map()
   const entry=id=>{
     if(!byId.has(id))byId.set(id,{id})
     return byId.get(id)
@@ -84,56 +28,93 @@ function survey(d){
     const site=entry(f.id)
     Object.assign(site,{environment,hazard:tags.hazard,faction:tags.faction})
     if(f.kind==='point'&&f.p?.length)sites.push({site,p:f.p[0]})
-    if(f.kind==='area'&&f.p?.length)areas.push({site,f,rank:tags.building?2:tags.landuse?0:1})
+    if(f.kind==='area'&&f.p?.length){
+      areas.push({site,f,rank:tags.building?2:tags.landuse||tags.natural?0:1})
+      if(restricted(tags))bases.push(f)
+    }
   }
   for(const r of d.rooms||[]){
     const site=entry(r.id)
     site.brief=r.brief
     // A commercial shell may have a restaurant, bank or independent repair
     // shop. Use the tenant resolved by the interior planner where possible.
-    site.environment=r.company===1?'airport':r.company===7?'entertainment':
-      trades.get(r.workplace?.kind)||trades.get(r.business)||site.environment||(r.campus?'university':undefined)
+    const tenant=trades.get(r.workplace?.kind)||trades.get(r.business)
+    if(!site.environment||generic.has(site.environment)||tenant&&!generic.has(tenant))
+      site.environment=r.company===1?'airport':r.company===7?'entertainment':
+        tenant||site.environment||(r.campus?'university':undefined)
   }
   for(const door of d.doors||[]){
     const site=entry(door.id)
-    site.environment??=featureEnvironment(door.tags||{})||trades.get(door.kind)
+    const purpose=featureEnvironment(door.tags||{})||trades.get(door.kind)
+    if(!site.environment||purpose&&!generic.has(purpose))site.environment=purpose
     if(door.p&&(site.environment||site.brief))sites.push({site,p:door.p})
   }
-  const survey={byId,sites,areas}
+  const survey={byId,sites,areas,bases}
   surveys.set(d,survey)
   return survey
+}
+export function inMilitaryZone(d,p){
+  return !!d&&survey(d).bases.some(f=>enclosed(p,f))
 }
 function localSite(d,id,p,source){
   const {byId,sites,areas}=survey(d)
   const owner=byId.get(source??id.replace(/\/(front|resident)$/,''))
-  let near,area,range=23**2
+  let near,area,range=23**2,venue,influence=0
+  const consider=(site,distance2)=>{
+    const reach=catchment[site.environment]
+    if(!reach||distance2>=reach**2)return
+    const weight=1-Math.sqrt(distance2)/reach
+    if(weight>influence||weight===influence&&site.id<venue?.id){venue=site;influence=weight}
+  }
+  const boundary=(site,points)=>{
+    let closest=Infinity
+    for(let i=0,j=points.length-1;i<points.length;j=i++)closest=Math.min(closest,segDist2(p,points[j],points[i]))
+    consider(site,closest)
+  }
+  for(const v of d.nearbySites||[]){
+    if(v.p.length===1)consider(v,dist2(p,v.p[0]))
+    else boundary(v,v.p)
+  }
   for(const s of sites){
     const dist=dist2(p,s.p)
+    if(s.site!==owner)consider(s.site,dist)
     if(dist<range||dist===range&&s.site.id<near?.id){near=s.site;range=dist}
   }
   for(const candidate of areas){
     const {f,rank}=candidate
+    const casts=catchment[candidate.site.environment]&&candidate.site!==owner
+    const inside=casts&&enclosed(p,f)
+    if(casts&&!inside)boundary(candidate.site,f.p)
     if(area&&(area.rank>rank||area.rank===rank&&area.f.id<f.id))continue
-    if(contains(p,f.p)&&!f.holes?.some(h=>contains(p,h)))area=candidate
+    if(casts?inside:enclosed(p,f))area=candidate
   }
   // A small shop inside a precinct can have its own workers. The sector's
   // military boundary takes priority over an anonymous storage building.
   const zone=area?.site
   const base=owner||near||zone
-  const environment=owner?.environment||(area?.rank===0&&zone.environment!=='military'&&near?.environment)||
-    zone?.environment||near?.environment
-  return {environment,brief:base?.brief,hazard:base?.hazard||zone?.hazard,faction:base?.faction||zone?.faction}
+  const address=owner?.environment||zone?.environment
+  // An open street through a land-use polygon can still be near a station.
+  // Let distance govern this instead of switching to 100% at the 23 m
+  // entrance lookup. Named workplaces and indoor residents take precedence.
+  const openGround=area?.rank===0&&!owner?.environment&&zone.environment!=='military'
+  const nearby=venue&&!id.endsWith('/resident')&&
+    (openGround||!address||generic.has(address)||address==='wilderness')
+  const environment=owner?.environment||(openGround&&near?.environment)||zone?.environment||near?.environment
+  return {environment,nearby:nearby?venue.environment:undefined,proximity:nearby?influence:1,brief:base?.brief,
+    hazard:base?.hazard||zone?.hazard,faction:base?.faction||zone?.faction}
 }
 
 export function clothingContext(d,id,p,source){
-  const {environment,brief={},hazard,faction}=localSite(d,id,p,source)
+  const {environment,nearby,proximity,brief={},hazard,faction}=localSite(d,id,p,source)
+  const militaryZone=inMilitaryZone(d,p)
   const {town,language,metro}=d.census||{}
   const {biome,temperature,moisture,elevation}=d.env||{}
   const rural=brief.rural??(!metro&&!d.doors?.length)
   const density=brief.density??clamp((d.streets?.residents||0)/850+(metro?.3:0))
-  return {environment:environment||(d.planes?.length?'airport':d.quays?.length?'maritime':
+  const place=militaryZone?'military':environment==='military'?undefined:environment
+  return {environment:place||(d.planes?.length?'airport':d.quays?.length?'maritime':
     d.pass||biome==='alpine'?'alpine':['forest','taiga'].includes(biome)?'wilderness':'residential'),
-    town,language,density,rural,wealth:brief.wealth,coast:brief.coast||!!d.quays?.length,
+    militaryZone,nearby,proximity,town,language,density,rural,wealth:brief.wealth,coast:brief.coast||!!d.quays?.length,
     activity:brief.activity,hazard,faction,biome,temperature,moisture,elevation}
 }
 
@@ -172,8 +153,12 @@ export function infectionStage(key,days){
   const age=(days+.7*roll(key,71))*(.68+.93*roll(key,72))
   return age<.45?0:age<1.4?1:age<4?2:age<11?3:age<30?4:5
 }
-export function spawnAttire(g,d,id,p,occupation,source){
+export function spawnAttire(g,d,id,p,occupation,source,placed=p){
   const c=d?clothingContext(d,id,p,source):{}
+  // Resolve a gathering's identity at the original site, but enforce the
+  // military boundary at the final walkable position after collision tests.
+  const destination=g.space?.get(placed)??d
+  if(placed!==p||destination!==d)c.militaryZone=inMilitaryZone(destination,placed)
   const seed=g.seedInt
   // An infected resident still wears what they had at outbreak. Returning
   // after a storm must not see them change into a different profession.
@@ -184,4 +169,10 @@ export function spawnAttire(g,d,id,p,occupation,source){
     days:occupation?0:g.mode==='survival'?Math.floor(clock/1440):0,
     season:sunset-sunrise<630?'winter':sunset-sunrise>795?'summer':'mild',
     weather:!occupation&&g.mode==='explore'&&g.climateControl?.sky||sky,degrees,rain})
+}
+export function restoredAttire(g,d,z,p,source){
+  // A new deployment may be in a different town. Only an out-of-place
+  // military uniform needs replacing. Active movement never calls this.
+  if(z.attire&&(!militaryPreset(z.attire&1023)||!d||inMilitaryZone(d,p)))return z.attire
+  return spawnAttire(g,d,z.id,p,z.outfit,source)
 }

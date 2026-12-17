@@ -58,7 +58,7 @@ import {recoverParking,restoreParking} from './parking.js'
 import {Survival} from './survival.js'
 import {Horde,MAX_INFECTED,infected,infectedState,infectedSnapshot} from './horde.js'
 import {profession} from './professions.js'
-import {spawnAttire} from './wardrobe/encounters.js'
+import {restoredAttire} from './wardrobe/encounters.js'
 import {restoreBar} from './action-bar.js'
 import {findShelter} from './siege.js'
 import {driveStep,roadSpeed} from './chassis.js'
@@ -300,10 +300,10 @@ export class Game extends Survival{
     this.ready=true;this.reindex()
     if(!this.serverReplica&&!this.trafficReplica)this.traffic.update(this,0)
     // Older snapshots have no occupation. Keep their already-rolled drops.
-    if(resuming)for(const z of this.enemies)if((!z.outfit||!z.attire)&&!z.dropped){
+    if(resuming)for(const z of this.enemies)if(!z.dropped){
       const owner=a.get(z.home),source=z.group&&owner?.cluster?.site
       z.outfit??=profession(z.id,this.seedInt,owner,z.home,source)
-      z.attire??=spawnAttire(this,owner,z.id,z.home,z.outfit,source)
+      z.attire=restoredAttire(this,owner,z,z.home,source)
     }
     if(resuming)restoreSupport(this)
     arriveTogether(this);findCompany(this)

@@ -92,7 +92,9 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Read the local minimap | [tiles](src/tiles.js) → [minimap](src/minimap.js) → [hud](src/hud.js) → [panels](src/panels.js) | [minimap](tests/minimap.test.mjs) |
 | Assign and save action bar slots | [inventory](src/inventory.js) → [action-bar](src/action-bar.js) → [survival](src/survival.js) → [main](src/main.js) → [hud](src/hud.js) → [survivor-save](src/survivor-save.js) | [action-bar](tests/action-bar.test.mjs) · [inventory](tests/inventory.test.mjs) |
 | Set infected occupations and loot | [Zombie-outfits.json](docs/Zombie-outfits.json) → [professions](src/professions.js) → [outbreak](src/outbreak.js) → [horde](src/horde.js) → [survival](src/survival.js) → [finds](src/finds.js) | [professions](tests/professions.test.mjs) · [infected-gear](tests/infected-gear.test.mjs) |
-| Fit and light infected bodies | [infected-form](src/infected-form.js) → [infected-head](src/infected-head.js) → [infected-body](src/infected-body.js) → [infected-fabric](src/infected-fabric.js) → [crowd](src/crowd.js) → [shaders](src/shaders.js) | [infected-tailoring](tests/infected-tailoring.test.mjs) · [animation](tests/animation.test.mjs) |
+| Fit and light infected bodies | [infected-identity](src/infected-identity.js) → [infected-form](src/infected-form.js) → [infected-head](src/infected-head.js) → [infected-body](src/infected-body.js) → [infected-fabric](src/infected-fabric.js) → [crowd](src/crowd.js) → [shaders](src/shaders.js) | [infected-tailoring](tests/infected-tailoring.test.mjs) · [animation](tests/animation.test.mjs) |
+| Shape a pursuit | [stride and blend](src/infected-motion.js) → [footwork and reach](src/infected-pursuit.js) → [baker and runtime](src/crowd.js) → [preview](tools/wardrobe/preview.js) | [pursuit](tests/infected-pursuit.test.mjs) · [combat](tests/combat-animation.test.mjs) |
+| Dress a spawned zombie | [venues](src/wardrobe/sites.js) → [encounters](src/wardrobe/encounters.js) → [weights](src/wardrobe/distributions.js) → [body](src/infected-identity.js) → [portrait](src/wardrobe/portrait.js) → [live](src/wardrobe/live.js) | [identity](tests/infected-identity.test.mjs) · [portraits](tests/wardrobe-portraits.test.mjs) |
 | Draw infected outfits | [infected-designs](src/infected-designs.js) → [infected-costumes](src/infected-costumes.js) → [infected-motion](src/infected-motion.js) → [crowd](src/crowd.js) → [shaders](src/shaders.js) → [wound-view](src/wound-view.js) | [infected-costumes](tests/infected-costumes.test.mjs) · [injured-crowd](tests/injured-crowd.test.mjs) |
 | Pack character assets | [characters](tools/characters.mjs) → [character pack](tools/character-pack.mjs) → [pose bank](src/pose-bank.js) → [crowd](src/crowd.js) | [character pack](tests/character-pack.test.mjs) · [models](tests/models.test.mjs) |
 | Change an animation | [characters](tools/characters.mjs) → [survivor](src/survivor.js) → [body-motion](src/body-motion.js) → [ground motion](src/ground-motion.js) → [footing](src/footing.js) → [stride](src/stride.js) | [models](tests/models.test.mjs) · [body-motion](tests/body-motion.test.mjs) · [animation](tests/animation.test.mjs) |
@@ -351,6 +353,8 @@ Load the selected character and accessories. Blend movement, grip, body contact,
 
 The wardrobe takes sector metadata through weighted clothing selection and validated equipment slots to fitted geometry. The offline studio renders the same patterns.
 
+- **Source** [venue catchments](src/wardrobe/sites.js)
+- **Tests** [portrait and fit](tests/wardrobe-portraits.test.mjs)
 - **Tools** [physical poses](tools/wardrobe/physics.js)
 - **Tests** [physical poses](tests/wardrobe-physics.test.mjs)
 - **Source** [catalogue](src/wardrobe/catalogue.js) · [equipment state](src/wardrobe/wardrobe.js) · [ratings](src/wardrobe/ratings.js) · [gameplay](src/wardrobe/gameplay.js) · [journal](src/wardrobe/closet.js)
@@ -400,6 +404,8 @@ Populate a district, animate nearby actors and manage encounters, pursuit and ou
 - **Source** [actors](src/actors.js) · [actor-ray](src/actor-ray.js) · [crowd](src/crowd.js) · [infected-motion](src/infected-motion.js) · [horde](src/horde.js) · [infected-gear](src/infected-gear.js) · [infected-hit](src/infected-hit.js) · [infected-wear](src/infected-wear.js) · [outbreak](src/outbreak.js)
 - **Source** [professions](src/professions.js) · [infected-designs](src/infected-designs.js) · [infected-costumes](src/infected-costumes.js) · [infected-kit](src/infected-kit.js) · [infected-form](src/infected-form.js) · [infected-body](src/infected-body.js) · [infected-head](src/infected-head.js) · [infected-fabric](src/infected-fabric.js)
 - **Source** [pose bank](src/pose-bank.js)
+- **Source** [infected identity](src/infected-identity.js) · [pursuit](src/infected-pursuit.js)
+- **Tests** [infected identity](tests/infected-identity.test.mjs) · [pursuit](tests/infected-pursuit.test.mjs)
 - **Tests** [infected-tailoring](tests/infected-tailoring.test.mjs) · [character pack](tests/character-pack.test.mjs)
 - **Source** [population](src/population.js) · [pursuit-climb](src/pursuit-climb.js) · [siege](src/siege.js) · [combat](src/combat.js) · [fight-pose](src/fight-pose.js) · [targeting](src/targeting.js) · [fist](src/fist.js) · [swing](src/swing.js)
 - **Source** [field-kit](src/field-kit.js) · [field-motion](src/field-motion.js) · [field-pose](src/field-pose.js) · [field-props](src/field-props.js) · [field-state](src/field-state.js)

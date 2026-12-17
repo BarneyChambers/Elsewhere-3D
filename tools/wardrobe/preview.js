@@ -5,6 +5,9 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {compressed} from '../../src/files.js'
 import {outfitMesh} from '../../src/wardrobe/outfit-mesh.js'
 import {clothVertex,clothFragment} from '../../src/wardrobe/weave.js'
+import {bake,FRAMES,rows,slotStart} from '../../src/crowd.js'
+import {chaseBlend,gaitSlot,motionTrack,strideRate} from '../../src/infected-motion.js'
+import {infectedFemale} from '../../src/infected-identity.js'
 
 // One clip texture per active rig. Every actor supplies a stable offset and
 // phase. The studio and the game share the bind-space vertex representation.
@@ -26,12 +29,12 @@ mat4 pose(int row){
 void main(){
   vec3 p=position;
   tailor(p,time+seat.w);
-  float f=fract(time/seconds+seat.w)*frames;
+  float f=fract(time/(seconds*seat.z)+seat.w)*frames;
   mat4 skin=pose(int(f));
   if(frames>12.)skin=skin*(1.-fract(f))+pose(int(f)+1)*fract(f);
   float c=cos(angle),s=sin(angle);
   mat3 turn=mat3(c,0.,-s,0.,1.,0.,s,0.,c);
-  p=turn*(skin*vec4(p,1.)).xyz+seat.xyz;
+  p=turn*(skin*vec4(p,1.)).xyz*seat.z+vec3(seat.xy,0.);
   colour=dye;
   plane=normalMatrix*turn*mat3(skin)*normal;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
@@ -61,12 +64,33 @@ function load(name){
     const {scene,animations}=await new GLTFLoader().parseAsync(bytes,'')
     const mesh=scene.getObjectByProperty('isSkinnedMesh',true)
     const sk=mesh.skeleton
-    return {scene,sk,clips:Object.fromEntries(animations.map(c=>[c.name,c]))}
+    return {scene,sk,mesh,clips:Object.fromEntries(animations.map(c=>[c.name,c]))}
   })())
   return rigs.get(name)
 }
-async function poseBank(index,action,frames){
-  const {scene,sk,clips}=await load(names[index])
+// Bake once on first inspection. The four population rigs use the exact
+// game poses. Survivors borrow missing source clips on their own skeletons.
+async function pursuit(rig,index,style,speed){
+  const {sk,scene,mesh,clips}=rig
+  const stride=sk.bones.length*16
+  if(!rig.pursuit){
+    const source=index<4?clips:{...(await load(names[0])).clips,...clips}
+    const bank=new Float32Array(rows*stride)
+    bake({root:scene,mesh,animations:Object.values(source)},index%4,bank,0)
+    rig.pursuit=bank
+  }
+  const gait=chaseBlend(speed),lo=Math.floor(gait),t=gait-lo
+  const a=slotStart(gaitSlot(style,lo))*stride,b=slotStart(gaitSlot(style,Math.ceil(gait)))*stride
+  const data=new Float32Array((FRAMES+1)*stride)
+  for(let i=0;i<data.length;i++)data[i]=(1-t)*rig.pursuit[a+i]+t*rig.pursuit[b+i]
+  const texture=new T.DataTexture(data,sk.bones.length*4,FRAMES+1,T.RGBAFormat,T.FloatType)
+  texture.needsUpdate=true
+  return {texture,sk,seconds:Math.PI*2/(speed*strideRate(speed))}
+}
+async function poseBank(index,action,frames,style,speed){
+  const rig=await load(names[index])
+  if(action==='chase')return pursuit(rig,index,style,speed)
+  const {scene,sk,clips}=rig
   if(action==='crawl'||action==='ragdoll'){
     const data=new Float32Array((frames+1)*16*sk.bones.length)
     const seconds=physicsFrames(action,sk,frames,data,index)
@@ -195,9 +219,13 @@ export class Preview{
   hit(x,y){
     if(!this.grid)return
     const {left,right,top,bottom}=this.camera
-    const col=Math.round((left+(right-left)*x)/this.dx+(this.cols-1)/2)
     const row=Math.round((1-top+(top-bottom)*y)/this.dy+(this.rows-1)/2)
-    if(row>=0&&col>=0&&col<this.cols)return this.grid[row*this.cols+col]
+    const count=this.rowCount(row)
+    const col=Math.round((left+(right-left)*x)/this.dx+(count-1)/2)
+    if(row>=0&&col>=0&&col<count)return this.grid[row*this.cols+col]
+  }
+  rowCount(row){
+    return this.centerTail&&row===this.rows-1?this.grid.length-row*this.cols:this.cols
   }
   clear(){
     for(const obj of [...this.scene.children]){
@@ -213,8 +241,9 @@ export class Preview{
     this.clear()
     this.grid=grid
     const group=mode==='crowd',gallery=mode==='gallery'
+    this.centerTail=group
     const n=grid.length,lod=gallery?1:group?n<=10?0:n<=100?1:2:0
-    const frames=lod===2?12:36
+    const chase=action==='chase',frames=chase?FRAMES:lod===2?12:36
     this.cols=gallery?(n>60?12:Math.ceil(Math.sqrt(n*1.25))):group?Math.ceil(Math.sqrt(n*1.56)):n
     this.rows=Math.ceil(n/this.cols)
     const prone=!gallery&&!group&&(action==='crawl'||action==='ragdoll')
@@ -234,29 +263,32 @@ export class Preview{
     this.scene.add(disks)
     let start=performance.now()
     for(let i=0;i<n;i++){
-      const {state,rig,single}=grid[i]
-      if(!poses.has(rig)){
-        const bank=await poseBank(rig,action,frames)
+      const {state,rig,single,id,scale=1}=grid[i]
+      const style=chase?(this.gait<0?motionTrack({id:id??'studio/'+state.seed}).style:this.gait):0
+      const key=rig*3+style
+      if(!poses.has(key)){
+        const bank=await poseBank(rig,action,frames,style,this.speed)
         if(version!==this.generation){bank.texture.dispose();return}
-        poses.set(rig,bank)
+        poses.set(key,bank)
         this.bytes+=bank.texture.image.data.byteLength
       }
-      const {sk}=poses.get(rig)
+      const {sk}=poses.get(key)
       if(mode==='inspect'&&!single){
         const joint=sk.bones.findIndex(b=>b.name==='Head')
         const origin=new T.Vector3().setFromMatrixPosition(sk.boneInverses[joint].clone().invert())
         origin.add(new T.Vector3(0,.101,.054))
-        this.head={...poses.get(rig),frames,joint,origin,a:new T.Vector3(),b:new T.Vector3(),matrix:new T.Matrix4()}
+        this.head={...poses.get(key),frames,joint,origin,a:new T.Vector3(),b:new T.Vector3(),matrix:new T.Matrix4()}
       }
-      const x=(i%this.cols-(this.cols-1)/2)*this.dx,y=((this.rows-1)/2-Math.floor(i/this.cols))*this.dy
+      const row=Math.floor(i/this.cols)
+      const x=(i%this.cols-(this.rowCount(row)-1)/2)*this.dx,y=((this.rows-1)/2-row)*this.dy
       disks.setMatrixAt(i,matrix.makeScale(.46,.069,1).setPosition(x,y,-1.08))
-      const geometry=outfitMesh(sk,rig%4,state,{lod,single})
+      const geometry=outfitMesh(sk,rig%4,state,{lod,single,female:infectedFemale(rig%4)})
       const seat=new Float32Array(geometry.attributes.position.count*4)
       const phase=group?(i*.618)%1:0
-      for(let j=0;j<seat.length;j+=4){seat[j]=x;seat[j+1]=y;seat[j+3]=phase}
+      for(let j=0;j<seat.length;j+=4){seat[j]=x;seat[j+1]=y;seat[j+2]=scale;seat[j+3]=phase}
       geometry.setAttribute('seat',new T.BufferAttribute(seat,4))
-      if(!buckets.has(rig))buckets.set(rig,[])
-      const bucket=buckets.get(rig)
+      if(!buckets.has(key))buckets.set(key,[])
+      const bucket=buckets.get(key)
       bucket.push(geometry)
       // Limit scratch memory by flushing clusters as they fill.
       if(bucket.length===64||i===n-1){

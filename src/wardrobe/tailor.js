@@ -9,6 +9,38 @@ export function tint(color,f){
   return tone(color>>16)*65536+tone(color>>8)*256+tone(color)
 }
 const member=/^(Left|Right)(Arm|ForeArm|Hand|UpLeg|Leg|Foot|ToeBase)$/
+const ramp=(y,low,high)=>limit((y-low)/(high-low))
+const stations=[997,1080,1153,1245,1320,1385]
+const stationPoint=(a,d,y)=>{
+  const t=(y-a[1])/(d[1]-a[1])
+  return [mix(a[0],d[0],t),y,mix(a[2],d[2],t)]
+}
+// Subdivide large patches where the torso changes slope. Otherwise a tie
+// or lapel spanning two bones cuts straight through the chest on a stride.
+function sections(points,y){
+  const low=[],high=[]
+  let a=points.at(-1)
+  for(const d of points){
+    if((a[1]-y)*(d[1]-y)<0){
+      const p=stationPoint(a,d,y)
+      low.push(p)
+      high.push(p)
+    }
+    if(d[1]<=y)low.push(d)
+    if(d[1]>=y)high.push(d)
+    a=d
+  }
+  return [low,high]
+}
+// Continuous scale at a set of horizontal stations along the skeleton.
+// The same bind-space transformation applies to cloth, skin, fasteners
+// and protective layers. Rig anchors and animation tracks stay intact.
+function bodyWidth(p,y){
+  if(y<924)return mix(1,p.hip,ramp(y,588,924))
+  if(y<1080)return mix(p.hip,p.waist,ramp(y,924,1080))
+  if(y<1245)return mix(p.waist,p.chest,ramp(y,1080,1245))
+  return mix(p.chest,p.shoulder,ramp(y,1245,1385))
+}
 const normal=v()
 const flesh={condition:{},pattern:'plain',quality:1}
 const dim=(c,t)=>Math.min(1,c*t/255)
@@ -16,10 +48,11 @@ const dim=(c,t)=>Math.min(1,c*t/255)
 // Pattern dimensions are millimetres. Map canonical cross sections onto the
 // inverse binds, independently on each side. Never assume a bone array order.
 export class Tailor extends Form{
-  constructor(sk,model,lod,seed,blood=true){
+  constructor(sk,model,lod,seed,blood=true,person){
     super(sk,model,lod)
     this.seed=seed
     this.blood=blood
+    this.person=person
     this.finishData=[]
     this.color=[]
     const a=this.anchor
@@ -44,7 +77,7 @@ export class Tailor extends Form{
     this.offset=(hash(item.id||'skin',this.seed)>>>0)/4294967296
   }
   fit(j,x,y,z){
-    const a=this.anchor,w=this.width,s=this.scale
+    const a=this.anchor,w=this.width,s=this.scale,p=this.person?.physique
     if(j==='Head'){
       const size=.57+.43*s
       return v(a.Head.x+x*size,a.Head.y+(y-1539)*size,a.Head.z+(z+54)*size)
@@ -52,22 +85,34 @@ export class Tailor extends Form{
     const limb=member.exec(j)
     if(limb){
       const side=limb[1],sign=side==='Left'?1:-1,arm=/Arm|Hand/.test(j)
-      const [p,q,r]=arm?['Arm','ForeArm','Hand']:['UpLeg','Leg','Foot']
+      const [proximal,middleBone,distal]=arm?['Arm','ForeArm','Hand']:['UpLeg','Leg','Foot']
       const start=arm?1405:938,middle=arm?1110:517,end=arm?860:94
       const high=y>=middle
       const t=limit(high?(start-y)/(start-middle):(middle-y)/(middle-end))
-      const center=a[side+(high?p:q)].clone().lerp(a[side+(high?q:r)],t)
+      const center=a[side+(high?proximal:middleBone)].clone().lerp(a[side+(high?middleBone:distal)],t)
       const dx=x-sign*(arm?(high?mix(195,288,t):mix(288,362,t)):(high?mix(94,98,t):mix(98,99,t)))
       const dz=z-(arm?(high?mix(0,-30,t):mix(-30,20,t)):(high?mix(0,16,t):mix(16,0,t)))
-      center.x+=dx*w
+      let girth=1
+      if(p){
+        const nearRoot=ramp(y,arm?988:603,start)
+        const radius=arm?p.arm:mix(p.leg,p.hip,.58*nearRoot)
+        girth=mix(1,radius,ramp(y,arm?851:185,arm?1190:644))
+        // Shift only the root of the limb, so hands retain their grip
+        // and shoes always land on the original foot trajectory.
+        center.x+=sign*nearRoot*w*(arm?195*(p.shoulder-1):94*(p.hip-1))
+      }
+      center.x+=dx*w*girth
       center.y+=y>start?(y-start)*s:y<end?(arm?(y-end)*s:-center.y*(1-y/end)):0
-      center.z+=dz*s
+      center.z+=dz*s*girth
       if(!arm)center.z-=limit((300-y)/150)*s*34
       return center
     }
     const f=limit((y-990)/440)
-    return v(x*w,y<990?y*a.Hips.y/990:mix(a.Hips.y,a.neck.y,(y-990)/440),
-      mix(a.Hips.z,a.neck.z+35,f)+z*(.5+.5*w))
+    const girth=p?bodyWidth(p,y):1
+    const forward=p&&z>0?p.bust*ramp(y,1095,1245)*ramp(y,1418,1278)*
+      ramp(z,10,109)*ramp(Math.abs(x),200,113):0
+    return v(x*w*girth,y<990?y*a.Hips.y/990:mix(a.Hips.y,a.neck.y,(y-990)/440),
+      mix(a.Hips.z,a.neck.z+35,f)+(z*(.51+.49*girth)+forward)*(.5+.5*w))
   }
   skin(j,x,y,z){
     if(j==='Spine02'||j==='Spine'){
@@ -99,6 +144,21 @@ export class Tailor extends Form{
     return index
   }
   patch(j,c,points){
+    if(j==='Spine02'&&points[0][2]>50){
+      let low=Infinity,high=-Infinity
+      for(const p of points){low=Math.min(low,p[1]);high=Math.max(high,p[1])}
+      if(high-low>102){
+        for(const y of stations)if(y>low+13&&y<high-13){
+          const [a,d]=sections(points,y)
+          this.panel(j,c,a)
+          points=d
+        }
+      }
+    }
+    this.panel(j,c,points)
+  }
+  panel(j,c,points){
+    if(points.length<3)return
     const ids=points.map(p=>this.add(j,c,...p))
     const [a,b,d]=ids.map(i=>this.points[i])
     normal.subVectors(b,a).cross(v().subVectors(d,a)).normalize()
@@ -127,6 +187,21 @@ export class Tailor extends Form{
     }),n)
   }
   tube(j,c,points,radius,n=6){
+    if(j==='Spine02'){
+      const path=[points[0]]
+      for(let k=1;k<points.length;k++){
+        const a=points[k-1],d=points[k]
+        if(Math.max(a[2],d[2])>45&&Math.abs(a[1]-d[1])>105){
+          const low=Math.min(a[1],d[1]),high=Math.max(a[1],d[1])
+          for(let i=0;i<stations.length;i++){
+            const y=stations[a[1]<d[1]?i:stations.length-i-1]
+            if(y>low+12&&y<high-12)path.push(stationPoint(a,d,y))
+          }
+        }
+        path.push(d)
+      }
+      points=path
+    }
     const pts=points.map(p=>v(...p))
     let across
     const bands=pts.map((p,i)=>{

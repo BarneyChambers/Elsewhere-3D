@@ -3,6 +3,7 @@ import {outfitMesh} from './outfit-mesh.js'
 import {actorOutfit} from './population.js'
 import {visibleWardrobe} from './gameplay.js'
 import {wornGear,bags} from '../infected-gear.js'
+import {infectedFemale} from '../infected-identity.js'
 import {garments,detail} from './catalogue.js'
 import {conflicts,equip} from './wardrobe.js'
 import {inventoryGear} from './ratings.js'
@@ -97,7 +98,8 @@ export class FittingRoom{
         this.promotions++
         if(entry)this.release(id,entry)
         const look=this.infected?overlay(game,actor,state):state
-        const geometry=outfitMesh(this.rigs[model].mesh.skeleton,model,look,{lod,blood})
+        const female=this.infected?infectedFemale(model):model===1
+        const geometry=outfitMesh(this.rigs[model].mesh.skeleton,model,look,{lod,blood,female})
         const material=this.materials[model]??=this.view.material({poses:band.material.uniforms.poses})
         material.defines.TAILORED=1
         if(this.infected)material.defines.TAILORED_HORDE=1

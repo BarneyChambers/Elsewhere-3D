@@ -1,4 +1,4 @@
-import {dist,dot,unit,normal,sub,area,hash} from './geo.js'
+import {dist,dot,unit,normal,sub,area,hash,roll} from './geo.js'
 
 // A lease only fills an anonymous commercial unit. The Elsewhere amenity,
 // address, street entrance and footprint always take precedence. The order
@@ -26,7 +26,7 @@ const workshops=[0,2,5,6,7]
 const highStreet=[3,4,6,7,2,4,3,6]
 export function tenant(f,seed,business){
   const t=f.tags
-  if(business||t.name||t.shop||t.amenity||t.tourism||t.office||t.historic||t.aeroway||t.industrial)return
+  if(!vacant(t,business))return
   const n=hash(f.id+'/lease',seed)
   // Consecutive lots in a strip walk a permutation of the local mix.
   // Deriving the strip from its id keeps it independent of tile order.
@@ -36,6 +36,19 @@ export function tenant(f,seed,business){
   if(t.building==='retail')return n%4?companies[highStreet[slot%highStreet.length]]:undefined
   if(t.building==='warehouse'||t.building==='industrial')return companies[workshops[slot%workshops.length]]
   if(t.building==='commercial')return n%6?companies[slot%companies.length]:undefined
+}
+
+const vacant=(t,business)=>!(business||t.name||t.shop||t.amenity||t.tourism||t.office||t.historic||t.aeroway||t.industrial)
+
+// Local public counters can take a remaining shopfront. They have no chain
+// index, branded stock or advertising mural. Never mutate the atlas feature.
+export function serviceTenant(f,seed,occupied){
+  const t=f.tags
+  if(!vacant(t,occupied)||!['commercial','retail'].includes(t.building)||
+    f.ghost||f.campus||f.abbey||f.wing||f.isle||f.polder||f.port||Math.abs(area(f.p))<75)return
+  const n=roll(hash(f.id+'/public',seed))
+  if(n<1/12)return {tags:{amenity:'police',name:'Police station'},ink:0x234776}
+  if(n<1/8)return {tags:{amenity:'fire_station',name:'Fire station'},ink:0x943b35}
 }
 
 // Pick the long wall most opposite the public entrance. It can be the back

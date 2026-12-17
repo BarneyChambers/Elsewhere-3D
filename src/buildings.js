@@ -16,7 +16,7 @@ import {collegeUse,collegeEntrance} from './university.js'
 import {joinery,houseWindow,houseWall,threshold} from './house-trim.js'
 import {attic} from './attics.js'
 import {identity} from './local-stock.js'
-import {tenant,tradeDesign} from './companies.js'
+import {tenant,tradeDesign,serviceTenant} from './companies.js'
 import {streetCanopy} from './shop-display.js'
 import {districtWall} from './worksite.js'
 import {serviceWall} from './service-wall.js'
@@ -130,7 +130,7 @@ function storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,color,shop,regional)
     n.box(q(pos,.74),y+2.207,.824,.782,.098,color,T.metal,axis,true)
     for(const side of [-1,1])tile.label(q(pos-side*.055,.74),axis,y+2.23,.79,.73,mark,color,side,2)
   }
-  if(shop&&address&&len>4.952){
+  if((shop||business?.ink)&&address&&len>4.952){
     // Keep the full postal address even when there is a new marque above
     // the door. The lintel is solid on every entrance.
     tile.label(q(mid,.247),u,y+2.383,dw+.147,.152,address,iron,flip,2)
@@ -156,6 +156,8 @@ export function entry(tile,f){
 export function lootType(t){
   const tag=t.shop||t.amenity||t.building||t.aeroway
   if(['dentist','doctors','hospital','pharmacy','optician'].includes(tag))return 'medical'
+  if(tag==='police')return 'parts'
+  if(tag==='fire_station')return 'tools'
   if(['cafe','pub','bar','bakery','restaurant','supermarket','convenience','butcher','fast_food','greengrocer','deli','ice_cream'].includes(tag))return 'food'
   if(['industrial','barn','farm','warehouse','hangar','shed','bicycle','weapons'].includes(tag))return 'tools'
   if(['electronics','bank','post_office','commercial','terminal','transportation'].includes(tag))return 'parts'
@@ -240,6 +242,24 @@ function roof(tile,f,y,center,u,w,r,style,plan,home){
 export function businessAt(tile,f){
   return tile.ids.get(f.id+'/business')||tile.pois.find(g=>g.id.startsWith(f.id+'/')||inShape(g.p[0],f))
 }
+// Evaluate vacant civic leases once for the entire padded atlas query.
+// Neighbouring sectors get the very same entrance even when its physical
+// building hasn't been streamed in yet. Real atlas tenants take priority.
+export function serviceLocations(fs,seed){
+  const services=new Map()
+  let block
+  for(const f of fs){
+    if(f.kind!=='area'||!['commercial','retail'].includes(f.tags.building)||f.split||f.propertyId)continue
+    const business=serviceTenant(f,seed,tenant(f,seed))
+    if(!business)continue
+    block??={ids:new Map(fs.map(g=>[g.id,g])),entrances:fs.filter(g=>g.tags.entrance),
+      pois:fs.filter(g=>g.kind==='point'&&(g.tags.shop||g.tags.amenity||g.tags.tourism))}
+    if(businessAt(block,f))continue
+    const e=entry(block,f)
+    if(e.w>5)services.set(f.id,{id:f.id,p:e.p,business})
+  }
+  return services
+}
 export function building(tile,f){
   const t=f.tags,church=religious(t)
   if(church||civic(t))f={...f,p:straightWalls(f.p)}
@@ -253,8 +273,9 @@ export function building(tile,f){
   const round=fabric?.plan==='radial'
   const {height,levels,dy}=massing(f)
   const plan=cityRoof(f,center,regional,levels)
-  const business=businessAt(tile,f)
-  const shop=tenant(f,tile.seed,business)
+  const existing=businessAt(tile,f)
+  const shop=tenant(f,tile.seed,existing)
+  const business=existing||tile.serviceLocations?.get(f.id)?.business
   const design=tradeDesign(f,e,tile.seed,shop)
   const address=[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')
   const name=business?.tags.name||t.name||address||shop?.name||t.building.replaceAll('_',' ')
@@ -450,7 +471,7 @@ export function building(tile,f){
         cornice(m,q(mid,.06),u,y+2.37,dw+.39,.18,.36,frame,T.concrete)
         n.box(q(mid,.24),y-.13,dw+.32,.14,.54,0x948b7e,T.slab,u)
         if(store){
-          storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||storeColor,shop,regional)
+          storefront(tile,f,business,q,u,flip,y,len,mid,dw,r,shop?.ink||business?.ink||storeColor,shop,regional)
         }else{
           if(!fabric&&!home&&!church&&!style.noble&&!style.medina)cornice(n,q(mid,.34),u,y+2.51,dw+.62,.14,.82,0x4c5754,T.rust)
           if(!home&&t['addr:housenumber'])tile.label(q(mid+dw*.5+.42,.06),u,y+1.59,.44,.25,t['addr:housenumber'],0x293638,flip)

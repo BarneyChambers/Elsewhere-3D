@@ -103,7 +103,7 @@ export function rememberImpact(g,z,hit,shot,from,blast,melee){
   const event={
     id:z.id,at:g.time,p:shot?.contact?.p.slice()||add(z.p,yaw,.09),
     y:shot?.contact?.y??y+(crawling(z)?.37:1.1)*z.scale,
-    base:y,dir:aim,loss:hit.lost,down,model:z.model,scale:z.scale,outfit:z.outfit,
+    base:y,dir:aim,loss:hit.lost,down,model:z.model,scale:z.scale,outfit:z.outfit,attire:z.attire,
     seed:hash(z.id,Math.round(g.time*1000)),power:blast?1.3:hit.knock?1:melee?.48:.65
   }
   if(hit.lost&15){

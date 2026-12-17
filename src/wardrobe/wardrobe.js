@@ -58,6 +58,8 @@ function zoneFor(slot,key){
 
 // Retain the original condition for reversible preview. An item can pass
 // through all stages without accumulating preview damage or losing repairs.
+const exposure={headwear:.32,helmet:.38,eyewear:.23,footwear:.37,socks:.25,watch:.31,
+  trousers:.62,shorts:.6,skirt:.6,backpack:.51,shoulderBag:.48,gloves:1,faceCovering:.92}
 function aged(item,stage,key){
   const {healthy, ...clean}=item
   if(stage===-1)return healthy?{...clean,condition:healthy}:item
@@ -66,7 +68,10 @@ function aged(item,stage,key){
   for(const [kind,severity] of Object.entries(fatigue[stage])){
     if((kind==='cracked'&&!hard)||(kind==='rusted'&&item.material!=='steel')||(kind==='torn'&&hard))continue
     const fraction=(.57+.62*roll(keyFor(key,kind)))*(1.08-item.quality*.12)
-    condition[kind]=Math.max(base[kind]||0,clamp(severity*fraction))
+    // Independent spatter leaves some panels readable even at peak damage.
+    // Preserve deliberate stains on a preset or an already injured survivor.
+    const coverage=kind==='blood'?(exposure[garments[item.id].slot]??.86)*(.58+.55*roll(key,181)):1
+    condition[kind]=Math.max(base[kind]||0,clamp(severity*fraction*coverage))
   }
   return {...clean,condition,healthy:base}
 }

@@ -27,17 +27,28 @@
   <h2>Model</h2>
   <label>Body<select id="rig"></select></label>
   <label>Motion<select id="clip"></select></label>
+  <div id="chase" hidden>
+    <label>Gait<select id="gait"><option value="-1">By identity</option><option value="0">Rake</option><option value="1">Hitch</option><option value="2">Pounce</option></select></label>
+    <label>Speed <output id="pace" for="speed"></output></label>
+    <input type="range" id="speed" min=".6" max="5.65" step=".05" value="4.35" aria-label="Pursuit speed in metres per second">
+    <label id="step" hidden>Stride<input type="range" id="phase" min="0" max="35" value="0" step="1"></label>
+  </div>
   <label>Infection<select id="stage"></select></label>
   <label>Seed<input id="seed" type="number" step="1" value="42"></label>
   <div class="pair"><button id="shuffle">Vary look</button><button id="roll">Random look</button></div>
   <button id="recast" title="Keep the worn pieces and colours. Change the seed for the face.">Vary face</button>
   <section id="population">
     <h2>Population</h2>
+    <label id="timeline">Outbreak<select id="day"><option value="">Fixed stage</option><option value="1">Day 1</option><option value="3">Day 3</option><option value="7">Day 7</option><option value="21">Day 21</option><option value="60">Day 60</option></select></label>
     <label>Location<select id="place"></select></label>
     <label>Region<select id="region"></select></label>
     <label>Weather<select id="weather"><option>Clear</option><option>Rain</option><option>Snow</option><option>Heat</option></select></label>
     <label>People<select id="size"><option>10</option><option selected>100</option><option>500</option><option>1000</option></select></label>
     <button id="generate" class="primary">Generate population</button>
+    <details id="odds" hidden>
+      <summary>Infected outfit odds</summary>
+      <div id="rolls"></div>
+    </details>
     <button id="benchmark">Benchmark 10–1,000</button>
     <div id="results" aria-live="polite"></div>
     <div id="counts"></div>

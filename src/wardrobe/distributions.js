@@ -1,4 +1,5 @@
 import {clamp,hash,pick,roll} from '../geo.js'
+import {outfits} from '../professions.js'
 import {regions} from './regions.js'
 import {costumes} from './costume-loot.js'
 
@@ -9,8 +10,9 @@ export const occupations={
   hospital:{101:29,102:21,103:23,37:12,38:13,29:2},
   airport:{23:15,24:19,29:14,104:21,14:10,17:6,4:8,22:4,36:3},
   construction:{16:57,105:21,106:13,26:9},
-  military:{41:32,45:8,46:6,47:2,48:5,49:2,50:8,51:4,52:2,54:4,55:5,56:4,57:4,58:2,59:2,17:5,4:3},
-  police:{31:49,32:8,33:6,34:17,4:12,29:8},
+  military:{41:4900,45:700,46:150,47:45,48:160,49:30,50:630,51:300,52:240,54:240,55:350,
+    56:325,57:390,58:38,59:300,60:2,17:750,4:450},
+  police:{31:64,32:2,33:1,34:14,4:12,29:7},
   prison:{119:53,107:29,4:12,29:6},
   farm:{18:45,116:35,17:8,26:4,6:8},
   restaurant:{19:35,108:39,20:12,22:14},
@@ -43,8 +45,8 @@ export const occupations={
   settlement:{61:22,62:14,66:9,67:6,68:17,69:11,72:18,73:2,75:1},
   raiders:{63:28,64:12,65:21,68:12,71:6,73:6,74:11,75:4},
   cult:{70:68,61:14,64:11,75:7},
-  contamination:{39:46,58:15,37:11,25:14,40:14},
-  ceremonial:{56:11,90:7,3:19,113:23,115:20,114:20}
+  contamination:{39:61,37:11,25:14,40:14},
+  ceremonial:{90:7,3:24,113:29,115:20,114:20}
 }
 export const environments=Object.keys(occupations)
 const localShare={restaurant:.47,fast_food:.46,retail:.42,church:.51,stadium:.78,airport:.64,
@@ -52,7 +54,31 @@ const localShare={restaurant:.47,fast_food:.46,retail:.42,church:.51,stadium:.78
 const novelty={costume_shop:.39,festival:.13,amusement_park:.11,stadium:.027,entertainment:.037}
 const hazards={chemical:'contamination',radiation:'contamination',fire:'fire_station',flood:'maritime',
   avalanche:'alpine',mine:'mine'}
-const factions={army:'military',military:'military',raiders:'raiders',cult:'cult',survivors:'settlement',settlement:'settlement'}
+const factions={raiders:'raiders',cult:'cult',survivors:'settlement',settlement:'settlement'}
+
+// Ordinary background infected. Each weight is in ten-thousandths. Once
+// the tier is known, only the relative weights within that row matter.
+export const infectedRarity=[
+  {name:'Everyday',weight:8250,presets:{1:50,2:12,4:6,6:9,7:15,13:8}},
+  {name:'Distinctive civilian',weight:1250,presets:{3:16,5:25,8:10,9:22,10:4,11:3,12:2,15:5,114:13}},
+  {name:'Work clothes',weight:440,presets:{16:7,17:11,18:5,20:8,21:18,22:17,26:6,29:5,31:2,34:1,
+    37:2,105:4,108:7,112:7}},
+  {name:'Unusual',weight:55,presets:{14:10,19:6,27:6,30:6,36:3,40:2,61:25,65:6,68:5,69:5,75:7,113:16,120:3}},
+  {name:'Novelty',weight:5,presets:{93:8,94:9,95:13,96:10,97:13,98:20,99:10,100:17}}
+]
+// Percent chance of drawing from a venue table instead of the street.
+// The original civilian tables still serve living pedestrians.
+export const infectedLocal={
+  residential:0,hospital:64,airport:44,construction:70,military:92,police:68,prison:85,farm:58,
+  restaurant:25,fast_food:24,beach:55,church:25,ski:64,financial:30,retail:12,industrial:44,
+  wedding:56,stadium:46,research:55,spaceport:52,fire_station:69,university:33,mine:58,garage:53,
+  maritime:35,post_office:52,transit:12,gym:35,circuit:26,alpine:23,wilderness:9,festival:19,
+  costume_shop:13,entertainment:15,amusement_park:23,settlement:64,raiders:85,cult:82,
+  contamination:72,ceremonial:23
+}
+const party={costume_shop:.04,festival:.013,amusement_park:.009,stadium:.002,entertainment:.004}
+export const militaryPreset=id=>id>=41&&id<=60
+export const everyday=id=>Object.hasOwn(infectedRarity[0].presets,id)
 
 // The occupation is also used for drops and rare finds. Preserve its identity
 // even where a specialist has to borrow the closest available uniform.
@@ -79,6 +105,34 @@ export const uniforms={
   NBR:[7,6,6,7,4,113,1,9,13,14]
 }
 const homeRoles={music:11,reading:9,graphics:5,gaming:2,garden:6,repair:6,study:5,travel:14}
+const uniformFor=role=>role&&uniforms[role.slice(0,3)]?.[Number(role.slice(4))-1]
+
+// Keep new emergency personnel's visible uniform and pocket table together.
+// Existing saves and travelling pursuers retain their original job IDs.
+const duties={29:'CIV-07',31:'CIV-01',32:'CIV-02',33:'CIV-01',34:'CIV-03',35:'CIV-01',
+  36:'CIV-04',37:'MED-03',38:'MED-04',40:'CIV-09',101:'MED-02',102:'MED-01',107:'CIV-07',118:'RNG-06'}
+const offDuty={1:'NBR-01',2:'NBR-07',4:'OFC-01',6:'NBR-03',7:'NBR-01',13:'NBR-09'}
+export function dutyRole(role,attire){
+  const id=attire&1023
+  if(outfits[role]?.rare||uniformFor(role)===id)return role
+  if(duties[id])return duties[id]
+  if(offDuty[id]&&(/^(CIV|MED)-/.test(role)||role==='RNG-06'))return offDuty[id]
+  return role
+}
+
+// Crowd's cheapest LOD has a fixed texture row per occupation. Match its
+// silhouette to the selected clothing without changing a single drop.
+const fallback={1:'EDU-09',2:'PST-02',3:'OFC-06',4:'OFC-04',5:'STG-01',6:'REC-02',7:'SEA-06',
+  9:'EDU-01',13:'NBR-09',39:'GAR-03',103:'MED-07',...duties}
+for(const [group,rows] of Object.entries(uniforms)){
+  rows.forEach((id,i)=>{fallback[id]??=group+'-'+String(i+1).padStart(2,'0')})
+}
+export function fallbackOccupation(role,attire){
+  const id=attire&1023
+  if(!id||outfits[role]?.rare||uniformFor(role)===id)return role
+  if(militaryPreset(id))return 'RNG-01'
+  return fallback[id]??'OFC-04'
+}
 function draw(table,key,channel){
   let sum=0
   for(const id in table)sum+=table[id]
@@ -96,32 +150,69 @@ function civilian(c,key,climate){
   if(['hot','arid'].includes(climate)&&roll(key,9)<.52)return pick([1,5,6,6,8,14],key,10)
   return draw(occupations.residential,key,11)
 }
+function background(c,key,climate){
+  let t=roll(key,110)*10000
+  for(const tier of infectedRarity){
+    t-=tier.weight
+    if(t>=0)continue
+    // Clothing shifts within the selected tier, never promoting a rich
+    // neighbourhood or a hot summer into a street of specialist uniforms.
+    if(tier===infectedRarity[0]){
+      if(climate==='cold'&&roll(key,112)<.36)return pick([1,2,7,13],key,113)
+      if(['hot','arid'].includes(climate)&&roll(key,112)<.4)return pick([1,1,6],key,113)
+      if(c.density>.67&&roll(key,114)<.24)return pick([1,2,4],key,115)
+      if(c.rural&&roll(key,114)<.15)return pick([1,6,7],key,115)
+    }
+    if(tier===infectedRarity[1]&&c.wealth>.69&&roll(key,114)<.29)return pick([3,10,15],key,115)
+    if(tier===infectedRarity[2]&&c.rural&&roll(key,114)<.37)return pick([17,18,18],key,115)
+    return draw(tier.presets,key,111)
+  }
+  throw Error('Invalid infected rarity table')
+}
+function localPreset(c,key,climate,region,env){
+  if(env==='police'&&c.rural&&roll(key,17)<.33)return 35
+  if(env==='ceremonial'&&regions[region]?.ceremony&&roll(key,18)<.18)return regions[region].ceremony
+  const chosen=draw(occupations[env],key,119)
+  if(chosen===41)return ({arid:42,cold:43,hot:44})[climate]??41
+  if(env==='military'&&chosen===52&&c.coast&&roll(key,19)<.35)return 53
+  return chosen
+}
 export function selectPreset(c,key,climate,region){
-  if(c.preset!==undefined)return c.preset
+  // Synthetic military contexts in the studio stand for a base interior.
+  // An atlas sector always supplies an explicit containment result.
+  const military=c.militaryZone??(c.environment==='military')
+  const infected=c.stage===undefined?c.infected:c.stage>=0
+  if(c.preset!==undefined){
+    if(infected&&militaryPreset(c.preset)&&!military)throw Error('Military preset outside a military zone')
+    return c.preset
+  }
   const hazard=Object.hasOwn(hazards,c.hazard)&&hazards[c.hazard]
   const faction=Object.hasOwn(factions,c.faction)&&factions[c.faction]
-  const env=hazard||faction||c.environment||'residential'
+  const venue=c.environment==='military'&&!military?'residential':c.environment
+  const nearby=infected&&c.nearby!=='military'&&c.nearby
+  const env=military?'military':hazard||faction||nearby||venue||'residential'
   if(!Object.hasOwn(occupations,env))throw Error('Unknown clothing environment '+env)
-  // Dedicated channels keep ordinary jobs, loot and novelty rolls stable.
-  // Existing rare occupations keep their recognisable uniforms.
-  const infected=c.stage===undefined?c.infected:c.stage>=0
-  if(infected&&!c.rare&&roll(key,60)<1/10000)return pick(costumes,key,61).preset
   const table=occupations[env],role=c.occupation
-  const uniform=role&&uniforms[role.slice(0,3)]?.[Number(role.slice(4))-1]
+  const uniform=uniformFor(role)
+  const rare=c.rare||outfits[role]?.rare
+  if(rare&&uniform)return uniform
+  if(infected){
+    if(!rare&&roll(key,60)<1/10000)return pick(costumes,key,61).preset
+    if(roll(key,116)<(party[env]??0))return draw(infectedRarity.at(-1).presets,key,117)
+    const proximity=hazard||faction||military?1:c.proximity??1
+    if(roll(key,118)*100>=infectedLocal[env]*proximity)return background(c,key,climate)
+    if(uniform&&table[uniform]&&roll(key,120)<.3)return uniform
+    return localPreset(c,key,climate,region,env)
+  }
   // Some local job families cover unrelated sites, e.g. the civic group
   // spans police, prison and fire stations. Don't flood one with another.
-  if(uniform&&(c.rare||!hazard&&!faction&&(
+  if(uniform&&!hazard&&!faction&&(
     env==='residential'&&!role.startsWith('NBR')&&roll(key,15)<.69||
-    table[uniform]&&roll(key,16)<.56)))return uniform
+    table[uniform]&&roll(key,16)<.56))return uniform
   if(roll(key,12)<(novelty[env]??.00045))return pick([93,94,95,96,97,99,100],key,13)
   if(env==='residential'&&c.days>2&&roll(key,14)<.21*clamp((c.days-2)/30))
     return draw(occupations.settlement,key,20)
   if(env==='residential'||roll(key,0)>=(localShare[env]??.74))return civilian(c,key,climate)
-  if(env==='police'&&c.rural&&roll(key,17)<.33)return 35
-  if(env==='ceremonial'&&regions[region].ceremony&&roll(key,18)<.18)return regions[region].ceremony
-  const chosen=draw(table,key,1)
-  if(chosen===41)return ({arid:42,cold:43,hot:44})[climate]??41
-  if(env==='military'&&chosen===52&&c.coast&&roll(key,19)<.35)return 53
-  return chosen
+  return localPreset(c,key,climate,region,env)
 }
 export const clothingKey=(seed,id)=>hash(id+'/wardrobe',typeof seed==='number'?seed:hash(seed))
