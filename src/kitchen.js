@@ -1,8 +1,11 @@
 import {T} from './mesh.js'
 import {scale} from './geo.js'
 import {black,brass,ivory,metal,steel,potPlant,vessel} from './fitting-tools.js'
+import {chairFrame} from './fitted-seats.js'
+import {appliances} from './worktop.js'
 
 function lower(g,f,s,r,runDepth=f.d){
+  const cabinet=g.m.n
   const {box,face}=g
   const {w,h}=f,n=f.modules||Math.max(2,Math.round(w/.612)),step=w/n
   const z=runDepth/2
@@ -10,10 +13,12 @@ function lower(g,f,s,r,runDepth=f.d){
   const oven=f.hob!=null&&n>=3?Math.max(0,Math.min(n-1,Math.floor((f.hob+w*.5)/step))):-1
   box(0,-.037,.014,w-.062,.135,runDepth-.137,0x31302c,T.metal)
   box(0,-.029,.127,w-.021,h-.186,runDepth-.065,scale(paint,.56),T.wood)
+  g.m.observe?.(cabinet,'kitchenCabinet')
   for(let i=0;i<n;i++){
     const x=step*(i+.5)-w/2
     const tone=scale(paint,r()<s.age*.114?1.22:r(.95,1.07))
     if(oven===i){
+      const unit=g.m.n
       box(x,z-.023,.156,step-.012,h-.232,.039,metal,T.metal)
       face(x,z,.188,step-.065,h-.434,black,T.glass)
       face(x,z+.002,.221,step-.117,h-.525,0x3a3a36,T.glass)
@@ -21,11 +26,15 @@ function lower(g,f,s,r,runDepth=f.d){
       for(let j=-1;j<=1;j++)g.disc(x+j*step*.262,z+.008,h-.149,.038,steel,T.metal,9)
       box(x,z+.023,h-.259,step*.71,.028,.032,steel,T.metal)
       if(r()<.7){
+        const towel=g.m.n
         box(x-.043,z+.036,h-.592,step*.43,.344,.022,s.ink,T.knit)
         for(const y of [h-.556,h-.531])face(x-.043,z+.049,y,step*.43,.014,ivory,T.knit)
+        g.m.observe?.(towel,'dishTowel')
       }
+      g.m.observe?.(unit,'oven')
       continue
     }
+    const front=g.m.n
     const sink=f.sink!=null&&Math.abs(f.sink-x)<step*.674
     const drawers=!sink&&(r()<.46||i===n-1)
     const count=drawers?3:1
@@ -40,14 +49,17 @@ function lower(g,f,s,r,runDepth=f.d){
       const X=drawers?x:x+(i%2?1:-1)*(step*.5-.134)
       box(X,z+.013,b+dy-.077,handle,.023,.045,s.hardware,T.brass)
     }
+    g.m.observe?.(front,'kitchenCabinet')
   }
 }
 
 function worktop(g,f,s){
+  const counter=g.m.n
   const {w,d,h,sink}=f,{box,flat}=g
   const c=s.counter,t=s.stone?T.slab:T.wood
   if(sink==null){
     box(0,0,h-.069,w,.069,d,c,t)
+    g.m.observe?.(counter,'counterTop')
     return
   }
   const width=Math.min(.586,w*.431),depth=Math.min(.392,d-.22)
@@ -56,13 +68,17 @@ function worktop(g,f,s){
     if(b>a)box((a+b)/2,0,h-.069,b-a,.069,d,c,t)
   }
   const rim=(d-depth)/2
+  for(const side of [-1,1])box(sink,(depth+rim)*side/2,h-.069,width,.069,rim,c,t)
+  g.m.observe?.(counter,'counterTop')
+  const bowl=g.m.n
   for(const side of [-1,1]){
-    box(sink,(depth+rim)*side/2,h-.069,width,.069,rim,c,t)
     box(sink,depth*side/2,h-.14,width+.028,.149,.024,steel,T.metal)
     box(sink+side*width/2,0,h-.14,.021,.149,depth,steel,T.metal)
   }
   flat(sink,0,h-.124,width,depth,0x525d5d,T.metal)
   g.pole(sink,0,h-.123,.004,.038,black,T.metal)
+  g.m.observe?.(bowl,'sink')
+  const mixer=g.m.n
   // Arched tap with a side lever and downturned spout.
   const z=-depth/2-.063
   const tap=s.scheme<3?black:steel
@@ -75,6 +91,7 @@ function worktop(g,f,s){
   g.pole(sink,z+.202,h+.201,.053,.022,tap,T.metal)
   g.rod(sink,z,h+.068,sink+.084,z,h+.068,.015,tap,T.metal)
   g.pole(sink+.08,z,h+.068,.111,.009,tap,T.metal,6)
+  g.m.observe?.(mixer,'faucet')
 }
 
 function hob(g,f,s,r){
@@ -95,10 +112,16 @@ function hob(g,f,s,r){
   }
   if(w<1.33)return
   const panX=x+width*(nx===2?.25:0)
+  const pan=g.m.n
   g.pole(panX,-.095,h+.057,.127,.104,scale(metal,1.3),T.metal,12,.123)
   g.pole(panX,-.095,h+.184,.018,.127,steel,T.metal,12)
   g.pole(panX,-.095,h+.202,.028,.038,black,T.metal)
-  for(const side of [-1,1])g.box(panX+side*.139,-.095,h+.145,.056,.018,.079,black,T.metal)
+  if(gas||s.activity==='cooking'){
+    const side=panX>0?-1:1
+    g.rod(panX+side*.042,.005,h+.14,panX+side*.062,.049,h+.158,.018,steel)
+    g.rod(panX+side*.062,.049,h+.158,panX+side*.133,.202,h+.184,.019,black,T.metal,7,.023,true)
+    g.m.observe?.(pan,'saucepan')
+  }else for(const side of [-1,1])g.box(panX+side*.139,-.095,h+.145,.056,.018,.079,black,T.metal)
 }
 
 function extractor(g,x,w,top){
@@ -161,7 +184,9 @@ function cupboards(g,f,s,r,top){
   for(const unit of f.uppers){
     const {x,w,kind}=unit
     if(kind==='hood'){
+      const hood=g.m.n
       extractor(g,x,w,top)
+      g.m.observe?.(hood,'hood')
       continue
     }
     if(kind==='open'){
@@ -191,21 +216,13 @@ function cupboards(g,f,s,r,top){
       box(x,z+.258,1.467,w-.052,.019,.041,0xffc678,T.light)
     }
   }
-  if(w<1.88)return
-  for(const hand of [1,-1]){
-    const X=hand*(w/2-.21)
-    if(Math.abs(X-f.hob)<.44||Math.abs(X-f.sink)<.386)continue
-    if(hand===1)potPlant(g,X,-.076,h,.82,r)
-    else{
-      g.box(X,-d*.36,h,.212,.354,.032,s.wood,T.wood,.12)
-      g.pole(X,-.055,h,.164,.082,ivory,T.porcelain,8)
-      for(let j=-2;j<=2;j++)g.rod(X,-.055,h+.089,X+j*.043,-.081,h+r(.289,.396),.014,s.wood,T.wood,5)
-    }
-  }
+  appliances(g,f,s)
 }
 
-function island(g,f,s,r){
-  const {w,d,h,stools}=f,{box,rod,pole}=g
+function island(frame,f,s,r){
+  const {w,counterDepth:d,h,stools}=f
+  const offset=(d-f.d)/2
+  const g=frame.subframe(0,offset),{box,rod,pole}=g
   const depth=d-.476
   const base=g.subframe(0,-(d-depth)/2,0,Math.PI)
   lower(base,f,s,r,depth)
@@ -214,11 +231,14 @@ function island(g,f,s,r){
     box(x,-.22,0,.074,h-.076,depth+.034,s.cabinets,T.wood)
   }
   box(0,-.226,.096,w-.079,h-.192,depth-.003,scale(s.cabinets,.84),T.wood)
+  const counter=g.m.n
   box(0,0,h-.086,w,.086,d,s.counter,T.wood,0,true)
   if(s.stone)g.flat(0,-.181,h+.003,w-.063,d-.476,0x767679,T.slab)
+  g.m.observe?.(counter,'counterTop')
   const bent=r()<.61
   for(let j=0;j<stools;j++){
-    const X=w*((j+.5)/stools-.5),z=d/2-.202
+    const stool=g.m.n
+    const seat=chairFrame(f,j),X=seat.x,z=seat.z-offset
     for(const a of [-1,1])for(const b of [-1,1])
       rod(X+.183*a,z+.182*b,.016,X+.137*a,z+.135*b,.629,.019,metal,T.metal,6)
     for(const a of [-1,1]){
@@ -229,6 +249,7 @@ function island(g,f,s,r){
       g.cushion(X,z,.623,.452,.072,.373,s.wood,T.wood)
       g.cushion(X,z+.154,.669,.439,.16,.058,s.wood,T.wood)
     }else pole(X,z,.624,.072,.193,s.wood,T.wood,12)
+    g.m.observe?.(stool,'stool')
   }
   const x=-w*.27
   g.flat(x,.021,h+.005,.52,.39,s.ink,T.knit,.092)
@@ -242,12 +263,15 @@ function island(g,f,s,r){
 }
 
 export function kitchen(g,f,s,r,top){
+  const witness=g.m.n
   if(f.type==='island')island(g,f,s,r)
   else if(f.sink!=null){
     lower(g,f,s,r)
     worktop(g,f,s)
     hob(g,f,s,r)
     if(!f.mobile)cupboards(g,f,s,r,top)
+    g.m.observe?.(witness,'kitchen')
+    if(f.type==='kitchenette')g.m.observe?.(witness,'kitchenette')
   }else if(f.type==='worktop'){
     lower(g,f,s,r)
     worktop(g,f,s)

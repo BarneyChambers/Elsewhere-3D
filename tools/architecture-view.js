@@ -1,4 +1,4 @@
-/* global AAT_TERMS, AAT_FILTERS, AAT_PLACES */
+/* global AAT_TERMS, AAT_INSTALLS, AAT_FILTERS, AAT_PLACES */
 import {fabricCatalog,roofForms} from '../Elsewhere/src/fabric.js'
 import {findBuilding} from './architecture-study.mjs'
 import {renderBuilding} from './architecture-render.mjs'
@@ -23,6 +23,11 @@ function visit(){
 stops.onchange=visit
 visit()
 for(const [id,[label]] of choices)get('terms').append(new Option('',label+' · '+id))
+for(const [id,name] of Object.entries(AAT_INSTALLS).sort((a,b)=>a[1].localeCompare(b[1])))
+  get('fitting').add(new Option(name+' · '+id,id))
+get('fitting').onchange=()=>{get('inside').href='Interiors.html?aat='+get('fitting').value}
+get('fitting').value='300004031'
+get('fitting').onchange()
 function subject(input){
   const match=input.match(/(?:^| · )(\d{9})$/)
   if(match)return AAT_FILTERS[match[1]]

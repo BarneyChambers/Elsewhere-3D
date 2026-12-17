@@ -2,7 +2,7 @@ import {T} from './mesh.js'
 import {architecture,cityAt} from './regions.js'
 import {sweptEave} from './chinese-roofs.js'
 import {gardenProps} from './garden-props.js'
-import {at,hash,random,scale,clamp} from './geo.js'
+import {at,bounds,hash,hits,random,rect,ringsIntersect,scale,clamp} from './geo.js'
 
 // Printed sheets are on one atlas. The axis always reads left to right
 // from the public side, even on a footprint wound the other way round.
@@ -74,6 +74,11 @@ export function dressWindow(tile,o,q,u,flip,x,dx,w,h,base,level,front,store,mid)
   if(level<3)n.panel(q(x,.13),u,base+h-.01,w+.19,.081,paint,T.wood,.57,.033)
   if(o.box&&level<2&&!store&&w>1.18&&r()<.49&&(!front||level||Math.abs(mid-x)>w+1.5)){
     const p=q(x,.327),[width,height,depth]=gardenProps.planter,y=base-.344
+    // Shared walls and narrow returns can put a neighbour's window box
+    // inside a flat. Check the whole projection after consuming the trim
+    // roll, before emitting either the visible plants or the obstacle.
+    const footprint=rect(p,u,width+.042,depth+.08),box=bounds(footprint)
+    if(tile.blocks?.some(b=>b.tags.building&&hits(box,b.box)&&ringsIntersect(footprint,b.p)))return
     tile.prop('planter',p,flip===1?[-u[0],-u[1]]:u,y,0xc5b79a)
     tile.obstacle(p,u,width,depth,y-.012,height)
     windowGarden(n,q,u,x,base,tile.seed)

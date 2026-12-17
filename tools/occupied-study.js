@@ -1,13 +1,13 @@
 import {studyParcel} from '../Elsewhere/tools/fabric-lab.mjs'
 import {householdBrief} from '../Elsewhere/src/dwellings.js'
 import {construct} from './architecture-study.mjs'
-import {Batch,T} from '../src/mesh.js'
+import {Batch,T,STRIDE} from '../src/mesh.js'
 import {roomBatch,upperRoom} from '../src/interior.js'
 import {livingSpace} from '../src/garage-space.js'
 import {layFloor} from '../src/room-style.js'
 import {wellOpening} from '../src/stairs.js'
 import {inWell} from '../src/stair-frame.js'
-import {add,area,basis,dist2,inShape,lerp,normal} from '../src/geo.js'
+import {add,area,basis,dist2,inShape,lerp,normal,segDist2,sub} from '../src/geo.js'
 import {walkingGrid} from '../src/floor-space.js'
 
 // Feed the same tag vocabulary to building() that real commercial
@@ -25,13 +25,49 @@ export const trades={
   art:['Gallery shop','displayCase'],florist:['Florist','planter'],farm:['Farm store','rack']
 }
 
-export function studyRoom(seed,options={},level=0){
+// The game streams the courtyard lining with the outside walls, not
+// with the furniture. Isolate those faces for the section viewer and
+// rebase them from the parcel origin to the room batch.
+function courtWalls(parcel,room,{data,indices}){
+  if(!parcel.f.holes?.length)return
+  const edges=[]
+  for(const h of parcel.f.holes)for(let i=0;i<h.length;i++)
+    edges.push([sub(h[i],parcel.origin),sub(h[(i+1)%h.length],parcel.origin)])
+  const n=data.length/STRIDE,out=[],mask=new Uint8Array(n)
+  for(let i=0;i<n;i++){
+    const k=i*STRIDE,p=[data[k],data[k+2]]
+    if(Math.abs(data[k+4])<.025&&edges.some(([a,b])=>segDist2(p,a,b)<.21**2))mask[i]=1
+  }
+  const shift=sub(parcel.origin,room.center),moved=new Map(),points=[]
+  for(let i=0;i<indices.length;i+=3){
+    if(!mask[indices[i]]||!mask[indices[i+1]]||!mask[indices[i+2]])continue
+    for(let j=i;j<i+3;j++){
+      const at=indices[j]
+      if(!moved.has(at)){
+        const vertex=data.slice(at*STRIDE,(at+1)*STRIDE)
+        vertex[0]+=shift[0];vertex[2]+=shift[1]
+        moved.set(at,points.length/STRIDE)
+        points.push(...vertex)
+      }
+      out.push(moved.get(at))
+    }
+  }
+  return {data:new Float32Array(points),indices:new Uint32Array(out)}
+}
+
+export function studyRoom(seed,options={},level=0,observe=false){
   const parcel=studyParcel(seed,options)
   if(options.business)parcel.f.tags.shop=options.business
-  const {room:base,door}=construct(parcel)
+  const {room:base,door,batches}=construct(parcel)
   const storeys=base.stairs?.levels||1
   const room=level&&level<storeys?upperRoom(base,level):base
-  const b=roomBatch(room)
+  const installed=observe?[]:null
+  const b=roomBatch(room,false,null,0,null,observe?{installed}:undefined)
+  let adjacent
+  if(room.gallery){
+    const other=upperRoom(base,room.level+(room.gallery.deck?-1:1))
+    adjacent={room:other,mesh:roomBatch(other)}
+  }
   const fabric=new Batch(room.center)
   const floor=livingSpace(room,room.garage)
   const ceiling=room.stairs?.ceiling||2.92
@@ -41,8 +77,9 @@ export function studyRoom(seed,options={},level=0){
     if(room.stairs)holes.push(wellOpening(room.stairs))
     fabric.poly(room.p,room.y+ceiling,0xe3dbcc,T.ceiling,holes)
   }
+  const court=courtWalls(parcel,room,batches[0])
   const m2=Math.abs(area(floor.p))-(room.holes||[]).reduce((n,h)=>n+Math.abs(area(h)),0)
-  return {room,door,parcel,storeys,batches:[b,fabric.bake()],m2}
+  return {room,door,parcel,storeys,installed,adjacent,court,batches:[b,fabric.bake()],m2}
 }
 
 export function findRoom(start,category,level=0){
@@ -80,15 +117,15 @@ function hits(f,p,h){
 
 // Choose an observation point on the same walkable grid as the player.
 // Score views by distance and line of sight to both ends of the fitting.
-export function inspection({room:r,door},f){
+export function inspection({room:r,door},f,detail){
   const space=livingSpace(r,r.garage),entry=r.level?r.door:add(r.door,door.out,-.87)
   const grid=walkingGrid(space,entry)
   grid.walk(r.fittings)
   const q=basis(f.p,f.u),stove=f.type==='hearth'
-  const goal=f.type==='kitchen'?(f.island?4.55:3.05):stove?2.54:Math.min(4.08,f.w*.57+2.13)
-  const height=f.type==='kitchen'?1.54:f.type==='desk'?1.414:1.348
-  const target=add(f.p,normal(f.u),f.island?.772:0)
-  const focus=f.type==='kitchen'?1.27:f.type==='desk'?1.079:f.h<.7?.68:1.05
+  const goal=detail?.goal||(f.type==='kitchen'?(f.island?4.55:3.05):stove?2.54:Math.min(4.08,f.w*.57+2.13))
+  const height=detail?.height||(f.type==='kitchen'?1.54:f.type==='desk'?1.414:1.348)
+  const target=detail?.target||add(f.p,normal(f.u),f.island?.772:0)
+  const focus=detail?.focus??(f.type==='kitchen'?1.27:f.type==='desk'?1.079:f.h<.7?.68:1.05)
   let score=-Infinity,eye=grid.approach(f)||entry
   const visible=(p,t)=>{
     for(let i=1;i<16;i++){
@@ -98,10 +135,10 @@ export function inspection({room:r,door},f){
     }
     return true
   }
-  for(const a of [.31,-.32,.12,-.08,.54,-.58,.82,-.82,1.07,-1.07,1.37,-1.37,2.47,-2.47]){
+  for(const a of [.31,-.32,.12,-.08,.54,-.58,.82,-.82,1.07,-1.07,1.37,-1.37,2.47,-2.47,2.91,-2.91]){
     for(let d=goal+.64;d>1.16;d-=.46){
       const p=grid.approach({...f,entrance:q(Math.sin(a)*d,Math.cos(a)*d)})
-      if(!p||dist2(p,f.p)<1.21||!visible(p,f.p))continue
+      if(!p||dist2(p,f.p)<1.21||!visible(p,detail?target:f.p))continue
       const bonus=[-1,1].filter(s=>visible(p,q(s*f.w*.436,0))).length
       const rank=bonus*1.71-Math.abs(Math.abs(a)-.357)*1.39-Math.abs(goal-d)*1.24
       if(rank>score){eye=p;score=rank}

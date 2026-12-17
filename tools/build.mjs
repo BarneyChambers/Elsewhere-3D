@@ -14,7 +14,7 @@ const root=fileURLToPath(new URL('..',import.meta.url))
 const read=name=>readFileSync(resolve(root,name),'utf8').replace(/\r\n/g,'\n')
 const file=name=>readFileSync(resolve(root,name)).toString('base64')
 const pack=str=>gzipSync(str,{level:8}).toString('base64')
-function bundle(entry){
+export function bundle(entry){
   return build({absWorkingDir:root,entryPoints:[entry],write:false,format:'iife',target:'es2022',bundle:true,
     minify:true,legalComments:'inline',charset:'utf8',logLevel:'error',plugins:[{
       name:'atlas-global',

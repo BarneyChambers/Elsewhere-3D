@@ -39,7 +39,7 @@ import {boarding,tickBoard,exitPoint} from './boarding.js'
 import {interactionStep,startInteraction} from './interaction.js'
 import {windowTarget,patchWindow} from './window-repair.js'
 import {tapLabel} from './household.js'
-import {cookInside,stoveLabel,switchLabel,flipSwitch} from './room-power.js'
+import {cookInside,stoveLabel,switchLabel,flipSwitch,unitAt} from './room-power.js'
 import {airframes} from './airframes.js'
 import {restoreAircraft,integrateAircraft,unloadAircraft,parkedPlanes,parkBeforeTravel,aircraftSnapshot,boardAircraft,exitAircraft,aircraftStep} from './aircraft.js'
 import {aircraftTarget,doorScan,doorTarget,interactionView,objectTarget} from './targeting.js'
@@ -472,6 +472,8 @@ export class Game extends Survival{
     if(this.room?.company!=null)stampShop(this,this.room)
     const road=a.road(p)
     this.street=this.room?.stairs?this.room.name+(this.room.level?'':' · Floor 1'):road&&road.d<28?road.name||'':this.room?.name||''
+    const flat=unitAt(this.room,p)
+    if(flat)this.street+=' · Studio '+flat.letter
     if(this.seat){
       this.vaultHint=false
       this.prompt={item:this.seat.seat,action:'rise',label:'Stand up'}

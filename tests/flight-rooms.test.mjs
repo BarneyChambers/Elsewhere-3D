@@ -91,7 +91,10 @@ test('the live renderer uses the installed lights and refreshes only the switche
   g.unlit={[r.id]:true}
   const unlit=[]
   draw(null,unlit)
-  assert.ok(!unlit.some(l=>l.fitting&&l.floor===g.y))
+  // A switch keeps a console on standby. A neighbouring studio is on
+  // its own circuit and must not spend any of the six lights in this room.
+  assert.ok(!unlit.some(l=>l.fitting&&l.kind!=='accent'&&l.floor===g.y))
+  assert.ok(unlit.some(l=>l.kind==='accent'&&l.floor===g.y))
   assert.equal(view.interiors.get(r).mesh!==first,true)
   assert.equal(view.interiors.get(g.space.level(base,1)).mesh===other,true)
   assert.equal(first.parent,null)

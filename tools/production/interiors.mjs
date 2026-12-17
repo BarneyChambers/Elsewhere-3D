@@ -5,23 +5,27 @@ import {World} from '../../Elsewhere/src/world.js'
 import {Land} from '../../src/tiles.js'
 import {tile,add} from '../../src/geo.js'
 import {postcards} from '../../src/postcards.js'
-import {upperRoom} from '../../src/interior.js'
+import {Game} from '../../src/game.js'
+import {checkControls} from './indoor-controls.mjs'
 
 import {homeStory} from '../../src/places.js'
 import {walkingGrid,needsApproach} from '../../src/floor-space.js'
 import {livingSpace} from '../../src/garage-space.js'
 
-const layouts={},households={},workplaces={}
+const layouts={},households={},workplaces={},extensions={}
 const count=(group,key)=>{group[key]=(group[key]||0)+1}
 const lands=new Map(),seen=new Set(),stops=[]
+const controls={checks:{},errors:[]}
 for(const {id,title,shelf} of postcards){
   if(shelf!==2&&shelf!==3)continue
   const s=JSON.parse(readFileSync(new URL('../../assets/postcards/'+id+'.json',import.meta.url)))
   if(!lands.has(s.seed))lands.set(s.seed,new Land(new World(s.seed)))
   const sector=lands.get(s.seed).generate(...s.p.map(tile),0)
+  const game=new Game(s,{mode:'explore',nonce:s.nonce})
+  game.integrate(sector)
   const stats={buildings:0,floors:0,homes:0,commonStart:0,bath:0,upper:0,upperHomes:0,aboveStore:0,homesAboveStore:0,
     shower:0,beds:0,kitchens:0,garages:0,checked:0,blocked:0,outOfReach:0,
-    halls:0,workFloors:0,fittedWorkFloors:0,workDoorways:0,blockedWorkDoorways:0,
+    halls:0,wings:0,studios:0,privateDoors:0,blockedPrivateDoors:0,workFloors:0,fittedWorkFloors:0,workDoorways:0,blockedWorkDoorways:0,
     unlitWorkFloors:0,missingSwitches:0,unreachableSwitches:0}
   for(const base of sector.rooms){
     const key=s.seed+'/'+base.id
@@ -29,9 +33,13 @@ for(const {id,title,shelf} of postcards){
     seen.add(key)
     stats.buildings++
     if(base.garage)stats.garages++
+    // A sector owns a complete building even when the return wall is
+    // over a streaming boundary. Movement needs terrain on both sides.
+    for(const p of base.p)if(!game.space.get(p))
+      game.integrate(lands.get(s.seed).generate(...p.map(tile),0))
     const door=sector.doors.find(d=>d.id===base.id)
     for(let level=0;level<(base.stairs?.levels||1);level++){
-      const room=level?upperRoom(base,level):base
+      const room=game.space.level(base,level)
       const home=room.type==='home'&&!room.store&&!room.hall
       stats.floors++
       if(level){
@@ -48,7 +56,18 @@ for(const {id,title,shelf} of postcards){
         const grid=walkingGrid(livingSpace(room,room.garage),entry)
         stats.checked++
         if(!grid.walk(room.fittings))stats.blocked++
+        checkControls(game,room,level?room:sector,grid,controls,id)
         for(const f of room.fittings)if(needsApproach(f)&&!grid.approach(f))stats.outOfReach++
+        if(home)for(const z of room.zones||[]){
+          if(z.wing){
+            stats.wings++
+            count(extensions,z.role)
+            if(z.unit)stats.studios++
+          }
+          if(!z.wing&&!z.unit)continue
+          stats.privateDoors++
+          if(!z.door||!grid.approach({p:z.door,u:z.gate||z.u,w:z.opening,d:.105,entrance:z.door}))stats.blockedPrivateDoors++
+        }
         if(!home){
           stats.workFloors++
           if((room.workplace||room.office)&&room.zones?.length)stats.fittedWorkFloors++
@@ -82,6 +101,7 @@ const totals={}
 for(const stop of stops){
   for(const [key,n] of Object.entries(stop))if(typeof n==='number')totals[key]=(totals[key]||0)+n
 }
-console.log(JSON.stringify({totals,layouts,households,workplaces,stops},null,2))
-if(totals.blocked||totals.outOfReach||totals.fittedWorkFloors!==totals.workFloors||
-   totals.blockedWorkDoorways||totals.unlitWorkFloors||totals.missingSwitches||totals.unreachableSwitches)process.exitCode=1
+console.log(JSON.stringify({totals,controls,layouts,households,extensions,workplaces,stops},null,2))
+if(controls.errors.length||totals.homes!==totals.beds||totals.homes!==totals.bath||totals.homes!==totals.kitchens||
+   totals.blocked||totals.outOfReach||totals.fittedWorkFloors!==totals.workFloors||
+   totals.blockedPrivateDoors||totals.blockedWorkDoorways||totals.unlitWorkFloors||totals.missingSwitches||totals.unreachableSwitches)process.exitCode=1

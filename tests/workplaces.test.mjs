@@ -14,6 +14,7 @@ import {planRoom,roomBatch,roomStock} from '../src/interior.js'
 import {benchmarkCamera,interiorRun,positionInterior} from '../src/benchmark-camera.js'
 import {PerformanceTrace} from '../src/performance-trace.js'
 import {findRoom} from '../tools/occupied-study.js'
+import {sample} from '../tools/workplace-study.mjs'
 import {advance,aimAt} from './fixture.mjs'
 import {STRIDE,T} from '../src/mesh.js'
 
@@ -38,6 +39,25 @@ function accessible(r,entry){
   }
   return grid
 }
+
+test('a glazed town hall can keep working storage behind its desk bank',()=>{
+  const {room,door}=sample('townhall',74)
+  const grid=accessible(room,add(room.door,door.out,-.87))
+  const shelf=room.fittings.find(f=>f.type==='shelf')
+  assert(shelf&&grid.approach(shelf),room.id+' needs accessible storage')
+  assert.equal(room.fittings.filter(f=>f.type==='desk').length,6)
+})
+
+test('locker rooms keep their shelves and a bench with an open approach',()=>{
+  for(const i of [60,71]){
+    const {room,door}=sample('sports_centre',i)
+    const grid=accessible(room,add(room.door,door.out,-.87))
+    for(const type of ['shelf','benchSeat']){
+      const f=room.fittings.find(f=>f.type===type)
+      assert(f&&grid.approach(f),room.id+' lacks accessible '+type)
+    }
+  }
+})
 
 const doctors='p0/0/0/ward/2t~bbaaaba/lot6-2'
 test('the shared clinic start opens onto a passable door and the player can walk in and back out',()=>{
@@ -195,7 +215,11 @@ test('the live clinic lets the player check in, sit and stand, fill a bottle, ch
   const counter=sector.containers.find(c=>c.id===r.id+'/shelf')
   target(g,r,grid.approach(r.fittings.find(f=>f.counter)),counter)
   assert(g.prompt.action==='exchange'||g.prompt.action==='search')
-  const chair=fixture('seat')
+  const staff=sector.fixtures.find(f=>f.room===r.id&&f.type==='seat'&&f.place==='desk')
+  assert(staff,r.id+' missing staff chair')
+  target(g,r,staff.stand,staff)
+  const chair=sector.fixtures.find(f=>f.room===r.id&&f.type==='seat'&&!f.stand)
+  assert(chair,r.id+' missing waiting-room seat')
   target(g,r,grid.approach(r.fittings.find(f=>f.p===chair.p)),chair)
   g.interact()
   advance(g,2.6)

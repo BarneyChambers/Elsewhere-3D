@@ -1,7 +1,7 @@
 import {add,basis,dist2,hash,normal,random} from './geo.js'
 import {insideFloor} from './floor-space.js'
 import {floorSpace,item} from './interior-space.js'
-import {alongRun,privateRoom} from './room-runs.js'
+import {alongRun,privateRoom,byPlacementScore} from './room-runs.js'
 import {fitKitchen} from './interior-services.js'
 
 export const reverse=u=>[-u[0],-u[1]]
@@ -75,7 +75,7 @@ export function workSpace(room,e,grid,plan){
         candidates.push({p,u,score})
       }
     }
-    candidates.sort((a,b)=>a.score-b.score)
+    candidates.sort(byPlacementScore)
     for(const {p,u} of candidates){
       const f=place(type,p,u,role,options,size)
       if(f)return f

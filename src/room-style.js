@@ -1,5 +1,6 @@
 import {T} from './mesh.js'
-import {at,basis,dot,hash,normal,random,rect,scale,sub} from './geo.js'
+import {at,basis,contains,dot,hash,normal,random,rect,scale,sub} from './geo.js'
+import {overlap} from './interior-space.js'
 import {insideFloor} from './floor-space.js'
 import {inBay} from './garage-space.js'
 import {reserved} from './stair-frame.js'
@@ -56,19 +57,34 @@ export function roomFinish(room){
 }
 
 export function layFloor(m,room,holes=room.holes){
-  const {tex,color}=room.finish
-  m.poly(room.p,room.y,color,tex,holes,1,room.u)
+  const {tex,color,fields}=room.finish
+  const main=m.n
+  if(!fields){
+    m.poly(room.p,room.y,color,tex,holes,1,room.u)
+    if(tex===T.ceramic&&m.n>main)m.observe?.(main,'tileFloor')
+    return
+  }
+  const rings=fields.map(f=>rect(f.p,f.u,f.w,f.d))
+  m.poly(room.p,room.y,color,tex,[...(holes||[]),...rings],1,room.u)
+  if(tex===T.ceramic&&m.n>main)m.observe?.(main,'tileFloor')
+  for(const [i,{tex,color,u}] of fields.entries()){
+    const start=m.n
+    m.poly(rings[i],room.y,color,tex,[],1,u,room.p[0])
+    if(tex===T.ceramic&&m.n>start)m.observe?.(start,'tileFloor')
+  }
 }
 
 // Sample the floor under a fitting in exactly the same metre coordinates as
 // the full polygon. Shade the inner vertices to fade gently into the floor.
 export function floorShadow(m,room,f){
-  const {tex,color}=room.finish,dark=scale(color,.53),a=m.n
-  const n=[0,1,0],v=normal(room.u)
+  const area=room.finish.fields?.find(q=>contains(f.p,rect(q.p,q.u,q.w,q.d)))
+  const {tex,color}=area||room.finish,dark=scale(color,.53),a=m.n
+  const u=area?.u||room.u
+  const n=[0,1,0],v=normal(u)
   for(const edge of [.307,-.029]){
     for(const q of rect(f.p,f.u,f.w+edge,f.d+edge)){
       const delta=sub(q,room.p[0])
-      m.vertex(at(q,room.y+.004),n,dot(delta,room.u),dot(delta,v),tex,edge>0?color:dark)
+      m.vertex(at(q,room.y+.004),n,dot(delta,u),dot(delta,v),tex,edge>0?color:dark)
     }
   }
   for(let j=0;j<4;j++){
@@ -81,7 +97,18 @@ export function floorShadow(m,room,f){
 export function floorTextiles(m,room,style){
   if(room.hall)return
   const y=room.y
-  const safe=(p,u,w,d)=>!reserved(room.stairs,p,u,w,d)&&!inBay(room.garage,p,u,w,d)&&insideFloor(room,p,u,w,d)
+  // Claim one footprint per textile. A rug at the foot of a bed can
+  // otherwise run through a thin return into a bathroom or a second unit.
+  const occupied=room.fittings.filter(f=>f.type==='partition')
+  for(const z of room.zones||[])if(z.role==='bathroom'&&z.w)occupied.push(z)
+  if(room.runner)occupied.push({...room.runner,w:1.653,d:room.runner.length})
+  function safe(p,u,w,d){
+    const mat={p,u,w,d}
+    if(reserved(room.stairs,p,u,w,d)||inBay(room.garage,p,u,w,d)||!insideFloor(room,p,u,w,d)||
+      occupied.some(f=>overlap(mat,f,.012)))return false
+    occupied.push(mat)
+    return true
+  }
   if(room.workplace)for(const f of room.fittings){
     if(f.lounge&&safe(f.p,f.u,2.434,2.906)){
       m.flat(f.p,f.u,y+.016,2.434,2.906,style.trim,T.cloth)
@@ -93,21 +120,6 @@ export function floorTextiles(m,room,style){
       if(!safe(p,f.u,f.w,.919))continue
       m.flat(p,f.u,y+.015,f.w,.85,0x514c42,T.knit,3,1)
       for(const a of [-1,1])m.flat(q(a*(f.w/2-.043),f.d/2+.471),f.u,y+.018,.049,.84,0xefaf44,T.mark)
-    }
-  }
-  for(const f of room.fittings){
-    if(!f.zone||room.workplace)continue
-    const q=basis(f.p,f.u),z=f.d*.5+.81
-    if(f.zone==='bedroom'||f.zone==='study'){
-      const w=f.w+.23
-      m.flat(q(.18,z),f.u,y+.016,w,1.23,style.trim,T.cloth)
-      m.flat(q(.18,z),f.u,y+.018,w-.09,1.14,style.spot,T.rug)
-    }else if(f.zone==='prep'||f.zone==='treatment'){
-      m.flat(q(.365,z),f.u,y+.016,f.w+1.13,1.67,0x9aa9a0,T.ceramic,f.w+.8,1.5)
-      m.flat(q(.365,z),f.u,y+.018,f.w-.21,.56,style.ink,T.knit)
-    }else{
-      for(const side of [-1,1])
-        m.flat(q(.214+side*f.w*.49,z),f.u,y+.019,.074,1.35,0xe6a834,T.mark)
     }
   }
   if(!room.level){
@@ -126,26 +138,64 @@ export function floorTextiles(m,room,style){
         for(const z of [.439,.486,3.874,3.921])
           m.flat(q(0,dir*z),wall.u,y+.016,1.16,.018,0xc09e74,T.knit)
       }else if(safe(p,wall.u,w,.694)){
+        const mat=m.n
         m.flat(p,wall.u,y+.019,w,.694,0x393232,T.cloth)
         m.flat(p,wall.u,y+.021,w-.066,.628,room.store?style.ink:0x926345,T.knit,2.5,.94)
         for(const z of [.443,.92])m.flat(q(0,dir*z),wall.u,y+.023,w-.173,.035,style.trim,T.cloth)
+        m.observe?.(mat,'doormat')
       }
     }
   }
   if(room.store||room.workplace)return
-  const chair=room.fittings.find(f=>f.type==='couch'||f.type==='sofa'||f.type==='armchair')
-  if(chair){
-    const q=basis(chair.p,chair.u)
-    for(const [width,depth] of [[3.14,2.14],[2.12,1.47],[1.61,.97]]){
-      const p=q(0,.22+depth*.5)
-      if(!safe(p,chair.u,width,depth))continue
-      m.flat(p,chair.u,y+.012,width+.05,depth+.05,style.trim,T.cloth)
-      m.flat(p,chair.u,y+.014,width,depth,style.ink,T.rug)
-      return
+  const witness=m.n
+  const pair=room.zones?.find(z=>z.role==='conversation')
+  if(pair&&safe(pair.p,pair.u,pair.w,pair.d-.24)){
+    const {p,u,w,d}=pair,q=basis(p,u),c=style.activity==='music'?0xa94530:style.ink
+    m.flat(p,u,y+.011,w,d-.38,0xd0ad79,T.knit,2,3)
+    m.flat(p,u,y+.014,w-.117,d-.497,c,T.rug,1,1)
+    for(const hand of [-1,1]){
+      m.flat(q(hand*(w/2-.126),0),u,y+.016,.039,d-.57,0xe7c08c,T.cloth)
+      for(let j=0;j<23;j++)m.flat(q((j-11)*(w-.2)/22,hand*(d/2-.164)),u,
+        y+.012,.047,.075,0xdfcaad,T.knit)
+    }
+    m.observe?.(witness,'rug')
+  }
+
+  const seats=new Set()
+  if(pair)seats.add(undefined)
+  for(const f of room.fittings){
+    if(!['couch','sofa','armchair'].includes(f.type)||seats.has(f.wing))continue
+    const q=basis(f.p,f.u)
+    for(const [w,d] of [[3.14,2.14],[2.12,1.47],[1.61,.97]]){
+      const p=q(0,.22+d*.5)
+      if(!safe(p,f.u,w+.05,d+.05))continue
+      const start=m.n
+      m.flat(p,f.u,y+.012,w+.05,d+.05,style.trim,T.cloth)
+      m.flat(p,f.u,y+.014,w,d,style.ink,T.rug)
+      m.observe?.(start,'rug')
+      seats.add(f.wing)
+      break
     }
   }
-  if(safe(room.center,room.u,2.24,2.87))
+  for(const f of room.fittings){
+    const kitchen=f.zone==='kitchen'
+    if(!kitchen&&f.zone!=='bedroom'&&f.zone!=='study')continue
+    const q=basis(f.p,f.u)
+    for(const [w,d] of kitchen?[[Math.min(f.w-.14,2.04),.596],[1.02,.49]]:[[f.w+.23,1.23],[f.w-.05,.76]]){
+      const p=q(0,f.d*.5+.119+d/2)
+      if(w<.56||!safe(p,f.u,w,d))continue
+      const start=m.n
+      m.flat(p,f.u,y+.016,w,d,style.trim,T.cloth)
+      m.flat(p,f.u,y+.018,w-.074,d-.074,style.spot,kitchen?T.knit:T.rug)
+      if(!kitchen)m.observe?.(start,'rug')
+      break
+    }
+  }
+  if(!seats.size&&safe(room.center,room.u,2.24,2.87)){
+    const start=m.n
     m.flat(room.center,room.u,y+.012,2.24,2.87,style.spot,T.rug)
+    m.observe?.(start,'rug')
+  }
 }
 
 export function ceilingLamp(m,room,style){

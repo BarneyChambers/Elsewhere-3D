@@ -4,18 +4,279 @@ import test from 'node:test'
 import {World} from '../Elsewhere/src/world.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
-import {add,dist,tile} from '../src/geo.js'
+import {add,basis,dist,heading,sub,tile} from '../src/geo.js'
+import {onStair} from '../src/stairs.js'
+import {validateSurvivor} from '../src/survivor-save.js'
+import {sit,stand,restStep} from '../src/seating.js'
 import {walkingGrid} from '../src/floor-space.js'
 import {livingSpace} from '../src/garage-space.js'
-import {aimAt} from './fixture.mjs'
+import {advance,aimAt} from './fixture.mjs'
 import {roomBatch} from '../src/interior.js'
 import {STRIDE,T} from '../src/mesh.js'
+import {interiorRun,positionInterior,visitRun,positionVisit} from '../src/benchmark-camera.js'
 
-function* flats(){
+test('an interior visit is a fresh playable Explore start and a save can resume there',()=>{
+  assert.equal(visitRun('toString'),undefined)
+  const run=visitRun('kitchen'),start=JSON.parse(readFileSync(new URL('../assets/postcards/arcades.json',import.meta.url)))
+  assert(!run.benchmark)
+  assert.equal(run.mode,'explore')
+  assert.equal(run.visit,'kitchen')
+  assert(Number.isInteger(run.nonce)&&run.nonce>=0)
+  assert.equal(run.seed,start.seed)
+  const tileData=new Land(new World(start.seed)).generate(...start.p.map(tile),0)
+  const game=new Game(start,run)
+  game.integrate(structuredClone(tileData))
+  game.readyAtSpawn(false)
+  assert.throws(()=>positionInterior(game,'kitchen'),/benchmark/i)
+  positionVisit(game,run.visit)
+  assert(!game.interiorTest&&!game.benchmark&&game.walkView)
+  const room=game.room
+  assert(room.fittings.some(f=>f.type==='island'))
+  const stool=room.fixtures.find(f=>f.place==='island')
+  assert(stool)
+  game.p=stool.stand
+  assert(sit(game,stool))
+  stand(game)
+  const saved=JSON.parse(JSON.stringify(game.snapshot()))
+  validateSurvivor(saved)
+  const resume=new Game(start,{saved,nonce:run.nonce,mode:run.mode})
+  resume.integrate(tileData)
+  resume.readyAtSpawn(true)
+  assert.equal(resume.room.id,room.id)
+  assert(dist(resume.p,game.p)<.01)
+  assert.throws(()=>positionVisit(new Game(start,{mode:'survival'}),'clinic'),/explore/i)
+})
+
+test('upstairs camera runs enter the requested flat or office through the live sector cache',()=>{
+  for(const [card,keys] of [['arcades',['office','loft','gallery','kitchen','flat','music','records','collecting']],['bluehour',['gaming']]]){
+    const start=JSON.parse(readFileSync(new URL('../assets/postcards/'+card+'.json',import.meta.url)))
+    const g=new Game(start,{mode:'explore',benchmark:true,nonce:47})
+    g.integrate(new Land(new World(start.seed)).generate(...start.p.map(tile),0))
+    g.readyAtSpawn(false)
+    for(const key of keys){
+      const run=interiorRun(key)
+      assert(run&&run.benchmark,key)
+      assert.deepEqual(run.point,start.p)
+      assert.equal(run.seed,start.seed)
+      positionInterior(g,key)
+      assert.equal(g.room.id,g.interiorTest.id)
+      assert.equal(g.space.room(g.p,g.y),g.room)
+      assert(!g.space.solid(g.p,g.y,.36))
+      assert(g.room.id.includes('/level/'))
+      if(key==='gallery')assert(g.room.gallery.deck&&g.pitch>.23)
+      else if(key==='office')assert.equal(g.room.layout,'office')
+      else if(key==='flat')assert(g.room.units.length&&g.street.endsWith('Studio B'))
+      else if(key==='kitchen')assert(g.room.fittings.some(f=>f.type==='island'))
+      else assert.equal(g.room.brief.activity,key==='loft'?'music':key)
+    }
+    g.space.solid=()=>true
+    assert.throws(()=>positionInterior(g,keys[0]),/blocked/i)
+  }
+})
+
+test('an indoor performance result identifies the room and distinguishes the test from the horde',async t=>{
+  const {panel}=await import('../src/panels.js')
+  const element={querySelectorAll:()=>[]}
+  globalThis.document={getElementById:()=>element}
+  t.after(()=>{delete globalThis.document})
+  const result={interior:{label:'Studio B'},status:'Unattended',flags:[],details:{}}
+  panel({panelId:'results',result})
+  assert.match(element.innerHTML,/Studio B test/)
+  assert.match(element.innerHTML,/Unattended\s*\/\s*Interior/)
+})
+
+test('an occupied studio can switch its lights, draw water, save and walk out to the common landing',async()=>{
+  const {unitAt,circuitMask}=await import('../src/room-power.js')
+  const {fixtureLights}=await import('../src/local-lights.js')
+  const run=visitRun('flat'),start=JSON.parse(readFileSync(new URL('../assets/postcards/arcades.json',import.meta.url)))
+  assert(run)
+  const data=new Land(new World(start.seed)).generate(...start.p.map(tile),0)
+  function play(saved){
+    const g=new Game(start,{...run,saved})
+    g.integrate(structuredClone(data))
+    g.readyAtSpawn(!!saved)
+    if(!saved)positionVisit(g,'flat')
+    g.updateContext()
+    return g
+  }
+  let g=play()
+  const r=g.room,z=unitAt(r,g.p)
+  assert(z&&z.letter==='B'&&g.street.endsWith('Studio B'))
+  const fixtures=r.fixtures.filter(f=>f.circuit===z.unit)
+  assert.equal(fixtures.length,1)
+  const key=z.unit,control=fixtures[0],q=basis(z.p,z.u)
+  function walk(point){
+    for(let i=0;i<260&&dist(g.p,point)>.127;i++){
+      g.camYaw=heading(sub(point,g.p))
+      advance(g,1/60,{w:true})
+    }
+    advance(g,.32)
+    assert(dist(g.p,point)<.205,'blocked on '+point+' at '+g.p)
+  }
+  function use(item){
+    aimAt(g,item.p,item.y)
+    assert.equal(g.prompt?.item?.id,item.id)
+    g.interact()
+    advance(g,.64)
+  }
+  const grid=walkingGrid(r,r.door)
+  assert(grid.walk(r.fittings))
+  const lamps=()=>{
+    const items=[]
+    fixtureLights(items,g,g.room)
+    return items
+  }
+  assert(lamps().some(l=>unitAt(r,l.p)))
+  const normal=roomBatch(r)
+  walk(grid.approach(z.switch))
+  use(control)
+  assert(g.unlit[key]&&!g.unlit[r.id])
+  assert(!lamps().some(l=>unitAt(r,l.p)?.unit===key))
+  const off=roomBatch(r,false,null,0,null,{circuitMask:circuitMask(g,r)})
+  assert.equal(off.data.length,normal.data.length)
+  let changed=0,preserved=0
+  for(let i=0;i<normal.data.length;i+=STRIDE){
+    if(![T.light,T.tube].includes(normal.data[i+8]))continue
+    if(unitAt(r,[normal.data[i]+r.center[0],normal.data[i+2]+r.center[1]])?.unit===key){
+      assert.equal(off.data[i+8],T.solid)
+      changed++
+    }else{
+      assert.equal(off.data[i+8],normal.data[i+8])
+      preserved++
+    }
+  }
+  assert(changed>10&&preserved>10)
+  const kitchen=r.fittings.find(f=>f.wing===key&&f.hob!=null)
+  g.give('empty',1)
+  const before=g.bag.water||0
+  walk(q(1.478,.924))
+  walk(q(1.463,-.668))
+  walk(grid.approach(kitchen,kitchen.sink))
+  use(r.fixtures.find(f=>f.id.startsWith(key+'/')&&f.type==='water'))
+  assert.equal(g.bag.water,before+1)
+  const save=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())),start.seed)
+  g=play(save)
+  assert.equal(unitAt(g.room,g.p).unit,key)
+  assert.equal(g.bag.water,before+1)
+  assert(g.unlit[key]&&!g.unlit[r.id])
+  walk(q(1.492,-.67))
+  walk(q(1.44,1.58))
+  walk(grid.approach(z.switch))
+  use(control)
+  assert(!g.unlit[key])
+  const axis=z.w/2-.795
+  walk(q(axis,z.d/2-.83))
+  walk(q(axis,z.d/2+.83))
+  assert(!unitAt(g.room,g.p)&&!g.street.includes('Studio B'))
+  assert.equal(g.room.id,r.id)
+})
+
+test('a nearby threat interrupts sitting at a dining chair without trapping the survivor',()=>{
+  for(const {g,r,fixtures} of flats()){
+    const chair=fixtures.find(f=>f.place==='table')
+    if(!chair)continue
+    face(g,r,chair.stand,chair)
+    g.interact()
+    assert(g.seat)
+    g.horde.nearest=2.33
+    restStep(g,{},1/60)
+    assert(!g.seat)
+    assert(!g.space.solid(g.p,g.y,.33))
+    assert(dist(chair.stand,g.p)<.02)
+    return
+  }
+  assert.fail('No dining chair')
+})
+
+test('walk in off Rua do Porto, go upstairs, use the switch and sink, reload and walk back out',()=>{
+  const start=JSON.parse(readFileSync(new URL('../assets/postcards/porcelain.json',import.meta.url)))
+  const sector=new Land(new World(start.seed)).generate(...start.p.map(tile),0)
+  const id='p0/-102/16/b1x6qll8~aaaab/lot2-0'
+  const door=sector.doors.find(d=>d.id===id),s=sector.rooms.find(r=>r.id===id).stairs
+  start.p=add(door.p,door.out,1.55)
+  function play(saved){
+    const game=new Game(start,{mode:'explore',nonce:start.nonce,saved})
+    game.integrate(structuredClone(sector))
+    game.readyAtSpawn(!!saved)
+    game.updateContext()
+    return game
+  }
+  let g=play()
+  const trace=action=>action+' in '+(g.room?.id||'street outside '+id)+' at '+[...g.p,g.y].join(', ')
+  // These are waypoints in the stair frame, not player positions. Every metre
+  // including the landing and the threshold goes through normal movement.
+  function walk(point){
+    const where=()=>trace('W toward '+point.join(', '))
+    for(let frame=0;frame<300&&dist(g.p,point)>.16;frame++){
+      g.camYaw=heading(sub(point,g.p))
+      advance(g,1/60,{w:true})
+    }
+    advance(g,.32)
+    assert(dist(g.p,point)<.22,where())
+  }
+  const to=(x,z)=>walk(onStair(s,x,z))
+  function flights(sign){
+    const lane=sign*s.half/2
+    to(-.89,lane)
+    to(s.run+.68,lane)
+    to(s.run+.68,-lane)
+    to(-.89,-lane)
+  }
+  function use(item){
+    aimAt(g,item.p,item.y)
+    assert.equal(g.prompt?.item?.id,item.id,trace('Aim at '+item.id))
+    g.interact()
+    advance(g,1.25)
+  }
+  g.give('empty',1)
+  const water=g.bag.water||0
+  assert(!g.room)
+  use({...door,y:door.y+1.2})
+  assert(g.space.open.has(id),trace('Open'))
+  to(0,4)
+  assert.equal(g.room?.id,id,trace('Enter'))
+  to(-.92,2.13)
+  flights(1)
+  assert.equal(g.room?.id,id+'/level/1',trace('Ascend'))
+  const top=g.room,grid=walkingGrid(livingSpace(top,top.garage),top.door)
+  assert(grid.walk(top.fittings))
+  walk(grid.approach(top.switch))
+  use(top.fixtures.find(f=>f.type==='switch'))
+  assert(g.unlit[top.id],trace('Lights off'))
+  to(-.9,2.03)
+  to(1.69,2.12)
+  to(1.64,7.39)
+  const unit=top.fittings.find(f=>f.hob!=null)
+  walk(grid.approach(unit,unit.sink))
+  use(top.fixtures.find(f=>f.type==='water'))
+  assert.equal(g.bag.water,water+1,trace('Fill'))
+  const before=g.p
+  g=play(validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())),start.seed))
+  assert.equal(g.room?.id,top.id,trace('Resume'))
+  assert(dist(before,g.p)<.025)
+  assert.equal(g.bag.water,water+1)
+  assert(!g.bag.empty)
+  assert(g.unlit[top.id]&&!g.unlit[id])
+  to(1.64,7.39)
+  to(1.69,2.12)
+  to(-.9,2.03)
+  flights(-1)
+  assert.equal(g.room?.id,id,trace('Descend'))
+  to(-.92,2.13)
+  to(0,4)
+  walk(start.p)
+  assert(!g.room,trace('Exit'))
+})
+
+// Cache only the cold streamed sector. Each game must be free to mutate
+// doors, fixtures, upper-floor caches, loot and state without sharing them.
+const cold=new Map()
+function* flats(mode='survival'){
   for(const name of ['porcelain','greenway','dial','spice']){
     const start=JSON.parse(readFileSync(new URL('../assets/postcards/'+name+'.json',import.meta.url)))
-    const g=new Game(start,{mode:'survival'})
-    const t=new Land(new World(start.seed)).generate(...start.p.map(tile),0)
+    const g=new Game(start,{mode})
+    if(!cold.has(name))cold.set(name,new Land(new World(start.seed)).generate(...start.p.map(tile),0))
+    const t=structuredClone(cold.get(name))
     g.integrate(t)
     for(const b of t.rooms){
       if(!b.fittings)continue
@@ -111,15 +372,100 @@ function lit(batch){
   for(let i=8;i<batch.data.length;i+=STRIDE)if(batch.data[i]===T.light)count++
   return count
 }
+test('each island stool clears the counter and entrance benches give a seat beside the door',()=>{
+  let stools=0,benches=0
+  for(const {g,r,fixtures,grid} of flats()){
+    for(const f of r.fittings){
+      if(f.type==='island'){
+        const seats=fixtures.filter(c=>c.place==='island')
+        assert.equal(seats.length,f.stools,r.id+' kitchen seats')
+        for(const chair of seats){
+          face(g,r,chair.stand,chair)
+          assert(sit(g,chair),chair.id)
+          stand(g)
+          stools++
+        }
+      }else if(f.type==='benchSeat'&&f.boots){
+        const bench=fixtures.find(o=>o.type==='seat'&&o.p===f.p)
+        assert(bench,r.id+' entry bench')
+        face(g,r,grid.approach(f),bench)
+        assert(sit(g,bench),bench.id)
+        stand(g)
+        benches++
+      }
+    }
+  }
+  assert(stools>12&&benches>6)
+})
+
+test('desk drawers stay searchable beside playable desk and dining chairs on both storeys',()=>{
+  const used=new Set()
+  let count=0,shown=0
+  for(const {g,r,fixtures,loot} of flats('explore')){
+    for(const f of r.fittings)shown+=f.chairs||(f.chair?1:0)
+    for(const chair of fixtures.filter(f=>f.type==='seat'&&['desk','table'].includes(f.place))){
+      count++
+      const key=chair.place+(r.level?'-upper':'-ground')
+      face(g,r,chair.stand,chair)
+      assert(sit(g,chair),chair.id+' unusable aisle')
+      stand(g)
+      if(chair.place==='desk'){
+        const drawers=loot.find(o=>o.id===chair.unit)
+        assert(drawers,chair.id)
+        face(g,r,chair.stand,drawers)
+        face(g,r,chair.stand,chair)
+      }
+      if(used.has(key))continue
+      g.interact()
+      assert(g.seat,chair.id+' cannot sit')
+      advance(g,2.25)
+      assert.equal(g.seat?.phase,'idle',chair.id)
+      assert.equal(g.prompt?.action,'rise')
+      assert(dist(g.p,chair.stand)<.02)
+      const saved=validateSurvivor(JSON.parse(JSON.stringify(g.snapshot())),g.seed)
+      assert(!g.space.solid(saved.p,r.y,.33))
+      assert(dist(saved.p,chair.stand)<.02)
+      g.interact()
+      advance(g,1)
+      assert(!g.seat&&!g.space.solid(g.p,g.y,.33))
+      used.add(key)
+    }
+  }
+  assert(shown>=450,'too few places to sit ('+shown+')')
+  assert.equal(count,shown,count+' usable of '+shown+' visible chairs')
+  assert.deepEqual([...used].sort(),['desk-ground','desk-upper','table-ground','table-upper'])
+})
+
+test('beds and lounge seats can be aimed at around light wells and floor lamps',()=>{
+  let beds=0,seats=0
+  for(const {g,r,grid,fixtures} of flats())for(const f of r.fittings){
+    if(!['bed','cot','couch','armchair','sofa'].includes(f.type))continue
+    const item=fixtures.find(o=>o.p===f.p)
+    assert(item,r.id+' '+f.type)
+    face(g,r,grid.approach(f),item)
+    if(item.type==='bed')beds++
+    else{
+      assert(sit(g,item),item.id+' no landing')
+      stand(g)
+      seats++
+    }
+  }
+  assert(beds>100&&seats>100)
+})
+
 test('a real switch faces the player, changes emitted light and survives a reload independently per floor',()=>{
-  let found=0
+  let found=0,upper=0
   for(const {g,r,grid,fixtures} of flats()){
     if(!r.luminaires||r.brief.radial)continue
     const control=fixtures.find(f=>f.type==='switch')
-    if(!control)continue
+    assert(control,r.id+' missing switch')
     const p=grid.approach(r.switch)
     face(g,r,p,control)
     assert.match(g.prompt.label,/off/i)
+    if(r.level)upper++
+    // Check aiming on every installation. Render and round-trip a smaller
+    // sample, including the alternative mounting points on tight floors.
+    if(++found>8&&!r.switch.newel&&!r.switch.pull)continue
     const data=roomBatch(r)
     assert(lit(data)>0)
     g.interact()
@@ -132,7 +478,17 @@ test('a real switch faces the player, changes emitted light and survives a reloa
     assert(!next.unlit[r.id+'/level/2'])
     g.interact()
     assert(!g.unlit?.[r.id])
-    if(++found>=7)break
   }
-  assert(found>=6,'too few flats with accessible switches')
+  assert(found>8&&upper>0,'too few flats with accessible switches')
+})
+
+test('the central sofa group leaves a working dining area for the household',async()=>{
+  const {residence}=await import('../tools/interior-samples.js')
+  for(const i of [7,31,58,66,71,101,108]){
+    const {room,parcel}=residence(i)
+    assert(room.zones.some(z=>z.role==='conversation'),parcel.seed+' lost its sofa group')
+    const table=room.fittings.find(f=>f.group==='dining'&&f.type==='table')
+    assert(table?.chairs>=Math.min(room.brief.people,4),parcel.seed+' missing dining seats')
+    assert(table.chairs>=2&&table.chairs<=6)
+  }
 })

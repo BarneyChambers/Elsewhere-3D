@@ -64,7 +64,9 @@ function fittedBed(frame,f,s,r){
   const pillows=w>1.22?2:1
   for(let i=0;i<pillows;i++){
     const x=(i-(pillows-1)/2)*w*.46
+    const pillow=g.m.n
     cushion(x,-d*.331,h+.001,w/pillows*.82,.136,.373,sheet,T.cloth,r(-.086,.086),.073)
+    g.m.observe?.(pillow,'pillow')
     if(!mat&&r()<.39)cushion(x,-d*.208,h+.074,.316,.182,.239,s.spot,T.plaid,r(-.19,.19))
   }
 }
@@ -113,6 +115,7 @@ function waterJar(g,f,s,r){
 }
 
 export function bedchamber(g,f,s,r,top){
+  const witness=g.m.n
   const {box,pole}=g
   if(f.type==='cot'||f.type==='bed')fittedBed(g,f,s,r)
   else if(f.type==='hearth')hearth(g,f,s,top)
@@ -129,10 +132,21 @@ export function bedchamber(g,f,s,r,top){
     box(0,0,0,.384,.483,.491,s.wood,T.wood)
     box(0,0,.48,.414,.05,.51,s.trim,T.wood)
     for(const b of [.104,.312])box(0,.248,b,.084,.026,.018,brass,T.brass)
+    g.m.observe?.(witness,'nightTable')
+    const lamp=g.m.n
     pole(0,0,.531,.047,.096,s.trim,T.wood)
     pole(0,0,.577,.266,.018,brass,T.brass)
+    const shade=g.m.n
     pole(0,0,.755,.179,.138,0xffdb9a,T.light,10,.092)
+    g.m.observe?.(shade,'lampShade')
+    g.m.observe?.(lamp,'tableLamp')
   }else return false
+  if(g.m.observe){
+    if(f.type==='bed'||f.type==='cot'){
+      g.m.observe(witness,'bed')
+      if(f.sleep==='futon')g.m.observe(witness,'futon')
+    }
+  }
   return true
 }
 

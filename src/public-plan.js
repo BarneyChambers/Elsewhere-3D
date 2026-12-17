@@ -170,7 +170,9 @@ export function publicPlan(s){
   if(available>57){
     s.wall('plant',point(1-side,.193),null,{daylight:5})
     s.wall('cabinet',point(side,.921),'storage')
-    s.wall('shelf',point(side,.36),'storage')
+    const records=point(side,.36)
+    if(!s.wall('shelf',records,'storage')&&(kind==='civic'||kind==='pavilion'))
+      s.fit('shelf',records,'storage',{},[.974,.468,1.873])
   }
   return entry
 }

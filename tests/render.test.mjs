@@ -6,7 +6,7 @@ import {doorHandle,doorHeight,doorSwing} from '../src/interaction.js'
 import {STRIDE,T} from '../src/mesh.js'
 import {patchBounds} from '../src/meadow.js'
 import {Matrix4,PerspectiveCamera,OrthographicCamera,Vector3,Vector4,LinearFilter,LessEqualCompare,WebGLRenderTarget,DepthTexture} from 'three'
-import {View,doorInView,ground,placeSun,followRoom,shadowTarget} from '../src/renderer.js'
+import {View,doorInView,ground,placeSun,followRoom,walkView,shadowTarget} from '../src/renderer.js'
 import {groundInk,resolveSurface} from '../src/ground.js'
 import {photoOrbit} from '../src/orbit.js'
 import {world,flat} from './fixture.mjs'
@@ -334,4 +334,17 @@ test('room light bounds are floor-specific and share the same origin as the lamp
   assert(Math.abs(u.paintLight.value[0].w+2.32)<1e-6)
   assert(u.pools.value[0].w>0)
   assert(u.pools.value.slice(1).every(v=>v.w===0))
+})
+
+test('the optional Explore walk camera has no shoulder obstruction and yields to other cameras',()=>{
+  const g={mode:'explore',walkView:true,equip:{}}
+  assert(walkView(g))
+  for(const state of ['dead','talking','driving','passenger','board','glasses','photo','pilot','flight','focus','benchmark']){
+    assert(!walkView({...g,[state]:true}),state)
+  }
+  assert(!walkView({...g,mode:'survival'}))
+  assert(!walkView({...g,walkView:false}))
+  assert(!walkView({...g,equip:{gun:'rifle'}}))
+  assert(!walkView({...g,equip:{blade:'axe'}}))
+  assert(walkView({...g,seat:{weight:1}}))
 })

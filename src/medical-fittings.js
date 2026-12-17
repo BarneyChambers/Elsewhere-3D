@@ -19,10 +19,10 @@ function monitor(g,x,z,h){
     let prev=0
     for(const [j,step] of [0,0,.011,-.01,.047,-.018,.008,0,.012,0].entries()){
       const X=x-.137+j*.019,b=h+.093+lane*.081
-      rod(X,z+.077,b+prev,X+.019,z+.077,b+step,.0026,lane?0x95deb4:0x5bbaca,T.screen,3)
+      rod(X,z+.077,b+prev,X+.019,z+.077,b+step,.0026,lane?0x95deb4:0x5bbaca,T.display,3)
       prev=step
     }
-    face(x+.097,z+.078,h+.083+lane*.081,.051,.008,lane?0x95deb4:blue,T.screen)
+    face(x+.097,z+.078,h+.083+lane*.081,.051,.008,lane?0x95deb4:blue,T.display)
   }
   for(let i=0;i<4;i++)g.disc(x+.068+i*.022,z+.075,h+.014,.007,i===3?pine:metal,T.enamel,5)
 }
@@ -162,7 +162,7 @@ export function clinicFitting(g,f,s,r,stock,ceiling){
       box(X,0,h,.249,.031,.203,metal,T.metal)
       box(X,0,h+.026,.068,.192,.069,metal,T.metal)
       box(X,.003,h+.143,.559,.326,.073,black,T.metal)
-      face(X,-.036,h+.164,.51,.276,0x527b85,T.screen)
+      face(X,-.036,h+.164,.51,.276,0x527b85,T.display)
       box(X,-.167,h,.407,.032,.124,metal,T.metal)
       for(let i=0;i<4;i++)box(-.153,0,h+.021*i,.29,.021,.309,i%2?ivory:s.spot,T.paper,r(-.15,.12))
       box(-w*.286,.038,h,.323,.071,.188,0xe3dfcc,T.enamel)

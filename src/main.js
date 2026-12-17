@@ -64,7 +64,7 @@ import {startTrainTrip,advanceTrainTrip,leaveTrainTrip} from './train-trip.js'
 import {randomSeed} from './spawn.js'
 import {readWorldSave} from '../Elsewhere/src/saves.js'
 import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
-import {benchmarkCamera,takeCamera,interiorRun,positionInterior} from './benchmark-camera.js'
+import {benchmarkCamera,takeCamera,interiorRun,positionInterior,visitRun,positionVisit} from './benchmark-camera.js'
 import {PerformanceTrace,exportTrace} from './performance-trace.js'
 import {partnerRig,speak} from './company.js'
 import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
@@ -129,6 +129,8 @@ class App{
     addEventListener('hashchange',linked)
     if(!params.has('benchmark')){
       linked()
+      const visit=!this.panelId&&!location.hash&&visitRun(params.get('visit'))
+      if(visit){this.start(visit);return}
       const card=params.get('postcard')
       if(!this.panelId&&postcards.some(c=>c.id===card))this.show('postcards',{card,survival:params.has('survival')})
       const model=params.get('formation')
@@ -143,7 +145,7 @@ class App{
     }
     if(params.has('benchmark')){
       const name=params.get('benchmark')
-      const scene=name==='workplace'&&interiorRun(params.get('interior'))
+      const scene=(name==='workplace'||name==='interior')&&interiorRun(params.get('interior'))
       this.start(scene||{seed:name||'Ember-Field',mode:'horde',nonce:47,benchmark:true})
     }
   }
@@ -291,7 +293,7 @@ class App{
     this.view??=new View(canvas,this.settings)
     await this.view.init(outfit,companion,traffic)
   }
-  async start({seed,nonce,mode='survival',point=null,saved,benchmark=false,interior,testKit=this.testKit,siege=false,release,rules}){
+  async start({seed,nonce,mode='survival',point=null,saved,benchmark=false,interior,visit,testKit=this.testKit,siege=false,release,rules}){
     if(this.loading){release?.();return}
     const active=this.game
     if(active?.ready&&!active.dead&&!active.benchmark){
@@ -324,6 +326,7 @@ class App{
         if(Number.isFinite(facing))start.yaw=facing
         const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege,rules})
         if(benchmark&&interior)g.requestedInterior=interior
+        else if(visit&&!saved&&!this.online)g.firstVisit=visit
         this.online?.prepare(g)
         if(eager&&this.world===world&&this.loading)this.surveyFlight(g,setup)
         return {start,g}
@@ -382,6 +385,10 @@ class App{
     }
     g.readyAtSpawn(resume,travel)
     if(g.requestedInterior)positionInterior(g,g.requestedInterior)
+    if(g.firstVisit){
+      positionVisit(g,g.firstVisit)
+      g.firstVisit=null
+    }
     if(this.online){
       // Offset only the arriving guest. Both players still generate the
       // exact same starting area, mission and containers from seed + nonce.
@@ -1319,7 +1326,12 @@ class App{
         g.interact()
         if(g.pilot){this.input=input();this.lookAt=-Infinity}
       }
-      if(key==='KeyK'&&!g.benchmark)this.show('photo')
+      if(key==='KeyK'&&!g.benchmark){
+        if(e.shiftKey&&g.mode==='explore'&&!g.driving&&!g.flight){
+          g.walkView=!g.walkView
+          g.message(g.walkView?'Eye level with hands free':'Over the shoulder',2)
+        }else this.show('photo')
+      }
       if(key==='KeyC'&&!g.seat&&!g.vault&&!g.evading&&!g.driving&&!g.swimming)g.crouch=!g.crouch
       if(key==='KeyY')pressFocus(g,'key',e.timeStamp)
       if(['KeyA','KeyW','KeyS','KeyD'].includes(key)){

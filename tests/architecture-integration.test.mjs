@@ -4,6 +4,9 @@ import {readFileSync,existsSync} from 'node:fs'
 import {World} from '../Elsewhere/src/world.js'
 import {FABRIC_VERSION,fabricCatalog,fabricDefects,fabricFor} from '../Elsewhere/src/fabric.js'
 import {studyParcel,readArchive,taxonomyIndex} from '../Elsewhere/tools/fabric-lab.mjs'
+import {INSTALLATION_VERSION} from '../Elsewhere/src/installation.js'
+import {roomBatch} from '../src/interior.js'
+import {examples,replay} from '../tools/installed-study.mjs'
 import {Land} from '../src/tiles.js'
 import {STRIDE} from '../src/mesh.js'
 import {area,centroid,centerBox,dist,tile} from '../src/geo.js'
@@ -28,7 +31,8 @@ test('the study search follows branches and requires a real fitted stair',()=>{
 test('the pinned schema and every registered renderer and test agree',async()=>{
   assert.equal(FABRIC_VERSION,1)
   assert.equal(manifest.version,FABRIC_VERSION)
-  assert.equal(manifest.digest,'fcef68675aa9cef983f048f73d1fbe6b186120df5819eff7258a7fa0bf4c334c')
+  assert.equal(manifest.installationVersion,INSTALLATION_VERSION)
+  assert.equal(manifest.digest,'fefba7fa9f982f080732bf9e2615c4ded9f81849dc6a596e5a411901f0ca4976')
   for(const {geometry,test} of [...manifest.local,...Object.values(manifest.rows).flatMap(r=>r.generators)]){
     const [path,fn]=geometry.split('#')
     const module=await import(new URL(path,root))
@@ -103,6 +107,13 @@ test('4,096 rendered parcels match their pixel baselines and cover the full sele
   assert(new Set(expected).size>imageCount*.99)
   for(const [facet,values] of Object.entries(fabricCatalog))
     for(const key of Object.keys(values))assert(choices.has(facet+'.'+key),facet+'.'+key)
+  const exterior=seen.size
+  const rooms=new Map(Object.values(examples()).map(ref=>[JSON.stringify(ref),ref]))
+  for(const ref of rooms.values()){
+    const installed=[]
+    roomBatch(replay(ref).room,false,null,0,null,{installed})
+    for(const {id} of installed)seen.add(id)
+  }
   for(const [id,row] of Object.entries(manifest.rows))if(row.status==='implemented')assert(seen.has(id),id)
-  t.diagnostic(seen.size+' Getty IDs reached across '+imageCount+' rendered seeds')
+  t.diagnostic(seen.size+' Getty IDs including '+exterior+' on '+imageCount+' parcels plus '+rooms.size+' furnished floors')
 })

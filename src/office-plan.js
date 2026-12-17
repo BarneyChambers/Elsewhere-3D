@@ -1,3 +1,4 @@
+import {officeStation} from '../Elsewhere/src/installation.js'
 import {basis,dist2,hash,random} from './geo.js'
 import {floorSpace,item,overlap} from './interior-space.js'
 import {alongRun,privateRoom} from './room-runs.js'
@@ -123,6 +124,11 @@ export function officePlan(room,e,grid){
     alongRun(site,'kitchenette',[1.569,.616,.899],point(hand,.89),{zone:'break'})
   }
   if(office.stations)zones.push({role:'office',p:point(.5,.5),u:site.front,w:site.width,d:site.depth})
+  let index=0
+  for(const f of room.fittings)if(f.type==='desk'){
+    f.stationKit=officeStation(b,f.w,index++)
+    f.crt=f.stationKit.machine==='crt'
+  }
   lightGrid(site,office)
   return reception
 }

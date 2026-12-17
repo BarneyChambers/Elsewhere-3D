@@ -1,6 +1,12 @@
 import {add,basis,clamp,dist2,dot,hash,normal,random,sub} from './geo.js'
-import {item} from './interior-space.js'
+import {item,overlap} from './interior-space.js'
 import {fitKitchen} from './interior-services.js'
+
+// Symmetric piers can have the same squared distance on opposite ends
+// of a wall. Floating point noise in the street frame varies between JS
+// engines. Rank at fixed precision and retain the original traversal
+// order on ties. Do not round the metre coordinates or collision solids.
+export const byPlacementScore=(a,b)=>Math.round(a.score*1e5)-Math.round(b.score*1e5)
 
 // Candidate centres follow the actual wall runs, including risers, returns,
 // the outward faces of completed rooms and the inner edge of a courtyard.
@@ -42,7 +48,7 @@ export function alongRun(site,type,size,target,options={}){
       if(Math.abs(x-ideal)>.04)sample(x)
     }
   }
-  optionsByDistance.sort((a,b)=>a.score-b.score)
+  optionsByDistance.sort(byPlacementScore)
   let floods=0
   for(const {foot,x,edge} of optionsByDistance){
     if(!site.safe(foot))continue
@@ -97,7 +103,7 @@ function betweenPiers(site,anchor,minimum,d,make){
       if(site.fits(foot,.026))choices.push({foot,x,edge,score:dist2(p,anchor)+(w-minimum)*1.8})
     }
   }
-  for(const {foot,x,edge} of choices.sort((a,b)=>a.score-b.score)){
+  for(const {foot,x,edge} of choices.sort(byPlacementScore)){
     const result=make(foot,x,edge)
     if(result)return result
   }
@@ -106,14 +112,19 @@ function betweenPiers(site,anchor,minimum,d,make){
 
 // The partition nearest the circulation route has a real opening. The sides
 // continue to the exterior lining. No invisible collider spans the threshold.
-export function privateRoom(site,role,anchor,w,d,contents,kind='stud'){
+export function privateRoom(site,role,anchor,w,d,contents,kind='stud',wing){
   const t=.105,opening=1.38
+  const piers=site.room.workplace||wing
   let attempts=0
   function make(foot,x,edge){
     const {u,p,w}=foot,q=basis(p,u),v=normal(u)
     // A window may light the room. Neither return wall may bisect it.
-    if(site.room.workplace&&edge.cuts.some(c=>
+    if(piers&&edge.cuts.some(c=>
       Math.abs(Math.abs(x-c.x)-(w-t)/2)<(c.w+t)/2+.047))return
+    if(wing){
+      if(wing.daylight&&!edge.cuts.some(c=>!c.door&&Math.abs(x-c.x)+c.w/2<w/2-.094))return
+      if(site.room.gallery&&!site.room.gallery.deck&&overlap(foot,site.room.gallery,.22))return
+    }
     const face=d/2-t/2,split=w/2-t-opening
     const door=q(split+opening/2,face)
     const passage={p:door,u,w:1.14,d:2.23,entrance:door}
@@ -131,8 +142,21 @@ export function privateRoom(site,role,anchor,w,d,contents,kind='stud'){
     const cuts=edge.cuts.filter(c=>Math.abs(x-c.x)<(w+c.w)/2)
       .map(c=>[c.x-x-c.w/2,c.x-x+c.w/2,c.b])
     const furnished=contents(q,u,v,w,d,cuts)
+    if(!furnished)return
     const zone={role,p,u,w,d,door,kind,opening,wall:edge.wall}
     const parts=furnished.concat(walls)
+    if(wing){
+      zone.first=site.pieces.length
+      zone.last=zone.first+parts.length
+      zone.wing=wing.key
+      zone.glazing=cuts.length
+      if(wing.unit){
+        zone.unit=wing.unit
+        zone.letter=wing.letter
+        walls[0].letter=wing.letter
+      }
+      for(const f of parts)f.wing=wing.key
+    }
     if(!site.commit(foot,parts,zone,passage))return
     // A new corner can anchor a bookcase, sofa or kitchen in the next
     // pass. Along +u the left wall has its outside at positive local z.
@@ -146,7 +170,7 @@ export function privateRoom(site,role,anchor,w,d,contents,kind='stud'){
   }
   const found=alongRun(site,role,[w,d,site.ceiling],anchor,{make,wantsLight:role==='bathroom'?-6:3.9,
     step:.47,pad:.135,gap:.026})
-  if(found||!site.room.workplace)return found
+  if(found||!piers)return found
   return betweenPiers(site,anchor,w,d,make)
 }
 

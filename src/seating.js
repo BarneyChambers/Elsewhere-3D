@@ -2,7 +2,8 @@ import {add,dist,dist2,dot,heading,facing,lerp,normal,sub,turn,clamp} from './ge
 
 const ease=t=>clamp(t)**2*(3-2*clamp(t))
 
-// Keep the collision body at a walkable position in front of the seat.
+// Keep the collision body in the aisle, behind tucked chairs and in
+// front of free seats.
 // The pelvis moves back onto the cushion during the authored transition.
 // Interruptions and saved games can therefore always resume on solid ground.
 function seatView(g,p,yaw){
@@ -20,21 +21,37 @@ export function sit(g,f){
   if(g.air||g.swimming||g.evading||g.vault||g.driving||g.attack>0||g.cooldown>0)return false
   const front=f.front,space=g.space
   const side=normal(front)
-  const depth=f.depth*.5+.438
+  let depth=f.stand?dot(front,sub(f.stand,f.p)):f.depth*.5+.438
+  let across=f.stand?dot(side,sub(f.stand,f.p)):0
   const shift=clamp(dot(side,sub(g.p,f.p)),-f.span,f.span)
   const middle=add(f.p,front,depth)
   let spot
-  for(const lane of [shift,0,-f.span,f.span]){
+  for(const lane of f.stand?[across]:[shift,0,-f.span,f.span]){
     const q=add(middle,side,lane)
-    if(space.solid(q,space.ground(q,g.y),.34)||space.water(q)||Math.abs(space.ground(q,g.y)-f.floor)>.24)continue
-    if(space.cast(g.p,g.y+.32,q,space.ground(q,g.y)+.32,.278)<.998)continue
+    const floor=space.ground(q,g.y)
+    if(space.solid(q,floor,.334)||space.water(q,floor)||Math.abs(floor-f.floor)>.24)continue
+    if(space.cast(g.p,g.y+.32,q,floor+.32,.278)<.998)continue
     if(dist2(space.move(g.p,sub(q,g.p),g.y,.33),q)<.004){spot=q;break}
   }
-  if(!spot){g.message('Come around to the front of the seat');return false}
+  // A return, floor lamp or coffee table can rule out the straight
+  // approach. Allow a short diagonal sit from the occupied aisle if
+  // the survivor can step directly to the cushion on this floor.
+  if(!spot&&!f.stand&&f.room&&g.room?.id===f.room&&Math.abs(g.y-f.floor)<.12){
+    const target=add(f.p,side,shift),delta=sub(g.p,target)
+    const ahead=dot(front,delta),lane=dot(side,delta)
+    if(ahead>f.depth/2+.334&&ahead<f.depth/2+1.07&&Math.abs(lane)<.735&&
+      !space.solid(g.p,g.y,.334)&&!space.water(g.p,g.y)&&
+      space.cast(g.p,g.y+.43,target,f.y,.109,f.id)>=.998){
+      spot=g.p.slice()
+      depth=ahead
+      across=lane
+    }
+  }
+  if(!spot){g.message(f.stand?'Come around behind the chair':'Come around to the front of the seat');return false}
   const distance=dist(g.p,spot),yaw=heading(front)
   const step=distance>.16?heading(sub(spot,g.p)):g.yaw
   g.seat={phase:'approach',time:0,seat:f,from:g.p.slice(),to:spot,yaw,step,heading:g.yaw,
-    duration:Math.max(.12,distance/1.74,Math.abs(turn(g.yaw,yaw))*.128),depth,weight:0}
+    duration:Math.max(.12,distance/1.74,Math.abs(turn(g.yaw,yaw))*.128),depth,across,weight:0}
   g.velocity=[0,0];g.crouch=g.focus=g.sprint=false;g.gesture=null
   g.seat.view=seatView(g,spot,yaw)
   return true
@@ -111,6 +128,7 @@ export function seatedPose(g,actor){
   const p=actor.hips.position,w=s.weight
   const h=s.seat.y-g.y+f.above
   const z=s.seat.depth*.5-.32+f.ahead-s.depth
+  if(s.across)p.x+=s.across*w
   p.z+=(z-f.z)*w
   p.y+=(h-f.rest)*w
   // Fade the excess root height from the transition clips at the cushion.

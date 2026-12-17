@@ -21,6 +21,7 @@ export function bathFloor(m,room,style){
 }
 
 export function drawFitting(m,f,y,style,timber,visited=0){
+  const witness=m.n
   const {type,p,u,w,d,h}=f,pt=basis(p,u)
   const {ink,spot,trim}=style
   const box=(x,z,a,b,c,e,color,tex=T.wood)=>m.box(pt(x,z),y+a,b,c,e,color,tex,u,true)
@@ -59,9 +60,12 @@ export function drawFitting(m,f,y,style,timber,visited=0){
     pole(.181,-.293,.911,.163,.018,chrome)
     beam(.181,-.293,1.062,.053,-.213,1.062,.016,chrome)
     box(0,-.302,1.224,.466,.533,.045,glass,T.glass)
+    m.observe?.(witness,'basin')
+    const toilet=m.n
     pole(0,.128,.012,.391,.14,ivory,T.porcelain,10,.222)
     pole(0,.128,.408,.047,.224,ivory,T.porcelain,12)
     pole(0,.128,.456,.003,.166,iron,T.glass,12)
+    m.observe?.(toilet,'toilet')
     for(const s of [-1,1])box(s*(w*.5-.028),0,0,.056,h,d,ink,T.wainscot)
     return true
   }
@@ -84,17 +88,19 @@ export function drawFitting(m,f,y,style,timber,visited=0){
     // Wall-hung porcelain, a shallow mirrored cabinet and a strip light.
     const back=-d*.5
     box(0,back-.014,.71,w,h-.71,.112,ivory,T.wallTile)
-    box(0,back+.093,1.128,w-.046,.562,.103,trim)
-    box(0,back+.151,1.158,w-.094,.508,.023,glass,T.glass)
-    box(0,back+.121,1.695,w-.036,.061,.142,ink,T.metal)
-    box(0,back+.143,1.687,w-.114,.019,.104,0xffdfa3,T.light)
-    for(const x of [-.149,-.11])beam(x,.002,1.432,x+.139,.002,1.617,.005,0xaac3c3)
+    if(h>=1.756){
+      box(0,back+.093,1.128,w-.046,.562,.103,trim)
+      box(0,back+.151,1.158,w-.094,.508,.023,glass,T.glass)
+      box(0,back+.121,1.695,w-.036,.061,.142,ink,T.metal)
+      box(0,back+.143,1.687,w-.114,.019,.104,0xffdfa3,T.light)
+      for(const x of [-.149,-.11])beam(x,.002,1.432,x+.139,.002,1.617,.005,0xaac3c3)
+    }
     // A recessed bowl, drain and mixer, with soap on the back ledge.
     box(0,0,.733,w-.036,.084,d-.025,ivory,T.porcelain)
     box(0,-.111,.817,w,.087,.108,ivory,T.porcelain)
     box(0,.144,.817,w,.087,.042,ivory,T.porcelain)
-    for(const s of [-1,1])box(s*.216,.033,.817,.058,.087,.18,ivory,T.porcelain)
-    pad(0,.033,.819,.374,.18,0x9db4b1,T.porcelain)
+    for(const s of [-1,1])box(s*(w/2-.029),.033,.817,.058,.087,.18,ivory,T.porcelain)
+    pad(0,.033,.819,w-.116,.18,0x9db4b1,T.porcelain)
     pole(0,0,.82,.004,.024,slate)
     pole(0,-.099,.904,.134,.014,chrome)
     beam(0,-.099,1.028,0,.014,1.028,.014,chrome)
@@ -108,6 +114,7 @@ export function drawFitting(m,f,y,style,timber,visited=0){
     for(const s of [-1,1])pole(s*.19,.14,.69,.051,.009,chrome)
     box(-.043,.14,.323,.205,.385,.041,ink,T.cloth)
     box(-.043,.161,.36,.204,.027,.004,spot,T.knit)
+    m.observe?.(witness,'basin')
     return true
   }
   if(type==='bath'||type==='washbasin'){
@@ -119,6 +126,7 @@ export function drawFitting(m,f,y,style,timber,visited=0){
     box(cx,back+.133,1.139,.646,.677,.127,trim)
     box(cx,back+.204,1.176,.587,.605,.021,glass,T.glass)
     box(cx,back+.22,1.133,.68,.039,.164,ivory,T.porcelain)
+    const basin=m.n
     // Vanity, enamel basin and steel mixer.
     box(cx,-.038,.064,.673,.709,.514,timber)
     box(cx,-.027,.768,.725,.083,.578,ivory,T.porcelain)
@@ -132,6 +140,8 @@ export function drawFitting(m,f,y,style,timber,visited=0){
     beam(cx,-.213,1.036,cx,-.058,1.036,.019,chrome)
     pole(cx+.274,.078,.857,.116,.037,spot,T.glass)
     pole(cx+.274,.078,.96,.045,.021,ivory)
+    m.observe?.(basin,'basin')
+    const toilet=m.n
     // Cistern, flush button and a flared ceramic pedestal.
     box(tx,back+.183,.308,.427,.482,.202,ivory,T.porcelain)
     box(tx,back+.184,.789,.46,.044,.213,ivory,T.porcelain)
@@ -141,6 +151,7 @@ export function drawFitting(m,f,y,style,timber,visited=0){
     pole(tx,.107,.416,.04,.228,0xe1dfd1,T.porcelain,12)
     pole(tx,.107,.456,.002,.159,0x556265,T.glass,12)
     box(tx,-.115,.418,.366,.043,.108,ivory,T.porcelain)
+    m.observe?.(toilet,'toilet')
     beam(tx-.214,back+.138,1.434,tx+.214,back+.138,1.434,.018,chrome)
     box(tx,back+.15,1.123,.29,.33,.044,spot,T.knit)
     box(tx,back+.175,1.157,.291,.024,.008,ivory,T.cloth)
@@ -159,6 +170,7 @@ export function drawFitting(m,f,y,style,timber,visited=0){
     box(w/2-.021,0,.115,.022,1.946,.915,glass,T.frosted)
     beam(-.415,.451,2.092,.415,.451,2.092,.015,chrome)
     for(let j=0;j<6;j++)box(-.39+j*.041,.449+.034*(j%2),.179,.06,1.911,.038,j%2?ink:scale(ink,1.27),T.curtain)
+    m.observe?.(witness,'shower')
     return true
   }
   if(type==='screen'){

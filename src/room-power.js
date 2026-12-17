@@ -7,14 +7,31 @@ export const burning=(g,id)=>(g.hearths?.[id]||0)>g.clock
 export const canCook=(g,f)=>f.hearth?burning(g,f.room):mains(g)
 export const stoveLabel=(g,f)=>canCook(g,f)?f.name:f.hearth?'Add timber to hearth':'Hob · No power'
 export const switchedOff=(g,room)=>!!room?.zones&&(!mains(g)||!!g.unlit?.[room.id])
-export const switchLabel=(g,f)=>!mains(g)?'Lights · No power':g.unlit?.[f.room]?'Turn lights on':'Turn lights off'
+export const switchLabel=(g,f)=>!mains(g)?'Lights · No power':g.unlit?.[f.circuit||f.room]?'Turn lights on':'Turn lights off'
+
+// Use the actual doorway and side returns. The bathroom in a studio
+// belongs to the same tenant while the landing belongs to the house.
+export function unitAt(room,p){
+  if(!room?.units)return
+  for(const unit of room.units){
+    const x=p[0]-unit.p[0],z=p[1]-unit.p[1],u=unit.u
+    if(Math.abs(x*u[0]+z*u[1])<=unit.w/2&&Math.abs(z*u[0]-x*u[1])<=unit.d/2)return unit
+  }
+}
+
+export function circuitMask(g,room){
+  let mask=0
+  if(room.units&&g.unlit)for(const u of room.units)if(g.unlit[u.unit])mask|=u.bit
+  return mask
+}
 
 export function flipSwitch(g,f){
   if(g.room?.id!==f.room)return
   if(!mains(g)){g.message('No power · Use the torch');return}
   const off=g.unlit??={}
-  if(off[f.room])delete off[f.room]
-  else off[f.room]=true
+  const key=f.circuit||f.room
+  if(off[key])delete off[key]
+  else off[key]=true
   g.sound('light')
 }
 

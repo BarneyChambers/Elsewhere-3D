@@ -1,14 +1,16 @@
 import {T} from './mesh.js'
 import {scale} from './geo.js'
-import {black,metal,ivory,brass,steel,potPlant} from './fitting-tools.js'
+import {black,metal,ivory,brass,steel,potPlant,mug} from './fitting-tools.js'
 import {controller,gallery,shelving,tvUnit,speaker,acoustic} from './collections.js'
+import {chairFrame} from './fitted-seats.js'
+import {throwPillow} from './upholstery.js'
 
 function settee(g,f,s,r){
   const {box,cushion,face}=g,{w,d,low}=f
   const seat=f.seat||.458
-  const bare=s.craft==='cane'||s.craft==='carved'||s.activity==='music'&&r()<.53
+  const bare=f.pair?f.slatted:s.craft==='cane'||s.craft==='carved'||s.activity==='music'&&r()<.53
   const salon=s.craft==='zellij'||s.craft==='clay'
-  const cloth=s.fabric
+  const cloth=f.contrast?s.activity==='music'?0x78708b:s.ink:s.fabric
   const body=bare?s.wood:salon?s.spot:scale(cloth,.83)
   const cover=bare?T.wood:salon?T.fret:T.cloth
   const arm=Math.min(.174,w*.122)
@@ -46,19 +48,14 @@ function settee(g,f,s,r){
     const c=hand===1?ivory:s.spot
     const a=-hand*r(.09,.27)
     const w0=r(.35,.44)
-    cushion(x,z,seat+.004,w0,.365,.163,c,hand===1?T.plaid:T.knit,a,.083)
-    if(s.activity==='gaming'&&hand===-1){
-      const pad=g.subframe(x,z+.085,seat+.072,a)
-      for(let i=0;i<4;i++)for(let j=0;j<3;j++)
-        if(i!==j&&i+j!==3)pad.face((i-1.5)*.053,.002,j*.056,.052,.055,black)
-    }
-    if(w>2.226&&hand===1)cushion(x-.382,z+.037,seat+.012,.331,.326,.164,s.ink,T.plaid,.18,.077)
+    const game=s.activity==='gaming'
+    const art=game?hand===1?1:2:hand===1?4:0
+    throwPillow(g,x,z+.042,seat,w0,.389,c,a,-a*.846,.184+Math.abs(a)*.44,art)
+    if(w>2.226&&hand===1&&!game)
+      throwPillow(g,x-.364,z+.088,seat,.364,.33,s.ink,.146,-.15,.31)
   }
   if(s.activity==='gaming'&&w>1.96){
-    cushion(-.134,-.021,seat+.019,.536,.257,.121,0xd0bca5,T.knit,-.033)
-    face(-.135,.044,seat+.078,.441,.142,black)
-    for(const i of [0,1])face(-.271,.046,seat+(i?.138:.092),i?.112:.041,i?.035:.117,ivory)
-    for(const i of [0,1])g.disc(.034-i*.072,.047,seat+.143,.029,0xbd3837,T.enamel,7)
+    throwPillow(g,-.104,.059,seat,.596,.301,0xd0bca5,-.103,-.104,.344,3)
   }
   gallery(g,f,s)
 }
@@ -88,14 +85,11 @@ function coffeeTable(g,f,s,r){
     flat(.009,0,h+.003,.24,.286,ivory,T.paper,.18)
     box(.127,.03,h+.01,.018,.011,.162,s.ink,T.wood,-.269)
   }
-  const x=w*.322
-  pole(x,-.029,h,.113,.053,ivory,T.porcelain,9,.059)
-  pole(x,-.029,h+.114,.003,.047,0x5a3321)
-  for(const dy of [.03,.093])box(x+.068,-.029,h+dy,.053,.014,.014,ivory,T.porcelain)
-  box(x+.092,-.029,h+.03,.011,.081,.014,ivory,T.porcelain)
+  mug(g,w*.322,-.029,h)
 }
 
-function dining(g,f,s,r){
+function dining(g,f,s){
+  const start=g.m.n
   const {box,flat}=g,{w,d,h,chairs}=f
   const depth=chairs?.821:d
   const trestle=s.radial||f.trestle
@@ -104,16 +98,21 @@ function dining(g,f,s,r){
     else for(const sign of [-1,1])box(side*(w/2-.104),sign*(depth/2-.084),.002,.082,h-.025,.083,s.trim,T.wood)
   }
   box(0,0,h-.063,w,.063,depth,s.wood,T.wood,0,true)
+  g.m.observe?.(start,'table')
+  if(f.group==='dining')g.m.observe?.(start,'diningTable')
   if(!chairs)return
-  const n=chairs/2
-  for(let i=0;i<n;i++)for(const hand of [-1,1]){
-    const x=w*((i+.5)/n-.5)
-    const c=g.subframe(x,hand*.603,0,(hand>0?Math.PI:0)+r(-.08,.08))
+  for(let i=0;i<(f.chairSlots||chairs);i++){
+    if(f.chairSlots&&!(f.chairMask&(1<<i)))continue
+    const chair=g.m.n
+    const {x,z,angle,hand}=chairFrame(f,i)
+    const c=g.subframe(x,z,0,angle)
     const wood=s.wood
     for(const a of [-1,1])for(const b of [-1,1])
       c.box(a*.179,b*.173,0,.047,b<0?.904:.444,.043,wood,T.wood)
     c.cushion(0,0,.402,.437,.067,.411,s.ink,T.cloth)
     for(const h of [.692,.832])c.box(0,-.173,h,.414,.083,.044,wood,T.wood)
+    g.m.observe?.(chair,'chair')
+    if(f.group==='dining')g.m.observe?.(chair,'diningChair')
     if(Math.abs(x)>.61)flat(x,hand*.192,.809,.346,.274,s.spot,T.knit)
   }
 }
@@ -145,7 +144,11 @@ function lamp(g,s){
   pole(0,0,1.365,.012,.201,0xffdfa3,T.light,12)
 }
 
+const seatingTypes={couch:'sofa',sofa:'sofa',armchair:'armchair',coffeeTable:'coffeeTable',
+  lamp:'floorLamp',radiator:'radiator',benchSeat:'bench',cabinet:'cabinet'}
+
 export function sittingRoom(g,f,s,r,stock){
+  const witness=g.m.n
   const {box}=g
   const z=f.d/2
   switch(f.type){
@@ -156,7 +159,7 @@ export function sittingRoom(g,f,s,r,stock){
     case 'wardrobe':case 'cabinet':storage(g,f,s,r);break
     case 'lamp':lamp(g,s);break
     case 'plant':potPlant(g,0,0,0,Math.min(f.w*3.2,f.h*1.62),r);break
-    case 'dining':case 'table':dining(g,f,s,r);break
+    case 'dining':case 'table':dining(g,f,s);break
     case 'amplifier':
       speaker(g,-.075,-.041,0,.402,.621)
       acoustic(g,.102,z-.105,.013,s)
@@ -173,6 +176,11 @@ export function sittingRoom(g,f,s,r,stock){
       }
       break
     default:return false
+  }
+  if(g.m.observe){
+    const key=seatingTypes[f.type]
+    if(key)g.m.observe(witness,key)
+    if(f.type==='wardrobe')g.m.observe(witness,f.h>1.36?'wardrobe':'cabinet')
   }
   return true
 }
