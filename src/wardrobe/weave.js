@@ -3,11 +3,11 @@
 export const clothVertex=`
 attribute vec3 dye;
 attribute vec4 finish;
-varying vec3 clothPoint;
+varying vec4 clothPoint;
 varying vec4 surfaceFinish;
 varying float coverage;
 void tailor(inout vec3 p,float clock){
-  clothPoint=p;
+  clothPoint=vec4(p,uv.y);
   surfaceFinish=finish;
   coverage=1.;
   float sway=.012*sin(5.6*clock+p.y*7.)+.008*sin(clock*3.1+p.x*5.);
@@ -15,7 +15,7 @@ void tailor(inout vec3 p,float clock){
 }
 `
 export const clothFragment=`
-varying vec3 clothPoint;
+varying vec4 clothPoint;
 varying vec4 surfaceFinish;
 varying float coverage;
 float loom(vec2 p){
@@ -56,10 +56,11 @@ vec3 printCloth(vec3 col){
   col=mix(col,printColor,fade);
   float blood=surfaceFinish.z,mud=surfaceFinish.w;
   if(mud+blood>.001){
-    float dirt=fleck(uv*9.)+.34*fleck(uv*46.);
-    float stain=fleck(uv*12.+1.)+.28*fleck(uv*54.)+.14*fleck(uv*161.);
+    vec2 soiled=uv+fract(vec2(37.411,13.593)*clothPoint.w)*7.;
+    float dirt=fleck(soiled*9.)+.34*fleck(soiled*46.);
+    float stain=fleck(soiled*14.+1.)+.28*fleck(soiled*54.)+.14*fleck(soiled*161.);
     col=mix(col,vec3(.29,.207,.135),smoothstep(.97,.99,dirt+.55*mud-.22*clothPoint.y)*mud);
-    col=mix(col,vec3(.29,.036,.026),smoothstep(1.11,1.19,stain+.52*blood)*min(1.,blood*1.77));
+    col=mix(col,vec3(.29,.036,.026),smoothstep(1.14,1.22,stain+.49*blood)*min(1.,blood*1.77));
   }
   return col*(1.+.041*sin(1533.*uv.y)*sin(1286.*uv.x)*fade);
 }

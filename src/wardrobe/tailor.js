@@ -1,5 +1,6 @@
 import {BufferAttribute,Euler} from 'three'
 import {Form,v,signed,ring,mix} from '../infected-form.js'
+import {hash} from '../geo.js'
 import {materials,patterns as motifs} from './catalogue.js'
 
 export const limit=t=>Math.max(0,Math.min(1,t))
@@ -38,6 +39,9 @@ export class Tailor extends Form{
     this.fade=limit((c.faded||0)*.33+(c.dusty||0)*.22+(c.worn||0)*.12+(c.deteriorated||0)*.19)
     this.stain=this.blood?c.blood||0:0
     this.dirt=Math.max(c.muddy||0,(c.dirty||0)*.58,c.rusted||0)
+    // UV.x controls flex. UV.y offsets the stain field independently
+    // of the cloth print, shared rig and current infection stage.
+    this.offset=(hash(item.id||'skin',this.seed)>>>0)/4294967296
   }
   fit(j,x,y,z){
     const a=this.anchor,w=this.width,s=this.scale
@@ -91,6 +95,7 @@ export class Tailor extends Form{
     this.color.push(dim(c>>16&255,k)+f*.7,dim(c>>8&255,k)+f*.61,dim(c&255,k)+f*.51)
     this.finishData.push(c===this.g.color?this.motif:0,this.gloss,this.stain,this.dirt)
     this.uv[2*index]=this.flex
+    this.uv[2*index+1]=this.offset
     return index
   }
   patch(j,c,points){

@@ -47,6 +47,18 @@ test('each asset resolves to actual finite indexed geometry, independent of dye'
   t.diagnostic(shapes.size+' distinct position/index buffers, '+Object.keys(garments).length+' asset definitions')
   assert.equal(shapes.size,Object.keys(garments).length)
 })
+test('stains vary with the actor and garment but stay anchored through decay',()=>{
+  const offset=(id,seed,stage)=>{
+    const geo=outfitMesh(baseline.sk,0,dress(1,seed,stage),{single:id})
+    const sample=geo.attributes.uv.getY(0)
+    geo.dispose()
+    return sample
+  }
+  const tee=offset('tee',93,2)
+  assert.equal(offset('tee',93,5),tee)
+  assert.notEqual(offset('tee',94,2),tee)
+  assert.notEqual(offset('jeans',93,2),tee)
+})
 test('player outfits share the animated skeleton and reset cleanly',()=>{
   const actor={mesh:baseline.mesh,view:{material:()=>new ShaderMaterial(),settings:{blood:true}}}
   const game={wardrobe:dress(36,812)}
