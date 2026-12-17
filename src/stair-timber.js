@@ -18,11 +18,18 @@ export function timberFrame(g,s,f,c){
     // the landing trimmer, its upper end meets the stairwell header.
     const h=half*2-.049
     r(.015,0,run,bottom,h,.145,scale(c.under,.936),T.limewash)
-    if(base>0)box(run-.048,0,rise-.243,.096,.216,h+.051,c.joinery,skin,0,true)
+    if(base>0){
+      const head=m.n
+      box(run-.048,0,rise-.243,.096,.216,h+.051,c.joinery,skin,0,true)
+      m.stairMark?.(head,'apron')
+    }
   }
   for(const sign of [-1,1]){
-    const z=sign*(half-.032),outer=f.outer===sign
-    const housed=!cut||outer&&wallSide(s,f)
+    const start=m.n,wall=f.outer===sign&&wallSide(s,f)
+    // The wall already occupies the outside 55–62 mm of the flight.
+    // House the tread on its room face and let the bead clear the skirt.
+    const z=sign*(half-(wall?.087:.032))
+    const housed=!cut||wall
     if(housed){
       // Continuous housed board with a beaded top edge. The treads and
       // risers end in the groove, rather than projecting through the wall.
@@ -42,6 +49,7 @@ export function timberFrame(g,s,f,c){
       }
     }
     if(!open&&!m.coarse)r(.036,z,run,bottom-.122,.064,.041,c.joinery,skin)
+    m.stairMark?.(start,'string',wall?'wallString':'faceString',!housed&&'openString')
   }
 }
 
@@ -56,12 +64,17 @@ export function timberStep(g,s,f,c,i,tone){
   const {open}=s.design,b=rise/steps,a=run/steps,x=i*a,h=b*(i+1)
   const w=half-(cut?.003:.041),end=x+a
   const X=x-lip
-  if(i===0&&f.base===0&&s.roundStart)starter(g,s,f,c,tone,w)
-  const U=(i*.379)%1
+  if(i===0&&f.base===0&&s.roundStart){
+    const start=m.n
+    starter(g,s,f,c,tone,w)
+    m.stairMark?.(start,'commode','bullnose')
+  }
+  const U=(i*.379)%1,board=m.n
   // One continuous plank, including the leading edge. Leave the
   // overhang visible from below on open flights.
   const A=pt(X,-w,h),B=pt(X,w,h),C=pt(end,w,h),D=pt(end,-w,h)
   m.quad(A,B,C,D,tone,T.oakTread,2*w,1,[0,1,0],U,0)
+  m.stairMark?.(board,'tread')
   const e=pt(X,-w,h-t),j=pt(X,w,h-t),k=pt(end,w,h-t),l=pt(end,-w,h-t)
   m.quad(A,D,l,e,tone,T.banister,t,a+lip)
   m.quad(B,j,k,C,tone,T.banister,t,a+lip)
@@ -69,6 +82,7 @@ export function timberStep(g,s,f,c,i,tone){
     m.quad(e,l,k,j,scale(tone,.73),T.banister,a+lip,2*w)
     if(open)m.quad(l,D,C,k,tone,T.banister,2*w,t)
   }
+  const nose=m.n
   if(m.coarse)m.wall(q(X,-w),q(X,w),y+h-t,t,tone,T.banister)
   else{
     const radius=Math.min(.012,t*.42)
@@ -80,7 +94,9 @@ export function timberStep(g,s,f,c,i,tone){
       p=P;v=V
     }
   }
+  m.stairMark?.(nose,'nosing')
   if(open)return
+  const riser=m.n
   const width=w-(cut?.033:0)
   const face=paint?c.enamel:scale(tone,.803)
   m.wall(q(x,-width),q(x,width),y+h-b,b-t,face,paint?T.paintedRiser:T.banister,2*width,1)
@@ -88,6 +104,7 @@ export function timberStep(g,s,f,c,i,tone){
     box(x-.006,0,h-t-.013,.013,.014,width*2,scale(face,.784),paint?T.solid:T.banister)
     box(x-.012,0,h-t-.005,.013,.006,width*2,scale(face,.87),paint?T.solid:T.banister)
   }
+  m.stairMark?.(riser,'riser')
 }
 
 // A plastered cheek below the rake reads as a wall on the other side

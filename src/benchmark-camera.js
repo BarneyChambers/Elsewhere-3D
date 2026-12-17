@@ -1,4 +1,5 @@
-import {stairVisits} from './stair-visits.js'
+import {stairVisits,stairDestinations} from './stair-visits.js'
+import {stairCatalog,stairConcepts} from '../Elsewhere/src/stair-concepts.js'
 import {installationCatalog} from '../Elsewhere/src/installation.js'
 import {neighbourhoods,destinations} from './field-addresses.js'
 import {unitAt} from './room-power.js'
@@ -29,6 +30,13 @@ const field=new Map(Object.entries(installationCatalog).map(([label,id])=>{
   return ['aat-'+id,{label,id:parcel,level,p:[x,z],yaw,pitch,address,point:[a,b],seed}]
 }))
 for(const [key,ref] of stairVisits)field.set(key,ref)
+for(const [detail,[place,x,z,yaw,pitch]] of Object.entries(stairDestinations)){
+  const id=String(stairCatalog[detail]),base=stairVisits.get('stair-'+place)
+  const stop={...base,detail:id}
+  if(x!=null)Object.assign(stop,{p:[x,z],yaw,pitch})
+  field.set('stair-aat-'+id,stop)
+  if(!field.has('aat-'+id))field.set('aat-'+id,stop)
+}
 
 export function fieldAddress(key){
   const ref=field.get(key)
@@ -66,14 +74,15 @@ export function positionInterior(g,key){
 }
 
 function enterRoom(g,key){
-  const {label,p,id,yaw,level=0,activity,pitch=.13,stair}=field.get(key)||scenes[key]
+  const {label,p,id,yaw,level=0,activity,pitch=.13,stair,detail}=field.get(key)||scenes[key]
   let room
   for(const sector of g.space.sectors.values()){
     room=sector.rooms.find(r=>r.id===id)
     if(room)break
   }
   if(level&&room)room=g.space.level(room,level)
-  const expected=stair?room?.stairs?.kind===stair:field.has(key)?room?.fittings?.length:key==='flat'?unitAt(room,p)?.letter==='B':key==='gallery'?room?.gallery?.deck:
+  const expected=stair?room?.stairs?.kind===stair&&(!detail||stairConcepts(room.stairs).includes(detail)):
+    field.has(key)?room?.fittings?.length:key==='flat'?unitAt(room,p)?.letter==='B':key==='gallery'?room?.gallery?.deck:
     activity?(unitAt(room,p)?.brief||room?.brief)?.activity===activity:
     key==='office'?room?.layout==='office':room?.workplace
   if(!expected||g.space.room(p,room.y)!==room||g.space.solid(p,room.y,.36))

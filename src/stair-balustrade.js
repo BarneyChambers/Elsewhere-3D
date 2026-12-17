@@ -6,29 +6,44 @@ import {wallSide} from './stair-timber.js'
 // Square newels take the rake and the level rail into the same solid
 // post. Give the hand a continuous stained hardwood surface.
 export function timberPost(m,s,c,p,u,y,h=.985,drop=false){
-  const {post:w,paint}=s.design.section
+  const {post:w,paint}=s.design.section,first=m.n
   const skin=paint?T.solid:T.banister,ink=c.joinery
   const block=(x,b,t,color=ink,material=skin)=>m.box(p,y+b,x,t,x,color,material,u,true)
-  block(w,-.043,h+.084)
+  const turned=s.railing==='turned'&&!m.coarse
+  if(turned){
+    // A turned collar adds height to the square foot below the shaft.
+    // End the two square sections at the shoulders of the turning.
+    block(w,-.043,.234)
+    const collar=m.n,n=m.lightDetail?6:10
+    m.pole(p,y+.2,.025,w*.611,c.handle,T.banister,n,w*.462)
+    m.pole(p,y+.224,.019,w*.466,c.oak,T.banister,n,w*.466,false)
+    m.pole(p,y+.242,.031,w*.46,c.handle,T.banister,n,w*.542)
+    m.stairMark?.(collar,'collar')
+    block(w,.272,h-.231)
+  }else block(w,-.043,h+.084)
   block(w+.029,h+.038,.028,c.handle,T.banister)
   if(m.coarse)return
   block(w+.021,.004,.186)
   block(w+.03,.184,.017)
-  block(w+.012,.2,.019)
+  block(w+.012,turned?.272:.2,.019)
   block(w+.011,h-.112,.016)
   block(w+.02,h+.025,.014)
   block(w+.014,h+.066,.011,c.oak,T.banister)
   if(s.railing!=='turned')return
   block(w+.02,h-.079,.018,c.handle,T.banister)
-  const top=y+h+.076
+  const top=y+h+.076,cap=m.n
   m.pole(p,top,.025,w*.405,c.handle,T.banister,8,w*.29,false)
   m.pole(p,top+.025,.044,w*.29,c.handle,T.banister,9,w*.59,false)
   m.pole(p,top+.069,.031,w*.59,c.oak,T.banister,9,w*.53,false)
   m.pole(p,top+.1,.038,w*.53,c.oak,T.banister,9,w*.126)
+  m.stairMark?.(cap,'cap')
+  m.stairMark?.(first,'newel',drop&&'landingNewel')
   if(drop){
+    const pendant=m.n
     block(w+.014,-.212,.174)
     block(w+.024,-.224,.023,c.handle,T.banister)
     m.pole(p,y-.296,.072,.014,c.handle,T.banister,8,w*.61,true)
+    m.stairMark?.(pendant,'drop')
   }
 }
 function spindle(m,s,c,p,u,y,h){
@@ -77,8 +92,10 @@ export function timberGuard(m,s,f,y,c,last){
     const q=x=>onStair(f,x,z)
     const start=s.roundStart&&!f.base&&outside
     const begin=wall?.104:start?a*.423:.032,end=run-(wall?.102:.032)
+    const rail=m.n
     handrail(m,q(begin),q(h),f.v,base+top(begin),base+top(h),c,wall)
     handrail(m,q(h),q(end),f.v,base+top(h),base+top(end),c,wall)
+    m.stairMark?.(rail,'handrail')
     if(wall){
       // Return an exposed end into its wall. At the final storey join
       // the level rail instead, through the post on the slab corner.
@@ -87,6 +104,7 @@ export function timberGuard(m,s,f,y,c,last){
       if(arrival)handrail(m,q(end),endPost,f.v,base+top(end),base+rise+.985,c,true)
       else handrail(m,q(end),onStair(f,end,sign*half),f.u,base+top(end),base+top(end),c,true)
       handrail(m,q(begin),onStair(f,begin,sign*half),f.u,base+top(begin),base+top(begin),c,true)
+      const clips=m.n
       if(!m.coarse)for(const t of [.085,.509,.918]){
         const x=t*run,r=top(x)-.071
         const a=at(onStair(f,x,sign*(half-.049)),base+r),b=at(q(x),base+r)
@@ -94,6 +112,7 @@ export function timberGuard(m,s,f,y,c,last){
         m.beam(b,at(q(x),base+top(x)-.019),.01,c.metal,T.metal,6)
         m.beam(a,at(onStair(f,x,sign*(half-.068)),base+r),.031,c.edge,T.brass,8,.031,true)
       }
+      m.stairMark?.(clips,'bracket')
       continue
     }
     if(!gate&&!(corner&&f.base)){
@@ -105,6 +124,7 @@ export function timberGuard(m,s,f,y,c,last){
       const extra=!f.base&&(shared||corner)?b+.052:0
       timberPost(m,s,c,q(end),f.u,base+rise,top(end)-rise+extra,!f.base&&s.kind!=='straight')
     }
+    const bars=m.n
     const count=m.coarse?Math.ceil(steps*.73):Math.ceil(run/(k.spindle+.099))
     for(let i=0;i<count;i++){
       const x=run*(i+.5)/count
@@ -113,6 +133,7 @@ export function timberGuard(m,s,f,y,c,last){
       const t=top(x)-.039
       if(t-seat>.043)spindle(m,s,c,q(x),f.u,base+seat,t-seat)
     }
+    m.stairMark?.(bars,'baluster')
   }
 }
 

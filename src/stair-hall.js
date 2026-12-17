@@ -110,9 +110,13 @@ export function timberShell(m,s,y,c,level){
   // Trimmer, apron and the lit landing at the back of the flight.
   const width=w-L,z=(w+L)*.5,mid=(r+l)*.5
   box(l+(a.rear?(a.rear-.087)/2:0),z,0,a.rear?a.rear+.036:.121,h,width+.107,c.under,T.limewash)
+  const platform=m.n
   box(mid,z,lower-.228,l-r,.204,width,c.under,T.limewash,0,true)
   box(mid,z,lower-.027,l-r+.008,.027,width,c.oak,T.banister)
+  const apron=m.n
   box(r+.022,z,lower-.249,.079,.217,width+.031,c.enamel)
+  m.stairMark?.(apron,'apron')
+  m.stairMark?.(platform,'landing','halfpace')
   box(l-.072,z,lower,.038,.132,width,c.enamel)
   box(l-.089,z,lower+.125,.024,.016,width,c.enamel)
   if(d.runner)m.flat(q(mid,z),s.u,y+lower+.006,(l-r)*.76,width*.86,c.textile,T.rug)

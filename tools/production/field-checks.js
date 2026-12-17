@@ -8,6 +8,8 @@ import {walkingGrid} from '../../src/floor-space.js'
 import {livingSpace} from '../../src/garage-space.js'
 import {fieldAddress,interiorRun,visitRun,positionVisit} from '../../src/benchmark-camera.js'
 import {stairVisits} from '../../src/stair-visits.js'
+import {stairCatalog} from '../../Elsewhere/src/stair-concepts.js'
+import {stairInspection,stairOutline} from '../stair-selection.js'
 import {visiblePixels} from '../inspection-projection.js'
 import {interactionView,doorTarget} from '../../src/targeting.js'
 
@@ -20,11 +22,13 @@ function requireView(ok,why){
 // on the same floor cannot hide disagreement between the two engines.
 export function fieldChecks(progress){
   const sites=new Map(),floors={},views={},errors=[]
-  const entries=[...Object.entries(installationCatalog),...stairVisits]
+  const details=Object.entries(stairCatalog).map(([key,id])=>['stair.'+key,id])
+  const entries=[...Object.entries(installationCatalog),...stairVisits,...details]
   for(const [key,id] of entries){
     try{
       progress?.(key)
-      const stair=stairVisits.has(key),visit=stair?key:'aat-'+id,run=visitRun(visit)
+      const stair=stairVisits.has(key),detail=key.startsWith('stair.')&&key.slice(6)
+      const visit=stair?key:(detail?'stair-aat-':'aat-')+id,run=visitRun(visit)
       requireView(run&&run.mode==='explore'&&!run.benchmark&&!!interiorRun(visit)===stair,'unexpected game mode')
       const code=JSON.stringify([run.seed,run.point])
       if(!sites.has(code)){
@@ -55,8 +59,9 @@ export function fieldChecks(progress){
       requireView(grid.walk(r.fittings),'blocked route')
       const at=grid.approach({p:g.p,u:r.u,entrance:g.p,w:.56,d:.56})
       requireView(at&&dist2(at,g.p)<.41**2,'player cut off')
-      const installed=[],outline=[]
-      const batch=roomBatch(r,false,null,0,null,stair?{stairOutline:outline}:{installed})
+      const installed=[],trace=detail?stairInspection():stair?{stairOutline:[]}:{installed}
+      const batch=roomBatch(r,false,null,0,null,trace)
+      const outline=detail?stairOutline(trace,detail):stair?trace.stairOutline:[]
       for(const f of installed)if(f.id===String(id))for(let i=0;i<f.count;i++)outline.push(f.first+i)
       requireView(outline.length,'missing geometry')
       const selected={eye:g.p,target:add(g.p,facing(g.yaw),1),height:1.569,focus:1.569-Math.tan(g.pitch),outline,fov:57}

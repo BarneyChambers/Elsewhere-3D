@@ -1,3 +1,4 @@
+import {inspectionTerms} from './inspection-terms.mjs'
 import {studyPage} from './study-bundle.mjs'
 import {copyFileSync,existsSync,readFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
@@ -11,9 +12,7 @@ const places=JSON.parse(readFileSync(resolve(root,'tools/architecture-places.jso
 for(const place of places)place.street=streetStart(new World(place.seed),place)
 const coverage=readArchive('coverage')
 const nodes=readArchive('ontology').concepts
-const installs=Object.fromEntries(nodes
-  .filter(c=>coverage.rows[c.id]?.generators?.some(g=>g.selector.startsWith('installed.')))
-  .map(c=>[c.id,c.label]))
+const installs=Object.fromEntries(Object.entries(inspectionTerms(nodes)).map(([id,term])=>[id,term.name]))
 const terms=Object.fromEntries(nodes
   .filter(c=>coverage.rows[c.id]?.status==='implemented'&&
     coverage.rows[c.id].generators.some(g=>!g.selector.startsWith('installed.')))

@@ -249,8 +249,12 @@ export function stairMesh(m,room,stock,outline,range){
   else{
     stairLanding(m,room,c,stock)
     if(!top)for(const f of flightList(s)){
+      const start=m.n
       flight(m,s,f,y,c)
+      m.stairMark?.(start,'flight')
+      const rail=m.n
       guardFlight(m,s,f,y,c,level===s.levels-2)
+      m.stairMark?.(rail,'railing')
     }
   }
   if(range){range.last=m.n;range.end=m.indices.length}

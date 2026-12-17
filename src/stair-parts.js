@@ -33,11 +33,12 @@ export function flight(m,s,f,y,c){
     }
   }
   for(let i=0;i<n;i++){
-    const x=i*a,h=(i+1)*b,center=x+(a-lip)/2
+    const start=m.n,x=i*a,h=(i+1)*b,center=x+(a-lip)/2
     const shade=roll(d.seed,142+i+(f.base?64:0))
     const tone=scale(c.tread,.94+shade*.12-d.wear*.05)
     if(c.timber){
       timberStep(g,s,f,c,i,tone)
+      m.stairMark?.(start,'step','flier')
       if(d.runner){
         if(m.coarse)flat(center,0,h+.006,a+lip,w*.665,c.textile,T.cloth)
         else carpet(g,c,x,a,h,b,w,lip,t,fine)
@@ -58,10 +59,15 @@ export function flight(m,s,f,y,c){
         m.wall(q(x-lip,side),q(x,side),y+f.base+h-t,t,tone,T.slab)
       }
       if(i===n-1)m.wall(q(run,v),q(run,-v),y+f.base+high,depth,c.string,T.slab)
+      m.stairMark?.(start,'spandrel')
+      const nose=m.n
       m.wall(q(x-lip,-v),q(x-lip,v),y+f.base+h-t,t,tone,T.slab)
       m.quad(pt(x-lip,-v,h-t),pt(x,-v,h-t),pt(x,v,h-t),pt(x-lip,v,h-t),
         scale(tone,.749),T.slab,lip,w)
+      m.stairMark?.(nose,'nosing')
+      const board=m.n
       flat(center,0,h,a+lip,w,tone,T.slab,0,a+lip,w)
+      m.stairMark?.(board,'tread')
     }else if(!m.coarse&&c.solid){
       const top=h-t,root=top-b
       m.tri(pt(x,-v,root),pt(x,-v,top),pt(x+a,-v,top),c.string,c.skin,a,b)
@@ -91,14 +97,18 @@ export function flight(m,s,f,y,c){
         if(c.steel)flat(center,0,h+.0015,a+lip-.006,w-.014,tone,finish,0,a+lip,w)
       }
     }
+    if(d.frame!=='stone')m.stairMark?.(start,'tread',d.frame==='folded'&&'hanging')
     if(!d.open){
+      const riser=m.n
       const face=c.solid&&d.frame==='stone'?.002:.007
       m.wall(q(x-face,-v),q(x-face,v),y+f.base+h-b,b-t+.001,c.riser,
         d.glazed?T.riserTile:c.solid?T.slab:c.skin,d.glazed?Math.round(w/.153):w/1.5,d.glazed?1:b)
       if(!m.coarse&&!c.solid)for(const z of [-v,v]){
         m.wall(q(x-.006,z),q(x+.019,z),y+f.base+h-b,b-t,c.riser,c.skin)
       }
+      m.stairMark?.(riser,'riser')
     }
+    m.stairMark?.(start,'step','flier',d.frame==='stone'&&'stone')
     if(m.coarse){
       if(d.runner)flat(center,0,h+.006,a+lip,w*.665,c.textile,T.cloth)
       continue
@@ -134,16 +144,18 @@ export function flight(m,s,f,y,c){
 // Match the weave across the riser, leading edge and horizontal run.
 // The rod is on the lower tread, just ahead of the carpet on the riser.
 function carpet({m,pt,rod},c,x,a,h,b,w,lip,t,fine){
-  const edge=x-lip-.015,r=w*.332,phase=h+x+a
+  const start=m.n,edge=x-lip-.015,r=w*.332,phase=h+x+a
   const A=pt(edge,-r,h+.008),B=pt(edge,r,h+.008)
   m.quad(A,B,pt(edge+a,r,h+.008),pt(edge+a,-r,h+.008),c.textile,T.stairCarpet,1,a,[0,1,0],0,phase-a)
   m.quad(pt(edge,-r,h-b+.008),pt(edge,r,h-b+.008),B,A,c.textile,T.stairCarpet,1,b,null,0,phase-a-b)
   for(const z of [-r,r])m.quad(pt(edge,z,h-t),pt(edge+a,z,h-t),pt(edge+a,z,h+.008),pt(edge,z,h+.008),c.textile,T.cloth)
-  const y=h-b+.029
+  m.stairMark?.(start,'carpet','runner')
+  const rodStart=m.n,y=h-b+.029
   rod(edge-.018,-r-.074,y,edge-.018,r+.074,y,.012,c.edge,T.brass,6,.012,true)
   if(fine)for(const sign of [-1,1]){
     const z=(r+.045)*sign
     rod(edge-.018,z,y,edge-.018,z+.043*sign,y,.022,c.edge,T.brass,7,.009,true)
     rod(edge-.018,z,y,edge+.027,z,y-.014,.017,c.dark,T.metal,5)
   }
+  m.stairMark?.(rodStart,'rods')
 }

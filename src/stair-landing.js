@@ -63,6 +63,7 @@ export function landingLight(m,s,y,c,level){
   const elbow=s.kind==='elbow',z=elbow?w-b/2:0
   const f={p:onStair(s,l-.069,z),u:s.v}
   const {box,pole,rod}=fittingFrame(m,f,y)
+  const first=m.n
   const h=sconceHeight(s),ink=d.clinic||d.frame==='precast'?0xfff9e3:0xffc376
   // The solid wall stops at the next floor. Anchor below its cap and
   // carry the shade on a projecting upright in front of the upper guard.
@@ -86,6 +87,7 @@ export function landingLight(m,s,y,c,level){
     pole(0,.184,h-.217,.051,.063,c.metal,T.metal,10,.128)
     if(!m.coarse)for(const k of [-1,1])rod(k*.087,.246,h-.166,k*.115,.246,h+.082,.008,c.edge,T.brass,5)
   }
+  m.stairMark?.(first,'wallLamp','sconce')
   if(d.wayfinding){
     sign(m,s,{p:onStair(s,l-.084,z),u:s.v},y+s.rise*.5+.624,Math.min(.721,(elbow?b:2*w)*.641),level+2,c,true)
   }
@@ -195,7 +197,7 @@ export function stairLanding(m,room,c,stock){
   // The back is a physical support and a lit orientation point. Leave
   // the sides legible from the room. All trims stay inside the fit margin.
   box(l+.012,z,0,.113,h,width+.106,wall,material)
-  const landing=r+(l-r)/2
+  const landing=r+(l-r)/2,platform=m.n
   box(landing,z,mid-.192,l-r,.191,width,c.string,c.solid?T.slab:c.skin,0,true)
   flat(landing,z,mid,l-r,width,c.tread,c.steel?T.treadPlate:c.skin,0,l-r,width)
   box(r+.021,z,mid-.237,.085,.187,width,trim,skin,0,true)
@@ -204,6 +206,7 @@ export function stairLanding(m,room,c,stock){
   }else if(d.clinic||d.glazed){
     flat(l-.233,z,mid+.002,.152,width-.112,c.accent,d.glazed?T.riserTile:T.ceramic,0,1,Math.round(width/.16))
   }
+  m.stairMark?.(platform,'landing','halfpace')
   for(const side of [L+.069,w-.069]){
     box(l-.033,side,0,.121,h,.124,trim,skin)
     if(d.side==='lined')continue

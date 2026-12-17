@@ -185,6 +185,11 @@ export function viewer(canvas){
   const base=new RenderPass(scene,camera)
   const ao=new GTAOPass(scene,camera,4,4,undefined,{radius:.33,distanceExponent:1.74,
     thickness:1.15,distanceFallOff:.92,scale:1.1,samples:16})
+  // Game batches include walls whose winding faces inward. The depth and
+  // normals used for contact shadows must see exactly the same faces as
+  // pigment(), otherwise solid posts appear to be hollow at close range.
+  ao.normalMaterial.side=THREE.DoubleSide
+  ao.normalMaterial.flatShading=true
   ao.blendIntensity=.94
   const glow=new UnrealBloomPass(new THREE.Vector2(4,4),.121,.32,1.012)
   for(const pass of [base,ao,glow,new OutputPass()])composer.addPass(pass)

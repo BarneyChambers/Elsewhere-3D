@@ -3,6 +3,7 @@
 import {createHash} from 'node:crypto'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
+import {stairPlot} from './stair-samples.js'
 import {studyParcel} from '../Elsewhere/tools/fabric-lab.mjs'
 import {stairCatalog,stairConcepts} from '../Elsewhere/src/stair-concepts.js'
 import {Batch} from '../src/mesh.js'
@@ -16,11 +17,7 @@ const archive=new URL('../tests/stair-witnesses.json',import.meta.url)
 export const stairExamples=()=>JSON.parse(readFileSync(archive))
 
 export function stairExample(seed){
-  const use=['retail','house','apartments','house','industrial','house','house','house'][seed%8]
-  const levels=seed%7===1?3:2
-  const context=seed%32===3?{lang:'id',heat:.91,wet:.85,wealth:.31,rural:true}:
-    seed%32===7?{lang:'en',wealth:.87,year:2003,rural:false}:undefined
-  const parcel=studyParcel(seed,{use,levels,width:14+(seed%11)*.854,depth:15+(seed%13)*.83,context})
+  const parcel=studyParcel(seed,stairPlot(seed))
   const {room}=construct(parcel)
   const s=room.stairs
   if(!s)return null

@@ -36,7 +36,7 @@ export function spiral(m,s,y,c,level){
   const point=(i,rad)=>spiralPoint(s,arc-i*a,rad)
   const p=(i,rad,k)=>{const [x,z]=point(i,rad);return [x,y+k,z]}
   const radius=r+.013
-  const stock=c.timber?c.oak:metal
+  const stock=c.timber?c.oak:metal,post=m.n
   m.pole(center,y,top?1.047:h,r,metal,T.metal,m.coarse?8:16,r,top)
   if(!level){
     m.pole(center,y,.021,r+.094,metal,T.metal,14)
@@ -46,13 +46,14 @@ export function spiral(m,s,y,c,level){
     m.pole(center,y,.068,r+.03,metal,T.metal,12,r+.011)
     m.pole(center,y+1.041,.034,r+.012,grip,material,14,r)
   }
+  m.stairMark?.(post,'solidNewel')
   const gripHeight=1.06
   for(let i=0;i<n;i++){
     const end=(i+1)*b,t=c.timber?.051:.038
     if(!top){
       // Split the arc into small chords so the curved edge follows the
       // handrail. Extend each wedge over the one below it at the nose.
-      const pieces=m.coarse?1:3
+      const pieces=m.coarse?1:3,start=m.n
       const front=i-.039,side=r-.011
       for(let j=0;j<pieces;j++){
         const k=front+1.039*j/pieces,l=front+1.039*(j+1)/pieces
@@ -65,6 +66,7 @@ export function spiral(m,s,y,c,level){
         if(!j)m.quad(e,f,B,A,stock,material,w-r,t)
         if(j===pieces-1)m.quad(g,u,D,C,stock,material,w-r,t)
       }
+      m.stairMark?.(start,'winder','tread','step')
       const z=end-t
       m.pole(center,y+z-.073,.069,radius,metal,T.metal,12,radius,false)
       m.pole(center,y+z-.009,.012,radius+.009,c.edge,T.metal,12)
@@ -105,7 +107,9 @@ export function spiral(m,s,y,c,level){
     m.pole(point(n,x),y,.037,.067,metal,T.metal,9,.04)
     m.beam(p(n,x,1.011),p(n,rail,gripHeight),.032,grip,material,8)
   }else{
+    const bend=m.n
     roundRail(m,s,rail,y+gripHeight,h,.031,grip,material,fine)
+    m.stairMark?.(bend,'wreath','handrail')
     // End the screen below a tread, where the remaining headroom runs
     // out. The upper quarter of the spiral stays open at ground level.
     const k=windClear(s),end=k*b-(c.timber?.051:.038)

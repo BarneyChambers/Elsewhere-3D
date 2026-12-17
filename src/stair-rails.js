@@ -7,18 +7,20 @@ const grip=1.081
 function newel(m,s,p,u,y,c){
   const {rail,frame}=s.design
   if(frame==='folded')return
-  const up=y+grip
+  const up=y+grip,post=m.n
   const cane=rail==='cane',metal=rail==='metal'
   const w=metal?.047:rail==='parapet'?.132:.102
   const material=metal?T.metal:rail==='parapet'?T.limewash:T.wood
   if(cane)m.pole(p,y-.034,grip+.096,.063,c.post,T.wood,m.coarse?4:9)
   else m.box(p,y-.032,w,grip+(metal?.056:.09),w,c.post,material,u,true)
+  m.stairMark?.(post,'newel')
   if(m.coarse)return
   if(metal){
     m.box(p,y-.003,.146,.037,.151,c.metal,T.metal,u,true)
-    const v=normal(u)
+    const v=normal(u),bolt=m.n
     // A through bolt enters the post just below the rail saddle.
     m.beam(at(add(p,v,-.052),up-.08),at(add(p,v,.052),up-.08),.02,c.edge,T.metal,6,.02,true)
+    m.stairMark?.(bolt,'newelBolt')
     m.box(p,up-.036,.086,.051,.11,c.edge,T.metal,u,true)
   }else if(cane){
     for(const off of [-.101,-.057,.021])m.pole(p,up+off,.023,.071,c.dark,T.cloth,8)
@@ -102,14 +104,18 @@ export function guardFlight(m,s,f,y,c,last){
       continue
     }
     const start=q(0,z),end=q(run,z)
+    const rail=m.n
     gripRail(m,s,c,start,end,f.v,base+grip,base+rise+grip)
+    m.stairMark?.(rail,'handrail')
     if(wall){
+      const clips=m.n
       if(!m.coarse)for(const t of [.057,.5,.943]){
         const x=t*run,h=t*rise+grip
         rod(x,sign*half,h-.116,x,z,h-.116,.018,c.edge,T.metal,6)
         rod(x,z,h-.116,x,z,h-.032,.016,c.edge,T.metal,6)
         rod(x,sign*(half-.046),h-.116,x,sign*(half-.064),h-.116,.048,c.metal,T.metal,8,.048,true)
       }
+      m.stairMark?.(clips,'bracket')
       continue
     }
     // The meeting newel is shared at the inside corner and the next
@@ -117,7 +123,11 @@ export function guardFlight(m,s,f,y,c,last){
     const corner=s.kind==='elbow'&&!outside
     if(!gate&&!(corner&&f.base))newel(m,s,start,f.u,base,c)
     const continuing=!last&&f.base&&shared
-    if(!continuing)newel(m,s,end,f.u,base+rise,c)
+    if(!continuing){
+      const joint=m.n
+      newel(m,s,end,f.u,base+rise,c)
+      m.stairMark?.(joint,'landingNewel')
+    }
     if(d.rail==='parapet'){
       guardPanel(m,start,end,f.v,base+grip,base+rise+grip,c,false)
       continue
@@ -131,10 +141,14 @@ export function guardFlight(m,s,f,y,c,last){
       const t=(i+.5)/n,x=run*t,top=rise*t+grip
       const seat=(Math.floor(steps*t)+1)*rise/steps
       const bottom=gate?Math.max(seat,grip-rise*t):seat
+      const post=m.n
       spindle(m,s,c,q(x,z),f.u,base+bottom,top-bottom)
+      m.stairMark?.(post,'baluster')
       if(metal&&fine&&top-bottom>.15&&(glazed||c.steel||i%5===0)){
         box(x,z,bottom,.075,.032,.073,c.metal,T.metal)
+        const bolt=m.n
         rod(x,z-.032,top-.04,x,z+.032,top-.04,.012,c.edge,T.metal,6,.012,true)
+        m.stairMark?.(bolt,'railBolt')
       }
     }
     if(c.steel&&!m.coarse){

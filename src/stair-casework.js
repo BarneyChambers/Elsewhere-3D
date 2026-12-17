@@ -26,7 +26,7 @@ export function arcade(g,x,z,spring,radius,height,thickness,c,glazed=false){
     const material=glazed?T.riserTile:T.slab
     m.quad(a,b,at(i+1,radius,back),at(i,radius,back),scale(c.pale,.67),T.slab,.12,.18)
     m.quad(A,B,[B[0],height+g.y,B[2]],[A[0],height+g.y,A[2]],c.pale,T.limewash,.147,height-spring)
-    const tone=i%2?c.pale:scale(c.pale,.84)
+    const joint=m.n,tone=i%2?c.pale:scale(c.pale,.84)
     m.quad(a,A,B,b,glazed?c.accent:tone,material)
     if(!m.coarse){
       const key=i===Math.floor(n/2),r=key?outer+.047:outer
@@ -35,6 +35,7 @@ export function arcade(g,x,z,spring,radius,height,thickness,c,glazed=false){
         glazed?c.accent:tone,material)
       m.quad(a,b,at(i+1,radius,near),at(i,radius,near),tone,T.slab)
     }
+    m.stairMark?.(joint,'voussoir')
   }
 }
 
@@ -43,7 +44,7 @@ export function arcade(g,x,z,spring,radius,height,thickness,c,glazed=false){
 // Only the lip of the shelf stands proud of the collision plane.
 export function stoneRecess(m,s,f,p,y,top,c){
   const g=fittingFrame(m,{p,u:f.v.map(v=>-v)},y),{box,face,pole}=g
-  const w=f.half*2,glazed=s.design.glazed
+  const start=m.n,w=f.half*2,glazed=s.design.glazed
   const radius=Math.min(w*.268,.397),ring=.092,edge=radius+ring
   const spring=top-radius-ring-.143,sill=.786
   const stone=glazed?c.pale:scale(c.tread,1.105),ink=scale(c.tread,.697)
@@ -60,9 +61,13 @@ export function stoneRecess(m,s,f,p,y,top,c){
     box(side*(edge+width*.5),-.114,sill,width,top-sill,.269,c.under,T.limewash)
     box(center,-.115,sill,ring,spring-sill,.309,stone,T.slab)
     // Shallow pilaster with a stepped base and projecting impost.
+    const shaft=m.n
     box(center,.021,.126,ring+.009,spring-.136,.081,stone,T.slab)
     box(center,.029,.107,ring+.047,.094,.116,stone,T.slab)
+    m.stairMark?.(shaft,'pilaster')
+    const head=m.n
     box(center,.046,spring-.075,ring+.048,.075,.101,stone,T.slab,0,true)
+    m.stairMark?.(head,'impost')
     if(!m.coarse){
       box(center,.061,spring-.107,ring+.027,.031,.059,ink,T.slab)
       box(center,.036,.199,ring+.023,.034,.091,ink,T.slab)
@@ -72,6 +77,7 @@ export function stoneRecess(m,s,f,p,y,top,c){
   arcade(g,0,.035,spring,radius,top,ring,c,glazed)
   box(0,.042,top-.129,w,.078,.083,stone,T.slab,0,true)
   box(0,.029,top-.054,w,.093,.092,ink,T.slab)
+  m.stairMark?.(start,'niche','spandrelWall')
   if(m.coarse)return
   face(0,.025,.22,radius*1.65,sill-.532,ink,T.slab)
   face(0,.027,.244,radius*1.65-.058,sill-.579,stone,T.slab)
