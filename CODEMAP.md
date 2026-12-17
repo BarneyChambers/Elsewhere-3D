@@ -274,7 +274,7 @@ Draw rights of way, roadside furniture, lights, boundaries and gardens. Place sp
 
 ### Regional architecture
 
-Resolve districts, neighbourhood styles and local signs. Turn footprints into urban shells, roof profiles, facades, shopfronts and region-specific details.
+Resolve districts, neighbourhood styles and local signs. Turn footprints into urban shells, roof profiles, facades, shopfronts and region-specific details. For street links, `streetStart` in the architectural studies uses the fitted lot and the same entrance placement as the game. The integration test walks into and back out of every study address.
 
 - **Source** [AAT facade](src/aat-facades.js) · [substructure](src/aat-foundations.js) · [masonry](src/aat-masonry.js) · [roof](src/aat-roofs.js) · [terraces](src/aat-terraces.js) · [round dwellings](src/aat-round.js) · [styles](src/aat-styles.js)
 - **Source** [court gardens](src/aat-courts.js) · [entrances](src/aat-entrance.js) · [rainwater collection](src/aat-rain.js)

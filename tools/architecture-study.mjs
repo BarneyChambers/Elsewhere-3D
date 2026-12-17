@@ -4,13 +4,14 @@ import {createHash} from 'node:crypto'
 import {writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {studyParcel,taxonomyIndex} from '../Elsewhere/tools/fabric-lab.mjs'
-import {fabricConcepts} from '../Elsewhere/src/fabric.js'
+import {fabricConcepts,fabricFor} from '../Elsewhere/src/fabric.js'
 import {stairConcepts,stairCatalog} from '../Elsewhere/src/stair-concepts.js'
 import {Batch,STRIDE} from '../src/mesh.js'
 import {doorLeaf} from '../src/door-leaf.js'
 import {entranceLeaf} from '../src/aat-entrance.js'
-import {hash} from '../src/geo.js'
-import {building} from '../src/buildings.js'
+import {hash,add,centerBox} from '../src/geo.js'
+import {building,entry} from '../src/buildings.js'
+import {streetFeatures} from '../src/street-lots.js'
 import {undercroft} from '../src/aat-foundations.js'
 import {renderBuilding} from './architecture-render.mjs'
 
@@ -75,6 +76,22 @@ export function findBuilding({seed=0,terms=[],roof,trials=4096,...options}={}){
 }
 
 export const imageCount=4096
+
+// Review stops on generation changes. The map centres on the building,
+// while exploration starts in front of its actual street door.
+export function streetStart(world,place){
+  // Wider roads can move a lot and its pins. Resolve the same fitted wall
+  // and corner clearance as the game before projecting onto the street.
+  const ids=new Map(streetFeatures(world,centerBox(place.p,60)).map(f=>[f.id,f]))
+  const f=ids.get(place.id),door=ids.get(place.id+'/door')
+  const d=f&&fabricFor(f.tags)
+  if(!door||!d||['type','tradition','roof','foundation','outlet'].some(k=>d[k]!==place[k])||
+    f.tags['addr:city']!==place.city||f.tags['addr:housenumber']+' '+f.tags['addr:street']!==place.address)
+    throw Error('Review architecture stop '+place.id+' in '+place.seed)
+  const {p,out}=entry({ids,entrances:[]},f)
+  return add(p,out,2.7)
+}
+
 export function pixelDigest(batches){
   const rgba=renderBuilding(batches,96)
   return createHash('sha256').update(rgba).digest('hex').slice(0,24)

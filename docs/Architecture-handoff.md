@@ -62,6 +62,8 @@ These queries belong on **Interiors.html**. A theme searches forward from a parc
 | Mesh budgets | Largest near and street meshes in these samples were 61,954 and 14,681 triangles for homes and 50,651 and 9,484 for workplaces. The active storey keeps full detail. Street views change near the footprint with a 7 m entry and 10 m exit threshold. |
 | Evidence and field views | 109 installed selectors replay on 23 controlled floors. The smallest highlighted feature covers 61 pixels after depth testing at 160 × 102. All 109 game visits were also compared between Node and a Chromium worker over 38 floors in six neighbourhoods. The smallest target covers 38 pixels at 224 × 126 and a 57° vertical field of view. This is a geometry and visibility test. Use actual play for materials and interactions. |
 
+The exterior viewer has 21 street links. At 31 Carretera de Manzana de los Olivos in `Audit-8ca3f7d7`, fitting a wider road moved the terrace and its door back 0.776 m. The original link used the atlas entrance. The viewer now follows the fitted wall and corner clearances with `streetStart` in `tools/architecture-study.mjs`. The atlas keeps its original map centre. All 21 game starts are within 1 mm of the intended position 2.7 m outside the door. The integration test aims at the door, walks up, uses it and crosses both ways.
+
 ### Live game speed
 
 Measured on 17 December 2026 with the combined game `60c8e4d`, in background Chromium at High quality, 1856 × 1044, on a GeForce RTX 3090 Ti. The game uses a fixed route per room with a 4.7 s warm-up and 20 s of measurement. Reported FPS rounds to whole numbers with a ceiling near 100 Hz here. The 95th percentile draw time measures CPU submission. The machine was in shared use. Treat these as observations on one system.
@@ -144,7 +146,7 @@ The cached Getty graph contains **59,414 concepts** and **64,152 parent links**.
 1. Review root selection, additional parents, missing definitions and exclusions with the [Getty documentation](https://data.getty.edu/vocabularies/docs/) and [SPARQL endpoint](https://data.getty.edu/vocab/sparql). Read the atlas files `architecture/ONTOLOGY.md`, `architecture/Architecture.md` and `architecture/Installed-interiors.md` before changing the import. Preserve identifiers, source notes, edges, missing-data flags and provenance in the versioned archives.
 2. Add scoped primary references for geometry, local construction practice, proportions, climate, distribution and chronology. Prioritise underrepresented everyday housing, indigenous and mobile dwellings, informal additions and mixed home businesses. Keep local extensions distinct when there is no precise Getty equivalent. Synthetic benchmark dimensions are gameplay choices.
 3. Update the independent atlas contract, `architecture/coverage.json.gz`, `architecture/evidence.json.gz` and the game adapter together. Every implemented selector needs actual geometry, an indexed witness and a relevant test. Verify a corresponding field visit for new installed concepts. The game checks the manifest digest and generator paths. Avoid broad labels that do not imply a particular shape.
-4. Check the 21 exterior study visits against their street frontage. An earlier audit measured a 0.78 m door difference at 31 Carretera de Manzana de los Olivos in `Audit-8ca3f7d7`. Recheck that address after terrain or frontage changes.
+4. Add addresses with a street and building in different sectors, stepped foundations, crowded shopfronts and competing door prompts to `tools/architecture-places.json`. Keep the road-adjusted terrace in the set. Run the street test and regenerate the viewer after changes.
 
 ## Reproduce and release
 
@@ -164,6 +166,7 @@ In the game, after installing dependencies and building the paired revision, run
 node --test tests/workplaces.test.mjs tests/coach-world.test.mjs tests/pocket-doors.test.mjs
 node --test tests/indoor-actions.test.mjs tests/shared-homes.test.mjs tests/gallery.test.mjs tests/flight-rooms.test.mjs
 node --test tests/installed-geometry.test.mjs tests/field-visits.test.mjs tests/fixture-lighting.test.mjs
+node --test tests/architecture-integration.test.mjs
 pnpm review:interiors
 node tools/production/residential-stress.mjs 24000 0
 node tools/production/residential-stress.mjs 3072 55000 --blocks

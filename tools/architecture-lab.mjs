@@ -4,22 +4,11 @@ import {execFileSync} from 'node:child_process'
 import {resolve} from 'node:path'
 import {readArchive} from '../Elsewhere/tools/fabric-lab.mjs'
 import {World} from '../Elsewhere/src/world.js'
-import {add,centerBox,normal,sub,unit} from '../Elsewhere/src/math.js'
-import {fabricFor} from '../Elsewhere/src/fabric.js'
+import {streetStart} from './architecture-study.mjs'
 
 const root=resolve(import.meta.dirname,'..')
 const places=JSON.parse(readFileSync(resolve(root,'tools/architecture-places.json'),'utf8'))
-// Review stops on generation changes. The map centres on the building,
-// while exploration starts in front of its actual street door.
-for(const place of places){
-  const fs=new World(place.seed).query(centerBox(place.p,60),19)
-  const f=fs.find(f=>f.id===place.id),door=fs.find(f=>f.id===place.id+'/door')
-  const d=f&&fabricFor(f.tags)
-  if(!door||!d||['type','tradition','roof','foundation','outlet'].some(k=>d[k]!==place[k])||
-    f.tags['addr:city']!==place.city||f.tags['addr:housenumber']+' '+f.tags['addr:street']!==place.address)
-    throw Error('Review architecture stop '+place.id+' in '+place.seed)
-  place.street=add(door.p[0],normal(unit(sub(f.p[1],f.p[0]))),-2.7)
-}
+for(const place of places)place.street=streetStart(new World(place.seed),place)
 const coverage=readArchive('coverage')
 const nodes=readArchive('ontology').concepts
 const installs=Object.fromEntries(nodes
