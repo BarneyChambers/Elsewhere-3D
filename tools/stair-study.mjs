@@ -3,6 +3,7 @@
 import {createHash} from 'node:crypto'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
+import {stairInspection,stairPlans} from './stair-selection.js'
 import {stairPlot} from './stair-samples.js'
 import {studyParcel} from '../Elsewhere/tools/fabric-lab.mjs'
 import {stairCatalog,stairConcepts} from '../Elsewhere/src/stair-concepts.js'
@@ -16,13 +17,23 @@ export const sampleCount=2048
 const archive=new URL('../tests/stair-witnesses.json',import.meta.url)
 export const stairExamples=()=>JSON.parse(readFileSync(archive))
 
+const labels=new Map(Object.entries(stairCatalog).map(([k,id])=>[String(id),k]))
 export function stairExample(seed){
   const parcel=studyParcel(seed,stairPlot(seed))
   const {room}=construct(parcel)
   const s=room.stairs
   if(!s)return null
-  const mesh=new Batch(s.p)
+  const mesh=Object.assign(new Batch(s.p),stairInspection())
   stairMesh(mesh,room)
+  const needed=stairConcepts(s).map(id=>labels.get(id)).filter(k=>!stairPlans.has(k)&&!mesh.parts.has(k))
+  // The landing for a continuous climb belongs to the floor above.
+  // Inspect it separately so the slab cannot hide the lower flight.
+  if(needed.length){
+    const top=Object.assign(new Batch(s.p),stairInspection())
+    stairMesh(top,{...room,level:1,y:s.y+s.rise})
+    const missing=needed.filter(k=>!top.parts.has(k))
+    if(missing.length)throw Error('No geometry for '+missing.join(', ')+' at stair '+seed)
+  }
   return {s,batch:mesh.bake()}
 }
 export function stairPixels(i,size=96){

@@ -300,6 +300,13 @@
     "frame": "folded",
     "rail": "metal"
   },
+  "carriage": {
+    "id": "300003290",
+    "seed": 50010,
+    "shape": "elbow",
+    "frame": "timber",
+    "rail": "turned"
+  },
   "apron": {
     "id": "300003285",
     "seed": 50027,
@@ -328,6 +335,20 @@
     "frame": "timber",
     "rail": "turned"
   },
+  "quarterTurn": {
+    "id": "300003240",
+    "seed": 50042,
+    "shape": "elbow",
+    "frame": "timber",
+    "rail": "turned"
+  },
+  "winder": {
+    "id": "300003330",
+    "seed": 50042,
+    "shape": "elbow",
+    "frame": "timber",
+    "rail": "turned"
+  },
   "threeQuarter": {
     "id": "300003259",
     "seed": 50057,
@@ -344,13 +365,6 @@
   },
   "solidNewel": {
     "id": "300003279",
-    "seed": 50057,
-    "shape": "wind",
-    "frame": "timber",
-    "rail": "slat"
-  },
-  "winder": {
-    "id": "300003330",
     "seed": 50057,
     "shape": "wind",
     "frame": "timber",
@@ -397,5 +411,12 @@
     "shape": "fork",
     "frame": "masonry",
     "rail": "parapet"
+  },
+  "turret": {
+    "id": "300003339",
+    "seed": 50426,
+    "shape": "wind",
+    "frame": "stone",
+    "rail": "metal"
   }
 }

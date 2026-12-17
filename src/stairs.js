@@ -1,7 +1,7 @@
 import {add,sub,dot,dist,unit,normal,inShape,area,clamp,centroid,hash} from './geo.js'
 import {T} from './mesh.js'
 
-import {beneath,local,onStair,inWell,wellOpening,arc,spiralPoint,flightList,windClear,braceFrame} from './stair-frame.js'
+import {beneath,local,onStair,inWell,wellOpening,arc,spiralPoint,flightList,windClear,braceFrame,turnTravel,lowerRise} from './stair-frame.js'
 import {ceilingHoles,galleryFloor,galleryStructure} from './gallery.js'
 import {layFloor} from './room-style.js'
 import {walkingGrid} from './floor-space.js'
@@ -113,7 +113,7 @@ export function stairBarriers(tile,s){
     const brace=braceFrame(s),wall=tile.solids?.at(-1)
     if(brace&&wall)wall.brace=brace
   }
-  const bay=s.bay||0,high=bottom+2.121,mid=rise/2
+  const bay=s.bay||0,high=bottom+2.121,mid=lowerRise(s)
   const d=s.design
   if(s.kind==='wind'){
     const q=(angle,radius=w)=>spiralPoint(s,angle,radius)
@@ -158,8 +158,9 @@ export function stairBarriers(tile,s){
   outer(p(r,w),p(l,w),mid,mid,solidLow||d.side==='screen')
   if(s.kind==='elbow'){
     block(p(l,w),p(l,w-b))
+    if(s.winders)block(p(r,w-b),p(r+.001,w-b),bottom,rise+.01,s.core)
     outer(p(0,w-b),p(r,w-b),0,mid,false)
-    for(const x of [r,l])flank((z=0)=>p(x,-w+z),()=>p(x,w-b),rise,mid,x===l&&solidHigh)
+    for(const x of [r,l])flank((z=0)=>p(x,-w+z),()=>p(x,w-b),rise,rise-mid,x===l&&solidHigh)
     end(p(r,-w+bay),p(l,-w+bay))
     cap(p(0,w-b),p(0,w))
     return
@@ -198,6 +199,11 @@ export function stairHeight(s,p,ref,stepped=false){
     full=true
   }else if(s.kind==='elbow'){
     if(x<s.run&&z<w-s.turn)return outside()
+    if(s.winders){
+      const [along]=turnTravel(s,x,z),count=s.steps*2+s.winders
+      const k=along*s.steps/s.run
+      return s.y+s.rise*clamp((stepped?Math.floor(k)+1:k)/count)
+    }
     first=z>=w-s.turn
     t=first?Math.min(x/s.run,1):(z+w)/s.run
   }else{
@@ -240,13 +246,17 @@ export function stairMesh(m,room,stock,outline,range){
     layFloor(m,room,[...galleryFloor(room),hole])
     if(room.gallery?.deck)galleryStructure(m,room)
     m.poly(room.p,y+ceiling,0xc7c5b9,T.ceiling,[...ceilingHoles(room),...(top?[]:[hole])])
+    const edge=m.n
     landingEdge(m,hole,y,s.rise-ceiling,c)
+    m.stairMark?.(edge,'landing')
   }
   // Inspect just the stair. A view of the upper slab alone must fail.
   const first=m.n
   if(range){range.first=first;range.start=m.indices.length}
-  if(s.kind==='wind')spiral(m,s,y,c,level)
-  else{
+  if(s.kind==='wind'){
+    spiral(m,s,y,c,level)
+    if(!top)m.stairMark?.(first,'flight')
+  }else{
     stairLanding(m,room,c,stock)
     if(!top)for(const f of flightList(s)){
       const start=m.n

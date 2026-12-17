@@ -101,10 +101,19 @@ function wallControl(room,grid){
       // The upper exit can face a different wall. Where there is no
       // newel, hang a pull on the solid side of the opening instead.
       const entry=shaftEntry(s,room.level,pull?.35:.106)
-      const p=add(entry.p,entry.u,pull?.281:edge)
-      const piece={p,u:entry.u,w:.149,d:.058,h:pull?1.524:1.194,...(pull?{pull:true}:{newel:true})}
-      const q=grid.approach(piece)
-      if(q&&dot(sub(q,p),entry.out)<-.397)return piece
+      // A hanging grip is at face height. Put it beside the lane, on
+      // the closed side of the spiral on this floor. Keep it on the
+      // same side of the slab edge as the player who can reach it.
+      const wind=s.kind==='wind',side=(room.level?1:-1)*(s.half-.157)
+      const rim=s.kind==='elbow'?s.turn*.5-.106:s.kind==='straight'?s.half-.11:
+        s.kind==='fork'?(room.level?0:s.split+.175):0
+      const offsets=!pull?[edge]:wind?[side,-side]:rim?[rim,-rim]:[0]
+      for(const offset of offsets){
+        const p=add(entry.p,entry.u,offset)
+        const piece={p,u:entry.u,w:.149,d:.058,h:pull?1.524:1.194,...(pull?{pull:true}:{newel:true})}
+        const q=grid.approach(piece)
+        if(q&&dot(sub(q,p),entry.out)<-.397)return piece
+      }
     }
   }
   if(best)return best

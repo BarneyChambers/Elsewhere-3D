@@ -107,3 +107,21 @@ test('a port slab joint continues through the same point across clipped sector e
   }
   assert.deepEqual(joint(-16,0),joint(0,16))
 })
+test('a closed interior tube keeps both caps without drawing its UV seam as two triangles',()=>{
+  for(const sides of [3,4,5,7,12,16]){
+    const m=new Batch()
+    m.beam([0,0,0],[0,1,0],.061,0x735633,T.banister,sides,.039,'ends')
+    const {data,indices}=m.bake()
+    assert.equal(data.length,2*(sides+1)*STRIDE)
+    const caps=[0,0]
+    for(let i=0;i<indices.length;i+=3){
+      const [a,b,c]=Array.from(indices.subarray(i,i+3),k=>k*STRIDE)
+      if(data[a+1]!==data[b+1]||data[a+1]!==data[c+1])continue
+      const x=data[b]-data[a],z=data[b+2]-data[a+2]
+      assert(Math.abs(x*(data[c+2]-data[a+2])-z*(data[c]-data[a]))>1e-9)
+      caps[data[a+1]]++
+    }
+    assert.deepEqual(caps,[sides-2,sides-2])
+    assert.equal(indices.length/3,4*sides-4)
+  }
+})

@@ -81,12 +81,27 @@ export const stairVisits=new Map([
     yaw:2.27325,pitch:0.094,label:'Oak return with glass',address:"369 Travessa de Lagoa da Ponte",stair:'well'}],
   ['stair-turn-post',{seed:'Salt-1XQQGTC',point:[13674648.248476252,1433302.2401742784],
     id:'p1/871/91/be9m08f~abba/lot5-4',level:0,p:[13674569.90931,1433342.68722],
-    yaw:1.41,pitch:0.094,label:'Carved newel over the turn',address:"15 पुराना किला गली",stair:'elbow'}]
+    yaw:1.41,pitch:0.094,label:'Carved newel over the turn',address:"15 पुराना किला गली",stair:'elbow'}],
+  ['stair-turn',{seed:'Salt-1XQQGTC',point:[-107515.93608484176,-6643965.019199705],
+    id:'p1/-7/-423/b1bvqgm8~abbaa/lot2-10',level:0,p:[-107512.82202,-6644015.25078],
+    yaw:-1.13599,pitch:0.028,label:'Winding oak corner',address:"33 زقاق الجامعة",stair:'elbow'}],
+  ['stair-turn-down',{seed:'Salt-1XQQGTC',point:[-107515.93608484176,-6643965.019199705],
+    id:'p1/-7/-423/b1bvqgm8~abbaa/lot2-10',level:1,p:[-107518.58474,-6644014.30244],
+    yaw:0.18058,pitch:0.83,label:'Timber corner from above',address:"33 زقاق الجامعة",stair:'elbow'}],
+  ['stair-turret',{seed:'Salt-1XQQGTC',point:[2240918.8661263427,447486.05814954155],
+    id:'p0/42/8/b1prdnqg~bbaaab/lot1-7',level:0,p:[2240916.17026,447483.88826],
+    yaw:3.13635,pitch:0.037,label:'Cut stone spiral',address:"765 Strandnäsgatan",stair:'wind'}],
+  ['stair-turret-down',{seed:'Salt-1XQQGTC',point:[2240918.8661263427,447486.05814954155],
+    id:'p0/42/8/b1prdnqg~bbaaab/lot1-7',level:1,p:[2240917.10676,447486.53048],
+    yaw:3.09854,pitch:0.773,label:'Stone spiral from the landing',address:"765 Strandnäsgatan",stair:'wind'}]
 ])
 
 // View the specific part from a walkable position. Detail poses use
 // metres and radians, just like the full view that owns the address.
 export const stairDestinations={
+  carriage:['case'],
+  turret:['turret'],
+  quarterTurn:['turn'],
   apron:['rug'],
   baluster:['case'],
   bracket:['floating',3968275.50808,-1348971.04633,-0.7854,-0.53047],

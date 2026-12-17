@@ -100,8 +100,10 @@ function pigment(mark){
         vec3 dye=diffuseColor.rgb;
         float sheen=.68;
         if(id==${T.partitionGlass}&&mod(floor(gl_FragCoord.x)+3.*floor(gl_FragCoord.y),9.)>0.)discard;
-        if(id>=${T.stairCarpet}&&id<=${T.paintedRiser}){
+        if((id>=${T.stairCarpet}&&id<=${T.paintedRiser})||id==${T.dressedStone}){
           int m=id;
+          vec2 worldXZ=rp.xz;
+          vec3 vp=rp;
           vec2 st=chart;
           vec3 albedo=dye;
           float spec=0.,shine=0.;

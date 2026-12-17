@@ -4,6 +4,9 @@ import {readFileSync} from 'node:fs'
 import {stairExample,stairExamples,stairPixels,sampleCount} from '../tools/stair-study.mjs'
 import {stairConcepts,stairCatalog} from '../Elsewhere/src/stair-concepts.js'
 import {recordDwelling} from '../Elsewhere/src/dwellings.js'
+import {stairInspection,stairOutline} from '../tools/stair-selection.js'
+import {stairTrace} from '../src/stair-sections.js'
+import {spiral} from '../src/stair-wind.js'
 import {stairLight} from '../src/stair-landing.js'
 import {guardLevel} from '../src/stair-rails.js'
 import {stairFinish} from '../src/aat-stairs.js'
@@ -11,7 +14,7 @@ import {add,area,unit,lerp,basis,dir,dist,heading,inShape,normal,polygon,segDist
 import {stairGait} from '../src/treads.js'
 import {Space} from '../src/space.js'
 import {Batch,STRIDE,T} from '../src/mesh.js'
-import {fitStairs,onStair,stairHeight,stairMesh,stairBarriers,reserved,wellOpening} from '../src/stairs.js'
+import {local,fitStairs,onStair,stairHeight,stairMesh,stairBarriers,reserved,wellOpening} from '../src/stairs.js'
 import {arc,flightList,route,shaftEntry,spiralPoint} from '../src/stair-frame.js'
 
 function building(seed,building='house',levels=2,rise=3.24){
@@ -390,8 +393,14 @@ test('a spiral rotates foot travel along the world tangent at every orientation'
         assert(Math.cos(step.angle-g.yaw)>.9999,s.id+' boot alignment')
       }
     }
-    assert(s.core*2>=.101&&s.core*2<.19,s.id+' centre column')
-    assert(s.half<1.41&&s.walkRadius<s.half-.42&&s.run/s.steps>.19)
+    if(s.design.frame==='stone'){
+      assert(s.core>=.168&&s.core<=.204&&s.half<1.68,s.id+' stacked stone')
+      assert(s.walkRadius-s.core>.523&&s.run/s.steps>=.218)
+    }else{
+      assert(s.core*2>=.101&&s.core*2<.19,s.id+' centre column')
+      assert(s.half<1.41)
+    }
+    assert(s.walkRadius<s.half-.42&&s.run/s.steps>.19)
     checked++
   }
   assert(checked>=12)
@@ -597,4 +606,149 @@ test('the intermediate floor has no buried posts poking through its closed landi
     if(Math.abs(z)<s.half-.25&&Math.abs(x-s.length)<.116&&data[i+1]>h+.031&&data[i+1]<h+.931)count++
   }
   assert.equal(count,0)
+})
+function markedStair(s,coarse=false){
+  const m=Object.assign(new Batch(s.p),stairInspection(),{coarse})
+  stairMesh(m,{stairs:s,level:0,y:s.y})
+  const batch=m.bake()
+  const points=key=>stairOutline(m,key).map(i=>{
+    const j=i*STRIDE,d=batch.data,p=[d[j],d[j+2]]
+    return [dot(p,s.u),d[j+1]-s.y,dot(p,s.v),d[j+8]]
+  })
+  return {points,batch,parts:m.parts}
+}
+
+test('each wide open wooden flight bears on a full carriage below the boards',()=>{
+  let count=0
+  for(let i=0;i<1200&&count<25;i++){
+    const {s}=building(i),ids=stairConcepts(s)
+    if(!ids.includes('300003290'))continue
+    assert.equal(s.design.frame,'timber')
+    assert(s.design.open)
+    const {parts,batch}=markedStair(s),beams=parts.get('carriage')
+    assert.equal(beams?.length,flightList(s).length,s.id)
+    for(const [i,f] of flightList(s).entries()){
+      const [a,b]=beams[i],seats=new Set()
+      for(let j=a*STRIDE;j<b*STRIDE;j+=STRIDE){
+        const d=batch.data,p=add(s.p,[d[j],d[j+2]]),[x,z]=local(f,p)
+        const h=d[j+1]-s.y-f.base+s.design.section.board
+        assert(Math.abs(z)<.09&&x>=-.005&&x<=f.run+.005,s.id+' stays central')
+        const k=Math.round(h*f.steps/f.rise)
+        if(Math.abs(h-k*f.rise/f.steps)<.001)seats.add(k)
+      }
+      for(let k=1;k<=f.steps;k++)assert(seats.has(k),s.id+' no support at '+k)
+    }
+    count++
+  }
+  assert(count>=4,'no visible centre members')
+})
+
+test('a stone turret has one stacked boss and a raking soffit on every step, with no metal shaft',()=>{
+  let seen=0
+  for(let i=0;i<2600&&seen<9;i++){
+    const {s}=building(i)
+    if(!stairConcepts(s).includes('300003339'))continue
+    assert(s.core>=.16&&s.core<=.214&&s.walkRadius>s.core+.52,s.id)
+    assert.equal(s.kind,'wind')
+    assert.equal(s.design.frame,'stone')
+    for(const coarse of [false,true]){
+      const {points,batch,parts}=markedStair(s,coarse),boss=points('solidNewel')
+      assert.equal(parts.get('turret')?.length,s.steps,s.id)
+      assert(boss.length&&boss.every(([x,,z,t])=>t===T.dressedStone&&Math.hypot(x-s.half,z)<s.core+.085))
+      const b=s.rise/s.steps
+      for(let j=0;j<=s.steps;j++)assert(boss.some(([,h])=>Math.abs(h-j*b)<.006),s.id+' course '+j)
+      const t=arc*(1-2*3.35/s.steps),q=spiralPoint(s,t,s.walkRadius)
+      const h=s.y+3.35*b-.044
+      assert(stairTrace(s,q,h,q,h+.01,0)<1,s.id+' missed stone')
+      assert.equal(stairTrace(s,q,h-.343,q,h-.303,0),1,s.id+' blocked beneath soffit')
+      checkTreads(s,batch)
+    }
+    const {min,hit}=overhead(s)
+    assert(min>2.099,s.id+' '+JSON.stringify(hit))
+    seen++
+  }
+  assert(seen>=3,'not enough fitted stone stairs')
+})
+
+test('a quarter turn climbs across four real winding steps and keeps the walking line tangent',()=>{
+  let seen=0
+  for(let i=0;i<2400&&seen<13;i++){
+    const {s}=building(i)
+    if(!s.winders)continue
+    const {turn:b,half:w,run,winders:n,steps}=s
+    const total=2*steps+n,dy=s.rise/total
+    assert.equal(n,4)
+    assert(stairConcepts(s).includes('300003240')&&!stairConcepts(s).includes('300003242'))
+    assert(Math.abs(b*Math.PI/4/n-run/steps)<.0001)
+    assert(s.core*Math.tan(Math.PI/(2*n))>=.05)
+    for(const coarse of [false,true]){
+      const {batch,parts}=markedStair(s,coarse),surface=deck(batch)
+      assert.equal(parts.get('winder')?.length,n)
+      assert(!parts.has('halfpace'))
+      checkTreads(s,batch)
+      for(let j=0;j<n;j++)for(const dz of [-.18,0,.18]){
+        const a=(j+.456)*Math.PI/(2*n),r=b/2+dz
+        const p=onStair(s,run+Math.sin(a)*r,w-b+Math.cos(a)*r)
+        const top=s.y+(steps+j+1)*dy
+        assert(surface(sub(p,s.p),top),s.id+' winder '+j)
+        assert(Math.abs(stairHeight(s,p,top,true)-top)<.001)
+        assert(stairTrace(s,p,top+.06,p,top-.11,0)<1)
+        assert.equal(stairTrace(s,p,top+.22,p,top+.32,0),1)
+        const ahead=add(s.u.map(k=>k*Math.cos(a)),s.v,-Math.sin(a))
+        const g={room:{stairs:s},p,y:stairHeight(s,p,top),speed:1,yaw:heading(ahead)}
+        const step=stairGait(g)
+        assert(step&&dot(step.s.u,ahead)>.999&&Math.abs(step.width-run/steps)<.001,s.id+' gait '+j)
+      }
+    }
+    const {min,hit}=overhead(s)
+    assert(min>2.099,s.id+' '+JSON.stringify(hit))
+    seen++
+  }
+  assert(seen>=6,'no fitted stairs with a winding corner')
+})
+// Inspect both floor batches together. A post set on the lip of the slab
+// in addition to the one on the last tread looks plausible from below,
+// but presents a pair of nearly touching finials on the way down.
+test('the upper spiral guard and rising grip share exactly one landing post',()=>{
+  const frames=new Set()
+  for(let i=0;i<2000;i++){
+    const {s}=building(i)
+    if(s.kind!=='wind'||frames.has(s.design.frame))continue
+    frames.add(s.design.frame)
+    const center=sub(spiralPoint(s,-arc,s.half-.047),s.p)
+    const u=unit(sub(center,s.u.map(x=>x*s.half))),v=normal(u)
+    for(const coarse of [false,true]){
+      const floor=s.y+s.rise
+      const m=Object.assign(new Batch(s.p),{coarse})
+      for(const level of [0,1])spiral(m,s,s.y+s.rise*level,stairFinish(s),level)
+      const {data,indices}=m.bake()
+      let sides=0
+      // Slice every upright at half height. Exclude balusters
+      // either side of the joint using the tangent at the last tread.
+      for(let j=0;j<indices.length;j+=3)for(let k=0;k<3;k++){
+        const a=indices[j+k]*STRIDE,b=indices[j+(k+1)%3]*STRIDE
+        const z=floor+.482
+        if(data[a+1]>z||data[b+1]<=z)continue
+        const t=(z-data[a+1])/(data[b+1]-data[a+1])
+        const p=sub(lerp([data[a],data[a+2]],[data[b],data[b+2]],t),center)
+        if(Math.abs(dot(p,v))>.039||Math.abs(dot(p,u))>.138)continue
+        assert(Math.hypot(...p)<.038,s.id+' second shaft at '+Math.hypot(...p))
+        sides++
+      }
+      assert(sides>=9,s.id+' missing landing post')
+      // The level grip must reach that very same shaft. Inspect its end
+      // ring separately from the rising grip, which arrives from below.
+      const guard=Object.assign(new Batch(s.p),{coarse})
+      spiral(guard,s,floor,stairFinish(s),1)
+      const mesh=guard.bake()
+      let ends=0
+      for(let k=0;k<mesh.data.length;k+=STRIDE){
+        const d=mesh.data,t=Math.hypot(d[k]-center[0],d[k+2]-center[1],d[k+1]-floor-1.06)
+        if(t<.033)ends++
+      }
+      assert(ends>=6,s.id+' guard does not meet post')
+    }
+    if(frames.size===3)break
+  }
+  assert.deepEqual(frames,new Set(['timber','stone','steel']))
 })

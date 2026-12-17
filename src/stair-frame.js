@@ -17,11 +17,33 @@ export function pendantHeight(s){
   return Math.max(1.751+(s.design.seed%257)/1024,2.187-s.rise*(1-tread))
 }
 // First tread under which the supporting steel gives a full head height.
-export const windClear=s=>Math.floor(s.steps*2.31/s.rise)
+export const windClear=s=>s.design.frame==='stone'
+  ?Math.ceil(s.steps*2.284/s.rise):Math.floor(s.steps*2.31/s.rise)
 export function spiralTangent(s,angle){
   const a=Math.sin(angle),b=Math.cos(angle)
   return [s.u[0]*a-s.v[0]*b,s.u[1]*a-s.v[1]*b]
 }
+// A winding corner shares one continuous walking line with both
+// flights. x is travel along that line and z is the offset to the right.
+// Extending the tangents past either portal lets a leading shoe land on
+// the deck before the trailing shoe has left the last tread.
+export function turnTravel(s,x,z){
+  const a=x-s.run,b=z-s.half+s.turn,r=s.turn*.5
+  if(a<0)return [x,b-r]
+  if(b<0)return [s.run+Math.PI*.5*r-b,a-r]
+  return [s.run+r*Math.atan2(a,b),Math.hypot(a,b)-r]
+}
+export function turnPoint(s,x,z=0){
+  const r=s.turn*.5,a=x-s.run,L=s.half-s.turn,d=a-Math.PI*r*.5
+  if(a<=0)return onStair(s,x,L+r+z)
+  if(d>=0)return onStair(s,s.run+r+z,L-d)
+  return onStair(s,s.run+(r+z)*Math.sin(a/r),L+(r+z)*Math.cos(a/r))
+}
+export function turnTangent(s,x){
+  const a=Math.max(0,Math.min(Math.PI/2,(x-s.run)*2/s.turn))
+  return add(s.u.map(t=>t*Math.cos(a)),s.v,-Math.sin(a))
+}
+export const lowerRise=s=>s.winders?s.rise*s.steps/(2*s.steps+s.winders):s.rise*.5
 const reverse=u=>[-u[0],-u[1]]
 export function inWell(s,p,pad=0){
   const [x,z]=local(s,p)
@@ -52,11 +74,11 @@ export function flightList(s){
   const f=(x,z,u,half,base,h,outer=1)=>({
     p:onStair(s,x,z),u,v:normal(u),run,half,base,rise:h,steps,outer
   })
-  const h=rise*.5
+  const h=lowerRise(s)
   if(s.kind==='wind')return []
   if(s.kind==='straight')return [f(0,0,s.u,w,0,rise)]
   if(s.kind==='elbow')return [
-    f(0,w-b/2,s.u,b/2,0,h),f(run+b/2,w-b,reverse(s.v),b/2,h,h)]
+    f(0,w-b/2,s.u,b/2,0,h),f(run+b/2,w-b,reverse(s.v),b/2,rise-h,rise-(rise-h))]
   if(s.kind==='fork'){
     const v=s.split,t=(v+w)/2,a=(w-v)/2
     return [f(0,0,s.u,v,0,h,0),f(run,-t,reverse(s.u),a,h,h),f(run,t,reverse(s.u),a,h,h,-1)]
@@ -83,7 +105,12 @@ export function route(s,direction,side=-1){
   const p=(x,z)=>onStair(s,x,z)
   let points
   if(s.kind==='straight')points=[p(-.853,0),p(-.04,0),p(r+.04,0),p(r+.978,0)]
-  else if(s.kind==='elbow'){
+  else if(s.winders){
+    const a=r/s.steps
+    points=[p(-.853,w-b/2),p(-.04,w-b/2)]
+    for(let i=0;i<=2*s.winders;i++)points.push(turnPoint(s,r+i*a*.5))
+    points.push(p(r+b/2,-w),p(r+b/2,-w-1.012))
+  }else if(s.kind==='elbow'){
     const t=w-b/2,x=r+b/2
     points=[p(-.853,t),p(-.04,t),p(r+.147,t),p(x-.124,t-.124),p(x,t-b/2-.147),p(x,-w),p(x,-w-1.012)]
   }else if(s.kind==='wind'){

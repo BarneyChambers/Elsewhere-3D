@@ -1,3 +1,4 @@
+import {stairCarriage} from '../Elsewhere/src/stair-concepts.js'
 import {scale} from './geo.js'
 import {span,T} from './mesh.js'
 import {fittingFrame} from './fitting-tools.js'
@@ -13,12 +14,13 @@ export function timberFrame(g,s,f,c){
   const r=(x,v,X,V,width,h,color,material)=>span(m,q(x,v),q(X,v),f.v,
     y+b+lip*b/a+x*b/a+V,y+b+lip*b/a+X*b/a+V,width,h,color,material)
   const bottom=-b-.048
+  if(stairCarriage(s))carriage(g,s,f,c)
   if(!open){
     // The return has a real plastered soffit. Its lower end sits behind
     // the landing trimmer, its upper end meets the stairwell header.
     const h=half*2-.049
     r(.015,0,run,bottom,h,.145,scale(c.under,.936),T.limewash)
-    if(base>0){
+    if(base>0||s.kind==='straight'&&s.design.side==='lined'){
       const head=m.n
       box(run-.048,0,rise-.243,.096,.216,h+.051,c.joinery,skin,0,true)
       m.stairMark?.(head,'apron')
@@ -51,6 +53,32 @@ export function timberFrame(g,s,f,c){
     if(!open&&!m.coarse)r(.036,z,run,bottom-.122,.064,.041,c.joinery,skin)
     m.stairMark?.(start,'string',wall?'wallString':'faceString',!housed&&'openString')
   }
+}
+
+// A full-length carriage shares the pitch and thickness of the strings.
+// Each bracket sits on the inclined member and meets the underside of
+// one plank. The open gaps remain visible between individual brackets.
+export function carriage({m,q,pt,box,y},s,f,c){
+  const {run,rise,steps}=f,a=run/steps,b=rise/steps,t=s.design.section.board
+  const first=m.n,w=.055,r=w/2,skin=T.banister,colour=c.dark
+  span(m,q(0,0),q(run,0),f.v,y-t,y+rise-t,w,.151,colour,skin)
+  if(!m.coarse)for(let i=0;i<steps;i++){
+    const x=i*a,k=(i+1)*b-t
+    for(const sign of [-1,1]){
+      const z=sign*r
+      m.tri(pt(x,z,k-b),pt(x,z,k),pt(x+a,z,k),c.joinery,skin,b,a)
+    }
+    m.wall(q(x,-r),q(x,r),y+k-b,b,c.joinery,skin)
+    if(!m.lightDetail){
+      // The two short cleats tie the bracket to the board above.
+      for(const sign of [-1,1]){
+        const z=sign*(r+.016)
+        box(x+.081,z,k-.036,.085,.036,.032,c.handle,skin,0,true)
+      }
+    }
+  }
+  box(run-.036,0,rise-t-.183,.072,.159,.119,c.joinery,skin,0,true)
+  m.stairMark?.(first,'carriage')
 }
 
 export function wallSide(s,f){

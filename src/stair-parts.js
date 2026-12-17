@@ -113,16 +113,30 @@ export function flight(m,s,f,y,c){
       if(d.runner)flat(center,0,h+.006,a+lip,w*.665,c.textile,T.cloth)
       continue
     }
-    if(fine&&c.solid){
+    if(d.frame!=='stone'){
+      // Fold the metal return down over the fascia. Bind split bamboo
+      // with a round leading pole and finish a wall-hung oak block with
+      // an eased wooden lip. Keep a profile at the intermediate LOD.
+      const nose=m.n,r=c.cane?.014:c.solid?.011:.007
+      if(c.steel)m.wall(q(x-lip-.001,-v),q(x-lip-.001,v),y+f.base+h-.021,.02,c.edge,T.metal)
+      else if(!fine&&c.solid){
+        // On large apartment floors a single bevel reads more clearly
+        // than a low-sided cylinder buried halfway inside the slab.
+        const x0=x-lip
+        m.quad(pt(x0,-v,h),pt(x0,v,h),pt(x0-r,v,h-r),pt(x0-r,-v,h-r),scale(tone,1.052),c.skin,w,r)
+        m.quad(pt(x0-r,-v,h-r),pt(x0-r,v,h-r),pt(x0,v,h-2*r),pt(x0,-v,h-2*r),tone,c.skin,w,r)
+      }else rod(x-lip,-v,h-r,x-lip,v,h-r,r,scale(tone,1.052),d.frame==='folded'?T.banister:c.skin,fine?7:4,r,true)
+      m.stairMark?.(nose,'nosing')
+    }else if(fine){
       rod(x-lip,-v,h-.011,x-lip,v,h-.011,.011,scale(tone,1.09),c.skin,6,.011,true)
     }
     if(d.runner)carpet(g,c,x,a,h,b,w,lip,t,fine)
     else if(d.wayfinding||c.steel||d.trim==='ribbed'){
       const edge=d.wayfinding?c.accent:c.metal
       flat(x+.006,0,h+.003,.043,w-.024,edge,T.solid)
-      flat(x-.016,0,h+.004,.012,w-.015,d.clinic?0xf0b340:0xe6cf8a,T.metal)
+      flat(x+.006-lip,0,h+.004,.012,w-.015,d.clinic?0xf0b340:0xe6cf8a,T.metal)
       if(fine&&d.trim==='ribbed')for(const off of [.051,.074])flat(x+off,0,h+.003,.008,w-.063,c.metal,T.metal)
-    }else if(fine&&d.trim==='brass')flat(x-.009,0,h+.002,.016,w-.038,c.edge,T.brass)
+    }else if(fine&&d.trim==='brass')flat(x+.009-lip,0,h+.002,.016,w-.038,c.edge,T.brass)
     if(fine&&c.steel){
       // Angle cleats and the projecting heads of their through bolts.
       for(const sign of [-1,1]){

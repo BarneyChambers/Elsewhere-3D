@@ -29,6 +29,14 @@ function approach(study,key,outline){
   const lane=elbow?w-s.turn/2:fork||s.kind==='straight'?0:(w+(s.gap||0))/2
   const look=(a,b,h,x,z,y,fov=57)=>({eye:onStair(s,a,b),height:h,target:onStair(s,x,z),focus:y,fov})
   const mid=s.rise*.5,inner=elbow?w-s.turn:0,pitch=s.rise/(s.kind==='straight'?r:2*r)
+  if(s.winders&&(key==='winder'||key==='quarterTurn')){
+    const a=s.run/s.steps,x=r+s.turn*.34,z=inner+s.turn*.339
+    return look(r-3.49*a,lane-.017,mid+1.067,x,z,mid+.072,60)
+  }
+  if(key==='carriage'){
+    const x=l-s.turn*.5
+    return look(x-.477,-w+.032,1.476,x+.04,-w+.945,s.rise-.744,56)
+  }
   if(['faceString','openString','string'].includes(key))return look(1.04,w+1.24,1.02,1.747,w-.038,1.049,47)
   if(key==='wallString')return look(r*.369,lane-.251,1.36,r*.511,w-.081,mid*.511+.153,42)
   if(['newelBolt','railBolt','newel'].includes(key)){

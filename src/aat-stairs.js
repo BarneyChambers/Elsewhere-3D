@@ -17,6 +17,13 @@ export function stairProposals(f,y,levels,rise,seed,hall,business){
     if(design.plan==='straight'){
       const length=count*design.section.going
       shapes.push({...base,kind:'straight',steps:count,half:.672+r(34)*.126,run:length,length})
+    }else if(design.plan==='winder'){
+      // Keep the going through the turn equal to the straight goings.
+      // The four middle steps replace two from each of the straight runs.
+      const winders=4,turn=winders*design.section.going*4/Math.PI
+      const leg=steps-winders/2,pitch=leg*design.section.going,length=pitch+turn
+      shapes.push({...base,kind:'elbow',winders,half:length/2,steps:leg,run:pitch,length,turn,
+        core:.139+r(53)*.022})
     }else if(design.plan==='elbow'){
       const turn=1.39+.141*r(35),length=run+turn
       shapes.push({...base,kind:'elbow',half:length/2,steps,run,length,turn})
@@ -24,10 +31,11 @@ export function stairProposals(f,y,levels,rise,seed,hall,business){
       const split=.771+.242*r(36)
       shapes.push({...base,kind:'fork',split,half:split+1.283+r(37)*.183,steps,run,length:run+1.626})
     }else if(design.plan==='wind'){
-      const n=Math.ceil(rise/(.199+.012*r(38)))
-      const core=design.frame==='steel'?.051+.009*r(40):.071+.015*r(40)
-      const walkRadius=n*(.199+.013*r(39))/(2*arc)
-      const half=Math.max(1.138,walkRadius+.491)
+      const stone=design.frame==='stone'
+      const n=Math.ceil(rise/((stone?.173:.199)+.012*r(38)))
+      const core=stone?.168+.036*r(40):design.frame==='steel'?.051+.009*r(40):.071+.015*r(40)
+      const walkRadius=n*((stone?.218:.199)+.013*r(39))/(2*arc)
+      const half=Math.max(1.138,walkRadius+(stone?.557:.491))
       shapes.push({...base,kind:'wind',core,half,walkRadius,steps:n,run:walkRadius*arc*2,length:2*half})
     }
   }
@@ -53,7 +61,7 @@ export function dressStair(s,f){
   // Keep the full capsule on the dry side of the last supporting wall.
   if(!d.clinic&&!d.chest&&s.kind!=='wind'&&
     (['straight','elbow','fork'].includes(s.kind)||d.open)){
-    const pitch=s.rise/(s.run*(s.kind==='straight'?1:2))
+    const pitch=s.rise/(s.run*(s.kind==='straight'?1:2)+(s.winders||0)*s.run/s.steps)
     s.bay=Math.min(s.run-.522,(s.rise-2.278)/pitch)
   }
   return s

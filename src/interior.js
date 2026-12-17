@@ -450,9 +450,12 @@ class InteriorBatch extends Batch{
   beam(a,b,r,c,t,n=5,r2=r,cap){
     if(this.lightDetail){
       const radius=Math.max(r,r2)
-      n=Math.min(n,radius<.045?4:radius<.117?5:7)
+      // Keep round balusters and handles on the stair. On a floor
+      // with eight or more flats, the smallest pins and wirework
+      // elsewhere can use a three-sided section with smooth normals.
+      n=Math.min(n,this.dense&&!this.stair&&radius<.014?3:radius<.045?4:radius<.117?5:7)
     }
-    super.beam(a,b,r,c,t,n,r2,cap)
+    super.beam(a,b,r,c,t,n,r2,cap===true?'ends':cap)
   }
 }
 
@@ -477,7 +480,9 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
     if(room.fittings.length>=64||room.subdivision)m.lightDetail=true
     m.panes=power?.panes
     m.stairMark=power?.stairMark
+    m.stair=true
     stairMesh(m,room,stock,power?.stairOutline,power?.stairRange)
+    m.stair=false
     m.panes=null
     m.stairMark=null
     m.lightDetail=detail

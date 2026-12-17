@@ -29,7 +29,10 @@ export function timberPost(m,s,c,p,u,y,h=.985,drop=false){
   block(w+.011,h-.112,.016)
   block(w+.02,h+.025,.014)
   block(w+.014,h+.066,.011,c.oak,T.banister)
-  if(s.railing!=='turned')return
+  if(s.railing!=='turned'){
+    m.stairMark?.(first,'newel',drop&&'landingNewel')
+    return
+  }
   block(w+.02,h-.079,.018,c.handle,T.banister)
   const top=y+h+.076,cap=m.n
   m.pole(p,top,.025,w*.405,c.handle,T.banister,8,w*.29,false)
@@ -102,8 +105,8 @@ export function timberGuard(m,s,f,y,c,last){
       const arrival=last&&f.base+f.rise===s.rise
       const endPost=onStair(f,run,sign*half)
       if(arrival)handrail(m,q(end),endPost,f.v,base+top(end),base+rise+.985,c,true)
-      else handrail(m,q(end),onStair(f,end,sign*half),f.u,base+top(end),base+top(end),c,true)
-      handrail(m,q(begin),onStair(f,begin,sign*half),f.u,base+top(begin),base+top(begin),c,true)
+      else if(!s.winders||f.base)handrail(m,q(end),onStair(f,end,sign*half),f.u,base+top(end),base+top(end),c,true)
+      if(!s.winders||!f.base)handrail(m,q(begin),onStair(f,begin,sign*half),f.u,base+top(begin),base+top(begin),c,true)
       const clips=m.n
       if(!m.coarse)for(const t of [.085,.509,.918]){
         const x=t*run,r=top(x)-.071
@@ -120,9 +123,11 @@ export function timberGuard(m,s,f,y,c,last){
       timberPost(m,s,c,q(begin),f.u,base+lift,top(begin)-lift)
     }
     const continuing=!last&&f.base&&shared
-    if(!continuing){
+    if(!continuing&&!(s.winders&&corner)){
       const extra=!f.base&&(shared||corner)?b+.052:0
+      const joint=m.n
       timberPost(m,s,c,q(end),f.u,base+rise,top(end)-rise+extra,!f.base&&s.kind!=='straight')
+      m.stairMark?.(joint,'landingNewel')
     }
     const bars=m.n
     const count=m.coarse?Math.ceil(steps*.73):Math.ceil(run/(k.spindle+.099))

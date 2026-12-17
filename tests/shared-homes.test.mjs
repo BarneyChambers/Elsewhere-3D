@@ -113,7 +113,9 @@ test('crowded blocks keep operable homes within both geometry budgets',t=>{
 
 test('closely spaced bays still fit the budget on double frontages and large courtyards',t=>{
   let homes=0,near=0,far=0
-  for(const [seed,level,min=23] of [[60291,3],[60102,2],[60096,0],[60015,3],[90987,3,20],[90580,0,20],[111223,3,20]]){
+  const floors=[[60291,3],[60102,2],[60096,0],[60015,3],[90987,3,20],[90580,0,20],[111223,3,20],
+    [116346,2,20],[116737,1,20],[115822,2,20]]
+  for(const [seed,level,min=23] of floors){
     const r=k=>roll(seed,k+1182),angle=r(0)*Math.PI*2
     const {room,batches:[mesh]}=studyRoom(seed,{use:'apartments',width:min+(36-min)*r(1),depth:min+(36-min)*r(2),levels:5,
       origin:[4518493.33,-685937.08],u:[Math.cos(angle),Math.sin(angle)],
@@ -123,7 +125,7 @@ test('closely spaced bays still fit the budget on double frontages and large cou
     far=Math.max(far,roomBatch(room,false,null,0,null,{coarse:true}).indices.length/3)
   }
   t.diagnostic(JSON.stringify({homes,near,far}))
-  assert(homes>=67)
+  assert(homes>=96)
   assert(near<=65000&&far<=17000)
 })
 

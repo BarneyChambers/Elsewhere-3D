@@ -1,3 +1,4 @@
+import {turningFlight} from './stair-turn.js'
 import {stairNiche} from '../Elsewhere/src/stair-concepts.js'
 import {stoneRecess} from './stair-casework.js'
 import {random,scale} from './geo.js'
@@ -110,6 +111,7 @@ export function timberShell(m,s,y,c,level){
   // Trimmer, apron and the lit landing at the back of the flight.
   const width=w-L,z=(w+L)*.5,mid=(r+l)*.5
   box(l+(a.rear?(a.rear-.087)/2:0),z,0,a.rear?a.rear+.036:.121,h,width+.107,c.under,T.limewash)
+  if(s.winders)return turningFlight(m,s,y,c)
   const platform=m.n
   box(mid,z,lower-.228,l-r,.204,width,c.under,T.limewash,0,true)
   box(mid,z,lower-.027,l-r+.008,.027,width,c.oak,T.banister)

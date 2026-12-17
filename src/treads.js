@@ -1,7 +1,7 @@
 import {Vector3,Quaternion} from 'three'
 import {local,onStair,stairHeight} from './stairs.js'
 import {clamp,dot,facing,heading,mix,sub} from './geo.js'
-import {arc as sweep,beneath,flightList,spiralPoint,spiralTangent} from './stair-frame.js'
+import {arc as sweep,beneath,flightList,spiralPoint,spiralTangent,turnPoint,turnTravel,turnTangent} from './stair-frame.js'
 
 const smooth=t=>clamp(t)**2*(3-2*clamp(t))
 const up=new Vector3(0,1,0)
@@ -22,6 +22,14 @@ export function soleProfile(leg,mesh){
 }
 const segments=new WeakMap()
 function fittedGait(g,s,x,z,prior){
+  if(s.winders){
+    if(x<s.run&&z<s.half-s.turn)return
+    const [a,d]=turnTravel(s,x,z)
+    if(Math.abs(d)>s.turn/2)return
+    const steps=s.steps*2+s.winders,run=s.run/s.steps*steps
+    if(a<-.499||a>run+.592||Math.abs(g.y-s.y-clamp(a/run)*s.rise)>.39)return
+    return gait(g,{indoor:true,source:s,y:s.y,run,steps,rise:s.rise,u:turnTangent(s,a)},a,d,prior)
+  }
   if(s.kind==='wind'){
     const angle=Math.atan2(z,x-s.half),radius=Math.hypot(x-s.half,z)
     if(Math.abs(angle)>sweep+.315||radius>s.half||radius<s.core)return
@@ -101,12 +109,12 @@ export function matchTread(g,actor,leg,gait,target){
   const lift=.149+(stride===3?.058:0)
   const ground=mix(height(rest),mix(h1,h2,plant)+Math.pow(arc,.82)*lift,moving)
   // On a winder, rotate both the foot and its centre about the column.
-  const angleStep=s.source?sweep*(1-2*(x+dx)/s.run):0
-  const contact=s.source?spiralPoint(s.source,angleStep,z+dz):onStair(s,x+dx,z+dz)
+  const winding=s.source?.winders,angleStep=s.source?sweep*(1-2*(x+dx)/s.run):0
+  const contact=winding?turnPoint(s.source,x+dx,z+dz):s.source?spiralPoint(s.source,angleStep,z+dz):onStair(s,x+dx,z+dz)
   const delta=sub(contact,g.p)
   const pose=new Vector3(actor.root.position.x+delta[0],ground+bottom+.009,actor.root.position.z+delta[1])
   target.lerp(pose,w)
-  const forward=s.source?spiralTangent(s.source,angleStep):s.u
+  const forward=winding?turnTangent(s.source,x+dx):s.source?spiralTangent(s.source,angleStep):s.u
   const yaw=s.source?heading(forward)+(dir===1?0:Math.PI):angle
   const rotation=new Quaternion().setFromAxisAngle(up,Math.PI-yaw)
   leg.tread={weight:w,rotation:rotation.multiply(bind),forward:new Vector3(dir*forward[0],0,dir*forward[1])}

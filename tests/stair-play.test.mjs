@@ -11,7 +11,7 @@ import {Land} from '../src/tiles.js'
 import {Game} from '../src/game.js'
 import {speak} from '../src/company.js'
 import {floorDestination} from '../src/floor-path.js'
-import {add,dist,heading,sub,tile,tileAt,unit} from '../src/geo.js'
+import {add,dist,heading,normal,segDist2,sub,tile,tileAt,unit} from '../src/geo.js'
 import {interiorRun,positionInterior,positionVisit,visitRun} from '../src/benchmark-camera.js'
 import {stairVisits} from '../src/stair-visits.js'
 import {local,route,flightList,onStair} from '../src/stair-frame.js'
@@ -81,7 +81,7 @@ function place(g,p,y){
   assert(!g.space.solid(g.p,g.y,.32))
 }
 
-for(const [name,rate] of [['timber',24],['well',60],['case',144],['wind',60],['elbow',30],['fork',60]]){
+for(const [name,rate] of [['timber',24],['well',60],['case',144],['wind',60],['elbow',30],['fork',60],['turn',60],['turret',60]]){
   test('manual climb, save, reverse and walk back down at '+rate+' Hz in '+name,()=>{
     const key='stair-'+name
     const g=atAddress(key),s=g.room.stairs
@@ -136,7 +136,7 @@ test('the stair console and the clinical first-aid box are reachable containers 
   }
 })
 
-const cases=['timber','well','case','wind','elbow','fork']
+const cases=['timber','well','case','wind','elbow','fork','turn','turret']
 for(const name of cases){
   test('an indoor pursuer walks up and down the '+name+' route without a teleport',()=>{
     const g=atAddress('stair-'+name),r=g.room,s=r.stairs
@@ -349,4 +349,17 @@ test('stair fittings light their own height through the opening and follow the l
     view.roomDetails(g,off)
     assert(!off.some(l=>l.kind==='stair'),key+' switch')
   }
+})
+test('an operable ceiling pull clears the spiral approach at face height',()=>{
+  const g=atAddress('stair-turret'),s=g.room.stairs,control=g.room.switch
+  const path=route(s,1)
+  assert(control?.pull)
+  for(let j=1;j<path.length;j++)assert(segDist2(control.p,path[j-1],path[j])>.419**2,'pull in the walking line')
+  place(g,add(control.p,normal(control.u),.74),s.y)
+  aimAt(g,control.p,s.y+control.h)
+  assert.match(g.prompt?.label||'',/switch.*off|turn.*off/i)
+  g.interact()
+  assert.equal(g.unlit[g.room.id],true)
+  g.interact()
+  assert(!g.unlit[g.room.id])
 })

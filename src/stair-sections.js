@@ -1,5 +1,5 @@
 import {clamp,dot,lerp,sub} from './geo.js'
-import {arc,flightList,inWell,local} from './stair-frame.js'
+import {arc,flightList,inWell,local,turnTravel} from './stair-frame.js'
 
 // The collision capsule follows a barrier all the way up. A sight line
 // only hits the sloping guard, the edge of the slab, or the level rail.
@@ -57,9 +57,11 @@ export function stairTrace(s,p,y,q,z,r,limit=1){
       const t=slab[0]+(slab[1]-slab[0])*j/n
       const a=base[0]+along*t-s.half,b=base[1]+across*t
       if(!inWell(s,lerp(p,q,t),r))continue
-      const top=s.rise*clamp(Math.ceil((arc-Math.atan2(b,a))/(2*arc)*s.steps)/s.steps)
+      const f=clamp((arc-Math.atan2(b,a))/(2*arc))
+      const top=s.rise*Math.ceil(f*s.steps)/s.steps
+      const bottom=s.design.frame==='stone'?s.rise*f-.085:top-.093
       const h=delta+t*dy
-      if(h>=top-.093-r&&h<=top+r+.006)return t
+      if(h>=bottom-r&&h<=top+r+.006)return t
     }
     return limit
   }
@@ -79,7 +81,17 @@ export function stairTrace(s,p,y,q,z,r,limit=1){
     const bounds=slab.slice()
     if(clip(base[0],along,s.run-r,s.length+r,bounds)&&
       (s.kind!=='elbow'||clip(base[1],across,s.half-s.turn-r,s.half+r,bounds))){
-      for(let level=low;level<=high;level++){
+      if(s.winders){
+        const n=Math.ceil((bounds[1]-bounds[0])*(Math.hypot(...v)+Math.abs(dy))/.029)+1
+        for(let i=0;i<=n;i++){
+          const t=bounds[0]+(bounds[1]-bounds[0])*i/n
+          if(t>=limit)break
+          const [x]=turnTravel(s,base[0]+along*t,base[1]+across*t)
+          const k=Math.floor(x*s.steps/s.run)+1
+          const h=delta+t*dy-s.rise*k/(2*s.steps+s.winders)
+          if(h>=-.235-r&&h<=.012+r)return t
+        }
+      }else for(let level=low;level<=high;level++){
         const t=bounds.slice()
         if(clip(delta-(level+.5)*s.rise,dy,-.251-r,.013+r,t))limit=Math.min(limit,t[0])
       }

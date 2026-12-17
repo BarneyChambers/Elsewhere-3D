@@ -34,7 +34,7 @@ function sign(m,s,f,y,w,n,c,up){
 
 // Centre a sconce over the half landing. The back of a tall hall can
 // continue well above eye level, so measure up from the actual platform.
-const sconceHeight=s=>s.rise*.5+(s.design.wayfinding?2.281:2.357)
+const sconceHeight=s=>s.rise*.5+(s.winders?.31:0)+(s.design.wayfinding?2.281:2.357)
 
 // Position the real local light just ahead of the shade. The same anchor
 // is used by the mesh and the existing six-slot interior lighting pool.

@@ -16,6 +16,22 @@ export const stairFinishes=`
    if(m==${T.oakTread})albedo*=1.-.285*smoothstep(.77,.96,st.y);
    spec=.252;shine=.127;
  }
+ // The corners, bosses and bed joints are much smaller than a wall.
+ // Sample the same bedding plane through the block, across UV seams
+ // and changes in slope. The period divides the game origin wrap.
+ if(m==${T.dressedStone}){
+   vec3 P=vec3(worldXZ.x,vp.y,worldXZ.y);
+   vec2 q=P.xz+vec2(.375,.75)*P.y;
+   vec2 bed=vec2(P.x*.5+P.z*.625,P.y+P.z*.0625-P.x*.125);
+   float cloud=tex(13,q*.5).r-.46;
+   float grit=tex(2,bed*vec2(2.,3.)).r;
+   float vein=tex(13,bed*vec2(.25,2.)+.35*cloud).r;
+   float pore=tex(2,q*vec2(4.,5.)+.27*P.y).r;
+   float shell=smoothstep(.54,.78,grit)*smoothstep(.37,.68,pore);
+   albedo*=.772+cloud*.28+grit*.16+pore*.21+vein*.19+.24*shell;
+   albedo*=mix(vec3(.91,.928,.94),vec3(1.047,1.034,1.018),smoothstep(.26,.61,vein));
+   spec=.118+grit*.14;shine=.043;
+ }
  if(m==${T.paintedRiser}){
    float shade=(1.-.39*smoothstep(.74,1.,st.y))*(.84+.16*smoothstep(.0,.099,st.y));
    albedo*=shade*(.952+.08*tex(13,st).r);
