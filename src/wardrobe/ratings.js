@@ -60,6 +60,26 @@ build('eodSuit',22,.48)
 build('hazmatSuit',2.4,.14)
 build('powerSuit',8.5,.18)
 build('weddingDress',2.1,.16)
+// Performance pieces can use the same attachment point as protective
+// equipment or luggage. Only the physical construction supplies pockets.
+build('bunnyTail devilTail catTail',.12,.006)
+build('dinoTail',.53,.06)
+build('featherWings',.96,.09)
+build('rescueFloat',.62,.035)
+build('arenaHarness',.4,.016)
+build('suspenders',.09,.003)
+build('wristCuffs goldCuffs',.074,.003)
+build('mankini bunnyLeotard rescueSwimsuit devilLeotard',.18,.008)
+build('catLeotard orbitSuit',.32,.012)
+build('patrolShorts turnoutShorts denimHotpants',.18,.004,1)
+build('furBikiniBottom scaleBikiniBottom',.11,.003)
+build('furBikiniTop scaleBikiniTop',.12,.003)
+build('openVest',.11,.004)
+build('openTurnout',.43,.01,2)
+build('furBoots thighBoots orbitPlatforms',.98,.04)
+build('dinosaurHead',.97,.06)
+build('hornedHelm',.4,.025)
+build('moustache',.012,0)
 
 const construction={}
 function protect(ids,bite,scratch,impact,ballistic,chemical,fire){
@@ -84,7 +104,7 @@ export function properties(item){
   const [mass,area,cost,pockets=0,mounts=0]=cuts[g.slot]
   const spec=overrides[id]??{mass,restriction:cost,storage:pockets,attachments:mounts}
   const pair=item.side==='both'?1:.5
-  const coverage=pair*area*(g.sleeve===undefined?1:.72+.28*item.sleeve)
+  const coverage=pair*(g.coverage??area*(g.sleeve===undefined?1:.72+.28*item.sleeve))
   const wear=clamp((c.worn||0)*.28+(c.deteriorated||0)*.62+(c.torn||0)*.39+(c.burned||0)*.56+
     (c.cracked||0)*.31+(c.rusted||0)*.19+(c.punctured||0)*.24-(c.patched||0)*.22)
   const intact=(1-wear)*(.73+.27*item.quality)

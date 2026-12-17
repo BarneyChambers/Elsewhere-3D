@@ -62,7 +62,7 @@ function aged(item,stage,key){
   const {healthy, ...clean}=item
   if(stage===-1)return healthy?{...clean,condition:healthy}:item
   const base=healthy??item.condition,condition={...base}
-  const hard=materials[item.material].metalness>0||['plastic','composite'].includes(item.material)
+  const hard=['steel','aluminium','plastic','composite'].includes(item.material)
   for(const [kind,severity] of Object.entries(fatigue[stage])){
     if((kind==='cracked'&&!hard)||(kind==='rusted'&&item.material!=='steel')||(kind==='torn'&&hard))continue
     const fraction=(.57+.62*roll(keyFor(key,kind)))*(1.08-item.quality*.12)
@@ -86,7 +86,7 @@ function makeItem(id,seed,preset){
   const condition={...preset.condition,...g.condition}
   if(seed&&roll(key,10)<.32)condition.worn??=.08+.28*roll(key,11)
   return {id,color:seed?scale(color,.918+.154*roll(key,1)):color,material,pattern,
-    side:g.side??'both',zone:zoneFor(g.slot,key),condition,quality,fit,length,
+    side:g.side??'both',zone:g.stagewear&&sleeve===0?'torso':zoneFor(g.slot,key),condition,quality,fit,length,
     sleeve:seed&&['workShirt','flannel','dressShirt'].includes(id)&&roll(key,12)<.23?.63:sleeve}
 }
 
@@ -208,6 +208,7 @@ export function validateCatalogue(hasAsset=()=>true,stock=garments,looks=presets
     check(g.id===id&&g.name&&slots.includes(g.slot)&&Array.isArray(g.occupies)&&
       g.occupies.includes(g.slot)&&g.occupies.every(slot=>slots.includes(slot)),'invalid slot '+id)
     check(Object.hasOwn(materials,g.material)&&validColor(g.color)&&patterns.includes(g.pattern),'invalid material '+id)
+    check(g.coverage===undefined||amount(g.coverage),'invalid coverage '+id)
     for(const [slot,choices] of Object.entries(g.mates||{})){
       check(slots.includes(slot)&&Array.isArray(choices)&&choices.length&&choices.every(key=>stock[key]?.slot===slot),
         'invalid equipment pairing '+id)
@@ -216,6 +217,7 @@ export function validateCatalogue(hasAsset=()=>true,stock=garments,looks=presets
   }
   for(const [index,p] of looks.entries()){
     check(p.id===index+1&&p.name&&p.items.length>=2&&p.items.every(id=>Object.hasOwn(stock,id)),'incomplete preset '+p.id)
+    check(!!p.stagewear===p.items.some(id=>stock[id].stagewear),'invalid costume access '+p.id)
     const covers=new Set(p.items.map(id=>stock[id].slot))
     check(['trousers','shorts','skirt','dress','suit','costume','underwear'].some(s=>covers.has(s))&&
       (['shirt','midlayer','jacket','coat','dress','suit','costume','undershirt'].some(s=>covers.has(s))||p.coverage?.bareChest)&&

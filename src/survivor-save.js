@@ -19,6 +19,7 @@ import {airframes,liveries} from './airframes.js'
 import {outfits} from './survivor.js'
 import {outfits as professions} from './professions.js'
 import {validAttire} from './wardrobe/encounters.js'
+import {ownsOutfit} from './wardrobe/costume-loot.js'
 import {validBar} from './action-bar.js'
 import {skies} from './climate.js'
 import {seasonalCrop} from './fieldwork.js'
@@ -251,7 +252,7 @@ export function validateSurvivor(state,seed=state?.seed){
   check(within(state.health)&&state.health>0,'health')
   if(state.wellbeing!==undefined)check(validCondition(state.wellbeing),'personal condition')
   if(state.garments!==undefined)check(validGarments(state.garments),'clothing care')
-  if(state.wardrobe!==undefined)validateWardrobe(state.wardrobe)
+  if(state.wardrobe!==undefined)check(ownsOutfit(state,validateWardrobe(state.wardrobe)),'costume ownership')
   if(state.tradeskills!==undefined)check(validStudy(state.tradeskills),'trades')
   if(state.trailPack!==undefined)check(state.mode!=='horde'&&validPack(state.trailPack,state.seed),'trail pack')
   if(state.shelter!==undefined)check(state.mode==='survival'&&validShelter(state.shelter,state),'shelter')

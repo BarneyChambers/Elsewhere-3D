@@ -62,6 +62,7 @@ vec3 printCloth(vec3 col){
     col=mix(col,vec3(.29,.207,.135),smoothstep(.97,.99,dirt+.55*mud-.22*clothPoint.y)*mud);
     col=mix(col,vec3(.29,.036,.026),smoothstep(1.14,1.22,stain+.49*blood)*min(1.,blood*1.77));
   }
+  if(surfaceFinish.x<-.5)return col;
   return col*(1.+.041*sin(1533.*uv.y)*sin(1286.*uv.x)*fade);
 }
 `

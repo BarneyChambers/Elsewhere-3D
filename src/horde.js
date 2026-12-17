@@ -7,7 +7,8 @@ import {frontRow} from './siege.js'
 import {populateAt,lastVisible,spawnExposed} from './population.js'
 import {infectedGear} from './infected-gear.js'
 import {outfits,profession} from './professions.js'
-import {spawnAttire} from './wardrobe/encounters.js'
+import {spawnAttire,unpackAttire} from './wardrobe/encounters.js'
+import {costumeFor} from './wardrobe/costume-loot.js'
 import {spendField} from './field-state.js'
 import {PURSUIT_SPEED,pursuitSpeed} from './pace.js'
 import {recoilDistance} from './combat.js'
@@ -244,7 +245,8 @@ export function infected(id,p,seed,aggressive=false,outfit=profession(id,seed)){
 function dropBelongings(g,z){
   if(z.dropped)return
   z.dropped=true
-  g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p),z.support,z.gear,z.outfit)
+  const costume=z.attire&&costumeFor(unpackAttire(z.attire).preset)
+  g.addDrop(z.p,'infected',z.id,null,z.floorY??g.space.height(z.p),z.support,z.gear,z.outfit,costume)
 }
 // Reuse a small spatial hash. i,j remain the full cell coordinates, so a
 // distant pursuer carried over from a fast drive cannot alias a neighbour.

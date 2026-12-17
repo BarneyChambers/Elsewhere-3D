@@ -31,7 +31,7 @@ export class Tailor extends Form{
     this.g=item
     this.flex=0
     const c=item.condition
-    this.motif=Math.max(0,motifs.indexOf(item.pattern))
+    this.motif=item.id?Math.max(0,motifs.indexOf(item.pattern)):-1
     const mat=materials[item.material]
     this.gloss=limit((1-(mat?.roughness??.85))*.61+(mat?.metalness||0)*.55+(c.wet||0)*.4)
     this.shade=(1-.22*(c.wet||0)-.18*(c.oil||0)-.24*(c.scorched||0)-.46*(c.burned||0)-.15*(c.dirty||0))*
@@ -93,7 +93,7 @@ export class Tailor extends Form{
     const index=this.pin(p,joint,0)
     const f=this.fade,k=this.shade*shade*(1-f)
     this.color.push(dim(c>>16&255,k)+f*.7,dim(c>>8&255,k)+f*.61,dim(c&255,k)+f*.51)
-    this.finishData.push(c===this.g.color?this.motif:0,this.gloss,this.stain,this.dirt)
+    this.finishData.push(this.motif<0||c===this.g.color?this.motif:0,this.gloss,this.stain,this.dirt)
     this.uv[2*index]=this.flex
     this.uv[2*index+1]=this.offset
     return index

@@ -1,4 +1,5 @@
 #isolate{margin-bottom:15px;width:100%}
+#recast{width:100%;margin-top:7px}
 #benchmark{width:100%;margin:6px 0}
 #results{font:500 11px/1.6 Mono,monospace;white-space:pre-wrap;color:var(--gold)}
 *{box-sizing:border-box}

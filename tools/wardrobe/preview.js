@@ -85,6 +85,10 @@ async function poseBank(index,action,frames){
   const mixer=new T.AnimationMixer(scene),act=mixer.clipAction(copy),hips=scene.getObjectByName('Hips')
   const stride=sk.bones.length*16,matrices=new Float32Array((frames+1)*stride)
   const start=hips.position.clone()
+  const head=sk.bones.findIndex(b=>b.name==='Head')
+  const neutral=new T.Quaternion().setFromRotationMatrix(sk.boneInverses[head].clone().invert())
+  const parentRotation=new T.Quaternion()
+  const savedHead=sk.bones[head].quaternion.clone()
   const sole=[]
   for(const [i,joint] of sk.bones.entries())if(joint.name.endsWith('Foot')){
     const p=new T.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert())
@@ -99,6 +103,14 @@ async function poseBank(index,action,frames){
     const saved=hips.position.clone()
     hips.position.sub(origin).add(start)
     scene.updateMatrixWorld(true)
+    if(action==='Idle_Loop'){
+      // A clavicle/spine lean otherwise pitches the face under a cap.
+      // Neutralise it only in the studio's inspection stance.
+      const bone=sk.bones[head]
+      bone.parent.getWorldQuaternion(parentRotation)
+      bone.quaternion.copy(parentRotation.invert().multiply(neutral))
+      bone.updateMatrixWorld(true)
+    }
     sk.update()
     matrices.set(sk.boneMatrices,j*stride)
     if(/Idle|walk|Walk|Jog|Sprint|Zombie|^run|Crouch|Punch/.test(action)){
@@ -109,6 +121,7 @@ async function poseBank(index,action,frames){
     hips.position.copy(saved)
   }
   act.stop()
+  sk.bones[head].quaternion.copy(savedHead)
   mixer.uncacheRoot(scene)
   const texture=new T.DataTexture(matrices,sk.bones.length*4,frames+1,T.RGBAFormat,T.FloatType)
   texture.needsUpdate=true
@@ -156,12 +169,28 @@ export class Preview{
       this.gl.setSize(Math.floor(w*ratio),Math.floor(h*ratio),false)
     this.span=Math.max(this.height||2.94,(this.width||1.7)*h/w)
     const sy=this.span/this.size/2,sx=sy*w/h,x=this.pan.x,y=this.pan.y+(this.focusY??1.01)+.038*this.span
+    this.aspect=w/h
     Object.assign(this.camera,{left:x-sx,right:x+sx,bottom:y-sy,top:y+sy})
     this.camera.updateProjectionMatrix()
     this.onProjection?.(this.camera,w/(2*sx))
   }
   reset(angle=0){
     this.size=1;this.angle=angle;this.pan.set(0,0);this.resize()
+  }
+  // Track the same joint and blend as the vertex shader so changing
+  // clip, rig or infection never loses the face outside the close-up.
+  followHead(){
+    const {texture,seconds,sk,origin,frames,joint,a,b,matrix}=this.head
+    const f=(this.time/seconds%1)*frames,row=Math.floor(f),stride=16*sk.bones.length
+    const index=row*stride+joint*16
+    a.copy(origin).applyMatrix4(matrix.fromArray(texture.image.data,index))
+    b.copy(origin).applyMatrix4(matrix.fromArray(texture.image.data,index+stride))
+    a.lerp(b,f-row)
+    const x=this.pan.x+Math.cos(this.angle)*a.x+Math.sin(this.angle)*a.z
+    const y=this.pan.y+a.y+.035
+    const dy=.238/this.size,dx=dy*this.aspect
+    Object.assign(this.camera,{left:x-dx,right:x+dx,bottom:y-dy,top:y+dy})
+    this.camera.updateProjectionMatrix()
   }
   hit(x,y){
     if(!this.grid)return
@@ -186,7 +215,7 @@ export class Preview{
     const group=mode==='crowd',gallery=mode==='gallery'
     const n=grid.length,lod=gallery?1:group?n<=10?0:n<=100?1:2:0
     const frames=lod===2?12:36
-    this.cols=gallery?12:group?Math.ceil(Math.sqrt(n*1.56)):n
+    this.cols=gallery?(n>60?12:Math.ceil(Math.sqrt(n*1.25))):group?Math.ceil(Math.sqrt(n*1.56)):n
     this.rows=Math.ceil(n/this.cols)
     const prone=!gallery&&!group&&(action==='crawl'||action==='ragdoll')
     this.focusY=prone&&action==='crawl'?.48:1.01
@@ -196,6 +225,7 @@ export class Preview{
     this.width=this.cols*this.dx*1.08
     this.resize()
     this.bytes=0
+    this.head=null
     const poses=new Map()
     const buckets=new Map()
     const disks=new T.InstancedMesh(new T.CircleGeometry(1,22),new T.MeshBasicMaterial({
@@ -212,6 +242,12 @@ export class Preview{
         this.bytes+=bank.texture.image.data.byteLength
       }
       const {sk}=poses.get(rig)
+      if(mode==='inspect'&&!single){
+        const joint=sk.bones.findIndex(b=>b.name==='Head')
+        const origin=new T.Vector3().setFromMatrixPosition(sk.boneInverses[joint].clone().invert())
+        origin.add(new T.Vector3(0,.101,.054))
+        this.head={...poses.get(rig),frames,joint,origin,a:new T.Vector3(),b:new T.Vector3(),matrix:new T.Matrix4()}
+      }
       const x=(i%this.cols-(this.cols-1)/2)*this.dx,y=((this.rows-1)/2-Math.floor(i/this.cols))*this.dy
       disks.setMatrixAt(i,matrix.makeScale(.46,.069,1).setPosition(x,y,-1.08))
       const geometry=outfitMesh(sk,rig%4,state,{lod,single})
@@ -252,6 +288,7 @@ export class Preview{
   render(dt){
     if(!this.paused)this.time+=dt
     if(this.spin)this.angle+=dt*.58
+    if(this.portrait&&this.head)this.followHead()
     for(const obj of this.scene.children){
       const u=obj.material.uniforms
       if(u){u.time.value=this.time;u.angle.value=this.angle}

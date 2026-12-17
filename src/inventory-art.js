@@ -1,6 +1,7 @@
 import {recordings} from './recordings.js'
 import {icon} from './icons.js'
 import {rewards} from './professions.js'
+import {costumes} from './wardrobe/costume-loot.js'
 
 const sheets={
   sleeves:recordings.map(t=>t.id).join(' '),
@@ -55,6 +56,35 @@ for(const [id,light,dark] of [['unfired','#d9bba7','#754930'],['crock','#fcb578'
     'M19 10Q32 17 45 10M20 20Q33 25 43 20M15 32Q32 40 49 32M17 47Q32 54 47 47','M24 11h15M21 27l-3 6M19 39l1 5'+(id==='waterjar'?'M26 42q4-4 7 0t7 0':''))
 }
 for(const {id,art} of Object.values(rewards))illustrations.set(id,illustrations.get(art))
+// Embroidered badges on folded costume cases. The same silhouette is
+// used for the bag and action bar, with a different motif for every set.
+const embroidery={
+  121:['#a476a9','M31 35Q20 15 25 14T32 31Q35 12 40 15T34 35M26 40Q32 34 38 40L38 44 32 41 26 44Z'],
+  122:['#df5062','M29 23H35V30H42V36H35V43H29V36H22V30H29Z'],
+  123:['#9ada38','M22 20L30 41H34L42 20M27 21L32 34 37 21M20 34L31 41 44 34'],
+  124:['#4e80b1','M21 24Q32 25 32 20Q34 25 43 24Q45 37 32 44Q19 38 21 24ZM26 31L32 36 39 29'],
+  125:['#75658b','M32 19V44M24 27H40M17 39L24 44M47 39L40 44'],
+  126:['#d27036','M32 44Q15 39 26 24L30 29Q36 25 33 17Q54 39 32 44ZM31 43Q27 38 33 33L36 41'],
+  127:['#796b85','M21 23L32 30 43 23V37L32 31 21 37ZM32 38V39M32 43V44'],
+  128:['#cd8240','M22 34L27 20 32 25 37 20 42 34M15 32Q32 42 49 32M24 29H40'],
+  129:['#cb394b','M17 22Q20 32 26 28L32 35 38 28Q44 32 47 22Q46 36 39 36L32 44 25 36Q17 34 17 22Z'],
+  130:['#7aa8c1','M32 40Q34 23 49 26L44 33 38 34 42 36 32 40 22 36 26 34 20 33 15 26Q30 23 32 40ZM25 21Q32 16 39 21Q32 26 25 21Z'],
+  131:['#5a7691','M21 34L21 22 29 28H35L43 22V34L33 41H31ZM17 35L26 37 18 40M47 35L38 37 46 40'],
+  132:['#8a5162','M26 29Q22 19 32 19T38 29L35 33H29ZM29 26V27M35 26V27M20 35L44 44M20 44L44 35'],
+  133:['#b68a57','M22 36Q32 14 42 36ZM24 32Q14 29 15 21L26 28M40 32Q50 29 49 21L38 28M32 26V42'],
+  134:['#e3a136','M17 37H47M21 36Q20 21 32 22Q44 21 43 36M28 21V31M36 21V31M24 41H40'],
+  135:['#c83240','M20 35Q29 11 45 27Q35 25 39 35ZM21 35V40H40V35M44 29Q48 24 49 30T44 29'],
+  136:['#b16d3f','M24 24L41 41M22 31L30 23M23 43L40 26M34 24L42 32M18 19L27 21 21 27ZM46 19L37 21 43 27Z'],
+  137:['#dc5b48','M21 31A11 11 0 1 1 43 31A11 11 0 1 1 21 31M27 31A5 5 0 1 1 37 31A5 5 0 1 1 27 31M24 23L28 27M40 23L36 27M24 39L28 35M40 39L36 35'],
+  138:['#319c8b','M32 42Q12 29 32 25Q52 29 32 42ZM29 25L24 17M35 25L40 17M26 31L29 34M38 31L35 34'],
+  139:['#559852','M19 40L24 29 22 22 30 24 35 18 41 25 46 28 43 34 34 34 29 41M36 27H37M37 35L39 38 41 35'],
+  140:['#9e425e','M23 39L17 24 28 30 32 18 36 30 47 24 41 39ZM24 43H40M28 34H29M35 34H36']
+}
+for(const {id,preset} of costumes){
+  const [colour,badge]=embroidery[preset]
+  workshopStamp(id,colour,'#392936','M11 14L24 10V5H40V10L53 14 56 51 11 55 8 51Z',
+    'M11 14L53 14M9 46L55 46M17 14L15 46M48 14L50 46M24 10H40',badge)
+}
 // A paper band identifies the shelf-stable version of a familiar ration.
 for(const [id,art] of Object.entries({orchard:'pear',trailcakes:'crackers',driedfish:'cookedfish',relish:'marmalade'})){
   illustrations.set(id,illustrations.get(art).replace('class="painted"','class="painted preserved"'))

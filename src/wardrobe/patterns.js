@@ -1,5 +1,6 @@
 import {tint,limit} from './tailor.js'
 import {garments} from './catalogue.js'
+import {stageCuts,stageSkirts,stageBottoms,stageTorso,stageSkirt,stageLegTrim,stageWaist,fishnet} from './stagewear.js'
 
 export const sides=[-1,1],bone=s=>s===1?'Left':'Right'
 export const onSide=(g,s)=>g.side!==(s===1?'right':'left')
@@ -8,6 +9,7 @@ const reflective=0xe3ec98
 // Ease at the seam, hem height and details at the neck and placket.
 // Flat front panels sit on a rounded rectangular cut.
 export const cuts={
+  ...stageCuts,
   tank:[-4,941,'round'],thermal:[-3,935,'rib'],
   tee:[0,923,'round'],graphicTee:[2,909,'round','print'],polo:[1,949,'shirt','half'],
   dressShirt:[1,965,'shirt','buttons'],rolledShirt:[4,954,'shirt','pocket'],
@@ -145,6 +147,7 @@ function jacketDetails(b,g,z,hem,neck,trim,inner){
     tab(trim==='dive'?0x4993b5:dark,111*s,1050,98,18,11,.16*s)
 }
 export function torso(b,g,inner,skin=false){
+  if(!skin&&stageCuts[g.id])return stageTorso(b,g,inner)
   const c=g.color
   const [allowance,end,neck,trim]=skin?[-14,942]:cuts[g.id]
   const pad=allowance+(skin?0:((g.fit||1)-1)*89)
@@ -168,6 +171,7 @@ export function torso(b,g,inner,skin=false){
   if(!b.far)b.loft(chest,tint(c,.8),[[hem,w+flare+2,d+13],[hem+13,w+flare+3,d+13]],16,.76,0)
 }
 export function skirt(b,g,end,open=false){
+  if(stageSkirts[g.id])return stageSkirt(b,g)
   const c=g.color,id=g.id
   const bottom=end??({kilt:507,skirt:569,tutu:691,weddingDress:73,maidDress:591,hospitalGown:476}[id])
   const w=({kilt:267,tutu:395,weddingDress:455,maidDress:321}[id]||286)
@@ -193,6 +197,7 @@ export function skirt(b,g,end,open=false){
 }
 
 export const bottoms={
+  ...stageBottoms,
   // hem, seat ease, cuff width, construction
   briefs:[825,-5,71],boxers:[723,1,82],jeans:[149,0,62,'rivets'],skinnyJeans:[139,-5,49,'seam'],
   rippedJeans:[172,0,60,'rivets'],dungarees:[185,4,77,'bib'],cargos:[146,7,78,'cargo'],
@@ -252,10 +257,11 @@ export function lower(b,g,isSkin=false){
   const c=g.color,id=g.id
   const [hem,extra,cuff,trim]=isSkin?[87,-12,36]:bottoms[id]||[138,bulky[id]||4,66+(bulky[id]||0),id==='flightSuit'?'cargo':'']
   const rise=isSkin?994:1017
-  const w=174+extra
-  b.loft(hip,c,[[829,w-27,87],[872,w,119],[951,w+3,126],[rise,w-10,117]],16,.8)
+  const stage=!!stageBottoms[id],w=stage?179+Math.max(0,extra):174+extra
+  b.loft(hip,c,[[829,w-27,87],[872,w,119],[951,w+3,stage?134:126],[rise,w-10,stage?123:117]],16,.8)
   if(isSkin)return
-  if(!b.far)b.loft(hip,tint(c,.76),[[969,w+3,130],[rise,w,121]],16,.8,0)
+  if(!b.far)b.loft(hip,tint(c,.76),[[969,w+3,stage?137:130],[rise,w,stage?128:121]],16,.8,0)
+  if(stage)stageWaist(b,g)
   if(trim==='bib'){
     b.box(chest,c,0,1147,150,239,344,19)
     for(const s of sides){
@@ -266,6 +272,7 @@ export function lower(b,g,isSkin=false){
   if(trim==='draw'||trim==='piping')for(const s of sides)b.tube(hip,ivory,[[0,975,130],[s*27,887,148]],5)
 }
 export function leg(b,g,s,skin=false,underHem=0){
+  if(!skin&&g.id==='fishnets')return fishnet(b,g,s)
   const c=g.color,id=g.id,j=bone(s)+'UpLeg'
   const [end,ease,cuff,trim]=skin?[67,-10,39]:bottoms[id]||[132,bulky[id]||4,64+(bulky[id]||0),id==='flightSuit'?'cargo':'']
   const sock=garments[id]?.slot==='socks'
@@ -281,6 +288,7 @@ export function leg(b,g,s,skin=false,underHem=0){
     hole?(r,k,n)=>Math.abs(rows[r]-529)<55&&(k===0||k===n-1||k===1&&shot(g)>.84):null)
   if(skin||b.far)return
   trimBand(b,j,tint(c,.78),s,sock?end-21:hem,easeAt(sock?end:hem)+4,false,21)
+  if(stageBottoms[id])stageLegTrim(b,g,s,sock?end:hem,easeAt)
   if(hole&&tattered(g)>.68&&hem<480){
     b.flex=.78
     const x=s*98

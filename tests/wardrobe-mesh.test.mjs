@@ -7,6 +7,8 @@ import {AnimationMixer,Vector3,Scene,ShaderMaterial,InstancedMesh,Matrix4,BoxGeo
 import {fitSurvivor,FittingRoom} from '../src/wardrobe/live.js'
 import {attireCode} from '../src/wardrobe/encounters.js'
 import {hasPattern,outfitMesh} from '../src/wardrobe/outfit-mesh.js'
+import {Tailor} from '../src/wardrobe/tailor.js'
+import {face,features} from '../src/wardrobe/portrait.js'
 import {dress,equip,validateCatalogue,damage,remove} from '../src/wardrobe/wardrobe.js'
 import {garments,presets} from '../src/wardrobe/catalogue.js'
 import {library} from '../src/crowd.js'
@@ -46,6 +48,38 @@ test('each asset resolves to actual finite indexed geometry, independent of dye'
   }
   t.diagnostic(shapes.size+' distinct position/index buffers, '+Object.keys(garments).length+' asset definitions')
   assert.equal(shapes.size,Object.keys(garments).length)
+})
+test('healthy faces vary in shape and the same face progressively loses cheek volume',()=>{
+  const heads=new Set()
+  for(let seed=0;seed<64;seed++){
+    const base=features(dress(31,seed)),shapes=new Set()
+    assert.deepEqual(base,features(dress(1,seed)))
+    let width=Infinity,orbit=Infinity,priorLoss=-1
+    for(let stage=-1;stage<=5;stage++){
+      const profile=features(dress(31,seed,stage))
+      for(const key of ['width','jaw','length','eyesApart','eyeSpan','tip','nose','mouth','style','part'])
+        assert.equal(profile[key],base[key])
+      assert(profile.loss>priorLoss)
+      priorLoss=profile.loss
+      const b=new Tailor(baseline.sk,0,0,seed)
+      b.start({condition:{},color:profile.skin})
+      face(b,profile,true)
+      // Sample the actual skin vertices before the face attachments.
+      // A colour-only change cannot pass the cheek or eye-depth checks.
+      const cheek=b.points[6*24+5].x-b.points[6*24+19].x
+      const eye=b.points[12*24+4].z
+      assert(cheek<width&&eye<orbit)
+      width=cheek;orbit=eye
+      const geo=b.finish()
+      check(geo,'portrait '+seed+' stage '+stage)
+      const key=signature(geo)
+      if(stage===-1)heads.add(key)
+      shapes.add(key)
+      geo.dispose()
+    }
+    assert.equal(shapes.size,7)
+  }
+  assert.equal(heads.size,64)
 })
 test('stains vary with the actor and garment but stay anchored through decay',()=>{
   const offset=(id,seed,stage)=>{
@@ -135,7 +169,7 @@ test('all seven rigs skin near clothing through native locomotion, combat, climb
   for(const [i,name] of [...library,...Object.keys(outfits)].entries()){
     const {scene,animations,mesh,sk}=await rig(name),mixer=new AnimationMixer(scene)
     const v=new Vector3()
-    for(const id of [2,36,49,86,91,93]){
+    for(const id of [2,31,36,49,86,91,93,...presets.filter(p=>p.stagewear).map(p=>p.id)]){
       const geo=outfitMesh(sk,i%4,dress(id,73,i<4?3:-1),{skinned:true})
       check(geo,name)
       mesh.geometry=geo

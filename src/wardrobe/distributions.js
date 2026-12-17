@@ -1,5 +1,6 @@
 import {clamp,hash,pick,roll} from '../geo.js'
 import {regions} from './regions.js'
+import {costumes} from './costume-loot.js'
 
 // Relative weights in each row, using stable catalogue IDs. The fraction
 // of locals vs visitors is independent of how many roles share this row.
@@ -48,7 +49,7 @@ export const occupations={
 export const environments=Object.keys(occupations)
 const localShare={restaurant:.47,fast_food:.46,retail:.42,church:.51,stadium:.78,airport:.64,
   military:.92,prison:.91,construction:.88,settlement:.93,raiders:.96,cult:.95,contamination:.91}
-const costumes={costume_shop:.39,festival:.13,amusement_park:.11,stadium:.027,entertainment:.037}
+const novelty={costume_shop:.39,festival:.13,amusement_park:.11,stadium:.027,entertainment:.037}
 const hazards={chemical:'contamination',radiation:'contamination',fire:'fire_station',flood:'maritime',
   avalanche:'alpine',mine:'mine'}
 const factions={army:'military',military:'military',raiders:'raiders',cult:'cult',survivors:'settlement',settlement:'settlement'}
@@ -101,6 +102,10 @@ export function selectPreset(c,key,climate,region){
   const faction=Object.hasOwn(factions,c.faction)&&factions[c.faction]
   const env=hazard||faction||c.environment||'residential'
   if(!Object.hasOwn(occupations,env))throw Error('Unknown clothing environment '+env)
+  // Dedicated channels keep ordinary jobs, loot and novelty rolls stable.
+  // Existing rare occupations keep their recognisable uniforms.
+  const infected=c.stage===undefined?c.infected:c.stage>=0
+  if(infected&&!c.rare&&roll(key,60)<1/10000)return pick(costumes,key,61).preset
   const table=occupations[env],role=c.occupation
   const uniform=role&&uniforms[role.slice(0,3)]?.[Number(role.slice(4))-1]
   // Some local job families cover unrelated sites, e.g. the civic group
@@ -108,7 +113,7 @@ export function selectPreset(c,key,climate,region){
   if(uniform&&(c.rare||!hazard&&!faction&&(
     env==='residential'&&!role.startsWith('NBR')&&roll(key,15)<.69||
     table[uniform]&&roll(key,16)<.56)))return uniform
-  if(roll(key,12)<(costumes[env]??.00045))return pick([93,94,95,96,97,99,100],key,13)
+  if(roll(key,12)<(novelty[env]??.00045))return pick([93,94,95,96,97,99,100],key,13)
   if(env==='residential'&&c.days>2&&roll(key,14)<.21*clamp((c.days-2)/30))
     return draw(occupations.settlement,key,20)
   if(env==='residential'||roll(key,0)>=(localShare[env]??.74))return civilian(c,key,climate)

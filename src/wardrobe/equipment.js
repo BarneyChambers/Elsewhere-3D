@@ -1,10 +1,12 @@
 import {bone,onSide,sides} from './patterns.js'
 import {tint} from './tailor.js'
+import {stageShoes,stageFoot,stageExtras} from './stagewear.js'
 const cream=0xf4ecdb,black=0x222930,gold=0xe8ae46,metal=0xafb8bf
 const hip='Hips',chest='Spine02'
 
 // Ankle height, half width, length in front of the ankle, sole and construction
 export const shoes={
+  ...stageShoes,
   trainers:[122,61,197,24,'lace'],highTops:[204,65,198,29,'lace'],loafers:[101,63,208,17,'strap'],
   sandals:[105,66,204,13,'open'],workBoots:[232,72,212,32,'steel'],cowboyBoots:[353,61,242,24,'western'],
   runners:[116,58,203,31,'mesh'],designerShoes:[163,72,221,44,'stripe'],
@@ -16,16 +18,33 @@ export const shoes={
   clownShoes:[139,97,349,33,'bulb'],sabatons:[155,70,238,27,'plate']
 }
 export function foot(b,g,s,skin=false){
+  if(!skin&&stageShoes[g.id])return stageFoot(b,g,s)
   const j=bone(s)+'Foot',x=99*s,c=g.color
   const [h,w,l,t,kind]=skin?[98,55,188,2,'skin']:shoes[g.id]
   const open=kind==='open'||kind==='thong'
+  const shaft=kind==='western'||kind==='fire',calf=bone(s)+'UpLeg'
   const torn=g.condition.torn>.7&&g.zone===(s===1?'leftFoot':'rightFoot')
   const sole=['lace','mesh','stripe'].includes(kind)?cream:kind==='plate'?metal:black
   const z=(l-76)/2,d=l-z
+  if(kind==='heel'){
+    // Raised arch and separate heel so the sides read as court shoes.
+    b.loft(j,sole,[[2,54,68,x,147],[16,58,74,x,143]],12,.79)
+    b.loft(j,c,[[13,58,73,x,143],[41,59,92,x,118],[69,54,111,x,49],[94,55,97,x,21],[112,53,75,x,2]],
+      12,.82,3,torn?(r,k,n)=>r===1&&(k===0||k===n-1):null)
+    b.loft(j,c,[[1,14,17,x,-48],[72,28,32,x,-39],[88,40,41,x,-26]],8,.64)
+    return
+  }
   if(!skin)b.loft(j,sole,[[kind==='blade'?39:2,w*.94,d,x,z],[t,w+2,d+2,x,z],[t+5,w,d,x,z]],12,.66)
   if(!open)b.loft(j,c,[[t,w,d,x,z],[t+36,w*.98,d*.97,x,z],[t+58,w*.87,d*.86,x,z*.76],
-    [Math.max(t+70,Math.min(120,h)),w*.8,74,x,7],...(h>130?[[h,w*.94,76,x,0]]:[])],12,.74,3,
+    [Math.max(t+70,Math.min(120,h)),w*.8,74,x,7],...(h>130&&!shaft?[[h,w*.94,76,x,0]]:[])],12,.74,3,
     torn?(r,k,n)=>r<3&&(k===0||k===n-1):null)
+  if(shaft){
+    // Skin tall boots to the calf. A rigid foot-mounted tube lets the
+    // shin protrude through its front and swings away on ankle flexion.
+    const r=kind==='fire'?86:78
+    b.loft(calf,c,[[75,w*.9,76,x],[157,r-14,89,x],[254,r-4,96,x,6],[h,r,101,x,11]],12,.75)
+    if(!b.far)b.loft(calf,kind==='fire'?gold:tint(c,.7),[[h-27,r+4,105,x,10],[h+5,r+5,107,x,12]],12,.74,0)
+  }
   if(skin)return
   if(kind==='fin')b.loft(j,c,[[4,126,189,x,306],[24,101,170,x,297]],10,.44)
   if(kind==='bulb')b.ball(j,c,x,95,239,111,85,137)
@@ -35,14 +54,13 @@ export function foot(b,g,s,skin=false){
     else for(const v of [63,134])b.tube(j,c,[[x-w,18,v],[x-53,82,v],[x+53,82,v],[x+w,18,v]],17)
   }
   if(b.far)return
-  if(h>140)b.loft(j,kind==='fire'?gold:tint(c,.7),[[h-27,w,81,x],[h+5,w,82,x]],12,.74,0)
-  if(kind==='western')for(const q of sides)b.tube(j,tint(c,1.5),[[x+q*36,324,62],[x,258,78]],7)
+  if(h>140&&!shaft)b.loft(j,tint(c,.7),[[h-27,w,81,x],[h+5,w,82,x]],12,.74,0)
+  if(kind==='western')for(const q of sides)b.tube(calf,tint(c,1.5),[[x+q*42,324,101],[x,258,107]],7)
   if(['plate','ski','fire','strap'].includes(kind))for(let k=0;k<(kind==='strap'?1:3);k++){
     b.box(j,kind==='fire'?gold:tint(c,1.28),x,t+59+k*13,145-k*35,w*1.68,18,29,.18)
   }
   if(kind==='steel')b.loft(j,tint(c,.71),[[t,73,56,x,l-58],[t+58,60,51,x,l-58]],10,.71)
   if(kind==='stud')for(const q of sides)for(const v of [-26,73,142])b.box(j,cream,x+q*37,4,v,16,14,19)
-  if(kind==='heel')b.box(j,c,x,26,-41,34,64,42)
   if(kind==='vent')for(const q of [-1,0,1])b.ball(j,black,x+q*28,91,129,5,4,8)
   if(['lace','mesh','stripe','stud','blade','steel','welt'].includes(kind)){
     const tie=kind==='welt'||g.id==='combatBoots'?black:cream
@@ -51,7 +69,7 @@ export function foot(b,g,s,skin=false){
   }
 }
 
-export const gloves={leatherGloves:[42,58,35],workGloves:[49,84,48],medicalGloves:[38,95,28],
+export const gloves={dinoClaws:[54,87,51],leatherGloves:[42,58,35],workGloves:[49,84,48],medicalGloves:[38,95,28],
   boxingGloves:[85,92,82],gauntlets:[52,149,56],mittens:[56,52,44],tacticalGloves:[46,53,39],rubberGloves:[43,193,38]}
 export function hand(b,g,s,skin=false){
   const j=bone(s)+'Hand',c=g.color,id=g.id
@@ -148,8 +166,12 @@ function neck(b,g){
     b.patch(chest,c,[[0,1072,179],[-w,1117,181],[-15,1391,171],[17,1391,171],[w,1117,181]])
     b.box(chest,c,0,1398,167,w*1.43,53,35,0,0,.64)
   }else if(id==='bowTie'){
-    for(const s of sides)b.ball(chest,c,39*s,1401,172,43,29,21,7)
-    b.box(chest,tint(c,.77),0,1401,181,26,36,31)
+    b.loft(chest,cream,[[1406,113,123],[1442,88,98],[1481,79,84]],14,.83,0)
+    for(const s of sides){
+      b.patch(chest,cream,[[0,1432,116],[s*66,1468,65],[s*105,1414,86],[s*61,1382,126]])
+      b.ball(chest,c,42*s,1426,133,41,30,27,7)
+    }
+    b.box(chest,tint(c,.77),0,1426,136,30,40,52)
   }else if(id==='medal'){
     b.box(chest,0xa94a39,104,1324,165,45,67,11)
     b.ball(chest,gold,104,1282,173,32,35,8)
@@ -180,11 +202,12 @@ const misc={
   }
 }
 export function accessories(b,g){
+  if(stageExtras[g.id])return stageExtras[g.id](b,g)
   if(plates[g.id])armour(b,g)
   else if(padding[g.id]){for(const s of sides)if(onSide(g,s))pad(b,g,s)}
   else if(belts[g.id])belt(b,g)
   else if(misc[g.id])misc[g.id](b,g.color)
   else neck(b,g)
 }
-export const accessoriesIds=[...Object.keys(plates),...Object.keys(padding),...Object.keys(belts),
+export const accessoriesIds=[...Object.keys(stageExtras),...Object.keys(plates),...Object.keys(padding),...Object.keys(belts),
   ...Object.keys(misc),'tie','bowTie','lanyard','scarf','cravat','gorget','ruff','priestCollar','silverChain','cross','medal','pearls']

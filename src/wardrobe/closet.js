@@ -2,6 +2,7 @@ import {button,esc} from '../icons.js'
 import {slots,paired,garments,presets,materials,patterns} from './catalogue.js'
 import {dress,remove,conflicts,equip,deserialize,serialize} from './wardrobe.js'
 import {visibleWardrobe,wearOutfit} from './gameplay.js'
+import {hasPiece,hasPreset,ownsOutfit} from './costume-loot.js'
 
 const title=id=>id[0].toUpperCase()+id.slice(1).replace(/[A-Z]/g,x=>' '+x.toLowerCase())
 const option=(key,name,active)=>'<option value="'+esc(key)+'"'+(key===active?' selected':'')+'>'+esc(name)+'</option>'
@@ -21,13 +22,15 @@ function finish(piece){
     row('Pattern',picker('Pattern',list(patterns,piece.pattern)))
 }
 
-function choices(state,slot,side){
+function choices(g,slot,side){
+  const state=g.wardrobe
   const old=current(state,slot,side)
-  const choices=Object.values(garments).filter(g=>g.slot===slot).map(g=>{
-    const blocked=conflicts(state,g.id,{side}).filter(id=>garments[id].slot!==slot)
-    if(!blocked.length)return option(g.id,g.name,old?.id)
+  const choices=Object.values(garments).filter(piece=>piece.slot===slot).map(piece=>{
+    if(!hasPiece(g,piece.id))return '<option disabled>'+esc(piece.name)+' · find costume first</option>'
+    const blocked=conflicts(state,piece.id,{side}).filter(id=>garments[id].slot!==slot)
+    if(!blocked.length)return option(piece.id,piece.name,old?.id)
     const note=' · remove '+blocked.map(id=>garments[id].name).join(', ')
-    return '<option disabled>'+esc(g.name+note)+'</option>'
+    return '<option disabled>'+esc(piece.name+note)+'</option>'
   })
   return row('Piece',picker('Piece',option('','Empty slot',old?.id??'')+choices.join('')))+
     '<div id="closetFinish">'+finish(old)+'</div>'
@@ -41,7 +44,7 @@ function editor(g,slot,side){
   const worn=visible.length?names(visible):'Empty'
   const override=visible.some(i=>!previous.includes(i))
   return '<p class="note">Visible now · '+esc(worn)+(override?' · From backpack':'')+'</p>'+positions+
-    '<div id="closetChoices">'+choices(state,slot,side)+'</div>'
+    '<div id="closetChoices">'+choices(g,slot,side)+'</div>'
 }
 
 function content(g,slot='shirt',side='both'){
@@ -53,7 +56,8 @@ function content(g,slot='shirt',side='both'){
   }).join(''):''
   return '<summary>Wardrobe · '+esc(active)+'</summary>'+
     '<p class="note">Choose a look and return to the game to see it. Equipped backpack items take priority and provide the gameplay bonuses.</p>'+
-    row('Outfit',picker('Preset',presets.map(p=>option(p.id,p.id+' · '+p.name,preset)).join('')))+
+    row('Outfit',picker('Preset',presets.map(p=>hasPreset(g,p.id)?option(p.id,p.id+' · '+p.name,preset):
+      '<option disabled>'+esc(p.name)+' · find costume first</option>').join('')))+
     row('Variation seed','<input id="closetSeed" type="number" step="1" style="width:150px;user-select:text" value="'+(state?.seed??0)+'">')+
     actions(state?button('closet:reset','Restore original','back'):'',button('closet:preset','Wear outfit','check','primary'))+
     (state?'<hr class="rule"><h3>Change one piece</h3>'+row('Slot',picker('Slot',items))+
@@ -84,6 +88,7 @@ export function changeOutfit(g,action,{preset,seed,code,slot,side='both',piece,c
       next=equip(state,piece,{...(old?.id===piece?old:{}),side,color:parseInt(color.slice(1),16),material,pattern})
     }
   }else throw Error('Choose an outfit first.')
+  if(next&&!ownsOutfit(g,next))throw Error('Missing costume')
   return wearOutfit(g,next)
 }
 const field=id=>document.getElementById('closet'+id)
@@ -92,7 +97,7 @@ export function closetInput(g,id){
   if(!g.wardrobe)return
   const slot=value('Slot')
   if(id==='closetSlot')field('Editor').innerHTML=editor(g,slot,'both')
-  if(id==='closetSide')field('Choices').innerHTML=choices(g.wardrobe,slot,value('Side'))
+  if(id==='closetSide')field('Choices').innerHTML=choices(g,slot,value('Side'))
   if(id==='closetPiece'){
     const old=current(g.wardrobe,slot,value('Side')||'both')
     const piece=value('Piece')
@@ -113,8 +118,9 @@ export function closetAction(g,action){
       field('Note').textContent='Unable to apply this outfit. Check the connection or try a smaller outfit.'
       return false
     }
-  }catch{
-    field('Note').textContent=action==='import'?'Invalid outfit. Paste a complete export from the showcase.':
+  }catch(error){
+    field('Note').textContent=error.message==='Missing costume'?'Recover this costume from a fallen infected and keep it in your backpack.':
+      action==='import'?'Invalid outfit. Paste a complete export from the showcase.':
       action==='preset'?'Choose a preset and a whole number for the seed.':'These pieces cannot be worn together. Remove the conflicting piece first.'
     return false
   }

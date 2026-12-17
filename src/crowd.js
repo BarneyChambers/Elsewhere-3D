@@ -1,4 +1,5 @@
 import {FittingRoom} from './wardrobe/live.js'
+import {costumeFor} from './wardrobe/costume-loot.js'
 import * as THREE from 'three'
 import {uploadInstances} from './instance-upload.js'
 import {loadRig} from './survivor.js'
@@ -469,6 +470,10 @@ export class Crowd{
       const area=cameraDistance/(z.scale*z.scale)+.17*d
       entry.priority=area*(threat?.29:1)*(keep?.72:1)+(inside&&forward?0:inside?190:460)
       if(z.attack>0&&inside&&d<16)entry.priority-=42
+      // A collectible must remain recognisable in a dense crowd. Keep
+      // the same draw budget and reserve a visible slot for its outfit.
+      entry.costume=costumeFor(z.attire&1023)
+      if(inside&&entry.costume)entry.priority=Math.min(entry.priority,1)
       buffer.push(entry)
     }
     buffer.sort(byPriority)
@@ -483,7 +488,7 @@ export class Crowd{
       b.bodies++
     }
     for(const b of this.bands)b.count=b.inFrame
-    for(const {z,d,cameraDistance,lod,slot:reserved,y} of buffer){
+    for(const {z,d,cameraDistance,lod,slot:reserved,y,costume} of buffer){
       const model=(z.model-1)%4,b=this.bands[model*3+lod],i=reserved<0?b.count++:reserved
       this.visibleCount++
       let track=this.blends.get(z)
@@ -555,7 +560,7 @@ export class Crowd{
         a[15]*=lensCoverage(z.p[0]-cx,z.p[1]-cz,cam.position.y-y,scale,axisX,axisZ,reach)
       }
       a[12]=z.p[0]-origin[0];a[13]=y;a[14]=z.p[1]-origin[1]
-      if(gear&&garment<.5)this.packs.add(gear,model,m,crossPose,i)
+      if(gear&&garment<.5&&!costume)this.packs.add(gear,model,m,crossPose,i)
       wallContact(g,z,y,facade,opening,i)
       if(z.missing&&lod<2)this.wounds.caps(this.live,z,m,b.geometry)
       b.setMatrixAt(i,m)

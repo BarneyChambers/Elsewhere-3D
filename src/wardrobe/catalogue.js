@@ -34,7 +34,10 @@ for(const [id,roughness,metalness,warmth,breathability,waterproofing,durability,
   ['plastic',.32,0,.14,.02,.98,.46,.46],
   ['aramid',.83,0,.49,.31,.59,.87,.2],
   ['composite',.47,.17,.34,.14,.88,.93,.44],
-  ['cardboard',.98,0,.17,.14,.04,.13,.46]
+  ['cardboard',.98,0,.17,.14,.04,.13,.46],
+  ['velvet',.81,0,.51,.47,.1,.36,.03],
+  ['metallised',.26,.65,.18,.36,.27,.33,.22],
+  ['fauxFur',.97,0,.69,.46,.13,.38,.08]
 ])materials[id]={roughness,metalness,warmth,breathability,waterproofing,durability,noise}
 
 const navy=0x27364f,black=0x27272d,white=0xebe9de,slate=0x525764,brown=0x734830,
@@ -233,6 +236,73 @@ stock('costume','polyester',yellow,'banana')
 stock('costume','polyester',tan,'burger')
 stock('costume','cardboard',tan,'boxRobot')
 
+// A separate supply of theatrical clothing. Keep it on the same layer
+// and cut registries as ordinary clothing so every part is replaceable.
+const brass=0xedb94c,scarlet=0xd12232,scaleGreen=0x429d56
+function stage(slot,material,color,ids,patch={}){
+  stock(slot,material,color,ids)
+  amend(ids,{stagewear:true,...patch})
+}
+const sleeveless={openChest:true,sleeve:0}
+const shortSuit={...sleeveless,shortLegs:true,coverage:.24}
+stage('suit','silk',black,'bunnyLeotard',shortSuit)
+stage('suit','nylon',0x9dfa1d,'mankini',{...shortSuit,name:'Neon sling swimsuit',coverage:.14})
+stage('suit','polyester',scarlet,'devilLeotard rescueSwimsuit',shortSuit)
+stage('suit','leather',0x212128,'catLeotard',shortSuit)
+stage('suit','metallised',0x47d385,'orbitSuit',shortSuit)
+stage('shirt','fauxFur',0x92613b,'furBikiniTop',{...sleeveless,coverage:.13})
+stage('shirt','nylon',scaleGreen,'scaleBikiniTop',{...sleeveless,coverage:.13})
+stage('shirt','polyester',navy,'patrolCrop',{openChest:true,sleeve:.29,coverage:.21})
+stage('shirt','cotton',scarlet,'ranchCrop',{openChest:true,sleeve:.25,pattern:'check',coverage:.19})
+stage('shirt','leather',maroon,'pirateCorset',{...sleeveless,coverage:.22})
+stage('midlayer','polyester',0xf2b520,'openVest',{...sleeveless,pattern:'reflective',coverage:.16})
+stage('jacket','canvas',tan,'openTurnout',{openChest:true,sleeve:.89,pattern:'reflective',coverage:.27})
+stage('dress','cotton',0xf7f3e9,'nurseMini',{sleeve:.22})
+stage('dress','cotton',black,'shortHabit',{sleeve:.88})
+stage('dress','silk',white,'angelMini',{...sleeveless})
+stage('dress','velvet',scarlet,'velvetMini',{openChest:true,sleeve:.27})
+stage('dress','silk',0xbc223a,'harlequinDress',{sleeve:.25})
+stage('skirt','cotton',0x662239,'buccaneerSkirt')
+stage('skirt','leather',0x794637,'gladiatorKilt')
+stage('shorts','polyester',navy,'patrolShorts')
+stage('shorts','canvas',tan,'turnoutShorts',{pattern:'reflective'})
+stage('shorts','denim',0x4a6c92,'denimHotpants')
+stage('shorts','fauxFur',0x956342,'furBikiniBottom')
+stage('shorts','nylon',scaleGreen,'scaleBikiniBottom')
+stage('trousers','silk',black,'danceTrousers')
+stage('socks','nylon',0x201b24,'fishnets thighHighs')
+stage('socks','nylon',0xfffcf1,'whiteStockings')
+stage('footwear','leather',black,'thighBoots')
+stage('footwear','fauxFur',brown,'furBoots')
+stage('footwear','leather',0x78334e,'pointedShoes')
+stage('footwear','metallised',0x377b6c,'orbitPlatforms')
+stage('forearmProtection','cotton',white,'wristCuffs',{coverage:.012})
+stage('chestArmour','nylon',scarlet,'suspenders',{coverage:.04})
+stage('chestArmour','leather',brown,'arenaHarness',{coverage:.07})
+stage('headwear','silk',black,'bunnyEars nunVeil')
+stage('headwear','plastic',scarlet,'devilHorns')
+stage('headwear','metallised',brass,'halo laurel')
+stage('headwear','leather',black,'catEars tricorn')
+stage('headwear','metallised',0x42c895,'antennae')
+stage('headwear','velvet',scarlet,'jesterHat')
+stage('helmet','plastic',silver,'hornedHelm')
+stage('helmet','polyester',scaleGreen,'dinosaurHead')
+stage('backpack','fauxFur',white,'bunnyTail')
+stage('backpack','polyester',scarlet,'devilTail')
+stage('backpack','polyester',white,'featherWings')
+stage('backpack','fauxFur',black,'catTail')
+stage('backpack','nylon',scaleGreen,'dinoTail')
+stage('faceCovering','fauxFur',0x32211c,'moustache')
+stage('specialist','aluminium',silver,'handcuffs')
+stage('neckwear','leather',black,'catCollar')
+stage('neckwear','plastic',yellow,'whistle')
+stage('neckwear','aluminium',brass,'bells')
+stage('eyewear','leather',black,'eyePatch')
+stage('forearmProtection','metallised',brass,'goldCuffs')
+stage('jewellery','metallised',brass,'goldTorque')
+stage('shoulderBag','plastic',scarlet,'rescueFloat')
+stage('gloves','polyester',scaleGreen,'dinoClaws')
+
 amend('stringer tank waistcoat highVis',{sleeve:0})
 amend('tee graphicTee polo hawaiian scrubTop jersey refereeShirt',{sleeve:.4})
 amend('rolledShirt',{sleeve:.62})
@@ -272,6 +342,10 @@ reserve('poncho','jacket coat chestArmour')
 reserve('toolRig ammoBelt sporran','pouches')
 reserve('dungarees','midlayer')
 reserve('belt liftingBelt blackBelt sash championship','utilityBelt')
+reserve('dinosaurHead','eyewear faceCovering respirator')
+reserve('wristCuffs goldCuffs','watch')
+reserve('thighBoots','kneeProtection shinProtection')
+reserve('bunnyTail devilTail catTail dinoTail featherWings','climbing')
 
 // A seal can also constrain which named pieces can use an otherwise
 // free slot. Removing a mating part remains possible for damaged outfits.
@@ -422,3 +496,31 @@ look(117,'Space engineer','safetyGlasses coveralls badgePass clogs',{coveralls:w
 look(118,'Ski patroller','skiHelmet snowGoggles rescueJacket skiPants medicPack mittens skiBoots',{rescueJacket:red})
 look(119,'Prison inmate','prisonSuit clogs',{clogs:black})
 look(120,'Graduate','mortarboard dressShirt robe slacks dressShoes',{robe:black})
+
+// Numbers 101–120 were already saved as local professions. Append the
+// festival set without repurposing those IDs or their network codes.
+function costume(id,name,ids,colors={},coverage={}){
+  look(id,name,ids,colors,{}, {},coverage)
+  presets.at(-1).stagewear=true
+  detail.silhouettes.add(id)
+}
+costume(121,'Cabaret bunny','bunnyLeotard bunnyEars bunnyTail bowTie wristCuffs fishnets heels',{bowTie:black})
+costume(122,'Nurse costume','nurseMini whiteStockings nurseCap heels',{heels:white})
+costume(123,'Neon mankini','mankini moustache shades',{}, {barefoot:true})
+costume(124,'Police costume','patrolCrop patrolShorts policeCap aviators handcuffs belt heels',{belt:black})
+costume(125,'Nun costume','shortHabit nunVeil thighHighs cross heels',{cross:brass})
+costume(126,'Firefighter costume','openTurnout suspenders turnoutShorts fireHelmet fireBoots')
+costume(127,'Cabaret dancer','bowTie wristCuffs danceTrousers dressShoes',{bowTie:black},{bareChest:true})
+costume(128,'Cowgirl costume','ranchCrop denimHotpants stetson cowboyBoots')
+costume(129,'Devil costume','devilLeotard devilHorns devilTail thighBoots')
+costume(130,'Angel costume','angelMini featherWings halo whiteStockings heels',{heels:white})
+costume(131,'Cat costume','catLeotard catEars catCollar catTail heels')
+costume(132,'Pirate costume','pirateCorset buccaneerSkirt thighBoots tricorn eyePatch')
+costume(133,'Viking costume','furBikiniTop furBikiniBottom hornedHelm furBoots')
+costume(134,'Construction costume','openVest denimHotpants hardHat toolBelt workBoots')
+costume(135,'Santa costume','velvetMini santaHat thighBoots')
+costume(136,'Gladiator costume','gladiatorKilt arenaHarness sandals laurel goldCuffs goldTorque',{}, {bareChest:true})
+costume(137,'Lifeguard costume','rescueSwimsuit whistle shades rescueFloat',{}, {barefoot:true})
+costume(138,'Alien costume','orbitSuit antennae orbitPlatforms')
+costume(139,'Dinosaur costume','scaleBikiniTop scaleBikiniBottom dinosaurHead dinoClaws dinoTail highTops',{highTops:scaleGreen})
+costume(140,'Harlequin jester','harlequinDress fishnets pointedShoes jesterHat bells')

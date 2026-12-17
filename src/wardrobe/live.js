@@ -6,6 +6,7 @@ import {wornGear,bags} from '../infected-gear.js'
 import {garments,detail} from './catalogue.js'
 import {conflicts,equip} from './wardrobe.js'
 import {inventoryGear} from './ratings.js'
+import {costumeFor} from './costume-loot.js'
 
 export function fitSurvivor(actor,game){
   const state=visibleWardrobe(game)
@@ -37,7 +38,7 @@ export function fitSurvivor(actor,game){
 
 function overlay(game,actor,state){
   const gear=wornGear(game,actor)
-  if(!gear)return state
+  if(!gear||costumeFor(state.preset))return state
   // Lootable bags have their own pose-driven draw in InfectedPacks.
   if(bags.includes(gear))return {...state,items:state.items.filter(i=>garments[i.id].slot!=='backpack')}
   const id=inventoryGear[gear]

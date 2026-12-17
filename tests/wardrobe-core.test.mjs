@@ -18,16 +18,54 @@ const get=(state,id)=>state.items.find(i=>i.id===id)
 
 test('all catalogued styles have render recipes and structurally valid, complete presets',()=>{
   assert(validateCatalogue(hasPattern))
-  assert(presets.length>=120)
-  assert(Object.keys(garments).length>=300)
+  assert(presets.length>=140)
+  assert(Object.keys(garments).length>=369)
   assert.equal(new Set(slots).size,slots.length)
   assert.equal(new Set(Object.values(garments).map(g=>g.slot)).size,slots.length)
   const bad=change=>({...garments,tee:{...garments.tee,...change}})
   assert.throws(()=>validateCatalogue(hasPattern,bad({slot:'unknown'})),/slot/)
   assert.throws(()=>validateCatalogue(hasPattern,bad({style:'unknown'})),/missing asset/)
   assert.throws(()=>validateCatalogue(hasPattern,bad({material:'invalid'})),/material/)
+  assert.throws(()=>validateCatalogue(hasPattern,bad({coverage:2})),/coverage/)
+  assert.throws(()=>validateCatalogue(hasPattern,bad({stagewear:true})),/costume access/)
   assert.throws(()=>validateCatalogue(hasPattern,garments,[{...presets[0],items:['tee']}]),/incomplete/)
   assert.throws(()=>validateCatalogue(hasPattern,garments,[{...presets[0],items:['tee','jeans','chinos','trainers']}]),/incompatible/)
+})
+
+test('performance sets keep older save IDs and allow separate accessories, stockings and two-piece swaps',()=>{
+  assert.equal(presets[100].name,'Nurse')
+  assert.equal(presets[119].name,'Graduate')
+  assert(presets.slice(0,120).every(p=>!p.stagewear))
+  const sets=presets.slice(120,140)
+  assert(sets.every(p=>p.stagewear))
+  const pieces=new Set(sets.flatMap(p=>p.items).filter(id=>garments[id].stagewear))
+  assert.equal(pieces.size,62)
+  for(const id of pieces)assert(!presets.slice(0,120).some(p=>p.items.includes(id)))
+  const mixed=equip(equip(dress(139),'furBikiniTop'),'fishnets',{side:'left'})
+  assert(get(mixed,'scaleBikiniBottom')&&get(mixed,'furBikiniTop'))
+  assert.equal(get(mixed,'fishnets').side,'left')
+  assert.deepEqual(readAppearance(appearanceCode(mixed)),mixed)
+  assert(!get(remove(dress(123),'eyewear'),'shades'))
+  for(const [outfit,id] of [[139,'shades'],[135,'kneePads'],[127,'watch'],[130,'ropeCoil'],[123,'jeans']]){
+    assert.throws(()=>equip(dress(outfit),id),/incompatible/)
+  }
+})
+
+test('costume fittings have no armour or luggage bonuses and metallic fabric can tear',()=>{
+  for(const id of [121,123,129,130,131,133,136,137,138,139]){
+    const row=stats(dress(id))
+    assert.equal(row.storage,0)
+    assert.equal(row.attachments,0)
+    assert.equal(row.ballistic,0)
+  }
+  assert(stats(dress(123)).weight<1)
+  assert(stats(dress(136)).restriction<stats(dress(41)).restriction)
+  assert(stats(dress(126)).fireResistance<stats(dress(36)).fireResistance*.5)
+  assert(stats(dress(137)).waterproofing<stats(dress(53)).waterproofing)
+  const suit=get(dress(138,340,5),'orbitSuit')
+  assert(suit.condition.torn>0)
+  assert.equal(suit.condition.cracked,undefined)
+  assert.equal(suit.zone,'torso')
 })
 
 test('a cross-compatible civilian subset alone permits millions of distinct item selections',t=>{

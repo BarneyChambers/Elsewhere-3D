@@ -357,6 +357,8 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 - **Source** [encounters](src/wardrobe/encounters.js) · [distributions](src/wardrobe/distributions.js) · [regions](src/wardrobe/regions.js) · [population](src/wardrobe/population.js)
 - **Source** [live](src/wardrobe/live.js) · [outfit mesh](src/wardrobe/outfit-mesh.js) · [tailor](src/wardrobe/tailor.js) · [weave](src/wardrobe/weave.js) · [patterns](src/wardrobe/patterns.js)
 - **Source** [equipment](src/wardrobe/equipment.js) · [headgear](src/wardrobe/headgear.js) · [luggage](src/wardrobe/luggage.js) · [costumes](src/wardrobe/costumes.js)
+- **Source** [portraits](src/wardrobe/portrait.js) · [stage costumes](src/wardrobe/stagewear.js) · [costume accessories](src/wardrobe/costume-props.js) · [costume discoveries](src/wardrobe/costume-loot.js)
+- **Tests** [costume finds, ownership and wear](tests/wardrobe-costumes.test.mjs)
 - **Tools** [wardrobe](tools/wardrobe.mjs) · [studio](tools/wardrobe/studio.js) · [preview](tools/wardrobe/preview.js) · [index](tools/wardrobe/index.html) · [styles](tools/wardrobe/styles.css)
 - **Tests** [wardrobe core](tests/wardrobe-core.test.mjs) · [outfit mesh](tests/wardrobe-mesh.test.mjs) · [population](tests/wardrobe-population.test.mjs) · [closet](tests/wardrobe-closet.test.mjs)
 - **Docs** [Wardrobe](docs/Wardrobe.md) · [equipment data](docs/Wardrobe-data.md) · [population](docs/Wardrobe-population.md)

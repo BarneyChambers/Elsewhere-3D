@@ -2,7 +2,7 @@
 
 [Catalogue](../src/wardrobe/catalogue.js) · [State and validation](../src/wardrobe/wardrobe.js) · [Construction and ratings](../src/wardrobe/ratings.js) · [Game integration](../src/wardrobe/gameplay.js) · [Tests](../tests/wardrobe-core.test.mjs)
 
-The catalogue contains 120 complete presets, 307 garment and equipment definitions, 38 slot names, 15 materials and 14 print choices including plain. Preset IDs 1–100 follow the request order. IDs 101–120 add civilian occupations, spectators, patients and visitors. The infected and living use the same IDs. See [population and regional rules](Wardrobe-population.md) for encounter selection.
+The catalogue contains 140 complete presets, 369 garment and equipment definitions, 38 slot names, 18 materials and 14 print choices including plain. Preset IDs 1–100 follow the original order. IDs 101–120 retain the additional civilian occupations, spectators, patients and visitors. The 20 collectible costumes occupy IDs 121–140, preserving saved outfits and encounter records. The infected and living use the same IDs. See [population and regional rules](Wardrobe-population.md) for encounter selection.
 
 The core test checks every cross-slot pair in a small civilian subset. Ten shirts, nine trousers and nine footwear choices combine with ten headwear, five eyewear, five pack, two watch, four glove and four jewellery choices including empty accessory slots. These form 6,480,000 valid item selections before colour, body and damage variation. This counts legal combinations. It does not measure perceptual uniqueness or how frequently those combinations occur in a generated town.
 
@@ -40,8 +40,39 @@ Seed zero selects authored colours and cuts. Other integer seeds drive coordinat
 1. Choose an existing slot. Add one `stock(slot, material, color, ids, pattern)` entry using a stable lower camel case ID. A space-separated group can share defaults. Use `amend` for a display name, default fit, side, sleeve, damage, or equipment pairings. Use `reserve` for multi-slot exclusions. Keep IDs stable for saved and networked looks.
 2. Register geometry by the same ID in the appropriate renderer table. Upper garments use `cuts`, bottoms use `bottoms` in [patterns](../src/wardrobe/patterns.js), and footwear and guards use [equipment](../src/wardrobe/equipment.js). Separate [headgear](../src/wardrobe/headgear.js), [packs](../src/wardrobe/luggage.js) and [costumes](../src/wardrobe/costumes.js) supply their own recipes. [Outfit mesh](../src/wardrobe/outfit-mesh.js) checks the registry and assembles one skinned draw. Inspect the new style on its own and in layers.
 3. For normal clothing the slot profile supplies mass, movement, attachment and storage defaults. Use `build` or `protect` in the ratings module for specialist construction. Only add an `inventoryGear` mapping when the game has an actual owned item corresponding to the mesh.
-4. Append `look(121, 'Workshop apprentice', 'workShirt jeans workBoots safetyGlasses', {workShirt: 0x466080})` for a new look. Optional arguments after the colour map are per-ID prints and whole-preset starting condition. Use the next unused ID and keep the array ordered. Update the population weights only where people should wear it.
+4. Append `look(141, 'Workshop apprentice', 'workShirt jeans workBoots safetyGlasses', {workShirt: 0x466080})` for a new look. Optional arguments after the colour map are per-ID prints and whole-preset starting condition. Use the next unused ID and keep the array ordered. Update the population weights only where people should wear it.
 5. Run `node --test tests/wardrobe*.test.mjs` from the 3D checkout. The core tests call `validateCatalogue(hasPattern)` to catch missing models, invalid materials, incompatible assemblies and incomplete outfits. Add a corresponding regression test when introducing a new slot or compatibility rule.
+
+## Collectible costumes
+
+The new sets share 62 new pieces and reuse existing clothing such as cowboy boots, bow ties and helmets. The table lists defining features in saved ID order. The development showcase can preview each set directly. In play, [finding and wearing fancy dress](Wardrobe-population.md#finding-and-wearing-fancy-dress) explains how the collectible sets unlock individual pieces.
+
+| ID | Preset | Separately modelled features |
+| --- | --- | --- |
+| 121 | Cabaret bunny | Satin leotard, ears, tail, wrist cuffs, fishnets and heels |
+| 122 | Nurse costume | Piped mini dress, nurse cap and white stockings |
+| 123 | Neon mankini | Sling swimsuit, standalone moustache and removable sunglasses |
+| 124 | Police costume | Cropped uniform shirt, braid-trimmed shorts, aviators and handcuffs |
+| 125 | Nun costume | Short habit, veil, cross and thigh-high stockings |
+| 126 | Firefighter costume | Open turnout jacket, suspenders, reflective shorts and fire helmet |
+| 127 | Cabaret dancer | Bow tie and collar, wrist cuffs and creased dance trousers |
+| 128 | Cowgirl costume | Knotted checked shirt, denim shorts, Stetson and western boots |
+| 129 | Devil costume | Red leotard, horns, pointed tail and tall boots |
+| 130 | Angel costume | Scalloped dress, wings, halo and white stockings |
+| 131 | Cat costume | Zipped leather leotard, ears, collar and tail |
+| 132 | Pirate costume | Laced corset, ragged skirt, tricorn, eye patch and tall boots |
+| 133 | Viking costume | Faux fur two-piece, horned helmet and laced fur boots |
+| 134 | Construction costume | Open reflective vest, denim shorts, hard hat and tool belt |
+| 135 | Santa costume | Fur-trimmed velvet dress, Santa hat and tall boots |
+| 136 | Gladiator costume | Leather strip kilt, harness, laurel, torque and cuffs |
+| 137 | Lifeguard costume | Swimsuit, whistle, sunglasses and rescue float |
+| 138 | Alien costume | Metallised bodysuit, antennae and platform boots |
+| 139 | Dinosaur costume | Scaled two-piece, dinosaur head, claws and tail |
+| 140 | Harlequin jester | Diamond-panelled dress, bells, jester hat, fishnets and pointed shoes |
+
+Use `stage(slot, material, color, ids, patch)` for a new unlockable component and `costume(id, name, ids, colors, coverage)` for a collectible set. Both functions mark the relevant catalogue entries with `stagewear`. The validator requires every collectible set to include an unlockable piece and rejects a standard preset containing one. Shared ordinary clothing retains its original access rules. `costume` adds the preset to the distant silhouette list. The inventory ID comes from the preset number via [costume-loot](../src/wardrobe/costume-loot.js).
+
+[Stagewear](../src/wardrobe/stagewear.js) supplies lower and upper cut tables, skirts, footwear and additional fittings. [Costume props](../src/wardrobe/costume-props.js) supplies the accessories. Use `openChest` and `shortLegs` on skin-revealing cuts so the mesh builder retains the torso and legs beneath them. Keep the slot appropriate to the physical attachment. For example, wings go on the back and suspenders on the chest. Override their storage and mass in the ratings module. A garment's optional `coverage` is the body fraction between 0 and 1 used for its ratings. A preset's separate `coverage` map permits intentional `bareChest` or `barefoot` looks during completeness checks.
 
 ## Condition and survival
 

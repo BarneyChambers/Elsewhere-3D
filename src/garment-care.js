@@ -1,5 +1,6 @@
 import {button} from './icons.js'
 import {weatherOutfit} from './wardrobe/gameplay.js'
+import {costumeCare,costumes,costumeWorn} from './wardrobe/costume-loot.js'
 
 // The backpack counts copies by item type. Keep one care record per type
 // across changes of outfit, with no changes to pocket or carrying capacity.
@@ -9,7 +10,9 @@ const clothing={
   scarf:{name:'Wool scarf',slot:'neck'},
   boots:{name:'Walking boots',slot:'feet'}
 }
+for(const costume of costumes)clothing[costume.id]=costume
 const types=Object.keys(clothing)
+const wearing=(g,id)=>clothing[id].slot?g.equip[clothing[id].slot]===id:costumeWorn(g,id)
 const fresh={wet:0,dirt:0,wear:0}
 const record=x=>x!==null&&typeof x==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(x))
 export function validGarments(rows){
@@ -36,12 +39,14 @@ export function advanceGarments(g,start,activity){
     drying=g.atFire?4:sheltered?1.5:.85
     weatherOutfit(g,minutes,rain,drying,effort)
   }
+  let update=false
   for(const id of types){
     if(!g.bag[id])continue
-    const worn=g.equip[clothing[id].slot]===id
+    const worn=wearing(g,id)
     const soak=worn&&(g.swimming||rain>.08)
     let r=g.garments[id]
     if(!soak&&!(worn&&effort)&&!r?.wet)continue
+    if(worn&&clothing[id].preset)update=true
     if(!r)r=g.garments[id]={...fresh}
     if(soak){
       const gain=id==='coat'?.36:1.18
@@ -55,6 +60,7 @@ export function advanceGarments(g,start,activity){
     r.dirt=Math.min(100,r.dirt+steps*(.18+rain*.16))
     r.wear=Math.min(100,r.wear+steps*(.042+r.dirt*.00018))
   }
+  if(update)g.wardrobe=costumeCare(g,g.wardrobe)
 }
 
 export function garmentAction(g,command){
@@ -74,6 +80,7 @@ export function garmentAction(g,command){
   }
   if(wash){row.dirt=0;row.wet=100}
   else row.wear=0
+  if(clothing[id].preset&&g.wardrobe)g.wardrobe=costumeCare(g,g.wardrobe)
   g.sound(wash?'pour':'craft')
   g.message(clothing[id].name+(wash?' washed · Dry it indoors or near a fire':' mended'))
   return true
@@ -90,8 +97,8 @@ export function garmentPanel(g){
   const rows=types.filter(id=>g.bag[id]).map(id=>{
     const r=g.garments[id]||fresh,info=clothing[id],bonus=id==='boots'?'running bonus':'insulation'
     const mend=material=>button('garment:'+material+'/'+id,'Mend with '+material,'craft')
-    return '<div class="setting"><strong>'+info.name+(g.equip[info.slot]===id?' · Worn':'')+
-      '</strong><b>'+Math.round(garmentFit(g,id)*100)+'% '+bonus+'</b></div>'+
+    return '<div class="setting"><strong>'+info.name+(wearing(g,id)?' · Worn':'')+
+      '</strong><b>'+(info.preset?'Fancy dress':Math.round(garmentFit(g,id)*100)+'% '+bonus)+'</b></div>'+
       '<p class="note">'+garmentNote(g,id)+'</p>'+
       (r.dirt?button('garment:wash/'+id,'Wash · 1 soap + 1 clean water','drop'):'')+
       (r.wear?mend('cloth')+mend('linen'):'')

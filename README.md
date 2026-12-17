@@ -1,6 +1,6 @@
 # Elsewhere 3D
 
-**[Wardrobe](docs/Wardrobe.md)** lets you inspect 120 looks, mix 307 pieces and preview civilian or infected populations. Run `pnpm wardrobe` and open `dist/Wardrobe.html`, or visit [/wardrobe](http://127.0.0.1:4173/wardrobe) after building and starting the game. Use **J → Condition → Wardrobe** to change a survivor's appearance or paste a saved look.
+**[Wardrobe](docs/Wardrobe.md)** lets you inspect 140 looks, mix 369 pieces and preview civilian or infected populations. Run `pnpm wardrobe` and open `dist/Wardrobe.html`, or visit [/wardrobe](http://127.0.0.1:4173/wardrobe) after building and starting the game. Use **Face** for portraits and **Gallery → Rare costumes** for the twenty collectible sets. Use **J → Condition → Wardrobe** to change a survivor's appearance or paste a saved look.
 
 [Elsewhere Wiki](docs/Wiki.md) · [Code map](CODEMAP.md) · [Atlas code map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md) · [Geography](docs/Geography.md)
 

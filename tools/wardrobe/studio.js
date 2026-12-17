@@ -12,7 +12,7 @@ const pad=id=>String(id).padStart(3,'0')
 const make=(id,entries)=>$(id).replaceChildren(...entries.map(row=>
   Array.isArray(row)?new Option(row[1],row[0]):new Option(title(row),row)))
 const collections=[[1,'Civilian'],[16,'Occupations'],[31,'Emergency'],[41,'Military'],[61,'Survivors'],
-  [76,'Sports & extremes'],[86,'Historic & formal'],[93,'Novelty'],[101,'Local roles']]
+  [76,'Sports & extremes'],[86,'Historic & formal'],[93,'Novelty'],[101,'Local roles'],[121,'Rare costumes']]
 const group=id=>collections.findLast(c=>id>=c[0])[1]
 const seed=()=>Math.trunc(+value('seed'))|0
 const bodies=['Classic','Compact','Broad','Tall','Hiker','Mechanic','Fisherman']
@@ -44,10 +44,12 @@ const captions=document.createElement('div')
 captions.id='captions'
 captions.setAttribute('aria-hidden','true')
 canvas.after(captions)
-for(const {id,name} of presets){
-  const tag=document.createElement('span')
-  tag.textContent=pad(id)+' · '+name
-  captions.append(tag)
+function labelGallery(list){
+  captions.replaceChildren(...list.map(({id,name})=>{
+    const tag=document.createElement('span')
+    tag.textContent=pad(id)+' · '+name
+    return tag
+  }))
 }
 view.onProjection=({left,top},px)=>{
   const cell=view.dx*px
@@ -149,12 +151,17 @@ async function refresh(){
   $('isolate').textContent=isolate?'Show full outfit':'Isolate piece'
   $('isolate').classList.toggle('active',isolate)
   $('isolate').hidden=mode!=='inspect'
-  const grid=showCrowd?crowd():gallery?presets.map(p=>({state:dress(p.id,seed()?seed()+p.id:0,stage()),rig:hero.rig})):
+  $('portrait').hidden=mode!=='inspect'||isolate
+  $('recast').hidden=gallery||showCrowd||isolate
+  const section=value('collection')
+  const list=section?presets.filter(p=>group(p.id)===section):presets
+  if(gallery)labelGallery(list)
+  const grid=showCrowd?crowd():gallery?list.map(p=>({state:dress(p.id,seed()?seed()+p.id:0,stage()),rig:hero.rig})):
     compare?[...pinned,hero]:[hero]
   $('serial').textContent=showCrowd?'FIELD SURVEY':gallery?'COLLECTION':compare?'SIDE BY SIDE':pad(state.preset)+' / '+group(state.preset).toUpperCase()
-  $('title').textContent=showCrowd?title(value('place'))+' · '+grid.length:gallery?'All '+presets.length+' looks':compare?'Line-up':presets[state.preset-1].name
+  $('title').textContent=showCrowd?title(value('place'))+' · '+grid.length:gallery?section||'All '+list.length+' looks':compare?'Line-up':presets[state.preset-1].name
   $('subtitle').textContent=showCrowd?title(value('region'))+' · '+value('weather')+' · Seed '+seed():
-    gallery?sources.length+' pieces · '+slots.length+' slots':compare?grid.map(description).join('  /  '):state.items.length+' pieces · '+bodies[hero.rig]
+    gallery?section?list.length+' looks':sources.length+' pieces · '+slots.length+' slots':compare?grid.map(description).join('  /  '):state.items.length+' pieces · '+bodies[hero.rig]
   if(isolate)$('title').textContent=garments[hero.single].name
   for(const el of $('looks').children)el.classList.toggle('active',+el.dataset.id===state.preset)
   pieces()
@@ -189,7 +196,10 @@ function restore(next){
   setMode('inspect',true)
 }
 $('search').oninput=looks
-change('collection',looks)
+change('collection',()=>{
+  looks()
+  if(mode==='gallery')setMode('gallery')
+})
 change('slot',()=>{$('side').value='both';pieces();if(isolate)refresh()})
 change('piece',check)
 change('side',()=>{pieces();if(isolate)refresh()})
@@ -206,6 +216,11 @@ change('stage',()=>{
   refresh()
 })
 solve('shuffle',()=>{$('seed').value=seed()+1;$('seed').onchange()})
+solve('recast',()=>{
+  $('seed').value=(seed()+1)|0
+  state=infect({...infect(state,-1),seed:seed()},stage())
+  refresh()
+})
 solve('roll',()=>{
   $('seed').value=seed()+1
   if(mode==='crowd'||mode==='gallery'){refresh();return}
@@ -274,6 +289,12 @@ change('color',()=>update({color:parseInt(value('color').slice(1),16)}))
 change('fabric',()=>update({material:value('fabric')}))
 change('amount',()=>update({condition:{...current().condition,[value('condition')]:+value('amount')}}))
 solve('reset',()=>update({condition:{}}))
+solve('portrait',()=>{
+  view.portrait=!view.portrait
+  $('portrait').textContent=view.portrait?'Full body':'Face'
+  $('portrait').classList.toggle('active',view.portrait)
+  view.reset(view.angle)
+})
 solve('home',()=>view.reset())
 solve('back',()=>view.reset(Math.PI))
 solve('rotate',()=>{view.spin=!view.spin;$('rotate').classList.toggle('active',view.spin)})

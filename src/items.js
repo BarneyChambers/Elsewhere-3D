@@ -8,6 +8,8 @@ import {registerGoods} from './goods.js'
 import {outfits,rewards,profession,outfitLoot} from './professions.js'
 import {random,hash,clamp} from './geo.js'
 import {issued} from './wardrobe/ratings.js'
+import {costumes} from './wardrobe/costume-loot.js'
+import {dress,stats} from './wardrobe/wardrobe.js'
 
 export const items={}
 function item(id,name,group,weight,icon,properties={}){
@@ -162,6 +164,11 @@ for(const id of gunIds){
 item('ammo','Ammo pouch','Supplies',.009,'pack',{note:'A shared reserve for ranged equipment. Your pack total includes the units already loaded.'})
 item('sword','Wayfarer sword','Equipment',.92,'bolt',{slot:'blade',note:'A chipped cavalry sword with a red silk knot. Chain sweeping cuts, guard and counter. Each swing costs stamina.'})
 item('grenade','Orchard grenade','Supplies',.19,'lure',{note:'A battered green souvenir from the orchard depot. Assign to the action bar to throw one. It bounces, then explodes. Keep clear.'})
+for(const {id,preset,name} of costumes){
+  const mass=Math.round(stats(dress(preset)).weight*100)/100
+  item(id,name,'Equipment',mass,'pack',{costume:preset,value:35,action:'Wear costume',
+    note:'Super rare fancy dress from a fallen infected. Keep the set in your pack to wear it or mix its pieces in J → Condition → Wardrobe.'})
+}
 const pools={
   woodland:'wood wood wood herbs thread worms seed',
   crops:'greens greens seed worms',berry:'berries berries herbs seed',

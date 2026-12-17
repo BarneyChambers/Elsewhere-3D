@@ -1,6 +1,7 @@
 import {clamp} from '../geo.js'
 import {garments,materials,paired,slots} from './catalogue.js'
 import {inventoryGear} from './ratings.js'
+import {costumeCare,ownsOutfit} from './costume-loot.js'
 import {conflicts,damage,dress,equip,validate} from './wardrobe.js'
 
 const worn=['body','back','hands','feet','legs','neck']
@@ -92,13 +93,14 @@ export function wearOutfit(g,state){
   if(state!=null){
     try{validate(state)}
     catch{return false}
+    if(!ownsOutfit(g,state))return false
   }
   if(g.serverReplica){
     const code=appearanceCode(state)
     if(g.passenger||!g.sendWardrobe||code.length>8192||g.sendWardrobe(code)===false)return false
   }
   if(state==null)delete g.wardrobe
-  else g.wardrobe=structuredClone(state)
+  else g.wardrobe=costumeCare(g,structuredClone(state))
   return true
 }
 
@@ -108,6 +110,7 @@ export function weatherOutfit(g,minutes,rain,drying,effort){
   if(!g.wardrobe||!minutes)return
   let changed=false
   const items=g.wardrobe.items.map(i=>{
+    if(garments[i.id].stagewear)return i
     const c=i.condition,m=materials[i.material],slot=garments[i.id].slot
     const boots=slot==='footwear'
     const wet=clamp(g.swimming?1:(c.wet||0)+minutes*(rain>.08?rain*.012*(1-.88*m.waterproofing):-drying*.01))

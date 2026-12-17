@@ -180,7 +180,7 @@ export function spawnAttire(g,d,id,p,occupation,source){
   const clock=occupation?480:(g.clock??480)
   const {sunrise,sunset}=celestial(seed,clock,p[1])
   const {sky,degrees,rain}=forecast(seed,clock,p,d?.env)
-  return attireCode(seed,id,{...c,occupation,rare:!!outfits[occupation]?.rare,
+  return attireCode(seed,id,{...c,occupation,infected:!!occupation,rare:!!outfits[occupation]?.rare,
     days:occupation?0:g.mode==='survival'?Math.floor(clock/1440):0,
     season:sunset-sunrise<630?'winter':sunset-sunrise>795?'summer':'mild',
     weather:!occupation&&g.mode==='explore'&&g.climateControl?.sky||sky,degrees,rain})
