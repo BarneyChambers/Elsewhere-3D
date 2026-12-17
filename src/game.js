@@ -431,7 +431,8 @@ export class Game extends Survival{
       const h=terrain?Math.round(f.y-this.space.height(this.p))+' m AGL':'Loading ground…'
       return {title:f.pending?'Landing…':f.level?'Noclip  /  Level':'Noclip',hint:rate+' m/s  ·  '+h}
     }
-    if(this.benchmark)return {title:'Horde test',hint:this.benchSeconds===undefined?'Warming up…':this.benchSeconds+' seconds remaining'}
+    if(this.benchmark)return {title:this.interiorTest?this.interiorTest.label+' test':'Horde test',
+      hint:this.benchSeconds===undefined?'Warming up…':this.benchSeconds+' seconds remaining'}
     if(this.mode==='horde')return this.round.cleared?{title:'Horde cleared',hint:'Area secure  ·  Round '+this.round.number}:{title:'Outlast the horde',hint:this.round.size-this.horde.count+' down  ·  '+this.horde.count+' active'}
     if(this.mode==='explore'){
       const goal=this.partner?.joined&&companionGoal(this)

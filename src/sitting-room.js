@@ -156,7 +156,7 @@ export function sittingRoom(g,f,s,r,stock){
     case 'wardrobe':case 'cabinet':storage(g,f,s,r);break
     case 'lamp':lamp(g,s);break
     case 'plant':potPlant(g,0,0,0,Math.min(f.w*3.2,f.h*1.62),r);break
-    case 'table':dining(g,f,s,r);break
+    case 'dining':case 'table':dining(g,f,s,r);break
     case 'amplifier':
       speaker(g,-.075,-.041,0,.402,.621)
       acoustic(g,.102,z-.105,.013,s)

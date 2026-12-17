@@ -247,7 +247,7 @@ export function kitchen(g,f,s,r,top){
     lower(g,f,s,r)
     worktop(g,f,s)
     hob(g,f,s,r)
-    cupboards(g,f,s,r,top)
+    if(!f.mobile)cupboards(g,f,s,r,top)
   }else if(f.type==='worktop'){
     lower(g,f,s,r)
     worktop(g,f,s)

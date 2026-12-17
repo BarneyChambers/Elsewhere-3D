@@ -1,11 +1,11 @@
 import {roomFinish,roomTrim,floorShadow,ceilingLamp,floorTextiles} from './room-style.js'
 import {paneKey} from './windows.js'
 import {livingSpace,inBay} from './garage-space.js'
-import {arrangeHall,hallPiece,hallSizes} from './halls.js'
+import {hallPlan,hallPiece,hallSizes} from './halls.js'
 import {interiorStyle,hangPictures,furnishingHeight} from './interior-art.js'
-import {insideFloor,walkingGrid,openRoutes,needsApproach,servicePiece} from './floor-space.js'
-import {planFor,arrangeWorkplace,clearApproach,planSizes,upstairsUse} from './floor-plans.js'
-import {expandRooms,enclose,bathroomParts,drawFitting,bathFloor} from './interior-fixtures.js'
+import {walkingGrid} from './floor-space.js'
+import {planFor,upstairsUse} from './floor-plans.js'
+import {drawFitting,bathFloor} from './interior-fixtures.js'
 import {identity} from './local-stock.js'
 import {household} from './outbreak.js'
 import {dressFurniture,placeFind} from './interior-props.js'
@@ -13,7 +13,6 @@ import {shelves} from './interior-stock.js'
 import {Batch,STRIDE,T} from './mesh.js'
 import {weatherFacade} from './facade-age.js'
 import {onStair,stairMesh,reserved} from './stairs.js'
-import {furniture} from './furnishings.js'
 import {floorBrief} from './interior-space.js'
 import {domesticPlan} from './domestic-plan.js'
 import {fittingFrame,streetFitting} from './fitting-tools.js'
@@ -23,22 +22,18 @@ import {kitchen} from './kitchen.js'
 import {sittingRoom} from './sitting-room.js'
 import {workstation} from './workstations.js'
 import {officePlan} from './office-plan.js'
+import {workplacePlan} from './workplace-plan.js'
+import {clinicFitting} from './medical-fittings.js'
+import {shopFitting} from './shop-fittings.js'
+import {serviceFitting} from './service-fittings.js'
 import {partitions} from './partitions.js'
 import {officeCeiling,studioCeiling} from './ceiling.js'
 import {roomPalette,occupiedFinish} from './room-palette.js'
-import {add,sub,normal,dot,unit,dist,centroid,rect,area,inShape,basis,scale,at,random,hash,clamp,TAU} from './geo.js'
+import {add,sub,normal,dot,unit,dist,centroid,rect,area,inShape,basis,scale,at,random,hash,TAU} from './geo.js'
 
 // Rooms are planned once in the generation worker. Only lightweight footprints,
 // interactions and wall openings cross the worker boundary. Expensive fittings
 // are built on approach, in a single batch per room.
-const sizes={
-  ...hallSizes,...planSizes,
-  shelf:[1.62,.47,1.92],
-  kitchen:[2.85,.73,1.04],table:[1.83,1.22,.8],
-  bench:[2.46,.74,.91],fridge:[.81,.76,1.93],plant:[.48,.48,.72],
-  desk:[1.92,.82,1.12],pallet:[1.41,1.21,1.16],
-  rack:[2.08,.67,1.86],...Object.fromEntries(Object.entries(furniture).map(([key,[w,h,d]])=>[key,[w,d,h]]))
-}
 const wood=[0x8a674c,0x876d56,0x754e3d,0x705747,0x664c36]
 
 // Keep the main stash and the common home storage keys from existing saves.
@@ -52,7 +47,6 @@ export function roomWalls(f,windows=[]){
     return {a,u,inward:normal(u).map(n=>n*flip),len:dist(a,b),holes:windows[k]||[]}
   })
 }
-const tones=[0xe7d9c7,0xddd5cc,0xb6bdc1,0xc3c59e,0xf1debb,0xe1e6e8]
 // Use a low linen press under a window. Keep the plan, approach, loot
 // key and horizontal footprint. Derive the obstacle and pickup from the
 // actual top, leaving room for the projecting 78 mm sill.
@@ -72,10 +66,9 @@ function fitStorage(f,walls){
 }
 
 export function planRoom(tile,f,room,e,outline=roomWalls(f)){
-  const id=f.id,seed=hash(id+'/layout',tile.seed),r=random(seed),floor=room.y
-  const ps=f.p,flip=area(ps)>0?1:-1
+  const id=f.id,seed=hash(id+'/layout',tile.seed),floor=room.y
+  const ps=f.p
   const pieces=room.fittings=[],walls=room.walls=outline,door=e.p
-  const style=random(hash('furniture',seed))
   room.bays=[];room.lamps=[];room.stockKeys=[]
   room.salt=seed
   const placeType=identity(room)
@@ -91,86 +84,25 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
   room.brief=floorBrief(room,f)
   room.zones=null
   room.office=null
+  room.workplace=null
   room.luminaires=null
   room.switch=null
   room.primary=null
   room.bath=null
   room.layout=plan.name;room.variant=plan.variant||0
   room.finish=roomFinish(room)
-  const threshold=room.hall?1.41:areaM<70?.64:e.w>5.2?1.06:.84
-  const shapeOK=(p,u,w,d)=>!reserved(room.stairs,p,u,w,d)&&!inBay(bay,p,u,w,d)&&insideFloor(f,p,u,w,d)
   const entry=room.level?door:add(door,e.out,-.87)
   const grid=room.hall?null:walkingGrid(livingSpace(room,bay),entry)
-  const clear=[door,add(door,e.out,-1.25),add(door,e.out,-2.48)]
-  if(f.wing)for(let i=.4;i<f.wing.depth;i+=.55)clear.push(add(door,e.out,-i))
-  if(areaM>=70||room.hall)clear.push(room.center)
-  if(bay)clear.push(add(add(bay.door,bay.out,-1.52),bay.u,-Math.sign(bay.offset)*(bay.width*.5+.41)))
-  const place=(type,p,u,dimensions,zone)=>{
-    const [w,d,h]=dimensions||sizes[type]
-    if(!shapeOK(p,u,w+.13,d+.14))return false
-    const v=normal(u),local=q=>[Math.abs(dot(u,sub(q,p))),Math.abs(dot(v,sub(q,p)))]
-    // Reserve the threshold and a clear approach. Small flats can turn
-    // into an aisle beside the stair rather than crossing the centroid.
-    for(const q of clear){
-      const [x,z]=local(q)
-      if(x<w*.5+threshold&&z<d*.5+threshold+.09)return false
-    }
-    for(const other of pieces){
-      const [x,z]=local(other.p),r=other.w*.5,s=other.d*.5
-      const a=Math.abs(dot(other.u,u)),b=Math.abs(dot(other.u,v))
-      if(x<r*a+s*b+w*.5+.24&&z<r*b+s*a+d*.5+.24)return false
-    }
-    const piece={type,p,u,w,d,h}
-    if(type==='washroom'||type==='bathroom')piece.entrance=basis(p,u)(w/2-.7,d/2+.62)
-    if(zone){
-      enclose(piece,zone,sizes[type],room.stairs?.ceiling||2.92)
-      // The flood can turn sharply into an opening. Reserve a straight
-      // approach too, clear of the stair rail, garage and outside corners.
-      if(!shapeOK(add(piece.entrance,v,-.32),u,1.08,1.66))return false
-    }
-    if(!room.hall&&(!clearApproach(piece,pieces)||pieces.some(f=>!clearApproach(f,[piece]))))return false
-    if(piece.entrance&&!zone)piece.parts=bathroomParts(piece)
-    if(grid&&(!pieces.length||servicePiece(piece))){
-      const proposed=[...pieces,piece]
-      if(!grid.walk(proposed)||proposed.some(f=>needsApproach(f)&&!grid.approach(f)))return false
-    }
-    if(furniture[type]){
-      const item=zone?piece.parts[0]:piece
-      item.model=type==='couch'&&style()<.52?'sofa':type
-      item.theta=-Math.atan2(u[1],u[0])
-      item.tone=type==='market'?0xb5ae9e:style.pick(tones)
-    }
-    pieces.push(piece)
-
-    return piece
-  }
-  // Halls retain the long central runner and their own seating rules.
-  function along(type,front=false){
-    const [w,d]=sizes[type]
-    const start=front?e.wall:r.int(0,walls.length-1)
-    for(let j=0;j<walls.length;j++){
-      const wall=walls[(start+j)%walls.length]
-      if(wall.len<w+.58)continue
-      const u=wall.u.map(x=>x*flip)
-      const offset=add(wall.a,wall.inward,d/2+.19)
-      const spots=front?[.16,.84,.5,.35,.65]:[r(.23,.77),.19,.81,.5,.34,.66]
-      for(const a of spots){
-        const p=add(offset,wall.u,clamp(a*wall.len,w*.5+.24,wall.len-w*.5-.24))
-        const item=place(type,p,u)
-        if(item)return item
-      }
-    }
-  }
-  // An entrance-side container is guaranteed to have interaction space.
-  const shelf=plan.home?domesticPlan(room,e,grid):plan.name==='office'?officePlan(room,e,grid):along(plan.entry,true)
+  // Keep the shelf key even when a small floor only has room for a bag.
+  const shelf=room.hall?hallPlan(room,e,f):plan.home?domesticPlan(room,e,grid):
+    plan.name==='office'?officePlan(room,e,grid):workplacePlan(room,e,grid,plan)
   const atDoor=add(door,e.out,-.57)
   const first=shelf?.p||(inShape(atDoor,f)?atDoor:room.center)
-  room.counter=!!(shelf&&room.store&&!room.level&&!room.hall&&(placeType!=='office'||seed%4===0))
+  room.counter=!!(shelf&&room.store&&!room.level&&!room.hall&&plan.name!=='motel'&&(plan.name!=='office'||seed%4===0))
   if(room.counter)shelf.counter=true
   tile.loot(id+'/shelf',first,floor+(shelf?Math.min(1.37,shelf.h):.54),room.type,room.name,id,{place:placeType,fitting:'shelf',counter:room.counter,company:room.level?undefined:room.company})
   if(!shelf)room.satchel=first
-  if(room.hall)arrangeHall(room,e,place,shapeOK,along,style)
-  else if(plan.home||room.office){
+  if(room.zones){
     room.finish=occupiedFinish(room)
     lightingPlan(room,grid)
     if(room.switch){
@@ -179,13 +111,6 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
     }
     if(plan.home&&!room.level&&tile.spawns)household(tile,room,grid,e.out)
   }
-  else{
-    arrangeWorkplace(room,e,plan,areaM,place,sizes)
-
-    openRoutes(room,grid,shelf)
-    expandRooms(room)
-    room.lamps=room.lamps.filter(p=>shapeOK(p,room.u,3.14,.76)&&furnishingHeight(room,p,room.u,3.14,.76)<2.64)
-  }
   const counts={}
   for(const piece of pieces){
     if(plan.home&&piece.type==='wardrobe')fitStorage(piece,walls)
@@ -193,21 +118,27 @@ export function planRoom(tile,f,room,e,outline=roomWalls(f)){
     const n=counts[type]=(counts[type]||0)+1
     const key=piece===shelf?id+'/shelf':id+'/interior/'+(plan.home&&n===1&&previous[type]||type+'/'+n)
     tile.obstacle(p,piece.u,piece.w,piece.d,floor,h,key)
-    if(type==='displayCase'||type==='shelf'||type==='bookcase'||type==='industrial'||type==='rack'){
+    if(type==='displayCase'||type==='shelf'||type==='bookcase'||type==='industrial'||type==='rack'||type==='market'||type==='clothing'){
       piece.stock=room.stockKeys.length
       room.stockKeys.push(key)
     }
     if(piece===shelf)continue
-    if(room.store&&type!=='plant'&&type!=='divider'&&type!=='screen')room.bays.push(p)
+    if(room.store&&type!=='plant'&&type!=='divider'&&type!=='screen'&&type!=='partition')room.bays.push(p)
     if(type==='pew'){
       const name=piece.lecture?'Take a lecture seat':'Sit on pew'
       tile.fixtures.push({id:key,p,y:floor+.503,floor,type:'seat',name,front:normal(piece.u),depth:piece.d,span:1.01,room:id})
     }else if(type==='bed'||type==='cot'){
       tile.fixtures.push({id:key,p,y:floor+h,type:'bed',name:'Sleep 4 hours',room:id})
+    }else if(type==='barstool'||type==='benchSeat'&&piece.seat){
+      tile.fixtures.push({id:key,p,y:floor+piece.seat,floor,type:'seat',
+        name:type==='barstool'?'Sit on stool':'Sit on bench',front:normal(piece.u),
+        depth:piece.d,span:type==='barstool'?0:.37,room:id})
     }else if(type==='couch'||type==='sofa'||type==='armchair'){
       const arm=type==='armchair'
       tile.fixtures.push({id:key,p,y:floor+(piece.seat??(arm?.44:.546)),floor,type:'seat',
-        name:arm?'Sit in chair':'Sit on sofa',front:normal(piece.u),depth:piece.d,span:arm?0:.62,room:id})
+        name:arm||piece.waiting?'Sit in chair':'Sit on sofa',front:normal(piece.u),depth:piece.d,span:arm?0:.62,room:id})
+    }else if(type==='washbasin'&&piece.clinical){
+      tile.fixtures.push({id:key,p,y:floor+h,type:'water',name:'Fill a bottle at the basin',room:id})
     }else if(type==='washbasin'||type==='bath'||type==='cloakroom'){
       const q=add(p,piece.u,piece.w*.25)
       tile.loot(key,q,floor+.98,'wash','Washstand',id,{place:'wash',fitting:'washbasin'})
@@ -280,7 +211,7 @@ function lining(m,room,r,style,brokenPanes){
         for(const t of mullions)m.box(p(x+t*w,.046),y+b,.04,h,.061,trim,frame,u)
         if(rail)m.box(p(x,.042),y+b+h*rail,w,.044,.061,trim,frame,u,true)
       }
-      if(!room.store&&!room.hall&&r()<.64){
+      if(!room.store&&!room.hall&&!room.office&&!room.workplace&&r()<.64){
         const bar=y+b+h+.131
         m.beam(at(p(L-.18,.28),bar),at(p(R+.18,.28),bar),.021,0x534334,T.metal,6)
         for(const s of [-1,1]){
@@ -313,6 +244,9 @@ function fitting(m,f,y,r,style,room,visited,coarse){
     const frame=fittingFrame(m,f,y)
     if(coarse&&streetFitting(frame,f,style))return
     const rng=random(hash(type+'/'+room.fittings.indexOf(f),room.brief.seed))
+    if(room.workplace&&room.layout==='clinic'&&clinicFitting(frame,f,style,rng,visited,room.stairs?.ceiling||2.92))return
+    if(room.workplace&&shopFitting(frame,f,style,rng,visited))return
+    if(room.workplace&&serviceFitting(frame,f,style,rng,room.workplace.kind))return
     if(bedchamber(frame,f,style,rng,room.stairs?.ceiling||2.92))return
     if(kitchen(frame,f,style,rng,room.stairs?.ceiling||2.92))return
     if(sittingRoom(frame,f,style,rng,visited))return
@@ -398,10 +332,10 @@ export function upperRoom(base,level){
   const s=base.stairs,y=s.y+level*s.rise
   const id=base.id+'/level/'+level
   const business=upstairsUse(base,level),institution=base.campus||base.abbey
-  const shop=!!business&&!institution
+  const shop=!!business&&base.store&&!institution
   const p=onStair(s,-.955,0),out=s.u
   const room={...base,garage:null,runner:null,id,level,y,store:shop,name:base.name+' · Floor '+(level+1),door:p,
-    type:institution?base.type:shop?business==='office'?'library':base.type:'home',business:business||'apartment',satchel:null,
+    type:institution?base.type:business?business==='office'?'library':base.type:'home',business:business||'apartment',satchel:null,
     fixtures:[],containers:[],solids:[]}
   const tile={seed:s.seed,fixtures:room.fixtures,
     obstacle(p,u,w,d,y,h,entity){
@@ -444,9 +378,9 @@ export function roomBatch(room,empty=false,brokenPanes,wear=0,stock,power){
   const light=room.center,y=room.y
   const excess=(room.stairs?.ceiling||2.92)-2.92
   if(style.radial)radialCeiling(m,room,style)
-  else if(!room.office&&!room.luminaires?.some(l=>l.kind==='pendant'))ceilingLamp(m,room,style)
+  else if(!room.office&&!room.workplace&&!room.luminaires?.some(l=>l.kind==='pendant'))ceilingLamp(m,room,style)
   if(room.luminaires)interiorLights(m,room,style,power?.dark)
-  if(room.office)officeCeiling(m,room)
+  if(room.office||room.workplace)officeCeiling(m,room,!!power?.coarse,style)
   else if(room.zones&&!style.radial&&(room.brief.conversion||room.brief.activity==='music'))studioCeiling(m,room,style)
   for(const [i,p] of room.lamps.entries()){
     const u=room.u,pt=basis(p,u)

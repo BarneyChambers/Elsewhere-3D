@@ -78,11 +78,13 @@ const titles={coffee:'CAFE',restaurant:'MENU',pub:'ALES',bakery:'BAKERY',books:'
 // Hand-lettered shop cards. Stroke endpoints are pairs on a four by six
 // grid. The small alphabet shares the room material and works in workers.
 const strokes={
+  G:'45361605011030414323',P:'00063645443303',V:'062046',W:'0600234046',X:'0640 0046',
+  J:'064641301001',Q:'103041453616050110 2240',Z:'06460040',
   A:'002640 1232',B:'00063645433303 33424000',C:'4536160501103041',D:'00062645412000',E:'46060040 0333',F:'460600 0333',H:'0006 4046 0343',
   I:'0646 2620 0040',K:'0006 460340',L:'060040',M:'0006234640',N:'00064046',O:'103041453616050110',
   R:'00063645443303 2340',S:'45160604034341401001',T:'0646 2620',U:'060110304146',Y:'062346 2320'
 }
-function lettering(m,p,u,y,w,h,text){
+export function lettering(m,p,u,y,w,h,text){
   const unit=Math.min(w/(text.length*6),h/7),pt=basis(p,u)
   const q=(x,b)=>at(pt((x-text.length*3+1)*unit,0),y+b*unit)
   for(let i=0;i<text.length;i++)for(const stroke of strokes[text[i]].split(' ')){

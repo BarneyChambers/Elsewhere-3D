@@ -281,7 +281,7 @@ function firstTable(s,style,r,empty){
     if(!empty)radio(s,.277,-.084,ink)
     s.flat(-.152,.07,.003,.273,.369,paper,T.paper,-.133)
     mug(s,-.408,-.015,spot)
-  }else if(scene==='letters'||scene==='books'||scene==='school'){
+  }else if(scene==='letters'||scene==='books'||scene==='school'||scene==='laboratory'){
     hardbacks(s,-.469,-.016,ink,r)
     if(!empty)correspondence(s,.059,.094,ink)
     mug(s,.344,-.109,spot)
@@ -292,7 +292,7 @@ function firstTable(s,style,r,empty){
   }else if(scene==='medical'){
     if(!empty)dispensary(s,-.293,0,ink)
     correspondence(s,.305,.091,ink)
-  }else if(['salon','clothes','hotel'].includes(scene)){
+  }else if(['salon','clothes','hotel','pavilion'].includes(scene)){
     if(!empty)linens(s,-.284,0,ink)
     if(scene==='salon'){
       s.pole(.29,0,0,.02,.136,steel,T.metal)
@@ -347,6 +347,7 @@ const tops={cabinet:surfaces.cabinet,dining:surfaces.dining,files:surfaces.files
 // Books, papers, mugs and scales around it stay after the player takes it.
 const finds={
   ...householdFinds,
+  laboratory:['diary','Research notes',.059,.094],pavilion:['cloth','Folded towel',-.28,0],
   grocery:['apple','Orchard apples',-.31,0],bakery:['bread','Fresh bread',-.32,0],butcher:['steak','Wrapped steak',-.35,0],
   pub:['juice','Fruit juice',.044,-.116],traveller:['camera','Rangefinder camera',.287,-.052],
   transit:['camera','Rangefinder camera',.287,-.052],radio:['radio','Radio',.277,-.084],electronics:['radio','Radio',.277,-.084],
@@ -360,6 +361,7 @@ const finds={
 }
 function focusTable(room){
   const eligible=room.fittings.filter(f=>f.type==='table'||f.type==='bench'||f.type==='dining')
+  if(room.workplace)return eligible.find(f=>f.collection)||eligible.find(f=>f.type==='bench')||eligible[0]
   // The first home worktop is the one laid out with the resident's chair,
   // luggage or tools. Draw the pickup on that same surface after reload.
   if(room.type==='home'&&!room.store&&!room.hall)return eligible[0]
@@ -376,7 +378,7 @@ export function placeFind(tile,room,place){
   const [item,name,x,z]=finds[place],id=room.id+'/display'
   const r=random(hash('details/'+room.fittings.indexOf(f),room.salt))
   const {point}=surface(null,f,0,r)
-  tile.loot(id,point(x,z),room.y+tops[f.type]+.066,'display',name,room.id,{place,fitting:f.type,pickup:item})
+  tile.loot(id,point(x,z),room.y+(room.workplace?f.h:tops[f.type])+.066,'display',name,room.id,{place,fitting:f.type,pickup:item})
   room.display={id,item}
 }
 export function dressFurniture(m,room,style,empty=false){
@@ -384,10 +386,12 @@ export function dressFurniture(m,room,style,empty=false){
   const focus=focusTable(room)
   let others=0
   for(const [i,f] of room.fittings.entries()){
-    if(room.zones&&['bed','kitchen','desk','wardrobe','counter','files'].includes(f.type))continue
+    if(room.zones&&['bed','kitchen','desk','wardrobe','counter','files','till'].includes(f.type))continue
+    if(f.station&&f!==focus)continue
     const {type}=f,base=type==='wardrobe'&&!f.model?f.h:tops[type]
     if(base===undefined)continue
-    const r=random(hash('details/'+i,room.salt)),s=surface(m,f,room.y+base,f===focus?r:null)
+    const height=room.workplace&&type!=='fridge'?f.h:base
+    const r=random(hash('details/'+i,room.salt)),s=surface(m,f,room.y+height,f===focus?r:null)
     if(type==='kitchen')kitchen(s,style,r)
     else if(type==='fridge')magnets(s,style,r)
     else if(type==='wardrobe'){

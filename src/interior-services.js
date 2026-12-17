@@ -1,4 +1,5 @@
 import {add,at,basis,clamp,dist2,dot,hash,normal,random,sub} from './geo.js'
+import {onStair} from './stair-frame.js'
 import {T} from './mesh.js'
 
 // The worktop and the interaction use the same bowl centre. Unbroken spans
@@ -31,6 +32,7 @@ export function fitKitchen(f,brief){
     if(score>best){best=score;hob=x}
   }
   f.hob=hob
+  if(f.mobile){f.uppers=[];return}
   const mask=windows.map(([l,h])=>[l-.08,h+.08])
   const uppers=f.uppers=[]
   if(full&&!blocked(hob,gap))uppers.push({kind:'hood',x:hob,w:.774})
@@ -59,8 +61,7 @@ export function fitKitchen(f,brief){
 function wallControl(room,grid){
   if(room.brief.radial||!grid?.walk(room.fittings))return
   let best,score=Infinity
-  for(const wall of room.walls){
-    const {a,u,inward,len,holes}=wall
+  for(const {a,u,inward,len,holes} of room.walls){
     const pos=clamp(dot(sub(room.door,a),u),.226,len-.226)
     const origin=add(a,inward,.169),axis=[inward[1],-inward[0]]
     function sample(x){
@@ -83,6 +84,16 @@ function wallControl(room,grid){
     }
     for(let x=.261;x<len;x+=.686)sample(x)
   }
+  // An intermediate landing can have no reachable wall between glazed
+  // bays. Mount its control on a newel at the closed centre of the two
+  // flights. The stair's middle barrier already occupies this footprint.
+  const s=room.stairs
+  if(!best&&s&&(room.workplace||room.office)){
+    const p=onStair(s,-.106,0)
+    const piece={p,u:s.v,w:.149,d:.058,h:1.194,newel:true}
+    const q=grid.approach(piece)
+    if(q&&dot(sub(q,p),s.u)<-.397)return piece
+  }
   return best
 }
 
@@ -93,12 +104,16 @@ export function lightingPlan(room,grid){
   const out=room.luminaires=[]
   const b=room.brief,r=random(hash('light plan',b.seed))
   const top=room.stairs?.ceiling||2.92
-  if(room.office)for(const p of room.office.panels)
-    out.push({p,h:top-.084,kind:'panel',group:'office',cold:true})
+  const building=room.office||room.workplace
+  if(building?.globe)
+    out.push({p:building.globe,h:top-.143,kind:'ceiling',group:room.layout,cold:room.finish.cold})
+  if(building)for(const p of building.panels)
+    out.push({p,h:top-(building.industrial?.224:.084),kind:'panel',group:room.layout,cold:room.finish.cold})
   for(const f of room.fittings){
     if((f.type==='kitchen'||f.type==='kitchenette'||f.type==='sinkUnit')&&!f.waterJar){
       if(f.hob==null)fitKitchen(f,b)
-      out.push({p:add(f.p,normal(f.u),.108),h:1.561,kind:'under',group:'kitchen'})
+      if(f.mobile)out.push({p:f.p,h:2.16,kind:'pendant',group:'kitchen'})
+      else out.push({p:add(f.p,normal(f.u),.108),h:1.561,kind:'under',group:'kitchen'})
     }
     if(f.type==='island'){
       const length=f.w*.714
@@ -111,8 +126,8 @@ export function lightingPlan(room,grid){
     }
     if(f.type==='nightstand')out.push({p:f.p,h:.839,kind:'table',group:'sleep'})
     if(f.type==='lamp')out.push({p:f.p,h:1.43,kind:'standard',group:'living'})
-    if(f.type==='desk'&&f.activity&&!room.office)out.push({p:add(f.p,f.u,-f.w*.312),h:1.25,kind:'task',group:'work'})
-    if(f.type==='table'&&f.group==='dining'&&f.chairs)
+    if(f.type==='desk'&&f.activity&&!building)out.push({p:add(f.p,f.u,-f.w*.312),h:1.25,kind:'task',group:'work'})
+    if((f.type==='table'||f.type==='dining')&&f.group==='dining'&&f.chairs)
       out.push({p:f.p,h:2.099,kind:'pendant',group:'dining'})
   }
   if(!b.radial){
@@ -121,7 +136,7 @@ export function lightingPlan(room,grid){
   }
   let primary,nearest=Infinity
   for(const light of out){
-    if(light.kind!=='pendant'&&light.kind!=='panel')continue
+    if(light.kind!=='pendant'&&light.kind!=='panel'&&light.p!==building?.globe)continue
     const d=dist2(light.p,room.center)
     if(d<nearest){primary=light;nearest=d}
   }
@@ -131,16 +146,22 @@ export function lightingPlan(room,grid){
 export function interiorLights(m,room,s,dark){
   if(room.switch){
     const {p,u,h}=room.switch,y=room.y+h
+    if(room.switch.newel){
+      const post=add(p,normal(u),-.106)
+      m.box(post,room.y,.134,1.371,.134,0x404449,T.metal,u,true)
+      m.box(post,room.y+1.371,.159,.046,.159,s.trim,T.wood,u,true)
+      m.box(add(p,normal(u),-.023),y-.097,.14,.194,.049,0x6a6c67,T.metal,u,true)
+    }
     m.box(p,y-.105,.143,.21,.025,0xefede2,T.enamel,u,true)
     m.box(add(p,normal(u),.02),y-(dark?.061:.031),.079,.092,.022,0xbebcb7,T.enamel,u,true)
     m.box(add(p,normal(u),.032),y+(dark?.041:-.056),.052,.011,.008,dark?0xa85c34:0x548669,T.solid,u,true)
   }
   const ceiling=room.stairs?.ceiling||2.92
-  for(const {p,h,kind,group} of room.luminaires||[]){
+  for(const {p,h,kind,group,cold} of room.luminaires||[]){
     const y=room.y+h
     if(kind==='ceiling'){
       m.pole(p,y,.136,.206,s.trim,T.wood,10)
-      m.pole(p,y-.027,.043,.173,0xffdfa6,T.light,10)
+      m.pole(p,y-.027,.043,.173,cold?0xd9eeff:0xffdfa6,T.light,10)
     }else if(kind==='pendant'){
       const glass=group==='kitchen'&&s.scheme<3
       m.pole(p,room.y+ceiling-.063,.061,.081,0x242323,T.metal,10)

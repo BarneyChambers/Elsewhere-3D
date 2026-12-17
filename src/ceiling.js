@@ -40,13 +40,46 @@ function fan(m,p,y,u){
   m.pole(p,y-.441,.132,.063,ivory,T.porcelain,11,.121)
 }
 
-export function officeCeiling(m,room){
+// Service spaces use suspended twin tubes. Hospitality and retail use
+// timber joists, recessed warm lamps and pendants above the table groups.
+function tradeCeiling(m,room,y,u,v,scheme,style,coarse){
+  const cold=scheme.industrial
+  const lamp=cold?0xe2edfa:0xffd29a
+  if(!coarse){
+    crossSections(room,u,3.05,1.525,(p,a,w)=>{
+      m.box(p,y-.149,w,.147,.094,cold?metal:style.wood,cold?T.metal:T.wood,a,true)
+      if(cold)m.box(p,y-.178,w,.033,.192,metal,T.metal,a,true)
+    })
+  }
+  for(const p of scheme.panels){
+    if(coarse){
+      m.flat(p,u,y-(cold?.225:.087),cold?1.174:.285,cold?.179:.285,lamp,T.light)
+    }else if(cold){
+      m.box(p,y-.197,1.232,.065,.246,metal,T.metal,u,true)
+      for(const k of [-1,1]){
+        m.box(add(p,u,k*.469),y-.144,.019,.144,.019,steel,T.metal,u)
+        m.box(add(p,v,k*.058),y-.224,1.159,.036,.039,lamp,T.tube,u,true)
+      }
+    }else{
+      m.pole(p,y-.074,.072,.157,metal,T.metal,10,.138)
+      m.pole(p,y-.085,.014,.117,lamp,T.light,10)
+    }
+  }
+}
+
+export function officeCeiling(m,room,coarse=false,style){
   const y=room.y+(room.stairs?.ceiling||2.92)
+  const scheme=room.office||room.workplace
   const u=room.street.u,v=normal(u)
+  if(scheme.warm||scheme.industrial)return tradeCeiling(m,room,y,u,v,scheme,style,coarse)
   const rail=(p,a,w)=>m.flat(p,a,y-.027,w,.017,0x82847e,T.metal)
   crossSections(room,u,.61,.305,rail)
   crossSections(room,v,.61,.305,(p,a,w)=>m.flat(p,a,y-.029,w,.016,0x82847e,T.metal))
-  for(const [i,p] of room.office.panels.entries()){
+  for(const [i,p] of scheme.panels.entries()){
+    if(coarse){
+      m.flat(p,u,y-.086,1.152,.533,0xd9eeff,T.light)
+      continue
+    }
     m.box(p,y-.084,1.221,.057,.602,0x777c7a,T.metal,u,true)
     m.flat(p,u,y-.085,1.152,.533,0xd2d8d2,T.enamel)
     const worn=room.brief.wear>.52&&i%7===6
@@ -55,7 +88,9 @@ export function officeCeiling(m,room){
     }
     for(let k=-4;k<=4;k++)m.flat(add(p,u,k*.114),u,y-.091,.013,.519,0x737c7b,T.metal)
   }
-  if(room.office.fan)fan(m,room.office.fan,y,u)
+  if(coarse)return
+  if(scheme.fan)fan(m,scheme.fan,y,u)
+  if(room.workplace&&!['medical','school','laboratory','books','office','bank'].includes(room.workplace.kind))return
   const r=random(hash('blinds',room.salt))
   for(const wall of room.walls){
     const dir=[wall.inward[1],-wall.inward[0]]

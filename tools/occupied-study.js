@@ -10,8 +10,24 @@ import {inWell} from '../src/stair-frame.js'
 import {add,area,basis,dist2,inShape,lerp,normal} from '../src/geo.js'
 import {walkingGrid} from '../src/floor-space.js'
 
+// Feed the same tag vocabulary to building() that real commercial
+// parcels carry. The viewer and raster tests share the same list.
+export const trades={
+  doctors:['Clinic','bed'],dentist:['Dental surgery','bed'],hospital:['Hospital','counter'],
+  pharmacy:['Pharmacy','shelf'],optician:['Optician','shelf'],veterinary:['Veterinary practice','bed'],
+  office:['Office','desk'],bank:['Bank','counter'],post_office:['Post office','counter'],
+  townhall:['Town hall','desk'],station:['Station','noticeboard'],school:['Classroom','noticeboard'],
+  library:['Library','bookcase'],laboratory:['Laboratory','bench'],sports_centre:['Changing room','wardrobe'],
+  grocery:['Grocer','market'],butcher:['Butcher','displayCase'],bakery:['Bakery','displayCase'],
+  cafe:['Café','dining'],restaurant:['Restaurant','kitchen'],pub:['Pub','counter'],
+  garage:['Garage','tyres'],hardware:['Hardware','industrial'],electronics:['Electronics','desk'],
+  tailor:['Tailor','clothing'],hairdresser:['Salon','barber'],hotel:['Hotel','bed'],
+  art:['Gallery shop','displayCase'],florist:['Florist','planter'],farm:['Farm store','rack']
+}
+
 export function studyRoom(seed,options={},level=0){
   const parcel=studyParcel(seed,options)
+  if(options.business)parcel.f.tags.shop=options.business
   const {room:base,door}=construct(parcel)
   const storeys=base.stairs?.levels||1
   const room=level&&level<storeys?upperRoom(base,level):base
@@ -30,20 +46,20 @@ export function studyRoom(seed,options={},level=0){
 }
 
 export function findRoom(start,category,level=0){
-  const office=category==='office'
+  const business=Object.hasOwn(trades,category)?category:null
   const standard=!category||category==='any'
   const traditional=['felt','reed','clay','carved','zellij','tatami','log','cane','lattice'].includes(category)
-  const options=standard||traditional?{use:'house'}:office?{use:'commercial',width:15,depth:19,levels:4}:
+  const options=standard||traditional?{use:'house'}:business?{use:'commercial',width:15,depth:19,levels:4,business}:
     {use:'house',width:12.6,depth:13.6,levels:1,context:{year:2008,wealth:.88,density:.22}}
   for(let i=0;i<20000;i++){
     const seed=(start+i)>>>0
-    if(!office&&!standard){
+    if(!business&&!standard){
       const p=studyParcel(seed,options),b=householdBrief(p.f.tags)
       if(traditional?b.craft!==category:b.activity!==category||!['mixed','timber','modern','deco'].includes(b.craft))continue
     }
     const study=studyRoom(seed,options,level)
     const {room}=study
-    if(office&&room.layout!=='office')continue
+    if(business&&level===0&&room.business!==business)continue
     if(category==='cooking'){
       const kitchen=room.fittings.find(f=>f.type==='kitchen')
       if(!kitchen?.island||!kitchen.uppers.some(q=>q.kind==='open')||!kitchen.uppers.some(q=>q.kind==='hood'))continue

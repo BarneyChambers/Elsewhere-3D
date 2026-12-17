@@ -90,6 +90,8 @@ In **Feature log**, search for **Geography Halcyon** to see all 100 features fro
 
 Search for **building interiors** to see the five tasks added against `aa07870` and the original access checks. Open any of these tasks and expand **Compare interiors** to see the [12-stop sample](docs/Interior-sample.json). Run `pnpm review:interiors` to measure the current generator without overwriting that baseline.
 
+With `pnpm start` running, [start outside the five-storey clinic](http://127.0.0.1:4173/?capture=off#seed=Salt-1XQQGTC&x=13.594418&y=132.054403) in Exploration. Choose **Start game**, face the door and press **E**. For a timed camera sweep, open the [clinic benchmark](http://127.0.0.1:4173/?capture=off&benchmark=workplace&interior=clinic). The [interior handoff](docs/Architecture-handoff.md) includes more workplace tests, study views, results and remaining work.
+
 To visit a street from the review, keep the two HTML files from `pnpm build` and `pnpm review` in the same folder. For local servers, start the game with `pnpm start` and run `pnpm review --serve` in a second terminal. The [interiors review](http://127.0.0.1:4175/#search=building+interiors&item=WLD-10) then opens postcards on port 4173.
 
 The [outfit review](http://127.0.0.1:4175/#search=zombie+outfits&item=ART-12) includes [200 playable occupations and loot tables](docs/Zombie-outfits.json). Open any of its four tasks to filter by setting, inspect the eight super-rare encounters or export a CSV. The original audit statuses record the baseline. Follow-up notes point to the implementation.

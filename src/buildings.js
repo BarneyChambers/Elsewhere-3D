@@ -311,6 +311,7 @@ export function building(tile,f){
   const room={id:f.id,p:ps,box:f.box,holes:f.holes,y,top,name,type:kind,door:e.p,store,u:e.u,business:business?.tags.shop||business?.tags.amenity||t.shop||t.amenity||t.building}
   if(regional)room.architecture=regional.family
   if(fabric)room.fabricPlan=fabric.plan
+  if(f.highwayStop&&t.tourism==='motel')room.business='motel'
   if(relic){
     room.ghost=relic
     room.hall='abandoned'

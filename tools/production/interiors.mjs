@@ -1,4 +1,4 @@
-// Reproduce the housing sample for WLD-05, WLD-10 and WLD-11. Read the
+// Reproduce the interior sample for WLD-05, WLD-10 and WLD-11. Read the
 // shipped starts and call the same generator that streams in a flight.
 import {readFileSync} from 'node:fs'
 import {World} from '../../Elsewhere/src/world.js'
@@ -20,7 +20,9 @@ for(const {id,title,shelf} of postcards){
   if(!lands.has(s.seed))lands.set(s.seed,new Land(new World(s.seed)))
   const sector=lands.get(s.seed).generate(...s.p.map(tile),0)
   const stats={buildings:0,floors:0,homes:0,commonStart:0,bath:0,upper:0,upperHomes:0,aboveStore:0,homesAboveStore:0,
-    shower:0,beds:0,kitchens:0,garages:0,checked:0,blocked:0,outOfReach:0}
+    shower:0,beds:0,kitchens:0,garages:0,checked:0,blocked:0,outOfReach:0,
+    halls:0,workFloors:0,fittedWorkFloors:0,workDoorways:0,blockedWorkDoorways:0,
+    unlitWorkFloors:0,missingSwitches:0,unreachableSwitches:0}
   for(const base of sector.rooms){
     const key=s.seed+'/'+base.id
     if(!base.fittings||seen.has(key))continue
@@ -40,12 +42,24 @@ for(const {id,title,shelf} of postcards){
           if(home)stats.homesAboveStore++
         }
       }
-      if(!room.hall){
+      if(room.hall)stats.halls++
+      else{
         const entry=level?room.door:add(room.door,door.out,-.87)
         const grid=walkingGrid(livingSpace(room,room.garage),entry)
         stats.checked++
         if(!grid.walk(room.fittings))stats.blocked++
         for(const f of room.fittings)if(needsApproach(f)&&!grid.approach(f))stats.outOfReach++
+        if(!home){
+          stats.workFloors++
+          if((room.workplace||room.office)&&room.zones?.length)stats.fittedWorkFloors++
+          if(!room.luminaires?.length)stats.unlitWorkFloors++
+          if(!room.switch)stats.missingSwitches++
+          else if(!grid.approach(room.switch))stats.unreachableSwitches++
+          for(const z of room.zones||[])if(z.door){
+            stats.workDoorways++
+            if(!grid.approach({p:z.door,u:z.u,w:z.opening,d:.105,entrance:z.door}))stats.blockedWorkDoorways++
+          }
+        }
       }
       if(!home){
         count(workplaces,room.layout)
@@ -69,3 +83,5 @@ for(const stop of stops){
   for(const [key,n] of Object.entries(stop))if(typeof n==='number')totals[key]=(totals[key]||0)+n
 }
 console.log(JSON.stringify({totals,layouts,households,workplaces,stops},null,2))
+if(totals.blocked||totals.outOfReach||totals.fittedWorkFloors!==totals.workFloors||
+   totals.blockedWorkDoorways||totals.unlitWorkFloors||totals.missingSwitches||totals.unreachableSwitches)process.exitCode=1

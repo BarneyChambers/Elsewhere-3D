@@ -1,6 +1,7 @@
 import {T} from './mesh.js'
 import {scale} from './geo.js'
 import {black,brass,ivory,metal,steel} from './fitting-tools.js'
+import {clinicalTrim} from './medical-fittings.js'
 
 function partition(g,f,s){
   const {w,h,d,kind}=f,{box,flat,face}=g
@@ -33,9 +34,11 @@ function partition(g,f,s){
   }
   for(const y of [.016,h-.098])box(0,0,y,w,.079,d+.014,trim,steelFrame?T.metal:T.wood)
   for(const sign of [-1,1])box(sign*(w-post)/2,0,0,post,h,d+.016,trim,steelFrame?T.metal:T.wood)
+  if(kind==='clinical')clinicalTrim(g,f,s)
   if(!f.frame)return
   const door=1.38,x=(w+door)*.5
-  box(x,0,2.165,door,h-2.165,d-.018,glass?0x71878c:wall,glass?T.partitionGlass:fabric)
+  const transom=kind==='clinical'
+  box(x,0,2.165,door,h-2.165,d-.018,glass?0x71878c:transom?0xb4c6c2:wall,glass?T.partitionGlass:transom?T.frosted:fabric)
   for(const hand of [-1,1])
     box(x+hand*(door-.058)/2,0,0,.058,h,d+.057,trim,steelFrame?T.metal:T.wood)
   box(x,0,2.117,door,.082,d+.052,trim,steelFrame?T.metal:T.wood)

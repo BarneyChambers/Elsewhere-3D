@@ -38,7 +38,8 @@ const joinery={
 export const roomTrim=room=>joinery[room.architecture]||{}
 
 export function roomFinish(room){
-  const r=random(hash('finishes',room.salt)),name=room.layout
+  const r=random(hash('finishes',room.salt))
+  const name=['post_office','bank'].includes(room.layout)?'office':room.layout
   const tile=['tile','court','veranda','gallery'].includes(room.architecture)
   const cold=['clinic','workshop','repair','office','market','classroom','salon'].includes(name)
   const home=room.type==='home'&&!room.hall&&!room.store
@@ -81,8 +82,21 @@ export function floorTextiles(m,room,style){
   if(room.hall)return
   const y=room.y
   const safe=(p,u,w,d)=>!reserved(room.stairs,p,u,w,d)&&!inBay(room.garage,p,u,w,d)&&insideFloor(room,p,u,w,d)
+  if(room.workplace)for(const f of room.fittings){
+    if(f.lounge&&safe(f.p,f.u,2.434,2.906)){
+      m.flat(f.p,f.u,y+.016,2.434,2.906,style.trim,T.cloth)
+      m.flat(f.p,f.u,y+.018,2.36,2.822,style.spot,T.rug)
+    }else if(f.clinical&&f.type==='bed'){
+      m.flat(f.p,f.u,y+.016,f.w-.03,f.d-.061,style.tile,T.ceramic,1.78,.74)
+    }else if(f.type==='bench'&&f.tools){
+      const q=basis(f.p,f.u),p=q(0,f.d/2+.471)
+      if(!safe(p,f.u,f.w,.919))continue
+      m.flat(p,f.u,y+.015,f.w,.85,0x514c42,T.knit,3,1)
+      for(const a of [-1,1])m.flat(q(a*(f.w/2-.043),f.d/2+.471),f.u,y+.018,.049,.84,0xefaf44,T.mark)
+    }
+  }
   for(const f of room.fittings){
-    if(!f.zone)continue
+    if(!f.zone||room.workplace)continue
     const q=basis(f.p,f.u),z=f.d*.5+.81
     if(f.zone==='bedroom'||f.zone==='study'){
       const w=f.w+.23
@@ -118,7 +132,7 @@ export function floorTextiles(m,room,style){
       }
     }
   }
-  if(room.store)return
+  if(room.store||room.workplace)return
   const chair=room.fittings.find(f=>f.type==='couch'||f.type==='sofa'||f.type==='armchair')
   if(chair){
     const q=basis(chair.p,chair.u)

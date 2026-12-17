@@ -27,7 +27,7 @@ export function streetFitting(g,f,s){
         else box(upper.x,-d*.26,1.523,upper.w,.7,.303,s.cabinets,T.wood)
       }
       break
-    case 'desk':case 'coffeeTable':case 'table':{
+    case 'desk':case 'coffeeTable':case 'table':case 'dining':{
       const desk=type==='desk',top=desk?.765:h
       const depth=desk?Math.min(.84,d):f.chairs?.87:d
       const z=desk?(depth-d)/2:0

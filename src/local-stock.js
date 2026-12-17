@@ -25,6 +25,8 @@ const trades={
   civic:'book diary postcard watch compass bandage letter token',
   books:'book book diary letter postcard token tape compass',
   school:'book diary apple diary crackers postcard letter',
+  laboratory:'book diary soap wire cell gloves water parts',
+  pavilion:'cloth soap gloves water trainers jacket',
   florist:'bouquet seed herbs compost thread bouquet greens',
   gift:'postcard bouquet perfume watch scarf chocolate camera',
   farm:'carrot eggs milk potato seed apple compost worms thread onion',

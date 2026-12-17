@@ -82,6 +82,20 @@ export function floorSpace(room,e,grid){
     (f.hob==null||grid.approach(f,f.sink)&&grid.approach(f,f.hob)))&&
     gates.every(f=>grid.approach(f))
   function commit(foot,parts=[foot],zone,passage){
+    // A reachable prompt is not sufficient for sitting. seating.sit()
+    // moves the capsule onto a precise spot before animating the pelvis.
+    // Reserve it for the whole transaction, including private suites.
+    const landings=[]
+    if(room.workplace)for(const f of parts){
+      // Leave a full capsule at the foot of a hotel bed, including the
+      // thickness of the wardrobe collider across the aisle.
+      const guestBed=f.type==='bed'&&room.workplace.kind==='hotel'
+      if(!f.seat&&!guestBed)continue
+      const p=add(f.p,normal(f.u),f.d/2+(guestBed?.6:.438))
+      const pad={p,u:f.u,w:.808,d:.808}
+      if(!safe(pad)||blocks.some(b=>overlap(b,pad))||parts.some(b=>b!==f&&overlap(b,pad)))return null
+      landings.push(pad)
+    }
     const n=pieces.length
     for(const f of parts)pieces.push(f)
     if(passage)gates.push(passage)
@@ -92,6 +106,7 @@ export function floorSpace(room,e,grid){
     }
     if(zone)zones.push(zone)
     if(passage)clear.push(passage)
+    for(const pad of landings)clear.push(pad)
     blocks.push(foot)
     return parts[0]
   }
@@ -99,5 +114,5 @@ export function floorSpace(room,e,grid){
     return fits(f,gap)?commit(f,[f],zone):null
   }
   return {room,e,grid,pieces,blocks,zones,ceiling,walls,front,into,origin,point,available,ground,
-    width,depth,entrance,safe,free,fits,commit,accept,walk}
+    width,depth,entrance,safe,free,fits,commit,accept,walk,reserve:f=>clear.push(f)}
 }

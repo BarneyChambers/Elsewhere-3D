@@ -1,4 +1,4 @@
-import {add,dist2,inShape,normal,rect} from './geo.js'
+import {add,inShape,normal,rect} from './geo.js'
 import {onStair} from './stair-frame.js'
 
 // Corner tests alone can straddle a re-entrant corner, or enclose a small
@@ -187,41 +187,4 @@ export function walkingGrid(room,entry){
 
 const decor=new Set(['plant','lamp','partition','divider','coffeeTable','island','noticeboard','shower',
   'nightstand','worktop','amplifier','radiator','benchSeat'])
-export const servicePiece=f=>!!f.entrance||['bed','cot','kitchen','kitchenette','sinkUnit','washbasin','cloakroom'].includes(f.type)
 export const needsApproach=f=>!decor.has(f.type)
-
-// Only prune when the initial plan actually strands a fixture. Retain the
-// entry stash, beds and kitchen in preference to secondary dressing.
-export function openRoutes(room,grid,first){
-  const pieces=room.fittings
-  const essential=f=>f===first||servicePiece(f)
-  const failures=()=>{
-    const stairs=grid.walk(pieces)
-    const lost=pieces.filter(f=>needsApproach(f)&&!grid.approach(f))
-    return {stairs,lost,score:(stairs?0:1000)+lost.reduce((n,f)=>n+(essential(f)?30:1),0)}
-  }
-  let state=failures()
-  while(state.score){
-    const target=state.stairs?state.lost[0].p:room.stairs?.p||room.door
-    const options=pieces.filter(f=>!essential(f)).sort((a,b)=>dist2(a.p,target)-dist2(b.p,target))
-    let kept=false
-    for(const f of options){
-      const index=pieces.indexOf(f)
-      pieces.splice(index,1)
-      const next=failures()
-      if(next.score<state.score){state=next;kept=true;break}
-      pieces.splice(index,0,f)
-    }
-    if(!kept){
-      // More than one optional piece can close a route. Restore the
-      // approved service layout and reintroduce additions in order.
-      const extras=pieces.filter(f=>!essential(f))
-      pieces.splice(0,pieces.length,...pieces.filter(essential))
-      for(const f of extras){
-        pieces.push(f)
-        if(failures().score)pieces.pop()
-      }
-      break
-    }
-  }
-}

@@ -63,7 +63,7 @@ import {startTrainTrip,advanceTrainTrip,leaveTrainTrip} from './train-trip.js'
 import {randomSeed} from './spawn.js'
 import {readWorldSave} from '../Elsewhere/src/saves.js'
 import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
-import {benchmarkCamera,takeCamera} from './benchmark-camera.js'
+import {benchmarkCamera,takeCamera,interiorRun,positionInterior} from './benchmark-camera.js'
 import {PerformanceTrace,exportTrace} from './performance-trace.js'
 import {partnerRig,speak} from './company.js'
 import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
@@ -133,7 +133,11 @@ class App{
       const model=params.get('formation')
       if(!this.panelId&&GAME_FILES.formations.some(c=>c.model===model))this.show('postcards',{model})
     }
-    if(params.has('benchmark'))this.start({seed:params.get('benchmark')||'Ember-Field',mode:'horde',nonce:47,benchmark:true})
+    if(params.has('benchmark')){
+      const name=params.get('benchmark')
+      const scene=name==='workplace'&&interiorRun(params.get('interior'))
+      this.start(scene||{seed:name||'Ember-Field',mode:'horde',nonce:47,benchmark:true})
+    }
   }
   async prepareSaves(){
     const previous=this.saved
@@ -279,7 +283,7 @@ class App{
     this.view??=new View(canvas,this.settings)
     await this.view.init(outfit,companion,traffic)
   }
-  async start({seed,nonce,mode='survival',point=null,saved,benchmark=false,testKit=this.testKit,siege=false,release,rules}){
+  async start({seed,nonce,mode='survival',point=null,saved,benchmark=false,interior,testKit=this.testKit,siege=false,release,rules}){
     if(this.loading){release?.();return}
     const active=this.game
     if(active?.ready&&!active.dead&&!active.benchmark){
@@ -311,6 +315,7 @@ class App{
       const create=begin.then(start=>{
         if(Number.isFinite(facing))start.yaw=facing
         const g=new Game(start,{mode,nonce,saved,benchmark,outfit,testKit,siege,rules})
+        if(benchmark&&interior)g.requestedInterior=interior
         this.online?.prepare(g)
         if(eager&&this.world===world&&this.loading)this.surveyFlight(g,setup)
         return {start,g}
@@ -368,6 +373,7 @@ class App{
       await this.online.waitReady()
     }
     g.readyAtSpawn(resume,travel)
+    if(g.requestedInterior)positionInterior(g,g.requestedInterior)
     if(this.online){
       // Offset only the arriving guest. Both players still generate the
       // exact same starting area, mission and containers from seed + nonce.
@@ -397,7 +403,7 @@ class App{
     await new Promise(r=>requestAnimationFrame(r))
     this.loading=false;this.started=performance.now()
     this.metrics.ready=this.started-this.loadBegan;this.metrics.first=this.started-first
-    this.benchmark=g.benchmark?new PerformanceTrace(this.started+2600,true):null
+    this.benchmark=g.benchmark?new PerformanceTrace(this.started+(g.interiorTest?4700:2600),true):null
     if(document.hidden)this.benchmark?.flag('Hidden tab')
     if(g.benchmark&&this.settings.hints&&document.pointerLockElement!==canvas)
       g.message('Automatic sweep · Looking around marks this run as interactive',4)
@@ -747,7 +753,8 @@ class App{
     else if(cmd==='bench'){
       // An unattended test does not need to capture the pointer.
       const seed=this.panelId==='results'?g.seed:'Ember-Field'
-      await this.start({seed,mode:'horde',nonce:47,benchmark:true})
+      const scene=this.panelId==='results'&&interiorRun(g.interiorTest?.key)
+      await this.start(scene||{seed,mode:'horde',nonce:47,benchmark:true})
     }
     else if(cmd==='close')this.close()
     else if(cmd==='resume')this.resume()

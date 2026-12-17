@@ -1,4 +1,4 @@
-import {add,basis,clamp,dist2,dot,normal,sub} from './geo.js'
+import {add,basis,clamp,dist2,dot,hash,normal,random,sub} from './geo.js'
 import {item} from './interior-space.js'
 import {fitKitchen} from './interior-services.js'
 
@@ -66,13 +66,54 @@ export function alongRun(site,type,size,target,options={}){
 }
 
 const flip=u=>[-u[0],-u[1]]
+// On a continuous shopfront even a 20 cm shift can put a partition
+// through glazing. Pair the solid piers between real openings, reserving
+// the frame and sill on each side. Wider bays keep the original depth
+// and give the room extra free floor between furniture and the doorway.
+function betweenPiers(site,anchor,minimum,d,make){
+  const pad=.135
+  const choices=[]
+  for(const edge of site.walls){
+    if(edge.inner||edge.court||!edge.cuts.length||edge.len<minimum+2*pad)continue
+    const {a,u,len}=edge
+    const runs=[]
+    let cursor=pad
+    for(const c of [...edge.cuts].sort((a,b)=>a.x-b.x)){
+      const left=c.x-c.w/2-.103
+      if(left>cursor)runs.push([cursor,left])
+      cursor=Math.max(cursor,c.x+c.w/2+.103)
+    }
+    if(len-pad>cursor)runs.push([cursor,len-pad])
+    for(let i=0;i<runs.length;i++)for(let j=i+1;j<runs.length;j++){
+      const [a0,a1]=runs[i],[b0,b1]=runs[j]
+      if(b0-a1>minimum+2.35)break
+      if(b1-a0<minimum)continue
+      const w=clamp((b0+b1-a0-a1)/2,minimum,minimum+2.35)
+      const left=clamp((a0+a1)*.5,Math.max(a0,b0-w),Math.min(a1,b1-w))
+      const x=left+w/2
+      if(edge.cuts.some(c=>c.door&&Math.abs(c.x-x)<(w+c.w)/2+.12))continue
+      const p=add(add(a,u,x),normal(u),d/2+pad)
+      const foot=item('suite',p,u,w,d,site.ceiling)
+      if(site.fits(foot,.026))choices.push({foot,x,edge,score:dist2(p,anchor)+(w-minimum)*1.8})
+    }
+  }
+  for(const {foot,x,edge} of choices.sort((a,b)=>a.score-b.score)){
+    const result=make(foot,x,edge)
+    if(result)return result
+  }
+  return null
+}
+
 // The partition nearest the circulation route has a real opening. The sides
 // continue to the exterior lining. No invisible collider spans the threshold.
 export function privateRoom(site,role,anchor,w,d,contents,kind='stud'){
   const t=.105,opening=1.38
   let attempts=0
   function make(foot,x,edge){
-    const {u,p}=foot,q=basis(p,u),v=normal(u)
+    const {u,p,w}=foot,q=basis(p,u),v=normal(u)
+    // A window may light the room. Neither return wall may bisect it.
+    if(site.room.workplace&&edge.cuts.some(c=>
+      Math.abs(Math.abs(x-c.x)-(w-t)/2)<(c.w+t)/2+.047))return
     const face=d/2-t/2,split=w/2-t-opening
     const door=q(split+opening/2,face)
     const passage={p:door,u,w:1.14,d:2.23,entrance:door}
@@ -87,7 +128,9 @@ export function privateRoom(site,role,anchor,w,d,contents,kind='stud'){
     cut(q(-opening/2,face),u,w-2*t-opening,true)
     cut(q((t-w)/2,0),v,d)
     cut(q((w-t)/2,0),v,d)
-    const furnished=contents(q,u,v,w,d)
+    const cuts=edge.cuts.filter(c=>Math.abs(x-c.x)<(w+c.w)/2)
+      .map(c=>[c.x-x-c.w/2,c.x-x+c.w/2,c.b])
+    const furnished=contents(q,u,v,w,d,cuts)
     const zone={role,p,u,w,d,door,kind,opening,wall:edge.wall}
     const parts=furnished.concat(walls)
     if(!site.commit(foot,parts,zone,passage))return
@@ -96,12 +139,27 @@ export function privateRoom(site,role,anchor,w,d,contents,kind='stud'){
     for(const f of walls){
       const axis=f===walls[2]?flip(f.u):f.u
       const a=add(add(f.p,axis,-f.w*.5),normal(axis),t*.5)
-      site.walls.push({a,u:axis,len:f.w,inner:true,cuts:[]})
+      const sign=kind==='clinical'&&f.frame?[{x:f.w*.5,w:1.21,b:1.495,h:.412}]:[]
+      site.walls.push({a,u:axis,len:f.w,inner:true,cuts:sign})
     }
     return furnished[0]
   }
-  return alongRun(site,role,[w,d,site.ceiling],anchor,{make,wantsLight:role==='bathroom'?-6:3.9,
+  const found=alongRun(site,role,[w,d,site.ceiling],anchor,{make,wantsLight:role==='bathroom'?-6:3.9,
     step:.47,pad:.135,gap:.026})
+  if(found||!site.room.workplace)return found
+  return betweenPiers(site,anchor,w,d,make)
+}
+
+export function bathroom(site,anchor){
+  const {available,room}=site,b=room.brief,r=random(hash('wash',b.seed))
+  const make=(q,u,v,w,d)=>{
+    const stall=w>2.77?.89:0
+    const parts=[item('bath',q(stall/2,-d/2+.42),u,w-.29-stall,.74,1.99,{group:'bathroom'})]
+    if(stall)parts.push(item('shower',q(-w/2+.594,-d/2+.653),u,.878,1.19,2.18))
+    return parts
+  }
+  return available>85&&privateRoom(site,'bathroom',anchor,r(2.91,3.48),r(2.53,3.05),make,'tile')||
+    privateRoom(site,'bathroom',anchor,r(2.19,2.55),r(2.25,2.57),make,'tile')
 }
 
 // Test alternatives beside the primary fixture before giving up its axis.

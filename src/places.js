@@ -19,6 +19,8 @@ const placeTypes={
   civic:'museum townhall courthouse police fire_station theatre public church cathedral chapel place_of_worship community_centre',
   books:'books library',
   school:'school college kindergarten university',
+  laboratory:'laboratory research_institute',
+  pavilion:'sports_centre sports_hall',
   florist:'florist garden_centre greenhouse',
   gift:'jewelry jewellery gift art',
   farm:'farm barn cowshed farm_auxiliary stable',
@@ -31,6 +33,8 @@ for(const [kind,tags] of Object.entries(placeTypes))for(const tag of tags.split(
 const fallback={medical:'medical',food:'grocery',tools:'hardware',clothes:'clothes',parts:'electronics',garden:'florist',library:'books'}
 export function placeKind(room){
   if(room.hall)return 'civic'
+  if(room.campus==='research'||room.campus==='science'&&room.level)return 'laboratory'
+  if(room.campus==='pavilion')return 'pavilion'
   return byTag.get(room.business)||fallback[room.type]||(room.store?'grocery':'home')
 }
 

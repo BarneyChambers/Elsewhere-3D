@@ -1,7 +1,7 @@
 import {add,basis,clamp,dist,hash,normal,random} from './geo.js'
 import {orientHome} from './aat-layouts.js'
 import {floorSpace,item} from './interior-space.js'
-import {alongRun,neighbour,privateRoom} from './room-runs.js'
+import {alongRun,bathroom,neighbour,privateRoom} from './room-runs.js'
 import {hearthPlan} from './hearth-plan.js'
 
 const sleeping={tatami:'futon',carved:'charpai',zellij:'divan',cane:'woven',clay:'platform',
@@ -57,18 +57,6 @@ function bedroom(site,p,anchor,index){
     privateRoom(site,'bedroom',anchor,Math.max(3.15,bw+1.49),depth+1.65,make,p.wall)
 }
 
-function bathroom(site,p){
-  const {available,room}=site,b=room.brief,r=random(hash('wash',b.seed))
-  const make=(q,u,v,w,d)=>{
-    const stall=w>2.77?.89:0
-    const parts=[item('bath',q(stall/2,-d/2+.42),u,w-.29-stall,.74,1.99,{group:'bathroom'})]
-    if(stall)parts.push(item('shower',q(-w/2+.594,-d/2+.653),u,.878,1.19,2.18))
-    return parts
-  }
-  return available>85&&privateRoom(site,'bathroom',p.wash,r(2.91,3.48),r(2.53,3.05),make,'tile')||
-    privateRoom(site,'bathroom',p.wash,r(2.19,2.55),r(2.25,2.57),make,'tile')
-}
-
 function openBed(site,p,compact=false,index=0){
   const b=site.room.brief
   const r=random(hash('open bed/'+index,b.seed))
@@ -107,7 +95,7 @@ function essentials(site,p){
   const open=room.layout==='studio'||room.brief.conversion&&room.brief.people===1
   const bed=enclose&&!open&&bedroom(site,p,p.sleep,0)||openBed(site,p,compact)
   if(!bed)return
-  const wash=enclose&&bathroom(site,p)
+  const wash=enclose&&bathroom(site,p.wash)
   const cook=kitchenRun(site,p,compact)
   if(!cook)return
   const basin=wash||openWash(site,p,compact)

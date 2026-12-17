@@ -1,5 +1,5 @@
-import {basis,hash,random} from './geo.js'
-import {floorSpace,item} from './interior-space.js'
+import {basis,dist2,hash,random} from './geo.js'
+import {floorSpace,item,overlap} from './interior-space.js'
 import {alongRun,privateRoom} from './room-runs.js'
 
 function bays(site,mode,width,depth){
@@ -31,7 +31,7 @@ function bays(site,mode,width,depth){
   return rows
 }
 
-function lightGrid(site,office){
+export function lightGrid(site,office){
   const {width,depth,front,point,safe}=site
   const panels=office.panels=[]
   const cols=Math.floor(width/3.051),rows=Math.floor(depth/3.051)
@@ -39,7 +39,11 @@ function lightGrid(site,office){
     const x=.5+((i-(cols-1)*.5)*3.05+.304)/width
     const z=.5+(j-(rows-1)*.5)*3.05/depth
     const p=point(x,z)
-    if(!safe({p,u:front,w:1.27,d:.674}))continue
+    const lamp={p,u:front,w:1.27,d:.674}
+    if(!safe(lamp))continue
+    if(site.room.workplace&&(site.pieces.some(f=>f.h>2.21&&overlap(lamp,f,.045))||
+      site.zones.some(q=>q.door&&overlap(lamp,q))))continue
+    if(office.warm&&site.pieces.some(f=>f.group==='dining'&&dist2(f.p,p)<1.168))continue
     if(i===1&&j===1&&office.crt&&width>=10&&depth>=11){
       // Keep the blades entirely clear of private room walls and columns.
       if(!site.pieces.some(f=>f.h>2.23&&Math.hypot(p[0]-f.p[0],p[1]-f.p[1])<Math.max(f.w,f.d)/2+1.24)){
@@ -48,6 +52,20 @@ function lightGrid(site,office){
       }
     }
     panels.push(p)
+  }
+  if(!panels.length){
+    // The regular grid can miss the entire occupied arm of a U plan.
+    // Use the same reachable cells as the player to site a small globe.
+    const {grid,room,entrance,pieces}=site
+    if(!site.walk())return
+    for(const target of [room.center,entrance,...pieces.map(f=>f.p)]){
+      const p=grid.approach({p:target,u:front,w:.5,d:.5,entrance:target})
+      if(p&&safe({p,u:front,w:.452,d:.452})){
+        office.globe=p
+        break
+      }
+    }
+    office.globe??=entrance
   }
 }
 

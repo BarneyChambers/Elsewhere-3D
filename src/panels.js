@@ -487,7 +487,8 @@ export function panel(app){
         actions(button('quit',app.online?.host&&!app.online.durable?'End session':'Main menu','back'),app.online?'':button('retry','New survivor','arrow','primary'));break
     case 'results':{
       const r=app.result
-      title='Horde test';tag=r.status+'  /  '+g.round.size+' infected'
+      title=r.interior?r.interior.label+' test':'Horde test'
+      tag=r.status+'  /  '+(r.interior?'Workplace':g.round.size+' infected')
       const note=r.flags.join(' · ')||(r.status==='Reduced load'?'Fewer than 250 infected pursued you for part of this run.':'')
       body=(note?'<p class="note">'+esc(note)+'</p>':'')+
         (r.mean&&r.low?'<div class="split"><h3>'+r.mean+' FPS average</h3><h3>'+r.low+' FPS 1% low</h3></div>':'')+

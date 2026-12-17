@@ -95,8 +95,9 @@ export class PerformanceTrace{
       if(this.manualLook||this.clicked)this.flag('Player input')
     }
     const flags=[...this.flags],minimum=low('living'),pursuit=low('pursuing')
+    const interior=g.interiorTest
     const status=!this.benchmark?'Gameplay':flags.some(reason=>reason!=='Player input')?'Interrupted':
-      flags.length?'Interactive':minimum<MAX_INFECTED||pursuit<MAX_INFECTED?'Reduced load':'Unattended'
+      flags.length?'Interactive':!interior&&(minimum<MAX_INFECTED||pursuit<MAX_INFECTED)?'Reduced load':'Unattended'
     const meanTime=n&&mean(durations),meanFPS=meanTime?Math.round(1000/meanTime):null
     const tail=n&&mean(durations.slice(-Math.ceil(n*.01)))
     const pacing={p99Ms:n?durations[Math.floor(n*.99)]:null,
@@ -120,10 +121,17 @@ export class PerformanceTrace{
       peakSectorBytes:n?Math.max(...frames.map(f=>f.sectorBytes||0)):0,
       peakMaskBytes:n?Math.max(...frames.map(f=>f.maskBytes||0)):0
     }
-    const details={
+    const scene=interior?{
+      'Reference room':interior.id,Fittings:interior.fittings,
+      'Draw submission p95':n?p95(frames.map(f=>f.drawMs))+' ms':'—',
+      'Waiting for ground':budgets.waitingForGround
+    }:{
       'Living infected (min / peak)':minimum+' / '+(n?Math.max(...frames.map(f=>f.living)):0),
       'Minimum pursuing':pursuit,
-      'Mean submitted / in frustum':n?Math.round(mean(frames.map(f=>f.submitted)))+' / '+Math.round(mean(frames.map(f=>f.inFrustum))):'—',
+      'Mean submitted / in frustum':n?Math.round(mean(frames.map(f=>f.submitted)))+' / '+Math.round(mean(frames.map(f=>f.inFrustum))):'—'
+    }
+    const details={
+      ...scene,
       'Render size':frames[0]?.resolution||'—','Quality':frames[0]?.quality||'—',
       'Median frame':n?durations[Math.floor(n/2)]+' ms':'—','95th percentile':n?durations[Math.floor(n*.95)]+' ms':'—',
       'Mean simulation':n?ms(mean(frames.map(f=>f.simulationMs)))+' ms':'—',
@@ -131,7 +139,7 @@ export class PerformanceTrace{
       'Frames':n,'Startup':ms(metrics.ready/1000)+' s','First draw':Math.round(metrics.first)+' ms'
     }
     return {format:'elsewhere-timings/1',status,flags,mean:meanFPS,low:tail?Math.round(1000/tail):null,
-      details,pacing,budgets,mode:g.mode,...(this.benchmark&&{seed:g.seed,nonce:g.nonce}),
+      details,pacing,budgets,mode:g.mode,...(this.benchmark&&{seed:g.seed,nonce:g.nonce}),...(interior&&{interior}),
       generator:GENERATOR_ID,slowest:sorted.slice(-10).reverse(),frames}
   }
 }

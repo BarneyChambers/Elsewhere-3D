@@ -1,45 +1,6 @@
-import {at,basis,normal,scale} from './geo.js'
+import {at,basis,scale} from './geo.js'
 import {T} from './mesh.js'
 import {displayCase} from './interior-stock.js'
-
-// Keep the full footprint free during planning. Navigation already uses
-// the individual parts, including the opening on the front right.
-export function expandRooms(room){
-  room.bath=null
-  for(let i=room.fittings.length-1;i>=0;i--){
-    const {p,u,w,d,type,parts}=room.fittings[i]
-    if(!parts)continue
-    if(type==='bathroom'||type==='washroom')room.bath={p,u,w,d}
-    room.fittings.splice(i,1,...parts)
-  }
-}
-
-const opening=1.38
-export function enclose(piece,zone,dimensions,ceiling){
-  const {p,u,w,d,type}=piece,q=basis(p,u),v=normal(u)
-  const [width,depth,height]=dimensions
-  const side=.12,front=d/2-side/2
-  const fixture={type,p:q(-(w-width)/2+.34,-d/2+depth/2+.17),u,w:width,d:depth,h:height,zone}
-  const wall=(p,u,w)=>({type:'divider',p,u,w,d:side,h:ceiling})
-  const door=wall(q(-opening/2,front),u,w-2*side-opening)
-  door.frame=zone
-  piece.entrance=q(w/2-side-opening/2,d/2+.62)
-  piece.parts=[fixture,wall(q((side-w)/2,0),v,d),wall(q((w-side)/2,0),v,d),door]
-}
-export function bathroomParts({p,u,w,d,type}){
-  const q=basis(p,u),v=normal(u)
-  const shower=type==='washroom'?.938:0
-  const left=-w/2,right=w/2
-
-  const fittings=[
-    {type:'bath',p:q(shower/2,-d/2+.388),u,w:w-.24-shower,d:.766,h:2.23},
-    {type:'partition',p:q(left+.05,0),u:v,w:d,d:.1,h:2.45},
-    {type:'partition',p:q(right-.05,0),u:v,w:d,d:.1,h:2.45},
-    {type:'partition',p:q(-.6,d/2-.051),u,w:w-1.42,d:.1,h:2.45}
-  ]
-  if(shower)fittings.push({type:'shower',p:q(left+.57,-d/2+.57),u,w:.898,d:1.114,h:2.21})
-  return fittings
-}
 
 const ivory=0xede4cd,chrome=0xb0bcbc,iron=0x383d40,glass=0x748e91,slate=0x526562
 export function bathFloor(m,room,style){
@@ -61,7 +22,7 @@ export function bathFloor(m,room,style){
 
 export function drawFitting(m,f,y,style,timber,visited=0){
   const {type,p,u,w,d,h}=f,pt=basis(p,u)
-  const {ink,spot,trim,wall}=style
+  const {ink,spot,trim}=style
   const box=(x,z,a,b,c,e,color,tex=T.wood)=>m.box(pt(x,z),y+a,b,c,e,color,tex,u,true)
   const pole=(x,z,a,height,r,c,tex=T.metal,n=8,r2=r)=>m.pole(pt(x,z),y+a,height,r,c,tex,n,r2)
   const beam=(x,z,a,X,Z,A,r,c)=>m.beam(at(pt(x,z),y+a),at(pt(X,Z),y+A),r,c,T.metal,6)
@@ -198,48 +159,6 @@ export function drawFitting(m,f,y,style,timber,visited=0){
     box(w/2-.021,0,.115,.022,1.946,.915,glass,T.frosted)
     beam(-.415,.451,2.092,.415,.451,2.092,.015,chrome)
     for(let j=0;j<6;j++)box(-.39+j*.041,.449+.034*(j%2),.179,.06,1.911,.038,j%2?ink:scale(ink,1.27),T.curtain)
-    return true
-  }
-  if(type==='partition'||type==='divider'){
-    const tiled=type==='partition'
-    box(0,0,.008,w,h-.012,d-.017,tiled?0xb6beba:wall,tiled?T.wallTile:T.plaster)
-    for(const a of [.023,tiled?1.024:.843,h-.115])box(0,0,a,w,.071,d+.015,a<.4?trim:ink)
-    for(const side of [-1,1])box((w/2-.038)*side,0,0,.076,h,d+.026,trim)
-    if(f.frame){
-      // An open door, glazed fanlight, threshold and two-sided casing.
-      const x=(w+opening)*.5
-      box(x,0,2.12,opening,h-2.12,d-.017,wall,T.plaster)
-      box(x,0,2.19,opening-.12,.29,d+.002,glass,T.frosted)
-      for(const a of [2.08,2.47])box(x,0,a,opening,.081,d+.041,trim)
-      for(const side of [-1,1])box(x+side*(opening-.062)*.5,0,0,.062,2.55,d+.044,trim)
-      pad(x,0,.023,opening-.128,.185,trim,T.wood)
-      box(w/2-.19,d/2,1.097,.087,.128,.025,ivory,T.porcelain)
-      box(w/2-.19,d/2+.015,1.132,.037,.057,.011,iron,T.metal)
-      // The inside face of each return backs onto a reserved aisle. Keep
-      // its shallow wall fittings on this face, clear of neighbouring loot.
-      const x0=-.09
-      if(f.frame==='bedroom'){
-        box(x0,-.096,1.79,.87,.083,.122,trim)
-        for(const side of [-1,1]){
-          const a=x0+side*.216
-          box(a,-.142,1.68,.045,.15,.043,chrome,T.metal)
-          box(a,-.126,.92,.268,.779,.056,side>0?spot:ink,T.cloth)
-          box(a,-.158,.955,.267,.043,.013,ivory,T.knit)
-        }
-      }else if(f.frame==='treatment'){
-        box(x0,d/2,1.26,.54,.54,.036,ivory,T.porcelain)
-        for(const a of [.12,.38])box(x0,d/2+.02+a*.01,1.53-a/2,.5-a,a,.012,0x2e746f,T.enamel)
-      }else if(f.frame==='study'){
-        box(x0,-.064,1.17,.89,.61,.04,timber)
-        for(const a of [-.266,0,.266])box(x0+a,-.09,1.23,.217,a?.297:.39,.012,ivory,T.paper)
-      }else{
-        // A steel kick plate and a pair of horizontal push rails.
-        box(0,0,.05,w-.11,.38,d+.027,slate,T.metal)
-        for(const a of [1.01,1.15])box(0,0,a,w-.13,.051,d+.047,chrome,T.metal)
-      }
-      box(x0,-.115,2.02,.44,.105,.153,trim,T.metal)
-      box(x0,-.132,1.987,.346,.033,.124,0xffe6b1,T.light)
-    }
     return true
   }
   if(type==='screen'){

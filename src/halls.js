@@ -1,12 +1,84 @@
 import {T} from './mesh.js'
-import {add,at,dir,normal,sub,dot,clamp,scale,basis,TAU} from './geo.js'
+import {add,area,at,dir,normal,sub,dot,clamp,scale,basis,hash,random,TAU} from './geo.js'
+import {insideFloor} from './floor-space.js'
+import {inBay} from './garage-space.js'
+import {reserved} from './stair-frame.js'
+import {furniture} from './furnishings.js'
 
 export const hallSizes={pew:[2.76,.706,1.04],lectern:[.851,.635,1.232],exhibit:[1.82,1.242,2.03],
   alternator:[4.27,4.27,2.19],pump:[4.75,2.26,2.24],fishstall:[3.4,1.53,1.27]}
 
+// Width, depth and height in metres. Imported models use width, height, depth.
+const sizes={
+  ...hallSizes,
+  cot:[1.956,.881,.615],sinkUnit:[.984,.544,1.019],console:[1.34,.49,.87],trunk:[1.04,.54,.59],
+  noticeboard:[2.84,.21,2.16],pupilDesk:[1.35,1.09,1.05],
+  shelf:[1.62,.47,1.92],
+  kitchen:[2.85,.73,1.04],table:[1.83,1.22,.8],
+  bench:[2.46,.74,.91],fridge:[.81,.76,1.93],plant:[.48,.48,.72],
+  desk:[1.92,.82,1.12],pallet:[1.41,1.21,1.16],
+  rack:[2.08,.67,1.86],...Object.fromEntries(Object.entries(furniture).map(([key,[w,h,d]])=>[key,[w,d,h]]))
+}
+const tones=[0xe7d9c7,0xddd5cc,0xb6bdc1,0xc3c59e,0xf1debb,0xe1e6e8]
+
+export function hallPlan(room,e,f){
+  const {walls,fittings:pieces,garage:bay,salt}=room,door=e.p
+  const r=random(salt),style=random(hash('furniture',salt))
+  const flip=area(f.p)>0?1:-1
+  const threshold=1.41
+  const shapeOK=(p,u,w,d)=>!reserved(room.stairs,p,u,w,d)&&!inBay(bay,p,u,w,d)&&insideFloor(f,p,u,w,d)
+  const clear=[door,add(door,e.out,-1.25),add(door,e.out,-2.48)]
+  if(f.wing)for(let i=.4;i<f.wing.depth;i+=.55)clear.push(add(door,e.out,-i))
+  clear.push(room.center)
+  if(bay)clear.push(add(add(bay.door,bay.out,-1.52),bay.u,-Math.sign(bay.offset)*(bay.width*.5+.41)))
+  const place=(type,p,u)=>{
+    const [w,d,h]=sizes[type]
+    if(!shapeOK(p,u,w+.13,d+.14))return false
+    const v=normal(u),local=q=>[Math.abs(dot(u,sub(q,p))),Math.abs(dot(v,sub(q,p)))]
+    // Keep the central aisle and the doorway clear.
+    for(const q of clear){
+      const [x,z]=local(q)
+      if(x<w*.5+threshold&&z<d*.5+threshold+.09)return false
+    }
+    for(const other of pieces){
+      const [x,z]=local(other.p),r=other.w*.5,s=other.d*.5
+      const a=Math.abs(dot(other.u,u)),b=Math.abs(dot(other.u,v))
+      if(x<r*a+s*b+w*.5+.24&&z<r*b+s*a+d*.5+.24)return false
+    }
+    const piece={type,p,u,w,d,h}
+    if(furniture[type]){
+      piece.model=type==='couch'&&style()<.52?'sofa':type
+      piece.theta=-Math.atan2(u[1],u[0])
+      piece.tone=type==='market'?0xb5ae9e:style.pick(tones)
+    }
+    pieces.push(piece)
+    return piece
+  }
+  // Halls retain the long central runner and their own seating rules.
+  function along(type,front=false){
+    const [w,d]=sizes[type]
+    const start=front?e.wall:r.int(0,walls.length-1)
+    for(let j=0;j<walls.length;j++){
+      const wall=walls[(start+j)%walls.length]
+      if(wall.len<w+.58)continue
+      const u=wall.u.map(x=>x*flip)
+      const offset=add(wall.a,wall.inward,d/2+.19)
+      const spots=front?[.16,.84,.5,.35,.65]:[r(.23,.77),.19,.81,.5,.34,.66]
+      for(const a of spots){
+        const p=add(offset,wall.u,clamp(a*wall.len,w*.5+.24,wall.len-w*.5-.24))
+        const item=place(type,p,u)
+        if(item)return item
+      }
+    }
+  }
+  const shelf=along('shelf',true)
+  arrangeHall(room,e,place,shapeOK,along,style)
+  return shelf
+}
+
 // A nave or exhibition gallery keeps its centre line clear even if a
 // side wing, a courtyard or the stair landing takes up one of the bays.
-export function arrangeHall(room,e,place,shapeOK,along,r){
+function arrangeHall(room,e,place,shapeOK,along,r){
   const out=e.out,u=normal(out),v=out.map(x=>-x),q=basis(e.p,u)
   const depth=Math.max(...room.p.map(p=>dot(sub(p,e.p),v)))
   const breadth=Math.max(...room.p.map(p=>Math.abs(dot(sub(p,e.p),u))))

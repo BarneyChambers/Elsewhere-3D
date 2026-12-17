@@ -71,6 +71,10 @@ test('E97 services span two sectors with a paved drive-through, shared fuel and 
   const rooms=items('rooms').filter(r=>r.id.startsWith(stop.id+'/room/'))
   assert.equal(rooms.length,2)
   for(const room of rooms){
+    assert.equal(room.layout,'motel')
+    assert.equal(room.fittings.filter(f=>f.type==='bed').length,1)
+    assert(room.zones.some(z=>z.role==='bathroom'&&z.door))
+    assert(!room.counter&&!room.fittings.some(f=>f.type==='counter'))
     const door=items('doors').find(f=>f.id===room.id)
     g.p=add(door.p,door.out,1.45);g.y=g.space.height(g.p)
     aimAt(g,door.p,door.y+1.21)

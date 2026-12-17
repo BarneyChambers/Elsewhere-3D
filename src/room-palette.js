@@ -45,6 +45,32 @@ export function roomPalette(room,base){
   const cook=b.activity==='cooking'&&b.wealth>.42
   const scheme=cook||modern&&r()<.53?r.int(0,1):r.int(2,6)
   const [cabinets,counter,tile,hardware]=lacquer[scheme]
+  if(room.workplace?.kind==='medical'){
+    const t=room.workplace
+    const [ink,fabric,wall]=[
+      [0x2f6862,0x568b86,0xd8ddd4],[0x365776,0x698297,0xe0e2de],
+      [0x266f72,0xab7146,0xe5dbcc],[0x415f58,0x797f5b,0xdddccf]
+    ][t.finish]
+    return {...base,ink,spot:0xcc8a47,wood:0xa87949,trim:scale(ink,.83),fabric,wall,cabinets:ink,
+      counter:0xced2c9,hardware:0xb1b9b8,tile,scheme,stone:true,modern:t.modern,age:b.wear,
+      office:true,activity:'office',craft:b.craft}
+  }
+  if(room.workplace){
+    const t=room.workplace
+    const civic=['office','bank','school','laboratory','civic','transit'].includes(t.kind)
+    const dyes=t.industrial?['photography','study','records','office']:
+      civic?['office','study','cane','deco']:t.warm?['ceramics','textiles','log','deco']:
+        ['garden','deco','study','ceramics']
+    const local=upholstery[b.craft]&&r()<.48?b.craft:dyes[t.finish]
+    const [ink,accent,paint,wood,fabric]=upholstery[local]
+    const pale=civic||t.kind==='salon'||t.kind==='butcher'
+    const wall=pale?r.pick([0xd0d2c1,0xdbd9cc,0xd2c7ae,0xa5b7b2]):t.industrial?0x999786:paint
+    const trim=t.industrial?0x47484a:t.modern?scale(ink,.76):scale(wood,.71)
+    return {...base,ink,spot:accent,wood,trim,fabric,wall:scale(wall,light),age:b.wear,
+      cabinets:t.warm&&t.modern?cabinets:ink,counter:t.warm?counter:0xcac8b9,hardware,tile,scheme,
+      stone:!t.warm||scheme===4,craft:b.craft,activity:civic?'office':t.kind,
+      modern:t.modern,office:civic||t.kind==='electronics'}
+  }
   return {...base,ink:scale(ink,r(.87,1.17)),spot,wood,trim:scale(wood,.74),fabric:scale(fabric,r(.88,1.13)),
     wall:scale(wall,light),radial:b.radial,craft:b.craft,activity:b.activity,modern,age:b.wear,
     cabinets,counter,tile,hardware,scheme,stone:scheme===3||scheme===4||scheme===6,
@@ -54,6 +80,13 @@ export function roomPalette(room,base){
 export function occupiedFinish(room){
   const b=room.brief,f=room.finish
   if(room.office)return {...f,cold:true,shade:'panel',wall:T.limewash}
+  if(room.workplace){
+    const t=room.workplace
+    const tile=['butcher','salon','pavilion','laboratory'].includes(t.kind)
+    const wall=t.industrial?b.renovated?T.concrete:T.brick:tile?T.wallTile:
+      t.warm?b.conversion?T.brick:t.modern?T.limewash:T.wainscot:T.limewash
+    return {...f,wall,cold:!t.warm,shade:t.warm?'drum':'panel'}
+  }
   if(b.radial)return {...f,wall:b.craft==='felt'?T.cloth:T.limewash,
     tex:b.craft==='felt'?T.carpet:T.clay,color:b.craft==='felt'?0x9d6b4a:0xad855c}
   if(b.conversion)return {...f,wall:T.brick,tex:b.renovated?T.fir:T.slab}
