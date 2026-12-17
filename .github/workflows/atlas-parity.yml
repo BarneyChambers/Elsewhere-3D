@@ -39,3 +39,7 @@ jobs:
           node Elsewhere/tools/fabric-coverage.mjs
           python3 Elsewhere/architecture/test_aat.py
           node --test Elsewhere/tests/fabric.test.js tests/aat-*.test.mjs tests/architecture-integration.test.mjs
+      - name: Check occupied floors, playable interiors and workplace cutaways
+        run: |
+          node --test tests/occupied-floors.test.mjs tests/indoor-actions.test.mjs tests/highway-stops.test.mjs tests/workplaces.test.mjs tests/workplace-views.test.mjs
+          node tools/production/interiors.mjs

@@ -471,7 +471,7 @@ Turn models into static scene assets, keep asset credits and supply material tex
 
 ### Build and code map
 
-Check the exact Elsewhere commit. Pack the game, workers and atlas into one page or serve a local preview. The [atlas parity workflow](.github/workflows/atlas-parity.yml) checks the worker and map handshakes and watches for an upstream release. Index both projects and build the interactive code map.
+Check the exact Elsewhere commit. Pack the game, workers and atlas into one page or serve a local preview. The [atlas parity workflow](.github/workflows/atlas-parity.yml) checks the worker and map handshakes, rendered parcels, occupied floors, gameplay actions and shipped interior survey. It also watches for an upstream release. Index both projects and build the interactive code map.
 
 - **Tests** [codemap](tests/codemap.test.mjs)
 - **Tools** [build](tools/build.mjs) · [pin](tools/pin.mjs) · [check-atlas](tools/check-atlas.mjs) · [serve](tools/serve.mjs) · [codemap](tools/codemap.mjs) · [graph](tools/codemap/graph.mjs) · [index.html](tools/codemap/index.html) · [map.css](tools/codemap/map.css)

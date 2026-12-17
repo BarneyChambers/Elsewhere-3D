@@ -45,6 +45,8 @@ In game commit `88a5b9a`, only homes and ordinary offices used the occupied floo
 
 ### Workplace checks on 17 December 2026
 
+The [atlas parity workflow](../.github/workflows/atlas-parity.yml) runs the occupied floor, indoor action, motel and workplace tests, including all 2,400 workplace views. It also runs the shipped survey, which exits with an error on a missing workplace plan or light, an unreachable switch or an obstructed approach. The WebGL benchmarks still need a live browser.
+
 | Check | Result and boundary |
 | --- | --- |
 | Shipped buildings | The 12-stop survey found 276 working floors including 23 clinical floors. All 276 used a fitted plan, lights and a reachable switch. All 131 interior doorways passed the walking grid. The sample contained no special halls. |
