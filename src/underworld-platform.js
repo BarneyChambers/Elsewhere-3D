@@ -1,6 +1,7 @@
 import {rollingStock} from './underworld-train.js'
 import {at,basis,dist,lerp,normal,rect,roll,scale,sub,unit} from './geo.js'
 import {T} from './mesh.js'
+import {poster} from './frontage.js'
 
 const steel=0x4e5c5e,slate=0x203037,honey=0xe9b250,ivory=0xf7ecd6
 const chamber=5.42
@@ -107,11 +108,102 @@ function portals(kit,level,q){
   }
 }
 
+// Lay the ceramic skin behind the steel ribs in strips measured along the
+// ellipse. The central bay stops short of every rotated transfer opening.
+function tiledVault(kit,level,q,style){
+  const {m,n,seed}=kit,{u,y}=level
+  const pin=(x,[z,h])=>at(q(x,z),y+h)
+  const edge=t=>[11.88*Math.cos(t),2.36+2.93*Math.sin(t)]
+  let a=edge(0),along=0
+  for(let i=1;i<=16;i++){
+    const b=edge(i*Math.PI/16),width=dist(a,b)
+    const spans=Math.min(Math.abs(a[0]),Math.abs(b[0]))<5.5?[[-32,-5.52],[5.52,32]]:[[-32,32]]
+    for(const [l,r] of spans){
+      const colour=scale(style.wall,.74+.18*roll(seed,311+i))
+      m.quad(pin(l,b),pin(r,b),pin(r,a),pin(l,a),colour,T.wallTile,r-l,width,null,l,-along-width)
+      if(i===4||i===13){
+        const v=[a[0]*.987,a[1]-.13]
+        n.beam(pin(l,v),pin(r,v),.091,0x4e4132,T.rust)
+        n.beam(pin(l,[v[0],v[1]-.17]),pin(r,[v[0],v[1]-.17]),.054,slate,T.metal)
+      }
+    }
+    along+=width
+    a=b
+  }
+  const belt=style.texture===T.brick?0x264d42:0x283849
+  for(const side of [-1,1]){
+    const p=(x,z=11.88)=>q(x,z*side),axis=side<0?u:[-u[0],-u[1]]
+    for(const [h,d] of [[0,.32],[.39,.085],[2.26,.18]])
+      m.panel(p(0),axis,y+h,63.99,d,belt,T.wallTile,64,d)
+    for(const x of [-27,-13,-8,8,13,27]){
+      const index=Math.floor(roll(seed,x+90+side)*4)
+      m.box(p(x,11.76),y+.62,1.17,1.72,.099,0x5b483e,T.rust,u)
+      poster(n,p(x,11.704),u,y+.705,1.016,index,-side,0xbcab90)
+      n.panel(p(x-.13,11.698),axis,y+.62,.99,1.19,slate,T.grime)
+    }
+    // The wall-tile shader lays .263 × .174 m courses. Lost tiles expose
+    // the backing brick in clusters, with water staining beneath the break.
+    for(let i=0;i<21;i++){
+      const k=i+side*60,x=(Math.floor(roll(seed,k+900)*222)+8)*.263-32
+      const low=1+Math.floor(roll(seed,k+580)*9),count=2+Math.floor(roll(seed,k+740)*5)
+      for(let row=0;row<3;row++){
+        const w=Math.max(1,count-2*row)*.263
+        n.panel(p(x+w*.5+row*.263,11.81),axis,y+(low+row)*.174,w,.174,
+          0x76574a,T.brick,w,.17,x,low*.17+row*.17)
+      }
+      n.panel(p(x+.24,11.794),axis,y+.02,1.26,low*.174+.83,slate,T.grime)
+      const z=10.11+roll(seed,k+690)*1.42
+      n.flat(p(x,z),u,y+.022,.97,.49,0x4f4a3a,T.grime)
+      n.flat(p(x+.33,z),axis,y+.029,.25,.17,style.wall,T.wallTile,.25,.17)
+    }
+  }
+}
+
+// Failed grout leaves irregular pools along the passenger lanes. Scatter
+// spalled pieces in the wash, avoiding the gap at either end of the island.
+function seepage(kit,q,u,y){
+  const {n,seed,s}=kit
+  const soaked=s.history==='flood'||s.history==='disused'
+  for(const end of [-1,1])for(let bay=0;bay<5;bay++){
+    const key=1220+bay*29+end*190
+    const side=roll(seed,key)>.5?1:-1
+    const x=end*(7.5+bay*2.56+roll(seed,key+1)),z=side*(3.5+roll(seed,key+2)*.72)
+    const patch=(a,b)=>q(x+a,z+b)
+    const rim=[]
+    for(let i=0;i<14;i++){
+      const angle=i*Math.PI/7,d=(.38+roll(seed,key+3+i)*.79)*(soaked?1.42:1)
+      rim.push(patch(d*Math.cos(angle),d*.49*Math.sin(angle)))
+    }
+    n.poly(rim,y+.315,0x4f5553,T.pool)
+    for(let i=0;i<7;i++){
+      const a=roll(seed,key+17+i)*2.2-1.1,b=roll(seed,key+29+i)*1.66-.83
+      const r=.038+roll(seed,key+37+i)*.128
+      const chip=(dx,dz,h)=>at(patch(a+r*dx,b+r*dz),y+.318+h*r)
+      n.tri(chip(-1,0,.02),chip(.47,.48,.21),chip(.61,-.61,.03),i%2?0x514a3e:0xb1a896,T.stone)
+    }
+  }
+  for(let i=0;i<58;i++){
+    const x=(15.5+Math.floor(roll(seed,i+1731)*30))*(i%2?-.431:.431)
+    const z=(Math.floor(roll(seed,i+2193)*22)-10.5)*.431
+    n.flat(q(x,z),u,y+.306,.419,.419,i%3?0x7e7464:0x524e40,T.patch)
+  }
+}
+
+function enamelBadge(kit,q,u,y,x,side,colour){
+  const p=(i,r)=>at(q(x+r*Math.cos(i*Math.PI/12),side*11.679),y+1.39+r*Math.sin(i*Math.PI/12))
+  for(let i=0;i<24;i++){
+    kit.m.quad(p(i,.98),p(i+1,.98),p(i+1,.731),p(i,.731),
+      scale(colour,.91+.11*roll(kit.seed,i)),T.wallTile,.25,.25)
+  }
+  kit.sign(q(x,side*11.61),u,y+1.13,4.51,.55,kit.s.name,-side,0x152439,ivory)
+}
+
 // Each family has a different load-bearing rhythm, crown and light fitting.
 // No supports in the central transfer radius or the two through aisles.
 function structure(kit,level,q,family,style){
   const {m,n,seed,tile,s,light}=kit,{u,y}=level,v=normal(u)
   const {trim,wall,texture}=style
+  if(style.tube)tiledVault(kit,level,q,style)
   const bayCount=family==='concrete'?5:family==='steel'?7:6
   const step=28/bayCount
   for(const end of [-1,1])for(let j=0;j<bayCount;j++){
@@ -158,11 +250,16 @@ function structure(kit,level,q,family,style){
       }
       strut([-11.84,5.18],[11.84,5.18],.16)
     }else{
-      const palace=family==='palace',count=palace?14:10
+      const palace=family==='palace',count=palace?14:16
       let last
       for(let k=0;k<=count;k++){
         const t=k*Math.PI/count,p=[11.75*Math.cos(t),2.35+2.78*Math.sin(t)]
         if(k)strut(last,p,palace?.23:.148,trim)
+        if(!k||k===count){
+          const side=k?-1:1
+          m.box(q(x,side*11.75),y,.24,2.38,.27,trim,T.metal,u)
+          if(!palace)n.box(q(x,side*11.59),y+.24,.095,2.12,.061,steel,T.rust,u)
+        }
         last=p
       }
       if(pier)for(const side of [-1,1]){
@@ -185,15 +282,83 @@ function structure(kit,level,q,family,style){
   }
 }
 
+// The centre of a transfer deck is a real void. Only suspend cassettes
+// past the shaft's maximum sweep, with two continuous ducts at the edges.
+function canopy(kit,q,u,y){
+  const {m,n,baffle}=kit
+  for(const side of [-1,1]){
+    const z=side*5.96
+    m.box(q(0,z),y+4,58.92,.37,.59,slate,T.metal,u,true)
+    m.box(q(0,z),y+3.94,58.77,.08,.36,0xd7e3ed,T.enamel,u,true)
+    for(let i=-5;i<=5;i++)n.box(q(i*5.31,z),y+3.907,4.97,.042,.156,
+      i===-3?0x6e6b62:0xfff8df,i===-3?T.enamel:T.light,u,true)
+    for(const end of [-1,1]){
+      m.box(q(end*17.51,side*2.24),y+4.11,23.87,.27,.44,slate,T.metal,u,true)
+      for(const offset of [-.13,0,.13])n.box(q(end*17.51,side*2.24+offset),y+4.057,23.87,.054,.063,
+        0x6e7e85,T.metal,u,true)
+      for(let i=0;i<10;i++){
+        const x=end*(6.8+i*2.38)
+        baffle(q(x,side*.98),u,y+4.03,2.27,1.91)
+        baffle(q(x,side*4.072),u,y+4.03,2.27,3.09)
+        if(i%2===0)n.box(q(x,side*5.53),y+4.09,.042,1.31,.042,steel,T.metal,u)
+      }
+    }
+  }
+}
+
+// Both faces of the same hanging case read from left to right. The exit
+// directs passengers inwards. A colour block identifies the deck on every line.
+function indicators(kit,level,q,colour,index){
+  const {m,tile}=kit,{u,y,line,next}=level,v=normal(u)
+  const black=0x11181d,yellow=0xffce25
+  const code=line.ref+'  ·  '+String(index+1).padStart(2,'0')
+  for(const end of [-1,1])for(const side of [-1,1]){
+    const x=end*10.56,z=side*3.68
+    const dest=next[end<0?0:1]
+    m.box(q(x,z),y+2.814,.169,.76,4.21,black,T.enamel,u,true)
+    for(const k of [-1,1])m.pole(q(x,z+k*1.64),y+3.56,.67,.038,steel,T.metal)
+    for(const face of [-1,1]){
+      const label=(offset,width,text,c,ink,glow=true)=>tile.label(q(x-face*.092,z+face*offset),v,
+        y+2.89,width,.596,text,c,face,{ink,glow})
+      label(-1.246,1.51,code,colour,ivory)
+      if(face===end)label(.784,2.42,dest?'↑  '+dest:'TERMINUS',black,ivory)
+      else label(.784,2.42,'↑   EXIT',yellow,black,false)
+    }
+  }
+}
+
+// Contrasting ribbed guide strip and boarding arrows flank the door gap.
+function tactile(kit,q,u,y,colour,side){
+  const {m,n}=kit
+  m.flat(q(0,side*5.49),u,y+.319,34,.318,slate,T.mark)
+  for(let i=-2;i<=2;i++)n.flat(q(0,side*(5.49+i*.056)),u,y+.324,33.96,.034,0x879195,T.mark)
+  for(const end of [-1,1]){
+    const x=end*12.2,p=(a,z)=>q(x+a,z*side)
+    m.flat(p(0,5.444),u,y+.329,1.84,.529,colour,T.mark)
+    for(const edge of [-1,1]){
+      for(let j=0;j<4;j++)n.flat(p(edge*1.33,3.71+j*.46),u,y+.328,.69,.049,colour,T.mark)
+      const a=edge*1.33
+      n.flat(p(a,4.26),u,y+.33,.196,1.48,slate,T.mark)
+      const tri=(dx,z)=>at(p(a+dx,z),y+.33)
+      n.tri(tri(.36*side,4.84),tri(-.36*side,4.84),tri(0,5.23),slate,T.mark)
+    }
+    n.flat(p(0,4.786),u,y+.332,.214,.861,colour,T.mark)
+    n.tri(at(p(-.429*side,4.38),y+.332),at(p(.429*side,4.38),y+.332),at(p(0,3.847),y+.332),colour,T.mark)
+  }
+}
+
 function screens(kit,q,u,y,style){
   const {m,n,tile}=kit
   for(const side of [-1,1])for(const end of [-1,1]){
     const z=side*6.11
-    m.box(q(end*11.55,z),y+2.55,11.21,.26,.14,steel,T.enamel,u,true)
+    m.box(q(end*11.55,z),y+2.55,11.21,1.39,.17,0xd3dedf,T.enamel,u,true)
+    m.box(q(end*11.55,z),y+2.755,11.23,.12,.186,style.colour,T.enamel,u)
+    m.box(q(end*11.55,z),y+3.74,11.23,.05,.19,steel,T.metal,u)
+    for(let j=0;j<7;j++)n.box(q(end*(6.08+j*1.81),z),y+2.578,.044,1.32,.19,steel,T.metal,u)
     for(const [a,b] of [[6,11.06],[13.35,17.06]]){
       const x=end*(a+b)/2,w=b-a
-      m.box(q(x,z),y+.3,w,.24,.12,slate,T.metal,u)
-      m.box(q(x,z),y+.54,w,2.02,.042,0x76898d,T.pane,u)
+      m.box(q(x,z),y+.3,w,.47,.12,steel,T.louver,u)
+      m.box(q(x,z),y+.769,w,1.79,.042,0x76898d,T.pane,u)
       m.box(q(x,z),y+1.39,w,.12,.10,style.colour,T.enamel,u)
       for(const at of [a,(a+b)/2,b])n.box(q(end*at,z),y+.27,.07,2.31,.117,slate,T.metal,u)
       tile.solid(q(end*a,z),q(end*b,z),y+.3,2.48)
@@ -244,15 +409,17 @@ function platformFurniture(kit,level,q,style){
   const {m,n,tile,sign,spot,s}=kit,{y,u,line}=level
   const colour=style.colour
   for(const side of [-1,1]){
+    if(style.modern)tactile(kit,q,u,y,colour,side)
     kit.barrier(q(-32,side*12),q(32,side*12),y-.02,chamber+.05,style.wall,style.texture)
     for(const a of [-1,1]){
       m.flat(q(13*a,side*.81),u,y+.312,13.72,.11,colour,T.mark)
       n.flat(q(13*a,side*.95),u,y+.315,13.72,.04,honey,T.mark)
       m.box(q(16*a,side*2.42),y+4.85,20.74,.12,.24,slate,T.metal,u,true)
       for(let j=0;j<6;j++){
-        const angle=roll(kit.seed,j)*4.72
-        const x=a*(14.6+roll(kit.seed,j+3)*5.11)
-        const z=side*(.71+roll(kit.seed,j+109)*2.33)
+        const r=j+side*100+a*400
+        const angle=roll(kit.seed,r)*4.72
+        const x=a*(14.6+roll(kit.seed,r+3)*5.11)
+        const z=side*(.71+roll(kit.seed,r+109)*2.33)
         n.flat(q(x,z),[Math.cos(angle),Math.sin(angle)],y+.32+j*.001,.32,.45,
           j%2?0xb1ab93:0x8b7c6a,T.paper)
       }
@@ -268,11 +435,15 @@ function platformFurniture(kit,level,q,style){
         tile.obstacle(p,u,1.36,.79,y+.3,1.08)
       }
     }
-    m.box(q(0,side*11.86),y+1.31,63.95,.41,.08,colour,T.enamel,u)
-    for(const x of [-21,0,21]){
-      const label=line.ref+'   '+s.name
-      sign(q(x,side*11.72),u,y+1.81,6.27,.85,label,-side,slate)
-      m.box(q(x,side*11.65),y+1.69,6.34,.11,.19,colour,T.enamel,u)
+    if(style.tube){
+      for(const x of [-17.77,0,17.77])enamelBadge(kit,q,u,y,x,side,style.texture===T.brick?0x426957:0xa9362e)
+    }else{
+      m.box(q(0,side*11.86),y+1.31,63.95,.41,.08,colour,T.enamel,u)
+      for(const x of [-21,0,21]){
+        const label=line.ref+'   '+s.name
+        sign(q(x,side*11.72),u,y+1.81,6.27,.85,label,-side,slate)
+        m.box(q(x,side*11.65),y+1.69,6.34,.11,.19,colour,T.enamel,u)
+      }
     }
     for(const x of [-14,14]){
       // Seats leave a continuous path to each open train door.
@@ -284,6 +455,7 @@ function platformFurniture(kit,level,q,style){
       if(s.history==='evacuation')n.box(q(x+.45,side*2.12),y+.75,.59,.36,.43,0xae5941,T.cloth,u)
     }
     for(const x of [-18,-14,-8,8,14,18])spot(q(x,side*3.9),y+.3,'platform')
+    for(const x of [-23,23])spot(q(x,side*1.5),y+.3,'throat')
     if(s.history==='fire'||s.history==='derailment'){
       const p=q(side*19,side*8.1)
       n.flat(p,u,y+.073,4.2,2.4,0x473b34,T.grime,2,1)
@@ -317,13 +489,18 @@ export function buildPlatform(kit,level,hole,index){
   if(!owner)return
   const family=index&&line.year>s.year+35?line.year<1985?'concrete':'glass':s.style
   const style=kit.palette(family,line)
-  m.poly(island,y+.3,style.floor,style.paving,[hole],1,u,s.centre)
+  m.poly(island,y+.3,style.tube?scale(style.floor,.72):style.floor,style.paving,[hole],1,u,s.centre)
+  if(style.tube)seepage(kit,q,u,y)
   m.poly(footprint,y,0x655c51,T.gravel,[hole])
-  m.poly(footprint,y+chamber,style.wall,T.ceiling,[hole])
+  m.poly(footprint,y+chamber,style.modern?slate:style.wall,T.ceiling,[hole])
   for(const side of [-1,1])tracks(kit,level,q,side)
   portals(kit,level,q)
   structure(kit,level,q,family,style)
   platformFurniture(kit,level,q,style)
-  if(family==='glass')screens(kit,q,u,y,style)
+  if(style.modern){
+    canopy(kit,q,u,y)
+    indicators(kit,level,q,style.colour,index)
+    if(family==='glass')screens(kit,q,u,y,style)
+  }
   historyBay(kit,level,q)
 }

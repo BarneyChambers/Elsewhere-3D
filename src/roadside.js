@@ -11,6 +11,20 @@ export function wreckModel(road,pitch,seed){
   return (base+pitch*((base&8)?1:3))&3
 }
 
+// Use the survey rather than the locally owned stair mesh. Neighbouring
+// sectors and the parked-car lookup need the same 8 m by 4 m headhouse,
+// offset one metre from the first lane, plus 2 m of clear approach.
+export function metroAccess(tile,p,margin=0){
+  if(!tile.stations?.length)return false
+  for(const f of tile.stations){
+    const s=f.underworld?.station
+    if(!s||dist2(p,s.entry)>(9+2*margin)**2)continue
+    const u=unit(sub(s.centre,s.entry)),offset=sub(p,s.entry)
+    if(Math.abs(dot(offset,u)-3)<=5+margin&&Math.abs(dot(offset,normal(u))-1)<=2+margin)return true
+  }
+  return false
+}
+
 // The generated pavement is already on the ground mask. Model the narrow
 // bevel at its inside edge, dropping it at accesses and junctions. Compute
 // the clearance table once per sector, including cross-boundary features.
@@ -32,6 +46,7 @@ export function roadSpace(tile){
   }
   const crossings=tile.fs.filter(f=>f.kind==='point'&&['crossing','traffic_signals','turning_circle'].includes(f.tags.highway))
   return tile.roadSpace=(p,margin=0,id,k=0,kerbAxis)=>{
+    if(metroAccess(tile,p,margin))return false
     for(const x of gaps){
       if(p[0]+margin<x.lo||p[0]-margin>x.hi||id!==undefined&&id===x.id&&x.k===k)continue
       // The pavement belonging to this segment runs along its kerb.
@@ -120,7 +135,7 @@ function kerbBlock(tile,a,b,na,nb,ha,hb,tint,caps){
 export function junctionKerbs(tile){
   if(!tile.junctions?.length)return
   for(const j of tile.junctions)for(const a of j.arms){
-    if(a.sign&&tile.owns(a.sign)&&!touchesJunction(tile.junctions,a.sign,.45)&&
+    if(a.sign&&tile.owns(a.sign)&&!metroAccess(tile,a.sign,.49)&&!touchesJunction(tile.junctions,a.sign,.45)&&
       !tile.solids.some(s=>segDist2(a.sign,s.a,s.b)<(s.r+.4)**2)&&!tile.blocks.some(f=>inShape(a.sign,f)))
       stopSign(tile,a.sign,a.u)
   }

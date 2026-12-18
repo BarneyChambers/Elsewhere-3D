@@ -7,7 +7,7 @@ import {populateUnderground} from '../src/underworld-encounters.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {standardRules} from '../src/world-rules.js'
 import {selectGun} from '../src/field-state.js'
-import {infected} from '../src/horde.js'
+import {infected,MAX_INFECTED} from '../src/horde.js'
 import {SharedState,restoreState} from '../src/shared-state.js'
 import {WorldEngine} from '../tools/world-engine.mjs'
 import {takeNearby,withinReach} from '../src/vicinity.js'
@@ -17,7 +17,7 @@ function floor(y){
   const p=rect([0,0],[1,0],112,42)
   return {p,box:bounds(p),id:'landing/'+y,structure:{start:y},clearance:4}
 }
-function station(history='horde',capacity=4000,seed='Unit'){
+function station(history='horde',capacity=4000,seed='Unit',extra=[]){
   const d=flat()
   d.base=new Batch()
   d.seed=hash(seed)
@@ -26,7 +26,7 @@ function station(history='horde',capacity=4000,seed='Unit'){
   const spots=[],types=['platform','platform','hall','train','storage','clinic','shelter','checkpoint','staff','transfer']
   for(const y of [-16,-24])for(const z of [-4,4])for(const [i,kind] of types.entries())
     spots.push({p:[12+i*3,z],y,kind})
-  d.metroSites=[{station:{id:'unit/metro/stop2',history,capacity,platforms:[{},{}]},spots}]
+  d.metroSites=[{station:{id:'unit/metro/stop2',history,capacity,platforms:[{},{}]},spots:[...extra,...spots]}]
   populateUnderground(d)
   return d
 }
@@ -112,6 +112,91 @@ test('exceptional reserves occur sparingly at crowded hubs and use only inventor
   }
   assert.ok(reserves>0&&reserves<18)
 })
+
+test('new guard, vault and throat sites leave prior IDs, stock and placement intact',()=>{
+  const extra=[
+    {kind:'vault',p:[-10,5],y:-16},{kind:'vault',p:[-10,2],y:-16},
+    {kind:'guard',p:[-12,5],y:-16},{kind:'guard',p:[-12,2],y:-16},
+    {kind:'throat',p:[-19,0],y:-16}
+  ]
+  for(const history of ['horde','disused','clinic']){
+    const small=station(history,600),d=station(history,600,'Unit',extra)
+    const original=f=>f.id.includes('/slot')
+    assert.deepEqual(d.containers.filter(original),small.containers)
+    assert.deepEqual(d.spawns.filter(original),small.spawns)
+    const guards=d.spawns.filter(f=>f.id.includes('/guard'))
+    assert.equal(guards.length,2)
+    for(const point of extra.filter(s=>s.kind==='guard')){
+      const local=d.spawns.filter(z=>z.y===point.y&&dist(z.p,point.p)<.3)
+      assert.equal(local.length,1)
+      assert.ok(local[0].dormant)
+    }
+    const g=world({},d)
+    g.y=-16
+    g.horde.seedArea(d)
+    assert.ok(guards.every(f=>g.enemies.some(z=>z.id===f.id&&z.dormant)))
+    const loot=d.containers.filter(f=>f.id.includes('/vault'))
+    assert.equal(loot.length,2)
+    for(const f of loot){
+      assert.ok(!d.spawns.some(z=>dist(f.p,z.p)<1))
+      const bag=g.peekLoot(f)
+      assert.deepEqual(bag,g.peekLoot(f))
+      assert.ok(Object.keys(bag).length<=32&&Object.keys(bag).every(id=>items[id]))
+    }
+    const arms=g.peekLoot(loot[0]),rescue=g.peekLoot(loot[1])
+    const gun=Object.keys(arms).find(id=>id.startsWith('fw')&&items[id].slot==='gun')
+    assert.ok(gun)
+    assert.ok(arms.ammo>=76&&arms.grenade>=2&&arms.vest&&arms.kit)
+    assert.ok(rescue.ruck&&rescue.sword&&rescue.serum>=2&&rescue.kit>=2&&rescue.cell>=2)
+    g.p=loot[0].p.slice()
+    assert.equal(takeNearby(g,loot[0].id,gun),1)
+    assert.ok(selectGun(g,gun))
+    assert.equal(g.equip.gun,gun)
+    const loaded=world({saved:validateSurvivor(structuredClone(g.snapshot()))},station(history,600,'Unit',extra))
+    assert.equal(loaded.peekLoot(loot[0])[gun]||0,arms[gun]-1)
+    assert.deepEqual(loaded.peekLoot(loot[1]),rescue)
+  }
+})
+
+test('a crowded interchange fills all decks and leaves space under the active actor cap',()=>{
+  const d=station()
+  const {station:s}=d.metroSites[0]
+  d.spawns=[];d.containers=[]
+  const spots=[]
+  for(const y of [-16,-24,-32,-40]){
+    for(const x of [-23,-18,-14,-8,8,14,18,23])for(const side of [-1,1])
+      spots.push({p:[x,side*3.9],y,kind:Math.abs(x)===23?'throat':'platform'})
+    for(const x of [-14,-10,-6,-2,2,6,10,14])spots.push({p:[x,7.7],y,kind:'train'})
+  }
+  d.underground.push(floor(-32),floor(-40))
+  d.metroSites=[{station:{...s,platforms:[{},{},{},{}]},spots}]
+  populateUnderground(d)
+  const g=world({},d)
+  assert.ok(d.spawns.length>=100&&d.spawns.length<MAX_INFECTED)
+  assert.ok(d.containers.length>=14)
+  for(const f of d.containers){
+    const bag=g.peekLoot(f)
+    assert.ok(Object.keys(bag).some(id=>['serum','kit','ruck','vest','book','lure'].includes(id)))
+    assert.ok(Object.keys(bag).every(id=>items[id]))
+  }
+  for(const y of [-16,-24,-32,-40])assert.ok(d.spawns.filter(f=>f.y===y).length>=24)
+  g.y=-16;g.horde.seedArea(d)
+  assert.ok(g.enemies.length>=100&&g.enemies.length<=MAX_INFECTED)
+})
+
+test('tunnel bays carry separate packs and supply bags without crowding the active corridor',()=>{
+  const d=station()
+  d.spawns=[];d.containers=[]
+  d.metroSites=Array.from({length:100},(_,i)=>({
+    station:{id:'bore/bay'+i,history:'disused',capacity:12,platforms:[]},
+    spots:[-1.3,1.5].map(z=>({kind:'tunnel',p:[i*95,z],y:-16}))
+  }))
+  populateUnderground(d)
+  assert.ok(d.containers.length>30&&d.containers.length<65)
+  assert.ok(d.spawns.length>185&&d.spawns.length<450)
+  for(const f of d.containers)assert.ok(!d.spawns.some(z=>dist(f.p,z.p)<1))
+})
+
 test('a call draws a platform pursuer around a partition, without crossing the wall or changing decks',()=>{
   const d=station()
   d.spawns=[{id:'m/1',metro:'m',p:[9,0],y:-16,dormant:true}]

@@ -27,7 +27,7 @@ function power(l,day,time){
   if(l.metro){
     const age=time+Math.abs(l.p[0]+l.p[1])%13
     const brownout=l.flicker&&(age%5.7<.18||age%5.7>.87&&age%5.7<.99)
-    return brownout?.105:1.09
+    return (brownout?.105:1)*(l.signal?1.36:.72)
   }
   if(l.primary)return .12
   switch(l.kind){
@@ -62,7 +62,8 @@ export class LampPool{
       let rank=planar+dy*dy*1.46
       // One landing fitting serves the height of the opening. Keep it
       // visible from the foot even in a kitchen full of small pendants.
-      if(l.kind==='stair')rank*=.178
+      if(l.metro&&l.signal)rank*=.28
+      else if(l.kind==='stair')rank*=.178
       else if(l.kind==='fire'||l.kind==='porch'||l.kind==='beacon')rank*=.53
       else if(l.kind==='display'||l.fitting)rank*=.758
       else if(l.bounds)rank=rank*1.34+14

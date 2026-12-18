@@ -1,5 +1,6 @@
 import {stockAt} from './underworld-train.js'
 import {buildPlatform} from './underworld-platform.js'
+import {buildAnnex} from './underworld-annex.js'
 import {ticketHall} from './underworld-hall.js'
 import {T,span} from './mesh.js'
 import {add,at,basis,bounds,dist,hash,hits,lerp,middle,mix,normal,rect,sub,unit} from './geo.js'
@@ -16,7 +17,7 @@ const finishes={
   cavern:   [0x809093,T.concrete,   0x486467,0x717270,T.terrazzo],
   glass:    [0xc9dbd5,T.enamel,     0x3e7d92,0xc5d3d7,T.porcelain]
 }
-const navy=0x192932,white=0xfaf5d9,gold=0xffc245
+const navy=0x192932,white=0xfaf5d9,gold=0xffc245,black=0x13191c
 const groundRise=.3,concourseRise=6.3
 const cross=(q,x)=>[q(x,-2),q(x,2)]
 function stationAxes(s){
@@ -84,20 +85,22 @@ export function stationTrainPath(station,index){
   const route=toAisle(station,index,-1)
   route.push([q(-9,0),y],[q(-9,3.49*side),y])
   if(cars.length>1)route.push([q(-12.66,3.49*side),y],[q(-12.66,side*7.7),y])
-  else route.push([q(-7,5.26*side),y],[q(-4,5.26*side),y],[cars[0].q(-4,0),y])
+  // A derailed single car overhangs the boarding strip at its trailing end.
+  else route.push([q(-7,4.31*side),y],[q(-4,5.26*side),y],[cars[0].q(-4,0),y])
   return route
 }
 
 function palette(style,line){
   const [wall,texture,trim,floor,paving]=finishes[style]??finishes.tile
-  return {wall,texture,trim,floor,paving,colour:parseInt(line.colour.slice(1),16)}
+  return {wall,texture,trim,floor,paving,colour:parseInt(line.colour.slice(1),16),
+    modern:style==='glass'||style==='steel',tube:style==='brick'||style==='tile'}
 }
 
 function stationKit(tile,s){
   const spots=[],owner=tile.owns(s.centre),m=tile.base,n=tile.near
   const style=palette(s.style,s.lines[0])
   const dark=s.history==='disused',seed=hash(s.id,tile.seed)
-  let serial=0
+  let serial=0,fixture=0
   function surface(p,y,clearance=3.5,holes){
     const box=bounds(p),id=s.id+'/floor'+serial++
     if(!hits(tile.box,box))return
@@ -108,19 +111,51 @@ function stationKit(tile,s){
     m.box(middle(a,b),y,dist(a,b)+.02,h,d,c,tex,unit(sub(b,a)),true)
     tile.solid(a,b,y,h,null,d/2)
   }
-  function sign(p,u,y,w,h,text,side,colour=navy,ink=white){
+  function sign(p,u,y,w,h,text,side,colour=navy,ink=white,glow=true){
     m.box(p,y-.05,w+.1,h+.1,.10,colour,T.enamel,u,true)
-    tile.label(add(p,normal(u),side*.056),u,y,w,h,text,colour,side,{ink,glow:true})
+    tile.label(add(p,normal(u),side*.056),u,y,w,h,text,colour,side,{ink,glow})
   }
   function light(p,u,y,w=1.8,flicker=false){
-    const c=flicker?0xffb66e:0xd2fbec
+    // A disused station retains alternate emergency fittings at the stairs.
+    const live=!dark||fixture++%4===0
+    const c=flicker?0xffb66e:style.tube?0xffdda2:style.modern?0xdceeff:0xd2fbec
     m.box(p,y,w,.1,.32,navy,T.metal,u,true)
-    n.box(p,y-.05,w-.08,.06,.21,dark?0x767c74:c,dark?T.enamel:T.light,u,true)
-    if(!dark)tile.lights.push({kind:'strip',metro:true,p,y:y-.1,ink:c,flicker})
+    n.box(p,y-.05,w-.08,.06,.21,live?c:0x767c74,live?T.light:T.enamel,u,true)
+    if(live)tile.lights.push({kind:'strip',metro:true,p,y:y-.1,ink:c,flicker:flicker||dark})
+  }
+  // White powder-coated trays over a dark service void. Leave a reveal
+  // around the recessed slatted insert, which only draws at close range.
+  function baffle(p,u,y,w,d){
+    m.box(p,y,w,.093,d,0xe0e5e5,T.metal,u,true)
+    n.quad(...rect(p,u,w-.154,d-.159).map(pt=>at(pt,y-.011)),0xa0aeb6,T.louver)
   }
   function spot(p,y,kind){spots.push({p,y,kind})}
   if(owner)tile.metroSites.push({station:s,spots})
-  return {tile,m,n,s,owner,style,seed,barrier,surface,sign,light,spot,palette}
+  return {tile,m,n,s,owner,style,seed,barrier,surface,sign,light,spot,palette,baffle}
+}
+
+// The rubber belt follows the slope, then wraps around the stationary drums
+// at the landings. Keep the skirt in the same strip as the old handrail.
+function escalator(kit,a,b,start,end,u,dir){
+  const {m,n}=kit,v=normal(u),aluminium=0xafb7b8
+  for(const side of [-1,1]){
+    const p=add(a,v,side*.847),r=add(b,v,side*.847)
+    span(m,p,r,v,start+.87,end+.87,.188,1.04,aluminium)
+    span(n,p,r,v,start+.17,end+.17,.21,.19,0x525964)
+    m.beam(at(p,start+.91),at(r,end+.91),.063,black,T.metal,8)
+    for(const [centre,y,sign] of [[p,start,-dir],[r,end,dir]]){
+      m.box(centre,y,.21,.55,.185,aluminium,T.metal,u)
+      let prev=at(centre,y+.91)
+      for(let i=1;i<=6;i++){
+        const t=i*Math.PI/6,base=add(centre,u,sign*.28*Math.sin(t))
+        const next=at(base,y+.63+.28*Math.cos(t))
+        n.beam(prev,next,.062,black,T.metal,5)
+        n.tri(at(centre,y+.63),prev,next,aluminium,T.metal)
+        prev=next
+      }
+      n.box(add(centre,u,sign*.112),y+.15,.032,.078,.13,0xc44224,T.signal,u)
+    }
+  }
 }
 
 // The landing extends a metre beyond the turning centreline at each end.
@@ -135,17 +170,29 @@ function flights(kit,f,u,top,bottom,count,draw,street){
     if(!last||street)surface(rect(turn,u,2.008,4),end,Math.min(3.5,lift*2-.28))
     if(!draw)continue
     const nSteps=Math.max(10,Math.round(lift/.17)),step=6/nSteps
-    const nosing=style.texture===T.brick?0xbda886:0x6e8281
+    const belt=style.modern||style.tube&&!street
+    const nosing=belt?0xb8b8a6:style.texture===T.brick?0xbda886:0x6e8281
     span(m,a,b,normal(u),start-.12,end-.12,2,.13,style.wall,T.concrete)
     for(let j=0;j<nSteps;j++){
       const centre=lerp(a,b,(j+.5)/nSteps),y=mix(start,end,(j+.5)/nSteps)
-      m.box(centre,y-.24,step+.005,.24,1.99,style.floor,T.treadPlate,u)
-      n.flat(add(centre,u,(step*.5-.035)*dir),u,y+.004,.067,1.96,
+      m.box(centre,y-.24,step+.005,.24,1.99,belt?0x363c42:style.floor,T.treadPlate,u)
+      if(belt){
+        n.flat(centre,normal(u),y+.003,1.43,step-.02,0x51565a,T.seam,4,1)
+        for(const edge of [-.71,.71])n.flat(add(centre,normal(u),edge),u,y+.005,step,.042,gold,T.mark)
+      }
+      n.flat(add(centre,u,(step*.5-.035)*dir),u,y+.006,.067,belt?1.43:1.96,
         j===0||j===nSteps-1?gold:nosing,T.mark)
     }
-    for(const z of [-dir*.13,-dir*1.87])
+    if(belt)escalator(kit,a,b,start,end,u,dir)
+    else for(const z of [-dir*.13,-dir*1.87])
       m.beam(at(f(-3*dir,z),start+.91),at(f(3*dir,z),end+.91),.042,style.trim,T.metal,6)
-    if(!last||street)m.box(turn,end-.2,2,.2,4,style.floor,style.paving,u,true)
+    if(!last||street){
+      m.box(turn,end-.2,2,.2,4,style.floor,style.paving,u,true)
+      if(belt)for(const side of [-1,1]){
+        n.flat(f(3.32*dir,side),normal(u),end+.011,1.52,.63,0xb99552,T.seam,5,1)
+        n.flat(f(3.78*dir,side),u,end+.011,.27,1.53,side===dir?gold:0xae3d25,T.mark)
+      }
+    }
     if(!last){
       const h=Math.min(lift*2-.26,3.7)
       if(street||dir<0){
@@ -214,6 +261,29 @@ function headhouse(kit,near,u){
   kit.light(near(5.73,1),u,y+2.72,1.31,true)
 }
 
+function passage(kit,axis,start,end){
+  const {m,n,style,baffle}=kit,{near,u,hall:y}=axis
+  const len=end-start
+  if(style.modern&&len>.5){
+    const count=Math.ceil(len/2.4),step=len/count
+    for(let i=0;i<count;i++)for(const side of [-1,1])
+      baffle(near(start+(i+.5)*step,1+side*.99),u,y+3.083,step-.086,1.76)
+    for(const z of [-.093,.093])n.flat(near(start+len*.5,z),u,y+.016,len,.024,black,T.mark)
+  }
+  if(!style.tube)return
+  const arch=(x,i)=>at(near(x,1+1.923*Math.cos(i*Math.PI/10)),y+1.96+1.204*Math.sin(i*Math.PI/10))
+  for(let i=1;i<=10;i++){
+    m.quad(arch(start,i),arch(end,i),arch(end,i-1),arch(start,i-1),style.wall,T.wallTile,len,.51)
+    for(let x=start;x<end-.12;x+=4)n.beam(arch(x,i),arch(x,i-1),.074,style.trim,T.metal)
+  }
+  for(const z of [-.888,2.888]){
+    m.box(near(start+len*.5,z),y+.068,len,.42,.071,style.trim,T.wallTile,u)
+    for(let x=start;x<end-.12;x+=4)m.box(near(x,z),y,.147,2,.12,style.trim,T.metal,u)
+    for(let x=start+1.47;x<end;x+=3.65)
+      n.panel(near(x,z<0?-.841:2.841),u,y+.137,1.71,1.79,navy,T.grime)
+  }
+}
+
 function access(kit,axis){
   const {tile,s,m,style,barrier,light,surface}=kit,{near,u,hall}=axis
   headhouse(kit,near,u)
@@ -238,6 +308,7 @@ function access(kit,axis){
       m.box(near((x+end)/2,z===-1?-.905:2.905),hall+1.04,end-x,.22,.035,style.colour,T.enamel,u)
     }
     m.flat(near((x+end)/2,0),u,hall+.012,end-x,.27,gold,T.mark)
+    passage(kit,axis,x,end)
     light(p,u,hall+2.97)
   }
 }
@@ -283,4 +354,5 @@ export function buildStation(tile,s){
   }
   ticketHall(kit,axis,hole)
   s.platforms.forEach((level,i)=>buildPlatform(kit,level,hole,i))
+  buildAnnex(kit,q,u,hall)
 }

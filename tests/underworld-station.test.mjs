@@ -7,7 +7,7 @@ import {aimAt,flat,world} from './fixture.mjs'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
-import {Batch} from '../src/mesh.js'
+import {Batch,T,STRIDE} from '../src/mesh.js'
 import {add,basis,centerBox,dir,dist,lerp,mix,rect,sub,tile,tileAt} from '../src/geo.js'
 import {buildStation,stationPath,stationExitPath,stationTrainPath} from '../src/underworld-station.js'
 
@@ -23,7 +23,7 @@ function example(style='tile',history='clinic',depth=24,angle=.45){
 function fixture(station,origin=[0,0]){
   const sector={
     origin,key:tileAt(origin),box:centerBox(origin,64),base:new Batch(origin),near:new Batch(origin),
-    underground:[],cutouts:[],metroSites:[],lights:[],labels:[],rooms:[],doors:[],solids:[],
+    underground:[],cutouts:[],metroSites:[],lights:[],labels:[],signs:[],rooms:[],doors:[],solids:[],
     features:[],wrecks:[],heights:new Float32Array(65**2),shore:null,
     h(){return station.ground},
     owns(p){return tileAt(p)===this.key},
@@ -32,7 +32,10 @@ function fixture(station,origin=[0,0]){
       const ps=rect(p,u,w,d)
       for(let i=0;i<4;i++)this.solid(ps[i],ps[(i+1)%4],y,h)
     },
-    label(p,u,y,w,h,text){this.labels.push(text)}
+    label(p,u,y,w,h,text,c,side,style){
+      this.labels.push(text)
+      this.signs.push({p,u,y,w,h,text,c,side,style})
+    }
   }
   buildStation(sector,station)
   if(sector.metroDoors)sector.doors.push(...sector.metroDoors)
@@ -142,9 +145,10 @@ test('both ends of oblique platforms and the carriage door remain reachable acro
       assert.ok(route.length>1)
       traverse(space,route)
     }
+    assert.equal(tile.metroSites[0].spots.filter(f=>f.kind==='throat').length,s.platforms.length*4)
     for(const {p,y,kind} of tile.metroSites[0].spots){
       assert.ok(!space.solid(p,y,.33),styles[i]+' blocked '+kind)
-      if(['platform','hall','shelter'].includes(kind)){
+      if(['platform','hall','shelter','throat'].includes(kind)){
         for(let j=0;j<16;j++)assert.ok(!space.solid(add(p,dir(j*Math.PI/8),.635),y,.33),
           styles[i]+' blocked group '+kind+' at '+p)
       }
@@ -247,4 +251,41 @@ test('modern screen barriers shelter passengers but leave the abandoned train do
   traverse(space,stationTrainPath(station,0))
   assert.ok(sector.labels.some(l=>l.includes('STREET')))
   assert.ok(sector.labels.some(l=>l.includes('U')||l.includes('Q1')))
+})
+
+test('high-contrast exit boards and platform numbers face both approaches under the suspended ceiling',()=>{
+  for(const style of ['glass','steel']){
+    const s=example(style,'evacuation',20,0)
+    s.year=s.lines[0].year=2009
+    s.lines[1].year=2016
+    const sector=fixture(s)
+    for(const [index,level] of s.platforms.entries()){
+      const over=sector.signs.filter(l=>l.y>level.y+2.6&&l.y<level.y+4.1)
+      assert.deepEqual(new Set(over.filter(l=>l.text.includes('EXIT')&&!l.style.glow&&l.style.ink<0x303030)
+        .map(l=>l.side)),new Set([-1,1]))
+      assert.ok(over.some(l=>l.text===level.line.ref+'  ·  '+String(index+1).padStart(2,'0')))
+    }
+  }
+})
+
+test('ceramic vaults line the trackways, keeping the transfer aperture clear of overhead tiles',()=>{
+  const s=example('tile','disused',20,0),sector=fixture(s)
+  const {data}=sector.base.bake(),near=sector.near.bake().data
+  let panels=0,posters=0
+  for(let i=0;i<data.length;i+=STRIDE){
+    if(data[i+8]!==T.wallTile||data[i+4]>-.1||data[i+1]<s.y+3||data[i+1]>s.y+5.4)continue
+    assert.ok(Math.abs(data[i])>5.3||Math.abs(data[i+2])>5.3)
+    panels++
+  }
+  for(let i=8;i<near.length;i+=STRIDE)if(near[i]===T.bill)posters++
+  assert.ok(panels>40&&posters>=16)
+})
+
+test('a derailed single tram leaves clearance around the tilted nose on the way to the doors',()=>{
+  const station=example('palace','derailment',16,0),space=new Space()
+  station.capacity=700
+  space.add(fixture(station))
+  const path=stationTrainPath(station,0)
+  traverse(space,path)
+  traverse(space,path.reverse())
 })

@@ -7,7 +7,7 @@ import {stoneRail,riverside} from './chinese-rivers.js'
 import {quayHeight} from './levels.js'
 import {signalHead} from './signals.js'
 import {socket} from './lamp-impact.js'
-import {roadSpace,guardRails,kerbs,travellers,roadSign,wreckModel} from './roadside.js'
+import {roadSpace,metroAccess,guardRails,kerbs,travellers,roadSign,wreckModel} from './roadside.js'
 import {poster} from './frontage.js'
 import { T } from './mesh.js'
 import { tree,bush,weeds,rock } from './flora.js'
@@ -75,6 +75,7 @@ function lampHead(tile,p,u,y,metal,lit){
   return end
 }
 export function lamp(tile,p,u,id,signal=false){
+  if(metroAccess(tile,p,.45))return
   const m=tile.base,n=tile.near,y=tile.h(p),r=random(hash(id,tile.seed))
   const metal=r.pick([0x373e3b,0x40413c,0x434744]),h=signal?3.6:r(5.4,6.35)
   m.pole(p,y,socket,.173,metal,T.metal,8)
@@ -116,6 +117,7 @@ function telegraph(tile,p,v,next){
   tile.solid(p,p,y,8,null,.135)
 }
 export function bench(tile,p,u,id){
+  if(metroAccess(tile,p,1))return
   const y=tile.h(p),v=normal(u)
   tile.prop('bench',p,u,y,0xb6a69e)
   // The slats rise behind the seated pelvis. Give the seat and the
@@ -126,6 +128,8 @@ export function bench(tile,p,u,id){
   tile.fixtures.push({id,p,y:y+.492,floor:y,type:'seat',name:'Sit on bench',front:v.map(n=>-n),depth:.653,span:.49})
 }
 export function stop(tile,p,u,f){
+  const b=add(p,u,1.83)
+  if(metroAccess(tile,p,.45)||metroAccess(tile,b,1.75))return
   const y=tile.h(p),m=tile.base,v=normal(u)
   m.pole(p,y,3.08,.05,0x383d3c,T.metal)
   tile.solid(p,p,y,3.08,null,.05)
@@ -133,7 +137,6 @@ export function stop(tile,p,u,f){
   tile.label(add(p,v,-.061),u,y+2.36,.8,.54,'BUS',0x883e28,-1)
   m.panel(add(p,v,-.065),u,y+1.12,.48,.77,0xd4d0b8,T.paper)
   if(f.tags.name)tile.label(add(p,v,-.061),u,y+2.14,1.26,.24,f.tags.name,0x293635,-1)
-  const b=add(p,u,1.83)
   bench(tile,b,u,f.id)
   for(const s of [-1,1])m.pole(add(add(b,u,s*1.31),v,.53),y,2.36,.065,0x364840,T.metal)
   m.box(b,y+2.35,3.01,.134,1.62,0x384639,T.metal,u,true)
@@ -190,6 +193,7 @@ export function crate(tile,p,u,y){
   tile.shadows.push([p,.7,.57,Math.atan2(u[1],u[0])])
 }
 export function barrier(tile,p,u,id){
+  if(metroAccess(tile,p,1.36))return
   const y=tile.h(p)
   tile.prop('rail',p,u,y,0xc6bfb7)
   tile.prop('cone',add(p,u,1.66),dir(hash(id)))
@@ -216,6 +220,7 @@ export function placeCar(tile,p,u,id,r,drivable=false,wreck){
   if(r()<.34)bush(tile,add(p,u,2),r,.88)
 }
 function clear(tile,p,r=0,path=false){
+  if(metroAccess(tile,p,r))return false
   if(path&&touchesJunction(tile.junctions,p,Math.max(1.15,r)))return false
   if(tile.stations.some(f=>dist2(f.p[0],p)<(3.6+r)**2))return false
   for(const line of tile.tracks)for(let i=1;i<line.p.length;i++)
@@ -466,7 +471,7 @@ export function ways(tile,f){
           for(const z of [-.73,.73])m.beam(at(q(x,z),y+.084),at(add(end,v,z),hy+.084),.075,0x676562,T.metal,5)
           if(x%36===0&&t.electrified)n.pole(q(x,2.09),y,6,.115,0x666466,T.metal)
         }
-        if(t.barrier){
+        if(t.barrier&&!metroAccess(tile,lerp(p,end,.5),1.57)){
           const d=dist(p,end),c=lerp(p,end,.5)
           if(t.barrier==='hedge'){bush(tile,p,r,1.37);bush(tile,c,r,1.29)}
           else{

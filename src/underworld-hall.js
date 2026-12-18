@@ -1,5 +1,7 @@
 import {add,at,normal,rect,scale} from './geo.js'
+import {hasAnnex} from './underworld-annex.js'
 import {T} from './mesh.js'
+import {poster} from './frontage.js'
 
 const slate=0x1c323b,ivory=0xeee7cf,ochre=0xf4ba4d,green=0x5c7358
 const roomNames={
@@ -137,7 +139,8 @@ function ticketBank(kit,axis){
     tile.obstacle(q(-11.48,z),u,.83,1.06,y,2.11)
   }
   sign(q(-11,-3.04),v,y+2.21,2.64,.51,'TICKETS',-1,style.trim)
-  sign(q(-9.59,1),v,y+2.4,4.54,.5,'←   STREET   /   EXIT',-1,slate,ochre)
+  if(style.modern)sign(q(-9.59,1),v,y+2.4,4.54,.5,'↑   EXIT   /   STREET',-1,0xffce25,0x12181d,false)
+  else sign(q(-9.59,1),v,y+2.4,4.54,.5,'←   STREET   /   EXIT',-1,slate,ochre)
   sign(q(-9.74,1),v,y+2.4,4.54,.5,kit.s.name,1)
   sign(q(-3.29,.02),v,y+2.36,3.9,.53,kit.s.lines.map(l=>l.ref).join('  ·  ')+'   ↓',1,style.colour)
   for(const [x,z] of [[-9.67,1],[-3.29,0]])for(const k of [-1,1])
@@ -202,16 +205,52 @@ function traces(kit,axis){
   }
 }
 
+// The public side of a period bay retains the original dado, copper
+// ticket-window mouldings and the paper pasted over the glazed tile.
+function oldFront(kit,axis,side,x,width,index){
+  const {m,n,style}=kit,{u,q,hall:y}=axis,z=side*6.994
+  const w=width*.5-1.07,a=x-w*.5-1.07
+  for(const k of [-1,1]){
+    for(const [h,d] of [[.04,.286],[.4,.054],[2.304,.088]])
+      m.box(q(x+k*(1.07+w*.5),z),y+h,w,d,.037,style.trim,T.wallTile,u)
+    m.box(q(x+1.144*k,z),y,.094,2.416,.063,0x97754f,T.brass,u)
+    n.panel(q(x+k*(1.07+w*.5),side*6.96),u,y+.03,w,1.21,slate,T.grime)
+  }
+  m.box(q(a,side*6.956),y+.79,.96,1.36,.046,0x906340,T.woodwork,u)
+  poster(n,q(a,side*6.923),u,y+.854,.816,index%4,-side,0xbdb4a0)
+}
+
+function hallCeiling(kit,axis){
+  const {q,u,hall:y}=axis,{s,style,m,baffle}=kit
+  m.box(s.centre,y+3.52,24,.21,24,style.modern?slate:style.wall,T.ceiling,u,true)
+  if(style.modern){
+    for(const z of [-5.98,-2.86,0,2.86,5.98]){
+      for(let i=0;i<10;i++)baffle(q(-10.8+2.4*i,z),u,y+3.26,2.31,z===0?2.78:2.31)
+    }
+  }else if(style.tube){
+    for(const x of [-10.7,-7,-3.3,.4,4.1,7.8,11.5]){
+      m.box(q(x,0),y+3.31,.169,.22,14.13,style.trim,T.metal,u,true)
+      for(const side of [-1,1]){
+        const a=at(q(x,side*5.69),y+3.36),b=at(q(x,side*6.96),y+2.64)
+        m.beam(a,b,.067,0x4d5444,T.rust)
+      }
+    }
+  }
+}
+
 export function ticketHall(kit,axis,hole){
   const {s,style,seed,m,barrier,light,spot,surface}=kit,{q,u,hall:y}=axis
   const footprint=rect(s.centre,u,24,24)
   surface(footprint,y,3.4,[hole])
   if(!kit.owner)return
   m.poly(footprint,y,style.floor,style.paving,[hole])
-  m.box(s.centre,y+3.52,24,.21,24,style.wall,T.ceiling,u,true)
+  hallCeiling(kit,axis)
   barrier(q(-12,-12),q(-12,-1),y,3.55)
   barrier(q(-12,3),q(-12,12),y,3.55)
-  barrier(q(12,-12),q(12,12),y,3.55)
+  if(hasAnnex(s)){
+    barrier(q(12,-12),q(12,4.61),y,3.55)
+    barrier(q(12,6.71),q(12,12),y,3.55)
+  }else barrier(q(12,-12),q(12,12),y,3.55)
   const rooms=wings(s,seed)
   for(const side of [-1,1]){
     barrier(q(-12,12*side),q(12,12*side),y,3.55)
@@ -222,6 +261,7 @@ export function ticketHall(kit,axis,hole){
       barrier(q(x-width/2,z),q(x-1.07,z),y,3.55)
       barrier(q(x+1.07,z),q(x+width/2,z),y,3.55)
       m.box(q(x,z),y+2.37,2.2,1.18,.17,style.trim,T.enamel,u,true)
+      if(style.tube)oldFront(kit,axis,side,x,width,i)
       bayDoor(kit,axis,kind,i,x,z)
       fitBay(kit,axis,kind,x,side,width)
     }

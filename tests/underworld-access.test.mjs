@@ -1,0 +1,45 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {World} from '../Elsewhere/src/world.js'
+import {Land} from '../src/tiles.js'
+import {Game} from '../src/game.js'
+import {add,basis,centerBox,dist,lerp,mix,sub,tile,unit} from '../src/geo.js'
+import {roadSpace} from '../src/roadside.js'
+import {stationPath} from '../src/underworld-station.js'
+
+test('street props clear the oriented headhouse and pavement approach across sector seams',()=>{
+  const entry=[64.2,0],u=[.8,.6],q=basis(entry,u)
+  const station={entry,centre:q(32,0)}
+  const exit={p:[entry],underworld:{kind:'entrance',station}}
+  const clear=roadSpace({box:centerBox([0,0],64),fs:[],stations:[exit]})
+  assert.equal(clear(q(-1.8,0),.12),false)
+  assert.equal(clear(q(7.8,2.9),.12),false)
+  assert.equal(clear(q(4,-1.2),.35),false)
+  assert.equal(clear(q(4,-3),.35),true)
+  assert.equal(clear(q(-4,0),.12),true)
+})
+
+const world=new World('Halcyon'),land=new Land(world)
+for(const [obstacle,id,centre] of [
+  ['lamp','p0/0/0/metro/transit6.0/stop86',[-4479.84,-10350.47]],
+  ['garden fence','p0/0/34/underworld/0/stop5',[17582.53,1824369.35]]
+])test('the first metro flight is clear of the '+obstacle+' in both directions',()=>{
+  const s=world.query(centerBox(centre,8),19).find(f=>f.underworld?.id===id).underworld
+  const start=add(s.entry,unit(sub(s.entry,s.centre)),1.5)
+  const g=new Game({seed:world.seed,town:s.town,p:start,centre,yaw:0},{mode:'survival',nonce:2})
+  const path=[[start,s.ground],...stationPath(s).slice(0,3)]
+  for(const [p] of path)if(!g.space.get(p))g.integrate(land.generate(...p.map(tile),0,'survival'))
+  g.p=start
+  g.y=g.space.ground(start)
+  path.push(...path.slice(0,-1).reverse())
+  for(let i=1;i<path.length;i++){
+    const [a,y]=path[i-1],[b,h]=path[i],n=Math.ceil(dist(a,b)/.16)
+    for(let j=1;j<=n;j++){
+      const p=lerp(a,b,j/n)
+      g.p=g.space.move(g.p,sub(p,g.p),g.y,.33,1.74)
+      g.y=g.footing(.033)
+      assert.ok(dist(g.p,p)<.024,s.name+' blocked at '+p)
+      assert.ok(Math.abs(g.y-mix(y,h,j/n))<.65,s.name+' lost footing at '+p)
+    }
+  }
+})

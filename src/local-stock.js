@@ -74,6 +74,35 @@ const pantry=asList('milk eggs cheese apple sausage pear greens')
 const till=asList('coins coins ticket letter cell')
 const food=new Set(['grocery','pub','restaurant','butcher','coffee','bakery','farm'])
 
+// Underground reserves supplement the normal bag, never reroll it.
+// Curate from the playable roster so vaults cannot roll a starter pistol.
+const responseGear=['fw030','fw060','fw069','fw091','fw094','fw099','fw190']
+const relief={
+  medical:['kit','serum'],food:['tonic','kit','cell','lure'],
+  clothes:['boots','vest','ruck','trainers'],tools:['service','sword','gloves','lure'],
+  parts:['cell','radio','fuse','lure'],crate:['vest','grenade','serum'],
+  bag:['serum','kit','ruck','vest','book','lure']
+}
+function metroStock(f,stock,seed){
+  const r=random(hash(f.id+'/relief',seed))
+  if(f.stock==='vaultArms'){
+    stock(r.pick(responseGear));stock('ammo',r.int(76,110))
+    stock('vest');stock('grenade',r.int(2,4));stock('kit')
+  }else if(f.stock==='vaultRescue'){
+    stock('ruck');stock('sword');stock('serum',2);stock('kit',2)
+    stock('cell',r.int(2,4));stock('ammo',r.int(28,44))
+  }else if(f.stock==='response'){
+    stock(r.pick(responseGear));stock('ammo',r.int(24,42))
+    stock(r.pick(['vest','ruck','kit','serum']))
+  }else if(f.stock==='civilDefence'){
+    stock('ammo',r.int(28,42));stock('kit');stock('serum')
+  }else if(f.stock==='metro'){
+    const extra=r.pick(relief[f.kind]??relief.bag)
+    stock(extra,extra==='cell'?2:1)
+    if(r()<.35)stock('ammo',r.int(8,17))
+  }
+}
+
 export function identity(room){
   const place=placeKind(room)
   return place==='home'?homeStory(room):place
@@ -132,6 +161,7 @@ export function addStock(f,base,seed){
     stock('ammo',reserve.int(16,28))
     stock(reserve.pick(['vest','ruck','kit','serum']))
   }
+  if(f.metro)metroStock(f,stock,seed)
   // An independent roll leaves the original shelf and delivery draws intact.
   const motor=f.company===0||place==='auto',car=f.kind==='car'
   if(motor||car||place==='hardware'){

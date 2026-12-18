@@ -116,3 +116,35 @@ test('a graded tunnel retains each segment of the line and excludes a crossing a
   assert.equal(plan.strokes.filter(s=>s.colour===westLine.colour).length,2)
   assert.ok(!plan.strokes.some(s=>s.colour===eastLine.colour))
 })
+
+test('shelter walls and floors only appear through an open door or from inside, even across a seam',()=>{
+  const {g,west}=interchange(),el=canvas()
+  const refuge='station/refuge'
+  west.underground.push({...surface('station/floor4',rect([82,0],[1,0],10,4),-14),refuge})
+  west.solids.push({a:[77,-2],b:[87,-2],y:-14,h:3,r:.1,metro:true,refuge})
+  west.doors.push({id:refuge,p:[78,0],out:[-1,0]})
+  g.integrate(west)
+  g.y=-14;g.p=[77.5,0]
+  assert.equal(metroLocation(g).refuge,undefined,'the doorstep is still outside')
+  minimap(g,el)
+  const plan=el.events.sheets[0].sheet.events
+  const count=plan.fills.length
+  const walls=()=>plan.strokes.findLast(s=>s.colour==='#e4eddc').points
+  assert.deepEqual(walls(),[])
+  function repaint(shown){
+    plan.fills.length=0
+    minimap(g,el)
+    assert.ok(shown?plan.fills.length>count:plan.fills.length===count)
+    assert.equal(walls().length,shown?2:0)
+  }
+  g.space.open.add(refuge);repaint(true)
+  g.space.blocked.add(refuge);repaint(false)
+  g.space.open.delete(refuge);g.space.blocked.delete(refuge)
+  g.p=[80,0]
+  assert.equal(metroLocation(g).refuge,refuge)
+  repaint(true)
+  const n=plan.resets
+  g.p=[81,0];minimap(g,el)
+  assert.equal(plan.resets,n,'walking within a shelter reuses the same raster')
+  g.p=[75,0];repaint(false)
+})

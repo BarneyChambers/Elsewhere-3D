@@ -57,6 +57,28 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u){
     for(const h of [.61,.77,1.83])n.beam(start(4.82*s,h),end(4.82*s,h),h>1?.094:.041,
       h>1?0x8a604a:0x292e34,h>1?T.rust:T.metal,6)
     n.box(point(4.86*s,.14),altitude(.14)+.49,.11,1.52,.18,0x64625f,T.metal,u)
+    if(t.lining==='bored'||t.lining==='brick'){
+      // Curved enamel repairs on the spring line of the older cast rings.
+      for(const edge of [.32,1.34]){
+        const x=4.965*s
+        m.quad(start(x,edge),start(x,edge+.105),end(x,edge+.105),end(x,edge),stripe,T.enamel,len/2,1)
+      }
+    }
+    if(s===-1&&bay===2){
+      const box=point(-4.67,.56),level=altitude(.56)
+      n.box(box,level+1.1,.9,.69,.27,0x504e48,T.rust,u)
+      n.box(point(-4.51,.56),level+1.21,.73,.43,.06,0x282c29,T.louver,u)
+      for(let i=0;i<3;i++){
+        const x=.47+i*.07
+        n.beam(at(point(-4.65,x),altitude(x)+1.1),at(point(-4.65,x+.014),altitude(x+.014)+.61),.037,0x1d2528,T.metal,5)
+      }
+    }
+    if(s===1&&roll(seed,index+206)<.44){
+      const end=point(4.41,.73)
+      n.beam(start(4.81,1.84),at(point(4.21,.49),altitude(.49)+1.21),.027,0x221e1d,T.metal,4)
+      n.beam(at(point(4.21,.49),altitude(.49)+1.21),at(end,altitude(.73)+1.49),.027,0x221e1d,T.metal,4)
+      n.beam(at(end,altitude(.73)+1.49),at(point(4.81,1),altitude(1)+1.84),.027,0x221e1d,T.metal,4)
+    }
   }
   const p=point(4.53),h=altitude(.5)
   if(!(index%2)){
@@ -70,8 +92,9 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u){
     m.box(point(-4.71),h+1.06,2.42,.61,.08,stripe,T.enamel,u)
     tile.label(point(-4.65),u,h+1.14,2.16,.39,label,stripe,1,{glow:true,ink:0xfff3b4})
   }
-  if(index%17===1){
+  if(index%11===4){
     const signal=point(-3.98)
+    tile.lights.push({p:point(-3.8),y:h+2.13,metro:true,signal:true,kind:'beacon',ink:0xff1408})
     m.pole(signal,h,1.75,.054,0x4c5351,T.metal)
     m.box(signal,h+1.51,.24,.94,.39,0x222726,T.metal,u)
     for(const s of [-1,1])for(let k=0;k<3;k++){
@@ -81,7 +104,7 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u){
   }
   // Drainage failures run across several bays. Loose material stays
   // against one wall, leaving the middle service path open in both directions.
-  if(roll(seed,Math.floor(index/4)+392)<.16){
+  if(roll(seed,Math.floor(index/4)+392)<.21||index%11===4){
     m.quad(start(3.86,.058),end(3.86,.058),end(-4,.058),start(-4,.058),0x466063,T.pool,len/3,3,[0,1,0])
     for(let i=0;i<6;i++){
       const f=roll(seed,index*11+i)
@@ -91,7 +114,7 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u){
   if(index%13===6){
     const id=t.id+'/bay'+index
     tile.metroSites.push({station:{id,history:'disused',capacity:12,name:t.line.name,platforms:[]},
-      spots:[{kind:'tunnel',p:point(-1.3),y:h}]})
+      spots:[{kind:'tunnel',p:point(-1.3),y:h},{kind:'tunnel',p:point(1.5),y:h}]})
   }
 }
 

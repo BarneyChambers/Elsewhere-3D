@@ -1,3 +1,4 @@
+import {metroAccess} from './roadside.js'
 import {add,sub,dot,dist2,unit,clamp,hash,random,pad,hits,inside,inShape,segDist2,segments,width,lane,street,water,vergeWalk} from './geo.js'
 
 export const domestic=new Set(['house','detached','semidetached_house','residential','bungalow','terrace','farm','apartments','cabin','dormitory'])
@@ -65,6 +66,7 @@ export function plot(tile,door){
   // Keep equally deep strips in a street of terraced homes, even if
   // side gardens do not fit. The gate is always left navigable.
   function clear(p,margin=.22,own=true){
+    if(metroAccess(tile,p,margin))return false
     // Short fence runs can sample the same frontage hundreds of times.
     // Discard distant segments in the broad phase before any projection.
     const x0=p[0]-margin,x1=p[0]+margin,z0=p[1]-margin,z1=p[1]+margin

@@ -332,7 +332,8 @@ export class Game extends Survival{
         }
       }else if(!this.flight)this.round.size||=this.enemies.filter(z=>z.hp>0).length+this.stats.kills
     }
-    else if(this.mode==='survival'&&!this.flight&&!this.serverReplica){
+    // A field visit chooses its actual elevation after the street is ready.
+    else if(this.mode==='survival'&&!this.flight&&!this.serverReplica&&!this.firstVisit){
       for(const d of a.sectors.values())this.horde.seedArea(d)
     }
     this.horde.count=this.enemies.filter(z=>z.hp>0).length

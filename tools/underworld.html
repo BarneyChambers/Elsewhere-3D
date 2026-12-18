@@ -38,16 +38,19 @@ footer a:hover{color:#ffcf76}#build{font:12px monospace;margin-left:auto;color:#
 <h1 id="name"></h1><div id="condition"></div>
 <a id="start" target="_blank" rel="noopener">Start near this station ↗</a>
 <small>Choose Survival in the game for infected and supplies. Look for the street entrance nearby.</small>
-<h2>Platform depths</h2><div id="levels"></div>
+<h2>Depth below station centre</h2><div id="levels"></div>
 <h2>Walking route from here</h2><select id="dest" aria-label="Destination station"></select><div id="route" aria-live="polite"></div>
 </aside></main>
-<footer><strong>Explore visits</strong><span>Halcyon</span>
+<footer><strong><a href="Elsewhere%203D.html?capture=off&amp;visit=metro-outbreak">Survival · Northwick ↗</a> &nbsp; <a href="Elsewhere%203D.html?capture=off&amp;visit=metro-siege">Stonview horde ↗</a></strong><span>Explore</span>
 <a href="Elsewhere%203D.html?capture=off&amp;visit=metro-street">Street</a>
 <a href="Elsewhere%203D.html?capture=off&amp;visit=metro-hall">Hall</a>
 <a href="Elsewhere%203D.html?capture=off&amp;visit=metro-platform">Platform</a>
 <a href="Elsewhere%203D.html?capture=off&amp;visit=metro-train">Train</a>
 <a href="Elsewhere%203D.html?capture=off&amp;visit=metro-bore">Tunnel</a>
-<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-transfer">Дубицы · deep transfer</a><span id="build"></span></footer>
+<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-modern">Modern</a>
+<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-tile">Tile</a>
+<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-refuge">Refuge</a>
+<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-transfer">Deep transfer</a><span id="build"></span></footer>
 <script>
 'use strict'
 const survey=/*SURVEY*/
@@ -94,7 +97,7 @@ function plan(){
     if(legs.at(-1)?.line!==e.line)legs.push({i,line:e.line,count:0})
     const leg=legs.at(-1);leg.count++;leg.b=b
   }
-  put('route',(length/1000).toFixed(2)+' km along track · '+(legs.length-1)+' changes')
+  put('route',(length/1000).toFixed(2)+' km along track · '+(legs.length-1)+((legs.length-1)===1?' change':' changes'))
   for(const {line,b,count} of legs){
     const d=document.createElement('div')
     d.style.borderColor=L[line].colour

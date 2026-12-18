@@ -1,5 +1,5 @@
 import {isBike} from './cycles/catalogue.js'
-import {SIZE,HALF,GRID,TAU,tile,street,width,water,dist,basis,sub,unit,middle} from './geo.js'
+import {SIZE,HALF,GRID,TAU,tile,street,width,water,dist,basis,sub,unit,middle,dot} from './geo.js'
 
 // The chart is north up like the field map. One sector across on foot,
 // two behind the wheel. CSS can resize it without repainting the sectors.
@@ -186,6 +186,17 @@ export function metroLocation(g){
   const floor=g.space.metro?.(g.p,g.y)
   if(!floor)return null
   const {id,y}=floor,depth=Math.max(0,Math.round(g.space.height(g.p)-y))
+  const sector=g.space.get(g.p),refuge=sector?.underground?.find(s=>s.id===id)?.refuge
+  if(refuge){
+    // The first strip of shelter floor starts just outside the locked
+    // door. Keep the plan secret until the player actually passes it.
+    let door,title='Underground'
+    for(const d of g.space.metroSectors){
+      door??=d.doors.find(f=>f.id===refuge)
+      for(const s of d.metroStops||[])if(refuge===s.id+'/refuge')title=s.name
+    }
+    if(!door?.out||dot(sub(g.p,door.p),door.out)<0)return {y,depth,title,label:'Refuge',refuge}
+  }
   for(const d of g.space.metroSectors)for(const s of d.metroStops||[]){
     if(!id.startsWith(s.id+'/floor'))continue
     const index=s.platforms.findIndex(p=>Math.abs(p.y+.3-y)<.65)
@@ -196,7 +207,7 @@ export function metroLocation(g){
     }else if(Math.abs(y-s.y-6.3)<.65)label='Ticket hall · ↓ '+s.platforms[0].line.ref
     return {y,depth,title:s.name,label}
   }
-  const tunnel=g.space.get(g.p)?.features.find(f=>f.id===id)?.underworld
+  const tunnel=sector?.features.find(f=>f.id===id)?.underworld
   return {y,depth,title:tunnel?'Metro tunnel':'Underground',label:tunnel?.ref||''}
 }
 
@@ -208,8 +219,16 @@ function chevron(c,q,x,r,colour){
   c.lineWidth=r*.55;c.strokeStyle=colour;c.stroke()
 }
 const metroPx=5,planSide=480
-function printPlan(card,sectors,x,z,y){
+function revealed(space,metro,id){
+  return metro.refuge===id||space.open.has(id)&&!space.blocked.has(id)
+}
+function printPlan(card,sectors,x,z,y,space,metro){
   const {c}=card,o=[x/metroPx,z/metroPx],lines=new Map(),stairs=[]
+  const refuges=card.refuges=new Map()
+  function hidden(id){
+    if(!refuges.has(id))refuges.set(id,revealed(space,metro,id))
+    return !refuges.get(id)
+  }
   c.setTransform(1,0,0,1,0,0)
   c.fillStyle='#0c1922';c.fillRect(0,0,planSide,planSide)
   c.setTransform(metroPx,0,0,metroPx,planSide/2,planSide/2)
@@ -218,6 +237,7 @@ function printPlan(card,sectors,x,z,y){
   for(const d of sectors)for(const s of d.underground){
     const {a,b,start,end=start}=s.structure
     if(y<Math.min(start,end)-1.6||y>Math.max(start,end)+1.6)continue
+    if(s.refuge&&hidden(s.refuge))continue
     const line=lines.get(s.id)
     if(!line&&a&&Math.abs(start-end)>.24*dist(a,b)){
       stairs.push(s)
@@ -241,6 +261,7 @@ function printPlan(card,sectors,x,z,y){
   c.beginPath()
   for(const d of sectors)for(const wall of d.solids){
     if(!wall.metro||wall.door||wall.y>y+1.5||wall.y+wall.h<y+.15)continue
+    if(wall.refuge&&hidden(wall.refuge))continue
     path(c,[wall.a,wall.b],o)
   }
   c.lineWidth=.61;c.strokeStyle='#e4eddc';c.stroke()
@@ -261,6 +282,9 @@ function gatherPlan(chart,canvas,g,metro,x,z){
   const card=chart.plan??=paperTile(chart,canvas,planSide)
   const y=Math.round(metro.y*2)/2,margin=(planSide-side)/2
   let changed=!card.stamp||card.y!==y||Math.abs(card.x-x)>margin||Math.abs(card.z-z)>margin
+  if(!changed)for(const [id,shown] of card.refuges){
+    if(shown!==revealed(g.space,metro,id)){changed=true;break}
+  }
   if(!changed){
     let count=0
     for(const d of g.space.metroSectors){
@@ -273,7 +297,7 @@ function gatherPlan(chart,canvas,g,metro,x,z){
     const sectors=[],extent=HALF+planSide/(2*metroPx)+36
     for(const d of g.space.metroSectors)
       if(Math.abs(d.origin[0]-x/metroPx)<extent&&Math.abs(d.origin[1]-z/metroPx)<extent)sectors.push(d)
-    printPlan(card,sectors,x,z,y)
+    printPlan(card,sectors,x,z,y,g.space,metro)
     card.sectors=new WeakSet(g.space.metroSectors)
     card.count=g.space.metroSectors.size
     card.x=x;card.z=z;card.y=y;card.stamp=++chart.stamp

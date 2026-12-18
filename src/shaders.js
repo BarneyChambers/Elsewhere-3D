@@ -2759,7 +2759,22 @@ void main(){
  #endif
  // Fade the surface sky and reflections down the entry flight. Keep signs,
  // emergency pools, muzzle flashes and the player's torch independent.
+ float damp=0.;
  if(burial>.0&&emissive<=.0){
+   #ifndef TERRAIN
+   // Seepage streaks down the lining, breaks up on the ballast and catches
+   // the actual local lamps. No screen reflection or extra render pass.
+   bool lining=m==0||m==2||m==5||m==12||m==50||m==80||m==97;
+   if(d<44.&&(lining||m==4||m==62||m==121||m==93||m==95)){
+     vec2 seam=worldXZ+vec2(.53,-.44)*vp.y;
+     float dampPatch=noise2(seam*.54)+.32*noise2(seam*3.16);
+     float run=noise2(worldXZ*3.7+vp.y*.135);
+     float stain=smoothstep(.61,1.08,dampPatch*.72+.38*run);
+     float age=lining?.53:.22;
+     albedo*=mix(vec3(1.),vec3(.4,.29,.17),age*stain*burial);
+     damp=burial*(m==62?.93:(.07+.49*stain))*(1.-smoothstep(28.,44.,d));
+   }
+   #endif
    col=mix(col,albedo*ao*vec3(.094,.124,.155)*(.46+.54*hemi),burial);
  }
  if(beams.w>.5&&d<99.){
@@ -2844,6 +2859,10 @@ void main(){
        vec3 dir=v*inversesqrt(max(.00001,dot(v,v)));
        vec3 bulb=paintLight[j].xyz;
        col+=albedo*bulb*(fall*fall*pools[j].w)*(.35+.65*sat(dot(n,dir)));
+       if(damp>.0){
+         float reflectedLamp=smoothstep(.926,.999,dot(reflected,dir));
+         col+=bulb*(damp*reflectedLamp*reflectedLamp*(.46+fresnel)*fall*pools[j].w);
+       }
        #ifdef TERRAIN
          ${shopReflections}
          float wetGlint=smoothstep(.893,.998,dot(reflected,dir));
