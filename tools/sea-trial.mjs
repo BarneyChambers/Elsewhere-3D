@@ -65,7 +65,7 @@ function cruise({key,tier}){
       peak=Math.max(peak,b.v)
       wet=Math.min(wet,b.depth-b.plan.draft)
       maxRoll=Math.max(maxRoll,Math.abs(b.roll))
-      if(stop&&Math.hypot(b.v,b.drift)<.001)return
+      if(stop&&!b.v&&!b.drift&&!b.spin)return
     }
     if(stop)assert.fail(key+' · failed to stop')
   }
@@ -73,7 +73,7 @@ function cruise({key,tier}){
   assert.ok(dist(point,b.p)>10&&peak>1,key+' · forward thrust')
   leg(1,{w:true,d:true})
   assert.ok(turn(0,b.yaw)>.025,key+' · heading')
-  const checkpoint={}
+  const checkpoint={p:g.p.slice()}
   boatSnapshot(g,checkpoint)
   const saved=JSON.parse(JSON.stringify(checkpoint))
   assert.ok(validFleet(saved),key+' · moving checkpoint')
