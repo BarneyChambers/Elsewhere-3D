@@ -30,6 +30,7 @@ export class Fleet{
   }
   sync(view,g,peerCar){
     const origin=view.origin,q=view.quality,fine=[11,17,23][q]**2,near=[24,38,56][q]**2,far=[88,126,169][q]**2
+    this.omitted=this.deferred=this.nearOmitted=0
     const bands=this.bands
     for(const b of bands)b.begin()
     const list=this.candidates
@@ -37,7 +38,9 @@ export class Fleet{
     const addCandidate=(v,drivable)=>{
       const d=dist2(g.p,v.p)
       if(d>far)return
-      list.push({v,d,drivable})
+      const priority=v.id!=null&&(v.id===g.driving||v.id===g.board?.id||v.id===g.partner?.board?.id||
+        v.id===g.prompt?.item?.id||'boot/'+v.id===g.prompt?.item?.id)
+      list.push({v,d,drivable,priority})
     }
     for(const tile of g.space.sectors.values())for(const v of tile.wrecks)addCandidate(v,false)
     // At the shared spawn, avoid drawing a second body over the same car.
@@ -57,20 +60,24 @@ export class Fleet{
     for(const v of Object.values(g.vehicles))if(!remote.has(v))addCandidate(v,true)
     if(g.traffic)for(const v of g.traffic.cars.values())addCandidate(g.traffic.pose(v),true)
     for(const v of Object.values(g.wreckage))addCandidate(v,false)
-    list.sort((a,b)=>a.d-b.d)
+    list.sort((a,b)=>Number(b.priority)-Number(a.priority)||a.d-b.d)
     const shadows=this.shadows
     shadows.begin(origin,g.p)
     let budget=[5,8,10][q]
-    for(const {v,d,drivable} of list){
+    for(const {v,d,drivable,priority} of list){
       const driver=v.id===g.driving
       const lod=driver||d<fine&&bands[0].count<[4,8,12][q]?0:
         d<near&&bands[1].count<[8,17,25][q]?1:2
       const band=bands[lod]
-      if(band.count>=band.capacity-12&&lod===2)continue
+      if(band.count>=band.capacity-12&&lod===2){
+        this.omitted++
+        if(priority||d<100)this.nearOmitted++
+        continue
+      }
       const key=band.key(v,!drivable)
       // Always draw the immediate foreground. Stream the outer street over
       // several frames when loading or fast-travelling into a busy district.
-      if(!band.records.has(key)&&!driver&&--budget<0&&d>10**2)continue
+      if(!band.records.has(key)&&!priority&&--budget<0&&d>10**2){this.deferred++;continue}
       const m=this.m
       // Tilt the body to the common terrain, including on graded mountain roads.
       if(v.ride===undefined||v.pitch===undefined||v.id===g.driving&&v.springY===undefined){

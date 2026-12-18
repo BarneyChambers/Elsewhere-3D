@@ -119,14 +119,16 @@ export class Plumes{
     return this.samples.get(e)
   }
   puff(x,y,z,noise,w,h,angle,heat,r,g,b,opacity){
-    if(this.count>=cap||opacity<=.005||w<=0)return
+    if(opacity<=.005||w<=0)return
+    if(this.count>=cap){this.omitted++;return}
     const i=this.count++
     this.centre.setXYZW(i,x,y,z,noise)
     this.shape.setXYZW(i,w,h,angle,heat)
     this.ink.setXYZW(i,r,g,b,opacity)
   }
   ribbon(x,y,z,u,v,w,width,r,g,b,opacity){
-    if(this.count>=cap||opacity<=.005)return
+    if(opacity<=.005)return
+    if(this.count>=cap){this.omitted++;return}
     const i=this.count++
     this.centre.setXYZW(i,x,y,z,width)
     this.shape.setXYZW(i,u,v,w,-2)
@@ -223,7 +225,7 @@ export class Plumes{
       if(e.source!=='fw174')return
     }
     if(!e.fast){
-      if(this.pieces.count>=6)return
+      if(this.pieces.count>=6){this.skippedPieces++;return}
       const p=this.pivot
       p.position.set(x,y,z);p.rotation.set(e.age*10,e.age*7,e.age*5)
       p.updateMatrix()
@@ -272,6 +274,7 @@ export class Plumes{
     const {mesh,pieces}=this,light=view.uniforms.blastLight.value
     const motion=view.settings.motion!==false
     this.count=pieces.count=this.shown=0;light.w=0
+    this.omitted=this.skippedOutlets=this.skippedPieces=0
     this.stream(g,view)
     view.peerView?.drawBursts?.(this,view,g)
     for(const e of g.effects.flying)if(dist2(e.p,g.p)<140**2)this.trail(e,view)
@@ -341,7 +344,10 @@ export class Plumes{
     }
     if(view.tiles)for(const t of view.tiles.values()){
       if(!t.group.visible||!t.d.outlets?.length)continue
-      for(const s of t.d.outlets)if(this.count<cap)this.chimney(view,g,s)
+      for(const s of t.d.outlets){
+        if(this.count<cap)this.chimney(view,g,s)
+        else this.skippedOutlets++
+      }
     }
     pieces.visible=pieces.count>0
     if(pieces.visible)pieces.instanceMatrix.needsUpdate=true

@@ -179,3 +179,31 @@ test('a moving peer joins the existing vehicle batch without overwriting a local
   const matrix=band.solid.mesh.getMatrixAt(record.solid.row,new Matrix4())
   assert.equal(matrix.elements[12],28)
 })
+
+test('vehicle display limits count deferred assemblies separately and keep the chosen boot',()=>{
+  const fleet=new Fleet(),drawn=[]
+  let warm=true
+  fleet.bands=[15,31,240].map(capacity=>({
+    capacity,records:{has:()=>warm},key:v=>v.id,
+    begin(){this.count=0},flush(){},
+    add(key){this.count++;drawn.push(key)}
+  }))
+  fleet.touring={sync(){}}
+  const view={quality:2,origin:[0,0]}
+  const vehicles=Array.from({length:246},(_,i)=>({id:'car'+i,p:[60+i*.1,0],y:0,u:[1,0],yaw:0,
+    springY:0,ride:0,pitch:0,bank:0,model:1}))
+  const g={time:1,p:[0,0],vehicles,space:{sectors:new Map()},wreckage:{},prompt:{item:{id:'boot/car245'}}}
+  fleet.sync(view,g)
+  assert.equal(drawn.length,228)
+  assert.equal(drawn[0],'car245')
+  assert.equal(fleet.omitted,18)
+  assert.equal(fleet.nearOmitted,0)
+  assert.equal(fleet.deferred,0)
+  drawn.length=0
+  warm=false
+  fleet.sync(view,g)
+  assert.equal(drawn[0],'car245')
+  assert.equal(drawn.length,11)
+  assert.equal(fleet.deferred,235)
+  assert.equal(fleet.omitted,0)
+})

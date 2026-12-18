@@ -28,7 +28,7 @@ export function buildEntrance(kit,q,u){
   const face=(x,z,h,w,d,text,c=ink,colour=white,metro='text',axis=v,side=1)=>{
     const style={ink:colour,glow:true,metro}
     if(metro==='name')style.routes=s.lines.slice(0,3).map(l=>[l.ref,l.colour])
-    tile.label(q(x,z),axis,y+h,w,d,text,c,side,style)
+    tile.label(q(x,z),axis,y+h,w,d,text,c,side,style,true)
   }
   const b={...kit,q,u,v,y,type,iron,trim,bright,line,point,box,face}
   for(const z of [-1,3])tile.solid(q(0,z),q(8,z),y-.24,1.4,null,.146)

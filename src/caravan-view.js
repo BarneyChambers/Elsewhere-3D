@@ -62,6 +62,7 @@ export class TouringFleet{
       if(d<limit*limit)order.push({t,d})
     }
     order.sort((a,b)=>a.d-b.d)
+    this.omitted=Math.max(0,order.length-18)
     const count=Math.min(order.length,18)
     for(let i=0;i<count;i++){
       const {t,d}=order[i],near=d<fine*fine

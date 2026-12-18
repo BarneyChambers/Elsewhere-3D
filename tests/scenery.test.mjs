@@ -131,3 +131,37 @@ test('street batches keep separate camera, sun and mirror prefixes including sca
   sync()
   assert.equal(draw(-1,2),undefined)
 })
+
+test('overflow keeps the same closest fittings and street obstacles in both sector orders',()=>{
+  const {game,view,scene,group,sync,x,versions}=sample()
+  const far=Array.from({length:320},(_,i)=>planter(11+i*.2))
+  const sectors=[['far',{origin:[64,0],scenery:far}],['near',{origin:[0,0],scenery:[planter(2)]}]]
+  const room={y:1,fittings:[{...planter(1.5),model:'planter'}]}
+  view.interiors.set(room,{mesh:{visible:true}})
+  game.y=1
+  let first
+  for(const order of [sectors,sectors.slice().reverse()]){
+    game.space.sectors=new Map(order)
+    sync()
+    assert.equal(group.count,256)
+    assert.equal(scene.omitted,66)
+    assert.equal(scene.nearOmitted,0)
+    assert.equal(x(0),1.5)
+    assert.equal(x(1),2)
+    const current=Array.from({length:256},(_,j)=>x(j))
+    if(first)assert.deepEqual(current,first)
+    else first=current
+    const v=versions()
+    sync()
+    assert.deepEqual(versions(),v)
+    assert.ok(group.queue.every(r=>!r.room&&!r.prop))
+  }
+  game.p=[71,1]
+  sync()
+  assert.ok(x(0)>70)
+  game.space.sectors.clear()
+  view.interiors.clear()
+  sync()
+  assert.equal(scene.omitted,0)
+  assert.equal(group.queue.length,0)
+})

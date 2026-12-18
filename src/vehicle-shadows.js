@@ -15,15 +15,16 @@ export class VehicleShadows{
     this.count=0
   }
   begin(origin,p){
+    this.omitted=0
     const x=Math.round((p[0]-origin[0])/8)*8,z=Math.round((p[1]-origin[1])/8)*8
     this.dirty=x!==this.anchor.x||z!==this.anchor.y
     this.anchor.set(x,z,this.anchor.z)
     this.count=0
   }
   add(x,y,z,v,fit){
-    if(this.count>=limit)return
     const dx=x-this.anchor.x,dz=z-this.anchor.y
     if(dx*dx+dz*dz>123*123)return
+    if(this.count>=limit){this.omitted++;return}
     const a=this.record,i=4*grid+12*this.count++
     a[0]=x;a[1]=z;a[2]=v.u[0];a[3]=v.u[1]
     a[4]=y;a[5]=v.pitch||0;a[6]=fit?.cycle&&!fit.sidecar?0:v.bank||0;a[7]=fit?.centreWheel||fit?.sidecar?-fit.z:fit?.z??.929
@@ -47,6 +48,7 @@ export class VehicleShadows{
   }
   finish(){
     if(!this.dirty&&this.count===this.anchor.z)return
+    this.cellOmissions=0
     this.anchor.z=this.count
     if(!this.count)return
     const a=this.data
@@ -58,7 +60,10 @@ export class VehicleShadows{
       const top=Math.max(0,16+Math.floor((z-r)/8)),bottom=Math.min(31,16+Math.floor((z+r)/8))
       for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
         const s=(j*side+i)*4
-        for(let n=s;n<s+4;n++)if(!a[n]){a[n]=id;break}
+        let slot=s
+        while(slot<s+4&&a[slot])slot++
+        if(slot<s+4)a[slot]=id
+        else this.cellOmissions++
       }
     }
     this.texture.needsUpdate=true

@@ -98,7 +98,7 @@ export class RagdollAtlas{
     return sample
   }
   writeFrozen(frame){
-    if(this.count>=this.slots.length)return -1
+    if(this.count>=this.slots.length){this.omitted=(this.omitted||0)+1;return -1}
     const slot=this.slots[this.count],row=this.start+this.count++
     if(slot.body!==frame){
       slot.body=frame
@@ -110,7 +110,7 @@ export class RagdollAtlas{
   // Convert joint motion back to skin matrices relative to the actor's
   // floating origin. Transport twist down each limb from the parent bone.
   write(z){
-    if(this.count>=this.slots.length)return -1
+    if(this.count>=this.slots.length){this.omitted=(this.omitted||0)+1;return -1}
     const body=z.ragdoll,slot=this.slots[this.count],row=this.start+this.count++
     if(slot.body===body&&slot.revision===body.rev)return row
     const source=body.source??=this.capture(z,true)

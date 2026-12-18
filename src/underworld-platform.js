@@ -319,7 +319,7 @@ function indicators(kit,level,q,colour,index){
     for(const k of [-1,1])m.pole(q(x,z+k*1.64),y+3.56,.67,.038,steel,T.metal)
     for(const face of [-1,1]){
       const label=(offset,width,text,c,ink,glow=true)=>tile.label(q(x-face*.092,z+face*offset),v,
-        y+2.89,width,.596,text,c,face,{ink,glow})
+        y+2.89,width,.596,text,c,face,{ink,glow},true)
       label(-1.246,1.51,code,colour,ivory)
       if(face===end)label(.784,2.42,dest?'↑  '+dest:'TERMINUS',black,ivory)
       else label(.784,2.42,'↑   EXIT',yellow,black,false)

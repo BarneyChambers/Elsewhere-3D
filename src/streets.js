@@ -134,9 +134,9 @@ export function stop(tile,p,u,f){
   m.pole(p,y,3.08,.05,0x383d3c,T.metal)
   tile.solid(p,p,y,3.08,null,.05)
   m.box(p,y+2.23,.83,.85,.1,0x99452f,T.metal,u,true)
-  tile.label(add(p,v,-.061),u,y+2.36,.8,.54,'BUS',0x883e28,-1)
+  tile.label(add(p,v,-.061),u,y+2.36,.8,.54,'BUS',0x883e28,-1,null,true)
   m.panel(add(p,v,-.065),u,y+1.12,.48,.77,0xd4d0b8,T.paper)
-  if(f.tags.name)tile.label(add(p,v,-.061),u,y+2.14,1.26,.24,f.tags.name,0x293635,-1)
+  if(f.tags.name)tile.label(add(p,v,-.061),u,y+2.14,1.26,.24,f.tags.name,0x293635,-1,null,true)
   bench(tile,b,u,f.id)
   for(const s of [-1,1])m.pole(add(add(b,u,s*1.31),v,.53),y,2.36,.065,0x364840,T.metal)
   m.box(b,y+2.35,3.01,.134,1.62,0x384639,T.metal,u,true)
@@ -185,7 +185,7 @@ function notice(tile,p,u,id,r,text){
   m.pole(p,y,2.66,.042,0x4c5250,T.metal,6)
   const w=clamp(text.length*.123,1.55,3.3)
   m.box(p,y+2.13,w,.461,.067,0x293a35,T.metal,u,true)
-  for(const s of [-1,1])tile.label(add(p,normal(u),.04*s),u,y+2.154,w-.045,.412,text,0x243c37,s)
+  for(const s of [-1,1])tile.label(add(p,normal(u),.04*s),u,y+2.154,w-.045,.412,text,0x243c37,s,null,true)
   tile.solid(p,p,y,2.5,null,.063)
 }
 export function crate(tile,p,u,y){
@@ -510,4 +510,3 @@ export function ways(tile,f){
     }
   })
 }
-

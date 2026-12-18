@@ -135,3 +135,25 @@ test('a delayed worker message belongs to the preceding callback interval and ne
   assert.equal(a.budgets.waitingForGround,0)
   assert.equal(a.budgets.unattributedP95,36.7)
 })
+
+test('scene omissions report peaks separately from affected frames and never persist across frame reuse',()=>{
+  const {view,frame,report}=rig(false)
+  view.scenery={omitted:73,nearOmitted:1}
+  view.tiles=new Map([['a',{d:{omittedSigns:5}}],['b',{d:{omittedSigns:4,omittedDirections:1}}]])
+  frame(2600)
+  view.scenery.omitted=17
+  view.scenery.nearOmitted=0
+  frame(2610)
+  view.tiles.clear()
+  frame(2620)
+  const r=report()
+  assert.deepEqual(r.budgets.omissions,{
+    signs:{frames:2,peak:9},directions:{frames:2,peak:1},scenery:{frames:2,peak:73},nearScenery:{frames:1,peak:1}
+  })
+  assert.match(r.details['Peak omitted per frame'],/scenery 73/)
+  view.scenery.omitted=0
+  for(let i=0;i<310;i++)frame(2630+i*10)
+  const fresh=report()
+  assert.ok(fresh.frames.every(f=>!f.omitted))
+  assert.deepEqual(fresh.budgets.omissions,{})
+})

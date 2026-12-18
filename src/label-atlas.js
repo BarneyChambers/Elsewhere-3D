@@ -7,8 +7,27 @@ export class LabelAtlas{
     this.entries=entries
     this.lookup=new Map()
     this.used=[]
+    this.late=[]
+    this.omitted=this.criticalOmitted=0
   }
-  place(text,c,aspect,style){
+  // Keep the final four rows available until the route signs arrive.
+  // Remaining capacity goes back to ordinary signs before baking the tile.
+  submit(text,c,aspect,style,critical,paint){
+    if(!critical&&this.used.length>=maxRows-4){
+      this.late.push([text,c,aspect,style,paint])
+      return true
+    }
+    const cell=this.place(text,c,aspect,style,critical)
+    if(cell){paint(cell);return true}
+  }
+  finish(){
+    for(const [text,c,aspect,style,paint] of this.late){
+      const cell=this.place(text,c,aspect,style)
+      if(cell)paint(cell)
+    }
+    this.late.length=0
+  }
+  place(text,c,aspect,style,critical=false){
     const key=JSON.stringify([text,c,Math.round(aspect*100),style])
     const found=this.lookup.get(key)
     if(found)return found
@@ -17,7 +36,11 @@ export class LabelAtlas{
     const span=signHeight*Math.min(8,Math.max(2,Math.ceil(aspect*1.22)))
     let row=this.used.findIndex(x=>x+span<=signWidth)
     if(row===-1){
-      if(this.used.length===maxRows)return
+      if(this.used.length===maxRows){
+        this.omitted++
+        if(critical)this.criticalOmitted++
+        return
+      }
       row=this.used.length
       this.used.push(0)
     }

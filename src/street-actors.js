@@ -107,6 +107,7 @@ export class StreetActors{
     this.colour=new THREE.Color()
   }
   sync(view,g,n,peers){
+    this.omitted=this.peersOmitted=0
     this.fittings?.begin()
     for(const b of this.bands)b.count=b.fittedCount=0
     const q=view.quality,traffic=g.traffic
@@ -118,7 +119,7 @@ export class StreetActors{
       const v=traffic.pose(body),seed=hash(v.id,g.seedInt)
       const model=seed%4,lod=d<near?0:d<mid?1:2
       const b=this.bands[model*3+lod]
-      if(!b||b.count>=capacity)return
+      if(!b||b.count>=capacity){this.omitted++;return}
       let frame
       if(driver){
         const cabin=coachPlan(v)
@@ -152,7 +153,7 @@ export class StreetActors{
       const a=entry.sample
       const model=a.outfit==='female-mechanic'?1:a.outfit==='fisherman'?3:0
       const lod=entry.distance<mid?1:2,b=this.bands[model*3+lod]
-      if(!b||b.count>=capacity)continue
+      if(!b||b.count>=capacity){this.peersOmitted++;continue}
       const frame=a.dead?seat+3:a.air?seat+1:a.crouch?seat+2:a.speed>.1?entry.phase*frames:
         stride+g.time*.31%1*frames
       m.makeRotationY(Math.PI-a.yaw)
@@ -168,8 +169,17 @@ export class StreetActors{
       if(a.wardrobe)this.fittings.show(g,a,model,lod,b,i,m,a.wardrobe)
     }
     if(traffic){
-      for(const car of traffic.cars.values())show(car,true)
-      for(const person of traffic.people.values())show(person,false)
+      if(traffic.people.size+traffic.cars.size<=capacity){
+        for(const car of traffic.cars.values())show(car,true)
+        for(const person of traffic.people.values())show(person,false)
+      }else{
+        const list=this.candidates??=[]
+        for(const person of traffic.people.values())list.push({body:person,d:dist2(g.p,person.p)})
+        for(const car of traffic.cars.values())list.push({body:car,d:dist2(g.p,car.p),driver:true})
+        list.sort((a,b)=>a.d-b.d)
+        for(const entry of list)show(entry.body,!!entry.driver)
+        list.length=0
+      }
     }
     for(const b of this.bands){
       b.visible=b.count>b.fittedCount

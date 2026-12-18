@@ -1,5 +1,9 @@
 # Measuring performance in Elsewhere 3D
 
+Run **node tools/scene-survey.mjs** to replay a nine-sector area at 16 sites and three quality levels, then reverse sector order. It checks nearby scenery and direction signs and emits JSON. The CPU replay includes every room fitting. Use the offline benchmark for actual frame timing.
+
+In a timing export, **budgets.omissions** reports peak counts and affected frames for each limit. Signs are counted across loaded sectors. **directions** is the wayfinding subset. **assembling** counts vehicles waiting for a model. **nearScenery**, **nearVehicles** and **nearInfected** flag interactive or close-range losses. A shadow cell can reject multiple records from the same vehicle. Debris reports skipped sites separately from skipped fragments. Empty categories are absent. Check the per-frame counts before drawing conclusions about individual objects.
+
 Run **pnpm review:recovery** after building the offline game. It interrupts the preview, street, atlas travel, photo mode and Horde using a separate browser profile. Compare the context event and ready times in recovery.json. The overlay stays visible while programs relink. The first valid frame must survive presentation before the destination replaces the previous checkpoint. A second loss invalidates the earlier work. A failed arrival leaves the last saved game available.
 
 ## Play test

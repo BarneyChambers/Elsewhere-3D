@@ -300,12 +300,14 @@ class Sector {
       if(h<=1.25)this.solids.at(-1).shape=ps
     }
   }
-  label(p,u,y,w,h,text,c,side=-1,style=null){
+  label(p,u,y,w,h,text,c,side=-1,style=null,route=false){
     if(!text)return
     const aspect=style?.vertical?h/w:w/h
     const atlas=this.labelAtlas??=new LabelAtlas(this.labels)
-    const cell=atlas.place(text,c,aspect,style)
-    if(!cell)return
+    const critical=!!(route||style?.metro||style?.routes||/[←→↑↓]/.test(text))
+    return atlas.submit(text,c,aspect,style,critical,cell=>this.signPanel(cell,p,u,y,w,h,side,style))
+  }
+  signPanel(cell,p,u,y,w,h,side,style){
     const v=side===1?u:[-u[0],-u[1]]
     // Half-texel inset keeps adjacent sign colours out of the outer pixels.
     const ox=(cell.x+.5)/signWidth,oy=1-(cell.y+signHeight-.5)/signWidth
@@ -431,7 +433,12 @@ class Sector {
     }
   }
   finish(mask){
+    this.labelAtlas?.finish()
     const out={caravans:holidayTraffic(this),base:this.base.bake(),near:this.near.bake(),glass:this.glass.bake(),mask,features:mapRecords(this.fs,this.box,this.canyons)}
+    if(this.labelAtlas?.omitted){
+      out.omittedSigns=this.labelAtlas.omitted
+      out.omittedDirections=this.labelAtlas.criticalOmitted
+    }
     if(this.underground?.length)out.underground=this.underground
     if(this.metroStops)out.metroStops=this.metroStops
     if(this.cutouts?.length)out.cutouts=this.cutouts

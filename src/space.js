@@ -230,7 +230,7 @@ export class Space{
     d.rivers=d.features.filter(f=>f.kind==='area'&&water(f.tags))
     d.channels=d.features.filter(f=>f.tags.intermittent!=='yes'&&openChannel(f))
     d.falls=d.features.filter(f=>f.fall)
-    d.roads=d.features.filter(f=>!f.transit&&f.kind==='line'&&(f.tags.highway||f.tags.aeroway||f.tags.man_made==='pier'))
+    d.roads=d.features.filter(f=>!f.transit&&!f.boardingPath&&f.kind==='line'&&(f.tags.highway||f.tags.aeroway||f.tags.man_made==='pier'))
     d.waterAccess=d.roads.filter(f=>!f.isle&&!f.pass&&(f.tags.bridge||f.tags.man_made==='pier'))
   }
   remove(k){

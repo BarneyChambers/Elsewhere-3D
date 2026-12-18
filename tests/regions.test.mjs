@@ -388,3 +388,22 @@ test('planting respects climate and stays fixed when a district reloads',()=>{
     assert.equal(planting(cold,{family:'glass'},p,1356,'garden'),'pine')
   }
 })
+
+test('a late direction board displaces only ordinary signs and releases spare rows',()=>{
+  const labels=[],sheet=new LabelAtlas(labels),painted=[]
+  for(let i=0;i<200;i++)sheet.submit('Shop '+i,0,8,null,false,cell=>painted.push(cell.text))
+  assert.ok(sheet.late.length>0)
+  for(let i=0;i<8;i++)sheet.submit('Road '+i,0,8,null,true,cell=>painted.push(cell.text))
+  sheet.finish()
+  assert.equal(sheet.late.length,0)
+  assert.equal(sheet.criticalOmitted,0)
+  assert.equal(painted.filter(v=>v.startsWith('Road')).length,8)
+  assert.equal(painted.length,168)
+  assert.equal(sheet.omitted,40)
+  sheet.submit('No space',0,8,null,true,()=>assert.fail())
+  assert.equal(sheet.criticalOmitted,1)
+  sheet.submit('Road 3',0,8,null,true,cell=>assert.equal(cell.text,'Road 3'))
+  assert.equal(sheet.omitted,41)
+  sheet.finish()
+  assert.equal(painted.length,168)
+})

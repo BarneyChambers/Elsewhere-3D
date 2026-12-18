@@ -76,6 +76,24 @@ function select(group,mesh,frustum,sphere){
   }
   mesh.count=count
 }
+// Keep the fast path in submission order, so still props do not require
+// another upload when the observer moves. Sort only saturated models,
+// considering outdoor and indoor instances together at the same origin.
+function orderProps(a,b){
+  return a.distance-b.distance||a.x-b.x||a.z-b.z||a.y-b.y||
+    (a.prop.theta||0)-(b.prop.theta||0)||(a.prop.tone||0)-(b.prop.tone||0)
+}
+function candidate(mesh,prop,room,game){
+  const index=mesh.pending++,p=prop.fall?.end||prop.p
+  const item=mesh.queue[index]??={}
+  item.prop=prop
+  item.room=room
+  item.x=p[0];item.z=p[1];item.y=room?.y??prop.fall?.y??prop.y
+  item.distance=dist2(game.p,p)+(item.y-(game.y??item.y))**2
+  if(prop.fall&&game.time<prop.fall.at+prop.fall.life)
+    item.distance=Math.min(item.distance,dist2(game.p,prop.fall.from?.p||prop.p))
+}
+
 // Keep one ordered list of nearby props per model. Each pass draws only
 // its visible subset. Street and room materials share one texture atlas.
 export class Scenery{
@@ -144,19 +162,48 @@ export class Scenery{
     const m=this.instance,e=this.rotation
     const shifted=this.x!==view.origin[0]||this.z!==view.origin[1]
     this.x=view.origin[0];this.z=view.origin[1]
+    this.omitted=this.nearOmitted=this.unknownModels=0
     for(const b of this.groups.values()){
-      b.count=0;b.changed=false
+      b.count=0;b.changed=false;b.pending=0
+      b.queue??=[]
       if(shifted)b.placed.length=0
     }
     for(const d of g.space.sectors.values()){
       if(!d.scenery||dist2(g.p,d.origin)>threshold)continue
       for(const prop of d.scenery){
-        const {p,key,y,theta,tilt,scale,tone}=prop
+        const {p,key}=prop
         if(dist2(prop.fall?.end||p,g.p)>max*max*(key==='sack'||key==='cone'?.46:1))continue
         const mesh=this.groups.get(key)
+        if(mesh)candidate(mesh,prop,null,g)
+        else this.unknownModels++
+      }
+    }
+    for(const [room,t] of view.interiors){
+      if(!t.mesh.visible)continue
+      for(const prop of room.fittings){
+        if(!prop.model)continue
+        const mesh=this.groups.get(prop.model)
+        if(mesh)candidate(mesh,prop,room,g)
+        else this.unknownModels++
+      }
+    }
+    for(const mesh of this.groups.values()){
+      const queue=mesh.queue
+      queue.length=mesh.pending
+      if(queue.length>limit){
+        queue.sort(orderProps)
+        this.omitted+=queue.length-limit
+        for(let j=limit;j<queue.length&&queue[j].distance<100;j++)this.nearOmitted++
+      }
+      for(let j=0;j<Math.min(queue.length,limit);j++){
+        const {prop,room}=queue[j]
         const i=reserve(mesh,prop,g.time)
         if(i<0)continue
-        if(prop.fall)tipMatrix(m,e,this.spin,prop,g.time,view.origin)
+        const {p,y,theta,tilt,scale,tone}=prop
+        if(room){
+          m.makeRotationY(theta)
+          m.setPosition(p[0]-view.origin[0],room.y+.013,p[1]-view.origin[1])
+        }else if(prop.fall)tipMatrix(m,e,this.spin,prop,g.time,view.origin)
         else{
           m.makeRotationFromEuler(e.set(0,theta,tilt,'YXZ'))
           if(scale!==1)m.multiplyScalar(scale)
@@ -166,21 +213,8 @@ export class Scenery{
         mesh.setColorAt(i,this.color.setRGB((tone>>16)/255,((tone>>8)&255)/255,(tone&255)/255))
         mesh.setMatrixAt(i,m)
       }
-    }
-    for(const [room,t] of view.interiors){
-      if(!t.mesh.visible)continue
-      for(const prop of room.fittings){
-        if(!prop.model)continue
-        const mesh=this.groups.get(prop.model)
-        const i=reserve(mesh,prop,g.time)
-        if(i<0)continue
-        const {theta,p,tone}=prop
-        m.makeRotationY(theta)
-        m.setPosition(p[0]-view.origin[0],room.y+.013,p[1]-view.origin[1])
-        m.elements[15]=2
-        mesh.setColorAt(i,this.color.setRGB((tone>>16)/255,((tone>>8)&255)/255,(tone&255)/255))
-        mesh.setMatrixAt(i,m)
-      }
+      // The pool reuses lightweight candidates, never the old sector.
+      for(const item of queue)item.prop=item.room=null
     }
     for(const group of this.groups.values()){
       group.visible=group.count>0
@@ -193,4 +227,3 @@ export class Scenery{
     }
   }
 }
-

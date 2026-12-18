@@ -114,7 +114,7 @@ export function stationKit(tile,s){
   }
   function sign(p,u,y,w,h,text,side,colour=navy,ink=white,glow=true){
     m.box(p,y-.05,w+.1,h+.1,.10,colour,T.enamel,u,true)
-    tile.label(add(p,normal(u),side*.056),u,y,w,h,text,colour,side,{ink,glow})
+    tile.label(add(p,normal(u),side*.056),u,y,w,h,text,colour,side,{ink,glow},true)
   }
   function light(p,u,y,w=1.8,flicker=false){
     // A disused station retains alternate emergency fittings at the stairs.

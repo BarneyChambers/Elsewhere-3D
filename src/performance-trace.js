@@ -5,6 +5,38 @@ const ms=n=>Math.round(n*100)/100
 const mean=list=>list.reduce((sum,x)=>sum+x,0)/list.length
 const quality=['Performance','Balanced','High']
 
+// Counts apply to one displayed frame. A static omitted sign can appear
+// in many samples, so report peaks and affected frames separately.
+export function sceneOmissions(view){
+  const {fleet,crowd,scenery,debris,plumes,citizens}=view,shadows=fleet?.shadows
+  let signs=0,directions=0
+  if(view.tiles)for(const t of view.tiles.values()){
+    signs+=t.d?.omittedSigns||0
+    directions+=t.d?.omittedDirections||0
+  }
+  const samples={
+    signs,directions,scenery:scenery?.omitted,nearScenery:scenery?.nearOmitted,missingModels:scenery?.unknownModels,
+    vehicles:fleet?.omitted,nearVehicles:fleet?.nearOmitted,assembling:fleet?.deferred,trailers:fleet?.touring?.omitted,
+    shadows:shadows?.omitted,shadowCells:shadows?.cellOmissions,
+    pedestrians:citizens?.omitted,peers:citizens?.peersOmitted,infected:crowd?.omitted,nearInfected:crowd?.nearOmitted,
+    poses:crowd?.live?.omitted,woundMarks:crowd?.wounds?.marks?.omitted,woundPieces:crowd?.wounds?.pieces?.omitted,
+    debris:debris?.omitted,sites:debris?.skippedSites,valves:debris?.valvesOmitted,
+    plumes:plumes?.omitted,outlets:plumes?.skippedOutlets,fragments:plumes?.skippedPieces
+  }
+  let out
+  for(const key in samples)if(samples[key]>0)(out??={})[key]=samples[key]
+  return out
+}
+function omissionPeaks(frames){
+  const peaks={}
+  for(const f of frames)if(f.omitted)for(const key in f.omitted){
+    const bin=peaks[key]??={frames:0,peak:0}
+    bin.frames++
+    bin.peak=Math.max(bin.peak,f.omitted[key])
+  }
+  return peaks
+}
+
 function environment(view,profile){
   const gl=view.gl.getContext()
   let renderer='unavailable'
@@ -80,6 +112,9 @@ export class PerformanceTrace{
     const f=this.pending=this.spare||{}
     this.spare=null
     if(f.workers)delete f.workers
+    const omitted=sceneOmissions(view)
+    if(omitted)f.omitted=omitted
+    else if(f.omitted)delete f.omitted
     if(graphics)f.graphics=graphics
     else if(f.graphics)delete f.graphics
     f.atMs=ms(this.previous-this.t0)
@@ -152,6 +187,7 @@ export class PerformanceTrace{
     const p95=list=>n?ms(list.sort((a,b)=>a-b)[Math.floor(n*.95)]):null
     const main=frames.map(f=>f.simulationMs+f.drawMs+f.hudMs+f.streamingMs)
     const budgets={
+      omissions:omissionPeaks(frames),
       unattributedP95:p95(frames.map((f,i)=>Math.max(0,f.frameMs-main[i]))),
       mainP95:p95(main),
       waitingForGround:frames.filter(f=>f.waitingForGround).length,
@@ -176,6 +212,8 @@ export class PerformanceTrace{
       'Mean draw submission':n?ms(mean(frames.map(f=>f.drawMs)))+' ms':'—',
       'Frames':n,'Startup':ms(metrics.ready/1000)+' s','First draw':Math.round(metrics.first)+' ms'
     }
+    const omissions=Object.entries(budgets.omissions)
+    if(omissions.length)details['Peak omitted per frame']=omissions.map(([name,bin])=>name+' '+bin.peak).join(' · ')
     const graphics=probe?graphicsStats(frames,probe,metrics.firstGraphics):null
     if(graphics){
       details['GPU p95 · sampled']=graphics.gpu.count?graphics.gpu.p95Ms+' ms · '+graphics.gpu.count+' valid':'Unavailable'

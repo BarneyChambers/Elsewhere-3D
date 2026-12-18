@@ -57,6 +57,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Match an animal to its animated pose | [view](src/wildlife-view.js) → [skinning](src/fauna-skin.js) → [contacts](src/cattle.js) → [wildlife](src/wildlife.js) | [animal interactions](tests/fauna-hits.test.mjs) |
 | Load a playable sector | [Atlas · world](https://github.com/BarneyChambers/Elsewhere/blob/main/src/world.js) → [worker](src/worker.js) → [street-lots](src/street-lots.js) → [tiles](src/tiles.js) → [sector-packet](src/sector-packet.js) → [game](src/game.js) → [space](src/space.js) | [world](tests/world.test.mjs) · [sector-packet](tests/sector-packet.test.mjs) · [space-grid](tests/space-grid.test.mjs) |
 | Draw the scene | [tiles](src/tiles.js) → [mesh](src/mesh.js) → [renderer](src/renderer.js) → [shaders](src/shaders.js) → [local-lights](src/local-lights.js) → [sector-culling](src/sector-culling.js) | [mesh](tests/mesh.test.mjs) · [render](tests/render.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) |
+| Trace crowded sectors | [scenery](src/scenery.js) · [label atlas](src/label-atlas.js) · [vehicles](src/vehicles.js) → [timings](src/performance-trace.js) | [sector survey](tools/scene-survey.mjs) · [scenery](tests/scenery.test.mjs) · [trace](tests/performance-trace.test.mjs) |
 | Recover an interrupted frame | [context events](src/main.js) → [graphics recovery](src/graphics-recovery.js) → [restore programs](src/renderer.js) | [double interruption](tests/graphics-recovery.test.mjs) · [offline trip and photo](tools/recovery-smoke.mjs) |
 | Run the title screen | [shell.html](src/shell.html) → [files](src/files.js) → [main](src/main.js) → [game-pointer](src/game-pointer.js) → [panels](src/panels.js) | [game-pointer](tests/game-pointer.test.mjs) · [gameplay](tests/gameplay.test.mjs) |
 | Host or join a private room | [serve](tools/serve.mjs) → [rooms](tools/rooms.mjs) → [lobby](src/coop-menu.js) → [main](src/main.js) → [session](src/coop-session.js) → [world](src/coop-world.js) → [other survivor](src/peer-view.js) | [rooms](tests/rooms.test.mjs) · [session](tests/coop-session.test.mjs) · [shared state](tests/coop-world.test.mjs) · [animation](tests/peer-view.test.mjs) |
@@ -212,7 +213,7 @@ Build mesh batches, prepare texture and label atlases, shade the scene and cull 
 - **Source** [aerial](src/aerial.js) · [frame-times](src/frame-times.js) · [instance-upload](src/instance-upload.js) · [performance-trace](src/performance-trace.js) · [benchmark-camera](src/benchmark-camera.js) · [GPU sample](src/gpu-probe.js)
 - **Tests** [render](tests/render.test.mjs) · [mesh](tests/mesh.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) · [shadow replay](tests/lighting-replay.test.mjs) · [panorama](tests/panorama.test.mjs) · [aerial](tests/aerial.test.mjs) · [frame-times](tests/frame-times.test.mjs) · [performance-trace](tests/performance-trace.test.mjs) · [benchmark-camera](tests/benchmark-camera.test.mjs) · [GPU sample](tests/gpu-probe.test.mjs) · [graphics recovery](tests/graphics-recovery.test.mjs)
 - **Docs** [Performance.md](docs/Performance.md)
-- **Tools** [update-timings](tools/update-timings.mjs)
+- **Tools** [update-timings](tools/update-timings.mjs) · [scene survey](tools/scene-survey.mjs)
 
 ### Outer Isles
 

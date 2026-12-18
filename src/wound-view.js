@@ -69,7 +69,7 @@ function batch(view,flat){
 }
 function emit(mesh,color){
   const i=mesh.count
-  if(i>=limit)return
+  if(i>=limit){mesh.omitted++;return}
   mesh.count++
   mesh.setMatrixAt(i,m)
   mesh.setColorAt(i,tint.setRGB((color>>16)/255,((color>>8)&255)/255,(color&255)/255))
@@ -152,6 +152,7 @@ export class WoundView{
   }
   begin(){
     this.pieces.count=this.marks.count=0
+    this.pieces.omitted=this.marks.omitted=0
   }
   caps(live,z,matrix,geometry){
     this.scratch??=new Float32Array(live.stride)

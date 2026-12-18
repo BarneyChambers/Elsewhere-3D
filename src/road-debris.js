@@ -87,32 +87,39 @@ export class RoadDebris{
     const list=this.close,m=this.mesh,obj=this.pivot
     list.length=0
     const caps=this.valves
+    this.omitted=this.skippedSites=this.valvesOmitted=0
+    const nearby=this.nearby??=[]
     caps.count=0
     for(const tile of g.space.sectors.values()){
       if(tile.valves)for(const o of tile.valves){
-        if(caps.count>=12||dist2(g.p,o.p)>42**2)continue
-        obj.matrix.makeTranslation(o.p[0]-origin[0],o.y,o.p[1]-origin[1])
-        obj.matrix.elements[15]=2
-        caps.setMatrixAt(caps.count++,obj.matrix)
+        if(dist2(g.p,o.p)<=42**2)nearby.push(o)
       }
       if(tile.breakage)for(const e of tile.breakage){
         e.distance=dist2(g.p,e.s.a)
         if(e.distance<61**2)list.push(e)
       }
     }
+    if(nearby.length>12)nearby.sort((a,b)=>dist2(a.p,g.p)-dist2(b.p,g.p))
+    for(const o of nearby){
+      if(caps.count>=12){this.valvesOmitted++;continue}
+      obj.matrix.makeTranslation(o.p[0]-origin[0],o.y,o.p[1]-origin[1])
+      obj.matrix.elements[15]=2
+      caps.setMatrixAt(caps.count++,obj.matrix)
+    }
+    nearby.length=0
     caps.visible=caps.count>0
     if(caps.visible)caps.instanceMatrix.needsUpdate=true
     list.sort((a,b)=>a.distance-b.distance)
     let i=0
     for(const e of list){
-      if(i>=limit)break
+      if(i>=limit){this.skippedSites++;continue}
       const age=g.time-e.at
       const pieces=e.pieces??=scatter(e,g.space)
       const car=age<1.91&&e.car&&g.vehicles[e.car]
       const hull=car&&!car.tumble?new VehicleHull(car,null,0):null
       for(const f of pieces){
-        if(i>=limit)break
         if(f.chaff&&age>f.flight+.25)continue
+        if(i>=limit){this.omitted++;continue}
         const t=clamp(age/f.flight),turn=t*(1.93-.93*t)
         const a=clamp((age-f.flight)/.284)
         const bounce=a===0||a===1?0:Math.sin(a*Math.PI)*.079

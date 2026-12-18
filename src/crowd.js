@@ -405,6 +405,7 @@ export class Crowd{
     g.horde.contacts.palette=this.live
     this.bloodOn.value=view.settings.blood===false?0:1
     this.wounds.begin()
+    this.live.omitted=0
     this.packs.begin()
     this.fittings?.begin()
     for(const m of this.bands)m.count=m.inFrame=m.bodies=m.fittedCount=0
@@ -453,6 +454,9 @@ export class Crowd{
     buffer.sort(byPriority)
     // Overlapping survival sectors can exceed a single solo wave. Keep the
     // closest visible threats ahead of dormant bodies in the shared rig bank.
+    this.omitted=Math.max(0,buffer.length-MAX_INFECTED)
+    this.nearOmitted=0
+    for(let i=MAX_INFECTED;i<buffer.length;i++)if(buffer[i].d<10**2)this.nearOmitted++
     if(buffer.length>MAX_INFECTED)buffer.length=MAX_INFECTED
     let detailed=0,hits=1
     for(const entry of buffer){
@@ -570,4 +574,3 @@ export class Crowd{
     }
   }
 }
-
