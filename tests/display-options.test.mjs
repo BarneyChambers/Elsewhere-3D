@@ -187,3 +187,28 @@ test('the still survivor preview settles each selected pose once and dragging le
   rig.draw(350,true)
   assert(deltas.at(-1)>0)
 })
+
+test('wheel, camera buttons and a pinch share the full-body limits without dropping a pointer',()=>{
+  const fitting=survivorPreview(460,540),c=fitting.gl.domElement
+  const event=(pointerId,clientX,clientY=100)=>({pointerId,clientX,clientY})
+  fitting.zoomBy(1.5)
+  assert.equal(fitting.zoom,1.5)
+  const yaw=fitting.yaw
+  c.onpointerdown(event(1,100))
+  c.onpointerdown(event(2,200))
+  c.onpointermove(event(2,300))
+  assert.equal(fitting.zoom,3)
+  assert.equal(fitting.yaw,yaw)
+  c.onpointerup(event(2,300))
+  c.onpointermove(event(1,110))
+  assert(Math.abs(fitting.yaw-yaw-.14)<.001)
+  c.onpointercancel(event(1,110))
+  const end=fitting.yaw
+  c.onpointermove(event(1,150))
+  assert.equal(fitting.yaw,end)
+  fitting.zoomBy(.001)
+  const min=fitting.zoom
+  c.onwheel({deltaY:200,preventDefault(){}})
+  assert.equal(fitting.zoom,min)
+  assert(min<1)
+})

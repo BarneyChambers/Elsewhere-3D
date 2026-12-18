@@ -54,7 +54,8 @@ export class Fitting{
   setView(close){
     this.zoom=close?faceZoom:1
     this.pan=0
-    this.yaw=close?-.12:-.43
+    this.yaw=close?-.12:-.32
+    this.cameraChanged?.()
     this.force=true
   }
   create(){
@@ -63,7 +64,7 @@ export class Fitting{
     gl.shadowMap.type=THREE.PCFSoftShadowMap
     skinAtlas()
     fabricAtlas()
-    gl.setPixelRatio(Math.min(2,Math.max(1.5,devicePixelRatio||1)))
+    this.pixelRatio=Math.min(2,Math.max(1.5,devicePixelRatio||1))
     gl.domElement.addEventListener('webglcontextlost',event=>{
       event.preventDefault()
       this.lost=true
@@ -97,20 +98,51 @@ export class Fitting{
     plane.rotation.x=-Math.PI/2;plane.position.y=-.006;plane.receiveShadow=true;this.scene.add(plane)
     this.bindControls(gl.domElement)
   }
+  get framing(){return this.zoom<=1?'body':this.zoom>=faceZoom?'face':''}
+  zoomBy(factor){
+    const zoom=THREE.MathUtils.clamp(this.zoom*factor,minZoom,faceZoom*3)
+    // Re-centre a panned portrait as the frame widens.
+    if(zoom<this.zoom)this.pan*=(zoom-minZoom)/(this.zoom-minZoom)
+    this.zoom=zoom
+    this.cameraChanged?.()
+    this.force=true
+  }
+  turn(angle){
+    this.yaw+=angle
+    this.force=true
+  }
   bindControls(c){
-    let drag
-    c.onpointerdown=e=>{drag=[this.yaw,e.clientX,this.pan,e.clientY];c.setPointerCapture(e.pointerId)}
-    c.onpointermove=e=>{if(drag){this.yaw=drag[0]+(e.clientX-drag[1])*.014;this.pan=THREE.MathUtils.clamp(drag[2]+(e.clientY-drag[3])*.002/this.zoom,-1,1);this.force=true}}
+    const pointers=new Map()
+    const span=()=>{
+      const [a,b]=pointers.values()
+      return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))
+    }
+    c.onpointerdown=e=>{
+      pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+      c.setPointerCapture(e.pointerId)
+    }
+    c.onpointermove=e=>{
+      const p=pointers.get(e.pointerId)
+      if(!p)return
+      const before=pointers.size===2?span():0
+      const dx=e.clientX-p.x,dy=e.clientY-p.y
+      p.x=e.clientX
+      p.y=e.clientY
+      if(before)this.zoomBy(span()/before)
+      else if(pointers.size===1){
+        this.turn(dx*.014)
+        this.pan=THREE.MathUtils.clamp(this.pan+dy*.002/this.zoom,-1,1)
+      }
+    }
     c.onwheel=e=>{
       e.preventDefault()
       const unit=e.deltaMode===1?32:e.deltaMode===2?c.clientHeight:1
-      const zoom=THREE.MathUtils.clamp(this.zoom*Math.exp(-e.deltaY*unit*.002),minZoom,faceZoom*3)
-      // Bring a vertically panned portrait back to centre as the frame widens.
-      if(e.deltaY>0)this.pan*=(zoom-minZoom)/(this.zoom-minZoom||1)
-      this.zoom=zoom
-      this.force=true
+      this.zoomBy(Math.exp(-e.deltaY*unit*.002))
     }
-    c.onlostpointercapture=c.onpointerup=()=>{drag=null}
+    c.onlostpointercapture=c.onpointercancel=c.onpointerup=e=>{
+      if(e)pointers.delete(e.pointerId)
+      else pointers.clear()
+    }
   }
   mount(app){
     const stand=$('stand')
@@ -261,6 +293,8 @@ export class Fitting{
     const h=el.clientHeight,w=el.clientWidth
     if(!w||!h)return
     if(this.width!==w||this.height!==h){
+      // Keep the full-screen studio within a single antialiased colour buffer budget.
+      if(this.pixelRatio)this.gl.setPixelRatio(Math.min(this.pixelRatio,Math.sqrt(2400000/(w*h))))
       this.gl.setSize(w,h,false);this.cam.aspect=w/h
       this.cam.updateProjectionMatrix()
       this.width=w;this.height=h
