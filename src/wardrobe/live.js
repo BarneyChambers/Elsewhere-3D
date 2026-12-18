@@ -116,7 +116,9 @@ export class FittingRoom{
         const look=this.infected?overlay(game,actor,state):state
         const female=this.infected?infectedFemale(model):model===1
         const geometry=outfitMesh(this.rigs[model].mesh.skeleton,model,look,{lod,blood,female,traits})
-        const key=model*2+Number(lod>0)
+        // Preserve the public rig indices for close fits. The second
+        // bank shares one static material between medium and far fits.
+        const key=model+(lod>0?this.rigs.length:0)
         const material=this.materials[key]??=this.view.material({poses:band.material.uniforms.poses})
         if(lod>0)material.defines.STATIC_PORTRAIT=1
         material.defines.TAILORED=1
