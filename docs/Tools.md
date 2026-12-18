@@ -18,6 +18,8 @@ Run `pnpm atlas:check` to compare the local generator with the committed pin, th
 
 Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wiki.html`. Open it offline, or run `pnpm wiki --serve` for [the local wiki](http://127.0.0.1:4176/). It pairs player guides with sources and tests in both projects. The car, bike, item and occupation pages come from game data. The feature log and both code maps supply the implementation index. Rebuilding the production review also refreshes the wiki.
 
+Run `pnpm text` for the [player text catalogue](Language.md) and its offline review page. `pnpm text:check` validates the source and expanded reading test. `pnpm text:preview` builds a separate QA game with longer text and reordered values.
+
 For a searchable offline map of both projects run `pnpm codemap` after installing dependencies in a recursive checkout. Open `dist/Code map.html` to explore a system, follow a change from the atlas into 3D, or look up a file, symbol or test.
 
 **[Motor Pool](Motor-pool.md)** builds and previews procedural vehicles. Run `pnpm build` and open `dist/Motor Pool.html`, or visit [/motors](http://127.0.0.1:4173/motors) on the local game server. Choose from 100 cars and commercial vehicles, 60 motorbikes and 30 bicycles. Use **Customise → Fittings → Owner history** to choose a factory finish, repairs, club colours or signs of long service. Reroll compares the fitted bodies and keeps your manual choices. Send any build straight to Exploration.

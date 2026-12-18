@@ -17,7 +17,8 @@ import {linked,camper} from './caravan.js'
 import {items,weight} from './items.js'
 import {actionKeys,actionName,slotLabel} from './action-bar.js'
 import {bindings} from './key-bindings.js'
-import {ariaKeys,keyText,cap,compactKey} from './control-labels.js'
+import {phrase} from './message-format.js'
+import {ariaKeys,keyName,keyText,cap,compactKey} from './control-labels.js'
 import {drawNeeds,drawBreath,ammoReadout} from './vitals.js'
 import {recoil} from './field-motion.js'
 import {stamp} from './inventory-art.js'
@@ -52,7 +53,7 @@ export function mainMenu(saved,settings){
     button('new','New game','compass',!saved?'primary':'',saved?'':icon('arrow'))+
     button('multiplayer','Multiplayer','crew')+
     button('saves','Saved games','save')+button('postcards','Postcards','postcard')+button('atlas','World atlas','map')+button('guide','Field guide','book')+button('settings','Settings','settings'))
-  update('home-footer',`<div class="version"><span>Solo &amp; co-op · ${keyText('journal')} for Team</span><i></i>V ${GAME_FILES.release?.version??"dev"}<i></i><b title="${GAME_FILES.build}">Build ${GAME_FILES.build.slice(0,8)}</b></div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
+  update('home-footer',`<div class="version"><span>${esc(phrase('home.team','Solo & co-op · {key} for Team',{key:keyName('journal')}))}</span><i></i>V ${GAME_FILES.release?.version??"dev"}<i></i><b title="${GAME_FILES.build}">Build ${GAME_FILES.build.slice(0,8)}</b></div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
 }
 export function loading(text,fraction,detail){
   $('loading').hidden=false

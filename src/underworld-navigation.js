@@ -4,7 +4,8 @@ import {dist2,sub,unit} from './geo.js'
 // independent values at that address, including two halves of a stair.
 // Flood only the walkable component starting at a sound or sighting. All
 // enemies following that clue share the result and the final capsule sweep.
-const step=.6,extent=144,limit=16384
+export const stationRouteBudget=192,stationRouteLimit=16384
+const step=.6,extent=144
 const neighbours=[[1,0],[0,1],[-1,0],[0,-1]]
 const key=(x,z)=>x*512+z
 
@@ -16,7 +17,7 @@ export class UndergroundFlow{
       if(Math.abs(y-cell.y)<.56)return cell
   }
   add(x,z,from){
-    if(Math.abs(x)>extent||Math.abs(z)>extent||this.queue.length>=limit)return
+    if(Math.abs(x)>extent||Math.abs(z)>extent||this.queue.length>=stationRouteLimit)return
     const {space,origin}=this
     if(this.find(x,z,from.y))return
     const p=[origin[0]+x*step,origin[1]+z*step]
@@ -28,7 +29,7 @@ export class UndergroundFlow{
     this.cells.set(k,cell)
     this.queue.push(cell)
   }
-  update(g,p=g.p,y=g.y,budget=192){
+  update(g,p=g.p,y=g.y,budget=stationRouteBudget){
     // The budget is per simulation step, not per pursuer. Reset the local
     // search when a link disappears, the target turns up a flight, or the
     // noise source moves several metres away.

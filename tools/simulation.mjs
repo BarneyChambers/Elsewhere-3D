@@ -12,7 +12,7 @@ import {Grid} from './population-grid.mjs'
 // A worker owns one world. The HTTP process alone can write SQLite and
 // bind a connection to a seat. Nothing received over the wire sets time,
 // position, inventory, entities, ownership or a saved revision.
-const {settings,shared}=workerData
+const {settings,shared,saves}=workerData
 const state=new SharedState(settings,shared)
 const engine=new WorldEngine(settings,{bind:(role,g)=>state.bind(role,g)})
 const clients=new Map(),inputs=new Map(),lastPersonal=new Map()
@@ -25,6 +25,7 @@ const net={hz,snapHz,stepMs:0,frameMs:0,late:0,heap:0,active:0,zombies:0}
 let last=performance.now(),elapsed=0,tick=0,dirty=false,lastCommit=last,nextAuto=last+12000
 let stopped=false
 const saveRequests=new Map()
+let preparing,lastShared=shared,checkpointId=0
 function fail(error){
   if(stopped)return
   stopped=true
@@ -35,17 +36,20 @@ function fail(error){
   send({op:'failure'})
 }
 function persist(){
+  // At most one isolated graph is in flight. Save requests arriving during
+  // preparation stay grouped for the next revision while physics continues.
+  if(preparing)return
   const requests=Array.from(saveRequests.values())
   saveRequests.clear()
   const began=performance.now()
   try{
-    const snapshot=state.checkpointGroup()
+    const snapshot=state.captureGroup()
     if(!snapshot)return
-    const {personal,shared}=snapshot
-    send({op:'commit',personal,shared,requests})
-    for(const [role,p] of Object.entries(personal))lastPersonal.set(role,p)
+    const token=++checkpointId
+    saves.postMessage({token,...snapshot,requests})
+    preparing={token,began,...snapshot,...Promise.withResolvers()}
     lastCommit=performance.now()
-    net.checkpointMs=+(lastCommit-began).toFixed(2)
+    preparing.captureMs=+(lastCommit-began).toFixed(2)
     nextAuto=lastCommit+12000
     dirty=false
   }catch(error){
@@ -55,10 +59,23 @@ function persist(){
     dirty=false
   }
 }
+function committed({token,ok,prepareMs,writeMs}){
+  if(!preparing||preparing.token!==token)return
+  net.checkpointId=token
+  net.checkpointOk=ok
+  net.checkpointMs=preparing.captureMs
+  net.commitMs=+(performance.now()-preparing.began).toFixed(2)
+  net.prepareMs=prepareMs
+  net.writeMs=writeMs
+  if(ok){
+    lastShared=preparing.shared
+    for(const [role,p] of Object.entries(preparing.personal))lastPersonal.set(role,p)
+  }else nextAuto=performance.now()+5000
+  preparing.resolve()
+  preparing=null
+}
 function disconnect(c){
-  if(!c)return
   if(c.g){
-    persist()
     state.unbind(c.role)
     engine.remove(c.role)
   }
@@ -195,13 +212,16 @@ const clock=setInterval(()=>{
   if(!stopped)try{simulate()}catch(error){fail(error)}
 },Math.floor(1000/hz/3))
 
+let departures
 async function lifecycle(m){
   if(stopped)return
   const {role,epoch}=m
   const c=clients.get(role)
   if(m.op==='stop'){
     clearInterval(clock)
+    if(preparing)await preparing.promise
     persist()
+    if(preparing)await preparing.promise
     stopped=true
     engine.close()
     send({op:'stopped'})
@@ -214,10 +234,11 @@ async function lifecycle(m){
       emit(c,{type:'ready'})
       return
     }
+    if(preparing&&Object.hasOwn(preparing.personal,role))await preparing.promise
     const client={role,epoch,profile:m.profile,phase:serial++*snapHz%hz,seq:0,active:false,frame:{}}
     clients.set(role,client)
     const personal=lastPersonal.has(role)?lastPersonal.get(role):m.personal
-    const saved=restoreState(settings,personal,m.shared)
+    const saved=restoreState(settings,personal,lastShared??m.shared)
     const g=await engine.add(role,m.profile,saved)
     client.g=g
     inputs.delete(role)
@@ -226,8 +247,21 @@ async function lifecycle(m){
     state.sync()
     emit(client,{type:'ready'})
   }else if(m.op==='leave'){
-    if(c?.epoch===epoch)disconnect(c)
-    if(!clients.size)send({op:'idle'})
+    // Coalesce adjacent departures waiting behind the same revision. Each
+    // seat must be in a capture before unbinding mutates the live world.
+    if(preparing)await preparing.promise
+    if(departures===m.batch)departures=null
+    const leaving=new Set()
+    for(const event of m.batch){
+      const client=clients.get(event.role)
+      if(client?.epoch===event.epoch)leaving.add(client)
+    }
+    if([...leaving].some(client=>client.g))persist()
+    for(const client of leaving)disconnect(client)
+    if(!clients.size){
+      if(preparing)await preparing.promise
+      send({op:'idle'})
+    }
   }else if(c?.g&&epoch===c.epoch&&m.op==='regroup'){
     if(!c.active||!m.trip&&!m.point&&![...clients.values()].some(v=>v!==c&&v.active)||c.g.dead||c.g.driving||c.g.pilot){
       emit(c,{type:'destination',point:null})
@@ -245,8 +279,17 @@ async function lifecycle(m){
 let queue=Promise.resolve()
 parentPort.on('message',m=>{
   if(stopped)return
+  if(m.op==='committed')return committed(m)
   if(['load','leave','stop','regroup'].includes(m.op)){
-    queue=queue.then(()=>lifecycle(m)).catch(fail)
+    if(m.op==='leave'){
+      // Never keep driving on the last controls while a save completes.
+      const current=clients.get(m.role)
+      if(current?.epoch===m.epoch){current.active=false;inputs.delete(m.role)}
+      if(departures){departures.push(m);return}
+    }
+    departures=m.op==='leave'?[m]:null
+    const event=departures?{op:'leave',batch:departures}:m
+    queue=queue.then(()=>lifecycle(event)).catch(fail)
     return
   }
   const c=clients.get(m.role)

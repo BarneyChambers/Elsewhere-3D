@@ -267,8 +267,8 @@ export class Space{
     this.slots.delete(key(tile(old.origin[0]),tile(old.origin[1])))
     this.buildings.clear()
   }
-  metro(p,ref){
-    if(this.metroSectors.size)return metroFloor(this.get(p),p,ref)
+  metro(p,ref,volume=false){
+    if(this.metroSectors.size)return metroFloor(this.get(p),p,ref,volume)
   }
   bedHeight(p){
     return marineBed(this.get(p),p)

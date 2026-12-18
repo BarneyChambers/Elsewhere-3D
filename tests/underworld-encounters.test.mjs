@@ -8,6 +8,7 @@ import {validateSurvivor} from '../src/survivor-save.js'
 import {standardRules} from '../src/world-rules.js'
 import {selectGun} from '../src/field-state.js'
 import {infected,MAX_INFECTED} from '../src/horde.js'
+import {listen} from '../src/infected-perception.js'
 import {SharedState,restoreState} from '../src/shared-state.js'
 import {WorldEngine} from '../tools/world-engine.mjs'
 import {takeNearby,withinReach} from '../src/vicinity.js'
@@ -293,6 +294,43 @@ test('tunnel bays carry separate packs and supply bags without crowding the acti
   assert.ok(d.containers.length>30&&d.containers.length<65)
   assert.ok(d.spawns.length>185&&d.spawns.length<450)
   for(const f of d.containers)assert.ok(!d.spawns.some(z=>dist(f.p,z.p)<1))
+})
+
+test('an airborne impact belongs to the occupied underground volume, not the street overhead',()=>{
+  const g=world({},station()),p=[1,0],listener={p:[3,0],metro:'station'}
+  for(const floor of [-16,-24]){
+    // Ground queries deliberately refuse to support a walking actor this high.
+    assert.equal(g.space.metro(p,floor+2.8),undefined)
+    g.horde.hear(p,64,2,false,floor+2.8)
+    const event=g.horde.noise
+    assert.equal(event.metro,true)
+    assert.equal(event.y,floor)
+    assert.equal(listen(g,listener,floor,[event]),event)
+    assert.equal(listen(g,{p:listener.p},0,[event]),undefined)
+  }
+  g.horde.hear(p,64,2,false,0)
+  assert.equal(g.horde.noise.metro,false)
+  assert.equal(listen(g,listener,-16,[g.horde.noise]),undefined)
+})
+
+test('a crowded station shares one route budget across stacked decks and overlapping clues',()=>{
+  const g=world({},station()),h=g.horde,goals=[[[0,0],-16],[[0,0],-24],[[10,0],-16]]
+  const routed=new Set()
+  for(let tick=0;tick<24;tick++){
+    g.time=tick/30;h.tick++
+    const before=new Map(h.stationFields?.map(f=>[f,f.front]))
+    for(let i=0;i<120;i++){
+      const index=i%goals.length,[p,y]=goals[index]
+      if(h.stationRoute({p:[p[0]+4,p[1]]},y,p,y))routed.add(index)
+    }
+    // A fourth source cannot evict a route still in use this tick.
+    assert.equal(h.stationRoute({p:[8,2]},-24,[13,0],-24),undefined)
+    assert.equal(h.stationFields.length,3)
+    const advanced=h.stationFields.reduce((n,f)=>n+f.front-(before.get(f)??0),0)
+    assert.ok(advanced>0&&advanced<=192)
+    assert.ok(h.stationFields.every(f=>f.front<=f.queue.length&&f.queue.length<=16384))
+  }
+  assert.equal(routed.size,3)
 })
 
 test('a call draws a platform pursuer around a partition, without crossing the wall or changing decks',()=>{

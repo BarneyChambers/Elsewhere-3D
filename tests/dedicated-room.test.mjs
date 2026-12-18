@@ -50,6 +50,7 @@ async function server(t){
         Object.assign(client.state,m.data)
         client.peer=m.peer
         client.applied=m.seq
+        client.net=m.net
         client.frames++
       }else client.out.push(m)
     })
@@ -156,13 +157,23 @@ test('two independent clients gather, build and spawn a shared car, then restore
   await a.until(()=>a.state.pack.loaded.courier===10)
   assert.equal(a.state.pack.bag.ammo,ammo-1)
   a.send({type:'save',seq:1})
-  await a.next('saved')
+  b.send({type:'save',seq:1})
+  const saves=await Promise.all([a.next('saved'),b.next('saved')])
+  for(const save of saves){
+    assert.equal(save.seq,1)
+    assert.ok(save.revision>=1)
+  }
+  await b.until(()=>b.net.checkpointId&&b.net.checkpointOk)
+  assert.ok(b.net.prepareMs>=0&&b.net.writeMs>=0&&b.net.checkpointMs>=0)
+  assert.ok(b.net.commitMs>=b.net.checkpointMs)
+  a.send({type:'save',seq:2})
   a.send({type:'leave'})
   await b.until(()=>!b.peer)
   const clock=b.state.clock
   await b.until(()=>b.state.clock>clock)
   await restart()
   const rejoined=await open(invite(room)),welcome=await rejoined.next('welcome')
+  assert.ok(welcome.revision>Math.max(...saves.map(s=>s.revision)))
   assert.equal(welcome.shared.version,2)
   assert.ok(welcome.shared.vehicles[car(b).id])
   assert.equal(welcome.shared.structures[0].id,b.state.structures[0].id)

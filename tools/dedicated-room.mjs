@@ -3,10 +3,13 @@ import {Worker} from 'node:worker_threads'
 // Each simulation has a bounded lifetime. The gateway owns socket epochs,
 // backpressure and the one durable writer across all live rooms.
 export function startRoom(room,store,{send,reject,idle,hz,snapHz,metrics,heapMb}){
-  const worker=new Worker(new URL('./simulation.mjs',import.meta.url),{
-    workerData:{settings:room.game,shared:JSON.parse(room.sharedText),hz,snapHz,metrics},
-    resourceLimits:{maxOldGenerationSizeMb:heapMb},env:{NODE_ENV:'production'}})
-  let stopping,done,timer,failed=false,nextReport=0
+  const checkpoints=store.openCheckpoints(room.id,room.revision,committed,failure)
+  let worker,stopping,done,timer,failed=false,nextReport=0
+  try{
+    worker=new Worker(new URL('./simulation.mjs',import.meta.url),{
+      workerData:{settings:room.game,shared:JSON.parse(room.sharedText),hz,snapHz,metrics,saves:checkpoints.port},
+      transferList:[checkpoints.port],resourceLimits:{maxOldGenerationSizeMb:heapMb},env:{NODE_ENV:'production'}})
+  }catch(error){checkpoints.close();throw error}
   const sockets=()=>[...room.slots.values()].map(slot=>slot.socket).filter(Boolean)
   function current({role,epoch}){
     const ws=room.slots.get(role)?.socket
@@ -21,6 +24,7 @@ export function startRoom(room,store,{send,reject,idle,hz,snapHz,metrics,heapMb}
   }
   function terminate(){
     clearTimeout(timer)
+    checkpoints.close()
     worker.removeAllListeners('message')
     worker.removeAllListeners('exit')
     worker.terminate().finally(()=>done?.())
@@ -31,6 +35,30 @@ export function startRoom(room,store,{send,reject,idle,hz,snapHz,metrics,heapMb}
     for(const ws of sockets())reject(ws,'World simulation stopped. Reopen the world to restore the last confirmed save.')
     terminate()
     idle(true)
+  }
+  function committed({token,ok,revision,requests,sharedText,seats,prepareMs,writeMs}){
+    if(ok){
+      room.revision=revision
+      room.sharedText=sharedText
+    }
+    // A room cannot send the next capture or finish shutdown until this
+    // revision has either reached SQLite or failed without changing it.
+    if(token)worker.postMessage({op:'committed',token,ok,prepareMs,writeMs})
+    const now=performance.now()
+    if(metrics&&(!ok||now>=nextReport)){
+      console.log(JSON.stringify({event:'checkpoint',ok,revision:room.revision,seats,prepareMs,writeMs}))
+      nextReport=now+5000
+    }
+    const notified=new Set()
+    for(const request of requests){
+      const ws=current(request)
+      if(!ws)continue
+      notified.add(ws)
+      send(ws,{type:ok?'saved':'saveError',seq:request.seq,revision:room.revision,
+        ...(!ok&&{message:'Server save failed. The previous checkpoint is intact.'})})
+    }
+    for(const client of sockets())if(!notified.has(client)&&client.loaded)
+      send(client,{type:'autosave',ok,revision:room.revision})
   }
   worker.on('error',err=>{
     console.error('World worker error',err.name,err.code,err.stack?.split('\n')[1]?.trim().slice(-150))
@@ -47,33 +75,7 @@ export function startRoom(room,store,{send,reject,idle,hz,snapHz,metrics,heapMb}
       }
       return
     }
-    if(m.op==='commit'||m.op==='invalid'){
-      const began=performance.now()
-      let error=m.op==='invalid'
-      if(!error)try{
-        room.revision=store.commitWorld(room.id,room.revision,m.personal,m.shared)
-        room.sharedText=JSON.stringify(m.shared)
-      }catch(e){
-        error=true
-        console.error('Could not commit server world',e.name,e.code,e.stack?.split('\n')[1]?.trim().slice(-150))
-      }
-      if(metrics&&(error||began>=nextReport)){
-        console.log(JSON.stringify({event:'checkpoint',ok:!error,revision:room.revision,
-          seats:Object.keys(m.personal||{}).length,writeMs:+(performance.now()-began).toFixed(2)}))
-        nextReport=began+5000
-      }
-      const notified=new Set()
-      for(const request of m.requests){
-        const ws=current(request)
-        if(!ws)continue
-        notified.add(ws)
-        send(ws,{type:error?'saveError':'saved',seq:request.seq,revision:room.revision,
-          ...(error&&{message:'Server save failed. The previous checkpoint is intact.'})})
-      }
-      for(const client of sockets())if(!notified.has(client)&&client.loaded)
-        send(client,{type:'autosave',ok:!error,revision:room.revision})
-      return
-    }
+    if(m.op==='invalid')return committed({ok:false,requests:m.requests})
     const ws=current(m)
     if(!ws)return
     if(m.op==='frame')return send(ws,m.raw)

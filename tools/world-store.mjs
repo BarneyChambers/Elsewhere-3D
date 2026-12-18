@@ -3,22 +3,10 @@ import {randomBytes} from 'node:crypto'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {validateCheckpoint} from '../src/coop-save.js'
-import {restoreState,validSeat,validateGroup} from '../src/shared-state.js'
+import {restoreState,validSeat} from '../src/shared-state.js'
+import {prepareCheckpoint} from './checkpoint-codec.mjs'
+import {checkpointService} from './checkpoint-service.mjs'
 export {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
-
-// The room worker shares immutable actor objects across the whole message.
-// Preserve the independent JSON save per seat, encoding each actor once.
-function encodePlayer(player,cache){
-  if(!player)return null
-  if(!cache||!player.enemies?.length)return JSON.stringify(player)
-  const {enemies,...rest}=player
-  const rows=enemies.map(z=>{
-    let text=cache.get(z)
-    if(!text){text=JSON.stringify(z);cache.set(z,text)}
-    return text
-  })
-  return JSON.stringify(rest).slice(0,-1)+',"enemies":['+rows.join(',')+']}'
-}
 
 // One database per dedicated server. Credentials for the host and live seats
 // never go to disk. Invitations are durable bearer keys, one per guest.
@@ -92,8 +80,34 @@ export function openWorldStore(directory,capacity,dedicated=false){
       leader:db.prepare(`UPDATE worlds SET ${role}_save=?, updated=?, shared=?, revision=revision+1 WHERE room=? AND revision=?`)
     }
   }
+  const service=checkpointService()
+  function forCheckpoint(roomId,revision){
+    if(!dedicated||!Number.isSafeInteger(revision)||revision<0)throw Error('Invalid dedicated checkpoint.')
+    const record=gameFor.get(roomId)
+    if(!record)throw Error('Unknown world.')
+    return record
+  }
+  // Private to this writer. Only the validated codec above or its worker
+  // can supply rows. Check live membership and revision at commit time.
+  function write(roomId,revision,record,{rows,sharedText}){
+    const args=[],extra=[]
+    for(const [role,row] of Object.entries(rows)){
+      const index=Number(role.slice(5))
+      const profile=JSON.parse(seats[role]?record[role]:memberProfile.get(roomId,index)?.profile??null)
+      if(!profile||row&&row.outfit!==profile.outfit)throw Error('Invalid saved survivor.')
+      if(!seats[role])extra.push([row?.text??null,roomId,index])
+    }
+    // An absent seat retains its save. An explicit null records death.
+    for(const role of ['host','guest'])args.push(Number(Object.hasOwn(rows,role)),rows[role]?.text??null)
+    transaction(()=>{
+      if(!commit.run(...args,sharedText,Date.now(),roomId,revision).changes)
+        throw Error('Stale dedicated checkpoint.')
+      for(const row of extra)if(!memberSave.run(...row).changes)throw Error('Unknown survivor.')
+    })
+    return revision+1
+  }
   return {
-    close:()=>db.close(),
+    close(){service.close();db.close()},
     has:key=>!!exists.get(key),
     member:key=>dedicated?memberByInvite.get(key):undefined,
     guestNames(room,limit){
@@ -143,37 +157,24 @@ export function openWorldStore(directory,capacity,dedicated=false){
       return {game,profile,personal,shared,revision:record.revision}
     },
     commitWorld(roomId,revision,personalByRole,shared){
-      if(!dedicated||shared?.version!==2||!Number.isSafeInteger(revision)||revision<0)
-        throw Error('Invalid dedicated checkpoint.')
-      const record=gameFor.get(roomId)
-      if(!record)throw Error('Unknown world.')
-      const game=JSON.parse(record.game),args=[]
-      const roles=Object.keys(personalByRole)
-      if(!roles.length||!roles.every(validSeat))throw Error('Invalid world membership.')
-      validateGroup(game,personalByRole,shared)
-      const cache=roles.length>1?new WeakMap():null
-      const extra=[]
-      for(const role of roles){
-        const player=personalByRole[role],index=Number(role.slice(5))
-        const profile=JSON.parse(seats[role]?record[role]:memberProfile.get(roomId,index)?.profile??null)
-        if(!profile||player!==null&&(player?.worldFormat!==2||player.outfit!==profile.outfit))
-          throw Error('Invalid saved survivor.')
-        if(!seats[role])extra.push([encodePlayer(player,cache),roomId,index])
-      }
-      // An absent seat retains its save. An explicit null records death.
-      for(const role of ['host','guest']){
-        const player=personalByRole[role]
-        args.push(Number(Object.hasOwn(personalByRole,role)),encodePlayer(player,cache))
-      }
-      // Validate and serialize before acquiring a lock. One revision gates
-      // the world, every joining or departing survivor and all transfers.
-      const encoded=JSON.stringify(shared)
-      transaction(()=>{
-        if(!commit.run(...args,encoded,Date.now(),roomId,revision).changes)
-          throw Error('Stale dedicated checkpoint.')
-        for(const row of extra)if(!memberSave.run(...row).changes)throw Error('Unknown survivor.')
-      })
-      return revision+1
+      const record=forCheckpoint(roomId,revision)
+      const prepared=prepareCheckpoint(JSON.parse(record.game),personalByRole,shared)
+      return write(roomId,revision,record,prepared)
+    },
+    openCheckpoints(roomId,revision,notify,fail){
+      const game=JSON.parse(forCheckpoint(roomId,revision).game)
+      return service.connect(game,({token,requests,prepared,prepareMs})=>{
+        const began=performance.now()
+        let ok=false
+        if(prepared)try{
+          revision=write(roomId,revision,forCheckpoint(roomId,revision),prepared)
+          ok=true
+        }catch(e){
+          console.error('Could not commit server world',e.name,e.code,e.stack?.split('\n')[1]?.trim().slice(-150))
+        }
+        notify({token,requests,ok,revision,sharedText:ok?prepared.sharedText:undefined,
+          seats:Object.keys(prepared?.rows||{}).length,prepareMs,writeMs:+(performance.now()-began).toFixed(2)})
+      },fail)
     },
     save(room,slot,{personal,shared,revision}){
       if(dedicated)return {message:'This world only accepts server checkpoints.'}

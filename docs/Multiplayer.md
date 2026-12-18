@@ -27,7 +27,8 @@ flowchart LR
   R <--> W["Room worker · 30 Hz"]
   W <--> A["Atlas and terrain worker"]
   W --> S["Shared entities and private survivors"]
-  S --> R
+  S -->|"One capture per room"| C["Checkpoint worker"]
+  C -->|"Validated rows"| R
   R <-->|"One writer"| D[("SQLite WAL")]
   D -->|"Daily backup"| B["Seven verified snapshots"]
 ```
@@ -39,6 +40,8 @@ The browser owns the mouse, camera, local aiming, recoil, audio, particles, deca
 The gateway checks the WebSocket origin, build, protocol, connection generation, sequence and limits. The room worker owns movement legality, terrain collision, health, ammunition, loot, AI, construction, vehicle seats and persistent changes. A separate atlas worker builds terrain. Each survivor streams a nine-sector collision ring. Predictive loading favors the destination of fast vehicles. Traffic, wildlife, doors, containers, structures and nearby infected share room objects. Cameras are never set by corrections.
 
 A server step consumes only controls received for a live seat. The worker acknowledges the applied sequence and duration held, advances at 20, 30 or 60 Hz with physics substeps and caps accumulated lag at four ticks. Recipients have staggered send phases. At default rates they each get 10 snapshots per second. F8 shows the last observed step and replication batch cost, not a whole-room percentile. The simulation count and active seat count can differ from open sockets.
+
+Each room captures the world and all loaded survivors between steps. A private channel passes that snapshot to one preparation worker shared across rooms. The worker validates the whole group and encodes independent saves. The gateway checks membership and the expected revision, then commits the rows in a single SQLite transaction. Physics continues while this work finishes. Further save requests wait for the next capture. The room waits for the result before unloading, and reconnects use the last successful revision.
 
 The client records up to 240 substeps and discards acknowledged movement, including the portion of a held command already integrated. On foot it replays up to one second of strides and jump velocity against local collision. Small moving errors under 2.5 cm are tolerated. Normal corrections blend by 22%, larger ones by 55%. Errors above 2.5 m on foot, death and seat transitions reset position.
 
@@ -81,7 +84,7 @@ bash tools/net-loss.sh 5 --players 2 --seconds 12 --survival --restart --rtt 100
 
 Run the benchmarks from the full checkout on Node 24. The 100- and 200-seat exercises are overload tests for a separate workstation with ample memory. The flat benchmark runs production physics against test geometry. The socket harness starts a loopback world and generates an ephemeral TLS certificate using OpenSSL. Its loss option holds ordered messages for another RTT. The optional horde fixture tops up reachable spawns once at first full attendance. Use --together to wait for every client's terrain before activation. These hooks live only in the load generator.
 
-For a longer street fight add `--defend` to alternate short steps while firing and reloading. Add `--mixed` with three or more dedicated seats to distribute an SMG, a rifle and a pistol across the group. The harness counts accepted and rejected shots and hits per weapon and requires at least one accepted shot from each assigned weapon. A survivor death still stops the test. Use `--sustain` to record memory, pending commands and frame count every ten seconds.
+For a longer street fight add `--defend` to alternate short steps while firing and reloading. Add `--mixed` with three or more dedicated seats to distribute an SMG, a rifle and a pistol across the group. The harness counts accepted and rejected shots and hits per weapon and requires at least one accepted shot from each assigned weapon. A survivor death still stops the test. Use `--conserve` to pace fire at two shots per five seconds after the opening 20 seconds, leaving the game's ammunition rules intact. Use `--sustain` to record memory, pending commands, cumulative frames and shots, active infected and the latest checkpoint number every ten seconds. The host also samples observed checkpoint capture, preparation, write and total acknowledgement times once per revision.
 
 The `--restore` exercise takes an online backup of the disposable room after a successful checkpoint. A separate Node process starts a gateway with a fresh owner key and a clean directory containing the restored database. It admits a guest first, compares each seat's profile, personal inventory and full world data to the snapshot, loads the guest and host into the simulation, then requires a new committed revision. The original and recovery gateways run on the same computer.
 
@@ -138,7 +141,7 @@ kubectl -n elsewhere3d logs deployment/game --since=10m | grep '"event"'
 curl --retry 4 --retry-delay 2 -fsS "https://$HOST/healthz"
 ```
 
-Check the ready event against RELEASE and the complete build digest. Test the private download gate and use two fresh clients to verify visibility, shots, save and reconnect. Health alone checks HTTP availability. NET_METRICS=1 emits gateway utilization, sockets, queued bytes and process RSS every heartbeat, simulation samples about every five seconds and checkpoint status and write time. Watch for accumulating late counts, rising queues, failed checkpoints, missing daily jobs, memory pressure or restarts. Inspect the trend across active play, since the late count can also increment during initial loading. Each running room should be well inside its tick budget including replication work. Investigate if that cost repeatedly approaches 33 ms at 30 Hz. Avoid logging invitations, packet bodies or world identifiers.
+Check the ready event against RELEASE and the complete build digest. Test the private download gate and use two fresh clients to verify visibility, shots, save and reconnect. Health alone checks HTTP availability. NET_METRICS=1 emits gateway utilization, sockets, queued bytes and process RSS every heartbeat, simulation samples about every five seconds and checkpoint status. The simulation reports capture and transfer time as `checkpointMs`. The worker reports validation and encoding time as `prepareMs`, and the gateway reports the transaction cost as `writeMs`. Watch for accumulating late counts, rising queues, failed checkpoints, missing daily jobs, memory pressure or restarts. Inspect the trend across active play, since the late count can also increment during initial loading. Each running room should be well inside its tick budget including replication work. Investigate if that cost repeatedly approaches 33 ms at 30 Hz. Avoid logging invitations, packet bodies or world identifiers.
 
 For rollback while preserving the current database, stop admissions and let all players save and leave. Keep the latest snapshot and previous immutable directory. Reapplying the prior manifest also reverts the backup job. Confirm the path and test after the switch. The original host and first guest columns remain readable. Older binaries cannot serve the extra seats. Avoid resuming general play on the old release until the impact on those characters has been reviewed.
 

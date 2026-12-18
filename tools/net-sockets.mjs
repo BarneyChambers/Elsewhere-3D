@@ -6,6 +6,7 @@
 // --restore copies an online backup into a clean gateway process and checks all saved seats.
 // --defend alternates short steps on the same street instead of spiralling away from the group.
 // --mixed rotates a sidearm, SMG and rifle through the active seats.
+// --conserve slows fire after 20 seconds to stretch the starting ammunition over a longer soak.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {randomBytes} from 'node:crypto'
@@ -22,7 +23,8 @@ import {stressHorde} from './net-horde.mjs'
 
 const defaults={players:2,seconds:10,rtt:0,jitter:0,loss:0,kbps:0,duplicate:0,hz:30,snapHz:10,heap:1024,seed:17,horde:0}
 const options=Object.fromEntries(Object.keys(defaults).map(k=>[k,{type:'string'}]))
-for(const key of ['tls','legacy','travel','survival','restart','restore','sustain','together','defend','mixed'])options[key]={type:'boolean'}
+for(const key of ['tls','legacy','travel','survival','restart','restore','sustain','together','defend','mixed','conserve'])
+  options[key]={type:'boolean'}
 const {values}=parseArgs({options})
 for(const [k,v] of Object.entries(defaults)){
   values[k]=Number(values[k]??v)
@@ -163,6 +165,13 @@ async function connect(i,hello){
         if(i===0&&m.net){
           sample('step',m.net.stepMs)
           sample('frame',m.net.frameMs)
+          if(m.net.checkpointId&&m.net.checkpointId!==report.net?.checkpointId){
+            assert(m.net.checkpointOk,'Background checkpoint failed')
+            sample('capture',m.net.checkpointMs)
+            sample('prepare',m.net.prepareMs)
+            sample('write',m.net.writeMs)
+            sample('commit',m.net.commitMs)
+          }
           report.peakZombies=Math.max(report.peakZombies,m.net.zombies||0)
           report.net=m.net
         }
@@ -300,7 +309,8 @@ async function exercise(){
         throw Error('Player died in test workload')
       }
       const yaw=(index*.026+c.i*.6)%(2*Math.PI)
-      const step=index%125,shot=step<74&&step%7===0
+      const step=index%125
+      const shot=values.conserve&&index>=500?step===0||step===42:step<74&&step%7===0
       // Exploration interrupts reload to probe empty-magazine rejections.
       // Survival gives reload time to finish before a sprint and jump.
       const input=values.defend?{d:step<12,a:step>=41&&step<53,focus:step<75}:
@@ -326,7 +336,8 @@ async function exercise(){
     if(values.sustain&&index>=nextReading){
       const timeline=report.samples??=[]
       timeline.push({sec:Math.round((now()-startTime)/1000),rss,heap:report.net?.heap,
-        pending:group.reduce((n,c)=>n+c.commands.size,0),late:report.net?.late,frames:report.serverFrames})
+        pending:group.reduce((n,c)=>n+c.commands.size,0),late:report.net?.late,frames:report.serverFrames,
+        zombies:report.net?.zombies,accepted:report.confirmed,rejected:report.rejected,checkpoint:report.net?.checkpointId})
       nextReading+=250
     }
     await pause(Math.max(1,startTime+40*(index+1)-now()))

@@ -1,7 +1,8 @@
 import {clamp,dist,heading,readableDistance,sub} from './geo.js'
 import {esc} from './icons.js'
 import {bindings} from './key-bindings.js'
-import {ariaKeys,keyText} from './control-labels.js'
+import {phrase} from './message-format.js'
+import {ariaKeys,keyName} from './control-labels.js'
 import {$,update} from './hud.js'
 
 // The map always has north at the top, independently of the camera.
@@ -14,7 +15,8 @@ const valid=p=>Number.isFinite(p?.[0])&&Number.isFinite(p?.[1])
 
 export function relativePlace(origin,p){
   const metres=dist(origin,p)
-  return metres<.5?'Here':readableDistance(metres)+' '+compass[Math.round(heading(sub(p,origin))*4/Math.PI)&7]
+  return metres<.5?'Here':phrase('map.relative','{distance} {heading}',{
+    distance:readableDistance(metres),heading:compass[Math.round(heading(sub(p,origin))*4/Math.PI)&7]})
 }
 
 export function mapPlaces(g,center,objective,labels,pinName){
@@ -45,6 +47,9 @@ export function mapPlaces(g,center,objective,labels,pinName){
 const arrow=(action,text,name)=>`<button type="button" class="square" data-map="${action}" aria-label="${name}" title="${name}">${text}</button>`
 export const mapHint='Choose a place or pin a point on the map. Drag to pan or scroll to zoom.'
 export function mapControls(){
+  const keys=phrase('map.keyboard','On the map, move with {move}. Use {closer} / {further} to zoom, {pin} to pin, {home} to centre on you and {clear} to clear.',{
+    move:['west','north','south','east'].map(keyName).join(' '),closer:keyName('zoomIn'),further:keyName('zoomOut'),
+    pin:keyName('pin'),home:keyName('home'),clear:keyName('unpin')})
   return `<div class="mapGrid">
     <div class="mapFrame">
       <canvas id="fieldmap" tabindex="0" role="group" aria-label="Local street map, north up" aria-describedby="mapKeys mapPosition routestatus" aria-keyshortcuts="${ariaKeys(['north','west','south','east','pin','home','unpin','zoomIn','zoomOut'])}">Use the map controls to choose a destination.</canvas>
@@ -60,7 +65,7 @@ export function mapControls(){
         ${arrow('out','−','Zoom out')}${arrow('in','+','Zoom in')}
         <button type="button" data-map="pin" class="button">Pin centre</button>
       </div>
-      <div class="note" id="mapKeys">On the map, move with ${['west','north','south','east'].map(keyText).join(' ')}. Use ${keyText('zoomIn')} / ${keyText('zoomOut')} to zoom, ${keyText('pin')} to pin, ${keyText('home')} to centre on you and ${keyText('unpin')} to clear.</div>
+      <div class="note" id="mapKeys">${esc(keys)}</div>
       <label>Nearby and saved places<select id="mapPlace"></select></label>
       <button type="button" class="button" id="mapPinPlace" data-map="place">Pin selected place</button>
     </div>

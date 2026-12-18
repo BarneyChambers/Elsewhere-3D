@@ -10,6 +10,7 @@ import {selectGun} from '../src/field-state.js'
 import {queueShot} from '../src/shot-network.js'
 import {makeFrame,applyFrame} from '../src/server-frame.js'
 import {SharedState,restoreState} from '../src/shared-state.js'
+import {stationRouteBudget,stationRouteLimit} from '../src/underworld-navigation.js'
 import {takeNearby,withinReach} from '../src/vicinity.js'
 import {WorldEngine} from './world-engine.mjs'
 
@@ -89,12 +90,25 @@ async function run(){
     const shot=tryShot(a,actors,frame)
     a.horde.hear(a.p,100,6)
     const durations=[]
+    let navCells=0,routeFields=0,routeUpdates=0,peakAllowance=0
     for(let i=0;i<steps;i++){
       const before=performance.now()
       engine.step(1/30,seats)
       durations.push(performance.now()-before)
+      // Fields are shared by pursuit groups. Count every active deck,
+      // including short-lived routes replaced during the session.
+      for(const h of [a.horde,b.horde]){
+        const fields=h.stationFields||[]
+        assert.ok(fields.length<=3&&fields.every(f=>f.queue.length<=stationRouteLimit))
+        routeFields=Math.max(routeFields,fields.length)
+        navCells=Math.max(navCells,fields.reduce((n,f)=>n+f.queue.length,0))
+        if(h.floodTick===h.tick){
+          assert.ok(h.floodBudget>=0&&h.floodBudget<=stationRouteBudget)
+          peakAllowance=Math.max(peakAllowance,stationRouteBudget-h.floodBudget)
+          routeUpdates++
+        }
+      }
     }
-    const navCells=a.horde.metroFlow?.queue.length||0
     durations.sort((a,b)=>a-b)
     const percentile=q=>round(durations[Math.ceil(steps*q)-1])
     for(const z of actors)assert.ok(a.space.metro(z.p,z.floorY),'Lost floor under '+z.id)
@@ -123,7 +137,8 @@ async function run(){
     assert.equal(resumed.y,a.y)
     assert.equal(resumed.peekLoot(f)[item]||0,remaining)
     return {seed,name,entry,history,platforms:platforms.length,samples,depth,stationSlots:slots.length,
-      sharedActors:actors.length,shot,navCells,containers:bags.length,item,remaining,restoredY:round(resumed.y),
+      sharedActors:actors.length,shot,navCells,routeFields,routeUpdates,peakAllowance,
+      containers:bags.length,item,remaining,restoredY:round(resumed.y),
       startupMs,steps,medianMs:percentile(.5),p95Ms:percentile(.95)}
   }finally{engine.close()}
 }

@@ -1,3 +1,4 @@
+import {phrase} from './message-format.js'
 import {items} from './items.js'
 import {MAX_INFECTED} from './horde.js'
 import {bindings} from './key-bindings.js'
@@ -10,7 +11,7 @@ import {esc} from './icons.js'
 // the same names. Device settings and per-survivor rules stay separate.
 export const modes={
   survival:['Survival','Scavenge a random settlement. Restore the radio relay and build a home.','camp'],
-  horde:['Horde','Face up to '+MAX_INFECTED+' infected. If the horde can’t reach you, you’ll start on a dry street.','skull'],
+  horde:['Horde',phrase('mode.horde','Face up to {limit} infected. If the horde can’t reach you, you’ll start on a dry street.',{limit:MAX_INFECTED}),'skull'],
   explore:['Exploration','Walk or drive through a generated world without infected or lethal needs.','compass']
 }
 
@@ -127,7 +128,7 @@ export function bindGlossary(host,settings){
     if(shown&&batch.length)list.children[shown].focus()
     shown+=batch.length
     more.hidden=shown>=results.length
-    status.textContent=results.length?'Showing '+shown+' of '+results.length:'No matches. Try another term or choose All.'
+    status.textContent=results.length?phrase('guide.found','Showing {shown} of {total}',{shown,total:results.length}):'No matches. Try another term or choose All.'
   }
   function refresh(){
     rows??=playGlossary(settings)

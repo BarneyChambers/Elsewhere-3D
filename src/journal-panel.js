@@ -1,3 +1,4 @@
+import {phrase} from './message-format.js'
 import {keyText} from './control-labels.js'
 import {species} from './habitats.js'
 import {icon,button,esc} from './icons.js'
@@ -11,7 +12,8 @@ function pin(g,key){
   return p?button('journalMap:'+key,'Map · '+readableDistance(dist(g.p,p)),'map'):''
 }
 function byline(note){
-  return '<small>Day '+esc(note.day)+' / '+esc(note.time)+' &nbsp; · &nbsp; '+esc(note.where)+'</small>'
+  const text=phrase('journal.byline','Day {day} / {time} \u00a0 · \u00a0 {place}',{day:note.day,time:note.time,place:note.where})
+  return '<small>'+esc(text)+'</small>'
 }
 function sheet(g,n,i){
   const q=n.target
@@ -35,7 +37,7 @@ export function findsPanel(g,data){
 }
 export function album(g,selected){
   const top=g.bag.camera?button('photo','Frame photo','camera','primary'):'<small>Look for a camera in a traveller’s home.</small>'
-  return `<div class="split homeMark"><b>${g.prints.length} of ${printLimit} prints</b> ${top}</div>`+
+  return `<div class="split homeMark"><b>${esc(phrase('journal.prints','{count} of {limit} prints',{count:g.prints.length,limit:printLimit}))}</b> ${top}</div>`+
     (!g.prints.length?'<p>A camera lets you keep the places you visit. Use it from your backpack or open Photo mode with '+keyText('photo')+'. Your prints stay in this save.</p>':
       '<div class="albumGrid">'+g.prints.map((e,i)=>!validPrint(e?.jpeg)?'':`<article class="fieldPrint">
         <img src="${e.jpeg}" alt="${esc(e.where)}" loading="lazy" />

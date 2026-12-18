@@ -292,6 +292,79 @@ test('group validation isolates revisions, accounts for every seat and never cha
   assert.throws(()=>validateGroup(config,{host:null,guest:null},shared))
 })
 
+test('ordered checkpoint preparation isolates captures and keeps rejected revisions off disk',{timeout:30000},async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'elsewhere-ordered-')),id='f'.repeat(32)
+  const store=openWorldStore(dir,1,true)
+  t.after(async()=>{store.close();await rm(dir,{recursive:true,force:true,maxRetries:3})})
+  store.create(id,config,profiles.host)
+  store.load(id,'guest',profiles.guest)
+  const {state,a,b}=pair()
+  a.enemies=b.enemies=[infected('ordered/"雪"',[3,4],42,true)]
+  const results=[],done=Promise.withResolvers()
+  const session=store.openCheckpoints(id,0,result=>{
+    results.push({...result,host:store.load(id,'host'),guest:store.load(id,'guest')})
+    if(results.length===5)done.resolve()
+  },done.reject)
+  const post=(token,capture=state.captureGroup())=>session.port.postMessage({
+    token,...capture,requests:[{role:'host',epoch:'session',seq:token}]})
+  const first=state.captureGroup()
+  a.p[0]=12
+  a.enemies[0].p[0]=8
+  post(1,first)
+  first.personal.host.p[0]=15
+  const bad=state.captureGroup()
+  bad.personal.guest.health=-1
+  post(2,bad)
+  const other=state.captureGroup()
+  other.shared.seed='Other'
+  post(3,other)
+  const outfit=state.captureGroup()
+  outfit.personal.guest.outfit=profiles.host.outfit
+  post(4,outfit)
+  post(5)
+  assert.equal(store.load(id,'host').revision,0)
+  await done.promise
+  session.close()
+  assert.deepEqual(results.map(r=>[r.token,r.requests[0].seq,r.ok,r.revision]),[
+    [1,1,true,1],[2,2,false,1],[3,3,false,1],[4,4,false,1],[5,5,true,2]])
+  for(const r of results){
+    assert.equal(r.host.revision,r.revision)
+    assert.equal(r.guest.revision,r.revision)
+    assert.equal(r.host.personal.p[0],r.token===5?12:0)
+    assert.equal(r.host.personal.enemies[0].p[0],r.token===5?8:3)
+    assert.deepEqual(r.host.personal.enemies,r.guest.personal.enemies)
+    if(r.ok)assert.deepEqual(JSON.parse(r.sharedText),r.host.shared)
+    else assert.equal(r.sharedText,undefined)
+  }
+
+  // The gateway still owns membership and the final revision gate.
+  const stale=Promise.withResolvers(),old=store.openCheckpoints(id,1,stale.resolve,stale.reject)
+  old.port.postMessage({token:6,...state.captureGroup(),requests:[]})
+  assert.equal((await stale.promise).ok,false)
+  old.close()
+  assert.equal(store.load(id,'host').revision,2)
+})
+
+test('worker channels isolate rooms and retire uncommitted captures with their session',{timeout:30000},async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'elsewhere-channels-')),store=openWorldStore(dir,2,true)
+  t.after(async()=>{store.close();await rm(dir,{recursive:true,force:true,maxRetries:3})})
+  const rooms=['a'.repeat(32),'b'.repeat(32)]
+  const {state,a}=pair()
+  for(const id of rooms)store.create(id,config,profiles.host)
+  const cancelled=store.openCheckpoints(rooms[0],0,()=>assert.fail('Retired session notified'),assert.fail)
+  cancelled.port.postMessage({token:1,requests:[],...state.captureGroup(['host'])})
+  cancelled.close()
+  const results=await Promise.all(rooms.map((id,i)=>{
+    const done=Promise.withResolvers()
+    const channel=store.openCheckpoints(id,0,done.resolve,done.reject)
+    a.p=[i+1,0]
+    channel.port.postMessage({token:1,requests:[],...state.captureGroup(['host'])})
+    return done.promise.finally(channel.close)
+  }))
+  assert.deepEqual(results.map(r=>[r.ok,r.revision]),[[true,1],[true,1]])
+  assert.deepEqual(rooms.map(id=>store.load(id,'host').personal.p),[[1,0],[2,0]])
+})
+
 test('dedicated extra seats commit atomically with the original two and reject unknown seats',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'elsewhere-group-'))
   const id='f'.repeat(32)

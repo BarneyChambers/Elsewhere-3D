@@ -594,9 +594,9 @@ export class SharedState{
     restoreState(this.settings,row.personal,row.shared)
     return row
   }
-  // No simulation step can interleave this loop. Share the first world
-  // snapshot and validate the complete revision before anyone sees it.
-  checkpointGroup(roles=this.games.keys()){
+  // No simulation step can interleave this loop. The isolated capture is
+  // still untrusted until the checkpoint worker validates the whole group.
+  captureGroup(roles=this.games.keys()){
     const personal={}
     let shared
     for(const role of roles){
@@ -604,9 +604,12 @@ export class SharedState{
       shared=row.shared
       personal[role]=row.personal
     }
-    if(!shared)return
-    validateGroup(this.settings,personal,shared)
-    return {personal,shared}
+    if(shared)return {personal,shared}
+  }
+  checkpointGroup(roles){
+    const snapshot=this.captureGroup(roles)
+    if(snapshot)validateGroup(this.settings,snapshot.personal,snapshot.shared)
+    return snapshot
   }
   #capture(role,shared){
     const g=this.games.get(role)

@@ -21,7 +21,7 @@ const html=await readFile(join(out,'dist/Elsewhere 3D.html'),'utf8')
 const release=html.match(/data-payload="build">"([a-f0-9]{64})"/)?.[1]
 if(!release)throw Error('Game build identifier missing.')
 await writeFile(join(out,'tools/release-id.txt'),release)
-await build({entryPoints:['world-store','simulation','terrain-worker'].map(name=>join(root,'tools',name+'.mjs')),
+await build({entryPoints:['world-store','simulation','terrain-worker','checkpoint-worker'].map(name=>join(root,'tools',name+'.mjs')),
   outdir:join(out,'tools'),outExtension:{'.js':'.mjs'},
   platform:'node',bundle:true,format:'esm',target:'node22',minify:true,logLevel:'error'})
 await copyFile(join(root,'deploy','Dockerfile'),join(out,'Dockerfile'))

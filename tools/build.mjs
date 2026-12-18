@@ -18,16 +18,17 @@ import {resolve} from 'node:path'
 const root=fileURLToPath(new URL('..',import.meta.url))
 const read=name=>readFileSync(resolve(root,name),'utf8').replace(/\r\n/g,'\n')
 const file=name=>readFileSync(resolve(root,name)).toString('base64')
-export function bundle(entry){
+export function bundle(entry,textPreview){
   return build({absWorkingDir:root,entryPoints:[entry],write:false,format:'iife',target:'es2022',bundle:true,
-    minify:true,legalComments:'inline',charset:'utf8',logLevel:'error',plugins:[{
+    minify:true,legalComments:'inline',charset:'utf8',logLevel:'error',plugins:[...(textPreview?[textPreview.plugin]:[]),{
       name:'atlas-global',
       setup(b){b.onLoad({filter:/delaunator\.min\.js$/},({path})=>({
         contents:read(path).replace('"object"==typeof exports','false').replace('"undefined"!=typeof module','false').replace('module.exports=i()','globalThis.Delaunator=i()')
       }))}
     }]}).then(out=>out.outputFiles[0].text)
 }
-export async function compile({lightingCheck=false}={}){
+export async function compile({lightingCheck=false,textPreview}={}){
+  const source=file=>textPreview?.files.get(file)??read(file)
   checkBuildPin()
   checkCompatibility()
   if(!existsSync(resolve(root,'Elsewhere/src/world.js')))throw Error('Missing Elsewhere. Run git submodule update --init --recursive first.')
@@ -36,7 +37,9 @@ export async function compile({lightingCheck=false}={}){
   const {syncIdentity}=await import('../Elsewhere/tools/identity.mjs')
   syncIdentity(undefined,true)
   execFileSync(process.execPath,['Elsewhere/tools/build.mjs'],{cwd:root})
-  const [worker,game,raster]=await Promise.all([bundle('src/worker.js'),bundle(lightingCheck?'tools/production/light-replay.js':'src/main.js'),bundle('src/textures-worker.js')])
+  const [worker,game,raster]=await Promise.all([
+    bundle('src/worker.js',textPreview),bundle(lightingCheck?'tools/production/light-replay.js':'src/main.js',textPreview),
+    bundle('src/textures-worker.js',textPreview)])
   const original=read('Elsewhere/Elsewhere.html')
   const anchor='const defaultLayers = {'
   if(!original.includes(anchor))throw Error('Check the atlas viewport bridge against this version of Elsewhere')
@@ -52,7 +55,7 @@ export async function compile({lightingCheck=false}={}){
   const fonts=[['Anton','anton',400],['Barlow','barlow-condensed',500],['Barlow','barlow-condensed',600],['Barlow','barlow-condensed',700],['Mono','ibm-plex-mono',500],
     ['Slab','alfa-slab-one',400],['Bill','bebas-neue',400],['Type','special-elite',400]]
   const css=fonts.map(([family,name,weight])=>'@font-face{font-family:'+family+';font-weight:'+weight+';font-display:swap;src:url(data:font/woff2;base64,'+file('node_modules/@fontsource/'+name+'/files/'+name+'-latin-'+weight+'-normal.woff2')+') format("woff2")}').join('\n')+
-    read('src/ui.css')+read('src/marquee.css')+read('src/inventory.css')+read('src/garage.css')+read('src/tapes.css')+read('src/motor-book.css')+read('src/wildlife.css')+read('src/postcards.css')+read('src/vitals.css')+read('src/accessibility.css')
+    source('src/ui.css')+source('src/marquee.css')+source('src/inventory.css')+source('src/garage.css')+source('src/tapes.css')+source('src/motor-book.css')+source('src/wildlife.css')+source('src/postcards.css')+source('src/vitals.css')+source('src/accessibility.css')
   const licenses=noticeMarkup(distributionNotices('game'))
   const {rigs,townspeople,crowd,report}=await packCharacters()
   const animals=Object.fromEntries(readdirSync(resolve(root,'assets/wildlife')).sort().filter(n=>n.endsWith('.bin'))
@@ -72,17 +75,24 @@ export async function compile({lightingCheck=false}={}){
   // contains a mix of scripts (place names, credits and street signs).
   const menu=Object.fromEntries(Object.entries(art).map(([k,n])=>[k,file('assets/'+n+'.webp')]))
   const build=createHash('sha256').update(game).update(worker).update(raster).update(css).update(licenceStyle).update(licenses).update(atlas).update(report.sha256).digest('hex')
-  const release=releaseInfo(build,lightingCheck?'lighting':process.env.PREVIEW?'preview':'offline')
+  const release=releaseInfo(build,textPreview?'language-preview':lightingCheck?'lighting':process.env.PREVIEW?'preview':'offline')
   const data={build,release,art:menu,trips,formations:formationCards(),images,rigs,townspeople,crowd,gear,animals,scenery,audio,raster,worker:pack(worker),atlas:pack(atlas)}
+  if(textPreview)data.language=textPreview.language
   const blocks=Object.entries(data).map(([name,values])=>
     '<script type="application/json" data-payload="'+name+'">'+JSON.stringify(values).replaceAll('<','\\u003c')+'</script>'
   ).join('\n')
   const unpack='window.GAME_FILES={};for(const el of document.querySelectorAll("script[data-payload]")){GAME_FILES[el.dataset.payload]=JSON.parse(el.textContent);el.remove()}'
-  const html=read('src/shell.html')
+  const html=source('src/shell.html')
     .replace('/*STYLE*/',()=>css+licenceStyle).replace('<!--GAME_DATA-->',()=>blocks)
     .replace('/*GAME*/',()=>(unpack+game).replace(/<\/script/gi,t=>'<\\/'+t.slice(2)))
     .replace('<!--THIRD_PARTY-->',()=>'<template id="packaged-notices">'+licenses+'</template>')
   mkdirSync(resolve(root,'dist'),{recursive:true})
+  if(textPreview){
+    const target=resolve(root,'dist/Language preview.html')
+    writeFileSync(target,html.replace('<html lang="en">','<html lang="en-XA">').replace('<title>','<title>Language QA · '))
+    console.log('Built '+target+' · open with ?capture=off')
+    return
+  }
   if(lightingCheck){
     const target=resolve(root,'dist/Light-checks.html')
     writeFileSync(target,html)

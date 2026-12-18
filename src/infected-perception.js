@@ -7,7 +7,9 @@ export class Soundscape{
   events=[]
   nextStep=0
   emit(g,p,radius,seconds,decoy,y=g.y){
-    const deck=g.space.metro?.(p,y),metro=!!deck
+    // An impact above head height can still be below the station ceiling.
+    // Route to the floor under the cue without borrowing the street above.
+    const deck=g.space.metro?.(p,y,true),metro=!!deck
     if(deck)y=deck.y
     const event={p:p.slice(),radius,until:g.time+seconds,at:g.time,decoy,metro,y}
     const sounds=this.events

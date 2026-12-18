@@ -1,4 +1,5 @@
 import {soundingsChart} from '../Elsewhere/app/soundings.js'
+import {phrase} from './message-format.js'
 import {displayScales,effectStatus,qualityNames} from './display-options.js'
 import {controlGuide,bindControlSearch} from './control-guide.js'
 import {cap,keyName,keyText} from './control-labels.js'
@@ -362,7 +363,7 @@ export function panel(app){
       break
     case 'confirmDelete':{
       const {entry,index}=app.data
-      title='Delete this survivor?';tag='Saved game '+(index+1)
+      title='Delete this survivor?';tag=phrase('saves.number','Saved game {number}',{number:index+1})
       body='<div class="save-review">'+survivorDetails(entry)+'</div>'+hr+
         '<p>This permanently removes the local save. Only an exported file can restore it. Other survivors and downloaded files stay intact.</p>'+
         actions(button('close','Cancel','back'),button('deleteRun','Delete survivor','trash','danger'))
@@ -605,11 +606,11 @@ export function panel(app){
         (g.partner?'<p>“'+esc(g.partner.name)+' here. I’m at '+esc(g.partner.post.name)+'. If you can hear me, bring water.”</p>':'')+
         actions(button('resume',g.partner?'Follow the signal':'Keep surviving','arrow','primary'));break
     case 'victory':
-      title='Horde cleared';tag='Round '+g.round.number+'  /  '+g.town
+      title='Horde cleared';tag=phrase('horde.clear','Round {round}  /  {town}',{round:g.round.number,town:g.town})
       body='<p class="note">Horde · '+esc(g.seed)+'</p><p>'+g.round.size+' infected in '+Math.ceil(g.round.duration)+' seconds. You can stay here or call in another horde with fresh supplies.</p>'+
         actions(button('resume','Stay here','compass'),button('nextRound','Next horde','skull','primary'));break
     case 'death':
-      title='You died';tag='Day '+pad2(g.day)+'  /  '+g.town
+      title='You died';tag=phrase('life.lastDay','Day {day}  /  {town}',{day:pad2(g.day),town:g.town})
       body=(g.deathCause?`<h3>${esc(g.deathCause)} · ${g.date}</h3>`:'')+
         `<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(modes[g.mode][0])} · ${esc(g.seed)}</p>`+
         (app.online?'':'<p>New survivor keeps the map, mode, rules and character model. You start in a random settlement with fresh equipment and no progress. Other saves stay intact.</p>')+

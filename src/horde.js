@@ -11,7 +11,7 @@ import {gunSight} from './weapon-design.js'
 import {frontRow} from './siege.js'
 import {populateAt,lastVisible,spawnExposed} from './population.js'
 import {metroVolume} from './underworld-space.js'
-import {UndergroundFlow} from './underworld-navigation.js'
+import {UndergroundFlow,stationRouteBudget} from './underworld-navigation.js'
 import {infectedGear} from './infected-gear.js'
 import {rollInfectedBody} from './infected-identity.js'
 import {outfits,profession} from './professions.js'
@@ -729,8 +729,8 @@ export class Horde{
     }
     if(field.tick!==this.tick){
       field.tick=this.tick;field.used=this.g.time
-      if(this.floodTick!==this.tick){this.floodTick=this.tick;this.floodBudget=192}
-      const allowance=Math.min(this.floodBudget,Math.floor(192/list.length))
+      if(this.floodTick!==this.tick){this.floodTick=this.tick;this.floodBudget=stationRouteBudget}
+      const allowance=Math.min(this.floodBudget,Math.floor(stationRouteBudget/list.length))
       field.update(this.g,p,y,allowance)
       this.floodBudget-=allowance
     }
