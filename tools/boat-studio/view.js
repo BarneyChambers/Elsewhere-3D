@@ -165,7 +165,7 @@ function choose(next,reset=false){
   write('sites',p.sites.map(title).join(' · '))
   write('paintName',boatColours[order.scheme].name)
   each('#paint button',(b,i)=>pressed(b,order.scheme===i))
-  write('query','?boat='+boatCode(order))
+  write('query','#boat='+boatCode(order))
   el('sail').href=trialLink(order,location.search)
   refreshSaved()
 }

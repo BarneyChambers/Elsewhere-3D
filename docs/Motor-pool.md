@@ -80,7 +80,7 @@ Press **Shift + P** for gradient, lean, grip, wheel speed and timing. Find the r
 - **GLB** saves the generated geometry with baked colour textures and separate meshes for the wheels, doors and controls that move. The export captures the current pose. Bike GLBs include **Ride** and **Steer** animation clips with named parts and pivots. The characters and the live fall and lift sequence stay in the studio and game. Game scripts, simulation, dynamic lighting and live material effects stay in the game.
 - **Line-up PNG** creates a contact sheet with the build codes. In the catalogue or saved list, choose a group of up to twelve vehicles. In the studio, the sheet includes your vehicle and the visible strip.
 - **Catalogue poster** prints the full selected range on one PNG. A blank seed prints the factory selection with individual seeds and paint names. A shared seed prints the corresponding builds with their profiles.
-- **Saved builds** writes a small JSON array of codes and original seed text when available. Shared links carry the current build in the URL fragment.
+- **Saved builds** writes a small JSON array of codes and original seed text when available. Opening the game carries the build code and optional seed text in the address fragment after `#`. Anyone you give that whole link to can read the seed name. Use **Copy code** to share the build without its name. Older `?motor=…` launch links still work, but a web host can see query fields.
 
 ## On the road
 

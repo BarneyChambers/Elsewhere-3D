@@ -1,4 +1,5 @@
 import {reroll} from './coach/selection.js'
+import {seaTrial} from './boats/launch.js'
 import {keyText} from './control-labels.js'
 import {bikeType,cycleKey,isBike} from './cycles/catalogue.js'
 import {guides,sections,groups,sectionControls,bikeNote,drivetrain,nearBike} from './cycles/book.js'
@@ -23,6 +24,26 @@ import {items,weight} from './items.js'
 import {button,icon,esc} from './icons.js'
 import {stamp} from './inventory-art.js'
 import {dist,readableDistance} from './geo.js'
+
+// The two studios can open a new trip from the main menu. A running
+// game, invitation or already selected map location always takes priority.
+export function openStudioBuild(app,request){
+  if(!request||app.panelId||app.game||app.loading||app.online)return false
+  if(request.boat){
+    const trial=seaTrial(request.boat)
+    if(!trial)return false
+    app.start(trial)
+    return true
+  }
+  const motor=readOrder(request.motor)
+  if(!motor)return false
+  app.lastCar={model:motor.variant,scheme:motor.scheme,code:orderCode(motor)}
+  app.motorSeed=seedLabel(motor,request.motorSeed)
+  app.motorRequest=typeFor(motor.key).name
+  app.mode='explore'
+  app.show('new')
+  return true
+}
 
 const descriptions=['Family saloon','Station wagon','High-roof van','Open bed',...classics.map(c=>c.character)]
 const spec=[

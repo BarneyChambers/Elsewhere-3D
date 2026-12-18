@@ -19,10 +19,10 @@ import {tradeAction} from './trade-school.js'
 import {previewPack,readPackFile,packAction,downloadPack} from './trail-library.js'
 import {recoverVehicle} from './rollover.js'
 import {salvageWheel,toggleTelemetry} from './motor-service.js'
-import {motorAction,motorInput} from './motor-panel.js'
+import {motorAction,motorInput,openStudioBuild} from './motor-panel.js'
 import {boatAction,boatInput} from './boats/book.js'
 import {hideBoatStage} from './boats/preview.js'
-import {typeFor,readOrder,orderCode,seedLabel} from './coach/catalogue.js'
+import {studioFragment} from './studio-links.js'
 import {extendDirectory,shopPage} from './directory-panel.js'
 import {couple} from './tow.js'
 import {shiftGear} from './gearbox.js'
@@ -172,27 +172,20 @@ class App{
       const link=readLocation(location.hash)||(siege&&{seed:viewSeed(params.get('siege'))||this.seed,point:null})
       if(link&&!this.loading&&!this.game){
         this.link=link;this.mode=siege?'horde':'explore';this.siege=siege;this.seed=link.seed;this.point=link.point;this.show('new')
-      }
+      }else return openStudioBuild(this,studioFragment(location.hash))
     }
     addEventListener('hashchange',linked)
     if(!params.has('benchmark')){
-      linked()
-      const trial=!this.panelId&&!location.hash&&seaTrial(params.get('boat'))
-      if(trial){this.start(trial);return}
+      if(linked())return
+      // Earlier shared links put the order in the query.
+      if(!location.hash&&openStudioBuild(this,{boat:params.get('boat')}))return
       const visit=!this.panelId&&!location.hash&&visitRun(params.get('visit'))
       if(visit){this.start(visit);return}
       const card=params.get('postcard')
       if(!this.panelId&&postcards.some(c=>c.id===card))this.show('postcards',{card,survival:params.has('survival')})
       const model=params.get('formation')
       if(!this.panelId&&GAME_FILES.formations.some(c=>c.model===model))this.show('postcards',{model})
-      const motor=readOrder(params.get('motor'))
-      if(!this.panelId&&motor){
-        this.lastCar={model:motor.variant,scheme:motor.scheme,code:orderCode(motor)}
-        this.motorSeed=seedLabel(motor,params.get('motorSeed'))
-        this.motorRequest=typeFor(motor.key).name
-        this.mode='explore'
-        this.show('new')
-      }
+      openStudioBuild(this,{motor:params.get('motor'),motorSeed:params.get('motorSeed')})
     }
     if(params.has('benchmark')){
       const name=params.get('benchmark')

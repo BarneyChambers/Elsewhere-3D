@@ -10,7 +10,7 @@ Choose a design from **Catalogue** or draw a **Random boat** using the unrestric
 
 Drag to orbit or focus the model and use the arrow keys. **Helm** puts the camera at the driver's eye. **Drive** shows the stern gear. Try **Steer** and **Engine** to check the moving parts. **Waterline** adds a translucent reference plane at sea level. **Night** switches on the running lights.
 
-Select **Drive in Explore → Start a sea trial** to launch directly from the studio. To use an existing Explore journey, open **Shift + V → Boats**, paste the code and select **Load**. See [At the helm](Helm.md) for the controls and limits. For a trip at sea you can also add `?boat=EW1-skiff-00003039-00` to the game address before any fragment. Paste a code into the studio's boat code field to load that build again.
+Select **Drive in Explore → Start a sea trial** to launch directly from the studio. To use an existing Explore journey, open **Shift + V → Boats**, paste the code and select **Load**. See [At the helm](Helm.md) for the controls and limits. For a trip at sea, put `#boat=EW1-skiff-00003039-00` at the end of the game address. Replace any existing fragment. Boat Yard keeps the model, numeric seed and paint after the hash. Older `?boat=…` links still work, but a web host can see query fields. Paste a code into the studio's boat code field to load that build again.
 
 To open a design in the yard, append `#boat=EW1-skiff-00003039-00` to the studio address. The fragment contains only the order.
 

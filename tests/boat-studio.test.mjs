@@ -105,9 +105,10 @@ test('Drive in Explore opens the adjacent game, passing only the order and any c
   for(const dir of ['file:///folder%20one/Boat%20Yard.html','http://127.0.0.1:4173/boats']){
     const url=new URL(trialLink(order,'?siege=1&capture=off&profile=2'),dir)
     assert.ok(url.pathname.endsWith('/Elsewhere%203D.html'))
-    assert.equal(url.hash,'')
-    assert.deepEqual([...url.searchParams],[['capture','off'],['boat',code]])
+    assert.equal(url.hash,'#boat='+code)
+    assert.deepEqual([...url.searchParams],[['capture','off']])
+    assert.deepEqual(linkedOrder(url.hash),order)
   }
-  assert.equal(trialLink(order,'?capture=on'),'./Elsewhere%203D.html?boat='+code)
+  assert.equal(trialLink(order,'?capture=on'),'./Elsewhere%203D.html#boat='+code)
   assert.equal(trialLink({key:'bad'}),undefined)
 })

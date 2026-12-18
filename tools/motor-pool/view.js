@@ -1,3 +1,4 @@
+import {studioLink} from '../../src/studio-links.js'
 import {liftControls} from './lift-controls.js'
 import {histories} from '../../src/coach/history.js'
 import {Studio} from './studio.js'
@@ -454,21 +455,18 @@ function randomVehicle(){
 }
 function support(){
   const code=orderCode(item.order)
-  const game=new URL(location.protocol==='file:'?'./Elsewhere 3D.html':'/',location.href)
-  if(new URLSearchParams(location.search).get('capture')==='off')game.searchParams.set('capture','off')
-  game.searchParams.set('motor',code)
-  if(item.seed)game.searchParams.set('motorSeed',item.seed)
+  const game=studioLink({motor:code,motorSeed:seedLabel(item.order,item.seed)},location)
   const riding=studio.p.cycle
   dialog(riding?'Ride this build':'Drive this build',
     '<p>Start a game in <b>Exploration</b>. The Motor Book will open with this vehicle ready. Face a clear road and choose <b>Spawn in front of me</b>.</p>'+
     '<a class="solid orange" id="launch" target="_blank" rel="noopener">Open Elsewhere 3D'+icon('arrow')+'</a>'+
-    (game.protocol==='file:'?'<p>Keep <b>Elsewhere 3D.html</b> beside this file to open the game directly.</p>':'')+
+    (location.protocol==='file:'?'<p>Keep <b>Elsewhere 3D.html</b> beside this file to open the game directly.</p>':'')+
     (riding?'<p><b>W</b> '+(studio.p.pedal?'pedals. Hold <b>Shift</b> for a sprint':'opens the throttle')+
       '. Use <b>A / D</b> to steer, <b>S</b> to brake and <b>E</b> to get on or off.</p>':'')+
     '<h3>Already playing?</h3><p>Press <b>Shift + V</b>, paste this code and choose <b>Apply</b>.</p>'+
     '<input aria-label="Game code" readonly id="buildCode"><button class="solid" id="again">'+icon('copy')+'Copy code</button>'+
-    '<p>The code keeps the body, mechanical setup and paint. Preview lighting, pose and wear stay in the studio.</p>')
-  el('launch').href=game.href
+    '<p>Opening the game brings the build and its seed name. Copy code shares the body, mechanical setup and paint. It leaves the seed name, preview lighting, pose and wear in the studio.</p>')
+  el('launch').href=game
   const input=el('buildCode')
   input.value=code
   input.onclick=()=>input.select()

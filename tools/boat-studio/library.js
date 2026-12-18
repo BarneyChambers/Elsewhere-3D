@@ -1,3 +1,4 @@
+import {studioLink} from '../../src/studio-links.js'
 import {boatCode,boatIndex,boatOrder,boatTypes,readBoatCode} from '../../src/boats/catalogue.js'
 import {boatEquipment} from '../../src/boats/equipment.js'
 import {boatColours} from '../../src/boats/finish.js'
@@ -34,10 +35,7 @@ export const strip=[...featured.map(key=>sampleFor.get(key)),...samples.filter(o
 export function trialLink(order,search=''){
   const code=boatCode(order)
   if(!code)return
-  const query=new URLSearchParams()
-  if(new URLSearchParams(search).get('capture')==='off')query.set('capture','off')
-  query.set('boat',code)
-  return './Elsewhere%203D.html?'+query
+  return studioLink({boat:code},{search})
 }
 
 export function linkedOrder(fragment){
