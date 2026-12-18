@@ -16,7 +16,6 @@ const registry=new Set([...Object.keys(kit),...Object.keys(cuts),...Object.keys(
   ...Object.keys(gloves),...Object.keys(stageSkirts),'kilt','tutu','skirt'])
 export const hasPattern=id=>registry.has(id)
 const layers=['costume','coat','jacket','midlayer','suit','dress','shirt','undershirt']
-const bruised=g=>g&&Math.max(g.condition.torn||0,g.condition.burned||0,g.condition.punctured||0,g.condition.deteriorated||0)>.34
 const openShoe=g=>!g||['flipFlops','sandals'].includes(g.id)
 const part=g=>garments[g.id].slot
 function build(b,state,single,helmet){
@@ -113,9 +112,19 @@ function build(b,state,single,helmet){
     }
     emit(bottom,leg,s)
     if(!bottom&&!single)emit({...skin,id:'briefs',color:0x262a35},leg,s)
-    if(sock)emit(sock,leg,s)
+    if(sock){
+      // The upper sock is inside the trouser leg. Clip only the hidden
+      // part and keep a little overlap for ankle flexion and torn knees.
+      const edge=bottom?hemAt(b,bottom):900
+      const knee=bottom&&cutaway(b,bottom,'leg',s)
+      const top=Math.min(bottoms[sock.id]?.[0]||900,Math.max(edge+28,knee?604:0))
+      if(!bottom||edge>hemAt(b,sock)||knee)emit(sock,leg,s,false,top)
+    }
     if(openShoe(shoe))emit(sock||skin,foot,s,true,shoe?shoes[shoe.id][3]:0)
-    else if(bruised(shoe)&&['clogs','heels','sabatons','platforms'].includes(shoe.id))emit(sock||skin,foot,s,true)
+    // Only shoes with an actual opening expose an underlying foot.
+    // A damaged but closed heel has a different arch from a bare foot.
+    else if(['clogs','sabatons','platforms'].includes(shoe.id)&&shoe.condition.torn>.7&&
+      shoe.zone===(s===1?'leftFoot':'rightFoot'))emit(sock||skin,foot,s,true)
     emit(shoe,foot,s)
   }
   for(const g of items){

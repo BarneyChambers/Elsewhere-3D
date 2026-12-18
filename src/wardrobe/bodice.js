@@ -25,20 +25,26 @@ function section(y){
 const tight=new Set(['tank','stringer','satinShirt','blouse','wetsuit','thermal','powerSuit'])
 function throat(b,c,y,u,back){
   const f=b.person
-  const t=limit((y-1466)/111),blend=t*t*(3-2*t)
+  // Tendons rise from the clavicle towards the ear. Blend over the
+  // cervical joint before following the jaw to avoid the long straight
+  // neck that a single spine-to-skull interpolation makes in pursuit.
+  const t=limit((y-1466)/111),base=(1-t)**3
   const a=(u-.5)*Math.PI,lateral=Math.sin(a),front=Math.cos(a)
-  // Taper through the larynx, then widen again just below the ear.
-  const w=f.physique.neck*(47+6*t+14*(1-t)**5)
-  const d=51*f.physique.neck+7*(1-t)**3
+  const breadth=.24+.76*f.physique.neck
+  // The upper nape tucks under the occiput. Keep its last section
+  // inside even a narrow skull with a broad, muscular neck.
+  const inset=limit((y-1538)/52)**2
+  const w=mix(mix(breadth*(50+5*t*t),74,base),39*f.width,inset)
+  const d=mix(mix((back?61:52)*breadth,61,base),back?40:43,inset)
   const x=w*lateral
-  const ridge=muscle(Math.abs(lateral)-(.18+.66*t),.16)*muscle(t-.48,.58)
-  const larynx=muscle(t-.54,.25)*muscle(x,18)*(f.female?2.3:5)
-  const z=-7+front*(back?-d-10:d+ridge*4+larynx)
-  const shade=1-.22*t-.16*front*muscle(y-1549,56)+ridge*.055
+  const ridge=muscle(Math.abs(lateral)-(.18+.66*t),.21)*muscle(t-.46,.59)
+  const larynx=muscle(t-.54,.25)*muscle(x,18)*(f.female?2.8:5.8)
+  const z=-7+front*(back?-d-5*t:d+ridge*5+larynx)
+  const shade=1-.18*t-.21*front*muscle(y-1549,56)+ridge*.071
   const i=b.add(chest,c,x,y,z,shade)
   b.skinPrint(i,x,y,back?-1:4,.5+x/328)
-  b.points[i].lerp(b.fit('Head',x,y,z-16),blend)
-  const joint=b.bone('Spine','Head',blend)
+  b.points[i].lerp(b.fit('Head',x,y,z-19+inset*15),t*t*(3-2*t))
+  const joint=t<.37?b.bone('Spine','neck',t/.37):b.bone('neck','Head',(t-.37)/.63)
   for(let k=0;k<4;k++)b.rig[4*i+k]=joint[k]
   return i
 }
@@ -134,9 +140,13 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
       const abs=muscle(y-1110,110)*muscle(Math.abs(x)-39,50)
       z+=abs*(1-form.fat)*(2+form.strong*2)*Math.cos((y-1114)*.114)
       z-=muscle(x,9)*muscle(y-1100,124)*2.1+muscle(x,9)*muscle(y-1052,10)*6
+      const collar=across*muscle(Math.abs(x)-64,71)
+      z+=collar*(5*muscle(y-1411,22)-3.1*muscle(y-1434,19))
+      z-=5.1*muscle(x,26)*muscle(y-1422,30)
     }
     const seam=skin?1:r===0?.7:r===1&&close?1.12:row===1466?.78:1
-    const shade=seam*(1-.014*band-.21*pan*Math.abs(side)**6-.1*muscle(y-1421,44)*across)
+    const hollow=skin?.139*muscle(y-1434,23)*muscle(Math.abs(x)-65,67):0
+    const shade=seam*(1-.014*band-.21*pan*Math.abs(side)**6-.1*muscle(y-1421,44)*across-hollow)
     const index=b.add(chest,g.color,x,y,z,shade)
     if(skin)b.skinPrint(index,(u-.5)*478,y,back?-1:4,.5+x/328)
     else{

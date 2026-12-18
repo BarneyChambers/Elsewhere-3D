@@ -9,7 +9,7 @@ import {Tailor} from '../src/wardrobe/tailor.js'
 import {armPanels} from '../src/wardrobe/limbs.js'
 import {torso,sleeve} from '../src/wardrobe/patterns.js'
 import {hand} from '../src/wardrobe/equipment.js'
-import {dress,infect,edit,serialize} from '../src/wardrobe/wardrobe.js'
+import {dress,infect,edit,equip,serialize} from '../src/wardrobe/wardrobe.js'
 import {generateOutfit} from '../src/wardrobe/population.js'
 import {outfitMesh} from '../src/wardrobe/outfit-mesh.js'
 import {fittings} from '../src/infected-body.js'
@@ -201,5 +201,46 @@ test('the bare palm shares its wrist boundary with the forearm on both sides',()
     const palm=new Set(b.triangles.slice(start))
     assert(boundary.every(i=>palm.has(i)))
     assert(boundary.every(i=>b.normals[i].lengthSq()>.99))
+  }
+})
+
+test('closed heeled boots and trousers hide the inner foot and sock even after wear',()=>{
+  const state=equip(dress(15,88,-1),'heels')
+  const worn=equip(state,'socks')
+  const heel=worn.items.find(g=>g.id==='heels')
+  heel.condition.torn=.86
+  heel.condition.deteriorated=.62
+  heel.zone='leftFoot'
+  const options={female:true,build:'Curvy'}
+  for(const lod of [0,1,2]){
+    const clean=outfitMesh(woman.sk,3,state,{...options,lod})
+    const damaged=outfitMesh(woman.sk,3,worn,{...options,lod})
+    assert.deepEqual(damaged.attributes.position.array,clean.attributes.position.array)
+    assert.deepEqual(damaged.index.array,clean.index.array)
+    clean.dispose()
+    damaged.dispose()
+  }
+})
+
+test('the neck bends through the cervical joint and the top of the nape finishes inside the skull',()=>{
+  for(const [female,model,{sk}] of [[false,0,man],[true,3,woman]])for(const build of builds){
+    const state=dress(15,28,2),p=features(state,female,null,build)
+    const b=new Tailor(sk,model,0,state.seed,true,p)
+    const skin={condition:{},color:p.skin,loss:p.loss}
+    b.start(skin)
+    const {grid,ys}=torso(b,skin,null,true,1265)
+    for(const rows of grid){
+      for(const i of rows[ys.indexOf(1501)]){
+        assert.equal(b.rig[4*i],b.joints.Spine)
+        assert.equal(b.rig[4*i+1],b.joints.neck)
+        assert(b.rig[4*i+2]>.75)
+      }
+      for(const i of rows.at(-1)){
+        assert.equal(b.rig[4*i+1],b.joints.Head)
+        assert.equal(b.rig[4*i+2],1)
+        const offset=b.points[i].clone().sub(b.fit('Head',0,1590,0))
+        assert(Math.hypot(offset.x,offset.z)<61,build)
+      }
+    }
   }
 })

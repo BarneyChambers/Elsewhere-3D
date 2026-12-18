@@ -359,7 +359,7 @@ export function leg(b,g,s,skin=false,underHem=0,lo=0){
   if(sock){
     for(const side of panels)for(const i of side.at(-1))for(let k=0;k<3;k++)b.color[i*3+k]*=.76
   }
-  if(stageBottoms[id])stageLegTrim(b,g,s,sock?end:hem,easeAt)
+  if(stageBottoms[id]&&(!sock||top>=end))stageLegTrim(b,g,s,sock?end:hem,easeAt)
   if(trim==='cargo'||trim==='tool')cargo(b,panels,c,hem)
   if(trim==='pad')b.ball(j,tint(c,.8),s*130,697,65,74,166,73)
   if(trim==='hiVis')for(const y of [260,336])binding(b,panels,reflective,y,37)
