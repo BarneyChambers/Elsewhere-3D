@@ -25,6 +25,7 @@ import {stamp} from './inventory-art.js'
 import {icon,esc,button} from './icons.js'
 import {airframes} from './airframes.js'
 import {helmHud} from './boats/controls.js'
+import {visibleBoat} from './boats/locations.js'
 import {aircraftHud} from './aircraft-hud.js'
 import {dist,sub,turn,heading,clamp,add,random,pad2,readableDistance,hash} from './geo.js'
 export const $=id=>document.getElementById(id)
@@ -232,7 +233,7 @@ export function helpKeys(g,s={}){
     return hint(g.equip.blade?'Slash':'Strike','attack')+hint('Shove','shove')+hint(guard,'guard')+hint('Dodge','dodge')
   }
   const camera=g.mode==='explore'&&(g.room||g.walkView)?hint(g.walkView?'Shoulder view':'Eye level','eye'):''
-  return camera+(g.mode==='explore'?hint('Cars & bikes','motors'):'')+hint('Backpack','quickPack')+hint('Map','map')+hint('Pause','back')
+  return camera+(g.mode==='explore'?hint('Cars, bikes & boats','motors'):'')+hint('Backpack','quickPack')+hint('Map','map')+hint('Pause','back')
 }
 export function drawReticle(g){
   const mark=$('reticle')
@@ -312,7 +313,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     update('needs','');update('condition','');update('directions','');update('prompts','')
     update('hotbar','<div class="action">'+cap('rise')+' Up &nbsp; '+cap('sink')+' Down &nbsp; '+cap('fast')+' Fast &nbsp; '+cap('slow')+' Slow &nbsp; '+cap('flight')+' Land</div>')
     $('reticle').className=''
-    update('hints',settings.hints?'<div>Speed '+cap('faster')+' '+cap('slower')+'</div>'+hint('Level flight','level')+hint('Return','return')+hint('Share view','share')+(g.mode==='explore'?hint('Cars & bikes','motors'):'')+hint('Map','map')+hint('Pause','back'):'')
+    update('hints',settings.hints?'<div>Speed '+cap('faster')+' '+cap('slower')+'</div>'+hint('Level flight','level')+hint('Return','return')+hint('Share view','share')+(g.mode==='explore'?hint('Cars, bikes & boats','motors'):'')+hint('Map','map')+hint('Pause','back'):'')
   }else{
     drawNeeds($('needs'),g,settings.motion)
     update('hotbar',g.driving?instruments(g):actionSlots(g))
@@ -371,6 +372,8 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     else if(obj.p)mark(obj.p,g.space.height(obj.p)+(obj.p===g.mission?.tower?5:2.22),'','signal',true)
   }
   if(g.lure&&g.lure.until>g.time)mark(g.lure.p,g.space.height(g.lure.p)+1.1,'','sound')
+  const vessel=!lift&&visibleBoat(g)
+  if(vessel)mark(vessel.p,vessel.waterY+vessel.plan.freeboard+1.37,'waypoint','boat')
   if(!g.flight&&!g.glasses&&!g.pilot&&!g.helm&&!g.driving&&g.planes?.size){
     let nearest,range=115
     for(const v of g.planes.values()){

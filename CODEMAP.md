@@ -424,7 +424,7 @@ Choose a craft by harbour, rarity and water type. Survey its hull and boarding g
 - **Source** [surfaces](src/surfaces.js) · [channel](src/boats/channel.js) · [contacts](src/boats/contacts.js) · [crew](src/boats/crew.js) · [replay](src/boats/replay.js) · [replica](src/boats/replica.js)
 - **Tools** [boat studio](tools/boat-studio.mjs) · [index](tools/boat-studio/index.html) · [yard](tools/boat-studio/yard.css) · [library](tools/boat-studio/library.js) · [view](tools/boat-studio/view.js) · [camera](tools/boat-studio/camera.js) · [cards](tools/boat-studio/cards.js) · [exports](tools/boat-studio/exports.js) · [render](tools/boat-studio/render.js)
 - **Tests** [boat room](tests/boat-room.test.mjs) · [boat network](tests/boat-network.test.mjs) · [boat party](tests/boat-party.test.mjs) · [crew fixture](tests/crew-fixture.mjs) · [boat studio](tests/boat-studio.test.mjs)
-- **Source** [journal](src/boats/book.js) · [fitting out](src/boats/preview.js) · [Boat Yard sheet](src/boats/book.css)
+- **Source** [journal](src/boats/book.js) · [boat markers](src/boats/locations.js) · [fitting out](src/boats/preview.js) · [Boat Yard sheet](src/boats/book.css)
 - **Tests** [journal](tests/boat-book.test.mjs) · [showroom framing](tests/boat-preview.test.mjs)
 - **Docs** [Boats](docs/Boats.md)
 

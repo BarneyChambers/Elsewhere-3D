@@ -1328,6 +1328,8 @@ class App{
       }
     }
     else if(cmd==='findFuel'&&this.panelId==='map')await this.map.findFuel()
+    else if(cmd==='findBoat'&&this.panelId==='map')this.map.findBoat()
+    else if(cmd==='boatPage'&&this.panelId==='map')this.show('journal',{group:'Boats'})
     else if((cmd==='findAirport'||cmd==='findTerminal')&&this.panelId==='map')await this.map.findAirport(cmd==='findTerminal')
     else if(cmd==='flyFromStand'&&this.panelId==='map'&&g.mode==='explore'){
       const place=this.map.source?.airfield

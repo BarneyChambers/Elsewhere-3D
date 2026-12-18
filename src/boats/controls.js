@@ -82,7 +82,7 @@ export function helmHud(g){
       ['Port / starboard',keyName('port')+' / '+keyName('starboard')],['Brake',keyName('boatBrake')],
       ['Harbour speed',keyName('harbour')],['Navigation lights',keyName('navLights')],['Horn',keyName('boatHorn')],
       [electric(b)?'Battery':'Fuel',keyName('marineFuel')],['Repair',keyName('marineRepair')]]),
-    [first?'Chase view':'Helm view',keyName('helmView')],['Leave',keyName('leaveHelm')]]
+    [first?'Chase view':'Helm view',keyName('helmView')],['Boat Yard',keyName('motors')],['Leave',keyName('leaveHelm')]]
   const leave=speed<.8&&!warning?'  ·  '+keyName('leaveHelm')+' Leave boat':''
   const hints=keys.map(([name,key])=>'<div>'+name+' <kbd>'+esc(key)+'</kbd></div>').join('')
   return {title:p.name+'  ·  '+p.tier,hint:hint+leave,gauge,hints,guide:''}

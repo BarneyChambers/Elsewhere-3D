@@ -5,6 +5,7 @@ import {Land} from '../src/tiles.js'
 import {Game} from '../src/game.js'
 import {add,dist,tileAt} from '../src/geo.js'
 import {validFleet} from '../src/boats/records.js'
+import {launchNearby} from '../src/boats/launch.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {choiceIntent} from '../src/interaction-choice.js'
 import {aimAt,advance} from './fixture.mjs'
@@ -101,4 +102,29 @@ test('a stale offer cannot board across a quay or revive a removed boat',()=>{
   g.boats.delete(id)
   g.interact(false,expected)
   assert.equal(g.helm,null)
+})
+
+test('a vacated Claymoor gate lets a second survivor launch from dry land',()=>{
+  const g=pier(),b=aboard(g)
+  advance(g,5,{w:true})
+  advance(g,4,{jump:true})
+  assert.ok(dist(g.p,start.p)>12)
+  g.interact()
+  const clear=g.snapshot()
+  // Reuse the moved fleet but leave this survivor on the original jetty.
+  const entry=pier().snapshot()
+  entry.boats=clear.boats
+  entry.serial=clear.serial
+  const h=pier(entry),previous=h.boats.get(id)
+  const stored=previous.p.slice()
+  assert.ok(dist(stored,b.p)<.02&&!h.swimming)
+  aimAt(h,start.p.map((n,i)=>n+(i?0:4)),h.y+.3)
+  const {boat,error}=launchNearby(h,b.order)
+  assert.ok(boat,error)
+  assert.equal(h.helm,boat)
+  assert.equal(boat.site,'launch')
+  assert.deepEqual(previous.p,stored)
+  assert.ok(validFleet(h.snapshot()))
+  h.interact()
+  assert.ok(!h.swimming&&dist(h.p,start.p)<1.3)
 })

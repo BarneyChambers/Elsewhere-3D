@@ -4,6 +4,7 @@ import {boatColours} from './finish.js'
 import {dist,readableDistance} from '../geo.js'
 import {button,esc} from '../icons.js'
 import {keyName} from '../control-labels.js'
+import {locateBoats,boatMarker} from './locations.js'
 
 const title=s=>s.charAt(0).toUpperCase()+s.slice(1)
 const knots=t=>Math.round(t.speed*3600/1852)+' kn'
@@ -25,9 +26,7 @@ function list(book){
 }
 
 function moorings(g,book){
-  const found=[...g.boats.values()].filter(b=>b!==g.helm&&(b.modified||dist(g.p,b.p)<240))
-  found.sort((a,b)=>dist(g.p,a.p)-dist(g.p,b.p))
-  book.visits=found.slice(0,5)
+  book.visits=locateBoats(g).slice(0,5)
   if(!book.visits.length)return ''
   return '<div class="boatStops"><strong>Nearby and saved</strong>'+book.visits.map((b,i)=>
     button('boats:locate'+i,'Locate '+boatIndex.get(b.order.key).name+' · '+readableDistance(dist(g.p,b.p)),'pin')).join('')+'</div>'
@@ -121,7 +120,7 @@ export async function boatAction(app,key,panel){
     if(boatIndex.has(model))choose({...b.order,key:model})
   }else if(/^locate[0-4]$/.test(key)){
     const v=b.visits[Number(key.at(-1))]
-    if(!v||g.boats.get(v.id)!==v)return note('This boat has left the area.')
-    g.marker=v.p.slice();g.route=null;app.show('map')
+    if(!v||!locateBoats(g).includes(v))return note('This boat has left the area.')
+    g.marker=boatMarker(g,v);g.route=g.routePlan=null;app.show('map',{fieldMark:true})
   }
 }
