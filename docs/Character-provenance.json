@@ -8,6 +8,13 @@
     "Apache-2.0": "Include license, preserve required notices and state modifications where applicable.",
     "CC0": "No attribution required under the dedication. No endorsement, trademark or personality clearance implied."
   },
+  "generatedArtwork": [{
+    "path": "assets/dermis.webp",
+    "sha256": "3a92cd79cfeeaa7b83001109909b714d2d007ace8da7aaed646fcad27ca8b0af",
+    "origin": "OpenAI image generation, original text prompt for fictional adult faces, 2026-12-18",
+    "conversion": "Sharp WebP quality 94",
+    "review": "Local preview. Distribution review pending."
+  }],
   "sources": [
     {
       "name": "hiker.glb",

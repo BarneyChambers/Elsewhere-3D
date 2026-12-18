@@ -1,3 +1,17 @@
+import {TextureLoader} from 'three'
+
+// One non-colour-managed atlas. The pattern shader works in display RGB.
+// Share it across wardrobe materials and WebGL contexts, as with the rigs.
+let dermis
+export function skinAtlas(url=typeof GAME_FILES!=='undefined'&&GAME_FILES.images?.dermis){
+  if(!dermis&&url&&typeof document!=='undefined'){
+    dermis=new TextureLoader().load(url)
+    dermis.flipY=false
+    dermis.anisotropy=4
+  }
+  return {value:dermis??null}
+}
+
 // Pattern coordinates in the bind frame keep markings fixed when a joint
 // moves. Filtering by footprint softens sub-pixel checks and thread detail.
 export const clothVertex=`
@@ -17,7 +31,10 @@ void tailor(inout vec3 p,float clock){
   surfaceFinish=finish;
   coverage=1.;
   #ifndef STATIC_PORTRAIT
+  if(finish.x< -3.5)surfaceFinish.z=-finish.z;
+  else if(finish.x< -2.5&&finish.z<0.)surfaceFinish.z+=2.;
   float lid=faceMotion.x*.016;
+  float blink=1.-smoothstep(.004,.023,abs(fract(clock*.237+uv.y)-.5));
   if(faceMotion.y<0.){
     float tremor=sin(clock*(3.1+uv.y*2.8)+uv.y*38.);
     p.y+=faceMotion.y*.0036*tremor;
@@ -26,8 +43,7 @@ void tailor(inout vec3 p,float clock){
     p.y-=max(0.,faceMotion.y)*.008*speechPose.w;
   #endif
   if(lid!=0.){
-    float phase=abs(fract(clock*.237+uv.y)-.5);
-    p.y-=lid*(1.-smoothstep(.004,.023,phase))*.96;
+    p.y-=lid*blink*.96;
   }
   #endif
   float sway=.012*sin(5.6*clock+p.y*7.)+.008*sin(clock*3.1+p.x*5.);
@@ -35,6 +51,9 @@ void tailor(inout vec3 p,float clock){
 }
 `
 export const clothFragment=`
+#ifndef STATIC_PORTRAIT
+uniform sampler2D dermis;
+#endif
 varying vec4 clothPoint;
 varying vec4 surfaceFinish;
 varying float coverage;
@@ -49,6 +68,49 @@ float fleck(vec2 t){
   return mix(mix(loom(p),loom(p+vec2(1,0)),f.x),mix(loom(p+vec2(0,1)),loom(p+1.),f.x),f.y);
 }
 vec3 printCloth(vec3 col){
+  #ifndef STATIC_PORTRAIT
+  if(surfaceFinish.x< -3.5){
+    vec2 st=surfaceFinish.zw;
+    vec3 texel=texture2D(dermis,st).rgb;
+    bool female=st.x<.5;
+    vec2 pixel=st*vec2(1774.,887.);
+    float u=pixel.x-(female?450.:1342.);
+    vec2 offset=vec2(u-(female?180.:181.)*sign(u),pixel.y-(female?254.:232.));
+    float r=length(offset);
+    float iris=1.-smoothstep(26.,34.,r);
+    float white=(1.-smoothstep(.73,1.,length(offset/vec2(85.,36.))));
+    vec3 base=female?vec3(.833,.627,.52):vec3(.76,.54,.42);
+    vec3 face=texel*col/base;
+    float eye=max(iris,white);
+    float glint=1.-smoothstep(2.,5.,length(offset-vec2(-6.,-8.)));
+    // Preserve scleral brightness across complexions and tint the limbus.
+    float pigment=-surfaceFinish.x-4.;
+    float age=2.*fract(pigment+.0001);
+    float palette=floor(pigment+.0001);
+    vec3 tint=palette<2.?vec3(1.03,.72,.54):palette<3.?vec3(1.19,.9,.58):
+      palette<4.?vec3(.89,1.14,.84):palette<5.?vec3(.79,1.04,1.28):
+      palette<6.?vec3(.77,.59,.42):palette<7.?vec3(.86,1.22,1.41):vec3(1.24,1.06,.65);
+    face=mix(face,texel*mix(vec3(1.),tint,iris),eye);
+    if(palette>7.5){
+      face=mix(face,vec3(dot(texel/base,vec3(.3,.6,.1)))*col,.75);
+      glint=0.;
+    }
+    float bag=length((offset-vec2(0.,6.))*vec2(.58,1.));
+    float crease=1.-smoothstep(1.,6.,abs(bag-49.+3.*sin(offset.x*.05)));
+    face*=1.-age*.22*crease*smoothstep(18.,44.,offset.y);
+    return mix(col,face+.49*glint,surfaceFinish.y);
+  }
+  if(surfaceFinish.x< -2.5&&dot(surfaceFinish.zw,surfaceFinish.zw)>.8){
+    float t=surfaceFinish.y;
+    float a=atan(surfaceFinish.z,surfaceFinish.w);
+    float u=a*75.+4.*sin(4.*a+t*3.)+t*t*8.;
+    float broad=fleck(vec2(u*.44,t*3.));
+    float strand=fleck(vec2(u*3.7,t*6.+broad));
+    float fine=fleck(vec2(u*8.,t*8.));
+    float aa=1.-smoothstep(.6,3.,fwidth(u));
+    return col*(.70+.59*broad+aa*(.66*(strand-.5)+.38*(fine-.5)))*(.75+.25*smoothstep(0.,.09,t));
+  }
+  #endif
   int motif=int(surfaceFinish.x+.5);
   vec2 uv=clothPoint.xy+vec2(.67,-.31)*clothPoint.z;
   vec2 p=uv*17.;

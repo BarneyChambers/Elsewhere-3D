@@ -86,7 +86,7 @@ export function mountEditor(fitting,app,stand){
   find('editBody').onclick=()=>{
     box.hidden=false
     if(!app.dna)change(initial)
-    view(false)
+    view(true)
     render()
   }
   fitting.refreshEditor=render

@@ -33,6 +33,26 @@ function inspect(geo){
   return result
 }
 
+test('portrait atlas stays within its assigned half and affects only near geometry',()=>{
+  for(const female of [false,true])for(const value of [0,31,63])for(const stage of [-1,5]){
+    const traits=Array(44).fill(value)
+    for(const lod of [0,1,2]){
+      const geo=outfitMesh(tall,3,dress(1,12,stage),{female,lod,traits})
+      const finish=geo.attributes.finish
+      let pixels=0
+      for(let i=0;i<finish.count;i++){
+        if(finish.getX(i)>-3.5)continue
+        const a=finish.getY(i),u=-finish.getZ(i),v=finish.getW(i)
+        assert(a>=0&&a<=1&&v>=0&&v<=1)
+        assert(female?u>0&&u<.5:u>.5&&u<1)
+        if(a>.5)pixels++
+      }
+      assert.equal(pixels>0,lod===0)
+      inspect(geo)
+    }
+  }
+})
+
 test('close motion encodes lid offsets and opposing jaw channels only at face detail',()=>{
   for(const stage of [-1,5])for(const lod of [0,1,2]){
     const geo=outfitMesh(tall,3,dress(1,12,stage),{lod})

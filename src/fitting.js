@@ -1,7 +1,7 @@
 import {editorHTML,mountEditor} from './wardrobe/editor.js'
 import {identity} from './wardrobe/identity.js'
 import {outfitMesh} from './wardrobe/outfit-mesh.js'
-import {clothVertex,clothFragment} from './wardrobe/weave.js'
+import {skinAtlas,clothVertex,clothFragment} from './wardrobe/weave.js'
 import * as THREE from 'three'
 import {Expression,deformFace,facialDetail,jacketMask} from './expression.js'
 import {fingers} from './shaders.js'
@@ -54,7 +54,8 @@ export class Fitting{
     const gl=this.gl=new THREE.WebGLRenderer({alpha:true,antialias:true})
     gl.shadowMap.enabled=true
     gl.shadowMap.type=THREE.PCFSoftShadowMap
-    gl.setPixelRatio(Math.min(2,devicePixelRatio||1))
+    skinAtlas()
+    gl.setPixelRatio(Math.min(2,Math.max(1.5,devicePixelRatio||1)))
     gl.domElement.addEventListener('webglcontextlost',event=>{
       event.preventDefault()
       this.lost=true
@@ -73,7 +74,7 @@ export class Fitting{
     this.fill=new THREE.DirectionalLight(0xfff1e1,0)
     this.fill.position.set(-1,1,4)
     this.scene.add(this.sky,this.fill)
-    for(const [color,power,x,y,z] of [[0xffdfbd,2.45,4,5,2.9],[0xffa060,4.3,3,2,-3],[0xcdeeff,2.69,-4,3,-5]]){
+    for(const [color,power,x,y,z] of [[0xfff0df,2.45,4,5,2.9],[0xffd4ad,3.6,3,2,-3],[0xcdeeff,2.69,-4,3,-5]]){
       const l=new THREE.DirectionalLight(color,power)
       l.position.set(x,y,z);this.scene.add(l)
       if(z>0){
@@ -149,6 +150,11 @@ export class Fitting{
       mesh.material.map.colorSpace=THREE.SRGBColorSpace
       mesh.material.map.needsUpdate=true
       mesh.material.metalness=0;mesh.material.roughness=.72
+      const head=mesh.skeleton.getBoneByName('Head')
+      const inverse=mesh.skeleton.boneInverses[mesh.skeleton.bones.indexOf(head)]
+      // Follow the centre of the skull, including animation and yaw.
+      this.rig.head=head
+      this.rig.focus=new THREE.Vector3(0,.104,.066).applyMatrix3(new THREE.Matrix3().setFromMatrix4(inverse))
       this.face=new Expression(name,rig.patch)
       const bend=this.bend=new THREE.Vector2(.34,.36)
       const palmAxis=fingerArcs(mesh,name)
@@ -188,7 +194,7 @@ export class Fitting{
     this.dirty=false
     const code=this.app.dna
     this.sky.intensity=code?1.32:1.81
-    this.fill.intensity=code?1.16:0
+    this.fill.intensity=code?.89:0
     mesh.visible=!code
     if(rig.custom)rig.custom.visible=!!code
     if(!code||rig.code===code&&rig.stage===this.stage)return
@@ -199,6 +205,7 @@ export class Fitting{
       const material=new THREE.MeshStandardMaterial({roughness:.76,side:THREE.DoubleSide})
       rig.clock={value:0}
       material.onBeforeCompile=shader=>{
+        shader.uniforms.dermis=skinAtlas()
         shader.uniforms.studioTime=rig.clock
         shader.uniforms.speechPose={value:this.face.state}
         shader.vertexShader=clothVertex+'uniform float studioTime; varying vec3 paint;\n'+
@@ -247,10 +254,10 @@ export class Fitting{
     const bend=this.pose===2?.78:.34
     this.bend.lerp(new THREE.Vector2(bend,bend+.019),1-Math.exp(-dt*14))
     if(this.rig.clock)this.rig.clock.value=this.mixer.time
-    const target=this.close?this.rig.root.getObjectByName('Head').getWorldPosition(this.headPoint??=new THREE.Vector3()):null
-    const cy=(target?target.y+.08:.874)+this.pan
-    const distance=(this.close?Math.max(.91,.78/this.cam.aspect):Math.max(3.97,3.19/this.cam.aspect))/this.zoom
-    this.cam.position.set(target?.x||0,cy+(this.close?.025:.216),(target?.z||0)+distance)
+    const target=this.close?this.rig.head.localToWorld((this.headPoint??=new THREE.Vector3()).copy(this.rig.focus)):null
+    const cy=(target?target.y:.874)+this.pan
+    const distance=(this.close?Math.max(.66,.43/this.cam.aspect):Math.max(3.97,3.19/this.cam.aspect))/this.zoom
+    this.cam.position.set(target?.x||0,cy+(this.close?-.012:.216),(target?.z||0)+distance)
     this.cam.lookAt(target?.x||0,cy,target?.z||0)
     this.gl.render(this.scene,this.cam)
     this.last=t;this.force=false

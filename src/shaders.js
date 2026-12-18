@@ -2462,8 +2462,9 @@ void main(){
    if(cutaway>.5||d<.104)discard;
    if(coverage<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=coverage)discard;
    albedo=printCloth(vc);
-   spec=.016+.315*surfaceFinish.y;
-   shine=.009+.12*surfaceFinish.y;
+   float gloss=surfaceFinish.x< -2.5?.095:surfaceFinish.y;
+   spec=.016+.315*gloss;
+   shine=.009+.12*gloss;
  #endif
  #if defined(WILDLIFE) || defined(CITIZEN)
    #ifndef DISTANT

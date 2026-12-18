@@ -4,7 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {compressed} from '../../src/files.js'
 import {outfitMesh} from '../../src/wardrobe/outfit-mesh.js'
-import {clothVertex,clothFragment} from '../../src/wardrobe/weave.js'
+import {skinAtlas,clothVertex,clothFragment} from '../../src/wardrobe/weave.js'
 import {bake,FRAMES,rows,slotStart} from '../../src/crowd.js'
 import {chaseBlend,gaitSlot,motionTrack,strideRate} from '../../src/infected-motion.js'
 import {infectedFemale} from '../../src/infected-identity.js'
@@ -49,13 +49,15 @@ void main(){
   float lit=max(0.,dot(n,sun));
   float rim=pow(1.-max(0.,n.z),2.4);
   vec3 shade=vec3(.53,.55,.59)+vec3(.51,.48,.42)*lit+.084*n.y;
-  float spec=pow(max(dot(normalize(sun+vec3(0,0,1)),n),0.),24.)*surfaceFinish.y;
+  float spec=pow(max(dot(normalize(sun+vec3(0,0,1)),n),0.),24.)*(surfaceFinish.x< -2.5?.09:surfaceFinish.y);
   vec3 dyed=printCloth(colour);
   gl_FragColor=vec4(dyed*shade+.22*rim*vec3(.78,.92,1.)+.29*spec,1.);
 }
 `
 const files=JSON.parse(document.getElementById('files').textContent)
 document.getElementById('files').remove()
+const atlas=skinAtlas(files.dermis)
+delete files.dermis
 export const names=Object.keys(files)
 const rigs=new Map()
 function load(name){
@@ -296,7 +298,7 @@ export class Preview{
           if(!pieces.length||pieces.length<64&&i<n-1)continue
           const {texture,seconds}=poses.get(key)
           const material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,defines:lod>0?{STATIC_PORTRAIT:1}:{},
-            uniforms:{bank:{value:texture},seconds:{value:seconds},frames:{value:frames},angle:{value:this.angle},time:{value:this.time}}})
+            uniforms:{dermis:atlas,bank:{value:texture},seconds:{value:seconds},frames:{value:frames},angle:{value:this.angle},time:{value:this.time}}})
           const merged=pieces.length===1?pieces[0]:mergeGeometries(pieces)
           this.bytes+=bytesOf(merged)
           const mesh=new T.Mesh(merged,material)

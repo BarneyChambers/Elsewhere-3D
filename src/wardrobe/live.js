@@ -1,3 +1,4 @@
+import {skinAtlas} from './weave.js'
 import {InstancedMesh,InstancedBufferAttribute,SkinnedMesh} from 'three'
 import {identity} from './identity.js'
 import {outfitMesh} from './outfit-mesh.js'
@@ -41,7 +42,7 @@ export function fitSurvivor(actor,game,helmet=null){
   if(!state)return
   const model=actor.name==='female-mechanic'?1:actor.name==='fisherman'?2:0
   const geometry=outfitMesh(mesh.skeleton,model,state,{skinned:true,blood,helmet,traits:actor.identity?.traits})
-  const material=actor.outfitMaterial??=actor.view.material({speechPose:{value:actor.face?.state}})
+  const material=actor.outfitMaterial??=actor.view.material({dermis:skinAtlas(),speechPose:{value:actor.face?.state}})
   material.defines.TAILORED=1
   const skin=actor.clothes=new SkinnedMesh(geometry,material)
   skin.layers.mask=mesh.layers.mask
@@ -119,7 +120,7 @@ export class FittingRoom{
         // Preserve the public rig indices for close fits. The second
         // bank shares one static material between medium and far fits.
         const key=model+(lod>0?this.rigs.length:0)
-        const material=this.materials[key]??=this.view.material({poses:band.material.uniforms.poses})
+        const material=this.materials[key]??=this.view.material({dermis:lod?{value:null}:skinAtlas(),poses:band.material.uniforms.poses})
         if(lod>0)material.defines.STATIC_PORTRAIT=1
         material.defines.TAILORED=1
         if(this.infected)material.defines.TAILORED_HORDE=1

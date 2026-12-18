@@ -15,6 +15,7 @@ export async function wardrobe(){
   validateCatalogue(hasPattern)
   const rigs=Object.fromEntries([...library,...Object.keys(outfits)].map(name=>
     [name,pack(read('assets/characters/'+name+'.glb'),6)]))
+  rigs.dermis='data:image/webp;base64,'+read('assets/dermis.webp','base64')
   const fonts=[['Display','anton',400],['Narrow','barlow-condensed',600],['Mono','ibm-plex-mono',500]]
   const faces=fonts.map(([name,id,w])=>'@font-face{font-family:'+name+';font-weight:'+w+';src:url(data:font/woff2;base64,'+
     read('node_modules/@fontsource/'+id+'/files/'+id+'-latin-'+w+'-normal.woff2','base64')+') format("woff2")}').join('')
