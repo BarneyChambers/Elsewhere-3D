@@ -344,7 +344,7 @@ export function panel(app){
           '<div>'+survivorDetails(e)+'</div></button>'+
           square('archive:'+k,'load','Export '+name)+square('removeRun:'+k,'trash','Delete '+name)+'</div>'
       }).join('')
-      body='<p class="note">Saves belong to this browser profile and site or local file. Moving the game or clearing site data can leave them unavailable. Export a backup first. Survival and Horde runs end on death.</p>'+
+      body='<p class="note">Saves belong to this browser profile and site or local file. Moving the game or clearing site data can leave them unavailable. Export a backup first. Files include the seed, location, notes and progress. Survival and Horde runs end on death.</p>'+
         (app.saveNotice?'<p role="status">'+esc(app.saveNotice)+'</p>':'')+hr+
         '<div class="list">'+(entries||'<p>No survivors yet.</p>')+'</div>'+actions(close,button('import','Load file','import','primary'))
       break
@@ -356,6 +356,7 @@ export function panel(app){
         ${hr}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
         <p class="note" id="spawnNote">${app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+app.point.map(n=>n.toFixed(1)).join(', ')+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>
+        <p class="note">A seed repeats the world. A link requests a position. Start game creates a separate survivor. Use Saved games to resume.${app.mode==='explore'?'':' Death ends this run.'}</p>
         ${app.mode==='survival'?rulesPanel(app.rules,app.rulesOpen):''}
         ${app.mode==='horde'?`<label class="testKit"><input id="siege" type="checkbox" ${app.siege?'checked':''}> Start inside at a window if available <span>Siege</span></label>`:''}
         <label class="testKit"><input id="testKit" type="checkbox" ${app.testKit?'checked':''}> Combat kit &amp; Armoury loans (Tab) <span>Playtest</span></label>
@@ -512,17 +513,18 @@ export function panel(app){
     }
     case 'success':
       title='Signal established';tag='Emergency channel 88.4'
-      body='<p>A voice answers through the static. A supply pack is waiting near the mast.</p>'+
+      body='<p class="note">Survival · '+esc(g.seed)+'</p><p>A voice answers through the static. A supply pack is waiting near the mast.</p>'+
         (g.partner?'<p>“'+esc(g.partner.name)+' here. I’m at '+esc(g.partner.post.name)+'. If you can hear me, bring water.”</p>':'')+
         actions(button('resume',g.partner?'Follow the signal':'Keep surviving','arrow','primary'));break
     case 'victory':
       title='Horde cleared';tag='Round '+g.round.number+'  /  '+g.town
-      body='<p>'+g.round.size+' infected in '+Math.ceil(g.round.duration)+' seconds. You can stay here or call in another horde with fresh supplies.</p>'+
+      body='<p class="note">Horde · '+esc(g.seed)+'</p><p>'+g.round.size+' infected in '+Math.ceil(g.round.duration)+' seconds. You can stay here or call in another horde with fresh supplies.</p>'+
         actions(button('resume','Stay here','compass'),button('nextRound','Next horde','skull','primary'));break
     case 'death':
       title='You died';tag='Day '+pad2(g.day)+'  /  '+g.town
       body=(g.deathCause?`<h3>${esc(g.deathCause)} · ${g.date}</h3>`:'')+
-        `<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(g.seed)}</p>`+
+        `<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(modes[g.mode][0])} · ${esc(g.seed)}</p>`+
+        (app.online?'':'<p>New survivor keeps the map, mode, rules and character model. You start in a random settlement with fresh equipment and no progress. Other saves stay intact.</p>')+
         actions(button('quit',app.online?.host&&!app.online.durable?'End session':'Main menu','back'),app.online?'':button('retry','New survivor','arrow','primary'));break
     case 'results':{
       const r=app.result

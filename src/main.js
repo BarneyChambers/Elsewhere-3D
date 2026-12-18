@@ -64,7 +64,7 @@ import {FlightSurvey} from './flight-survey.js'
 import {finishTrip,canTravel,changeLevel} from './transit.js'
 import {startTrainTrip,advanceTrainTrip,leaveTrainTrip} from './train-trip.js'
 import {randomSeed} from './spawn.js'
-import {readWorldSave} from '../Elsewhere/src/saves.js'
+import {MAX_SAVE_BYTES,readWorldSave} from '../Elsewhere/src/saves.js'
 import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
 import {benchmarkCamera,takeCamera,interiorRun,positionInterior,visitRun,positionVisit} from './benchmark-camera.js'
 import {PerformanceTrace,exportTrace} from './performance-trace.js'
@@ -73,8 +73,8 @@ import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
 const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
-import {Records,runId,mapChanged} from './saves.js'
-import {claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
+import {Records,runId,exportRun,backupNotice} from './saves.js'
+import {retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
 import {validateSurvivor} from './survivor-save.js'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
@@ -319,7 +319,7 @@ class App{
     this.view??=new View(canvas,this.settings)
     await this.view.init(outfit,companion,traffic)
   }
-  async start({seed,nonce,mode='survival',point=null,saved,benchmark=false,interior,visit,testKit=this.testKit,siege=false,release,rules}){
+  async start({seed,nonce,mode='survival',point=null,outfit:chosen,saved,benchmark=false,interior,visit,testKit=this.testKit,siege=false,release,rules}){
     if(this.loading){release?.();return}
     const active=this.game
     if(active?.ready&&!active.dead&&!active.benchmark){
@@ -341,7 +341,7 @@ class App{
       this.releaseSlot=release||(!this.online&&!benchmark&&await claimRun(runId(saved||{seed,nonce,mode})))
       this.world?.close()
       const world=this.world=new Generator()
-      const outfit=benchmark?'hiker':saved?.outfit||this.outfit
+      const outfit=benchmark?'hiker':saved?.outfit||chosen||this.outfit
       const flyTo=mode==='explore'&&!saved&&point&&point===this.link?.point&&seed===this.link.seed?this.link.view:null
       const facing=!saved&&point===this.link?.point?this.link?.headingIn:undefined
       const begin=world.init().then(()=>world.ask('start',{seed,nonce,point:saved?.p||point}))
@@ -599,7 +599,10 @@ class App{
       this.saveWarning=!result.saved
       if(result.saved)this.saved=state
       else g.message('Could not save. Pause and export a backup before leaving.',8)
-      if(this.panelId==='pause')this.saveStatus(result.saved?'Saved on this device':'Save failed · export a backup')
+      if(this.panelId==='pause'){
+        const status=result.saved?'Saved on this device':'Save failed · export a backup'
+        this.saveStatus([status,backupNotice(state)].filter(Boolean).join(' · '))
+      }
       return result.saved
     })
   }
@@ -620,21 +623,15 @@ class App{
     }
   }
   async export(selected){
-    let world=selected?null:this.world
-    try{
-      const state=selected||this.game?.snapshot()||this.saved
-      if(!state)return
-      if(mapChanged(state))throw Error('Export this survivor from the matching game version, or open a copy on the current map first.')
-      if(!world){
-        world=new Generator();await world.init()
-        await world.ask('start',{seed:state.seed,nonce:state.nonce,point:state.p})
-      }
-      const data=await world.ask('save',{progress:state})
-      const a=document.createElement('a')
-      a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}))
-      a.download='Elsewhere-3D-'+state.seed.replace(/[^a-z0-9_-]/gi,'_')+'.json';a.click()
-      setTimeout(()=>URL.revokeObjectURL(a.href),2000)
-    }finally{if(world!==this.world)world?.close()}
+    const state=selected||this.game?.snapshot()||this.saved
+    if(!state)return
+    // Keep live snapshots off the UI thread. The saved-games list must also
+    // work in browsers which cannot start a generation worker.
+    const data=!selected&&this.game&&this.world?await this.world.ask('save',{progress:state}):await exportRun(state)
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}))
+    a.download='Elsewhere-3D-backup.json'
+    try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
   }
   show(id,data){
     if(id==='pause'&&this.game?.trainTrip)id='train'
@@ -756,11 +753,11 @@ class App{
       this.rules=standardRules;this.rulesOpen=false
       this.seed=randomSeed();this.point=null;this.siege=false;this.mode='survival';this.show('new')
     }else if(cmd==='begin'||cmd==='retry'){
-      const seed=cmd==='retry'?g.seed:$('seed').value.trim().slice(0,80)||randomSeed()
-      const retry=cmd==='retry'
-      await this.start({seed,testKit:retry?g.testKit:this.testKit,mode:retry?g.mode:this.mode,siege:retry?g.round.siege:this.siege,
-        rules:retry?g.rules:this.rules,
-        nonce:crypto.getRandomValues(new Uint32Array(1))[0],point:retry?null:this.point})
+      const nonce=crypto.getRandomValues(new Uint32Array(1))[0]
+      if(cmd==='retry'){
+        if(this.panelId==='death'&&g?.dead&&!this.online)await this.start(retryRun(g,nonce))
+      }else await this.start({seed:$('seed').value.trim().slice(0,80)||randomSeed(),testKit:this.testKit,
+        mode:this.mode,siege:this.siege,rules:this.rules,nonce,point:this.point})
     }else if(cmd==='postcards')this.show('postcards',{card:postcards[0].id,survival:false})
     else if((cmd==='surveyCard'||cmd==='sectionCard')&&this.panelId==='postcards'){
       if(cmd==='sectionCard')this.data.profile=!this.data.profile
@@ -788,7 +785,18 @@ class App{
       $('panel').querySelector('.actions [data-do="close"]')?.focus()
     }
     else if(cmd==='deleteRun'&&this.panelId==='confirmDelete')await this.removeSurvivor()
-    else if(cmd==='archive')await this.export(validateLocalRun(await this.records.get(this.data[+k])))
+    else if(cmd==='archive'){
+      const list=this.data,entry=list?.[+k]
+      if(this.panelId!=='saves'||!entry)return
+      try{await this.export(validateLocalRun(await this.records.get(entry),entry.seed))}
+      catch(error){
+        if(this.panelId==='saves'&&this.data===list){
+          this.saveNotice='Export failed · '+error.message
+          panel(this)
+          $('panel').querySelector('[data-do="archive:'+k+'"]')?.focus()
+        }
+      }
+    }
     else if(cmd==='continue'||cmd==='loadRun'){
       this.opening=true
       try{await this.continueRun(cmd==='continue'?runId(this.saved):this.data[+k].id)}
@@ -1186,6 +1194,7 @@ class App{
       const file=e.target.files[0]
       if(!file)return
       try{
+        if(file.size>MAX_SAVE_BYTES)throw Error('Choose a world save no larger than 8 MiB.')
         const data=await readWorldSave(await file.text())
         this.show('runCopy',importOptions(data))
       }catch(e){this.show('importFailed',e.message)}finally{$('file').value=''}

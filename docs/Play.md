@@ -273,6 +273,8 @@ At a working rail platform or ferry terminal, press **E** and pick a destination
 
 ## Worlds and saves
 
+**New game** creates another survivor. The same seed repeats the map. Paste a view link to request a particular position. Starts can move to nearby suitable ground. Use **Saved games** to resume an existing run. After a solo death, **New survivor** keeps the map, mode, rules and character model, rolls a new start and resets inventory and progress. **Next horde** continues the current run with another round.
+
 Explore **N → Places → Landforms** on `Halcyon` to visit [Brookfield Pinnacle and the disappearing stream](Geography.md#limestone-karst) or the [six tidal channels and barrier islands of Brierwood Delta](Geography.md#river-deltas-and-barrier-islands).
 
 Try **N → Places → City levels** on `Halcyon`. Choose **138 Kirkden Street** and **Travel here**. Follow the two flights through the split-level house to the raised garden, or inspect the [shared elevation model](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Elevations.md) and the map section.
@@ -282,5 +284,7 @@ The [map integration](Geography.md) uses the pinned [Elsewhere submodule](https:
 **Save and quit** waits for a confirmed write. If saving fails, you can resume, retry or export before leaving. **Continue** checks both the local checkpoint and the saved games list for the latest revision. If another tab has the survivor open, storage is only partly readable or the browser cannot lock the save, you can open a separate copy. Close the other tab and reopen the original to continue in the same slot.
 
 **Load file** offers to open the survivor as a separate copy. This also works for a backup exported before death. **Explore world only** starts a fresh character at the file’s map location. If the map opens but the survivor data is incompatible, you can choose to explore or cancel. Your existing survivors stay intact.
+
+**Export save** writes a local file named **Elsewhere-3D-backup.json**. It includes the map seed, location, inventory, journal and other progress. Keep it private. The export works from **Saved games** even without 3D graphics. A large run shows a reminder on pause from 6 MiB. Files up to 8 MiB use the original format. Larger documents are compressed without dropping progress and need a compatible game or viewer. The final JSON must still fit 8 MiB and the expanded document must fit 32 MiB. The browser may have less storage. If export fails, keep the local survivor and the last working backup. Avoid clearing browser data.
 
 Keep a copy of the game and atlas with your exported world. Each file records its world generator version. If the game asks for a matching build, open the saved HTML from that version and use **New game → Load file**. New local saves remember their map version. If you choose **Continue** after a map update, you can play a separate copy on the new map or keep the original for the matching game version. Older local saves without a recorded version still open on the current map.
