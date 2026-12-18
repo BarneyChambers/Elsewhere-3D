@@ -73,7 +73,7 @@ Choose **Open in Wardrobe** to preview all 369 pieces, compare looks and watch t
 
 ![Brookfield Abbey at sunrise above the last flight of stone steps](docs/screens/heritage-abbey.jpg)
 
-Open **Postcards → Mainland → Water & stone** for either walk. Already in `Halcyon`? Press **N → Places → Heritage** to pick a stop on the [site plans](Elsewhere/docs/Heritage.md).
+Open **Postcards → Mainland → Water & stone** for either walk. Already in `Halcyon`? Press **N → Places → Heritage** to pick a stop on the [site plans](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Heritage.md).
 
 | **Pilgrim Way** · Brookfield Abbey | **The last shift** · Hauty Brickworks |
 | --- | --- |
@@ -156,7 +156,7 @@ Run `pnpm build` and then `node tools/architecture-lab.mjs`. Open **dist/Archite
 
 **Visit a building** lists 21 examples in generated towns. These are separate from the single-parcel studies. Choose an address and open the atlas or the 3D exploration start. Keep all three HTML files together. The lab build checks each address against its named world, including the actual entrance, and stops if a site needs review.
 
-For reproducible exports, run `node tools/architecture-study.mjs house.png --seed 104` or intersect Getty branches with `node tools/architecture-study.mjs house.png 300005694 300014107`. Parcel seeds describe individual designs. See [the shared schema, coverage and construction references](Elsewhere/architecture/Architecture.md). The atlas pin check, integration tests and 4,096 image comparisons run in the atlas parity workflow.
+For reproducible exports, run `node tools/architecture-study.mjs house.png --seed 104` or intersect Getty branches with `node tools/architecture-study.mjs house.png 300005694 300014107`. Parcel seeds describe individual designs. See [the shared schema, coverage and construction references](https://github.com/BarneyChambers/Elsewhere/blob/main/architecture/Architecture.md). The atlas pin check, integration tests and 4,096 image comparisons run in the atlas parity workflow.
 
 ## Production review
 
@@ -593,7 +593,7 @@ Press **U** in play or choose **Noclip** in the pause menu. The camera can move 
 
 Explore **N → Places → Landforms** on `Halcyon` to visit [Brookfield Pinnacle and the disappearing stream](docs/Geography.md#limestone-karst) or the [six tidal channels and barrier islands of Brierwood Delta](docs/Geography.md#river-deltas-and-barrier-islands).
 
-Try **N → Places → City levels** on `Halcyon`. Choose **138 Kirkden Street** and **Travel here**. Follow the two flights through the split-level house to the raised garden, or inspect the [shared elevation model](Elsewhere/docs/Elevations.md) and the map section.
+Try **N → Places → City levels** on `Halcyon`. Choose **138 Kirkden Street** and **Travel here**. Follow the two flights through the split-level house to the raised garden, or inspect the [shared elevation model](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Elevations.md) and the map section.
 
 At **Wickhaven**, press **E** at lift A. Visit the underground shops or take the lift up to **S1 platform**. Press **E** again and pick a stop. In Exploration, **Ride S1** follows the moving train through Northwick. Switch cameras with **V**, cycle through 1×, 3× and 6× with **R**, pause with **Esc** or finish immediately with **Space**. **Fast travel** takes the same route in one jump. [Chapel Way and the four station lifts](docs/Geography.md#city-levels) share the atlas's surveyed street heights.
 

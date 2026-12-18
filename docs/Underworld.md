@@ -1,6 +1,6 @@
 # Underworld in Elsewhere 3D
 
-The [atlas contract](../Elsewhere/docs/Underworld.md) is the source of station positions, names, entrances, decks, histories, alignments and absolute elevations. The [reference notes](../Elsewhere/docs/underworld-references.md) explain the architectural influences. This document covers the game side.
+The [atlas contract](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Underworld.md) is the source of station positions, names, entrances, decks, histories, alignments and absolute elevations. The [reference notes](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/underworld-references.md) explain the architectural influences. This document covers the game side.
 
 ## Play
 
