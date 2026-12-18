@@ -87,7 +87,7 @@ export class Form{
     if(caps&2)this.fan(rows.at(-1))
     return rows
   }
-  finish(){
+  finish(includeRig=true){
     const geo=new BufferGeometry()
     const put=(name,list,size)=>geo.setAttribute(name,new BufferAttribute(Float32Array.from(list),size))
     const vectors=(name,list,scale)=>{
@@ -99,7 +99,7 @@ export class Form{
     vectors('normal',this.normals,1)
     put('uv',this.uv,2)
     if(this.ink)put('dyed',this.ink,3)
-    put('rigJoints',this.rig,4)
+    if(includeRig)put('rigJoints',this.rig,4)
     geo.setIndex(this.triangles)
     return geo
   }

@@ -393,3 +393,11 @@ The [illustrated plates](../assets/wildlife.webp) in the journal use original Op
 ### Close portrait surface
 
 [Dermis](../assets/dermis.webp) is an original OpenAI image generation output created on 18 December 2026 for this project. Two fictional adult faces were generated together from a text description with level eyes and even light. The original 1774 × 887 healthy sheet used a text prompt. The user supplied that sheet as the reference for a second image generation pass to create the infected faces. The healthy WebP and infected PNG are packed vertically using Sharp at WebP quality 95. The resulting 1774 × 1774 texture uses one sampler. The game and Wardrobe use landmark coordinates in portrait.js. The local build does not use a generation service. Distribution review remains pending.
+
+### Garment panels
+
+[Fabric](../assets/fabric.webp) combines four original OpenAI image generation outputs from 18 December 2026. All used text prompts. The upper sheets contain grayscale flat garment panels and accessories, including denim, workwear, silk, knitwear and footwear. The lower left holds additional fabrics, skin and a stain mask. The lower right holds photographic-style surface references of adult athletes' arms, knees, calves, quadriceps and midriffs. The source hashes and review state are in [character provenance](Character-provenance.json). Distribution review remains pending.
+
+The original 1536 × 1024 sheets were placed at (0, 0), (1536, 0), (0, 1024) and (1536, 1024) without resizing, then encoded with Sharp as an opaque 3072 × 2048 WebP at quality 94 and effort 6. Keep the decoded image in display RGB and the vertical orientation unchanged. The generator and studios read the committed atlas offline. A full RGBA8 mip chain uses about 32 MiB per WebGL context. The studio and game reuse the texture within each context.
+
+The wearer, joint weights, relief, seams, damage geometry, palette and movement come from the game. The atlas supplies local colour and height variation. Coordinates run along the actual rest-pose panels, so scuffs and markings follow animated limbs. The shader filters changing thread detail with the pixel footprint and derives local surface gradients for close inspection. There is no image generation step during builds or play.

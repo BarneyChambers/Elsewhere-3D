@@ -1,5 +1,6 @@
 import {BufferAttribute,Euler} from 'three'
 import {Form,v,signed,ring,mix} from '../infected-form.js'
+import {widthAt,torsoDepth,limbScale} from './physique.js'
 import {hash} from '../geo.js'
 import {materials,patterns as motifs} from './catalogue.js'
 
@@ -8,7 +9,20 @@ export function tint(color,f){
   const tone=n=>Math.min(255,Math.round((n&255)*f))
   return tone(color>>16)*65536+tone(color>>8)*256+tone(color)
 }
-const member=/^(Left|Right)(Arm|ForeArm|Hand|UpLeg|Leg|Foot|ToeBase)$/
+// Resolve the joint names once per side. A close fit can visit the
+// same limb a few thousand times during a synchronous mesh build.
+const members=Object.create(null)
+for(const side of ['Left','Right']){
+  const sign=side==='Left'?1:-1
+  for(const arm of [true,false]){
+    const near=side+(arm?'Arm':'UpLeg'),mid=side+(arm?'ForeArm':'Leg')
+    const tip=side+(arm?'Hand':'Foot'),toe=side+'ToeBase'
+    const limb={sign,arm,near,mid,tip,toe,foot:false}
+    members[near]=members[mid]=limb
+    members[tip]=arm?limb:{...limb,foot:true}
+    if(!arm)members[toe]=limb
+  }
+}
 const ramp=(y,low,high)=>limit((y-low)/(high-low))
 const stations=[997,1080,1153,1245,1320,1385]
 const stationPoint=(a,d,y)=>{
@@ -32,15 +46,6 @@ function sections(points,y){
   }
   return [low,high]
 }
-// Continuous scale at a set of horizontal stations along the skeleton.
-// The same bind-space transformation applies to cloth, skin, fasteners
-// and protective layers. Rig anchors and animation tracks stay intact.
-function bodyWidth(p,y){
-  if(y<924)return mix(1,p.hip,ramp(y,588,924))
-  if(y<1080)return mix(p.hip,p.waist,ramp(y,924,1080))
-  if(y<1245)return mix(p.waist,p.chest,ramp(y,1080,1245))
-  return mix(p.chest,p.shoulder,ramp(y,1245,1385))
-}
 const normal=v()
 const flesh={condition:{},pattern:'plain',quality:1}
 const dim=(c,t)=>Math.min(1,c*t/255)
@@ -53,21 +58,39 @@ export class Tailor extends Form{
     this.seed=seed
     this.blood=blood
     this.person=person
-    if(this.close)this.lids=[]
-    this.finishData=[]
+    this.headJoint=this.bone('Head')
+    this.reserve(this.count(8704,2536,842))
     // This pattern uses continuous dye colours instead of panel numbers.
     this.ink=null
-    this.color=[]
     const a=this.anchor
     this.width=Math.abs(a.LeftArm.x-a.RightArm.x)/392
     this.scale=a.neck.y/1430
+    this.breadth=.48+.52*this.width
     this.start(flesh)
+  }
+  // Write directly to typed storage, including vertices whose UV or
+  // expression weight is zero. Elaborate equipment can exceed the hint.
+  reserve(size){
+    const grow=(previous,Type,n)=>{
+      const values=new Type(size*n)
+      if(previous)values.set(previous)
+      return values
+    }
+    this.capacity=size
+    this.finishData=grow(this.finishData,Float32Array,4)
+    this.texels=grow(this.texels,Uint16Array,2)
+    this.color=grow(this.color,Float32Array,3)
+    if(this.close)this.lids=grow(this.lids,Float32Array,2)
+  }
+  pin(p,weights,part,shade,x,y){
+    if(this.points.length>=this.capacity)this.reserve(this.capacity*2)
+    return super.pin(p,weights,part,shade,x,y)
   }
   start(item=flesh){
     this.g=item
     this.flex=0
     const c=item.condition
-    this.motif=item.id?Math.max(0,motifs.indexOf(item.pattern)):-1
+    this.motif=item.id?Math.max(0,motifs.indexOf(item.pattern)):-1-(item.loss||0)*.25
     const mat=materials[item.material]
     this.gloss=limit((1-(mat?.roughness??.85))*.61+(mat?.metalness||0)*.55+(c.wet||0)*.4)
     this.shade=(1-.22*(c.wet||0)-.18*(c.oil||0)-.24*(c.scorched||0)-.46*(c.burned||0)-.15*(c.dirty||0))*
@@ -85,56 +108,69 @@ export class Tailor extends Form{
       const size=.57+.43*s
       return v(a.Head.x+x*size,a.Head.y+(y-1539)*size,a.Head.z+(z+54)*size)
     }
-    const limb=member.exec(j)
+    const limb=members[j]
     if(limb){
-      const side=limb[1],sign=side==='Left'?1:-1,arm=/Arm|Hand/.test(j)
-      const [proximal,middleBone,distal]=arm?['Arm','ForeArm','Hand']:['UpLeg','Leg','Foot']
+      const {sign,arm,near,mid,tip}=limb
+      if(limb.foot){
+        const at=a[j]
+        return v(at.x+(x-sign*99)*this.breadth,y*(.61+.39*s),at.z+(z-34)*s)
+      }
       const start=arm?1405:938,middle=arm?1110:517,end=arm?860:94
       const high=y>=middle
       const t=limit(high?(start-y)/(start-middle):(middle-y)/(middle-end))
-      const center=a[side+(high?proximal:middleBone)].clone().lerp(a[side+(high?middleBone:distal)],t)
+      const center=v().lerpVectors(a[high?near:mid],a[high?mid:tip],t)
       const dx=x-sign*(arm?(high?mix(195,288,t):mix(288,362,t)):(high?mix(94,98,t):mix(98,99,t)))
       const dz=z-(arm?(high?mix(0,-30,t):mix(-30,20,t)):(high?mix(0,16,t):mix(16,0,t)))
-      let girth=1
+      const girth=p?limbScale(p,arm,y):1
       if(p){
-        const nearRoot=ramp(y,arm?988:603,start)
-        const radius=arm?p.arm:mix(p.leg,p.hip,.58*nearRoot)
-        girth=mix(1,radius,ramp(y,arm?851:185,arm?1190:644))
-        // Shift only the root of the limb, so hands retain their grip
-        // and shoes always land on the original foot trajectory.
-        center.x+=sign*nearRoot*w*(arm?195*(p.shoulder-1):94*(p.hip-1))
+        // Preserve the grip and foot paths. Move the limb roots with the
+        // new shoulder and pelvis, tapering the offset toward each wrist.
+        const nearRoot=ramp(y,arm?914:558,start)
+        const reach=arm?195*(this.breadth*p.shoulder-w):94*(this.breadth*p.hip-w)
+        center.x+=sign*nearRoot*reach
+        if(arm)center.x+=sign*38*p.fat*ramp(y,862,1015)*ramp(y,1390,1200)
       }
-      center.x+=dx*w*girth
+      let reach=dx*(arm&&y<=860||!arm&&y<=149?w:this.breadth)*girth
+      if(arm&&y>860){
+        // Radius lies across the upper arm, not across the screen.
+        const tilt=.29*ramp(y,860,945)*ramp(y,1390,1220)
+        center.y+=sign*reach*tilt
+        reach*=Math.sqrt(1-tilt*tilt)
+      }
+      center.x+=reach
       center.y+=y>start?(y-start)*s:y<end?(arm?(y-end)*s:-center.y*(1-y/end)):0
       center.z+=dz*s*girth
-      if(!arm)center.z-=limit((300-y)/150)*s*34
+      if(!arm){
+        center.y-=ramp(y,200,94)*(center.y-y*(.61+.39*s))
+        center.z-=limit((300-y)/150)*s*34
+      }
       return center
     }
     const f=limit((y-990)/440)
-    const girth=p?bodyWidth(p,y):1
-    const forward=p&&z>0?p.bust*ramp(y,1095,1245)*ramp(y,1418,1278)*
-      ramp(z,10,109)*ramp(Math.abs(x),200,113):0
-    return v(x*w*girth,y<990?y*a.Hips.y/990:mix(a.Hips.y,a.neck.y,(y-990)/440),
-      mix(a.Hips.z,a.neck.z+35,f)+(z*(.51+.49*girth)+forward)*(.5+.5*w))
+    const girth=p?widthAt(p,y):1
+    const depth=p?torsoDepth(p,this.person.female,x,y,z):z
+    return v(x*this.breadth*girth,y<990?y*a.Hips.y/990:mix(a.Hips.y,a.neck.y,(y-990)/440),
+      mix(a.Hips.z,a.neck.z+35,f)+depth*(.57+.43*w))
   }
   skin(j,x,y,z){
-    if(j==='Spine02'||j==='Spine'){
+    if(j==='Spine02'||j==='Spine'||j==='Hips'&&y>947){
       if(y<1110)return this.bone('Hips','Spine02',limit((y-947)/163))
       return y<1240?this.bone('Spine02','Spine01',(y-1110)/130):this.bone('Spine01','Spine',limit((y-1240)/110))
     }
-    const side=j.startsWith('Left')?'Left':'Right'
-    if(j.endsWith('Arm')){
-      if(y>1340)return this.bone('Spine',side+'Arm',limit(.8+(Math.abs(x)-190)/190-(y-1340)/330))
-      if(y<905)return this.bone(side+'ForeArm',side+'Hand',limit((905-y)/85))
-      return this.bone(side+'Arm',side+'ForeArm',limit((1178-y)/136))
+    if(j==='Head')return this.headJoint
+    const limb=members[j]
+    if(!limb)return this.bone(j)
+    const {near,mid,tip,arm}=limb
+    if(j===tip)return arm?this.bone(j):this.bone(j,limb.toe,limit((z-123)/55))
+    if(arm){
+      if(y>1340)return this.bone('Spine',near,limit(.8+(Math.abs(x)-190)/190-(y-1340)/330))
+      if(y<905)return this.bone(mid,tip,limit((905-y)/85))
+      return this.bone(near,mid,limit((1178-y)/136))
     }
-    if(j.endsWith('Leg')){
-      if(y>820)return this.bone(side+'UpLeg','Hips',limit((y-820)/142))
-      if(y<172)return this.bone(side+'Leg',side+'Foot',limit((172-y)/72))
-      return this.bone(side+'UpLeg',side+'Leg',limit((589-y)/144))
-    }
-    if(j.endsWith('Foot'))return this.bone(j,side+'ToeBase',limit((z-123)/55))
-    return this.bone(j)
+    if(j===limb.toe)return this.bone(j)
+    if(y>820)return this.bone(near,'Hips',limit((y-820)/142))
+    if(y<172)return this.bone(mid,tip,limit((172-y)/72))
+    return this.bone(near,mid,limit((589-y)/144))
   }
   add(j,c,x,y,z,shade=1){
     const p=this.fit(j,x,y,z),joint=this.skin(j,x,y,z)
@@ -148,10 +184,34 @@ export class Tailor extends Form{
       this.lids[index*2]=0
       this.lids[index*2+1]=f?.loss?-jaw:jaw
     }
-    const f=this.fade,k=this.shade*shade*(1-f)
-    this.color.push(dim(c>>16&255,k)+f*.7,dim(c>>8&255,k)+f*.61,dim(c&255,k)+f*.51)
-    this.finishData.push(this.motif<0||c===this.g.color?this.motif:0,this.gloss,this.stain,this.dirt)
+    this.paint(c,shade)
     return index
+  }
+  paint(c,shade){
+    const f=this.fade,k=this.shade*shade*(1-f)
+    const i=this.points.length-1
+    this.color[3*i]=dim(c>>16&255,k)+f*.7
+    this.color[3*i+1]=dim(c>>8&255,k)+f*.61
+    this.color[3*i+2]=dim(c&255,k)+f*.51
+    this.finishData[4*i]=this.motif<0||c===this.g.color?this.motif:0
+    this.finishData[4*i+1]=this.gloss
+    this.finishData[4*i+2]=this.stain
+    this.finishData[4*i+3]=this.dirt
+  }
+  // Normalised coordinates use four bytes per vertex. Zero selects
+  // the procedural finish, leaving hair and face data independent.
+  print(index,u,v){
+    this.texels[index*2]=Math.round(u*65535/3072)
+    this.texels[index*2+1]=Math.round(v*65535/2048)
+  }
+  skinPrint(index,x,y,region=-1,u=0){
+    if(this.close&&region>=0){
+      // Skin and fabric use disjoint interpretations of this attribute.
+      // The second half selects one of five continuous anatomical panels.
+      // Keep the joint parameter continuous through the elbow and knee.
+      this.texels[2*index]=Math.round((.5+.1*(region+.04+.92*limit(u)))*65535)
+      this.texels[2*index+1]=Math.round(limit(y/1600)*65535)
+    }else if(!this.far)this.print(index,768+x*2.04,2028-1.19*y)
   }
   patch(j,c,points){
     if(j==='Spine02'&&points[0][2]>50){
@@ -227,19 +287,32 @@ export class Tailor extends Form{
     super.loft(bands)
   }
   finish(skin=false,deferBounds=false){
-    const geo=super.finish()
+    const geo=super.finish(!skin)
     // Signed normalized bytes. Lids span ±16 mm (≤0.064 mm rounding
     // error). The other component is a signed unit jaw influence.
     if(this.lids){
       const motion=new Int8Array(2*this.points.length)
-      for(let i=0;i<this.lids.length;i+=2){
-        motion[i]=Math.round(127*Math.max(-1,Math.min(1,(this.lids[i]??0)/.016)))
-        motion[i+1]=Math.round(127*(this.lids[i+1]??0))
+      for(let i=0;i<motion.length;i+=2){
+        if(!this.lids[i]&&!this.lids[i+1])continue
+        motion[i]=Math.round(127*Math.max(-1,Math.min(1,this.lids[i]/.016)))
+        motion[i+1]=Math.round(127*this.lids[i+1])
       }
       geo.setAttribute('faceMotion',new BufferAttribute(motion,2,true))
     }
-    geo.setAttribute('dye',new BufferAttribute(Float32Array.from(this.color),3))
-    geo.setAttribute('finish',new BufferAttribute(Float32Array.from(this.finishData),4))
+    const n=this.points.length
+    geo.setAttribute('fabricUV',new BufferAttribute(this.texels.slice(0,n*2),2,true))
+    // Cut and shade in floating point first, then upload normalised dye.
+    // Four components keep every element aligned for native GPU fetches
+    // on drivers without a three-channel byte format. GLSL uses RGB.
+    const dye=new Uint8Array(n*4)
+    for(let i=0,k=0;i<dye.length;i+=4,k+=3){
+      dye[i]=Math.min(255,this.color[k]*255+.5)
+      dye[i+1]=Math.min(255,this.color[k+1]*255+.5)
+      dye[i+2]=Math.min(255,this.color[k+2]*255+.5)
+      dye[i+3]=255
+    }
+    geo.setAttribute('dye',new BufferAttribute(dye,4,true))
+    geo.setAttribute('finish',new BufferAttribute(this.finishData.slice(0,n*4),4))
     if(skin){
       const indices=new Uint16Array(this.rig.length),weights=new Float32Array(indices.length)
       for(let i=0;i<indices.length;i+=4){
@@ -248,7 +321,6 @@ export class Tailor extends Form{
       }
       geo.setAttribute('skinIndex',new BufferAttribute(indices,4))
       geo.setAttribute('skinWeight',new BufferAttribute(weights,4))
-      geo.deleteAttribute('rigJoints')
     }
     if(!deferBounds)geo.computeBoundingSphere()
     return geo

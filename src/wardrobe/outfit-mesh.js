@@ -1,10 +1,11 @@
+import {BufferAttribute} from 'three'
 import {shapeBody} from './morph.js'
-import {features,face,neck} from './portrait.js'
+import {features,face} from './portrait.js'
 import {stageSkirts} from './stagewear.js'
 import {costumeProps} from './costume-props.js'
 import {Tailor} from './tailor.js'
 import {garments,detail} from './catalogue.js'
-import {cuts,bottoms,torso,foundation,skirt,sides,sleeve,sleeveLength,onSide,lower,leg} from './patterns.js'
+import {cuts,bottoms,torso,foundation,skirt,sides,sleeve,sleeveLength,onSide,lower,leg,hemAt,cutaway} from './patterns.js'
 import {accessories,accessoriesIds,hand,gloves,foot,shoes} from './equipment.js'
 import {headgear} from './headgear.js'
 import {luggage} from './luggage.js'
@@ -31,7 +32,11 @@ function build(b,state,single,helmet){
   const bottom=full||at('trousers')||at('shorts')||at('underwear')
   const kilt=at('skirt')||at('dress')
   const person=b.person
-  const skin={color:person.skin,condition:person.loss?{blood:.08+.37*person.loss}:{},fit:1,length:1,sleeve:1}
+  b.cropped=main?.length<.9&&['tee','stringer','satinShirt','blouse','tank'].includes(main.id)
+  b.tucked=!!bottom&&!b.cropped&&['satinShirt','blouse','uniformShirt','rolledShirt','dressShirt','stringer'].includes(main?.id)
+  b.waistband=b.tucked||b.cropped||!main||['patrolShorts','denimHotpants','danceTrousers'].includes(bottom?.id)
+  const bareShoulder=person.female&&['satinShirt','blouse'].includes(main?.id)
+  const skin={color:person.skin,loss:person.loss,condition:person.loss?{blood:.08+.37*person.loss}:{},fit:1,length:1,sleeve:1}
   const emit=(item,draw,...args)=>{
     if(!item||single&&item.id!==single)return
     b.start(item)
@@ -50,10 +55,18 @@ function build(b,state,single,helmet){
       })
       b.start(skin)
     }
-    neck(b,skin.color)
-    if(!main&&!costume||bruised(main)||garments[main?.id]?.openChest){
-      torso(b,skin,null,true)
-      if(person.female&&(!main||bruised(main)))foundation(b,!main)
+    if(b.close&&costume?.id!=='dinosaur'){
+      const bare=s=>bareShoulder||stack.every(g=>g===costume||sleeveLength(g,s)<=0)
+      b.armholes=sides.filter(bare)
+    }
+    const tear=main&&cutaway(b,main,'torso')
+    if(!main&&!costume||tear||b.cropped||garments[main?.id]?.openChest){
+      const covered=full&&full.id!=='mankini'||tear&&!b.cropped&&!garments[main.id].openChest
+      const body=b.base=torso(b,skin,null,true,covered?1141:b.waistband&&bottom?1002:0)
+      if(person.female&&(!main||tear))foundation(b,body,!main)
+    }else{
+      const low=b.armholes?.length||main&&['stringer','tank','blouse','satinShirt','dressShirt','rolledShirt'].includes(main.id)
+      b.base=torso(b,skin,null,true,low?1265:1342)
     }
     if(!bottom)lower(b,{...skin,color:0x262a35},true)
   }
@@ -67,42 +80,50 @@ function build(b,state,single,helmet){
       b.loft('Spine02',hood.color,[[1280,101,53,0,-136],[1398,155,97,0,-131],[1486,126,99,0,-71],[1510,103,77,0,-64]],14)
       for(const s of sides)b.tube('Spine02',hood.color,[[s*109,1451,-19],[s*95,1450,57],[s*62,1419,118]],28)
     }
-    const inner=stack.at(-1)
-    b.start(inner)
-    b.loft('Spine02',inner.color,[[1449,76,75],[1472,70,71]],12)
   }
-  if(!single&&main&&stack[1]&&!costume&&bruised(main)){
-    const inner=stack[1]
-    b.start(inner)
-    b.loft('Spine02',inner.color,[[1079,147,109],[1306,173,125]],12,.8)
-  }
+
   if(costume?.id!=='dinosaur')emit(bottom,lower)
   if(kilt)emit(kilt,skirt)
   for(const s of sides){
     if(costume?.id==='dinosaur')continue
     let len=0
     for(const g of stack){
-      if(g===costume)continue
+      if(g===costume||bareShoulder)continue
       const to=sleeveLength(g,s)
       if(to<=len)continue
       emit(g,sleeve,s,false,len)
       len=to
     }
-    if(!single&&(len<.99||bruised(main)))emit(skin,sleeve,s,true,bruised(main)?0:len)
+    const damaged=main&&cutaway(b,main,'arm',s)
+    if(!single&&(len<.99||damaged))emit(skin,sleeve,s,true,damaged?0:len)
     const glove=at('gloves',s),sock=at('socks',s),shoe=at('footwear',s)
     emit(glove||skin,hand,s,!glove)
-    if(!bottom||garments[bottom?.id]?.shortLegs||['shorts','underwear'].includes(part(bottom))||bottom.length<.94||bottom.id==='paddedPants'||bruised(bottom))
-      emit(skin,leg,s,true,kilt?.id==='weddingDress'?116:0)
-    else if(!sock)emit(skin,leg,s,true,248)
+    const height=shoes[shoe?.id]?.[0]??0
+    b.boot=height>=94&&!openShoe(shoe)?height:0
+    // Build only the skin exposed below a hem, above a sock or just
+    // behind a torn knee. A full hidden second leg costs more than the
+    // outer trousers and is prone to poking through on deep bends.
+    if(!single){
+      const end=bottom?hemAt(b,bottom):844
+      const top=kilt?.id==='weddingDress'?116:Math.min(903,end+39)
+      const low=sock&&sock.id!=='fishnets'?(bottoms[sock.id]?.[0]||0)-32:0
+      if(low<top&&(!bottom||end>hemAt(b,skin,true)))emit(skin,leg,s,true,top,low)
+      if(bottom&&cutaway(b,bottom,'leg',s)&&end<553&&low<559&&top<597)
+        emit(skin,leg,s,true,599,427)
+    }
     emit(bottom,leg,s)
     if(!bottom&&!single)emit({...skin,id:'briefs',color:0x262a35},leg,s)
     if(sock)emit(sock,leg,s)
-    if(openShoe(shoe)||bruised(shoe))emit(sock||skin,foot,s,true)
+    if(openShoe(shoe))emit(sock||skin,foot,s,true,shoe?shoes[shoe.id][3]:0)
+    else if(bruised(shoe)&&['clogs','heels','sabatons','platforms'].includes(shoe.id))emit(sock||skin,foot,s,true)
     emit(shoe,foot,s)
   }
   for(const g of items){
     if(!hasPattern(g.id))throw Error('Missing pattern '+g.id)
     if(b.far&&detail.culled.has(part(g))&&!single)continue
+    // An ordinary trouser belt is completely covered below a long
+    // untucked shirt. Keep utility belts and everything carried on them.
+    if(g.id==='belt'&&b.outer?.ys[0]<963&&!b.waistband)continue
     const draw=kit[g.id]
     if(draw)emit(g,draw)
   }
@@ -110,8 +131,8 @@ function build(b,state,single,helmet){
 
 // A complete character uses one indexed draw. Pass single only to inspect
 // a standalone pattern in tools, without skin or other worn layers.
-export function outfitMesh(sk,model,state,{lod=0,skinned=false,blood=true,single,female=model===1,helmet=null,traits}={}){
-  const b=new Tailor(sk,model,lod,state.seed,blood,features(state,female,traits))
+export function outfitMesh(sk,model,state,{lod=0,skinned=false,blood=true,single,female=model===1,helmet=null,traits,build:body}={}){
+  const b=new Tailor(sk,model,lod,state.seed,blood,features(state,female,traits,body))
   if(single){
     const items=state.items.filter(g=>g.id===single)
     if(!items.length)throw Error('Item is not equipped '+single)
@@ -119,5 +140,15 @@ export function outfitMesh(sk,model,state,{lod=0,skinned=false,blood=true,single
   }else build(b,state,null,helmet)
   const geo=b.finish(skinned,true)
   shapeBody(geo,b.anchor,b.person,state.seed)
+  // The morph Jacobian needs float normals. Quantise only the completed
+  // result to signed normalised shorts (max component error 0.000016).
+  // Align to a native four-short format. The fourth component is zero.
+  const normal=geo.attributes.normal,n=normal.array,unit=new Int16Array(normal.count*4)
+  for(let i=0,k=0;i<n.length;i+=3,k+=4){
+    unit[k]=Math.round(n[i]*32767)
+    unit[k+1]=Math.round(n[i+1]*32767)
+    unit[k+2]=Math.round(n[i+2]*32767)
+  }
+  geo.setAttribute('normal',new BufferAttribute(unit,4,true))
   return geo
 }

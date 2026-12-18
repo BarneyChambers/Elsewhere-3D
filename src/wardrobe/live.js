@@ -1,7 +1,9 @@
-import {skinAtlas} from './weave.js'
+import {skinAtlas,fabricAtlas} from './weave.js'
 import {InstancedMesh,InstancedBufferAttribute,SkinnedMesh} from 'three'
 import {identity} from './identity.js'
 import {outfitMesh} from './outfit-mesh.js'
+import {assemblyPool} from './assembly.js'
+import {decodeGeometry} from './mesh-packet.js'
 import {actorOutfit} from './population.js'
 import {visibleWardrobe} from './gameplay.js'
 import {wornGear,bags} from '../infected-gear.js'
@@ -42,7 +44,7 @@ export function fitSurvivor(actor,game,helmet=null){
   if(!state)return
   const model=actor.name==='female-mechanic'?1:actor.name==='fisherman'?2:0
   const geometry=outfitMesh(mesh.skeleton,model,state,{skinned:true,blood,helmet,traits:actor.identity?.traits})
-  const material=actor.outfitMaterial??=actor.view.material({dermis:skinAtlas(),speechPose:{value:actor.face?.state}})
+  const material=actor.outfitMaterial??=actor.view.material({dermis:skinAtlas(),fabric:fabricAtlas(),speechPose:{value:actor.face?.state}})
   material.defines.TAILORED=1
   const skin=actor.clothes=new SkinnedMesh(geometry,material)
   skin.layers.mask=mesh.layers.mask
@@ -70,18 +72,27 @@ function overlay(game,actor,state){
 // StreetActors. One merged draw replaces a slot, including in shadow passes.
 // Cap promotions per frame. The regular instanced bands cover cache misses.
 export class FittingRoom{
-  constructor(view,rigs,infected){
+  constructor(view,rigs,infected,pool=assemblyPool()){
     this.view=view
     this.rigs=rigs
     this.infected=infected
     this.materials=[]
     this.cache=new Map()
+    this.pending=new Map()
+    this.pool=pool
     this.tick=0
   }
   begin(){
     this.tick++
     this.promotions=0
     this.used=0
+    if(this.pool?.failed){
+      this.pending.clear()
+      this.pool=null
+    }
+    for(const [id,task] of this.pending){
+      if(this.tick-task.last>4)this.pending.delete(id)
+    }
     for(const [id,entry] of this.cache){
       entry.mesh.visible=false
       if(this.tick-entry.last>detail.retention)this.release(id,entry)
@@ -92,6 +103,35 @@ export class FittingRoom{
     mesh.geometry.dispose()
     mesh.dispose()
     this.cache.delete(id)
+  }
+  geometry(game,actor,id,state,model,gear,options,peer){
+    const {lod,blood}=options
+    const sk=this.rigs[model].mesh.skeleton
+    const code=actor.attire
+    // The player and a co-op peer are immediately editable. Population
+    // fits can use an already posed proxy until the transfer completes.
+    if(this.pool&&!peer){
+      const task=this.pending.get(id)
+      if(task){
+        task.last=this.tick
+        if(!task.ticket.result)return null
+        this.pending.delete(id)
+        if(task.code===code&&task.model===model&&task.seed===state.seed&&task.stage===state.stage&&
+          task.lod===lod&&task.blood===blood&&task.gear===gear)
+          return decodeGeometry(task.ticket.result)
+      }
+      if(!this.pool.available||this.promotions>=detail.assemblies)return null
+      const look=this.infected?overlay(game,actor,state):state
+      const ticket=this.pool.submit(sk,model,look,options)
+      if(ticket){
+        this.promotions++
+        this.pending.set(id,{ticket,seed:state.seed,stage:state.stage,code,model,gear,lod,blood,last:this.tick})
+      }
+      return null
+    }
+    if(this.promotions>=detail.assemblies)return null
+    this.promotions++
+    return outfitMesh(sk,model,this.infected?overlay(game,actor,state):state,options)
   }
   show(game,actor,model,lod,band,index,matrix,peer,traits){
     if(!peer&&!actor.attire||this.used>=detail.budgets[this.view.quality])return false
@@ -110,18 +150,17 @@ export class FittingRoom{
       entry=null
     }
     if(!entry||entry.lod>lod||entry.lod<lod&&this.tick-entry.changed>detail.demotion){
-      if(this.promotions>=detail.assemblies&&!entry)return false
-      if(this.promotions<detail.assemblies){
-        this.promotions++
+      const female=this.infected?infectedFemale(model):model===1
+      const geometry=this.geometry(game,actor,id,state,model,gear,{lod,blood,female,traits},peer)
+      if(!geometry&&!entry)return false
+      if(geometry){
         if(entry)this.release(id,entry)
-        const look=this.infected?overlay(game,actor,state):state
-        const female=this.infected?infectedFemale(model):model===1
-        const geometry=outfitMesh(this.rigs[model].mesh.skeleton,model,look,{lod,blood,female,traits})
-        // Preserve the public rig indices for close fits. The second
-        // bank shares one static material between medium and far fits.
-        const key=model+(lod>0?this.rigs.length:0)
-        const material=this.materials[key]??=this.view.material({dermis:skinAtlas(),poses:band.material.uniforms.poses})
+        // Each material uses the same rig pose texture. The far bank
+        // can skip all portrait, wrinkle and damage atlas lookups.
+        const key=model+lod*this.rigs.length
+        const material=this.materials[key]??=this.view.material({dermis:skinAtlas(),fabric:fabricAtlas(),poses:band.material.uniforms.poses})
         if(lod>0)material.defines.STATIC_PORTRAIT=1
+        if(lod===2)material.defines.DISTANT_OUTFIT=1
         material.defines.TAILORED=1
         if(this.infected)material.defines.TAILORED_HORDE=1
         const mesh=new InstancedMesh(geometry,material,1)

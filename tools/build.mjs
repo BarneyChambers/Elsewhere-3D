@@ -36,7 +36,7 @@ export async function compile({lightingCheck=false}={}){
   const {syncIdentity}=await import('../Elsewhere/tools/identity.mjs')
   syncIdentity(undefined,true)
   execFileSync(process.execPath,['Elsewhere/tools/build.mjs'],{cwd:root})
-  const [worker,game,raster]=await Promise.all([bundle('src/worker.js'),bundle(lightingCheck?'tools/production/light-replay.js':'src/main.js'),bundle('src/textures-worker.js')])
+  const [worker,game,raster,tailor]=await Promise.all([bundle('src/worker.js'),bundle(lightingCheck?'tools/production/light-replay.js':'src/main.js'),bundle('src/textures-worker.js'),bundle('src/wardrobe/fit-worker.js')])
   const original=read('Elsewhere/Elsewhere.html')
   const anchor='const defaultLayers = {'
   if(!original.includes(anchor))throw Error('Check the atlas viewport bridge against this version of Elsewhere')
@@ -71,9 +71,9 @@ export async function compile({lightingCheck=false}={}){
   // Each independent block can stay one byte per character even if another
   // contains a mix of scripts (place names, credits and street signs).
   const menu=Object.fromEntries(Object.entries(art).map(([k,n])=>[k,file('assets/'+n+'.webp')]))
-  const build=createHash('sha256').update(game).update(worker).update(raster).update(css).update(licenceStyle).update(licenses).update(atlas).update(report.sha256).digest('hex')
+  const build=createHash('sha256').update(game).update(worker).update(raster).update(tailor).update(css).update(licenceStyle).update(licenses).update(atlas).update(report.sha256).digest('hex')
   const release=releaseInfo(build,lightingCheck?'lighting':process.env.PREVIEW?'preview':'offline')
-  const data={build,release,art:menu,trips,formations:formationCards(),images,rigs,townspeople,crowd,gear,animals,scenery,audio,raster,worker:pack(worker),atlas:pack(atlas)}
+  const data={build,release,art:menu,trips,formations:formationCards(),images,rigs,townspeople,crowd,gear,animals,scenery,audio,raster,tailor,worker:pack(worker),atlas:pack(atlas)}
   const blocks=Object.entries(data).map(([name,values])=>
     '<script type="application/json" data-payload="'+name+'">'+JSON.stringify(values).replaceAll('<','\\u003c')+'</script>'
   ).join('\n')

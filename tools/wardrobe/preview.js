@@ -1,10 +1,13 @@
 import * as T from 'three'
+import {ground,FittingLight,softLight} from './light.js'
+import {fittingStance} from './stance.js'
 import {physicsFrames} from './physics.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {compressed} from '../../src/files.js'
+import {physique} from '../../src/wardrobe/physique.js'
 import {outfitMesh} from '../../src/wardrobe/outfit-mesh.js'
-import {skinAtlas,clothVertex,clothFragment} from '../../src/wardrobe/weave.js'
+import {skinAtlas,fabricAtlas,clothVertex,clothFragment} from '../../src/wardrobe/weave.js'
 import {bake,FRAMES,rows,slotStart} from '../../src/crowd.js'
 import {chaseBlend,gaitSlot,motionTrack,strideRate} from '../../src/infected-motion.js'
 import {infectedFemale} from '../../src/infected-identity.js'
@@ -15,8 +18,8 @@ const vertexShader=clothVertex+`
 attribute vec4 rigJoints;
 attribute vec4 seat;
 uniform highp sampler2D bank;
-uniform float frames,seconds,time,angle;
-varying vec3 colour,plane;
+uniform float frames,seconds,time,angle,spread;
+varying vec3 colour,plane,viewPoint;
 mat4 joint(float id,int row){
   int x=4*int(id);
   return mat4(texelFetch(bank,ivec2(x,row),0),texelFetch(bank,ivec2(x+1,row),0),
@@ -31,33 +34,35 @@ void main(){
   tailor(p,time+seat.w);
   float f=fract(time/(seconds*seat.z)+seat.w)*frames;
   mat4 skin=pose(int(f));
-  if(frames>12.)skin=skin*(1.-fract(f))+pose(int(f)+1)*fract(f);
-  float c=cos(angle),s=sin(angle);
+  #ifndef DISTANT_OUTFIT
+    if(frames>12.)skin=skin*(1.-fract(f))+pose(int(f)+1)*fract(f);
+  #endif
+  float yaw=angle+spread*sin(seat.w*6.283185);
+  float c=cos(yaw),s=sin(yaw);
   mat3 turn=mat3(c,0.,-s,0.,1.,0.,s,0.,c);
   p=turn*(skin*vec4(p,1.)).xyz*seat.z+vec3(seat.xy,0.);
+  viewPoint=p;
   colour=dye;
   plane=normalMatrix*turn*mat3(skin)*normal;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
 }
 `
-const fragmentShader=clothFragment+`
-varying vec3 colour,plane;
+const fragmentShader=clothFragment+softLight+`
+varying vec3 colour,plane,viewPoint;
 void main(){
   vec3 n=normalize(plane);
   if(n.z<0.)n=-n;
-  vec3 sun=normalize(vec3(-.55,.84,.65));
-  float lit=max(0.,dot(n,sun));
-  float rim=pow(1.-max(0.,n.z),2.4);
-  vec3 shade=vec3(.53,.55,.59)+vec3(.51,.48,.42)*lit+.084*n.y;
-  float spec=pow(max(dot(normalize(sun+vec3(0,0,1)),n),0.),24.)*(surfaceFinish.x< -2.5?.09:surfaceFinish.y);
   vec3 dyed=printCloth(colour);
-  gl_FragColor=vec4(dyed*shade+.22*rim*vec3(.78,.92,1.)+.29*spec,1.);
+  n=fabricNormal(n,viewPoint);
+  gl_FragColor=vec4(illuminate(viewPoint,n,dyed),1.);
 }
 `
 const files=JSON.parse(document.getElementById('files').textContent)
 document.getElementById('files').remove()
 const atlas=skinAtlas(files.dermis)
+const fabric=fabricAtlas(files.fabric)
 delete files.dermis
+delete files.fabric
 export const names=Object.keys(files)
 const rigs=new Map()
 function load(name){
@@ -89,7 +94,7 @@ async function pursuit(rig,index,style,speed){
   texture.needsUpdate=true
   return {texture,sk,seconds:Math.PI*2/(speed*strideRate(speed))}
 }
-async function poseBank(index,action,frames,style,speed){
+async function poseBank(index,action,frames,style,speed,frame){
   const rig=await load(names[index])
   if(action==='chase')return pursuit(rig,index,style,speed)
   const {scene,sk,clips}=rig
@@ -120,6 +125,9 @@ async function poseBank(index,action,frames,style,speed){
     const p=new T.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert())
     for(const dz of [-.103,.136])sole.push([i*16,p.x,p.z+dz])
   }
+  const idle=action==='Idle_Loop'
+  const stance=idle?fittingStance(sk,frame):null
+  const rest=idle?sk.bones.filter(b=>/^(Hips|Spine|LeftShoulder|RightShoulder)/.test(b.name)).map(b=>[b,b.quaternion.clone()]):[]
   let origin
   act.play();act.paused=true
   for(let j=0;j<=frames;j++){
@@ -128,6 +136,8 @@ async function poseBank(index,action,frames,style,speed){
     origin??=hips.position.clone()
     const saved=hips.position.clone()
     hips.position.sub(origin).add(start)
+    if(frame)hips.position.x-=.019*frame.lead
+    for(const [b,q] of rest)b.quaternion.slerp(q,.77)
     scene.updateMatrixWorld(true)
     if(action==='Idle_Loop'){
       // A clavicle/spine lean otherwise pitches the face under a cap.
@@ -138,6 +148,7 @@ async function poseBank(index,action,frames,style,speed){
       bone.updateMatrixWorld(true)
     }
     sk.update()
+    stance?.()
     matrices.set(sk.boneMatrices,j*stride)
     if(/Idle|walk|Walk|Jog|Sprint|Zombie|^run|Crouch|Punch/.test(action)){
       const offset=j*stride
@@ -159,6 +170,8 @@ export class Preview{
   constructor(canvas){
     this.gl=new T.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true})
     this.scene=new T.Scene()
+    this.gl.info.autoReset=false
+    this.light=new FittingLight()
     this.camera=new T.OrthographicCamera(-1,1,1,-1,.1,300)
     this.camera.position.z=120
     this.generation=0
@@ -190,11 +203,12 @@ export class Preview{
   resize(){
     const canvas=this.gl.domElement,w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h)return
-    const ratio=Math.min(devicePixelRatio,1.6)
+    const ratio=Math.min(devicePixelRatio*(this.quality||1),1.75)
     if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
       this.gl.setSize(Math.floor(w*ratio),Math.floor(h*ratio),false)
     this.span=Math.max(this.height||2.94,(this.width||1.7)*h/w)
-    const sy=this.span/this.size/2,sx=sy*w/h,x=this.pan.x,y=this.pan.y+(this.focusY??1.01)+.038*this.span
+    const sy=this.span/this.size/2,sx=sy*w/h,x=this.pan.x
+    const y=this.pan.y+(this.focusY??1.01)+(this.framing?0:.038*this.span)
     this.aspect=w/h
     Object.assign(this.camera,{left:x-sx,right:x+sx,bottom:y-sy,top:y+sy})
     this.camera.updateProjectionMatrix()
@@ -234,6 +248,7 @@ export class Preview{
       this.scene.remove(obj)
       obj.geometry.dispose()
       obj.material.uniforms?.bank?.value.dispose()
+      obj.shadow?.dispose()
       obj.material.dispose()
       obj.dispose?.()
     }
@@ -250,26 +265,35 @@ export class Preview{
     this.rows=Math.ceil(n/this.cols)
     const prone=!gallery&&!group&&(action==='crawl'||action==='ragdoll')
     this.focusY=prone&&action==='crawl'?.48:1.01
-    this.dx=gallery?1.45:group?1.32:prone?2.35:1.52
+    this.dx=gallery?1.45:group?1.32:prone?2.35:this.spacing??(action==='Idle_Loop'?.83:1.08)
     this.dy=gallery?2.42:group?2.08:2.24
-    this.height=prone?3.65:this.rows*this.dy*(gallery||group?1.28:1.31)
+    this.height=prone?3.65:gallery||group?this.rows*this.dy*1.28:2.57
     this.width=this.cols*this.dx*1.08
+    if(this.framing)Object.assign(this,this.framing(this,action))
     this.resize()
     this.bytes=0
     this.head=null
     const poses=new Map()
     const buckets=new Map()
-    const disks=new T.InstancedMesh(new T.CircleGeometry(1,22),new T.MeshBasicMaterial({
-      color:0x21362e,transparent:true,opacity:.20,depthWrite:false}),n)
+    this.light.frame(mode,this.width)
+    const disks=this.floor=ground(n)
     const matrix=new T.Matrix4()
     this.scene.add(disks)
     let start=performance.now()
     for(let i=0;i<n;i++){
-      const {state,rig,single,id,scale=1}=grid[i]
+      const {state,rig,single,id,traits,build,scale=1}=grid[i]
       const style=chase?(this.gait<0?motionTrack({id:id??'studio/'+state.seed}).style:this.gait):0
-      const key=rig*3+style
+      // Per-subject arm clearance and stance are for the fitting rail.
+      // Crowd and gallery views share the same animation bank per rig.
+      const fitting=!group&&!gallery&&action==='Idle_Loop'
+      const key=fitting?i:rig*3+style
       if(!poses.has(key)){
-        const bank=await poseBank(rig,action,frames,style,this.speed)
+        const frame=fitting?physique(state.seed,infectedFemale(rig%4),traits,build):null
+        if(frame){
+          frame.lead=state.seed&1?-1:1
+          frame.utility=state.items.some(g=>['dutyBelt','toolBelt','satchel','pouches'].includes(g.id))
+        }
+        const bank=await poseBank(rig,action,frames,style,this.speed,frame)
         if(version!==this.generation){bank.texture.dispose();return}
         poses.set(key,bank)
         this.bytes+=bank.texture.image.data.byteLength
@@ -283,10 +307,10 @@ export class Preview{
       }
       const row=Math.floor(i/this.cols)
       const x=(i%this.cols-(this.rowCount(row)-1)/2)*this.dx,y=((this.rows-1)/2-row)*this.dy
-      disks.setMatrixAt(i,matrix.makeScale(.46,.069,1).setPosition(x,y,-1.08))
-      const geometry=outfitMesh(sk,rig%4,state,{lod,single,female:infectedFemale(rig%4)})
+      disks.setMatrixAt(i,matrix.makeScale(.553*scale,.101*scale,1).setPosition(x,y,-1.08))
+      const geometry=outfitMesh(sk,rig%4,state,{lod,single,traits,build,female:infectedFemale(rig%4)})
       const seat=new Float32Array(geometry.attributes.position.count*4)
-      const phase=group?(i*.618)%1:0
+      const phase=grid[i].phase??(group?(i*.618)%1:0)
       for(let j=0;j<seat.length;j+=4){seat[j]=x;seat[j+1]=y;seat[j+2]=scale;seat[j+3]=phase}
       geometry.setAttribute('seat',new T.BufferAttribute(seat,4))
       if(!buckets.has(key))buckets.set(key,[])
@@ -297,8 +321,11 @@ export class Preview{
         for(const [key,pieces] of buckets){
           if(!pieces.length||pieces.length<64&&i<n-1)continue
           const {texture,seconds}=poses.get(key)
-          const material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,defines:lod>0?{STATIC_PORTRAIT:1}:{},
-            uniforms:{dermis:atlas,bank:{value:texture},seconds:{value:seconds},frames:{value:frames},angle:{value:this.angle},time:{value:this.time}}})
+          const defines=lod>0?{STATIC_PORTRAIT:1}:this.light.target?{INSPECTION:1}:{}
+          if(lod===2)defines.DISTANT_OUTFIT=1
+          const material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,defines,
+            uniforms:{shadowDepth:this.light.depth,lightSpace:this.light.transform,
+              dermis:atlas,fabric,bank:{value:texture},seconds:{value:seconds},frames:{value:frames},spread:{value:0},angle:{value:this.angle},time:{value:this.time}}})
           const merged=pieces.length===1?pieces[0]:mergeGeometries(pieces)
           this.bytes+=bytesOf(merged)
           const mesh=new T.Mesh(merged,material)
@@ -325,8 +352,10 @@ export class Preview{
     if(this.portrait&&this.head)this.followHead()
     for(const obj of this.scene.children){
       const u=obj.material.uniforms
-      if(u){u.time.value=this.time;u.angle.value=this.angle}
+      if(u?.time){u.time.value=this.time;u.angle.value=this.angle;u.spread.value=this.spread||0}
     }
+    this.gl.info.reset()
+    this.light.render(this.gl,this.scene,this.floor)
     this.gl.render(this.scene,this.camera)
     return this.gl.info.render
   }

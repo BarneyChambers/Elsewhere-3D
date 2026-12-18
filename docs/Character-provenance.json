@@ -14,6 +14,18 @@
     "origin": "OpenAI image generation, original text prompt for fictional adult faces, 2026-12-18",
     "conversion": "Original healthy row and an OpenAI image generation edit of the supplied face sheet for the infected row. Packed vertically with Sharp at WebP quality 95, 1774 by 1774.",
     "review": "Local preview. Distribution review pending."
+  },{
+    "path": "assets/fabric.webp",
+    "sha256": "365d5d7e6a5b1c07e0deee69e9434fa5b535af6a8ade638e4daeb0d7916e3c40",
+    "origin": "OpenAI image generation from four original text prompts for garment and skin surfaces, 2026-12-18",
+    "conversion": "Four 1536 by 1024 sheets packed in a 2 by 2 grid using Sharp, opaque WebP quality 94, effort 6. The runtime samples these materials on native rigged geometry.",
+    "sourceSha256": {
+      "upperLeft": "a2b814a93b83614da2a31077fb3df13b0b370a4fb038bc4718eac401db49fa3e",
+      "upperRight": "39b6edb98b2667cf5a227948f6a238c6e1ac04ab927766ac9ded6748bb76b625",
+      "lowerLeft": "c6f2537e9221ad7ba6d4fe546b4aa73a7edeb2479458457d3ae9f5362cce7e8b",
+      "lowerRight": "c9577460d67b3f9ac889b4195445b31b5face2eebcfbf36a4e9bb1a59fd5bcd2"
+    },
+    "review": "Local preview. Distribution review pending."
   }],
   "sources": [
     {

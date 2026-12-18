@@ -1,3 +1,4 @@
+import {bodyTypes,buildFor} from '../../src/wardrobe/physique.js'
 import {names,Preview} from './preview.js'
 import {presets,slots,paired,materials,patterns,garments,conditions,zones} from '../../src/wardrobe/catalogue.js'
 import {dress,edit,equip,remove,infect,conflicts,stats,serialize,deserialize} from '../../src/wardrobe/wardrobe.js'
@@ -23,6 +24,7 @@ const bodies=[...infectedBuilds.map(b=>b.label),'Male · Hiker','Female · Mecha
 const stage=()=>+value('stage')
 make('collection',[['','All collections'],...collections.map(c=>c[1])])
 make('rig',names.map((n,i)=>[i,bodies[i]]))
+make('physique',[['','From seed'],...Object.keys(bodyTypes)])
 make('clip',[['Idle_Loop','Idle'],['chase','Infected pursuit'],['walk','Walk'],['run','Run'],['Sprint_Loop','Sprint'],['Crouch_Fwd_Loop','Crouch'],
   ['ClimbUp_1m','Climb'],['Jump_Loop','Jump'],['Punch_Jab','Jab'],['Sword_Regular_A','Swing'],['Death01','Fall'],
   ['Driving_Loop','Seated'],['Swim_Fwd_Loop','Swim'],['Zombie_Idle_Loop','Infected idle'],['Zombie_Walk_Fwd_Loop','Shamble'],['Zombie_Scratch','Scratch'],
@@ -41,7 +43,7 @@ const canvas=document.querySelector('canvas'),view=new Preview(canvas)
 const sources=Object.values(garments)
 let state=dress(36,seed()),mode='inspect',request=0,isolate=false
 const pinned=[]
-const description=({state})=>pad(state.preset)+' · '+presets[state.preset-1].name
+const description=({state,build})=>pad(state.preset)+' · '+presets[state.preset-1].name+' · '+(build||buildFor(state.seed))
 // Keep captions anchored to the feet as the camera pans and zooms.
 // At overview scale the hover tooltip replaces unreadably small text.
 const captions=document.createElement('div')
@@ -170,9 +172,11 @@ async function refresh(){
   $('stage').parentElement.hidden=showCrowd&&!!value('day')
   $('editor').hidden=showCrowd||gallery
   $('rig').parentElement.hidden=showCrowd
+  $('physique').parentElement.hidden=showCrowd
+  $('builds').hidden=showCrowd||gallery
   $('pin').hidden=showCrowd||gallery
   $('pin').textContent=pinned.length>=3?'Clear pins':'Pin look'
-  const hero={state,rig:+value('rig')}
+  const hero={state,rig:+value('rig'),build:value('physique')||undefined}
   if(!current()||mode!=='inspect')isolate=false
   if(isolate)hero.single=current().id
   $('isolate').textContent=isolate?'Show full outfit':'Isolate piece'
@@ -183,12 +187,12 @@ async function refresh(){
   const section=value('collection')
   const list=section?presets.filter(p=>group(p.id)===section):presets
   if(gallery)labelGallery(list)
-  const grid=showCrowd?crowd():gallery?list.map(p=>({state:dress(p.id,seed()?seed()+p.id:0,stage()),rig:hero.rig})):
+  const grid=showCrowd?crowd():gallery?list.map(p=>({state:dress(p.id,seed()?seed()+p.id:0,stage()),rig:hero.rig,build:hero.build})):
     compare?[...pinned,hero]:[hero]
   $('serial').textContent=showCrowd?'FIELD SURVEY':gallery?'COLLECTION':compare?'SIDE BY SIDE':pad(state.preset)+' / '+group(state.preset).toUpperCase()
   $('title').textContent=showCrowd?title(value('place'))+' · '+grid.length:gallery?section||'All '+list.length+' looks':compare?'Line-up':presets[state.preset-1].name
   $('subtitle').textContent=showCrowd?title(value('region'))+' · '+value('weather')+' · Seed '+seed():
-    gallery?section?list.length+' looks':sources.length+' pieces · '+slots.length+' slots':compare?grid.map(description).join('  /  '):state.items.length+' pieces · '+bodies[hero.rig]
+    gallery?section?list.length+' looks':sources.length+' pieces · '+slots.length+' slots':compare?grid.map(description).join('  /  '):bodies[hero.rig]+' · '+(hero.build||buildFor(state.seed))+' · '+state.items.length+' pieces'
   if(isolate)$('title').textContent=garments[hero.single].name
   for(const el of $('looks').children)el.classList.toggle('active',+el.dataset.id===state.preset)
   pieces()
@@ -233,7 +237,7 @@ change('side',()=>{pieces();if(isolate)refresh()})
 solve('isolate',()=>{isolate=!isolate;refresh()})
 change('condition',tuning)
 for(const btn of $('modes').children)btn.onclick=()=>setMode(btn.dataset.mode)
-for(const id of ['rig','clip','place','region','weather','size','gait','speed','day'])change(id,refresh)
+for(const id of ['rig','physique','clip','place','region','weather','size','gait','speed','day'])change(id,refresh)
 $('speed').oninput=()=>{$('pace').textContent=(+value('speed')).toFixed(2)+' m/s'}
 change('seed',()=>{state=dress(state.preset,seed(),stage());refresh()})
 change('stage',()=>{
@@ -300,9 +304,20 @@ solve('benchmark',async()=>{
   }catch(e){panel.textContent+=e.message}
   finally{view.paused=old;$('benchmark').disabled=false}
 })
+solve('builds',()=>{
+  const selected=value('physique')||buildFor(state.seed)
+  pinned.length=0
+  for(const build of ['Skinny','Athletic','Chubby','Hourglass'].filter(n=>n!==selected).slice(0,3)){
+    pinned.push({state,rig:+value('rig'),build})
+  }
+  setMode('compare')
+  view.size=1
+  view.pan.set(0,0)
+  view.resize()
+})
 solve('pin',()=>{
   if(pinned.length===3){pinned.length=0;setMode('inspect');return}
-  pinned.push({state,rig:+value('rig')})
+  pinned.push({state,rig:+value('rig'),build:value('physique')||undefined})
   state=dress(state.preset%presets.length+1,seed(),stage())
   setMode('compare',true)
 })
@@ -372,6 +387,7 @@ canvas.ondblclick=e=>{
   const actor=hover(e)
   if(!actor||mode==='inspect')return
   $('rig').value=actor.rig
+  $('physique').value=actor.build||''
   $('hover').hidden=true
   restore(actor.state)
 }
@@ -404,6 +420,7 @@ if(pursuit){
   const link=new URLSearchParams(location.hash.slice(1))
   const rig=names.indexOf(link.get('rig'))
   if(rig!==-1)$('rig').value=rig
+  if(Object.hasOwn(bodyTypes,link.get('build')))$('physique').value=link.get('build')
   if(link.has('look')){
     try{
       state=deserialize(link.get('look'))

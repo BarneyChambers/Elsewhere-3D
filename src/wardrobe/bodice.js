@@ -1,0 +1,170 @@
+import {mix,signed} from '../infected-form.js'
+import {limit,tint} from './tailor.js'
+import {muscle} from './physique.js'
+import {panels} from './panels.js'
+import {frontPanel,printPanel} from './fabric.js'
+
+const chest='Spine02'
+// Horizontal sections through the hips, obliques, ribs, sternum and
+// shoulder girdle. Thickness and spinal curvature are independent.
+const chestRows=[
+  [745,204,137,-5],[815,192,133,-5],[881,180,128,-6],[923,175,126,-6],
+  [966,170,121,-4],[1004,163,116,-1],[1043,151,111,2],[1084,146,106,4],
+  [1126,147,106,2],[1170,155,109,0],[1213,163,114,-1],[1252,171,117,-1],
+  [1296,177,120,-3],[1333,182,118,-6],[1364,184,108,-8],[1397,182,94,-9],
+  [1415,172,87,-9],[1431,151,80,-9],[1443,126,73,-8],[1454,102,66,-8],
+  [1466,74,61,-7],[1488,54,53,-5]
+]
+function section(y){
+  let i=1
+  while(i<chestRows.length-1&&y>chestRows[i][0])i++
+  const [a,x,z,c]=chestRows[i-1],[d,w,h,f]=chestRows[i]
+  const t=limit((y-a)/(d-a))
+  return [mix(x,w,t),mix(z,h,t),mix(c,f,t)]
+}
+const tight=new Set(['tank','stringer','satinShirt','blouse','wetsuit','thermal','powerSuit'])
+function throat(b,c,y,u,back){
+  const f=b.person
+  const t=limit((y-1466)/111),blend=t*t*(3-2*t)
+  const a=(u-.5)*Math.PI,lateral=Math.sin(a),front=Math.cos(a)
+  // Taper through the larynx, then widen again just below the ear.
+  const w=f.physique.neck*(47+6*t+14*(1-t)**5)
+  const d=51*f.physique.neck+7*(1-t)**3
+  const x=w*lateral
+  const ridge=muscle(Math.abs(lateral)-(.18+.66*t),.16)*muscle(t-.48,.58)
+  const larynx=muscle(t-.54,.25)*muscle(x,18)*(f.female?2.3:5)
+  const z=-7+front*(back?-d-10:d+ridge*4+larynx)
+  const shade=1-.22*t-.16*front*muscle(y-1549,56)+ridge*.055
+  const i=b.add(chest,c,x,y,z,shade)
+  b.skinPrint(i,x,y,back?-1:4,.5+x/328)
+  b.points[i].lerp(b.fit('Head',x,y,z-16),blend)
+  const joint=b.bone('Spine','Head',blend)
+  for(let k=0;k<4;k++)b.rig[4*i+k]=joint[k]
+  return i
+}
+const shirt=new Set(['satin','wrap','uniform','formal','hide','fleece','rib'])
+export function neckline(id,neck,female){
+  const print=frontPanel(id,female)
+  if(print==='wrap'||print==='satin')return 141
+  if(print==='knit')return 132
+  if(print==='vest')return 107
+  if(print==='poplin')return 82
+  if(print==='rib')return 90
+  if(print==='uniform')return 62
+  if(print==='hide'||print==='formal'||print==='fleece')return 23
+  if(neck==='wing'||neck==='v'||neck==='lapel'||neck==='scoop')return 89
+  return 29
+}
+function courses(b,hem,skin){
+  const fixed=b.close?[895,934,962,998,1033,1063,1084,1113,1151,1187,1214,1243,1269,1296,1322,1353,1384,1408,1430,1449]:
+    b.far?[995,1084,1258,1376,1427]:[934,997,1045,1084,1161,1226,1265,1305,1359,1415,1441]
+  return [hem,...(!skin&&b.close?[hem+6,hem+14]:[]),...fixed.filter(y=>y>hem+20),1466]
+}
+export function bodice(b,g,hem,ease,neck,skin,hole,cut){
+  const id=g.id,f=b.person,form=f.physique,close=b.close
+  const fabric=frontPanel(id,f.female)
+  const deep=['satin','wrap','uniform','vest','knit','poplin'].includes(fabric)
+  const tank=fabric==='rib'||fabric==='wrap'||id==='rescueSwimsuit'
+  const fitted=tight.has(id)||cut?.fitted
+  const looseness=skin?0:limit(.26+ease*.025+(fitted?-.21:0))
+  const low=skin?0:neckline(id,neck,f.female)
+  // A few millimetres of positive ease even on stretch fabrics. Sit over
+  // the waistband, allowing the lower edge to fall away in loose jackets.
+  const rise=skin?0:Math.max(5,(fitted?6:10)+ease*.76)
+  const ys=courses(b,hem,skin),n=skin?b.count(14,8,4):b.count(16,10,5)
+  if(skin)ys.push(...(b.close?[1475,1486,1501,1517,1532,1545,1562,1590]:b.far?[1518,1589]:[1488,1520,1558,1590]))
+  const seed=6.28*b.offset,open=hole&&hem<1200
+  const skip=open?(a,d,u,back)=>{
+    if(back)return false
+    const y=(a+d)*.5
+    const x=(u-.5)*463
+    const dx=x+46*f.part-(y-1260)*.42
+    const depth=limit(g.condition.torn||g.condition.punctured||.4)
+    return (dx/(17+depth*27))**2+((y-1264)/(34+depth*31))**2<1+.42*Math.cos(x*3+y)
+  }:null
+  const omit=skin&&b.armholes?.length?(a,d,k)=>a>=1322&&d<=1449&&
+    (k<2&&b.armholes.includes(-1)||k>=n-2&&b.armholes.includes(1)):null
+  const grid=panels(b,ys,n,(row,u,back,r)=>{
+    if(skin&&row>1466)return throat(b,g.color,row,u,back)
+    const taper=tank?limit((row-1288)/90)*limit((1466-row)/31):0
+    const angle=(u-.5)*Math.PI*(1-.47*taper)
+    const side=Math.sin(angle),across=Math.cos(angle)
+    const front=back?-1:1
+    // A different rim height per radial column makes a real neckline.
+    // Use the same cross-sections down to the bottom of a low V.
+    const shape=deep?Math.max(0,1-Math.abs(side)*1.51):across**3
+    const bite=skin||cut?.rim?0:back?13*across*across:shape*low
+    const edge=limit((row-1250)/216)
+    const high=cut?.rim
+    const curve=high?high+(back?-19*across:13*muscle(Math.abs(side)-.46,.46)-6*muscle(side,.24)):1466
+    const courseHeight=high?hem+(curve-hem)*(row-hem)/(1466-hem):row
+    const height=courseHeight-bite*edge**1.23
+    const [radius,depth,offset]=section(height)
+    const waist=muscle(height-1078,155)
+    const hang=muscle(height-923,119)
+    const tucked=skin||!b.tucked?0:limit((1050-height)/63)
+    const hemFit=limit((1017-height)/136)
+    const band=skin&&b.waistband?10*limit((1040-height)/17):0
+    const closeHem=cut?.fitted?(rise*.79+2.5)*limit((hem+84-height)/76):0
+    const slack=rise-band-closeHem+(skin?0:4.4*muscle(height-997,72))+looseness*(19*waist+6*hemFit+4*hang)-tucked*(rise+16)
+    const pan=skin?0:limit((height-1232)/174)
+    const width=radius+slack+hemFit*(skin?0:2)
+    // Bring the rear hem and folds into phase at both side seams.
+    // The open sides of a tank still have independent front/back edges.
+    const rear=back*limit(3*across)
+    const path=height*.081+side*2+Math.cos(5*angle+seed)*.63+seed+rear*2
+    let fold=0
+    if(!skin&&close){
+      // Compression folds above the belt break around the side seam.
+      const gathering=muscle(height-1001,160)
+      const pull=muscle(height-1274,108)*Math.abs(side)**3
+      fold=(1.65+3.8*looseness)*(gathering*(Math.sin(path)+.43*Math.sin(path*1.84))+
+        pull*Math.cos(height*.114+angle*7+seed))
+      fold+=1.65*Math.cos(13*angle+seed+row*.004)*(.48+looseness)
+      if(r===0||r===2||row===1466)fold+=1.7
+      if(open)fold*=1-muscle(height-1264,85)
+    }
+    const local=skin||b.tucked?0:limit((1106-row)/145)*(Math.sin(3*angle+seed)*4-rear*6)
+    const y=height+local
+    const x=signed(side,.97)*(width+fold*(1-tucked))
+    const rib=skin?.96:.92-.13*looseness
+    let z=offset+front*signed(across,rib)*(depth+slack+fold*(1-tucked)+pan*1.9)
+    if(!back&&skin){
+      // Paired abdominal relief and the shallow channel down the linea alba.
+      const abs=muscle(y-1110,110)*muscle(Math.abs(x)-39,50)
+      z+=abs*(1-form.fat)*(2+form.strong*2)*Math.cos((y-1114)*.114)
+      z-=muscle(x,9)*muscle(y-1100,124)*2.1+muscle(x,9)*muscle(y-1052,10)*6
+    }
+    const seam=skin?1:r===0?.7:r===1&&close?1.12:row===1466?.78:1
+    const shade=seam*(1-.014*band-.21*pan*Math.abs(side)**6-.1*muscle(y-1421,44)*across)
+    const index=b.add(chest,g.color,x,y,z,shade)
+    if(skin)b.skinPrint(index,(u-.5)*478,y,back?-1:4,.5+x/328)
+    else{
+      const tx=.5+.5*(side*.87+.13*(2*u-1))
+      const v=high?(1466-row)/(1466-hem):(1466-height)/(1466-hem)
+      const margin=back?0:fabric==='knit'?.45:fabric==='vest'?.29:fabric==='poplin'?.31:0
+      const start=margin*shape
+      const course=margin?start+(1-start)*(1466-row)/(1466-hem):v
+      printPanel(b,index,back?'back':fabric,tx,course)
+    }
+    return index
+  },{skip,omit:cut?.open?(a,d,k,rear)=>!rear&&Math.abs((k+.5)/n-.5)<.166:omit,cap:skin?3:cut?.open?0:1})
+  // Bound edges are cut from the actual garment rim. No separate collar
+  // cylinder, so straps and the V follow the chest through a bending pose.
+  if(!skin&&!b.far&&!cut?.open){
+    const edge=!shirt.has(fabric)||tank
+    if(edge)for(let q=0;q<2;q++){
+      const [lower,upper]=grid[q].slice(-2)
+      const strip=upper.map((i,k)=>{
+        const a=b.points[i],d=b.points[lower[k]],normal=b.normals[i]
+        const j=b.add(chest,tint(g.color,.78),0,1445,0)
+        b.points[j].copy(a).lerp(d,Math.min(1,9/Math.max(.01,d.distanceTo(a)))).addScaledVector(normal,1.7)
+        b.normals[j].copy(normal)
+        for(let h=0;h<4;h++)b.rig[j*4+h]=b.rig[i*4+h]
+        return j
+      })
+      b.join(strip,upper,true)
+    }
+  }
+  return {fabric,tank,grid,ys}
+}

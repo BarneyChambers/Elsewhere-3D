@@ -1,3 +1,4 @@
+import {crowdFrame} from './wardrobe/physique.js'
 import {clothingKey} from './wardrobe/distributions.js'
 import {infectionStage} from './wardrobe/encounters.js'
 import {FittingRoom} from './wardrobe/live.js'
@@ -12,7 +13,7 @@ import {reach} from './grip.js'
 import {RagdollAtlas} from './ragdoll-pose.js'
 import {MAX_INFECTED} from './horde.js'
 import {crowdRange,crowdPresence,lensCoverage} from './population.js'
-import {bodyGeometry} from './infected-body.js'
+import {bodyGeometry,fittings} from './infected-body.js'
 import {bakeInjuries,injuryClip,injuryRow,injuredRows,sampleCount} from './injured-motion.js'
 import {WoundView,fragmentLimit} from './wound-view.js'
 import {garments,wornGear} from './infected-gear.js'
@@ -337,6 +338,7 @@ function group(sk,model,view,lod,bloodOn,wardrobe){
   const transitions=new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4)
   transitions.setUsage(THREE.DynamicDrawUsage)
   geo.setAttribute('crossPose',transitions)
+  geo.setAttribute('bodyFrame',new THREE.InstancedBufferAttribute(new Int8Array(capacity*4),4,true).setUsage(THREE.DynamicDrawUsage))
   for(const name of ['facade','opening']){
     const buffer=new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4)
     geo.setAttribute(name,buffer.setUsage(THREE.DynamicDrawUsage))
@@ -474,6 +476,8 @@ export class Crowd{
       if(!track){
         track=motionTrack(z)
         track.personKey=clothingKey(g.seedInt,z.id)
+        const fit=fittings[model]
+        track.frameShape=crowdFrame(track.personKey,fit.female,fit.waist+fit.rise)
         this.blends.set(z,track)
       }
       const day=g.day??1
@@ -540,6 +544,8 @@ export class Crowd{
         track.outfit=z.outfit
       }
       crossPose.setW(i,track.uniform)
+      const shape=track.frameShape
+      b.geometry.attributes.bodyFrame.setXYZW(i,shape[0],shape[1],shape[2],shape[3])
       const scale=z.scale,m=this.m
       const roll=reaction?(reaction.side||.36)*.116*Math.sin(Math.PI*clamp(age/.248)):0
       m.makeRotationY(Math.PI-z.yaw+roll*1.83)
@@ -576,6 +582,7 @@ export class Crowd{
       uploadInstances(b.instanceMatrix,b.count)
       uploadInstances(b.instanceColor,b.count)
       uploadInstances(b.geometry.attributes.crossPose,b.count)
+      uploadInstances(b.geometry.attributes.bodyFrame,b.count)
       uploadInstances(b.geometry.attributes.facade,b.count)
       uploadInstances(b.geometry.attributes.opening,b.count)
     }

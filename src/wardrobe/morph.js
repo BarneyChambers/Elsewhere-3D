@@ -45,7 +45,7 @@ export function applyTarget({position,normal},{indices,weights,delta,centre,inv}
   normal.needsUpdate=position.needsUpdate=true
 }
 
-export function shapeBody(geo,{Head,neck,Hips},person,seed){
+export function shapeBody(geo,{Head,neck},person,seed){
   const {traits,loss,physique}=person
   // Reuse both buffers within a single bake. Consume the view before
   // generating the next target, with no shared mutable state across actors.
@@ -63,13 +63,10 @@ export function shapeBody(geo,{Head,neck,Hips},person,seed){
   move(Head.x,y+51,z+66,109,68,96,0,0,-10,value(38))
   move(Head.x,y-93,z+77,74,46,76,0,-7,0,value(39))
   move(Head.x,y-55,z+97,89,67,81,4,0,0,value(40))
-  const waist=Hips.y+.28*(neck.y-Hips.y)
-  move(0,waist,Hips.z+117,236,206,155,0,0,39,value(41))
-  // Keep a broad waist from collapsing into the belt at negative fullness.
-  const correction=Math.min(1,Math.max(0,(physique.waist-1)*7)*Math.max(0,-value(41)))
-  move(0,waist-56,Hips.z+94,211,144,137,0,0,18,correction)
+  // The abdominal profile is applied directly in the shared fitting
+  // frame so that the buckle and every underlying layer move together.
   for(const side of [-1,1]){
-    move(side*196,neck.y-24,neck.z,153,164,233,0,-22,0,value(42))
+    move(side*196,neck.y-24,neck.z,153,164,233,0,-24,0,physique.slope)
     if(loss)move(side*47,y-33,z+77,44,43,56,0,-4,-9,loss*(.55+.45*roll(seed,3300+side)))
   }
   geo.computeBoundingSphere()

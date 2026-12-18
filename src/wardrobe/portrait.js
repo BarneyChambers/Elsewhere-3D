@@ -1,3 +1,4 @@
+import {physique as proportions} from './physique.js'
 import {roll} from '../geo.js'
 import {Form,mix,v} from '../infected-form.js'
 import {limit,tint} from './tailor.js'
@@ -22,7 +23,7 @@ function blend(a,b,t){
 
 // Infection modifies an existing person. Random choices never depend on
 // elapsed time, level of detail, draw order, coverage or the clothing ID.
-export function features({seed,stage,preset},female=false,traits){
+export function features({seed,stage,preset},female=false,traits,build){
   const at=i=>traits&&i<36?(traits[i]+.5)/64:roll(seed,1001+i)
   const range=(i,a,b)=>mix(a,b,at(i))
   const loss=progression[stage+1],age=!traits&&preset===13?1:at(0)**2
@@ -33,19 +34,7 @@ export function features({seed,stage,preset},female=false,traits){
   const cuts=haircuts(female)
   const style=Math.floor(at(21)*cuts.length)
   const shape=(i,a,b,c,d)=>female?range(i,c,d):range(i,a,b)
-  // Body variation is continuous with overlapping ranges. Torso fullness
-  // and upper-body muscle vary independently. All layers use this profile.
-  const mass=range(26,-1,1),muscle=range(27,-1,1)
-  const physique={
-    shoulder:(female?.925:1.035)+muscle*.038+mass*.022,
-    chest:(female?.967:1.033)+muscle*.036+mass*.041,
-    waist:(female?.865:1.007)+mass*.107+range(28,-.022,.029),
-    hip:(female?1.095:.979)+mass*.047+range(29,-.025,.025),
-    arm:(female?.913:1.039)+muscle*.072+mass*.048,
-    leg:(female?1.026:1.008)+mass*.054+muscle*.03,
-    neck:(female?.838:1.008)+muscle*.044+mass*.04+(traits?(traits[43]-31.5)*.003:0),
-    bust:shape(30,1,10,23,43)+mass*3
-  }
+  const physique=proportions(seed,female,traits,build)
   return {
     skin,loss,age,hair,female,physique,traits,
     eyes:blend(irisTones[Math.floor(at(2)*8)],0xd0d9bf,loss?.46+.46*loss:0),
@@ -521,23 +510,6 @@ function ear(b,f,s){
       s*(w*f.width+y*.098-z*.22),1626+(y+14)*radius*f.ear,4+z*radius,shade)))
   if(b.close&&f.loss)for(const row of rows)for(const i of row)b.finishData[i*4]=-1.25
   Form.prototype.loft.call(b,rows,2)
-}
-
-// Anchor the nape inside the skull. A cylinder driven only by the torso
-// can project past a jaw when the head turns or the shoulders lean.
-export function neck(b,skin){
-  const rows=[[1402,65,64,0],[1450,55,54,.08],[1503,49,48,.55],[1551,48,50,.92],[1588,45,43,1]]
-  const n=b.count(14,10,6),size=b.person?.physique.neck??1
-  const bands=rows.map(([y,w,d,t])=>Array.from({length:n},(_,k)=>{
-    const a=2*Math.PI*k/n,x=w*Math.sin(a)*size,z=d*Math.cos(a)*size
-    const shade=.94-.12*t-(b.close?.18*bell(y-1530,63)*limit(z/30):0)
-    const i=b.add('Spine02',skin,x,y,z,shade)
-    if(b.close&&b.person?.loss)b.finishData[4*i]=-1.25
-    b.points[i].lerp(b.fit('Head',x,y,z-22),t)
-    b.rig.splice(4*i,4,...b.bone('Spine','Head',t))
-    return i
-  }))
-  Form.prototype.loft.call(b,bands,0)
 }
 
 export function face(b,f,covered){

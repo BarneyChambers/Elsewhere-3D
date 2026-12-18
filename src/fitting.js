@@ -1,7 +1,7 @@
 import {editorHTML,mountEditor} from './wardrobe/editor.js'
 import {identity} from './wardrobe/identity.js'
 import {outfitMesh} from './wardrobe/outfit-mesh.js'
-import {skinAtlas,clothVertex,clothFragment} from './wardrobe/weave.js'
+import {skinAtlas,fabricAtlas,clothVertex,clothFragment} from './wardrobe/weave.js'
 import * as THREE from 'three'
 import {Expression,deformFace,facialDetail,jacketMask} from './expression.js'
 import {fingers} from './shaders.js'
@@ -55,6 +55,7 @@ export class Fitting{
     gl.shadowMap.enabled=true
     gl.shadowMap.type=THREE.PCFSoftShadowMap
     skinAtlas()
+    fabricAtlas()
     gl.setPixelRatio(Math.min(2,Math.max(1.5,devicePixelRatio||1)))
     gl.domElement.addEventListener('webglcontextlost',event=>{
       event.preventDefault()
@@ -206,13 +207,16 @@ export class Fitting{
       rig.clock={value:0}
       material.onBeforeCompile=shader=>{
         shader.uniforms.dermis=skinAtlas()
+        shader.uniforms.fabric=fabricAtlas()
         shader.uniforms.studioTime=rig.clock
         shader.uniforms.speechPose={value:this.face.state}
         shader.vertexShader=clothVertex+'uniform float studioTime; varying vec3 paint;\n'+
           shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n tailor(transformed,studioTime);paint=dye;')
         shader.fragmentShader=clothFragment+'varying vec3 paint;\n'+
           shader.fragmentShader.replace('#include <normal_fragment_begin>',
-            '#include <normal_fragment_begin>\n normal*=faceDirection;').replace('#include <color_fragment>','diffuseColor.rgb=.81*pow(max(printCloth(paint),vec3(0.)),vec3(2.2));')
+            '#include <normal_fragment_begin>\n normal*=faceDirection; normal=fabricNormal(normal,-vViewPosition);')
+            .replace('#include <roughnessmap_fragment>',
+              '#include <roughnessmap_fragment>\n if(surfaceFinish.x> -1.35)roughnessFactor=clamp(.94-surfaceFinish.y*1.1,.27,.91);').replace('#include <color_fragment>','diffuseColor.rgb=.81*pow(max(printCloth(paint),vec3(0.)),vec3(2.2));')
       }
       const skin=rig.custom=new THREE.SkinnedMesh(geo,material)
       skin.bind(mesh.skeleton,mesh.bindMatrix)

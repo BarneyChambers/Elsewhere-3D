@@ -80,7 +80,11 @@ function makeItem(id,seed,preset){
   const g=definition(id),key=keyFor(seed,id)
   const mix=!!seed&&(preset.id<=15||preset.id===114)
   const palette=roll(seed,83)<.035?eccentric:pick(palettes,seed,84)
-  const color=preset.colors[id]??(mix&&dye.has(id)?palette[dye.get(id)]:g.color)
+  // A dark trouser dye keeps the edges of close-cut leggings legible
+  // against a bare ankle or midriff in warm and cool light.
+  const fitted=id==='tightPants'||id==='leggings'
+  const dyeLot=fitted&&palette[1]===0xa18b72?0x282a35:palette[dye.get(id)]
+  const color=preset.colors[id]??(mix&&dye.has(id)?dyeLot:g.color)
   const material=seed&&textiles[id]?pick(textiles[id],key,5):g.material
   const variable=['shirt','midlayer','jacket','coat','dress','trousers','shorts','skirt'].includes(g.slot)
   const pattern=preset.prints[id]??(mix&&['tee','polo','jumper','blouse'].includes(id)?pick(casualPrints,key,6):g.pattern)
