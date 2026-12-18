@@ -1,22 +1,23 @@
+import {distributionNotices,licenceStyle} from './distribution.mjs'
+import {noticeMarkup} from '../Elsewhere/tools/notices.mjs'
 import {packCharacters} from './character-pack.mjs'
 import {motorPool} from './motor-pool.mjs'
 import {wardrobe} from './wardrobe.mjs'
 import {checkBuildPin} from './pin.mjs'
 import {recordArtifact} from '../Elsewhere/tools/artifact.mjs'
-import {releaseInfo} from './release.mjs'
+import {releaseInfo,checkCompatibility} from './release.mjs'
 import {postcards} from '../src/postcards.js'
 import {formationCards} from './formation-guide.mjs'
 import {build} from 'esbuild'
 import {readFileSync,writeFileSync,mkdirSync,readdirSync,existsSync,renameSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {execFileSync} from 'node:child_process'
-import {gzipSync} from 'node:zlib'
+import {pack} from './offline-pack.mjs'
 import {createHash} from 'node:crypto'
 import {resolve} from 'node:path'
 const root=fileURLToPath(new URL('..',import.meta.url))
 const read=name=>readFileSync(resolve(root,name),'utf8').replace(/\r\n/g,'\n')
 const file=name=>readFileSync(resolve(root,name)).toString('base64')
-const pack=str=>gzipSync(str,{level:8}).toString('base64')
 export function bundle(entry){
   return build({absWorkingDir:root,entryPoints:[entry],write:false,format:'iife',target:'es2022',bundle:true,
     minify:true,legalComments:'inline',charset:'utf8',logLevel:'error',plugins:[{
@@ -28,6 +29,7 @@ export function bundle(entry){
 }
 export async function compile({lightingCheck=false}={}){
   checkBuildPin()
+  checkCompatibility()
   if(!existsSync(resolve(root,'Elsewhere/src/world.js')))throw Error('Missing Elsewhere. Run git submodule update --init --recursive first.')
   // The standalone packer can regenerate revision.js. A game build must
   // never silently repair a pinned or archived copy of the atlas.
@@ -40,11 +42,8 @@ export async function compile({lightingCheck=false}={}){
   if(!original.includes(anchor))throw Error('Check the atlas viewport bridge against this version of Elsewhere')
   const link='new URLSearchParams(cameraHash.slice(1))'
   if(!original.includes(link))throw Error('Check the Elsewhere location reader')
-  const copy='const url = location.href;'
-  if(!original.includes(copy))throw Error('Check the Elsewhere view link integration')
-  const atlas=original.replace(copy,()=>`const url = window.frameElement?.dataset?.link
-    ? window.frameElement.dataset.link+'#'+new URLSearchParams({seed:state.seed,x:state.x.toFixed(2),y:state.y.toFixed(2),z:state.z.toFixed(2)})
-    : location.href;`).replace(anchor,()=>read('src/atlas-bridge.js')+'\n'+anchor)
+  if(!original.includes('const url = shareViewLink('))throw Error('Check the Elsewhere view link integration')
+  const atlas=original.replace(anchor,()=>read('src/atlas-bridge.js')+'\n'+anchor)
     .replace(link,'new URLSearchParams(cameraHash.slice(1) || window.frameElement?.dataset?.viewport || "")')
   const art={picture:'epic',title:'word',kit:'kit',field:'field',depot:'depot',armory:'armory',storage:'storage',pantry:'pantry',
     camp:'camp',aid:'aid',supply:'supply',market:'market',kitchen:'kitchen',keepsakes:'keepsakes',parcels:'parcels',sleeves:'sleeves',touring:'touring',motoring:'motoring',wildlife:'wildlife'}
@@ -54,8 +53,7 @@ export async function compile({lightingCheck=false}={}){
     ['Slab','alfa-slab-one',400],['Bill','bebas-neue',400],['Type','special-elite',400]]
   const css=fonts.map(([family,name,weight])=>'@font-face{font-family:'+family+';font-weight:'+weight+';font-display:swap;src:url(data:font/woff2;base64,'+file('node_modules/@fontsource/'+name+'/files/'+name+'-latin-'+weight+'-normal.woff2')+') format("woff2")}').join('\n')+
     read('src/ui.css')+read('src/marquee.css')+read('src/inventory.css')+read('src/garage.css')+read('src/tapes.css')+read('src/motor-book.css')+read('src/wildlife.css')+read('src/postcards.css')+read('src/vitals.css')
-  const licenses=['three','earcut',...new Set(fonts.map(([,name])=>'@fontsource/'+name))]
-    .map(n=>n+'\n'+read('node_modules/'+n+'/LICENSE')).join('\n\n')
+  const licenses=noticeMarkup(distributionNotices('game'))
   const {rigs,townspeople,crowd,report}=await packCharacters()
   const animals=Object.fromEntries(readdirSync(resolve(root,'assets/wildlife')).sort().filter(n=>n.endsWith('.bin'))
     .map(n=>[n.slice(0,-4),pack(readFileSync(resolve(root,'assets/wildlife/'+n)))]))
@@ -73,7 +71,7 @@ export async function compile({lightingCheck=false}={}){
   // Each independent block can stay one byte per character even if another
   // contains a mix of scripts (place names, credits and street signs).
   const menu=Object.fromEntries(Object.entries(art).map(([k,n])=>[k,file('assets/'+n+'.webp')]))
-  const build=createHash('sha256').update(game).update(worker).update(raster).update(css).update(atlas).update(report.sha256).digest('hex')
+  const build=createHash('sha256').update(game).update(worker).update(raster).update(css).update(licenceStyle).update(licenses).update(atlas).update(report.sha256).digest('hex')
   const release=releaseInfo(build,lightingCheck?'lighting':process.env.PREVIEW?'preview':'offline')
   const data={build,release,art:menu,trips,formations:formationCards(),images,rigs,townspeople,crowd,gear,animals,scenery,audio,raster,worker:pack(worker),atlas:pack(atlas)}
   const blocks=Object.entries(data).map(([name,values])=>
@@ -81,9 +79,9 @@ export async function compile({lightingCheck=false}={}){
   ).join('\n')
   const unpack='window.GAME_FILES={};for(const el of document.querySelectorAll("script[data-payload]")){GAME_FILES[el.dataset.payload]=JSON.parse(el.textContent);el.remove()}'
   const html=read('src/shell.html')
-    .replace('/*STYLE*/',()=>css).replace('<!--GAME_DATA-->',()=>blocks)
+    .replace('/*STYLE*/',()=>css+licenceStyle).replace('<!--GAME_DATA-->',()=>blocks)
     .replace('/*GAME*/',()=>(unpack+game).replace(/<\/script/gi,t=>'<\\/'+t.slice(2)))
-    .replace('<!--THIRD_PARTY-->',()=>'<!--\n'+(licenses+'\n\n'+read('assets/audio/credits.txt')).replaceAll('--','–')+'\n-->')
+    .replace('<!--THIRD_PARTY-->',()=>'<template id="packaged-notices">'+licenses+'</template>')
   mkdirSync(resolve(root,'dist'),{recursive:true})
   if(lightingCheck){
     const target=resolve(root,'dist/Light-checks.html')

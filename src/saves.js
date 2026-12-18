@@ -1,6 +1,28 @@
+import {MAX_SAVE_BYTES,MAX_CAMPAIGN_BYTES,saveWorld} from '../Elsewhere/src/saves.js'
+import {VERSION} from '../Elsewhere/src/world.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 
+export const gameFormat='elsewhere3d/2'
 export const mapChanged=state=>state?.savedGenerator!==undefined&&state.savedGenerator!==GENERATOR_ID
+
+// Exporting an existing run must not require a graphics context, spawning a
+// world worker or regenerating the neighbourhood. Never relabel a stale map.
+export function exportRun(state){
+  if(mapChanged(state))throw Error('Export from the matching game version, or open a copy on the current map first.')
+  const source={seed:state.seed,generatorId:GENERATOR_ID,version:VERSION}
+  return saveWorld(source,{camera:{x:state.p[0],y:state.p[1],z:17},progress:state,compact:true})
+}
+
+export function backupNotice(state){
+  if(!state)return ''
+  // Count UTF-8 only when pausing. Regular autosaves need no extra encoding.
+  const size=new TextEncoder().encode(JSON.stringify(state)).length
+  if(size<MAX_SAVE_BYTES*.75)return ''
+  const mb=(size/1048576).toFixed(1)
+  return mb+' MiB of progress. '+(size>=MAX_CAMPAIGN_BYTES?
+    'The expanded backup limit is 32 MiB. Keep this local run and your previous backup.':
+    'Export a backup now and keep the game with it. Large saves are compressed and must fit an 8 MiB file.')
+}
 
 // Each run has a catalogue entry, a full IndexedDB record and a synchronous
 // checkpoint where local storage is available.

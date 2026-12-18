@@ -60,7 +60,14 @@ function waterSurvey(world,p,terrain){
     if(inundation==null)continue
     bands.set(inundation,part==='marsh_edge'?'Marsh edges':f.tags.name)
   }
-  return {id:site.id,code,name:stop.name,facts,description:stop.description,
+  // Use the complete survey rather than the nearest clipped map segment.
+  // A dry gravel bar or the main channel must not inherit a side arm's data.
+  const branch=terrain.water==='river'&&site.features.find(f=>
+    f.waterscape.part==='bank'&&inShape(p,f))
+  const profile=branch&&world.riverProfile(branch.id)
+  const readings=profile?[['Channel',profile.name],['Side channel length',Math.round(profile.metres)+' m'],
+    ['Fall along channel',profile.fall.toFixed(2)+' m'],...facts]:facts
+  return {id:site.id,code,name:stop.name,facts:readings,description:stop.description,
     depth:terrain.depth,inundation:terrain.inundation,
     bands:[...bands].sort((a,b)=>a[0]-b[0])}
 }
@@ -84,6 +91,10 @@ function islandReport(world,p,fs){
 export function inspect(world,p){
   const fs=streetFeatures(world,centerBox(p,88))
   const features=[]
+  // The logical stop and platform live below the street. Give both the
+  // same surface waypoint without moving the feature being inspected.
+  const entries=new Map()
+  for(const {underworld:s} of fs)if(s?.kind==='station'&&s.entry)entries.set(s.id,s.entry)
   let works,equipment,levels,limestone,coast,freight,college,hydro,polder,abbey,ghost,waterfall
   for(const f of fs){
     const t=f.tags
@@ -160,7 +171,10 @@ export function inspect(world,p){
     const weight=f.waterscape?.inundation!=null ? .2 : f.waterscape?.facts ? .4 :
       f.hydro?.kind==='dam'?0:f.port?.kind==='deck'?1.5:f.port&&t.name?.05:
       f.campus?.kind==='campus'?7:t.building?.1:t.shop||t.amenity?.3:t.highway||t.railway||t.aeroway?1:t.place?2:t.landuse?9:5
-    features.push({id:f.id,name:label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t})
+    const point=f.arrival||entries.get(f.underworld?.id||f.id)
+    const arrival=point&&{p:point.slice(),label:f.arrival?'Public frontage':'Street entrance',distance:dist(point,p)}
+    features.push({id:f.id,name:label(t),kind:kind(t),d,rank:near*1.39+weight+(t.entrance?3:0),tags:t,
+      ...(arrival&&{arrival})})
   }
   features.sort((a,b)=>a.rank-b.rank||a.d-b.d)
   let campus,port

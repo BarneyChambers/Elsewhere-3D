@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {World} from '../Elsewhere/src/world.js'
 import {readWorldSave,saveWorld} from '../Elsewhere/src/saves.js'
 import {Game} from '../src/game.js'
+import {backupNotice,exportRun} from '../src/saves.js'
 import {gunIds} from '../src/field-kit.js'
 import {opticChoices,weaponFit} from '../src/weapon-design.js'
 import {postcards,tripState} from '../src/postcards.js'
@@ -177,4 +178,36 @@ test('a valid world checksum does not validate malformed inner inventory or refe
   reject(h,x=>{x.enemies[0].p=[9]},/infected/)
   reject(h,x=>{x.enemies[0].id=x.enemies[1].id},/infected/)
   reject(h,x=>{x.round.cleared=true},/Horde count/)
+})
+
+test('a long campaign exports without graphics or a generation worker, keeping depleted stores and Unicode',async()=>{
+  const s=start()
+  assert.equal(backupNotice(s),'')
+  // Empty caches matter. Removing one would allow that cupboard to refill.
+  const suffix='/kitchen/3/left/household/cupboard/陶器棚'
+  for(let i=0;i<105000;i++)s.cache['p0/2/41/townhouse/visited/'+i+'/storeys/2/fixtures'+suffix]=i%50?{}:{beans:1}
+  const before=JSON.stringify(s)
+  assert.ok(Buffer.byteLength(before)>8*1024*1024)
+  assert.match(backupNotice(s),/Export a backup now/)
+  assert.equal(validateSurvivor(s),s)
+  const file=await exportRun(s)
+  assert.ok(Buffer.byteLength(file)<8*1024*1024)
+  assert.equal(JSON.parse(file).format,'elsewhere.world/gzip-1')
+  const opened=await readWorldSave(file)
+  assert.equal(opened.seed,s.seed)
+  assert.ok(JSON.stringify(validateSurvivor(opened.progress))===before)
+  assert.ok(JSON.stringify(s)===before)
+  const again=await readWorldSave(await exportRun(opened.progress))
+  assert.ok(JSON.stringify(again.progress)===before)
+  assert.throws(()=>exportRun({...s,savedGenerator:'0'.repeat(64)}),/matching game version/)
+})
+
+test('ordinary local backups load all modes without changing the generator or native save schema',async()=>{
+  for(const mode of ['explore','survival','horde']){
+    const s=start(mode),text=await exportRun(s)
+    assert.equal(JSON.parse(text).world.schema,'elsewhere.world/1')
+    const {camera,progress}=await readWorldSave(text)
+    assert.deepEqual([camera.x,camera.y],s.p)
+    assert.deepEqual(validateSurvivor(progress),s)
+  }
 })

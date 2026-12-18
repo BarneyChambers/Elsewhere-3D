@@ -1,7 +1,13 @@
+import {gzipSync,gunzipSync} from 'node:zlib'
+import {pack} from '../tools/offline-pack.mjs'
+import {readFileSync} from 'node:fs'
+import {inspectAsset} from '../tools/asset-formats.mjs'
+import {reviewsFor} from '../tools/asset-review.mjs'
+import {distributionNotices,checkBundle,checkEntrypoints} from '../tools/distribution.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {inventory,sha256} from '../Elsewhere/tools/artifact.mjs'
-import {checkAssets,buildLabel} from '../tools/release.mjs'
+import {checkAssets,buildLabel,checkCompatibility} from '../tools/release.mjs'
 
 test('a release refuses missing, changed or extra art, even if it has a plausible filename',()=>{
   const a=['assets/house.webp',Buffer.from('image')],b=['assets/jacket.webp',Buffer.from('coat')]
@@ -17,4 +23,71 @@ test('support labels distinguish revisions and partial builds without local path
   for(const field of ['offline','1.2.3','ffffffffffff','000000000000','bbbbbbbbbbbb','cccccccccccc','elsewhere3d/2'])
     assert.ok(label.includes(field))
   assert.match(buildLabel({source:'archive',atlas:'archive',generator:'f',build:'a',version:'1',channel:'offline',format:'save'}),/archive/)
+})
+
+test('unreviewed worlds, codecs or migration behaviour block the build',()=>{
+  const signed=checkCompatibility()
+  for(const key of ['generator','format','worldFormat','previous','local','review'])
+    assert.throws(()=>checkCompatibility({...signed,[key]:key==='review'?' ':'changed'}),/compatibility/)
+})
+
+const bytes=path=>readFileSync(new URL('../'+path,import.meta.url))
+
+test('a missing, oversized or damaged input reports its processed path and failing contract',()=>{
+  const pack='assets/gear/pack.glb',model=bytes(pack)
+  assert.ok(inspectAsset(pack,model).triangles>0)
+  const start=model.readUInt32LE(12)+20
+  const doc=JSON.parse(model.toString('utf8',20,start))
+  const a=doc.accessors[doc.meshes[0].primitives[0].attributes.POSITION]
+  model.writeFloatLE(NaN,start+8+(doc.bufferViews[a.bufferView].byteOffset||0)+(a.byteOffset||0))
+  assert.throws(()=>inspectAsset(pack,model),/pack.glb.*non-finite/)
+  assert.throws(()=>inspectAsset('assets/wildlife/bat.bin',Buffer.alloc(16)),/bat.bin.*header/)
+  assert.throws(()=>inspectAsset('assets/brick.webp',Buffer.alloc(1024**2+1)),/brick.webp.*budget/)
+  assert.throws(()=>inspectAsset('assets/postcards/x.json',Buffer.from('{"mode":"broken"}')),/postcard location/)
+  assert.equal(inspectAsset('assets/postcards/camp.json',bytes('assets/postcards/camp.json')).format,'json')
+  assert.throws(()=>inspectAsset('assets/audio/music.mp3',Buffer.alloc(30)),/music.mp3.*ID3/)
+})
+
+test('review rejection and approval bind only to exact processed bytes',()=>{
+  const row={path:'assets/brick.webp',sha256:'a'.repeat(64)}
+  const entry={...row,reviewer:'test reviewer',date:'2026-01-01',evidence:'test reference',status:'approved'}
+  const bad={...row,sha256:'b'.repeat(64)}
+  assert.equal(reviewsFor(bad,[entry]).status,'pending')
+  const history=[entry,{...entry,...bad,status:'rejected'}]
+  assert.throws(()=>reviewsFor(bad,history),/Rejected asset.*brick/)
+  assert.equal(reviewsFor(row,history).status,'approved')
+  assert.throws(()=>reviewsFor(row,[{...entry,evidence:''}]),/Invalid review/)
+})
+
+test('offline credits cover all six game font families, libraries, recordings and the atlas',()=>{
+  const entries=distributionNotices('game')
+  assert.equal(entries.filter(([id])=>id.startsWith('@fontsource/')).length,6)
+  for(const name of ['three','earcut','Sound and music','Characters and motion','Delaunator','OpenStreetMap Carto'])
+    assert.ok(entries.some(([id,body])=>id.startsWith(name)&&body.length>100),name)
+  assert.equal(entries.find(([id])=>id==='Sound and music')[1],bytes('assets/audio/credits.txt').toString())
+})
+
+test('unreviewed launch options, capture hooks, diagnostic output and executable blocks fail release',()=>{
+  const source=bytes('src/main.js').toString()
+  checkEntrypoints(source)
+  assert.throws(()=>checkEntrypoints(source+"\nparams.get('new-debug-flag')"),/Unreviewed/)
+  assert.throws(()=>checkEntrypoints(source+'\nparams.has(dynamic)'),/Unreviewed/)
+  const names='build release art trips formations images rigs townspeople crowd gear animals scenery audio raster worker atlas'
+  const prefix=names.split(' ').map(n=>'<script type="application/json" data-payload="'+n+'">{}</script>').join('')
+  const html=prefix+'<script>window.__THREE__=1</script>'
+  checkBundle(html)
+  for(const extra of ['<script>extra()</script>','window.__test_capture','light-report','sourceMappingURL=test.map'])
+    assert.throws(()=>checkBundle(html+extra))
+})
+
+test('offline gzip is OS-neutral and retains compressed content, checksum and source bytes',()=>{
+  for(const source of [Buffer.alloc(0),Buffer.from('Café • 街道'),Buffer.from(Array.from({length:4096},(_,i)=>i%256))]){
+    for(const level of [6,8]){
+      const native=gzipSync(source,{level}),bytes=Buffer.from(pack(source,level),'base64')
+      assert.equal(bytes[9],255)
+      assert.deepEqual(bytes.subarray(0,9),native.subarray(0,9))
+      assert.deepEqual(bytes.subarray(10),native.subarray(10))
+      assert.deepEqual(gunzipSync(bytes),source)
+    }
+  }
 })

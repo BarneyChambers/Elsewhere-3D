@@ -10,6 +10,8 @@ import {Land} from '../src/tiles.js'
 import {Batch,STRIDE} from '../src/mesh.js'
 import {buildPlot} from '../src/garden-props.js'
 import {inspect} from '../src/inspection.js'
+import {mapRecords} from '../src/tiles.js'
+import {centerBox} from '../src/geo.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {takeNearby,vicinity} from '../src/vicinity.js'
 import {aimAt,flat,world} from './fixture.mjs'
@@ -66,6 +68,10 @@ test('a planted bed keeps local yield through watering, unloading and a save, wi
   h.advance(harvestTime(bed)-h.clock-1)
   assert.equal(bed.ripe,false)
   h.advance(1);assert.equal(bed.ripe,true)
+  // Growth advances while the plot is unloaded. A player must return
+  // before harvesting, even when an old menu still holds the object.
+  assert.equal(h.useBuild(bed),false)
+  h.integrate(sector())
   h.bag={radio:11}
   h.useBuild(bed)
   assert.deepEqual(h.bag,{radio:11})
@@ -210,4 +216,32 @@ test('legacy plots remain viable, malformed saved yields and recovery records ar
   h.harvest.regrowth={}
   plot.greens=100
   assert.throws(()=>checkpoint(h),/garden survey/)
+})
+
+test('field inspection offers the public street while retaining the residence location',()=>{
+  const w=new World('Survey-1a9d7786')
+  const place=w.nearby([-641.486603,2225.794138],'residence',{radius:1})[0]
+  const site=inspect(w,place.feature.focus).features.find(f=>f.id===place.id)
+  assert.equal(site.arrival.label,'Public frontage')
+  assert.ok(site.arrival.distance>20)
+  assert.deepEqual(site.arrival.p,place.p)
+  site.arrival.p[0]=0
+  assert.notEqual(place.feature.arrival[0],0)
+})
+
+test('the player map keeps the church walk and the distinct names of neighbouring churches',()=>{
+  const w=new World('Survey-92ebb5fd'),box=centerBox([7410.732,350807.088],50)
+  const walk=mapRecords(w.query(box,19),box).find(f=>f.id==='bay/ward/du~bbaaaab/parking-walk')
+  assert.equal(walk.tags.highway,'footway')
+  assert.ok(walk.p.length>=2)
+  const coast=new World('Survey-adca1a3a')
+  const churches=coast.nearby([290600,-74822],'church',{radius:1100})
+  assert.ok(churches.length>=2)
+  assert.equal(new Set(churches.map(f=>f.name)).size,churches.length)
+  for(const f of churches){
+    const crop=centerBox(f.p,25)
+    const record=mapRecords(coast.query(crop,19),crop).find(t=>t.id===f.id)
+    assert.equal(record.tags.name,f.name)
+    assert.equal(inspect(coast,f.p).features.find(t=>t.id===f.id).name,f.name)
+  }
 })

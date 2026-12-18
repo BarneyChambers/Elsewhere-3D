@@ -1,3 +1,4 @@
+import {campContact} from './camp-contact.js'
 import {campSource} from './caravan.js'
 import {dist2} from './geo.js'
 import {items} from './items.js'
@@ -7,6 +8,7 @@ export const reachRadius=2.75
 export function withinReach(g,f,room=g.space.room(g.p,g.y)){
   if(!f||g.flight||g.driving||g.board||g.dead||f.room&&f.room!==room?.id)return false
   if(g.vault||g.descent||f.support&&f.support!==g.support)return false
+  if(f.type==='stash')return g.structures.includes(f)&&campContact(g,f)
   if(dist2(g.p,f.p)>reachRadius**2)return false
   const y=f.y??g.space.height(f.p)
   if(Math.abs(y-g.y)>2.1)return false

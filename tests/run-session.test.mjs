@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
 import {Records,RunStore,runId,saveKey} from '../src/saves.js'
-import {claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from '../src/run-session.js'
+import {retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from '../src/run-session.js'
 import {localTrail} from '../src/trail-library.js'
 import {validateSurvivor} from '../src/survivor-save.js'
 import {panel} from '../src/panels.js'
@@ -307,4 +307,44 @@ test('save failure and import panels expose explicit choices without a running b
   assert.match(element.innerHTML,/trail pack and its progress stay in the original save/)
   assert.deepEqual(actions('runCopy',{saved:state()}),['close','close','worldOnly','copyRun'])
   assert.doesNotMatch(element.innerHTML,/trail pack/)
+})
+
+test('retry preserves the selected character and geography without reusing progress or a fixed start',()=>{
+  for(const mode of ['horde','survival']){
+    const original=world({mode,nonce:81})
+    original.outfit='mechanic'
+    original.round.siege=true
+    original.slot='dead'
+    const next=retryRun(original,93)
+    assert.equal(next.mode,mode)
+    assert.equal(next.seed,original.seed)
+    assert.equal(next.nonce,93)
+    assert.equal(next.point,null)
+    assert.equal(next.outfit,original.outfit)
+    assert.equal(next.testKit,original.testKit)
+    if(mode==='horde')assert.equal(next.siege,true)
+    else{
+      assert.deepEqual(next.rules,original.rules)
+      assert.notEqual(next.rules,original.rules)
+    }
+    for(const key of ['slot','saved','fieldNotes','cache','kills','postcard'])assert.ok(!(key in next))
+  }
+})
+
+test('endings identify the mode and map and distinguish a retry from a new round',t=>{
+  const element={querySelectorAll:()=>[]}
+  globalThis.document={getElementById:()=>element}
+  t.after(()=>{delete globalThis.document})
+  const game=world({mode:'horde',nonce:34})
+  game.seed='<seed> & co'
+  game.deathCause='Cold'
+  for(const panelId of ['death','victory','success']){
+    game.mode=panelId==='success'?'survival':'horde'
+    panel({panelId,game})
+    assert.match(element.innerHTML,/&lt;seed&gt; &amp; co/)
+    assert.match(element.innerHTML,panelId==='success'?/Survival/:/Horde/)
+    assert.equal(element.innerHTML.includes('data-do="retry"'),panelId==='death')
+    assert.equal(element.innerHTML.includes('data-do="nextRound"'),panelId==='victory')
+    if(panelId==='death')assert.match(element.innerHTML,/fresh equipment and no progress/)
+  }
 })

@@ -1,3 +1,6 @@
+import {connectRelay} from './arrival.js'
+import {campContact,campHint,triggerSnare} from './camp-contact.js'
+import {gameFormat} from './saves.js'
 import {fallingBikes,letGo} from './cycles/parking.js'
 import {mountBike,cancelLift} from './cycles/mount.js'
 import {isBike,isPedal} from './cycles/catalogue.js'
@@ -78,7 +81,7 @@ import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
 
 const fields=('seed nonce mode slot postcard testKit loan loanCount lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments tradeskills trailPack finishedShelves prepared finds prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
-export const gameFormat='elsewhere3d/2'
+export {gameFormat}
 export class Game extends Survival{
   // Clock edits, sleep, travel and restored games all cross the same water levels.
   get clock(){return this.minutes}
@@ -245,7 +248,7 @@ export class Game extends Survival{
     parkedPlanes(this,list)
     this.space.setDynamic(list);if(changed)this.navVersion++
   }
-  readyAtSpawn(resuming=false,travelling=false){
+  readyAtSpawn(resuming=false,travelling=false,initial=!resuming&&!travelling){
     const a=this.space,p=this.p.slice()
     const base=a.room(this.p)
     const restore=resuming&&this.resumeFloor?.id===base?.stairs?.id&&base?.stairs&&Number.isFinite(this.resumeFloor?.above)
@@ -294,6 +297,7 @@ export class Game extends Survival{
     if(!resuming||travelling)seedClimate(this)
     if(this.driving&&this.vehicles[this.driving])loadCargo(this,this.vehicles[this.driving])
     noteTapes(this)
+    const freshRelay=initial&&!this.mission&&!resuming&&!this.firstVisit&&!this.flight&&this.mode==='survival'
     if(!this.mission&&this.mode!=='explore'){
       siteRelay(this)
       const fwd=facing(this.camYaw)
@@ -313,6 +317,7 @@ export class Game extends Survival{
       this.issuedCamp=true
     }
     this.ready=true;this.reindex()
+    if(freshRelay)this.relayConnected=connectRelay(this)
     if(!this.serverReplica&&!this.trafficReplica)this.traffic.update(this,0)
     // Older snapshots have no occupation. Keep their already-rolled drops.
     if(resuming)for(const z of this.enemies)if(!z.dropped){
@@ -589,13 +594,13 @@ export class Game extends Survival{
       else push(f,'fixture',f.name,2.47)
     }
     for(const s of this.structures){
-      if(s.pane||Math.abs(s.y-this.y)>2.44)continue
+      if(s.pane||!campContact(this,s))continue
       if(s.type==='plot'){
-        if(dist2(s.p,p)<=3**2)push(s,'build',plotPrompt(this,s),2.7)
+        if(dist2(s.p,p)<=3**2)push(s,'build',plotPrompt(this,s)+campHint(this,s),2.7)
         continue
       }
       const label={wall:'Recover barricade',fire:s.until>this.clock?'Cook at fire':'Add timber',stash:'Open storage',bedroll:'Sleep 4 hours',collector:'Collect rainwater',snare:'Recover mat',board:'Unseal door'}[s.type]
-      push(s,'build',label,2.7)
+      push(s,'build',label+campHint(this,s),2.7)
     }
     if(!this.room&&!this.swimming)farmPrompt(this,push)
     if(canTalk(this,this.partner)){
@@ -665,7 +670,7 @@ export class Game extends Survival{
     if(f.action==='build'){
       const action=obj.type==='plot'?(obj.ripe?'Farm_Harvest':'Farm_Watering'):'Interact'
       this.gesture={name:action,length:obj.type==='plot'?1.42:.73}
-      this.useBuild(obj)
+      this.useBuild(obj,kickstand)
     }
     this.updateContext()
   }
@@ -797,7 +802,7 @@ export class Game extends Survival{
     }else this.torch=this.charge>0&&!this.torch
     this.sound('light')
   }
-  drive(v,kickstand=false,recovered=false){
+  drive(v,kickstand=false,recovered=false,recoveryExit){
     const bike=isBike(v)&&coachPlan(v)
     if(this.driving){
       if(v.id!==this.driving)return
@@ -805,11 +810,11 @@ export class Game extends Survival{
       if(v.tumble&&(!v.tumble.rest||roadSpeed(v)>.12)){this.message('Wait for the vehicle to stop');return}
       if(roadSpeed(v)>1.48||v.airborne){this.message('Stop before getting out');return}
       const room=this.space.room(v.p)
-      const spot=bike?dismount(this,v):this.space.safeSpot(exitPoint(v),.41,true,5,inGarage(room,v.p)?room:null,this.space.publicFloor(v.p,v.y)?.y)
-      if(!spot){this.message(bike?'No room to dismount':'No room beside the car');return}
+      const spot=recoveryExit??(bike?dismount(this,v):this.space.safeSpot(exitPoint(v),.41,true,5,inGarage(room,v.p)?room:null,this.space.publicFloor(v.p,v.y)?.y))
+      if(!spot){this.message((bike?'No room to dismount':'No room beside the car')+' · Esc for Stuck?',4);return}
       resetCar(v);v.headlights=v.highBeam=false;v.parked=true;this.velocity=[0,0]
       this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot,v.y)
-      this.board=bike?mountBike(this,v,true):v.tumble?null:boarding(this,v,true)
+      this.board=recoveryExit?null:bike?mountBike(this,v,true):v.tumble?null:boarding(this,v,true)
       if(bike){
         this.sprint=false
         if(!kickstand)letGo(this,v,this.board?this.board.duration*.91:0)
@@ -988,7 +993,7 @@ export class Game extends Survival{
     this.damage=1;this.stagger=.46;this.sound('hurt')
   }
   bash(z){
-    const b=this.structures.find(o=>dist2(o.p,z.p)<3.41&&['board','wall'].includes(o.type))
+    const b=this.structures.find(o=>['board','wall'].includes(o.type)&&campContact(this,o,z,'blow'))
     if(b){
       b.hp-=17
       if(b.hp<=0){this.removeBuild(b,false);this.message('A barricade gave way')}
@@ -1089,8 +1094,7 @@ export class Game extends Survival{
     if(this.tick%4===0){
       this.updateContext()
       for(const s of this.structures)if(s.type==='snare'&&(!this.otherSimulation||!this.otherSimulation.has(s))){
-        for(const z of this.enemies)if(dist2(z.p,s.p)<1.7&&!(z.slowUntil>this.time)){z.slowUntil=this.time+4;s.hp-=23}
-        if(s.hp<=0)this.removeBuild(s,false)
+        triggerSnare(this,s)
       }
     }
     if(this.route?.length>=2&&this.marker){

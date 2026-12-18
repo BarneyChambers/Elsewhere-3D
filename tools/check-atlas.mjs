@@ -1,6 +1,7 @@
 import {checkBuildPin,git} from './pin.mjs'
 import {existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
+import {checkCompatibility} from './release.mjs'
 
 const game=fileURLToPath(new URL('../',import.meta.url))
 const atlas=fileURLToPath(new URL('../Elsewhere/',import.meta.url))
@@ -32,6 +33,7 @@ async function check(){
   checkBuildPin(game)
   const {syncIdentity}=await import('../Elsewhere/tools/identity.mjs')
   const id=syncIdentity(undefined,true)
+  checkCompatibility()
   console.log('Generator ID      '+id)
   console.log('Atlas checkout is clean and matches the pin. Generator identity verified.')
 }

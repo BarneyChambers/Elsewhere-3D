@@ -111,7 +111,7 @@ export class Atlas{
     // Keep seed text out of the HTML. srcdoc also works inside a local file
     // and in embedded browsers that suppress navigation to blob documents.
     frame.dataset.viewport=new URLSearchParams({seed,x:p[0],y:p[1],z:16.5})
-    frame.dataset.link=location.href.split('#')[0].split('?')[0]
+    frame.dataset.link=['https:','http:'].includes(location.protocol)?location.origin+location.pathname:''
     frame.srcdoc=viewerSource
   }
   hide(){

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
+import {inspect} from '../src/inspection.js'
 import {Game} from '../src/game.js'
 import {add,basis,centerBox,dist,lerp,mix,sub,tile,unit} from '../src/geo.js'
 import {roadSpace} from '../src/roadside.js'
@@ -62,4 +63,20 @@ for(const [obstacle,id,centre] of [
       assert.ok(Math.abs(g.y-mix(y,h,j/n))<.65,s.name+' lost footing at '+p)
     }
   }
+})
+
+test('stop 90 has the same street waypoint in search, a platform survey and the rendered sector',()=>{
+  const w=new World('Survey-9845da68'),id='p0/0/0/metro/transit5.0/stop90'
+  const stop=w.nearby([9521.89333,-8916.13205],'subway',{radius:10})[0]
+  assert.equal(stop.id,id)
+  const {features}=inspect(w,stop.feature.p[0])
+  for(const key of [id,id+'/platforms']){
+    const arrival=features.find(f=>f.id===key).arrival
+    assert.equal(arrival.label,'Street entrance')
+    assert.ok(arrival.distance>20)
+    assert.deepEqual(arrival.p,stop.p)
+  }
+  const sector=new Land(w).generate(...stop.p.map(tile),0,'explore')
+  const entry=sector.features.find(f=>f.id===id+'/entrance')
+  assert.deepEqual(entry.p[0],stop.p)
 })

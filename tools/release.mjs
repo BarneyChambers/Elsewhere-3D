@@ -1,15 +1,30 @@
 // The multiplayer build token is a protocol check. Keep the exact file hash
 // outside the file it signs and retain the source pair separately for support.
+import {registerAssets} from './asset-review.mjs'
+import {verifyDistribution} from './distribution.mjs'
 import {readFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {atlasDetails,inputs,inventory,revision,sha256,verifyArtifact} from '../Elsewhere/tools/artifact.mjs'
 import {GENERATOR_ID,SAVE_SCHEMA} from '../Elsewhere/src/index.js'
-import {gameFormat} from '../src/game.js'
+import {gameFormat} from '../src/saves.js'
 import {checkBuildPin} from './pin.mjs'
 
 const root=fileURLToPath(new URL('..',import.meta.url))
 const json=file=>JSON.parse(readFileSync(join(root,file),'utf8'))
+
+// A changed generator (including one with an unchanged wire format) needs
+// a checked-in decision. These policies are enforced by the native reader
+// and the run-copy prompt. Add a migration before accepting a new policy.
+export function checkCompatibility(decision=json('tools/atlas-compatibility.json')){
+  const current={generator:GENERATOR_ID,worldFormat:SAVE_SCHEMA,format:gameFormat,
+    previous:'original-viewer',local:'separate-copy'}
+  for(const [field,value] of Object.entries(current)){
+    if(decision?.[field]!==value)throw Error('Review atlas compatibility for '+field+' in tools/atlas-compatibility.json')
+  }
+  if(typeof decision.review!=='string'||!decision.review.trim())throw Error('Missing atlas compatibility review')
+  return decision
+}
 
 export function checkAssets(entries,known){
   const files=Array.from(entries)
@@ -30,14 +45,17 @@ export function buildLabel({version,channel,source,atlas,build,generator,format}
 export function releaseInfo(build,channel='offline',{strict=false}={}){
   const {name,version}=json('package.json')
   const source=revision(root),atlas=revision(join(root,'Elsewhere'))
-  const assets=inputs(root,'assets')
+  const assets=Array.from(inputs(root,'assets'))
   const digest=strict?checkAssets(assets,json('tools/runtime-assets.json')):inventory(assets)
+  if(strict)registerAssets(assets)
   const info={name,version,channel,source,atlas,build,generator:GENERATOR_ID,format:gameFormat,
     worldFormat:SAVE_SCHEMA,inventory:digest,lock:sha256(readFileSync(join(root,'pnpm-lock.yaml')))}
   return {...info,label:buildLabel(info)}
 }
 
 export function verifyRelease(){
+  checkCompatibility()
+  verifyDistribution()
   const atlas=join(root,'Elsewhere')
   const pin=checkBuildPin()
   const recorded=json('dist/game-manifest.json')

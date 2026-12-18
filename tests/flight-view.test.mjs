@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
 import {readLocation} from '../src/location.js'
+import {shareViewLink} from '../Elsewhere/app/view-link.js'
 import {flightURL,beginFlightView,toggleFlight} from '../src/flight.js'
 
 test('a flight link preserves the seed, exact camera pose, lighting and time without copying a save',()=>{
@@ -63,4 +64,15 @@ test('map links reproduce the rendered camera instead of the actor feet in ordin
   assert.equal(next.flight.fov,46.25)
   assert.equal(readLocation(url+'&other=0').view.fov,46.25)
   assert.equal(readLocation('#seed=Map&x=0&y=0&alt=10&fov=177').view.fov,undefined)
+})
+
+test('the standalone and embedded maps share exactly the selected world and view with 3D',()=>{
+  const camera={seed:'Café & 湖',x:-185.25,y:1056,z:15,notes:'private',extra:'unrelated'}
+  const expected={seed:camera.seed,point:[-185.25,1056]}
+  for(const base of ['file:///C:/Users/Person/atlas.html?other=1','https://maps.example/atlas?other=2#whatever','about:srcdoc']){
+    const url=shareViewLink(base,camera,true,{tour:'walk',feature:'church',gate:'east'})
+    assert.doesNotMatch(url,/private|Person|Users|other|whatever|unrelated/)
+    assert.deepEqual(readLocation(url),expected)
+    assert.match(url,/&traffic=1&tour=walk&feature=church&gate=east$/)
+  }
 })

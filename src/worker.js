@@ -81,7 +81,7 @@ self.onmessage=async ({data:q})=>{
       if(dist(q.a,q.b)>6200)throw Error('For longer journeys, plan a route in World Atlas.')
       data=route(world,q.a,q.b,{mode:q.mode||'walk',buffer:500,maxSnap:160})
     }else if(op==='save'){
-      data=await saveWorld(world,{camera:{x:q.progress.p[0],y:q.progress.p[1],z:17},progress:q.progress})
+      data=await saveWorld(world,{camera:{x:q.progress.p[0],y:q.progress.p[1],z:17},progress:q.progress,compact:true})
     }else if(op==='open'){
       data=await readWorldSave(q.text)
     }else if(op==='details'){

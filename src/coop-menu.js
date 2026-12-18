@@ -83,6 +83,7 @@ export function roomPause(session,g){
     <div class="stack">${button('resume','Resume','play','primary')+
       (regroup?button('regroup','Meet near '+g.peer.name,'pin'):'')+
       button('atlas','World atlas','globe')+button('guide','Field guide','book')+
+      button('recovery','Stuck?','pin')+
       button('settings','Settings','settings')+button('export','Export save','load')+
       (session.durable?button('home','Save and leave','save'):button('quit',guest?'Leave world':'End session','back'))}</div>`
 }

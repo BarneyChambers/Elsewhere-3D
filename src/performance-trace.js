@@ -5,6 +5,39 @@ const ms=n=>Math.round(n*100)/100
 const mean=list=>list.reduce((sum,x)=>sum+x,0)/list.length
 const quality=['Performance','Balanced','High']
 
+function environment(view,profile){
+  const gl=view.gl.getContext()
+  let renderer='unavailable'
+  try{
+    const ext=gl.getExtension('WEBGL_debug_renderer_info')
+    if(ext)renderer=gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)||renderer
+  }catch{}
+  const user=navigator.userAgent
+  const browser=user.match(/(?:Firefox|Edg|Chrome|Version)\/[\d.]+/g)?.join(' ')||'unavailable'
+  const platform=user.match(/Windows NT [\d.]+|Android [\d.]+|Mac OS X [\d_]+|Linux|CrOS/)?.[0]||'unavailable'
+  return {profile,renderer,browser,platform,viewport:[innerWidth,innerHeight],pixelRatio:devicePixelRatio,
+    resolution:view.canvas.dataset.resolution,quality:quality[view.quality],fov:view.settings.fov}
+}
+
+function graphicsStats(frames,probe,first){
+  const samples=frames.map(f=>f.graphics).filter(Boolean)
+  const span=key=>{
+    const times=samples.map(s=>s[key]).filter(Number.isFinite).sort((a,b)=>a-b)
+    return {count:times.length,p95Ms:times[Math.floor(times.length*.95)]??null}
+  }
+  return {...probe.summary(),first,samples:samples.length,gpu:span('gpuMs'),completion:span('completionMs')}
+}
+
+// Report concurrent work separately. CPU submission, GPU execution, worker
+// requests and time to the next callback overlap and cannot be summed.
+function breakdown(f){
+  const main=f.simulationMs+f.drawMs+f.hudMs+f.streamingMs
+  const work={simulation:f.simulationMs,submission:f.drawMs,hud:f.hudMs,streaming:f.streamingMs}
+  return {atMs:f.atMs,frameMs:f.frameMs,largestCpuSection:Object.keys(work).sort((a,b)=>work[b]-work[a])[0],
+    mainMs:ms(main),otherMs:ms(Math.max(0,f.frameMs-main)),workerReplies:f.workers?.length||0,
+    gpuMs:f.graphics?.gpuMs??null,completionMs:f.graphics?.completionMs??null,waitingForGround:f.waitingForGround}
+}
+
 // Match work begun in one animation callback with the interval to the
 // NEXT callback. The remaining interval includes scheduling and refresh
 // waits. It is not an estimate of how long the GPU spent rendering.
@@ -12,6 +45,7 @@ export class PerformanceTrace{
   constructor(start,benchmark=false){
     this.t0=start
     this.benchmark=benchmark
+    this.trial=globalThis.crypto?.randomUUID?.()
     this.frames=[]
     this.next=0
     this.flags=new Set()
@@ -42,10 +76,12 @@ export class PerformanceTrace{
     return t>=this.t0
   }
   get capacity(){return this.benchmark?12000:300}
-  record(g,view,stream,simulation,draw,hud,streaming,input){
+  record(g,view,stream,simulation,draw,hud,streaming,input,graphics){
     const f=this.pending=this.spare||{}
     this.spare=null
     if(f.workers)delete f.workers
+    if(graphics)f.graphics=graphics
+    else if(f.graphics)delete f.graphics
     f.atMs=ms(this.previous-this.t0)
     f.activity=g.pilot?(g.pilot.airborne?'flying':'taxi'):g.driving?'driving':g.flight?'noclip':g.trainTrip?'train':'foot'
     f.simulationMs=ms(simulation)
@@ -84,7 +120,7 @@ export class PerformanceTrace{
       f.programs=view.gl.info.programs.length
     }
   }
-  report(g,metrics){
+  report(g,metrics,probe,view){
     const frames=this.frames.slice(this.next).concat(this.frames.slice(0,this.next))
     const sorted=frames.slice().sort((a,b)=>a.frameMs-b.frameMs)
     const n=frames.length,durations=sorted.map(f=>f.frameMs)
@@ -140,16 +176,25 @@ export class PerformanceTrace{
       'Mean draw submission':n?ms(mean(frames.map(f=>f.drawMs)))+' ms':'—',
       'Frames':n,'Startup':ms(metrics.ready/1000)+' s','First draw':Math.round(metrics.first)+' ms'
     }
+    const graphics=probe?graphicsStats(frames,probe,metrics.firstGraphics):null
+    if(graphics){
+      details['GPU p95 · sampled']=graphics.gpu.count?graphics.gpu.p95Ms+' ms · '+graphics.gpu.count+' valid':'Unavailable'
+      details['Completion observed p95']=graphics.completion.count?graphics.completion.p95Ms+' ms':'Unavailable'
+    }
+    const slowest=sorted.slice(-10).reverse()
+    const provenance=view?{build:GAME_FILES.build,trial:this.trial,environment:environment(view,probe?'gpu':'ordinary')}:{}
     return {format:'elsewhere-timings/1',status,flags,mean:meanFPS,low:tail?Math.round(1000/tail):null,
       details,pacing,budgets,mode:g.mode,...(this.benchmark&&{seed:g.seed,nonce:g.nonce}),...(interior&&{interior}),
-      generator:GENERATOR_ID,slowest:sorted.slice(-10).reverse(),frames}
+      generator:GENERATOR_ID,...provenance,...(graphics&&{graphics}),slowest,breakdown:slowest.map(breakdown),frames}
   }
 }
 
 export function exportTrace(report){
   const a=document.createElement('a')
-  const data={...report,build:GAME_FILES.build,viewport:[innerWidth,innerHeight],pixelRatio:devicePixelRatio,
-    browser:navigator.userAgent.match(/(?:Firefox|Edg|Chrome|Version)\/\d+/g)}
+  // Keep the previous top-level keys but never restamp a trial when the
+  // window is resized or moved to another display after the results appear.
+  const {viewport,pixelRatio,browser}=report.environment
+  const data={...report,viewport,pixelRatio,browser:browser.match(/(?:Firefox|Edg|Chrome|Version)\/\d+/g)}
   a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
   a.download='Elsewhere-3D-timings.json'
   a.click()

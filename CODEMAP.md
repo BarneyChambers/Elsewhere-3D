@@ -61,6 +61,8 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Host or join a private room | [serve](tools/serve.mjs) → [rooms](tools/rooms.mjs) → [lobby](src/coop-menu.js) → [main](src/main.js) → [session](src/coop-session.js) → [world](src/coop-world.js) → [other survivor](src/peer-view.js) | [rooms](tests/rooms.test.mjs) · [session](tests/coop-session.test.mjs) · [shared state](tests/coop-world.test.mjs) · [animation](tests/peer-view.test.mjs) |
 | Return to a saved multiplayer world | [session](src/coop-session.js) → [checkpoint](src/coop-save.js) → [rooms](tools/rooms.mjs) → [SQLite](tools/world-store.mjs) → [snapshots](tools/backup-worlds.mjs) | [validation](tests/coop-save.test.mjs) · [persistence](tests/room-persistence.test.mjs) · [recovery](tests/coop-recovery.test.mjs) |
 | Run the dedicated world | [gateway](tools/dedicated-room.mjs) → [simulation](tools/simulation.mjs) → [engine](tools/world-engine.mjs) → [atlas worker](tools/terrain-worker.mjs) → [shared entities](src/shared-state.js) → [client frames](src/server-frame.js) | [real sockets](tests/dedicated-room.test.mjs) · [engine](tests/world-engine.test.mjs) · [actions](tests/server-actions.test.mjs) · [construction and cars](tests/shared-state.test.mjs) |
+| Recover a trapped survivor | [pause](src/panels.js) → [controls](src/main.js) → [recovery](src/recovery.js) → [clearance](src/space.js) → [authority](src/server-actions.js) | [recovery](tests/recovery.test.mjs) |
+| Check new starting points | [spawn](src/spawn.js) → [mission](src/relay.js) → [arrival](src/arrival.js) → [route probe](src/walking-route.js) → [choice](src/main.js) | [arrival](tests/arrival.test.mjs) · [seed sample](tools/sample-starts.mjs) |
 | Start from a Postcard | [field-guide](tools/field-guide.mjs) → [postcards](src/postcards.js) → [main](src/main.js) → [game](src/game.js) → [spawn](src/spawn.js) | [field-guide](tests/field-guide.test.mjs) · [postcards](tests/postcards.test.mjs) |
 | Replay First broadcast | [postcards](src/postcards.js) → [relay](src/relay.js) → [company](src/company.js) → [passenger](src/passenger.js) → [transit](src/transit.js) → [run-session](src/run-session.js) | [survival-expedition](tests/survival-expedition.test.mjs) |
 | Build the offline wiki | [Wiki.md](docs/Wiki.md) → [wiki builder](tools/wiki.mjs) → [index.html](tools/wiki/index.html) → [wiki.css](tools/wiki/wiki.css) → [wiki viewer](tools/wiki/wiki.js) | [wiki](tests/wiki.test.mjs) |
@@ -125,7 +127,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Measure fuel use and range | [range](src/range.js) → [petrol](src/petrol.js) → [chassis](src/chassis.js) → [motor-dash](src/motor-dash.js) → [motor-panel](src/motor-panel.js) | [petrol](tests/petrol.test.mjs) · [chassis](tests/chassis.test.mjs) |
 | Place highway fuel stops and motels | [street-lots](src/street-lots.js) → [highway-stops](src/highway-stops.js) → [forecourt](src/forecourt.js) → [interior](src/interior.js) → [game](src/game.js) | [highway-stops](tests/highway-stops.test.mjs) · [roadside-service](tests/roadside-service.test.mjs) |
 | Plan a flight | [Atlas · aviation](https://github.com/BarneyChambers/Elsewhere/blob/main/src/aviation.js) → [airfield-plan](src/airfield-plan.js) → [airfield](src/airfield.js) → [aircraft](src/aircraft.js) → [flight-survey](src/flight-survey.js) | [airfields](tests/airfields.test.mjs) · [aircraft](tests/aircraft.test.mjs) · [flight-survey](tests/flight-survey.test.mjs) |
-| Diagnose frame time | [benchmark-camera](src/benchmark-camera.js) → [frame-times](src/frame-times.js) → [performance trace](src/performance-trace.js) → [sector-stream](src/sector-stream.js) → [sector-culling](src/sector-culling.js) → [renderer](src/renderer.js) | [frame-times](tests/frame-times.test.mjs) · [trace](tests/performance-trace.test.mjs) · [detail-stream](tests/detail-stream.test.mjs) · [sector-stream](tests/sector-stream.test.mjs) · [terrain wait](tests/terrain-wait.test.mjs) |
+| Diagnose frame time | [benchmark-camera](src/benchmark-camera.js) → [frame-times](src/frame-times.js) → [performance trace](src/performance-trace.js) → [GPU sample](src/gpu-probe.js) → [sector-stream](src/sector-stream.js) → [sector-culling](src/sector-culling.js) → [renderer](src/renderer.js) | [frame-times](tests/frame-times.test.mjs) · [trace](tests/performance-trace.test.mjs) · [detail-stream](tests/detail-stream.test.mjs) · [sector-stream](tests/sector-stream.test.mjs) · [terrain wait](tests/terrain-wait.test.mjs) |
 | Walk through a clinic | [places](src/places.js) → [floor-plans](src/floor-plans.js) → [interior](src/interior.js) → [workplace-plan](src/workplace-plan.js) → [medical-plan](src/medical-plan.js) → [medical-fittings](src/medical-fittings.js) → [benchmark-camera](src/benchmark-camera.js) | [workplaces](tests/workplaces.test.mjs) · [workplace views](tests/workplace-views.test.mjs) |
 | Time driving, flight and horde simulation | [update-timings](tools/update-timings.mjs) → [fixture](tests/fixture.mjs) → [game](src/game.js) → [chassis](src/chassis.js) → [aircraft](src/aircraft.js) → [horde](src/horde.js) | [chassis](tests/chassis.test.mjs) · [aircraft](tests/aircraft.test.mjs) · [horde](tests/horde.test.mjs) |
 | Rebuild the developer map | [Atlas · codemap](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/codemap.mjs) → [graph](tools/codemap/graph.mjs) → [codemap](tools/codemap.mjs) → [map](tools/codemap/map.js) | [Atlas · codemap](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/codemap.test.js) · [codemap](tests/codemap.test.mjs) |
@@ -138,7 +140,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Learn and use local trades | [Atlas · field survey](https://github.com/BarneyChambers/Elsewhere/blob/main/app/field-survey.js) → [trade lessons](src/trade-school.js) → [supplies](src/trade-goods.js) → [recipes](src/recipe-panel.js) → [window repair](src/window-repair.js) → [glazing](src/glazing.js) | [trades](tests/trade-school.test.mjs) |
 | Exchange trails and craft add-ons | [Atlas · trail format](https://github.com/BarneyChambers/Elsewhere/blob/main/app/trail-pack.js) → [pack library](src/trail-library.js) → [supplies](src/items.js) → [journal](src/panels.js) | [Atlas · trail editor](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/trail-pack.test.js) · [packs](tests/trail-library.test.mjs) |
 | Travel with a second player | [expedition link](src/expedition-link.js) → [teams](src/expedition.js) → [game loop](src/main.js) → [renderer](src/renderer.js) | [expeditions](tests/expedition.test.mjs) |
-| Verify both releases | [Atlas · pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/pair.mjs) → [check-atlas](tools/check-atlas.mjs) → [pin](tools/pin.mjs) → [build](tools/build.mjs) → [Atlas · publish-pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/publish-pair.mjs) | [Atlas · pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/pair.test.js) · [world](tests/world.test.mjs) |
+| Verify both releases | [Atlas · pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/pair.mjs) → [check-atlas](tools/check-atlas.mjs) → [pin](tools/pin.mjs) → [build](tools/build.mjs) → [offline pack](tools/offline-pack.mjs) → [Atlas · publish-pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/publish-pair.mjs) | [Atlas · pair](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/pair.test.js) · [world](tests/world.test.mjs) |
 
 ## Build and verify
 
@@ -156,10 +158,10 @@ Each file has one home below. A link to a folder includes its supporting files. 
 
 Unpack the inline payloads, claim a save slot or start a separate copy. Validate survivor files and bind the simulation to input, the clock and persistence.
 
-- **Source** [shell.html](src/shell.html) · [main](src/main.js) · [files](src/files.js) · [game](src/game.js) · [game-pointer](src/game-pointer.js) · [saves](src/saves.js) · [location](src/location.js) · [spawn](src/spawn.js)
+- **Source** [shell.html](src/shell.html) · [main](src/main.js) · [files](src/files.js) · [game](src/game.js) · [recovery](src/recovery.js) · [game-pointer](src/game-pointer.js) · [saves](src/saves.js) · [location](src/location.js) · [spawn](src/spawn.js) · [runtime](src/runtime.js)
 - **Source** [run-session](src/run-session.js) · [survivor-save](src/survivor-save.js)
 - **Source** [world rules](src/world-rules.js)
-- **Tests** [gameplay](tests/gameplay.test.mjs) · [game-pointer](tests/game-pointer.test.mjs) · [relocation](tests/relocation.test.mjs) · [sleep](tests/sleep.test.mjs) · [world](tests/world.test.mjs) · [run-session](tests/run-session.test.mjs) · [survivor-save](tests/survivor-save.test.mjs)
+- **Tests** [gameplay](tests/gameplay.test.mjs) · [game-pointer](tests/game-pointer.test.mjs) · [relocation](tests/relocation.test.mjs) · [survivor recovery](tests/recovery.test.mjs) · [sleep](tests/sleep.test.mjs) · [world](tests/world.test.mjs) · [run-session](tests/run-session.test.mjs) · [survivor-save](tests/survivor-save.test.mjs) · [runtime](tests/runtime.test.mjs)
 
 ### Private multiplayer
 
@@ -202,8 +204,8 @@ Request sectors in travel order. Generate the visible streets, pack collision sh
 Build mesh batches, prepare texture and label atlases, shade the scene and cull sectors. Follow the distant view and the frame timing probes when investigating stutter.
 
 - **Source** [renderer](src/renderer.js) · [room shadow](src/room-shadow.js) · [local-lights](src/local-lights.js) · [mesh](src/mesh.js) · [textures](src/textures.js) · [textures-worker](src/textures-worker.js) · [shaders](src/shaders.js) · [label-atlas](src/label-atlas.js) · [sector-culling](src/sector-culling.js) · [panorama](src/panorama.js)
-- **Source** [aerial](src/aerial.js) · [frame-times](src/frame-times.js) · [instance-upload](src/instance-upload.js) · [performance-trace](src/performance-trace.js) · [benchmark-camera](src/benchmark-camera.js)
-- **Tests** [render](tests/render.test.mjs) · [mesh](tests/mesh.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) · [shadow replay](tests/lighting-replay.test.mjs) · [panorama](tests/panorama.test.mjs) · [aerial](tests/aerial.test.mjs) · [frame-times](tests/frame-times.test.mjs) · [performance-trace](tests/performance-trace.test.mjs) · [benchmark-camera](tests/benchmark-camera.test.mjs)
+- **Source** [aerial](src/aerial.js) · [frame-times](src/frame-times.js) · [instance-upload](src/instance-upload.js) · [performance-trace](src/performance-trace.js) · [benchmark-camera](src/benchmark-camera.js) · [GPU sample](src/gpu-probe.js)
+- **Tests** [render](tests/render.test.mjs) · [mesh](tests/mesh.test.mjs) · [sector-culling](tests/sector-culling.test.mjs) · [shadow replay](tests/lighting-replay.test.mjs) · [panorama](tests/panorama.test.mjs) · [aerial](tests/aerial.test.mjs) · [frame-times](tests/frame-times.test.mjs) · [performance-trace](tests/performance-trace.test.mjs) · [benchmark-camera](tests/benchmark-camera.test.mjs) · [GPU sample](tests/gpu-probe.test.mjs)
 - **Docs** [Performance.md](docs/Performance.md)
 - **Tools** [update-timings](tools/update-timings.mjs)
 
@@ -411,7 +413,7 @@ Place plants and habitat-specific animals. Draw herds, update behaviour and pres
 
 Update needs, injuries, vitals, wounds and medical effects. Preserve the state of the survivor across time advances.
 
-- **Source** [survival](src/survival.js) · [injury](src/injury.js) · [injured-motion](src/injured-motion.js) · [wound-view](src/wound-view.js) · [vitals](src/vitals.js) · [vitals.css](src/vitals.css) · [provisions](src/provisions.js)
+- **Source** [survival](src/survival.js) · [injury](src/injury.js) · [injured-motion](src/injured-motion.js) · [wound-view](src/wound-view.js) · [vitals](src/vitals.js) · [vitals.css](src/vitals.css) · [provisions](src/provisions.js) · [camp contact](src/camp-contact.js) · [camp contact tests](tests/camp-contact.test.mjs) · [camp plan](src/camp-plan.js) · [camp preview](src/camp-preview.js) · [placement tests](tests/camp-plan.test.mjs)
 - **Source** [wellbeing](src/wellbeing.js) · [journal controls](src/wellbeing-panel.js) · [household](src/household.js) · [fieldwork](src/fieldwork.js) · [unfinished work](src/unfinished.js)
 - **Tests** [wellbeing](tests/wellbeing.test.mjs) · [household](tests/household.test.mjs) · [fieldwork](tests/fieldwork.test.mjs) · [unfinished work](tests/unfinished.test.mjs)
 - **Source** [shelter care](src/shelter-care.js) · [shower controls](src/shower.js) · [bath linen](src/bath-linen.js) · [shower fittings](src/shower-fitting.js) · [water spray](src/shower-water.js) · [ageing](src/facade-age.js) · [pasture families](src/husbandry.js) · [outdoor clothing](src/garment-care.js)
@@ -446,8 +448,8 @@ Populate a district, animate nearby actors and manage encounters, pursuit and ou
 
 Track the local relay, crew, conversations and partner movement, including travel in a vehicle.
 
-- **Source** [company](src/company.js) · [contact](src/contact.js) · [partner](src/partner.js) · [passenger](src/passenger.js) · [relay](src/relay.js)
-- **Tests** [company](tests/company.test.mjs) · [relay](tests/relay.test.mjs) · [survival-expedition](tests/survival-expedition.test.mjs)
+- **Source** [company](src/company.js) · [contact](src/contact.js) · [partner](src/partner.js) · [passenger](src/passenger.js) · [relay](src/relay.js) · [arrival checks](src/arrival.js) · [walking routes](src/walking-route.js)
+- **Tests** [company](tests/company.test.mjs) · [arrival](tests/arrival.test.mjs) · [relay](tests/relay.test.mjs) · [survival-expedition](tests/survival-expedition.test.mjs)
 
 ### Inventory and crafting
 
@@ -558,10 +560,10 @@ Turn models into static scene assets, keep asset credits and supply material tex
 
 ### Build and code map
 
-Check the exact Elsewhere commit. Pack the game, workers and atlas into one page or serve a local preview. The [atlas parity workflow](.github/workflows/atlas-parity.yml) checks the worker and map handshakes, rendered parcels, occupied floors, gameplay actions and shipped interior survey. It also watches for an upstream release. Index both projects and build the interactive code map.
+Check the exact Elsewhere commit. Pack the game, workers and atlas into one page or serve a local preview. The [atlas parity workflow](.github/workflows/atlas-parity.yml) checks the worker and map handshakes, rendered parcels, occupied floors, gameplay actions and shipped interior survey. It also watches for an upstream release. [Compatibility decisions](tools/atlas-compatibility.json) bind save handling to the generator and both file formats. [The cross-client test](tests/atlas-integration.test.mjs) opens a native map, finds a business, plans a walk and exchanges the marked route with the game worker. Index both projects and build the interactive code map.
 
-- **Tests** [codemap](tests/codemap.test.mjs) · [artifact](tests/artifact.test.mjs)
-- **Tools** [build](tools/build.mjs) · [release](tools/release.mjs) · [asset hashes](tools/runtime-assets.json) · [pin](tools/pin.mjs) · [check-atlas](tools/check-atlas.mjs) · [serve](tools/serve.mjs) · [codemap](tools/codemap.mjs) · [graph](tools/codemap/graph.mjs) · [index.html](tools/codemap/index.html) · [map.css](tools/codemap/map.css)
+- **Tests** [codemap](tests/codemap.test.mjs) · [artifact](tests/artifact.test.mjs) · [atlas integration](tests/atlas-integration.test.mjs)
+- **Tools** [sample starts](tools/sample-starts.mjs) · [build](tools/build.mjs) · [offline pack](tools/offline-pack.mjs) · [release](tools/release.mjs) · [asset hashes](tools/runtime-assets.json) · [atlas compatibility](tools/atlas-compatibility.json) · [pin](tools/pin.mjs) · [check-atlas](tools/check-atlas.mjs) · [serve](tools/serve.mjs) · [codemap](tools/codemap.mjs) · [graph](tools/codemap/graph.mjs) · [index.html](tools/codemap/index.html) · [map.css](tools/codemap/map.css) · [play smoke test](tools/play-smoke.mjs) · [recovery smoke test](tools/recovery-smoke.mjs) · [benchmark runs](tools/benchmark-runs.mjs) · [compare timings](tools/compare-timings.mjs) · [asset formats](tools/asset-formats.mjs) · [asset register](tools/asset-review.mjs) · [asset reviews](tools/asset-reviews.json) · [distribution notices](tools/distribution.mjs)
 - **Tools** [map](tools/codemap/map.js)
 - **Docs** [AGENTS.md](AGENTS.md) · [README.md](README.md) · [CODEMAP.md](CODEMAP.md) · [Build and review tools](docs/Tools.md)
 - **Project** [atlas parity](.github/workflows/atlas-parity.yml) · [Published pair](.github/workflows/paired.yml) · [Elsewhere](Elsewhere) · [.gitmodules](.gitmodules) · [.gitattributes](.gitattributes) · [.gitignore](.gitignore) · [eslint.config](eslint.config.js) · [package.json](package.json) · [pnpm-lock.yaml](pnpm-lock.yaml) · [pnpm-workspace.yaml](pnpm-workspace.yaml)

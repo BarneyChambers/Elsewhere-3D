@@ -1,3 +1,4 @@
+import {symptoms} from './runtime.js'
 import {metroMap} from './underworld-map.js'
 import {coachPlan} from './coach/plan.js'
 import {isBike} from './cycles/catalogue.js'
@@ -171,6 +172,8 @@ function survey(a,g){
   const features=a.features.map((f,i)=>
     '<details '+(i===0?'open':'')+'><summary>'+esc(f.name)+' <small>'+readableDistance(f.d)+'</small></summary>'+
     '<div class="attrs">'+Object.entries(f.tags).map(([k,v])=>fact(k,v)).join('')+'</div>'+
+    (f.arrival?fact(f.arrival.label,readableDistance(f.arrival.distance))+
+      button('markEntrance:'+i,'Mark '+f.arrival.label.toLowerCase(),'pin'):'')+
     '<p class="note">'+esc(f.id)+'</p></details>').join('')
   return '<div class="survey"><div>'+islandPanel(a.isle,clock,fact)+waterReport(a.waterscape,clock,fact)+'<h3>Location</h3>'+
     fact('Country',a.country)+fact('Capital',a.capital)+fact('Region',a.region)+fact('Language',a.language)+fact('Biome',t.name)+
@@ -322,7 +325,7 @@ export function panel(app){
       break
     case 'saveFailed':
       title='Progress not saved'
-      body='<p role="alert">'+esc(app.saveProblem||'Local storage is full or unavailable.')+' Export a copy before leaving or retry the save.</p>'+
+      body='<p role="alert">'+esc(app.saveProblem||'Local storage is full or unavailable.')+' Export your seed, location, notes and progress before leaving or retry the save.</p>'+
         '<p class="note" role="status" id="saveStatus"></p>'+
         actions(button('resume','Resume','play'),button('quit','Leave without saving','back'),button('home','Retry save','save'),button('export','Export save','load','primary'))
       break
@@ -342,7 +345,7 @@ export function panel(app){
           '<div>'+survivorDetails(e)+'</div></button>'+
           square('archive:'+k,'load','Export '+name)+square('removeRun:'+k,'trash','Delete '+name)+'</div>'
       }).join('')
-      body='<p class="note">Saves belong to this browser profile and site or local file. Moving the game or clearing site data can leave them unavailable. Export a backup first. Survival and Horde runs end on death.</p>'+
+      body='<p class="note">Saves belong to this browser profile and site or local file. Moving the game or clearing site data can leave them unavailable. Export a backup first. Files include the seed, location, notes and progress. Survival and Horde runs end on death.</p>'+
         (app.saveNotice?'<p role="status">'+esc(app.saveNotice)+'</p>':'')+hr+
         '<div class="list">'+(entries||'<p>No survivors yet.</p>')+'</div>'+actions(close,button('import','Load file','import','primary'))
       break
@@ -354,10 +357,11 @@ export function panel(app){
         ${hr}
         <label for="seed" class="tiny muted">World seed or Elsewhere link</label><div class="row" style="margin:8px 0"><input id="seed" type="text" maxlength="2048" placeholder="Random seed" value="${esc(app.seed)}">${square('roll','dice','Roll a new seed')}</div>
         <p class="note" id="spawnNote">${app.point?(app.link?.point===app.point&&app.link.view&&app.mode==='explore'?'Noclip view · ':'Atlas position · ')+app.point.map(n=>n.toFixed(1)).join(', ')+' &nbsp; <button data-do="unpin" class="unpin">Use random start</button>':'Start in a random settlement generated from this seed.'}</p>
+        <p class="note">A seed repeats the world. A link requests a position. Start game creates a separate survivor. Use Saved games to resume.${app.mode==='explore'?'':' Death ends this run.'}</p>
         ${app.mode==='survival'?rulesPanel(app.rules,app.rulesOpen):''}
         ${app.mode==='horde'?`<label class="testKit"><input id="siege" type="checkbox" ${app.siege?'checked':''}> Start inside at a window if available <span>Siege</span></label>`:''}
         <label class="testKit"><input id="testKit" type="checkbox" ${app.testKit?'checked':''}> Combat kit &amp; Armoury loans (Tab) <span>Playtest</span></label>
-        ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':app.link&&app.point===app.link.point?'<button data-do="continue" class="unpin">Continue '+esc(app.saved.town)+'</button> &nbsp; Resume your last save.':'Each survivor has a separate autosave under Saved games.')+'</p>':''}
+        ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':app.link&&app.point===app.link.point?'<button data-do="continue" class="unpin">Continue '+esc(app.saved.town)+'</button> &nbsp; Resume your last save.':'Saved games keeps each survivor separately. Exports include seed, location, notes and progress.')+'</p>':''}
         ${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}</div></div>`
       break
     case 'pause':
@@ -366,13 +370,60 @@ export function panel(app){
         break
       }
       title='Paused'
-      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','','<kbd>U</kbd>'))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`
+      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','','<kbd>U</kbd>'))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+(g.benchmark?'':button('recovery','Stuck?','pin'))+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
+        '<p class="note">Save files include seed, location, notes and progress.'+(app.trace?.frames.length?' Timings include browser, platform, GPU, settings, scene details and frame measurements.':'')+'</p>'
       break
+    case 'landing':
+      title='Choose a starting point'
+      body='<p role="status">'+esc(app.data.message)+'</p><p class="note">No save has been made. Another street keeps this world, mode, outfit and rules.</p>'+
+        actions(button('quit','Main menu','back'),button('otherLanding','Try another street','pin'),button('keepLanding','Start here','play','primary'))
+      break
+    case 'recovery':{
+      title='Stuck?'
+      const plan=app.data
+      const message={embedded:'Something is blocking your feet.',sealed:'No walkable exit was found nearby.',
+        missing:'The ground under you has not loaded.',exit:'There is no space by the vehicle door.'}
+      body=plan.reason?'<p role="status">'+esc(plan.reason)+'</p>'+actions(close):
+        '<p>'+message[plan.kind]+' Move '+plan.distance.toFixed(1)+' m to clear ground on this floor?</p>'+
+        '<p class="note">Your pack, objectives and nearby threats stay as they are. '+
+        (plan.kind==='exit'?'Your vehicle and its cargo stay here. ':'')+
+        (app.online?.dedicated?'The host checks again when you confirm. ':'')+'This does not heal you.</p>'+
+        actions(close,button('recover','Move to clear ground','pin','primary'))
+      break
+    }
+    case 'shareView':
+      title='Share a view'
+      body='<p>This link includes the seed, camera position and direction, zoom, game time and weather. It leaves out your survivor, notes and progress.</p>'+
+        '<textarea id="viewLink" aria-label="View link" spellcheck="false" readonly>'+esc(app.data.link)+'</textarea>'+
+        '<p id="linkStatus" class="note" role="status">Paste the whole link into New game to visit this location in Exploration.</p>'+
+        actions(close,button('copyLink','Copy link','link','primary'))
+      break
+    case 'runtime':{
+      const {blocks,warnings}=app.runtime
+      title='Browser & diagnostics';tag='Elsewhere 3D / Local report'
+      body=(blocks.length?'<p role="alert">'+blocks.map(esc).join('<br>')+'</p><p>Return to Saved games to export an existing survivor.</p>':
+        app.graphicsLost?'<p role="status">Graphics interrupted. Wait for recovery or return to your last checkpoint.</p>':
+        '<p>Graphics and world generation are available.</p>')+
+        warnings.map(w=>'<p class="note">'+esc(w)+'</p>').join('')+hr+
+        '<p class="note">Review the file below before sharing. Saving it sends nothing. Include a world seed only if you are happy to share it.</p>'+
+        '<label>Issue <select id="reportIssue">'+symptoms.map(s=>'<option>'+s+'</option>').join('')+'</select></label>'+
+        (g?'<label class="testKit"><input id="reportSeed" type="checkbox"> Include this world seed</label>'+
+          '<label class="testKit"><input id="reportMetrics" type="checkbox"> Include frame rate and load times</label>':'')+
+        '<textarea id="reportBody" aria-label="Diagnostic file preview" readonly></textarea><p class="note" role="status" id="reportStatus"></p>'+
+        actions(close,!g?button('saves','Saved games','save'):'',button('reportFile','Save report','load','primary'))
+      break
+    }
     case 'settings':
-      title='Settings';body=settingsContent(settings)+actions(button('defaults','Reset','settings'),!g?button('bench','Horde test','skull'):'',button('close','Done','check','primary'));break
+      title='Settings';body=settingsContent(settings)+actions(button('runtime','Browser & diagnostics','settings'),button('defaults','Reset','settings'),!g?button('bench','Horde test','skull'):'',button('close','Done','check','primary'));break
     case 'guide':
       title='Field guide';size='wide'
-      body=`<p style="margin-bottom:12px">Find the marked supplies, take a fuse and a battery to the mast and keep the signal alive. Infected follow sight and sound. Break their line of sight or throw a lure to slip away.</p>
+      body=`<details class="dataGuide"><summary>Local data, sharing and co-op</summary>
+          <p>Saved games lists local survivors. Export before clearing browser data or moving the file. A backup includes your seed, location, notes, inventory and progress. Delete removes the selected local survivor. Downloads stay on your device until you remove them.</p>
+          <p>Settings → Reset restores preferences. Clearing site data also removes local saves and room access. Keep private invitations and return links somewhere safe.</p>
+          <p>Copy view shows the link first. Photos save the visible scene as a JPEG. Settings → Browser &amp; diagnostics previews a file you can choose to share. This game does not send telemetry.</p>
+          <p>Multiplayer sends your player name, outfit, actions and progress to the chosen host. Other players can see you. The host keeps world and player records. Contact that operator about storage, access, removal or complaints. Local deletion leaves host records in place.</p>
+        </details>
+        <p style="margin-bottom:12px">Find the marked supplies, take a fuse and a battery to the mast and keep the signal alive. Infected follow sight and sound. Break their line of sight or throw a lure to slip away.</p>
         <p style="margin-bottom:12px">With empty hands, face the infected and raise your guard just before contact. Strike when the counter prompt appears. A shove makes space at the cost of stamina.</p>
         <p style="margin-bottom:12px">Open Tab to edit your action bar. Drag an item onto a slot or select it and press the slot key. Drag between slots to swap them. Right-click a slot or press Shift and its key to clear it. New weapon pickups fill empty slots from left to right. Dimmed items keep their keys until you clear them or restock.</p>
         <p style="margin-bottom:12px">Open Tab → Armoury to search 190 new weapons, turn each model and compare handling. With the playtest kit, borrow one selection at a time. In regular play you can equip finds from your pack. Choosing a throwable assigns it to G. An explosion can hurt you and nearby infected. In a car, G always controls the hazard lights.</p>
@@ -388,6 +439,7 @@ export function panel(app){
       body=`<p>Elsewhere 3D runs on Barney Chambers’ Elsewhere atlas. Three.js draws the world. Earcut triangulates building footprints. Character models by Grab3D use motion from Quaternius’ Universal Animation Libraries and Kay Lousberg’s KayKit Character Animations. Motor Pool builds the vehicles. Original chassis references, equipment and furniture by Mint. Animated animals by Tevy.</p>${hr}
         <p>Surface textures from Poly Haven. Title painting, posters, inventory illustrations and selected surfaces created with OpenAI image generation. Type set in Alfa Slab One, Bebas Neue, Special Elite, Anton, Barlow Condensed and IBM Plex Mono.</p>
         ${hr}<p>Animal calls by Oona Räisänen, mikewest, AntumDeluge and JarredGibb. <a href="https://commons.wikimedia.org/wiki/File:Domestic_pig_grunting.webm" target="_blank" rel="noopener">Domestic pig grunting</a> by NatalieMaynor, trimmed, filtered and levelled under <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>. Music uses Versilian Studios samples.</p>
+        <details class="dataGuide" id="noticeList"><summary>Credits and licences · full texts</summary></details>
         <label>Build details for support<input type="text" style="display:block;width:100%" readonly value="${esc(globalThis.GAME_FILES?.release?.label||'Development build')}"></label>
         ${actions(button('guide','Back to field guide','back'))}`;break
     case 'contact':
@@ -510,17 +562,18 @@ export function panel(app){
     }
     case 'success':
       title='Signal established';tag='Emergency channel 88.4'
-      body='<p>A voice answers through the static. A supply pack is waiting near the mast.</p>'+
+      body='<p class="note">Survival · '+esc(g.seed)+'</p><p>A voice answers through the static. A supply pack is waiting near the mast.</p>'+
         (g.partner?'<p>“'+esc(g.partner.name)+' here. I’m at '+esc(g.partner.post.name)+'. If you can hear me, bring water.”</p>':'')+
         actions(button('resume',g.partner?'Follow the signal':'Keep surviving','arrow','primary'));break
     case 'victory':
       title='Horde cleared';tag='Round '+g.round.number+'  /  '+g.town
-      body='<p>'+g.round.size+' infected in '+Math.ceil(g.round.duration)+' seconds. You can stay here or call in another horde with fresh supplies.</p>'+
+      body='<p class="note">Horde · '+esc(g.seed)+'</p><p>'+g.round.size+' infected in '+Math.ceil(g.round.duration)+' seconds. You can stay here or call in another horde with fresh supplies.</p>'+
         actions(button('resume','Stay here','compass'),button('nextRound','Next horde','skull','primary'));break
     case 'death':
       title='You died';tag='Day '+pad2(g.day)+'  /  '+g.town
       body=(g.deathCause?`<h3>${esc(g.deathCause)} · ${g.date}</h3>`:'')+
-        `<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(g.seed)}</p>`+
+        `<p>${g.stats.kills} infected down &nbsp; · &nbsp; ${readableDistance(g.stats.distance)} on foot &nbsp; · &nbsp; ${g.stats.searched} searches</p>${hr}<p class="note">${esc(modes[g.mode][0])} · ${esc(g.seed)}</p>`+
+        (app.online?'':'<p>New survivor keeps the map, mode, rules and character model. You start in a random settlement with fresh equipment and no progress. Other saves stay intact.</p>')+
         actions(button('quit',app.online?.host&&!app.online.durable?'End session':'Main menu','back'),app.online?'':button('retry','New survivor','arrow','primary'));break
     case 'results':{
       const r=app.result
@@ -530,9 +583,12 @@ export function panel(app){
       body=(note?'<p class="note">'+esc(note)+'</p>':'')+
         (r.mean&&r.low?'<div class="split"><h3>'+r.mean+' FPS average</h3><h3>'+r.low+' FPS 1% low</h3></div>':'')+
         hr+Object.entries(r.details).map(([k,v])=>row(k,'<b>'+esc(v)+'</b>')).join('')+
-        actions(button('quit','Main menu','back'),button('timings','Export timings','load'),button('bench','Run again','arrow','primary'));break
+        '<p class="note">Timings include benchmark seed, browser, platform, GPU, scene, settings and frame measurements.</p>'+actions(button('quit','Main menu','back'),button('timings','Export timings','load'),button('bench','Run again','arrow','primary'));break
     }
-    case 'error':title='Could not continue';tag='Elsewhere 3D';body='<p>'+esc(app.data)+'</p>'+actions(button('quit','Main menu','back'));break
+    case 'error':title='Could not continue';tag='Elsewhere 3D'
+      body='<p>'+esc(app.data)+'</p><p>Open Saved games from the main menu to recover the last confirmed checkpoint.</p>'+
+        '<label>Build details for support<input type="text" style="width:100%" readonly value="'+esc(globalThis.GAME_FILES?.release?.label||'Development build')+'"></label>'+
+        actions(button('quit','Main menu','back'));break
     default:return
   }
   const panel=$('panel')
@@ -551,6 +607,8 @@ export function panel(app){
     if(next)next.focus({preventScroll:true})
     panel.querySelector('.sheet').scrollTop=y||0
   }
+  if(id==='credits'&&$('packaged-notices'))$('noticeList').append($('packaged-notices').content.cloneNode(true))
+  if(id==='runtime')app.previewReport()
   if(id==='map')app.map.bind()
   if(id==='garage'&&app.data.tuning)bindBench(app)
   if(id==='garage'||id==='journal'&&app.group==='Cars')showGarageStage(app)

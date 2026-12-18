@@ -1,3 +1,4 @@
+import {CampPreview} from './camp-preview.js'
 import {openStreet} from './underworld-cut.js'
 import {portalIndices} from './mountain-pass.js'
 import * as THREE from 'three'
@@ -831,6 +832,7 @@ export class View {
     this.scene.add(mesh)
   }
   reset(){
+    this.campPreview?.dispose();this.campPreview=null
     this.clearPanorama();this.backdrop.value=0
     this.sources.length=this.openLeaves.length=0
     this.traces.clear();this.roadEffects.clear(null)
@@ -1542,7 +1544,12 @@ export class View {
       u.inWater.value=water?1:0
     }
     this.crowd.colourPass()
-    gl.setRenderTarget(this.frame);gl.render(this.scene,cam)
+    gl.setRenderTarget(this.frame)
+    if(g.placement?.plan?.p&&!g.photo){
+      const preview=this.campPreview??=new CampPreview(this.scene)
+      preview.show(this,g.placement.plan)
+      try{gl.render(this.scene,cam)}finally{preview.hide()}
+    }else gl.render(this.scene,cam)
     this.eyeView.draw(gl)
     gl.setRenderTarget(null);gl.render(this.effect,this.ortho)
   }

@@ -1,4 +1,7 @@
 import {parseSurvivor} from './wardrobe/identity.js'
+import {landingIssue} from './arrival.js'
+import {recoveryPlan,recoverSurvivor} from './recovery.js'
+import {confirmCamp,refreshCamp,isCampItem} from './camp-plan.js'
 import {maxBatch} from './craft-plan.js'
 import {recipeFor} from './recipe-panel.js'
 import {listen,recallNote,writeNote} from './field-log.js'
@@ -65,17 +68,19 @@ import {FlightSurvey} from './flight-survey.js'
 import {finishTrip,canTravel,changeLevel} from './transit.js'
 import {startTrainTrip,advanceTrainTrip,leaveTrainTrip} from './train-trip.js'
 import {randomSeed} from './spawn.js'
-import {readWorldSave} from '../Elsewhere/src/saves.js'
+import {checkRuntime,inspectRuntime,diagnosticReport} from './runtime.js'
+import {MAX_SAVE_BYTES,readWorldSave} from '../Elsewhere/src/saves.js'
 import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
 import {benchmarkCamera,takeCamera,interiorRun,positionInterior,visitRun,positionVisit} from './benchmark-camera.js'
+import {GraphicsProbe} from './gpu-probe.js'
 import {PerformanceTrace,exportTrace} from './performance-trace.js'
 import {partnerRig,speak} from './company.js'
 import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
 const defaults={quality:2,brightness:1,fov:57,adaptive:true,motion:true,blood:true,sensitivity:1,captureMouse:true,flightMouse:1,hints:true,fadeControls:true,minimap:true,fps:false,music:true,volume:.52,mute:false,...mixDefaults}
 import {postcards,tripState} from './postcards.js'
 import {surveyStart} from './formation-cards.js'
-import {Records,runId,mapChanged} from './saves.js'
-import {claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
+import {Records,runId,exportRun,backupNotice} from './saves.js'
+import {retryRun,claimRun,copyRun,openRun,deleteRun,importOptions,validateLocalRun} from './run-session.js'
 import {validateSurvivor} from './survivor-save.js'
 const optionKey='elsewhere-3d.options'
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
@@ -100,9 +105,19 @@ class App{
     this.wheel=new DriverInput()
     this.pointer=new GamePointer(canvas)
     this.dragOnly=params.get('capture')==='off'
+    this.sampleGraphics=params.get('profile')==='gpu'
     this.settings={...defaults,...read(optionKey,{})}
     this.saved=null
     this.records=new Records()
+    this.runtime=inspectRuntime(globalThis,canvas)
+    this.checked=checkRuntime(globalThis,canvas,this.records,this.runtime).then(result=>{
+      const notice=$('runtimeHint')
+      if(result.blocks.length||result.warnings.length){
+        notice.hidden=false
+        notice.textContent=result.blocks.length?'3D unavailable · Check browser support':result.warnings[0]
+      }
+      return result
+    })
     this.prepareSaves()
     this.panelId='';this.game=null;this.playing=false;this.loading=false
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
@@ -186,6 +201,9 @@ class App{
     }finally{this.opening=false}
   }
   releaseRun(){
+    this.gpuProbe?.reset()
+    this.gpuProbe=null
+    this.metrics.firstGraphics=null
     this.map?.dispose()
     closeExpedition(this.game)
     const release=this.releaseSlot
@@ -201,6 +219,7 @@ class App{
     await this.start({seed:saved.seed,mode:saved.mode,nonce:saved.nonce,saved,release})
   }
   home(){
+    this.startTicket=null
     this.leaveRoom()
     this.releaseRun()
     this.endSurvey()
@@ -326,8 +345,18 @@ class App{
     this.view??=new View(canvas,this.settings)
     await this.view.init(outfit,companion,traffic)
   }
-  async start({seed,nonce,mode='survival',point=null,saved,benchmark=false,interior,visit,testKit=this.testKit,siege=false,release,rules}){
+  async start({seed,nonce,mode='survival',point=null,outfit:chosen,saved,benchmark=false,interior,visit,testKit=this.testKit,siege=false,release,rules}){
     if(this.loading){release?.();return}
+    // A pinned link or direct benchmark can start before the probe answers.
+    // Never discard the prior session or a slot claim on a failed probe.
+    const starting=this.startTicket={},from=this.panelId
+    const runtime=await this.checked
+    if(this.startTicket!==starting||from!==this.panelId||this.loading){release?.();return}
+    if(runtime.blocks.length||this.graphicsLost){
+      release?.()
+      this.show('runtime')
+      return
+    }
     const active=this.game
     if(active?.ready&&!active.dead&&!active.benchmark){
       this.show('saving')
@@ -348,7 +377,7 @@ class App{
       this.releaseSlot=release||(!this.online&&!benchmark&&await claimRun(runId(saved||{seed,nonce,mode})))
       this.world?.close()
       const world=this.world=new Generator()
-      const outfit=benchmark?'hiker':saved?.outfit||this.outfit
+      const outfit=benchmark?'hiker':saved?.outfit||chosen||this.outfit
       const flyTo=mode==='explore'&&!saved&&point&&point===this.link?.point&&seed===this.link.seed?this.link.view:null
       const facing=!saved&&point===this.link?.point?this.link?.headingIn:undefined
       const begin=world.init().then(()=>world.ask('start',{seed,nonce,point:saved?.p||point}))
@@ -376,7 +405,7 @@ class App{
       this.game=g
       this.configure(g)
       this.link=null
-      await this.populate(g,start,!!saved,!!point,flyTo)
+      await this.populate(g,start,{resume:!!saved,travel:!!point,initial:!saved,flyTo})
     }catch(e){this.error(e)}
   }
   configure(g){
@@ -395,7 +424,7 @@ class App{
       $('hud').hidden=true
     }
   }
-  async populate(g,start,resume=false,travel=false,flyTo=null,attempt=0){
+  async populate(g,start,{resume=false,travel=false,initial=false,flyTo=null,attempt=0}={}){
     this.online?.suspend()
     this.tileStream=new SectorStream(this.world,g)
     const tiles=this.order(g,1)
@@ -417,7 +446,12 @@ class App{
       loading(start.town,.91,'Joining the dedicated world…')
       await this.online.waitReady()
     }
-    g.readyAtSpawn(resume,travel)
+    // A pinned new game needs the same precise floor as travel. It is
+    // still a new arrival, so offer a choice before the first checkpoint.
+    g.readyAtSpawn(resume,travel,initial)
+    const checkLanding=initial&&!g.flight&&!flyTo&&!g.pilot&&!g.firstVisit&&!g.requestedInterior&&
+      !g.benchmark&&!this.online&&g.mode!=='horde'
+    const landing=checkLanding&&landingIssue(g,start)
     if(g.requestedInterior)positionInterior(g,g.requestedInterior)
     if(g.firstVisit){
       positionVisit(g,g.firstVisit)
@@ -448,7 +482,10 @@ class App{
     if(!g.serverReplica)g.wildlife.stream(g)
     await Promise.all([new Promise(r=>requestAnimationFrame(r)),this.view.wildlife.prepare(this.view,g)])
     const first=performance.now()
-    this.view.draw(g,.035)
+    if(this.sampleGraphics){
+      this.gpuProbe=new GraphicsProbe(this.view.gl.getContext())
+      this.metrics.firstGraphics=this.gpuProbe.draw(()=>this.view.draw(g,.035))
+    }else this.view.draw(g,.035)
     await new Promise(r=>requestAnimationFrame(r))
     this.loading=false;this.started=performance.now()
     this.metrics.ready=this.started-this.loadBegan;this.metrics.first=this.started-first
@@ -460,7 +497,14 @@ class App{
     g.introAt=g.flight||g.pilot||start.airfield?g.time-5:g.time
     if(start.airfield)g.message(start.airfield.name+'  ·  Stand '+start.airfield.stand,2.5)
     update('intro',`<small>${esc(g.mode==='horde'?'Horde  /  '+g.horde.count:g.street||g.seed)}</small><h2>${esc(start.town)}</h2>`)
-    $('loading').hidden=true;this.resume(false)
+    $('loading').hidden=true
+    if(landing){
+      g.arrivalPending=true
+      this.show('landing',{message:landing})
+      $('panel').querySelector('[data-do="keepLanding"]')?.focus()
+      return
+    }
+    this.resume(false)
     this.save()
     if(this.motorRequest&&g.mode==='explore'&&!this.online){
       this.motorRequest=null
@@ -476,7 +520,7 @@ class App{
       this.view.reset();g.relocate(start)
       g.yaw=g.camYaw=start.yaw
       g.street=start.street||''
-      await this.populate(g,start,false,false,null,attempt+1)
+      await this.populate(g,start,{attempt:attempt+1})
     }catch(e){this.error(e)}
   }
   order(g,r){
@@ -559,7 +603,7 @@ class App{
       this.view.reset();g.relocate(start);g.marker=marker
       g.town=start.town||to.name
       this.data=null
-      await this.populate(g,start,false,true)
+      await this.populate(g,start,{travel:true})
     }catch(e){this.error(e)}
   }
   async travel(q=this.atlas.view){
@@ -589,13 +633,13 @@ class App{
         s.airfield=q.airfield
         g.camYaw=g.yaw=q.airfield.yaw;g.pitch=.052;g.aim=null
       }
-      await this.populate(g,s,false,true)
+      await this.populate(g,s,{travel:true})
     }catch(e){this.error(e)}
   }
   save(){
     const g=this.game
     if(this.online)return this.online.save()
-    if(!g?.ready||g.dead||g.benchmark||this.loading||g.trainTrip||this.panelId==='error')return
+    if(!g?.ready||g.arrivalPending||g.dead||g.benchmark||this.loading||g.trainTrip||this.panelId==='error')return
     let state
     this.saveProblem=''
     try{state=validateSurvivor(structuredClone(g.snapshot()))}
@@ -607,7 +651,10 @@ class App{
       this.saveWarning=!result.saved
       if(result.saved)this.saved=state
       else g.message('Could not save. Pause and export a backup before leaving.',8)
-      if(this.panelId==='pause')this.saveStatus(result.saved?'Saved on this device':'Save failed · export a backup')
+      if(this.panelId==='pause'){
+        const status=result.saved?'Saved on this device':'Save failed · export a backup'
+        this.saveStatus([status,backupNotice(state)].filter(Boolean).join(' · '))
+      }
       return result.saved
     })
   }
@@ -628,38 +675,36 @@ class App{
     }
   }
   async export(selected){
-    let world=selected?null:this.world
-    try{
-      const state=selected||this.game?.snapshot()||this.saved
-      if(!state)return
-      if(mapChanged(state))throw Error('Export this survivor from the matching game version, or open a copy on the current map first.')
-      if(!world){
-        world=new Generator();await world.init()
-        await world.ask('start',{seed:state.seed,nonce:state.nonce,point:state.p})
-      }
-      const data=await world.ask('save',{progress:state})
-      const a=document.createElement('a')
-      a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}))
-      a.download='Elsewhere-3D-'+state.seed.replace(/[^a-z0-9_-]/gi,'_')+'.json';a.click()
-      setTimeout(()=>URL.revokeObjectURL(a.href),2000)
-    }finally{if(world!==this.world)world?.close()}
+    const state=selected||this.game?.snapshot()||this.saved
+    if(!state)return
+    // Keep live snapshots off the UI thread. The saved-games list must also
+    // work in browsers which cannot start a generation worker.
+    const data=!selected&&this.game&&this.world?await this.world.ask('save',{progress:state}):await exportRun(state)
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}))
+    a.download='Elsewhere-3D-backup.json'
+    try{a.click()}finally{setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
   }
   show(id,data){
+    this.startTicket=null
+    if(id==='new'&&this.runtime.blocks.length)id='runtime'
+    if(id==='runtime')this.runtimeParent=this.panelId
     if(id==='pause'&&this.game?.trainTrip)id='train'
     if(this.playing)this.benchmark?.flag('Opened a menu')
+    if(this.game?.placement)delete this.game.placement
     if(this.loading||this.game?.dead&&id!=='death'&&id!=='error')return
     $('home').inert=true
     this.audio.panel(id)
     if(this.game){
       releaseFocus(this.game);this.game.glasses=0
-      if(id!=='photo'&&id!=='pause'&&id!=='settings'&&id!=='guide')this.game.reload=null
+      if(id!=='photo'&&id!=='pause'&&id!=='settings'&&id!=='guide'&&id!=='recovery')this.game.reload=null
     }
     this.playing=false;this.release()
     this.photo?.dispose();this.photo=null
     if(this.panelId==='new'&&id!=='new')this.fitting.clear()
     this.input=input();this.keys.clear();this.wheel.reset()
-    if(this.panelId==='pause'&&['guide','settings','atlas','photo'].includes(id))this.parentPanel='pause'
-    if(this.panelId==='map'&&(id==='inspect'||id==='journal'))this.parentPanel='map'
+    if(this.panelId==='pause'&&['guide','settings','atlas','photo','recovery'].includes(id))this.parentPanel='pause'
+    if(this.panelId==='map'&&(id==='inspect'||id==='journal'||id==='shareView'))this.parentPanel='map'
     if(id==='pause'||id==='new'||id==='map')this.parentPanel=null
     if(this.game)this.game.talking=id==='contact'
     this.shopBook=null;this.motors=id==='journal'?data?.motors:null
@@ -680,9 +725,18 @@ class App{
     if(id==='pause'||this.packChanged){this.save();this.packChanged=false}
     panel(this)
     if(id==='journal'&&this.group==='Shops'&&data?.roadbook)extendDirectory(this,panel)
+    if(id==='shareView'){$('viewLink').focus();$('viewLink').select()}
+  }
+  previewReport(){
+    if(this.panelId!=='runtime'||!$('reportBody'))return
+    $('reportBody').value=diagnosticReport({manifest:globalThis.GAME_FILES?.release,agent:navigator.userAgent,
+      runtime:this.runtime,quality:this.settings.quality,category:$('reportIssue').value,
+      seed:$('reportSeed')?.checked?this.game?.seed:undefined,timings:$('reportMetrics')?.checked?this.metrics:undefined})
   }
   close(){
     if(this.opening||this.panelId==='saving')return
+    this.startTicket=null
+    if(this.panelId==='landing'){this.home();return}
     if(this.panelId==='confirmDelete'){
       const {entries,index}=this.data
       this.show('saves',entries)
@@ -692,6 +746,7 @@ class App{
     if(this.panelId==='multiplayer')this.leaveRoom()
     if(this.panelId==='new')this.fitting.clear()
     this.photo?.dispose();this.photo=null
+    if(this.panelId==='runtime'&&this.runtimeParent==='settings'){this.show('settings');return}
     if(['results','death','error'].includes(this.panelId)){this.home();return}
     this.atlas.hide()
     if(this.parentPanel==='map'&&this.game){this.show('map',this.map?.source);return}
@@ -740,9 +795,25 @@ class App{
     console.error(e)
     this.loading=false;$('loading').hidden=true;this.show('error',e.message||String(e))
   }
+  startPlacement(type){
+    const g=this.game
+    if(!g?.bag[type]||!isCampItem(type)||g.dead||g.benchmark||g.flight||g.board||g.pilot||g.passenger||g.driving)return false
+    if(!this.playing)this.resume()
+    if(!this.playing)return false
+    releaseFocus(g);g.glasses=0
+    $('hud').hidden=false
+    this.input=input();this.keys.clear()
+    g.placement={type,turn:0}
+    refreshCamp(g)
+    return true
+  }
+  place(){
+    if(confirmCamp(this.game,this.online))this.save()
+  }
   async cmd(raw){
     if(this.opening||this.panelId==='saving')return
     const [cmd,k]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
+    if(cmd==='use'&&isCampItem(k)){this.startPlacement(k);return}
     if(g&&this.online?.dedicated&&cmd!=='closet')this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data))
     this.audio.unlock()
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
@@ -764,11 +835,11 @@ class App{
       this.rules=standardRules;this.rulesOpen=false
       this.seed=randomSeed();this.point=null;this.siege=false;this.mode='survival';this.show('new')
     }else if(cmd==='begin'||cmd==='retry'){
-      const seed=cmd==='retry'?g.seed:$('seed').value.trim().slice(0,80)||randomSeed()
-      const retry=cmd==='retry'
-      await this.start({seed,testKit:retry?g.testKit:this.testKit,mode:retry?g.mode:this.mode,siege:retry?g.round.siege:this.siege,
-        rules:retry?g.rules:this.rules,
-        nonce:crypto.getRandomValues(new Uint32Array(1))[0],point:retry?null:this.point})
+      const nonce=crypto.getRandomValues(new Uint32Array(1))[0]
+      if(cmd==='retry'){
+        if(this.panelId==='death'&&g?.dead&&!this.online)await this.start(retryRun(g,nonce))
+      }else await this.start({seed:$('seed').value.trim().slice(0,80)||randomSeed(),testKit:this.testKit,
+        mode:this.mode,siege:this.siege,rules:this.rules,nonce,point:this.point})
     }else if(cmd==='postcards')this.show('postcards',{card:postcards[0].id,survival:false})
     else if((cmd==='surveyCard'||cmd==='sectionCard')&&this.panelId==='postcards'){
       if(cmd==='sectionCard')this.data.profile=!this.data.profile
@@ -796,7 +867,18 @@ class App{
       $('panel').querySelector('.actions [data-do="close"]')?.focus()
     }
     else if(cmd==='deleteRun'&&this.panelId==='confirmDelete')await this.removeSurvivor()
-    else if(cmd==='archive')await this.export(validateLocalRun(await this.records.get(this.data[+k])))
+    else if(cmd==='archive'){
+      const list=this.data,entry=list?.[+k]
+      if(this.panelId!=='saves'||!entry)return
+      try{await this.export(validateLocalRun(await this.records.get(entry),entry.seed))}
+      catch(error){
+        if(this.panelId==='saves'&&this.data===list){
+          this.saveNotice='Export failed · '+error.message
+          panel(this)
+          $('panel').querySelector('[data-do="archive:'+k+'"]')?.focus()
+        }
+      }
+    }
     else if(cmd==='continue'||cmd==='loadRun'){
       this.opening=true
       try{await this.continueRun(cmd==='continue'?runId(this.saved):this.data[+k].id)}
@@ -811,7 +893,7 @@ class App{
     else if(cmd==='unpin'){this.point=null;panel(this)}
     else if(cmd==='roll'){this.point=null;this.seed=randomSeed();panel(this)}
     else if(cmd==='timings'){
-      const report=this.panelId==='results'?this.result:this.trace?.report(g,this.metrics)
+      const report=this.panelId==='results'?this.result:this.trace?.report(g,this.metrics,this.gpuProbe,this.view)
       if(report)exportTrace(report)
     }
     else if(cmd==='bench'){
@@ -821,6 +903,29 @@ class App{
       await this.start(scene||{seed,mode:'horde',nonce:47,benchmark:true})
     }
     else if(cmd==='close')this.close()
+    else if(cmd==='keepLanding'&&this.panelId==='landing'&&g.arrivalPending){
+      delete g.arrivalPending
+      this.resume();this.save()
+    }else if(cmd==='otherLanding'&&this.panelId==='landing'&&g.arrivalPending){
+      const next=retryRun(g,crypto.getRandomValues(new Uint32Array(1))[0])
+      this.home()
+      await this.start(next)
+    }
+    else if(cmd==='recovery'&&this.panelId==='pause'&&!g.benchmark){
+      this.show('recovery',recoveryPlan(g))
+      $('panel').querySelector('[data-do="close"]')?.focus()
+    }else if(cmd==='recover'&&this.panelId==='recovery'&&this.data?.p){
+      if(this.online?.dedicated){
+        if(!this.online.command({cmd:'recover'})){
+          this.show('recovery',{reason:'Wait for the host to reconnect and try again.'})
+          return
+        }
+      }else{
+        if(!recoverSurvivor(g,this.data)){this.show('recovery',recoveryPlan(g));return}
+        this.save()
+      }
+      this.resume()
+    }
     else if(cmd==='resume')this.resume()
     else if(cmd==='flight'){toggleFlight(g);this.resume()}
     else if(cmd==='retune'){retune(g);this.resume()}
@@ -1002,9 +1107,27 @@ class App{
       else panel(this)
     }else if(cmd==='defaults'){Object.assign(this.settings,defaults);this.options();panel(this)}
     else if(cmd==='mute'){this.settings.mute=!this.settings.mute;this.options('mute')}
+    else if(cmd==='reportFile'&&this.panelId==='runtime'){
+      const a=document.createElement('a')
+      try{
+        a.href=URL.createObjectURL(new Blob([$('reportBody').value],{type:'application/json'}))
+        a.download='Elsewhere-support.json';a.click()
+        setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+      }catch{
+        $('reportBody').select()
+        $('reportStatus').textContent='Download unavailable. Copy the selected report instead.'
+      }
+    }
     else if(cmd==='fullscreen'){
-      if(document.fullscreenElement)await document.exitFullscreen()
-      else await document.documentElement.requestFullscreen()
+      try{
+        if(document.fullscreenElement)await document.exitFullscreen()
+        else await document.documentElement.requestFullscreen()
+      }catch{
+        const notice=$('runtimeHint')
+        notice.hidden=false
+        notice.textContent='Fullscreen unavailable. Retry with the fullscreen button or stay in this window.'
+        if(g)g.message('Fullscreen unavailable. You can keep playing in this window.')
+      }
     }else if(cmd==='photo'&&k==='sky'&&g.mode==='explore'){
       this.show('photo');this.photo.sky.show(true)
     }else if(cmd==='use-sky'&&this.photo?.sky.apply()){
@@ -1035,22 +1158,26 @@ class App{
         if(this.panelId==='inspect'&&this.data===request){request.error=e.message;panel(this)}
       }
     }else if(cmd==='showPlace')this.show('atlas',{p:this.data.p})
+    else if(cmd==='markEntrance'&&this.panelId==='inspect'){
+      const arrival=this.data?.features?.[k]?.arrival
+      if(arrival){g.marker=arrival.p.slice();g.route=null;this.show('map')}
+    }
     else if(cmd==='markPlace'){g.marker=this.data.p;g.route=null;this.show('map')}
     else if(cmd==='locateAtlas')this.atlas.send('focus',{x:g.p[0],y:g.p[1]})
     else if(cmd==='pinAtlas'){
       const q=this.atlas.view
       g.marker=q.journey?.at(-1)||[q.x,q.y];g.route=q.journey;this.resume()
     }else if(cmd==='clearPin'){g.marker=g.route=null;this.map.clearAddress();this.map.draw()}
-    else if(cmd==='copyView'){
-      const note=$('mapNote'),link=flightURL(g,location.href)
+    else if(cmd==='copyView'&&g)this.show('shareView',{link:flightURL(g,location.href)})
+    else if(cmd==='copyLink'&&this.panelId==='shareView'){
+      const field=$('viewLink'),note=$('linkStatus')
       try{
-        await navigator.clipboard.writeText(link)
-        note.textContent='View copied · paste into New game to inspect this spot.'
+        await navigator.clipboard.writeText(field.value)
+        note.textContent='View copied. Paste it into New game to visit.'
       }catch{
-        const field=document.createElement('input')
-        field.type='text';field.value=link;field.readOnly=true
-        field.setAttribute('aria-label','View link · copy with Ctrl+C')
-        note.replaceChildren(field);field.select()
+        if(!field.isConnected)return
+        note.textContent='Use the Copy command or press Ctrl+C on the selected link.'
+        field.focus();field.select()
       }
     }
     else if(cmd==='findFuel'&&this.panelId==='map')await this.map.findFuel()
@@ -1109,6 +1236,8 @@ class App{
       e.preventDefault()
       this.graphicsLost=true
       this.benchmark?.flag('Graphics context lost')
+      this.gpuProbe?.reset('lost')
+      this.gpuProbe=null
       this.audio.active(false)
       this.keys.clear();this.input=input();this.wheel.reset();this.dragging=false
       if(this.game)releaseFocus(this.game)
@@ -1118,6 +1247,7 @@ class App{
       this.graphicsLost=false
       this.last=performance.now();this.frameTimes.reset()
       if(this.view)this.view.uniforms.mirrorOn.value=0
+      this.photo?.change()
       if(this.pointer.foreground)this.audio.active(true)
       $('graphicsPause').hidden=true
     })
@@ -1127,6 +1257,10 @@ class App{
     addEventListener('focus',()=>this.audio.active(!document.hidden))
     addEventListener('pageshow',()=>this.audio.active(!document.hidden))
     document.addEventListener('change',e=>{
+      if(this.panelId==='runtime'&&['reportIssue','reportSeed','reportMetrics'].includes(e.target.id)){
+        this.previewReport()
+        return
+      }
       if(this.panelId==='journal'&&e.target.id.startsWith('closet')){
         closetInput(this.game,e.target.id)
         return
@@ -1190,6 +1324,7 @@ class App{
       const file=e.target.files[0]
       if(!file)return
       try{
+        if(file.size>MAX_SAVE_BYTES)throw Error('Choose a world save no larger than 8 MiB.')
         const data=await readWorldSave(await file.text())
         this.show('runCopy',importOptions(data))
       }catch(e){this.show('importFailed',e.message)}finally{$('file').value=''}
@@ -1307,6 +1442,20 @@ class App{
       this.benchmark?.flag('Player input')
       this.keys.add(key)
       if(e.repeat)return
+      if(g.placement){
+        if(key==='Escape'||key==='Tab'){
+          e.preventDefault();delete g.placement;this.keys.clear()
+          g.message('Placement cancelled · kept in pack',2)
+        }else if(key==='KeyR'){
+          g.placement.turn=(g.placement.turn+(e.shiftKey?23:1))%24
+          refreshCamp(g)
+        }else if(key==='KeyE'||key==='Enter'){
+          e.preventDefault()
+          this.keys.delete(key)
+          this.place()
+        }
+        return
+      }
       if(g.serverReplica&&key==='KeyE'&&(g.passenger||e.shiftKey&&!g.driving&&g.peer?.car)){
         this.online.command({cmd:'rideAlong'})
         return
@@ -1332,6 +1481,9 @@ class App{
           if(!['KeyW','KeyA','KeyS','KeyD','KeyM','KeyJ','KeyK','Tab','KeyI'].includes(key))return
         }
       }
+      const slot=actionKeys.indexOf(key)
+      const campItem=slot<0?null:g.actionBar?.[slot]
+      if(isCampItem(campItem)&&g.bag[campItem]&&!(key==='KeyG'&&e.shiftKey)&&this.startPlacement(campItem))return
       if(this.online?.dedicated)this.online.command(keyAction(key,e.shiftKey))
       if(g.pilot&&!['Escape','KeyM','KeyN','KeyH','KeyP'].includes(key)){
         aircraftKey(g,key,this.input.yoke)
@@ -1354,23 +1506,8 @@ class App{
       }
       if(g.flight){
         if(key==='KeyV'){
-          const link=flightURL(g,location.href)
-          // Copy only when explicitly requested. A local file exports a fragment
-          // that can be pasted into New game without exposing a local path.
-          const text='View pinned · copy the address bar'
-          try{
-            history.replaceState(null,'',link)
-            g.message(text,4)
-          }catch{
-            this.show('pause')
-            window.prompt('Copy your flight link',link)
-            return
-          }
-          navigator.clipboard?.writeText(link).then(()=>{
-            if(this.game!==g||!g.flight)return
-            if(g.messages.at(-1)?.text===text)g.messages.pop()
-            g.message('Flight link copied · paste it into New game',3)
-          },()=>{})
+          if(!e.repeat)this.show('shareView',{link:flightURL(g,location.href)})
+          return
         }
         if(key==='KeyR')g.flight.level=!g.flight.level
         if(key==='Home'){e.preventDefault();recall(g)}
@@ -1490,6 +1627,14 @@ class App{
       this.audio.unlock()
       const locked=this.pointer.locked
       if(!locked){this.lock();this.dragging=true;this.dragDistance=0}
+      if(this.game.placement){
+        if(e.button===0){
+          if(locked)this.place()
+          else this.input.placeTap=true
+        }
+        if(e.button===2)delete this.game.placement
+        return
+      }
       if(this.game.pilot){
         if(e.button===2)this.input.yoke.look=true
         return
@@ -1510,6 +1655,10 @@ class App{
       if(e.button===2)pressFocus(this.game,'mouse',e.timeStamp)
     }
     addEventListener('mouseup',e=>{
+      if(e.button===0&&this.input.placeTap){
+        this.input.placeTap=false
+        if(this.playing&&this.game?.placement&&this.dragDistance<6)this.place()
+      }
       this.dragging=this.dragging&&!!e.buttons
       if(e.button===0){
         if(this.input.maybeTap&&this.dragDistance<6)this.input.tap=true
@@ -1562,7 +1711,7 @@ class App{
       i.jump=down('Space')
       g.rearView=down('KeyC')||!!pad?.rear
     }else g.rearView=false
-    i.hit=!!(i.tap||i.primary||i.shove||down('KeyT'))
+    i.hit=!g.placement&&!!(i.tap||i.primary||i.shove||down('KeyT'))
     const x=Number(down('ArrowRight'))-Number(down('ArrowLeft'))||pad?.yaw||0
     const y=Number(down('ArrowDown'))-Number(down('ArrowUp'))||pad?.pitch||0
     if(x||y){
@@ -1585,7 +1734,8 @@ class App{
     benchmarkCamera(g,b,elapsed)
     g.benchSeconds=Math.ceil(Math.max(0,20-elapsed))
     if(elapsed>=20){
-      this.result=b.report(g,this.metrics)
+      this.result=b.report(g,this.metrics,this.gpuProbe,this.view)
+      this.gpuProbe?.reset()
       this.benchmark=null;this.show('results');update('messages','')
     }
   }
@@ -1632,8 +1782,11 @@ class App{
         }
         if(g.dead)closeExpedition(g)
         else stepExpedition(g,dt)
+        if(g.placement)refreshCamp(g)
         const simulated=record?performance.now():0
-        view.draw(g,dt)
+        let graphics
+        if(this.gpuProbe)graphics=this.gpuProbe.draw(()=>view.draw(g,dt))
+        else view.draw(g,dt)
         const monitor=this.online?.monitor
         // The rest of the HUD runs at a lower cadence. Do not defer the
         // hit marker to that update, or re-run the minimap for every shot.
@@ -1663,7 +1816,7 @@ class App{
         const hud=record?performance.now():0
         if(this.playing&&(this.frame%3===0||g.driving||g.flight||g.pilot||g.trainTrip||g.waitingTerrain||this.tileStream.ready.length))this.stream()
         if(record&&this.playing)trace.record(g,view,this.tileStream,simulated-start,drawn-simulated,hud-drawn,
-          performance.now()-hud,mouse>0&&mouse<=drawn?drawn-mouse:null)
+          performance.now()-hud,mouse>0&&mouse<=drawn?drawn-mouse:null,graphics)
         if(this.benchmark&&this.playing)this.test(t)
       }else if(this.panelId==='contact'&&this.game&&this.game.talking){
         if(t-(this.lastDialogue||0)>30){

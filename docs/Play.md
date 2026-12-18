@@ -4,6 +4,20 @@
 
 The starts in this guide open on your computer with [the local server running](../README.md#run-locally). For the offline game, open **Postcards** or choose **New game** and paste a location link. Choose a [Postcard](Postcards.md) for a repeatable start or a [metro visit](Underworld.md#play) for a station or bunker.
 
+## Choosing a starting point
+
+New Survival runs check for a walk from your starting point to the supplies and then to the relay. When the approach is blocked, the game can move the new objective to a connected site. Existing missions keep their positions. A solo start in water, a substantial move from a requested point or an uncertain route offers **Start here**, **Try another street** or **Main menu** before saving. Trying a different street keeps your world, mode, outfit and rules.
+
+## If you are stuck
+
+Pause with **Esc** and choose **Stuck?**. The game first checks for a normal walking route, a door within reach or a safe dismount. With no way out it can offer a short move to clear, loaded ground on the same floor. Read the distance before confirming. The vehicle, its cargo, your supplies, mission and nearby infected stay in place. You receive no healing or protection. In a dedicated world the host repeats the check while the world continues to run.
+
+## Browser checks and diagnostics
+
+Open the game in a current desktop browser. It checks WebGL 2 limits, world workers, decompression and copying game state before starting. Keep hardware acceleration enabled. If graphics or workers are unavailable, use **Saved games** to export a matching survivor. Local files and HTTPS support the checksums needed for backup and import.
+
+**Settings → Browser & diagnostics** shows browser warnings and a report preview. Choose a symptom and inspect the text. The report includes build IDs, browser family, preset and capability status. The world seed and performance readings are optional while playing. **Save report** writes the displayed JSON to your device. Review it before sharing. It contains no saved progress or raw crash logs.
+
 ## Controls
 
 | Input | Action |
@@ -176,7 +190,7 @@ Use **S** in the standalone atlas or **L** in 3D to check what the surrounding l
 
 ## Interiors, weather and shelter
 
-To report a map issue, press **M** and choose **Copy view**, or press **V** in noclip. The link carries the exact seed, camera position, direction, field of view, game time and weather. Paste it into New game to inspect the same place in Exploration. It omits survivors, altered scenery, inventory and saved progress.
+To report a map issue, press **M** and choose **Copy view**, or press **V** in noclip. Review the link and choose **Copy link**. A local file shares just the fragment so the path stays private. The link carries the exact seed, camera position, direction, field of view, game time and weather. Paste it into New game to inspect the same place in Exploration. It omits survivors, altered scenery, inventory and saved progress.
 
 Local temperature and moisture affect rainfall, snow, thirst and cold exposure. Wear a coat, rest by a fire or find shelter to regain warmth. [Walk through snow on an alpine plateau](http://127.0.0.1:4173/#seed=Ember-Field&x=136000&y=1576000&z=17). The temperature in degrees Celsius is a game estimate from the map’s climate, time of day and weather.
 
@@ -193,6 +207,12 @@ Try [18 Ash Street in Wrenwall](http://127.0.0.1:4173/#seed=Hollow-18PWFT0&x=-37
 Check upstairs bathrooms for a working shower. With mains water and soap you can wash dirty clothing without spending bottled water. Dry it indoors or near a fire. Use cloth or linen and twine to mend worn garments.
 
 Close doors, board them up and build walls, stashes, bedrolls, campfires, rain collectors, garden plots and snares. Food can spoil. Improve eight skills through use. At a bench, chair or sofa, press **E** to sit, **Space** to rest for 30 minutes and **E** to stand. Each vehicle has a fitted interior. Get in from beside the door to see the full animation. Accelerating or moving off on foot takes priority. The survivor's hands follow the steering wheel and the driver's head follows the turn. Press **K** to freeze a pose and orbit the cab. A vehicle's boot keeps cargo when you park. Stop beside the car to access it on foot.
+
+Select a camp item in **Tab** or its action bar slot to preview it. The outline follows the exact footprint. Walk or look around to move it, press **R** or **Shift+R** to turn it 15° and read the prompt for any obstacle. Door boards follow the closed door you aim at. Confirm with **E**, **Enter** or a click. **Esc**, **Tab** or right click cancels and keeps the item. The game checks the spot again before spending anything.
+
+Face a camp object on the same floor. **E** recovers a wall, door boards or a hindrance mat. **Shift+E** packs an empty crate, cold campfire, unclaimed bedroll or emptied barrel. Bottle full litres first. Packing drains the last fraction. A planted plot and a bedroll anchoring a shelter stay in place. If your pack is full, the object stays where it is.
+
+Walls and floors block heat and cooking. To use a fire, stand within five metres with a clear path to the flame. A mat catches feet on its own surface. An infected on the other side of a solid wall or on the next floor cannot strike a barricade through it.
 
 Beds and bedrolls allow up to four hours of sleep. A seated rest lasts up to 30 minutes. Hunger and thirst pause while you sleep. Eat or drink before resting if either meter is at 12% or below. Cold or infection can still wake you early. The journal records why you woke. At rest while awake, food drops by about 0.46 percentage points per game hour and water by 0.61. Exertion and hot weather increase consumption. Fishing and travel also advance the clock. A fatal trip ends at the departure point. Fishing uses bait when you cast and awards a catch only if you survive.
 
@@ -273,6 +293,8 @@ At a working rail platform or ferry terminal, press **E** and pick a destination
 
 ## Worlds and saves
 
+**New game** creates another survivor. The same seed repeats the map. Paste a view link to request a particular position. Starts can move to nearby suitable ground. Use **Saved games** to resume an existing run. After a solo death, **New survivor** keeps the map, mode, rules and character model, rolls a new start and resets inventory and progress. **Next horde** continues the current run with another round.
+
 Explore **N → Places → Landforms** on `Halcyon` to visit [Brookfield Pinnacle and the disappearing stream](Geography.md#limestone-karst) or the [six tidal channels and barrier islands of Brierwood Delta](Geography.md#river-deltas-and-barrier-islands).
 
 Try **N → Places → City levels** on `Halcyon`. Choose **138 Kirkden Street** and **Travel here**. Follow the two flights through the split-level house to the raised garden, or inspect the [shared elevation model](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Elevations.md) and the map section.
@@ -282,5 +304,7 @@ The [map integration](Geography.md) uses the pinned [Elsewhere submodule](https:
 **Save and quit** waits for a confirmed write. If saving fails, you can resume, retry or export before leaving. **Continue** checks both the local checkpoint and the saved games list for the latest revision. If another tab has the survivor open, storage is only partly readable or the browser cannot lock the save, you can open a separate copy. Close the other tab and reopen the original to continue in the same slot.
 
 **Load file** offers to open the survivor as a separate copy. This also works for a backup exported before death. **Explore world only** starts a fresh character at the file’s map location. If the map opens but the survivor data is incompatible, you can choose to explore or cancel. Your existing survivors stay intact.
+
+**Export save** writes a local file named **Elsewhere-3D-backup.json**. It includes the map seed, location, inventory, journal and other progress. Keep it private. The export works from **Saved games** even without 3D graphics. A large run shows a reminder on pause from 6 MiB. Files up to 8 MiB use the original format. Larger documents are compressed without dropping progress and need a compatible game or viewer. The final JSON must still fit 8 MiB and the expanded document must fit 32 MiB. The browser may have less storage. If export fails, keep the local survivor and the last working backup. Avoid clearing browser data.
 
 Keep a copy of the game and atlas with your exported world. Each file records its world generator version. If the game asks for a matching build, open the saved HTML from that version and use **New game → Load file**. New local saves remember their map version. If you choose **Continue** after a map update, you can play a separate copy on the new map or keep the original for the matching game version. Older local saves without a recorded version still open on the current map.
