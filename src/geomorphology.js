@@ -58,6 +58,11 @@ export function formationReport(world,p){
       ['Local deposit',q.deposited.toFixed(2)+' m'],['Volume moved',Math.round(g.volume).toLocaleString('en-GB')+' m³'],
       ['Average displacement',g.runout.toFixed(1)+' m'],['Vertical drop',g.descent.toFixed(2)+' m'],
       ['Bulking factor',g.bulk.toFixed(2)],['Surface wetness',Math.round(q.moisture*100)+'%'])
+    if(g.settlement){
+      const {grade,front}=g.settlement
+      facts.push(['Loose layer',q.mobile.toFixed(2)+' m'],['Model grade',grade.toFixed(2)+' m/m'])
+      if(front!==null)facts.push(['Apron from centre',Math.round(front)+' m downslope'])
+    }
   }
   if(s.volume){
     const below=world.subsurfaceAt(...p)

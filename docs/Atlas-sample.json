@@ -1,7 +1,7 @@
 {
   "format": "atlas-survey/1",
-  "source": "f5824307df502c1e0d2f2e75e8cc2686376f6a2d",
-  "generator": "884ceed5ffb37d3868a8cabddc2d08171c68cf1460bba734669f23376b3d28af",
+  "source": "b0c10db06e92f53760b16ec6afafbe59943add7c",
+  "generator": "5e2e6e520851c735e12a4180f6ac241cac13a405cdc55f477d25d342825ba71b",
   "tolerance": {
     "xy": 0.005,
     "segment": 0.02,

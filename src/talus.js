@@ -4,14 +4,17 @@ import {runoutClasts} from '../Elsewhere/src/mass-movement.js'
 
 // A broken slab has one dominant bedding plane, a few fractured faces and
 // scree that follows the same grain. All stones share the sector's draw call.
-export function slab(m,p,y,r,axis,s,h,c,small){
+export function slab(m,p,y,r,axis,s,h,c,small,bed){
   const center=m.origin,v=normal(axis),steps=small?5:7
   const aspect=r(.55,.94),cut=r(.53,.86),skew=r(-.27,.27)
   const tilt=r(-.3,.34),slope=r(-.23,.26),phase=r(.12,1.16)
   const rings=[[],[],[]]
   const sample=(x,z,level)=>{
     const q=add(add(p,axis,(x+skew*level)*s),v,z*s*aspect)
-    const point=at(q,y+h*level)
+    // Bury the open base at every downhill corner, including a footprint
+    // straddling two height grids. Keep the crest and collision datum fixed.
+    const low=level<0&&bed?Math.min(y+h*level,bed(q)-.09):y+h*level
+    const point=at(q,low)
     return {point,n:norm([q[0]-p[0],(level-.27)*s*1.58,q[1]-p[1]]),level}
   }
   for(let i=0;i<steps;i++){
@@ -76,7 +79,7 @@ export function buildRunout(tile){
       const y=tile.h(p),direction=dir(angle)
       const colour=scale(brokenRock[b.rock],r(.78,1.14))
       const fine=radius<.44
-      slab(fine?tile.near:tile.base,p,y,r,direction,radius,height,colour,fine)
+      slab(fine?tile.near:tile.base,p,y,r,direction,radius,height,colour,fine,q=>tile.h(q))
       tile.shadows.push([p,radius*1.32,radius,angle])
       if(!fine){
         tile.solid(p,p,y-.1,height+.1,null,radius*.81)
@@ -85,4 +88,3 @@ export function buildRunout(tile){
     }
   }
 }
-

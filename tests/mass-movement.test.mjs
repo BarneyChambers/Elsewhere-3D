@@ -24,6 +24,13 @@ for(const [index,card] of cards.entries())test(card.model+' transports a cut and
   assert.ok(main.features.some(f=>f.formation?.part==='runout'&&!f.tags['change:profile']))
   assert.ok(s.slide.descent>0&&s.slide.volume>0)
   assert.ok(report.facts.some(([label])=>label==='Volume moved'))
+  if(s.slide.settlement){
+    assert.ok(report.facts.some(([label])=>label==='Loose layer'))
+    assert.ok(report.facts.some(([label])=>label==='Model grade'))
+    const q=formationSample(s,...s.p,s.level)
+    const copy=main.formations.find(f=>f.id===s.id)
+    assert.deepEqual(formationSample(copy,...s.p,s.level),q)
+  }
   assert.ok(sectionArt(card).includes('data-change'))
   assert.ok(Number.isFinite(surveyStart(card,true).view.alt))
   let cut=0,fill=0
@@ -60,4 +67,57 @@ test('a rockfall has one stable collision body for each substantial exposed bloc
     assert.ok(ids.includes(b.id))
     assert.ok(space.solid(b.p,space.ground(b.p),.15,1.7),b.id)
   }
+})
+
+test('runout clasts bury every basal corner into the pitched ground without shifting the crest',async()=>{
+  const {slab}=await import('../src/talus.js')
+  const {random}=await import('../src/geo.js')
+  const bed=([x,z])=>40+.67*x+.19*z
+  function draw(ground){
+    const points=[]
+    const mesh={origin:[0,0],indices:[],vertex(p,n,u,v){return points.push({p,v})-1}}
+    slab(mesh,[0,0],40,random(153),[1,0],2,.94,0xbbaa97,false,ground)
+    return points
+  }
+  const original=draw(),fitted=draw(bed)
+  let buried=0
+  for(const [i,{p,v}] of fitted.entries()){
+    if(v>=0)assert.deepEqual(p,original[i].p)
+    else{
+      assert.ok(p[1]<=bed([p[0],p[2]])-.089)
+      if(p[1]<original[i].p[1])buried++
+    }
+  }
+  assert.ok(buried>0)
+})
+
+test('Halcyon rockslide contact, clast ownership and heights survive unload, cold regeneration and sector transfer',()=>{
+  const id='formation/224/-175/rockslide'
+  const s=w.formation(id),p=formPoint(s,176,15)
+  const [i,j]=p.map(tile),space=new Space()
+  const builds=[]
+  for(const builder of [land,new Land(new World('Halcyon',{cacheScale:.1}))]){
+    const d=builder.generate(i,j,0)
+    const packet=structuredClone(d,{transfer:transferList(d)})
+    const field=packet.formations.find(q=>q.id===id)
+    assert.ok(field?.slide.settlement)
+    const q=formationSample(field,...p,s.level)
+    assert.ok(q.change>0&&q.mobile>.18)
+    space.add(packet)
+    const y=space.ground(p)
+    assert.ok(Math.abs(y-q.top)<.4,[y,q.top].join(' / '))
+    const blocks=runoutClasts(s).filter(b=>tile(b.p[0])===i&&tile(b.p[1])===j&&b.radius>=.44)
+    assert.ok(blocks.length>0)
+    const contacts=packet.solids.filter(t=>t.clast)
+    assert.deepEqual(contacts.map(t=>t.clast).sort(),blocks.map(b=>b.id).sort())
+    for(const b of blocks){
+      const c=contacts.find(t=>t.clast===b.id)
+      assert.ok(Math.abs(c.y+.1-space.ground(b.p))<.01)
+      if(b.height>.52)assert.ok(space.solid(b.p,space.ground(b.p),.15,1.7),b.id)
+    }
+    builds.push({y,heights:packet.heights,blocks,q})
+    space.remove(packet.key)
+    assert.ok(!space.get(p))
+  }
+  assert.deepEqual(builds[0],builds[1])
 })
