@@ -35,10 +35,11 @@ export function findsPanel(g,data){
   const copy=indices.length?'Addresses are copied when you pick up a paper. Search the marked shelf for the parcel.':'Look for letters, diaries, slides, postcards and tickets in houses, shops and stations. Take one to copy its address here.'
   return home+'<p class="note">'+copy+'</p><div class="logbook">'+indices.map(i=>sheet(g,g.finds[i],i)).join('')+'</div>'
 }
-export function album(g,selected){
+export function album(g,selected,online=false){
   const top=g.bag.camera?button('photo','Frame photo','camera','primary'):'<small>Look for a camera in a traveller’s home.</small>'
   return `<div class="split homeMark"><b>${esc(phrase('journal.prints','{count} of {limit} prints',{count:g.prints.length,limit:printLimit}))}</b> ${top}</div>`+
-    (!g.prints.length?'<p>A camera lets you keep the places you visit. Use it from your backpack or open Photo mode with '+keyText('photo')+'. Your prints stay in this save.</p>':
+    (online?'<p>Prints last for this visit only. Choose Save photo in Photo mode to keep a file on this device.</p>':'')+
+    (!g.prints.length?'<p>A camera lets you keep the places you visit. Use it from your backpack or open Photo mode with '+keyText('photo')+'.</p>':
       '<div class="albumGrid">'+g.prints.map((e,i)=>!validPrint(e?.jpeg)?'':`<article class="fieldPrint">
         <img src="${e.jpeg}" alt="${esc(e.where)}" loading="lazy" />
         <div>${byline(e)}<b>${Object.hasOwn(species,e.subject)?species[e.subject].label+' · ':''}${esc(e.weather)}</b></div>

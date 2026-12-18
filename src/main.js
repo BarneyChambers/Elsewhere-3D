@@ -785,7 +785,7 @@ class App{
     $('hud').hidden=true
     if(id==='photo'){
       $('panel').hidden=true;update('messages','')
-      this.photo=new Photo(this.game,this.view,data?.telephoto,data?.fieldLens)
+      this.photo=new Photo(this.game,this.view,data?.telephoto,data?.fieldLens,!!this.online)
       return
     }
     if(id==='atlas'){

@@ -303,12 +303,17 @@ export const printLimit=12
 export function validPrint(jpeg){
   return typeof jpeg==='string'&&jpeg.length>60&&jpeg.length<=28000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/u.test(jpeg)
 }
-export function keepPrint(g,jpeg,scene=g,seen=null){
+export function keepPrint(g,jpeg,scene=g,seen=null,onSaved){
   if(!g.bag.camera||g.prints.length>=printLimit||!validPrint(jpeg))return false
   const p=g.flight?.p||g.p
   if(seen)noteAnimal(g,seen,true)
   g.prints.push({...stamp(g,p),jpeg,time:scene.date,weather:scene.weather,day:scene.day,...(seen&&{subject:seen.a.kind})})
-  g.sound('shutter');g.onSave()
+  g.sound('shutter')
+  // A print belongs to this album immediately. A checkpoint can fail or be
+  // superseded independently. Never roll the album back or add a duplicate.
+  let write
+  try{write=g.onSave()}catch{}
+  Promise.resolve(write).then(ok=>onSaved?.(ok===true),()=>onSaved?.(false))
   return true
 }
 

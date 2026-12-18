@@ -140,7 +140,7 @@ function journal(app,g){
   if(group==='Boats')return tabs+boatBook(app,g)
   if(group==='Tapes')return tabs+deckPanel(app,g)
   if(group==='Wildlife')return tabs+wildlifePanel(app,g)
-  if(group==='Album')return tabs+album(g,app.selected)
+  if(group==='Album')return tabs+album(g,app.selected,!!app.online)
   let html
   if(group==='Condition'){
     const stats=['health','stamina','food','water','energy','warmth','mood','bleed','infection','illness','pain']

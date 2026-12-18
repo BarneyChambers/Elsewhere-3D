@@ -635,7 +635,7 @@ Resolve sound cues, spatial gain, the environmental sound field, engine audio an
 
 Draw the HUD and its panels, control cameras and optics, and save discoveries and prints. The shared style sheets also cover the title screen.
 
-- **Tests** [minimap](tests/minimap.test.mjs)
+- **Tests** [minimap](tests/minimap.test.mjs) · [photo recovery](tests/photo-recovery.test.mjs)
 - **Source** [control actions](src/control-actions.js) · [key bindings](src/key-bindings.js) · [input keys](src/input-keys.js) · [keyboard editor](src/key-editor.js) · [control labels](src/control-labels.js) · [control guide](src/control-guide.js) · [play glossary](src/play-glossary.js)
 - **Source** [effort](src/effort.js) · [display options](src/display-options.js) · [accessibility.css](src/accessibility.css) · [minimap](src/minimap.js) · [hud](src/hud.js) · [panels](src/panels.js) · [icons](src/icons.js) · [ui.css](src/ui.css) · [marquee.css](src/marquee.css) · [photo](src/photo.js) · [optics](src/optics.js) · [journal-panel](src/journal-panel.js)
 - **Source** [orbit](src/orbit.js) · [named messages](src/message-format.js)

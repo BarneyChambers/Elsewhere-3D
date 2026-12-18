@@ -266,11 +266,13 @@ On Windward Sound, compare the low causeway with the high crossing as the tide c
 
 ## Photography and free flight
 
-Press **K** to frame a photograph. **Save photo** exports a full-size image. With a camera in your pack, **Keep print** adds the location and a picture to **J** under **Album**. The album holds up to twelve prints.
+Press **K** to frame a photograph. **Save photo** exports a full-size image. With a camera in your pack, **Keep print** adds the location and a picture to **J** under **Album**. The album holds up to twelve prints. In multiplayer those prints stay on this device for the current visit only. Use **Save photo** before leaving to keep a file.
 
 For an overhead view, press **U** in Exploration. Use **Space** to rise, **C** to descend, the wheel to change speed and **R** to fly level. **Home** returns to takeoff. Press **U** again to land.
 
 Press **V** in free flight to copy a view for another player. Paste it into **New game** and choose Exploration to reopen the aerial view.
+
+If the browser cannot prepare a JPEG, choose **Retry photo** to keep the same frame. **Save previous photo** downloads the last picture that was ready before this attempt. Leaving Photo mode cancels the request. **In album** means a print was added in memory. If the local save is unconfirmed, pause and export a backup before leaving the game.
 
 [Photo mode](../src/photo.js) · [Free flight](../src/flight.js) · [View links](../src/main.js) · [Flight view tests](../tests/flight-view.test.mjs)
 

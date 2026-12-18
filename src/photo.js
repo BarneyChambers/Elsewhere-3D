@@ -9,7 +9,8 @@ import {esc,icon} from './icons.js'
 // The scene freezes at the current pose. Camera edits live in an ephemeral
 // object so leaving photo mode never changes the player's aim or game save.
 export class Photo{
-  constructor(game,view,telephoto=false,fieldLens=0){
+  constructor(game,view,telephoto=false,fieldLens=0,online=false){
+    this.online=online
     this.game=game;this.view=view
     this.scene=Object.create(game)
     this.scene.photo=this
@@ -36,9 +37,12 @@ export class Photo{
       ${game.bag.camera?'<button class="button" id="print">'+icon('camera')+'<span>Keep print</span></button>':''}
       <button class="button" id="photoReset">Reset</button>
       <a id="photoDownload" class="button primary" title="Save the scene without controls or game progress as a JPEG" download="Elsewhere-3D-photo.jpg">${icon('load')} Save photo</a>
-      <button class="button" id="retryPhoto" hidden>Photo failed · Retry</button>
+      <button class="button" id="retryPhoto" hidden>Retry photo</button>
+      <a id="photoPrevious" class="button" download="Elsewhere-3D-previous.jpg" hidden>Save previous photo</a>
+      <span class="photoStatus" id="photoStatus" role="status" aria-atomic="true"></span>
+      <span class="photoStatus" id="albumStatus" role="status" aria-atomic="true"></span>
       <button class="square" aria-label="Leave photo mode" data-do="close">${icon('x')}</button></div>`
-    $('retryPhoto').onclick=()=>this.change()
+    $('retryPhoto').onclick=()=>this.prepare(true)
     this.controls=['distance','lift','fov','blur']
     if(fixed){
       for(const el of [$('photo-distance').parentElement,$('photo-lift').parentElement,$('photoSubject'),$('photo-blur').parentElement.parentElement])el.hidden=true
@@ -134,68 +138,124 @@ export class Photo{
     if(!b)return
     const n=this.game.prints.length
     b.disabled=kept||n>=printLimit
-    b.querySelector('span').textContent=kept?'Saved · Journal / Album':n>=printLimit?'Album full':'Keep print · '+n+'/'+printLimit
+    b.querySelector('span').textContent=kept?'In album':n>=printLimit?'Album full':'Keep print · '+n+'/'+printLimit
+    b.title=n>=printLimit?'Remove a print in Journal / Album to make room.':this.online?'Prints stay on this device for this visit only.':''
   }
   print(){
-    // Read the game frame during the same WebGL draw, before the swap.
-    const canvas=document.createElement('canvas'),source=this.view.canvas
-    this.view.draw(this.scene,0)
-    const k=Math.min(360/source.width,216/source.height)
-    canvas.width=Math.max(1,Math.round(source.width*k));canvas.height=Math.max(1,Math.round(source.height*k))
-    const ctx=canvas.getContext('2d')
-    ctx.imageSmoothingQuality='high';ctx.drawImage(source,0,0,canvas.width,canvas.height)
-    let jpeg=canvas.toDataURL('image/jpeg',.78)
-    if(jpeg.length>28000)jpeg=canvas.toDataURL('image/jpeg',.48)
+    const status=$('albumStatus')
+    if($('print')?.disabled)return
+    const source=this.view.canvas
+    let jpeg
+    try{
+      // Read the game frame during the same WebGL draw, before the swap.
+      this.view.draw(this.scene,0)
+      const canvas=document.createElement('canvas')
+      const k=Math.min(360/source.width,216/source.height)
+      canvas.width=Math.max(1,Math.round(source.width*k));canvas.height=Math.max(1,Math.round(source.height*k))
+      const ctx=canvas.getContext('2d')
+      ctx.imageSmoothingQuality='high';ctx.drawImage(source,0,0,canvas.width,canvas.height)
+      jpeg=canvas.toDataURL('image/jpeg',.78)
+      if(jpeg.length>28000)jpeg=canvas.toDataURL('image/jpeg',.48)
+    }catch{
+      status.textContent='Could not read this frame. Try Keep print again or use Save photo.'
+      return
+    }
     const {cam,origin}=this.view,v=cam.position,m=cam.matrixWorld.elements
     const seen=inLens(this.game,[v.x+origin[0],v.z+origin[1]],v.y,[-m[8],-m[9],-m[10]],cam.fov,true)
-    if(keepPrint(this.game,jpeg,this.scene,seen)){
-      this.printState(true)
-      if(seen)$('print').querySelector('span').textContent='Saved · '+seen.label
+    const owner={}
+    const saved=ok=>{
+      if(this.online||this.kept!==owner)return
+      status.textContent=ok?'':'Print kept in memory. Save unconfirmed. Pause and export a backup before leaving.'
     }
-    else $('print').querySelector('span').textContent='Could not save'
+    if(!keepPrint(this.game,jpeg,this.scene,seen,saved)){
+      status.textContent=jpeg?.length>28000?'Print too large. Try a simpler frame or Save photo.':'No print added. Check your camera and album or use Save photo.'
+      return
+    }
+    this.kept=owner
+    this.printState(true)
+    if(seen)$('print').querySelector('span').textContent='In album · '+seen.label
+    status.textContent=this.online?'Kept for this visit only. Use Save photo for a lasting copy.':'Saving print…'
   }
   change(){
     this.printState()
-    this.dirty=true
+    this.prepare(false)
+  }
+  prepare(retry){
+    const link=$('photoDownload'),button=$('retryPhoto')
+    if(retry&&button.hasAttribute('aria-disabled'))return
     this.ticket++
-    const link=$('photoDownload')
-    link.removeAttribute('href');link.setAttribute('aria-disabled','true')
-    link.hidden=false
-    $('retryPhoto').hidden=true
+    clearTimeout(this.wait)
     clearTimeout(this.settle)
-    this.settle=setTimeout(()=>{this.exporting=true;this.dirty=true},130)
+    this.dirty=true
+    this.exporting=retry
+    link.removeAttribute('href');link.setAttribute('aria-disabled','true')
+    link.hidden=retry
+    button.hidden=!retry
+    if(retry){
+      button.setAttribute('aria-disabled','true')
+      $('photoStatus').textContent='Preparing photo…'
+    }else{
+      button.removeAttribute('aria-disabled')
+      $('photoPrevious').hidden=true
+      $('photoPrevious').removeAttribute('href')
+      $('photoStatus').textContent=''
+      this.settle=setTimeout(()=>{this.exporting=true;this.dirty=true},130)
+    }
+  }
+  failed(message){
+    this.exporting=false
+    clearTimeout(this.settle)
+    $('photoDownload').hidden=true
+    $('retryPhoto').hidden=false
+    $('retryPhoto').removeAttribute('aria-disabled')
+    $('photoStatus').textContent=message+' Retry or leave photo mode.'
+    if(this.url){
+      $('photoPrevious').href=this.url
+      $('photoPrevious').hidden=false
+    }
   }
   render(){
     if(!this.dirty)return
     this.dirty=false
     const view=this.view
-    view.draw(this.scene,0)
+    try{view.draw(this.scene,0)}
+    catch{this.failed('Could not draw this frame.');return}
     if(!this.exporting)return
     this.exporting=false
     const ticket=this.ticket
-    const failed=()=>{
-      if(ticket!==this.ticket)return
-      $('photoDownload').hidden=true
-      $('retryPhoto').hidden=false
+    let settled=false
+    const finish=(blob,message)=>{
+      if(settled||ticket!==this.ticket)return
+      settled=true
+      clearTimeout(this.wait)
+      if(!blob?.size||blob.type!=='image/jpeg')return this.failed(message||'Could not create a JPEG.')
+      let next
+      try{next=URL.createObjectURL(blob)}
+      catch{this.failed('Photo downloads unavailable.');return}
+      const link=$('photoDownload'),previous=$('photoPrevious'),retry=$('retryPhoto')
+      const focus=document.activeElement===retry||document.activeElement===previous
+      const old=this.url
+      link.href=this.url=next
+      link.hidden=false
+      link.removeAttribute('aria-disabled')
+      previous.removeAttribute('href')
+      previous.hidden=retry.hidden=true
+      retry.removeAttribute('aria-disabled')
+      $('photoStatus').textContent=''
+      if(focus)link.focus()
+      if(old)URL.revokeObjectURL(old)
     }
-    try{
-      view.canvas.toBlob(blob=>{
-        if(ticket!==this.ticket)return
-        if(!blob)return failed()
-        try{
-          const next=URL.createObjectURL(blob)
-          if(this.url)URL.revokeObjectURL(this.url)
-          const link=$('photoDownload')
-          link.href=this.url=next
-          link.removeAttribute('aria-disabled')
-        }catch{failed()}
-      },'image/jpeg',.965)
-    }catch{failed()}
+    this.wait=setTimeout(()=>finish(null,'Preparing this photo took too long.'),12000)
+    try{view.canvas.toBlob(blob=>finish(blob),'image/jpeg',.965)}
+    catch{finish(null,'The browser could not read the frame.')}
   }
   dispose(){
     this.ticket++
+    this.kept=null
+    clearTimeout(this.wait)
     clearTimeout(this.settle)
     if(this.url)URL.revokeObjectURL(this.url)
+    this.url=null
     this.view.camDistance=this.previous.distance
     this.view.lastHeight=this.previous.height
     this.view.cam.fov=this.previous.fov

@@ -72,6 +72,8 @@ h1,h2,h3{font-weight:600;line-height:1.08}
 .photoTools{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;align-items:center;background:#111916ef;padding:14px 17px;border:1px solid #ffffff27;cursor:auto}
 .photoTools label{display:grid;gap:4px;font-size:16px;padding-right:10px}
 .photoTools input[type=range]{width:min(12vw,160px);margin:0}
+.photoTools .photoStatus{max-width:32ch;line-height:1.35;text-wrap:pretty;overflow-wrap:anywhere}
+.photoTools .photoStatus:empty{position:absolute}
 #photoDownload{color:#161412;text-decoration:none}
 #photoDownload:not([href]){opacity:.55;pointer-events:none}
 #panel:has(.talk){place-items:center end;background:linear-gradient(90deg,transparent 28%,#0b100d6e 58%,#0b100df2 99%);backdrop-filter:none}
