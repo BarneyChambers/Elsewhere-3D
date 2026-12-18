@@ -106,6 +106,21 @@ The [interchange check](../tools/underworld-flow.mjs) sweeps an infected capsule
 
 In the 130-step Stonview replay on 18 December, the two seats shared 225 underground actors with the active player 51.372 m below the surface. The first shot hit an actor 18.936 m away. A single field reached the 16,384-cell limit. The check visited 23 containers and verified the last collected item was still absent after restoring the checkpoint.
 
+### Replaying a Survival journey
+
+The [route planner](../tools/underworld-route.mjs) supplies both the fixed-tick walk and the [socket exercise](../tools/net-journey.mjs). For focused checks use `pnpm test tests/net-journey.test.mjs tests/net-platform.test.mjs`. They cover both Halcyon routes, sight coverage and a four-seat fixture with scripted arrivals. The fixture exercises the real claim and shot handlers, reloads a shared SQLite checkpoint guest first and checks each survivor at the finish. It does not measure travel speed or network performance.
+
+The longer exercise starts an isolated loopback gateway and uses normal client controls after staging the starting point. These are optional local runs. `--tls` needs OpenSSL.
+
+```text
+node tools/net-sockets.mjs --tls --underground --players 4 --sustain --heap 1536
+node tools/net-sockets.mjs --tls --interchange --players 4 --rtt 100 --sustain --tunnelRestart --heap 1536
+```
+
+The first route visits both stationary trains between Woodchine and Lowthorpe. The second climbs out after visiting all three Stonview decks. Each client checks the level before advancing. Everyone contests one item of luggage and waits for a shared checkpoint. `--tunnelRestart` closes the gateway there, reopens the room from disk, verifies the stored deck and bags, then continues from the same route point. Restart time is reported separately from snapshot frequency.
+
+Inspect `journey.clients` for each traveller's first platform arrival, shot outcomes during the first 30 seconds below street level, distance, sectors, train visits and final position. `--sustain` adds a sample every ten seconds. An incomplete trip, failed claim, wrong floor, unexpected death or inconsistent arrival revision fails the exercise. Treat a failed trip as partial evidence even when the checkpoint passed.
+
 ## Current boundaries
 
 Each station has one headhouse, one ticket hall and up to three stacked island decks. The stopped escalators use the same continuous stair support. There are no working lifts, water simulation in flooded rooms, operating underground trains in Survival, curved side platforms, complete platform-edge hazards or bespoke mall and airport terminal interiors. Older Explore travel remains available at established stops. The architectural grammar varies a common circulation layout.

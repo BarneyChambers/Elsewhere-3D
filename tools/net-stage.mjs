@@ -7,7 +7,7 @@ import {openWorldStore} from './world-store.mjs'
 
 // Install ordinary generated, validated saves in the disposable world
 // before starting the gateway. The live run only uses client commands.
-export async function stageRoom(worldDir,game,players,position,setup){
+export async function stageRoom(worldDir,game,players,position,setup,prepareClients){
   const state=new SharedState(game)
   const engine=new WorldEngine(game,{bind:(role,g)=>state.bind(role,g)})
   const room=randomBytes(16).toString('hex')
@@ -27,6 +27,7 @@ export async function stageRoom(worldDir,game,players,position,setup){
     }
     const {personal,shared}=state.checkpointGroup()
     assert.equal(store.commitWorld(room,0,personal,shared),1)
+    if(prepareClients)await prepareClients(engine.terrain)
     return room
   }finally{engine.close();store.close()}
 }

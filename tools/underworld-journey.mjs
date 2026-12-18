@@ -2,37 +2,20 @@
 // Drive the dedicated simulation at 30 Hz. Only the terrain worker runs
 // asynchronously. No socket, render loop, fast travel or direct player moves.
 import assert from 'node:assert/strict'
-import {once} from 'node:events'
-import {World} from '../Elsewhere/src/world.js'
+import {plannedJourney,settleTerrain} from './underworld-route.mjs'
 import {CoopSession} from '../src/coop-session.js'
 import {Game} from '../src/game.js'
-import {add,centerBox,dist,heading,lerp,mix,sub,tileAt,unit} from '../src/geo.js'
+import {dist,heading,lerp,mix,sub,tileAt} from '../src/geo.js'
 import {pose,trackPeer} from '../src/peer-motion.js'
 import {readControls} from '../src/server-actions.js'
 import {makeFrame,applyFrame} from '../src/server-frame.js'
 import {SharedState,restoreState} from '../src/shared-state.js'
-import {stationPath,stationExitPath,stationTrainPath} from '../src/underworld-station.js'
 import {WorldEngine} from './world-engine.mjs'
 
 const config={seed:'Halcyon',mode:'explore',nonce:29}
-const world=new World(config.seed),net=world.underworld()
-const bore=net.tunnels.find(f=>f.id.endsWith('/underworld/8/bore3'))
-const {line,heights,from,to}=bore.underworld
+const {nodes:path,stations,centre,track,halfway}=plannedJourney(config.seed)
 const wire=x=>JSON.parse(JSON.stringify(x))
-function stop(id,side){
-  const marker=net.stations.find(s=>s.id===id)
-  const s=world.query(centerBox(marker.centre,8),19).find(f=>f.underworld?.id===id).underworld
-  const deck=s.platforms.findIndex(l=>l.line.id===line.id)
-  const stairs=stationPath(s),aisle=stationExitPath(s,deck,side),train=stationTrainPath(s,deck)
-  const join=stairs.findIndex(([p,y])=>dist(p,aisle[0][0])<.001&&Math.abs(y-aisle[0][1])<.001)
-  assert.ok(join>=0&&train.length>2)
-  const street=add(s.entry,unit(sub(s.entry,s.centre)),1.5)
-  return {s,path:[[street,s.ground],...stairs.slice(0,join+1),...train,...train.reverse(),...aisle]}
-}
-const first=stop(from,1),last=stop(to,-1)
-const path=first.path.concat(bore.p.map((p,i)=>[p,heights[i]]),last.path.reverse())
-const halfway=first.path.length+Math.floor(bore.p.length/2)
-const spawn={seed:config.seed,p:path[0][0],town:first.s.name,centre:first.s.centre,yaw:heading(sub(path[1][0],path[0][0]))}
+const spawn={seed:config.seed,p:path[0][0],town:stations[0],centre,yaw:heading(sub(path[1][0],path[0][0]))}
 const seats=['host','guest'].map((role,i)=>({
   role,profile:{name:i?'Oak':'Ash',outfit:i?'fisherman':'hiker'},delay:i*24,
   leg:1,metres:0,frames:0,stalled:0,sectors:new Set(),streamed:0,worst:0,offset:0
@@ -49,7 +32,7 @@ async function start(saved){
     const g=await engine.add(role,profile,file)
     assert.ok(dist(g.p,file.p)<.001)
     if(saved){
-      assert.equal(g.space.publicFloor(g.p,g.y)?.id,bore.id)
+      assert.equal(g.space.publicFloor(g.p,g.y)?.id,track)
       assert.ok(Math.abs(g.y-c.g.y)<.01&&dist(g.p,c.g.p)<.001)
     }else assert.ok(!g.space.metro(g.p,g.y))
     const client=new Game(spawn,config)
@@ -117,7 +100,7 @@ async function advance(hold=false){
   if(tick%3===0)for(const [i,c] of seats.entries())observe(c,seats[1-i])
   // The production stream integrates ready sectors on the next step. Wait
   // for generation here so CPU load never decides which tick gets the tile.
-  while([...engine.streams.values()].some(stream=>stream.pending))await once(engine.terrain.worker,'message')
+  await settleTerrain(engine.streams)
 }
 
 try{
@@ -129,7 +112,7 @@ try{
       for(let i=0;i<12;i++)await advance(true)
       checkpointTick=tick
       const {personal,shared}=state.checkpoint('host'),guest=state.checkpoint('guest',shared).personal
-      for(const file of [personal,guest])assert.equal(file.floor.id,bore.id)
+      for(const file of [personal,guest])assert.equal(file.floor.id,track)
       const saved=wire({host:personal,guest,shared})
       engine.close()
       await start(saved)
@@ -141,7 +124,7 @@ try{
     assert.ok(dist(c.g.p,path.at(-1)[0])<.2&&!c.g.space.metro(c.g.p,c.g.y))
     assert.ok(c.metres>900&&c.sectors.size>=8&&c.streamed>0&&c.frames>2000)
   }
-  console.log(JSON.stringify({from:first.s.name,to:last.s.name,checkpointTick,tick,
+  console.log(JSON.stringify({from:stations[0],to:stations[1],checkpointTick,tick,
     seats:seats.map(c=>({role:c.role,metres:+c.metres.toFixed(2),frames:c.frames,
       sectors:c.sectors.size,streamed:c.streamed,maxFloorError:+c.worst.toFixed(3),maxRouteError:+c.offset.toFixed(3)}))},null,2))
 }finally{engine?.close()}
