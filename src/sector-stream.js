@@ -159,7 +159,7 @@ export class SectorStream{
   }
   advance(view,detail){
     const g=this.game,r=this.radius,i=tile(g.p[0]),j=tile(g.p[1])
-    if(this.space!==g.space)return false
+    if(this.space!==g.space){this.close();return false}
     if(this.error)throw this.error
     this.detail=detail
     if(i!==this.i||j!==this.j){
@@ -181,9 +181,14 @@ export class SectorStream{
         const indexMs=performance.now()-start
         this.activation={indexMs,...view.addTile(data)}
         applied=true
-      }else if(this.space.sectors.size===(2*r+1)**2&&g.speed>=8){
-        const ahead=add(g.p,g.velocity,Math.min(1.25,110/g.speed))
-        if(Math.abs(tile(ahead[0])-x)<=r&&Math.abs(tile(ahead[1])-z)<=r){n++;continue}
+      }else{
+        if(this.space.sectors.size===(2*r+1)**2&&g.speed>=8&&!this.space.sectors.has(data.key)){
+          const ahead=add(g.p,g.velocity,Math.min(1.25,110/g.speed))
+          if(Math.abs(tile(ahead[0])-x)<=r&&Math.abs(tile(ahead[1])-z)<=r){n++;continue}
+        }
+        // Only an accepted tile transfers its sheet to the renderer.
+        // A turn, teleport or changed destination can invalidate a reply.
+        data.sheet?.close()
       }
       this.ready.splice(n,1)
     }

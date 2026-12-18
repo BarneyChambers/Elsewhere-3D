@@ -265,3 +265,40 @@ test('coarse requests avoid distant mesh work and keep restored broken geometry 
   assert(!find(2,0).coarse)
   assert(!find(1,1).coarse)
 })
+
+test('turning away frees a speculative bitmap once and never closes an accepted tile',async()=>{
+  for(const keep of [false,true]){
+    const {g,queue,view,worker,active}=moving()
+    let closed=0
+    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)if(i||j)g.integrate(flat(i,j))
+    worker.ask=async(op,{i,j})=>({...flat(i,j),sheet:{close(){closed++}}})
+    queue.advance(view,512)
+    await turn()
+    assert.equal(queue.ready.length,1)
+    queue.advance(view,512)
+    assert.equal(closed,0)
+    g.p=keep?[66,0]:[12,0]
+    g.speed=0;g.velocity=[0,0]
+    queue.advance(view,512)
+    assert.equal(closed,keep?0:1)
+    assert.deepEqual(active,keep?['3:0']:[])
+    queue.close()
+    queue.close()
+    assert.equal(closed,keep?0:1)
+    await turn()
+  }
+})
+
+test('replacing a space frees both waiting bitmaps at the first stream update',async()=>{
+  const {g,queue,view,worker}=moving()
+  const closed=[]
+  worker.ask=async(op,{i,j})=>({...flat(i,j),sheet:{close(){closed.push([i,j])}}})
+  queue.advance(view,1024)
+  await turn()
+  assert.equal(queue.ready.length,2)
+  g.space=world().space
+  assert.equal(queue.advance(view,1024),false)
+  assert.equal(queue.ready.length,0)
+  queue.close()
+  assert.equal(closed.length,2)
+})
