@@ -9,7 +9,7 @@ import {utilitiesIn,utilityGrade} from '../Elsewhere/src/utilities.js'
 import {ghostGround,ghostTownsIn} from '../Elsewhere/src/ghost.js'
 import {sampleWaterscape,waterscapeAt} from '../Elsewhere/src/waterscapes.js'
 import {canyonHeight,canyonIn,canyonSample} from '../Elsewhere/src/canyons.js'
-import {add,lerp,clamp,mix,GRID,HALF,SIZE,centerBox,hits,contains,segDist2,pad} from './geo.js'
+import {add,sub,dot,normal,unit,lerp,clamp,mix,GRID,HALF,SIZE,centerBox,hits,contains,segDist2,pad} from './geo.js'
 import {waterHeight,waterProfiles,localProfiles} from './basins.js'
 import {airfields,fieldHeight} from './airfield-grade.js'
 import {BuiltGround,gradeBlend as smooth,gradeStep as step,gradeEase as ease} from '../Elsewhere/src/grade.js'
@@ -54,6 +54,23 @@ export function slotBarrier(tile,site,rows){
       }
       prev={p,row}
     }
+  }
+}
+
+// The atlas gives both sides of a sector boundary the same top tread.
+// Match the pavement to the 10 × 4 m access kept clear by metroAccess,
+// feather the outer eight metres and preserve fixed building foundations.
+function gradeEntrance(s,x0,z0,heights,fixed){
+  const u=unit(sub(s.centre,s.entry)),v=normal(u)
+  const [x,z]=add(add(s.entry,u,3),v,1)
+  const left=Math.max(0,Math.ceil((x-15-x0)/stride)),right=Math.min(GRID,Math.floor((x+15-x0)/stride))
+  const top=Math.max(0,Math.ceil((z-15-z0)/stride)),bottom=Math.min(GRID,Math.floor((z+15-z0)/stride))
+  for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
+    const k=i+j*(GRID+1)
+    if(fixed[k]===2)continue
+    const offset=[x0+i*stride-x,z0+j*stride-z]
+    const d=Math.hypot(Math.max(0,Math.abs(dot(offset,u))-5),Math.max(0,Math.abs(dot(offset,v))-2))
+    if(d<9)heights[k]=mix(heights[k],s.ground,ease((9-d)/8))
   }
 }
 
@@ -200,6 +217,7 @@ export class Relief extends BuiltGround{
       if(low[i]<=high[i])heights[i]=clamp(heights[i],low[i],high[i])
       else heights[i]=(low[i]+high[i])*.5
     }
+    for(const f of fs)if(f.underworld?.station)gradeEntrance(f.underworld.station,x0,z0,heights,fixed)
     if(tile?.riverRows.length)carveRiver(tile,heights,fixed,roadway)
     if(tile?.crossings)bridgeApproaches(tile,heights,fixed)
     return heights

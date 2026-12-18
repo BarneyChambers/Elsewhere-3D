@@ -22,6 +22,11 @@ test('street props clear the oriented headhouse and pavement approach across sec
 const world=new World('Halcyon'),land=new Land(world)
 for(const [obstacle,id,centre] of [
   ['shallower railway','p0/0/0/underworld/9/stop23',[-4160.938,9150.33]],
+  ['river bridge abutment','p0/0/0/underworld/12/stop15',[767.013,-1999.132]],
+  ['estate wall','p0/0/0/metro/transit3.0/stop78',[-3526.594,9399.462]],
+  ['raised roadbed','p0/0/0/metro/transit3.0/stop30',[16010.512,2588.76]],
+  ['lower pavement','p0/0/0/metro/transit5.0/stop2',[23213.926,11455.448]],
+  ['steep approach','p0/0/0/metro/transit6.0/stop66',[1005.601,-3861.164]],
   ['lamp','p0/0/0/metro/transit6.0/stop86',[-4479.84,-10350.47]],
   ['garden fence','p0/0/34/underworld/0/stop5',[17582.53,1824369.35]]
 ])test('the metro stair is clear of the '+obstacle+' in both directions',()=>{

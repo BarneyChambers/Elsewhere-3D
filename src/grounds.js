@@ -1,4 +1,5 @@
 import {add,at,sub,dist,dist2,unit,normal,lerp,middle,clamp,hash,random,pad,hits,inShape,segDist2,segments,width,lane,vergeWalk,water} from './geo.js'
+import {metroAccess} from './roadside.js'
 import {boundary} from './boundaries.js'
 import {bench} from './streets.js'
 import {tree,bush} from './flora.js'
@@ -22,7 +23,7 @@ function allowance(tile,lot){
     }
   }
   return (p,margin=.22)=>{
-    if(!inShape(p,lot))return false
+    if(!inShape(p,lot)||metroAccess(tile,p,margin))return false
     for(const q of points)if(dist2(q,p)<(margin+.48)**2)return false
     for(const [a,b,r] of lines)if(segDist2(p,a,b)<(margin+r)**2)return false
     for(const f of areas){
