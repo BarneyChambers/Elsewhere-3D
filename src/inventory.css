@@ -394,3 +394,26 @@ body:has(.locker):has(#panel:not([hidden])) #messages{display:none}
  .weaponFile .gold{font-size:18px;padding:8px 10px}
 }
 .locker .riskNote{border-left:3px solid #efa264;padding:5px 10px;color:#ffd2a3;line-height:1.4;background:#38261c}
+/* Keep immediate single transfers next to a separate quantity control. */
+.amountRow,.depositRow{display:flex;gap:6px;align-items:center}
+.amountRow .item,.depositRow .deposit{flex:1;min-width:0}
+.amountRow .item>span,.vicTake>span{min-width:0;overflow-wrap:anywhere}
+.vicTake{min-width:0}
+.moveCount{font:600 15px/1.15 Barlow,sans-serif;color:#ffda92;background:#152c36;border:1px solid #ac9768;border-radius:4px;min-width:45px;padding:9px 6px;cursor:pointer}
+.moveCount:hover{background:#394e51}
+.vicRow .moveCount,.depositRow .moveCount{margin-right:4px}
+.moveQuantity{color:#f4efde;background:linear-gradient(145deg,#203843,#0e202b);border:1px solid #bfa77d;box-shadow:0 20px 72px #0009;width:min(430px,94vw);max-height:94dvh;padding:clamp(16px,4vw,28px);margin:auto;font:500 17px/1.35 Barlow,sans-serif}
+.moveQuantity::backdrop{background:#021018b8}
+.moveQuantity .eyebrow,.moveQuantity h2{overflow-wrap:anywhere}
+.moveQuantity h2{font:400 36px/1.1 var(--credit);margin:6px 0 12px;color:#fff3d4}
+.moveQuantity label{display:block;font-weight:600;margin-top:20px}
+.moveQuantity button,.moveQuantity input{font:600 18px/1.2 Barlow,sans-serif;color:#f8efdf;background:#182934;min-width:0;border:1px solid #a69872;border-radius:3px;min-height:45px;text-align:center}
+.moveQuantity button:not(:disabled){cursor:pointer}
+.moveQuantity button:hover:not(:disabled){border-color:#ffd991}
+.moveQuantity button:disabled{opacity:.55}
+.countAdjust{display:grid;grid-template-columns:44px minmax(3em,1fr) 44px minmax(50px,.65fr);gap:6px;margin:7px 0}
+.countAdjust input{width:100%;padding-inline:3px}
+.countAdjust input[aria-invalid=true]{border-color:#ffb495}
+#moveHint{color:#f7ce94;min-height:2.7em}
+.countActions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.moveQuantity .confirmCount{background:#f5b342;color:#21190e;border-color:#ffc978}

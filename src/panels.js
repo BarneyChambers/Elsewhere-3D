@@ -66,8 +66,9 @@ function displayBag(g,bag,code,context,source){
     const {label,price,status,tone}=appraise(g,k,context)
     const freshness=dates?.[k]?freshnessHours(g,fridge,dates[k])+' h left':''
     const note=[freshness,label,price===label?'':price,status!==label?status:'',itemMass(items[k].weight)].filter(Boolean).join(' · ')
-    return `<button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}">${stamp(k)}
-      <span>${esc(items[k].name)}<small>${esc(note)}</small></span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>`
+    return `<div class="amountRow"><button class="item searchItem" data-do="${code}:${k}" data-worth="${tone}" title="${esc(items[k].note)}">${stamp(k)}
+      <span>${esc(items[k].name)}<small>${esc(note)}</small></span><b>× ${bag[k]}</b>${icon(code==='stow'?'back':'arrow',17)}</button>
+      ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}">Qty</button>`:''}</div>`
   }).join('')||'<p class="note">Empty</p>'
 }
 const guideEntries=[
@@ -472,7 +473,7 @@ export function panel(app){
       body=camp+wreckStrip(g,f)+(car?(bike?'':gearStrip(g,car,a))+`<div class="vehicleService">${bike.electric?action('cell','Fit battery','bolt',car.fuel):bike.pedal?'':action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
         cooling+jobPanel(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}<div class="list">${displayBag(g,a,'take',context,f)}</div></section>
         ${f.storage?'<section><h3>Backpack · '+g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg</h3><div class="list">'+displayBag(g,g.bag,'stow',context)+'</div></section>':''}</div>`+
-        (f.storage?'<p class="note">Select an item to move one between storage and your backpack.</p>':'')+
+        (f.storage?'<p class="note">Select an item to move one, or choose Qty to move an exact amount.</p>':'')+
         actions(close,button('pack','Backpack','pack','','<kbd>I</kbd>'),f.fitting==='bench'?button('workbench','Craft here','craft'):'',f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary','<kbd>F</kbd>'))
       break
     }

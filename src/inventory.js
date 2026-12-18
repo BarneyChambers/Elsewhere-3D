@@ -1,3 +1,5 @@
+import {chooseAmount} from './quantity.js'
+import {moveAmount,transferPlan} from './transfer-plan.js'
 import {preparePanel} from './panel-focus.js'
 import {consumptionWarning} from './condition-guide.js'
 import {weaponRoom} from './weapon-room.js'
@@ -41,7 +43,7 @@ function priceSort(sort){
     `<button data-inv="sort:${key}" aria-pressed="${sort===key}" title="${key?'Highest coin value '+(key==='rate'?'per kilogram':'per item')+' first':'Closest containers first'}">${label}</button>`).join('')}</div>
     <span>${icon('coins',17)} ${sort==='rate'?'Coins/kg':'Coins each'}</span></div>`
 }
-function nearby(g,sources,valueOf,sort){
+function nearby(g,sources,valueOf,sort,selected){
   const sections=lootOrder(sources,valueOf,sort).map(({index,ids})=>{
     const {f,bag,distance}=sources[index]
     const storage=f.capacity?weight(bag).toFixed(1)+' / '+f.capacity+' kg':null
@@ -57,13 +59,15 @@ function nearby(g,sources,valueOf,sort){
           ${stamp(id)}<span>${esc(i.name)}<b>${amount(count)}</b><small><strong class="lootTag">${label}</strong> · ${text}${n<count?' · '+(n?n+' fit':'Full'):''}</small></span>
           <em class="vicBid">${unit?icon('coins',16):''}${amountLabel}</em>
         </button>
+        ${count>1?clickable('Qty','amount:'+index+':'+id,'Choose how many '+i.name+' to take from '+f.name,'moveCount'):''}
         ${fit?clickable('Equip','wear:'+index+':'+id,'Equip '+i.name+' from '+f.name,'smallGold'):''}
       </div>`
     }).join('')
     return `<section class="vicSource" data-source-id="${esc(f.id)}" ${f.storage?'data-zone="store" data-source="'+index+'"':''}>
       <div class="invSub"><strong>${esc(f.name||'Supplies')}</strong><small>${storage||distance.toFixed(1)+' m'}</small></div>
       ${rows}
-      ${f.storage?`<button class="deposit" data-inv="deposit:${index}">${icon('pack',15)} Stow selected item</button>`:''}
+      ${f.storage?`<div class="depositRow"><button class="deposit" data-inv="deposit:${index}">${icon('pack',15)} Stow selected item</button>
+        ${g.bag[selected]>1?clickable('Qty','storeAmount:'+index,'Choose how many '+items[selected].name+' to stow in '+f.name,'moveCount'):''}</div>`:''}
     </section>`
   }).join('')
   return sections||`<div class="noVic">${icon('compass',32)}<strong>Nothing in reach</strong><span>Move closer to supplies, furniture or a parked vehicle.</span></div>`
@@ -135,7 +139,7 @@ function inventoryHTML(g,state,near,selected,sort){
       <section class="vicinity invPane" data-zone="drop">
         <div class="invHead"><h2>Vicinity</h2>${available?clickable('Take all <kbd>F</kbd>','all','Take all nearby','gold'):'<small>Within 2.75 m</small>'}</div>
         ${available?priceSort(sort):''}
-        <div class="invScroll" id="nearList">${context.counter?'<button type="button" class="invButton gold tradeNow" data-do="exchange">'+stamp('coins')+' Trade at the counter</button>':''}${nearby(g,near,valueOf,sort)}</div>
+        <div class="invScroll" id="nearList">${context.counter?'<button type="button" class="invButton gold tradeNow" data-do="exchange">'+stamp('coins')+' Trade at the counter</button>':''}${nearby(g,near,valueOf,sort,selected)}</div>
         <div class="floorTarget" data-zone="drop">${icon('load',18)} Drag here to drop</div>
       </section>
       <section class="mannequin">
@@ -207,6 +211,30 @@ export function inventory(app){
     g.order=layout.order
     const [cmd,k,id]=key.split(':'),before=g.messages.at(-1)
     const f=sources[Number(k)]?.f
+    if((cmd==='amount'||cmd==='storeAmount')&&f){
+      const deposit=cmd==='storeAmount',item=deposit?selected:id
+      chooseAmount(g,f,sources[k].bag,item,deposit,n=>{
+        if(app.panelId!=='pack'||app.game!==g||!root.isConnected)return
+        const source=vicinity(g).find(s=>s.f.id===f.id)
+        if(!source){
+          inventory(app);notify('Source out of reach or empty');g.sound('deny');return
+        }
+        app.online?.command(packAction(deposit?'deposit':'take',item,source.f,false,n))
+        g.reveal(source.f)
+        const moved=moveAmount(g,source.f,item,n,deposit)
+        if(moved){
+          if(!deposit)g.cleanDrop(source.f)
+          app.selected=item;app.packChanged=true
+          g.order=packing(g).order
+        }else g.sound('deny')
+        inventory(app)
+        notify(g.messages.at(-1)?.text||'')
+      })
+      return
+    }
+    if(cmd==='deposit'&&!g.bag[selected]){
+      notify('Select a carried item to stow');g.sound('deny');return
+    }
     if(cmd==='armory'){
       root.oncontextmenu=root.onpointerdown=root.onpointerup=root.onpointermove=null
       weaponRoom(app,root,()=>inventory(app))
@@ -242,11 +270,14 @@ export function inventory(app){
       if(takeNearby(g,f.id,id,n,cmd==='wear')){
         app.selected=id
         if(cmd==='take'&&cell!==undefined)placeStack(g,id,cell)
-      }else g.sound('deny')
+      }else{
+        if(before===g.messages.at(-1))g.message(g.coopWorld?'Waiting for supplies':'Source out of reach or empty')
+        g.sound('deny')
+      }
     }
     if(cmd==='deposit'&&f?.storage&&g.bag[selected]){
       g.reveal(f)
-      if(!g.transfer(f,selected,1,true))g.sound('deny')
+      if(!moveAmount(g,f,selected,1,true))g.sound('deny')
     }
     if(app.panelId!=='pack')return
     if(cmd!=='pick'){app.packChanged=true;g.order=packing(g).order}
@@ -275,7 +306,7 @@ export function inventory(app){
     suppress=false
     if(e.button!==0||!e.isPrimary)return
     const origin=e.target.closest('[data-held],[data-loot],[data-shortcut]')
-    if(!origin)return
+    if(!origin||e.target.closest('.moveCount'))return
     cancel()
     const {held,loot,shortcut}=origin.dataset
     drag={held,loot,shortcut,source:origin.dataset.cell===undefined?undefined:Number(origin.dataset.cell),count:layout.groups.flatMap(group=>group.cells)[origin.dataset.cell]?.n,x:e.clientX,y:e.clientY,pointer:e.pointerId}
@@ -324,9 +355,11 @@ export function inventory(app){
       if(target.zone==='store'){
         const f=sources[target.source]?.f
         if(f?.storage){
-          app.online?.command(packAction('deposit',held,f,e.shiftKey,count??Math.min(g.bag[held],stackSize(held))))
           g.reveal(f)
-          if(!g.transfer(f,held,e.shiftKey?1:count??Math.min(g.bag[held],stackSize(held)),true))g.sound('deny')
+          const plan=transferPlan(g,f,g.cache[f.id],held,true)
+          const n=Math.min(plan.max,e.shiftKey?1:count??stackSize(held))
+          if(n)app.online?.command(packAction('deposit',held,f,e.shiftKey,n))
+          if(!moveAmount(g,f,held,n||1,true))g.sound('deny')
           app.packChanged=true;inventory(app);notify(g.messages.at(-1)?.text||'')
         }
       }

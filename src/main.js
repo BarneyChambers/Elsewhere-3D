@@ -39,6 +39,8 @@ import {showGarageStage} from './garage-stage.js'
 import {showPackStage} from './pack-stage.js'
 import {switchGun} from './field-kit.js'
 import {actionKeys,useAction,riskyShortcut} from './action-bar.js'
+import {chooseAmount} from './quantity.js'
+import {moveAmount,takeContainer} from './transfer-plan.js'
 import {rememberPanel,restorePanel,cyclePanel} from './panel-focus.js'
 import {editAction} from './inventory.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField} from './field-state.js'
@@ -833,11 +835,20 @@ class App{
   place(){
     if(confirmCamp(this.game,this.online))this.save()
   }
-  async cmd(raw){
+  async cmd(raw,amount){
     if(this.opening||this.panelId==='saving')return
     const [cmd,k]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
+    if(cmd==='takeAmount'||cmd==='stowAmount'){
+      if(this.panelId!=='loot')return
+      const source=this.data,deposit=cmd==='stowAmount'
+      chooseAmount(g,source,g.cache[source.id],k,deposit,n=>{
+        if(this.game===g&&this.panelId==='loot'&&this.data===source)
+          this.cmd((deposit?'stow:':'take:')+k,n).catch(err=>this.error(err))
+      })
+      return
+    }
     if(cmd==='use'&&isCampItem(k)){this.startPlacement(k);return}
-    if(g&&this.online?.dedicated&&cmd!=='closet')this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data))
+    if(g&&this.online?.dedicated&&cmd!=='closet')this.online.command(menuAction(cmd,k,cmd==='motors'?this.motors:this.data,amount))
     this.audio.unlock()
     if(!['take','stow','all','pack','craft','map','atlas','journal','photo','inspect'].includes(cmd))
       this.audio.play(cmd==='close'||cmd==='resume'?'back':'ui')
@@ -1124,8 +1135,8 @@ class App{
       if(this.data?.vehicle&&g.serviceVehicle(k,this.data)){this.save();panel(this)}
     }else if(cmd==='take'||cmd==='stow'||cmd==='all'){
       const c=this.data
-      if(cmd==='all')for(const [id,n] of Object.entries(g.cache[c.id]||{}))g.transfer(c,id,n)
-      else g.transfer(c,k,1,cmd==='stow')
+      if(cmd==='all')takeContainer(g,c)
+      else if(!moveAmount(g,c,k,amount??1,cmd==='stow'))g.sound('deny')
       if(!Object.keys(g.cache[c.id]||{}).length&&!c.storage){g.cleanDrop(c);this.resume()}
       else panel(this)
     }else if(cmd==='defaults'){Object.assign(this.settings,defaults);this.options();panel(this)}

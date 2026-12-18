@@ -107,6 +107,8 @@ Open **M** and select the plane icon to find an airfield. Fly four aircraft, fro
 
 [![Six wearable outfits, including a firefighter, a medieval knight, a hazmat responder and an inflatable T-Rex](docs/screens/wardrobe-lineup.jpg)](docs/Outfits.md)
 
+In the backpack or an open container, use **Qty** next to a stack to take or stow a chosen amount. Inspect the weight, capacity and remainder before confirming with **Enter**. **Max** picks the largest amount that fits. **Esc** cancels. When Take all leaves anything behind, free up room and try again.
+
 **Tab → Armoury** lets you inspect 190 numbered weapons and tools, plus the original guns. Fit a compatible optic and steady your aim by holding **Shift**. Enable **Combat kit & Armoury loans** to try one loan at a time, or scavenge your equipment in the world.
 
 **J → Condition → Wardrobe** lets you mix and dye individual pieces. Of [140 complete outfits](docs/Outfits.md), 120 are available immediately. Find the [other 20](docs/Outfits.md#rare-costumes) on rare infected, recover the costume and keep it in your pack. The [Wardrobe studio](docs/Wardrobe.md) previews all 369 pieces and six stages of infection.

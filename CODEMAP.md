@@ -97,6 +97,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Construct a regional house | [Atlas · architecture](https://github.com/BarneyChambers/Elsewhere/blob/main/src/architecture.js) → [regions](src/regions.js) → [buildings](src/buildings.js) → [house-trim](src/house-trim.js) → [windows](src/windows.js) → [interior](src/interior.js) | [regions](tests/regions.test.mjs) · [compact-homes](tests/compact-homes.test.mjs) · [interior](tests/interior.test.mjs) |
 | Place a shop and trade | [Atlas · commerce](https://github.com/BarneyChambers/Elsewhere/blob/main/src/commerce.js) → [companies](src/companies.js) → [shop-display](src/shop-display.js) → [trade](src/trade.js) → [trade-panel](src/trade-panel.js) | [shops](tests/shops.test.mjs) · [appraisal](tests/appraisal.test.mjs) |
 | Navigate a menu by keyboard | [input](src/main.js) → [focus](src/panel-focus.js) → [menus](src/panels.js) · [inventory](src/inventory.js) | [forward, reverse and restored focus](tests/panel-focus.test.mjs) |
+| Move a chosen quantity | [pack](src/inventory.js) · [loot](src/panels.js) → [quantity](src/quantity.js) → [capacity](src/transfer-plan.js) → [dedicated checks](src/server-actions.js) | [quantities](tests/quantity.test.mjs) |
 | Pack the inventory | [items](src/items.js) → [inventory](src/inventory.js) → [packing](src/packing.js) → [inventory-art](src/inventory-art.js) → [pack-stage](src/pack-stage.js) | [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs) |
 | Read the local minimap | [tiles](src/tiles.js) → [minimap](src/minimap.js) → [hud](src/hud.js) → [panels](src/panels.js) | [minimap](tests/minimap.test.mjs) |
 | Assign and save action bar slots | [inventory](src/inventory.js) → [action-bar](src/action-bar.js) → [survival](src/survival.js) → [main](src/main.js) → [hud](src/hud.js) → [survivor-save](src/survivor-save.js) | [action-bar](tests/action-bar.test.mjs) · [inventory](tests/inventory.test.mjs) |
@@ -460,13 +461,13 @@ Track the local relay, crew, conversations and partner movement, including trave
 
 Define goods and quantities, compute carried mass and stack limits, manage nearby supplies and present inventory, recipes and the workbench.
 
-- **Source** [inventory](src/inventory.js) · [inventory-art](src/inventory-art.js) · [inventory.css](src/inventory.css) · [items](src/items.js) · [goods](src/goods.js) · [packing](src/packing.js) · [pack-stage](src/pack-stage.js) · [vicinity](src/vicinity.js) · [panel focus](src/panel-focus.js)
+- **Source** [inventory](src/inventory.js) · [inventory-art](src/inventory-art.js) · [inventory.css](src/inventory.css) · [items](src/items.js) · [goods](src/goods.js) · [packing](src/packing.js) · [pack-stage](src/pack-stage.js) · [vicinity](src/vicinity.js) · [panel focus](src/panel-focus.js) · [quantity](src/quantity.js) · [transfer limits](src/transfer-plan.js)
 - **Source** [recipe-panel](src/recipe-panel.js) · [workshop](src/workshop.js) · [finds](src/finds.js) · [action-bar](src/action-bar.js)
 - **Source** [batch plans and workbenches](src/craft-plan.js)
 - **Tests** [batch plans](tests/craft-plan.test.mjs)
 - **Source** [trade recipes](src/trade-goods.js) · [gathering and lessons](src/trade-school.js) · [trail library](src/trail-library.js)
 - **Tests** [trade school](tests/trade-school.test.mjs) · [custom packs](tests/trail-library.test.mjs)
-- **Tests** [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs) · [action-bar](tests/action-bar.test.mjs) · [panel focus](tests/panel-focus.test.mjs)
+- **Tests** [inventory](tests/inventory.test.mjs) · [pack-stage](tests/pack-stage.test.mjs) · [action-bar](tests/action-bar.test.mjs) · [panel focus](tests/panel-focus.test.mjs) · [quantity](tests/quantity.test.mjs)
 
 ### Shops and deliveries
 

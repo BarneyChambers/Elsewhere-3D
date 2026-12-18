@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {flat,world} from './fixture.mjs'
+import {items} from '../src/items.js'
+import {moveAmount,transferPlan,takeContainer} from '../src/transfer-plan.js'
+import {readAmount} from '../src/quantity.js'
+import {action,packAction,menuAction} from '../src/server-actions.js'
+import {validateSurvivor} from '../src/survivor-save.js'
+
+function crate(){
+  const d=flat(),f={id:'box',name:'Dry box',kind:'crate',storage:true,p:[0,-1],y:.23}
+  d.containers.push(f)
+  const g=world({},d)
+  g.readyAtSpawn(false,true)
+  g.bag={};g.equip={};g.cache[f.id]={berries:15,water:2}
+  return {g,f}
+}
+test('whole quantities reject decimals, ambiguous text and counts above available room',()=>{
+  for(const input of ['',' 2','00','10.5','+3','-1','0','01','1e2','Infinity','10001','3 oz'])
+    assert.equal(readAmount(input,10000),0,input)
+  assert.equal(readAmount('18',17),0)
+  assert.equal(readAmount('18',18),18)
+  assert.equal(readAmount('10000',10000),10000)
+})
+test('bidirectional transfers across stacks keep perishables and saved quantities intact',()=>{
+  const {g,f}=crate(),expiry=g.clock+96
+  g.storedExpiry.box={berries:expiry}
+  assert.equal(transferPlan(g,f,g.cache.box,'berries').max,15)
+  assert.equal(moveAmount(g,f,'berries',13),13)
+  assert.equal(moveAmount(g,f,'berries',9,true),9)
+  assert.deepEqual(g.cache.box,{berries:11,water:2})
+  assert.equal(g.perishable.berries,expiry)
+  assert.equal(g.storedExpiry.box.berries,expiry)
+  const copy=validateSurvivor(g.snapshot())
+  assert.equal(copy.cache.box.berries+copy.bag.berries,15)
+  g.clock=expiry+1
+  assert.equal(moveAmount(g,f,'berries',1),0)
+  assert.equal(g.cache.box.spoiled,11)
+})
+test('storage limits, stale quantities, absent items and borrowed equipment refuse exact moves without partial mutation',()=>{
+  const {g,f}=crate()
+  g.bag={water:9}
+  g.cache.box={water:1}
+  f.capacity=3*items.water.weight
+  const capacity=transferPlan(g,f,g.cache.box,'water',true)
+  assert.equal(capacity.max,2)
+  assert.match(capacity.reason,/weight/)
+  for(const n of [0,3,10001,-1,.5,NaN,Infinity,'2'])assert.equal(moveAmount(g,f,'water',n,true),0)
+  assert.equal(g.bag.water,9)
+  assert.equal(g.cache.box.water,1)
+  assert.equal(moveAmount(g,f,'water',2),0)
+  assert.match(g.messages.at(-1).text,/changed/)
+  assert.equal(moveAmount(g,f,'water',2,true),2)
+  g.loan='water';g.loanCount=6;delete f.capacity
+  assert.equal(transferPlan(g,f,{},'water',true).max,1)
+  assert.equal(moveAmount(g,f,'water',2,true),0)
+  assert.equal(moveAmount(g,f,'water',1,true),1)
+  assert.equal(moveAmount(g,f,'water',1,true),0)
+  assert.equal(g.bag.water,6)
+})
+test('take all reports remaining items and can resume after freeing space',()=>{
+  const {g,f}=crate()
+  g.cache.box={water:80}
+  const n=takeContainer(g,f)
+  assert.ok(n>0&&n<80)
+  assert.equal(g.cache.box.water,80-n)
+  assert.match(g.messages.at(-1).text,new RegExp((80-n)+' left'))
+  assert.ok(g.give('water',-2))
+  assert.equal(takeContainer(g,f),2)
+  assert.equal(g.cache.box.water,78-n)
+})
+test('dedicated host checks count and live source for both the pack and the open container',()=>{
+  const {g,f}=crate()
+  const send=(kind,n)=>action(g,packAction(kind,'berries',f,false,n))
+  assert.ok(send('take',12))
+  assert.equal(g.bag.berries,12)
+  assert.ok(send('deposit',9))
+  assert.equal(g.bag.berries,3)
+  assert.ok(!send('take',13))
+  assert.ok(!send('deposit',-1))
+  assert.ok(!send('take',.2))
+  g.onPanel('loot',f)
+  assert.ok(action(g,menuAction('take','berries',f,6)))
+  assert.equal(g.bag.berries,9)
+  assert.ok(action(g,menuAction('stow','berries',f,4)))
+  assert.equal(g.bag.berries,5)
+  assert.ok(!action(g,{cmd:'take',k:'berries',source:f.id,count:'6'}))
+  g.p=[15,0]
+  assert.ok(!send('take',1))
+  assert.ok(!action(g,menuAction('stow','berries',f,2)))
+  assert.equal(g.cache.box.berries,10)
+})

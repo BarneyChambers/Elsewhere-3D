@@ -1,3 +1,4 @@
+import {moveAmount,takeContainer,validAmount} from './transfer-plan.js'
 import {recoverSurvivor} from './recovery.js'
 import {isCampItem} from './camp-plan.js'
 import {actionKeys,bindable,bindAction,useAction} from './action-bar.js'
@@ -98,13 +99,17 @@ const pack=new Set(['drop','stack','use','wear','take','deposit','all','bind','s
 export function keyAction(key,shift=false,choice){
   return keys.has(key)?{cmd:'key',k:key,shift:!!shift,...(key==='KeyE'&&choice!==undefined?{choice}:{})}:null
 }
-export function menuAction(cmd,k,data){
+export function menuAction(cmd,k,data,count){
   if(cmd==='motors'&&k==='spawn'&&data?.catalog)return {cmd:'spawnCar',model:data.model,scheme:data.preview?.scheme,...data.code&&{code:data.code},...data.stance&&{stance:data.stance}}
   if(cmd==='lift')return {cmd,k,source:data?.fixture?.id}
   if(cmd==='setup'&&k==='fit'&&data?.tuning)
     return {cmd,source:data.pump?.id,k:data.tuning.id,steps:data.tuning.draft}
   if(!menu.has(cmd))return null
   const message={cmd,k}
+  if((cmd==='take'||cmd==='stow')&&count!==undefined){
+    if(!validAmount(count))return null
+    message.count=count
+  }
   if(typeof data?.id==='string')message.source=data.id
   if(cmd==='bay'){
     message.source=data?.pump?.id
@@ -207,7 +212,7 @@ function keyboard(g,key,shift,choice){
   return true
 }
 function inventory(g,{kind,k,source,one,count,index}){
-  if(!pack.has(kind)||count!==undefined&&(!Number.isSafeInteger(count)||count<1||count>10000))return false
+  if(!pack.has(kind)||count!==undefined&&!validAmount(count))return false
   if(kind==='selectGun')return selectGun(g,k)
   if(kind==='all')return !!collectNearby(g)
   if(kind==='bind'){
@@ -225,12 +230,20 @@ function inventory(g,{kind,k,source,one,count,index}){
     const amount=kind==='drop'?1:Math.min(count??stackSize(k),stackSize(k),g.bag[k]||0)
     return !!g.drop(k,amount)
   }
+  if((kind==='take'||kind==='deposit')&&count!==undefined&&!one){
+    const f=vicinity(g).find(s=>s.f.id===source)?.f
+    if(!f||kind==='deposit'&&!f.storage)return false
+    g.reveal(f)
+    const moved=moveAmount(g,f,k,count,kind==='deposit')
+    if(moved&&kind==='take')g.cleanDrop(f)
+    return !!moved
+  }
   if(kind==='take'||kind==='wear')return !!takeNearby(g,source,k,one?1:10000,kind==='wear')
   if(kind==='deposit'){
     const f=vicinity(g).find(s=>s.f.id===source)?.f
     if(!f?.storage)return false
     g.reveal(f)
-    return !!g.transfer(f,k,one?1:Math.min(count??1,stackSize(k)),true)
+    return !!moveAmount(g,f,k,1,true)
   }
   return false
 }
@@ -321,8 +334,8 @@ export function action(g,m){
     if(cmd==='salvageWheel')return !!salvageWheel(g,f.id)
     if(cmd==='service')return !!f.vehicle&&Object.hasOwn(items,k)&&!!g.serviceVehicle(k,f)
     let moved=0
-    if(cmd==='all')for(const [item,n] of Object.entries(g.cache[f.id]))moved+=g.transfer(f,item,n)
-    else if(Object.hasOwn(items,k))moved=g.transfer(f,k,1,cmd==='stow')
+    if(cmd==='all')moved=takeContainer(g,f)
+    else if(Object.hasOwn(items,k))moved=moveAmount(g,f,k,m.count===undefined?1:m.count,cmd==='stow')
     g.cleanDrop(f)
     return !!moved
   }
