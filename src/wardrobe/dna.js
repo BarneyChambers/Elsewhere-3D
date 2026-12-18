@@ -1,4 +1,5 @@
 import {validDNA} from '../dna-format.mjs'
+import {buildFields,bodyTypes} from './physique.js'
 import {roll} from '../geo.js'
 
 // Channel positions 0..35 match portrait.js. Never reorder a released version.
@@ -13,7 +14,7 @@ export const fields=[
 ]
 export const groups={
   Look:[37,0,36,21,1,2,26,27],
-  Build:[26,27,28,29,30,41,42,43],
+  Build:buildFields,
   Face:[3,4,5,38,34,19,20,39,25,24,40],
   Eyes:[2,6,7,8,9,10,11,12,35],
   Profile:[13,14,15,16,17,18],
@@ -70,4 +71,13 @@ export function varyDNA(code,seed,profile,indices,locks,strength){
   }
   if(strength>0&&indices.includes(37)&&!locks.has(37))base.seed=seed
   return encodeDNA(base)
+}
+
+export function changeBuild(code,name,locks=new Set()){
+  if(!Object.hasOwn(bodyTypes,name))throw Error('Unknown physique')
+  const person=decodeDNA(code)
+  buildFields.forEach((index,i)=>{
+    if(!locks.has(index))person.values[index]=bodyTypes[name][i]
+  })
+  return encodeDNA(person)
 }

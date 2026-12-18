@@ -1,4 +1,5 @@
-import {fields,groups,profiles,generateDNA,encodeDNA,decodeDNA,varyDNA,cuts,pickIndex} from './dna.js'
+import {bodyTypes,buildFields} from './physique.js'
+import {fields,groups,profiles,changeBuild,generateDNA,encodeDNA,decodeDNA,varyDNA,cuts,pickIndex} from './dna.js'
 import {presets} from './catalogue.js'
 import {parseSurvivor} from './identity.js'
 import {haircuts} from './portrait.js'
@@ -15,6 +16,9 @@ export const editorHTML=`
   <div class="dnaBar">Variation <input type="range" aria-label="Variation" id="dnaAmount" min="0" max="100" value="100">
     <output id="dnaPercent">100%</output></div>
   <div class="dnaTabs">${Object.keys(groups).map(k=>button(k,k)).join('')}</div>
+  <label class="dnaBar" id="buildRow" hidden>Physique
+    <select id="dnaBuild" aria-label="Physique"><option value="" disabled>Custom</option>${options(Object.keys(bodyTypes))}</select>
+  </label>
   <div id="dnaRows"></div>
   <div class="dnaBar"><select id="dnaStage" aria-label="Infection preview">${options(['Healthy','Infected I','Infected II','Infected III','Infected IV','Infected V','Infected VI'])}</select>${button('shuffle','Shuffle group')}${button('reset','Reset group')}</div>
   <div class="dnaBar"><input id="dnaCode" aria-label="Survivor code" placeholder="Paste a survivor code">
@@ -50,8 +54,14 @@ export function mountEditor(fitting,app,stand){
     find('outfit').value=app.outfit=rig
     fitting.load(rig)
   }
+  const body=find('dnaBuild')
+  const showType=values=>{
+    body.value=Object.keys(bodyTypes).find(name=>buildFields.every((i,j)=>values[i]===bodyTypes[name][j]))||''
+  }
   const render=()=>{
     const {values}=decodeDNA(current())
+    find('buildRow').hidden=group!=='Build'
+    showType(values)
     for(const b of box.querySelectorAll('.dnaTabs button'))b.setAttribute('aria-pressed',String(b.dataset.edit===group))
     const female=app.outfit==='female-mechanic'
     const styles=haircuts(female),style=styles[pickIndex(values[21],styles.length)]
@@ -89,6 +99,13 @@ export function mountEditor(fitting,app,stand){
     view(true)
     render()
   }
+  body.onchange=()=>{
+    const name=body.value
+    change(changeBuild(current(),name,locks))
+    view(false)
+    render()
+    note.textContent=buildFields.some(i=>locks.has(i))?'Applied '+name+' to unlocked build controls.':'Applied '+name+'. Face and clothing kept.'
+  }
   fitting.refreshEditor=render
   const stage=find('dnaStage')
   const preview=()=>{
@@ -109,6 +126,7 @@ export function mountEditor(fitting,app,stand){
     const i=Number(e.target.dataset.trait),data=decodeDNA(current())
     data.values[i]=Number(e.target.value)
     change(encodeDNA(data),!gesture)
+    if(group==='Build')showType(data.values)
     gesture=true
     box.querySelector('[data-edit=undo]').disabled=false
     box.querySelector('[data-edit=redo]').disabled=true

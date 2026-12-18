@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute} from 'three'
 import {validDNA} from '../src/dna-format.mjs'
-import {generateDNA,encodeDNA,decodeDNA,varyDNA,profiles} from '../src/wardrobe/dna.js'
+import {generateDNA,encodeDNA,decodeDNA,varyDNA,profiles,changeBuild} from '../src/wardrobe/dna.js'
+import {buildFields,bodyTypes,physique} from '../src/wardrobe/physique.js'
 import {pursuitStyle} from '../src/infected-motion.js'
 import {identity,parseSurvivor} from '../src/wardrobe/identity.js'
 import {features} from '../src/wardrobe/portrait.js'
@@ -73,4 +74,29 @@ test('identity travels with first profile and survives a movement-only row',()=>
   const previous={},first=packPeer(peer,previous,false),next=packPeer(peer,previous,false)
   assert.ok(!JSON.stringify(next).includes(dna))
   assert.equal(unpackPeer(next,2,3,unpackPeer(first,1,2)).dna,dna)
+})
+
+test('changing build preserves the seed, all other fields and locked proportions',()=>{
+  const builds=Object.keys(bodyTypes),locks=new Set([26,30,42])
+  assert.equal(buildFields.length,8)
+  assert.equal(new Set(buildFields).size,8)
+  for(const seed of [0,1345,0xffffffff]){
+    const code=generateDNA(seed),before=decodeDNA(code)
+    for(const build of builds){
+      for(const locked of [new Set(),locks]){
+        const value=changeBuild(code,build,locked),after=decodeDNA(value)
+        assert.equal(after.seed,before.seed)
+        assert.equal(value.length,code.length)
+        assert.equal(changeBuild(value,build,locked),value)
+        after.values.forEach((v,i)=>{
+          const at=buildFields.indexOf(i)
+          assert.equal(v,at<0||locked.has(i)?before.values[i]:bodyTypes[build][at])
+        })
+        if(!locked.size)for(const female of [true,false]){
+          assert.deepEqual(physique(seed,female,after.values),physique(seed,female,undefined,build))
+        }
+      }
+    }
+    assert.throws(()=>changeBuild(code,'constructor'),/Unknown physique/)
+  }
 })

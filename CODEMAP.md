@@ -376,6 +376,7 @@ The wardrobe takes sector metadata through weighted clothing selection and valid
 
 - **Docs** [Survivor studio](docs/Survivor-studio.md) · [character provenance](docs/Character-provenance.json)
 - **Source** [DNA format](src/dna-format.mjs) · [editor](src/wardrobe/editor.js) · [traits](src/wardrobe/dna.js) · [identity](src/wardrobe/identity.js) · [morph fields](src/wardrobe/morph.js)
+- **Source** [physique profiles and fit](src/wardrobe/physique.js)
 - **Tests** [DNA and deformation](tests/dna.test.mjs)
 - **Tools** [character validation](tools/check-characters.mjs)
 - **Source** [venue catchments](src/wardrobe/sites.js)
