@@ -10,6 +10,8 @@
     "review:assets": "node tools/asset-review.mjs",
     "motors": "node tools/motor-pool.mjs",
     "boats": "node tools/boat-studio.mjs",
+    "boats:trial": "node tools/sea-trial.mjs",
+    "boats:survey": "node tools/boat-survey.mjs",
     "wardrobe": "node tools/wardrobe.mjs",
     "guide": "node tools/field-guide.mjs",
     "wiki": "node tools/wiki.mjs",
