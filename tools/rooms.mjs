@@ -1,6 +1,7 @@
 import {randomBytes} from 'node:crypto'
 import {createRequire} from 'node:module'
 import {WebSocket,WebSocketServer} from 'ws'
+import {validDNA} from '../src/dna-format.mjs'
 import {startRoom} from './dedicated-room.mjs'
 
 const id=bytes=>randomBytes(bytes).toString('hex')
@@ -91,7 +92,7 @@ function reject(ws,message,code){
   ws.close(1008,'Room unavailable')
 }
 function seat(role,member){
-  const profile=member&&{name:member.name.trim(),outfit:member.outfit}
+  const profile=member&&{name:member.name.trim(),outfit:member.outfit,...member.dna&&{dna:member.dna}}
   return {role,profile,token:id(32),socket:null,timer:null}
 }
 
@@ -179,6 +180,7 @@ export function attachRooms(server,{origin,hostKey,tunnel,maxRooms=100,graceMs=4
       return reject(ws,'World generator versions differ. Reload Elsewhere 3D.')
     if(!['host','join','resume'].includes(m.type)||typeof m.build!=='string'||!/^[a-f0-9]{64}$/.test(m.build))
       return reject(ws,'Reload the game and try again.')
+    if(m.dna!==undefined&&!validDNA(m.dna))return reject(ws,'Invalid survivor DNA.')
     const returning=store&&m.type==='host'&&invite(m.room)
     if(!returning&&m.type!=='resume'&&(!text(m.name,24)||!outfits.includes(m.outfit)))
       return reject(ws,'Choose a name up to 24 characters and a valid outfit.')

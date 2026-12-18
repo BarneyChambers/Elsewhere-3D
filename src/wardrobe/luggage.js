@@ -1,3 +1,6 @@
+import {Form,ring,signed,v} from '../infected-form.js'
+import {onChest} from './panels.js'
+import {sew,panelPoint} from './stitch.js'
 import {scale} from '../geo.js'
 
 const chest='Spine02',hip='Hips',arm='LeftForeArm',both=[-1,1]
@@ -238,29 +241,90 @@ const packs={
   }
 }
 
-// Satchels hang at the left hip, with a diagonal strap carried high
-// over the opposite shoulder. The small purse sits under the elbow.
+// Hang the bag diagonally against the front of the hip. Its old square
+// lid crossed the forearm during pursuit, particularly on broad builds.
 function shoulder(b,c,w,h,d,y,style){
-  const x=195,z=51,front=z+d,dark=scale(c,.68)
-  strap(b,dark,style==='purse'?19:39,[[x,y,-27],[111,1112,-143],[-12,1292,-162],[-86,1399,-143],
-    [-113,1457,-39],[-108,1441,78],[-58,1331,172],[39,1240,171],[63,1173,164],[153,1042,137],[x,y,74]])
-  b.flex=.19
-  b.loft(hip,c,[[y-h,w*.86,d*.83,x,z,dark],[y-h+16,w,d,x,z],
-    [y-38,w+3,d+5,x,z],[y,w,d,x,z]],12,.49)
+  const dark=scale(c,.66),highlight=scale(c,1.24),brim=d*.345
+  const purse=style==='purse',hard=style==='tackleBox'
+  const x=purse?113:94,z=brim+117
+  const at=(u,h,v)=>[x+.855*u+.519*v,y+h-.057*u,z-.519*u+.855*v]
+  if(!b.far){
+    // Lay the strap on the dressed body, including the changing angle at
+    // the collar. At the flank its width runs fore to aft.
+    const width=purse?10:16
+    const end=(s,k)=>at((w-12)*s-width*.67*s*k,-6,-5)
+    const path=[
+      k=>end(-1,k),
+      ...[1106,1154,1197,1238,1277,1313,1345,1374,1396,1416].map(y=>
+        k=>onChest(b,27-(y-1106)*.403+k*width,y,10)),
+      ...[[-104,1441,78],[-109,1455,34],[-106,1456,-17],[-100,1441,-69]]
+        .map(([x,y,z])=>k=>[x+k*width,y,z])
+    ]
+    const sample=point=>[-1,0,1].map(k=>b.add(chest,dark,...point(k),k?.84:1.1))
+    const rows=path.map(sample)
+    // Continue around the far side on the actual triangle grid. Gradually
+    // turn the strip's cross-section vertical as it wraps under the elbow.
+    const back=[[.307,1411],[.351,1360],[.408,1308],[.467,1260],[.54,1212],
+      [.613,1173],[.705,1141],[.789,1118],[.873,1101],[.95,1088],[1.025,1080],[1.102,1064],[1.161,1052]]
+    for(const [u,h] of back){
+      const body=b.outer?.ys[0]<h?b.outer:b.base
+      if(!body){
+        const a=Math.PI*(u-.5)
+        rows.push(sample(k=>[169*Math.sin(a)+width*k,h,-149*Math.cos(a)]))
+        continue
+      }
+      const flat=Math.min(1,Math.max(0,(u-.42)*2))
+      rows.push([-1,0,1].map(k=>panelPoint(b,body.grid,1,u+width*(.0021-.00156*flat)*k,
+        h+width*k*(.5+.47*flat),dark,7)))
+    }
+    rows.push(sample(k=>end(1,k)))
+    const along=v(),across=v()
+    rows.forEach((row,i)=>{
+      const a=rows[Math.max(0,i-1)],d=rows[Math.min(rows.length-1,i+1)]
+      across.subVectors(b.points[row[2]],b.points[row[0]])
+      row.forEach((j,k)=>{
+        along.subVectors(b.points[d[k]],b.points[a[k]])
+        b.normals[j].crossVectors(across,along).normalize()
+      })
+      if(i)b.join(rows[i-1],row,true)
+    })
+  }
+  const start=b.rig.length
+  b.flex=.12
+  const contour=(Y,m,col)=>ring(b.count(16,10,6),(u,v)=>
+    b.add(hip,col,...at(w*m*signed(u,hard?.31:.51),Y,brim*m*signed(v,.42)),.88+.12*v))
+  const bands=[contour(-h,.81,dark),contour(-h+12,.97,c),contour(-h*.51,1,c),
+    contour(-19,1.015,c),contour(1,.95,dark)]
+  Form.prototype.loft.call(b,bands)
+  const tab=(color,u,h,depth,width,height)=>b.patch(hip,color,
+    [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,d])=>at(u+width*a*.5,h+height*d*.5,brim+depth)))
   if(style==='tote'){
-    b.tube(hip,dark,[[x-42,y,front],[x-31,y+73,front],[x+29,y+73,front],[x+44,y,front]],8)
-    b.patch(hip,leather,[[x-53,y-62,front+6],[x+56,y-66,front+6],[x,y-134,front+7]])
+    b.tube(hip,dark,[at(-42,0,brim),at(-31,73,brim),at(29,73,brim),at(44,0,brim)],7)
+    b.patch(hip,leather,[at(-53,-62,brim+6),at(56,-66,brim+6),at(0,-134,brim+7)])
   }else{
-    b.box(hip,dark,x,y-31,z,w*2+8,66,d*2+14)
-    b.box(hip,style==='mailBag'?lemon:brass,x,y-62,front+13,w*.82,31,9)
+    const flap=[[-1,.94,-5],[-24,.99,3],[-57,.88,6],[-68,.72,4]].map(([y,m,d])=>
+      [-1,-.69,0,.69,1].map(k=>b.add(hip,y===-68?dark:c,...at(k*w*m,y+10*k*k,brim+d-8*k*k))))
+    flap.forEach((row,i)=>{
+      for(const [k,j] of row.entries())b.normals[j].set(.43+.055*k,.31-.154*i,.86).normalize()
+      if(i)b.join(flap[i-1],row,true)
+    })
+    if(b.close){
+      const pipe=[-1,-.71,0,.71,1].map(k=>at(k*w*.78,10*k*k-61,brim+7-8*k*k))
+      b.tube(hip,highlight,pipe,1.65,4)
+    }
+    tab(style==='mailBag'?lemon:brass,0,-63,10,w*.51,21)
   }
   if(style==='aidBag'){
-    b.box(hip,bone,x,y-127,front+7,86,86,12)
-    b.box(hip,red,x,y-127,front+15,68,24,8)
-    b.box(hip,red,x,y-127,front+15,24,68,8)
+    tab(bone,0,-128,7,83,83)
+    tab(red,0,-128,10,67,22)
+    tab(red,0,-128,11,22,67)
   }
-  if(style==='tackleBox')for(const s of both)b.box(hip,steel,x+48*s,y-69,front+9,21,79,14)
-  if(style==='satchel')b.box(hip,leather,x,y-78,front+8,29,131,11)
+  if(hard)for(const s of both)tab(steel,48*s,-69,12,21,79)
+  if(style==='satchel'){
+    tab(leather,0,-81,12,19,115)
+    b.ball(hip,brass,...at(0,-63,14),5,5,4,6)
+  }
+  attach(b,start,hip)
   b.flex=0
 }
 const bags={
@@ -311,14 +375,25 @@ const gear={
     b.box(chest,leather,-121,1335,186,182,49,61,.12,0,-.11)
   },
   toolRig(b,c){
-    b.loft(hip,c,[[961,192,156],[1021,189,153]],16,.8,0)
+    if(b.outer?.grid)for(const q of [0,1])sew(b,b.outer.grid,c,
+      [[964,0,1,4,scale(c,.6)],[971,0,1,8],[1013,0,1,8],[1021,0,1,5,scale(c,.7)]],q)
+    else b.loft(hip,c,[[961,192,156],[1021,189,153]],16,.8,0)
+    const dark=scale(c,.66),tab=scale(c,1.21)
     for(const s of both){
-      b.box(hip,scale(c,.69),143*s,912,123,137,181,78,0,s*.38)
-      b.box(hip,c,152*s,926,158,125,74,31,0,s*.38)
-      b.tube(hip,s>0?steel:leather,[[s*125,870,153],[s*167,1121,159]],16)
+      const u=133*s
+      b.loft(hip,c,[[819,37,23,u,137,dark],[833,57,36,u,138],[882,68,43,u,133],
+        [932,69,41,u,130],[973,62,34,u,128,dark],[998,52,25,u,126]],12,.64)
+      b.loft(hip,tab,[[877,42,12,u,170,dark],[888,54,15,u,166],[929,59,18,u,161],[941,58,13,u,160,dark]],12,.67)
+      if(!b.far){
+        for(const dx of [-34,34])b.ball(hip,brass,u+dx,919,178,5,5,4,6)
+        b.tube(hip,dark,[[u-s*26,936,162],[u-s*24,980,157],[u-s*21,1008,136]],11)
+      }
+      b.tube(hip,s>0?steel:leather,[[s*119,954,155],[s*167,1121,159]],12)
     }
-    b.box(hip,steel,-172,1111,162,142,45,46,0,.21,.13)
-    b.box(hip,orange,163,1091,156,44,109,48,0,0,-.19)
+    b.tube(hip,steel,[[-136,1117,165],[-183,1110,157],[-200,1107,155],[-223,1103,152]],21,8)
+    b.tube(hip,steel,[[-164,1113,159],[-111,1117,165],[-90,1100,167]],10)
+    b.tube(hip,orange,[[148,1053,159],[168,1127,161]],19,8)
+    b.tube(hip,ink,[[163,1108,160],[168,1129,161]],20,8)
   },
   badgePass(b,c){
     necklace(b,c,1295,168)

@@ -12,8 +12,8 @@ const inventoryId=(g,slot)=>g.equip?.[slot]
 // Keep changes in the saved appearance separate from the inventory. A
 // purchased, scavenged or crafted piece wins its slot while worn. A sealed
 // suit hides incompatible loose pieces without dropping or duplicating them.
-export function visibleWardrobe(g){
-  const base=g.wardrobe
+export function visibleWardrobe(g,fallback){
+  const base=g.wardrobe??fallback
   if(!base)return
   let key=''
   for(const slot of worn){

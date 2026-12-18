@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Infected · Elsewhere 3D</title>
+<style>/*fonts*/</style>
+<body>
+<header>
+  <div class="brand"><svg width="35" height="42" viewBox="0 0 35 42" fill="currentColor" aria-hidden="true"><path d="M9 5 16 3 6 37 1 40ZM20 3 27 1 15 38 10 39ZM29 6 35 4 23 35 18 39Z"/></svg>
+    <div><small>ELSEWHERE 3D</small><h1>INFECTED</h1></div>
+  </div>
+  <nav aria-label="View">
+    <button id="line" aria-pressed="true">Line-up</button>
+    <button id="solo" aria-pressed="false">Solo</button>
+    <button id="match" aria-pressed="false" title="Show each build with the selected face and clothes">Match looks</button>
+  </nav>
+  <div class="groups">
+    <button id="street" title="Draw a new group from the street population"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c5 0 7 12 12 12h4m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c1-2 2-3 4-3h3m-3-3 3 3-3 3"/></svg>Street sample</button>
+    <button id="next" class="amber"><span>Next five</span> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></button>
+  </div>
+</header>
+<main>
+  <div id="world">
+    <div class="lamp"></div>
+    <div class="ground"></div>
+    <div class="grain"></div>
+    <canvas id="view" tabindex="0" aria-label="3D infected line-up. Drag to turn, use the wheel to zoom and Shift-drag to pan."></canvas>
+    <div class="stamp"><span id="set"></span><span id="message"></span></div>
+    <div id="range"></div>
+    <div id="busy" role="status">Fitting the line-up…</div>
+  </div>
+  <div id="tags" role="group" aria-label="Choose a character"></div>
+  <div class="controls">
+    <div class="movement">
+      <button id="pause" title="Pause or play motion" aria-pressed="false">Pause</button>
+      <label><span class="sr">Motion</span><select id="action" aria-label="Motion">
+        <option value="Idle_Loop">Standing</option><option value="Zombie_Idle_Loop">Infected idle</option>
+        <option value="Zombie_Walk_Fwd_Loop">Shamble</option><option value="chase">Pursuit</option>
+        <option value="Zombie_Scratch">Scratch</option><option value="walk">Walk</option>
+        <option value="run">Run</option><option value="Crouch_Fwd_Loop">Crouch</option>
+      </select></label>
+    </div>
+    <p id="tip"><b>Drag</b> to rotate <i></i> <b>Scroll</b> to zoom <i></i> <b>Double-click</b> to inspect</p>
+    <div class="turn">
+      <button id="spin" aria-pressed="false">Turntable</button>
+      <button id="front">Front</button><button id="back">Back</button>
+      <button id="reset" title="Reset camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3m0 6h6M3 9a9 9 0 1 1 .2 7"/></svg><span class="sr">Reset camera</span></button>
+    </div>
+  </div>
+</main>
+<footer>
+  <div class="identity">
+    <div class="micro" id="serial"></div>
+    <strong id="title" aria-live="polite"></strong>
+  </div>
+  <div class="changes">
+    <label>Build<select id="build"></select></label>
+    <label>Frame<select id="rig"></select></label>
+    <label>Outfit<select id="look"></select></label>
+    <label>Infection<select id="stage"></select></label>
+  </div>
+  <div class="tools">
+    <button id="recast">New face</button>
+    <button id="restore">Reset cast</button>
+    <button id="show-notices" title="Credits and licences" aria-label="Credits and licences"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button>
+  </div>
+</footer>
+<!--credits-->
+<script id="files" type="application/json"><!--rigs--></script>
+<script>/*bundle*/</script>
+</body>
+</html>

@@ -681,7 +681,7 @@ uniform vec2 windVelocity;
  #endif
  #if defined(INFECTED) || defined(VEHICLE_DEPTH)
   uniform highp sampler2D wardrobe;
-  attribute vec4 crossPose;
+  attribute vec4 crossPose, bodyFrame;
   int shirtJoint=0;
   float shirtWeight=0.;
   float clothMotion=1.;
@@ -910,6 +910,20 @@ void main(){
            if(hidden){gl_Position=vec4(3.,3.,3.,1.);return;}
          }
          if(rigJoints.w==16.)transformed.x*=.956+.083*fract(encoded*7.17);
+         else if(bodyFrame.w>0.){
+           // Fit the shared bands, including shadow silhouettes and gear,
+           // before the common pose lookup. Keep grips, feet and heads fixed.
+           float level=transformed.y*(1.43/1.25)*bodyFrame.w;
+           float reach=1.-smoothstep(.213,.388,abs(transformed.x));
+           float pelvis=mix(bodyFrame.z,bodyFrame.y,smoothstep(.916,1.062,level));
+           float trunk=mix(pelvis,bodyFrame.x,smoothstep(1.074,1.279,level));
+           float zone=smoothstep(.18,.86,level)*(1.-smoothstep(1.348,1.49,level));
+           float spread=zone*trunk*reach;
+           transformed.x*=1.+.91*spread;
+           transformed.z*=1.+.62*spread;
+           float belly=smoothstep(.835,1.041,level)*(1.-smoothstep(1.041,1.25,level));
+           transformed.z+=belly*reach*bodyFrame.y*.116*smoothstep(-.035,.096,transformed.z);
+         }
        #endif
      }
      #ifdef INFECTED
@@ -2521,8 +2535,10 @@ void main(){
    if(cutaway>.5||d<.104)discard;
    if(coverage<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=coverage)discard;
    albedo=printCloth(vc);
-   spec=.016+.315*surfaceFinish.y;
-   shine=.009+.12*surfaceFinish.y;
+   n=fabricNormal(n,vp);
+   float gloss=surfaceFinish.x< -2.5?.095:surfaceFinish.y;
+   spec=.016+.315*gloss;
+   shine=.009+.12*gloss;
  #endif
  #if defined(WILDLIFE) || defined(CITIZEN)
    #ifndef DISTANT
@@ -2794,6 +2810,18 @@ void main(){
  if(foliage)incident+=tintSun*shadow*pow(sat(dot(ray,sun)),3.)*directSun*.581;
  #ifdef STAIR_SHADE
    ao*=stairContact(vp,n);
+ #endif
+ #ifdef TAILORED
+   if(surfaceFinish.x> -1.35){
+     // Soft sky wrap and broad cloth sheen, strongest on the exposed
+     // silks and weathered leathers. Suppress outside light indoors.
+     float wrap=day*(1.-shelter)*(.43+.57*hemi);
+     light+=vec3(.146,.149,.151)*wrap;
+     light+=vec3(.061,.043,.029)*(1.-hemi)*day;
+     float grazing=pow(1.-abs(clamp(dot(n,ray),-1.,1.)),3.);
+     incident+=wrap*grazing*vec3(.31,.39,.46);
+     incident+=gloss*day*vec3(.18,.17,.16)*pow(sat(dot(n,normalize(vec3(-.65,.5,.17)-ray))),9.);
+   }
  #endif
  vec3 col=albedo*(light+incident)*ao;
  col+=tintSun*pow(sat(dot(reflected,sun)),mix(22.,94.,spec))*shadow*spec*directSun;

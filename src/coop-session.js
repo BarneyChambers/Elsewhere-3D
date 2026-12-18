@@ -99,7 +99,7 @@ export class CoopSession{
         clearTimeout(this.deadline)
         const returning=!!this.room
         this.room=m.room;this.token=m.token;this.host=m.role==='host';this.settings=m.game
-        this.profile=m.profile||{name:this.hello.name,outfit:this.hello.outfit}
+        this.profile=m.profile||{name:this.hello.name,outfit:this.hello.outfit,...this.hello.dna&&{dna:this.hello.dna}}
         this.durable=!!m.durable
         this.dedicated=!!m.dedicated
         if(this.dedicated&&m.worldId!==worldIdentity(m.game))return this.finish('Incompatible atlas. Reload Elsewhere 3D.')
@@ -173,7 +173,7 @@ export class CoopSession{
       motion.add(sample,now)
       next.set(role,motion)
     }
-    if(m.peer)accept(m.peer.role,m.peer.epoch,()=>m.peer)
+    if(m.peer)accept(m.peer.role,m.peer.epoch,last=>({...m.peer,dna:m.peer.dna??last?.dna}))
     if(m.peers)for(const row of m.peers)
       accept(row[0],row[1],last=>unpackPeer(row,m.tick,Math.round(m.data.time*1000),last))
     this.remotes=next

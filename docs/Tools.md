@@ -36,6 +36,8 @@ For a searchable offline map of both projects run `pnpm codemap` after installin
 
 **[Motor Pool](Motor-pool.md)** builds and previews procedural vehicles. Run `pnpm build` and open `dist/Motor Pool.html`, or visit [/motors](http://127.0.0.1:4173/motors) on the local game server. Choose from 100 cars and commercial vehicles, 60 motorbikes and 30 bicycles. Use **Customise → Fittings → Owner history** to choose a factory finish, repairs, club colours or signs of long service. Reroll compares the fitted bodies and keeps your manual choices. Send any build straight to Exploration.
 
+Open `dist/Bodies.html` after a full build to see ten body types in motion. Run `node tools/wardrobe.mjs --builds` to update just this offline viewer.
+
 Run `pnpm wardrobe` to refresh the offline [Wardrobe](Wardrobe.md) in `dist/Wardrobe.html`. The local game server also serves [the studio](http://127.0.0.1:4173/wardrobe).
 
 For the offline **High & low** tour, run `pnpm guide`. Keep `Field guide.html`, `Elsewhere.html` and `Elsewhere 3D.html` together in `dist`. Open **Field guide.html** and choose a station on S1, board W1 or start a 3D visit at any of 112 locations. The guide reads the pinned generator and checks that each Postcard is still near the right place.

@@ -37,6 +37,12 @@ const infected = generateOutfit('Rye', 'ward/18', {...location, stage:3})
 - `density` and `wealth` range from 0 to 1. `rural`, `coast`, household `activity` and `occupation` help choose local roles. The environment list is exported as `environments`. Explicit `hazard` and `faction` tags can override ordinary land use.
 - Cold weather adds compatible outerwear and warmer footwear. Hot weather favours shorter sleeves and sun protection. Rain can add waterproof items and wetness. Dry heat adds dust. The final infection pass affects these extra garments as well.
 
+## Body and clothing variation
+
+The [physique sampler](../src/wardrobe/physique.js) uses the clothing key and two existing motion channels to pick a build. Eight independent residuals soften the boundaries between builds. Clothing slots, weather and infection stage can change independently. No build ID is added to a save or network message. Existing saved and imported appearance codes keep their channel order and will be drawn with the updated shapes.
+
+In dry, non-cold conditions, 22.5% of eligible everyday infected outfits from presets 1, 4 and 7 switch to fitted separates. A further roll can shorten the top. The party outfit has its own coordinated satin and trouser dyes and a chance of heels in town. Occupations, collectible costumes and loot odds keep their usual selection rules. Any frame can wear any of these looks.
+
 ## Infected outfit odds
 
 [distributions.js](../src/wardrobe/distributions.js) contains the editable `infectedRarity` table. Each background draw uses one roll out of 10,000 to select a row, then another roll to select a preset by weight within that row. These are the odds for an ordinary residential street after the separate rare rolls.

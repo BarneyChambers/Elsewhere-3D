@@ -1,3 +1,4 @@
+import {generateDNA} from '../src/wardrobe/dna.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {world} from './fixture.mjs'
@@ -202,6 +203,18 @@ test('bad or stale inputs cannot turn into outfits',()=>{
   for(const code of ['[1,0,-1,9999]','[1,0,-1,0,0]','[1,0,-1,[0,{"weight":-1}]]','x'.repeat(8193)]){
     assert.throws(()=>readAppearance(code))
   }
+})
+
+test('survivor DNA persists without adding equipment or changing older saves',()=>{
+  const g=world({mode:'survival',testKit:false})
+  const saved=structuredClone(g.snapshot())
+  assert.equal(world({saved:validateSurvivor(saved)}).dna,undefined)
+  g.dna=generateDNA(21)
+  const restored=world({saved:validateSurvivor(structuredClone(g.snapshot()))})
+  assert.equal(restored.dna,g.dna)
+  assert.deepEqual(restored.bag,g.bag)
+  saved.dna='B'+g.dna.slice(1)
+  assert.throws(()=>validateSurvivor(saved),/DNA/)
 })
 
 test('cosmetic issue grants no supplies, equipped kit and wear take effect and saves are backward compatible',()=>{

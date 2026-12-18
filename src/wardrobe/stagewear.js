@@ -1,3 +1,7 @@
+import {bodice} from './bodice.js'
+import {binding,sew} from './stitch.js'
+import {onChest} from './panels.js'
+import {printPanel} from './fabric.js'
 import {limit,tint} from './tailor.js'
 
 // All dimensions follow Tailor's millimetre bind frame. Pieces are selected
@@ -37,24 +41,31 @@ export const stageShoes={
   thighBoots:[757,67,219,26],furBoots:[427,82,211,23],
   pointedShoes:[181,60,221,18],orbitPlatforms:[277,78,233,79]
 }
-const bust=[
-  [888,183,131],[945,177,128],[1000,166,124],[1080,151,113],[1153,158,118],
-  [1245,174,126],[1320,186,131],[1385,187,121],[1427,166,96],[1454,78,72]
-]
-function contour(y,pad){
-  const k=Math.max(1,bust.findIndex(row=>row[0]>=y))
-  const [a,u,v]=bust[k-1],[d,w,h]=bust[k],f=limit((y-a)/(d-a))
-  return [y,u+(w-u)*f+pad,v+(h-v)*f+pad]
-}
-function trim(b,c,y,h,pad,skip){
-  b.loft(chest,c,[contour(y,pad),contour(y+h,pad)],20,.76,0,skip)
-}
-function strap(b,c,s,y,width){
-  b.tube(chest,c,[[s*103,y,119],[s*112,1374,114],[s*125,1427,83],[s*119,1445,8],
-    [s*111,1428,-84],[s*107,1372,-108],[s*99,y,-116]],width)
-}
-function collar(b,c,rise,y){
-  for(const s of sides)b.patch(chest,c,[[0,y,152],[s*62,1469,65],[s*124,1418,85],[s*94,y-rise,141]])
+// Flat straps connect to the actual upper rim. Sample both sides so
+// their depth follows the chest instead of drawing a rigid cord through it.
+function strap(b,c,s,width){
+  const [front,rear]=b.outer.grid
+  const anchor=rows=>{
+    const top=rows.at(-1),m=top.length-1
+    return top[Math.round(m*(.5+.211*s))]
+  }
+  const a=b.points[anchor(front)],d=b.points[anchor(rear)]
+  const row=(y,x,z,w)=>[-1,1].map(k=>b.add(chest,c,s*x+k*w,y,z))
+  const end=(p,r)=>[-1,1].map(k=>{
+    const i=b.add(chest,c,107*s+k*width,1313,0)
+    b.points[i].copy(p)
+    b.points[i].x+=k*width
+    b.points[i].z+=4*r
+    b.points[i].y-=5
+    return i
+  })
+  const bands=[end(a,1),row(1398,107,83,width),row(1434,104,51,width),
+    row(1459,91,-5,width-2),row(1432,108,-69,width),row(1398,109,-101,width),end(d,-1)]
+  for(let r=0;r<bands.length;r++){
+    const theta=Math.PI*r/(bands.length-1)
+    for(const k of bands[r])b.normals[k].set(s*.26,Math.sin(theta),Math.cos(theta)).normalize()
+    if(r)b.join(bands[r-1],bands[r],true)
+  }
 }
 function tuft(b,j,c,x,y,z,w,d,count,size){
   if(b.far)return
@@ -66,150 +77,143 @@ function tuft(b,j,c,x,y,z,w,d,count,size){
 function diamond(b,j,c,x,y,z,w,h){
   b.patch(j,c,[[x-w,y,z],[x,y-h,z+3],[x+w,y,z],[x,y+h,z+3]])
 }
-function badge(b,x,y,z){
-  b.patch(chest,gold,[[x,y-43,z],[x+32,y-13,z],[x+25,y+29,z],[x-25,y+29,z],[x-32,y-13,z]])
-  diamond(b,chest,ink,x,y,z+3,12,17)
+function cross(b,grid,u,y){
+  sew(b,grid,red,[[y-41,u-.02,u+.02,6],[y+41,u-.02,u+.02,6]])
+  sew(b,grid,red,[[y-11,u-.072,u+.072,7],[y+11,u-.072,u+.072,7]])
 }
-function bandage(b,x,y,z,size){
-  b.box(chest,red,x,y,z,size,size*.28,11)
-  b.box(chest,red,x,y,z,size*.28,size,11)
-}
+
 export function stageTorso(b,g){
-  const c=g.color,[extra,bottom,top,kind]=stageCuts[g.id],pad=extra+(g.fit-1)*33
+  const c=g.color,[extra,bottom,top,kind]=stageCuts[g.id],ease=extra+(g.fit-1)*33
   const dark=tint(c,.58),bright=tint(c,1.35),open=kind==='vest'||kind==='turnout'
-  const gap=(r,k,n)=>Math.min(k,n-1-k)<Math.max(1,Math.round(n*.095))
   const hole=wear(g)>.53||g.condition.punctured>.56
-  const ys=[bottom,...bust.map(row=>row[0]).filter(y=>y>bottom+18&&y<top-13),top]
-  const rows=ys.map(y=>contour(y,pad))
-  b.loft(chest,c,rows,20,.76,open?0:3,(r,k,n)=>
-    open&&gap(r,k,n)||hole&&r===2&&k===Math.round(n*.28))
-  if(g.condition.patched>.21)b.box(chest,tint(c,.72),132,1283,109,62,47,10,0,.51,-.17)
+  const rim=top<1430&&kind!=='rescue'?top:0
+  const surface=b.outer=bodice(b,g,bottom,ease,'wing',false,hole&&!open,
+    {rim,fitted:!open,open})
+  const {grid}=surface
+  // A low cut compresses the same longitudinal courses. Resolve trims
+  // into those coordinates to keep buckles and piping in their places.
+  const yAt=y=>rim?bottom+(y-bottom)*(1466-bottom)/(rim-bottom):y
+  const band=(color,y,h)=>binding(b,grid,color,yAt(y),yAt(y+h)-yAt(y))
+  const tab=(color,u,y,w,h,rise=5)=>sew(b,grid,color,
+    [[yAt(y-h*.5),u-w*.5,u+w*.5,rise],[yAt(y+h*.5),u-w*.5,u+w*.5,rise]])
+  const pin=(color,x,y,w,d=4)=>b.ball(chest,color,...onChest(b,x,y,d+3),w,w,d,6)
+  if(g.condition.patched>.21)tab(dark,.74,1278,.088,58)
   if(open){
-    const turnout=kind==='turnout'
+    // Opaque inner top, then open front with the contrast tape attached
+    // to each half of the moving fabric.
+    const inner={id:'thermal',color:ink,condition:{},quality:1,fit:1}
+    b.start(inner)
+    bodice(b,inner,1174,-3,'rib',false,false,{rim:1350,fitted:true})
+    b.start(g)
+    const gap=Math.round((grid[0][0].length-1)*.166)/(grid[0][0].length-1)
     for(const s of sides){
-      const path=rows.map(([y,w,d])=>[s*w*.68,y,d*.88])
-      b.tube(chest,ink,path,11)
-      b.tube(chest,white,[[s*127,998,123],[s*145,1284,119],[s*156,1412,91],
-        [s*128,1443,-32],[s*135,1375,-134],[s*116,961,-131]],17)
-      if(turnout){
-        b.patch(chest,dark,[[s*114,1410,117],[s*199,1391,69],[s*132,1266,147]])
-        b.box(chest,c,s*163,1040,128,88,112,25,0,s*.35)
-        b.box(chest,dark,s*163,1083,145,96,29,19,0,s*.35)
+      const u=.5+s*gap,a=.5+s*.278
+      tab(ink,u+s*.014,(bottom+1466)*.5,.034,1466-bottom)
+      for(const rear of [0,1])sew(b,grid,white,[[bottom+126,a-.04,a+.04],[1360,a-.044,a+.044],[1466,a-.042,a+.042]],rear)
+      if(kind==='turnout'){
+        tab(c,a,1051,.117,116,11)
+        tab(dark,a,1096,.135,32,14)
+      }
+      for(const y of kind==='turnout'?[969,1136]:[1035,1110]){
+        const edge=s<0?0:1
+        sew(b,grid,0xe5fc89,[[y,edge,u,7],[y+37,edge,u,7]])
+        if(s<0)sew(b,grid,0xe5fc89,[[y,0,1],[y+37,0,1]],1)
       }
     }
-    // A fitted under-band is part of the open costume cut.
-    trim(b,ink,1208,136,4)
-    for(const y of turnout?[969,1136]:[1035,1110])trim(b,0xe5fc89,y,37,pad+5,gap)
     return
   }
-  trim(b,dark,bottom,17,pad+4)
-  if(top<1430)trim(b,kind==='velvet'?white:bright,top-16,16,pad+4)
+  if(!b.far){
+    band(dark,bottom,12)
+    if(rim)band(kind==='velvet'?white:bright,top-13,13)
+  }
   if(['badge','knot','clinic'].includes(kind)){
-    const accent=kind==='badge'?ink:kind==='clinic'?red:white
-    collar(b,kind==='knot'?bright:c,57,1375)
-    b.tube(chest,accent,[[0,bottom,143],[0,1184,138],[0,1320,147],[0,1390,135]],5)
-    if(!b.far)for(let y=1367;y>bottom+26;y-=63)b.ball(chest,kind==='badge'?gold:white,0,y,150,8,8,6,6)
     if(kind==='badge'){
-      badge(b,-98,1309,136)
-      for(const s of sides)b.box(chest,ink,s*147,1413,67,93,22,74,0,0,-s*.19)
-      b.box(chest,gold,97,1307,139,68,18,8)
+      tab(ink,.3,1309,.115,66)
+      tab(gold,.3,1309,.096,54,6)
+      tab(gold,.68,1307,.118,17)
     }else if(kind==='knot'){
-      b.ball(chest,c,0,bottom,145,38,29,24)
-      for(const s of sides)b.patch(chest,c,[[0,bottom+7,160],[s*61,bottom-88,170],[s*86,bottom-27,142]])
+      const [,,z]=onChest(b,0,bottom+3,9)
+      b.ball(chest,c,0,bottom,z,29,20,15)
+      for(const s of sides)b.patch(chest,c,[[0,bottom+7,z+8],[s*41,bottom-72,z+13],[s*60,bottom-22,z]])
     }else{
-      trim(b,red,1006,31,pad+6)
-      bandage(b,91,1302,145,70)
-      for(const s of sides)b.box(chest,red,s*147,1404,80,66,12,43,0,0,-s*.2)
+      band(red,1006,32)
+      cross(b,grid,.675,1301)
     }
+    return
   }
   if(kind==='habit'){
-    b.loft(chest,white,[[1339,213,157],[1408,198,139],[1465,105,86],[1495,89,82]],20,.81,0)
-    trim(b,white,989,31,pad+4)
-    for(const s of sides)b.tube(chest,white,[[0,997,148],[s*29,961,167],[s*45,848,174]],9)
+    for(const q of [0,1])sew(b,grid,white,[[1343,.38,.62],[1410,.19,.81],[1466,.06,.94]],q)
+    band(white,989,31)
+    for(const s of sides)b.tube(chest,white,[[0,997,128],[s*29,961,147],[s*45,848,173]],7)
   }
   if(kind==='velvet'){
-    tuft(b,chest,white,0,1371,0,192,122,18,34)
-    trim(b,ink,990,64,pad+8)
-    b.box(chest,gold,0,1021,146,96,66,16)
-    b.box(chest,ink,0,1021,156,68,39,12)
-    for(const y of [1130,1211,1289])b.ball(chest,white,0,y,143,25,25,23,7)
+    tuft(b,chest,white,0,1371,0,182,113,18,28)
+    band(ink,990,64)
+    tab(gold,.5,1021,.181,57,9)
+    tab(ink,.5,1021,.126,36,12)
+    for(const y of [1130,1211,1289])pin(white,0,y,19,15)
   }
   if(kind==='sling'){
-    // Wide diagonal sling panels continue over the shoulders to the
-    // nape. The short base and the chest band remain opaque on every rig.
     for(const s of sides){
-      const path=[[s*29,958,139],[s*46,1094,126],[s*81,1229,143],[s*108,1340,148],
-        [s*96,1424,101],[s*71,1470,-13],[s*53,1442,-82],[0,1350,-137],[0,1144,-118],[0,951,-132]]
-      b.tube(chest,c,path,30,8)
-      b.tube(chest,bright,path.map(([x,y,z])=>[x+s*15,y,z+Math.sign(z)*26]),4)
+      const path=[[s*29,962,129],[s*46,1094,116],[s*81,1229,139],[s*108,1340,136],
+        [s*96,1424,83],[s*71,1470,-13],[s*53,1442,-82],[0,1350,-126],[0,1144,-114],[0,951,-127]]
+      b.tube(chest,c,path,23,8)
+      b.tube(chest,bright,path.map(([x,y,z])=>[x+s*15,y,z+Math.sign(z)*19]),3)
     }
-    trim(b,c,954,44,10)
     return
   }
-  if(['satin','flame','zip','rescue','foil','fur','scales','lace','angel'].includes(kind)){
-    for(const s of sides)strap(b,kind==='angel'?gold:c,s,Math.min(1323,top-22),kind==='rescue'?23:15)
-  }
+  if(rim&&kind!=='velvet')for(const s of sides)
+    strap(b,kind==='angel'?gold:kind==='diamond'&&s<0?ink:c,s,kind==='lace'?12:16)
   if(kind==='fur'){
-    tuft(b,chest,0xe6c398,0,1331,0,191,136,16,36)
-    b.ball(chest,gold,0,1247,145,37,37,15)
-    trim(b,0x68492f,1189,23,pad+5)
+    tuft(b,chest,0xe6c398,0,1331,0,181,132,16,31)
+    pin(gold,0,1247,32,14)
+    band(0x68492f,1189,23)
   }
   if(kind==='scales'){
     for(let i=-3;i<=3;i++){
-      const u=i*46
-      b.patch(chest,i%2?0xbcde5b:0x83bb52,[[u-25,1206,143-i*i*3],[u,1155,146-i*i*3],[u+25,1206,143-i*i*3]])
+      const u=.5+.113*i
+      sew(b,grid,i%2?0xbcde5b:0x83bb52,[[yAt(bottom),u-.007,u+.007],[yAt(1235),u-.061,u+.061]])
     }
-    for(const s of sides)diamond(b,chest,0xc6ea71,s*79,1284,140,36,47)
-  }
-  if(['satin','lace','flame','rescue','zip','foil'].includes(kind)){
-    for(const s of sides){
-      const strip=kind==='rescue'?white:kind==='foil'?mint:kind==='flame'?ink:bright
-      b.tube(chest,strip,[[s*138,968,101],[s*79,1081,116],[s*107,1227,119],[s*141,top-24,116]],kind==='rescue'?11:6)
-    }
+    for(const s of sides)pin(0xceea76,s*76,1284,16)
   }
   if(kind==='satin'||kind==='lace'){
     for(let i=0;i<(b.far?3:6);i++){
-      const y=1276-i*49,z=152-Math.min(i,4)*4
-      if(kind==='lace')for(const s of sides)b.tube(chest,gold,[[s*45,y,z],[-s*45,y-46,z-3]],5)
-      else b.ball(chest,white,0,y,z,11,11,9,7)
+      const y=1281-i*49
+      if(kind==='satin')pin(white,0,y,7)
+      else for(const s of sides){
+        const u=.5+s*.079,v=1-u
+        sew(b,grid,gold,[[yAt(y-46),u-.01,u+.01,7],[yAt(y),v-.01,v+.01,7]])
+      }
     }
-    if(kind==='lace')trim(b,ink,969,44,pad+6)
+    if(kind==='lace')band(ink,969,44)
   }
   if(kind==='flame')for(const s of sides)
-    b.patch(chest,ink,[[s*9,1370,143],[s*98,1328,131],[s*117,1359,123],[s*157,1347,102],[s*41,1243,139]])
+    sew(b,grid,ink,[[yAt(1243),.5+s*.063,.5+s*.076],[yAt(1329),.5+s*.028,.5+s*.316],[1466,.5+s*.012,.5+s*.291]])
   if(kind==='zip'){
-    b.tube(chest,0xa1adb7,[[0,960,139],[0,1090,125],[0,1320,142],[0,1379,134]],4)
-    b.ball(chest,gold,0,1343,150,14,21,7)
+    tab(0xa1adb7,.5,1163,.011,406)
+    pin(gold,0,1343,11)
   }
   if(kind==='rescue'){
-    bandage(b,71,1291,135,70)
-    for(const s of sides)b.tube(chest,white,[[s*16,1053,126],[s*109,1123,107],[s*158,1193,83]],10)
+    cross(b,grid,.635,1291)
+    for(const s of sides)sew(b,grid,white,[[1053,.5+s*.024,.5+s*.096],[1193,.5+s*.373,.5+s*.431]])
   }
   if(kind==='foil'||kind==='angel'){
-    const trimColor=kind==='foil'?mint:gold
-    for(const s of sides)b.tube(chest,trimColor,[[s*159,1346,101],[s*71,1291,133],[0,1231,148]],9)
-    diamond(b,chest,trimColor,0,1248,151,31,46)
-    trim(b,trimColor,989,32,pad+5)
+    const trim=kind==='foil'?mint:gold
+    for(const s of sides)sew(b,grid,trim,[[yAt(1231),.5,.5+s*.053],[yAt(1346),.5+s*.27,.5+s*.323]])
+    pin(trim,0,1248,23,10)
+    band(trim,989,32)
     if(kind==='foil'){
       b.loft(chest,dark,[[1390,187,120],[1434,141,98],[1489,83,80]],16,.8)
       for(const s of sides)b.ball(joint(s,'Arm'),c,s*197,1398,-9,103,82,107)
     }
   }
   if(kind==='diamond'){
-    for(const s of sides)strap(b,s>0?gold:ink,s,1320,20)
-    // Project each corner onto the changing chest contour so the outer
-    // diamonds follow the waist without sticking out into the sleeves.
-    function point(x,y){
-      const [,w,d]=contour(y,pad+8)
-      const z=d*Math.pow(1-Math.pow(Math.abs(x)/w,2/.76),.76/2)
-      return [x,y,z]
-    }
     for(let i=0;i<7;i++)for(let k=-2;k<=2;k++){
       if((k+i)%2)continue
-      const x=k*45,y=1050+48*i
-      b.patch(chest,i%2?gold:ink,[point(x-42,y),point(x,y-45),point(x+42,y),point(x,y+45)])
+      const u=.5+k*.103,y=1050+48*i
+      sew(b,grid,i%2?gold:ink,[[yAt(y-45),u-.005,u+.005],[yAt(y),u-.091,u+.091],[yAt(y+45),u-.005,u+.005]])
     }
-    trim(b,ink,958,42,pad+7)
+    band(ink,958,42)
   }
 }
 
@@ -238,6 +242,7 @@ export function stageSkirt(b,g){
   const shape=(row,f)=>row.forEach((index,k)=>{
     const p=b.points[index]
     const notch=k%2===1
+    if(!strip&&!points&&!ragged)printPanel(b,index,'pleats',.5+.489*Math.sin(k*2*Math.PI/row.length),f)
     if(notch){
       p.x*=1-.09*f
       p.z*=1-.08*f
@@ -281,13 +286,6 @@ export function stageWaist(b,g){
   if(b.far)return
   const {id,color:c}=g
   if(id==='furBikiniBottom')tuft(b,hip,0xe4bc86,0,986,0,174,126,17,35)
-  if(id==='denimHotpants'||id==='patrolShorts'||id==='danceTrousers'){
-    for(const s of sides){
-      b.tube(hip,id==='denimHotpants'?0xffda97:ink,[[s*49,950,128],[s*97,891,117],[s*159,916,77]],5)
-      b.box(hip,tint(c,1.23),s*112,996,115,22,54,12,0,s*.32)
-    }
-    b.ball(hip,gold,0,992,138,11,11,7)
-  }
   if(['devilLeotard','catLeotard','orbitSuit','rescueSwimsuit'].includes(id)){
     const rim=id==='orbitSuit'?mint:id==='rescueSwimsuit'?white:ink
     for(const s of sides)b.tube(hip,rim,[[s*24,876,122],[s*92,928,118],[s*161,970,72]],8)

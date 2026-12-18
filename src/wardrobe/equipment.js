@@ -1,3 +1,6 @@
+import {bareHand} from './hands.js'
+import {onChest} from './panels.js'
+import {lastMesh,pump,barefoot,sandal,heelRim} from './footwear.js'
 import {bone,onSide,sides} from './patterns.js'
 import {tint} from './tailor.js'
 import {stageShoes,stageFoot,stageExtras} from './stagewear.js'
@@ -11,29 +14,31 @@ export const shoes={
   sandals:[105,66,204,13,'open'],workBoots:[232,72,212,32,'steel'],cowboyBoots:[353,61,242,24,'western'],
   runners:[116,58,203,31,'mesh'],designerShoes:[163,72,221,44,'stripe'],
   combatBoots:[312,67,204,31,'lace'],platforms:[331,68,215,73,'lace'],dressShoes:[119,57,232,13,'welt'],
-  tacticalBoots:[262,75,215,35,'steel'],heels:[110,54,214,36,'heel'],slippers:[82,69,199,13,'soft'],
+  tacticalBoots:[262,75,215,35,'steel'],heels:[heelRim,54,214,36,'heel'],slippers:[82,69,199,13,'soft'],
   flipFlops:[62,64,201,11,'thong'],clogs:[104,73,204,32,'vent'],wellies:[409,78,215,24,'gum'],
   fireBoots:[356,83,212,36,'fire'],flippers:[109,67,197,15,'fin'],skates:[237,61,199,56,'blade'],
   cleats:[136,63,203,16,'stud'],skiBoots:[326,80,226,43,'ski'],boxingBoots:[285,61,209,13,'lace'],
   clownShoes:[139,97,349,33,'bulb'],sabatons:[155,70,238,27,'plate']
 }
-export function foot(b,g,s,skin=false){
+export function foot(b,g,s,skin=false,rise=0){
   if(!skin&&stageShoes[g.id])return stageFoot(b,g,s)
   const j=bone(s)+'Foot',x=99*s,c=g.color
   const [h,w,l,t,kind]=skin?[98,55,188,2,'skin']:shoes[g.id]
   const open=kind==='open'||kind==='thong'
+  if(b.close){
+    if(skin)return barefoot(b,g,s,rise)
+    if(open)return sandal(b,g,s,t,kind==='thong')
+  }
   const shaft=kind==='western'||kind==='fire',calf=bone(s)+'UpLeg'
   const torn=g.condition.torn>.7&&g.zone===(s===1?'leftFoot':'rightFoot')
   const sole=['lace','mesh','stripe'].includes(kind)?cream:kind==='plate'?metal:black
-  const z=(l-76)/2,d=l-z
-  if(kind==='heel'){
-    // Raised arch and separate heel so the sides read as court shoes.
-    b.loft(j,sole,[[2,54,68,x,147],[16,58,74,x,143]],12,.79)
-    b.loft(j,c,[[13,58,73,x,143],[41,59,92,x,118],[69,54,111,x,49],[94,55,97,x,21],[112,53,75,x,2]],
-      12,.82,3,torn?(r,k,n)=>r===1&&(k===0||k===n-1):null)
-    b.loft(j,c,[[1,14,17,x,-48],[72,28,32,x,-39],[88,40,41,x,-26]],8,.64)
+  if(skin||['lace','mesh','stripe','stud','strap','steel','western','fire','welt','soft','gum'].includes(kind)&&g.id!=='platforms'){
+    lastMesh(b,g,s,[h,w,l,t,kind],skin,sole)
+    if(kind==='stud'&&!b.far)for(const q of sides)for(const v of [-26,73,142])b.box(j,cream,x+q*30,4,v,12,11,15)
     return
   }
+  const z=(l-76)/2,d=l-z
+  if(kind==='heel')return pump(b,g,s)
   if(!skin)b.loft(j,sole,[[kind==='blade'?39:2,w*.94,d,x,z],[t,w+2,d+2,x,z],[t+5,w,d,x,z]],12,.66)
   if(!open)b.loft(j,c,[[t,w,d,x,z],[t+36,w*.98,d*.97,x,z],[t+58,w*.87,d*.86,x,z*.76],
     [Math.max(t+70,Math.min(120,h)),w*.8,74,x,7],...(h>130&&!shaft?[[h,w*.94,76,x,0]]:[])],12,.74,3,
@@ -73,30 +78,39 @@ export const gloves={dinoClaws:[54,87,51],leatherGloves:[42,58,35],workGloves:[4
   boxingGloves:[85,92,82],gauntlets:[52,149,56],mittens:[56,52,44],tacticalGloves:[46,53,39],rubberGloves:[43,193,38]}
 export function hand(b,g,s,skin=false){
   const j=bone(s)+'Hand',c=g.color,id=g.id
-  const [w,h,d]=skin?[36,9,25]:gloves[id],big=id==='boxingGloves'
+  if(skin&&b.close)return bareHand(b,g,s,j)
+  const [w,h,d]=skin?[26,9,35]:gloves[id],big=id==='boxingGloves'
   const loss=skin&&b.person?.loss
   const tendon=loss?tint(c,1.12):c
   const knuckle=loss?tint(c,.76-loss*.18):c
   if(!skin)b.loft(bone(s)+'ForeArm',tint(c,.77),[[833,w,46,s*362,21],[860+h,w+9,h*.11+47,s*(362-h*.296),20-h*.2]],10)
-  b.loft(j,c,[[738,w*.73,d*.89,s*390,28,knuckle],[773,w,d*1.2,s*381,31,tendon],
-    [827,w*.94,d*1.1,s*366,26],[869,Math.min(w,46),40,s*362,20]],10)
-  if(loss&&b.close){
-    // Long ridges on the back of the palm end in a torn patch on one hand.
-    for(const k of [-1,0,1])b.patch(j,tendon,[[s*398,838,23+k*6],[s*419,775,31+k*12],
-      [s*417,750,32+k*13],[s*418,779,35+k*12]])
-    if(s===b.person.part)b.patch(j,b.blood?0x622927:0x3a3531,
-      [[s*404,818,29],[s*418,779,12],[s*417,784,26],[s*418,755,20],[s*416,783,42]])
+  if(b.far&&!big){
+    b.loft(j,c,[[706,13,19,s*389,35],[765,29,39,s*390,27],[858,28,32,s*363,20]],10)
+    return
   }
-  b.ball(j,c,s*346,789,62,w*.48,43,w*.61,7)
+  const slim=skin&&b.person?.female?.91:1
+  const hard=big||id==='mittens'
+  const thickness=hard?w:skin?22*slim:w*.79
+  const breadth=hard?d:skin?41*slim:Math.max(42,d)
+  b.loft(j,c,[[752,thickness*.62,breadth*.84,s*391,26,knuckle],
+    [763,thickness*.86,breadth,s*388,27,knuckle],[784,thickness,breadth*1.01,s*381,27,tendon],
+    [808,thickness*1.08,breadth*.92,s*373,23],[835,thickness*1.1,breadth*.83,s*367,20],
+    [862,skin?27:Math.min(w,46),skin?31:41,s*362,20]],b.close?14:8,.86)
+  // The thenar pad joins the palm and first finger. The opposable thumb
+  // bends in toward the index instead of hovering beside the wrist.
+  if(!hard&&b.close){
+    b.loft(j,c,[[752,8,9,s*344,79],[763,12,14,s*346,76],[779,13,14,s*349,68],
+      [796,17,18,s*354,56],[819,18,22,s*361,44],[832,14,17,s*367,38]],9)
+  }
   if(big||id==='mittens')b.ball(j,c,s*390,751,35,w,79,d*1.18)
   else if(b.close||loss&&!b.far)for(let k=0;k<4;k++){
     if(b.person?.loss>0){
       // A reaching hand leaves the index extended while the smaller
       // fingers hook in. Offset the grip on the two wrists independently.
       const flex=(s===b.person.part?1:.58)+b.person.loss*.24
-      const curl=[9,19,28,31][k]*flex
-      const tip=[675,672,685,700][k]+curl*.49
-      const x=395-curl,z=77-k*31
+      const curl=[13,21,29,33][k]*flex
+      const tip=[675,670,682,695][k]+curl*.44
+      const x=401-curl,z=62-k*23
       if(!b.close){
         // A pair of bent planes keeps the hooked silhouette at medium range.
         const base=48-k*14
@@ -104,14 +118,11 @@ export function hand(b,g,s,skin=false){
         b.patch(j,knuckle,[[s*398,755,base],[s*405,726,base],[s*x,tip,z],[s*380,755,base]])
         continue
       }
-      b.tube(j,loss?tint(c,.88):c,[[s*388,763,55-k*17],[s*400,723+k*3,66-k*24],
-        [s*(399-curl*.4),tip+14,74-k*29],[s*x,tip,z]],skin?9:10)
-      if(loss){
-        const nail=k===b.person.broken?knuckle:0xc2b899
-        b.patch(j,nail,[[s*(x+9+curl*.45),tip+12,z-6],[s*(x+9+curl*.45),tip+12,z+5],
-          [s*(x+4),tip-6,z+5],[s*(x-6),tip-10-6*loss,z-3],[s*(x+2),tip-7,z-6]])
-      }
-    }else b.tube(j,c,[[s*388,768,57-k*18],[s*396,724,58-k*18],[s*376,696+k*6,54-k*16]],11)
+      const r=(skin?9.7:11.6)*(k===3?.84:1)*slim
+      const joints=[[s*389,766,56-k*19],[s*399,742+k*1.5,58-k*20],
+        [s*(407-curl*.18),717+k*3,61-k*22],[s*(405-curl*.54),tip+16,z],[s*x,tip,z]]
+      b.tube(j,loss?tint(c,.87):c,joints,r,7)
+    }else b.tube(j,c,[[s*389,765,55-k*19],[s*403,724,56-k*20],[s*386,696+k*6,53-k*19]],skin?9:11)
     if(id==='gauntlets'||id==='tacticalGloves')b.ball(j,metal,s*417,758,61-20*k,11,16,10,6)
   }
   if(big)b.box(j,cream,s*365,842,81,81,39,9)
@@ -171,13 +182,30 @@ function pad(b,g,s){
     b.loft(j,k%2?c:tint(c,.84),[[y+dy,w*t,w*t+14,u,z*.34],[y+dy+span/n*.94,w*t-6,w*t+7,u,z*.34]],10,.79)
   }
 }
-const belts={belt:43,liftingBelt:116,blackBelt:54,sash:95,championship:134,dutyBelt:62,toolBelt:77,webbing:72}
+const belts={belt:34,liftingBelt:83,blackBelt:49,sash:81,championship:110,dutyBelt:54,toolBelt:68,webbing:67}
 function belt(b,g){
   const {id,color:c}=g,h=belts[id]
-  b.loft(hip,c,[[990-h/2,207,168],[990+h/2,201,164]],16,.74)
+  const pad=id==='belt'?4:id==='liftingBelt'?6:9
+  const heavy=id==='championship',dark=tint(c,.61)
+  const edge=(y,col=c,lip=0)=>[y,167+pad-(y-990)*.16+lip,119+pad-(y-990)*.104+lip,0,-1,col]
+  const low=990-h/2,high=990+h/2
+  b.loft(hip,c,[edge(low,dark),edge(low+4,c,2),edge(990),edge(high-4,c,2),edge(high,dark)],26,.954,0)
+  const z=121+pad
   if(id==='sash'||id==='blackBelt'){
-    for(const s of sides)b.tube(hip,c,[[0,1004,168],[s*32,960,189],[s*89,781+s*24,171]],22)
-  }else b.box(hip,id==='championship'?gold:metal,0,989,169,h+29,h*.86,22)
+    for(const s of sides)b.tube(hip,c,[[0,1004,z],[s*32,960,z+16],[s*89,781+s*24,z+35]],22)
+  }else if(heavy){
+    b.loft(hip,gold,[[943,31,13,0,z],[957,78,19,0,z],[1023,78,19,0,z],[1038,34,13,0,z]],12,.89)
+    b.ball(hip,dark,0,992,z+15,36,36,7,12)
+    b.ball(hip,gold,0,992,z+19,26,26,7,12)
+  }else{
+    const half=Math.min(h*.51,29),w=half+11
+    b.tube(hip,metal,[[-w,990-half,z+3],[w,990-half,z+3],[w,990+half,z+1],[-w,990+half,z+1],[-w,990-half,z+3]],3.5)
+    b.tube(hip,metal,[[-w-2,990,z+5],[6,990,z+7]],2.4)
+    if(!b.far){
+      b.box(hip,dark,w+16,990,z-4,11,h+4,12)
+      for(let k=1;k<=3;k++)b.ball(hip,dark,-w-k*15,990,z-k*3.3,3.1,3.1,3.1,5)
+    }
+  }
   if(['webbing','dutyBelt','toolBelt'].includes(id))for(const s of sides){
     pouch(b,hip,c,s*151,939,111)
     if(id==='webbing')b.tube(chest,c,[[s*87,999,174],[s*129,1370,159],[s*125,1443,46],[s*118,1349,-142],[s*139,958,-131]],21)
@@ -193,10 +221,17 @@ function neck(b,g){
     if(id==='scarf'){b.flex=.54;cord(31,[64,1447,107],[101,1369,167],[96,1133,170])}
     if(id==='priestCollar')b.box(chest,cream,0,1442,106,48,39,26)
   }else if(id==='tie'||id==='cravat'){
-    const w=id==='tie'?31:66
-    b.flex=.2
-    b.patch(chest,c,[[0,1072,179],[-w,1117,181],[-15,1391,171],[17,1391,171],[w,1117,181]])
-    b.box(chest,c,0,1398,167,w*1.43,53,35,0,0,.64)
+    const w=id==='tie'?27:52
+    b.flex=.09
+    const path=[1403,1375,1333,1285,1244,1199,1155,1105,1091]
+    const rows=path.map(y=>[-1,0,1].map(k=>{
+      const x=k*(y===1091?1:14+(w-14)*(1403-y)/298)
+      const i=b.add(chest,c,...onChest(b,x,y,5+(k===0?3:0)))
+      b.normals[i].set(k*.19,0,1).normalize()
+      return i
+    }))
+    for(let r=1;r<rows.length;r++)b.join(rows[r],rows[r-1],true)
+    b.box(chest,c,...onChest(b,0,1402,7),32,34,19,0,0,.76)
   }else if(id==='bowTie'){
     b.loft(chest,cream,[[1406,113,123],[1442,88,98],[1481,79,84]],14,.83,0)
     for(const s of sides){
@@ -208,12 +243,31 @@ function neck(b,g){
     b.box(chest,0xa94a39,104,1324,165,45,67,11)
     b.ball(chest,gold,104,1282,173,32,35,8)
   }else{
-    b.flex=.16
-    const y=id==='pearls'?1366:id==='lanyard'?1167:1278
-    cord(id==='silverChain'?8:5,[-84,1443,44],[-70,1386,161],[0,y,186],[70,1386,161],[84,1443,44])
-    if(id==='cross'){b.box(chest,c,0,y-49,187,14,99,13);b.box(chest,c,0,y-34,188,65,15,14)}
-    if(id==='lanyard'){b.box(chest,cream,0,y-60,185,88,116,11);b.box(chest,c,0,y-31,194,64,44,11)}
-    if(id==='pearls')for(let i=-6;i<=6;i++)b.ball(chest,c,i*12,y+Math.abs(i)*4,187-Math.abs(i)*4,8,8,8,5)
+    b.flex=.05
+    const y=id==='pearls'?1366:id==='lanyard'?1167:1314
+    const line=Array.from({length:21},(_,i)=>{
+      const t=(i-10)/10
+      return onChest(b,66*t,y+(1469-y)*Math.abs(t)**1.47,4)
+    })
+    // The back of a chain is visible when the wearer lunges or turns.
+    // Return over the collar and keep the same cervical weights as the
+    // skin. Use the actual neck breadth for the two points by the ear.
+    const steps=b.close?10:6
+    const radius=74+9*(b.person.physique.neck-1)
+    for(let i=0;i<=steps;i++){
+      const a=(Math.PI+.44)*i/steps-.22
+      line.push([radius*Math.cos(a),1477-1.8*Math.sin(a),-7-66*Math.sin(a)])
+    }
+    cord(id==='silverChain'?2.3:3,...line,line[0])
+    if(id==='cross'){
+      b.box(chest,c,...onChest(b,0,y-29,6),7,61,7)
+      b.box(chest,c,...onChest(b,0,y-22,6),33,7,7)
+    }
+    if(id==='lanyard'){
+      b.box(chest,cream,...onChest(b,0,y-48,11),69,95,7)
+      b.box(chest,c,...onChest(b,0,y-25,16),51,33,8)
+    }
+    if(id==='pearls')for(const point of line)b.ball(chest,c,...point,5,5,5,5)
   }
   b.flex=0
 }

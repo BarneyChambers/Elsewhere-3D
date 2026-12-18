@@ -1,0 +1,360 @@
+{
+  "scope": "Inherited character sources and direct game packages. Versions refer to project pins. Boolean permissions are subject to license terms. Ancillary rights and transitive dependency review remain separate.",
+  "revision": "32188c7a5ced139b21cb0151da371663a9d2c325",
+  "licenseTerms": {
+    "MIT": "Retain copyright and permission notices.",
+    "ISC": "Retain copyright and permission notices.",
+    "OFL-1.1": "Preserve license and notices, respect reserved names and do not sell the fonts alone.",
+    "Apache-2.0": "Include license, preserve required notices and state modifications where applicable.",
+    "CC0": "No attribution required under the dedication. No endorsement, trademark or personality clearance implied."
+  },
+  "generatedArtwork": [{
+    "path": "assets/dermis.webp",
+    "sha256": "798f25884e0f2b5e0a46369cdb18bf999de68a5f67558dc588ef774049034f32",
+    "origin": "OpenAI image generation, original text prompt for fictional adult faces, 2026-12-18",
+    "conversion": "Original healthy row and an OpenAI image generation edit of the supplied face sheet for the infected row. Packed vertically with Sharp at WebP quality 95, 1774 by 1774.",
+    "review": "Local preview. Distribution review pending."
+  },{
+    "path": "assets/fabric.webp",
+    "sha256": "3d4827d6a9033325b9bb6f91f1e1de0e48efcd2a4142eedbc49cd711f7e5e483",
+    "origin": "OpenAI image generation from four original text prompts for garment and skin surfaces, 2026-12-18",
+    "conversion": "Four 1536 by 1024 sheets packed in a 2 by 2 grid using Sharp, opaque WebP quality 88, effort 6. The runtime samples these materials on native rigged geometry.",
+    "sourceSha256": {
+      "upperLeft": "a2b814a93b83614da2a31077fb3df13b0b370a4fb038bc4718eac401db49fa3e",
+      "upperRight": "39b6edb98b2667cf5a227948f6a238c6e1ac04ab927766ac9ded6748bb76b625",
+      "lowerLeft": "c6f2537e9221ad7ba6d4fe546b4aa73a7edeb2479458457d3ae9f5362cce7e8b",
+      "lowerRight": "c9577460d67b3f9ac889b4195445b31b5face2eebcfbf36a4e9bb1a59fd5bcd2"
+    },
+    "review": "Local preview. Distribution review pending."
+  }],
+  "sources": [
+    {
+      "name": "hiker.glb",
+      "url": "https://grab3d.com/models/characters/hiker/",
+      "author": "Grab3D (publisher, individual artist unconfirmed)",
+      "modifications": "Existing rig normalization, reduction, texture processing and clip conversion. No new source edits.",
+      "packagedSha256": "9820b61e949917a25039bf3701ce027952ab073a2f044de2c9a43c129351ad1f",
+      "sourceSha256": "1235034c1d7224aeba9a51fe528bf80a19cd37ba67a8897a4a07d8781b96fbb1",
+      "license": "CC0",
+      "redistribution": true,
+      "commercial": true
+    },
+    {
+      "name": "female-mechanic.glb",
+      "url": "https://grab3d.com/models/characters/female-mechanic/",
+      "author": "Grab3D (publisher, individual artist unconfirmed)",
+      "modifications": "Existing rig normalization, reduction, texture processing and clip conversion. No new source edits.",
+      "packagedSha256": "c787ded4e356387a2d653dfeb09bec2ab452c313063f5db0cca7213387f9b6e4",
+      "sourceSha256": "253671b5eee8ea4b0b55f689d829f028996a99597c3a7cee5bf286f695300e71",
+      "license": "CC0",
+      "redistribution": true,
+      "commercial": true
+    },
+    {
+      "name": "fisherman.glb",
+      "url": "https://grab3d.com/models/characters/fisherman/",
+      "author": "Grab3D (publisher, individual artist unconfirmed)",
+      "modifications": "Existing rig normalization, reduction, texture processing and clip conversion. No new source edits.",
+      "packagedSha256": "b8934384c8f38e92ca3c6c663c39b0a33ad1ab5dca39cc4733541f3395a9b565",
+      "sourceSha256": "3986f102ad6828cd1b54c24cfda640dbab4b55d577f2c13eb4967bf8830b387a",
+      "license": "CC0",
+      "redistribution": true,
+      "commercial": true
+    },
+    {
+      "name": "construction-worker.glb",
+      "url": "https://grab3d.com/models/characters/construction-worker/",
+      "author": "Grab3D (publisher, individual artist unconfirmed)",
+      "modifications": "Existing rig normalization, reduction, texture processing and clip conversion. No new source edits.",
+      "packagedSha256": "4836bd6817699823e33124200c26f9cb98497614a23e364d407da723e12234da",
+      "sourceSha256": "4f0a51d4d1108c5b3d70be25be97bce18984a9e0923dc6feb1ec3d63c4154b81",
+      "license": "CC0",
+      "redistribution": true,
+      "commercial": true
+    },
+    {
+      "name": "man-in-t-shirt.glb",
+      "url": "https://grab3d.com/models/characters/man-in-t-shirt/",
+      "author": "Grab3D (publisher, individual artist unconfirmed)",
+      "modifications": "Existing rig normalization, reduction, texture processing and clip conversion. No new source edits.",
+      "packagedSha256": "325a911c3f1e934452d37acc9bc6109818dab854ebab6f241a564598fac245ad",
+      "sourceSha256": "fd28741177f5dda9942aa444b3035d11d07d80f7b70044445ececb1586d98d5f",
+      "license": "CC0",
+      "redistribution": true,
+      "commercial": true
+    },
+    {
+      "name": "woman-in-sweater.glb",
+      "url": "https://grab3d.com/models/characters/woman-in-sweater/",
+      "author": "Grab3D (publisher, individual artist unconfirmed)",
+      "modifications": "Existing rig normalization, reduction, texture processing and clip conversion. No new source edits.",
+      "packagedSha256": "710b287da28e9075c64896109f729a9cf75d5520e226996b113be82bfcb1007b",
+      "sourceSha256": "6241e2c7e4cd75aa4f303919b1fe78407bb5d30baa2f6b874f6fb9054420dc83",
+      "license": "CC0",
+      "redistribution": true,
+      "commercial": true
+    },
+    {
+      "name": "mechanic.glb",
+      "url": "https://grab3d.com/models/characters/mechanic/",
+      "author": "Grab3D (publisher, individual artist unconfirmed)",
+      "modifications": "Existing rig normalization, reduction, texture processing and clip conversion. No new source edits.",
+      "packagedSha256": "da8a9d38cfb0859f38abbe7aa60f334e874b1b0da83dbc4ff709a3c9d905accb",
+      "sourceSha256": "05142fc3469def0cf51d719b6f66b144e3737aa939f22f4f84f9a1a2f4992978",
+      "license": "CC0",
+      "redistribution": true,
+      "commercial": true
+    },
+    {
+      "name": "UAL1.glb",
+      "author": "Quaternius",
+      "url": "https://quaternius.com/packs/universalanimationlibrary.html",
+      "modifications": "Existing clip selection and retargeting via tools/characters.mjs",
+      "sourceSha256": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "license": "CC0",
+      "redistribution": true,
+      "commercial": true
+    },
+    {
+      "name": "UAL2_Standard.glb",
+      "author": "Quaternius",
+      "url": "https://quaternius.com/packs/universalanimationlibrary2.html",
+      "modifications": "Existing clip selection and retargeting via tools/characters.mjs",
+      "sourceSha256": "8cee20ab1bc55130092447e810e26df22dd2803eccc54f52137a7d54d7ab88a8",
+      "license": "CC0",
+      "redistribution": true,
+      "commercial": true
+    },
+    {
+      "name": "Rig_Medium_MovementAdvanced.glb",
+      "author": "Kay Lousberg",
+      "url": "https://kaylousberg.itch.io/kaykit-character-animations",
+      "modifications": "Existing clip selection and retargeting via tools/characters.mjs",
+      "sourceSha256": "8b2317cf81e3f24149e4b791c27e1932bebd46cd378ed962e7d27d642fad8c56",
+      "license": "CC0",
+      "redistribution": true,
+      "commercial": true
+    }
+  ],
+  "direct": [
+    {
+      "name": "@fontsource/alfa-slab-one",
+      "version": "5.3.1",
+      "scope": "runtime or packaging",
+      "url": "https://www.npmjs.com/package/@fontsource/alfa-slab-one/v/5.3.1",
+      "author": "Google Inc.",
+      "license": "OFL-1.1",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "@fontsource/anton",
+      "version": "5.3.1",
+      "scope": "runtime or packaging",
+      "url": "https://www.npmjs.com/package/@fontsource/anton/v/5.3.1",
+      "author": "Google Inc.",
+      "license": "OFL-1.1",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "@fontsource/barlow-condensed",
+      "version": "5.3.1",
+      "scope": "runtime or packaging",
+      "url": "https://www.npmjs.com/package/@fontsource/barlow-condensed/v/5.3.1",
+      "author": "Google Inc.",
+      "license": "OFL-1.1",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "@fontsource/bebas-neue",
+      "version": "5.3.1",
+      "scope": "runtime or packaging",
+      "url": "https://www.npmjs.com/package/@fontsource/bebas-neue/v/5.3.1",
+      "author": "Google Inc.",
+      "license": "OFL-1.1",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "@fontsource/ibm-plex-mono",
+      "version": "5.3.2",
+      "scope": "runtime or packaging",
+      "url": "https://www.npmjs.com/package/@fontsource/ibm-plex-mono/v/5.3.2",
+      "author": "Google Inc.",
+      "license": "OFL-1.1",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "@fontsource/special-elite",
+      "version": "5.3.1",
+      "scope": "runtime or packaging",
+      "url": "https://www.npmjs.com/package/@fontsource/special-elite/v/5.3.1",
+      "author": "Google Inc.",
+      "license": "Apache-2.0",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "earcut",
+      "version": "3.0.2",
+      "scope": "runtime or packaging",
+      "url": "https://www.npmjs.com/package/earcut/v/3.0.2",
+      "author": "Vladimir Agafonkin",
+      "license": "ISC",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "three",
+      "version": "0.180.0",
+      "scope": "runtime or packaging",
+      "url": "https://www.npmjs.com/package/three/v/0.180.0",
+      "author": "mrdoob",
+      "license": "MIT",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "ws",
+      "version": "8.23.2",
+      "scope": "runtime or packaging",
+      "url": "https://www.npmjs.com/package/ws/v/8.23.2",
+      "author": "Einar Otto Stangvik",
+      "license": "MIT",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "@eslint/js",
+      "version": "10.0.1",
+      "scope": "development",
+      "url": "https://www.npmjs.com/package/@eslint/js/v/10.0.1",
+      "author": "@eslint/js project contributors",
+      "license": "MIT",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "@gltf-transform/core",
+      "version": "4.5.1",
+      "scope": "development",
+      "url": "https://www.npmjs.com/package/@gltf-transform/core/v/4.5.1",
+      "author": "Don McCurdy",
+      "license": "MIT",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "@gltf-transform/extensions",
+      "version": "4.5.1",
+      "scope": "development",
+      "url": "https://www.npmjs.com/package/@gltf-transform/extensions/v/4.5.1",
+      "author": "Don McCurdy",
+      "license": "MIT",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "@gltf-transform/functions",
+      "version": "4.5.1",
+      "scope": "development",
+      "url": "https://www.npmjs.com/package/@gltf-transform/functions/v/4.5.1",
+      "author": "Don McCurdy",
+      "license": "MIT",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "acorn",
+      "version": "8.19.2",
+      "scope": "development",
+      "url": "https://www.npmjs.com/package/acorn/v/8.19.2",
+      "author": "acorn project contributors",
+      "license": "MIT",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "esbuild",
+      "version": "0.25.11",
+      "scope": "development",
+      "url": "https://www.npmjs.com/package/esbuild/v/0.25.11",
+      "author": "esbuild project contributors",
+      "license": "MIT",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "eslint",
+      "version": "10.17.0",
+      "scope": "development",
+      "url": "https://www.npmjs.com/package/eslint/v/10.17.0",
+      "author": "Nicholas C. Zakas",
+      "license": "MIT",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "globals",
+      "version": "17.15.0",
+      "scope": "development",
+      "url": "https://www.npmjs.com/package/globals/v/17.15.0",
+      "author": "Sindre Sorhus",
+      "license": "MIT",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "meshoptimizer",
+      "version": "1.3.0",
+      "scope": "development",
+      "url": "https://www.npmjs.com/package/meshoptimizer/v/1.3.0",
+      "author": "Arseny Kapoulkine",
+      "license": "MIT",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    },
+    {
+      "name": "sharp",
+      "version": "0.35.6",
+      "scope": "development",
+      "url": "https://www.npmjs.com/package/sharp/v/0.35.6",
+      "author": "Lovell Fuller",
+      "license": "Apache-2.0",
+      "commercial": true,
+      "redistribution": true,
+      "modifications": "Upstream package unchanged. See build scripts for bundling."
+    }
+  ],
+  "auditOnly": {
+    "name": "playwright-core",
+    "version": "1.66.0",
+    "author": "Microsoft",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/playwright-core/v/1.66.0",
+    "commercial": true,
+    "redistribution": true,
+    "modifications": "None. Optional browser measurements only."
+  }
+}
