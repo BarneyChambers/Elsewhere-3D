@@ -9,7 +9,8 @@ import {validGarments} from './garment-care.js'
 import {validate as validateWardrobe} from './wardrobe/wardrobe.js'
 import {validShelter} from './shelter-care.js'
 import {validRules} from './world-rules.js'
-import {gameFormat} from './game.js'
+import {gameFormat} from './saves.js'
+import {freeOfSessionState} from './session-state.js'
 import {validCondition} from './wellbeing.js'
 import {items} from './items.js'
 import {usedSlots} from './packing.js'
@@ -321,6 +322,7 @@ export function validateSurvivors(states,seed){
 function validate(state,seed,cache){
   check(record(state),'the save file')
   if(state.format!==gameFormat)throw Error('Unsupported survivor format. Use the version of Elsewhere 3D that created this save.')
+  check(freeOfSessionState(state),'session state')
   checkTree(state,undefined,cache?.depths)
   check(text(seed)&&seed===state.seed&&seed===seed.trim()&&seed.length<=80&&!/[\r\n]/.test(seed),'world seed')
   check(['survival','explore','horde'].includes(state.mode),'game mode')

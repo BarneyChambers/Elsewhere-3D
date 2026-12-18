@@ -3,6 +3,14 @@ import assert from 'node:assert/strict'
 import {Generator} from '../src/files.js'
 import {loadRing} from '../src/sector-stream.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {GRID,SIZE} from '../src/geo.js'
+
+const spawn=seed=>({seed,generator:GENERATOR_ID,p:[0,0],centre:[0,0],town:'Field',yaw:0})
+function tile(i,j){
+  const mesh={data:new Float32Array(),indices:new Uint16Array()}
+  return {key:i+':'+j,origin:[i*SIZE,j*SIZE],heights:new Float32Array((GRID+1)**2),
+    rooms:[],doors:[],fixtures:[],vehicles:[],containers:[],spawns:[],solids:[],base:mesh,glass:mesh}
+}
 
 function harness(t,prepare=async()=>'test'){
   t.mock.timers.enable({apis:['setTimeout']})
@@ -32,7 +40,7 @@ test('a mismatched generator cannot start a game or supply a replacement worker 
   workers.at(-1).send({key:'0:0'},0,'different')
   await tile
   const start=world.ask('start',{seed:'Trip'})
-  workers.at(-1).send({generator:GENERATOR_ID})
+  workers.at(-1).send(spawn('Trip'))
   assert.equal((await start).generator,GENERATOR_ID)
 })
 
@@ -52,7 +60,7 @@ for(const op of ['start','tile','route','board','departures','save']){
     await world.init()
     if(op!=='start'){
       const start=world.ask('start',{seed:'Faraway'})
-      workers[0].send({generator:GENERATOR_ID});await start
+      workers[0].send(spawn('Faraway'));await start
     }
     const first=assert.rejects(world.ask(op,op==='start'?{seed:'Faraway'}:{}),/took too long/)
     const pending=assert.rejects(world.ask('field'),/took too long/)
@@ -66,8 +74,9 @@ for(const op of ['start','tile','route','board','departures','save']){
     assert.equal(workers[1].jobs[0].seed,'Faraway')
     workers[0].onmessage({data:{id:workers[1].jobs[0].id,data:'old'}})
     workers[0].onerror({message:'old error'})
-    workers[1].send('new')
-    assert.equal(await next,'new')
+    const fresh=tile(2,3)
+    workers[1].send(fresh)
+    assert.equal(await next,fresh)
     t.mock.timers.tick(100)
     assert.ok(!workers[1].ended)
   })
@@ -108,7 +117,7 @@ test('sector timings are bounded, avoid world contents and distinguish construct
   for(let n=0;n<50;n++){
     const job=world.ask('tile',{i:8,j:-2})
     const w=workers[0]
-    w.onmessage({data:{id:w.jobs[n].id,generator:GENERATOR_ID,data:{key:'8:-2',privateData:'resident'},cost:[14,3]}})
+    w.onmessage({data:{id:w.jobs[n].id,generator:GENERATOR_ID,data:{...tile(8,-2),privateData:'resident'},cost:[14,3]}})
     await job
   }
   assert(world.messages.length>0&&world.messages.length<=32)
@@ -118,4 +127,28 @@ test('sector timings are bounded, avoid world contents and distinguish construct
   assert.equal(latest.op,'tile')
   assert(latest.decode>=0&&latest.elapsed>=latest.decode)
   assert(!JSON.stringify(latest).includes('resident'))
+})
+
+test('wrong sector, malformed transfer and invalid timings never enter a waiting client',async t=>{
+  const {world,workers}=harness(t)
+  await world.init()
+  const w=workers[0]
+  const wrong=assert.rejects(world.ask('tile',{i:1,j:2}),/unexpected data/)
+  const broken=assert.rejects(world.ask('tile',{i:1,j:3}),/sector/)
+  const good=world.ask('tile',{i:1,j:4})
+  const current=tile(1,4)
+  w.send(current,2)
+  w.send({...tile(1,3),solids:{boxes:new Float64Array(0),rows:['missing']}},1)
+  w.send(tile(0,2),0)
+  await Promise.all([wrong,broken])
+  assert.equal(await good,current)
+  const pending=assert.rejects(world.ask('tile',{i:1,j:4}),/Invalid reply/)
+  let closed=0
+  w.onmessage({data:{id:w.jobs[3].id,generator:GENERATOR_ID,data:{sheet:{close(){closed++}}},cost:[-1,4]}})
+  await pending
+  assert.equal(closed,1)
+  assert.equal(world.messages.length,0)
+  assert.equal(world.waiting.size,0)
+  assert.ok(w.ended)
+  assert.doesNotThrow(()=>w.onmessage({data:{data:{sheet:{close:false}}}}))
 })

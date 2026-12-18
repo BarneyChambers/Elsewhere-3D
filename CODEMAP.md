@@ -77,7 +77,7 @@ Follow a row from left to right when making a change. These are reading orders. 
 | Save and return | [game](src/game.js) → [saves](src/saves.js) → [worker](src/worker.js) → [Atlas · saves](https://github.com/BarneyChambers/Elsewhere/blob/main/src/saves.js) → [Atlas · revision](https://github.com/BarneyChambers/Elsewhere/blob/main/src/revision.js) | [gameplay](tests/gameplay.test.mjs) · [relocation](tests/relocation.test.mjs) · [Atlas · saves](https://github.com/BarneyChambers/Elsewhere/blob/main/tests/saves.test.js) |
 | Resolve competing menu and map requests | [session ownership](src/run-session.js) → [file and panel changes](src/main.js) · [route cancellation](src/map.js) | [interrupted requests](tools/session-review.mjs) · [embedded world exports](tools/offline-review.mjs) |
 | Protect, resume and delete a survivor | [main](src/main.js) → [run-session](src/run-session.js) → [survivor-save](src/survivor-save.js) → [saves](src/saves.js) → [game](src/game.js) | [run-session](tests/run-session.test.mjs) · [survivor-save](tests/survivor-save.test.mjs) |
-| Recover a stalled worker | [files](src/files.js) → [main](src/main.js) → [worker](src/worker.js) | [worker-deadline](tests/worker-deadline.test.mjs) |
+| Validate requests and recover a stalled worker | [files](src/files.js) → [worker-contract](src/worker-contract.js) → [worker](src/worker.js) · [terrain worker](tools/terrain-worker.mjs) · [session-only fields](src/session-state.js) | [request and result contracts](tests/worker-contract.test.mjs) · [worker deadlines](tests/worker-deadline.test.mjs) |
 | Advance time in transit | [train-trip](src/train-trip.js) → [transit](src/transit.js) → [game](src/game.js) → [survival](src/survival.js) → [climate](src/climate.js) | [time-skips](tests/time-skips.test.mjs) · [transit](tests/transit.test.mjs) |
 | Sleep in a parked car | [main](src/main.js) → [panels](src/panels.js) → [game](src/game.js) → [survival](src/survival.js) → [finds](src/finds.js) | [sleep](tests/sleep.test.mjs) · [time-skips](tests/time-skips.test.mjs) |
 | Review map coverage and sector identity | [Atlas · inventory](https://github.com/BarneyChambers/Elsewhere/blob/main/tools/feature-inventory.mjs) → [coverage](docs/Atlas-coverage.json) → [geometry](tools/atlas-geometry.mjs) → [survey](tools/atlas-survey.mjs) | [comparison rules](docs/Atlas-survey.md) · [fixed sites](docs/Atlas-corpus.json) · [recorded sample](docs/Atlas-sample.json) · [mutations](tests/atlas-survey.test.mjs) |
@@ -198,7 +198,7 @@ Each file has one home below. A link to a folder includes its supporting files. 
 Unpack the inline payloads, claim a save slot or start a separate copy. Validate survivor files and bind the simulation to input, the clock and persistence.
 
 - **Source** [shell.html](src/shell.html) · [main](src/main.js) · [files](src/files.js) · [game](src/game.js) · [recovery](src/recovery.js) · [game-pointer](src/game-pointer.js) · [play clock](src/play-clock.js) · [load control](src/load-control.js) · [saves](src/saves.js) · [location](src/location.js) · [spawn](src/spawn.js) · [runtime](src/runtime.js)
-- **Source** [run-session](src/run-session.js) · [survivor-save](src/survivor-save.js)
+- **Source** [run-session](src/run-session.js) · [survivor-save](src/survivor-save.js) · [session-state](src/session-state.js)
 - **Source** [world rules](src/world-rules.js)
 - **Tests** [gameplay](tests/gameplay.test.mjs) · [game-pointer](tests/game-pointer.test.mjs) · [play clock](tests/play-clock.test.mjs) · [load control](tests/load-control.test.mjs) · [relocation](tests/relocation.test.mjs) · [survivor recovery](tests/recovery.test.mjs) · [sleep](tests/sleep.test.mjs) · [world](tests/world.test.mjs) · [run-session](tests/run-session.test.mjs) · [survivor-save](tests/survivor-save.test.mjs) · [runtime](tests/runtime.test.mjs)
 
@@ -247,8 +247,8 @@ Open the pinned viewer inside the game. Inspect a named feature, set a waypoint 
 
 Request sectors in travel order. Generate the visible streets, pack collision shapes for transfer and integrate them into the loaded world. Use east and south metres until converting to scene coordinates.
 
-- **Source** [geo](src/geo.js) · [worker](src/worker.js) · [tiles](src/tiles.js) · [sector-stream](src/sector-stream.js) · [sector-packet](src/sector-packet.js) · [space](src/space.js) · [street-lots](src/street-lots.js)
-- **Tests** [detail-stream](tests/detail-stream.test.mjs) · [sector-stream](tests/sector-stream.test.mjs) · [terrain-wait](tests/terrain-wait.test.mjs) · [sector-packet](tests/sector-packet.test.mjs) · [sector-transforms](tests/sector-transforms.test.mjs) · [space-grid](tests/space-grid.test.mjs) · [street-lots](tests/street-lots.test.mjs) · [fixture](tests/fixture.mjs) · [worker-deadline](tests/worker-deadline.test.mjs)
+- **Source** [geo](src/geo.js) · [worker](src/worker.js) · [worker-contract](src/worker-contract.js) · [tiles](src/tiles.js) · [sector-stream](src/sector-stream.js) · [sector-packet](src/sector-packet.js) · [space](src/space.js) · [street-lots](src/street-lots.js)
+- **Tests** [detail-stream](tests/detail-stream.test.mjs) · [sector-stream](tests/sector-stream.test.mjs) · [terrain-wait](tests/terrain-wait.test.mjs) · [sector-packet](tests/sector-packet.test.mjs) · [sector-transforms](tests/sector-transforms.test.mjs) · [space-grid](tests/space-grid.test.mjs) · [street-lots](tests/street-lots.test.mjs) · [fixture](tests/fixture.mjs) · [worker-deadline](tests/worker-deadline.test.mjs) · [worker-contract](tests/worker-contract.test.mjs)
 
 ### Rendering and performance
 

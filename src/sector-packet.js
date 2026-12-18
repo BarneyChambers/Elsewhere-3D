@@ -88,7 +88,11 @@ export function packSectorObstacles(data,files){
 }
 
 export function unpackObstacles({rows,boxes,levels,panes}){
-  if(panes){
+  if(!Array.isArray(rows)||!(boxes instanceof Float64Array)||boxes.length%10||boxes.length>rows.length*10||
+     (levels===undefined)!==(panes===undefined))throw Error('Invalid sector obstacles.')
+  if(panes!==undefined){
+    if(!(panes instanceof Float64Array)||!Array.isArray(levels)||!levels.every(Array.isArray)||
+       levels.reduce((n,cuts)=>n+cuts.length,0)*5!==panes.length)throw Error('Invalid sector glazing.')
     let i=0
     for(const cuts of levels)for(let j=0;j<cuts.length;j++){
       cuts[j]={x:panes[i++],w:panes[i++],b:panes[i++],h:panes[i++],slot:panes[i++]}
@@ -98,9 +102,11 @@ export function unpackObstacles({rows,boxes,levels,panes}){
   let n=0,k=0
   for(const entity of rows){
     if(entity!==null&&typeof entity!=='string'){
+      if(typeof entity!=='object'||Array.isArray(entity))throw Error('Invalid sector obstacle.')
       solids[n++]=entity
       continue
     }
+    if(k+10>boxes.length)throw Error('Incomplete sector obstacles.')
     const shape=[[boxes[k++],boxes[k++]],[boxes[k++],boxes[k++]],
                  [boxes[k++],boxes[k++]],[boxes[k++],boxes[k++]]]
     const y=boxes[k++],h=boxes[k++]
@@ -110,5 +116,6 @@ export function unpackObstacles({rows,boxes,levels,panes}){
       else solids[n++]=h<=1.25?{a,b,y,h,door:null,r:.055,entity,shape}:{a,b,y,h,door:null,r:.055,entity}
     }
   }
+  if(k!==boxes.length)throw Error('Unused sector obstacles.')
   return solids
 }

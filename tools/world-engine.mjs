@@ -5,6 +5,8 @@ import {validSeat} from '../src/shared-state.js'
 import {partition} from './population-grid.mjs'
 import {SIZE,dist2,tile} from '../src/geo.js'
 import {unpackObstacles} from '../src/sector-packet.js'
+import {validWorldReply,validWorldResult} from '../src/worker-contract.js'
+import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {SectorStream,loadRing} from '../src/sector-stream.js'
 import {canTravel,finishTrip} from '../src/transit.js'
 import {TerrainCache} from './terrain-cache.mjs'
@@ -13,18 +15,25 @@ import {TerrainCache} from './terrain-cache.mjs'
 // from stalling an already active player in this room.
 class Terrain{
   constructor({seed,nonce,mode}){
+    this.seed=seed
     this.id=0
     this.pending=new Map()
     this.tiles=new TerrainCache((op,args)=>this.request(op,args))
     const worker=this.worker=new Worker(new URL('./terrain-worker.mjs',import.meta.url),{
       workerData:{seed,nonce,mode},resourceLimits:{maxOldGenerationSizeMb:512}})
-    worker.on('message',({id,data,error})=>{
+    worker.on('message',reply=>{
+      if(!validWorldReply(reply))return this.close(Error('Invalid reply from the terrain worker.'))
+      const {id,data,error}=reply
       const request=this.pending.get(id)
       if(!request)return
       this.pending.delete(id)
       if(error)return request.reject(Error(error))
-      if(data?.solids?.boxes)data.solids=unpackObstacles(data.solids)
-      request.resolve(data)
+      try{
+        if(reply.generator!==GENERATOR_ID||!validWorldResult(request,data,true))
+          throw Error('The terrain worker returned unexpected data.')
+        if(data?.solids?.boxes)data.solids=unpackObstacles(data.solids)
+        request.resolve(data)
+      }catch(error){request.reject(error)}
     })
     worker.on('error',error=>this.close(error))
     worker.on('exit',()=>this.close(Error('Terrain generator stopped.')))
@@ -34,8 +43,9 @@ class Terrain{
     if(this.error)return Promise.reject(this.error)
     return new Promise((resolve,reject)=>{
       const id=++this.id
-      this.pending.set(id,{resolve,reject})
-      this.worker.postMessage({id,op,...args})
+      this.pending.set(id,{resolve,reject,op,i:args?.i,j:args?.j,seed:this.seed})
+      try{this.worker.postMessage({...args,id,op})}
+      catch(error){this.pending.delete(id);reject(error)}
     })
   }
   close(error=Error('World closed.')){
