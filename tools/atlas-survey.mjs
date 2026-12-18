@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
+import {surveyInventory} from '../Elsewhere/tools/feature-inventory.mjs'
 import {geometrySurvey,tolerance} from './atlas-geometry.mjs'
 
 const root=new URL('../',import.meta.url)
@@ -51,7 +52,7 @@ export function buildReport(source,review,geometry,archive,policy){
   return {format:'atlas-survey/1',source,generator:GENERATOR_ID,tolerance,coverage,
     archive:archive.source,delta:changes(archive,review),review,geometry:{...geometry,samples}}
 }
-function run(){
+async function run(){
   const args=process.argv.slice(2),record=args.includes('--record')
   const options=args.filter(v=>v.startsWith('--round='))
   if(options.length>1||args.some(v=>!['--refresh','--record',...options].includes(v)))throw Error('Use --refresh, --record or --round=1')
@@ -66,8 +67,12 @@ function run(){
   const current=source===previous.source&&GENERATOR_ID===previous.generator
   const refresh=!current||args.includes('--refresh')||record
   console.log(refresh?'Resampling upstream cameras':'Reusing camera counts at identical atlas commit',source)
-  const review=refresh?JSON.parse(execFileSync(process.execPath,['tools/feature-inventory.mjs',String(archive.round)],{cwd:atlas,encoding:'utf8'})):previous.review
-  const geometry=geometrySurvey(rows,round,s=>console.log(s.name,s.counts.lines,'segments',s.refits.length,'adjustments'))
+  // CI has a dedicated runner. Let the game geometry use the main thread
+  // while the independent atlas camera workers replay the complete archive.
+  const ci=process.env.GITHUB_ACTIONS==='true'
+  const replay=refresh?surveyInventory(archive.round,ci?3:2):previous.review
+  const survey=()=>geometrySurvey(rows,round,s=>console.log(s.name,s.counts.lines,'segments',s.refits.length,'adjustments'))
+  const [review,geometry]=ci?await Promise.all([replay,Promise.resolve().then(survey)]):[await replay,survey()]
   const result=buildReport(source,review,geometry,archive,policy)
   if(git('rev-parse','HEAD')!==source||git('status','--porcelain'))throw Error('Atlas changed during survey')
   if(record&&round!==1)throw Error('Keep the fixed comparison on round 1')
@@ -86,4 +91,4 @@ function run(){
   if(record)writeFileSync(new URL('docs/Atlas-sample.json',root),json)
   console.log('Coverage',result.coverage,'Report',cwd+'dist/atlas-survey.json')
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)run()
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await run()
