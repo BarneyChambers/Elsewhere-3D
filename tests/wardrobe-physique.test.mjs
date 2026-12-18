@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {NodeIO} from '@gltf-transform/core'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {AnimationMixer,Vector3} from 'three'
+import {changeBuild,decodeDNA,encodeDNA,generateDNA,fields} from '../src/wardrobe/dna.js'
+import {identity} from '../src/wardrobe/identity.js'
+import {AnimationMixer,DoubleSide,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {bodyTypes,buildFor,physique,crowdFrame} from '../src/wardrobe/physique.js'
 import {features} from '../src/wardrobe/portrait.js'
 import {Tailor} from '../src/wardrobe/tailor.js'
@@ -79,6 +81,47 @@ test('body shape changes actual cloth, limbs and depth while preserving grip, so
       for(const key of ['hand','foot','face'])assert.deepEqual(other[key],thin[key])
     }
   }
+})
+
+test('the bra and G-string keep their opaque panels and slim straps at every detail level',()=>{
+  const material=new MeshBasicMaterial({side:DoubleSide})
+  try{
+    for(const [female,model,{sk}] of [[true,3,woman],[false,0,man]])for(const lod of [0,1,2]){
+      for(const [build,size] of [['Skinny',0],['Hourglass',32],['Heavy',63]]){
+        const data=decodeDNA(changeBuild(generateDNA(71),build))
+        data.values[fields.indexOf('Breast')]=size
+        data.values[fields.indexOf('Underwear')]=1
+        const {state,traits}=identity(encodeDNA(data),lod===1?5:-1)
+        const geo=outfitMesh(sk,model,state,{female,lod,traits,skinned:true})
+        const mesh=new Mesh(geo,material)
+        const b=new Tailor(sk,model,lod,state.seed,true,features(state,female,traits))
+        const {finish,dye,skinWeight}=geo.attributes
+        const probe=(x,y,back=false)=>{
+          const origin=b.fit('Spine02',x,y,0).multiplyScalar(.001)
+          origin.z=back?-1:1
+          const [hit]=new Raycaster(origin,new Vector3(0,0,back?1:-1)).intersectObject(mesh)
+          const name=[build,lod,x,y,back].join('/')
+          assert.ok(hit,name)
+          const {a,b:second,c}=hit.face
+          const fabric=finish.getX(a)>=0
+          for(const i of [a,second,c]){
+            assert.equal(finish.getX(i)>=0,fabric,name)
+            assert.equal(dye.getW(i),1,name)
+            assert(Math.abs(skinWeight.getX(i)+skinWeight.getY(i)-1)<1e-5,name)
+          }
+          return fabric
+        }
+        assert(probe(-72,1260)&&probe(72,1260),'both cups')
+        assert(!probe(0,1110),'abdomen')
+        assert(probe(12,858),'front panel')
+        assert(!probe(118,868),'high leg opening')
+        assert(probe(2,874,true)&&!probe(70,874,true),'narrow back strap')
+        assert(geo.attributes.position.array.every(Number.isFinite))
+        assert(geo.index.array.every(i=>i<geo.attributes.position.count))
+        geo.dispose()
+      }
+    }
+  }finally{material.dispose()}
 })
 
 test('armpit and shoulder loops stay welded through a reaching pose',()=>{

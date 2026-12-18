@@ -1,4 +1,5 @@
 import {armPanels,legPanels,bareWidth} from './limbs.js'
+import {fitUnderwear} from './underwear.js'
 import {binding,cargo,sew} from './stitch.js'
 import {onChest} from './panels.js'
 import {bodice} from './bodice.js'
@@ -338,7 +339,7 @@ export function leg(b,g,s,skin=false,underHem=0,lo=0){
   const c=g.color,id=g.id,j=bone(s)+'UpLeg'
   const [end,ease,cuff,trim]=skin?[67,-10,39]:bottoms[id]||[132,bulky[id]||4,64+(bulky[id]||0),id==='flightSuit'?'cargo':'']
   const sock=garments[id]?.slot==='socks'
-  const hem=Math.max(lo,hemAt(b,g,skin))
+  const hem=Math.max(lo,skin&&b.bareAnkle?42:hemAt(b,g,skin))
   const top=underHem||(sock?end:997)
   if(hem>=top)return
   const fit=(g.fit||1)-1
@@ -353,8 +354,10 @@ export function leg(b,g,s,skin=false,underHem=0,lo=0){
     return bare+allowance+tapered*turn+straight
   }
   const hole=!skin&&cutaway(b,g,'leg',s)
+  const start=b.triangles.length
   const panels=legPanels(b,g,j,s,skin,hem,top,sock,easeAt,hole)
   if(skin&&b.person?.loss)waste(b,panels,s,false)
+  if(skin&&b.stringBottom)fitUnderwear(b,panels,start,false)
   if(skin||b.far)return
   if(sock){
     for(const side of panels)for(const i of side.at(-1))for(let k=0;k<3;k++)b.color[i*3+k]*=.76

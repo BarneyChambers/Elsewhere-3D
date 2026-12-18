@@ -1,6 +1,7 @@
 import {mix,signed} from '../infected-form.js'
 import {limit,tint} from './tailor.js'
 import {muscle} from './physique.js'
+import {fitUnderwear,underwearRows} from './underwear.js'
 import {panels} from './panels.js'
 import {frontPanel,printPanel} from './fabric.js'
 
@@ -77,7 +78,10 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
   // A few millimetres of positive ease even on stretch fabrics. Sit over
   // the waistband, allowing the lower edge to fall away in loose jackets.
   const rise=skin?0:Math.max(5,(fitted?6:10)+ease*.76)
-  const ys=courses(b,hem,skin),n=skin?b.count(14,8,4):b.count(16,10,5)
+  const base=courses(b,hem,skin),bra=skin&&b.bra
+  const ys=bra?underwearRows(base,true):base
+  const n=skin?(b.stringBottom?b.count(16,10,6):b.count(14,8,4)):b.count(16,10,5)
+  const start=b.triangles.length
   if(skin)ys.push(...(b.close?[1475,1486,1501,1517,1532,1545,1562,1590]:b.far?[1518,1589]:[1488,1520,1558,1590]))
   const seed=6.28*b.offset,open=hole&&hem<1200
   const skip=open?(a,d,u,back)=>{
@@ -184,6 +188,7 @@ export function bodice(b,g,hem,ease,neck,skin,hole,cut){
     }
     return index
   },{skip,omit:cut?.open?(a,d,k,rear)=>!rear&&Math.abs((k+.5)/n-.5)<.166:omit,cap:skin?3:cut?.open?0:1})
+  if(bra)fitUnderwear(b,grid,start,true)
   if(strap){
     const [a,d]=grid.map(rows=>rows.at(-1))
     for(let k=1;k<=strap;k++)for(const i of [k,n-k]){
