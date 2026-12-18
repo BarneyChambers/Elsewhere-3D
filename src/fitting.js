@@ -59,7 +59,10 @@ export class Fitting{
     this.scene=new THREE.Scene()
     this.cam=new THREE.PerspectiveCamera(31,1,.06,16)
     this.cam.position.set(0,1.09,3.97);this.cam.lookAt(0,.874,0)
-    this.scene.add(new THREE.HemisphereLight(0xe2eeff,0x855f46,1.81))
+    this.sky=new THREE.HemisphereLight(0xe2eeff,0x855f46,1.81)
+    this.fill=new THREE.DirectionalLight(0xfff1e1,0)
+    this.fill.position.set(-1,1,4)
+    this.scene.add(this.sky,this.fill)
     for(const [color,power,x,y,z] of [[0xffdfbd,2.45,4,5,2.9],[0xffa060,4.3,3,2,-3],[0xcdeeff,2.69,-4,3,-5]]){
       const l=new THREE.DirectionalLight(color,power)
       l.position.set(x,y,z);this.scene.add(l)
@@ -174,7 +177,8 @@ export class Fitting{
     const rig=this.rig,{mesh,name}=rig
     this.dirty=false
     const code=this.app.dna
-    this.scene.children.find(o=>o.isHemisphereLight).intensity=code?1.09:1.81
+    this.sky.intensity=code?1.32:1.81
+    this.fill.intensity=code?1.16:0
     mesh.visible=!code
     if(rig.custom)rig.custom.visible=!!code
     if(!code||rig.code===code&&rig.stage===this.stage)return

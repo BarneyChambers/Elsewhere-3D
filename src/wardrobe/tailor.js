@@ -230,12 +230,14 @@ export class Tailor extends Form{
     const geo=super.finish()
     // Signed normalized bytes. Lids span ±16 mm (≤0.064 mm rounding
     // error). The other component is a signed unit jaw influence.
-    const motion=new Int8Array(2*this.points.length)
-    if(this.lids)for(let i=0;i<this.lids.length;i+=2){
-      motion[i]=Math.round(127*Math.max(-1,Math.min(1,(this.lids[i]??0)/.016)))
-      motion[i+1]=Math.round(127*(this.lids[i+1]??0))
+    if(this.lids){
+      const motion=new Int8Array(2*this.points.length)
+      for(let i=0;i<this.lids.length;i+=2){
+        motion[i]=Math.round(127*Math.max(-1,Math.min(1,(this.lids[i]??0)/.016)))
+        motion[i+1]=Math.round(127*(this.lids[i+1]??0))
+      }
+      geo.setAttribute('faceMotion',new BufferAttribute(motion,2,true))
     }
-    geo.setAttribute('faceMotion',new BufferAttribute(motion,2,true))
     geo.setAttribute('dye',new BufferAttribute(Float32Array.from(this.color),3))
     geo.setAttribute('finish',new BufferAttribute(Float32Array.from(this.finishData),4))
     if(skin){

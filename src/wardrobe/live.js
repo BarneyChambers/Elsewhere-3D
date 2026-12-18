@@ -116,7 +116,9 @@ export class FittingRoom{
         const look=this.infected?overlay(game,actor,state):state
         const female=this.infected?infectedFemale(model):model===1
         const geometry=outfitMesh(this.rigs[model].mesh.skeleton,model,look,{lod,blood,female,traits})
-        const material=this.materials[model]??=this.view.material({poses:band.material.uniforms.poses})
+        const key=model*2+Number(lod>0)
+        const material=this.materials[key]??=this.view.material({poses:band.material.uniforms.poses})
+        if(lod>0)material.defines.STATIC_PORTRAIT=1
         material.defines.TAILORED=1
         if(this.infected)material.defines.TAILORED_HORDE=1
         const mesh=new InstancedMesh(geometry,material,1)

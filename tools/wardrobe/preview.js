@@ -295,7 +295,7 @@ export class Preview{
         for(const [key,pieces] of buckets){
           if(!pieces.length||pieces.length<64&&i<n-1)continue
           const {texture,seconds}=poses.get(key)
-          const material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,
+          const material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,defines:lod>0?{STATIC_PORTRAIT:1}:{},
             uniforms:{bank:{value:texture},seconds:{value:seconds},frames:{value:frames},angle:{value:this.angle},time:{value:this.time}}})
           const merged=pieces.length===1?pieces[0]:mergeGeometries(pieces)
           this.bytes+=bytesOf(merged)

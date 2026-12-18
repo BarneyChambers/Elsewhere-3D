@@ -1,7 +1,9 @@
 // Pattern coordinates in the bind frame keep markings fixed when a joint
 // moves. Filtering by footprint softens sub-pixel checks and thread detail.
 export const clothVertex=`
+#ifndef STATIC_PORTRAIT
 attribute vec2 faceMotion;
+#endif
 #ifdef USE_SKINNING
  uniform vec4 speechPose;
 #endif
@@ -14,6 +16,7 @@ void tailor(inout vec3 p,float clock){
   clothPoint=vec4(p,uv.y);
   surfaceFinish=finish;
   coverage=1.;
+  #ifndef STATIC_PORTRAIT
   float lid=faceMotion.x*.016;
   if(faceMotion.y<0.){
     float tremor=sin(clock*(3.1+uv.y*2.8)+uv.y*38.);
@@ -26,6 +29,7 @@ void tailor(inout vec3 p,float clock){
     float phase=abs(fract(clock*.237+uv.y)-.5);
     p.y-=lid*(1.-smoothstep(.004,.023,phase))*.96;
   }
+  #endif
   float sway=.012*sin(5.6*clock+p.y*7.)+.008*sin(clock*3.1+p.x*5.);
   p.xz+=vec2(sway,sway*.64)*uv.x;
 }
@@ -78,6 +82,7 @@ vec3 printCloth(vec3 col){
     col=mix(col,vec3(.29,.207,.135),smoothstep(.97,.99,dirt+.55*mud-.22*clothPoint.y)*mud);
     col=mix(col,vec3(.29,.036,.026),smoothstep(1.14,1.22,stain+.49*blood)*min(1.,blood*1.77));
   }
+  #ifndef STATIC_PORTRAIT
   if(surfaceFinish.x< -1.5&&fade>.01){
     // Stable rest-space marks, filtered out as the face recedes.
     vec2 q=uv+clothPoint.w;
@@ -85,11 +90,15 @@ vec3 printCloth(vec3 col){
       float lock=fleck(vec2(q.x*264.+3.*sin(q.y*21.),q.y*28.));
       col*=1.+fade*(lock-.5)*.48;
     }else{
-      float spot=smoothstep(.77,.94,fleck(q*362.));
+      // Two uncorrelated projections keep spots compact across temples
+      // where the cloth projection alone would stretch into stripes.
+      vec3 skin=clothPoint.xyz*412.+clothPoint.w*23.;
+      float spot=smoothstep(.73,.93,.55*fleck(skin.xy)+.45*fleck(skin.zy));
       float warmth=fleck(q*48.)-.5;
-      col*=vec3(1.)+fade*(warmth*vec3(.075,.131,.154)-spot*vec3(.17,.24,.27));
+      col*=vec3(1.)+fade*(warmth*vec3(.075,.131,.154)-spot*vec3(.12,.19,.22));
     }
   }
+  #endif
   if(surfaceFinish.x<-.5)return col;
   return col*(1.+.041*sin(1533.*uv.y)*sin(1286.*uv.x)*fade);
 }

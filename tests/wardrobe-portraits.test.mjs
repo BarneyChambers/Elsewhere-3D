@@ -37,11 +37,16 @@ test('close motion encodes lid offsets and opposing jaw channels only at face de
   for(const stage of [-1,5])for(const lod of [0,1,2]){
     const geo=outfitMesh(tall,3,dress(1,12,stage),{lod})
     const a=geo.attributes.faceMotion
+    if(lod>0){
+      assert.equal(a,undefined)
+      geo.dispose()
+      continue
+    }
     assert(a.normalized&&a.itemSize===2&&a.array instanceof Int8Array)
     const lid=a.array.some((x,i)=>i%2===0&&x!==0)
     const jaw=a.array.some((x,i)=>i%2===1&&(stage<0?x>0:x<0))
-    assert.equal(lid,lod===0&&stage<0)
-    assert.equal(jaw,lod===0)
+    assert.equal(lid,stage<0)
+    assert(jaw)
     geo.dispose()
   }
 })
