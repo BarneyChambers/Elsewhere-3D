@@ -140,7 +140,7 @@ function ticketBank(kit,axis){
   }
   sign(q(-11,-3.04),v,y+2.21,2.64,.51,'TICKETS',-1,style.trim)
   if(style.modern)sign(q(-9.59,1),v,y+2.4,4.54,.5,'↑   EXIT   /   STREET',-1,0xffce25,0x12181d,false)
-  else sign(q(-9.59,1),v,y+2.4,4.54,.5,'←   STREET   /   EXIT',-1,slate,ochre)
+  else sign(q(-9.59,1),v,y+2.4,4.54,.5,'↑   STREET   /   EXIT',-1,slate,ochre)
   sign(q(-9.74,1),v,y+2.4,4.54,.5,kit.s.name,1)
   sign(q(-3.29,.02),v,y+2.36,3.9,.53,kit.s.lines.map(l=>l.ref).join('  ·  ')+'   ↓',1,style.colour)
   for(const [x,z] of [[-9.67,1],[-3.29,0]])for(const k of [-1,1])

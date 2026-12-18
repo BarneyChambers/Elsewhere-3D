@@ -45,8 +45,10 @@ export function buildAnnex(kit,q,u,y){
     n.box(q(11.89,4.72+i*.17),y+2.2,.17,.1,.09,i%2?iron:0xeaba51,T.enamel,v)
   for(const h of [1.1,2.57]){
     const beam=(a,b)=>n.beam(at(a,y+h),at(b,y+h),.046,h>2?rust:iron,T.rust,6)
-    beam(q(13.54,6.51),q(19.1,6.51));beam(q(19.1,6.51),q(19.1,-2.81))
+    beam(q(13.54,6.51),q(19.1,6.51));beam(q(19.1,6.51),q(19.1,h>2?-3.16:-2.81))
     if(h>2)beam(q(19.1,-3.16),q(32.85,-3.16))
+    else beam(q(19.1,-2.81),q(19.31,-2.81))
+    for(const z of [-2.46,.4,3.26,6.12])beam(q(19.1,z),q(19.26,z))
   }
   const red=(x,z,axis)=>{
     m.box(q(x,z),y+2.59,.43,.18,.16,glow,T.light,axis,true)
@@ -55,15 +57,23 @@ export function buildAnnex(kit,q,u,y){
   red(18.24,5.56,u);red(31.25,-5.48,v)
   kit.light(q(18.25,-2.2),v,y+2.77,.83,true)
   sign(q(18.25,-9.4),u,y+1.63,3.6,.52,'REFUGE   /   '+code+'   →',1,iron)
-  // Ribbed jack arch over the bunk room. The central escape aisle remains
-  // clear even if the emergency lockers are stripped on a previous visit.
+  // Spring every rib off a pair of wall plates. The second rib lands on
+  // the lintel over the escape route, never on a post in the doorway.
+  for(const x of [17.09,19.41]){
+    m.box(q(x,-3.11),y,.17,2.44,.14,iron,T.metal,u)
+    n.box(q(x,-3.11),y+.04,.21,.2,.19,rust,T.metal,u)
+  }
+  m.box(q(18.25,-3.11),y+2.31,2.52,.16,.14,iron,T.metal,u,true)
+  sign(q(18.25,-3.24),u,y+2.25,1.41,.25,'↑   EXIT',-1,0x185442)
+  for(const z of [-3.105,-9.495])m.box(q(24.5,z),y+2.36,16.86,.11,.15,rust,T.metal,u,true)
   for(let i=0;i<=8;i++){
     const x=16.24+i*2.05
+    const arch=j=>at(q(x,-6.3+3.19*Math.cos(j*Math.PI/8)),y+2.42+.59*Math.sin(j*Math.PI/8))
     for(let k=0;k<8;k++){
-      const arch=j=>at(q(x,-6.3+3.226*Math.cos(j*Math.PI/8)),y+1.48+1.5*Math.sin(j*Math.PI/8))
       n.beam(arch(k),arch(k+1),.07,iron,T.metal,5)
     }
-    m.box(q(x,-9.42),y,.11,1.56,.11,rust,T.metal,u)
+    m.box(q(x,-9.49),y,.11,2.42,.11,rust,T.metal,u)
+    if(i!==1)n.box(q(x,-3.11),y+2.04,.12,.34,.14,iron,T.metal,u)
   }
   for(let i=0;i<5;i++){
     const x=20.67+2.13*i

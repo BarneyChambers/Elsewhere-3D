@@ -1,14 +1,43 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Box3,Triangle,Vector3} from 'three'
+import {STRIDE} from '../src/mesh.js'
 import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
 import {basis,dist,lerp,sub,unit} from '../src/geo.js'
 import {hasAnnex} from '../src/underworld-annex.js'
 
+let survey
+function northwick(){
+  return survey??=new Land(new World('Halcyon')).generate(0,0,0,'survival')
+}
+
+test('the refuge doorway is clear of hanging ribs at face height on both sides of the threshold',()=>{
+  const d=northwick(),s=d.metroStops.find(s=>s.name==='Northwick')
+  assert.ok(hasAnnex(s))
+  const [ux,uz]=unit(sub(s.centre,s.entry)),y=s.y+6.3
+  // Project real mesh triangles into hall coordinates. The door spans
+  // x=17.2..19.3 at z=-3. Leave the side pipes and jambs out of the aisle.
+  const aisle=new Box3(new Vector3(17.45,1.1,-4.35),new Vector3(19.05,1.93,-2.55))
+  const face=new Triangle()
+  const local=(p,data,i)=>{
+    const x=data[i]+d.origin[0]-s.centre[0],z=data[i+2]+d.origin[1]-s.centre[1]
+    p.set(x*ux+z*uz,data[i+1]-y,z*ux-x*uz)
+  }
+  for(const layer of ['base','near','glass']){
+    const {data,indices}=d[layer]
+    for(let i=0;i<indices.length;i+=3){
+      local(face.a,data,indices[i]*STRIDE)
+      local(face.b,data,indices[i+1]*STRIDE)
+      local(face.c,data,indices[i+2]*STRIDE)
+      if(aisle.intersectsTriangle(face))assert.fail(layer+' triangle hangs in the doorway at '+face.a.toArray())
+    }
+  }
+})
+
 test('a concealed shelter behind the hall is blocked by a real door and both caches are reachable',()=>{
-  const land=new Land(new World('Halcyon')),space=new Space()
-  const sector=land.generate(0,0,0,'survival')
+  const sector=northwick(),space=new Space()
   space.add(sector)
   const s=sector.metroStops.find(s=>s.name==='Northwick')
   assert.ok(hasAnnex(s))

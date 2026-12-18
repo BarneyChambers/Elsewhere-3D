@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Box3,Triangle,Vector3} from 'three'
 import {Game} from '../src/game.js'
 import {useDoor,interactionStep} from '../src/interaction.js'
 import {CoopWorld} from '../src/coop-world.js'
@@ -8,8 +9,10 @@ import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
 import {Batch,T,STRIDE} from '../src/mesh.js'
-import {add,basis,centerBox,dir,dist,lerp,mix,rect,sub,tile,tileAt} from '../src/geo.js'
+import {add,basis,centerBox,dir,dist,dot,lerp,mix,normal,rect,sub,tile,tileAt} from '../src/geo.js'
 import {buildStation,stationPath,stationExitPath,stationTrainPath} from '../src/underworld-station.js'
+
+const styles=['brick','tile','deco','palace','concrete','steel','cavern','glass']
 
 function example(style='tile',history='clinic',depth=24,angle=.45){
   const lines=[{id:'west',name:'West',ref:'Q1',colour:'#ac1947',year:1905},
@@ -22,7 +25,8 @@ function example(style='tile',history='clinic',depth=24,angle=.45){
 
 function fixture(station,origin=[0,0]){
   const sector={
-    origin,key:tileAt(origin),box:centerBox(origin,64),base:new Batch(origin),near:new Batch(origin),
+    origin,key:tileAt(origin),box:centerBox(origin,64),
+    base:new Batch(origin),near:new Batch(origin),glass:new Batch(origin),
     underground:[],cutouts:[],metroSites:[],lights:[],labels:[],signs:[],rooms:[],doors:[],solids:[],
     features:[],wrecks:[],heights:new Float32Array(65**2),shore:null,
     h(){return station.ground},
@@ -68,6 +72,104 @@ test('walk down a street stair, through barriers and down both interchange level
   assert.ok(tile.metroSites[0].spots.length>=20)
   traverse(space,path)
   traverse(space,path.reverse())
+})
+
+// Check street-level geometry independently of the part of the stairwell
+// below the pavement. Heights and profile use actual vertices, not colours.
+function streetProfile(sector,ground){
+  const shape=[]
+  for(const batch of [sector.base,sector.near,sector.glass]){
+    const {data}=batch
+    for(let i=0;i<batch.n*STRIDE;i+=STRIDE)if(data[i+1]>ground+1.74)
+      shape.push(data[i],data[i+1],data[i+2])
+  }
+  return shape
+}
+
+test('station entrance guards all four edges except the open stair lane',()=>{
+  for(const style of styles){
+    const s=example(style),space=new Space(),q=basis(s.entry,[1,0])
+    space.add(fixture(s))
+    // Sample above the below-ground lining so it cannot mask a missing rail.
+    const guarded=(x,z)=>assert.ok(space.solid(q(x,z),s.ground+.45,.33,.45),
+      style+' exposed shaft at '+[x,z])
+    for(let x=.25;x<8;x+=.5){
+      guarded(x,-1)
+      guarded(x,3)
+    }
+    for(let z=-.75;z<3;z+=.5){
+      guarded(8,z)
+      if(z>1)guarded(0,z)
+    }
+    const approach=[[q(-1.5,0),s.ground],...stationPath(s).slice(0,3)]
+    traverse(space,approach)
+    traverse(space,approach.reverse())
+  }
+})
+
+test('station entrance leaves two metres of headroom through the open threshold',()=>{
+  const face=new Triangle()
+  for(const style of styles){
+    const s=example(style),sector=fixture(s),[x,z]=s.entry
+    // Non-colliding signs and trim can still obstruct a first-person view.
+    const lane=new Box3(new Vector3(x-1.5,s.ground+.18,z-.34),new Vector3(x+.4,s.ground+2,z+.34))
+    for(const mesh of [sector.base,sector.near,sector.glass]){
+      const {data,indices}=mesh
+      for(let i=0;i<indices.length;i+=3){
+        face.a.fromArray(data,indices[i]*STRIDE)
+        face.b.fromArray(data,indices[i+1]*STRIDE)
+        face.c.fromArray(data,indices[i+2]*STRIDE)
+        if(Math.max(face.a.y,face.b.y,face.c.y)<lane.min.y)continue
+        assert.ok(!lane.intersectsTriangle(face),style+' blocked threshold')
+      }
+    }
+  }
+})
+
+test('station entrance shares the cutout across a seam and builds only in the entry sector',()=>{
+  const s=example('steel'),u=[.8,.6],space=new Space()
+  s.entry=[62,6]
+  s.centre=add(s.entry,u,36)
+  const q=basis(s.entry,u),west=fixture(s),east=fixture(s,[128,0])
+  assert.deepEqual(west.cutouts,east.cutouts)
+  assert.equal(west.cutouts.length,1)
+  const hole=west.cutouts[0]
+  assert.equal(hole.w,8)
+  assert.equal(hole.d,4)
+  assert.ok(dist(hole.p,q(4,1))<1e-6&&dist(hole.u,u)<1e-6)
+  assert.ok(streetProfile(west,s.ground).length)
+  assert.deepEqual(streetProfile(east,s.ground),[])
+  assert.ok(!east.solids.some(f=>f.y+f.h>s.ground+.45))
+  space.add(east)
+  space.add(west)
+  assert.ok(space.solid(q(8,1),s.ground+.45))
+  const route=[[q(-1.5,0),s.ground],...stationPath(s).slice(0,3)]
+  traverse(space,route)
+  traverse(space,route.reverse())
+})
+
+test('station entrance architecture regenerates deterministically and varies beyond its paint',()=>{
+  const profile=(style,year)=>{
+    const s=example(style)
+    s.year=s.lines[0].year=year
+    return streetProfile(fixture(s),s.ground)
+  }
+  const early=profile('brick',1905),late=profile('glass',2016)
+  assert.deepEqual(profile('brick',1905),early)
+  assert.deepEqual(profile('glass',2016),late)
+  assert.notDeepEqual(early,late)
+})
+
+test('hall exit boards face returning passengers and point straight through the gates in every style',()=>{
+  for(const [i,style] of styles.entries()){
+    const s=example(style)
+    s.entry=dir(i*Math.PI/4).map(v=>v*36)
+    const legend=style==='steel'||style==='glass'?'EXIT / STREET':'STREET / EXIT'
+    const board=fixture(s).signs.find(l=>l.text.replace(/\s+/g,' ').includes(legend))
+    assert.ok(board,style+' missing '+legend)
+    assert.equal(board.text.replace(/\s+/g,' '),'↑ '+legend,style)
+    assert.ok(board.side*dot(normal(board.u),sub(s.centre,board.p))>0,style+' board faces away from hall')
+  }
 })
 
 test('the public arcade opens into role-specific rooms with unobstructed entrances',()=>{
@@ -126,7 +228,6 @@ test('an abandoned evacuation train has clear doors, inter-car passage, protecte
 })
 
 test('both ends of oblique platforms and the carriage door remain reachable across eras and depths',()=>{
-  const styles=['brick','tile','deco','palace','concrete','steel','cavern','glass']
   const histories=['fire','derailment','checkpoint','disused','evacuation','horde','barricade','shelter']
   for(let i=0;i<styles.length;i++){
     const s=example(styles[i],histories[i],12.1+i*4.8,i*.83)
