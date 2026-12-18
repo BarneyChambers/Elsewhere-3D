@@ -1,4 +1,23 @@
-import {GRID,HALF,SIZE,mix,noise,surface} from './geo.js'
+import {GRID,HALF,SIZE,add,basis,mix,noise,sub,surface,unit} from './geo.js'
+
+// Pave the opening, a narrow kerb and the full landing in front of the
+// tactile strip. The landing can reach a sector that has no terrain cut.
+// Aerial vegetation uses the same survey without building the station.
+export function stationAprons(tile){
+  if(tile.stationAprons)return tile.stationAprons
+  const aprons=tile.stationAprons=[]
+  function reserve({p,u,w,d}){
+    aprons.push({p:add(p,u,-.35),u,w:w+3.65,d:d+2.95})
+  }
+  if(tile.cutouts?.length)tile.cutouts.forEach(reserve)
+  else if(tile.fs)for(const f of tile.fs){
+    const s=f.underworld
+    if(s?.kind!=='station')continue
+    const u=unit(sub(s.centre,s.entry))
+    reserve({p:basis(s.entry,u)(4,1),u,w:8,d:4})
+  }
+  return aprons
+}
 
 // The ground and stubble share 668 furrows per 1024 m. A whole number
 // of rows keeps both aligned when the renderer wraps its world offset.

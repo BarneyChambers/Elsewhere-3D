@@ -178,9 +178,10 @@ function terrace(tile,f,q,base){
   }
   tile.loot(f.split.gardenId+'/herbs',q(side-1.33,mid),y+.51,'crops','Terrace herb bed')
 }
+const pitch=.46
 function roof(tile,q,s,a,b,y,colour){
   const {u,width}=s,m=tile.base,n=tile.near
-  const x=width/2+.23,high=y+.46
+  const x=width/2+.23,high=y+pitch
   const corners=[at(q(-x,a),y),at(q(x,a),y),at(q(x,b),high),at(q(-x,b),high)]
   m.quad(...corners,colour,T.seam,width/1.9,(b-a)/2)
   for(const side of [-1,1]){
@@ -200,13 +201,15 @@ export function hillsideDwelling(tile,f){
   const s=f.split,{origin,u,width,depth,front,rear,start,end,count,endPlot,span}=s
   const q=basis(origin,u),m=tile.base,h=buildingHeight(f.tags)
   const shelter={p:f.p,box:f.box,top:rear+h}
+  const slopes=[[-.25,start,front+h],[start-.23,depth+.25,rear+h]]
   const base=Math.min(front-1,...f.p.map(p=>tile.h(p)-.4),
     ...[-span/2,span/2].map(x=>tile.h(q(x,endPlot))-.4))
   for(const upper of [false,true]){
     const d=upper?depth-end:start,y=upper?rear:front,axis=upper?u.map(x=>-x):u
     const p=rect(q(0,upper?depth-d/2:d/2),axis,width,d)
     const id=upper?f.id+'/rear':f.id
-    building(tile,{id,p,box:bounds(p),kind:'area',tags:f.tags,wing:{id:f.id,y,depth:d,shelter}})
+    const [a,b]=slopes[upper?1:0],roof={shape:'wing',p:q(0,a),u,depth:b-a,rise:pitch}
+    building(tile,{id,p,box:bounds(p),kind:'area',tags:f.tags,wing:{id:f.id,y,depth:d,shelter,roof}})
   }
   flight(tile,q,u,start,end,front,rear,count,false,base)
   const mid=(start+end)*.5
@@ -220,7 +223,6 @@ export function hillsideDwelling(tile,f){
   m.flat(q(0,mid),u,rear+2.84,1.68,end-start,0xd6c9b3,T.ceiling)
   m.wall(q(-.84,start),q(.84,start),front+h,rear-front,0xb3a492,T.siding)
   const colour=f.tags['roof:material']==='roof_tiles'?0x954931:0x4a595a
-  roof(tile,q,s,-.25,start,front+h,colour)
-  roof(tile,q,s,start-.23,depth+.25,rear+h,colour)
+  for(const [a,b,y] of slopes)roof(tile,q,s,a,b,y,colour)
   terrace(tile,f,q,base)
 }

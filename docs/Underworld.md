@@ -8,11 +8,14 @@ Build with `pnpm build`, then run `node tools/underworld-atlas.mjs`. Keep `dist/
 
 Click a station circle or search by name, then choose **Start near this station**. Select **Survival** for the outbreak or **Explore** to inspect architecture. This opens the game's normal new-run screen at the station centre. The actual stair can be on an adjacent street. Check the entrance sign and the platform boards. Follow the steps behind the gates. At the end of an island, the taper leads onto the track. A lower deck of an interchange may be several flights below the first platform.
 
-The field links in the footer launch fresh, separate offline games. Append `?capture=off&visit=metro-` followed by one of the keys below to the game URL. The links leave the cursor free. The browser needs WebGL2.
+The field links in the footer launch fresh, separate offline games. Append `?visit=metro-` followed by one of the keys below to the game URL. The shortcuts start in third person. Click the play area to engage mouse look if enabled in settings. For a free cursor use `?capture=off&visit=metro-` instead. The browser needs WebGL2.
 
 | Key | Starting point and purpose |
 | --- | --- |
 | `street`, `hall`, `platform`, `bore` | Northwick U12, from the headhouse to a signal in the approach tunnel |
+| `pavilion`, `arcade`, `lantern` | Street level at Finchway, Kingscombe and Kingsby |
+| `lab` | Explore on U12 outside L-25 between Northwick and Finchway |
+| `bunker` | Survival on U9 outside B-07 between Finchway and Langview |
 | `tile` | Kingscombe M2, chipped ceramic vault, old posters and stationary escalator details |
 | `modern` | Finchway U12, third deck, glazed screens, hanging ceiling panels and high-contrast wayfinding |
 | `transfer` | Липинск U11, dark lower level of a three-line interchange in Survey-5e84131d |
@@ -22,6 +25,16 @@ The field links in the footer launch fresh, separate offline games. Append `?cap
 | `siege` | **Survival** at Stonview. Nearby infected can attack within seconds. This is a dense station, using normal Survival rules |
 
 Explore has no infected. The Survival visits use the game's existing starting kit setting. They seed the correct level before the first frame. Each visit has a fresh nonce. A bookmark cannot relocate a live player or override multiplayer authority.
+
+## Below the railway
+
+Walk off either platform end and follow the tracks. Look for a break in the cable rack, paired amber lamps and a numbered access lintel. The city survey reserves space for each installation away from other tunnels and station shafts. Two real openings on the same line lead down to a common service siding. The names on the boards identify the work site. The field planner can reveal portals on request.
+
+At the siding, pass through either service aisle to the large machinery hall. The red sign leads to the second stair. Follow the lower gallery to the intake, then try either route through the security wing. Open the steel door and search both cases. Return via the other side of the installation. All descents are on foot. Depth signs measure metres below the first rail entrance.
+
+The sites include civil defence bunkers, power plants, research facilities, freight depots, pumping stations and military communications centres. They share a circulation plan, with different side bays, internal links, machinery, guards and numbers of flights. The rescue and armoury cases in station annexes remain valuable. Only 32 and 40 metre branch reserves carry thermal field rations, and trauma capsules are exclusive to 40 metre reserves. Normal Survival cache and door state applies to solo games and shared sessions.
+
+Use `node tools/underworld-expedition.mjs` to replay a static round trip in the laboratory and bunker with live sector geometry, doors, occupancies and inventory. Add `--city` to visit the entire Halcyon network. Combat time is frozen for this geometry check.
 
 ## World to worker to player
 

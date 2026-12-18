@@ -58,8 +58,9 @@ function hangar(tile,f,plan){
     }
   }
   m.box(ps[4],y+2.37,1.45,h-2.37,.16,aluminium,T.seam,u)
-  const arch=x=>y+h+Math.min(h*.48,w*.09)*(1-(2*x/w)**2)
-  const steps=12
+  const steps=12,rise=Math.min(h*.48,w*.09)
+  room.roof={shape:'hangar',p,w,steps,rise}
+  const arch=x=>y+h+rise*(1-(2*x/w)**2)
   for(let j=0;j<steps;j++){
     const a=w*(j/steps-.5),b=a+w/steps,ha=arch(a),hb=arch(b)
     m.quad(at(q(a,-.84),ha),at(q(b,-.84),hb),at(q(b,d+.65),hb),at(q(a,d+.65),ha),tone,T.seam,w/steps/4,d/4)
@@ -154,6 +155,7 @@ function terminal(tile,f,plan,crop){
   const layout=terminalPlan(f),{ring,axis}=layout
   const room={id:f.id,p:f.p,box:f.box,door:main?.p[0],u:axis,type:'parts',name:'Terminal '+ref+'  ·  '+plan.zone.tags.ref,y,top:y+h,store:true,business:'terminal'}
   if(clipped.length>2){
+    room.roof={shape:'terminal'}
     tile.rooms.push(room)
     m.poly(clipped,y,0xd7d6c8,T.terrazzo,[],1,axis)
     m.poly(clipped,y+h,roofDeck,T.seam,[],4,axis)

@@ -77,6 +77,34 @@ const food=new Set(['grocery','pub','restaurant','butcher','coffee','bakery','fa
 // Underground reserves supplement the normal bag, never reroll it.
 // Curate from the playable roster so vaults cannot roll a starter pistol.
 const responseGear=['fw030','fw060','fw069','fw091','fw094','fw099','fw190']
+// Ordinary surface loot still spans the whole collection. Underground, swap
+// the four heavy pieces in both the base roll and the civil defence draw.
+const stationIssue={fw100:'fw099',fw180:'fw179',fw186:'fw185',fw187:'fw096'}
+const serviceKits={
+  bunker:{radio:1,trailcakes:2,book:1},power:{fuse:2,parts:3,wire:2},
+  lab:{serum:1,tonic:2,kit:1},depot:{service:1,tape:2,gloves:1},
+  drain:{boots:1,water:2,tonic:2},military:{grenade:1,lure:2,vest:1}
+}
+
+// A sealed case has one manifest for everyone. A survivor's forage skill
+// and luck with the generic crate roll cannot change it before first use.
+function reserveStock({stock,depth,reserve,id},seed){
+  const r=random(hash(id+'/manifest',seed))
+  if(stock==='aid')return {kit:1,bandage:2,water:1,[r.pick(['tonic','salve','tablets'])]:1}
+  if(stock==='supply')return {ammo:r.int(26,38),cell:2,...serviceKits[reserve]}
+  const rank=depth/8-2
+  if(stock==='relic'){
+    const bag={}
+    if(depth===40)bag.vaultSerum=2
+    if(depth>=32)bag.vaultRation=rank
+    return {...bag,ruck:1,book:rank+1,kit:rank+1,serum:rank+1,coins:r.int(6,12)+rank*14}
+  }
+  const arms={}
+  if(depth===40)arms[r.pick(['fw100','fw180'])]=1
+  if(depth>=32)arms[r.pick(['fw186','fw187'])]=1
+  arms[r.pick(responseGear)]=1
+  return {...arms,ammo:[72,120,192,270][rank]+r.int(0,22),grenade:rank+2,vest:1,kit:1}
+}
 const relief={
   medical:['kit','serum'],food:['tonic','kit','cell','lure'],
   clothes:['boots','vest','ruck','trainers'],tools:['service','sword','gloves','lure'],
@@ -111,13 +139,17 @@ export function addStock(f,base,seed){
   if(f.stall)return standStock(f,seed)
   if(f.storage&&!f.vehicle&&f.fitting!=='fridge')return base
   if(f.pickup)return {[f.pickup]:1}
+  if(f.metro&&f.reserve)return reserveStock(f,seed)
   const r=random(hash(f.id+'/stock',seed))
   const {place,fitting}=f
   const company=companies[f.company]
   const house=homes[place]
   const source=company?.stock||house||trades[place]
   const result={}
-  const stock=(k,n=1)=>{result[k]=(result[k]||0)+n}
+  const stock=(k,n=1)=>{
+    if(f.metro&&Object.hasOwn(stationIssue,k))k=stationIssue[k]
+    result[k]=(result[k]||0)+n
+  }
   if(source){
     const main=fitting==='shelf'||fitting==='dispatch'
     let pool=source

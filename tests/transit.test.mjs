@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
+import {metroLayout} from '../Elsewhere/src/metro.js'
+import {entranceRadius} from '../Elsewhere/src/detail.js'
 import {tile,centerBox,dist} from '../src/geo.js'
 import {chooseSpawn} from '../src/spawn.js'
 import {Land} from '../src/tiles.js'
@@ -20,8 +22,16 @@ function visit(p){
   const fixture=g.prompt.item
   return {g,fixture,board:departures(w,fixture)}
 }
+// The street entrance can move to clear a road. Follow the same M2 stop
+// through the surface survey so the route distance and travel time stay fixed.
+const metroId='p0/0/0/metro/transit1.0/stop22'
+const stop=metroLayout(w,w.home).stops.find(f=>f.id===metroId)
+assert.ok(stop,'Missing metro stop '+metroId)
+const entrance=w.query(centerBox(stop.p[0],entranceRadius),19)
+  .find(f=>f.stationId===metroId&&f.tags.railway==='subway_entrance')
+assert.ok(entrance,'Missing street entrance for '+metroId)
 const cases=[
- ['Metro',[3062.308744167458,16571.820612147407],18,1543,4],
+ ['Metro',entrance.p[0],18,1543,4],
  ['Ferry',[212480.5938463928,-146302.48350773987],1,47853,105],
  ['Rail',[-61810.75290034369,-120320.84000350763],2,62453,47],
  ['Rail',[212142.31931571677,-145497.23947221748],2,3971,5]
@@ -37,7 +47,8 @@ for(const [kind,p,n,metres,minutes] of cases)test(kind+' boarding at '+p[0].toFi
   assert.equal(t.minutes,minutes)
   if(kind==='Metro'){
     assert.equal(w.home.name,g.town)
-    assert(fixture.id.endsWith('/entrance'))
+    assert.equal(fixture.id,metroId+'/entrance')
+    assert.equal(board.id,metroId)
     assert(board.trips.every(t=>t.ref==='M2'&&t.id.startsWith(t.line+'/stop')))
   }
   const q=arrival(w,t)
@@ -55,4 +66,3 @@ for(const [kind,p,n,metres,minutes] of cases)test(kind+' boarding at '+p[0].toFi
   g.mode='horde';assert(canTravel(g,t))
   g.mode='survival';g.water=0;assert(canTravel(g,t))
 })
-

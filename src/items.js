@@ -48,6 +48,12 @@ med('tablets','Pain relief',.05,'Reduces pain and restores 4 health.',{heal:4,pa
 med('salve','Herbal salve',.09,'Eases pain and reduces infection.',{infection:11,pain:18})
 med('serum','Inhibitor',.22,'Reduces the fever by 65 points.',{infection:65})
 med('tonic','Electrolyte salts',.11,'Helps with sickness and fatigue.',{illness:48,energy:12})
+provision('vaultRation','Thermal field ration',.42,72,48,
+  'A self-heating meal from a deep reserve. Restores 40 warmth and 35 energy.',
+  {exclusive:'reserve32',value:20,warmth:40,energy:35,mood:20})
+med('vaultSerum','Trauma capsule',.19,
+  'Sealed in the lowest reserve. Restores 75 health, stops bleeding and clears infection.',
+  {exclusive:'reserve40',value:28,heal:75,bleed:100,infection:100,pain:65})
 for(const [id,name,w,note,icon='box'] of [
   ['cloth','Spare cloth',.12,'A dry strip of cotton.'],['scrap','Scrap metal',.34,'Workshop salvage.'],['wood','Timber',.62,'Patch a broken window with E or build shelter and storage.','tree'],
   ['wire','Wire',.13,'Useful for repairs.'],['tape','Duct tape',.13,'Binds fragile materials.'],['cell','Battery',.18,'Recharges a torch or radio. Powers a fridge for 12 hours during an outage.','bolt'],

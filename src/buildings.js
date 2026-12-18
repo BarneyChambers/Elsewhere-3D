@@ -166,9 +166,14 @@ export function lootType(t){
   if(['florist','gift','jewelry'].includes(tag))return 'garden'
   return 'home'
 }
-function roof(tile,f,y,center,u,w,r,style,plan,home){
+function roof(tile,f,y,center,u,w,r,style,plan,home,room,reserve){
   const m=tile.base,t=f.tags,kind=t['roof:material']
   const {rise}=plan
+  if(rise)room.roof={shape:plan.shell?.shape||t['roof:shape']||'gabled',height:t['roof:height'],building:t.building,cover:plan.shell?.cover}
+  if(plan.main){
+    const {p,u,r}=plan.main
+    reserve(p,u,2.1*r,2.1*r)
+  }
   const local=style.chinese||style.medina
   const c=local&&rise&&kind!=='copper'?style.roof:plan.colour
   const tex=aatRoofSkin(kind)??plan.skin??(kind==='metal'||kind==='copper'?T.seam:kind==='roof_tiles'?T.clay:T.roof)
@@ -186,9 +191,20 @@ function roof(tile,f,y,center,u,w,r,style,plan,home){
         m.box(p,y+.217,len+.189,.053,.209,0x81817b,T.metal,axis)
       }
     }
-    if(plan.utility)worksRoof(tile,plan.utility,y)
-    else if(plan.accent)raisedRoof(tile,plan.accent,y)
+    if(plan.utility){
+      const {p,u,type,s,half,depth,count,apex,r}=plan.utility
+      if(type==='northlight')room.roof={shape:type,p,u,half,depth,count,apex}
+      else if(type==='plant')reserve(p,u,s*3.61,s*2.31)
+      else reserve(p,u,2.4*r,2.4*r)
+      worksRoof(tile,plan.utility,y,reserve)
+    }else if(plan.accent){
+      const {p,u,sides,bands,aspect=1,width=1}=plan.accent
+      const span=2*Math.cos(Math.PI/sides)*Math.max(...bands.map(b=>b[1]+Math.abs(b[5]||0)))
+      reserve(p,u,span*aspect,span*width)
+      raisedRoof(tile,plan.accent,y)
+    }
     else if(!style.designed&&!plan.main&&w>6&&r()<.65&&inShape(center,f)){
+      reserve(center,u,2.35,1.7)
       m.box(center,y,2.2,.8,1.65,0x757973,T.rust,u)
       m.box(center,y+.71,2.35,.16,1.7,0x494c48,T.metal,u)
     }
@@ -229,9 +245,10 @@ function roof(tile,f,y,center,u,w,r,style,plan,home){
         }
       }
     }
-    if(home&&!plan.main&&!local)attic(tile,f,plan,y,home.out,home.decor,home.scene,tex)
+    if(home&&!plan.main&&!local)attic(tile,f,plan,y,home.out,home.decor,home.scene,tex,reserve)
     else if(!local&&!plan.main&&w>6&&r()<.74){
       const p=add(middle(plan.ps[0],plan.ps[2]),plan.u,plan.span*.24)
+      reserve(p,u,.98,.82)
       m.box(p,y-.2,.84,rise+.94,.68,0x845245,T.brick,u)
       m.box(p,y+rise+.62,.98,.19,.82,0x999586,T.concrete,u)
       for(let i=-1;i<=1;i+=2)m.pole(add(p,u,i*.19),y+rise+.79,.36,.14,0x835041,T.brick,7)
@@ -347,6 +364,7 @@ export function building(tile,f){
   if(f.wing){
     room.propertyId=f.wing.id
     room.shelter=f.wing.shelter
+    room.roof=f.wing.roof
   }
   if(f.hydro?.kind==='hall'){
     room.hall='turbines'
@@ -650,9 +668,11 @@ export function building(tile,f){
   if(f.wing)return
   if(round)roundFrame(tile,f,fabric,y,top,style)
   if(fabric?.plan==='ring')enclosedCourt(tile,f,fabric,y)
-  roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null)
+  // Send only the occupied outlines of rooftop fixtures to the simulation.
+  const reserve=(p,u,w,d)=>(room.roofObstacles??=[]).push([p,u,w/2,d/2])
+  roof(tile,f,top,center,e.u,e.w,r,style,plan,home?{out:e.out,decor,scene:identity(room)}:null,room,reserve)
   if(fabric)roofOutlet(tile,f,fabric,plan,top,e)
-  if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,top)
+  if(fabric?.roof==='flat')drawTerrace(tile,f,fabric,top,reserve)
   if(plan.utility)serviceWall(tile,f,room,e,plan.utility)
 }
 

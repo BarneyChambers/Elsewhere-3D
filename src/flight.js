@@ -2,6 +2,9 @@ import {cancelLift} from './cycles/mount.js'
 import {linked,settleCaravan} from './caravan.js'
 import {add,clamp,dist,dist2,facing,right,tileAt,unit} from './geo.js'
 import {resetCar} from './car-impact.js'
+import {metroVolume} from './underworld-space.js'
+import {supportPoint} from './levels.js'
+import {roofClear,roofHeight} from './roof-height.js'
 import {inWell} from './stairs.js'
 import {cancelField} from './field-state.js'
 import {immersion} from './swim.js'
@@ -54,25 +57,69 @@ export function toggleFlight(g){
   g.messages=[];g.introAt=g.time-5
   g.sound('ui')
 }
-function safeGround(g){
-  const center=g.p,a=g.space
-  if(!a.get(center))return null
-  for(let i=0;i<260;i++){
-    const p=i?add(center,facing(i*2.39996323),.31+.042*i):center.slice()
-    if(!a.get(p))continue
-    const room=a.room(p)
-    let y=a.ground(p)
-    if(room){
-      if(room.stairs&&g.y>room.y+.59&&g.y<room.top){
-        const s=room.stairs,index=clamp(Math.floor((g.y-room.y+.24)/s.rise),0,s.levels-1)
-        const floor=a.level(room,index)
-        y=floor.y
-      }
-      if(room.stairs&&inWell(room.stairs,p,.32))continue
+// Choose the layer once, before searching for capsule clearance. A blocked
+// train, roof vent or occupied landing must not send the player upstairs.
+function landingLayer(space,p,alt){
+  const d=space.get(p),feet=alt-eye
+  const inside=metroVolume(d,p,alt)
+  if(inside)return inside
+  const base=space.room(p)
+  if(base){
+    const roof=roofHeight(base,p)
+    if(roof!=null&&alt>=roof)return {kind:'roof',base,y:roof}
+    if(alt>=base.y&&alt<base.top){
+      const s=base.stairs,index=s?clamp(Math.floor((alt-base.y)/s.rise+1e-9),0,s.levels-1):0
+      return {kind:'room',base,index,y:space.level(base,index).y}
     }
-    if(a.solid(p,y,.399,1.79)||g.enemies.some(z=>z.hp>0&&dist2(z.p,p)<1.32**2))continue
+  }
+  if(alt<space.height(p)-.15&&d.underground?.length){
+    // In the gap between two stacked decks use the closest surveyed
+    // support to the feet. On a wall, look a short way along its face.
+    let best,score=Infinity
+    for(const s of d.underground){
+      const y=supportPoint(s,p)
+      if(y==null||Math.abs(y-feet)>=score)continue
+      score=Math.abs(y-feet);best={kind:'metro',y}
+    }
+    if(best)return best
+    for(let i=1;i<=74;i++){
+      const q=offset(p,i),floor=metroVolume(space.get(q),q,alt)
+      if(floor)return floor
+    }
+  }
+  return space.publicFloor(p,feet)
+}
+function offset(p,i){
+  return i?add(p,facing(i*2.39996323),.31+.042*i):p.slice()
+}
+function safeGround(g){
+  const center=g.p,a=g.space,target=landingLayer(a,center,g.flight.y)
+  for(let i=0;i<260;i++){
+    const p=offset(center,i)
+    if(!a.get(p))continue
+    let y
+    if(target?.kind==='roof'){
+      const base=a.room(p)
+      if(base!==target.base||!roofClear(base,p,.4))continue
+      y=roofHeight(base,p)
+    }else if(target?.kind==='room'){
+      const {base,index}=target
+      if(a.room(p)!==base||base.stairs&&inWell(base.stairs,p,.32))continue
+      y=a.level(base,index).y
+    }else if(target){
+      const floor=a.publicFloor(p,target.y)
+      if(!floor||floor.kind!==target.kind||floor.clearance<1.79||Math.abs(floor.y-target.y)>.86)continue
+      y=floor.y
+    }else{
+      const room=a.room(p)
+      if(room?.stairs&&inWell(room.stairs,p,.32))continue
+      y=a.ground(p)
+    }
+    if(!Number.isFinite(y)||a.solid(p,y,.399,1.79)||
+      g.enemies.some(z=>z.hp>0&&Math.abs((z.floorY??z.y??y)-y)<1.8&&dist2(z.p,p)<1.32**2))continue
     return {p,y}
   }
+  if(target)return null
   const p=a.safeSpot(center,.43,true,55)
   return p?{p,y:a.ground(p)}:null
 }
@@ -80,7 +127,7 @@ function land(g){
   const f=g.flight
   if(!g.space.get(g.p)){f.pending=true;g.velocity=[0,0];g.speed=0;return}
   const q=safeGround(g)
-  if(!q){f.pending=false;g.message('No clear ground here · move and try U again');return}
+  if(!q){f.pending=false;g.message('No clear landing on this level · move and try U again');return}
   const at=g.p
   resetMovement(g)
   g.p=q.p;g.y=q.y;g.yaw=g.camYaw
@@ -99,8 +146,10 @@ function land(g){
   g.y=immersion(g,0)
   if(f.crew&&g.partner){
     const a=g.partner
-    const spot=g.space.safeSpot(add(g.p,right(g.camYaw),-1.79),.36,true,12)
-    a.p=spot||g.p.slice();a.y=spot?g.space.ground(spot):g.y
+    const side=add(g.p,right(g.camYaw),-1.79)
+    const y=g.space.ground(side,g.y)
+    const clear=g.space.get(side)&&Math.abs(y-g.y)<.8&&!g.space.solid(side,y,.36,1.79)
+    a.p=clear?side:g.p.slice();a.y=clear?y:g.y
     a.trail=[];a.ride=a.board=a.approach=a.vault=null;a.speed=a.stuck=0
     a.velocity=[0,0]
   }

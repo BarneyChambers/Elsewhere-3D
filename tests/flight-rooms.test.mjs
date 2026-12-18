@@ -7,7 +7,9 @@ import {View} from '../src/renderer.js'
 import {stairLight} from '../src/stair-landing.js'
 import {unitAt} from '../src/room-power.js'
 import {Land} from '../src/tiles.js'
-import {world} from './fixture.mjs'
+import {advance,world} from './fixture.mjs'
+import {toggleFlight,eye} from '../src/flight.js'
+import {roofHeight,roofClear} from '../src/roof-height.js'
 
 // A rotated five-storey block near the Northwick postcard. Exercise actual
 // floor generation and scene visibility without needing a WebGL context.
@@ -29,6 +31,26 @@ function inspect(){
   }
   return {g,base,s,view,draw,visible}
 }
+
+test('landing in the rendered apartment selects its visible floor, landing above it selects the roof',()=>{
+  const {g,base,s}=inspect()
+  g.ready=true;g.flight=null
+  for(const [alt,level] of [[s.y+s.rise*2+.5,2],[s.y+s.rise*3+1.9,3],[base.top+24,null]]){
+    toggleFlight(g)
+    g.flight.y=alt;g.y=alt-eye;g.p=p.slice()
+    toggleFlight(g)
+    assert.equal(g.flight,null)
+    advance(g,.28)
+    if(level==null){
+      assert.ok(roofClear(base,g.p,.399))
+      assert.ok(Math.abs(g.y-roofHeight(base,g.p))<.01)
+      assert.equal(g.room,null)
+    }else{
+      assert.equal(g.room?.level,level)
+      assert.ok(Math.abs(g.y-g.room.y)<.01)
+    }
+  }
+})
 
 test('noclip renders the camera floor and adjoining landings without activating gameplay',()=>{
   const {g,base,s,draw,visible,view}=inspect()

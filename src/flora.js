@@ -1,5 +1,5 @@
 import {planting,leaves,regionalTree} from './planting.js'
-import {bankRegrowth,plantCover} from './ground-cover.js'
+import {bankRegrowth,plantCover,stationAprons} from './ground-cover.js'
 import {earthworkSampler} from '../Elsewhere/src/road-verge.js'
 import {depositAt} from '../Elsewhere/src/sediment.js'
 import {canyonSample} from '../Elsewhere/src/canyons.js'
@@ -33,6 +33,14 @@ function leafFan(mesh,a,b,w,c,twist=0,floor=-Infinity,top=Infinity) {
   // A shared world-space normal lights every tree from the same side.
   const n=norm([v[0],.565+.295*v[1],v[2]])
   mesh.quad(plus(a,u,-1),plus(a,u),plus(b,u),plus(b,u,-1),c,T.leaf,1,1,n)
+}
+export function onApron(tile,p,radius=1.45){
+  const aprons=stationAprons(tile)
+  for(let i=0;i<aprons.length;i++){
+    const {p:c,u,w,d}=aprons[i],x=p[0]-c[0],z=p[1]-c[1]
+    if(Math.abs(x*u[0]+z*u[1])<=w*.5+radius&&Math.abs(z*u[0]-x*u[1])<=d*.5+radius)return true
+  }
+  return false
 }
 // These sites grow their own plants on the surveyed ledges and banks.
 // Exclude the identical footprint for both real trunks and aerial crowns.
@@ -80,6 +88,9 @@ function bankDetail(tile,p,r,q){
 // Check mapped trees, orchard rows and decorative plantings against the
 // same full-width roads before emitting geometry, collisions, loot or shade.
 export function plantingSpace(tile,p,height=6){
+  return !onApron(tile,p)&&cropSpace(tile,p,height)
+}
+export function cropSpace(tile,p,height=6){
   if(surveyedPlanting(tile,p))return false
   const roots=clamp(height*.026,.079,.46)*2.96
   const margin=Math.max(.56,roots-.1)
@@ -181,21 +192,26 @@ function narrowLeaves(n,c,end,w,r,tint,floor,top){
   leafFan(n,start,d,w*.856,scale(tint,r(.86,1.2)),r(-2,2),floor,top)
 }
 export function weeds(tile,p,r,h=.48,w=.87,count=2){
-  const y=tile.h(p)
+  // Shared garden and verge streams must consume the same draws when a
+  // plant is omitted. The jittered vegetation grid has one seed per site.
+  const y=tile.h(p),hidden=onApron(tile,p,w*.65)
   for(let i=0;i<count;i++){
     const u=dir(r(0,TAU))
-    tile.near.panel(p,u,y-.08,w*r(.84,1.3),h*r(.8,1.34),r.pick([0x777644,0x616a43,0x777d46,0x9d8959,0x8d8254]),T.weeds)
+    const width=w*r(.84,1.3),height=h*r(.8,1.34),ink=r.pick([0x777644,0x616a43,0x777d46,0x9d8959,0x8d8254])
+    if(!hidden)tile.near.panel(p,u,y-.08,width,height,ink,T.weeds)
   }
 }
 export function bush(tile,p,r,h,solid=false){
   const y=tile.h(p),m=tile.base
   h=Math.min(h,clearance(tile,p,h*1.72)*.581)
   if(h<.18)return
-  const c=r.pick([0x777438,0x625b2e,0x7e4828,0x535e32,0x5b663c])
+  const c=r.pick([0x777438,0x625b2e,0x7e4828,0x535e32,0x5b663c]),hidden=onApron(tile,p,h*1.42)
   for(let i=0;i<7;i++){
     const d=dir(i*2.399),end=at(add(p,d,h*r(.18,.76)),y+h*r(.68,1.26))
-    leafFan(m,at(add(p,d,-.12),y-.13),end,h*1.32,scale(c,r(.75,1.2)),i*.7)
+    const ink=scale(c,r(.75,1.2))
+    if(!hidden)leafFan(m,at(add(p,d,-.12),y-.13),end,h*1.32,ink,i*.7)
   }
+  if(hidden)return
   tile.shadows.push([p,h,h,0])
   if(solid)tile.solid(p,p,y,h,null,h*.56)
 }
@@ -315,7 +331,7 @@ export function vegetation(tile,treesOnly=null){
       const v=treesOnly?roll(h,3):undefined
       if(treesOnly&&v>=maxDensity)continue
       const p=[x+r(.22,3.78),z+r(.22,3.78)]
-      if(!freeSite(tile,p,obstacles,roads)||surveyedPlanting(tile,p))continue
+      if(!freeSite(tile,p,obstacles,roads)||surveyedPlanting(tile,p)||onApron(tile,p))continue
       const bank=roadsideSection(tile,p)
       if(bank){
         if(reservedBank(bank))continue

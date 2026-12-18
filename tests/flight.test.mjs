@@ -102,3 +102,80 @@ test('flight cannot interfere with benchmark runs or a dead survivor',()=>{
     assert.ok(!g.flight)
   }
 })
+
+function airspace({roof,wall}={}){
+  const d=flat(0,0,wall?[wall]:[])
+  const p=[[-6,-4],[6,-4],[6,4],[-6,4]],box=[-6,-4,6,4]
+  d.rooms.push({id:'hospital',y:0,top:10,p,box,roof,door:[0,-4],fittings:[]})
+  d.underground=[-12,-32,-52].map((y,i)=>({
+    id:'station/floor'+i,kind:'metro',stacked:true,p,box,structure:{start:y},clearance:i===1?7.4:3.2
+  }))
+  return d
+}
+
+function hover(g,h){
+  g.p=[0,0];g.flight.y=h;g.y=h-eye
+  toggleFlight(g)
+}
+
+test('U lands on the selected metro deck even near its high ceiling under a building',()=>{
+  for(const [alt,y] of [[-10,-12],[-26,-32],[-51.3,-52]]){
+    const g=start(airspace())
+    hover(g,alt)
+    assert.equal(g.flight,null)
+    assert.equal(g.y,y)
+    advance(g,.32,{d:true})
+    assert.equal(g.y,y)
+    assert.equal(g.room,null)
+    const h=world({saved:structuredClone(g.snapshot())},airspace())
+    h.readyAtSpawn(true)
+    assert.equal(h.y,y)
+  }
+})
+
+test('a blocked lower landing searches the same level and ignores enemies on floors above',()=>{
+  const g=start(airspace({wall:{a:[-4,0],b:[4,0],y:-32,h:3,r:.28}}))
+  hover(g,-30.6)
+  assert.equal(g.y,-32)
+  assert.ok(dist(g.p,[0,0])<1.5&&!g.space.solid(g.p,g.y,.399))
+  const h=start(airspace())
+  h.enemies=[{p:[0,0],hp:1,floorY:-12}]
+  hover(h,-30.4)
+  assert.deepEqual(h.p,[0,0])
+  const blocked=start(airspace({wall:{a:[-7,0],b:[7,0],y:-32,h:4,r:6}}))
+  hover(blocked,-30.4)
+  assert.ok(blocked.flight,'never replace a blocked target with street level')
+})
+
+test('a rooftop holds after U, movement, jump and save restoration, while the interior stays separate',()=>{
+  const g=start(airspace())
+  hover(g,14)
+  assert.equal(g.y,10)
+  assert.equal(g.room,null)
+  advance(g,.32,{d:true})
+  assert.ok(g.p[0]>.2)
+  advance(g,1,{jump:true})
+  advance(g,1)
+  close(g.y,10)
+  const h=world({saved:structuredClone(g.snapshot())},airspace())
+  h.readyAtSpawn(true)
+  close(h.y,10)
+  assert.equal(h.room,null)
+  const interior=start(airspace())
+  hover(interior,2.3)
+  close(interior.y,0)
+})
+
+test('noclip respects the pitch of a gable and steps off its edge under gravity',()=>{
+  const g=start(airspace({roof:{shape:'gabled',height:2}}))
+  hover(g,15)
+  close(g.y,12)
+  g.camYaw=0
+  advance(g,.57,{s:true})
+  assert.ok(g.y>10&&g.y<11.8)
+  assert.ok(Math.abs(g.y-(12-Math.abs(g.p[1])*.5))<.2)
+  for(let j=0;j<120&&g.p[1]<=4;j++)advance(g,1/60,{s:true})
+  assert.ok(g.air&&g.y>9)
+  advance(g,2)
+  close(g.y,0)
+})

@@ -1,4 +1,4 @@
-import {basis,boxMid,clamp,dir,dist,dist2,dot,hash,hits,inShape,normal,pad,random,segDist2,sub,unit,water,width} from './geo.js'
+import {basis,boxMid,clamp,dir,dist,dist2,dot,hash,hits,inShape,normal,pad,polygon,random,rect,segDist2,sub,unit,water,width} from './geo.js'
 
 // A market can span several sectors, including sectors managed by different
 // workers. Choose its centre, axis and complete layout from the Elsewhere
@@ -17,9 +17,17 @@ function edgeDistance(p,ring,closed,limit){
 }
 function freeSpace(area,fs){
   const range=pad(area.box,26),obstacles=[]
-  for(const f of fs){
-    if(f.id===area.id||!hits(range,f.box))continue
-    const margin=keepClear(f.tags,f.kind)
+  for(const feature of fs){
+    if(feature.id===area.id||!hits(range,feature.box))continue
+    let f=feature,margin=keepClear(f.tags,f.kind)
+    // The entrance pin is the first tread. Reserve the whole rotated
+    // stair and forecourt before placing planters, stalls or gate piers.
+    const s=feature.underworld?.station
+    if(s){
+      const u=unit(sub(s.centre,s.entry)),q=basis(s.entry,u)
+      f=polygon(feature.id,rect(q(3,1),u,11,5),{})
+      margin=0
+    }
     if(margin>=0)obstacles.push({f,margin,x:f.box[0]-margin,z:f.box[1]-margin,X:f.box[2]+margin,Z:f.box[3]+margin})
   }
   return function radius(p,limit=80,min=0){

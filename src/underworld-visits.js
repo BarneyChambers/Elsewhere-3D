@@ -1,9 +1,15 @@
 import {stockAt} from './underworld-train.js'
-import {add,basis,heading,unit,sub} from './geo.js'
+import {supportPoint} from './levels.js'
+import {add,basis,dist2,heading,normal,unit,sub} from './geo.js'
 
 const northwick={seed:'Halcyon',point:[0,0]}
 const visits={
-  'metro-street':northwick,
+  'metro-street':{...northwick,street:true},
+  'metro-pavilion':{seed:'Halcyon',point:[-898.009,-158.004],street:true},
+  'metro-lantern':{seed:'Halcyon',point:[893.753,831.404],street:true},
+  'metro-arcade':{seed:'Halcyon',point:[1810.385,-618.728],street:true,flip:true},
+  'metro-lab':{seed:'Halcyon',point:[-464.12938,-101.31198],bore:11,side:-1},
+  'metro-bunker':{seed:'Halcyon',point:[-1070.29575,337.05647],bore:8,side:1,mode:'survival'},
   'metro-outbreak':{...northwick,mode:'survival'},
   'metro-siege':{seed:'Halcyon',point:[-25.3297,2276.0085],mode:'survival'},
   'metro-refuge':northwick,
@@ -18,7 +24,7 @@ const visits={
 }
 
 // No arbitrary depth or teleport in a live game. Field visits start fresh
-// offline runs. Only the two explicit combat scenarios start Survival.
+// offline runs. Only explicit combat scenarios start Survival.
 export function metroVisit(key){
   if(!Object.hasOwn(visits,key))return
   return {...visits[key],point:visits[key].point.slice(),mode:visits[key].mode??'explore',visit:key,
@@ -28,6 +34,15 @@ export function enterMetro(g,key){
   if(!Object.hasOwn(visits,key))return false
   if(g.mode!==(visits[key].mode??'explore')||g.benchmark)throw Error('Incorrect mode for station visit')
   const start=visits[key].point,sector=g.space.get(start)
+  if(visits[key].bore!=null){
+    // Start out on the public railway. The descent, guards and stores
+    // use the exact same world as walking here from the surface.
+    const {bore,side}=visits[key]
+    const track=sector?.underground?.find(d=>d.id==='p0/0/0/underworld/'+bore+'/bore0'&&supportPoint(d,start)!=null)
+    if(!track)throw Error('Service line unavailable')
+    const {a,b}=track.structure,u=unit(sub(b,a))
+    return settle(g,key,start.slice(),supportPoint(track,start),add(add(start,u,8),normal(u),side*4.6))
+  }
   if(key==='metro-works'){
     const car=sector?.underground.find(d=>d.id.endsWith('/relief/floor0'))
     const track=sector?.underground.find(d=>d.id+'/relief/floor0'===car?.id&&d.holes?.length)
@@ -36,17 +51,18 @@ export function enterMetro(g,key){
     const p=add(start,unit(sub(a,b)),14)
     return settle(g,key,p,car.structure.start-.3,start)
   }
-  const s=sector?.metroStops?.[0]
+  const s=sector?.metroStops?.find(s=>dist2(start,s.centre)<1)
   if(!s)throw Error('Metro station unavailable')
   const entry=unit(sub(s.centre,s.entry)),q=basis(s.centre,entry)
   const deck=key==='metro-transfer'?s.platforms.at(-1):
     key==='metro-modern'?s.platforms.find(d=>d.line.ref==='U12')??s.platforms[0]:s.platforms[0]
   const axis=deck.u,side=deck.open[1]?1:-1
   let p=add(s.centre,axis,side*22),y=deck.y+.3,aim=s.centre
-  if(key==='metro-street'){
-    p=add(s.entry,entry,-5)
+  if(visits[key].street){
+    const at=basis(s.entry,entry)
+    p=at(-.91,visits[key].flip?5.67:-3.67)
     p=g.space.safeSpot(p,.36,true,4)||s.entry
-    y=g.space.height(p);aim=s.entry
+    y=g.space.height(p);aim=at(2.7,.95)
   }else if(key==='metro-hall'){
     p=q(-8,0);y=s.y+6.3
   }else if(key==='metro-modern'||key==='metro-tile'){
@@ -73,11 +89,11 @@ export function enterMetro(g,key){
 
 function settle(g,key,p,y,aim){
   const floor=g.space.publicFloor(p,y)
-  if(key!=='metro-street'&&(!floor||floor.kind!=='metro'||g.space.solid(p,floor.y,.33)))
+  if(!visits[key].street&&(!floor||floor.kind!=='metro'||g.space.solid(p,floor.y,.33)))
     throw Error('Metro visit obstructed · '+key)
-  g.p=p;g.y=floor?.y??y;g.room=null;g.walkView=true
+  g.p=p;g.y=floor?.y??y;g.room=null;g.walkView=false
   g.camYaw=g.yaw=g.skyYaw=heading(sub(aim,p));g.pitch=.057
-  g.torch=key!=='metro-street'
+  g.torch=!visits[key].street
   if(g.mode==='survival'){
     // Preserve the normal four metre safety radius. Waiting for the first
     // tick would suppress all occupants in the initial camera's sightline.

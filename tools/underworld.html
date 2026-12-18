@@ -6,7 +6,7 @@
 header,footer{background:#162d2b;color:#fff8e6;padding:16px 24px;display:flex;gap:20px;align-items:center}
 header b{font:700 24px/1.2 Georgia,serif}header i{color:#ffc865;font-style:normal}
 #summary{font-size:14px;margin-left:auto;text-align:right}
-main{display:grid;grid-template-columns:1fr 350px;height:calc(100dvh - 132px);min-height:580px}
+main{display:grid;grid-template-columns:1fr clamp(346px,27vw,408px);min-height:540px}
 #field{position:relative;min-width:0;overflow:hidden;background-color:#e6e5d9;background-image:linear-gradient(#20362c09 1px,transparent 1px),linear-gradient(90deg,#20362c09 1px,transparent 1px);background-size:38px 38px}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 aside{border-left:1px solid #b7bfb2;overflow-y:auto;padding:22px 24px}
@@ -16,7 +16,7 @@ small,#condition{color:#516458;font-size:14px}select,input,button,a{font:inherit
 input,select,button{border:1px solid #a1ae9f;background:#fcfaf1;border-radius:4px;padding:8px 10px}input,select{width:100%;min-width:0}
 button,a{cursor:pointer}button:hover,button:focus-visible{border-color:#19473a;background:#fdd582}
 nav{position:absolute;top:16px;left:16px;right:16px;display:flex;align-items:flex-start;gap:5px;pointer-events:none}nav>*{pointer-events:auto}nav select{max-width:255px;margin-right:auto}
-#legend{position:absolute;bottom:16px;left:16px;color:#344d44;background:#fffef1e8;padding:8px 12px;border-radius:3px;font-size:13px}
+#legend{position:absolute;bottom:16px;left:16px;max-width:calc(100% - 32px);color:#344d44;background:#fffef1ed;padding:8px 12px;border-radius:3px;font-size:13px;pointer-events:none}
 #start{display:block;text-align:center;background:#255749;color:white;padding:10px;border-radius:4px;text-decoration:none;margin:14px 0 5px;font-weight:600}
 #start:hover{background:#163d33}#levels{border-left:2px solid #385c50;padding-left:13px;margin:0 0 0 6px}
 #levels button{display:block;text-align:left;width:100%;margin-top:6px;border-left-width:6px}#levels b{display:block}
@@ -24,7 +24,38 @@ nav{position:absolute;top:16px;left:16px;right:16px;display:flex;align-items:fle
 #route div{padding-left:10px;border-left:4px solid;margin:7px 0}#tools{display:flex;gap:6px}
 footer{font-size:14px;min-height:68px;flex-wrap:wrap;gap:10px 14px}footer strong{color:#ffcf76}footer a{text-decoration:underline;text-underline-offset:4px}
 footer a:hover{color:#ffcf76}#build{font:12px monospace;margin-left:auto;color:#c7d1bf}
-@media(max-width:760px){header{padding:12px;gap:8px}header b{font-size:19px}#summary{font-size:12px}main{display:block;height:auto}#field{height:56dvh;min-height:345px}nav select{max-width:45%}aside{padding:16px}#legend{font-size:11px}footer{padding:16px}#build{margin:0}}
+@media(min-width:761px){body{display:grid;height:100dvh;grid-template-rows:auto 1fr auto}}
+@media(max-width:760px){header{padding:12px;gap:8px}header b{font-size:19px}#summary{font-size:12px}main{display:block}#field{height:56dvh;min-height:345px}nav select{max-width:45%}aside{padding:16px}#legend{font-size:11px}footer{padding:16px}#build{margin:0}}
+#branches{margin-bottom:10px;border:1px solid #a3b29f;border-radius:5px;padding:11px 13px;background:#faf8ef}
+#branches summary{font-size:14px;font-weight:700;cursor:pointer;color:#214c3d}
+#branches small:not([hidden]){display:block;font-size:12.5px;margin:8px 0 0}
+#branches select{padding:6px 5px;margin:8px 0 0;font-size:14px;background:white}
+#filters{display:grid;grid-template-columns:1fr 40%;gap:6px}
+#portal-card{margin-top:12px}
+#portal-title{display:flex;align-items:center;gap:8px;font-weight:650}
+#code{padding:3px 6px;border-radius:3px;color:white;background:#214c3d;font:700 14px monospace}
+#centre{margin-left:auto;padding:4px 7px;font-size:13px}
+#access{display:grid;gap:4px;margin-top:8px}
+#access button{display:flex;align-items:center;gap:8px;padding:6px;font-size:14px;text-align:left}
+#access b{background:#26463e;color:white;padding:1px 6px;border-radius:3px}
+#access span{margin-left:auto;font-size:13px;white-space:nowrap}
+#access [aria-pressed=true]{border-color:#245a4d;background:#e3eee4}
+#cutaway{display:block;width:100%;max-height:169px;margin-top:10px;border-radius:4px;background:#173634}
+#cutaway text{font:650 11px 'Segoe UI',sans-serif;fill:#e4ebdf;letter-spacing:.035em;text-anchor:middle}
+#cutaway .amber{fill:#ffcd6d}
+#approach,#launch{font-size:14px;margin-top:9px}
+#approach{width:100%;text-align:left;background:#f4ebcf;border-color:#c9b990}
+#launch:not([hidden]){display:block;color:white;text-decoration:none;font-weight:650;background:#285c4d;text-align:center;padding:8px;border-radius:4px}
+#launch:hover{background:#143f37}
+#layer-key{margin-bottom:5px;padding-bottom:5px;border-bottom:1px solid #abb5a4;display:flex;gap:5px 11px;flex-wrap:wrap}
+#layer-key[hidden]{display:none}
+#layer-key span{white-space:nowrap}#layer-key b{margin-right:3px}
+#grades{flex-basis:100%;display:flex;align-items:center;gap:10px}
+#grades i{display:inline-block;width:10px;height:10px;vertical-align:middle;margin-right:4px;border:1px solid #183d38;border-radius:50%}
+#deck-tabs{position:absolute;left:16px;top:64px;font-size:13px}
+#deck-tabs button{padding:6px 10px}
+#deck-tabs [aria-pressed=true]{background:#183d38;color:#fff3d4;border-color:#183d38}
+#rewards{padding:8px 10px;border-left:3px solid #d59d3a;background:#f6edd4}
 #intel{background:#243c39;color:#fff9e8;border-radius:5px;padding:12px 14px;margin:0 0 20px}
 #intel summary{cursor:pointer;color:#ffd177;font-weight:650;font-size:14px}
 #intel select{color:#1d3030;margin:10px 0 0;padding:6px}
@@ -37,8 +68,47 @@ footer a:hover{color:#ffcf76}#build{font:12px monospace;margin-left:auto;color:#
 <canvas id="map" aria-label="Select a station on the map or use the station search"></canvas>
 <nav><select id="line" aria-label="Show line"><option value="-1">All lines</option></select>
 <button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button></nav>
-<div id="legend">◎ Interchange &nbsp;·&nbsp; Drag to pan &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; N ↑</div>
+<div id="deck-tabs" hidden><button id="sidings">Sidings · −8 m</button> <button id="reserve">Reserve</button></div>
+<div id="legend"><div id="layer-key" hidden></div>
+<div id="symbols" hidden>Gold dots · supply cases &nbsp; / &nbsp; Red bar · security door</div>
+◎ Interchange &nbsp;·&nbsp; Drag to pan &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; N ↑</div>
 </section><aside>
+<details id="branches" hidden><summary>Branch survey · spoilers</summary>
+<div id="filters">
+<select id="service" aria-label="Branch type"><option value="">All services</option></select>
+<select id="depth" aria-label="Depth below track"><option value="0">All depths</option></select>
+</div>
+<select id="sites" aria-label="Select a branch"></select>
+<small id="hint">Select a diamond or a site above. The fill marks the service. Larger diamonds lead to deeper reserves.</small>
+<div id="portal-card" hidden>
+<div id="portal-title"><b id="code"></b><span id="site-title"></span><button id="centre">Locate</button></div>
+<small id="direction"></small>
+<div id="access"></div>
+<svg id="cutaway" viewBox="0 0 300 151" role="img" aria-label="Branch schematic from the rail access doors through the service hall to the reserve">
+<path stroke="#54716c" stroke-dasharray="3 4" d="M150 10V141"/>
+<text x="75" y="17" class="amber">RAIL ACCESS</text>
+<g fill="none" stroke="#c5d4ca" stroke-width="2" stroke-linejoin="round">
+<path d="M12 34H138M12 39H138M22 39V68H128V39M22 72H128M34 72V97H116V72"/>
+<path id="bays" stroke-width="9"/>
+<rect x="23" y="91" width="104" height="31" rx="2" fill="#335952"/>
+<path d="M31 98V115M36 98V115M114 98V115M119 98V115" stroke="#799489" stroke-width="3"/>
+<path id="flights" stroke="#ffcc70" stroke-width="3"/>
+<path d="M190 82V92H250V115H190V92M250 104H274" stroke-width="3"/>
+<path d="M262 96V112" stroke="#ff926e" stroke-width="4"/>
+<rect x="273" y="96" width="14" height="16" rx="2" stroke="#ffcd6d" fill="#8c6432"/>
+</g>
+<text x="75" y="84">SIDINGS</text><text x="75" y="110">PLANT HALL</text>
+<text x="75" y="140" class="amber">−8 M</text>
+<text x="225" y="17" class="amber" id="drop"></text>
+<text x="220" y="107">LOOP</text><text x="225" y="140" class="amber" id="secure"></text>
+<g id="hatches"></g>
+</svg>
+<small id="guide"></small>
+<small id="rewards" hidden></small>
+<button id="approach"></button>
+<a id="launch" target="_blank" rel="noopener" hidden></a>
+</div>
+</details>
 <details hidden id="intel"><summary>Survival survey · spoilers</summary>
 <small>Gold rings mark the top ten sites for your search. Select a site to inspect it, then choose a destination below.</small>
 <select id="rank" aria-label="Rank stations by">
@@ -58,28 +128,32 @@ footer a:hover{color:#ffcf76}#build{font:12px monospace;margin-left:auto;color:#
 <h2>Depth below station centre</h2><div id="levels"></div>
 <h2>Walking route from here</h2><select id="dest" aria-label="Destination station"></select><div id="route" aria-live="polite"></div>
 </aside></main>
-<footer><strong><a href="Elsewhere%203D.html?capture=off&amp;visit=metro-outbreak">Survival · Northwick ↗</a> &nbsp; <a href="Elsewhere%203D.html?capture=off&amp;visit=metro-siege">Stonview horde ↗</a></strong><span>Explore</span>
-<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-street">Street</a>
-<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-hall">Hall</a>
-<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-platform">Platform</a>
-<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-train">Train</a>
-<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-bore">Tunnel</a>
-<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-works">Works train</a>
-<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-modern">Modern</a>
-<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-tile">Tile</a>
-<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-refuge">Refuge</a>
-<a href="Elsewhere%203D.html?capture=off&amp;visit=metro-transfer">Deep transfer</a><span id="build"></span></footer>
+<footer><strong><a href="Elsewhere%203D.html?visit=metro-outbreak">Survival · Northwick ↗</a> &nbsp; <a href="Elsewhere%203D.html?visit=metro-siege">Stonview horde ↗</a></strong><span>Explore</span>
+<a href="Elsewhere%203D.html?visit=metro-street">Street</a>
+<a href="Elsewhere%203D.html?visit=metro-hall">Hall</a>
+<a href="Elsewhere%203D.html?visit=metro-platform">Platform</a>
+<a href="Elsewhere%203D.html?visit=metro-train">Train</a>
+<a href="Elsewhere%203D.html?visit=metro-bore">Tunnel</a>
+<a href="Elsewhere%203D.html?visit=metro-works">Works train</a>
+<a href="Elsewhere%203D.html?visit=metro-modern">Modern</a>
+<a href="Elsewhere%203D.html?visit=metro-tile">Tile</a>
+<a href="Elsewhere%203D.html?visit=metro-refuge">Refuge</a>
+<a href="Elsewhere%203D.html?visit=metro-transfer">Deep transfer</a><a href="Elsewhere%203D.html?visit=metro-lab" id="lab-visit" hidden>Lab ↗</a>
+<a href="Elsewhere%203D.html?visit=metro-bunker" id="bunker-visit" hidden>Survival · Bunker ↗</a>
+<span id="build"></span></footer>
 <script>
 'use strict'
 const survey=/*SURVEY*/
 const {stations:S,lines:L,edges:E}=survey
+const noCapture=new URLSearchParams(location.search).get('capture')==='off'
+if(noCapture)for(const a of document.querySelectorAll('footer a'))a.href+='&capture=off'
 const el=id=>document.getElementById(id), put=(id,text)=>el(id).textContent=text
 const canvas=el('map'), pen=canvas.getContext('2d')
 const all=S.map((s,i)=>i), links=S.map(()=>[])
 for(const e of E){links[e.a].push([e.b,e]);links[e.b].push([e.a,e])}
 put('city',' / '+survey.city)
 put('summary',S.length+' stations   ·   '+L.length+' lines   ·   '+S.filter(s=>s.decks.length>1).length+' interchanges   ·   '+Math.round(E.reduce((n,e)=>n+e.length,0)/1000)+' km between centres')
-put('build',survey.seed+'  /  v'+survey.version+'  /  '+survey.generator)
+put('build',survey.seed+'  /  survey '+(survey.surveyVersion||1)+'  /  '+survey.generator)
 let selected=Math.max(0,S.findIndex(s=>s.p[0]===0&&s.p[1]===0)),focused=-1
 let scale=1,X=0,Y=0,W,H,base=1,route=new Set()
 for(const [i,line] of L.entries())el('line').add(new Option(line.ref+'  ·  '+line.name,i))
@@ -89,6 +163,139 @@ for(const i of [...all].sort((a,b)=>S[a].name.localeCompare(S[b].name))){
   el('dest').add(new Option(S[i].name,i))
 }
 function button(text,on){const b=document.createElement('button');b.textContent=text;b.onclick=on;return b}
+const branches=el('branches'),sites=el('sites'),service=el('service'),depth=el('depth')
+const catalogue=E.filter(e=>e.branch).sort((a,b)=>a.branch.code.localeCompare(b.branch.code))
+const grades={16:'#fffdf0',24:'#95dbea',32:'#ffcb5c',40:'#fb8b84'}
+const metres=m=>m.toLocaleString('en-GB')+' m'
+const siteName=type=>({bunker:'Bunker',lab:'Laboratory',power:'Power',depot:'Freight',military:'Military',drain:'Drainage'})[type]
+let visible=[],target=null,gate=0,hitSites=[],lower=false
+
+function updateSites(){
+  visible=branches.open?catalogue.filter(e=>(focused<0||e.line===focused)&&
+    (!service.value||e.branch.type===service.value)&&(!+depth.value||e.branch.depth===+depth.value)):[]
+  sites.replaceChildren(new Option(visible.length?'Choose a site · '+visible.length+' branches':'No matching branches',''))
+  sites.disabled=!visible.length
+  for(const {branch:b,line} of visible)sites.add(new Option(
+    b.code+' · '+siteName(b.type)+' · '+L[line].ref+' · −'+b.depth+' m',b.code))
+  if(target&&!visible.includes(target))inspect(null)
+  if(target)sites.value=target.branch.code
+  for(const id of ['lab-visit','bunker-visit']){
+    const a=el(id)
+    a.hidden=!branches.open||!catalogue.some(e=>e.branch.visit&&a.href.includes('visit='+e.branch.visit))
+  }
+  draw()
+}
+function section(b){
+  const turns=b.depth/8-1,step=52/turns
+  const bays=b.type==='drain'?[75]:['depot','military'].includes(b.type)?[48,75,102]:[48,102]
+  el('bays').setAttribute('d',bays.map(x=>'M'+x+' 50v18').join(''))
+  const path=['M190 82']
+  for(let i=1;i<=turns;i++)path.push('L'+(i%2?262:190)+' '+(82-i*step))
+  el('flights').setAttribute('d',path.join(''))
+  put('drop',turns+' MORE FLIGHT'+(turns>1?'S':''))
+  put('secure','SECURITY  /  −'+b.depth+' M')
+  const hatches=el('hatches')
+  hatches.replaceChildren()
+  for(const [i,x] of [22,128].entries()){
+    const t=document.createElementNS('http://www.w3.org/2000/svg','text')
+    t.setAttribute('x',x);t.setAttribute('y',30);t.textContent=i?'B':'A'
+    if(gate===i)t.setAttribute('class','amber')
+    hatches.append(t)
+  }
+}
+function locate(){
+  if(!target||!W)return
+  const {portals,side}=target.branch
+  const [a,b]=portals.map(v=>v.p)
+  X=(a[0]+b[0])/2-(b[1]-a[1])*side*.73
+  Y=(a[1]+b[1])/2+(b[0]-a[0])*side*.73
+  scale=Math.min(8,Math.min(W-40,H-144)/126)
+  draw()
+}
+function showLevel(bottom){
+  lower=bottom
+  el('sidings').setAttribute('aria-pressed',!bottom)
+  el('reserve').setAttribute('aria-pressed',bottom)
+  el('rewards').hidden=!bottom
+  draw()
+}
+el('sidings').onclick=()=>showLevel(false)
+el('reserve').onclick=()=>showLevel(true)
+function inspect(edge,index=0){
+  el('branch-step')?.remove()
+  target=edge;gate=index
+  el('portal-card').hidden=!edge;el('hint').hidden=!!edge
+  if(!edge){if(W)fit();return}
+  const {branch:b,line}=edge,info=survey.services[b.type],links=el('access')
+  sites.value=b.code
+  put('code',b.code)
+  el('code').style.color=grades[b.depth]
+  put('site-title',siteName(b.type)+' · −'+b.depth+' m')
+  put('direction',L[line].ref+' · '+info.name+' · From each station centre')
+  links.replaceChildren()
+  for(const [i,p] of b.portals.entries()){
+    const side=(i?-1:1)*b.side===1?'right':'left'
+    const ctrl=button('',()=>inspect(edge,i)),label=document.createElement('b'),distance=document.createElement('span')
+    label.textContent=i?'B':'A'
+    distance.textContent=metres(i?p.to:p.from)+' · '+side
+    ctrl.append(label,S[i?edge.b:edge.a].name,distance)
+    ctrl.setAttribute('aria-pressed',i===gate);links.append(ctrl)
+  }
+  section(b)
+  put('reserve','Reserve · −'+b.depth+' m')
+  put('guide','Door '+(gate?'B':'A')+' at '+b.portals[gate].p.map(Math.round).join(' / ')+' m. Follow '+info.section+' to '+info.store+'. Depths below A.')
+  put('rewards',b.guards+' spawn points across this site. Reserve cases contain '+b.rewards.join(' · ')+'.')
+  const launch=el('launch')
+  launch.hidden=!b.visit
+  if(b.visit){
+    launch.href=el(b.type+'-visit').href
+    launch.textContent=(b.type==='lab'?'Explore':'Survival')+' · Start near door A ↗'
+  }
+  approach();showLevel(false);locate()
+}
+function approach(){
+  if(!target)return
+  const via=gate?target.b:target.a,d=target.branch.portals[gate]
+  const path=shortest(selected,via)
+  const length=path.reduce((m,{e})=>m+e.length,gate?d.to:d.from)
+  el('approach').hidden=via!==selected&&!path.length
+  put('approach','Route from '+S[selected].name+' · '+metres(length)+' ↓')
+  el('approach').onclick=()=>{
+    el('dest').value=via
+    plan()
+    const step=document.createElement('div')
+    step.id='branch-step';step.style.borderColor=L[target.line].colour
+    step.textContent=L[target.line].ref+' · Walk from '+S[via].name+' toward '+S[gate?target.a:target.b].name+
+      ' for '+metres(gate?d.to:d.from)+'. Take door '+(gate?'B':'A')+' at '+target.branch.code+'.'
+    el('route').append(step)
+    el('route').scrollIntoView({block:'nearest'})
+  }
+}
+if(catalogue.length){
+  branches.hidden=false
+  for(const [key,info] of Object.entries(survey.services)){
+    const name=siteName(key),item=document.createElement('span'),icon=document.createElement('b')
+    icon.style.color=info.colour;icon.textContent='◆'
+    item.append(icon,name);el('layer-key').append(item)
+    service.add(new Option(name,key))
+  }
+  const key=document.createElement('div')
+  key.id='grades';key.textContent='Rim'
+  for(const [value,tone] of Object.entries(grades)){
+    depth.add(new Option('−'+value+' m',value))
+    const mark=document.createElement('i'),item=document.createElement('span')
+    mark.style.background=tone;item.append(mark,value+' m');key.append(item)
+  }
+  el('layer-key').append(key)
+  sites.onchange=()=>inspect(visible.find(e=>e.branch.code===sites.value))
+  el('centre').onclick=locate
+  service.onchange=depth.onchange=branches.ontoggle=updateSites
+  const hash=location.hash.slice(1),linked=catalogue.find(e=>e.branch.code===hash)
+  if(hash==='branches'||linked){
+    branches.open=true;updateSites()
+    if(linked)inspect(linked)
+  }
+}
 const intel=el('intel'),rank=el('rank'),matches=el('matches'),marked=new Set()
 function report(){
   if(!intel.open||intel.hidden)return
@@ -125,6 +332,7 @@ if(S.every(s=>s.loot)){
   matches.onchange=()=>{
     if(+matches.value<0)return
     el('line').value=focused=-1
+    updateSites()
     choose(+matches.value,true)
   }
   if(location.hash==='#survival')intel.open=true
@@ -166,12 +374,12 @@ function plan(){
 }
 function choose(i,centre=false){
   selected=i;const s=S[i]
-  report()
+  report();approach()
   el('station').value=''
   put('name',s.name)
   put('position',s.p.join(' / ')+' m  ·  Opened '+s.year)
   put('condition',s.style[0].toUpperCase()+s.style.slice(1)+' · '+s.history+' · design capacity '+s.capacity.toLocaleString('en-GB'))
-  el('start').href='Elsewhere%203D.html?capture=off#'+new URLSearchParams({seed:survey.seed,x:s.p[0],y:s.p[1],z:19})
+  el('start').href='Elsewhere%203D.html'+(noCapture?'?capture=off':'')+'#'+new URLSearchParams({seed:survey.seed,x:s.p[0],y:s.p[1],z:19})
   const levels=el('levels')
   levels.replaceChildren('Street level')
   for(const {line,depth,cars} of s.decks){
@@ -181,7 +389,7 @@ function choose(i,centre=false){
     b.style.borderLeftColor=l.colour;b.append(title,l.name+'  ·  '+(cars?cars+' car'+(cars>1?'s':''):'empty track'))
     levels.append(b)
   }
-  if(centre){X=s.p[0];Y=s.p[1];scale=Math.max(scale,base*2)}
+  if(centre){X=s.p[0];Y=s.p[1];scale=Math.min(Math.max(scale,base*2),base*8)}
   plan()
 }
 function fit(){
@@ -193,13 +401,98 @@ function fit(){
   if(focused<0)base=scale
   draw()
 }
-function filter(){focused=+el('line').value;fit()}
+function filter(){focused=+el('line').value;updateSites();fit()}
 function pos([x,y]){return [W/2+(x-X)*scale,H/2+(y-Y)*scale]}
+// Orient both levels using the actual two-door baseline. Room and case
+// coordinates come from the same build pass as the game's walk surfaces.
+function footprint({branch:b,line,a:from,b:to}){
+  const [[x,y],[a,c]]=b.portals.map(v=>pos(v.p))
+  const dx=(a-x)/52,dy=(c-y)/52,ink=survey.services[b.type].colour
+  const deck=b.layers[+lower]
+  pen.save()
+  pen.transform(dx,dy,-dy*b.side,dx*b.side,x,y)
+  pen.strokeStyle='#213834';pen.lineWidth=1.4/scale
+  function room(x1,z1,x2,z2){
+    pen.fillRect(x1,z1,x2-x1,z2-z1);pen.strokeRect(x1,z1,x2-x1,z2-z1)
+  }
+  pen.fillStyle=ink
+  for(const r of deck.rooms)room(...r)
+  for(const [x1,z1,x2,z2] of deck.stairs){
+    pen.fillStyle='#244440';room(x1,z1,x2,z2)
+    pen.fillStyle='#f7eacd'
+    for(let z=z1+1;z<z2;z+=2)pen.fillRect(x1,z,x2-x1,.64)
+  }
+  pen.fillStyle='#233936'
+  for(const [x,z,w,h] of deck.plant)pen.fillRect(x-w/2,z-h/2,w,h)
+  if(lower){
+    const [x,z]=b.door
+    pen.fillStyle='#ff755c';room(x-1,z-3,x+1,z+3)
+  }else{
+    pen.fillStyle='#fff0ca'
+    for(const z of [35.25,36.5])pen.fillRect(-6,z,64,.37)
+  }
+  pen.fillStyle='#ffca62'
+  for(const [x,z] of deck.cases){
+    pen.beginPath();pen.arc(x,z,Math.max(1.16,4/scale),0,7);pen.fill();pen.stroke()
+  }
+  pen.restore()
+  if(scale<1.2)return
+  for(const [i,p] of b.portals.entries()){
+    const [sx,sy]=pos(p.p),sign=i?1:-1
+    const label=L[line].ref+' · '+S[i?to:from].name
+    pen.font='bold 13px Segoe UI, sans-serif'
+    const width=pen.measureText(label).width
+    const cx=sx+sign*dx*(58+width/2)/scale-width/2,cy=sy+sign*dy*56/scale
+    if(cx<0||cx+width>W||cy<65||cy>H-35)continue
+    pen.strokeStyle='#e6e5d9';pen.lineWidth=6;pen.strokeText(label,cx,cy)
+    pen.fillStyle='#173933';pen.fillText(label,cx,cy)
+  }
+}
+function diamonds(taken){
+  hitSites=[]
+  for(const e of visible){
+    const b=e.branch,here=target===e
+    const [a,c]=b.portals.map(v=>pos(v.p)),spread=Math.hypot(a[0]-c[0],a[1]-c[1])>40
+    const pins=spread?[a,c]:[[(a[0]+c[0])/2,(a[1]+c[1])/2]]
+    const size=spread?13:(here?10:2+b.depth*.11)
+    for(const [i,[x,y]] of pins.entries()){
+      if(x<-12||x>W+12||y<0||y>H+12)continue
+      const k=spread?i:0
+      hitSites.push({x,y,e,k})
+      const active=here&&(!spread||gate===i)
+      if(active){
+        pen.beginPath();pen.arc(x,y,size+4,0,7);pen.fillStyle='#ffca62';pen.fill()
+        pen.strokeStyle='#193c38';pen.lineWidth=2;pen.stroke()
+      }
+      pen.fillStyle=survey.services[b.type].colour
+      pen.beginPath();pen.moveTo(x-size,y);pen.lineTo(x,y-size);pen.lineTo(x+size,y);pen.lineTo(x,y+size);pen.closePath()
+      pen.strokeStyle=grades[b.depth];pen.lineWidth=4;pen.stroke();pen.fill()
+      pen.strokeStyle='#153936';pen.lineWidth=1;pen.stroke()
+      if(spread){
+        pen.font='700 12px Segoe UI, sans-serif';pen.fillStyle='#fff'
+        pen.strokeStyle='#173632';pen.lineWidth=2;pen.strokeText(i?'B':'A',x-4,y+4);pen.fillText(i?'B':'A',x-4,y+4)
+      }
+      taken.push([x-size,y,x+size])
+    }
+  }
+  for(const {x,y,e,k} of hitSites){
+    if(k||e===target&&scale>=.65||e!==target&&scale<base*3)continue
+    const label=e.branch.code+(e===target?'  /  −'+e.branch.depth+' m':'')
+    pen.font='bold 12px monospace'
+    const w=pen.measureText(label).width
+    for(const a of [x+23,x-w-22]){
+      if(a<4||a+w>W-4||y<56||taken.some(([u,v,t])=>Math.abs(v-y)<21&&a<t+6&&a+w>u-6))continue
+      pen.fillStyle=e===target?'#173933':'#fffbea';pen.fillRect(a-4,y-10,w+8,20)
+      pen.fillStyle=e===target?'#ffcf74':'#173933';pen.fillText(label,a,y+4)
+      taken.push([a,y,a+w]);break
+    }
+  }
+}
 function draw(){
   if(!W)return
   pen.clearRect(0,0,W,H)
   pen.lineCap='round';pen.lineJoin='round'
-  const hot=e=>route.size?route.has(e):focused===-1||focused===e.line
+  const hot=e=>target===e||(route.size?route.has(e):focused===-1||focused===e.line)
   const active=new Set()
   for(const flag of [false,true])for(const e of E){
     if(hot(e)!==flag)continue
@@ -211,6 +504,10 @@ function draw(){
     pen.lineTo(...pos(S[e.b].p));pen.stroke()
   }
   pen.globalAlpha=1
+  const detail=target&&scale>=.65
+  el('deck-tabs').hidden=el('symbols').hidden=!detail
+  el('layer-key').hidden=!branches.open||detail
+  if(detail)footprint(target)
   const labels=[]
   for(const i of all){
     const s=S[i],[x,y]=pos(s.p)
@@ -225,12 +522,14 @@ function draw(){
     if(selected===i||transfer||scale>base*1.75||focused!==-1||route.size)labels.push({x,y,i,rank:i===selected?10:i===+el('dest').value?8:s.decks.length})
   }
   const taken=[]
+  diamonds(taken)
   for(const {x,y,i} of labels.sort((a,b)=>b.rank-a.rank)){
     const name=S[i].name,here=selected===i
     pen.font=(here?'bold 15px':'600 12px')+' Segoe UI, sans-serif'
     const w=pen.measureText(name).width
-    const a=x+w+20<W?x+9:x-w-10
-    if(y<54||!here&&taken.some(([u,v,t])=>Math.abs(v-y)<19&&a<t+9&&a+w>u-9))continue
+    const a=[x+9,x-w-10].find(left=>left>=5&&left+w<W-5&&
+      (here||!taken.some(([u,v,t])=>Math.abs(v-y)<15&&left<t+4&&left+w>u-4)))
+    if(y<54||a===undefined)continue
     taken.push([a,y,a+w])
     if(here){
       pen.fillStyle='#173933';pen.fillRect(a-4,y-13,w+8,24)
@@ -244,7 +543,7 @@ function draw(){
   }
 }
 function zoom(f,x=W/2,y=H/2){
-  const old=scale;scale=Math.min(base*60,Math.max(base*.58,scale*f))
+  const old=scale;scale=Math.min(Math.max(base*60,8),Math.max(base*.58,scale*f))
   X+=(x-W/2)*(1/old-1/scale);Y+=(y-H/2)*(1/old-1/scale);draw()
 }
 let drag
@@ -262,7 +561,13 @@ canvas.onpointerup=e=>{
       const [x,y]=pos(S[i].p),d=Math.hypot(x-e.offsetX,y-e.offsetY)
       if(d<best){best=d;k=i}
     }
-    if(k!=null)choose(k)
+    let pin
+    for(const t of hitSites){
+      const d=Math.hypot(t.x-e.offsetX,t.y-e.offsetY)
+      if(d<=best){best=d;pin=t}
+    }
+    if(pin)inspect(pin.e,pin.k)
+    else if(k!=null)choose(k)
   }
   drag=null
 }
@@ -273,7 +578,7 @@ function find(){
   if(!q)return
   const i=S.findIndex(s=>s.name.toLocaleLowerCase()===q)
   const near=i<0?S.findIndex(s=>s.name.toLocaleLowerCase().includes(q)):i
-  if(near>=0){el('line').value=-1;focused=-1;choose(near,true)}
+  if(near>=0){el('line').value=-1;focused=-1;updateSites();choose(near,true)}
   else{input.setCustomValidity('No station found');input.reportValidity()}
 }
 el('go').onclick=find
@@ -284,5 +589,6 @@ new ResizeObserver(()=>{
   const d=Math.min(2,devicePixelRatio||1)
   W=canvas.clientWidth;H=canvas.clientHeight
   canvas.width=W*d;canvas.height=H*d;pen.setTransform(d,0,0,d,0,0);fit()
+  if(target)locate()
 }).observe(el('field'))
 </script></body></html>

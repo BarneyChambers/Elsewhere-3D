@@ -148,3 +148,21 @@ test('shelter walls and floors only appear through an open door or from inside, 
   assert.equal(plan.resets,n,'walking within a shelter reuses the same raster')
   g.p=[75,0];repaint(false)
 })
+
+test('trackside plans stay hidden on the public line and follow the player down the service stair',()=>{
+  const d=flat(),el=canvas(),branch='rail/branch'
+  d.underground=[surface('rail',rect([0,0],[1,0],45,10),-20),
+    {...surface(branch+'/0',rect([0,9],[1,0],3,8),-20),branch,site:'SHELTER',code:'B-07',datum:-20},
+    {...surface(branch+'/1',rect([0,9],[1,0],12,12),-60),branch,site:'SHELTER',code:'B-07',datum:-20}]
+  const g=world({},d)
+  g.y=-20
+  minimap(g,el)
+  const plan=el.events.sheets[0].sheet.events,count=plan.fills.length
+  g.p=[0,7]
+  plan.fills.length=0
+  minimap(g,el)
+  assert.equal(plan.fills.length,count+1)
+  assert.equal(metroLocation(g).label,'B-07 · Rail access')
+  g.y=-60
+  assert.equal(metroLocation(g).label,'B-07 · 40 m below rail')
+})

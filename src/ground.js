@@ -2,7 +2,7 @@ import {area,hits,dist,SIZE,HALF,GRID,width,street,lane,water,hash,random,add,su
 
 import {paintAirfield} from './airfield-paint.js'
 import {riverEdge} from '../Elsewhere/src/drainage.js'
-import {softGround} from './ground-cover.js'
+import {softGround,stationAprons} from './ground-cover.js'
 import {paintBanks} from './waterscapes.js'
 import {paintFormations} from './geomorphology.js'
 import {dryWash} from './shore.js'
@@ -599,6 +599,9 @@ export function paint(tile,res=1024) {
     else {curve(ctx,f,p,1,o);curve(ctx,f,p,2,o)}
   }
   if(beds)paintBeds(ctx,beds,o)
+  // Meadow blades sample the paint mask even where the street triangles
+  // were cut away. Keep road markings on top at the edge of the pavement.
+  for(const {p,u,w,d} of stationAprons(tile))strip(ctx,sub(p,o),w,d,paving,196,0,Math.atan2(u[1],u[0]))
   loadingLines(ctx,tile,o)
   for(const group of [roads,bridges]){
     for(let stage=0;stage<=2;stage++)for(const [f,p] of group){

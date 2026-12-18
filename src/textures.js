@@ -231,6 +231,38 @@ export function noiseTexture(){
   t.needsUpdate=true
   return t
 }
+// Station signs share the normal label sheet. Keep the route colours and
+// train pictogram legible when a long name needs tighter lettering.
+function stationLettering(ctx,width,text,style){
+  const ink='#'+style.ink.toString(16).padStart(6,'0')
+  const font=' "Segoe UI","Yu Gothic","Microsoft YaHei",Arial,sans-serif'
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=ink
+  if(style.metro==='name'){
+    // Rail symbol with a divided windscreen, lamps and a splayed track.
+    ctx.beginPath();ctx.roundRect(10,6,27,29,6);ctx.fill()
+    ctx.fillStyle='#162339'
+    ctx.fillRect(13,13,9,11);ctx.fillRect(25,13,9,11)
+    ctx.fillRect(16,9,15,2)
+    for(const x of [16,31]){ctx.beginPath();ctx.arc(x,29,2.3,0,Math.PI*2);ctx.fill()}
+    ctx.strokeStyle=ink;ctx.lineWidth=3
+    ctx.beginPath();ctx.moveTo(12,41);ctx.lineTo(18,34);ctx.moveTo(35,41);ctx.lineTo(29,34);ctx.stroke()
+    let end=width-5
+    for(const [ref,colour] of style.routes.slice().reverse()){
+      const w=ref.length>2?39:32
+      end-=w
+      ctx.fillStyle=colour;ctx.beginPath();ctx.roundRect(end,9,w,30,5);ctx.fill()
+      ctx.strokeStyle='#ffffff99';ctx.lineWidth=1;ctx.stroke()
+      ctx.fillStyle='#fff';ctx.font='bold 17px'+font
+      ctx.fillText(ref,end+w/2,25,w-4);end-=4
+    }
+    ctx.fillStyle=ink;ctx.font='bold 30px'+font
+    ctx.fillText(text,(end+45)/2,24,end-53)
+  }else{
+    ctx.font='bold '+(style.metro==='badge'?36:32)+'px'+font
+    ctx.fillText(text,width/2,25,width-12)
+  }
+}
+
 // Keep labels in one draw call. Trim unused rows (most sectors have
 // only a few signs), rasterise with the aspect ratio of the actual board.
 export function makeLabels(labels){
@@ -245,6 +277,11 @@ export function makeLabels(labels){
     ctx.beginPath();ctx.rect(0,0,width,48);ctx.clip()
     ctx.fillStyle='#'+color.toString(16).padStart(6,'0')
     ctx.fillRect(0,0,width,48)
+    if(style?.metro){
+      stationLettering(ctx,width,text,style)
+      ctx.restore()
+      continue
+    }
     if(style&&typeof style==='object'){
       const accent='#'+style.ink.toString(16).padStart(6,'0')
       ctx.strokeStyle=accent

@@ -186,7 +186,12 @@ export function metroLocation(g){
   const floor=g.space.metro?.(g.p,g.y)
   if(!floor)return null
   const {id,y}=floor,depth=Math.max(0,Math.round(g.space.height(g.p)-y))
-  const sector=g.space.get(g.p),refuge=sector?.underground?.find(s=>s.id===id)?.refuge
+  const sector=g.space.get(g.p),surface=sector?.underground?.find(s=>s.id===id),refuge=surface?.refuge
+  if(surface?.branch){
+    const below=Math.round(surface.datum-y)
+    return {y,depth,title:surface.site,branch:surface.branch,
+      label:surface.code+' · '+(below>0?below+' m below rail':'Rail access')}
+  }
   if(refuge){
     // The first strip of shelter floor starts just outside the locked
     // door. Keep the plan secret until the player actually passes it.
@@ -220,7 +225,7 @@ function chevron(c,q,x,r,colour){
 }
 const metroPx=5,planSide=480
 function revealed(space,metro,id){
-  return metro.refuge===id||space.open.has(id)&&!space.blocked.has(id)
+  return metro.branch===id||metro.refuge===id||space.open.has(id)&&!space.blocked.has(id)
 }
 function printPlan(card,sectors,x,z,y,space,metro){
   const {c}=card,o=[x/metroPx,z/metroPx],lines=new Map(),stairs=[]
@@ -237,7 +242,7 @@ function printPlan(card,sectors,x,z,y,space,metro){
   for(const d of sectors)for(const s of d.underground){
     const {a,b,start,end=start}=s.structure
     if(y<Math.min(start,end)-1.6||y>Math.max(start,end)+1.6)continue
-    if(s.refuge&&hidden(s.refuge))continue
+    if((s.refuge||s.branch)&&hidden(s.refuge||s.branch))continue
     const line=lines.get(s.id)
     if(!line&&a&&Math.abs(start-end)>.24*dist(a,b)){
       stairs.push(s)
@@ -261,7 +266,7 @@ function printPlan(card,sectors,x,z,y,space,metro){
   c.beginPath()
   for(const d of sectors)for(const wall of d.solids){
     if(!wall.metro||wall.door||wall.y>y+1.5||wall.y+wall.h<y+.15)continue
-    if(wall.refuge&&hidden(wall.refuge))continue
+    if((wall.refuge||wall.branch)&&hidden(wall.refuge||wall.branch))continue
     path(c,[wall.a,wall.b],o)
   }
   c.lineWidth=.61;c.strokeStyle='#e4eddc';c.stroke()

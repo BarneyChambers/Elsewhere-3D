@@ -306,7 +306,8 @@ function nearbyRooms(t,x,z){
 }
 function makeDoorMesh(view,t,leaf){
   const {f}=leaf
-  const model=f.roller?(view.shutters[f.finish]??=geometry(shutter(f.finish))):
+  const model=f.metro?(view.bulkheads[f.w]??=makeBulkhead(f.w)):
+    f.roller?(view.shutters[f.finish]??=geometry(shutter(f.finish))):
     f.entrance?(view.entranceGeo[f.entrance]??=geometry(entranceLeaf(f.entrance))):
     view.doorGeo[f.store?2:[0,1,3,4][hash(f.id)%4]]
   const mesh=leaf.mesh=visibleMesh(model,view.mat)
@@ -327,6 +328,31 @@ export function doorInView(door,p,camera){
   if(side(a,b,p)*side(a,b,camera)<0&&side(p,camera,a)*side(p,camera,b)<0)return true
   return Math.min(segDist2(a,p,camera),segDist2(b,p,camera),segDist2(camera,a,b),segDist2(p,a,b))<.31**2
 }
+// Hinge and handle stay coincident with the collision segment at either
+// surveyed width. Both faces remain legible on the way out.
+function makeBulkhead(w){
+  const m=new Batch(),iron=0x283131,steel=0x70807b,paint=0xe4aa32
+  m.box([w/2,0],.008,w-.018,2.344,.117,iron,T.metal,[1,0],true)
+  for(const side of [-1,1]){
+    const plate=(x,y,z,b,h,d,c,t=T.metal)=>m.box([x,z*side],y,b,h,d,c,t,[1,0],true)
+    plate(w/2,.09,.061,w-.14,2.18,.023,steel,T.metal)
+    for(const x of [.13,w-.13]){
+      plate(x,.1,.083,.055,2.15,.025,iron)
+      for(let i=0;i<7;i++)m.beam([x,.17+i*.328,side*.08],[x,.17+i*.328,side*.105],.023,steel,T.metal,6,.023,true)
+    }
+    for(const h of [.41,1.38,2.01]){
+      plate(w/2,h,.084,w-.29,.093,.028,iron)
+      plate(w/2,h+.024,.101,w-.36,.043,.014,paint,T.enamel)
+    }
+    plate(w/2,1.53,.083,.68,.43,.037,iron)
+    plate(w/2,1.59,.11,.54,.31,.018,0x172127,T.louver)
+    plate(w-.199,.94,.082,.138,.337,.041,iron)
+    plate(w-.287,1.112,.118,.24,.056,.074,paint)
+    for(const y of [.34,1.21,1.99])plate(.04,y,.074,.18,.13,.071,iron)
+  }
+  return geometry(m.bake())
+}
+
 function makeDoor(store,wood){
   return geometry(doorLeaf(store,wood))
 }
@@ -497,6 +523,7 @@ export class View {
     this.doorGeo=[makeDoor(false,0x386162),makeDoor(false,0x62523f),makeDoor(true,0x384c55),
       makeDoor(false,0x73473d),makeDoor(false,0x4a5541)]
     this.shutters=[]
+    this.bulkheads={}
     this.entranceGeo=Object.create(null)
     this.interiors=new Map()
     this.lamps=new LampPool()
@@ -1315,7 +1342,7 @@ export class View {
       if(high<0&&smoothY+high*ratio<low)reach=Math.min(reach,(smoothY-low)/Math.max(.001,-Math.sin(pitch)))
       if(room&&high>0)reach=Math.min(reach,((stair?g.y:room.y)+2.71-smoothY)/Math.sin(pitch))
       const floor=g.space.publicFloor(center,g.y)
-      if(floor&&floor.kind!=='viaduct'&&high>0)reach=Math.min(reach,(floor.y+3.06-smoothY)/Math.sin(pitch))
+      if(floor&&floor.kind!=='viaduct'&&floor.kind!=='roof'&&high>0)reach=Math.min(reach,(floor.y+3.06-smoothY)/Math.sin(pitch))
       reach=Math.max(.036,reach)
     }
     this.camDistance=g.photo?reach:Math.min(reach,decay(this.camDistance,reach,9,dt))

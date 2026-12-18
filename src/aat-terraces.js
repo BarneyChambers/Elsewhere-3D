@@ -16,7 +16,7 @@ function corner(ps){
   }
 }
 
-export function drawTerrace(tile,f,d,y){
+export function drawTerrace(tile,f,d,y,reserve){
   const details=roofLife(d)
   if(!details.length)return
   const has=id=>details.includes(String(id))
@@ -38,6 +38,7 @@ export function drawTerrace(tile,f,d,y){
   const deck=corner(ps)
   if(!deck)return
   const {q,u,w}=deck
+  reserve?.(q(w/2,.78),u,w,1.56)
   if(has(ids.tank)){
     const p=q(w/2,.77),r=Math.min(w*.43,.546),h=1.056+.07*(d.year%4)
     m.box(p,y,2*r+.063,.127,2*r+.063,0xb6aa91,T.slab,u)

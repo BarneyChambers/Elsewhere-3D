@@ -222,7 +222,7 @@ function frontage(tile,f,i,colour,tex){
     }
   }
 }
-function roof(tile,f,p,w,d,colour,mat){
+function roof(tile,f,p,w,d,colour,mat,room){
   const m=tile.base,k=f.isle,y=f.structure.start+k.height
   // Keep the ridge along the nave and the gable above its entrance.
   const north=k.style==='minster'&&d>w
@@ -230,9 +230,12 @@ function roof(tile,f,p,w,d,colour,mat){
   if(north)[w,d]=[d,w]
   const pitch=k.style==='minster'?.35:k.style==='works'?.095:.235
   const rise=d*pitch
+  if(room&&k.gable)room.roof={shape:'island',cross,rise,half:d*.5+.52}
   const n=Math.ceil(w/20),length=w/n
   for(let i=0;i<n;i++){
     const mid=add(p,axis,-w*.5+(i+.5)*length)
+    const chimney=k.style==='alpine'||k.style==='vine'&&i%3===0
+    if(room&&chimney)(room.roofObstacles??=[]).push([add(mid,axis,length*.23),xAxis,.505,.455])
     if(!tile.owns(mid))continue
     if(k.gable){
       const left=add(mid,axis,-length*.5),right=add(mid,axis,length*.5)
@@ -256,7 +259,7 @@ function roof(tile,f,p,w,d,colour,mat){
       m.box(add(mid,cross,sign*(d*.5-.15)),y,length,.64,.3,0xc2895c,T.clay)
       if(i===0||i===n-1)m.box(add(p,axis,sign*(w*.5-.15)),y,.3,.64,d,0xc2895c,T.clay)
     }
-    if(k.style==='alpine'||k.style==='vine'&&i%3===0){
+    if(chimney){
       const q=add(mid,axis,length*.23)
       m.box(q,y-.16,.87,rise+1.6,.76,0xaa7054,T.brick)
       m.box(q,y+rise+1.34,1.01,.25,.91,0x454342,T.slab)
@@ -316,13 +319,16 @@ export function islandHouse(tile,f){
   const seed=hash(f.id,tile.seed)
   const [colours,tex,cover]=finishes[k.style]||finishes.brick
   const colour=colours[seed%colours.length],m=tile.base
+  let room
   if(k.doors.length&&tile.owns(p)){
     const edge=k.doors[0],door=lerp(f.p[edge],f.p[(edge+1)%4],.5)
-    tile.rooms.push({id:f.id,p:f.p,box:f.box,y,top:y+k.height,island:true,door,center:p,u:xAxis,
-      type:'island',name:f.tags.name,business:f.tags.shop||f.tags.building})
+    room={id:f.id,p:f.p,box:f.box,y,top:y+k.height,island:true,door,center:p,u:xAxis,
+      type:'island',name:f.tags.name,business:f.tags.shop||f.tags.building}
+    if(k.style==='minster'&&f.tags.building==='tower')room.roofObstacles=[[p,xAxis,w/2+.79,w/2+.79]]
+    tile.rooms.push(room)
   }
   for(let edge=0;edge<4;edge++)frontage(tile,f,edge,colour,tex)
-  roof(tile,f,p,w,d,cover,k.gable?T.tiles:T.tarRoof)
+  roof(tile,f,p,w,d,cover,k.gable?T.tiles:T.tarRoof,room)
   if(k.style==='minster'&&f.tags.building==='tower'&&tile.owns(p))belfry(tile,p,y+k.height,w,cover)
   if(k.style==='fisher')fishingHouse(tile,f,p,w,d,y)
   const nx=Math.ceil(w/22),nz=Math.ceil(d/22)

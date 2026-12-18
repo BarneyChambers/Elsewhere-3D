@@ -28,6 +28,7 @@ for(const [obstacle,id,centre] of [
   ['lower pavement','p0/0/0/metro/transit5.0/stop2',[23213.926,11455.448]],
   ['steep approach','p0/0/0/metro/transit6.0/stop66',[1005.601,-3861.164]],
   ['lamp','p0/0/0/metro/transit6.0/stop86',[-4479.84,-10350.47]],
+  ['Highwall market planter','p0/0/0/metro/transit1.0/stop50',[3818.063,-3525.985]],
   ['garden fence','p0/0/34/underworld/0/stop5',[17582.53,1824369.35]]
 ])test('the metro stair is clear of the '+obstacle+' in both directions',()=>{
   const s=world.query(centerBox(centre,8),19).find(f=>f.underworld?.id===id).underworld

@@ -27,3 +27,22 @@ test('Stonview Survival places the infected before the first frame with a safe l
   assert.equal(metroVisit('metro-refuge').mode,'explore')
   assert.equal(metroVisit('unknown'),undefined)
 })
+
+for(const [location,bore] of [['lab',11],['bunker',8]])test(location+' starts in third person on the track outside the hidden route',()=>{
+  const key='metro-'+location,c=metroVisit(key),w=new World(c.seed)
+  const g=new Game(chooseSpawn(w,7,c.point),{...c,nonce:7})
+  g.firstVisit=key
+  const land=new Land(w)
+  const d=land.generate(...c.point.map(tile),0,c.mode)
+  g.integrate(d)
+  g.readyAtSpawn(false,false)
+  assert.ok(enterMetro(g,key))
+  assert.equal(g.walkView,false)
+  const id='p0/0/0/underworld/'+bore+'/bore0'
+  assert.equal(g.space.metro(g.p,g.y).id,id)
+  assert.ok(d.underground.some(f=>f.branch===id+'/branch'))
+  if(location==='bunker'){
+    assert.ok(g.enemies.some(z=>z.metro===id+'/branch'))
+    assert.ok(g.enemies.every(z=>Math.hypot(dist(z.p,g.p),z.floorY-g.y)>=4))
+  }else assert.equal(g.enemies.length,0)
+})

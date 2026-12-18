@@ -10,6 +10,7 @@ import {Land} from '../src/tiles.js'
 import {Space} from '../src/space.js'
 import {Batch,T,STRIDE} from '../src/mesh.js'
 import {add,basis,centerBox,dir,dist,dot,lerp,mix,normal,rect,sub,tile,tileAt} from '../src/geo.js'
+import {entranceStyle} from '../src/underworld-entrance.js'
 import {buildStation,stationPath,stationExitPath,stationTrainPath} from '../src/underworld-station.js'
 
 const styles=['brick','tile','deco','palace','concrete','steel','cavern','glass']
@@ -154,6 +155,10 @@ test('station entrance architecture regenerates deterministically and varies bey
     s.year=s.lines[0].year=year
     return streetProfile(fixture(s),s.ground)
   }
+  assert.equal(new Set(styles.map(t=>entranceStyle({...example(t),year:2018}))).size,4)
+  const info=fixture(example()).signs.find(s=>s.style?.metro==='name')
+  assert.equal(info.text,'South Junction')
+  assert.deepEqual(info.style.routes,[['Q1','#ac1947'],['Q2','#3e89c1']])
   const early=profile('brick',1905),late=profile('glass',2016)
   assert.deepEqual(profile('brick',1905),early)
   assert.deepEqual(profile('glass',2016),late)

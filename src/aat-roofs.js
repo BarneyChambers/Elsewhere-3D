@@ -278,7 +278,7 @@ export function drawAatRoof(tile,plan,y,style){
 export function aatHorizon(plan,point,indices){
   visit(plan,0,(a,b,c,d,skin)=>{
     const colour=accents[skin]?.[1]??plan.colour
-    const vertex=p=>point([p[0],p[2]],p[1],colour)
+    const vertex=p=>point([p[0],p[2]],p[1],colour,skin)
     const i=vertex(a),j=vertex(b),k=vertex(c)
     indices.push(i,j,k)
     if(d)indices.push(i,k,vertex(d))

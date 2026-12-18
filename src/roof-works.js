@@ -63,6 +63,7 @@ function bays(plan,draw){
     draw(q(-w,a),q(w,a),q(-w,b),q(w,b),q(-w,c),q(w,c),apex,span)
   }
 }
+export {bays as roofBays}
 export function worksHorizon(plan,point,indices){
   const {p,u,r,type,apex,paint,neck,s}=plan,q=local(plan)
   if(type==='northlight'){
@@ -209,12 +210,13 @@ function plant(tile,t,y){
 }
 // A roof large enough to walk has a hatch, steel conduit and different
 // extraction gear. Keep corners inside the same clear disk as the tower.
-function serviceDeck(tile,t,y){
+function serviceDeck(tile,t,y,reserve){
   const {u,h,room,type}=t
   const m=tile.base,n=tile.near,q=local(t)
   if(type==='northlight'||room<6.2)return
   const s=h&128?1:-1,x=Math.min(room-1.52,13.84)
   const lift=q(-s*x,-1.24)
+  reserve?.(lift,u,1.891,2.151)
   m.box(lift,y,1.891,.253,2.151,deep,T.rust,u)
   m.box(lift,y+.232,1.742,.164,1.895,0x818178,T.seam,u)
   n.box(q(-s*x,-.525),y+.393,.818,.064,.096,lead,T.metal,u)
@@ -224,6 +226,7 @@ function serviceDeck(tile,t,y){
     n.box(q(-s*x+k,-1.681),y+.887,.073,.098,.991,ivory,T.metal,u)
   }
   const vent=q(s*x,0),w=h&512?2.325:1.72
+  reserve?.(vent,u,w+.189,2.389)
   m.box(vent,y,w,.985,2.267,0x80827a,T.seam,u)
   m.box(vent,y+.983,w+.189,.149,2.389,lead,T.rust,u)
   for(const j of [-1,1])m.panel(q(s*x,j*1.141),u,y+.123,w-.25,.748,deep,T.louver)
@@ -232,6 +235,7 @@ function serviceDeck(tile,t,y){
   m.pole(vent,y+1.731,.123,.602,zinc,T.metal,8,.516)
   if(type==='stack'||type==='plant'){
     const to=q(s*x*.5,0)
+    reserve?.(to,u,x,1.121)
     m.box(to,y+.173,x,.764,1.087,zinc,T.seam,u,true)
     for(let k=2;k<x-1.29;k+=1.526)n.box(q(s*k,0),y+.139,.092,.823,1.121,lead,T.metal,u)
   }else{
@@ -246,14 +250,15 @@ function serviceDeck(tile,t,y){
   const z=Math.min(room*.637,9.726),count=h&256?3:2
   for(let i=0;i<count;i++){
     const a=(i-(count-1)*.5)*3.86,foot=q(a,z*s)
+    reserve?.(foot,u,3.184,1.719)
     m.box(foot,y,3.184,.261,1.719,lead,T.metal,u)
     m.box(foot,y+.251,2.984,.169,1.568,0x7fa3a5,T.glass,u)
     for(const k of [-1.465,-.486,.486,1.465])n.box(q(a+k,z*s),y+.252,.078,.192,1.604,zinc,T.metal,u)
   }
 }
 const model={tank,stack,northlight,mast:antenna,plant}
-export function worksRoof(tile,t,y){
+export function worksRoof(tile,t,y,reserve){
   if(!t)return
-  serviceDeck(tile,t,y)
+  serviceDeck(tile,t,y,reserve)
   model[t.type](tile,t,y)
 }

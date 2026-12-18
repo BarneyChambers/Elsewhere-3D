@@ -1,6 +1,7 @@
 import {add,at,clip,dist,dot,hash,lerp,mix,normal,pad,bounds,roll,scale,sub,unit} from './geo.js'
 import {T} from './mesh.js'
 import {stationKit} from './underworld-station.js'
+import {buildBranch} from './underworld-branch.js'
 import {rollingStock} from './underworld-train.js'
 
 // A stopped works or rescue car fits clear of both bends, at least one
@@ -13,6 +14,7 @@ export function strandedCar(t,path){
   for(let n=0;n<count;n++){
     const i=2+(first+n)%count
     const a=path[i-1],b=path[i],span=dist(a,b)
+    if(t.branch?.i===i&&t.branch.portals.some(g=>Math.abs(g.t-.5)*span<13))continue
     if(span<23||Math.abs(t.heights[i]-t.heights[i-1])>span*.011)continue
     const u=unit(sub(b,a)),y=(t.heights[i]+t.heights[i-1])/2
     const level={u,y,line:t.line,open:[true,true],next:[null,null]}
@@ -47,7 +49,7 @@ function crossSection(lining,seed){
 const materials={brick:[0x985943,T.brick],rock:[0x76716b,T.stone],bored:[0x676968,T.precast],
   concrete:[0x918e83,T.concrete],box:[0xa79b87,T.slab]}
 
-function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u,occupied){
+function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u,occupied,open=0,split=false){
   const {base:m,near:n}=tile,len=dist(a,b)
   const start=(x,h)=>at(add(a,va,x),y+h),end=(x,h)=>at(add(b,vb,x),z+h)
   const [colour,material]=materials[t.lining]??materials.bored
@@ -56,7 +58,13 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u,occupied){
   const bed=t.lining==='brick'||t.lining==='rock'?T.gravel:T.slab
   m.quad(start(5,0),end(5,0),end(-5,0),start(-5,0),0x605850,bed,len/2,5,[0,1,0])
   for(let k=1;k<profile.length;k++){
-    const from=profile[k-1],to=profile[k]
+    let from=profile[k-1],to=profile[k]
+    // On the cut side retain the vault above the portal spring line.
+    if(open&&from[0]*open>0&&to[0]*open>0){
+      if(Math.max(from[1],to[1])<=2.54)continue
+      if(from[1]<2.54)from=lerp(from,to,(2.54-from[1])/(to[1]-from[1]))
+      if(to[1]<2.54)to=lerp(to,from,(2.54-to[1])/(from[1]-to[1]))
+    }
     m.quad(start(...from),start(...to),end(...to),end(...from),scale(colour,grime),material,dist(from,to)/2,len/2)
     if(t.lining!=='rock'||!bay)n.beam(start(...from),start(...to),t.lining==='box'?.18:.076,0x554d47,T.metal,5)
   }
@@ -76,6 +84,7 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u,occupied){
     }
     m.quad(start(4.14*s,.085),end(4.14*s,.085),end(4.97*s,.085),start(4.97*s,.085),0x82796b,T.treadPlate,len,1,[0,1,0])
     n.beam(start(4.08*s,.018),end(4.08*s,.018),.085,0x272627,T.drain,4)
+    if(s===open)continue
     for(const h of [.61,.77,1.83])n.beam(start(4.82*s,h),end(4.82*s,h),h>1?.094:.041,
       h>1?0x8a604a:0x292e34,h>1?T.rust:T.metal,6)
     n.box(point(4.86*s,.14),altitude(.14)+.49,.11,1.52,.18,0x64625f,T.metal,u)
@@ -86,6 +95,7 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u,occupied){
         m.quad(start(x,edge),start(x,edge+.105),end(x,edge+.105),end(x,edge),stripe,T.enamel,len/2,1)
       }
     }
+    if(split)continue
     if(s===-1&&bay===2){
       const box=point(-4.67,.56),level=altitude(.56)
       n.box(box,level+1.1,.9,.69,.27,0x504e48,T.rust,u)
@@ -102,6 +112,7 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u,occupied){
       n.beam(at(end,altitude(.73)+1.49),at(point(4.81,1),altitude(1)+1.84),.027,0x221e1d,T.metal,4)
     }
   }
+  if(open||split)return
   const p=point(4.53),h=altitude(.5)
   if(!(index%2)){
     const off=roll(seed,index+351)<.19
@@ -143,6 +154,7 @@ function segment(tile,t,profile,seed,index,a,b,va,vb,y,z,u,occupied){
 export function buildTunnel(tile,f){
   const path=f.p,t=f.underworld,seed=hash(t.id),profile=crossSection(t.lining,seed)
   const box=pad(tile.box,7),wreck=strandedCar(t,path)
+  if(t.branch)buildBranch(tile,f)
   let serial=0
   for(let i=1;i<path.length;i++){
     const a=path[i-1],b=path[i],len=dist(a,b)
@@ -164,13 +176,25 @@ export function buildTunnel(tile,f){
     tile.underground.push({id:t.id,kind:'metro',p:floor,box:bounds(floor),holes,
       stacked:true,structure:{a,b,start:y,end:z},clearance:t.lining==='box'?4.84:5})
     for(let j=Math.floor(visible[0]*count);j<Math.ceil(visible[1]*count);j++){
-      const lo=j/count,hi=(j+1)/count
-      const p=lerp(a,b,lo),q=lerp(a,b,hi),start=mix(y,z,lo),end=mix(y,z,hi)
-      const left=j?v:va,right=j===count-1?vb:v
-      // Small overlap in the collision index makes seams safe even if
-      // the neighbouring worker packet has not been received yet.
-      for(const s of [-5,5])tile.solid(add(p,left,s),add(q,right,s),Math.min(start,end)-.2,5.45)
-      if(tile.owns(lerp(p,q,.5)))segment(tile,t,profile,seed,offset+j,p,q,left,right,start,end,u,occupied)
+      const lo=j/count,hi=(j+1)/count,branch=t.branch?.i===i?t.branch:null
+      const cuts=[lo,hi]
+      if(branch)for(const {t} of branch.portals)for(const edge of [t-1.5/len,t+1.5/len])
+        if(edge>lo&&edge<hi)cuts.push(edge)
+      if(cuts.length>2)cuts.sort((a,b)=>a-b)
+      for(let k=1;k<cuts.length;k++){
+        const r=cuts[k-1],s=cuts[k],mid=(r+s)/2
+        if((s-r)*len<.0001)continue
+        const open=branch?.portals.some(g=>Math.abs(mid-g.t)*len<1.5)?branch.side:0
+        const p=lerp(a,b,r),q=lerp(a,b,s),start=mix(y,z,r),end=mix(y,z,s)
+        const left=r===0?va:v,right=s===1?vb:v
+        for(const edge of [-1,1]){
+          const h=edge===open?2.54:0
+          tile.solid(add(p,left,5*edge),add(q,right,5*edge),Math.min(start,end)+h-.2,5.45-h)
+        }
+        // Never squeeze a sign, junction box or duplicate loot ID into a cut bay.
+        if(tile.owns(lerp(p,q,.5)))segment(tile,t,profile,seed,offset+j,p,q,left,right,start,end,u,
+          occupied,open,cuts.length>2)
+      }
     }
   }
 }

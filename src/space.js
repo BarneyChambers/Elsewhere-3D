@@ -1,3 +1,4 @@
+import {roofHeight,roofClear} from './roof-height.js'
 import {metroFloor,castMetro} from './underworld-space.js'
 import {bikeBounds} from './cycles/balance.js'
 import {tile,SIZE,HALF,clamp,dist,dist2,add,sub,unit,normal,segDist2,inShape,water,nearest,rect,lerp,surface,street,width,centerBox,inside,random,hash,dir,contains} from './geo.js'
@@ -304,9 +305,16 @@ export class Space{
     }
     return best
   }
+  rooftop(p,ref){
+    if(!Number.isFinite(ref))return
+    const base=this.room(p)
+    if(!base||ref<base.top-.55)return
+    const y=roofHeight(base,p)
+    if(y!=null&&ref>=y-.55)return {id:base.id+'/roof',kind:'roof',y,base}
+  }
   publicFloor(p,ref){
     const d=this.get(p)
-    return metroFloor(d,p,ref)??publicFloor(d?.surfaces,p,ref)??(this.rockSectors.has(d)?passageFloor(d,p,ref):undefined)
+    return metroFloor(d,p,ref)??publicFloor(d?.surfaces,p,ref)??(this.rockSectors.has(d)?passageFloor(d,p,ref):undefined)??this.rooftop(p,ref)
   }
   level(base,index){
     if(!base?.stairs||!index||index>=base.stairs.levels||index<0)return index===0?base:null
@@ -340,6 +348,7 @@ export class Space{
       if(this.slots.size>1&&this.slots.has(key(i,j)))this.buildings.set(k,candidates)
     }
     for(const f of candidates)if(inShape(p,f)){
+      if(ref>=f.top-.55&&roofHeight(f,p)<=ref+.55)return null
       if(f.island){
         const level=ref??this.height(p)
         if(level<f.y-.5||level>=f.top-.16)continue
@@ -553,6 +562,15 @@ export class Space{
           if(!obstructed(along))q=along
           else if(!obstructed(across))q=across
           else return old
+        }
+      }
+      // Keep skylights and plant solid while allowing an actual step off
+      // the edge. Collision on the street beneath remains independent.
+      if(player){
+        const roof=this.rooftop(old,y)
+        if(roof){
+          const h=roofHeight(roof.base,q)
+          if(h!=null&&(h>y+.54||!roofClear(roof.base,q,0)))return old
         }
       }
       const proposed=q

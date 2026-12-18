@@ -56,6 +56,13 @@ for(const [id,light,dark] of [['unfired','#d9bba7','#754930'],['crock','#fcb578'
   workshopStamp(id,light,dark,'M19 10Q32 5 45 10L43 20Q59 30 47 53Q31 61 17 53Q5 30 21 20Z',
     'M19 10Q32 17 45 10M20 20Q33 25 43 20M15 32Q32 40 49 32M17 47Q32 54 47 47','M24 11h15M21 27l-3 6M19 39l1 5'+(id==='waterjar'?'M26 42q4-4 7 0t7 0':''))
 }
+// The tear strip and the brass seal echo the markings on deep reserve cases.
+workshopStamp('vaultRation','#ffcf5e','#b34727','M13 6H51L48 14 55 54 50 58H14L9 54 16 14Z',
+  'M13 10H51M16 14H48M11 49H53M14 54H50M19 34Q32 55 45 34ZM19 45H45',
+  'M25 30Q28 27 25 23T25 17M32 30Q35 27 32 23T32 17M39 30Q42 27 39 23T39 17')
+workshopStamp('vaultSerum','#63ede0','#125262','M20 5H44V15L49 22V51Q49 58 43 58H21Q15 58 15 51V22L20 15Z',
+  'M20 11H44M20 15H44M16 24H48V48H16ZM20 19H32M19 52H27',
+  'M29 28H35V33H40V39H35V44H29V39H24V33H29ZM23 8H41M33 53H44')
 for(const {id,art} of Object.values(rewards))illustrations.set(id,illustrations.get(art))
 // Embroidered badges on folded costume cases. The same silhouette is
 // used for the bag and action bar, with a different motif for every set.

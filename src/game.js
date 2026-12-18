@@ -949,7 +949,8 @@ export class Game extends Survival{
     if(input.jump&&!this.air&&!this.crouch&&!this.swimming&&this.stamina>17&&!(this.room?.stairs&&inWell(this.room.stairs,this.p,.3))){
       this.air=true;this.vertical=4.08;this.stamina-=14;this.sound('jump')
     }
-    if(!this.air&&!this.support&&!this.swimming&&this.y-ground>.23&&this.space.topAt(previous,this.y+.024)>ground+.2){
+    if(!this.air&&!this.support&&!this.swimming&&this.y-ground>.23&&
+      (this.space.topAt(previous,this.y+.024)>ground+.2||this.space.rooftop(previous,this.y))){
       this.air=true;this.vertical=0
     }
     if(this.air){

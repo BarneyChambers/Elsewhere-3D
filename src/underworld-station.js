@@ -1,3 +1,4 @@
+import {buildEntrance} from './underworld-entrance.js'
 import {stockAt} from './underworld-train.js'
 import {buildPlatform} from './underworld-platform.js'
 import {buildAnnex} from './underworld-annex.js'
@@ -213,54 +214,6 @@ function flights(kit,f,u,top,bottom,count,draw,street){
   }
 }
 
-function headhouse(kit,near,u){
-  const {tile,m,n,s,style,sign}=kit,{ground:y}=s,v=normal(u)
-  const colour=style.colour
-  const hole={p:near(4,1),u,w:8,d:4}
-  if(hits(tile.box,bounds(rect(hole.p,u,hole.w,hole.d))))tile.cutouts.push(hole)
-  if(!tile.owns(s.entry))return
-  for(const z of [-1,3]){
-    for(const x of [0,4,8])m.box(near(x,z),y-.36,.16,3.38,.16,style.trim,T.metal,u)
-    for(let x=0;x<=8;x++)n.box(near(x,z),y,.05,1,.06,navy,T.metal,u)
-    m.box(near(4,z),y+.91,8.1,.09,.09,style.trim,T.metal,u)
-    m.box(near(4,z),y+2.78,8.44,.29,.19,colour,T.enamel,u,true)
-    tile.solid(near(0,z),near(8,z),y-.22,1.36,null,.12)
-  }
-  for(const [x,z,w] of [[8,1,4],[0,2,2]]){
-    m.box(near(x,z),y-.18,w,1.24,.2,style.trim,T.enamel,v)
-    tile.solid(near(x,z-w/2),near(x,z+w/2),y-.22,1.36,null,.12)
-  }
-  if(s.year<1950){
-    // Shallow pitched iron roofs, fanlights and finials identify older lines.
-    const crown=x=>at(near(x,1),y+4.01)
-    for(const dir of [-1,1]){
-      const eave=x=>at(near(x,1+dir*2.23),y+3.06)
-      m.quad(eave(-.35),eave(8.34),crown(8.34),crown(-.35),style.trim,T.seam,6,2)
-      for(const x of [-.29,4,8.28])m.beam(eave(x),crown(x),.071,navy,T.metal)
-    }
-    for(const x of [-.29,8.28]){
-      m.tri(at(near(x,-1.22),y+3.05),at(near(x,3.22),y+3.05),crown(x),style.wall,T.frosted)
-      for(let i=-3;i<=3;i++)n.beam(at(near(x,1+i*.56),y+3.04),crown(x),.028,navy,T.metal)
-      n.pole(near(x,1),y+3.98,.35,.067,gold,T.brass,6,.01)
-    }
-  }else{
-    m.box(near(4,1),y+2.98,8.65,.16,4.49,style.wall,T.seam,u,true)
-    for(const z of [-1.19,3.19])m.box(near(4,z),y+3.01,8.6,.16,.12,colour,T.enamel,u)
-    if(s.style==='concrete')for(const x of [0,4,8])for(const z of [-1,3])
-      m.box(near(x,z),y-.32,.38,3.61,.34,style.wall,T.precast,u)
-  }
-  for(const side of [-1,1]){
-    const z=1+side*2.16
-    sign(near(4,z),u,y+2.28,4.1,.49,s.name,side,navy)
-    sign(near(1.13,z),u,y+2.27,1.22,.53,s.lines[0].ref,side,colour)
-  }
-  sign(near(-.12,1),v,y+2.29,4.27,.65,s.lines.map(l=>l.ref).join(' · ')+'   '+s.name,1,navy,gold)
-  sign(near(-.02,2),v,y+1.26,1.51,.67,'METRO  ↓',1,colour)
-  m.box(near(0,1),y,.19,2.98,.17,style.trim,T.metal,u)
-  kit.light(near(.95,0),u,y+2.72)
-  kit.light(near(5.73,1),u,y+2.72,1.31,true)
-}
-
 function passage(kit,axis,start,end){
   const {m,n,style,baffle}=kit,{near,u,hall:y}=axis
   const len=end-start
@@ -286,7 +239,7 @@ function passage(kit,axis,start,end){
 
 function access(kit,axis){
   const {tile,s,m,style,barrier,light,surface}=kit,{near,u,hall}=axis
-  headhouse(kit,near,u)
+  buildEntrance(kit,near,u)
   const length=dist(s.centre,s.entry)-12
   const start=8
   if(tile.owns(s.entry)){
