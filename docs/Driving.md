@@ -143,6 +143,8 @@ Commercial cars and some wrecks carry painted advertisements. A Northline van mi
 
 Each model has its own [engine sound](Audio.md#road-test). Lift off at high revs, dip into reverse, or switch to the cabin to hear how the sound changes. Music, weather and action levels are separate under Settings.
 
+The dashboard shows **Mixed** when tyres are on different types of ground. Each wheel keeps its own grip. At overlapping approaches, the top painted lane wins. A wide gravel exit does not turn a paved through lane into mud when it rains. Exposed gravel can still turn muddy.
+
 The wheels carry different loads when cornering, braking and climbing. Braking across the verge can pull you toward the grippier side. The steering angles and wheel speeds vary inside and outside a bend. Mud and snow collect separately on each side. Rain rinses the body, warm weather thaws ice and **Wash bodywork** at a workshop clears both for free.
 
 From the driver's seat you can turn your head with the mouse or arrow keys. Release to look forward again. Each cabin has live instruments. Their mirrors share one wide rear view updated at a lower frame rate. Rain and snow drive the wipers. Headlights cast shadows on medium and high settings. The indicators cancel when you straighten up, and a hard crash starts twelve seconds of hazard lights.

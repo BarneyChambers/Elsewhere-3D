@@ -1,7 +1,7 @@
 // Horizontal coordinates are always Elsewhere metres [east, south]. Rebase only on the GPU.
 export * from '../Elsewhere/src/math.js'
 import { clamp, mix, contains, inside, dist, add, sub, unit, normal } from '../Elsewhere/src/math.js'
-import {roadWidth,canStripe} from './road-profile.js'
+import {roadWidth,canStripe,roadMaterials,roadSurface} from './road-profile.js'
 import {sectorMetres,sectorIndex,sectorId} from '../Elsewhere/src/world-contract.js'
 export const SIZE = sectorMetres
 export const HALF = SIZE / 2
@@ -41,6 +41,17 @@ export const lane = t => street(t) && t.highway!=='service'
 // pavement on every residential street, pass and intercity link.
 export const pavedRoute=t=>lane(t)&&canStripe(t)
 export const linedRoute=t=>pavedRoute(t)&&!['residential','living_street'].includes(t.highway)
+// A narrow paved route draws over a wide loose approach. Tyre contact
+// must choose the same top stroke, including ties resolved by draw order.
+export function roadLayer(f){
+  const t=f.tags
+  if(f.atGrade)return lane(t)?9:6
+  if(t.bridge)return 12
+  if(!street(t))return 6
+  if(!lane(t))return 7
+  const rank=roadMaterials[f.roadSurface||roadSurface(t)]>=24?9.5:linedRoute(t)?11:10
+  return rank+Math.min(width(t),24)*.01
+}
 // Full span between the outside edges of the two white shoulder lines.
 export const stripeSpan=(t,w)=>w-(t.highway==='motorway'&&w>15?2.68:w>=12?1.36:.84)
 export const vergeWalk=(t,atGrade=false)=>lane(t)&&(!t.bridge||atGrade)&&!t.tunnel&&t.sidewalk!=='no'&&

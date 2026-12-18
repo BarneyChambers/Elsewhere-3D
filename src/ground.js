@@ -1,4 +1,4 @@
-import {area,hits,dist,SIZE,HALF,GRID,width,street,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,stripeSpan,vergeWalk,basis} from './geo.js'
+import {area,hits,dist,SIZE,HALF,GRID,width,street,roadLayer,lane,water,hash,random,add,sub,unit,normal,inside,centerBox,dist2,segDist2,segments,pad,rect,linedRoute,stripeSpan,vergeWalk,basis} from './geo.js'
 
 import {paintAirfield} from './airfield-paint.js'
 import {riverEdge} from '../Elsewhere/src/drainage.js'
@@ -59,14 +59,7 @@ export function layer(f){
   }
   if(t.waterway)return 3
   if(t.railway)return 8
-  if(!street(t))return 6
-  // Draw minor approaches first. A rounded paving-stone cap ending on the
-  // centreline must sit under the through road, including at angled junctions.
-  if(!lane(t))return 7
-  // When two approaches share a paint layer use the wider surface at
-  // the junction, matching the tyre contact calculation.
-  const rank=roadInk(t,f.roadSurface)>=24?9.5:linedRoute(t)?11:10
-  return rank+Math.min(width(t),24)*.01
+  return roadLayer(f)
 }
 
 export function path(f,o){

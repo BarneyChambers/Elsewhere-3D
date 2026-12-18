@@ -24,7 +24,8 @@ export function contactPlane(space,v,p,weather){
   const grip=(rear.grip+front.grip)*.5*traction*(1-exposed*(tread==='Slick'?.341:winter?.057:.188))
   const drag=(rear.drag+front.drag)*.5*(loose&&p.trail?.843:1)
   const rough=(rear.bump+front.bump)*.5
-  return {pitch,roll,ground,grip,rough,drag,surface:rear.name,label:rear.label}
+  return {pitch,roll,ground,grip,rough,drag,surface:rear.name,
+    label:rear.name!==front.name?'Mixed':rear.label===front.label?rear.label:undefined}
 }
 export function settleBike(space,v,p,road=contactPlane(space,v,p)){
   v.pitch=road.pitch
