@@ -84,8 +84,8 @@
     "The ten animated species now respond to moving vehicles and trailers as well as being available for feeding, observation and field photography. Seasonal behaviour remains open."
   ],
   "VEH-01": [
-    "ccda638",
-    "Ten road widths and fourteen materials support different markings and surface response. Compare paved roads, cobbles, loose tracks and ruts with the same vehicle."
+    "5464c34",
+    "Road paint and tyre contact now choose the same lane above a loose approach. The wet braking test checks both source orders. Cars and bikes show Mixed on a split surface. Compare the other road finishes on the same course."
   ],
   "VEH-02": [
     "ccda638",
