@@ -481,7 +481,7 @@ The Motor Pool and the game share a seed, a set of vehicle dimensions and three 
 - **Source** [balance](src/cycles/balance.js) · [parking](src/cycles/parking.js) · [limbs](src/cycles/limbs.js) · [lifting](src/cycles/lifting.js) · [personal](src/cycles/personal.js)
 - **Tools** [lift preview](tools/motor-pool/lift.js) · [playback controls](tools/motor-pool/lift-controls.js) · [studio riders](tools/motor-pool/rider.js) · [animation export](tools/motor-pool/motion.js)
 - **Tests** [bike-balance](tests/bike-balance.test.mjs) · [cycle-design](tests/cycle-design.test.mjs) · [riding](tests/riding.test.mjs)
-- **Docs** [Motor Pool](docs/Motor-pool.md)
+- **Docs** [Motor Pool](docs/Motor-pool.md) · [Driving and riding](docs/Driving.md)
 
 - **Tests** [fleet-fit](tests/fleet-fit.test.mjs) · [vehicle-shadows](tests/vehicle-shadows.test.mjs)
 - **Source** [vehicles](src/vehicles.js) · [vehicle-shadows](src/vehicle-shadows.js) · [car-models](src/car-models.js) · [classics](src/classics.js) · [range](src/range.js) · [fleet-trim](src/fleet-trim.js) · [coachwork](src/coachwork.js) · [vehicle-electrics](src/vehicle-electrics.js) · [vehicle-finish](src/vehicle-finish.js)
@@ -540,7 +540,7 @@ Select a themed starting save and image. Link each stop in the offline field gui
 - **Tests** [field-guide](tests/field-guide.test.mjs) · [postcards](tests/postcards.test.mjs) · [wiki](tests/wiki.test.mjs)
 - **Tools** [field-guide](tools/field-guide.mjs) · [field-guide.css](tools/field-guide.css) · [survey cards](tools/formation-guide.mjs)
 - **Tools** [wiki builder](tools/wiki.mjs) · [index.html](tools/wiki/index.html) · [wiki.css](tools/wiki/wiki.css) · [wiki viewer](tools/wiki/wiki.js)
-- **Docs** [Geography.md](docs/Geography.md) · [Wiki.md](docs/Wiki.md)
+- **Docs** [Geography.md](docs/Geography.md) · [Wiki.md](docs/Wiki.md) · [Player guide](docs/Play.md) · [Postcard index](docs/Postcards.md)
 - **Assets** [assets/postcards/](assets/postcards/) · [assets/guide/](assets/guide/)
 
 ### Art and scenery
@@ -559,7 +559,7 @@ Check the exact Elsewhere commit. Pack the game, workers and atlas into one page
 - **Tests** [codemap](tests/codemap.test.mjs)
 - **Tools** [build](tools/build.mjs) · [pin](tools/pin.mjs) · [check-atlas](tools/check-atlas.mjs) · [serve](tools/serve.mjs) · [codemap](tools/codemap.mjs) · [graph](tools/codemap/graph.mjs) · [index.html](tools/codemap/index.html) · [map.css](tools/codemap/map.css)
 - **Tools** [map](tools/codemap/map.js)
-- **Docs** [AGENTS.md](AGENTS.md) · [README.md](README.md) · [CODEMAP.md](CODEMAP.md)
+- **Docs** [AGENTS.md](AGENTS.md) · [README.md](README.md) · [CODEMAP.md](CODEMAP.md) · [Build and review tools](docs/Tools.md)
 - **Project** [atlas parity](.github/workflows/atlas-parity.yml) · [Published pair](.github/workflows/paired.yml) · [Elsewhere](Elsewhere) · [.gitmodules](.gitmodules) · [.gitattributes](.gitattributes) · [.gitignore](.gitignore) · [eslint.config](eslint.config.js) · [package.json](package.json) · [pnpm-lock.yaml](pnpm-lock.yaml) · [pnpm-workspace.yaml](pnpm-workspace.yaml)
 
 ### Review and roadmap

@@ -1,0 +1,57 @@
+# Building and inspecting Elsewhere 3D
+
+[Run the game](../README.md#run-locally) · [Code map](../CODEMAP.md) · [Generator map](https://github.com/BarneyChambers/Elsewhere/blob/main/CODEMAP.md) · [Dedicated server](Multiplayer.md#hosting-options)
+
+Run the commands from the repository root. For a new checkout, follow the [installation instructions](../README.md#run-locally) first.
+
+## Updating an existing checkout
+
+The **Build** code in the lower left of the title screen identifies the game and atlas used for multiplayer. To update a clean checkout on `main`, run `git pull --ff-only`, `git submodule update --init --recursive`, `pnpm install --frozen-lockfile` and `pnpm build`. Reopen `dist/Elsewhere 3D.html` and compare the code with your teammates. The build also writes the Wardrobe and Motor Pool beside the game.
+
+If you already cloned the repository, run `git submodule update --init --recursive` to fetch the pinned world generator. `pnpm dev` watches the game source. Refresh the page after a rebuild. `pnpm lint` and `pnpm test` check the code and simulations.
+
+Run `pnpm atlas:check` to compare the local generator with the committed pin, the staged revision and its save identity. Add `--remote` to compare the default Elsewhere branch as well. Both checks are read-only. See [shared world data](Geography.md#shared-world-data) before changing the pin.
+
+## Studios and reference guides
+
+Run `pnpm wiki` to build the searchable **Elsewhere Wiki** in `dist/Elsewhere Wiki.html`. Open it offline, or run `pnpm wiki --serve` for [the local wiki](http://127.0.0.1:4176/). It pairs player guides with sources and tests in both projects. The car, bike, item and occupation pages come from game data. The feature log and both code maps supply the implementation index. Rebuilding the production review also refreshes the wiki.
+
+For a searchable offline map of both projects run `pnpm codemap` after installing dependencies in a recursive checkout. Open `dist/Code map.html` to explore a system, follow a change from the atlas into 3D, or look up a file, symbol or test.
+
+**[Motor Pool](Motor-pool.md)** builds and previews procedural vehicles. Run `pnpm build` and open `dist/Motor Pool.html`, or visit [/motors](http://127.0.0.1:4173/motors) on the local game server. Choose from 100 cars and commercial vehicles, 60 motorbikes and 30 bicycles. Use **Customise → Fittings → Owner history** to choose a factory finish, repairs, club colours or signs of long service. Reroll compares the fitted bodies and keeps your manual choices. Send any build straight to Exploration.
+
+Run `pnpm wardrobe` to refresh the offline [Wardrobe](Wardrobe.md) in `dist/Wardrobe.html`. The local game server also serves [the studio](http://127.0.0.1:4173/wardrobe).
+
+For the offline **High & low** tour, run `pnpm guide`. Keep `Field guide.html`, `Elsewhere.html` and `Elsewhere 3D.html` together in `dist`. Open **Field guide.html** and choose a station on S1, board W1 or start a 3D visit at any of 112 locations. The guide reads the pinned generator and checks that each Postcard is still near the right place.
+
+For the railway map and playable entrance links, run `pnpm build` followed by `node tools/underworld-atlas.mjs`. Open `dist/Underworld.html`. The [Underground guide](Underworld.md) covers the routes and map options.
+
+## Architecture studies
+
+Run `pnpm build` and then `node tools/architecture-lab.mjs`. Open **dist/Architecture.html** to rotate a generated building, change its climate, search a Getty branch or save a PNG. Try AAT `300005694` from seed 0 to find a ger. Use **Overhead** at seed 439 to see a riad garden. The links underneath the filters open Getty records. Hover over a term for its scope note. The viewer runs offline.
+
+**Visit a building** lists 21 examples in generated towns. These are separate from the single-parcel studies. Choose an address and open the atlas or the 3D exploration start. Keep all three HTML files together. The lab build checks each address against its named world, including the actual entrance, and stops if a site needs review.
+
+For reproducible exports, run `node tools/architecture-study.mjs house.png --seed 104` or intersect Getty branches with `node tools/architecture-study.mjs house.png 300005694 300014107`. Parcel seeds describe individual designs. See [the shared schema, coverage and construction references](https://github.com/BarneyChambers/Elsewhere/blob/main/architecture/Architecture.md). The atlas pin check, integration tests and 4,096 image comparisons run in the atlas parity workflow.
+
+## Production review
+
+The [release assessment](Production-readiness.md) and [worklist](Production-backlog.json) cover 230 items across 29 disciplines. The first 221 findings use game revision `0b28c92`. Run `pnpm review` after installing dependencies to build a self-contained, searchable review in `dist/Elsewhere 3D - Production Review.html`. Filter by milestone, evidence or owner, open a work item for linked dependencies, and export a filtered CSV. **Follow-ups** shows later work against the original findings. A check mark records a personal review on this browser.
+
+In **Feature log**, search for **Geography Halcyon** to see all 100 features from the [geography index](https://github.com/BarneyChambers/Elsewhere/blob/main/docs/Feature-map.md). **Start at Postcard** opens a playable starting point with drag-to-look enabled for that visit.
+
+Search for **building interiors** to see the five tasks added against `aa07870` and the original access checks. Open any of these tasks and expand **Compare interiors** to see the [12-stop sample](Interior-sample.json). Run `pnpm review:interiors` to measure the current generator without overwriting that baseline.
+
+With `pnpm start` running, [start outside the five-storey clinic](http://127.0.0.1:4173/?capture=off#seed=Salt-1XQQGTC&x=13.594418&y=132.054403) in Exploration. Choose **Start game**, face the door and press **E**. For a timed camera sweep, open the [clinic benchmark](http://127.0.0.1:4173/?capture=off&benchmark=workplace&interior=clinic). The [interior handoff](Architecture-handoff.md) includes more workplace tests, study views, results and remaining work.
+
+To visit a street from the review, keep the two HTML files from `pnpm build` and `pnpm review` in the same folder. For local servers, start the game with `pnpm start` and run `pnpm review --serve` in a second terminal. The [interiors review](http://127.0.0.1:4175/#search=building+interiors&item=WLD-10) then opens postcards on port 4173.
+
+The [outfit review](http://127.0.0.1:4175/#search=zombie+outfits&item=ART-12) includes [200 infected occupations and loot tables](Zombie-outfits.json). Open any of its four tasks to filter by setting, inspect the eight super-rare encounters or export a CSV. The original audit statuses record the baseline. Follow-up notes point to the implementation.
+
+## Performance
+
+Press **P** during play to record the latest 300 frames. Reproduce a hitch, then use **Esc → Export timings**. The JSON stays on your computer. Run [the 20-second horde benchmark](http://127.0.0.1:4173/?benchmark=Ember-Field&capture=off) at a fixed window size. It reports FPS, 1% low, frame timings and crowd counts. Use **Export timings** on the results screen to keep the full run. The active count includes off-screen actors. Results depend on display refresh rate, renderer, resolution and settings. Adaptive resolution is suspended for the test. For slower machines, select **Balanced** or **Performance** in Settings. See [timings and limits](Performance.md) for the comparison and how to read **P**.
+
+The terrain worker streams 128 m sectors. Instanced cars, scenery and infected share meshes. The survivor uses blended skeletal animation with foot placement and hand adjustments. The crowd samples precomputed bone transforms on the GPU and shares navigation work. See the [art, motion and sound sources](Art.md).
+
+The [visual review](Visual-review.md) compares the original Wrenwall routes against the reference. Local terrain samples a 16 m lattice, with a finer 2 m mesh. Village grading tapers inside the extent, rural detours cut across slopes and exposed bends have steel rails. Map coordinates and road paths are unchanged.
