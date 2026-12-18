@@ -37,18 +37,12 @@ function persist(){
   const requests=Array.from(saveRequests.values())
   saveRequests.clear()
   const began=performance.now()
-  const personal={}
-  let shared
   try{
-    for(const c of clients.values()){
-      if(!c.g)continue
-      const snapshot=state.checkpoint(c.role,shared)
-      personal[c.role]=snapshot.personal
-      lastPersonal.set(c.role,snapshot.personal)
-      shared=snapshot.shared
-    }
-    if(!shared)return
+    const snapshot=state.checkpointGroup()
+    if(!snapshot)return
+    const {personal,shared}=snapshot
     send({op:'commit',personal,shared,requests})
+    for(const [role,p] of Object.entries(personal))lastPersonal.set(role,p)
     lastCommit=performance.now()
     net.checkpointMs=+(lastCommit-began).toFixed(2)
     nextAuto=lastCommit+12000

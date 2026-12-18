@@ -22,6 +22,20 @@ test('collision lookup keeps moving and parked vehicle sides in resolution order
   assert.equal(space.vehicleCells.size,0)
 })
 
+test('nearby containers follow a rolling wreck and disappear on removal',()=>{
+  const space=new Space()
+  const v={id:'wreck',model:1,p:[2,0],y:0,u:[1,0],wreck:true}
+  space.setDynamic([{...v,vehicle:v,w:4.4,d:1.87,h:1.7}])
+  const boot=space.nearby([0,0],'containers',1)[0]
+  assert.equal(boot.id,'wreck')
+  v.p=[18,0]
+  space.reposition(v)
+  assert.deepEqual(space.nearby([0,0],'containers',1),[])
+  assert.equal(space.nearby([16,0],'containers',1)[0],boot)
+  space.setDynamic([])
+  assert.deepEqual(space.nearby([16,0],'containers',1),[])
+})
+
 test('a room can reach into an adjacent sector loaded before its owner and disappear on eviction',()=>{
   const space=new Space()
   const a={key:'0:0',origin:[0,0],solids:[],rooms:[],wrecks:[],features:[],shore:null}

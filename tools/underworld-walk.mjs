@@ -9,7 +9,7 @@ import {World} from '../Elsewhere/src/world.js'
 import {GENERATOR_ID} from '../Elsewhere/src/revision.js'
 import {Game} from '../src/game.js'
 import {Land} from '../src/tiles.js'
-import {add,centerBox,dist,lerp,mix,sub,tile,unit} from '../src/geo.js'
+import {add,centerBox,dist,lerp,mix,sub,tile} from '../src/geo.js'
 import {stationPath,stationExitPath,stationTrainPath} from '../src/underworld-station.js'
 import {withinReach} from '../src/vicinity.js'
 
@@ -27,8 +27,9 @@ const round=n=>Math.round(n*1000)/1000
 
 // Detours always return to their own landing. Cross each open portal by
 // two metres to test the joint between surveyed track and station ramp.
-function itinerary(s){
-  const stairs=stationPath(s),street=[add(s.entry,unit(sub(s.entry,s.centre)),1.5),s.ground]
+function itinerary(s,walk){
+  const stairs=stationPath(s)
+  const street=[walk.roadAnchor,...walk.p.slice(1).reverse()].map(p=>[p])
   const legs=[]
   let previous=0
   for(const [i,deck] of s.platforms.entries()){
@@ -44,23 +45,26 @@ function itinerary(s){
     const end=stairs.findIndex(([p,h])=>dist(p,landing)<1e-5&&Math.abs(y-h)<1e-5)
     assert.ok(end>previous,'Missing landing on deck '+i)
     const steps=stairs.slice(previous,end+1)
-    if(!i)steps.unshift(street)
+    if(!i)steps.unshift(...street)
     legs.push({kind:'stairs',steps})
     previous=end
     if(train.length)legs.push({kind:'train',steps:train.concat(train.slice(0,-1).reverse())})
     for(const path of paths)legs.push({kind:'portal',steps:path.concat(path.slice(0,-1).reverse())})
   }
-  legs.push({kind:'ascent',steps:stairs.reverse().concat([street])})
+  legs.push({kind:'ascent',steps:stairs.reverse().concat(street.reverse())})
   return legs
 }
 
 function inspect(world,land,point,stationId){
   const s=world.query(centerBox(point,8),19).map(f=>f.underworld)
-    .find(s=>s?.kind==='station'&&(stationId?s.id===stationId:Math.min(dist(s.centre,point),dist(s.entry,point))<8))
+    .find(s=>s?.kind==='station'&&(stationId?s.id===stationId:dist(s.centre,point)<8||s.entry&&dist(s.entry,point)<8))
   assert.ok(s,'No station centre or entrance within eight metres')
   const {id,town,name,centre,entry,style,history,platforms}=s
-  const legs=itinerary(s),start=legs[0].steps[0][0]
-  const g=new Game({seed:world.seed,town:name,p:start,centre,yaw:0},{mode:'survival',nonce:2})
+  assert.ok(entry,'No street access at '+id)
+  const walk=world.query(centerBox(entry,1),19).find(f=>f.id===id+'/approach')
+  assert.ok(walk?.roadAnchor,'Detached entrance at '+id)
+  const legs=itinerary(s,walk),start=legs[0].steps[0][0]
+  const g=new Game({seed:world.seed,town,p:start,centre,yaw:0},{mode:'survival',nonce:2})
   function load(p){
     if(g.space.get(p))return
     const d=land.generate(...p.map(tile),0,'survival')
@@ -83,11 +87,14 @@ function inspect(world,land,point,stationId){
   g.p=start.slice()
   g.y=g.space.ground(g.p)
   for(const [index,{kind,steps}] of legs.entries()){
-    assert.ok(dist(g.p,steps[0][0])<.024&&Math.abs(g.y-steps[0][1])<.65,'Disconnected '+kind+' at leg '+index)
+    const [first,height]=steps[0]
+    assert.ok(dist(g.p,first)<.024&&Math.abs(g.y-(height??g.space.ground(first)))<.65,'Disconnected '+kind+' at leg '+index)
     for(let i=1;i<steps.length;i++){
       const [a,y]=steps[i-1],[b,h]=steps[i],n=Math.ceil(dist(a,b)/.18)
       for(let j=1;j<=n;j++){
-        const q=lerp(a,b,j/n),target=mix(y,h,j/n),before=g.p
+        const q=lerp(a,b,j/n),before=g.p
+        load(q)
+        const target=y==null||h==null?g.space.ground(q):mix(y,h,j/n)
         g.p=g.space.move(g.p,sub(q,g.p),g.y,.33,1.74)
         g.y=g.footing(.033)
         if(!(dist(g.p,q)<.024&&Math.abs(g.y-target)<.65&&!g.swimming))
@@ -116,7 +123,7 @@ function inspect(world,land,point,stationId){
     cases[key]=(cases[key]??0)+1
     for(const [id,q] of Object.entries(contents))items[id]=(items[id]??0)+q
   }
-  return {id,town,name,centre,entry,style,history,decks:platforms.length,depth:round(s.ground-platforms.at(-1).y),
+  return {id,town,name,centre,entry,street:start,style,history,decks:platforms.length,depth:round(s.ground-platforms.at(-1).y),
     sectors:g.space.sectors.size,trains:legs.filter(l=>l.kind==='train').length,
     portals:legs.filter(l=>l.kind==='portal').length,samples,metres:round(metres),
     slots:spawns.length,dormant:spawns.filter(f=>f.dormant).length,actors,containers:bags.length,stock,cases,items}

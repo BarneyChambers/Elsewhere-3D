@@ -52,8 +52,8 @@ export function enterMetro(g,key){
     return settle(g,key,p,car.structure.start-.3,start)
   }
   const s=sector?.metroStops?.find(s=>dist2(start,s.centre)<1)
-  if(!s)throw Error('Metro station unavailable')
-  const entry=unit(sub(s.centre,s.entry)),q=basis(s.centre,entry)
+  if(!s||visits[key].street&&!s.entry)throw Error('Metro station unavailable')
+  const entry=s.entry?unit(sub(s.centre,s.entry)):s.u,q=basis(s.centre,entry)
   const deck=key==='metro-transfer'?s.platforms.at(-1):
     key==='metro-modern'?s.platforms.find(d=>d.line.ref==='U12')??s.platforms[0]:s.platforms[0]
   const axis=deck.u,side=deck.open[1]?1:-1

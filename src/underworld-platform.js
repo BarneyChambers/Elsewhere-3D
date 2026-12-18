@@ -322,7 +322,7 @@ function indicators(kit,level,q,colour,index){
         y+2.89,width,.596,text,c,face,{ink,glow},true)
       label(-1.246,1.51,code,colour,ivory)
       if(face===end)label(.784,2.42,dest?'↑  '+dest:'TERMINUS',black,ivory)
-      else label(.784,2.42,'↑   EXIT',yellow,black,false)
+      else label(.784,2.42,kit.s.entry?'↑   EXIT':'↑   HALL',yellow,black,false)
     }
   }
 }

@@ -75,6 +75,23 @@ test('walk down a street stair, through barriers and down both interchange level
   traverse(space,path.reverse())
 })
 
+test('a completely obstructed street site keeps its interchange with a sealed hall and no surface cut',()=>{
+  const s=example()
+  delete s.entry
+  s.access='no_street'
+  const tile=fixture(s),space=new Space()
+  space.add(tile)
+  assert.equal(tile.cutouts.length,0)
+  assert.ok(tile.labels.includes('NO STREET ACCESS'))
+  assert.ok(!tile.labels.some(t=>t.includes('EXIT')))
+  assert.ok(space.solid(add(s.centre,s.u,-12),s.y+6.3,.33,1.74))
+  const path=stationPath(s)
+  assert.equal(path[0][1],s.y+6.3)
+  assert.equal(path.at(-1)[1],s.platforms[1].y+.3)
+  traverse(space,path)
+  traverse(space,path.reverse())
+})
+
 // Check street-level geometry independently of the part of the stairwell
 // below the pavement. Heights and profile use actual vertices, not colours.
 function streetProfile(sector,ground){

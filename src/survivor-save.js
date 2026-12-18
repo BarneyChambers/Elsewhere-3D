@@ -51,19 +51,23 @@ function list(v,field){
 
 // IndexedDB can contain values that would never pass through a JSON file.
 // Local snapshots can also have absent optional properties and shared points.
-function checkTree(v,path=new Set()){
+function checkTree(v,path=new Set(),depths){
   if(v==null||typeof v==='boolean'||typeof v==='string'||Number.isFinite(v))return
   check((record(v)||Array.isArray(v))&&path.size<=64&&!path.has(v),'saved values')
+  // Reusing a checked subtree is safe only at the same or a shallower
+  // depth. The same value nested in a longer path could exceed the limit.
+  if(depths?.get(v)>=path.size)return
   path.add(v)
   if(Array.isArray(v))for(const item of v){
     check(item!==undefined,'list entries')
-    checkTree(item,path)
+    checkTree(item,path,depths)
   }
   else for(const key of Object.keys(v)){
     check(id(key),'record names')
-    checkTree(v[key],path)
+    checkTree(v[key],path,depths)
   }
   path.delete(v)
+  depths?.set(v,path.size)
 }
 
 // These two retired items are still migrated by upgradeKit, including
@@ -159,7 +163,7 @@ function checkTransport(s){
   }
 }
 
-function checkActors(s){
+function checkActors(s,checked){
   if(s.livestock?.families!==undefined)check(validFamilies(s.livestock.families),'herd families')
   if(s.livestock?.pastures!==undefined){
     for(const [key,day] of entries(s.livestock.pastures,'pastures'))
@@ -173,9 +177,13 @@ function checkActors(s){
   check(enemies.length<=(s.mode==='horde'?MAX_INFECTED:1000),'infected count')
   let living=0
   for(const z of enemies){
-    check(record(z)&&id(z.id)&&!ids.has(z.id)&&point(z.p)&&point(z.home)&&finite(z,'hp','yaw','pace','scale')&&
-      integer(z.model,1,8)&&z.scale>0&&occupation(z.outfit)&&
-      (z.attire===undefined||validAttire(z.attire)),'infected')
+    if(!checked?.has(z)){
+      check(record(z)&&id(z.id)&&point(z.p)&&point(z.home)&&finite(z,'hp','yaw','pace','scale')&&
+        integer(z.model,1,8)&&z.scale>0&&occupation(z.outfit)&&
+        (z.attire===undefined||validAttire(z.attire)),'infected')
+      checked?.add(z)
+    }
+    check(!ids.has(z.id),'infected')
     ids.add(z.id)
     if(z.hp>0)living++
   }
@@ -267,9 +275,20 @@ function checkWorld(s){
 // Validate before Game restores references or upgrades any legacy objects.
 // Never edit a checkpoint, issue gear or create a replacement slot here.
 export function validateSurvivor(state,seed=state?.seed){
+  return validate(state,seed)
+}
+
+// A dedicated checkpoint contains repeated references to the same actor
+// and world data. No validation result survives this synchronous pass.
+export function validateSurvivors(states,seed){
+  const cache=states.length>1?{depths:new WeakMap(),actors:new WeakSet()}:null
+  for(const s of states)validate(s,seed,cache)
+}
+
+function validate(state,seed,cache){
   check(record(state),'the save file')
   if(state.format!==gameFormat)throw Error('Unsupported survivor format. Use the version of Elsewhere 3D that created this save.')
-  checkTree(state)
+  checkTree(state,undefined,cache?.depths)
   check(text(seed)&&seed===state.seed&&seed===seed.trim()&&seed.length<=80&&!/[\r\n]/.test(seed),'world seed')
   check(['survival','explore','horde'].includes(state.mode),'game mode')
   if(state.rules!==undefined)check(state.mode==='survival'&&validRules(state.rules),'survival settings')
@@ -308,7 +327,7 @@ export function validateSurvivor(state,seed=state?.seed){
     ['cycled','motorcycled'].every(k=>stats[k]===undefined||Number.isFinite(stats[k])&&stats[k]>=0),'statistics')
   checkInventory(state)
   checkTransport(state)
-  checkActors(state)
+  checkActors(state,cache?.actors)
   checkWorld(state)
   return state
 }

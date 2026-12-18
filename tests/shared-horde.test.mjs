@@ -4,6 +4,8 @@ import {world} from './fixture.mjs'
 import {infected} from '../src/horde.js'
 import {partition} from '../tools/population-grid.mjs'
 import {SharedState} from '../src/shared-state.js'
+import {listen} from '../src/infected-perception.js'
+import {dist2,random} from '../src/geo.js'
 
 function room(){
   const a=world({mode:'explore'}),b=world({mode:'explore'})
@@ -58,6 +60,36 @@ test('a sound from another seat wakes an unseen infected near the assigned simul
   assert.equal(z.targetSeat,'host')
   assert(z.alert>0)
   assert.deepEqual(z.memory,b.p)
+})
+
+test('crowded rooms hear the same strongest cue as exhaustive wall checks, including late ties',()=>{
+  const roll=random(891),z={p:[0,0]},g={time:12,space:{}}
+  let casts=0
+  const blocked=p=>p[0]<0
+  g.space.cast=(_,y,p)=>{casts++;return blocked(p)?.5:1}
+  const sound=()=>({p:[roll(-40,40),roll(-40,40)],y:roll(-3,3),radius:roll(5,90),at:roll(9,12),
+    until:roll(11,14),metro:roll()<.2,decoy:roll()<.075,motion:roll()<.24})
+  for(let trial=0;trial<120;trial++){
+    const list=Array.from({length:200},sound),step=sound()
+    z.metro=trial%5===0
+    z.see=trial%7===0
+    let best=0,expected
+    for(const e of [...list,step]){
+      if(e.until<=g.time||e.metro!==z.metro||z.see&&!e.decoy)continue
+      const d=dist2(z.p,e.p)+e.y**2*2.25
+      const r=e.radius*(blocked(e.p)?e.motion?.48:.64:1)
+      if(d>=r*r)continue
+      const score=(e.decoy?10:0)+Math.min(8,r/(4+Math.sqrt(d)))/(1+(g.time-e.at)*.37)
+      if(score>=best){best=score;expected=e}
+    }
+    assert.equal(listen(g,z,0,list,step),expected)
+  }
+  z.metro=z.see=false
+  const list=Array.from({length:200},()=>({p:[2,1],y:0,radius:22,at:12,until:13}))
+  const step={...list[0]}
+  casts=0
+  assert.equal(listen(g,z,0,list,step),step)
+  assert.equal(casts,1)
 })
 
 test('distant simulation is staggered but never borrows time for an attack after closing distance',()=>{

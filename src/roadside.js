@@ -39,7 +39,10 @@ export function roadSpace(tile){
     const walk=f.tags.footway==='sidewalk'||f.tags.highway==='cycleway'
     const split=walk?f.id.lastIndexOf('/pavement'):-1
     const parent=split>0?f.id.slice(0,split):null
-    segments(f,margin<=10?box:pad(tile.box,margin+2),(a,b,v,n,start,end,k,i)=>{
+    // Atlas paving stops at the kerb. Reserve its routing link across
+    // the parking lane too, so both ends of a parked car clear the walk.
+    const route=f.roadAnchor?{p:[...f.p,f.roadAnchor]}:f
+    segments(route,margin<=10?box:pad(tile.box,margin+2),(a,b,v,n,start,end,k,i)=>{
       const p=add(a,v,start),q=add(a,v,end)
       gaps.push({a:p,b:q,margin,id:f.id,k:i,parent,axis:v,lo:Math.min(p[0],q[0])-margin,hi:Math.max(p[0],q[0])+margin})
     })

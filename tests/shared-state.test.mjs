@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {Game} from '../src/game.js'
 import {infected} from '../src/horde.js'
-import {SharedState,applyState,restoreState} from '../src/shared-state.js'
+import {SharedState,applyState,restoreState,validateGroup} from '../src/shared-state.js'
 import {checkpoint} from '../src/coop-save.js'
 import {openWorldStore} from '../tools/world-store.mjs'
 import {flat,advance} from './fixture.mjs'
@@ -37,6 +37,18 @@ function pair(cars=false){
   const a=player(state,'host',null,cars),b=player(state,'guest',null,cars)
   return {state,a,b}
 }
+
+test('a boot lookup checks seat occupancy only for reachable vehicles',()=>{
+  const {state,a,b}=pair(true)
+  for(let i=0;i<160;i++)a.vehicles['far/'+i]={...a.vehicles.coupe,id:'far/'+i,p:[i+12,0]}
+  const checks=[],occupant=state.driverOf.bind(state)
+  state.driverOf=id=>{checks.push(id);return occupant(id)}
+  assert.equal(a.bootSource().id,'boot/coupe')
+  b.driving='coupe'
+  assert(!a.bootSource())
+  assert.deepEqual(new Set(checks),new Set(['coupe']))
+  assert(checks.length<=3)
+})
 
 test('sight selections stay with each survivor through both multiplayer checkpoint formats',()=>{
   const {state,a,b}=pair()
@@ -152,6 +164,38 @@ test('one checkpoint snapshots each live infected once and isolates the next che
   assert.deepEqual(state.checkpoint('host').personal.enemies[0].p,[9,4])
 })
 
+test('group validation isolates revisions, accounts for every seat and never changes a live save',()=>{
+  const {state,a,b}=pair(true)
+  const enemy=infected('checkpoint/1',[3,4],42,true)
+  a.enemies=[enemy];b.enemies=[enemy]
+  a.drive(a.vehicles.coupe)
+  assert(b.rideAlong())
+  const first=state.checkpointGroup(),{personal,shared}=first
+  assert.equal(personal.host.enemies[0],personal.guest.enemies[0])
+  const before=structuredClone(first)
+  validateGroup(config,personal,shared)
+  assert.deepEqual(first,before)
+  for(const role of ['host','guest']){
+    const restored=restoreState(config,personal[role],shared)
+    assert.deepEqual(restored.enemies,before.personal[role].enemies)
+    assert.equal(restored.driving,null)
+    assert(!restored.passenger)
+    assert(dist2(restored.p,shared.vehicles.coupe.p)>1)
+  }
+  enemy.p[0]=13
+  assert.equal(state.checkpointGroup().personal.host.enemies[0].p[0],13)
+  assert.deepEqual(first,before)
+  personal.guest.enemies.push(personal.host.enemies[0])
+  assert.throws(()=>validateGroup(config,personal,shared),/infected/)
+  personal.guest.enemies=[{...personal.host.enemies[0],scale:-1}]
+  assert.throws(()=>validateGroup(config,personal,shared),/infected/)
+  personal.guest=null
+  personal.host.enemies[0].p[0]=Infinity
+  assert.throws(()=>validateGroup(config,personal,shared),/saved values/)
+  shared.clock=-99
+  assert.throws(()=>validateGroup(config,{host:null,guest:null},shared))
+})
+
 test('dedicated extra seats commit atomically with the original two and reject unknown seats',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'elsewhere-group-'))
   const id='f'.repeat(32)
@@ -165,6 +209,8 @@ test('dedicated extra seats commit atomically with the original two and reject u
   c.cache['crew/pet/guest2']={wood:1}
   a.p=[3,0]
   b.p=[8,0]
+  const row=infected('crowd/"station"/雪',[4,-3],1,true)
+  for(const g of [a,b,c])g.enemies=[row]
   const {shared,personal:host}=state.checkpoint('host')
   const {personal:guest}=state.checkpoint('guest',shared)
   const third=state.checkpoint('guest2',shared)
@@ -184,6 +230,7 @@ test('dedicated extra seats commit atomically with the original two and reject u
   assert.deepEqual(store.load(id,'guest2').personal.p,c.p)
   assert.deepEqual(store.load(id,'guest').personal.p,b.p)
   assert.deepEqual(store.load(id,'host').personal.p,a.p)
+  for(const role of ['guest2','guest','host'])assert.deepEqual(store.load(id,role).personal.enemies,wire(host.enemies))
   assert.equal(store.commitWorld(id,1,{guest2:null},shared),2)
   assert.equal(store.load(id,'guest2').personal,null)
   assert.deepEqual(store.load(id,'host').personal.p,a.p)

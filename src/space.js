@@ -106,6 +106,7 @@ export class Space{
     this.rockSectors=new Set()
     this.metroSectors=new Set()
     this.dynamicDecks=[]
+    this.wreckBoots=[]
     this.coaches=new Map()
     this.floors=new WeakMap()
     this.open=new Set()
@@ -449,10 +450,7 @@ export class Space{
       if(!d)continue
       for(const f of this.localItems(d[field],p,radius))if(dist2(f.p,p)<=radius*radius)result.push(f)
     }
-    if(field==='containers')for(const id of this.dynamicDecks){
-      const boot=this.decks.get(id).boot
-      if(boot&&dist2(boot.p,p)<=radius*radius)result.push(boot)
-    }
+    if(field==='containers')for(const boot of this.wreckBoots)if(dist2(boot.p,p)<=radius*radius)result.push(boot)
     return result
   }
   each(p,r,fn,query,ray,cover){
@@ -722,6 +720,7 @@ export class Space{
     this.dynamic=[]
     for(const id of this.dynamicDecks)this.decks.delete(id)
     this.dynamicDecks.length=0
+    this.wreckBoots.length=0
     this.coaches.clear()
     for(const item of list){
       const {p,u,w,d,y,h,id}=item
@@ -730,7 +729,10 @@ export class Space{
         const deck=platform(item.vehicle,!!item.vehicle.wreck)
         if(item.offset)deck.offset=item.offset
         deck.start=this.dynamic.length;deck.w=w;deck.d=d;deck.h=h
-        if(item.vehicle.wreck)deck.boot={id,p:add(p,u,-2.02),y:y+.9,kind:'car',...shipment(item.vehicle.operator)}
+        if(item.vehicle.wreck){
+          deck.boot={id,p:add(p,u,-2.02),y:y+.9,kind:'car',...shipment(item.vehicle.operator)}
+          this.wreckBoots.push(deck.boot)
+        }
         this.decks.set(id,deck)
         this.dynamicDecks.push(id)
       }

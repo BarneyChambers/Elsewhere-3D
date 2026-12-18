@@ -39,19 +39,27 @@ export class Soundscape{
 
 export function listen(g,z,ground,sounds,step){
   let best=0,heard
-  for(let i=0;i<sounds.length+(step?1:0);i++){
+  // The last equally strong cue wins. Start there so a sound that cannot
+  // beat it even with a clear line needs no collision sweep. At a busy
+  // interchange one listener can hear hundreds of overlapping reports.
+  for(let i=sounds.length+(step?1:0)-1;i>=0;i--){
     const e=sounds[i]||step
     if(e.until<=g.time||!!e.metro!==!!z.metro||z.see&&!e.decoy)continue
+    const priority=e.decoy?10:0,age=1+(g.time-e.at)*.37
+    if(priority+8/age<=best)continue
     const dy=ground-e.y,d2=dist2(z.p,e.p)+dy*dy*2.25
     if(d2>=e.radius**2)continue
+    const falloff=4+Math.sqrt(d2)
+    let score=priority+Math.min(8,e.radius/falloff)/age
+    if(score<=best)continue
     // A wall cuts the range, particularly for light footfalls. A siren
     // or a blast still carries up a stairwell or through a closed door.
-    const blocked=g.space.cast(z.p,ground+1.2,e.p,e.y+.91,.035,g.driving,true)<.999
-    const reach=e.radius*(blocked?(e.motion?.48:.64):1)
-    if(d2>=reach*reach)continue
-    const strength=reach/(4+Math.sqrt(d2))
-    const score=(e.decoy?10:0)+Math.min(8,strength)/(1+(g.time-e.at)*.37)
-    if(score>=best){best=score;heard=e}
+    const reach=e.radius*(e.motion?.48:.64)
+    if(reach<8*falloff&&g.space.cast(z.p,ground+1.2,e.p,e.y+.91,.035,g.driving,true)<.999){
+      if(d2>=reach*reach)continue
+      score=priority+Math.min(8,reach/falloff)/age
+    }
+    if(score>best){best=score;heard=e}
   }
   return heard
 }

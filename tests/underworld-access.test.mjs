@@ -4,9 +4,9 @@ import {World} from '../Elsewhere/src/world.js'
 import {Land} from '../src/tiles.js'
 import {inspect} from '../src/inspection.js'
 import {Game} from '../src/game.js'
-import {add,basis,centerBox,dist,lerp,mix,sub,tile,unit} from '../src/geo.js'
+import {add,basis,centerBox,dist,lerp,mix,segDist2,sub,tile,unit} from '../src/geo.js'
 import {roadSpace} from '../src/roadside.js'
-import {stationPath} from '../src/underworld-station.js'
+import {stationPath,stationExitPath} from '../src/underworld-station.js'
 
 test('street props clear the oriented headhouse and pavement approach across sector seams',()=>{
   const entry=[64.2,0],u=[.8,.6],q=basis(entry,u)
@@ -32,7 +32,7 @@ test('the senate gate keeps the crossing metro in both the sector and the player
   assert.ok(sector.underground.some(f=>f.id===id))
   assert.ok(!sector.features.some(f=>f.id.startsWith('p0/0/0/underworld/7/')))
 })
-for(const [obstacle,id,centre] of [
+for(const [obstacle,id,centre,seed] of [
   ['shallower railway','p0/0/0/underworld/9/stop23',[-4160.938,9150.33]],
   ['river bridge abutment','p0/0/0/underworld/12/stop15',[767.013,-1999.132]],
   ['estate wall','p0/0/0/metro/transit3.0/stop78',[-3526.594,9399.462]],
@@ -41,13 +41,28 @@ for(const [obstacle,id,centre] of [
   ['steep approach','p0/0/0/metro/transit6.0/stop66',[1005.601,-3861.164]],
   ['lamp','p0/0/0/metro/transit6.0/stop86',[-4479.84,-10350.47]],
   ['Highwall market planter','p0/0/0/metro/transit1.0/stop50',[3818.063,-3525.985]],
-  ['garden fence','p0/0/34/underworld/0/stop5',[17582.53,1824369.35]]
-])test('the metro stair is clear of the '+obstacle+' in both directions',()=>{
-  const s=world.query(centerBox(centre,8),19).find(f=>f.underworld?.id===id).underworld
-  const start=add(s.entry,unit(sub(s.entry,s.centre)),1.5)
-  const g=new Game({seed:world.seed,town:s.town,p:start,centre,yaw:0},{mode:'survival',nonce:2})
-  const path=[[start,s.ground],...stationPath(s).slice(0,obstacle==='shallower railway'?undefined:3)]
-  for(const [p] of path)if(!g.space.get(p))g.integrate(land.generate(...p.map(tile),0,'survival'))
+  ['garden fence','p0/0/34/underworld/0/stop5',[17582.53,1824369.35]],
+  ['Dunmere field','p0/0/0/underworld/6/stop20',[3223.464,2403.261]],
+  ['outer district','p0/0/0/underworld/19/stop1',[2390.101,-17007.249],'Survey-5e84131d'],
+  ['Arroyo de Abajo parking lane','bay/metro/transit3.0/stop22',[22875.121,348129.528],'tidal-5'],
+  ['Río Claro verge','bay/metro/transit3.1/stop30',[47852.479,320497.82],'tidal-5']
+])test('the street to platform walk clears the '+obstacle+' in both directions',()=>{
+  const w=seed?new World(seed):world,terrain=seed?new Land(w):land
+  const features=w.query(centerBox(centre,190),19)
+  const s=features.find(f=>f.underworld?.id===id).underworld
+  const approach=features.find(f=>f.id===id+'/approach')
+  const walk=[approach.roadAnchor,...approach.p.slice(1).reverse()]
+  if(obstacle==='garden fence'){
+    const path=features.find(f=>f.id==='p0/0/34/bq49iqa~baaa/s')
+    assert.equal(path.tags.highway,'footway')
+    assert.ok(segDist2(walk[0],...path.p)<1e-8)
+    walk.unshift(add(walk[0],unit(sub(path.p[0],walk[0])),3))
+  }
+  const start=walk[0]
+  const g=new Game({seed:w.seed,town:s.town,p:start,centre,yaw:0},{mode:'survival',nonce:2})
+  const aisle=stationExitPath(s,s.platforms.length-1,s.platforms.at(-1).open[1]?1:-1)
+  const path=[...walk.map(p=>[p]),...stationPath(s),...aisle.slice(1,-1)]
+  for(const [p] of path)if(!g.space.get(p))g.integrate(terrain.generate(...p.map(tile),0,'survival'))
   g.p=start
   g.y=g.space.ground(start)
   path.push(...path.slice(0,-1).reverse())
@@ -56,11 +71,13 @@ for(const [obstacle,id,centre] of [
     for(let j=1;j<=n;j++){
       const p=lerp(a,b,j/n)
       // A diagonal leg can touch a third sector between its two endpoints.
-      if(!g.space.get(p))g.integrate(land.generate(...p.map(tile),0,'survival'))
+      if(!g.space.get(p))g.integrate(terrain.generate(...p.map(tile),0,'survival'))
       g.p=g.space.move(g.p,sub(p,g.p),g.y,.33,1.74)
       g.y=g.footing(.033)
       assert.ok(dist(g.p,p)<.024,s.name+' blocked at '+p+' on leg '+i+' reached '+g.p+' y '+g.y+' tile '+g.space.get(p)?.key)
-      assert.ok(Math.abs(g.y-mix(y,h,j/n))<.65,s.name+' lost footing at '+p)
+      const target=y==null||h==null?g.space.ground(p):mix(y,h,j/n)
+      assert.ok(Math.abs(g.y-target)<.65,s.name+' lost footing at '+p)
+      assert.ok(!g.swimming,s.name+' entered water at '+p)
     }
   }
 })

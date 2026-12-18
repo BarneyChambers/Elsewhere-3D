@@ -139,7 +139,8 @@ function ticketBank(kit,axis){
     tile.obstacle(q(-11.48,z),u,.83,1.06,y,2.11)
   }
   sign(q(-11,-3.04),v,y+2.21,2.64,.51,'TICKETS',-1,style.trim)
-  if(style.modern)sign(q(-9.59,1),v,y+2.4,4.54,.5,'↑   EXIT   /   STREET',-1,0xffce25,0x12181d,false)
+  if(!kit.s.entry)sign(q(-9.59,1),v,y+2.4,4.54,.5,'NO STREET ACCESS',-1,0xffce25,0x12181d,false)
+  else if(style.modern)sign(q(-9.59,1),v,y+2.4,4.54,.5,'↑   EXIT   /   STREET',-1,0xffce25,0x12181d,false)
   else sign(q(-9.59,1),v,y+2.4,4.54,.5,'↑   STREET   /   EXIT',-1,slate,ochre)
   sign(q(-9.74,1),v,y+2.4,4.54,.5,kit.s.name,1)
   sign(q(-3.29,.02),v,y+2.36,3.9,.53,kit.s.lines.map(l=>l.ref).join('  ·  ')+'   ↓',1,style.colour)
@@ -246,6 +247,7 @@ export function ticketHall(kit,axis,hole){
   m.poly(footprint,y,style.floor,style.paving,[hole])
   hallCeiling(kit,axis)
   barrier(q(-12,-12),q(-12,-1),y,3.55)
+  if(!s.entry)barrier(q(-12,-1),q(-12,3),y,3.55)
   barrier(q(-12,3),q(-12,12),y,3.55)
   if(hasAnnex(s)){
     barrier(q(12,-12),q(12,4.61),y,3.55)

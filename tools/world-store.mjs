@@ -3,8 +3,22 @@ import {randomBytes} from 'node:crypto'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {validateCheckpoint} from '../src/coop-save.js'
-import {restoreState,validSeat} from '../src/shared-state.js'
+import {restoreState,validSeat,validateGroup} from '../src/shared-state.js'
 export {worldContract,worldIdentity} from '../Elsewhere/src/world-contract.js'
+
+// The room worker shares immutable actor objects across the whole message.
+// Preserve the independent JSON save per seat, encoding each actor once.
+function encodePlayer(player,cache){
+  if(!player)return null
+  if(!cache||!player.enemies?.length)return JSON.stringify(player)
+  const {enemies,...rest}=player
+  const rows=enemies.map(z=>{
+    let text=cache.get(z)
+    if(!text){text=JSON.stringify(z);cache.set(z,text)}
+    return text
+  })
+  return JSON.stringify(rest).slice(0,-1)+',"enemies":['+rows.join(',')+']}'
+}
 
 // One database per dedicated server. Credentials for the host and live seats
 // never go to disk. Invitations are durable bearer keys, one per guest.
@@ -136,19 +150,20 @@ export function openWorldStore(directory,capacity,dedicated=false){
       const game=JSON.parse(record.game),args=[]
       const roles=Object.keys(personalByRole)
       if(!roles.length||!roles.every(validSeat))throw Error('Invalid world membership.')
+      validateGroup(game,personalByRole,shared)
+      const cache=roles.length>1?new WeakMap():null
       const extra=[]
       for(const role of roles){
         const player=personalByRole[role],index=Number(role.slice(5))
         const profile=JSON.parse(seats[role]?record[role]:memberProfile.get(roomId,index)?.profile??null)
         if(!profile||player!==null&&(player?.worldFormat!==2||player.outfit!==profile.outfit))
           throw Error('Invalid saved survivor.')
-        restoreState(game,player,shared)
-        if(!seats[role])extra.push([player?JSON.stringify(player):null,roomId,index])
+        if(!seats[role])extra.push([encodePlayer(player,cache),roomId,index])
       }
       // An absent seat retains its save. An explicit null records death.
       for(const role of ['host','guest']){
         const player=personalByRole[role]
-        args.push(Number(Object.hasOwn(personalByRole,role)),player?JSON.stringify(player):null)
+        args.push(Number(Object.hasOwn(personalByRole,role)),encodePlayer(player,cache))
       }
       // Validate and serialize before acquiring a lock. One revision gates
       // the world, every joining or departing survivor and all transfers.

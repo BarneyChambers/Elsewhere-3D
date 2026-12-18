@@ -8,7 +8,7 @@ import {backupNotice,exportRun} from '../src/saves.js'
 import {gunIds} from '../src/field-kit.js'
 import {opticChoices,weaponFit} from '../src/weapon-design.js'
 import {postcards,tripState} from '../src/postcards.js'
-import {validateSurvivor} from '../src/survivor-save.js'
+import {validateSurvivor,validateSurvivors} from '../src/survivor-save.js'
 import {world,advance} from './fixture.mjs'
 
 const trips=Object.fromEntries(postcards.map(({id})=>[id,{
@@ -126,6 +126,20 @@ test('legacy equipment and optional additions are left for the existing migratio
   assert.deepEqual(g.cache.cupboard,{warden:1,ammo:34})
   assert.equal(g.equip.gun,'warden')
 })
+test('group validation checks shared values again on deeper paths and subsequent saves',()=>{
+  const first=start(),value={x:{p:[0,1]}}
+  first.extra=value
+  const next={...first}
+  validateSurvivors([first,next],first.seed)
+  for(let k=0;k<63;k++)next.extra={next:next.extra}
+  assert.throws(()=>validateSurvivors([first,next],first.seed),/saved values/)
+  next.extra=value
+  value.x.p[0]=NaN
+  assert.throws(()=>validateSurvivors([first,next],first.seed),/saved values/)
+  value.x.p[0]=value
+  assert.throws(()=>validateSurvivors([first,next],first.seed),/saved values/)
+})
+
 test('unsupported versions, altered identity, invalid positions and broken local objects fail early',()=>{
   const s=start()
   assert.throws(()=>validateSurvivor(null),/save file/i)

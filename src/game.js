@@ -83,6 +83,7 @@ import {items,change} from './items.js'
 import {add,sub,dist,dist2,hash,random,roll,normal,clamp,tileAt,unit,readableDistance,turn,facing,right,heading,decay} from './geo.js'
 
 const fields=('seed nonce mode slot postcard testKit loan loanCount lastGun issuedCamp town centre street p yaw camYaw pitch skyYaw climateControl weatherFlow weatherMotion shoulder crouch clock time health stamina food water energy warmth mood bleed pain infection illness charge torch wet rain snow packSnow equip skills wellbeing shelter garments tradeskills trailPack finishedShelves prepared finds prints sightings livestock harvest fieldNotes shopVisits homePin trades alarm lastPlayed deck perishable storedExpiry fridges taps hearths unlit order bag stats records notes cache killed structures drops serial crashed mission partner flight wave marker vehicles caravans wreckage garages driving cockpit salvaged telemetryKnown telemetry bikeTelemetry doorDamage route lineMode round').split(' ')
+const carReach2=3.74**2
 export {gameFormat}
 export class Game extends Survival{
   // Clock edits, sleep, travel and restored games all cross the same water levels.
@@ -692,8 +693,9 @@ export class Game extends Survival{
     if(selected&&this.vehicles[selected.id]===selected&&this.canReachCar(selected))return selected
     let best=Infinity,result=null
     for(const v of Object.values(this.vehicles)){
+      if(v===selected)continue
       const d=dist2(this.p,reachPoint(v,this.p))
-      if(d<best&&this.canReachCar(v)){best=d;result=v}
+      if(d<=carReach2&&d<best&&this.canReachCar(v)){best=d;result=v}
     }
     return result
   }
@@ -701,7 +703,7 @@ export class Game extends Survival{
     if(!car||car.rolling||car.fall||this.board?.pickup||this.seat||this.vault||this.support||this.evading||this.swimming)return false
     if(this.driving)return car.id===this.driving
     const target=reachPoint(car,this.p)
-    if(dist2(this.p,target)>3.74**2||this.room&&!inGarage(this.room,this.p))return false
+    if(dist2(this.p,target)>carReach2||this.room&&!inGarage(this.room,this.p))return false
     return this.space.cast(this.p,this.y+1.18,target,car.y+1.19,.055,car.id)>.976
   }
   bootSource(){

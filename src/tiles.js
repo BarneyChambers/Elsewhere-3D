@@ -416,7 +416,7 @@ class Sector {
         if(this.owns(s.centre)){
           ;(this.metroStops??=[]).push(s)
           this.fixtures.push({id:s.id+'/board',type:'transit',service:'Metro',name:'Read network map · '+s.name,
-            metro:s.id,town:s.town,ref:s.lines[0].ref,p:add(s.centre,unit(sub(s.centre,s.entry)),11.39),y:s.y+7.76})
+            metro:s.id,town:s.town,ref:s.lines[0].ref,p:add(s.centre,s.entry?unit(sub(s.centre,s.entry)):s.u,11.39),y:s.y+7.76})
         }
       }
       if(s.kind==='tunnel')buildTunnel(this,f)

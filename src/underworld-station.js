@@ -22,6 +22,7 @@ const navy=0x192932,white=0xfaf5d9,gold=0xffc245,black=0x13191c
 const groundRise=.3,concourseRise=6.3
 const cross=(q,x)=>[q(x,-2),q(x,2)]
 function stationAxes(s){
+  if(!s.entry)return {u:s.u,q:basis(s.centre,s.u),hall:s.y+concourseRise}
   const u=unit(sub(s.centre,s.entry)),near=basis(s.entry,u),q=basis(s.centre,u)
   return {u,near,q,street:basis(near(3,1),u),hall:s.y+concourseRise}
 }
@@ -31,7 +32,7 @@ function stationAxes(s){
 // flight leaves passengers facing the city centre at the foot of the stairs.
 function stairPlan(s,visit){
   const {street,q,hall}=stationAxes(s)
-  visit(street,s.ground,hall,Math.max(3,1+2*Math.floor((s.ground-hall)/6)),true)
+  if(street)visit(street,s.ground,hall,Math.max(3,1+2*Math.floor((s.ground-hall)/6)),true)
   let top=hall
   for(const platform of s.platforms){
     const bottom=platform.y+groundRise
@@ -42,6 +43,7 @@ function stairPlan(s,visit){
 
 export function stationPath(station){
   const route=[],{q,near,hall}=stationAxes(station)
+  if(!near)route.push([q(-6,-1),hall])
   stairPlan(station,(f,top,bottom,count,street)=>{
     for(let i=0;i<count;i++){
       const sign=i%2?-1:1,y=mix(top,bottom,i/count),k=mix(top,bottom,(i+1)/count)
@@ -271,7 +273,7 @@ function transferSigns(kit,q,u){
   for(const [i,level] of s.platforms.entries()){
     const {line,y}=level,below=s.platforms[i+1]
     const colour=parseInt(line.colour.slice(1),16)
-    const upper=i?s.platforms[i-1].line.ref+'  /  EXIT':'STREET'
+    const upper=i?s.platforms[i-1].line.ref+(s.entry?'  /  EXIT':''):s.entry?'STREET':'HALL'
     const lower=below?'↓  '+below.line.ref+'     ':''
     sign(q(-3.15,0),v,y+2.76,3.91,.57,lower+upper+'  ↑',1,navy,gold)
     n.box(q(-3.15,0),y+3.29,.07,2,.08,navy,T.metal,u)
@@ -282,7 +284,7 @@ function transferSigns(kit,q,u){
       m.box(q(1,z),y+.34,7.98,.17,.05,navy,T.metal,u)
       n.box(q(1,z),y+3.46,7.98,.03,.07,kit.style.trim,T.metal,u)
     }
-    sign(q(5.12,0),v,y+1.77,3.51,.75,'←   EXIT   →',-1,navy,gold)
+    sign(q(5.12,0),v,y+1.77,3.51,.75,s.entry?'←   EXIT   →':'←   HALL   →',-1,navy,gold)
     // A plaque below each line band retains the date of that extension.
     sign(q(5.12,0),v,y+1.12,1.87,.37,line.ref+'   '+line.year,-1,colour)
   }
@@ -291,7 +293,7 @@ function transferSigns(kit,q,u){
 export function buildStation(tile,s){
   const kit=stationKit(tile,s),axis=stationAxes(s)
   const {q,u,hall}=axis
-  access(kit,axis)
+  if(s.entry)access(kit,axis)
   stairPlan(s,(f,top,bottom,count,street)=>{
     flights(kit,f,u,top,bottom,count,street?tile.owns(s.entry):kit.owner,street)
   })

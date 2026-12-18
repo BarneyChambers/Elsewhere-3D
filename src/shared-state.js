@@ -2,7 +2,7 @@ import {cancelLift} from './cycles/mount.js'
 import {isBike,hasSidecar} from './cycles/catalogue.js'
 import {dismount} from './cycles/access.js'
 import {applyShared,restoreCheckpoint,validateCheckpoint} from './coop-save.js'
-import {validateSurvivor} from './survivor-save.js'
+import {validateSurvivor,validateSurvivors} from './survivor-save.js'
 import {gameFormat} from './game.js'
 import {infectedSnapshot} from './horde.js'
 import {resetCar,parkLoose} from './car-impact.js'
@@ -226,15 +226,42 @@ export function restoreState(game,personal,shared){
     legacy.set(saved.structures,prior)
     return validateSurvivor(saved,game.seed)
   }
-  check(personal.seed===game.seed&&personal.nonce===game.nonce&&personal.mode===game.mode)
-  check(Object.keys(personal.cache).every(crew)&&Object.keys(personal.storedExpiry).every(crew))
-  const saved=structuredClone(personal)
-  delete saved.worldFormat
-  for(const key of worldKeys)if(Object.hasOwn(shared,key))saved[key]=structuredClone(shared[key])
-  Object.assign(saved.cache,structuredClone(personal.cache))
-  Object.assign(saved.storedExpiry,structuredClone(personal.storedExpiry))
+  const saved=structuredClone(combine(game,personal,shared))
   loaded.add(saved.structures)
   return validateSurvivor(normalize(saved),game.seed)
+}
+
+function combine(game,personal,shared){
+  check(personal.seed===game.seed&&personal.nonce===game.nonce&&personal.mode===game.mode)
+  check(Object.keys(personal.cache).every(crew)&&Object.keys(personal.storedExpiry).every(crew))
+  const saved={...personal}
+  delete saved.worldFormat
+  for(const key of worldKeys)if(Object.hasOwn(shared,key))saved[key]=shared[key]
+  for(const key of ['cache','storedExpiry'])saved[key]={...shared[key],...personal[key]}
+  return saved
+}
+
+// Validate exactly the restore view without making a private deep copy of
+// the world and every visible infected for every survivor. Normalisation
+// can touch the companion and radio counter. A legacy driving record still
+// needs the full private copy to park its vehicle.
+export function validateGroup(game,personal,shared){
+  verifyShared(game,shared)
+  const states=[]
+  for(const [role,p] of Object.entries(personal)){
+    check(validSeat(role))
+    if(p===null)continue
+    check(p.worldFormat===2)
+    if(p.driving||p.pilot||p.vehicles){
+      restoreState(game,p,shared)
+      continue
+    }
+    const saved=combine(game,p,shared)
+    if(saved.partner)saved.partner=structuredClone(saved.partner)
+    if(saved.stats?.broadcast!==undefined)saved.stats=structuredClone(saved.stats)
+    states.push(normalize(saved))
+  }
+  validateSurvivors(states,game.seed)
 }
 
 // A new character or a respawn has no personal file. Install world state
@@ -364,7 +391,13 @@ export class SharedState{
     }
     g.passenger=null
     const reach=g.canReachCar.bind(g),context=g.updateContext.bind(g)
-    g.canReachCar=v=>!g.passenger&&!!v&&g.vehicles[v.id]===v&&(!g.driverOf(v.id)||g.driverOf(v.id)===role)&&reach(v)
+    g.canReachCar=v=>{
+      // Most cars in the room are out of reach. Only check every seat
+      // for the few the player can actually touch, once per candidate.
+      if(g.passenger||!v||g.vehicles[v.id]!==v||!reach(v))return false
+      const driver=g.driverOf(v.id)
+      return !driver||driver===role
+    }
     g.rideAlong=()=>{
       if(g.passenger){
         disembark(g)
@@ -548,9 +581,26 @@ export class SharedState{
     }
     return copy
   }
-  // The worker passes the first immutable world snapshot to every remaining
-  // character in the same save. No simulation step can interleave this loop.
   checkpoint(role,shared){
+    const row=this.#capture(role,shared)
+    restoreState(this.settings,row.personal,row.shared)
+    return row
+  }
+  // No simulation step can interleave this loop. Share the first world
+  // snapshot and validate the complete revision before anyone sees it.
+  checkpointGroup(roles=this.games.keys()){
+    const personal={}
+    let shared
+    for(const role of roles){
+      const row=this.#capture(role,shared)
+      shared=row.shared
+      personal[role]=row.personal
+    }
+    if(!shared)return
+    validateGroup(this.settings,personal,shared)
+    return {personal,shared}
+  }
+  #capture(role,shared){
     const g=this.games.get(role)
     check(g)
     // Cache by live object within this one immutable checkpoint, never by
@@ -583,7 +633,6 @@ export class SharedState{
       if(g.passenger)personal.p=releasePosition(g,g.vehicles[g.passenger],true)
       if(g.pilot)personal.p=copy.planes.find(p=>p.id===g.pilot.id).p.slice()
     }
-    restoreState(this.settings,personal,copy)
     return {personal,shared:copy}
   }
 }

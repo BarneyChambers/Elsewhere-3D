@@ -12,7 +12,7 @@ export function stationAprons(tile){
   if(tile.cutouts?.length)tile.cutouts.forEach(reserve)
   else if(tile.fs)for(const f of tile.fs){
     const s=f.underworld
-    if(s?.kind!=='station')continue
+    if(s?.kind!=='station'||!s.entry)continue
     const u=unit(sub(s.centre,s.entry))
     reserve({p:basis(s.entry,u)(4,1),u,w:8,d:4})
   }
