@@ -371,7 +371,7 @@ export function panel(app){
       }
       title='Paused'
       body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','','<kbd>U</kbd>'))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
-        '<p class="note">Save files include seed, location, notes and progress.'+(app.trace?.frames.length?' Timings include frame measurements, settings and scene details.':'')+'</p>'
+        '<p class="note">Save files include seed, location, notes and progress.'+(app.trace?.frames.length?' Timings include browser, platform, GPU, settings, scene details and frame measurements.':'')+'</p>'
       break
     case 'shareView':
       title='Share a view'
@@ -564,7 +564,7 @@ export function panel(app){
       body=(note?'<p class="note">'+esc(note)+'</p>':'')+
         (r.mean&&r.low?'<div class="split"><h3>'+r.mean+' FPS average</h3><h3>'+r.low+' FPS 1% low</h3></div>':'')+
         hr+Object.entries(r.details).map(([k,v])=>row(k,'<b>'+esc(v)+'</b>')).join('')+
-        '<p class="note">Timings include benchmark seed, scene, settings and frame measurements.</p>'+actions(button('quit','Main menu','back'),button('timings','Export timings','load'),button('bench','Run again','arrow','primary'));break
+        '<p class="note">Timings include benchmark seed, browser, platform, GPU, scene, settings and frame measurements.</p>'+actions(button('quit','Main menu','back'),button('timings','Export timings','load'),button('bench','Run again','arrow','primary'));break
     }
     case 'error':title='Could not continue';tag='Elsewhere 3D'
       body='<p>'+esc(app.data)+'</p><p>Open Saved games from the main menu to recover the last confirmed checkpoint.</p>'+

@@ -26,6 +26,17 @@ The JSON lists completed frames in order and repeats the ten longest under `slow
 - **Submitted** counts bodies sent to the main colour pass. A physics pose or detached pieces sharing a batch can keep extra bodies in that pass. Shadow and reflection passes retain all their casters.
 - **Generating** and **queued** describe the sector worker and pending replies. **Waiting for ground** records a blocked move, pending landing or delayed train.
 
+### Matched graphics trials
+
+Use `pnpm review:timings` with a local copy of Playwright and Chrome available. The runner alternates five fresh, isolated browser processes per configuration, saves the raw JSON and result images in a new directory under `dist/review`, and checks the packaged build. The fixed workload uses Ember-Field, nonce 47, a 1280 × 720 viewport, no pointer capture and the automatic 20-second Horde sweep. Test display pacing on the intended physical display separately.
+
+Use `?capture=off&profile=gpu` on a local file to instrument any route. Press **P** to record gameplay. Each fourth draw, including the first draw on startup, is eligible for an asynchronous WebGL timer and a zero-timeout fence. There are at most 16 pending samples. Timers expire after three seconds. The export distinguishes missing support, late results, disjoint clocks, context loss, valid execution time and the first observation of command completion. The latter starts after CPU submission and includes queue and polling delays. The GPU clock spans the submitted commands and can include waits while the CPU compiles shaders. Check the first draw against its own submission time. Neither measure gives monitor latency. Inspect `breakdown` alongside the raw ten slowest callbacks. CPU, worker and graphics activity overlap.
+
+The timing export includes a random trial ID, browser version, platform, GPU renderer, resolution, viewport, pixel ratio, field of view, quality, build, generator and profile. Only benchmarks include the seed and nonce. Keep these files private unless you choose to share them. The game does not upload results.
+
+Run `node tools/compare-timings.mjs first.json second.json` for repeated trials. The comparison rejects duplicate, incomplete, interactive and reduced-load samples, different scenes and different machines or settings. Use `--cost` with equally many ordinary and instrumented trials to report the difference between their median frame rates. Never combine the two distributions into a play result.
+
+
 ### Streaming and crowd measurements
 
 A Node trial used four generated sectors with 64 repetitions per site and version. Median receive, decode and integration time fell from 5.663 to 4.420 ms. The 95th percentile fell from 13.519 to 11.827 ms. Packing takes more worker time, from 0.256 to 0.563 ms at the median. The trial transferred a simulated 1024 × 1024 ground mask and actual meshes and records.

@@ -68,6 +68,7 @@ import {checkRuntime,inspectRuntime,diagnosticReport} from './runtime.js'
 import {MAX_SAVE_BYTES,readWorldSave} from '../Elsewhere/src/saves.js'
 import {toggleFlight,changeFlightSpeed,recall,beginFlightView,flightURL} from './flight.js'
 import {benchmarkCamera,takeCamera,interiorRun,positionInterior,visitRun,positionVisit} from './benchmark-camera.js'
+import {GraphicsProbe} from './gpu-probe.js'
 import {PerformanceTrace,exportTrace} from './performance-trace.js'
 import {partnerRig,speak} from './company.js'
 import {tile,SIZE,TAU,clamp,dist,dist2,pad2,facing,heading,sub} from './geo.js'
@@ -100,6 +101,7 @@ class App{
     this.wheel=new DriverInput()
     this.pointer=new GamePointer(canvas)
     this.dragOnly=params.get('capture')==='off'
+    this.sampleGraphics=params.get('profile')==='gpu'
     this.settings={...defaults,...read(optionKey,{})}
     this.saved=null
     this.records=new Records()
@@ -195,6 +197,9 @@ class App{
     }finally{this.opening=false}
   }
   releaseRun(){
+    this.gpuProbe?.reset()
+    this.gpuProbe=null
+    this.metrics.firstGraphics=null
     this.map?.dispose()
     closeExpedition(this.game)
     const release=this.releaseSlot
@@ -461,7 +466,10 @@ class App{
     if(!g.serverReplica)g.wildlife.stream(g)
     await Promise.all([new Promise(r=>requestAnimationFrame(r)),this.view.wildlife.prepare(this.view,g)])
     const first=performance.now()
-    this.view.draw(g,.035)
+    if(this.sampleGraphics){
+      this.gpuProbe=new GraphicsProbe(this.view.gl.getContext())
+      this.metrics.firstGraphics=this.gpuProbe.draw(()=>this.view.draw(g,.035))
+    }else this.view.draw(g,.035)
     await new Promise(r=>requestAnimationFrame(r))
     this.loading=false;this.started=performance.now()
     this.metrics.ready=this.started-this.loadBegan;this.metrics.first=this.started-first
@@ -844,7 +852,7 @@ class App{
     else if(cmd==='unpin'){this.point=null;panel(this)}
     else if(cmd==='roll'){this.point=null;this.seed=randomSeed();panel(this)}
     else if(cmd==='timings'){
-      const report=this.panelId==='results'?this.result:this.trace?.report(g,this.metrics)
+      const report=this.panelId==='results'?this.result:this.trace?.report(g,this.metrics,this.gpuProbe,this.view)
       if(report)exportTrace(report)
     }
     else if(cmd==='bench'){
@@ -1164,6 +1172,8 @@ class App{
       e.preventDefault()
       this.graphicsLost=true
       this.benchmark?.flag('Graphics context lost')
+      this.gpuProbe?.reset('lost')
+      this.gpuProbe=null
       this.audio.active(false)
       this.keys.clear();this.input=input();this.wheel.reset();this.dragging=false
       if(this.game)releaseFocus(this.game)
@@ -1631,7 +1641,8 @@ class App{
     benchmarkCamera(g,b,elapsed)
     g.benchSeconds=Math.ceil(Math.max(0,20-elapsed))
     if(elapsed>=20){
-      this.result=b.report(g,this.metrics)
+      this.result=b.report(g,this.metrics,this.gpuProbe,this.view)
+      this.gpuProbe?.reset()
       this.benchmark=null;this.show('results');update('messages','')
     }
   }
@@ -1679,7 +1690,9 @@ class App{
         if(g.dead)closeExpedition(g)
         else stepExpedition(g,dt)
         const simulated=record?performance.now():0
-        view.draw(g,dt)
+        let graphics
+        if(this.gpuProbe)graphics=this.gpuProbe.draw(()=>view.draw(g,dt))
+        else view.draw(g,dt)
         const monitor=this.online?.monitor
         // The rest of the HUD runs at a lower cadence. Do not defer the
         // hit marker to that update, or re-run the minimap for every shot.
@@ -1709,7 +1722,7 @@ class App{
         const hud=record?performance.now():0
         if(this.playing&&(this.frame%3===0||g.driving||g.flight||g.pilot||g.trainTrip||g.waitingTerrain||this.tileStream.ready.length))this.stream()
         if(record&&this.playing)trace.record(g,view,this.tileStream,simulated-start,drawn-simulated,hud-drawn,
-          performance.now()-hud,mouse>0&&mouse<=drawn?drawn-mouse:null)
+          performance.now()-hud,mouse>0&&mouse<=drawn?drawn-mouse:null,graphics)
         if(this.benchmark&&this.playing)this.test(t)
       }else if(this.panelId==='contact'&&this.game&&this.game.talking){
         if(t-(this.lastDialogue||0)>30){
