@@ -62,7 +62,7 @@ const initial=()=>[
   [1,11,'Regular','On shift',2]
 ].map(([rig,seed,build,look,stage])=>({rig,look,build,state:styling(look,seed,stage)}))
 
-make('build',Object.keys(bodyTypes).map(id=>[id,id]))
+make('build',[['','From seed'],...Object.keys(bodyTypes).map(id=>[id,id])])
 make('rig',infectedBuilds.map((g,i)=>[i,g.label]))
 make('stage',['Healthy','Recent','Bloodstained','Injured','Weathered','Decayed','Long-term'].map((s,i)=>[i-1,s]))
 let actors=initial(),selected=2,mode=narrow()?'solo':'line',matching=false,street=false
@@ -70,6 +70,9 @@ let shown=[],request=0,down,reference
 const groupSize=5
 const first=()=>Math.floor(selected/groupSize)*groupSize
 const hero=()=>actors[selected]
+// Keep the sampled waist, seat and muscle residuals even when matching
+// everyone to one face and outfit. A named selection uses its exact centre.
+const nameOf=p=>p.build||buildFor(p.bodySeed??p.state.seed)
 const outfit=()=>matching?reference:hero()
 camera.paused=matchMedia('(prefers-reduced-motion:reduce)').matches
 camera.quality=1.28
@@ -87,7 +90,7 @@ camera.framing=(view,action)=>{
 function selection(){
   const person=outfit(),s=person.state
   $('serial').textContent='Subject '+number(selected)+' / 10'
-  $('title').textContent=hero().build
+  $('title').textContent=nameOf(hero())
   $('set').textContent=matching?'Same face & outfit':street?'Street sample':'Wardrobe selection'
   $('range').textContent=mode==='solo'?number(selected)+' / 10':number(first())+' – '+number(first()+4)+' / 10'
   $('message').textContent=mode==='solo'?'Seed '+s.seed:''
@@ -109,11 +112,11 @@ function tags(){
   $('tags').replaceChildren(...actors.slice(start,start+(mode==='solo'?actors.length:groupSize)).map((p,i)=>{
     const at=start+i,tag=document.createElement('button')
     tag.dataset.subject=at
-    tag.title='Select '+p.build
-    tag.setAttribute('aria-label','Select '+p.build+' subject '+number(at))
+    tag.title='Select '+nameOf(p)
+    tag.setAttribute('aria-label','Select '+nameOf(p)+' subject '+number(at))
     const num=document.createElement('small')
     num.textContent=number(at)
-    tag.append(num,p.build)
+    tag.append(num,nameOf(p))
     tag.onclick=()=>choose(at)
     return tag
   }))
@@ -134,8 +137,8 @@ async function refresh(reset=false){
   document.body.classList.toggle('single',single)
   const start=single?selected:first(),count=single?1:groupSize
   const same=outfit()
-  shown=actors.slice(start,start+count).map(({rig,state,build},i)=>({
-    rig:matching?same.rig:rig,state:matching?same.state:state,build,
+  shown=actors.slice(start,start+count).map(({rig,state,build,bodySeed=state.seed},i)=>({
+    rig:matching?same.rig:rig,state:matching?same.state:state,build:build||undefined,bodySeed,
     phase:matching||single?0:[.21,.878,.599,.133,.76][i],at:start+i
   }))
   tags()
@@ -170,7 +173,8 @@ function changeMode(single,compare=false){
 }
 function face(){
   const p=outfit(),seed=random()
-  p.state=p.look?styling(p.look,seed,p.state.stage):dress(p.state.preset,seed,p.state.stage)
+  p.bodySeed??=p.state.seed
+  p.state={...p.state,seed}
   refresh()
 }
 function sample(){
@@ -178,7 +182,7 @@ function sample(){
   actors=Array.from({length:10},(_,i)=>{
     const id='street/'+i
     const state=generateOutfit(seed,id,{infected:true,days:5,degrees:20})
-    return {state,rig:i%4,build:buildFor(state.seed)}
+    return {state,rig:i%4,build:'',bodySeed:state.seed}
   })
   street=true
   selected=2

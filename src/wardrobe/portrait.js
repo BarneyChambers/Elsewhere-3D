@@ -23,7 +23,7 @@ function blend(a,b,t){
 
 // Infection modifies an existing person. Random choices never depend on
 // elapsed time, level of detail, draw order, coverage or the clothing ID.
-export function features({seed,stage,preset},female=false,traits,build){
+export function features({seed,stage,preset},female=false,traits,build,bodySeed=seed){
   const at=i=>traits&&i<36?(traits[i]+.5)/64:roll(seed,1001+i)
   const range=(i,a,b)=>mix(a,b,at(i))
   const loss=progression[stage+1],age=!traits&&preset===13?1:at(0)**2
@@ -34,7 +34,7 @@ export function features({seed,stage,preset},female=false,traits,build){
   const cuts=haircuts(female)
   const style=Math.floor(at(21)*cuts.length)
   const shape=(i,a,b,c,d)=>female?range(i,c,d):range(i,a,b)
-  const physique=proportions(seed,female,traits,build)
+  const physique=proportions(bodySeed,female,traits,build)
   return {
     skin,loss,age,hair,female,physique,traits,
     eyes:blend(irisTones[Math.floor(at(2)*8)],0xd0d9bf,loss?.46+.46*loss:0),

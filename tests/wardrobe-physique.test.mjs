@@ -244,3 +244,13 @@ test('the neck bends through the cervical joint and the top of the nape finishes
     }
   }
 })
+
+test('same-face comparisons keep the street build including its individual variation',()=>{
+  const original=dress(1,237,3)
+  const alternate=dress(15,764,1)
+  const p=features(alternate,true,undefined,undefined,original.seed)
+  assert.deepEqual(p.physique,features(original,true).physique)
+  const same=features(alternate,true)
+  for(const field of Object.keys(same))if(field!=='physique')assert.deepEqual(p[field],same[field])
+  assert.notDeepEqual(p.physique,physique(original.seed,true,null,buildFor(original.seed)))
+})

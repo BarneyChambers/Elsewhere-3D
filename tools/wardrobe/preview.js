@@ -281,14 +281,14 @@ export class Preview{
     this.scene.add(disks)
     let start=performance.now()
     for(let i=0;i<n;i++){
-      const {state,rig,single,id,traits,build,scale=1}=grid[i]
+      const {state,rig,single,id,traits,build,bodySeed=state.seed,scale=1}=grid[i]
       const style=chase?(this.gait<0?motionTrack({id:id??'studio/'+state.seed}).style:this.gait):0
       // Per-subject arm clearance and stance are for the fitting rail.
       // Crowd and gallery views share the same animation bank per rig.
       const fitting=!group&&!gallery&&action==='Idle_Loop'
       const key=fitting?i:rig*3+style
       if(!poses.has(key)){
-        const frame=fitting?physique(state.seed,infectedFemale(rig%4),traits,build):null
+        const frame=fitting?physique(bodySeed,infectedFemale(rig%4),traits,build):null
         if(frame){
           frame.lead=state.seed&1?-1:1
           frame.utility=state.items.some(g=>['dutyBelt','toolBelt','satchel','pouches'].includes(g.id))
@@ -308,7 +308,7 @@ export class Preview{
       const row=Math.floor(i/this.cols)
       const x=(i%this.cols-(this.rowCount(row)-1)/2)*this.dx,y=((this.rows-1)/2-row)*this.dy
       disks.setMatrixAt(i,matrix.makeScale(.553*scale,.101*scale,1).setPosition(x,y,-1.08))
-      const geometry=outfitMesh(sk,rig%4,state,{lod,single,traits,build,female:infectedFemale(rig%4)})
+      const geometry=outfitMesh(sk,rig%4,state,{lod,single,traits,build,bodySeed,female:infectedFemale(rig%4)})
       const seat=new Float32Array(geometry.attributes.position.count*4)
       const phase=grid[i].phase??(group?(i*.618)%1:0)
       for(let j=0;j<seat.length;j+=4){seat[j]=x;seat[j+1]=y;seat[j+2]=scale;seat[j+3]=phase}
