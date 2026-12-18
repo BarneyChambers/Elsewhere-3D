@@ -1,0 +1,71 @@
+# Underworld in Elsewhere 3D
+
+The [atlas contract](../Elsewhere/docs/Underworld.md) is the source of station positions, names, entrances, decks, histories, alignments and absolute elevations. The [reference notes](../Elsewhere/docs/underworld-references.md) explain the architectural influences. This document covers the game side.
+
+## Play
+
+Build with `pnpm build`, then run `node tools/underworld-atlas.mjs`. Keep `dist/Underworld.html` beside `dist/Elsewhere 3D.html`. Open the former for a searchable offline plan of Northwick. Search for Woodchine, choose Lowthorpe and follow U9 for a one-stop walk. The distance on the map measures the alignment between station centres. Stairs, detours and carriage visits add distance.
+
+Click a station circle or search by name, then choose **Start near this station**. Select **Survival** for the outbreak or **Explore** to inspect architecture. This opens the game's normal new-run screen at the station centre. The actual stair can be on an adjacent street. Check the entrance sign and the platform boards. Follow the steps behind the gates. At the end of an island, the taper leads onto the track. A lower deck of an interchange may be several flights below the first platform.
+
+The field links in the footer launch fresh, separate offline games. Append `?capture=off&visit=metro-` followed by one of the keys below to the game URL. The links leave the cursor free. The browser needs WebGL2.
+
+| Key | Starting point and purpose |
+| --- | --- |
+| `street`, `hall`, `platform`, `bore` | Northwick U12, from the headhouse to a signal in the approach tunnel |
+| `tile` | Kingscombe M2, chipped ceramic vault, old posters and stationary escalator details |
+| `modern` | Finchway U12, third deck, glazed screens, hanging ceiling panels and high-contrast wayfinding |
+| `transfer` | Липинск U11, dark lower level of a three-line interchange in Survey-5e84131d |
+| `train`, `works` | A passenger carriage at Woodchine, or a detached works car on the M2 alignment |
+| `refuge` | An inspection view inside a restricted dormitory |
+| `outbreak` | **Survival** on Northwick's platform. Explore the hall behind the line board |
+| `siege` | **Survival** at Stonview. Nearby infected can attack within seconds. This is a dense station, using normal Survival rules |
+
+Explore has no infected. The Survival visits use the game's existing starting kit setting. They seed the correct level before the first frame. Each visit has a fresh nonce. A bookmark cannot relocate a live player or override multiplayer authority.
+
+## World to worker to player
+
+1. [Land and Sector](../src/tiles.js) query the pinned atlas in geographical windows. They reject unknown survey versions. A station uses one central owner for most geometry, solids, loot and actors. The entrance can have a different owner. All touching sectors retain support polygons. Rails and wall segments use the same global path and stable segment number, even in a cropped worker request.
+2. The [street cut](../src/underworld-cut.js) clips surface triangles around the rotated opening. Roadside and plot checks keep street furniture out of the approach. The mesh builder uses the existing base and near batches. No external models, textures or renderer are needed.
+3. The [station](../src/underworld-station.js) uses an odd number of entry flights and paired return flights between decks. The [hall](../src/underworld-hall.js) has public and service wings around the stair. Kiosks, medical rooms, staff areas, lockers, bunks, barriers and side bays follow capacity, era and incident. Doors reuse native IDs, focus, collisions, saves and replication.
+4. [Island platforms](../src/underworld-platform.js) can stack at different angles. A clear ring connects the stair, platform ends and stopped stock. Brick, tile, deco, palace, concrete, steel, glass and rock cavern treatments share a structural plan. Screen panels, vaulting, arches, light fittings and boarding guides vary. [Trains](../src/underworld-train.js) use one or two connected cars, including vintage, modern, supply, scorched and skewed variants. Clear doorways and internal seats matter to collision.
+5. The [tunnel](../src/underworld-tunnel.js) extrudes box, bored, brick, concrete or rock sections with rails, sleepers, walkways, drainage, conduit, signals, wet spans and debris. Some sufficiently long straight spans at grades up to 1.1% hold a stopped rescue, burned or supply car. The other track remains clear. Each car floor cuts the track support below it.
+6. [Space](../src/space.js) resolves underground floors relative to the previous foot height. [Slab casts](../src/underworld-space.js) check floors and ceilings as well as the existing wall grid. Air, snow, direct sunlight and weather particles fade with depth. Damp material highlights use the six existing light slots. Drips, metallic sounds and weapon reflections use the game mixer.
+7. The [minimap](../src/minimap.js) switches to a cached 64 m floor plan with stairs, passages and line colours. The station board opens a [geographic diagram and ordered line strips](../src/underworld-map.js). Only shared stop IDs denote a transfer. The offline planner uses the actual survey paths and finds the shortest route by track distance. It does not estimate danger or check dynamic obstructions.
+
+## Survival and co-op
+
+[Encounter generation](../src/underworld-encounters.js) derives potential occupants and cases from service capacity, incident and deck count. A disused platform and a failed evacuation use different densities. Up to 176 station slots feed the native 250-actor budget. Nearby bores and the street also compete for this budget. This is potential population, not a guarantee that every slot will be active or visible simultaneously. Dead IDs, inventory takes and opened doors use the existing world records.
+
+The street flow field cannot disambiguate stacked decks. [Underground pursuit](../src/underworld-navigation.js) instead expands a shared local search in 0.6 m steps, bounded at 192 expansions per update and 16,384 cells. It follows actual floor heights and collision. Gunfire can wake groups on the same underground system within hearing range. Sound does not yet trace the entire corridor network.
+
+Some ticket halls have an [off-limits refuge](../src/underworld-annex.js). Look for a shutter, numbered red sign and service door. A bent passage conceals a dormitory with nine dormant guard positions, an armoury case and a second rescue case. The closed section is hidden on the minimap until entered or opened. Its supplies use existing items and [stock rules](../src/local-stock.js). Normal luggage and regional train supplies are separate. The 40 m station reservation contains the annex.
+
+No static metro geometry needs to cross the network. The existing dedicated worker controls shared actors, doors, combat, inventory and checkpoints. The client uses its own pinned generator for scenery. Player prediction and interpolation continue on the normal path. Keep server, client, world worker, save and atlas identities together. No old-world migration is attempted.
+
+## Reproduce the checks
+
+From the game root, install the locked dependencies with `pnpm install --frozen-lockfile`. The independent atlas and game pin must match. Run the following locally with Node 24 and pnpm.
+
+```text
+pnpm atlas:check
+pnpm build
+pnpm lint
+pnpm test
+pnpm codemap:check
+node tools/underworld-atlas.mjs Halcyon
+node --expose-gc tools/underworld-walk.mjs --json
+node tools/underworld-walk.mjs Halcyon -4160.938 9150.33
+node tools/underworld-journey.mjs
+node tools/underworld-session.mjs Halcyon -25.3297 2276.0085 130
+node tools/underworld-session.mjs Survey-5e84131d 5278.35 303.41 130
+node tools/underworld-coop.mjs
+```
+
+The [station audit](../tools/underworld-walk.mjs) checks continuous physical access and validates standing positions for bags and occupants. It does not advance the AI during traversal. The [two-player walk](../tools/underworld-journey.mjs) drives fixed ticks and native input with an in-process server and a mid-route checkpoint. The [Survival replay](../tools/underworld-session.mjs) measures two simulation seats, an infected encounter, a shared item and reopening a checkpoint. For the inventory check it moves directly to each bag. The [socket replay](../tools/underworld-coop.mjs) uses two loopback clients, isolated SQLite state and a real server. These checks exercise separate layers. They do not measure Internet latency or GPU performance.
+
+## Current boundaries
+
+Each station has one headhouse, one ticket hall and up to three stacked island decks. The stopped escalators use the same continuous stair support. There are no working lifts, water simulation in flooded rooms, operating underground trains in Survival, curved side platforms, complete platform-edge hazards or bespoke mall and airport terminal interiors. Older Explore travel remains available at established stops. The architectural grammar varies a common circulation layout.
+
+Reservations and route tests reduce conflicts, but cannot rule out every basement, cave, wall and access problem. Local routing can exhaust its cell budget at deep interchanges. Airborne sound, confined-space AI and crowds moving between trains and the surface need further work. A player entering a crowded platform should expect immediate combat. The full train journey has not been tested over a remote connection with many independent players.

@@ -74,7 +74,7 @@ export function enterMetro(g,key){
 function settle(g,key,p,y,aim){
   const floor=g.space.publicFloor(p,y)
   if(key!=='metro-street'&&(!floor||floor.kind!=='metro'||g.space.solid(p,floor.y,.33)))
-    throw Error('Metro visit obstructed · '+s.name)
+    throw Error('Metro visit obstructed · '+key)
   g.p=p;g.y=floor?.y??y;g.room=null;g.walkView=true
   g.camYaw=g.yaw=g.skyYaw=heading(sub(aim,p));g.pitch=.057
   g.torch=key!=='metro-street'
