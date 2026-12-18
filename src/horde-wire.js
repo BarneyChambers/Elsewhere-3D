@@ -1,5 +1,8 @@
 import {dist2,turn,clamp} from './geo.js'
 import {infected} from './horde.js'
+import {outfits} from './professions.js'
+import {isWearable} from './infected-gear.js'
+import {validAttire} from './wardrobe/encounters.js'
 
 // One ordered WebSocket stream. Handles are local to this receiver and are
 // recycled only after a leave. Positions are centimetres from this frame's
@@ -67,8 +70,51 @@ export function encodeHorde(g,f,context){
   f.hordeDelta={enter,remove,rows,count:known.size}
 }
 
-export function decodeHorde(g,f,context){
-  const {enter,remove,rows}=f.hordeDelta
+// Validate all handles and packed rows before changing any actor. A handle
+// can be retired and reassigned in the same message. New identities must
+// arrive with their first absolute pose.
+export function readHorde(f,context){
+  const check=ok=>{if(!ok)throw Error('Malformed infected update')}
+  check(f.hordeDelta&&typeof f.hordeDelta==='object')
+  const {enter,remove,rows,count}=f.hordeDelta
+  const handle=n=>Number.isSafeInteger(n)&&n>=0&&n<=65535
+  check(Array.isArray(enter)&&enter.length<=maxRows&&Array.isArray(remove)&&typeof rows==='string'&&rows.length<=maxRows*stride*4/3)
+  const known=context.members,leaving=new Set(),joining=new Set()
+  for(const n of remove){
+    check(handle(n)&&known?.has(n)&&!leaving.has(n))
+    leaving.add(n)
+  }
+  const identities=enter.length?new Set():null
+  if(identities&&known)for(const [n,a] of known)if(!leaving.has(n))identities.add(a.id)
+  for(const row of enter){
+    check(Array.isArray(row)&&handle(row[0])&&typeof row[1]==='string'&&row[1].length>0)
+    check((row[2]==null||typeof row[2]==='string'&&Object.hasOwn(outfits,row[2]))&&
+      (row[3]==null||isWearable(row[3]))&&(row[4]==null||validAttire(row[4])))
+    const n=row[0]
+    check(!joining.has(n)&&(!known?.has(n)||leaving.has(n))&&!identities.has(row[1]))
+    identities.add(row[1])
+    joining.add(n)
+  }
+  check(count===undefined||count===(known?.size??0)+joining.size-leaving.size)
+  // Each pose is 24 bytes, so every complete row uses exactly 32
+  // base64 symbols without padding.
+  check(rows.length%32===0&&!/[^A-Za-z0-9+/]/.test(rows))
+  const raw=atob(rows),bytes=context.decoded??=new Uint8Array(stride*maxRows)
+  check(raw.length%stride===0&&raw.length<=bytes.length)
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+  const view=new DataView(bytes.buffer,0,raw.length),seen=new Set()
+  for(let i=0;i<raw.length;i+=stride){
+    const n=view.getUint16(i)
+    check((joining.has(n)||known?.has(n)&&!leaving.has(n))&&!seen.has(n)&&Number.isFinite(view.getFloat32(i+12)))
+    check(view.getUint8(i+20)<=(view.getUint16(i+10)?15:31)&&view.getUint8(i+22)<=200)
+    seen.add(n)
+  }
+  for(const n of joining)check(seen.has(n))
+  return view
+}
+
+export function decodeHorde(g,f,context,v=readHorde(f,context)){
+  const {enter,remove}=f.hordeDelta
   const known=context.members??=new Map()
   for(const h of remove)known.delete(h)
   for(const [h,id,outfit,gear,attire] of enter){
@@ -76,14 +122,9 @@ export function decodeHorde(g,f,context){
     a.gear=gear??undefined;a.attire=attire??undefined
     known.set(h,a)
   }
-  const raw=atob(rows),bytes=context.decoded??=new Uint8Array(stride*maxRows)
-  if(raw.length%stride||raw.length>bytes.length)throw Error('Malformed infected rows')
-  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
-  const v=new DataView(bytes.buffer)
   const now=performance.now()
-  for(let i=0;i<raw.length;i+=stride){
+  for(let i=0;i<v.byteLength;i+=stride){
     const h=v.getUint16(i),a=known.get(h)
-    if(!a)throw Error('Missing infected baseline')
     const p=[f.p[0]+v.getInt16(i+2)/100,f.p[1]+v.getInt16(i+4)/100]
     const y=v.getInt16(i+6),yaw=v.getInt16(i+8)/10000
     const hp=v.getUint16(i+10)/100

@@ -209,7 +209,7 @@ Create a two-player room, join with a URL, reconcile the nearby simulation and d
 
 - **Source** [lobby](src/coop-menu.js) · [session](src/coop-session.js) · [shared world](src/coop-world.js) · [other player](src/peer-view.js)
 - **Source** [online checkpoints](src/coop-save.js)
-- **Source** [dedicated commands](src/server-actions.js) · [replication](src/server-frame.js) · [shared simulation](src/shared-state.js)
+- **Source** [dedicated commands](src/server-actions.js) · [replication](src/server-frame.js) · [actor updates](src/frame-contract.js) · [shared simulation](src/shared-state.js)
 - **Tools** [worker gateway](tools/dedicated-room.mjs) · [simulation loop](tools/simulation.mjs) · [world engine](tools/world-engine.mjs) · [terrain generator](tools/terrain-worker.mjs) · [room terrain cache](tools/terrain-cache.mjs)
 - **Tests** [server commands](tests/server-actions.test.mjs) · [shared entities](tests/shared-state.test.mjs) · [world simulation](tests/world-engine.test.mjs) · [dedicated server](tests/dedicated-room.test.mjs)
 - **Tests** [rooms](tests/rooms.test.mjs) · [session](tests/coop-session.test.mjs) · [world](tests/coop-world.test.mjs) · [other player](tests/peer-view.test.mjs)
@@ -222,7 +222,7 @@ Create a two-player room, join with a URL, reconcile the nearby simulation and d
 - **Project** [Dockerfile](deploy/Dockerfile) · [game](deploy/game.yaml) · [ingress](deploy/ingress.yaml)
 - **Source** [motion replay](src/prediction.js) · [vehicle rollback](src/vehicle-replay.js) · [passenger motion](src/passenger-motion.js) · [action timeline](src/peer-motion.js) · [vault and seat poses](src/peer-actions.js) · [peer rows](src/peer-wire.js) · [infected deltas](src/horde-wire.js) · [rewind and feedback](src/shot-network.js) · [historical cover](src/shot-cover.js) · [F8 diagnostics](src/network-monitor.js)
 - **Tools** [population grid](tools/population-grid.mjs) · [engine benchmark](tools/net-load.mjs) · [socket harness](tools/net-sockets.mjs) · [crowd load fixture](tools/net-horde.mjs) · [isolated packet loss](tools/net-loss.sh) · [Chrome benchmark](tools/net-browser.mjs) · [release verification](tools/check-release.mjs) · [starting saves](tools/net-stage.mjs) · [passenger travel](tools/net-road.mjs) · [virtual driver](tools/net-road-control.mjs) · [driver and passenger replay](tools/net-road-replicas.mjs)
-- **Tests** [prediction](tests/net-prediction.test.mjs) · [protocol](tests/network-contract.test.mjs) · [peer motion](tests/peer-motion.test.mjs) · [crowd presentation](tests/peer-crowd.test.mjs) · [combat](tests/shot-network.test.mjs) · [shared infected](tests/shared-horde.test.mjs) · [road controls](tests/net-road-control.test.mjs)
+- **Tests** [prediction](tests/net-prediction.test.mjs) · [protocol](tests/network-contract.test.mjs) · [actor updates](tests/frame-contract.test.mjs) · [peer motion](tests/peer-motion.test.mjs) · [crowd presentation](tests/peer-crowd.test.mjs) · [combat](tests/shot-network.test.mjs) · [shared infected](tests/shared-horde.test.mjs) · [road controls](tests/net-road-control.test.mjs)
 - **Project** [K3s release](deploy/release.sh)
 - **Docs** [Multiplayer](docs/Multiplayer.md) · [implementation and acceptance](docs/Network-checklist.md) · [performance](docs/Network-results.md)
 
