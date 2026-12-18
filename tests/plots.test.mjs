@@ -5,7 +5,7 @@ import {Land} from '../src/tiles.js'
 import {dressWindow} from '../src/frontage.js'
 import {shadeCode,shadeUV} from '../src/window-dressing.js'
 import {Batch,STRIDE,T} from '../src/mesh.js'
-import {contains,segDist2,lerp,width,tile} from '../src/geo.js'
+import {contains,dist2,segDist2,lerp,width,tile,surface} from '../src/geo.js'
 import {gardenProps} from '../src/garden-props.js'
 
 // A mix of houses, terraces, open land and shops, centred over a sector seam.
@@ -46,6 +46,43 @@ test('yard contents have independent save keys and repeat for the same seed',()=
   const again=new Land(new World('Hollow-18PWFT0')).generate(x,y,0)
   assert.deepEqual(again.scenery,sectors[0].scenery)
   assert.deepEqual(again.containers,sectors[0].containers)
+})
+
+test('Hollow post growth stays behind real access paths and pipe shoes meet the graded yard',t=>{
+  const paths=sectors.flatMap(s=>s.doors.map(d=>features.get(d.id+'/access')).filter(Boolean))
+  let shrubs=0,drops=0,clearance=Infinity
+  for(const {base,near,origin,heights,solids} of sectors){
+    for(const s of solids){
+      if(!s.garden||!s.span||s.span[0]==='hedge')continue
+      // A rooted shrub immediately follows its breakable fence segment.
+      const first=s.span[2]+s.span[3],leaves=[]
+      for(let j=0;j<42;j++){
+        const k=base.indices[first+j]*STRIDE,a=base.data
+        if(a[k+8]!==T.leaf)break
+        const p=[origin[0]+a[k],origin[1]+a[k+2]]
+        if(dist2(p,s.b)>1.16**2)break
+        leaves.push(p)
+      }
+      if(leaves.length!==42)continue
+      shrubs++
+      for(const f of paths){
+        for(const p of leaves)for(let i=1;i<f.p.length;i++){
+          const gap=Math.sqrt(segDist2(p,f.p[i-1],f.p[i]))-width(f.tags)/2
+          clearance=Math.min(clearance,gap)
+          assert(gap>=-.002,'shrub over access '+f.id)
+        }
+      }
+    }
+    const a=near.data
+    for(let k=0;k<a.length;k+=STRIDE){
+      if(a[k+8]!==T.grime||a[k+9]!==0x554c34||Math.abs(a[k])>=64||Math.abs(a[k+2])>=64)continue
+      const p=[origin[0]+a[k],origin[1]+a[k+2]]
+      assert(Math.abs(a[k+1]-surface(heights,origin,...p)-.015)<.001)
+      drops++
+    }
+  }
+  t.diagnostic(shrubs+' planted posts, '+drops+' ground contacts, closest access '+clearance.toFixed(2)+' m')
+  assert(shrubs>100&&drops>250&&Number.isFinite(clearance))
 })
 test('the exterior material choices follow the mapped construction types',()=>{
   const ids=new Set()

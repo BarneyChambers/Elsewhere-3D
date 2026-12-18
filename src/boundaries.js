@@ -100,9 +100,20 @@ export function boundary(tile,plan,start,end,style,gate=false){
       const s=tile.solids.at(-1)
       s.span=[style.kind,style.color,first,tile.base.indices.length-first,detail,tile.near.indices.length-detail]
     }
+    // Root a short shrub against the inside of an occasional post.
+    // Keep it outside the destructible span so a broken fence leaves
+    // the plant rooted in the garden, and preserve the yard's rolls.
+    if(style.kind!=='hedge'&&plan.canopy){
+      const plant=random(hash(plan.id+'/post/'+b.join('/'),tile.seed))
+      if(plant()<.38){
+        const inside=dot(sub(plan.o,b),v)>0?1:-1
+        const p=add(b,v,inside*plant(.066,.127))
+        bush(tile,p,plant,style.h*plant(.35,.49),false,plan.canopy)
+      }
+    }
     connected=true
     if(gate&&i===0){
-      if(style.kind==='hedge'&&r()<.66)bush(tile,a,r,.94)
+      if(style.kind==='hedge'&&r()<.66)bush(tile,a,r,.94,false,plan.canopy)
       returnGate(tile,plan,a,style,y)
     }
   }

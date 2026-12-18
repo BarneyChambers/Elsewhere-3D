@@ -203,11 +203,15 @@ export function weeds(tile,p,r,h=.48,w=.87,count=2){
     if(!hidden)tile.near.panel(p,u,y-.08,width,height,ink,T.weeds)
   }
 }
-export function bush(tile,p,r,h,solid=false){
+export function bush(tile,p,r,h,solid=false,canopy){
   const y=tile.h(p),m=tile.base
   h=Math.min(h,clearance(tile,p,h*1.72)*.581)
   if(h<.18)return
-  const c=r.pick([0x777438,0x625b2e,0x7e4828,0x535e32,0x5b663c]),hidden=onApron(tile,p,h*1.42)
+  // The tip reaches .76 h from the root and spreads another .66 h.
+  // Prune the whole canopy, preserving the original plot random stream
+  // even when a narrow gate leaves no room for any of the sprays.
+  if(canopy)h*=([1,.76,.55,.36].find(s=>s*h>=.18&&canopy(p,s*h*1.42))??0)
+  const c=r.pick([0x777438,0x625b2e,0x7e4828,0x535e32,0x5b663c]),hidden=!h||onApron(tile,p,h*1.42)
   for(let i=0;i<7;i++){
     const d=dir(i*2.399),end=at(add(p,d,h*r(.18,.76)),y+h*r(.68,1.26))
     const ink=scale(c,r(.75,1.2))

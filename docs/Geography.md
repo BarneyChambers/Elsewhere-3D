@@ -289,6 +289,13 @@ the wall with a return on every edge. Run
 `pnpm test tests/window-dressing.test.mjs tests/plots.test.mjs` for
 the study parcels, street survey and colour checks.
 
+Near east −3,720,922 m and south 8,772,688 m, follow the [downpipe](../src/wall-rain.js)
+to the darker foot of the wall. The shoe follows the slope of the yard.
+Rain barrels catch the outlet where present. A house raised on posts
+has no continuous stained foundation. Eight metres west, low shrubs
+grow around the fence posts. The shrubs stay rooted if the fence breaks.
+The survey checks the full spread of the branches against access paths.
+
 ## Continuing Terra Omnia
 
 Use the [handoff in the pinned atlas](../Elsewhere/docs/geomorphology/Handoff.md) for the outstanding terrain work, paired checks and exact sites to revisit from the road and on foot.

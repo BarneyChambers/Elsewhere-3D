@@ -1,6 +1,7 @@
 import {rainCatalog as ids,rainConcepts} from '../Elsewhere/src/rain.js'
 import {add,at,clamp,dot,inShape,scale,segDist2} from './geo.js'
 import {T} from './mesh.js'
+import {runoff} from './wall-rain.js'
 
 const mouth=.44
 
@@ -97,6 +98,7 @@ export function rainDetail(tile,f,d,w,plan){
     const count=clamp(Math.round((h-ground)/.24),6,28)
     n.pole(p,ground,h-ground-.097,.018,c,T.metal,4)
     for(let i=0;i<count;i++)n.pole(p,ground+(i+.35)*(h-ground-.165)/count,.103,.033,c,T.metal,5,.092,false)
+    runoff(tile,w,x,h-.097,.207,d.foundation)
     return
   }
   const head=has(ids.head),outlet=flat?q(mouth,.283):q(x,.162)
@@ -110,7 +112,9 @@ export function rainDetail(tile,f,d,w,plan){
   const collect=has(ids.rainBarrel)&&!bay&&!front&&len>4.3&&
     !windows.some(b=>Math.abs(b.x-bx)<b.w/2+.305&&b.level===0)&&
     Math.abs(tile.h(bp)-ground)<.112&&!tile.blocks?.some(b=>b!==f&&b.tags.building&&inShape(bp,b))
-  const shoe=collect?vessel(tile,w,side,ground):at(q(x,.391),ground+.069)
+  const toe=q(x,.391)
+  const shoe=collect?vessel(tile,w,side,ground):at(toe,tile.h(toe)+.069)
+  runoff(tile,w,x,start,.391,d.foundation,collect)
   const base=shoe[1]+.136
   n.pole(p,base,start-base,.053,c,T.metal,6)
   n.beam(at(p,base),shoe,.053,c,T.metal,6)

@@ -177,7 +177,7 @@ function frontage(tile,g,d){
       if(n>0&&r()<.74){
         for(let k=0;k<n;k++){
           const p=q(start+s*(k+.5)*space/n,z)
-          if(g.clear(p,.35)&&!obstructed(tile,p,.42))bush(tile,p,r,r(.61,1.26))
+          if(g.clear(p,.35)&&!obstructed(tile,p,.42))bush(tile,p,r,r(.61,1.26),false,g.canopy)
         }
       }
       if(front>4&&r()<(d.tier<0?.576:.34)){

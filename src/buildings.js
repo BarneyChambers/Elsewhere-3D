@@ -10,6 +10,7 @@ import {districtFinish,districtBays} from './aat-styles.js'
 import {entrancePlan} from '../Elsewhere/src/entrance.js'
 import {entranceDetail} from './aat-entrance.js'
 import {rainDetail} from './aat-rain.js'
+import {wallPipe} from './wall-rain.js'
 import {recess,shadeCode,shadeSalt,shadeUV} from './window-dressing.js'
 import {enclosedCourt} from './aat-courts.js'
 import {canalFront} from './lowlands.js'
@@ -657,10 +658,7 @@ export function building(tile,f){
         },ceiling)
       }
       if(!round&&len>3.4&&r()<.73&&!fabric){
-        n.pole(q(.24,.119),y-.3,height+.23,.066,0x434440,T.metal,7)
-        for(let j=0;j<Math.min(levels,7);j++)n.pole(q(.24,.119),y+j*dy+.336,.077,.084,0x313532,T.metal,7)
-        n.beam(at(q(.24,.119),y+.13),at(q(.24,.269),y+.036),.075,0x343630,T.metal)
-        n.pole(q(.24,.119),top-.43,.29,.07,0x333634,T.metal,7,.153)
+        wallPipe(tile,{q,u,y,top,len,levels,dy,front,mid,dw,bay})
       }
       if(!round&&len>3&&r()<.57&&!bay&&tier<=0){
         trailingIvy(n,q,u,len,top,height,front?mid:null,r)

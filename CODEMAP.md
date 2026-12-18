@@ -365,6 +365,8 @@ Resolve districts, neighbourhood styles and local signs. Turn footprints into ur
 - **Source** [court gardens](src/aat-courts.js) · [entrances](src/aat-entrance.js) · [rainwater collection](src/aat-rain.js)
 - **Source** [window recesses and household dressing](src/window-dressing.js)
 - **Tests** [household panes and study colours](tests/window-dressing.test.mjs)
+- **Source** [downpipes and ground staining](src/wall-rain.js)
+- **Tests** [rain marks and post shrubs](tests/wall-rain.test.mjs)
 - **Tests** [courts](tests/aat-courts.test.mjs) · [entrances](tests/aat-entrance.test.mjs) · [rainwater](tests/aat-rain.test.mjs)
 - **Source** [stair fittings](src/aat-stairs.js) · [room layout](src/aat-layouts.js)
 - **Tests** [integration](tests/architecture-integration.test.mjs) · [pixels](tests/architecture-pixels.json) · [facades](tests/aat-facades.test.mjs) · [masonry](tests/aat-masonry.test.mjs) · [terraces](tests/aat-terraces.test.mjs) · [roofs](tests/aat-roofs.test.mjs) · [round dwellings](tests/aat-round.test.mjs) · [interiors](tests/aat-interiors.test.mjs)

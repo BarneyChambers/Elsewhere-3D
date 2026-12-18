@@ -91,6 +91,11 @@ export function plot(tile,door){
     return true
   }
   const facing=out[0]*u[1]-out[1]*u[0]>0?u:[-u[0],-u[1]]
-  return {f,r,id:door.id,q,o,u,out,facing,left,right,back,front,rear,wide,lx,rx,gateX,corridor,drive,aim,clear,access,
+  function canopy(p,r){
+    const z=forward(p)
+    if(z>=-r&&Math.abs(along(p)-aim*z)<corridor+r*Math.hypot(1,aim))return false
+    return clear(p,r)
+  }
+  return {f,r,id:door.id,q,o,u,out,facing,left,right,back,front,rear,wide,lx,rx,gateX,corridor,drive,aim,clear,canopy,access,
     path:gate?unit(sub(gate,o)):out}
 }
