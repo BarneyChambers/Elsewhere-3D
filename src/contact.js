@@ -1,3 +1,4 @@
+import {keyName} from './key-bindings.js'
 import {companionGoal,profile,status} from './company.js'
 import {items,weight} from './items.js'
 import {esc,button} from './icons.js'
@@ -34,7 +35,7 @@ export function crewTab(g){
   return `<div class="crew"><div class="split"><h3>${esc(a.name)} · ${esc(profile(a).trade)}</h3><small>${esc(status(g))}</small></div>
     ${a.joined?health(a):''}
     <p>${esc(label)}</p>
-    <p class="note">${a.joined?'Talk nearby to exchange supplies, give a bandage or ask them to stay. Keep them close to travel together.':'Look for the green marker on the local map. Talk with E.'}</p>
+    <p class="note">${a.joined?'Talk nearby to exchange supplies, give a bandage or ask them to stay. Keep them close to travel together.':'Look for the green marker on the local map. Talk with '+keyName('use')+'.'}</p>
     <div class="actions">${button('crewMap:friend','Locate '+a.name,'pin')}${a.joined&&goal&&a.health?button('crewMap:home','Find the pack','map'):''}</div></div>`
 }
 

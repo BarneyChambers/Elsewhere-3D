@@ -1,6 +1,7 @@
 import {soundingsChart} from '../Elsewhere/app/soundings.js'
-import {displayScales,effectStatus} from './display-options.js'
+import {displayScales,effectStatus,qualityNames} from './display-options.js'
 import {controlGuide,bindControlSearch} from './control-guide.js'
+import {cap,keyName,keyText} from './control-labels.js'
 import {preparePanel} from './panel-focus.js'
 import {wrenchGain} from './skills.js'
 import {symptoms} from './runtime.js'
@@ -49,12 +50,8 @@ import {canTravel,landingName} from './transit.js'
 import {FieldMap,localWaterStage} from './map.js'
 import {fittingHTML} from './fitting.js'
 import {outfits} from './survivor.js'
-import {MAX_INFECTED} from './horde.js'
-export const modes={
-  survival:['Survival','Scavenge a random settlement. Restore the radio relay and build a home.','camp'],
-  horde:['Horde','Face up to '+MAX_INFECTED+' infected. If the horde can’t reach you, you’ll start on a dry street.','skull'],
-  explore:['Exploration','Walk or drive through a generated world without infected or lethal needs.','compass']
-}
+import {modes,settingTerms,glossaryPanel,bindGlossary} from './play-glossary.js'
+export {modes}
 const hr='<hr class="rule">'
 const actions=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>'
 const row=(k,v)=>`<div class="setting"><span>${esc(k)}</span>${v}</div>`
@@ -75,47 +72,48 @@ function displayBag(g,bag,code,context,source){
   }).join('')||'<p class="note">Empty</p>'
 }
 export function settingsContent(s){
-  const row=(k,v)=>`<label class="setting"><span>${esc(k)}</span>${v}</label>`
+  const terms=settingTerms()
+  const row=(id,v)=>`<label class="setting"><span>${esc(terms[id].name)}</span>${v}</label>`
   const select=(key,first,...choices)=>`<select data-option="${key}"${key==='aimTiming'&&s.aimMode?' disabled':''}>${[first,...(choices.length?choices:['Reduced','Full'])].map((label,i)=>
-    `<option value="${i}" ${i===(s[key]||0)?'selected':''}>${label}</option>`).join('')}</select>`
+    `<option value="${i}" ${i===(s[key]||0)?'selected':''}>${esc(label)}</option>`).join('')}</select>`
   const scale=key=>`<select data-option="${key}">${displayScales.map(n=>
     `<option value="${n}" ${n===(s[key]||100)?'selected':''}>${n}%</option>`).join('')}</select>`
   return '<h3 class="settingTitle">Readability</h3>'+
-    row('Menu text size',scale('textScale'))+row('HUD size',scale('hudScale'))+
-    row('High contrast',check('highContrast',s.highContrast))+
+    row('textScale',scale('textScale'))+row('hudScale',scale('hudScale'))+
+    row('highContrast',check('highContrast',s.highContrast))+
     '<p class="note">HUD size changes the in-game readouts, prompts and action bar.</p>'+
-    '<h3 class="settingTitle">Graphics and controls</h3>'+
-    row('Graphics',`<select data-option="quality" aria-label="Graphics">${['Performance','Balanced','High'].map((label,i)=>`<option value="${i}" ${i===s.quality?'selected':''}>${label}</option>`).join('')}</select>`)+
-    row('Adaptive resolution',check('adaptive',s.adaptive))+row('Field of view',range('fov',44,86,1,s.fov))+
-    row('Brightness',range('brightness',.72,1.6,.02,s.brightness))+row('Mouse sensitivity',range('sensitivity',.25,3,.05,s.sensitivity))+
-    row('Capture mouse',check('captureMouse',s.captureMouse!==false))+
+    '<h3 class="settingTitle">Graphics and controls</h3>'+button('keyboard',terms.keyboard.name,'settings')+
+    row('quality',`<select data-option="quality" aria-label="Graphics">${qualityNames.map((label,i)=>`<option value="${i}" ${i===s.quality?'selected':''}>${esc(label)}</option>`).join('')}</select>`)+
+    row('adaptive',check('adaptive',s.adaptive))+row('fov',range('fov',44,86,1,s.fov))+
+    row('brightness',range('brightness',.72,1.6,.02,s.brightness))+row('sensitivity',range('sensitivity',.25,3,.05,s.sensitivity))+
+    row('captureMouse',check('captureMouse',s.captureMouse!==false))+
     '<details class="audioMix effort"><summary>Hold and toggle controls</summary>'+
-    row('Aim with Y or right mouse',select('aimMode','Tap or hold','Toggle shoulder','Toggle first person','Hold for shoulder'))+
-    row('Tap duration for tap or hold',select('aimTiming','192 ms','350 ms','600 ms'))+
-    row('Guard',select('guardMode','Toggle Y, hold mouse','Toggle','Hold'))+
-    row('Double-tap dodge',select('dodgeTiming','245 ms','400 ms','600 ms','Off'))+
-    '<p class="note">On foot, press Backquote to dodge or Backslash to shove. End toggles first person and Page Down toggles shoulder aim. No timed tap needed.</p>'+
-    row('Toggle forward or accelerator',check('toggleForward',s.toggleForward))+
-    row('Toggle sprint',check('toggleSprint',s.toggleSprint))+row('Toggle slow walk or creep',check('toggleWalk',s.toggleWalk))+
-    row('Toggle steady aim',check('toggleBreath',s.toggleBreath))+row('Toggle handbrake',check('toggleBrake',s.toggleBrake))+
-    row('Toggle rear view',check('toggleRear',s.toggleRear))+
+    row('aimMode',select('aimMode','Tap or hold','Toggle shoulder','Toggle first person','Hold for shoulder'))+
+    row('aimTiming',select('aimTiming','192 ms','350 ms','600 ms'))+
+    row('guardMode',select('guardMode','Toggle '+keyName('guard')+', hold mouse','Toggle','Hold'))+
+    row('dodgeTiming',select('dodgeTiming','245 ms','400 ms','600 ms','Off'))+
+    `<p class="note">On foot, press ${keyText('dodge')} to dodge or ${keyText('shove')} to shove. ${keyText('sight')} toggles first person and ${keyText('shoulderAim')} toggles shoulder aim. No timed tap needed.</p>`+
+    row('toggleForward',check('toggleForward',s.toggleForward))+
+    row('toggleSprint',check('toggleSprint',s.toggleSprint))+row('toggleWalk',check('toggleWalk',s.toggleWalk))+
+    row('toggleBreath',check('toggleBreath',s.toggleBreath))+row('toggleBrake',check('toggleBrake',s.toggleBrake))+
+    row('toggleRear',check('toggleRear',s.toggleRear))+
     '<p class="note">Press again to release a toggle. Back or jump also releases forward. A vehicle can keep rolling. Opening a menu clears the toggles.</p></details>'+
-    row('Aircraft controls',`<select data-option="flightMouse" aria-label="Aircraft controls">${[[1,'Mouse up to climb'],[-1,'Pull back to climb'],[0,'Keyboard only']].map(([n,label])=>`<option value="${n}" ${n===s.flightMouse?'selected':''}>${label}</option>`).join('')}</select>`)+
-    row('Camera movement',select('motionMode','Match system'))+row('Flash effects',select('flashMode','Match motion'))+
+    row('flightMouse',`<select data-option="flightMouse" aria-label="Aircraft controls">${[[1,'Mouse up to climb'],[-1,'Pull back to climb'],[0,'Keyboard only']].map(([n,label])=>`<option value="${n}" ${n===s.flightMouse?'selected':''}>${esc(label)}</option>`).join('')}</select>`)+
+    row('motionMode',select('motionMode','Match system'))+row('flashMode',select('flashMode','Match motion'))+
     `<p class="note" role="status" id="effectStatus">${effectStatus(s)}</p>`+
     '<p class="note">Reduced motion steadies the camera and stops menu animations. Reduced flashes soften impacts and keep warning lights steady.</p>'+
-    row('Blood effects',check('blood',s.blood!==false))+row('Show controls',check('hints',s.hints))+row('Performance display',check('fps',s.fps))+
-    row('Fade idle controls',check('fadeControls',s.fadeControls!==false))+row('Minimap',check('minimap',s.minimap!==false))+
-    '<h3 class="settingTitle">Sound</h3>'+row('Master volume',range('volume',0,1,.01,s.volume))+
-    row('Ambient score',check('music',s.music))+row('Mute sound',check('mute',s.mute))+
-    row('Sound captions',select('captionMode','Off','Warnings','Warnings and actions'))+
-    row('Sound direction',select('captionDirection','Camera','Compass','Hidden'))+
+    row('blood',check('blood',s.blood!==false))+row('hints',check('hints',s.hints))+row('fps',check('fps',s.fps))+
+    row('fadeControls',check('fadeControls',s.fadeControls!==false))+row('minimap',check('minimap',s.minimap!==false))+
+    '<h3 class="settingTitle">Sound</h3>'+row('volume',range('volume',0,1,.01,s.volume))+
+    row('music',check('music',s.music))+row('mute',check('mute',s.mute))+
+    row('captionMode',select('captionMode','Off','Warnings','Warnings and actions'))+
+    row('captionDirection',select('captionDirection','Camera','Compass','Hidden'))+
     '<p class="note">Captions work when muted. Warnings include attacks, breaking glass and skids. Camera directions turn with you. Compass directions use north, east, south and west.</p>'+
     '<details class="audioMix"><summary>Sound mix</summary>'+
-    row('Action and voices',range('effects',0,1,.01,s.effects))+
-    row('Weather and wildlife',range('ambience',0,1,.01,s.ambience))+
-    row('Menus and inventory',range('interface',0,1,.01,s.interface))+
-    row('Music level',range('score',0,1,.01,s.score))+'</details>'
+    row('effects',range('effects',0,1,.01,s.effects))+
+    row('ambience',range('ambience',0,1,.01,s.ambience))+
+    row('interface',range('interface',0,1,.01,s.interface))+
+    row('score',range('score',0,1,.01,s.score))+'</details>'
 }
 function journal(app,g){
   const obj=g.objective(),group=app.group||'Condition'
@@ -393,7 +391,7 @@ export function panel(app){
         <p class="note">A seed repeats the world. A link requests a position. Start game creates a separate survivor. Use Saved games to resume.${app.mode==='explore'?'':' Death ends this run.'}</p>
         ${app.mode==='survival'?rulesPanel(app.rules,app.rulesOpen):''}
         ${app.mode==='horde'?`<label class="testKit"><input id="siege" type="checkbox" ${app.siege?'checked':''}> Start inside at a window if available <span>Siege</span></label>`:''}
-        <label class="testKit"><input id="testKit" type="checkbox" ${app.testKit?'checked':''}> Combat kit &amp; Armoury loans (Tab) <span>Playtest</span></label>
+        <label class="testKit"><input id="testKit" type="checkbox" ${app.testKit?'checked':''}> Combat kit &amp; Armoury loans (${keyText('quickPack')}) <span>Playtest</span></label>
         ${app.saved?'<p class="note" style="margin-top:10px">'+(app.saveWarning?'Storage unavailable. Export your current save before starting.':app.link&&app.point===app.link.point?'<button data-do="continue" class="unpin">Continue '+esc(app.saved.town)+'</button> &nbsp; Resume your last save.':'Saved games keeps each survivor separately. Exports include seed, location, notes and progress.')+'</p>':''}
         ${actions(app.saved?button('export','Export','load'):'',button('import','Load file','import'),button('begin','Start game','arrow','primary'))}</div></div>`
       break
@@ -403,7 +401,7 @@ export function panel(app){
         break
       }
       title='Paused'
-      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','','<kbd>U</kbd>'))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+(g.benchmark?'':button('recovery','Stuck?','pin'))+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
+      body=(g.benchmark?'':'<p class="note" role="status" id="saveStatus">Saving…</p>')+`<p style="margin-bottom:18px">${esc(g.street||g.town)} &nbsp; / &nbsp; ${g.date}</p><div class="stack">${button('resume','Resume','play','primary')+(g.benchmark?'':button('flight',g.flight?.pending?'Cancel landing':g.flight?'Land':'Noclip','compass','',cap('flight')))+button('photo','Photo mode','camera')+(g.mode==='explore'?button('photo:sky','Time & weather','clear'):'')+button('atlas','World atlas','globe')+button('guide','Field guide','book')+button('settings','Settings','settings')+(g.benchmark?'':button('recovery','Stuck?','pin'))+button('export','Export save','load')+(app.trace?.frames.length?button('timings','Export timings','load'):'')+button('home','Save and quit','back')}</div>`+
         '<p class="note">Save files include seed, location, notes and progress.'+(app.trace?.frames.length?' Timings include browser, platform, GPU, settings, scene details and frame measurements.':'')+'</p>'
       break
     case 'landing':
@@ -450,7 +448,7 @@ export function panel(app){
       title='Settings';body=settingsContent(settings)+actions(button('runtime','Browser & diagnostics','settings'),button('defaults','Reset','settings'),!g?button('bench','Horde test','skull'):'',button('close','Done','check','primary'));break
     case 'guide':
       title='Field guide';size='wide'
-      body=`<details class="dataGuide"><summary>Local data, sharing and co-op</summary>
+      body=`${glossaryPanel()}<details class="dataGuide"><summary>Local data, sharing and co-op</summary>
           <p>Saved games lists local survivors. Export before clearing browser data or moving the file. A backup includes your seed, location, notes, inventory and progress. Delete removes the selected local survivor. Downloads stay on your device until you remove them.</p>
           <p>Settings → Reset restores preferences. Clearing site data also removes local saves and room access. Keep private invitations and return links somewhere safe.</p>
           <p>Copy view shows the link first. Photos save the visible scene as a JPEG. Settings → Browser &amp; diagnostics previews a file you can choose to share. This game does not send telemetry.</p>
@@ -458,13 +456,13 @@ export function panel(app){
         </details>
         <p style="margin-bottom:12px">Find the marked supplies, take a fuse and a battery to the mast and keep the signal alive. Infected follow sight and sound. Break their line of sight or throw a lure to slip away.</p>
         <p style="margin-bottom:12px">With empty hands, face the infected and raise your guard just before contact. Strike when the counter prompt appears. A shove makes space at the cost of stamina.</p>
-        <p style="margin-bottom:12px">Open Tab to edit your action bar. Drag an item onto a slot or select it and press the slot key. Drag between slots to swap them. Right-click a slot or press Shift and its key to clear it. New weapon pickups fill empty slots from left to right. Dimmed items keep their keys until you clear them or restock.</p>
-        <p style="margin-bottom:12px">Open Tab → Armoury to search 190 new weapons, turn each model and compare handling. With the playtest kit, borrow one selection at a time. In regular play you can equip finds from your pack. Choosing a throwable assigns it to G. An explosion can hurt you and nearby infected. In a car, G always controls the hazard lights.</p>
-        <p style="margin-bottom:12px">Choose an optic below the model in the Armoury. Compatible guns accept a red dot, 4× or 8× scope. Select Iron to remove it. Each gun remembers your choice. End toggles the sight and Page Down toggles shoulder aim. Settings → Hold and toggle controls changes how the right mouse button and Y work.</p>
-        <p style="margin-bottom:12px">${settings.toggleBreath?'Press Shift to steady your aim. Press it again to relax.':'Hold Shift while aiming to steady your aim. Release it to catch your breath.'} You can hold your breath for up to eight seconds. This uses energy. The bar above your ammo shows how much breath remains. Wait for recovery when it runs out.</p>
-        <p style="margin-bottom:12px">The pouch total includes every ready slot. R refills the current slot from the spare pool. Sprinting, dodging or switching gear interrupts the refill.</p>
+        <p style="margin-bottom:12px">Open your backpack with ${cap('quickPack')} to edit your action bar. Drag an item onto a slot or select it and press the slot key. Drag between slots to swap them. Right-click a slot to clear it or use its clear key listed under Controls. New weapon pickups fill empty slots from left to right. Dimmed items keep their keys until you clear them or restock.</p>
+        <p style="margin-bottom:12px">Open your backpack with ${cap('pack')} and choose Armoury to search the weapon catalogue, turn each model and compare handling. With the playtest kit, borrow one selection at a time. In regular play you can equip finds from your pack. Choosing a throwable assigns it to ${cap('slot13')}. An explosion can hurt you and nearby infected. In a car, ${cap('hazards')} controls the hazard lights.</p>
+        <p style="margin-bottom:12px">Choose an optic below the model in the Armoury. Compatible guns accept a red dot, 4× or 8× scope. Select Iron to remove it. Each gun remembers your choice. ${cap('sight')} toggles the sight and ${cap('shoulderAim')} toggles shoulder aim. Settings → Hold and toggle controls changes how the right mouse button and ${cap('aim')} work.</p>
+        <p style="margin-bottom:12px">${settings.toggleBreath?'Press '+cap('steady')+' to steady your aim. Press it again to relax.':'Hold '+cap('steady')+' while aiming to steady your aim. Release it to catch your breath.'} You can hold your breath for up to eight seconds. This uses energy. The bar above your ammo shows how much breath remains. Wait for recovery when it runs out.</p>
+        <p style="margin-bottom:12px">The pouch total includes every ready slot. ${cap('reload')} refills the current slot from the spare pool. Sprinting, dodging or switching gear interrupts the refill.</p>
         ${controlGuide(settings)}${hr}
-        <p class="note">Search wrecks with E. Apply the handbrake briefly while turning to slide. Release it and steer into the slide to regain grip. Stop beside or inside a working car and press O to store supplies, refuel or use a vehicle repair kit. Loot matches the building, so look for food at cafés and medicine at pharmacies. Use camp items from your backpack to place them in front of you. In a quiet area, sleep in a bed or stop the car and press Shift + O for up to two hours of sleep.</p>
+        <p class="note">Search wrecks with ${cap('use')}. Apply the handbrake briefly while turning to slide. Release it and steer into the slide to regain grip. Stop beside or inside a working car and press ${cap('boot')} to store supplies, refuel or use a vehicle repair kit. Loot matches the building, so look for food at cafés and medicine at pharmacies. Use camp items from your backpack to place them in front of you. In a quiet area, sleep in a bed or stop the car and press ${cap('sleep')} for up to two hours of sleep.</p>
         ${actions(button('credits','Credits','book'),close)}`
       break
     case 'credits':
@@ -502,12 +500,12 @@ export function panel(app){
       }
       const camp=f.caravan?'<div class="vehicleService">'+button('camp:cook','Cook on stove','fire')+
         button('camp:rest','Rest 4 h','camp')+button('camp:pin','Mark camp','map')+'</div>':''
-      const rest=car&&!bike&&g.driving===car.id?button('carSleep','Sleep in car · 2 h','camp','','<kbd>Shift O</kbd>'):''
+      const rest=car&&!bike&&g.driving===car.id?button('carSleep','Sleep in car · 2 h','camp','',cap('sleep')):''
       body=camp+wreckStrip(g,f)+(car?(bike?'':gearStrip(g,car,a))+`<div class="vehicleService">${bike.electric?action('cell','Fit battery','bolt',car.fuel):bike.pedal?'':action('fuel','Refuel +44%','fuel',car.fuel)}${action('service',car.flats?'Repair & patch tyre':'Repair +45%','craft',car.flats?0:car.hp)}${action('wrench','','',car.hp)}${rest}</div>`:'')+
         cooling+jobPanel(g,f)+`<div class="${f.storage?'columns':''}"><section>${f.storage?'<h3>'+storage+'</h3>':''}<div class="list">${displayBag(g,a,'take',context,f)}</div></section>
         ${f.storage?'<section><h3>Backpack · '+g.load.toFixed(1)+' / '+g.capacity.toFixed(1)+' kg</h3><div class="list">'+displayBag(g,g.bag,'stow',context)+'</div></section>':''}</div>`+
         (f.storage?'<p class="note">Select an item to move one, or choose Qty to move an exact amount.</p>':'')+
-        actions(close,button('pack','Backpack','pack','','<kbd>I</kbd>'),f.fitting==='bench'?button('workbench','Craft here','craft'):'',f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary','<kbd>F</kbd>'))
+        actions(close,button('pack','Backpack','pack','',cap('pack')),f.fitting==='bench'?button('workbench','Craft here','craft'):'',f.counter?button('exchange','Trade','box'):'',button('all','Take all','pack','primary',cap('takeAll')))
       break
     }
     case 'pack':return inventory(app)
@@ -581,9 +579,12 @@ export function panel(app){
             button('board','Fast travel','arrow')+button('ride','Ride '+esc(to.ref),'arrow','primary'):
             button('board','Board '+to.kind.toLowerCase(),'arrow','primary'))
       }else{
+        const approach=app.data.approach==='yes'?'Street approach · gradients up to 5%':
+          app.data.approach==='limited'?'Street approach · gradients over 5%':''
         const list=trips.map((t,i)=>'<button class="departure" data-do="trip:'+i+'"><span class="routeTag">'+esc(t.ref||kind)+'</span><span><strong>'+esc(t.name)+'</strong>'+
-          '<small>'+esc(t.direction?'Towards '+t.direction:t.via)+'  ·  '+readableDistance(t.metres)+'</small></span><b>'+duration(t)+'</b>'+icon('arrow',17)+'</button>').join('')
-        body=liftPanel+'<div class="split"><span class="tiny muted">'+trips.length+' destination'+(trips.length===1?'':'s')+'</span><b>'+g.date+'</b></div>'+hr+
+          '<small>'+esc(t.direction&&t.direction!==t.name?'Towards '+t.direction:t.via)+'  ·  '+readableDistance(t.metres)+'</small></span><b>'+duration(t)+'</b>'+icon('arrow',17)+'</button>').join('')
+        body=liftPanel+(approach?'<p class="note">'+approach+'</p>':'')+
+          '<div class="split"><span class="tiny muted">'+trips.length+' destination'+(trips.length===1?'':'s')+'</span><b>'+g.date+'</b></div>'+hr+
           '<div class="list">'+list+'</div>'+actions(close,button('atlas','World atlas','globe'))
       }
       break
@@ -637,7 +638,7 @@ export function panel(app){
     <header><div><div class="eyebrow${id==='map'?' mapSeed':''}">${esc(tag)}</div><h2 id="panelTitle">${esc(title)}</h2></div>
     ${['results','death','error','saving'].includes(id)?'':square('close','x','Close')}</header>${body}</div>`
   if(id==='credits'&&$('packaged-notices'))$('noticeList').append($('packaged-notices').content.cloneNode(true))
-  if(id==='guide')bindControlSearch(panel)
+  if(id==='guide'){bindControlSearch(panel);bindGlossary(panel,settings)}
   if(id==='runtime')app.previewReport()
   if(id==='map')app.map.bind()
   if(id==='garage'&&app.data.tuning)bindBench(app)

@@ -30,9 +30,12 @@ export function railPlatform(tile,f,p,u,y){
   const {layout,number,calls,size}=f.railStop
   const q=basis(p,u),m=tile.base,n=tile.near
   hardstanding(tile,q,u,size)
-  const hub=layout==='interchange',end=layout==='terminus'
+  const hub=layout==='interchange',end=layout==='terminus',halt=layout==='halt'
   const colour=liveries[hash(calls[0].line)%liveries.length]
-  const span=Math.min(size-1,hub?11.8:end?8.6:6.2)
+  // A short branch halt has a lean-to canopy set back from its exposed
+  // edge. The larger interchange can take two pairs of canopy supports.
+  const span=Math.min(size-1,hub?11.8:end?8.6:halt?4.2:6.2)
+  const depth=halt?2.05:3.15,centre=halt?.29:0,roof=q(0,centre)
   const clear=p=>!tile.paths.some(g=>blocksBoarding(g,p,.29))
   const columns=span>9?[-.44,-.18,.18,.44]:[-.41,.41]
   for(const ratio of columns){
@@ -43,21 +46,32 @@ export function railPlatform(tile,f,p,u,y){
     m.pole(foot,base-.08,y+3.23-base,.074,steel,T.metal,8)
     m.pole(foot,base,.48,.115,colour,T.metal,8)
     tile.solid(foot,foot,base,3.08,null,.115)
-    for(const edge of [-1.2,1.2])n.beam(at(foot,y+2.37),at(q(x,edge),y+3.08),.055,steel,T.metal,6)
+    for(const s of [-1,1])n.beam(at(foot,y+2.37),at(q(x,centre+s*depth*.4),y+3.08),.055,steel,T.metal,6)
   }
   // A double-sided, illuminated destination strip is legible from the
   // street as well as the train. Keep the entire entrance at head height.
-  m.box(p,y+3.07,span,.18,3.15,steel,T.metal,u,true)
-  m.box(p,y+3.25,span+.07,.042,3.2,trim,T.metal,u,true)
+  m.box(roof,y+3.07,span,.18,depth,steel,T.metal,u,true)
+  m.box(roof,y+3.25,span+.07,.042,depth+.05,trim,T.metal,u,true)
   const directions=calls.map(c=>c.direction).join(' / ')
+  const name=halt?f.tags.name+' · Halt':f.tags.name
   const title=[number,calls[0].ref,hub?calls.length+' lines':directions].filter(Boolean).join('  ·  ')
   for(const side of [-1,1]){
-    const z=1.43*side
+    const z=centre+(depth*.5-.145)*side
     m.box(q(0,z),y+2.23,span-.12,.94,.135,colour,T.metal,u,true)
     m.box(q(0,z),y+2.18,span-.04,.05,.19,trim,T.metal,u,true)
     tile.label(q(0,z+.072*side),u,y+2.25,span-.36,.47,title,colour,side,null,true)
-    tile.label(q(0,z+.072*side),u,y+2.78,span-.42,.32,f.tags.name,colour,side)
-    n.box(q(0,side*.61),y+3.045,span*.57,.065,.103,0xffefbf,T.light,u)
+    tile.label(q(0,z+.072*side),u,y+2.78,span-.42,.32,name,colour,side)
+    n.box(q(0,centre+side*depth*.19),y+3.045,span*.57,.065,.103,0xffefbf,T.light,u)
+  }
+  if(hub){
+    // Split long lists across the two lines of the hanging departure
+    // board. Read either face from the platform, below the fascia.
+    const split=Math.ceil(calls.length/2)
+    m.box(p,y+2.17,span-.6,.78,.12,steel,T.metal,u,true)
+    for(const side of [-1,1])for(const [i,row] of [calls.slice(0,split),calls.slice(split)].entries()){
+      tile.label(q(0,.063*side),u,y+2.58-i*.37,span-.8,.33,
+        row.map(c=>c.direction).join(' · '),steel,side,null,true)
+    }
   }
   if(end||hub){
     // Gable boards identify the end of a service and the connections at

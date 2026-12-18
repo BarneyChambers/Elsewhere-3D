@@ -164,13 +164,17 @@ A solo save lives in your browser and ends when your survivor dies. Use the same
 
 ## Controls
 
+These are the default US keys. Open **Settings → Keyboard controls** to [change shortcuts or keyboard labels](docs/Play.md#keyboard-controls). **Field guide → Actions, items, settings and game modes** lists your current keys and the items you can find.
+
 | On foot | Action |
 | --- | --- |
-| **WASD** · **Mouse** | Move and look. Click the game to capture the mouse, or drag if capture is off. |
+| **WASD** · **Mouse** or **Arrow keys** | Move and look. Click the game to capture the mouse, or drag if capture is off. |
 | **Shift** · **C** · **Space** | Sprint, crouch, jump or vault. |
 | **E** · **F** | Interact or board a vehicle, toggle the torch. |
-| **Left mouse** · **R** | Attack, reload. |
+| **Left mouse** or **T** · **R** | Attack, reload. |
 | **Right mouse** or **Y** | With a gun, tap to switch between third and first person. Hold to aim over the shoulder. |
+| **End** · **Page Down** | Toggle first person or shoulder aim directly with a gun. |
+| **Backquote** · **Backslash** | Dodge, shove with hands or a blade. |
 | **Tab** or **I** · **B** · **J** | Open inventory, crafting and building, or journal. In a menu, use **Tab** and **Shift + Tab** to move between controls, **Enter** to choose and **Esc** to go back. **I** switches from loot to inventory or closes the inventory. |
 | **M** · **N** · **L** | Local map, world atlas, location details. |
 

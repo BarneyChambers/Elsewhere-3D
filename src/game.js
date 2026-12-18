@@ -1,3 +1,4 @@
+import {keyName} from './key-bindings.js'
 import {choiceKey,choiceIntent,resolveChoices,sideTarget} from './interaction-choice.js'
 import {wrenchGain,crouchNoise} from './skills.js'
 import {connectRelay} from './arrival.js'
@@ -490,7 +491,7 @@ export class Game extends Survival{
     if(this.mode==='horde')return this.round.cleared?{title:'Horde cleared',hint:'Area secure  ·  Round '+this.round.number}:{title:'Outlast the horde',hint:this.round.size-this.horde.count+' down  ·  '+this.horde.count+' active'}
     if(this.mode==='explore'){
       const goal=this.partner?.joined&&companionGoal(this)
-      return goal||{title:'Explore the world',hint:this.partner&&!this.partner.joined?'J  ·  Signal from '+this.partner.name:'Open the atlas to travel'}
+      return goal||{title:'Explore the world',hint:this.partner&&!this.partner.joined?keyName('journal')+'  ·  Signal from '+this.partner.name:'Open the atlas to travel'}
     }
     const m=this.mission,goal=relayGoal(this)
     if(goal)return goal
@@ -837,7 +838,7 @@ export class Game extends Survival{
       if(roadSpeed(v)>1.48||v.airborne){this.message('Stop before getting out');return}
       const room=this.space.room(v.p)
       const spot=recoveryExit??(bike?dismount(this,v):this.space.safeSpot(exitPoint(v),.41,true,5,inGarage(room,v.p)?room:null,this.space.publicFloor(v.p,v.y)?.y))
-      if(!spot){this.message((bike?'No room to dismount':'No room beside the car')+' · Esc for Stuck?',4);return}
+      if(!spot){this.message((bike?'No room to dismount':'No room beside the car')+' · Try Stuck? in Pause',4);return}
       resetCar(v);v.headlights=v.highBeam=false;v.parked=true;this.velocity=[0,0]
       this.driving=null;this.p=spot;this.speed=0;this.y=this.space.ground(spot,v.y)
       this.board=recoveryExit?null:bike?mountBike(this,v,true):v.tumble?null:boarding(this,v,true)
@@ -866,7 +867,7 @@ export class Game extends Survival{
       if(bike){
         this.y=v.y;this.speed=0;this.pitch=this.cockpit?.174:.189
         v.gear=v.manual||1
-        this.message(bike.pedal?'W pedal · Shift sprint · Space brake · Q bell':'W throttle · S brake · V rider view',3)
+        this.message(bike.pedal?'Mounted · Pedal to pick up speed':'Mounted · Apply throttle to pull away',3)
       }
       if(v.incident){delete v.incident;v.signal=0}
       v.parked=false;v.headlights=this.dark||this.torch

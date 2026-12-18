@@ -1,3 +1,4 @@
+import {keyText} from './control-labels.js'
 import {coachPlan} from './coach/plan.js'
 import {isBike} from './cycles/catalogue.js'
 import {benchPanel} from './workshop.js'
@@ -56,7 +57,7 @@ export function garagePanel(app){
   const swap=tour?'<button class="bayAngle" data-do="rigView">'+(rig?'Car only':'Show caravan')+'</button>':''
   const enamel=visiblePaint(v)
   const bay='<div class="bayPreview"><span>'+esc(label+(enamel&&!rig?' · '+paintName(enamel):''))+'</span><small>Drag to rotate</small>'+
-    '<canvas id="bayCar" tabindex="0" aria-label="Vehicle preview. Drag or use left and right to rotate."></canvas>'+swap+'</div>'
+    '<canvas id="bayCar" tabindex="0" aria-label="Vehicle preview. Drag or use '+keyText('modelLeft')+' and '+keyText('modelRight')+' to rotate."></canvas>'+swap+'</div>'
   if(bike){
     const energy=bike.pedal?gauge('Drive','Pedals',''):bike.electric?gauge('Charge',Math.ceil(v.fuel),'%'):gauge('Fuel',esc(tankText(v)),'')
     const service=bike.pedal?'':bike.electric?job('charge','Full recharge','bolt'):job('fill',petrolSpec(v).mpg+' UK mpg rated','fuel')

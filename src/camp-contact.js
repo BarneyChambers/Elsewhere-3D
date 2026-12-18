@@ -1,3 +1,4 @@
+import {keyName} from './key-bindings.js'
 import {dist2} from './geo.js'
 
 // All distances here are metres. A mat contacts feet, a barricade takes a
@@ -35,7 +36,7 @@ export function campHint(g,s){
   if(s.type==='fire'&&s.until>g.clock)return ' · Pack when cold'
   if(s.type==='collector'&&s.litres>=1||s.type==='stash'&&Object.keys(g.cache[s.id]||{}).length)return ' · Empty to pack'
   if(s.type==='bedroll'&&g.shelter?.some(site=>site.id===s.id))return ' · Fixed shelter'
-  return s.type==='collector'&&s.litres>0?' · Shift+E drain & pack':' · Shift+E pack'
+  return s.type==='collector'&&s.litres>0?' · '+keyName('ride')+' drain & pack':' · '+keyName('ride')+' pack'
 }
 
 export function triggerSnare(g,s){

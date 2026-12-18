@@ -1,3 +1,4 @@
+import {keyName} from './key-bindings.js'
 import {button,esc} from './icons.js'
 import {climateAt,celestial,forecast} from './climate.js'
 import {utilityReport} from './household.js'
@@ -39,7 +40,7 @@ export function radioMessage(g){
   const obj=g.objective()
   if(g.mode!=='survival')return obj.title+' · '+obj.hint
   const {sky,degrees}=outlook(g)[1]
-  return obj.title+' · '+obj.hint+' · '+sky+' in 3 h, '+degrees+'°C · J → Field'
+  return obj.title+' · '+obj.hint+' · '+sky+' in 3 h, '+degrees+'°C · '+keyName('journal')+' → Field'
 }
 
 export const noteColours={Camp:'#ffc779',Food:'#b8df83',Water:'#84d9ff',Risk:'#ff9381',Trail:'#d1baff'}

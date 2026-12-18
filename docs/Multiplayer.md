@@ -68,6 +68,7 @@ Press **F8** in a dedicated game to toggle timing, queue, actor and shot diagnos
 node tools/net-load.mjs 50 250 30 300
 node tools/net-load.mjs 100 500 30 90 spread
 node tools/net-sockets.mjs --tls --players 10 --seconds 10 --rtt 100 --jitter 10 --loss 3 --duplicate 5 --survival --restart
+node tools/net-sockets.mjs --tls --players 5 --heap 1536 --survival --together --seconds 8 --rtt 100 --jitter 10 --restore
 node tools/net-sockets.mjs --tls --players 2 --seconds 120 --rtt 250 --jitter 25 --loss 5 --kbps 1200 --sustain --restart
 node tools/net-sockets.mjs --tls --players 50 --heap 2048 --survival --horde 250 --seconds 12 --rtt 100 --jitter 10 --loss 3 --duplicate 5 --restart
 node tools/net-sockets.mjs --tls --players 100 --heap 4096 --survival --horde 500 --together --seconds 12 --rtt 100 --jitter 10 --loss 3 --duplicate 5 --restart
@@ -79,6 +80,10 @@ bash tools/net-loss.sh 5 --players 2 --seconds 12 --survival --restart --rtt 100
 ```
 
 Run the benchmarks from the full checkout on Node 24. The 100- and 200-seat exercises are overload tests for a separate workstation with ample memory. The flat benchmark runs production physics against test geometry. The socket harness starts a loopback world and generates an ephemeral TLS certificate using OpenSSL. Its loss option holds ordered messages for another RTT. The optional horde fixture tops up reachable spawns once at first full attendance. Use --together to wait for every client's terrain before activation. These hooks live only in the load generator.
+
+For a longer street fight add `--defend` to alternate short steps while firing and reloading. Add `--mixed` with three or more dedicated seats to distribute an SMG, a rifle and a pistol across the group. The harness counts accepted and rejected shots and hits per weapon and requires at least one accepted shot from each assigned weapon. A survivor death still stops the test. Use `--sustain` to record memory, pending commands and frame count every ten seconds.
+
+The `--restore` exercise takes an online backup of the disposable room after a successful checkpoint. A separate Node process starts a gateway with a fresh owner key and a clean directory containing the restored database. It admits a guest first, compares each seat's profile, personal inventory and full world data to the snapshot, loads the guest and host into the simulation, then requires a new committed revision. The original and recovery gateways run on the same computer.
 
 The browser benchmark requires Playwright and Chrome. It instruments a copy of the built page in two separate headless WebGL contexts with pointer capture off. Extra seats are bots. Arguments after the filename are duration per condition in seconds, total seats, comma-separated RTTs and optional infected count. A positive count selects Survival and the load fixture. The final shell command uses actual packet drops on loopback in an isolated Linux user and network namespace. It requires unprivileged namespaces, iproute2, iptables with conntrack and statistic, and an accessible Node installation. It exits if the network namespace is shared or anything besides loopback is present. The rule disappears with the namespace. Packet counts include acknowledgements and retransmissions.
 

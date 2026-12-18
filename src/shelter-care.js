@@ -81,13 +81,13 @@ function alert(g,s,message){
 }
 function firstFlame(g,s,at){
   s.stage=1;s.next=at+spread
-  alert(g,s,'Shelter fire · Open J → Shelter')
+  alert(g,s,'Shelter fire · Open Journal → Shelter')
 }
 export function shelterWarning(g){
   if(g.mode!=='survival')return ''
   const s=g.shelter?.find(o=>(o.stage||o.condition<=20)&&near(g,o))
   if(!s)return ''
-  return burning(s)?'Shelter fire · Open J → Shelter':'Repair this shelter before resting · J → Shelter'
+  return burning(s)?'Shelter fire · Open Journal → Shelter':'Repair this shelter before resting · Journal → Shelter'
 }
 export function advanceShelter(g,start){
   if(!g.shelter||g.mode!=='survival'||g.benchmark||g.clock<=start)return

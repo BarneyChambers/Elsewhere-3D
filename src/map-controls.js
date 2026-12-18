@@ -1,5 +1,7 @@
 import {clamp,dist,heading,readableDistance,sub} from './geo.js'
 import {esc} from './icons.js'
+import {bindings} from './key-bindings.js'
+import {ariaKeys,keyText} from './control-labels.js'
 import {$,update} from './hud.js'
 
 // The map always has north at the top, independently of the camera.
@@ -45,7 +47,7 @@ export const mapHint='Choose a place or pin a point on the map. Drag to pan or s
 export function mapControls(){
   return `<div class="mapGrid">
     <div class="mapFrame">
-      <canvas id="fieldmap" tabindex="0" role="group" aria-label="Local street map, north up" aria-describedby="mapKeys mapPosition routestatus" aria-keyshortcuts="ArrowUp ArrowLeft ArrowDown ArrowRight Enter Home Delete">Use the map controls to choose a destination.</canvas>
+      <canvas id="fieldmap" tabindex="0" role="group" aria-label="Local street map, north up" aria-describedby="mapKeys mapPosition routestatus" aria-keyshortcuts="${ariaKeys(['north','west','south','east','pin','home','unpin','zoomIn','zoomOut'])}">Use the map controls to choose a destination.</canvas>
       <span class="mapCursor" aria-hidden="true"></span>
     </div>
     <div id="mapControls" role="group" aria-label="Map navigation">
@@ -58,7 +60,7 @@ export function mapControls(){
         ${arrow('out','−','Zoom out')}${arrow('in','+','Zoom in')}
         <button type="button" data-map="pin" class="button">Pin centre</button>
       </div>
-      <div class="note" id="mapKeys">On the map, move with arrows. Use + / − to zoom, Enter to pin, Home to centre on you and Delete to clear.</div>
+      <div class="note" id="mapKeys">On the map, move with ${['west','north','south','east'].map(keyText).join(' ')}. Use ${keyText('zoomIn')} / ${keyText('zoomOut')} to zoom, ${keyText('pin')} to pin, ${keyText('home')} to centre on you and ${keyText('unpin')} to clear.</div>
       <label>Nearby and saved places<select id="mapPlace"></select></label>
       <button type="button" class="button" id="mapPinPlace" data-map="place">Pin selected place</button>
     </div>
@@ -75,7 +77,7 @@ export class MapControls{
     this.schedule=schedule
     canvas.onkeydown=e=>{
       if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing||e.defaultPrevented)return
-      const action=keys[e.code]
+      const action=keys[bindings.resolve('mapFocus',e)?.code]
       if(!action)return
       e.preventDefault()
       e.stopPropagation()

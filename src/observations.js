@@ -80,7 +80,7 @@ export function noteAnimal(g,seen,photo=false,silent=false){
   }
   if(!photo&&!silent){
     const count=Object.keys(entries).length
-    g.message((first?'Recorded ':'Updated ')+label+'  ·  J / Wildlife  ·  '+count+' of '+speciesOrder.length,3.8)
+    g.message((first?'Recorded ':'Updated ')+label+'  ·  Journal / Wildlife  ·  '+count+' of '+speciesOrder.length,3.8)
     g.sound('page')
     g.onSave()
   }

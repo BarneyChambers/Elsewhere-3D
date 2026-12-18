@@ -61,6 +61,16 @@ export function preparePanel(host,id,returnTo){
   return ()=>restorePanel(host,saved,!same)
 }
 
+// An alternate shortcut has no native Tab action, so move focus explicitly.
+export function movePanelFocus(host,reverse){
+  if(!host||host.hidden)return
+  const items=controls(host)
+  if(!items.length)return
+  const at=items.indexOf(document.activeElement)
+  const next=at<0?(reverse?-1:0):(at+(reverse?-1:1))%items.length
+  items.at(next).focus()
+}
+
 // Tab remains native except at the edge of an open modal. Escape and
 // the visible close action always remain available to leave the sheet.
 export function cyclePanel(host,e){

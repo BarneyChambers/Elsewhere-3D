@@ -1,5 +1,61 @@
 # Multiplayer measurements • 17 December 2026
 
+## Local recovery follow-up · 18 December 2026
+
+On Windows with Node 24.22.3, a Ryzen 9 5950X and 64 GiB of memory, five simulated WSS clients played Survival for eight seconds with 100 ms of added round-trip delay and 10 ms of jitter. All five clients saw all 21 credited deaths among 101 infected. The [restore exercise](Multiplayer.md) captured a 540,672-byte online SQLite snapshot and verified it in 76 ms. A fresh gateway process on the same workstation opened only the restored world directory. A guest rejoined first. All five profiles, personal states and shared data matched the snapshot, including the 21 deaths. Loading the guest and host through terrain generation and committing revision 8 from revision 7 took 13.816 seconds including gateway startup and the other three seat checks.
+
+These timings include concurrent local workloads. The exercise checks data integrity and recovery on one computer. Recovery after a physical host loss and recovery times on deployment hardware remain unverified.
+
+## Local population checks · 18 December 2026
+
+Short 50-seat Survival runs reached the requested 10 snapshots per second after the simulation and transport changes. The local 100- and 200-seat trials still overloaded the simulation. These figures describe simulated clients on one Windows workstation. They establish neither a production population limit nor a rendering budget.
+
+The same Ryzen 9 5950X workstation ran the Node 24.22.3 gateway, simulation, atlas and loopback WSS clients. Each run used the Rye seed, nonce 2, 30 Hz simulation, a 10 Hz snapshot target and 25 Hz client controls. The clients waited for everyone to load before activating together. Reachable infected were topped up once, then normal combat reduced their number. All reported deaths reached every client. Each run tested a checkpoint and guest rejoin.
+
+| Build and run | Seats | Seconds | Peak infected | Deaths | Snapshots per seat/s | p95 frame gap, ms | p95 input acknowledgement, ms | Peak RSS, MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline A | 50 | 15 | 256 | 60 | 6.49 | 374.41 | 519.61 | 2,357 |
+| Baseline B | 50 | 15 | 256 | 55 | 6.45 | 409.94 | 624.88 | 2,232 |
+| Updated A | 25 | 15 | 252 | 107 | 10.00 | 121.10 | 124.59 | 948 |
+| Updated B | 25 | 15 | 252 | 107 | 10.00 | 116.54 | 124.37 | 953 |
+| Updated A | 50 | 15 | 256 | 139 | 10.04 | 133.15 | 138.67 | 1,512 |
+| Updated B | 50 | 15 | 256 | 129 | 10.02 | 125.91 | 134.72 | 1,367 |
+| Updated overload | 100 | 10 | 500 | 125 | 4.40 | 375.32 | 517.04 | 2,547 |
+| Updated overload | 200 | 8 | 1,000 | 189 | 1.87 | 1,413.84 | 1,939.18 | 5,594 |
+
+The two baseline trials used the source after historical cover and before the multiplayer optimizations. The updated trials include the checkpoint, terrain, hearing, partition, interaction and frame encoding changes plus vehicle and peer motion. Both used Atlas `b0c10db`. Each trial ran separately. Over these eight trials, total host CPU use sampled once a second had a median between 14% and 23% per trial. At least 16 GiB remained available. Peak resident memory includes the harness and its workers. A finite measurement interval can include an extra snapshot at a boundary.
+
+At 50 seats the last observed checkpoint took 154.65 and 152.80 ms in the baseline and 26.11 and 23.59 ms in the updated runs. The host's p95 observed simulation step fell from 62.24 and 66.65 ms to 23.11 and 19.49 ms. These are observations from host frames, so they can miss intervening worker ticks. The 200-seat run had only 14 such samples. Replication batches grew with missed ticks, which left the 100- and 200-seat rooms far below target even with free system memory.
+
+Reproduce the four workloads from the full checkout with OpenSSL available. The 100- and 200-seat commands are short overload checks for a workstation with spare memory.
+
+```sh
+node tools/net-sockets.mjs --tls --survival --together --sustain --players 25 --horde 250 --seconds 15 --heap 3072
+node tools/net-sockets.mjs --tls --survival --together --sustain --players 50 --horde 250 --seconds 15 --heap 3072
+node tools/net-sockets.mjs --tls --survival --together --sustain --players 100 --horde 500 --seconds 10 --heap 4096
+node tools/net-sockets.mjs --tls --survival --together --sustain --players 200 --horde 1000 --seconds 8 --heap 8192
+```
+
+### Formation defence with latency
+
+The first 90-second attempt used continuous forward motion and ended after 9,086 frames when a survivor died. Two further trials kept the group on the street with alternating short steps. The movement change left the combat rules and death check intact. The commands below simulate 100 ms RTT with 10 ms jitter, a further ordered delay on 3% of messages and 5% duplication. These are application delays on loopback.
+
+```sh
+node tools/net-sockets.mjs --tls --survival --together --sustain --players 50 --horde 250 --seconds 90 --heap 3072 --defend --rtt 100 --jitter 10 --loss 3 --duplicate 5 --restart
+node tools/net-sockets.mjs --tls --survival --together --sustain --players 50 --horde 250 --seconds 90 --heap 3072 --defend --mixed --rtt 100 --jitter 10 --loss 3 --duplicate 5 --restart
+```
+
+Both groups reached 250 infected and finished with 79 active. Each delivered 10.00 snapshots per seat per second. All 50 clients observed all 170 credited deaths in each trial. All deaths persisted across restart. The guest rejoined in 638 and 601 ms respectively. Percentiles use the last 65,536 samples of each metric when that limit is reached.
+
+| Weapons | Frames | Accepted shots | Remote shot events | p95 frame gap, ms | p95 input acknowledgement, ms | p95 shot result, ms | Peak RSS, MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| SMG | 44,998 | 9,600 of 9,600 | 470,400 | 172.40 | 293.92 | 299.55 | 2,090 |
+| SMG, rifle and pistol | 45,015 | 9,493 of 9,500 | 465,157 | 173.59 | 293.85 | 302.49 | 2,085 |
+
+The mixed trial accepted 3,230 SMG, 3,223 rifle and 3,040 pistol shots. Four rifle shots met an empty magazine and three arrived during reload. The simulation heap rose from 767 MiB at 10 seconds to 1,489 MiB at 90 seconds. These short tests leave longer-term memory behaviour, sustained initial horde density, moving vehicles and indoor combat open.
+
+## Earlier network results
+
 Unless specified, local tests used Windows, Node 24.22.3, Ryzen 9 5950X (32 logical processors) and 64 GiB RAM. The dedicated server uses 30 Hz simulation and 10 Hz snapshots unless labelled. Triples give p50, p95 and p99 in milliseconds. A completed run measures that workload only. Local tests shared one PC between clients, server and load generator. The Vultr trials are identified separately.
 
 ## What to plan for

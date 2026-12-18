@@ -1,7 +1,7 @@
 {
   "format": "atlas-survey/1",
-  "source": "100ff81f81335b51698611b214b3f38662be03fe",
-  "generator": "09534a1640958147b2492fdc9dbcb1eaeadf9dfb922ca0fed61d200b77c7c529",
+  "source": "f600874e42bbe797f5ee3977d6f2367d631fc331",
+  "generator": "cbfa5c483a8b8062f13ecf9480e48863dab8b8d1663511e8dc402c9bedf99d05",
   "tolerance": {
     "xy": 0.005,
     "segment": 0.02,
@@ -11,7 +11,7 @@
   },
   "coverage": {
     "physical": 138,
-    "visual": 218,
+    "visual": 220,
     "inspection": 133,
     "unsupported": 3
   },
@@ -40,6 +40,7 @@
         "landform",
         "length",
         "level",
+        "local_ref",
         "location",
         "maritime",
         "meadow",
@@ -84,6 +85,7 @@
         "natural=shingle",
         "office=customs",
         "railway=monorail",
+        "railway=platform_edge",
         "railway=switch",
         "service=siding",
         "service=spur",
@@ -180,6 +182,7 @@
       "length": 1,
       "level": 4,
       "lit": 1,
+      "local_ref": 28,
       "location": 33,
       "man_made": 61,
       "maritime": 7,
@@ -219,7 +222,7 @@
       "public_transport": 147,
       "railway": 102,
       "ramp": 1,
-      "ref": 170,
+      "ref": 175,
       "religion": 53,
       "roof:height": 170,
       "roof:material": 174,
@@ -236,7 +239,7 @@
       "step_count": 2,
       "subway": 28,
       "surface": 197,
-      "tactile_paving": 119,
+      "tactile_paving": 125,
       "theatre:genre": 1,
       "tidal": 56,
       "to": 9,
@@ -250,8 +253,8 @@
       "water": 146,
       "waterway": 78,
       "wetland": 20,
-      "wheelchair": 2,
-      "width": 140
+      "wheelchair": 30,
+      "width": 143
     },
     "values": {
       "access=agricultural": 23,
@@ -417,7 +420,8 @@
       "public_transport=platform": 144,
       "public_transport=station": 57,
       "railway=monorail": 4,
-      "railway=platform": 29,
+      "railway=platform": 28,
+      "railway=platform_edge": 28,
       "railway=rail": 78,
       "railway=station": 57,
       "railway=subway": 47,
@@ -526,7 +530,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "2d19479bcd2e560feb8fed9b975a8dc6297cd5afc5ac694a440605a3449b391e"
+        "digest": "b6862a0291b345c0bc5a21c4930983bf0335e7679bc8feeb71a5d519bcf4a13f"
       },
       {
         "name": "stairs",
@@ -704,14 +708,14 @@
         "name": "rail",
         "counts": {
           "point": 207,
-          "line": 217,
+          "line": 218,
           "area": 241,
           "holes": 25,
-          "lines": 209
+          "lines": 210
         },
         "heightError": 0,
         "refits": [],
-        "digest": "12f09f248a157d71ab85935c26f82f5f00976096818199414fdea95fdd9f9ba5"
+        "digest": "3ff786a4877d465c6fe29db8ec887482fdab9e5e93ba089d99df3edbc3a97202"
       },
       {
         "name": "ocean",
@@ -826,7 +830,7 @@
         },
         "heightError": 0,
         "refits": [],
-        "digest": "8ea338eae2060a4a569e7607ad86267f25be6e268695df1db7d5e098005eccce"
+        "digest": "a0cf32c55240f8546c5a42ca3a6bba1f1bf92c5ac185d8fa8cca6876ba1e096f"
       },
       {
         "name": "forest",
@@ -1060,7 +1064,7 @@
             0.332
           ]
         ],
-        "digest": "2d2e7dda79d306152f0dfc072412007a1849e71a3e35002a69d57b83879e78fc"
+        "digest": "028cec115c973403cab0fd64bd4370766297041815fa380755d2f9f189d5fb80"
       },
       {
         "name": "viaduct",
@@ -1194,7 +1198,7 @@
             0.405
           ]
         ],
-        "digest": "3cfa74350b1e39b94f754995ee0c48fba7966643c8d687eb846369adf8c88b80"
+        "digest": "c97531e9282d01deae89543fb95cf935c71bd36a91798edad0c8915a2583041a"
       },
       {
         "name": "rotating-3",
@@ -1288,6 +1292,7 @@
         "level": 2,
         "line": 1,
         "lit": 5,
+        "local_ref": 1,
         "location": 57,
         "man_made": 27,
         "material": 22,
@@ -1329,7 +1334,7 @@
         "recycling:paper": 1,
         "recycling:plastic": 1,
         "recycling_type": 3,
-        "ref": 110,
+        "ref": 111,
         "religion": 2,
         "residential": 1,
         "roof:height": 74,
@@ -1350,7 +1355,7 @@
         "subway": 4,
         "surface": 169,
         "switch": 1,
-        "tactile_paving": 13,
+        "tactile_paving": 14,
         "tidal": 17,
         "to": 12,
         "tourism": 38,
@@ -1370,8 +1375,8 @@
         "water": 87,
         "waterway": 65,
         "wetland": 10,
-        "wheelchair": 2,
-        "width": 125
+        "wheelchair": 3,
+        "width": 126
       },
       "values": {
         "access=customers": 72,
@@ -1541,6 +1546,7 @@
         "railway=light_rail": 2,
         "railway=monorail": 16,
         "railway=platform": 1,
+        "railway=platform_edge": 1,
         "railway=rail": 11,
         "railway=station": 9,
         "railway=subway": 45,

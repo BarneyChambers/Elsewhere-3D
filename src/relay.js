@@ -1,3 +1,4 @@
+import {keyName} from './key-bindings.js'
 import {add,sub,unit,facing,dist,dist2,dot,random,hash,heading,readableDistance} from './geo.js'
 import {withinReach} from './vicinity.js'
 
@@ -29,7 +30,7 @@ export function relayGoal(g){
   const m=g.mission,plan=m?.phase<2&&supplies(g)
   const remote=remoteSignal(g,plan)
   if(remote)return {title:m?'Relay out of range':'Find a signal',
-    hint:remote.retune?'J  ·  Tune a local relay':'J  ·  Locate the active relay'}
+    hint:keyName('journal')+(remote.retune?'  ·  Tune a local relay':'  ·  Locate the active relay')}
   if(!plan)return
   const {missing,cached,p}=plan
   if(!missing.length)return {title:'Restore the relay',hint:'Install the fuse and battery',p}
@@ -38,7 +39,7 @@ export function relayGoal(g){
     return {title:'Collect '+describe(cached),hint:(m.cacheName||'Relay supplies')+
       (rest.length?' · Mast has '+describe(rest):''),p}
   }
-  return {title:'Recover '+describe(missing),hint:'E  ·  Mast service panel  ·  J for details',p}
+  return {title:'Recover '+describe(missing),hint:keyName('use')+'  ·  Mast service panel  ·  '+keyName('journal')+' for details',p}
 }
 
 // Only the journal needs this search. Keep the HUD focused on a guaranteed
@@ -73,7 +74,7 @@ export function relayNote(g){
       const source=storedPart(g,id)
       if(source)lines.push((id==='cell'?'Battery':'Fuse')+' · '+source+'.')
     }
-    lines.push('The mast has '+describe(rest)+'. Press E at the mast to open the service panel. Its spares stay there. Press E again to start the broadcast.')
+    lines.push('The mast has '+describe(rest)+'. Press '+keyName('use')+' at the mast to open the service panel. Its spares stay there. Press '+keyName('use')+' again to start the broadcast.')
   }
   return lines.join(' ')
 }
@@ -130,7 +131,7 @@ export function installRelay(g){
     m.spares??={}
     for(const id of missing)m.spares[id]=true
     g.checkMission()
-    g.message('Found '+describe(missing)+' in the mast · E to start broadcast',5)
+    g.message('Found '+describe(missing)+' in the mast · Interact again to start broadcasting',5)
     g.sound('radio')
     return false
   }

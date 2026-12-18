@@ -52,7 +52,7 @@ export function shiftGear(g,dir=0){
   if(!v.manual){
     v.manual=gearFor(v.v,v.speedLimit||handling(v).max,v.gear||1)
     v.modified=true
-    g.message('Manual · scroll or press [ ] to shift · X for auto',2.51)
+    g.message('Manual · Shift with the gear keys or scroll',2.51)
     if(!dir)return true
   }
   const desired=v.manual+Math.sign(dir)

@@ -24,6 +24,21 @@ label.setting+.note{margin-top:9px}
  .sheet .setting .row{max-width:100%}
 }
 
+/* Keep the field reference readable as a narrow, enlarged sheet. */
+.fieldGlossary summary{font-weight:600;font-size:21px;padding:7px 0}
+.fieldGlossary summary:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+.fieldGlossary .termQuery{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}
+.fieldGlossary .termQuery label:first-child{flex:1 1 235px}
+.fieldGlossary .termQuery label:last-child{flex:1 0 135px}
+.fieldGlossary .termQuery :is(input,select){display:block;margin-top:4px;width:100%;min-width:0;user-select:text}
+#termList{list-style:none;padding:0;margin:8px 0;user-select:text}
+#termList li{border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:3px 15px;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere}
+#termList li>div{flex:1 1 195px}
+#termList li:focus-visible{outline:2px solid var(--warm);outline-offset:3px}
+#termList li span{color:var(--warm);font-size:16px;display:block}
+#termList li p{flex-basis:100%;margin:0;font-size:17px}
+#termList li kbd{white-space:normal;max-width:100%}
+
 /* Search across the same control names in the field guide and settings. */
 .controlGuide h3{margin-block:20px 12px}
 .controlGuide label{display:block}
@@ -40,6 +55,40 @@ label.setting+.note{margin-top:9px}
 .controlEntry span{display:block;color:#c2cbc6;font-size:16px;margin-top:3px}
 .controlEntry kbd{display:inline-block;white-space:normal;font-size:14px;text-align:center;max-width:100%}
 :root[data-contrast=high] .controlEntry span{color:white}
+
+/* A second native dialog captures just one shortcut. Keep Escape local
+   to the capture so it cannot also close the editor or the pause menu. */
+#panel .button[data-do=keyboard]{width:100%;margin:12px 0}
+#panel dialog.sheet:is(.keyEditor,.keyCapture){
+ position:fixed;margin:auto;color:var(--paper);zoom:var(--menu-scale);width:min(850px,calc(94vw / var(--menu-scale)));
+ max-width:none;max-height:calc(92dvh / var(--menu-scale));padding:clamp(16px,2.1vw,32px);
+ scroll-padding:12px;overflow-wrap:anywhere;user-select:text
+}
+#panel dialog.sheet.keyCapture{zoom:1;width:min(540px,calc(94vw / var(--menu-scale)))}
+.keyCapture:has(#captureStatus:not(:empty)) :is([data-bind=tab],[data-bind=reverse]){display:none}
+.keyEditor::backdrop,.keyCapture::backdrop{background:#030d10c9}
+.keyEditor>header{flex-wrap:wrap;margin:0 0 16px}
+.keyEditor>header h2{margin-top:0;font-size:33px}
+.keyEditor .controlGuide{margin-top:14px}
+.keyEditor .setting{margin-top:8px}
+#keyNotice:not(:empty),#captureStatus:not(:empty){margin:10px 0;background:#102a2b;border-left:3px solid var(--warm);padding:10px 14px}
+.bindingRow,.bindingKeys{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bindingRow{border-top:1px solid var(--line);padding:10px 0;justify-content:space-between}
+.bindingRow>div:first-child{flex:1 1 200px;min-width:0}
+.bindingRow span{display:block;font-size:16px;color:#c2cbc6}
+.bindingKeys button{color:var(--paper);text-align:center;padding:7px 9px;min-height:38px;max-width:100%;background:#050c0d66;border:1px solid #78857e}
+.bindingKeys button[data-key-slot]{font:500 15px/1.4 Mono,monospace;min-width:85px}
+.bindingKeys button:hover:not(:disabled),.bindingKeys button:focus-visible{background:#304248}
+.bindingRow.changed [data-key-slot]{border-color:var(--warm);color:var(--warm)}
+.keyCapture h3,.keyCapture p{margin:10px 0}
+#listenKey{background:#102321;color:var(--warm);font-weight:600;text-align:center;padding:16px;margin:18px 3px 14px}
+#listenKey:focus{outline:2px solid var(--warm);outline-offset:2px}
+#panel :is(.keyEditor,.keyCapture) .actions{flex-wrap:wrap}
+#panel .keyCapture .button{padding:10px}
+:root[data-contrast=high] #panel :is(.keyEditor,.keyCapture){background:#020d14;border-color:white}
+:root[data-contrast=high] #panel .bindingRow span{color:white}
+:root[data-contrast=high] #panel .bindingKeys button{border-color:white}
+#panel .slot b.longKey,#hud .slot b.longKey{left:0;right:0;text-align:center;letter-spacing:-.06em;background:#08140ef2;font-size:11px}
 
 /* Use the available sheet width, including narrower desktop windows. */
 :where(:root[data-text]:not([data-text="100"])){

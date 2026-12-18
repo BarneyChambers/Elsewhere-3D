@@ -6,7 +6,7 @@ export const equipment=[
   ['chains','Snow chains',2.7,'car',12,'Better grip in deep snow. Top speed falls to 76 km/h and dry roads feel rough. Remove in the boot menu.','Fit chains'],
   ['wax','Touring wax',.21,'drop',5,'Polish away mud and protect the finish for 8 km.','Polish'],
   ['airhorn','Twin air horns',1.34,'sound',10,'A louder blast on Q draws infected from further away. Remove in the boot menu.','Fit horns'],
-  ['handbook','Driver’s handbook',.18,'book',7,'Read to unlock live wheel loads, slip and suspension travel. Shift + P toggles the instruments while driving.','Study'],
+  ['handbook','Driver’s handbook',.18,'book',7,'Read to unlock live wheel loads, slip and suspension travel. Toggle the wheel instruments while driving.','Study'],
   ['dice','Fuzzy dice',.05,'car',4,'Hang two lucky dice from the rear-view mirror. Watch them swing as the car corners.','Hang dice'],
   ['pine','Pine freshener',.024,'tree',2,'The scent has long since faded. Hang from the mirror of a car you like.','Hang pine'],
   ['eightball','Lucky eight ball',.104,'car',6,'A little black charm for the rear-view mirror. The paint is worn off one side.','Hang charm']

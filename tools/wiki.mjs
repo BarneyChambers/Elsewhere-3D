@@ -3,6 +3,8 @@ import {createServer} from 'node:http'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {join} from 'node:path'
 import {items,recipes,preparations,skills} from '../src/items.js'
+import {playGlossary} from '../src/play-glossary.js'
+import {KeyBindings} from '../src/key-bindings.js'
 import {trades,deposits} from '../src/trade-goods.js'
 import {ingredients,dishes} from '../src/provisions.js'
 import {range} from '../src/range.js'
@@ -89,6 +91,28 @@ function itemPage(item,jobs){
     body:[item.note||item.name],facts,links,related:[...related]}
 }
 
+// The wiki runs independently of a survivor and its device preferences.
+function referencePages(){
+  const groups=new Map()
+  for(const term of playGlossary({},new KeyBindings())){
+    if(term.kind==='Item')continue
+    const actions=term.kind==='Action',mode=term.kind==='Mode'
+    const title=mode?'Game modes':term.section
+    const id='reference-'+slug(term.kind+'-'+title)
+    if(!groups.has(id))groups.set(id,{
+      id,title,group:actions?'Controls':mode?'Modes':'Settings',
+      subtitle:actions?'Default US keys':mode?'New game':title==='Survival settings'?'New survivor':'This device',
+      body:[actions?'In the game, open **Field guide → Controls** for your assigned shortcuts. Change them under **Settings → Keyboard controls**.':
+        mode?'Choose a mode in **New game**. Each survivor has a separate save.':
+          title==='Survival settings'?'Set these options in **New game → Survival**. They stay with this survivor.':
+            'Open **Settings** before starting or from Pause. These choices stay on this device.'],
+      facts:[],links:[link('src/play-glossary.js'),link(actions?'src/control-actions.js':'src/panels.js'),link('tests/play-glossary.test.mjs')]
+    })
+    groups.get(id).facts.push([term.name,[term.shortcut,term.note].filter(Boolean).join(' · ')])
+  }
+  return [...groups.values()]
+}
+
 export function pages(){
   const rows=[]
   let group,page
@@ -100,6 +124,7 @@ export function pages(){
     }else if(line.startsWith('['))page.links.push(...sources(line))
     else if(line.trim())page.body.push(line)
   }
+  rows.push(...referencePages())
   const roster=JSON.parse(read('docs/Zombie-outfits.json'))
   const jobs=outfitRows(roster,items)
   const references=(...files)=>files.map(f=>link(f))

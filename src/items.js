@@ -56,12 +56,12 @@ med('vaultSerum','Trauma capsule',.19,
   'Sealed in the lowest reserve. Restores 75 health, stops bleeding and clears infection.',
   {exclusive:'reserve40',value:28,heal:75,bleed:100,infection:100,pain:65})
 for(const [id,name,w,note,icon='box'] of [
-  ['cloth','Spare cloth',.12,'A dry strip of cotton.'],['scrap','Scrap metal',.34,'Workshop salvage.'],['wood','Timber',.62,'Patch a broken window with E or build shelter and storage.','tree'],
+  ['cloth','Spare cloth',.12,'A dry strip of cotton.'],['scrap','Scrap metal',.34,'Workshop salvage.'],['wood','Timber',.62,'Patch a broken window up close or build shelter and storage.','tree'],
   ['wire','Wire',.13,'Useful for repairs.'],['tape','Duct tape',.13,'Binds fragile materials.'],['cell','Battery',.18,'Recharges a torch or radio. Powers a fridge for 12 hours during an outage.','bolt'],
   ['fuse','Relay fuse',.08,'A spare part for the emergency relay.','bolt'],['radio','Handheld radio',.42,'Use it to check the emergency broadcast.','radio'],
   ['empty','Empty bottle',.06,'Refill near water or a collector.','drop'],['fuel','Fuel can',1.4,'Refuel a vehicle beside its door.','fuel'],
   ['seed','Vegetable seeds',.02,'Sow in a garden plot.','tree'],['herbs','Wild herbs',.05,'For tea and salve.','tree'],
-  ['thread','Twine',.09,'A strong binding.'],['soap','Soap',.13,'For clean bandages and washing clothes.'],['book','Field manual',.29,'Learn a permanent lesson in J → Trades, choose a focus in J → Skills or read for a random skill. Focus earns 50% more for at least four hours.','book'],
+  ['thread','Twine',.09,'A strong binding.'],['soap','Soap',.13,'For clean bandages and washing clothes.'],['book','Field manual',.29,'Learn a permanent lesson in Journal → Trades, choose a focus in Journal → Skills or read for a random skill. Focus earns 50% more for at least four hours.','book'],
   ['service','Vehicle repair kit',1.12,'Restore 45% condition and patch one puncture beside a stopped vehicle.','craft'],
   ['parts','Electronic parts',.21,'Components for a radio or an emergency fuse.','bolt'],
   ['lure','Noise lure',.25,'Throw to distract the infected.','sound'],['worms','Bait',.04,'Attracts fish.','food'],
@@ -179,7 +179,7 @@ item('grenade','Orchard grenade','Supplies',.19,'lure',{note:'A battered green s
 for(const {id,preset,name} of costumes){
   const mass=Math.round(stats(dress(preset)).weight*100)/100
   item(id,name,'Equipment',mass,'pack',{costume:preset,value:35,action:'Wear costume',
-    note:'Super rare fancy dress from a fallen infected. Keep the set in your pack to wear it or mix its pieces in J → Condition → Wardrobe.'})
+    note:'Super rare fancy dress from a fallen infected. Keep the set in your pack to wear it or mix its pieces in Journal → Condition → Wardrobe.'})
 }
 for(const [id,{name,mass,note,category}] of Object.entries(blades)){
   item(id,name,'Equipment',mass,'bolt',{slot:'blade',note:category+' · '+note})

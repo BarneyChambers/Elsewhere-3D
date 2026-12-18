@@ -1,16 +1,18 @@
 import {items} from './items.js'
 import {slotCodes} from './control-actions.js'
-import {quickCode,quickLabel} from './field-kit.js'
+import {quickCode} from './field-kit.js'
+import {keyLabel} from './key-bindings.js'
 
 // Bindings are references, never additional inventory. Only a null entry
 // is free for a pickup. A depleted binding stays put for the next refill.
 export const actionKeys=slotCodes
-export const keyCaps=['1','2','3','4','5','6','7','8','9','0','−','=','G']
+export const slotLabel=index=>actionKeys[index]&&keyLabel('slot'+(index+1))
+export const keyCaps=actionKeys.map((_,i)=>slotLabel(i))
 const supplies=new Set(['service','cell','radio','book','token','lure','fuel','line','empty','rag','seed'])
 export const canUse=i=>!!i&&!i.ingredient&&(i.group!=='Supplies'||i.throwable===true||supplies.has(i.id))
 export const bindable=id=>id==='torch'||id==='grenade'||typeof id==='string'&&Object.hasOwn(items,id)&&canUse(items[id])
 export const actionName=id=>id==='torch'?'Torch':items[id]?.name||'Empty'
-export const binding=(g,id)=>g.actionBar?keyCaps[g.actionBar.indexOf(id)]:quickLabel(id)
+export const binding=(g,id)=>slotLabel(g.actionBar?g.actionBar.indexOf(id):actionKeys.indexOf(quickCode[id]))
 const handItem=id=>items[id]?.slot==='gun'||items[id]?.slot==='blade'
 
 export function validBar(bar){
@@ -57,7 +59,7 @@ export function riskyShortcut(g,index,shift=false){
 export function useAction(g,index){
   if(g.dead||g.health<=0||g.flight||g.board||g.pilot||g.trainTrip)return false
   const id=g.actionBar[index]
-  if(!id){g.message('Empty slot · assign an item in Tab',1.5);return false}
+  if(!id){g.message('Empty slot · assign an item in your backpack',1.5);return false}
   if(id==='torch'){g.toggleLight();return true}
   if(id==='grenade'||items[id]?.throwable)return g.effects.throw(g,id)
   if(!g.bag[id]){g.message('Out of '+actionName(id),1.5);return false}

@@ -1,4 +1,5 @@
 import {noteColours} from './field-log.js'
+import {bindings} from './key-bindings.js'
 import {MapControls,mapControls,mapHint,relativePlace} from './map-controls.js'
 import {carName,registration} from './motor-record.js'
 import {fuelPercent} from './petrol.js'
@@ -112,6 +113,7 @@ export class Atlas{
     // Keep seed text out of the HTML. srcdoc also works inside a local file
     // and in embedded browsers that suppress navigation to blob documents.
     frame.dataset.viewport=new URLSearchParams({seed,x:p[0],y:p[1],z:16.5})
+    frame.dataset.closeKeys=[...bindings.map.get('atlas'),...bindings.map.get('back')].join(' ')
     frame.dataset.link=['https:','http:'].includes(location.protocol)?location.origin+location.pathname:''
     frame.srcdoc=viewerSource
   }

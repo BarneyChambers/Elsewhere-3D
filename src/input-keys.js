@@ -1,0 +1,104 @@
+import {controlActions} from './control-actions.js'
+import {bindings} from './key-bindings.js'
+import {movePanelFocus} from './panel-focus.js'
+
+export function playContext(g){
+  if(g.placement)return 'place'
+  if(g.passenger)return 'passenger'
+  if(g.trainTrip)return 'train'
+  if(g.glasses)return 'glass'
+  if(g.pilot)return 'plane'
+  if(g.flight)return 'flight'
+  if(g.driving)return 'car'
+  if(g.equip.gun)return g.focus?'aim':'armed'
+  return 'foot'
+}
+
+export function menuContext(app,target){
+  const id=app.panelId
+  if(id==='pack'){
+    if(target.closest?.('.weaponRoom')){
+      if(target.closest('.opticChoices'))return 'optics'
+      return target.tagName==='CANVAS'?'weaponModel':'armoury'
+    }
+    return target.id==='packActor'?'model':'pack'
+  }
+  if(id==='garage')return target.id==='bayCar'?'garageModel':'garage'
+  if(id==='map')return target.id==='fieldmap'?'mapFocus':'map'
+  if(id==='journal'){
+    if(app.group==='Cars')return target.id==='bayCar'?'carModel':'cars'
+    if(app.group==='Tapes')return 'tapes'
+    return 'journal'
+  }
+  return ['loot','craft','atlas','inspect','photo'].includes(id)?id:'menu'
+}
+
+// Never turn typing, an IME selection or a browser shortcut into a game
+// action. Retain native activation and submission even with alternate keys.
+export function menuActionFor(context,e){
+  if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return
+  if(e.code==='Tab')return controlActions.get(e.shiftKey?'previous':'next')
+  if(context!=='mapFocus'&&(e.code==='Enter'||e.code==='NumpadEnter'))return controlActions.get('confirm')
+  if(e.target?.matches?.('input,textarea,select,[contenteditable]')){
+    const search=context==='armoury'&&['ArrowDown','ArrowUp'].includes(e.code)
+    const typing=e.target.matches('select,textarea,[contenteditable],input:not([type=range]):not([type=checkbox])')
+    if(typing&&!search&&e.code!=='Escape'&&!/^F\d+$/.test(e.code))return
+    if(!typing&&(['Space','Home','End','PageUp','PageDown'].includes(e.code)||e.code.startsWith('Arrow')))return
+  }
+  return bindings.resolve(context,e)
+}
+
+export function navigateMenu(host,action,event){
+  if(!action)return false
+  if(action.id==='next'||action.id==='previous'){
+    if(event.code==='Tab')return true
+    event.preventDefault()
+    movePanelFocus(host,action.id==='previous')
+    return true
+  }
+  if(action.id!=='confirm'||['Enter','NumpadEnter','Space'].includes(event.code))return false
+  const el=event.target
+  if(el.matches('button,a[href],summary,input[type=checkbox],input[type=radio]')){
+    event.preventDefault()
+    if(!event.repeat)el.click()
+    return true
+  }
+  return false
+}
+
+// Keep DOM events intact. Only this view, containing the stable command
+// and its semantic modifier, reaches the game and server action handlers.
+export function commandEvent(e,action){
+  return {
+    code:action.code,shiftKey:action.shifted,repeat:e.repeat,timeStamp:e.timeStamp,
+    target:e.target,preventDefault:()=>e.preventDefault()
+  }
+}
+
+// Release the command chosen at keydown, even if Shift, focus or the
+// simulation context changed first. Multiple keys can hold one command.
+export class HeldKeys{
+  constructor(){
+    this.held=new Map()
+    this.counts=new Map()
+  }
+  get size(){return this.counts.size}
+  has(key){return this.counts.has(key)}
+  clear(){this.held.clear();this.counts.clear()}
+  press(physical,code){
+    if(this.held.has(physical))return false
+    this.held.set(physical,code)
+    const count=this.counts.get(code)||0
+    this.counts.set(code,count+1)
+    return count===0
+  }
+  release(physical){
+    const code=this.held.get(physical)
+    if(!code)return
+    this.held.delete(physical)
+    const count=this.counts.get(code)-1
+    if(count){this.counts.set(code,count);return}
+    this.counts.delete(code)
+    return code
+  }
+}

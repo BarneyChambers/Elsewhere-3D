@@ -3,6 +3,9 @@
 // node tools/net-sockets.mjs --tls --players 5 --rtt 100 --jitter 12 --loss 3 --seconds 15 --travel
 // Add --survival --horde 250 (or 500 or 1000) without --travel for a dense infected trial.
 // --together delays activation until the whole group has loaded its terrain.
+// --restore copies an online backup into a clean gateway process and checks all saved seats.
+// --defend alternates short steps on the same street instead of spiralling away from the group.
+// --mixed rotates a sidearm, SMG and rifle through the active seats.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {randomBytes} from 'node:crypto'
@@ -19,7 +22,7 @@ import {stressHorde} from './net-horde.mjs'
 
 const defaults={players:2,seconds:10,rtt:0,jitter:0,loss:0,kbps:0,duplicate:0,hz:30,snapHz:10,heap:1024,seed:17,horde:0}
 const options=Object.fromEntries(Object.keys(defaults).map(k=>[k,{type:'string'}]))
-for(const key of ['tls','legacy','travel','survival','restart','sustain','together'])options[key]={type:'boolean'}
+for(const key of ['tls','legacy','travel','survival','restart','restore','sustain','together','defend','mixed'])options[key]={type:'boolean'}
 const {values}=parseArgs({options})
 for(const [k,v] of Object.entries(defaults)){
   values[k]=Number(values[k]??v)
@@ -31,6 +34,8 @@ const horde=!legacy&&values.survival&&await import('../src/horde-wire.js')
 assert(players>=2&&players<=(legacy?2:200)&&seconds>=2&&seconds<=86400)
 assert(loss<=100&&duplicate<=100&&jitter<=2000&&rtt<=5000)
 assert(!values.survival||!values.travel,'Travel requires Exploration')
+assert(!values.restore||!legacy,'Recovery exercise requires the dedicated gateway')
+assert(!values.mixed||!legacy,'Mixed weapons require individual shot acknowledgements')
 assert(!values.horde||(horde&&[250,500,1000].includes(values.horde)),'--horde requires Survival and 250, 500 or 1000 infected')
 // Replace only the worker constructor imported by this loopback room.
 // No test command, setting or bootstrap is exposed by the shipped gateway.
@@ -196,6 +201,12 @@ async function connect(i,hello){
         if(shot.rejected)report.rejected++
         else report.confirmed++
         if(shot.hit)report.hit++
+        if(values.mixed){
+          const row=report.weaponShots[c.weapon]
+          if(shot.rejected)row.rejected++
+          else row.accepted++
+          if(shot.hit)row.hits++
+        }
         if(shot.down)for(const [id,hp] of shot.targets||[])if(hp===0)kills.add(id)
         report.reasons[shot.reason]=(report.reasons[shot.reason]||0)+1
       }
@@ -261,9 +272,15 @@ async function exercise(){
   if(!legacy)await wait(()=>group.every(c=>(c.peer||c.welcome).online===players),'presence')
   await wait(()=>group.every(c=>c.maxPeers>=players-1),'peer visibility')
   if(values.horde)await wait(()=>report.peakZombies>=values.horde,'requested live infected count')
-  for(const c of group)c.act({cmd:'pack',kind:'selectGun',k:'burst'})
+  const weapons=values.mixed?['burst','falcon','fw003']:['burst']
+  if(values.mixed)report.weaponShots={}
+  for(const c of group){
+    c.weapon=weapons[c.i%weapons.length]
+    if(values.mixed)report.weaponShots[c.weapon]??={accepted:0,rejected:0,hits:0}
+    c.act({cmd:'pack',kind:'selectGun',k:c.weapon})
+  }
   try{
-    await wait(()=>group.every(c=>c.state.pack?.equip.gun==='burst'),'equipment')
+    await wait(()=>group.every(c=>c.state.pack?.equip.gun===c.weapon),'equipment')
   }finally{
     report.preExerciseDeaths=group.filter(c=>c.state.dead).length
   }
@@ -278,21 +295,25 @@ async function exercise(){
     const index=Math.max(cycle+1,Math.floor((now()-startTime)/40))
     cycle=index
     for(const c of group){
-      if(c.state.dead)throw Error('Player died in test workload')
+      if(c.state.dead){
+        report.firstDeath={seat:c.i,second:+((now()-startTime)/1000).toFixed(2)}
+        throw Error('Player died in test workload')
+      }
       const yaw=(index*.026+c.i*.6)%(2*Math.PI)
       const step=index%125,shot=step<74&&step%7===0
       // Exploration interrupts reload to probe empty-magazine rejections.
       // Survival gives reload time to finish before a sprint and jump.
-      const input={w:true,run:sustain?step>=114:step>=75&&step<97,
-        jump:step===(sustain?114:83),focus:step<75}
+      const input=values.defend?{d:step<12,a:step>=41&&step<53,focus:step<75}:
+        {w:true,run:sustain?step>=114:step>=75&&step<97,
+          jump:step===(sustain?114:83),focus:step<75}
       if(legacy&&shot)input.tap=true
-      c.input(input,yaw)
+      c.input(input,values.defend?c.i*.6:yaw)
       if(shot){
         report.fired++
         if(!legacy){
           if(c.shots.size>=64)throw Error('Shot acknowledgements stalled')
           c.shots.set(++c.serial,now())
-          c.act({cmd:'shot',serial:c.serial,id:'burst',view:c.state.seq,focus:true,eye:false,
+          c.act({cmd:'shot',serial:c.serial,id:c.weapon,view:c.state.seq,focus:true,eye:false,
             ...aimAtNearest(c.state,yaw)})
         }
       }
@@ -324,6 +345,8 @@ async function exercise(){
     assert.equal(report.fired,report.confirmed+report.rejected)
     assert(report.confirmed>0,'No accepted shots')
     assert(report.remoteShots>0,'No remote shots')
+    if(values.mixed)for(const [id,row] of Object.entries(report.weaponShots))
+      assert(row.accepted>0,'No accepted shots from '+id)
     if(values.survival){
       report.kills=kills.size
       await pause(rtt+250)
@@ -342,6 +365,8 @@ async function exercise(){
   }
   host.send({type:'save',seq:1})
   await wait(()=>host.saved,'checkpoint')
+  const recovery=values.restore?await import('./net-recovery.mjs'):null
+  const snapshot=recovery&&await recovery.captureRecovery(worldDir,group,kills)
   const guest=group.at(-1),i=guest.i,ammo=guest.state.pack.bag.ammo
   assert(ammo<360,'Guest ammo unchanged')
   guest.close()
@@ -361,6 +386,32 @@ async function exercise(){
     if(values.survival)for(const id of kills)
       assert(Object.hasOwn(reopened.welcome.shared.killed,id),'Missing persisted death')
     report.restored=true
+  }
+  if(snapshot){
+    await stop()
+    const started=now()
+    const transport=tls?{key:await readFile(join(worldDir,'loopback.key')),cert:ca}:null
+    const fresh=await recovery.recoveryServer(snapshot.directory,{serverBuild:build,maxPlayers:players,hz,snapHz,heapMb:heap},transport)
+    try{
+      origin=fresh.origin
+      const first=await connect(i,joinSeat(i))
+      snapshot.verify(first)
+      const owner=await connect(0,{type:'host',hostKey:fresh.hostKey,room:host.welcome.room})
+      snapshot.verify(owner)
+      for(let j=1;j<i;j++)snapshot.verify(await connect(j,joinSeat(j)))
+      assert.equal(snapshot.remaining(),0)
+      await first.play()
+      await owner.play()
+      await wait(()=>first.maxPeers&&owner.maxPeers,'recovered peer visibility')
+      owner.send({type:'save',seq:1})
+      await wait(()=>owner.saved,'new checkpoint on recovered gateway')
+      assert(owner.saved.revision>snapshot.metrics.revision)
+      report.recovery={...snapshot.metrics,seats:players,guestFirst:true,saved:owner.saved.revision,
+        restoreMs:Math.round(now()-started)}
+    }finally{
+      for(const c of clients)c.close()
+      await fresh.close()
+    }
   }
 }
 try{

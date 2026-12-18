@@ -1,0 +1,135 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {bindings} from '../src/key-bindings.js'
+import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,commandEvent} from '../src/input-keys.js'
+import {Effort} from '../src/effort.js'
+import {MapControls} from '../src/map-controls.js'
+
+const event=(code,shiftKey=false,target={})=>({code,shiftKey,target,preventDefault(){this.defaultPrevented=true}})
+test('disjoint play and menu contexts admit the right actions',()=>{
+  const foot={equip:{}},gun={equip:{gun:'pistol'}}
+  const cases=[
+    [foot,'foot'],[gun,'armed'],[{...gun,focus:true},'aim'],[{driving:'bike'},'car'],
+    [{pilot:{}},'plane'],[{flight:{}},'flight'],[{placement:{}},'place'],
+    [{glasses:2},'glass'],[{passenger:true,driving:'car'},'passenger'],[{trainTrip:{}},'train']
+  ]
+  for(const [state,context] of cases)assert.equal(playContext(state),context)
+  for(const [panelId,group,target,want] of [
+    ['new',null,{},'menu'],['garage',null,{id:'bayCar'},'garageModel'],
+    ['pack',null,{id:'packActor'},'model'],['pack',null,{closest:s=>s==='.weaponRoom',tagName:'CANVAS'},'weaponModel'],
+    ['pack',null,{closest:()=>true},'optics'],['journal','Cars',{id:'bayCar'},'carModel'],
+    ['journal','Tapes',{},'tapes'],['journal','Diary',{},'journal'],['map',null,{id:'fieldmap'},'mapFocus']
+  ])assert.equal(menuContext({panelId,group},target),want)
+})
+
+test('a single physical key can send a shifted command without changing the DOM event',t=>{
+  t.after(()=>bindings.load())
+  assert(bindings.assign('heal',0,'Numpad1').ok)
+  const raw=event('Numpad1')
+  const key=commandEvent(raw,bindings.resolve('foot',raw))
+  assert.equal(key.code,'KeyR')
+  assert.equal(key.shiftKey,true)
+  assert.equal(raw.code,'Numpad1')
+  assert.equal(raw.shiftKey,false)
+  key.preventDefault()
+  assert(raw.defaultPrevented)
+  const conditional=event('KeyR',true)
+  const reload=commandEvent(conditional,bindings.resolve('armed',conditional))
+  assert.equal(reload.code,'KeyR')
+  assert.equal(reload.shiftKey,false)
+})
+
+test('release follows the original physical key, last alias and context, including both Shift keys',()=>{
+  const held=new HeldKeys()
+  assert(held.press('KeyW','KeyY'))
+  assert(!held.press('KeyW','KeyT'))
+  assert(!held.press('Numpad2','KeyY'))
+  assert(held.press('ShiftRight','ShiftLeft'))
+  assert(!held.press('ShiftLeft','ShiftLeft'))
+  assert.equal(held.size,2)
+  assert(!held.release('ShiftRight'))
+  assert(held.has('ShiftLeft'))
+  assert.equal(held.release('ShiftLeft'),'ShiftLeft')
+  assert(!held.release('Numpad2'))
+  assert(held.has('KeyY'))
+  assert.equal(held.release('KeyW'),'KeyY')
+  assert.equal(held.size,0)
+  held.press('KeyQ','KeyW')
+  held.clear()
+  assert(!held.has('KeyW'))
+  assert(!held.release('KeyQ'))
+})
+
+test('typed letters and native inputs stay usable after remapping menu shortcuts',t=>{
+  t.after(()=>bindings.load())
+  const input={matches:()=>true}
+  assert(bindings.assign('back',0,'Numpad1').ok)
+  assert(bindings.assign('next',0,'KeyW').ok)
+  assert(bindings.assign('confirm',0,'KeyY').ok)
+  for(const code of ['Numpad1','KeyW','KeyY','KeyJ'])assert(!menuActionFor('journal',event(code,false,input)))
+  assert.equal(menuActionFor('journal',event('Escape',false,input)).id,'back')
+  assert.equal(menuActionFor('journal',event('Tab',false,input)).id,'next')
+  assert.equal(menuActionFor('journal',event('Enter',false,input)).id,'confirm')
+  assert.equal(menuActionFor('journal',event('Numpad1')).id,'back')
+  assert.equal(menuActionFor('journal',event('KeyW')).id,'next')
+  for(const prop of ['altKey','metaKey','ctrlKey','defaultPrevented','isComposing']){
+    assert(!menuActionFor('journal',{...event('Numpad1'),[prop]:true}))
+    assert(!menuActionFor('journal',{...event('Enter'),[prop]:true}))
+  }
+  let activated=0
+  const button={matches:s=>s.startsWith('button'),click(){activated++}}
+  const confirm=event('KeyY',false,button)
+  assert(navigateMenu({},menuActionFor('menu',confirm),confirm))
+  assert.equal(activated,1)
+  assert(confirm.defaultPrevented)
+  assert(!navigateMenu({},menuActionFor('menu',event('Enter')),event('Enter',false,button)))
+})
+
+test('custom focus movement follows visible controls and wraps both ways',t=>{
+  const old=Object.getOwnPropertyDescriptor(globalThis,'document')
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'document',old);else delete globalThis.document})
+  globalThis.document={activeElement:null}
+  const items=[true,false,true].map(visible=>({
+    tabIndex:0,closest:()=>null,getClientRects:()=>visible?[{}]:[],focus(){document.activeElement=this}
+  }))
+  const host={querySelectorAll:()=>items}
+  const step=reverse=>navigateMenu(host,menuActionFor('menu',event('Tab',reverse)),event('KeyT'))
+  step(false)
+  assert.equal(document.activeElement,items[0])
+  step(false)
+  assert.equal(document.activeElement,items[2])
+  step(false)
+  assert.equal(document.activeElement,items[0])
+  step(true)
+  assert.equal(document.activeElement,items[2])
+})
+
+test('shifted movement bindings never turn a shortcut into persistent sprint',()=>{
+  const effort=new Effort(),settings={toggleSprint:true}
+  const g={equip:{},energy:100}
+  effort.press(g,'ShiftLeft',settings)
+  effort.press(g,'KeyW',settings,true)
+  effort.release(g,'ShiftLeft',settings)
+  assert(!effort.on.has('sprint'))
+})
+
+test('map panning uses the active shortcut, leaving native and unrelated commands alone',t=>{
+  const old=Object.getOwnPropertyDescriptor(globalThis,'document')
+  t.after(()=>{
+    bindings.load()
+    if(old)Object.defineProperty(globalThis,'document',old)
+    else delete globalThis.document
+  })
+  globalThis.document={getElementById:()=>null}
+  assert(bindings.assign('north',0,'KeyW').ok)
+  const canvas={},calls=[]
+  const controls=new MapControls({})
+  controls.act=id=>calls.push(id)
+  controls.bind(canvas,()=>{})
+  for(const code of ['ArrowUp','Tab','KeyW','KeyM','Escape','NumpadAdd','Enter','Delete']){
+    const e={...event(code),stopPropagation(){this.stopped=true}}
+    canvas.onkeydown(e)
+    assert.equal(!!e.stopped,!!e.defaultPrevented)
+  }
+  assert.deepEqual(calls,['north','in','pin','clear'])
+})

@@ -10,6 +10,13 @@ const choices={
   learning:['Skill gains',[.5,1,1.5,2,3]],
   population:['Infected presence',[0,.25,.5,.75,1]]
 }
+export const ruleTerms=[
+  ['power',choices.power[0],'Choose when household power shuts off in a new survival run.'],
+  ['water',choices.water[0],'Choose when household water shuts off in a new survival run.'],
+  ['needs',choices.needs[0],'Change how quickly hunger and thirst build up.'],
+  ['learning',choices.learning[0],'Change the skill practice earned from activities.'],
+  ['population',choices.population[0],'Change local infected encounters and reinforcements at the relay.']
+]
 export const journeys={
   'Cross country':{power:5,water:8,needs:1,learning:1,population:1},
   'Open roads':{power:-1,water:-1,needs:.5,learning:2,population:.25},

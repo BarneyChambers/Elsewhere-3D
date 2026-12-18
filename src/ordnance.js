@@ -20,7 +20,7 @@ const rows=[
   ['Breaching charge','Demolition',.48,'breach',143,3.7,1.78,'A short blast can force a nearby closed door.'],
   ['Dynamite','Explosive',.34,'blast',178,5.1,2.31,'A long bouncing arc before a sharp burst.'],
   ['Plastic explosive charge','Explosive',.51,'charge',212,4.8,3.14,'A powerful compact blast with a slower countdown.'],
-  ['Remote-detonated charge','Explosive',.62,'remote',202,5.9,90,'Press G again after it lands to trigger it. Expires after 90 seconds.'],
+  ['Remote-detonated charge','Explosive',.62,'remote',202,5.9,90,'Use its action slot again after it lands to trigger it. Expires after 90 seconds.'],
   ['Timed explosive charge','Explosive',.58,'charge',183,6.3,6,'Emits countdown clicks for six seconds after landing.'],
   ['Rifle grenade','Launched explosive',.33,'lob',154,4.7,2.7,'A quick arc ending in a compact burst.'],
   ['Explosive mortar shell','Launched explosive',.76,'lob',207,6.4,2.9,'A high arc ending in a wide impact.'],

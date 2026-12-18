@@ -1,4 +1,5 @@
 import {reroll} from './coach/selection.js'
+import {keyText} from './control-labels.js'
 import {bikeType,cycleKey,isBike} from './cycles/catalogue.js'
 import {guides,sections,groups,sectionControls,bikeNote,drivetrain,nearBike} from './cycles/book.js'
 import {luggageName} from './cycles/access.js'
@@ -140,7 +141,7 @@ function recordsPage(v){
     const title=r?'Day '+r.day+' · '+r.time+' · '+(distance?'':setupName(r)+' · ')+r.surface+' · '+r.place:tips[i]
     return '<button data-do="motors:trace'+i+'" '+(r?'':'disabled')+'>'+icon('clock',18)+
       '<b>'+tag+'</b><span>'+esc(title)+'</span><strong>'+(r?runValue(key,r.value):'—')+'</strong>'+icon('map',19)+'</button>'
-  }).join('')+'</div><p class="note">Best runs for this '+(distance?'bike':'car')+'. Select a result to map the start. Shift + P shows live readings.</p>'
+  }).join('')+'</div><p class="note">Best runs for this '+(distance?'bike':'car')+'. Select a result to map the start. '+keyText('loads')+' shows live readings.</p>'
 }
 function personal(g,v){
   const here=g.driving===v.id
@@ -281,7 +282,7 @@ export function motorPanel(app,g){
       <div class="carPrint" style="--landscape:${[2,2,3,3,0,1,0,3,1,2][k]}">
         <div class="motorHeading"><strong>${esc(carName(v))}</strong><small>${esc(info)}</small></div>
         ${catalog?'<b class="motorSeal">'+(known?bike?'Ridden':'Driven':'To find')+'</b>':'<b class="motorPlate">'+registration(v)+'</b>'}
-        <canvas id="bayCar" tabindex="0" aria-label="Preview ${esc(carName(v))}. Drag or use left and right to rotate."></canvas>
+        <canvas id="bayCar" tabindex="0" aria-label="Preview ${esc(carName(v))}. Drag or use ${keyText('modelLeft')} and ${keyText('modelRight')} to rotate."></canvas>
         <a class="motorStudio${catalog?'':' personal'}" href="./Motor%20Pool.html${capture}#${esc(link.toString())}" target="_blank" rel="noopener">Motor Pool ↗</a>
         ${catalog?'':'<button class="recordKey" data-do="motors:runs">'+icon(book.runs?bike?.kind||'car':'clock',16)+(book.runs?bike?'Bike details':'Car details':'Road tests')+'</button>'}
         ${catalog?'<span>Drag to rotate</span>':''}

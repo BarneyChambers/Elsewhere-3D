@@ -42,6 +42,9 @@ import {actionKeys,useAction,riskyShortcut} from './action-bar.js'
 import {chooseAmount} from './quantity.js'
 import {moveAmount,takeContainer} from './transfer-plan.js'
 import {rememberPanel,restorePanel,cyclePanel} from './panel-focus.js'
+import {bindings} from './key-bindings.js'
+import {editKeys} from './key-editor.js'
+import {HeldKeys,playContext,menuContext,menuActionFor,navigateMenu,commandEvent} from './input-keys.js'
 import {editAction} from './inventory.js'
 import {holdFocus,liftFocus,pressFocus,releaseFocus,reloadField,toggleAim} from './field-state.js'
 import {Effort,dodgeDirection,doubleDodge,effortDefaults,loadEffort} from './effort.js'
@@ -116,7 +119,8 @@ class App{
     this.dragOnly=params.get('capture')==='off'
     this.sampleGraphics=params.get('profile')==='gpu'
     const savedOptions=read(optionKey,{})
-    this.settings={...defaults,...loadDisplay(savedOptions),...loadEffort(savedOptions)}
+    bindings.load(savedOptions.keyboard)
+    this.settings={...defaults,...loadDisplay(savedOptions),...loadEffort(savedOptions),keyboard:bindings.save()}
     const preference=matchMedia('(prefers-reduced-motion: reduce)')
     this.applyDisplay=()=>applyDisplay(this.settings,preference.matches,document.documentElement)
     this.applyDisplay()
@@ -139,7 +143,7 @@ class App{
     this.prepareSaves()
     this.panelId='';this.game=null;this.playing=false;this.loading=false
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
-    this.input=input();this.keys=new Set();this.testKit=true;this.siege=false;this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
+    this.input=input();this.keys=new HeldKeys();this.testKit=true;this.siege=false;this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
     this.metrics={fps:0};this.last=0;this.prev=0;this.frame=0
     this.frameTimes=new FrameTimes()
     this.fitting=new Fitting()
@@ -1151,8 +1155,19 @@ class App{
       else if(!moveAmount(g,c,k,amount??1,cmd==='stow'))g.sound('deny')
       if(!Object.keys(g.cache[c.id]||{}).length&&!c.storage){g.cleanDrop(c);this.resume()}
       else panel(this)
-    }else if(cmd==='defaults'){Object.assign(this.settings,defaults);this.options();panel(this)}
-    else if(cmd==='mute'){this.settings.mute=!this.settings.mute;this.options('mute')}
+    }else if(cmd==='keyboard'&&this.panelId==='settings'){
+      editKeys($('panel'),this.settings,keyboard=>{
+        this.settings.keyboard=keyboard
+        return write(optionKey,this.settings)
+      },()=>{
+        panel(this)
+        $('panel').querySelector('[data-do="keyboard"]')?.focus()
+      })
+    }else if(cmd==='defaults'){
+      bindings.load()
+      Object.assign(this.settings,defaults,{keyboard:bindings.save()})
+      this.options();panel(this)
+    }else if(cmd==='mute'){this.settings.mute=!this.settings.mute;this.options('mute')}
     else if(cmd==='reportFile'&&this.panelId==='runtime'){
       const a=document.createElement('a')
       try{
@@ -1418,10 +1433,26 @@ class App{
       this.keys.clear();this.input=input();this.wheel.reset();this.dragging=false
       if(this.game){releaseFocus(this.game);this.game.melee.queue=null}
     })
-    addEventListener('keydown',e=>{
-      if(this.graphicsLost&&this.playing&&e.code!=='Escape')return
-      if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)this.audio.unlock()
-      const g=this.game,key=e.code
+    addEventListener('keydown',raw=>{
+      if(raw.defaultPrevented||raw.ctrlKey||raw.metaKey||raw.altKey||raw.isComposing)return
+      if(!raw.repeat)this.audio.unlock()
+      if(this.loading||this.opening||this.panelId==='saving')return
+      const g=this.game
+      let action
+      if(this.playing){
+        if(!g||g.dead)return
+        action=bindings.resolve(playContext(g),raw)
+        if(raw.code==='Tab')raw.preventDefault()
+      }else{
+        if(cyclePanel($('panel'),raw))return
+        action=menuActionFor(menuContext(this,raw.target),raw)
+        const host=this.photo?$('photo'):this.panelId==='atlas'?$('atlas'):this.panelId?$('panel'):$('home')
+        if(navigateMenu(host,action,raw))return
+      }
+      if(!action||this.graphicsLost&&this.playing&&action.id!=='back')return
+      const e=commandEvent(raw,action),key=e.code
+      if(action.id!=='confirm')e.preventDefault()
+      if(e.repeat&&!this.playing&&!this.photo)return
       if(key==='F8'&&this.online?.dedicated&&g){
         e.preventDefault()
         if(!e.repeat)this.online.monitor.toggle()
@@ -1429,9 +1460,7 @@ class App{
       }
       if(!e.repeat&&this.playing&&this.online?.dedicated&&['KeyW','KeyS','KeyA','KeyD','Space'].includes(key))
         this.online.monitor.moveAt=e.timeStamp
-      if(this.loading||this.opening||this.panelId==='saving')return
-      if(!this.playing&&cyclePanel($('panel'),e))return
-      if(g&&!e.repeat&&!g.dead&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&
+      if(g&&!e.repeat&&!g.dead&&
         (this.playing&&!g.flight||this.panelId==='journal'&&this.group==='Tapes')&&
         ['Slash','Semicolon','Quote'].includes(key)){
         e.preventDefault()
@@ -1455,26 +1484,26 @@ class App{
           return
         }
         if(this.panelId==='journal'&&this.group==='Cars'){
-          if(e.target.id==='motorCode'&&key==='Enter'&&!e.isComposing){
+          if(e.target.id==='motorCode'&&key==='Enter'){
             e.preventDefault()
             if(!e.repeat)this.cmd('motors:apply')
             return
           }
-          if(e.target.id==='motorName'&&key==='Enter'&&!e.isComposing){
+          if(e.target.id==='motorName'&&key==='Enter'){
             e.preventDefault()
             if(!e.repeat)this.cmd('motors:name')
             return
           }
-          if(e.target.id==='motorSearch'&&key==='Enter'&&!e.isComposing){
+          if(e.target.id==='motorSearch'&&key==='Enter'){
             e.preventDefault()
             if(!e.repeat)this.cmd('motors:first')
             return
           }
           if(key==='KeyV'&&e.shiftKey&&!e.target.matches('input,select')){if(!e.repeat)this.close();return}
         }
-        if(key==='Enter'&&e.target.id==='noteText'&&!e.repeat&&!e.isComposing){this.cmd('writeNote');return}
+        if(key==='Enter'&&e.target.id==='noteText'&&!e.repeat){this.cmd('writeNote');return}
         if(e.target.matches('input,select,textarea'))return
-        if(this.panelId==='pack'&&!e.repeat&&!e.altKey&&!e.metaKey&&!e.ctrlKey){
+        if(this.panelId==='pack'&&!e.repeat){
           if(key==='KeyF')$('panel').querySelector('[data-inv="all"]')?.click()
           if(key==='KeyB'||key==='KeyJ'){this.show(key==='KeyB'?'craft':'journal');return}
           const index=actionKeys.indexOf(key)
@@ -1484,7 +1513,7 @@ class App{
         if(this.panelId==='loot'&&key==='KeyI'){e.preventDefault();if(!e.repeat)this.show('pack');return}
         if(key==='KeyT'&&this.panelId==='garage'){this.close();return}
         if(key==='KeyO'&&this.panelId==='loot'&&this.data?.vehicle){
-          if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
+          if(e.repeat)return
           if(e.shiftKey&&this.data.vehicle===g.driving)this.cmd('carSleep')
           else this.close()
           return
@@ -1493,11 +1522,8 @@ class App{
         if(this.panelId&&({KeyI:'pack',KeyM:'map',KeyN:'atlas',KeyL:'inspect',KeyB:'craft',KeyJ:'journal'})[key]===this.panelId){e.preventDefault();if(!e.repeat)this.close()}
         return
       }
-      if(!g||g.dead||e.ctrlKey||e.metaKey||e.altKey)return
-      if(key==='Tab'||key==='Space'||key.startsWith('Arrow'))e.preventDefault()
       this.benchmark?.flag('Player input')
-      this.keys.add(key)
-      if(e.repeat)return
+      if(e.repeat||!this.keys.press(raw.code,key))return
       if(g.placement){
         if(key==='Escape'||key==='Tab'){
           e.preventDefault();delete g.placement;this.keys.clear()
@@ -1507,7 +1533,7 @@ class App{
           refreshCamp(g)
         }else if(key==='KeyE'||key==='Enter'){
           e.preventDefault()
-          this.keys.delete(key)
+          this.keys.release(raw.code)
           this.place()
         }
         return
@@ -1538,7 +1564,7 @@ class App{
         }
       }
       if(key==='Escape'&&cancelChoice(g))return
-      this.input.effort.press(g,key,this.settings)
+      this.input.effort.press(g,key,this.settings,raw.shiftKey&&bindings.map.get(action.id).includes('Shift+'+raw.code))
       if(!g.driving&&!g.flight&&!g.pilot&&!g.board){
         if(key==='Backquote'){
           e.preventDefault()
@@ -1571,7 +1597,7 @@ class App{
         if(key==='KeyR'||key==='KeyV')this.lookAt=-Infinity
         return
       }
-      if(key==='KeyB'&&e.shiftKey&&(g.bag.binoculars||g.bag.keeper)){
+      if(key==='KeyB'&&e.shiftKey){
         if(lookThrough(g)){this.input=input();this.keys.clear();this.wheel.reset()}
         return
       }
@@ -1580,8 +1606,8 @@ class App{
         toggleFlight(g);this.input=input()
         return
       }
-      if(key==='KeyV'&&e.shiftKey&&g.mode==='explore'){
-        this.show('journal',{group:'Cars',motors:{catalog:true,model:5,...this.lastCar}})
+      if(key==='KeyV'&&e.shiftKey&&(g.mode==='explore'||g.flight)){
+        this.show('journal',{group:'Cars',motors:g.mode==='explore'?{catalog:true,model:5,...this.lastCar}:null})
         return
       }
       if(g.flight){
@@ -1669,9 +1695,9 @@ class App{
       if(id)this.show(id)
     })
     addEventListener('keyup',e=>{
-      const held=this.keys.delete(e.code)
-      if(held&&this.playing&&!this.keys.has('ShiftLeft')&&!this.keys.has('ShiftRight'))this.input.effort.release(this.game,e.code,this.settings)
-      if(e.code==='KeyY'&&this.playing&&!this.game.pilot)liftFocus(this.game,'key',e.timeStamp)
+      const code=this.keys.release(e.code)
+      if(code&&this.playing)this.input.effort.release(this.game,code,this.settings)
+      if(code==='KeyY'&&this.playing&&!this.game.pilot)liftFocus(this.game,'key',e.timeStamp)
     })
     canvas.oncontextmenu=e=>e.preventDefault()
     canvas.addEventListener('wheel',e=>{

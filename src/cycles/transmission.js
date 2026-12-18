@@ -24,7 +24,7 @@ export function bikeShift(g,v,dir){
   }
   if(!v.manual){
     v.manual=v.gear||1
-    g.message('Manual · scroll or [ ] to shift · X for auto',2.51)
+    g.message('Manual · Shift with the gear keys or scroll',2.51)
     if(!dir)return true
   }
   const desired=v.manual+Math.sign(dir)

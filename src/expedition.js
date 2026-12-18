@@ -66,7 +66,7 @@ function receive(g,s,m){
       !point(x,z)||y!==null&&!height(y))return false
     if(id<=last)return true
     s.goal={id,p:[x,z],y}
-    g.message('New rally point · J → Team',5)
+    g.message('New rally point · Journal → Team',5)
     broadcast(g,s)
     s.refresh()
     return true
@@ -114,7 +114,7 @@ function setup(g,s,address,offer){
     s.code=''
     if(status==='connected'){
       s.stage='live';s.note=''
-      g.message('Teammate joined · open J → Team to set a rally',5)
+      g.message('Teammate joined · Open Journal → Team to set a rally',5)
     }else{
       sessions.set(g,{note:status})
       g.message(status)
@@ -214,7 +214,7 @@ export function expeditionPanel(g){
       '<p class="note">Visit within 8 m on foot. Rally here also matches your level. Marking a destination replaces your personal waypoint.</p>'+
       control('ping',g.marker?'Rally at waypoint':'Rally here','signal','primary')
   }else if(!s.link){
-    content='<h3>Travel together</h3><p>First send this location to a friend. They can paste it into New game, then open J → Team in the same world.</p>'+
+    content='<h3>Travel together</h3><p>First send this location to a friend. They can paste it into New game, then open Journal → Team in the same world.</p>'+
       '<div class="teamLocation"><input aria-label="Start location" id="teamLocation" type="text" readonly value="'+esc(locationCode(g))+'">'+
       control('location','Copy location','link')+'</div>'+
       '<p class="note">Only exchange codes privately with someone you trust. A direct connection can reveal network addresses. No microphone or camera access.</p>'+

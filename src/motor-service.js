@@ -38,7 +38,7 @@ export function studyHandbook(g){
     g.telemetryKnown=true
     g.telemetry=false
     g.train('drive',8)
-    g.log('The handbook shows how to read the load at each wheel. Shift + P while driving.')
+    g.log('The handbook unlocks wheel loads while driving.')
   }
   toggleTelemetry(g)
   return true
@@ -46,7 +46,7 @@ export function studyHandbook(g){
 export function toggleTelemetry(g){
   if(isBike(g.vehicles?.[g.driving])){
     g.bikeTelemetry=!g.bikeTelemetry
-    g.message(g.bikeTelemetry?'Ride computer on · Shift P to hide':'Ride computer off')
+    g.message(g.bikeTelemetry?'Ride computer on':'Ride computer off')
     return true
   }
   if(!g.telemetryKnown&&g.mode!=='explore'){
@@ -55,7 +55,7 @@ export function toggleTelemetry(g){
     return false
   }
   g.telemetry=!g.telemetry
-  g.message(g.telemetry?'Wheel instruments on · Shift P in a car to hide':'Wheel instruments off')
+  g.message(g.telemetry?'Wheel instruments on':'Wheel instruments off')
   return true
 }
 
@@ -70,7 +70,7 @@ export function installPart(g,v,id,access){
   if(access&&(!valid||!boot)||!access&&!g.bag[id])return false
   const inBoot=valid&&!!boot[id]
   if(!takeOff&&!g.bag[id]&&!inBoot)return false
-  if(!access&&installedPart(v,id)){g.message('Already fitted · press O to remove');return false}
+  if(!access&&installedPart(v,id)){g.message('Already fitted · Open vehicle storage to remove');return false}
   if(id==='spare'&&tyre<0){g.message('No punctures');return false}
   if(id==='wax'&&v.wax>7800&&!v.dirt?.some(Boolean)){g.message('Finish already protected');return false}
   if(id==='handbook')return studyHandbook(g)

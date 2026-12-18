@@ -1,3 +1,4 @@
+import {keyName} from './key-bindings.js'
 import {isBike} from './cycles/catalogue.js'
 import {SIZE,HALF,GRID,TAU,tile,street,width,water,dist,basis,sub,unit,middle,dot} from './geo.js'
 
@@ -418,6 +419,11 @@ export function minimap(g,canvas,enabled=true,objective,partner,meeting,metro=me
   }
   if(canvas.hidden)canvas.hidden=false
   const chart=sheets.get(canvas)||start(canvas)
+  const shortcut=g.placement||g.trainTrip?'':keyName('map')
+  if(chart.mapKey!==shortcut){
+    chart.mapKey=shortcut
+    canvas.setAttribute?.('aria-label','Minimap, north up.'+(shortcut?' Press '+shortcut+' for the local map.':''))
+  }
   const {c}=chart,wide=!!(g.driving||g.passenger||g.trainTrip||g.pilot||g.flight)
   const px=metro?metroPx:side/(wide?2*SIZE:SIZE)
   const x=Math.round(g.p[0]*px),z=Math.round(g.p[1]*px)

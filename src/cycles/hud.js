@@ -4,6 +4,7 @@ import {readableDistance} from '../geo.js'
 import {coachPlan} from '../coach/plan.js'
 import {powerBar} from '../motor-dash.js'
 import {icon,esc} from '../icons.js'
+import {keyText} from '../control-labels.js'
 import {fuelPercent} from '../petrol.js'
 import {redline} from './transmission.js'
 import {luggageName} from './access.js'
@@ -31,7 +32,7 @@ export function rideDisplay(v,clock){
   const field=(label,n,unit)=>'<div><small>'+label+'</small><strong>'+n+'</strong> '+unit+'</div>'
   const lean=Math.max(-69,Math.min(degrees,69))
   const caption=p.pedal?'Cycle computer':'Ride computer'
-  return '<header>'+caption+'<small>Shift P</small></header><article class="bikeMeasurements">'+
+  return '<header>'+caption+'<small>'+keyText('loads')+'</small></header><article class="bikeMeasurements">'+
     field('Gradient',slope>0?'+'+slope:slope,'%')+field('Lean',degrees,'°')+
     field('Wheel',wheel(v.v,p.rr),'rpm')+field('Grip',Math.round((v.grip||0)*100),'%')+
     '<svg viewBox="-42 -42 84 84" width="79" height="79" fill="none" stroke="#d6e1de99">'+
@@ -45,12 +46,15 @@ export function rideDisplay(v,clock){
 export function bikeKeys(g,v){
   const p=coachPlan(v),pad=g.padHints
   const key=(label,k)=>'<div>'+label+' <kbd>'+k+'</kbd></div>'
-  const input=key(p.pedal?'Pedal':'Throttle',pad?'RT':'W')+key('Steer',pad?'LS':'A D')+
-    (p.pedal?key('Sprint',pad?'B':'Shift'):'')+key('Brake',pad?'A':'Space')+
-    key('Brake / back up',pad?'LT':'S')
-  const gears=p.gears>1?key(v.manual?'Auto':'Manual','X')+(v.manual?key('Shift',pad?'LB RB':'[ ]'):''):''
-  const aux=key(p.pedal?'Bell':'Horn',pad?'L3':'Q')+key('Lights',pad?'↑':'F')+
-    key(g.cockpit?'Chase view':'Rider view',pad?'Y':'V')+key('Look back',pad?'R3':'C')
-  const stop=g.speed<.72?key(luggageName(p),'O')+key('Dismount','E')+(p.sidecar?'':key('Park upright','Shift E')):''
+  const drive=(id,button)=>pad?button:keyText(id)
+  const input=key(p.pedal?'Pedal':'Throttle',drive('gas','RT'))+key('Steer',pad?'LS':keyText('steerLeft')+' '+keyText('steerRight'))+
+    (p.pedal?key('Sprint',drive('pedal','B')):'')+key('Brake',drive('handbrake','A'))+
+    key('Brake / back up',drive('reverse','LT'))
+  const gears=p.gears>1?key(v.manual?'Auto':'Manual',drive('gearbox','X'))+
+    (v.manual?key('Shift',pad?'LB RB':keyText('downshift')+' '+keyText('upshift')):''):''
+  const aux=key(p.pedal?'Bell':'Horn',drive('horn','L3'))+key('Lights',drive('lights','↑'))+
+    key(g.cockpit?'Chase view':'Rider view',drive('cockpit','Y'))+key('Look back',drive('rear','R3'))
+  const stop=g.speed<.72?key(luggageName(p),keyText('boot'))+key('Dismount',keyText('exit'))+
+    (p.sidecar?'':key('Park upright',keyText('stand'))):''
   return input+gears+aux+stop
 }

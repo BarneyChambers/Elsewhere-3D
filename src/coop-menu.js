@@ -1,3 +1,4 @@
+import {keyName} from './key-bindings.js'
 import {button,esc,icon} from './icons.js'
 import {outfits} from './survivor.js'
 
@@ -40,7 +41,7 @@ export function lobby(app){
   if(session?.room&&session.state!=='closed'){
     const mode=session.settings.mode==='survival'?'Survival':'Exploration'
     return roomInfo(session)+`<div class="crewDetails"><strong>${mode}</strong><span>${esc(session.settings.seed)}</span></div>`+
-      note('You can set out now. Press Esc in the world to copy an invite again.')+
+      note('You can set out now. Press '+keyName('back')+' in the world to copy an invite again.')+
       action(button('close',session.durable?'Back':'Close room','back'),session.state==='online'?button('setOut','Enter world','play','primary'):'')
   }
   const d=app.data,join=!!d.room
@@ -78,7 +79,7 @@ export function roomPause(session,g){
   const guest=!session.host
   return roomInfo(session)+
     `<p class="note" role="status" id="saveStatus">${session.durable?esc(session.saveStatus):'Co-op doesn’t autosave. Export a solo copy before leaving.'}</p>
-    ${session.dedicated?note('The world keeps running in menus. Press Shift + E beside a stopped car to ride with your friend.'):''}
+    ${session.dedicated?note('The world keeps running in menus. Press '+keyName('ride')+' beside a stopped car to ride with your friend.'):''}
     <div class="stack">${button('resume','Resume','play','primary')+
       (regroup?button('regroup','Meet near '+g.peer.name,'pin'):'')+
       button('atlas','World atlas','globe')+button('guide','Field guide','book')+

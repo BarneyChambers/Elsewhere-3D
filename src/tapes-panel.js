@@ -1,3 +1,4 @@
+import {cap} from './control-labels.js'
 import {recordings,recording,noteTapes,tapeSource,carriedTapes,runTime,musicMuted} from './recordings.js'
 import {stamp} from './inventory-art.js'
 import {icon} from './icons.js'
@@ -55,7 +56,7 @@ export function deckPanel(app,g){
         <input id="deckSeek" type="range" aria-label="Tape position" max="${duration}" step=".1" value="${at}" ${active?'':'disabled'}>
         ${keys(d,active)}
       </div>
-      <div class="deckGuide"><kbd>/</kbd> Play or pause <kbd>;</kbd> <kbd>'</kbd> Skip <kbd>Shift J</kbd> Tapes</div>
+      <div class="deckGuide">${cap('music')} Play or pause ${cap('previousTape')} ${cap('nextTape')} Skip ${cap('tapes')} Tapes</div>
     </div>
     <div class="tapeGrid">${list}</div>
   </section>`

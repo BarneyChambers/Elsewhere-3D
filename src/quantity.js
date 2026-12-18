@@ -2,6 +2,7 @@ import {itemMass} from './appraisal.js'
 import {items,weight} from './items.js'
 import {esc} from './icons.js'
 import {transferPlan,validAmount} from './transfer-plan.js'
+import {menuActionFor,navigateMenu} from './input-keys.js'
 
 export function readAmount(value,max){
   if(!/^[1-9][0-9]{0,4}$/.test(value))return 0
@@ -48,7 +49,12 @@ export function chooseAmount(g,source,contents,id,deposit,commit){
   }
   const close=()=>{dlg.close();dlg.remove()}
   dlg.oncancel=e=>{e.preventDefault();close()}
-  dlg.onkeydown=e=>e.stopPropagation()
+  dlg.onkeydown=e=>{
+    e.stopPropagation()
+    const action=menuActionFor('menu',e)
+    if(navigateMenu(dlg,action,e))return
+    if(action?.id==='back'){e.preventDefault();close()}
+  }
   dlg.onkeyup=e=>e.stopPropagation()
   dlg.querySelector('[data-cancel]').onclick=close
   dlg.querySelector('form').onsubmit=e=>{

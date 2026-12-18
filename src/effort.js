@@ -62,14 +62,14 @@ export class Effort{
   toggle(name){
     if(!this.on.delete(name))this.on.add(name)
   }
-  press(g,key,settings){
+  press(g,key,settings,shortcut=false){
     if(!this.sync(g))return
     if(shiftKey(key)){
       this.pending=aiming(g)?'steady':'sprint'
       return
     }
     // A shortcut such as Shift + R must not switch sprint on as well.
-    if(modifiers.has(key))this.pending=null
+    if(shortcut||modifiers.has(key))this.pending=null
     if(key==='KeyW'&&settings.toggleForward)this.toggle('forward')
     if(['KeyS','Space','KeyE','Backquote'].includes(key))this.on.delete('forward')
     if(key==='KeyZ'&&settings.toggleWalk){this.on.delete('sprint');this.toggle('slow')}

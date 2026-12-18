@@ -302,7 +302,7 @@ export function aircraftStep(g,i,dt){
   let airborne=(v.airborne||liftOff)&&y>ground+.002
   if(v.airborne&&!airborne){
     if(climb<-5.9||Math.abs(bank)>.43){shock(g,v,Math.min(1.6,Math.abs(climb)*.103));g.message('Hard landing')}
-    else g.message('Touchdown  ·  Hold S to brake')
+    else g.message('Touchdown  ·  Hold the brake')
     bank=pitch=climb=0;y=ground
   }
   const near=y<ground+550
@@ -322,7 +322,7 @@ export function aircraftStep(g,i,dt){
   }
   if(taxi&&!v.taxi.length){
     v.taxi=null;v.route=null;speed=0
-    g.message('Lined up  ·  Hold W and Space to take off',4)
+    g.message('Lined up  ·  Apply full power and pitch up',4)
   }else if(!taxi&&v.route){
     v.standPos??=v.p
     if(dist2(v.standPos,p)>13**2||airborne)v.route=null

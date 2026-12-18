@@ -76,7 +76,10 @@ test('hillside foundation grading keeps the Prince Road parking lane driveable',
   const bag=g.space.nearby(p,'containers',25).find(obj=>obj.id===f.id+'/lost')
   assert(f&&bag&&dist(bag.p,f.p)>1.12)
   const side=normal(f.front),check=(x,z,h=0)=>g.space.solid(add(add(f.p,side,x),f.front,z),f.floor+h,.04)
-  assert(check(-1.83,0)&&check(0,-.54,1.15),'pole and glazing')
+  // The sign and shelter now straddle a clear boarding pad. Check both
+  // at chest height where each obstruction must actually stop a walker.
+  assert(check(-3.77,0,1.15)&&check(0,-.54,1.15),'pole and glazing')
+  for(const z of [-.36,0,.36])assert(!check(-2.6,z,1.15),'boarding pad')
   assert(check(0,.1)&&!check(0,.1,.58)&&check(0,-.2,.58),'seat and backrest')
   assert(!check(1.62,.72)&&check(1.25,0),'clear path around the bag')
   g.p=add(f.p,f.front,1.04);g.y=g.space.height(g.p)

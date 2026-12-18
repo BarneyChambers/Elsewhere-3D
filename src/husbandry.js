@@ -1,3 +1,4 @@
+import {keyText} from './control-labels.js'
 import {dist,dist2,hash,readableDistance,roll,tileAt} from './geo.js'
 import {domestic,populate,species} from './habitats.js'
 import {button,esc} from './icons.js'
@@ -70,7 +71,7 @@ export function herdAction(g,command){
   const marked=rows.find(r=>command==='locate/'+r.id)
   if(marked){
     g.marker=marked.home.slice();g.route=null
-    g.message('Pasture marked · M to view')
+    g.message('Pasture marked · Check the local map')
     return true
   }
   // Resolve both parents again. A stale button must not select replacements
@@ -145,8 +146,8 @@ export function herdPanel(g){
       '</strong><p class="note">'+r.parents.map(tag).join(' + ')+' · '+frame(r.size)+' · '+r.trait+'</p></div>'+
       button('herd:locate/'+r.id,readableDistance(dist(g.p,r.home)),'pin')+'</div>'
   }).join('')
-  return '<h3>Pasture care</h3><p class="note">Crouch near two unrelated adults of the same kind in one pasture. Use E to feed each, then E again to water the pasture. Stand within 18 m of both. One birth per pasture each day, up to four residents.</p>'+
+  return '<h3>Pasture care</h3><p class="note">Crouch near two unrelated adults of the same kind in one pasture. Use '+keyText('use')+' to feed each, then '+keyText('use')+' again to water the pasture. Stand within 18 m of both. One birth per pasture each day, up to four residents.</p>'+
     (list||'<p>No calm adult livestock in sight.</p>')+options+
-    '<hr class="rule"><h3>Families</h3><p class="note">One parent passes on frame size and the other coat colour. Calm animals let you closer. Early animals mature a day sooner. Feed young with E to speed growth. Only adults give produce.</p>'+
+    '<hr class="rule"><h3>Families</h3><p class="note">One parent passes on frame size and the other coat colour. Calm animals let you closer. Early animals mature a day sooner. Feed young with '+keyText('use')+' to speed growth. Only adults give produce.</p>'+
     (history||'<p>No births recorded yet.</p>')
 }

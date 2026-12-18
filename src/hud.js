@@ -11,11 +11,13 @@ import {powerBar,tyreIndicator,wheelDisplay} from './motor-dash.js'
 import {fuelPercent} from './petrol.js'
 import {recording,runTime} from './recordings.js'
 import {shiftHint} from './gearbox.js'
-import {flashesAllowed} from './display-options.js'
+import {flashesAllowed,qualityNames} from './display-options.js'
 import {hitchGuide} from './tow.js'
 import {linked,camper} from './caravan.js'
 import {items,weight} from './items.js'
-import {actionName,keyCaps} from './action-bar.js'
+import {actionKeys,actionName,slotLabel} from './action-bar.js'
+import {bindings} from './key-bindings.js'
+import {ariaKeys,keyText,cap,compactKey} from './control-labels.js'
 import {drawNeeds,drawBreath,ammoReadout} from './vitals.js'
 import {recoil} from './field-motion.js'
 import {stamp} from './inventory-art.js'
@@ -50,7 +52,7 @@ export function mainMenu(saved,settings){
     button('new','New game','compass',!saved?'primary':'',saved?'':icon('arrow'))+
     button('multiplayer','Multiplayer','crew')+
     button('saves','Saved games','save')+button('postcards','Postcards','postcard')+button('atlas','World atlas','map')+button('guide','Field guide','book')+button('settings','Settings','settings'))
-  update('home-footer',`<div class="version"><span>Solo &amp; co-op · J for Team</span><i></i>V ${GAME_FILES.release?.version??"dev"}<i></i><b title="${GAME_FILES.build}">Build ${GAME_FILES.build.slice(0,8)}</b></div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
+  update('home-footer',`<div class="version"><span>Solo &amp; co-op · ${keyText('journal')} for Team</span><i></i>V ${GAME_FILES.release?.version??"dev"}<i></i><b title="${GAME_FILES.build}">Build ${GAME_FILES.build.slice(0,8)}</b></div><div class="tools">${square('mute',settings.mute?'mute':'sound',settings.mute?'Enable sound':'Mute sound')}${square('fullscreen',document.fullscreenElement?'exit':'full','Toggle fullscreen')}</div>`)
 }
 export function loading(text,fraction,detail){
   $('loading').hidden=false
@@ -114,12 +116,12 @@ function combatSight(g){
 const strips=new WeakMap()
 export function actionSlots(g,editing=false){
   let cache=!editing&&strips.get(g)
-  if(!cache){
-    cache={ids:[],counts:[],states:[],cells:[]}
+  if(!cache||cache.map!==bindings.map||cache.layout!==bindings.layout){
+    cache={ids:[],counts:[],states:[],cells:[],map:bindings.map,layout:bindings.layout}
     if(!editing)strips.set(g,cache)
   }
   let changed=false
-  for(let i=0;i<keyCaps.length;i++){
+  for(let i=0;i<actionKeys.length;i++){
     const id=g.actionBar[i],slot=items[id]?.slot
     const active=id==='torch'?g.torch:g.effects.toss&&id===(g.effects.toss.id||'grenade')||slot&&g.equip[slot]===id
     const state=!id?' empty':id!=='torch'&&!g.bag[id]?' missing':active?' active':''
@@ -127,10 +129,12 @@ export function actionSlots(g,editing=false){
     if(cache.ids[i]===id&&cache.states[i]===state&&cache.counts[i]===count)continue
     cache.ids[i]=id;cache.states[i]=state;cache.counts[i]=count
     const value=count+(id==='torch'?'%':'')
-    const label=esc(keyCaps[i]+' · '+actionName(id)+(value?' · '+value:'')+(active?' · Active':''))
+    const slotId='slot'+(i+1),clearId='clear'+(i+1),short=compactKey(slotId)
+    const label=esc(slotLabel(i)+' · '+actionName(id)+(value?' · '+value:'')+(active?' · Active':'')+
+      (editing&&id?' · Clear with '+bindings.label(clearId):''))
     const attrs='class="slot'+state+'" aria-label="'+label+'" title="'+label+'"'
-    const content='<b>'+keyCaps[i]+'</b>'+(id?stamp(id):'')+'<em>'+value+'</em>'
-    cache.cells[i]=editing?'<button '+attrs+' data-inv="bind:'+i+'" data-zone="bar" data-key="'+i+'"'+
+    const content='<b'+(short.length>3?' class="longKey"':'')+'>'+esc(short)+'</b>'+(id?stamp(id):'')+'<em>'+value+'</em>'
+    cache.cells[i]=editing?'<button '+attrs+' aria-keyshortcuts="'+ariaKeys([slotId,clearId])+'" data-inv="bind:'+i+'" data-zone="bar" data-key="'+i+'"'+
       (id?' data-shortcut="'+id+'" draggable="false"':'')+'>'+content+'</button>':
       '<span '+attrs+'>'+content+'</span>'
     changed=true
@@ -192,38 +196,41 @@ function instruments(g){
     ${tyreIndicator(v)}<div class="dashHealth">${gauge('fuel','Fuel',v.fuel)}${gauge('craft','Condition',v.hp)}</div>${hitchDial(g,v)}
   </div>`
 }
+const hint=(text,id)=>'<div>'+text+' '+cap(id)+'</div>'
 export function helpKeys(g,s={}){
-  if(g.placement)return '<div>Move <kbd>WASD</kbd></div><div>Look <kbd>Arrows</kbd></div>'+
-    (g.placement.type==='board'?'':'<div>Turn back <kbd>Shift R</kbd></div>')+
-    '<div>Cancel <kbd>Esc</kbd></div>'
+  if(g.passenger)return hint('Map','map')+hint('Atlas','atlas')+hint('Pause','back')
+  if(g.placement)return '<div>Move '+['forward','left','backward','right'].map(cap).join(' ')+'</div>'+
+    '<div>Look '+['lookLeft','lookUp','lookDown','lookRight'].map(cap).join(' ')+'</div>'+
+    (g.placement.type==='board'?'':hint('Turn back','turnBack'))+hint('Cancel','back')
   if(g.driving){
     const v=g.vehicles[g.driving]
     if(isBike(v))return bikeKeys(g,v)
-    if(g.vehicles[g.driving]?.tumble)return '<div>Map <kbd>M</kbd></div><div>Horn <kbd>Q</kbd></div>'
-    const unhitch=g.vehicles[g.driving]?.tow?'<div>Detach trailer <kbd>Backspace</kbd></div>':''
-    const manual=g.vehicles[g.driving]?.manual
-    if(g.padHints)return '<div>Drive / Brake <kbd>RT LT</kbd></div><div>Handbrake <kbd>A</kbd></div><div>Burnout <kbd>RT + LT</kbd></div><div>Creep <kbd>B</kbd></div><div>'+(manual?'Auto':'Manual')+' <kbd>X</kbd></div><div>Shift <kbd>LB RB</kbd></div><div>View <kbd>Y</kbd></div><div>Look back <kbd>RS</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
-    const mode=manual?'<div>Shift <kbd>Scroll</kbd></div><div>Auto <kbd>X</kbd></div>':g.speed<2?'<div>Manual <kbd>X</kbd></div>':''
-    const keys=g.cockpit?'<div>Chase camera <kbd>V</kbd></div>':'<div>Horn <kbd>Q</kbd></div><div>Lights <kbd>F</kbd></div><div>Boot <kbd>O</kbd></div><div>Brake / reverse <kbd>S</kbd></div><div>Handbrake <kbd>Space</kbd></div><div>Driver view <kbd>V</kbd></div>'
-    const log=g.speed<.35?'<div>Motor book <kbd>Shift V</kbd></div>':''
-    const rest=g.carRestWarning?'':'<div>Sleep 2 h <kbd>Shift O</kbd></div>'
-    const load=g.speed<.35&&(g.telemetryKnown||g.mode==='explore')?'<div>Wheel loads <kbd>Shift P</kbd></div>':''
-    const burn=g.speed<2.8&&!g.cockpit?'<div>Burnout <kbd>Backquote</kbd></div>':''
-    return rest+keys+burn+mode+log+load+'<div>Tapes <kbd>Shift J</kbd></div><div>Look back <kbd>C</kbd></div>'+unhitch+'<div>Get out <kbd>E</kbd></div>'
+    if(v?.tumble)return hint('Map','map')+hint('Horn','horn')
+    const unhitch=v?.tow?hint('Detach trailer','detach'):''
+    const manual=v?.manual
+    if(g.padHints)return '<div>Drive / Brake <kbd>RT LT</kbd></div><div>Handbrake <kbd>A</kbd></div><div>Burnout <kbd>RT + LT</kbd></div><div>Creep <kbd>B</kbd></div><div>'+(manual?'Auto':'Manual')+' <kbd>X</kbd></div><div>Shift <kbd>LB RB</kbd></div><div>View <kbd>Y</kbd></div><div>Look back <kbd>RS</kbd></div>'+unhitch+hint('Get out','exit')
+    const mode=manual?'<div>Shift '+cap('downshift')+' '+cap('upshift')+'</div>'+hint('Auto','gearbox'):g.speed<2?hint('Manual','gearbox'):''
+    const keys=g.cockpit?hint('Chase camera','cockpit'):hint('Horn','horn')+hint('Lights','lights')+hint('Boot','boot')+
+      hint('Brake / reverse','reverse')+hint('Handbrake','handbrake')+hint('Driver view','cockpit')
+    const log=g.speed<.35?hint('Motor book','motors'):''
+    const rest=g.carRestWarning?'':hint('Sleep 2 h','sleep')
+    const load=g.speed<.35&&(g.telemetryKnown||g.mode==='explore')?hint('Wheel loads','loads'):''
+    const burn=g.speed<2.8&&!g.cockpit?hint('Burnout','burnout'):''
+    return rest+keys+burn+mode+log+load+hint('Tapes','tapes')+hint('Look back','rear')+unhitch+hint('Get out','exit')
   }
   if(g.equip.gun){
     const eye=g.firstPerson?'Leave view':gunSight(g).optic==='scope'?'Scope':'First person'
-    const first=!s.aimMode?'Tap Y / RMB':s.aimMode===2?'Y / RMB':'End'
-    const shoulder=!s.aimMode||s.aimMode===3?'Hold Y / RMB':s.aimMode===1?'Y / RMB':'Page Down'
-    return '<div>'+eye+' <kbd>'+first+'</kbd></div><div>Shoulder <kbd>'+shoulder+'</kbd></div><div>Hands <kbd>X</kbd></div>'
+    const aim=keyText('aim')+' / RMB'
+    const first=!s.aimMode?'Tap '+aim:s.aimMode===2?aim:keyText('sight')
+    const shoulder=!s.aimMode||s.aimMode===3?'Hold '+aim:s.aimMode===1?aim:keyText('shoulderAim')
+    return '<div>'+eye+' <kbd>'+first+'</kbd></div><div>Shoulder <kbd>'+shoulder+'</kbd></div>'+hint('Hands','hands')
   }
   if(!g.equip.gun&&(g.equip.blade||g.focus||g.horde.nearest<7||g.melee?.readyUntil>g.time)){
-    const guard=s.guardMode===2?'Hold Y':'Y'
-    return '<div>'+(g.equip.blade?'Slash':'Strike')+' <kbd>T</kbd></div><div>Shove <kbd>Backslash</kbd></div><div>Guard <kbd>'+guard+'</kbd></div><div>Dodge <kbd>Backquote</kbd></div>'
+    const guard=s.guardMode===2?'Hold guard':'Guard'
+    return hint(g.equip.blade?'Slash':'Strike','attack')+hint('Shove','shove')+hint(guard,'guard')+hint('Dodge','dodge')
   }
-  const camera=g.mode==='explore'&&(g.room||g.walkView)?
-    '<div>'+(g.walkView?'Shoulder view':'Eye level')+' <kbd>Shift K</kbd></div>':''
-  return camera+(g.mode==='explore'?'<div>Cars & bikes <kbd>Shift V</kbd></div>':'')+'<div>Backpack <kbd>Tab</kbd></div><div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>'
+  const camera=g.mode==='explore'&&(g.room||g.walkView)?hint(g.walkView?'Shoulder view':'Eye level','eye'):''
+  return camera+(g.mode==='explore'?hint('Cars & bikes','motors'):'')+hint('Backpack','quickPack')+hint('Map','map')+hint('Pause','back')
 }
 export function drawReticle(g){
   const mark=$('reticle')
@@ -248,8 +255,8 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     for(const id of ['needs','condition','prompts','directions','markers','ammoHud','loadNotice','messages','wheelLoad'])update(id,'')
     update('objective','<b>'+esc(ticket.ref)+'   '+esc(ticket.name)+'</b><small>'+esc(next)+'</small>')
     update('time',Math.round(state.speed*3.6)+' km/h<div class="tiny">'+rate+'× · '+(front?g.trainTrip.boat?'Bow view':'Cab view':'Chase view')+'</div>')
-    update('hotbar','<div class="action"><kbd>V</kbd> Camera &nbsp; <kbd>R</kbd> Speed &nbsp; <kbd>Space</kbd> Finish journey</div>')
-    update('hints','<div>Pause <kbd>Esc</kbd></div>')
+    update('hotbar','<div class="action">'+cap('tripView')+' Camera &nbsp; '+cap('tripRate')+' Speed &nbsp; '+cap('finish')+' Finish journey</div>')
+    update('hints',hint('Pause','back'))
     $('reticle').className='hide'
     return
   }
@@ -290,7 +297,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
   const animal=throughGlasses(g)
   if(g.glasses){
     for(const id of ['needs','condition','directions','prompts','hints'])update(id,'')
-    update('hotbar','<div class="action"><kbd>Scroll</kbd> Zoom &nbsp; <kbd>E</kbd> '+(animal?'Log sighting':'Mark')+' &nbsp; <kbd>K</kbd> Photo &nbsp; <kbd>X</kbd> Lower</div>')
+    update('hotbar','<div class="action">'+cap('zoomLens')+' '+cap('wideLens')+' Zoom &nbsp; '+cap('mark')+' '+(animal?'Log sighting':'Mark')+' &nbsp; '+cap('photo')+' Photo &nbsp; '+cap('lower')+' Lower</div>')
     $('reticle').className='hide'
   }else if(cockpit){
     drawNeeds($('needs'),g,settings.motion)
@@ -301,40 +308,40 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     update('hints',settings.hints?cockpit.hints:'')
   }else if(g.flight){
     update('needs','');update('condition','');update('directions','');update('prompts','')
-    update('hotbar','<div class="action"><kbd>Space</kbd> Up &nbsp; <kbd>C</kbd> Down &nbsp; <kbd>Shift</kbd> Fast &nbsp; <kbd>Z</kbd> Slow &nbsp; <kbd>U</kbd> Land</div>')
+    update('hotbar','<div class="action">'+cap('rise')+' Up &nbsp; '+cap('sink')+' Down &nbsp; '+cap('fast')+' Fast &nbsp; '+cap('slow')+' Slow &nbsp; '+cap('flight')+' Land</div>')
     $('reticle').className=''
-    update('hints',settings.hints?'<div>Speed <kbd>Scroll</kbd></div><div>Level flight <kbd>R</kbd></div><div>Return <kbd>Home</kbd></div><div>Copy view <kbd>V</kbd></div>'+(g.mode==='explore'?'<div>Cars & bikes <kbd>Shift V</kbd></div>':'')+'<div>Map <kbd>M</kbd></div><div>Pause <kbd>Esc</kbd></div>':'')
+    update('hints',settings.hints?'<div>Speed '+cap('faster')+' '+cap('slower')+'</div>'+hint('Level flight','level')+hint('Return','return')+hint('Share view','share')+(g.mode==='explore'?hint('Cars & bikes','motors'):'')+hint('Map','map')+hint('Pause','back'):'')
   }else{
     drawNeeds($('needs'),g,settings.motion)
     update('hotbar',g.driving?instruments(g):actionSlots(g))
     drawReticle(g)
     update('hints',settings.hints&&!lift?helpKeys(g,settings):'')
-    update('condition',[activeControls,g.damage>0&&!flashesAllowed(settings)?'Taking damage':'',g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?(g.sprint?'Crouch sprint':'Crouched'):g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+(g.equip.gun||g.vehicles[g.driving]?.tumble?'Shift R':'R')+' to bandage':'',g.infection>=feverLimit?'Fever · Use an inhibitor':g.infection>0?'Infected · Treat with salve':'',g.pain>45?'In pain':'',g.illness>sickLimit?'Severe illness · Use salts':g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
+    update('condition',[activeControls,g.damage>0&&!flashesAllowed(settings)?'Taking damage':'',g.room?.stairs?'Floor '+((g.room.level||0)+1)+' / '+g.room.stairs.levels:'',g.crouch?(g.sprint?'Crouch sprint':'Crouched'):g.sprint?'Running':'',g.swimming?(g.immersion<.73?'Wading':'Swimming'):'',g.bleed?'Bleeding · '+keyText(g.equip.gun||g.driving?'heal':'dress')+' to bandage':'',g.infection>=feverLimit?'Fever · Use an inhibitor':g.infection>0?'Infected · Treat with salve':'',g.pain>45?'In pain':'',g.illness>sickLimit?'Severe illness · Use salts':g.illness>0?'Sick':'',g.energy<18?'Exhausted':'',g.food<18?'Hungry':'',g.water<18?'Thirsty':'',g.warmth<18?'Cold':'',g.load>g.capacity?'Overloaded':''].filter(Boolean).join('  ·  '))
     const rolled=g.vehicles[g.driving]?.tumble
     const pump=g.driving&&g.prompt?.pump
     const guide=g.driving&&g.speed<3.26&&hitchGuide(g,g.vehicles[g.driving])
     const towHint=!guide?'':guide.attached
-      ?guide.ready?'<kbd>Backspace</kbd> Detach trailer':'Stop to detach trailer'
-      :(guide.ready?'<kbd>'+(pump?'Shift T':'T')+'</kbd> ':'')+esc(guide.label)
+      ?guide.ready?cap('detach')+' Detach trailer':'Stop to detach trailer'
+      :(guide.ready?cap(pump?'hitch':'workshop')+' ':'')+esc(guide.label)
     const canRide=g.serverReplica&&!g.driving&&!g.board&&g.ridePeer
-    const action=g.passenger?(Math.abs(g.speed)>.35?'Passenger · wait for a stop':'<kbd>E</kbd> Leave passenger seat'):
-      canRide?'<kbd>Shift + E</kbd> Ride with '+esc(canRide.name):
-      pump?(g.speed>.35?'Stop for service':'<kbd>T</kbd> '+esc(pump.name)):g.prompt&&!g.driving?`<kbd>E</kbd> ${esc(g.prompt.label)}`:''
+    const action=g.passenger?(Math.abs(g.speed)>.35?'Passenger · wait for a stop':cap('leave')+' Leave passenger seat'):
+      canRide?cap('ride')+' Ride with '+esc(canRide.name):
+      pump?(g.speed>.35?'Stop for service':cap('workshop')+' '+esc(pump.name)):g.prompt&&!g.driving?`${cap('use')} ${esc(g.prompt.label)}`:''
     const choices=g.interactionChoices
     const select=choices?.length&&(choices.length>1||!g.prompt||g.pinnedChoice)&&!g.driving&&!g.board&&!g.interaction?
-      '<kbd>[</kbd> <kbd>]</kbd> '+choiceCaption(g)+
-      (g.pinnedChoice?' · <kbd>Esc</kbd> Cancel':''):''
-    const interact=rolled?(rolled.rest&&g.speed<=.12?'<kbd>R</kbd> Right vehicle &nbsp; <kbd>E</kbd> Climb out':rolled.recover!=null?'Righting vehicle':'Wait for the vehicle to stop'):[action,select,towHint].filter(Boolean).join(' &nbsp; ')
+      cap('before')+' '+cap('after')+' '+choiceCaption(g)+
+      (g.pinnedChoice?' · '+cap('back')+' Cancel':''):''
+    const interact=rolled?(rolled.rest&&g.speed<=.12?cap('recover')+' Right vehicle &nbsp; '+cap('exit')+' Climb out':rolled.recover!=null?'Righting vehicle':'Wait for the vehicle to stop'):[action,select,towHint].filter(Boolean).join(' &nbsp; ')
     const riposte=g.melee?.counter?.until>g.time&&settings.hints
-    const boot=g.prompt?.action==='car'?'<kbd>O</kbd> '+(isBike(g.prompt.item)?'Luggage':'Boot'):''
-    const vault=g.seat?.phase==='idle'?'<kbd>Space</kbd> Rest 30 min':g.vaultHint?'<kbd>Space</kbd> '+g.vaultLabel:''
+    const boot=g.prompt?.action==='car'?cap('boot')+' '+(isBike(g.prompt.item)?'Luggage':'Boot'):''
+    const vault=g.seat?.phase==='idle'?cap('jump')+' Rest 30 min':g.vaultHint?cap('jump')+' '+g.vaultLabel:''
     const site=g.placement?.plan
     if(site){
-      const state=site.reason?'<strong>'+esc(site.reason)+'</strong>':'<kbd>E</kbd> Place'
-      const turn=site.type==='board'?'':' · <kbd>R</kbd> Rotate '+site.turn*15+'°'
-      update('prompts','<div class="action siteHint">'+esc(items[site.type].name)+' · '+state+turn+' · <kbd>Esc</kbd> Cancel</div>')
+      const state=site.reason?'<strong>'+esc(site.reason)+'</strong>':cap('place')+' Place'
+      const turn=site.type==='board'?'':' · '+cap('turn')+' Rotate '+site.turn*15+'°'
+      update('prompts','<div class="action siteHint">'+esc(items[site.type].name)+' · '+state+turn+' · '+cap('back')+' Cancel</div>')
     }
-    else update('prompts',g.focus&&g.equip.gun?'':riposte?'<div class="action parry">Counter <kbd>Click</kbd> / <kbd>T</kbd></div>':g.interaction||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
+    else update('prompts',g.focus&&g.equip.gun?'':riposte?'<div class="action parry">Counter <kbd>Click</kbd> / '+cap('attack')+'</div>':g.interaction||g.vault||!interact&&!vault?'':`<div class="action">${[interact,boot,vault].filter(Boolean).join(' &nbsp; ')}</div>`)
   }
   let markers=''
   function mark(p,y,cls,type,showOff=false,label=''){
@@ -391,7 +398,7 @@ export function drawHud(g,view,settings,metrics,activeControls=''){
     timing+=' · P95 '+metrics.p95+' ms · 1% low '+metrics.low+' FPS'
     if(metrics.inputP95!=null)timing+='<br>Input → draw P95 '+metrics.inputP95+' ms'+(metrics.input==null?'':' · Peak '+metrics.input+' ms')
   }
-  update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${['Low','Balanced','High'][view.quality]}${timing}`:'')
+  update('telemetry',settings.fps||g.benchmark?`<strong>${metrics.fps} FPS</strong><br>${g.horde.count} infected · ${g.horde.alerted||0} pursuing<br>${view.canvas.dataset.resolution} · ${qualityNames[view.quality]}${timing}`:'')
   // Once the action starts, keep the reticle and approaching actors visible.
   if(g.focus||g.attack||g.effects?.toss||g.shotFX||g.damage>0)g.introAt=-5
   $('intro').style.opacity=!metro&&g.time-(g.introAt||0)<3.5?'1':'0'

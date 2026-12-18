@@ -39,7 +39,7 @@ function exchange(g,a){
   const watered=g.livestock.pastures?.[pasture(a)]
   const ready=watered<g.day&&watered>=g.day-2
   if(g.livestock.day===g.day&&g.livestock.ids[a.id]){
-    if(watered===g.day)return {reason:'Pasture watered · J → Herd to breed'}
+    if(watered===g.day)return {reason:'Pasture watered · Journal → Herd to breed'}
     if(ready)return {reason:'Extra produce ready · Feed another animal'}
     if(!g.bag.water)return {reason:'Fed · Bring water for the pasture'}
     const delta={water:-1,empty:1}
@@ -96,7 +96,7 @@ export function finishCare(g,a,planned){
   if(t.water){
     g.livestock.pastures[pasture(a)]=g.day
     g.sound('pour',a.p)
-    g.message('Pasture watered · J → Herd to breed, or return for extra produce',6)
+    g.message('Pasture watered · Journal → Herd to breed, or return for extra produce',6)
     g.log('Watered the pasture. Return on Day '+(g.day+1)+' or '+(g.day+2)+' for extra produce.')
     g.onSave()
     return

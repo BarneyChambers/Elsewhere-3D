@@ -18,54 +18,36 @@ function trip(route,id,p,name,metres,stops=1,direction=''){
 
 // Use the complete ordered service, even when the sector contains only
 // one fragment of track. Only advertise the directions served here.
-function cityServices(w,st,result,platform){
-  const serves=t=>t.metro&&st.id.startsWith(t.id+'/metro/')
-  const t=[w.home,...coastalPlaces(w)].find(serves)||findSites(w,centerBox(st.p[0],45000),0).find(serves)
-  if(!t)return
-  const network=metroLayout(w,t)
-  const line=railwayServices(network).find(l=>l.stops.some(s=>s.id===st.id))
-  if(!line)return
-  const route=network.network.find(r=>r.id===line.id)
-  const {stops}=line,from=stops.findIndex(s=>s.id===st.id)
-  if(from<0)return
-  for(let i=0;i<stops.length;i++){
-    if(i===from)continue
-    const sign=Math.sign(i-from)
-    if(platform&&!platform.calls.some(c=>c.line===line.id&&c.sign===sign))continue
-    const {id,p,name,at}=stops[i]
-    const direction=stops.at(sign<0?0:-1).name
-    const ticket=trip(route,id,p,name,Math.abs(stops[from].at-at),Math.abs(i-from),direction)
-    if(platform)Object.assign(ticket,{platform:platform.number,sign})
-    result.push(ticket)
-  }
-}
-
-function coastServices(w,st,result){
-  const belt=coastBelt(w),stops=belt.filter(f=>f.tags.railway==='station')
-  for(const route of belt){
-    if(route.tags.railway!=='rail'||route.kind!=='line')continue
-    const end=opposite(route,st.p[0])
-    if(!end)continue
-    const other=stops.find(s=>dist2(s.p[0],end)<.01)
-    if(other)result.push(trip(route,other.id,end,other.tags.name,length(route.p)))
+function railServices(w,st,result,platform){
+  let model
+  if(st.id.includes('/metro/')){
+    const serves=t=>t.metro&&st.id.startsWith(t.id+'/metro/')
+    const t=[w.home,...coastalPlaces(w)].find(serves)||findSites(w,centerBox(st.p[0],45000),0).find(serves)
+    if(!t)return
+    model=metroLayout(w,t)
+  }else if(st.id.endsWith('/halt'))model={network:coastBelt(w)}
+  else if(st.id.endsWith('/station'))model={network:transport(w,centerBox(st.p[0],80),0)}
+  else return
+  for(const line of railwayServices(model)){
+    const {stops}=line,from=stops.findIndex(s=>s.id===st.id)
+    if(from<0)continue
+    const route=model.network.find(r=>r.id===line.id)
+    for(let i=0;i<stops.length;i++){
+      if(i===from)continue
+      const sign=Math.sign(i-from)
+      if(platform&&!platform.calls.some(c=>c.line===line.id&&c.sign===sign))continue
+      const {id,p,name,at}=stops[i]
+      const direction=stops.at(sign<0?0:-1).name
+      const ticket=trip(route,id,p,name,Math.abs(stops[from].at-at),Math.abs(i-from),direction)
+      if(platform?.number)Object.assign(ticket,{platform:platform.number,sign})
+      result.push(ticket)
+    }
   }
 }
 function opposite(route,p){
   const first=route.p[0],last=route.p.at(-1)
   if(dist2(first,p)<.01)return last
   if(dist2(last,p)<.01)return first
-}
-function longDistance(w,st,result){
-  const town=st.id.replace(/\/station$/,'')
-  for(const route of transport(w,centerBox(st.p[0],80),0)){
-    if(route.tags.railway!=='rail'||route.from!==town&&route.to!==town)continue
-    const id=route.from===town?route.to:route.from
-    const end=opposite(route,st.p[0])
-    if(!end)continue
-    const target=findSites(w,centerBox(end,20000),0).concat([w.home,...coastalPlaces(w)]).find(f=>f.id===id)
-    if(!target)continue
-    result.push(trip(route,id+'/station',end,target.name,length(route.p)))
-  }
 }
 
 export function departures(w,fixture){
@@ -132,12 +114,11 @@ export function departures(w,fixture){
       const to=route.id.slice(6).split('~')[forward?1:0]+'/waterfront/ferry'
       trips.push(trip(route,to,end,forward?route.tags.to:route.tags.from,length(route.p)))
     }
-  }else if(st.id.includes('/metro/'))cityServices(w,st,trips,entry.railStop)
-  else if(st.id.endsWith('/halt'))coastServices(w,st,trips)
-  else if(st.id.endsWith('/station'))longDistance(w,st,trips)
+  }else if(!st.railStop?.blocked)railServices(w,st,trips,entry.railStop)
   trips.sort((a,b)=>a.metres-b.metres||a.id.localeCompare(b.id))
   const platform=entry.railStop?.number
-  return {id,name:t.name||entry.tags.name||kind,kind,ref:t.ref||'',trips,...(platform&&{platform})}
+  return {id,name:t.name||entry.tags.name||kind,kind,ref:t.ref||'',trips,
+    ...(platform&&{platform,approach:entry.tags.wheelchair})}
 }
 
 // Prefer the actual street entrance or platform of the destination. Do this

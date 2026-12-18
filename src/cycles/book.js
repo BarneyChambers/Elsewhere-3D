@@ -1,5 +1,6 @@
 import {motorbikes,bicycles,bikeType} from './catalogue.js'
 import {luggageName} from './access.js'
+import {keyText} from '../control-labels.js'
 import {button,icon,esc} from '../icons.js'
 import {dist,readableDistance} from '../geo.js'
 
@@ -27,12 +28,12 @@ export function nearBike(g,kind){
   return nearest
 }
 export function bikeNote(g,p,known){
-  const text=p.pedal?'W pedal · Shift sprint · Q bell · Space brake · E dismount':
-    'W throttle · S brake · Hold S to push back · V rider view · E dismount'
+  const text=p.pedal?keyText('gas')+' pedal · '+keyText('pedal')+' sprint · '+keyText('horn')+' bell · '+keyText('handbrake')+' brake · '+keyText('exit')+' dismount':
+    keyText('gas')+' throttle · '+keyText('reverse')+' brake · Hold '+keyText('reverse')+' to push back · '+keyText('cockpit')+' rider view · '+keyText('exit')+' dismount'
   const nearest=nearBike(g,p.type.kind)
   const pin=nearest?button('motors:nearest','Nearest '+p.type.kind+' · '+readableDistance(dist(g.p,nearest.p)),'pin'):''
   const place=pin|| (g.mode==='explore'?'':'<span>Look for bikes along town streets.</span>')
   const personal=known?button('motors:view','My bike',p.type.kind):''
   return '<div class="rangeNote"><span>'+esc([p.era,p.design.name,p.owner.name,p.kit.wheel+' wheels',p.kit.bars+' bars',p.kit.tyres+' tyres',luggageName(p)].join(' · '))+
-    '<br>'+text+(p.sidecar?'':' · Shift E park upright · E pick up & ride')+'</span>'+personal+'</div><div class="rangeNote">'+place+'</div>'
+    '<br>'+text+(p.sidecar?'':' · '+keyText('stand')+' park upright · '+keyText('use')+' pick up & ride')+'</span>'+personal+'</div><div class="rangeNote">'+place+'</div>'
 }

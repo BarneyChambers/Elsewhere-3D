@@ -1,3 +1,4 @@
+import {keyText} from './control-labels.js'
 import {button,esc,icon} from './icons.js'
 import {domestic,species} from './habitats.js'
 import {speciesOrder} from './observations.js'
@@ -23,7 +24,7 @@ export function wildlifePanel(app,g){
   const selected=speciesOrder.includes(app.selected)?app.selected:recent[0]||speciesOrder[0]
   const record=entries[selected],i=speciesOrder.indexOf(selected)
   const [where,desc]=pages[selected]
-  const care=domestic(selected)?' Press E again to share water. Feed here on either of the next two days for extra '+
+  const care=domestic(selected)?' Press '+keyText('use')+' again to share water. Feed here on either of the next two days for extra '+
     ({sheep:'thread.',pig:'mushrooms.','dairy-cow':'milk. Bring two empty bottles.'})[selected]:''
   const print=g.prints?.findLast(p=>p.subject===selected&&validPrint(p.jpeg))
   const thumbnails=speciesOrder.map((key,i)=>{
@@ -39,7 +40,7 @@ export function wildlifePanel(app,g){
   return `<div class="naturalist">
     <section class="plate"><div>${portrait(i)}</div><small>Plate ${pad2(i+1)} &nbsp; / &nbsp; ${where}</small><h3>${species[selected].label}</h3><p>${desc}${care}</p></section>
     <div class="speciesList"><div class="speciesCards">${thumbnails}</div>${detail}
-    <div class="wildHelp"><div>${portrait(10)}<p><b>${g.bag.binoculars?'Shift + B':'Find field glasses'}</b>Centre a species and press E to log it.</p></div>
-    <div>${portrait(11)}<p><b>${g.bag.camera?'K · Keep print':'Find a rangefinder'}</b>Open Photo mode through the glasses to keep this view.</p></div></div></div>
+    <div class="wildHelp"><div>${portrait(10)}<p><b>${g.bag.binoculars||g.bag.keeper?keyText('glasses'):'Find field glasses'}</b>Centre a species and press ${keyText('mark')} to log it.</p></div>
+    <div>${portrait(11)}<p><b>${g.bag.camera?keyText('photo')+' · Keep print':'Find a rangefinder'}</b>Open Photo mode through the glasses to keep this view.</p></div></div></div>
   </div>`
 }

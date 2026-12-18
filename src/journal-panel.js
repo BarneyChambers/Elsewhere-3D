@@ -1,3 +1,4 @@
+import {keyText} from './control-labels.js'
 import {species} from './habitats.js'
 import {icon,button,esc} from './icons.js'
 import {stamp} from './inventory-art.js'
@@ -35,7 +36,7 @@ export function findsPanel(g,data){
 export function album(g,selected){
   const top=g.bag.camera?button('photo','Frame photo','camera','primary'):'<small>Look for a camera in a traveller’s home.</small>'
   return `<div class="split homeMark"><b>${g.prints.length} of ${printLimit} prints</b> ${top}</div>`+
-    (!g.prints.length?'<p>A camera lets you keep the places you visit. Use it from your backpack or open Photo mode with K. Your prints stay in this save.</p>':
+    (!g.prints.length?'<p>A camera lets you keep the places you visit. Use it from your backpack or open Photo mode with '+keyText('photo')+'. Your prints stay in this save.</p>':
       '<div class="albumGrid">'+g.prints.map((e,i)=>!validPrint(e?.jpeg)?'':`<article class="fieldPrint">
         <img src="${e.jpeg}" alt="${esc(e.where)}" loading="lazy" />
         <div>${byline(e)}<b>${Object.hasOwn(species,e.subject)?species[e.subject].label+' · ':''}${esc(e.weather)}</b></div>

@@ -26,7 +26,7 @@ export function actionDetails(s){
     thrust:'Hold while taking off',climb:'Lift at rotation speed',powerUp:'Airborne only. Scroll also works',
     powerDown:'Airborne only. Scroll also works',centre:'Resets mouse steering and camera',
     faster:'Scroll also works',slower:'Scroll also works',share:'Opens the link before copying',
-    ride:'On foot near an available vehicle',monitor:'Dedicated sessions only',
+    ride:'At a camp object or near a driver in co-op',monitor:'Dedicated sessions only',
     mark:'Also left click',lower:'Also right click',place:'Also left click',cancel:'Also right click'
   }
 }

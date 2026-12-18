@@ -242,6 +242,17 @@
     {
       "mode": "visual",
       "keys": [
+        "local_ref"
+      ],
+      "values": [
+        "railway=platform_edge"
+      ],
+      "source": "src/rail-platform.js",
+      "scope": "The service platform supplies its number and tactile strip. Both maps draw the edge. The marked line has no independent collision wall."
+    },
+    {
+      "mode": "visual",
+      "keys": [
         "crossing:markings",
         "destination",
         "destination:ref",

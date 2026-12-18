@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {bindings} from './key-bindings.js'
 import {Survivor} from './survivor.js'
 
 // The inventory is paused. Reuse the body-only render layer, gear and GPU
@@ -51,7 +52,11 @@ export class PackStage{
       })
     }
     canvas.onpointermove=e=>{if(from){this.angle=from[1]-(e.clientX-from[0])*.018;update()}}
-    canvas.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();this.angle+=e.key==='ArrowLeft'?.32:-.32;update()}}
+    canvas.onkeydown=e=>{
+      const key=bindings.resolve('model',e)?.code
+      if(!['ArrowLeft','ArrowRight'].includes(key))return
+      e.preventDefault();this.angle+=key==='ArrowLeft'?.32:-.32;update()
+    }
   }
   frame(item){
     // Fit the full orbit, so a long item never clips or pumps the zoom as

@@ -26,7 +26,7 @@ export function craftPlan(g,r,count=1,fire=g.atFire,bench){
   const cold=r.fire&&!fire
   const needsBench=!!r.bench&&!(bench??atBench(g))
   const lesson=r.lesson&&!g.tradeskills?.known.includes(r.lesson)
-  const reason=lesson?'Study '+trades[r.lesson][0]+' in J → Trades':missing?'Missing '+missing+(missing===1?' ingredient':' ingredients'):
+  const reason=lesson?'Study '+trades[r.lesson][0]+' in Journal → Trades':missing?'Missing '+missing+(missing===1?' ingredient':' ingredients'):
     cold?'Find a fire, canteen or caravan':needsBench?'Stand beside a workbench':roomFor(g,delta)
   return {r,reason,cold,needsBench,missing,have,total,delta}
 }

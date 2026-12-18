@@ -1,3 +1,4 @@
+import {keyName} from './key-bindings.js'
 import {cancelLift} from './cycles/mount.js'
 import {linked,settleCaravan} from './caravan.js'
 import {add,clamp,dist,dist2,facing,right,tileAt,unit} from './geo.js'
@@ -127,7 +128,7 @@ function land(g){
   const f=g.flight
   if(!g.space.get(g.p)){f.pending=true;g.velocity=[0,0];g.speed=0;return}
   const q=safeGround(g)
-  if(!q){f.pending=false;g.message('No clear landing on this level · move and try U again');return}
+  if(!q){f.pending=false;g.message('No clear landing on this level · move and try '+keyName('flight')+' again');return}
   const at=g.p
   resetMovement(g)
   g.p=q.p;g.y=q.y;g.yaw=g.camYaw
@@ -138,7 +139,7 @@ function land(g){
     g.navVersion++
     if(!g.horde.startRound()){
       g.p=at;g.y=f.y-eye;g.room=null;f.pending=false
-      g.message('No room for the horde · move inland and press U to land',5)
+      g.message('No room for the horde · move inland and press '+keyName('flight')+' to land',5)
       return
     }
   }

@@ -1,6 +1,7 @@
 import {driveReadout} from './road-tests.js'
 import {setupName} from './tuning.js'
 import {esc,button} from './icons.js'
+import {keyText} from './control-labels.js'
 import {items} from './items.js'
 import {stamp} from './inventory-art.js'
 import {codes,wheels,worstTyre} from './tyre-condition.js'
@@ -39,7 +40,7 @@ export function wheelDisplay(v,clock){
   }
   const slip=Math.round(100*clamp(v.slip||0))
   const right=clamp(v.corner/9.81,-1.38,1.38),forward=clamp(v.accel/9.81,-1.38,1.38)
-  return '<header>'+(v.setup?setupName(v)+' · loads':'Wheel loads')+' <small>Shift P</small></header><article>'+tyre(2)+tyre(3)+tyre(0)+tyre(1)+
+  return '<header>'+(v.setup?setupName(v)+' · loads':'Wheel loads')+' <small>'+keyText('loads')+'</small></header><article>'+tyre(2)+tyre(3)+tyre(0)+tyre(1)+
     '<svg viewBox="-38 -38 76 76" width="70" height="70" fill="none" stroke="#d6e1de77">'+
     '<circle r="34"/><circle r="24" stroke-dasharray="3 3"/><path d="M0 -34V34M-34 0H34"/>'+
     '<circle cx="'+Math.round(right*23)+'" cy="'+Math.round(-forward*23)+'" r="4.6" stroke="#210f04" fill="#ffb049"/></svg></article>'+

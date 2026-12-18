@@ -422,7 +422,7 @@ export class SharedState{
         g.vertical=0;g.camYaw=v.yaw
         followDriver(g,v)
         g.sound(hasSidecar(v)?'mountBike':'carOpen')
-        g.message('Riding as passenger · E to leave when stopped')
+        g.message('Riding as passenger · Wait for a stop before getting out')
         return true
       }
       return false

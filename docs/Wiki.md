@@ -10,6 +10,14 @@ Use **W A S D** to move, the mouse or arrow keys to look and **E** to interact. 
 
 [Starting locations](../src/postcards.js) · [Modes and menus](../src/panels.js) · [Input](../src/main.js) · [Postcard tests](../tests/postcards.test.mjs)
 
+## Keyboard controls and glossary
+
+These articles use the default US keys. Open **Settings → Keyboard controls** in the game to choose US, UK, French AZERTY or German QWERTZ labels. Select an action to change its key or add a second one. A conflict shows where the shortcut is already used. Swap keys if offered, or choose another. Escape always cancels or goes back.
+
+**Field guide → Actions, items, settings and game modes** searches the live glossary. **Field guide → Controls** lists your assigned keys by activity. In this wiki, filter by **Controls**, **Items**, **Settings** or **Modes**. The articles use the same catalogue as the game.
+
+[Controls](../src/control-actions.js) · [Key assignments](../src/key-bindings.js) · [Glossary](../src/play-glossary.js) · [Checks](../tests/play-glossary.test.mjs)
+
 ## Survival settings
 
 Open **New game → Survival → Survival settings**. **Cross country** starts with five days of household power and eight of mains water. **Open roads** keeps both on, halves hunger and thirst rates, doubles skill gains and reduces infected presence to 25%. **Last light** cuts power on day two and water on day four. **After the grid** starts without either service.
@@ -132,7 +140,7 @@ Open **Tab**, select a usable item and press its destination key. You can also c
 
 Right-click a slot or hold **Shift** and press its key while the inventory is open to clear it. A dimmed slot with zero remaining stays reserved until you restock or clear it. New weapon pickups fill genuinely empty slots from left to right in pickup order.
 
-On foot the 13 slots use **1 through 0**, **minus**, **equals** and **G**. Your layout stays with the survivor. **G** controls the hazard lights while driving. **F** still toggles the torch on foot.
+On foot the 13 slots use **1 through 0**, **minus**, **equals** and **G**. The items in each slot stay with this survivor. The physical keys stay on this device. **G** controls the hazard lights while driving. **F** still toggles the torch on foot.
 
 [Slot rules](../src/action-bar.js) · [Inventory editor](../src/inventory.js) · [Keyboard input](../src/main.js) · [Action bar tests](../tests/action-bar.test.mjs)
 

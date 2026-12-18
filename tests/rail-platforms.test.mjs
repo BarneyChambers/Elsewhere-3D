@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../Elsewhere/src/world.js'
+import {coastalPlaces} from '../Elsewhere/src/coast.js'
 import {walkConnection} from '../Elsewhere/src/topology.js'
 import {Land} from '../src/tiles.js'
 import {Game} from '../src/game.js'
@@ -8,8 +9,9 @@ import {arrival,departures,finishTrip} from '../src/transit.js'
 import {inspect} from '../src/inspection.js'
 import {centerBox,dist,lerp,sub,tile} from '../src/geo.js'
 
-const world=new World('Halcyon'),land=new Land(world)
-function visit(centre,id,number='1',stay=false){
+const world=new World('Halcyon'),home=new Land(world)
+function visit(centre,id,number='1',stay=false,land=home){
+  const world=land.w
   const fs=world.query(centerBox(centre,245),19)
   const station=fs.find(f=>f.id===id)
   const platform=station.railStop?.platforms.find(f=>f.number===number)
@@ -49,6 +51,7 @@ function visit(centre,id,number='1',stay=false){
   assert.ok(!sector.fixtures.some(f=>f.id===id),'Boarding on the tracks')
   const board=departures(world,fixture)
   assert.equal(board.id,id)
+  assert.equal(board.approach,pad.tags.wheelchair)
   assert.ok(board.trips.length)
   const labels=sector.labels.map(l=>l.text)
   if(!stay)follow(walk.reverse())
@@ -102,4 +105,49 @@ for(const [name,id,centre] of [
   const {station,g}=visit(centre,id)
   assert.equal(station.tags.name,name+' Station')
   assert.ok(g.space.get(g.p))
+})
+
+test('a coastal halt announces only the neighbouring calls, including the last return',()=>{
+  const cape=coastalPlaces(world).find(t=>t.id==='cape/1')
+  const {station,pad,board,labels}=visit(cape.stop,cape.id+'/halt')
+  assert.equal(station.railStop.layout,'halt')
+  assert.ok(labels.includes(cape.name+' · Halt'))
+  assert.ok(!labels.includes('Change here')&&!labels.includes('Terminus'))
+  assert.equal(board.platform,'1')
+  assert.deepEqual(board.trips.map(t=>t.id).sort(),['cape/0/halt','cape/2/halt'])
+  for(const ticket of board.trips){
+    const call=pad.railStop.calls.find(c=>c.line===ticket.line)
+    assert.equal(call.next,ticket.id)
+    assert.equal(call.direction,ticket.direction)
+    assert.ok(labels.some(s=>s.includes(ticket.direction)),ticket.direction)
+    const destination=visit(ticket.p,ticket.id)
+    assert.deepEqual(arrival(world,ticket),destination.pad.p[0])
+    const back=destination.board.trips.find(t=>t.id===station.id)
+    assert.equal(back.metres,ticket.metres)
+    assert.deepEqual(arrival(world,back),pad.p[0])
+    if(ticket.id==='cape/0/halt')assert.equal(destination.board.trips.length,1)
+  }
+})
+
+test('the three Millhead services and the single northern terminus use their surveyed shelters',()=>{
+  const hub=visit([37434.744,-43897.829],'p0/1/-1/station')
+  const end=visit([5410.615,-96626.059],'p0/0/-2/station')
+  assert.ok(hub.labels.includes('Change here'))
+  assert.ok(end.labels.includes('Terminus'))
+  assert.equal(end.board.trips.length,1)
+  assert.equal(hub.board.trips.length,3)
+  for(const call of hub.pad.railStop.calls)assert.ok(hub.labels.some(s=>s.includes(call.direction)))
+  assert.deepEqual(hub.board.trips.map(t=>t.id).sort(),hub.pad.railStop.calls.map(c=>c.next).sort())
+  for(const trip of [...hub.board.trips,...end.board.trips]){
+    assert.equal(trip.name,trip.direction)
+    assert.equal(trip.platform,'1')
+  }
+})
+
+test('a nearby bus shelter and abandoned bag leave the full branch approach clear',()=>{
+  const w=new World('Ember-Field')
+  const cape=coastalPlaces(w).find(t=>t.id==='cape/5')
+  const {station,board}=visit(cape.stop,cape.id+'/halt','1',false,new Land(w))
+  assert.equal(station.railStop.layout,'halt')
+  assert.deepEqual(board.trips.map(t=>t.id),['cape/4/halt'])
 })

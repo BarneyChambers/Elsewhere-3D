@@ -41,7 +41,7 @@ function problem(action,shortcut){
   const code=physical(shortcut)
   if(!supported(code)||code==='ShiftLeft'&&shortcut!==code)
     return 'Use a letter, number, punctuation or navigation key. Shift combinations work too.'
-  if(code==='Escape'&&shortcut!=='Escape'||code==='Escape'&&action.id!=='back')return 'Escape always goes back or cancels.'
+  if(code==='Escape'&&(shortcut!=='Escape'||action.id!=='back'))return 'Escape always goes back or cancels.'
   if(code==='ShiftLeft'&&!['sprint','steady','pedal','fast','walk','slow'].includes(action.id))
     return 'Shift alone is for movement and steady aim. Combine it with another key.'
   if(action.contexts.some(k=>menuContexts.has(k))){
@@ -155,3 +155,4 @@ export class KeyBindings{
 
 export const bindings=new KeyBindings()
 export const keyLabel=(id,slot=0)=>bindings.label(id,slot)
+export const keyName=id=>bindings.label(id,0,true)

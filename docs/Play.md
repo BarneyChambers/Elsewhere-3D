@@ -44,6 +44,16 @@ Use **Tab** to reach the same controls as buttons. Under **Nearby and saved plac
 
 Distances and directions are measured from your survivor, even after you pan. A screen reader can read the focused controls, centre, waypoint and result. While you pan or zoom, the map waits for a pause before announcing the new view. The list includes up to 32 nearby labels. Move the centre or zoom to find more. The drawn terrain, live movement and the separate world atlas still need visual inspection.
 
+## Keyboard controls
+
+Open **Settings → Keyboard controls** before starting or from Pause. Search for an action or expand its group. Choose its main key or **+ Add** for a second key. Press a key, or hold Shift and press another key. To bind Tab in play, choose **Use Tab**. Escape cancels the change.
+
+Conflicts name the action and the screen where the two keys overlap. **Swap keys** appears only when both commands remain reachable. A driving key can also be a walking key. You can set different keys to assign and clear each action bar slot. Select a second key to remove it. **Reset** beside an action restores just that row. **Reset all keys** restores the original keys and keeps the current keyboard labels. **Settings → Reset** also restores the US labels and your other preferences.
+
+Choose English US, English UK, French AZERTY or German QWERTZ labels. Key positions stay in the same place. The US movement keys **W A S D** read **Z Q S D** on French AZERTY. These guides show the default US keys. Search **Field guide → Controls** in the game for your current choices. In compact slots **N1** means number pad 1 and **⇧** means Shift.
+
+Escape always goes back or cancels. Native Tab and Shift + Tab move between controls. Enter activates focused buttons. Text entry keeps its normal keys. Your keyboard choices belong to this browser on this device. Changing computers or switching to a copy of the offline game can start with default settings.
+
 ## Hold and toggle controls
 
 **Settings → Hold and toggle controls** changes how aiming, guarding and movement work. The options stay on this device. The controls below describe the defaults.
@@ -57,13 +67,13 @@ Check the active controls beside your condition. Opening a menu, changing transp
 
 ## Controls
 
-In the pause menu, open **Field guide** and search **Controls** by action, key or activity. Each group shows its own shortcuts. A key can do different things on foot, in a vehicle and in a menu. The guide reflects your current hold, toggle and tap settings.
+Open **Field guide** from the main menu or Pause. Search **Actions, items, settings and game modes** for equipment, activities or a setting. The **Controls** section also lets you browse by activity. Each group shows its own shortcuts. A key can do different things on foot, in a vehicle and in a menu. The guide reflects your current hold, toggle and tap settings.
 
 On foot, aim at an object and press **E** to use it. When several objects are close, **[** and **]** cycle through reachable targets. Check the direction, distance and marker, then press **E**. **Esc** cancels the selection. If the target moves away or the action changes, choose again.
 
 In **J → Skills**, open the XP line to see what the next level changes. **J → Condition** shows recovery advice and explains infection, exposure and mood. Shortcuts for risky provisions open the pack first. Check the predicted illness before eating or drinking.
 
-| Input | Action |
+| Default US input | Action |
 | --- | --- |
 | WASD, mouse or arrow keys | Move and look around. Turn off **Settings → Capture mouse** to drag instead. Switching windows releases the cursor. |
 | Shift, Z, C | Sprint, slow walk, toggle crouch. Hold Shift while crouched to sprint low. You spend stamina and make more noise than a crouch walk. |
@@ -71,6 +81,7 @@ In **J → Skills**, open the XP line to see what the next level changes. **J �
 | Backquote, double-tap a direction | Dodge |
 | Backslash, middle mouse | Shove without a ranged item |
 | Right mouse or Y, V | With a ranged item, tap to toggle first person or hold for shoulder view. Otherwise hold right mouse or press Y to toggle guard. V changes shoulders. |
+| End, Page Down with a gun | Toggle first person or shoulder aim directly |
 | Hold Shift while aiming | Hold your breath to stop sway. Release to recover. |
 | E, F in a container | Interact, take all |
 | Left mouse or T | Attack |
@@ -87,7 +98,7 @@ In **J → Skills**, open the XP line to see what the next level changes. **J �
 | Shift+O in a parked car | Rest for up to two hours without burning fuel |
 | W, S, A/D, Z in a car | Accelerate, brake into reverse, steer, creep |
 | Space in a car | Hold the handbrake to stop, or tap during a turn for a slide |
-| W + S or W + Space | Hold at low speed for a burnout. Release S or Space to launch. On a gamepad, hold both triggers or RT + A. |
+| Backquote, W + S or W + Space | Hold at low speed for a burnout. Release Backquote, S or Space to launch. On a gamepad, hold both triggers or RT + A. |
 | X in a car | Switch between automatic and manual |
 | [ and ] in a car | Shift down or up. In manual you can also scroll |
 | C, F, Q in a car | Hold to look back, toggle headlights, sound the horn |
@@ -167,7 +178,7 @@ With **Combat kit & Armoury loans** enabled, borrow one selection at a time. A n
 
 Select a compatible weapon and choose an **Optic** below its preview. The model changes immediately. Iron sights, a red dot, a 4× scope and an 8× scope are available depending on the weapon. Choices are free and saved separately for each gun. Tap **Y** or the right mouse button to look through the fitted sight. The 4× glass has an open circle and the 8× has a fine graduated crosshair. Reloading lowers the scope until the weapon is ready.
 
-Tap **Y** or the right mouse button for first person. Hold for shoulder aim or to guard with a melee weapon. Moving and sustained fire open the reticle. Crouching, taking aim and letting the weapon settle tighten it. **R** reloads and **X** frees your hands. The current loan, remaining rounds and key bindings are saved.
+Tap **Y** or the right mouse button for first person. Hold for shoulder aim or to guard with a melee weapon. Moving and sustained fire open the reticle. Crouching, taking aim and letting the weapon settle tighten it. **R** reloads and **X** frees your hands. The current loan, remaining rounds and action bar assignments stay with this survivor. Keyboard choices stay on this device.
 
 Hold **Shift** while aiming through any sight or over your shoulder to stop sway for up to eight seconds. Each second costs half a point of energy. Watch the eight segments above your ammo and the energy percentage alongside them. Release **Shift** early and the breath meter starts refilling right away. If you use the full eight seconds, release **Shift** and wait 3.5 seconds before holding again.
 

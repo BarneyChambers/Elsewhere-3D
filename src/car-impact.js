@@ -57,7 +57,7 @@ export function impact(g,v,c,speed,sliding,attenuation){
   if(loss>9.8)indicate(v,2,g.time,true)
   g.damageCar(loss)
   if(v.hp<=0)g.message('Vehicle disabled · use a repair kit',4.1)
-  else if(puncture>=0)g.message(wheels[puncture]+' puncture · stop and open the boot with O',4.1)
+  else if(puncture>=0)g.message(wheels[puncture]+' puncture · stop and open the boot',4.1)
   else if(speed>11)g.message('Crash · '+Math.ceil(v.hp)+'% condition',2)
   // The dynamic part of the suspension absorbs the hit even on level roads.
   v.heaveSpeed-=intensity*.63

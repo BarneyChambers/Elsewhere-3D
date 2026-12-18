@@ -12,7 +12,8 @@ import {stamp} from './inventory-art.js'
 import {items,weight} from './items.js'
 import {rack,equipped} from './field-kit.js'
 import {actionSlots} from './hud.js'
-import {canUse,bindable,binding,bindAction,keyCaps,actionName} from './action-bar.js'
+import {canUse,bindable,binding,bindAction,slotLabel,actionName} from './action-bar.js'
+import {cap,keyText} from './control-labels.js'
 import {fits,packing,placeStack,slotBonus,shoulder,stackSize,storedCount,onRack} from './packing.js'
 import {canWear,collectNearby,takeNearby,vicinity} from './vicinity.js'
 import {showPackStage} from './pack-stage.js'
@@ -92,13 +93,13 @@ function slots(g,selection,groups,valueOf){
     return `<section><div class="invSub"><strong>${title}</strong><small>${test?'No pocket space used':ids.filter(k=>g.bag[k]).length+' / '+ids.length}</small></div>
     <div class="shoulders">${ids.map(id=>g.bag[id]?
       `<button class="shoulderSlot${flag(id===selection,'selected')}${flag(equipped(g)===id,'worn')}" data-inv="pick:${id}" data-held="${id}" draggable="false">
-      ${stamp(id)}<span>${items[id].name}${test?amount(onRack(id,g.bag,true,g.loan,g.loanCount)):''}</span>${binding(g,id)?'<kbd>'+binding(g,id)+'</kbd>':''}</button>`:'<div class="shoulderSlot empty">Empty</div>').join('')}</div></section>`
+      ${stamp(id)}<span>${items[id].name}${test?amount(onRack(id,g.bag,true,g.loan,g.loanCount)):''}</span>${binding(g,id)?'<kbd>'+esc(binding(g,id))+'</kbd>':''}</button>`:'<div class="shoulderSlot empty">Empty</div>').join('')}</div></section>`
   }
   return grids+section('Shoulders',shoulder)+(g.testKit?section('Playtest rack',Object.keys(rack).concat(g.loan||[]),true):'')
 }
 function detail(g,id,valueOf){
   if(id==='torch')return `<div class="invInspect"><div class="invIdentity">${stamp(id)}<div><h3>Torch</h3>
-    <small>${Math.round(g.charge)}% charge</small></div></div><p>Press F to toggle the torch, or assign it to a slot below.</p></div>`
+    <small>${Math.round(g.charge)}% charge</small></div></div><p>Press ${keyText('torch')} to toggle the torch, or assign it to a slot below.</p></div>`
   const i=items[id]
   if(!i)return '<div class="noVic">Select an item to inspect it.</div>'
   const value=valueOf(id)
@@ -112,7 +113,7 @@ function detail(g,id,valueOf){
     <div class="invIdentity">${stamp(id,i.icon)}<div><h3>${esc(i.name)}${amount(n)}</h3>
       <small>${meta(id)} · ${itemMass(n*i.weight)}${freshness}${supply}</small></div></div>
     <div class="saleNote" data-worth="${value.tone}">${value.unit?icon('coins',17):''}<span>${esc(saleSummary(g,id,value))}</span></div>
-    <p>${esc(id==='seed'?sowingPlan(g).note:i.note)}${care?'<br>'+care+' · J → Condition':''}</p>${benefitLine(i)}
+    <p>${esc(id==='seed'?sowingPlan(g).note:i.note)}${care?'<br>'+care+' · '+keyText('journal')+' → Condition':''}</p>${benefitLine(i)}
     ${warning?'<p class="riskNote" role="status">'+esc(warning)+'</p>':''}
     <div class="invActions">${canUse(i)?clickable(warning?cmd+' anyway':cmd,'use:'+id,cmd+' '+i.name+(warning?' · '+warning:''),'gold'):''}
     ${ingredientIn(id,g)?clickable('Recipes','recipes:'+id,'Recipes using '+i.name,canUse(i)?'':'gold'):''}
@@ -133,17 +134,17 @@ function inventoryHTML(g,state,near,selected,sort){
   const label=free<0?(-free)+' over':free?free+' free':'Full'
   return `<div class="locker" role="dialog" aria-modal="true" aria-label="Inventory">
     <div class="invBar"><div><span class="invInlay">${icon('compass',20)} DAY ${String(g.day).padStart(2,'0')}</span><span>${esc(region)}</span></div>
-      <nav><button data-inv="armory" class="armoryButton">Armoury</button><button data-do="craft">${icon('craft',16)} Crafting <kbd>B</kbd></button><button data-do="journal">${icon('book',16)} Journal <kbd>J</kbd></button>
-      <button data-do="close" aria-label="Close inventory">Close <kbd>Esc</kbd> ${icon('x',19)}</button></nav></div>
+      <nav><button data-inv="armory" class="armoryButton">Armoury</button><button data-do="craft">${icon('craft',16)} Crafting ${cap('craft')}</button><button data-do="journal">${icon('book',16)} Journal ${cap('journal')}</button>
+      <button data-do="close" aria-label="Close inventory">Close ${cap('back')} ${icon('x',19)}</button></nav></div>
     <div class="invColumns">
       <section class="vicinity invPane" data-zone="drop">
-        <div class="invHead"><h2>Vicinity</h2>${available?clickable('Take all <kbd>F</kbd>','all','Take all nearby','gold'):'<small>Within 2.75 m</small>'}</div>
+        <div class="invHead"><h2>Vicinity</h2>${available?clickable('Take all '+cap('takeAll'),'all','Take all nearby','gold'):'<small>Within 2.75 m</small>'}</div>
         ${available?priceSort(sort):''}
         <div class="invScroll" id="nearList">${context.counter?'<button type="button" class="invButton gold tradeNow" data-do="exchange">'+stamp('coins')+' Trade at the counter</button>':''}${nearby(g,near,valueOf,sort,selected)}</div>
         <div class="floorTarget" data-zone="drop">${icon('load',18)} Drag here to drop</div>
       </section>
       <section class="mannequin">
-        <div class="turntable"><div class="dialBackdrop"></div><canvas id="packActor" tabindex="0" aria-label="Equipped survivor. Drag or use left and right arrows to rotate."></canvas>
+        <div class="turntable"><div class="dialBackdrop"></div><canvas id="packActor" tabindex="0" aria-label="Equipped survivor. Drag or use ${keyText('modelLeft')} and ${keyText('modelRight')} to rotate."></canvas>
         <small>↔ &nbsp; Drag to rotate</small></div>
         <section class="wornGrid invPane" data-zone="wear"><div class="invSub"><strong>Equipped</strong></div>
           <div class="wearGrid">${gear(g,selected)}</div></section>
@@ -157,7 +158,7 @@ function inventoryHTML(g,state,near,selected,sort){
       </section>
     </div>
     <section class="barEditor" aria-label="Edit action bar">
-      <div><strong>Action bar</strong><small>Select an item, then click a slot or press its key.<br>Right-click or Shift + key to clear.</small>
+      <div><strong>Action bar</strong><small>Select an item, then click a slot or press its key.<br>Right-click to clear. Focus a slot to see its clear key.</small>
       <button data-inv="pick:torch" data-shortcut="torch" draggable="false" class="torchSource${selected==='torch'?' selected':''}">${stamp('torch')}Torch</button></div>
       <div class="barKeys">${actionSlots(g,true)}</div>
     </section>
@@ -166,7 +167,7 @@ function inventoryHTML(g,state,near,selected,sort){
 }
 
 export function bindNearby(g,index,id,source,one){
-  if(!bindable(id)||!source?.bag[id]||!Number.isInteger(index)||!keyCaps[index])return false
+  if(!bindable(id)||!source?.bag[id]||!Number.isInteger(index)||!slotLabel(index))return false
   // A direct drag has a destination. Ignore the temporary automatic
   // assignment so the previous occupant does not move to an unrelated key.
   const layout=g.actionBar.slice()
@@ -185,7 +186,7 @@ export function editAction(app,index,id,source,one){
     inventory(app)
   }
   g.sound(ok?'moveItem':'deny')
-  document.getElementById('packNote').textContent=ok?keyCaps[index]+' · '+(id?actionName(id):'Slot cleared'):
+  document.getElementById('packNote').textContent=ok?slotLabel(index)+' · '+(id?actionName(id):'Slot cleared'):
     g.messages.at(-1)!==before?g.messages.at(-1).text:'Choose equipment or an item you can use.'
 }
 
@@ -207,6 +208,10 @@ export function inventory(app){
   }
   restore()
   const notify=message=>{document.getElementById('packNote').textContent=message}
+  root.addEventListener('focusin',e=>{
+    const slot=e.target.closest('[data-inv^="bind:"]')
+    if(slot)notify(slot.getAttribute('aria-label'))
+  })
   const perform=(key,one=false,cell,count)=>{
     g.order=layout.order
     const [cmd,k,id]=key.split(':'),before=g.messages.at(-1)

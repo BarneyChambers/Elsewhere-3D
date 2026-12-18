@@ -5,6 +5,8 @@ import {packAction} from './server-actions.js'
 import {setMechanism} from './weapon-finish.js'
 import {opticChoices,weaponFit} from './weapon-design.js'
 import {esc,icon} from './icons.js'
+import {menuActionFor,menuContext} from './input-keys.js'
+import {cap,keyName,keyText} from './control-labels.js'
 
 const collection={...weapons,...Object.fromEntries(starterIds.map(id=>[id,guns[id]]))}
 const ids=Object.keys(collection)
@@ -78,7 +80,7 @@ export function weaponRoom(app,root,back){
   let yaw=1.32,pitch=.16,zoom=1,pending=false,drag=null
   root.innerHTML=`<section class="weaponRoom" aria-label="Armoury">
     <header class="invBar"><div><span class="invInlay">${icon('pack',21)} Armoury</span><span>${g.testKit?'Playtest rack':'Field catalogue'}</span></div>
-      <nav><button data-back>Back to inventory <kbd>Esc</kbd></button><button data-do="close" aria-label="Resume game">Resume ${icon('x',19)}</button></nav></header>
+      <nav><button data-back>Back to inventory ${cap('back')}</button><button data-do="close" aria-label="Resume game">Resume ${icon('x',19)}</button></nav></header>
     <div class="bench">
       <div class="weaponIndex">
         <input type="search" spellcheck="false" placeholder="Search by name or type" aria-label="Search weapons">
@@ -88,14 +90,14 @@ export function weaponRoom(app,root,back){
       </div>
       <article class="weaponFile">
         <div data-heading></div>
-        <div class="weaponGlass"><canvas tabindex="0" aria-label="Weapon model. Drag or use arrow keys to turn. Scroll to zoom."></canvas>
-          <div><span>Drag to turn &nbsp; · &nbsp; Scroll to zoom</span><button data-reset>Reset view</button></div>
+        <div class="weaponGlass"><canvas tabindex="0" aria-label="Weapon model. Drag or use ${['modelLeft','modelUp','modelDown','modelRight'].map(keyText).join(' ')} to turn. Scroll or use ${keyText('modelNear')} and ${keyText('modelFar')} to zoom."></canvas>
+          <div><span>Drag to turn &nbsp; · &nbsp; ${keyText('modelNear')} / ${keyText('modelFar')} to zoom</span><button data-reset>Reset view</button></div>
         </div>
         <div>
           <div class="opticStrip" hidden>
             <small>Optic</small>
             <div class="opticChoices" role="group" aria-label="Fit an optic"></div>
-            <span><b data-sight-view></b> · Tap <kbd>RMB</kbd> or <kbd>Y</kbd></span>
+            <span><b data-sight-view></b> · Toggle ${cap('sight')}</span>
           </div>
           <div data-details></div>
         </div>
@@ -151,15 +153,15 @@ export function weaponRoom(app,root,back){
     const current=g.equip.gun===id||g.equip.blade===id,throwable=section(id)===2
     showOptics(id)
     const stats=gun?[['Power',w.power],['Capacity',w.size],['Interval',w.period+' s'],['Reload',w.reload+' s']]:
-      throwable?[['Power',w.power],['Radius',w.radius+' m'],['Control','G']]:
+      throwable?[['Power',w.power],['Radius',w.radius+' m'],['Control',keyName('slot13')]]:
       [['Power',w.power],['Interval',w.period+' s'],['Length',Math.round(w.length/10)+' cm']]
     stats.push(['Weight',w.mass+' kg'])
     $('[data-heading]').innerHTML=`<small>${esc(groups[section(id)])} &nbsp; / &nbsp; ${esc(title(id))}</small><h2>${esc(w.name)}</h2>`
-    $('[data-details]').innerHTML=`<div class="weaponStats">${stats.map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+    $('[data-details]').innerHTML=`<div class="weaponStats">${stats.map(([k,v])=>`<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}</div>
       <p>${esc(w.note)}</p>`
     status.textContent=loan?(g.loan?'Returns '+collection[g.loan].name+' to the rack.':'Borrow one selection at a time.') :
-      owned?(throwable?'Assign to the G slot.':current?'Already in hand.':'Carried in your pack.'):'Find this item in the world to equip it.'
-    equip.textContent=current?'Equipped':throwable?'Assign to G':loan?'Borrow & equip':'Equip'
+      owned?(throwable?'Assign to the '+keyName('slot13')+' slot.':current?'Already in hand.':'Carried in your pack.'):'Find this item in the world to equip it.'
+    equip.textContent=current?'Equipped':throwable?'Assign to '+keyName('slot13'):loan?'Borrow & equip':'Equip'
     equip.disabled=current||!(owned||loan)
     list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false')
     const row=list.querySelector('[data-model="'+id+'"]')
@@ -198,7 +200,8 @@ export function weaponRoom(app,root,back){
     }
   }
   search.oninput=filter
-  canvas.onwheel=e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(-e.deltaY*.0012),.68,2.4);paint()}
+  const magnify=factor=>{zoom=T.MathUtils.clamp(zoom*factor,.68,2.4);paint()}
+  canvas.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.0012))}
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch]}
   canvas.onpointermove=e=>{
     if(!drag)return
@@ -207,25 +210,31 @@ export function weaponRoom(app,root,back){
   }
   canvas.onpointerup=canvas.onlostpointercapture=()=>{drag=null}
   root.onkeydown=e=>{
-    if(e.key==='Escape'){
+    const key=menuActionFor(menuContext(app,e.target),e)?.code
+    if(!key)return
+    if(key==='Escape'){
       e.stopPropagation();e.preventDefault();back()
       return
     }
-    if(choices.contains(e.target)&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+    if(choices.contains(e.target)&&(key==='ArrowLeft'||key==='ArrowRight')){
       e.preventDefault()
-      const next=e.key==='ArrowLeft'?e.target.previousElementSibling||choices.lastElementChild:
+      const next=key==='ArrowLeft'?e.target.previousElementSibling||choices.lastElementChild:
         e.target.nextElementSibling||choices.firstElementChild
       next.focus()
       fitOptic(next)
-    }else if(e.target===canvas&&e.key.startsWith('Arrow')){
+    }else if(e.target===canvas&&(key==='Equal'||key==='Minus')){
       e.preventDefault()
-      yaw+=(e.key==='ArrowLeft'?-.2:e.key==='ArrowRight'?.2:0)
-      pitch+=e.key==='ArrowUp'?-.15:e.key==='ArrowDown'?.15:0
+      magnify(key==='Equal'?1.15:1/1.15)
+    }else if(e.target===canvas&&key.startsWith('Arrow')){
+      e.preventDefault()
+      yaw+=(key==='ArrowLeft'?-.2:key==='ArrowRight'?.2:0)
+      pitch+=key==='ArrowUp'?-.15:key==='ArrowDown'?.15:0
+      pitch=T.MathUtils.clamp(pitch,-1.52,1.52)
       paint()
-    }else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&filtered.length){
+    }else if((key==='ArrowDown'||key==='ArrowUp')&&filtered.length){
       e.preventDefault()
-      inspect(filtered[(filtered.indexOf(selected)+(e.key==='ArrowDown'?1:filtered.length-1))%filtered.length])
-    }else if(e.key==='Enter'&&e.target===search&&filtered.length){e.preventDefault();equip.click()}
+      inspect(filtered[(filtered.indexOf(selected)+(key==='ArrowDown'?1:filtered.length-1))%filtered.length])
+    }else if(key==='Enter'&&e.target===search&&filtered.length){e.preventDefault();equip.click()}
   }
   const resize=new ResizeObserver(()=>{if(canvas.isConnected)paint();else resize.disconnect()})
   resize.observe(canvas)

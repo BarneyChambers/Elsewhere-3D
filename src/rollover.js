@@ -180,6 +180,6 @@ export function rollStep(g,v,tune,dt){
       return
     }
     settleRoll(v)
-    if(v.id===g.driving)g.message('Overturned · R to right the vehicle · E to climb out',4.81)
+    if(v.id===g.driving)g.message('Overturned · Right the vehicle or climb out once stopped',4.81)
   }else support(tune,r,r.angle)
 }

@@ -1,3 +1,4 @@
+import {bindings} from './key-bindings.js'
 import {coachPlan} from './coach/plan.js'
 import {PerspectiveCamera,WebGLRenderTarget,Vector3} from 'three'
 import {garageVisit} from './garage.js'
@@ -123,9 +124,10 @@ export function showGarageStage(app){
   canvas.onpointerup=canvas.onlostpointercapture=()=>{from=null}
   canvas.onpointermove=e=>{if(from){data.angle=from[1]-(e.clientX-from[0])*.018;draw()}}
   canvas.onkeydown=e=>{
-    if(!['ArrowLeft','ArrowRight'].includes(e.key))return
+    const key=bindings.resolve('garageModel',e)?.code
+    if(!['ArrowLeft','ArrowRight'].includes(key))return
     e.preventDefault()
-    data.angle=(data.angle??start)+(e.key==='ArrowLeft'?.36:-.36)
+    data.angle=(data.angle??start)+(key==='ArrowLeft'?.36:-.36)
     draw()
   }
 }

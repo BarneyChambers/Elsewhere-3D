@@ -2,6 +2,7 @@
 // same settings object across media changes, reset and survivor switches.
 export const displayDefaults=Object.freeze({motionMode:0,flashMode:0,textScale:100,hudScale:100,highContrast:false,captionMode:0,captionDirection:0})
 export const displayScales=Object.freeze([100,125,150])
+export const qualityNames=Object.freeze(['Performance','Balanced','High'])
 export const flashesAllowed=(s={})=>s.flashMode===2||s.flashMode!==1&&s.motion!==false
 
 export function loadDisplay(saved){

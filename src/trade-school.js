@@ -1,3 +1,4 @@
+import {keyText} from './control-labels.js'
 import {tileAt,dist2} from './geo.js'
 import {utilityCutoff} from './household.js'
 import {items} from './items.js'
@@ -36,7 +37,7 @@ function learn(g,key){
   const s=state(g)
   s.known.push(key);g.tradeskills=s
   g.train('craft',6)
-  g.message('Learned '+trades[key][0]+' · See B → Trades')
+  g.message('Learned '+trades[key][0]+' · See Craft → Trades')
   g.log('Workshop lesson · '+trades[key][0])
 }
 function bottle(g,fill){
@@ -90,7 +91,7 @@ export function tradePanel(g){
   const jars=(g.bag.crock||g.bag.waterjar)?'<article><h3>Water storage</h3><p>Transfer two measures of spring water between a jar and two bottles.</p>'+
     (g.bag.crock?action('fill','Fill jar','drop'):'')+(g.bag.waterjar?action('decant','Decant into bottles','drop'):'')+'</article>':''
   return '<div class="fieldLog"><section><small>Day '+g.day+' · '+esc(g.town)+'</small><h3>Gather supplies</h3>'+
-    '<p>Choose one material per 128 m square each day. Gather for 10 min. Compare areas with L.</p>'+gather+
+    '<p>Choose one material per 128 m square each day. Gather for 10 min. Compare areas with '+keyText('inspect')+'.</p>'+gather+
     '<article><small>Workshop TV · Next lesson in '+tv.minutes+' min</small><h3>'+trades[tv.key][1]+'</h3><p>'+trades[tv.key][0]+
     ' · '+(tv.off?'Backup costs 1 battery':'Mains power')+'</p>'+(tv.reason?'<p>'+tv.reason+'</p>':action('watch','Watch · 10 min','book'))+
     '</article>'+jars+'</section><section><div class="split"><h3>Trade lessons</h3>'+button('tradeRecipes','Recipes','craft','primary')+

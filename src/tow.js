@@ -107,7 +107,7 @@ export function couple(g){
   if(attached){
     delete v.tow;delete t.puller
     settleCaravan(g.space,t)
-    g.message('Caravan parked · E beside it to make camp',3)
+    g.message('Caravan parked · Stand beside it to make camp',3)
   }else{
     v.tow=t.id;t.puller=v.id
     t.p=add(hitch(v),t.u,-draw)

@@ -28,11 +28,15 @@ if(window.parent!==window){
     if(e.data.action==='progress'&&e.data.seed===state.seed){worldProgress=e.data.progress;place()}
     if(e.data.action==='focus')jumpTo(e.data.x,e.data.y,17.4)
   })
+  const closeKeys=(window.frameElement?.dataset.closeKeys||'KeyN').split(' ')
   addEventListener('keydown',event=>{
-    if(document.getElementById('share-view')?.open)return
-    const editing=event.target?.matches?.('input,textarea,select')
-    if(!editing&&(event.key==='Escape'||event.code==='KeyN')&&!routeMode&&!active)
-      window.parent.postMessage({source:'elsewhere-close'},'*')
+    if(document.getElementById('share-view')?.open||event.isComposing||event.ctrlKey||event.altKey||event.metaKey)return
+    if(event.target?.matches?.('input,textarea,select,[contenteditable]')||routeMode||active)return
+    const close=event.key==='Escape'||closeKeys.includes(event.code)||event.shiftKey&&closeKeys.includes('Shift+'+event.code)
+    if(!close||event.repeat)return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    window.parent.postMessage({source:'elsewhere-close'},'*')
   },true)
 }
 

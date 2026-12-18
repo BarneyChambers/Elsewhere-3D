@@ -2,7 +2,8 @@ import {guns} from './field-kit.js'
 import {gunSight} from './weapon-design.js'
 import {binding} from './action-bar.js'
 import {alternateGun,reserve,heldProp} from './field-state.js'
-import {icon} from './icons.js'
+import {icon,esc} from './icons.js'
+import {cap,keyName} from './control-labels.js'
 import {clamp} from './geo.js'
 
 // Each silhouette is a tank. The outline, highlights and scale marks stay
@@ -62,7 +63,7 @@ export function drawNeeds(panel,g,motion){
 // Keep the meter separate from the ammo count. Only the fill moves
 // continuously, so neither the label nor the key cap needs rebuilding.
 const breathMeter=`<div class="breathDial" role="meter" aria-label="Breath available in seconds" aria-valuemin="0" aria-valuemax="8">
-  <b></b><kbd>Shift</kbd><span></span><em>${icon('energy',15)}<i></i></em><div></div></div>`
+  <b></b><kbd></kbd><span></span><em>${icon('energy',15)}<i></i></em><div></div></div>`
 export function drawBreath(dial,g,hints,toggle=false){
   const energy=clamp(g.energy??100,0,100),left=clamp(g.breathLeft??8,0,Math.min(8,energy*2))
   const recovering=g.breathRecover>0
@@ -76,6 +77,8 @@ export function drawBreath(dial,g,hints,toggle=false){
     dial.className='breathDial '+tone
   }
   if(dial.label!==label)action.textContent=dial.label=label
+  const shortcut=keyName('steady')
+  if(dial.shortcut!==shortcut)cap.textContent=dial.shortcut=shortcut
   if(cap.hidden===!!key)cap.hidden=!key
   const count=energy&&!key&&seconds?seconds+'s':''
   if(dial.count!==count)time.textContent=dial.count=count
@@ -96,7 +99,7 @@ export function ammoReadout(g){
   const low=loaded<=Math.floor(size*.25)
   const alternate=!spare&&!loaded&&alternateGun(g)
   const state=g.reload?'loading':!loaded?spare?'empty':alternate?'switch':'none':low?'low':'ready'
-  const action={loading:'Reloading',empty:'<kbd>R</kbd> Reload',switch:alternate&&'<kbd>'+(binding(g,alternate)||'Tab')+'</kbd> Switch',none:'Out of ammo'}[state]
+  const action={loading:'Reloading',empty:cap('reload')+' Reload',switch:alternate&&'<kbd>'+esc(binding(g,alternate)||keyName('quickPack'))+'</kbd> Switch',none:'Out of ammo'}[state]
   const message=action?'<div class="loadCue '+state+'">'+action+'</div>':''
   const note=g.reload?'Loading':!loaded?'Empty':low?'Low':'Loaded'
   const view=g.firstPerson?(gunSight(g).optic==='scope'?gunSight(g).magnification+'× scope':'First person'):g.focus?'Shoulder':''

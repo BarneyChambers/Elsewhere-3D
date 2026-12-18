@@ -1,3 +1,4 @@
+import {keyName} from './key-bindings.js'
 import {add,dist2,facing} from './geo.js'
 import {roadSpeed} from './chassis.js'
 import {inWell} from './stairs.js'
@@ -87,17 +88,17 @@ export function recoveryPlan(g){
       return fail('Stop the vehicle completely before checking for a way out.')
     const exit=isBike(v)?dismount(g,v):s.safeSpot(exitPoint(v),.41,true,5,inGarage(room,p)?room:null,s.publicFloor(p,y)?.y)
     if(exit&&wayOut(s,exit,s.ground(exit,y),s.room(exit,y)))
-      return fail('There is room to get out. Resume and press E.')
+      return fail('There is room to get out. Resume and press '+keyName('exit')+'.')
     kind='exit'
   }else if(!loaded)kind='missing'
-  else if(g.air||g.swimming)return fail('Reach steady ground first. In open water, use U to look for land.')
+  else if(g.air||g.swimming)return fail('Reach steady ground first. In open water, use '+keyName('flight')+' to look for land.')
   else if(s.solid(p,y,.33,g.crouch?1.24:1.74))kind='embedded'
   else if(wayOut(s,p,y,room))return fail('There is a route out on this floor. Try walking, crouching or opening a nearby door.')
   else kind='sealed'
   if(kind==='sealed'&&g.structures.some(b=>b.door&&dist2(b.p,p)<11**2&&Math.abs(b.y-y)<1.22))
-    return fail('A door nearby is boarded. Remove the boards with E before leaving.')
+    return fail('A door nearby is boarded. Remove the boards with '+keyName('use')+' before leaving.')
   return candidate(g,p,y,room,kind)??fail(loaded?
-    'No clear landing nearby on this floor. Check the doors or use U to look for an exit.':
+    'No clear landing nearby on this floor. Check the doors or use '+keyName('flight')+' to look for an exit.':
     'No loaded ground nearby. Wait for the next sector or reopen the last checkpoint.')
 }
 

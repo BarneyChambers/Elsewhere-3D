@@ -1,6 +1,6 @@
 import {guns,starterIds,weapons,loanSize} from './field-kit.js'
 import {armory} from './armory.js'
-import {binding,bindAction,actionKeys} from './action-bar.js'
+import {bindAction,actionKeys} from './action-bar.js'
 import {ordnance} from './ordnance.js'
 import {clamp} from './geo.js'
 import {updateBreath} from './field-motion.js'
@@ -82,7 +82,7 @@ export function selectGun(g,id){
   }
   if(throwing){
     if(!bindAction(g,throwKey,id))return false
-    g.message('G · '+ordnance[id].name)
+    g.message('Slot 13 · '+ordnance[id].name)
     return true
   }
   return g.equip.gun===id||g.equip.blade===id||g.use(id)
@@ -154,7 +154,7 @@ function empty(g,text){
 }
 function noReserve(g){
   const alternate=alternateGun(g)
-  return !alternate?'Out of ammo':'No spare ammo · switch with '+(binding(g,alternate)||'Tab')
+  return !alternate?'Out of ammo':'No spare ammo · Switch to '+guns[alternate].name
 }
 export function reloadField(g){
   const id=g.equip.gun,style=guns[id]
@@ -213,7 +213,7 @@ export function spendField(g){
     return false
   }
   if(!g.loaded[id]){
-    empty(g,available?'Empty · R to reload':noReserve(g))
+    empty(g,available?'Empty · Reload to refill':noReserve(g))
     return false
   }
   g.loaded[id]--

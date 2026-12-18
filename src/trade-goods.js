@@ -13,14 +13,14 @@ export function registerTrades(item,provision,recipes){
     ['sand','Fine sand',.25,'Material for a glazier.'],
     ['rush','River rushes',.08,'Braid these stems into strong cord.'],
     ['unfired','Unfired jar',.5,'Fire this at a source of heat.'],
-    ['crock','Stoneware jar',.45,'Use J → Trades to fill with two bottles of spring water.'],
+    ['crock','Stoneware jar',.45,'Use Journal → Trades to fill with two bottles of spring water.'],
     ['brick','Fired brick',.6,'For sturdy storage crates and rain barrels.'],
-    ['pane','Window glass',.43,'E at an unboarded broken window to restore the glass.'],
+    ['pane','Window glass',.43,'Use at an unboarded broken window to restore the glass.'],
     ['braid','Rush braid',.11,'Weave two braids into linen or unwind one into twine.'],
     ['linen','Woven linen',.2,'A panel for a satchel, sewing or spare cloth.'],
     ['batterycase','Cell casing',.13,'Take to a workbench with electronic parts to assemble a battery.']
   ])item(id,name,'Supplies',w,'craft',{note})
-  provision('waterjar','Full stoneware jar',1.33,0,76,'Drink for two measures or decant into two empty bottles in J → Trades.',{returns:'crock'})
+  provision('waterjar','Full stoneware jar',1.33,0,76,'Drink for two measures or decant into two empty bottles in Journal → Trades.',{returns:'crock'})
   const add=(trade,id,cost,station='hand',lesson=false,n=1,title)=>{
     const row={id,trade,cost,fire:station==='heat',bench:station==='bench',skill:'craft',n}
     if(lesson)row.lesson=trade

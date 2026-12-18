@@ -38,6 +38,7 @@ group('Menus and navigation',menus,[
   ['modelLeft','Turn model left','ArrowLeft','model garageModel carModel weaponModel'],
   ['modelRight','Turn model right','ArrowRight','model garageModel carModel weaponModel'],
   ['modelUp','Tilt weapon up','ArrowUp','weaponModel'],['modelDown','Tilt weapon down','ArrowDown','weaponModel'],
+  ['modelNear','Zoom in on weapon','Equal','weaponModel','NumpadAdd'],['modelFar','Zoom out from weapon','Minus','weaponModel','NumpadSubtract'],
   ['opticLeft','Previous optic','ArrowLeft','optics'],['opticRight','Next optic','ArrowRight','optics'],
   ['previousGun','Previous weapon','ArrowUp','armoury optics'],['nextGun','Next weapon','ArrowDown','armoury optics']
 ])
@@ -95,7 +96,7 @@ group('Driving and riding','car',[
   ['recover','Recover vehicle or use first aid','KeyR'],['loads','Wheel loads','Shift+KeyP']
 ])
 group('Co-op and trains','train',[
-  ['ride','Ride with another driver','Shift+KeyE',foot],['leave','Leave passenger seat','KeyE','passenger'],
+  ['ride','Pack camp gear or ride with a driver','Shift+KeyE',foot],['leave','Leave passenger seat','KeyE','passenger'],
   ['monitor','Connection monitor','F8',all],
   ['finish','Finish trip','Space'],['tripView','Change train view','KeyV'],['tripRate','Change journey speed','KeyR']
 ])
@@ -127,5 +128,6 @@ group('Field glasses and camp','glass',[
   ['place','Place camp item','KeyE','place','Enter'],['cancel','Cancel placement','Tab','place']
 ])
 group('Display',free+' passenger glass',[
+  ['photoIn','Zoom photo in','Equal','photo','NumpadAdd'],['photoOut','Zoom photo out','Minus','photo','NumpadSubtract'],
   ['hud','Show or hide display','KeyH',free+' passenger glass train photo'],['fps','Show frame rate','KeyP']
 ])

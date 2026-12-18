@@ -229,7 +229,7 @@ export class Effects{
       e.age=0;e.rise=0;e.v=[0,0]
       if(style.planted){
         g.sound('relayOn',e.p,1.38,e.y)
-        if(style.kind==='remote')g.message('Charge ready · G to detonate')
+        if(style.kind==='remote')g.message('Charge ready · Use the same slot again to detonate')
       }else{
         if(e.source==='fw156')g.sound('shatter',e.p,.57,e.y)
         g.sound(style.kind==='fire'?'kindle':'airRelease',e.p,1,e.y)

@@ -1,3 +1,4 @@
+import {keyName} from './key-bindings.js'
 import {parkBike} from './cycles/parking.js'
 import {range} from './range.js'
 import {readOrder,orderCode,orderVehicle,typeFor} from './coach/catalogue.js'
@@ -72,7 +73,7 @@ export function spawnCar(g,number,scheme,code,stance){
   }
   const description=order?typeFor(order.key).name:model.name
   const enamel=order?.spec?.paint!=null?'Custom mix':schemes[paint].name
-  g.message(description+' · '+enamel+(g.flight?' · U to land':v.tip?' · E to pick up & ride':bounds.bike?' · E to ride':' · E to drive'),3)
+  g.message(description+' · '+enamel+' · '+(g.flight?keyName('flight')+' to land':keyName('use')+(v.tip?' to pick up & ride':bounds.bike?' to ride':' to drive')),3)
   return {v}
 }
 

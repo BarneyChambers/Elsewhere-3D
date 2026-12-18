@@ -117,7 +117,7 @@ function telegraph(tile,p,v,next){
   tile.solid(p,p,y,8,null,.135)
 }
 export function bench(tile,p,u,id){
-  if(metroAccess(tile,p,1))return
+  if(metroAccess(tile,p,1)||tile.paths?.some(f=>blocksBoarding(f,p,1)))return
   const y=tile.h(p),v=normal(u)
   tile.prop('bench',p,u,y,0xb6a69e)
   // The slats rise behind the seated pelvis. Give the seat and the
@@ -127,9 +127,17 @@ export function bench(tile,p,u,id){
   tile.shadows.push([p,1.32,.61,Math.atan2(u[1],u[0])])
   tile.fixtures.push({id,p,y:y+.492,floor:y,type:'seat',name:'Sit on bench',front:v.map(n=>-n),depth:.653,span:.49})
 }
-export function stop(tile,p,u,f){
-  const b=add(p,u,1.83)
-  if(metroAccess(tile,p,.45)||metroAccess(tile,b,1.75))return
+export function stop(tile,pad,u,f){
+  // A bus shelter can stand across a train entrance even when its map
+  // marker is clear. Keep the pad itself open and try either side for
+  // the bench and bag. On a narrow verge retain just the stop sign.
+  const clear=(p,r)=>!metroAccess(tile,p,r)&&!tile.paths.some(g=>blocksBoarding(g,p,r))&&
+    !tile.blocks.some(g=>g.tags.building&&inShape(p,g))
+  const options=[1,-1].map(side=>({side,p:add(pad,u,-1.17*side),b:add(pad,u,2.6*side)}))
+    .filter(s=>clear(s.p,.24))
+  if(!options.length)return
+  const shelter=options.find(s=>clear(s.b,1.72))
+  const {p,b,side}=shelter||options[0]
   const y=tile.h(p),m=tile.base,v=normal(u)
   m.pole(p,y,3.08,.05,0x383d3c,T.metal)
   tile.solid(p,p,y,3.08,null,.05)
@@ -137,6 +145,7 @@ export function stop(tile,p,u,f){
   tile.label(add(p,v,-.061),u,y+2.36,.8,.54,'BUS',0x883e28,-1,null,true)
   m.panel(add(p,v,-.065),u,y+1.12,.48,.77,0xd4d0b8,T.paper)
   if(f.tags.name)tile.label(add(p,v,-.061),u,y+2.14,1.26,.24,f.tags.name,0x293635,-1,null,true)
+  if(!shelter)return
   bench(tile,b,u,f.id)
   for(const s of [-1,1])m.pole(add(add(b,u,s*1.31),v,.53),y,2.36,.065,0x364840,T.metal)
   m.box(b,y+2.35,3.01,.134,1.62,0x384639,T.metal,u,true)
@@ -151,7 +160,7 @@ export function stop(tile,p,u,f){
     for(const s of [-1,1])poster(m,add(side,v,s*.029),u,y+.291,1.023,(fare+(sign===1?1:0))%4,s)
   }
   tile.near.box(b,y+2.307,1.74,.045,.121,0xffcf84,T.light,u,true)
-  const bag=add(b,u,1.253),base=tile.h(bag)
+  const bag=add(b,u,1.253*side),base=tile.h(bag)
   tile.loot(f.id+'/lost',bag,base+.23,'bag','Abandoned bag')
   tile.obstacle(bag,u,.524,.415,base,.337,f.id+'/lost')
   tile.near.box(bag,base+.015,.524,.319,.374,0x5f6047,T.cloth,u)

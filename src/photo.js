@@ -1,4 +1,5 @@
 import {inLens} from './observations.js'
+import {keyText} from './control-labels.js'
 import {keepPrint,printLimit} from './finds.js'
 import {experimentHTML,SkyControls} from './sky-controls.js'
 import {clamp,dist,middle,heading,sub} from './geo.js'
@@ -27,7 +28,7 @@ export class Photo{
     const options=frames.map(([k,text])=>'<option value="'+k+'">'+esc(text)+'</option>').join('')
     el.hidden=false
     el.innerHTML=`<div class="photoTitle"><b>${icon('camera')} Photo mode</b><div class="tiny">${esc(game.town)} &nbsp; / &nbsp; <span id="shotTime">${game.date}</span></div>
-      <span>Drag to ${fixed?'look':'orbit'} &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; H to hide controls</span></div>
+      <span>Drag to ${fixed?'look':'orbit'} &nbsp; · &nbsp; ${keyText('photoIn')} / ${keyText('photoOut')} to zoom &nbsp; · &nbsp; ${keyText('hud')} to hide controls</span></div>
       ${experimentHTML(game)}
       <div class="photoFocus">${frames.length>1?'<select aria-label="Frame" id="photoFrame">'+options+'</select>':''}${slider('Depth blur','blur',0,100,1)}</div>
       <div class="photoTools">${slider(this.nearest===12?'Telephoto':'Lens','fov',this.nearest,89,1)}${slider('Distance','distance',1.1,13,.1)}${slider('Height','lift',.24,3.5,.02)}
@@ -112,6 +113,10 @@ export class Photo{
   }
   key(k){
     if(k==='KeyH')this.el.classList.toggle('quiet')
+    if(k==='Equal'||k==='Minus'){
+      this.fov=clamp(this.fov+(k==='Equal'?-3:3),this.nearest,89)
+      this.update()
+    }
     if(k.startsWith('Arrow')){
       const horizontal=k==='ArrowLeft'?-1:k==='ArrowRight'?1:0
       this.scene.camYaw+=.065*horizontal
@@ -124,7 +129,7 @@ export class Photo{
     if(!b)return
     const n=this.game.prints.length
     b.disabled=kept||n>=printLimit
-    b.querySelector('span').textContent=kept?'Saved · J / Album':n>=printLimit?'Album full':'Keep print · '+n+'/'+printLimit
+    b.querySelector('span').textContent=kept?'Saved · Journal / Album':n>=printLimit?'Album full':'Keep print · '+n+'/'+printLimit
   }
   print(){
     // Read the game frame during the same WebGL draw, before the swap.
