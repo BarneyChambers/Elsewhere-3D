@@ -191,9 +191,12 @@ export function surveyPoint(row,windows=[]){
   if(!Number.isFinite(heightError)||heightError>tolerance.seam)report('Ground discontinuity '+heightError)
   return {name:row.name,counts,heightError,refits:[...changes].sort(),digest:hash([...hashes])}
 }
-export function geometrySurvey(rows,round,progress=()=>{}){
+export function geometrySurvey(rows,round,progress){
+  return surveyRows(rows.concat(rotating(round)),round,progress)
+}
+export function surveyRows(rows,round,progress=()=>{}){
   const windows=[]
-  const samples=rows.concat(rotating(round)).map(row=>{
+  const samples=rows.map(row=>{
     const sample=surveyPoint(row,windows)
     progress(sample)
     return sample
