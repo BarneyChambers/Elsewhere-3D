@@ -320,8 +320,8 @@ Connect hillside thresholds, stair flights and raised gardens. Keep the arcade a
 - **Docs** [Underworld field guide and verification](docs/Underworld.md)
 - **Tests** [journey coordination](tests/net-journey.test.mjs) · [station checkpoint](tests/net-platform.test.mjs)
 - **Tools** [client aiming](tools/net-defence.mjs) · [station routes](tools/underworld-route.mjs) · [socket journey](tools/net-journey.mjs) · [two-player journey](tools/underworld-journey.mjs) · [dedicated server replay](tools/underworld-session.mjs) · [two-client check](tools/underworld-coop.mjs) · [field atlas](tools/underworld-atlas.mjs) · [map and planner](tools/underworld.html) · [interchange routes](tools/underworld-flow.mjs) · [station audit](tools/underworld-walk.mjs) · [branch audit](tools/underworld-expedition.mjs)
-- **Source** [hillside](src/hillside.js) · [city-levels](src/city-levels.js) · [levels](src/levels.js) · [monorail](src/monorail.js) · [observation deck](src/observation-deck.js)
-- **Tests** [hillside](tests/hillside.test.mjs) · [interchange](tests/interchange.test.mjs) · [observation deck](tests/observation-deck.test.mjs)
+- **Source** [hillside](src/hillside.js) · [city-levels](src/city-levels.js) · [levels](src/levels.js) · [deck and tunnel clearance](src/road-clearance.js) · [monorail](src/monorail.js) · [observation deck](src/observation-deck.js)
+- **Tests** [hillside](tests/hillside.test.mjs) · [interchange](tests/interchange.test.mjs) · [road cameras and sight lines](tests/road-clearance.test.mjs) · [observation deck](tests/observation-deck.test.mjs)
 
 ### Port and university
 

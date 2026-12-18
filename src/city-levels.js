@@ -1,6 +1,7 @@
 import {T,span} from './mesh.js'
 import {add,at,basis,bounds,clamp,dist,hits,lerp,middle,mix,normal,rect,segments,sub,unit} from './geo.js'
 import {walkSurface} from './levels.js'
+import {upperDeck} from './road-profile.js'
 
 const ink=0x253d4a,teal=0x147472,pearl=0xe5ecde,steel=0x799094,ochre=0xf7b432,plum=0x715280
 const concrete=0xa6a9a0
@@ -45,8 +46,8 @@ function upperRoad(tile,f){
   const m=tile.base,n=tile.near,{heights}=f.structure
   segments(f,tile.box,(a,b,u,v,s,e,len,i)=>{
     const p=add(a,u,s),q=add(a,u,e)
-    const y=mix(heights[i-1],heights[i],s/len)+.035,z=mix(heights[i-1],heights[i],e/len)+.035
-    span(m,p,q,v,y-.065,z-.065,3.99,.42,concrete,T.precast)
+    const y=mix(heights[i-1],heights[i],s/len)+upperDeck.surface,z=mix(heights[i-1],heights[i],e/len)+upperDeck.surface
+    span(m,p,q,v,y-upperDeck.drop,z-upperDeck.drop,upperDeck.width,upperDeck.depth,concrete,T.precast)
     span(m,p,q,v,y,z,3.9,.07,0x686c6d,T.asphalt)
     for(const side of [-1,1]){
       const x=k=>add(p,v,k*side),end=k=>add(q,v,k*side)

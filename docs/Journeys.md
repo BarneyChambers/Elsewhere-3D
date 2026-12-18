@@ -14,6 +14,12 @@ In a car or on a motorbike, choose **Drive route** and open **Road guide**. You 
 
 While driving, watch for the next signed exit, slower limit or structure up to 180 m ahead. The guidance hides those road signs while you are off the route. Recalculate the journey after loading to restore the guide. See [the M74 slip and N-297 pass](../Elsewhere/docs/Journeys.md#following-the-road-signs) for two examples. Check these journeys with `pnpm test tests/roadbook.test.mjs`.
 
+### Passing under a road
+
+In Halcyon, look up from the lower lanes at **3233, 5678**. The chase camera stays under the U1 road deck. An infected pedestrian on the lower street can see along the street but loses sight of you on the upper level. On the N-297 pass in Survey-76b9edeb, the tunnel roof is lower at the shoulders than at the centre. The camera follows those panels through the portals.
+
+At Northwick Road in Halcyon (**−1164, −853**), a Reed Skiff can pass below the deck. A craft taller than the bridge clearance must turn back. Visibility through the channel, overhead clearance and the road surface use the same surveyed span. Check the three crossings with `pnpm test tests/road-clearance.test.mjs`.
+
 ## If a trip is interrupted
 
 **Cancel travel** or **Esc** stops local travel while the destination is being prepared. The original area stays open until all nine arrival sectors are ready. The game then removes Cancel and opens the destination. A failed or cancelled request leaves you at the departure point with no travel time charged. Choose **Resume here** or **Try travel again**.

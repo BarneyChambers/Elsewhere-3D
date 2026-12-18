@@ -18,6 +18,7 @@ import {marineBed,castSeafloor} from './seafloor.js'
 import {riverDepth} from './riverbed.js'
 import {fallSection} from '../Elsewhere/src/falls.js'
 import {walkHeight,publicFloor,quayHeight,supportPoint} from './levels.js'
+import {roadLayers,roadCeiling,castRoad} from './road-clearance.js'
 function updateWall(s,a,b,y){
   s.a=a;s.b=b;s.y=y
   s.x0=Math.min(a[0],b[0])-.05;s.x1=Math.max(a[0],b[0])+.05
@@ -109,6 +110,7 @@ export class Space{
     this.rockSectors=new Set()
     this.seas=new Set()
     this.metroSectors=new Set()
+    this.roadLayers=new Map()
     this.dynamicDecks=[]
     this.wreckBoots=[]
     this.coaches=new Map()
@@ -124,6 +126,8 @@ export class Space{
     this.sectors.set(d.key,d)
     if(d.seafloor)this.seas.add(d)
     if(d.underground?.length)this.metroSectors.add(d)
+    const layers=roadLayers(d)
+    if(layers)this.roadLayers.set(d,layers)
     if(d.formations?.length&&indexVault(d))this.rockSectors.add(d)
     this.slots.set(key(tile(d.origin[0]),tile(d.origin[1])),d)
     this.buildings.clear()
@@ -265,6 +269,7 @@ export class Space{
     this.rockSectors.delete(old)
     this.seas.delete(old)
     this.metroSectors.delete(old)
+    this.roadLayers.delete(old)
     this.sectors.delete(k)
     this.slots.delete(key(tile(old.origin[0]),tile(old.origin[1])))
     this.buildings.clear()
@@ -295,7 +300,9 @@ export class Space{
   ceiling(p,ref,r=0){
     const floor=this.metro(p,ref)
     if(floor)return floor.y+floor.clearance
-    return this.rockSectors.size?rockCeiling(this.get(p),p,ref,r):Infinity
+    const rock=this.rockSectors.size?rockCeiling(this.get(p),p,ref,r):Infinity
+    if(!this.roadLayers.size)return rock
+    return Math.min(rock,roadCeiling(this.roadLayers.get(this.get(p)),p,ref,r))
   }
   // An explicit map visit can name a road far below the player's last
   // elevation. Ordinary movement and resume still require the saved level.
@@ -537,6 +544,7 @@ export class Space{
   solid(p,y,r=.32,h=1.68,ignore){
     if(y<0&&this.seas.size&&y+.02<this.bedHeight(p)&&!this.metro(p,y))return true
     if(this.rockSectors.size&&rockSolid(this.get(p),p,y,r,h))return true
+    if(this.roadLayers.size&&roadCeiling(this.roadLayers.get(this.get(p)),p,y,r)<y+h)return true
     if(this.insideObstacle(p,y,h,ignore))return true
     // Four thin sides enclose a car. A spawn, noclip landing or save
     // recovery can lie inside the box without touching any of its sides.
@@ -608,6 +616,12 @@ export class Space{
       // Never fall out of an unloaded passage or snap through the ground
       // if a wall correction pushes a foot into the rock at a joint.
       if(this.metroSectors.size&&this.metro(old,y)&&!this.metro(q,y)&&this.height(q)>y+.8)return old
+      if(this.roadLayers.size){
+        const clear=roadCeiling(this.roadLayers.get(this.get(q)),q,y,r)
+        // A restored actor beneath a low lip can back out or move along
+        // the edge, but cannot advance into a narrower space.
+        if(clear<y+h&&clear+.0001<roadCeiling(this.roadLayers.get(this.get(old)),old,y,r))return old
+      }
       // A wall along a sector seam can push the corrected position over
       // the edge even when the requested movement stayed on known ground.
       if(q!==proposed&&!this.get(q)){
@@ -627,6 +641,7 @@ export class Space{
     const dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
     let slab=this.rockSectors.size?castRock(this.rockSectors,p,y,q,z,r):1
     if(this.metroSectors.size)slab=castMetro(this.metroSectors,p,y,q,z,r,slab)
+    if(this.roadLayers.size)slab=castRoad(this.roadLayers,p,y,q,z,r,slab)
     if(this.seas.size&&Math.min(y,z)<r)slab=castSeafloor(this.seas,p,y,q,z,r,slab)
     if(Math.abs(y-z)>1.36||r<.2){
       const room=this.room(p)||this.room(q)

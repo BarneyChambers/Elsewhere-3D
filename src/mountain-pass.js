@@ -1,4 +1,4 @@
-import {portalLength} from './road-profile.js'
+import {portalLength,passDeck,boreProfile} from './road-profile.js'
 import {structureAt} from '../Elsewhere/src/grade.js'
 import {walkSurface,supportPoint} from './levels.js'
 import {add,along,at,bounds,clamp,dist,dist2,length,nearest,GRID,HALF,inside,lerp,mix,normal,pad,segments,segDist2,SIZE,sub,unit,width} from './geo.js'
@@ -10,7 +10,7 @@ import {railing,ribbon,sections} from './isle-craft.js'
 export function mountainFloors(fs){
   const floors=[]
   for(const f of fs)if(f.pass){
-    const r=width(f.tags)*.5+.44
+    const r=width(f.tags)*.5+passDeck.edge
     const kind=f.tags.tunnel?'tunnel':f.tags.bridge?'viaduct':'mountain'
     floors.push({...walkSurface(f,true),r,box:pad(f.box,r),round:true,pass:true,kind,
       ...(f.tags.tunnel&&{portal:f.pass})})
@@ -101,8 +101,8 @@ export function mountainLink(tile,f){
 
 function asphalt(tile,e,w,lanes,bridge){
   const m=tile.base
-  if(bridge)ribbon(m,e,w+.46,-.13,.85,0xb7af9c,T.precast)
-  ribbon(m,e,w+.06,.018,bridge?.23:.16,0x656866,T.asphalt)
+  if(bridge)ribbon(m,e,w+passDeck.extra,-passDeck.drop,passDeck.depth,0xb7af9c,T.precast)
+  ribbon(m,e,w+.06,passDeck.surface,bridge?.23:.16,0x656866,T.asphalt)
   for(const side of [-1,1]){
     ribbon(m,e,.14,.035,0,0xf2edd4,T.mark,side*(w*.5-.36))
     ribbon(m,e,.27,.19,.23,0xbab2a3,T.concrete,side*(w*.5-.095))
@@ -146,11 +146,7 @@ function bore(tile,e,w){
   const m=tile.base,n=tile.near,r=w*.5
   // Inward-facing vault. Individual panels share their cross-sections
   // even where a curve, a change of slope and a tile edge coincide.
-  const arc=[[-r,-.19],[-r,.82],[-r,1.01],[-r,3.58]]
-  for(let j=1;j<=10;j++){
-    const t=Math.PI*j/10
-    arc.push([-r*Math.cos(t),3.58+2.68*Math.sin(t)])
-  }
+  const arc=[[-r,-.19],[-r,.82],[-r,1.01],...boreProfile.map(([x,y])=>[r*x,y])]
   arc.push([r,1.01],[r,.82],[r,-.19])
   const a=([x,y])=>at(add(e.a,e.left,x),e.h+y)
   const b=([x,y])=>at(add(e.b,e.right,x),e.y+y)

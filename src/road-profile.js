@@ -5,6 +5,15 @@ export {roadWidths,roadWidth} from '../Elsewhere/src/traffic-rules.js'
 // The concrete barrel continues past the survey knot on both approaches.
 export const portalLength=4.55
 
+// Dimensions shared by the mesh and vertical clearance queries. Heights
+// are relative to the surveyed lane. The vault abscissae are half widths.
+export const upperDeck={surface:.035,drop:.065,width:3.99,depth:.42}
+export const passDeck={edge:.44,extra:.46,surface:.018,drop:.13,depth:.85}
+export const boreProfile=Array.from({length:11},(_,i)=>{
+  const t=Math.PI*i/10
+  return [-Math.cos(t),3.58+2.68*Math.sin(t)]
+})
+
 // The first two share existing terrain inks. Material IDs 20–31 occupy
 // the remaining red-channel slots. Green and blue keep AO and road paint.
 export const roadMaterials={asphalt:4,concrete:13,fresh_asphalt:20,worn_asphalt:21,patched_asphalt:22,
