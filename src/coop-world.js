@@ -3,7 +3,7 @@ import {useDoor,openAmount,slideTime} from './interaction.js'
 import {nearbyDoors,canReachPanel} from './pocket-doors.js'
 import {skies} from './climate.js'
 import {items,change} from './items.js'
-import {infected,MAX_INFECTED} from './horde.js'
+import {infected,MAX_INFECTED,openReach,exposedSurvivor} from './horde.js'
 import {observeCondition,withInjury} from './population.js'
 import {currentCall,hearCall,signalPursuit} from './pursuit-cues.js'
 import {outfits} from './professions.js'
@@ -116,7 +116,7 @@ export class CoopWorld{
   get nearby(){return !!this.peer&&dist2(this.peer.p,this.g.p)<=radius**2}
   get visitor(){
     const p=this.peer
-    return this.host&&this.nearby&&!p.dead&&!p.paused&&!p.car?p:null
+    return this.host&&this.nearby&&!p.dead&&!p.paused&&!p.car&&!p.passenger&&!p.helm&&!p.pilot?p:null
   }
   update(dt,peer){
     if(!peer||this.g.ready===false){
@@ -162,7 +162,12 @@ export class CoopWorld{
     channel('doors',nearby?standing(g,peer):[])
     channel('stock',nearby?stock(g,peer,reserved):[])
     if(full)packet.clock=[g.clock,g.climateControl?.sky||'',g.climateControl?.rate??1]
-    if(this.bitten)packet.bite=this.bitten
+    // Bundle contact with the matching authoritative pose. A congested
+    // link must not deliver an old blow long after the recovery window.
+    if(this.bitten&&g.time<this.lastBite&&crowd?.some(row=>row[0]===this.bitten&&row[6]>0)){
+      packet.bite=this.bitten
+      packet.actors=crowd
+    }
     if(Object.keys(packet).length===2||this.send(packet)===false)return
     this.sent++
     if(call)this.lastCall=call
@@ -202,12 +207,17 @@ export class CoopWorld{
     if(this.nearby){
       if(list(packet.doors,20))this.applyDoors(packet.doors)
       if(list(packet.stock,16))refresh=this.applyStock(packet.stock)||refresh
-      if(g.mode==='survival'&&list(packet.actors,maxActors)&&packet.actors.every(validActor))this.follow(packet.actors)
+      const live=g.mode==='survival'&&list(packet.actors,maxActors)&&packet.actors.every(validActor)
+      if(live)this.follow(packet.actors)
       if(packet.actors===null)this.release()
       if(packet.call&&this.following)hearCall(g,packet.call)
-      if(key(packet.bite)&&this.following&&!g.dead&&!g.driving){
-        const z=this.targets.get(packet.bite)?.actor
-        if(z?.hp>0&&dist2(z.p,g.p)<2.4**2&&g.time>=this.lastBite){g.bite(z);this.lastBite=g.time+.4}
+      if(live&&key(packet.bite)&&exposedSurvivor(g)&&g.time>=this.lastBite){
+        const t=this.targets.get(packet.bite),z=t?.actor
+        // t.p is the contact sample. The animated mesh may still be
+        // interpolating from the other side of a newly closed door.
+        if(z?.hp>0&&dist2(t.p,g.p)<2.4**2&&g.space.get(t.p)&&openReach(g,z,t.p,z.floorY??g.space.height(t.p),g)){
+          g.bite(z);this.lastBite=g.time+.4
+        }
       }
     }
     if(refresh)this.refresh()
@@ -388,12 +398,12 @@ export class CoopWorld{
   // schedule instead of doing another visibility pass over every actor.
   sense(z,ground,distance){
     const p=this.peer,g=this.g
-    if(this.shared.has(z.id)&&dist2(z.p,p.p)<Math.min(distance,p.crouch?7:17)**2&&Math.abs(ground-p.y)<1.08&&
-      g.space.cast(z.p,ground+1,p.p,p.y+1,.065)>.99){
+    if(this.shared.has(z.id)&&dist2(z.p,p.p)<Math.min(distance,z.decoy?3.6:p.crouch?7:17)**2&&Math.abs(ground-p.y)<1.08&&
+      g.space.cast(z.p,ground+1,p.p,p.y+1,.065)>.99&&!g.effects.obscured(z.p,p.p,p.y)){
       if(!this.pursued.has(z))signalPursuit(g.horde,z,'spotted',ground)
       this.pursued.add(z)
       z.sight=Math.min(z.sight,.16)
-      z.alert=5
+      z.alert=5;z.decoy=false
       z.memory=p.p.slice();z.memoryY=p.y
       z.search=z.searchUntil=undefined
     }else this.pursued.delete(z)

@@ -343,6 +343,19 @@ const key=(x,z)=>(x&mask)*binsPerAxis+(z&mask)
 const origin=[0,0]
 const schedules=new WeakMap(),swept=new WeakMap()
 
+// A pose may change every frame. A swing belongs to one survivor, car,
+// companion or guest session until it ends. Keep those references out of
+// saves, just like the dedicated seat assignment.
+const swings=new WeakMap(),onFoot=Symbol('on foot')
+export function exposedSurvivor(g){
+  return !g.dead&&g.health>0&&!g.helm&&!g.pilot&&!g.flight&&!g.passenger&&!g.driving
+}
+export function openReach(g,z,p,ground,target,ignore){
+  const low=crawling(z)
+  return Math.abs(target.y-ground)<(low?.52:1.04)&&
+    g.space.cast(p,ground+heightOf(z),target.p,target.y+(low?.31:1),.065,ignore)>.99
+}
+
 function assignTarget(z,seat){
   if(z.targetSeat&&z.targetSeat!==seat){
     if(z.attack>0){z.attack=0;z.wait=Math.max(z.wait,.24)}
@@ -1010,7 +1023,8 @@ export class Horde{
       // Only a fresh collision hands the victim to the ragdoll simulator.
       for(const z of g.enemies)if(z.targetSeat!==g.seatId&&!z.ragdoll&&this.contacts.update(this,z,dt))swept.set(z,g.time)
     }
-    const companion=g.partner?.joined&&g.partner.health>0&&!g.partner.ride?g.partner:null
+    const companion=g.partner?.joined&&!g.partner.ride&&!g.helm?.crew&&!g.pilot?.crew?g.partner:null
+    const survivor=g.driving||exposedSurvivor(g)&&onFoot
     const visitor=g.coopWorld?.visitor
     const building=g.room?.stairs||g.room?.pockets?g.space.room(g.p):null
     const waypoint=building?streetGoal(g):null
@@ -1072,7 +1086,6 @@ export class Horde{
       const distance=Math.sqrt(dist2(z.p,g.p)+dz*dz)
       const low=crawling(z),close=disarmed(z)||low
       const contactRange=close?1.056:1.247
-      const contactY=ground+heightOf(z)
       const heightLimit=low?.52:1.04
       if(distance<5)pressureCount++
       if(distance<1.05&&z.see&&z.stagger<=0)contact+=1
@@ -1164,33 +1177,43 @@ export class Horde{
       }
       // Farther away, reuse the staggered sight check. Always test the
       // exact contact line again in reach of the visitor or companion.
-      const friend=visitor&&g.coopWorld.pursued.has(z)?visitor:companion
-      const other=friend&&Math.abs(friend.y-ground)<1.08&&
-        (dist2(z.p,friend.p)<1.67**2?g.space.cast(z.p,contactY,friend.p,friend.y+(low?.32:1),.065)>.99:friend===visitor)
-      if(other&&distance>dist(z.p,friend.p)){
+      const friend=visitor&&g.coopWorld.pursued.has(z)?visitor:companion?.health>0?companion:null
+      const friendTarget=friend&&(friend===visitor?g.coopWorld.pursued:friend)
+      const range=friend?dist2(z.p,friend.p):Infinity
+      const other=friend&&(range<1.67**2?openReach(g,z,z.p,ground,friend):friend===visitor&&Math.abs(friend.y-ground)<heightLimit)
+      const nearer=other&&distance*distance>range
+      if(nearer){
         u=unit(sub(friend.p,z.p))
-        if(dist2(z.p,friend.p)<(close?.865:1.08)**2)speed=0
+        if(range<(close?.865:1.08)**2)speed=0
       }
       if(z.attack>0){
         const swing=z.attack
-        z.attack=Math.max(0,z.attack-dt*1.37)
-        speed*=.16
-        const touch=swing>1-reachContact&&z.attack<=1-reachContact
+        const target=z.onFriend?friendTarget:survivor
+        // Older saves carry only onFriend. There is no sound way to
+        // identify a particular friend after resuming such a swing.
+        const same=target&&(swings.get(z)??(!z.onFriend&&survivor))===target
+        z.attack=same?Math.max(0,z.attack-dt*1.37):0
+        if(same)speed*=.16
+        const touch=same&&swing>1-reachContact&&z.attack<=1-reachContact
         if(touch&&z.onFriend){
-          if(other&&dist2(z.p,friend.p)<(close?1.055:1.285)**2){
+          if(other&&range<(close?1.055:1.285)**2){
             if(friend===visitor)g.coopWorld.bite(z.id)
             else wound(g,friend)
           }
-        }else if(touch&&Math.abs(dz)<heightLimit&&distance<(g.driving?1.68:contactRange)&&this.attackWait<=0&&g.space.cast(z.p,contactY,g.p,g.y+(low?.31:1),.065,g.driving)>.99){
+        }else if(touch&&g.health>0&&distance<(g.driving?1.68:contactRange)&&this.attackWait<=0&&openReach(g,z,z.p,ground,g,g.driving)){
           this.attackWait=.421
           if(g.driving)g.damageCar(infectedWear(g.vehicles[g.driving]))
           else g.bite(z)
         }
-      }else if(z.wait<=0&&z.stagger<=0&&(chase&&distance<(close?1.18:1.46)&&Math.abs(dz)<heightLimit&&(z.see||g.driving)||other&&dist2(z.p,friend.p)<1.46**2)){
-        z.onFriend=!!(other&&distance>dist(z.p,friend.p))
-        z.attack=1;z.wait=1.32+roll(hash(z.id),this.tick)*.92
-        if((z.onFriend?friend===visitor:z.see)&&g.time>=(this.nextWarning||0)){
-          signalPursuit(this,z,'warning',ground);this.nextWarning=g.time+.381
+      }else if(z.wait<=0&&z.stagger<=0){
+        const own=survivor&&g.health>0&&chase&&distance<(close?1.18:1.46)&&Math.abs(g.y-ground)<heightLimit&&(z.see||g.driving)
+        if(own||other&&range<1.46**2){
+          z.onFriend=!own||!!nearer
+          swings.set(z,z.onFriend?friendTarget:survivor)
+          z.attack=1;z.wait=1.32+roll(hash(z.id),this.tick)*.92
+          if((z.onFriend?friend===visitor:z.see)&&g.time>=(this.nextWarning||0)){
+            signalPursuit(this,z,'warning',ground);this.nextWarning=g.time+.381
+          }
         }
       }
       const brace=!z.metro&&!entry&&!other&&!close&&leanOnWall(g,z,chase,dt)
