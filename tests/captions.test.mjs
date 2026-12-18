@@ -143,6 +143,16 @@ test('sound gates reject distant or zero-gain signals and settings do not depend
   assert.match(html,/data-option="captionDirection"[^]*?value="2" selected>Hidden</)
 })
 
+test('settings expose a live sound status and contextual retry without changing caption preferences',()=>{
+  const opts=loadDisplay({captionMode:2,captionDirection:1})
+  const html=settingsContent(opts,'Audio unavailable <device>')
+  assert.match(html,/id="soundStatus" role="status" aria-atomic="true">Audio unavailable &lt;device&gt;/)
+  assert.match(html,/data-do="retrySound">/)
+  assert.match(settingsContent(opts),/data-do="retrySound" hidden/)
+  assert.equal(opts.captionMode,2)
+  assert.equal(opts.captionDirection,1)
+})
+
 test('a muted survivor can read ongoing pursuit, low health, low stamina, vehicle trouble and thunder',()=>{
   const g=scene(),s=track()
   g.health=25;g.stamina=13

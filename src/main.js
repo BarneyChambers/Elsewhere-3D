@@ -144,6 +144,14 @@ class App{
     this.prepareSaves()
     this.panelId='';this.game=null;this.playing=false;this.loading=false
     this.audio=new Sound(this.settings);this.atlas=new Atlas(this)
+    this.audio.onNotice=warning=>{
+      const status=$('soundStatus'),button=$('retrySound')
+      if(!status||!button)return
+      if(!warning&&document.activeElement===button)$('panel').querySelector('[data-option="volume"]')?.focus()
+      button.hidden=!warning
+      button.setAttribute('aria-disabled',String(!!this.audio.retrying))
+      status.textContent=warning
+    }
     this.input=input();this.keys=new HeldKeys();this.testKit=true;this.siege=false;this.mode='survival';this.seed=randomSeed();this.outfit='hiker'
     this.metrics={fps:0};this.prev=0;this.frame=0
     this.clock=new PlayClock()
@@ -899,6 +907,10 @@ class App{
     if(raw==='cancelLoad'){this.progress.stop();return}
     if(this.opening||this.loading||this.panelId==='saving')return
     const [cmd,k]=raw.split(':'),g=this.game,prior=g?.messages.at(-1)
+    if(cmd==='retrySound'){
+      if(this.panelId==='settings')await this.audio.retry()
+      return
+    }
     if(cmd==='takeAmount'||cmd==='stowAmount'){
       if(this.panelId!=='loot')return
       const source=this.data,deposit=cmd==='stowAmount'

@@ -244,6 +244,133 @@ test('a missing codec or bank leaves the other bus and simulation available',asy
   assert(!s.play('unknown'))
 })
 
+function installAudio(t,Context){
+  for(const [key,value] of Object.entries({AudioContext:Context,GAME_FILES:{audio:banks}})){
+    const old=Object.getOwnPropertyDescriptor(globalThis,key)
+    Object.defineProperty(globalThis,key,{value,configurable:true})
+    t.after(()=>{if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key]})
+  }
+}
+
+test('denied output waits for one explicit retry, leaves warning captions live and respects mute',async t=>{
+  const s=new Sound({...fakeSettings(),captionMode:1}),notices=[]
+  let attempts=0
+  installAudio(t,class{
+    constructor(){
+      attempts++
+      if(attempts===1)throw Error('denied')
+      return audioContext()
+    }
+  })
+  s.onNotice=message=>notices.push(message)
+  s.unlock()
+  s.unlock()
+  assert.equal(attempts,1)
+  assert.match(s.warning,/Retry sound.*Sound captions/)
+  const g=world()
+  assert.equal(s.play('warning',g,[2,0]),false)
+  assert(s.captions.read().lines.length)
+  s.opts.mute=true
+  s.volume()
+  await s.retry()
+  assert.equal(attempts,1)
+  assert.equal(s.warning,'')
+  s.opts.mute=false
+  s.volume()
+  assert(s.warning)
+  await Promise.all([s.retry(),s.retry()])
+  await s.mixer.ready
+  assert.equal(attempts,2)
+  assert.equal(s.warning,'')
+  assert.equal(notices.at(-1),'')
+  assert(s.mixer.banks.has('action'))
+  assert.equal(s.opts.captionMode,1)
+})
+
+test('suspended sound reports a denied or stalled resume, then ignores stale results after focus loss',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const s=new Sound(fakeSettings()),ctx=audioContext()
+  await s.attach(ctx,banks)
+  ctx.state='suspended'
+  ctx.resume=()=>Promise.reject(Error('denied'))
+  await s.unlock()
+  assert.match(s.warning,/paused sound/)
+  let reject
+  ctx.resume=()=>new Promise((_,r)=>{reject=r})
+  const hung=s.retry()
+  t.mock.timers.tick(4000)
+  await hung
+  assert.match(s.warning,/Retry/)
+  const blocked=s.retry()
+  s.active(false)
+  await blocked
+  ctx.resume=()=>{ctx.state='running'}
+  s.active(true)
+  reject(Error('late'))
+  await Promise.resolve()
+  assert.equal(s.warning,'')
+  assert.equal(ctx.state,'running')
+})
+
+test('a playback exception releases the broken graph once and still captions the next warning',async()=>{
+  const s=new Sound({...fakeSettings(),captionMode:1}),ctx=audioContext()
+  await s.attach(ctx,banks)
+  let closed=0
+  ctx.close=()=>{closed++;return Promise.reject(Error('unavailable'))}
+  ctx.createBufferSource=()=>{throw Error('detached')}
+  assert.equal(s.play('ui'),false)
+  assert.equal(s.mixer,null)
+  assert.match(s.warning,/output unavailable/)
+  const g=world()
+  s.update(g,true)
+  s.play('warning',g,[1,-2])
+  assert(s.captions.read().lines.length)
+  assert.equal(closed,1)
+})
+
+test('a failed loop or volume ramp cannot break the simulation or mutate player settings',async()=>{
+  for(const path of ['loop','volume']){
+    const opts=fakeSettings(),s=new Sound(opts),ctx=audioContext()
+    await s.attach(ctx,banks)
+    const before=structuredClone(opts)
+    const denied=()=>{throw Error('device lost')}
+    if(path==='loop'){
+      ctx.createBufferSource=denied
+      s.update(null,false)
+    }else{
+      s.mixer.master.gain.setTargetAtTime=denied
+      s.volume()
+    }
+    assert.match(s.warning,/Retry sound/)
+    assert.equal(s.mixer,null)
+    assert.deepEqual(opts,before)
+  }
+})
+
+test('a stalled audio bank times out, retries alone and discards late audio',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const ctx=audioContext(),s=new Sound(fakeSettings())
+  const decode=ctx.decodeAudioData
+  let done,calls=0
+  ctx.decodeAudioData=()=>++calls===1?new Promise(resolve=>{done=resolve}):decode()
+  const ready=s.attach(ctx,banks)
+  await Promise.resolve()
+  t.mock.timers.tick(12000)
+  await ready
+  assert.match(s.warning,/decoded/)
+  const place=s.mixer.banks.get('place')
+  assert(place)
+  await s.retry()
+  const action=s.mixer.banks.get('action')
+  assert(action)
+  done(await decode())
+  await Promise.resolve()
+  assert.equal(s.mixer.banks.get('place'),place)
+  assert.equal(s.mixer.banks.get('action'),action)
+  assert.equal(calls,3)
+  assert.equal(s.warning,'')
+})
+
 test('doors and intact, boarded or broken glass control opening direction and voice filtering',()=>{
   const cut={x:3,w:1.63,b:.755,h:1.72}
   const wall={a:[-3,-2],room:'shop',wall:1,y:0,u:[1,0],out:[0,-1],rise:3.2,levels:[[cut]]}

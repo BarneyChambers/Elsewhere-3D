@@ -17,6 +17,13 @@ export class TapePlayer{
     }
     this.loading=true
     this.ready=null
+    const job=this.job={}
+    const timer=setTimeout(()=>{
+      if(this.job!==job)return
+      this.job=null
+      this.loading=false
+      if(!this.mixer.disposed)this.missing.add(tape.id)
+    },12000)
     try{
       const encoded=assets.tapes[tape.index]
       let buffer
@@ -24,12 +31,16 @@ export class TapePlayer{
         const decoder=new OfflineAudioContext(2,1,32000)
         buffer=await decoder.decodeAudioData(binary(encoded).buffer)
       }catch{
+        if(this.job!==job||this.mixer.disposed)return
         buffer=await ctx.decodeAudioData(binary(encoded).buffer)
       }
-      if(!this.mixer.disposed)this.ready={id:tape.id,buffer}
+      if(this.job===job&&!this.mixer.disposed)this.ready={id:tape.id,buffer}
     }catch{
-      this.missing.add(tape.id)
-    }finally{this.loading=false}
+      if(this.job===job&&!this.mixer.disposed)this.missing.add(tape.id)
+    }finally{
+      clearTimeout(timer)
+      if(this.job===job){this.loading=false;this.job=null}
+    }
   }
   stop(){
     const v=this.voice
@@ -49,9 +60,9 @@ export class TapePlayer{
       this.stop()
       return false
     }
-    if(this.missing.has(tape.id)){
+    if(this.missing.delete(tape.id)){
       d.playing=false
-      g.message('Tape unreadable on this device')
+      g.message('Tape unreadable on this device. Press Play to retry.')
       this.stop()
       return false
     }

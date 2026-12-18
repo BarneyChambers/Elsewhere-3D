@@ -621,7 +621,7 @@ Locate forecourts, service sites and stored vehicles. Follow car listings, track
 
 ### Audio and recordings
 
-Resolve sound cues, spatial gain, the environmental sound field, engine audio and recorded music. Follow the offline audio production scripts back to the source index.
+Resolve sound cues, spatial gain, the environmental sound field, engine audio and recorded music. [Settings](src/panels.js) can retry a blocked output or just the unavailable recordings while [captions](src/captions.js) stay independent. Follow the offline audio production scripts back to the source index.
 
 - **Source** [captions](src/captions.js) · [audio-cues](src/audio-cues.js) · [audio-field](src/audio-field.js) · [audio-mixer](src/audio-mixer.js) · [audio-space](src/audio-space.js) · [audio](src/audio.js) · [engine-sound](src/engine-sound.js) · [recordings](src/recordings.js) · [tape-player](src/tape-player.js)
 - **Source** [tapes-panel](src/tapes-panel.js) · [tapes.css](src/tapes.css)

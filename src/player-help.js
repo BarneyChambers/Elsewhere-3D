@@ -24,6 +24,7 @@ export const helpTopics=[
     intro:'Open **Settings** from the main menu or Pause. **Tab** moves to the next control, **Shift + Tab** goes back, **Enter** activates a button and **Escape** closes the current screen.',
     steps:[
       'Turn off **Capture mouse** for drag controls. The arrow keys can also turn the camera. The launch button in **Start here.html** keeps capture off for that visit.',
+      'If the browser blocks audio, choose **Retry sound** in Settings. Choose **Sound captions** to read warnings even when muted.',
       'Choose **Keyboard controls**. Select **Keyboard labels** to match the printed keys. Type **Move forward** into **Find a control**.',
       'Choose the current key to replace it or **+ Add** to keep it and add a second key. Press your new key. **Escape** cancels. If it conflicts, choose a different key or **Swap keys** when offered.',
       'Choose **Done** in the editor and **Done** in Settings. Open **Field guide → Controls** to find your current keys by activity. Use **Reset** on one action or **Reset all keys** in the keyboard editor to restore defaults.'

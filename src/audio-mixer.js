@@ -9,6 +9,18 @@ const mixes=Object.keys(mixDefaults)
 const bounded=(x,fallback=1)=>Number.isFinite(x)?clamp(x):fallback
 
 export const binary=decodeBytes
+// A hung codec must eventually release the bank for an explicit retry.
+// Only the winner of this race can install a decoded buffer.
+async function decodeBank(ctx,encoded){
+  let timer
+  try{
+    const pending=ctx.decodeAudioData(binary(encoded).buffer)
+    const limit=new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Error('Audio decode timed out')),12000)
+    })
+    return await Promise.race([pending,limit])
+  }finally{clearTimeout(timer)}
+}
 export function syncOffset(buffer,index){
   // Some MP3 decoders trim encoder priming and some retain it. Measure
   // the centre of the reference pip instead of assuming a browser delay.
@@ -104,24 +116,31 @@ export class Mixer{
     if(this.assets.engines&&!this.disposed)this.engines??=this.load('engines',this.decoder)
     return this.engines
   }
+  retryMissing(){
+    return Promise.all([...this.missing].map(id=>this.load(id,this.decoder)))
+  }
   async load(id,decoder){
     const {ctx,assets}=this
     try{
       let audio
-      try{audio=await decoder.decodeAudioData(binary(assets[id]).buffer)}
+      try{audio=await decodeBank(decoder,assets[id])}
       catch(error){
-        if(decoder===ctx)throw error
-        audio=await ctx.decodeAudioData(binary(assets[id]).buffer)
+        if(decoder===ctx||this.disposed)throw error
+        audio=await decodeBank(ctx,assets[id])
       }
       if(this.disposed)return
       this.banks.set(id,{audio,shift:syncOffset(audio,assets.index)})
+      this.missing.delete(id)
       if(id==='action'&&this.live&&!this.settings.mute){
         for(const q of this.pending)if(ctx.currentTime-q.at<.35)this.play(q.plan,q.rel,q.follow)
       }
     }catch{
       // A codec issue must never break the simulation, the other bank, or saves.
-      this.missing.add(id)
-    }finally{if(id==='action')this.pending.length=0}
+      if(!this.disposed)this.missing.add(id)
+    }finally{
+      if(id==='action')this.pending.length=0
+      if(!this.disposed)this.onStatus?.()
+    }
   }
   volume(immediate=false){
     const {settings:s,ctx}=this,t=ctx.currentTime

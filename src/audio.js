@@ -13,20 +13,21 @@ import {Mixer} from './audio-mixer.js'
 import {Field} from './audio-field.js'
 import {centre,distant,spatial,closestThreats,shore,hearth,drivingMix,trafficMix} from './audio-space.js'
 
-// A stopped or denied device may reject or throw synchronously. The next
-// real user gesture is the only retry needed for a suspended context.
+// A stopped or denied device may reject or throw synchronously. Even
+// closing a lost device is best effort. Never change the user's mute state.
+const unavailable='Audio output unavailable. Retry sound or turn on Sound captions below.'
 function device(ctx,method){
   try{ctx?.[method]?.()?.catch?.(()=>{})}catch{}
 }
 
 // Audio has no authority over the game clock, random map generation, saves,
-// damage or AI hearing. It observes gameplay and may silently opt out.
+// damage or AI hearing. Captions follow gameplay even without a device.
 export class Sound{
   constructor(settings,random=Math.random){
     this.opts=settings;this.random=random
     this.captions=new Captions(settings)
     this.cool=new Map()
-    this.live=true;this.reset()
+    this.live=true;this.issue='';this.reset()
   }
   reset(){
     this.tapes?.stop()
@@ -36,42 +37,113 @@ export class Sound{
     this.lastBolt=null;this.lure=null;this.field=new Field(this)
     this.action=this.strokes=null
   }
+  get warning(){
+    if(this.opts.mute)return ''
+    if(this.retrying)return 'Retrying sound…'
+    if(this.issue)return this.issue
+    if(this.mixer?.missing?.size)return 'Some sounds could not be decoded. Retry sound or use Sound captions below.'
+    return ''
+  }
+  announce(){
+    const warning=this.warning
+    if(warning===this.notice)return
+    this.notice=warning
+    this.onNotice?.(warning)
+  }
+  cancelResume(){
+    const job=this.resuming
+    if(!job)return
+    this.resuming=null
+    clearTimeout(job.timer)
+    job.finish()
+  }
+  disconnect(reason=unavailable){
+    this.cancelResume()
+    const {ctx,tapes,mixer}=this
+    this.ctx=this.tapes=this.mixer=null
+    try{tapes?.stop()}catch{}
+    try{mixer?.dispose()}catch{}
+    if(ctx?.state!=='closed')device(ctx,'close')
+    this.issue=reason
+    this.announce()
+  }
+  resume(){
+    if(this.resuming)return this.resuming.done
+    const ctx=this.ctx,job=this.resuming={}
+    // A browser can leave resume pending until another user gesture.
+    const limit=new Promise(resolve=>{
+      job.finish=resolve
+      job.timer=setTimeout(resolve,4000)
+    })
+    let request
+    try{request=ctx.resume()}catch{}
+    job.done=Promise.race([request,limit]).catch(()=>{}).then(()=>{
+      clearTimeout(job.timer)
+      if(this.resuming!==job)return
+      this.resuming=null
+      if(this.ctx!==ctx||!this.live||this.opts.mute)return
+      this.issue=ctx.state==='running'?'':'The browser paused sound. Retry sound or enable Sound captions below.'
+      this.announce()
+    })
+    return job.done
+  }
   unlock(){
-    const Context=globalThis.AudioContext
-    if(!Context||!globalThis.GAME_FILES?.audio||!this.live)return
-    if(this.ctx?.state==='closed'){
-      this.mixer?.dispose()
-      this.ctx=this.mixer=null
+    if(!this.live||this.opts.mute)return
+    if(this.ctx?.state==='closed')this.disconnect('')
+    if(this.ctx?.state==='running'){
+      if(this.issue){this.issue='';this.announce()}
+      return
     }
-    if(!this.ctx&&!this.opts.mute){
-      try{
-        this.attach(new Context({latencyHint:'interactive'}),globalThis.GAME_FILES.audio)
-      }catch{
-        device(this.ctx,'close')
-        this.ctx=null;this.mixer=null
-      }
+    if(this.issue)return
+    if(!this.ctx){
+      const Context=globalThis.AudioContext
+      if(!Context||!globalThis.GAME_FILES?.audio){this.issue=unavailable;this.announce();return}
+      try{this.attach(new Context({latencyHint:'interactive'}),globalThis.GAME_FILES.audio)}
+      catch{this.disconnect();return}
     }
-    if(this.ctx&&this.ctx.state!=='running')device(this.ctx,'resume')
+    if(this.ctx.state!=='running')return this.resume()
+  }
+  async retry(){
+    if(this.retrying||this.opts.mute||!this.live)return
+    this.retrying=true
+    this.announce()
+    try{
+      this.issue=''
+      const request=this.unlock(),mixer=this.mixer
+      await request
+      if(!mixer||this.issue||this.mixer!==mixer)return
+      await mixer.retryMissing()
+      if(this.live&&!this.opts.mute&&this.mixer===mixer)this.preview('interface')
+    }finally{
+      this.retrying=false
+      this.announce()
+    }
   }
   attach(ctx,assets){
-    this.ctx=ctx
-    this.mixer=new Mixer(ctx,this.opts,assets,this.random)
+    this.cancelResume()
+    this.ctx=ctx;this.issue=''
+    const mixer=this.mixer=new Mixer(ctx,this.opts,assets,this.random)
+    mixer.onStatus=()=>{if(this.mixer===mixer)this.announce()}
     this.tapes=new TapePlayer(this.mixer)
     this.mixer.activate(this.live)
     this.reset()
+    this.announce()
     return this.mixer.ready
   }
   active(on){
     if(this.live===on)return
     clearTimeout(this.suspendTimer)
     this.live=on
-    if(!on)this.tapes?.stop()
-    this.mixer?.activate(on)
+    if(!on)this.cancelResume()
+    try{
+      if(!on)this.tapes?.stop()
+      this.mixer?.activate(on)
+    }catch{this.disconnect();return}
     if(!this.ctx)return
     if(on){
       // Keep the car and current storm in sync after a brief loss of focus.
       this.last=undefined
-      if(!this.opts.mute)device(this.ctx,'resume')
+      if(!this.opts.mute&&this.ctx.state!=='running')this.unlock()
     }else{
       // Let the master fader close before pausing the device. A stale
       // timer must not suspend a tab that has just regained focus.
@@ -81,16 +153,22 @@ export class Sound{
     }
   }
   volume(){
-    if(this.opts.mute||!this.opts.music)this.tapes?.stop()
-    this.mixer?.volume()
+    if(this.opts.mute)this.cancelResume()
+    try{
+      if(this.opts.mute||!this.opts.music)this.tapes?.stop()
+      this.mixer?.volume()
+    }catch{this.disconnect();return}
     if(!this.opts.mute)this.unlock()
+    this.announce()
   }
   preview(key){
     if(!this.mixer||!this.live||this.opts.mute)return
     if(key==='effects')this.play('step')
     if(key==='ambience')this.play('bird',null,null,1.25)
     if(key==='interface'||key==='volume'||key==='mute')this.play('ui')
-    if(key==='score'&&this.opts.music)this.layer('felt',.163,1,0,'score',1)
+    if(key==='score'&&this.opts.music){
+      try{this.layer('felt',.163,1,0,'score',1)}catch{this.disconnect()}
+    }
   }
   randomBetween(lo,hi){return lo+this.random()*(hi-lo)}
   due(key,t,lo,hi=lo){
@@ -102,9 +180,13 @@ export class Sound{
     return this.mixer.play({family,gain,rate,delay,priority,channel,room},rel)
   }
   play(event,g,p,amp=1,y,follow=null,rel){
+    try{return this.emit(event,g,p,amp,y,follow,rel)}
+    catch{this.disconnect();return false}
+  }
+  emit(event,g,p,amp,y,follow,rel){
     if(!this.live||amp<=0)return false
     const t=this.ctx?.currentTime
-    const ready=this.mixer&&!this.opts.mute&&t>=(this.cool.get(event)??0)
+    const ready=this.mixer&&!this.issue&&!this.opts.mute&&t>=(this.cool.get(event)??0)
     const away=this.opts.captionMode&&p&&g?.p&&Math.hypot(p[0]-g.p[0],p[1]-g.p[1])>.94
     const rule=this.opts.captionMode&&g?.p&&captionRule(event,away)
     const caption=this.captions.wants(rule)
@@ -208,6 +290,9 @@ export class Sound{
   }
   update(g,playing,listen=playing){
     this.captions.advance(g,this.live&&playing)
+    try{this.mix(g,playing,listen)}catch{this.disconnect()}
+  }
+  mix(g,playing,listen){
     if(!this.live||!this.mixer||this.opts.mute||this.ctx.state!=='running'){
       if(this.game&&this.game!==g){this.game=undefined;this.reset()}
       return

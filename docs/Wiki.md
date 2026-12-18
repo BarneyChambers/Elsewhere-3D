@@ -14,6 +14,8 @@ During a local start, press **Esc** or choose **Cancel loading** to go back to t
 
 During local travel, choose **Cancel travel** while the destination loads. If a map request fails, **Resume here** keeps the current location and **Try travel again** uses the same destination. Check the save status before leaving. If local storage is unavailable, export a backup first.
 
+If audio is unavailable, open **Settings → Sound** and choose **Retry sound**. Check **Mute** and volume before trying again. **Sound captions** can show warnings and directions while muted or without an audio device.
+
 If a picture fails to decode, the game retries unfinished surfaces locally and can substitute simpler materials. You can keep playing. Save and reopen the same file to retry the original pictures.
 
 Switching windows, hiding the tab or losing graphics pauses local play. When you return, choose **Resume** and press the controls again. If you are in a shared world, other players and the server can keep playing while your menu is open.

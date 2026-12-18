@@ -79,7 +79,7 @@ function displayBag(g,bag,code,context,source){
       ${bag[k]>1?`<button type="button" class="moveCount" data-do="${code==='take'?'takeAmount':'stowAmount'}:${k}" aria-label="Choose how many ${esc(items[k].name)} to ${code}">Qty</button>`:''}</div>`
   }).join('')||'<p class="note">Empty</p>'
 }
-export function settingsContent(s){
+export function settingsContent(s,warning=''){
   const terms=settingTerms()
   const row=(id,v)=>`<label class="setting"><span>${esc(terms[id].name)}</span>${v}</label>`
   const select=(key,first,...choices)=>`<select data-option="${key}"${key==='aimTiming'&&s.aimMode?' disabled':''}>${[first,...(choices.length?choices:['Reduced','Full'])].map((label,i)=>
@@ -115,6 +115,8 @@ export function settingsContent(s){
     row('fadeControls',check('fadeControls',s.fadeControls!==false))+row('minimap',check('minimap',s.minimap!==false))+
     '<h3 class="settingTitle">Sound</h3>'+row('volume',range('volume',0,1,.01,s.volume))+
     row('music',check('music',s.music))+row('mute',check('mute',s.mute))+
+    `<p class="note" id="soundStatus" role="status" aria-atomic="true">${esc(warning)}</p>`+
+    `<button type="button" class="button" id="retrySound" data-do="retrySound"${warning?'':' hidden'}>${icon('sound')} Retry sound</button>`+
     row('captionMode',select('captionMode','Off','Warnings','Warnings and actions'))+
     row('captionDirection',select('captionDirection','Camera','Compass','Hidden'))+
     '<p class="note">Captions work when muted. Warnings include attacks, breaking glass and skids. Camera directions turn with you. Compass directions use north, east, south and west.</p>'+
@@ -478,7 +480,7 @@ export function panel(app){
       break
     }
     case 'settings':
-      title='Settings';body=settingsContent(settings)+actions(button('runtime','Browser & diagnostics','settings'),button('defaults','Reset','settings'),!g?button('bench','Horde test','skull'):'',button('close','Done','check','primary'));break
+      title='Settings';body=settingsContent(settings,app.audio?.warning)+actions(button('runtime','Browser & diagnostics','settings'),button('defaults','Reset','settings'),!g?button('bench','Horde test','skull'):'',button('close','Done','check','primary'));break
     case 'guide':
       title='Field guide';size='wide'
       body=`${helpPanel()}${glossaryPanel()}<details class="dataGuide"><summary>Local data, sharing and co-op</summary>
