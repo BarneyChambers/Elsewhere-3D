@@ -307,6 +307,8 @@ function parking(tile,f,u,q,len,k,each,record){
         sides[j]=side
         const facing=turn===d?ax:dir(angle+turn)
         placeCar(tile,spot,facing,ref,r,drive,wreckModel(id,j,tile.seed))
+        if(!drive&&!tile.explore&&!tile.roadworthy?.has(ref))
+          tile.debris?.incident(ref,u,side,w/2-offset,side===1?len-x-step:x+step)
         // Oblique, displaced and kerb-hugging cars already occupy a
         // specific clearance pocket. Keep those surveyed positions.
         if(!drive&&!step&&Math.abs(d)<.104&&Math.abs(offset-w/2+1.16)<.18&&tile.roadworthy?.has(ref))
@@ -341,6 +343,7 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
   const each=intervals(tile,id,s,e,len)
   const urban=vergeWalk(t),rural=!urban&&linedRoute(t)
   if(!t.bridge&&!t.tunnel){
+    tile.debris?.road(id,a,b,u,len,w/2,urban)
     if(urban)kerbs(tile,f,u,q,s,e,len,k)
     else if(rural&&f.detour)guardRails(tile,f,u,v,q,s,e,len,k)
     const sides=parking(tile,f,u,q,len,k,each)
@@ -434,39 +437,16 @@ function occupyRoad(tile,f,a,b,u,v,s,e,len,k){
       const p=q(x,-w/2-.82)
       if(tile.owns(p)&&!touchesJunction(tile.junctions,p,.58)&&!tile.stations.some(g=>g.transit&&dist2(g.p[0],p)<3.4**2)&&clearLamp(p,tile.fs)&&!tile.lampPoints.some(g=>dist2(g.p[0],p)<16**2))lamp(tile,p,v,ref)
     })
+    // Upright grass belongs on a clear shoulder, independent of where
+    // the wind carries the leaves. Check the full crossed blade panels.
+    each(9.7,2,(x,r)=>{
+      if(r()>(urban?.32:.73))return
+      const p=q(x,(r()<.5?-1:1)*(w/2+1.68)),span=r(.48,1.41)
+      if(!tile.owns(p)||tile.crossings&&quayHeight(tile.crossings,q(x,0))!==undefined)return
+      if(roadSpace(tile)(p,.66*span)&&clear(tile,p,.7*span))
+        weeds(tile,p,r,r(.18,.5),span,2)
+    })
   }
-  each(2.26,1,(x,r,ref)=>{
-    if(hash(ref+'/cover',tile.seed)%10<(urban?3:rural?7:5))return
-    // A riverside approach can continue on an elevated deck. Don't
-    // stretch a flat leaf decal down the several-metre drop to the bed.
-    if(tile.crossings&&quayHeight(tile.crossings,q(x,0))!==undefined)return
-    const side=r()<.5?-1:1,edge=side*(w/2+r(-.54,.84))
-    const p=q(x,edge)
-    // The litter strip can project two metres past its anchor. Keep both
-    // that strip and the scattering across the road clear of the turn.
-    if(!tile.owns(p)||!t.bridge&&(touchesJunction(tile.junctions,p,2)||touchesJunction(tile.junctions,q(x,0),1.2)))return
-    n.drape(tile,p,u,.017,r(1.54,3.51),r(.85,1.94),r.pick([0xaf6b3a,0xd2a160,0x98532c,0xe0b674]),T.litter,r()<.35?-1:1,1)
-    if(r()<.7&&!t.bridge){
-      // Litter can blow over the edge stripe. Rooted stems need the
-      // verge, including the full width of the crossed leaf panels.
-      const grass=q(x,side*(w/2+1.68))
-      const height=r(.18,.5),span=r(.48,1.41)
-      if(tile.owns(grass)&&roadSpace(tile)(grass,.66*span)&&clear(tile,grass,.7*span))
-        weeds(tile,grass,r,height,span,2)
-    }
-    for(let j=0;j<r.int(1,4);j++){
-      const a=q(x+r(-1.18,1.18),side*r(.5,w/2+1.14)),l=r(.044,.16)
-      n.drape(tile,a,dir(r(0,TAU)),.022,l,r(.048,.16),r.pick([0xbb7736,0xaf8036,0x80613f,0x6e4524,0x857950]),T.wood)
-    }
-    if(r()<.29){
-      const a=q(x,r(-w/2,w/2))
-      n.drape(tile,a,dir(r()*TAU),.025,.29,.42,0xb6b19e,T.paper)
-    }
-    if(r()<.21){
-      const a=q(x,r(-w/2,w/2))
-      n.drape(tile,a,dir(r()*TAU),.025,r(.61,1.3),r(.58,2.3),0x463b32,T.grime)
-    }
-  })
 }
 export function ways(tile,f){
   // The terminal distributor owns its refuges, signs and unbroken paths.

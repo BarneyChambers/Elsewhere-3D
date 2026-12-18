@@ -215,13 +215,15 @@ export function kerbs(tile,f,u,q,s,e,len,k){
       if(!draw||!tile.owns(q(draw.x,v)))continue
       const {lo,hi,x,joinA,joinB}=draw
       const a=q(lo,v),b=q(hi-(joinB?0:.012),v)
-      const r=random(hash(f.id+'/kerb/'+k+'/'+j+'/'+side,tile.seed))
+      const id=f.id+'/kerb/'+k+'/'+j+'/'+side
+      const r=random(hash(id,tile.seed))
       const low=r()<.047,h=low?.045:.106
       const ha=joinA?.106:left?h:.016,hb=joinB?.106:current?h:.016
       if(!kerbBlock(tile,a,b,out,out,ha,hb,r(.869,1.043),true))continue
       if(j%13===5&&!low&&hi-lo>.8){
         const c=q(x,v-.28*side),drain=0x504841
         n.drape(tile,c,u,.019,.758,.372,drain,T.drain)
+        tile.debris?.drain(id,c,u,side)
       }
     }
   }

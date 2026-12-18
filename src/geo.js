@@ -1,6 +1,6 @@
 // Horizontal coordinates are always Elsewhere metres [east, south]. Rebase only on the GPU.
 export * from '../Elsewhere/src/math.js'
-import { clamp, mix, contains, inside, dist, add, sub, unit, normal, segDist2 } from '../Elsewhere/src/math.js'
+import { clamp, mix, contains, inside, dist, add, sub, unit, normal, segDist2, roll, TAU } from '../Elsewhere/src/math.js'
 import {walkConnection} from '../Elsewhere/src/topology.js'
 import {roadWidth,canStripe,roadMaterials,roadSurface} from './road-profile.js'
 import {sectorMetres,sectorIndex,sectorId} from '../Elsewhere/src/world-contract.js'
@@ -12,6 +12,8 @@ export const tileAt = p => tileKey(tile(p[0]), tile(p[1]))
 export const at = (p, y) => [p[0], y, p[1]]
 export const facing = a => [Math.sin(a), -Math.cos(a)]
 export const right = a => [Math.cos(a), Math.sin(a)]
+// The long-term wind follows a fixed angle from east towards south.
+export const prevailingWind = seed => TAU*roll(seed,6371)
 export const heading = v => Math.atan2(v[0], -v[1])
 export const turn = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a))
 export const decay = (a,b,k,dt) => mix(a,b,1-Math.exp(-k*dt))

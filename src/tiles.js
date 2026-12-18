@@ -53,6 +53,7 @@ import {quaySurfaces,quayHeight} from './levels.js'
 import {paint} from './ground.js'
 import {groundCover,earthworkCover} from './ground-cover.js'
 import {ways} from './streets.js'
+import {StreetDebris} from './street-debris.js'
 import {planJunctions} from './junctions.js'
 import {junctionKerbs} from './roadside.js'
 import {motorSite} from './motor-sites.js'
@@ -340,6 +341,7 @@ class Sector {
       const mask=buildIsles(this,detail)
       return pass==='near'?this.near.bake():this.finish(mask)
     }
+    if(this.paths.length)this.debris=new StreetDebris(this.seed)
     // Reserve a label for each market stall before filling the per-sector
     // sign atlas with street numbers on the surrounding shops.
     this.buildMetro(mode)
@@ -394,6 +396,7 @@ class Sector {
     gardens(this)
     this.cover=earthworkCover(this,groundCover(this))
     vegetation(this)
+    this.debris?.finish(this)
     if(this.riverFlow)buildRiverCover(this)
     for(const site of this.waterscapes){
       if(site.stops[0].feature.waterscape.code==='fjord')buildFjord(this,site)

@@ -136,6 +136,7 @@ export function tree(tile,p,id,size,mode='broad',decor=false){
     if(rad<.315)tile.solids.at(-1).tree={base,near,n:m.n-base,m:n.n-near,h,lx:axis[0]*lean,lz:axis[1]*lean}
     if(!decor&&r()<.44)tile.loot(id+'/wood',add(p,axis,.42),y+.21,'woodland','Forage',null)
     weeds(tile,p,r,.36,.9,3)
+    if(!ever&&mode!=='palm'&&mode!=='date')tile.debris?.tree(id,p,h)
     return true
   }
   if(regionalTree(tile,mode,r,trunk,gap,h,rad,tint))return finish()

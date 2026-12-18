@@ -256,6 +256,24 @@ Both the distant terrain and the 128 m sectors inherit the same filtered divides
 
 [Driving and streaming checks](../tests/countryside.test.mjs) cover four seeds, a real N11 traverse, clipping on either side of a shared sector edge, suspension and surface contact. Try the deep cut at east −34,638 m and south −41,545 m in **Halcyon**. In **Ember-Field** at east 49,415 m and south −37,260 m the road leads to an unmodified river bridge. Local tracks and short urban streets do not gain a separate design grade.
 
+## Reading a roadside
+
+Inspect the west side of east −34,624 m and south −41,564 m in **Halcyon**.
+A drift carried along the cut extends over the sector boundary. In town,
+look upstream of the drain grates, against wind-facing walls and downwind
+of trees. The [leaf piles](../src/street-debris.js) follow each world's
+prevailing wind. Their dark lower layers stay put as weather fronts pass.
+
+In **Salt-1XQQGTC**, walk east through Gables from east 2,240,051 m and
+south 446,735 m in Horde. Follow two rubber streaks to the rear wheels of
+the abandoned vehicle on your left. The torn case, packing slips and
+flattened grass mark where it went off line. The boot remains searchable.
+The fragments add no solid obstacles. Explore clears
+this incident with the abandoned car.
+
+Run `pnpm test tests/street-debris.test.mjs tests/countryside.test.mjs`
+to check the two sites, including a chase past the wreck.
+
 ## Continuing Terra Omnia
 
 Use the [handoff in the pinned atlas](../Elsewhere/docs/geomorphology/Handoff.md) for the outstanding terrain work, paired checks and exact sites to revisit from the road and on foot.

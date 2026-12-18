@@ -346,9 +346,9 @@ Handle station departures and arrival points. Move between timed fast travel and
 
 Draw rights of way, roadside furniture, lights, boundaries and gardens. Place special sites, fountains and landmarks with room for foot traffic.
 
-- **Tests** [city-parking](tests/city-parking.test.mjs)
+- **Tests** [city-parking](tests/city-parking.test.mjs) · [street debris](tests/street-debris.test.mjs)
 - **Source** [streets](src/streets.js) · [junctions](src/junctions.js) · [parking](src/parking.js) · [roadside](src/roadside.js) · [streetlights](src/streetlights.js) · [frontage](src/frontage.js) · [boundaries](src/boundaries.js) · [plots](src/plots.js) · [gardens](src/gardens.js) · [garden-props](src/garden-props.js)
-- **Source** [road life](src/road-life.js) · [street actors](src/street-actors.js)
+- **Source** [road life](src/road-life.js) · [street actors](src/street-actors.js) · [street debris](src/street-debris.js)
 - **Tools** [through streets in twelve centres](tools/through-streets.mjs)
 - **Tests** [road life](tests/road-life.test.mjs)
 - **Source** [fountains](src/fountains.js) · [landmarks](src/landmarks.js) · [harbour light](src/harbour-light.js) · [sites](src/sites.js) · [worksite](src/worksite.js) · [market](src/market.js) · [courtyards](src/courtyards.js) · [grounds](src/grounds.js) · [signals](src/signals.js)
