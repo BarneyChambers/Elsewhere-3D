@@ -106,7 +106,8 @@ function build(b,state,single,helmet){
       const end=bottom?hemAt(b,bottom):844
       const top=kilt?.id==='weddingDress'?116:Math.min(903,end+39)
       const low=sock&&sock.id!=='fishnets'?(bottoms[sock.id]?.[0]||0)-32:0
-      if(low<top&&(!bottom||end>hemAt(b,skin,true)))emit(skin,leg,s,true,top,low)
+      if(low<top&&(!bottom||end>Math.max(b.boot,hemAt(b,skin,true))))
+        emit(skin,leg,s,true,top,Math.max(low,b.boot-8))
       if(bottom&&cutaway(b,bottom,'leg',s)&&end<553&&low<559&&top<597)
         emit(skin,leg,s,true,599,427)
     }
@@ -117,8 +118,13 @@ function build(b,state,single,helmet){
       // part and keep a little overlap for ankle flexion and torn knees.
       const edge=bottom?hemAt(b,bottom):900
       const knee=bottom&&cutaway(b,bottom,'leg',s)
-      const top=Math.min(bottoms[sock.id]?.[0]||900,Math.max(edge+28,knee?604:0))
-      if(!bottom||edge>hemAt(b,sock)||knee)emit(sock,leg,s,false,top)
+      const length=bottoms[sock.id]?.[0]||900
+      const exposed=!bottom||edge>Math.max(b.boot,hemAt(b,sock))
+      // A tear can expose stockings and tall socks at the knee. A
+      // shorter sock is still entirely under the trouser and boot.
+      const ripped=knee&&length>427
+      const top=Math.min(length,Math.max(edge+28,ripped?604:0))
+      if(exposed||ripped)emit(sock,leg,s,false,top,exposed?b.boot-8:427)
     }
     if(openShoe(shoe))emit(sock||skin,foot,s,true,shoe?shoes[shoe.id][3]:0)
     // Only shoes with an actual opening expose an underlying foot.

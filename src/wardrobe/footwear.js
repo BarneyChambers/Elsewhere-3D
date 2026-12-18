@@ -133,6 +133,7 @@ export function lastMesh(b,g,s,shape,skin,sole){
   }
 }
 
+export const heelRim=153
 // A raised last slopes continuously from the heel counter to the ball.
 // The heel itself is fixed to the hindfoot while the sole bends at the toe.
 export function pump(b,g,s){
@@ -158,7 +159,7 @@ export function pump(b,g,s){
   b.loft(j,col,[[2,9,11,x,-42,rubber],[9,10,11,x,-42],[47,13,16,x,-39],
     [65,24,28,x,-34],[74,31,33,x,-32]],10,.81)
   b.loft((s>0?'Left':'Right')+'UpLeg',col,[[83,43,56,x],[111,42,53,x],[136,39,47,x],
-    [148,39,46,x],[153,39,46,x,0,rubber]],14,.94)
+    [heelRim-5,39,46,x],[heelRim,39,46,x,0,rubber]],14,.94)
 }
 
 // Heel to metatarsals. Sections are in foot space so the upper ankle

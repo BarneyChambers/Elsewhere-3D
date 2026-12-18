@@ -1,6 +1,6 @@
 import {bareHand} from './hands.js'
 import {onChest} from './panels.js'
-import {lastMesh,pump,barefoot,sandal} from './footwear.js'
+import {lastMesh,pump,barefoot,sandal,heelRim} from './footwear.js'
 import {bone,onSide,sides} from './patterns.js'
 import {tint} from './tailor.js'
 import {stageShoes,stageFoot,stageExtras} from './stagewear.js'
@@ -14,7 +14,7 @@ export const shoes={
   sandals:[105,66,204,13,'open'],workBoots:[232,72,212,32,'steel'],cowboyBoots:[353,61,242,24,'western'],
   runners:[116,58,203,31,'mesh'],designerShoes:[163,72,221,44,'stripe'],
   combatBoots:[312,67,204,31,'lace'],platforms:[331,68,215,73,'lace'],dressShoes:[119,57,232,13,'welt'],
-  tacticalBoots:[262,75,215,35,'steel'],heels:[110,54,214,36,'heel'],slippers:[82,69,199,13,'soft'],
+  tacticalBoots:[262,75,215,35,'steel'],heels:[heelRim,54,214,36,'heel'],slippers:[82,69,199,13,'soft'],
   flipFlops:[62,64,201,11,'thong'],clogs:[104,73,204,32,'vent'],wellies:[409,78,215,24,'gum'],
   fireBoots:[356,83,212,36,'fire'],flippers:[109,67,197,15,'fin'],skates:[237,61,199,56,'blade'],
   cleats:[136,63,203,16,'stud'],skiBoots:[326,80,226,43,'ski'],boxingBoots:[285,61,209,13,'lace'],

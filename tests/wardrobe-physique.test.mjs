@@ -9,8 +9,8 @@ import {Tailor} from '../src/wardrobe/tailor.js'
 import {armPanels} from '../src/wardrobe/limbs.js'
 import {torso,sleeve} from '../src/wardrobe/patterns.js'
 import {hand} from '../src/wardrobe/equipment.js'
-import {dress,infect,edit,equip,serialize} from '../src/wardrobe/wardrobe.js'
-import {generateOutfit} from '../src/wardrobe/population.js'
+import {dress,infect,edit,equip,remove,serialize} from '../src/wardrobe/wardrobe.js'
+import {actorOutfit,generateOutfit} from '../src/wardrobe/population.js'
 import {outfitMesh} from '../src/wardrobe/outfit-mesh.js'
 import {fittings} from '../src/infected-body.js'
 
@@ -253,4 +253,25 @@ test('same-face comparisons keep the street build including its individual varia
   const same=features(alternate,true)
   for(const field of Object.keys(same))if(field!=='physique')assert.deepEqual(p[field],same[field])
   assert.notDeepEqual(p.physique,physique(original.seed,true,null,buildFor(original.seed)))
+})
+
+test('a torn knee cannot reveal an ankle sock inside a heeled boot',()=>{
+  const key={seedInt:2824128498,day:5}
+  const actor={id:'cast/4/252',attire:132096+15}
+  const state=actorOutfit(key,actor,true)
+  const bare=remove(state,'socks')
+  assert.equal(buildFor(state.seed),'Curvy')
+  assert.equal(state.items.find(g=>g.id==='tightPants').zone,'rightKnee')
+  assert(state.items.some(g=>g.id==='heels'))
+  assert(state.items.some(g=>g.id==='socks'))
+  for(const lod of [0,1,2]){
+    const options={female:true,lod}
+    const worn=outfitMesh(woman.sk,3,state,options)
+    const plain=outfitMesh(woman.sk,3,bare,options)
+    assert.equal(worn.index.count,plain.index.count)
+    assert.deepEqual(worn.attributes.position.array,plain.attributes.position.array)
+    assert.deepEqual(worn.attributes.dye.array,plain.attributes.dye.array)
+    plain.dispose()
+    worn.dispose()
+  }
 })
